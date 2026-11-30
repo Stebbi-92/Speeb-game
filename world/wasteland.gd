@@ -4594,13 +4594,13 @@ func _vigil_tick(delta: float) -> void:
 		b.flame.scale = Vector3.ONE * clampf(1.0 - vigils[i] / 150.0, 0.3, 1.0)
 		_vigil_t -= delta
 		# The first vigil is most pilgrims' first fight: smaller waves and fewer at once
-		if _vigil_t <= 0.0 and alive_count() < WCrowd.scale(self, 6 if i == 0 else 9):
+		if _vigil_t <= 0.0 and alive_count() < WCrowd.scale_near(self, b.pos, 6 if i == 0 else 9, 90.0):   # met by those keeping it, not the whole fellowship
 			_vigil_t = 7.0 if i < 8 else 5.0
 			var roster := ["rusher", "rusher", "spitter", "swarm", "swarm", "spider"]
 			# Each wave comes out of the dark from one side, well off, and runs at the keepers: seen coming,
 			# and met head on, not risen all around them. The side turns from wave to wave.
 			_vigil_side = wrapf(_vigil_side + randf_range(1.2, 2.6) * (1 if randf() < 0.5 else -1), 0.0, TAU)
-			var n := WCrowd.scale(self, (2 if i == 0 else 3) + int(nights * 0.3))
+			var n := WCrowd.scale_near(self, b.pos, (2 if i == 0 else 3) + int(nights * 0.3), 90.0)
 			for k in n:
 				_vigil_foe(roster[randi() % roster.size()], b.pos)
 			if i == 8 and randf() < 0.35:
