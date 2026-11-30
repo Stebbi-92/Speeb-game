@@ -493,13 +493,18 @@ func _update_target(delta: float) -> void:
 		var c := ray.get_collider()
 		if c and c.has_meta("prompt") and c.get_meta("prompt") != "":
 			t = c
+	# In the saddle nothing is taken, opened, gathered or spoken with: the key gets you down first
+	var afoot := ""
+	if t != null and mount != null and not t.get_meta("saddle", false):
+		afoot = str(t.get_meta("prompt"))
+		t = null
 	if t != target:
 		hold_time = 0.0
 		_alt_pending = false
 	target = t
 	var hud = Game.main.hud
 	if target == null:
-		hud.set_prompt("", 0.0)
+		hud.set_prompt("[%s]  Get down first      %s" % [Game.key_text("interact"), afoot] if afoot != "" else "", 0.0)
 		return
 	if target.has_meta("on_hold") and target.get_meta("hold", 0.0) <= 0.0:
 		const ALT := 0.45

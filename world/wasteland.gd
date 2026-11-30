@@ -451,7 +451,7 @@ func _auto_take(delta: float) -> void:
 	if _auto_take_t == 0.0 and DisplayServer.get_name() == "headless" and not "auto_take" in OS.get_cmdline_user_args():
 		auto_take_on = false
 	_auto_take_t -= delta
-	if _auto_take_t > 0.0 or player == null or Net.dedicated or not ready_world or not Game.auto_loot or not auto_take_on:
+	if _auto_take_t > 0.0 or player == null or Net.dedicated or not ready_world or not Game.auto_loot or not auto_take_on or player.mount != null:   # loot is taken on foot
 		return
 	_auto_take_t = 0.2
 	if player.get("dead") == true:
@@ -19114,4 +19114,39 @@ func debug_tarpools() -> void:
 						print("TARPOOLS off at ", t.origin, " gap ", snappedf(g, 0.01), " ground ", snappedf(terrain.height_at(t.origin.x, t.origin.z), 0.01))
 				worst = maxf(worst, g)
 	print("TARPOOLS n=%d bad=%d worst_gap=%.2f ok=%s" % [_tar_pools, bad, worst, _tar_pools > 50 and bad == 0])
+	get_tree().quit()
+
+
+## Testing aid: in the saddle a chest in reach is not opened: the key gets the rider down, then opens it.
+func debug_saddle() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	inv.add("raw_meat", 3)
+	var c := WCat.new().setup(self, "floofspeeb", true)
+	add_child(c)
+	c.global_position = gpos(Vector2(player.global_position.x + 3.0, player.global_position.z))
+	for i in 4:
+		cat_used(c)
+	var riding: bool = player.mount == c
+	var opened := [0]
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	cs.shape = BoxShape3D.new()
+	cs.shape.size = Vector3(4, 4, 0.4)
+	body.add_child(cs)
+	body.set_meta("prompt", "Open the chest")
+	body.set_meta("on_interact", func(): opened[0] += 1)
+	add_child(body)
+	body.global_transform = player.ray.global_transform.translated_local(Vector3(0, 0, -1.6))
+	for i in 6:
+		await get_tree().physics_frame
+	var blocked: bool = player.target == null and hud.prompt.text.contains("Get down first")
+	_on_interact_pressed()
+	for i in 6:
+		await get_tree().physics_frame
+	body.global_transform = player.ray.global_transform.translated_local(Vector3(0, 0, -1.6))
+	for i in 6:
+		await get_tree().physics_frame
+	print("SADDLE riding=%s blocked=%s down=%s target_after=%s" % [riding, blocked, player.mount == null, player.target == body])
 	get_tree().quit()
