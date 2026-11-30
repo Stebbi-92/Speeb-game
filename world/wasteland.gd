@@ -4545,7 +4545,13 @@ func _w_great_spoils(spoils: Array) -> void:
 	award("beacon", 0.6)
 
 
+var raid_at := Vector3.ZERO   ## the camp last raided, for its music (everyone)
+var raid_t := 0.0             ## seconds its raid music may still play
+
+
 func _w_raid(at: Vector3) -> void:
+	raid_at = at
+	raid_t = 150.0
 	sfx("bell", 0)
 	get_tree().create_timer(0.7, false).timeout.connect(func(): sfx("bell", -3, null, 0.8))
 	var d := int(player.global_position.distance_to(at))
@@ -15733,6 +15739,9 @@ func debug_music() -> void:
 	var n0 := night
 	night = true
 	var at_night := music.want()
+	_w_raid(player.global_position + Vector3(20, 0, 0))
+	var raid_m := music.want()
+	raid_t = 0.0
 	night = n0
 	player.global_position = gpos(WPlaces.spos("cinderwick")) + Vector3(0, 1, 0)
 	await get_tree().create_timer(0.2).timeout
@@ -15744,7 +15753,7 @@ func debug_music() -> void:
 	e.die(false)
 	music.beacon_swell()
 	await get_tree().create_timer(1.5).timeout
-	print("MUSIC all=%s bus=%s night=%s town=%s great=%s swell=%s old_loop=%s" % [all, bus, at_night, in_town, great, music.now == "swell", _music == null])
+	print("MUSIC all=%s bus=%s night=%s town=%s great=%s swell=%s old_loop=%s raid=%s" % [all, bus, at_night, in_town, great, music.now == "swell", _music == null, raid_m])
 	get_tree().quit()
 
 
@@ -19232,4 +19241,31 @@ func debug_paws() -> void:
 			t += 0.05
 		counts.append(c._paw_n)
 	print("PAWS ridden=%s walk=%d gallop=%d" % [player.mount == c, counts[0], counts[1]])
+	get_tree().quit()
+
+
+## Testing aid: a cigarette burns quicker on a draw and in a gale, grows ash, and the rain puts it out.
+func debug_cigrain() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	inv.add("cigarettes", 2)
+	smoke("cigarettes")
+	await get_tree().create_timer(3.0).timeout
+	var c: WSmoke = smoking
+	c._draw_t = 99.0   # no draws while measuring, so the two windows compare fairly
+	c._drawing = 0.0
+	var l0 := c.left
+	await get_tree().create_timer(3.0).timeout
+	var calm := l0 - c.left
+	weather.kind = "gale"
+	weather.k = 1.0
+	weather.inside = 0.0
+	l0 = c.left
+	await get_tree().create_timer(3.0).timeout
+	var windy := l0 - c.left
+	var ash := c._ash_k > 0.0
+	weather.kind = "rain"
+	weather.sheltered = false
+	await get_tree().create_timer(5.0).timeout
+	print("CIGRAIN calm=%.1f windy=%.1f quicker=%s ash=%s out=%s" % [calm, windy, windy > calm * 1.2, ash, not c.lit])
 	get_tree().quit()

@@ -26,6 +26,12 @@ var _rise: GPUParticles3D
 var _breath: GPUParticles3D
 var _draw_t := 0.0
 var _drawing := 0.0     ## 0..1 while drawing on it
+var _ash: MeshInstance3D   ## the grey ash at the lit end, growing till it falls
+var _ash_k := 0.0       ## how long the ash has grown, 0..1
+var _wet := 0.0         ## seconds out in the rain; past a few it is out
+var _world_t := 0.0
+var _gust := Vector3.ZERO   ## where the wind takes the smoke
+var _rate := 1.0        ## how fast it burns now
 
 
 func _ready() -> void:
@@ -34,6 +40,20 @@ func _ready() -> void:
 	add_child(_len_node)
 	_cig = _make_cig()
 	_len_node.add_child(_cig)
+	_ash = MeshInstance3D.new()
+	var am := CylinderMesh.new()
+	am.top_radius = 0.0034
+	am.bottom_radius = 0.0034
+	am.height = 1.0
+	am.radial_segments = 8
+	am.rings = 1
+	_ash.mesh = am
+	var asm := StandardMaterial3D.new()
+	asm.albedo_color = Color(0.55, 0.54, 0.52)
+	asm.roughness = 1.0
+	_ash.material_override = asm
+	_ash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_ash)
 	_ember_mat = StandardMaterial3D.new()
 	_ember_mat.albedo_color = Color(0.25, 0.08, 0.03)
 	_ember_mat.emission_enabled = true
@@ -192,8 +212,12 @@ func put_out() -> void:
 func _process(delta: float) -> void:
 	if not lit:
 		return
-	left -= delta
+	_world_tick(delta)
+	if not lit:
+		return
+	left -= delta * _rate
 	if left <= 0.0:
+		_drop_butt()
 		put_out()
 		return
 	# It burns down: the lit end comes back toward the mouth
@@ -202,9 +226,19 @@ func _process(delta: float) -> void:
 	var dir := (TIP - MOUTH).normalized()
 	_len_node.transform = Transform3D(Basis.looking_at(dir, Vector3.UP) * Basis.from_scale(Vector3(1, 1, length)), MOUTH)
 	var tip := MOUTH + dir * LENGTH * length
+	# The ash: it grows on the lit end and holds a while, then falls (sooner on the run, or when the gun kicks)
+	_ash_k = minf(1.0, _ash_k + delta * _rate / 26.0)
+	var ash_len := 0.012 * _ash_k
+	_ash.visible = _ash_k > 0.05
+	_ash.transform = Transform3D(Basis.looking_at(dir, Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(1, ash_len, 1)), tip + dir * ash_len * 0.5)
+	var jolt := player != null and (float(player.get("cur_speed")) > 5.0 or (player.get("weapon") != null and float(player.weapon.get("_kick")) > 0.4))
+	if _ash_k >= 1.0 or (jolt and _ash_k > 0.35):
+		_ash_k = 0.0
 	_ember.position = tip
 	_glow.position = tip
 	_rise.position = tip
+	(_rise.process_material as ParticleProcessMaterial).gravity = Vector3(0, 0.12, 0) + _gust
+	(_breath.process_material as ParticleProcessMaterial).gravity = Vector3(0, 0.12, 0) + _gust
 	_breath.position = MOUTH + Vector3(0, 0.0, -0.03)
 	# Now and then a draw on it: the end glows, and a moment later the smoke is let go
 	_draw_t -= delta
@@ -225,3 +259,61 @@ func _process(delta: float) -> void:
 	var aiming: bool = arms != null and float(arms.get("_aim")) > 0.3
 	_len_node.visible = not aiming
 	_ember.visible = not aiming
+
+
+## The weather about it: it burns quicker on the run and in a wind, the wind takes its smoke, and rain
+## with no roof overhead puts it out.
+func _world_tick(delta: float) -> void:
+	_rate = 1.0
+	var lvl = player.get_parent() if player else null
+	if player != null and float(player.get("cur_speed")) > 5.0:
+		_rate += 0.4
+	if _drawing > 0.0:
+		_rate += 2.0   # a draw burns it quicker
+	var weather = lvl.get("weather") if lvl else null
+	var sea = lvl.get("sea") if lvl else null
+	var blow := 0.0
+	if weather:
+		var spec: Dictionary = weather.KINDS.get(weather.kind, {})
+		blow = float(spec.get("wind", 0.4)) * float(weather.k) * (1.0 - float(weather.inside))
+		if weather.kind == "rain" and float(weather.k) > 0.5 and not weather.sheltered:
+			_wet += delta
+			if _wet > 4.0:
+				_wet = 0.0
+				if player == lvl.get("player") and lvl.get("hud"):
+					lvl.hud.notify("The rain puts your cigarette out.")
+				put_out()
+				return
+		else:
+			_wet = maxf(0.0, _wet - delta)
+	_rate += blow * 0.6
+	var ang: float = float(sea.wind_ang) if sea else 0.0
+	_gust = Vector3(cos(ang), 0, sin(ang)) * (0.05 + blow * 0.9)
+
+
+## Burnt down: the end is dropped, and glows a moment on the ground before it dies.
+func _drop_butt() -> void:
+	var lvl = player.get_parent() if player else null
+	if lvl == null or not is_inside_tree():
+		return
+	var at: Vector3 = (player as Node3D).global_position - (player as Node3D).global_transform.basis.z * 0.5
+	var butt := MeshInstance3D.new()
+	var bm := CylinderMesh.new()
+	bm.top_radius = 0.004
+	bm.bottom_radius = 0.004
+	bm.height = 0.025
+	butt.mesh = bm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.8, 0.55, 0.3)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.3, 0.05)
+	mat.emission_energy_multiplier = 1.2
+	butt.material_override = mat
+	lvl.add_child(butt)
+	var y: float = lvl.terrain.height_at(at.x, at.z) + 0.005 if lvl.get("terrain") else at.y
+	butt.global_position = Vector3(at.x, y, at.z)
+	butt.rotation = Vector3(PI * 0.5, randf() * TAU, 0)
+	var tw := butt.create_tween()
+	tw.tween_property(mat, "emission_energy_multiplier", 0.0, 6.0)
+	tw.tween_interval(20.0)
+	tw.tween_callback(butt.queue_free)
