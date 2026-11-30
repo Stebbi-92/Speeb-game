@@ -23,6 +23,7 @@ check combat     debug_combat   "COMBAT wind frames=[1-9]" "COMBAT dodged hp ([0
 check guide      debug_guide    "GUIDE start step=0" "GUIDE saved step=[1-9]"
 check guideearly debug_guideearly "GUIDEEARLY held=0 after_walk=6 town=true"
 check guidedodge debug_guidedodge "GUIDEDODGE passed=true later_said=true"
+check firsthour debug_firsthour "FIRST town arrived=true" "FIRST summary lines=[0-9]+ cut_short=0"
 check base_stock debug_basestock "STOCK paid true"
 check knock      debug_knock    "KNOCK idol start=[0-9.]+ furthest=(1[0-2]|[0-9])\\." "KNOCK rusher start=[0-9.]+ furthest=(1[0-3]|[0-9])\\."
 check chest_name debug_chestname "CHESTNAME .*panel=container saved=mjikbr"

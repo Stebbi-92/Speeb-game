@@ -12898,7 +12898,11 @@ func debug_firsthour() -> void:
 		for j in range(i + 1, hud.text_log.size()):
 			if hud.text_log[j][1] == e[1]:
 				stay = (hud.text_log[j][0] - e[0]) / 1000.0 * 4.0
-				grew = str(hud.text_log[j][2]).begins_with(str(e[2]))
+				# picked-up lines merge: "+3 Deadwood" becomes "+8 Deadwood,  +4 Stone", the same kinds counted up
+				var kinds_of := func(t: String) -> Array: return Array(t.split(",")).map(func(x): return x.strip_edges().trim_prefix("+").lstrip("0123456789 "))
+				var a: Array = kinds_of.call(str(e[2]))
+				var b: Array = kinds_of.call(str(hud.text_log[j][2]))
+				grew = str(e[2]).begins_with("+") and a.all(func(k): return k in b)
 				break
 		if stay >= 0.0 and stay < 2.5 and not grew:
 			short += 1

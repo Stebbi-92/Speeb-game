@@ -519,11 +519,15 @@ func fade_to(alpha: float, dur := 1.0, color := Color.BLACK) -> void:
 func title_card(num: String, place: String) -> void:
 	card_num.text = num
 	card_place.text = place
+	_toast_held = true   # lines under the compass wait for the card: none is spent while it covers the screen
 	var tw := create_tween()
 	tw.tween_property(card_box, "modulate:a", 1.0, 2.0)
 	tw.tween_interval(3.0)
 	tw.tween_property(card_box, "modulate:a", 0.0, 2.0)
 	await tw.finished
+	_toast_held = false
+	if not _toast_busy:
+		_toast_next()
 
 
 ## A banner across the middle of the screen, for what must not be missed: a camp under attack.
@@ -627,6 +631,8 @@ func notify(text: String) -> void:
 	if _toast_queue.size() >= 6:
 		_toast_queue.pop_front()   # a flood: the oldest waiting goes unsaid
 	_toast_queue.append(text)
+	if _toast_held:
+		return
 	if not _toast_busy or now - _toast_at >= int(TOAST_MIN * 1000.0):
 		_toast_next()
 
@@ -648,6 +654,7 @@ const TOAST_MIN := 2.6   ## seconds a line stays at least, when another waits
 const TOAST_FULL := 5.0  ## and when none does
 var _toast_queue: Array[String] = []
 var _toast_busy := false
+var _toast_held := false   ## while the title card is up
 var _toast_at := 0
 
 
