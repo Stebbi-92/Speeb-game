@@ -15,6 +15,9 @@ const SHELL_RESERVE := 48.0   ## the shotgun's reserve that "reserve_max" is mea
 
 var player: Player
 var enabled := true
+var in_town := false   ## on safe and carried low: in a town nothing is fired or swung
+var _low := 0.0
+var _town_t := 0.0
 var reserve_max := 48          ## raised in the waste and by Bandolier; scales every gun's reserve
 var damage_mult := 1.0         ## raised by skills in the waste
 var reload_mult := 1.0
@@ -339,9 +342,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			_start_reload()
 	elif e.is_action_pressed("swap_gun"):
 		swap()
-	elif e.is_action_pressed("melee"):
+	elif e.is_action_pressed("melee") and not in_town:
 		strike()
-	elif e.is_action_pressed("grenade"):
+	elif e.is_action_pressed("grenade") and not in_town:
 		throw_grenade()
 	elif e.is_action_pressed("gadget"):
 		use_gadget()
@@ -609,7 +612,17 @@ func _process(delta: float) -> void:
 	_last_quiet = _quiet
 	var bob := sin(Time.get_ticks_msec() * 0.008) * 0.006 * clampf(player.cur_speed / 3.0, 0.0, 1.5)
 	_sway = _sway.lerp(Vector2.ZERO, delta * 8.0)
-	var aiming := not blade_out and (debug_aim or Game.held("aim") and not player.input_locked and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _reloading and _swing <= 0.0)
+	# In a town the weapon is on safe, carried low and pointed at the ground: no sights, no shot, no blow
+	_town_t -= delta
+	if _town_t <= 0.0:
+		_town_t = 0.3
+		var lvl = player.get_parent()
+		var was := in_town
+		in_town = lvl != null and lvl.has_method("settlement_at") and lvl.settlement_at(player.global_position) != ""
+		if in_town and not was and Game.main and Game.main.hud:
+			Game.main.hud.notify("Weapon on safe in town.")
+	_low = move_toward(_low, 1.0 if in_town else 0.0, delta * 3.0)
+	var aiming := not in_town and not blade_out and (debug_aim or Game.held("aim") and not player.input_locked and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _reloading and _swing <= 0.0)
 	_set_aim(1.0 if aiming else 0.0, delta)
 	if Game.main and Game.main.hud:
 		Game.main.hud.ads = _aim > 0.35   # down the sights, the dot on the screen gives way to the gun's own
@@ -625,6 +638,11 @@ func _process(delta: float) -> void:
 	_holder.position = Vector3(_sway.x - tk * 0.05, bob - _kick * 0.04 + _sway.y - _switch * 0.5 - tk * 0.04, _kick * 0.12 * (1.0 - _aim * 0.6) + tk * 0.3) + aim_off
 	_holder.rotation.x = _kick * 0.35 * (1.0 - _aim * 0.7) - _switch * 1.4 + tk * 0.75
 	_holder.rotation.y = tk * 0.35
+	if _low > 0.0:   # low ready: the muzzle tipped down and in, the stock still at the shoulder
+		var lk := smoothstep(0.0, 1.0, _low)
+		_holder.position += Vector3(-0.03, -0.08, 0.04) * lk
+		_holder.rotation.x -= 0.55 * lk
+		_holder.rotation.y += 0.3 * lk
 	if _swing > 0.0:
 		_swing = maxf(0.0, _swing - delta)
 		var len := 0.5 if _heavy else 0.35
@@ -653,7 +671,7 @@ func _process(delta: float) -> void:
 	# Minigun: it must spin before it speaks, and it weighs on the one who carries it
 	if hold_fire and not Input.is_action_pressed("fire"):
 		hold_fire = false
-	var holding := not hold_fire and Input.is_action_pressed("fire") and not player.input_locked and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not get_tree().paused
+	var holding := not in_town and not hold_fire and Input.is_action_pressed("fire") and not player.input_locked and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not get_tree().paused
 	if blade_out:
 		_blade_tick(delta, holding)
 		_trickle_back(delta)

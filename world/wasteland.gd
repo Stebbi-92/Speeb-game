@@ -19189,3 +19189,23 @@ func debug_slidesight() -> void:
 		off += 1
 	print("SLIDESIGHT on_slide=%d bare_slide=%d rides=%s" % [on, off, on > off])
 	get_tree().quit()
+
+
+## Testing aid: in a town the gun is on safe and carried low; out of it, it fires again.
+func debug_townsafe() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var wp: Arms = player.weapon
+	var c := gpos(WPlaces.spos("cinderwick"))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	await get_tree().create_timer(1.5).timeout
+	var low: bool = wp.in_town and wp._holder.rotation.x < -0.3
+	var s0: int = wp.shells
+	Input.action_press("fire")
+	await get_tree().create_timer(0.3).timeout
+	Input.action_release("fire")
+	var held: bool = wp.shells == s0
+	player.place(c + Vector3(0, 0.5, float(WPlaces.SETTLEMENTS.cinderwick.radius) + 80.0), 0.0)
+	await get_tree().create_timer(1.5).timeout
+	print("TOWNSAFE low=%s held=%s out=%s raised=%s" % [low, held, not wp.in_town, wp._holder.rotation.x > -0.1])
+	get_tree().quit()
