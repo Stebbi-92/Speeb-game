@@ -49,6 +49,7 @@ check saddle    debug_saddle   "SADDLE riding=true blocked=true down=true target
 check knightwalk debug_knightwalk "KNIGHTWALK knight=(0\.[5-9]|1\.[0-9])[0-9] warden=(0\.[5-9]|1\.[0-9])[0-9]"
 check slidesight debug_slidesight "SLIDESIGHT on_slide=[2-9][0-9]* bare_slide=[0-9]+ rides=true"
 check townsafe debug_townsafe "TOWNSAFE low=true held=true out=true raised=true"
+check paws     debug_paws     "PAWS ridden=true walk=[4-9] gallop=(1[5-9]|2[0-9])"
 check quickheal debug_quickheal "QUICKHEAL first=true cure=true last=true kept=true key=F" "WHEEL shared_keys=0 wheel=true"
 check hitbox    debug_hitbox   "HITBOX all=true heads=true"
 check meals     debug_meals    "MEALS hp=true stam=true three=true held=true swapped=true worn=true comfort=1 rested=true xp=true saved=true"

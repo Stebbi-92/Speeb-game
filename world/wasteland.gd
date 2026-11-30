@@ -19209,3 +19209,27 @@ func debug_townsafe() -> void:
 	await get_tree().create_timer(1.5).timeout
 	print("TOWNSAFE low=%s held=%s out=%s raised=%s" % [low, held, not wp.in_town, wp._holder.rotation.x > -0.1])
 	get_tree().quit()
+
+
+## Testing aid: a ridden cat's paws are heard, more often the faster it goes.
+func debug_paws() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	inv.add("raw_meat", 3)
+	var c := WCat.new().setup(self, "floofspeeb", true)
+	add_child(c)
+	c.global_position = gpos(Vector2(player.global_position.x + 3.0, player.global_position.z))
+	for i in 4:
+		cat_used(c)
+	var counts := []
+	for sp in [2.0, 9.0]:
+		c._paw_n = 0
+		var t := 0.0
+		while t < 3.0:
+			c._speed = sp
+			c._paws(0.05, "Cat_Walk" if sp < 3.0 else "Cat_Gallop_Run")
+			t += 0.05
+		counts.append(c._paw_n)
+	print("PAWS ridden=%s walk=%d gallop=%d" % [player.mount == c, counts[0], counts[1]])
+	get_tree().quit()

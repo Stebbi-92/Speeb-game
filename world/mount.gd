@@ -278,6 +278,7 @@ func _process(delta: float) -> void:
 		g = "Cat_Walk"
 	_set_gait(g)
 	_anim.speed_scale = Stride.scale_for(_skel, _anim, g, _speed, 0.6, 1.6) if g != "Cat_Idle" else 1.0
+	_paws(delta, g)
 	_place_head()
 
 
@@ -349,3 +350,29 @@ func can_ride() -> bool:
 
 func to_data() -> Dictionary:
 	return {"face": face, "name": cat_name, "barding": barding, "hp": hp, "pos": [Game.world_pos(self).x, Game.world_pos(self).z]}
+
+
+var _paw_t := 0.0
+var _paw_n := 0
+
+## Its paws on the ground: soft and heavy, quicker at a trot, and at the gallop the four come close
+## together, a beat to each bound. Heard by all, and by the rider most.
+func _paws(delta: float, g: String) -> void:
+	if g == "Cat_Idle" or not is_inside_tree():
+		_paw_t = 0.0
+		return
+	_paw_t += _speed * delta
+	var stride := 1.0 if g == "Cat_Walk" else (1.5 if g == "Cat_Trot" else 0.9)
+	if g == "Cat_Gallop_Run" and _paw_n % 4 == 3:
+		stride = 2.6   # the leap between bounds
+	if _paw_t < stride:
+		return
+	_paw_t = 0.0
+	_paw_n += 1
+	var ground := "sand"
+	if ridden and w.player and w.player.has_method("_ground"):
+		ground = w.player._ground()
+	var loud := -15.0 if g == "Cat_Walk" else (-12.0 if g == "Cat_Trot" else -9.0)
+	if ridden:
+		loud += 2.0
+	w.sfx("step_" + ground, loud, global_position, randf_range(0.66, 0.76))
