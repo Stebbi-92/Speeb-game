@@ -3250,17 +3250,57 @@ func quick_heal() -> void:
 var smoking: WSmoke
 func smoke(id: String) -> bool:
 	if smoking and smoking.lit:
-		hud.notify("You have one lit already.")
-		return false
+		# One already lit: offer one to a friend at your side, and both of you steady for a while
+		var f = _friend_beside(3.5)
+		if f == null:
+			hud.notify("You have one lit already.")
+			return false
+		if inv.take(id, 1) < 1:
+			return false
+		player.calm_for(SHARE_CALM)
+		shared("_w_smoke_shared", [Net.me(), int(f.peer_id)])
+		hud.notify("You give %s a smoke." % Net.name_of(int(f.peer_id)))
+		return true
 	if inv.take(id, 1) < 1:
 		return false
+	_light_cig()
+	hud.notify("You light a cigarette. Your hands steady.")
+	return true
+
+
+const SHARE_CALM := 90.0   ## seconds of steady nerves a shared smoke gives both
+
+
+func _light_cig() -> void:
 	if smoking == null:
 		smoking = WSmoke.new()
 		player.cam.add_child(smoking)
 	smoking.light(player)
 	sfx("whoosh", -26, null, 2.2)
-	hud.notify("You light a cigarette.")
-	return true
+
+
+## The nearest friend standing (not downed) within reach, or null.
+func _friend_beside(reach: float):
+	var best = null
+	var bd := reach
+	for pid in avatars:
+		var a = avatars[pid]
+		if is_instance_valid(a) and a.visible and not a.downed:
+			var d: float = a.global_position.distance_to(player.global_position)
+			if d < bd:
+				bd = d
+				best = a
+	return best
+
+
+## A friend gave someone a smoke: the one it was for lights it and steadies.
+func _w_smoke_shared(by: int, to: int) -> void:
+	if to != Net.me() or Net.dedicated:
+		return
+	player.calm_for(SHARE_CALM)
+	if smoking == null or not smoking.lit:
+		_light_cig()
+	hud.notify("%s gives you a smoke. Your hands steady." % Net.name_of(by))
 
 
 ## Eating fills the belly; the healer's things only close wounds.
@@ -19268,4 +19308,26 @@ func debug_cigrain() -> void:
 	weather.sheltered = false
 	await get_tree().create_timer(5.0).timeout
 	print("CIGRAIN calm=%.1f windy=%.1f quicker=%s ash=%s out=%s" % [calm, windy, windy > calm * 1.2, ash, not c.lit])
+	get_tree().quit()
+
+
+## Testing aid: a smoke steadies the hands (less sway, quicker settle) and slows the breath's return;
+## the calm fades after it is out; a smoke given by a friend lights one and steadies too.
+func debug_calm() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var s0: float = player.steady()
+	_w_smoke_shared(7, Net.me())
+	await get_tree().create_timer(0.5).timeout
+	var shared_ok: bool = smoking != null and smoking.lit and player.calm_k() > 0.99
+	var s1: float = player.steady()
+	smoking.put_out()
+	player.calm_until = 0
+	inv.add("cigarettes", 1)
+	smoke("cigarettes")
+	await get_tree().create_timer(0.5).timeout
+	var lit_k: float = player.calm_k()
+	smoking.put_out()
+	await get_tree().create_timer(9.0).timeout
+	print("CALM steadier=%s shared=%s lit=%.2f faded=%s" % [s1 < s0 * 0.9, shared_ok, lit_k, player.calm_k() <= 0.0])
 	get_tree().quit()

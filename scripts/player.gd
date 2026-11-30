@@ -408,9 +408,24 @@ func _eye(delta: float, lift: float) -> void:
 	_drop_was = crouch_drop
 
 
-## How much steadier the aim is: crouched and still, a quarter less sway and spread.
+## How much steadier the aim is: crouched and still, a quarter less sway and spread; a smoke takes a
+## little more off.
 func steady() -> float:
-	return 1.0 - 0.25 * crouch_k * clampf(1.0 - cur_speed / 0.6, 0.0, 1.0)
+	return (1.0 - 0.25 * crouch_k * clampf(1.0 - cur_speed / 0.6, 0.0, 1.0)) * (1.0 - 0.15 * calm_k())
+
+
+var calm_until := 0   ## steady nerves (a smoke, or one shared) last until this tick (ms)
+
+
+## Steady nerves, 0..1: full while a smoke is lit or shared, fading over its last eight seconds.
+## Steadier hands and a quicker settle after each shot, but the breath comes back slower.
+func calm_k() -> float:
+	return clampf(float(calm_until - Time.get_ticks_msec()) / 8000.0, 0.0, 1.0)
+
+
+## Steady nerves for this many seconds (never shortens what is left).
+func calm_for(sec: float) -> void:
+	calm_until = maxi(calm_until, Time.get_ticks_msec() + int(sec * 1000.0))
 
 
 func _blessings(delta: float, dir: Vector3) -> void:
@@ -471,7 +486,7 @@ func _stamina_tick(delta: float, running: bool) -> void:
 	else:
 		_breath = maxf(0.0, _breath - delta)
 		if _breath <= 0.0:
-			stamina = minf(stamina_max, stamina + 24.0 * stamina_mult * delta)
+			stamina = minf(stamina_max, stamina + 24.0 * stamina_mult * (1.0 - 0.3 * calm_k()) * delta)
 	if winded and stamina >= stamina_max * 0.25:
 		winded = false
 	if Game.main and Game.main.hud:

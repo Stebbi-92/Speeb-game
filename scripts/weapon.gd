@@ -571,9 +571,10 @@ func _process(delta: float) -> void:
 			player.get_parent().sfx("whoosh", -14, null, 0.8)   # the last of it, cut off
 	_melee_cool = maxf(0.0, _melee_cool - delta)
 	_switch = maxf(0.0, _switch - delta)
-	_kick = move_toward(_kick, 0.0, delta * 4.0)
-	_climb = move_toward(_climb, 0.0, delta * 1.5)
-	_bloom = move_toward(_bloom, 0.0, delta * (2.2 + 2.0 * _aim))
+	var settle := 1.0 + 0.35 * (player.calm_k() if player.has_method("calm_k") else 0.0)   # a smoke settles the hands
+	_kick = move_toward(_kick, 0.0, delta * 4.0 * settle)
+	_climb = move_toward(_climb, 0.0, delta * 1.5 * settle)
+	_bloom = move_toward(_bloom, 0.0, delta * (2.2 + 2.0 * _aim) * settle)
 	spread_now = shot_spread() if enabled and not blade_out and spec().mode != "rocket" else 0.0
 	if Game.main and Game.main.hud:
 		var glass := _aim > 0.85 and float(ArmsDB.SIGHTS.get(mount(), ArmsDB.SIGHTS[""]).zoom) >= 2.4

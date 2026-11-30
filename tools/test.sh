@@ -50,6 +50,7 @@ check knightwalk debug_knightwalk "KNIGHTWALK knight=(0\.[5-9]|1\.[0-9])[0-9] wa
 check slidesight debug_slidesight "SLIDESIGHT on_slide=[2-9][0-9]* bare_slide=[0-9]+ rides=true"
 check townsafe debug_townsafe "TOWNSAFE low=true held=true out=true raised=true"
 check paws     debug_paws     "PAWS ridden=true walk=[4-9] gallop=(1[5-9]|2[0-9])"
+check calm     debug_calm     "CALM steadier=true shared=true lit=1.00 faded=true"
 check cigrain  debug_cigrain  "CIGRAIN calm=[0-9.]+ windy=[0-9.]+ quicker=true ash=true out=true"
 check quickheal debug_quickheal "QUICKHEAL first=true cure=true last=true kept=true key=F" "WHEEL shared_keys=0 wheel=true"
 check hitbox    debug_hitbox   "HITBOX all=true heads=true"

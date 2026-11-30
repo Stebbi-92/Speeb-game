@@ -216,6 +216,8 @@ func _process(delta: float) -> void:
 	if not lit:
 		return
 	left -= delta * _rate
+	if player and player.has_method("calm_for"):
+		player.calm_for(8.0)   # steady nerves while it burns, fading after
 	if left <= 0.0:
 		_drop_butt()
 		put_out()
