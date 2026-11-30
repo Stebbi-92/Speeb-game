@@ -4006,7 +4006,7 @@ func _crop_look(pid: int) -> void:
 		c.queue_free()
 	if pc.crop == "":
 		return
-	var m: Material = _m.leaf if pc.crop == "tuber_seed" else _m.herb
+	var m: Material = _m.leaf if pc.crop in ["tuber_seed", "ash_leaf_seed"] else _m.herb
 	for i in 6:
 		var x := -0.6 + (i % 3) * 0.6
 		var z := -0.25 + (i / 3) * 0.5
@@ -19391,4 +19391,38 @@ func debug_barter() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var gone_peace: bool = took and int(e._talk) == 4 and inv.count("cigarettes") == c0 - 2
 	print("BARTER asked=%s traded=%s once=%s coat=%s" % [asked, traded, once, gone_peace])
+	get_tree().quit()
+
+
+## Testing aid: roll your own. Ash-leaf seed grows in a planter; the leaf rolls into cigarettes at a
+## bench, with papers or with cloth; and the leaf gives seed back.
+func debug_rollown() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var c := player.global_position - player.global_transform.basis.z * 5.0
+	inv.add("ash_leaf_seed", 1)
+	inv.add("wood", 30)
+	builder._rq_build(1, "planter", Vector3(c.x, terrain.height_at(c.x, c.z), c.z), player.yaw)
+	await get_tree().create_timer(0.5).timeout
+	var planter := -1
+	for pid in pieces:
+		if pieces[pid].kind == "planter":
+			planter = pid
+	inv.take("ash_leaf_seed", 1)
+	_rq_plant(1, planter, "ash_leaf_seed")
+	pieces[planter].sown -= 21.0
+	_crop_look(planter)
+	_rq_harvest(1, planter)
+	var leaf := inv.count("ash_leaf")
+	inv.add("papers", 2)
+	inv.add("cloth", 1)
+	inv.add("ash_leaf", 4)
+	var c0 := inv.count("cigarettes")
+	var rolled := []
+	for r in Items.RECIPES:
+		if r.id == "cigarettes":
+			rolled.append(r.bench)
+			ui._make(r)
+	var seed_back := Items.RECIPES.any(func(r): return r.id == "ash_leaf_seed")
+	print("ROLLOWN grew=%s recipes=%s made=%d seed=%s" % [leaf >= 3, rolled, inv.count("cigarettes") - c0, seed_back])
 	get_tree().quit()

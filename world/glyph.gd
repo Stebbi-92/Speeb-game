@@ -162,6 +162,16 @@ func _picture(item: String, info: Dictionary, c: Color) -> void:
 		"milk":
 			_poly([[0.14, 0.48], [0.86, 0.48], [0.72, 0.8], [0.28, 0.8]], Color(0.75, 0.62, 0.48))
 			_box(0.14, 0.44, 0.72, 0.07, Color(0.97, 0.96, 0.92))
+		"ash_leaf", "ash_leaf_seed":
+			_ln([0.5, 0.9], [0.5, 0.35], Color(0.45, 0.4, 0.25), 0.05)
+			for sx in [-1, 1]:
+				_poly([[0.5, 0.75], [0.5 + sx * 0.36, 0.42], [0.5 + sx * 0.08, 0.38]], Color(0.62, 0.5, 0.28))
+			_poly([[0.5, 0.45], [0.38, 0.18], [0.5, 0.08], [0.62, 0.18]], Color(0.7, 0.56, 0.3))
+			if item == "ash_leaf_seed":
+				_seeds(Color(0.55, 0.5, 0.36))
+		"papers":
+			_poly([[0.2, 0.3], [0.8, 0.24], [0.84, 0.72], [0.24, 0.78]], Color(0.94, 0.92, 0.86))
+			_poly([[0.26, 0.24], [0.74, 0.18], [0.78, 0.3], [0.2, 0.36]], Color(0.75, 0.3, 0.25))
 		"cigarettes":
 			# An open pack, three standing up out of it
 			for i in 3:
