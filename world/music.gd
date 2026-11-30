@@ -7,10 +7,11 @@ extends Node
 
 const FADE := 3.0          ## seconds to cross from one piece to the next
 const REST := [60.0, 150.0]   ## quiet between gentle pieces
-const LOOPS := ["fight", "great", "seventh", "vigil"]
+const LOOPS := ["fight", "great", "seventh", "vigil", "raid"]
 ## slot: [file, loudness in dB]
 const PIECES := {
-	"swell": ["swell", -4.0], "great": ["great", -5.0], "vigil": ["vigil", -3.0], "seventh": ["seventh", -5.0], "fight": ["skirmish", -6.0],
+	"swell": ["swell", -4.0], "great": ["boss", -5.0], "vigil": ["vigil", -3.0], "seventh": ["battle", -5.0], "fight": ["skirmish", -6.0],
+	"raid": ["raid", -5.0],
 	"sea": ["sea", -8.0], "town": ["town", -20.0], "night": ["night", -8.0], "dawn": ["dawn", -6.0],
 }
 
@@ -89,6 +90,11 @@ func want() -> String:
 			return "vigil"
 	if w.night and Wasteland.great_night(w.nights):
 		return "seventh"
+	# A camp raided in the night: its own piece, near the fire, until the raid has been beaten or dawn
+	if w.night and w.raid_t > 0.0 and w.raid_at.distance_to(p) < 120.0:
+		if fight > 0:
+			w.raid_t = maxf(w.raid_t, 30.0)   # raiders still about: hold it
+		return "raid"
 	if fight >= 3:
 		return "fight"
 	if w.player.get("vessel") != null or w.terrain.is_water(p.x, p.z, 0.5):
@@ -107,6 +113,7 @@ func _process(delta: float) -> void:
 		return
 	_t -= delta
 	_swell -= delta
+	w.raid_t -= delta
 	_rest -= delta
 	_fade(delta)
 	if _t > 0.0:

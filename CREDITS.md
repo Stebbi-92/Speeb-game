@@ -24,7 +24,8 @@ Everything else the game uses is free to use (CC0, or CC-BY with credit below), 
 | [Interface Sounds](https://kenney.nl/assets/interface-sounds) | Kenney | CC0 | Menu clicks and knocks, the controller tick, the "no" sound |
 | [Music Jingles](https://kenney.nl/assets/music-jingles) | Kenney | CC0 | Levelling up, finding a town or an isle |
 | [Fantasy Game Music Tracks](https://kmontesdev.itch.io/7-fantasy-music-tracks) | kmontesdev (LoreBook) | CC0 | Music: dawn ("Aural"), towns ("Akash Chamber"), night ("Awakening") |
-| [CC0 Game Music, Volume 1](https://duckhive.itch.io/game-music-1) | duckhive | CC0 | Music: the sea ("Unwind"), the seventh night ("FadeAway"), great ones ("MoistFlames") |
+| [CC0 Game Music, Volume 1](https://duckhive.itch.io/game-music-1) | duckhive | CC0 | Music: the sea ("Unwind") |
+| [Battle Theme](https://opengameart.org/content/battle-theme-0) | Wolfgang_ (Theodore Kerr) | CC0 | Music: the seventh night's great raid ("Battle") |
 
 Some files in the Fantasy Ambient pack carry an "ES_" prefix (Epidemic Sound). Those are not CC0, and the game does not use them.
 
@@ -147,7 +148,7 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 - The beacon bell (`assets/audio/bell.ogg`) is a recorded bell strike from Kenney's Impact Sounds (CC0), deepened and given a hall tail by `tools/make_bell.py`.
 - The shotguns' shots (`assets/audio/shotgun_*.ogg`, `autoshotgun_*.ogg`) are the Free Firearm Sound Library's recordings (CC0) with a sub thump, a crack, a ring from Kenney's Impact Sounds (CC0) and an outdoor echo laid under them in code; the pump's rack after each shot (`pump_rack_*.ogg`) is built from Kenney's RPG Audio and Impact Sounds (CC0). Both by `tools/make_shotgun_audio.py`.
 - The Gunship's sounds are made in code by `tools/make_gunship_audio.py`: its rotor loop (`rotor_gunship.wav`), its missile and its blast entirely, and its cannon (`gunship_cannon_*.ogg`) on the Free Firearm Sound Library's AK-47 recording (CC0), deepened.
-- The beacon vigil's music, "Under A Choking Sky" (`assets/music/vigil.ogg`), and the fights' music out in the waste, "Bitter Ground" (`assets/music/skirmish.ogg`), were made by Steve for Brelm with Google Gemini, an AI music tool.
+- The beacon vigil's music, "Under A Choking Sky" (`assets/music/vigil.ogg`), the fights' music out in the waste, "Bitter Ground" (`assets/music/skirmish.ogg`), the great ones' music, "Siege of the Colossus" (`assets/music/boss.ogg`), and the music of a camp raided at night, "Steel Heartbeat" (`assets/music/raid.ogg`), were made by Steve for Brelm with Google Gemini, an AI music tool.
 - The beacon's swell (`assets/music/swell.ogg`) is made in code (`tools/make_music.py`). The fight loop of the trials (`assets/audio/combat.ogg`) and the prologue's music (`assets/audio/prologue.mp3`) were also made for Brelm, not taken from a pack.
 
 ## Engine
