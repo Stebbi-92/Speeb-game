@@ -6019,6 +6019,10 @@ func _tree_take(key: String, i: int, out: Array) -> void:
 	woodcut.take(key, i, out)
 
 
+var _tar_pools := 0
+var _tar_at: Array = []   ## where each tar pool lies (read back by a check; a headless multimesh keeps none)
+
+
 ## Small stones and dry scrub, for the look of the land only.
 func _scatter_decor() -> void:
 	var r := RandomNumberGenerator.new()
@@ -6047,18 +6051,35 @@ func _scatter_decor() -> void:
 	disc.height = 0.05
 	disc.radial_segments = 14
 	pools.mesh = disc
+	# Tar lies only where the ground is near level, and lies along it: none left floating flat over a slope
 	var spots: Array = []
 	for i in 6000:
 		var x := r.randf_range(-950, 950)
 		var z := r.randf_range(-950, 950)
-		if terrain.biome_name(x, z) == "marsh":
-			spots.append(Vector3(x, terrain.height_at(x, z) + 0.03, z))
+		var sc := r.randf_range(1.5, 5.0)
+		var turn := r.randf() * TAU
+		var thin := r.randf_range(0.5, 1.0)
+		if terrain.biome_name(x, z) != "marsh":
+			continue
+		var lo := INF
+		var hi := -INF
+		for k in 8:
+			var a := TAU * k / 8.0
+			var h := terrain.height_at(x + cos(a) * sc, z + sin(a) * sc)
+			lo = minf(lo, h)
+			hi = maxf(hi, h)
+		if hi - lo > 0.25 * sc:
+			continue   # too steep for a pool to lie in
+		var n: Vector3 = terrain.normal_at(x, z)
+		var tilt := Basis(Quaternion(Vector3.UP, n)) * Basis(Vector3.UP, turn).scaled(Vector3(sc, 1, sc * thin))
+		spots.append(Transform3D(tilt, Vector3(x, terrain.height_at(x, z) + 0.03, z)))
 		if spots.size() >= 900:
 			break
 	pools.instance_count = spots.size()
 	for i in spots.size():
-		var sc := r.randf_range(1.5, 5.0)
-		pools.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(sc, 1, sc * r.randf_range(0.5, 1.0))), spots[i]))
+		pools.set_instance_transform(i, spots[i])
+	_tar_pools = spots.size()
+	_tar_at = spots
 	var pmi := MultiMeshInstance3D.new()
 	pmi.multimesh = pools
 	pmi.material_override = tar
@@ -19070,4 +19091,27 @@ func debug_worldname() -> void:
 	var named := Wasteland.world_name("2")
 	Wasteland.set_world_name("2", "")
 	print("WORLDNAME before=%s named=%s cleared=%s" % [before, named, Wasteland.world_name("2")])
+	get_tree().quit()
+
+
+## Testing aid: tar pools lie along the ground they sit on: every edge within a hand of the ground.
+func debug_tarpools() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var worst := 0.0
+	var bad := 0
+	if true:
+		if true:
+			for t: Transform3D in _tar_at:
+				var g := 0.0
+				for k in 8:
+					var a := TAU * k / 8.0
+					var p: Vector3 = t * Vector3(cos(a), 0, sin(a))
+					g = maxf(g, absf(p.y - terrain.height_at(p.x, p.z)))
+				if g > 0.35:
+					bad += 1
+					if bad < 4:
+						print("TARPOOLS off at ", t.origin, " gap ", snappedf(g, 0.01), " ground ", snappedf(terrain.height_at(t.origin.x, t.origin.z), 0.01))
+				worst = maxf(worst, g)
+	print("TARPOOLS n=%d bad=%d worst_gap=%.2f ok=%s" % [_tar_pools, bad, worst, _tar_pools > 50 and bad == 0])
 	get_tree().quit()
