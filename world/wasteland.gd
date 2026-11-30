@@ -558,7 +558,7 @@ func _place_sounds() -> void:
 		var pl: AudioStreamPlayer = _beds[k]
 		if not is_instance_valid(pl):
 			continue
-		var db := linear_to_db(maxf(float(want[k]), 0.001)) - 11.0
+		var db := linear_to_db(maxf(float(want[k]), 0.001)) - (6.0 if k == "town" else 11.0)   # a town's bustle over its music
 		create_tween().tween_property(pl, "volume_db", maxf(db, -60.0), 0.5)
 
 
