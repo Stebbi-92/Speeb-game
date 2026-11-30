@@ -19150,3 +19150,22 @@ func debug_saddle() -> void:
 		await get_tree().physics_frame
 	print("SADDLE riding=%s blocked=%s down=%s target_after=%s" % [riding, blocked, player.mount == null, player.target == body])
 	get_tree().quit()
+
+
+## Testing aid: the knight and the gravewarden walk by their moves, not a long empty drift (their clips
+## came on one 28-second timeline with the moves at the end).
+func debug_knightwalk() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var out := []
+	for kind in ["knight", "warden"]:
+		var e := spawn_at(kind, player.global_position + Vector3(6, 1, 0))
+		await get_tree().create_timer(0.5).timeout
+		var aps: Array = e.find_children("*", "AnimationPlayer", true, false)
+		var walk := 0.0
+		if not aps.is_empty() and aps[0].has_animation("Walk"):
+			walk = aps[0].get_animation("Walk").length
+		out.append("%s=%.2f" % [kind, walk])
+		e.queue_free()
+	print("KNIGHTWALK %s" % " ".join(out))
+	get_tree().quit()

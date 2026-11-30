@@ -251,6 +251,10 @@ static func _make_real(kind: String, look: Array, own: Array = []) -> FoeBody:
 	b.clips = spec[3]
 	b._float = b.anim == null
 	if b.anim:
+		for a in b.clips:
+			var cn: String = b.clips[a]
+			if cn != "" and b.anim.has_animation(cn):
+				_trim_lead(b.anim.get_animation(cn))
 		for a in ["idle", "walk", "sprint"]:
 			var cn: String = b.clips.get(a, "")
 			if cn != "" and b.anim.has_animation(cn):
@@ -574,3 +578,29 @@ func _process(delta: float) -> void:
 		var m: Node3D = get_child(0)
 		m.rotation.z = sin(_t * 1.3) * 0.06
 		m.rotation.x = sin(_t * 0.9) * 0.05
+
+
+## Some bodies came with every clip on one long timeline: a key at nought, then nothing until the moves
+## begin many seconds on (the knight's walk is the last second of 28). Played as it is, the body drifts
+## through the empty stretch and seems to float. The empty lead is cut, once, so the clip is its moves alone.
+static func _trim_lead(an: Animation) -> void:
+	if an.has_meta("trimmed"):
+		return
+	an.set_meta("trimmed", true)
+	var start := INF
+	for t in an.get_track_count():
+		if an.track_get_key_count(t) > 1:
+			start = minf(start, an.track_get_key_time(t, 1))
+	if start == INF or start < 1.0 or start > an.length - 0.1:
+		return
+	for t in an.get_track_count():
+		var keep := []
+		for k in an.track_get_key_count(t):
+			var kt := an.track_get_key_time(t, k)
+			if kt >= start - 0.001 or an.track_get_key_count(t) == 1:
+				keep.append([maxf(kt - start, 0.0), an.track_get_key_value(t, k), an.track_get_key_transition(t, k)])
+		while an.track_get_key_count(t) > 0:
+			an.track_remove_key(t, 0)
+		for kv in keep:
+			an.track_insert_key(t, kv[0], kv[1], kv[2])
+	an.length = an.length - start

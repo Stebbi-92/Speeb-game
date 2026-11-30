@@ -46,6 +46,7 @@ check minds     debug_minds    "MINDS calm=calm quiet=calm loud=(search|hunt) ba
 check glass     debug_glass    "GLASS old=true new=false"
 check cat       debug_cat      "CAT drains=true blocked=true tamed=true riding=true faster=true sprint=true spent=true shared=true followed=true off=true back=true" "CAT neck=true"
 check saddle    debug_saddle   "SADDLE riding=true blocked=true down=true target_after=true"
+check knightwalk debug_knightwalk "KNIGHTWALK knight=(0\.[5-9]|1\.[0-9])[0-9] warden=(0\.[5-9]|1\.[0-9])[0-9]"
 check quickheal debug_quickheal "QUICKHEAL first=true cure=true last=true kept=true key=F" "WHEEL shared_keys=0 wheel=true"
 check hitbox    debug_hitbox   "HITBOX all=true heads=true"
 check meals     debug_meals    "MEALS hp=true stam=true three=true held=true swapped=true worn=true comfort=1 rested=true xp=true saved=true"
