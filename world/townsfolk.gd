@@ -23,6 +23,18 @@ var _wait := 0.0
 var _speed := 1.3
 var _voice: AudioStreamPlayer3D
 var _rng := RandomNumberGenerator.new()
+var smoker := false     ## one who asks a pilgrim for a smoke now and then
+var _asked := false     ## has asked, and waits to see
+var _smoked_day := -1   ## the day they were given one: they ask once a day at most
+
+## What a smoker gives back for one: a thing or two, and sometimes a word worth more.
+const THANKS := [["shells", 3], ["rounds", 5], ["bandage", 1], ["salt", 4], ["meat", 1], ["cloth", 2], ["coin", 1]]
+const TIPS := [
+	"Eat cooked. Raw meat makes you slow and sick.", "Light a beacon and the land round it grows quieter.",
+	"Crouch and keep still: your aim steadies.", "A camp needs a fire fed through the night. A cold one draws them.",
+	"Rain puts out a smoke. Find a roof first.", "The caravans pay best for salt.",
+	"Hold your breath behind a scope. Not too long.", "Ruins hold more than dust. Bring light.",
+]
 
 
 func setup(lvl, at: Vector3, r: float, seed: int) -> WTownsfolk:
@@ -32,6 +44,7 @@ func setup(lvl, at: Vector3, r: float, seed: int) -> WTownsfolk:
 	who = "folk%d" % seed
 	_rng.seed = seed
 	_speed = _rng.randf_range(1.0, 1.6)
+	smoker = _rng.randf() < 0.3
 	return self
 
 
@@ -60,8 +73,44 @@ func _ready() -> void:
 
 
 func _chat() -> void:
+	if _smoke_talk():
+		return
 	var pool: Array = lines if not lines.is_empty() else LINES
 	var line: String = on_talk.call() if on_talk.is_valid() else pool[_rng.randi() % pool.size()]
+	w.hud.notify(line)
+	_voice.stream = WBabble.make(who, line, clampf(line.length() / 55.0, 0.5, 2.0))
+	fig.talk_t = clampf(line.length() / 15.0, 1.5, 4.0)
+	_voice.play()
+	_wait = 3.0
+	look_at(Vector3(w.player.global_position.x, global_position.y, w.player.global_position.z), Vector3.UP, true)
+
+
+## A smoker asks for one, once a day, of a pilgrim who carries some; asked again, they get it and give back.
+func _smoke_talk() -> bool:
+	if not smoker or on_talk.is_valid() or w.get("inv") == null or int(w.get("day")) == _smoked_day:
+		return false
+	var has: bool = w.inv.count("cigarettes") > 0
+	if not _asked:
+		if not has:
+			return false
+		_asked = true
+		_say(["Spare a smoke? I'll make it worth your while.", "Got a cigarette? I'll trade you for it.", "You smoke? Spare one and I'll see you right."][_rng.randi() % 3])
+		return true
+	if not has:
+		_asked = false
+		return false
+	w.inv.take("cigarettes", 1)
+	_asked = false
+	_smoked_day = int(w.get("day"))
+	var t: Array = THANKS[_rng.randi() % THANKS.size()]
+	w.inv.add(t[0], t[1])
+	var tip: String = "" if _rng.randf() < 0.5 else " " + TIPS[_rng.randi() % TIPS.size()]
+	_say("Bless you. Here, take this.%s" % tip)
+	w.hud.notify("+%d %s" % [t[1], Items.info(t[0]).get("name", t[0])])
+	return true
+
+
+func _say(line: String) -> void:
 	w.hud.notify(line)
 	_voice.stream = WBabble.make(who, line, clampf(line.length() / 55.0, 0.5, 2.0))
 	fig.talk_t = clampf(line.length() / 15.0, 1.5, 4.0)

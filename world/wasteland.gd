@@ -3249,6 +3249,12 @@ func quick_heal() -> void:
 ## Lights a cigarette: it burns down on its own while you keep at whatever you are doing.
 var smoking: WSmoke
 func smoke(id: String) -> bool:
+	# The man in the coat, talking and not yet drawn: hold one out and he takes it and goes his way
+	var coat = _coat_listening(22.0)
+	if coat != null and inv.take(id, 1) >= 1:
+		shared("_rq_coat_smoke", [Net.me(), int(coat.net_id)])
+		hud.notify("You hold out a cigarette.")
+		return true
 	if smoking and smoking.lit:
 		# One already lit: offer one to a friend at your side, and both of you steady for a while
 		var f = _friend_beside(3.5)
@@ -3266,6 +3272,27 @@ func smoke(id: String) -> bool:
 	_light_cig()
 	hud.notify("You light a cigarette. Your hands steady.")
 	return true
+
+
+## The man in the coat near you, still only talking (not drawn, not going), or null.
+func _coat_listening(reach: float):
+	for e in foes.values():
+		if is_instance_valid(e) and e.kind == "stranger" and e.is_alive() and int(e.get("_talk")) in [1, 2] \
+				and e.global_position.distance_to(player.global_position) < reach:
+			return e
+	return null
+
+
+## (host) Someone held a cigarette out to the man in the coat: he takes it and leaves them be.
+func _rq_coat_smoke(by: int, id: int) -> void:
+	if not Net.authority():
+		return
+	var e = foes.get(id)
+	if not is_instance_valid(e) or e.kind != "stranger" or not int(e.get("_talk")) in [1, 2]:
+		return
+	e._talk = 4
+	e._going_t = 4.0
+	e._stranger_says(["Kind. I'll smoke it on my way. Sleep easy, walker.", "A fair answer. Another night, then.", "Hm. You learn the waste's manners. Go well."][randi() % 3])
 
 
 const SHARE_CALM := 90.0   ## seconds of steady nerves a shared smoke gives both
@@ -19330,4 +19357,38 @@ func debug_calm() -> void:
 	smoking.put_out()
 	await get_tree().create_timer(9.0).timeout
 	print("CALM steadier=%s shared=%s lit=%.2f faded=%s" % [s1 < s0 * 0.9, shared_ok, lit_k, player.calm_k() <= 0.0])
+	get_tree().quit()
+
+
+## Testing aid: a smoker in town asks for a cigarette, then takes it and gives something back, once a
+## day; the man in the coat, held out one, takes it and goes his way without drawing.
+func debug_barter() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	inv.add("cigarettes", 3)
+	var f := WTownsfolk.new().setup(self, player.global_position + Vector3(2, 0, 0), 4.0, 77)
+	add_child(f)
+	f.smoker = true
+	var c0 := inv.count("cigarettes")
+	f._chat()
+	var asked: bool = f._asked and inv.count("cigarettes") == c0
+	var n0 := 0
+	for t in WTownsfolk.THANKS:
+		n0 += inv.count(t[0])
+	f._chat()
+	var n1 := 0
+	for t in WTownsfolk.THANKS:
+		n1 += inv.count(t[0])
+	var traded: bool = inv.count("cigarettes") == c0 - 1 and n1 > n0
+	f._chat()
+	var once: bool = inv.count("cigarettes") == c0 - 1 and not f._asked
+	f.queue_free()
+	var q := player.global_position + Vector3(15, 0, 0)
+	var e = spawn_at("stranger", Vector3(q.x, terrain.height_at(q.x, q.z) + 1.5, q.z))
+	await get_tree().create_timer(0.5).timeout
+	e._talk = 1
+	var took := smoke("cigarettes")
+	await get_tree().create_timer(1.0).timeout
+	var gone_peace: bool = took and int(e._talk) == 4 and inv.count("cigarettes") == c0 - 2
+	print("BARTER asked=%s traded=%s once=%s coat=%s" % [asked, traded, once, gone_peace])
 	get_tree().quit()
