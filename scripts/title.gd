@@ -195,8 +195,8 @@ func _build_menu() -> void:
 	# The waste first: it is where the game is now. The trials and the pilgrim's own things wait one step in.
 	var last := _last_world()
 	if last != "":
-		_menu.add_child(_said(_btn("Continue", func(): _play_world(last), 32), "Back to World %s, where you left it." % _roman(last)))
-		_menu.add_child(_note("World %s   ·   %s" % [_roman(last), Wasteland.describe(last).split(", seed")[0]]))
+		_menu.add_child(_said(_btn("Continue", func(): _play_world(last), 32), "Back to %s, where you left it." % Wasteland.world_name(last)))
+		_menu.add_child(_note("%s   ·   %s" % [Wasteland.world_name(last), Wasteland.describe(last).split(", seed")[0]]))
 	_menu.add_child(_said(_btn("The Ashen Waste", _show_waste), "The open world. Start a new world or go back to one of your three."))
 	_menu.add_child(_said(_btn("Walk Together", _show_together), "Play with friends: host a game, join with a code, or find one."))
 	_menu.add_child(_said(_btn("The Trials", func(): _open_sub(_trials)), "The nine story trials, one after another."))
@@ -415,8 +415,17 @@ func _world_card(slot: String) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	card.add_child(v)
-	var name := _small("World %s" % _roman(slot), hud.PALE, 24)
+	# The name: click it and type to rename; Enter or clicking away keeps it, empty gives back the number
+	var name := _field(Wasteland.world_name(slot) if Wasteland.world_name(slot) != "World %s" % _roman(slot) else "", "World %s" % _roman(slot), 360)
 	name.add_theme_font_override("font", hud.title_font)
+	name.add_theme_font_size_override("font_size", 24)
+	name.max_length = 32
+	name.tooltip_text = "Click to name this world"
+	var empty := StyleBoxEmpty.new()
+	name.add_theme_stylebox_override("normal", empty)
+	var keep := func(_t = null): Wasteland.set_world_name(slot, name.text); name.release_focus()
+	name.text_submitted.connect(keep)
+	name.focus_exited.connect(func(): Wasteland.set_world_name(slot, name.text))
 	v.add_child(name)
 	v.add_child(_small(d if d != "" else "Not yet walked", hud.DIM, 16))
 	var row := HBoxContainer.new()
@@ -432,7 +441,7 @@ func _world_card(slot: String) -> Control:
 		row.add_child(_btn("Walk", func(): _play_world(slot), 20))
 		row.add_child(_btn("Export", func(): _export_world(slot), 18))
 		row.add_child(_btn("Delete", func():
-			hud.ask("Delete World %s for good?" % _roman(slot), "Delete", func(): _delete_world(slot); _show_waste()), 18))
+			hud.ask("Delete %s for good?" % Wasteland.world_name(slot), "Delete", func(): _delete_world(slot); _show_waste()), 18))
 	return card
 
 
@@ -443,7 +452,7 @@ func _export_world(slot: String) -> void:
 	var dir := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS).path_join("Brelm")
 	DirAccess.make_dir_recursive_absolute(dir)
 	var stamp := Time.get_datetime_string_from_system().replace(":", "-").replace("T", " ")
-	var out := dir.path_join("Brelm World %s %s.zip" % [_roman(slot), stamp])
+	var out := dir.path_join("Brelm %s %s.zip" % [Wasteland.world_name(slot).validate_filename(), stamp])
 	var zip := ZIPPacker.new()
 	if zip.open(out) != OK:
 		_hint_text("Could not write to %s." % dir)
@@ -463,6 +472,7 @@ func _export_world(slot: String) -> void:
 
 
 func _delete_world(slot: String) -> void:
+	Wasteland.set_world_name(slot, "")
 	for ext in ["", ".bak", ".tmp", ".damaged", ".bak.damaged", ".tmp.damaged"]:
 		DirAccess.remove_absolute(Wasteland.world_path(slot) + ext)
 
@@ -1178,7 +1188,7 @@ func _on_roster() -> void:
 			var ws := OptionButton.new()
 			for i in 3:
 				var d := Wasteland.describe(str(i + 1))
-				ws.add_item("World %s  (%s)" % [["I", "II", "III"][i], d if d != "" else "unwalked"])
+				ws.add_item("%s  (%s)" % [Wasteland.world_name(str(i + 1)), d if d != "" else "unwalked"])
 			ws.selected = int(Game.world_slot) - 1
 			ws.add_theme_font_size_override("font_size", 17)
 			ws.item_selected.connect(func(i): Game.world_slot = str(i + 1))

@@ -8348,6 +8348,35 @@ static func world_path(s: String) -> String:
 	return "user://wasteland/world_%s.dat" % s
 
 
+const NAMES_PATH := "user://wasteland/names.json"
+
+## A world's name: the one its keeper gave it, or World I, II or III.
+static func world_name(s: String) -> String:
+	var n := str(_names().get(s, "")).strip_edges()
+	return n if n != "" else "World %s" % ["I", "II", "III"][clampi(int(s) - 1, 0, 2)]
+
+
+## Names a world; an empty name gives it back its number.
+static func set_world_name(s: String, n: String) -> void:
+	var all := _names()
+	n = n.strip_edges().left(32)
+	if n == "":
+		all.erase(s)
+	else:
+		all[s] = n
+	DirAccess.make_dir_recursive_absolute("user://wasteland")
+	var f := FileAccess.open(NAMES_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(all))
+
+
+static func _names() -> Dictionary:
+	if not FileAccess.file_exists(NAMES_PATH):
+		return {}
+	var d = JSON.parse_string(FileAccess.get_file_as_string(NAMES_PATH))
+	return d if d is Dictionary else {}
+
+
 func _char_path() -> String:
 	return "user://wasteland/char_%s.dat" % world_uid
 
@@ -19032,3 +19061,13 @@ static func _med(a: Array) -> float:
 	var s := a.duplicate()
 	s.sort()
 	return float(s[s.size() / 2])
+
+
+## Testing aid: a world takes the name its keeper gives it, keeps it, and gives it up when cleared.
+func debug_worldname() -> void:
+	var before := Wasteland.world_name("2")
+	Wasteland.set_world_name("2", "  Ashfall Keep  ")
+	var named := Wasteland.world_name("2")
+	Wasteland.set_world_name("2", "")
+	print("WORLDNAME before=%s named=%s cleared=%s" % [before, named, Wasteland.world_name("2")])
+	get_tree().quit()
