@@ -19169,3 +19169,23 @@ func debug_knightwalk() -> void:
 		e.queue_free()
 	print("KNIGHTWALK %s" % " ".join(out))
 	get_tree().quit()
+
+
+## Testing aid: a sight fitted to the pistol rides on its slide.
+func debug_slidesight() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var wp: Arms = player.weapon
+	var n: Node3D = wp._build("pistol", ["red_dot"])
+	add_child(n)
+	var slide: Node3D = n.get_meta("pump")
+	var on := 0
+	for c in slide.find_children("*", "MeshInstance3D", true, false):
+		on += 1
+	var plain: Node3D = wp._build("pistol", [])
+	add_child(plain)
+	var off := 0
+	for c in (plain.get_meta("pump") as Node3D).find_children("*", "MeshInstance3D", true, false):
+		off += 1
+	print("SLIDESIGHT on_slide=%d bare_slide=%d rides=%s" % [on, off, on > off])
+	get_tree().quit()

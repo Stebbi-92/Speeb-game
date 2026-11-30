@@ -2235,6 +2235,7 @@ func _build(g: String, mnts = null) -> Node3D:
 	for m in fit:
 		if ArmsDB.ATTACHMENTS.has(m) and ArmsDB.ATTACHMENTS[m].slot == "sight":
 			sight = m
+	var before_sight := n.get_children()
 	# The pack's own sight, on a rail, where it has one
 	var scan_eye := -1.0
 	if sight != "" and scan_top > -1.0:
@@ -2292,6 +2293,21 @@ func _build(g: String, mnts = null) -> Node3D:
 					var h := maxf(0.008, eye - front.y)
 					_box(Vector3(0.004, h, 0.006), Vector3(0, front.y + h * 0.5, front.z), dark, n)
 					_box(Vector3(0.012, 0.003, 0.01), Vector3(0, front.y + 0.001, front.z), dark, n)
+	# A sight on a pistol's slide rides on the slide: it goes back with it on each shot and reload
+	if g in SLIDE_SIGHT and n.has_meta("pump") and n.get_meta("pump") is Node3D:
+		var slide: Node3D = n.get_meta("pump")
+		var to_slide := Transform3D.IDENTITY
+		var at: Node = slide
+		while at != null and at != n:
+			to_slide = (at as Node3D).transform * to_slide
+			at = at.get_parent()
+		if at == n:
+			for c in n.get_children():
+				if c is Node3D and not c in before_sight and c != slide:
+					var xf: Transform3D = to_slide.affine_inverse() * (c as Node3D).transform
+					n.remove_child(c)
+					slide.add_child(c)
+					(c as Node3D).transform = xf
 	for m in fit:
 		if ArmsDB.ATTACHMENTS.has(m) and ArmsDB.ATTACHMENTS[m].slot in ["muzzle", "grip"]:
 			var put: Variant = _put_acc(n, g, m, tip, fore)
@@ -2726,6 +2742,8 @@ const BREAK_REAR := {"hand_cannon": -0.075}
 ## Guns with two barrels side by side: how far each bore is out from the middle (a shot flashes from the one fired,
 ## and a muzzle part is fitted to each).
 const BORES := {"hand_cannon": 0.0153}
+## Guns whose fitted sight sits on the slide, and so goes back with it.
+const SLIDE_SIGHT := ["pistol"]
 ## A "rail" part that the model has set aside from the gun (in the model's own metres): moved onto the receiver.
 const SCAN_RAIL := {"carbine": Vector3(0.1, 0.0, 0.0)}
 const SCANNED_GUNS := {
