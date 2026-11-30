@@ -213,7 +213,7 @@ def to_level(x, target, gain_db=9.0):
 metal = {k: load(os.path.join(KEN, k + ".ogg")) for k in ["metalLatch", "metalClick", "impactMetal_heavy_001",
 	"impactMetal_medium_002", "impactMetal_light_003", "impactMetal_medium_000", "impactMetal_light_001"]}
 
-for gun, kit in KITS.items():
+for gun, kit in ({} if os.environ.get("RACK_ONLY") else KITS).items():   # RACK_ONLY=1: the pump's rack alone
 	for v, (take, ratio, seed) in enumerate(VARIANTS, 1):
 		rng = np.random.default_rng(seed + (0 if gun == "shotgun" else 100))
 		n = int(kit["length"] * SR)
@@ -293,7 +293,7 @@ for v, seed in enumerate([5, 6, 7], 1):
 	hit("metalLatch", 0.035, 0.8, 0.55)
 	hit("impactMetal_medium_002", 0.05, 0.75, 0.7)   # back: the stop
 	knock(0.05, 190, 0.45)
-	hit("impactMetal_light_001", 0.11, 1.2, 0.18)    # the case kicked out
+	# no case kicked out here: its bright ring read as a ping, and the case is heard landing in game
 	slide(0.26, 0.07, 2000, 0.22)                # forward
 	hit("metalClick", 0.32, 0.85, 0.5)
 	hit("impactMetal_medium_000", 0.33, 0.85, 0.85)  # home: the lock

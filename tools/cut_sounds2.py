@@ -41,7 +41,7 @@ SOUNDS = {
 	"step": ([RPG + "footstep0%d.ogg" % i for i in range(5)], 0.5, "step.wav"),
 	# The shotgun's action and its shells
 	"pump": ([MAG + "crossbow_load_b.wav", MAG + "crossbow_load_c.wav", RPG + "metalLatch.ogg"], 0.6, "pump.wav"),
-	"shell": ([RPG + "metalClick.ogg", IMP + "impactMetal_light_000.ogg", IMP + "impactMetal_light_001.ogg"], 0.45, "shell.wav"),
+	"shell": ([RPG + "metalClick.ogg"], 0.45, "shell.wav"),   # shell_2 and _3 are shell_1 at 0.93 and 1.07 (the light metal impacts rang like a ping)
 	# The menu's no. (Not the bell: the packs' bells are short clangs, and the beacons want a long toll.)
 	"deny": ([UI + "error_00%d.ogg" % i for i in range(1, 5)], 0.6, "deny.wav"),
 }
