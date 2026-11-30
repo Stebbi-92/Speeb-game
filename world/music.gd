@@ -10,7 +10,7 @@ const REST := [60.0, 150.0]   ## quiet between gentle pieces
 const LOOPS := ["fight", "great", "seventh", "vigil"]
 ## slot: [file, loudness in dB]
 const PIECES := {
-	"swell": ["swell", -4.0], "great": ["great", -5.0], "vigil": ["seventh", -3.0], "seventh": ["seventh", -5.0], "fight": ["fight", -6.0],
+	"swell": ["swell", -4.0], "great": ["great", -5.0], "vigil": ["vigil", -3.0], "seventh": ["seventh", -5.0], "fight": ["skirmish", -6.0],
 	"sea": ["sea", -8.0], "town": ["town", -20.0], "night": ["night", -8.0], "dawn": ["dawn", -6.0],
 }
 
