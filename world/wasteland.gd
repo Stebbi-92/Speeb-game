@@ -8840,6 +8840,49 @@ func debug_vigil() -> void:
 	get_tree().quit()
 
 
+## Testing aid (first hour): a new pilgrim keeps the first vigil standing still, healed as they go: how
+## many forms come, how many at once, how soon the first reaches the bowl, and the harm a keeper who
+## never fights back would take. A measure of the first fight, not a pass or fail.
+func debug_firstvigil() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	Engine.time_scale = 2.0
+	var b: Vector3 = beacon_nodes[0].pos
+	player.place(b + Vector3(0, 2.5, 6), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	enemies.clear()
+	inv.add("beacon_oil", 1)
+	_beacon_touched(0)
+	var t0 := Time.get_ticks_msec()
+	var seen := {}
+	var most := 0
+	var first_reach := -1.0
+	var harm := 0.0
+	while vigils.has(0) and (Time.get_ticks_msec() - t0) / 1000.0 * 2.0 < 400.0:
+		var gs := (Time.get_ticks_msec() - t0) / 1000.0 * 2.0
+		var now := 0
+		for e in enemies:
+			if is_instance_valid(e) and e.is_alive():
+				now += 1
+				seen[e.get_instance_id()] = e.kind
+				if first_reach < 0.0 and e.global_position.distance_to(player.global_position) < 4.0:
+					first_reach = gs
+		most = maxi(most, now)
+		if player.health < player.max_health:
+			harm += player.max_health - player.health
+			player.health = player.max_health
+		await get_tree().create_timer(0.25).timeout
+	var kinds := {}
+	for k in seen.values():
+		kinds[k] = int(kinds.get(k, 0)) + 1
+	print("FIRSTVIGIL lasted=%.0fs lit=%s came=%d most_at_once=%d first_reach=%.0fs harm=%.0f kinds=%s" % [(Time.get_ticks_msec() - t0) / 1000.0 * 2.0, 0 in lit, seen.size(), most, first_reach, harm, kinds])
+	Engine.time_scale = 1.0
+	get_tree().quit()
+
+
 ## Testing aid: stands at the south gate of Cinderwick, then opens the map, then the talk of its elder.
 func debug_show() -> void:
 	print("UI size ", ui.size, " compass ", ui._compass.get_global_rect(), " clock ", ui._clock.get_global_rect(), " root ", hud.root.size)
