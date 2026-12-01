@@ -3063,6 +3063,8 @@ func _made_cap(id: String) -> int:
 	for role in Items.STOCK:
 		for k in Items.STOCK[role] + Wasteland.SAFE_STOCK.get(role, []):
 			sold[k] = true
+	if sold.has(id):   # never fetches what the cheapest trader asks for it
+		cap = maxi(1, ceili(Items.info(id).value * 2.0 * best) - 1)
 	for r in Items.RECIPES:
 		if r.id != id:
 			continue

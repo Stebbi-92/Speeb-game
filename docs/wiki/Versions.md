@@ -2,6 +2,17 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.28.0 (a smoke by the fire)
+
+- **Smoke key:** O (or the controller wheel); tap to light, hold for a wheel of choices.
+- **Side path:** nothing needs smoking; it is there if you want it.
+- **Leaves:** salt-leaf, ember-leaf and cured ash-leaf, each with its own cigarette.
+- **Curing Rack:** cures ash-leaf in a day; rain slows it.
+- **Lights:** lighter, fire, beacon, a friend's smoke or a match; matches fail in wind and rain; cigarette case.
+- **Pouch:** two places for smokes and two for lights in your pack; ten matches to start.
+- **Fireside and breaks:** quicker breath by a fire; sit down for a smoke break.
+- **Townsfolk:** remember a shared smoke; their trader asks a little less.
+
 ## 0.27.0 (the first hour)
 
 - **First hour:** steps done early count; dodge taught when a foe comes near; gentler first vigil.

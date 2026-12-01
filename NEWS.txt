@@ -1,3 +1,20 @@
+Brelm alpha 0.28.0: a smoke by the fire
+
+- A smoke key (O, and Smoke on the controller wheel). Tap it to light one, or to give a friend beside you a smoke. Hold it for a small wheel: light, put out, take a break, lean in, share, offer one to a townsman or the man in the coat, roll one by hand.
+- Smoking stays a side path: nothing in the waste needs it, and you can play the whole way without a single cigarette.
+- Three new leaves and their cigarettes: salt-leaf (slow burning), ember-leaf (a stronger steadying) and cured ash-leaf (the calm lasts much longer). Salt-leaf comes from traders and caravans, ember-leaf from Order stores and vaults.
+- A Curing Rack (third fire): hang ash-leaf for a day and it cures. Rain on an open rack slows it, so give it a roof.
+- A cigarette needs a light now: a lighter, a fire or lit beacon, a friend's lit one, or a match. Matches can fail in wind and rain; a cigarette case keeps them dry. Craft matches by hand, and lighters at a bench.
+- A pouch in your pack: two places for smokes and two for lights, kept apart from everything else.
+- New pilgrims start with ten matches.
+- Smoke by a fire and your breath comes back quicker; friends smoking by the same fire mend a little.
+- Take a smoke break: you sit, the music falls quiet and time passes quicker alone. Any move gets you up, and a foe close by ends it.
+- Townsfolk you have given a smoke remember you, greet you, and their trader asks a little less.
+- Traders pay more for cigarettes than for most things.
+- Your journal keeps a line on what you have smoked, shared and given.
+- Steadier checks behind the scenes, and a long co-op test with bots.
+- An in-game update from 0.27.
+
 Brelm alpha 0.27.0: the first hour
 
 - The first steps notice what you have already done: gather, open your pack, map or journal, make, build, light a fire, and they count. Dodging is taught when the first foe comes near, not with nothing in sight.

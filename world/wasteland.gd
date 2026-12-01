@@ -14620,7 +14620,7 @@ func debug_quickheal() -> void:
 		for d in Game.CONTROLS:
 			if c[0] < d[0] and c[0] != "pause" and Game.keys_of(c[0]).any(func(k): return k in Game.keys_of(d[0])):
 				shared_keys += 1
-	var wheel: bool = InputMap.has_action("pad_wheel") and PadWheel.pick(Vector2(0, -1)) == 0 and PadWheel.pick(Vector2(1, 0)) == 3 and hud.root.find_children("*", "PadWheel", true, false).size() == 1
+	var wheel: bool = InputMap.has_action("pad_wheel") and PadWheel.pick(Vector2(0, -1)) == 0 and PadWheel.pick(Vector2.UP.rotated(TAU * 3 / PadWheel.ENTRIES.size())) == 3 and hud.root.find_children("*", "PadWheel", true, false).size() == 1
 	print("WHEEL shared_keys=%d wheel=%s" % [shared_keys, wheel])
 	get_tree().quit()
 
@@ -19261,10 +19261,11 @@ func debug_polish2() -> void:
 	e.flinch(30.0, f)
 	e.die(true)
 	await get_tree().create_timer(0.9).timeout
-	var fell: bool = is_instance_valid(e) and absf(e.rotation.x) > 1.0 and e.scale.y > 0.9
+	var fell: bool = is_instance_valid(e) and e.global_basis.y.normalized().angle_to(Vector3.UP) > 0.8 and e.scale.y > 0.9
 	await get_tree().create_timer(3.0).timeout
 	var gone: bool = not is_instance_valid(e)
 	print("POLISH2 words=%s pad=%s reset=%s turned=%s rest=%s fell=%s gone=%s" % [words, pad, reset, turned, rest, fell, gone])
+	get_tree().quit()
 
 
 ## Testing aid: a great one (BOSS, default boss_ash) at noon before the eye, the sky behind it, a few frames in
@@ -19743,8 +19744,8 @@ func debug_saddle() -> void:
 	body.set_meta("prompt", "Open the chest")
 	body.set_meta("on_interact", func(): opened[0] += 1)
 	add_child(body)
-	body.global_transform = player.ray.global_transform.translated_local(Vector3(0, 0, -1.6))
-	for i in 6:
+	for i in 6:   # kept right ahead: the cat may still be turning under you
+		body.global_transform = player.ray.global_transform.translated_local(Vector3(0, 0, -1.6))
 		await get_tree().physics_frame
 	var blocked: bool = player.target == null and hud.prompt.text.contains("Get down first")
 	_on_interact_pressed()

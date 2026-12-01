@@ -67,7 +67,7 @@ func _process(delta: float) -> void:
 			if choice >= 0 and choice < entries.size() and _usable():
 				w.smoke_do(str(entries[choice][0]))
 		elif _usable():
-			w.smoke("cigarettes")   # a tap
+			w.smoke(w.cig_pick())   # a tap
 		choice = -1
 
 
