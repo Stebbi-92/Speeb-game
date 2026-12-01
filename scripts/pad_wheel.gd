@@ -8,10 +8,10 @@ const HOLD := 0.2   ## held this long before the wheel shows (a quick tap shows 
 const ENTRIES := [
 	["quick_heal", "Best healing"], ["whistle", "Whistle"], ["revive", "Smelling salts"], ["fellowship", "Players"],
 	["slot_1", "Relic 1"], ["slot_2", "Relic 2"], ["slot_3", "Relic 3"], ["slot_4", "Relic 4"], ["slot_5", "Relic 5"],
-	["slot_6", "Relic 6"], ["slot_7", "Relic 7"], ["slot_8", "Claw"], ["slot_9", "Censer"],
+	["slot_6", "Relic 6"], ["slot_7", "Relic 7"], ["slot_8", "Claw"], ["slot_9", "Censer"], ["smoke", "Smoke"],
 ]
 ## Read by polling (Input.is_action_just_pressed), so pressed for a frame; the rest are read as input events.
-const POLLED := ["quick_heal", "whistle", "revive"]
+const POLLED := ["quick_heal", "whistle", "revive", "smoke"]
 
 var held := false
 var _t := 0.0

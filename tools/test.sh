@@ -4,10 +4,17 @@ G=${GODOT:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}
 cd "$(dirname "$0")/.."
 D=$(mktemp -d)
 pass=0; fail=0
+n_check=0
 check() {   # name, call, then patterns that must all be in the output
 	local name=$1 call=$2; shift 2
+	n_check=$((n_check+1))
+	# FROM=n / UPTO=n run only that stretch of the list; ONLY="a b c" only those names
+	[ -n "$FROM" ] && [ $n_check -lt $FROM ] && return
+	[ -n "$UPTO" ] && [ $n_check -gt $UPTO ] && return
+	[ -n "$ONLY" ] && [[ " $ONLY " != *" $name "* ]] && return
+	local t0=$SECONDS
 	local data=$D
-	{ [ "$name" = minds ] || [ "$name" = ending ] || [ "$name" = dev ] || [ "$name" = boat ] || [ "$name" = knock ] || [ "$name" = newarms ] || [ "$name" = floors ] || [ "$name" = tiers ] || [ "$name" = calm ] || [ "$name" = barter ] || [ "$name" = cigrain ] || [ "$name" = rollown ]; } && data=$(mktemp -d)   # a fresh world: earlier checks leave camps and floors about
+	data=$(mktemp -d)   # every check gets a fresh world: earlier checks leave camps, floors, lit beacons and a full pack about
 	if [[ $call == sh:* ]]; then   # a check of its own, in a script (several programs at once)
 		GODOT=$G bash tools/${call#sh:} > "$D/$name.log" 2>&1
 	else
@@ -16,7 +23,8 @@ check() {   # name, call, then patterns that must all be in the output
 	local ok=1
 	grep -q "SCRIPT ERROR" "$D/$name.log" && ok=0
 	for p in "$@"; do grep -qE "$p" "$D/$name.log" || ok=0; done
-	if [ $ok = 1 ]; then echo "pass  $name"; pass=$((pass+1)); else echo "FAIL  $name   (log: $D/$name.log)"; fail=$((fail+1)); fi
+	local dt=$((SECONDS-t0))
+	if [ $ok = 1 ]; then echo "pass  $name  ${dt}s"; pass=$((pass+1)); else echo "FAIL  $name  ${dt}s   (log: $D/$name.log)"; fail=$((fail+1)); fi
 }
 check take_all   debug_takeall  "TAKEALL asked=3 hide=3 meat=2 bone=6 satchel_gone=true" "TAKEALL full asked=1 still_there=true" "TIDY wood=12"
 check combat     debug_combat   "COMBAT wind frames=[1-9]" "COMBAT dodged hp ([0-9]+) -> \\1$" "COMBAT staggered=true wind_cancelled=true" "head ray hits=true body ray hits=false"
@@ -25,7 +33,7 @@ check guideearly debug_guideearly "GUIDEEARLY held=0 after_walk=6 town=true"
 check guidedodge debug_guidedodge "GUIDEDODGE passed=true later_said=true"
 check firsthour debug_firsthour "FIRST town arrived=true" "FIRST summary lines=[0-9]+ cut_short=0"
 check worldname debug_worldname "WORLDNAME before=World II named=Ashfall Keep cleared=World II"
-check tarpools debug_tarpools "TARPOOLS n=[0-9]+ worst_gap=[0-9.]+ ok=true"
+check tarpools debug_tarpools "TARPOOLS n=[0-9]+ bad=0 worst_gap=[0-9.]+ ok=true"
 check base_stock debug_basestock "STOCK paid true"
 check knock      debug_knock    "KNOCK idol start=[0-9.]+ furthest=(1[0-2]|[0-9])\\." "KNOCK rusher start=[0-9.]+ furthest=(1[0-3]|[0-9])\\."
 check chest_name debug_chestname "CHESTNAME .*panel=container saved=mjikbr"
@@ -52,6 +60,7 @@ check townsafe debug_townsafe "TOWNSAFE low=true held=true out=true raised=true"
 check paws     debug_paws     "PAWS ridden=true walk=[4-9] gallop=(1[5-9]|2[0-9])"
 check barter   debug_barter   "BARTER asked=true traded=true once=true coat=true"
 check rollown  debug_rollown  "ROLLOWN grew=true recipes=\\[true, true\\] made=7 seed=true"
+check smokekey  debug_smokekey 'SMOKEKEY key=O tap=true wheel=true ids=\["out", "roll"\] out=true rolled=true offers=true took=true once=true none=true'
 check calm     debug_calm     "CALM steadier=true shared=true lit=1.00 faded=true"
 check cigrain  debug_cigrain  "CIGRAIN calm=[0-9.]+ windy=[0-9.]+ quicker=true ash=true out=true"
 check quickheal debug_quickheal "QUICKHEAL first=true cure=true last=true kept=true key=F" "WHEEL shared_keys=0 wheel=true"

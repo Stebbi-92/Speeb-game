@@ -323,6 +323,7 @@ func intro() -> void:
 	guide = WGuide.new()
 	guide.w = self
 	hud.root.add_child(guide)
+	hud.root.add_child(WSmokeMenu.new().setup(self))   # the smoke key's wheel
 	inv.changed.connect(func(): if ready_world: autosave_soon(20.0))
 	skills.changed.connect(_apply_skills)
 	player.weapon.reserve_max = 400
@@ -3272,6 +3273,87 @@ func smoke(id: String) -> bool:
 	_light_cig()
 	hud.notify("You light a cigarette. Your hands steady.")
 	return true
+
+
+## What the smoke key's wheel offers here and now: [what, label].
+func smoke_options() -> Array:
+	var n := inv.count("cigarettes")
+	var out: Array = []
+	var lit_now := smoking != null and smoking.lit
+	if lit_now:
+		out.append(["out", "Put it out"])
+	elif n > 0:
+		out.append(["light", "Light one"])
+	var f = _friend_beside(3.5)
+	if f != null and n >= (1 if lit_now else 2):
+		out.append(["share", "Share with %s" % Net.name_of(int(f.peer_id))])
+	if n > 0 and _coat_listening(22.0) != null:
+		out.append(["coat", "Offer one to the man in the coat"])
+	var folk = _folk_beside(4.0)
+	if n > 0 and folk != null:
+		out.append(["folk", "Offer one to the townsman"])
+	if inv.count("ash_leaf") >= 1 and inv.count("papers") >= 1:
+		out.append(["roll", "Roll one by hand"])
+	if out.is_empty():
+		out.append(["none", "No cigarettes"])
+	return out
+
+
+## Does what was chosen on the smoke wheel.
+func smoke_do(what: String) -> void:
+	match what:
+		"light":
+			if inv.take("cigarettes", 1) >= 1:
+				_light_cig()
+				hud.notify("You light a cigarette. Your hands steady.")
+		"out":
+			if smoking and smoking.lit:
+				smoking.put_out()
+				hud.notify("You pinch it out.")
+		"share":
+			var f = _friend_beside(3.5)
+			if f == null:
+				return
+			if not (smoking and smoking.lit):
+				if inv.take("cigarettes", 1) < 1:
+					return
+				_light_cig()
+			if inv.take("cigarettes", 1) < 1:
+				return
+			player.calm_for(SHARE_CALM)
+			shared("_w_smoke_shared", [Net.me(), int(f.peer_id)])
+			hud.notify("You light two and give %s one." % Net.name_of(int(f.peer_id)))
+		"coat":
+			var coat = _coat_listening(22.0)
+			if coat != null and inv.take("cigarettes", 1) >= 1:
+				shared("_rq_coat_smoke", [Net.me(), int(coat.net_id)])
+				hud.notify("You hold out a cigarette.")
+		"folk":
+			var folk = _folk_beside(4.0)
+			if folk != null:
+				folk.offer_smoke()
+		"roll":
+			if inv.count("ash_leaf") >= 1 and inv.count("papers") >= 1:
+				inv.take("ash_leaf", 1)
+				inv.take("papers", 1)
+				inv.add("cigarettes", 1)
+				sfx("carve", -24, null, 1.6)
+				hud.notify("You roll one, thin and a little crooked. A bench would make four from two.")
+		"none":
+			hud.notify("You have no cigarettes.")
+
+
+## The nearest townsman within reach, or null.
+func _folk_beside(reach: float):
+	var best = null
+	var bd := reach
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if is_instance_valid(f) and f.is_inside_tree():
+			var d: float = f.global_position.distance_to(player.global_position)
+			if d < bd:
+				bd = d
+				best = f
+	return best
 
 
 ## The man in the coat near you, still only talking (not drawn, not going), or null.
@@ -9988,6 +10070,145 @@ func debug_snapclient() -> void:
 	get_tree().quit()
 
 
+
+## Testing aid (host): a long co-op soak. The host stays put, sends foes at every bot now and then and
+## brings a new dawn every few minutes; every half minute it counts what the world holds, so anything that
+## only grows, or a bot that drops away, shows. SOAK_MIN minutes (default 20).
+func debug_soakhost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	var mins := float(OS.get_environment("SOAK_MIN")) if OS.get_environment("SOAK_MIN") != "" else 20.0
+	print("SOAKHOST ready")
+	var t0 := Time.get_ticks_msec()
+	var kinds: Array = ["rusher", "spitter", "idol"]
+	var first := {}
+	var most := 0
+	var tick := 0
+	while (Time.get_ticks_msec() - t0) / 60000.0 < mins:
+		await get_tree().create_timer(10.0).timeout
+		tick += 1
+		most = maxi(most, Net.players.size())
+		if tick % 2 == 0:   # foes for every bot, a few at a time, so the world stays busy but not choked
+			for a in avatars.values():
+				if is_instance_valid(a) and enemies.size() < 40:
+					var at: Vector3 = a.global_position + Vector3(randf_range(-20, 20), 0, randf_range(-20, 20))
+					at.y = terrain.height_at(at.x, at.z) + 0.5
+					spawn_at(kinds[randi() % kinds.size()], at)
+		if tick % 9 == 0:
+			shared("_w_dawn", [day + 1])
+		if tick % 3 == 0:
+			var now := _soak_count()
+			if first.is_empty() and tick >= 6:
+				first = now
+			print("SOAKHOST t=%ds players=%d %s" % [(Time.get_ticks_msec() - t0) / 1000, Net.players.size(), now])
+	for i in 240:   # the bots started later than the host: wait for them to finish and leave
+		if Net.players.size() <= 1:
+			break
+		await get_tree().create_timer(1.0).timeout
+	var last := _soak_count()
+	print("SOAKHOST end players=%d most=%d day=%d lit=%d pieces=%d nodes_grew=%d mem_grew_mb=%.0f" % [Net.players.size(), most, day, lit.size(), pieces.size(),
+		int(last.nodes) - int(first.get("nodes", last.nodes)), (float(last.mem_mb) - float(first.get("mem_mb", last.mem_mb)))])
+	get_tree().quit()
+
+
+func _soak_count() -> Dictionary:
+	return {"nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), "orphans": int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+		"mem_mb": int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0), "foes": enemies.size(), "avatars": avatars.size(),
+		"satchels": satchels.size(), "pieces": pieces.size(), "day": day}
+
+
+## Testing aid (joiner): a bot that plays as a restless player would for SOAK_MIN minutes: walks, sprints,
+## jumps, dodges, crouches, shoots, reloads, changes gun, swings, gathers, searches crates and takes from
+## them, opens the pack, heals; it stays near the host so the world it shares stays busy.
+func debug_soakbot() -> void:
+	var t := 0
+	while not ready_world and t < 180:
+		await get_tree().create_timer(1.0).timeout
+		t += 1
+	if not ready_world:
+		print("SOAKBOT never_arrived")
+		get_tree().quit()
+		return
+	dev.god = true
+	var mins := float(OS.get_environment("SOAK_MIN")) if OS.get_environment("SOAK_MIN") != "" else 20.0
+	var home := player.global_position
+	var t0 := Time.get_ticks_msec()
+	var acts := {}
+	var tick := 0.0
+	var last_print := 0
+	while (Time.get_ticks_msec() - t0) / 60000.0 < mins and Net.online:
+		var act: String = ["walk", "walk", "walk", "run", "jump", "dash", "soft", "fire", "fire", "reload", "swap", "melee", "gather", "crate", "pack", "heal"][randi() % 16]
+		acts[act] = int(acts.get(act, 0)) + 1
+		var to := home - player.global_position
+		to.y = 0.0
+		if to.length() > 120.0:   # wandered off: head home
+			player.yaw = atan2(-to.x, -to.z)
+		else:
+			player.yaw += randf_range(-1.2, 1.2)
+		player.rotation.y = player.yaw
+		match act:
+			"walk", "run", "soft":
+				var held: String = {"walk": "move_forward", "run": "run", "soft": "soft"}[act]
+				Input.action_press("move_forward")
+				if held != "move_forward":
+					Input.action_press(held)
+				await get_tree().create_timer(randf_range(1.0, 3.0)).timeout
+				Input.action_release("move_forward")
+				Input.action_release(held)
+			"jump", "dash", "reload", "swap", "melee", "heal":
+				var key: String = {"jump": "jump", "dash": "dash", "reload": "reload", "swap": "swap_gun", "melee": "melee", "heal": "quick_heal"}[act]
+				Input.action_press(key)
+				await get_tree().physics_frame
+				await get_tree().physics_frame
+				Input.action_release(key)
+				await get_tree().create_timer(0.8).timeout
+			"fire":
+				Input.action_press("fire")
+				await get_tree().create_timer(randf_range(0.2, 1.5)).timeout
+				Input.action_release("fire")
+			"gather":
+				var best := -1
+				var bd := 60.0
+				for nd in nodes:
+					if nd.charges > 0:
+						var d: float = Vector2(nd.pos.x - player.global_position.x, nd.pos.z - player.global_position.z).length()
+						if d < bd:
+							bd = d
+							best = nd.id
+				if best >= 0:
+					_gather(best)
+				await get_tree().create_timer(1.0).timeout
+			"crate":
+				var near := ""
+				var cd := 80.0
+				for cid in crates:
+					var d: float = (crates[cid].pos as Vector3).distance_to(player.global_position)
+					if d < cd:
+						cd = d
+						near = cid
+				if near != "":
+					_search(near)
+					await get_tree().create_timer(1.0).timeout
+					shared("_rq_take", [Net.me(), near, 0])
+				await get_tree().create_timer(1.0).timeout
+			"pack":
+				ui.open_inventory("pack")
+				await get_tree().create_timer(0.8).timeout
+				ui.close_all()
+		var secs := (Time.get_ticks_msec() - t0) / 1000
+		if secs - last_print >= 30:
+			last_print = secs
+			print("SOAKBOT t=%ds %s" % [secs, _soak_count()])
+	Input.action_release("fire")
+	var still := Net.online
+	await get_tree().create_timer(3.0).timeout   # what the host sent last arrives, then the bot leaves
+	print("SOAKBOT end connected=%s day=%d lit=%d pieces=%d acts=%d kinds=%d" % [still, day, lit.size(), pieces.size(), acts.values().reduce(func(a, b): return a + b, 0), acts.size()])
+	var tree := get_tree()
+	Net.leave()
+	tree.quit()
+
+
 ## Testing aid: a player walks into a dedicated server's running world, stays a while, and leaves.
 func debug_serverclient() -> void:
 	var t := 0
@@ -14103,6 +14324,7 @@ func debug_quickheal() -> void:
 				shared_keys += 1
 	var wheel: bool = InputMap.has_action("pad_wheel") and PadWheel.pick(Vector2(0, -1)) == 0 and PadWheel.pick(Vector2(1, 0)) == 3 and hud.root.find_children("*", "PadWheel", true, false).size() == 1
 	print("WHEEL shared_keys=%d wheel=%s" % [shared_keys, wheel])
+	get_tree().quit()
 
 
 func debug_cat() -> void:
@@ -18703,6 +18925,7 @@ func debug_reports() -> void:
 	var scrubbed: String = Game.ErrorReport.scrub("at C:\\Users\\Ann Smith\\AppData\\x.gd and /home/bob/.local/x and /Users/carl/Library")
 	var named := scrubbed.contains("Ann") or scrubbed.contains("bob") or scrubbed.contains("carl")
 	print("REPORTS found=%s once=%s clean=%s crash=%s none=%s quiet=%s private=%s" % [found, once, clean, crash, none, quiet, not named])
+	get_tree().quit()
 
 
 func debug_polish2() -> void:
@@ -19468,4 +19691,51 @@ func debug_scrubshot() -> void:
 	await get_tree().create_timer(0.5).timeout
 	get_viewport().get_texture().get_image().save_png(out + "/nan_on.png")
 	print("SCRUBSHOT saved")
+	get_tree().quit()
+
+
+## Testing aid: the smoke key. A tap lights one; held, the wheel offers what fits (put out, roll by hand,
+## offer to a townsman) and does it; with none in the pack it says so.
+func debug_smokekey() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var key := Game.key_text("smoke")
+	inv.add("cigarettes", 3)
+	inv.add("ash_leaf", 1)
+	inv.add("papers", 1)
+	var menu: WSmokeMenu = hud.root.find_children("*", "WSmokeMenu", true, false)[0] if hud.root.find_children("*", "WSmokeMenu", true, false).size() > 0 else null
+	# A tap
+	var n0 := inv.count("cigarettes")
+	Input.action_press("smoke")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Input.action_release("smoke")
+	await get_tree().create_timer(0.3).timeout
+	var tapped: bool = smoking != null and smoking.lit and inv.count("cigarettes") == n0 - 1
+	# Held: the wheel opens with what fits
+	Input.action_press("smoke")
+	await get_tree().create_timer(0.5).timeout
+	var shown: bool = menu != null and menu.visible
+	var ids: Array = menu.entries.map(func(e): return e[0]) if menu else []
+	menu.choice = ids.find("out") if menu else -1
+	Input.action_release("smoke")
+	await get_tree().create_timer(0.3).timeout
+	var out_ok: bool = smoking != null and not smoking.lit
+	smoke_do("roll")
+	var rolled := inv.count("cigarettes") == n0 and inv.count("papers") == 0
+	# A townsman beside you
+	var f := WTownsfolk.new().setup(self, player.global_position + Vector3(2, 0, 0), 2.0, 99)
+	add_child(f)
+	f.global_position = player.global_position + Vector3(2, 0, 0)
+	await get_tree().create_timer(0.3).timeout
+	var offers: bool = smoke_options().any(func(e): return e[0] == "folk")
+	f.smoker = true
+	var before := inv.count("cigarettes")
+	smoke_do("folk")
+	var took := inv.count("cigarettes") == before - 1
+	smoke_do("folk")
+	var once := inv.count("cigarettes") == before - 1
+	inv.take("cigarettes", inv.count("cigarettes"))
+	var none: bool = smoke_options()[0][0] == "none"
+	print("SMOKEKEY key=%s tap=%s wheel=%s ids=%s out=%s rolled=%s offers=%s took=%s once=%s none=%s" % [key, tapped, shown, ids, out_ok, rolled, offers, took, once, none])
 	get_tree().quit()

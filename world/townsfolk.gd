@@ -45,6 +45,7 @@ func setup(lvl, at: Vector3, r: float, seed: int) -> WTownsfolk:
 	_rng.seed = seed
 	_speed = _rng.randf_range(1.0, 1.6)
 	smoker = _rng.randf() < 0.3
+	add_to_group("townsfolk")
 	return self
 
 
@@ -108,6 +109,19 @@ func _smoke_talk() -> bool:
 	_say("Bless you. Here, take this.%s" % tip)
 	w.hud.notify("+%d %s" % [t[1], Items.info(t[0]).get("name", t[0])])
 	return true
+
+
+## Held out a cigarette from the smoke wheel: a smoker takes it gladly (once a day) and gives something
+## back; anyone else says no thanks.
+func offer_smoke() -> void:
+	if not smoker:
+		_say(["I don't, thank you. Keep it.", "Never took to them. Kind of you.", "Not for me, friend."][_rng.randi() % 3])
+		return
+	if int(w.get("day")) == _smoked_day:
+		_say("I've had mine today. Save it for the road.")
+		return
+	_asked = true
+	_smoke_talk()
 
 
 func _say(line: String) -> void:
