@@ -14,8 +14,11 @@ const LENGTH := 0.084    ## a cigarette's length, in metres
 const MOUTH := Vector3(0.025, -0.1, -0.06)
 const TIP := Vector3(0.06, -0.08, -0.15)
 
+signal went_out   ## burnt down, rained out or pinched out
+
 var lit := false
 var left := 0.0
+var spec: Dictionary = {"burn": 1.0, "power": 1.0, "linger": 8.0}   ## the kind of leaf (see the wasteland's CIGS)
 var player: Node3D
 var _cig: Node3D        ## the cigarette, turned so its own length runs along -Z from the filter
 var _len_node: Node3D
@@ -193,10 +196,12 @@ func _smoke(n: int, life: float, size: float, breath: bool) -> GPUParticles3D:
 
 
 ## Lights one: it burns for BURN seconds.
-func light(who: Node3D = null) -> void:
+func light(who: Node3D = null, kind: Dictionary = {}) -> void:
 	player = who
+	if not kind.is_empty():
+		spec = kind
 	lit = true
-	left = BURN
+	left = BURN * float(spec.get("burn", 1.0))
 	_draw_t = 2.0
 	visible = true
 	_rise.emitting = true
@@ -204,6 +209,8 @@ func light(who: Node3D = null) -> void:
 
 ## Puts it out at once (its end flicked away).
 func put_out() -> void:
+	if lit:
+		went_out.emit.call_deferred()
 	lit = false
 	_rise.emitting = false
 	visible = false
@@ -217,13 +224,14 @@ func _process(delta: float) -> void:
 		return
 	left -= delta * _rate
 	if player and player.has_method("calm_for"):
-		player.calm_for(8.0)   # steady nerves while it burns, fading after
+		player.calm_for(float(spec.get("linger", 8.0)))   # steady nerves while it burns, fading after
+		player.set("calm_power", float(spec.get("power", 1.0)))
 	if left <= 0.0:
 		_drop_butt()
 		put_out()
 		return
 	# It burns down: the lit end comes back toward the mouth
-	var burnt := 1.0 - left / BURN
+	var burnt := 1.0 - left / (BURN * float(spec.get("burn", 1.0)))
 	var length := lerpf(1.0, 0.45, burnt)
 	var dir := (TIP - MOUTH).normalized()
 	_len_node.transform = Transform3D(Basis.looking_at(dir, Vector3.UP) * Basis.from_scale(Vector3(1, 1, length)), MOUTH)

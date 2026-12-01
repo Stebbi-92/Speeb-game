@@ -42,6 +42,7 @@ Every control can be changed in **Settings**. These are the defaults.
 | Skills (the waste) | K |
 | Build (the waste) | B |
 | Auto pickup of satchels on or off | U |
+| Smoke: tap to light one, hold for the smoke wheel | O |
 | Menu | Escape or P |
 
 ## Controller

@@ -1,15 +1,56 @@
 class_name Inventory
 extends RefCounted
 ## A pack of so many slots. Each slot holds one kind of thing, up to its stack.
+## The pilgrim's own pack also has a pouch at its end (see make_pouch): two places kept for smokes and
+## two for matches and lighters. They take only those, and those go there first.
 
 signal changed
 
+const POUCH := ["smoke", "smoke", "light", "light"]
+
 var slots: Array = []
+var pouch := 0   ## how many places at the end are the pouch's
 
 
 func _init(n := 24) -> void:
 	slots.resize(n)
 	slots.fill(null)
+
+
+## Gives this pack its pouch (once).
+func make_pouch() -> void:
+	if pouch == 0:
+		pouch = POUCH.size()
+		for i in pouch:
+			slots.append(null)
+		changed.emit()
+
+
+## The pack's own places, not counting the pouch.
+func general_size() -> int:
+	return slots.size() - pouch
+
+
+## What a place holds only, or "" for an ordinary place.
+func place_kind(i: int) -> String:
+	var p := i - general_size()
+	return POUCH[p] if pouch > 0 and p >= 0 and p < POUCH.size() else ""
+
+
+## Which pouch place a thing belongs in: "smoke", "light", or "".
+static func pouch_kind_of(id: String) -> String:
+	var info: Dictionary = Items.info(id)
+	if info.get("kind", "") == "smoke":
+		return "smoke"
+	if info.get("light", false):
+		return "light"
+	return ""
+
+
+## May this thing lie in this place?
+func fits(i: int, id: String) -> bool:
+	var k := place_kind(i)
+	return k == "" or pouch_kind_of(id) == k
 
 
 func count(id: String) -> int:
@@ -27,6 +68,19 @@ func has_all(cost: Dictionary) -> bool:
 	return true
 
 
+## The order empty places are filled for a thing: its pouch places first, then the pack's own.
+func _empty_order(id: String) -> Array:
+	var out: Array = []
+	var pk := pouch_kind_of(id)
+	if pk != "":
+		for i in range(general_size(), slots.size()):
+			if place_kind(i) == pk:
+				out.append(i)
+	for i in general_size():
+		out.append(i)
+	return out
+
+
 ## Adds what fits; returns what did not.
 func add(id: String, n: int) -> int:
 	var cap := Items.stack_of(id)
@@ -37,7 +91,7 @@ func add(id: String, n: int) -> int:
 			var put := mini(cap - int(s.n), n)
 			s.n += put
 			n -= put
-	for i in slots.size():
+	for i in _empty_order(id):
 		if n <= 0:
 			break
 		if slots[i] == null:
@@ -50,9 +104,11 @@ func add(id: String, n: int) -> int:
 
 func room_for(id: String, n: int) -> bool:
 	var cap := Items.stack_of(id)
-	for s in slots:
+	for i in slots.size():
+		var s = slots[i]
 		if s == null:
-			n -= cap
+			if fits(i, id):
+				n -= cap
 		elif s.id == id:
 			n -= cap - int(s.n)
 		if n <= 0:
@@ -99,23 +155,81 @@ func is_empty() -> bool:
 	return true
 
 
-## Makes room for more (never less): a deeper pack.
+## Makes room for more (never less): a deeper pack. The pouch stays at the end.
 func grow(n: int) -> void:
-	if n > slots.size():
-		slots.resize(n)
+	if n > general_size():
+		for i in n - general_size():
+			slots.insert(general_size(), null)
 		changed.emit()
 
 
+## A copy, pouch and all (to try what would fit).
+func copy() -> Inventory:
+	var c := Inventory.new(general_size())
+	if pouch > 0:
+		c.make_pouch()
+	for i in slots.size():
+		c.slots[i] = null if slots[i] == null else {"id": slots[i].id, "n": int(slots[i].n)}
+	return c
+
+
+## The pack's own places (the pouch is kept apart: see pouch_data).
 func to_data() -> Array:
 	var out: Array = []
-	for s in slots:
+	for i in general_size():
+		var s = slots[i]
 		out.append(null if s == null else [s.id, int(s.n)])
 	return out
 
 
 func from_data(d: Array) -> void:
-	slots.fill(null)
-	for i in mini(d.size(), slots.size()):
+	for i in general_size():
+		slots[i] = null
+	for i in mini(d.size(), general_size()):
 		if d[i] != null and d[i] is Array and d[i].size() == 2:
 			slots[i] = {"id": str(d[i][0]), "n": int(d[i][1])}
+	settle_pouch()
 	changed.emit()
+
+
+func pouch_data() -> Array:
+	var out: Array = []
+	for i in range(general_size(), slots.size()):
+		var s = slots[i]
+		out.append(null if s == null else [s.id, int(s.n)])
+	return out
+
+
+func pouch_from(d: Array) -> void:
+	for i in pouch:
+		slots[general_size() + i] = null
+	for i in mini(d.size(), pouch):
+		if d[i] != null and d[i] is Array and d[i].size() == 2 and fits(general_size() + i, str(d[i][0])):
+			slots[general_size() + i] = {"id": str(d[i][0]), "n": int(d[i][1])}
+	changed.emit()
+
+
+## Smokes and lights lying in the pack move to empty pouch places (an older save, or a full pouch since
+## emptied).
+func settle_pouch() -> void:
+	if pouch == 0:
+		return
+	for i in general_size():
+		var s = slots[i]
+		if s == null or pouch_kind_of(s.id) == "":
+			continue
+		for j in range(general_size(), slots.size()):
+			if slots[j] != null and slots[j].id == s.id and int(slots[j].n) < Items.stack_of(s.id):
+				var put := mini(Items.stack_of(s.id) - int(slots[j].n), int(s.n))
+				slots[j].n += put
+				s.n -= put
+			if int(s.n) <= 0:
+				break
+		if int(s.n) <= 0:
+			slots[i] = null
+			continue
+		for j in range(general_size(), slots.size()):
+			if slots[j] == null and fits(j, s.id):
+				slots[j] = s
+				slots[i] = null
+				break

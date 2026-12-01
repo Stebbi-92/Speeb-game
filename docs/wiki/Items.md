@@ -24,9 +24,18 @@ Everything that can be carried in the Ashen Waste. Worth is in salt, the coin of
 |---|---|---|---|
 | **Bowl of Milk** | 5 | 14 | Speeb's own comfort. Restores much health. (heals 55) |
 | **Bandage** | 10 | 5 | Clean cloth, boiled. Restores health. (heals 35) |
-| **Cigarettes** | 20 | 2 | Light one from the pack and keep at your work: it burns down on its own, about three minutes, faster in wind; rain puts it out. While lit your hands are steadier and your breath slower. Use one with a friend beside you to give them a smoke. Some townsfolk trade for one. Roll your own at a bench: 2 ash-leaf and 2 papers make 4, or with 1 cloth, 3. Found in camps, caravans and on the fallen; traders sell them. |
-| **Ash-leaf** | 40 | 2 | Grown in a planter from Ash-leaf Seed (about 20 hours). Rolled into cigarettes at a bench. |
-| **Rolling Papers** | 60 | 1 | For rolling ash-leaf. Traders and caravans sell them; found in camps. |
+| **Cigarettes** | 20 | 2 | Light one and keep at your work: it burns down on its own, about three minutes, faster in wind; rain puts it out. While lit your hands are steadier and your breath slower. Press **O** to light one, or hold **O** for the smoke wheel: put it out, share with a friend beside you, lean in to a smoking friend for a light, offer one to a townsman or the man in the coat, roll one by hand, or sit for a smoke break. You need a light: a match, a lighter, or a fire close by. Smoking is never needed for anything. Traders pay more for cigarettes than for most things. |
+| **Salt-leaf Cigarettes** | 20 | 3 | Burn slow: one lasts much longer. Rolled at a bench from 2 salt-leaf and 2 papers (4). |
+| **Ember-leaf Cigarettes** | 20 | 4 | Short and strong: hands steadier still. Rolled at a bench from 2 ember-leaf and 2 papers (4). |
+| **Cured Cigarettes** | 20 | 4 | The calm stays about half a minute after it goes out. Rolled at a bench from 2 cured leaf and 2 papers (4). |
+| **Matches** | 60 | 1 | Light a smoke. Wind and rain can blow one out. Made by hand: 1 deadwood and 1 salt make 10. Found in camps, caravans and on the fallen. |
+| **Brass, Steel and Bone Lighters** | 1 | 20 | Light a smoke in any weather. Brass: vaults and Order chests, or a bench (3 scrap, 1 oil, 1 fine fittings). Steel: the smith sells it. Bone: a bench (3 bone, 1 oil, 1 scrap). |
+| **Cigarette Case** | 1 | 10 | Keeps your smokes dry: without one, they are slower to light in the rain. Made at a bench (2 scrap, 1 cloth); the quartermaster sells one. |
+| **Ash-leaf** | 40 | 2 | Grown in a planter from Ash-leaf Seed (about 20 hours). Rolled into cigarettes at a bench, or one at a time by hand. Hang 4 on a curing rack for a day to cure them. |
+| **Salt-leaf** | 40 | 3 | Grey shore leaf. Caravans and traders. |
+| **Ember-leaf** | 40 | 4 | Red leaf from the far lands. Found in vaults and Order chests. |
+| **Cured Leaf** | 40 | 4 | Ash-leaf after a day on a curing rack. |
+| **Rolling Papers** | 60 | 2 | For rolling ash-leaf. Traders and caravans sell them; found in camps. |
 | **Ash-bloom Salve** | 5 | 14 | Closes what a bandage cannot. Restores much health. (heals 80) |
 | **Restoring Elixir** | 10 | 25 | Only an alchemist can make it. Heals a great deal, and ends burning and tar. (heals 60) |
 

@@ -356,9 +356,16 @@ func _physics_process(delta: float) -> void:
 		_footfall(true)
 	_was_floor = on_floor
 	var bob := (bob_amount if Game.head_bob else 0.0) * (1.0 - 0.4 * crouch_k)
-	_eye(delta, 0.75 if mount else 0.0)
+	# A smoke break: sat down, the view eased back a little; any move gets you up
+	if on_break and (input_locked or mount != null or Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.2 \
+			or Input.is_action_pressed("jump") or Input.is_action_pressed("fire") or Input.is_action_pressed("aim") or Input.is_action_pressed("dash")):
+		on_break = false
+	_break_k = move_toward(_break_k, 1.0 if on_break else 0.0, delta * 1.5)
+	var sat := _break_k * _break_k * (3.0 - 2.0 * _break_k)
+	_eye(delta, (0.75 if mount else 0.0) - 0.7 * sat)
 	cam.position.y = sin(_bob_t) * 0.04 * bob * (0.5 if mount else 1.0)
 	cam.position.x = cos(_bob_t * 0.5) * 0.025 * bob
+	cam.position.z = 0.35 * sat
 	_trauma = maxf(0.0, _trauma - delta * 1.8)
 	var tr := _trauma * _trauma
 	var tt := Time.get_ticks_msec() * 0.001
@@ -411,9 +418,13 @@ func _eye(delta: float, lift: float) -> void:
 ## How much steadier the aim is: crouched and still, a quarter less sway and spread; a smoke takes a
 ## little more off.
 func steady() -> float:
-	return (1.0 - 0.25 * crouch_k * clampf(1.0 - cur_speed / 0.6, 0.0, 1.0)) * (1.0 - 0.15 * calm_k())
+	return (1.0 - 0.25 * crouch_k * clampf(1.0 - cur_speed / 0.6, 0.0, 1.0)) * (1.0 - minf(0.3, 0.15 * calm_power) * calm_k())
 
 
+var calm_power := 1.0   ## how strong the leaf smoked: ember-leaf steadies more
+var fireside_k := 0.0   ## 1 while smoking by a fire: breath comes back quicker
+var on_break := false   ## sat down for a smoke: any move, jump, shot or aim gets you up
+var _break_k := 0.0
 var calm_until := 0   ## steady nerves (a smoke, or one shared) last until this tick (ms)
 
 
@@ -486,7 +497,7 @@ func _stamina_tick(delta: float, running: bool) -> void:
 	else:
 		_breath = maxf(0.0, _breath - delta)
 		if _breath <= 0.0:
-			stamina = minf(stamina_max, stamina + 24.0 * stamina_mult * (1.0 - 0.3 * calm_k()) * delta)
+			stamina = minf(stamina_max, stamina + 24.0 * stamina_mult * (1.0 - 0.3 * calm_k()) * (1.0 + 0.6 * fireside_k) * delta)
 	if winded and stamina >= stamina_max * 0.25:
 		winded = false
 	if Game.main and Game.main.hud:

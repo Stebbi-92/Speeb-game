@@ -162,23 +162,39 @@ func _picture(item: String, info: Dictionary, c: Color) -> void:
 		"milk":
 			_poly([[0.14, 0.48], [0.86, 0.48], [0.72, 0.8], [0.28, 0.8]], Color(0.75, 0.62, 0.48))
 			_box(0.14, 0.44, 0.72, 0.07, Color(0.97, 0.96, 0.92))
-		"ash_leaf", "ash_leaf_seed":
-			_ln([0.5, 0.9], [0.5, 0.35], Color(0.45, 0.4, 0.25), 0.05)
+		"ash_leaf", "ash_leaf_seed", "salt_leaf", "ember_leaf", "cured_leaf":
+			var lc: Color = Color(0.62, 0.5, 0.28) if item.begins_with("ash_leaf") else Items.info(item).color
+			_ln([0.5, 0.9], [0.5, 0.35], lc.darkened(0.3), 0.05)
 			for sx in [-1, 1]:
-				_poly([[0.5, 0.75], [0.5 + sx * 0.36, 0.42], [0.5 + sx * 0.08, 0.38]], Color(0.62, 0.5, 0.28))
-			_poly([[0.5, 0.45], [0.38, 0.18], [0.5, 0.08], [0.62, 0.18]], Color(0.7, 0.56, 0.3))
+				_poly([[0.5, 0.75], [0.5 + sx * 0.36, 0.42], [0.5 + sx * 0.08, 0.38]], lc)
+			_poly([[0.5, 0.45], [0.38, 0.18], [0.5, 0.08], [0.62, 0.18]], lc.lightened(0.12))
 			if item == "ash_leaf_seed":
 				_seeds(Color(0.55, 0.5, 0.36))
 		"papers":
 			_poly([[0.2, 0.3], [0.8, 0.24], [0.84, 0.72], [0.24, 0.78]], Color(0.94, 0.92, 0.86))
 			_poly([[0.26, 0.24], [0.74, 0.18], [0.78, 0.3], [0.2, 0.36]], Color(0.75, 0.3, 0.25))
-		"cigarettes":
+		"cigarettes", "cig_salt", "cig_ember", "cig_fine":
 			# An open pack, three standing up out of it
 			for i in 3:
 				var x := 0.33 + i * 0.13
 				_box(x, 0.12 + i * 0.04, 0.1, 0.36, Color(0.92, 0.9, 0.85))
 				_box(x, 0.12 + i * 0.04, 0.1, 0.08, Color(0.8, 0.55, 0.3))
-			_box(0.24, 0.4, 0.52, 0.48, Color(0.62, 0.16, 0.14))
+			_box(0.24, 0.4, 0.52, 0.48, Items.info(item).get("pack", Color(0.62, 0.16, 0.14)))
+		"matches":
+			_box(0.2, 0.42, 0.6, 0.36, Color(0.75, 0.62, 0.35))
+			_box(0.2, 0.5, 0.6, 0.08, Color(0.55, 0.25, 0.15))
+			for i in 4:
+				_ln([0.3 + i * 0.12, 0.42], [0.34 + i * 0.12, 0.16], Color(0.9, 0.82, 0.6), 0.035)
+				_dot(0.34 + i * 0.12, 0.16, 0.035, Color(0.75, 0.2, 0.15))
+		"lighter", "lighter_steel", "lighter_bone":
+			var lb: Color = Items.info(item).color
+			_box(0.32, 0.36, 0.36, 0.48, lb)
+			_box(0.32, 0.24, 0.36, 0.14, lb.darkened(0.25))
+			_poly([[0.5, 0.06], [0.42, 0.2], [0.5, 0.24], [0.58, 0.2]], Color(1.0, 0.7, 0.25))
+		"cig_case":
+			_box(0.18, 0.26, 0.64, 0.5, Color(0.6, 0.6, 0.62))
+			_box(0.18, 0.48, 0.64, 0.04, Color(0.4, 0.4, 0.42))
+			_dot(0.5, 0.38, 0.06, Color(0.75, 0.66, 0.4))
 			_box(0.24, 0.4, 0.52, 0.08, Color(0.85, 0.82, 0.75))
 		"bandage":
 			_poly([[0.2, 0.32], [0.68, 0.2], [0.8, 0.68], [0.32, 0.8]], Color(0.9, 0.87, 0.8))
@@ -601,6 +617,13 @@ func _piece(k: String) -> void:
 			for i in 3:
 				_ln([0.3 + i * 0.2, 0.55], [0.3 + i * 0.2, 0.3], Color(0.45, 0.62, 0.36), 0.05)
 				_dot(0.3 + i * 0.2, 0.28, 0.06, Color(0.5, 0.7, 0.4))
+		"rack":
+			for x in [0.2, 0.8]:
+				_ln([x, 0.9], [x, 0.15], wood, 0.06)
+			for y in [0.25, 0.5]:
+				_ln([0.15, y], [0.85, y], wood.darkened(0.2), 0.04)
+				for i in 3:
+					_poly([[0.3 + i * 0.2, y], [0.25 + i * 0.2, y + 0.2], [0.35 + i * 0.2, y + 0.2]], Color(0.55, 0.42, 0.22))
 		"portal":
 			_poly([[0.3, 0.9], [0.35, 0.2], [0.5, 0.08], [0.65, 0.2], [0.7, 0.9]], stone)
 			_dot(0.5, 0.4, 0.08, Color(0.6, 0.85, 1.0))

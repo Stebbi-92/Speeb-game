@@ -1076,10 +1076,10 @@ func _draw_pack() -> void:
 		var fid: String = f[0]
 		bar.add_child(_chip(f[1], _filter == fid, func(): _filter = fid; _redraw()))
 	var used := 0
-	for s in w.inv.slots:
-		if s != null:
+	for i in w.inv.general_size():
+		if w.inv.slots[i] != null:
 			used += 1
-	var fill := _label("%d of %d slots" % [used, w.inv.slots.size()], 16, DIM)
+	var fill := _label("%d of %d slots" % [used, w.inv.general_size()], 16, DIM)
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fill.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	bar.add_child(fill)
@@ -1094,7 +1094,21 @@ func _draw_pack() -> void:
 	left.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.custom_minimum_size.x = 6 * 86 + 5 * 6 + 14
-	left.add_child(_slot_grid(w.inv, func(i, right): _pack_click(i, right), 6, _sel, _kinds_of(_filter), 86))
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 8)
+	lv.add_child(_slot_grid(w.inv, func(i, right): _pack_click(i, right), 6, _sel, _kinds_of(_filter), 86))
+	if w.inv.pouch > 0:
+		# The pouch: two places for smokes, two for matches and lighters
+		var ph := HBoxContainer.new()
+		ph.add_theme_constant_override("separation", 10)
+		ph.add_child(_label("Pouch", 16, DIM))
+		var hint := _label("smokes, matches and lighters", 14, DIM)
+		hint.modulate.a = 0.7
+		ph.add_child(hint)
+		lv.add_child(ph)
+		var gs: int = w.inv.general_size()
+		lv.add_child(_slot_grid(w.inv, func(i, right): _pack_click(i, right), 6, _sel, _kinds_of(_filter), 86, gs, w.inv.slots.size()))
+	left.add_child(lv)
 	split.add_child(left)
 	var side := _side_panel(split)
 	var s = w.inv.slots[_sel] if _sel >= 0 and _sel < w.inv.slots.size() else null
@@ -2215,12 +2229,14 @@ func _fit(g: String, m: String, redraw := true) -> void:
 		_redraw()
 
 
-func _slot_grid(bag: Inventory, cb: Callable, cols := 6, sel := -1, kinds: Array = [], tile_w := 150) -> GridContainer:
+func _slot_grid(bag: Inventory, cb: Callable, cols := 6, sel := -1, kinds: Array = [], tile_w := 150, from := 0, upto := -1) -> GridContainer:
 	var g := GridContainer.new()
 	g.columns = cols
 	g.add_theme_constant_override("h_separation", 6)
 	g.add_theme_constant_override("v_separation", 6)
-	for i in bag.slots.size():
+	if upto < 0:
+		upto = bag.general_size()   # the pouch, if any, is drawn on its own
+	for i in range(from, upto):
 		var s = bag.slots[i]
 		var b := Button.new()
 		var square := tile_w <= 96
@@ -2310,7 +2326,7 @@ func _slot_grid(bag: Inventory, cb: Callable, cols := 6, sel := -1, kinds: Array
 			var pv := WGlyph.make(bag.slots[idx].id, 56, false)
 			pv.size = Vector2(56, 56)
 			b.set_drag_preview(pv)
-			return {"slot_drag": true, "grid": g.get_instance_id(), "i": idx, "cb": cb},
+			return {"slot_drag": true, "grid": g.get_instance_id(), "bag": bag.get_instance_id(), "i": idx, "cb": cb},
 			func(_at, d): return d is Dictionary and d.has("slot_drag"),
 			func(_at, d): _slot_dropped(d, g, bag, idx))
 		g.add_child(b)
@@ -2318,11 +2334,15 @@ func _slot_grid(bag: Inventory, cb: Callable, cols := 6, sel := -1, kinds: Array
 
 
 func _slot_dropped(d: Dictionary, g: GridContainer, bag: Inventory, to: int) -> void:
-	if int(d.grid) == g.get_instance_id():
-		# Within one grid: the pack's places swap
+	if int(d.grid) == g.get_instance_id() or (bag == w.inv and int(d.get("bag", 0)) == w.inv.get_instance_id()):
+		# Within the pack (its pouch too): the places swap, if each thing may lie where it goes
 		if bag == w.inv and int(d.i) != to:
 			var a = w.inv.slots[int(d.i)]
-			w.inv.slots[int(d.i)] = w.inv.slots[to]
+			var b = w.inv.slots[to]
+			if (a != null and not w.inv.fits(to, a.id)) or (b != null and not w.inv.fits(int(d.i), b.id)):
+				w.hud.notify("The pouch keeps only smokes, matches and lighters.")
+				return
+			w.inv.slots[int(d.i)] = b
 			w.inv.slots[to] = a
 			w.inv.changed.emit()
 		return
@@ -2768,7 +2788,7 @@ func _draw_container() -> void:
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 8)
 	right.add_child(_label("Your pack", 20, GOLD))
-	right.add_child(_slot_grid(w.inv, func(i, r): _put(i, r), 6, -1, [], 80))
+	right.add_child(_slot_grid(w.inv, func(i, r): _put(i, r), 6, -1, [], 80, 0, w.inv.slots.size()))
 	if cpid >= 0:
 		right.add_child(_action("Store what's already here", func(): _store_matching(), "Adds to stacks in the chest"))
 	hb.add_child(right)
@@ -3000,7 +3020,12 @@ func _offers() -> void:
 
 
 func _discount(at: String) -> float:
-	return minf(0.3, int(w.rep.get(at, 0)) / 3 * 0.1)
+	# Townsfolk you gave a smoke put in a word: a little off, two friends at most counted
+	var friends := 0
+	for f in w.flags:
+		if str(f).begins_with("smokefriend:%s:" % at):
+			friends += 1
+	return minf(0.3, int(w.rep.get(at, 0)) / 3 * 0.1 + 0.05 * mini(friends, 2))
 
 
 ## Ammunition is priced by the lot (see _lot), to match what it does: a shell, eight pellets, is worth
@@ -3024,7 +3049,8 @@ func sell_price(id: String) -> int:
 		return 0
 	if AMMO_PRICE.has(id):
 		return maxi(1, int(AMMO_PRICE[id][1] * w.skills.sell_mult()))
-	var v := maxi(1, int(info.value * (1.0 if info.kind == "trinket" else 0.6) * w.skills.sell_mult()))
+	# Cigarettes are the waste's small coin: traders take them nearer their worth than most things
+	var v := maxi(1, int(info.value * (1.0 if info.kind == "trinket" else (0.8 if info.kind == "smoke" else 0.6)) * w.skills.sell_mult()))
 	return mini(v, _made_cap(id))
 
 
@@ -3299,6 +3325,9 @@ func _draw_journal() -> void:
 	_body.add_child(top)
 	_close_and_rule(top)
 	_body.add_child(_what_now_row())
+	var smokes: String = w.smoke_journal()
+	if smokes != "":
+		_body.add_child(_wrap(smokes, 16, DIM, 1100))
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 22)
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -3956,11 +3985,15 @@ func planter_changed(pid: int) -> void:
 func _draw_planter() -> void:
 	_clear()
 	var top := HBoxContainer.new()
-	top.add_child(_title("Planter Box"))
+	var pc: Dictionary = w.pieces.get(_pid, {})
+	top.add_child(_title("Curing Rack" if pc.get("kind", "") == "rack" else "Planter Box"))
 	_body.add_child(top)
 	_close_and_rule(top)
-	var pc: Dictionary = w.pieces.get(_pid, {})
 	if pc.is_empty():
+		return
+	if pc.kind == "rack":
+		_draw_rack(pc)
+		_body.add_child(_action("Close", close_all, "Esc", DIM))
 		return
 	if pc.crop == "":
 		_body.add_child(_wrap("The soil is turned and waiting. What will you plant?", 20, PALE))
@@ -3984,6 +4017,33 @@ func _draw_planter() -> void:
 			_body.add_child(_wrap("%s, ready to lift." % grows, 20, PALE))
 			_body.add_child(_action("Harvest", func(): w.shared("_rq_harvest", [Net.me(), _pid]), "", GOLD))
 	_body.add_child(_action("Close", close_all, "Esc", DIM))
+
+
+func _draw_rack(pc: Dictionary) -> void:
+	var n: int = w.RACK_N
+	if pc.crop == "":
+		_body.add_child(_wrap("Bare cords, waiting. Hang %d leaves and leave them a day." % n, 20, PALE))
+		var any := false
+		for id in Items.DB:
+			if Items.info(id).has("cures") and w.inv.count(id) > 0:
+				any = true
+				var enough: bool = w.inv.count(id) >= n
+				var b := _action("Hang %d %s  (you have %d)" % [n, Items.iname(id), w.inv.count(id)], func():
+					if w.inv.count(id) >= n and w.inv.take(id, n) == n:
+						w.shared("_rq_plant", [Net.me(), _pid, id]), "", PALE if enough else DIM)
+				b.disabled = not enough
+				_body.add_child(b)
+		if not any:
+			_body.add_child(_wrap("You carry no ash-leaf. It grows from seed in a planter, and traders sell the seed.", 18, DIM))
+	else:
+		var left: float = w.crop_left(_pid)
+		var into: String = Items.iname(Items.info(pc.crop).cures)
+		if left > 0.0:
+			_body.add_child(_wrap("%s, curing. Ready in about %d hours." % [into, ceili(left)], 20, PALE))
+			_body.add_child(_wrap("Rain slows it, unless a roof stands over the rack.", 17, DIM))
+		else:
+			_body.add_child(_wrap("%d %s, ready." % [n, into], 20, PALE))
+			_body.add_child(_action("Take them down", func(): w.shared("_rq_harvest", [Net.me(), _pid]), "", GOLD))
 
 
 # ------------------------------------------------------------------ the trophy shrine

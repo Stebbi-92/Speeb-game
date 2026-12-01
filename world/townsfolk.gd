@@ -26,6 +26,7 @@ var _rng := RandomNumberGenerator.new()
 var smoker := false     ## one who asks a pilgrim for a smoke now and then
 var _asked := false     ## has asked, and waits to see
 var _smoked_day := -1   ## the day they were given one: they ask once a day at most
+var _greet_day := -1    ## the day they last greeted a friend
 
 ## What a smoker gives back for one: a thing or two, and sometimes a word worth more.
 const THANKS := [["shells", 3], ["rounds", 5], ["bandage", 1], ["salt", 4], ["meat", 1], ["cloth", 2], ["coin", 1]]
@@ -90,7 +91,7 @@ func _chat() -> void:
 func _smoke_talk() -> bool:
 	if not smoker or on_talk.is_valid() or w.get("inv") == null or int(w.get("day")) == _smoked_day:
 		return false
-	var has: bool = w.inv.count("cigarettes") > 0
+	var has: bool = (w.cig_pick() != "") if w.has_method("cig_pick") else w.inv.count("cigarettes") > 0
 	if not _asked:
 		if not has:
 			return false
@@ -100,9 +101,14 @@ func _smoke_talk() -> bool:
 	if not has:
 		_asked = false
 		return false
-	w.inv.take("cigarettes", 1)
+	var id: String = w.cig_pick() if w.has_method("cig_pick") else "cigarettes"
+	w.inv.take(id, 1)
 	_asked = false
 	_smoked_day = int(w.get("day"))
+	if w.has_method("smoke_log"):
+		w.smoke_log("given", id)
+	# Remembered: a friend in this town now (the town's traders go a little easier too)
+	w.shared("_w_flag", [friend_flag()])
 	var t: Array = THANKS[_rng.randi() % THANKS.size()]
 	w.inv.add(t[0], t[1])
 	var tip: String = "" if _rng.randf() < 0.5 else " " + TIPS[_rng.randi() % TIPS.size()]
@@ -122,6 +128,27 @@ func offer_smoke() -> void:
 		return
 	_asked = true
 	_smoke_talk()
+
+
+## The world flag that says a pilgrim gave this one a smoke: "smokefriend:<town>:<who>".
+func friend_flag() -> String:
+	return "smokefriend:%s:%s" % [w.settlement_at(home) if w.has_method("settlement_at") else "", who]
+
+
+func is_friend() -> bool:
+	return w.get("flags") != null and w.flags.has(friend_flag())
+
+
+const GREET := ["Evening, walker. Thanks again for the smoke.", "Ah, you. Good to see you whole.", "There's my friend with the smokes.",
+	"Walk safe. Keep your matches dry."]
+const HEARD := ["Heard of a camp out east, past the dead trees. Watch yourself.", "A caravan came through scared. Something on the north road.",
+	"Ruins south of here. Folk say there's still a crate or two inside.", "The man in the coat was seen at dusk. He likes a smoke, they say."]
+
+
+## A townsman you gave a smoke to greets you once a day when you pass, sometimes with news.
+func _greet() -> void:
+	_greet_day = int(w.get("day"))
+	_say(GREET[_rng.randi() % GREET.size()] + ("" if _rng.randf() < 0.6 else " " + HEARD[_rng.randi() % HEARD.size()]))
 
 
 func _say(line: String) -> void:
@@ -144,6 +171,8 @@ func _process(delta: float) -> void:
 	# Only those near enough to be seen go about their day
 	if w.player == null or global_position.distance_to(w.player.global_position) > 90.0:
 		return
+	if _greet_day != int(w.get("day")) and global_position.distance_to(w.player.global_position) < 5.0 and is_friend():
+		_greet()
 	if _wait > 0.0:
 		_wait -= delta
 		fig.stride = move_toward(fig.stride, 0.0, delta * 4.0)

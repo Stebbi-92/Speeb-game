@@ -25,7 +25,7 @@ var life: WIsleLife   ## landings, wrecks and what lives on the isles
 var weather: WWeather
 var air: WAir   ## each land's own haze, and what drifts in it
 var boat_next := 1
-var inv := Inventory.new()
+var inv := _pack()
 var cat: WCat = null      ## this survivor's own riding cat, once one is tamed
 var _cat_saved := {}      ## the cat as saved, until the world is ready to place it
 var _stray: WCat = null   ## a stray near a town that could be won over
@@ -3247,53 +3247,192 @@ func quick_heal() -> void:
 		hud.notify("%s used. %d left." % [Items.info(id).name, inv.count(id)])
 
 
-## Lights a cigarette: it burns down on its own while you keep at whatever you are doing.
+## Smoking: a side pleasure, never on the main path. A cigarette burns down on its own while you keep at
+## whatever you are doing, and steadies the hands a little; shared, it steadies friends. Each kind of leaf
+## smokes its own way: [burn: how long one lasts, against the plain; power: how much steadier; linger:
+## seconds the calm stays after; leaf: what it is rolled from; short: its name on the wheel].
+const CIGS := {
+	"cigarettes": {"burn": 1.0, "power": 1.0, "linger": 8.0, "leaf": "ash_leaf", "short": "an ash-leaf"},
+	"cig_salt": {"burn": 1.6, "power": 1.0, "linger": 8.0, "leaf": "salt_leaf", "short": "a salt-leaf"},
+	"cig_ember": {"burn": 0.6, "power": 1.8, "linger": 8.0, "leaf": "ember_leaf", "short": "an ember-leaf"},
+	"cig_fine": {"burn": 1.1, "power": 1.2, "linger": 30.0, "leaf": "cured_leaf", "short": "a cured one"},
+}
+const LIGHTERS := ["lighter", "lighter_steel", "lighter_bone"]
+const SHARE_CALM := 90.0   ## seconds of steady nerves a shared smoke gives both
+const LEAN_CALM := 30.0    ## and leaning in for a light
 var smoking: WSmoke
+var cig_last := "cigarettes"   ## the kind last lit: a tap lights that again
+var cig_lit := {}              ## peer id -> true while their cigarette burns
+var _fireside_said := false
+var smoke_stats := {}          ## your own: how many lit, shared, given away, the kinds tried (kept with you)
+
+
+## The kinds of cigarette in the pack, in a fixed order.
+func cigs_held() -> Array:
+	return CIGS.keys().filter(func(k): return inv.count(k) > 0)
+
+
+## The kind a tap lights: the last one lit, if any are left, else the first held.
+func cig_pick() -> String:
+	if inv.count(cig_last) > 0:
+		return cig_last
+	var held := cigs_held()
+	return held[0] if not held.is_empty() else ""
+
+
+func smoking_lit() -> bool:
+	return smoking != null and smoking.lit
+
+
+## The pilgrim's pack, with its pouch for smokes and lights.
+static func _pack() -> Inventory:
+	var p := Inventory.new()
+	p.make_pouch()
+	return p
+
+
+## Lights a cigarette: it burns down on its own while you keep at whatever you are doing. A tap of the
+## smoke key or using one from the pack comes here.
 func smoke(id: String) -> bool:
+	if id == "" or inv.count(id) < 1:
+		hud.notify("You have no cigarettes.")
+		return false
 	# The man in the coat, talking and not yet drawn: hold one out and he takes it and goes his way
 	var coat = _coat_listening(22.0)
 	if coat != null and inv.take(id, 1) >= 1:
 		shared("_rq_coat_smoke", [Net.me(), int(coat.net_id)])
 		hud.notify("You hold out a cigarette.")
 		return true
-	if smoking and smoking.lit:
+	if smoking_lit():
 		# One already lit: offer one to a friend at your side, and both of you steady for a while
 		var f = _friend_beside(3.5)
 		if f == null:
 			hud.notify("You have one lit already.")
 			return false
-		if inv.take(id, 1) < 1:
+		return _share(f, id)
+	return _light_kind(id)
+
+
+## How you would light one here: "lighter", "fire" (a campfire, a town's hearth or a burning beacon),
+## "friend" (lean in to one smoking), "match", or "" when there is nothing to light it with.
+func light_source() -> String:
+	for l in LIGHTERS:
+		if inv.count(l) > 0:
+			return "lighter"
+	if near_fire(player.global_position, 4.0) or _near_lit_beacon(8.0):
+		return "fire"
+	if _lit_friend_beside(3.5) != null:
+		return "friend"
+	if inv.count("matches") > 0:
+		return "match"
+	return ""
+
+
+func _near_lit_beacon(reach: float) -> bool:
+	for i in lit:
+		if int(i) >= 0 and int(i) < beacon_nodes.size() and beacon_nodes[int(i)].pos.distance_to(player.global_position) < reach:
+			return true
+	return false
+
+
+## Out in the rain with no roof: a match is likelier to fail, and loose smokes are damp.
+func _in_rain() -> bool:
+	return weather != null and weather.kind == "rain" and float(weather.k) > 0.5 and not weather.sheltered
+
+
+## How hard the wind blows where you stand, 0..1.
+func _wind_here() -> float:
+	if weather == null:
+		return 0.0
+	var spec: Dictionary = weather.KINDS.get(weather.kind, {})
+	return clampf(float(spec.get("wind", 0.4)) * float(weather.k) * (1.0 - float(weather.inside)), 0.0, 1.0)
+
+
+## Strikes a light: false (and says why) when there is nothing to light it with or the match blows out.
+## Returns the source used, or "".
+func _strike() -> String:
+	var src := light_source()
+	if src == "":
+		hud.notify("Nothing to light it with. A match, a lighter, or a fire.")
+		return ""
+	if src == "match":
+		inv.take("matches", 1)
+		var fail := _wind_here() * 0.4 + (0.3 if _in_rain() else 0.0) + (0.15 if _in_rain() and inv.count("cig_case") == 0 else 0.0)
+		if randf() < minf(fail, 0.7):
+			sfx("whoosh", -30, null, 3.0)
+			hud.notify("The match gutters out. %d left." % inv.count("matches"))
+			return ""
+	return src
+
+
+## Lights one of this kind, if a light can be had.
+func _light_kind(id: String) -> bool:
+	if inv.count(id) < 1:
+		return false
+	var src := _strike()
+	if src == "":
+		return false
+	inv.take(id, 1)
+	_light_cig(id)
+	cig_last = id
+	smoke_log("lit", id)
+	var damp := _in_rain() and inv.count("cig_case") == 0
+	match src:
+		"fire":
+			hud.notify("You light it off the fire. Your hands steady.")
+		"friend":
+			var f = _lit_friend_beside(3.5)
+			if f != null:
+				player.calm_for(LEAN_CALM)
+				shared("_w_lean", [Net.me(), int(f.peer_id)])
+				hud.notify("You lean in to %s for a light." % Net.name_of(int(f.peer_id)))
+		_:
+			hud.notify("Damp. It takes a moment, then it catches." if damp else "You light a cigarette. Your hands steady.")
+	return true
+
+
+func _share(f, id: String) -> bool:
+	if not smoking_lit():
+		if not _light_kind(id):
 			return false
-		player.calm_for(SHARE_CALM)
-		shared("_w_smoke_shared", [Net.me(), int(f.peer_id)])
-		hud.notify("You give %s a smoke." % Net.name_of(int(f.peer_id)))
-		return true
 	if inv.take(id, 1) < 1:
 		return false
-	_light_cig()
-	hud.notify("You light a cigarette. Your hands steady.")
+	player.calm_for(SHARE_CALM)
+	shared("_w_smoke_shared", [Net.me(), int(f.peer_id), id])
+	smoke_log("shared", id)
+	hud.notify("You give %s a smoke." % Net.name_of(int(f.peer_id)))
 	return true
 
 
 ## What the smoke key's wheel offers here and now: [what, label].
 func smoke_options() -> Array:
-	var n := inv.count("cigarettes")
 	var out: Array = []
-	var lit_now := smoking != null and smoking.lit
+	var held := cigs_held()
+	var lit_now := smoking_lit()
 	if lit_now:
 		out.append(["out", "Put it out"])
-	elif n > 0:
-		out.append(["light", "Light one"])
+		if not player.get("on_break") and not _foe_near(30.0):
+			out.append(["break", "Take a smoke break"])
+	elif held.size() == 1:
+		out.append(["light:" + str(held[0]), "Light one"])
+	else:
+		for k in held:
+			out.append(["light:" + str(k), "Light %s" % CIGS[k].short])
+	var lf = _lit_friend_beside(3.5)
+	if not lit_now and lf != null and not held.is_empty():
+		out.append(["lean", "Lean in to %s for a light" % Net.name_of(int(lf.peer_id))])
 	var f = _friend_beside(3.5)
-	if f != null and n >= (1 if lit_now else 2):
+	var pick := cig_pick()
+	if f != null and pick != "" and inv.count(pick) >= (1 if lit_now else 2):
 		out.append(["share", "Share with %s" % Net.name_of(int(f.peer_id))])
-	if n > 0 and _coat_listening(22.0) != null:
+	if pick != "" and _coat_listening(22.0) != null:
 		out.append(["coat", "Offer one to the man in the coat"])
-	var folk = _folk_beside(4.0)
-	if n > 0 and folk != null:
+	if pick != "" and _folk_beside(4.0) != null:
 		out.append(["folk", "Offer one to the townsman"])
-	if inv.count("ash_leaf") >= 1 and inv.count("papers") >= 1:
-		out.append(["roll", "Roll one by hand"])
+	if inv.count("papers") >= 1:
+		for k in CIGS:
+			if inv.count(CIGS[k].leaf) >= 1:
+				out.append(["roll:" + k, "Roll %s by hand" % CIGS[k].short])
 	if out.is_empty():
 		out.append(["none", "No cigarettes"])
 	return out
@@ -3301,46 +3440,63 @@ func smoke_options() -> Array:
 
 ## Does what was chosen on the smoke wheel.
 func smoke_do(what: String) -> void:
+	if what.begins_with("light:"):
+		_light_kind(what.substr(6))
+		return
+	if what.begins_with("roll:"):
+		var k := what.substr(5)
+		var leaf: String = CIGS[k].leaf
+		if inv.count(leaf) >= 1 and inv.count("papers") >= 1:
+			inv.take(leaf, 1)
+			inv.take("papers", 1)
+			inv.add(k, 1)
+			sfx("carve", -24, null, 1.6)
+			hud.notify("You roll one, thin and a little crooked. A bench makes four from two.")
+		return
 	match what:
-		"light":
-			if inv.take("cigarettes", 1) >= 1:
-				_light_cig()
-				hud.notify("You light a cigarette. Your hands steady.")
 		"out":
-			if smoking and smoking.lit:
+			if smoking_lit():
 				smoking.put_out()
+				player.set("on_break", false)
 				hud.notify("You pinch it out.")
+		"break":
+			if smoking_lit():
+				player.set("on_break", true)
+				hud.notify("You sit and smoke a while. Move to get up.")
+		"lean":
+			var lf = _lit_friend_beside(3.5)
+			var id := cig_pick()
+			if lf != null and id != "" and inv.take(id, 1) >= 1:
+				_light_cig(id)
+				cig_last = id
+				smoke_log("lit", id)
+				player.calm_for(LEAN_CALM)
+				shared("_w_lean", [Net.me(), int(lf.peer_id)])
+				hud.notify("You lean in to %s for a light." % Net.name_of(int(lf.peer_id)))
 		"share":
 			var f = _friend_beside(3.5)
-			if f == null:
-				return
-			if not (smoking and smoking.lit):
-				if inv.take("cigarettes", 1) < 1:
-					return
-				_light_cig()
-			if inv.take("cigarettes", 1) < 1:
-				return
-			player.calm_for(SHARE_CALM)
-			shared("_w_smoke_shared", [Net.me(), int(f.peer_id)])
-			hud.notify("You light two and give %s one." % Net.name_of(int(f.peer_id)))
+			if f != null:
+				_share(f, cig_pick())
 		"coat":
 			var coat = _coat_listening(22.0)
-			if coat != null and inv.take("cigarettes", 1) >= 1:
+			var id := cig_pick()
+			if coat != null and id != "" and inv.take(id, 1) >= 1:
 				shared("_rq_coat_smoke", [Net.me(), int(coat.net_id)])
 				hud.notify("You hold out a cigarette.")
 		"folk":
 			var folk = _folk_beside(4.0)
 			if folk != null:
 				folk.offer_smoke()
-		"roll":
-			if inv.count("ash_leaf") >= 1 and inv.count("papers") >= 1:
-				inv.take("ash_leaf", 1)
-				inv.take("papers", 1)
-				inv.add("cigarettes", 1)
-				sfx("carve", -24, null, 1.6)
-				hud.notify("You roll one, thin and a little crooked. A bench would make four from two.")
 		"none":
 			hud.notify("You have no cigarettes.")
+
+
+## A foe about within reach.
+func _foe_near(reach: float) -> bool:
+	for e in enemies:
+		if is_instance_valid(e) and e.global_position.distance_to(player.global_position) < reach:
+			return true
+	return false
 
 
 ## The nearest townsman within reach, or null.
@@ -3377,15 +3533,24 @@ func _rq_coat_smoke(by: int, id: int) -> void:
 	e._stranger_says(["Kind. I'll smoke it on my way. Sleep easy, walker.", "A fair answer. Another night, then.", "Hm. You learn the waste's manners. Go well."][randi() % 3])
 
 
-const SHARE_CALM := 90.0   ## seconds of steady nerves a shared smoke gives both
-
-
-func _light_cig() -> void:
+func _light_cig(id := "cigarettes") -> void:
 	if smoking == null:
 		smoking = WSmoke.new()
 		player.cam.add_child(smoking)
-	smoking.light(player)
+		smoking.went_out.connect(func():
+			player.set("on_break", false)
+			shared("_w_cig", [Net.me(), false]))
+	smoking.light(player, CIGS.get(id, CIGS.cigarettes))
+	shared("_w_cig", [Net.me(), true])
 	sfx("whoosh", -26, null, 2.2)
+
+
+## Someone's cigarette is lit, or has gone out (for leaning in for a light).
+func _w_cig(by: int, on: bool) -> void:
+	if on:
+		cig_lit[by] = true
+	else:
+		cig_lit.erase(by)
 
 
 ## The nearest friend standing (not downed) within reach, or null.
@@ -3402,14 +3567,86 @@ func _friend_beside(reach: float):
 	return best
 
 
+## The nearest friend beside you with a cigarette lit, or null.
+func _lit_friend_beside(reach: float):
+	var best = null
+	var bd := reach
+	for pid in avatars:
+		var a = avatars[pid]
+		if cig_lit.has(int(pid)) and is_instance_valid(a) and a.visible and not a.downed:
+			var d: float = a.global_position.distance_to(player.global_position)
+			if d < bd:
+				bd = d
+				best = a
+	return best
+
+
 ## A friend gave someone a smoke: the one it was for lights it and steadies.
-func _w_smoke_shared(by: int, to: int) -> void:
+func _w_smoke_shared(by: int, to: int, id := "cigarettes") -> void:
 	if to != Net.me() or Net.dedicated:
 		return
 	player.calm_for(SHARE_CALM)
-	if smoking == null or not smoking.lit:
-		_light_cig()
+	if not smoking_lit():
+		_light_cig(id if CIGS.has(id) else "cigarettes")
 	hud.notify("%s gives you a smoke. Your hands steady." % Net.name_of(by))
+
+
+## A friend leaned in to light theirs off yours: you both steady a little.
+func _w_lean(by: int, to: int) -> void:
+	if to != Net.me() or Net.dedicated:
+		return
+	player.calm_for(LEAN_CALM)
+	hud.notify("%s leans in for a light." % Net.name_of(by))
+
+
+## Every half second: smoking by a fire gives your breath back quicker, and with a friend smoking beside
+## you there too, a little health; a smoke break ends when a foe comes near or the smoke goes out.
+func _smoke_tick() -> void:
+	if player == null:
+		return
+	var by_fire := smoking_lit() and near_fire(player.global_position, 6.0)
+	var friends := 0
+	if by_fire:
+		for pid in cig_lit:
+			var a = avatars.get(pid)
+			if int(pid) != Net.me() and is_instance_valid(a) and a.global_position.distance_to(player.global_position) < 6.0:
+				friends += 1
+	player.set("fireside_k", 1.0 if by_fire else 0.0)
+	if by_fire and friends > 0 and player.health < player.max_health and not player.get("downed"):
+		player.health = minf(player.max_health, player.health + 0.5)
+	if by_fire and not _fireside_said:
+		hud.notify("A smoke by the fire with friends. You breathe easier." if friends > 0 else "A smoke by the fire. Your breath comes back quicker.")
+	_fireside_said = by_fire
+	if player.get("on_break") and (not smoking_lit() or _foe_near(25.0)):
+		player.set("on_break", false)
+		if _foe_near(25.0):
+			hud.notify("Something moves out there. You get up.")
+
+
+## Your own smoking, kept with your kit for the journal: how many lit, shared, given away, the kinds
+## tried and the lighters found.
+func smoke_log(what: String, id := "") -> void:
+	smoke_stats[what] = int(smoke_stats.get(what, 0)) + 1
+	if id != "":
+		var kinds: Array = smoke_stats.get("kinds", [])
+		if not id in kinds:
+			kinds.append(id)
+		smoke_stats["kinds"] = kinds
+
+
+## The journal's line on smoking, or "" for one who never has.
+func smoke_journal() -> String:
+	var sm: Dictionary = smoke_stats
+	var lighters: Array = LIGHTERS.filter(func(l): return inv.count(l) > 0).map(func(l): return Items.iname(l))
+	if sm.is_empty() and lighters.is_empty():
+		return ""
+	var kinds: Array = (sm.get("kinds", []) as Array).map(func(k): return Items.iname(k))
+	var t := "Smokes lit %d, shared %d, given away %d." % [int(sm.get("lit", 0)), int(sm.get("shared", 0)), int(sm.get("given", 0))]
+	if not kinds.is_empty():
+		t += " Tried: %s." % ", ".join(kinds)
+	if not lighters.is_empty():
+		t += " Carrying: %s." % ", ".join(lighters)
+	return t
 
 
 ## Eating fills the belly; the healer's things only close wounds.
@@ -4045,8 +4282,9 @@ func crop_left(pid: int) -> float:
 func _rq_plant(by: int, pid: int, seed: String) -> void:
 	if not Net.authority():
 		return
-	if not pieces.has(pid) or pieces[pid].kind != "planter" or pieces[pid].crop != "":
-		Net.call_peer(by, "_w_give", [[[seed, 1]]])
+	var rack: bool = pieces.has(pid) and pieces[pid].kind == "rack"
+	if not pieces.has(pid) or not pieces[pid].kind in ["planter", "rack"] or pieces[pid].crop != "" or rack != Items.info(seed).has("cures"):
+		Net.call_peer(by, "_w_give", [[[seed, RACK_N if Items.info(seed).has("cures") else 1]]])
 		return
 	shared("_w_plant", [pid, seed, world_hours()])
 
@@ -4055,6 +4293,10 @@ func _rq_harvest(by: int, pid: int) -> void:
 	if not Net.authority() or not pieces.has(pid) or pieces[pid].crop == "" or crop_left(pid) > 0.0:
 		return
 	var info: Dictionary = Items.info(pieces[pid].crop)
+	if pieces[pid].kind == "rack":
+		shared("_w_plant", [pid, "", 0.0])
+		Net.call_peer(by, "_w_give", [[[info.cures, RACK_N]]])
+		return
 	var n := randi_range(int(info["yield"][0]), int(info["yield"][1]))
 	var give := [[info.grows, n]]
 	if randf() < 0.5:
@@ -4074,9 +4316,58 @@ func _w_plant(pid: int, seed: String, sown: float) -> void:
 	autosave_soon(10.0)
 
 
+## Leaves hung on a curing rack: green-brown when fresh, darker as they cure.
+func _rack_look(pid: int) -> void:
+	var pc: Dictionary = pieces[pid]
+	var crop: Node3D = pc.node.get_meta("crop")
+	var want := -1.0 if pc.crop == "" else clampf(1.0 - crop_left(pid) / float(Items.info(pc.crop).hours), 0.0, 1.0)
+	if crop.has_meta("cured") and absf(float(crop.get_meta("cured")) - want) < 0.05:
+		return
+	crop.set_meta("cured", want)
+	for c in crop.get_children():
+		c.queue_free()
+	if want < 0.0:
+		return
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.55, 0.5, 0.25).lerp(Color(0.36, 0.24, 0.12), want)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for i in RACK_N * 2:
+		var leaf := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.22, 0.42 - want * 0.08)
+		leaf.mesh = qm
+		leaf.material_override = mat
+		leaf.position = Vector3(-0.7 + (i % RACK_N) * 0.46, (1.1 if i < RACK_N else 1.65) - 0.22, 0.0)
+		leaf.rotation.y = 0.3 * float(i % 3 - 1)
+		crop.add_child(leaf)
+
+
+## (host) Rain on a curing rack with no roof over it slows the curing: half the time it stood wet is
+## added back.
+var _rack_wet := {}
+func _rack_rain(dt_hours: float) -> void:
+	if not Net.authority() or weather == null:
+		return
+	var wet: bool = weather.kind == "rain" and float(weather.k) > 0.5
+	for pid in pieces:
+		var pc: Dictionary = pieces[pid]
+		if pc.kind != "rack" or pc.crop == "" or crop_left(pid) <= 0.0:
+			continue
+		if wet and not weather._roofed(pc.pos + Vector3(0, 0.2, 0)):
+			_rack_wet[pid] = float(_rack_wet.get(pid, 0.0)) + dt_hours * 0.5
+			if _rack_wet[pid] >= 0.25:
+				shared("_w_plant", [pid, pc.crop, float(pc.sown) + float(_rack_wet[pid])])
+				_rack_wet[pid] = 0.0
+
+
 ## Draws the crop in a planter at its present growth.
+const RACK_N := 4   ## leaves hung on a curing rack at once
+
 func _crop_look(pid: int) -> void:
 	var pc: Dictionary = pieces[pid]
+	if pc.kind == "rack" and pc.node.has_meta("crop"):
+		_rack_look(pid)
+		return
 	if pc.kind != "planter" or not pc.node.has_meta("crop"):
 		return
 	var crop: Node3D = pc.node.get_meta("crop")
@@ -5177,8 +5468,7 @@ func _rq_take(by: int, id: String, i: int, n := 0) -> void:
 ## Takes as much of a container as the pack has room for, in one ask. Returns how many stacks were asked for.
 func take_all(id: String, auto := false) -> int:
 	var data: Array = containers.get(id, [])
-	var room := Inventory.new(inv.slots.size())
-	room.from_data(inv.to_data())
+	var room := inv.copy()
 	var idxs: Array = []
 	var left_behind := false
 	for i in data.size():
@@ -6309,7 +6599,7 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if player == null or not ready_world:
 		return
-	clock += delta * 24.0 / DAY_SECONDS
+	clock += delta * 24.0 / DAY_SECONDS * (3.0 if player and player.on_break and not Net.online else 1.0)   # a smoke break, alone: the day goes by
 	if clock >= 24.0:
 		clock -= 24.0
 		if Net.authority():
@@ -6328,11 +6618,13 @@ func _physics_process(delta: float) -> void:
 		if _my_vote and player.global_position.distance_to(_vote_spot) > 8.0:
 			vote_sleep(false)
 			hud.notify("You left the fire. Your wish to sleep is withdrawn.")
+		_smoke_tick()
 		_crop_t -= 0.5
 		if _crop_t <= 0.0:
 			_crop_t = 5.0
+			_rack_rain(5.0 * 24.0 / DAY_SECONDS)
 			for pid in pieces:
-				if pieces[pid].kind == "planter" and pieces[pid].crop != "":
+				if pieces[pid].kind in ["planter", "rack"] and pieces[pid].crop != "":
 					_crop_look(pid)
 				elif pieces[pid].kind in FIRE_KINDS:
 					_fire_look(pid)
@@ -8433,7 +8725,7 @@ func apply_world(d: Dictionary) -> void:
 
 func char_data() -> Dictionary:
 	return {
-		"v": 2, "inv": inv.to_data(), "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
+		"v": 2, "inv": inv.to_data(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "slain": slain_kinds, "completed": rewards_had,
 		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved,
@@ -8447,7 +8739,9 @@ func apply_char(d: Dictionary) -> void:
 	skills.from_data(d.get("skills", {}))
 	_apply_skills()
 	seen_biomes = d.get("biomes", {}) if d.get("biomes") is Dictionary else {}
-	inv.from_data(d.get("inv", []))
+	inv.pouch_from(d.get("pouch", []) if d.get("pouch") is Array else [])
+	inv.from_data(d.get("inv", []))   # (an older save's smokes and lights settle into the pouch)
+	smoke_stats = d.get("smokes", {}) if d.get("smokes") is Dictionary else {}
 	arms = WArms.clean(d.get("warms"))
 	_cat_saved = d.get("cat", {}) if d.get("cat") is Dictionary else {}
 	if cat:
@@ -8597,8 +8891,11 @@ func _load_character() -> void:
 	if guide:
 		guide.begin(0)
 	kindled = []   # a new pilgrim has lit nothing yet, whatever the fellowship has
+	inv.pouch_from([])
 	inv.from_data([])
+	smoke_stats = {}
 	inv.add("bandage", 2)
+	inv.add("matches", 10)
 	inv.add("cloth", 2)   # enough for the first bandage the first steps ask for, wherever the cast-out wake
 	inv.add("meat", 2)
 	inv.add("salt", 12)
@@ -9316,6 +9613,7 @@ func debug_hands() -> void:
 	arms._reload_rest(1.0)
 	# A cigarette, lit with the gun in hand
 	inv.add("cigarettes", 3)
+	inv.add("lighter", 1)   # something to light it with
 	var lit := smoke("cigarettes")
 	var twice := smoke("cigarettes")
 	await get_tree().create_timer(1.0).timeout
@@ -13849,7 +14147,7 @@ func debug_packfit() -> void:
 	var top := 1e9
 	var vp := get_viewport().get_visible_rect().size
 	for grow in [0, 12, 24]:
-		inv.slots.resize(inv.slots.size() + grow)
+		inv.grow(inv.general_size() + grow)
 		for i in inv.slots.size():
 			ui.close_all()
 			ui._sel = i
@@ -19547,6 +19845,7 @@ func debug_cigrain() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	inv.add("cigarettes", 2)
+	inv.add("lighter", 1)   # something to light it with
 	smoke("cigarettes")
 	await get_tree().create_timer(3.0).timeout
 	var c: WSmoke = smoking
@@ -19582,6 +19881,7 @@ func debug_calm() -> void:
 	smoking.put_out()
 	player.calm_until = 0
 	inv.add("cigarettes", 1)
+	inv.add("lighter", 1)   # something to light it with
 	smoke("cigarettes")
 	await get_tree().create_timer(0.5).timeout
 	var lit_k: float = player.calm_k()
@@ -19618,6 +19918,7 @@ func debug_barter() -> void:
 	var e = spawn_at("stranger", Vector3(q.x, terrain.height_at(q.x, q.z) + 1.5, q.z))
 	await get_tree().create_timer(0.5).timeout
 	e._talk = 1
+	inv.add("lighter", 1)   # something to light it with
 	var took := smoke("cigarettes")
 	await get_tree().create_timer(1.0).timeout
 	var gone_peace: bool = took and int(e._talk) == 4 and inv.count("cigarettes") == c0 - 2
@@ -19700,6 +20001,7 @@ func debug_smokekey() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	var key := Game.key_text("smoke")
+	inv.add("lighter", 1)
 	inv.add("cigarettes", 3)
 	inv.add("ash_leaf", 1)
 	inv.add("papers", 1)
@@ -19718,10 +20020,11 @@ func debug_smokekey() -> void:
 	var shown: bool = menu != null and menu.visible
 	var ids: Array = menu.entries.map(func(e): return e[0]) if menu else []
 	menu.choice = ids.find("out") if menu else -1
+	ids = ids.filter(func(i): return i != "break")
 	Input.action_release("smoke")
 	await get_tree().create_timer(0.3).timeout
 	var out_ok: bool = smoking != null and not smoking.lit
-	smoke_do("roll")
+	smoke_do("roll:cigarettes")
 	var rolled := inv.count("cigarettes") == n0 and inv.count("papers") == 0
 	# A townsman beside you
 	var f := WTownsfolk.new().setup(self, player.global_position + Vector3(2, 0, 0), 2.0, 99)
@@ -19738,4 +20041,117 @@ func debug_smokekey() -> void:
 	inv.take("cigarettes", inv.count("cigarettes"))
 	var none: bool = smoke_options()[0][0] == "none"
 	print("SMOKEKEY key=%s tap=%s wheel=%s ids=%s out=%s rolled=%s offers=%s took=%s once=%s none=%s" % [key, tapped, shown, ids, out_ok, rolled, offers, took, once, none])
+	get_tree().quit()
+
+
+## Testing aid: smoking's side paths. Kinds of leaf burn and steady their own ways; with nothing to light
+## it with you are told so, and by a fire you need nothing; a curing rack cures ash-leaf in a day; a smoke
+## by the fire gives breath back quicker; a smoke break sits you down and any move gets you up; a townsman
+## given a smoke is a friend, and the town's traders go a little easier; traders take cigarettes at their
+## worth; and the journal keeps count.
+func debug_smokelife() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.kind = "clear"
+	# Out in the open, nothing to light it with
+	player.place(gpos(WPlaces.spos("cinderwick") + Vector2(300, 260)) + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	inv.take("matches", inv.count("matches"))
+	for l in LIGHTERS:
+		inv.take(l, inv.count(l))
+	inv.add("cig_salt", 2)
+	inv.add("cig_ember", 2)
+	var nolight := not smoke("cig_salt") and inv.count("cig_salt") == 2
+	inv.add("lighter", 1)
+	smoke("cig_salt")
+	var salt_left: float = smoking.left
+	smoking.put_out()
+	smoke("cig_ember")
+	await get_tree().create_timer(0.5).timeout
+	var slow: bool = salt_left > smoking.left * 2.0
+	var strong: bool = player.calm_power > 1.5
+	smoking.put_out()
+	inv.take("lighter", 1)
+	# By a campfire: lit off the fire, and the breath comes back quicker
+	var at := player.global_position + Vector3(2.5, 0, 0)
+	builder._rq_build(1, "campfire", Vector3(at.x, terrain.height_at(at.x, at.z), at.z), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var src := light_source()
+	var offfire := smoke("cig_ember")
+	await get_tree().create_timer(1.2).timeout
+	var fireside: bool = player.fireside_k > 0.9
+	# A smoke break: sat, and a step gets you up
+	smoke_do("break")
+	await get_tree().create_timer(1.5).timeout
+	var sat: bool = player.on_break and player.cam.position.z > 0.2
+	Input.action_press("move_forward")
+	await get_tree().create_timer(0.3).timeout
+	Input.action_release("move_forward")
+	var up: bool = not player.on_break
+	# A curing rack: four leaves hung, cured a day later
+	var rp := player.global_position + Vector3(-4, 0, 3)
+	builder._rq_build(1, "rack", Vector3(rp.x, terrain.height_at(rp.x, rp.z), rp.z), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var rack := -1
+	for pid in pieces:
+		if pieces[pid].kind == "rack":
+			rack = pid
+	inv.add("ash_leaf", 4)
+	inv.take("ash_leaf", 4)
+	_rq_plant(1, rack, "ash_leaf")
+	await get_tree().process_frame
+	var curing: bool = rack >= 0 and pieces[rack].crop == "ash_leaf" and crop_left(rack) > 20.0
+	pieces[rack].sown = world_hours() - 25.0
+	var cured0 := inv.count("cured_leaf")
+	_rq_harvest(Net.me(), rack)
+	await get_tree().create_timer(0.5).timeout
+	var cured := inv.count("cured_leaf") - cured0
+	# A townsman given a smoke: a friend, and a little off at the town's traders
+	var town := "cinderwick"
+	var before: float = ui._discount(town)
+	var f := WTownsfolk.new().setup(self, gpos(WPlaces.spos(town)), 2.0, 4242)
+	add_child(f)
+	f.smoker = true
+	inv.add("cigarettes", 2)
+	f.offer_smoke()
+	await get_tree().create_timer(0.3).timeout
+	var friend: bool = f.is_friend() and ui._discount(town) > before
+	var coin: bool = ui.sell_price("cig_ember") > int(Items.info("cig_ember").value * 0.6 * skills.sell_mult())
+	var journal: String = smoke_journal()
+	print("SMOKELIFE nolight=%s slow=%s strong=%s src=%s offfire=%s fireside=%s sat=%s up=%s curing=%s cured=%d friend=%s coin=%s journal=%s" % [nolight, slow, strong, src, offfire, fireside, sat, up, curing, cured, friend, coin, journal.contains("Tried")])
+	get_tree().quit()
+
+
+## Testing aid: the pack's pouch. Smokes and lights go to it first, nothing else lies there, it saves and
+## loads apart from the pack, and an older save's smokes settle into it.
+func debug_pouch() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var gs := inv.general_size()
+	for i in inv.slots.size():
+		inv.slots[i] = null
+	inv.add("cigarettes", 5)
+	inv.add("matches", 8)
+	inv.add("lighter", 1)
+	inv.add("wood", 5)
+	var placed: bool = inv.slots[gs] != null and inv.slots[gs].id == "cigarettes" and inv.slots[gs + 2] != null and inv.slots[gs + 2].id == "matches" \
+		and inv.slots[gs + 3] != null and inv.slots[gs + 3].id == "lighter" and inv.slots[0] != null and inv.slots[0].id == "wood"
+	var kept_out: bool = not inv.fits(gs, "wood") and inv.fits(gs, "cig_salt") and inv.fits(gs + 2, "lighter_bone")
+	# Saved and loaded
+	var d := char_data()
+	for i in inv.slots.size():
+		inv.slots[i] = null
+	apply_char(d)
+	var loaded: bool = inv.count("cigarettes") == 5 and inv.slots[gs] != null and inv.slots[gs].id == "cigarettes" and inv.count("lighter") == 1
+	# An older save: smokes in the pack, no pouch
+	var old: Array = [["cig_ember", 3], ["wood", 2], ["matches", 4]]
+	d["inv"] = old
+	d.erase("pouch")
+	apply_char(d)
+	var settled: bool = inv.slots[gs] != null and inv.slots[gs].id == "cig_ember" and inv.slots[gs + 2] != null and inv.slots[gs + 2].id == "matches" and inv.count("wood") == 2
+	# Grown pack: the pouch stays at the end
+	inv.grow(gs + 4)
+	var grown: bool = inv.general_size() == gs + 4 and inv.slots[gs + 4] != null and inv.slots[gs + 4].id == "cig_ember"
+	print("POUCH placed=%s kept_out=%s loaded=%s settled=%s grown=%s" % [placed, kept_out, loaded, settled, grown])
 	get_tree().quit()

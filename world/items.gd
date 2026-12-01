@@ -58,9 +58,20 @@ const DB := {
 	"herb_seed": {"name": "Ash-bloom Seed", "kind": "seed", "stack": 30, "value": 3, "color": Color(0.65, 0.7, 0.58), "grows": "herb", "yield": [2, 4], "hours": 18.0, "text": "Plant in a planter box. The bloom heals."},
 	"torchwood": {"name": "Torch", "kind": "material", "stack": 20, "value": 2, "color": Color(0.85, 0.55, 0.25), "text": "Pitch-soaked wood. Makes a torch."},
 	"milk": {"name": "Bowl of Milk", "kind": "medicine", "stack": 5, "value": 14, "color": Color(0.95, 0.94, 0.9), "heal": 55.0, "text": "Speeb's own comfort. Restores much health."},
-	"ash_leaf": {"name": "Ash-leaf", "kind": "material", "stack": 40, "value": 2, "color": Color(0.6, 0.5, 0.3), "text": "Broad and brown, dried in the hot wind. Rolled at a bench, it smokes."},
 	"papers": {"name": "Rolling Papers", "kind": "material", "stack": 60, "value": 2, "color": Color(0.94, 0.92, 0.86), "text": "Thin papers from before. Roll ash-leaf at a bench."},
+	"ash_leaf": {"name": "Ash-leaf", "kind": "material", "stack": 40, "value": 2, "color": Color(0.6, 0.5, 0.3), "cures": "cured_leaf", "hours": 24.0, "text": "Broad and brown, dried in the hot wind. Rolled at a bench, it smokes. Hung on a curing rack, it mellows."},
+	"salt_leaf": {"name": "Salt-leaf", "kind": "material", "stack": 40, "value": 3, "color": Color(0.7, 0.68, 0.58), "text": "Grey leaf from the shore, crusted with salt. It burns slow."},
+	"ember_leaf": {"name": "Ember-leaf", "kind": "material", "stack": 40, "value": 4, "color": Color(0.66, 0.3, 0.16), "text": "Red leaf from the far lands. Short and strong."},
+	"cured_leaf": {"name": "Cured Leaf", "kind": "material", "stack": 40, "value": 4, "color": Color(0.45, 0.32, 0.18), "text": "Ash-leaf hung a day on a rack. Rolls a smoother smoke."},
 	"cigarettes": {"name": "Cigarettes", "kind": "smoke", "stack": 20, "value": 2, "color": Color(0.88, 0.84, 0.74), "text": "Light one and keep at your work: it burns down on its own."},
+	"cig_salt": {"name": "Salt-leaf Cigarettes", "kind": "smoke", "stack": 20, "value": 3, "color": Color(0.8, 0.82, 0.8), "pack": Color(0.3, 0.42, 0.5), "text": "Slow-burning. One lasts much longer."},
+	"cig_ember": {"name": "Ember-leaf Cigarettes", "kind": "smoke", "stack": 20, "value": 4, "color": Color(0.85, 0.6, 0.45), "pack": Color(0.75, 0.42, 0.1), "text": "Short and strong. Your hands go steadier still."},
+	"cig_fine": {"name": "Cured Cigarettes", "kind": "smoke", "stack": 20, "value": 4, "color": Color(0.82, 0.74, 0.6), "pack": Color(0.2, 0.3, 0.2), "text": "Rolled from cured leaf. The calm stays a while after."},
+	"matches": {"name": "Matches", "kind": "material", "stack": 60, "value": 1, "light": true, "color": Color(0.85, 0.75, 0.5), "text": "Strike one to light a smoke. Wind and rain blow them out."},
+	"lighter": {"name": "Brass Lighter", "kind": "material", "stack": 1, "value": 20, "color": Color(0.85, 0.66, 0.3), "lighter": true, "light": true, "text": "Lights a smoke in any weather."},
+	"lighter_steel": {"name": "Steel Lighter", "kind": "material", "stack": 1, "value": 20, "color": Color(0.7, 0.72, 0.75), "lighter": true, "light": true, "text": "Lights a smoke in any weather. Plain and sure."},
+	"lighter_bone": {"name": "Bone Lighter", "kind": "material", "stack": 1, "value": 20, "color": Color(0.9, 0.86, 0.74), "lighter": true, "light": true, "text": "A flint in a carved bone. Lights a smoke in any weather."},
+	"cig_case": {"name": "Cigarette Case", "kind": "material", "stack": 1, "value": 10, "color": Color(0.6, 0.6, 0.62), "text": "Keeps your smokes dry: they light at once, rain or no."},
 	"bandage": {"name": "Bandage", "kind": "medicine", "stack": 10, "value": 5, "color": Color(0.85, 0.82, 0.75), "heal": 35.0, "text": "Clean cloth, boiled. Restores health."},
 	"salts": {"name": "Smelling Salts", "kind": "aid", "stack": 5, "value": 12, "color": Color(0.88, 0.86, 0.8), "text": "Held under the nose of a fallen companion. Raises them faster, and stronger."},
 	"salve": {"name": "Ash-bloom Salve", "kind": "medicine", "stack": 5, "value": 14, "color": Color(0.6, 0.7, 0.55), "heal": 80.0, "text": "Closes what a bandage cannot. Restores much health."},
@@ -196,6 +207,13 @@ const RECIPES := [
 	{"id": "ash_leaf_seed", "n": 2, "cost": {"ash_leaf": 2}, "bench": false},
 	{"id": "cigarettes", "n": 4, "cost": {"ash_leaf": 2, "papers": 2}, "bench": true},
 	{"id": "cigarettes", "n": 3, "cost": {"ash_leaf": 2, "cloth": 1}, "bench": true},
+	{"id": "cig_salt", "n": 4, "cost": {"salt_leaf": 2, "papers": 2}, "bench": true},
+	{"id": "cig_ember", "n": 4, "cost": {"ember_leaf": 2, "papers": 2}, "bench": true},
+	{"id": "cig_fine", "n": 4, "cost": {"cured_leaf": 2, "papers": 2}, "bench": true},
+	{"id": "matches", "n": 10, "cost": {"wood": 1, "salt": 1}, "bench": false},
+	{"id": "lighter", "n": 1, "cost": {"scrap": 3, "oil": 1, "fittings_fine": 1}, "bench": true},
+	{"id": "lighter_bone", "n": 1, "cost": {"bone": 3, "oil": 1, "scrap": 1}, "bench": true},
+	{"id": "cig_case", "n": 1, "cost": {"scrap": 2, "cloth": 1}, "bench": true},
 	{"id": "salve", "n": 3, "cost": {"herb": 4, "cloth": 1}, "bench": false, "needs": "book_herbal"},
 	{"id": "fittings_rare", "n": 1, "cost": {"fittings_fine": 3, "scrap": 4, "clockwork": 1}, "bench": true, "needs": "book_gunwright"},
 	{"id": "meat", "n": 5, "cost": {"raw_meat": 2, "salt": 2}, "bench": false, "needs": "book_salter"},
@@ -227,6 +245,7 @@ const PIECES := {
 	"torch": {"name": "Torch", "group": "Camp", "cost": {"torchwood": 1}, "hp": 80.0, "ward": 15.0, "text": "While lit, no enemies spawn within 15 paces."},
 	"bedroll": {"name": "Bedroll", "group": "Camp", "cost": {"cloth": 3}, "hp": 120.0, "text": "Rest here. You wake here if you fall."},
 	"chest": {"name": "Storage Chest", "group": "Camp", "cost": {"wood": 8}, "hp": 250.0, "text": "Sixteen places to keep things."},
+	"rack": {"name": "Curing Rack", "group": "Camp", "cost": {"wood": 6, "cloth": 2}, "hp": 120.0, "text": "Hang ash-leaf here a day and it cures. Rain slows it, unless it stands under a roof."},
 	"planter": {"name": "Planter Box", "group": "Camp", "cost": {"wood": 4, "stone": 2, "bone": 2}, "hp": 150.0, "fires": 3, "text": "Plant seeds here. Come back in a day."},
 	"bench": {"name": "Workbench", "group": "Camp", "cost": {"wood": 6, "scrap": 4}, "hp": 300.0, "text": "Make guns, parts, ammunition and tools."},
 	"lamp": {"name": "Oil Lamp", "group": "Camp", "cost": {"scrap": 2, "oil": 1}, "hp": 150.0, "text": "A tall light."},
@@ -253,7 +272,7 @@ const PIECES := {
 	"barricade": {"name": "Iron-bound Barricade", "group": "Defence", "cost": {"wood": 8, "red_iron": 3, "scrap": 2}, "hp": 1100.0, "text": "Stakes bound in red iron, on a floor's edge. Tougher than a palisade, and it cuts what presses on it."},
 	"lamppost": {"name": "Tar Lamp-post", "group": "Camp", "cost": {"tar": 2, "salt_crystal": 1, "scrap": 4, "stone": 2}, "hp": 300.0, "ward": 25.0, "text": "Tar burning behind salt glass. While it stands, no enemies spawn within 25 paces, and it never wants wood."},
 }
-const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "bench", "anvil", "planter", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall",
+const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "bench", "anvil", "planter", "rack", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall",
 	"floor", "wall", "window", "doorway", "door", "roof", "stairs", "stonewall", "spikes", "palisade", "barricade", "watchtower",
 	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "banner"]
 const GROUPS := ["Camp", "Frame", "Home", "Defence"]
@@ -294,12 +313,12 @@ const POWERS := {
 
 ## Loot tables: [item, weight, min, max]
 const LOOT := {
-	"caravan": [["tuber_seed", 2, 2, 5], ["herb_seed", 1, 1, 3], ["rounds", 3, 8, 20], ["rifle", 2, 15, 40], ["scrap", 5, 2, 5], ["cloth", 4, 2, 4], ["salt", 4, 6, 18], ["shells", 4, 6, 14], ["meat", 2, 1, 2], ["oil", 1, 1, 1], ["coin", 2, 1, 4], ["bandage", 2, 1, 2], ["cigarettes", 2, 4, 20], ["ash_leaf_seed", 2, 2, 4], ["papers", 2, 6, 16], ["fittings_fine", 1, 1, 1]],
+	"caravan": [["tuber_seed", 2, 2, 5], ["herb_seed", 1, 1, 3], ["rounds", 3, 8, 20], ["rifle", 2, 15, 40], ["scrap", 5, 2, 5], ["cloth", 4, 2, 4], ["salt", 4, 6, 18], ["shells", 4, 6, 14], ["meat", 2, 1, 2], ["oil", 1, 1, 1], ["coin", 2, 1, 4], ["bandage", 2, 1, 2], ["cigarettes", 2, 4, 20], ["ash_leaf_seed", 2, 2, 4], ["papers", 2, 6, 16], ["fittings_fine", 1, 1, 1], ["salt_leaf", 2, 2, 5], ["matches", 2, 4, 12]],
 	"shrine": [["coin", 4, 1, 5], ["icon", 2, 1, 1], ["herb", 3, 2, 4], ["bell", 1, 1, 1], ["cloth", 2, 1, 3], ["salve", 1, 1, 1]],
-	"order": [["rifle", 2, 20, 50], ["rounds", 2, 10, 24], ["ledger", 3, 1, 1], ["coin", 4, 2, 6], ["scrap", 3, 2, 4], ["icon", 1, 1, 1], ["shells", 3, 8, 16], ["oil", 1, 1, 2], ["bandage", 2, 1, 3], ["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
-	"camp": [["tuber_seed", 2, 2, 4], ["rounds", 3, 6, 16], ["meat", 3, 1, 3], ["cloth", 3, 1, 3], ["wood", 2, 3, 8], ["shells", 4, 4, 12], ["bandage", 3, 1, 2], ["cigarettes", 2, 2, 10], ["papers", 2, 3, 10], ["salt", 3, 4, 12], ["bone", 2, 2, 5], ["fittings_fine", 1, 1, 1]],
-	"vault": [["rockets", 1, 1, 2], ["rifle", 3, 30, 60], ["coin", 4, 4, 10], ["bell", 2, 1, 2], ["icon", 2, 1, 2], ["salve", 2, 1, 2], ["ledger", 2, 1, 2], ["oil", 2, 1, 2], ["shells", 3, 12, 24], ["milk", 1, 1, 1], ["fittings_rare", 2, 1, 1], ["fittings_storied", 1, 1, 1]],
-	"corpse": [["rounds", 3, 4, 10], ["shells", 5, 3, 8], ["bone", 3, 1, 3], ["cloth", 3, 1, 2], ["salt", 3, 2, 8], ["coin", 1, 1, 2], ["meat", 1, 1, 1], ["cigarettes", 1, 1, 6]],
+	"order": [["rifle", 2, 20, 50], ["rounds", 2, 10, 24], ["ledger", 3, 1, 1], ["coin", 4, 2, 6], ["scrap", 3, 2, 4], ["icon", 1, 1, 1], ["shells", 3, 8, 16], ["oil", 1, 1, 2], ["bandage", 2, 1, 3], ["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1], ["ember_leaf", 1, 1, 3], ["lighter", 1, 1, 1], ["matches", 2, 4, 10]],
+	"camp": [["tuber_seed", 2, 2, 4], ["rounds", 3, 6, 16], ["meat", 3, 1, 3], ["cloth", 3, 1, 3], ["wood", 2, 3, 8], ["shells", 4, 4, 12], ["bandage", 3, 1, 2], ["cigarettes", 2, 2, 10], ["papers", 2, 3, 10], ["salt", 3, 4, 12], ["bone", 2, 2, 5], ["fittings_fine", 1, 1, 1], ["matches", 3, 3, 10], ["cig_case", 1, 1, 1]],
+	"vault": [["rockets", 1, 1, 2], ["rifle", 3, 30, 60], ["coin", 4, 4, 10], ["bell", 2, 1, 2], ["icon", 2, 1, 2], ["salve", 2, 1, 2], ["ledger", 2, 1, 2], ["oil", 2, 1, 2], ["shells", 3, 12, 24], ["milk", 1, 1, 1], ["fittings_rare", 2, 1, 1], ["fittings_storied", 1, 1, 1], ["ember_leaf", 2, 2, 4], ["lighter", 1, 1, 1]],
+	"corpse": [["rounds", 3, 4, 10], ["shells", 5, 3, 8], ["bone", 3, 1, 3], ["cloth", 3, 1, 2], ["salt", 3, 2, 8], ["coin", 1, 1, 2], ["meat", 1, 1, 1], ["cigarettes", 1, 1, 6], ["matches", 2, 2, 6]],
 }
 
 ## Lost books found in the waste's ruins, in the order they turn up; and the one each isle keeps.
@@ -310,11 +329,11 @@ const ISLE_BOOKS := {"hrafn": "book_saga", "fen": "book_hymnal", "kala": "book_k
 
 ## What each trader keeps for sale, beyond what reputation opens.
 const STOCK := {
-	"trader": ["shells", "rounds", "tuber_seed", "tuber", "bandage", "meat", "cloth", "scrap", "oil", "cigarettes", "ash_leaf_seed", "papers"],
+	"trader": ["shells", "rounds", "tuber_seed", "tuber", "bandage", "meat", "cloth", "scrap", "oil", "cigarettes", "ash_leaf_seed", "papers", "salt_leaf"],
 	"oilwright": ["oil", "herb", "beacon_oil"],
-	"smith": ["pick", "hatchet", "prybar", "ash_radio", "scrap", "shells", "rounds", "rifle", "rockets", "fittings_fine"],
+	"smith": ["pick", "hatchet", "prybar", "ash_radio", "scrap", "shells", "rounds", "rifle", "rockets", "fittings_fine", "lighter_steel"],
 	"healer": ["bandage", "salve", "salts", "herb", "herb_seed", "milk"],
-	"quartermaster": ["shells", "rounds", "rifle", "meat", "cloth", "bandage", "scrap", "cigarettes"],
+	"quartermaster": ["shells", "rounds", "rifle", "meat", "cloth", "bandage", "scrap", "cigarettes", "cig_case"],
 }
 
 

@@ -166,6 +166,8 @@ func _fade(delta: float) -> void:
 	var target: float = PIECES[now][1] if now != "" else -80.0
 	if now == "" or not cur.playing:
 		target = -80.0
+	elif w.player and w.player.get("on_break"):
+		target -= 6.0   # sat for a smoke, the music settles too
 	cur.volume_db = move_toward(cur.volume_db, target, step)
 	other.volume_db = move_toward(other.volume_db, -80.0, step)
 	if other.playing and other.volume_db <= -79.0:

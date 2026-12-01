@@ -564,6 +564,8 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float) -> void:
 			w.personal_interactable(body, "Add wood to the torch", func(): w.add_wood(pid))
 		"planter":
 			w.personal_interactable(body, "Tend the planter", func(): w.ui.open_planter(pid))
+		"rack":
+			w.personal_interactable(body, "Tend the curing rack", func(): w.ui.open_planter(pid))
 		"portal":
 			w.personal_interactable(body, "Use the waystone", func(): w.ui.open_portal(pid))
 		"shrine":
@@ -781,6 +783,15 @@ func _make(k: String, is_ghost: bool, tier := 0, footing := true) -> Node3D:
 			if not is_ghost:
 				var crop := Node3D.new()
 				crop.position.y = 0.52
+				n.add_child(crop)
+				n.set_meta("crop", crop)
+		"rack":
+			for x in [-0.9, 0.9]:
+				_part(n, body, Vector3(0.12, 1.8, 0.12), Vector3(x, 0.9, 0), m.wood, is_ghost)
+			for y in [1.1, 1.65]:
+				_part(n, null, Vector3(1.9, 0.06, 0.06), Vector3(0, y, 0), m.darkwood, is_ghost)
+			if not is_ghost:
+				var crop := Node3D.new()
 				n.add_child(crop)
 				n.set_meta("crop", crop)
 		"portal":
