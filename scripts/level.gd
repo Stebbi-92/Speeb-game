@@ -102,6 +102,8 @@ func _ready() -> void:
 	player.place(spawn_pos, spawn_yaw)
 	player.set_armed(armed)
 	player.reset_max_health()
+	if env and not Net.dedicated:
+		_scrub(Game.quality != 0)
 	if Net.dedicated:
 		_ghost()
 	if combat:
@@ -233,6 +235,7 @@ func apply_quality() -> void:
 	env.glow_bloom = 0.08 if high else 0.0
 	env.adjustment_enabled = absf(Game.brightness - 1.0) > 0.01
 	env.adjustment_brightness = Game.brightness
+	_scrub(not low)
 	RenderingServer.directional_shadow_atlas_set_size(2048 if low else 4096, true)
 	if sun:
 		if not sun.has_meta("reach0"):
@@ -240,6 +243,32 @@ func apply_quality() -> void:
 		sun.shadow_blur = 1.5 if high else 1.0
 		sun.directional_shadow_max_distance = minf(float(sun.get_meta("reach0")), 45.0) if low else float(sun.get_meta("reach0"))
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if low else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+
+
+var _scrub_mi: MeshInstance3D
+
+
+## With glow on, a screen-wide pass puts back any pixel the card made "not a number", before the glow
+## takes it up (see scrub.gdshader). Hung on the player's eye, so it is always in view.
+func _scrub(on: bool) -> void:
+	var cam: Camera3D = player.get("cam") if player else null
+	if cam == null:
+		return
+	if _scrub_mi == null or not is_instance_valid(_scrub_mi):
+		_scrub_mi = MeshInstance3D.new()
+		_scrub_mi.name = "Scrub"
+		var q := QuadMesh.new()
+		q.size = Vector2(1, 1)
+		_scrub_mi.mesh = q
+		var m := ShaderMaterial.new()
+		m.shader = load("res://world/scrub.gdshader")
+		m.render_priority = Material.RENDER_PRIORITY_MIN   # first of the see-through things, so they draw over it
+		_scrub_mi.material_override = m
+		_scrub_mi.extra_cull_margin = 16384.0
+		_scrub_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_scrub_mi.position = Vector3(0, 0, -0.5)
+		cam.add_child(_scrub_mi)
+	_scrub_mi.visible = on
 
 
 func intro() -> void:

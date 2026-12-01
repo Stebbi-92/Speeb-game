@@ -18595,13 +18595,13 @@ func debug_gfx() -> void:
 	var q0: int = Game.quality
 	Game.quality = 0
 	apply_quality()
-	var low: bool = sun.directional_shadow_max_distance <= 45.0 and not env.glow_enabled and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	var low: bool = not _scrub_mi.visible and sun.directional_shadow_max_distance <= 45.0 and not env.glow_enabled and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	Game.quality = 1
 	apply_quality()
 	var back: bool = sun.directional_shadow_max_distance == 90.0 and env.glow_enabled and not env.ssao_enabled
 	Game.quality = 2
 	apply_quality()
-	var high: bool = env.ssao_enabled and sun.directional_shadow_max_distance == 90.0
+	var high: bool = _scrub_mi.visible and env.ssao_enabled and sun.directional_shadow_max_distance == 90.0
 	Game.quality = q0
 	apply_quality()
 	Game.render_scale = 2
@@ -19425,4 +19425,39 @@ func debug_rollown() -> void:
 			ui._make(r)
 	var seed_back := Items.RECIPES.any(func(r): return r.id == "ash_leaf_seed")
 	print("ROLLOWN grew=%s recipes=%s made=%d seed=%s" % [leaf >= 3, rolled, inv.count("cigarettes") - c0, seed_back])
+	get_tree().quit()
+
+
+## Testing aid (needs a real renderer): a patch that gives back "not a number" in front of the eye, seen
+## with the scrub pass off and on; and a plain view with it on, to see it changes nothing else.
+func debug_scrubshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	Game.quality = 2
+	apply_quality()
+	hud.visible = false
+	clock = 12.0
+	await get_tree().create_timer(2.0).timeout
+	var out := OS.get_environment("SHOT_DIR")
+	get_viewport().get_texture().get_image().save_png(out + "/plain_on.png")
+	_scrub_mi.visible = false
+	await get_tree().create_timer(0.5).timeout
+	get_viewport().get_texture().get_image().save_png(out + "/plain_off.png")
+	var bad := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.4, 0.4)
+	bad.mesh = q
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;\nrender_mode unshaded;\nuniform float z = 0.0;\nvoid fragment() { ALBEDO = vec3(z / z, sqrt(z - 1.0), log(z)); }"
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	bad.material_override = m
+	bad.position = Vector3(0.3, 0.1, -2.0)
+	player.cam.add_child(bad)
+	await get_tree().create_timer(0.5).timeout
+	get_viewport().get_texture().get_image().save_png(out + "/nan_off.png")
+	_scrub_mi.visible = true
+	await get_tree().create_timer(0.5).timeout
+	get_viewport().get_texture().get_image().save_png(out + "/nan_on.png")
+	print("SCRUBSHOT saved")
 	get_tree().quit()
