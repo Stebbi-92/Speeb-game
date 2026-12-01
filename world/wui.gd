@@ -650,7 +650,7 @@ var _shade: ColorRect
 var _panel_name := ""
 
 
-const SMALL := ["boons", "rest", "planter", "portal", "travel", "cat", "shrine"]
+const SMALL := ["boons", "rest", "planter", "coop", "portal", "travel", "cat", "shrine"]
 
 
 func _open(name: String) -> void:
@@ -763,6 +763,8 @@ func _redraw_now() -> void:
 			_draw_trade()
 		"planter":
 			_draw_planter()
+		"coop":
+			_draw_coop()
 		"portal":
 			_draw_portal()
 		"cat":
@@ -3980,7 +3982,7 @@ func open_planter(pid: int) -> void:
 
 
 func planter_changed(pid: int) -> void:
-	if pid == _pid and _panel_name in ["planter", "portal", "hall"]:
+	if pid == _pid and _panel_name in ["planter", "coop", "portal", "hall"]:
 		_redraw()
 
 
@@ -4046,6 +4048,97 @@ func _draw_rack(pc: Dictionary) -> void:
 		else:
 			_body.add_child(_wrap("%d %s, ready." % [n, into], 20, PALE))
 			_body.add_child(_action("Take them down", func(): w.shared("_rq_harvest", [Net.me(), _pid]), "", GOLD))
+
+
+# ------------------------------------------------------------------ the coop
+
+func open_coop(pid: int) -> void:
+	_pid = pid
+	_open("coop")
+
+
+func _draw_coop() -> void:
+	_clear()
+	var top := HBoxContainer.new()
+	top.add_child(_title("Coop"))
+	_body.add_child(top)
+	_close_and_rule(top)
+	var fl: WFlock = w.flock
+	var f: Dictionary = w.pieces.get(_pid, {}).get("flock", {})
+	if fl == null or not w.pieces.has(_pid):
+		return
+	if f.is_empty():
+		f = WFlock.empty()
+	var me := Net.me()
+	var birds: Array = f.birds
+	var hens := WFlock.count(f, "hen")
+	var roos := WFlock.count(f, "rooster")
+	var chicks := WFlock.count(f, "chick")
+	if birds.is_empty():
+		_body.add_child(_wrap("An empty coop. Farm folk at the traders sell crated hens and roosters.", 20, PALE))
+	else:
+		var parts: Array = []
+		if hens > 0:
+			parts.append("%d hen%s" % [hens, "" if hens == 1 else "s"])
+		if roos > 0:
+			parts.append("%d rooster%s" % [roos, "" if roos == 1 else "s"])
+		if chicks > 0:
+			parts.append("%d chick%s" % [chicks, "" if chicks == 1 else "s"])
+		var fed := fl.feed_left(f)
+		var mood := "The trough is empty: they will not lay until fed." if fed <= 0.0 else ("Fed for about %d hours." % ceili(fed))
+		_body.add_child(_wrap("%s. %s" % [", ".join(parts), mood], 20, PALE))
+	# Feeding
+	var need := fl.fill_need(f, w.inv.count("grain"), w.inv.count("tuber"))
+	if int(need[0]) + int(need[1]) > 0:
+		var what := []
+		if int(need[0]) > 0:
+			what.append("%d grain" % int(need[0]))
+		if int(need[1]) > 0:
+			what.append("%d tuber%s" % [int(need[1]), "" if int(need[1]) == 1 else "s"])
+		_body.add_child(_action("Fill the trough  (%s)" % ", ".join(what), func():
+			if w.inv.count("grain") >= int(need[0]) and w.inv.count("tuber") >= int(need[1]):
+				w.inv.take("grain", int(need[0]))
+				w.inv.take("tuber", int(need[1]))
+				w.shared("_rq_coop", [me, _pid, "feed", [int(need[0]), int(need[1])]])))
+	elif fl.feed_left(f) < WFlock.FEED_CAP - WFlock.TUBER_H:
+		_body.add_child(_wrap("You have no grain or tubers for the trough.", 17, DIM))
+	# The nest box
+	if int(f.eggs) > 0 or int(f.feathers) > 0:
+		var got := []
+		if int(f.eggs) > 0:
+			got.append("%d egg%s" % [int(f.eggs), "" if int(f.eggs) == 1 else "s"])
+		if int(f.feathers) > 0:
+			got.append("%d feather%s" % [int(f.feathers), "" if int(f.feathers) == 1 else "s"])
+		_body.add_child(_action("Take from the nest box  (%s)" % ", ".join(got), func(): w.shared("_rq_coop", [me, _pid, "eggs", 0]), "", GOLD))
+	if roos > 0 and hens > 0:
+		if not f.sit.is_empty():
+			_body.add_child(_wrap("A hen sits on %d egg%s." % [f.sit.size(), "" if f.sit.size() == 1 else "s"], 17, DIM))
+		if int(f.eggs) > 0 and f.sit.size() < WFlock.SIT_N and birds.size() < WFlock.MAX_BIRDS:
+			_body.add_child(_action("Let her sit on an egg  (hatches in about 2 days)", func(): w.shared("_rq_coop", [me, _pid, "sit", 0])))
+	# Letting birds loose
+	if birds.size() < WFlock.MAX_BIRDS:
+		for id in ["crate_hen", "crate_rooster"]:
+			if w.inv.count(id) > 0:
+				_body.add_child(_action("Let a %s loose  (you have %d)" % ["rooster" if id == "crate_rooster" else "hen", w.inv.count(id)], func():
+					if w.inv.take(id, 1) == 1:
+						w.shared("_rq_coop", [me, _pid, "loose", id])))
+	else:
+		_body.add_child(_wrap("The coop is full: six birds.", 17, DIM))
+	# Each bird: crate it, or butcher it
+	if not birds.is_empty():
+		var grid := GridContainer.new()
+		grid.columns = 3
+		for b in birds:
+			var age := int(fl.age_days(b))
+			var who: String = str(b.s).capitalize()
+			grid.add_child(_wrap("%s, %d day%s%s" % [who, age, "" if age == 1 else "s", " (old)" if age > WFlock.OLD_DAYS else ""], 17, PALE, 220))
+			var bid := int(b.id)
+			var cb := _action("Crate", func(): w.shared("_rq_coop", [me, _pid, "crate", bid]), "", DIM)
+			cb.disabled = b.s == "chick"
+			grid.add_child(cb)
+			grid.add_child(_action("Butcher", func(): w.shared("_rq_coop", [me, _pid, "butcher", bid]), "", DIM))
+		_body.add_child(grid)
+	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 # ------------------------------------------------------------------ the trophy shrine

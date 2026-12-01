@@ -13,6 +13,10 @@ const KINDS := {
 	"tusker": {"name": "Ash Tusker", "hp": 90.0, "speed": 7.0, "walk": 1.2, "flee": 0.0, "size": 1.0,
 		"color": Color(0.28, 0.24, 0.22), "drops": [["raw_meat", 3, 5], ["hide", 2, 3], ["bone", 1, 2]],
 		"lands": ["forest", "marsh", "ash"], "bite": 16.0},
+	# Wild ash-fowl: rare, skittish, and caught (not shot) by coming in low with grain
+	"fowl": {"name": "Ash-fowl", "hp": 8.0, "speed": 6.0, "walk": 0.7, "flee": 11.0, "size": 0.4,
+		"color": Color(0.5, 0.4, 0.3), "drops": [["raw_meat", 1, 1], ["feather", 1, 2]],
+		"lands": ["ash", "steppe", "forest"], "rare": 0.25, "wary": 2.0},
 }
 
 var id := 0
@@ -61,6 +65,18 @@ func _ready() -> void:
 		add_child(cs)
 	_foot()
 	_build()
+	if kind == "fowl":
+		var a := Area3D.new()
+		a.collision_layer = 16
+		a.collision_mask = 0
+		var acs := CollisionShape3D.new()
+		var sp := SphereShape3D.new()
+		sp.radius = 0.6
+		acs.shape = sp
+		acs.position.y = 0.3
+		a.add_child(acs)
+		add_child(a)
+		w.personal_interactable(a, "Catch the ash-fowl", func(): w.catch_fowl(self), 0.8)
 	_label = Label3D.new()
 	_label.text = spec.name
 	_label.font_size = 36
@@ -260,6 +276,9 @@ func _build() -> void:
 	if _build_real():
 		return
 	match kind:
+		"fowl":
+			if w.flock:
+				_body.add_child(w.flock.make_bird("hen", id))
 		"hare":
 			_box(Vector3(0.32, 0.3, 0.55), Vector3(0, 0.32, 0), fur)
 			_box(Vector3(0.22, 0.22, 0.24), Vector3(0, 0.46, 0.32), fur)
@@ -410,6 +429,12 @@ func _physics_process(delta: float) -> void:
 		_label.modulate.a = move_toward(_label.modulate.a, 0.85 if near else 0.0, delta * 2.0)
 
 
+## Whether a pilgrim comes in low (crouched): a wary bird lets them much nearer.
+static func _low(p: Node) -> bool:
+	var c = p.get("crouch_k")
+	return c != null and float(c) > 0.5
+
+
 func _think(delta: float) -> float:
 	_flee -= delta
 	_rage -= delta
@@ -427,7 +452,7 @@ func _think(delta: float) -> float:
 			if d < 1.6 * spec.size + 0.4 and _bite_cd <= 0.0:
 				_bite_cd = 1.4
 				w.hurt_target(p, float(spec.bite), global_position)
-		elif float(spec.flee) > 0.0 and (d < float(spec.flee) or _flee > 0.0):
+		elif float(spec.flee) > 0.0 and (d < (float(spec.wary) if spec.has("wary") and _low(p) else float(spec.flee)) or _flee > 0.0):
 			want = -to.normalized() * speed
 			if _flee <= 0.0:
 				_flee = 3.0

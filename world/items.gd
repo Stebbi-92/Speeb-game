@@ -71,6 +71,14 @@ const DB := {
 	"lighter": {"name": "Brass Lighter", "kind": "material", "stack": 1, "value": 20, "color": Color(0.85, 0.66, 0.3), "lighter": true, "light": true, "text": "Lights a smoke in any weather."},
 	"lighter_steel": {"name": "Steel Lighter", "kind": "material", "stack": 1, "value": 20, "color": Color(0.7, 0.72, 0.75), "lighter": true, "light": true, "text": "Lights a smoke in any weather. Plain and sure."},
 	"lighter_bone": {"name": "Bone Lighter", "kind": "material", "stack": 1, "value": 20, "color": Color(0.9, 0.86, 0.74), "lighter": true, "light": true, "text": "A flint in a carved bone. Lights a smoke in any weather."},
+	"crate_hen": {"name": "Crated Hen", "kind": "animal", "stack": 1, "value": 10, "color": Color(0.72, 0.55, 0.35), "text": "A hen in a slatted crate. Let her loose at a coop."},
+	"crate_rooster": {"name": "Crated Rooster", "kind": "animal", "stack": 1, "value": 12, "color": Color(0.6, 0.3, 0.16), "text": "A rooster in a slatted crate. With him in the coop, a hen will sit on eggs."},
+	"grain": {"name": "Grain", "kind": "material", "stack": 40, "value": 1, "color": Color(0.85, 0.72, 0.4), "text": "Hard little seeds. Birds live on it: one feeds a flock half a day."},
+	"grain_seed": {"name": "Grain Seed", "kind": "seed", "stack": 30, "value": 2, "color": Color(0.78, 0.66, 0.38), "grows": "grain", "yield": [4, 6], "hours": 18.0, "text": "Plant in a planter box. A day later there is grain for the birds."},
+	"egg": {"name": "Egg", "kind": "food", "stack": 12, "value": 2, "color": Color(0.93, 0.88, 0.76), "heal": 3.0, "food": 10.0, "text": "From your own hens. Better cooked."},
+	"fried_egg": {"name": "Fried Eggs", "kind": "food", "stack": 10, "value": 5, "color": Color(0.98, 0.85, 0.35), "heal": 20.0, "food": 30.0, "text": "Two eggs in a hot pan. Simple and good."},
+	"egg_pie": {"name": "Egg Pie", "kind": "food", "stack": 10, "value": 14, "color": Color(0.85, 0.62, 0.3), "heal": 25.0, "food": 60.0, "meal": {"hp": 20, "stam": 10, "mins": 30}, "text": "Eggs, tuber and salt in a crust. A meal: more health and breath for a while."},
+	"feather": {"name": "Feather", "kind": "material", "stack": 40, "value": 1, "color": Color(0.9, 0.88, 0.82), "text": "Light and soft. Enough of them make a bed worth waking in."},
 	"cig_case": {"name": "Cigarette Case", "kind": "material", "stack": 1, "value": 10, "color": Color(0.6, 0.6, 0.62), "text": "Keeps your smokes dry: they light at once, rain or no."},
 	"bandage": {"name": "Bandage", "kind": "medicine", "stack": 10, "value": 5, "color": Color(0.85, 0.82, 0.75), "heal": 35.0, "text": "Clean cloth, boiled. Restores health."},
 	"salts": {"name": "Smelling Salts", "kind": "aid", "stack": 5, "value": 12, "color": Color(0.88, 0.86, 0.8), "text": "Held under the nose of a fallen companion. Raises them faster, and stronger."},
@@ -214,6 +222,8 @@ const RECIPES := [
 	{"id": "lighter", "n": 1, "cost": {"scrap": 3, "oil": 1, "fittings_fine": 1}, "bench": true},
 	{"id": "lighter_bone", "n": 1, "cost": {"bone": 3, "oil": 1, "scrap": 1}, "bench": true},
 	{"id": "cig_case", "n": 1, "cost": {"scrap": 2, "cloth": 1}, "bench": true},
+	{"id": "fried_egg", "n": 1, "cost": {"egg": 2}, "bench": false, "fire": true},
+	{"id": "egg_pie", "n": 1, "cost": {"egg": 2, "tuber": 1, "salt": 1}, "bench": false, "fire": true},
 	{"id": "salve", "n": 3, "cost": {"herb": 4, "cloth": 1}, "bench": false, "needs": "book_herbal"},
 	{"id": "fittings_rare", "n": 1, "cost": {"fittings_fine": 3, "scrap": 4, "clockwork": 1}, "bench": true, "needs": "book_gunwright"},
 	{"id": "meat", "n": 5, "cost": {"raw_meat": 2, "salt": 2}, "bench": false, "needs": "book_salter"},
@@ -245,6 +255,8 @@ const PIECES := {
 	"torch": {"name": "Torch", "group": "Camp", "cost": {"torchwood": 1}, "hp": 80.0, "ward": 15.0, "text": "While lit, no enemies spawn within 15 paces."},
 	"bedroll": {"name": "Bedroll", "group": "Camp", "cost": {"cloth": 3}, "hp": 120.0, "text": "Rest here. You wake here if you fall."},
 	"chest": {"name": "Storage Chest", "group": "Camp", "cost": {"wood": 8}, "hp": 250.0, "text": "Sixteen places to keep things."},
+	"coop": {"name": "Coop", "group": "Camp", "cost": {"wood": 8, "cloth": 2, "scrap": 2}, "hp": 160.0, "text": "A home for up to six birds, with a trough and a nest box. Let crated hens loose here."},
+	"featherbed": {"name": "Feather Bedroll", "group": "Camp", "cost": {"feather": 6, "cloth": 3}, "hp": 120.0, "text": "A bedroll stuffed with feathers. Rest here: you wake rested a little longer."},
 	"rack": {"name": "Curing Rack", "group": "Camp", "cost": {"wood": 6, "cloth": 2}, "hp": 120.0, "text": "Hang ash-leaf here a day and it cures. Rain slows it, unless it stands under a roof."},
 	"planter": {"name": "Planter Box", "group": "Camp", "cost": {"wood": 4, "stone": 2, "bone": 2}, "hp": 150.0, "fires": 3, "text": "Plant seeds here. Come back in a day."},
 	"bench": {"name": "Workbench", "group": "Camp", "cost": {"wood": 6, "scrap": 4}, "hp": 300.0, "text": "Make guns, parts, ammunition and tools."},
@@ -272,7 +284,7 @@ const PIECES := {
 	"barricade": {"name": "Iron-bound Barricade", "group": "Defence", "cost": {"wood": 8, "red_iron": 3, "scrap": 2}, "hp": 1100.0, "text": "Stakes bound in red iron, on a floor's edge. Tougher than a palisade, and it cuts what presses on it."},
 	"lamppost": {"name": "Tar Lamp-post", "group": "Camp", "cost": {"tar": 2, "salt_crystal": 1, "scrap": 4, "stone": 2}, "hp": 300.0, "ward": 25.0, "text": "Tar burning behind salt glass. While it stands, no enemies spawn within 25 paces, and it never wants wood."},
 }
-const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "bench", "anvil", "planter", "rack", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall",
+const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "bench", "anvil", "planter", "rack", "coop", "featherbed", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall",
 	"floor", "wall", "window", "doorway", "door", "roof", "stairs", "stonewall", "spikes", "palisade", "barricade", "watchtower",
 	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "banner"]
 const GROUPS := ["Camp", "Frame", "Home", "Defence"]
@@ -313,7 +325,7 @@ const POWERS := {
 
 ## Loot tables: [item, weight, min, max]
 const LOOT := {
-	"caravan": [["tuber_seed", 2, 2, 5], ["herb_seed", 1, 1, 3], ["rounds", 3, 8, 20], ["rifle", 2, 15, 40], ["scrap", 5, 2, 5], ["cloth", 4, 2, 4], ["salt", 4, 6, 18], ["shells", 4, 6, 14], ["meat", 2, 1, 2], ["oil", 1, 1, 1], ["coin", 2, 1, 4], ["bandage", 2, 1, 2], ["cigarettes", 2, 4, 20], ["ash_leaf_seed", 2, 2, 4], ["papers", 2, 6, 16], ["fittings_fine", 1, 1, 1], ["salt_leaf", 2, 2, 5], ["matches", 2, 4, 12]],
+	"caravan": [["tuber_seed", 2, 2, 5], ["herb_seed", 1, 1, 3], ["rounds", 3, 8, 20], ["rifle", 2, 15, 40], ["scrap", 5, 2, 5], ["cloth", 4, 2, 4], ["salt", 4, 6, 18], ["shells", 4, 6, 14], ["meat", 2, 1, 2], ["oil", 1, 1, 1], ["coin", 2, 1, 4], ["bandage", 2, 1, 2], ["cigarettes", 2, 4, 20], ["ash_leaf_seed", 2, 2, 4], ["papers", 2, 6, 16], ["fittings_fine", 1, 1, 1], ["salt_leaf", 2, 2, 5], ["matches", 2, 4, 12], ["grain", 2, 3, 8], ["grain_seed", 1, 2, 4]],
 	"shrine": [["coin", 4, 1, 5], ["icon", 2, 1, 1], ["herb", 3, 2, 4], ["bell", 1, 1, 1], ["cloth", 2, 1, 3], ["salve", 1, 1, 1]],
 	"order": [["rifle", 2, 20, 50], ["rounds", 2, 10, 24], ["ledger", 3, 1, 1], ["coin", 4, 2, 6], ["scrap", 3, 2, 4], ["icon", 1, 1, 1], ["shells", 3, 8, 16], ["oil", 1, 1, 2], ["bandage", 2, 1, 3], ["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1], ["ember_leaf", 1, 1, 3], ["lighter", 1, 1, 1], ["matches", 2, 4, 10]],
 	"camp": [["tuber_seed", 2, 2, 4], ["rounds", 3, 6, 16], ["meat", 3, 1, 3], ["cloth", 3, 1, 3], ["wood", 2, 3, 8], ["shells", 4, 4, 12], ["bandage", 3, 1, 2], ["cigarettes", 2, 2, 10], ["papers", 2, 3, 10], ["salt", 3, 4, 12], ["bone", 2, 2, 5], ["fittings_fine", 1, 1, 1], ["matches", 3, 3, 10], ["cig_case", 1, 1, 1]],
@@ -329,7 +341,7 @@ const ISLE_BOOKS := {"hrafn": "book_saga", "fen": "book_hymnal", "kala": "book_k
 
 ## What each trader keeps for sale, beyond what reputation opens.
 const STOCK := {
-	"trader": ["shells", "rounds", "tuber_seed", "tuber", "bandage", "meat", "cloth", "scrap", "oil", "cigarettes", "ash_leaf_seed", "papers", "salt_leaf"],
+	"trader": ["shells", "rounds", "tuber_seed", "tuber", "bandage", "meat", "cloth", "scrap", "oil", "cigarettes", "ash_leaf_seed", "papers", "salt_leaf", "grain_seed", "crate_hen", "crate_rooster"],
 	"oilwright": ["oil", "herb", "beacon_oil"],
 	"smith": ["pick", "hatchet", "prybar", "ash_radio", "scrap", "shells", "rounds", "rifle", "rockets", "fittings_fine", "lighter_steel"],
 	"healer": ["bandage", "salve", "salts", "herb", "herb_seed", "milk"],

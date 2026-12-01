@@ -63,6 +63,7 @@ check rollown  debug_rollown  "ROLLOWN grew=true recipes=\\[true, true\\] made=7
 check smokekey  debug_smokekey 'SMOKEKEY key=O tap=true wheel=true ids=\["out", "roll:cigarettes"\] out=true rolled=true offers=true took=true once=true none=true'
 check smokelife debug_smokelife "SMOKELIFE nolight=true slow=true strong=true src=fire offfire=true fireside=true sat=true up=true curing=true cured=4 friend=true coin=true journal=true"
 check pouch    debug_pouch    "POUCH placed=true kept_out=true loaded=true settled=true grown=true"
+check chickens  debug_chickens "CHICKENS loose=true hungry=true filled=true laid=true sat=true took=true hatched=true grew=true crated=true butchered=true saved=true drawn=true open=true guarded=true raid=true tall_fails=true caught=true soft=true sold=true"
 check calm     debug_calm     "CALM steadier=true shared=true lit=1.00 faded=true"
 check cigrain  debug_cigrain  "CIGRAIN calm=[0-9.]+ windy=[0-9.]+ quicker=true ash=true out=true"
 check quickheal debug_quickheal "QUICKHEAL first=true cure=true last=true kept=true key=F" "WHEEL shared_keys=0 wheel=true"

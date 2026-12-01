@@ -36,6 +36,12 @@ Everything that can be carried in the Ashen Waste. Worth is in salt, the coin of
 | **Ember-leaf** | 40 | 4 | Red leaf from the far lands. Found in vaults and Order chests. |
 | **Cured Leaf** | 40 | 4 | Ash-leaf after a day on a curing rack. |
 | **Rolling Papers** | 60 | 2 | For rolling ash-leaf. Traders and caravans sell them; found in camps. |
+| **Egg** | 12 | 2 | Laid by your hens at a coop. Small heal; better cooked. |
+| **Fried Eggs** | 10 | 5 | Two eggs at a fire. (heals 20) |
+| **Egg Pie** | 10 | 14 | 2 eggs, 1 tuber and 1 salt at a fire. A meal: more health and breath for half an hour. (heals 25) |
+| **Crated Hen / Crated Rooster** | 1 | 10 / 12 | A bird to let loose at a coop. The trader sells them; a wild ash-fowl caught alive goes into one too. |
+| **Grain** | 40 | 1 | Feeds a coop's flock: one grain is half a day. Grows in a planter from Grain Seed (trader, caravans), or found with caravans. |
+| **Feather** | 40 | 1 | From the nest box (birds molt) or a butchered bird. Six make a Feather Bedroll. |
 | **Ash-bloom Salve** | 5 | 14 | Closes what a bandage cannot. Restores much health. (heals 80) |
 | **Restoring Elixir** | 10 | 25 | Only an alchemist can make it. Heals a great deal, and ends burning and tar. (heals 60) |
 

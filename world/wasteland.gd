@@ -324,6 +324,8 @@ func intro() -> void:
 	guide.w = self
 	hud.root.add_child(guide)
 	hud.root.add_child(WSmokeMenu.new().setup(self))   # the smoke key's wheel
+	flock = WFlock.new().setup(self)
+	add_child(flock)
 	inv.changed.connect(func(): if ready_world: autosave_soon(20.0))
 	skills.changed.connect(_apply_skills)
 	player.weapon.reserve_max = 400
@@ -4077,7 +4079,7 @@ func comfort(at: Vector3) -> int:
 ## Waking from a sleep: the snugger the place, the longer you are rested.
 func _wake_rested() -> void:
 	var c := comfort(player.global_position)
-	var mins := 5 + 5 * c
+	var mins := 5 + 5 * c + (10 if builder.near_kind(player.global_position, "featherbed", 3.0) else 0)   # feathers: a softer sleep
 	rested = mins * 60.0
 	hud.notify("Rested (comfort %d of 8): more experience and breath for %d minutes." % [c, mins])
 
@@ -4140,7 +4142,11 @@ func _beast_tick(delta: float) -> void:
 		var k: String = kinds[randi() % kinds.size()]
 		if k == "tusker" and randf() < 0.5:
 			k = kinds[randi() % kinds.size()]
-		var herd := 1 if k == "tusker" else randi_range(1, 3)
+		if WBeast.KINDS[k].has("rare") and randf() > float(WBeast.KINDS[k].rare):
+			k = kinds[randi() % kinds.size()]
+			if WBeast.KINDS[k].has("rare"):
+				continue
+		var herd := 1 if k == "tusker" else (randi_range(1, 2) if k == "fowl" else randi_range(1, 3))
 		for i in herd:
 			var q := at + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
 			q.y = terrain.height_at(q.x, q.z) + 0.4
@@ -4148,6 +4154,31 @@ func _beast_tick(delta: float) -> void:
 			if Net.online:
 				shared("_w_beasts", [[[_beast_next, k, q, 0.0]]])
 			_beast_next += 1
+
+
+## Catching a wild ash-fowl: come in low, with grain in your pack, and hold the key.
+func catch_fowl(b: WBeast) -> void:
+	if not is_instance_valid(b) or not b.is_alive():
+		return
+	if inv.count("grain") < 1:
+		hud.notify("It eyes your empty hands. Bring grain.")
+		return
+	if player.crouch_k < 0.5:
+		hud.notify("You stand too tall. It bolts. Come in low.")
+		return
+	if not inv.room_for("crate_hen", 1):
+		hud.notify("No room in your pack for a bird.")
+		return
+	inv.take("grain", 1)
+	shared("_rq_catch_fowl", [Net.me(), b.id])
+
+
+func _rq_catch_fowl(by: int, id: int) -> void:
+	if not Net.authority() or not beasts.has(id) or not is_instance_valid(beasts[id]) or beasts[id].kind != "fowl":
+		return
+	shared("_w_beast_gone", [id])
+	Net.call_peer(by, "_w_give", [[["crate_rooster" if randf() < 0.3 else "crate_hen", 1]]])
+	Net.call_peer(by, "_w_note", ["You have it. Into a crate it goes."])
 
 
 func _w_beast(id: int, k: String, at: Vector3) -> WBeast:
@@ -4358,6 +4389,63 @@ func _rack_rain(dt_hours: float) -> void:
 			if _rack_wet[pid] >= 0.25:
 				shared("_w_plant", [pid, pc.crop, float(pc.sown) + float(_rack_wet[pid])])
 				_rack_wet[pid] = 0.0
+
+
+# ------------------------------------------------------------------ chickens (see WFlock)
+
+## A coop is guarded by a light burning near it (a torch, lamp or brazier) or walls close round it.
+func coop_guarded(at: Vector3) -> bool:
+	return builder.near_kind(at, "lamp", 10.0) or builder.near_kind(at, "torch", 8.0) or _walled(at)
+
+
+func _walled(at: Vector3) -> bool:
+	var walls := 0
+	for pid in pieces:
+		var pc: Dictionary = pieces[pid]
+		if pc.kind in ["wall", "window", "doorway", "stonewall", "palisade"] and (pc.pos as Vector3).distance_to(at) < 7.0:
+			walls += 1
+	return walls >= 4
+
+
+## (host) A raid on a camp: an unguarded coop near it may lose a bird or two. Never more than two.
+func _raid_coops(camp: Vector3) -> void:
+	if not Net.authority() or not flock or camp == Vector3.INF:
+		return
+	var left := 2
+	for pid in pieces.keys():
+		var pc: Dictionary = pieces[pid]
+		if left <= 0 or pc.kind != "coop" or (pc.pos as Vector3).distance_to(camp) > 40.0 or coop_guarded(pc.pos):
+			continue
+		var n := flock.take(pid, mini(left, randi_range(0, 2)))
+		left -= n
+		if n > 0:
+			shared("_w_note", ["The raiders took %d of your birds." % n if n > 1 else "The raiders took one of your birds."])
+
+
+## (host) Now and then at dusk a scavenger comes for an unguarded coop and takes a bird.
+var _dusk_day := -1
+func _dusk_scavenger() -> void:
+	if not Net.authority() or not flock or _dusk_day == day or clock < 19.0 or clock > 21.0:
+		return
+	_dusk_day = day
+	for pid in pieces.keys():
+		var pc: Dictionary = pieces[pid]
+		if pc.kind != "coop" or pc.get("flock", {}).get("birds", []).is_empty() or coop_guarded(pc.pos) or randf() > 0.2:
+			continue
+		if flock.take(pid, 1) > 0:
+			shared("_w_note", ["Something came out of the dusk and took a bird from your coop. A light by it keeps them off."])
+
+var flock: WFlock
+
+
+func _rq_coop(by: int, pid: int, act: String, arg) -> void:
+	if flock:
+		flock.rq(by, pid, act, arg)
+
+
+func _w_flock(pid: int, f: Dictionary) -> void:
+	if flock:
+		flock.set_flock(pid, f)
 
 
 ## Draws the crop in a planter at its present growth.
@@ -4746,6 +4834,9 @@ func _maybe_raid() -> void:
 	var pid: int = camps[randi() % camps.size()]
 	raiding[pid] = 90.0
 	shared("_w_raid", [pieces[pid].pos])
+	get_tree().create_timer(40.0, false).timeout.connect(func():
+		if is_instance_valid(self):
+			_raid_coops(pieces[pid].pos if pieces.has(pid) else Vector3.INF))
 	var c: Vector3 = pieces[pid].pos
 	var n := WCrowd.scale(self, 7 + mini(nights, 8))
 	var roster: Array = forms_at(c)
@@ -6623,6 +6714,9 @@ func _physics_process(delta: float) -> void:
 		if _crop_t <= 0.0:
 			_crop_t = 5.0
 			_rack_rain(5.0 * 24.0 / DAY_SECONDS)
+			if flock:
+				flock.tick()
+				_dusk_scavenger()
 			for pid in pieces:
 				if pieces[pid].kind in ["planter", "rack"] and pieces[pid].crop != "":
 					_crop_look(pid)
@@ -8628,7 +8722,7 @@ func world_data() -> Dictionary:
 	var pcs := {}
 	for pid in pieces:
 		var pc: Dictionary = pieces[pid]
-		pcs[pid] = [pc.kind, pc.pos, pc.yaw, pc.hp, pc.get("open", false), {"name": pc.get("name", ""), "crop": pc.get("crop", ""), "sown": pc.get("sown", 0.0), "fuel": pc.get("fuel", -1.0), "tier": pc.get("tier", 0), "owner": pc.get("owner", ""), "hung": pc.get("hung", [])}]
+		pcs[pid] = [pc.kind, pc.pos, pc.yaw, pc.hp, pc.get("open", false), {"name": pc.get("name", ""), "crop": pc.get("crop", ""), "sown": pc.get("sown", 0.0), "fuel": pc.get("fuel", -1.0), "tier": pc.get("tier", 0), "owner": pc.get("owner", ""), "hung": pc.get("hung", []), "flock": pc.get("flock", {})}]
 	var crate_days := {}
 	for id in crates:
 		if int(crates[id].day) > -99:
@@ -8681,6 +8775,8 @@ func apply_world(d: Dictionary) -> void:
 			_w_plant(int(pid), str(p[5].get("crop", "")), float(p[5].get("sown", 0.0)))
 			if str(p[5].get("owner", "")) != "":
 				_w_bed_owner(int(pid), str(p[5].owner), true)
+			if p[5].get("flock") is Dictionary and not p[5].flock.is_empty():
+				_w_flock(int(pid), p[5].flock)
 			if p[5].get("hung") is Array and not p[5].hung.is_empty():
 				_w_hang(int(pid), p[5].hung.filter(func(t): return POWERS.has(str(t))))
 		# Fires laid before they burned wood start with a full three days
@@ -20155,4 +20251,141 @@ func debug_pouch() -> void:
 	inv.grow(gs + 4)
 	var grown: bool = inv.general_size() == gs + 4 and inv.slots[gs + 4] != null and inv.slots[gs + 4].id == "cig_ember"
 	print("POUCH placed=%s kept_out=%s loaded=%s settled=%s grown=%s" % [placed, kept_out, loaded, settled, grown])
+	get_tree().quit()
+
+
+## Chickens: a coop, birds let loose, fed birds laying and hungry ones not, eggs taken, a hen sitting and
+## the chick hatching and growing, a bird crated and one butchered, the flock kept in the save, a light
+## guarding the coop from raids, a wild ash-fowl caught low with grain, a feather bed's softer sleep.
+func debug_chickens() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.kind = "clear"
+	clock = 12.0
+	player.place(gpos(WPlaces.spos("cinderwick") + Vector2(300, 260)) + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var cp := player.global_position + Vector3(6, 0, 0)
+	builder._rq_build(1, "coop", Vector3(cp.x, terrain.height_at(cp.x, cp.z), cp.z), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var coop := -1
+	for pid in pieces:
+		if pieces[pid].kind == "coop":
+			coop = pid
+	inv.add("crate_hen", 2)
+	inv.add("crate_rooster", 1)
+	inv.add("grain", 10)
+	for id in ["crate_hen", "crate_hen", "crate_rooster"]:
+		inv.take(id, 1)
+		_rq_coop(1, coop, "loose", id)
+	var f: Dictionary = flock.of(coop)
+	var loose: bool = f.birds.size() == 3 and inv.count("crate_hen") == 0
+	# Unfed for a day: nothing
+	f.t = world_hours() - 24.0
+	flock.tick()
+	f = flock.of(coop)
+	var hungry: bool = int(f.eggs) == 0
+	# Fed, a day passes: two hens, two eggs
+	var need := flock.fill_need(f, inv.count("grain"), 0)
+	inv.take("grain", int(need[0]))
+	_rq_coop(1, coop, "feed", need)
+	f = flock.of(coop)
+	var filled: bool = int(need[0]) == 4 and absf(flock.feed_left(f) - WFlock.FEED_CAP) < 0.1
+	f.t = world_hours() - 24.0
+	f.fed = world_hours() + 24.0
+	flock.tick()
+	f = flock.of(coop)
+	var laid: bool = int(f.eggs) == 2
+	_rq_coop(1, coop, "sit", 0)
+	f = flock.of(coop)
+	var sat: bool = f.sit.size() == 1 and int(f.eggs) == 1
+	_rq_coop(1, coop, "eggs", 0)
+	var took: bool = inv.count("egg") == 1 and int(flock.of(coop).eggs) == 0
+	f = flock.of(coop)
+	f.sit[0] = float(f.sit[0]) - WFlock.HATCH_H - 1.0
+	f.t = world_hours() - 0.5
+	flock.tick()
+	f = flock.of(coop)
+	var hatched: bool = WFlock.count(f, "chick") == 1 and f.sit.is_empty()
+	for b in f.birds:
+		if b.s == "chick":
+			b.born = float(b.born) - WFlock.GROW_H - 1.0
+	f.t = world_hours() - 0.5
+	flock.tick()
+	f = flock.of(coop)
+	var grew: bool = WFlock.count(f, "chick") == 0 and f.birds.size() == 4
+	# Crate one, butcher one
+	var meat0 := inv.count("raw_meat")
+	_rq_coop(1, coop, "crate", int(f.birds[0].id))
+	f = flock.of(coop)
+	_rq_coop(1, coop, "butcher", int(f.birds[0].id))
+	f = flock.of(coop)
+	var crated: bool = inv.count("crate_hen") + inv.count("crate_rooster") == 1
+	var butchered: bool = inv.count("raw_meat") == meat0 + 2 and inv.count("feather") >= 3 and f.birds.size() == 2
+	# Kept in the save
+	var wd := world_data()
+	var saved: bool = (wd.pieces[coop][5].flock as Dictionary).birds.size() == 2
+	# The birds are drawn by the coop
+	await get_tree().create_timer(0.5).timeout
+	var drawn: bool = flock._looks.has(coop) and flock._looks[coop].birds.size() == 2
+	# Unguarded, a raid can take birds; a torch beside it guards it
+	var open_coop: bool = not coop_guarded(pieces[coop].pos)
+	builder._rq_build(1, "torch", pieces[coop].pos + Vector3(3, 0, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	var guarded: bool = coop_guarded(pieces[coop].pos)
+	var raid_took: bool = flock.take(coop, 5) == 2 and flock.of(coop).birds.is_empty()
+	# A wild ash-fowl, caught low with grain
+	var bid := _beast_next
+	_beast_next += 1
+	var fowl := _w_beast(bid, "fowl", player.global_position + Vector3(0, 0.4, 1.5))
+	await get_tree().create_timer(0.3).timeout
+	var crates0 := inv.count("crate_hen") + inv.count("crate_rooster")
+	player.crouch_k = 0.0
+	catch_fowl(fowl)
+	var tall_fails: bool = inv.count("crate_hen") + inv.count("crate_rooster") == crates0
+	player.crouch_k = 1.0
+	catch_fowl(fowl)
+	await get_tree().create_timer(0.3).timeout
+	var caught: bool = inv.count("crate_hen") + inv.count("crate_rooster") == crates0 + 1 and not beasts.has(bid)
+	# A feather bed: rested longer
+	_wake_rested()
+	var plain := rested
+	builder._rq_build(1, "featherbed", player.global_position + Vector3(-1.5, 0, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	_wake_rested()
+	var soft: bool = rested > plain
+	var sold: bool = "crate_hen" in stock_at("trader", "cinderwick") and Items.RECIPES.any(func(r): return r.id == "egg_pie")
+	print("CHICKENS loose=%s hungry=%s filled=%s laid=%s sat=%s took=%s hatched=%s grew=%s crated=%s butchered=%s saved=%s drawn=%s open=%s guarded=%s raid=%s tall_fails=%s caught=%s soft=%s sold=%s" % [
+		loose, hungry, filled, laid, sat, took, hatched, grew, crated, butchered, saved, drawn, open_coop, guarded, raid_took, tall_fails, caught, soft, sold])
+	get_tree().quit()
+
+
+## Pictures of a coop with its flock out, and of a town's birds (SHOT_DIR), to look over by eye.
+func debug_coopshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.kind = "clear"
+	clock = 11.0
+	hud.visible = false
+	player.place(gpos(WPlaces.spos("cinderwick") + Vector2(300, 260)) + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.5).timeout
+	var fw := -player.global_basis.z
+	fw.y = 0.0
+	fw = fw.normalized()
+	var cp := player.global_position + fw * 6.0
+	builder._rq_build(1, "coop", Vector3(cp.x, terrain.height_at(cp.x, cp.z), cp.z), atan2(fw.x, fw.z) + PI)
+	await get_tree().create_timer(0.5).timeout
+	for pid in pieces:
+		if pieces[pid].kind == "coop":
+			for id in ["crate_hen", "crate_hen", "crate_hen", "crate_rooster"]:
+				_rq_coop(1, pid, "loose", id)
+			var f: Dictionary = flock.of(pid)
+			f.birds.append({"id": 99, "s": "chick", "born": world_hours()})
+			_w_flock(pid, f.duplicate(true))
+	if player.weapon:
+		player.weapon.visible = false
+	await get_tree().create_timer(6.0).timeout
+	var out := OS.get_environment("SHOT_DIR")
+	get_viewport().get_texture().get_image().save_png(out + "/coop.png")
 	get_tree().quit()

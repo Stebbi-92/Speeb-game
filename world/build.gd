@@ -23,7 +23,7 @@ const KIT_IS := "res://assets/models/isles/"
 const UPGRADES := ["wall", "window", "doorway", "floor"]
 ## Furniture that does the work of a camp piece
 const ACTS := {"bed": "bedroll", "stove": "cookpot", "shelf": "chest", "floorlamp": "lamp", "tent": "bedroll", "barrel": "chest", "anvil": "bench",
-	"strongbox": "chest", "brazier": "lamp", "lamppost": "lamp", "banner": "table"}
+	"strongbox": "chest", "brazier": "lamp", "lamppost": "lamp", "banner": "table", "featherbed": "bedroll"}
 ## A watchtower marks the foes within this reach of it for anyone near its foot; a barricade cuts what presses on it.
 const WATCH_REACH := 60.0
 const WATCH_NEAR := 40.0
@@ -566,6 +566,8 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float) -> void:
 			w.personal_interactable(body, "Tend the planter", func(): w.ui.open_planter(pid))
 		"rack":
 			w.personal_interactable(body, "Tend the curing rack", func(): w.ui.open_planter(pid))
+		"coop":
+			w.personal_interactable(body, "Tend the coop", func(): w.ui.open_coop(pid))
 		"portal":
 			w.personal_interactable(body, "Use the waystone", func(): w.ui.open_portal(pid))
 		"shrine":
@@ -785,6 +787,29 @@ func _make(k: String, is_ghost: bool, tier := 0, footing := true) -> Node3D:
 				crop.position.y = 0.52
 				n.add_child(crop)
 				n.set_meta("crop", crop)
+		"coop":
+			# A little hen-house on legs: a slatted box, a pitched roof, a ramp, a trough and a nest box
+			for x in [-0.8, 0.8]:
+				for z in [-0.5, 0.5]:
+					_part(n, null, Vector3(0.1, 0.5, 0.1), Vector3(x, 0.25, z), m.darkwood, is_ghost)
+			_part(n, body, Vector3(1.8, 1.0, 1.2), Vector3(0, 1.0, 0), m.wood, is_ghost)
+			var gable := MeshInstance3D.new()   # the roof's ends closed in
+			var pm := PrismMesh.new()
+			pm.size = Vector3(1.8, 0.5, 1.2)
+			gable.mesh = pm
+			gable.material_override = _ok_m if is_ghost else m.wood
+			gable.position.y = 1.75
+			n.add_child(gable)
+			for sx in [-1, 1]:
+				var r := _part(n, null, Vector3(1.0, 0.07, 1.4), Vector3(sx * 0.45, 1.72, 0), m.darkwood, is_ghost)
+				r.rotation.z = -sx * 0.55
+			_part(n, null, Vector3(0.4, 0.05, 0.9), Vector3(0.4, 0.3, 0.95), m.darkwood, is_ghost).rotation.x = 0.55
+			_part(n, null, Vector3(1.0, 0.18, 0.3), Vector3(-0.4, 0.09, 1.05), m.darkwood, is_ghost)
+			_part(n, null, Vector3(0.5, 0.4, 0.5), Vector3(1.15, 0.95, 0), m.darkwood, is_ghost)
+		"featherbed":
+			_part(n, body, Vector3(1.0, 0.26, 2.0), Vector3(0, 0.13, 0), m.cloth, is_ghost)
+			_part(n, null, Vector3(0.7, 0.22, 0.4), Vector3(0, 0.3, -0.72), m.cloth, is_ghost)
+			_part(n, null, Vector3(1.04, 0.08, 1.2), Vector3(0, 0.27, 0.35), m.darkwood if not m.has("wool") else m.wool, is_ghost)
 		"rack":
 			for x in [-0.9, 0.9]:
 				_part(n, body, Vector3(0.12, 1.8, 0.12), Vector3(x, 0.9, 0), m.wood, is_ghost)

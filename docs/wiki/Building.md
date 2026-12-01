@@ -15,7 +15,7 @@ A new world builds only a camp. Each fire lit opens more, for the whole fellowsh
 | The start | Campfire, Torch, Bedroll, Storage Chest, Workbench, Floor, Timber Wall, Doorway, Door, Roof, Spike Barricade |
 | Light the first fire | Cooking Station, Canvas Tent, Barrel, Window Wall, Stairs, Stone Wall, Table, Chair, Rug |
 | Light the second fire | Bed, Shelf, Oil Lamp, Standing Lamp, Iron Stove, Palisade, Iron Brazier, Strongbox, Watchtower |
-| Light the third fire | Planter Box, Curing Rack, Anvil, Fellowship Banner, Iron-bound Barricade |
+| Light the third fire | Planter Box, Curing Rack, Coop, Feather Bedroll, Anvil, Fellowship Banner, Iron-bound Barricade |
 | Light the fourth fire | Waystone, Tar Lamp-post |
 | Fell a great one | Trophy Shrine |
 | Fell 3 great ones | Trophy Hall |
@@ -47,6 +47,8 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Workbench** | 6 Deadwood, 4 Scrap Iron | 300 | Make guns, parts, ammunition and tools. |
 | **Planter Box** | 4 Deadwood, 2 Stone, 2 Bone | 150 | Plant seeds here. Come back in a day. |
 | **Curing Rack** | 6 Deadwood, 2 Cloth | 120 | Hang 4 ash-leaf a day and they cure. Rain slows it unless it stands under a roof. Opens with the planter, at the third fire. |
+| **Coop** | 8 Deadwood, 2 Cloth, 2 Scrap Iron | 160 | Home for up to six birds. Let crated hens and roosters loose here, fill the trough with grain (or tubers), take eggs and feathers from the nest box. Fed hens lay about an egg a day; hungry ones stop, but never die. With a rooster, a hen sits on an egg: it hatches in two days and the chick grows up in three. Birds can be crated again or butchered (raw meat and feathers). Raids and dusk scavengers can take birds unless a torch, lamp or brazier burns close by, or walls stand round it. Rain and the cold lands slow laying unless it has a roof. |
+| **Feather Bedroll** | 6 Feather, 3 Cloth | 120 | Like a bedroll, but you wake rested ten minutes longer. |
 | **Waystone** | 12 Stone, 6 Scrap Iron, 2 Lamp Oil | 600 | Name it. Two waystones of one name lead to each other. See [[The Ashen Waste|The-Ashen-Waste]]. |
 | **Oil Lamp** | 2 Scrap Iron, 1 Lamp Oil | 150 | A tall light. |
 | **Iron Brazier** | 4 Scrap Iron, 6 Stone, 1 Lamp Oil | 260 | Coals in an iron basket. While it stands, no enemies spawn within 15 paces, and it never wants wood. A light for a snug place. |
