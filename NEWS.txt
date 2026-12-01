@@ -1,3 +1,23 @@
+Brelm alpha 0.27.0: the first hour
+
+- The first steps notice what you have already done: gather, open your pack, map or journal, make, build, light a fire, and they count. Dodging is taught when the first foe comes near, not with nothing in sight.
+- The first beacon's vigil is gentler: waves of two, and never more than six forms at once. Every vigil is sized by those keeping the beacon, not the whole fellowship.
+- Lines under the compass wait for the opening title card instead of passing beneath it.
+- Name your worlds: click a world's name on its card and type. An empty name gives back its number.
+- In towns your weapon is on safe and carried low: no sights, shots, blows or throws until you leave.
+- In the saddle, looting, chests, gathering and talk wait: the key gets you down first.
+- Riding cats have footsteps, by the ground under them and quicker at a trot or gallop.
+- Five new pieces of music: the beacon vigil, fights out in the waste, the great ones, a camp raided at night, and the seventh night's great raid.
+- Town music is much quieter and the town's bustle louder.
+- Cigarettes burn with the weather: faster in wind or at a run, the ash falls when you are jolted, rain puts them out, and a spent one drops glowing.
+- A lit cigarette steadies your hands (less sway, a quicker settle after each shot) but your breath comes back slower. Use one with a friend beside you to give them a smoke: you both steady for a while.
+- Some townsfolk ask for a smoke, once a day, and give something back. Hold one out to the man in the coat and he goes his way.
+- Roll your own: grow ash-leaf in a planter and roll it at a bench with rolling papers or cloth. Traders sell the seed and papers.
+- Fixed: the shotgun's metal ping on loading and pumping; tar pools floating off slopes; the Ashen Knight and Gravewarden gliding instead of walking.
+- Pistol sights ride on the slide.
+- On Standard and High, a guard against the sky flooding with flat cyan or other colours on some graphics cards.
+- An in-game update from 0.26.
+
 Brelm alpha 0.26.0: lighter updates
 
 - Updates fetch only what changed. The game's data now comes in parts (code, arms, foes, world, textures, sound), and an update brings just the parts that are new: often about 15 MB instead of the whole 550 MB. The first update after this one fetches every part once.

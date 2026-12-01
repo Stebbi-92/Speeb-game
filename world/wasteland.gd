@@ -6145,7 +6145,15 @@ func _scatter_decor() -> void:
 			continue   # too steep for a pool to lie in
 		var n: Vector3 = terrain.normal_at(x, z)
 		var tilt := Basis(Quaternion(Vector3.UP, n)) * Basis(Vector3.UP, turn).scaled(Vector3(sc, 1, sc * thin))
-		spots.append(Transform3D(tilt, Vector3(x, terrain.height_at(x, z) + 0.03, z)))
+		var t := Transform3D(tilt, Vector3(x, terrain.height_at(x, z) + 0.03, z))
+		var gap := 0.0
+		for k in 8:
+			var a := TAU * k / 8.0
+			var e: Vector3 = t * Vector3(cos(a), 0, sin(a))
+			gap = maxf(gap, absf(e.y - terrain.height_at(e.x, e.z)))
+		if gap > 0.3:
+			continue   # the ground bends under it: its rim would hang in the air or sink
+		spots.append(t)
 		if spots.size() >= 900:
 			break
 	pools.instance_count = spots.size()

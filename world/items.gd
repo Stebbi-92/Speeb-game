@@ -59,7 +59,7 @@ const DB := {
 	"torchwood": {"name": "Torch", "kind": "material", "stack": 20, "value": 2, "color": Color(0.85, 0.55, 0.25), "text": "Pitch-soaked wood. Makes a torch."},
 	"milk": {"name": "Bowl of Milk", "kind": "medicine", "stack": 5, "value": 14, "color": Color(0.95, 0.94, 0.9), "heal": 55.0, "text": "Speeb's own comfort. Restores much health."},
 	"ash_leaf": {"name": "Ash-leaf", "kind": "material", "stack": 40, "value": 2, "color": Color(0.6, 0.5, 0.3), "text": "Broad and brown, dried in the hot wind. Rolled at a bench, it smokes."},
-	"papers": {"name": "Rolling Papers", "kind": "material", "stack": 60, "value": 1, "color": Color(0.94, 0.92, 0.86), "text": "Thin papers from before. Roll ash-leaf at a bench."},
+	"papers": {"name": "Rolling Papers", "kind": "material", "stack": 60, "value": 2, "color": Color(0.94, 0.92, 0.86), "text": "Thin papers from before. Roll ash-leaf at a bench."},
 	"cigarettes": {"name": "Cigarettes", "kind": "smoke", "stack": 20, "value": 2, "color": Color(0.88, 0.84, 0.74), "text": "Light one and keep at your work: it burns down on its own."},
 	"bandage": {"name": "Bandage", "kind": "medicine", "stack": 10, "value": 5, "color": Color(0.85, 0.82, 0.75), "heal": 35.0, "text": "Clean cloth, boiled. Restores health."},
 	"salts": {"name": "Smelling Salts", "kind": "aid", "stack": 5, "value": 12, "color": Color(0.88, 0.86, 0.8), "text": "Held under the nose of a fallen companion. Raises them faster, and stronger."},

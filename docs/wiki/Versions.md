@@ -2,6 +2,16 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.27.0 (the first hour)
+
+- **First hour:** steps done early count; dodge taught when a foe comes near; gentler first vigil.
+- **Worlds:** can be named.
+- **Towns:** weapon on safe and carried low; quieter music, more bustle.
+- **Riding:** get down to loot, gather or talk; cats have footsteps.
+- **Music:** new pieces for vigils, fights, great ones, camp raids and the great raid.
+- **Cigarettes:** burn with the weather, steady the hands, can be shared, bartered and rolled from ash-leaf.
+- **Fixed:** shotgun ping, floating tar pools, gliding knights; pistol sights ride the slide; guard against a flooded sky.
+
 ## 0.26.0 (lighter updates)
 
 - **Updates:** only the parts that changed are fetched, often about 15 MB. The first fetches all parts once.
