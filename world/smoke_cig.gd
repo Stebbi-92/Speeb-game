@@ -9,10 +9,10 @@ const PATH := "res://assets/models/items/cigarettes/cigarettes.glb"
 const BURN := 180.0      ## seconds one lasts
 const DRAW_EVERY := 11.0 ## seconds between draws on it
 const LENGTH := 0.084    ## a cigarette's length, in metres
-## Where it sits, from the eye: the filter at the corner of the mouth, the lit end before it and to the right,
-## just peeking in at the foot of the view
-const MOUTH := Vector3(0.025, -0.1, -0.06)
-const TIP := Vector3(0.06, -0.08, -0.15)
+## Where it sits, from the eye: the filter at the mouth below the view, the lit end before it and a touch to
+## the right, standing up into the lower middle of the view (above the hotbar), so the glow sits on its end
+const MOUTH := Vector3(0.008, -0.09, -0.09)
+const TIP := Vector3(0.02, -0.07, -0.17)
 
 signal went_out   ## burnt down, rained out or pinched out
 signal stubbed(at: Vector3)   ## its end dropped where you stand (burnt down or pinched out)
@@ -77,13 +77,13 @@ func _ready() -> void:
 	add_child(_ember)
 	_glow = OmniLight3D.new()
 	_glow.light_color = Color(1.0, 0.45, 0.15)
-	_glow.omni_range = 0.5
+	_glow.omni_range = 0.22
 	_glow.light_energy = 0.15
 	_glow.shadow_enabled = false
 	add_child(_glow)
-	_rise = _smoke(18, 4.0, 0.022, false)
+	_rise = _smoke(18, 4.0, 0.014, false)
 	add_child(_rise)
-	_breath = _smoke(26, 2.6, 0.045, true)
+	_breath = _smoke(26, 2.6, 0.035, true)
 	add_child(_breath)
 
 
@@ -260,7 +260,7 @@ func _process(delta: float) -> void:
 	_rise.position = tip
 	(_rise.process_material as ParticleProcessMaterial).gravity = Vector3(0, 0.12, 0) + _gust
 	(_breath.process_material as ParticleProcessMaterial).gravity = Vector3(0, 0.12, 0) + _gust
-	_breath.position = MOUTH + Vector3(0, 0.0, -0.03)
+	_breath.position = MOUTH + Vector3(0, 0.04, -0.3)   # let out ahead, not in the eye
 	# Now and then a draw on it: the end glows, and a moment later the smoke is let go
 	_draw_t -= delta
 	if _draw_t <= 0.0:
@@ -312,9 +312,9 @@ func _world_tick(delta: float) -> void:
 			_wet = maxf(0.0, _wet - delta)
 	if not steady:
 		_rate += blow * 0.6
-	# The smoke leans with the very wind the sails take: still air, a straight thread; a gale, flat away
-	var ang: float = float(sea.wind_ang) if sea else 0.0
-	_gust = Vector3(cos(ang), 0, sin(ang)) * (0.05 + blow * 1.6)
+	# The same wind the sails feel, so its lean and speed can be read (still under a roof)
+	var shut: float = float(weather.inside) if weather else 0.0
+	_gust = WFire.gust * (1.0 - shut)
 
 
 ## Burnt down: the end is dropped, and glows a moment on the ground before it dies.

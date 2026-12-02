@@ -13,6 +13,10 @@ var size := 1.0
 var _base := 1.0
 var _t := 0.0
 var _feel := 0.0
+var _puffs: Array[CPUParticles3D] = []   ## its sparks and smoke, leant with the wind
+
+## Where the wind pushes smoke and sparks this moment (the same wind the sails feel), set by the weather.
+static var gust := Vector3(0.25, 0, 0.05)
 
 
 ## A fire about `size` paces tall, its foot at this node's origin.
@@ -41,9 +45,11 @@ static func make(size := 1.0, sparks := true, smoke := false, tint := Color(1.0,
 		q.visibility_range_end = 160.0 + size * 40.0
 		f.add_child(q)
 	if sparks:
-		f.add_child(_sparks(size))
+		f._puffs.append(_sparks(size))
+		f.add_child(f._puffs.back())
 	if smoke:
-		f.add_child(_smoke(size))
+		f._puffs.append(_smoke(size))
+		f.add_child(f._puffs.back())
 	return f
 
 
@@ -61,6 +67,8 @@ func _process(delta: float) -> void:
 		_feel = 0.2 + randf() * 0.05
 		if is_visible_in_tree():
 			FirePool.touch(global_position, clampf(size * 0.6, 0.3, 2.5), size * 0.8 + 0.3, false)
+			for p in _puffs:
+				p.gravity = Vector3(0, 0.6 if p.mesh.size.x < 0.3 else 0.35, 0) + gust * (0.8 if p.mesh.size.x < 0.3 else 1.0)
 	if light == null or not is_instance_valid(light) or not is_visible_in_tree():
 		return
 	_t += delta

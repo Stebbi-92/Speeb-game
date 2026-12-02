@@ -3,11 +3,16 @@ extends Control
 ## The smoke key. Tap it to light one (or, with one lit, give a friend at your side a smoke); hold it and
 ## a small wheel opens with everything a cigarette can do here: light, put out, share, offer one to the
 ## man in the coat or to a townsman, roll one by hand. Move the mouse (or a stick) toward one, let go.
+## Let go without choosing and the wheel stays open: click one (or press the key again), Escape closes it.
 
 const HOLD := 0.22
+const STAY := 8.0      ## seconds an open wheel waits for a choice once the key is let go
 var w
 var held := false
+var stay := false      ## let go with nothing chosen: the wheel waits for a click
 var _t := 0.0
+var _stay_t := 0.0
+var _spent := false    ## the key was pressed to choose from a waiting wheel: its release does nothing
 var _aim := Vector2.ZERO
 var choice := -1
 var entries: Array = []   ## [what, label], made fresh when the wheel opens
@@ -21,6 +26,7 @@ func setup(lvl) -> WSmokeMenu:
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	z_index = 50   # over the hotbar, the compass and the rest of the HUD
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_font = load("res://assets/fonts/SourceSerif4.ttf")
@@ -32,17 +38,66 @@ func _usable() -> bool:
 
 
 func _input(e: InputEvent) -> void:
-	if visible and e is InputEventMouseMotion:
+	if not visible:
+		return
+	if e is InputEventMouseMotion:
 		_aim += e.relative
 		if _aim.length() > 160.0:
 			_aim = _aim.normalized() * 160.0
-		if _aim.length() > 30.0:
+		if _aim.length() > 12.0:
 			choice = pick(_aim, entries.size())
 		queue_redraw()
 		get_viewport().set_input_as_handled()   # the view holds still while you choose
+	elif stay and e is InputEventMouseButton and e.pressed:
+		get_viewport().set_input_as_handled()
+		_hold_fire()
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			_choose()
+		elif e.button_index == MOUSE_BUTTON_RIGHT:
+			_close()
+	elif stay and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		_close()
+
+
+## The click that chose is not also a shot.
+func _hold_fire() -> void:
+	if w and is_instance_valid(w.player) and w.player.weapon:
+		w.player.weapon.set("hold_fire", true)
+
+
+func _close() -> void:
+	visible = false
+	stay = false
+	choice = -1
+
+
+func _choose() -> void:
+	var c := choice
+	_close()
+	if c >= 0 and c < entries.size() and _usable():
+		w.smoke_do(str(entries[c][0]))
 
 
 func _process(delta: float) -> void:
+	if stay:
+		_stay_t += delta
+		if not _usable() or _stay_t > STAY:
+			_close()
+		elif Input.is_action_just_pressed("smoke"):
+			if choice >= 0:
+				_choose()
+			else:
+				_close()
+			_spent = true   # this press is spent: letting it go does nothing more
+			return
+		else:
+			_pad_aim()
+			queue_redraw()
+			return
+	if _spent:
+		_spent = Input.is_action_pressed("smoke")
+		return
 	var down := Input.is_action_pressed("smoke") and _usable()
 	if down:
 		if not held:
@@ -55,20 +110,32 @@ func _process(delta: float) -> void:
 			choice = -1
 			visible = true
 		if visible:
-			for pad in Input.get_connected_joypads():
-				var s := Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y))
-				if s.length() >= 0.5:
-					choice = pick(s, entries.size())
+			_pad_aim()
 			queue_redraw()
 	elif held:
 		held = false
 		if visible:
-			visible = false
-			if choice >= 0 and choice < entries.size() and _usable():
-				w.smoke_do(str(entries[choice][0]))
-		elif _usable():
+			if choice >= 0 and choice < entries.size():
+				_choose()
+			elif entries.size() == 1 and str(entries[0][0]) != "none":
+				choice = 0
+				_choose()
+			else:
+				# Nothing chosen yet: the wheel waits for a click
+				stay = true
+				_stay_t = 0.0
+				queue_redraw()
+				return
+		elif _usable() and _t < HOLD:
 			w.smoke(w.cig_pick())   # a tap
 		choice = -1
+
+
+func _pad_aim() -> void:
+	for pad in Input.get_connected_joypads():
+		var s := Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y))
+		if s.length() >= 0.5:
+			choice = pick(s, entries.size())
 
 
 ## Which of n entries a pointer this way chooses: the first at the top, then round clockwise.
@@ -100,3 +167,6 @@ func _draw() -> void:
 	var hint := ("%d cigarettes" % held) if w and w.inv else ""
 	var hw := _font.get_string_size(hint, HORIZONTAL_ALIGNMENT_CENTER, -1, 15).x
 	draw_string(_font, c + Vector2(-hw * 0.5, 6), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.93, 0.92, 0.88, 0.8))
+	var how := "Click one. Escape closes." if stay else "Move the mouse to one and let go"
+	var ow := _font.get_string_size(how, HORIZONTAL_ALIGNMENT_CENTER, -1, 14).x
+	draw_string(_font, c + Vector2(-ow * 0.5, r * 1.6 + 22), how, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.93, 0.92, 0.88, 0.75))

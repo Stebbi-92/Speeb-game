@@ -151,6 +151,31 @@ func set_kind(next: String, secs: float, wind_ang: float) -> void:
 		w.hud.notify(COMING[kind])
 
 
+## How a fair day's wind stands: some days near still, some brisk, easing at dawn and dusk. The same on
+## every machine (from the world and the clock), so a friend's smoke and your sail tell one story.
+func still_k() -> float:
+	var t: float = float(w.day) + float(w.clock) / 24.0
+	var d0 := int(floor(t))
+	var f := t - d0
+	var a := _day_wind(d0)
+	var b := _day_wind(d0 + 1)
+	var day_k := lerpf(a, b, f * f * (3.0 - 2.0 * f))
+	var hour: float = float(w.clock)
+	var lull := 0.55 if hour < 6.5 or hour > 19.5 else 1.0
+	return day_k * lull
+
+
+func _day_wind(d: int) -> float:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([int(w.world_seed), d, "wind"])
+	return [0.2, 0.6, 1.0, 1.0, 1.3][r.randi() % 5]
+
+
+## The push on smoke from the wind: a near straight column on a still day, laid over in a gale.
+static func wind_push(ang: float, wind: float) -> Vector3:
+	return Vector3(cos(ang), 0, sin(ang)) * (0.03 + pow(clampf(wind, 0.0, 1.0), 1.5) * 0.9)
+
+
 ## How the weather looks and sounds here, and what it does to one out in it.
 func _process(delta: float) -> void:
 	if w.player == null or not w.ready_world:
@@ -161,7 +186,8 @@ func _process(delta: float) -> void:
 	if w.sea:
 		var calm: Dictionary = KINDS.clear
 		w.sea.swell = lerpf(float(calm.swell), float(spec.swell), k)
-		w.sea.wind = lerpf(float(calm.wind), float(spec.wind), k)
+		w.sea.wind = lerpf(float(calm.wind) * still_k(), float(spec.wind), k)
+		WFire.gust = wind_push(w.sea.wind_ang, w.sea.wind)
 	if Net.dedicated:
 		return
 	var at: Vector3 = w.player.global_position

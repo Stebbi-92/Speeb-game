@@ -3414,6 +3414,10 @@ const LEAN_CALM := 30.0    ## and leaning in for a light
 var smoking: WSmoke
 var cig_last := "cigarettes"   ## the kind last lit: a tap lights that again
 var cig_lit := {}              ## peer id -> true while their cigarette burns
+var signals := {}              ## peer id -> [where, colour, until (ms)]: a smoke signal standing there
+const SIGNAL_SECS := 60.0      ## how long a smoke signal stands, and shows on the compass
+## A signal's smoke takes the leaf's colour: ember-leaf red, salt-leaf grey-blue
+const SIGNAL_TINT := {"cig_ember": Color(0.75, 0.32, 0.22, 0.5), "cig_salt": Color(0.55, 0.62, 0.72, 0.5)}
 var _fireside_said := false
 var smoke_stats := {}          ## your own: how many lit, shared, given away, the kinds tried (kept with you)
 
@@ -3578,10 +3582,10 @@ func smoke_options() -> Array:
 	var lit_now := smoking_lit()
 	if lit_now:
 		out.append(["out", "Put it out"])
+		out.append(["signal", "Send up a smoke signal"])
 		if not player.get("on_break") and not _foe_near(30.0):
 			out.append(["break", "Take a smoke break"])
 		out.append(["ring", "Blow a ring"])
-		out.append(["signal", "Send up a smoke sign"])
 		if smokeways.ring_round().size() >= 2:
 			out.append(["pass", "Pass it round"])
 	elif held.size() == 1:
@@ -3631,10 +3635,15 @@ func smoke_do(what: String) -> void:
 	match what:
 		"ring":
 			smokeways.ready_ring()
-		"signal":
-			smokeways.send_sign()
 		"pass":
 			smokeways.pass_on(smokeways.ring_round())
+		"signal":
+			if smoking_lit():
+				smoking.put_out()
+				player.set("on_break", false)
+				shared("_w_signal", [Net.me(), player.global_position, cig_last])
+				sfx("whoosh", -20, null, 0.7)
+				hud.notify("You spend the rest of it on a tall column of smoke. Friends will see it a while.")
 		"out":
 			if smoking_lit():
 				smokeways.holding.clear()
@@ -3757,6 +3766,48 @@ func rolled(k: String, hits: int) -> void:
 		hud.notify("Loose. It will burn fast.")
 
 
+## Someone sends up a smoke signal: a tall column over them, bent by the wind, on everyone's compass
+## for a minute.
+func _w_signal(by: int, at: Vector3, kind: String) -> void:
+	if Net.dedicated:
+		return
+	var c: Color = SIGNAL_TINT.get(kind, Color(0.78, 0.77, 0.74, 0.5))
+	# Tar-leaf's thick smoke stands twice as long
+	var secs: float = SIGNAL_SECS * (2.0 if smokeways.has_trait(smokeways.spec_of(kind), "thick") else 1.0)
+	if smokeways.has_trait(smokeways.spec_of(kind), "thick"):
+		c = Color(0.14, 0.13, 0.12, 0.55)
+	signals[by] = [at, c, Time.get_ticks_msec() + int(secs * 1000.0)]
+	var col := landmark_column(c, 70.0, 0.6)
+	add_child(col)
+	var push := Vector2(WFire.gust.x, WFire.gust.z)
+	col.global_position = at + Vector3(0, 35.0, 0)
+	if push.length() > 0.01:
+		# Leant with the wind from its foot, so friends read the wind off it too
+		var axis := Vector3(-push.y, 0, push.x).normalized()
+		var lean := clampf(push.length() * 0.45, 0.0, 0.4)
+		col.global_basis = Basis(axis, -lean)
+		col.global_position = at + col.global_basis.y * 35.0
+	var m := col.material_override as ShaderMaterial
+	var tw := col.create_tween()
+	tw.tween_interval(secs - 8.0)
+	tw.tween_method(func(a: float): m.set_shader_parameter("tint", Color(c.r, c.g, c.b, a)), minf(1.0, c.a * 2.4), 0.0, 8.0)
+	tw.tween_callback(col.queue_free)
+	if by != Net.me():
+		hud.notify("%s sends up smoke. It is on your compass." % Net.name_of(by))
+
+
+## The smoke signals still standing, for the compass and map.
+func signals_now() -> Array:
+	var out: Array = []
+	var now := Time.get_ticks_msec()
+	for by in signals.keys():
+		if int(signals[by][2]) < now:
+			signals.erase(by)
+		else:
+			out.append([signals[by][0], signals[by][1], by])
+	return out
+
+
 ## Someone's cigarette is lit, or has gone out (for leaning in for a light).
 func _w_cig(by: int, on: bool) -> void:
 	if on:
@@ -3837,10 +3888,6 @@ func _w_brand_towns(key: String, towns: Dictionary, newest: String) -> void:
 func _w_blend_done(a: String, b: String) -> void:
 	if WSmokeWays.LEAVES.has(a) and WSmokeWays.LEAVES.has(b):
 		smokeways.blend_made(a, b)
-
-
-func _w_smoke_sign(by: int, at: Vector3, c: Color, secs: float) -> void:
-	smokeways.add_sign(by, at, c, clampf(secs, 5.0, 180.0))
 
 
 func _w_stub(by: int, at: Vector3, label: String) -> void:
@@ -20472,9 +20519,28 @@ func debug_smokekey() -> void:
 	var took := inv.count("cigarettes") == before - 1
 	smoke_do("folk")
 	var once := inv.count("cigarettes") == before - 1
-	inv.take("cigarettes", inv.count("cigarettes"))
+	# Held and let go with nothing chosen: the wheel waits; a click there lights the one pointed at
+	f.queue_free()
+	inv.add("cig_rust", 1)   # two kinds held, so the wheel has more than one thing on it
+	await get_tree().create_timer(0.3).timeout
+	Input.action_press("smoke")
+	await get_tree().create_timer(0.5).timeout
+	Input.action_release("smoke")
+	await get_tree().create_timer(0.2).timeout
+	var waits: bool = menu.visible and menu.stay
+	menu.choice = menu.entries.map(func(e): return str(e[0]).begins_with("light:")).find(true)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	Input.parse_input_event(click)
+	await get_tree().create_timer(0.3).timeout
+	var clicked: bool = not menu.visible and smoking != null and smoking.lit
+	if smoking:
+		smoking.put_out()
+	for k in cigs_held():
+		inv.take(k, inv.count(k))
 	var none: bool = smoke_options()[0][0] == "none"
-	print("SMOKEKEY key=%s tap=%s wheel=%s ids=%s out=%s rolled=%s offers=%s took=%s once=%s none=%s" % [key, tapped, shown, ids, out_ok, rolled, offers, took, once, none])
+	print("SMOKEKEY key=%s tap=%s wheel=%s ids=%s out=%s rolled=%s offers=%s took=%s once=%s none=%s waits=%s/%s" % [key, tapped, shown, ids, out_ok, rolled, offers, took, once, none, waits, clicked])
 	get_tree().quit()
 
 
@@ -20594,6 +20660,86 @@ func debug_pouch() -> void:
 ## Chickens: a coop, birds let loose, fed birds laying and hungry ones not, eggs taken, a hen sitting and
 ## the chick hatching and growing, a bird crated and one butchered, the flock kept in the save, a light
 ## guarding the coop from raids, a wild ash-fowl caught low with grain, a feather bed's softer sleep.
+func debug_signal() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.set_kind("clear", 600.0, 0.3)
+	clock = 12.0
+	inv.add("cig_ember", 1)
+	inv.add("matches", 2)
+	var offered_unlit := smoke_options().any(func(o): return o[0] == "signal")
+	_light_kind("cig_ember")
+	await get_tree().create_timer(1.0).timeout
+	var offered := smoke_options().any(func(o): return o[0] == "signal")
+	var kids := get_child_count()
+	smoke_do("signal")
+	await get_tree().create_timer(0.5).timeout
+	var spent := not smoking_lit()
+	var up := get_child_count() > kids
+	var shown := signals_now().size() == 1
+	var red: bool = signals_now()[0][1].r > signals_now()[0][1].b if shown else false
+	signals[Net.me()][2] = Time.get_ticks_msec() - 1
+	var gone := signals_now().is_empty()
+	print("SIGNAL offered=%s not_unlit=%s spent=%s up=%s shown=%s red=%s gone=%s" % [offered, not offered_unlit, spent, up, shown, red, gone])
+	get_tree().quit()
+
+
+func debug_wind() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.set_kind("clear", 600.0, 0.7)
+	weather.k = 0.0
+	clock = 12.0
+	# A fair day's wind differs from day to day, the same on every call
+	var ks := {}
+	for d in range(1, 40):
+		day = d
+		ks[snappedf(weather.still_k(), 0.01)] = true
+	var varies := ks.size() >= 3
+	var still_d := -1
+	var brisk_d := -1
+	for d in range(1, 80):
+		day = d
+		if weather._day_wind(d) <= 0.2 and weather._day_wind(d + 1) <= 0.2 and still_d < 0:
+			still_d = d
+		if weather._day_wind(d) >= 1.3 and weather._day_wind(d + 1) >= 1.3 and brisk_d < 0:
+			brisk_d = d
+	day = still_d
+	await get_tree().create_timer(0.3).timeout
+	var still: float = WFire.gust.length()
+	var still_sail: float = sea.wind
+	day = brisk_d
+	await get_tree().create_timer(0.3).timeout
+	var brisk: float = WFire.gust.length()
+	var dir_ok := Vector2(WFire.gust.x, WFire.gust.z).normalized().dot(Vector2(cos(0.7), sin(0.7))) > 0.99
+	weather.set_kind("gale", 600.0, -2.0)
+	weather.k = 1.0
+	await get_tree().create_timer(0.3).timeout
+	var gale: float = WFire.gust.length()
+	var turned := Vector2(WFire.gust.x, WFire.gust.z).normalized().dot(Vector2(cos(-2.0), sin(-2.0))) > 0.99
+	# A camp fire's smoke and one's own cigarette lean the same way
+	var f := WFire.make(1.0, true, true)
+	add_child(f)
+	f.global_position = player.global_position + Vector3(4, 0, 0)
+	await get_tree().create_timer(0.5).timeout
+	var fsm: CPUParticles3D = f._puffs.back()
+	var fire_leans: bool = Vector2(fsm.gravity.x, fsm.gravity.z).normalized().dot(Vector2(cos(-2.0), sin(-2.0))) > 0.99
+	inv.add("cigarettes", 1)
+	inv.add("matches", 2)
+	_light_cig("cigarettes")
+	await get_tree().create_timer(2.5).timeout
+	var cig_leans: bool = smoking != null and smoking._gust.distance_to(WFire.gust * (1.0 - float(weather.inside))) < 0.01 and smoking._gust.length() > 0.5
+	var friend := WSmoke.new()
+	add_child(friend)
+	friend.light(null)
+	await get_tree().create_timer(2.5).timeout
+	var friend_leans: bool = friend._gust.distance_to(WFire.gust) < 0.01
+	print("WIND varies=%s still=%s brisk=%s gale=%s dir=%s turned=%s fire=%s cig=%s friend=%s  (%.2f %.2f %.2f sail %.2f)" % [varies, still < 0.08, brisk > 0.25, gale > 0.8, dir_ok, turned, fire_leans, cig_leans, friend_leans, still, brisk, gale, still_sail])
+	get_tree().quit()
+
+
 func debug_chickens() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
@@ -20860,28 +21006,11 @@ func debug_smokeways() -> void:
 	inv.add("cigarettes", 10)
 	weather.kind = "clear"
 	weather.k = 0.0   # clear weather is still air
-	# 13: the true wind, on your smoke and on a friend's
 	_light_kind("cigarettes")
-	await get_tree().create_timer(0.5).timeout
-	var still := smoking._gust.length()
-	weather.kind = "gale"
-	weather.k = 1.0
-	weather.inside = 0.0
-	await get_tree().create_timer(0.5).timeout
-	var windy := smoking._gust.length()
-	var puppet := WSmoke.new()
-	add_child(puppet)
-	puppet.light(null)
-	await get_tree().create_timer(0.5).timeout
-	var friend_leans := puppet._gust.length() > 0.2
-	puppet.queue_free()
-	var wind_ok := windy > still * 3.0 and friend_leans
-	weather.kind = "clear"
-	weather.k = 0.0
 	await get_tree().create_timer(0.3).timeout
 	# 15: a smoke sign
 	smoke_do("signal")
-	var sign_ok := sw.signs.size() == 1 and sw.compass_marks().size() == 1 and not smoking_lit()
+	var sign_ok := signals_now().size() == 1 and not smoking_lit()
 	# 21: a stub where you pinch one out, and a friend's told of when you come by it
 	var st0 := sw.stubs.size()
 	_light_kind("cigarettes")
@@ -21032,5 +21161,5 @@ func debug_smokeways() -> void:
 	var kept: bool = str(char_data().smokes.get("brand", "")) == "Shore Blend" and (world_data().smokeways.stubs as Array).size() >= 2 \
 		and (world_data().smokeways.brands as Dictionary).has(sw.my_key())
 	var journal := smoke_journal()
-	print("SMOKEWAYS wind=%s sign=%s stub=%s told=%s roll=%s tell=%s leaf=%s blend=%s named=%s stocked=%s travelled=%s bought=%s ring=%s nine=%s coat=%s pass=%s/%s kept=%s journal=%s break=%s/%s act=%s screen=%s" % [wind_ok, sign_ok, stub_mine, stub_told, roll_ok, tell_ok, leaf_ok, blend_ok, named, stocked, travelled, bought_name, ring_ok, nine_ok, coat_ok, holding, passed_on, kept, journal.contains("Your brand: Shore Blend"), telling, turned, neat, brand_screen])
+	print("SMOKEWAYS sign=%s stub=%s told=%s roll=%s tell=%s leaf=%s blend=%s named=%s stocked=%s travelled=%s bought=%s ring=%s nine=%s coat=%s pass=%s/%s kept=%s journal=%s break=%s/%s act=%s screen=%s" % [sign_ok, stub_mine, stub_told, roll_ok, tell_ok, leaf_ok, blend_ok, named, stocked, travelled, bought_name, ring_ok, nine_ok, coat_ok, holding, passed_on, kept, journal.contains("Your brand: Shore Blend"), telling, turned, neat, brand_screen])
 	get_tree().quit()

@@ -4,7 +4,7 @@ extends Node
 ## - Leaves of every land, each with its own way; two hung together on a rack make a blend, and a blend
 ##   rolled at a bench makes your house cigarettes under a brand name you choose. Sold or given in a town,
 ##   your brand is stocked there in time, and the caravans carry it on to other towns.
-## - A smoke sign friends see from far off; rings blown in still air (Speeb loves a round one); stubs left
+## - Rings blown in still air (Speeb loves a round one); stubs left
 ##   where you smoked, that friends come upon; one cigarette passed round a circle of friends.
 ## - A smoke break by a fire tells the day back to you, then turns you toward the next dark beacon.
 ## - Now and then a shape of the Nine shows in the smoke for a moment, each under its own signs.
@@ -32,10 +32,8 @@ var brands := {}               ## key -> {name, leaves: [a, b], towns: {town: tr
 
 # ------------------------------------------------------------------ signs, stubs, rings
 
-const SIGN_SECS := 60.0
 const STUB_DAYS := 3
 const STUBS_MAX := 160
-var signs: Array = []          ## [pos, colour, until (ms), label, node]
 var stubs: Array = []          ## [pos, who, label, day]
 var _stub_nodes := {}          ## index key "x:z" -> mesh, the ones drawn near you
 var _stubs_seen := {}          ## "x:z" -> true: a friend's stub already told of
@@ -270,54 +268,6 @@ func stocked_at(town: String) -> Array:
 	for key in brands:
 		if brands[key].towns.has(town):
 			out.append("brand:" + key)
-	return out
-
-
-# ================================================================== a smoke sign
-
-func sign_colour(spec: Dictionary) -> Color:
-	if has_trait(spec, "thick"):
-		return Color(0.12, 0.11, 0.1, 0.5)
-	if float(spec.get("power", 1.0)) >= 1.5:
-		return Color(0.85, 0.32, 0.2, 0.45)
-	if float(spec.get("burn", 1.0)) >= 1.5:
-		return Color(0.6, 0.7, 0.8, 0.45)
-	return Color(0.86, 0.85, 0.82, 0.42)
-
-
-## Sends up the rest of the cigarette as a tall column friends see from far off.
-func send_sign() -> bool:
-	if not w.smoking_lit():
-		return false
-	var spec: Dictionary = w.smoking.spec
-	var secs := SIGN_SECS * (2.0 if has_trait(spec, "thick") else 1.0)
-	var p: Vector3 = w.player.global_position
-	w.smoking.left = 0.0   # all of it goes up in the sign: no stub
-	w.smoking.put_out()
-	w.shared("_w_smoke_sign", [Net.me(), p, sign_colour(spec), secs])
-	return true
-
-
-func add_sign(by: int, at: Vector3, c: Color, secs: float) -> void:
-	if Net.dedicated:
-		return
-	var col := Wasteland.landmark_column(c, 70.0, 1.1)
-	w.add_child(col)
-	col.global_position = at + Vector3(0, 35.0, 0)
-	var label := "Your sign" if by == Net.me() else "%s's sign" % Net.name_of(by)
-	signs.append([at, Color(c.r, c.g, c.b, 0.95).lightened(0.2), Time.get_ticks_msec() + int(secs * 1000.0), label, col])
-	if by == Net.me():
-		w.hud.notify("You send up a smoke sign. Your friends will see it a long way off.")
-	elif is_instance_valid(w.player):
-		var me: Vector3 = w.player.global_position
-		w.hud.notify("%s sends up a smoke sign, %d m to the %s." % [Net.name_of(by), int(me.distance_to(at)), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(at.x, at.z))])
-
-
-## The signs standing now, for the compass: [pos, colour, size, label].
-func compass_marks() -> Array:
-	var out: Array = []
-	for s in signs:
-		out.append([s[0], s[1], 6.5, s[3]])
 	return out
 
 
@@ -765,13 +715,6 @@ func _pass_tick(dt: float) -> void:
 func tick(dt: float) -> void:
 	if Net.dedicated or not is_instance_valid(w.player):
 		return
-	var now := Time.get_ticks_msec()
-	if not signs.is_empty():
-		for s in signs.duplicate():
-			if now > int(s[2]):
-				if is_instance_valid(s[4]):
-					s[4].queue_free()
-				signs.erase(s)
 	var me: Vector3 = w.player.global_position
 	if _last_pos != Vector3.INF:
 		var step := Vector2(me.x - _last_pos.x, me.z - _last_pos.z).length()

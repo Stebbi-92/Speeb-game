@@ -2,6 +2,26 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.30.0 (smoke and signs)
+
+- **Wind:** smoke leans with the real wind; fair days vary.
+- **Smoke signal:** a tall column friends see, on their compass and map.
+- **Rings, stubs, rolling by hand:** small things to do with a smoke.
+- **The day told back:** a smoke break by a fire recounts the day and points to the next beacon.
+- **Wild leaves and blends:** four new leaves; blend two on a rack and name your brand; towns stock it, caravans spread it.
+- **Pass it round, the Nine in the smoke, the coat man's count.**
+- **Fixes:** the smoke wheel on O stays open for a click; the cigarette sits in view with the glow on its end.
+
+## 0.29.0 (hens by the fire)
+
+- **Chickens:** Coop (third fire); buy crated birds or catch wild ash-fowl by crouching with grain.
+- **Eggs:** fed hens lay; sitting eggs hatch; chicks grow up; roof helps in rain and cold.
+- **Food and comfort:** fried egg, egg pie; Feather Bedroll for a better rest.
+- **Grain:** new crop and seed.
+- **Losses:** unguarded coops can lose birds to raids and a dusk scavenger; light or walls keep them safe.
+- **Crate or butcher** any bird.
+- **Waysides:** small finds along the empty stretches of the waste.
+
 ## 0.28.0 (a smoke by the fire)
 
 - **Smoke key:** O (or the controller wheel); tap to light, hold for a wheel of choices.
