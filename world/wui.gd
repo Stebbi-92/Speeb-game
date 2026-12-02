@@ -4721,6 +4721,8 @@ class Compass extends Control:
 			for id in w.events.active:
 				var ev: Dictionary = w.events.active[id]
 				marks.append([ev.pos, Color(1.0, 0.85, 0.35), 6.5, WEvents.KINDS[ev.kind].name])
+		for sg in w.signals_now():
+			marks.append([sg[0], Color(sg[1].r, sg[1].g, sg[1].b).lightened(0.35), 7.0, "%s's smoke" % Net.name_of(int(sg[2])) if Net.online else "Smoke"])
 		for m in w.map_marks:
 			marks.append([m[0] + Vector3(0, w.player.global_position.y, 0), Color(0.6, 0.85, 1.0, 0.95) if not Net.online else Net.color_of(int(m[1])).lightened(0.25), 6.0])
 		for k in w.visited:
@@ -4915,6 +4917,10 @@ class MapDraw extends Control:
 				draw_circle(ap, 7.0, Color(0, 0, 0, 0.7))
 				draw_circle(ap, 5.0, Net.color_of(id))
 				draw_string(font, ap + Vector2(9, 5), Net.name_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Net.color_of(id).lightened(0.3))
+		for sg in w.signals_now():
+			var sp := _to(sg[0])
+			draw_circle(sp, 8.0, Color(0, 0, 0, 0.6))
+			draw_circle(sp, 6.0, Color(sg[1].r, sg[1].g, sg[1].b).lightened(0.35))
 		for m in w.map_marks:
 			var mp := _to(m[0])
 			var mc: Color = Net.color_of(int(m[1])).lightened(0.2) if Net.online else Color(0.95, 0.82, 0.5)

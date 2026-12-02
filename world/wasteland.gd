@@ -3405,6 +3405,10 @@ const LEAN_CALM := 30.0    ## and leaning in for a light
 var smoking: WSmoke
 var cig_last := "cigarettes"   ## the kind last lit: a tap lights that again
 var cig_lit := {}              ## peer id -> true while their cigarette burns
+var signals := {}              ## peer id -> [where, colour, until (ms)]: a smoke signal standing there
+const SIGNAL_SECS := 60.0      ## how long a smoke signal stands, and shows on the compass
+## A signal's smoke takes the leaf's colour: ember-leaf red, salt-leaf grey-blue
+const SIGNAL_TINT := {"cig_ember": Color(0.75, 0.32, 0.22, 0.5), "cig_salt": Color(0.55, 0.62, 0.72, 0.5)}
 var _fireside_said := false
 var smoke_stats := {}          ## your own: how many lit, shared, given away, the kinds tried (kept with you)
 
@@ -3553,6 +3557,7 @@ func smoke_options() -> Array:
 	var lit_now := smoking_lit()
 	if lit_now:
 		out.append(["out", "Put it out"])
+		out.append(["signal", "Send up a smoke signal"])
 		if not player.get("on_break") and not _foe_near(30.0):
 			out.append(["break", "Take a smoke break"])
 	elif held.size() == 1:
@@ -3596,6 +3601,13 @@ func smoke_do(what: String) -> void:
 			hud.notify("You roll one, thin and a little crooked. A bench makes four from two.")
 		return
 	match what:
+		"signal":
+			if smoking_lit():
+				smoking.put_out()
+				player.set("on_break", false)
+				shared("_w_signal", [Net.me(), player.global_position, cig_last])
+				sfx("whoosh", -20, null, 0.7)
+				hud.notify("You spend the rest of it on a tall column of smoke. Friends will see it a while.")
 		"out":
 			if smoking_lit():
 				smoking.put_out()
@@ -3685,6 +3697,44 @@ func _light_cig(id := "cigarettes") -> void:
 	smoking.light(player, CIGS.get(id, CIGS.cigarettes))
 	shared("_w_cig", [Net.me(), true])
 	sfx("whoosh", -26, null, 2.2)
+
+
+## Someone sends up a smoke signal: a tall column over them, bent by the wind, on everyone's compass
+## for a minute.
+func _w_signal(by: int, at: Vector3, kind: String) -> void:
+	if Net.dedicated:
+		return
+	var c: Color = SIGNAL_TINT.get(kind, Color(0.78, 0.77, 0.74, 0.5))
+	signals[by] = [at, c, Time.get_ticks_msec() + int(SIGNAL_SECS * 1000.0)]
+	var col := landmark_column(c, 70.0, 0.6)
+	add_child(col)
+	var push := Vector2(WFire.gust.x, WFire.gust.z)
+	col.global_position = at + Vector3(0, 35.0, 0)
+	if push.length() > 0.01:
+		# Leant with the wind from its foot, so friends read the wind off it too
+		var axis := Vector3(-push.y, 0, push.x).normalized()
+		var lean := clampf(push.length() * 0.45, 0.0, 0.4)
+		col.global_basis = Basis(axis, -lean)
+		col.global_position = at + col.global_basis.y * 35.0
+	var m := col.material_override as ShaderMaterial
+	var tw := col.create_tween()
+	tw.tween_interval(SIGNAL_SECS - 8.0)
+	tw.tween_method(func(a: float): m.set_shader_parameter("tint", Color(c.r, c.g, c.b, a)), minf(1.0, c.a * 2.4), 0.0, 8.0)
+	tw.tween_callback(col.queue_free)
+	if by != Net.me():
+		hud.notify("%s sends up smoke. It is on your compass." % Net.name_of(by))
+
+
+## The smoke signals still standing, for the compass and map.
+func signals_now() -> Array:
+	var out: Array = []
+	var now := Time.get_ticks_msec()
+	for by in signals.keys():
+		if int(signals[by][2]) < now:
+			signals.erase(by)
+		else:
+			out.append([signals[by][0], signals[by][1], by])
+	return out
 
 
 ## Someone's cigarette is lit, or has gone out (for leaning in for a light).
@@ -20434,6 +20484,31 @@ func debug_pouch() -> void:
 ## Chickens: a coop, birds let loose, fed birds laying and hungry ones not, eggs taken, a hen sitting and
 ## the chick hatching and growing, a bird crated and one butchered, the flock kept in the save, a light
 ## guarding the coop from raids, a wild ash-fowl caught low with grain, a feather bed's softer sleep.
+func debug_signal() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.set_kind("clear", 600.0, 0.3)
+	clock = 12.0
+	inv.add("cig_ember", 1)
+	inv.add("matches", 2)
+	var offered_unlit := smoke_options().any(func(o): return o[0] == "signal")
+	_light_kind("cig_ember")
+	await get_tree().create_timer(1.0).timeout
+	var offered := smoke_options().any(func(o): return o[0] == "signal")
+	var kids := get_child_count()
+	smoke_do("signal")
+	await get_tree().create_timer(0.5).timeout
+	var spent := not smoking_lit()
+	var up := get_child_count() > kids
+	var shown := signals_now().size() == 1
+	var red: bool = signals_now()[0][1].r > signals_now()[0][1].b if shown else false
+	signals[Net.me()][2] = Time.get_ticks_msec() - 1
+	var gone := signals_now().is_empty()
+	print("SIGNAL offered=%s not_unlit=%s spent=%s up=%s shown=%s red=%s gone=%s" % [offered, not offered_unlit, spent, up, shown, red, gone])
+	get_tree().quit()
+
+
 func debug_wind() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
