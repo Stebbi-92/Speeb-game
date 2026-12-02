@@ -98,6 +98,11 @@ func _picture(item: String, info: Dictionary, c: Color) -> void:
 	var steel := Color(0.72, 0.73, 0.75)
 	var wood := Color(0.55, 0.38, 0.24)
 	var paper := Color(0.9, 0.86, 0.76)
+	# Things made in play are drawn as what they are: a pack of cigarettes, a leaf
+	if item.begins_with("brand:") or item.begins_with("loose:") or item == "cig_house":
+		item = "cig_house"
+	elif item.begins_with("blend:"):
+		item = "blend_leaf"
 	match item:
 		"wood":
 			for i in 2:
@@ -162,31 +167,32 @@ func _picture(item: String, info: Dictionary, c: Color) -> void:
 		"milk":
 			_poly([[0.14, 0.48], [0.86, 0.48], [0.72, 0.8], [0.28, 0.8]], Color(0.75, 0.62, 0.48))
 			_box(0.14, 0.44, 0.72, 0.07, Color(0.97, 0.96, 0.92))
-		"ash_leaf", "ash_leaf_seed", "salt_leaf", "ember_leaf", "cured_leaf":
-			var lc: Color = Color(0.62, 0.5, 0.28) if item.begins_with("ash_leaf") else Items.info(item).color
+		"ash_leaf", "ash_leaf_seed", "salt_leaf", "ember_leaf", "cured_leaf", "rust_leaf", "hollow_leaf", "basalt_leaf", "tar_leaf", "blend_leaf", \
+				"rust_leaf_seed", "hollow_leaf_seed", "basalt_leaf_seed", "tar_leaf_seed", "salt_leaf_seed":
+			var lc: Color = Color(0.62, 0.5, 0.28) if item.begins_with("ash_leaf") else Items.info(item.trim_suffix("_seed")).color
 			_ln([0.5, 0.9], [0.5, 0.35], lc.darkened(0.3), 0.05)
 			for sx in [-1, 1]:
 				_poly([[0.5, 0.75], [0.5 + sx * 0.36, 0.42], [0.5 + sx * 0.08, 0.38]], lc)
 			_poly([[0.5, 0.45], [0.38, 0.18], [0.5, 0.08], [0.62, 0.18]], lc.lightened(0.12))
-			if item == "ash_leaf_seed":
+			if item.ends_with("_seed"):
 				_seeds(Color(0.55, 0.5, 0.36))
 		"papers":
 			_poly([[0.2, 0.3], [0.8, 0.24], [0.84, 0.72], [0.24, 0.78]], Color(0.94, 0.92, 0.86))
 			_poly([[0.26, 0.24], [0.74, 0.18], [0.78, 0.3], [0.2, 0.36]], Color(0.75, 0.3, 0.25))
-		"cigarettes", "cig_salt", "cig_ember", "cig_fine":
+		"cigarettes", "cig_salt", "cig_ember", "cig_fine", "cig_rust", "cig_hollow", "cig_basalt", "cig_tar", "cig_house":
 			# An open pack, three standing up out of it
 			for i in 3:
 				var x := 0.33 + i * 0.13
 				_box(x, 0.12 + i * 0.04, 0.1, 0.36, Color(0.92, 0.9, 0.85))
 				_box(x, 0.12 + i * 0.04, 0.1, 0.08, Color(0.8, 0.55, 0.3))
-			_box(0.24, 0.4, 0.52, 0.48, Items.info(item).get("pack", Color(0.62, 0.16, 0.14)))
+			_box(0.24, 0.4, 0.52, 0.48, info.get("pack", Color(0.62, 0.16, 0.14)))
 		"matches":
 			_box(0.2, 0.42, 0.6, 0.36, Color(0.75, 0.62, 0.35))
 			_box(0.2, 0.5, 0.6, 0.08, Color(0.55, 0.25, 0.15))
 			for i in 4:
 				_ln([0.3 + i * 0.12, 0.42], [0.34 + i * 0.12, 0.16], Color(0.9, 0.82, 0.6), 0.035)
 				_dot(0.34 + i * 0.12, 0.16, 0.035, Color(0.75, 0.2, 0.15))
-		"lighter", "lighter_steel", "lighter_bone":
+		"lighter", "lighter_steel", "lighter_bone", "lighter_black":
 			var lb: Color = Items.info(item).color
 			_box(0.32, 0.36, 0.36, 0.48, lb)
 			_box(0.32, 0.24, 0.36, 0.14, lb.darkened(0.25))

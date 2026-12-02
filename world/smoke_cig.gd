@@ -15,6 +15,11 @@ const MOUTH := Vector3(0.025, -0.1, -0.06)
 const TIP := Vector3(0.06, -0.08, -0.15)
 
 signal went_out   ## burnt down, rained out or pinched out
+signal stubbed(at: Vector3)   ## its end dropped where you stand (burnt down or pinched out)
+
+## The world a cigarette is smoked in, for one with no player of its own (a friend's, as seen here): its
+## smoke leans with the same wind the sails take.
+static var world: Node
 
 var lit := false
 var left := 0.0
@@ -196,12 +201,16 @@ func _smoke(n: int, life: float, size: float, breath: bool) -> GPUParticles3D:
 
 
 ## Lights one: it burns for BURN seconds.
-func light(who: Node3D = null, kind: Dictionary = {}) -> void:
+func light(who: Node3D = null, kind: Dictionary = {}, left_now := -1.0) -> void:
 	player = who
 	if not kind.is_empty():
 		spec = kind
 	lit = true
-	left = BURN * float(spec.get("burn", 1.0))
+	left = BURN * float(spec.get("burn", 1.0)) if left_now < 0.0 else left_now
+	# Thick leaf gives a heavier thread of smoke
+	var thick: bool = "thick" in spec.get("traits", [])
+	_rise.amount = 34 if thick else 18
+	(_rise.draw_pass_1 as QuadMesh).size = Vector2.ONE * (0.034 if thick else 0.022)
 	_draw_t = 2.0
 	visible = true
 	_rise.emitting = true
@@ -211,6 +220,8 @@ func light(who: Node3D = null, kind: Dictionary = {}) -> void:
 func put_out() -> void:
 	if lit:
 		went_out.emit.call_deferred()
+		if player != null and left > 1.0 and is_inside_tree():
+			stubbed.emit(_ground_at())
 	lit = false
 	_rise.emitting = false
 	visible = false
@@ -275,7 +286,10 @@ func _process(delta: float) -> void:
 ## with no roof overhead puts it out.
 func _world_tick(delta: float) -> void:
 	_rate = 1.0
-	var lvl = player.get_parent() if player else null
+	var lvl = player.get_parent() if player else world
+	if not is_instance_valid(lvl):
+		lvl = null
+	var steady: bool = "steady" in spec.get("traits", [])
 	if player != null and float(player.get("cur_speed")) > 5.0:
 		_rate += 0.4
 	if _drawing > 0.0:
@@ -286,9 +300,9 @@ func _world_tick(delta: float) -> void:
 	if weather:
 		var spec: Dictionary = weather.KINDS.get(weather.kind, {})
 		blow = float(spec.get("wind", 0.4)) * float(weather.k) * (1.0 - float(weather.inside))
-		if weather.kind == "rain" and float(weather.k) > 0.5 and not weather.sheltered:
+		if player != null and weather.kind == "rain" and float(weather.k) > 0.5 and not weather.sheltered:
 			_wet += delta
-			if _wet > 4.0:
+			if _wet > (12.0 if steady else 4.0):
 				_wet = 0.0
 				if player == lvl.get("player") and lvl.get("hud"):
 					lvl.hud.notify("The rain puts your cigarette out.")
@@ -296,9 +310,11 @@ func _world_tick(delta: float) -> void:
 				return
 		else:
 			_wet = maxf(0.0, _wet - delta)
-	_rate += blow * 0.6
+	if not steady:
+		_rate += blow * 0.6
+	# The smoke leans with the very wind the sails take: still air, a straight thread; a gale, flat away
 	var ang: float = float(sea.wind_ang) if sea else 0.0
-	_gust = Vector3(cos(ang), 0, sin(ang)) * (0.05 + blow * 0.9)
+	_gust = Vector3(cos(ang), 0, sin(ang)) * (0.05 + blow * 1.6)
 
 
 ## Burnt down: the end is dropped, and glows a moment on the ground before it dies.
@@ -306,7 +322,8 @@ func _drop_butt() -> void:
 	var lvl = player.get_parent() if player else null
 	if lvl == null or not is_inside_tree():
 		return
-	var at: Vector3 = (player as Node3D).global_position - (player as Node3D).global_transform.basis.z * 0.5
+	var at := _ground_at()
+	stubbed.emit(at)
 	var butt := MeshInstance3D.new()
 	var bm := CylinderMesh.new()
 	bm.top_radius = 0.004
@@ -320,10 +337,19 @@ func _drop_butt() -> void:
 	mat.emission_energy_multiplier = 1.2
 	butt.material_override = mat
 	lvl.add_child(butt)
-	var y: float = lvl.terrain.height_at(at.x, at.z) + 0.005 if lvl.get("terrain") else at.y
-	butt.global_position = Vector3(at.x, y, at.z)
+	butt.global_position = at
 	butt.rotation = Vector3(PI * 0.5, randf() * TAU, 0)
 	var tw := butt.create_tween()
 	tw.tween_property(mat, "emission_energy_multiplier", 0.0, 6.0)
 	tw.tween_interval(20.0)
 	tw.tween_callback(butt.queue_free)
+
+
+## Where the end falls: at your feet, a little before you, on the ground.
+func _ground_at() -> Vector3:
+	if player == null:
+		return global_position
+	var lvl = player.get_parent()
+	var at: Vector3 = (player as Node3D).global_position - (player as Node3D).global_transform.basis.z * 0.5
+	var y: float = lvl.terrain.height_at(at.x, at.z) + 0.005 if lvl != null and lvl.get("terrain") else at.y
+	return Vector3(at.x, y, at.z)

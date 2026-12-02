@@ -93,6 +93,10 @@ func _draw() -> void:
 		var box := Rect2(p - Vector2(tw * 0.5 + 12, 17), Vector2(tw + 24, 32))
 		draw_rect(box, Color(0.86, 0.80, 0.66, 0.9) if on else Color(0.1, 0.1, 0.1, 0.8))
 		draw_string(_font, p + Vector2(-tw * 0.5, 6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.1, 0.08, 0.05) if on else Color(0.93, 0.92, 0.88))
-	var hint := "%d cigarettes" % w.inv.count("cigarettes") if w and w.inv else ""
+	var held := 0
+	if w and w.inv:
+		for k in w.cigs_held():
+			held += w.inv.count(k)
+	var hint := ("%d cigarettes" % held) if w and w.inv else ""
 	var hw := _font.get_string_size(hint, HORIZONTAL_ALIGNMENT_CENTER, -1, 15).x
 	draw_string(_font, c + Vector2(-hw * 0.5, 6), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.93, 0.92, 0.88, 0.8))

@@ -67,6 +67,22 @@ const DB := {
 	"cig_salt": {"name": "Salt-leaf Cigarettes", "kind": "smoke", "stack": 20, "value": 3, "color": Color(0.8, 0.82, 0.8), "pack": Color(0.3, 0.42, 0.5), "text": "Slow-burning. One lasts much longer."},
 	"cig_ember": {"name": "Ember-leaf Cigarettes", "kind": "smoke", "stack": 20, "value": 4, "color": Color(0.85, 0.6, 0.45), "pack": Color(0.75, 0.42, 0.1), "text": "Short and strong. Your hands go steadier still."},
 	"cig_fine": {"name": "Cured Cigarettes", "kind": "smoke", "stack": 20, "value": 4, "color": Color(0.82, 0.74, 0.6), "pack": Color(0.2, 0.3, 0.2), "text": "Rolled from cured leaf. The calm stays a while after."},
+	"rust_leaf": {"name": "Rust-leaf", "kind": "material", "stack": 40, "value": 4, "color": Color(0.62, 0.32, 0.18), "text": "Wild leaf of the Rust Dunes, dry as the sand. It catches at the first strike."},
+	"hollow_leaf": {"name": "Hollow-leaf", "kind": "material", "stack": 40, "value": 4, "color": Color(0.42, 0.44, 0.3), "text": "Wild leaf from the roots of the Dead Forest. Shared, its calm goes twice as far."},
+	"basalt_leaf": {"name": "Basalt-leaf", "kind": "material", "stack": 40, "value": 4, "color": Color(0.32, 0.3, 0.3), "text": "Tough black leaf of the Basalt Heights. Wind does not hurry it, and rain is slow to put it out."},
+	"tar_leaf": {"name": "Tar-leaf", "kind": "material", "stack": 40, "value": 4, "color": Color(0.2, 0.18, 0.15), "text": "Sticky leaf of the Tar Marsh. Its smoke is thick: rings hold, and a smoke sign stands twice as long."},
+	"rust_leaf_seed": {"name": "Rust-leaf Seed", "kind": "seed", "stack": 30, "value": 4, "color": Color(0.6, 0.36, 0.22), "grows": "rust_leaf", "yield": [3, 5], "hours": 24.0, "text": "Plant in a planter box. Rust-leaf from far off, grown at home."},
+	"hollow_leaf_seed": {"name": "Hollow-leaf Seed", "kind": "seed", "stack": 30, "value": 4, "color": Color(0.45, 0.46, 0.34), "grows": "hollow_leaf", "yield": [3, 5], "hours": 24.0, "text": "Plant in a planter box. Hollow-leaf from far off, grown at home."},
+	"basalt_leaf_seed": {"name": "Basalt-leaf Seed", "kind": "seed", "stack": 30, "value": 4, "color": Color(0.38, 0.36, 0.35), "grows": "basalt_leaf", "yield": [3, 5], "hours": 24.0, "text": "Plant in a planter box. Basalt-leaf from far off, grown at home."},
+	"tar_leaf_seed": {"name": "Tar-leaf Seed", "kind": "seed", "stack": 30, "value": 4, "color": Color(0.28, 0.25, 0.2), "grows": "tar_leaf", "yield": [3, 5], "hours": 24.0, "text": "Plant in a planter box. Tar-leaf from far off, grown at home."},
+	"salt_leaf_seed": {"name": "Salt-leaf Seed", "kind": "seed", "stack": 30, "value": 3, "color": Color(0.7, 0.68, 0.6), "grows": "salt_leaf", "yield": [3, 5], "hours": 22.0, "text": "Plant in a planter box. Grey shore leaf, grown at home."},
+	"blend_leaf": {"name": "Blend Leaf", "kind": "material", "stack": 40, "value": 5, "color": Color(0.5, 0.36, 0.2), "text": "Two leaves cured together on one rack: your own blend. Rolled at a bench, it makes your house cigarettes."},
+	"cig_rust": {"name": "Rust-leaf Cigarettes", "kind": "smoke", "stack": 20, "value": 4, "color": Color(0.86, 0.66, 0.5), "pack": Color(0.55, 0.22, 0.12), "text": "Dry and quick: a match never fails it."},
+	"cig_hollow": {"name": "Hollow-leaf Cigarettes", "kind": "smoke", "stack": 20, "value": 4, "color": Color(0.78, 0.78, 0.66), "pack": Color(0.3, 0.36, 0.22), "text": "Made for sharing: the calm goes twice as far when given."},
+	"cig_basalt": {"name": "Basalt-leaf Cigarettes", "kind": "smoke", "stack": 20, "value": 4, "color": Color(0.72, 0.72, 0.72), "pack": Color(0.16, 0.16, 0.18), "text": "Holds in any wind, and the rain is slow to put it out."},
+	"cig_tar": {"name": "Tar-leaf Cigarettes", "kind": "smoke", "stack": 20, "value": 4, "color": Color(0.7, 0.64, 0.56), "pack": Color(0.1, 0.09, 0.08), "text": "Thick, heavy smoke. Rings hold their shape; signs stand twice as long."},
+	"cig_house": {"name": "House Blend Cigarettes", "kind": "smoke", "stack": 20, "value": 5, "color": Color(0.86, 0.78, 0.62), "pack": Color(0.42, 0.18, 0.3), "text": "Rolled from your own blend, under your own brand. Both leaves' ways at once."},
+	"lighter_black": {"name": "Black Lighter", "kind": "material", "stack": 1, "value": 30, "color": Color(0.12, 0.12, 0.14), "lighter": true, "light": true, "text": "Left by a cold fire, with no tracks about it. It is warm to the touch. Lights a smoke in any weather."},
 	"matches": {"name": "Matches", "kind": "material", "stack": 60, "value": 1, "light": true, "color": Color(0.85, 0.75, 0.5), "text": "Strike one to light a smoke. Wind and rain blow them out."},
 	"lighter": {"name": "Brass Lighter", "kind": "material", "stack": 1, "value": 20, "color": Color(0.85, 0.66, 0.3), "lighter": true, "light": true, "text": "Lights a smoke in any weather."},
 	"lighter_steel": {"name": "Steel Lighter", "kind": "material", "stack": 1, "value": 20, "color": Color(0.7, 0.72, 0.75), "lighter": true, "light": true, "text": "Lights a smoke in any weather. Plain and sure."},
@@ -218,6 +234,16 @@ const RECIPES := [
 	{"id": "cig_salt", "n": 4, "cost": {"salt_leaf": 2, "papers": 2}, "bench": true},
 	{"id": "cig_ember", "n": 4, "cost": {"ember_leaf": 2, "papers": 2}, "bench": true},
 	{"id": "cig_fine", "n": 4, "cost": {"cured_leaf": 2, "papers": 2}, "bench": true},
+	{"id": "cig_rust", "n": 4, "cost": {"rust_leaf": 2, "papers": 2}, "bench": true},
+	{"id": "cig_hollow", "n": 4, "cost": {"hollow_leaf": 2, "papers": 2}, "bench": true},
+	{"id": "cig_basalt", "n": 4, "cost": {"basalt_leaf": 2, "papers": 2}, "bench": true},
+	{"id": "cig_tar", "n": 4, "cost": {"tar_leaf": 2, "papers": 2}, "bench": true},
+	{"id": "cig_house", "n": 4, "cost": {"blend_leaf": 2, "papers": 2}, "bench": true},
+	{"id": "rust_leaf_seed", "n": 2, "cost": {"rust_leaf": 2}, "bench": false},
+	{"id": "hollow_leaf_seed", "n": 2, "cost": {"hollow_leaf": 2}, "bench": false},
+	{"id": "basalt_leaf_seed", "n": 2, "cost": {"basalt_leaf": 2}, "bench": false},
+	{"id": "tar_leaf_seed", "n": 2, "cost": {"tar_leaf": 2}, "bench": false},
+	{"id": "salt_leaf_seed", "n": 2, "cost": {"salt_leaf": 2}, "bench": false},
 	{"id": "matches", "n": 10, "cost": {"wood": 1, "salt": 1}, "bench": false},
 	{"id": "lighter", "n": 1, "cost": {"scrap": 3, "oil": 1, "fittings_fine": 1}, "bench": true},
 	{"id": "lighter_bone", "n": 1, "cost": {"bone": 3, "oil": 1, "scrap": 1}, "bench": true},
@@ -257,7 +283,7 @@ const PIECES := {
 	"chest": {"name": "Storage Chest", "group": "Camp", "cost": {"wood": 8}, "hp": 250.0, "text": "Sixteen places to keep things."},
 	"coop": {"name": "Coop", "group": "Camp", "cost": {"wood": 8, "cloth": 2, "scrap": 2}, "hp": 160.0, "text": "A home for up to six birds, with a trough and a nest box. Let crated hens loose here."},
 	"featherbed": {"name": "Feather Bedroll", "group": "Camp", "cost": {"feather": 6, "cloth": 3}, "hp": 120.0, "text": "A bedroll stuffed with feathers. Rest here: you wake rested a little longer."},
-	"rack": {"name": "Curing Rack", "group": "Camp", "cost": {"wood": 6, "cloth": 2}, "hp": 120.0, "text": "Hang ash-leaf here a day and it cures. Rain slows it, unless it stands under a roof."},
+	"rack": {"name": "Curing Rack", "group": "Camp", "cost": {"wood": 6, "cloth": 2}, "hp": 120.0, "text": "Hang ash-leaf here a day and it cures, or two kinds of leaf together for a blend of your own. Rain slows it, unless it stands under a roof."},
 	"planter": {"name": "Planter Box", "group": "Camp", "cost": {"wood": 4, "stone": 2, "bone": 2}, "hp": 150.0, "fires": 3, "text": "Plant seeds here. Come back in a day."},
 	"bench": {"name": "Workbench", "group": "Camp", "cost": {"wood": 6, "scrap": 4}, "hp": 300.0, "text": "Make guns, parts, ammunition and tools."},
 	"lamp": {"name": "Oil Lamp", "group": "Camp", "cost": {"scrap": 2, "oil": 1}, "hp": 150.0, "text": "A tall light."},
@@ -353,7 +379,32 @@ const STOCK := {
 const AMMO := {"shotgun": "shells", "autoshotgun": "shells", "smg": "rounds", "pistol": "rounds", "pistol9": "rounds", "revolver": "rounds", "machine_gun": "rifle", "lmg": "rifle", "sniper": "rifle", "minigun": "rifle", "rocket": "rockets", "flamer": "fuel", "carbine": "rifle", "hand_cannon": "shells"}
 
 
+## Things made in play rather than listed here: your own brand of cigarettes, another's brand a trader
+## carries ("brand:<key>"), a loose hand-rolled one ("loose:<kind>"), a blend hung on a rack
+## ("blend:<leaf>+<leaf>"). The world fills this in (see WSmokeWays).
+static var dyn := {}
+
+
 static func info(id: String) -> Dictionary:
+	if dyn.has(id):
+		return dyn[id]
+	if id.begins_with("loose:") and DB.has(id.substr(6)):
+		var base: Dictionary = DB[id.substr(6)].duplicate()
+		base.name = "Loose " + str(base.name)
+		base.value = maxi(1, int(base.value) - 1)
+		base.text = "Rolled by hand, and loosely: it burns faster than it should."
+		dyn[id] = base
+		return base
+	if id.begins_with("blend:"):
+		var two := id.substr(6).split("+")
+		if two.size() == 2 and DB.has(two[0]) and DB.has(two[1]):
+			var b := {"name": "%s and %s" % [DB[two[0]].name, DB[two[1]].name], "kind": "material", "stack": 40, "value": 5, "color": Color(0.5, 0.36, 0.2), "cures": "blend_leaf", "hours": 24.0, "text": "Two leaves curing together."}
+			dyn[id] = b
+			return b
+	if id.begins_with("brand:"):
+		var b2 := DB.cig_house.duplicate()
+		b2.name = "Branded Cigarettes"
+		return b2
 	if WArms.WEAR.has(id):
 		var wr: Dictionary = WArms.WEAR[id]
 		return {"name": wr.name, "kind": "wear", "stack": 1, "value": 6 * wr.cost.values().reduce(func(a, b): return a + b, 0) / 3, "color": Color(0.55, 0.5, 0.45), "text": wr.text}
