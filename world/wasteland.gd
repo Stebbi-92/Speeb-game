@@ -160,6 +160,7 @@ func build() -> void:
 		if sd == 0:
 			sd = randi_range(10000, 99999999)
 		# Worlds made before 0.9 keep their land as it was; new ones begin on the Ash Plains
+		_built_at = _pieces_at(_pending)
 		await _make_world(sd, int(_pending.get("gen", 1)) if not _pending.is_empty() else GEN, true)
 	else:
 		spawn_pos = Vector3(0, 400, 0)
@@ -253,6 +254,14 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	for l in lairs:
 		_build_lair(l)
 	_build_shrine_bowls()
+	_plan_waysides()
+	var w0 := get_child_count()
+	for wd in waysides:
+		var one := get_child_count()
+		_build_wayside(wd)
+		_batch_since(one)   # each on its own, so each fades on its own
+	for i in range(w0, get_child_count()):
+		_fade_far(get_child(i), 450.0)
 	await _step("Stores are hidden", 0.67)
 	_scatter_nodes()
 	await _step("Stores are hidden", 0.82)
@@ -607,6 +616,137 @@ func _plan_ruins() -> void:
 				continue
 		ruins.append({"id": "r%d" % ruins.size(), "name": nm, "kind": kinds[fr.randi() % kinds.size()], "pos": Vector3(p.x, 0, p.y), "guard_day": 0})
 		far += 1
+
+
+# ------------------------------------------------------------------ waysides
+
+## Small finds that fill the empty stretches of the waste, so there is always something to walk to
+## (the gameplay bible's rule 4: something every 200 to 300 m): a pilgrim's cairn, an overturned
+## handcart, one who fell on the road, a dug cache. Each has a tall marker to be seen from a way off and
+## one thing to search. Laid wherever the land is more than WAYSIDE_GAP from anything else, with their
+## own dice, after everything older, so older worlds keep all they had.
+const WAYSIDE_GAP := 150.0
+const WAYSIDE_KINDS := {
+	"cairn": {"name": "Pilgrim's cairn", "loot": "shrine"},
+	"cart": {"name": "Overturned handcart", "loot": "caravan"},
+	"fallen": {"name": "One who fell on the road", "loot": "corpse"},
+	"cache": {"name": "Dug cache", "loot": "camp"},
+}
+var waysides: Array = []   ## {id, kind, pos}
+var _built_at: Array = []  ## where the fellowship had built when the world was raised: no wayside there
+
+
+## Where a saved world's pieces stand (flat), to keep waysides out of anyone's camp.
+static func _pieces_at(d: Dictionary) -> Array:
+	var out: Array = []
+	var pcs = d.get("pieces", {})
+	if pcs is Dictionary:
+		for pid in pcs:
+			var p = pcs[pid]
+			if p is Array and p.size() > 1 and p[1] is Vector3:
+				out.append(Vector2(p[1].x, p[1].z))
+	return out
+
+
+func _plan_waysides() -> void:
+	waysides.clear()
+	var r := RandomNumberGenerator.new()
+	r.seed = world_seed + 7717
+	var cell := WAYSIDE_GAP
+	var grid := {}   # a bucket for every cell, so the nearest-thing test only looks next door
+	var put := func(q: Vector2) -> void:
+		var k := Vector2i(floori(q.x / cell), floori(q.y / cell))
+		if not grid.has(k):
+			grid[k] = []
+		grid[k].append(q)
+	for k in WPlaces.SETTLEMENTS:
+		put.call(WPlaces.spos(k))
+	for bp in WPlaces.beacon_points():
+		put.call(bp)
+	for ru in ruins:
+		put.call(Vector2(ru.pos.x, ru.pos.z))
+	for l in lairs:
+		put.call(Vector2(l.pos.x, l.pos.z))
+	for sb in shrine_bowls:
+		put.call(Vector2(sb.pos.x, sb.pos.z))
+	var pts: Array = []
+	var x := -1950.0
+	while x <= 1950.0:
+		var z := -1950.0
+		while z <= 1950.0:
+			pts.append(Vector2(x + r.randf_range(-20, 20), z + r.randf_range(-20, 20)))
+			z += 60.0
+		x += 60.0
+	# The far lands past the rim, the same way
+	for il in terrain.isles:
+		var c: Vector2 = il.c
+		var rad: float = float(il.r) * 0.85
+		var gx := c.x - rad
+		while gx <= c.x + rad:
+			var gz := c.y - rad
+			while gz <= c.y + rad:
+				var q := Vector2(gx + r.randf_range(-20, 20), gz + r.randf_range(-20, 20))
+				if q.distance_to(c) < rad and maxf(absf(q.x), absf(q.y)) > 1950.0:
+					pts.append(q)
+				gz += 60.0
+			gx += 60.0
+	for i in range(pts.size() - 1, 0, -1):   # walked in a shuffled order, so they don't line up
+		var j := r.randi_range(0, i)
+		var t = pts[i]
+		pts[i] = pts[j]
+		pts[j] = t
+	for q in pts:
+		var k := Vector2i(floori(q.x / cell), floori(q.y / cell))
+		var near := false
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				for o in grid.get(k + Vector2i(dx, dz), []):
+					if (o as Vector2).distance_to(q) < WAYSIDE_GAP:
+						near = true
+		if near:
+			continue
+		var y: float = terrain.height_at(q.x, q.y)
+		if y < WIsles.SEA_Y + 1.5 or terrain.is_water(q.x, q.y, 3.0) or terrain.normal_at(q.x, q.y).y < 0.86:
+			continue
+		if not _clear_of_places(q, 110.0, 60.0) or _built_at.any(func(b): return (b as Vector2).distance_to(q) < 40.0):
+			continue
+		var kinds := WAYSIDE_KINDS.keys()
+		waysides.append({"id": "w_%d_%d" % [roundi(q.x), roundi(q.y)], "kind": kinds[r.randi() % kinds.size()], "pos": Vector3(q.x, y, q.y)})
+		put.call(q)
+
+
+func _build_wayside(wd: Dictionary) -> void:
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash(wd.id) + world_seed
+	var n := Node3D.new()
+	n.position = wd.pos
+	n.rotation.y = rr.randf() * TAU
+	add_child(n)
+	# A tall pole with a rag on it: seen from a way off, the marker every wayside has
+	var pole := _add(n, box(Vector3.ZERO, Vector3(0.1, 3.4, 0.1), _m.darkwood, false), Vector3(-1.6, 1.6, 0.4))
+	pole.rotation.z = 0.12
+	_add(n, box(Vector3.ZERO, Vector3(0.04, 0.6, 0.9), _m.cloth, false), Vector3(-1.4, 2.9, 0.85))
+	match str(wd.kind):
+		"cairn":
+			for i in 5:
+				var st := _add(n, sphere(Vector3.ZERO, 0.5 - i * 0.08, _m.stone, i == 0, 0.6), Vector3(rr.randf_range(-0.08, 0.08), 0.25 + i * 0.38, rr.randf_range(-0.08, 0.08)))
+				st.rotation.y = rr.randf() * TAU
+		"cart":
+			var bed := _add(n, box(Vector3.ZERO, Vector3(1.2, 0.1, 1.8), _m.wood, true), Vector3(0.4, 0.5, -0.6))
+			bed.rotation.z = 1.2
+			var wheel := _add(n, cyl(Vector3.ZERO, 0.55, 0.1, _m.darkwood, false, -1.0, 10), Vector3(1.0, 0.55, 0.6))
+			wheel.rotation.z = PI / 2   # one wheel still up on its axle
+			_add(n, cyl(Vector3.ZERO, 0.55, 0.1, _m.darkwood, false, -1.0, 10), Vector3(1.7, 0.06, -1.4))
+			_add(n, box(Vector3.ZERO, Vector3(0.08, 0.08, 1.8), _m.darkwood, false), Vector3(-0.4, 0.06, 1.3)).rotation.y = 0.4
+		"fallen":
+			_bones(n, Vector3(0.6, 0.0, -0.4), rr)
+			_add(n, box(Vector3.ZERO, Vector3(0.7, 0.08, 1.1), _m.cloth, false), Vector3(0.3, 0.05, 0.2)).rotation.y = 0.6
+		"cache":
+			_add(n, sphere(Vector3.ZERO, 1.0, _m.soil, false, 0.35), Vector3(0.9, 0.05, 0.0))
+			_add(n, box(Vector3.ZERO, Vector3(0.08, 1.2, 0.2), _m.rust, false), Vector3(1.6, 0.5, 0.6)).rotation.z = 0.4
+	var cp := n.to_global(Vector3(0.0, 0.0, 1.4))
+	cp.y = terrain.height_at(cp.x, cp.z)
+	_crate(str(wd.id), cp, str(WAYSIDE_KINDS[wd.kind].loot), rr.randf() * TAU)
 
 
 # ------------------------------------------------------------------ the Lighthouse chain (see WLights)
@@ -8689,6 +8829,7 @@ func _w_snap_part(i: int, n: int, raw: int, part: PackedByteArray) -> void:
 
 func _w_snapshot(d: Dictionary) -> void:
 	if terrain == null:
+		_built_at = _pieces_at(d)
 		# Raised a step at a time, as the host's was, so the window never hangs and the bar moves on
 		_prog_from = 0.25
 		await _make_world(int(d.get("seed", 1771)), int(d.get("gen", 1)), not Net.dedicated)
@@ -20388,4 +20529,121 @@ func debug_coopshot() -> void:
 	await get_tree().create_timer(6.0).timeout
 	var out := OS.get_environment("SHOT_DIR")
 	get_viewport().get_texture().get_image().save_png(out + "/coop.png")
+	get_tree().quit()
+
+
+## How far one is ever from something worth walking to (the gameplay bible's rule 4: something every
+## 200 to 300 m): land is sampled every 50 m, and each sample's nearest town, beacon, ruin, lair, shrine
+## bowl or isle trace is measured. Prints, per land, the share of land more than 150 m from anything
+## (a gap wider than 300 m), the widest gap, and the worst spots.
+func debug_density() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var spots: Array = []
+	for k in WPlaces.SETTLEMENTS:
+		spots.append(WPlaces.spos(k))
+	spots.append_array(WPlaces.beacon_points())
+	for ru in ruins:
+		spots.append(Vector2(ru.pos.x, ru.pos.z))
+	for l in lairs:
+		spots.append(Vector2(l.pos.x, l.pos.z))
+	for sb in shrine_bowls:
+		spots.append(Vector2(sb.pos.x, sb.pos.z))
+	for wd in waysides:
+		spots.append(Vector2(wd.pos.x, wd.pos.z))
+	if life:
+		for t in life.traces:
+			spots.append(Vector2(t[1].x, t[1].z))
+	var per := {}   # land -> [samples, far, worst, worst spot]
+	var bad: Array = []
+	var pts: Array = []
+	var x := -2000.0
+	while x <= 2000.0:
+		var z := -2000.0
+		while z <= 2000.0:
+			pts.append(Vector2(x, z))
+			z += 50.0
+		x += 50.0
+	for il in terrain.isles:
+		var c: Vector2 = il.c
+		var rr: float = il.r
+		var gx := c.x - rr
+		while gx <= c.x + rr:
+			var gz := c.y - rr
+			while gz <= c.y + rr:
+				var q := Vector2(gx, gz)
+				if q.distance_to(c) < rr and maxf(absf(q.x), absf(q.y)) > 2000.0:
+					pts.append(q)
+				gz += 50.0
+			gx += 50.0
+	for q in pts:
+		if terrain.height_at(q.x, q.y) < WIsles.SEA_Y + 1.0:
+			continue
+		var land := land_at(Vector3(q.x, 0, q.y))
+		var near := INF
+		for s in spots:
+			near = minf(near, q.distance_to(s))
+		if not per.has(land):
+			per[land] = [0, 0, 0.0, Vector2.ZERO]
+		per[land][0] += 1
+		if near > 150.0:
+			per[land][1] += 1
+			bad.append([near, q, land])
+		if near > per[land][2]:
+			per[land][2] = near
+			per[land][3] = q
+	for land in per:
+		var p: Array = per[land]
+		print("DENSITY land=%s samples=%d far=%d%% widest=%dm at=%s" % [land, p[0], int(100.0 * p[1] / maxf(p[0], 1)), int(p[2]) * 2, p[3]])
+	bad.sort_custom(func(a, b): return a[0] > b[0])
+	var all := 0
+	var far := 0
+	for land in per:
+		all += per[land][0]
+		far += per[land][1]
+	print("DENSITY all samples=%d far=%d%% spots=%d" % [all, int(100.0 * far / maxf(all, 1)), spots.size()])
+	var rings := {"in": [0, 0], "mid": [0, 0], "out": [0, 0], "edge": [0, 0]}
+	for q in pts:
+		if terrain.height_at(q.x, q.y) < WIsles.SEA_Y + 1.0 or maxf(absf(q.x), absf(q.y)) > 2000.0:
+			continue
+		var m := maxf(absf(q.x), absf(q.y))
+		var rk := "in" if m < 880.0 else ("mid" if m < 1010.0 else ("out" if m < 1860.0 else "edge"))
+		var near := INF
+		for s in spots:
+			near = minf(near, q.distance_to(s))
+		rings[rk][0] += 1
+		if near > 150.0:
+			rings[rk][1] += 1
+	var far_n := ruins.filter(func(o): return not o.has("isle") and not o.has("far") and maxf(absf(o.pos.x), absf(o.pos.z)) > 1010.0).size()
+	print("DENSITY rings %s far_ruins=%d waysides=%d" % [rings, far_n, waysides.size()])
+	get_tree().quit()
+
+
+## Pictures of one wayside of each kind (SHOT_DIR), to look over by eye.
+func debug_waysideshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.kind = "clear"
+	clock = 11.0
+	hud.visible = false
+	if player.weapon:
+		player.weapon.visible = false
+	var out := OS.get_environment("SHOT_DIR")
+	for kind in WAYSIDE_KINDS:
+		var wd: Dictionary = {}
+		for x in waysides:
+			if x.kind == kind and maxf(absf(x.pos.x), absf(x.pos.z)) < 1500.0:
+				wd = x
+				break
+		if wd.is_empty():
+			continue
+		var at: Vector3 = wd.pos + Vector3(5, 0, 4)
+		at.y = terrain.height_at(at.x, at.z) + 0.5
+		var to: Vector3 = wd.pos - at
+		player.place(at, atan2(-to.x, -to.z))
+		player.yaw = atan2(-to.x, -to.z)
+		player.pitch = -0.15
+		await get_tree().create_timer(4.0).timeout
+		get_viewport().get_texture().get_image().save_png(out + "/wayside_%s.png" % kind)
 	get_tree().quit()

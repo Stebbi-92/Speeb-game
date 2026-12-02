@@ -81,6 +81,10 @@ Two small bars at the bottom left. Eat to keep **Food** up and rest to keep **Re
 
 The lands grow harder the further you go: Ash first, then the Dunes and Forest, then the Salt and Marsh, and the Basalt last. Foes there have more health and hit harder. Each land has its own hazard, and a ward made at a workbench against it: a Dust Veil for the dunes' heat, a Spore Mask for the forest, Salt Goggles for the glare, Tar Boots for the marsh, an Ember Cloak for the basalt. Each also yields its own material (red iron, heartwood, salt crystal, tar, obsidian), which the better gun parts need.
 
+## Waysides
+
+Between the towns, ruins and beacons, the empty stretches hold small finds: a pilgrim's cairn, an overturned handcart, one who fell on the road, a dug cache. Each has a tall pole with a rag on it, seen from a way off, and one thing to search. Wherever you stand in the waste, something is rarely more than 150 m away.
+
 ## Towns and inns
 
 Each town has houses, roads and an inn. At the inn you can buy a meal, rent a bed for the night, or listen for rumours that mark a ruin on your map.
