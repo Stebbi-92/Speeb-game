@@ -297,8 +297,9 @@ func _world_tick(delta: float) -> void:
 		else:
 			_wet = maxf(0.0, _wet - delta)
 	_rate += blow * 0.6
-	var ang: float = float(sea.wind_ang) if sea else 0.0
-	_gust = Vector3(cos(ang), 0, sin(ang)) * (0.05 + blow * 0.9)
+	# The same wind the sails feel, so its lean and speed can be read (still under a roof)
+	var shut: float = float(weather.inside) if weather else 0.0
+	_gust = WFire.gust * (1.0 - shut)
 
 
 ## Burnt down: the end is dropped, and glows a moment on the ground before it dies.

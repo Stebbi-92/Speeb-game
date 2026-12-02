@@ -20434,6 +20434,61 @@ func debug_pouch() -> void:
 ## Chickens: a coop, birds let loose, fed birds laying and hungry ones not, eggs taken, a hen sitting and
 ## the chick hatching and growing, a bird crated and one butchered, the flock kept in the save, a light
 ## guarding the coop from raids, a wild ash-fowl caught low with grain, a feather bed's softer sleep.
+func debug_wind() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.set_kind("clear", 600.0, 0.7)
+	weather.k = 0.0
+	clock = 12.0
+	# A fair day's wind differs from day to day, the same on every call
+	var ks := {}
+	for d in range(1, 40):
+		day = d
+		ks[snappedf(weather.still_k(), 0.01)] = true
+	var varies := ks.size() >= 3
+	var still_d := -1
+	var brisk_d := -1
+	for d in range(1, 80):
+		day = d
+		if weather._day_wind(d) <= 0.2 and weather._day_wind(d + 1) <= 0.2 and still_d < 0:
+			still_d = d
+		if weather._day_wind(d) >= 1.3 and weather._day_wind(d + 1) >= 1.3 and brisk_d < 0:
+			brisk_d = d
+	day = still_d
+	await get_tree().create_timer(0.3).timeout
+	var still: float = WFire.gust.length()
+	var still_sail: float = sea.wind
+	day = brisk_d
+	await get_tree().create_timer(0.3).timeout
+	var brisk: float = WFire.gust.length()
+	var dir_ok := Vector2(WFire.gust.x, WFire.gust.z).normalized().dot(Vector2(cos(0.7), sin(0.7))) > 0.99
+	weather.set_kind("gale", 600.0, -2.0)
+	weather.k = 1.0
+	await get_tree().create_timer(0.3).timeout
+	var gale: float = WFire.gust.length()
+	var turned := Vector2(WFire.gust.x, WFire.gust.z).normalized().dot(Vector2(cos(-2.0), sin(-2.0))) > 0.99
+	# A camp fire's smoke and one's own cigarette lean the same way
+	var f := WFire.make(1.0, true, true)
+	add_child(f)
+	f.global_position = player.global_position + Vector3(4, 0, 0)
+	await get_tree().create_timer(0.5).timeout
+	var fsm: CPUParticles3D = f._puffs.back()
+	var fire_leans: bool = Vector2(fsm.gravity.x, fsm.gravity.z).normalized().dot(Vector2(cos(-2.0), sin(-2.0))) > 0.99
+	inv.add("cigarettes", 1)
+	inv.add("matches", 2)
+	_light_cig("cigarettes")
+	await get_tree().create_timer(2.5).timeout
+	var cig_leans: bool = smoking != null and smoking._gust.distance_to(WFire.gust * (1.0 - float(weather.inside))) < 0.01 and smoking._gust.length() > 0.5
+	var friend := WSmoke.new()
+	add_child(friend)
+	friend.light(null)
+	await get_tree().create_timer(2.5).timeout
+	var friend_leans: bool = friend._gust.distance_to(WFire.gust) < 0.01
+	print("WIND varies=%s still=%s brisk=%s gale=%s dir=%s turned=%s fire=%s cig=%s friend=%s  (%.2f %.2f %.2f sail %.2f)" % [varies, still < 0.08, brisk > 0.25, gale > 0.8, dir_ok, turned, fire_leans, cig_leans, friend_leans, still, brisk, gale, still_sail])
+	get_tree().quit()
+
+
 func debug_chickens() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
