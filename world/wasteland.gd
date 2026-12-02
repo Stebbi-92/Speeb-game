@@ -10673,7 +10673,7 @@ func debug_soakbot() -> void:
 	var tick := 0.0
 	var last_print := 0
 	while (Time.get_ticks_msec() - t0) / 60000.0 < mins and Net.online:
-		var act: String = ["walk", "walk", "walk", "run", "jump", "dash", "soft", "fire", "fire", "reload", "swap", "melee", "gather", "crate", "pack", "heal"][randi() % 16]
+		var act: String = ["walk", "walk", "walk", "run", "jump", "dash", "soft", "fire", "fire", "reload", "swap", "melee", "gather", "crate", "pack", "heal", "smoke", "coop"][randi() % 18]
 		acts[act] = int(acts.get(act, 0)) + 1
 		var to := home - player.global_position
 		to.y = 0.0
@@ -10731,6 +10731,42 @@ func debug_soakbot() -> void:
 				ui.open_inventory("pack")
 				await get_tree().create_timer(0.8).timeout
 				ui.close_all()
+			"smoke":
+				if inv.count("cigarettes") < 2:
+					inv.add("cigarettes", 6)
+				if inv.count("matches") < 2:
+					inv.add("matches", 10)
+				var opts := smoke_options()
+				smoke_do(str(opts[randi() % opts.size()][0]))
+				await get_tree().create_timer(1.0).timeout
+			"coop":
+				var cp := -1
+				for pid in pieces:
+					if pieces[pid].kind == "coop" and (pieces[pid].pos as Vector3).distance_to(home) < 60.0:
+						cp = pid
+				if cp < 0:
+					var at := home + Vector3(randf_range(-12, 12), 0, randf_range(-12, 12))
+					at.y = terrain.height_at(at.x, at.z)
+					shared("_rq_build", [Net.me(), "coop", at, randf() * TAU, 1.0, {}])
+				else:
+					var f: Dictionary = pieces[cp].get("flock", {})
+					match randi() % 5:
+						0:
+							inv.add("crate_hen", 1)
+							inv.take("crate_hen", 1)
+							shared("_rq_coop", [Net.me(), cp, "loose", "crate_hen"])
+						1:
+							inv.add("grain", 4)
+							inv.take("grain", 4)
+							shared("_rq_coop", [Net.me(), cp, "feed", [4, 0]])
+						2:
+							shared("_rq_coop", [Net.me(), cp, "eggs", 0])
+						3:
+							shared("_rq_coop", [Net.me(), cp, "sit", 0])
+						4:
+							if not f.is_empty() and f.get("birds", []).size() > 3:
+								shared("_rq_coop", [Net.me(), cp, "butcher", int(f.birds[0].id)])
+				await get_tree().create_timer(1.0).timeout
 		var secs := (Time.get_ticks_msec() - t0) / 1000
 		if secs - last_print >= 30:
 			last_print = secs
