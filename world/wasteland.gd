@@ -38,6 +38,7 @@ var settlers: WSettlers  ## wanderers who have settled at a base
 var kraken: WKraken      ## the whirlpool out past the Sunk Fen
 var lights: WLights      ## the Lighthouse chain over the far sea, its lanes, and the Kelp Forest
 var events: WEvents      ## roaming events: short goals between the long ones
+var smokeways: WSmokeWays   ## what smoke does beyond steadying the hands: leaves, brands, signs, stubs, rings
 var spirits: WSpirits    ## spirit-cat relics, and the one running with you
 var trades: WTrades      ## the pilgrim's trade: smith, cook, alchemist or tinker
 var endings: WEndings    ## Mother Ruth, and the leaves of Brelm's journal
@@ -137,6 +138,9 @@ func build() -> void:
 	kraken = WKraken.new(self)
 	events = WEvents.new().setup(self)
 	add_child(events)
+	smokeways = WSmokeWays.new().setup(self)
+	add_child(smokeways)
+	WSmoke.world = self
 	spirits = WSpirits.new(self)
 	trades = WTrades.new(self)
 	endings = WEndings.new(self)
@@ -2175,6 +2179,7 @@ func _w_vigil_end(i: int, ok: bool, who = null) -> void:
 		var most0 := most_lit()
 		if not i in lit:
 			lit.append(i)
+			smokeways.on_beacon(i)
 			if is_instance_valid(player) and player.relics:
 				player.relics.add_faith(FAITH_BEACON)
 		flags["clean_%d" % i] = true   # its key went in: it stays clean, even if the fire goes out
@@ -3398,8 +3403,12 @@ const CIGS := {
 	"cig_salt": {"burn": 1.6, "power": 1.0, "linger": 8.0, "leaf": "salt_leaf", "short": "a salt-leaf"},
 	"cig_ember": {"burn": 0.6, "power": 1.8, "linger": 8.0, "leaf": "ember_leaf", "short": "an ember-leaf"},
 	"cig_fine": {"burn": 1.1, "power": 1.2, "linger": 30.0, "leaf": "cured_leaf", "short": "a cured one"},
+	"cig_rust": {"burn": 1.0, "power": 1.0, "linger": 8.0, "leaf": "rust_leaf", "short": "a rust-leaf", "traits": ["dry"]},
+	"cig_hollow": {"burn": 1.0, "power": 1.0, "linger": 8.0, "leaf": "hollow_leaf", "short": "a hollow-leaf", "traits": ["kind"]},
+	"cig_basalt": {"burn": 1.2, "power": 1.0, "linger": 8.0, "leaf": "basalt_leaf", "short": "a basalt-leaf", "traits": ["steady"]},
+	"cig_tar": {"burn": 1.2, "power": 1.0, "linger": 8.0, "leaf": "tar_leaf", "short": "a tar-leaf", "traits": ["thick"]},
 }
-const LIGHTERS := ["lighter", "lighter_steel", "lighter_bone"]
+const LIGHTERS := ["lighter", "lighter_steel", "lighter_bone", "lighter_black"]
 const SHARE_CALM := 90.0   ## seconds of steady nerves a shared smoke gives both
 const LEAN_CALM := 30.0    ## and leaning in for a light
 var smoking: WSmoke
@@ -3415,7 +3424,14 @@ var smoke_stats := {}          ## your own: how many lit, shared, given away, th
 
 ## The kinds of cigarette in the pack, in a fixed order.
 func cigs_held() -> Array:
-	return CIGS.keys().filter(func(k): return inv.count(k) > 0)
+	var out: Array = CIGS.keys().filter(func(k): return inv.count(k) > 0)
+	# Your own brand, others' brands bought from a trader, and loose hand-rolled ones
+	var more: Array = []
+	for sl in inv.slots:
+		if sl != null and not CIGS.has(str(sl.id)) and not str(sl.id) in more and Items.info(str(sl.id)).get("kind", "") == "smoke":
+			more.append(str(sl.id))
+	more.sort()
+	return out + more
 
 
 ## The kind a tap lights: the last one lit, if any are left, else the first held.
@@ -3446,8 +3462,11 @@ func smoke(id: String) -> bool:
 	# The man in the coat, talking and not yet drawn: hold one out and he takes it and goes his way
 	var coat = _coat_listening(22.0)
 	if coat != null and inv.take(id, 1) >= 1:
-		shared("_rq_coat_smoke", [Net.me(), int(coat.net_id)])
+		shared("_rq_coat_smoke", [Net.me(), int(coat.net_id), smokeways.coat_given()])
 		hud.notify("You hold out a cigarette.")
+		return true
+	if smokeways.ring_ready():
+		smokeways.blow_ring()
 		return true
 	if smoking_lit():
 		# One already lit: offer one to a friend at your side, and both of you steady for a while
@@ -3496,13 +3515,15 @@ func _wind_here() -> float:
 
 ## Strikes a light: false (and says why) when there is nothing to light it with or the match blows out.
 ## Returns the source used, or "".
-func _strike() -> String:
+func _strike(id := "") -> String:
 	var src := light_source()
 	if src == "":
 		hud.notify("Nothing to light it with. A match, a lighter, or a fire.")
 		return ""
 	if src == "match":
 		inv.take("matches", 1)
+		if id != "" and smokeways.has_trait(smokeways.spec_of(id), "dry"):
+			return src   # a dry leaf catches at the first strike
 		var fail := _wind_here() * 0.4 + (0.3 if _in_rain() else 0.0) + (0.15 if _in_rain() and inv.count("cig_case") == 0 else 0.0)
 		if randf() < minf(fail, 0.7):
 			sfx("whoosh", -30, null, 3.0)
@@ -3515,13 +3536,16 @@ func _strike() -> String:
 func _light_kind(id: String) -> bool:
 	if inv.count(id) < 1:
 		return false
-	var src := _strike()
+	var src := _strike(id)
 	if src == "":
 		return false
 	inv.take(id, 1)
 	_light_cig(id)
 	cig_last = id
 	smoke_log("lit", id)
+	var wind := _wind_here()
+	if wind >= 0.45 and sea and src != "friend":
+		hud.notify("The smoke streams away %s." % _toward_word(sea.wind_ang))
 	var damp := _in_rain() and inv.count("cig_case") == 0
 	match src:
 		"fire":
@@ -3543,8 +3567,9 @@ func _share(f, id: String) -> bool:
 			return false
 	if inv.take(id, 1) < 1:
 		return false
-	player.calm_for(SHARE_CALM)
-	shared("_w_smoke_shared", [Net.me(), int(f.peer_id), id])
+	var sp: Dictionary = smokeways.spec_of(id)
+	player.calm_for(SHARE_CALM * (2.0 if smokeways.has_trait(sp, "kind") else 1.0))
+	shared("_w_smoke_shared", [Net.me(), int(f.peer_id), id, sp])
 	smoke_log("shared", id)
 	hud.notify("You give %s a smoke." % Net.name_of(int(f.peer_id)))
 	return true
@@ -3560,11 +3585,14 @@ func smoke_options() -> Array:
 		out.append(["signal", "Send up a smoke signal"])
 		if not player.get("on_break") and not _foe_near(30.0):
 			out.append(["break", "Take a smoke break"])
+		out.append(["ring", "Blow a ring"])
+		if smokeways.ring_round().size() >= 2:
+			out.append(["pass", "Pass it round"])
 	elif held.size() == 1:
 		out.append(["light:" + str(held[0]), "Light one"])
 	else:
 		for k in held:
-			out.append(["light:" + str(k), "Light %s" % CIGS[k].short])
+			out.append(["light:" + str(k), "Light %s" % smokeways.spec_of(k).get("short", Items.iname(k))])
 	var lf = _lit_friend_beside(3.5)
 	if not lit_now and lf != null and not held.is_empty():
 		out.append(["lean", "Lean in to %s for a light" % Net.name_of(int(lf.peer_id))])
@@ -3580,6 +3608,8 @@ func smoke_options() -> Array:
 		for k in CIGS:
 			if inv.count(CIGS[k].leaf) >= 1:
 				out.append(["roll:" + k, "Roll %s by hand" % CIGS[k].short])
+		if inv.count("blend_leaf") >= 1:
+			out.append(["roll:cig_house", "Roll a %s by hand" % smokeways.brand_name()])
 	if out.is_empty():
 		out.append(["none", "No cigarettes"])
 	return out
@@ -3592,15 +3622,21 @@ func smoke_do(what: String) -> void:
 		return
 	if what.begins_with("roll:"):
 		var k := what.substr(5)
-		var leaf: String = CIGS[k].leaf
-		if inv.count(leaf) >= 1 and inv.count("papers") >= 1:
+		var leaf: String = "blend_leaf" if k == "cig_house" else str(CIGS.get(k, {}).get("leaf", ""))
+		if leaf != "" and inv.count(leaf) >= 1 and inv.count("papers") >= 1:
 			inv.take(leaf, 1)
 			inv.take("papers", 1)
-			inv.add(k, 1)
-			sfx("carve", -24, null, 1.6)
-			hud.notify("You roll one, thin and a little crooked. A bench makes four from two.")
+			if Net.dedicated or hud == null:
+				rolled(k, 3)
+			else:
+				player.input_locked = true
+				hud.root.add_child(WRollAct.new().setup(self, k))
 		return
 	match what:
+		"ring":
+			smokeways.ready_ring()
+		"pass":
+			smokeways.pass_on(smokeways.ring_round())
 		"signal":
 			if smoking_lit():
 				smoking.put_out()
@@ -3610,6 +3646,7 @@ func smoke_do(what: String) -> void:
 				hud.notify("You spend the rest of it on a tall column of smoke. Friends will see it a while.")
 		"out":
 			if smoking_lit():
+				smokeways.holding.clear()
 				smoking.put_out()
 				player.set("on_break", false)
 				hud.notify("You pinch it out.")
@@ -3635,7 +3672,7 @@ func smoke_do(what: String) -> void:
 			var coat = _coat_listening(22.0)
 			var id := cig_pick()
 			if coat != null and id != "" and inv.take(id, 1) >= 1:
-				shared("_rq_coat_smoke", [Net.me(), int(coat.net_id)])
+				shared("_rq_coat_smoke", [Net.me(), int(coat.net_id), smokeways.coat_given()])
 				hud.notify("You hold out a cigarette.")
 		"folk":
 			var folk = _folk_beside(4.0)
@@ -3676,7 +3713,7 @@ func _coat_listening(reach: float):
 
 
 ## (host) Someone held a cigarette out to the man in the coat: he takes it and leaves them be.
-func _rq_coat_smoke(by: int, id: int) -> void:
+func _rq_coat_smoke(by: int, id: int, count := 0) -> void:
 	if not Net.authority():
 		return
 	var e = foes.get(id)
@@ -3684,19 +3721,49 @@ func _rq_coat_smoke(by: int, id: int) -> void:
 		return
 	e._talk = 4
 	e._going_t = 4.0
+	if WSmokeWays.COAT_WORDS.has(count):
+		e._stranger_says(WSmokeWays.COAT_WORDS[count])   # he keeps count, and at some counts says more
+		return
 	e._stranger_says(["Kind. I'll smoke it on my way. Sleep easy, walker.", "A fair answer. Another night, then.", "Hm. You learn the waste's manners. Go well."][randi() % 3])
 
 
 func _light_cig(id := "cigarettes") -> void:
+	_light_spec(smokeways.spec_of(id))
+
+
+## Lights one of this make (a kind's spec), with this long left to burn (-1: a whole one).
+func _light_spec(spec: Dictionary, left := -1.0) -> void:
 	if smoking == null:
 		smoking = WSmoke.new()
 		player.cam.add_child(smoking)
 		smoking.went_out.connect(func():
 			player.set("on_break", false)
 			shared("_w_cig", [Net.me(), false]))
-	smoking.light(player, CIGS.get(id, CIGS.cigarettes))
+		smoking.stubbed.connect(func(at: Vector3): smokeways.drop_stub(at, smoking.spec))
+	smoking.light(player, spec, left)
+	smokeways.on_lit()
 	shared("_w_cig", [Net.me(), true])
 	sfx("whoosh", -26, null, 2.2)
+
+
+## The way the wind blows toward, as a word: "to the east".
+func _toward_word(ang: float) -> String:
+	return "to the " + WPlaces.dir_word(Vector2.ZERO, Vector2(cos(ang), sin(ang)))
+
+
+## Rolled by hand: two or three good beats make a fair one; fewer, a loose one that burns fast.
+func rolled(k: String, hits: int) -> void:
+	if is_instance_valid(player):
+		player.input_locked = false
+	var id := k if hits >= 2 else "loose:" + k
+	inv.add(id, 1)
+	smoke_log("rolled")
+	if hits >= 3:
+		hud.notify("Neat and tight. It will burn even. A bench makes four from two.")
+	elif hits == 2:
+		hud.notify("A fair roll. It will do.")
+	else:
+		hud.notify("Loose. It will burn fast.")
 
 
 ## Someone sends up a smoke signal: a tall column over them, bent by the wind, on everyone's compass
@@ -3705,7 +3772,11 @@ func _w_signal(by: int, at: Vector3, kind: String) -> void:
 	if Net.dedicated:
 		return
 	var c: Color = SIGNAL_TINT.get(kind, Color(0.78, 0.77, 0.74, 0.5))
-	signals[by] = [at, c, Time.get_ticks_msec() + int(SIGNAL_SECS * 1000.0)]
+	# Tar-leaf's thick smoke stands twice as long
+	var secs: float = SIGNAL_SECS * (2.0 if smokeways.has_trait(smokeways.spec_of(kind), "thick") else 1.0)
+	if smokeways.has_trait(smokeways.spec_of(kind), "thick"):
+		c = Color(0.14, 0.13, 0.12, 0.55)
+	signals[by] = [at, c, Time.get_ticks_msec() + int(secs * 1000.0)]
 	var col := landmark_column(c, 70.0, 0.6)
 	add_child(col)
 	var push := Vector2(WFire.gust.x, WFire.gust.z)
@@ -3718,7 +3789,7 @@ func _w_signal(by: int, at: Vector3, kind: String) -> void:
 		col.global_position = at + col.global_basis.y * 35.0
 	var m := col.material_override as ShaderMaterial
 	var tw := col.create_tween()
-	tw.tween_interval(SIGNAL_SECS - 8.0)
+	tw.tween_interval(secs - 8.0)
 	tw.tween_method(func(a: float): m.set_shader_parameter("tint", Color(c.r, c.g, c.b, a)), minf(1.0, c.a * 2.4), 0.0, 8.0)
 	tw.tween_callback(col.queue_free)
 	if by != Net.me():
@@ -3774,13 +3845,18 @@ func _lit_friend_beside(reach: float):
 
 
 ## A friend gave someone a smoke: the one it was for lights it and steadies.
-func _w_smoke_shared(by: int, to: int, id := "cigarettes") -> void:
+func _w_smoke_shared(by: int, to: int, id := "cigarettes", spec := {}) -> void:
 	if to != Net.me() or Net.dedicated:
 		return
-	player.calm_for(SHARE_CALM)
+	var sp: Dictionary = spec if spec.has("burn") else smokeways.spec_of(id if CIGS.has(id) else "cigarettes")
+	player.calm_for(SHARE_CALM * (2.0 if smokeways.has_trait(sp, "kind") else 1.0))
 	if not smoking_lit():
-		_light_cig(id if CIGS.has(id) else "cigarettes")
-	hud.notify("%s gives you a smoke. Your hands steady." % Net.name_of(by))
+		_light_spec(sp)
+	var lbl := str(sp.get("label", ""))
+	if lbl != "" and not CIGS.has(id):
+		hud.notify("%s gives you one of theirs: %s. Your hands steady." % [Net.name_of(by), lbl])
+	else:
+		hud.notify("%s gives you a smoke. Your hands steady." % Net.name_of(by))
 
 
 ## A friend leaned in to light theirs off yours: you both steady a little.
@@ -3789,6 +3865,43 @@ func _w_lean(by: int, to: int) -> void:
 		return
 	player.calm_for(LEAN_CALM)
 	hud.notify("%s leans in for a light." % Net.name_of(by))
+
+
+## A pilgrim's blend has a brand name (see WSmokeWays): everyone learns it, and the host keeps it.
+func _w_brand(_by: int, key: String, nm: String, leaves: Array) -> void:
+	if leaves.size() == 2 and WSmokeWays.LEAVES.has(str(leaves[0])) and WSmokeWays.LEAVES.has(str(leaves[1])):
+		smokeways.set_brand_entry(key, nm.substr(0, 24), [str(leaves[0]), str(leaves[1])])
+
+
+## (host) Some of a brand was sold or given in a town.
+func _rq_brand_sold(_by: int, key: String, town: String, n: int) -> void:
+	if Net.authority() and WPlaces.SETTLEMENTS.has(town):
+		smokeways.brand_sold(key, town, clampi(n, 1, 40))
+		autosave_soon(10.0)
+
+
+func _w_brand_towns(key: String, towns: Dictionary, newest: String) -> void:
+	smokeways.brand_towns(key, towns, newest)
+
+
+## A blend you took down from a curing rack: your house blend now.
+func _w_blend_done(a: String, b: String) -> void:
+	if WSmokeWays.LEAVES.has(a) and WSmokeWays.LEAVES.has(b):
+		smokeways.blend_made(a, b)
+
+
+func _w_stub(by: int, at: Vector3, label: String) -> void:
+	smokeways.add_stub(by, at, label.substr(0, 40))
+
+
+## A cigarette passed round: the next in the ring takes it.
+func _w_pass(by: int, to: int, left: float, ring: Array, kind: Dictionary) -> void:
+	smokeways.passed(by, to, clampf(left, 0.0, 400.0), ring, kind)
+
+
+func _w_note_ring(ring: Array, text: String) -> void:
+	if Net.me() in ring and not Net.dedicated:
+		hud.notify(text)
 
 
 ## Every half second: smoking by a fire gives your breath back quicker, and with a friend smoking beside
@@ -3809,6 +3922,7 @@ func _smoke_tick() -> void:
 	if by_fire and not _fireside_said:
 		hud.notify("A smoke by the fire with friends. You breathe easier." if friends > 0 else "A smoke by the fire. Your breath comes back quicker.")
 	_fireside_said = by_fire
+	smokeways.tick(0.5)
 	if player.get("on_break") and (not smoking_lit() or _foe_near(25.0)):
 		player.set("on_break", false)
 		if _foe_near(25.0):
@@ -3819,6 +3933,10 @@ func _smoke_tick() -> void:
 ## tried and the lighters found.
 func smoke_log(what: String, id := "") -> void:
 	smoke_stats[what] = int(smoke_stats.get(what, 0)) + 1
+	if what in ["given", "shared"]:
+		smoke_stats["gave_day"] = day   # (one of the Nine's signs: a smoke by the fire after giving)
+	if what == "given" and is_instance_valid(player):
+		smokeways.on_spread(id, 1, settlement_at(player.global_position, 10.0))
 	if id != "":
 		var kinds: Array = smoke_stats.get("kinds", [])
 		if not id in kinds:
@@ -3838,6 +3956,20 @@ func smoke_journal() -> String:
 		t += " Tried: %s." % ", ".join(kinds)
 	if not lighters.is_empty():
 		t += " Carrying: %s." % ", ".join(lighters)
+	var leaves: Array = WSmokeWays.LEAVES.keys().filter(func(l): return (sm.get("kinds", []) as Array).has(WSmokeWays.LEAVES[l]))
+	if not leaves.is_empty():
+		t += " Leaves smoked: %d of %d." % [leaves.size(), WSmokeWays.LEAVES.size()]
+	if (sm.get("blend", []) as Array).size() == 2:
+		var bk: String = smokeways.my_key()
+		var towns: int = (smokeways.brands.get(bk, {}).get("towns", {}) as Dictionary).size()
+		t += " Your brand: %s%s." % [smokeways.brand_name(), (", sold in %d town%s" % [towns, "" if towns == 1 else "s"]) if towns > 0 else ""]
+	if int(sm.get("perfect", 0)) > 0:
+		t += " Perfect rings: %d." % int(sm.perfect)
+	var nine: int = (sm.get("nine", {}) as Dictionary).size()
+	if nine > 0:
+		t += " Seen in the smoke: %d of the Nine." % nine
+	if int(sm.get("coat", 0)) > 0:
+		t += " Smokes given to the man in the coat: %d." % int(sm.coat)
 	return t
 
 
@@ -4505,6 +4637,10 @@ func _rq_plant(by: int, pid: int, seed: String) -> void:
 		return
 	var rack: bool = pieces.has(pid) and pieces[pid].kind == "rack"
 	if not pieces.has(pid) or not pieces[pid].kind in ["planter", "rack"] or pieces[pid].crop != "" or rack != Items.info(seed).has("cures"):
+		if seed.begins_with("blend:"):
+			var two := seed.substr(6).split("+")
+			Net.call_peer(by, "_w_give", [[[two[0], RACK_N / 2], [two[1], RACK_N / 2]]])
+			return
 		Net.call_peer(by, "_w_give", [[[seed, RACK_N if Items.info(seed).has("cures") else 1]]])
 		return
 	shared("_w_plant", [pid, seed, world_hours()])
@@ -4515,8 +4651,12 @@ func _rq_harvest(by: int, pid: int) -> void:
 		return
 	var info: Dictionary = Items.info(pieces[pid].crop)
 	if pieces[pid].kind == "rack":
+		var hung: String = pieces[pid].crop
 		shared("_w_plant", [pid, "", 0.0])
 		Net.call_peer(by, "_w_give", [[[info.cures, RACK_N]]])
+		if hung.begins_with("blend:"):
+			var two := hung.substr(6).split("+")
+			Net.call_peer(by, "_w_blend_done", [two[0], two[1]])
 		return
 	var n := randi_range(int(info["yield"][0]), int(info["yield"][1]))
 	var give := [[info.grows, n]]
@@ -4657,7 +4797,7 @@ func _crop_look(pid: int) -> void:
 		c.queue_free()
 	if pc.crop == "":
 		return
-	var m: Material = _m.leaf if pc.crop in ["tuber_seed", "ash_leaf_seed"] else _m.herb
+	var m: Material = _m.leaf if pc.crop in ["tuber_seed"] or str(pc.crop).ends_with("_leaf_seed") else _m.herb
 	for i in 6:
 		var x := -0.6 + (i % 3) * 0.6
 		var z := -0.25 + (i / 3) * 0.5
@@ -6619,6 +6759,9 @@ func _land_finds(kind: String, np: Vector3, rr: RandomNumberGenerator) -> Array:
 	var ls: Array = LAND_STUFF.get(land_at(np), [])
 	if not ls.is_empty() and ls[0] == kind and rr.randf() < float(ls[2]):
 		out.append([ls[1], rr.randi_range(1, 2)])
+	var leaf: Array = smokeways.land_leaf(kind, land_at(np), rr)   # each land's own wild leaf, now and then
+	if not leaf.is_empty():
+		out.append(leaf)
 	# Out past the sea, the land's own stuff comes up with whatever else is taken
 	var ff := far_find(np)
 	if ff != "" and kind != "herb" and rr.randf() < 0.3:
@@ -7187,6 +7330,8 @@ var _falls_tonight := 0   ## host: how many of the fellowship fell this night
 
 
 func _w_fell(_by: int) -> void:
+	if smokeways:
+		smokeways.on_fell(_by)
 	if night:
 		_falls_tonight += 1
 
@@ -7255,6 +7400,7 @@ func _w_dawn(d: int) -> void:
 	quick_camp_spent = false
 	day = d
 	nights += 1
+	smokeways.on_dawn(nights)
 	raiding.clear()
 	sleep_votes.clear()
 	_my_vote = false
@@ -7894,6 +8040,7 @@ func on_enemy_slain(e: LesserSpeeb) -> void:
 	if player.relics:
 		player.relics.add_faith(faith_for(e))
 	shared("_w_slain", [e.global_position, e.kind, Net.me()])
+	smokeways.on_kill()
 	_bestiary(e)
 	if e.boss != "":
 		shared("_w_boss_down", [e.boss, e.global_position])
@@ -8781,6 +8928,7 @@ func _visit_check() -> void:
 	var k := settlement_at(player.global_position, 10.0)
 	if k != "" and not visited.has(k):
 		visited[k] = true
+		smokeways.on_found(WPlaces.SETTLEMENTS[k].name)
 		sfx("jingle_find", -8)
 		hud.title_card("", WPlaces.SETTLEMENTS[k].name)
 		hud.notify(WPlaces.SETTLEMENTS[k].blurb)
@@ -8790,6 +8938,7 @@ func _visit_check() -> void:
 	for r in ruins:
 		if not known_ruins.has(r.id) and player.global_position.distance_to(r.pos) < 40.0:
 			known_ruins[r.id] = true
+			smokeways.on_found(str(r.name))
 			var tale := WPlaces.ruin_story(str(r.id), str(r.kind))
 			if tale == "":
 				hud.notify(r.name)
@@ -8927,6 +9076,7 @@ func world_data() -> Dictionary:
 		"satchels": sat, "satchel_next": satchel_next, "quests": quests.to_data(), "tracked": quests.tracked,
 		"marks": map_marks, "rules": rules, "boats": _boats_data(), "boat_next": boat_next,
 		"weather": [weather.kind, weather.left, sea.wind_ang if sea else 0.0],
+		"smokeways": smokeways.to_data(),
 	}
 
 
@@ -9001,6 +9151,8 @@ func apply_world(d: Dictionary) -> void:
 		if m is Array and m.size() >= 2 and m[0] is Vector3:
 			map_marks.append([m[0], int(m[1])])
 	quests.from_data(d.get("quests", {}))
+	smokeways.from_data(d.get("smokeways", {}))
+	smokeways.announce.call_deferred()
 	# One coming in late follows what the fellowship follows
 	if not Net.authority() and quests.quests.has(str(d.get("tracked", ""))):
 		quests.tracked = str(d.tracked)
@@ -9029,6 +9181,8 @@ func apply_char(d: Dictionary) -> void:
 	inv.pouch_from(d.get("pouch", []) if d.get("pouch") is Array else [])
 	inv.from_data(d.get("inv", []))   # (an older save's smokes and lights settle into the pouch)
 	smoke_stats = d.get("smokes", {}) if d.get("smokes") is Dictionary else {}
+	smokeways._house_item()
+	smokeways.announce.call_deferred()
 	arms = WArms.clean(d.get("warms"))
 	_cat_saved = d.get("cat", {}) if d.get("cat") is Dictionary else {}
 	if cat:
@@ -18539,6 +18693,8 @@ const SAFE_STOCK := {
 
 func stock_at(role: String, k: String) -> Array:
 	var out: Array = Items.STOCK.get(role, []).duplicate()
+	if role == "trader" and smokeways:
+		out.append_array(smokeways.stocked_at(k))   # pilgrims' own brands, where they have been sold
 	if WPlaces.SETTLEMENTS.has(k) and safety_of(k) >= 60:
 		for id in SAFE_STOCK.get(role, []):
 			if Items.DB.has(id) and not id in out:
@@ -20349,7 +20505,8 @@ func debug_smokekey() -> void:
 	await get_tree().create_timer(0.3).timeout
 	var out_ok: bool = smoking != null and not smoking.lit
 	smoke_do("roll:cigarettes")
-	var rolled := inv.count("cigarettes") == n0 and inv.count("papers") == 0
+	await get_tree().create_timer(4.6).timeout   # three beats by hand, none pressed: a loose one
+	var rolled := inv.count("cigarettes") + inv.count("loose:cigarettes") == n0 and inv.count("papers") == 0 and not player.input_locked
 	# A townsman beside you
 	var f := WTownsfolk.new().setup(self, player.global_position + Vector3(2, 0, 0), 2.0, 99)
 	add_child(f)
@@ -20362,9 +20519,28 @@ func debug_smokekey() -> void:
 	var took := inv.count("cigarettes") == before - 1
 	smoke_do("folk")
 	var once := inv.count("cigarettes") == before - 1
-	inv.take("cigarettes", inv.count("cigarettes"))
+	# Held and let go with nothing chosen: the wheel waits; a click there lights the one pointed at
+	f.queue_free()
+	inv.add("cig_rust", 1)   # two kinds held, so the wheel has more than one thing on it
+	await get_tree().create_timer(0.3).timeout
+	Input.action_press("smoke")
+	await get_tree().create_timer(0.5).timeout
+	Input.action_release("smoke")
+	await get_tree().create_timer(0.2).timeout
+	var waits: bool = menu.visible and menu.stay
+	menu.choice = menu.entries.map(func(e): return str(e[0]).begins_with("light:")).find(true)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	Input.parse_input_event(click)
+	await get_tree().create_timer(0.3).timeout
+	var clicked: bool = not menu.visible and smoking != null and smoking.lit
+	if smoking:
+		smoking.put_out()
+	for k in cigs_held():
+		inv.take(k, inv.count(k))
 	var none: bool = smoke_options()[0][0] == "none"
-	print("SMOKEKEY key=%s tap=%s wheel=%s ids=%s out=%s rolled=%s offers=%s took=%s once=%s none=%s" % [key, tapped, shown, ids, out_ok, rolled, offers, took, once, none])
+	print("SMOKEKEY key=%s tap=%s wheel=%s ids=%s out=%s rolled=%s offers=%s took=%s once=%s none=%s waits=%s/%s" % [key, tapped, shown, ids, out_ok, rolled, offers, took, once, none, waits, clicked])
 	get_tree().quit()
 
 
@@ -20812,4 +20988,178 @@ func debug_waysideshot() -> void:
 		player.pitch = -0.15
 		await get_tree().create_timer(4.0).timeout
 		get_viewport().get_texture().get_image().save_png(out + "/wayside_%s.png" % kind)
+	get_tree().quit()
+
+
+## Testing aid: what smoke does beyond steadying the hands (see WSmokeWays). The smoke leans with the
+## sails' wind, a friend's too; a smoke sign stands on the compass; a stub stays, and a friend's is told of;
+## a roll by hand is fair or loose; a break by the fire tells the day and turns you to the next beacon; each
+## land's wild leaf has its way; two leaves blend on a rack; a brand named, sold in a town, is stocked
+## there and travels on; a round ring at a shrine is answered; the Nine show in the smoke; the man in the
+## coat keeps count; one smoke goes round a circle; and all of it is kept.
+func debug_smokeways() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	var sw := smokeways
+	inv.add("lighter", 1)
+	inv.add("cigarettes", 10)
+	weather.kind = "clear"
+	weather.k = 0.0   # clear weather is still air
+	_light_kind("cigarettes")
+	await get_tree().create_timer(0.3).timeout
+	# 15: a smoke sign
+	smoke_do("signal")
+	var sign_ok := signals_now().size() == 1 and not smoking_lit()
+	# 21: a stub where you pinch one out, and a friend's told of when you come by it
+	var st0 := sw.stubs.size()
+	_light_kind("cigarettes")
+	smoke_do("out")
+	var stub_mine := sw.stubs.size() == st0 + 1
+	sw.add_stub(77, player.global_position + Vector3(1, 0, 0), "Shore Blend")
+	sw.stubs[-1][1] = "Mara"
+	sw._stubs_tick()
+	var stub_told := sw._stubs_seen.has(WSmokeWays._stub_key(player.global_position + Vector3(1, 0, 0)))
+	# 24: rolled by hand
+	var s0 := inv.count("cig_salt")
+	rolled("cig_salt", 3)
+	rolled("cig_salt", 1)
+	var roll_ok := inv.count("cig_salt") == s0 + 1 and inv.count("loose:cig_salt") == 1 and absf(float(sw.spec_of("loose:cig_salt").burn) - 1.6 * 0.7) < 0.01
+	# 17: the day told back by the fire, and the way ahead
+	sw.on_kill()
+	sw.on_kill()
+	sw.on_fell(Net.me())
+	sw.on_found("The Salt Gate")
+	var told: Array = sw.tell_day()
+	var tell_ok: bool = told.size() >= 4 and str(told[-1]).contains("waits") and told.any(func(l): return str(l).contains("2 forms"))
+	# 18: the wild leaf of each land, and its way
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 5
+	var found := 0
+	for i in 100:
+		found += 1 if not sw.land_leaf("herb", "marsh", rr).is_empty() else 0
+	var none := sw.land_leaf("rock", "marsh", rr).is_empty()
+	inv.take("lighter", 1)
+	inv.add("matches", 30)
+	weather.kind = "rain"
+	weather.k = 1.0
+	await get_tree().create_timer(0.3).timeout
+	var dry_ok := true
+	for i in 8:
+		if _strike("cig_rust") != "match":
+			dry_ok = false
+	weather.kind = "clear"
+	weather.k = 0.0
+	inv.add("lighter", 1)
+	var leaf_ok := found > 10 and none and dry_ok and CIGS.has("cig_tar") and sw.has_trait(sw.spec_of("cig_basalt"), "steady")
+	# 19: two leaves blended on a rack
+	var rp := player.global_position + Vector3(-4, 0, 3)
+	builder._rq_build(1, "rack", Vector3(rp.x, terrain.height_at(rp.x, rp.z), rp.z), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var rack := -1
+	for pid in pieces:
+		if pieces[pid].kind == "rack":
+			rack = pid
+	_rq_plant(1, rack, "blend:salt_leaf+tar_leaf")
+	await get_tree().process_frame
+	var hung: bool = rack >= 0 and str(pieces[rack].crop) == "blend:salt_leaf+tar_leaf"
+	pieces[rack].sown = world_hours() - 25.0
+	_rq_harvest(Net.me(), rack)
+	await get_tree().create_timer(0.5).timeout
+	ui.close_all()
+	var bs: Dictionary = sw.spec_of("cig_house")
+	var blend_ok: bool = hung and inv.count("blend_leaf") == RACK_N and (smoke_stats.get("blend", []) as Array) == ["salt_leaf", "tar_leaf"] \
+		and absf(float(bs.burn) - 1.6) < 0.01 and sw.has_trait(bs, "thick")
+	# 20: a brand name, sold in a town, stocked there, and carried on
+	sw.set_brand("Shore Blend")
+	await get_tree().process_frame
+	var named: bool = Items.iname("cig_house") == "Shore Blend Cigarettes" and sw.brands.has(sw.my_key())
+	inv.add("cig_house", 4)
+	var town := "cinderwick"
+	sw.on_spread("cig_house", WSmokeWays.SOLD_TO_STOCK, town)
+	await get_tree().process_frame
+	var stocked: bool = stock_at("trader", town).has("brand:" + sw.my_key()) and not stock_at("smith", town).has("brand:" + sw.my_key())
+	for i in 40:
+		sw.spread_at_dawn()
+	await get_tree().process_frame
+	var travelled: bool = (sw.brands[sw.my_key()].towns as Dictionary).size() >= 2
+	var bought_name := Items.iname("brand:" + sw.my_key())
+	# 14: a ring, round in still air, answered at a shrine
+	_light_kind("cigarettes")
+	var r_still := sw.ring_roundness(0.5, 0.0, false, false)
+	var r_wind := sw.ring_roundness(0.5, 0.6, false, false)
+	var r_thick := sw.ring_roundness(0.5, 0.6, false, true)
+	pieces[99001] = {"kind": "shrine", "pos": player.global_position}
+	smoking._drawing = 0.5
+	var rk := sw.blow_ring()
+	var answered: bool = rk >= 0.8 and (smoke_stats.get("shrines", {}) as Dictionary).has("piece:99001")
+	pieces.erase(99001)
+	var ring_ok := is_equal_approx(r_still, 1.0) and r_wind < 0.5 and r_thick > r_wind and answered
+	# 22: the Nine in the smoke: their signs, and all nine at last
+	for k in WSmokeWays.NINE_ORDER:
+		if k != "chillspeeb":
+			sw.show_nine(k)
+	pieces[99002] = {"kind": "shrine", "pos": player.global_position}
+	smoking._drawing = 0.5
+	sw.blow_ring()
+	pieces.erase(99002)
+	var nine_ok: bool = sw.seen_nine().size() == 9
+	# 23: the man in the coat keeps count, and leaves a lighter after the twelfth
+	smoke_stats["coat"] = 11
+	var c12 := sw.coat_given()
+	sw.on_dawn(nights)
+	var coat_ok: bool = c12 == 12 and WSmokeWays.COAT_WORDS.has(12) and inv.count("lighter_black") == 1
+	# 16: one passed round: a friend passes it to you; in time it goes on to them
+	var fake := Node3D.new()
+	add_child(fake)
+	avatars[999] = fake
+	if smoking_lit():
+		smoking.left = 0.0
+		smoking.put_out()
+	sw.passed(999, Net.me(), 50.0, [999, Net.me()], sw.spec_of("cigarettes"))
+	var holding: bool = smoking_lit() and absf(smoking.left - 50.0) < 1.0 and not sw.holding.is_empty()
+	sw.holding.t = 0.0
+	sw._pass_tick(0.1)
+	var passed_on: bool = not smoking_lit() and sw.holding.is_empty()
+	avatars.erase(999)
+	fake.queue_free()
+	# 17 again, in play: a break by a fire, the lines said, then the view turned toward the next beacon
+	var at := player.global_position + Vector3(2, 0, 0)
+	builder._rq_build(1, "campfire", Vector3(at.x, terrain.height_at(at.x, at.z), at.z), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	_light_kind("cigarettes")
+	var yaw0: float = player.yaw
+	smoke_do("break")
+	await get_tree().create_timer(3.5).timeout
+	var telling: bool = sw._told_break and hud.narration.text.begins_with("Day")
+	sw._tell_lines = sw._tell_lines.slice(-1)
+	sw._tell_t = 0.01
+	await get_tree().create_timer(4.0).timeout
+	var turned: bool = absf(wrapf(player.yaw - yaw0, -PI, PI)) > 0.05 or sw.tell_day().size() == 0
+	# 24 again, in play: three beats pressed on the line make a neat one
+	inv.add("ash_leaf", 1)
+	inv.add("papers", 1)
+	player.on_break = false
+	var c0 := inv.count("cigarettes")
+	smoke_do("roll:cigarettes")
+	var act: WRollAct = hud.root.find_children("*", "WRollAct", true, false)[0] if not hud.root.find_children("*", "WRollAct", true, false).is_empty() else null
+	var locked: bool = player.input_locked
+	for b in 3:
+		while act != null and is_instance_valid(act) and act.closing() < 0.99:
+			await get_tree().process_frame
+		if is_instance_valid(act):
+			act.press()
+		await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.6).timeout
+	var neat: bool = locked and inv.count("cigarettes") == c0 + 1 and not player.input_locked
+	# The blend's own screen opens and draws
+	ui.open_brand()
+	await get_tree().process_frame
+	var brand_screen: bool = ui.is_open()
+	ui.close_all()
+	# Kept: the brand with you, the stubs and brands with the world
+	var kept: bool = str(char_data().smokes.get("brand", "")) == "Shore Blend" and (world_data().smokeways.stubs as Array).size() >= 2 \
+		and (world_data().smokeways.brands as Dictionary).has(sw.my_key())
+	var journal := smoke_journal()
+	print("SMOKEWAYS sign=%s stub=%s told=%s roll=%s tell=%s leaf=%s blend=%s named=%s stocked=%s travelled=%s bought=%s ring=%s nine=%s coat=%s pass=%s/%s kept=%s journal=%s break=%s/%s act=%s screen=%s" % [sign_ok, stub_mine, stub_told, roll_ok, tell_ok, leaf_ok, blend_ok, named, stocked, travelled, bought_name, ring_ok, nine_ok, coat_ok, holding, passed_on, kept, journal.contains("Your brand: Shore Blend"), telling, turned, neat, brand_screen])
 	get_tree().quit()

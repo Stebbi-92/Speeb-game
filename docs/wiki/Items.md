@@ -24,17 +24,23 @@ Everything that can be carried in the Ashen Waste. Worth is in salt, the coin of
 |---|---|---|---|
 | **Bowl of Milk** | 5 | 14 | Speeb's own comfort. Restores much health. (heals 55) |
 | **Bandage** | 10 | 5 | Clean cloth, boiled. Restores health. (heals 35) |
-| **Cigarettes** | 20 | 2 | Light one and keep at your work: it burns down on its own, about three minutes, faster in wind; rain puts it out. While lit your hands are steadier and your breath slower. Press **O** to light one, or hold **O** for the smoke wheel: put it out, share with a friend beside you, lean in to a smoking friend for a light, offer one to a townsman or the man in the coat, roll one by hand, or sit for a smoke break. You need a light: a match, a lighter, or a fire close by. Smoking is never needed for anything. Traders pay more for cigarettes than for most things. |
+| **Cigarettes** | 20 | 2 | Light one and keep at your work: it burns down on its own, about three minutes, faster in wind; rain puts it out. While lit your hands are steadier and your breath slower. Press **O** to light one, or hold **O** for the smoke wheel: put it out, share with a friend beside you, lean in to a smoking friend for a light, offer one to a townsman or the man in the coat, roll one by hand, or sit for a smoke break. With one lit, the wheel also lets you blow a ring, send up a smoke sign, or pass it round your friends. You need a light: a match, a lighter, or a fire close by. Smoking is never needed for anything. Traders pay more for cigarettes than for most things. See **Smoke** below. |
 | **Salt-leaf Cigarettes** | 20 | 3 | Burn slow: one lasts much longer. Rolled at a bench from 2 salt-leaf and 2 papers (4). |
 | **Ember-leaf Cigarettes** | 20 | 4 | Short and strong: hands steadier still. Rolled at a bench from 2 ember-leaf and 2 papers (4). |
 | **Cured Cigarettes** | 20 | 4 | The calm stays about half a minute after it goes out. Rolled at a bench from 2 cured leaf and 2 papers (4). |
+| **Rust-leaf, Hollow-leaf, Basalt-leaf and Tar-leaf Cigarettes** | 20 | 4 | Rolled at a bench from 2 of the leaf and 2 papers (4). Rust-leaf catches at the first strike; hollow-leaf's calm goes twice as far when shared; basalt-leaf holds in wind and rain; tar-leaf's smoke is thick, so rings hold and signs stand twice as long. |
+| **Your house cigarettes** | 20 | 5 | Rolled at a bench from 2 Blend Leaf and 2 papers (4), under the brand name you gave your blend. They have both leaves' ways at once. |
+| **Loose cigarettes** | 20 | 1 to 3 | A hand roll that went badly. It burns fast. |
 | **Matches** | 60 | 1 | Light a smoke. Wind and rain can blow one out. Made by hand: 1 deadwood and 1 salt make 10. Found in camps, caravans and on the fallen. |
 | **Brass, Steel and Bone Lighters** | 1 | 20 | Light a smoke in any weather. Brass: vaults and Order chests, or a bench (3 scrap, 1 oil, 1 fine fittings). Steel: the smith sells it. Bone: a bench (3 bone, 1 oil, 1 scrap). |
+| **Black Lighter** | 1 | 30 | Lights a smoke in any weather. Only one way to get it, and the man in the coat knows it. |
 | **Cigarette Case** | 1 | 10 | Keeps your smokes dry: without one, they are slower to light in the rain. Made at a bench (2 scrap, 1 cloth); the quartermaster sells one. |
 | **Ash-leaf** | 40 | 2 | Grown in a planter from Ash-leaf Seed (about 20 hours). Rolled into cigarettes at a bench, or one at a time by hand. Hang 4 on a curing rack for a day to cure them. |
 | **Salt-leaf** | 40 | 3 | Grey shore leaf. Caravans and traders. |
 | **Ember-leaf** | 40 | 4 | Red leaf from the far lands. Found in vaults and Order chests. |
 | **Cured Leaf** | 40 | 4 | Ash-leaf after a day on a curing rack. |
+| **Rust-leaf, Hollow-leaf, Basalt-leaf, Tar-leaf** | 40 | 4 | Wild leaves of the Rust Dunes (from scrap), the Dead Forest (from trees), the Basalt Heights (from rock) and the Tar Marsh (from ash-bloom). Salt-leaf turns up in the Salt Flats too. Two of any leaf make two seeds. |
+| **Blend Leaf** | 40 | 5 | Two kinds of leaf, two of each, hung together on a curing rack for a day. Taking it down makes it your blend; name its brand on the rack. |
 | **Rolling Papers** | 60 | 2 | For rolling ash-leaf. Traders and caravans sell them; found in camps. |
 | **Egg** | 12 | 2 | Laid by your hens at a coop. Small heal; better cooked. |
 | **Fried Eggs** | 10 | 5 | Two eggs at a fire. (heals 20) |
@@ -58,6 +64,7 @@ Everything that can be carried in the Ashen Waste. Worth is in salt, the coin of
 | **Tuber Eyes** | 30 | 2 | Plant in a planter box. A day later there are tubers. |
 | **Ash-bloom Seed** | 30 | 3 | Plant in a planter box. The bloom heals. |
 | **Ash-leaf Seed** | 30 | 3 | Plant in a planter box. The broad leaf dries to smoke. |
+| **Salt-leaf, Rust-leaf, Hollow-leaf, Basalt-leaf and Tar-leaf Seed** | 30 | 3 to 4 | Made by hand from 2 of the leaf. Grow the far lands' leaves at home, in about a day. |
 
 ## Materials
 
@@ -141,3 +148,19 @@ Everything that can be carried in the Ashen Waste. Worth is in salt, the coin of
 | **Lamp Lens** | 1 | 0 | A thick glass lens from the Old Keep's lamp room. Not one scratch on it. |
 | **Coal Chart** | 1 | 0 | A chart of the sea, with Cogwright marked in black and the words: coal here. |
 | **Seal of the Inward Vault** | 1 | 0 | Cold to the touch. It was pressed from the inside of a door. |
+
+
+## Smoke
+
+Smoking is a side path. Nothing in the waste needs it, and none of this is on the way to any beacon.
+
+- **Wind.** Your smoke leans with the same wind that fills the sails, and so does a friend's. Clear weather is still air.
+- **Smoke sign.** With one lit, choose *Send up a smoke sign* on the wheel. The rest of the cigarette goes up as a tall column your friends see from far off, with a mark on their compass for a minute (two with tar-leaf). Its colour follows the leaf.
+- **Rings.** Choose *Blow a ring*, draw, and tap the smoke key as the end glows brightest. Still air and good timing make a round one; wind tears it, and walking spoils it. A perfect ring at a shrine of Speeb (a shrine ruin, a trophy shrine, or a lit beacon) is answered, once at each shrine.
+- **Stubs.** A finished or pinched-out cigarette leaves its stub where you stood, for about three days. Come upon a friend's and you learn whose it was and what they smoked.
+- **Rolling by hand.** Three beats: press the smoke key as each ring meets the line. Two or three good beats make a fair cigarette; fewer make a loose one that burns fast. The bench still makes four from two, with no rolling.
+- **Telling the day.** Take a smoke break by a fire and the day is told back in a few lines (what fell, who went down, what you found), then your view turns toward the next dark beacon.
+- **Blends and brands.** Hang two kinds of leaf on a curing rack, two of each. A day later take down your Blend Leaf and give your blend a brand name. Sell or give four of your house cigarettes in a town and its trader stocks your brand. After that, the caravans may carry it on to the next town each dawn. Friends can buy it there.
+- **Passed round.** With friends close by, choose *Pass it round*. One cigarette goes hand to hand, each holding it a few seconds, and everyone in the circle steadies.
+- **The Nine in the smoke.** Now and then, under the right signs, one of the Nine Meowifestations shows in your smoke for a moment. Cured leaf sees more. Each is kept in your journal. Seeing all nine has its own end.
+- **The man in the coat** keeps count of the smokes you give him.

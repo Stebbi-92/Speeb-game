@@ -650,7 +650,7 @@ var _shade: ColorRect
 var _panel_name := ""
 
 
-const SMALL := ["boons", "rest", "planter", "coop", "portal", "travel", "cat", "shrine"]
+const SMALL := ["boons", "rest", "planter", "coop", "portal", "travel", "cat", "shrine", "brand"]
 
 
 func _open(name: String) -> void:
@@ -763,6 +763,8 @@ func _redraw_now() -> void:
 			_draw_trade()
 		"planter":
 			_draw_planter()
+		"brand":
+			_draw_brand()
 		"coop":
 			_draw_coop()
 		"portal":
@@ -3277,6 +3279,8 @@ func _sell(id: String, n := 1) -> void:
 		return
 	w.give([["salt", sell_price(id) * (got / lot)]])
 	w.sfx("shell", -8)
+	if w.smokeways and _talking != "":
+		w.smokeways.on_spread(id, got, WPlaces.PEOPLE[_talking].at)   # your own brand, sold here
 	_trade()
 
 
@@ -4037,8 +4041,20 @@ func _draw_rack(pc: Dictionary) -> void:
 						w.shared("_rq_plant", [Net.me(), _pid, id]), "", PALE if enough else DIM)
 				b.disabled = not enough
 				_body.add_child(b)
+		# Two leaves of different kinds, two of each, hung together: a blend of your own
+		var leaves: Array = WSmokeWays.LEAVES.keys().filter(func(l): return w.inv.count(l) >= n / 2)
+		for i in leaves.size():
+			for j in range(i + 1, leaves.size()):
+				var a: String = leaves[i]
+				var b: String = leaves[j]
+				any = true
+				_body.add_child(_action("Blend %d %s with %d %s" % [n / 2, Items.iname(a), n / 2, Items.iname(b)], func():
+					if w.inv.count(a) >= n / 2 and w.inv.count(b) >= n / 2:
+						w.inv.take(a, n / 2)
+						w.inv.take(b, n / 2)
+						w.shared("_rq_plant", [Net.me(), _pid, "blend:%s+%s" % [a, b]]), "", PALE))
 		if not any:
-			_body.add_child(_wrap("You carry no ash-leaf. It grows from seed in a planter, and traders sell the seed.", 18, DIM))
+			_body.add_child(_wrap("You carry no ash-leaf. It grows from seed in a planter, and traders sell the seed. Two kinds of leaf, two of each, hang together as a blend.", 18, DIM))
 	else:
 		var left: float = w.crop_left(_pid)
 		var into: String = Items.iname(Items.info(pc.crop).cures)
@@ -4048,6 +4064,55 @@ func _draw_rack(pc: Dictionary) -> void:
 		else:
 			_body.add_child(_wrap("%d %s, ready." % [n, into], 20, PALE))
 			_body.add_child(_action("Take them down", func(): w.shared("_rq_harvest", [Net.me(), _pid]), "", GOLD))
+	if (w.smoke_stats.get("blend", []) as Array).size() == 2:
+		_body.add_child(_action("Your blend: %s" % w.smokeways.brand_name(), func(): open_brand(), "", DIM))
+
+
+# ------------------------------------------------------------------ your blend and its brand
+
+func open_brand() -> void:
+	_open("brand")
+
+
+func _draw_brand() -> void:
+	_clear()
+	var sw: WSmokeWays = w.smokeways
+	var top := HBoxContainer.new()
+	top.add_child(_title("Your blend"))
+	_body.add_child(top)
+	_close_and_rule(top)
+	var bl: Array = w.smoke_stats.get("blend", [])
+	if bl.size() != 2:
+		_body.add_child(_wrap("You have no blend yet. Hang two kinds of leaf together on a curing rack, two of each, and leave them a day.", 18, DIM))
+		_body.add_child(_action("Close", close_all, "Esc", DIM))
+		return
+	_body.add_child(_wrap("%s and %s, cured together." % [Items.iname(bl[0]), Items.iname(bl[1])], 19, PALE))
+	var ways: Array = sw.blend_spec(bl).traits.map(func(t): return WSmokeWays.TRAIT_WORDS.get(t, t))
+	if not ways.is_empty():
+		_body.add_child(_wrap("It " + ", and ".join(ways) + ".", 17, DIM))
+	_body.add_child(_wrap("Give it a brand name. It goes on your packs, and on a trader's shelf once a town has taken enough of it.", 17, DIM))
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 12)
+	var field := LineEdit.new()
+	field.text = str(w.smoke_stats.get("brand", ""))
+	field.placeholder_text = "A brand name"
+	field.max_length = 24
+	field.custom_minimum_size = Vector2(360, 0)
+	field.add_theme_font_size_override("font_size", 20)
+	hb.add_child(field)
+	var save := func():
+		sw.set_brand(field.text)
+		_redraw.call_deferred()
+	field.text_submitted.connect(func(_t): save.call())
+	hb.add_child(_chip("Name it", false, save))
+	_body.add_child(hb)
+	var towns: Dictionary = sw.brands.get(sw.my_key(), {}).get("towns", {})
+	var names: Array = towns.keys().filter(func(k): return WPlaces.SETTLEMENTS.has(k)).map(func(k): return WPlaces.SETTLEMENTS[k].name)
+	if not names.is_empty():
+		_body.add_child(_wrap("Sold in: " + ", ".join(names), 17, GOLD))
+	else:
+		_body.add_child(_wrap("No trader stocks it yet. Sell or give %d in a town and its trader will." % WSmokeWays.SOLD_TO_STOCK, 16, DIM))
+	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 # ------------------------------------------------------------------ the coop

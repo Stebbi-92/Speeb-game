@@ -1,3 +1,20 @@
+Brelm alpha 0.30.0: smoke and signs
+
+- Smoking is still a side path: nothing in the waste needs it.
+- Smoke leans with the wind the sails feel, and so does a friend's and a camp fire's. Fair days now differ: some still, some brisk.
+- Smoke signal: from the wheel, spend a lit cigarette on a tall column of smoke your friends see from far off, on their compass and map for a minute.
+- Blow a ring: draw, and tap O as the end glows brightest. Still air makes a round one. A perfect ring at a shrine of Speeb is answered.
+- Stubs stay where you smoked for a few days. Come upon a friend's and you learn whose it was.
+- Rolling by hand is three beats: press O as each ring meets the line. A bad roll makes a loose one that burns fast.
+- A smoke break by a fire tells the day back to you, then turns you toward the next dark beacon.
+- Wild leaves in four lands: rust-leaf (Rust Dunes), hollow-leaf (Dead Forest), basalt-leaf (Basalt Heights), tar-leaf (Tar Marsh), and salt-leaf in the Salt Flats. Each has its own way, and makes seeds to grow at home.
+- Blends: hang two kinds of leaf on a curing rack, then give your blend a brand name. Sell or give your cigarettes in a town and its trader stocks your brand; in time the caravans carry it on to other towns.
+- Pass it round: with friends close, one cigarette goes hand to hand and steadies the whole circle.
+- Now and then one of the Nine shows in your smoke for a moment, under its own signs.
+- The man in the coat keeps count of the smokes you give him.
+- Fixed: the smoke wheel (hold O). Let go without pointing at one and it now stays open: click one, or Escape to close. The cigarette now sits in view, so its glow is on its end.
+- An in-game update from 0.29.
+
 Brelm alpha 0.29.0: hens by the fire
 
 - Chickens. Build a Coop (third fire) and keep hens and a rooster. Buy them crated from traders, or catch a wild ash-fowl: carry grain, crouch and creep up slowly.
