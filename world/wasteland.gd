@@ -791,8 +791,9 @@ const FAR_KINDS := {
 	"frost": ["hotspring", "longhouse", "raventree", "vent", "longhouse", "vent", "raventree"],
 	"quiet": ["sign", "lenswork", "sleepers", "sign", "lenswork", "sign", "sleepers"],
 	"domes": ["opendome", "trench", "opendome", "trench", "opendome", "trench", "opendome"],
+	"steppe": ["singring", "lonetree", "ford", "bellpost", "ford", "singring", "lonetree"],
 }
-const FAR_DELVES := {"frost": ["barrow", 3], "quiet": ["archive", 2], "domes": ["bunker", 2]}
+const FAR_DELVES := {"frost": ["barrow", 3], "quiet": ["archive", 2], "domes": ["bunker", 2], "steppe": ["kurgan", 3]}
 const BARROW_DEAD := ["draugr", "rime_bones", "draugr"]   ## who keeps a barrow
 ## A delve's keepers: they rise inside it, in the passage and the room at its end, not about its door.
 const DELVE_KEEPERS := {
@@ -800,6 +801,58 @@ const DELVE_KEEPERS := {
 	"archive": ["archivist_hand", "flicker", "archivist_hand"],
 	"bunker": ["tunnel_unlit", "tunnel_unlit", "unlit_gun"],
 }
+const KURGAN_GUARD := "mound_guard"                        ## who keeps a kurgan
+
+var sing_rings: Array = []    ## the Pale Steppe's stone rings: [where, its hum, its light]. They hum at night.
+var bell_posts: Array = []    ## the Pale Steppe's bell posts: [where, when it next rings]
+var _ring_said := false
+const RING_R := 5.2            ## how near the middle one must stand to be inside a ring
+
+func in_stone_ring(p: Vector3) -> bool:
+	for sr in sing_rings:
+		var c: Vector3 = sr[0]
+		if Vector2(p.x - c.x, p.z - c.z).length() < RING_R and absf(p.y - c.y) < 3.0:
+			return true
+	return false
+
+
+## Where a ford can be laid near q: the dry bank of a narrow river (not the sea), or null. No dice: the
+## same every time.
+func _ford_bank(q: Vector2):
+	for rad in range(10, 170, 10):
+		for k in 24:
+			var dir := Vector2(cos(TAU * k / 24.0), sin(TAU * k / 24.0))
+			var wp: Vector2 = q + dir * float(rad)
+			if not terrain.is_water(wp.x, wp.y, 0.3):
+				continue
+			# A river, not the sea: dry ground again within a stone's throw across
+			var across := -1.0
+			for m in range(2, 44, 2):
+				var o: Vector2 = wp + dir * float(m)
+				if not terrain.is_water(o.x, o.y, -0.4):
+					across = float(m)
+					break
+			if across < 0.0:
+				continue
+			# Back from the water to firm ground, a few steps up the bank
+			for m in range(1, 30):
+				var b: Vector2 = wp - dir * float(m)
+				if terrain.height_at(b.x, b.y) > WIsles.SEA_Y + 0.7 and terrain.normal_at(b.x, b.y).y > 0.86:
+					var back: Vector2 = b - dir * 2.5
+					return back if terrain.height_at(back.x, back.y) > WIsles.SEA_Y + 0.8 else b
+			return null
+	return null
+
+
+## Which way a ford's stones run: from its bank toward the nearest water.
+func _ford_yaw(c: Vector3) -> float:
+	for rad in range(2, 40, 2):
+		for k in 32:
+			var a := TAU * k / 32.0
+			var o := Vector2(c.x, c.z) + Vector2(cos(a), sin(a)) * float(rad)
+			if terrain.is_water(o.x, o.y, 0.0):
+				return atan2(-(o.x - c.x), -(o.y - c.z))   # local -z points at the water
+	return 0.0
 
 func _plan_far_ruins() -> void:
 	var kinds := ["wreck", "shrine", "tower", "camp", "stones", "camp", "shrine"]
@@ -810,6 +863,7 @@ func _plan_far_ruins() -> void:
 		r.seed = world_seed + 8808 + hash(str(il.key))
 		var want: int = FAR_RUINS[il.key]
 		var made := 0
+		var delves := 0
 		for tries in want * 40:
 			if made >= want:
 				break
@@ -830,8 +884,19 @@ func _plan_far_ruins() -> void:
 			var kind: String = kinds[ki]
 			if FAR_KINDS.has(il.key):
 				kind = FAR_KINDS[il.key][ki]
-				if FAR_DELVES.has(il.key) and made < int(FAR_DELVES[il.key][1]):
+				# The first few are its delves, unless a later place's clearing will take that spot
+				if FAR_DELVES.has(il.key) and delves < int(FAR_DELVES[il.key][1]) and not _in_late_clearing(q):
 					kind = FAR_DELVES[il.key][0]
+					delves += 1
+			if kind == "ford":
+				# A ford stands at a river's bank; with no river near, a bell post stands where it would have been
+				var bank = _ford_bank(q)
+				if bank is Vector2 and _clear_of_places(bank, 110.0, 190.0 if float(il.r) > 800.0 else 120.0, true) \
+						and not lairs.any(func(l): return (bank as Vector2).distance_to(Vector2(l.pos.x, l.pos.z)) < 60.0):
+					q = bank
+					y = terrain.height_at(q.x, q.y)
+				else:
+					kind = "bellpost"
 			ruins.append({"id": "fs_%s_%d" % [il.key, made], "name": nm, "kind": kind, "pos": Vector3(q.x, y, q.y), "guard_day": 0, "far": il.key})
 			made += 1
 	# The second places of the Far Shores take their clearing: what stood there gives way
@@ -839,6 +904,16 @@ func _plan_far_ruins() -> void:
 		if WPlaces.SETTLEMENTS[k].get("second", false) or WPlaces.SETTLEMENTS[k].get("camp", false):
 			var sp := WPlaces.spos(k)
 			ruins = ruins.filter(func(ru): return not ru.has("far") or Vector2(ru.pos.x, ru.pos.z).distance_to(sp) > 90.0)
+
+
+## Whether a far ruin's spot lies in the clearing of a place added later (a second town, an isle's camp),
+## where it gives way.
+func _in_late_clearing(q: Vector2) -> bool:
+	for k in WPlaces.SETTLEMENTS:
+		if WPlaces.SETTLEMENTS[k].get("second", false) or WPlaces.SETTLEMENTS[k].get("camp", false):
+			if q.distance_to(WPlaces.spos(k)) <= 90.0:
+				return true
+	return false
 
 
 ## Shader warm-up: under the opening fade, the first fire, blast, burst and muzzle flash are drawn once
@@ -1174,7 +1249,7 @@ var _rumoured := {}           ## ruins already told of at an inn, this session
 const TOWN_STYLES := ["ring", "street", "cluster", "crescent", "terrace", "lane", "quarters"]
 const TOWN_STYLE_OF := {"cinderwick": "cluster", "lanternwell": "crescent", "hesk": "street", "kiln": "terrace",
 	"mourners": "ring", "gallowmere": "lane", "saltreach": "terrace", "emberhollow": "quarters", "lastlight": "crescent",
-	"maud": "cluster", "tobin": "lane", "wren": "quarters"}
+	"maud": "cluster", "tobin": "lane", "wren": "quarters", "hornring": "ring"}
 
 
 func town_style(k: String) -> String:
@@ -5543,12 +5618,35 @@ func _build_ruin(r: Dictionary) -> void:
 	n.position = c
 	n.rotation.y = rr.randf() * TAU
 	add_child(n)
+	if r.kind == "ford":
+		n.rotation.y = _ford_yaw(c)   # its stones run out across the water
 	var rd := RandomNumberGenerator.new()
 	rd.seed = hash(r.id) + 5
 	WDress.ruin(self, r.kind, n, rd, land_at(c))
 	r["yaw"] = n.rotation.y
 	if r.kind == "hotspring":
 		hot_springs.append(c)
+	elif r.kind == "singring":
+		# The stones hum at night, and a pale light stands among them
+		var hum := AudioStreamPlayer3D.new()
+		var st = load("res://assets/audio/drone.ogg").duplicate()
+		st.loop = true
+		hum.stream = st
+		hum.unit_size = 5.0
+		hum.max_distance = 45.0
+		hum.volume_db = -12.0
+		hum.pitch_scale = 0.8 + float(absi(hash(r.id)) % 5) * 0.04
+		n.add_child(hum)
+		hum.position = Vector3(0, 1.5, 0)
+		var gl := OmniLight3D.new()
+		gl.light_color = Color(0.7, 0.8, 1.0)
+		gl.light_energy = 0.0
+		gl.omni_range = 9.0
+		n.add_child(gl)
+		gl.position = Vector3(0, 2.0, 0)
+		sing_rings.append([c, hum, gl])
+	elif r.kind == "bellpost":
+		bell_posts.append([c + Vector3(0, 4.0, 0), 0.0])
 	# What may be searched
 	var kind: Dictionary = WPlaces.RUIN_KINDS[r.kind]
 	for k in int(kind.crates):
@@ -5560,6 +5658,12 @@ func _build_ruin(r: Dictionary) -> void:
 			off = Vector3(0, 0, -11.2)   # at the far end of the passage, in the room
 		elif r.kind == "hotspring":
 			off = Vector3(4.6, 0, 1.2)
+		elif r.kind == "kurgan":
+			off = Vector3(0, 0, -10.6)   # in the timber room under the middle of the mound
+		elif r.kind == "singring":
+			off = Vector3(1.8, 0, 1.2)
+		elif r.kind == "ford":
+			off = Vector3(2.4, 0, 3.4)   # up the bank, away from the water
 		var p := n.to_global(off)
 		p.y = terrain.height_at(p.x, p.z)
 		_crate("%s_%d" % [r.id, k], p, kind.loot, rr.randf() * TAU, r.kind == "vault" and k == 1)
@@ -7946,6 +8050,14 @@ func _day_watch() -> void:
 						var local := Vector3(randf_range(-0.6, 0.6), 0, -4.0 if k % 2 == 0 else -11.0)
 						_spawn_near(dead[randi() % dead.size()], r.pos + local.rotated(Vector3.UP, float(r.get("yaw", 0.0))), 0.2, 1.2, true)
 					continue
+				if r.kind == "kurgan":
+					# The mound's guard rise inside it, in the passage and the timber room, each pair where it stands
+					for k in n + 1:
+						var local := Vector3(randf_range(-0.5, 0.5), 0, -1.2 if k % 2 == 0 else -8.6)
+						var g = _spawn_near(KURGAN_GUARD, r.pos + local.rotated(Vector3.UP, float(r.get("yaw", 0.0))), 0.2, 1.0, true)
+						if g:
+							g.set_meta("packed", true)   # its pair is already counted, inside
+					continue
 				if r.has("isle") or r.has("far"):
 					# An isle's heart is kept more fiercely, by its own kind (and the far ruins by theirs)
 					var roster: Array = forms_at(r.pos)
@@ -8042,6 +8154,7 @@ func _combat_tick(delta: float) -> void:
 		rate *= skills.regen_mult(by_fire)
 		player.health = minf(player.max_health, player.health + rate * Game.difficulty_scale("regen") * delta)
 		hud.set_health(player.health / player.max_health, true)
+	_steppe_tick(delta)
 	enemies = enemies.filter(func(e): return is_instance_valid(e))
 	if _music:
 		# The waste's music director plays the fight loop in its place
@@ -8050,6 +8163,28 @@ func _combat_tick(delta: float) -> void:
 	if music == null and not Net.dedicated:
 		music = WMusic.new(self)
 		add_child(music)
+
+
+## The Pale Steppe's places: its stone rings hum at night, and inside one your breath comes back
+## quickly; its bell posts ring now and then in the wind.
+func _steppe_tick(delta: float) -> void:
+	if Net.dedicated or player == null:
+		return
+	for sr in sing_rings:
+		if is_instance_valid(sr[1]) and (sr[1] as AudioStreamPlayer3D).playing != night:
+			(sr[1] as AudioStreamPlayer3D).playing = night
+			(sr[2] as OmniLight3D).light_energy = 0.6 if night else 0.0
+	if night and in_stone_ring(player.global_position):
+		player.stamina = minf(player.stamina_max, player.stamina + 30.0 * delta)
+		if not _ring_said:
+			_ring_said = true
+			hud.notify("The stones hum. Your breath comes easy inside the ring.")
+	for bp in bell_posts:
+		bp[1] = float(bp[1]) - delta
+		if float(bp[1]) <= 0.0:
+			bp[1] = randf_range(18.0, 40.0)
+			if player.global_position.distance_to(bp[0]) < 45.0:
+				sfx("bell", -14, bp[0], randf_range(0.7, 0.85))
 
 
 ## Spikes bite whatever presses against them.
@@ -21237,6 +21372,185 @@ func debug_farisles() -> void:
 		print("FARISLE %s kinds=%s chest=%s chest_in=%s keepers=%d inside=%d dry=%s level=%s folk=%s safe=%s clear=%s apart=%s event=%s foes=%d only=%s" % [key, kinds, chest, chest_in, keepers, inside, dry, level, folk, safe, clear, apart, came, foes, only])
 		out.append("%s own=%s stories=%s delve=%s camp=%s event=%s" % [key, own, stories, chest and chest_in and inside > 0, dry and level and folk and safe and clear and apart, came and foes > 0 and only])
 	print("FARISLES " + " ".join(out))
+func debug_steppe() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var kinds := {}
+	var kurgan = null
+	var ring = null
+	var ford_ok := true
+	for r in ruins:
+		if str(r.get("far", "")) == "steppe":
+			kinds[r.kind] = int(kinds.get(r.kind, 0)) + 1
+			if r.kind == "kurgan" and kurgan == null:
+				kurgan = r
+			if r.kind == "singring" and ring == null:
+				ring = r
+			if r.kind == "ford":
+				# A ford stands on its dry bank, with the water near
+				var near_water := false
+				for rad in [4.0, 8.0, 12.0, 16.0]:
+					for a in 24:
+						var o: Vector3 = r.pos + Vector3(cos(TAU * a / 24.0), 0, sin(TAU * a / 24.0)) * rad
+						if terrain.is_water(o.x, o.z, 0.0):
+							near_water = true
+				print("FORD at=%s y=%.2f near_water=%s" % [r.pos, r.pos.y - WIsles.SEA_Y, near_water])
+				if r.pos.y < WIsles.SEA_Y + 0.6 or not near_water:
+					ford_ok = false
+	var own: bool = not kinds.has("wreck") and not kinds.has("tower") and not kinds.has("camp") and kinds.get("kurgan", 0) == 3 \
+		and kinds.has("singring") and kinds.has("lonetree") and kinds.has("bellpost")
+	var stories: bool = ["kurgan", "singring", "lonetree", "ford", "bellpost"].all(func(k): return WPlaces.ruin_story("fs_steppe_x", k) != "")
+	var chest: bool = kurgan != null and crates.has(str(kurgan.id) + "_0") and bool(crates[str(kurgan.id) + "_0"].sealed) == false
+	var chest_in := false
+	if kurgan != null:
+		var cp: Vector3 = crates[str(kurgan.id) + "_0"].pos
+		var want: Vector3 = kurgan.pos + Vector3(0, 0, -10.6).rotated(Vector3.UP, float(kurgan.yaw))
+		chest_in = Vector2(cp.x - want.x, cp.z - want.z).length() < 0.5
+	# Inside a ring at night the breath comes back fast; by day, and outside it, no quicker than anywhere
+	var hums := ring != null and in_stone_ring(ring.pos) and not in_stone_ring(ring.pos + Vector3(9, 0, 0))
+	dev.god = false
+	player.place(ring.pos + Vector3(0.5, 0.5, -1.5), 0.0)
+	clock = 23.0
+	night = true
+	await get_tree().create_timer(1.0).timeout
+	player.stamina = 10.0
+	await get_tree().create_timer(0.6).timeout
+	var night_gain: float = player.stamina - 10.0
+	var humming := false
+	for sr in sing_rings:
+		if (sr[1] as AudioStreamPlayer3D).playing:
+			humming = true
+	clock = 11.0
+	night = false
+	await get_tree().create_timer(0.5).timeout
+	player.stamina = 10.0
+	await get_tree().create_timer(0.6).timeout
+	var day_gain: float = player.stamina - 10.0
+	var breath := night_gain > day_gain + 10.0
+	# The mound's guard rise inside it, not about the mound
+	var outside: Vector3 = kurgan.pos + Vector3(0, 0, 30).rotated(Vector3.UP, float(kurgan.yaw))
+	outside.y = terrain.height_at(outside.x, outside.z) + 1.0
+	player.place(outside, 0.0)
+	await get_tree().create_timer(0.5).timeout
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	kurgan.guard_day = 0
+	_day_t = 0.0
+	for k in 20:
+		await get_tree().create_timer(1.0).timeout
+		if int(kurgan.guard_day) == day:
+			break
+	await get_tree().create_timer(1.0).timeout
+	var inside := 0
+	var guard := 0
+	for e in enemies:
+		if is_instance_valid(e) and e.global_position.distance_to(kurgan.pos) < 22.0:
+			guard += 1
+			var lp: Vector3 = (e.global_position - kurgan.pos).rotated(Vector3.UP, -float(kurgan.yaw))
+			if absf(lp.x) < 3.5 and lp.z < 2.6 and lp.z > -12.5:
+				inside += 1
+	# Hornring: a second place on the steppe, on dry level ground, safe, with its herd-mother and bell-keeper
+	var hp := gpos(WPlaces.spos("hornring"))
+	var dry: bool = hp.y > WIsles.SEA_Y + 2.0 and land_at(hp) == "steppe"
+	var level := true
+	for a in 12:
+		for rad in [12.0, 20.0, 30.0]:
+			var q: Vector3 = hp + Vector3(cos(TAU * a / 12.0), 0, sin(TAU * a / 12.0)) * rad
+			if rad < 25.0 and absf(terrain.height_at(q.x, q.z) - hp.y) > 1.2:
+				level = false
+			if terrain.is_water(q.x, q.z, -0.5):
+				dry = false   # no river runs through the camp
+	var apart: bool = WPlaces.spos("hornring").distance_to(WPlaces.spos("stillwater")) > 400.0
+	var folk_there: bool = people.has("yeva") and people.has("doran") and (people.yeva.pos as Vector3).distance_to(hp) < 25.0 and (people.doran.pos as Vector3).distance_to(hp) < 25.0
+	var town_safe: bool = safe_at(hp) and settlement_at(hp) == "hornring"
+	var no_ruin_in := not ruins.any(func(ru): return ru.has("far") and Vector2(ru.pos.x, ru.pos.z).distance_to(WPlaces.spos("hornring")) < 90.0)
+	# The ghost herd: the Pale Steppe's own event, its ghosts and stalkers, and never elsewhere
+	var crossed := false
+	var ghosts := 0
+	var runners := 0
+	for tries in 20:
+		for id in events.active.keys():
+			shared("_w_event_end", [id, false, -1])
+		events._start_one(ring.pos)
+		for id in events.active:
+			var ev: Dictionary = events.active[id]
+			if ev.kind == "herd":
+				crossed = true
+				for f in ev.foes:
+					if is_instance_valid(f):
+						if str(f.variant) == "herd_ghost":
+							ghosts += 1
+						else:
+							runners += 1
+		if crossed:
+			break
+	var only_steppe := true
+	for tries in 12:
+		for id in events.active.keys():
+			shared("_w_event_end", [id, false, -1])
+		events._start_one(gpos(WPlaces.spos("cinderwick")))
+		for id in events.active:
+			if events.active[id].kind == "herd":
+				only_steppe = false
+	print("HERD crossed=%s ghosts=%d runners=%d only_steppe=%s pays=%s" % [crossed, ghosts, runners, only_steppe, WEvents.GIVES.herd[0][0]])
+	print("HORNRING dry=%s level=%s apart=%s folk=%s safe=%s clear=%s at=%s" % [dry, level, apart, folk_there, town_safe, no_ruin_in, hp])
+	print("STEPPE own=%s stories=%s chest=%s chest_in=%s hums=%s humming=%s breath=%s fords=%s guard=%d inside=%d hornring=%s herd=%s kinds=%s gain=%.1f/%.1f" % [own, stories, chest, chest_in, hums, humming, breath, ford_ok, guard, inside, dry and level and apart and folk_there and town_safe and no_ruin_in, crossed and ghosts > 0 and runners > 0 and only_steppe, kinds, night_gain, day_gain])
+	get_tree().quit()
+
+
+## Testing aid: a look at each of the Pale Steppe's own places, inside a kurgan, and Hornring. Renders only.
+func debug_steppeshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.kind = "clear"
+	clock = 11.0
+	hud.visible = false
+	if player.weapon:
+		player.weapon.visible = false
+	var out := OS.get_environment("SHOT_DIR")
+	var shots: Array = []   # [kind, local eye, local look]
+	shots.append(["kurgan", Vector3(7, 3, 20), Vector3(0, 2.0, -5)])
+	shots.append(["kurgan_in", Vector3(0.4, 1.6, 0.8), Vector3(0, 0.8, -10)])
+	shots.append(["singring", Vector3(10, 3, 10), Vector3(0, 1.2, 0)])
+	shots.append(["lonetree", Vector3(9, 2.5, 9), Vector3(0, 3.5, 0)])
+	shots.append(["ford", Vector3(6, 3.5, 7), Vector3(0, 0.0, -6)])
+	shots.append(["bellpost", Vector3(5, 2.5, 5), Vector3(0, 3.0, 0)])
+	shots.append(["hornring", Vector3(0, 14, 34), Vector3(0, 0, 0)])
+	var only := OS.get_environment("STEPPE_ONLY").split(",", false)
+	for sh in shots:
+		if not only.is_empty() and not str(sh[0]) in only:
+			continue
+		var kind: String = str(sh[0]).trim_suffix("_in")
+		var at := Vector3.ZERO
+		var yaw := 0.0
+		if kind == "hornring":
+			at = gpos(WPlaces.spos("hornring"))
+		else:
+			var r = null
+			for x in ruins:
+				if x.kind == kind and str(x.get("far", "")) == "steppe":
+					r = x
+					break
+			if r == null:
+				continue
+			at = r.pos
+			yaw = float(r.get("yaw", 0.0))
+		var eye: Vector3 = at + (sh[1] as Vector3).rotated(Vector3.UP, yaw)
+		var look: Vector3 = at + (sh[2] as Vector3).rotated(Vector3.UP, yaw)
+		var gy: float = terrain.height_at(eye.x, eye.z)
+		if not str(sh[0]).ends_with("_in"):
+			eye.y = maxf(eye.y, gy + (sh[1] as Vector3).y)
+		else:
+			eye.y = gy + 0.1
+		look.y = terrain.height_at(look.x, look.z) + (sh[2] as Vector3).y
+		var to: Vector3 = look - eye
+		player.place(eye - Vector3(0, 1.6, 0), atan2(-to.x, -to.z))
+		player.yaw = atan2(-to.x, -to.z)
+		player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+		await get_tree().create_timer(5.0).timeout
+		get_viewport().get_texture().get_image().save_png(out + "/steppe_%s.png" % sh[0])
 	get_tree().quit()
 
 

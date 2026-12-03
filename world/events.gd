@@ -15,10 +15,11 @@ const KINDS := {
 	"geysers": {"name": "The vents wake", "say": "The ground roars: the steam vents are bursting, and something comes up with them", "color": Color(0.85, 0.92, 1.0, 0.24)},
 	"lightsout": {"name": "The lights go out", "say": "Every sign in the city goes dark at once, and something walks in the dark", "color": Color(0.7, 0.85, 1.0, 0.22)},
 	"hatches": {"name": "The domes open", "say": "Hatches bang open across the dunes: the tunnels are emptying", "color": Color(0.8, 0.7, 0.5, 0.22)},
+	"herd": {"name": "The ghost herd", "say": "Hooves on the wind: a ghost herd is crossing the grass, and things run with it", "color": Color(0.88, 0.9, 0.95, 0.24)},
 	"convoy": {"name": "A trade caravan", "say": "A trade caravan between two safe towns has been set upon", "color": Color(0.5, 0.9, 0.6, 0.22)},
 }
 ## Each far land's own event, only where it starts on that land.
-const OWN := {"frost": "geysers", "quiet": "lightsout", "domes": "hatches"}
+const OWN := {"frost": "geysers", "steppe": "herd", "quiet": "lightsout", "domes": "hatches"}
 const CAMP_LAST := 1200.0   ## a raid camp stays until it is broken, or for twenty minutes
 ## What each gives every pilgrim near when it is done: [item, low, high].
 const GIVES := {
@@ -30,6 +31,7 @@ const GIVES := {
 	"geysers": [["ice_iron", 2, 4], ["salt_crystal", 2, 4], ["fittings_fine", 1, 2]],
 	"lightsout": [["lens_glass", 2, 4], ["salt_crystal", 1, 3], ["clockwork", 1, 1]],
 	"hatches": [["dome_steel", 2, 4], ["rounds", 12, 24], ["fittings_fine", 1, 2]],
+	"herd": [["steppe_horn", 2, 4], ["hide", 2, 4], ["fittings_fine", 1, 2]],
 	"camp": [["salt", 60, 110], ["rounds", 20, 40], ["fittings_fine", 2, 3], ["tempered", 1, 2], ["bandage", 2, 4]],
 }
 
@@ -66,7 +68,7 @@ func host_tick(delta: float) -> void:
 					w.shared("_w_safety", [tn, -w.SAFETY_FLED, ""])
 				_dig_in(e.pos)
 			continue
-		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers", "lightsout", "hatches"] and e.has("foes") and e.foes.size() > 0:
+		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers", "lightsout", "hatches", "herd"] and e.has("foes") and e.foes.size() > 0:
 			if _alive(e) == 0:
 				w.shared("_w_event_end", [id, true, -1])
 
@@ -113,7 +115,7 @@ func _start_one(near = null) -> void:
 		kinds = ["convoy"]
 	if w.night:
 		kinds.erase("star")   # a star is a day's find; the night has enough
-	# Each far land has its own: on the Frostmark, the vents wake
+	# Each far land has its own (see OWN): on the Frostmark, the vents wake
 	for own in OWN.values():
 		kinds.erase(own)
 	var at_land: String = w.land_at(from)
@@ -171,6 +173,16 @@ func _start_one(near = null) -> void:
 			"hatches":
 				for k in WCrowd.scale(w, randi_range(5, 7)):
 					var f = w._spawn_one("tunnel_unlit" if k % 3 != 2 else "unlit_gun", p, 2.0, 12.0, true)
+					if f:
+						e.foes.append(f)
+			"herd":
+				# The herd itself (each ghost brings its own few), and the stalkers that run in the grass beside it
+				for k in randi_range(1, 2):
+					var f = w._spawn_one("herd_ghost", p, 6.0, 14.0, true)
+					if f:
+						e.foes.append(f)
+				for k in WCrowd.scale(w, randi_range(2, 4)):
+					var f = w._spawn_one("grass_stalker" if k % 3 != 2 else "howler", p, 4.0, 14.0, true)
 					if f:
 						e.foes.append(f)
 			"star", "cache":
@@ -277,6 +289,17 @@ func start(id: int, kind: String, p: Vector3) -> void:
 				_part(n, w.cyl(Vector3.ZERO, 0.62, 0.32, w._m.cold, false), at + Vector3(0, 0.12, 0), Vector3.ZERO)
 				_part(n, w.cyl(Vector3.ZERO, 0.75, 0.08, w._m.rust, false), at + Vector3(0, 0.75, 0.75), Vector3(1.2, 0, 0))
 				WDress.steam(n, at + Vector3(0, 0.4, 0), 1.0, 6)
+		"herd":
+			# A wide track of grass trodden flat, the way the herd went, and the bones of one that fell
+			var rr := RandomNumberGenerator.new()
+			rr.seed = id * 37
+			var dir := rr.randf() * TAU
+			for k2 in 7:
+				var along := Vector3(cos(dir), 0, sin(dir)) * (k2 - 3) * 4.0 + Vector3(-sin(dir), 0, cos(dir)) * rr.randf_range(-2.5, 2.5)
+				along.y = w.terrain.height_at(p.x + along.x, p.z + along.z) - p.y
+				_part(n, w.box(Vector3.ZERO, Vector3(4.6, 0.06, rr.randf_range(2.0, 3.4)), w._m.soil, false), along + Vector3(0, 0.03, 0), Vector3(0, -dir + rr.randf_range(-0.2, 0.2), 0))
+			var at := Vector3(1.5, w.terrain.height_at(p.x + 1.5, p.z + 1.0) - p.y + 0.06, 1.0)
+			n.add_child(WDress.horse_skull(w, at, rr.randf() * TAU))
 		"swarm":
 			for k2 in 5:
 				var a := TAU * k2 / 5.0

@@ -341,6 +341,22 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 		"trench":
 			# A gun trench along the dune: sandbags, rusted guns pointing out to sea, shells in heaps
 			gun_trench(w, n, rr)
+		"kurgan":
+			# A round grass mound over a timber room: a timber door, its stone slab rolled aside, horse skulls
+			# on stakes about it, and the riders' horse-gear laid in the room with them
+			kurgan(w, n, rr)
+		"singring":
+			# Tall grey stones in a ring, leaning a little; they hum at night
+			sing_ring(w, n, rr)
+		"lonetree":
+			# One tree alone on the grass, hung with rags and offerings, bowls and a cairn at its foot
+			lone_tree(w, n, rr)
+		"ford":
+			# Stepping stones across a slow river, a post on the bank with a skull on it
+			ford(w, n, rr)
+		"bellpost":
+			# A tall post with bronze bells on a crossbar, horse-hair tassels, a cairn at its foot
+			bell_post(w, n, rr)
 		"camp":
 			# Tents about a cold fire, the camp's things left as they were
 			for k in 3:
@@ -439,6 +455,8 @@ const TOWN_LOOK := {
 		"wall": [["scan", "cement_bag", 1.3, false], ["scan", "barrel_03", 1.05, true], ["scan", "old_military_crate", 1.3, true], ["scan", "namaqualand_boulder_02", 1.0, true]]},
 	"emberhollow": {"square": [["grave", "fire-basket", 3.0, false], ["grave", "fire-basket", 3.0, false], ["town", "cart", 2.2, true], ["grave", "shovel-dirt", 2.2, false]],
 		"wall": [["scan", "namaqualand_boulder_02", 1.2, true], ["scan", "tree_stump_01", 1.2, true], ["scan", "barrel_stove", 1.1, true], ["scan", "barrel_03", 1.05, true]]},
+	"hornring": {"square": [["grave", "hay-bale", 2.2, true], ["food", "pot-stew", 2.0, false], ["town", "cart", 2.2, true], ["food", "bag", 1.8, false], ["grave", "hay-bale-bundled", 2.2, true]],
+		"wall": [["grave", "hay-bale", 2.2, true], ["food", "barrel", 1.4, true], ["town", "wheel", 2.0, false], ["scan", "wicker_basket_01", 2.0, false], ["food", "bag", 1.8, false]]},
 	"lastlight": {"square": [["grave", "lightpost-single", 2.8, true], ["grave", "lightpost-single", 2.8, true], ["castle", "flag-banner-long", 2.0, false], ["town", "fountain-round", 1.6, true]],
 		"wall": [["castle", "wall-half", 2.2, true], ["scan", "namaqualand_boulder_05", 1.4, true], ["castle", "stairs-stone", 2.4, true], ["scan", "barrel_03", 1.05, true]]},
 }
@@ -467,6 +485,19 @@ static func town(w, k: String, c: Vector3, r: float, plan: Array, folk: Array) -
 			if (t as Vector2).distance_to(off) < fr + 1.2:
 				return false
 		return true
+	if k == "hornring":
+		# The herders' felt tents, in a ring about the fire between the halls
+		var tents := 0
+		for t in 90:
+			if tents >= 6:
+				break
+			var a := rr.randf() * TAU
+			var off := Vector2(cos(a), sin(a)) * rr.randf_range(r * 0.32, r * 0.6)
+			if not clear.call(off, 2.6):
+				continue
+			taken.append(off)
+			tents += 1
+			tent(w, n, Vector3(off.x, w.terrain.height_at(c.x + off.x, c.z + off.y) - c.y, off.y), atan2(-off.x, -off.y), rr)
 	for ring in [["square", 3.4, 5.4, 7], ["wall", r - 2.4, r - 1.5, 16]]:
 		var list: Array = look[ring[0]]
 		var want: int = ring[3]
@@ -1203,3 +1234,390 @@ static func gun_trench(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 	kp(n, "pirate", "crate", ground(w, n, Vector3(0, 0, 1.6)), rr.randf() * TAU, 1.2, true)
 	_slab(w, n, ground(w, n, Vector3(1.2, 0, 1.4)) + Vector3(0, 1.1, 0), Vector3(0.15, 2.2, 0.15), w._m.wood, false)
 	scatter(w, n, "dunes", rr, 3, 8.0, 12.0)
+# ------------------------------------------------------------------ the Pale Steppe's own places
+
+static var _grass: StandardMaterial3D
+static var _felt: StandardMaterial3D
+static var _bronze: StandardMaterial3D
+static var _leafy: StandardMaterial3D
+static var _ribbons: Array = []
+
+static func steppe_turf(w) -> StandardMaterial3D:
+	if _grass == null:
+		_grass = w.mat(Color(0.47, 0.47, 0.36), 1.0, 0.45, 0.4)
+	return _grass
+
+
+static func felt(w) -> StandardMaterial3D:
+	if _felt == null:
+		_felt = w.mat(Color(0.76, 0.72, 0.62), 1.0, 0.3, 0.8)
+	return _felt
+
+
+static func bronze(w) -> StandardMaterial3D:
+	if _bronze == null:
+		_bronze = w.mat(Color(0.55, 0.4, 0.2), 0.45, 0.2, 0.5, 0.75)
+	return _bronze
+
+
+static func ribbon(w, i: int) -> StandardMaterial3D:
+	if _ribbons.is_empty():
+		for col in [Color(0.25, 0.4, 0.72), Color(0.9, 0.88, 0.82), Color(0.66, 0.2, 0.16), Color(0.85, 0.7, 0.3)]:
+			_ribbons.append(w.mat(col, 1.0, 0.2, 1.0))
+	return _ribbons[i % _ribbons.size()]
+
+
+## A horse's skull, code-drawn: the long face, the brain-pan, the eye holes.
+static func horse_skull(w, at: Vector3, yaw: float, pitch := 0.0) -> Node3D:
+	var sk := Node3D.new()
+	sk.position = at
+	sk.rotation = Vector3(pitch, yaw, 0)
+	var bone: Material = w._m.bone
+	var pan := MeshInstance3D.new()
+	var sph := SphereMesh.new()
+	sph.radius = 0.5
+	sph.height = 1.0
+	sph.radial_segments = 10
+	sph.rings = 6
+	pan.mesh = sph
+	pan.material_override = bone
+	pan.scale = Vector3(0.24, 0.2, 0.28)
+	pan.position = Vector3(0, 0.1, 0.12)
+	sk.add_child(pan)
+	var face := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.055
+	cm.bottom_radius = 0.1
+	cm.height = 0.48
+	cm.radial_segments = 8
+	face.mesh = cm
+	face.material_override = bone
+	face.rotation.x = -PI * 0.5   # the narrow end forward (-z)
+	face.position = Vector3(0, 0.06, -0.26)
+	sk.add_child(face)
+	for side in [-1.0, 1.0]:
+		var eye := MeshInstance3D.new()
+		var em := SphereMesh.new()
+		em.radius = 0.045
+		em.height = 0.09
+		eye.mesh = em
+		eye.material_override = w._m.cold
+		eye.position = Vector3(side * 0.1, 0.14, 0.0)
+		sk.add_child(eye)
+	return sk
+
+
+## A stake with a horse's skull on it.
+static func skull_stake(w, n: Node3D, at: Vector3, yaw: float, h := 2.0) -> void:
+	var st: MeshInstance3D = w.cyl(Vector3.ZERO, 0.08, h, w._m.darkwood, false, 0.06, 6)
+	_own(n, st)
+	st.position = at + Vector3(0, h * 0.5 - 0.2, 0)
+	n.add_child(horse_skull(w, at + Vector3(0, h - 0.18, 0), yaw, 0.35))
+
+
+static func kurgan(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var wood: Material = w._m.darkwood
+	# The mound: round and low, grassed over, the timber room under its middle
+	var mound := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 10.5
+	sm.height = 15.0
+	sm.radial_segments = 24
+	sm.rings = 12
+	mound.mesh = sm
+	mound.material_override = steppe_turf(w)
+	n.add_child(mound)
+	mound.position = ground(w, n, Vector3(0, 0, -7.5)) + Vector3(0, -2.2, 0)
+	# The passage (3.2 wide, from the door at z 2.6 to the room) and the room (6 by 7.5), all of timber
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	n.add_child(body)
+	var parts: Array = [
+		# [centre, size]: the passage's walls and roof, the room's walls and roof, the door's posts and lintel
+		[Vector3(-1.85, 1.5, -1.1), Vector3(0.45, 3.0, 7.4)], [Vector3(1.85, 1.5, -1.1), Vector3(0.45, 3.0, 7.4)],
+		[Vector3(0, 3.15, -1.1), Vector3(4.4, 0.4, 7.4)],
+		[Vector3(-3.25, 1.7, -8.55), Vector3(0.45, 3.4, 7.5)], [Vector3(3.25, 1.7, -8.55), Vector3(0.45, 3.4, 7.5)],
+		[Vector3(0, 1.7, -12.5), Vector3(6.95, 3.4, 0.45)], [Vector3(0, 3.55, -8.55), Vector3(7.4, 0.4, 8.4)],
+		[Vector3(-2.55, 1.7, -4.8), Vector3(1.4, 3.4, 0.45)], [Vector3(2.55, 1.7, -4.8), Vector3(1.4, 3.4, 0.45)],
+		[Vector3(-1.95, 1.7, 2.6), Vector3(0.45, 3.4, 0.45)], [Vector3(1.95, 1.7, 2.6), Vector3(0.45, 3.4, 0.45)],
+		[Vector3(0, 3.5, 2.6), Vector3(4.6, 0.45, 0.55)],
+	]
+	for part in parts:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = part[1]
+		mi.mesh = bm
+		mi.material_override = wood
+		n.add_child(mi)
+		var c: Vector3 = part[0]
+		var at := ground(w, n, Vector3(c.x, 0, c.z)) + Vector3(0, c.y, 0)
+		mi.position = at
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = part[1]
+		cs.shape = bs
+		cs.position = at
+		body.add_child(cs)
+	# Log ends showing along the walls, so they read as timber laid flat
+	for side in [-1.0, 1.0]:
+		for k in 4:
+			var lg: MeshInstance3D = w.cyl(Vector3.ZERO, 0.17, 7.3, w._m.wood, false, -1.0, 6)
+			_own(n, lg)
+			lg.rotation.x = PI * 0.5
+			lg.position = ground(w, n, Vector3(side * 1.6, 0, -1.1)) + Vector3(0, 0.35 + k * 0.7, 0)
+	# A floor of boards down the passage and in the room
+	for z in range(2, -13, -2):
+		var fl := MeshInstance3D.new()
+		var fbm := BoxMesh.new()
+		fbm.size = Vector3(6.2 if z < -4 else 3.3, 0.2, 2.05)
+		fl.mesh = fbm
+		fl.material_override = w._m.wood
+		n.add_child(fl)
+		fl.position = ground(w, n, Vector3(0, 0, float(z))) + Vector3(0, 0.02, 0)
+	# The door's stone slab, rolled aside and leant on the mound
+	var door := MeshInstance3D.new()
+	var dm := BoxMesh.new()
+	dm.size = Vector3(2.3, 2.9, 0.35)
+	door.mesh = dm
+	door.material_override = w._m.stone
+	n.add_child(door)
+	door.position = ground(w, n, Vector3(-3.6, 0, 3.0)) + Vector3(0, 1.2, 0)
+	door.rotation = Vector3(0.18, 0.4, 0.08)
+	# Horse skulls on the lintel and on stakes round the mound, a stone rider on top
+	for x in [-1.0, 0.0, 1.0]:
+		n.add_child(horse_skull(w, ground(w, n, Vector3(x, 0, 2.95)) + Vector3(0, 3.6, 0), PI, -0.5))
+	for k in 9:
+		var a := PI * 0.5 + TAU * (k + 0.5) / 10.0   # round the mound, the gap at the door
+		var off := Vector3(cos(a) * 13.0, 0, -7.5 + sin(a) * 13.0)
+		skull_stake(w, n, ground(w, n, off), atan2(-off.x, -(off.z + 7.5)) + rr.randf_range(-0.3, 0.3), rr.randf_range(1.8, 2.3))
+	var rider := MeshInstance3D.new()
+	var rm := BoxMesh.new()
+	rm.size = Vector3(0.7, 1.8, 0.45)
+	rider.mesh = rm
+	rider.material_override = w._m.stone
+	n.add_child(rider)
+	rider.position = ground(w, n, Vector3(0, 0, -7.5)) + Vector3(0, 5.9, 0)
+	rider.rotation = Vector3(0.05, rr.randf() * TAU, 0.04)
+	# The room: horse skulls along the walls, the riders' gear, a bier with the bones on it, lamplight
+	for side in [-1.0, 1.0]:
+		for k in 3:
+			n.add_child(horse_skull(w, ground(w, n, Vector3(side * 2.75, 0, -6.4 - k * 2.2)) + Vector3(0, 0.05, 0), side * PI * 0.5 + rr.randf_range(-0.3, 0.3)))
+	var bier: MeshInstance3D = w.box(Vector3.ZERO, Vector3(1.1, 0.5, 2.3), wood, false)
+	_own(n, bier)
+	bier.position = ground(w, n, Vector3(2.0, 0, -9.6)) + Vector3(0, 0.25, 0)
+	_bones_at(w, n, ground(w, n, Vector3(2.0, 0, -9.6)) + Vector3(0, 0.45, 0), rr)
+	var saddle: Node3D = (load("res://assets/models/mounts/saddle.glb") as PackedScene).instantiate()
+	n.add_child(saddle)
+	saddle.position = ground(w, n, Vector3(-2.1, 0, -9.4)) + Vector3(0, 0.55, 0)
+	saddle.rotation.y = PI * 0.5
+	saddle.scale = Vector3.ONE * 0.8
+	var stand: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.5, 0.55, 1.0), wood, false)
+	_own(n, stand)
+	stand.position = ground(w, n, Vector3(-2.1, 0, -9.4)) + Vector3(0, 0.27, 0)
+	# A bridle's bronze bits and rings on the floor, and a horn laid by the chest
+	for k in 4:
+		var ring: MeshInstance3D = w.cyl(Vector3.ZERO, 0.09, 0.03, bronze(w), false, -1.0, 10)
+		_own(n, ring)
+		ring.position = ground(w, n, Vector3(-1.6 + k * 0.22, 0, -11.6)) + Vector3(0, 0.14, 0)
+	var horn: MeshInstance3D = w.cyl(Vector3.ZERO, 0.09, 0.9, w._m.bone, false, 0.02, 8)
+	_own(n, horn)
+	horn.position = ground(w, n, Vector3(1.2, 0, -11.4)) + Vector3(0, 0.2, 0)
+	horn.rotation = Vector3(0, 0.6, PI * 0.42)
+	kp(n, "food", "bag", ground(w, n, Vector3(-2.4, 0, -11.6)), rr.randf() * TAU, 1.6)
+	for z in [-1.5, -9.0]:
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.58, 0.28)
+		l.light_energy = 0.9 if z < -5.0 else 0.45
+		l.omni_range = 6.5
+		n.add_child(l)
+		l.position = ground(w, n, Vector3(0, 0, z)) + Vector3(0, 2.2, 0)
+	kp(n, "grave", "lantern-candle", ground(w, n, Vector3(-2.6, 0, -6.0)), 0.0, 2.0)
+	kp(n, "grave", "lantern-candle", ground(w, n, Vector3(1.2, 0, -1.5)), 0.0, 1.8)
+
+
+static func sing_ring(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	n.add_child(body)
+	for k in 9:
+		var a := TAU * k / 9.0 + rr.randf_range(-0.08, 0.08)
+		var size := Vector3(rr.randf_range(0.8, 1.1), rr.randf_range(2.6, 3.8), rr.randf_range(0.5, 0.7))
+		var at := ground(w, n, Vector3(cos(a), 0, sin(a)) * 6.4)
+		var st := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = size
+		st.mesh = bm
+		st.material_override = w._m.stone
+		n.add_child(st)
+		st.position = at + Vector3(0, size.y * 0.5 - 0.4, 0)
+		st.rotation = Vector3(0, -a + PI * 0.5, rr.randf_range(-0.07, 0.07))
+		st.rotate_object_local(Vector3.RIGHT, -0.06)   # each leaning out a little
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = size
+		cs.shape = bs
+		cs.transform = st.transform
+		body.add_child(cs)
+		# The hole the wind sings through
+		var hole: MeshInstance3D = w.cyl(Vector3.ZERO, 0.13, size.z + 0.04, w._m.cold, false, -1.0, 8)
+		_own(st, hole)
+		hole.position = Vector3(0, size.y * 0.25, 0)
+		hole.rotation.x = PI * 0.5
+	# A flat stone in the middle, with what was left on it
+	var mid: MeshInstance3D = w.cyl(Vector3.ZERO, 1.2, 0.5, w._m.darkstone, true, 1.0, 10)
+	_own(n, mid)
+	mid.position = ground(w, n, Vector3.ZERO) + Vector3(0, 0.1, 0)
+	var top := ground(w, n, Vector3.ZERO) + Vector3(0, 0.35, 0)
+	kp(n, "grave", "candle", top + Vector3(-0.4, 0, 0.2), 0.0, 1.8)
+	kp(n, "grave", "detail-bowl", top + Vector3(0.4, 0, -0.1), 0.0, 2.0)
+	n.add_child(horse_skull(w, top + Vector3(0, 0.05, -0.5), rr.randf() * TAU))
+
+
+static func lone_tree(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var base := ground(w, n, Vector3.ZERO)
+	var bark: Material = w._m.darkwood
+	if _leafy == null:
+		_leafy = w.mat(Color(0.4, 0.45, 0.3), 1.0, 0.4, 0.6)
+	var trunk: MeshInstance3D = w.cyl(Vector3.ZERO, 0.6, 5.5, bark, true, 0.38, 9)
+	_own(n, trunk)
+	trunk.position = base + Vector3(0, 2.6, 0)
+	var tips: Array = []
+	for k in 6:
+		var a := TAU * k / 6 + rr.randf_range(-0.3, 0.3)
+		var ln := rr.randf_range(2.6, 3.8)
+		var holder := Node3D.new()
+		n.add_child(holder)
+		holder.position = base + Vector3(0, rr.randf_range(3.6, 4.8), 0)
+		holder.rotation = Vector3(0, -a, 0)
+		var br: MeshInstance3D = w.cyl(Vector3.ZERO, 0.2, ln, bark, false, 0.08, 6)
+		_own(holder, br)
+		br.position = Vector3(ln * 0.4, ln * 0.3, 0)
+		br.rotation.z = -0.95
+		var tip: Vector3 = holder.position + Vector3(cos(a), 0, sin(a)) * ln * 0.8 + Vector3(0, ln * 0.6, 0)
+		tips.append(tip)
+		# Rags tied on, hanging from the branch
+		for j in 2:
+			var t := 0.4 + j * 0.25
+			var rag: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.1, rr.randf_range(0.5, 0.9), 0.03), ribbon(w, k * 2 + j), false)
+			_own(n, rag)
+			rag.position = holder.position + Vector3(cos(a), 0, sin(a)) * ln * t + Vector3(0, ln * 0.6 * t - 0.4, 0)
+			rag.rotation.y = rr.randf() * TAU
+	# The crown: broad and low, as the wind has it
+	for tip in tips:
+		var leaf: MeshInstance3D = w.sphere(Vector3.ZERO, rr.randf_range(1.8, 2.5), _leafy, false, 0.55)
+		_own(n, leaf)
+		leaf.position = tip + Vector3(0, 0.3, 0)
+	var crown: MeshInstance3D = w.sphere(Vector3.ZERO, 3.0, _leafy, false, 0.5)
+	_own(n, crown)
+	crown.position = base + Vector3(0, 6.6, 0)
+	# At its foot: a cairn, bowls of milk long dried, a horse's skull, coins pressed into the bark
+	for k in 7:
+		var a := TAU * k / 7
+		kp(n, "scan", "namaqualand_boulder_05", ground(w, n, Vector3(1.6 + cos(a) * 0.5, 0, 1.4 + sin(a) * 0.5)), rr.randf() * TAU, rr.randf_range(0.25, 0.4))
+	kp(n, "scan", "namaqualand_boulder_02", ground(w, n, Vector3(1.6, 0, 1.4)) + Vector3(0, 0.15, 0), rr.randf() * TAU, 0.35)
+	kp(n, "grave", "detail-bowl", ground(w, n, Vector3(-1.0, 0, 0.9)), 0.0, 2.2)
+	kp(n, "grave", "detail-bowl", ground(w, n, Vector3(-0.6, 0, 1.3)), 0.0, 2.0)
+	kp(n, "grave", "candle", ground(w, n, Vector3(-1.3, 0, 0.4)), 0.0, 1.8)
+	n.add_child(horse_skull(w, ground(w, n, Vector3(0.9, 0, -1.0)) + Vector3(0, 0.08, 0), rr.randf() * TAU))
+	for k in 5:
+		var coin: MeshInstance3D = w.cyl(Vector3.ZERO, 0.05, 0.02, bronze(w), false, -1.0, 8)
+		_own(n, coin)
+		var a := rr.randf_range(-0.8, 0.8)
+		coin.position = base + Vector3(sin(a) * 0.56, rr.randf_range(1.0, 1.8), cos(a) * 0.56)
+		coin.rotation = Vector3(PI * 0.5, a, 0)
+
+
+## Stepping stones across the river: they run out along -z (the level turns the ford to face the water),
+## each set so its top stands just above the water, until the far bank.
+static func ford(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var water: float = WIsles.SEA_Y - n.position.y
+	# The stones begin a step before the water's edge
+	var z := -1.2
+	while z > -20.0 and ground(w, n, Vector3(0, 0, z - 1.4)).y > water + 0.25:
+		z -= 1.0
+	var dry_after := 0
+	for k in 34:
+		var off := Vector3(rr.randf_range(-0.35, 0.35), 0, z)
+		var g := ground(w, n, off)
+		if g.y > water + 0.5 and k > 2:
+			dry_after += 1
+			if dry_after > 1:
+				break
+		var top := maxf(g.y + 0.22, water + 0.2)
+		var hgt := top - g.y + 0.3
+		var st: MeshInstance3D = w.cyl(Vector3.ZERO, rr.randf_range(0.5, 0.62), hgt, w._m.stone, true, rr.randf_range(0.4, 0.5), 8)
+		_own(n, st)
+		st.position = Vector3(off.x, g.y - 0.3 + hgt * 0.5, off.z)
+		st.rotation.y = rr.randf() * TAU
+		z -= rr.randf_range(1.25, 1.45)
+	# A post on the near bank with a skull on it, a rope to a second, and a cairn to find it by
+	skull_stake(w, n, ground(w, n, Vector3(-1.4, 0, 0.2)), 0.0, 2.4)
+	var post: MeshInstance3D = w.cyl(Vector3.ZERO, 0.1, 2.0, w._m.darkwood, true, 0.08, 6)
+	_own(n, post)
+	post.position = ground(w, n, Vector3(1.4, 0, 0.2)) + Vector3(0, 0.8, 0)
+	var rope: MeshInstance3D = w.box(Vector3.ZERO, Vector3(2.8, 0.04, 0.04), w._m.thatch, false)
+	_own(n, rope)
+	rope.position = ground(w, n, Vector3(0, 0, 0.2)) + Vector3(0, 1.55, 0)
+	for k in 6:
+		var a := TAU * k / 6
+		kp(n, "scan", "namaqualand_boulder_05", ground(w, n, Vector3(-2.6 + cos(a) * 0.45, 0, 2.2 + sin(a) * 0.45)), rr.randf() * TAU, rr.randf_range(0.22, 0.35))
+	kp(n, "food", "bag", ground(w, n, Vector3(1.8, 0, 2.0)), rr.randf() * TAU, 1.6)
+
+
+static func bell_post(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var base := ground(w, n, Vector3.ZERO)
+	var post: MeshInstance3D = w.cyl(Vector3.ZERO, 0.17, 5.2, w._m.darkwood, true, 0.13, 8)
+	_own(n, post)
+	post.position = base + Vector3(0, 2.4, 0)
+	var bar: MeshInstance3D = w.box(Vector3.ZERO, Vector3(2.6, 0.16, 0.16), w._m.darkwood, false)
+	_own(n, bar)
+	bar.position = base + Vector3(0, 4.55, 0)
+	for x in [-1.0, 1.0]:
+		var big: bool = x > 0.0
+		var cord: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.03, 0.3, 0.03), w._m.thatch, false)
+		_own(n, cord)
+		cord.position = base + Vector3(x, 4.35, 0)
+		var bell: MeshInstance3D = w.cyl(Vector3.ZERO, 0.3 if big else 0.22, 0.45 if big else 0.34, bronze(w), false, 0.12 if big else 0.09, 12)
+		_own(n, bell)
+		bell.position = base + Vector3(x, 4.0 if big else 4.05, 0)
+		var clap: MeshInstance3D = w.sphere(Vector3.ZERO, 0.06, w._m.iron)
+		_own(n, clap)
+		clap.position = bell.position + Vector3(0, -0.26, 0)
+		# Horse-hair tassels beside it
+		for j in 3:
+			var hair: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.05, 0.7, 0.05), w._m.cold if j % 2 == 0 else ribbon(w, 1), false)
+			_own(n, hair)
+			hair.position = base + Vector3(x * (0.55 + j * 0.15), 4.15, 0.02)
+	# Ribbons wound round the post, and a cairn at its foot
+	for k in 4:
+		var rb: MeshInstance3D = w.cyl(Vector3.ZERO, 0.19, 0.12, ribbon(w, k), false, -1.0, 8)
+		_own(n, rb)
+		rb.position = base + Vector3(0, 1.4 + k * 0.35, 0)
+	for k in 7:
+		var a := TAU * k / 7
+		kp(n, "scan", "namaqualand_boulder_05", ground(w, n, Vector3(cos(a) * 0.7, 0, sin(a) * 0.7)), rr.randf() * TAU, rr.randf_range(0.25, 0.4))
+	n.add_child(horse_skull(w, ground(w, n, Vector3(0.6, 0, 0.9)) + Vector3(0, 0.08, 0), rr.randf() * TAU))
+	scatter(w, n, "ash", rr, 2, 8.0, 12.0)
+
+
+## A herder's round felt tent, its door toward the fire.
+static func tent(w, n: Node3D, at: Vector3, yaw: float, rr: RandomNumberGenerator) -> void:
+	var t := Node3D.new()
+	n.add_child(t)
+	t.position = at
+	t.rotation.y = yaw
+	var wall: MeshInstance3D = w.cyl(Vector3.ZERO, 2.3, 1.8, felt(w), true, -1.0, 16)
+	_own(t, wall)
+	wall.position = Vector3(0, 0.8, 0)
+	var roof: MeshInstance3D = w.cyl(Vector3.ZERO, 2.5, 1.2, felt(w), false, 0.35, 16)
+	_own(t, roof)
+	roof.position = Vector3(0, 2.3, 0)
+	var crown: MeshInstance3D = w.cyl(Vector3.ZERO, 0.4, 0.18, w._m.darkwood, false, -1.0, 10)
+	_own(t, crown)
+	crown.position = Vector3(0, 2.95, 0)
+	var band: MeshInstance3D = w.cyl(Vector3.ZERO, 2.33, 0.2, ribbon(w, rr.randi() % 4), false, -1.0, 16)
+	_own(t, band)
+	band.position = Vector3(0, 1.4, 0)
+	var door: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.95, 1.45, 0.12), ribbon(w, 2), false)
+	_own(t, door)
+	door.position = Vector3(0, 0.72, 2.3)   # +z: toward the fire
