@@ -13,6 +13,7 @@ const KINDS := {
 	"swarm": {"name": "A box cat swarm", "say": "Screaming from the ruins: box cats are gathering", "color": Color(0.85, 0.85, 0.6, 0.2)},
 	"camp": {"name": "A raid camp", "say": "Left alone, the raiders dug in: a raid camp", "color": Color(0.9, 0.2, 0.15, 0.24)},
 	"geysers": {"name": "The vents wake", "say": "The ground roars: the steam vents are bursting, and something comes up with them", "color": Color(0.85, 0.92, 1.0, 0.24)},
+	"herd": {"name": "The ghost herd", "say": "Hooves on the wind: a ghost herd is crossing the grass, and things run with it", "color": Color(0.88, 0.9, 0.95, 0.24)},
 	"convoy": {"name": "A trade caravan", "say": "A trade caravan between two safe towns has been set upon", "color": Color(0.5, 0.9, 0.6, 0.22)},
 }
 const CAMP_LAST := 1200.0   ## a raid camp stays until it is broken, or for twenty minutes
@@ -24,6 +25,7 @@ const GIVES := {
 	"swarm": [["salt", 20, 40], ["meat", 2, 4], ["fittings_fine", 1, 1]],
 	"convoy": [["salt", 40, 70], ["coin", 2, 4], ["fittings_fine", 1, 2]],
 	"geysers": [["ice_iron", 2, 4], ["salt_crystal", 2, 4], ["fittings_fine", 1, 2]],
+	"herd": [["steppe_horn", 2, 4], ["hide", 2, 4], ["fittings_fine", 1, 2]],
 	"camp": [["salt", 60, 110], ["rounds", 20, 40], ["fittings_fine", 2, 3], ["tempered", 1, 2], ["bandage", 2, 4]],
 }
 
@@ -60,7 +62,7 @@ func host_tick(delta: float) -> void:
 					w.shared("_w_safety", [tn, -w.SAFETY_FLED, ""])
 				_dig_in(e.pos)
 			continue
-		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers"] and e.has("foes") and e.foes.size() > 0:
+		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers", "herd"] and e.has("foes") and e.foes.size() > 0:
 			if _alive(e) == 0:
 				w.shared("_w_event_end", [id, true, -1])
 
@@ -111,6 +113,10 @@ func _start_one(near = null) -> void:
 	kinds.erase("geysers")
 	if w.land_at(from) == "frost" and randf() < 0.5:
 		kinds = ["geysers"]
+	# ...and on the Pale Steppe, the ghost herd crosses
+	kinds.erase("herd")
+	if w.land_at(from) == "steppe" and randf() < 0.5:
+		kinds = ["herd"]
 	var kind: String = kinds[randi() % kinds.size()]
 	for attempt in 30:
 		var a := randf() * TAU
@@ -150,6 +156,16 @@ func _start_one(near = null) -> void:
 			"geysers":
 				for k in WCrowd.scale(w, randi_range(4, 6)):
 					var f = w._spawn_one("geyser_wight" if k % 3 != 2 else "rime_walker", p, 3.0, 12.0, true)
+					if f:
+						e.foes.append(f)
+			"herd":
+				# The herd itself (each ghost brings its own few), and the stalkers that run in the grass beside it
+				for k in randi_range(1, 2):
+					var f = w._spawn_one("herd_ghost", p, 6.0, 14.0, true)
+					if f:
+						e.foes.append(f)
+				for k in WCrowd.scale(w, randi_range(2, 4)):
+					var f = w._spawn_one("grass_stalker" if k % 3 != 2 else "howler", p, 4.0, 14.0, true)
 					if f:
 						e.foes.append(f)
 			"star", "cache":
@@ -232,6 +248,17 @@ func start(id: int, kind: String, p: Vector3) -> void:
 				var plume := WDress.steam(n, at + Vector3(0, 0.3, 0), rr.randf_range(1.4, 2.2), 14)
 				plume.initial_velocity_min = 3.0
 				plume.initial_velocity_max = 5.5
+		"herd":
+			# A wide track of grass trodden flat, the way the herd went, and the bones of one that fell
+			var rr := RandomNumberGenerator.new()
+			rr.seed = id * 37
+			var dir := rr.randf() * TAU
+			for k2 in 7:
+				var along := Vector3(cos(dir), 0, sin(dir)) * (k2 - 3) * 4.0 + Vector3(-sin(dir), 0, cos(dir)) * rr.randf_range(-2.5, 2.5)
+				along.y = w.terrain.height_at(p.x + along.x, p.z + along.z) - p.y
+				_part(n, w.box(Vector3.ZERO, Vector3(4.6, 0.06, rr.randf_range(2.0, 3.4)), w._m.soil, false), along + Vector3(0, 0.03, 0), Vector3(0, -dir + rr.randf_range(-0.2, 0.2), 0))
+			var at := Vector3(1.5, w.terrain.height_at(p.x + 1.5, p.z + 1.0) - p.y + 0.06, 1.0)
+			n.add_child(WDress.horse_skull(w, at, rr.randf() * TAU))
 		"swarm":
 			for k2 in 5:
 				var a := TAU * k2 / 5.0

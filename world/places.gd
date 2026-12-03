@@ -65,6 +65,10 @@ const SETTLEMENTS := {
 		"name": "Stillwater", "radius": 30.0, "wall": Color(0.4, 0.38, 0.32), "shore": "steppe",
 		"blurb": "A town of riverfolk and cat-riders on the slow water. Lamps on every post.",
 	},
+	"hornring": {
+		"name": "Hornring", "radius": 24.0, "wall": Color(0.44, 0.4, 0.32), "shore": "steppe", "second": true,
+		"blurb": "A herders' ring of felt tents out on the grass, inside a fence of stakes. Bells on every gate.",
+	},
 }
 
 ## The souls of the waste. "at" is a settlement; "off" places them within it.
@@ -288,6 +292,24 @@ const PEOPLE := {
 			"The ghost herds run at dusk. Do not stand in front of them. Do not stand at all.",
 		],
 	},
+	"yeva": {
+		"name": "Yeva", "title": "Herd-mother of Hornring", "at": "hornring", "off": Vector2(0, -7), "role": "trader", "robe": Color(0.5, 0.42, 0.3),
+		"greet": "Sit by the fire. Guests eat first, then we talk about horn.",
+		"about": "We follow the herds from water to water. Stillwater stays put. We do not.",
+		"rumors": [
+			"The mounds on the grass are the old riders' graves. Their guard still stands inside, two by two.",
+			"Stand in a ring of stones at night and listen. The stones hum, and your breath comes easy.",
+			"Tie a rag on a lone tree as you pass. It costs nothing, and the grass remembers.",
+		],
+	},
+	"doran": {
+		"name": "Doran", "title": "Bell-keeper", "at": "hornring", "off": Vector2(-8, 5), "role": "healer", "robe": Color(0.38, 0.36, 0.3),
+		"greet": "You came by the bells? Good. Most who get lost never hear them.",
+		"about": "I keep the bell posts. When the grass turns you round, walk toward a bell.",
+		"rumors": [
+			"When the ghost herd crosses, the grass lies down flat. Get out of its way, then take what it leaves.",
+		],
+	},
 	"ash_lena": {
 		"name": "Lena", "title": "Ferryman's Widow", "at": "gallowmere", "off": Vector2(-12, 5), "role": "trader", "robe": Color(0.4, 0.34, 0.3),
 		"greet": "There is no water left to ferry. I sell what the lake gave back when it died.",
@@ -314,6 +336,36 @@ const BEACON_SAFE := 140.0
 
 ## What happened at a ruin, told the first time you come to it: one of a few for each kind of ruin.
 const RUIN_STORIES := {
+	"kurgan": [
+		"A rider was laid here with his horses round him. The horses are still at the door.",
+		"Grass over timber over the dead. The mound is round and very quiet.",
+		"The slab is rolled back from the door. From the inside.",
+		"Two guards were set at the door when the mound was closed. They are still there.",
+	],
+	"singring": [
+		"Nine grey stones with holes through them. At night the wind sings in the holes.",
+		"The grass in the ring is short and soft. Something keeps it that way.",
+		"Herders sleep here when they are tired. They say the stones give back their breath.",
+		"A bowl on the middle stone, and the ring of a cup beside it. Someone was here last night.",
+	],
+	"lonetree": [
+		"One tree, alone for a day's ride. Every rider who passed tied a rag to it.",
+		"Coins pressed into the bark, and bowls at its foot. Nobody takes them.",
+		"The tree leans away from the wind. Its rags point the way home.",
+		"A horse's skull under the tree, its face to the east, where the sun comes up.",
+	],
+	"ford": [
+		"Stepping stones across the slow river. Some are new, some very old.",
+		"A skull on a post marks the ford. It looks across the water, watching.",
+		"The herds cross here in spring. The bank is trodden flat by hooves.",
+		"Someone dropped a pack in the shallows. The river did not give it back.",
+	],
+	"bellpost": [
+		"Bells on a tall post, so the lost can find the way. Ring and listen.",
+		"The bells ring when the wind is up. Herders steer by them in fog.",
+		"Rags and horse-hair hang from the crossbar. One for each rider who came home.",
+		"The post is old, the bells are new. Someone still keeps them.",
+	],
 	"barrow": [
 		"A chieftain was laid here with his ship's prow and his dogs. The dogs are still at the door.",
 		"Turf over stone over the dead. Someone has dug at the side and stopped, all at once.",
@@ -417,6 +469,12 @@ const RUIN_KINDS := {
 	"longhouse": {"name": "Sunk longhouse", "loot": "camp", "crates": 2},
 	"raventree": {"name": "Raven tree", "loot": "shrine", "crates": 1},
 	"vent": {"name": "Steam vents", "loot": "camp", "crates": 1},
+	# The Pale Steppe's own
+	"kurgan": {"name": "Kurgan", "loot": "kurgan", "crates": 1},
+	"singring": {"name": "Singing stones", "loot": "shrine", "crates": 1},
+	"lonetree": {"name": "Lone tree", "loot": "shrine", "crates": 1},
+	"ford": {"name": "Ford", "loot": "camp", "crates": 1},
+	"bellpost": {"name": "Bell post", "loot": "camp", "crates": 1},
 }
 
 ## A handful of named ruins for the stories. The rest of the waste is scattered with nameless ones.
