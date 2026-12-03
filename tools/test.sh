@@ -66,6 +66,7 @@ check smokeways debug_smokeways "SMOKEWAYS sign=true stub=true told=true roll=tr
 check pouch    debug_pouch    "POUCH placed=true kept_out=true loaded=true settled=true grown=true"
 check signal  debug_signal "SIGNAL offered=true not_unlit=true spent=true up=true shown=true red=true gone=true"
 check wind  debug_wind "WIND varies=true still=true brisk=true gale=true dir=true turned=true fire=true cig=true friend=true"
+check roadwalk  debug_roadwalk "ROADWALK legs=10 .* under10=true"
 check chickens  debug_chickens "CHICKENS loose=true hungry=true filled=true laid=true sat=true took=true hatched=true grew=true crated=true butchered=true saved=true drawn=true open=true guarded=true raid=true tall_fails=true caught=true soft=true sold=true"
 check density   debug_density  "DENSITY all samples=[0-9]* far=[0-3]%"
 check calm     debug_calm     "CALM steadier=true shared=true lit=1.00 faded=true"

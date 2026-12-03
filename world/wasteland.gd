@@ -20878,6 +20878,77 @@ func debug_coopshot() -> void:
 ## 200 to 300 m): land is sampled every 50 m, and each sample's nearest town, beacon, ruin, lair, shrine
 ## bowl or isle trace is measured. Prints, per land, the share of land more than 150 m from anything
 ## (a gap wider than 300 m), the widest gap, and the worst spots.
+## Testing aid: walks the beacon road as a player would (start, the first town, then each next dark
+## beacon in turn) and measures each leg: its length, the minutes on foot, and the longest stretch with
+## nothing worth noticing within sight of the way (bible: never 10 minutes without something new).
+func debug_roadwalk() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var spots: Array = []
+	for k in WPlaces.SETTLEMENTS:
+		spots.append(WPlaces.spos(k))
+	spots.append_array(WPlaces.beacon_points())
+	for ru in ruins:
+		spots.append(Vector2(ru.pos.x, ru.pos.z))
+	for l in lairs:
+		spots.append(Vector2(l.pos.x, l.pos.z))
+	for sb in shrine_bowls:
+		spots.append(Vector2(sb.pos.x, sb.pos.z))
+	for wd in waysides:
+		spots.append(Vector2(wd.pos.x, wd.pos.z))
+	if life:
+		for t in life.traces:
+			spots.append(Vector2(t[1].x, t[1].z))
+	const SIGHT := 80.0
+	var walk: float = player.walk_speed
+	var run: float = player.run_speed
+	var at := WPlaces.start
+	var stops: Array = [["start", at]]
+	var town := ""
+	var td := INF
+	for k in WPlaces.SETTLEMENTS:
+		if WPlaces.spos(k).distance_to(at) < td:
+			td = WPlaces.spos(k).distance_to(at)
+			town = k
+	stops.append([town, WPlaces.spos(town)])
+	var was_lit: Array = lit.duplicate()
+	lit = []
+	var from := gpos(WPlaces.spos(town))
+	for n in 9:
+		var nb := next_dark_beacon(from)
+		if nb < 0:
+			break
+		stops.append(["beacon%d" % nb, WPlaces.bpos(nb)])
+		lit.append(nb)
+		from = gpos(WPlaces.bpos(nb))
+	lit = was_lit
+	var total := 0.0
+	var worst := 0.0
+	for i in range(1, stops.size()):
+		var a: Vector2 = stops[i - 1][1]
+		var b: Vector2 = stops[i][1]
+		var len := a.distance_to(b)
+		total += len
+		var blank := 0.0
+		var longest := 0.0
+		var step := 10.0
+		var d := 0.0
+		while d <= len:
+			var q := a.lerp(b, d / maxf(len, 1.0))
+			var seen := false
+			for s2 in spots:
+				if q.distance_to(s2) < SIGHT and s2.distance_to(a) > 30.0:
+					seen = true
+					break
+			blank = 0.0 if seen else blank + step
+			longest = maxf(longest, blank)
+			d += step
+		worst = maxf(worst, longest)
+		print("ROADLEG %s -> %s length=%dm walk=%.1fmin run=%.1fmin longest_blank=%dm (%.1f min run)" % [stops[i - 1][0], stops[i][0], int(len), len / walk / 60.0, len / run / 60.0, int(longest), longest / run / 60.0])
+	print("ROADWALK legs=%d total=%dm walk=%.0fmin run=%.0fmin worst_blank=%dm (%.1f min run) under10=%s" % [stops.size() - 1, int(total), total / walk / 60.0, total / run / 60.0, int(worst), worst / run / 60.0, worst / run / 60.0 < 10.0])
+	get_tree().quit()
+
+
 func debug_density() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
