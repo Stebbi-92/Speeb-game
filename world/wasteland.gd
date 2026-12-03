@@ -19480,7 +19480,12 @@ func debug_events() -> void:
 	var started := events.active.size()
 	var id: int = events.active.keys()[0] if started > 0 else -1
 	var kind: String = events.active[id].kind if id >= 0 else ""
-	var shown: bool = what_now()[1].title == WEvents.KINDS.get(kind, {}).get("name", "?")
+	var wn: Dictionary = what_now()[1]
+	var shown: bool = wn.title == WEvents.KINDS.get(kind, {}).get("name", "?")
+	if not shown and id >= 0 and wn.get("at") is Vector3:   # a plea or a lair nearer than the event rightly comes first
+		var me := player.global_position
+		shown = (wn.at as Vector3).distance_to(me) < (events.active[id].pos as Vector3).distance_to(me)
+		print("EVENTS nearer: %s" % wn.title)
 	var salt0 := inv.count("salt")
 	var have0 := 0
 	for g in WEvents.GIVES.get(kind, []):
