@@ -28,6 +28,8 @@ var boat_next := 1
 var inv := _pack()
 var cat: WCat = null      ## this survivor's own riding cat, once one is tamed
 var _cat_saved := {}      ## the cat as saved, until the world is ready to place it
+var kit: WCat = null      ## your cat's kit (or, once you ride the grown kit, your other cat)
+var _kit_saved := {}
 var _stray: WCat = null   ## a stray near a town that could be won over
 var _stray_t := 5.0
 var arms: Dictionary = WArms.clean(null)   ## this survivor's guns, parts and kit
@@ -35,6 +37,7 @@ var dev: WDev            ## the hidden playtest menu's tools
 var alchemy: WAlchemy    ## what the pilgrim knows of brewing, and the draughts working now
 var dread: WDread        ## fear of the open dark, and what it draws
 var settlers: WSettlers  ## wanderers who have settled at a base
+var births: WBirths      ## children born in the towns, and their names
 var kraken: WKraken      ## the whirlpool out past the Sunk Fen
 var lights: WLights      ## the Lighthouse chain over the far sea, its lanes, and the Kelp Forest
 var events: WEvents      ## roaming events: short goals between the long ones
@@ -135,6 +138,7 @@ func build() -> void:
 	alchemy = WAlchemy.new(self)
 	dread = WDread.new(self)
 	settlers = WSettlers.new(self)
+	births = WBirths.new(self)
 	kraken = WKraken.new(self)
 	events = WEvents.new().setup(self)
 	add_child(events)
@@ -511,6 +515,7 @@ func _process(delta: float) -> void:
 		if _gate_t <= 0.0:
 			_gate_t = 1.0
 			_militia_tick(1.0)
+			births.tick(1.0)
 	if player and hud and not Net.dedicated:
 		_stuck_tick(delta)
 		_boss_watch()
@@ -527,6 +532,7 @@ func _process(delta: float) -> void:
 			_gate_t = 1.0
 			_gates_tick(1.0)
 			_militia_tick(1.0)
+			births.tick(1.0)
 		_radio_tick(delta)
 		_power_tick(delta)
 		if hall:
@@ -4589,13 +4595,23 @@ func _beast_tick(delta: float) -> void:
 			if WBeast.KINDS[k].has("rare"):
 				continue
 		var herd := 1 if k == "tusker" else (randi_range(1, 2) if k == "fowl" else randi_range(1, 3))
-		for i in herd:
+		var dam: WBeast = null
+		for i in herd + (1 if k == "goat" and goat_kid_due() else 0):
+			var kk := k if i < herd else "kid"   # a goat herd may have a kid at its mother's side
 			var q := at + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
 			q.y = terrain.height_at(q.x, q.z) + 0.4
-			_w_beast(_beast_next, k, q)
+			var nb := _w_beast(_beast_next, kk, q)
+			if kk == "kid":
+				nb.mother = dam
+			dam = nb
 			if Net.online:
-				shared("_w_beasts", [[[_beast_next, k, q, 0.0]]])
+				shared("_w_beasts", [[[_beast_next, kk, q, 0.0]]])
 			_beast_next += 1
+
+
+## Whether a goat herd met now has a kid with it: often in the Thaw, when the herds give birth; now and then after.
+func goat_kid_due() -> bool:
+	return randf() < (WBeast.KID_THAW if WWeather.season_of(day) == 0 else WBeast.KID_CHANCE)
 
 
 ## Catching a wild ash-fowl: come in low, with grain in your pack, and hold the key.
@@ -7602,6 +7618,8 @@ func _w_dawn(d: int) -> void:
 				e.die(false)
 		_dawn_world()
 	_safety_dawn()
+	births.dawn()
+	_kit_dawn()
 	_rivals_dawn()
 	_great_warning()
 	quests.on_event("dawn", {})
@@ -7697,6 +7715,24 @@ func _w_settler_paid(id: int, pay: String, n: int, next: Array) -> void:
 				hud.notify("%s took what they asked for and left %d %s in the chest." % [s.name, n, Items.iname(pay).to_lower()])
 			s.want = next
 			return
+
+
+## Children in the towns (see WBirths): the host's count at dawn, a birth, a name, and a pilgrim's answer.
+func _w_births_all(d: Dictionary) -> void:
+	if not Net.authority():
+		births.from_data(d)
+
+
+func _w_child_born(c: Dictionary, ask: bool) -> void:
+	births.on_born(c, ask)
+
+
+func _w_child_named(id: int, n: String, by: String) -> void:
+	births.on_named(id, n, by)
+
+
+func _rq_child_name(by: int, id: int, n: String) -> void:
+	births.ask_name(by, id, n)
 
 
 func _w_settler_gone(id: int, why: String) -> void:
@@ -8642,19 +8678,11 @@ func _cat_tick(delta: float) -> void:
 	if not player.interact_pressed.is_connected(_on_interact_pressed):
 		player.interact_pressed.connect(_on_interact_pressed)
 	if cat == null and not _cat_saved.is_empty():
-		var s := _cat_saved
+		cat = _cat_from(_cat_saved, 4.0)
 		_cat_saved = {}
-		var face := str(s.get("face", "_speeb"))
-		if not face in WCat.FACES:
-			face = "_speeb"
-		cat = WCat.new().setup(self, face, false)
-		cat.cat_name = str(s.get("name", "Ember")).left(20)
-		cat.barding = str(s.get("barding", "")) if WCat.BARDING.has(str(s.get("barding", ""))) else ""
-		cat.hp = clampf(float(s.get("hp", WCat.HP_MAX)), 1.0, WCat.HP_MAX)
-		add_child(cat)
-		var pos = s.get("pos", [])
-		var at := Vector2(player.global_position.x + 4.0, player.global_position.z) if not (pos is Array and pos.size() == 2) else Vector2(float(pos[0]), float(pos[1]))
-		cat.global_position = gpos(at)
+	if kit == null and not _kit_saved.is_empty():
+		kit = _cat_from(_kit_saved, 6.0)
+		_kit_saved = {}
 	if Input.is_action_just_pressed("quick_heal") and not player.input_locked and not get_tree().paused:
 		quick_heal()
 	if Input.is_action_just_pressed("whistle") and not player.input_locked and skills.has_boon("rally"):
@@ -8690,8 +8718,103 @@ func _cat_tick(delta: float) -> void:
 	_stray.global_position = gpos(Vector2(at.x, at.z))
 
 
+## A saved cat (or kit) set down in the world.
+func _cat_from(s: Dictionary, off: float) -> WCat:
+	var face := str(s.get("face", "_speeb"))
+	if not face in WCat.FACES:
+		face = "_speeb"
+	var c := WCat.new().setup(self, face, false)
+	c.cat_name = str(s.get("name", "Ember")).left(20)
+	c.barding = str(s.get("barding", "")) if WCat.BARDING.has(str(s.get("barding", ""))) else ""
+	c.hp = clampf(float(s.get("hp", WCat.HP_MAX)), 1.0, WCat.HP_MAX)
+	c.fed_to = float(s.get("fed_to", 0.0))   # (older saves: unfed, no dawns at home, grown)
+	c.home = clampi(int(s.get("home", 0)), 0, WCat.KIT_DAWNS)
+	c.born = float(s.get("born", WCat.NOT_KIT))
+	add_child(c)
+	var pos = s.get("pos", [])
+	var at := Vector2(player.global_position.x + off, player.global_position.z) if not (pos is Array and pos.size() == 2) else Vector2(float(pos[0]), float(pos[1]))
+	c.global_position = gpos(at)
+	return c
+
+
+## Where a cat is kept at home: in a town, or within a burning campfire's ground (your place); or "".
+func cat_home(c: WCat) -> String:
+	if c == null:
+		return ""
+	var p := c.global_position
+	if settlement_at(p, 20.0) != "":
+		return "town"
+	for pid in pieces:
+		if pieces[pid].kind == "campfire" and burning(pid) and Vector2(pieces[pid].pos.x, pieces[pid].pos.z).distance_to(Vector2(p.x, p.z)) < WSettlers.GROUND:
+			return "base"
+	return ""
+
+
+## Fed meat by hand, from the cat's screen: a day kept fed for each, three days at most.
+func feed_cat(c: WCat) -> bool:
+	if c == null or c.fed_left() > WCat.FEED_CAP - WCat.FEED_H:
+		return false
+	for f in ["raw_meat", "meat", "roast"]:
+		if inv.count(f) > 0:
+			inv.take(f, 1)
+			c.feed()
+			sfx("carve", -12, c.global_position, 1.4)
+			return true
+	hud.notify("You have no meat to give %s." % c.cat_name)
+	return false
+
+
+## Each dawn: your cat, kept fed at home, settles; after KIT_DAWNS such dawns it has a kit.
+func _kit_dawn() -> void:
+	if Net.dedicated or cat == null or cat.wild or kit != null:
+		return
+	if cat_home(cat) == "" or cat.fed_left() <= 0.0:
+		return
+	cat.home += 1
+	if cat.home < WCat.KIT_DAWNS:
+		hud.notify("%s is well fed and settled at home." % cat.cat_name if cat.home == 1 else "%s is round and restless. A kit is coming." % cat.cat_name)
+		return
+	cat.home = 0
+	_kit_born()
+
+
+func _kit_born() -> void:
+	var names := WCat.NAMES.filter(func(n): return n != cat.cat_name)
+	kit = WCat.new().setup(self, cat.face if randf() < 0.6 else WCat.FACES[randi() % WCat.FACES.size()], false)
+	kit.cat_name = names[randi() % names.size()]
+	kit.born = world_hours()
+	add_child(kit)
+	var at := cat.global_position + Vector3(1.6, 0, 1.2)
+	kit.global_position = gpos(Vector2(at.x, at.z))
+	sfx("choir", -12, null, 1.6)
+	hud.title_card("A kit is born", "%s's kit, %s" % [cat.cat_name, kit.cat_name])
+	hud.notify("%s has had a kit. It will follow you, and in four days it will be big enough to ride." % cat.cat_name)
+	autosave_soon(2.0)
+
+
+## Interact on the kit: petted while small; grown, it is saddled and carries you, and your other cat waits.
+func _kit_used() -> void:
+	if kit.young():
+		hud.notify(["%s butts its head against your hand." % kit.cat_name, "%s purrs like a kettle." % kit.cat_name, "%s chews your sleeve." % kit.cat_name][randi() % 3])
+		return
+	var was := cat
+	dismount()
+	cat = kit
+	kit = was
+	cat._refresh()
+	if kit:
+		kit._refresh()
+	_apply_skills()
+	ride()
+	hud.notify("%s is grown, and carries you now.%s" % [cat.cat_name, (" %s waits here." % kit.cat_name) if kit else ""])
+	autosave_soon(2.0)
+
+
 ## Interact on a cat: a stray is fed (three meals win it over); your own is mounted.
 func cat_used(c: WCat) -> void:
+	if c == kit and kit != null:
+		_kit_used()
+		return
 	if c.wild:
 		var food := ""
 		for f in ["raw_meat", "meat", "roast"]:
@@ -8725,6 +8848,7 @@ func cat_used(c: WCat) -> void:
 		for f in ["roast", "meat", "raw_meat"]:
 			if inv.count(f) > 0:
 				inv.take(f, 1)
+				c.feed()
 				c._rest = 0.0
 				c.hp = minf(WCat.HP_MAX, c.hp + 40.0)
 				c._refresh()
@@ -8737,8 +8861,8 @@ func cat_used(c: WCat) -> void:
 
 
 func cat_menu(c: WCat) -> void:
-	if c == cat:
-		ui.open_cat()
+	if c == cat or (c == kit and kit != null):
+		ui.open_cat(c)
 
 
 func ride() -> void:
@@ -9288,7 +9412,7 @@ func world_data() -> Dictionary:
 		"satchels": sat, "satchel_next": satchel_next, "quests": quests.to_data(), "tracked": quests.tracked,
 		"marks": map_marks, "rules": rules, "boats": _boats_data(), "boat_next": boat_next,
 		"weather": [weather.kind, weather.left, sea.wind_ang if sea else 0.0],
-		"smokeways": smokeways.to_data(),
+		"smokeways": smokeways.to_data(), "births": births.to_data(),
 	}
 
 
@@ -9339,6 +9463,7 @@ func apply_world(d: Dictionary) -> void:
 	piece_next = int(d.get("piece_next", 1))
 	containers = d.get("containers", {})
 	settlers.from_data(d.get("settlers", []))
+	births.from_data(d.get("births", {}))   # (older worlds have none: no child yet)
 	for id in d.get("crates", {}):
 		_w_crate_day(id, int(d.crates[id]))
 	for sid in d.get("satchels", {}):
@@ -9379,7 +9504,7 @@ func char_data() -> Dictionary:
 		"v": 2, "inv": inv.to_data(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "slain": slain_kinds, "completed": rewards_had,
-		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved,
+		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved,
 		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(),
 	}
 
@@ -9397,10 +9522,14 @@ func apply_char(d: Dictionary) -> void:
 	smokeways.announce.call_deferred()
 	arms = WArms.clean(d.get("warms"))
 	_cat_saved = d.get("cat", {}) if d.get("cat") is Dictionary else {}
+	_kit_saved = d.get("kit", {}) if d.get("kit") is Dictionary else {}   # (older saves: none)
 	if cat:
 		dismount()
 		cat.queue_free()
 		cat = null
+	if kit:
+		kit.queue_free()
+		kit = null
 	food = clampf(float(d.get("food", 100.0)), 0.0, 100.0)
 	kindled = null
 	if d.get("kindled") is Array:
@@ -20949,6 +21078,227 @@ func debug_wind() -> void:
 	await get_tree().create_timer(2.5).timeout
 	var friend_leans: bool = friend._gust.distance_to(WFire.gust) < 0.01
 	print("WIND varies=%s still=%s brisk=%s gale=%s dir=%s turned=%s fire=%s cig=%s friend=%s  (%.2f %.2f %.2f sail %.2f)" % [varies, still < 0.08, brisk > 0.25, gale > 0.8, dir_ok, turned, fire_leans, cig_leans, friend_leans, still, brisk, gale, still_sail])
+	get_tree().quit()
+
+
+## Testing aid: villages grow. A town counts good dawns only while safe, fed (not the lean Salt Frost) and
+## with its hearth lit; enough of them and a child is due, born when a pilgrim comes (or unseen after some
+## days), carried in a bundle, then a small child who grows; never more than WBirths.MAX_KIDS a town; kept.
+func debug_births() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.kind = "clear"
+	clock = 12.0
+	night = false
+	var k := "cinderwick"
+	births.from_data({})
+	day = 3   # the Thaw, and no feast here
+	safety[k] = 10
+	births.dawn()
+	var held_unsafe: bool = int(births.rec(k).good) == 0
+	safety[k] = 80
+	day = WWeather.SEASON_DAYS * WBirths.LEAN + 3   # the Salt Frost: lean
+	births.dawn()
+	var held_lean: bool = int(births.rec(k).good) == 0
+	day = 3
+	for i in WBirths.GOOD_DAWNS:
+		births.dawn()
+	var due: bool = int(births.rec(k).due) == day
+	# No one near: it waits for a visitor
+	player.place(gpos(WPlaces.spos(k) + Vector2(400, 0)) + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	births.host_tick(1.0)
+	var waited: bool = births.kids_of(k).is_empty()
+	player.place(gpos(WPlaces.spos(k) + Vector2(6, 6)) + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	births.host_tick(1.0)
+	var born_now: bool = births.kids_of(k).size() == 1 and int(births.rec(k).due) == -1
+	var c: Dictionary = births.kids_of(k)[0]
+	births.answer(int(c.id), "Wick")
+	ui.close_all()
+	births.tick(1.0)
+	var nd: Array = births._nodes.get(int(c.id), [])
+	var bundle: bool = not nd.is_empty() and nd[1] == "babe" and nd[0].bundle and nd[0].has_node("Bundle")
+	c.born = world_hours() - WBirths.BABE_H - 5.0
+	births.tick(1.0)
+	nd = births._nodes.get(int(c.id), [])
+	var small: bool = not nd.is_empty() and str(nd[1]).begins_with("child") and nd[0].size < 0.6 and not nd[0].bundle
+	c.born = world_hours() - WBirths.GROW_H - 1.0
+	births.tick(1.0)
+	nd = births._nodes.get(int(c.id), [])
+	var grown: bool = not nd.is_empty() and absf(nd[0].size - 0.85) < 0.01
+	# Due for days with no visitor: born unseen, and the town names it
+	var u := "lanternwell"
+	births.rec(u).due = day - WBirths.DUE_WAIT
+	births.host_tick(1.0)
+	var unseen: bool = births.kids_of(u).size() == 1 and str(births.kids_of(u)[0].name) != ""
+	# Never more than MAX_KIDS a town, and no more drawn
+	for i in 10:
+		births.rec(k).due = day
+		births.host_tick(1.0)
+	var capped: bool = births.kids_of(k).size() == WBirths.MAX_KIDS
+	births.tick(1.0)
+	ui.close_all()
+	var drawn := 0
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f.has_meta("child") and not f.is_queued_for_deletion():
+			drawn += 1
+	# Kept in the world's save
+	births.from_data(JSON.parse_string(JSON.stringify(world_data().births)))
+	var kept: bool = births.kids_of(k).size() == WBirths.MAX_KIDS and str(births.kids_of(k)[0].name) == "Wick" and births.kids_of(u).size() == 1
+	births.from_data(null)
+	var old: bool = births.towns.is_empty()
+	print("BIRTHS held_unsafe=%s held_lean=%s due=%s waited=%s born=%s bundle=%s small=%s grown=%s unseen=%s capped=%s drawn=%d kept=%s old=%s" % [
+		held_unsafe, held_lean, due, waited, born_now, bundle, small, grown, unseen, capped, drawn, kept, old])
+	get_tree().quit()
+
+
+## Testing aid: the naming rite. Those near are asked, with names from the land's own words or their own;
+## a bad or long name is cleaned or refused; the first answer wins and closes everyone's prompt; the child
+## is greeted by name, its town's folk speak of it, its town's record shows it; unanswered, the town names it.
+func debug_namerite() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	clock = 12.0
+	night = false
+	var k := "cinderwick"
+	births.from_data({})
+	player.place(gpos(WPlaces.spos(k) + Vector2(6, 6)) + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	births.rec(k).due = day
+	births.host_tick(1.0)
+	var c: Dictionary = births.kids_of(k)[0]
+	var asked: bool = births.asking == int(c.id) and str(c.name) == ""
+	births.tick(1.0)
+	var shown: bool = ui._panel_name == "child"
+	var offer: Array = births.offer(k, int(c.seed))
+	var land_words: Array = WBirths.LAND_NAMES.get(births.land_of(k), WBirths.LAND_NAMES.ash)
+	var offered: bool = offer.size() == 3 and offer.all(func(n): return n in land_words)
+	var refused: bool = WBirths.clean("x") == "" and WBirths.clean("Shitface") == "" and WBirths.clean("  ") == "" and not births.answer(int(c.id), "!!")
+	var cl := WBirths.clean("  anna-lise o'neil the third <b>")
+	var short: bool = cl.length() <= WBirths.NAME_MAX and cl.begins_with("Anna-lise")
+	births.ask_name(1, int(c.id), "tallow")
+	births.ask_name(2, int(c.id), "Rust")
+	var first: bool = str(c.name) == "Tallow"
+	var closed: bool = ui._panel_name != "child" and births.asking == -1
+	births.tick(1.0)
+	var nd: Array = births._nodes.get(int(c.id), [])
+	if not nd.is_empty():
+		nd[0].global_position = player.global_position + Vector3(1, 0, 0)
+	births._greeted.clear()
+	births.tick(1.0)
+	var greet: bool = births._greeted.has(int(c.id)) and births.talk_line(c).contains("Tallow")
+	var mention: bool = births.folk_line(k).contains("Tallow")
+	var ledger: bool = births.ledger(k) == "Born here: Tallow"
+	# Nobody answers: the town names it
+	births.rec(k).due = day
+	births.host_tick(1.0)
+	ui.close_all()
+	var c2: Dictionary = births.kids_of(k)[1]
+	births._asks[int(c2.id)] = 0.5
+	births.host_tick(1.0)
+	var town: bool = str(c2.name) != "" and str(c2.by) == "" and str(c2.name) in land_words and str(c2.name) != "Tallow"
+	# Kept in the world's save, with who named it
+	var wd := world_data()
+	births.from_data({})
+	births.from_data(JSON.parse_string(JSON.stringify(wd.births)))
+	var kept: bool = births.ledger(k).contains("Tallow") and str(births.kids_of(k)[0].by) == bed_name()
+	print("NAMERITE asked=%s shown=%s offered=%s refused=%s short=%s first=%s closed=%s greet=%s mention=%s ledger=%s town=%s kept=%s" % [
+		asked, shown, offered, refused, short, first, closed, greet, mention, ledger, town, kept])
+	get_tree().quit()
+
+
+## Testing aid: kits and kids. Your cat, kept fed at home for three dawns, has a kit; it follows you, is too
+## small to ride, grows, and is then ridden as your own, the other cat waiting; kept in your save. Goat
+## herds have kids at their mothers' sides, most in the Thaw.
+func debug_kits() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.kind = "clear"
+	clock = 12.0
+	player.place(gpos(WPlaces.spos("cinderwick") + Vector2(300, 260)) + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var fp := player.global_position + Vector3(5, 0, 0)
+	builder._rq_build(1, "campfire", Vector3(fp.x, terrain.height_at(fp.x, fp.z), fp.z), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	for pid in pieces:
+		if pieces[pid].kind == "campfire":
+			_w_fuel(pid, world_hours() + 200.0)
+	inv.add("raw_meat", 8)
+	var c := WCat.new().setup(self, "floofspeeb", true)
+	add_child(c)
+	c.global_position = gpos(Vector2(player.global_position.x + 3.0, player.global_position.z))
+	for i in 3:
+		cat_used(c)
+	var home := cat_home(cat) == "base"
+	_kit_dawn()
+	var unfed: bool = cat.home == 0 and kit == null
+	for i in 3:
+		feed_cat(cat)
+	var fed: bool = cat.fed_left() > WCat.FEED_CAP - 1.0
+	var capped: bool = not feed_cat(cat) and inv.count("raw_meat") == 2
+	# Away from home: no dawn counts
+	cat.global_position = gpos(Vector2(player.global_position.x + 120.0, player.global_position.z))
+	_kit_dawn()
+	var away: bool = cat.home == 0
+	cat.global_position = gpos(Vector2(player.global_position.x + 3.0, player.global_position.z))
+	for i in WCat.KIT_DAWNS:
+		_kit_dawn()
+	var born_ok: bool = kit != null and kit.young() and cat.home == 0
+	await get_tree().create_timer(0.3).timeout
+	var small: bool = kit != null and kit._body.scale.x < 0.5
+	var norides: bool = kit != null and not kit.can_ride()
+	var mine := cat
+	if kit:
+		cat_used(kit)
+	var petted: bool = cat == mine and player.mount == null
+	# It follows
+	player.place(player.global_position + Vector3(0, 0.5, 14.0), 0.0)
+	await get_tree().create_timer(4.0).timeout
+	var follows: bool = kit != null and Vector2(kit.global_position.x, kit.global_position.z).distance_to(Vector2(player.global_position.x, player.global_position.z)) < 7.0
+	# Grown: big, and ridden as your own; the other cat waits
+	kit.born = world_hours() - WCat.KIT_GROW_H - 1.0
+	await get_tree().create_timer(0.3).timeout
+	var grown: bool = absf(kit._body.scale.x - 1.0) < 0.01 and kit.can_ride()
+	var k0 := kit
+	cat_used(kit)
+	var rides: bool = cat == k0 and player.mount == k0 and kit == mine
+	dismount()
+	# Kept in the save
+	var d := char_data()
+	var kd: Dictionary = d.get("kit", {})
+	var mine_name := mine.cat_name
+	var saved: bool = str(kd.get("name", "")) == mine_name and d.cat.has("born")
+	kit.queue_free()
+	kit = null
+	_kit_saved = kd
+	await get_tree().create_timer(0.5).timeout
+	var back: bool = kit != null and kit.cat_name == mine_name
+	# Goat herds: a kid keeps by its mother
+	var gp := player.global_position + Vector3(70, 0, 0)
+	gp.y = terrain.height_at(gp.x, gp.z) + 0.4
+	var dam := _w_beast(990001, "goat", gp)
+	var kp := gp + Vector3(9, 0, 0)
+	kp.y = terrain.height_at(kp.x, kp.z) + 0.4
+	var kidb := _w_beast(990002, "kid", kp)
+	kidb.mother = dam
+	await get_tree().create_timer(4.0).timeout
+	var at_side: bool = kidb.global_position.distance_to(dam.global_position) < 5.0 and kidb.spec.size < dam.spec.size
+	var n_thaw := 0
+	var n_late := 0
+	var d0 := day
+	for i in 400:
+		day = 1
+		n_thaw += 1 if goat_kid_due() else 0
+		day = WWeather.SEASON_DAYS + 1
+		n_late += 1 if goat_kid_due() else 0
+	day = d0
+	var thaw: bool = n_thaw > 180 and n_late < 160 and n_late > 40
+	print("KITS home=%s unfed=%s fed=%s capped=%s away=%s born=%s small=%s norides=%s petted=%s follows=%s grown=%s rides=%s saved=%s back=%s goatkid=%s thaw=%s" % [
+		home, unfed, fed, capped, away, born_ok, small, norides, petted, follows, grown, rides, saved, back, at_side, thaw])
 	get_tree().quit()
 
 

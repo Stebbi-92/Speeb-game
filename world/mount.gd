@@ -24,6 +24,14 @@ const BREATH_MAX := 100.0
 const HP_MAX := 160.0
 const SOLID_LAYER := 64   ## the cat's body: only foes collide with it
 const REST_HURT := 30.0   ## seconds a hurt-out cat sulks before it will carry you again (meat ends it at once)
+## Kits: your cat, kept fed at home (within a burning campfire's ground, or in a town) for KIT_DAWNS dawns,
+## has a kit. The kit follows you and grows; in KIT_GROW_H it is big enough to ride as your own.
+const FEED_H := 24.0      ## a meal of meat keeps it fed a day
+const FEED_CAP := 72.0    ## three days ahead, at most
+const KIT_DAWNS := 3
+const KIT_GROW_H := 96.0
+const KIT_SMALL := 0.35   ## a newborn kit's size, to a grown cat's 1.0
+const NOT_KIT := -1.0e9   ## (the world's early hours can be below zero, so -1 would not do)
 
 var w                       ## the wasteland
 var face := "_speeb"
@@ -31,6 +39,9 @@ var cat_name := ""
 var wild := true
 var fed := 0               ## a stray's meals so far; three and it follows you
 var barding := ""
+var fed_to := 0.0          ## kept fed until this hour of the world (see FEED_H)
+var home := 0              ## dawns in a row it was kept fed at home: at KIT_DAWNS it has a kit
+var born := NOT_KIT        ## a kit: the hour of the world it was born (NOT_KIT for a cat grown when tamed)
 var hp := HP_MAX
 var breath := BREATH_MAX
 var winded := false
@@ -176,7 +187,7 @@ func _place_head() -> void:
 func _refresh() -> void:
 	for c in _bard.get_children():
 		c.queue_free()
-	if not wild:
+	if not wild and not young():
 		var saddle: Node3D = (load(SADDLE) as PackedScene).instantiate()
 		saddle.scale = Vector3.ONE * 0.78
 		saddle.position = Vector3(0, 1.0, 0.12)   # under the rider's seat
@@ -206,12 +217,16 @@ func _refresh() -> void:
 				_box(Vector3(0.74, 0.44, 1.0), Vector3(0, 1.0, 0.05), _mat(Color(0.5, 0.12, 0.1)), _bard)
 				_box(Vector3(0.76, 0.06, 1.02), Vector3(0, 0.8, 0.05), _mat(Color(0.9, 0.72, 0.3)), _bard)
 	_label.text = cat_name if not wild else ("A stray cat" + (" (fed %d of 3)" % fed if fed > 0 else ""))
+	if young():
+		_label.text = "%s (a kit: rideable in %d days)" % [cat_name, ceili((KIT_GROW_H - (w.world_hours() - born)) / 24.0)]
 	_label.modulate = Color(0.95, 0.85, 0.55) if not wild else Color(0.85, 0.82, 0.75)
 	_label.visible = not ridden
 	if puppet:
 		set_meta("prompt", "")
 		return
 	set_meta("prompt", "" if ridden else ("Ride %s" % cat_name if not wild else "Feed the stray cat"))
+	if young():
+		set_meta("prompt", "Pet %s" % cat_name)
 	set_meta("hold", 0.0)
 	set_meta("on_interact", func(): w.cat_used(self))
 	set_meta("hold_prompt", "")
@@ -234,8 +249,40 @@ func pace(sprint: bool, delta: float) -> float:
 	return base * WALK
 
 
+## A kit, still too small to ride.
+func young() -> bool:
+	return is_kit() and w != null and w.world_hours() - born < KIT_GROW_H
+
+
+## Born a kit (rather than tamed grown).
+func is_kit() -> bool:
+	return born > NOT_KIT * 0.5
+
+
+## How grown a kit is, 0 to 1 (a cat tamed grown is 1).
+func grown_k() -> float:
+	return 1.0 if not is_kit() else clampf((w.world_hours() - born) / KIT_GROW_H, 0.0, 1.0)
+
+
+## Fed meat: kept fed a day more, up to three.
+func feed() -> void:
+	var now: float = w.world_hours()
+	fed_to = minf(maxf(fed_to, now) + FEED_H, now + FEED_CAP)
+
+
+func fed_left() -> float:
+	return maxf(0.0, fed_to - w.world_hours())
+
+
+var _was_young := false
+
 func _process(delta: float) -> void:
 	_t += delta
+	if is_kit() and _body:
+		_body.scale = Vector3.ONE * lerpf(KIT_SMALL, 1.0, grown_k())
+		if _was_young and not young():
+			_refresh()   # grown: saddled, and it will carry you
+		_was_young = young()
 	_shy = maxf(0.0, _shy - delta)
 	if _rest > 0.0:
 		_rest = maxf(0.0, _rest - delta)
@@ -299,6 +346,12 @@ func _walk(delta: float) -> void:
 		else:
 			want = (_going - global_position) * Vector3(1, 0, 1)
 			want = want.normalized() * 1.2
+	elif young():
+		# A kit keeps close at your heel; left far behind, it comes running from just out of sight
+		if to_p.length() > 90.0:
+			call_to(p)
+		elif to_p.length() > 4.0:
+			want = to_p.normalized() * (7.5 if to_p.length() > 12.0 else 3.0)
 	elif _call:
 		if to_p.length() < 4.0:
 			_call = false
@@ -345,11 +398,12 @@ func take(amount: float) -> bool:
 
 
 func can_ride() -> bool:
-	return not wild and _rest <= 0.0
+	return not wild and _rest <= 0.0 and not young()
 
 
 func to_data() -> Dictionary:
-	return {"face": face, "name": cat_name, "barding": barding, "hp": hp, "pos": [Game.world_pos(self).x, Game.world_pos(self).z]}
+	return {"face": face, "name": cat_name, "barding": barding, "hp": hp, "pos": [Game.world_pos(self).x, Game.world_pos(self).z],
+		"fed_to": fed_to, "home": home, "born": born}
 
 
 var _paw_t := 0.0

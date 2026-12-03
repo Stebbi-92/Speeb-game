@@ -17,7 +17,12 @@ const KINDS := {
 	"fowl": {"name": "Ash-fowl", "hp": 8.0, "speed": 6.0, "walk": 0.7, "flee": 11.0, "size": 0.4,
 		"color": Color(0.5, 0.4, 0.3), "drops": [["raw_meat", 1, 1], ["feather", 1, 2]],
 		"lands": ["ash", "steppe", "forest"], "rare": 0.25, "wary": 2.0},
+	# A goat's kid, born to the herds in the Thaw: never met alone, it keeps at its mother's side
+	"kid": {"name": "Goat Kid", "hp": 14.0, "speed": 7.0, "walk": 1.3, "flee": 24.0, "size": 0.5,
+		"color": Color(0.7, 0.6, 0.46), "drops": [["raw_meat", 1, 1]], "lands": []},
 }
+const KID_CHANCE := 0.25        ## of a goat herd having a kid with it
+const KID_THAW := 0.6           ## in the Thaw, when the herds give birth
 
 var id := 0
 var kind := "hare"
@@ -36,6 +41,7 @@ var _step := 0.0
 var _net_to := Vector3.ZERO
 var _net_yaw := 0.0
 var _label: Label3D
+var mother: WBeast        ## (host) a kid's mother, whom it keeps beside
 
 
 func setup(lvl, bid: int, k: String) -> WBeast:
@@ -52,7 +58,7 @@ func _ready() -> void:
 	collision_mask = 1
 	_net_to = global_position
 	var s: float = spec.size
-	if HITS.has(kind):
+	if HITS.has(_hk()):
 		_fit_hits(s / float(BASE[kind]))
 	else:
 		var cs := CollisionShape3D.new()
@@ -111,6 +117,7 @@ func _box(size: Vector3, pos: Vector3, m: Material, parent: Node3D = null) -> Me
 const MODELS := {
 	"hare": ["res://assets/models/beasts/rabbit_rigged.glb", 0.62, "long"],
 	"goat": ["res://assets/models/beasts/goat_gerardo.glb", 1.3, "tall"],
+	"kid": ["res://assets/models/beasts/goat_gerardo.glb", 1.3, "tall"],
 	# (the boar was made facing 42 degrees off its own axes, by its hooves and its head: turned a quarter, it went
 	# sideways, half crabwise)
 	"tusker": ["res://assets/models/beasts/boar_male.glb", 1.7, "long", 0.733,
@@ -118,7 +125,7 @@ const MODELS := {
 }
 ## [file, size, measured "long" or "tall", turn to face ahead, clips {idle, walk, trot, run}, a coat made for it]
 static var _bounds := {}
-const BASE := {"hare": 0.45, "goat": 0.9, "tusker": 1.0}   ## the kind's size its body's metres are measured at
+const BASE := {"hare": 0.45, "goat": 0.9, "kid": 0.9, "tusker": 1.0}   ## the kind's size its body's metres are measured at
 ## Where shots land on a real body, measured from its skinned rest pose (tools/probe_beastfit.gd), in metres at
 ## the kind's base size, head ahead (+Z): ["capsule", radius, length, centre] lies along the body;
 ## ["sphere", radius, centre]; ["box", size, centre]. Kept clear of the ground so it doesn't catch on it.
@@ -147,8 +154,13 @@ func _foot() -> void:
 	add_child(cs)
 
 
+## The kind whose shot-shapes it takes (a kid is a small goat).
+func _hk() -> String:
+	return "goat" if kind == "kid" else kind
+
+
 func _fit_hits(k: float) -> void:
-	for h in HITS[kind]:
+	for h in HITS[_hk()]:
 		var cs := CollisionShape3D.new()
 		match h[0]:
 			"capsule":
@@ -175,7 +187,7 @@ var _gait := ""
 var _bob := 0.0
 var _skel: Skeleton3D
 var _stepper: Stepper   ## the legs of a body whose clip has no walk (the goat's turns its head), stepping to its pace
-const STEPS := ["goat"]
+const STEPS := ["goat", "kid"]
 
 
 ## A real body where there is one: sized, set on its feet, a little greyed by the waste, its gait by its pace.
@@ -289,7 +301,7 @@ func _build() -> void:
 			for z in [0.18, -0.18]:
 				for x in [-0.1, 0.1]:
 					_legs.append(_box(Vector3(0.07, 0.2, 0.09), Vector3(x, 0.1, z), dark))
-		"goat":
+		"goat", "kid":
 			_box(Vector3(0.5, 0.45, 1.0) * s, Vector3(0, 0.85, 0) * s, fur)
 			var head := _box(Vector3(0.28, 0.3, 0.42) * s, Vector3(0, 1.18, 0.58) * s, fur)
 			head.rotation.x = 0.4
@@ -456,6 +468,12 @@ func _think(delta: float) -> float:
 			want = -to.normalized() * speed
 			if _flee <= 0.0:
 				_flee = 3.0
+	if want == Vector3.ZERO and is_instance_valid(mother) and mother.is_alive():
+		# A kid trots after its mother when she strays more than a few steps
+		var tm := mother.global_position - global_position
+		tm.y = 0
+		if tm.length() > 3.0:
+			want = tm.normalized() * minf(speed, float(spec.walk) + tm.length() * 0.5)
 	if want == Vector3.ZERO:
 		_wander_t -= delta
 		if _wander_t <= 0.0:
