@@ -16,6 +16,7 @@ Walled places where people live, trade and give work. Inside their walls, no for
 - **Hearthholm** (the Frostmark): Turf-roofed longhouses round a hot spring under the glacier. Forty-one hearths, each with a name.
 - **Rimefold** (the Frostmark): A steading of turf halls on the lava field, where Eydis the ice-smith works the ice iron. Orm keeps it and sells what it has.
 - **The Hanging Town** (the Sunward Reach): Rooms cut into red rock, and a mirror-fire on the rim that signals to the caravans by day.
+- **Shadewell** (the Sunward Reach): A cistern camp in the shade of a mesa, with the last full cistern in the Reach. Marah trades its water; Ennis keeps it and sells what it has.
 - **Stillwater** (the Pale Steppe): A town of riverfolk and cat-riders on the slow water. Lamps on every post.
 
 The far towns stand across the sea: no road runs to them. Take a boat, and light the sea lanes on the way.
