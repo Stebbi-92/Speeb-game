@@ -789,9 +789,17 @@ func in_hot_spring(p: Vector3) -> bool:
 ## stood and keep their ids; only what they are changes). The first few of a land are its delves.
 const FAR_KINDS := {
 	"frost": ["hotspring", "longhouse", "raventree", "vent", "longhouse", "vent", "raventree"],
+	"quiet": ["sign", "lenswork", "sleepers", "sign", "lenswork", "sign", "sleepers"],
+	"domes": ["opendome", "trench", "opendome", "trench", "opendome", "trench", "opendome"],
 }
-const FAR_DELVES := {"frost": ["barrow", 3]}
+const FAR_DELVES := {"frost": ["barrow", 3], "quiet": ["archive", 2], "domes": ["bunker", 2]}
 const BARROW_DEAD := ["draugr", "rime_bones", "draugr"]   ## who keeps a barrow
+## A delve's keepers: they rise inside it, in the passage and the room at its end, not about its door.
+const DELVE_KEEPERS := {
+	"barrow": BARROW_DEAD,
+	"archive": ["archivist_hand", "flicker", "archivist_hand"],
+	"bunker": ["tunnel_unlit", "tunnel_unlit", "unlit_gun"],
+}
 
 func _plan_far_ruins() -> void:
 	var kinds := ["wreck", "shrine", "tower", "camp", "stones", "camp", "shrine"]
@@ -828,7 +836,7 @@ func _plan_far_ruins() -> void:
 			made += 1
 	# The second places of the Far Shores take their clearing: what stood there gives way
 	for k in WPlaces.SETTLEMENTS:
-		if WPlaces.SETTLEMENTS[k].get("second", false):
+		if WPlaces.SETTLEMENTS[k].get("second", false) or WPlaces.SETTLEMENTS[k].get("camp", false):
 			var sp := WPlaces.spos(k)
 			ruins = ruins.filter(func(ru): return not ru.has("far") or Vector2(ru.pos.x, ru.pos.z).distance_to(sp) > 90.0)
 
@@ -984,7 +992,7 @@ func terrain_probe(p: Vector2) -> float:
 
 func _clear_of_places(p: Vector2, settle_r: float, other_r: float, skip_second := false) -> bool:
 	for k in WPlaces.SETTLEMENTS:
-		if skip_second and WPlaces.SETTLEMENTS[k].get("second", false):
+		if skip_second and (WPlaces.SETTLEMENTS[k].get("second", false) or WPlaces.SETTLEMENTS[k].get("camp", false)):
 			continue   # a later place: the far ruins stand where they stood before it, then make way for it
 		if p.distance_to(WPlaces.spos(k)) < settle_r:
 			return false
@@ -5548,8 +5556,8 @@ func _build_ruin(r: Dictionary) -> void:
 		var off := Vector3(cos(ca), 0, sin(ca)) * rr.randf_range(4.2, 5.8)
 		if r.kind == "vault":
 			off = Vector3((k - 1) * 2.0, 0, 3.5)
-		elif r.kind == "barrow":
-			off = Vector3(0, 0, -11.2)   # at the far end of the passage, in the burial room
+		elif DELVE_KEEPERS.has(r.kind):
+			off = Vector3(0, 0, -11.2)   # at the far end of the passage, in the room
 		elif r.kind == "hotspring":
 			off = Vector3(4.6, 0, 1.2)
 		var p := n.to_global(off)
@@ -7931,9 +7939,9 @@ func _day_watch() -> void:
 			if int(r.guard_day) != day and p.distance_to(r.pos) < 55.0:
 				r.guard_day = day
 				var n := WCrowd.scale_near(self, r.pos, 2 + randi() % 3)
-				if r.kind == "barrow":
-					# A barrow's dead keep to it: they rise in the passage and the burial room, not about the mound
-					var dead: Array = BARROW_DEAD
+				if DELVE_KEEPERS.has(r.kind):
+					# A delve's keepers keep to it: they rise in the passage and the room, not about its door
+					var dead: Array = DELVE_KEEPERS[r.kind]
 					for k in n + 2:
 						var local := Vector3(randf_range(-0.6, 0.6), 0, -4.0 if k % 2 == 0 else -11.0)
 						_spawn_near(dead[randi() % dead.size()], r.pos + local.rotated(Vector3.UP, float(r.get("yaw", 0.0))), 0.2, 1.2, true)
@@ -21134,6 +21142,104 @@ func debug_frostmark() -> void:
 	get_tree().quit()
 
 
+## Testing aid: the two far isles' own places, delves, camps and events (0.31).
+func debug_farisles() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	var out := []
+	for isle in [["quiet", "archive", 2, "lenscamp", ["wenna", "teodor"], "lightsout", ["sign", "lenswork", "sleepers"]],
+			["domes", "bunker", 2, "hatchpost", ["brann", "mira"], "hatches", ["opendome", "trench"]]]:
+		var key: String = isle[0]
+		var dk: String = isle[1]
+		var kinds := {}
+		var delve = null
+		for r in ruins:
+			if str(r.get("far", "")) == key:
+				kinds[r.kind] = int(kinds.get(r.kind, 0)) + 1
+				if r.kind == dk and delve == null:
+					delve = r
+		var own: bool = not kinds.has("wreck") and not kinds.has("tower") and not kinds.has("camp") and int(kinds.get(dk, 0)) == int(isle[2])
+		var stories: bool = ([dk] + isle[6]).all(func(k): return WPlaces.ruin_story("fs_%s_x" % key, k) != "")
+		var chest := false
+		var chest_in := false
+		var inside := 0
+		var keepers := 0
+		if delve != null:
+			chest = crates.has(str(delve.id) + "_0")
+			if chest:
+				var cp: Vector3 = crates[str(delve.id) + "_0"].pos
+				var want: Vector3 = delve.pos + Vector3(0, 0, -11.2).rotated(Vector3.UP, float(delve.yaw))
+				chest_in = Vector2(cp.x - want.x, cp.z - want.z).length() < 0.5
+			var outside: Vector3 = delve.pos + Vector3(0, 0, 30).rotated(Vector3.UP, float(delve.yaw))
+			outside.y = terrain.height_at(outside.x, outside.z) + 1.0
+			player.place(outside, 0.0)
+			await get_tree().create_timer(0.5).timeout
+			for e in enemies:
+				if is_instance_valid(e):
+					e.queue_free()
+			delve.guard_day = 0
+			_day_t = 0.0
+			for k in 20:
+				await get_tree().create_timer(1.0).timeout
+				if int(delve.guard_day) == day:
+					break
+			await get_tree().create_timer(1.0).timeout
+			for e in enemies:
+				if is_instance_valid(e) and e.global_position.distance_to(delve.pos) < 20.0:
+					keepers += 1
+					var lp: Vector3 = (e.global_position - delve.pos).rotated(Vector3.UP, -float(delve.yaw))
+					if absf(lp.x) < 3.4 and lp.z < 0.0 and lp.z > -13.6:
+						inside += 1
+			for e in enemies:
+				if is_instance_valid(e):
+					e.queue_free()
+		# The camp: on the isle, dry, level, safe, its two folk at home, no ruin in it
+		var ck: String = isle[3]
+		var cp2 := gpos(WPlaces.spos(ck))
+		var il := terrain.isle_at(cp2.x, cp2.z, 1.2)
+		var dry: bool = cp2.y > WIsles.SEA_Y + 2.0 and str(il.get("key", "")) == key
+		var level := true
+		for a in 8:
+			var q := cp2 + Vector3(cos(TAU * a / 8.0), 0, sin(TAU * a / 8.0)) * 18.0
+			if absf(terrain.height_at(q.x, q.z) - cp2.y) > 1.2:
+				level = false
+		var folk: bool = (isle[4] as Array).all(func(pk): return people.has(pk) and (people[pk].pos as Vector3).distance_to(cp2) < 22.0)
+		var safe: bool = safe_at(cp2) and settlement_at(cp2) == ck
+		var clear := not ruins.any(func(ru): return ru.has("far") and Vector2(ru.pos.x, ru.pos.z).distance_to(WPlaces.spos(ck)) < 90.0)
+		var apart: bool = WPlaces.spos(ck).distance_to(terrain.isle_heart(il)) > 150.0 and WPlaces.spos(ck).distance_to(WIsles.lair_spot(il)) > 200.0
+		# Its own event: on the isle, with its foes, and never elsewhere
+		var ek: String = isle[5]
+		var came := false
+		var foes := 0
+		var start: Vector3 = delve.pos if delve != null else cp2
+		for tries in 24:
+			for id in events.active.keys():
+				shared("_w_event_end", [id, false, -1])
+			events._start_one(start)
+			for id in events.active:
+				var ev: Dictionary = events.active[id]
+				if ev.kind == ek:
+					came = true
+					foes = ev.foes.size()
+			if came:
+				break
+		var only := true
+		for tries in 12:
+			for id in events.active.keys():
+				shared("_w_event_end", [id, false, -1])
+			events._start_one(gpos(WPlaces.spos("cinderwick")))
+			for id in events.active:
+				if events.active[id].kind == ek:
+					only = false
+		for id in events.active.keys():
+			shared("_w_event_end", [id, false, -1])
+		print("FARISLE %s kinds=%s chest=%s chest_in=%s keepers=%d inside=%d dry=%s level=%s folk=%s safe=%s clear=%s apart=%s event=%s foes=%d only=%s" % [key, kinds, chest, chest_in, keepers, inside, dry, level, folk, safe, clear, apart, came, foes, only])
+		out.append("%s own=%s stories=%s delve=%s camp=%s event=%s" % [key, own, stories, chest and chest_in and inside > 0, dry and level and folk and safe and clear and apart, came and foes > 0 and only])
+	print("FARISLES " + " ".join(out))
+	get_tree().quit()
+
+
 func debug_density() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
@@ -21294,6 +21400,66 @@ func debug_frostshot() -> void:
 		get_viewport().get_texture().get_image().save_png(out + "/frost_%s.png" % sh[0])
 	get_tree().quit()
 
+
+## Testing aid: views of the far isles' own places, saved under SHOT_DIR (ISLE_ONLY=archive,... for some).
+func debug_farisleshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.kind = "clear"
+	clock = 11.0
+	hud.visible = false
+	if player.weapon:
+		player.weapon.visible = false
+	var out := OS.get_environment("SHOT_DIR")
+	var shots: Array = [   # [isle, kind, local eye, local look]
+		["quiet", "archive", Vector3(6, 4, 16), Vector3(0, 3.0, -6)],
+		["quiet", "archive_in", Vector3(0.4, 1.6, 0.5), Vector3(0, 1.0, -11)],
+		["quiet", "sign", Vector3(3, 2.5, 12), Vector3(0, 4.0, 0)],
+		["quiet", "lenswork", Vector3(4, 3, 9), Vector3(0, 1.0, -2)],
+		["quiet", "sleepers", Vector3(6, 3, 14), Vector3(0, 4.0, 0)],
+		["domes", "bunker", Vector3(6, 4, 16), Vector3(0, 2.0, -6)],
+		["domes", "opendome", Vector3(5, 3, 12), Vector3(0, 1.5, 0)],
+		["domes", "trench", Vector3(4, 3, -12), Vector3(0, 0.8, 1)],
+	]
+	var only := OS.get_environment("ISLE_ONLY").split(",", false)
+	for sh in shots:
+		if not only.is_empty() and not str(sh[1]) in only:
+			continue
+		var kind: String = str(sh[1]).trim_suffix("_in")
+		var r = null
+		for x in ruins:
+			if x.kind == kind and str(x.get("far", "")) == sh[0]:
+				r = x
+				break
+		if r == null:
+			continue
+		var yaw: float = float(r.get("yaw", 0.0))
+		var eye: Vector3 = r.pos + (sh[2] as Vector3).rotated(Vector3.UP, yaw)
+		var look: Vector3 = r.pos + (sh[3] as Vector3).rotated(Vector3.UP, yaw)
+		var gy: float = terrain.height_at(eye.x, eye.z)
+		eye.y = gy + 0.1 if str(sh[1]).ends_with("_in") else maxf(eye.y, gy + (sh[2] as Vector3).y)
+		look.y = terrain.height_at(look.x, look.z) + (sh[3] as Vector3).y
+		var to: Vector3 = look - eye
+		player.place(eye - Vector3(0, 1.6, 0), atan2(-to.x, -to.z))
+		player.yaw = atan2(-to.x, -to.z)
+		player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+		await get_tree().create_timer(5.0).timeout
+		get_viewport().get_texture().get_image().save_png(out + "/%s_%s.png" % [sh[0], sh[1]])
+	# And each camp of the living, from its edge
+	for ck in ["lenscamp", "hatchpost"]:
+		if not only.is_empty() and not ck in only:
+			continue
+		var c := gpos(WPlaces.spos(ck))
+		var eye := c + Vector3(26, 0, 18)
+		eye.y = terrain.height_at(eye.x, eye.z) + 5.0
+		var to: Vector3 = c + Vector3(0, 2, 0) - eye
+		player.place(eye - Vector3(0, 1.6, 0), atan2(-to.x, -to.z))
+		player.yaw = atan2(-to.x, -to.z)
+		player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+		await get_tree().create_timer(5.0).timeout
+		get_viewport().get_texture().get_image().save_png(out + "/camp_%s.png" % ck)
+	get_tree().quit()
 
 ## Testing aid: what smoke does beyond steadying the hands (see WSmokeWays). The smoke leans with the
 ## sails' wind, a friend's too; a smoke sign stands on the compass; a stub stays, and a friend's is told of;

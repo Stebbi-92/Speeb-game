@@ -15,6 +15,8 @@ Walled places where people live, trade and give work. Inside their walls, no for
 - **Last Light**: A watchtower at the far rim that never let its lamp go out.
 - **Hearthholm** (the Frostmark): Turf-roofed longhouses round a hot spring under the glacier. Forty-one hearths, each with a name.
 - **Rimefold** (the Frostmark): A steading of turf halls on the lava field, where Eydis the ice-smith works the ice iron. Orm keeps it and sells what it has.
+- **Lens Camp** (Quietglass): Tents under the dead glass towers. Wenna the lens-seeker trades there, and Teodor cuts lens glass.
+- **Hatch Post** (the Thousand Domes): Salvagers in a ring of cleared domes. Brann sells what they cut out of the domes, and Mira works the dome steel.
 - **The Hanging Town** (the Sunward Reach): Rooms cut into red rock, and a mirror-fire on the rim that signals to the caravans by day.
 - **Stillwater** (the Pale Steppe): A town of riverfolk and cat-riders on the slow water. Lamps on every post.
 
@@ -23,3 +25,28 @@ The far towns stand across the sea: no road runs to them. Take a boat, and light
 ## Lands
 
 The waste is made of six lands, each with its own ground, its own weather and its own great one: Ash, Dunes, Salt, Forest, Basalt, Marsh.
+
+## The far lands' own places
+
+Past the sea, the ruins are each land's own. Some are **delves**: a door, a passage down and a room at the end, with a sealed chest in the room. Their keepers rise inside, not about the door.
+
+### The Frostmark
+
+- **Barrow** (delve): a turf mound over a stone passage. The dead rise in the passage and the burial room.
+- **Hot spring**: green water in a ring of stones. Stand in it to shake off the cold and heal fast.
+- **Sunk longhouse**: a long hall with its turf roof fallen in.
+- **Raven tree**: a dead tree black with ravens, gifts on every branch.
+- **Steam vents**: cracks in black stone, steam and ice.
+
+### Quietglass
+
+- **Sunk archive** (delve): a stair under a broken glass tower. Archivist's Hands and Flickers keep it.
+- **Lit sign**: a great sign on two posts, lit with no fire, flickering.
+- **Lens works**: a lens-grinder's shop with its wheel and a great lens.
+- **Sleepers' tower**: a glass tower with its door ajar. The sleepers lie on cots before it.
+
+### The Thousand Domes
+
+- **Bunker** (delve): a steel door in a dune and a concrete passage down. Tunnel Unlit sleep in it by day.
+- **Open dome**: a concrete dome cracked open, sandbags at its door.
+- **Battery trench**: rusted guns behind sandbags, still pointed out to sea.

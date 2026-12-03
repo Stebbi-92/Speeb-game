@@ -416,7 +416,7 @@ func _woods(il: Dictionary, rr: RandomNumberGenerator) -> void:
 	var want: int = ISLE_TREES.get(str(il.key), 20)
 	var clumps := maxi(2, want / 8)
 	var heart: Vector2 = w.terrain.isle_heart(il)
-	var town: Vector2 = WIsles.town_spot(il) if WIsles.THEMES[il.key].get("shore", false) else Vector2.INF
+	var towns: Array = WIsles.settle_spots(il)
 	for k in clumps:
 		var feet: Array = []   # each clump is drawn on its own, so it shows from near it, not from the isle's middle
 		var c := spot(il, rr, 0.15, 0.85)
@@ -429,8 +429,8 @@ func _woods(il: Dictionary, rr: RandomNumberGenerator) -> void:
 				continue
 			if Vector2(q - Vector2(il.c)).length() < 30.0 or q.distance_to(heart) < 40.0:
 				continue   # the landing and the ruin's heart stay open
-			if town != Vector2.INF and q.distance_to(town) < 60.0:
-				continue   # and the shore's town
+			if towns.any(func(t): return q.distance_to(t) < 60.0):
+				continue   # and the places of the living
 			feet.append(Vector3(q.x, y, q.y))
 		WTrees.plant(w, feet, rr)
 

@@ -360,6 +360,10 @@ func _isle_raw(il: Dictionary, x: float, z: float) -> float:
 		# A far isle's great one has its own level ground
 		var lf := 1.0 - smoothstep(26.0, 60.0, Vector2(x, z).distance_to(WIsles.lair_spot(il)))
 		y = lerpf(y, WIsles.SEA_Y + 3.5 + float(th.relief) * 0.12, lf)
+	if str(il.key) in WIsles.CAMP_ISLE:
+		# The camp of the living: a small level clearing of its own
+		var cf := 1.0 - smoothstep(30.0, 70.0, Vector2(x, z).distance_to(WIsles.camp_spot(il)))
+		y = lerpf(y, WIsles.SEA_Y + 3.5 + float(th.relief) * 0.12, cf)
 	return y
 
 

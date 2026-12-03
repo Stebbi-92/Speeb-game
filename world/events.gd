@@ -13,8 +13,12 @@ const KINDS := {
 	"swarm": {"name": "A box cat swarm", "say": "Screaming from the ruins: box cats are gathering", "color": Color(0.85, 0.85, 0.6, 0.2)},
 	"camp": {"name": "A raid camp", "say": "Left alone, the raiders dug in: a raid camp", "color": Color(0.9, 0.2, 0.15, 0.24)},
 	"geysers": {"name": "The vents wake", "say": "The ground roars: the steam vents are bursting, and something comes up with them", "color": Color(0.85, 0.92, 1.0, 0.24)},
+	"lightsout": {"name": "The lights go out", "say": "Every sign in the city goes dark at once, and something walks in the dark", "color": Color(0.7, 0.85, 1.0, 0.22)},
+	"hatches": {"name": "The domes open", "say": "Hatches bang open across the dunes: the tunnels are emptying", "color": Color(0.8, 0.7, 0.5, 0.22)},
 	"convoy": {"name": "A trade caravan", "say": "A trade caravan between two safe towns has been set upon", "color": Color(0.5, 0.9, 0.6, 0.22)},
 }
+## Each far land's own event, only where it starts on that land.
+const OWN := {"frost": "geysers", "quiet": "lightsout", "domes": "hatches"}
 const CAMP_LAST := 1200.0   ## a raid camp stays until it is broken, or for twenty minutes
 ## What each gives every pilgrim near when it is done: [item, low, high].
 const GIVES := {
@@ -24,6 +28,8 @@ const GIVES := {
 	"swarm": [["salt", 20, 40], ["meat", 2, 4], ["fittings_fine", 1, 1]],
 	"convoy": [["salt", 40, 70], ["coin", 2, 4], ["fittings_fine", 1, 2]],
 	"geysers": [["ice_iron", 2, 4], ["salt_crystal", 2, 4], ["fittings_fine", 1, 2]],
+	"lightsout": [["lens_glass", 2, 4], ["salt_crystal", 1, 3], ["clockwork", 1, 1]],
+	"hatches": [["dome_steel", 2, 4], ["rounds", 12, 24], ["fittings_fine", 1, 2]],
 	"camp": [["salt", 60, 110], ["rounds", 20, 40], ["fittings_fine", 2, 3], ["tempered", 1, 2], ["bandage", 2, 4]],
 }
 
@@ -60,7 +66,7 @@ func host_tick(delta: float) -> void:
 					w.shared("_w_safety", [tn, -w.SAFETY_FLED, ""])
 				_dig_in(e.pos)
 			continue
-		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers"] and e.has("foes") and e.foes.size() > 0:
+		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers", "lightsout", "hatches"] and e.has("foes") and e.foes.size() > 0:
 			if _alive(e) == 0:
 				w.shared("_w_event_end", [id, true, -1])
 
@@ -108,9 +114,13 @@ func _start_one(near = null) -> void:
 	if w.night:
 		kinds.erase("star")   # a star is a day's find; the night has enough
 	# Each far land has its own: on the Frostmark, the vents wake
-	kinds.erase("geysers")
-	if w.land_at(from) == "frost" and randf() < 0.5:
-		kinds = ["geysers"]
+	for own in OWN.values():
+		kinds.erase(own)
+	var at_land: String = w.land_at(from)
+	if not OWN.has(at_land):
+		at_land = str(w.terrain.isle_at(from.x, from.z, 1.2).get("key", ""))   # the far isles have no land of their own
+	if OWN.has(at_land) and randf() < 0.5:
+		kinds = [OWN[at_land]]
 	var kind: String = kinds[randi() % kinds.size()]
 	for attempt in 30:
 		var a := randf() * TAU
@@ -150,6 +160,17 @@ func _start_one(near = null) -> void:
 			"geysers":
 				for k in WCrowd.scale(w, randi_range(4, 6)):
 					var f = w._spawn_one("geyser_wight" if k % 3 != 2 else "rime_walker", p, 3.0, 12.0, true)
+					if f:
+						e.foes.append(f)
+			"lightsout":
+				var dark: Array = ["flicker", "flicker", "archivist_hand", "glass_crawler"]
+				for k in WCrowd.scale(w, randi_range(4, 6)):
+					var f = w._spawn_one(dark[k % dark.size()], p, 3.0, 12.0, true)
+					if f:
+						e.foes.append(f)
+			"hatches":
+				for k in WCrowd.scale(w, randi_range(5, 7)):
+					var f = w._spawn_one("tunnel_unlit" if k % 3 != 2 else "unlit_gun", p, 2.0, 12.0, true)
 					if f:
 						e.foes.append(f)
 			"star", "cache":
@@ -232,6 +253,30 @@ func start(id: int, kind: String, p: Vector3) -> void:
 				var plume := WDress.steam(n, at + Vector3(0, 0.3, 0), rr.randf_range(1.4, 2.2), 14)
 				plume.initial_velocity_min = 3.0
 				plume.initial_velocity_max = 5.5
+		"lightsout":
+			# Sign posts gone dark about a square, one panel still fighting to stay lit
+			var rr := RandomNumberGenerator.new()
+			rr.seed = id * 37
+			for k2 in 5:
+				var a := TAU * k2 / 5.0 + rr.randf_range(-0.3, 0.3)
+				var at := Vector3(cos(a), 0, sin(a)) * rr.randf_range(5.0, 10.0)
+				at.y = w.terrain.height_at(p.x + at.x, p.z + at.z) - p.y
+				_part(n, w.box(Vector3.ZERO, Vector3(0.3, 5.0, 0.3), w._m.iron, false), at + Vector3(0, 2.5, 0), Vector3.ZERO)
+				_part(n, w.box(Vector3.ZERO, Vector3(3.0, 1.2, 0.1), w._m.cold, false), at + Vector3(0, 4.6, 0), Vector3(0, -a + PI * 0.5, 0))
+				if k2 == 0:
+					WDress.light_panel(w, n, at + Vector3(0, 4.6, 0.1), Vector3(2.8, 1.0, 0.06), Color(0.6, 0.85, 1.0), rr, 10.0)
+		"hatches":
+			# Round hatches flung open in the sand, dust still hanging over them
+			var rr := RandomNumberGenerator.new()
+			rr.seed = id * 41
+			for k2 in 5:
+				var a := TAU * k2 / 5.0 + rr.randf_range(-0.3, 0.3)
+				var at := Vector3(cos(a), 0, sin(a)) * rr.randf_range(4.0, 11.0)
+				at.y = w.terrain.height_at(p.x + at.x, p.z + at.z) - p.y
+				_part(n, w.cyl(Vector3.ZERO, 0.9, 0.3, WDress.concrete(w), false), at + Vector3(0, 0.1, 0), Vector3.ZERO)
+				_part(n, w.cyl(Vector3.ZERO, 0.62, 0.32, w._m.cold, false), at + Vector3(0, 0.12, 0), Vector3.ZERO)
+				_part(n, w.cyl(Vector3.ZERO, 0.75, 0.08, w._m.rust, false), at + Vector3(0, 0.75, 0.75), Vector3(1.2, 0, 0))
+				WDress.steam(n, at + Vector3(0, 0.4, 0), 1.0, 6)
 		"swarm":
 			for k2 in 5:
 				var a := TAU * k2 / 5.0

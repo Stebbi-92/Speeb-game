@@ -57,6 +57,15 @@ const SETTLEMENTS := {
 		"name": "Rimefold", "radius": 24.0, "wall": Color(0.22, 0.21, 0.2), "shore": "frost", "second": true,
 		"blurb": "A steading of turf halls on the lava field, where the ice iron is worked. Steam from the forge, day and night.",
 	},
+	# A camp of the living on each of the two far isles, on its own level clearing (0.31)
+	"lenscamp": {
+		"name": "Lens Camp", "radius": 20.0, "wall": Color(0.46, 0.5, 0.52), "shore": "quiet", "camp": true,
+		"blurb": "Tents under the dead glass towers. The lens-seekers came for the stored light, and stayed for the quiet.",
+	},
+	"hatchpost": {
+		"name": "Hatch Post", "radius": 22.0, "wall": Color(0.42, 0.41, 0.37), "shore": "domes", "camp": true,
+		"blurb": "Salvagers in a ring of cleared domes. They cut dome steel by day and bar the hatches by night.",
+	},
 	"hanging": {
 		"name": "The Hanging Town", "radius": 30.0, "wall": Color(0.5, 0.3, 0.2), "shore": "sun",
 		"blurb": "Rooms cut into red rock, and a mirror-fire on the rim that signals to the caravans by day.",
@@ -254,6 +263,42 @@ const PEOPLE := {
 			"When the vents all roar at once, the wights come up with the steam. Stay off the lava field that night.",
 		],
 	},
+	"wenna": {
+		"name": "Wenna Lisle", "title": "Lens-seeker", "at": "lenscamp", "off": Vector2(0, -6), "role": "trader", "robe": Color(0.42, 0.46, 0.5),
+		"greet": "Wipe your boots. The glass dust gets in everything, even the tea.",
+		"about": "Cogwright paid me to find their lost lenses. Then the pay stopped, and I found I did not want to leave.",
+		"rumors": [
+			"The archives under the towers still keep their stored light. Something in there keeps it too.",
+			"When every sign in the city goes dark at once, do not stand in the street. That is when the Flickers walk.",
+			"The sleepers in the towers are not dead. They are not alive either. Do not wake them.",
+		],
+	},
+	"teodor": {
+		"name": "Teodor", "title": "Glass-cutter", "at": "lenscamp", "off": Vector2(-7, 4), "role": "smith", "robe": Color(0.3, 0.32, 0.34),
+		"greet": "Bring me lens glass and I will make you something that sees further than you do.",
+		"about": "I ground lenses on Cogwright for thirty years. These were better. I hate them for it.",
+		"rumors": [
+			"The lens works by the shore still have their wheels. Somebody has been oiling them.",
+		],
+	},
+	"brann": {
+		"name": "Brann Hatch", "title": "Salvage-boss", "at": "hatchpost", "off": Vector2(0, -7), "role": "quartermaster", "robe": Color(0.38, 0.36, 0.3),
+		"greet": "You walk light for someone on this coast. Good. The domes hear boots.",
+		"about": "My grandmother lived in a dome. My mother cut her way out of one. I sell them by the pound.",
+		"rumors": [
+			"Two of the big bunkers still have their doors. The Unlit sleep in them by day.",
+			"When the hatches all bang open at once, the tunnels are emptying. Get to high ground.",
+			"The battery trenches still have shells in them. Most of them are duds. Most.",
+		],
+	},
+	"mira": {
+		"name": "Mira", "title": "Dome-wright", "at": "hatchpost", "off": Vector2(8, 3), "role": "smith", "robe": Color(0.3, 0.3, 0.27),
+		"greet": "Dome steel bends once. After that it would rather break. So would I.",
+		"about": "Dren poured these domes to last a thousand years. I am trying to make them useful for ten.",
+		"rumors": [
+			"The Lantern-Breaker kept the light on the point. He put it out himself. Ask him why, if you can get close.",
+		],
+	},
 	"asha": {
 		"name": "Asha Redwater", "title": "Caravan-mistress", "at": "hanging", "off": Vector2(0, -8), "role": "trader", "robe": Color(0.55, 0.3, 0.2),
 		"greet": "Share my water first, then we can talk about price.",
@@ -344,6 +389,48 @@ const RUIN_STORIES := {
 		"The vents roar, then sleep, then roar. Old bones in the cracks say not everyone timed it.",
 		"Warm stone and frozen air. The moss grows thick and green right up to the edge.",
 	],
+	"archive": [
+		"A stair down under a glass tower. The rooms below are lined with shelves of clear stones, each one faintly lit.",
+		"Stored seeing: a crystal on a stand shows a street at noon, years ago. People are walking in it.",
+		"The archive door was sealed from the inside. The seal is broken from the inside too.",
+		"Faces scratched off every picture on the walls, neatly, one by one.",
+	],
+	"sign": [
+		"A sign the height of three men, lit with no fire behind it. It flickers a word nobody here can read.",
+		"The sign goes dark, then bright, then dark. The dark lasts a little longer each time.",
+		"Glass panels fallen from the frame lie in the grass, still glowing faintly from the inside.",
+		"Someone painted over the sign. The light comes through the paint.",
+	],
+	"lenswork": [
+		"A grinding wheel the size of a cart, and a lens on the bench ground perfectly on one side.",
+		"Lens-makers' tools hung in rows, each with a name. The names are of children, not the makers.",
+		"The works face the sea. A lens set in the wall throws a white spot that walks across the floor all day.",
+		"Glass dust on everything, fine as flour. Footprints in it that go in and do not come out.",
+	],
+	"sleepers": [
+		"A glass tower, its door ajar. Inside, cots in rows, and a shape under every blanket.",
+		"They went in to sleep until the light came back. A lamp over the door is still waiting for it.",
+		"A note on the door: \"Do not wake us. We will know when.\"",
+		"Dust on every blanket but one. That cot is empty, and still warm.",
+	],
+	"bunker": [
+		"A steel door in the dune, and a stair down into the dark. Fresh boot prints go both ways.",
+		"Bunks for forty, a map of the coast on the wall, and the sea marked as the enemy.",
+		"The bunker smells of lamp oil and wet sand. Someone was here last night.",
+		"Dren's sign over the door: a dome, and under it, \"Ready.\" Somebody added \"For what?\"",
+	],
+	"opendome": [
+		"A dome cracked open like an egg. Whatever hatched has gone.",
+		"A family lived in this dome for a generation. Their marks on the wall count the years. They stop at forty.",
+		"The gun slit faces the sea. Somebody stuck a flower in it.",
+		"Sandbags round a dome door, and a chair for whoever was waiting. Waiting was the job.",
+	],
+	"trench": [
+		"A trench along the dune with its guns still pointed out to sea. Rust has them now.",
+		"Shell casings, brass gone green, in a heap by every gun. They fired at something. The log does not say what.",
+		"The battery's orders are nailed to a post: \"Fire on any light at sea.\"",
+		"A trench full of sand to the knee, and a helmet with a pine seedling growing out of it.",
+	],
 	"wreck": [
 		"The wagons are drawn into a ring. Whatever came, it came from inside the ring.",
 		"The oxen were cut loose. The drivers were not so lucky.",
@@ -417,6 +504,15 @@ const RUIN_KINDS := {
 	"longhouse": {"name": "Sunk longhouse", "loot": "camp", "crates": 2},
 	"raventree": {"name": "Raven tree", "loot": "shrine", "crates": 1},
 	"vent": {"name": "Steam vents", "loot": "camp", "crates": 1},
+	# Quietglass's own
+	"archive": {"name": "Sunk archive", "loot": "vault", "crates": 1},
+	"sign": {"name": "Lit sign", "loot": "camp", "crates": 1},
+	"lenswork": {"name": "Lens works", "loot": "order", "crates": 2},
+	"sleepers": {"name": "Sleepers' tower", "loot": "shrine", "crates": 1},
+	# The Thousand Domes' own
+	"bunker": {"name": "Bunker", "loot": "vault", "crates": 1},
+	"opendome": {"name": "Open dome", "loot": "camp", "crates": 1},
+	"trench": {"name": "Battery trench", "loot": "order", "crates": 2},
 }
 
 ## A handful of named ruins for the stories. The rest of the waste is scattered with nameless ones.
@@ -593,7 +689,10 @@ static func lay_out_shores(isles: Array) -> void:
 			continue
 		for il in isles:
 			if il.key == sh:
-				settle_at[k] = WIsles.second_spot(il) if SETTLEMENTS[k].get("second", false) else WIsles.town_spot(il)
+				if SETTLEMENTS[k].get("camp", false):
+					settle_at[k] = WIsles.camp_spot(il)
+				else:
+					settle_at[k] = WIsles.second_spot(il) if SETTLEMENTS[k].get("second", false) else WIsles.town_spot(il)
 
 
 ## Whether a town stands on a Far Shore, across the sea from the waste.

@@ -147,6 +147,27 @@ static func second_spot(il: Dictionary) -> Vector2:
 	return c + (-c.normalized()).rotated(-0.35) * float(il.r) * 0.55
 
 
+## The far isles that keep a small camp of the living (0.31): the lens-seekers on Quietglass, the salvagers
+## on the Thousand Domes. It stands a third of the way in, well round from the isle's heart and its great one.
+const CAMP_ISLE := ["quiet", "domes"]
+
+static func camp_spot(il: Dictionary) -> Vector2:
+	var c: Vector2 = il.c
+	return c + (-c.normalized()).rotated(1.9) * float(il.r) * 0.3
+
+
+## Where the living keep on an isle or a shore, for what must keep clear of it (woods, wrecks).
+static func settle_spots(il: Dictionary) -> Array:
+	var out: Array = []
+	if THEMES[il.key].get("shore", false):
+		out.append(town_spot(il))
+	if str(il.key) in SECOND_TOWN:
+		out.append(second_spot(il))
+	if str(il.key) in CAMP_ISLE:
+		out.append(camp_spot(il))
+	return out
+
+
 ## Where a far isle's great one sleeps: partway in, to the other side of its heart from the town.
 static func lair_spot(il: Dictionary) -> Vector2:
 	var c: Vector2 = il.c

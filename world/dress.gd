@@ -320,6 +320,27 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 		"vent":
 			# Cracks in black stone, steam out of them, ice on every edge
 			vents(w, n, rr)
+		"archive":
+			# A glass tower's broken foot over a stair down: the archive below, its stored light still lit
+			archive(w, n, rr)
+		"sign":
+			# A great sign on two posts, lit with no fire behind it, flickering
+			lit_sign(w, n, rr)
+		"lenswork":
+			# A lens-grinder's works: three walls, a great wheel, a lens on its stand
+			lens_works(w, n, rr)
+		"sleepers":
+			# A glass tower with its door ajar, the sleepers' cots inside, a lamp over the door still waiting
+			sleepers(w, n, rr)
+		"bunker":
+			# A steel door in a dune, a concrete passage down to the bunker room, a dome with a gun slit on top
+			bunker(w, n, rr)
+		"opendome":
+			# A concrete dome cracked open, sandbags at its door
+			open_dome(w, n, rr)
+		"trench":
+			# A gun trench along the dune: sandbags, rusted guns pointing out to sea, shells in heaps
+			gun_trench(w, n, rr)
 		"camp":
 			# Tents about a cold fire, the camp's things left as they were
 			for k in 3:
@@ -625,46 +646,7 @@ static func barrow(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 	n.add_child(mound)
 	mound.position = ground(w, n, Vector3(0, 0, -7.0)) + Vector3(0, -0.2, 0)
 	mound.scale = Vector3(0.85, 0.85, 1.12)
-	# The passage: stone walls and a slab roof, 2.4 wide and 2.4 high, from the door (z 2) back to the room
-	var body := StaticBody3D.new()
-	body.collision_layer = 1
-	n.add_child(body)
-	var parts: Array = [
-		# [centre, size]: passage walls, its roof, the room's walls and roof, the door's posts and lintel
-		[Vector3(-1.55, 1.2, -3.5), Vector3(0.7, 2.6, 11.0)], [Vector3(1.55, 1.2, -3.5), Vector3(0.7, 2.6, 11.0)],
-		[Vector3(0, 2.75, -3.5), Vector3(3.8, 0.5, 11.0)],
-		[Vector3(-3.4, 1.4, -11.0), Vector3(0.8, 3.0, 5.0)], [Vector3(3.4, 1.4, -11.0), Vector3(0.8, 3.0, 5.0)],
-		[Vector3(0, 1.4, -13.6), Vector3(7.6, 3.0, 0.8)], [Vector3(0, 3.15, -11.0), Vector3(7.6, 0.5, 6.0)],
-		[Vector3(-2.15, 1.4, -8.85), Vector3(1.9, 3.0, 0.7)], [Vector3(2.15, 1.4, -8.85), Vector3(1.9, 3.0, 0.7)],
-		[Vector3(-1.6, 1.5, 2.2), Vector3(0.9, 3.2, 0.9)], [Vector3(1.6, 1.5, 2.2), Vector3(0.9, 3.2, 0.9)],
-		[Vector3(0, 3.2, 2.2), Vector3(4.4, 0.7, 1.0)],
-	]
-	for part in parts:
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = part[1]
-		mi.mesh = bm
-		mi.material_override = stone
-		n.add_child(mi)
-		# Each stone sits on the ground under it, so the passage follows the hill down into it
-		var c: Vector3 = part[0]
-		var at := ground(w, n, Vector3(c.x, 0, c.z)) + Vector3(0, c.y, 0)
-		mi.position = at
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		bs.size = part[1]
-		cs.shape = bs
-		cs.position = at
-		body.add_child(cs)
-	# A floor of flags down the passage and in the room, so the turf stays outside
-	for z in range(2, -14, -2):
-		var flag := MeshInstance3D.new()
-		var fbm := BoxMesh.new()
-		fbm.size = Vector3(6.8 if z < -8 else 2.6, 0.25, 2.1)
-		flag.mesh = fbm
-		flag.material_override = w._m.darkstone
-		n.add_child(flag)
-		flag.position = ground(w, n, Vector3(0, 0, float(z))) + Vector3(0, 0.02, 0)
+	_passage(w, n, stone, w._m.darkstone)
 	# The door stone, rolled aside and leant on the mound
 	var door := MeshInstance3D.new()
 	var dm := BoxMesh.new()
@@ -698,6 +680,51 @@ static func barrow(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 	kp(n, "grave", "coffin-old", ground(w, n, Vector3(-2.2, 0, -11.6)), PI * 0.5, 2.2)
 	kp(n, "grave", "detail-chalice", ground(w, n, Vector3(2.2, 0, -12.6)), 0.0, 2.2)
 	_bones_at(w, n, ground(w, n, Vector3(2.0, 0, -10.0)), rr)
+
+
+## A delve's bones: a passage 2.4 wide and high from the door (z 2) back to a room at z -11, each stone
+## set on the ground under it, with a floor of flags. Its keepers rise at z -4 and -11; its chest stands at -11.2.
+static func _passage(w, n: Node3D, wall: Material, floor_m: Material) -> void:
+	# The passage: stone walls and a slab roof, 2.4 wide and 2.4 high, from the door (z 2) back to the room
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	n.add_child(body)
+	var parts: Array = [
+		# [centre, size]: passage walls, its roof, the room's walls and roof, the door's posts and lintel
+		[Vector3(-1.55, 1.2, -3.5), Vector3(0.7, 2.6, 11.0)], [Vector3(1.55, 1.2, -3.5), Vector3(0.7, 2.6, 11.0)],
+		[Vector3(0, 2.75, -3.5), Vector3(3.8, 0.5, 11.0)],
+		[Vector3(-3.4, 1.4, -11.0), Vector3(0.8, 3.0, 5.0)], [Vector3(3.4, 1.4, -11.0), Vector3(0.8, 3.0, 5.0)],
+		[Vector3(0, 1.4, -13.6), Vector3(7.6, 3.0, 0.8)], [Vector3(0, 3.15, -11.0), Vector3(7.6, 0.5, 6.0)],
+		[Vector3(-2.15, 1.4, -8.85), Vector3(1.9, 3.0, 0.7)], [Vector3(2.15, 1.4, -8.85), Vector3(1.9, 3.0, 0.7)],
+		[Vector3(-1.6, 1.5, 2.2), Vector3(0.9, 3.2, 0.9)], [Vector3(1.6, 1.5, 2.2), Vector3(0.9, 3.2, 0.9)],
+		[Vector3(0, 3.2, 2.2), Vector3(4.4, 0.7, 1.0)],
+	]
+	for part in parts:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = part[1]
+		mi.mesh = bm
+		mi.material_override = wall
+		n.add_child(mi)
+		# Each stone sits on the ground under it, so the passage follows the hill down into it
+		var c: Vector3 = part[0]
+		var at := ground(w, n, Vector3(c.x, 0, c.z)) + Vector3(0, c.y, 0)
+		mi.position = at
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = part[1]
+		cs.shape = bs
+		cs.position = at
+		body.add_child(cs)
+	# A floor of flags down the passage and in the room, so the turf stays outside
+	for z in range(2, -14, -2):
+		var flag := MeshInstance3D.new()
+		var fbm := BoxMesh.new()
+		fbm.size = Vector3(6.8 if z < -8 else 2.6, 0.25, 2.1)
+		flag.mesh = fbm
+		flag.material_override = floor_m
+		n.add_child(flag)
+		flag.position = ground(w, n, Vector3(0, 0, float(z))) + Vector3(0, 0.02, 0)
 
 
 static func _bones_at(w, n: Node3D, at: Vector3, rr: RandomNumberGenerator) -> void:
@@ -904,3 +931,275 @@ static func vents(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 		kp(n, "scan", "namaqualand_boulder_05", ground(w, n, Vector3(cos(a), 0, sin(a)) * 1.6), rr.randf() * TAU, 0.3)
 	kp(n, "food", "pot", ground(w, n, Vector3(0.4, 0, 0.2)), rr.randf() * TAU, 1.5)
 	scatter(w, n, "basalt", rr, 3, 7.0, 11.0)
+
+
+# ------------------------------------------------------------------ the far isles' own places (0.31)
+
+static var _glass: StandardMaterial3D
+static var _concrete: StandardMaterial3D
+static var _sand: StandardMaterial3D
+
+static func glass(w) -> StandardMaterial3D:
+	if _glass == null:
+		_glass = StandardMaterial3D.new()
+		_glass.albedo_color = Color(0.62, 0.72, 0.78, 0.45)
+		_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_glass.roughness = 0.05
+		_glass.metallic = 0.4
+		_glass.emission_enabled = true
+		_glass.emission = Color(0.2, 0.26, 0.3)
+		_glass.emission_energy_multiplier = 0.3
+	return _glass
+
+
+static func concrete(w) -> StandardMaterial3D:
+	if _concrete == null:
+		_concrete = w.mat(Color(0.52, 0.51, 0.47), 0.95, 0.35, 0.35)
+	return _concrete
+
+
+static func sand(w) -> StandardMaterial3D:
+	if _sand == null:
+		_sand = w.mat(Color(0.58, 0.54, 0.44), 1.0, 0.35, 0.4)
+	return _sand
+
+
+## A panel of stored light: its own glow, flickering on and off as the city's do. Returns the panel.
+static func light_panel(w, n: Node3D, at: Vector3, size: Vector3, col: Color, rr: RandomNumberGenerator, reach := 9.0) -> MeshInstance3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col.darkened(0.5)
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = 2.2
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = m
+	n.add_child(mi)
+	mi.position = at
+	var l := OmniLight3D.new()
+	l.light_color = col
+	l.light_energy = 1.2
+	l.omni_range = reach
+	n.add_child(l)
+	l.position = at + Vector3(0, 0, 0.8)
+	if DisplayServer.get_name() != "headless":
+		var t := n.create_tween().set_loops()
+		var on := rr.randf_range(1.5, 5.0)
+		t.tween_interval(on)
+		for k in rr.randi_range(1, 3):
+			t.tween_callback(func(): m.emission_energy_multiplier = 0.1; l.light_energy = 0.0)
+			t.tween_interval(rr.randf_range(0.05, 0.25))
+			t.tween_callback(func(): m.emission_energy_multiplier = 2.2; l.light_energy = 1.2)
+			t.tween_interval(rr.randf_range(0.05, 0.3))
+		t.tween_callback(func(): m.emission_energy_multiplier = 0.1; l.light_energy = 0.0)
+		t.tween_interval(rr.randf_range(0.6, 2.5))
+		t.tween_callback(func(): m.emission_energy_multiplier = 2.2; l.light_energy = 1.2)
+	return mi
+
+
+static func _slab(w, n: Node3D, at: Vector3, size: Vector3, m: Material, solid := true, yaw := 0.0) -> MeshInstance3D:
+	var mi: MeshInstance3D = w.box(Vector3.ZERO, size, m, solid)
+	_own(n, mi)
+	mi.position = at
+	mi.rotation.y = yaw
+	return mi
+
+
+static func archive(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var pale: Material = w._m.stone
+	_passage(w, n, pale, w._m.darkstone)
+	# A low mound of rubble and glass over the passage, the tower's broken foot over the room
+	var mound := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 9.0
+	sm.height = 9.0
+	mound.mesh = sm
+	mound.material_override = w._m.stone
+	n.add_child(mound)
+	mound.position = ground(w, n, Vector3(0, 0, -7.0)) + Vector3(0, -0.6, 0)
+	mound.scale = Vector3(0.85, 0.8, 1.12)
+	var top := ground(w, n, Vector3(0, 0, -10.0)).y + 3.4
+	for k in 4:
+		var x := -3.0 + k * 2.0
+		var h := rr.randf_range(4.0, 11.0)
+		_slab(w, n, Vector3(x, top + h * 0.5, -10.0 + rr.randf_range(-1.5, 1.5)), Vector3(1.8, h, 1.8), glass(w), false)
+		_slab(w, n, Vector3(x, top + h, -10.0), Vector3(2.0, 0.2, 2.0), w._m.iron, false)
+	# The door: an iron frame, and a sign over it still lit
+	_slab(w, n, ground(w, n, Vector3(0, 0, 2.6)) + Vector3(0, 3.0, 0), Vector3(4.6, 0.3, 0.4), w._m.iron, false)
+	light_panel(w, n, ground(w, n, Vector3(0, 0, 2.75)) + Vector3(0, 3.7, 0), Vector3(3.2, 0.8, 0.1), Color(0.55, 0.85, 1.0), rr, 7.0)
+	# Inside: shelves of clear stones, faintly lit, and one crystal on its stand
+	for z in [-4.0, -1.0]:
+		for x in [-1.05, 1.05]:
+			_slab(w, n, ground(w, n, Vector3(x, 0, z)) + Vector3(0, 1.0, 0), Vector3(0.25, 2.0, 2.0), w._m.darkwood, false)
+	for k in 6:
+		var stone := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(0.25, 0.4, 0.25)
+		stone.mesh = pm
+		stone.material_override = glass(w)
+		n.add_child(stone)
+		stone.position = ground(w, n, Vector3(-2.6 + k * 1.0, 0, -13.0)) + Vector3(0, 1.1, 0)
+	light_panel(w, n, ground(w, n, Vector3(0, 0, -13.1)) + Vector3(0, 1.9, 0), Vector3(2.6, 1.2, 0.08), Color(0.8, 0.9, 1.0), rr, 7.0)
+	light_panel(w, n, ground(w, n, Vector3(-1.2, 0, -4.0)) + Vector3(0, 2.0, 0), Vector3(0.1, 0.5, 1.4), Color(0.6, 0.8, 1.0), rr, 5.0)
+	kp(n, "urban", "detail-cables-type-a", ground(w, n, Vector3(2.6, 0, -10.0)), rr.randf() * TAU, 1.2)
+	_bones_at(w, n, ground(w, n, Vector3(-2.0, 0, -10.0)), rr)
+
+
+static func lit_sign(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var base := ground(w, n, Vector3.ZERO)
+	var h := rr.randf_range(5.0, 7.0)
+	for x in [-3.2, 3.2]:
+		var g := ground(w, n, Vector3(x, 0, 0))
+		_slab(w, n, g + Vector3(0, h * 0.5, 0), Vector3(0.35, h, 0.35), w._m.iron, true)
+	var cols := [Color(0.5, 0.85, 1.0), Color(1.0, 0.75, 0.4), Color(0.85, 0.5, 1.0), Color(0.6, 1.0, 0.8)]
+	var col: Color = cols[rr.randi() % cols.size()]
+	_slab(w, n, base + Vector3(0, h - 1.2, -0.06), Vector3(6.8, 2.6, 0.1), w._m.iron, false)
+	light_panel(w, n, base + Vector3(0, h - 1.2, 0.02), Vector3(6.2, 2.1, 0.06), col, rr, 14.0)
+	# Glass fallen out of the frame, still faintly lit
+	for k in 4:
+		var shard: MeshInstance3D = _slab(w, n, ground(w, n, Vector3(rr.randf_range(-4, 4), 0, rr.randf_range(1.0, 3.5))) + Vector3(0, 0.05, 0), Vector3(rr.randf_range(0.5, 1.2), 0.05, rr.randf_range(0.4, 0.9)), glass(w), false, rr.randf() * TAU)
+		shard.rotation.x = rr.randf_range(-0.2, 0.2)
+	kp(n, "urban", "detail-cables-type-a", ground(w, n, Vector3(-3.0, 0, 1.0)), rr.randf() * TAU, 1.2)
+	kp(n, "urban", "detail-light-single", ground(w, n, Vector3(4.6, 0, 1.6)), rr.randf() * TAU, 1.6)
+	scatter(w, n, "salt", rr, 3, 6.0, 10.0)
+
+
+static func lens_works(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var stone: Material = w._m.stone
+	var walls: Array = [[Vector3(0, 1.6, -4.0), Vector3(8.0, 3.2, 0.5)], [Vector3(-4.0, 1.4, -0.5), Vector3(0.5, 2.8, 7.0)], [Vector3(4.0, 1.0, -1.5), Vector3(0.5, 2.0, 5.0)]]
+	for wl in walls:
+		var c: Vector3 = wl[0]
+		_slab(w, n, ground(w, n, Vector3(c.x, 0, c.z)) + Vector3(0, c.y, 0), wl[1], stone, true)
+	# The great wheel on its side, on its axle, and the lens on its stand
+	var wheel: MeshInstance3D = w.cyl(Vector3.ZERO, 1.4, 0.35, w._m.stone, false, -1.0, 20)
+	_own(n, wheel)
+	wheel.position = ground(w, n, Vector3(-1.5, 0, -2.0)) + Vector3(0, 1.6, 0)
+	wheel.rotation.z = PI * 0.5
+	_slab(w, n, ground(w, n, Vector3(-1.5, 0, -2.0)) + Vector3(0, 0.8, 0), Vector3(0.3, 1.6, 0.3), w._m.wood, true)
+	var lens: MeshInstance3D = w.sphere(Vector3.ZERO, 1.1, glass(w), false, 0.18)
+	_own(n, lens)
+	lens.position = ground(w, n, Vector3(1.8, 0, -2.4)) + Vector3(0, 1.9, 0)
+	lens.rotation.x = PI * 0.5
+	_slab(w, n, ground(w, n, Vector3(1.8, 0, -2.4)) + Vector3(0, 0.6, 0), Vector3(0.25, 1.2, 0.25), w._m.iron, false)
+	_slab(w, n, ground(w, n, Vector3(1.0, 0, 0.6)) + Vector3(0, 0.45, 0), Vector3(2.4, 0.9, 1.0), w._m.wood, true)
+	kp(n, "food", "mortar-pestle", ground(w, n, Vector3(0.6, 0, 0.6)) + Vector3(0, 0.9, 0), 0.0, 1.6)
+	kp(n, "food", "bottle-oil", ground(w, n, Vector3(1.6, 0, 0.5)) + Vector3(0, 0.9, 0), 0.0, 1.6)
+	kp(n, "urban", "pallet", ground(w, n, Vector3(3.0, 0, 2.6)), rr.randf() * TAU, 1.2)
+	# A white spot thrown by a lens in the wall
+	var l := SpotLight3D.new()
+	l.light_color = Color(1.0, 0.98, 0.9)
+	l.light_energy = 2.0
+	l.spot_range = 10.0
+	l.spot_angle = 8.0
+	n.add_child(l)
+	l.position = ground(w, n, Vector3(0, 0, -3.6)) + Vector3(0, 2.6, 0)
+	l.rotation.x = -0.6
+	scatter(w, n, "salt", rr, 2, 6.0, 9.0)
+
+
+static func sleepers(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var base := ground(w, n, Vector3.ZERO)
+	var h := rr.randf_range(12.0, 18.0)
+	# The tower: dark glass on an iron frame, its door ajar
+	_slab(w, n, base + Vector3(0, h * 0.5 - 0.5, -2.0), Vector3(7.0, h, 6.0), glass(w), true)
+	for x in [-3.6, 3.6]:
+		_slab(w, n, base + Vector3(x, h * 0.5 - 0.5, 1.05), Vector3(0.3, h, 0.3), w._m.iron, false)
+	_slab(w, n, base + Vector3(-0.7, 1.3, 1.1), Vector3(1.4, 2.6, 0.1), w._m.iron, false, 0.6)
+	light_panel(w, n, base + Vector3(0, 3.1, 1.12), Vector3(2.0, 0.5, 0.06), Color(1.0, 0.85, 0.6), rr, 7.0)
+	# The sleepers set out on cots before the door, under their blankets
+	for k in 4:
+		var x := -3.0 + k * 2.0
+		var at := ground(w, n, Vector3(x, 0, 4.0))
+		_slab(w, n, at + Vector3(0, 0.3, 0), Vector3(0.9, 0.12, 2.0), w._m.wood, false)
+		_slab(w, n, at + Vector3(0, 0.48, 0.1), Vector3(0.8, 0.26, 1.6), w._m.cloth, false)
+		_slab(w, n, at + Vector3(0, 0.45, -0.75), Vector3(0.34, 0.2, 0.26), w._m.cloth, false)
+	scatter(w, n, "salt", rr, 2, 7.0, 10.0)
+
+
+static func bunker(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var con := concrete(w)
+	_passage(w, n, con, con)
+	# A dune over the passage, a concrete dome with its gun slit over the room
+	var mound := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 9.5
+	sm.height = 9.0
+	mound.mesh = sm
+	mound.material_override = sand(w)
+	n.add_child(mound)
+	mound.position = ground(w, n, Vector3(0, 0, -6.5)) + Vector3(0, -0.6, 0)
+	mound.scale = Vector3(0.85, 0.8, 1.12)
+	var dome: MeshInstance3D = w.sphere(Vector3.ZERO, 4.6, con, false, 0.62)
+	_own(n, dome)
+	dome.position = ground(w, n, Vector3(0, 0, -11.0)) + Vector3(0, 3.0, 0)
+	_slab(w, n, dome.position + Vector3(0, 1.4, 4.3), Vector3(2.6, 0.35, 0.6), w._m.cold, false)
+	# The door: a steel frame and a door swung open on its hinge
+	_slab(w, n, ground(w, n, Vector3(0, 0, 2.4)) + Vector3(0, 3.0, 0), Vector3(4.6, 0.6, 1.0), con, false)
+	_slab(w, n, ground(w, n, Vector3(-2.6, 0, 2.9)) + Vector3(0, 1.2, 0), Vector3(2.2, 2.4, 0.15), w._m.rust, true, 1.3)
+	# Inside: bunks along the passage, a map on the room's wall, a bulb or two still lit
+	for z in [-2.0, -5.0]:
+		_slab(w, n, ground(w, n, Vector3(-0.85, 0, z)) + Vector3(0, 0.55, 0), Vector3(0.6, 0.1, 1.9), w._m.rust, false)
+		_slab(w, n, ground(w, n, Vector3(-0.85, 0, z)) + Vector3(0, 1.45, 0), Vector3(0.6, 0.1, 1.9), w._m.rust, false)
+	_slab(w, n, ground(w, n, Vector3(0, 0, -13.1)) + Vector3(0, 1.6, 0), Vector3(2.4, 1.4, 0.05), w._m.cloth, false)
+	for z in [-4.0, -11.0]:
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.82, 0.5)
+		l.light_energy = 0.7
+		l.omni_range = 6.0
+		n.add_child(l)
+		l.position = ground(w, n, Vector3(0, 0, z)) + Vector3(0, 2.2, 0)
+	kp(n, "pirate", "barrel", ground(w, n, Vector3(2.4, 0, -12.4)), rr.randf() * TAU, 1.2)
+	kp(n, "pirate", "crate", ground(w, n, Vector3(-2.4, 0, -12.2)), rr.randf() * TAU, 1.2, true)
+
+
+## A ring of sandbags, each a low cloth box, about a point.
+static func _sandbags(w, n: Node3D, at: Vector3, r: float, from: float, to: float, rr: RandomNumberGenerator) -> void:
+	var steps := int(ceil((to - from) * r / 0.9))
+	for k in steps:
+		var a := lerpf(from, to, (k + 0.5) / steps)
+		var off := Vector3(cos(a), 0, sin(a)) * r
+		var g := ground(w, n, at + off)
+		for j in 2:
+			_slab(w, n, g + Vector3(0, 0.2 + j * 0.36, 0), Vector3(0.85, 0.36, 0.5), sand(w), j == 0, -a + rr.randf_range(-0.1, 0.1))
+
+
+static func open_dome(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var con := concrete(w)
+	var base := ground(w, n, Vector3.ZERO)
+	# The shell: two halves of a dome, cracked apart, one fallen back
+	for side in [-1, 1]:
+		var half: MeshInstance3D = w.sphere(Vector3.ZERO, 4.2, con, false, 0.6)
+		_own(n, half)
+		half.scale = Vector3(0.52, 1.0, 1.0)
+		half.position = base + Vector3(side * 1.6, 0.6 if side < 0 else 0.2, 0)
+		half.rotation.z = side * (0.12 if side < 0 else 0.4)
+		# Solid where it stands (a sphere will not take a squashed scale), unseen
+		var hold := _slab(w, n, base + Vector3(side * 2.0, 1.2, 0), Vector3(2.4, 2.4, 6.4), con, true)
+		hold.visible = false
+	_slab(w, n, base + Vector3(-1.2, 1.3, 3.6), Vector3(2.0, 0.3, 0.4), w._m.cold, false)
+	_sandbags(w, n, Vector3(0, 0, 5.0), 2.6, 0.2, PI - 0.2, rr)
+	kp(n, "town", "stall-stool", ground(w, n, Vector3(2.4, 0, 5.4)), rr.randf() * TAU, 1.4)
+	kp(n, "pirate", "barrel", ground(w, n, Vector3(-3.6, 0, 3.2)), rr.randf() * TAU, 1.1)
+	scatter(w, n, "dunes", rr, 3, 7.0, 11.0)
+
+
+static func gun_trench(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	# The trench: a dark cut in the dune, a wall of sandbags along its sea side, guns behind it
+	for k in 3:
+		var x := -6.0 + k * 6.0
+		var g := ground(w, n, Vector3(x, 0, 0))
+		_slab(w, n, g + Vector3(0, 0.02, 0), Vector3(6.2, 0.06, 2.2), w._m.soil, false)
+	_sandbags(w, n, Vector3(0, 0, 12.0), 13.0, -PI * 0.5 - 0.65, -PI * 0.5 + 0.65, rr)
+	for x in [-5.0, 5.0]:
+		var g := ground(w, n, Vector3(x, 0, -0.4))
+		kp(n, "pirate", "cannon", g, PI + rr.randf_range(-0.2, 0.2), 2.4, true)
+		for j in 4:
+			var shell: MeshInstance3D = w.cyl(Vector3.ZERO, 0.08, 0.5, w._m.rust, false, -1.0, 8)
+			_own(n, shell)
+			shell.position = ground(w, n, Vector3(x + 1.6 + rr.randf_range(-0.4, 0.4), 0, 1.4 + rr.randf_range(-0.4, 0.4))) + Vector3(0, 0.08, 0)
+			shell.rotation = Vector3(PI * 0.5, rr.randf() * TAU, 0)
+	kp(n, "pirate", "crate", ground(w, n, Vector3(0, 0, 1.6)), rr.randf() * TAU, 1.2, true)
+	_slab(w, n, ground(w, n, Vector3(1.2, 0, 1.4)) + Vector3(0, 1.1, 0), Vector3(0.15, 2.2, 0.15), w._m.wood, false)
+	scatter(w, n, "dunes", rr, 3, 8.0, 12.0)
