@@ -27,6 +27,8 @@ var smoker := false     ## one who asks a pilgrim for a smoke now and then
 var _asked := false     ## has asked, and waits to see
 var _smoked_day := -1   ## the day they were given one: they ask once a day at most
 var _greet_day := -1    ## the day they last greeted a friend
+var size := 1.0         ## a child stands smaller (see WBirths)
+var bundle := false     ## carries a newborn in a bundle
 
 ## What a smoker gives back for one: a thing or two, and sometimes a word worth more.
 const THANKS := [["shells", 3], ["rounds", 5], ["bandage", 1], ["salt", 4], ["meat", 1], ["cloth", 2], ["coin", 1]]
@@ -52,8 +54,26 @@ func setup(lvl, at: Vector3, r: float, seed: int) -> WTownsfolk:
 
 func _ready() -> void:
 	fig = Figure.new().setup(Figure.townsman(who.hash(), w.settlement_at(home) if w.has_method("settlement_at") else ""))
-	fig.arms_forward = false
+	fig.arms_forward = bundle
+	fig.scale = Vector3.ONE * size
 	add_child(fig)
+	if bundle:
+		# A newborn wrapped in cloth, held before them
+		var mi := MeshInstance3D.new()
+		var cm := CapsuleMesh.new()
+		cm.radius = 0.13
+		cm.height = 0.46
+		mi.mesh = cm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.86, 0.8, 0.68)
+		m.roughness = 1.0
+		mi.material_override = m
+		mi.rotation.z = PI / 2
+		mi.position = Vector3(0, 1.08, 0.3)
+		mi.name = "Bundle"
+		add_child(mi)
+	if size < 1.0:
+		_speed *= 1.15   # children run about
 	_voice = AudioStreamPlayer3D.new()
 	_voice.unit_size = 4.0
 	_voice.max_distance = 30.0
@@ -64,10 +84,10 @@ func _ready() -> void:
 	body.collision_layer = 16
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.35
-	cap.height = 1.7
+	cap.radius = 0.35 * size
+	cap.height = 1.7 * size
 	cs.shape = cap
-	cs.position.y = 0.85
+	cs.position.y = 0.85 * size
 	body.add_child(cs)
 	add_child(body)
 	w.personal_interactable(body, "Talk", _chat)
@@ -79,6 +99,11 @@ func _chat() -> void:
 		return
 	var pool: Array = lines if not lines.is_empty() else LINES
 	var line: String = on_talk.call() if on_talk.is_valid() else pool[_rng.randi() % pool.size()]
+	# Now and then the town's folk talk of its children, by name
+	if not on_talk.is_valid() and lines.is_empty() and w.get("births") != null and _rng.randf() < 0.35:
+		var kl: String = w.births.folk_line(w.settlement_at(home) if w.has_method("settlement_at") else "")
+		if kl != "":
+			line = kl
 	w.hud.notify(line)
 	_voice.stream = WBabble.make(who, line, clampf(line.length() / 55.0, 0.5, 2.0))
 	fig.talk_t = clampf(line.length() / 15.0, 1.5, 4.0)

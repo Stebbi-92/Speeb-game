@@ -650,7 +650,7 @@ var _shade: ColorRect
 var _panel_name := ""
 
 
-const SMALL := ["boons", "rest", "planter", "coop", "portal", "travel", "cat", "shrine", "brand"]
+const SMALL := ["boons", "rest", "planter", "coop", "portal", "travel", "cat", "shrine", "brand", "child"]
 
 
 func _open(name: String) -> void:
@@ -676,6 +676,8 @@ func _open(name: String) -> void:
 func close_all() -> void:
 	if _panel == null:
 		return
+	if _panel_name == "child" and w.births:
+		w.births.asking = -1   # put by: asked once; the town names it if no one else does
 	_panel = null
 	_panel_name = ""
 	_cont_id = ""
@@ -771,6 +773,8 @@ func _redraw_now() -> void:
 			_draw_portal()
 		"cat":
 			_draw_cat()
+		"child":
+			_draw_child()
 		"shrine":
 			_draw_shrine()
 		"hall":
@@ -2944,6 +2948,11 @@ func _speaker_head(pd: Dictionary) -> void:
 		var r := _label("Its roads: %s (%d)" % [Wasteland.safety_word(sv), sv], 15, DIM)
 		r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		cv.add_child(r)
+		var born: String = w.births.ledger(pd.at)
+		if born != "":
+			var bl0 := _label(born, 15, PALE)
+			bl0.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			cv.add_child(bl0)
 		var ttl: String = w.honour_title(pd.at)
 		if ttl != "":
 			var tl := _label(ttl, 15, GOLD)
@@ -4355,13 +4364,16 @@ func _draw_shrine() -> void:
 
 # ------------------------------------------------------------------ your cat
 
-func open_cat() -> void:
+var _cat_on: WCat   ## the cat whose screen is open: your cat, or its kit
+
+func open_cat(c: WCat = null) -> void:
+	_cat_on = c if c != null else w.cat
 	_open("cat")
 
 
 func _draw_cat() -> void:
 	_clear()
-	var c = w.cat
+	var c = _cat_on if is_instance_valid(_cat_on) and (_cat_on == w.cat or _cat_on == w.kit) else w.cat
 	if c == null:
 		return
 	var top := HBoxContainer.new()
@@ -4385,7 +4397,24 @@ func _draw_cat() -> void:
 	_body.add_child(top)
 	_close_and_rule(top)
 	_stat(_body, "Health", "%d / %d" % [int(c.hp), int(WCat.HP_MAX)], clampf(c.hp / WCat.HP_MAX, 0.02, 1.0))
+	if c.young():
+		_body.add_child(_wrap("A kit. It follows you, and grows. In %d days it will be big enough to ride; then ride it, and your other cat waits where you leave it." % ceili((WCat.KIT_GROW_H - (w.world_hours() - c.born)) / 24.0), 16, DIM))
+		return
 	_body.add_child(_wrap("Ride with [%s]. Hold [%s] while riding to sprint on its breath. Whistle with [%s] and it comes to you." % [Game.key_text("interact"), Game.key_text("run"), Game.key_text("whistle")], 16, DIM))
+	if c == w.cat:
+		# Kept fed at home, it has a kit
+		var fr := HBoxContainer.new()
+		fr.add_theme_constant_override("separation", 12)
+		var fl: float = c.fed_left()
+		fr.add_child(_label("Fed for %d more hours" % ceili(fl) if fl > 0.0 else "Hungry", 17, GOLD if fl > 0.0 else PALE))
+		fr.add_child(_secondary("Feed it meat", func(): w.feed_cat(c); _redraw.call_deferred(), fl <= WCat.FEED_CAP - WCat.FEED_H))
+		_body.add_child(fr)
+		var hint := "Keep it fed and leave it at home (by your burning campfire, or in a town) for %d dawns, and it will have a kit." % WCat.KIT_DAWNS
+		if w.kit != null:
+			hint = "%s has a kit already: %s." % [c.cat_name, w.kit.cat_name]
+		elif c.home > 0:
+			hint = "Kept fed at home for %d of %d dawns. A kit is coming." % [c.home, WCat.KIT_DAWNS]
+		_body.add_child(_wrap(hint, 15, DIM))
 	_body.add_child(_label("Barding", 18, GOLD))
 	for id in WCat.BARDING:
 		if id == "":
@@ -4406,6 +4435,54 @@ func _draw_cat() -> void:
 			row.add_child(_secondary("Make and fit", func(): _arms_pay(cost, func(): c.barding = id; c._refresh()), w.stock_has_all(_acost(cost))))
 			row.add_child(_cost_line(_acost(cost)))
 		_body.add_child(row)
+
+
+# ------------------------------------------------------------------ naming a child born in a town
+
+var _child := -1
+
+func ask_child(id: int) -> void:
+	_child = id
+	_open("child")
+
+
+## A short, plain prompt: three names from the land's own words, or one's own; or leave it to the town.
+func _draw_child() -> void:
+	_clear()
+	var c: Dictionary = w.births.kid(_child)
+	var top := HBoxContainer.new()
+	top.add_child(_title("A child is born"))
+	_body.add_child(top)
+	_close_and_rule(top)
+	if c.is_empty() or str(c.name) != "":
+		_body.add_child(_wrap("The child has a name: %s." % str(c.get("name", "")), 19, PALE))
+		_body.add_child(_action("Close", close_all, "Esc", DIM))
+		return
+	var tn: String = WPlaces.SETTLEMENTS[str(c.town)].name
+	_body.add_child(_wrap("A child is born in %s. Its people ask you to give it a name. The first name given is the one it keeps." % tn, 19, PALE))
+	var id := _child
+	var give := func(n: String):
+		if w.births.answer(id, n):
+			close_all()
+		else:
+			w.hud.notify("Give it a short name, of letters only.")
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	for n in w.births.offer(str(c.town), int(c.seed)):
+		hb.add_child(_chip(n, false, func(): give.call(n)))
+	_body.add_child(hb)
+	var hb2 := HBoxContainer.new()
+	hb2.add_theme_constant_override("separation", 12)
+	var field := LineEdit.new()
+	field.placeholder_text = "Or a name of your own"
+	field.max_length = WBirths.NAME_MAX
+	field.custom_minimum_size = Vector2(320, 0)
+	field.add_theme_font_size_override("font_size", 20)
+	hb2.add_child(field)
+	field.text_submitted.connect(func(t): give.call(t))
+	hb2.add_child(_chip("Name it", false, func(): give.call(field.text)))
+	_body.add_child(hb2)
+	_body.add_child(_action("Let the town name it", func(): w.births.asking = -1; close_all(), "Esc", DIM))
 
 
 # ------------------------------------------------------------------ the waystone

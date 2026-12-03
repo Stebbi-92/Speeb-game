@@ -91,6 +91,16 @@ Between the towns, ruins and beacons, the empty stretches hold small finds: a pi
 
 Each town has houses, roads and an inn. At the inn you can buy a meal, rent a bed for the night, or listen for rumours that mark a ruin on your map.
 
+## Children of the towns
+
+Towns you keep safe grow. A town counts a good day at each dawn while its roads are **Safe** or better, it is fed (the caravans run between safe towns, and it is not the lean Salt Frost) and its hearth burns. A feast day there counts twice. After five good days a child is due.
+
+- The child is born when one of you next comes to the town by day. If no one comes for three days, it is born anyway, and the town names it.
+- **The naming.** Everyone in the town when the child is born is asked to name it: three names from that land's own words, or one of your own (letters only, up to 16). The first answer wins. If no one answers within a minute and a half, the town names it. Close the prompt to leave it to the town.
+- The name is kept in the world's save. The child greets you by name when you pass, the town's folk speak of it, and its people's talk screen lists who was born there.
+- For three days the newborn is carried in a bundle by one of the town's folk. Then it runs about the hearth as a small child, and grows a little each day for about twelve days.
+- A town has at most four children, so its crowd stays small. Nothing is born in a town whose roads are unsafe, and nothing about a birth puts a town in danger.
+
 ## Gathering, making and building
 
 Gather from trees, rocks, salt flats and heaps of ruin. Make things in your pack under **Make**; some need a workbench or a cooking station nearby. See [[Items]], [[Arms and Clothing|Arms-and-Clothing]], [[Making]] and [[Building]].
@@ -114,6 +124,10 @@ Each beacon lit gives a gift, lets you choose one boon out of three, and shows w
 ## Riding cats
 
 Great stray cats roam near the towns by day. They shy away from running feet, so walk up softly. Feed one meat three times and it is yours. Press Interact to ride it; hold Sprint to run it until it is out of breath. Hold Interact on it to name it and give it barding (hide, bone or iron), which turns aside part of the harm it takes. Your cat walks faster than you can run. Harm while riding is shared with your cat; hurt too much, it throws you and must rest (or feed it meat). It waits where you leave it, and comes when you whistle (N).
+
+**Kits.** Feed your cat meat from its screen (hold Interact on it): each piece keeps it fed a day, up to three. Leave it fed at home, by your burning campfire or in a town, for three dawns and it has a kit. The kit follows you and grows; in four days it is big enough to ride. Ride it, and it is your cat from then on; your other cat waits where you leave it. One kit at a time.
+
+**Herds.** Goat herds sometimes have a kid at a mother's side, most often in the Thaw.
 
 ## Falling
 

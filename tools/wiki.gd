@@ -175,7 +175,7 @@ func _controls() -> void:
 
 
 func _places() -> void:
-	var t := "# Places\n\n" + NOTE + "## Settlements\n\nWalled places where people live, trade and give work. Inside their walls, no form rises.\n\n"
+	var t := "# Places\n\n" + NOTE + "## Settlements\n\nWalled places where people live, trade and give work. Inside their walls, no form rises.\n\nA town kept safe and fed has children, up to four, and asks the fellowship to name them. See [[The Ashen Waste|The-Ashen-Waste]].\n\n"
 	for k in WPlaces.SETTLEMENTS:
 		var s: Dictionary = WPlaces.SETTLEMENTS[k]
 		t += "- **%s**: %s\n" % [s.name, s.blurb]
