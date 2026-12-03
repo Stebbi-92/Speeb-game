@@ -17,6 +17,7 @@ Walled places where people live, trade and give work. Inside their walls, no for
 - **Rimefold** (the Frostmark): A steading of turf halls on the lava field, where Eydis the ice-smith works the ice iron. Orm keeps it and sells what it has.
 - **The Hanging Town** (the Sunward Reach): Rooms cut into red rock, and a mirror-fire on the rim that signals to the caravans by day.
 - **Stillwater** (the Pale Steppe): A town of riverfolk and cat-riders on the slow water. Lamps on every post.
+- **Hornring** (the Pale Steppe): A herders' ring of felt tents out on the grass, inside a fence of stakes. Yeva the herd-mother trades in horn; Doran keeps the bell posts and mends the hurt.
 
 The far towns stand across the sea: no road runs to them. Take a boat, and light the sea lanes on the way.
 
