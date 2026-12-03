@@ -4,6 +4,8 @@
 
 Walled places where people live, trade and give work. Inside their walls, no form rises.
 
+A town kept safe and fed has children, up to four, and asks the fellowship to name them. See [[The Ashen Waste|The-Ashen-Waste]].
+
 - **Cinderwick**: A walled camp of salt-diggers, the first to take in the cast-out.
 - **The Lantern Well**: A village gathered about a deep well, where the last oil of the waste is drawn and rendered.
 - **Saint Hesk's Crossing**: A market at the meeting of the old roads. Everything has a price here, and salt pays it.
