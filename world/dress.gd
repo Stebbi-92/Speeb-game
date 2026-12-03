@@ -304,6 +304,22 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 				var off := Vector3(cos(a), 0, sin(a)) * rr.randf_range(4.5, 8.5)
 				kp(n, "scan", "namaqualand_boulder_05" if k % 2 == 0 else "namaqualand_boulder_02", ground(w, n, off), rr.randf() * TAU, rr.randf_range(0.8, 1.5), k % 3 == 0)
 			kp(n, "castle", "wall-half", ground(w, n, Vector3(5.5, 0, -1.5)), rr.randf() * TAU, 3.0, true, Vector3(0, 0, 0.12))
+		"barrow":
+			# A turf mound over a stone passage: the door to the front, the burial room at the back,
+			# a little torchlight left burning by whoever still keeps it
+			barrow(w, n, rr)
+		"hotspring":
+			# Green water steaming in a ring of smooth stones, a bench and a cup on a nail
+			hot_spring(w, n, rr)
+		"longhouse":
+			# A long hall sunk into the ground, its turf roof fallen in at one end, the long hearth down its middle
+			longhouse(w, n, rr)
+		"raventree":
+			# A dead tree black with ravens, gifts hung from every branch
+			raven_tree(w, n, rr)
+		"vent":
+			# Cracks in black stone, steam out of them, ice on every edge
+			vents(w, n, rr)
 		"camp":
 			# Tents about a cold fire, the camp's things left as they were
 			for k in 3:
@@ -523,3 +539,368 @@ static func wares(n: Node3D, k: String, top: Vector3, rr: RandomNumberGenerator)
 	for i in 4:
 		var it: Array = list[rr.randi() % list.size()]
 		kp(n, it[0], it[1], top + Vector3(-0.9 + i * 0.6, 0, rr.randf_range(-0.12, 0.12)), rr.randf() * TAU, it[2], false, Vector3.ZERO, 80.0)
+
+
+# ------------------------------------------------------------------ the Frostmark's own places
+
+## Takes a mesh the level made (its box and cyl come already placed under the level) as a child of n.
+static func _own(n: Node3D, mi: Node3D) -> void:
+	if mi.get_parent():
+		mi.reparent(n, false)
+	else:
+		n.add_child(mi)
+
+static var _turf: StandardMaterial3D
+static var _water: StandardMaterial3D
+static var _rime: StandardMaterial3D
+static var _steam_m: StandardMaterial3D
+
+static func turf(w) -> StandardMaterial3D:
+	if _turf == null:
+		_turf = w.mat(Color(0.27, 0.35, 0.22), 1.0, 0.45, 0.4)
+	return _turf
+
+
+static func rime(w) -> StandardMaterial3D:
+	if _rime == null:
+		_rime = w.mat(Color(0.78, 0.86, 0.92), 0.25, 0.15, 1.0)
+		_rime.emission_enabled = true
+		_rime.emission = Color(0.35, 0.5, 0.6)
+		_rime.emission_energy_multiplier = 0.25
+	return _rime
+
+
+## A plume of white steam, rising and leaning with the wind.
+static func steam(n: Node3D, at: Vector3, size := 1.0, amount := 10) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = 3.5
+	var q := QuadMesh.new()
+	q.size = Vector2(1.2, 1.2) * size
+	p.mesh = q
+	if _steam_m == null:
+		_steam_m = StandardMaterial3D.new()
+		_steam_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_steam_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_steam_m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		_steam_m.vertex_color_use_as_albedo = true
+		_steam_m.albedo_texture = LesserSpeeb.smoke_tex()
+		LesserSpeeb.soften(_steam_m)
+	p.material_override = _steam_m
+	p.position = at
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.6 * size
+	p.direction = Vector3.UP
+	p.spread = 14.0
+	p.gravity = Vector3(0.2, 0.5, 0.05)
+	p.initial_velocity_min = 0.5
+	p.initial_velocity_max = 1.2
+	var g := Gradient.new()
+	g.set_color(0, Color(0.95, 0.96, 0.97, 0.0))
+	g.set_color(1, Color(0.9, 0.92, 0.94, 0.0))
+	g.add_point(0.15, Color(0.97, 0.98, 1.0, 0.6))
+	p.color_ramp = g
+	var c := Curve.new()
+	c.add_point(Vector2(0, 0.5))
+	c.add_point(Vector2(1, 2.2))
+	p.scale_amount_curve = c
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_range_end = 220.0
+	n.add_child(p)
+	return p
+
+
+static func barrow(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var base := ground(w, n, Vector3.ZERO)
+	var stone: Material = w._m.darkstone
+	# The mound, long and low over the passage
+	var mound := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 9.5
+	sm.height = 10.0
+	sm.radial_segments = 20
+	sm.rings = 10
+	mound.mesh = sm
+	mound.material_override = turf(w)
+	n.add_child(mound)
+	mound.position = ground(w, n, Vector3(0, 0, -7.0)) + Vector3(0, -0.2, 0)
+	mound.scale = Vector3(0.85, 0.85, 1.12)
+	# The passage: stone walls and a slab roof, 2.4 wide and 2.4 high, from the door (z 2) back to the room
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	n.add_child(body)
+	var parts: Array = [
+		# [centre, size]: passage walls, its roof, the room's walls and roof, the door's posts and lintel
+		[Vector3(-1.55, 1.2, -3.5), Vector3(0.7, 2.6, 11.0)], [Vector3(1.55, 1.2, -3.5), Vector3(0.7, 2.6, 11.0)],
+		[Vector3(0, 2.75, -3.5), Vector3(3.8, 0.5, 11.0)],
+		[Vector3(-3.4, 1.4, -11.0), Vector3(0.8, 3.0, 5.0)], [Vector3(3.4, 1.4, -11.0), Vector3(0.8, 3.0, 5.0)],
+		[Vector3(0, 1.4, -13.6), Vector3(7.6, 3.0, 0.8)], [Vector3(0, 3.15, -11.0), Vector3(7.6, 0.5, 6.0)],
+		[Vector3(-2.15, 1.4, -8.85), Vector3(1.9, 3.0, 0.7)], [Vector3(2.15, 1.4, -8.85), Vector3(1.9, 3.0, 0.7)],
+		[Vector3(-1.6, 1.5, 2.2), Vector3(0.9, 3.2, 0.9)], [Vector3(1.6, 1.5, 2.2), Vector3(0.9, 3.2, 0.9)],
+		[Vector3(0, 3.2, 2.2), Vector3(4.4, 0.7, 1.0)],
+	]
+	for part in parts:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = part[1]
+		mi.mesh = bm
+		mi.material_override = stone
+		n.add_child(mi)
+		# Each stone sits on the ground under it, so the passage follows the hill down into it
+		var c: Vector3 = part[0]
+		var at := ground(w, n, Vector3(c.x, 0, c.z)) + Vector3(0, c.y, 0)
+		mi.position = at
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = part[1]
+		cs.shape = bs
+		cs.position = at
+		body.add_child(cs)
+	# A floor of flags down the passage and in the room, so the turf stays outside
+	for z in range(2, -14, -2):
+		var flag := MeshInstance3D.new()
+		var fbm := BoxMesh.new()
+		fbm.size = Vector3(6.8 if z < -8 else 2.6, 0.25, 2.1)
+		flag.mesh = fbm
+		flag.material_override = w._m.darkstone
+		n.add_child(flag)
+		flag.position = ground(w, n, Vector3(0, 0, float(z))) + Vector3(0, 0.02, 0)
+	# The door stone, rolled aside and leant on the mound
+	var door := MeshInstance3D.new()
+	var dm := BoxMesh.new()
+	dm.size = Vector3(2.4, 2.8, 0.4)
+	door.mesh = dm
+	door.material_override = w._m.stone
+	n.add_child(door)
+	door.position = ground(w, n, Vector3(-3.2, 0, 2.4)) + Vector3(0, 1.2, 0)
+	door.rotation = Vector3(0.15, 0.5, 0.1)
+	# A standing stone on top, and rime about the door
+	kp(n, "grave", "pillar-obelisk", ground(w, n, Vector3(0, 0, -7.0)) + Vector3(0, 3.9, 0), rr.randf() * TAU, 3.2)
+	for k in 5:
+		var ice := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(0.2, rr.randf_range(0.3, 0.7), 0.2)
+		ice.mesh = pm
+		ice.material_override = rime(w)
+		n.add_child(ice)
+		var iz := rr.randf_range(-2.0, 1.5)
+		ice.position = ground(w, n, Vector3(0, 0, iz)) + Vector3(rr.randf_range(-1.1, 1.1), 2.35, 0)
+		ice.rotation.z = PI   # hanging from the roof
+	# Torchlight in the room, and grave goods about the chest
+	for z in [-4.0, -11.0]:
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.55, 0.25)
+		l.light_energy = 0.9 if z < -5.0 else 0.5
+		l.omni_range = 6.0
+		n.add_child(l)
+		l.position = ground(w, n, Vector3(0, 0, z)) + Vector3(0, 2.0, 0)
+		kp(n, "grave", "lantern-candle", ground(w, n, Vector3(1.0 if z > -5.0 else -2.6, 0, z)), 0.0, 2.0)
+	kp(n, "grave", "coffin-old", ground(w, n, Vector3(-2.2, 0, -11.6)), PI * 0.5, 2.2)
+	kp(n, "grave", "detail-chalice", ground(w, n, Vector3(2.2, 0, -12.6)), 0.0, 2.2)
+	_bones_at(w, n, ground(w, n, Vector3(2.0, 0, -10.0)), rr)
+
+
+static func _bones_at(w, n: Node3D, at: Vector3, rr: RandomNumberGenerator) -> void:
+	for k in 4:
+		var b: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.08, 0.08, rr.randf_range(0.3, 0.6)), w._m.bone, false)
+		_own(n, b)
+		b.position = at + Vector3(rr.randf_range(-0.5, 0.5), 0.05, rr.randf_range(-0.5, 0.5))
+		b.rotation.y = rr.randf() * TAU
+
+
+static func hot_spring(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var base := ground(w, n, Vector3.ZERO)
+	if _water == null:
+		_water = StandardMaterial3D.new()
+		_water.albedo_color = Color(0.32, 0.58, 0.52, 0.82)
+		_water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_water.roughness = 0.08
+		_water.metallic = 0.2
+		_water.emission_enabled = true
+		_water.emission = Color(0.12, 0.3, 0.26)
+		_water.emission_energy_multiplier = 0.5
+	var pool := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 3.3
+	cm.bottom_radius = 3.0
+	cm.height = 0.5
+	cm.radial_segments = 28
+	pool.mesh = cm
+	pool.material_override = _water
+	n.add_child(pool)
+	var low := base.y
+	for k in 8:
+		low = minf(low, ground(w, n, Vector3(cos(TAU * k / 8.0), 0, sin(TAU * k / 8.0)) * 3.2).y)
+	var top := (base.y + low) * 0.5 + 0.1
+	cm.height = 1.2 + (top - low)
+	pool.position = Vector3(0, top - cm.height * 0.5, 0)
+	# A ring of worn stones about it
+	for k in 14:
+		var a := TAU * k / 14 + rr.randf_range(-0.1, 0.1)
+		var off := Vector3(cos(a), 0, sin(a)) * rr.randf_range(3.5, 3.9)
+		kp(n, "scan", "namaqualand_boulder_05" if k % 2 == 0 else "namaqualand_boulder_02", ground(w, n, off), rr.randf() * TAU, rr.randf_range(0.35, 0.6), false)
+	steam(n, base + Vector3(0, 0.4, 0), 1.6, 14)
+	kp(n, "scan", "namaqualand_boulder_02", ground(w, n, Vector3(0, 0, -5.0)), 0.3, 0.7, true)
+	kp(n, "food", "cup-tea", ground(w, n, Vector3(0.2, 0, -5.0)) + Vector3(0, 0.75, 0), 0.0, 1.4)
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.6, 0.9, 0.85)
+	l.light_energy = 0.35
+	l.omni_range = 7.0
+	n.add_child(l)
+	l.position = base + Vector3(0, 1.0, 0)
+
+
+static func longhouse(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var base := ground(w, n, Vector3.ZERO)
+	var stone: Material = w._m.stone
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	n.add_child(body)
+	# Long low walls of stone and turf, broken at the far end; the door to the south
+	var walls: Array = [
+		[Vector3(-3.2, 0.7, 0), Vector3(0.9, 1.4, 16.0)], [Vector3(3.2, 0.7, -2.0), Vector3(0.9, 1.4, 12.0)],
+		[Vector3(0, 0.7, -8.0), Vector3(7.3, 1.4, 0.9)], [Vector3(-2.0, 0.7, 8.0), Vector3(3.3, 1.4, 0.9)], [Vector3(2.2, 0.5, 8.0), Vector3(2.9, 1.0, 0.9)],
+	]
+	for wl in walls:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = wl[1]
+		mi.mesh = bm
+		mi.material_override = stone if rr.randf() < 0.5 else turf(w)
+		n.add_child(mi)
+		mi.position = base + (wl[0] as Vector3)
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = wl[1]
+		cs.shape = bs
+		cs.position = base + (wl[0] as Vector3)
+		body.add_child(cs)
+	# The roof still stands over the north half; the rest lies fallen in
+	for side in [-1.0, 1.0]:
+		var roof := MeshInstance3D.new()
+		var rm := BoxMesh.new()
+		rm.size = Vector3(4.2, 0.35, 9.0)
+		roof.mesh = rm
+		roof.material_override = turf(w)
+		n.add_child(roof)
+		roof.position = base + Vector3(side * 1.75, 2.15, -3.4)
+		roof.rotation.z = -side * 0.55
+	var fallen := MeshInstance3D.new()
+	var fm := BoxMesh.new()
+	fm.size = Vector3(4.0, 0.35, 5.0)
+	fallen.mesh = fm
+	fallen.material_override = turf(w)
+	n.add_child(fallen)
+	fallen.position = base + Vector3(1.0, 0.6, 4.6)
+	fallen.rotation = Vector3(0.2, 0.3, 0.5)
+	# Beams under the roof, the long hearth down the middle, and benches along the walls
+	for z in [-7.0, -4.5, -2.0, 0.5]:
+		var beam: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.22, 2.4, 0.22), w._m.darkwood, false)
+		_own(n, beam)
+		beam.position = base + Vector3(-2.3, 1.2, z)
+		var beam2: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.22, 2.4, 0.22), w._m.darkwood, false)
+		_own(n, beam2)
+		beam2.position = base + Vector3(2.3, 1.2, z)
+	for k in 6:
+		var hs: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.45, 0.25, 0.45), w._m.darkstone, false)
+		_own(n, hs)
+		hs.position = base + Vector3(-0.5 if k % 2 == 0 else 0.5, 0.12, -6.0 + k * 1.6)
+	kp(n, "grave", "fire-basket", base + Vector3(0, 0, -3.5), 0.0, 2.4)
+	kp(n, "grave", "bench-damaged", base + Vector3(-2.2, 0, -5.0), PI * 0.5, 2.2)
+	kp(n, "grave", "bench-damaged", base + Vector3(2.2, 0, -3.0), -PI * 0.5, 2.2)
+	scatter(w, n, "basalt", rr, 3, 9.0, 13.0)
+
+
+static func raven_tree(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var base := ground(w, n, Vector3.ZERO)
+	var bark: Material = w._m.darkwood
+	var trunk: MeshInstance3D = w.cyl(Vector3.ZERO, 0.45, 7.0, bark, true, 0.22, 8)
+	_own(n, trunk)
+	trunk.position = base + Vector3(0, 3.5, 0)
+	trunk.rotation.z = rr.randf_range(-0.06, 0.06)
+	var perches: Array = []
+	for k in 7:
+		var a := TAU * k / 7 + rr.randf_range(-0.3, 0.3)
+		var h := rr.randf_range(3.2, 6.4)
+		var ln := rr.randf_range(1.6, 3.0)
+		var br: MeshInstance3D = w.cyl(Vector3.ZERO, 0.11, ln, bark, false, 0.04, 6)
+		var holder := Node3D.new()
+		n.add_child(holder)
+		holder.position = base + Vector3(0, h, 0)
+		holder.rotation = Vector3(0, -a, 0)
+		_own(holder, br)
+		br.position = Vector3(ln * 0.45, ln * 0.2, 0)
+		br.rotation.z = -1.1
+		perches.append(holder.position + Vector3(cos(a), 0, sin(a)) * ln * 0.85 + Vector3(0, ln * 0.42, 0))
+		# A rag or a small bone hung from it
+		var rag: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.12, 0.45, 0.04), w._m.cloth if k % 2 == 0 else w._m.bone, false)
+		_own(n, rag)
+		rag.position = holder.position + Vector3(cos(a), 0, sin(a)) * ln * 0.6 + Vector3(0, ln * 0.2 - 0.3, 0)
+	# The ravens: black birds on the branches, more on the ground beneath
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color(0.05, 0.05, 0.06)
+	black.roughness = 0.4
+	black.metallic = 0.3
+	var spots: Array = perches.slice(0, 5)
+	for k in 3:
+		spots.append(ground(w, n, Vector3(rr.randf_range(-3, 3), 0, rr.randf_range(-3, 3))))
+	for i in spots.size():
+		n.add_child(raven(black, spots[i], rr.randf() * TAU))
+	_bones_at(w, n, base + Vector3(1.2, 0, 1.4), rr)
+	kp(n, "grave", "candle-multiple", base + Vector3(-0.9, 0, 0.9), 0.0, 2.0)
+
+
+## A raven, code-drawn: a black body, a head, a beak, a tail, folded wings.
+static func raven(m: Material, at: Vector3, yaw: float) -> Node3D:
+	var r := Node3D.new()
+	r.position = at
+	r.rotation.y = yaw
+	var add := func(mesh: Mesh, pos: Vector3, size: Vector3, rot := Vector3.ZERO) -> void:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = m
+		mi.position = pos
+		mi.scale = size
+		mi.rotation = rot
+		r.add_child(mi)
+	var sph := SphereMesh.new()
+	sph.radius = 0.5
+	sph.height = 1.0
+	sph.radial_segments = 10
+	sph.rings = 6
+	var bx := BoxMesh.new()
+	var pr := PrismMesh.new()
+	add.call(sph, Vector3(0, 0.16, 0), Vector3(0.32, 0.26, 0.52))       # body
+	add.call(sph, Vector3(0, 0.3, -0.18), Vector3(0.2, 0.2, 0.2))       # head
+	add.call(pr, Vector3(0, 0.3, -0.31), Vector3(0.06, 0.14, 0.06), Vector3(-PI * 0.5, 0, 0))   # beak
+	add.call(bx, Vector3(0, 0.14, 0.3), Vector3(0.16, 0.03, 0.26))      # tail
+	add.call(bx, Vector3(0.15, 0.19, 0.04), Vector3(0.04, 0.16, 0.44))  # wings, folded
+	add.call(bx, Vector3(-0.15, 0.19, 0.04), Vector3(0.04, 0.16, 0.44))
+	return r
+
+
+static func vents(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	for k in 4:
+		var a := TAU * k / 4 + rr.randf_range(-0.5, 0.5)
+		var off := Vector3(cos(a), 0, sin(a)) * rr.randf_range(1.5, 6.0)
+		var at := ground(w, n, off)
+		var crack: MeshInstance3D = w.box(Vector3.ZERO, Vector3(rr.randf_range(2.2, 3.6), 0.14, 0.7), w._m.cold, false)
+		_own(n, crack)
+		crack.position = at + Vector3(0, 0.03, 0)
+		crack.rotation.y = rr.randf() * TAU
+		steam(n, at + Vector3(0, 0.2, 0), rr.randf_range(0.8, 1.4), 8)
+		for j in 3:
+			var ice := MeshInstance3D.new()
+			var pm := PrismMesh.new()
+			pm.size = Vector3(0.3, rr.randf_range(0.5, 1.2), 0.3)
+			ice.mesh = pm
+			ice.material_override = rime(w)
+			n.add_child(ice)
+			ice.position = at + Vector3(rr.randf_range(-1.2, 1.2), pm.size.y * 0.5, rr.randf_range(-0.6, 0.6))
+			ice.rotation = Vector3(rr.randf_range(-0.3, 0.3), rr.randf() * TAU, rr.randf_range(-0.3, 0.3))
+	# A ring of cooking stones about the biggest one, and an old pot
+	for k in 6:
+		var a := TAU * k / 6
+		kp(n, "scan", "namaqualand_boulder_05", ground(w, n, Vector3(cos(a), 0, sin(a)) * 1.6), rr.randf() * TAU, 0.3)
+	kp(n, "food", "pot", ground(w, n, Vector3(0.4, 0, 0.2)), rr.randf() * TAU, 1.5)
+	scatter(w, n, "basalt", rr, 3, 7.0, 11.0)

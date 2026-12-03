@@ -12,6 +12,7 @@ const KINDS := {
 	"cache": {"name": "A supply cache", "say": "A flare goes up: someone left a cache, and it will not stay hidden long", "color": Color(0.95, 0.4, 0.3, 0.2)},
 	"swarm": {"name": "A box cat swarm", "say": "Screaming from the ruins: box cats are gathering", "color": Color(0.85, 0.85, 0.6, 0.2)},
 	"camp": {"name": "A raid camp", "say": "Left alone, the raiders dug in: a raid camp", "color": Color(0.9, 0.2, 0.15, 0.24)},
+	"geysers": {"name": "The vents wake", "say": "The ground roars: the steam vents are bursting, and something comes up with them", "color": Color(0.85, 0.92, 1.0, 0.24)},
 	"convoy": {"name": "A trade caravan", "say": "A trade caravan between two safe towns has been set upon", "color": Color(0.5, 0.9, 0.6, 0.22)},
 }
 const CAMP_LAST := 1200.0   ## a raid camp stays until it is broken, or for twenty minutes
@@ -22,6 +23,7 @@ const GIVES := {
 	"cache": [["rifle", 20, 40], ["shells", 8, 16], ["bandage", 2, 3], ["oil", 2, 4]],
 	"swarm": [["salt", 20, 40], ["meat", 2, 4], ["fittings_fine", 1, 1]],
 	"convoy": [["salt", 40, 70], ["coin", 2, 4], ["fittings_fine", 1, 2]],
+	"geysers": [["ice_iron", 2, 4], ["salt_crystal", 2, 4], ["fittings_fine", 1, 2]],
 	"camp": [["salt", 60, 110], ["rounds", 20, 40], ["fittings_fine", 2, 3], ["tempered", 1, 2], ["bandage", 2, 4]],
 }
 
@@ -58,7 +60,7 @@ func host_tick(delta: float) -> void:
 					w.shared("_w_safety", [tn, -w.SAFETY_FLED, ""])
 				_dig_in(e.pos)
 			continue
-		if e.kind in ["caravan", "swarm", "camp", "convoy"] and e.has("foes") and e.foes.size() > 0:
+		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers"] and e.has("foes") and e.foes.size() > 0:
 			if _alive(e) == 0:
 				w.shared("_w_event_end", [id, true, -1])
 
@@ -105,6 +107,10 @@ func _start_one(near = null) -> void:
 		kinds = ["convoy"]
 	if w.night:
 		kinds.erase("star")   # a star is a day's find; the night has enough
+	# Each far land has its own: on the Frostmark, the vents wake
+	kinds.erase("geysers")
+	if w.land_at(from) == "frost" and randf() < 0.5:
+		kinds = ["geysers"]
 	var kind: String = kinds[randi() % kinds.size()]
 	for attempt in 30:
 		var a := randf() * TAU
@@ -116,8 +122,9 @@ func _start_one(near = null) -> void:
 			var q: Vector2 = (route[0] as Vector2).lerp(route[1], randf_range(0.25, 0.75))
 			x = q.x + randf_range(-20.0, 20.0)
 			z = q.y + randf_range(-20.0, 20.0)
-		if w.terrain.is_water(x, z, 1.0) or absf(x) > WPlaces.HALF - 30.0 or absf(z) > WPlaces.HALF - 30.0:
-			continue
+		var past_rim: bool = absf(x) > WPlaces.HALF - 30.0 or absf(z) > WPlaces.HALF - 30.0
+		if w.terrain.is_water(x, z, 1.0) or (past_rim and w.terrain.isle_at(x, z, 1.0).is_empty()):
+			continue   # on the isles and the Far Shores, past the waste's rim, events come too
 		var p := Vector3(x, w.terrain.height_at(x, z), z)
 		if w.safe_at(p) or w.settlement_at(p, 60.0) != "":
 			continue
@@ -138,6 +145,11 @@ func _start_one(near = null) -> void:
 			"swarm":
 				for k in WCrowd.scale(w, randi_range(4, 6)):
 					var f = w._spawn_one("box_cat", p, 3.0, 12.0, true)
+					if f:
+						e.foes.append(f)
+			"geysers":
+				for k in WCrowd.scale(w, randi_range(4, 6)):
+					var f = w._spawn_one("geyser_wight" if k % 3 != 2 else "rime_walker", p, 3.0, 12.0, true)
 					if f:
 						e.foes.append(f)
 			"star", "cache":
@@ -208,6 +220,18 @@ func start(id: int, kind: String, p: Vector3) -> void:
 			fire.omni_range = 16.0
 			fire.position = Vector3(0, 1.2, 0)
 			n.add_child(fire)
+		"geysers":
+			# Cracks across the black stone, each spouting, rime on the edges
+			var rr := RandomNumberGenerator.new()
+			rr.seed = id * 31
+			for k2 in 6:
+				var a := TAU * k2 / 6.0 + rr.randf_range(-0.3, 0.3)
+				var at := Vector3(cos(a), 0, sin(a)) * rr.randf_range(3.0, 11.0)
+				at.y = w.terrain.height_at(p.x + at.x, p.z + at.z) - p.y
+				_part(n, w.box(Vector3.ZERO, Vector3(rr.randf_range(1.8, 3.0), 0.12, 0.4), w._m.cold, false), at + Vector3(0, 0.03, 0), Vector3(0, rr.randf() * TAU, 0))
+				var plume := WDress.steam(n, at + Vector3(0, 0.3, 0), rr.randf_range(1.4, 2.2), 14)
+				plume.initial_velocity_min = 3.0
+				plume.initial_velocity_max = 5.5
 		"swarm":
 			for k2 in 5:
 				var a := TAU * k2 / 5.0

@@ -774,6 +774,25 @@ func _w_house(i: int, ok: bool) -> void:
 ## so there is always something to walk to (gameplay bible, rule 4). Their own dice and ids.
 const FAR_RUINS := {"quiet": 8, "domes": 9, "frost": 40, "sun": 40, "steppe": 42}
 
+var _spring_said := false
+var hot_springs: Array = []   ## where the Frostmark's hot springs are: warm water against the cold
+const SPRING_R := 3.4          ## how near the middle one must stand to be in the water
+
+func in_hot_spring(p: Vector3) -> bool:
+	for c in hot_springs:
+		if Vector2(p.x - c.x, p.z - c.z).length() < SPRING_R and absf(p.y - c.y) < 2.5:
+			return true
+	return false
+
+
+## Each land's own kinds of place, one for each of the old draw's seven (so a world's far ruins stand where they
+## stood and keep their ids; only what they are changes). The first few of a land are its delves.
+const FAR_KINDS := {
+	"frost": ["hotspring", "longhouse", "raventree", "vent", "longhouse", "vent", "raventree"],
+}
+const FAR_DELVES := {"frost": ["barrow", 3]}
+const BARROW_DEAD := ["draugr", "rime_bones", "draugr"]   ## who keeps a barrow
+
 func _plan_far_ruins() -> void:
 	var kinds := ["wreck", "shrine", "tower", "camp", "stones", "camp", "shrine"]
 	for il in terrain.isles:
@@ -791,7 +810,7 @@ func _plan_far_ruins() -> void:
 			var y: float = terrain.height_at(q.x, q.y)
 			if y < WIsles.SEA_Y + 1.5 or terrain.normal_at(q.x, q.y).y < 0.86:
 				continue
-			if not _clear_of_places(q, 110.0, 190.0 if float(il.r) > 800.0 else 120.0):
+			if not _clear_of_places(q, 110.0, 190.0 if float(il.r) > 800.0 else 120.0, true):
 				continue
 			if lairs.any(func(l): return q.distance_to(Vector2(l.pos.x, l.pos.z)) < 60.0):
 				continue
@@ -799,8 +818,19 @@ func _plan_far_ruins() -> void:
 			var nm: String = str(wd[0][r.randi() % wd[0].size()]) + " " + str(wd[1][r.randi() % wd[1].size()])
 			if ruins.any(func(o): return o.name == nm):
 				continue
-			ruins.append({"id": "fs_%s_%d" % [il.key, made], "name": nm, "kind": kinds[r.randi() % kinds.size()], "pos": Vector3(q.x, y, q.y), "guard_day": 0, "far": il.key})
+			var ki := r.randi() % kinds.size()
+			var kind: String = kinds[ki]
+			if FAR_KINDS.has(il.key):
+				kind = FAR_KINDS[il.key][ki]
+				if FAR_DELVES.has(il.key) and made < int(FAR_DELVES[il.key][1]):
+					kind = FAR_DELVES[il.key][0]
+			ruins.append({"id": "fs_%s_%d" % [il.key, made], "name": nm, "kind": kind, "pos": Vector3(q.x, y, q.y), "guard_day": 0, "far": il.key})
 			made += 1
+	# The second places of the Far Shores take their clearing: what stood there gives way
+	for k in WPlaces.SETTLEMENTS:
+		if WPlaces.SETTLEMENTS[k].get("second", false):
+			var sp := WPlaces.spos(k)
+			ruins = ruins.filter(func(ru): return not ru.has("far") or Vector2(ru.pos.x, ru.pos.z).distance_to(sp) > 90.0)
 
 
 ## Shader warm-up: under the opening fade, the first fire, blast, burst and muzzle flash are drawn once
@@ -952,8 +982,10 @@ func terrain_probe(p: Vector2) -> float:
 	return maxf(absf(a - b), absf(c - d)) / 12.0
 
 
-func _clear_of_places(p: Vector2, settle_r: float, other_r: float) -> bool:
+func _clear_of_places(p: Vector2, settle_r: float, other_r: float, skip_second := false) -> bool:
 	for k in WPlaces.SETTLEMENTS:
+		if skip_second and WPlaces.SETTLEMENTS[k].get("second", false):
+			continue   # a later place: the far ruins stand where they stood before it, then make way for it
 		if p.distance_to(WPlaces.spos(k)) < settle_r:
 			return false
 	for bp in WPlaces.beacon_points():
@@ -4169,8 +4201,8 @@ func _land_tick(delta: float) -> void:
 				var loss := {"forest": 2.0, "salt": 2.5, "basalt": 4.0, "frost": 4.0, "sun": 3.0}[bn] as float
 				if bn in ["sun", "basalt"]:
 					loss *= 1.0 - 0.5 * power_k("dry")
-				if bn == "frost" and near_fire(player.global_position):
-					return   # a fire keeps the cold off
+				if bn == "frost" and (near_fire(player.global_position) or in_hot_spring(player.global_position)):
+					return   # a fire keeps the cold off, and so does the hot water
 				player.health = maxf(1.0, player.health - loss)
 				hud.set_health(player.health / player.max_health, true)
 				_regen_wait = maxf(_regen_wait, 4.0)
@@ -5506,6 +5538,9 @@ func _build_ruin(r: Dictionary) -> void:
 	var rd := RandomNumberGenerator.new()
 	rd.seed = hash(r.id) + 5
 	WDress.ruin(self, r.kind, n, rd, land_at(c))
+	r["yaw"] = n.rotation.y
+	if r.kind == "hotspring":
+		hot_springs.append(c)
 	# What may be searched
 	var kind: Dictionary = WPlaces.RUIN_KINDS[r.kind]
 	for k in int(kind.crates):
@@ -5513,6 +5548,10 @@ func _build_ruin(r: Dictionary) -> void:
 		var off := Vector3(cos(ca), 0, sin(ca)) * rr.randf_range(4.2, 5.8)
 		if r.kind == "vault":
 			off = Vector3((k - 1) * 2.0, 0, 3.5)
+		elif r.kind == "barrow":
+			off = Vector3(0, 0, -11.2)   # at the far end of the passage, in the burial room
+		elif r.kind == "hotspring":
+			off = Vector3(4.6, 0, 1.2)
 		var p := n.to_global(off)
 		p.y = terrain.height_at(p.x, p.z)
 		_crate("%s_%d" % [r.id, k], p, kind.loot, rr.randf() * TAU, r.kind == "vault" and k == 1)
@@ -7892,6 +7931,13 @@ func _day_watch() -> void:
 			if int(r.guard_day) != day and p.distance_to(r.pos) < 55.0:
 				r.guard_day = day
 				var n := WCrowd.scale_near(self, r.pos, 2 + randi() % 3)
+				if r.kind == "barrow":
+					# A barrow's dead keep to it: they rise in the passage and the burial room, not about the mound
+					var dead: Array = BARROW_DEAD
+					for k in n + 2:
+						var local := Vector3(randf_range(-0.6, 0.6), 0, -4.0 if k % 2 == 0 else -11.0)
+						_spawn_near(dead[randi() % dead.size()], r.pos + local.rotated(Vector3.UP, float(r.get("yaw", 0.0))), 0.2, 1.2, true)
+					continue
 				if r.has("isle") or r.has("far"):
 					# An isle's heart is kept more fiercely, by its own kind (and the far ruins by theirs)
 					var roster: Array = forms_at(r.pos)
@@ -7980,6 +8026,11 @@ func _combat_tick(delta: float) -> void:
 		var by_fire: bool = builder.near_kind(player.global_position, "campfire", 6.0) or settlement_at(player.global_position) != ""
 		if by_fire:
 			rate = 3.0
+		if in_hot_spring(player.global_position):
+			rate = 4.0   # the warm water mends quicker than any fire
+			if not _spring_said:
+				_spring_said = true
+				hud.notify("The hot water takes the cold out of you. You mend quickly here.")
 		rate *= skills.regen_mult(by_fire)
 		player.health = minf(player.max_health, player.health + rate * Game.difficulty_scale("regen") * delta)
 		hud.set_health(player.health / player.max_health, true)
@@ -20949,6 +21000,140 @@ func debug_roadwalk() -> void:
 	get_tree().quit()
 
 
+func debug_farstock() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var per := {}
+	var add := func(kind: String, p: Vector2):
+		if maxf(absf(p.x), absf(p.y)) <= 1950.0:
+			return
+		var land := land_at(Vector3(p.x, 0, p.y))
+		if not per.has(land):
+			per[land] = {}
+		per[land][kind] = int(per[land].get(kind, 0)) + 1
+	for k in WPlaces.SETTLEMENTS:
+		add.call("town", WPlaces.spos(k))
+	for ru in ruins:
+		add.call("ruin:" + str(ru.get("kind", "?")), Vector2(ru.pos.x, ru.pos.z))
+	for l in lairs:
+		add.call("lair", Vector2(l.pos.x, l.pos.z))
+	for sb in shrine_bowls:
+		add.call("shrinebowl", Vector2(sb.pos.x, sb.pos.z))
+	for wd in waysides:
+		add.call("wayside", Vector2(wd.pos.x, wd.pos.z))
+	if life:
+		for t in life.traces:
+			add.call("trace", Vector2(t[1].x, t[1].z))
+	for nd in nodes:
+		add.call("node:" + str(nd.kind), Vector2(nd.pos.x, nd.pos.z))
+	for il in terrain.isles:
+		var c: Vector2 = il.c
+		if maxf(absf(c.x), absf(c.y)) > 1950.0:
+			print("FARISLE key=%s r=%d at=%s land=%s" % [il.key, int(il.r), c, land_at(Vector3(c.x, 0, c.y))])
+	for land in per:
+		print("FARSTOCK %s %s" % [land, per[land]])
+	get_tree().quit()
+
+
+func debug_frostmark() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var kinds := {}
+	var barrow = null
+	var spring = null
+	for r in ruins:
+		if str(r.get("far", "")) == "frost":
+			kinds[r.kind] = int(kinds.get(r.kind, 0)) + 1
+			if r.kind == "barrow" and barrow == null:
+				barrow = r
+			if r.kind == "hotspring" and spring == null:
+				spring = r
+	var own: bool = not kinds.has("wreck") and not kinds.has("tower") and kinds.get("barrow", 0) == 3 and kinds.size() == 5
+	var stories: bool = ["barrow", "hotspring", "longhouse", "raventree", "vent"].all(func(k): return WPlaces.ruin_story("fs_frost_x", k) != "")
+	var chest: bool = barrow != null and crates.has(str(barrow.id) + "_0") and bool(crates[str(barrow.id) + "_0"].sealed) == false
+	var chest_in := false
+	if barrow != null:
+		var cp: Vector3 = crates[str(barrow.id) + "_0"].pos
+		var want: Vector3 = barrow.pos + Vector3(0, 0, -11.2).rotated(Vector3.UP, float(barrow.yaw))
+		chest_in = Vector2(cp.x - want.x, cp.z - want.z).length() < 0.5
+	var warm: bool = spring != null and in_hot_spring(spring.pos) and not in_hot_spring(spring.pos + Vector3(6, 0, 0))
+	# Standing in the water mends quicker than the open
+	dev.god = false
+	player.place(spring.pos + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	player.health = player.max_health * 0.5
+	_regen_wait = 0.0
+	var h0: float = player.health
+	await get_tree().create_timer(2.0).timeout
+	var mended: float = player.health - h0
+	var fast := mended > 4.0
+	# The dead rise inside a barrow, not about the mound
+	var outside: Vector3 = barrow.pos + Vector3(0, 0, 30).rotated(Vector3.UP, float(barrow.yaw))
+	outside.y = terrain.height_at(outside.x, outside.z) + 1.0
+	player.place(outside, 0.0)
+	await get_tree().create_timer(0.5).timeout
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	barrow.guard_day = 0
+	_day_t = 0.0
+	for k in 20:
+		await get_tree().create_timer(1.0).timeout
+		if int(barrow.guard_day) == day:
+			break
+	await get_tree().create_timer(1.0).timeout
+	var inside := 0
+	var dead := 0
+	for e in enemies:
+		if is_instance_valid(e) and e.global_position.distance_to(barrow.pos) < 20.0:
+			dead += 1
+			var lp: Vector3 = (e.global_position - barrow.pos).rotated(Vector3.UP, -float(barrow.yaw))
+			if absf(lp.x) < 3.4 and lp.z < 0.0 and lp.z > -13.6:
+				inside += 1
+	# Rimefold: a second place on the shore, on dry level ground, safe, with its smith and its keeper
+	var rp := gpos(WPlaces.spos("rimefold"))
+	var dry: bool = rp.y > WIsles.SEA_Y + 2.0 and land_at(rp) == "frost"
+	var level := true
+	for a in 8:
+		var q := rp + Vector3(cos(TAU * a / 8.0), 0, sin(TAU * a / 8.0)) * 20.0
+		if absf(terrain.height_at(q.x, q.z) - rp.y) > 1.2:
+			level = false
+	var apart: bool = WPlaces.spos("rimefold").distance_to(WPlaces.spos("hearthholm")) > 400.0
+	var folk_there: bool = people.has("eydis") and people.has("orm") and (people.eydis.pos as Vector3).distance_to(rp) < 25.0 and (people.orm.pos as Vector3).distance_to(rp) < 25.0
+	var town_safe: bool = safe_at(rp) and settlement_at(rp) == "rimefold"
+	var no_ruin_in := not ruins.any(func(ru): return ru.has("far") and Vector2(ru.pos.x, ru.pos.z).distance_to(WPlaces.spos("rimefold")) < 90.0)
+	# The vents wake: the Frostmark's own event, its wights, its plumes, and never elsewhere
+	var woke := false
+	var wights := 0
+	var plumes := 0
+	for tries in 20:
+		for id in events.active.keys():
+			shared("_w_event_end", [id, false, -1])
+		events._start_one(spring.pos)
+		for id in events.active:
+			var ev: Dictionary = events.active[id]
+			if ev.kind == "geysers":
+				woke = true
+				wights = ev.foes.size()
+				for c in (ev.node as Node3D).get_children():
+					if c is CPUParticles3D:
+						plumes += 1
+		if woke:
+			break
+	var only_frost := true
+	for tries in 12:
+		for id in events.active.keys():
+			shared("_w_event_end", [id, false, -1])
+		events._start_one(gpos(WPlaces.spos("cinderwick")))
+		for id in events.active:
+			if events.active[id].kind == "geysers":
+				only_frost = false
+	print("VENTS woke=%s wights=%d plumes=%d only_frost=%s" % [woke, wights, plumes, only_frost])
+	print("RIMEFOLD dry=%s level=%s apart=%s folk=%s safe=%s clear=%s" % [dry, level, apart, folk_there, town_safe, no_ruin_in])
+	print("FROSTMARK own=%s stories=%s chest=%s chest_in=%s warm=%s fast=%s dead=%d inside=%d rimefold=%s vents=%s kinds=%s mended=%.1f" % [own, stories, chest, chest_in, warm, fast, dead, inside, dry and level and apart and folk_there and town_safe and no_ruin_in, woke and wights > 0 and plumes >= 6 and only_frost, kinds, mended])
+	get_tree().quit()
+
+
 func debug_density() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
@@ -21059,6 +21244,54 @@ func debug_waysideshot() -> void:
 		player.pitch = -0.15
 		await get_tree().create_timer(4.0).timeout
 		get_viewport().get_texture().get_image().save_png(out + "/wayside_%s.png" % kind)
+	get_tree().quit()
+
+
+## Testing aid: a look at each of the Frostmark's own places, and inside a barrow. Renders only.
+func debug_frostshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.kind = "clear"
+	clock = 11.0
+	hud.visible = false
+	if player.weapon:
+		player.weapon.visible = false
+	var out := OS.get_environment("SHOT_DIR")
+	var shots: Array = []   # [kind, local eye, local look]
+	shots.append(["barrow", Vector3(5, 3, 16), Vector3(0, 1.5, -5)])
+	shots.append(["barrow_in", Vector3(0.4, 1.6, 0.5), Vector3(0, 1.0, -11)])
+	shots.append(["hotspring", Vector3(6, 2.5, 7), Vector3(0, 0.3, 0)])
+	shots.append(["longhouse", Vector3(7, 4, 12), Vector3(0, 0.8, -2)])
+	shots.append(["raventree", Vector3(7, 2.5, 7), Vector3(0, 3.5, 0)])
+	shots.append(["vent", Vector3(10, 4, 10), Vector3(0, 0.5, 0)])
+	var only := OS.get_environment("FROST_ONLY").split(",", false)
+	for sh in shots:
+		if not only.is_empty() and not str(sh[0]) in only:
+			continue
+		var kind: String = str(sh[0]).trim_suffix("_in")
+		var r = null
+		for x in ruins:
+			if x.kind == kind and str(x.get("far", "")) == "frost":
+				r = x
+				break
+		if r == null:
+			continue
+		var yaw: float = float(r.get("yaw", 0.0))
+		var eye: Vector3 = r.pos + (sh[1] as Vector3).rotated(Vector3.UP, yaw)
+		var look: Vector3 = r.pos + (sh[2] as Vector3).rotated(Vector3.UP, yaw)
+		var gy: float = terrain.height_at(eye.x, eye.z)
+		if kind != "barrow" or not str(sh[0]).ends_with("_in"):
+			eye.y = maxf(eye.y, gy + (sh[1] as Vector3).y)
+		else:
+			eye.y = gy + 0.1
+		look.y = terrain.height_at(look.x, look.z) + (sh[2] as Vector3).y
+		var to: Vector3 = look - eye
+		player.place(eye - Vector3(0, 1.6, 0), atan2(-to.x, -to.z))
+		player.yaw = atan2(-to.x, -to.z)
+		player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+		await get_tree().create_timer(5.0).timeout
+		get_viewport().get_texture().get_image().save_png(out + "/frost_%s.png" % sh[0])
 	get_tree().quit()
 
 

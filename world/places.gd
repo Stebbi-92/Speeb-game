@@ -52,6 +52,11 @@ const SETTLEMENTS := {
 		"name": "Hearthholm", "radius": 32.0, "wall": Color(0.26, 0.24, 0.22), "shore": "frost",
 		"blurb": "Turf-roofed longhouses round a hot spring under the glacier. Forty-one hearths, each with a name.",
 	},
+	# A second, smaller place on a Far Shore, on its own clearing away from the first (0.31)
+	"rimefold": {
+		"name": "Rimefold", "radius": 24.0, "wall": Color(0.22, 0.21, 0.2), "shore": "frost", "second": true,
+		"blurb": "A steading of turf halls on the lava field, where the ice iron is worked. Steam from the forge, day and night.",
+	},
 	"hanging": {
 		"name": "The Hanging Town", "radius": 30.0, "wall": Color(0.5, 0.3, 0.2), "shore": "sun",
 		"blurb": "Rooms cut into red rock, and a mirror-fire on the rim that signals to the caravans by day.",
@@ -231,6 +236,24 @@ const PEOPLE := {
 			"The geysers on the high ground are not all water. Some of them have something living in the vent.",
 		],
 	},
+	"eydis": {
+		"name": "Eydis", "title": "Ice-smith of Rimefold", "at": "rimefold", "off": Vector2(0, -7), "role": "smith", "robe": Color(0.26, 0.3, 0.34),
+		"greet": "Mind the anvil. It is older than the town, and it has opinions.",
+		"about": "Halvard taught me, then sent me out here, where the ice iron is. He says it was to spare the town the noise.",
+		"rumors": [
+			"The barrows on the lava field are older than Hearthholm. The dead in them do not like the forge.",
+			"Sit in a hot spring when the cold gets into you. It is the only thing out here that is kind for nothing.",
+			"The ravens in the dead trees carry word. Whose word, nobody says.",
+		],
+	},
+	"orm": {
+		"name": "Orm", "title": "Steading-keeper", "at": "rimefold", "off": Vector2(-9, 4), "role": "quartermaster", "robe": Color(0.36, 0.32, 0.26),
+		"greet": "Meat, rope, shells. Ice iron, if Eydis is in a good mood.",
+		"about": "Three halls, nine hearths, one forge. We count everything twice out here.",
+		"rumors": [
+			"When the vents all roar at once, the wights come up with the steam. Stay off the lava field that night.",
+		],
+	},
 	"asha": {
 		"name": "Asha Redwater", "title": "Caravan-mistress", "at": "hanging", "off": Vector2(0, -8), "role": "trader", "robe": Color(0.55, 0.3, 0.2),
 		"greet": "Share my water first, then we can talk about price.",
@@ -291,6 +314,36 @@ const BEACON_SAFE := 140.0
 
 ## What happened at a ruin, told the first time you come to it: one of a few for each kind of ruin.
 const RUIN_STORIES := {
+	"barrow": [
+		"A chieftain was laid here with his ship's prow and his dogs. The dogs are still at the door.",
+		"Turf over stone over the dead. Someone has dug at the side and stopped, all at once.",
+		"The door stone is carved with a man holding a fire. The fire is scratched out.",
+		"Rime on the inside of the passage, never the outside. Whatever is down there is colder than the hill.",
+	],
+	"hotspring": [
+		"Steam over still green water. The stones about it are worn smooth by a thousand winters of sitting.",
+		"Someone kept a bench here, and a cup on a nail. The cup is still on the nail.",
+		"The water smells of eggs and iron. It is the warmest thing for a day's walk.",
+		"Bathers left their marks on the rock: names, and a count of winters beside each one.",
+	],
+	"longhouse": [
+		"The turf roof fell in on the hall. The long hearth down its middle is still lined with stones.",
+		"Benches along both walls, for forty sleepers. They did not leave in a hurry. They did not leave.",
+		"A loom stands in the corner, the cloth half woven. The pattern is a beacon, burning.",
+		"The door faces south, away from the ice. The ice came anyway.",
+	],
+	"raventree": [
+		"A dead ash, black with ravens. They watch you come and do not trouble to fly.",
+		"Rags and small bones hang from every branch: gifts, so the birds would carry word to someone.",
+		"Ravens on the high branches, and one carved on the trunk with a beacon in its beak.",
+		"The birds say a word you nearly know. It sounds like the name of the ninth fire.",
+	],
+	"vent": [
+		"The ground breathes here: steam out of cracks in the black stone, and ice on every edge of them.",
+		"A ring of stones round the biggest crack, as if someone hoped to cook on it. Someone did.",
+		"The vents roar, then sleep, then roar. Old bones in the cracks say not everyone timed it.",
+		"Warm stone and frozen air. The moss grows thick and green right up to the edge.",
+	],
 	"wreck": [
 		"The wagons are drawn into a ring. Whatever came, it came from inside the ring.",
 		"The oxen were cut loose. The drivers were not so lucky.",
@@ -358,6 +411,12 @@ const RUIN_KINDS := {
 	"camp": {"name": "Abandoned camp", "loot": "camp", "crates": 2},
 	"vault": {"name": "Sealed vault", "loot": "vault", "crates": 3},
 	"stones": {"name": "Standing stones", "loot": "shrine", "crates": 1},
+	# The Frostmark's own
+	"barrow": {"name": "Barrow", "loot": "vault", "crates": 1},
+	"hotspring": {"name": "Hot spring", "loot": "shrine", "crates": 1},
+	"longhouse": {"name": "Sunk longhouse", "loot": "camp", "crates": 2},
+	"raventree": {"name": "Raven tree", "loot": "shrine", "crates": 1},
+	"vent": {"name": "Steam vents", "loot": "camp", "crates": 1},
 }
 
 ## A handful of named ruins for the stories. The rest of the waste is scattered with nameless ones.
@@ -534,7 +593,7 @@ static func lay_out_shores(isles: Array) -> void:
 			continue
 		for il in isles:
 			if il.key == sh:
-				settle_at[k] = WIsles.town_spot(il)
+				settle_at[k] = WIsles.second_spot(il) if SETTLEMENTS[k].get("second", false) else WIsles.town_spot(il)
 
 
 ## Whether a town stands on a Far Shore, across the sea from the waste.

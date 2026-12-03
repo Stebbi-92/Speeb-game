@@ -138,6 +138,15 @@ static func town_spot(il: Dictionary) -> Vector2:
 	return c + (-c.normalized()).rotated(1.9) * float(il.r) * 0.42
 
 
+## The Far Shores that have a second, smaller settlement, and where it stands: well round from the town and the
+## great one's lair, about halfway in.
+const SECOND_TOWN := ["frost"]
+
+static func second_spot(il: Dictionary) -> Vector2:
+	var c: Vector2 = il.c
+	return c + (-c.normalized()).rotated(-0.35) * float(il.r) * 0.55
+
+
 ## Where a far isle's great one sleeps: partway in, to the other side of its heart from the town.
 static func lair_spot(il: Dictionary) -> Vector2:
 	var c: Vector2 = il.c

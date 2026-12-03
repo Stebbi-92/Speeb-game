@@ -403,6 +403,10 @@ func _shore_raw(il: Dictionary, th: Dictionary, x: float, z: float) -> float:
 	var town := Vector2(x, z).distance_to(WIsles.town_spot(il))
 	var tf := 1.0 - smoothstep(48.0, 110.0, town)
 	y = lerpf(y, WIsles.SEA_Y + 5.0 + relief * 0.1, tf)
+	if str(il.key) in WIsles.SECOND_TOWN:
+		# And the smaller second place: a level clearing of its own
+		var sf := 1.0 - smoothstep(36.0, 80.0, Vector2(x, z).distance_to(WIsles.second_spot(il)))
+		y = lerpf(y, WIsles.SEA_Y + 5.0 + relief * 0.12, sf)
 	var lf := 1.0 - smoothstep(28.0, 80.0, Vector2(x, z).distance_to(WIsles.lair_spot(il)))
 	return lerpf(y, WIsles.SEA_Y + 4.5 + relief * 0.12, lf)
 
