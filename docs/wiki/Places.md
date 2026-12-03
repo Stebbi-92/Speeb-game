@@ -14,10 +14,11 @@ Walled places where people live, trade and give work. Inside their walls, no for
 - **Ember Hollow**: Coal-diggers in a crater that has stayed warm since the fall.
 - **Last Light**: A watchtower at the far rim that never let its lamp go out.
 - **Hearthholm** (the Frostmark): Turf-roofed longhouses round a hot spring under the glacier. Forty-one hearths, each with a name.
+- **Rimefold** (the Frostmark): A steading of turf halls on the lava field, where Eydis the ice-smith works the ice iron. Orm keeps it and sells what it has.
 - **The Hanging Town** (the Sunward Reach): Rooms cut into red rock, and a mirror-fire on the rim that signals to the caravans by day.
 - **Stillwater** (the Pale Steppe): A town of riverfolk and cat-riders on the slow water. Lamps on every post.
 
-The three far towns stand across the sea: no road runs to them. Take a boat, and light the sea lanes on the way.
+The far towns stand across the sea: no road runs to them. Take a boat, and light the sea lanes on the way.
 
 ## Lands
 
