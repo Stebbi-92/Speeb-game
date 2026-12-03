@@ -145,7 +145,27 @@ static func scatter(w, n: Node3D, land: String, rr: RandomNumberGenerator, count
 		var it: Array = list[rr.randi() % list.size()]
 		var a := rr.randf() * TAU
 		var off := Vector3(cos(a), 0, sin(a)) * rr.randf_range(rmin, rmax)
-		kp(n, it[0], it[1], ground(w, n, off), rr.randf() * TAU, rr.randf_range(it[2], it[3]), it[4])
+		var sc := rr.randf_range(it[2], it[3])
+		var yaw := rr.randf() * TAU
+		var p := kp(n, it[0], it[1], ground(w, n, off), yaw, sc, it[4])
+		# Leant with the slope it lies on, set on the lowest ground under its foot, its lowest point on that
+		# ground (a lying branch's middle is not its bottom)
+		var bb := WIsleLife.bounds(str(it[0]) + "/" + str(it[1]), p)
+		var gp := n.position + off.rotated(Vector3.UP, n.rotation.y)
+		var up: Vector3 = w.terrain.normal_at(gp.x, gp.z).rotated(Vector3.UP, -n.rotation.y).normalized()
+		if up.y > 0.7:
+			p.basis = Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc)
+		p.position = footing(w, n, off, minf(2.0, 0.25 * sc * maxf(bb.size.x, bb.size.z))) - Vector3(0, bb.position.y * sc, 0)
+
+
+## Where a thing with a flat foot of about this reach stands on a slope: on the lowest ground under its
+## foot, a little sunk, so no edge of it hangs in the air.
+static func footing(w, n: Node3D, off: Vector3, reach: float) -> Vector3:
+	var g := ground(w, n, off)
+	for k in 6:
+		var a := TAU * k / 6.0
+		g.y = minf(g.y, ground(w, n, off + Vector3(cos(a), 0, sin(a)) * reach).y)
+	return g - Vector3(0, 0.08, 0)
 
 
 static func _mesh_of(kit: String, model: String) -> Array:
@@ -777,6 +797,19 @@ static func _passage(w, n: Node3D, wall: Material, floor_m: Material) -> void:
 		flag.material_override = floor_m
 		n.add_child(flag)
 		flag.position = ground(w, n, Vector3(0, 0, float(z))) + Vector3(0, 0.02, 0)
+	# The dark of the way in: seen from outside it hides the mound's skin in the doorway; seen from inside
+	# (it faces only out) it is not there, and the daylight shows through
+	var dark := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2.4, 2.4)
+	dark.mesh = qm
+	var dm := StandardMaterial3D.new()
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.albedo_color = Color(0.025, 0.025, 0.03)
+	dark.material_override = dm
+	dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(dark)
+	dark.position = ground(w, n, Vector3(0, 0, 1.6)) + Vector3(0, 1.2, 0)
 
 
 static func _bones_at(w, n: Node3D, at: Vector3, rr: RandomNumberGenerator) -> void:
@@ -841,19 +874,32 @@ static func longhouse(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 		[Vector3(0, 0.7, -8.0), Vector3(7.3, 1.4, 0.9)], [Vector3(-2.0, 0.7, 8.0), Vector3(3.3, 1.4, 0.9)], [Vector3(2.2, 0.5, 8.0), Vector3(2.9, 1.0, 0.9)],
 	]
 	for wl in walls:
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = wl[1]
-		mi.mesh = bm
-		mi.material_override = stone if rr.randf() < 0.5 else turf(w)
-		n.add_child(mi)
-		mi.position = base + (wl[0] as Vector3)
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		bs.size = wl[1]
-		cs.shape = bs
-		cs.position = base + (wl[0] as Vector3)
-		body.add_child(cs)
+		# Each wall in lengths of about three metres, each set on the ground under it and sunk a little into
+		# it, so the walls follow a slope instead of burying one end and floating the other
+		var c: Vector3 = wl[0]
+		var sz: Vector3 = wl[1]
+		var along_z := sz.z > sz.x
+		var length := sz.z if along_z else sz.x
+		var parts := maxi(1, int(round(length / 3.0)))
+		var m: Material = stone if rr.randf() < 0.5 else turf(w)
+		for i in parts:
+			var t := (i + 0.5) / parts - 0.5
+			var at := c + (Vector3(0, 0, t * length) if along_z else Vector3(t * length, 0, 0))
+			var psz := Vector3(sz.x, sz.y + 0.8, length / parts + 0.05) if along_z else Vector3(length / parts + 0.05, sz.y + 0.8, sz.z)
+			var g := ground(w, n, Vector3(at.x, 0, at.z))
+			var mi := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = psz
+			mi.mesh = bm
+			mi.material_override = m
+			n.add_child(mi)
+			mi.position = g + Vector3(0, c.y - 0.4, 0)
+			var cs := CollisionShape3D.new()
+			var bs := BoxShape3D.new()
+			bs.size = psz
+			cs.shape = bs
+			cs.position = mi.position
+			body.add_child(cs)
 	# The roof still stands over the north half; the rest lies fallen in
 	for side in [-1.0, 1.0]:
 		var roof := MeshInstance3D.new()
@@ -862,7 +908,7 @@ static func longhouse(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 		roof.mesh = rm
 		roof.material_override = turf(w)
 		n.add_child(roof)
-		roof.position = base + Vector3(side * 1.75, 2.15, -3.4)
+		roof.position = ground(w, n, Vector3(0, 0, -3.4)) + Vector3(side * 1.75, 2.15, 0)
 		roof.rotation.z = -side * 0.55
 	var fallen := MeshInstance3D.new()
 	var fm := BoxMesh.new()
@@ -870,23 +916,27 @@ static func longhouse(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 	fallen.mesh = fm
 	fallen.material_override = turf(w)
 	n.add_child(fallen)
-	fallen.position = base + Vector3(1.0, 0.6, 4.6)
-	fallen.rotation = Vector3(0.2, 0.3, 0.5)
+	# One edge on the floor, the other caught on the top of the east wall
+	var low := ground(w, n, Vector3(-0.5, 0, 4.6))
+	var high := ground(w, n, Vector3(2.9, 0, 4.6)) + Vector3(0, 1.4, 0)
+	fallen.position = (low + high) * 0.5 + Vector3(0, 0.18, 0)
+	fallen.rotation = Vector3(0, 0.08, atan2(high.y - low.y, high.x - low.x))
+	fm.size = Vector3(Vector2(high.x - low.x, high.y - low.y).length() + 0.6, 0.35, 5.0)
 	# Beams under the roof, the long hearth down the middle, and benches along the walls
 	for z in [-7.0, -4.5, -2.0, 0.5]:
 		var beam: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.22, 2.4, 0.22), w._m.darkwood, false)
 		_own(n, beam)
-		beam.position = base + Vector3(-2.3, 1.2, z)
+		beam.position = ground(w, n, Vector3(-2.3, 0, z)) + Vector3(0, 1.2, 0)
 		var beam2: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.22, 2.4, 0.22), w._m.darkwood, false)
 		_own(n, beam2)
-		beam2.position = base + Vector3(2.3, 1.2, z)
+		beam2.position = ground(w, n, Vector3(2.3, 0, z)) + Vector3(0, 1.2, 0)
 	for k in 6:
 		var hs: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.45, 0.25, 0.45), w._m.darkstone, false)
 		_own(n, hs)
-		hs.position = base + Vector3(-0.5 if k % 2 == 0 else 0.5, 0.12, -6.0 + k * 1.6)
-	kp(n, "grave", "fire-basket", base + Vector3(0, 0, -3.5), 0.0, 2.4)
-	kp(n, "grave", "bench-damaged", base + Vector3(-2.2, 0, -5.0), PI * 0.5, 2.2)
-	kp(n, "grave", "bench-damaged", base + Vector3(2.2, 0, -3.0), -PI * 0.5, 2.2)
+		hs.position = ground(w, n, Vector3(-0.5 if k % 2 == 0 else 0.5, 0, -6.0 + k * 1.6)) + Vector3(0, 0.12, 0)
+	kp(n, "grave", "fire-basket", ground(w, n, Vector3(0, 0, -3.5)), 0.0, 2.4)
+	kp(n, "grave", "bench-damaged", ground(w, n, Vector3(-2.2, 0, -5.0)), PI * 0.5, 2.2)
+	kp(n, "grave", "bench-damaged", ground(w, n, Vector3(2.2, 0, -3.0)), -PI * 0.5, 2.2)
 	scatter(w, n, "basalt", rr, 3, 9.0, 13.0)
 
 
@@ -1068,7 +1118,7 @@ static func archive(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 	sm.radius = 9.0
 	sm.height = 9.0
 	mound.mesh = sm
-	mound.material_override = w._m.stone
+	mound.material_override = w.mat(Color(0.66, 0.67, 0.66), 0.95, 0.35, 0.4)
 	n.add_child(mound)
 	mound.position = ground(w, n, Vector3(0, 0, -7.0)) + Vector3(0, -0.6, 0)
 	mound.scale = Vector3(0.85, 0.8, 1.12)
