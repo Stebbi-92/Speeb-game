@@ -472,6 +472,10 @@ const TOWN_LOOK := {
 		"wall": [["scan", "namaqualand_boulder_02", 1.2, true], ["scan", "tree_stump_01", 1.2, true], ["scan", "barrel_stove", 1.1, true], ["scan", "barrel_03", 1.05, true]]},
 	"hornring": {"square": [["grave", "hay-bale", 2.2, true], ["food", "pot-stew", 2.0, false], ["town", "cart", 2.2, true], ["food", "bag", 1.8, false], ["grave", "hay-bale-bundled", 2.2, true]],
 		"wall": [["grave", "hay-bale", 2.2, true], ["food", "barrel", 1.4, true], ["town", "wheel", 2.0, false], ["scan", "wicker_basket_01", 2.0, false], ["food", "bag", 1.8, false]]},
+	"lenscamp": {"square": [["urban", "detail-light-single", 1.6, false], ["food", "mortar-pestle", 2.0, false], ["urban", "pallet", 1.2, false], ["scan", "wooden_crate_02", 1.2, true]],
+		"wall": [["scan", "wooden_crate_02", 1.2, true], ["urban", "detail-cables-type-a", 1.2, false], ["food", "barrel", 1.4, true], ["urban", "pallet", 1.2, false]]},
+	"hatchpost": {"square": [["scan", "old_military_crate", 1.3, true], ["scan", "metal_jerrycan", 1.5, false], ["pirate", "barrel", 1.2, true], ["urban", "pallet", 1.2, false]],
+		"wall": [["scan", "old_military_crate", 1.3, true], ["urban", "detail-barrier-strong-damaged", 1.2, true], ["scan", "cement_bag", 1.3, false], ["scan", "barrel_03", 1.05, true]]},
 	"shadewell": {"square": [["town", "fountain-round", 1.6, true], ["scan", "wooden_bucket_01", 1.4, false], ["food", "barrel", 1.4, true], ["scan", "wooden_bucket_01", 1.4, false]],
 		"wall": [["scan", "barrel_03", 1.05, true], ["food", "barrel", 1.4, true], ["scan", "wicker_basket_01", 2.0, false], ["scan", "metal_jerrycan", 1.4, false]]},
 	"lastlight": {"square": [["grave", "lightpost-single", 2.8, true], ["grave", "lightpost-single", 2.8, true], ["castle", "flag-banner-long", 2.0, false], ["town", "fountain-round", 1.6, true]],
@@ -502,8 +506,8 @@ static func town(w, k: String, c: Vector3, r: float, plan: Array, folk: Array) -
 			if (t as Vector2).distance_to(off) < fr + 1.2:
 				return false
 		return true
-	if k == "hornring":
-		# The herders' felt tents, in a ring about the fire between the halls
+	if k in ["hornring", "lenscamp"]:
+		# The herders' felt tents (and the lens-seekers'), in a ring about the fire between the halls
 		var tents := 0
 		for t in 90:
 			if tents >= 6:
@@ -1008,7 +1012,7 @@ static func concrete(w) -> StandardMaterial3D:
 
 static func dune_sand(w) -> StandardMaterial3D:
 	if _dune == null:
-		_dune = w.mat(Color(0.58, 0.54, 0.44), 1.0, 0.35, 0.4)
+		_dune = w.mat(Color(0.68, 0.63, 0.5), 1.0, 0.2, 0.6)
 	return _dune
 
 
@@ -1233,6 +1237,23 @@ static func open_dome(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 	scatter(w, n, "dunes", rr, 3, 7.0, 11.0)
 
 
+## A shore gun, rusted where it stands: a long barrel on a low turning mount, its shield before it.
+static func gun(w, n: Node3D, at: Vector3, yaw: float) -> void:
+	var g := Node3D.new()
+	n.add_child(g)
+	g.position = at
+	g.rotation.y = yaw
+	var mount: MeshInstance3D = w.cyl(Vector3.ZERO, 0.9, 0.5, w._m.iron, true, 0.75, 12)
+	_own(g, mount)
+	mount.position = Vector3(0, 0.25, 0)
+	_slab(w, g, Vector3(0, 0.95, 0.1), Vector3(1.0, 0.8, 1.4), w._m.rust, false)
+	var barrel: MeshInstance3D = w.cyl(Vector3.ZERO, 0.13, 3.6, w._m.iron, false, 0.1, 10)
+	_own(g, barrel)
+	barrel.position = Vector3(0, 1.15, -1.9)
+	barrel.rotation.x = PI * 0.5 - 0.12
+	_slab(w, g, Vector3(0, 1.1, -0.7), Vector3(1.8, 1.0, 0.1), w._m.rust, false)
+
+
 static func gun_trench(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 	# The trench: a dark cut in the dune, a wall of sandbags along its sea side, guns behind it
 	for k in 3:
@@ -1242,7 +1263,7 @@ static func gun_trench(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 	_sandbags(w, n, Vector3(0, 0, 12.0), 13.0, -PI * 0.5 - 0.65, -PI * 0.5 + 0.65, rr)
 	for x in [-5.0, 5.0]:
 		var g := ground(w, n, Vector3(x, 0, -0.4))
-		kp(n, "pirate", "cannon", g, PI + rr.randf_range(-0.2, 0.2), 2.4, true)
+		gun(w, n, g, PI + rr.randf_range(-0.2, 0.2))
 		for j in 4:
 			var shell: MeshInstance3D = w.cyl(Vector3.ZERO, 0.08, 0.5, w._m.rust, false, -1.0, 8)
 			_own(n, shell)

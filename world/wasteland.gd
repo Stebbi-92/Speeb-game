@@ -1254,7 +1254,7 @@ var _rumoured := {}           ## ruins already told of at an inn, this session
 const TOWN_STYLES := ["ring", "street", "cluster", "crescent", "terrace", "lane", "quarters"]
 const TOWN_STYLE_OF := {"cinderwick": "cluster", "lanternwell": "crescent", "hesk": "street", "kiln": "terrace",
 	"mourners": "ring", "gallowmere": "lane", "saltreach": "terrace", "emberhollow": "quarters", "lastlight": "crescent",
-	"maud": "cluster", "tobin": "lane", "wren": "quarters", "hornring": "ring"}
+	"maud": "cluster", "tobin": "lane", "wren": "quarters", "hornring": "ring", "lenscamp": "cluster", "hatchpost": "ring"}
 
 
 func town_style(k: String) -> String:
