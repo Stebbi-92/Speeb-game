@@ -789,9 +789,13 @@ func in_hot_spring(p: Vector3) -> bool:
 ## stood and keep their ids; only what they are changes). The first few of a land are its delves.
 const FAR_KINDS := {
 	"frost": ["hotspring", "longhouse", "raventree", "vent", "longhouse", "vent", "raventree"],
+	"sun": ["bonearch", "sundial", "lookout", "drywell", "sundial", "bonearch", "lookout"],
 }
-const FAR_DELVES := {"frost": ["barrow", 3]}
+const FAR_DELVES := {"frost": ["barrow", 3], "sun": ["cistern", 3]}
 const BARROW_DEAD := ["draugr", "rime_bones", "draugr"]   ## who keeps a barrow
+const CISTERN_FOES := ["dust_choir", "glass_husk", "dust_choir"]   ## who rises in a dry cistern
+## Where a dry cistern's foes rise, in its own frame: on the tank's floor, and in the store at the back.
+const CISTERN_RISE := [Vector3(1.6, 0, 1.6), Vector3(2.5, 0, -5.3)]
 
 func _plan_far_ruins() -> void:
 	var kinds := ["wreck", "shrine", "tower", "camp", "stones", "camp", "shrine"]
@@ -5552,8 +5556,16 @@ func _build_ruin(r: Dictionary) -> void:
 			off = Vector3(0, 0, -11.2)   # at the far end of the passage, in the burial room
 		elif r.kind == "hotspring":
 			off = Vector3(4.6, 0, 1.2)
+		elif r.kind == "cistern":
+			off = Vector3(0, 0, -5.9)   # in the sealed store at the back, at the bottom
+		elif r.kind == "lookout":
+			off = Vector3(1.2, 0, -1.4)   # up top, under the shade
 		var p := n.to_global(off)
 		p.y = terrain.height_at(p.x, p.z)
+		if r.kind == "cistern":
+			p.y = maxf(p.y, float(n.get_meta("floor_y", p.y)))
+		elif r.kind == "lookout":
+			p.y = float(n.get_meta("top_y", p.y))
 		_crate("%s_%d" % [r.id, k], p, kind.loot, rr.randf() * TAU, r.kind == "vault" and k == 1)
 
 
@@ -7937,6 +7949,12 @@ func _day_watch() -> void:
 					for k in n + 2:
 						var local := Vector3(randf_range(-0.6, 0.6), 0, -4.0 if k % 2 == 0 else -11.0)
 						_spawn_near(dead[randi() % dead.size()], r.pos + local.rotated(Vector3.UP, float(r.get("yaw", 0.0))), 0.2, 1.2, true)
+					continue
+				if r.kind == "cistern":
+					# A dry cistern's keepers rise out of the dust at its bottom, on the floor and in the store
+					for k in n + 2:
+						var local: Vector3 = CISTERN_RISE[k % 2] + Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5))
+						_spawn_near(CISTERN_FOES[randi() % CISTERN_FOES.size()], r.pos + local.rotated(Vector3.UP, float(r.get("yaw", 0.0))), 0.1, 0.6, true)
 					continue
 				if r.has("isle") or r.has("far"):
 					# An isle's heart is kept more fiercely, by its own kind (and the far ruins by theirs)
@@ -21244,6 +21262,171 @@ func debug_waysideshot() -> void:
 		player.pitch = -0.15
 		await get_tree().create_timer(4.0).timeout
 		get_viewport().get_texture().get_image().save_png(out + "/wayside_%s.png" % kind)
+	get_tree().quit()
+
+
+func debug_sunward() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var kinds := {}
+	var cis = null
+	var look = null
+	for r in ruins:
+		if str(r.get("far", "")) == "sun":
+			kinds[r.kind] = int(kinds.get(r.kind, 0)) + 1
+			if r.kind == "cistern" and cis == null:
+				cis = r
+			if r.kind == "lookout" and look == null:
+				look = r
+	var own: bool = not kinds.has("wreck") and not kinds.has("tower") and not kinds.has("stones") and kinds.get("cistern", 0) == 3 and kinds.size() == 5
+	var stories: bool = ["cistern", "lookout", "sundial", "bonearch", "drywell"].all(func(k): return WPlaces.ruin_story("fs_sun_x", k) != "")
+	var chest: bool = cis != null and crates.has(str(cis.id) + "_0") and bool(crates[str(cis.id) + "_0"].sealed) == false
+	var chest_in := false
+	if cis != null:
+		var cp: Vector3 = crates[str(cis.id) + "_0"].pos
+		var want: Vector3 = cis.pos + Vector3(0, 0, -5.9).rotated(Vector3.UP, float(cis.yaw))
+		chest_in = Vector2(cp.x - want.x, cp.z - want.z).length() < 0.5 and cp.y < cis.pos.y + 1.0
+	# The lookout's cache is up on top, well above the sand
+	var up := false
+	if look != null and crates.has(str(look.id) + "_0"):
+		var lp: Vector3 = crates[str(look.id) + "_0"].pos
+		up = lp.y > terrain.height_at(lp.x, lp.z) + 4.0
+	# Foes rise inside a dry cistern, not about it
+	dev.god = true
+	var outside: Vector3 = cis.pos + Vector3(0, 0, 32).rotated(Vector3.UP, float(cis.yaw))
+	outside.y = terrain.height_at(outside.x, outside.z) + 1.0
+	player.place(outside, 0.0)
+	await get_tree().create_timer(0.5).timeout
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	cis.guard_day = 0
+	_day_t = 0.0
+	for k in 20:
+		await get_tree().create_timer(1.0).timeout
+		if int(cis.guard_day) == day:
+			break
+	await get_tree().create_timer(1.0).timeout
+	var foes := 0
+	var inside := 0
+	for e in enemies:
+		if is_instance_valid(e) and e.global_position.distance_to(cis.pos) < 20.0:
+			foes += 1
+			var lp: Vector3 = (e.global_position - cis.pos).rotated(Vector3.UP, -float(cis.yaw))
+			if absf(lp.x) < 4.6 and lp.z < 5.1 and lp.z > -7.1:
+				inside += 1
+	# Shadewell: a second place on the shore, on dry level ground, safe, with its trader and its keeper
+	var sp := gpos(WPlaces.spos("shadewell"))
+	var dry: bool = sp.y > WIsles.SEA_Y + 2.0 and land_at(sp) == "sun"
+	var level := true
+	for a in 8:
+		var q := sp + Vector3(cos(TAU * a / 8.0), 0, sin(TAU * a / 8.0)) * 20.0
+		if absf(terrain.height_at(q.x, q.z) - sp.y) > 1.2:
+			level = false
+	var apart: bool = WPlaces.spos("shadewell").distance_to(WPlaces.spos("hanging")) > 400.0
+	var folk_there: bool = people.has("marah") and people.has("ennis") and (people.marah.pos as Vector3).distance_to(sp) < 25.0 and (people.ennis.pos as Vector3).distance_to(sp) < 25.0
+	var town_safe: bool = safe_at(sp) and settlement_at(sp) == "shadewell"
+	var no_ruin_in := not ruins.any(func(ru): return ru.has("far") and Vector2(ru.pos.x, ru.pos.z).distance_to(WPlaces.spos("shadewell")) < 90.0)
+	# The dust wall: the Reach's own event, its foes, its red cloud, and never elsewhere
+	var came := false
+	var foes_out := 0
+	var cloud := false
+	for tries in 20:
+		for id in events.active.keys():
+			shared("_w_event_end", [id, false, -1])
+		events._start_one(cis.pos)
+		for id in events.active:
+			var ev: Dictionary = events.active[id]
+			if ev.kind == "dustwall":
+				came = true
+				foes_out = ev.foes.size()
+				cloud = (ev.node as Node3D).get_node_or_null("DustWall") is CPUParticles3D
+		if came:
+			break
+	var only_sun := true
+	for tries in 12:
+		for id in events.active.keys():
+			shared("_w_event_end", [id, false, -1])
+		events._start_one(gpos(WPlaces.spos("cinderwick")))
+		for id in events.active:
+			if events.active[id].kind == "dustwall":
+				only_sun = false
+	print("DUSTWALL came=%s foes=%d cloud=%s only_sun=%s" % [came, foes_out, cloud, only_sun])
+	print("SHADEWELL dry=%s level=%s apart=%s folk=%s safe=%s clear=%s" % [dry, level, apart, folk_there, town_safe, no_ruin_in])
+	print("SUNWARD own=%s stories=%s chest=%s chest_in=%s up=%s foes=%d inside=%d shadewell=%s dustwall=%s kinds=%s" % [own, stories, chest, chest_in, up, foes, inside, dry and level and apart and folk_there and town_safe and no_ruin_in, came and foes_out > 0 and cloud and only_sun, kinds])
+	get_tree().quit()
+
+
+## Testing aid: a look at each of the Sunward Reach's own places, inside a cistern, Shadewell and the dust wall.
+## Renders only. SUN_ONLY picks some by name.
+func debug_sunshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.kind = "clear"
+	clock = 10.5
+	hud.visible = false
+	if player.weapon:
+		player.weapon.visible = false
+	var out := OS.get_environment("SHOT_DIR")
+	var shots: Array = []   # [kind, local eye, local look]
+	shots.append(["cistern", Vector3(-9, 6, 18), Vector3(0, 1.5, -2)])
+	shots.append(["cistern_in", Vector3(3.5, 3.2, 4.0), Vector3(0, 0.6, -5.5)])
+	shots.append(["lookout", Vector3(-12, 4, 20), Vector3(0, 3.0, 0)])
+	shots.append(["sundial", Vector3(9, 5, 10), Vector3(0, 0.5, 0)])
+	shots.append(["bonearch", Vector3(6, 3, 18), Vector3(0, 3.0, 0)])
+	shots.append(["drywell", Vector3(6, 3, 7), Vector3(0, 0.8, 0)])
+	shots.append(["shadewell", Vector3(18, 7, 30), Vector3(0, 1.5, 0)])
+	shots.append(["dustwall", Vector3(14, 5, 22), Vector3(0, 1.5, 0)])
+	var only := OS.get_environment("SUN_ONLY").split(",", false)
+	for sh in shots:
+		if not only.is_empty() and not str(sh[0]) in only:
+			continue
+		var kind: String = str(sh[0]).trim_suffix("_in")
+		var at: Vector3
+		var yaw := 0.0
+		if kind == "shadewell":
+			at = gpos(WPlaces.spos("shadewell"))
+		elif kind == "dustwall":
+			var cis = ruins.filter(func(x): return x.kind == "cistern")[0]
+			for tries in 20:
+				for id in events.active.keys():
+					shared("_w_event_end", [id, false, -1])
+				events._start_one(cis.pos)
+				var found := false
+				for id in events.active:
+					if events.active[id].kind == "dustwall":
+						at = events.active[id].pos
+						found = true
+						for f in events.active[id].foes:
+							if is_instance_valid(f):
+								f.set_physics_process(false)
+				if found:
+					break
+		else:
+			var r = null
+			for x in ruins:
+				if x.kind == kind and str(x.get("far", "")) == "sun":
+					r = x
+					break
+			if r == null:
+				continue
+			at = r.pos
+			yaw = float(r.get("yaw", 0.0))
+		var eye: Vector3 = at + (sh[1] as Vector3).rotated(Vector3.UP, yaw)
+		var look: Vector3 = at + (sh[2] as Vector3).rotated(Vector3.UP, yaw)
+		if str(sh[0]).ends_with("_in"):
+			eye.y = at.y + (sh[1] as Vector3).y
+			look.y = at.y + (sh[2] as Vector3).y
+		else:
+			eye.y = maxf(at.y + (sh[1] as Vector3).y, terrain.height_at(eye.x, eye.z) + 1.6)
+			look.y = at.y + (sh[2] as Vector3).y
+		var to: Vector3 = look - eye
+		player.place(eye - Vector3(0, 1.6, 0), atan2(-to.x, -to.z))
+		player.yaw = atan2(-to.x, -to.z)
+		player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+		await get_tree().create_timer(5.0).timeout
+		get_viewport().get_texture().get_image().save_png(out + "/sun_%s.png" % sh[0])
 	get_tree().quit()
 
 

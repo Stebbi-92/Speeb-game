@@ -57,6 +57,10 @@ const SETTLEMENTS := {
 		"name": "Rimefold", "radius": 24.0, "wall": Color(0.22, 0.21, 0.2), "shore": "frost", "second": true,
 		"blurb": "A steading of turf halls on the lava field, where the ice iron is worked. Steam from the forge, day and night.",
 	},
+	"shadewell": {
+		"name": "Shadewell", "radius": 24.0, "wall": Color(0.48, 0.3, 0.2), "shore": "sun", "second": true,
+		"blurb": "A cistern camp in the shade of a mesa. The water traders keep the last full cistern in the Reach.",
+	},
 	"hanging": {
 		"name": "The Hanging Town", "radius": 30.0, "wall": Color(0.5, 0.3, 0.2), "shore": "sun",
 		"blurb": "Rooms cut into red rock, and a mirror-fire on the rim that signals to the caravans by day.",
@@ -271,6 +275,24 @@ const PEOPLE := {
 			"Three singers walk the canyons together. While one sings, the others heal. Break the song first.",
 		],
 	},
+	"marah": {
+		"name": "Marah", "title": "Water-trader of Shadewell", "at": "shadewell", "off": Vector2(0, -7), "role": "trader", "robe": Color(0.6, 0.38, 0.24),
+		"greet": "Water first, then trade. That is the law under the mesa.",
+		"about": "My mother kept this cistern, and hers before her. Asha buys from us. She says she does not.",
+		"rumors": [
+			"The old cisterns out on the Reach went dry long ago. Something still sings down in them.",
+			"When the sky goes red to the west, a dust wall is coming. Get under rock, or get a wagon round you.",
+			"The stones with the long shadows tell the hour. The old ones cut them so the caravans kept time.",
+		],
+	},
+	"ennis": {
+		"name": "Ennis", "title": "Cistern-keeper", "at": "shadewell", "off": Vector2(-9, 4), "role": "quartermaster", "robe": Color(0.5, 0.42, 0.3),
+		"greet": "Shells, rope, dried meat. Water is Marah's. Do not ask me for water.",
+		"about": "I keep the cistern clean and the dust out. It is the whole job. It is enough.",
+		"rumors": [
+			"Climb a lookout rock and you can see half the Reach. Someone always leaves something up there.",
+		],
+	},
 	"ileana": {
 		"name": "Mother Ileana", "title": "Elder of the Riders", "at": "stillwater", "off": Vector2(0, -8), "role": "elder", "robe": Color(0.42, 0.4, 0.3),
 		"greet": "You ride a cat. Badly. We can mend that, for a price in deeds.",
@@ -343,6 +365,36 @@ const RUIN_STORIES := {
 		"A ring of stones round the biggest crack, as if someone hoped to cook on it. Someone did.",
 		"The vents roar, then sleep, then roar. Old bones in the cracks say not everyone timed it.",
 		"Warm stone and frozen air. The moss grows thick and green right up to the edge.",
+	],
+	"cistern": [
+		"Steps down into a stone tank, cut for water. It has held only dust for a hundred years.",
+		"A line on the wall where the water stood. Below it, scratches, as if something tried to climb.",
+		"At the bottom, a store with a stone door. Someone sealed it from the inside.",
+		"The dust down here sings when the wind crosses the top. Some of the singing is not the wind.",
+	],
+	"lookout": [
+		"A rock with steps cut up it, and a shade on top. From here you can see half the Reach.",
+		"Old marks on the top stone: arrows, and a count of caravans seen.",
+		"A mirror of sunglass on a post, for signals. It still throws the light a day's walk.",
+		"The watcher's bedroll is still under the shade. The watcher is not.",
+	],
+	"sundial": [
+		"A tall stone and a ring of small ones. Its shadow walks round the ring, hour by hour.",
+		"Each hour stone has a mark: a cup, a wagon, a sleeping man. Noon is a sleeping man.",
+		"The caravans set their days by this stone. Somebody broke the dusk stone.",
+		"The shadow points at you. It is only the hour. It still feels like being pointed at.",
+	],
+	"bonearch": [
+		"Ribs of something huge, standing in the sand like a gate. The road went through them once.",
+		"Travellers hung charms on the bones for luck. The charms are old. So is the luck.",
+		"The sand has worn the bones smooth as glass. Nobody knows what it was. Nobody wants to.",
+		"Walk under the ribs and the wind goes quiet. The caravans said it was good to rest here.",
+	],
+	"drywell": [
+		"A well, a crank, a rope, and a bucket of dust at the bottom.",
+		"Someone dug past the old bottom with their hands. They did not find water.",
+		"A trough by the well, cracked in three. The beasts that drank here are bones nearby.",
+		"Drop a stone down and count. Nothing. Then, far down, something moves.",
 	],
 	"wreck": [
 		"The wagons are drawn into a ring. Whatever came, it came from inside the ring.",
@@ -417,6 +469,12 @@ const RUIN_KINDS := {
 	"longhouse": {"name": "Sunk longhouse", "loot": "camp", "crates": 2},
 	"raventree": {"name": "Raven tree", "loot": "shrine", "crates": 1},
 	"vent": {"name": "Steam vents", "loot": "camp", "crates": 1},
+	# The Sunward Reach's own
+	"cistern": {"name": "Dry cistern", "loot": "vault", "crates": 1},
+	"lookout": {"name": "Lookout rock", "loot": "order", "crates": 1},
+	"sundial": {"name": "Sun-dial stones", "loot": "shrine", "crates": 1},
+	"bonearch": {"name": "Bone arch", "loot": "shrine", "crates": 1},
+	"drywell": {"name": "Dry well", "loot": "camp", "crates": 1},
 }
 
 ## A handful of named ruins for the stories. The rest of the waste is scattered with nameless ones.

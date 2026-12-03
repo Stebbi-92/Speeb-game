@@ -140,7 +140,7 @@ static func town_spot(il: Dictionary) -> Vector2:
 
 ## The Far Shores that have a second, smaller settlement, and where it stands: well round from the town and the
 ## great one's lair, about halfway in.
-const SECOND_TOWN := ["frost"]
+const SECOND_TOWN := ["frost", "sun"]
 
 static func second_spot(il: Dictionary) -> Vector2:
 	var c: Vector2 = il.c

@@ -320,6 +320,21 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 		"vent":
 			# Cracks in black stone, steam out of them, ice on every edge
 			vents(w, n, rr)
+		"cistern":
+			# A stone tank for water, long dry: steps up its side and down inside, a sealed store at the back
+			cistern(w, n, rr)
+		"lookout":
+			# A block of red rock with steps cut up it, a shade, a cairn and a signal mirror on top
+			lookout(w, n, rr)
+		"sundial":
+			# A leaning stone and a ring of hour stones about it
+			sundial(w, n, rr)
+		"bonearch":
+			# The ribs of something huge standing in the sand like a gate, charms hung from them
+			bone_arch(w, n, rr)
+		"drywell":
+			# A ring of stones, a crank and a rope, a cracked trough, and bones
+			dry_well(w, n, rr)
 		"camp":
 			# Tents about a cold fire, the camp's things left as they were
 			for k in 3:
@@ -418,6 +433,8 @@ const TOWN_LOOK := {
 		"wall": [["scan", "cement_bag", 1.3, false], ["scan", "barrel_03", 1.05, true], ["scan", "old_military_crate", 1.3, true], ["scan", "namaqualand_boulder_02", 1.0, true]]},
 	"emberhollow": {"square": [["grave", "fire-basket", 3.0, false], ["grave", "fire-basket", 3.0, false], ["town", "cart", 2.2, true], ["grave", "shovel-dirt", 2.2, false]],
 		"wall": [["scan", "namaqualand_boulder_02", 1.2, true], ["scan", "tree_stump_01", 1.2, true], ["scan", "barrel_stove", 1.1, true], ["scan", "barrel_03", 1.05, true]]},
+	"shadewell": {"square": [["town", "fountain-round", 1.6, true], ["scan", "wooden_bucket_01", 1.4, false], ["food", "barrel", 1.4, true], ["scan", "wooden_bucket_01", 1.4, false]],
+		"wall": [["scan", "barrel_03", 1.05, true], ["food", "barrel", 1.4, true], ["scan", "wicker_basket_01", 2.0, false], ["scan", "metal_jerrycan", 1.4, false]]},
 	"lastlight": {"square": [["grave", "lightpost-single", 2.8, true], ["grave", "lightpost-single", 2.8, true], ["castle", "flag-banner-long", 2.0, false], ["town", "fountain-round", 1.6, true]],
 		"wall": [["castle", "wall-half", 2.2, true], ["scan", "namaqualand_boulder_05", 1.4, true], ["castle", "stairs-stone", 2.4, true], ["scan", "barrel_03", 1.05, true]]},
 }
@@ -904,3 +921,337 @@ static func vents(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 		kp(n, "scan", "namaqualand_boulder_05", ground(w, n, Vector3(cos(a), 0, sin(a)) * 1.6), rr.randf() * TAU, 0.3)
 	kp(n, "food", "pot", ground(w, n, Vector3(0.4, 0, 0.2)), rr.randf() * TAU, 1.5)
 	scatter(w, n, "basalt", rr, 3, 7.0, 11.0)
+
+
+# ------------------------------------------------------------------ the Sunward Reach's own places
+
+static var _sandstone: StandardMaterial3D
+static var _sandstone_dark: StandardMaterial3D
+static var _sand: StandardMaterial3D
+static var _sunglass: StandardMaterial3D
+
+static func sandstone(w) -> StandardMaterial3D:
+	if _sandstone == null:
+		_sandstone = w.mat(Color(0.66, 0.42, 0.29), 0.95, 0.4, 0.3)
+	return _sandstone
+
+
+static func sandstone_dark(w) -> StandardMaterial3D:
+	if _sandstone_dark == null:
+		_sandstone_dark = w.mat(Color(0.42, 0.26, 0.18), 0.95, 0.4, 0.3)
+	return _sandstone_dark
+
+
+static func sand(w) -> StandardMaterial3D:
+	if _sand == null:
+		_sand = w.mat(Color(0.74, 0.47, 0.3), 1.0, 0.25, 0.5)
+	return _sand
+
+
+static func sunglass() -> StandardMaterial3D:
+	if _sunglass == null:
+		_sunglass = StandardMaterial3D.new()
+		_sunglass.albedo_color = Color(1.0, 0.74, 0.32, 0.85)
+		_sunglass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_sunglass.roughness = 0.05
+		_sunglass.metallic = 0.3
+		_sunglass.emission_enabled = true
+		_sunglass.emission = Color(1.0, 0.62, 0.2)
+		_sunglass.emission_energy_multiplier = 1.4
+	return _sunglass
+
+
+## A box of the level's, made a child of n at a local spot (solid if asked).
+static func _slab(w, n: Node3D, at: Vector3, size: Vector3, m: Material, solid := true, rot := Vector3.ZERO) -> MeshInstance3D:
+	var b: MeshInstance3D = w.box(Vector3.ZERO, size, m, solid)
+	_own(n, b)
+	b.position = at
+	b.rotation = rot
+	return b
+
+
+## A low drift of sand, heaped where the wind left it.
+static func _drift(w, n: Node3D, at: Vector3, r: float, yaw: float) -> void:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	sm.radial_segments = 14
+	sm.rings = 6
+	mi.mesh = sm
+	mi.material_override = sand(w)
+	n.add_child(mi)
+	mi.position = at
+	mi.scale = Vector3(r, r * 0.32, r * 0.7)
+	mi.rotation.y = yaw
+	mi.visibility_range_end = NEAR
+
+
+## A flight of steps from a low end to a high one along z, at x xc and wd wide: stone blocks to look at, and a
+## smooth slope under them to walk (a pilgrim does not climb steps, only slopes).
+static func _stair(w, n: Node3D, xc: float, wd: float, z_lo: float, y_lo: float, z_hi: float, y_hi: float, foot: float, m: Material) -> void:
+	var rise := y_hi - y_lo
+	var run := absf(z_hi - z_lo)
+	var sgn := signf(z_hi - z_lo)
+	var steps := maxi(2, ceili(rise / 0.26))
+	for i in steps:
+		var top := y_lo + rise * (i + 1) / steps
+		var z0 := z_lo + sgn * run * i / steps
+		var z1 := z_lo + sgn * run * (i + 1) / steps
+		var hgt := top - foot
+		_slab(w, n, Vector3(xc, foot + hgt * 0.5, (z0 + z1) * 0.5), Vector3(wd, hgt, run / steps + 0.02), m, false)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	n.add_child(body)
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	var th := atan2(rise, run)
+	# Run on a little past the low end, into the ground, so there is no lip to stub a toe on
+	var z_lo2 := z_lo - sgn * 0.5
+	var y_lo2 := y_lo - 0.5 * rise / run
+	var run2 := run + 0.5
+	var rise2 := y_hi - y_lo2
+	bs.size = Vector3(wd, 0.2, sqrt(run2 * run2 + rise2 * rise2))
+	cs.shape = bs
+	var tilt := th if sgn < 0.0 else -th   # its high end toward z_hi
+	cs.rotation.x = tilt
+	var normal := Vector3(0, cos(tilt), sin(tilt))
+	cs.position = Vector3(xc, (y_lo2 + y_hi) * 0.5, (z_lo2 + z_hi) * 0.5) - normal * 0.1
+	body.add_child(cs)
+
+
+## A dry cistern: a stone tank for water, built up out of the sand. Steps climb its front and go down inside to
+## the dry floor; a wall with a doorway closes off the store at the back, roofed, where the chest is.
+## Inside: x -4.5..4.5, z -7..5; the store z -7..-3.5. Its floor and top are set on n for the level.
+static func cistern(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var stone := sandstone(w)
+	var bot := INF
+	var gmax := -INF
+	for x in [-4.5, 0.0, 4.5]:
+		for z in [-7.0, -3.0, 1.0, 5.0]:
+			bot = minf(bot, ground(w, n, Vector3(x, 0, z)).y)
+	for x in [-5.3, 0.0, 5.3]:
+		for z in [-7.8, -1.0, 5.8]:
+			gmax = maxf(gmax, ground(w, n, Vector3(x, 0, z)).y)
+	var top := maxf(bot + 4.0, gmax + 1.6)
+	var low := bot - 1.5
+	var hh := top - low
+	var mid := (top + low) * 0.5
+	n.set_meta("floor_y", n.position.y + bot)
+	n.set_meta("top_y", n.position.y + top)
+	# The tank's walls, the store's wall with its doorway, and the store's roof
+	_slab(w, n, Vector3(-4.9, mid, -1.0), Vector3(0.8, hh, 13.6), stone)
+	_slab(w, n, Vector3(4.9, mid, -1.0), Vector3(0.8, hh, 13.6), stone)
+	_slab(w, n, Vector3(0, mid, -7.4), Vector3(10.6, hh, 0.8), stone)
+	_slab(w, n, Vector3(0, mid, 5.4), Vector3(10.6, hh, 0.8), stone)
+	_slab(w, n, Vector3(-2.8, mid, -3.5), Vector3(3.4, hh, 0.6), stone)
+	_slab(w, n, Vector3(2.8, mid, -3.5), Vector3(3.4, hh, 0.6), stone)
+	_slab(w, n, Vector3(0, (bot + 2.6 + top) * 0.5, -3.5), Vector3(2.2, top - bot - 2.6, 0.6), stone)
+	_slab(w, n, Vector3(0, top + 0.25, -5.5), Vector3(10.6, 0.5, 4.6), sandstone_dark(w))
+	# A coping along the rim, and the line where the water stood
+	for side in [-1.0, 1.0]:
+		_slab(w, n, Vector3(side * 4.9, top + 0.1, 1.0), Vector3(1.0, 0.2, 9.6), sandstone_dark(w), false)
+		_slab(w, n, Vector3(side * 4.47, bot + (top - bot) * 0.62, -1.0), Vector3(0.08, 0.35, 12.0), sandstone_dark(w), false)
+	_slab(w, n, Vector3(0, bot + (top - bot) * 0.62, -6.97), Vector3(9.0, 0.35, 0.08), sandstone_dark(w), false)
+	# The dry floor, flagged
+	_slab(w, n, Vector3(0, bot - 0.08, -1.0), Vector3(9.0, 0.2, 12.0), sandstone_dark(w), false)
+	# Steps up the front from the sand, and down inside along the left wall to the bot
+	var inner := minf((top - bot) * 1.6, 8.0)
+	_stair(w, n, -3.5, 2.0, 5.0 - inner, bot, 5.0, top, bot - 0.3, stone)
+	var g_foot := ground(w, n, Vector3(-3.5, 0, 5.8 + (top - bot) * 1.6)).y
+	var outer := clampf((top - g_foot) * 1.6, 3.0, 12.0)
+	g_foot = ground(w, n, Vector3(-3.5, 0, 5.8 + outer)).y
+	_stair(w, n, -3.5, 2.0, 5.8 + outer, g_foot, 5.8, top, minf(g_foot, bot) - 0.6, stone)
+	# A beam across the top with a rope and a bucket, still hanging over nothing
+	var beam: MeshInstance3D = w.cyl(Vector3.ZERO, 0.14, 10.6, w._m.darkwood, false, -1.0, 8)
+	_own(n, beam)
+	beam.position = Vector3(0, top + 0.35, 2.0)
+	beam.rotation.z = PI * 0.5
+	_slab(w, n, Vector3(1.0, top - 0.9, 2.0), Vector3(0.04, 2.5, 0.04), w._m.cloth, false)
+	kp(n, "scan", "wooden_bucket_01", Vector3(1.0, top - 2.45, 2.0), rr.randf() * TAU, 1.3)
+	# The store's door stone, pulled aside and leant on the wall
+	_slab(w, n, Vector3(2.0, bot + 1.2, -3.0), Vector3(1.9, 2.5, 0.3), sandstone_dark(w), false, Vector3(-0.18, 0.1, 0))
+	# Sand blown in, and drifted against the walls outside
+	_drift(w, n, Vector3(3.0, bot, 4.0), 1.6, 0.2)
+	_drift(w, n, Vector3(3.6, bot, -1.5), 1.2, 1.4)
+	for k in 5:
+		var a := TAU * k / 5.0 + rr.randf_range(-0.3, 0.3)
+		var off := Vector3(cos(a) * 6.2, 0, sin(a) * 8.2 - 1.0)
+		if off.z > 5.0 and off.x < -1.5:
+			continue   # not over the steps
+		_drift(w, n, ground(w, n, off), rr.randf_range(1.8, 2.8), a + PI * 0.5)
+	# In the store: sunglass shards glowing about the chest, a jar, bones
+	for k in 6:
+		var sh := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(0.18, rr.randf_range(0.3, 0.6), 0.18)
+		sh.mesh = pm
+		sh.material_override = sunglass()
+		n.add_child(sh)
+		sh.position = Vector3(rr.randf_range(-3.6, 3.6), bot + pm.size.y * 0.4, rr.randf_range(-6.6, -4.4))
+		sh.rotation = Vector3(rr.randf_range(-0.4, 0.4), rr.randf() * TAU, rr.randf_range(-0.4, 0.4))
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.65, 0.3)
+	l.light_energy = 0.9
+	l.omni_range = 6.5
+	n.add_child(l)
+	l.position = Vector3(0, bot + 2.0, -5.4)
+	kp(n, "grave", "urn-round", Vector3(-3.4, bot, -6.2), rr.randf() * TAU, 2.2)
+	_bones_at(w, n, Vector3(-1.8, bot, -5.0), rr)
+	_bones_at(w, n, Vector3(1.5, bot, 2.5), rr)
+
+
+## A lookout rock: a block of red rock with steps cut up its front, and on top a shade, a cairn and a mirror
+## of sunglass for signals. The top is set on n for the level.
+static func lookout(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var gmin := INF
+	var gmax := -INF
+	for x in [-3.5, 0.0, 3.5]:
+		for z in [-3.5, 0.0, 3.5]:
+			var g := ground(w, n, Vector3(x, 0, z)).y
+			gmin = minf(gmin, g)
+			gmax = maxf(gmax, g)
+	var top := gmax + 5.0
+	n.set_meta("top_y", n.position.y + top)
+	var rock := sandstone(w)
+	_slab(w, n, Vector3(0, (top - 0.5 + gmin - 1.5) * 0.5, 0), Vector3(7.0, top - 0.5 - gmin + 1.5, 7.0), rock)
+	_slab(w, n, Vector3(0, top - 0.25, 0), Vector3(7.6, 0.5, 7.6), sandstone_dark(w), true, Vector3(0, 0.03, 0))
+	_slab(w, n, Vector3(0.3, gmin + (top - gmin) * 0.45, -0.2), Vector3(7.5, 0.6, 7.3), sandstone_dark(w), false, Vector3(0, 0.12, 0))
+	# Fallen rock about its foot
+	for k in 7:
+		var a := TAU * k / 7.0 + rr.randf_range(-0.2, 0.2)
+		var off := Vector3(cos(a), 0, sin(a)) * rr.randf_range(4.6, 6.0)
+		if off.z > 3.0 and absf(off.x + 1.8) < 2.0:
+			continue   # not on the steps
+		kp(n, "scan", "namaqualand_boulder_05" if k % 2 == 0 else "namaqualand_boulder_02", ground(w, n, off), rr.randf() * TAU, rr.randf_range(0.9, 1.6), k % 2 == 0)
+	# Steps up the front
+	var g_foot := ground(w, n, Vector3(-1.8, 0, 3.8 + 8.0)).y
+	var run := clampf((top - g_foot) * 1.6, 3.0, 14.0)
+	g_foot = ground(w, n, Vector3(-1.8, 0, 3.8 + run)).y
+	_stair(w, n, -1.8, 1.8, 3.8 + run, g_foot, 3.8, top, minf(g_foot, gmin) - 0.6, rock)
+	# On top: a shade of cloth on four poles over the watcher's bedroll, a cairn, and the signal mirror
+	for c in [Vector2(-0.3, -2.9), Vector2(2.7, -2.9), Vector2(-0.3, 0.1), Vector2(2.7, 0.1)]:
+		var post: MeshInstance3D = w.cyl(Vector3.ZERO, 0.07, 2.3, w._m.darkwood, false, -1.0, 6)
+		_own(n, post)
+		post.position = Vector3(c.x, top + 1.15, c.y)
+	_slab(w, n, Vector3(1.2, top + 2.3, -1.4), Vector3(3.4, 0.06, 3.4), w._m.cloth, false, Vector3(0.08, 0, 0.05))
+	_slab(w, n, Vector3(2.0, top + 0.06, 0.2), Vector3(0.8, 0.12, 2.0), w._m.cloth, false)
+	for k in 4:
+		kp(n, "scan", "namaqualand_boulder_05", Vector3(-2.4 + rr.randf_range(-0.2, 0.2), top + k * 0.28, 2.2 + rr.randf_range(-0.2, 0.2)), rr.randf() * TAU, 0.35 - k * 0.06)
+	var mp: MeshInstance3D = w.cyl(Vector3.ZERO, 0.08, 2.6, w._m.darkwood, false, -1.0, 6)
+	_own(n, mp)
+	mp.position = Vector3(-2.6, top + 1.3, -2.6)
+	var mirror: MeshInstance3D = w.cyl(Vector3.ZERO, 0.55, 0.06, sunglass(), false, -1.0, 16)
+	_own(n, mirror)
+	mirror.position = Vector3(-2.6, top + 2.55, -2.6)
+	mirror.rotation = Vector3(PI * 0.5 - 0.3, rr.randf() * TAU, 0)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.7, 0.35)
+	l.light_energy = 0.8
+	l.omni_range = 4.0
+	n.add_child(l)
+	l.position = Vector3(-2.6, top + 2.6, -2.6)
+	scatter(w, n, "dunes", rr, 2, 7.5, 11.0)
+
+
+## Sun-dial stones: a tall stone leaning north, its shadow walking round a ring of twelve hour stones.
+static func sundial(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var base := ground(w, n, Vector3.ZERO)
+	kp(n, "grave", "pillar-obelisk", base + Vector3(0, -0.3, 0), 0.0, 5.0, true, Vector3(-0.22, 0, 0))
+	for k in 12:
+		var a := TAU * k / 12.0
+		var off := Vector3(cos(a), 0, sin(a)) * 6.0
+		if k % 3 == 0:
+			kp(n, "grave", "pillar-obelisk", ground(w, n, off) + Vector3(0, -0.15, 0), a, 1.7, true)
+		elif k != 7:   # the dusk stone is broken
+			kp(n, "scan", "namaqualand_boulder_05", ground(w, n, off), rr.randf() * TAU, rr.randf_range(0.45, 0.6), false)
+		else:
+			kp(n, "grave", "gravestone-debris", ground(w, n, off), rr.randf() * TAU, 2.0)
+	# The noon line cut into the ground: dark stones laid from its foot to the noon stone
+	for k in 5:
+		var off := Vector3(0, 0, -1.2 - k * 1.0)
+		_slab(w, n, ground(w, n, off) + Vector3(0, 0.02, 0), Vector3(0.35, 0.1, 0.9), sandstone_dark(w), false)
+	# A path of flat stones round the ring
+	for k in 24:
+		var a := TAU * (k + 0.5) / 24.0
+		var off := Vector3(cos(a), 0, sin(a)) * 4.6
+		_slab(w, n, ground(w, n, off) + Vector3(0, 0.03, 0), Vector3(0.9, 0.1, 0.7), sandstone(w), false, Vector3(0, -a, 0))
+	kp(n, "grave", "candle-multiple", base + Vector3(0.9, 0, 1.2), 0.0, 1.8)
+	scatter(w, n, "dunes", rr, 3, 8.5, 12.0)
+
+
+## A bone arch: the ribs of something huge, four pairs standing in the sand over the old road, charms hung
+## from them, and its skull half buried at the front.
+static func bone_arch(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var bone: Material = w._m.bone
+	for i in 4:
+		var z := -6.0 + i * 4.0
+		var h := rr.randf_range(6.0, 7.4) * (1.0 - absf(i - 1.5) * 0.08)
+		for side in [-1.0, 1.0]:
+			var foot := ground(w, n, Vector3(side * 4.6, 0, z))
+			var prev := foot + Vector3(0, -0.4, 0)
+			for s in 6:
+				var ph := 1.38 * (s + 1) / 6.0
+				var p := Vector3(side * 4.6 * cos(ph), foot.y + h * sin(ph), z)
+				var d := p - prev
+				var thick := 0.36 - s * 0.04
+				var seg: MeshInstance3D = w.cyl(Vector3.ZERO, thick, d.length() + 0.12, bone, s == 0, thick - 0.04, 8)
+				_own(n, seg)
+				seg.position = (p + prev) * 0.5
+				seg.basis = Basis(Quaternion(Vector3.UP, d.normalized()))
+				prev = p
+				if s == 2 and rr.randf() < 0.7:
+					_slab(w, n, p + Vector3(-side * 0.25, -0.5, 0), Vector3(0.1, 0.6, 0.05), w._m.cloth, false)
+	# The spine along the ground behind, and the skull at the front, half under the sand
+	for k in 6:
+		var at := ground(w, n, Vector3(0, 0, -8.0 - k * 1.1))
+		_slab(w, n, at + Vector3(0, 0.15, 0), Vector3(0.9 - k * 0.08, 0.5, 0.7), bone, k == 0, Vector3(0, rr.randf_range(-0.2, 0.2), 0))
+	var skull := ground(w, n, Vector3(0.5, 0, 9.0))
+	var sk: MeshInstance3D = w.sphere(Vector3.ZERO, 2.0, bone, true, 0.6)
+	_own(n, sk)
+	sk.position = skull + Vector3(0, 0.3, 0)
+	sk.scale = Vector3(1.0, 1.0, 1.5)
+	for side in [-1.0, 1.0]:
+		var eye: MeshInstance3D = w.sphere(Vector3.ZERO, 0.4, w._m.cold, false)
+		_own(n, eye)
+		eye.position = skull + Vector3(side * 0.9, 0.75, -1.8)
+	_drift(w, n, skull + Vector3(1.4, 0, 0.6), 2.2, 0.4)
+	for k in 4:
+		var a := rr.randf() * TAU
+		_drift(w, n, ground(w, n, Vector3(cos(a) * 5.5, 0, sin(a) * 7.0)), rr.randf_range(1.2, 2.0), a)
+	kp(n, "grave", "lantern-candle", ground(w, n, Vector3(-3.6, 0, 1.0)), 0.0, 2.0)
+
+
+## A dry well: a ring of stones about a black hole, a crank and rope over it, a trough cracked in three, and
+## the bones of what drank there.
+static func dry_well(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var base := ground(w, n, Vector3.ZERO)
+	for k in 12:
+		var a := TAU * k / 12.0
+		var off := Vector3(cos(a), 0, sin(a)) * 1.45
+		_slab(w, n, ground(w, n, off) + Vector3(0, 0.3, 0), Vector3(0.75, 1.2, 0.4), sandstone(w), true, Vector3(0, -a + PI * 0.5, 0))
+	var hole: MeshInstance3D = w.cyl(Vector3.ZERO, 1.2, 0.1, w._m.cold, false, -1.0, 16)
+	_own(n, hole)
+	hole.position = base + Vector3(0, 0.62, 0)
+	for side in [-1.0, 1.0]:
+		var post: MeshInstance3D = w.cyl(Vector3.ZERO, 0.1, 2.8, w._m.darkwood, true, -1.0, 6)
+		_own(n, post)
+		post.position = ground(w, n, Vector3(side * 1.95, 0, 0)) + Vector3(0, 1.3, 0)
+	var axle: MeshInstance3D = w.cyl(Vector3.ZERO, 0.12, 4.4, w._m.wood, false, -1.0, 8)
+	_own(n, axle)
+	axle.position = base + Vector3(0, 2.55, 0)
+	axle.rotation.z = PI * 0.5
+	_slab(w, n, base + Vector3(2.25, 2.3, 0.0), Vector3(0.08, 0.5, 0.08), w._m.darkwood, false)
+	_slab(w, n, base + Vector3(0.2, 1.9, 0), Vector3(0.04, 1.3, 0.04), w._m.cloth, false)
+	kp(n, "scan", "wooden_bucket_01", ground(w, n, Vector3(0.6, 0, 2.2)), rr.randf() * TAU, 1.3, false, Vector3(0, 0, 1.4))
+	# The trough, cracked in three
+	for k in 3:
+		var at := ground(w, n, Vector3(3.6, 0, -1.6 + k * 1.05))
+		_slab(w, n, at + Vector3(0, 0.22, 0), Vector3(0.8, 0.5, 0.98), sandstone_dark(w), k == 1, Vector3(rr.randf_range(-0.08, 0.08), rr.randf_range(-0.12, 0.12), rr.randf_range(-0.1, 0.1)))
+	_bones_at(w, n, ground(w, n, Vector3(-3.0, 0, 2.6)), rr)
+	_bones_at(w, n, ground(w, n, Vector3(4.6, 0, 2.4)), rr)
+	kp(n, "scan", "dead_quiver_trunk", ground(w, n, Vector3(-4.0, 0, -2.6)), rr.randf() * TAU, 2.2, true)
+	for k in 3:
+		var a := rr.randf() * TAU
+		_drift(w, n, ground(w, n, Vector3(cos(a), 0, sin(a)) * rr.randf_range(3.0, 5.0)), rr.randf_range(1.0, 1.6), a)
+	scatter(w, n, "dunes", rr, 3, 6.5, 10.0)
