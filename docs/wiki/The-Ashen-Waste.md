@@ -52,7 +52,7 @@ Every five to nine minutes something happens somewhere near you, marked on the c
 - **A supply cache.** Get to it before others do.
 - **A box cat swarm.** A screaming pack gathers in the ruins.
 
-Events come on the isles and the Far Shores too, and the far lands have their own: on the Frostmark, **the vents wake**; on the Pale Steppe, **the ghost herd** crosses the grass, with stalkers running beside it; on Quietglass, **the lights go out**; on the Thousand Domes, **the domes open**.
+Events come on the isles and the Far Shores too, and the far lands have their own: on the Frostmark, **the vents wake**; on the Sunward Reach, **the dust wall** rolls over a caravan and foes come out of the dust; on the Pale Steppe, **the ghost herd** crosses the grass, with stalkers running beside it; on Quietglass, **the lights go out**; on the Thousand Domes, **the domes open**.
 
 Each one pays everyone near when it is done. Leave one alone and it may dig in as a **raid camp**: more foes, a strong one at its heart, and a bigger reward. A raid camp stays for twenty minutes or until you break it.
 

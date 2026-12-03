@@ -16,10 +16,11 @@ const KINDS := {
 	"lightsout": {"name": "The lights go out", "say": "Every sign in the city goes dark at once, and something walks in the dark", "color": Color(0.7, 0.85, 1.0, 0.22)},
 	"hatches": {"name": "The domes open", "say": "Hatches bang open across the dunes: the tunnels are emptying", "color": Color(0.8, 0.7, 0.5, 0.22)},
 	"herd": {"name": "The ghost herd", "say": "Hooves on the wind: a ghost herd is crossing the grass, and things run with it", "color": Color(0.88, 0.9, 0.95, 0.24)},
+	"dustwall": {"name": "The dust wall", "say": "The sky goes red: a dust wall is crossing the Reach, and a caravan caught in it is calling for help", "color": Color(0.85, 0.35, 0.2, 0.26)},
 	"convoy": {"name": "A trade caravan", "say": "A trade caravan between two safe towns has been set upon", "color": Color(0.5, 0.9, 0.6, 0.22)},
 }
 ## Each far land's own event, only where it starts on that land.
-const OWN := {"frost": "geysers", "steppe": "herd", "quiet": "lightsout", "domes": "hatches"}
+const OWN := {"frost": "geysers", "sun": "dustwall", "steppe": "herd", "quiet": "lightsout", "domes": "hatches"}
 const CAMP_LAST := 1200.0   ## a raid camp stays until it is broken, or for twenty minutes
 ## What each gives every pilgrim near when it is done: [item, low, high].
 const GIVES := {
@@ -32,6 +33,7 @@ const GIVES := {
 	"lightsout": [["lens_glass", 2, 4], ["salt_crystal", 1, 3], ["clockwork", 1, 1]],
 	"hatches": [["dome_steel", 2, 4], ["rounds", 12, 24], ["fittings_fine", 1, 2]],
 	"herd": [["steppe_horn", 2, 4], ["hide", 2, 4], ["fittings_fine", 1, 2]],
+	"dustwall": [["sunglass", 2, 4], ["salt", 30, 60], ["fittings_fine", 1, 2]],
 	"camp": [["salt", 60, 110], ["rounds", 20, 40], ["fittings_fine", 2, 3], ["tempered", 1, 2], ["bandage", 2, 4]],
 }
 
@@ -62,13 +64,13 @@ func host_tick(delta: float) -> void:
 		e.left -= delta
 		if e.left <= 0.0:
 			w.shared("_w_event_end", [id, false, -1])
-			if e.kind in ["caravan", "swarm", "convoy"] and _alive(e) > 0:
+			if e.kind in ["caravan", "swarm", "convoy", "dustwall"] and _alive(e) > 0:
 				var tn: String = w.town_near(e.pos, w.SAFETY_REACH + 200.0)
 				if tn != "":
 					w.shared("_w_safety", [tn, -w.SAFETY_FLED, ""])
 				_dig_in(e.pos)
 			continue
-		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers", "lightsout", "hatches", "herd"] and e.has("foes") and e.foes.size() > 0:
+		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers", "lightsout", "hatches", "herd", "dustwall"] and e.has("foes") and e.foes.size() > 0:
 			if _alive(e) == 0:
 				w.shared("_w_event_end", [id, true, -1])
 
@@ -183,6 +185,13 @@ func _start_one(near = null) -> void:
 						e.foes.append(f)
 				for k in WCrowd.scale(w, randi_range(2, 4)):
 					var f = w._spawn_one("grass_stalker" if k % 3 != 2 else "howler", p, 4.0, 14.0, true)
+					if f:
+						e.foes.append(f)
+			"dustwall":
+				# They come out of the dust, from all round the caravan
+				var dust := ["canyon_strider", "dust_choir", "gaunt", "canyon_strider", "saltrifle"]
+				for k in WCrowd.scale(w, randi_range(4, 6)):
+					var f = w._spawn_one(dust[k % dust.size()], p, 12.0, 22.0, true)
 					if f:
 						e.foes.append(f)
 			"star", "cache":
@@ -300,6 +309,20 @@ func start(id: int, kind: String, p: Vector3) -> void:
 				_part(n, w.box(Vector3.ZERO, Vector3(4.6, 0.06, rr.randf_range(2.0, 3.4)), w._m.soil, false), along + Vector3(0, 0.03, 0), Vector3(0, -dir + rr.randf_range(-0.2, 0.2), 0))
 			var at := Vector3(1.5, w.terrain.height_at(p.x + 1.5, p.z + 1.0) - p.y + 0.06, 1.0)
 			n.add_child(WDress.horse_skull(w, at, rr.randf() * TAU))
+		"dustwall":
+			# A caravan's wagon on its side, its lamp still lit, and a red wall of dust rolling over it
+			_part(n, w.box(Vector3.ZERO, Vector3(2.0, 1.2, 3.6), w._m.darkwood, true), Vector3(0, 0.9, 0), Vector3(0, 0.3, 1.2))
+			for s2 in [-1, 1]:
+				_part(n, w.cyl(Vector3.ZERO, 0.55, 0.15, w._m.wood, false, -1.0, 10), Vector3(1.6, 0.55 + s2 * 0.2, 1.3 * s2), Vector3(0, 0.3, 0))
+			_part(n, w.box(Vector3.ZERO, Vector3(0.8, 0.6, 0.8), w._m.cloth, true), Vector3(-2.4, 0.3, -1.1), Vector3(0, 0.4, 0))
+			_part(n, w.box(Vector3.ZERO, Vector3(0.9, 0.7, 0.9), w._m.wood, true), Vector3(2.8, 0.35, -1.6), Vector3(0, 0.9, 0))
+			var lamp := OmniLight3D.new()
+			lamp.light_color = Color(1.0, 0.6, 0.3)
+			lamp.light_energy = 1.6
+			lamp.omni_range = 12.0
+			lamp.position = Vector3(-1.2, 1.6, 1.0)
+			n.add_child(lamp)
+			n.add_child(_dust_wall())
 		"swarm":
 			for k2 in 5:
 				var a := TAU * k2 / 5.0
@@ -320,6 +343,47 @@ func start(id: int, kind: String, p: Vector3) -> void:
 	if not Net.dedicated:
 		w.hud.notify("%s, %d m %s." % [k.say, int(Vector2(p.x - me.x, p.z - me.z).length()), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(p.x, p.z))])
 		w.sfx("bell", -10, null, 1.3)
+
+
+## The dust wall: a broad red cloud rolling across, thick about the caravan and thinning off to the sides.
+func _dust_wall() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 90
+	p.lifetime = 9.0
+	p.preprocess = 9.0
+	var q := QuadMesh.new()
+	q.size = Vector2(9, 9)
+	p.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = LesserSpeeb.smoke_tex()
+	LesserSpeeb.soften(m)
+	p.material_override = m
+	p.position = Vector3(-26, 4, 0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(4, 4, 28)
+	p.direction = Vector3(1, 0.05, 0)
+	p.spread = 8.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 5.0
+	p.initial_velocity_max = 7.0
+	var g := Gradient.new()
+	g.set_color(0, Color(0.75, 0.32, 0.18, 0.0))
+	g.set_color(1, Color(0.7, 0.3, 0.18, 0.0))
+	g.add_point(0.2, Color(0.8, 0.36, 0.2, 0.55))
+	g.add_point(0.8, Color(0.75, 0.34, 0.2, 0.45))
+	p.color_ramp = g
+	var c := Curve.new()
+	c.add_point(Vector2(0, 0.6))
+	c.add_point(Vector2(1, 1.6))
+	p.scale_amount_curve = c
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_range_end = 600.0
+	p.name = "DustWall"
+	return p
 
 
 func _part(n: Node3D, mi: Node3D, at: Vector3, rot: Vector3) -> void:

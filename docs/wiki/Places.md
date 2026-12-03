@@ -18,6 +18,7 @@ Walled places where people live, trade and give work. Inside their walls, no for
 - **Lens Camp** (Quietglass): Tents under the dead glass towers. Wenna the lens-seeker trades there, and Teodor cuts lens glass.
 - **Hatch Post** (the Thousand Domes): Salvagers in a ring of cleared domes. Brann sells what they cut out of the domes, and Mira works the dome steel.
 - **The Hanging Town** (the Sunward Reach): Rooms cut into red rock, and a mirror-fire on the rim that signals to the caravans by day.
+- **Shadewell** (the Sunward Reach): A cistern camp in the shade of a mesa, with the last full cistern in the Reach. Marah trades its water; Ennis keeps it and sells what it has.
 - **Stillwater** (the Pale Steppe): A town of riverfolk and cat-riders on the slow water. Lamps on every post.
 - **Hornring** (the Pale Steppe): A herders' ring of felt tents out on the grass, inside a fence of stakes. Yeva the herd-mother trades in horn; Doran keeps the bell posts and mends the hurt.
 
@@ -38,6 +39,22 @@ Past the sea, the ruins are each land's own. Some are **delves**: a door, a pass
 - **Sunk longhouse**: a long hall with its turf roof fallen in.
 - **Raven tree**: a dead tree black with ravens, gifts on every branch.
 - **Steam vents**: cracks in black stone, steam and ice.
+
+### The Sunward Reach
+
+- **Dry cistern** (delve): a stone tank long empty, with steps up its side and down inside. The Dust Choir and Glass Husks rise on its floor and in the sealed store at the back.
+- **Lookout rock**: steps cut up a block of red rock, a cache on top and a long view.
+- **Sun-dial stones**: a leaning stone in a ring of hour stones.
+- **Bone arch**: the ribs of something huge, standing over the old road like a gate.
+- **Dry well**: a crank and a rope over nothing.
+
+### The Pale Steppe
+
+- **Kurgan** (delve): a round grass mound over a timber room, horse skulls on stakes about it. The Mound King's Guard stand inside, two by two.
+- **Singing stones**: a ring of grey stones that hum at night. Stand inside one after dark to get your breath back fast.
+- **Lone tree**: one tree on the grass, hung with offerings.
+- **Ford**: stepping stones across a slow river, a skull on a post on the bank.
+- **Bell post**: bells on a crossbar that ring in the wind, so the lost can find their way.
 
 ### Quietglass
 
