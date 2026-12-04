@@ -2,6 +2,14 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.31.0 (the far lands filled)
+
+- **Far lands filled** on the existing ground: each has its own places, delves and a second town or camp (Rimefold, Shadewell, Hornring, Lens Camp, Hatch Post).
+- **Own events:** geysers, dust wall, the herd, lights out, the hatches.
+- **Children of the towns:** safe, fed towns grow; you name the newborn.
+- **Base children:** settlers at a snug, stocked base can have up to two.
+- **Kits:** your fed cat has a kit you raise into a mount; friends see it. Goat kids in the herds.
+
 ## 0.30.0 (smoke and signs)
 
 - **Wind:** smoke leans with the real wind; fair days vary.

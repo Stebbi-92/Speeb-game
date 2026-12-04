@@ -1,3 +1,18 @@
+Brelm alpha 0.31.0: the far lands filled
+
+- The far lands past the Grey Sea are filled, on the same ground (the map did not grow). Each has places of its own in place of the old generic ruins:
+  - Frostmark: hot springs, longhouses, raven trees and steam vents. Barrows to go down into, and a second town, Rimefold.
+  - Sunward Reach: dry cisterns, lookout rocks, sun-dials, bone arches and dry wells. A second town, Shadewell.
+  - Pale Steppe: kurgans, singing stones, lone trees, fords and bell posts. A second town, Hornring.
+  - Quietglass: lit signs, lens works, the sleepers and a sunk archive you can enter. A camp, Lens Camp.
+  - Thousand Domes: open domes, shore trenches and a bunker to clear. A camp, Hatch Post.
+- Each far land has its own event: geysers, a dust wall, a running herd, the lights going out, and the hatches opening.
+- Children: towns whose roads are Safe, that are fed and keep their hearth lit slowly gain children. When one is born while you are there, you are asked to name it, and the town remembers who did. It is carried for three days, then runs about and grows.
+- Your own base can have children too: two or more settlers, a snug lit fire, and food in its chests. Up to two.
+- Kits: keep your cat fed at home for three dawns and it has a kit. It follows you, grows, and in four days you can ride it. Friends see it at your heel.
+- Goat herds sometimes have a kid at a mother's side, most in the Thaw.
+- An in-game update from 0.30.
+
 Brelm alpha 0.30.0: smoke and signs
 
 - Smoking is still a side path: nothing in the waste needs it.
