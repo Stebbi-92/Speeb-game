@@ -4112,6 +4112,60 @@ func smoke_log(what: String, id := "") -> void:
 
 
 ## The journal's line on smoking, or "" for one who never has.
+# ------------------------------------------------------------------ surveys
+
+## A far land's own places add up: find every one of a kind there and it is surveyed (coin, experience, a
+## line in the journal); find all of a land's places and the whole land is (more, and a storied fitting).
+## Kept by each pilgrim, as the places they have found are.
+const SURVEY_PLURAL := {"barrow": "barrows", "hotspring": "hot springs", "longhouse": "sunk longhouses", "raventree": "raven trees",
+	"vent": "steam vents", "archive": "sunk archives", "sign": "lit signs", "lenswork": "lens works", "sleepers": "sleepers' towers",
+	"bunker": "bunkers", "opendome": "open domes", "trench": "battery trenches", "cistern": "dry cisterns", "lookout": "lookout rocks",
+	"sundial": "sun-dial stones", "bonearch": "bone arches", "drywell": "dry wells", "kurgan": "kurgans", "singring": "singing stones",
+	"lonetree": "lone trees", "ford": "fords", "bellpost": "bell posts"}
+const SURVEY_COIN := 4      ## coin for each place of the kind, when a kind is surveyed
+const SURVEY_LAND_COIN := 60
+var surveys := {}           ## "land:kind" (and "land", for the whole land) -> the day it was surveyed
+
+
+func _survey_check(r: Dictionary) -> void:
+	var land := str(r.get("far", ""))
+	if not FAR_KINDS.has(land) or surveys.has("%s:%s" % [land, r.kind]):
+		return
+	var same: Array = ruins.filter(func(x): return str(x.get("far", "")) == land and x.kind == r.kind)
+	if not same.all(func(x): return known_ruins.has(x.id)):
+		return
+	var lname: String = WIsles.THEMES[land].name
+	surveys["%s:%s" % [land, r.kind]] = day
+	award("survey")
+	give([["coin", SURVEY_COIN * same.size()]])
+	hud.title_card("Surveyed", "Every %s of %s (%d)" % [SURVEY_PLURAL.get(r.kind, r.kind), lname.replace("The ", "the "), same.size()])
+	sfx("jingle_find", -6)
+	var mine: Array = ruins.filter(func(x): return str(x.get("far", "")) == land)
+	if not surveys.has(land) and mine.all(func(x): return known_ruins.has(x.id)):
+		surveys[land] = day
+		award("survey", 4.0)
+		give([["coin", SURVEY_LAND_COIN], ["fittings_storied", 1]])
+		hud.title_card("%s, surveyed" % lname, "Every place of the land found")
+		hud.notify("You have found every place in %s. Its traders will speak of the one who mapped it." % lname)
+	char_save_soon()
+
+
+## For the journal: how far each far land you have set foot in has been surveyed, or "".
+func survey_journal() -> String:
+	var bits: Array = []
+	for land in FAR_KINDS:
+		var mine: Array = ruins.filter(func(x): return str(x.get("far", "")) == land)
+		if mine.is_empty() or not mine.any(func(x): return known_ruins.has(x.id)):
+			continue
+		var kinds := {}
+		for x in mine:
+			kinds[x.kind] = true
+		var done: int = kinds.keys().filter(func(k): return surveys.has("%s:%s" % [land, k])).size()
+		var found: int = mine.filter(func(x): return known_ruins.has(x.id)).size()
+		bits.append("%s %d/%d places, %d/%d kinds%s" % [WIsles.THEMES[land].name.replace("The ", ""), found, mine.size(), done, kinds.size(), " (surveyed)" if surveys.has(land) else ""])
+	return "" if bits.is_empty() else "Surveys:  " + "    ".join(bits)
+
+
 func smoke_journal() -> String:
 	var sm: Dictionary = smoke_stats
 	var lighters: Array = LIGHTERS.filter(func(l): return inv.count(l) > 0).map(func(l): return Items.iname(l))
@@ -4245,6 +4299,44 @@ func far_find(p: Vector3) -> String:
 
 
 ## The same, for a far ruin's or an isle's crate by its id.
+## The named find in a delve's chest (crate id), "" for any other: the nth delve of a land has the nth.
+func delve_find(id: String) -> String:
+	if not id.ends_with("_0"):
+		return ""
+	var rid := id.trim_suffix("_0")
+	for r in ruins:
+		if r.id != rid:
+			continue
+		var land := str(r.get("far", ""))
+		if not FAR_DELVES.has(land) or r.kind != FAR_DELVES[land][0]:
+			return ""
+		var n := 0
+		for x in ruins:
+			if x.id == rid:
+				break
+			if str(x.get("far", "")) == land and x.kind == r.kind:
+				n += 1
+		var it := "find_%s_%d" % [r.kind, n]
+		return it if Items.DB.has(it) else ""
+	return ""
+
+
+## Told to the one who opened a delve's chest: what it kept.
+func _w_delve_find(item: String) -> void:
+	if not Items.DB.has(item):
+		return
+	hud.title_card("A delve's find", Items.iname(item))
+	sfx("jingle_find", -6)
+	award("ruin", 2.0)
+
+
+## For the journal: the delves' named finds, found of all.
+func finds_journal() -> String:
+	var all: Array = Items.DB.keys().filter(func(k): return str(k).begins_with("find_"))
+	var got: int = flags.keys().filter(func(k): return str(k).begins_with("delvefind_")).size()
+	return "Delve finds:  %d of %d" % [got, all.size()] if got > 0 else ""
+
+
 static func far_find_id(id: String) -> String:
 	for k in FAR_FINDS:
 		if id.begins_with("fs_%s_" % k) or id.begins_with("isle_%s" % k):
@@ -5905,6 +5997,15 @@ func _rq_open(by: int, id: String) -> void:
 			if kb.count(key_find) <= 0:
 				kb.add(key_find, 1)
 				containers[id] = kb.to_data()
+		# A delve's chest keeps one named find, the first time it is opened
+		var dfind := delve_find(id)
+		if dfind != "" and containers.has(id) and not flags.has("delvefind_" + id):
+			var fb := Inventory.new(14)
+			fb.from_data(containers[id])
+			fb.add(dfind, 1)
+			containers[id] = fb.to_data()
+			shared("_w_flag", ["delvefind_" + id])
+			Net.call_peer(by, "_w_delve_find", [dfind])
 		var cache := quests.cache_items(id)
 		if not cache.is_empty():
 			var bag := Inventory.new(14)
@@ -9328,6 +9429,7 @@ func _visit_check() -> void:
 			else:
 				hud.notify("%s\n%s" % [r.name, tale])
 			award("ruin")
+			_survey_check(r)
 	quests.on_event("move", {"pos": player.global_position})
 
 
@@ -9548,7 +9650,7 @@ func char_data() -> Dictionary:
 	return {
 		"v": 2, "inv": inv.to_data(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
-		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "slain": slain_kinds, "completed": rewards_had,
+		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had,
 		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved,
 		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(),
 	}
@@ -9582,6 +9684,7 @@ func apply_char(d: Dictionary) -> void:
 		for k in d.kindled:
 			kindled.append(int(k))
 	traces_seen = d.get("traces", {}) if d.get("traces") is Dictionary else {}
+	surveys = d.get("surveys", {}) if d.get("surveys") is Dictionary else {}
 	slain_kinds = d.get("slain", {}) if d.get("slain") is Dictionary else {}
 	rewards_had = d.get("completed", {}) if d.get("completed") is Dictionary else {}
 	rest = clampf(float(d.get("rest", 100.0)), 0.0, 100.0)
@@ -16609,6 +16712,52 @@ func debug_fouled() -> void:
 	inv.add("heart_frost", 1)
 	var heart_ok: bool = _key_fits(6, [["heart_frost", 1]]) == false and _has_key([["heart", 1]])
 	print("FOULED want6=%s barred=%s took=%s back=%s lit6=%s want7=%s clean=%s ninth=%s heart=%s bowls=%d" % [want6, barred, took, back, lit6, want7, stays_clean, ninth, heart_ok, shrine_bowls.size()])
+	get_tree().quit()
+
+
+## Testing aid: a far land's places add up: every one of a kind found is surveyed (coin, a title, the journal);
+## every place of the land, the whole land; a delve's chest keeps one named find, once; kept in the save.
+func debug_surveys() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	known_ruins = {}
+	surveys = {}
+	var land := "frost"
+	var springs: Array = ruins.filter(func(x): return str(x.get("far", "")) == land and x.kind == "hotspring")
+	for x in springs.slice(0, springs.size() - 1):
+		known_ruins[x.id] = true
+		_survey_check(x)
+	var not_yet: bool = not surveys.has("frost:hotspring")
+	var coin0 := inv.count("coin")
+	var last: Dictionary = springs[springs.size() - 1]
+	known_ruins[last.id] = true
+	_survey_check(last)
+	var kind_done: bool = surveys.has("frost:hotspring") and inv.count("coin") == coin0 + SURVEY_COIN * springs.size()
+	var line: String = survey_journal()
+	var journal: bool = "Frostmark" in line and "1/" in line
+	for x in ruins:
+		if str(x.get("far", "")) == land:
+			known_ruins[x.id] = true
+	for x in ruins:
+		if str(x.get("far", "")) == land:
+			_survey_check(x)
+	var whole: bool = surveys.has("frost") and inv.count("fittings_storied") >= 1
+	# A barrow's chest: its named find, once
+	var bar: Array = ruins.filter(func(x): return str(x.get("far", "")) == land and x.kind == "barrow")
+	var cid: String = str(bar[0].id) + "_0"
+	var fid: String = delve_find(cid)
+	_rq_open(Net.me(), cid)
+	var bag := Inventory.new(14)
+	bag.from_data(containers.get(cid, []))
+	var found: bool = fid == "find_barrow_0" and bag.count(fid) == 1 and flags.has("delvefind_" + cid)
+	crates[cid].day = day - 10
+	_rq_open(Net.me(), cid)
+	bag.from_data(containers.get(cid, []))
+	var once: bool = bag.count(fid) == 1
+	var second: bool = delve_find(str(bar[1].id) + "_0") == "find_barrow_1" and delve_find(str(ruins[0].id) + "_0") == ""
+	var fj: bool = finds_journal() != ""
+	var kept: bool = (char_data().surveys as Dictionary).has("frost")
+	print("SURVEYS not_yet=%s kind=%s journal=%s whole=%s found=%s once=%s second=%s finds_journal=%s kept=%s" % [not_yet, kind_done, journal, whole, found, once, second, fj, kept])
 	get_tree().quit()
 
 

@@ -59,6 +59,7 @@ NIGHT_HOLD = 12.0    # a night dug in: a camp made, the dark held, a little maki
 UPKEEP = 18.0        # each evening: waking at the base, sorting loot, making and mending (bible: gather, plan, payoff)
 ISLE_VISIT = 30.0    # one of the Grey Sea's four isles: landing, its traces, its lost book
 FAR_PLACE = 0.5      # of a far land's own places a normal fellowship takes in while there for a key
+HOME_LANDS = ("ash", "salt", "dunes", "forest", "basalt", "marsh")
 FAR_DELVES = {"frost": "barrow", "quiet": "archive", "domes": "bunker", "steppe": "kurgan", "sun": "cistern"}      # an evening: two and a half hours
 
 # The bible's 100-hour arc: [hours by which, what]
@@ -125,6 +126,10 @@ class Bot:
         self.days_seen = 0
         self.sessions_seen = 0
         self.travel_min = 0.0
+        self.ruin_by = {r["id"]: r for r in self.d["ruins"]}
+        self.found = set()
+        self.trophies = []       # home great ones' trophies in the pack (lands)
+        self.tokens = set()      # lands whose trophy a warded bowl has had
         self.dry = 0.0           # minutes on the way since anything new was seen or begun
         self.driest = [0.0, 0.0, ""]
         self.dry_runs = []
@@ -250,11 +255,25 @@ class Bot:
         elif kind == "lair":
             self.fight_great(pid, name)
         else:
-            self.spend(SIDE[kind][1], side=True)
-            if kind == "delve":
-                self.note("delve", "Cleared the delve at %s" % name, milestone=True)
-            elif kind == "ruin":
-                self.note("ruin", "A ruin's story: %s" % name, goal=False)
+            self.take_in(kind, pid, name)
+
+    def take_in(self, kind, pid, name):
+        """A delve or a ruin, there: its time, and what it adds up to (a delve's find; a far land's survey)."""
+        self.spend(SIDE[kind][1], side=True)
+        if kind == "delve":
+            self.note("delve", "Cleared the delve at %s, and its find" % name, milestone=True)
+        else:
+            self.note("ruin", "A ruin's story: %s" % name, goal=False)
+        r = self.ruin_by.get(pid)
+        if not r or not r["far"]:
+            return
+        self.found.add(pid)
+        land, kind2 = r["far"], r["kind"]
+        same = [x for x in self.d["ruins"] if x["far"] == land and x["kind"] == kind2]
+        if all(x["id"] in self.found for x in same):
+            self.note("survey", "Surveyed every %s of %s" % (kind2, land), milestone=True)
+            if all(x["id"] in self.found for x in self.d["ruins"] if x["far"] == land):
+                self.note("survey", "Surveyed all of %s" % land, milestone=True)
 
     def visit_town(self, k, name):
         if k in self.towns_visited:
@@ -275,6 +294,9 @@ class Bot:
         self.great.add(pid)
         self.done.add(pid)
         self.note("great", "Brought down %s" % name, milestone=True)
+        land = self.d_lair(pid).get("land", "")
+        if land in HOME_LANDS:
+            self.trophies.append(land)
 
     def d_lair(self, pid):
         for l in self.d["lairs"]:
@@ -320,12 +342,28 @@ class Bot:
         return best
 
     def key_for(self, nth):
-        """The key the nth fire wants (from the game's fire_for: 6 deep oil, 7 the fleet log, 8 a heart)."""
-        return {6: "deep_oil", 7: "fleet_log", 8: "heart", 9: "coals"}.get(nth, "")
+        """The key the nth fire wants: 3 and 5 a home great one's trophy (warded), 6 deep oil, 7 the fleet log,
+        8 a heart, 9 the coals."""
+        return {3: "token", 5: "token", 6: "deep_oil", 7: "fleet_log", 8: "heart", 9: "coals"}.get(nth, "")
 
     def fetch_key(self, key):
         d = self.d
-        if key == "deep_oil":
+        if key == "token":
+            have = [t for t in self.trophies if t not in self.tokens]
+            if not have:
+                home = [l for l in d["lairs"] if l["land"] in HOME_LANDS and l["land"] not in self.tokens]
+                l = min(home, key=lambda l: dist(self.pos, l["pos"]))
+                self.go(l["pos"], l["name"])
+                if l["id"] in self.great:
+                    self.spend(GREAT_FIGHT, side=True)   # (beaten before, its trophy spent: again, once it returns)
+                    self.trophies.append(l["land"])
+                else:
+                    self.fight_great(l["id"], l["name"])
+                have = [l["land"]]
+            self.tokens.add(have[0])
+            self.trophies.remove(have[0])
+            self.note("key", "A great one's trophy for the warded bowl", goal=True)
+        elif key == "deep_oil":
             self.go(d["kraken"], "the Kraken-Bell")
             self.spend(KRAKEN_FIGHT)
             self.note("great", "Brought down the Bell-Wound", milestone=True)
@@ -399,9 +437,7 @@ class Bot:
             elif kind == "lair":
                 self.fight_great(pid, name)
             else:
-                self.spend(SIDE[kind][1], side=True)
-                if kind == "delve":
-                    self.note("delve", "Cleared the delve at %s" % name, milestone=True)
+                self.take_in(kind, pid, name)
 
     def person(self, who):
         p = self.d["people"].get(who)
@@ -445,9 +481,7 @@ class Bot:
             elif kind == "lair":
                 self.fight_great(pid, name)
             else:
-                self.spend(SIDE[kind][1], side=True)
-                if kind == "delve":
-                    self.note("delve", "Cleared the delve at %s" % name, milestone=True)
+                self.take_in(kind, pid, name)
 
 
 # ------------------------------------------------------------------ the measures

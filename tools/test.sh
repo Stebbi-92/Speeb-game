@@ -107,6 +107,7 @@ check farsea    debug_farsea   "FARSEA far=5 clear=true dry=5 lands=salt,dunes,f
 check turn      debug_turn     "TURN before=false after=true col=true host=tide" "TURN lands frost=\\[true, true, true\\] steppe=\\[true, true, true\\]"
 check fouled    debug_fouled   "FOULED want6=true barred=true took=true back=true lit6=true want7=true clean=true ninth=true heart=true bowls=3"
 check warded    debug_warded   "WARDED third=true hint=true barred=true not_kraken=true took=true back=true lit3=true fourth=true fifth=true same_refused=true other=true sixth=true"
+check surveys   debug_surveys  "SURVEYS not_yet=true kind=true journal=true whole=true found=true once=true second=true finds_journal=true kept=true"
 check danger5   debug_danger5  "DANGER5 before=4 after=5 waste_max=[1-4] foe=true boss=true lists=true"
 check farforged debug_farforged "FARFORGED finds=true forged=true costs=true kept=4 capped=4 plate=true arms=true models=3 glyphs=5"
 check greatdrops debug_greatdrops "GREATDROPS fit=1 book=1 trophy=1 books_after_two=1 waste_book=true named=true gated=true toll=true power=true"

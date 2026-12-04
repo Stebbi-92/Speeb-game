@@ -3345,6 +3345,10 @@ func _draw_journal() -> void:
 	var smokes: String = w.smoke_journal()
 	if smokes != "":
 		_body.add_child(_wrap(smokes, 16, DIM, 1100))
+	var surv: String = w.survey_journal()
+	var finds: String = w.finds_journal()
+	if surv != "" or finds != "":
+		_body.add_child(_wrap("    ".join([surv, finds].filter(func(x): return x != "")), 16, DIM, 1100))
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 22)
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
