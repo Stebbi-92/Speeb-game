@@ -182,7 +182,8 @@ func build() -> void:
 var world_seed := 0
 var _pending := {}
 var _damaged := false   ## a save was there but could not be read, and was kept aside
-const GEN := 3          ## how the land is raised: 2 keeps the Ash Plains about where the cast-out wake; 3 gives the waste a ragged, rounded coast
+const GEN := 4          ## how the land is raised: 2 keeps the Ash Plains about where the cast-out wake; 3 gives the waste a ragged, rounded coast;
+						## 4 sets six beacons out round the rim of the wide waste
 var world_gen := GEN
 
 
@@ -194,7 +195,7 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	terrain = WTerrain.new()
 	terrain.setup(sd)
 	terrain.natural_coast = gen >= 3
-	WPlaces.lay_out(sd, func(p: Vector2) -> Vector2: return Vector2(terrain.legacy_raw(p.x, p.y), terrain_probe(p)))
+	WPlaces.lay_out(sd, func(p: Vector2) -> Vector2: return Vector2(terrain.legacy_raw(p.x, p.y), terrain_probe(p)), gen)
 	if gen >= 2:
 		terrain.home = WPlaces.start
 	WPlaces.lay_out_far(sd, func(p: Vector2) -> Vector2: return Vector2(terrain._raw(p.x, p.y), terrain_probe(p)))

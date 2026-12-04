@@ -672,7 +672,7 @@ static func rpos(k: String) -> Vector2:
 
 
 ## Lays out the world. probe(p) gives the raw land's height and steepness there as Vector2(height, slope).
-static func lay_out(seed: int, probe: Callable) -> void:
+static func lay_out(seed: int, probe: Callable, gen := 3) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed * 7919 + 13
 	settle_at.clear()
@@ -710,10 +710,25 @@ static func lay_out(seed: int, probe: Callable) -> void:
 	beacon_at[0] = b0
 	beacon_at[8] = b8
 	all.append_array([b0, b8])
-	for i in range(1, 8):
-		var p := _good(r, probe, func(): return Vector2(r.randf_range(-850, 850), r.randf_range(-850, 850)), all, 300.0)
-		beacon_at[i] = p
-		all.append(p)
+	if gen >= 4:
+		# Worlds begun from 0.32: one more beacon in the old middle, and the other six out across the wide waste,
+		# round the rim of the land, so the road crosses every land before the sea opens
+		var p1 := _good(r, probe, func(): return Vector2(r.randf_range(-700, 700), r.randf_range(-700, 700)), all, 380.0)
+		beacon_at[1] = p1
+		all.append(p1)
+		var turn := r.randf() * TAU
+		for i in range(2, 8):
+			var a := turn + (i - 2) * TAU / 6.0
+			var p := _good(r, probe, func():
+				var aa := a + r.randf_range(-0.3, 0.3)
+				return Vector2(cos(aa), sin(aa)) * r.randf_range(1100.0, 1500.0), all, 650.0, [], 0.0, 1560.0)
+			beacon_at[i] = p
+			all.append(p)
+	else:
+		for i in range(1, 8):
+			var p := _good(r, probe, func(): return Vector2(r.randf_range(-850, 850), r.randf_range(-850, 850)), all, 300.0)
+			beacon_at[i] = p
+			all.append(p)
 	# The ruins that have stories, near the ones who tell them
 	var near := {"tobin_wagon": "cinderwick", "salt_caravans": "cinderwick", "order_tower": "hesk", "piet_camp": "kiln", "sealed_vault": "mourners", "stone_field": "lanternwell"}
 	for k in near:

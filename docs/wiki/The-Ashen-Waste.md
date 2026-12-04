@@ -119,7 +119,7 @@ People live in the settlements. They trade, they talk, and they give work. Work 
 
 ## The beacons
 
-Nine beacons stand dead across the waste. Kindling them is the main story, and each one lit pushes the night back a little. Beacon oil is made at a workbench once you have learned how. While you work through the beacons, the quest line shows the next small step: get lamp oil, pick ash-bloom, make the oil, or carry it to the nearest dark beacon.
+Nine beacons stand dead across the waste. Kindling them is the main story, and each one lit pushes the night back a little. In worlds begun from 0.32, the first two stand in the old middle, six stand out round the rim of the wide waste and the ninth beyond Gallowmere, so the road crosses every land, and the far beacons sit in harder country. Older worlds keep their beacons where they were. Beacon oil is made at a workbench once you have learned how. While you work through the beacons, the quest line shows the next small step: get lamp oil, pick ash-bloom, make the oil, or carry it to the nearest dark beacon.
 
 Each beacon lit gives a gift, lets you choose one boon out of three, and shows where the next dark beacon is. Dead beacons send up red smoke you can see from far off.
 
