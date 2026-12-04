@@ -34,6 +34,10 @@ The waste is made of six lands, each with its own ground, its own weather and it
 
 Past the sea, the ruins are each land's own. Some are **delves**: a door, a passage down and a room at the end, with a sealed chest in the room. Their keepers rise inside, not about the door.
 
+**Surveys.** Find every place of one kind in a far land (every barrow, every kurgan) and you are paid in coin and skill. Find all of a land's places and you get more coin and a storied fitting. The journal shows how far each survey has got.
+
+**Delve finds.** Each delve's sealed chest holds one named find of its own, such as a barrow-wife's brooch, the first time it is opened. The journal lists the finds you hold.
+
 ### The Frostmark
 
 - **Barrow** (delve): a turf mound over a stone passage. The dead rise in the passage and the burial room.

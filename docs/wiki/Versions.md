@@ -2,6 +2,12 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.32.0 (in the works)
+
+- **Warded bowls:** the third and fifth beacons want a home great one's trophy first, a different one each.
+- **Surveys:** find every place of a kind in a far land, then the whole land, for coin and a storied fitting.
+- **Delve finds:** each delve holds one named find.
+
 ## 0.31.0 (the far lands filled)
 
 - **Far lands filled** on the existing ground: each has its own places, delves and a second town or camp (Rimefold, Shadewell, Hornring, Lens Camp, Hatch Post).

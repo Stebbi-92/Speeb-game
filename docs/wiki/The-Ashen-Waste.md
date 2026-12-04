@@ -195,6 +195,10 @@ Each beacon lit opens a new thing to do. These go by the most fires that ever bu
 | 8 | Bulwark: the first blow of each night is taken for you |
 | 9 | The Ferryman's Way |
 
+## Warded bowls
+
+The Order warded the third and fifth bowls with a great one's fire. Each takes beacon oil only once a home great one's trophy goes in first (ash, salt, dunes, forest, basalt or marsh), and a different great one for each. Benedek tells you of them. A failed vigil gives the trophy back.
+
 ## Fouled bowls
 
 After the turn, the Mouth fouls the dark bowls. Each wants a key from beyond the shore before beacon oil will take:
