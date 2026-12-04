@@ -67,7 +67,7 @@ check pouch    debug_pouch    "POUCH placed=true kept_out=true loaded=true settl
 check signal  debug_signal "SIGNAL offered=true not_unlit=true spent=true up=true shown=true red=true gone=true"
 check wind  debug_wind "WIND varies=true still=true brisk=true gale=true dir=true turned=true fire=true cig=true friend=true"
 check frostmark  debug_frostmark "FROSTMARK own=true stories=true chest=true chest_in=true warm=true fast=true dead=[1-9][0-9]* inside=[1-9][0-9]* rimefold=true vents=true"
-check farisles   debug_farisles "FARISLES quiet own=true stories=true delve=true camp=true event=true domes own=true stories=true delve=true camp=true event=true"
+check farisles   debug_farisles "FARISLES quiet own=true stories=true delve=true camp=true event=true domes own=true stories=true delve=true camp=true event=true" "FARISLES waste_kinds=true"
 check steppe  debug_steppe "STEPPE own=true stories=true chest=true chest_in=true hums=true humming=true breath=true fords=true guard=[1-9][0-9]* inside=[1-9][0-9]* hornring=true herd=true"
 check sunward  debug_sunward "SUNWARD own=true stories=true chest=true chest_in=true up=true foes=[1-9][0-9]* inside=[1-9][0-9]* shadewell=true dustwall=true"
 check roadwalk  debug_roadwalk "ROADWALK legs=10 .* under10=true"

@@ -584,6 +584,10 @@ func _place_sounds() -> void:
 		create_tween().tween_property(pl, "volume_db", maxf(db, -60.0), 0.5)
 
 
+## The waste's own six kinds of ruin, in the order the old draw used them, so a world's ruins are what they
+## always were (the far lands' own kinds are laid by _plan_far_ruins, never in the waste).
+const OLD_RUIN_KINDS := ["wreck", "shrine", "tower", "camp", "vault", "stones"]
+
 ## Ruins are scattered where the land is level enough to have once been lived on.
 func _plan_ruins() -> void:
 	var r := RandomNumberGenerator.new()
@@ -593,7 +597,7 @@ func _plan_ruins() -> void:
 		var d: Dictionary = WPlaces.NAMED_RUINS[k]
 		var rp := WPlaces.rpos(k)
 		ruins.append({"id": k, "name": d.name, "kind": d.kind, "pos": Vector3(rp.x, 0, rp.y), "guard_day": 0})
-	var kinds := WPlaces.RUIN_KINDS.keys()
+	var kinds := OLD_RUIN_KINDS
 	var tries := 0
 	while ruins.size() < RUINS_N + WPlaces.NAMED_RUINS.size() and tries < 4000:
 		tries += 1
@@ -21496,6 +21500,88 @@ func debug_coopshot() -> void:
 	get_tree().quit()
 
 
+## Testing aid for the road bot (tools/roadbot.py): the world's places, the beacon road's steps and a coarse map
+## of land and sea, written as JSON to $DUMP. The bot plays the road on this, in simulated hours.
+func debug_worlddump() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var v2 := func(p) -> Array:
+		if p is Vector3:
+			return [snappedf(p.x, 0.1), snappedf(p.z, 0.1)]
+		if p is Vector2:
+			return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)]
+		return []
+	var d := {"start": v2.call(WPlaces.start), "walk": player.walk_speed, "run": player.run_speed, "cat_mult": WCat.WALK,
+		"boats": {}, "half": WPlaces.HALF, "event_every": [WEvents.EVERY.x, WEvents.EVERY.y]}
+	for b in WBoat.KINDS:
+		d.boats[b] = {"row": WBoat.KINDS[b].row, "sail": WBoat.KINDS[b].sail}
+	d.settlements = []
+	for k in WPlaces.SETTLEMENTS:
+		var s: Dictionary = WPlaces.SETTLEMENTS[k]
+		var p := gpos(WPlaces.spos(k))
+		d.settlements.append({"k": k, "name": s.name, "pos": v2.call(p), "land": land_at(p), "isle": str(terrain.isle_at(p.x, p.z, 1.2).get("key", "")),
+			"shore": str(s.get("shore", "")), "second": bool(s.get("second", false)), "camp": bool(s.get("camp", false))})
+	d.beacons = []
+	for i in WPlaces.BEACONS.size():
+		var p := gpos(WPlaces.bpos(i))
+		d.beacons.append({"i": i, "name": WPlaces.BEACONS[i].name, "pos": v2.call(p), "land": land_at(p)})
+	var delve_kinds: Array = FAR_DELVES.values().map(func(x): return x[0])
+	d.ruins = []
+	for r in ruins:
+		d.ruins.append({"id": r.id, "kind": r.kind, "pos": v2.call(r.pos), "land": land_at(r.pos), "far": str(r.get("far", "")),
+			"delve": r.kind in delve_kinds or DELVE_KEEPERS.has(r.kind), "story": WPlaces.ruin_story(r.id, r.kind) != ""})
+	d.lairs = []
+	for l in lairs:
+		d.lairs.append({"id": l.id, "land": l.land, "boss": l.boss, "name": l.name, "pos": v2.call(l.pos)})
+	d.shrines = []
+	for sb in shrine_bowls:
+		d.shrines.append({"land": sb.land, "coal": sb.coal, "name": sb.name, "pos": v2.call(sb.pos)})
+	d.waysides = waysides.map(func(x): return v2.call(x.pos))
+	d.isles = []
+	for il in terrain.isles:
+		d.isles.append({"key": il.key, "c": v2.call(il.c), "r": float(il.get("r", 0.0))})
+	d.kraken = v2.call(kraken.spot) if kraken and kraken.spot != Vector3.INF else []
+	d.people = {}
+	for who in people:
+		d.people[who] = v2.call(people[who].pos)
+	d.main = []
+	for s in WQuests.MAIN:
+		var st := {"t": s.t, "who": str(s.get("who", "")), "at": str(s.get("at", "")), "n": int(s.get("n", 0)), "beacon": int(s.get("beacon", -1)),
+			"key": str(s.get("key", "")), "give": s.get("give", []), "text": WPlaces.words(str(s.text)).left(90)}
+		if s.has("at"):
+			st.pos = v2.call(gpos(WPlaces.spos(s.at)))
+		d.main.append(st)
+	# Land and sea, a cell every 32 m: "~" water, else the land's first letters
+	const C := 64.0
+	const EXT := 6144.0
+	var rows: Array = []
+	var lands := {}
+	var z := -EXT + C * 0.5
+	while z < EXT:
+		var row := []
+		var x := -EXT + C * 0.5
+		while x < EXT:
+			var ln := land_at(Vector3(x, 0, z))
+			if absf(x) > WPlaces.HALF - 30.0 or absf(z) > WPlaces.HALF - 30.0:
+				var il: Dictionary = terrain.isle_at(x, z, 1.0)
+				ln = "sea" if il.is_empty() else str(il.key)
+			if ln == "sea":
+				row.append("~")
+			else:
+				if not lands.has(ln):
+					lands[ln] = String.chr(97 + lands.size())
+				row.append(lands[ln])
+			x += C
+		rows.append("".join(row))
+		z += C
+	d.grid = {"cell": C, "ext": EXT, "rows": rows, "lands": lands}
+	var f := FileAccess.open(OS.get_environment("DUMP"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	print("WORLDDUMP settlements=%d beacons=%d ruins=%d lairs=%d shrines=%d isles=%d rows=%d lands=%d" % [d.settlements.size(), d.beacons.size(), d.ruins.size(), d.lairs.size(), d.shrines.size(), d.isles.size(), rows.size(), lands.size()])
+	get_tree().quit()
+
+
 ## How far one is ever from something worth walking to (the gameplay bible's rule 4: something every
 ## 200 to 300 m): land is sampled every 50 m, and each sample's nearest town, beacon, ruin, lair, shrine
 ## bowl or isle trace is measured. Prints, per land, the share of land more than 150 m from anything
@@ -21800,6 +21886,9 @@ func debug_farisles() -> void:
 		print("FARISLE %s kinds=%s chest=%s chest_in=%s keepers=%d inside=%d dry=%s level=%s folk=%s safe=%s clear=%s apart=%s event=%s foes=%d only=%s" % [key, kinds, chest, chest_in, keepers, inside, dry, level, folk, safe, clear, apart, came, foes, only])
 		out.append("%s own=%s stories=%s delve=%s camp=%s event=%s" % [key, own, stories, chest and chest_in and inside > 0, dry and level and folk and safe and clear and apart, came and foes > 0 and only])
 	print("FARISLES " + " ".join(out))
+	# The waste and the far reaches keep their own six kinds: the far lands' kinds stand only on their isles
+	var waste_ok := ruins.all(func(r): return str(r.get("far", "")) != "" or WPlaces.NAMED_RUINS.has(r.id) or r.kind in OLD_RUIN_KINDS)
+	print("FARISLES waste_kinds=%s" % waste_ok)
 func debug_steppe() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
