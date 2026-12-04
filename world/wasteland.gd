@@ -2134,7 +2134,7 @@ func _beacon_prompt(i: int) -> void:
 	elif vigils.has(i):
 		a.set_meta("prompt", "")
 	elif not key_for(i).is_empty():
-		a.set_meta("prompt", "The bowl is fouled: it wants %s" % ["Deep Oil", "the Fleet Log", "a far great one's heart", "three far coals"][fire_for(i) - 6])
+		a.set_meta("prompt", ("The bowl is warded: it wants %s" if bowl_warded(i) else "The bowl is fouled: it wants %s") % key_text(i))
 	else:
 		a.set_meta("prompt", "Kindle the beacon (Beacon Oil)")
 
@@ -2165,7 +2165,10 @@ func _beacon_touched(i: int) -> void:
 	# After the turn the Mouth's breath fouls the dark bowls: each wants a key from beyond the shore
 	var key := key_for(i)
 	if not key.is_empty() and not _has_key(key):
-		hud.say("The Mouth has breathed on this bowl. It is fouled, and will not take %s until %s goes in first." % ["an ember" if ember_by == Net.me() else "oil", key_text(i)], 6.0)
+		if bowl_warded(i):
+			hud.say("The Order warded this bowl with a great one's fire. It will not take %s until %s goes in first." % ["an ember" if ember_by == Net.me() else "oil", key_text(i)], 6.0)
+		else:
+			hud.say("The Mouth has breathed on this bowl. It is fouled, and will not take %s until %s goes in first." % ["an ember" if ember_by == Net.me() else "oil", key_text(i)], 6.0)
 		return
 	var paid: Array = _pay_key(key)
 	if ember_by == Net.me():
@@ -2761,6 +2764,24 @@ func fouled(i: int) -> bool:
 	return turned() and not i in lit and not flags.has("clean_%d" % i)
 
 
+## The third and fifth fires of the waste: the Order warded those bowls with a great one's fire, and they
+## take oil only after a great one's trophy goes in (one of the waste's own six, a different great one each
+## time). Before the turn; once lit, a bowl stays clean.
+const WARDED_FIRES := [3, 5]
+const HOME_TOKENS := {"t_ash": "ash", "t_salt": "salt", "t_dunes": "dunes", "t_forest": "forest", "t_basalt": "basalt", "t_marsh": "marsh"}
+
+func bowl_warded(i: int) -> bool:
+	return not turned() and not i in lit and i != 8 and not flags.has("clean_%d" % i) and (most_lit() + 1) in WARDED_FIRES
+
+
+## A trophy this fellowship has not yet given to a warded bowl, in the pack, or "".
+func token_in_pack() -> String:
+	for t in HOME_TOKENS:
+		if inv.count(t) > 0 and not flags.has("token_" + str(HOME_TOKENS[t])):
+			return t
+	return ""
+
+
 ## The fire a fouled bowl would be: the next after the most that ever burned (six to nine).
 func fire_for(i: int) -> int:
 	return 9 if i == 8 else clampi(most_lit() + 1, TURN_AT + 1, 8)
@@ -2768,6 +2789,8 @@ func fire_for(i: int) -> int:
 
 ## What a bowl wants before its oil: [] for none, else a list of [item, n] (a heart is any one of five).
 func key_for(i: int) -> Array:
+	if bowl_warded(i):
+		return [["token", 1]]
 	if not fouled(i):
 		return []
 	match fire_for(i):
@@ -2781,6 +2804,8 @@ func key_for(i: int) -> Array:
 
 
 func key_text(i: int) -> String:
+	if bowl_warded(i):
+		return "a great one's trophy" if most_lit() + 1 == WARDED_FIRES[0] else "the trophy of a great one it has not had"
 	match fire_for(i):
 		6:
 			return "Deep Oil (lamp oil and the Bell-Wound's ichor, rendered at a bench)"
@@ -2793,7 +2818,10 @@ func key_text(i: int) -> String:
 
 func _has_key(key: Array) -> bool:
 	for k in key:
-		if k[0] == "heart":
+		if k[0] == "token":
+			if token_in_pack() == "":
+				return false
+		elif k[0] == "heart":
 			if not HEARTS.any(func(h): return inv.count(h) > 0):
 				return false
 		elif inv.count(k[0]) < int(k[1]):
@@ -2806,7 +2834,9 @@ func _pay_key(key: Array) -> Array:
 	var out: Array = []
 	for k in key:
 		var id: String = k[0]
-		if id == "heart":
+		if id == "token":
+			id = token_in_pack()
+		elif id == "heart":
 			for h in HEARTS:
 				if inv.count(h) > 0:
 					id = h
@@ -2824,7 +2854,7 @@ func _key_fits(i: int, paid: Array) -> bool:
 	for k in want:
 		var ok := false
 		for p in paid:
-			if (k[0] == "heart" and p[0] in HEARTS) or p[0] == k[0]:
+			if (k[0] == "heart" and p[0] in HEARTS) or (k[0] == "token" and HOME_TOKENS.has(p[0]) and not flags.has("token_" + str(HOME_TOKENS[p[0]]))) or p[0] == k[0]:
 				ok = int(p[1]) >= int(k[1])
 		if not ok:
 			return false
@@ -2833,6 +2863,13 @@ func _key_fits(i: int, paid: Array) -> bool:
 
 ## What a pilgrim holding nothing for it is told to fetch, and where (for What now and the compass).
 func key_hint(i: int) -> Array:
+	if bowl_warded(i):
+		# The nearest great one of the waste whose trophy no bowl has had yet
+		var best = null
+		for l in lairs:
+			if HOME_TOKENS.values().has(str(l.land)) and not flags.has("token_" + str(l.land)) and (best == null or player.global_position.distance_to(l.pos) < player.global_position.distance_to(best)):
+				best = l.pos
+		return ["This bowl is warded: bring down a great one of the waste and give it the trophy.", best]
 	match fire_for(i):
 		6:
 			if inv.count("bell_ichor") > 0:
@@ -5630,6 +5667,10 @@ func _vigil_tick(delta: float) -> void:
 			vigil_paid.erase(i)
 			if not near and not paid.is_empty():
 				Net.call_peer(int(paid.by), "_w_give", [paid.items])   # nothing on the road is lost for good
+			if near and not paid.is_empty():
+				for it in paid.items:
+					if HOME_TOKENS.has(it[0]):
+						shared("_w_flag", ["token_" + str(HOME_TOKENS[it[0]])])   # that great one's fire is in a bowl now
 			shared("_w_vigil_end", [i, near, who.keys()])
 
 
@@ -16568,6 +16609,65 @@ func debug_fouled() -> void:
 	inv.add("heart_frost", 1)
 	var heart_ok: bool = _key_fits(6, [["heart_frost", 1]]) == false and _has_key([["heart", 1]])
 	print("FOULED want6=%s barred=%s took=%s back=%s lit6=%s want7=%s clean=%s ninth=%s heart=%s bowls=%d" % [want6, barred, took, back, lit6, want7, stays_clean, ninth, heart_ok, shrine_bowls.size()])
+	get_tree().quit()
+
+
+## Testing aid: the third and fifth fires are warded: a great one's trophy goes in first (one of the waste's
+## six, a different great one each time); the What now hint points to a great one; a failed vigil gives it back.
+func debug_warded() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	lit = [0, 1]
+	flags.erase("turned")
+	flags["clean_0"] = true
+	flags["clean_1"] = true
+	flags["most_lit"] = 2
+	var i := 2
+	var b: Vector3 = beacon_nodes[i].pos
+	player.max_health = 100000.0
+	player.health = 100000.0
+	player.place(b + Vector3(4, 1, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var third: bool = bowl_warded(i) and key_for(i) == [["token", 1]]
+	var hint: bool = key_hint(i)[1] is Vector3 and "great one" in str(key_hint(i)[0])
+	inv.add("beacon_oil", 3)
+	_beacon_touched(i)
+	var barred := not vigils.has(i)
+	inv.add("t_kraken", 1)   # not one of the waste's own
+	_beacon_touched(i)
+	var not_kraken := not vigils.has(i)
+	inv.add("t_ash", 1)
+	_beacon_touched(i)
+	var took: bool = vigils.has(i) and inv.count("t_ash") == 0
+	# Left to gutter, the trophy comes back
+	player.place(b + Vector3(300, 1, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	vigils[i] = 0.01
+	_vigil_tick(0.1)
+	var back: bool = not vigils.has(i) and inv.count("t_ash") == 1 and not flags.has("token_ash")
+	player.place(b + Vector3(4, 1, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	_beacon_touched(i)
+	vigils[i] = 0.01
+	_vigil_tick(0.1)
+	var lit3: bool = i in lit and flags.has("token_ash") and inv.count("t_ash") == 0
+	# The fourth is not warded; the fifth is, and the Matron's fire is spent: another great one's trophy
+	var fourth: bool = key_for(3).is_empty()
+	lit.append(3)
+	flags["clean_3"] = true
+	flags["most_lit"] = 4
+	var fifth: bool = bowl_warded(4) and key_for(4) == [["token", 1]]
+	inv.add("t_ash", 1)
+	var same_refused: bool = not _has_key(key_for(4)) and not _key_fits(4, [["t_ash", 1]])
+	inv.add("t_marsh", 1)
+	var other_ok: bool = _has_key(key_for(4)) and _key_fits(4, [["t_marsh", 1]])
+	# After the turn the old keys hold again (no ward on the sixth)
+	lit.append(4)
+	flags["most_lit"] = 5
+	flags["turned"] = true
+	var sixth: bool = not bowl_warded(5) and key_for(5) == [["deep_oil", 1]]
+	print("WARDED third=%s hint=%s barred=%s not_kraken=%s took=%s back=%s lit3=%s fourth=%s fifth=%s same_refused=%s other=%s sixth=%s" % [
+		third, hint, barred, not_kraken, took, back, lit3, fourth, fifth, same_refused, other_ok, sixth])
 	get_tree().quit()
 
 
