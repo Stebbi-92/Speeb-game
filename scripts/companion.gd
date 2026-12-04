@@ -17,6 +17,8 @@ var _gun_model: Node3D
 var _gun_key := ""
 var _gun_id := ""
 var _cat: WCat = null       ## the cat a friend rides, under them
+var _kit: WCat = null       ## their second cat: a kit at their heel, or the one left waiting
+var _kit_key := ""
 var _ride_key := ""
 var _tip := Vector3(0, -0.2, 1.2)
 var _label: Label3D
@@ -115,7 +117,7 @@ func _ready() -> void:
 
 
 ## data: [position, yaw, pitch, downed, health, relic in hand, armed, lantern lit, gun, its fittings,
-## their cat, smoking, crouched]
+## their cat, smoking, crouched, their kit]
 func pose(data: Array) -> void:
 	if data.size() < 8:
 		return
@@ -166,6 +168,25 @@ func pose(data: Array) -> void:
 		_body.position.y = 0.0
 	_fig.seated = _cat != null and not parked
 	_lamp.light_energy = 2.0 if data[7] else 0.0
+	# Their kit, small at their heel (or their other cat, waiting while they ride the grown kit)
+	var kb := (str(data[13]) if data.size() > 13 else "").split("|")
+	var kkey := ("|".join(kb.slice(0, 2)) + ("|small" if float(kb[2]) < 0.99 else "")) if kb.size() >= 7 else ""
+	if kkey != _kit_key:
+		_kit_key = kkey
+		if _kit and is_instance_valid(_kit):
+			_kit.queue_free()
+		_kit = null
+		if kkey != "" and kb[0] in WCat.FACES and WCat.BARDING.has(kb[1]):
+			_kit = WCat.new().setup(null, kb[0], false)
+			_kit.barding = kb[1]
+			_kit.puppet = true
+			_kit.bare = float(kb[2]) < 0.99
+			get_parent().add_child(_kit)
+	if _kit and is_instance_valid(_kit):
+		var kat := Vector3(float(kb[3]), float(kb[4]), float(kb[5]))
+		_kit.scale = Vector3.ONE * clampf(float(kb[2]), 0.2, 1.0)
+		_kit.global_position = _kit.global_position.lerp(kat, 0.5) if _kit.global_position.distance_to(kat) < 6.0 else kat
+		_kit.rotation.y = float(kb[6])
 	# A cigarette at their mouth, smoke and all, while they have one lit
 	var smoking := data.size() > 11 and bool(data[11])
 	if _cig != null and not is_instance_valid(_cig):
@@ -312,3 +333,5 @@ func _exit_tree() -> void:
 	# A friend's waiting cat goes with them when they leave
 	if _cat and is_instance_valid(_cat) and _cat.get_parent() != self:
 		_cat.queue_free()
+	if _kit and is_instance_valid(_kit):
+		_kit.queue_free()

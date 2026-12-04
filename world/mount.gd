@@ -46,6 +46,7 @@ var hp := HP_MAX
 var breath := BREATH_MAX
 var winded := false
 var ridden := false
+var bare := false          ## a friend's kit, drawn without a saddle
 var puppet := false        ## a friend's cat, drawn under them: it only moves its legs
 var _last := Vector3.ZERO
 var _going := Vector3.ZERO  ## where it trots to when called (or a stray wanders to)
@@ -187,7 +188,7 @@ func _place_head() -> void:
 func _refresh() -> void:
 	for c in _bard.get_children():
 		c.queue_free()
-	if not wild and not young():
+	if not wild and not young() and not bare:
 		var saddle: Node3D = (load(SADDLE) as PackedScene).instantiate()
 		saddle.scale = Vector3.ONE * 0.78
 		saddle.position = Vector3(0, 1.0, 0.12)   # under the rider's seat

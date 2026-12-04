@@ -2280,6 +2280,16 @@ func _cat_pose() -> String:
 	return ""
 
 
+## Your second cat (a kit following you, or the cat waiting while you ride its grown kit), for friends to see:
+## "face|barding|size|x|y|z|yaw", or "".
+func _kit_pose() -> String:
+	var k = get("kit")
+	if k == null or not is_instance_valid(k) or not k.is_inside_tree():
+		return ""
+	var p: Vector3 = k.global_position
+	return "%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f" % [k.face, "" if k.young() else k.barding, lerpf(WCat.KIT_SMALL, 1.0, k.grown_k()), p.x, p.y, p.z, k.rotation.y]
+
+
 var _beat_t := 1.0
 var _host_quiet := false
 
@@ -2315,7 +2325,7 @@ func _net_tick(delta: float) -> void:
 			r.current() if r and player.armed else "", player.armed, r.lantern_lit if r else false,
 			player.weapon.gun() if player.weapon else "shotgun",
 			Game.mounts_of(player.weapon.gun()) if player.weapon else [],
-			_cat_pose(), _smoking_now(), player.crouched])
+			_cat_pose(), _smoking_now(), player.crouched, _kit_pose()])
 	if Net.is_host():
 		_foes_t -= delta
 		if _foes_t <= 0.0:

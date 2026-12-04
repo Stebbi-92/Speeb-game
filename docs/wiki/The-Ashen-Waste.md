@@ -100,6 +100,8 @@ Towns you keep safe grow. A town counts a good day at each dawn while its roads 
 - The name is kept in the world's save. The child greets you by name when you pass, the town's folk speak of it, and its people's talk screen lists who was born there.
 - For three days the newborn is carried in a bundle by one of the town's folk. Then it runs about the hearth as a small child, and grows a little each day for about twelve days.
 - A town has at most four children, so its crowd stays small. Nothing is born in a town whose roads are unsafe, and nothing about a birth puts a town in danger.
+- Your own base can have children too: see [[Building#settlers|Building]].
+- Names: rude words are refused when they stand alone or run through the name; a name that only holds one inside it (Dickon, Killian) is fine.
 
 ## Gathering, making and building
 
@@ -125,7 +127,7 @@ Each beacon lit gives a gift, lets you choose one boon out of three, and shows w
 
 Great stray cats roam near the towns by day. They shy away from running feet, so walk up softly. Feed one meat three times and it is yours. Press Interact to ride it; hold Sprint to run it until it is out of breath. Hold Interact on it to name it and give it barding (hide, bone or iron), which turns aside part of the harm it takes. Your cat walks faster than you can run. Harm while riding is shared with your cat; hurt too much, it throws you and must rest (or feed it meat). It waits where you leave it, and comes when you whistle (N).
 
-**Kits.** Feed your cat meat from its screen (hold Interact on it): each piece keeps it fed a day, up to three. Leave it fed at home, by your burning campfire or in a town, for three dawns and it has a kit. The kit follows you and grows; in four days it is big enough to ride. Ride it, and it is your cat from then on; your other cat waits where you leave it. One kit at a time.
+**Kits.** Feed your cat meat from its screen (hold Interact on it): each piece keeps it fed a day, up to three. Leave it fed at home, by your burning campfire or in a town, for three dawns and it has a kit. The kit follows you and grows; in four days it is big enough to ride. Ride it, and it is your cat from then on; your other cat waits where you leave it. One kit at a time. Friends see your kit at your heel, small and unsaddled.
 
 **Herds.** Goat herds sometimes have a kid at a mother's side, most often in the Thaw.
 

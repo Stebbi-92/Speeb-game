@@ -21149,13 +21149,60 @@ func debug_births() -> void:
 	for f in get_tree().get_nodes_in_group("townsfolk"):
 		if f.has_meta("child") and not f.is_queued_for_deletion():
 			drawn += 1
+	# A player's base: two settlers, a snug lit fire and food in its chest; each good dawn eats one
+	var bc: Vector3 = gpos(WPlaces.spos(k) + Vector2(700, 300))
+	player.place(bc + Vector3(-6, 0.5, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var put := func(kind: String, off: Vector3):
+		builder._rq_build(1, kind, gpos(Vector2(bc.x + off.x, bc.z + off.z)), 0.0)
+	put.call("campfire", Vector3.ZERO)
+	put.call("bedroll", Vector3(2.5, 0, 0))
+	put.call("bedroll", Vector3(-2.5, 0, 0))
+	put.call("bedroll", Vector3(0, 0, 2.5))
+	put.call("torch", Vector3(0, 0, -3))
+	put.call("chest", Vector3(3, 0, 3))
+	await get_tree().create_timer(0.5).timeout
+	var fire := -1
+	for pid in pieces:
+		if pieces[pid].kind == "campfire" and pieces[pid].pos.distance_to(bc) < 5.0:
+			fire = pid
+	inv.add("wood", 10)
+	add_wood(fire)
+	var bk := WBirths.base_key(fire)
+	var one_settler: bool
+	settlers.add({"id": 901, "fire": fire, "job": "keeper", "name": "Oda", "seed": 1, "want": ["tar", 999]})
+	births.dawn()
+	one_settler = int(births.rec(bk).good) == 0
+	settlers.add({"id": 902, "fire": fire, "job": "hunter", "name": "Ivo", "seed": 2, "want": ["tar", 999]})
+	births.dawn()
+	var no_food: bool = int(births.rec(bk).good) == 0
+	var cid: String = settlers.chests_at(fire)[0]
+	containers[cid][0] = ["meat", 10]
+	for i in WBirths.GOOD_DAWNS:
+		births.dawn()
+	var ate: bool = containers[cid][0] != null and int(containers[cid][0][1]) == 10 - WBirths.GOOD_DAWNS
+	var bdue: bool = int(births.rec(bk).due) == day
+	births.host_tick(1.0)
+	var bborn: bool = births.kids_of(bk).size() == 1 and births.asking == int(births.kids_of(bk)[0].id)
+	births.answer(int(births.kids_of(bk)[0].id), "Ember")
+	ui.close_all()
+	births.tick(1.0)
+	var bdrawn: bool = births._nodes.has(int(births.kids_of(bk)[0].id))
+	for i in 5:
+		births.rec(bk).due = day
+		births.host_tick(1.0)
+	ui.close_all()
+	var bcap: bool = births.kids_of(bk).size() == WBirths.BASE_KIDS
+	var base := "snug=%d settlers=%s food=%s ate=%s due=%s born=%s drawn=%s cap=%s" % [comfort(pieces[fire].pos), one_settler, no_food, ate, bdue, bborn, bdrawn, bcap]
 	# Kept in the world's save
 	births.from_data(JSON.parse_string(JSON.stringify(world_data().births)))
-	var kept: bool = births.kids_of(k).size() == WBirths.MAX_KIDS and str(births.kids_of(k)[0].name) == "Wick" and births.kids_of(u).size() == 1
+	var kept: bool = births.kids_of(k).size() == WBirths.MAX_KIDS and str(births.kids_of(k)[0].name) == "Wick" and births.kids_of(u).size() == 1 \
+		and births.kids_of(bk).size() == WBirths.BASE_KIDS and str(births.kids_of(bk)[0].name) == "Ember"
 	births.from_data(null)
 	var old: bool = births.towns.is_empty()
 	print("BIRTHS held_unsafe=%s held_lean=%s due=%s waited=%s born=%s bundle=%s small=%s grown=%s unseen=%s capped=%s drawn=%d kept=%s old=%s" % [
 		held_unsafe, held_lean, due, waited, born_now, bundle, small, grown, unseen, capped, drawn, kept, old])
+	print("BIRTHS base %s" % base)
 	get_tree().quit()
 
 
@@ -21181,7 +21228,8 @@ func debug_namerite() -> void:
 	var offer: Array = births.offer(k, int(c.seed))
 	var land_words: Array = WBirths.LAND_NAMES.get(births.land_of(k), WBirths.LAND_NAMES.ash)
 	var offered: bool = offer.size() == 3 and offer.all(func(n): return n in land_words)
-	var refused: bool = WBirths.clean("x") == "" and WBirths.clean("Shitface") == "" and WBirths.clean("  ") == "" and not births.answer(int(c.id), "!!")
+	var refused: bool = WBirths.clean("x") == "" and WBirths.clean("Shitface") == "" and WBirths.clean("  ") == "" and not births.answer(int(c.id), "!!") \
+		and WBirths.clean("big dick") == "" and WBirths.clean("Dickon") == "Dickon" and WBirths.clean("Killian") == "Killian"
 	var cl := WBirths.clean("  anna-lise o'neil the third <b>")
 	var short: bool = cl.length() <= WBirths.NAME_MAX and cl.begins_with("Anna-lise")
 	births.ask_name(1, int(c.id), "tallow")
@@ -21256,6 +21304,12 @@ func debug_kits() -> void:
 	await get_tree().create_timer(0.3).timeout
 	var small: bool = kit != null and kit._body.scale.x < 0.5
 	var norides: bool = kit != null and not kit.can_ride()
+	# A friend sees it too: small and unsaddled at your heel
+	var fc := Companion.new().setup(1)
+	add_child(fc)
+	fc.pose([player.global_position + Vector3(0, 0, 3), 0.0, 0.0, false, 1.0, "", false, false, "shotgun", [], "", false, false, _kit_pose()])
+	var seen: bool = fc._kit != null and fc._kit.bare and fc._kit.scale.x < 0.5 and fc._kit.global_position.distance_to(kit.global_position) < 0.1
+	fc.queue_free()
 	var mine := cat
 	if kit:
 		cat_used(kit)
@@ -21302,6 +21356,7 @@ func debug_kits() -> void:
 		n_late += 1 if goat_kid_due() else 0
 	day = d0
 	var thaw: bool = n_thaw > 180 and n_late < 160 and n_late > 40
+	print("KITS friend_sees=%s" % seen)
 	print("KITS home=%s unfed=%s fed=%s capped=%s away=%s born=%s small=%s norides=%s petted=%s follows=%s grown=%s rides=%s saved=%s back=%s goatkid=%s thaw=%s" % [
 		home, unfed, fed, capped, away, born_ok, small, norides, petted, follows, grown, rides, saved, back, at_side, thaw])
 	get_tree().quit()

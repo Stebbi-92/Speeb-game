@@ -6,6 +6,8 @@ extends RefCounted
 ## one comes for a few days, without them. Those there are asked to name it (the first answer wins, and
 ## the host decides); if nobody answers, the town names it. Each town has at most MAX_KIDS, so its crowd
 ## stays small. The host keeps the record and tells everyone; it is kept in the world's save.
+## A player's base can have children too ("base:<fire piece>"): two or more settlers, a snug base with its
+## fire lit, and food in its chests (each good dawn eats one) outside the Salt Frost. At most BASE_KIDS.
 
 const SAFE_AT := 60          ## the roads must be Safe or Peaceful
 const GOOD_DAWNS := 5        ## good dawns for one child: days, not minutes
@@ -18,6 +20,9 @@ const GROW_H := 288.0        ## and grown as tall as it will get (a youth) in tw
 const DRAW_NEAR := 260.0     ## children are drawn only while a pilgrim is this near their town
 const LEAN := 3              ## the Salt Frost (WWeather.SEASONS): a lean season, when no one is born
 const NAME_MAX := 16
+const BASE_KIDS := 2         ## children a player's base can have
+const BASE_PAIR := 2         ## settlers at a fire before one is born there
+const BASE_R := 8.0          ## how far about its fire a base's children keep
 
 ## Names from each land's own words, offered when a child is to be named.
 const LAND_NAMES := {
@@ -34,7 +39,10 @@ const LAND_NAMES := {
 	"domes": ["Hatch", "Cog", "Vault", "Bolt", "Dome", "Rivet", "Lamp", "Tink"],
 }
 ## Kept out of a name the fellowship gives (a pilgrim's word is checked; the town would not say it).
-const BLOCK := ["fuck", "shit", "cunt", "nigg", "fag", "rape", "nazi", "hitler", "slut", "whore", "bitch", "dick", "cock", "penis", "porn", "sex", "kill", "dead", "piss", "twat", "wank", "retard"]
+## Never in a name, anywhere in it (no true name holds these).
+const BLOCK := ["fuck", "shit", "cunt", "nigg", "hitler", "whore", "retard", "porn", "wank", "faggot"]
+## Never as a whole word of a name, but fine inside one (Dickon, Essex, Killian, Hancock).
+const BLOCK_WORD := ["fag", "rape", "nazi", "slut", "bitch", "dick", "cock", "penis", "sex", "kill", "dead", "piss", "twat", "poop", "butt"]
 
 var w
 var towns := {}     ## town -> {"good": int, "due": int (the day it fell due, or -1), "kids": [{id, name, by, born, seed}]}
@@ -67,8 +75,102 @@ func kid(id: int) -> Dictionary:
 	return {}
 
 
+## A base's record key, and its fire's piece id (-1 for a town).
+static func base_key(fire: int) -> String:
+	return "base:%d" % fire
+
+
+static func fire_of(k: String) -> int:
+	return int(k.substr(5)) if k.begins_with("base:") else -1
+
+
+## Where a town or base is (x, z), how far its folk keep, and whether it still stands.
+func centre_of(k: String) -> Vector2:
+	var f := fire_of(k)
+	if f >= 0:
+		if w.pieces.has(f):
+			return Vector2(w.pieces[f].pos.x, w.pieces[f].pos.z)
+		return Vector2(INF, INF)
+	return WPlaces.spos(k)
+
+
+func radius_of(k: String) -> float:
+	return BASE_R if fire_of(k) >= 0 else float(WPlaces.SETTLEMENTS[k].radius)
+
+
+func stands(k: String) -> bool:
+	var f := fire_of(k)
+	return w.pieces.has(f) and w.pieces[f].kind == "campfire" if f >= 0 else WPlaces.SETTLEMENTS.has(k)
+
+
+## A town's name, or "your camp" for a base.
+func name_of(k: String) -> String:
+	return "your camp" if fire_of(k) >= 0 else str(WPlaces.SETTLEMENTS[k].name)
+
+
+## Near enough a town or base to be told as one who is there.
+func _near(k: String) -> bool:
+	if w.player == null:
+		return false
+	var me := Vector2(w.player.global_position.x, w.player.global_position.z)
+	return me.distance_to(centre_of(k)) < radius_of(k) + NEAR + 40.0
+
+
+static func _cap(t: String) -> String:
+	return t.left(1).to_upper() + t.substr(1)
+
+
+func max_kids(k: String) -> int:
+	return BASE_KIDS if fire_of(k) >= 0 else MAX_KIDS
+
+
+## A base's good dawn: settlers enough, its fire lit and snug, and food in its chests, outside the Salt Frost.
+func base_good(fire: int) -> bool:
+	if not w.pieces.has(fire) or w.pieces[fire].kind != "campfire" or not w.burning(fire):
+		return false
+	if w.settlers.at_fire(fire).size() < BASE_PAIR or w.comfort(w.pieces[fire].pos) < WSettlers.SNUG:
+		return false
+	return WWeather.season_of(int(w.day)) != LEAN and _base_food(fire) != ""
+
+
+## The first food in a base's chests, or "".
+func _base_food(fire: int) -> String:
+	for cid in w.settlers.chests_at(fire):
+		for it in w.containers[cid]:
+			if it != null and str(Items.info(str(it[0])).get("kind", "")) == "food":
+				return cid
+	return ""
+
+
+## (host) A good dawn at a base eats one food from its chests.
+func _eat(fire: int) -> void:
+	var cid := _base_food(fire)
+	if cid == "":
+		return
+	var data: Array = w.containers[cid]
+	for i in data.size():
+		if data[i] != null and str(Items.info(str(data[i][0])).get("kind", "")) == "food":
+			data[i][1] = int(data[i][1]) - 1
+			if int(data[i][1]) <= 0:
+				data[i] = null
+			break
+	w.shared("_w_cont", [cid, data])
+
+
 ## What land a town stands in, for its names.
 func land_of(k: String) -> String:
+	var f := fire_of(k)
+	if f >= 0:
+		if w.pieces.has(f) and w.terrain:
+			var bp: Vector3 = w.pieces[f].pos
+			var isle: Dictionary = w.terrain.isle_at(bp.x, bp.z, 1.2)
+			if not isle.is_empty() and LAND_NAMES.has(str(isle.get("key", ""))):
+				return str(isle.key)
+			var ln := str(w.land_at(bp))
+			if LAND_NAMES.has(ln):
+				return ln
+			return str(w.terrain.biome_name(bp.x, bp.z))
+		return "ash"
 	var s: Dictionary = WPlaces.SETTLEMENTS.get(k, {})
 	if s.has("shore"):
 		return str(s.shore)
@@ -124,6 +226,9 @@ static func clean(n: String) -> String:
 	for b in BLOCK:
 		if b in low:
 			return ""
+	for word in n.to_lower().replace("-", " ").replace("'", " ").split(" ", false):
+		if word in BLOCK_WORD:
+			return ""
 	return n.left(1).to_upper() + n.substr(1)
 
 
@@ -139,6 +244,15 @@ func dawn() -> void:
 		var r := rec(k)
 		r.good = int(r.good) + (2 if w.feast_town(int(w.day)) == k else 1)   # a feast day feeds twice over
 		if int(r.good) >= GOOD_DAWNS and int(r.due) < 0 and r.kids.size() < MAX_KIDS:
+			r.good = 0
+			r.due = int(w.day)
+	for pid in w.pieces.keys():
+		if w.pieces[pid].kind != "campfire" or not base_good(pid):
+			continue
+		var r := rec(base_key(pid))
+		_eat(pid)
+		r.good = int(r.good) + 1
+		if int(r.good) >= GOOD_DAWNS and int(r.due) < 0 and r.kids.size() < BASE_KIDS:
 			r.good = 0
 			r.due = int(w.day)
 	if Net.online:
@@ -165,6 +279,9 @@ func host_tick(dt: float) -> void:
 		var r: Dictionary = towns[k]
 		if int(r.due) < 0:
 			continue
+		if not stands(k):
+			r.due = -1   # the base's fire was taken down
+			continue
 		if not w.night and _pilgrim_in(k):
 			born(k, true)
 		elif int(w.day) - int(r.due) >= DUE_WAIT:
@@ -172,8 +289,8 @@ func host_tick(dt: float) -> void:
 
 
 func _pilgrim_in(k: String) -> bool:
-	var c := WPlaces.spos(k)
-	var reach: float = float(WPlaces.SETTLEMENTS[k].radius) + NEAR
+	var c := centre_of(k)
+	var reach: float = radius_of(k) + (NEAR if fire_of(k) < 0 else 30.0)
 	for t in w.targets():
 		if Vector2(t.global_position.x, t.global_position.z).distance_to(c) < reach:
 			return true
@@ -184,7 +301,7 @@ func _pilgrim_in(k: String) -> bool:
 func born(k: String, ask: bool) -> void:
 	var r := rec(k)
 	r.due = -1
-	if r.kids.size() >= MAX_KIDS:
+	if r.kids.size() >= max_kids(k):
 		return
 	var c := {"id": next, "town": k, "name": "", "by": "", "born": w.world_hours(), "seed": randi() % 1000000}
 	if not ask:
@@ -211,7 +328,7 @@ func ask_name(by: int, id: int, n: String) -> void:
 ## Everyone: a child is born. Those near are asked to name it.
 func on_born(c: Dictionary, ask: bool) -> void:
 	var k := str(c.town)
-	if not WPlaces.SETTLEMENTS.has(k) or not kid(int(c.id)).is_empty():
+	if not (WPlaces.SETTLEMENTS.has(k) or fire_of(k) >= 0) or not kid(int(c.id)).is_empty():
 		return
 	var r := rec(k)
 	r.due = -1
@@ -219,14 +336,14 @@ func on_born(c: Dictionary, ask: bool) -> void:
 	next = maxi(next, int(c.id) + 1)
 	if Net.dedicated or w.player == null or w.hud == null:
 		return
-	var tn: String = WPlaces.SETTLEMENTS[k].name
-	var near: bool = Vector2(w.player.global_position.x, w.player.global_position.z).distance_to(WPlaces.spos(k)) < float(WPlaces.SETTLEMENTS[k].radius) + NEAR + 40.0
+	var tn := name_of(k)
+	var near := _near(k)
 	if ask and near:
-		w.hud.title_card("A child is born", tn)
+		w.hud.title_card("A child is born", _cap(tn))
 		w.hud.notify("A child is born in %s. Its people ask you to name it." % tn)
 		asking = int(c.id)
 	elif str(c.name) != "":
-		w.hud.notify("A child was born in %s while you were away. The town named it %s." % [tn, c.name])
+		w.hud.notify("A child was born in %s while you were away. %s named it %s." % [tn, "Its folk" if fire_of(k) >= 0 else "The town", c.name])
 	else:
 		w.hud.notify("A child is born in %s." % tn)
 	w.autosave_soon(2.0)
@@ -247,12 +364,12 @@ func on_named(id: int, n: String, by: String) -> void:
 		asking = -1
 		if w.ui and w.ui._panel_name == "child":
 			w.ui.close_all()
-	var tn: String = WPlaces.SETTLEMENTS[str(c.town)].name
-	var near: bool = w.player and Vector2(w.player.global_position.x, w.player.global_position.z).distance_to(WPlaces.spos(str(c.town))) < float(WPlaces.SETTLEMENTS[str(c.town)].radius) + NEAR + 40.0
+	var tn := name_of(str(c.town))
+	var near := _near(str(c.town))
 	if by == "":
-		w.hud.notify("No one gave a name, so %s names the child %s." % [tn, n] if near else "%s names its newest child %s." % [tn, n])
+		w.hud.notify("No one gave a name, so %s names the child %s." % [tn, n] if near else "%s names its newest child %s." % [_cap(tn), n])
 	elif by == w.bed_name():
-		w.hud.notify("You name the child %s. %s will remember it." % [n, tn])
+		w.hud.notify("You name the child %s. %s will remember it." % [n, _cap(tn)])
 	else:
 		w.hud.notify("%s names the child %s." % [by, n])
 	w.autosave_soon(2.0)
@@ -280,7 +397,7 @@ func tick(dt: float) -> void:
 			w.ui.ask_child(asking)
 	var me := Vector2(w.player.global_position.x, w.player.global_position.z)
 	for k in towns:
-		var near := me.distance_to(WPlaces.spos(k)) < DRAW_NEAR
+		var near := stands(k) and me.distance_to(centre_of(k)) < DRAW_NEAR
 		for c in towns[k].kids:
 			var id := int(c.id)
 			if not near:
@@ -318,8 +435,8 @@ func _drop(id: int) -> void:
 ## A babe is carried in a bundle by one of the town's folk; a child walks about the hearth.
 func _draw(c: Dictionary, stage: String) -> void:
 	var k := str(c.town)
-	var centre: Vector3 = w.gpos(WPlaces.spos(k))
-	var r: float = float(WPlaces.SETTLEMENTS[k].radius)
+	var centre: Vector3 = w.gpos(centre_of(k))
+	var r: float = radius_of(k)
 	var f := WTownsfolk.new().setup(w, centre, r * (0.25 if stage == "babe" else 0.4), int(c.seed) + 7)
 	if stage == "babe":
 		f.bundle = true
@@ -397,13 +514,13 @@ func from_data(d) -> void:
 	if not t is Dictionary:
 		return
 	for k in t:
-		if not WPlaces.SETTLEMENTS.has(str(k)) or not t[k] is Dictionary:
+		if not (WPlaces.SETTLEMENTS.has(str(k)) or fire_of(str(k)) >= 0) or not t[k] is Dictionary:
 			continue
 		var r := rec(str(k))
 		r.good = int(t[k].get("good", 0))
 		r.due = int(t[k].get("due", -1))
 		for c in t[k].get("kids", []):
-			if c is Dictionary and r.kids.size() < MAX_KIDS:
+			if c is Dictionary and r.kids.size() < max_kids(str(k)):
 				r.kids.append({"id": int(c.get("id", next)), "town": str(k), "name": clean(str(c.get("name", ""))), "by": str(c.get("by", "")).left(24),
 					"born": float(c.get("born", 0.0)), "seed": int(c.get("seed", 0))})
 				next = maxi(next, int(c.get("id", 0)) + 1)

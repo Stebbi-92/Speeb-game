@@ -4458,7 +4458,7 @@ func _draw_child() -> void:
 		_body.add_child(_wrap("The child has a name: %s." % str(c.get("name", "")), 19, PALE))
 		_body.add_child(_action("Close", close_all, "Esc", DIM))
 		return
-	var tn: String = WPlaces.SETTLEMENTS[str(c.town)].name
+	var tn: String = w.births.name_of(str(c.town))
 	_body.add_child(_wrap("A child is born in %s. Its people ask you to give it a name. The first name given is the one it keeps." % tn, 19, PALE))
 	var id := _child
 	var give := func(n: String):
