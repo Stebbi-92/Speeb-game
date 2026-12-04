@@ -125,11 +125,19 @@ class Bot:
         self.days_seen = 0
         self.sessions_seen = 0
         self.travel_min = 0.0
+        self.dry = 0.0           # minutes on the way since anything new was seen or begun
+        self.driest = [0.0, 0.0, ""]
+        self.dry_runs = []
+        self.dry_where = ""
         self.far_done = set()
         self.side_min = 0.0
 
     # -------------------------------------------------------------- the record
     def note(self, kind, text, milestone=False, goal=True):
+        if goal or kind in ("sight", "ruin"):
+            if self.dry > 10.0:
+                self.dry_runs.append([round(self.dry, 1), round(self.t / 60, 1), self.dry_where])
+            self.dry = 0.0   # something new: the road is not empty here
         self.log.append({"t": round(self.t, 1), "kind": kind, "text": text, "milestone": milestone, "goal": goal})
 
     def spend(self, mins, side=False):
@@ -201,6 +209,11 @@ class Bot:
             mins = seg * (1.0 if sea else DETOUR) / spd
             self.spend(mins)
             self.travel_min += mins
+            if self.dry == 0.0:
+                self.dry_where = "%s -> %s%s" % (self.w.land_of(a), why, " (at sea)" if sea else "")
+            self.dry += mins
+            if self.dry > self.driest[0]:
+                self.driest = [self.dry, self.t, "%s -> %s%s" % (self.w.land_of(a), why, " (at sea)" if sea else "")]
             self.pos = p
             ln = self.w.land_of(p)
             if ln not in self.lands and ln not in ("sea",):
@@ -455,9 +468,11 @@ def measure(bot):
         "travel_hours": round(bot.travel_min / 60, 1),
         "side_hours": round(bot.side_min / 60, 1),
         "beacons": [[i + 1, round(e["t"] / 60, 1), ARC_BEACON[i + 1], e["text"]] for i, e in enumerate(beacons)],
-        "longest_no_goal_min": round(longest[0], 1),
-        "longest_at_hour": round(longest[1] / 60, 1),
-        "gaps_over_10": sum(1 for g in gaps if g[0] > 10),
+        "longest_no_goal_min": round(bot.driest[0], 1),
+        "longest_at_hour": round(bot.driest[1] / 60, 1),
+        "longest_where": bot.driest[2],
+        "gaps_over_10": len(bot.dry_runs),
+        "dry_runs": sorted(bot.dry_runs, reverse=True)[:12],
         "milestones": len(ms),
         "evenings": len(sessions),
         "milestones_per_evening_min": min(sessions) if sessions else 0,
