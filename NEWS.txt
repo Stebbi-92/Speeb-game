@@ -1,3 +1,10 @@
+Brelm alpha 0.33.0: tales of the far lands
+
+- Far-land tales: each far land's people tell two tales of their own, the second opening when the first is done. Sigrun's law-staff and the oath-ring on the Frostmark, Wenna's stored light and Teodor's loupe on Quietglass, Dren's pay roll and the gun-layer's book at Hatch Post, Asha's caravan bell and the singing cistern on the Sunward Reach, and Kestrel's father and the stolen bell on the Pale Steppe. Which barrow or tree it is changes from world to world.
+- Known lands: every land, far and home, pays as you find its places. A quarter, half and three quarters found each give that land's own stuff, fittings at the later steps, and standing in its towns.
+- Fix: a far tale's places now show their direction in talk, like the home tales'.
+- An in-game update from 0.32.
+
 Brelm alpha 0.32.0: the long road home
 
 - Warded bowls: the third and fifth beacons take oil only once a home great one's trophy goes in first, a different great one for each. Benedek tells you of them. A failed vigil gives the trophy back.
