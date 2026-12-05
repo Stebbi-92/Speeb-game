@@ -4132,8 +4132,53 @@ const SURVEY_LAND_COIN := 60
 var surveys := {}           ## "land:kind" (and "land", for the whole land) -> the day it was surveyed
 
 
+## On the way to a whole survey, a far land's places add up in steps: a quarter, half and three quarters of them
+## found. Each pays in the land's own stuff, and its towns think better of you (standing toward a bed, a gift,
+## a warden's name), so a long walk through a far land is never long without something to show for it.
+const LAND_STEPS := [[0.25, "a quarter known"], [0.5, "half known"], [0.75, "three quarters known"]]
+const LAND_STEP_REP := 2
+
+
+func _land_step_check(land: String) -> void:
+	var mine: Array = ruins.filter(func(x): return str(x.get("far", "")) == land)
+	if mine.size() < 4:
+		return
+	var found: int = mine.filter(func(x): return known_ruins.has(x.id)).size()
+	var lname: String = WIsles.THEMES[land].name
+	for i in LAND_STEPS.size():
+		var key := "%s@%d" % [land, i + 1]
+		if surveys.has(key) or found < ceili(float(LAND_STEPS[i][0]) * mine.size()):
+			continue
+		surveys[key] = day
+		award("survey", 0.5 + 0.5 * i)
+		var stuff := str(FAR_FINDS.get(land, "scrap"))
+		var gifts: Array = [[stuff, 3 + i]]
+		if i == 1:
+			gifts.append(["fittings_fine", 1])
+		elif i == 2:
+			gifts.append(["fittings_rare", 1])
+		give(gifts)
+		hud.title_card(lname, "%s (%d of %d places)" % [str(LAND_STEPS[i][1]).capitalize(), found, mine.size()])
+		sfx("jingle_find", -8)
+		shared("_w_land_step", [land])
+
+
+## Everyone hears a far land grow better known: its towns think better of the fellowship.
+func _w_land_step(land: String) -> void:
+	var towns: Array = WPlaces.SETTLEMENTS.keys().filter(func(k): return str(WPlaces.SETTLEMENTS[k].get("shore", "")) == land)
+	for k in towns:
+		var before := int(rep.get(k, 0))
+		rep[k] = before + LAND_STEP_REP
+		if visited.has(k):
+			_honour_check(k, before)
+	if not Net.dedicated and not towns.is_empty():
+		hud.notify("Word of it reaches %s. Its folk think better of you." % " and ".join(towns.map(func(k): return WPlaces.SETTLEMENTS[k].name)))
+
+
 func _survey_check(r: Dictionary) -> void:
 	var land := str(r.get("far", ""))
+	if FAR_KINDS.has(land):
+		_land_step_check(land)
 	if not FAR_KINDS.has(land) or surveys.has("%s:%s" % [land, r.kind]):
 		return
 	var same: Array = ruins.filter(func(x): return str(x.get("far", "")) == land and x.kind == r.kind)
@@ -16741,6 +16786,8 @@ func debug_surveys() -> void:
 	var kind_done: bool = surveys.has("frost:hotspring") and inv.count("coin") == coin0 + SURVEY_COIN * springs.size()
 	var line: String = survey_journal()
 	var journal: bool = "Frostmark" in line and "1/" in line
+	var rep0 := int(rep.get("rimefold", 0))
+	var ice0 := inv.count("ice_iron")
 	for x in ruins:
 		if str(x.get("far", "")) == land:
 			known_ruins[x.id] = true
@@ -16748,6 +16795,9 @@ func debug_surveys() -> void:
 		if str(x.get("far", "")) == land:
 			_survey_check(x)
 	var whole: bool = surveys.has("frost") and inv.count("fittings_storied") >= 1
+	# On the way, the land's steps: a quarter, half, three quarters known; its towns think better of you
+	var steps: bool = surveys.has("frost@1") and surveys.has("frost@2") and surveys.has("frost@3") \
+		and int(rep.get("rimefold", 0)) == rep0 + 3 * LAND_STEP_REP and inv.count("ice_iron") >= ice0 + 12
 	# A barrow's chest: its named find, once
 	var bar: Array = ruins.filter(func(x): return str(x.get("far", "")) == land and x.kind == "barrow")
 	var cid: String = str(bar[0].id) + "_0"
@@ -16763,7 +16813,7 @@ func debug_surveys() -> void:
 	var second: bool = delve_find(str(bar[1].id) + "_0") == "find_barrow_1" and delve_find(str(ruins[0].id) + "_0") == ""
 	var fj: bool = finds_journal() != ""
 	var kept: bool = (char_data().surveys as Dictionary).has("frost")
-	print("SURVEYS not_yet=%s kind=%s journal=%s whole=%s found=%s once=%s second=%s finds_journal=%s kept=%s" % [not_yet, kind_done, journal, whole, found, once, second, fj, kept])
+	print("SURVEYS not_yet=%s kind=%s journal=%s whole=%s found=%s once=%s second=%s finds_journal=%s kept=%s steps=%s" % [not_yet, kind_done, journal, whole, found, once, second, fj, kept, steps])
 	get_tree().quit()
 
 
