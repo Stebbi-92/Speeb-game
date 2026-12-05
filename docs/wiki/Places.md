@@ -36,7 +36,7 @@ Past the sea, the ruins are each land's own. Some are **delves**: a door, a pass
 
 **Surveys.** Find every place of one kind in a far land (every barrow, every kurgan) and you are paid in coin and skill. Find all of a land's places and you get more coin and a storied fitting. The journal shows how far each survey has got.
 
-**A land grows known.** On the way, a far land pays in steps: when a quarter, half and three quarters of its places are found, you get some of its own stuff (ice iron, sunglass, horn, lens glass or dome steel), fine and then rare fittings at the later steps, and its towns think better of you (standing toward a free bed, a gift and a warden's name).
+**A land grows known.** On the way, a far land pays in steps: when a quarter, half and three quarters of its places are found, you get some of its own stuff (ice iron, sunglass, horn, lens glass or dome steel), fine and then rare fittings at the later steps, and its towns think better of you (standing toward a free bed, a gift and a warden's name). The six lands of the waste count the same way: find a quarter, half and three quarters of a land's ruins and you get its own stuff (lamp oil on the Ash Plains, red iron, heartwood, salt crystal, tar or obsidian), fittings at the later steps, and standing in its towns.
 
 **Delve finds.** Each delve's sealed chest holds one named find of its own, such as a barrow-wife's brooch, the first time it is opened. The journal lists the finds you hold.
 

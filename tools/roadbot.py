@@ -70,6 +70,10 @@ FAR_TALES = {
     "steppe": [["Kestrel's Father", "kestrel", "lonetree", "kestrel", 4.0], ["The Stolen Bell", "doran", "kurgan", "doran", 15.0]],
 }
 LAND_STEPS = [(0.25, "a quarter known"), (0.5, "half known"), (0.75, "three quarters known")]   # (world/wasteland.gd)
+# The home towns' tales whose places are in the waste (world/quests.gd STORIES): [title, town, place, minutes there]
+HOME_TALES = [["The Gully Wagon", "cinderwick", "tobin_wagon", 5.0], ["The Salt-Pan Caravans", "cinderwick", "salt_caravans", 10.0],
+              ["Piet's Jar", "kiln", "piet_camp", 10.0], ["The Inward Seal", "mourners", "sealed_vault", 15.0],
+              ["The Archive Tower", "hesk", "order_tower", 5.0]]
 TALE_TAKEN = 0.8     # of a far land's tales a normal fellowship takes up while there
 FAR_DELVES = {"frost": "barrow", "quiet": "archive", "domes": "bunker", "steppe": "kurgan", "sun": "cistern"}      # an evening: two and a half hours
 
@@ -277,6 +281,9 @@ class Bot:
         else:
             self.note("ruin", "A ruin's story: %s" % name, goal=False)
         r = self.ruin_by.get(pid)
+        if r and not r["far"] and r.get("land") in HOME_LANDS and not r["id"].startswith(("isle_", "wreck_")):
+            self.found.add(pid)
+            self.land_steps(r["land"], home=True)
         if not r or not r["far"]:
             return
         self.found.add(pid)
@@ -290,15 +297,18 @@ class Bot:
                 self.surveyed.add(land)
                 self.note("survey", "Surveyed all of %s" % land, milestone=True)
 
-    def land_steps(self, land):
-        """A far land's places add up in steps (a quarter, half, three quarters found), each with its reward."""
-        mine = [x for x in self.d["ruins"] if x["far"] == land]
+    def land_steps(self, land, home=False):
+        """A land's places add up in steps (a quarter, half, three quarters found), each with its reward."""
+        if home:
+            mine = [x for x in self.d["ruins"] if not x["far"] and not x["id"].startswith(("isle_", "wreck_")) and x.get("land") == land]
+        else:
+            mine = [x for x in self.d["ruins"] if x["far"] == land]
         if len(mine) < 4:
             return
         n = sum(1 for x in mine if x["id"] in self.found)
         for i, (f, words) in enumerate(LAND_STEPS):
-            if (land, i) not in self.surveyed and n >= math.ceil(f * len(mine)):
-                self.surveyed.add((land, i))
+            if (land, i, home) not in self.surveyed and n >= math.ceil(f * len(mine)):
+                self.surveyed.add((land, i, home))
                 self.note("survey", "%s: %s" % (land, words), milestone=True)
 
     def visit_town(self, k, name):
@@ -311,6 +321,18 @@ class Bot:
         if self.pace != "rush" and self.rng.random() < SIDE["errand"][2]:
             self.spend(SIDE["errand"][1], side=True)
             self.note("errand", "Did an errand for %s" % name, milestone=False)
+        if self.pace != "rush":
+            here = list(self.pos)
+            for title, town, rid, there in HOME_TALES:
+                r = self.ruin_by.get(rid)
+                if town != k or not r or self.rng.random() > TALE_TAKEN:
+                    continue
+                self.go(r["pos"], title)
+                self.spend(there, side=True)
+                self.done.add(rid)
+                self.go(here, name)
+                self.spend(TALK)
+                self.note("tale", "Saw a tale through: %s" % title, milestone=True)
 
     def fight_great(self, pid, name):
         if pid in self.great:
