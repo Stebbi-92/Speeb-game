@@ -207,6 +207,17 @@ const DB := {
 	"lamp_lens": {"name": "Lamp Lens", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.85, 0.9, 0.95), "text": "A thick glass lens from the Old Keep's lamp room. Not one scratch on it."},
 	"coal_chart": {"name": "Coal Chart", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.25, 0.22, 0.2), "text": "A chart of the sea, with Cogwright marked in black and the words: coal here."},
 	"order_seal": {"name": "Seal of the Inward Vault", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.6, 0.6, 0.65), "text": "Cold to the touch. It was pressed from the inside of a door."},
+	# The far lands' tales (0.33)
+	"law_staff": {"name": "Law-Staff", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.45, 0.38, 0.3), "text": "Ash wood, cut with the laws of the Frostmark in tiny runes. The ravens kept it."},
+	"oath_ring": {"name": "Oath-Ring", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.75, 0.75, 0.8), "text": "A heavy silver arm-ring. Oaths were sworn on it at the Thing-field. Cold through a glove."},
+	"stored_light": {"name": "Jar of Stored Light", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.95, 0.92, 0.7), "text": "A glass jar, warm to hold. Cover it and it glows."},
+	"teacher_loupe": {"name": "Old Loupe", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.7, 0.78, 0.85), "text": "A lens-cutter's loupe in a brass ring. Not a scratch on the glass."},
+	"pay_roll": {"name": "Dren's Pay Roll", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.7, 0.68, 0.6), "text": "Names of the dome-builders, and what each was owed. The last pay never went out."},
+	"layers_book": {"name": "Gun-Layer's Book", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.4, 0.42, 0.35), "text": "Every shell in the trench, row by row, ticked sound or crossed a dud."},
+	"caravan_bell": {"name": "Caravan Bell", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.75, 0.55, 0.3), "text": "A drover's bell with a red mark on it. The lead beast wore it."},
+	"cistern_seal": {"name": "Cistern Seal", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.6, 0.45, 0.3), "text": "A clay seal, pressed with a keeper's mark. It closed a cistern when it ran dry."},
+	"rider_bag": {"name": "Rider's Saddle-Bag", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.5, 0.4, 0.28), "text": "Felt and horn, worn thin by a long ride. A rag is tied to the strap."},
+	"post_bell": {"name": "Post Bell", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.7, 0.6, 0.4), "text": "A bell from Hornring's bell posts. It rang once on the way out of the mound."},
 }
 
 ## What may be made, and from what. "bench" recipes need a workbench close by.
@@ -334,7 +345,7 @@ const MODELS := {
 	"beacon_oil": ["food", "bottle-oil"], "oil": ["food", "bottle-oil"], "goods": ["food", "bag"],
 	"keepsake": ["grave", "urn-round"], "olive_cask": ["pirate", "barrel"], "tar": ["pirate", "barrel"],
 	"sea_iron": ["pirate", "cannon-ball"], "lamp_lens": ["grave", "lantern-glass"],
-	"ferry_log": ["furn", "books", true], "keep_roll": ["furn", "books", true], "ledger": ["furn", "books", true],
+	"ferry_log": ["furn", "books", true], "keep_roll": ["furn", "books", true], "pay_roll": ["furn", "books", true], "layers_book": ["furn", "books", true], "ledger": ["furn", "books", true],
 	"book_engine": ["furn", "books", true], "book_furrier": ["furn", "books", true], "book_gunwright": ["furn", "books", true],
 	"book_herbal": ["furn", "books", true], "book_hymnal": ["furn", "books", true], "book_kanun": ["furn", "books", true],
 	"book_lamp": ["furn", "books", true], "book_rigging": ["furn", "books", true], "book_saga": ["furn", "books", true],

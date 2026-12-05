@@ -2,7 +2,7 @@
 
 _This page is made from the game's own data by `tools/wiki.gd`. Edit the game, not this page._
 
-The people of the towns have their own stories. Each tale is offered by one person; some open only when an earlier tale is done.
+The people of the towns have their own stories. Each tale is offered by one person; some open only when an earlier tale is done. The far lands' people tell two tales each, sending you to that land's own places; which barrow or tree it is changes from world to world.
 
 | Tale | Who | Where | Opens after |
 |---|---|---|---|
@@ -22,3 +22,13 @@ The people of the towns have their own stories. Each tale is offered by one pers
 | The Fen Cure | Tamsin | Saltreach |  |
 | A Lamp Across the Water | Aud | Last Light |  |
 | The Coal Ship | Gorm | Ember Hollow |  |
+| The Law-Staff | Sigrun | Hearthholm |  |
+| The Oath-Ring | Eydis | Rimefold | The Law-Staff |
+| Stored Light | Wenna Lisle | Lens Camp |  |
+| The Teacher's Loupe | Teodor | Lens Camp | Stored Light |
+| Dren's Pay Roll | Brann Hatch | Hatch Post |  |
+| The Gun-Layer's Book | Mira | Hatch Post | Dren's Pay Roll |
+| Twelve Bells | Asha Redwater | The Hanging Town |  |
+| The Singing Cistern | Tobiah | The Hanging Town | Twelve Bells |
+| Kestrel's Father | Kestrel | Stillwater |  |
+| The Stolen Bell | Doran | Hornring | Kestrel's Father |
