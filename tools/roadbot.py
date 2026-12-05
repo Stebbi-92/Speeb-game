@@ -77,6 +77,19 @@ HOME_TALES = [["The Gully Wagon", "cinderwick", "tobin_wagon", 5.0], ["The Salt-
 TALE_TAKEN = 0.8     # of a far land's tales a normal fellowship takes up while there
 FAR_DELVES = {"frost": "barrow", "quiet": "archive", "domes": "bunker", "steppe": "kurgan", "sun": "cistern"}      # an evening: two and a half hours
 
+# Danger and gear (world/wasteland.gd tier_at; world/warms.gd). A spot's danger: 1 within GENTLE of the start,
+# else 1 per RING metres out, +1 in the hard lands, 1 to 4 (the Far Shores 5). A fellowship meets danger N in
+# plate of tier N: bone mail (1), scrap plate (2: red iron from the dunes), salt-crust plate (3: salt crystal
+# from the flats), obsidian plate (4: obsidian from the heights). The stuff for four sets is gathered in its
+# land and made at a bench: minutes below are an estimate (roughly 12/24/32 of the stuff at about one in three
+# nodes, with the rest of each recipe). A land's hardship wants its ward first (minutes to gather and make it).
+GENTLE = 500.0
+RING = 600.0
+HARD_LANDS = ("salt", "marsh", "basalt")
+GEAR = {2: ("dunes", 30.0), 3: ("salt", 45.0), 4: ("basalt", 60.0)}
+WARD = {"dunes": 8.0, "forest": 8.0, "salt": 12.0, "marsh": 12.0, "basalt": 15.0, "frost": 10.0, "sun": 10.0, "steppe": 10.0}
+FAR_TIER5 = ("frost", "sun", "steppe")
+
 # The bible's 100-hour arc: [hours by which, what]
 ARC = [(1, "beacon 1"), (12, "beacons 2 and 3"), (30, "beacons 4 and 5, the sea opens"),
        (55, "beacons 6 and 7"), (85, "beacon 8"), (100, "the ninth, an ending")]
@@ -136,6 +149,9 @@ class Bot:
         self.done = set()
         self.towns_visited = set()
         self.great = set()
+        self.gear = 1            # the danger the fellowship's plate is made for
+        self.wards = set()
+        self.gear_min = 0.0
         self.lands = set()
         self.next_event = EVENT_EVERY
         self.days_seen = 0
@@ -334,9 +350,15 @@ class Bot:
                 self.spend(TALK)
                 self.note("tale", "Saw a tale through: %s" % title, milestone=True)
 
-    def fight_great(self, pid, name):
+    def fight_great(self, pid, name, must=False):
         if pid in self.great:
             return
+        at = self.d_lair(pid)["pos"]
+        if not must and min(self.tier_of(at), 4) > self.gear:
+            self.done.discard(pid)
+            return   # a lair met on the way, in country too hard for the fellowship's plate: left for later
+        self.ready_for(at, name)
+        self.go(at, name)
         far = self.w.land_of(self.d_lair(pid)["pos"]) != "waste"
         self.spend(FAR_GREAT_FIGHT if far else GREAT_FIGHT, side=True)
         self.great.add(pid)
@@ -406,7 +428,7 @@ class Bot:
                     self.spend(GREAT_FIGHT, side=True)   # (beaten before, its trophy spent: again, once it returns)
                     self.trophies.append(l["land"])
                 else:
-                    self.fight_great(l["id"], l["name"])
+                    self.fight_great(l["id"], l["name"], must=True)
                 have = [l["land"]]
             self.tokens.add(have[0])
             self.trophies.remove(have[0])
@@ -427,7 +449,7 @@ class Bot:
             far = [l for l in d["lairs"] if l["land"] in ("quiet", "domes", "frost", "sun", "steppe")]
             l = min(far, key=lambda l: dist(self.pos, l["pos"]))
             self.go(l["pos"], l["name"])
-            self.fight_great(l["id"], l["name"])
+            self.fight_great(l["id"], l["name"], must=True)
             self.note("key", "Took a far great one's heart", milestone=True)
             self.far_land(l["land"])
         elif key == "coals":
@@ -437,6 +459,54 @@ class Bot:
                 self.note("key", "A coal from the shrine-bowl of %s" % s["name"], milestone=True)
                 self.far_land(s["land"])
 
+    def land_near(self, p):
+        """The land a spot is in: the far land's key on a far shore, else the land of the nearest waste ruin."""
+        il = self.w.isle_at(p)
+        if il:
+            return il
+        if not hasattr(self, "_home_r"):
+            self._home_r = [r for r in self.d["ruins"] if not r["far"] and r.get("land") in HOME_LANDS]
+        return min(self._home_r, key=lambda r: dist(p, r["pos"]))["land"] if self._home_r else "ash"
+
+    def tier_of(self, p):
+        ln = self.land_near(p)
+        if ln in FAR_TIER5:
+            return 5
+        d = dist(p, self.d["start"])
+        if d < GENTLE:
+            return 1
+        return max(1, min(4, 1 + int(d / RING) + (1 if ln in HARD_LANDS else 0)))
+
+    def ready_for(self, p, why):
+        """Before a fight in harder country: plate for its danger (gathered in its land, made at a bench), and
+        the land's ward. Returns to where it was going after."""
+        t = min(self.tier_of(p), 4)
+        ln = self.land_near(p)
+        back = list(self.pos)
+        moved = False
+        while self.gear < t:
+            g = self.gear + 1
+            land, mins = GEAR[g]
+            if land not in self.wards and land in WARD:
+                self.spend(WARD[land])
+                self.gear_min += WARD[land]
+                self.wards.add(land)
+            near = min([r for r in self.d["ruins"] if not r["far"] and r.get("land") == land] or [{"pos": self.pos}],
+                       key=lambda r: dist(self.pos, r["pos"]))
+            self.go(near["pos"], "gear: %s" % land)
+            moved = True
+            self.spend(mins)
+            self.gear_min += mins
+            self.gear = g
+            self.note("make", "Plate for danger %d (before %s)" % (g, why), goal=True)
+        if ln in WARD and ln not in self.wards:
+            self.spend(WARD[ln])
+            self.gear_min += WARD[ln]
+            self.wards.add(ln)
+            self.note("make", "A ward for %s" % ln, goal=True)
+        if moved:
+            self.go(back, why)
+
     def kindle(self, i):
         b = self.d["beacons"][i]
         nth = len(self.lit) + 1
@@ -444,6 +514,7 @@ class Bot:
         if key:
             self.fetch_key(key)
         self.oil()
+        self.ready_for(b["pos"], b["name"])
         self.go(b["pos"], b["name"])
         self.spend(LIP_VIGIL if i == 8 else (VIGIL_FRONT if nth >= 5 else VIGIL))
         self.items["beacon_oil"] = 0
@@ -552,7 +623,7 @@ class Bot:
             if kind == "town":
                 self.visit_town(pid, name)
             elif kind == "lair":
-                self.fight_great(pid, name)
+                self.fight_great(pid, name, must=True)
             else:
                 self.take_in(kind, pid, name)
 
@@ -574,6 +645,7 @@ def measure(bot):
         "hours": round(bot.t / 60, 1),
         "travel_hours": round(bot.travel_min / 60, 1),
         "side_hours": round(bot.side_min / 60, 1),
+        "gear_hours": round(bot.gear_min / 60, 1),
         "beacons": [[i + 1, round(e["t"] / 60, 1), ARC_BEACON[i + 1], e["text"]] for i, e in enumerate(beacons)],
         "longest_no_goal_min": round(bot.driest[0], 1),
         "longest_at_hour": round(bot.driest[1] / 60, 1),
@@ -615,8 +687,8 @@ def main():
         m, bot = runs[len(runs) // 2]   # the middle run
         m["hours_range"] = [runs[0][0]["hours"], runs[-1][0]["hours"]]
         out[pace] = m
-        print("ROADBOT pace=%s hours=%.1f (%.1f-%.1f) travel=%.1f side=%.1f longest_no_goal=%.1fmin@%.1fh gaps>10=%d milestones=%d evenings=%d min/evening=%d under3=%d first_great=%sh towns=%d greats=%d delves=%d" % (
-            pace, m["hours"], m["hours_range"][0], m["hours_range"][1], m["travel_hours"], m["side_hours"], m["longest_no_goal_min"], m["longest_at_hour"],
+        print("ROADBOT pace=%s hours=%.1f (%.1f-%.1f) travel=%.1f side=%.1f gear=%.1f longest_no_goal=%.1fmin@%.1fh gaps>10=%d milestones=%d evenings=%d min/evening=%d under3=%d first_great=%sh towns=%d greats=%d delves=%d" % (
+            pace, m["hours"], m["hours_range"][0], m["hours_range"][1], m["travel_hours"], m["side_hours"], m["gear_hours"], m["longest_no_goal_min"], m["longest_at_hour"],
             m["gaps_over_10"], m["milestones"], m["evenings"], m["milestones_per_evening_min"], m["evenings_under_3"], m["first_great_h"], m["towns"], m["greats"], m["delves"]))
         print("ROADBOT %s beacons: %s" % (pace, " ".join("%d@%.1fh(<=%d)" % (b[0], b[1], b[2]) for b in m["beacons"])))
         if a.log and pace == "normal":
