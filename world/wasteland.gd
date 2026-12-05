@@ -4139,19 +4139,44 @@ const LAND_STEPS := [[0.25, "a quarter known"], [0.5, "half known"], [0.75, "thr
 const LAND_STEP_REP := 2
 
 
+## The home lands' own stuff, paid at their steps (the Ash Plains have none of their own: lamp oil).
+const HOME_STEP_STUFF := {"ash": "oil", "dunes": "red_iron", "forest": "heartwood", "salt": "salt_crystal", "marsh": "tar", "basalt": "obsidian"}
+var _home_ruins := {}   ## home land -> its ruins (the waste's own, not the isles' or far lands'), worked out once
+
+
 func _land_step_check(land: String) -> void:
 	var mine: Array = ruins.filter(func(x): return str(x.get("far", "")) == land)
+	var lname: String = WIsles.THEMES[land].name
+	_step_check(land, mine, lname, str(FAR_FINDS.get(land, "scrap")))
+
+
+## The same in the six lands of the waste: a quarter, half and three quarters of a land's ruins found.
+func _home_step_check(land: String) -> void:
+	if not HOME_STEP_STUFF.has(land):
+		return
+	if _home_ruins.is_empty():
+		for x in ruins:
+			if x.has("far") or x.has("isle"):
+				continue
+			var bn := land_at(x.pos)
+			if HOME_STEP_STUFF.has(bn):
+				if not _home_ruins.has(bn):
+					_home_ruins[bn] = []
+				_home_ruins[bn].append(x)
+	var lname: String = str(WTerrain.BIOME_NAMES.get(land, land.capitalize()))
+	_step_check("home:" + land, _home_ruins.get(land, []), lname, str(HOME_STEP_STUFF[land]))
+
+
+func _step_check(key0: String, mine: Array, lname: String, stuff: String) -> void:
 	if mine.size() < 4:
 		return
 	var found: int = mine.filter(func(x): return known_ruins.has(x.id)).size()
-	var lname: String = WIsles.THEMES[land].name
 	for i in LAND_STEPS.size():
-		var key := "%s@%d" % [land, i + 1]
+		var key := "%s@%d" % [key0, i + 1]
 		if surveys.has(key) or found < ceili(float(LAND_STEPS[i][0]) * mine.size()):
 			continue
 		surveys[key] = day
 		award("survey", 0.5 + 0.5 * i)
-		var stuff := str(FAR_FINDS.get(land, "scrap"))
 		var gifts: Array = [[stuff, 3 + i]]
 		if i == 1:
 			gifts.append(["fittings_fine", 1])
@@ -4160,12 +4185,17 @@ func _land_step_check(land: String) -> void:
 		give(gifts)
 		hud.title_card(lname, "%s (%d of %d places)" % [str(LAND_STEPS[i][1]).capitalize(), found, mine.size()])
 		sfx("jingle_find", -8)
-		shared("_w_land_step", [land])
+		shared("_w_land_step", [key0])
 
 
-## Everyone hears a far land grow better known: its towns think better of the fellowship.
+## Everyone hears a land grow better known: its towns think better of the fellowship.
 func _w_land_step(land: String) -> void:
-	var towns: Array = WPlaces.SETTLEMENTS.keys().filter(func(k): return str(WPlaces.SETTLEMENTS[k].get("shore", "")) == land)
+	var towns: Array
+	if land.begins_with("home:"):
+		var bn := land.substr(5)
+		towns = WPlaces.SETTLEMENTS.keys().filter(func(k): return not WPlaces.SETTLEMENTS[k].has("shore") and land_at(gpos(WPlaces.spos(k))) == bn)
+	else:
+		towns = WPlaces.SETTLEMENTS.keys().filter(func(k): return str(WPlaces.SETTLEMENTS[k].get("shore", "")) == land)
 	for k in towns:
 		var before := int(rep.get(k, 0))
 		rep[k] = before + LAND_STEP_REP
@@ -4179,6 +4209,8 @@ func _survey_check(r: Dictionary) -> void:
 	var land := str(r.get("far", ""))
 	if FAR_KINDS.has(land):
 		_land_step_check(land)
+	elif not r.has("isle"):
+		_home_step_check(land_at(r.pos))
 	if not FAR_KINDS.has(land) or surveys.has("%s:%s" % [land, r.kind]):
 		return
 	var same: Array = ruins.filter(func(x): return str(x.get("far", "")) == land and x.kind == r.kind)
@@ -16812,8 +16844,18 @@ func debug_surveys() -> void:
 	var once: bool = bag.count(fid) == 1
 	var second: bool = delve_find(str(bar[1].id) + "_0") == "find_barrow_1" and delve_find(str(ruins[0].id) + "_0") == ""
 	var fj: bool = finds_journal() != ""
+	# The waste's own lands add up the same way: the Ash Plains' ruins found, its towns think better of you
+	var ash: Array = ruins.filter(func(x): return not x.has("far") and not x.has("isle") and land_at(x.pos) == "ash")
+	var ash_towns: Array = WPlaces.SETTLEMENTS.keys().filter(func(k): return not WPlaces.SETTLEMENTS[k].has("shore") and land_at(gpos(WPlaces.spos(k))) == "ash")
+	var arep0 := int(rep.get(ash_towns[0], 0)) if not ash_towns.is_empty() else 0
+	var oil0 := inv.count("oil")
+	for x in ash:
+		known_ruins[x.id] = true
+	_survey_check(ash[0])
+	var home: bool = ash.size() >= 4 and surveys.has("home:ash@3") and inv.count("oil") >= oil0 + 12 \
+		and not ash_towns.is_empty() and int(rep.get(ash_towns[0], 0)) == arep0 + 3 * LAND_STEP_REP
 	var kept: bool = (char_data().surveys as Dictionary).has("frost")
-	print("SURVEYS not_yet=%s kind=%s journal=%s whole=%s found=%s once=%s second=%s finds_journal=%s kept=%s steps=%s" % [not_yet, kind_done, journal, whole, found, once, second, fj, kept, steps])
+	print("SURVEYS not_yet=%s kind=%s journal=%s whole=%s found=%s once=%s second=%s finds_journal=%s kept=%s steps=%s home=%s" % [not_yet, kind_done, journal, whole, found, once, second, fj, kept, steps, home])
 	get_tree().quit()
 
 
