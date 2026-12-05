@@ -5835,6 +5835,7 @@ func _build_ruin(r: Dictionary) -> void:
 		p.y = terrain.height_at(p.x, p.z)
 		if r.kind == "cistern":
 			p.y = maxf(p.y, float(n.get_meta("floor_y", p.y)))
+			r["top_y"] = float(n.get_meta("top_y", p.y + 4.0))   # the store's roof: the chest is always under it
 		elif r.kind == "lookout":
 			p.y = float(n.get_meta("top_y", p.y))
 		_crate("%s_%d" % [r.id, k], p, kind.loot, rr.randf() * TAU, r.kind == "vault" and k == 1)
@@ -22535,7 +22536,9 @@ func debug_sunward() -> void:
 	if cis != null:
 		var cp: Vector3 = crates[str(cis.id) + "_0"].pos
 		var want: Vector3 = cis.pos + Vector3(0, 0, -5.9).rotated(Vector3.UP, float(cis.yaw))
-		chest_in = Vector2(cp.x - want.x, cp.z - want.z).length() < 0.5 and cp.y < cis.pos.y + 1.0
+		# In the store at the back, on its floor (or the sand drifted into it), under its roof: on a slope the sand
+		# there can stand a metre or more above the middle of the tank, so the roof is the bound, not the middle
+		chest_in = Vector2(cp.x - want.x, cp.z - want.z).length() < 0.5 and cp.y < float(cis.get("top_y", cis.pos.y + 1.0)) - 1.2
 	# The lookout's cache is up on top, well above the sand
 	var up := false
 	if look != null and crates.has(str(look.id) + "_0"):
