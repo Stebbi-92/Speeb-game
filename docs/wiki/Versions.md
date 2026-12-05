@@ -2,6 +2,11 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.33.0 (tales of the far lands)
+
+- **Far-land tales:** each far land's people tell two tales, sending you to that land's own places.
+- **Known lands:** a quarter, half and three quarters of a land's places found each pay its own stuff, fittings and standing in its towns.
+
 ## 0.32.0 (the long road home)
 
 - **Warded bowls:** the third and fifth beacons want a home great one's trophy first, a different one each.
