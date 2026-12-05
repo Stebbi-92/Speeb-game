@@ -69,6 +69,7 @@ FAR_TALES = {
     "sun": [["Twelve Bells", "asha", "bonearch", "asha", 4.0], ["The Singing Cistern", "tobiah", "cistern", "marah", 15.0]],
     "steppe": [["Kestrel's Father", "kestrel", "lonetree", "kestrel", 4.0], ["The Stolen Bell", "doran", "kurgan", "doran", 15.0]],
 }
+LAND_STEPS = [(0.25, "a quarter known"), (0.5, "half known"), (0.75, "three quarters known")]   # (world/wasteland.gd)
 TALE_TAKEN = 0.8     # of a far land's tales a normal fellowship takes up while there
 FAR_DELVES = {"frost": "barrow", "quiet": "archive", "domes": "bunker", "steppe": "kurgan", "sun": "cistern"}      # an evening: two and a half hours
 
@@ -280,6 +281,7 @@ class Bot:
             return
         self.found.add(pid)
         land, kind2 = r["far"], r["kind"]
+        self.land_steps(land)
         same = [x for x in self.d["ruins"] if x["far"] == land and x["kind"] == kind2]
         if all(x["id"] in self.found for x in same) and (land, kind2) not in self.surveyed:
             self.surveyed.add((land, kind2))
@@ -287,6 +289,17 @@ class Bot:
             if all(x["id"] in self.found for x in self.d["ruins"] if x["far"] == land) and land not in self.surveyed:
                 self.surveyed.add(land)
                 self.note("survey", "Surveyed all of %s" % land, milestone=True)
+
+    def land_steps(self, land):
+        """A far land's places add up in steps (a quarter, half, three quarters found), each with its reward."""
+        mine = [x for x in self.d["ruins"] if x["far"] == land]
+        if len(mine) < 4:
+            return
+        n = sum(1 for x in mine if x["id"] in self.found)
+        for i, (f, words) in enumerate(LAND_STEPS):
+            if (land, i) not in self.surveyed and n >= math.ceil(f * len(mine)):
+                self.surveyed.add((land, i))
+                self.note("survey", "%s: %s" % (land, words), milestone=True)
 
     def visit_town(self, k, name):
         if k in self.towns_visited:
@@ -471,6 +484,8 @@ class Bot:
             self.go(r["pos"], title)
             self.spend(there if r["id"] not in self.done else 3.0, side=True)
             self.done.add(r["id"])
+            self.found.add(r["id"])
+            self.land_steps(key)
             self.go(self.person(to), to)
             self.spend(TALK)
             self.note("tale", "Saw a tale through: %s" % title, milestone=True)
