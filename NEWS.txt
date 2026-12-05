@@ -1,3 +1,12 @@
+Brelm alpha 0.32.0: the long road home
+
+- Warded bowls: the third and fifth beacons take oil only once a home great one's trophy goes in first, a different great one for each. Benedek tells you of them. A failed vigil gives the trophy back.
+- Surveys: find every place of one kind in a far land (every barrow, every kurgan) for coin and skill. Find all of a land's places for more coin and a storied fitting. The journal shows how far each survey has got.
+- Delve finds: each delve's sealed chest holds one named find of its own the first time it is opened.
+- New worlds spread the beacons out: the first two stand in the old middle, six round the rim of the wide waste, and the ninth beyond Gallowmere. The road crosses every land. Older worlds keep their beacons.
+- Fix: far-land kinds of ruin no longer turn up in the home waste.
+- An in-game update from 0.31.
+
 Brelm alpha 0.31.0: the far lands filled
 
 - The far lands past the Grey Sea are filled, on the same ground (the map did not grow). Each has places of its own in place of the old generic ruins:

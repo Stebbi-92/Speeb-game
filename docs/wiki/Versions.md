@@ -2,7 +2,7 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
-## 0.32.0 (in the works)
+## 0.32.0 (the long road home)
 
 - **Warded bowls:** the third and fifth beacons want a home great one's trophy first, a different one each.
 - **Surveys:** find every place of a kind in a far land, then the whole land, for coin and a storied fitting.
