@@ -60,6 +60,16 @@ UPKEEP = 18.0        # each evening: waking at the base, sorting loot, making an
 ISLE_VISIT = 30.0    # one of the Grey Sea's four isles: landing, its traces, its lost book
 FAR_PLACE = 0.5      # of a far land's own places a normal fellowship takes in while there for a key
 HOME_LANDS = ("ash", "salt", "dunes", "forest", "basalt", "marsh")
+# The far lands' own tales (world/quests.gd STORIES, 0.33): [title, teller, kind of place, who it is brought to,
+# minutes there (a delve's keepers, a nest)], the second told once the first is done
+FAR_TALES = {
+    "frost": [["The Law-Staff", "sigrun", "raventree", "sigrun", 4.0], ["The Oath-Ring", "eydis", "barrow", "sigrun", 15.0]],
+    "quiet": [["Stored Light", "wenna", "archive", "wenna", 15.0], ["The Teacher's Loupe", "teodor", "sleepers", "teodor", 8.0]],
+    "domes": [["Dren's Pay Roll", "brann", "bunker", "brann", 15.0], ["The Gun-Layer's Book", "mira", "trench", "mira", 4.0]],
+    "sun": [["Twelve Bells", "asha", "bonearch", "asha", 4.0], ["The Singing Cistern", "tobiah", "cistern", "marah", 15.0]],
+    "steppe": [["Kestrel's Father", "kestrel", "lonetree", "kestrel", 4.0], ["The Stolen Bell", "doran", "kurgan", "doran", 15.0]],
+}
+TALE_TAKEN = 0.8     # of a far land's tales a normal fellowship takes up while there
 FAR_DELVES = {"frost": "barrow", "quiet": "archive", "domes": "bunker", "steppe": "kurgan", "sun": "cistern"}      # an evening: two and a half hours
 
 # The bible's 100-hour arc: [hours by which, what]
@@ -135,6 +145,7 @@ class Bot:
         self.dry_runs = []
         self.dry_where = ""
         self.far_done = set()
+        self.surveyed = set()
         self.side_min = 0.0
 
     # -------------------------------------------------------------- the record
@@ -270,9 +281,11 @@ class Bot:
         self.found.add(pid)
         land, kind2 = r["far"], r["kind"]
         same = [x for x in self.d["ruins"] if x["far"] == land and x["kind"] == kind2]
-        if all(x["id"] in self.found for x in same):
+        if all(x["id"] in self.found for x in same) and (land, kind2) not in self.surveyed:
+            self.surveyed.add((land, kind2))
             self.note("survey", "Surveyed every %s of %s" % (kind2, land), milestone=True)
-            if all(x["id"] in self.found for x in self.d["ruins"] if x["far"] == land):
+            if all(x["id"] in self.found for x in self.d["ruins"] if x["far"] == land) and land not in self.surveyed:
+                self.surveyed.add(land)
                 self.note("survey", "Surveyed all of %s" % land, milestone=True)
 
     def visit_town(self, k, name):
@@ -438,6 +451,29 @@ class Bot:
                 self.fight_great(pid, name)
             else:
                 self.take_in(kind, pid, name)
+        self.far_tales(key)
+
+    def far_tales(self, key):
+        """A far land's two tales: its teller, the place (the nearest of its kind to them), back to whom it is for."""
+        used = set()
+        for title, who, kind, to, there in FAR_TALES.get(key, []):
+            if self.rng.random() > TALE_TAKEN:
+                return
+            home = self.person(who)
+            mine = [r for r in self.d["ruins"] if r["far"] == key and r["id"] not in used]
+            if not mine:
+                return
+            pick = [r for r in mine if r["kind"] == kind] or mine
+            r = min(pick, key=lambda r: dist(home, r["pos"]))
+            used.add(r["id"])
+            self.go(home, who)
+            self.spend(TALK)
+            self.go(r["pos"], title)
+            self.spend(there if r["id"] not in self.done else 3.0, side=True)
+            self.done.add(r["id"])
+            self.go(self.person(to), to)
+            self.spend(TALK)
+            self.note("tale", "Saw a tale through: %s" % title, milestone=True)
 
     def person(self, who):
         p = self.d["people"].get(who)

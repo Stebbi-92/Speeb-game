@@ -127,6 +127,7 @@ check serpent   debug_serpent  "SERPENT open_water_found=true" "SERPENT rose=tru
 check greatraid debug_great "GREAT seventh=true warn=1 tonight=0" "GREAT hosts=pilgrims,unlit,tide,iron" "GREAT spawned=[1-9][0-9]* alive=[0-9]+" "GREAT spoils=true"
 check powers  debug_powers   "POWERS built=true refused=true laid=true lighter=true ended=true"
 check tales   debug_tales    "TALES bad=\[\] told=([0-9]+)/\1"
+check fartales debug_fartales "FARTALES all=true"
 check newarms   debug_newarms  "NEWARMS knife=\[[1-2], 26\] sword=\[[2-3], 66\] axe=\[3, 125\] glaive=\[[2-3], 120\] flamer_burnt=[3-4]/4 jets=true fuel=true"
 check dev       debug_dev      "DEV opened=true buttons=[3-9][0-9] lands=6/6 unharmed=true spawned=[1-9] killed=[1-9] all_arms=true fast=true"
 check brew      debug_brew     "BREW first=mend again=breath third= sour=true got=keen have=1 learned=true keener=true ward=true fireproof=true kept=true panel=true"

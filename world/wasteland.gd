@@ -920,6 +920,10 @@ func _plan_far_ruins() -> void:
 		if WPlaces.SETTLEMENTS[k].get("second", false) or WPlaces.SETTLEMENTS[k].get("camp", false):
 			var sp := WPlaces.spos(k)
 			ruins = ruins.filter(func(ru): return not ru.has("far") or Vector2(ru.pos.x, ru.pos.z).distance_to(sp) > 90.0)
+	# Their spots, for the directions in the far lands' tales
+	for ru in ruins:
+		if ru.has("far"):
+			WPlaces.ruin_at[ru.id] = Vector2(ru.pos.x, ru.pos.z)
 
 
 ## Whether a far ruin's spot lies in the clearing of a place added later (a second town, an isle's camp),
@@ -5831,6 +5835,7 @@ func _build_ruin(r: Dictionary) -> void:
 		p.y = terrain.height_at(p.x, p.z)
 		if r.kind == "cistern":
 			p.y = maxf(p.y, float(n.get_meta("floor_y", p.y)))
+			r["top_y"] = float(n.get_meta("top_y", p.y + 4.0))   # the store's roof: the chest is always under it
 		elif r.kind == "lookout":
 			p.y = float(n.get_meta("top_y", p.y))
 		_crate("%s_%d" % [r.id, k], p, kind.loot, rr.randf() * TAU, r.kind == "vault" and k == 1)
@@ -18506,8 +18511,17 @@ func debug_tales() -> void:
 	var ruin_ids := {}
 	for r in ruins:
 		ruin_ids[r.id] = true
+	var far_told := 0
 	for sid in WQuests.STORIES:
-		var st: Dictionary = WQuests.STORIES[sid]
+		var st: Dictionary = quests.story(sid)
+		if st.is_empty():
+			bad.append("%s unplaced" % sid)
+			continue
+		if WQuests.STORIES[sid].has("pick"):
+			far_told += 1
+		var said: String = var_to_str(st.steps) + str(st.pitch)
+		if "{A" in said or "{B" in said:
+			bad.append("%s unfilled" % sid)
 		if not WPlaces.PEOPLE.has(st.giver):
 			bad.append("%s giver" % sid)
 		if "<dir" in WPlaces.words(st.pitch):
@@ -18534,7 +18548,75 @@ func debug_tales() -> void:
 	for r in ruins:
 		if WPlaces.ruin_story(str(r.id), str(r.kind)) != "":
 			told += 1
-	print("TALES bad=%s told=%d/%d" % [bad, told, ruins.size()])
+	print("TALES bad=%s told=%d/%d far=%d" % [bad, told, ruins.size(), far_told])
+	get_tree().quit()
+
+
+## Testing aid: the far lands' tales. Each land's first tale is offered in its town, taken, walked (its place
+## reached, its find searched out, the teller answered) and paid; then the second opens and is walked too.
+func debug_fartales() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var out: Array = []
+	var all_ok := true
+	for land in ["frost", "quiet", "domes", "sun", "steppe"]:
+		var bits: Array = []
+		for n in [1, 2]:
+			var sid := "%s%d" % [land, n]
+			var st: Dictionary = WQuests.STORIES[sid]
+			quests.refresh_offers()
+			var k := quests._find_offer(st.at, "story_" + sid)
+			if k < 0:
+				bits.append("%s:unoffered" % sid)
+				all_ok = false
+				break
+			quests.rq_accept(Net.me(), st.at, "story_" + sid)
+			var q: Dictionary = quests.quests.get("story_" + sid, {})
+			var own := true
+			for s in q.steps:
+				if s.has("ruin"):
+					var r = ruins.filter(func(x): return x.id == s.ruin)
+					own = own and r.size() == 1 and str(r[0].get("far", "")) == land
+			var coin0 := inv.count("coin")
+			var salt0 := inv.count("salt")
+			for guard in 8:
+				var s := quests.step_of(q)
+				if s.is_empty() or q.state != "active":
+					break
+				var stage := int(q.stage)
+				match s.t:
+					"reach":
+						var c = quests.target_of(q)
+						player.place(c + Vector3(3, 1.0, 3), 0.0)
+						await get_tree().create_timer(0.3).timeout
+						quests.on_event("move", {"pos": player.global_position})
+					"nest":
+						quests.advance(q.id, stage)   # (burning it is the nest's own check)
+					"recover":
+						for it in quests.cache_items(s.crate):
+							inv.add(it[0], it[1])
+						quests._check_recover()
+					"talk":
+						for o in quests.talk_options(s.who):
+							o[1].call()
+				await get_tree().create_timer(0.4).timeout
+				if int(q.stage) == stage and q.state == "active":
+					bits.append("%s:stuck@%d(%s)" % [sid, stage, s.t])
+					all_ok = false
+					break
+			var paid: bool = inv.count("salt") > salt0 and (n == 1 or inv.count("coin") > coin0)
+			var done: bool = flags.has("done_" + sid)
+			all_ok = all_ok and done and paid and own
+			bits.append("%s:done=%s paid=%s own=%s" % [sid, done, paid, own])
+			if not done:
+				break
+		out.append(" ".join(bits))
+	for l in out:
+		print("FARTALES ", l)
+	print("FARTALES all=%s" % all_ok)
 	get_tree().quit()
 
 
@@ -22454,7 +22536,9 @@ func debug_sunward() -> void:
 	if cis != null:
 		var cp: Vector3 = crates[str(cis.id) + "_0"].pos
 		var want: Vector3 = cis.pos + Vector3(0, 0, -5.9).rotated(Vector3.UP, float(cis.yaw))
-		chest_in = Vector2(cp.x - want.x, cp.z - want.z).length() < 0.5 and cp.y < cis.pos.y + 1.0
+		# In the store at the back, on its floor (or the sand drifted into it), under its roof: on a slope the sand
+		# there can stand a metre or more above the middle of the tank, so the roof is the bound, not the middle
+		chest_in = Vector2(cp.x - want.x, cp.z - want.z).length() < 0.5 and cp.y < float(cis.get("top_y", cis.pos.y + 1.0)) - 1.2
 	# The lookout's cache is up on top, well above the sand
 	var up := false
 	if look != null and crates.has(str(look.id) + "_0"):

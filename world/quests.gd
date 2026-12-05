@@ -200,6 +200,91 @@ const STORIES := {
 			{"t": "talk", "who": "gorm", "text": "Bring the chart to Gorm at Emberhollow.", "ask": "The chart. Coal, it says, here.",
 				"say": "On Cogwright itself. So that is what fed the engines.\n\nI will send men when the sea is calm. You have done the hollow a great service, and it will not forget.", "take": ["coal_chart", 1]},
 		], "reward": {"salt": 90, "items": [["coin", 3], ["torchwood", 4]], "rep": 3}},
+	# The far lands' own tales (0.33): each land's people tell two, the second opening when the first is done.
+	# Their places differ from world to world: "pick" names a land's kind of place, and {A}, {A.n} in the words
+	# stand for the one nearest the teller (see story()).
+	"frost1": {"title": "The Law-Staff", "giver": "sigrun", "at": "hearthholm", "pick": {"A": ["frost", "raventree"]},
+		"pitch": "When the Thing-field fell, the last law-speaker hung his staff in a raven tree, {A.n}, <dir:R:{A}:hearthholm> of here, so the dead would not take it. I would speak the law again. I need the staff.",
+		"steps": [
+			{"t": "reach", "ruin": "{A}", "text": "Find {A.n}, <dir:R:{A}:hearthholm> of Hearthholm."},
+			{"t": "recover", "crate": "{A}_0", "item": "law_staff", "text": "Search {A.n} for the law-speaker's staff."},
+			{"t": "talk", "who": "sigrun", "text": "Bring the staff to Sigrun at Hearthholm.", "ask": "The staff. The ravens let me take it.",
+				"say": "They knew it was not theirs. Ravens keep better law than men.\n\nOne thing is missing. The law is sworn on a ring, and the ring went into a barrow with the last man who wore it. Eydis at Rimefold knows the barrows. Ask her.", "take": ["law_staff", 1]},
+		], "reward": {"salt": 80, "items": [["ice_iron", 3]], "rep": 3}},
+	"frost2": {"title": "The Oath-Ring", "giver": "eydis", "at": "rimefold", "after": "done_frost1", "pick": {"B": ["frost", "barrow"]},
+		"pitch": "Sigrun sent you. The ring is in {B.n}, <dir:R:{B}:rimefold> of here. Its dead do not like the forge, and they will not like you.",
+		"steps": [
+			{"t": "reach", "ruin": "{B}", "text": "Find {B.n}, <dir:R:{B}:rimefold> of Rimefold."},
+			{"t": "recover", "crate": "{B}_0", "item": "oath_ring", "text": "Go down into {B.n} and take the oath-ring from its chest."},
+			{"t": "talk", "who": "sigrun", "text": "Bring the oath-ring to Sigrun at Hearthholm.", "ask": "The ring. It was cold through my glove.",
+				"say": "It always was. On the next clear day I will stand on the Thing-field and speak the law, the whole of it, from memory. The dead may listen if they like.\n\nTake this. It is from the town's own chest. We do not give it lightly.", "take": ["oath_ring", 1]},
+		], "reward": {"salt": 120, "items": [["fittings_storied", 1], ["coin", 4]], "rep": 4}},
+	"quiet1": {"title": "Stored Light", "giver": "wenna", "at": "lenscamp", "pick": {"A": ["quiet", "archive"]},
+		"pitch": "Cogwright paid me to find a jar of stored light. There is one in {A.n}, <dir:R:{A}:lenscamp> of the camp, if the archive still keeps it. I never had the nerve to go down.",
+		"steps": [
+			{"t": "reach", "ruin": "{A}", "text": "Find {A.n}, <dir:R:{A}:lenscamp> of Lens Camp."},
+			{"t": "recover", "crate": "{A}_0", "item": "stored_light", "text": "Go down into {A.n} and find the jar of stored light."},
+			{"t": "talk", "who": "wenna", "text": "Bring the jar to Wenna at Lens Camp.", "ask": "The jar. It is warm, and it glows when you cover it.",
+				"say": "So it is real. Thirty years I said it was.\n\nI will not sell it to Cogwright. I will keep it by my bed. Teodor has been asking after you. Something about his teacher.", "take": ["stored_light", 1]},
+		], "reward": {"salt": 80, "items": [["lens_glass", 3]], "rep": 3}},
+	"quiet2": {"title": "The Teacher's Loupe", "giver": "teodor", "at": "lenscamp", "after": "done_quiet1", "pick": {"B": ["quiet", "sleepers"]},
+		"pitch": "My teacher went into {B.n}, <dir:R:{B}:lenscamp> of here, to cut one last lens. He did not come out. I would like his loupe. It is the only thing he never lent me.",
+		"steps": [
+			{"t": "reach", "ruin": "{B}", "text": "Find {B.n}, <dir:R:{B}:lenscamp> of Lens Camp."},
+			{"t": "nest", "ruin": "{B}", "text": "Something has nested where he lay. Burn it out."},
+			{"t": "recover", "crate": "{B}_0", "item": "teacher_loupe", "text": "Search {B.n} for the teacher's loupe."},
+			{"t": "talk", "who": "teodor", "text": "Bring the loupe to Teodor at Lens Camp.", "ask": "His loupe. The glass is not even scratched.",
+				"say": "Of course not. He would sooner have scratched his eye.\n\nThank you. I will grind you something with it one day. For now, take this. He would want it used, not kept.", "take": ["teacher_loupe", 1]},
+		], "reward": {"salt": 120, "items": [["fittings_storied", 1], ["coin", 4]], "rep": 4}},
+	"domes1": {"title": "Dren's Pay Roll", "giver": "brann", "at": "hatchpost", "pick": {"A": ["domes", "bunker"]},
+		"pitch": "Dren paid the dome-builders from a strongroom in {A.n}, <dir:R:{A}:hatchpost> of here. The last pay never went out. My grandmother's name is on that roll.",
+		"steps": [
+			{"t": "reach", "ruin": "{A}", "text": "Find {A.n}, <dir:R:{A}:hatchpost> of Hatch Post."},
+			{"t": "recover", "crate": "{A}_0", "item": "pay_roll", "text": "Go into {A.n} and search its strongroom for the pay roll."},
+			{"t": "talk", "who": "brann", "text": "Bring the roll to Brann at Hatch Post.", "ask": "The roll, and no pay with it.",
+				"say": "The pay I never expected. The roll I did. There. Hatch, Ada. Forty days owing.\n\nMira wants a word with you. She has been looking at the trenches again.", "take": ["pay_roll", 1]},
+		], "reward": {"salt": 80, "items": [["dome_steel", 3]], "rep": 3}},
+	"domes2": {"title": "The Gun-Layer's Book", "giver": "mira", "at": "hatchpost", "after": "done_domes1", "pick": {"B": ["domes", "trench"]},
+		"pitch": "The battery trench at {B.n}, <dir:R:{B}:hatchpost> of the post, still has its gun-layer's book. It says which shells are duds. I would like to stop guessing.",
+		"steps": [
+			{"t": "reach", "ruin": "{B}", "text": "Find {B.n}, <dir:R:{B}:hatchpost> of Hatch Post."},
+			{"t": "recover", "crate": "{B}_0", "item": "layers_book", "text": "Search {B.n} for the gun-layer's book."},
+			{"t": "talk", "who": "mira", "text": "Bring the book to Mira at Hatch Post.", "ask": "The book. Every shell, every row, ticked or crossed.",
+				"say": "Ticked is sound, crossed is a dud. Somebody kept this to the last day.\n\nNow we can clear the trenches without losing hands. Take this, with the post's thanks.", "take": ["layers_book", 1]},
+		], "reward": {"salt": 120, "items": [["fittings_storied", 1], ["coin", 4]], "rep": 4}},
+	"sun1": {"title": "Twelve Bells", "giver": "asha", "at": "hanging", "pick": {"A": ["sun", "bonearch"]},
+		"pitch": "Twelve beasts, twelve bells, lost on the Long Road. The drovers say one bell hangs from {A.n}, <dir:R:{A}:hanging> of here. I want it back.",
+		"steps": [
+			{"t": "reach", "ruin": "{A}", "text": "Find {A.n}, <dir:R:{A}:hanging> of the Hanging Town."},
+			{"t": "recover", "crate": "{A}_0", "item": "caravan_bell", "text": "Search {A.n} for the caravan bell."},
+			{"t": "talk", "who": "asha", "text": "Bring the bell to Asha at the Hanging Town.", "ask": "One bell. It still has your mark on it.",
+				"say": "My mother's mark. That was the lead beast's bell.\n\nEleven more are out there. One is enough for now. Tobiah has been asking for you. He says the rock is talking about a cistern.", "take": ["caravan_bell", 1]},
+		], "reward": {"salt": 80, "items": [["sunglass", 3]], "rep": 3}},
+	"sun2": {"title": "The Singing Cistern", "giver": "tobiah", "at": "hanging", "after": "done_sun1", "pick": {"B": ["sun", "cistern"]},
+		"pitch": "The rock tells me {B.n}, <dir:R:{B}:hanging> of here, is singing. A dry cistern should not sing. Go down and stop it, and take what you find to Marah at Shadewell. She keeps the cisterns.",
+		"steps": [
+			{"t": "reach", "ruin": "{B}", "text": "Find {B.n}, <dir:R:{B}:hanging> of the Hanging Town."},
+			{"t": "nest", "ruin": "{B}", "text": "Something sings in the cistern's dust. Burn out its nest."},
+			{"t": "recover", "crate": "{B}_0", "item": "cistern_seal", "text": "Search the cistern's store for its keeper's seal."},
+			{"t": "talk", "who": "marah", "text": "Bring the seal to Marah at Shadewell.", "ask": "A cistern-keeper's seal. The cistern has stopped singing.",
+				"say": "This was my grandmother's sister's cistern. She sealed it when it ran dry, and walked here with nothing.\n\nWater first, then trade. That is the law. Drink, then take this.", "take": ["cistern_seal", 1]},
+		], "reward": {"salt": 120, "items": [["fittings_storied", 1], ["coin", 4]], "rep": 4}},
+	"steppe1": {"title": "Kestrel's Father", "giver": "kestrel", "at": "stillwater", "pick": {"A": ["steppe", "lonetree"]},
+		"pitch": "My father rode out to the Spine and did not come back. They found his cat by {A.n}, <dir:R:{A}:stillwater> of here. His saddle-bag was not on it.",
+		"steps": [
+			{"t": "reach", "ruin": "{A}", "text": "Find {A.n}, <dir:R:{A}:stillwater> of Stillwater."},
+			{"t": "recover", "crate": "{A}_0", "item": "rider_bag", "text": "Search {A.n} for the rider's saddle-bag."},
+			{"t": "talk", "who": "kestrel", "text": "Bring the saddle-bag to Kestrel at Stillwater.", "ask": "His saddle-bag. There is a rag tied to the tree, too.",
+				"say": "He tied one every time he passed. So he got that far.\n\nI will still ride to the Spine. But not alone, and not yet. Doran at Hornring knew him. He would want to hear this.", "take": ["rider_bag", 1]},
+		], "reward": {"salt": 80, "items": [["steppe_horn", 3]], "rep": 3}},
+	"steppe2": {"title": "The Stolen Bell", "giver": "doran", "at": "hornring", "after": "done_steppe1", "pick": {"B": ["steppe", "kurgan"]},
+		"pitch": "Kestrel's father carried a bell from my posts, to find his way home. The guard of {B.n}, <dir:R:{B}:hornring> of here, took it down into the mound. Bring it back up.",
+		"steps": [
+			{"t": "reach", "ruin": "{B}", "text": "Find {B.n}, <dir:R:{B}:hornring> of Hornring."},
+			{"t": "recover", "crate": "{B}_0", "item": "post_bell", "text": "Go down into {B.n} and take back the bell."},
+			{"t": "talk", "who": "doran", "text": "Bring the bell to Doran at Hornring.", "ask": "Your bell. It rang once, on the way out of the mound.",
+				"say": "Then it knew it was going home.\n\nI will hang it on the post nearest Stillwater. Kestrel can hear it from there. Take this, with the ring's thanks.", "take": ["post_bell", 1]},
+		], "reward": {"salt": 120, "items": [["fittings_storied", 1], ["coin", 4]], "rep": 4}},
 }
 
 const KEEPSAKES := ["a child's carved cat", "her mother's prayer beads", "the bell from our chapel", "a box of letters", "my father's knife", "a painted icon of Speeb", "the deed to our well", "his spectacles"]
@@ -587,15 +672,71 @@ func refresh_offers() -> void:
 		for o in list:
 			if o.get("story", "") == sid:
 				has = true
-		if not has:
+		if not has and not story(sid).is_empty():
 			list.append(_story_offer(sid))
 	w.shared("_w_offers", [offers])
 
 
 func _story_offer(sid: String) -> Dictionary:
-	var st: Dictionary = STORIES[sid]
+	var st: Dictionary = story(sid)
 	return {"id": "story_" + sid, "story": sid, "title": st.title, "giver": st.giver, "at": st.at, "pitch": st.pitch,
 		"steps": st.steps, "reward": st.reward, "stage": 0, "have": 0, "state": "offered"}
+
+
+## A tale as this world tells it: a far tale's places are picked here, each the nearest of its kind of place
+## to the teller's town (another of that land if the world has none of the kind), and filled into its words.
+## Empty if the world has no such land.
+func story(sid: String) -> Dictionary:
+	var st: Dictionary = STORIES[sid].duplicate(true)
+	if not st.has("pick"):
+		return st
+	var home := WPlaces.spos(st.at)
+	var subs := {}
+	var used := {}
+	for key in st.pick:
+		var want: Array = st.pick[key]
+		var r = _far_pick(str(want[0]), str(want[1]), home, used)
+		if r == null:
+			return {}
+		used[r.id] = true
+		subs["{%s}" % key] = str(r.id)
+		subs["{%s.n}" % key] = str(r.name)
+	st.erase("pick")
+	return _filled(st, subs)
+
+
+func _far_pick(land: String, kind: String, home: Vector2, used: Dictionary):
+	var best = null
+	var bd := INF
+	var other = null
+	var od := INF
+	for r in w.ruins:
+		if str(r.get("far", "")) != land or used.has(r.id):
+			continue
+		var d := home.distance_to(Vector2(r.pos.x, r.pos.z))
+		if r.kind == kind and d < bd:
+			best = r
+			bd = d
+		if d < od:
+			other = r
+			od = d
+	return best if best != null else other
+
+
+func _filled(v, subs: Dictionary):
+	if v is String:
+		var out: String = v
+		for k in subs:
+			out = out.replace(k, subs[k])
+		return out
+	if v is Array:
+		return (v as Array).map(func(x): return _filled(x, subs))
+	if v is Dictionary:
+		var d := {}
+		for k in v:
+			d[k] = _filled(v[k], subs)
+		return d
+	return v
 
 
 func _make_offer(k: String, rr: RandomNumberGenerator) -> Dictionary:

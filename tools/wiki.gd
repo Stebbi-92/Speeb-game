@@ -223,7 +223,7 @@ func _hour(h: float) -> String:
 
 
 func _tales() -> void:
-	var t := "# Tales\n\n" + NOTE + "The people of the towns have their own stories. Each tale is offered by one person; some open only when an earlier tale is done.\n\n| Tale | Who | Where | Opens after |\n|---|---|---|---|\n"
+	var t := "# Tales\n\n" + NOTE + "The people of the towns have their own stories. Each tale is offered by one person; some open only when an earlier tale is done. The far lands' people tell two tales each, sending you to that land's own places; which barrow or tree it is changes from world to world.\n\n| Tale | Who | Where | Opens after |\n|---|---|---|---|\n"
 	for sid in WQuests.STORIES:
 		var st: Dictionary = WQuests.STORIES[sid]
 		var after := ""
