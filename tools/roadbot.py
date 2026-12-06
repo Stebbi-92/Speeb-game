@@ -788,7 +788,7 @@ class Bot:
     @staticmethod
     def daybooks(st):
         """The day-books a main step asks, whatever its shape: an items list ([id, n] or ids), item, key or give."""
-        out = []
+        out = [k["book"] for k in st.get("keeps", []) if isinstance(k, dict) and k.get("book")]
         for k in ("items", "item", "key", "give", "need", "want"):
             v = st.get(k)
             for x in (v if isinstance(v, list) else [v]):
@@ -858,7 +858,7 @@ class Bot:
             t = st["t"]
             nxt = main[n + 1] if n + 1 < len(main) else None
             books = self.daybooks(st)
-            if books or t == "recover":
+            if books or t in ("recover", "books"):
                 self.recover_daybooks(st, books, nxt)
             elif t == "reach":
                 self.go(st["pos"], st["at"])
