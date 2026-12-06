@@ -211,9 +211,10 @@ WARD = {"dunes": 8.0, "forest": 8.0, "salt": 12.0, "marsh": 12.0, "basalt": 15.0
 FAR_TIER5 = ("frost", "sun", "steppe")
 
 # The bible's 100-hour arc: [hours by which, what]
-ARC = [(1, "beacon 1"), (12, "beacons 2 and 3"), (30, "beacons 4 and 5, the sea opens"),
-       (55, "beacons 6 and 7"), (85, "beacon 8"), (100, "the ninth, an ending")]
-ARC_BEACON = {1: 1, 2: 12, 3: 12, 4: 30, 5: 30, 6: 55, 7: 55, 8: 85, 9: 100}
+# The bible's arc (updated 2026-12-06 to the bot's normal pace with side work; Steve kept the long road)
+ARC = [(1, "beacon 1"), (13, "beacons 2 and 3"), (35, "beacons 4 and 5, the sea opens"),
+       (62, "beacon 6"), (75, "beacon 7"), (92, "beacon 8"), (128, "the ninth"), (132, "an ending")]
+ARC_BEACON = {1: 1, 2: 13, 3: 13, 4: 35, 5: 35, 6: 62, 7: 75, 8: 92, 9: 128}
 
 
 def dist(a, b):
