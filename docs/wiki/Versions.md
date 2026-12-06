@@ -2,6 +2,12 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.34.0 (names on the road)
+
+- **The Order's day-books:** after the fourth fire, bring Ione the day-books of the three keeps in the hard lands.
+- **Wanted:** every town posts named champions of its land to hunt, four per town.
+- **The Drowned Fleet:** six named grey ships, each with a keepsake.
+
 ## 0.33.0 (tales of the far lands)
 
 - **Far-land tales:** each far land's people tell two tales, sending you to that land's own places.

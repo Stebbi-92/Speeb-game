@@ -1,3 +1,10 @@
+Brelm alpha 0.34.0: names on the road
+
+- The Order's day-books: after the fourth fire, Ione asks why the beacons went out. Find the Order's three keeps on the Salt Flats, the Tar Marsh and the Basalt Heights, held by each land's own forms, and bring her their day-books. Anyone in the fellowship can hand one in. Older worlds get the keeps too.
+- Wanted: from the second fire, every town puts a price on a named champion of its own land. One notice at a time, four per town. Bring back its mark for coin and standing. Every third one in a land also pays a fitting, and the town keeps the names.
+- The Drowned Fleet: the grey ships on the Grey Sea are now six named ships of the old Lamp Fleet. Each gives up its own keepsake the first time its hold is opened, and the journal counts them.
+- An in-game update from 0.33.
+
 Brelm alpha 0.33.0: tales of the far lands
 
 - Far-land tales: each far land's people tell two tales of their own, the second opening when the first is done. Sigrun's law-staff and the oath-ring on the Frostmark, Wenna's stored light and Teodor's loupe on Quietglass, Dren's pay roll and the gun-layer's book at Hatch Post, Asha's caravan bell and the singing cistern on the Sunward Reach, and Kestrel's father and the stolen bell on the Pale Steppe. Which barrow or tree it is changes from world to world.
