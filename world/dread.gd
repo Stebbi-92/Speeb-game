@@ -96,6 +96,7 @@ func host_spawn(at: Vector3, tier: int) -> void:
 	var pool: Array = FORMS[clampi(tier, 1, 4) - 1].duplicate()
 	if w._unseen_count() >= 1:
 		pool.erase("unseen")
-	var e = w._spawn_near(pool[randi() % pool.size()], at, 18.0, 28.0, true)
+	var e = w._spawn_near(pool[randi() % pool.size()], at, 18.0, 28.0, true, true)
 	if e:
 		e.set_meta("raid", true)
+		e.set_meta("night_raid", true)

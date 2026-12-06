@@ -2378,9 +2378,10 @@ func second_front(vigil_at: Vector3, force := false, vi := -1):
 		get_tree().create_timer(randf_range(8.0, 40.0), false).timeout.connect(func():
 			if is_instance_valid(self):
 				f.came = int(f.came) + 1
-				var e = _spawn_near(roster[randi() % roster.size()], c, BASE_SAFE - 12.0, BASE_SAFE + 6.0, true)
+				var e = _spawn_near(roster[randi() % roster.size()], c, BASE_SAFE - 12.0, BASE_SAFE + 6.0, true, true)
 				if e:
-					e.set_meta("raid", true))
+					e.set_meta("raid", true)
+					e.set_meta("night_raid", true))
 	return c
 
 
@@ -5867,10 +5868,13 @@ func nap() -> void:
 ## Forms that stray onto safe ground at night are taken by it, unless they came to raid.
 func _keep_safe() -> void:
 	for e in enemies:
-		if not is_instance_valid(e) or not e.is_alive() or e.has_meta("raid") or e.boss != "":
+		if not is_instance_valid(e) or not e.is_alive() or e.boss != "":
 			continue
 		var p: Vector3 = e.global_position
-		if settlement_at(p, TOWN_SAFE - 6.0) != "" or base_at(p, -4.0) >= 0:
+		# A raid is meant to come into a camp, but none of the night's raiders may stand within a town's watch:
+		# there it has no one it may hunt, and it would stand there still until dawn ("raid" alone also marks
+		# what a check or a story puts down on purpose)
+		if (settlement_at(p, TOWN_SAFE - 6.0) != "" and (not e.has_meta("raid") or e.has_meta("night_raid"))) or (base_at(p, -4.0) >= 0 and not e.has_meta("raid")):
 			e.die(false)
 
 
@@ -5890,8 +5894,8 @@ func _maybe_raid() -> void:
 	var camps: Array = []
 	for pid in pieces:
 		var pc: Dictionary = pieces[pid]
-		if pc.kind != "campfire" or raiding.has(pid):
-			continue
+		if pc.kind != "campfire" or raiding.has(pid) or settlement_at(pc.pos, TOWN_SAFE) != "":
+			continue   # (a fire within a town's watch is the town's to keep)
 		for t in targets():
 			if t.global_position.distance_to(pc.pos) < 80.0:
 				camps.append(pid)
@@ -5910,9 +5914,10 @@ func _maybe_raid() -> void:
 	for k in n:
 		get_tree().create_timer(randf_range(2.0, 20.0), false).timeout.connect(func():
 			if is_instance_valid(self) and night:
-				var e = _spawn_near(roster[randi() % roster.size()], c, BASE_SAFE - 12.0, BASE_SAFE + 6.0, true)
+				var e = _spawn_near(roster[randi() % roster.size()], c, BASE_SAFE - 12.0, BASE_SAFE + 6.0, true, true)
 				if e:
-					e.set_meta("raid", true))
+					e.set_meta("raid", true)
+					e.set_meta("night_raid", true))
 
 
 ## Whether this pilgrim carries the power with this key (see POWERS) now.
@@ -6027,55 +6032,81 @@ func _great_warning() -> void:
 
 
 ## The seventh night: three waves fall on every camp a pilgrim is keeping, or on the pilgrims themselves.
+## Never on a town: one within a town's watch with no camp near draws the host nowhere (it had come down among
+## the houses, where the watch's peace left it standing still with no one it might hunt). Each wave looks
+## again, so one who walks out of the gates in the night is found.
 func _great_raid() -> void:
-	var spots: Array = []
-	for t in targets():
-		var at: Vector3 = t.global_position
-		var best := -1
-		var bd := 150.0
-		for pid in pieces:
-			var pc: Dictionary = pieces[pid]
-			if pc.kind == "campfire" and pc.pos.distance_to(at) < bd:
-				bd = pc.pos.distance_to(at)
-				best = pid
-		var c: Vector3 = pieces[best].pos if best >= 0 else at
-		var dup := false
-		for o in spots:
-			if o.distance_to(c) < 60.0:
-				dup = true
-		if not dup:
-			spots.append(c)
-	if spots.is_empty():
-		return
+	var spots := _great_spots()
 	var host := great_host()
 	great = {"spawned": 0, "spots": spots, "host": host}
 	for c in spots:
 		shared("_w_great", [c, host])
+	if spots.is_empty():
+		shared("_w_great", [Vector3.INF, host])
 	var per := WCrowd.scale(self, 8 + mini(nights / 2, 8))
 	for wave in 3:
 		get_tree().create_timer(wave * 100.0 + 1.0, false).timeout.connect(func():
 			if not is_instance_valid(self) or not night:
 				return
-			for c in spots:
+			var now := _great_spots()
+			var told: Array = great.get("spots", [])
+			for c in now:
+				if not told.any(func(o): return o.distance_to(c) < 60.0):
+					told.append(c)
+					shared("_w_great", [c, host])
+			great["spots"] = told
+			for c in now:
 				# Half of each wave is the night's own host, the rest the land's forms; the last wave brings its lead
 				var roster: Array = forms_at(c)
 				var band: Array = GREAT_HOSTS[host].band
 				if wave == 2:
 					for lead in GREAT_HOSTS[host].leads:
-						var le = _spawn_near(lead, c, 40.0, 55.0, true)
+						var le = _spawn_near(lead, c, 40.0, 55.0, true, true)
 						if le:
 							le.set_meta("raid", true)
+							le.set_meta("night_raid", true)
 							le.set_meta("great", true)
 							great.spawned = int(great.get("spawned", 0)) + 1
 				for k in per + wave * 2:
 					get_tree().create_timer(randf_range(0.0, 25.0), false).timeout.connect(func():
 						if is_instance_valid(self) and night:
 							var kind: String = "elite" if randf() < 0.06 + wave * 0.04 else (band[randi() % band.size()] if randf() < 0.5 else roster[randi() % roster.size()])
-							var e = _spawn_near(kind, c, 38.0, 55.0, true)
+							var e = _spawn_near(kind, c, 38.0, 55.0, true, true)
 							if e:
 								e.set_meta("raid", true)
+								e.set_meta("night_raid", true)
 								e.set_meta("great", true)
 								great.spawned = int(great.get("spawned", 0)) + 1))
+
+
+## Where the great raid falls tonight, one place for each pilgrim (those close together share one).
+func _great_spots() -> Array:
+	var spots: Array = []
+	for t in targets():
+		var c := great_spot(t.global_position)
+		if c == Vector3.INF:
+			continue
+		if not spots.any(func(o): return o.distance_to(c) < 60.0):
+			spots.append(c)
+	return spots
+
+
+## Where the great raid falls for one standing here: the camp they keep near by (a lit campfire within 150 m,
+## never one within a town's watch), else where they stand in the open; Vector3.INF within a town's watch
+## with no camp near, for the town's walls keep the night out.
+func great_spot(at: Vector3) -> Vector3:
+	var best := -1
+	var bd := 150.0
+	for pid in pieces:
+		var pc: Dictionary = pieces[pid]
+		if pc.kind == "campfire" and pc.pos.distance_to(at) < bd and settlement_at(pc.pos, TOWN_SAFE) == "":
+			bd = pc.pos.distance_to(at)
+			best = pid
+	if best >= 0:
+		return pieces[best].pos
+	if settlement_at(at, TOWN_SAFE) != "":
+		return Vector3.INF
+	return at
 
 
 ## The seventh night's host changes as the lands are lit: the dead come first, then the Unlit march
@@ -6110,8 +6141,12 @@ func _w_great(at: Vector3, host := "pilgrims") -> void:
 	sfx("bell", 0)
 	for k in 3:
 		get_tree().create_timer(0.8 * (k + 1), false).timeout.connect(func(): sfx("bell", -3, null, 0.75))
-	var d := int(player.global_position.distance_to(at))
 	var gh: Dictionary = GREAT_HOSTS.get(host, GREAT_HOSTS.pilgrims)
+	if at == Vector3.INF:
+		# Everyone is within a town's watch, with no camp near: the host walks the open waste instead
+		hud.alert_banner(gh.name, "It walks the open waste tonight. The town's walls keep it out; step outside them, and it finds you.")
+		return
+	var d := int(player.global_position.distance_to(at))
 	hud.alert_banner(gh.name, ("They are coming for your camp, %d m away. " % d if d > 40 else "Three waves. Hold until dawn. ") + gh.text)
 
 
@@ -8528,6 +8563,8 @@ func _apply_time(force: bool) -> void:
 	weather.apply_env(env, night_k)
 	# The hour, the land and the weather each thicken the haze; together they may not white it out
 	env.fog_density = minf(env.fog_density, FOG_CAP)
+	if _scrub_fx:
+		_scrub_fx.fallback = env.fog_light_color   # a pixel put back reads as a little more haze
 	if _stars:
 		_stars.material_override.albedo_color.a = clampf(night_k * 1.5 - 0.3, 0.0, 1.0)
 		# Once the page is written, Speeb's gaze has left the waste: no stars
@@ -8834,7 +8871,9 @@ func _roam() -> void:
 		return
 
 
-func _spawn_near(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := false) -> LesserSpeeb:
+## anywhere: it may rise within a camp's or a lit beacon's ground (a raid on a camp). no_town: never within a
+## town's watch, even so (the night's raids: a town is always safe).
+func _spawn_near(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := false, no_town := false) -> LesserSpeeb:
 	# However many walk, the waste never wakes more than the machine can carry
 	if alive_count() >= WCrowd.ALIVE_CAP and not kind in ["elite", "saucer"]:
 		return null
@@ -8843,11 +8882,11 @@ func _spawn_near(kind: String, c: Vector3, rmin: float, rmax: float, anywhere :=
 	if randf() >= m:
 		return null
 	if m > 1.0 and randf() < m - 1.0 and kind != "saucer" and kind != "elite":
-		_spawn_one(kind, c, rmin, rmax, anywhere)
-	return _spawn_one(kind, c, rmin, rmax, anywhere)
+		_spawn_one(kind, c, rmin, rmax, anywhere, no_town)
+	return _spawn_one(kind, c, rmin, rmax, anywhere, no_town)
 
 
-func _spawn_one(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := false) -> LesserSpeeb:
+func _spawn_one(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := false, no_town := false) -> LesserSpeeb:
 	var space := get_world_3d().direct_space_state
 	for attempt in 12:
 		var a := randf() * TAU
@@ -8859,6 +8898,8 @@ func _spawn_one(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := 
 			continue   # nothing rises out of the open sea (save what lives in it)
 		var p := Vector3(x, gy + (randf_range(7.0, 9.0) if kind == "saucer" else (0.6 if kind == "spider" else randf_range(1.2, 2.2))), z)
 		if safe_at(p) and not anywhere:
+			continue
+		if no_town and settlement_at(p, TOWN_SAFE) != "":
 			continue
 		var q := PhysicsShapeQueryParameters3D.new()
 		var s := SphereShape3D.new()
@@ -21632,13 +21673,13 @@ func debug_gfx() -> void:
 	var q0: int = Game.quality
 	Game.quality = 0
 	apply_quality()
-	var low: bool = not _scrub_mi.visible and sun.directional_shadow_max_distance <= 45.0 and not env.glow_enabled and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	var low: bool = not scrub_on() and sun.directional_shadow_max_distance <= 45.0 and not env.glow_enabled and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	Game.quality = 1
 	apply_quality()
 	var back: bool = sun.directional_shadow_max_distance == 90.0 and env.glow_enabled and not env.ssao_enabled
 	Game.quality = 2
 	apply_quality()
-	var high: bool = _scrub_mi.visible and env.ssao_enabled and sun.directional_shadow_max_distance == 90.0
+	var high: bool = scrub_on() and env.ssao_enabled and sun.directional_shadow_max_distance == 90.0
 	Game.quality = q0
 	apply_quality()
 	Game.render_scale = 2
@@ -22323,6 +22364,79 @@ func debug_townsafe() -> void:
 	player.place(c + Vector3(0, 0.5, float(WPlaces.SETTLEMENTS.cinderwick.radius) + 80.0), 0.0)
 	await get_tree().create_timer(1.5).timeout
 	print("TOWNSAFE low=%s held=%s out=%s raised=%s" % [low, held, not wp.in_town, wp._holder.rotation.x > -0.1])
+	get_tree().quit()
+
+
+## Test: the seventh night's great raid never comes down inside a town. A pilgrim within a town's watch (one in
+## the Rust Dunes if there is one) with no camp near draws no spot and no foe rises in any town; one who walks out
+## in the night is found by the next wave, out in the open; a night raider that ends up in a town is unmade, not
+## left standing; what a check puts down on purpose ("raid" alone) is left be.
+func debug_greattown() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true   # the forms stand and strike no one: only where they rise is looked at
+	var tk := ""
+	for k in WPlaces.SETTLEMENTS:
+		if tk == "" or land_at(gpos(WPlaces.spos(k))) == "dunes":
+			tk = k
+			if land_at(gpos(WPlaces.spos(k))) == "dunes":
+				break
+	var tc := gpos(WPlaces.spos(tk))
+	var tr := float(WPlaces.SETTLEMENTS[tk].radius)
+	player.place(tc + Vector3(4, 0.5, 4), 0.0)
+	for e in enemies:
+		if is_instance_valid(e):
+			e.die(false)
+	await get_tree().create_timer(1.0).timeout
+	var n := nights
+	while not great_night(n + 1):
+		n += 1
+	nights = n
+	clock = weather.dusk() + 0.5
+	night = true
+	var spot_in := great_spot(player.global_position)
+	Engine.time_scale = 6.0
+	_great_raid()
+	var town_spots: int = great.get("spots", []).size()
+	await get_tree().create_timer(40.0, false).timeout   # the first wave (and its stragglers)
+	var in_town := 0
+	for e in enemies:
+		if is_instance_valid(e) and e.is_alive() and settlement_at(e.global_position, TOWN_SAFE) != "":
+			in_town += 1
+	var spawned_in := int(great.get("spawned", 0))
+	# Out of the gates: the next wave finds the pilgrim in the open
+	var inward := Vector3(-tc.x, 0, -tc.z).normalized()   # toward the heart of the waste: dry ground
+	var out := Vector3.INF
+	for k in 16:
+		var q := tc + inward.rotated(Vector3.UP, k * 0.4) * (tr + TOWN_SAFE + 120.0)
+		if not terrain.is_water(q.x, q.z, 0.5) and settlement_at(q, TOWN_SAFE + 60.0) == "" and not safe_at(q):
+			out = gpos(Vector2(q.x, q.z))
+			break
+	player.place(out + Vector3(0, 0.5, 0), 0.0)
+	player.process_mode = Node.PROCESS_MODE_DISABLED   # held where it stands: at this pace it would fall through ground not yet laid
+	var spot_out := great_spot(player.global_position)
+	await get_tree().create_timer(96.0, false).timeout
+	var spawned_out := int(great.get("spawned", 0)) - spawned_in
+	var near_out := 0
+	for e in enemies:
+		if is_instance_valid(e) and e.is_alive() and e.has_meta("great"):
+			if settlement_at(e.global_position, TOWN_SAFE) != "":
+				in_town += 1
+			elif e.global_position.distance_to(out) < 70.0:
+				near_out += 1
+	Engine.time_scale = 1.0
+	player.process_mode = Node.PROCESS_MODE_INHERIT
+	# One that strayed in: unmade at the next look; one a check put down on purpose stays
+	var stray = spawn_at("hollow", tc + Vector3(2, 1.5, -3))
+	stray.set_meta("raid", true)
+	stray.set_meta("night_raid", true)
+	var kept = spawn_at("hollow", tc + Vector3(-3, 1.5, 2))
+	kept.set_meta("raid", true)
+	_keep_safe()
+	var stray_gone: bool = not stray.is_alive()
+	var kept_ok: bool = kept.is_alive()
+	print("GREATTOWN town=%s inside_spot=%s town_spots=%d spawned_in=%d in_town=%d" % [tk, spot_in == Vector3.INF, town_spots, spawned_in, in_town])
+	print("GREATTOWN out spot=%s spawned_out=%d near_out=%d stray_gone=%s kept=%s" % [spot_out != Vector3.INF, spawned_out, near_out, stray_gone, kept_ok])
 	get_tree().quit()
 
 

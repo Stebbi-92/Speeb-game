@@ -14,7 +14,9 @@ void vertex() {
 	float k = length(MODEL_MATRIX[0].xyz);   // the particle's own size
 	if (streak) {
 		vec3 to_eye = INV_VIEW_MATRIX[3].xyz - pos;
-		vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), to_eye) + vec3(1e-4, 0.0, 0.0));
+		// (a drop straight overhead has no side of its own: it takes the eye's, never a zero length)
+		vec3 across = cross(vec3(0.0, 1.0, 0.0), to_eye);
+		vec3 side = dot(across, across) > 1e-8 ? normalize(across) : INV_VIEW_MATRIX[0].xyz;
 		vec3 fwd = cross(side, vec3(0.0, 1.0, 0.0));
 		MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(side * k, 0.0), vec4(0.0, k, 0.0, 0.0), vec4(fwd * k, 0.0), vec4(pos, 1.0));
 	} else {

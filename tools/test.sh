@@ -244,5 +244,7 @@ check link        sh:link_test.sh "LINKTEST listed=true joined=true fellback=fal
 check server_world sh:server_test.sh "SERVERWORLD made=true idle_paused=true held=true joined=true ran=true saved=true repaused=true banned=true"
 check server_api sh:"server_test.sh api" "SERVERAPI override=true,true,true options=true saved=true made=true worlds=apitest,second refused=true loaded=true restarted=true detail=true"
 check serverui "none server port=24690 panelcheck" "PANEL tabs=Players,World,Settings,Updates,Log chips=9 settings=9 cfg=true order=true" "PANELPAUSE paused=true ticks=true log=true save=true confirm=true updater=true"
+check greattown debug_greattown "GREATTOWN town=\S+ inside_spot=true town_spots=0 spawned_in=0 in_town=0" "GREATTOWN out spot=true spawned_out=[1-9][0-9]* near_out=[1-9][0-9]* stray_gone=true kept=true"
+check skycheck sh:sky_check.sh "SKYCHECK (pass=ready shaders=1[0-9] bad_off=[0-9]{4,} bad_on=[0-9]{1,3} nan_left=0|skipped)" "SKYCHECK (shader_errors=0|skipped)"
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

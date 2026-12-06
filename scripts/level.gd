@@ -246,11 +246,28 @@ func apply_quality() -> void:
 
 
 var _scrub_mi: MeshInstance3D
+var _scrub_fx: WScrubPass
 
 
-## With glow on, a screen-wide pass puts back any pixel the card made "not a number", before the glow
-## takes it up (see scrub.gdshader). Hung on the player's eye, so it is always in view.
+## With glow on, every pixel made "not a number" or endless (by some card's driver, in the sky, the rain or any
+## see-through thing) is put back before the glow can spread it over the sky as a flat disc of magenta, cyan,
+## blue, red or yellow. Where the renderer can run a compute pass, a compositor pass does it after everything
+## see-through is drawn (see WScrubPass); elsewhere, the old screen-wide card (scrub.gdshader), hung on the
+## player's eye so it is always in view, does what a blended card can.
 func _scrub(on: bool) -> void:
+	if _scrub_fx == null and WScrubPass.supported():
+		var we: WorldEnvironment = null
+		for n in find_children("*", "WorldEnvironment", true, false):
+			if (n as WorldEnvironment).environment == env:
+				we = n
+				break
+		if we:
+			_scrub_fx = WScrubPass.new()
+			var comp := Compositor.new()
+			comp.compositor_effects = [_scrub_fx]
+			we.compositor = comp
+	if _scrub_fx:
+		_scrub_fx.enabled = on
 	var cam: Camera3D = player.get("cam") if player else null
 	if cam == null:
 		return
@@ -268,7 +285,14 @@ func _scrub(on: bool) -> void:
 		_scrub_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_scrub_mi.position = Vector3(0, 0, -0.5)
 		cam.add_child(_scrub_mi)
-	_scrub_mi.visible = on
+	_scrub_mi.visible = on and (_scrub_fx == null or _scrub_fx.failed)
+
+
+## Whether bad pixels are being scrubbed now (by the compute pass, or the card where there is none).
+func scrub_on() -> bool:
+	if _scrub_fx and _scrub_fx.enabled and not _scrub_fx.failed:
+		return true
+	return _scrub_mi != null and is_instance_valid(_scrub_mi) and _scrub_mi.visible
 
 
 func intro() -> void:
