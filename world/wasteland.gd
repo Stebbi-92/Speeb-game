@@ -2430,6 +2430,8 @@ func _w_vigil_end(i: int, ok: bool, who = null) -> void:
 		quests.on_event("lit", {"beacon": i})
 		if Net.authority():
 			_clear_near(b.pos, WPlaces.BEACON_SAFE)
+			if most_lit() >= WBowls.FIRES:
+				quests.offer_stories()   # the Far Shores' tellers speak of their shrine-bowls
 		_beacon_payoff(i, who)
 		if lit.size() >= TURN_AT and not flags.has("turned"):
 			get_tree().create_timer(9.0, false).timeout.connect(_the_turn)
@@ -2991,13 +2993,39 @@ func key_hint(i: int) -> Array:
 		if inv.count(c) <= 0:
 			for sb in shrine_bowls:
 				if sb.coal == c:
-					return ["Carry a coal home from the shrine-bowl of %s." % sb.name, sb.pos]
+					return coal_hint(sb)
 	return ["", null]
 
 
-## The shrine-bowls of the Far Shores: lit once with lamp oil, each gives a coal to carry home (one of each is the
-## ninth fire's key). Taking one again later is free, so the key can always be had again.
-var shrine_bowls: Array = []   ## {land, coal, name, pos, flame}
+## What a pilgrim without a shore's coal is told: take the coal waiting in its bowl, keep the bowl (its tale
+## taken up, or the bowl kept before), or first hear the shore's teller, who knows the bowl.
+func coal_hint(sb: Dictionary) -> Array:
+	var land := str(sb.land)
+	var bd := WBowls.of(land)
+	var bowl := str(sb.get("bowl", "the shrine-bowl of %s" % sb.name))
+	if flags.has("bowlcoal_" + land):
+		return ["A coal waits in %s. Take it, and carry it home across the sea." % bowl.replace("The ", "the "), sb.pos]
+	if bowl_vigils.has(land):
+		return ["Keep %s's flame until it holds." % bowl.replace("The ", "the "), sb.pos]
+	var tale := str(bd.get("tale", ""))
+	var told: bool = tale == "" or quests.quests.has("story_" + tale) or flags.has("trial_" + land) or flags.has("shrine_" + land)
+	if not told and people.has(str(bd.teller)):
+		var who: Dictionary = WPlaces.PEOPLE[str(bd.teller)]
+		return ["Ask %s at %s about %s, the shrine-bowl of %s." % [who.name, WPlaces.SETTLEMENTS[who.at].name, bowl.replace("The ", "the "), str(sb.name).replace("The ", "the ")], people[str(bd.teller)].pos]
+	return ["Keep the flame of %s on %s for its coal (1 lamp oil)." % [bowl.replace("The ", "the "), str(sb.name).replace("The ", "the ")], sb.pos]
+
+
+## The shrine-bowls of the Far Shores (WBowls): poured with lamp oil, a bowl's flame must be kept like a
+## beacon's while the shore's own forms come for it, and last its warden. Kept, it gives one coal (one for each
+## flame kept, so a lost coal can be had again the hard way). The first keeping of each pays.
+var shrine_bowls: Array = []   ## {land, coal, name (the shore), bowl, pos, flame, area}
+var bowl_vigils := {}          ## land -> seconds of its flame still to keep (everyone; the host counts)
+var _bowl_by := {}             ## host: land -> the pilgrim who poured (the oil goes back if it gutters)
+var _bowl_warden := {}         ## host: land -> its warden, once it has come (null if it never stood up)
+var _bowl_wave := {}           ## host: land -> seconds to its next wave
+var coal_bearers := {}         ## host: land -> the pilgrim who took its coal, while still on its shore
+var _pursue_t := 0.0
+var _own_champion := false    ## a spawn made a champion by its caller (a bowl's warden), not by chance
 
 func _build_shrine_bowls() -> void:
 	for il in terrain.isles:
@@ -3028,34 +3056,267 @@ func _build_shrine_bowls() -> void:
 		a.add_child(cs)
 		n.add_child(a)
 		a.position = Vector3(0, 1.0, 0)
-		var sb := {"land": str(il.key), "coal": coal, "name": str(il.name), "pos": at, "flame": flame, "area": a}
+		var bname := str(WBowls.of(str(il.key)).get("name", "The shrine-bowl of " + str(il.name)))
+		var sb := {"land": str(il.key), "coal": coal, "name": str(il.name), "bowl": bname, "pos": at, "flame": flame, "area": a}
 		shrine_bowls.append(sb)
 		personal_interactable(a, "", func(): _shrine_bowl_used(sb))
 		_shrine_bowl_show(sb)
 
 
+func shrine_bowl(land: String) -> Dictionary:
+	for sb in shrine_bowls:
+		if sb.land == land:
+			return sb
+	return {}
+
+
+## Where a shore's bowl stands (null if this world has none).
+func bowl_pos(land: String):
+	var sb := shrine_bowl(land)
+	return sb.pos if not sb.is_empty() else null
+
+
 func _shrine_bowl_show(sb: Dictionary) -> void:
-	var on := flags.has("shrine_" + str(sb.land))
-	(sb.flame as OmniLight3D).light_energy = 2.5 if on else 0.0
-	(sb.area as Area3D).set_meta("prompt", "Take a coal from the shrine-bowl" if on else "Light the shrine-bowl (1 lamp oil)")
+	var land := str(sb.land)
+	var bowl := str(sb.get("bowl", "the shrine-bowl"))
+	var fl := sb.flame as OmniLight3D
+	var prompt := ""
+	if bowl_vigils.has(land):
+		fl.light_energy = 1.0
+		prompt = "Keep the flame: stay near the bowl"
+	elif flags.has("bowlcoal_" + land):
+		fl.light_energy = 2.5
+		prompt = "Take the coal from %s" % bowl.replace("The ", "the ")
+	elif flags.has("shrine_" + land):
+		fl.light_energy = 0.6   # it has burned: embers, and no coal to give until its flame is kept again
+		prompt = "Keep %s's flame again for a coal (1 lamp oil)" % bowl.replace("The ", "the ")
+	else:
+		fl.light_energy = 0.0
+		prompt = "Light %s and keep its flame (1 lamp oil)" % bowl.replace("The ", "the ")
+	(sb.area as Area3D).set_meta("prompt", prompt)
 
 
 func _shrine_bowl_used(sb: Dictionary) -> void:
-	if not flags.has("shrine_" + str(sb.land)):
-		if inv.count("oil") < 1:
-			hud.notify("The shrine-bowl is cold. It wants lamp oil.")
-			return
-		inv.take("oil", 1)
-		shared("_w_flag", ["shrine_" + str(sb.land)])
-		sfx("bell", -4, sb.pos)
-		hud.say("The old bowl takes the oil, and a white coal wakes in the ash.", 4.0)
-		for b in shrine_bowls:
-			_shrine_bowl_show(b)
-	if inv.count(sb.coal) > 0:
-		hud.notify("You carry one of its coals already.")
+	var land := str(sb.land)
+	if bowl_vigils.has(land):
+		hud.notify("Keep the flame. Stay near the bowl until it holds.")
 		return
-	give([[sb.coal, 1]])
-	hud.notify("You take a coal from the shrine-bowl of %s. Carry it home across the sea." % sb.name)
+	if flags.has("bowlcoal_" + land):
+		if inv.count(sb.coal) > 0:
+			hud.notify("You carry one of its coals already. Leave this one for another of the fellowship.")
+			return
+		shared("_rq_bowl_take", [Net.me(), land])
+		return
+	if inv.count("oil") < 1:
+		hud.notify("The shrine-bowl is cold. It wants lamp oil, and someone to keep its flame.")
+		return
+	inv.take("oil", 1)
+	shared("_rq_bowl_kindle", [Net.me(), land])
+
+
+## Host: the oil is in; the bowl's flame must now be kept.
+func _rq_bowl_kindle(by: int, land: String) -> void:
+	if not Net.authority():
+		return
+	if shrine_bowl(land).is_empty() or bowl_vigils.has(land) or flags.has("bowlcoal_" + land):
+		Net.call_peer(by, "_w_give", [[["oil", 1]]])
+		return
+	_bowl_by[land] = by
+	_bowl_wave[land] = 2.0
+	_bowl_warden.erase(land)
+	shared("_w_bowl_vigil", [land, WBowls.VIGIL])
+
+
+func _w_bowl_vigil(land: String, t: float) -> void:
+	bowl_vigils[land] = t
+	var sb := shrine_bowl(land)
+	if sb.is_empty():
+		return
+	_shrine_bowl_show(sb)
+	sfx("bell", -2, sb.pos)
+	if player.global_position.distance_to(sb.pos) < 120.0:
+		hud.say("The old bowl takes the oil, and a white flame stands up in the ash. Out on %s, things turn toward it. Keep it until it holds." % sb.name, 6.0)
+
+
+## Host: a bowl's vigil, like a beacon's. Its shore's own forms come in waves from one side, then its warden;
+## it holds when its time is kept and the warden is down. With no keeper near it burns down fast.
+func _bowl_tick(delta: float) -> void:
+	for land in bowl_vigils.keys():
+		var sb := shrine_bowl(land)
+		if sb.is_empty():
+			bowl_vigils.erase(land)
+			continue
+		var bd := WBowls.of(land)
+		var near := false
+		for t in targets():
+			if t.global_position.distance_to(sb.pos) < WBowls.NEAR:
+				near = true
+		bowl_vigils[land] = float(bowl_vigils[land]) - delta * (1.0 if near else 5.0)
+		(sb.flame as OmniLight3D).light_energy = lerpf(2.2, 0.8, clampf(float(bowl_vigils[land]) / WBowls.VIGIL, 0.0, 1.0))
+		_bowl_wave[land] = float(_bowl_wave.get(land, 0.0)) - delta
+		var left := float(bowl_vigils[land])
+		if near and left > 0.0 and float(_bowl_wave[land]) <= 0.0 and alive_count() < WCrowd.scale_near(self, sb.pos, 8, 90.0):
+			_bowl_wave[land] = WBowls.WAVE_EVERY
+			_vigil_side = wrapf(_vigil_side + randf_range(1.2, 2.6) * (1 if randf() < 0.5 else -1), 0.0, TAU)
+			var roster: Array = bd.forms
+			var n := WCrowd.scale_near(self, sb.pos, 3 + mini(int(nights / 8.0), 2), 90.0)
+			for k in n:
+				_vigil_foe(roster[randi() % roster.size()], sb.pos)
+			shared("_w_vigil_wave", [sb.pos + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 70.0])
+		if near and left <= WBowls.WARDEN_AT and not _bowl_warden.has(land):
+			_bowl_warden[land] = _bowl_warden_rise(land, sb.pos)
+		if left > 0.0:
+			continue
+		var wd = _bowl_warden.get(land)
+		var warden_up: bool = wd != null and is_instance_valid(wd) and wd.is_alive() and wd.global_position.distance_to(sb.pos) < WBowls.WARDEN_LOST
+		if near and (warden_up or not _bowl_warden.has(land)):
+			bowl_vigils[land] = 0.0   # the bowl holds its breath until its keeper is down
+			continue
+		var who := {}
+		for t in targets():
+			if t.global_position.distance_to(sb.pos) < BEACON_THERE:
+				who[pid_of(t)] = true
+		var by := int(_bowl_by.get(land, 0))
+		_bowl_by.erase(land)
+		_bowl_wave.erase(land)
+		_bowl_warden.erase(land)
+		if not near and by != 0:
+			Net.call_peer(by, "_w_give", [[["oil", 1]]])   # nothing on the road is lost for good
+		if near:
+			_clear_near(sb.pos, 60.0)
+		shared("_w_bowl_end", [land, near, who.keys()])
+
+
+## Host: the one that has kept the bowl since the Order stopped coming: a named champion of the shore.
+func _bowl_warden_rise(land: String, at: Vector3):
+	var bd := WBowls.of(land)
+	_vigil_side = wrapf(_vigil_side + PI, 0.0, TAU)
+	var p := at + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 55.0
+	p.y = terrain.height_at(p.x, p.z) + 1.4
+	_own_champion = true   # its own way, not the land's chance one
+	var e: LesserSpeeb = spawn_at(str(bd.warden), p)
+	_own_champion = false
+	if e == null:
+		return null
+	if e.champion == "":
+		e.become_champion(str(bd.trait))
+	e.max_hp *= WBowls.WARDEN_HP
+	e.hp = e.max_hp
+	e.set_meta("raid", true)
+	e.set_meta("rush", true)
+	e.set_meta("bowl_warden", land)
+	e.set_meta("wanted_name", str(bd.warden_name))
+	if e._name_l:
+		e._name_l.text = str(bd.warden_name)
+	shared("_w_bowl_warden", [land, str(bd.warden_name)])
+	return e
+
+
+func _w_bowl_warden(land: String, wname: String) -> void:
+	var sb := shrine_bowl(land)
+	sfx("great_roar", 3, sb.get("pos"), 0.7)
+	if not sb.is_empty() and player.global_position.distance_to(sb.pos) < 200.0:
+		hud.alert_banner(wname, "The bowl's old keeper comes to put out its flame. Bring it down, and the bowl will hold.")
+
+
+func _w_bowl_end(land: String, ok: bool, who = null) -> void:
+	bowl_vigils.erase(land)
+	var sb := shrine_bowl(land)
+	var bd := WBowls.of(land)
+	var bowl := str(sb.get("bowl", bd.get("name", "The shrine-bowl")))
+	if not ok:
+		if not sb.is_empty():
+			_shrine_bowl_show(sb)
+		hud.notify("The flame in %s guttered out. The oil goes back to the one who poured it." % bowl.replace("The ", "the "))
+		return
+	var first := not flags.has("trial_" + land)
+	flags["shrine_" + land] = true
+	flags["bowlcoal_" + land] = true
+	flags["trial_" + land] = true
+	for b in shrine_bowls:
+		_shrine_bowl_show(b)
+	sfx("choir", 0, sb.get("pos"))
+	if music:
+		music.beacon_swell()
+	var mine: bool = who == null or (who as Array).has(Net.me())
+	if first:
+		for t in bd.get("towns", []):
+			rep[t] = int(rep.get(t, 0)) + WBowls.REP
+		if mine:
+			award("beacon", WBowls.XP_MULT)
+			hud.title_card(bowl, str(bd.get("card", "burns again")))
+		hud.notify("%s burns again. A white coal lies in its ash. The people of %s will hear of it." % [bowl, str(bd.get("shore", sb.get("name", "the shore")))])
+	else:
+		hud.notify("%s holds again, and a white coal lies in its ash." % bowl)
+	quests.on_event("bowl", {"land": land})
+	autosave_soon(1.0)
+	char_save_soon()
+
+
+## Host: one of the fellowship takes the bowl's coal; it is the only one until its flame is kept again.
+func _rq_bowl_take(by: int, land: String) -> void:
+	if not Net.authority() or not flags.has("bowlcoal_" + land):
+		return
+	var sb := shrine_bowl(land)
+	if sb.is_empty():
+		return
+	shared("_w_bowl_taken", [land, by])
+	Net.call_peer(by, "_w_give", [[[str(sb.coal), 1]]])
+	coal_bearers[land] = by
+	_pursue_t = minf(_pursue_t, 6.0)
+
+
+func _w_bowl_taken(land: String, by: int) -> void:
+	flags.erase("bowlcoal_" + land)
+	var sb := shrine_bowl(land)
+	if sb.is_empty():
+		return
+	_shrine_bowl_show(sb)
+	if by == Net.me():
+		hud.notify("You take the coal from %s. Carry it home across the sea. After dark, %s will follow it to the water." % [str(sb.bowl).replace("The ", "the "), str(sb.name)])
+	elif player.global_position.distance_to(sb.pos) < 200.0:
+		hud.notify("%s takes the coal from %s." % [Net.name_of(by), str(sb.bowl).replace("The ", "the ")])
+
+
+## Host: the pursuit. While a coal is carried on its own shore, after dark the shore's forms come at its
+## bearer, a few at a time, until it is off the shore (on a boat). Falling does not end it; leaving does.
+func _coal_pursuit_tick(delta: float) -> void:
+	if coal_bearers.is_empty() or not Net.authority():
+		return
+	_pursue_t -= delta
+	for land in coal_bearers.keys():
+		var by := int(coal_bearers[land])
+		var carrier: Node3D = player if by == Net.me() else avatars.get(by)
+		if not is_instance_valid(carrier):
+			coal_bearers.erase(land)
+			continue
+		var p := carrier.global_position
+		if str(terrain.isle_at(p.x, p.z, 1.0).get("key", "")) != land:
+			coal_bearers.erase(land)
+			Net.call_peer(by, "_w_note", ["Behind you, %s lets the coal go. Nothing follows it onto the sea." % str(WBowls.of(land).get("shore", "the shore"))])
+			continue
+		if not night or _pursue_t > 0.0 or alive_count() >= WCrowd.ALIVE_CAP:
+			continue
+		var roster: Array = WBowls.of(land).forms
+		for k in WCrowd.scale_near(self, p, 2, 60.0):
+			var e = _spawn_near(roster[randi() % roster.size()], p, 30.0, 45.0)
+			if e:
+				e.set_meta("pursuit", land)
+				if e.has_method("seek"):
+					e.seek(p, 40.0)
+	if _pursue_t <= 0.0:
+		_pursue_t = WBowls.PURSUE_EVERY
+
+
+## The shrine-bowls kept, for the journal.
+func bowls_journal() -> String:
+	var kept: Array = []
+	for land in WBowls.BOWLS:
+		if flags.has("trial_" + land):
+			kept.append(str(WBowls.BOWLS[land].name).replace("The ", "the "))
+	if kept.is_empty():
+		return ""
+	return "Shrine-bowls kept:  %d of 3 (%s)" % [kept.size(), ", ".join(kept)]
 
 
 ## What the turn shows: the whirlpool's spray on the horizon, and the far sea on the map.
@@ -4530,6 +4791,9 @@ func finds_journal() -> String:
 		out.append("Delve finds:  %d of %d" % [got, all.size()])
 	if ships > 0:
 		out.append("Ships of the Drowned Fleet:  %d of %d" % [ships, WDeep.SHIPS.size()])
+	var bowls := bowls_journal()
+	if bowls != "":
+		out.append(bowls)
 	return "    ".join(out)
 
 
@@ -4591,7 +4855,7 @@ func spawn_at(kind: String, p: Vector3) -> LesserSpeeb:
 		# Plate thickens with the land too, so piercing rounds and the Sledge stay worth carrying
 		e.plate *= land
 		# In the harder lands (every land past the first ring, after the turn), one in fifteen or so stands out
-		if tier_at(p) >= (2 if turned() else 3) and e.boss == "" and not kind in ["saucer", "unseen", "elite", "box_cat"] and randf() < CHAMPION_CHANCE * (2.0 if tier_at(p) >= 5 else 1.0):
+		if not _own_champion and tier_at(p) >= (2 if turned() else 3) and e.boss == "" and not kind in ["saucer", "unseen", "elite", "box_cat"] and randf() < CHAMPION_CHANCE * (2.0 if tier_at(p) >= 5 else 1.0):
 			e.become_champion(LesserSpeeb.CHAMPION.keys()[randi() % LesserSpeeb.CHAMPION.size()])
 	return e
 
@@ -7766,6 +8030,7 @@ func _sea_tick(delta: float) -> void:
 			if festivals:
 				festivals.host_tick(1.0)
 			_ember_tick(1.0)
+			_coal_pursuit_tick(1.0)
 			_serpent_t -= 1.0
 			if _serpent_t <= 0.0:
 				_serpent_t = 10.0
@@ -7787,6 +8052,8 @@ func _world_tick(delta: float) -> void:
 		shared("_w_nightfall" if is_night else "_w_dawn", [day])
 	if not vigils.is_empty():
 		_vigil_tick(delta)
+	if not bowl_vigils.is_empty():
+		_bowl_tick(delta)
 	if night:
 		_round_tick(delta)
 	else:
@@ -19045,6 +19312,206 @@ func debug_keeps() -> void:
 	get_tree().quit()
 
 
+## Testing aid: the shrine-bowl trials (WBowls). No teller speaks of a bowl before the eighth fire; then the coals
+## step points to them, and on each shore the teller gives the tale, the helper the oil, and the bowl's vigil
+## brings that shore's own forms and, at the last, its named warden; kept, it pays once (standing in both towns,
+## experience, the journal), gives one coal and only one, the coal is trailed at night until it leaves the
+## shore, and the teller pays. The record lives through a save, and an older save (bowls lit the old way, coals
+## in the pack, or past the step) stays whole.
+func debug_coals() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	_debug_room(8)
+	for c in COALS:
+		inv.take(c, inv.count(c))
+	for land in WBowls.BOWLS:
+		for f in ["shrine_", "bowlcoal_", "trial_"]:
+			flags.erase(f + land)
+		quests.quests.erase("story_" + str(WBowls.BOWLS[land].tale))
+		flags.erase("done_" + str(WBowls.BOWLS[land].tale))
+	var tales: Array = WBowls.BOWLS.values().map(func(b): return "story_" + str(b.tale))
+	var offered_tale := func() -> int:
+		var n := 0
+		for k in quests.offers:
+			for o in quests.offers[k]:
+				if tales.has(str(o.get("id", ""))):
+					n += 1
+		return n
+	# Before the eighth fire the tellers keep quiet about their bowls
+	lit.clear()
+	flags.erase("most_lit")
+	for k in quests.offers:
+		quests.offers[k] = (quests.offers[k] as Array).filter(func(o): return not tales.has(str(o.get("id", ""))))
+	quests.refresh_offers()
+	var quiet: bool = offered_tale.call() == 0
+	# Eight fires, and the coals step: it points to the first shore's teller
+	for i in 8:
+		lit.append(i)
+	flags["most_lit"] = 8
+	flags["turned"] = true
+	quests.offer_stories()
+	var opened: bool = offered_tale.call() == 3
+	var coals_i: int = WQuests.MAIN.map(func(x): return str(x.get("key", ""))).find("coals")
+	var mq: Dictionary = quests.quests.main
+	mq.stage = coals_i
+	mq.state = "active"
+	var hint0: String = quests.next_hint(mq)
+	var t0 = quests.target_of(mq)
+	var first_teller: Dictionary = WPlaces.PEOPLE[str(WBowls.BOWLS.frost.teller)]
+	var pointed: bool = str(first_teller.name) in hint0 and t0 is Vector3 and (t0 as Vector3).distance_to(people[str(WBowls.BOWLS.frost.teller)].pos) < 1.0 \
+		and "Halvard" in quests.step_text(mq)
+	var wn: Dictionary = what_now()[0]
+	pointed = pointed and str(first_teller.name) in str(wn.text)
+	print("COALS quiet=%s opened=%s pointed=%s (%s)" % [quiet, opened, pointed, hint0])
+	var all_ok: bool = quiet and opened and pointed
+	for land in ["frost", "sun", "steppe"]:
+		var bd: Dictionary = WBowls.of(land)
+		var sb := shrine_bowl(land)
+		var sid: String = str(bd.tale)
+		var st: Dictionary = WQuests.STORIES[sid]
+		if sb.is_empty():
+			print("COALS %s nobowl" % land)
+			all_ok = false
+			continue
+		# The teller's tale, then the helper's oil
+		var told: bool = quests._find_offer(st.at, "story_" + sid) >= 0 and str(st.giver) == str(bd.teller) and str(st.pitch).length() > 200
+		quests.rq_accept(Net.me(), st.at, "story_" + sid)
+		await get_tree().create_timer(0.2).timeout
+		var q: Dictionary = quests.quests.get("story_" + sid, {})
+		inv.take("oil", inv.count("oil"))
+		for o in quests.talk_options(str(bd.helper)):
+			o[1].call()
+		await get_tree().create_timer(0.4).timeout
+		var oiled: bool = inv.count("oil") == 2 and quests.step_of(q).get("t", "") == "trial"
+		var tq = quests.target_of(q)
+		var to_bowl: bool = tq is Vector3 and (tq as Vector3).distance_to(sb.pos) < 1.0
+		var hint_bowl: bool = str(bd.name).replace("The ", "the ") in str(coal_hint(sb)[0])
+		# The vigil: the shore's own forms, then its warden; it holds once the warden is down
+		player.place(sb.pos + Vector3(3, 0.6, 3), 0.0)
+		await get_tree().create_timer(0.5).timeout
+		_clear_near(sb.pos, 200.0)
+		var rep0: Array = (bd.towns as Array).map(func(t): return int(rep.get(t, 0)))
+		var xp0: int = skills.xp + skills.level * 100000
+		_shrine_bowl_used(sb)
+		await get_tree().create_timer(0.3).timeout
+		var began: bool = bowl_vigils.has(land) and inv.count("oil") == 1 and absf(float(bowl_vigils[land]) - WBowls.VIGIL) < 2.0
+		var seen := {}
+		var warden := ""
+		var waves := 0
+		for guard in 160:
+			if not bowl_vigils.has(land):
+				break
+			_bowl_tick(2.0)
+			await get_tree().process_frame
+			for e in enemies:
+				if not is_instance_valid(e) or not e.is_alive() or e.global_position.distance_to(sb.pos) > 140.0:
+					continue
+				if e.has_meta("bowl_warden"):
+					warden = "%s/%s/%s" % [e.get_meta("wanted_name", ""), e.variant if e.variant != "" else e.kind, e.champion]
+				elif e.has_meta("rush"):
+					seen[e.variant if e.variant != "" else e.kind] = true
+				for k in 40:
+					if not e.is_alive():
+						break
+					e.hurt(e.max_hp + e.plate + 1000.0, Vector3.FORWARD)
+			waves += 1
+		await get_tree().create_timer(0.5).timeout
+		var own: bool = not seen.is_empty() and seen.keys().all(func(k): return k in bd.forms)
+		var warden_ok: bool = warden.begins_with(str(bd.warden_name) + "/" + str(bd.warden) + "/" + str(bd.trait))
+		var kept: bool = not bowl_vigils.has(land) and flags.has("trial_" + land) and flags.has("bowlcoal_" + land) and flags.has("shrine_" + land)
+		var paid: bool = true
+		for i in (bd.towns as Array).size():
+			paid = paid and int(rep.get(bd.towns[i], 0)) >= int(rep0[i]) + WBowls.REP   # (the land's own steps may add to it)
+		var paid_rep := paid
+		var paid_xp: bool = skills.xp + skills.level * 100000 > xp0
+		paid = paid and paid_xp and str(bd.name).replace("The ", "the ") in bowls_journal()
+		if not paid:
+			print("COALS %s unpaid rep=%s xp=%s (%d -> %d) journal=%s reps=%s" % [land, paid_rep, paid_xp, xp0, skills.xp + skills.level * 100000, bowls_journal(), (bd.towns as Array).map(func(t): return int(rep.get(t, 0)))])
+		var stepped: bool = quests.step_of(q).get("who", "") == str(bd.teller)
+		# One coal, once; it is trailed at night on its shore, and let go off it
+		var c0 := inv.count(str(sb.coal))
+		_shrine_bowl_used(sb)
+		await get_tree().create_timer(0.3).timeout
+		var got: bool = inv.count(str(sb.coal)) == c0 + 1 and not flags.has("bowlcoal_" + land)
+		_rq_bowl_take(Net.me(), land)
+		inv.take("oil", inv.count("oil"))
+		_shrine_bowl_used(sb)
+		await get_tree().create_timer(0.3).timeout
+		var once: bool = inv.count(str(sb.coal)) == c0 + 1 and not bowl_vigils.has(land) and "again" in str((sb.area as Area3D).get_meta("prompt", ""))
+		var bearer: bool = int(coal_bearers.get(land, 0)) == Net.me()
+		_clear_near(sb.pos, 200.0)
+		night = true
+		_pursue_t = 0.0
+		_coal_pursuit_tick(1.0)
+		night = false
+		var trail: int = enemies.filter(func(e): return is_instance_valid(e) and e.is_alive() and str(e.get_meta("pursuit", "")) == land and (e.variant if e.variant != "" else e.kind) in bd.forms).size()
+		_clear_near(sb.pos, 200.0)
+		player.place(gpos(WPlaces.spos("cinderwick")) + Vector3(0, 0.6, 0), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		_coal_pursuit_tick(1.0)
+		var let_go: bool = not coal_bearers.has(land)
+		var pursued: bool = bearer and trail > 0 and let_go
+		# The teller hears of it, and pays
+		var fit0 := inv.count("fittings_storied")
+		var mat0 := inv.count(str(bd.material))
+		var trep0 := int(rep.get(str(st.at), 0))
+		var said := ""
+		for o in quests.talk_options(str(bd.teller)):
+			said = str(o[1].call())
+		await get_tree().create_timer(0.5).timeout
+		var thanked: bool = said.length() > 80 and str(q.get("state", "")) == "done" and flags.has("done_" + sid) and inv.count("fittings_storied") == fit0 + 1 \
+			and inv.count(str(bd.material)) == mat0 + 4 and int(rep.get(str(st.at), 0)) >= trep0 + int(st.reward.rep)
+		var ok: bool = told and oiled and to_bowl and hint_bowl and began and own and warden_ok and kept and paid and stepped and got and once and pursued and thanked
+		all_ok = all_ok and ok
+		print("COALS %s told=%s oiled=%s to_bowl=%s hint=%s began=%s own=%s %s warden=%s(%s) kept=%s paid=%s stepped=%s got=%s once=%s pursued=%s(%d) thanked=%s ticks=%d" % [land, told, oiled, to_bowl, hint_bowl, began, own, seen.keys(), warden_ok, warden, kept, paid, stepped, got, once, pursued, trail, thanked, waves])
+	# With all three coals the ninth bowl's key is had, and nothing more is asked
+	var keyed: bool = _has_key(key_for(8)) and quests.next_hint(mq) == ""
+	# Through a save: the bowls' record, the tales done, nothing offered twice, no coal waiting
+	var wd = str_to_var(var_to_str(world_data()))
+	flags = wd.flags
+	quests.from_data(wd.quests)
+	for b in shrine_bowls:
+		_shrine_bowl_show(b)
+	var saved: bool = WBowls.BOWLS.keys().all(func(l): return flags.has("trial_" + l) and flags.has("shrine_" + l) and not flags.has("bowlcoal_" + l)) \
+		and offered_tale.call() == 0 and WBowls.BOWLS.values().all(func(b): return str(quests.quests.get("story_" + str(b.tale), {}).get("state", "")) == "done") \
+		and bowls_journal().begins_with("Shrine-bowls kept:  3 of 3")
+	# An older save: bowls lit the old way (no trial kept), its coals in the pack, at the coals step
+	for land in WBowls.BOWLS:
+		flags.erase("trial_" + land)
+		flags.erase("bowlcoal_" + land)
+		flags["shrine_" + land] = true
+		quests.quests.erase("story_" + str(WBowls.BOWLS[land].tale))
+		flags.erase("done_" + str(WBowls.BOWLS[land].tale))
+	var old_save := func(stage: int, state: String) -> Dictionary:
+		return {"quests": {"main": {"id": "main", "title": "The Dead Beacons", "giver": "maud", "main": true, "steps": [], "stage": stage, "have": 0, "state": state, "reward": {}, "mv": WQuests.MAIN_V}}, "offers": {}, "next": 1}
+	quests.from_data(old_save.call(coals_i, "active"))
+	for b in shrine_bowls:
+		_shrine_bowl_show(b)
+	var old_kept: bool = int(quests.quests.main.stage) == coals_i and _has_key(key_for(8)) and quests.next_hint(quests.quests.main) == "" \
+		and offered_tale.call() == 3 and bowls_journal() == ""
+	# ... the same without its coals: the bowls want keeping (no free coal), and the hint goes to the bowl
+	for c in COALS:
+		inv.take(c, inv.count(c))
+	var sbf := shrine_bowl("frost")
+	_shrine_bowl_used(sbf)
+	await get_tree().create_timer(0.3).timeout
+	var no_free: bool = inv.count("coal_frost") == 0 and not bowl_vigils.has("frost") and "again" in str((sbf.area as Area3D).get_meta("prompt", "")) \
+		and "Frost Bowl" in quests.next_hint(quests.quests.main)
+	# ... and past the step, or the road done: it stays where it was
+	quests.from_data(old_save.call(coals_i + 1, "active"))
+	var past: bool = int(quests.quests.main.stage) == coals_i + 1 and quests.step_of(quests.quests.main).get("who", "") == "maud"
+	quests.from_data(old_save.call(WQuests.MAIN.size(), "done"))
+	past = past and int(quests.quests.main.stage) == WQuests.MAIN.size() and str(quests.quests.main.state) == "done"
+	flags.erase("done_main")
+	all_ok = all_ok and keyed and saved and old_kept and no_free and past
+	print("COALS keyed=%s saved=%s old_kept=%s no_free=%s past=%s" % [keyed, saved, old_kept, no_free, past])
+	print("COALS all=%s" % all_ok)
+	get_tree().quit()
+
+
 ## Testing aid: Wanted (WWanted). No notice before the second fire; then a home town posts a named one of its own
 ## land 300-900 m out at danger 2 or worse (a Far Shore town waits to be reached); taken up, it shows on the compass
 ## and in What Now; it rises as a champion with its escort when one comes near (again if it was only gone), and
@@ -22711,7 +23178,16 @@ func debug_worlddump() -> void:
 		d.lairs.append({"id": l.id, "land": l.land, "boss": l.boss, "name": l.name, "pos": v2.call(l.pos)})
 	d.shrines = []
 	for sb in shrine_bowls:
-		d.shrines.append({"land": sb.land, "coal": sb.coal, "name": sb.name, "pos": v2.call(sb.pos)})
+		var bd := WBowls.of(str(sb.land))
+		var tp = people[bd.teller].pos if people.has(str(bd.get("teller", ""))) else null
+		var hp = people[bd.helper].pos if people.has(str(bd.get("helper", ""))) else null
+		d.shrines.append({"land": sb.land, "coal": sb.coal, "name": sb.name, "pos": v2.call(sb.pos), "bowl": sb.bowl,
+			"teller": str(bd.get("teller", "")), "teller_at": WPlaces.PEOPLE[bd.teller].at if WPlaces.PEOPLE.has(str(bd.get("teller", ""))) else "",
+			"teller_pos": v2.call(tp) if tp != null else [], "helper": str(bd.get("helper", "")), "helper_pos": v2.call(hp) if hp != null else [],
+			"tale": str(bd.get("tale", "")), "vigil": WBowls.VIGIL, "warden": str(bd.get("warden_name", "")), "warden_kind": str(bd.get("warden", "")),
+			"forms": WBowls.kinds(str(sb.land))})
+	d.trials = {"exist": true, "vigil": WBowls.VIGIL, "warden_at": WBowls.WARDEN_AT, "fires": WBowls.FIRES, "coal_once": true,
+		"pursuit": {"night": true, "every": WBowls.PURSUE_EVERY, "until": "off the shore"}}
 	d.waysides = waysides.map(func(x): return v2.call(x.pos))
 	d.isles = []
 	for il in terrain.isles:

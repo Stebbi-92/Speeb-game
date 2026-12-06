@@ -211,9 +211,9 @@ After the turn, the Mouth fouls the dark bowls. Each wants a key from beyond the
 - **Sixth fire:** Deep Oil, made from lamp oil and the Bell-Wound's ichor.
 - **Seventh fire:** the Fleet Log, from Quietglass.
 - **Eighth fire:** a far great one's heart.
-- **Ninth fire:** three far coals, one from a shrine-bowl on each Far Shore.
+- **Ninth fire:** three far coals, one from a shrine-bowl on each Far Shore. Each bowl's flame must be kept against its shore's forms and its warden before it gives a coal; Halvard, Marah and Mother Ileana tell of them (see [The Grey Sea](The-Grey-Sea)).
 
-Corvin, Ione and Sigrun tell you which. A key cleans its bowl for good, and goes back to you if the vigil fails.
+Corvin, Ione and Sigrun tell you which, and the Far Shores' people tell of their shrine-bowls. A key cleans its bowl for good, and goes back to you if the vigil fails.
 
 ## Waystones
 

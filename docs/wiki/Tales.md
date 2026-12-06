@@ -32,3 +32,6 @@ The people of the towns have their own stories. Each tale is offered by one pers
 | The Singing Cistern | Tobiah | The Hanging Town | Twelve Bells |
 | Kestrel's Father | Kestrel | Stillwater |  |
 | The Stolen Bell | Doran | Hornring | Kestrel's Father |
+| The Frost Bowl | Halvard Grim | Hearthholm | The eighth fire |
+| The Sun Bowl | Marah | Shadewell | The eighth fire |
+| The Horn Bowl | Mother Ileana | Stillwater | The eighth fire |
