@@ -4503,11 +4503,28 @@ func _w_delve_find(item: String) -> void:
 	award("ruin", 2.0)
 
 
-## For the journal: the delves' named finds, found of all.
+## Told to the one who opened a grey ship's hold: the ship's keepsake, and the whole fleet once all are found.
+func _w_fleet_find(item: String) -> void:
+	if not Items.DB.has(item):
+		return
+	hud.title_card("The Drowned Fleet", Items.iname(item))
+	sfx("jingle_find", -6)
+	award("ruin", 2.0)
+	if deep and deep.ships_found() >= WDeep.SHIPS.size():
+		hud.notify("Every ship of the Drowned Fleet has given up its keepsake. They are still looking for the Still Star.")
+
+
+## For the journal: the delves' named finds, found of all, and the Drowned Fleet's keepsakes.
 func finds_journal() -> String:
 	var all: Array = Items.DB.keys().filter(func(k): return str(k).begins_with("find_"))
 	var got: int = flags.keys().filter(func(k): return str(k).begins_with("delvefind_")).size()
-	return "Delve finds:  %d of %d" % [got, all.size()] if got > 0 else ""
+	var ships: int = deep.ships_found() if deep else 0
+	var out: Array = []
+	if got > 0:
+		out.append("Delve finds:  %d of %d" % [got, all.size()])
+	if ships > 0:
+		out.append("Ships of the Drowned Fleet:  %d of %d" % [ships, WDeep.SHIPS.size()])
+	return "    ".join(out)
 
 
 static func far_find_id(id: String) -> String:
@@ -6182,6 +6199,15 @@ func _rq_open(by: int, id: String) -> void:
 			containers[id] = fb.to_data()
 			shared("_w_flag", ["delvefind_" + id])
 			Net.call_peer(by, "_w_delve_find", [dfind])
+		# A grey ship of the Drowned Fleet keeps its own keepsake, the first time its hold is opened
+		var sfind: String = deep.ship_find(id) if deep else ""
+		if sfind != "" and containers.has(id):
+			var sb := Inventory.new(14)
+			sb.from_data(containers[id])
+			sb.add(sfind, 1)
+			containers[id] = sb.to_data()
+			shared("_w_flag", ["found_" + sfind])
+			Net.call_peer(by, "_w_fleet_find", [sfind])
 		var cache := quests.cache_items(id)
 		if not cache.is_empty():
 			var bag := Inventory.new(14)
@@ -8774,9 +8800,9 @@ func _w_boat_lamp(bid: int, on: bool) -> void:
 		boats[bid].set_lamp(on)
 
 
-func _w_fleet(at: Vector3, yaw: float, d: int) -> void:
+func _w_fleet(at: Vector3, yaw: float, d: int, ship := -1) -> void:
 	if deep:
-		deep.build_fleet(at, yaw, d)
+		deep.build_fleet(at, yaw, d, ship)
 
 
 func _w_fleet_gone() -> void:
@@ -17821,6 +17847,77 @@ func debug_deep() -> void:
 	get_tree().quit()
 
 
+## Testing aid: the Drowned Fleet's ships. Grey sails come by name, the first not yet found first; the hold
+## gives up that ship's keepsake once (flagged, told, in the journal), the next night the next ship sails, and
+## once all are found any of them may come, with nothing more in its hold.
+func debug_fleet() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var spot := Vector3.INF
+	for k in 72:
+		var a := TAU * k / 72.0
+		var d := Vector2(cos(a), sin(a))
+		d /= maxf(absf(d.x), absf(d.y))
+		var q := d * 2700.0
+		var p := Vector3(q.x, WIsles.SEA_Y, q.y)
+		if terrain.is_water(p.x, p.z, 6.0) and sea.open_water(p, 240.0) >= 160.0 and not lights.lane_safe(p):
+			spot = p
+			break
+	if spot == Vector3.INF:
+		print("FLEET no open water")
+		get_tree().quit()
+		return
+	_w_boat(79, "sloop", spot, 0.0, 420.0)
+	player.place(spot + Vector3(0, 1, 0), 0.0)
+	boat_used(boats[79])
+	await get_tree().create_timer(0.5).timeout
+	night = true
+	nights = 3
+	weather.kind = "clear"
+	var sail := func() -> bool:
+		for i in 400:
+			deep._fleet_watch()
+			if is_instance_valid(deep.fleet):
+				return true
+			deep._fleet_night = -1
+		return false
+	var first: bool = sail.call() and deep.ship == 0
+	var crate := deep.fleet_crate
+	var named := first and str(deep.fleet.find_children("*", "Label3D", true, false)[0].text).begins_with(WDeep.SHIPS[0][0])
+	_rq_open(Net.me(), crate)
+	await get_tree().create_timer(0.3).timeout
+	var bag := Inventory.new(14)
+	bag.from_data(containers.get(crate, {}))
+	var kept: bool = bag.count("fleetfind_0") == 1 and flags.has("found_fleetfind_0")
+	_rq_open(Net.me(), crate)
+	await get_tree().create_timer(0.3).timeout
+	bag.from_data(containers.get(crate, {}))
+	var once: bool = bag.count("fleetfind_0") == 1 and deep.ship_find(crate) == ""
+	var journal := finds_journal().contains("Ships of the Drowned Fleet:  1 of %d" % WDeep.SHIPS.size())
+	# Dawn: gone; the next night the next ship sails
+	night = false
+	deep._t = 0.0
+	deep.host_tick(0.1)
+	await get_tree().create_timer(0.3).timeout
+	var gone := not is_instance_valid(deep.fleet)
+	night = true
+	nights = 4
+	var second: bool = sail.call() and deep.ship == 1 and deep.ship_find(deep.fleet_crate) == "fleetfind_1"
+	# All found: any ship may come, and its hold has no keepsake
+	for sh in WDeep.SHIPS:
+		flags["found_" + str(sh[1])] = true
+	deep.clear_fleet()
+	nights = 5
+	var any: bool = sail.call() and deep.ship >= 0 and deep.ship < WDeep.SHIPS.size() and deep.ship_find(deep.fleet_crate) == ""
+	var whole := deep.ships_found() == WDeep.SHIPS.size()
+	var items_ok := WDeep.SHIPS.all(func(sh): return Items.DB.has(sh[1]) and Items.DB[sh[1]].kind == "trinket")
+	var all := first and named and kept and once and journal and gone and second and any and whole and items_ok
+	print("FLEET all=%s first=%s named=%s kept=%s once=%s journal=%s gone=%s second=%s any=%s whole=%s items=%s" % [all, first, named, kept, once, journal, gone, second, any, whole, items_ok])
+	get_tree().quit()
+
+
 ## Testing aid: a deep vault. Down the stair, each room wakes and its gate opens when quiet; the keeper's
 ## fall gives a share, brings you up, and the vault sleeps for days.
 func debug_vault() -> void:
@@ -22178,6 +22275,16 @@ func debug_worlddump() -> void:
 	for il in terrain.isles:
 		d.isles.append({"key": il.key, "c": v2.call(il.c), "r": float(il.get("r", 0.0))})
 	d.kraken = v2.call(kraken.spot) if kraken and kraken.spot != Vector3.INF else []
+	# The far sea: the Lighthouse chain (two lights on each lane to a far place), the Kelp Forest, and the
+	# Drowned Fleet's grey ships (how often they come to a crewed boat far out at night, and how many by name)
+	d.lights = {"oil": WLights.OIL, "hold": WLights.HOLD_SECS, "safe": WLights.LANE_SAFE, "kelp_r": WLights.KELP_R,
+		"kelp": v2.call(lights.kelp) if lights and lights.kelp != Vector3.INF else [], "houses": [], "lanes": {}}
+	if lights:
+		for h in lights.houses:
+			d.lights.houses.append({"lane": h.lane, "name": h.name, "pos": v2.call(h.pos)})
+		for k in lights.lanes:
+			d.lights.lanes[k] = [v2.call(lights.lanes[k][0]), v2.call(lights.lanes[k][1])]
+	d.fleet = {"ships": WDeep.SHIPS.size(), "chance": WDeep.SAIL_CHANCE, "tick": WDeep.TICK, "far_out": WDeep.FAR_OUT, "from_night": WDeep.FROM_NIGHT}
 	d.people = {}
 	for who in people:
 		d.people[who] = v2.call(people[who].pos)
@@ -22219,7 +22326,7 @@ func debug_worlddump() -> void:
 	var f := FileAccess.open(OS.get_environment("DUMP"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(d))
 	f.close()
-	print("WORLDDUMP settlements=%d beacons=%d ruins=%d lairs=%d shrines=%d isles=%d rows=%d lands=%d" % [d.settlements.size(), d.beacons.size(), d.ruins.size(), d.lairs.size(), d.shrines.size(), d.isles.size(), rows.size(), lands.size()])
+	print("WORLDDUMP settlements=%d beacons=%d ruins=%d lairs=%d shrines=%d isles=%d rows=%d lands=%d houses=%d fleet=%d" % [d.settlements.size(), d.beacons.size(), d.ruins.size(), d.lairs.size(), d.shrines.size(), d.isles.size(), rows.size(), lands.size(), d.lights.houses.size(), d.fleet.ships])
 	get_tree().quit()
 
 
