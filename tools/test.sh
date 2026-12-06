@@ -130,6 +130,7 @@ check powers  debug_powers   "POWERS built=true refused=true laid=true lighter=t
 check tales   debug_tales    "TALES bad=\[\] told=([0-9]+)/\1"
 check fartales debug_fartales "FARTALES all=true"
 check keeps    debug_keeps    "KEEPS all=true"
+check vigils   debug_vigils   "VIGILS all=true"
 check wanted   debug_wanted   "WANTED all=true"
 check festivals debug_festivals "FESTIVALS all=true"
 check newarms   debug_newarms  "NEWARMS knife=\[[1-2], 26\] sword=\[[2-3], 66\] axe=\[3, 125\] glaive=\[[2-3], 120\] flamer_burnt=[3-4]/4 jets=true fuel=true"

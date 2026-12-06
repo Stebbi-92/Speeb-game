@@ -44,3 +44,4 @@ Build a Trophy Shrine at your camp. Lay a great one's trophy on it once; from th
 - **The Watcher's Eye** (Watcher's Eye): Your blows and shots strike a fifth harder.
 - **Gilded Skin** (Idol's Gilt): Every blow you take is a fifth lighter.
 - **Tar Lungs** (Tar Pearl): You swim without tiring, and the sea cannot drown you.
+- **Stillness** (the Keeper's Lamp, from the Voice Below at the ninth vigil): At night, every blow you take is a sixth lighter.
