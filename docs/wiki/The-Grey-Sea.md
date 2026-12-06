@@ -31,6 +31,12 @@ Ten dark lighthouses stand on rocks across the far sea, two on the way to each f
 
 Off one lane lies **the Kelp Forest**. Boats go at half pace there, and weed eels come up under swimmers.
 
+## The Drowned Fleet
+
+On a quiet night far out on open water, away from any lit sea lane, grey sails may come: a ship of the old Lamp Fleet, still looking for the Still Star. It comes at most once a night, and never in a gale or an ash storm. Climb the rope over its side; the watch on deck stands up when you board. Its hold is open until dawn, when the ship is gone.
+
+Each grey ship is one of six, by name: **the Patient Wick**, **the Mercy of Hesk**, **the Long Vigil**, **the Ember Oath**, **the Star-Seeker** and **the Last Lamp**. The first you have not yet found comes first. The first time its hold is opened it gives up that ship's keepsake (its lantern, its bell, its watch-glass, its muster roll, its chart, its pennant): a named find, kept or sold well. The journal counts the ships found.
+
 ## Swimming
 
 Swimming costs breath, and running in the water costs much more. Out of breath in deep water, you drown. Something lives in the open sea, far from land: keep moving, or keep near the shore.

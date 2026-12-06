@@ -13,7 +13,9 @@ longest stretch with no new goal, and milestones per evening. Three paces: "rush
 
 After the ninth fire it plays the ending (Lena, the Lake Stair, the Tenth Hall, the page). On the way it makes a
 base and draws settlers, answers some towns' pleas for safe roads, and takes the near isles' tales (by raft once
-its plate is made for them, else by sloop). The Order keeps' day-book step is played when the dump has one;
+its plate is made for them, else by sloop). At sea at night, far out, it meets the Drowned Fleet's grey ships and
+boards most (each named ship's keepsake once); it lights the lighthouses of the lanes it sails (the Fleet Log's
+always, the far lands' at its choosing), slows in the Kelp Forest, and may build the longboat at the sixth fire. The Order keeps' day-book step is played when the dump has one;
 --fake-keeps puts stand-ins in (three far home ruins, and the step after the fourth fire) to measure it now.
 
 Usage: python3 tools/roadbot.py world.json [--pace normal] [--json out.json] [--log out.log] [--fake-keeps]
@@ -37,7 +39,8 @@ BOAT_BUILD = 35.0   # the first sloop: timber, cloth, the shipwright's bench
 GREAT_FIGHT = 18.0  # a great one, for a ready fellowship
 FAR_GREAT_FIGHT = 28.0
 KRAKEN_FIGHT = 25.0
-FLEET_SEARCH = 30.0  # light the lane, search Quietglass for the log
+FLEET_SEARCH = 12.0  # once its lane is lit, any crate of Quietglass keeps the log (world/wasteland.gd key_find):
+                     # the nearest of its places, its forms, its chest
 SHRINE = 6.0         # light a shrine-bowl, take its coal
 DEEP_RENDER = 8.0
 LIP_VIGIL = 150 / 60 + 15  # the ninth vigil: the thing below comes up
@@ -63,6 +66,33 @@ DIG_IN = 0.6         # of nights a normal fellowship digs in (holds a camp, wait
 NIGHT_HOLD = 12.0    # a night dug in: a camp made, the dark held, a little making by the fire
 UPKEEP = 18.0        # each evening: waking at the base, sorting loot, making and mending (bible: gather, plan, payoff)
 ISLE_VISIT = 30.0    # one of the Grey Sea's four isles: landing, its traces, its lost book
+
+# The sea's own, past the isles (world/deep.gd, world/lights.gd, world/boat.gd). The dump carries the game's own
+# numbers (d["fleet"], d["lights"]); these are the fallbacks and how a fellowship takes them.
+# The Drowned Fleet: on a quiet night (from the second), each TICK s a crewed boat is far out (open water FAR_OUT m
+# all round, not on a lit lane), a grey ship comes at CHANCE, once a night. Each of its SHIPS named ships, the first
+# not yet found sailing first, gives up its keepsake (a named find, a title card) the first time its hold is opened.
+FLEET_CHANCE = 0.08
+FLEET_TICK = 10.0
+FLEET_FAR_OUT = 160.0
+FLEET_FROM_NIGHT = 2
+FLEET_SHIPS = 6
+FLEET_BOARD = 0.8     # of grey ships met, the share a normal fellowship climbs aboard (a rope over the side, 70-95 m off)
+FLEET_BOARD_MIN = 6.0  # sail up, climb, the watch that stands up (five of vigil, saltbone and warden, scaled for four), the hold
+# The Lighthouse chain: two lights on the lane to each far place. Each wants 3 lamp oil (a trader's) and its rock
+# held 40 s against two waves (3 then 4 drowned and kelp drowners, scaled for four, and a weed eel each). Both lit:
+# a sea lane, where the deep does not come. The Fleet Log's lane (Quietglass) must be lit; the rest are the
+# fellowship's choice on the way to a far land for a key.
+LIGHT_HOUSE = 5.0     # up onto the rock, the oil, the hold and its two waves
+LANE_TAKEN = 0.5      # of the other far lands' lanes, the share a normal fellowship lights on its way there
+LANE_SAFE = 260.0
+KELP_SLOW = 0.45      # a boat in the Kelp Forest (KELP_R 170 m) goes this fast
+# The longboat: the sixth fire brings its book (world/wasteland.gd VERB_BOOKS). 50 wood, 12 heartwood, 14 cloth,
+# 10 scrap, 2 salt crystal at a bench: 88 units to the sloop's 52 (BOAT_BUILD), less a third for a pack already
+# stocked by then. For four the sloop's four seats are enough: it is the sturdier boat (640 to 420) for the far sea.
+LONGBOAT_BUILD = 40.0
+LONGBOAT_TAKEN = 0.5
+LONGBOAT = 10.5 * 0.6  # it sails a little slower than the sloop (10.5 to 12 m/s)
 FAR_PLACE = 0.5      # of a far land's own places a normal fellowship takes in while there for a key
 HOME_LANDS = ("ash", "salt", "dunes", "forest", "basalt", "marsh")
 # The far lands' own tales (world/quests.gd STORIES, 0.33): [title, teller, kind of place, who it is brought to,
@@ -188,6 +218,17 @@ class World:
             return False
         return self.isle_at(p) != ""
 
+    def far_out(self, p, r):
+        """Open water r m all round (world/sea.gd open_water, sampled on the dump's 64 m grid)."""
+        if self.on_land(p):
+            return False
+        for f in (0.5, 1.0):
+            for k in range(8):
+                a = k * math.pi / 4
+                if self.on_land([p[0] + math.cos(a) * r * f, p[1] + math.sin(a) * r * f]):
+                    return False
+        return True
+
     def isle_at(self, p):
         for il in self.isles:
             if dist(p, il["c"]) < il["r"] * 1.05:
@@ -248,6 +289,14 @@ class Bot:
         self.below = False       # down the Lake Stair: the night does not come there
         self.ending_at = None
         self.plea_seen = set()    # [minutes when the road was done, minutes at the page]
+        self.sea_rng = random.Random(seed * 7919 + 17)   # the sea's own chances, so the rest of the road keeps its draws
+        self.fleet_night = -1     # the night a grey ship last came
+        self.fleet_found = 0      # the Drowned Fleet's keepsakes found
+        self.houses_lit = set()   # lighthouses lit (names)
+        self.lanes_lit = set()    # far places whose lane burns
+        self.lane_asked = set()   # far places whose lane the fellowship has chosen to light or not
+        self.longboat = False
+        self.kelp_seen = False
 
     # -------------------------------------------------------------- the record
     def note(self, kind, text, milestone=False, goal=True):
@@ -312,7 +361,7 @@ class Bot:
     def speed(self, a, b):
         sea = not self.w.on_land(b) or not self.w.on_land(a)
         if sea:
-            return (BOAT if self.boat else RAFT) * 60, True
+            return ((LONGBOAT if self.longboat else BOAT) if self.boat else RAFT) * 60, True
         if self.cat:
             return 3.4 * CAT_MULT * CAT_EFF * 60, False
         return FOOT * 60, False
@@ -340,6 +389,11 @@ class Bot:
                     self.note("boat", "Lashed two rafts", milestone=True)
                 spd, sea = self.speed(self.pos, p)
             mins = seg * (1.0 if sea else DETOUR) / spd
+            if sea and self.in_kelp(p):
+                mins /= KELP_SLOW
+                if not self.kelp_seen:
+                    self.kelp_seen = True
+                    self.note("sight", "Into the Kelp Forest")
             self.spend(mins)
             self.travel_min += mins
             if self.dry == 0.0:
@@ -355,6 +409,8 @@ class Bot:
             self.look(p)
             self.maybe_event(mins)
             self.plea(p)
+            if sea:
+                self.fleet_watch(p, mins)
 
     def look(self, p):
         for kind, pid, name, at in self._pois:
@@ -571,6 +627,78 @@ class Bot:
         self.boat = True
         self.note("boat", "Built a boat", milestone=True)
 
+    # -------------------------------------------------------------- the far sea (world/deep.gd, world/lights.gd)
+    def in_kelp(self, p):
+        lt = self.d.get("lights", {})
+        return bool(lt.get("kelp")) and dist(p, lt["kelp"]) < lt.get("kelp_r", 170.0)
+
+    def lane_safe(self, p):
+        lanes = self.d.get("lights", {}).get("lanes", {})
+        for k in self.lanes_lit:
+            if k not in lanes:
+                continue
+            a, b = lanes[k]
+            dx, dz = b[0] - a[0], b[1] - a[1]
+            ll = dx * dx + dz * dz
+            t = 0.0 if ll == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / ll))
+            if dist(p, [a[0] + dx * t, a[1] + dz * t]) < self.d["lights"].get("safe", LANE_SAFE):
+                return True
+        return False
+
+    def fleet_watch(self, p, mins):
+        """A grey ship of the Drowned Fleet: once a night, to a crewed boat far out off any lit lane."""
+        f = self.d.get("fleet", {})
+        if self.pace == "rush" or self.below or self.t % DAY < DAY - NIGHT:
+            return
+        if self.days_seen < f.get("from_night", FLEET_FROM_NIGHT) or self.fleet_night == self.days_seen:
+            return
+        if not self.w.far_out(p, f.get("far_out", FLEET_FAR_OUT)) or self.lane_safe(p):
+            return
+        chance = 1.0 - (1.0 - f.get("chance", FLEET_CHANCE)) ** (mins * 60.0 / f.get("tick", FLEET_TICK))
+        if self.sea_rng.random() > chance:
+            return
+        self.fleet_night = self.days_seen
+        if self.pace == "normal" and self.sea_rng.random() > FLEET_BOARD:
+            self.note("sight", "Grey sails: a ship of the Drowned Fleet, let pass")
+            return
+        self.spend(FLEET_BOARD_MIN, side=True)
+        if self.fleet_found < f.get("ships", FLEET_SHIPS):
+            self.fleet_found += 1
+            self.note("fleet", "Boarded a grey ship of the Drowned Fleet: its keepsake (%d of %d)" % (self.fleet_found, f.get("ships", FLEET_SHIPS)), milestone=True)
+        else:
+            self.note("fleet", "Boarded a grey ship of the Drowned Fleet again", goal=True)
+
+    def light_lane(self, key, side=True):
+        """The two lighthouses on the lane to a far place, nearest first; both lit make a sea lane."""
+        hs = [h for h in self.d.get("lights", {}).get("houses", []) if h["lane"] == key and h["name"] not in self.houses_lit]
+        while hs:
+            hs.sort(key=lambda h: dist(self.pos, h["pos"]))
+            h = hs.pop(0)
+            self.go(h["pos"], h["name"])
+            self.spend(LIGHT_HOUSE, side=side)
+            self.houses_lit.add(h["name"])
+            self.note("light", "Lit %s" % h["name"], milestone=True)
+        if key not in self.lanes_lit and any(h["lane"] == key for h in self.d.get("lights", {}).get("houses", [])):
+            self.lanes_lit.add(key)
+            self.note("lane", "A sea lane is lit, to %s" % key, goal=True)
+
+    def maybe_lane(self, p):
+        """On the way to a far land for a key: light its lane, at a normal fellowship's choosing."""
+        key = self.w.isle_at(p)
+        if not key or key in self.lane_asked or self.pace == "rush":
+            return
+        self.lane_asked.add(key)
+        if self.pace == "full" or self.sea_rng.random() < LANE_TAKEN:
+            self.light_lane(key)
+
+    def longboat_built(self):
+        """The sixth fire brings the Longboat-wright's book."""
+        if self.pace == "rush" or self.longboat or not (self.pace == "full" or self.sea_rng.random() < LONGBOAT_TAKEN):
+            return
+        self.spend(LONGBOAT_BUILD, side=True)
+        self.longboat = True
+        self.note("boat", "Built the longboat", milestone=True)
+
     # -------------------------------------------------------------- the beacon road
     def oil(self):
         if self.items.get("beacon_oil", 0) > 0:
@@ -620,19 +748,24 @@ class Bot:
             self.note("make", "Rendered Deep Oil", goal=True)
         elif key == "fleet_log":
             q = [il for il in d["isles"] if il["key"] == "quiet"][0]
-            self.go(q["c"], "Quietglass")
+            self.lane_asked.add("quiet")
+            self.light_lane("quiet", side=False)
+            spots = [r["pos"] for r in d["ruins"] if r["id"].startswith(("fs_quiet_", "isle_quiet"))] or [q["c"]]
+            self.go(min(spots, key=lambda x: dist(self.pos, x)), "Quietglass")
             self.spend(FLEET_SEARCH)
             self.note("key", "Found the Fleet Log", milestone=True)
             self.far_land("quiet")
         elif key == "heart":
             far = [l for l in d["lairs"] if l["land"] in ("quiet", "domes", "frost", "sun", "steppe")]
             l = min(far, key=lambda l: dist(self.pos, l["pos"]))
+            self.maybe_lane(l["pos"])
             self.go(l["pos"], l["name"])
             self.fight_great(l["id"], l["name"], must=True)
             self.note("key", "Took a far great one's heart", milestone=True)
             self.far_land(l["land"])
         elif key == "coals":
             for s in sorted(d["shrines"], key=lambda s: dist(self.pos, s["pos"])):
+                self.maybe_lane(s["pos"])
                 self.go(s["pos"], s["name"])
                 self.spend(SHRINE)
                 self.note("key", "A coal from the shrine-bowl of %s" % s["name"], milestone=True)
@@ -702,6 +835,8 @@ class Bot:
         if nth == 1:
             self.cat = True
             self.note("cat", "The cat saddle", milestone=True)
+        if nth == 6:
+            self.longboat_built()
         if nth == 5:
             self.sea_open = True
             self.note("sea", "The sea opens", milestone=True)
@@ -936,6 +1071,9 @@ def measure(bot):
         "settlers": bot.settlers,
         "pleas": sum(1 for e in log if e["kind"] == "plea"),
         "isle_tales": sum(1 for e in log if e["kind"] == "tale" and e["milestone"] and "(" in e["text"]),
+        "fleet": bot.fleet_found,
+        "lights": len(bot.houses_lit),
+        "longboat": bot.longboat,
     }
 
 
@@ -990,8 +1128,9 @@ def main():
             pace, m["hours"], m["hours_range"][0], m["hours_range"][1], m["travel_hours"], m["side_hours"], m["gear_hours"], m["longest_no_goal_min"], m["longest_at_hour"],
             m["gaps_over_10"], m["milestones"], m["evenings"], m["milestones_per_evening_min"], m["evenings_under_3"], m["first_great_h"], m["towns"], m["greats"], m["delves"]))
         print("ROADBOT %s beacons: %s" % (pace, " ".join("%d@%.1fh(<=%d)" % (b[0], b[1], b[2]) for b in m["beacons"])))
-        print("ROADBOT %s ending=%smin (road done %sh, page %sh) keeps=%s settlers=%d pleas=%d isle_tales=%d" % (
-            pace, m["ending_min"], *(m["ending_h"] or [None, None]), m["keeps_h"], m["settlers"], m["pleas"], m["isle_tales"]))
+        print("ROADBOT %s ending=%smin (road done %sh, page %sh) keeps=%s settlers=%d pleas=%d isle_tales=%d fleet=%d lights=%d longboat=%s" % (
+            pace, m["ending_min"], *(m["ending_h"] or [None, None]), m["keeps_h"], m["settlers"], m["pleas"], m["isle_tales"],
+            m["fleet"], m["lights"], m["longboat"]))
         if a.log and pace == "normal":
             with open(a.log, "w") as f:
                 for e in bot.log:
