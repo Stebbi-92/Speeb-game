@@ -217,6 +217,10 @@ const DB := {
 	"caravan_bell": {"name": "Caravan Bell", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.75, 0.55, 0.3), "text": "A drover's bell with a red mark on it. The lead beast wore it."},
 	"cistern_seal": {"name": "Cistern Seal", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.6, 0.45, 0.3), "text": "A clay seal, pressed with a keeper's mark. It closed a cistern when it ran dry."},
 	"rider_bag": {"name": "Rider's Saddle-Bag", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.5, 0.4, 0.28), "text": "Felt and horn, worn thin by a long ride. A rag is tied to the strap."},
+	# The Order's day-books, wanted on the beacon road: one in each keep on the edges of the hard lands
+	"salt_daybook": {"name": "Day-Book of the Salt Keep", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.85, 0.82, 0.74), "text": "The Salt Keep's day-book. A line for every night the fire burned, in a dozen hands. Ione wants it."},
+	"marsh_daybook": {"name": "Day-Book of the Marsh Keep", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.32, 0.3, 0.24), "text": "The Marsh Keep's day-book, its edges black with tar. A line for every night the fire burned. Ione wants it."},
+	"basalt_daybook": {"name": "Day-Book of the Basalt Keep", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.22, 0.22, 0.25), "text": "The Basalt Keep's day-book, bound in black leather. A line for every night the fire burned. Ione wants it."},
 	"post_bell": {"name": "Post Bell", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.7, 0.6, 0.4), "text": "A bell from Hornring's bell posts. It rang once on the way out of the mound."},
 }
 
@@ -345,7 +349,8 @@ const MODELS := {
 	"beacon_oil": ["food", "bottle-oil"], "oil": ["food", "bottle-oil"], "goods": ["food", "bag"],
 	"keepsake": ["grave", "urn-round"], "olive_cask": ["pirate", "barrel"], "tar": ["pirate", "barrel"],
 	"sea_iron": ["pirate", "cannon-ball"], "lamp_lens": ["grave", "lantern-glass"],
-	"ferry_log": ["furn", "books", true], "keep_roll": ["furn", "books", true], "pay_roll": ["furn", "books", true], "layers_book": ["furn", "books", true], "ledger": ["furn", "books", true],
+	"ferry_log": ["furn", "books", true], "keep_roll": ["furn", "books", true], "pay_roll": ["furn", "books", true], "layers_book": ["furn", "books", true],
+	"salt_daybook": ["furn", "books", true], "marsh_daybook": ["furn", "books", true], "basalt_daybook": ["furn", "books", true], "ledger": ["furn", "books", true],
 	"book_engine": ["furn", "books", true], "book_furrier": ["furn", "books", true], "book_gunwright": ["furn", "books", true],
 	"book_herbal": ["furn", "books", true], "book_hymnal": ["furn", "books", true], "book_kanun": ["furn", "books", true],
 	"book_lamp": ["furn", "books", true], "book_rigging": ["furn", "books", true], "book_saga": ["furn", "books", true],

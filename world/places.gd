@@ -585,9 +585,25 @@ const ISLE_STORIES := {
 }
 
 
+## The Order's three keeps on the edges of the hard lands (one in each, see WWaste._plan_keeps): where the
+## keepers wrote their day-books, wanted on the beacon road (WQuests.MAIN, the "books" step).
+const KEEPS := {
+	"salt": {"id": "keep_salt", "name": "The Salt Keep", "book": "salt_daybook",
+		"story": "The Order's keep on the Salt Flats. The keepers wrote here every night, and the salt kept the pages."},
+	"marsh": {"id": "keep_marsh", "name": "The Marsh Keep", "book": "marsh_daybook",
+		"story": "The Order's keep on the Tar Marsh. The tar has come up to the door. The day-book was kept up on the dry stones."},
+	"basalt": {"id": "keep_basalt", "name": "The Basalt Keep", "book": "basalt_daybook",
+		"story": "The Order's keep on the Basalt Heights. Black stone on black stone. From its tower the keepers could count three fires."},
+}
+
+
 static func ruin_story(id: String, kind: String) -> String:
 	if ISLE_STORIES.has(id):
 		return ISLE_STORIES[id]
+	if kind == "keep":
+		for land in KEEPS:
+			if KEEPS[land].id == id:
+				return KEEPS[land].story
 	var pool: Array = RUIN_STORIES.get(kind, [])
 	if pool.is_empty():
 		return ""
@@ -602,6 +618,8 @@ const RUIN_KINDS := {
 	"camp": {"name": "Abandoned camp", "loot": "camp", "crates": 2},
 	"vault": {"name": "Sealed vault", "loot": "vault", "crates": 3},
 	"stones": {"name": "Standing stones", "loot": "shrine", "crates": 1},
+	# The Order's keeps on the edges of the hard lands (one each in the salt, the marsh and the basalt)
+	"keep": {"name": "Order keep", "loot": "order", "crates": 1},
 	# The Frostmark's own
 	"barrow": {"name": "Barrow", "loot": "vault", "crates": 1},
 	"hotspring": {"name": "Hot spring", "loot": "shrine", "crates": 1},

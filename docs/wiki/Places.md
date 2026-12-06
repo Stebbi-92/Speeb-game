@@ -30,6 +30,10 @@ The far towns stand across the sea: no road runs to them. Take a boat, and light
 
 The waste is made of six lands, each with its own ground, its own weather and its own great one: Ash, Dunes, Salt, Forest, Basalt, Marsh.
 
+## The Order's keeps
+
+Three keeps of the Order stand on the edges of the hard lands, one each on the Salt Flats (**the Salt Keep**), the Tar Marsh (**the Marsh Keep**) and the Basalt Heights (**the Basalt Keep**). Each is a broken wall about a yard, a tower cut down to its stump and a stair up onto the wall, far out where the danger is 3 or 4. The land's own forms hold each one. Its chest keeps the keepers' **day-book**, which the beacon road sends you for (see [[The Ashen Waste]]); otherwise it holds what the Order left. Ione marks all three on your map when she asks for the books. They count as ruins of their land, for its steps of being known and for surveys from high places. Every world has them, older ones too: they are laid last, clear of everything that already stood. A world with no room for one in a land has none there, and the road wants one book fewer.
+
 ## The far lands' own places
 
 Past the sea, the ruins are each land's own. Some are **delves**: a door, a passage down and a room at the end, with a sealed chest in the room. Their keepers rise inside, not about the door.

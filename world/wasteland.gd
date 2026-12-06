@@ -263,14 +263,7 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	for l in lairs:
 		_build_lair(l)
 	_build_shrine_bowls()
-	_plan_waysides()
-	var w0 := get_child_count()
-	for wd in waysides:
-		var one := get_child_count()
-		_build_wayside(wd)
-		_batch_since(one)   # each on its own, so each fades on its own
-	for i in range(w0, get_child_count()):
-		_fade_far(get_child(i), 450.0)
+	_plan_waysides()   # (built after the keeps, below, so none stands in one)
 	await _step("Stores are hidden", 0.67)
 	_scatter_nodes()
 	await _step("Stores are hidden", 0.82)
@@ -307,6 +300,25 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	endings.build()
 	vaults.place_stairs()
 	_scatter_landmarks()
+	# The Order's keeps: after everything else, by their own dice and with their own ids, clear of all that
+	# stands, so an older world gets them too and keeps all it had (a wayside that would stand in one gives way)
+	_plan_keeps()
+	waysides = waysides.filter(func(wd): return not _in_keep(Vector2(wd.pos.x, wd.pos.z), 30.0))
+	var w0 := get_child_count()
+	for wd in waysides:
+		var one := get_child_count()
+		_build_wayside(wd)
+		_batch_since(one)   # each on its own, so each fades on its own
+	for i in range(w0, get_child_count()):
+		_fade_far(get_child(i), 450.0)
+	var k0 := get_child_count()
+	for r in ruins:
+		if r.kind == "keep":
+			var one := get_child_count()
+			_build_ruin(r)
+			_batch_since(one)
+	for i in range(k0, get_child_count()):
+		_fade_far(get_child(i), 700.0)
 	spawn_pos = gpos(WPlaces.start) + Vector3(0, 0.2, 0)
 	spawn_yaw = yaw_to(spawn_pos, gpos(WPlaces.spos("cinderwick")))
 	_progress(1.0)
@@ -631,6 +643,85 @@ func _plan_ruins() -> void:
 				continue
 		ruins.append({"id": "r%d" % ruins.size(), "name": nm, "kind": kinds[fr.randi() % kinds.size()], "pos": Vector3(p.x, 0, p.y), "guard_day": 0})
 		far += 1
+
+
+# ------------------------------------------------------------------ the Order's keeps
+
+## The Order's three keeps (WPlaces.KEEPS), one on the edge of each hard land, where the day-books of the beacon
+## road are kept: past the old waste's edge (out of the near cover, ruins, nodes and barns), at danger 3 or 4, on
+## level dry ground of that land alone, clear of every place, lair, landmark, road and node. Laid last of all,
+## with their own dice and ids, so older worlds get them and keep everything else as it was. A land with no room
+## for one has none (the step then wants one book fewer).
+const KEEP_INNER := 1010.0   ## past the near waste's cover, ruins and barns (all within 950)
+const KEEP_R := 11.0         ## how far a keep's walls and stones reach from its middle
+## The keep's tries, in turn: [past the old edge only, least upright ground, most rise across the walls]
+const KEEP_PASSES := [[true, 0.93, 2.2], [false, 0.93, 2.2], [true, 0.86, 3.5], [false, 0.86, 3.5], [false, 0.78, 5.0]]
+
+func _plan_keeps() -> void:
+	var edge := WTerrain.N * WTerrain.CELL * 0.5 - 80.0
+	for land in WPlaces.KEEPS:
+		var kd: Dictionary = WPlaces.KEEPS[land]
+		var r := RandomNumberGenerator.new()
+		r.seed = world_seed + 6262 + hash(land)
+		var at = null
+		# First where it belongs, past the old edge, on level ground; then anywhere in the land that is hard
+		# enough; then on rougher ground (the Basalt Heights are seldom level)
+		for pass_i in KEEP_PASSES.size():
+			var ps: Array = KEEP_PASSES[pass_i]
+			for t in 1500:
+				var p := Vector2(r.randf_range(-edge, edge), r.randf_range(-edge, edge))
+				if ps[0] and maxf(absf(p.x), absf(p.y)) < KEEP_INNER:
+					continue
+				if _keep_fits(p, land, ps[1], ps[2]):
+					at = p
+					break
+			if at != null:
+				break
+		if at == null:
+			continue
+		var v: Vector2 = at
+		ruins.append({"id": kd.id, "name": kd.name, "kind": "keep", "pos": Vector3(v.x, terrain.height_at(v.x, v.y), v.y), "guard_day": 0, "land": land})
+		WPlaces.ruin_at[kd.id] = v
+
+
+func _keep_fits(p: Vector2, land: String, upright := 0.93, rise := 2.2) -> bool:
+	var p3 := Vector3(p.x, 0, p.y)
+	if terrain.biome_name(p.x, p.y) != land or land_at(p3) != land or tier_at(p3) < 3:
+		return false
+	if not terrain.isle_at(p.x, p.y, 1.3).is_empty() or terrain.is_water(p.x, p.y, KEEP_R + 6.0):
+		return false
+	var y0: float = terrain.height_at(p.x, p.y)
+	if y0 < WIsles.SEA_Y + 2.0 or terrain.normal_at(p.x, p.y).y < upright:
+		return false
+	for k in 16:
+		var q := p + Vector2.from_angle(k * TAU / 8.0) * (KEEP_R if k < 8 else KEEP_R * 0.5)
+		if terrain.biome_name(q.x, q.y) != land or absf(terrain.height_at(q.x, q.y) - y0) > rise or terrain.road_at(q.x, q.y) > 0.01:
+			return false
+	if terrain.road_at(p.x, p.y) > 0.01:
+		return false
+	if not _clear_of_places(p, 200.0, 120.0):
+		return false
+	if lairs.any(func(l): return Vector2(l.pos.x, l.pos.z).distance_to(p) < 140.0):
+		return false
+	if shrine_bowls.any(func(sb): return Vector2(sb.pos.x, sb.pos.z).distance_to(p) < 80.0):
+		return false
+	if _landmark_spots.any(func(q): return (q as Vector2).distance_to(p) < 90.0):
+		return false
+	if (get_meta("barn_spots", []) as Array).any(func(q): return (q as Vector2).distance_to(p) < 60.0):
+		return false
+	for nd in nodes:
+		var np: Vector3 = nd.pos
+		if absf(np.x - p.x) < KEEP_R + 3.0 and absf(np.z - p.y) < KEEP_R + 3.0:
+			return false
+	return true
+
+
+## Whether a spot is within reach of a keep's walls.
+func _in_keep(p: Vector2, reach: float) -> bool:
+	for r in ruins:
+		if r.kind == "keep" and Vector2(r.pos.x, r.pos.z).distance_to(p) < reach:
+			return true
+	return false
 
 
 # ------------------------------------------------------------------ waysides
@@ -5908,6 +5999,8 @@ func _build_ruin(r: Dictionary) -> void:
 			off = Vector3(0, 0, -5.9)   # in the sealed store at the back, at the bottom
 		elif r.kind == "lookout":
 			off = Vector3(1.2, 0, -1.4)   # up top, under the shade
+		elif r.kind == "keep":
+			off = Vector3(1.4, 0, -2.2)   # in the yard, by the keepers' bench
 		var p := n.to_global(off)
 		p.y = terrain.height_at(p.x, p.z)
 		if r.kind == "cistern":
@@ -8341,6 +8434,12 @@ func _day_watch() -> void:
 						var local: Vector3 = CISTERN_RISE[k % 2] + Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5))
 						_spawn_near(CISTERN_FOES[randi() % CISTERN_FOES.size()], r.pos + local.rotated(Vector3.UP, float(r.get("yaw", 0.0))), 0.1, 0.6, true)
 					continue
+				if r.kind == "keep":
+					# An Order keep is held by the land's own forms, as many as its danger brings, and one more
+					var kr: Array = forms_at(r.pos)
+					for k in n + 1:
+						_spawn_near(kr[randi() % kr.size()], r.pos, 5.0, 13.0, true)
+					continue
 				if r.has("isle") or r.has("far"):
 					# An isle's heart is kept more fiercely, by its own kind (and the far ruins by theirs)
 					var roster: Array = forms_at(r.pos)
@@ -10089,6 +10188,11 @@ func _w_door(pid: int, open: bool) -> void:
 
 func _rq_qadvance(qid: String, stage: int) -> void:
 	quests.advance(qid, stage)
+
+
+## A day-book handed to Ione on the beacon road: the host counts it.
+func _rq_qbook(by: int, qid: String, stage: int, item: String) -> void:
+	quests.rq_book(qid, stage, item)
 
 
 func _w_quest(qid: String, q: Dictionary) -> void:
@@ -13369,7 +13473,10 @@ func debug_latesync() -> void:
 
 ## Great shapes on the skyline, seen from far off: the bones of something huge, spires of rock,
 ## the stumps of old towers. They give the eye somewhere to walk toward. Their own dice; nothing saved.
+var _landmark_spots: Array = []   ## where the great landmarks stand (flat), so the keeps keep clear of them
+
 func _scatter_landmarks() -> void:
+	_landmark_spots.clear()
 	var r := RandomNumberGenerator.new()
 	r.seed = world_seed + 6161
 	var placed: Array = []
@@ -13382,6 +13489,7 @@ func _scatter_landmarks() -> void:
 		if lairs.any(func(l): return Vector2(l.pos.x, l.pos.z).distance_to(p) < 120.0):
 			continue
 		placed.append(p)
+		_landmark_spots.append(p)
 		var n := Node3D.new()
 		n.position = gpos(p) + Vector3(0, -0.4, 0)
 		n.rotation.y = r.randf() * TAU
@@ -18712,6 +18820,111 @@ func debug_fartales() -> void:
 	get_tree().quit()
 
 
+## Testing aid: the Order's keeps and Ione's day-books. Each hard land has its keep, at danger 3 or more, clear of
+## every other ruin; Ione sends for the books (and marks the keeps), each keep's chest keeps its book once, they
+## are handed in one by one, and her reveal follows, then Corvin. An older save past the books keeps its place,
+## and a world with no keeps lets the step pass.
+func debug_keeps() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var bits: Array = []
+	var placed := true
+	for land in WPlaces.KEEPS:
+		var kd: Dictionary = WPlaces.KEEPS[land]
+		var rs: Array = ruins.filter(func(x): return x.id == kd.id)
+		if rs.size() != 1:
+			bits.append("%s=none" % land)
+			placed = false
+			continue
+		var r: Dictionary = rs[0]
+		var gap := INF
+		for o in ruins:
+			if o.id != r.id:
+				gap = minf(gap, Vector2(o.pos.x, o.pos.z).distance_to(Vector2(r.pos.x, r.pos.z)))
+		var good: bool = r.kind == "keep" and land_at(r.pos) == land and tier_at(r.pos) >= 3 and crates.has(kd.id + "_0") and gap >= 100.0
+		placed = placed and good
+		bits.append("%s=%s(tier %d, %d m out, %d m clear)" % [land, good, tier_at(r.pos), int(Vector2(r.pos.x, r.pos.z).distance_to(WPlaces.start)), int(gap)])
+	print("KEEPS ", " ".join(bits))
+	var ks: Array = quests.keeps()
+	var books_i: int = WQuests.MAIN.map(func(x): return x.t).find("books")
+	var q: Dictionary = quests.quests.main
+	q.stage = books_i - 1
+	q.state = "active"
+	q.have = 0
+	for k in ks:
+		known_ruins.erase(k.id)
+	quests._place_things("main")
+	# Ione sends for the books, and marks the keeps
+	for o in quests.talk_options("ione"):
+		o[1].call()
+	await get_tree().create_timer(0.4).timeout
+	var asked: bool = int(q.stage) == books_i and quests.step_text(q).ends_with("0 / %d" % ks.size())
+	var marked: bool = ks.all(func(k): return known_ruins.has(k.id)) and quests.marks.size() >= ks.size()
+	var points: bool = quests.target_of(q) is Vector3 and ks.any(func(k): return (k.pos as Vector3).distance_to(quests.target_of(q)) < 1.0)
+	# Each keep's chest keeps its book, once (room is made for them in a full pack)
+	for i in inv.general_size():
+		if not inv.room_for("salt_daybook", ks.size()):
+			inv.take_slot(i)
+	var found := true
+	var once := true
+	for k in ks:
+		var cid: String = str(k.id) + "_0"
+		_rq_open(Net.me(), cid)
+		var bag := Inventory.new(14)
+		bag.from_data(containers.get(cid, []))
+		found = found and bag.count(k.book) == 1
+		bag.take(k.book, 1)
+		containers[cid] = bag.to_data()
+		inv.add(k.book, 1)
+		crates[cid].day = day - 10
+		_rq_open(Net.me(), cid)
+		bag.from_data(containers.get(cid, []))
+		once = once and bag.count(k.book) == 0
+	var to_ione: bool = quests.target_of(q) is Vector3 and (quests.target_of(q) as Vector3).distance_to(people.ione.pos) < 1.0
+	# Handed in one at a time; the last brings her reading
+	var opts: Array = quests.talk_options("ione")
+	var each: bool = opts.size() == ks.size()
+	var said := ""
+	for o in opts:
+		said = str(o[1].call())
+		await get_tree().create_timer(0.3).timeout
+	await get_tree().create_timer(0.3).timeout
+	var handed: bool = int(q.stage) == books_i + 1 and ks.all(func(k): return inv.count(k.book) == 0) and "the last of them" in said
+	var unmarked: bool = not quests.marks.keys().any(func(mk): return str(mk).begins_with("main#"))
+	for o in quests.talk_options("ione"):
+		o[1].call()
+	await get_tree().create_timer(0.4).timeout
+	var reveal: bool = quests.step_of(q).get("who", "") == "corvin"
+	# An older save: past the books it moves on by two (and only once); at Ione's old step it comes to her request
+	var old_save := func(stage: int, state: String) -> Dictionary:
+		return {"quests": {"main": {"id": "main", "title": "The Dead Beacons", "giver": "maud", "main": true, "steps": [], "stage": stage, "have": 0, "state": state, "reward": {}}}, "offers": {}, "next": 1}
+	quests.from_data(old_save.call(7, "active"))
+	var moved: bool = int(quests.quests.main.stage) == 9 and quests.step_of(quests.quests.main).get("who", "") == "corvin"
+	quests.from_data(quests.to_data().duplicate(true))
+	moved = moved and int(quests.quests.main.stage) == 9
+	quests.from_data(old_save.call(6, "active"))
+	moved = moved and int(quests.quests.main.stage) == 6 and str(quests.step_of(quests.quests.main).get("reveal", "")) == "keeps"
+	quests.from_data(old_save.call(18, "done"))
+	moved = moved and int(quests.quests.main.stage) == WQuests.MAIN.size()
+	flags.erase("done_main")
+	# A world with no room for keeps: the step passes by itself
+	quests.start_new()
+	var all_ruins := ruins
+	ruins = ruins.filter(func(x): return x.kind != "keep")
+	quests.quests.main.stage = books_i
+	quests._place_things("main")
+	await get_tree().create_timer(0.3).timeout
+	var skipped: bool = int(quests.quests.main.stage) == books_i + 1
+	ruins = all_ruins
+	var all_ok: bool = placed and asked and marked and points and found and once and to_ione and each and handed and unmarked and reveal and moved and skipped
+	print("KEEPS asked=%s marked=%s points=%s found=%s once=%s to_ione=%s each=%s handed=%s unmarked=%s reveal=%s moved=%s skipped=%s" % [asked, marked, points, found, once, to_ione, each, handed, unmarked, reveal, moved, skipped])
+	print("KEEPS all=%s" % all_ok)
+	get_tree().quit()
+
+
 ## Testing aid: walks the whole world and works every system a while, so script errors show up.
 ## Run it twice on one save to check loading what it saved.
 func debug_soak() -> void:
@@ -21974,6 +22187,10 @@ func debug_worlddump() -> void:
 			"key": str(s.get("key", "")), "give": s.get("give", []), "text": WPlaces.words(str(s.text)).left(90)}
 		if s.has("at"):
 			st.pos = v2.call(gpos(WPlaces.spos(s.at)))
+		if s.t == "books":
+			# The keeps this world has, each with the day-book its chest keeps (n: how many are wanted)
+			st.keeps = quests.keeps().map(func(k): return {"id": k.id, "land": k.land, "book": k.book, "crate": str(k.id) + "_0", "pos": v2.call(k.pos)})
+			st.n = st.keeps.size()
 		d.main.append(st)
 	# Land and sea, a cell every 32 m: "~" water, else the land's first letters
 	const C := 64.0
@@ -22311,7 +22528,7 @@ func debug_farisles() -> void:
 		out.append("%s own=%s stories=%s delve=%s camp=%s event=%s" % [key, own, stories, chest and chest_in and inside > 0, dry and level and folk and safe and clear and apart, came and foes > 0 and only])
 	print("FARISLES " + " ".join(out))
 	# The waste and the far reaches keep their own six kinds: the far lands' kinds stand only on their isles
-	var waste_ok := ruins.all(func(r): return str(r.get("far", "")) != "" or WPlaces.NAMED_RUINS.has(r.id) or r.kind in OLD_RUIN_KINDS)
+	var waste_ok := ruins.all(func(r): return str(r.get("far", "")) != "" or WPlaces.NAMED_RUINS.has(r.id) or r.kind in OLD_RUIN_KINDS or r.kind == "keep")
 	print("FARISLES waste_kinds=%s" % waste_ok)
 func debug_steppe() -> void:
 	while not ready_world:
@@ -22605,6 +22822,30 @@ func debug_waysideshot() -> void:
 		player.pitch = -0.15
 		await get_tree().create_timer(4.0).timeout
 		get_viewport().get_texture().get_image().save_png(out + "/wayside_%s.png" % kind)
+	get_tree().quit()
+
+
+## Testing aid: a picture of each of the Order's keeps, from just outside its gate (to $SHOT_DIR).
+func debug_keepshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.kind = "clear"
+	clock = 11.0
+	hud.visible = false
+	if player.weapon:
+		player.weapon.visible = false
+	var out := OS.get_environment("SHOT_DIR")
+	for k in quests.keeps():
+		var r: Dictionary = ruins.filter(func(x): return x.id == k.id)[0]
+		var at: Vector3 = r.pos + Vector3(0, 0, 17.0).rotated(Vector3.UP, float(r.get("yaw", 0.0)) + 0.5)
+		at.y = terrain.height_at(at.x, at.z) + 2.5
+		var to: Vector3 = r.pos - at
+		player.place(at, atan2(-to.x, -to.z))
+		player.yaw = atan2(-to.x, -to.z)
+		player.pitch = -0.25
+		await get_tree().create_timer(4.0).timeout
+		get_viewport().get_texture().get_image().save_png(out + "/keep_%s.png" % k.land)
 	get_tree().quit()
 
 
