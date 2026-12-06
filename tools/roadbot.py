@@ -163,6 +163,13 @@ EVENT_SAFETY = 5      # a roaming event met on a town's roads is a band broken t
 # from an Order keep in each of the salt, the marsh and the basalt. A keep is a delve with its keepers and its
 # chest, in hard country: a little longer than a waste delve (SIDE delve 18) and nearer a far great fight (28).
 KEEP_DELVE = 22.0
+# Waystones (world/wasteland.gd waystone_why, items "portal"): from the fourth fire, two stones of one name lead to
+# each other if one stands in a lit beacon's ground or a town, both on the same land. People pass; beacon oil, deep oil,
+# the fleet log, far stuff, hearts and coals go by road (WAY_CARGO), and the cat stays (whistled after).
+WAY_HUB_BUILD = 10.0  # the first stones at home: 12 stone, 6 scrap, 2 oil each, gathered and set at Cinderwick
+WAY_PAIR = 4.0        # a stone set at a town or lit beacon on the way, its twin named at home
+WAY_STEP = 0.5        # stepping through (a door's line), twice by the home hub, and whistling the cat
+WAY_WALK = 60.0       # a stone this near a spot is walked to on foot
 # Wanted (world/wanted.gd): each town puts a price on a named champion of its land, one notice at a time, 4 in all,
 # a day between a price paid and the next. Home towns from the 2nd fire; the far reaches and Far Shore towns once reached.
 WANTED_NEAR = 120.0   # a town's notice is read when the fellowship comes this near its heart (the talk screen)
@@ -290,6 +297,9 @@ class Bot:
         self.tales_done = set()
         self.isle_left = []      # isle tales offered before the sea opened and left for the sloop
         self.base = False
+        self.stones = []
+        self.hunting_way = False         # waystones paired with the home hub at Cinderwick
+        self.way_used = 0
         self.settlers = 0
         self.safety = {}         # visited town -> [safety, day it was last set]
         self.below = False       # down the Lake Stair: the night does not come there
@@ -377,6 +387,44 @@ class Bot:
             return 3.4 * CAT_MULT * CAT_EFF * 60, False
         return FOOT * 60, False
 
+    def way_ok(self):
+        return len(self.lit) >= 4 and self.pace != "rush" and not self.below
+
+    def place_stone(self, p, name):
+        """At a town or a lit beacon in the waste, once the stones wake: a stone, its twin at home."""
+        if not self.way_ok() or self.w.land_of(p) == "sea" or self.w.isle_at(p):
+            return
+        if not self.stones:
+            hub = self.town_pos("cinderwick")
+            here = list(self.pos)
+            self.stones.append(list(hub))
+            if dist(here, hub) > WAY_WALK:
+                self.go(hub, "home, to raise the waystones")
+            self.spend(WAY_HUB_BUILD)
+            self.note("way", "Raised the first waystones at Cinderwick", milestone=True)
+            if dist(here, hub) > WAY_WALK:
+                self.go(here, name)
+        if any(dist(p, q) < WAY_WALK * 2 for q in self.stones):
+            return
+        self.spend(WAY_PAIR)
+        self.stones.append(list(p))
+        self.note("way", "A waystone set at %s, its twin at home" % name, goal=True)
+
+    def way_route(self, to):
+        """A shorter way by the stones: walk to the stone nearest, step through (by home), walk on. None if not."""
+        if not self.stones or not self.way_ok() or self.items.get("beacon_oil", 0) > 0 or self.hunting_way:
+            return None
+        if self.w.isle_at(self.pos) or self.w.isle_at(to) or not self.w.on_land(self.pos) or not self.w.on_land(to):
+            return None
+        a = min(self.stones, key=lambda q: dist(self.pos, q))
+        b = min(self.stones, key=lambda q: dist(to, q))
+        if a is b:
+            return None
+        spd = self.speed(self.pos, to)[0]
+        direct = dist(self.pos, to) * DETOUR / spd
+        via = (dist(self.pos, a) + dist(b, to)) * DETOUR / spd + WAY_STEP
+        return (a, b) if via < direct * 0.7 else None
+
     def go(self, to, why=""):
         """Travel to a spot, by land and sea, noticing and stopping for things on the way."""
         if not hasattr(self, "_pois"):
@@ -384,6 +432,17 @@ class Bot:
         total = dist(self.pos, to)
         if total < 1:
             return
+        r = self.way_route(to)
+        if r:
+            self.hunting_way = True
+            self.go(r[0], why)
+            self.spend(WAY_STEP)
+            self.pos = list(r[1])
+            self.way_used += 1
+            self.hunting_way = False
+            total = dist(self.pos, to)
+            if total < 1:
+                return
         steps = max(1, int(total / 25.0))
         a = list(self.pos)
         for k in range(1, steps + 1):
@@ -503,6 +562,7 @@ class Bot:
         self.towns_visited.add(k)
         self.done.add(k)
         self.safety[k] = [SAFETY_START, self.days_seen]
+        self.place_stone(self.town_pos(k), name)
         self.spend(SIDE["town"][1], side=True)
         self.note("town", "First came to %s" % name, milestone=True)
         if self.pace != "rush" and self.rng.random() < SIDE["errand"][2]:
@@ -629,6 +689,7 @@ class Bot:
             self.spend(WANTED_FIGHT, side=True)
             self.go(s["pos"], s["name"])
             self.spend(TALK)
+            self.place_stone(s["pos"], s["name"])
             self.wanted_n[k] = (n + 1, self.days_seen)
             self.wanted_done += 1
             self.note("wanted", "Hunted %s for %s" % (name, s["name"]), milestone=True)
@@ -898,6 +959,7 @@ class Bot:
         self.spend(LIP_VIGIL if i == 8 else (VIGIL_FRONT if nth >= 5 else VIGIL))
         self.items["beacon_oil"] = 0
         self.lit.append(i)
+        self.place_stone(b["pos"], b["name"])
         self.note("beacon", "Beacon %d lit: %s" % (nth, b["name"]), milestone=True)
         if nth == 1:
             self.cat = True
@@ -1142,6 +1204,7 @@ def measure(bot):
         "lights": len(bot.houses_lit),
         "longboat": bot.longboat,
         "wanted": bot.wanted_done,
+        "way": [len(bot.stones), bot.way_used],
     }
 
 
@@ -1196,9 +1259,9 @@ def main():
             pace, m["hours"], m["hours_range"][0], m["hours_range"][1], m["travel_hours"], m["side_hours"], m["gear_hours"], m["longest_no_goal_min"], m["longest_at_hour"],
             m["gaps_over_10"], m["milestones"], m["evenings"], m["milestones_per_evening_min"], m["evenings_under_3"], m["first_great_h"], m["towns"], m["greats"], m["delves"]))
         print("ROADBOT %s beacons: %s" % (pace, " ".join("%d@%.1fh(<=%d)" % (b[0], b[1], b[2]) for b in m["beacons"])))
-        print("ROADBOT %s ending=%smin (road done %sh, page %sh) keeps=%s settlers=%d pleas=%d isle_tales=%d fleet=%d lights=%d longboat=%s wanted=%d" % (
+        print("ROADBOT %s ending=%smin (road done %sh, page %sh) keeps=%s settlers=%d pleas=%d isle_tales=%d fleet=%d lights=%d longboat=%s wanted=%d stones/steps=%s" % (
             pace, m["ending_min"], *(m["ending_h"] or [None, None]), m["keeps_h"], m["settlers"], m["pleas"], m["isle_tales"],
-            m["fleet"], m["lights"], m["longboat"], m["wanted"]))
+            m["fleet"], m["lights"], m["longboat"], m["wanted"], m["way"]))
         if a.log and pace == "normal":
             with open(a.log, "w") as f:
                 for e in bot.log:
