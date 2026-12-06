@@ -11,7 +11,12 @@ It reports what the bible's playtest table asks: hours to each beacon (against t
 longest stretch with no new goal, and milestones per evening. Three paces: "rush" (the road only),
 "normal" (a fellowship at normal pace: the bible's target) and "full" (everything, the keeping).
 
-Usage: python3 tools/roadbot.py world.json [--pace normal] [--json out.json]
+After the ninth fire it plays the ending (Lena, the Lake Stair, the Tenth Hall, the page). On the way it makes a
+base and draws settlers, answers some towns' pleas for safe roads, and takes the near isles' tales (by raft once
+its plate is made for them, else by sloop). The Order keeps' day-book step is played when the dump has one;
+--fake-keeps puts stand-ins in (three far home ruins, and the step after the fourth fire) to measure it now.
+
+Usage: python3 tools/roadbot.py world.json [--pace normal] [--json out.json] [--log out.log] [--fake-keeps]
 """
 import argparse
 import json
@@ -76,6 +81,71 @@ HOME_TALES = [["The Gully Wagon", "cinderwick", "tobin_wagon", 5.0], ["The Salt-
               ["The Archive Tower", "hesk", "order_tower", 5.0]]
 TALE_TAKEN = 0.8     # of a far land's tales a normal fellowship takes up while there
 FAR_DELVES = {"frost": "barrow", "quiet": "archive", "domes": "bunker", "steppe": "kurgan", "sun": "cistern"}      # an evening: two and a half hours
+
+# The near isles' tales (world/quests.gd STORIES): home towns' people send the fellowship across the sea to the
+# four near isles. None waits for the fifth fire; a raft (world/items.gd: 16 wood, 4 cloth, at a bench, no book)
+# crosses before the sloop's book comes. [title, teller, town, "wreck" (a crate on the isle's shore) or "isle"
+# (its ruin, inland), isle, minutes there, the tale it opens after]. Minutes: a crate searched on a shore with a
+# few shore forms about it ~6; "kill n" (8 to 10 of the isle's forms, about a minute each for a group) then a
+# crate in the ruin ~14 to 15; the lens is a crate in the keep, no kill step, but in the keep's own forms ~8.
+ISLE_TALES = [["The Last Crossing", "ash_lena", "gallowmere", "wreck", "hrafn", 6.0, ""],
+              ["The Bell on the Fen", "ash_lena", "gallowmere", "isle", "fen", 14.0, "The Last Crossing"],
+              ["What the Ferryman Saw", "ash_lena", "gallowmere", "isle", "cog", 15.0, "The Bell on the Fen"],
+              ["Salt for Olives", "orla", "hesk", "wreck", "kala", 6.0, ""],
+              ["The Garrison of the Old Keep", "orla", "hesk", "isle", "kala", 15.0, "Salt for Olives"],
+              ["Iron from the Sea", "hal", "kiln", "wreck", "cog", 6.0, ""],
+              ["Names on the Stones", "ione", "mourners", "isle", "hrafn", 14.0, "The Inward Seal"],
+              ["The Fen Cure", "tamsin", "saltreach", "wreck", "fen", 6.0, ""],
+              ["A Lamp Across the Water", "aud", "lastlight", "isle", "kala", 8.0, ""],
+              ["The Coal Ship", "gorm", "emberhollow", "wreck", "cog", 6.0, ""]]
+RAFT_TALE = 0.5      # of the isle tales offered before the sea opens, the share a normal fellowship rafts over for
+                     # (the rest wait for the sloop, and are done when the Grey Sea takes it to that isle)
+RAFT_GEAR = 4        # the near isles lie ~3 km out: danger 4 (world/wasteland.gd tier_at, ring 1 + d/600 clamped to 4);
+                     # a normal fellowship rafts over only once its plate is made for that
+RAFT_BUILD = 10.0    # two rafts for four (a raft seats two): 32 wood, 8 cloth, at a bench
+RAFT = 4.2 * 0.85    # m/s: the raft is paddled (world/boat.gd row 4.2), a little lost to steering and waves
+ISLE_KNOWN = 10.0    # an isle already landed on by raft: its shore and traces known, the Grey Sea visit is shorter
+
+# The base and its settlers (world/settlers.gd). A base is snug at comfort 4 (world/wasteland.gd comfort: a lit
+# fire, a bedroll, a roof, three walls, a light); with a bed spare beyond the pilgrim's own it draws a wanderer at
+# dawn, CHANCE 0.5, up to MAX_AT 3 a fire, each teaching its trade's book. The bot already spends UPKEEP each
+# evening "at the base" and SEVENTH holding it; what it did not spend is making it.
+BASE_BUILD = 20.0    # the first base, at the first nightfall after the first fire (the bible's first hour): fire, four bedrolls, three walls, a roof, a lamp;
+                     # wood and stone gathered about it (the guide's campfire comes first, the rest by the first nights)
+SETTLER_CHANCE = 0.5
+SETTLERS_MAX = 3
+SETTLER_JOBS = [["woodcutter", "book_rigging"], ["salt-digger", "book_salter"], ["scavenger", "book_gunwright"],
+                ["hunter", "book_herbal"], ["fire-keeper", "book_lamp"]]
+
+# Safe roads (world/wasteland.gd safety): each town's roads start at 40, slip 3 a day; under 25 a visited town's
+# plea shows in What Now ("Slay what prowls near it, and break the camps about it"). A band is +5, a camp +15.
+SAFETY_START = 40
+SAFETY_DECAY = 3
+SAFETY_PLEA = 25
+SAFETY_REACH = 500.0  # paces from a town's heart that count as its roads
+PLEA_TAKEN = 0.25     # of the pleas met on the way (over that town's roads, once a day a town), the share answered:
+                      # What Now shows only the nearest plea, and only when no task taken up is nearer
+PLEA_CLEAR = 12.0     # break the raid camp near it (+15) and the prowlers about (about 10 kills): +25, uneasy again
+PLEA_GAIN = 25
+EVENT_SAFETY = 5      # a roaming event met on a town's roads is a band broken there
+
+# The Order keeps (0.3x, being added): between the fourth fire and Ione's talk the road asks three day-books, one
+# from an Order keep in each of the salt, the marsh and the basalt. A keep is a delve with its keepers and its
+# chest, in hard country: a little longer than a waste delve (SIDE delve 18) and nearer a far great fight (28).
+KEEP_DELVE = 22.0
+
+# The ending (world/quests.gd "ferryway", world/hall.gd, world/wasteland.gd _rq_ending): when the road is done Lena
+# at Gallowmere offers the Ferryman's Way. Talk; walk to the Lake Stair (24 m from the ninth beacon toward
+# Gallowmere); go down; cross with Lena; "kill" 12 in the hall; the page, and the vote.
+STAIR_FROM_B9 = 24.0
+HALL_DOWN = 1.5      # the stair is a door (a teleport and its 4.5 s line), 4 m to Lena's boat, the crossing (a
+                     # teleport and its 4 s line), 18 m from her landing to the hall's middle: under a minute of
+                     # going, and a first group stops to look about a place this strange
+HALL_FIGHT = 8.0     # twelve forms (n 12) from hollow, vigil, deacon, saltbone, hollow, warden (55/70/110/40/55/260
+                     # hp: ~100 each, ~1200 in all before the group's scaling), sent two every 4 s and at most four
+                     # at once (hall.gd host_tick), voices every 14 to 22 s: a tier-4 group kills one in ~30 to 40 s
+PAGE_VOTE = 4.0      # 18 m to the page, the Tenth Page's panel (two short lines and two to four choices), the
+                     # vote (the hall waits up to END_WAIT 60 s for the rest), and the ending's card read
 
 # Danger and gear (world/wasteland.gd tier_at; world/warms.gd). A spot's danger: 1 within GENTLE of the start,
 # else 1 per RING metres out, +1 in the hard lands, 1 to 4 (the Far Shores 5). A fellowship meets danger N in
@@ -168,6 +238,16 @@ class Bot:
         self.far_done = set()
         self.surveyed = set()
         self.side_min = 0.0
+        self.raft = False
+        self.landed = set()      # isles landed on (by raft or boat)
+        self.tales_done = set()
+        self.isle_left = []      # isle tales offered before the sea opened and left for the sloop
+        self.base = False
+        self.settlers = 0
+        self.safety = {}         # visited town -> [safety, day it was last set]
+        self.below = False       # down the Lake Stair: the night does not come there
+        self.ending_at = None
+        self.plea_seen = set()    # [minutes when the road was done, minutes at the page]
 
     # -------------------------------------------------------------- the record
     def note(self, kind, text, milestone=False, goal=True):
@@ -185,6 +265,18 @@ class Bot:
         # Days pass: each seventh night is a raid held at a base; on other nights a fellowship often digs in
         while int(self.t // DAY) > self.days_seen:
             self.days_seen += 1
+            if self.below:
+                continue   # the night does not come down the Lake Stair (world/wasteland.gd)
+            if self.pace != "rush" and not self.base and self.lit:
+                # The first nightfall after the first fire: the camp becomes a base the settlers and the seventh nights ask for
+                self.base = True
+                self.t += BASE_BUILD
+                self.side_min += BASE_BUILD
+                self.note("base", "Made a base: a fire, beds, walls, a roof, a lamp", milestone=True)
+            elif self.base and self.settlers < SETTLERS_MAX and self.rng.random() < SETTLER_CHANCE:
+                job, book = SETTLER_JOBS[self.rng.randrange(len(SETTLER_JOBS))]
+                self.settlers += 1
+                self.note("settler", "A wanderer settled at the fire: a %s (teaches %s)" % (job, book), milestone=True)
             if self.days_seen % 7 == 0:
                 self.t += SEVENTH
                 self.note("night", "The seventh night (day %d) held" % self.days_seen, milestone=self.days_seen == 7)
@@ -207,7 +299,8 @@ class Bot:
             out.append(("beacon", "b%d" % b["i"], b["name"], b["pos"]))
         for r in d["ruins"]:
             delve = r["far"] != "" and FAR_DELVES.get(r["far"]) == r["kind"]
-            out.append(("delve" if delve else "ruin", r["id"], r["kind"], r["pos"]))
+            # An Order keep is the road's own (its day-book step): seen on the way, not stopped at
+            out.append(("keep" if r["kind"] == "keep" else ("delve" if delve else "ruin"), r["id"], r["kind"], r["pos"]))
         for l in d["lairs"]:
             out.append(("lair", l["id"], l["name"], l["pos"]))
         for i, p in enumerate(d["waysides"]):
@@ -219,7 +312,7 @@ class Bot:
     def speed(self, a, b):
         sea = not self.w.on_land(b) or not self.w.on_land(a)
         if sea:
-            return BOAT * 60, True
+            return (BOAT if self.boat else RAFT) * 60, True
         if self.cat:
             return 3.4 * CAT_MULT * CAT_EFF * 60, False
         return FOOT * 60, False
@@ -238,10 +331,13 @@ class Bot:
             seg = dist(self.pos, p)
             spd, sea = self.speed(self.pos, p)
             if sea and not self.boat:
-                if not self.sea_open:
-                    # No boat yet: a raft would do near shore, but the road does not ask it before the sea opens
-                    pass
-                self.get_boat()
+                if self.sea_open:
+                    self.get_boat()
+                elif not self.raft:
+                    # Before the fifth fire there is no sloop's book (world/wasteland.gd VERB_BOOKS): a raft
+                    self.spend(RAFT_BUILD)
+                    self.raft = True
+                    self.note("boat", "Lashed two rafts", milestone=True)
                 spd, sea = self.speed(self.pos, p)
             mins = seg * (1.0 if sea else DETOUR) / spd
             self.spend(mins)
@@ -258,6 +354,7 @@ class Bot:
                 self.note("land", "First steps in %s" % ln, milestone=ln != "waste")
             self.look(p)
             self.maybe_event(mins)
+            self.plea(p)
 
     def look(self, p):
         for kind, pid, name, at in self._pois:
@@ -332,6 +429,7 @@ class Bot:
             return
         self.towns_visited.add(k)
         self.done.add(k)
+        self.safety[k] = [SAFETY_START, self.days_seen]
         self.spend(SIDE["town"][1], side=True)
         self.note("town", "First came to %s" % name, milestone=True)
         if self.pace != "rush" and self.rng.random() < SIDE["errand"][2]:
@@ -348,7 +446,85 @@ class Bot:
                 self.done.add(rid)
                 self.go(here, name)
                 self.spend(TALK)
+                self.tales_done.add(title)
                 self.note("tale", "Saw a tale through: %s" % title, milestone=True)
+            self.isle_tales(k)
+            self.go(here, name)
+
+    # -------------------------------------------------------------- the near isles' tales, safe roads
+    def isle_spot(self, tale):
+        """Where an isle tale's work is: its isle's ruin, or a wreck on the isle's shore facing the teller's town."""
+        il = [x for x in self.d["isles"] if x["key"] == tale[4]]
+        r = self.ruin_by.get("isle_" + tale[4])
+        if tale[3] == "isle" and r:
+            return r["pos"]
+        if not il:
+            return r["pos"] if r else None
+        c, rad = il[0]["c"], il[0]["r"]
+        home = self.town_pos(tale[2])
+        dd = max(1.0, dist(c, home))
+        return [c[0] + (home[0] - c[0]) / dd * rad * 0.85, c[1] + (home[1] - c[1]) / dd * rad * 0.85]
+
+    def town_pos(self, k):
+        for s in self.d["settlements"]:
+            if s["k"] == k:
+                return s["pos"]
+        return self.pos
+
+    def isle_tales(self, town):
+        """A home town's tales across the sea: before the fifth fire some are rafted over now, the rest wait for
+        the sloop; after it, taken like any tale. A tale done opens the next of its teller (in list order)."""
+        for tale in ISLE_TALES:
+            title, who, at, kind, isle, there, after = tale
+            if at != town or title in self.tales_done or tale in self.isle_left or (after and after not in self.tales_done):
+                continue
+            if self.isle_spot(tale) is None:
+                continue
+            if not self.sea_open and (self.gear < RAFT_GEAR or self.rng.random() > RAFT_TALE):
+                self.isle_left.append(tale)
+                self.note("tale", "Took up %s, for when there is a boat" % title, goal=True)
+                continue
+            if self.sea_open and self.rng.random() > TALE_TAKEN:
+                continue
+            self.go(self.person(who), who)
+            self.spend(TALK)
+            self.ready_for(self.isle_spot(tale), title)
+            self.go(self.isle_spot(tale), title)
+            self.spend(there, side=True)
+            self.landed.add(isle)
+            self.go(self.person(who), who)
+            self.spend(TALK)
+            self.tales_done.add(title)
+            self.note("tale", "Saw a tale through: %s (%s)" % (title, isle), milestone=True)
+
+    def town_near(self, p):
+        best, bd = "", SAFETY_REACH
+        for s in self.d["settlements"]:
+            if s["k"] in self.safety and dist(p, s["pos"]) < bd:
+                best, bd = s["k"], dist(p, s["pos"])
+        return best
+
+    def safety_of(self, k):
+        v, day = self.safety[k]
+        return max(0, v - SAFETY_DECAY * (self.days_seen - day))
+
+    def set_safety(self, k, v):
+        self.safety[k] = [max(0, min(100, v)), self.days_seen]
+
+    def plea(self, p):
+        """A visited town whose roads have slipped to dangerous pleas for help (What Now); met on the way, over
+        its roads, a normal fellowship answers about half. Asked once a day for each town."""
+        if self.pace == "rush" or self.below:
+            return
+        k = self.town_near(p)
+        if not k or self.safety_of(k) >= SAFETY_PLEA or (k, self.days_seen) in self.plea_seen:
+            return
+        self.plea_seen.add((k, self.days_seen))
+        if self.rng.random() > PLEA_TAKEN:
+            return
+        self.spend(PLEA_CLEAR, side=True)
+        self.set_safety(k, self.safety_of(k) + PLEA_GAIN)
+        self.note("plea", "Answered a plea from %s: its roads cleared, a raid camp broken" % k, goal=True)
 
     def fight_great(self, pid, name, must=False):
         if pid in self.great:
@@ -384,6 +560,9 @@ class Bot:
             if self.rng.random() < SIDE["event"][2]:
                 self.spend(SIDE["event"][1], side=True)
                 self.note("event", "A roaming event, met", goal=True)
+                k = self.town_near(self.pos)
+                if k:
+                    self.set_safety(k, self.safety_of(k) + EVENT_SAFETY)
 
     def get_boat(self):
         if self.boat:
@@ -532,12 +711,29 @@ class Bot:
     def grey_sea(self):
         """The bible's 30 to 55: boats and the four isles, each with its traces and a lost book."""
         left = [il for il in self.d["isles"] if il["r"] < 400]
+        carry = []
         while left:
             left.sort(key=lambda il: dist(self.pos, il["c"]))
             il = left.pop(0)
             self.go(il["c"], il["key"])
-            self.spend(ISLE_VISIT, side=True)
+            self.spend(ISLE_VISIT - (ISLE_KNOWN if il["key"] in self.landed else 0), side=True)
+            self.landed.add(il["key"])
             self.note("isle", "Landed on %s and found its lost book" % il["key"], milestone=True)
+            # The isle tales taken up before there was a boat: their work here, carried home after
+            for tale in [t for t in self.isle_left if t[4] == il["key"]]:
+                self.isle_left.remove(tale)
+                self.go(self.isle_spot(tale), tale[0])
+                self.spend(tale[5], side=True)
+                carry.append(tale)
+        # Home with what was found: each to its teller, who may have the next tale
+        while carry:
+            carry.sort(key=lambda t: dist(self.pos, self.person(t[1])))
+            tale = carry.pop(0)
+            self.go(self.person(tale[1]), tale[1])
+            self.spend(TALK)
+            self.tales_done.add(tale[0])
+            self.note("tale", "Saw a tale through: %s (%s)" % (tale[0], tale[4]), milestone=True)
+            self.isle_tales(tale[2])
 
     def far_land(self, key):
         """While in a far land for a key, a normal fellowship takes in some of its own places and its towns."""
@@ -589,10 +785,82 @@ class Bot:
             return p
         return self.pos
 
+    @staticmethod
+    def daybooks(st):
+        """The day-books a main step asks, whatever its shape: an items list ([id, n] or ids), item, key or give."""
+        out = []
+        for k in ("items", "item", "key", "give", "need", "want"):
+            v = st.get(k)
+            for x in (v if isinstance(v, list) else [v]):
+                x = x[0] if isinstance(x, list) and x else x
+                if isinstance(x, str) and x.endswith("_daybook") and x not in out:
+                    out.append(x)
+        return out
+
+    def recover_daybooks(self, st, books, nxt):
+        """The Order keeps' step: each keep (one each in the salt, the marsh, the basalt) readied for, gone to,
+        delved, its day-book taken; then back to whoever asked. No keeps in the world: nothing to do."""
+        keeps = [r for r in self.d["ruins"] if r.get("kind") == "keep"]
+        if not keeps:
+            return
+        want = [b[:-len("_daybook")] for b in books]
+        todo = [r for r in keeps if r.get("land") in want] or keeps
+        giver = st.get("who") or st.get("giver") or ""
+        while todo:
+            todo.sort(key=lambda r: dist(self.pos, r["pos"]))
+            r = todo.pop(0)
+            name = "the Order keep in the %s" % r.get("land", "waste")
+            self.ready_for(r["pos"], name)
+            self.go(r["pos"], name)
+            self.spend(KEEP_DELVE)
+            self.done.add(r["id"])
+            self.found.add(r["id"])
+            self.note("keep", "The %s day-book, from %s" % (r.get("land", "?"), name), milestone=True)
+        if not giver and not (nxt and nxt.get("t") == "talk"):
+            giver = self.last_who
+        if giver:
+            self.go(self.person(giver), giver)
+            self.spend(TALK)
+            self.note("talk", "Brought the day-books to %s" % giver, goal=True)
+
+    def play_ending(self):
+        """The Ferryman's Way (world/quests.gd ferryway): Lena at Gallowmere; the Lake Stair by the ninth beacon;
+        down, across with Lena, the hall held, the page."""
+        lena = self.d["people"].get("ash_lena")
+        b9 = [b for b in self.d["beacons"] if b["i"] == 8]
+        g = self.town_pos("gallowmere")
+        if not lena or not b9:
+            self.note("end", "An ending", milestone=True)
+            return
+        self.ending_at = [self.t, None]
+        self.go(lena, "Lena")
+        self.spend(TALK)
+        self.note("talk", "Lena will take the fellowship across: the Ferryman's Way", milestone=True)
+        b = b9[0]["pos"]
+        dd = max(1.0, dist(b, g))
+        stair = [b[0] + (g[0] - b[0]) / dd * STAIR_FROM_B9, b[1] + (g[1] - b[1]) / dd * STAIR_FROM_B9]
+        self.ready_for(stair, "the Tenth Hall")
+        self.go(stair, "the Lake Stair")
+        self.below = True
+        self.spend(HALL_DOWN)
+        self.note("hall", "Down the Lake Stair; crossed with the Ferryman's widow", milestone=True)
+        self.spend(HALL_FIGHT)
+        self.note("hall", "Held the Tenth Hall against what would not let them near the page", milestone=True)
+        self.spend(PAGE_VOTE)
+        self.note("end", "The page, and the vote: an ending", milestone=True)
+        self.below = False
+        self.ending_at[1] = self.t
+
     def play_road(self):
-        for st in self.d["main"]:
+        main = self.d["main"]
+        self.last_who = ""
+        for n, st in enumerate(main):
             t = st["t"]
-            if t == "reach":
+            nxt = main[n + 1] if n + 1 < len(main) else None
+            books = self.daybooks(st)
+            if books or t == "recover":
+                self.recover_daybooks(st, books, nxt)
+            elif t == "reach":
                 self.go(st["pos"], st["at"])
                 for s in self.d["settlements"]:
                     if s["k"] == st["at"]:
@@ -603,12 +871,13 @@ class Bot:
                 for g in st.get("give", []):
                     self.items[g[0]] = self.items.get(g[0], 0) + int(g[1])
                 self.note("talk", "Spoke with %s" % st["who"], goal=True)
+                self.last_who = st["who"]
             elif t == "kindle":
                 self.kindle(int(st["beacon"]))
             elif t == "count":
                 while len(self.lit) < int(st["n"]):
                     self.kindle(self.nearest_dark())
-        self.note("end", "An ending", milestone=True)
+        self.play_ending()
 
     def play_keeping(self):
         """After the ending (pace "full"): everything not yet done, nearest first."""
@@ -661,7 +930,34 @@ def measure(bot):
         "greats": len(bot.great),
         "delves": sum(1 for e in log if e["kind"] == "delve"),
         "lands": sorted(bot.lands),
+        "ending_min": round(bot.ending_at[1] - bot.ending_at[0], 1) if bot.ending_at and bot.ending_at[1] else None,
+        "ending_h": [round(x / 60, 1) for x in bot.ending_at] if bot.ending_at and bot.ending_at[1] else None,
+        "keeps_h": [round(e["t"] / 60, 1) for e in log if e["kind"] == "keep"],
+        "settlers": bot.settlers,
+        "pleas": sum(1 for e in log if e["kind"] == "plea"),
+        "isle_tales": sum(1 for e in log if e["kind"] == "tale" and e["milestone"] and "(" in e["text"]),
     }
+
+
+def fake_keeps(d):
+    """Stand-ins for the Order keeps' step (being added to the game): in each of the salt, the marsh and the basalt,
+    the home ruin farthest from the start becomes a keep, and the step goes in after the fourth fire."""
+    d["ruins"] = [r for r in d["ruins"] if r.get("kind") != "keep"]
+    added = []
+    for land in ("salt", "marsh", "basalt"):
+        home = [r for r in d["ruins"] if not r["far"] and r.get("land") == land and not r["id"].startswith(("isle_", "wreck_"))]
+        if not home:
+            continue
+        r = max(home, key=lambda r: dist(r["pos"], d["start"]))
+        d["ruins"].append({"id": "keep_" + land, "kind": "keep", "land": land, "pos": list(r["pos"]), "far": "", "delve": True, "story": True})
+        added.append(land + "_daybook")
+    step = {"t": "recover", "items": [[b, 1] for b in added], "who": "", "at": "", "beacon": -1, "give": [], "key": "", "n": 0,
+            "text": "Bring the day-books of the three Order keeps."}
+    main = [st for st in d["main"] if not Bot.daybooks(st)]
+    at = next((i for i, st in enumerate(main) if st["t"] == "count" and int(st["n"]) == 4), None)
+    if at is not None and added:
+        main.insert(at + 1, step)
+    d["main"] = main
 
 
 def main():
@@ -671,8 +967,11 @@ def main():
     ap.add_argument("--json")
     ap.add_argument("--log")
     ap.add_argument("--seeds", type=int, default=5)
+    ap.add_argument("--fake-keeps", action="store_true", help="add stand-in Order keeps and their day-book step")
     a = ap.parse_args()
     d = json.load(open(a.world))
+    if a.fake_keeps:
+        fake_keeps(d)
     w = World(d)
     out = {}
     for pace in (["rush", "normal", "full"] if a.pace == "all" else [a.pace]):
@@ -691,6 +990,8 @@ def main():
             pace, m["hours"], m["hours_range"][0], m["hours_range"][1], m["travel_hours"], m["side_hours"], m["gear_hours"], m["longest_no_goal_min"], m["longest_at_hour"],
             m["gaps_over_10"], m["milestones"], m["evenings"], m["milestones_per_evening_min"], m["evenings_under_3"], m["first_great_h"], m["towns"], m["greats"], m["delves"]))
         print("ROADBOT %s beacons: %s" % (pace, " ".join("%d@%.1fh(<=%d)" % (b[0], b[1], b[2]) for b in m["beacons"])))
+        print("ROADBOT %s ending=%smin (road done %sh, page %sh) keeps=%s settlers=%d pleas=%d isle_tales=%d" % (
+            pace, m["ending_min"], *(m["ending_h"] or [None, None]), m["keeps_h"], m["settlers"], m["pleas"], m["isle_tales"]))
         if a.log and pace == "normal":
             with open(a.log, "w") as f:
                 for e in bot.log:
