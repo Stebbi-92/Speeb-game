@@ -431,6 +431,9 @@ static func info(id: String) -> Dictionary:
 			var b := {"name": "%s and %s" % [DB[two[0]].name, DB[two[1]].name], "kind": "material", "stack": 40, "value": 5, "color": Color(0.5, 0.36, 0.2), "cures": "blend_leaf", "hours": 24.0, "text": "Two leaves curing together."}
 			dyn[id] = b
 			return b
+	if id.begins_with("wanted:"):
+		# A named one's mark (WWanted names each one when its notice is known)
+		return {"name": "A Named One's Mark", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.62, 0.24, 0.18), "text": "Cut from a named one. Bring it to the town that put a price on it."}
 	if id.begins_with("brand:"):
 		var b2 := DB.cig_house.duplicate()
 		b2.name = "Branded Cigarettes"

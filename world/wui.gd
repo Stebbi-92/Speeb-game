@@ -2904,7 +2904,7 @@ func _talk(text: String) -> void:
 	var opts := VBoxContainer.new()
 	opts.add_theme_constant_override("separation", 5)
 	var n := 1
-	for o in w.quests.talk_options(_talking):
+	for o in w.quests.talk_options(_talking) + w.wanted.talk_options(str(pd.get("at", ""))):
 		var cb: Callable = o[1]
 		opts.add_child(_action(o[0], func(): _talk(cb.call()), str(n), GOLD))
 		n += 1
@@ -2964,6 +2964,13 @@ func _speaker_head(pd: Dictionary) -> void:
 			var bl := _label("Bounty: the raid camp %d m %s (%d coin)" % [int(me3.distance_to(bty.pos)), WPlaces.dir_word(Vector2(me3.x, me3.z), Vector2(bty.pos.x, bty.pos.z)), w.BOUNTY_COIN], 15, Color(0.95, 0.5, 0.4))
 			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			cv.add_child(bl)
+	# The town's wanted notice, and the named ones hunted for it (WWanted)
+	for wl in w.wanted.panel_lines(str(pd.get("at", ""))):
+		var wlab := _label(wl[0], 15, Color(0.95, 0.5, 0.4) if wl[1] == "notice" else PALE)
+		wlab.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		wlab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		wlab.custom_minimum_size.x = 420
+		cv.add_child(wlab)
 	top.add_child(cv)
 	_body.add_child(top)
 	_close_and_rule(top)
@@ -3347,8 +3354,9 @@ func _draw_journal() -> void:
 		_body.add_child(_wrap(smokes, 16, DIM, 1100))
 	var surv: String = w.survey_journal()
 	var finds: String = w.finds_journal()
-	if surv != "" or finds != "":
-		_body.add_child(_wrap("    ".join([surv, finds].filter(func(x): return x != "")), 16, DIM, 1100))
+	var hunts: String = w.wanted.journal()
+	if surv != "" or finds != "" or hunts != "":
+		_body.add_child(_wrap("    ".join([surv, finds, hunts].filter(func(x): return x != "")), 16, DIM, 1100))
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 22)
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -4867,6 +4875,8 @@ class Compass extends Control:
 			for id in w.events.active:
 				var ev: Dictionary = w.events.active[id]
 				marks.append([ev.pos, Color(1.0, 0.85, 0.35), 6.5, WEvents.KINDS[ev.kind].name])
+		for wm in w.wanted.marks():
+			marks.append([wm[0], Color(0.95, 0.45, 0.35), 6.5, wm[1]])
 		for sg in w.signals_now():
 			marks.append([sg[0], Color(sg[1].r, sg[1].g, sg[1].b).lightened(0.35), 7.0, "%s's smoke" % Net.name_of(int(sg[2])) if Net.online else "Smoke"])
 		for m in w.map_marks:
@@ -5008,6 +5018,12 @@ class MapDraw extends Control:
 					draw_arc(p, rad, 0.0, TAU, 48, Color(tint, 0.5), 1.5)
 				draw_circle(p, 6.0, Color(0.85, 0.6, 0.35))
 				draw_string(font, p + Vector2(9, 5), s.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.95, 0.9, 0.8))
+		for wm in w.wanted.marks():
+			# A notice taken up (where the named one was seen), or the town owed a mark carried
+			var wp := _to(wm[0])
+			var wc := Color(0.95, 0.45, 0.35)
+			draw_colored_polygon(PackedVector2Array([wp + Vector2(0, -7), wp + Vector2(7, 0), wp + Vector2(0, 7), wp + Vector2(-7, 0)]), wc)
+			draw_string(font, wp + Vector2(10, 4), wm[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, wc.lightened(0.3))
 		for i in WPlaces.BEACONS.size():
 			var p3: Vector3 = w.beacon_nodes[i].pos
 			if w.is_revealed(p3) or i in w.lit:

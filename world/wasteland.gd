@@ -38,6 +38,7 @@ var alchemy: WAlchemy    ## what the pilgrim knows of brewing, and the draughts 
 var dread: WDread        ## fear of the open dark, and what it draws
 var settlers: WSettlers  ## wanderers who have settled at a base
 var births: WBirths      ## children born in the towns, and their names
+var wanted: WWanted      ## the towns' wanted notices: named champions with a price on them
 var kraken: WKraken      ## the whirlpool out past the Sunk Fen
 var lights: WLights      ## the Lighthouse chain over the far sea, its lanes, and the Kelp Forest
 var events: WEvents      ## roaming events: short goals between the long ones
@@ -139,6 +140,7 @@ func build() -> void:
 	dread = WDread.new(self)
 	settlers = WSettlers.new(self)
 	births = WBirths.new(self)
+	wanted = WWanted.new(self)
 	kraken = WKraken.new(self)
 	events = WEvents.new().setup(self)
 	add_child(events)
@@ -7729,6 +7731,8 @@ func _sea_tick(delta: float) -> void:
 				lights.host_tick()
 			if events:
 				events.host_tick(1.0)
+			if wanted:
+				wanted.host_tick(1.0)
 			_ember_tick(1.0)
 			_serpent_t -= 1.0
 			if _serpent_t <= 0.0:
@@ -9592,6 +9596,7 @@ func _visit_check() -> void:
 	var k := settlement_at(player.global_position, 10.0)
 	if k != "" and not visited.has(k):
 		visited[k] = true
+		shared("_rq_wanted_reached", [Net.me(), k])   # a far town posts once the fellowship has come to it
 		smokeways.on_found(WPlaces.SETTLEMENTS[k].name)
 		sfx("jingle_find", -8)
 		hud.title_card("", WPlaces.SETTLEMENTS[k].name)
@@ -9741,7 +9746,7 @@ func world_data() -> Dictionary:
 		"satchels": sat, "satchel_next": satchel_next, "quests": quests.to_data(), "tracked": quests.tracked,
 		"marks": map_marks, "rules": rules, "boats": _boats_data(), "boat_next": boat_next,
 		"weather": [weather.kind, weather.left, sea.wind_ang if sea else 0.0],
-		"smokeways": smokeways.to_data(), "births": births.to_data(),
+		"smokeways": smokeways.to_data(), "births": births.to_data(), "wanted": wanted.to_data(),
 	}
 
 
@@ -9793,6 +9798,7 @@ func apply_world(d: Dictionary) -> void:
 	containers = d.get("containers", {})
 	settlers.from_data(d.get("settlers", []))
 	births.from_data(d.get("births", {}))   # (older worlds have none: no child yet)
+	wanted.from_data(d.get("wanted", {}))   # (older worlds have none: the towns post when they may)
 	for id in d.get("crates", {}):
 		_w_crate_day(id, int(d.crates[id]))
 	for sid in d.get("satchels", {}):
@@ -18925,6 +18931,152 @@ func debug_keeps() -> void:
 	get_tree().quit()
 
 
+## Testing aid: Wanted (WWanted). No notice before the second fire; then a home town posts a named one of its own
+## land 300-900 m out at danger 2 or worse (a Far Shore town waits to be reached); taken up, it shows on the compass
+## and in What Now; it rises as a champion with its escort when one comes near (again if it was only gone), and
+## slain it leaves its mark; the mark brought in pays coin and standing (and the third of a land a fitting), the name
+## goes into the town's record and the next notice goes up after a day; the record lives through a save, an old
+## save without one loads and posts afresh, and a town stops at its cap.
+func debug_wanted() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	_debug_room(6)
+	var k := "cinderwick"
+	var land := wanted.land_of(k)
+	wanted.from_data({})
+	lit.clear()
+	flags.erase("most_lit")
+	wanted.post_due()
+	var not_yet: bool = wanted.cur(k).is_empty()
+	for i in WWanted.HOME_FROM:
+		lit.append(i)
+		_light_beacon(i, true)
+	wanted.post_due()
+	var c: Dictionary = wanted.cur(k)
+	var posted := not c.is_empty()
+	if not posted:
+		print("WANTED posted=false")
+		print("WANTED all=false")
+		get_tree().quit()
+		return
+	var cpos: Vector3 = c.pos
+	var dist := Vector2(cpos.x, cpos.z).distance_to(WPlaces.spos(k))
+	var named: bool = str(c.name).length() > 6 and " the " in str(c.name)
+	var native: bool = forms_at(cpos).has(str(c.form)) and not str(c.form) in WWanted.NOT_NAMED
+	var in_land: bool = land_at(cpos) == land and str(c.land) == land
+	var spot: bool = dist >= WWanted.RMIN and dist <= WWanted.RMAX and tier_at(cpos) >= 2 and int(c.tier) >= 2
+	var same: bool = wanted.notice_for(k, 0).name == c.name and (wanted.notice_for(k, 0).pos as Vector3).distance_to(cpos) < 0.01
+	var shore_waits: bool = wanted.cur("hearthholm").is_empty()
+	print("WANTED notice %s: %s, a %s of %s, %d m out, danger %d, %d coin" % [k, c.name, c.form, c.land, int(dist), int(c.tier), int(c.coin)])
+	# Seen in the town, taken up: the compass and What Now show where
+	var shown: bool = wanted.panel_lines(k).size() == 1 and str(wanted.panel_lines(k)[0][0]).begins_with("Wanted: ")
+	var opts: Array = wanted.talk_options(k)
+	var said: String = str(opts[0][1].call()) if opts.size() == 1 else ""
+	await get_tree().create_timer(0.2).timeout
+	var taken: bool = c.taken and said != "" and wanted.talk_options(k).is_empty()
+	var marked: bool = wanted.marks().any(func(m): return (m[0] as Vector3).distance_to(cpos) < 0.01)
+	# The town's people show it (and the map draws it)
+	ui.open_dialogue("maud")
+	await get_tree().process_frame
+	var screens: bool = ui._panel_name == "talk"
+	ui._open("map")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	screens = screens and ui._panel_name == "map"
+	ui.close_all()
+	player.place(gpos(WPlaces.spos(k)) + Vector3(0, 0.5, 0), 0.0)
+	var wn: Dictionary = what_now()[1]
+	var whatnow: bool = str(wn.title).begins_with("Wanted") or wanted.goal(player.global_position).get("title", "") == "Wanted: %s" % c.name
+	# It rises when one comes near: a champion with its escort
+	var near_at := cpos + Vector3(30, 0, 0)
+	near_at.y = terrain.height_at(near_at.x, near_at.z) + 1.0
+	player.place(near_at, 0.0)
+	await get_tree().create_timer(0.5).timeout
+	wanted.host_tick(1.0)
+	await get_tree().create_timer(0.3).timeout
+	var e = wanted._foe.get(k)
+	var rose: bool = e != null and is_instance_valid(e) and e.is_alive() and e.champion != "" and str(e.get_meta("wanted_name", "")) == c.name and str(c.form) in [e.kind, e.variant]
+	var escort: int = enemies.filter(func(x): return is_instance_valid(x) and x.is_alive() and x != e and x.global_position.distance_to(cpos) < 16.0).size()
+	# Only gone (as at dawn): it rises again
+	if rose:
+		e.die(false)
+	await get_tree().create_timer(0.3).timeout
+	var still: bool = not c.slain
+	wanted._spawn_t[k] = 0.0
+	wanted.host_tick(1.0)
+	e = wanted._foe.get(k)
+	var again: bool = still and e != null and is_instance_valid(e) and e.is_alive()
+	# Slain, it leaves its mark
+	var tok := WWanted.token_of(k, int(c.n))
+	for t in 50:
+		if e == null or not is_instance_valid(e) or not e.is_alive():
+			break
+		e.hurt(e.max_hp + e.plate + 1000.0, Vector3.FORWARD)
+	await get_tree().create_timer(0.5).timeout
+	var bag := ""
+	for sid in satchels:
+		for it in containers.get(sid, []):
+			if it != null and str(it[0]) == tok:
+				bag = sid
+	var dropped: bool = c.slain and bag != ""
+	if bag != "":
+		var b := Inventory.new(14)
+		b.from_data(containers[bag])
+		b.take(tok, 1)
+		containers[bag] = b.to_data()
+	inv.add(tok, 1)
+	var token_named: bool = Items.iname(tok) == "Mark of %s" % c.name
+	var back: bool = wanted.goal(player.global_position).get("title", "") == "The price on %s" % c.name
+	# Brought in: the price, standing, a fitting (this is the third of the land), the record, and the next later
+	var lk := wanted.land_key(k)
+	wanted.lands[lk] = WWanted.FITTING_EVERY - 1
+	var coin0 := inv.count("coin")
+	var fit0 := inv.count("fittings_fine") + inv.count("fittings_rare")
+	var rep0 := int(rep.get(k, 0))
+	var price := int(c.coin)
+	var first_name := str(c.name)
+	var copts: Array = wanted.talk_options(k)
+	if copts.size() == 1:
+		copts[0][1].call()
+	await get_tree().create_timer(0.3).timeout
+	var paid: bool = inv.count("coin") == coin0 + price and inv.count(tok) == 0
+	var fitting: bool = inv.count("fittings_fine") + inv.count("fittings_rare") == fit0 + 1
+	var standing: bool = int(rep.get(k, 0)) == rep0 + WWanted.REP
+	var record: bool = wanted.hunted(k) == [first_name] and wanted.cur(k).is_empty() and wanted.panel_lines(k).any(func(l): return str(l[0]) == "Hunted for %s: %s" % [WPlaces.SETTLEMENTS[k].name, first_name])
+	wanted.post_due()
+	var waits: bool = wanted.cur(k).is_empty()
+	day += WWanted.WAIT_DAYS
+	wanted.post_due()
+	var nxt: Dictionary = wanted.cur(k)
+	var next_ok: bool = not nxt.is_empty() and int(nxt.n) == 1 and str(nxt.name) != first_name
+	# Kept in the world's save; an old save without notices loads and the towns post afresh
+	var wd: Dictionary = str_to_var(var_to_str(world_data()))
+	wanted.from_data({})
+	wanted.from_data(wd.get("wanted", {}))
+	var kept: bool = wanted.hunted(k) == [first_name] and str(wanted.cur(k).get("name", "")) == str(nxt.name) and int(wanted.lands.get(lk, 0)) == WWanted.FITTING_EVERY
+	var old_wd := wd.duplicate(true)
+	old_wd.erase("wanted")
+	wanted.from_data(old_wd.get("wanted", {}))
+	wanted.post_due()
+	var old: bool = str(wanted.cur(k).get("name", "")) == first_name
+	# A town stops at its cap
+	wanted.from_data(wd.get("wanted", {}))
+	wanted.rec(k).hunted = ["a", "b", "c", "d"].slice(0, WWanted.CAP)
+	wanted.rec(k).cur = {}
+	wanted.post_due()
+	var capped: bool = wanted.cur(k).is_empty()
+	wanted.from_data(wd.get("wanted", {}))
+	var all_ok: bool = not_yet and posted and named and native and in_land and spot and same and shore_waits and shown and taken and marked and screens and whatnow \
+		and rose and escort >= 1 and again and dropped and token_named and back and paid and fitting and standing and record and waits and next_ok and kept and old and capped
+	print("WANTED not_yet=%s posted=%s named=%s native=%s in_land=%s spot=%s same=%s shore_waits=%s shown=%s taken=%s marked=%s screens=%s whatnow=%s" % [not_yet, posted, named, native, in_land, spot, same, shore_waits, shown, taken, marked, screens, whatnow])
+	print("WANTED rose=%s escort=%d again=%s dropped=%s token=%s back=%s paid=%s fitting=%s standing=%s record=%s waits=%s next=%s kept=%s old=%s capped=%s" % [rose, escort, again, dropped, token_named, back, paid, fitting, standing, record, waits, next_ok, kept, old, capped])
+	print("WANTED all=%s" % all_ok)
+	get_tree().quit()
+
+
 ## Testing aid: walks the whole world and works every system a while, so script errors show up.
 ## Run it twice on one save to check loading what it saved.
 func debug_soak() -> void:
@@ -19850,6 +20002,38 @@ func _bounty(tn: String, at: Vector3, by: int) -> void:
 	_honour_check(tn, before)
 
 
+## Wanted notices (see WWanted): the host's record told to all, news of a named one, and a pilgrim's asking.
+func _w_wanted_all(d: Dictionary) -> void:
+	if not Net.authority():
+		wanted.from_data(d)
+
+
+func _w_wanted_news(text: String) -> void:
+	if not Net.dedicated and text != "":
+		hud.notify(text)
+
+
+func _w_wanted_paid(k: String, nm: String, by: int, coin: int, fit: String) -> void:
+	if WPlaces.SETTLEMENTS.has(k):
+		wanted.on_paid(k, nm, by, coin, fit)
+
+
+func _rq_wanted_take(by: int, k: String, n: int) -> void:
+	if Net.authority() and WPlaces.SETTLEMENTS.has(k):
+		wanted.take(by, k, n)
+
+
+func _rq_wanted_claim(by: int, k: String, n: int) -> void:
+	if Net.authority() and WPlaces.SETTLEMENTS.has(k):
+		wanted.claim(by, k, n)
+
+
+func _rq_wanted_reached(by: int, k: String) -> void:
+	if Net.authority() and WPlaces.SETTLEMENTS.has(k) and not wanted.rec(k).reached:
+		wanted.rec(k).reached = true
+		wanted.sync()
+
+
 ## The bounty a town has posted: the raid camp standing nearest it, or {}.
 func bounty_of(k: String) -> Dictionary:
 	if not events:
@@ -20029,6 +20213,10 @@ func what_now() -> Array:
 	if not plea.is_empty() and (plea.at as Vector3).distance_to(me) < nd:
 		nd = (plea.at as Vector3).distance_to(me)
 		near = plea
+	var wg: Dictionary = wanted.goal(me) if wanted else {}
+	if not wg.is_empty() and (wg.at as Vector3).distance_to(me) < nd:
+		nd = (wg.at as Vector3).distance_to(me)
+		near = wg
 	for l in lairs:
 		if lair_ready(l) and l.pos.distance_to(me) < minf(nd, 700.0):
 			nd = l.pos.distance_to(me)
@@ -22157,7 +22345,25 @@ func debug_worlddump() -> void:
 		var s: Dictionary = WPlaces.SETTLEMENTS[k]
 		var p := gpos(WPlaces.spos(k))
 		d.settlements.append({"k": k, "name": s.name, "pos": v2.call(p), "land": land_at(p), "isle": str(terrain.isle_at(p.x, p.z, 1.2).get("key", "")),
-			"shore": str(s.get("shore", "")), "second": bool(s.get("second", false)), "camp": bool(s.get("camp", false))})
+			"shore": str(s.get("shore", "")), "second": bool(s.get("second", false)), "camp": bool(s.get("camp", false)),
+			"wanted": WWanted.rule_of(k)})
+	# Wanted notices (WWanted): each town's first, as this world draws it (the Far Shores' after the turn, as they
+	# are only reached then); "posts" in each settlement's rule says whether its land has room for one at all
+	d.wanted_rules = {"cap": WWanted.CAP, "home_from": WWanted.HOME_FROM, "wait_days": WWanted.WAIT_DAYS, "coin_base": WWanted.COIN_BASE,
+		"coin_tier": WWanted.COIN_TIER, "rep": WWanted.REP, "fitting_every": WWanted.FITTING_EVERY, "rise_near": WWanted.SPAWN_NEAR, "escort": WWanted.ESCORT}
+	d.wanted = []
+	var was_turned := flags.has("turned")
+	for st0 in d.settlements:
+		var k: String = st0.k
+		if WPlaces.SETTLEMENTS[k].has("shore"):
+			flags["turned"] = true
+		var nt: Dictionary = wanted.notice_for(k, 0)
+		if not was_turned:
+			flags.erase("turned")
+		st0.wanted.posts = not nt.is_empty()
+		if not nt.is_empty():
+			d.wanted.append({"town": k, "name": nt.name, "form": nt.form, "pos": v2.call(nt.pos), "land": nt.land, "tier": nt.tier, "coin": nt.coin,
+				"from_town": snappedf(Vector2(nt.pos.x, nt.pos.z).distance_to(WPlaces.spos(k)), 0.1)})
 	d.beacons = []
 	for i in WPlaces.BEACONS.size():
 		var p := gpos(WPlaces.bpos(i))

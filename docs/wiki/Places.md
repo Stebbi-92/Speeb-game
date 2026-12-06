@@ -26,6 +26,17 @@ A town kept safe and fed has children, up to four, and asks the fellowship to na
 
 The far towns stand across the sea: no road runs to them. Take a boat, and light the sea lanes on the way.
 
+## Wanted
+
+Every town puts a price on a **named one**: a champion of its land with a name the town gave it (Orrin the Salt-Eater, Mother Kell the Bog-Fed). A town has one notice up at a time. The towns of the waste post from the second fire; the far reaches (Saltreach, Ember Hollow, Last Light) too, once one of you has been there; the towns of the Far Shores as soon as one of you has come to them.
+
+- **The notice.** Talk to anyone in the town: their screen shows who is wanted, what form it is, how dangerous its ground is (2 or worse), how far and which way it was seen (300 to 900 m from the town, in the town's own land), and the price. Take it up, and it shows on your compass, your map and under What Now for the whole fellowship.
+- **The hunt.** The named one rises where it was seen when one of you comes near, a champion and tougher than most, with two to four of its land's forms about it. Left alone, it is gone at dawn and rises again the next time you come.
+- **The mark.** Slain, it leaves its **mark** where it fell. Bring the mark to the town that posted it (anyone in the fellowship may) for the price: 8 coin, and 4 more for each step of danger. The town thinks better of all of you (3 standing), and every third named one hunted in a land pays a **fine fitting** too (a **rare** one every sixth, or when the ground was danger 4 or worse). A mark never brought in: after eight days, word comes that the named one walks again.
+- **The record.** The town writes the name in its record ("Hunted for Cinderwick: ..."), shown on its people's talk screen, and puts up the next notice a day later. Each town posts four in all.
+
+The notices are kept in the world's save. A world from before them starts posting when it next may.
+
 ## Lands
 
 The waste is made of six lands, each with its own ground, its own weather and its own great one: Ash, Dunes, Salt, Forest, Basalt, Marsh.

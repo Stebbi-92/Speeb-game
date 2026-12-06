@@ -91,6 +91,8 @@ Between the towns, ruins and beacons, the empty stretches hold small finds: a pi
 
 Each town has houses, roads and an inn. At the inn you can buy a meal, rent a bed for the night, or listen for rumours that mark a ruin on your map.
 
+Each town keeps a **wanted notice**: a named champion of its land with a price on it, and a record of those already hunted for it. See [[Places#wanted|Places]].
+
 ## Children of the towns
 
 Towns you keep safe grow. A town counts a good day at each dawn while its roads are **Safe** or better, it is fed (the caravans run between safe towns, and it is not the lean Salt Frost) and its hearth burns. A feast day there counts twice. After five good days a child is due.
@@ -177,6 +179,7 @@ Every town knows how safe its roads are, from 0 to 100: **Dangerous**, **Uneasy*
 | **Peaceful** (90 and up) | The town's watch walks its roads and shoots what comes near. |
 
 - **Bounties:** a town posts a bounty on the raid camp nearest it (shown when you talk to its people). Break it for coin and standing.
+- **Wanted:** from the second fire, each town also puts a price on a named champion of its land, one at a time, four in all. Kill it, bring its mark back to the town for coin, standing and now and then a fitting, and its name goes in the town's record. See [[Places#wanted|Places]].
 - **Honours:** at 5 standing you are a **Friend** of the town, and its inn's beds are free. At 8 it sends you a gift. At 12 you are its **Warden**.
 - **Rivals:** a town left dangerous beside a safe neighbour grumbles at you, and your standing there slips.
 - **The map** shows each town's roads as a ring of colour: red, amber, green or gold.
