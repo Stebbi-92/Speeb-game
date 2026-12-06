@@ -6,14 +6,23 @@ extends RefCounted
 ## still looking for the Still Star. It can be boarded; what it carried is in its hold until dawn.
 
 const FAR_OUT := 160.0   ## open water needed all round before the deep takes notice
+const SAIL_CHANCE := 0.08   ## each ten seconds a crewed boat is far out on a quiet night, the chance grey sails come
+const FROM_NIGHT := 2       ## the grey ships keep away the first nights
+const TICK := 10.0          ## seconds between the deep's looks about
+
+## The Drowned Fleet's ships, by name (0.34). Each grey ship is one of the Lamp Fleet's own; the one not yet
+## boarded sails first. The first time its hold is opened it gives up that ship's keepsake: a named find.
+const SHIPS := [["The Patient Wick", "fleetfind_0"], ["The Mercy of Hesk", "fleetfind_1"], ["The Long Vigil", "fleetfind_2"],
+	["The Ember Oath", "fleetfind_3"], ["The Star-Seeker", "fleetfind_4"], ["The Last Lamp", "fleetfind_5"]]
 
 var w
-var _t := 10.0
+var _t := TICK
 var _hinted := false
 var _fleet_night := -1          ## the night a grey ship was last seen (host)
 var fleet: Node3D = null        ## the grey ship, while it sails tonight
 var fleet_deck := Vector3.ZERO
 var fleet_crate := ""
+var ship := -1                  ## which of SHIPS sails tonight
 var _crewed := false
 var paused := false             ## testing aid: hold the deep still for a picture
 
@@ -29,7 +38,7 @@ func host_tick(delta: float) -> void:
 	_t -= delta
 	if _t > 0.0:
 		return
-	_t = 10.0
+	_t = TICK
 	if not w.night:
 		if is_instance_valid(fleet):
 			w.shared("_w_fleet_gone", [])
@@ -71,27 +80,49 @@ func _lamp_watch() -> void:
 
 ## On a quiet night, far out, grey sails.
 func _fleet_watch() -> void:
-	if is_instance_valid(fleet) or _fleet_night == w.nights or w.nights < 2 or w.weather.kind in ["gale", "ashstorm"]:
+	if is_instance_valid(fleet) or _fleet_night == w.nights or w.nights < FROM_NIGHT or w.weather.kind in ["gale", "ashstorm"]:
 		return
 	for b in w.boats.values():
 		if not is_instance_valid(b) or b.riders.is_empty() or not _far_out(b.global_position):
 			continue
-		if randf() > 0.08:
+		if randf() > SAIL_CHANCE:
 			continue
 		for tries in 8:
 			var a := randf() * TAU
 			var at: Vector3 = b.global_position + Vector3(cos(a), 0, sin(a)) * randf_range(70.0, 95.0)
 			if _far_out(at):
 				_fleet_night = w.nights
-				w.shared("_w_fleet", [Vector3(at.x, WIsles.SEA_Y, at.z), randf() * TAU, w.day])
+				w.shared("_w_fleet", [Vector3(at.x, WIsles.SEA_Y, at.z), randf() * TAU, w.day, next_ship()])
 				return
 		return
 
 
+## The ship that sails next: the first whose keepsake is not yet found, else any.
+func next_ship() -> int:
+	for i in SHIPS.size():
+		if not w.flags.has("found_" + str(SHIPS[i][1])):
+			return i
+	return randi() % SHIPS.size()
+
+
+## The keepsake a grey ship's hold gives up (crate id), the first time: "" for any other crate, or once found.
+func ship_find(id: String) -> String:
+	if id == "" or id != fleet_crate or ship < 0 or ship >= SHIPS.size():
+		return ""
+	var it := str(SHIPS[ship][1])
+	return "" if w.flags.has("found_" + it) else it
+
+
+## How many of the fleet's keepsakes the fellowship has found.
+func ships_found() -> int:
+	return SHIPS.filter(func(s): return w.flags.has("found_" + str(s[1]))).size()
+
+
 ## Everyone: the grey ship is built where the host says, for tonight only.
-func build_fleet(at: Vector3, yaw: float, d: int) -> void:
+func build_fleet(at: Vector3, yaw: float, d: int, which := -1) -> void:
 	clear_fleet()
 	_crewed = false
+	ship = which if which >= 0 and which < SHIPS.size() else 0
 	fleet = Node3D.new()
 	fleet.position = at
 	fleet.rotation.y = yaw
@@ -102,11 +133,11 @@ func build_fleet(at: Vector3, yaw: float, d: int) -> void:
 	grey.emission_enabled = true
 	grey.emission = Color(0.45, 0.55, 0.6)
 	grey.emission_energy_multiplier = 0.25
-	var ship := WIsleLife.put(fleet, "pirate", "ship-ghost", Vector3(0, -1.2, 0), 0.0, 1.0, false, Vector3.ZERO, grey, 600.0)
+	var hull := WIsleLife.put(fleet, "pirate", "ship-ghost", Vector3(0, -1.2, 0), 0.0, 1.0, false, Vector3.ZERO, grey, 600.0)
 	# Sized to some twenty paces from stem to stern, whatever the model's own measure
-	var bb := WIsleLife.bounds("pirate/ship-ghost", ship)
+	var bb := WIsleLife.bounds("pirate/ship-ghost", hull)
 	var s := 22.0 / maxf(1.0, maxf(bb.size.x, bb.size.z))
-	ship.scale = Vector3.ONE * s
+	hull.scale = Vector3.ONE * s
 	var deck_y := -1.2 + (bb.position.y + bb.size.y * 0.32) * s
 	var long_x := bb.size.x > bb.size.z
 	var deck := StaticBody3D.new()
@@ -134,10 +165,10 @@ func build_fleet(at: Vector3, yaw: float, d: int) -> void:
 	down.reparent(fleet)
 	fleet_crate = "fleet_%d" % d
 	w._crate(fleet_crate, fleet_deck + Vector3(0, -0.5, 0) - fleet.global_basis * (side * 0.4), "vault", yaw, false)
-	var lbl: Label3D = w.label3d("A ship of the Lamp Fleet", fleet_deck + Vector3(0, 7.0, 0), 0.7, Color(0.75, 0.85, 0.9), 0.0, true)
+	var lbl: Label3D = w.label3d("%s\nA ship of the Lamp Fleet" % SHIPS[ship][0], fleet_deck + Vector3(0, 7.0, 0), 0.7, Color(0.75, 0.85, 0.9), 0.0, true)
 	lbl.visibility_range_end = 120.0
 	lbl.reparent(fleet)
-	w.hud.notify("Grey sails on the water. A ship of the old Lamp Fleet, still looking for the Still Star.")
+	w.hud.notify("Grey sails on the water: %s, a ship of the old Lamp Fleet, still looking for the Still Star." % SHIPS[ship][0])
 	w.sfx("bell", -6, at, 0.6)
 
 

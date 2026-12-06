@@ -17,7 +17,12 @@ var nests := {}
 var finds := {}
 var marks := {}   ## quest -> the crate its find is shown on
 
-## The beacon road. Each step: t (reach, talk, kindle, count), and what is said.
+## The beacon road. Each step: t (reach, talk, kindle, count, books), and what is said.
+## A save's main quest keeps its stage as an index here: MAIN_V says which list it counts in (see _main_moved).
+const MAIN_V := 2
+## Where steps went into MAIN since the first list: [version that has them, index of the first one, how many].
+## (2: Ione's day-books, two steps after the fourth fire)
+const MAIN_INSERTS := [[2, 7, 2]]
 const MAIN := [
 	{"t": "reach", "at": "cinderwick", "text": "There is smoke to the <dir:S:cinderwick:start>. Find shelter before nightfall."},
 	{"t": "talk", "who": "maud", "text": "Speak with the elder of Cinderwick.",
@@ -35,7 +40,15 @@ const MAIN := [
 	{"t": "count", "n": 4, "text": "Kindle more of the dead beacons. Render beacon oil at a workbench from lamp oil, salt and ash-bloom."},
 	{"t": "talk", "who": "ione", "text": "Something about the beacons is wrong. The gravekeeper of Mourner's Rest listens to the dead. Ask her.",
 		"ask": "The beacons were made to burn forever. Why did they go out?",
-		"say": "I asked the dead the same thing, the night your third fire was lit. They were very quiet for a long time.\n\nThen they told me. The beacons did not fail. They were put out, by hand, one by one, by living people who walked up to them with sand and wet sacking. The dead say the hands came from Gallowmere, on the dry lake to the <dir:S:gallowmere:mourners>.\n\nGo carefully. People who will put out a light are people who have made a bargain with the dark."},
+		"say": "I asked the dead the same thing, the night your third fire was lit. They were very quiet for a long time.\n\nThey will not say it plainly. But they remember the Order's three keeps, on the edges of the hard lands: one on the Salt Flats, one on the Tar Marsh, one on the Basalt Heights. Every night the keepers wrote in a day-book. The night a fire was put out, they wrote that too, and who carried the sand.\n\nBring me the three day-books. I have marked the keeps on your map. The dead will not lie to their own hand.",
+		"reveal": "keeps"},
+	{"t": "books", "who": "ione", "text": "Bring Ione the day-books of the Order's three keeps, on the Salt Flats, the Tar Marsh and the Basalt Heights.",
+		"ask": "The day-book of %s.",
+		"say": "Leave it with me. I will read it tonight, with the others listening.",
+		"last": "That is the last of them. Sit with me a while. I have read them already, in the dark, with the dead reading over my shoulder."},
+	{"t": "talk", "who": "ione", "text": "Ione has read the day-books. Hear what the dead remember.",
+		"ask": "What do the day-books say?",
+		"say": "Every keeper wrote the same thing, the night their fire went out. Not wind. Not rain. People came up the hill with sand and wet sacking, and the keepers let them in, because they knew them.\n\nThe beacons did not fail. They were put out, by hand, one by one. The same names are in all three books, and the dead say the hands came from Gallowmere, on the dry lake to the <dir:S:gallowmere:mourners>.\n\nGo carefully. People who will put out a light are people who have made a bargain with the dark."},
 	{"t": "talk", "who": "corvin", "text": "Go to Gallowmere, on the dry lake far to the <dir:S:gallowmere:cinderwick>, and speak with its warden.",
 		"ask": "You put out the beacons.",
 		"say": "Yes. I did. My father did. His father before him.\n\nYou think the night comes from nowhere. It comes up out of a mouth in the earth, <dir:B:8:gallowmere> of here, where the ninth beacon stood. When the ninth was lit, the mouth was quiet. Then it swallowed the beacon whole, tower and bowl and keepers, and it began to speak.\n\nIt asked for the other eight. It said: put them out, and I will leave Gallowmere standing. So we did. And we are standing. Do you understand? Every fire you light, it will want back. Light all eight, and it will have to come up and take them itself. Perhaps then you can do what we could not."},
@@ -297,7 +310,7 @@ func main_stage() -> int:
 
 
 func start_new() -> void:
-	quests["main"] = {"id": "main", "title": "The Dead Beacons", "giver": "maud", "main": true, "steps": MAIN, "stage": 0, "have": 0, "state": "active", "reward": {}}
+	quests["main"] = {"id": "main", "title": "The Dead Beacons", "giver": "maud", "main": true, "steps": MAIN, "stage": 0, "have": 0, "state": "active", "reward": {}, "mv": MAIN_V}
 
 
 # ------------------------------------------------------------------ the record
@@ -315,12 +328,78 @@ func from_data(d: Dictionary) -> void:
 	next_id = int(d.get("next", 1))
 	if not quests.has("main"):
 		start_new()
+	quests.main.stage = _main_moved(int(quests.main.stage), int(quests.main.get("mv", 1)))
+	quests.main.mv = MAIN_V
 	quests.main.steps = MAIN
 	if quests.main.state == "done":
 		w.flags["done_main"] = true
 	for qid in quests:
 		_place_things(qid)
 	refresh_hud()
+
+
+## A main stage kept by an older list (version mv), counted in this one: past where steps went in, it moves on
+## by as many. A save at the step where they went in now comes to them (it had not yet done that step).
+static func _main_moved(stage: int, mv: int) -> int:
+	for ins in MAIN_INSERTS:
+		if mv < int(ins[0]) and stage >= int(ins[1]):
+			stage += int(ins[2])
+	return stage
+
+
+# ------------------------------------------------------------------ the Order's day-books (the "books" step)
+
+## The keeps this world has, in order: [{land, id, name, book, pos}]. A world where a land had no room for its
+## keep has fewer, and that book is not wanted (none at all: the step passes by itself).
+func keeps() -> Array:
+	var out: Array = []
+	if w == null:
+		return out
+	for land in WPlaces.KEEPS:
+		var kd: Dictionary = WPlaces.KEEPS[land]
+		for r in w.ruins:
+			if r.id == kd.id:
+				out.append({"land": land, "id": kd.id, "name": r.name, "book": kd.book, "pos": r.pos})
+				break
+	return out
+
+
+## The day-books still owed to Ione on a books step.
+func books_left(q: Dictionary) -> Array:
+	var gave: Array = q.get("gave", [])
+	return keeps().filter(func(k): return not gave.has(k.book))
+
+
+## Handing one day-book to Ione: it leaves the pack here, and the host counts it.
+func _give_book(qid: String, stage: int, item: String, s: Dictionary) -> String:
+	var key := "book:%s:%d:%s" % [qid, stage, item]
+	if _sent.has(key) and Time.get_ticks_msec() - int(_sent[key]) < 8000:
+		return ""
+	_sent[key] = Time.get_ticks_msec()
+	if w.inv.count(item) <= 0:
+		return ""
+	w.inv.take(item, 1)
+	var last := quests.has(qid) and books_left(quests[qid]).size() <= 1
+	w.shared("_rq_qbook", [Net.me(), qid, stage, item])
+	return WPlaces.words(str(s.get("last" if last else "say", "")))
+
+
+## The host counts a day-book handed in; with the last of them the step is done.
+func rq_book(qid: String, stage: int, item: String) -> void:
+	if not Net.authority() or not quests.has(qid):
+		return
+	var q: Dictionary = quests[qid]
+	if int(q.stage) != stage or q.state != "active" or step_of(q).get("t", "") != "books":
+		return
+	var gave: Array = q.get("gave", [])
+	if not gave.has(item) and keeps().any(func(k): return k.book == item):
+		gave.append(item)
+	q.gave = gave
+	q.have = gave.size()
+	if books_left(q).is_empty():
+		advance(qid, stage)
+	else:
+		w.shared("_w_quest", [qid, q])
 
 
 func step_of(q: Dictionary) -> Dictionary:
@@ -359,6 +438,22 @@ func target_of(q: Dictionary):
 			if s.has("crate"):
 				return w.crates[s.crate].pos if w.crates.has(s.crate) else null
 			return s.get("pos")
+		"books":
+			# The nearest keep whose book is still to find; with every one left in the pack, Ione
+			var best = null
+			var bd := INF
+			var me: Vector3 = w.player.global_position if w.player else Vector3.ZERO
+			for k in books_left(q):
+				if w.inv.count(k.book) > 0:
+					continue
+				var d: float = (k.pos as Vector3).distance_to(me)
+				if d < bd:
+					bd = d
+					best = k.pos
+			if best != null:
+				return best
+			var who: String = s.who
+			return w.people[who].pos if w.people.has(who) else null
 		"kindle":
 			var kh := _key_wanted(int(s.beacon))
 			if kh.size() == 2 and kh[1] != null:
@@ -427,12 +522,21 @@ func step_text(q: Dictionary) -> String:
 			t += "   %d / %d" % [w.lit.size(), int(s.n)]
 		"gather":
 			t += "   %d / %d" % [mini(w.inv.count(s.item), int(s.n)), int(s.n)]
+		"books":
+			var all := keeps().size()
+			t += "   %d / %d" % [all - books_left(q).size(), all]
 	return t
 
 
 ## The small next thing on a long beacon step: carry the oil you have, or make it, or fetch what it takes.
 func next_hint(q: Dictionary) -> String:
 	var s := step_of(q)
+	if not s.is_empty() and s.t == "books":
+		var held := books_left(q).filter(func(k): return w.inv.count(k.book) > 0).size()
+		var left := books_left(q).size()
+		if held > 0 and held == left:
+			return "Next: carry the day-book%s to Ione at Mourner's Rest." % ("" if held == 1 else "s")
+		return "Next: search the keeps for the day-books (%d in your pack)." % held if held > 0 else ""
 	if s.is_empty() or not s.t in ["count", "kindle"]:
 		return ""
 	var nb: int = int(s.beacon) if s.t == "kindle" else w.next_dark_beacon(w.player.global_position)
@@ -613,6 +717,11 @@ func step_done(qid: String, stage: int) -> void:
 		for bp in WPlaces.beacon_points():
 			w.reveal_place(bp, 60.0)
 		w.hud.notify("The beacons are marked on your map.")
+	if s.get("reveal", "") == "keeps" and not keeps().is_empty():
+		for k in keeps():
+			w.reveal_place(Vector2(k.pos.x, k.pos.z), 40.0)
+			w.known_ruins[k.id] = true
+		w.hud.notify("The Order's keeps are marked on your map.")
 	if q.state == "done":
 		_finish(q)
 	else:
@@ -920,6 +1029,24 @@ func _place_things(qid: String) -> void:
 	if s.t == "recover" and not marks.has(qid) and w.crates.has(s.crate):
 		marks[qid] = s.crate
 		w.crate_mark(s.crate, s.item)
+	# A books step shows each keep's day-book on its chest, until it is handed in
+	var want_books := {}
+	if s.t == "books":
+		for k in books_left(q):
+			want_books["%s#%s_0" % [qid, k.id]] = k.book
+	for mk in marks.keys():
+		if str(mk).begins_with(qid + "#") and not want_books.has(mk):
+			var c: String = marks[mk]
+			marks.erase(mk)
+			if not marks.values().has(c):
+				w.crate_unmark(c)
+	for mk in want_books:
+		var c: String = str(mk).get_slice("#", 1)
+		if not marks.has(mk) and w.crates.has(c):
+			marks[mk] = c
+			w.crate_mark(c, want_books[mk])
+	if s.t == "books" and books_left(q).is_empty():
+		advance(qid, int(q.stage))   # (the host) a world with no keeps, or every book in: the step passes
 	if s.t != "nest" and nests.has(qid):
 		if is_instance_valid(nests[qid]):
 			nests[qid].queue_free()
@@ -931,6 +1058,12 @@ func _place_things(qid: String) -> void:
 
 
 func _clear_things(qid: String) -> void:
+	for mk in marks.keys():
+		if str(mk).begins_with(qid + "#"):
+			var c: String = marks[mk]
+			marks.erase(mk)
+			if not marks.values().has(c):
+				w.crate_unmark(c)
 	if marks.has(qid):
 		var c: String = marks[qid]
 		marks.erase(qid)
@@ -951,6 +1084,12 @@ func cache_items(crate_id: String) -> Array:
 		if s.t == "recover" and s.crate == crate_id and not q.get("cached_%d" % int(q.stage), false):
 			q["cached_%d" % int(q.stage)] = true
 			out.append([s.item, 1])
+		elif s.t == "books":
+			# A keep's chest keeps its day-book, once (each keep its own)
+			for k in books_left(q):
+				if crate_id == str(k.id) + "_0" and not q.get("cached_" + str(k.book), false):
+					q["cached_" + str(k.book)] = true
+					out.append([k.book, 1])
 	return out
 
 
@@ -972,6 +1111,10 @@ func talk_options(pid: String) -> Array:
 			"deliver":
 				if w.inv.count(s.item) > 0:
 					out.append([WPlaces.words(s.ask), _turn_in.bind(q.id, int(q.stage), s)])
+			"books":
+				for k in books_left(q):
+					if w.inv.count(k.book) > 0:
+						out.append([str(s.ask) % str(k.name).replace("The ", "the "), _give_book.bind(q.id, int(q.stage), str(k.book), s)])
 	return out
 
 

@@ -2439,6 +2439,8 @@ func die(slain: bool) -> void:
 		FoeTraits.on_die(self, slain)
 	if slain and champion != "":
 		_champion_die()
+	if has_meta("wanted"):
+		set_meta("fell_slain", slain)   # a town's named one (WWanted): slain, or only gone
 	collision_layer = 0
 	level.sfx("dissolve", -4, global_position)
 	if slain:
@@ -2759,7 +2761,7 @@ func weak_point() -> Array:
 
 
 func net_state() -> Array:
-	return [net_id, boss if boss != "" else (variant if variant != "" else kind), code, global_position, rotation.y, head.rotation.y, head.rotation.x, _flash, hp / max_hp, _wind > 0.0, _stagger > 0.0, hidden, champion]
+	return [net_id, boss if boss != "" else (variant if variant != "" else kind), code, global_position, rotation.y, head.rotation.y, head.rotation.x, _flash, hp / max_hp, _wind > 0.0, _stagger > 0.0, hidden, champion, str(get_meta("wanted_name", ""))]
 
 
 func net_apply(st: Array) -> void:
@@ -2776,6 +2778,11 @@ func net_apply(st: Array) -> void:
 		_stagger = 0.3 if st[10] else 0.0
 	if st.size() > 12 and str(st[12]) != "" and champion == "":
 		become_champion(str(st[12]))
+	if st.size() > 13 and str(st[13]) != "" and not has_meta("wanted_name"):
+		# A town's named one (WWanted): its name over its head
+		set_meta("wanted_name", str(st[13]))
+		if _name_l:
+			_name_l.text = str(st[13])
 	if st.size() > 11 and bool(st[11]) != hidden:
 		set_hidden(bool(st[11]))
 		if not hidden:

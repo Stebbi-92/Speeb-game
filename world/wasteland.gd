@@ -38,6 +38,7 @@ var alchemy: WAlchemy    ## what the pilgrim knows of brewing, and the draughts 
 var dread: WDread        ## fear of the open dark, and what it draws
 var settlers: WSettlers  ## wanderers who have settled at a base
 var births: WBirths      ## children born in the towns, and their names
+var wanted: WWanted      ## the towns' wanted notices: named champions with a price on them
 var kraken: WKraken      ## the whirlpool out past the Sunk Fen
 var lights: WLights      ## the Lighthouse chain over the far sea, its lanes, and the Kelp Forest
 var events: WEvents      ## roaming events: short goals between the long ones
@@ -139,6 +140,7 @@ func build() -> void:
 	dread = WDread.new(self)
 	settlers = WSettlers.new(self)
 	births = WBirths.new(self)
+	wanted = WWanted.new(self)
 	kraken = WKraken.new(self)
 	events = WEvents.new().setup(self)
 	add_child(events)
@@ -263,14 +265,7 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	for l in lairs:
 		_build_lair(l)
 	_build_shrine_bowls()
-	_plan_waysides()
-	var w0 := get_child_count()
-	for wd in waysides:
-		var one := get_child_count()
-		_build_wayside(wd)
-		_batch_since(one)   # each on its own, so each fades on its own
-	for i in range(w0, get_child_count()):
-		_fade_far(get_child(i), 450.0)
+	_plan_waysides()   # (built after the keeps, below, so none stands in one)
 	await _step("Stores are hidden", 0.67)
 	_scatter_nodes()
 	await _step("Stores are hidden", 0.82)
@@ -307,6 +302,25 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	endings.build()
 	vaults.place_stairs()
 	_scatter_landmarks()
+	# The Order's keeps: after everything else, by their own dice and with their own ids, clear of all that
+	# stands, so an older world gets them too and keeps all it had (a wayside that would stand in one gives way)
+	_plan_keeps()
+	waysides = waysides.filter(func(wd): return not _in_keep(Vector2(wd.pos.x, wd.pos.z), 30.0))
+	var w0 := get_child_count()
+	for wd in waysides:
+		var one := get_child_count()
+		_build_wayside(wd)
+		_batch_since(one)   # each on its own, so each fades on its own
+	for i in range(w0, get_child_count()):
+		_fade_far(get_child(i), 450.0)
+	var k0 := get_child_count()
+	for r in ruins:
+		if r.kind == "keep":
+			var one := get_child_count()
+			_build_ruin(r)
+			_batch_since(one)
+	for i in range(k0, get_child_count()):
+		_fade_far(get_child(i), 700.0)
 	spawn_pos = gpos(WPlaces.start) + Vector3(0, 0.2, 0)
 	spawn_yaw = yaw_to(spawn_pos, gpos(WPlaces.spos("cinderwick")))
 	_progress(1.0)
@@ -631,6 +645,85 @@ func _plan_ruins() -> void:
 				continue
 		ruins.append({"id": "r%d" % ruins.size(), "name": nm, "kind": kinds[fr.randi() % kinds.size()], "pos": Vector3(p.x, 0, p.y), "guard_day": 0})
 		far += 1
+
+
+# ------------------------------------------------------------------ the Order's keeps
+
+## The Order's three keeps (WPlaces.KEEPS), one on the edge of each hard land, where the day-books of the beacon
+## road are kept: past the old waste's edge (out of the near cover, ruins, nodes and barns), at danger 3 or 4, on
+## level dry ground of that land alone, clear of every place, lair, landmark, road and node. Laid last of all,
+## with their own dice and ids, so older worlds get them and keep everything else as it was. A land with no room
+## for one has none (the step then wants one book fewer).
+const KEEP_INNER := 1010.0   ## past the near waste's cover, ruins and barns (all within 950)
+const KEEP_R := 11.0         ## how far a keep's walls and stones reach from its middle
+## The keep's tries, in turn: [past the old edge only, least upright ground, most rise across the walls]
+const KEEP_PASSES := [[true, 0.93, 2.2], [false, 0.93, 2.2], [true, 0.86, 3.5], [false, 0.86, 3.5], [false, 0.78, 5.0]]
+
+func _plan_keeps() -> void:
+	var edge := WTerrain.N * WTerrain.CELL * 0.5 - 80.0
+	for land in WPlaces.KEEPS:
+		var kd: Dictionary = WPlaces.KEEPS[land]
+		var r := RandomNumberGenerator.new()
+		r.seed = world_seed + 6262 + hash(land)
+		var at = null
+		# First where it belongs, past the old edge, on level ground; then anywhere in the land that is hard
+		# enough; then on rougher ground (the Basalt Heights are seldom level)
+		for pass_i in KEEP_PASSES.size():
+			var ps: Array = KEEP_PASSES[pass_i]
+			for t in 1500:
+				var p := Vector2(r.randf_range(-edge, edge), r.randf_range(-edge, edge))
+				if ps[0] and maxf(absf(p.x), absf(p.y)) < KEEP_INNER:
+					continue
+				if _keep_fits(p, land, ps[1], ps[2]):
+					at = p
+					break
+			if at != null:
+				break
+		if at == null:
+			continue
+		var v: Vector2 = at
+		ruins.append({"id": kd.id, "name": kd.name, "kind": "keep", "pos": Vector3(v.x, terrain.height_at(v.x, v.y), v.y), "guard_day": 0, "land": land})
+		WPlaces.ruin_at[kd.id] = v
+
+
+func _keep_fits(p: Vector2, land: String, upright := 0.93, rise := 2.2) -> bool:
+	var p3 := Vector3(p.x, 0, p.y)
+	if terrain.biome_name(p.x, p.y) != land or land_at(p3) != land or tier_at(p3) < 3:
+		return false
+	if not terrain.isle_at(p.x, p.y, 1.3).is_empty() or terrain.is_water(p.x, p.y, KEEP_R + 6.0):
+		return false
+	var y0: float = terrain.height_at(p.x, p.y)
+	if y0 < WIsles.SEA_Y + 2.0 or terrain.normal_at(p.x, p.y).y < upright:
+		return false
+	for k in 16:
+		var q := p + Vector2.from_angle(k * TAU / 8.0) * (KEEP_R if k < 8 else KEEP_R * 0.5)
+		if terrain.biome_name(q.x, q.y) != land or absf(terrain.height_at(q.x, q.y) - y0) > rise or terrain.road_at(q.x, q.y) > 0.01:
+			return false
+	if terrain.road_at(p.x, p.y) > 0.01:
+		return false
+	if not _clear_of_places(p, 200.0, 120.0):
+		return false
+	if lairs.any(func(l): return Vector2(l.pos.x, l.pos.z).distance_to(p) < 140.0):
+		return false
+	if shrine_bowls.any(func(sb): return Vector2(sb.pos.x, sb.pos.z).distance_to(p) < 80.0):
+		return false
+	if _landmark_spots.any(func(q): return (q as Vector2).distance_to(p) < 90.0):
+		return false
+	if (get_meta("barn_spots", []) as Array).any(func(q): return (q as Vector2).distance_to(p) < 60.0):
+		return false
+	for nd in nodes:
+		var np: Vector3 = nd.pos
+		if absf(np.x - p.x) < KEEP_R + 3.0 and absf(np.z - p.y) < KEEP_R + 3.0:
+			return false
+	return true
+
+
+## Whether a spot is within reach of a keep's walls.
+func _in_keep(p: Vector2, reach: float) -> bool:
+	for r in ruins:
+		if r.kind == "keep" and Vector2(r.pos.x, r.pos.z).distance_to(p) < reach:
+			return true
+	return false
 
 
 # ------------------------------------------------------------------ waysides
@@ -4412,11 +4505,28 @@ func _w_delve_find(item: String) -> void:
 	award("ruin", 2.0)
 
 
-## For the journal: the delves' named finds, found of all.
+## Told to the one who opened a grey ship's hold: the ship's keepsake, and the whole fleet once all are found.
+func _w_fleet_find(item: String) -> void:
+	if not Items.DB.has(item):
+		return
+	hud.title_card("The Drowned Fleet", Items.iname(item))
+	sfx("jingle_find", -6)
+	award("ruin", 2.0)
+	if deep and deep.ships_found() >= WDeep.SHIPS.size():
+		hud.notify("Every ship of the Drowned Fleet has given up its keepsake. They are still looking for the Still Star.")
+
+
+## For the journal: the delves' named finds, found of all, and the Drowned Fleet's keepsakes.
 func finds_journal() -> String:
 	var all: Array = Items.DB.keys().filter(func(k): return str(k).begins_with("find_"))
 	var got: int = flags.keys().filter(func(k): return str(k).begins_with("delvefind_")).size()
-	return "Delve finds:  %d of %d" % [got, all.size()] if got > 0 else ""
+	var ships: int = deep.ships_found() if deep else 0
+	var out: Array = []
+	if got > 0:
+		out.append("Delve finds:  %d of %d" % [got, all.size()])
+	if ships > 0:
+		out.append("Ships of the Drowned Fleet:  %d of %d" % [ships, WDeep.SHIPS.size()])
+	return "    ".join(out)
 
 
 static func far_find_id(id: String) -> String:
@@ -5908,6 +6018,8 @@ func _build_ruin(r: Dictionary) -> void:
 			off = Vector3(0, 0, -5.9)   # in the sealed store at the back, at the bottom
 		elif r.kind == "lookout":
 			off = Vector3(1.2, 0, -1.4)   # up top, under the shade
+		elif r.kind == "keep":
+			off = Vector3(1.4, 0, -2.2)   # in the yard, by the keepers' bench
 		var p := n.to_global(off)
 		p.y = terrain.height_at(p.x, p.z)
 		if r.kind == "cistern":
@@ -6089,6 +6201,15 @@ func _rq_open(by: int, id: String) -> void:
 			containers[id] = fb.to_data()
 			shared("_w_flag", ["delvefind_" + id])
 			Net.call_peer(by, "_w_delve_find", [dfind])
+		# A grey ship of the Drowned Fleet keeps its own keepsake, the first time its hold is opened
+		var sfind: String = deep.ship_find(id) if deep else ""
+		if sfind != "" and containers.has(id):
+			var sb := Inventory.new(14)
+			sb.from_data(containers[id])
+			sb.add(sfind, 1)
+			containers[id] = sb.to_data()
+			shared("_w_flag", ["found_" + sfind])
+			Net.call_peer(by, "_w_fleet_find", [sfind])
 		var cache := quests.cache_items(id)
 		if not cache.is_empty():
 			var bag := Inventory.new(14)
@@ -7636,6 +7757,8 @@ func _sea_tick(delta: float) -> void:
 				lights.host_tick()
 			if events:
 				events.host_tick(1.0)
+			if wanted:
+				wanted.host_tick(1.0)
 			_ember_tick(1.0)
 			_serpent_t -= 1.0
 			if _serpent_t <= 0.0:
@@ -8341,6 +8464,12 @@ func _day_watch() -> void:
 						var local: Vector3 = CISTERN_RISE[k % 2] + Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5))
 						_spawn_near(CISTERN_FOES[randi() % CISTERN_FOES.size()], r.pos + local.rotated(Vector3.UP, float(r.get("yaw", 0.0))), 0.1, 0.6, true)
 					continue
+				if r.kind == "keep":
+					# An Order keep is held by the land's own forms, as many as its danger brings, and one more
+					var kr: Array = forms_at(r.pos)
+					for k in n + 1:
+						_spawn_near(kr[randi() % kr.size()], r.pos, 5.0, 13.0, true)
+					continue
 				if r.has("isle") or r.has("far"):
 					# An isle's heart is kept more fiercely, by its own kind (and the far ruins by theirs)
 					var roster: Array = forms_at(r.pos)
@@ -8675,9 +8804,9 @@ func _w_boat_lamp(bid: int, on: bool) -> void:
 		boats[bid].set_lamp(on)
 
 
-func _w_fleet(at: Vector3, yaw: float, d: int) -> void:
+func _w_fleet(at: Vector3, yaw: float, d: int, ship := -1) -> void:
 	if deep:
-		deep.build_fleet(at, yaw, d)
+		deep.build_fleet(at, yaw, d, ship)
 
 
 func _w_fleet_gone() -> void:
@@ -9493,6 +9622,7 @@ func _visit_check() -> void:
 	var k := settlement_at(player.global_position, 10.0)
 	if k != "" and not visited.has(k):
 		visited[k] = true
+		shared("_rq_wanted_reached", [Net.me(), k])   # a far town posts once the fellowship has come to it
 		smokeways.on_found(WPlaces.SETTLEMENTS[k].name)
 		sfx("jingle_find", -8)
 		hud.title_card("", WPlaces.SETTLEMENTS[k].name)
@@ -9642,7 +9772,7 @@ func world_data() -> Dictionary:
 		"satchels": sat, "satchel_next": satchel_next, "quests": quests.to_data(), "tracked": quests.tracked,
 		"marks": map_marks, "rules": rules, "boats": _boats_data(), "boat_next": boat_next,
 		"weather": [weather.kind, weather.left, sea.wind_ang if sea else 0.0],
-		"smokeways": smokeways.to_data(), "births": births.to_data(),
+		"smokeways": smokeways.to_data(), "births": births.to_data(), "wanted": wanted.to_data(),
 	}
 
 
@@ -9694,6 +9824,7 @@ func apply_world(d: Dictionary) -> void:
 	containers = d.get("containers", {})
 	settlers.from_data(d.get("settlers", []))
 	births.from_data(d.get("births", {}))   # (older worlds have none: no child yet)
+	wanted.from_data(d.get("wanted", {}))   # (older worlds have none: the towns post when they may)
 	for id in d.get("crates", {}):
 		_w_crate_day(id, int(d.crates[id]))
 	for sid in d.get("satchels", {}):
@@ -10089,6 +10220,11 @@ func _w_door(pid: int, open: bool) -> void:
 
 func _rq_qadvance(qid: String, stage: int) -> void:
 	quests.advance(qid, stage)
+
+
+## A day-book handed to Ione on the beacon road: the host counts it.
+func _rq_qbook(by: int, qid: String, stage: int, item: String) -> void:
+	quests.rq_book(qid, stage, item)
 
 
 func _w_quest(qid: String, q: Dictionary) -> void:
@@ -13369,7 +13505,10 @@ func debug_latesync() -> void:
 
 ## Great shapes on the skyline, seen from far off: the bones of something huge, spires of rock,
 ## the stumps of old towers. They give the eye somewhere to walk toward. Their own dice; nothing saved.
+var _landmark_spots: Array = []   ## where the great landmarks stand (flat), so the keeps keep clear of them
+
 func _scatter_landmarks() -> void:
+	_landmark_spots.clear()
 	var r := RandomNumberGenerator.new()
 	r.seed = world_seed + 6161
 	var placed: Array = []
@@ -13382,6 +13521,7 @@ func _scatter_landmarks() -> void:
 		if lairs.any(func(l): return Vector2(l.pos.x, l.pos.z).distance_to(p) < 120.0):
 			continue
 		placed.append(p)
+		_landmark_spots.append(p)
 		var n := Node3D.new()
 		n.position = gpos(p) + Vector3(0, -0.4, 0)
 		n.rotation.y = r.randf() * TAU
@@ -17713,6 +17853,77 @@ func debug_deep() -> void:
 	get_tree().quit()
 
 
+## Testing aid: the Drowned Fleet's ships. Grey sails come by name, the first not yet found first; the hold
+## gives up that ship's keepsake once (flagged, told, in the journal), the next night the next ship sails, and
+## once all are found any of them may come, with nothing more in its hold.
+func debug_fleet() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var spot := Vector3.INF
+	for k in 72:
+		var a := TAU * k / 72.0
+		var d := Vector2(cos(a), sin(a))
+		d /= maxf(absf(d.x), absf(d.y))
+		var q := d * 2700.0
+		var p := Vector3(q.x, WIsles.SEA_Y, q.y)
+		if terrain.is_water(p.x, p.z, 6.0) and sea.open_water(p, 240.0) >= 160.0 and not lights.lane_safe(p):
+			spot = p
+			break
+	if spot == Vector3.INF:
+		print("FLEET no open water")
+		get_tree().quit()
+		return
+	_w_boat(79, "sloop", spot, 0.0, 420.0)
+	player.place(spot + Vector3(0, 1, 0), 0.0)
+	boat_used(boats[79])
+	await get_tree().create_timer(0.5).timeout
+	night = true
+	nights = 3
+	weather.kind = "clear"
+	var sail := func() -> bool:
+		for i in 400:
+			deep._fleet_watch()
+			if is_instance_valid(deep.fleet):
+				return true
+			deep._fleet_night = -1
+		return false
+	var first: bool = sail.call() and deep.ship == 0
+	var crate := deep.fleet_crate
+	var named := first and str(deep.fleet.find_children("*", "Label3D", true, false)[0].text).begins_with(WDeep.SHIPS[0][0])
+	_rq_open(Net.me(), crate)
+	await get_tree().create_timer(0.3).timeout
+	var bag := Inventory.new(14)
+	bag.from_data(containers.get(crate, {}))
+	var kept: bool = bag.count("fleetfind_0") == 1 and flags.has("found_fleetfind_0")
+	_rq_open(Net.me(), crate)
+	await get_tree().create_timer(0.3).timeout
+	bag.from_data(containers.get(crate, {}))
+	var once: bool = bag.count("fleetfind_0") == 1 and deep.ship_find(crate) == ""
+	var journal := finds_journal().contains("Ships of the Drowned Fleet:  1 of %d" % WDeep.SHIPS.size())
+	# Dawn: gone; the next night the next ship sails
+	night = false
+	deep._t = 0.0
+	deep.host_tick(0.1)
+	await get_tree().create_timer(0.3).timeout
+	var gone := not is_instance_valid(deep.fleet)
+	night = true
+	nights = 4
+	var second: bool = sail.call() and deep.ship == 1 and deep.ship_find(deep.fleet_crate) == "fleetfind_1"
+	# All found: any ship may come, and its hold has no keepsake
+	for sh in WDeep.SHIPS:
+		flags["found_" + str(sh[1])] = true
+	deep.clear_fleet()
+	nights = 5
+	var any: bool = sail.call() and deep.ship >= 0 and deep.ship < WDeep.SHIPS.size() and deep.ship_find(deep.fleet_crate) == ""
+	var whole := deep.ships_found() == WDeep.SHIPS.size()
+	var items_ok := WDeep.SHIPS.all(func(sh): return Items.DB.has(sh[1]) and Items.DB[sh[1]].kind == "trinket")
+	var all := first and named and kept and once and journal and gone and second and any and whole and items_ok
+	print("FLEET all=%s first=%s named=%s kept=%s once=%s journal=%s gone=%s second=%s any=%s whole=%s items=%s" % [all, first, named, kept, once, journal, gone, second, any, whole, items_ok])
+	get_tree().quit()
+
+
 ## Testing aid: a deep vault. Down the stair, each room wakes and its gate opens when quiet; the keeper's
 ## fall gives a share, brings you up, and the vault sleeps for days.
 func debug_vault() -> void:
@@ -18712,6 +18923,257 @@ func debug_fartales() -> void:
 	get_tree().quit()
 
 
+## Testing aid: the Order's keeps and Ione's day-books. Each hard land has its keep, at danger 3 or more, clear of
+## every other ruin; Ione sends for the books (and marks the keeps), each keep's chest keeps its book once, they
+## are handed in one by one, and her reveal follows, then Corvin. An older save past the books keeps its place,
+## and a world with no keeps lets the step pass.
+func debug_keeps() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var bits: Array = []
+	var placed := true
+	for land in WPlaces.KEEPS:
+		var kd: Dictionary = WPlaces.KEEPS[land]
+		var rs: Array = ruins.filter(func(x): return x.id == kd.id)
+		if rs.size() != 1:
+			bits.append("%s=none" % land)
+			placed = false
+			continue
+		var r: Dictionary = rs[0]
+		var gap := INF
+		for o in ruins:
+			if o.id != r.id:
+				gap = minf(gap, Vector2(o.pos.x, o.pos.z).distance_to(Vector2(r.pos.x, r.pos.z)))
+		var good: bool = r.kind == "keep" and land_at(r.pos) == land and tier_at(r.pos) >= 3 and crates.has(kd.id + "_0") and gap >= 100.0
+		placed = placed and good
+		bits.append("%s=%s(tier %d, %d m out, %d m clear)" % [land, good, tier_at(r.pos), int(Vector2(r.pos.x, r.pos.z).distance_to(WPlaces.start)), int(gap)])
+	print("KEEPS ", " ".join(bits))
+	var ks: Array = quests.keeps()
+	var books_i: int = WQuests.MAIN.map(func(x): return x.t).find("books")
+	var q: Dictionary = quests.quests.main
+	q.stage = books_i - 1
+	q.state = "active"
+	q.have = 0
+	for k in ks:
+		known_ruins.erase(k.id)
+	quests._place_things("main")
+	# Ione sends for the books, and marks the keeps
+	for o in quests.talk_options("ione"):
+		o[1].call()
+	await get_tree().create_timer(0.4).timeout
+	var asked: bool = int(q.stage) == books_i and quests.step_text(q).ends_with("0 / %d" % ks.size())
+	var marked: bool = ks.all(func(k): return known_ruins.has(k.id)) and quests.marks.size() >= ks.size()
+	var points: bool = quests.target_of(q) is Vector3 and ks.any(func(k): return (k.pos as Vector3).distance_to(quests.target_of(q)) < 1.0)
+	# Each keep's chest keeps its book, once (room is made for them in a full pack)
+	for i in inv.general_size():
+		if not inv.room_for("salt_daybook", ks.size()):
+			inv.take_slot(i)
+	var found := true
+	var once := true
+	for k in ks:
+		var cid: String = str(k.id) + "_0"
+		_rq_open(Net.me(), cid)
+		var bag := Inventory.new(14)
+		bag.from_data(containers.get(cid, []))
+		found = found and bag.count(k.book) == 1
+		bag.take(k.book, 1)
+		containers[cid] = bag.to_data()
+		inv.add(k.book, 1)
+		crates[cid].day = day - 10
+		_rq_open(Net.me(), cid)
+		bag.from_data(containers.get(cid, []))
+		once = once and bag.count(k.book) == 0
+	var to_ione: bool = quests.target_of(q) is Vector3 and (quests.target_of(q) as Vector3).distance_to(people.ione.pos) < 1.0
+	# Handed in one at a time; the last brings her reading
+	var opts: Array = quests.talk_options("ione")
+	var each: bool = opts.size() == ks.size()
+	var said := ""
+	for o in opts:
+		said = str(o[1].call())
+		await get_tree().create_timer(0.3).timeout
+	await get_tree().create_timer(0.3).timeout
+	var handed: bool = int(q.stage) == books_i + 1 and ks.all(func(k): return inv.count(k.book) == 0) and "the last of them" in said
+	var unmarked: bool = not quests.marks.keys().any(func(mk): return str(mk).begins_with("main#"))
+	for o in quests.talk_options("ione"):
+		o[1].call()
+	await get_tree().create_timer(0.4).timeout
+	var reveal: bool = quests.step_of(q).get("who", "") == "corvin"
+	# An older save: past the books it moves on by two (and only once); at Ione's old step it comes to her request
+	var old_save := func(stage: int, state: String) -> Dictionary:
+		return {"quests": {"main": {"id": "main", "title": "The Dead Beacons", "giver": "maud", "main": true, "steps": [], "stage": stage, "have": 0, "state": state, "reward": {}}}, "offers": {}, "next": 1}
+	quests.from_data(old_save.call(7, "active"))
+	var moved: bool = int(quests.quests.main.stage) == 9 and quests.step_of(quests.quests.main).get("who", "") == "corvin"
+	quests.from_data(quests.to_data().duplicate(true))
+	moved = moved and int(quests.quests.main.stage) == 9
+	quests.from_data(old_save.call(6, "active"))
+	moved = moved and int(quests.quests.main.stage) == 6 and str(quests.step_of(quests.quests.main).get("reveal", "")) == "keeps"
+	quests.from_data(old_save.call(18, "done"))
+	moved = moved and int(quests.quests.main.stage) == WQuests.MAIN.size()
+	flags.erase("done_main")
+	# A world with no room for keeps: the step passes by itself
+	quests.start_new()
+	var all_ruins := ruins
+	ruins = ruins.filter(func(x): return x.kind != "keep")
+	quests.quests.main.stage = books_i
+	quests._place_things("main")
+	await get_tree().create_timer(0.3).timeout
+	var skipped: bool = int(quests.quests.main.stage) == books_i + 1
+	ruins = all_ruins
+	var all_ok: bool = placed and asked and marked and points and found and once and to_ione and each and handed and unmarked and reveal and moved and skipped
+	print("KEEPS asked=%s marked=%s points=%s found=%s once=%s to_ione=%s each=%s handed=%s unmarked=%s reveal=%s moved=%s skipped=%s" % [asked, marked, points, found, once, to_ione, each, handed, unmarked, reveal, moved, skipped])
+	print("KEEPS all=%s" % all_ok)
+	get_tree().quit()
+
+
+## Testing aid: Wanted (WWanted). No notice before the second fire; then a home town posts a named one of its own
+## land 300-900 m out at danger 2 or worse (a Far Shore town waits to be reached); taken up, it shows on the compass
+## and in What Now; it rises as a champion with its escort when one comes near (again if it was only gone), and
+## slain it leaves its mark; the mark brought in pays coin and standing (and the third of a land a fitting), the name
+## goes into the town's record and the next notice goes up after a day; the record lives through a save, an old
+## save without one loads and posts afresh, and a town stops at its cap.
+func debug_wanted() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	_debug_room(6)
+	var k := "cinderwick"
+	var land := wanted.land_of(k)
+	wanted.from_data({})
+	lit.clear()
+	flags.erase("most_lit")
+	wanted.post_due()
+	var not_yet: bool = wanted.cur(k).is_empty()
+	for i in WWanted.HOME_FROM:
+		lit.append(i)
+		_light_beacon(i, true)
+	wanted.post_due()
+	var c: Dictionary = wanted.cur(k)
+	var posted := not c.is_empty()
+	if not posted:
+		print("WANTED posted=false")
+		print("WANTED all=false")
+		get_tree().quit()
+		return
+	var cpos: Vector3 = c.pos
+	var dist := Vector2(cpos.x, cpos.z).distance_to(WPlaces.spos(k))
+	var named: bool = str(c.name).length() > 6 and " the " in str(c.name)
+	var native: bool = forms_at(cpos).has(str(c.form)) and not str(c.form) in WWanted.NOT_NAMED
+	var in_land: bool = land_at(cpos) == land and str(c.land) == land
+	var spot: bool = dist >= WWanted.RMIN and dist <= WWanted.RMAX and tier_at(cpos) >= 2 and int(c.tier) >= 2
+	var same: bool = wanted.notice_for(k, 0).name == c.name and (wanted.notice_for(k, 0).pos as Vector3).distance_to(cpos) < 0.01
+	var shore_waits: bool = wanted.cur("hearthholm").is_empty()
+	print("WANTED notice %s: %s, a %s of %s, %d m out, danger %d, %d coin" % [k, c.name, c.form, c.land, int(dist), int(c.tier), int(c.coin)])
+	# Seen in the town, taken up: the compass and What Now show where
+	var shown: bool = wanted.panel_lines(k).size() == 1 and str(wanted.panel_lines(k)[0][0]).begins_with("Wanted: ")
+	var opts: Array = wanted.talk_options(k)
+	var said: String = str(opts[0][1].call()) if opts.size() == 1 else ""
+	await get_tree().create_timer(0.2).timeout
+	var taken: bool = c.taken and said != "" and wanted.talk_options(k).is_empty()
+	var marked: bool = wanted.marks().any(func(m): return (m[0] as Vector3).distance_to(cpos) < 0.01)
+	# The town's people show it (and the map draws it)
+	ui.open_dialogue("maud")
+	await get_tree().process_frame
+	var screens: bool = ui._panel_name == "talk"
+	ui._open("map")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	screens = screens and ui._panel_name == "map"
+	ui.close_all()
+	player.place(gpos(WPlaces.spos(k)) + Vector3(0, 0.5, 0), 0.0)
+	var wn: Dictionary = what_now()[1]
+	var whatnow: bool = str(wn.title).begins_with("Wanted") or wanted.goal(player.global_position).get("title", "") == "Wanted: %s" % c.name
+	# It rises when one comes near: a champion with its escort
+	var near_at := cpos + Vector3(30, 0, 0)
+	near_at.y = terrain.height_at(near_at.x, near_at.z) + 1.0
+	player.place(near_at, 0.0)
+	await get_tree().create_timer(0.5).timeout
+	wanted.host_tick(1.0)
+	await get_tree().create_timer(0.3).timeout
+	var e = wanted._foe.get(k)
+	var rose: bool = e != null and is_instance_valid(e) and e.is_alive() and e.champion != "" and str(e.get_meta("wanted_name", "")) == c.name and str(c.form) in [e.kind, e.variant]
+	var escort: int = enemies.filter(func(x): return is_instance_valid(x) and x.is_alive() and x != e and x.global_position.distance_to(cpos) < 16.0).size()
+	# Only gone (as at dawn): it rises again
+	if rose:
+		e.die(false)
+	await get_tree().create_timer(0.3).timeout
+	var still: bool = not c.slain
+	wanted._spawn_t[k] = 0.0
+	wanted.host_tick(1.0)
+	e = wanted._foe.get(k)
+	var again: bool = still and e != null and is_instance_valid(e) and e.is_alive()
+	# Slain, it leaves its mark
+	var tok := WWanted.token_of(k, int(c.n))
+	for t in 50:
+		if e == null or not is_instance_valid(e) or not e.is_alive():
+			break
+		e.hurt(e.max_hp + e.plate + 1000.0, Vector3.FORWARD)
+	await get_tree().create_timer(0.5).timeout
+	var bag := ""
+	for sid in satchels:
+		for it in containers.get(sid, []):
+			if it != null and str(it[0]) == tok:
+				bag = sid
+	var dropped: bool = c.slain and bag != ""
+	if bag != "":
+		var b := Inventory.new(14)
+		b.from_data(containers[bag])
+		b.take(tok, 1)
+		containers[bag] = b.to_data()
+	inv.add(tok, 1)
+	var token_named: bool = Items.iname(tok) == "Mark of %s" % c.name
+	var back: bool = wanted.goal(player.global_position).get("title", "") == "The price on %s" % c.name
+	# Brought in: the price, standing, a fitting (this is the third of the land), the record, and the next later
+	var lk := wanted.land_key(k)
+	wanted.lands[lk] = WWanted.FITTING_EVERY - 1
+	var coin0 := inv.count("coin")
+	var fit0 := inv.count("fittings_fine") + inv.count("fittings_rare")
+	var rep0 := int(rep.get(k, 0))
+	var price := int(c.coin)
+	var first_name := str(c.name)
+	var copts: Array = wanted.talk_options(k)
+	if copts.size() == 1:
+		copts[0][1].call()
+	await get_tree().create_timer(0.3).timeout
+	var paid: bool = inv.count("coin") == coin0 + price and inv.count(tok) == 0
+	var fitting: bool = inv.count("fittings_fine") + inv.count("fittings_rare") == fit0 + 1
+	var standing: bool = int(rep.get(k, 0)) == rep0 + WWanted.REP
+	var record: bool = wanted.hunted(k) == [first_name] and wanted.cur(k).is_empty() and wanted.panel_lines(k).any(func(l): return str(l[0]) == "Hunted for %s: %s" % [WPlaces.SETTLEMENTS[k].name, first_name])
+	wanted.post_due()
+	var waits: bool = wanted.cur(k).is_empty()
+	day += WWanted.WAIT_DAYS
+	wanted.post_due()
+	var nxt: Dictionary = wanted.cur(k)
+	var next_ok: bool = not nxt.is_empty() and int(nxt.n) == 1 and str(nxt.name) != first_name
+	# Kept in the world's save; an old save without notices loads and the towns post afresh
+	var wd: Dictionary = str_to_var(var_to_str(world_data()))
+	wanted.from_data({})
+	wanted.from_data(wd.get("wanted", {}))
+	var kept: bool = wanted.hunted(k) == [first_name] and str(wanted.cur(k).get("name", "")) == str(nxt.name) and int(wanted.lands.get(lk, 0)) == WWanted.FITTING_EVERY
+	var old_wd := wd.duplicate(true)
+	old_wd.erase("wanted")
+	wanted.from_data(old_wd.get("wanted", {}))
+	wanted.post_due()
+	var old: bool = str(wanted.cur(k).get("name", "")) == first_name
+	# A town stops at its cap
+	wanted.from_data(wd.get("wanted", {}))
+	wanted.rec(k).hunted = ["a", "b", "c", "d"].slice(0, WWanted.CAP)
+	wanted.rec(k).cur = {}
+	wanted.post_due()
+	var capped: bool = wanted.cur(k).is_empty()
+	wanted.from_data(wd.get("wanted", {}))
+	var all_ok: bool = not_yet and posted and named and native and in_land and spot and same and shore_waits and shown and taken and marked and screens and whatnow \
+		and rose and escort >= 1 and again and dropped and token_named and back and paid and fitting and standing and record and waits and next_ok and kept and old and capped
+	print("WANTED not_yet=%s posted=%s named=%s native=%s in_land=%s spot=%s same=%s shore_waits=%s shown=%s taken=%s marked=%s screens=%s whatnow=%s" % [not_yet, posted, named, native, in_land, spot, same, shore_waits, shown, taken, marked, screens, whatnow])
+	print("WANTED rose=%s escort=%d again=%s dropped=%s token=%s back=%s paid=%s fitting=%s standing=%s record=%s waits=%s next=%s kept=%s old=%s capped=%s" % [rose, escort, again, dropped, token_named, back, paid, fitting, standing, record, waits, next_ok, kept, old, capped])
+	print("WANTED all=%s" % all_ok)
+	get_tree().quit()
+
+
 ## Testing aid: walks the whole world and works every system a while, so script errors show up.
 ## Run it twice on one save to check loading what it saved.
 func debug_soak() -> void:
@@ -19637,6 +20099,38 @@ func _bounty(tn: String, at: Vector3, by: int) -> void:
 	_honour_check(tn, before)
 
 
+## Wanted notices (see WWanted): the host's record told to all, news of a named one, and a pilgrim's asking.
+func _w_wanted_all(d: Dictionary) -> void:
+	if not Net.authority():
+		wanted.from_data(d)
+
+
+func _w_wanted_news(text: String) -> void:
+	if not Net.dedicated and text != "":
+		hud.notify(text)
+
+
+func _w_wanted_paid(k: String, nm: String, by: int, coin: int, fit: String) -> void:
+	if WPlaces.SETTLEMENTS.has(k):
+		wanted.on_paid(k, nm, by, coin, fit)
+
+
+func _rq_wanted_take(by: int, k: String, n: int) -> void:
+	if Net.authority() and WPlaces.SETTLEMENTS.has(k):
+		wanted.take(by, k, n)
+
+
+func _rq_wanted_claim(by: int, k: String, n: int) -> void:
+	if Net.authority() and WPlaces.SETTLEMENTS.has(k):
+		wanted.claim(by, k, n)
+
+
+func _rq_wanted_reached(by: int, k: String) -> void:
+	if Net.authority() and WPlaces.SETTLEMENTS.has(k) and not wanted.rec(k).reached:
+		wanted.rec(k).reached = true
+		wanted.sync()
+
+
 ## The bounty a town has posted: the raid camp standing nearest it, or {}.
 func bounty_of(k: String) -> Dictionary:
 	if not events:
@@ -19816,6 +20310,10 @@ func what_now() -> Array:
 	if not plea.is_empty() and (plea.at as Vector3).distance_to(me) < nd:
 		nd = (plea.at as Vector3).distance_to(me)
 		near = plea
+	var wg: Dictionary = wanted.goal(me) if wanted else {}
+	if not wg.is_empty() and (wg.at as Vector3).distance_to(me) < nd:
+		nd = (wg.at as Vector3).distance_to(me)
+		near = wg
 	for l in lairs:
 		if lair_ready(l) and l.pos.distance_to(me) < minf(nd, 700.0):
 			nd = l.pos.distance_to(me)
@@ -21944,7 +22442,25 @@ func debug_worlddump() -> void:
 		var s: Dictionary = WPlaces.SETTLEMENTS[k]
 		var p := gpos(WPlaces.spos(k))
 		d.settlements.append({"k": k, "name": s.name, "pos": v2.call(p), "land": land_at(p), "isle": str(terrain.isle_at(p.x, p.z, 1.2).get("key", "")),
-			"shore": str(s.get("shore", "")), "second": bool(s.get("second", false)), "camp": bool(s.get("camp", false))})
+			"shore": str(s.get("shore", "")), "second": bool(s.get("second", false)), "camp": bool(s.get("camp", false)),
+			"wanted": WWanted.rule_of(k)})
+	# Wanted notices (WWanted): each town's first, as this world draws it (the Far Shores' after the turn, as they
+	# are only reached then); "posts" in each settlement's rule says whether its land has room for one at all
+	d.wanted_rules = {"cap": WWanted.CAP, "home_from": WWanted.HOME_FROM, "wait_days": WWanted.WAIT_DAYS, "coin_base": WWanted.COIN_BASE,
+		"coin_tier": WWanted.COIN_TIER, "rep": WWanted.REP, "fitting_every": WWanted.FITTING_EVERY, "rise_near": WWanted.SPAWN_NEAR, "escort": WWanted.ESCORT}
+	d.wanted = []
+	var was_turned := flags.has("turned")
+	for st0 in d.settlements:
+		var k: String = st0.k
+		if WPlaces.SETTLEMENTS[k].has("shore"):
+			flags["turned"] = true
+		var nt: Dictionary = wanted.notice_for(k, 0)
+		if not was_turned:
+			flags.erase("turned")
+		st0.wanted.posts = not nt.is_empty()
+		if not nt.is_empty():
+			d.wanted.append({"town": k, "name": nt.name, "form": nt.form, "pos": v2.call(nt.pos), "land": nt.land, "tier": nt.tier, "coin": nt.coin,
+				"from_town": snappedf(Vector2(nt.pos.x, nt.pos.z).distance_to(WPlaces.spos(k)), 0.1)})
 	d.beacons = []
 	for i in WPlaces.BEACONS.size():
 		var p := gpos(WPlaces.bpos(i))
@@ -21965,6 +22481,16 @@ func debug_worlddump() -> void:
 	for il in terrain.isles:
 		d.isles.append({"key": il.key, "c": v2.call(il.c), "r": float(il.get("r", 0.0))})
 	d.kraken = v2.call(kraken.spot) if kraken and kraken.spot != Vector3.INF else []
+	# The far sea: the Lighthouse chain (two lights on each lane to a far place), the Kelp Forest, and the
+	# Drowned Fleet's grey ships (how often they come to a crewed boat far out at night, and how many by name)
+	d.lights = {"oil": WLights.OIL, "hold": WLights.HOLD_SECS, "safe": WLights.LANE_SAFE, "kelp_r": WLights.KELP_R,
+		"kelp": v2.call(lights.kelp) if lights and lights.kelp != Vector3.INF else [], "houses": [], "lanes": {}}
+	if lights:
+		for h in lights.houses:
+			d.lights.houses.append({"lane": h.lane, "name": h.name, "pos": v2.call(h.pos)})
+		for k in lights.lanes:
+			d.lights.lanes[k] = [v2.call(lights.lanes[k][0]), v2.call(lights.lanes[k][1])]
+	d.fleet = {"ships": WDeep.SHIPS.size(), "chance": WDeep.SAIL_CHANCE, "tick": WDeep.TICK, "far_out": WDeep.FAR_OUT, "from_night": WDeep.FROM_NIGHT}
 	d.people = {}
 	for who in people:
 		d.people[who] = v2.call(people[who].pos)
@@ -21974,6 +22500,10 @@ func debug_worlddump() -> void:
 			"key": str(s.get("key", "")), "give": s.get("give", []), "text": WPlaces.words(str(s.text)).left(90)}
 		if s.has("at"):
 			st.pos = v2.call(gpos(WPlaces.spos(s.at)))
+		if s.t == "books":
+			# The keeps this world has, each with the day-book its chest keeps (n: how many are wanted)
+			st.keeps = quests.keeps().map(func(k): return {"id": k.id, "land": k.land, "book": k.book, "crate": str(k.id) + "_0", "pos": v2.call(k.pos)})
+			st.n = st.keeps.size()
 		d.main.append(st)
 	# Land and sea, a cell every 32 m: "~" water, else the land's first letters
 	const C := 64.0
@@ -22002,7 +22532,7 @@ func debug_worlddump() -> void:
 	var f := FileAccess.open(OS.get_environment("DUMP"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(d))
 	f.close()
-	print("WORLDDUMP settlements=%d beacons=%d ruins=%d lairs=%d shrines=%d isles=%d rows=%d lands=%d" % [d.settlements.size(), d.beacons.size(), d.ruins.size(), d.lairs.size(), d.shrines.size(), d.isles.size(), rows.size(), lands.size()])
+	print("WORLDDUMP settlements=%d beacons=%d ruins=%d lairs=%d shrines=%d isles=%d rows=%d lands=%d houses=%d fleet=%d" % [d.settlements.size(), d.beacons.size(), d.ruins.size(), d.lairs.size(), d.shrines.size(), d.isles.size(), rows.size(), lands.size(), d.lights.houses.size(), d.fleet.ships])
 	get_tree().quit()
 
 
@@ -22311,7 +22841,7 @@ func debug_farisles() -> void:
 		out.append("%s own=%s stories=%s delve=%s camp=%s event=%s" % [key, own, stories, chest and chest_in and inside > 0, dry and level and folk and safe and clear and apart, came and foes > 0 and only])
 	print("FARISLES " + " ".join(out))
 	# The waste and the far reaches keep their own six kinds: the far lands' kinds stand only on their isles
-	var waste_ok := ruins.all(func(r): return str(r.get("far", "")) != "" or WPlaces.NAMED_RUINS.has(r.id) or r.kind in OLD_RUIN_KINDS)
+	var waste_ok := ruins.all(func(r): return str(r.get("far", "")) != "" or WPlaces.NAMED_RUINS.has(r.id) or r.kind in OLD_RUIN_KINDS or r.kind == "keep")
 	print("FARISLES waste_kinds=%s" % waste_ok)
 func debug_steppe() -> void:
 	while not ready_world:
@@ -22605,6 +23135,30 @@ func debug_waysideshot() -> void:
 		player.pitch = -0.15
 		await get_tree().create_timer(4.0).timeout
 		get_viewport().get_texture().get_image().save_png(out + "/wayside_%s.png" % kind)
+	get_tree().quit()
+
+
+## Testing aid: a picture of each of the Order's keeps, from just outside its gate (to $SHOT_DIR).
+func debug_keepshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.kind = "clear"
+	clock = 11.0
+	hud.visible = false
+	if player.weapon:
+		player.weapon.visible = false
+	var out := OS.get_environment("SHOT_DIR")
+	for k in quests.keeps():
+		var r: Dictionary = ruins.filter(func(x): return x.id == k.id)[0]
+		var at: Vector3 = r.pos + Vector3(0, 0, 17.0).rotated(Vector3.UP, float(r.get("yaw", 0.0)) + 0.5)
+		at.y = terrain.height_at(at.x, at.z) + 2.5
+		var to: Vector3 = r.pos - at
+		player.place(at, atan2(-to.x, -to.z))
+		player.yaw = atan2(-to.x, -to.z)
+		player.pitch = -0.25
+		await get_tree().create_timer(4.0).timeout
+		get_viewport().get_texture().get_image().save_png(out + "/keep_%s.png" % k.land)
 	get_tree().quit()
 
 

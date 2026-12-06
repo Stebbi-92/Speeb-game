@@ -135,6 +135,13 @@ const DB := {
 	"hatchet": {"name": "Hatchet", "kind": "tool", "stack": 1, "value": 20, "color": Color(0.4, 0.4, 0.42), "text": "Deadwood comes away twice as fast."},
 	"ash_radio": {"name": "Ash-Radio", "kind": "tool", "stack": 1, "value": 40, "color": Color(0.5, 0.45, 0.35), "text": "Carried, it picks up the waste's broadcasts: who is in trouble out there, and what the night will bring."},
 	"prybar": {"name": "Pry Bar", "kind": "tool", "stack": 1, "value": 30, "color": Color(0.35, 0.35, 0.38), "text": "Opens what was sealed: iron chests and vault doors."},
+	# The Drowned Fleet's keepsakes (0.34): one in each grey ship's hold, the first time it is boarded
+	"fleetfind_0": {"name": "The Patient Wick's Lantern", "kind": "trinket", "stack": 1, "value": 120, "color": Color(0.75, 0.8, 0.7), "text": "A ship's lantern, dry inside. Its wick was never lit. From a grey ship of the Drowned Fleet: kept, or sold well."},
+	"fleetfind_1": {"name": "The Mercy's Bell", "kind": "trinket", "stack": 1, "value": 120, "color": Color(0.5, 0.6, 0.55), "text": "A small ship's bell. It rings once at dusk, by itself. From a grey ship of the Drowned Fleet: kept, or sold well."},
+	"fleetfind_2": {"name": "The Long Vigil's Watch-Glass", "kind": "trinket", "stack": 1, "value": 120, "color": Color(0.7, 0.75, 0.8), "text": "An hourglass whose sand has stopped halfway. From a grey ship of the Drowned Fleet: kept, or sold well."},
+	"fleetfind_3": {"name": "The Ember Oath's Muster Roll", "kind": "trinket", "stack": 1, "value": 120, "color": Color(0.7, 0.62, 0.5), "text": "The crew's names, each struck through but the watchman's. From a grey ship of the Drowned Fleet: kept, or sold well."},
+	"fleetfind_4": {"name": "The Star-Seeker's Chart", "kind": "trinket", "stack": 1, "value": 120, "color": Color(0.55, 0.6, 0.75), "text": "A chart of the night sky with one star ringed: the Still Star. It is not where the chart says. From a grey ship of the Drowned Fleet: kept, or sold well."},
+	"fleetfind_5": {"name": "The Last Lamp's Pennant", "kind": "trinket", "stack": 1, "value": 120, "color": Color(0.65, 0.68, 0.7), "text": "The flagship's pennant, grey with salt. It still stands out in no wind. From a grey ship of the Drowned Fleet: kept, or sold well."},
 	"find_barrow_0": {"name": "Barrow-Wife's Brooch", "kind": "trinket", "stack": 1, "value": 120, "color": Color(0.7, 0.8, 0.9), "text": "Silver, cold as the mound. Found on the Frostmark, under a barrow. A delve's find: kept, or sold well."},
 	"find_barrow_1": {"name": "Drowned Jarl's Ring", "kind": "trinket", "stack": 1, "value": 120, "color": Color(0.65, 0.75, 0.85), "text": "A heavy ring, green with old sea. Found on the Frostmark, under a barrow. A delve's find: kept, or sold well."},
 	"find_barrow_2": {"name": "Rime-Bound Horn", "kind": "trinket", "stack": 1, "value": 120, "color": Color(0.85, 0.9, 0.95), "text": "A drinking horn frozen shut. Found on the Frostmark, under a barrow. A delve's find: kept, or sold well."},
@@ -217,6 +224,10 @@ const DB := {
 	"caravan_bell": {"name": "Caravan Bell", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.75, 0.55, 0.3), "text": "A drover's bell with a red mark on it. The lead beast wore it."},
 	"cistern_seal": {"name": "Cistern Seal", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.6, 0.45, 0.3), "text": "A clay seal, pressed with a keeper's mark. It closed a cistern when it ran dry."},
 	"rider_bag": {"name": "Rider's Saddle-Bag", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.5, 0.4, 0.28), "text": "Felt and horn, worn thin by a long ride. A rag is tied to the strap."},
+	# The Order's day-books, wanted on the beacon road: one in each keep on the edges of the hard lands
+	"salt_daybook": {"name": "Day-Book of the Salt Keep", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.85, 0.82, 0.74), "text": "The Salt Keep's day-book. A line for every night the fire burned, in a dozen hands. Ione wants it."},
+	"marsh_daybook": {"name": "Day-Book of the Marsh Keep", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.32, 0.3, 0.24), "text": "The Marsh Keep's day-book, its edges black with tar. A line for every night the fire burned. Ione wants it."},
+	"basalt_daybook": {"name": "Day-Book of the Basalt Keep", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.22, 0.22, 0.25), "text": "The Basalt Keep's day-book, bound in black leather. A line for every night the fire burned. Ione wants it."},
 	"post_bell": {"name": "Post Bell", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.7, 0.6, 0.4), "text": "A bell from Hornring's bell posts. It rang once on the way out of the mound."},
 }
 
@@ -345,7 +356,8 @@ const MODELS := {
 	"beacon_oil": ["food", "bottle-oil"], "oil": ["food", "bottle-oil"], "goods": ["food", "bag"],
 	"keepsake": ["grave", "urn-round"], "olive_cask": ["pirate", "barrel"], "tar": ["pirate", "barrel"],
 	"sea_iron": ["pirate", "cannon-ball"], "lamp_lens": ["grave", "lantern-glass"],
-	"ferry_log": ["furn", "books", true], "keep_roll": ["furn", "books", true], "pay_roll": ["furn", "books", true], "layers_book": ["furn", "books", true], "ledger": ["furn", "books", true],
+	"ferry_log": ["furn", "books", true], "keep_roll": ["furn", "books", true], "pay_roll": ["furn", "books", true], "layers_book": ["furn", "books", true],
+	"salt_daybook": ["furn", "books", true], "marsh_daybook": ["furn", "books", true], "basalt_daybook": ["furn", "books", true], "ledger": ["furn", "books", true],
 	"book_engine": ["furn", "books", true], "book_furrier": ["furn", "books", true], "book_gunwright": ["furn", "books", true],
 	"book_herbal": ["furn", "books", true], "book_hymnal": ["furn", "books", true], "book_kanun": ["furn", "books", true],
 	"book_lamp": ["furn", "books", true], "book_rigging": ["furn", "books", true], "book_saga": ["furn", "books", true],
@@ -426,6 +438,9 @@ static func info(id: String) -> Dictionary:
 			var b := {"name": "%s and %s" % [DB[two[0]].name, DB[two[1]].name], "kind": "material", "stack": 40, "value": 5, "color": Color(0.5, 0.36, 0.2), "cures": "blend_leaf", "hours": 24.0, "text": "Two leaves curing together."}
 			dyn[id] = b
 			return b
+	if id.begins_with("wanted:"):
+		# A named one's mark (WWanted names each one when its notice is known)
+		return {"name": "A Named One's Mark", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.62, 0.24, 0.18), "text": "Cut from a named one. Bring it to the town that put a price on it."}
 	if id.begins_with("brand:"):
 		var b2 := DB.cig_house.duplicate()
 		b2.name = "Branded Cigarettes"

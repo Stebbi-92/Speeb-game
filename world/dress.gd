@@ -392,6 +392,10 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 		"drywell":
 			# A ring of stones, a crank and a rope, a cracked trough, and bones
 			dry_well(w, n, rr)
+		"keep":
+			# An Order keep on a hard land's edge: a broken curtain wall about a yard, a gap where the gate was,
+			# a square tower cut down to its stump, a stair up onto the wall, the keepers' bench by the chest
+			order_keep(w, n, rr, land)
 		"camp":
 			# Tents about a cold fire, the camp's things left as they were
 			for k in 3:
@@ -460,6 +464,54 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 					kp(n, "grave", "pillar-obelisk", ground(w, n, off) + Vector3(0, 0.5, 0), -a, 3.6, true, Vector3(PI * 0.5, 0, 0))
 			kp(n, "grave", "altar-stone", ground(w, n, Vector3.ZERO), rr.randf() * TAU, 2.4, true)
 	scatter(w, n, land, rr, 4, 7.0, 12.0)
+
+
+## An Order keep (see WWaste._plan_keeps): walls of plain blocks in the land's own stone, a tower stump and a stair,
+## a dozen pieces in all (they are batched with the rest of the ruin). The yard's middle is clear for the chest.
+static func order_keep(w, n: Node3D, rr: RandomNumberGenerator, land: String) -> void:
+	var m: Material = w._m.darkstone if land == "basalt" else (w._m.salt if land == "salt" else w._m.stone)
+	var h0 := 8.0   # the wall's half-width: the yard is 16 m across
+	# [from, to along the wall, which wall (0 back, 1 front, 2 left, 3 right), height]
+	for seg in [[-8.0, -1.0, 0, 2.6], [1.5, 8.0, 0, 1.4], [-8.0, -2.0, 1, 1.8], [2.0, 8.0, 1, 2.4],
+			[-8.0, 3.0, 2, 2.2], [5.0, 8.0, 2, 0.9], [-8.0, -2.0, 3, 3.0], [2.5, 8.0, 3, 1.1]]:
+		var a: float = seg[0]
+		var b: float = seg[1]
+		var mid := (a + b) * 0.5
+		var hgt: float = float(seg[3]) * rr.randf_range(0.85, 1.15)
+		var at: Vector3
+		var size: Vector3
+		match int(seg[2]):
+			0:
+				at = Vector3(mid, 0, -h0)
+				size = Vector3(b - a, hgt + 0.8, 0.9)
+			1:
+				at = Vector3(mid, 0, h0)
+				size = Vector3(b - a, hgt + 0.8, 0.9)
+			2:
+				at = Vector3(-h0, 0, mid)
+				size = Vector3(0.9, hgt + 0.8, b - a)
+			_:
+				at = Vector3(h0, 0, mid)
+				size = Vector3(0.9, hgt + 0.8, b - a)
+		var g := ground(w, n, at)
+		_block(w, n, g + Vector3(0, size.y * 0.5 - 0.8, 0), size, m, true)
+	# Fallen stones from the walls, about their feet
+	for k in 5:
+		var a := rr.randf() * TAU
+		var off := Vector3(cos(a), 0, sin(a)) * rr.randf_range(9.0, 10.5)
+		var sz := rr.randf_range(0.6, 1.1)
+		_block(w, n, ground(w, n, off) + Vector3(0, sz * 0.3, 0), Vector3(sz, sz * 0.8, sz * 1.3), m, false, Vector3(rr.randf_range(-0.3, 0.3), rr.randf() * TAU, rr.randf_range(-0.3, 0.3)))
+	# The tower, cut down to its stump in the back corner, and a stair up onto the back wall beside it
+	kp(n, "castle", "tower-square-base", ground(w, n, Vector3(-5.0, 0, -5.0)) + Vector3(0, -0.4, 0), 0.0, 4.4, true)
+	var top := ground(w, n, Vector3(4.6, 0, -h0)).y + 1.4 * 0.85 - 0.1
+	var foot := ground(w, n, Vector3(4.6, 0, -3.0)).y
+	_stair(w, n, 4.6, 1.6, -3.0, foot, -h0 + 0.5, maxf(top, foot + 0.6), foot - 0.6, m)
+	# Where the keepers sat: a bench, a cold lantern, and the gate's two posts
+	kp(n, "grave", "bench-damaged", ground(w, n, Vector3(-1.2, 0, -1.6)), PI * 0.5, 2.2, true)
+	kp(n, "grave", "lantern-candle", ground(w, n, Vector3(2.4, 0, 0.6)), rr.randf() * TAU, 1.8)
+	for side in [-1.0, 1.0]:
+		var gp := ground(w, n, Vector3(side * 2.4, 0, h0 + 0.2))
+		_block(w, n, gp + Vector3(0, 1.1, 0), Vector3(1.0, 3.0, 1.0), m, true)
 
 
 ## Crate or iron chest: the kit's own, with a loose board for a lid that is pushed off when searched.

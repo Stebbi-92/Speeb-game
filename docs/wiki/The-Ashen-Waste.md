@@ -91,6 +91,8 @@ Between the towns, ruins and beacons, the empty stretches hold small finds: a pi
 
 Each town has houses, roads and an inn. At the inn you can buy a meal, rent a bed for the night, or listen for rumours that mark a ruin on your map.
 
+Each town keeps a **wanted notice**: a named champion of its land with a price on it, and a record of those already hunted for it. See [[Places#wanted|Places]].
+
 ## Children of the towns
 
 Towns you keep safe grow. A town counts a good day at each dawn while its roads are **Safe** or better, it is fed (the caravans run between safe towns, and it is not the lean Salt Frost) and its hearth burns. A feast day there counts twice. After five good days a child is due.
@@ -122,6 +124,8 @@ People live in the settlements. They trade, they talk, and they give work. Work 
 Nine beacons stand dead across the waste. Kindling them is the main story, and each one lit pushes the night back a little. In worlds begun from 0.32, the first two stand in the old middle, six stand out round the rim of the wide waste and the ninth beyond Gallowmere, so the road crosses every land, and the far beacons sit in harder country. Older worlds keep their beacons where they were. Beacon oil is made at a workbench once you have learned how. While you work through the beacons, the quest line shows the next small step: get lamp oil, pick ash-bloom, make the oil, or carry it to the nearest dark beacon.
 
 Each beacon lit gives a gift, lets you choose one boon out of three, and shows where the next dark beacon is. Dead beacons send up red smoke you can see from far off.
+
+**The day-books.** After the fourth fire, Ione the gravekeeper at Mourner's Rest asks why the beacons went out. The dead remember the Order's three keeps on the edges of the hard lands (the Salt Flats, the Tar Marsh and the Basalt Heights), where the keepers wrote in a day-book every night, and the night each fire was put out, and who carried the sand. She marks the keeps on your map. Search each keep's chest for its day-book and hand them to her, one at a time; in a fellowship anyone may carry one in. When all three are in, she tells you what the books say: the fires were put out by hand, and the hands came from Gallowmere. Saves from before this step that were already past Ione keep their place on the road.
 
 ## Riding cats
 
@@ -175,6 +179,7 @@ Every town knows how safe its roads are, from 0 to 100: **Dangerous**, **Uneasy*
 | **Peaceful** (90 and up) | The town's watch walks its roads and shoots what comes near. |
 
 - **Bounties:** a town posts a bounty on the raid camp nearest it (shown when you talk to its people). Break it for coin and standing.
+- **Wanted:** from the second fire, each town also puts a price on a named champion of its land, one at a time, four in all. Kill it, bring its mark back to the town for coin, standing and now and then a fitting, and its name goes in the town's record. See [[Places#wanted|Places]].
 - **Honours:** at 5 standing you are a **Friend** of the town, and its inn's beds are free. At 8 it sends you a gift. At 12 you are its **Warden**.
 - **Rivals:** a town left dangerous beside a safe neighbour grumbles at you, and your standing there slips.
 - **The map** shows each town's roads as a ring of colour: red, amber, green or gold.
