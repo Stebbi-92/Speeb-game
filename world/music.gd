@@ -79,6 +79,8 @@ func want() -> String:
 	var fight := 0
 	for e in w.enemies:
 		if is_instance_valid(e) and e.is_alive() and e.global_position.distance_to(p) < 45.0:
+			if str(e.get("boss")) == "boss_mouth":
+				return "seventh"   # the ninth vigil's great one: the battle piece, as the seventh night's
 			if str(e.get("boss")) != "":
 				great = true
 			fight += 1

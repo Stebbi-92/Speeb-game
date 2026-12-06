@@ -175,6 +175,7 @@ const DB := {
 	"t_frost": {"name": "Glacier Heart", "kind": "trophy", "stack": 5, "value": 340, "color": Color(0.7, 0.85, 1.0), "text": "Blue ice that does not melt in the hand."},
 	"t_sun": {"name": "Dry River Scale", "kind": "trophy", "stack": 5, "value": 320, "color": Color(0.8, 0.4, 0.25), "text": "Red, hard and warm, like a stone left in the sun."},
 	"t_steppe": {"name": "Spine-King's Horn", "kind": "trophy", "stack": 5, "value": 340, "color": Color(0.9, 0.88, 0.8), "text": "Old white horn, light as a bird's bone. Cats follow it."},
+	"t_mouth": {"name": "The Keeper's Lamp", "kind": "trophy", "stack": 5, "value": 400, "color": Color(0.85, 0.92, 1.0), "text": "One of the lamps the Mouth swallowed with the ninth beacon's keepers. It came back up lit, white and cold, and needs no oil."},
 	"raft": {"name": "Raft", "kind": "boat", "stack": 1, "value": 30, "color": Color(0.45, 0.35, 0.24), "text": "Logs and rope, ready to lash together. Launch it from the shore. Two can ride; paddle it with the walking keys."},
 	"longboat": {"name": "Longboat", "kind": "boat", "stack": 1, "value": 220, "color": Color(0.3, 0.22, 0.16), "text": "A long boat in pieces, with oars and a mast. Launch it from the shore. Eight can ride."},
 	"sloop": {"name": "Sloop", "kind": "boat", "stack": 1, "value": 120, "color": Color(0.32, 0.24, 0.18), "text": "A small boat with a mast, in pieces. Launch it from the shore. Four can ride, and it runs before the wind."},
@@ -383,6 +384,7 @@ const POWERS := {
 	"t_frost": {"key": "rime", "name": "Rime Touch", "text": "Your blows freeze weaker enemies where they stand, a moment."},
 	"t_sun": {"key": "dry", "name": "Dry Blood", "text": "No heat touches you: not the sun, the dunes or the burning stone."},
 	"t_steppe": {"key": "horn", "name": "The Rider's Horn", "text": "Your cat never tires."},
+	"t_mouth": {"key": "still", "name": "Stillness", "text": "At night, every blow you take is a sixth lighter."},
 }
 
 ## Loot tables: [item, weight, min, max]

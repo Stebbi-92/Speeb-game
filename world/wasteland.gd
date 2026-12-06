@@ -41,6 +41,7 @@ var births: WBirths      ## children born in the towns, and their names
 var wanted: WWanted      ## the towns' wanted notices: named champions with a price on them
 var festivals: WFestivals  ## a town's festival on the first day of each season
 var kraken: WKraken      ## the whirlpool out past the Sunk Fen
+var finale: WMouth       ## the ninth vigil: what comes up out of the Mouth
 var lights: WLights      ## the Lighthouse chain over the far sea, its lanes, and the Kelp Forest
 var events: WEvents      ## roaming events: short goals between the long ones
 var smokeways: WSmokeWays   ## what smoke does beyond steadying the hands: leaves, brands, signs, stubs, rings
@@ -148,6 +149,8 @@ func build() -> void:
 	add_child(events)
 	smokeways = WSmokeWays.new().setup(self)
 	add_child(smokeways)
+	finale = WMouth.new().setup(self)
+	add_child(finale)
 	WSmoke.world = self
 	spirits = WSpirits.new(self)
 	trades = WTrades.new(self)
@@ -2400,11 +2403,15 @@ func _w_vigil(i: int, t: float) -> void:
 		hud.say("The oil takes. A small white flame stands in the bowl, and the dark leans toward it. Keep it until it holds.", 6.0)
 	if i == 8:
 		hud.say("The ninth flame takes, and the ground beneath it groans. Something is climbing out of the mouth to put it out.", 7.0)
+		finale.begin()
+	_vigil_waves[i] = 0
 
 
 ## who: the pilgrims the host credits (near the bowl as it caught, or fought at its front); null for the old reckoning.
 func _w_vigil_end(i: int, ok: bool, who = null) -> void:
 	vigils.erase(i)
+	if i == 8:
+		finale.end()
 	if ok:
 		award("beacon")
 		if music:
@@ -2681,6 +2688,7 @@ const HALL_FORMS := {
 	"dry": "Heat harms you half as much.",
 	"horn": "Your cat tires a third more slowly.",
 	"bell": "Every twenty-fourth blow you land rings, twice as hard.",
+	"still": "At night, blows on you are a twentieth lighter.",
 }
 
 ## The powers the halls near a point give, as key -> true.
@@ -6149,6 +6157,7 @@ func _w_raid(at: Vector3) -> void:
 
 
 var _vigil_side := 0.0   ## the bearing the next vigil wave comes from
+var _vigil_waves := {}   ## host: vigil (beacon) -> waves sent so far (see WVigils)
 
 
 ## One of a vigil wave: 60 to 85 m off on the wave's side, never close to a keeper, and made to run in.
@@ -6182,30 +6191,45 @@ func _vigil_tick(delta: float) -> void:
 		vigils[i] -= delta
 		var near := false
 		for t in targets():
-			if t.global_position.distance_to(b.pos) < 50.0:
+			if t.global_position.distance_to(b.pos) < (80.0 if i == 8 else 50.0):   # (the ninth's fight is at the lip)
 				near = true
+		if i == 8 and finale.fell:
+			near = true   # it fell to those who kept it, wherever they stood
 		if not near:
 			vigils[i] -= delta * 4.0   # with no keeper at the bowl it burns down fast
 		_front_tick(i, delta)
+		if i == 8:
+			finale.host_tick(delta)   # the thing below comes up (WMouth)
+			if not vigils.has(i):
+				continue   # it put the flame out
 		b.flame.scale = Vector3.ONE * clampf(1.0 - vigils[i] / 150.0, 0.3, 1.0)
 		_vigil_t -= delta
 		# The first vigil is most pilgrims' first fight: smaller waves and fewer at once
 		if _vigil_t <= 0.0 and alive_count() < WCrowd.scale_near(self, b.pos, 6 if i == 0 else 9, 90.0):   # met by those keeping it, not the whole fellowship
 			_vigil_t = 7.0 if i < 8 else 5.0
-			var roster := ["rusher", "rusher", "spitter", "swarm", "swarm", "spider"]
 			# Each wave comes out of the dark from one side, well off, and runs at the keepers: seen coming,
 			# and met head on, not risen all around them. The side turns from wave to wave.
 			_vigil_side = wrapf(_vigil_side + randf_range(1.2, 2.6) * (1 if randf() < 0.5 else -1), 0.0, TAU)
 			var n := WCrowd.scale_near(self, b.pos, (2 if i == 0 else 3) + int(nights * 0.3), 90.0)
-			for k in n:
-				_vigil_foe(roster[randi() % roster.size()], b.pos)
-			if i == 8 and randf() < 0.35:
+			# Drawn from the land the bowl stands in, at its danger (the first gentle); a fouled bowl's drowned
+			var wn := int(_vigil_waves.get(i, 0))
+			_vigil_waves[i] = wn + 1
+			if WVigils.fouled_wave(self, i, wn) and wn < WVigils.FOULED_EVERY:
+				shared("_w_note", ["The drowned climb up out of the dark, wet from the deep. The Mouth has breathed on this bowl."])
+			for k in WVigils.wave(self, i, n, wn):
+				_vigil_foe(k, b.pos)
+			if randf() < WVigils.elite_chance(self, i):
 				_vigil_foe("elite", b.pos)
 			if n > 0:
 				shared("_w_vigil_wave", [b.pos + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 70.0])
+		if i == 8 and not finale.holds():
+			vigils[i] = minf(vigils[i], 0.0)   # the Voice Below has fallen: the ninth flame holds now
 		if vigils[i] <= 0.0:
 			if near and not _front_held(i):
 				vigils[i] = 0.0   # the bowl holds, and waits for the camp
+				continue
+			if near and i == 8 and finale.holds():
+				vigils[i] = 0.0   # the ninth holds only once the thing below has fallen
 				continue
 			# Credit: everyone near the bowl as it catches, and everyone who fought at its front
 			var who := {}
@@ -8314,6 +8338,34 @@ func _w_kraken_down(d: int) -> void:
 	kraken.fallen(d)
 
 
+# The ninth vigil's shared doings (see WMouth)
+func _w_mouth_rise(at: Vector3) -> void:
+	finale.rise_fx(at)
+
+
+func _w_mouth_down(at: Vector3) -> void:
+	finale.fall(at)
+
+
+func _w_smother(state: int, from: Vector3, to: Vector3, secs: float) -> void:
+	finale.smother_fx(state, from, to, secs)
+
+
+func _w_gallow_shot(from: Vector3, to: Vector3) -> void:
+	finale.shot_fx(from, to)
+
+
+func _w_boss_last(b: String) -> void:
+	if b == "boss_mouth" and not Net.dedicated and hud:
+		hud.alert_banner("The Voice Below is failing", "It throws all it has left at the flame. Hold on.")
+
+
+## Host: a smother of the Voice Below landed on the ninth bowl.
+func mouth_smothered() -> void:
+	if Net.authority():
+		finale.smothered()
+
+
 ## Put out for Ruth: the beacon goes dark, and the pact is made.
 func _w_beacon_out(i: int) -> void:
 	lit.erase(i)
@@ -8930,6 +8982,8 @@ func on_enemy_slain(e: LesserSpeeb) -> void:
 	shared("_w_slain", [e.global_position, e.kind, Net.me()])
 	smokeways.on_kill()
 	_bestiary(e)
+	if e.boss == "boss_mouth":
+		return   # its fall is the host's to tell (WMouth.host_tick), whoever struck last
 	if e.boss != "":
 		shared("_w_boss_down", [e.boss, e.global_position])
 		return
@@ -9553,6 +9607,8 @@ func damage_player(amount: float, from: Vector3) -> void:
 		amount *= 1.5
 	amount *= TIER_HARM[tier_at(from) - 1] * vow_mult(from, 1.25)
 	amount *= 1.0 - 0.2 * power_k("gilt")
+	if night:
+		amount *= 1.0 - 0.15 * power_k("still")   # the Keeper's Lamp (the Voice Below's trophy)
 	var wpn = player.weapon
 	if wpn and wpn.guarding and wpn.enabled and not lethal:
 		# The blade is raised: a blow from the front is turned, and it costs breath
@@ -12598,6 +12654,12 @@ func debug_pace() -> void:
 	var ns: Array = out.map(func(x): return int(str(x).get_slice("/", 0)))
 	print("PACE " + " ".join(out) + " rising=%s" % [ns[0] < ns[1] and ns[1] < ns[2] and ns[0] >= 8 and ns[2] <= 50])
 	get_tree().quit()
+
+
+## Testing aid: each beacon's vigil draws from its own land, the fouled send the drowned, and the ninth's
+## great one rises, smothers, can be broken off, calls up the fouled, turns to its last loop and falls (WMouth).
+func debug_vigils() -> void:
+	finale.debug_vigils()
 
 
 ## Testing aid: a vigil's wave comes from one side, well off the keepers, and runs in; its music is the vigil's.
