@@ -39,6 +39,7 @@ var dread: WDread        ## fear of the open dark, and what it draws
 var settlers: WSettlers  ## wanderers who have settled at a base
 var births: WBirths      ## children born in the towns, and their names
 var wanted: WWanted      ## the towns' wanted notices: named champions with a price on them
+var festivals: WFestivals  ## a town's festival on the first day of each season
 var kraken: WKraken      ## the whirlpool out past the Sunk Fen
 var lights: WLights      ## the Lighthouse chain over the far sea, its lanes, and the Kelp Forest
 var events: WEvents      ## roaming events: short goals between the long ones
@@ -141,6 +142,7 @@ func build() -> void:
 	settlers = WSettlers.new(self)
 	births = WBirths.new(self)
 	wanted = WWanted.new(self)
+	festivals = WFestivals.new(self)
 	kraken = WKraken.new(self)
 	events = WEvents.new().setup(self)
 	add_child(events)
@@ -542,6 +544,8 @@ func _process(delta: float) -> void:
 			_lair_hint()
 		_cat_tick(delta)
 		_trade_tell_tick(delta)
+		if festivals:
+			festivals.local_tick(delta)
 		_gate_t -= delta
 		if _gate_t <= 0.0:
 			_gate_t = 1.0
@@ -7759,6 +7763,8 @@ func _sea_tick(delta: float) -> void:
 				events.host_tick(1.0)
 			if wanted:
 				wanted.host_tick(1.0)
+			if festivals:
+				festivals.host_tick(1.0)
 			_ember_tick(1.0)
 			_serpent_t -= 1.0
 			if _serpent_t <= 0.0:
@@ -7776,6 +7782,8 @@ func _world_tick(delta: float) -> void:
 	if sea:
 		weather.host_tick(delta)
 	if is_night != night:
+		if not is_night and festivals:
+			festivals.plan_ahead(day)   # named (and told to all) before the dawn's word, which says it
 		shared("_w_nightfall" if is_night else "_w_dawn", [day])
 	if not vigils.is_empty():
 		_vigil_tick(delta)
@@ -7954,11 +7962,17 @@ func _w_dawn(d: int) -> void:
 		elif _fell_tonight and not nt.gives.is_empty():
 			hud.notify("%s is over. You fell in it, so it gives you nothing." % nt.name)
 	night_theme = ""
+	if Net.authority() and festivals:
+		festivals.plan_ahead(d)
 	if d > 1 and WWeather.season_of(d) != WWeather.season_of(d - 1):
 		var se: Dictionary = WWeather.SEASONS[WWeather.season_of(d)]
 		hud.title_card("", se.name)
 		hud.notify(se.text)
+		if festivals and festivals.today_line() != "":
+			hud.notify(festivals.today_line())
 	elif season_ahead(d) != "":
+		if festivals and festivals.ahead_line(d) != "":
+			festivals._told = d + 1
 		hud.notify(season_ahead(d))
 	if d >= WWeather.SEASON_DAYS:
 		_w_stage("seasons")
@@ -7983,7 +7997,8 @@ func _w_dawn(d: int) -> void:
 func season_ahead(d: int) -> String:
 	if WWeather.season_of(d + 1) == WWeather.season_of(d):
 		return ""
-	return str(WWeather.SEASONS[WWeather.season_of(d + 1)].get("ahead", ""))
+	var fest: String = festivals.ahead_line(d) if festivals else ""
+	return str(WWeather.SEASONS[WWeather.season_of(d + 1)].get("ahead", "")) + (" " + fest if fest != "" else "")
 
 
 func _nth_night(n: int) -> String:
@@ -8098,7 +8113,7 @@ func _w_settler_gone(id: int, why: String) -> void:
 ## Gives this survivor experience for a deed (see WSkills.XP).
 const LOG_GOALS := {"kill_elite": "an elite felled", "kill_boss": "a great one felled", "step": "a quest step done",
 	"step_main": "a step of the main road done", "quest": "a quest finished", "beacon": "a beacon lit", "dawn": "a night lived through",
-	"settlement": "a settlement found", "ruin": "a ruin found", "biome": "a new land seen"}
+	"settlement": "a settlement found", "ruin": "a ruin found", "biome": "a new land seen", "festival": "a festival kept"}
 
 
 ## A trace on an isle looked at: its line, and the first time, a little learning and a count.
@@ -9773,6 +9788,7 @@ func world_data() -> Dictionary:
 		"marks": map_marks, "rules": rules, "boats": _boats_data(), "boat_next": boat_next,
 		"weather": [weather.kind, weather.left, sea.wind_ang if sea else 0.0],
 		"smokeways": smokeways.to_data(), "births": births.to_data(), "wanted": wanted.to_data(),
+		"festivals": festivals.to_data(),
 	}
 
 
@@ -9825,6 +9841,7 @@ func apply_world(d: Dictionary) -> void:
 	settlers.from_data(d.get("settlers", []))
 	births.from_data(d.get("births", {}))   # (older worlds have none: no child yet)
 	wanted.from_data(d.get("wanted", {}))   # (older worlds have none: the towns post when they may)
+	festivals.from_data(d.get("festivals", {}))   # (older worlds have none: the next season's turn names one)
 	for id in d.get("crates", {}):
 		_w_crate_day(id, int(d.crates[id]))
 	for sid in d.get("satchels", {}):
@@ -19174,6 +19191,194 @@ func debug_wanted() -> void:
 	get_tree().quit()
 
 
+## Testing aid: festivals (WFestivals). With two towns known and Safe, stepping the days to each season's turn: the
+## festival is named the day before (in the season's word, What Now and the compass) at one of them, never the same
+## town twice running; on the day the town is dressed and its folk gather, and it is all taken down at dusk; each
+## festival's one thing (the games' run, a lantern, the feast, the Naming Day gift) can be done once and pays; the
+## town's record and the journal count it; the record lives through a save, and an old save without one loads.
+func debug_festivals() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	_debug_room(10)
+	festivals.from_data({})
+	wanted.from_data({})
+	var keep := ["cinderwick", "lanternwell"]
+	for k in visited.keys():
+		if WPlaces.SETTLEMENTS.has(k) and not k in keep:
+			visited.erase(k)
+	for k in keep:
+		visited[k] = true
+		safety[k] = 80
+		rep[k] = 0
+	# Nothing to eat or plant in the pack but what the test gives (a dawn may give some: strip it each time)
+	var strip := func():
+		for i in inv.slots.size():
+			var sl = inv.slots[i]
+			if sl != null and str(Items.info(str(sl.id)).get("kind", "")) in ["food", "seed"]:
+				inv.take_slot(i)
+	var me_n: String = bed_name()
+	var hosts: Array = []
+	var bits: Array = []
+	# The days step on toward the first turn of a season: nothing is named before its eve
+	day = WWeather.SEASON_DAYS - 1
+	_w_dawn(day)
+	festivals.host_tick(1.0)
+	var not_yet: bool = festivals.cur.is_empty()
+	var ok := {"announced": true, "valid": true, "whatnow": true, "marked": true, "scene": true, "folk": true, "cleared": true, "rotation": true, "paid": true, "once": true, "card": true}
+	var rewards := {}
+	for turn in 4:
+		var eve: int = WWeather.SEASON_DAYS * (turn + 1)
+		day = eve
+		clock = 12.0
+		_w_dawn(eve)
+		var c: Dictionary = festivals.cur
+		var kind: int = WWeather.season_of(eve + 1)
+		var said: String = season_ahead(eve)
+		var host: String = str(c.get("town", ""))
+		var fname: String = str(WFestivals.FESTS[kind].the)
+		var ann: bool = int(c.get("day", 0)) == eve + 1 and int(c.get("kind", -1)) == kind and said.ends_with("%s keeps %s tomorrow." % [WFestivals.town_name(host), fname])
+		ok.announced = ok.announced and ann
+		ok.valid = ok.valid and host in keep
+		if not hosts.is_empty() and hosts.back() == host:
+			ok.rotation = false
+		hosts.append(host)
+		player.place(gpos(WPlaces.spos(host)) + Vector3(0, 0.5, 14), 0.0)
+		var g: Dictionary = festivals.goal(player.global_position)
+		ok.whatnow = ok.whatnow and str(g.get("title", "")) == WFestivals.card_of(kind, host) and str(what_now()[1].title) == WFestivals.card_of(kind, host)
+		ok.marked = ok.marked and festivals.marks().size() == 1
+		if turn == 0:   # the map and the talk screen draw it
+			ui._open("map")
+			await get_tree().process_frame
+			await get_tree().process_frame
+			ok.marked = ok.marked and ui._panel_name == "map"
+			ui.close_all()
+		# The day itself: the town dressed, its folk round the fire
+		day = eve + 1
+		_w_dawn(day)
+		festivals.local_tick(0.6)
+		await get_tree().process_frame
+		var sc: Node3D = festivals._scene
+		var dressed: bool = festivals.active() and sc != null and is_instance_valid(sc) and sc.get_children().filter(func(n): return n is MultiMeshInstance3D).size() == 2 \
+			and sc.get_children().any(func(n): return n is WFire)
+		ok.scene = ok.scene and dressed
+		if turn == 0:
+			ui.open_dialogue(WFestivals.giver(host))
+			await get_tree().process_frame
+			ok.scene = ok.scene and ui._panel_name == "talk"
+			ui.close_all()
+			ui._open("journal")
+			await get_tree().process_frame
+			ui.close_all()
+		ok.folk = ok.folk and sc != null and sc.get_children().filter(func(n): return n is WTownsfolk).size() == 4
+		strip.call()
+		var gp: String = WFestivals.giver(host)
+		var rep0 := int(rep.get(host, 0))
+		var reps0 := {}
+		for k in keep:
+			reps0[k] = int(rep.get(k, 0))
+		var xp0: int = skills.xp
+		var lvl0: int = skills.level
+		var reward := false
+		var words := ""
+		match kind:
+			1:   # the Long Day games: a run round the four posts, then back to the fire
+				var r0 := inv.count("fittings_rare")
+				var opts: Array = festivals.talk_options(gp)
+				words = str(opts[0][1].call()) if opts.size() == 1 and str(opts[0][0]) == "I will run the posts." else ""
+				var ps: Array = festivals.posts()
+				for p in ps:
+					player.place((p as Vector3) + Vector3(0, 0.5, 0), 0.0)
+					festivals.local_tick(9.0)
+				player.place(festivals.centre() + Vector3(2, 0.5, 2), 0.0)
+				festivals.local_tick(9.0)
+				await get_tree().create_timer(0.2).timeout
+				reward = words != "" and inv.count("fittings_rare") == r0 + 1 and int(rep.get(host, 0)) == rep0 + 1 and bool(festivals.cur.paid)
+			2:   # Lantern Night: a lantern lit, standing in every town known, a word from the dead of each beacon lit
+				lit.clear()
+				lit.append_array([0, 4])
+				var opts: Array = festivals.talk_options(gp)
+				words = str(opts[0][1].call()) if opts.size() == 1 else ""
+				await get_tree().create_timer(0.2).timeout
+				reward = words.count("From the Beacon of") == 2 and keep.all(func(k): return int(rep.get(k, 0)) == int(reps0[k]) + 1)
+			3:   # the Hearth Feast: three cooked dishes, and the fellowship fed and rested
+				rested = 0.0
+				meals.clear()
+				inv.add("roast", 3)
+				var opts: Array = festivals.talk_options(gp)
+				words = str(opts[0][1].call()) if opts.size() == 1 and str(opts[0][0]).contains("Hearth Feast") else ""
+				await get_tree().create_timer(0.2).timeout
+				reward = words != "" and inv.count("roast") == 0 and rested >= DAY_SECONDS - 1.0 and meals.has("feast") and int(rep.get(host, 0)) == rep0 + 2
+			0:   # Naming Day: the town's new child named aloud, a gift to the table, seed back
+				births.rec(host).kids.append({"id": 900, "town": host, "name": "Ember", "by": "", "born": world_hours() - 1.0, "seed": 5})
+				var asks_first: bool = festivals.talk_options(gp).size() == 1 and str(festivals.talk_options(gp)[0][0]).begins_with("What is")
+				inv.add("tuber", 2)
+				var s0 := inv.count("tuber_seed")
+				var opts: Array = festivals.talk_options(gp)
+				words = str(opts[0][1].call()) if opts.size() == 1 and str(opts[0][0]).contains("Naming Day") else ""
+				await get_tree().create_timer(0.2).timeout
+				reward = asks_first and words.contains("Ember") and inv.count("tuber") == 0 and inv.count("tuber_seed") >= s0 + 3 and int(rep.get(host, 0)) == rep0 + 2
+		rewards[kind] = reward
+		ok.paid = ok.paid and reward
+		# Once each: done, it is not offered again
+		ok.once = ok.once and festivals.did(me_n) and not festivals.talk_options(gp).any(func(o): return not str(o[0]).begins_with("What is"))
+		ok.card = ok.card and (skills.xp > xp0 or skills.level > lvl0) and festivals.kept_count() == turn + 1
+		bits.append("%s@%s:%s" % [WFestivals.FESTS[kind].card, host, reward])
+		# Dusk: taken down (on Lantern Night the lanterns go up as it is)
+		var parts0 := get_children().filter(func(n): return n is CPUParticles3D).size()
+		clock = weather.dusk() + 0.2
+		_w_nightfall(day)
+		festivals.host_tick(1.0)
+		festivals.local_tick(0.6)
+		await get_tree().process_frame
+		var gone: bool = festivals._scene == null and bool(festivals.cur.over) and not festivals.active()
+		if kind == 2:
+			gone = gone and get_children().filter(func(n): return n is CPUParticles3D).size() > parts0
+		ok.cleared = ok.cleared and gone
+	# The record and the journal
+	var kept_n: int = festivals.kept_count()
+	var record: bool = festivals.record(hosts[0]).begins_with("Kept here: ") and festivals.panel_lines(hosts[0]).any(func(l): return str(l[0]).begins_with("Kept here: "))
+	var journal: bool = festivals.journal().begins_with("Festivals kept: 4 (") and festivals.journal().contains(WFestivals.card_of(2, hosts[1]))
+	# Kept in the world's save; an old save without festivals loads, and the next turn names one
+	var wd: Dictionary = str_to_var(var_to_str(world_data()))
+	festivals.from_data({})
+	festivals.from_data(wd.get("festivals", {}))
+	var kept: bool = festivals.kept_count() == 4 and str(festivals.cur.town) == hosts.back() and bool(festivals.cur.over) and festivals.record(hosts[0]).begins_with("Kept here: ")
+	var old_wd := wd.duplicate(true)
+	old_wd.erase("festivals")
+	festivals.from_data(old_wd.get("festivals", {}))
+	var old: bool = festivals.cur.is_empty() and festivals.kept_count() == 0
+	day = WWeather.SEASON_DAYS * 5
+	clock = 12.0
+	_w_dawn(day)
+	old = old and int(festivals.cur.get("day", 0)) == day + 1
+	festivals.from_data(wd.get("festivals", {}))
+	# None known: Cinderwick keeps it; known towns but none Safe: the safest
+	var vis0 := visited.duplicate()
+	var wd0: Dictionary = wanted.to_data()
+	wanted.from_data({})
+	for k in keep:
+		visited.erase(k)
+	var fallback: bool = festivals.choose(99, "") == "cinderwick" and festivals.choose(99, "cinderwick") != "cinderwick"
+	visited = vis0
+	wanted.from_data(wd0)
+	safety["cinderwick"] = 30
+	safety["lanternwell"] = 40
+	fallback = fallback and festivals.choose(99, "") == "lanternwell"
+	safety["cinderwick"] = 80
+	safety["lanternwell"] = 80
+	var all_ok: bool = not_yet and kept_n == 4 and record and journal and kept and old and fallback
+	for kk in ok:
+		all_ok = all_ok and ok[kk]
+	print("FESTIVALS %s" % " ".join(bits))
+	print("FESTIVALS not_yet=%s announced=%s valid=%s rotation=%s hosts=%s whatnow=%s marked=%s scene=%s folk=%s cleared=%s" % [not_yet, ok.announced, ok.valid, ok.rotation, ",".join(hosts), ok.whatnow, ok.marked, ok.scene, ok.folk, ok.cleared])
+	print("FESTIVALS paid=%s once=%s card=%s kept_n=%d record=%s journal=%s kept=%s old=%s fallback=%s" % [ok.paid, ok.once, ok.card, kept_n, record, journal, kept, old, fallback])
+	print("FESTIVALS all=%s" % all_ok)
+	get_tree().quit()
+
+
 ## Testing aid: walks the whole world and works every system a while, so script errors show up.
 ## Run it twice on one save to check loading what it saved.
 func debug_soak() -> void:
@@ -20131,6 +20336,25 @@ func _rq_wanted_reached(by: int, k: String) -> void:
 		wanted.sync()
 
 
+## Festivals (see WFestivals): the host's record told to all, a festival kept, the games' prize, and a pilgrim's doing.
+func _w_fest_all(d: Dictionary) -> void:
+	festivals.on_sync(d)
+
+
+func _w_fest_kept(by: int, k: String, kind: int, extra: Dictionary) -> void:
+	if WPlaces.SETTLEMENTS.has(k) and kind >= 0 and kind < WFestivals.FESTS.size():
+		festivals.on_kept(by, k, kind, extra)
+
+
+func _w_fest_won(best: String, secs: float, fit: String) -> void:
+	festivals.on_won(best, secs, fit)
+
+
+func _rq_fest_do(by: int, d: int, kind: int, brought: Array, secs := 0.0) -> void:
+	if Net.authority():
+		festivals.do(by, d, kind, brought, secs)
+
+
 ## The bounty a town has posted: the raid camp standing nearest it, or {}.
 func bounty_of(k: String) -> Dictionary:
 	if not events:
@@ -20314,6 +20538,11 @@ func what_now() -> Array:
 	if not wg.is_empty() and (wg.at as Vector3).distance_to(me) < nd:
 		nd = (wg.at as Vector3).distance_to(me)
 		near = wg
+	# A festival today will not wait: it comes first; tomorrow's, if it is the nearest thing
+	var fg: Dictionary = festivals.goal(me) if festivals else {}
+	if not fg.is_empty() and (festivals.active() or (fg.at as Vector3).distance_to(me) < nd):
+		nd = (fg.at as Vector3).distance_to(me)
+		near = fg
 	for l in lairs:
 		if lair_ready(l) and l.pos.distance_to(me) < minf(nd, 700.0):
 			nd = l.pos.distance_to(me)
@@ -22448,6 +22677,13 @@ func debug_worlddump() -> void:
 	# are only reached then); "posts" in each settlement's rule says whether its land has room for one at all
 	d.wanted_rules = {"cap": WWanted.CAP, "home_from": WWanted.HOME_FROM, "wait_days": WWanted.WAIT_DAYS, "coin_base": WWanted.COIN_BASE,
 		"coin_tier": WWanted.COIN_TIER, "rep": WWanted.REP, "fitting_every": WWanted.FITTING_EVERY, "rise_near": WWanted.SPAWN_NEAR, "escort": WWanted.ESCORT}
+	# Festivals (WFestivals): one town keeps each season's on its first day; about how long its one thing takes
+	d.festival_rules = {"season_days": WWeather.SEASON_DAYS, "minutes": {}, "rewards": {}, "safe_at": WFestivals.SAFE_AT,
+		"day_minutes": snappedf(DAY_SECONDS / 60.0, 0.1)}
+	for fi in WFestivals.FESTS.size():
+		var fs: Dictionary = WFestivals.FESTS[fi]
+		d.festival_rules.minutes[str(fs.card)] = int(fs.mins)
+		d.festival_rules.rewards[str(fs.card)] = str(fs.rewards)
 	d.wanted = []
 	var was_turned := flags.has("turned")
 	for st0 in d.settlements:

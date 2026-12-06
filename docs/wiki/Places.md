@@ -37,6 +37,19 @@ Every town puts a price on a **named one**: a champion of its land with a name t
 
 The notices are kept in the world's save. A world from before them starts posting when it next may.
 
+## Festivals
+
+On the first day of each season, from dawn to dusk, one town keeps that season's festival. The day before, the season's warning names it ("Cinderwick keeps the Long Day games tomorrow."), and it shows on your compass, your map and under What Now. The host picks a town the fellowship has been to whose roads are Safe (else the safest of them; if you know none yet, Cinderwick), and never the same town twice running.
+
+The town hangs bunting round its fire, builds the fire up, and its folk gather. Speak with its elder (or whoever keeps the town). Each of you can do the festival's one thing once:
+
+- **Naming Day** (The Thaw). The children born in the town since its last Naming Day are named aloud (in a year with none, the kids and foals). Bring two of any seed or food to the table: 2 standing in the town, and seed to take home.
+- **The Long Day games** (High Ember). Run the four posts outside the wall (by the south gate, east, the north gate, west) and back to the fire. The best run in the fellowship under the mark wins a **fine fitting**, or a **rare** one on a perfect run; every runner gets 1 standing.
+- **Lantern Night** (Ashfall). Light a lantern for the dead at the fire. You get 1 standing in every town the fellowship knows, and the dead of each beacon you have lit say a word. At dusk all the lanterns go up together.
+- **The Hearth Feast** (Salt Frost). Bring three cooked dishes to the feast fire: 2 standing, and the whole fellowship eats (a Wayfarer's Feast) and is rested for a day.
+
+Keeping a festival is a moment of its own: a title ("Lantern Night at The Quiet Kiln"), experience, and a line in your journal ("Festivals kept"). The town keeps it on its record too ("Kept here: ..."), shown on its people's talk screen. At dusk it is all taken down. Festivals are kept in the world's save; a world from before them holds its first at the next turn of a season.
+
 ## Lands
 
 The waste is made of six lands, each with its own ground, its own weather and its own great one: Ash, Dunes, Salt, Forest, Basalt, Marsh.
