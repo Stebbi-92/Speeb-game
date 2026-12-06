@@ -2021,7 +2021,7 @@ class Hotbar extends Control:
 		var gun_cell := func(key: String, icon: String, g: String) -> Array:
 			if not ArmsDB.GUNS.has(g):
 				return [key, icon, "No second long gun", false, "-"]
-			return [key, icon, ArmsDB.GUNS[g].name, slot == 0 and held == g and not arms.blade_out, ""]
+			return [key, icon, ArmsDB.GUNS[g].name, slot == 0 and held == g and not arms.blade_out, "", g]
 		var cells := [
 			gun_cell.call("1", "shotgun", lg[0] if lg[0] != "" else arms.guns[0]),
 			gun_cell.call("2", "shotgun", lg[1]),
@@ -2048,7 +2048,8 @@ class Hotbar extends Control:
 				draw_rect(Rect2(r.position.x, r.end.y - 3, r.size.x, 3), gold)
 				name = c[2]
 			draw_string(font, r.position + Vector2(4, 13), Game.key_text("slot_%d" % (i + 1)) if i < 9 else c[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.55))
-			_icon(c[1], r.get_center() + Vector2(0, 3), Color(0.93, 0.92, 0.88, 0.25 if empty else 0.95))
+			if c.size() < 6 or not _gun_icon(c[5], r):
+				_icon(c[1], r.get_center() + Vector2(0, 3), Color(0.93, 0.92, 0.88, 0.25 if empty else 0.95))
 			if c[1] == "hands":
 				draw_rect(Rect2(r.position.x + 4, r.end.y - 6, (r.size.x - 8) * faith, 3), Color(1.0, 0.85, 0.45) if faith >= 1.0 else Color(0.7, 0.62, 0.45))
 			if c[4] != "" and c[4] != "-":
@@ -2056,6 +2057,38 @@ class Hotbar extends Control:
 		draw_string(font, Vector2(0, W + 16), name, HORIZONTAL_ALIGNMENT_CENTER, W * 11 + 8, 16, gold)
 		var nw := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		name_rect = Rect2((W * 11 + 8 - nw) * 0.5, W + 16 - font.get_ascent(16), nw, font.get_height(16))
+
+	var gun_icons: WGunIcons   ## pictures of the guns carried, as they are fitted
+	var icon_keys := {}        ## what each long-gun cell last showed (gun and parts), for the check
+
+	## The gun in this cell as it is now, parts and all, its work (tier) as pips and its best part's grade
+	## as a mark at the top; false while its picture is still being made (the drawn sign stands in).
+	func _gun_icon(g: String, r: Rect2) -> bool:
+		if gun_icons == null:
+			gun_icons = WGunIcons.new()
+			add_child(gun_icons)
+			gun_icons.made.connect(func(_k): queue_redraw())
+		gun_icons.arms = arms
+		var parts: Array = Game.mounts_of(g)
+		var tex := gun_icons.texture(g, parts)
+		icon_keys[g] = WGunIcons.key_of(g, parts)
+		if tex == null:
+			return false
+		var wd := r.size.x - 4.0
+		var sz := Vector2(wd, wd * float(tex.get_height()) / float(maxi(1, tex.get_width())))
+		draw_texture_rect(tex, Rect2(r.get_center() + Vector2(0, 4) - sz * 0.5, sz), false)
+		var t := Game.tier_of(g)
+		for i in t:
+			draw_circle(Vector2(r.end.x - 6 - i * 6, r.position.y + 7), 2.0, Color(0.86, 0.80, 0.66, 0.9))
+		var best := 0
+		var a: Dictionary = Game.arms_now()
+		for m in parts:
+			best = maxi(best, int(WArms.grade_of(a, g, str(m)).get("r", 0)))
+		if best > 0:
+			var gc: Color = WArms.GRADES[clampi(best, 0, 3)].color
+			var p := Vector2(r.end.x - 6, r.position.y + 15)
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -3.5), p + Vector2(3.5, 0), p + Vector2(0, 3.5), p + Vector2(-3.5, 0)]), gc)
+		return true
 
 	func _draw() -> void:
 		if Game.wasteland and is_instance_valid(arms):

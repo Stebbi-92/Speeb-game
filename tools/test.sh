@@ -78,6 +78,8 @@ check kits      debug_kits     "KITS home=true unfed=true fed=true capped=true a
 check density   debug_density  "DENSITY all samples=[0-9]* far=[0-3]%"
 check calm     debug_calm     "CALM steadier=true shared=true lit=1.00 faded=true"
 check cigrain  debug_cigrain  "CIGRAIN calm=[0-9.]+ windy=[0-9.]+ quicker=true ash=true out=true"
+check cigtip   debug_cigtip   "CIGTIP fp=0\\.00[0-9]+ tp=0\\.00[0-9]+ thin=true worst=0\\.00[0-9]+ full=0\\.08[0-9] lens=\\[0\\.0[4-6][0-9], 0\\.02[0-9]\\] shrinks=true ash=true glow_on_cig=true"
+check gunicons debug_gunicons "GUNICONS gun=[a-z_0-9]+ part=[a-z_]+barrel first=true once=true key_changed=true new_texture=true"
 check quickheal debug_quickheal "QUICKHEAL first=true cure=true last=true kept=true key=F" "WHEEL shared_keys=0 wheel=true"
 check hitbox    debug_hitbox   "HITBOX all=true heads=true"
 check meals     debug_meals    "MEALS hp=true stam=true three=true held=true swapped=true worn=true comfort=1 rested=true xp=true saved=true"
