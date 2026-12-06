@@ -163,6 +163,13 @@ EVENT_SAFETY = 5      # a roaming event met on a town's roads is a band broken t
 # from an Order keep in each of the salt, the marsh and the basalt. A keep is a delve with its keepers and its
 # chest, in hard country: a little longer than a waste delve (SIDE delve 18) and nearer a far great fight (28).
 KEEP_DELVE = 22.0
+# Festivals (world/festivals.gd): on the first day of each season after the first (days 6, 11, 16, ...) one known
+# town with Safe roads keeps the season's festival, dawn to dusk; never the same town twice running.
+FEST_KINDS = ["Naming Day", "The Long Day games", "Lantern Night", "The Hearth Feast"]   # Thaw, High Ember, Ashfall, Salt Frost
+FEST_SAFE = 60        # Safe roads (festival_rules.safe_at)
+FEST_NEAR = 1200.0    # a fellowship goes if the town is this near when the day before is told
+FEST_TAKEN = 0.7      # and then, most often
+FEST_STAY = 6.0       # talk to the giver, the activity (2-3 min, festival_rules.minutes), the fire, the crowd
 # Waystones (world/wasteland.gd waystone_why, items "portal"): from the fourth fire, two stones of one name lead to
 # each other if one stands in a lit beacon's ground or a town, both on the same land. People pass; beacon oil, deep oil,
 # the fleet log, far stuff, hearts and coals go by road (WAY_CARGO), and the cat stays (whistled after).
@@ -298,6 +305,10 @@ class Bot:
         self.isle_left = []      # isle tales offered before the sea opened and left for the sloop
         self.base = False
         self.stones = []
+        self.fest_todo = []
+        self.fest_last = ""
+        self.fest_hosted = {}
+        self.fests = 0
         self.hunting_way = False         # waystones paired with the home hub at Cinderwick
         self.way_used = 0
         self.settlers = 0
@@ -347,6 +358,7 @@ class Bot:
                 job, book = SETTLER_JOBS[self.rng.randrange(len(SETTLER_JOBS))]
                 self.settlers += 1
                 self.note("settler", "A wanderer settled at the fire: a %s (teaches %s)" % (job, book), milestone=True)
+            self.festival_eve()
             if self.days_seen % 7 == 0:
                 self.t += SEVENTH
                 self.note("night", "The seventh night (day %d) held" % self.days_seen, milestone=self.days_seen == 7)
@@ -482,6 +494,13 @@ class Bot:
             self.wanted_seen(p)
             if sea:
                 self.fleet_watch(p, mins)
+        while self.fest_todo and not self.hunting and not self.hunting_way:
+            k, kind = self.fest_todo.pop(0)
+            back = list(self.pos)
+            self.hunting = True
+            self.keep_festival(k, kind)
+            self.hunting = False
+            self.go(back, why)
         if self.wanted_todo and not self.hunting:
             back = list(self.pos)
             self.hunt_wanted()
@@ -643,6 +662,32 @@ class Bot:
 
     def set_safety(self, k, v):
         self.safety[k] = [max(0, min(100, v)), self.days_seen]
+
+    def festival_eve(self):
+        """The day before a season turns: a town is named. A normal fellowship near enough goes."""
+        day = self.days_seen + 1
+        if self.pace == "rush" or day < 6 or (day - 1) % 5 != 0 or not self.d.get("festival_rules"):
+            return
+        known = [k for k in self.towns_visited if k in self.safety and not self.w.isle_at(self.town_pos(k))] or \
+                [k for k in self.towns_visited if k in self.safety]
+        if not known:
+            return
+        safe = [k for k in known if self.safety_of(k) >= FEST_SAFE and k != self.fest_last] or \
+               [max([k for k in known if k != self.fest_last] or known, key=self.safety_of)]
+        k = min(safe, key=lambda x: (self.fest_hosted.get(x, 0), x))
+        self.fest_last = k
+        self.fest_hosted[k] = self.fest_hosted.get(k, 0) + 1
+        kind = FEST_KINDS[((day - 1) // 5) % 4]
+        if dist(self.pos, self.town_pos(k)) < FEST_NEAR and self.rng.random() < FEST_TAKEN:
+            self.fest_todo.append((k, kind))
+
+    def keep_festival(self, k, kind):
+        name = [s["name"] for s in self.d["settlements"] if s["k"] == k][0]
+        self.go(self.town_pos(k), name)
+        self.spend(FEST_STAY, side=True)
+        self.set_safety(k, self.safety_of(k))
+        self.fests += 1
+        self.note("festival", "%s at %s" % (kind, name), milestone=True)
 
     def wanted_seen(self, p):
         """Passing a town with a notice up: a normal fellowship sometimes takes it up (after this leg)."""
@@ -1205,6 +1250,7 @@ def measure(bot):
         "longboat": bot.longboat,
         "wanted": bot.wanted_done,
         "way": [len(bot.stones), bot.way_used],
+        "festivals": bot.fests,
     }
 
 
@@ -1259,9 +1305,9 @@ def main():
             pace, m["hours"], m["hours_range"][0], m["hours_range"][1], m["travel_hours"], m["side_hours"], m["gear_hours"], m["longest_no_goal_min"], m["longest_at_hour"],
             m["gaps_over_10"], m["milestones"], m["evenings"], m["milestones_per_evening_min"], m["evenings_under_3"], m["first_great_h"], m["towns"], m["greats"], m["delves"]))
         print("ROADBOT %s beacons: %s" % (pace, " ".join("%d@%.1fh(<=%d)" % (b[0], b[1], b[2]) for b in m["beacons"])))
-        print("ROADBOT %s ending=%smin (road done %sh, page %sh) keeps=%s settlers=%d pleas=%d isle_tales=%d fleet=%d lights=%d longboat=%s wanted=%d stones/steps=%s" % (
+        print("ROADBOT %s ending=%smin (road done %sh, page %sh) keeps=%s settlers=%d pleas=%d isle_tales=%d fleet=%d lights=%d longboat=%s wanted=%d stones/steps=%s festivals=%d" % (
             pace, m["ending_min"], *(m["ending_h"] or [None, None]), m["keeps_h"], m["settlers"], m["pleas"], m["isle_tales"],
-            m["fleet"], m["lights"], m["longboat"], m["wanted"], m["way"]))
+            m["fleet"], m["lights"], m["longboat"], m["wanted"], m["way"], m["festivals"]))
         if a.log and pace == "normal":
             with open(a.log, "w") as f:
                 for e in bot.log:

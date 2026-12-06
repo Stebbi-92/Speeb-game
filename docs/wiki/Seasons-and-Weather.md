@@ -32,7 +32,7 @@ Who comes changes as the beacons are lit:
 | 3 to 5 | The Unlit War Band: gunmen, blades, marksmen, firebrands | two Unlit Breakers |
 | 6 or more | The Iron Host: Pale Deacons, Tar-Drowned, blades, the Hollowed | an Ashen Knight and a Hollow Colossus |
 
-The day before a season turns, you are told what it brings.
+The day before a season turns, you are told what it brings, and which town keeps the new season's festival: Naming Day, the Long Day games, Lantern Night or the Hearth Feast (see [Places](Places#festivals)).
 
 ## Trophy powers
 

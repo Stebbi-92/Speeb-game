@@ -2904,7 +2904,7 @@ func _talk(text: String) -> void:
 	var opts := VBoxContainer.new()
 	opts.add_theme_constant_override("separation", 5)
 	var n := 1
-	for o in w.quests.talk_options(_talking) + w.wanted.talk_options(str(pd.get("at", ""))):
+	for o in w.quests.talk_options(_talking) + w.wanted.talk_options(str(pd.get("at", ""))) + w.festivals.talk_options(_talking):
 		var cb: Callable = o[1]
 		opts.add_child(_action(o[0], func(): _talk(cb.call()), str(n), GOLD))
 		n += 1
@@ -2964,8 +2964,8 @@ func _speaker_head(pd: Dictionary) -> void:
 			var bl := _label("Bounty: the raid camp %d m %s (%d coin)" % [int(me3.distance_to(bty.pos)), WPlaces.dir_word(Vector2(me3.x, me3.z), Vector2(bty.pos.x, bty.pos.z)), w.BOUNTY_COIN], 15, Color(0.95, 0.5, 0.4))
 			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			cv.add_child(bl)
-	# The town's wanted notice, and the named ones hunted for it (WWanted)
-	for wl in w.wanted.panel_lines(str(pd.get("at", ""))):
+	# The town's wanted notice, and the named ones hunted for it (WWanted); its festival, and those kept (WFestivals)
+	for wl in w.wanted.panel_lines(str(pd.get("at", ""))) + w.festivals.panel_lines(str(pd.get("at", ""))):
 		var wlab := _label(wl[0], 15, Color(0.95, 0.5, 0.4) if wl[1] == "notice" else PALE)
 		wlab.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		wlab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -3357,6 +3357,9 @@ func _draw_journal() -> void:
 	var hunts: String = w.wanted.journal()
 	if surv != "" or finds != "" or hunts != "":
 		_body.add_child(_wrap("    ".join([surv, finds, hunts].filter(func(x): return x != "")), 16, DIM, 1100))
+	var fests: String = w.festivals.journal()
+	if fests != "":
+		_body.add_child(_wrap(fests, 16, DIM, 1100))
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 22)
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -4877,6 +4880,8 @@ class Compass extends Control:
 				marks.append([ev.pos, Color(1.0, 0.85, 0.35), 6.5, WEvents.KINDS[ev.kind].name])
 		for wm in w.wanted.marks():
 			marks.append([wm[0], Color(0.95, 0.45, 0.35), 6.5, wm[1]])
+		for fm in w.festivals.marks():
+			marks.append([fm[0], Color(1.0, 0.78, 0.4), 6.5, fm[1]])
 		for sg in w.signals_now():
 			marks.append([sg[0], Color(sg[1].r, sg[1].g, sg[1].b).lightened(0.35), 7.0, "%s's smoke" % Net.name_of(int(sg[2])) if Net.online else "Smoke"])
 		for m in w.map_marks:
@@ -5018,6 +5023,12 @@ class MapDraw extends Control:
 					draw_arc(p, rad, 0.0, TAU, 48, Color(tint, 0.5), 1.5)
 				draw_circle(p, 6.0, Color(0.85, 0.6, 0.35))
 				draw_string(font, p + Vector2(9, 5), s.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.95, 0.9, 0.8))
+		for fm in w.festivals.marks():
+			# The festival today or tomorrow, and a run's next post
+			var fp := _to(fm[0])
+			var fc := Color(1.0, 0.78, 0.4)
+			draw_circle(fp, 7.0, fc)
+			draw_string(font, fp + Vector2(10, -6), fm[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, fc.lightened(0.3))
 		for wm in w.wanted.marks():
 			# A notice taken up (where the named one was seen), or the town owed a mark carried
 			var wp := _to(wm[0])
