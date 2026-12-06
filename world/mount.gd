@@ -409,6 +409,11 @@ func to_data() -> Dictionary:
 
 var _paw_t := 0.0
 var _paw_n := 0
+## How loud its paws are, over the walk/trot/gallop levels below. The sound is placed at the cat, and
+## so close to the rider it is heard at full strength (+3 dB past its level), where the player's own
+## steps are a flat -12..-15: this sets the paws under the rider's own feet and the guns (was 0, too loud).
+## How far they carry is in Level._reach ("step_": fading from 15 m, gone by 35 m).
+const PAW_DB := -10.0
 
 ## Its paws on the ground: soft and heavy, quicker at a trot, and at the gallop the four come close
 ## together, a beat to each bound. Heard by all, and by the rider most.
@@ -430,4 +435,5 @@ func _paws(delta: float, g: String) -> void:
 	var loud := -15.0 if g == "Cat_Walk" else (-12.0 if g == "Cat_Trot" else -9.0)
 	if ridden:
 		loud += 2.0
+	loud += PAW_DB
 	w.sfx("step_" + ground, loud, global_position, randf_range(0.66, 0.76))

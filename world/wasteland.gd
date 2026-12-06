@@ -21999,6 +21999,33 @@ func debug_smokekey() -> void:
 	Input.action_press("smoke")
 	await get_tree().create_timer(0.5).timeout
 	var shown: bool = menu != null and menu.visible
+	# Open centred on the screen, filling it, at any screen size and menu scale (it once opened in the top-left).
+	# The window is that screen's size, and the view is drawn at it pixel for pixel (the stretch's base size
+	# set to it, as a headless window's is not the screen's), then scaled by the menu-and-text size as Settings does.
+	var centred := menu != null
+	var sizes_seen: Array = []
+	var win := get_window()
+	var was_size := win.size
+	var was_base := win.content_scale_size
+	var was_scale := win.content_scale_factor
+	for at in [[Vector2i(2560, 1440), 1.0], [Vector2i(1920, 1080), 1.0], [Vector2i(2560, 1440), 1.2], [Vector2i(1280, 720), 0.9]]:
+		win.size = at[0]
+		win.content_scale_size = at[0]
+		win.content_scale_factor = at[1]
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if menu:
+			var vr := menu.get_viewport_rect()
+			var mr := menu.get_global_rect()
+			sizes_seen.append("%dx%d" % [roundi(vr.size.x), roundi(vr.size.y)])
+			if mr.get_center().distance_to(vr.get_center()) > 2.0 or mr.size.distance_to(vr.size) > 2.0:
+				centred = false
+				print("SMOKEKEY off-centre screen=%s scale=%s menu=%s view=%s" % [at[0], at[1], mr, vr])
+	win.size = was_size
+	win.content_scale_size = was_base
+	win.content_scale_factor = was_scale
+	await get_tree().process_frame
+	print("SMOKEKEY centred=%s sizes=%s" % [centred, sizes_seen])
 	var ids: Array = menu.entries.map(func(e): return e[0]) if menu else []
 	menu.choice = ids.find("out") if menu else -1
 	ids = ids.filter(func(i): return i != "break")

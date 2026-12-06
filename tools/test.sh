@@ -60,7 +60,7 @@ check townsafe debug_townsafe "TOWNSAFE low=true held=true out=true raised=true"
 check paws     debug_paws     "PAWS ridden=true walk=[4-9] gallop=(1[5-9]|2[0-9])"
 check barter   debug_barter   "BARTER asked=true traded=true once=true coat=true"
 check rollown  debug_rollown  "ROLLOWN grew=true recipes=\\[true, true\\] made=7 seed=true"
-check smokekey  debug_smokekey 'SMOKEKEY key=O tap=true wheel=true ids=\["out", "signal", "ring", "roll:cigarettes"\] out=true rolled=true offers=true took=true once=true none=true waits=true/true'
+check smokekey  debug_smokekey 'SMOKEKEY key=O tap=true wheel=true ids=\["out", "signal", "ring", "roll:cigarettes"\] out=true rolled=true offers=true took=true once=true none=true waits=true/true' 'SMOKEKEY centred=true sizes=\["2560x1440", "1920x1080", "2133x1200", "1422x800"\]'
 check smokelife debug_smokelife "SMOKELIFE nolight=true slow=true strong=true src=fire offfire=true fireside=true sat=true up=true curing=true cured=4 friend=true coin=true journal=true"
 check smokeways debug_smokeways "SMOKEWAYS sign=true stub=true told=true roll=true tell=true leaf=true blend=true named=true stocked=true travelled=true bought=Shore Blend Cigarettes ring=true nine=true coat=true pass=true/true kept=true journal=true break=true/true act=true screen=true"
 check pouch    debug_pouch    "POUCH placed=true kept_out=true loaded=true settled=true grown=true"

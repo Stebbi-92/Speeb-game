@@ -2039,6 +2039,8 @@ static func _reach(name: String) -> Vector2:
 	for n in ["great_roar", "horror", "roar", "bell", "unseen_scream", "crumble", "fall_heavy"]:
 		if name.begins_with(n):
 			return Vector2(60.0, 130.0)
+	if name.begins_with("step_"):
+		return Vector2(15.0, 35.0)   # a cat's paws (the only placed "step_" sound): heard near, not across the dunes
 	return Vector2(30.0, 65.0)
 
 
