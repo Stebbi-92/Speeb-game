@@ -9,6 +9,8 @@ const PATH := "res://assets/models/items/cigarettes/cigarettes.glb"
 const BURN := 180.0      ## seconds one lasts
 const DRAW_EVERY := 11.0 ## seconds between draws on it
 const LENGTH := 0.084    ## a cigarette's length, in metres
+const STUB := 0.3        ## what is left of its length when burnt down: the filter and a little paper
+const ASH := 0.006       ## the longest the ash grows on the lit end before it falls
 ## Where it sits, from the eye: the filter at the mouth below the view, the lit end before it and a touch to
 ## the right, standing up into the lower middle of the view (above the hotbar), so the glow sits on its end
 const MOUTH := Vector3(0.008, -0.09, -0.09)
@@ -25,8 +27,9 @@ var lit := false
 var left := 0.0
 var spec: Dictionary = {"burn": 1.0, "power": 1.0, "linger": 8.0}   ## the kind of leaf (see the wasteland's CIGS)
 var player: Node3D
-var _cig: Node3D        ## the cigarette, turned so its own length runs along -Z from the filter
-var _len_node: Node3D
+var _cig: MeshInstance3D   ## the cigarette, its own length along -Z from the filter; its lit end, ash and glow ride on it
+var _len_node: Node3D   ## where it sits from the eye: the filter at the mouth, turned toward TIP
+var _shaped := 1.0      ## how much of its length the cigarette is drawn at
 var _ember: MeshInstance3D
 var _ember_mat: StandardMaterial3D
 var _glow: OmniLight3D
@@ -61,7 +64,7 @@ func _ready() -> void:
 	asm.roughness = 1.0
 	_ash.material_override = asm
 	_ash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_ash)
+	_cig.add_child(_ash)
 	_ember_mat = StandardMaterial3D.new()
 	_ember_mat.albedo_color = Color(0.25, 0.08, 0.03)
 	_ember_mat.emission_enabled = true
@@ -74,24 +77,35 @@ func _ready() -> void:
 	_ember.mesh = s
 	_ember.material_override = _ember_mat
 	_ember.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_ember)
+	_cig.add_child(_ember)
 	_glow = OmniLight3D.new()
 	_glow.light_color = Color(1.0, 0.45, 0.15)
 	_glow.omni_range = 0.22
 	_glow.light_energy = 0.15
 	_glow.shadow_enabled = false
-	add_child(_glow)
+	_cig.add_child(_glow)   # on the cigarette itself, at its lit end, so it cannot drift off it
 	_rise = _smoke(18, 4.0, 0.014, false)
 	add_child(_rise)
 	_breath = _smoke(26, 2.6, 0.035, true)
 	add_child(_breath)
+	_shape(1.0)
+	_len_node.transform = _seat()
+	_place_tip()
+
+
+## The cigarette's pieces from the pack's model, baked once: each surface's arrays with its points already
+## where they sit on a cigarette whose filter is at the origin and whose length runs along -Z (LENGTH long),
+## and its material. Shared by every cigarette.
+static var _baked: Array = []
 
 
 ## The cigarette from the pack's model, its filter at the origin and its length along -Z, a cigarette's size.
-func _make_cig() -> Node3D:
-	var holder := Node3D.new()
-	if not ResourceLoader.exists(PATH):
-		return holder
+## Its true axis is taken from the paper's own cylinder, not from a box drawn square round it in the model:
+## the model lays it at a slant, and a square box's longest side ran some 16 degrees off the paper, which set
+## the lit end a couple of centimetres to the side of where its glow was put.
+static func bake() -> Array:
+	if not _baked.is_empty() or not ResourceLoader.exists(PATH):
+		return _baked
 	var inst: Node3D = (load(PATH) as PackedScene).instantiate()
 	var cig: Node3D = null
 	for c in inst.find_children("*", "Node3D", true, false):
@@ -100,42 +114,116 @@ func _make_cig() -> Node3D:
 			break
 	if cig == null:
 		inst.free()
-		return holder
-	# Its pieces, where they sit in the model, and which end the filter is
-	var parts := []
-	var bb := AABB()
-	var first := true
+		return _baked
+	var parts := []   # [mesh, transform in the model, filter?]
+	var body_len := -1.0
+	var axis := Vector3.ZERO
+	var centre := Vector3.ZERO
 	var filt := Vector3.ZERO
 	for mi in cig.find_children("*", "MeshInstance3D", true, false):
 		var tr := Arms._chain(mi, inst)
-		var a: AABB = tr * (mi as MeshInstance3D).get_aabb()
-		bb = a if first else bb.merge(a)
-		first = false
+		var m: Mesh = (mi as MeshInstance3D).mesh
+		var la: AABB = m.get_aabb()
 		if String(mi.name).contains("filter"):
-			filt = a.get_center()
-		parts.append([(mi as MeshInstance3D).mesh, tr, (mi as MeshInstance3D).get_active_material(0)])
-	var axis := 0
-	for i in 3:
-		if bb.size[i] > bb.size[axis]:
-			axis = i
-	var along := Vector3.ZERO
-	along[axis] = 1.0
-	var c := bb.get_center()
-	if (filt - c).dot(along) > 0.0:
-		along = -along   # from the filter toward the lit end
-	var filter_end: Vector3 = c - along * bb.size[axis] * 0.5
-	var sc := LENGTH / maxf(bb.size[axis], 0.0001)
-	var turn := Basis(Quaternion(along, Vector3(0, 0, -1)))
+			filt = tr * la.get_center()
+		var k := 0
+		for i in 3:
+			if la.size[i] > la.size[k]:
+				k = i
+		var u := Vector3.ZERO
+		u[k] = la.size[k]
+		var long := (tr.basis * u).length()
+		if long > body_len:   # the paper: the longest piece, its own long side is the cigarette's axis
+			body_len = long
+			axis = (tr.basis * u).normalized()
+			centre = tr * la.get_center()
+		parts.append([mi, tr])
+	# Its two ends along that axis, from every point of every piece
+	var lo := INF
+	var hi := -INF
 	for p in parts:
-		var m := MeshInstance3D.new()
-		m.mesh = p[0]
-		m.material_override = p[2]
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m: Mesh = (p[0] as MeshInstance3D).mesh
+		for s in m.get_surface_count():
+			for v in (m.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				var d: float = ((p[1] as Transform3D) * v - centre).dot(axis)
+				lo = minf(lo, d)
+				hi = maxf(hi, d)
+	if (filt - centre).dot(axis) > (lo + hi) * 0.5:
+		axis = -axis   # from the filter toward the lit end
+		var t := lo
+		lo = -hi
+		hi = -t
+	var filter_end := centre + axis * lo
+	var sc := LENGTH / maxf(hi - lo, 0.0001)
+	var turn := Basis(Quaternion(axis, Vector3(0, 0, -1)))
+	for p in parts:
+		var mi: MeshInstance3D = p[0]
 		var tr: Transform3D = p[1]
-		m.transform = Transform3D(turn.scaled(Vector3.ONE * sc) * tr.basis, turn * ((tr.origin - filter_end) * sc))
-		holder.add_child(m)
+		var to := Transform3D(turn.scaled(Vector3.ONE * sc) * tr.basis, turn * ((tr.origin - filter_end) * sc))
+		var nb := (turn * tr.basis).orthonormalized()
+		for s in mi.mesh.get_surface_count():
+			var src: Array = mi.mesh.surface_get_arrays(s)
+			var arr: Array = []   # only what a plain paper needs: points, normals, its picture's place, the order
+			arr.resize(Mesh.ARRAY_MAX)
+			for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]:
+				arr[k] = src[k]
+			var vs: PackedVector3Array = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+			for i in vs.size():
+				vs[i] = to * vs[i]
+			arr[Mesh.ARRAY_VERTEX] = vs
+			if arr[Mesh.ARRAY_NORMAL] != null:
+				var ns: PackedVector3Array = (arr[Mesh.ARRAY_NORMAL] as PackedVector3Array).duplicate()
+				for i in ns.size():
+					ns[i] = (nb * ns[i]).normalized()
+				arr[Mesh.ARRAY_NORMAL] = ns
+			_baked.append([arr, mi.get_active_material(s)])
 	inst.free()
-	return holder
+	return _baked
+
+
+## The cigarette's own mesh, shaped by _shape as it burns.
+func _make_cig() -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.name = "Cigarette"
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return m
+
+
+## The cigarette, burnt down to k of its length (1 a whole one): the paper's points past the burning line
+## are drawn back onto it, so the filter keeps its size and the lit end comes back toward the mouth.
+## Remade only when it has burnt a little further (some fifty times over a whole one).
+func _shape(k: float) -> void:
+	if absf(k - _shaped) < 0.012 and _cig.mesh != null:
+		return
+	_shaped = k
+	var cut := -LENGTH * k
+	var am := ArrayMesh.new()
+	for b in bake():
+		var arr: Array = (b[0] as Array).duplicate()
+		var vs: PackedVector3Array = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+		for i in vs.size():
+			if vs[i].z < cut:
+				vs[i].z = cut
+		arr[Mesh.ARRAY_VERTEX] = vs
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		am.surface_set_material(am.get_surface_count() - 1, b[1])
+	_cig.mesh = am
+
+
+## Where its lit end is now, on the cigarette itself (its filter at the origin, its length along -Z).
+func tip_local() -> Vector3:
+	return Vector3(0, 0, -LENGTH * _shaped)
+
+
+## How much of it is left to burn, 0..1 (what a friend's figure is told, so theirs burns down alike).
+func left_k() -> float:
+	return clampf(left / maxf(BURN * float(spec.get("burn", 1.0)), 0.001), 0.0, 1.0) if lit else 0.0
+
+
+## A friend's cigarette, told how much of theirs is left.
+func set_left_k(k: float) -> void:
+	if lit:
+		left = clampf(k, 0.0, 1.0) * BURN * float(spec.get("burn", 1.0))
 
 
 ## Soft grey smoke: a slow rising thread, or a breath let out (a short burst, forward and up).
@@ -241,23 +329,14 @@ func _process(delta: float) -> void:
 		_drop_butt()
 		put_out()
 		return
-	# It burns down: the lit end comes back toward the mouth
-	var burnt := 1.0 - left / (BURN * float(spec.get("burn", 1.0)))
-	var length := lerpf(1.0, 0.45, burnt)
-	var dir := (TIP - MOUTH).normalized()
-	_len_node.transform = Transform3D(Basis.looking_at(dir, Vector3.UP) * Basis.from_scale(Vector3(1, 1, length)), MOUTH)
-	var tip := MOUTH + dir * LENGTH * length
+	# It burns down: the lit end comes back toward the mouth, from a whole one to a stub at the filter
+	_shape(lerpf(1.0, STUB, burnt_k()))
 	# The ash: it grows on the lit end and holds a while, then falls (sooner on the run, or when the gun kicks)
 	_ash_k = minf(1.0, _ash_k + delta * _rate / 26.0)
-	var ash_len := 0.012 * _ash_k
-	_ash.visible = _ash_k > 0.05
-	_ash.transform = Transform3D(Basis.looking_at(dir, Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(1, ash_len, 1)), tip + dir * ash_len * 0.5)
 	var jolt := player != null and (float(player.get("cur_speed")) > 5.0 or (player.get("weapon") != null and float(player.weapon.get("_kick")) > 0.4))
 	if _ash_k >= 1.0 or (jolt and _ash_k > 0.35):
 		_ash_k = 0.0
-	_ember.position = tip
-	_glow.position = tip
-	_rise.position = tip
+	_place_tip()
 	(_rise.process_material as ParticleProcessMaterial).gravity = Vector3(0, 0.12, 0) + _gust
 	(_breath.process_material as ParticleProcessMaterial).gravity = Vector3(0, 0.12, 0) + _gust
 	_breath.position = MOUTH + Vector3(0, 0.04, -0.3)   # let out ahead, not in the eye
@@ -279,7 +358,27 @@ func _process(delta: float) -> void:
 	var arms = player.get("weapon") if player else null
 	var aiming: bool = arms != null and float(arms.get("_aim")) > 0.3
 	_len_node.visible = not aiming
-	_ember.visible = not aiming
+
+
+## How far it has burnt, 0 (just lit) to 1 (down to the filter).
+func burnt_k() -> float:
+	return clampf(1.0 - left / maxf(BURN * float(spec.get("burn", 1.0)), 0.001), 0.0, 1.0)
+
+
+## The cigarette's seat from the eye: the filter at MOUTH, its length toward TIP.
+func _seat() -> Transform3D:
+	return Transform3D(Basis.looking_at((TIP - MOUTH).normalized(), Vector3.UP), MOUTH)
+
+
+## The lit end, ash and glow at the cigarette's burning end as it now is, and its smoke rising off it.
+func _place_tip() -> void:
+	var tip := tip_local()
+	var ash_len := maxf(ASH * _ash_k, 0.0002)
+	_ash.visible = _ash_k > 0.05
+	_ash.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(1, ash_len, 1)), tip + Vector3(0, 0, -ash_len * 0.5))
+	_ember.position = tip
+	_glow.position = tip + Vector3(0, 0, -0.002)   # just off the burning face, so its light falls on the paper and ash
+	_rise.position = _len_node.transform * (tip + Vector3(0, 0, -ash_len))
 
 
 ## The weather about it: it burns quicker on the run and in a wind, the wind takes its smoke, and rain

@@ -24411,3 +24411,100 @@ func debug_smokeways() -> void:
 	var journal := smoke_journal()
 	print("SMOKEWAYS sign=%s stub=%s told=%s roll=%s tell=%s leaf=%s blend=%s named=%s stocked=%s travelled=%s bought=%s ring=%s nine=%s coat=%s pass=%s/%s kept=%s journal=%s break=%s/%s act=%s screen=%s" % [sign_ok, stub_mine, stub_told, roll_ok, tell_ok, leaf_ok, blend_ok, named, stocked, travelled, bought_name, ring_ok, nine_ok, coat_ok, holding, passed_on, kept, journal.contains("Your brand: Shore Blend"), telling, turned, neat, brand_screen])
 	get_tree().quit()
+
+
+
+## Testing aid: the cigarette's glow and ember sit on its lit end, first person and on a friend's figure,
+## and it burns down from a whole one to a stub, the glow following the end (and a friend's burns alike).
+func debug_cigtip() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	inv.add("cigarettes", 2)
+	inv.add("lighter", 1)
+	smoke("cigarettes")
+	await get_tree().create_timer(0.5).timeout
+	var c: WSmoke = smoking
+	c._draw_t = 99.0
+	var fp := _cig_measure(c)
+	# Seen on a friend: the figure's eye, turned as theirs, and the burn they tell
+	var fig := Node3D.new()
+	add_child(fig)
+	fig.global_position = player.global_position + Vector3(3, 0, 0)
+	fig.rotation.y = 0.7
+	var eye := Node3D.new()
+	eye.position = Vector3(0, 1.742, 0.05)
+	eye.rotation.y = PI
+	fig.add_child(eye)
+	var f := WSmoke.new()
+	eye.add_child(f)
+	f.light(null)
+	await get_tree().process_frame
+	var tp := _cig_measure(f)
+	# Burning down: half gone, then nearly out
+	var lens := []
+	var worst: float = maxf(fp.off, tp.off)
+	for k in [0.5, 0.02]:
+		c.left = k * WSmoke.BURN
+		c._ash_k = 0.8
+		f.set_left_k(k)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var m := _cig_measure(c)
+		var mf := _cig_measure(f)
+		lens.append(snappedf(m.len, 0.001))
+		worst = maxf(worst, maxf(m.off, mf.off))
+		if absf(mf.len - m.len) > 0.002:
+			lens.append("friend_differs")
+	var shrinks: bool = fp.len > lens[0] and lens[0] > lens[1] and lens[1] < fp.len * 0.4
+	var ash_on: bool = c._ash.visible and c._ash.global_position.distance_to(c._glow.global_position) < 0.01
+	print("CIGTIP fp=%.4f tp=%.4f thin=%s worst=%.4f full=%.3f lens=%s shrinks=%s ash=%s glow_on_cig=%s" % [fp.off, tp.off,
+		fp.thin and tp.thin, worst, fp.len, lens, shrinks, ash_on, c._glow.get_parent() == c._cig])
+	get_tree().quit()
+
+
+## Where a cigarette's drawn lit end is, from the mesh itself, and how far its glow and ember sit from it.
+func _cig_measure(c: WSmoke) -> Dictionary:
+	var ab: AABB = c._cig.get_aabb()   # in the cigarette's own space: its length along -Z
+	var tip: Vector3 = c._cig.global_transform * Vector3(ab.get_center().x, ab.get_center().y, ab.position.z)
+	var off: float = maxf(tip.distance_to(c._glow.global_position), tip.distance_to(c._ember.global_position))
+	return {"off": off, "len": ab.size.z, "thin": ab.size.x < 0.01 and ab.size.y < 0.01}
+
+
+
+## Testing aid: the belt shows each long gun as it is fitted: its picture is made from the gun's model,
+## once (not again while nothing changes), and a part fitted makes a new one that the belt then shows.
+func debug_gunicons() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var hb = hud.hotbar
+	var g: String = player.weapon.gun()
+	for i in 20:
+		hb.queue_redraw()
+		await get_tree().process_frame
+	var gi: WGunIcons = hb.gun_icons
+	var k0: String = hb.icon_keys.get(g, "")
+	var t0 = WGunIcons.cache.get(k0)
+	var n0: int = gi.made_n if gi else -1
+	for i in 20:
+		hb.queue_redraw()
+		await get_tree().process_frame
+	var once: bool = gi != null and gi.made_n == n0
+	# Fit a part it has not got
+	var part := ""
+	for m in WArms.mounts_for(g):
+		if not Game.has_mount(g, m) and str(m).ends_with("barrel"):
+			part = m
+			break
+	if not Game.warms.has("mounts") or not Game.warms.mounts is Dictionary:
+		Game.warms["mounts"] = {}
+	var fitted: Array = Game.mounts_of(g).duplicate()
+	fitted.append(part)
+	Game.warms.mounts[g] = fitted
+	for i in 20:
+		hb.queue_redraw()
+		await get_tree().process_frame
+	var k1: String = hb.icon_keys.get(g, "")
+	var t1 = WGunIcons.cache.get(k1)
+	var tex_ok: bool = t0 is Texture2D and t1 is Texture2D and t1 != t0 and (t1 as Texture2D).get_width() == WGunIcons.SIZE.x
+	print("GUNICONS gun=%s part=%s first=%s once=%s key_changed=%s new_texture=%s made=%d" % [g, part, t0 is Texture2D, once, k1 != k0 and part in k1, tex_ok, gi.made_n if gi else -1])
+	get_tree().quit()

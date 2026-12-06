@@ -2327,7 +2327,7 @@ func _net_tick(delta: float) -> void:
 			r.current() if r and player.armed else "", player.armed, r.lantern_lit if r else false,
 			player.weapon.gun() if player.weapon else "shotgun",
 			Game.mounts_of(player.weapon.gun()) if player.weapon else [],
-			_cat_pose(), _smoking_now(), player.crouched, _kit_pose()])
+			_cat_pose(), _smoking_now(), player.crouched, _kit_pose(), _smoke_left()])
 	if Net.is_host():
 		_foes_t -= delta
 		if _foes_t <= 0.0:
@@ -2398,6 +2398,12 @@ func _watch_roster() -> void:
 func _smoking_now() -> bool:
 	var sm = get("smoking")
 	return sm != null and is_instance_valid(sm) and bool(sm.lit)
+
+
+## How much of one's lit cigarette is left, 0..1, so friends see it burn down as it does here.
+func _smoke_left() -> float:
+	var sm = get("smoking")
+	return float(sm.left_k()) if sm != null and is_instance_valid(sm) and bool(sm.lit) else 0.0
 
 
 func net_pose(id: int, data: Array) -> void:
