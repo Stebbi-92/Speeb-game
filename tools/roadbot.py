@@ -163,6 +163,12 @@ EVENT_SAFETY = 5      # a roaming event met on a town's roads is a band broken t
 # from an Order keep in each of the salt, the marsh and the basalt. A keep is a delve with its keepers and its
 # chest, in hard country: a little longer than a waste delve (SIDE delve 18) and nearer a far great fight (28).
 KEEP_DELVE = 22.0
+# Wanted (world/wanted.gd): each town puts a price on a named champion of its land, one notice at a time, 4 in all,
+# a day between a price paid and the next. Home towns from the 2nd fire; the far reaches and Far Shore towns once reached.
+WANTED_NEAR = 120.0   # a town's notice is read when the fellowship comes this near its heart (the talk screen)
+WANTED_TAKEN = 0.4    # of open notices read on the way, the share a normal fellowship takes up then and there
+WANTED_FIGHT = 8.0    # a champion with 1.5x health and 2-4 escorts, for a ready fellowship (a great one is 18)
+WANTED_SPOT = (300.0, 900.0)  # later notices: a spot this far from the town (the dump carries each town's first)
 
 # The ending (world/quests.gd "ferryway", world/hall.gd, world/wasteland.gd _rq_ending): when the road is done Lena
 # at Gallowmere offers the Ferryman's Way. Talk; walk to the Lake Stair (24 m from the ninth beacon toward
@@ -288,7 +294,12 @@ class Bot:
         self.safety = {}         # visited town -> [safety, day it was last set]
         self.below = False       # down the Lake Stair: the night does not come there
         self.ending_at = None
-        self.plea_seen = set()    # [minutes when the road was done, minutes at the page]
+        self.plea_seen = set()
+        self.hunting = False
+        self.wanted_read = set()
+        self.wanted_todo = []
+        self.wanted_n = {}
+        self.wanted_done = 0    # [minutes when the road was done, minutes at the page]
         self.sea_rng = random.Random(seed * 7919 + 17)   # the sea's own chances, so the rest of the road keeps its draws
         self.fleet_night = -1     # the night a grey ship last came
         self.fleet_found = 0      # the Drowned Fleet's keepsakes found
@@ -409,8 +420,14 @@ class Bot:
             self.look(p)
             self.maybe_event(mins)
             self.plea(p)
+            self.wanted_seen(p)
             if sea:
                 self.fleet_watch(p, mins)
+        if self.wanted_todo and not self.hunting:
+            back = list(self.pos)
+            self.hunt_wanted()
+            self.note("goal", "Back on the way: %s (What Now shows it once the mark is paid)" % why, goal=True)
+            self.go(back, why)
 
     def look(self, p):
         for kind, pid, name, at in self._pois:
@@ -566,6 +583,56 @@ class Bot:
 
     def set_safety(self, k, v):
         self.safety[k] = [max(0, min(100, v)), self.days_seen]
+
+    def wanted_seen(self, p):
+        """Passing a town with a notice up: a normal fellowship sometimes takes it up (after this leg)."""
+        if self.pace == "rush" or self.below or self.hunting:
+            return
+        rules = self.d.get("wanted_rules")
+        if not rules:
+            return
+        for s in self.d["settlements"]:
+            k = s["k"]
+            if dist(p, s["pos"]) > WANTED_NEAR or (k, self.days_seen) in self.wanted_read:
+                continue
+            self.wanted_read.add((k, self.days_seen))
+            w = s.get("wanted") or {}
+            if not w.get("posts"):
+                continue
+            n, paid_day = self.wanted_n.get(k, (0, -99))
+            if n >= int(rules.get("cap", 4)) or self.days_seen - paid_day < int(rules.get("wait_days", 1)):
+                continue
+            if len(self.lit) < int(w.get("from_beacons", 0)) or (w.get("needs_reach") and k not in self.towns_visited):
+                continue
+            if self.rng.random() < WANTED_TAKEN and k not in self.wanted_todo:
+                self.wanted_todo.append(k)
+
+    def hunt_wanted(self):
+        """The notices taken up: out to the named one's spot, readied for its danger, the fight, the mark home."""
+        self.hunting = True
+        while self.wanted_todo:
+            k = self.wanted_todo.pop(0)
+            s = [x for x in self.d["settlements"] if x["k"] == k][0]
+            n, _ = self.wanted_n.get(k, (0, -99))
+            first = [x for x in self.d.get("wanted", []) if x.get("town") == k]
+            if n == 0 and first:
+                at, name = first[0]["pos"], first[0].get("name", "a named one")
+            else:
+                a = self.rng.uniform(0, 2 * math.pi)
+                r = self.rng.uniform(*WANTED_SPOT)
+                at, name = [s["pos"][0] + math.cos(a) * r, s["pos"][1] + math.sin(a) * r], "a named one"
+            if min(self.tier_of(at), 4) > self.gear + 1:
+                continue   # too hard yet: left on the board
+            self.note("wanted", "Took up %s's notice: %s" % (s["name"], name), goal=True)
+            self.ready_for(at, name)
+            self.go(at, name)
+            self.spend(WANTED_FIGHT, side=True)
+            self.go(s["pos"], s["name"])
+            self.spend(TALK)
+            self.wanted_n[k] = (n + 1, self.days_seen)
+            self.wanted_done += 1
+            self.note("wanted", "Hunted %s for %s" % (name, s["name"]), milestone=True)
+        self.hunting = False
 
     def plea(self, p):
         """A visited town whose roads have slipped to dangerous pleas for help (What Now); met on the way, over
@@ -1074,6 +1141,7 @@ def measure(bot):
         "fleet": bot.fleet_found,
         "lights": len(bot.houses_lit),
         "longboat": bot.longboat,
+        "wanted": bot.wanted_done,
     }
 
 
@@ -1128,9 +1196,9 @@ def main():
             pace, m["hours"], m["hours_range"][0], m["hours_range"][1], m["travel_hours"], m["side_hours"], m["gear_hours"], m["longest_no_goal_min"], m["longest_at_hour"],
             m["gaps_over_10"], m["milestones"], m["evenings"], m["milestones_per_evening_min"], m["evenings_under_3"], m["first_great_h"], m["towns"], m["greats"], m["delves"]))
         print("ROADBOT %s beacons: %s" % (pace, " ".join("%d@%.1fh(<=%d)" % (b[0], b[1], b[2]) for b in m["beacons"])))
-        print("ROADBOT %s ending=%smin (road done %sh, page %sh) keeps=%s settlers=%d pleas=%d isle_tales=%d fleet=%d lights=%d longboat=%s" % (
+        print("ROADBOT %s ending=%smin (road done %sh, page %sh) keeps=%s settlers=%d pleas=%d isle_tales=%d fleet=%d lights=%d longboat=%s wanted=%d" % (
             pace, m["ending_min"], *(m["ending_h"] or [None, None]), m["keeps_h"], m["settlers"], m["pleas"], m["isle_tales"],
-            m["fleet"], m["lights"], m["longboat"]))
+            m["fleet"], m["lights"], m["longboat"], m["wanted"]))
         if a.log and pace == "normal":
             with open(a.log, "w") as f:
                 for e in bot.log:
