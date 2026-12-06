@@ -20,7 +20,31 @@ const KINDS := {
 	# A goat's kid, born to the herds in the Thaw: never met alone, it keeps at its mother's side
 	"kid": {"name": "Goat Kid", "hp": 14.0, "speed": 7.0, "walk": 1.3, "flee": 24.0, "size": 0.5,
 		"color": Color(0.7, 0.6, 0.46), "drops": [["raw_meat", 1, 1]], "lands": []},
+	# The Far Shores' own: a herd or two to hunt on each, and one thing that hunts them (and you). "like": the kind
+	# whose body, shot-shapes and stepping it shares; "herd": how many are met together; "hunt": how near a
+	# hunter comes before it runs at you
+	"musk_goat": {"name": "Musk Goat", "hp": 70.0, "speed": 6.5, "walk": 1.1, "flee": 20.0, "size": 1.0, "like": "goat",
+		"color": Color(0.3, 0.24, 0.2), "drops": [["raw_meat", 3, 4], ["hide", 2, 3], ["bone", 0, 1]], "lands": ["frost"], "herd": [2, 4]},
+	"white_fox": {"name": "White Fox", "hp": 18.0, "speed": 10.0, "walk": 1.5, "flee": 18.0, "size": 0.5,
+		"color": Color(0.92, 0.93, 0.95), "drops": [["raw_meat", 1, 1], ["white_pelt", 1, 1]], "lands": ["frost"], "herd": [1, 2], "wary": 9.0},
+	"rime_lynx": {"name": "Rime Lynx", "hp": 80.0, "speed": 8.5, "walk": 1.2, "flee": 0.0, "size": 0.85, "bite": 14.0, "hunt": 14.0,
+		"color": Color(0.8, 0.82, 0.86), "drops": [["raw_meat", 1, 2], ["hide", 1, 2], ["white_pelt", 1, 2]], "lands": ["frost"], "herd": [1, 1]},
+	"sand_hare": {"name": "Sand Hare", "hp": 14.0, "speed": 10.0, "walk": 1.6, "flee": 16.0, "size": 0.45, "like": "hare",
+		"color": Color(0.82, 0.62, 0.4), "drops": [["raw_meat", 1, 1], ["hide", 0, 1]], "lands": ["sun"], "herd": [1, 3]},
+	"red_ibex": {"name": "Red Ibex", "hp": 50.0, "speed": 8.0, "walk": 1.3, "flee": 24.0, "size": 0.95, "like": "goat",
+		"color": Color(0.72, 0.42, 0.28), "drops": [["raw_meat", 2, 3], ["hide", 1, 2], ["bone", 0, 1]], "lands": ["sun"], "herd": [1, 3]},
+	"dune_cat": {"name": "Dune Cat", "hp": 60.0, "speed": 9.0, "walk": 1.2, "flee": 0.0, "size": 0.7, "bite": 12.0, "hunt": 12.0,
+		"color": Color(0.8, 0.62, 0.4), "drops": [["raw_meat", 1, 1], ["hide", 1, 1], ["dune_pelt", 1, 2]], "lands": ["sun"], "herd": [1, 1]},
+	"wild_horse": {"name": "Wild Horse", "hp": 110.0, "speed": 11.0, "walk": 1.6, "flee": 30.0, "size": 1.0,
+		"color": Color(0.62, 0.48, 0.32), "drops": [["raw_meat", 3, 5], ["hide", 2, 3], ["bone", 1, 2]], "lands": ["steppe"], "herd": [2, 4]},
+	"saiga": {"name": "Saiga", "hp": 30.0, "speed": 10.5, "walk": 1.4, "flee": 26.0, "size": 0.7, "like": "goat",
+		"color": Color(0.82, 0.74, 0.56), "drops": [["raw_meat", 1, 2], ["hide", 1, 1], ["steppe_horn", 0, 1]], "lands": ["steppe"], "herd": [2, 4]},
+	"steppe_wolf": {"name": "Steppe Wolf", "hp": 55.0, "speed": 9.5, "walk": 1.4, "flee": 0.0, "size": 0.85, "bite": 12.0, "hunt": 16.0,
+		"color": Color(0.5, 0.48, 0.44), "drops": [["raw_meat", 1, 1], ["hide", 1, 1], ["wolf_pelt", 1, 1]], "lands": ["steppe"], "herd": [2, 3]},
 }
+## The kinds of each Far Shore (the worlddump and the far checks read it).
+const FAR_FAUNA := {"frost": ["musk_goat", "white_fox", "rime_lynx"], "sun": ["sand_hare", "red_ibex", "dune_cat"],
+	"steppe": ["wild_horse", "saiga", "steppe_wolf"]}
 const KID_CHANCE := 0.25        ## of a goat herd having a kid with it
 const KID_THAW := 0.6           ## in the Thaw, when the herds give birth
 
@@ -59,7 +83,7 @@ func _ready() -> void:
 	_net_to = global_position
 	var s: float = spec.size
 	if HITS.has(_hk()):
-		_fit_hits(s / float(BASE[kind]))
+		_fit_hits(s / float(BASE[_hk()]))
 	else:
 		var cs := CollisionShape3D.new()
 		var sh := CapsuleShape3D.new()
@@ -122,10 +146,29 @@ const MODELS := {
 	# sideways, half crabwise)
 	"tusker": ["res://assets/models/beasts/boar_male.glb", 1.7, "long", 0.733,
 		{"idle": "Arm_Boar|Idle_1", "walk": "Arm_Boar|Walk_F_IP", "trot": "Arm_Boar|Trot_F_IP", "run": "Arm_Boar|Run_F_IP"}, "fur"],
+	# The far beasts wear bodies already here, resized and recoated (CC-BY 4.0, see CREDITS.md). The last entry:
+	# {coat: [the fur's base, dark and tip], horse_coat: [material, colour] (its hair's lie kept), hide: nodes not
+	# drawn (the Nykur's tack), die: its own fall, cut: the panther's long take cut into clips, steps: legs by Stepper}
+	"musk_goat": ["res://assets/models/beasts/goat_gerardo.glb", 1.45, "tall"],
+	"red_ibex": ["res://assets/models/beasts/goat_gerardo.glb", 1.35, "tall"],
+	"saiga": ["res://assets/models/beasts/goat_gerardo.glb", 1.0, "tall"],
+	"sand_hare": ["res://assets/models/beasts/rabbit_rigged.glb", 0.62, "long"],
+	"white_fox": ["res://assets/models/foes/magma_hound/magma_hound.glb", 0.95, "long", 0.0, {"idle": "Idle", "walk": "Walk", "trot": "Walk", "run": "Walk"}, "",
+		{"coat": [Color(0.86, 0.87, 0.9), Color(0.62, 0.64, 0.68), Color(0.98, 0.98, 1.0)]}],
+	"steppe_wolf": ["res://assets/models/foes/magma_hound/magma_hound.glb", 1.55, "long", 0.0, {"idle": "Idle", "walk": "Walk", "trot": "Walk", "run": "Walk"}, "",
+		{"coat": [Color(0.4, 0.38, 0.34), Color(0.18, 0.17, 0.16), Color(0.66, 0.62, 0.55)]}],
+	"rime_lynx": ["res://assets/models/foes/panther/panther.glb", 1.6, "long", 0.0, {}, "",
+		{"coat": [Color(0.74, 0.76, 0.8), Color(0.42, 0.44, 0.48), Color(0.95, 0.96, 0.98)], "cut": true, "steps": true}],
+	"dune_cat": ["res://assets/models/foes/panther/panther.glb", 1.3, "long", 0.0, {}, "",
+		{"coat": [Color(0.74, 0.56, 0.36), Color(0.45, 0.3, 0.18), Color(0.9, 0.78, 0.58)], "cut": true, "steps": true}],
+	"wild_horse": ["res://assets/models/foes/nykur/horse_henry.glb", 1.6, "tall", 0.0,
+		{"idle": "Skeleton|1 Ilde", "walk": "Skeleton|Walk", "trot": "Skeleton|Gallop", "run": "Skeleton|Gallop"}, "",
+		{"hide": ["Object_12", "Object_115"], "horse_coat": ["Horse", Color(0.55, 0.4, 0.26)], "die": "Skeleton|Death"}],
 }
 ## [file, size, measured "long" or "tall", turn to face ahead, clips {idle, walk, trot, run}, a coat made for it]
 static var _bounds := {}
-const BASE := {"hare": 0.45, "goat": 0.9, "kid": 0.9, "tusker": 1.0}   ## the kind's size its body's metres are measured at
+const BASE := {"hare": 0.45, "goat": 0.9, "kid": 0.9, "tusker": 1.0, "musk_goat": 1.0, "red_ibex": 0.95, "saiga": 0.7,
+	"sand_hare": 0.45, "white_fox": 0.5, "steppe_wolf": 0.85, "rime_lynx": 0.85, "dune_cat": 0.7, "wild_horse": 1.0}   ## the kind's size its body's metres are measured at
 ## Where shots land on a real body, measured from its skinned rest pose (tools/probe_beastfit.gd), in metres at
 ## the kind's base size, head ahead (+Z): ["capsule", radius, length, centre] lies along the body;
 ## ["sphere", radius, centre]; ["box", size, centre]. Kept clear of the ground so it doesn't catch on it.
@@ -156,7 +199,7 @@ func _foot() -> void:
 
 ## The kind whose shot-shapes it takes (a kid is a small goat).
 func _hk() -> String:
-	return "goat" if kind == "kid" else kind
+	return "goat" if kind == "kid" else str(spec.get("like", kind))
 
 
 func _fit_hits(k: float) -> void:
@@ -215,7 +258,11 @@ func _build_real() -> bool:
 	var c := b.get_center()
 	m.transform = Transform3D(turn.scaled(Vector3.ONE * k), Vector3(-c.x * k, -b.position.y * k, -c.z * k))
 	_clips = spec_m[4] if spec_m.size() > 4 else {}
+	var opt: Dictionary = spec_m[6] if spec_m.size() > 6 else {}
 	_body.add_child(m)
+	for h in opt.get("hide", []):
+		for hn in m.find_children(str(h), "Node3D", true, false):
+			hn.queue_free()
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		var mm := mi as MeshInstance3D
 		mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -226,18 +273,37 @@ func _build_real() -> bool:
 			if spec_m.size() > 5 and spec_m[5] == "fur":
 				mm.set_surface_override_material(si, _fur_mat())
 				continue
+			if opt.has("coat"):
+				mm.set_surface_override_material(si, _coat_mat(kind, opt.coat))
+				continue
+			if opt.has("horse_coat") and sm is StandardMaterial3D and sm.resource_name == str(opt.horse_coat[0]):
+				# A coat of its own colour in place of the model's markings, keeping the hair's lie
+				var hc := (sm as StandardMaterial3D).duplicate() as StandardMaterial3D
+				hc.albedo_texture = null
+				hc.albedo_color = opt.horse_coat[1]
+				mm.set_surface_override_material(si, hc)
+				continue
 			if sm is StandardMaterial3D:
 				var t := (sm as StandardMaterial3D).duplicate() as StandardMaterial3D
 				t.albedo_color = t.albedo_color * Color(1, 1, 1).lerp(Color(spec.color).lightened(0.35), 0.35)
 				mm.set_surface_override_material(si, t)
 	var aps := m.find_children("*", "AnimationPlayer", true, false)
+	if not aps.is_empty() and opt.get("cut", false):
+		# The panther came with one long take: cut into standing and walking, as the lesser forms cut it
+		var ap0: AnimationPlayer = aps[0]
+		if _pan_lib == null and ap0.has_animation("Animation"):
+			_pan_lib = LesserSpeeb._cut_panther(ap0.get_animation("Animation"), "")
+		if _pan_lib != null:
+			ap0.remove_animation_library("")
+			ap0.add_animation_library("cut", _pan_lib)
+	_die_clip = str(opt.get("die", ""))
 	if not aps.is_empty():
 		_anim = aps[0]
 		var names := _anim.get_animation_list()
 		for cn in _clips.values():
 			if _anim.has_animation(cn):
 				_anim.get_animation(cn).loop_mode = Animation.LOOP_LINEAR
-		var first: String = str(_clips.get("idle", names[0] if not names.is_empty() else ""))
+		var first: String = str(_clips.get("idle", "cut/idle" if _anim.has_animation("cut/idle") else (names[0] if not names.is_empty() else "")))
 		if first != "" and _anim.has_animation(first):
 			_anim.get_animation(first).loop_mode = Animation.LOOP_LINEAR
 			_anim.play(first)
@@ -246,7 +312,7 @@ func _build_real() -> bool:
 	var sks := m.find_children("*", "Skeleton3D", true, false)
 	if not sks.is_empty():
 		_skel = sks[0]
-		if kind in STEPS:
+		if kind in STEPS or str(spec.get("like", "")) in STEPS or opt.get("steps", false):
 			_stepper = Stepper.new()
 			_skel.add_child(_stepper)
 			_stepper.face = self   # it faces +Z, as the beast does (its turn is none)
@@ -257,6 +323,21 @@ func _build_real() -> bool:
 
 
 static var _fur: ShaderMaterial
+static var _coats := {}             ## kind -> its own coat (see _coat_mat)
+static var _pan_lib: AnimationLibrary
+var _die_clip := ""                 ## a body with its own fall (the horse's)
+
+
+## A coat drawn over a body whose own picture is not a beast's (the hound's lava, the panther's black):
+## the boar's coat, in this kind's colours [base, dark, tip].
+static func _coat_mat(k: String, cols: Array) -> ShaderMaterial:
+	if not _coats.has(k):
+		var cm := _fur_mat().duplicate() as ShaderMaterial
+		cm.set_shader_parameter("base", cols[0])
+		cm.set_shader_parameter("dark", cols[1])
+		cm.set_shader_parameter("tip", cols[2])
+		_coats[k] = cm
+	return _coats[k]
 
 
 ## A coat for a body that came without one (see boar_fur.gdshader).
@@ -368,7 +449,7 @@ func die() -> void:
 	var side := 1.0 if randf() < 0.5 else -1.0
 	var own := ""
 	if _anim:
-		for c in (["Arm_Boar|Death_L", "Arm_Boar|Death_R"] if side > 0.0 else ["Arm_Boar|Death_R", "Arm_Boar|Death_L"]):
+		for c in ([_die_clip] if _die_clip != "" else []) + (["Arm_Boar|Death_L", "Arm_Boar|Death_R"] if side > 0.0 else ["Arm_Boar|Death_R", "Arm_Boar|Death_L"]):
 			if _anim.has_animation(c):
 				own = c
 				break
@@ -458,7 +539,7 @@ func _think(delta: float) -> float:
 		var to := p.global_position - global_position
 		to.y = 0
 		var d := to.length()
-		if spec.has("bite") and (_rage > 0.0 or d < 5.0):
+		if spec.has("bite") and (_rage > 0.0 or d < float(spec.get("hunt", 5.0))):
 			# A tusker stands its ground, and runs down what wounds it
 			want = to.normalized() * speed * 1.2
 			if d < 1.6 * spec.size + 0.4 and _bite_cd <= 0.0:

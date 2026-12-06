@@ -68,6 +68,23 @@ Past the sea, the ruins are each land's own. Some are **delves**: a door, a pass
 
 **Delve finds.** Each delve's sealed chest holds one named find of its own, such as a barrow-wife's brooch, the first time it is opened. The journal lists the finds you hold.
 
+**What the far chests hold.** A far land's chests are its own: its stuff (ice iron, sunglass, steppe horn, lens glass or dome steel), rifle rounds, shells and rockets in plenty, salve and bandages, the land's own trinkets (walrus ivory and silver arm-rings on the Frostmark, sun discs and glass beads on the Reach, felt horse charms and gold plaques on the Steppe, clear stones and sleepers' tokens on Quietglass, shelter tags and gunners' cards on the Domes), and now and then a fine or rare fitting.
+
+**Stories that point.** Every far kind of place has eight or more stories, told the first time you come to one. Some point the way: to the nearest place of the land, or to one of its rare places, with the direction.
+
+**Rare places.** Each far land has one or two places like no other, each with its own name, a short scene and a named find. Some are kept by a guard that rises as you come near; the find is in the chest. At the others a small rite opens them; the find is given when it is done. They count toward the land's steps and its whole survey. Every world has them, older ones too: they are laid last, clear of everything that already stood.
+
+| Place | Land | How it opens | Find |
+|---|---|---|---|
+| **The Ice-Bound Longship** | the Frostmark | its crew (draugr and rime bones) rise from the oars | The Helmsman's Sun-Stone |
+| **The Law-Rock** | the Frostmark | lay a Silver Arm-Ring in the hollow on its top | The Law-Speaker's Tally |
+| **The Mirror Tower** | the Sunward Reach | turn the great mirror toward the Hanging Town, by day only | The First Caravan's Mirror |
+| **The Stranded Barge** | the Sunward Reach | the sand round it stands up and sings (Dust Choir, Glass Husks, Canyon Striders) | The Barge-Master's Seal |
+| **The Horse-King's Cairn** | the Pale Steppe | the king's guard climb out (Mound Guards, a Grass Stalker) | The Horse-King's Torc |
+| **The Stone Herd** | the Pale Steppe | tie a rag (1 cloth) on the lead mare's neck | The Herd-Mother's Bell |
+| **The Glass Garden** | Quietglass | fill and light the gardener's lamp (1 lamp oil) | A Glass Rose |
+| **The Command Dome** | the Thousand Domes | the Unlit come up through the floor hatches | The Last Order |
+
 ### The Frostmark
 
 - **Barrow** (delve): a turf mound over a stone passage. The dead rise in the passage and the burial room.
@@ -104,3 +121,4 @@ Past the sea, the ruins are each land's own. Some are **delves**: a door, a pass
 - **Bunker** (delve): a steel door in a dune and a concrete passage down. Tunnel Unlit sleep in it by day.
 - **Open dome**: a concrete dome cracked open, sandbags at its door.
 - **Battery trench**: rusted guns behind sandbags, still pointed out to sea.
+- **Pillbox**: a low grey dome with a gun slit to the sea, sandbags at its door.

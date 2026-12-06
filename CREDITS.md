@@ -74,7 +74,7 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["monster spider"](https://skfb.ly/oZSFq) | aziz | The Harrow |
 | ["Sphynx Cat – Rigged & Animated (10 Anims)"](https://skfb.ly/pOMpF) | [Animal Animator](https://animalanimator.com) ([the sphynx cat reference](https://animalanimator.com/the-ultimate-sphinx-cat-reference-for-animal-animators/)) | The riding cat (`assets/models/mounts`), made big enough to ride, with a Speeb's head |
 | ["Saddle"](https://skfb.ly/oR6Az) | YaredGmGm | The riding cat's saddle (`assets/models/mounts`) |
-| ["black panther"](https://skfb.ly/oREyv) | kenchoo | The lesser forms' bodies (`assets/models/foes/panther`), tinted to each form, with its head |
+| ["black panther"](https://skfb.ly/oREyv) | kenchoo | The lesser forms' bodies (`assets/models/foes/panther`), tinted to each form, with its head; the Rime Lynx and the Dune Cat, in coats drawn in the game |
 | ["Low Poly Apache Gunship"](https://skfb.ly/6uKJq) | Duane's Mind | The Gunship (`assets/models/air`) |
 | ["Low poly A-10 Warthog"](https://skfb.ly/oWQFH) | SIpriv | The Gun Run (`assets/models/air`) |
 | ["Lowpoly F16 Block 70"](https://skfb.ly/pwopy) | SIpriv | The Airstrike (`assets/models/air`) |
@@ -82,7 +82,7 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["Conifer (medium-Poly)"](https://skfb.ly/oTUSZ) | Sereib | Living trees |
 | ["Scots Pine Trees Set"](https://skfb.ly/6sApt) | Maksim Batyrev | Living trees |
 | ["Coniferous Forest Assets Pack"](https://skfb.ly/pBtIF) | Dari | Living and dead trees |
-| ["Infernal Magma Hound - Free Lava Creature Asset"](https://skfb.ly/pHqyD) | Yury Misiyuk | The Cinder Matron (`assets/models/foes/magma_hound`) |
+| ["Infernal Magma Hound - Free Lava Creature Asset"](https://skfb.ly/pHqyD) | Yury Misiyuk | The Cinder Matron (`assets/models/foes/magma_hound`); the White Fox and the Steppe Wolf, in coats drawn in the game |
 | ["Dune Sandworm RIGGED + ANIMATED"](https://skfb.ly/oSS7t) | sixonetwo | The Sand Choir (`assets/models/foes/sandworm`) |
 | ["Drugdör The Golem Animated"](https://skfb.ly/6RvzE) | Phons | The Basalt Idol (`assets/models/foes/golem`) |
 | ["Criatura"](https://skfb.ly/6XvPB) | Mardukblake | The Long Watcher (`assets/models/foes/criatura`) |
@@ -93,13 +93,13 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["Cloth Ghost"](https://skfb.ly/oqHPz) | ANDRE | The Lost Vigil and the Ember Wisp |
 | ["Skelet_warrior"](https://skfb.ly/oxZI6) | EvgeshQa | The Salt-Bones |
 | ["Low Poly Soldier -Free"](https://skfb.ly/6ZKu7) | manoeldarochadeoliveira | The Unlit |
-| ["Rabbit Rigged"](https://skfb.ly/6V6FS) | FourthGreen | The Ash Hare (`assets/models/beasts`) |
-| ["Goat"](https://sketchfab.com/3d-models/goat-5d7431517b634f4e9e8c0f3729cd9c59) | GerardoA400 | The Dune Goat |
+| ["Rabbit Rigged"](https://skfb.ly/6V6FS) | FourthGreen | The Ash Hare and the Sand Hare (`assets/models/beasts`) |
+| ["Goat"](https://sketchfab.com/3d-models/goat-5d7431517b634f4e9e8c0f3729cd9c59) | GerardoA400 | The Dune Goat, the Musk Goat, the Red Ibex and the Saiga |
 | ["Wild Boar - Male"](https://skfb.ly/p9UvE) | Dakta.Grower.Nzl | The Ash Tusker (its coat is drawn in the game) |
 | ["Wooden Raft - Low Poly"](https://skfb.ly/oE6YK) | Le Moustick | The raft (`assets/models/boats`) |
 | ["Bat animated character"](https://skfb.ly/6WS9E) | GoldGryphon | The wings of the drifting lesser forms (`assets/models/foes/bat`) |
 | ["European Dragon"](https://sketchfab.com/3d-models/european-dragon-82f393a2e6c048ad80c171ce3b3a7b87) | Nonexistent 101 | Kulshedra, the she-dragon (`assets/models/foes/kulshedra`) |
-| ["Horse"](https://sketchfab.com/3d-models/horse-a6f860e43e364619bccb174a1ac7d0c9) | henrysteve973 | The Nykur, unsaddled and grey (`assets/models/foes/nykur`) |
+| ["Horse"](https://sketchfab.com/3d-models/horse-a6f860e43e364619bccb174a1ac7d0c9) | henrysteve973 | The Nykur, unsaddled and grey (`assets/models/foes/nykur`); the Wild Horse of the Pale Steppe, unsaddled and dun |
 | ["Emerald Leviathan - Stylized Animated Model"](https://sketchfab.com/3d-models/emerald-leviathan-stylized-animated-model-1edc6281744846eca9924ce3dd2d19b5) | Meleagors | The Grey Wyrm, Weed Eel, Lamp-Eater and Bell-Wound, coloured to each (`assets/models/foes/leviathan`) |
 | ["The Human Deer"](https://sketchfab.com/3d-models/the-human-deer-7644694337404bb18eb68e6b637740a1) | ceeleste | The Unseen (`assets/models/foes/unseen`) |
 | ["Living Flesh Blob - Free Organic Horror Asset"](https://sketchfab.com/3d-models/living-flesh-blob-free-organic-horror-asset-6357bbc094d54cf5ba150ef2951b3750) | Yury Misiyuk | The Ember Sack (`assets/models/foes/sack`) |

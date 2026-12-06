@@ -318,9 +318,11 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 		_batch_since(one)   # each on its own, so each fades on its own
 	for i in range(w0, get_child_count()):
 		_fade_far(get_child(i), 450.0)
+	# The far lands' rare places: later still, by their own dice and ids, clear of all that stands (see WRares)
+	WRares.plan(self)
 	var k0 := get_child_count()
 	for r in ruins:
-		if r.kind == "keep":
+		if r.kind == "keep" or r.has("rare"):
 			var one := get_child_count()
 			_build_ruin(r)
 			_batch_since(one)
@@ -901,10 +903,13 @@ func in_hot_spring(p: Vector3) -> bool:
 const FAR_KINDS := {
 	"frost": ["hotspring", "longhouse", "raventree", "vent", "longhouse", "vent", "raventree"],
 	"quiet": ["sign", "lenswork", "sleepers", "sign", "lenswork", "sign", "sleepers"],
-	"domes": ["opendome", "trench", "opendome", "trench", "opendome", "trench", "opendome"],
+	"domes": ["opendome", "trench", "pillbox", "trench", "opendome", "pillbox", "opendome"],
 	"steppe": ["singring", "lonetree", "ford", "bellpost", "ford", "singring", "lonetree"],
 	"sun": ["bonearch", "sundial", "lookout", "drywell", "sundial", "bonearch", "lookout"],
 }
+## A small land with few places takes its kinds in turn, so each is met (the Domes have but seven besides their
+## delves; from 0.35, with pillboxes among them). Only what they are changes: they stand where they stood.
+const FAR_CYCLE := {"domes": ["opendome", "trench", "pillbox"]}
 const FAR_DELVES := {"frost": ["barrow", 3], "quiet": ["archive", 2], "domes": ["bunker", 2], "steppe": ["kurgan", 3], "sun": ["cistern", 3]}
 const BARROW_DEAD := ["draugr", "rime_bones", "draugr"]   ## who keeps a barrow
 ## A delve's keepers: they rise inside it, in the passage and the room at its end, not about its door.
@@ -1000,6 +1005,8 @@ func _plan_far_ruins() -> void:
 			var kind: String = kinds[ki]
 			if FAR_KINDS.has(il.key):
 				kind = FAR_KINDS[il.key][ki]
+				if FAR_CYCLE.has(il.key):
+					kind = FAR_CYCLE[il.key][(made - delves) % FAR_CYCLE[il.key].size()]
 				# The first few are its delves, unless a later place's clearing will take that spot
 				if FAR_DELVES.has(il.key) and delves < int(FAR_DELVES[il.key][1]) and not _in_late_clearing(q):
 					kind = FAR_DELVES[il.key][0]
@@ -4493,7 +4500,7 @@ const SURVEY_PLURAL := {"barrow": "barrows", "hotspring": "hot springs", "longho
 	"vent": "steam vents", "archive": "sunk archives", "sign": "lit signs", "lenswork": "lens works", "sleepers": "sleepers' towers",
 	"bunker": "bunkers", "opendome": "open domes", "trench": "battery trenches", "cistern": "dry cisterns", "lookout": "lookout rocks",
 	"sundial": "sun-dial stones", "bonearch": "bone arches", "drywell": "dry wells", "kurgan": "kurgans", "singring": "singing stones",
-	"lonetree": "lone trees", "ford": "fords", "bellpost": "bell posts"}
+	"lonetree": "lone trees", "ford": "fords", "bellpost": "bell posts", "pillbox": "pillboxes"}
 const SURVEY_COIN := 4      ## coin for each place of the kind, when a kind is surveyed
 const SURVEY_LAND_COIN := 60
 var surveys := {}           ## "land:kind" (and "land", for the whole land) -> the day it was surveyed
@@ -4578,7 +4585,9 @@ func _survey_check(r: Dictionary) -> void:
 		_land_step_check(land)
 	elif not r.has("isle"):
 		_home_step_check(land_at(r.pos))
-	if not FAR_KINDS.has(land) or surveys.has("%s:%s" % [land, r.kind]):
+	if not FAR_KINDS.has(land) or surveys.has("%s:%s" % [land, r.kind]) or r.has("rare"):
+		if r.has("rare"):
+			_survey_land_check(land)
 		return
 	var same: Array = ruins.filter(func(x): return str(x.get("far", "")) == land and x.kind == r.kind)
 	if not same.all(func(x): return known_ruins.has(x.id)):
@@ -4589,6 +4598,12 @@ func _survey_check(r: Dictionary) -> void:
 	give([["coin", SURVEY_COIN * same.size()]])
 	hud.title_card("Surveyed", "Every %s of %s (%d)" % [SURVEY_PLURAL.get(r.kind, r.kind), lname.replace("The ", "the "), same.size()])
 	sfx("jingle_find", -6)
+	_survey_land_check(land)
+
+
+## A whole far land found: every place of it, its rare places too.
+func _survey_land_check(land: String) -> void:
+	var lname: String = WIsles.THEMES[land].name
 	var mine: Array = ruins.filter(func(x): return str(x.get("far", "")) == land)
 	if not surveys.has(land) and mine.all(func(x): return known_ruins.has(x.id)):
 		surveys[land] = day
@@ -4608,7 +4623,8 @@ func survey_journal() -> String:
 			continue
 		var kinds := {}
 		for x in mine:
-			kinds[x.kind] = true
+			if not x.has("rare"):
+				kinds[x.kind] = true
 		var done: int = kinds.keys().filter(func(k): return surveys.has("%s:%s" % [land, k])).size()
 		var found: int = mine.filter(func(x): return known_ruins.has(x.id)).size()
 		bits.append("%s %d/%d places, %d/%d kinds%s" % [WIsles.THEMES[land].name.replace("The ", ""), found, mine.size(), done, kinds.size(), " (surveyed)" if surveys.has(land) else ""])
@@ -4777,6 +4793,129 @@ func _w_delve_find(item: String) -> void:
 	hud.title_card("A delve's find", Items.iname(item))
 	sfx("jingle_find", -6)
 	award("ruin", 2.0)
+
+
+## A ruin's story as it is told when first come to: a far place's pointers filled in (see WPlaces.RUIN_STORIES):
+## <near> the nearest other place of its land, <rare> its land's nearest rare place (or <near> where none stands).
+func ruin_tale(r: Dictionary) -> String:
+	var tale := WPlaces.ruin_story(str(r.id), str(r.kind))
+	if not "<" in tale:
+		return tale
+	var land := str(r.get("far", ""))
+	var here := Vector2(r.pos.x, r.pos.z)
+	var near = null
+	var rare = null
+	for o in ruins:
+		if o.id == r.id or str(o.get("far", "")) != land or land == "":
+			continue
+		var d := here.distance_to(Vector2(o.pos.x, o.pos.z))
+		if not o.has("rare") and (near == null or d < here.distance_to(Vector2(near.pos.x, near.pos.z))):
+			near = o
+		if o.has("rare") and (rare == null or d < here.distance_to(Vector2(rare.pos.x, rare.pos.z))):
+			rare = o
+	if rare == null:
+		rare = near
+	for pair in [["<near>", near], ["<rare>", rare]]:
+		var o = pair[1]
+		var words := "the next place along"
+		if o != null:
+			words = "%s, to the %s" % [o.name, WPlaces.dir_word(here, Vector2(o.pos.x, o.pos.z))]
+		tale = tale.replace(str(pair[0]), words)
+	return tale
+
+
+## A rare place's rite (see WRares): what is to be laid down, at the spot it is done. Done once for the world;
+## done, it shows on every machine.
+func _rare_rite(r: Dictionary) -> void:
+	var rd := WRares.of(str(r.id))
+	if not rd.has("rite"):
+		return
+	var at := WRares.rite_pos(r)
+	at.y = maxf(at.y, terrain.height_at(at.x, at.z))
+	var body := StaticBody3D.new()
+	body.collision_layer = 16
+	var cs := CollisionShape3D.new()
+	var sp := SphereShape3D.new()
+	sp.radius = 1.4
+	cs.shape = sp
+	cs.position.y = 0.9
+	body.add_child(cs)
+	add_child(body)
+	body.global_position = at
+	personal_interactable(body, str(rd.rite.prompt), func(): rare_rite(str(r.id)), 0.6)
+	_rare_done_show(r)
+
+
+var _rite_shown := {}   ## the rare places whose rite is shown done here
+
+## A rare place whose rite was done (in this world, by anyone) shows it, once.
+func _rare_done_show(r: Dictionary) -> void:
+	if flags.has("rite_" + str(r.id)) and not _rite_shown.has(r.id):
+		_rite_shown[r.id] = true
+		WRares.show_done(self, r)
+
+
+func _rares_show() -> void:
+	for r in ruins:
+		if r.has("rare"):
+			_rare_done_show(r)
+
+
+func rare_rite(id: String) -> void:
+	var rd := WRares.of(id)
+	if rd.is_empty() or not rd.has("rite"):
+		return
+	var rt: Dictionary = rd.rite
+	if flags.has("rite_" + id):
+		hud.notify("That was done here already.")
+		return
+	if rt.get("day", false) and (clock < 7.0 or clock > 18.0):
+		hud.notify(str(rt.night))
+		return
+	if rt.has("item"):
+		if inv.count(str(rt.item)) < int(rt.n):
+			hud.notify("%s\nIt wants %d %s." % [str(rt.want), int(rt.n), Items.iname(str(rt.item))])
+			return
+		inv.take(str(rt.item), int(rt.n))
+	shared("_rq_rite", [Net.me(), id])
+
+
+## Host: a rite is done, once for the world. Whoever did it is given the place's find.
+func _rq_rite(by: int, id: String) -> void:
+	if not Net.authority() or flags.has("rite_" + id) or not WRares.RARES.has(id):
+		return
+	shared("_w_flag", ["rite_" + id])
+	shared("_w_flag", ["rarefind_" + id])
+	shared("_w_rite", [id, by])
+	Net.call_peer(by, "_w_give", [[[str(WRares.RARES[id].find), 1]]])
+	Net.call_peer(by, "_w_rare_find", [str(WRares.RARES[id].find)])
+
+
+func _w_rite(id: String, by: int) -> void:
+	flags["rite_" + id] = true
+	for r in ruins:
+		if r.id == id:
+			_rare_done_show(r)
+			if player and player.global_position.distance_to(r.pos) < 80.0 and not Net.dedicated:
+				hud.notify(str(WRares.RARES[id].rite.done))
+
+
+## Everyone near hears a rare place's guard wake.
+func _w_rare_wake(id: String) -> void:
+	if Net.dedicated or player == null or not WRares.RARES.has(id):
+		return
+	for r in ruins:
+		if r.id == id and player.global_position.distance_to(r.pos) < 90.0:
+			hud.notify(str(WRares.RARES[id].wake))
+
+
+## Told to the one who found a rare place's find.
+func _w_rare_find(item: String) -> void:
+	if not Items.DB.has(item):
+		return
+	hud.title_card("A rare find", Items.iname(item))
+	sfx("jingle_find", -6)
+	award("ruin", 3.0)
 
 
 ## Told to the one who opened a grey ship's hold: the ship's keepsake, and the whole fleet once all are found.
@@ -5185,18 +5324,20 @@ func _beast_tick(delta: float) -> void:
 			continue   # not in the sea; the isles have their own herds
 		if safe_at(at) or settlement_at(at, 60.0) != "" or terrain.normal_at(at.x, at.z).y < 0.8:
 			continue
-		var land := terrain.biome_name(at.x, at.z)
+		var land := beast_land(at)
 		var kinds: Array = WBeast.KINDS.keys().filter(func(k): return land in WBeast.KINDS[k].lands)
 		if kinds.is_empty():
 			continue
 		var k: String = kinds[randi() % kinds.size()]
-		if k == "tusker" and randf() < 0.5:
-			k = kinds[randi() % kinds.size()]
+		if WBeast.KINDS[k].has("bite") and randf() < 0.5:
+			k = kinds[randi() % kinds.size()]   # the hunters are met less often than what they hunt
 		if WBeast.KINDS[k].has("rare") and randf() > float(WBeast.KINDS[k].rare):
 			k = kinds[randi() % kinds.size()]
 			if WBeast.KINDS[k].has("rare"):
 				continue
 		var herd := 1 if k == "tusker" else (randi_range(1, 2) if k == "fowl" else randi_range(1, 3))
+		if WBeast.KINDS[k].has("herd"):
+			herd = randi_range(int(WBeast.KINDS[k].herd[0]), int(WBeast.KINDS[k].herd[1]))
 		var dam: WBeast = null
 		for i in herd + (1 if k == "goat" and goat_kid_due() else 0):
 			var kk := k if i < herd else "kid"   # a goat herd may have a kid at its mother's side
@@ -5209,6 +5350,12 @@ func _beast_tick(delta: float) -> void:
 			if Net.online:
 				shared("_w_beasts", [[[_beast_next, kk, q, 0.0]]])
 			_beast_next += 1
+
+
+## Which land's beasts graze at a spot: a Far Shore's own on its shore, the waste's land elsewhere.
+func beast_land(at: Vector3) -> String:
+	var la := land_at(at)
+	return la if la in FAR_SHORE_LANDS else terrain.biome_name(at.x, at.z)
 
 
 ## Whether a goat herd met now has a kid with it: often in the Thaw, when the herds give birth; now and then after.
@@ -6324,8 +6471,13 @@ func _build_ruin(r: Dictionary) -> void:
 		sing_rings.append([c, hum, gl])
 	elif r.kind == "bellpost":
 		bell_posts.append([c + Vector3(0, 4.0, 0), 0.0])
-	# What may be searched
+	# What may be searched: the far lands' chests roll their own land's table
 	var kind: Dictionary = WPlaces.RUIN_KINDS[r.kind]
+	var table: String = kind.loot
+	if r.has("far") and Items.LOOT.has("far_" + str(r.far)):
+		table = "far_" + str(r.far)
+	if r.has("rare"):
+		_rare_rite(r)
 	for k in int(kind.crates):
 		var ca := rr.randf() * TAU
 		var off := Vector3(cos(ca), 0, sin(ca)) * rr.randf_range(4.2, 5.8)
@@ -6347,6 +6499,8 @@ func _build_ruin(r: Dictionary) -> void:
 			off = Vector3(1.2, 0, -1.4)   # up top, under the shade
 		elif r.kind == "keep":
 			off = Vector3(1.4, 0, -2.2)   # in the yard, by the keepers' bench
+		elif WRares.CHEST.has(r.kind):
+			off = WRares.CHEST[r.kind]
 		var p := n.to_global(off)
 		p.y = terrain.height_at(p.x, p.z)
 		if r.kind == "cistern":
@@ -6354,7 +6508,7 @@ func _build_ruin(r: Dictionary) -> void:
 			r["top_y"] = float(n.get_meta("top_y", p.y + 4.0))   # the store's roof: the chest is always under it
 		elif r.kind == "lookout":
 			p.y = float(n.get_meta("top_y", p.y))
-		_crate("%s_%d" % [r.id, k], p, kind.loot, rr.randf() * TAU, r.kind == "vault" and k == 1)
+		_crate("%s_%d" % [r.id, k], p, table, rr.randf() * TAU, r.kind == "vault" and k == 1)
 
 
 ## The scanned shapes of the land (CC0, Poly Haven), under assets/models/nature/<name>/.
@@ -6528,6 +6682,15 @@ func _rq_open(by: int, id: String) -> void:
 			containers[id] = fb.to_data()
 			shared("_w_flag", ["delvefind_" + id])
 			Net.call_peer(by, "_w_delve_find", [dfind])
+		# A rare place kept by a guard keeps its named find in its chest, the first time it is opened
+		var rfind := WRares.chest_find(id)
+		if rfind != "" and containers.has(id) and not flags.has("rarefind_" + id.trim_suffix("_0")):
+			var rb := Inventory.new(14)
+			rb.from_data(containers[id])
+			rb.add(rfind, 1)
+			containers[id] = rb.to_data()
+			shared("_w_flag", ["rarefind_" + id.trim_suffix("_0")])
+			Net.call_peer(by, "_w_rare_find", [rfind])
 		# A grey ship of the Drowned Fleet keeps its own keepsake, the first time its hold is opened
 		var sfind: String = deep.ship_find(id) if deep else ""
 		if sfind != "" and containers.has(id):
@@ -8835,6 +8998,16 @@ func _day_watch() -> void:
 						var local: Vector3 = CISTERN_RISE[k % 2] + Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5))
 						_spawn_near(CISTERN_FOES[randi() % CISTERN_FOES.size()], r.pos + local.rotated(Vector3.UP, float(r.get("yaw", 0.0))), 0.1, 0.6, true)
 					continue
+				if r.has("rare") and WRares.of(str(r.id)).has("guard"):
+					# A rare place's own guard: its keepers rise about it, and everyone near hears it
+					var gd: Array = WRares.of(str(r.id)).guard
+					var woke := 0
+					for k in n + 2:
+						if _spawn_near(gd[k % gd.size()], r.pos, 3.0, 9.0, true):
+							woke += 1
+					if woke > 0:
+						shared("_w_rare_wake", [str(r.id)])
+					continue
 				if r.kind == "keep":
 					# An Order keep is held by the land's own forms, as many as its danger brings, and one more
 					var kr: Array = forms_at(r.pos)
@@ -10013,7 +10186,10 @@ func _visit_check() -> void:
 		if not known_ruins.has(r.id) and player.global_position.distance_to(r.pos) < 40.0:
 			known_ruins[r.id] = true
 			smokeways.on_found(str(r.name))
-			var tale := WPlaces.ruin_story(str(r.id), str(r.kind))
+			var tale := ruin_tale(r)
+			if r.has("rare"):
+				hud.title_card("A rare place", str(r.name))
+				sfx("jingle_find", -8)
 			if tale == "":
 				hud.notify(r.name)
 			elif str(r.id).begins_with("isle_"):
@@ -11286,6 +11462,7 @@ func _world_ready() -> void:
 		lights.refresh()
 	for sb in shrine_bowls:
 		_shrine_bowl_show(sb)
+	_rares_show()
 	if not Net.dedicated:
 		WPlaylog.begin("world %s, %d in company, day %d" % [slot, maxi(1, avatars.size() + 1), day])
 	if ui:
@@ -19310,6 +19487,238 @@ func debug_fartales() -> void:
 	get_tree().quit()
 
 
+## Testing aid: the far lands' variety (0.35). Every far kind of place has eight lines or more, and its pointers fill
+## in; the far ruins' chests roll their land's own table; each far land has its rare places, each with its find (a
+## rite gives its find once, a guard rises and its chest keeps the find once); the Far Shores' beasts graze there and
+## drop what they should; far errands ask for the land's goods and pay more than the waste's; events pay by danger.
+func debug_farvar() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var bits: Array = []
+	# Lines: eight or more for every far kind, and every pointer filled in where it is told
+	var short: Array = []
+	var far_kinds := {}
+	for land in FAR_KINDS:
+		for k in FAR_KINDS[land]:
+			far_kinds[k] = true
+		far_kinds[FAR_DELVES[land][0]] = true
+	for k in far_kinds:
+		if (WPlaces.RUIN_STORIES.get(k, []) as Array).size() < 8:
+			short.append(k)
+	var unfilled := 0
+	var pointers := 0
+	for r in ruins:
+		if r.has("far"):
+			var raw := WPlaces.ruin_story(str(r.id), str(r.kind))
+			var told := ruin_tale(r)
+			if "<" in raw:
+				pointers += 1
+			if "<" in told:
+				unfilled += 1
+	var lines_ok: bool = short.is_empty() and unfilled == 0 and pointers > 0
+	bits.append("lines=%s short=%s pointers=%d unfilled=%d" % [lines_ok, short, pointers, unfilled])
+	# Far crates: every far chest rolls its land's table, and what it rolls is that land's
+	var wrong_table := 0
+	var far_crates := 0
+	for r in ruins:
+		if not r.has("far"):
+			continue
+		for cid in crates:
+			if str(cid).begins_with(str(r.id) + "_"):
+				far_crates += 1
+				if str(crates[cid].table) != "far_" + str(r.far):
+					wrong_table += 1
+	var rolled_ok := true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for land in FAR_KINDS:
+		var t: Array = Items.LOOT["far_" + land].map(func(x): return x[0])
+		for it in Items.roll("far_" + land, 60, rng):
+			rolled_ok = rolled_ok and it[0] in t and Items.DB.has(it[0])
+		rolled_ok = rolled_ok and FAR_FINDS[land] in t
+	var some_far: Array = ruins.filter(func(x): return str(x.get("far", "")) == "frost" and not x.has("rare") and not DELVE_KEEPERS.has(x.kind))
+	var opened_ok := false
+	if not some_far.is_empty():
+		var cid: String = str(some_far[0].id) + "_0"
+		containers.erase(cid)
+		_rq_open(Net.me(), cid)
+		var bag := Inventory.new(14)
+		bag.from_data(containers.get(cid, []))
+		var t2: Array = Items.LOOT.far_frost.map(func(x): return x[0])
+		opened_ok = bag.count("ice_iron") > 0 and bag.slots.any(func(sl): return sl != null and str(sl.id) in t2 and str(sl.id) != "ice_iron")
+	var crates_ok: bool = wrong_table == 0 and far_crates > 100 and rolled_ok and opened_ok
+	bits.append("crates=%s far_crates=%d wrong=%d rolled=%s opened=%s" % [crates_ok, far_crates, wrong_table, rolled_ok, opened_ok])
+	# Rare places: in every far land, apart from all else, each with its find
+	var rare_ok := true
+	var per := {}
+	for land in FAR_KINDS:
+		var mine: Array = ruins.filter(func(x): return x.has("rare") and str(x.far) == land)
+		per[land] = mine.map(func(x): return str(x.name))
+		rare_ok = rare_ok and mine.size() >= 1 and mine.size() == WRares.in_land(land).size()
+		for x in mine:
+			var gap := INF
+			for o in ruins:
+				if o.id != x.id:
+					gap = minf(gap, Vector2(o.pos.x, o.pos.z).distance_to(Vector2(x.pos.x, x.pos.z)))
+			var rd := WRares.of(str(x.id))
+			var good: bool = gap >= 90.0 and Items.DB.has(str(rd.find)) and Items.DB[rd.find].kind == "trinket" and crates.has(str(x.id) + "_0") \
+				and land_at(x.pos) == str(WIsles.THEMES[land].get("land", land_at(x.pos))) and ruin_tale(x) != ""
+			if not good:
+				print("FARVAR rare bad %s gap=%d" % [x.id, int(gap)])
+			rare_ok = rare_ok and good
+	# The Domes have three kinds of place, not two
+	var dome_kinds := {}
+	for r in ruins:
+		if str(r.get("far", "")) == "domes" and not r.has("rare") and r.kind != "bunker":
+			dome_kinds[r.kind] = true
+	rare_ok = rare_ok and dome_kinds.size() >= 3
+	bits.append("rares=%s per=%s dome_kinds=%s" % [rare_ok, per, dome_kinds.keys()])
+	# A rite: the gardener's lamp, lit with oil, gives the glass rose once
+	var rite_ok := false
+	var gard: Array = ruins.filter(func(x): return x.id == "rare_garden")
+	if not gard.is_empty():
+		flags.erase("rite_rare_garden")
+		inv.add("oil", 2)
+		var oil0 := inv.count("oil")
+		rare_rite("rare_garden")
+		await get_tree().create_timer(0.3).timeout
+		var got := inv.count("rare_glass_rose")
+		rare_rite("rare_garden")
+		await get_tree().create_timer(0.3).timeout
+		rite_ok = flags.has("rite_rare_garden") and got == 1 and inv.count("rare_glass_rose") == 1 and inv.count("oil") == oil0 - 1
+	# The day rite will not go by night
+	var night_ok := false
+	if ruins.any(func(x): return x.id == "rare_mirror"):
+		flags.erase("rite_rare_mirror")
+		clock = 23.0
+		rare_rite("rare_mirror")
+		await get_tree().create_timer(0.2).timeout
+		var by_night := flags.has("rite_rare_mirror")
+		clock = 12.0
+		rare_rite("rare_mirror")
+		await get_tree().create_timer(0.2).timeout
+		night_ok = not by_night and flags.has("rite_rare_mirror") and inv.count("rare_mirror") == 1
+	# A guard: the longship's crew rise as you come, and its chest keeps the sun-stone, once
+	var guard_ok := false
+	var ship: Array = ruins.filter(func(x): return x.has("rare") and WRares.of(str(x.id)).has("guard"))
+	if not ship.is_empty():
+		var g: Dictionary = ship[0]
+		for e in enemies:
+			if is_instance_valid(e):
+				e.queue_free()
+		await get_tree().process_frame
+		g.guard_day = -1
+		player.place(g.pos + Vector3(0, 1.0, 20.0), 0.0)
+		dev.god = true
+		var risen := 0
+		for t in 30:
+			_day_t = 0.0
+			await get_tree().create_timer(0.5).timeout
+			risen = enemies.filter(func(e): return is_instance_valid(e) and e.is_alive() and e.global_position.distance_to(g.pos) < 30.0).size()
+			if risen > 0:
+				break
+		var cid: String = str(g.id) + "_0"
+		flags.erase("rarefind_" + str(g.id))
+		containers.erase(cid)
+		_rq_open(Net.me(), cid)
+		var bag := Inventory.new(14)
+		bag.from_data(containers.get(cid, []))
+		var found := bag.count(str(WRares.of(str(g.id)).find)) == 1
+		crates[cid].day = day - 10
+		_rq_open(Net.me(), cid)
+		bag.from_data(containers.get(cid, []))
+		guard_ok = risen > 0 and found and bag.count(str(WRares.of(str(g.id)).find)) == 1
+		print("FARVAR guard %s risen=%d found=%s" % [g.id, risen, found])
+		for e in enemies:
+			if is_instance_valid(e):
+				e.queue_free()
+	bits.append("rite=%s night=%s guard=%s" % [rite_ok, night_ok, guard_ok])
+	# Fauna: on each Far Shore the beasts that graze are its own, and they drop what they should
+	var fauna_ok := true
+	var seen := {}
+	for land in WBeast.FAR_FAUNA:
+		var spots: Array = ruins.filter(func(x): return str(x.get("far", "")) == land and not x.has("rare"))
+		var got := {}
+		for sp in spots.slice(0, 8):
+			for id in beasts.keys():
+				_w_beast_gone(id)
+			player.place(sp.pos + Vector3(0, 1.0, 0), 0.0)
+			await get_tree().process_frame
+			for t in 12:
+				_beast_t = 0.0
+				_beast_tick(0.1)
+			for id in beasts:
+				if is_instance_valid(beasts[id]):
+					got[beasts[id].kind] = true
+			if got.size() >= 2:
+				break
+		seen[land] = got.keys()
+		fauna_ok = fauna_ok and not got.is_empty() and got.keys().all(func(k): return k in WBeast.FAR_FAUNA[land] or k == "fowl")
+	# Each far kind is made, with its body, and its drops are things there are
+	var built := 0
+	for land in WBeast.FAR_FAUNA:
+		for k in WBeast.FAR_FAUNA[land]:
+			var b := _w_beast(900000 + built, k, player.global_position + Vector3(4.0 + built, 0.5, 0))
+			await get_tree().process_frame
+			if is_instance_valid(b) and b._body != null and b._body.get_child_count() > 0 and (b.spec.drops as Array).all(func(dd): return Items.DB.has(dd[0])):
+				built += 1
+			_w_beast_gone(b.id)
+	fauna_ok = fauna_ok and built == 9
+	bits.append("fauna=%s seen=%s built=%d" % [fauna_ok, seen, built])
+	# Far errands: ask for the land's goods, pay more than the waste's
+	var asks_ok := true
+	var far_salt := 0.0
+	var far_n := 0
+	var home_salt := 0.0
+	var home_n := 0
+	var fitted := 0
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = 4242
+	for k in WPlaces.SETTLEMENTS:
+		for t in 30:
+			var o: Dictionary = quests._make_offer(k, r2)
+			var land := str(WPlaces.SETTLEMENTS[k].get("shore", ""))
+			if land != "":
+				far_salt += float(o.reward.salt)
+				far_n += 1
+				if o.kind == "gather":
+					asks_ok = asks_ok and (WQuests.FAR_GOODS[land] as Array).any(func(g): return g[0] == o.steps[0].item)
+				if o.kind == "deliver":
+					asks_ok = asks_ok and WPlaces.on_shore(str(WPlaces.PEOPLE[o.steps[0].who].at))
+				if (o.reward.items as Array).any(func(it): return str(it[0]).begins_with("fittings_") or it[0] == FAR_FINDS.get(land, "")):
+					fitted += 1
+			else:
+				home_salt += float(o.reward.salt)
+				home_n += 1
+	var pay_far := far_salt / maxf(1.0, far_n)
+	var pay_home := home_salt / maxf(1.0, home_n)
+	var errands_ok: bool = asks_ok and pay_far > pay_home * 2.0 and fitted > far_n / 4
+	bits.append("errands=%s asks=%s far_pay=%d home_pay=%d far_goods=%d/%d" % [errands_ok, asks_ok, int(pay_far), int(pay_home), fitted, far_n])
+	# Events: pay by danger
+	var r3 := RandomNumberGenerator.new()
+	r3.seed = 9
+	var low := WEvents.gives_for("caravan", 1, "", r3)
+	r3.seed = 9
+	var high := WEvents.gives_for("caravan", 5, "ice_iron", r3)
+	var salt_of := func(a: Array) -> int:
+		var n := 0
+		for it in a:
+			if it[0] == "salt":
+				n += int(it[1])
+		return n
+	var events_ok: bool = int(salt_of.call(high)) >= int(salt_of.call(low)) * 2 and high.any(func(it): return it[0] == "ice_iron") \
+		and not low.any(func(it): return it[0] == "ice_iron")
+	bits.append("events=%s low=%s high=%s" % [events_ok, low, high])
+	for b in bits:
+		print("FARVAR ", b)
+	var all_ok: bool = lines_ok and crates_ok and rare_ok and rite_ok and night_ok and guard_ok and fauna_ok and errands_ok and events_ok
+	print("FARVAR all=%s" % all_ok)
+	get_tree().quit()
+
+
 ## Testing aid: the Order's keeps and Ione's day-books. Each hard land has its keep, at danger 3 or more, clear of
 ## every other ruin; Ione sends for the books (and marks the keeps), each keep's chest keeps its book once, they
 ## are handed in one by one, and her reveal follows, then Corvin. An older save past the books keeps its place,
@@ -23374,8 +23783,20 @@ func debug_worlddump() -> void:
 	var delve_kinds: Array = FAR_DELVES.values().map(func(x): return x[0])
 	d.ruins = []
 	for r in ruins:
-		d.ruins.append({"id": r.id, "kind": r.kind, "pos": v2.call(r.pos), "land": land_at(r.pos), "far": str(r.get("far", "")),
-			"delve": r.kind in delve_kinds or DELVE_KEEPERS.has(r.kind), "story": WPlaces.ruin_story(r.id, r.kind) != ""})
+		var rd := {"id": r.id, "kind": r.kind, "pos": v2.call(r.pos), "land": land_at(r.pos), "far": str(r.get("far", "")),
+			"delve": r.kind in delve_kinds or DELVE_KEEPERS.has(r.kind), "story": WPlaces.ruin_story(r.id, r.kind) != ""}
+		if r.has("rare"):
+			# A far land's rare place (WRares): its name, and what it asks or who keeps it
+			var rr0 := WRares.of(str(r.id))
+			rd.rare = true
+			rd.name = str(r.name)
+			rd.find = str(rr0.find)
+			rd.by = "rite" if rr0.has("rite") else "guard"
+		d.ruins.append(rd)
+	# The far beasts (WBeast.FAR_FAUNA): which kinds graze each Far Shore, and whether its ground takes them there
+	d.fauna = {}
+	for land in WBeast.FAR_FAUNA:
+		d.fauna[land] = (WBeast.FAR_FAUNA[land] as Array).filter(func(k): return land in WBeast.KINDS[k].lands)
 	d.lairs = []
 	for l in lairs:
 		d.lairs.append({"id": l.id, "land": l.land, "boss": l.boss, "name": l.name, "pos": v2.call(l.pos)})
@@ -23568,7 +23989,7 @@ func debug_frostmark() -> void:
 	var barrow = null
 	var spring = null
 	for r in ruins:
-		if str(r.get("far", "")) == "frost":
+		if str(r.get("far", "")) == "frost" and not r.has("rare"):
 			kinds[r.kind] = int(kinds.get(r.kind, 0)) + 1
 			if r.kind == "barrow" and barrow == null:
 				barrow = r
@@ -23673,7 +24094,7 @@ func debug_farisles() -> void:
 		var kinds := {}
 		var delve = null
 		for r in ruins:
-			if str(r.get("far", "")) == key:
+			if str(r.get("far", "")) == key and not r.has("rare"):
 				kinds[r.kind] = int(kinds.get(r.kind, 0)) + 1
 				if r.kind == dk and delve == null:
 					delve = r
@@ -23766,7 +24187,7 @@ func debug_steppe() -> void:
 	var ring = null
 	var ford_ok := true
 	for r in ruins:
-		if str(r.get("far", "")) == "steppe":
+		if str(r.get("far", "")) == "steppe" and not r.has("rare"):
 			kinds[r.kind] = int(kinds.get(r.kind, 0)) + 1
 			if r.kind == "kurgan" and kurgan == null:
 				kurgan = r
@@ -24084,7 +24505,7 @@ func debug_sunward() -> void:
 	var cis = null
 	var look = null
 	for r in ruins:
-		if str(r.get("far", "")) == "sun":
+		if str(r.get("far", "")) == "sun" and not r.has("rare"):
 			kinds[r.kind] = int(kinds.get(r.kind, 0)) + 1
 			if r.kind == "cistern" and cis == null:
 				cis = r

@@ -54,7 +54,7 @@ Every five to nine minutes something happens somewhere near you, marked on the c
 
 Events come on the isles and the Far Shores too, and the far lands have their own: on the Frostmark, **the vents wake**; on the Sunward Reach, **the dust wall** rolls over a caravan and foes come out of the dust; on the Pale Steppe, **the ghost herd** crosses the grass, with stalkers running beside it; on Quietglass, **the lights go out**; on the Thousand Domes, **the domes open**.
 
-Each one pays everyone near when it is done. Leave one alone and it may dig in as a **raid camp**: more foes, a strong one at its heart, and a bigger reward. A raid camp stays for twenty minutes or until you break it.
+Each one pays everyone near when it is done, more where the danger is higher: a quarter more at danger 2, about half again at 3, double at 4 and two and a half times at 5, the Far Shores' worst. From danger 4 a far land's event gives some of that land's own stuff too, and at danger 5 a fine fitting may come as a rare one. Leave one alone and it may dig in as a **raid camp**: more foes, a strong one at its heart, and a bigger reward. A raid camp stays for twenty minutes or until you break it.
 
 ## Named nights
 

@@ -18,12 +18,20 @@ Each isle also keeps four **traces**: small scenes left by those who came before
 Past the four isles lies the far sea, and past that the Far Shores: lands the Order never held. When the fifth beacon burns, the sea opens: they show through the fog, and the seventh night's raid comes up out of the water.
 
 - **Quietglass**: Glass towers in the fog. Flickers blink in and out where the signs burn, and the Archivist's Hands steal what you carry. Its great one is **the Archivist**. The lens-seekers of **Lens Camp** live on it; sunk archives, lit signs, lens works and sleepers' towers are its own (see [Places](Places)).
-- **The Thousand Domes**: A grey coast with domes in every dune. The Tunnel Unlit rise behind you, shoot and sink again. Its great one is **the Lantern-Breaker**. The salvagers of **Hatch Post** live on it; bunkers, open domes and battery trenches are its own (see [Places](Places)).
+- **The Thousand Domes**: A grey coast with domes in every dune. The Tunnel Unlit rise behind you, shoot and sink again. Its great one is **the Lantern-Breaker**. The salvagers of **Hatch Post** live on it; bunkers, open domes, battery trenches and pillboxes are its own (see [Places](Places)).
 - **The Frostmark** (about 2 km across): Black lava under moss, a snowy spine, steam from the ground. The cold eats at your health; wear a **Frostfolk Sheepskin**, or keep near a fire. Rime Walkers, Geyser Wights and Raven Masks walk here. Its town is **Hearthholm**, with the steading of **Rimefold** out on the lava field; its great one is **the Glacier Mother**. Barrows, hot springs, raven trees and steam vents are its own (see [Places](Places)).
 - **The Sunward Reach** (about 2 km across): Red mesas and dry canyons. By day, thirst eats at your health; wear a **Water Gourd**. Canyon Striders, the Dust Choir and Glass Husks. Its town is **the Hanging Town**, with the cistern camp of **Shadewell** under a mesa; its great one is **the Dry River**. Dry cisterns, lookout rocks, sun-dial stones, bone arches and dry wells are its own (see [Places](Places)).
 - **The Pale Steppe** (about 2 km across): Grey grass and slow rivers. Without a **Rider's Bone Compass** you are lost: the compass wanders and the map cannot find you. Grass Stalkers, the Mound King's Guard and the Herd Ghosts. Its town is **Stillwater**, with the herders' camp of **Hornring** out on the grass; its great one is **the Spine-King**. Kurgans, singing stones, lone trees, fords and bell posts are its own (see [Places](Places)). Inside a ring of singing stones at night, your breath comes back quickly.
 
-Every far place is scattered with ruins, about one every 300 m.
+Every far place is scattered with ruins, about one every 300 m, and each far land has one or two rare places of its own (see [Places](Places)).
+
+**Beasts of the Far Shores.** Each shore has its own herds, and one thing that hunts them, and you. They come near you as the waste's beasts do, and drop meat, hide, bone and their pelts:
+
+- **The Frostmark:** musk goats in herds, white foxes (wary: come in low), and the **rime lynx**, which runs at you from fourteen paces.
+- **The Sunward Reach:** sand hares, red ibex, and the **dune cat**, alone, which springs from twelve.
+- **The Pale Steppe:** wild horses in herds of two to four, saiga (now and then a piece of steppe horn), and **steppe wolves**, two or three together, which come from sixteen.
+
+**Far errands.** The far towns' errands ask for their own land's goods (ice iron, pelts, ivory, sunglass, glass beads, steppe horn, lens glass, dome steel and the like), and every far errand pays as the far lands are hard: about two and a half times the salt, standing twice over, and the land's own stuff, a trinket, mending or rifle rounds besides, sometimes a rare fitting. A far town's letters go only to the other far towns.
 
 ## The shrine-bowls
 

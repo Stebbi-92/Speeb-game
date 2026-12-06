@@ -230,6 +230,30 @@ const DB := {
 	"marsh_daybook": {"name": "Day-Book of the Marsh Keep", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.32, 0.3, 0.24), "text": "The Marsh Keep's day-book, its edges black with tar. A line for every night the fire burned. Ione wants it."},
 	"basalt_daybook": {"name": "Day-Book of the Basalt Keep", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.22, 0.22, 0.25), "text": "The Basalt Keep's day-book, bound in black leather. A line for every night the fire burned. Ione wants it."},
 	"post_bell": {"name": "Post Bell", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.7, 0.6, 0.4), "text": "A bell from Hornring's bell posts. It rang once on the way out of the mound."},
+	# The far lands' own small finds, in their ruins (LOOT "far_<land>"): sold well, and asked for in their towns
+	"walrus_ivory": {"name": "Walrus Ivory", "kind": "trinket", "stack": 10, "value": 40, "color": Color(0.92, 0.9, 0.82), "text": "A tusk from the north sea, carved with a running line of ships. From the Frostmark."},
+	"arm_ring": {"name": "Silver Arm-Ring", "kind": "trinket", "stack": 10, "value": 55, "color": Color(0.8, 0.82, 0.86), "text": "A chief gave these to the ones who kept faith. Twisted silver, heavy. From the Frostmark."},
+	"sun_disc": {"name": "Sun Disc", "kind": "trinket", "stack": 10, "value": 45, "color": Color(0.95, 0.72, 0.3), "text": "A bronze disc polished to throw the sun. The caravans signalled with them. From the Sunward Reach."},
+	"glass_beads": {"name": "Desert Glass Beads", "kind": "trinket", "stack": 20, "value": 30, "color": Color(0.9, 0.6, 0.3), "text": "Beads of sun-fused sand on a string. Every bead is a different colour. From the Sunward Reach."},
+	"felt_charm": {"name": "Felt Horse Charm", "kind": "trinket", "stack": 10, "value": 30, "color": Color(0.7, 0.45, 0.3), "text": "A little red felt horse, sewn for a child's saddle so the rider comes home. From the Pale Steppe."},
+	"gold_plaque": {"name": "Small Gold Plaque", "kind": "trinket", "stack": 10, "value": 55, "color": Color(0.95, 0.78, 0.3), "text": "A curled beast in beaten gold, the size of a thumb. From the Pale Steppe."},
+	"clear_stone": {"name": "Clear Stone", "kind": "trinket", "stack": 10, "value": 50, "color": Color(0.8, 0.9, 1.0), "text": "A stored seeing: hold it to the light and a room long gone shows inside. From Quietglass."},
+	"sleeper_token": {"name": "Sleeper's Token", "kind": "trinket", "stack": 10, "value": 35, "color": Color(0.7, 0.78, 0.85), "text": "A glass tag with a name and a date to be woken. The date is long past. From Quietglass."},
+	"dome_tag": {"name": "Shelter Tag", "kind": "trinket", "stack": 10, "value": 35, "color": Color(0.6, 0.6, 0.56), "text": "A stamped tin tag: a name, a dome number, and Dren's mark. From the Thousand Domes."},
+	"gunner_cards": {"name": "Gunner's Cards", "kind": "trinket", "stack": 10, "value": 30, "color": Color(0.75, 0.7, 0.6), "text": "A deck soft as cloth from use. The queen of lamps is missing. From the Thousand Domes."},
+	# The far beasts' pelts: warm, light, and wanted in the far towns
+	"white_pelt": {"name": "White Pelt", "kind": "material", "stack": 20, "value": 18, "color": Color(0.94, 0.95, 0.97), "text": "Thick white fur from the Frostmark. Warm enough to sleep in the snow. Cuts into cloth, or sells well in the far towns."},
+	"dune_pelt": {"name": "Dune Cat Pelt", "kind": "material", "stack": 20, "value": 18, "color": Color(0.82, 0.64, 0.42), "text": "A sand-coloured pelt from the Sunward Reach. It keeps the sun off as well as the cold. Cuts into cloth, or sells well in the far towns."},
+	"wolf_pelt": {"name": "Steppe Wolf Pelt", "kind": "material", "stack": 20, "value": 18, "color": Color(0.5, 0.48, 0.44), "text": "Grey wolf fur from the Pale Steppe. The riders line their coats with it. Cuts into cloth, or sells well in the far towns."},
+	# The rare places' finds: one each, kept or sold very well (see WRares)
+	"rare_sunstone": {"name": "The Helmsman's Sun-Stone", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.85, 0.92, 1.0), "text": "A clear stone that finds the sun through cloud. The helmsman of the longship in the ice held it to the sky. A rare find: kept, or sold very well."},
+	"rare_lawstick": {"name": "The Law-Speaker's Tally", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.6, 0.5, 0.38), "text": "A long stick notched for every law of the Thing, read out once a year. The last notch is for the fires. A rare find: kept, or sold very well."},
+	"rare_mirror": {"name": "The First Caravan's Mirror", "kind": "trinket", "stack": 1, "value": 220, "color": Color(1.0, 0.8, 0.4), "text": "A sunglass mirror in a bronze ring. It answered the Hanging Town's mirror-fire before there was a town. A rare find: kept, or sold very well."},
+	"rare_barge_seal": {"name": "The Barge-Master's Seal", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.7, 0.55, 0.38), "text": "A clay seal with a fish on it, from the last barge on the river that dried. A rare find: kept, or sold very well."},
+	"rare_torc": {"name": "The Horse-King's Torc", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.95, 0.75, 0.25), "text": "A neck-ring of twisted gold ending in two horse heads. The king who wore it is still under the cairn. A rare find: kept, or sold very well."},
+	"rare_herd_bell": {"name": "The Herd-Mother's Bell", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.75, 0.65, 0.45), "text": "A bronze bell worn by the lead mare of the first herd. The stone horses turned when it rang. A rare find: kept, or sold very well."},
+	"rare_glass_rose": {"name": "A Glass Rose", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.8, 0.9, 1.0), "text": "A rose blown from lens glass, with a little stored light in its heart. The gardener kept it for the day the sleepers wake. A rare find: kept, or sold very well."},
+	"rare_last_order": {"name": "The Last Order", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.62, 0.6, 0.55), "text": "Dren's last order to the domes, still sealed. On the outside: open when the light at sea is lit. A rare find: kept, or sold very well."},
 }
 
 ## What may be made, and from what. "bench" recipes need a workbench close by.
@@ -261,6 +285,9 @@ const RECIPES := [
 	{"id": "stew", "n": 1, "cost": {"tuber": 2, "meat": 1, "salt": 2}, "bench": false, "fire": true},
 	{"id": "meat", "n": 3, "cost": {"raw_meat": 2, "salt": 3}, "bench": false},
 	{"id": "cloth", "n": 3, "cost": {"hide": 2}, "bench": false},
+	{"id": "cloth", "n": 4, "cost": {"white_pelt": 1}, "bench": false},
+	{"id": "cloth", "n": 4, "cost": {"dune_pelt": 1}, "bench": false},
+	{"id": "cloth", "n": 4, "cost": {"wolf_pelt": 1}, "bench": false},
 	{"id": "meat", "n": 1, "cost": {"tuber": 3}, "bench": false, "fire": true},
 	{"id": "torchwood", "n": 2, "cost": {"wood": 2, "oil": 1}, "bench": false},
 	{"id": "tuber_seed", "n": 2, "cost": {"tuber": 2}, "bench": false},
@@ -395,6 +422,21 @@ const LOOT := {
 	"camp": [["tuber_seed", 2, 2, 4], ["rounds", 3, 6, 16], ["meat", 3, 1, 3], ["cloth", 3, 1, 3], ["wood", 2, 3, 8], ["shells", 4, 4, 12], ["bandage", 3, 1, 2], ["cigarettes", 2, 2, 10], ["papers", 2, 3, 10], ["salt", 3, 4, 12], ["bone", 2, 2, 5], ["fittings_fine", 1, 1, 1], ["matches", 3, 3, 10], ["cig_case", 1, 1, 1]],
 	"vault": [["rockets", 1, 1, 2], ["rifle", 3, 30, 60], ["coin", 4, 4, 10], ["bell", 2, 1, 2], ["icon", 2, 1, 2], ["salve", 2, 1, 2], ["ledger", 2, 1, 2], ["oil", 2, 1, 2], ["shells", 3, 12, 24], ["milk", 1, 1, 1], ["fittings_rare", 2, 1, 1], ["fittings_storied", 1, 1, 1], ["ember_leaf", 2, 2, 4], ["lighter", 1, 1, 1]],
 	"kurgan": [["hide", 3, 2, 4], ["bone", 3, 2, 5], ["coin", 3, 3, 8], ["bell", 2, 1, 2], ["cloth", 2, 1, 3], ["fittings_rare", 2, 1, 1], ["fittings_storied", 1, 1, 1], ["icon", 1, 1, 1]],
+	# The far lands' own tables, for every far ruin's chests (their own stuff, far-tier ammunition and mending, the
+	# land's trinkets, now and then a far fitting): richer than the waste's, as the far lands are harder
+	"far_frost": [["ice_iron", 3, 1, 3], ["walrus_ivory", 2, 1, 2], ["arm_ring", 1, 1, 1], ["hide", 2, 2, 4], ["white_pelt", 1, 1, 2], ["rifle", 3, 30, 60],
+		["shells", 3, 14, 28], ["rockets", 1, 1, 2], ["salve", 2, 1, 2], ["bandage", 2, 2, 4], ["salts", 1, 1, 2], ["meat", 2, 2, 4], ["coin", 2, 4, 10],
+		["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
+	"far_sun": [["sunglass", 3, 1, 3], ["sun_disc", 2, 1, 1], ["glass_beads", 2, 2, 5], ["dune_pelt", 1, 1, 2], ["rifle", 3, 30, 60], ["rounds", 2, 20, 40],
+		["shells", 2, 14, 28], ["rockets", 1, 1, 2], ["salve", 2, 1, 2], ["milk", 1, 1, 2], ["bandage", 2, 2, 4], ["salt", 2, 20, 40], ["coin", 2, 4, 10],
+		["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
+	"far_steppe": [["steppe_horn", 3, 1, 3], ["felt_charm", 2, 1, 2], ["gold_plaque", 1, 1, 1], ["hide", 3, 2, 5], ["wolf_pelt", 1, 1, 2], ["rifle", 3, 30, 60],
+		["shells", 3, 14, 28], ["rockets", 1, 1, 2], ["salve", 2, 1, 2], ["milk", 2, 1, 2], ["bandage", 2, 2, 4], ["meat", 2, 2, 4], ["coin", 2, 4, 10],
+		["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
+	"far_quiet": [["lens_glass", 3, 1, 3], ["clear_stone", 2, 1, 2], ["sleeper_token", 2, 1, 2], ["rifle", 3, 30, 60], ["rounds", 2, 20, 40], ["rockets", 1, 1, 2],
+		["salve", 2, 1, 2], ["salts", 1, 1, 2], ["bandage", 2, 2, 4], ["clockwork", 1, 1, 1], ["coin", 2, 4, 10], ["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
+	"far_domes": [["dome_steel", 3, 1, 3], ["dome_tag", 2, 1, 2], ["gunner_cards", 1, 1, 1], ["rifle", 4, 30, 60], ["shells", 3, 14, 28], ["rockets", 2, 1, 3],
+		["salve", 2, 1, 2], ["bandage", 3, 2, 4], ["meat", 2, 2, 4], ["coin", 2, 4, 10], ["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
 	"corpse": [["rounds", 3, 4, 10], ["shells", 5, 3, 8], ["bone", 3, 1, 3], ["cloth", 3, 1, 2], ["salt", 3, 2, 8], ["coin", 1, 1, 2], ["meat", 1, 1, 1], ["cigarettes", 1, 1, 6], ["matches", 2, 2, 6]],
 }
 

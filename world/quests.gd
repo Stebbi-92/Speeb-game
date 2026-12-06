@@ -335,6 +335,17 @@ const STORIES := {
 const KEEPSAKES := ["a child's carved cat", "her mother's prayer beads", "the bell from our chapel", "a box of letters", "my father's knife", "a painted icon of Speeb", "the deed to our well", "his spectacles"]
 const LOST := ["Anselm", "Brigid", "Coll", "Dagny", "Edda", "Fenn", "Gisla", "Hamo", "Ilse", "Jory", "Kester", "Lysa"]
 const KIN := ["son", "daughter", "brother", "sister", "husband", "wife", "father", "apprentice"]
+## The far towns' errands ask for their own land's goods ([item, fewest, most]) and pay as danger 5 does: FAR_PAY
+## times the salt, the land's own stuff or trinkets besides, sometimes a fitting.
+const FAR_GOODS := {
+	"frost": [["ice_iron", 3, 6], ["white_pelt", 3, 6], ["walrus_ivory", 2, 4], ["hide", 8, 14], ["meat", 6, 12]],
+	"sun": [["sunglass", 3, 6], ["dune_pelt", 3, 6], ["glass_beads", 4, 8], ["sun_disc", 1, 3], ["hide", 6, 12]],
+	"steppe": [["steppe_horn", 3, 6], ["wolf_pelt", 3, 6], ["felt_charm", 2, 4], ["hide", 8, 14], ["meat", 6, 12]],
+	"quiet": [["lens_glass", 3, 6], ["clear_stone", 2, 4], ["sleeper_token", 2, 4], ["clockwork", 2, 3]],
+	"domes": [["dome_steel", 3, 6], ["dome_tag", 2, 4], ["rifle", 60, 120], ["scrap", 10, 20]],
+}
+const FAR_TRINKETS := {"frost": "walrus_ivory", "sun": "sun_disc", "steppe": "felt_charm", "quiet": "clear_stone", "domes": "dome_tag"}
+const FAR_PAY := 2.5
 
 
 func main_stage() -> int:
@@ -881,7 +892,7 @@ func _far_pick(land: String, kind: String, home: Vector2, used: Dictionary):
 	var other = null
 	var od := INF
 	for r in w.ruins:
-		if str(r.get("far", "")) != land or used.has(r.id):
+		if str(r.get("far", "")) != land or used.has(r.id) or r.has("rare"):
 			continue
 		var d := home.distance_to(Vector2(r.pos.x, r.pos.z))
 		if r.kind == kind and d < bd:
@@ -920,12 +931,14 @@ func _make_offer(k: String, rr: RandomNumberGenerator) -> Dictionary:
 	var ruin: Dictionary = _ruin_near(home, 120.0, 520.0, rr)
 	var kinds := ["gather", "gather", "hunt", "recover", "deliver", "scout", "nest", "watch", "find"]
 	var kind: String = kinds[rr.randi() % kinds.size()]
+	var land := str(WPlaces.SETTLEMENTS[k].get("shore", ""))
+	var far_town := FAR_GOODS.has(land)
 	var o := {"id": "", "giver": giver, "at": k, "stage": 0, "have": 0, "state": "offered", "kind": kind}
 	var salt := 20
 	var back := {"t": "talk", "who": giver, "text": "Return to %s at %s." % [gname, WPlaces.SETTLEMENTS[k].name]}
 	match kind:
 		"gather":
-			var opts := [["wood", 15, 30], ["stone", 15, 30], ["scrap", 6, 12], ["meat", 6, 12], ["cloth", 6, 12], ["herb", 5, 10], ["bone", 8, 16]]
+			var opts: Array = FAR_GOODS[land] if far_town else [["wood", 15, 30], ["stone", 15, 30], ["scrap", 6, 12], ["meat", 6, 12], ["cloth", 6, 12], ["herb", 5, 10], ["bone", 8, 16]]
 			var g: Array = opts[rr.randi() % opts.size()]
 			var n := rr.randi_range(g[1], g[2])
 			var nm := Items.iname(g[0])
@@ -936,6 +949,8 @@ func _make_offer(k: String, rr: RandomNumberGenerator) -> Dictionary:
 			o.steps = [{"t": "gather", "item": g[0], "n": n, "who": giver, "text": "Bring %d %s to %s." % [n, nm, gname], "ask": "Here is the %s you asked for." % nm.to_lower(),
 				"say": "Good. That will keep us another while."}]
 			salt = int(Items.info(g[0]).value * n * 1.6) + 10
+			if far_town:
+				salt = int((int(Items.info(g[0]).value * n * 1.4) + 30) / FAR_PAY)   # (the far goods are dear already)
 		"hunt":
 			var n := rr.randi_range(6, 12)
 			o.title = "Enemies at %s" % ruin.name
@@ -952,7 +967,8 @@ func _make_offer(k: String, rr: RandomNumberGenerator) -> Dictionary:
 		"deliver":
 			var others: Array = []
 			for pid in WPlaces.PEOPLE:
-				if WPlaces.PEOPLE[pid].at != k:
+				# (a far town sends only to the other far towns: no one carries a letter back over the sea)
+				if WPlaces.PEOPLE[pid].at != k and (not far_town or WPlaces.on_shore(str(WPlaces.PEOPLE[pid].at))):
 					others.append(pid)
 			var to: String = others[rr.randi() % others.size()]
 			var tp: Dictionary = WPlaces.PEOPLE[to]
@@ -993,7 +1009,23 @@ func _make_offer(k: String, rr: RandomNumberGenerator) -> Dictionary:
 				back.merged({"ask": "%s is alive. They are coming home." % nm, "say": "Alive. Alive. I have nothing worth what you have done. Take what I have."})]
 			salt = 40
 	o.reward = {"salt": salt, "items": _bonus(rr), "rep": 1}
+	if far_town:
+		o.reward = {"salt": int(salt * FAR_PAY), "items": _far_bonus(land, rr), "rep": 2}
+		o["far"] = land
 	return o
+
+
+## What a far town adds to its pay: the land's own stuff or a trinket of it, mending or rifle rounds, and now
+## and then a fitting.
+func _far_bonus(land: String, rr: RandomNumberGenerator) -> Array:
+	var stuff: String = str(Wasteland.FAR_FINDS.get(land, "scrap"))
+	var pool := [[stuff, rr.randi_range(2, 4)], [str(FAR_TRINKETS.get(land, "coin")), 1], ["salve", 2], ["rifle", 40], ["fittings_fine", 1]]
+	var out: Array = [pool[0] if rr.randf() < 0.5 else pool[rr.randi() % pool.size()]]
+	if rr.randf() < 0.5:
+		out.append(pool[rr.randi() % pool.size()])
+	if rr.randf() < 0.2:
+		out.append(["fittings_rare", 1])
+	return out
 
 
 func _bonus(rr: RandomNumberGenerator) -> Array:
@@ -1008,7 +1040,7 @@ func _ruin_near(home: Vector2, rmin: float, rmax: float, rr: RandomNumberGenerat
 	var c: Array = []
 	for r in w.ruins:
 		var d := home.distance_to(Vector2(r.pos.x, r.pos.z))
-		if d > rmin and d < rmax and not WPlaces.NAMED_RUINS.has(r.id):
+		if d > rmin and d < rmax and not WPlaces.NAMED_RUINS.has(r.id) and not r.has("rare"):
 			c.append(r)
 	if c.is_empty():
 		return w.ruins[rr.randi() % w.ruins.size()]

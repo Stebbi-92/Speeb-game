@@ -132,6 +132,7 @@ check powers  debug_powers   "POWERS built=true refused=true laid=true lighter=t
 check tales   debug_tales    "TALES bad=\[\] told=([0-9]+)/\1"
 check fartales debug_fartales "FARTALES all=true"
 check keeps    debug_keeps    "KEEPS all=true"
+check farvar   debug_farvar   "FARVAR all=true"
 check coals    debug_coals    "COALS all=true"
 check vigils   debug_vigils   "VIGILS all=true"
 check wanted   debug_wanted   "WANTED all=true"

@@ -87,6 +87,9 @@ Everything that can be carried in the Ashen Waste. Worth is in salt, the coin of
 | **Salt Crystal** | 40 | 9 | Clear salt from deep in the Salt Flats. |
 | **Tar** | 40 | 9 | Black and sticky. Gathered in the Tar Marsh. |
 | **Obsidian** | 40 | 14 | Black glass from the Basalt Heights. Sharper than iron. |
+| **White Pelt** | 20 | 18 | Thick white fur from the Frostmark's foxes and lynxes. Cuts into 4 cloth, or sells well in the far towns. |
+| **Dune Cat Pelt** | 20 | 18 | A sand-coloured pelt from the Sunward Reach. Cuts into 4 cloth, or sells well in the far towns. |
+| **Steppe Wolf Pelt** | 20 | 18 | Grey wolf fur from the Pale Steppe. Cuts into 4 cloth, or sells well in the far towns. |
 
 ## Ammunition
 
@@ -115,6 +118,18 @@ Everything that can be carried in the Ashen Waste. Worth is in salt, the coin of
 | **Painted Icon** | 10 | 30 | A white cat, painted on wood. Its eyes are open. |
 | **Silver Bell** | 10 | 45 | It rings very clearly. Too clearly, at night. |
 | **Order Ledger** | 10 | 25 | Lists of names, and what was owed by each. |
+| **Walrus Ivory** | 10 | 40 | From the Frostmark's ruins. |
+| **Silver Arm-Ring** | 10 | 55 | From the Frostmark's ruins. The Law-Rock wants one. |
+| **Sun Disc** | 10 | 45 | From the Sunward Reach's ruins. |
+| **Desert Glass Beads** | 20 | 30 | From the Sunward Reach's ruins. |
+| **Felt Horse Charm** | 10 | 30 | From the Pale Steppe's ruins. |
+| **Small Gold Plaque** | 10 | 55 | From the Pale Steppe's ruins. |
+| **Clear Stone** | 10 | 50 | From Quietglass's ruins: a stored seeing. |
+| **Sleeper's Token** | 10 | 35 | From Quietglass's ruins. |
+| **Shelter Tag** | 10 | 35 | From the Thousand Domes' ruins. |
+| **Gunner's Cards** | 10 | 30 | From the Thousand Domes' ruins. |
+
+The eight **rare finds** (the Helmsman's Sun-Stone, the Law-Speaker's Tally, the First Caravan's Mirror, the Barge-Master's Seal, the Horse-King's Torc, the Herd-Mother's Bell, a Glass Rose and the Last Order) are worth 220 each: one in each rare place (see [[Places]]).
 
 ## Trophies
 

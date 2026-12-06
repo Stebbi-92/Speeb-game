@@ -361,6 +361,12 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 		"trench":
 			# A gun trench along the dune: sandbags, rusted guns pointing out to sea, shells in heaps
 			gun_trench(w, n, rr)
+		"pillbox":
+			# A low grey pillbox with a gun slit to the sea, sandbags at its door
+			WRares.pillbox(w, n, rr)
+		"longship", "lawrock", "mirrortower", "barge", "kingcairn", "stoneherd", "glassgarden", "commanddome":
+			# The far lands' rare places, one of each (see WRares)
+			WRares.dress(w, kind, n, rr)
 		"kurgan":
 			# A round grass mound over a timber room: a timber door, its stone slab rolled aside, horse skulls
 			# on stakes about it, and the riders' horse-gear laid in the room with them
