@@ -25,6 +25,23 @@ Past the four isles lies the far sea, and past that the Far Shores: lands the Or
 
 Every far place is scattered with ruins, about one every 300 m.
 
+## The shrine-bowls
+
+The Order built a shrine-bowl beside the heart of each Far Shore, and the shore's people kept it. The ninth fire wants a coal from each. Once eight fires have burned, one of each shore's people tells of their bowl, and another keeps its oil:
+
+| Bowl | Shore | Where | Who tells of it | Who keeps the oil | Its warden |
+|---|---|---|---|---|---|
+| **The Frost Bowl** | the Frostmark | beside the Ice Hall | Halvard Grim, Hearthholm | Orm, Rimefold | Hrimkell the Bowl-Keeper (a warded Rime Walker) |
+| **The Sun Bowl** | the Sunward Reach | beside the Sun Clock | Marah, Shadewell | Ennis, Shadewell | The Glass Abbess (a plated Glass Husk) |
+| **The Horn Bowl** | the Pale Steppe | under the Spine | Mother Ileana, Stillwater | Yeva, Hornring | Old Tarkhan of the Mound (a swift Mound Guard) |
+
+- **The vigil.** Pour 1 lamp oil and keep the flame for about 105 seconds, like a beacon's. The shore's own forms come in waves from one side (rime walkers, geyser wights and raven masks; canyon striders, the dust choir and glass husks; grass stalkers, herd ghosts and mound guards). With 30 seconds left the bowl's warden comes, and the bowl holds only once the warden is down. Leave the bowl and the flame burns down fast; if it gutters, the oil goes back to the one who poured it. In a fellowship the host keeps the vigil, and all who stood near share in it.
+- **The coal.** A kept bowl gives one coal, once. To have another (if a coal is lost), keep its flame again.
+- **The pursuit.** After dark, the shore's forms trail whoever carries its coal, until the coal is off the shore. Get it on a boat.
+- **The first keeping pays:** standing in both towns of the shore, experience, a title card, and a line in the journal. The tale's teller pays too: salt, a storied fitting and four of the shore's far material (ice iron, sunglass or steppe horn).
+
+While you hold no coal of a shore, the beacon road's hint names who to ask, then the bowl.
+
 ## The Lighthouse chain
 
 Ten dark lighthouses stand on rocks across the far sea, two on the way to each far place. Bring 3 lamp oil, pour it, and hold the rock while the drowned climb it. Light both on one way and it becomes a **sea lane**: a gold line on the map, and the Grey Wyrm and the Lamp-Eater keep off it.

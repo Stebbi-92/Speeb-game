@@ -67,9 +67,9 @@ const MAIN := [
 	{"t": "count", "n": 8, "key": "heart", "text": "Kindle an eighth beacon. A fouled bowl wants the heart of a far great one."},
 	{"t": "talk", "who": "corvin", "text": "Eight fires burn. Return to the warden of Gallowmere.",
 		"ask": "Eight are burning. What now?",
-		"say": "Now it is angry. I have not heard it this loud since I was a boy.\n\nThe ninth bowl stands at the lip of the mouth, <dir:B:8:gallowmere> of here, choked with earth and fouled besides. It wants a coal from every far shore: the Frostmark, the Sunward Reach, the Pale Steppe. Each has a shrine-bowl the Order built. Light them and carry one coal from each.\n\nThen pour the oil. The thing below will come up to put it out. If you keep that flame, it will have to go back down, and stay down.\n\nTake this. It is the last oil Gallowmere hid from the dark. I never had the courage to use it. Gallowmere will stand with you on the lip. That is the least we owe.",
+		"say": "Now it is angry. I have not heard it this loud since I was a boy.\n\nThe ninth bowl stands at the lip of the mouth, <dir:B:8:gallowmere> of here, choked with earth and fouled besides. It wants a coal from every far shore: the Frostmark, the Sunward Reach, the Pale Steppe. Each has a shrine-bowl the Order built, and the people there still remember how it was kept. Ask them. Light the bowls, keep them, and carry one coal from each.\n\nThen pour the oil. The thing below will come up to put it out. If you keep that flame, it will have to go back down, and stay down.\n\nTake this. It is the last oil Gallowmere hid from the dark. I never had the courage to use it. Gallowmere will stand with you on the lip. That is the least we owe.",
 		"give": [["beacon_oil", 2]]},
-	{"t": "kindle", "beacon": 8, "key": "coals", "text": "Bring a coal from the shrine-bowl of each Far Shore, then kindle the Beacon of Stillness at the lip of the mouth, and keep it while the thing below comes up to put it out."},
+	{"t": "kindle", "beacon": 8, "key": "coals", "text": "Bring a coal from the shrine-bowl of each Far Shore (Halvard at Hearthholm, Marah at Shadewell and Mother Ileana at Stillwater can tell you of them), then kindle the Beacon of Stillness at the lip of the mouth, and keep it while the thing below comes up to put it out."},
 	{"t": "talk", "who": "maud", "text": "It is done. Return to Cinderwick.",
 		"ask": "The ninth burns. The mouth is quiet.",
 		"say": "I know. The whole camp came out to look. You can see it from here, a white thread in the <dir:B:8:cinderwick>, like the one I remember.\n\nThe nights will still come. The waste is still the waste. Forms will still walk out of the dark where the fires do not reach. But they will not come for everything, and they will not come forever.\n\nThe waste is not saved, survivor. It is kept. And now there is someone to keep it."},
@@ -298,6 +298,38 @@ const STORIES := {
 			{"t": "talk", "who": "doran", "text": "Bring the bell to Doran at Hornring.", "ask": "Your bell. It rang once, on the way out of the mound.",
 				"say": "Then it knew it was going home.\n\nI will hang it on the post nearest Stillwater. Kestrel can hear it from there. Take this, with the ring's thanks.", "take": ["post_bell", 1]},
 		], "reward": {"salt": 120, "items": [["fittings_storied", 1], ["coin", 4]], "rep": 4}},
+	# The shrine-bowl trials (WBowls): once eight fires burn, one of each Far Shore's people tells of its bowl,
+	# another keeps its oil, and the coal is had by keeping the bowl's flame ("trial": done by the bowl's vigil).
+	"bowl_frost": {"title": "The Frost Bowl", "giver": "halvard", "at": "hearthholm", "fires": 8,
+		"pitch": "So the eighth fire is yours, and now you want a coal. Sit. This takes a little telling.\n\nThe Order built a bowl beside the Ice Hall before Hearthholm had a wall. Every winter their keepers came over the sea, took one coal from it, and carried it home to the ninth fire. We fed the bowl between times. That was the whole bargain, and we kept it.\n\nNobody has fed it since the ninth went down. The cold things stand round it now, and they think it is theirs. Light it and they will come to put it out: the rime-walkers, the wights out of the vents, the raven masks. Last comes Hrimkell. He kept the bowl once. He keeps it still, his own way.\n\nOrm at Rimefold has the bowl-oil. He has kept it forty years. Go to him first.",
+		"steps": [
+			{"t": "talk", "who": "orm", "text": "Ask Orm at Rimefold for the Frost Bowl's oil.", "ask": "Halvard says you keep the bowl's oil.",
+				"say": "I do. Forty years, two jars, and nobody to pour them. Here.\n\nOne for the bowl, and one for when it goes out the first time. It will. Stand close to it. The dark only puts out what is left alone.",
+				"give": [["oil", 2]]},
+			{"t": "trial", "land": "frost", "text": "Keep the Frost Bowl's flame beside the Ice Hall on the Frostmark until it holds, and take its coal."},
+			{"t": "talk", "who": "halvard", "text": "Tell Halvard at Hearthholm that the Frost Bowl burns.", "ask": "The Frost Bowl burns. Hrimkell is down.",
+				"say": "Then the old bargain is kept once more, and by a stranger. My grandfather would not have believed it.\n\nCarry the coal close, and get it on a boat before dark if you can. The cold things will follow it to the water. They know it is leaving.\n\nTake this. Glacier iron, and a fitting I made for nobody in particular. Now it is for you."},
+		], "reward": {"salt": 120, "items": [["fittings_storied", 1], ["ice_iron", 4]], "rep": 3}},
+	"bowl_sun": {"title": "The Sun Bowl", "giver": "marah", "at": "shadewell", "fires": 8,
+		"pitch": "Water first, then the bowl. Drink.\n\nThe Order built a bowl beside the Sun Clock, out on the Reach. Their keepers came at midsummer for a coal and took it home over the sea to their ninth fire. My grandmother's grandmother sold them water for the road. They paid in oil, and the oil went in the bowl.\n\nThe bowl has been cold since the ninth went down. The striders and the dust choir hold it now, and something of glass that sings louder than all of them. We call it the Abbess. Nobody remembers why.\n\nEnnis keeps the last of the bowl-oil down in the cistern, where it stays cool. Ask him.",
+		"steps": [
+			{"t": "talk", "who": "ennis", "text": "Ask Ennis at Shadewell for the Sun Bowl's oil.", "ask": "Marah says you keep the bowl-oil.",
+				"say": "Down in the cool, behind the water jars. I am not supposed to say so.\n\nTwo jars. Pour one. Keep one, because the dust will put out the first. When the singing starts, break the song before it breaks you.",
+				"give": [["oil", 2]]},
+			{"t": "trial", "land": "sun", "text": "Keep the Sun Bowl's flame beside the Sun Clock on the Sunward Reach until it holds, and take its coal."},
+			{"t": "talk", "who": "marah", "text": "Tell Marah at Shadewell that the Sun Bowl burns.", "ask": "The Sun Bowl burns. The Abbess is broken glass.",
+				"say": "I heard it stop singing from here. The whole town went out on the ledge to listen to nothing.\n\nWater first, then trade. That is the law, and you have kept it for us. Take this. Sunglass, and a fitting from my mother's chest. Get the coal off the Reach before night. The striders will run after it."},
+		], "reward": {"salt": 120, "items": [["fittings_storied", 1], ["sunglass", 4]], "rep": 3}},
+	"bowl_steppe": {"title": "The Horn Bowl", "giver": "ileana", "at": "stillwater", "fires": 8,
+		"pitch": "You want the coal from the Horn Bowl. Sit down, then. The grass does not hurry and neither do I.\n\nThe Order built that bowl under the Spine and asked us to keep it. We said yes, because a fire on the grass is a thing a rider can steer by. Once a year their keepers rode out for a coal, badly, and carried it home over the sea.\n\nNow the stalkers lie round it in the grass, and the ghost herd runs past it at dusk, and the mound-guard Tarkhan stands at it. He was a rider. He swore to keep the bowl, and he still does, though there is nothing left of him but the oath.\n\nYeva at Hornring keeps the bowl-oil in a horn. She will give it to you if you eat with her first.",
+		"steps": [
+			{"t": "talk", "who": "yeva", "text": "Ask Yeva at Hornring for the Horn Bowl's oil.", "ask": "Mother Ileana sent me for the bowl-oil.",
+				"say": "Then you have eaten already? No? Eat. Guests eat first.\n\nHere. Two horns of oil. My mother filled them for a keeper who never came. Pour one, and keep one by. The grass is wide, and the dark has room to come at you from every side.",
+				"give": [["oil", 2]]},
+			{"t": "trial", "land": "steppe", "text": "Keep the Horn Bowl's flame under the Spine on the Pale Steppe until it holds, and take its coal."},
+			{"t": "talk", "who": "ileana", "text": "Tell Mother Ileana at Stillwater that the Horn Bowl burns.", "ask": "The Horn Bowl burns. Tarkhan lies down at last.",
+				"say": "Good. Let him rest. He kept his word longer than anyone asked him to.\n\nRide hard for the water with that coal. The stalkers will follow it through the grass after dark, and they are quieter than you are. Take this, from the riders. A horn of the grey herd, and a fitting for your cat's harness. You still ride badly. Less badly."},
+		], "reward": {"salt": 120, "items": [["fittings_storied", 1], ["steppe_horn", 4]], "rep": 3}},
 }
 
 const KEEPSAKES := ["a child's carved cat", "her mother's prayer beads", "the bell from our chapel", "a box of letters", "my father's knife", "a painted icon of Speeb", "the deed to our well", "his spectacles"]
@@ -335,6 +367,7 @@ func from_data(d: Dictionary) -> void:
 		w.flags["done_main"] = true
 	for qid in quests:
 		_place_things(qid)
+	offer_stories()   # a tale that came due since the last dawn (an older save past the eighth fire)
 	refresh_hud()
 
 
@@ -480,6 +513,8 @@ func target_of(q: Dictionary):
 			return best
 		"watch":
 			return w.gpos(WPlaces.spos(s.at))
+		"trial":
+			return w.bowl_pos(str(s.land)) if w.has_method("bowl_pos") else null
 	return null
 
 
@@ -629,6 +664,13 @@ func on_event(kind: String, data: Dictionary) -> void:
 				var s := step_of(q)
 				if (s.t == "kindle" and int(s.beacon) == int(data.beacon)) or (s.t == "count" and w.lit.size() >= int(s.n)):
 					advance(q.id, int(q.stage))
+		"bowl":
+			if not Net.authority():
+				return
+			for q in active():
+				var s := step_of(q)
+				if s.t == "trial" and str(s.land) == str(data.land):
+					advance(q.id, int(q.stage))
 		"dawn":
 			if not Net.authority():
 				return
@@ -769,21 +811,40 @@ func refresh_offers() -> void:
 		while list.size() < OFFERS_PER:
 			list.append(_make_offer(k, rr))
 		offers[k] = list
-	# Stories open when their teller is ready
+	_offer_stories()
+	w.shared("_w_offers", [offers])
+
+
+## (Host) the tales whose tellers are ready, offered now (as at dawn) and told to all: for when a tale opens
+## between dawns (the eighth fire opens the shrine-bowls' tellers) or a save comes back with one due.
+func offer_stories() -> void:
+	if not Net.authority():
+		return
+	if _offer_stories():
+		w.shared("_w_offers", [offers])
+
+
+## Stories open when their teller is ready. Whether any was put up.
+func _offer_stories() -> bool:
+	var any := false
 	for sid in STORIES:
 		var st: Dictionary = STORIES[sid]
 		if quests.has("story_" + sid):
 			continue
 		if st.has("after") and not w.flags.has(st.after):
 			continue
-		var list: Array = offers[st.at]
+		if st.has("fires") and (not w.has_method("most_lit") or w.most_lit() < int(st.fires)):
+			continue
+		var list: Array = offers.get(st.at, [])
 		var has := false
 		for o in list:
 			if o.get("story", "") == sid:
 				has = true
 		if not has and not story(sid).is_empty():
 			list.append(_story_offer(sid))
-	w.shared("_w_offers", [offers])
+			offers[st.at] = list
+			any = true
+	return any
 
 
 func _story_offer(sid: String) -> Dictionary:
@@ -1047,6 +1108,8 @@ func _place_things(qid: String) -> void:
 			w.crate_mark(c, want_books[mk])
 	if s.t == "books" and books_left(q).is_empty():
 		advance(qid, int(q.stage))   # (the host) a world with no keeps, or every book in: the step passes
+	if s.t == "trial" and w.flags.has("trial_" + str(s.land)):
+		advance(qid, int(q.stage))   # (the host) its bowl was kept already, before the tale was taken up
 	if s.t != "nest" and nests.has(qid):
 		if is_instance_valid(nests[qid]):
 			nests[qid].queue_free()
