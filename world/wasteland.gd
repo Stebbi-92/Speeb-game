@@ -58,6 +58,7 @@ var hall: WHall   ## the Tenth Hall, under the ninth beacon
 var deep: WDeep   ## the Lamp-Eater and the Drowned Fleet, far out on the Grey Sea
 var isle_folk: WIsleFolk   ## the near isles' own few, the beasts their tales hunt, and the Lamp-Mother (0.36)
 var wayfarer: WWayfarer   ## Hob the Round-Walker, who walks the home lands' rare places (0.37)
+var open_sea: WOpenSea   ## the open Grey Sea toward the Bell-Wound: sea events, sea rare places, the Grey Ferry (0.37)
 var vaults: WVaults   ## the rooms under the sealed vaults, and their keepers
 var slot := "1"
 var _owns_world := false   ## set once at build: only the host (or a lone survivor) ever writes the world file
@@ -347,6 +348,10 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 		_fade_far(get_child(i), 700.0)
 	wayfarer = WWayfarer.new(self)
 	wayfarer.build()
+	# The open sea's rare places and the Grey Ferry: after even those, by their own dice and ids (see WOpenSea)
+	open_sea = WOpenSea.new(self)
+	open_sea.plan()
+	open_sea.build()
 	spawn_pos = gpos(WPlaces.start) + Vector3(0, 0.2, 0)
 	spawn_yaw = yaw_to(spawn_pos, gpos(WPlaces.spos("cinderwick")))
 	_progress(1.0)
@@ -586,6 +591,8 @@ func _process(delta: float) -> void:
 			isle_folk.local_tick(delta)
 		if wayfarer and ready_world:
 			wayfarer.local_tick(delta)
+		if open_sea and ready_world:
+			open_sea.local_tick(delta)
 		if dread and ready_world:
 			dread.local_tick(delta)
 		if kraken and ready_world:
@@ -4994,6 +5001,9 @@ func finds_journal() -> String:
 	var bowls := bowls_journal()
 	if bowls != "":
 		out.append(bowls)
+	var at_sea: String = open_sea.journal() if open_sea else ""
+	if at_sea != "":
+		out.append(at_sea)
 	return "    ".join(out)
 
 
@@ -6803,6 +6813,15 @@ func _rq_open(by: int, id: String) -> void:
 			containers[id] = rb.to_data()
 			shared("_w_flag", ["rarefind_" + id.trim_suffix("_0")])
 			Net.call_peer(by, "_w_rare_find", [rfind])
+		# A sea rare place kept by a guard (WOpenSea): its named find, once the guard is down, the first time
+		var osfind: String = open_sea.chest_find(id) if open_sea else ""
+		if osfind != "" and containers.has(id):
+			var ob := Inventory.new(14)
+			ob.from_data(containers[id])
+			ob.add(osfind, 1)
+			containers[id] = ob.to_data()
+			shared("_w_flag", ["seafind_" + id.trim_suffix("_0")])
+			Net.call_peer(by, "_w_rare_find", [osfind])
 		# A grey ship of the Drowned Fleet keeps its own keepsake, the first time its hold is opened
 		var sfind: String = deep.ship_find(id) if deep else ""
 		if sfind != "" and containers.has(id):
@@ -8355,6 +8374,8 @@ func _sea_tick(delta: float) -> void:
 				deep.host_tick(1.0)
 			if isle_folk:
 				isle_folk.host_tick(1.0)
+			if open_sea:
+				open_sea.host_tick(1.0)
 			if kraken:
 				kraken.host_tick()
 			if lights:
@@ -9688,7 +9709,7 @@ func _w_boat_gone(bid: int, wrecked: bool) -> void:
 
 ## Lost books may teach a better rig.
 func boat_speed_mult() -> float:
-	return 1.2 if flags.has("book_rigging") else 1.0
+	return (1.2 if flags.has("book_rigging") else 1.0) * (1.1 if flags.has("sea4_vane") else 1.0)   # Ronja's vane (WOpenSea)
 
 
 # ================================================================== the riding cat
@@ -10340,6 +10361,9 @@ func _rq_hello(by: int) -> void:
 			var ev: Dictionary = events.active[id]
 			if not ev.get("done", false):
 				Net.call_peer(by, "_w_event_start", [id, ev.kind, ev.pos])
+	if open_sea and not open_sea.ev.is_empty():
+		var se: Dictionary = open_sea.ev
+		Net.call_peer(by, "_w_sea4", ["start", [int(se.id), str(se.kind), se.pos, se.dir, str(se.who)]])
 
 
 ## A newcomer asks again now and then while nothing of the world has come (a first word may be lost).
@@ -11600,6 +11624,8 @@ func _world_ready() -> void:
 	_turn_marks()
 	if lights:
 		lights.refresh()
+	if open_sea:
+		open_sea.refresh()
 	for sb in shrine_bowls:
 		_shrine_bowl_show(sb)
 	_rares_show()
@@ -19510,6 +19536,219 @@ func debug_powers() -> void:
 	get_tree().quit()
 
 
+## Testing aid: the open sea toward the Bell-Wound (WOpenSea). Its rare places and the Grey Ferry stand on open water
+## of the stretch, each with its find; sea events come to a crewed boat out there after a while, by the water's danger
+## (a ghost-light only by night), and each is won its own way and pays; Ronja's tale is offered, walked and paid.
+func debug_sea4() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	for i in inv.general_size():
+		inv.take_slot(i)
+	var ops := open_sea
+	# 1. Where they stand: the ferry and three rare places, on open water of the stretch, with their finds and chests
+	var placed_ok: bool = ops.placed() and ops.spots.size() == WOpenSea.RARES.size() + 1
+	for id in ops.spots:
+		var g := ops._at3(id)
+		placed_ok = placed_ok and terrain.is_water(g.x, g.z, 8.0) and terrain.isle_at(g.x, g.z, 1.3).is_empty() and ops.near_sea(Vector2(g.x, g.z))
+	for id in WOpenSea.RARES:
+		placed_ok = placed_ok and Items.DB.has(str(WOpenSea.RARES[id].find))
+	placed_ok = placed_ok and crates.has("sea4_eyrie_0") and crates.has("sea4_chapel_0") and people.has("ronja") and ops.tale_ready()
+	print("SEA4 placed=%s spots=%s ronja=%s" % [placed_ok, ops.spots.keys(), people.has("ronja")])
+	# 2. By danger: a ghost-light comes only by night, and only on the harder water
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 7
+	var buoy := ops._at3("sea4_buoy")
+	var seen_day := {}
+	var seen_night := {}
+	for k in 300:
+		seen_day[ops.roll_kind(buoy, false, rr)] = true
+		seen_night[ops.roll_kind(buoy, true, rr)] = true
+	var t0 := clampi(tier_at(buoy), 3, 4)
+	var by_tier: bool = not seen_day.has("ghostlight") and seen_night.has("ghostlight") == (t0 == 4) and seen_day.size() == 3
+	var three := Vector3.INF
+	for k in 400:
+		var a := TAU * k / 400.0
+		for d in [1900.0, 2100.0, 2400.0]:
+			var q := Vector3(WPlaces.start.x + cos(a) * d, WIsles.SEA_Y, WPlaces.start.y + sin(a) * d)
+			if three == Vector3.INF and ops.in_stretch(q) and tier_at(q) == 3:
+				three = q
+	if three != Vector3.INF:
+		for k in 200:
+			by_tier = by_tier and ops.roll_kind(three, true, rr) != "ghostlight"
+	print("SEA4 tiers buoy=%d day=%s night=%s tier3_water=%s by_tier=%s" % [t0, seen_day.keys(), seen_night.keys(), three != Vector3.INF, by_tier])
+	# 3. The watch: a crewed boat out on this water, long enough, and something comes (not before the fifth fire)
+	flags["most_lit"] = 0
+	var spot := buoy + Vector3(40, 0, 0)
+	for k in 36:
+		var q := buoy + Vector3(cos(TAU * k / 36.0), 0, sin(TAU * k / 36.0)) * 50.0
+		if ops.in_stretch(q):
+			spot = q
+			break
+	_w_boat(93, "sloop", spot, 0.0, 420.0)
+	player.place(spot + Vector3(0, 1, 0), 0.0)
+	boat_used(boats[93])
+	for k in 25:
+		await get_tree().create_timer(0.2).timeout
+		if player.vessel != null:
+			break
+	var aboard: bool = player.vessel != null
+	ops._sea_t = 0.0
+	ops._next = 3.0
+	for k in 5:
+		ops.host_tick(1.0)
+	var early: bool = ops.ev.is_empty()
+	flags["most_lit"] = 5
+	for k in 4:
+		ops.host_tick(1.0)
+	var came: bool = not ops.ev.is_empty() and ops._next >= WOpenSea.EVERY.x
+	if not ops.ev.is_empty():
+		_w_sea4("end", [int(ops.ev.id), false, -1])
+	print("SEA4 watch aboard=%s early_none=%s came=%s" % [aboard, early, came])
+	var watch_ok: bool = aboard and early and came
+	# 4. Each kind, won its own way, pays those near; the first of each is a milestone (a count kept)
+	var paid := {}
+	night = true
+	# A ghost-light: run it down before dawn
+	ops.start_near(spot, "ghostlight")
+	var w0 := inv.count("ghost_wick")
+	var gl: bool = not ops.ev.is_empty()
+	if gl:
+		var gp: Vector3 = ops.ev.pos
+		ops._ev_host(1.0)
+		var ran: bool = (ops.ev.pos as Vector3).distance_to(gp) > 3.0
+		boats[93].global_position = Vector3(ops.ev.pos.x, WIsles.SEA_Y, ops.ev.pos.z)
+		player.global_position = boats[93].global_position + Vector3(0, 1, 0)
+		ops._ev_host(1.0)
+		paid["ghostlight"] = ran and ops.ev.is_empty() and inv.count("ghost_wick") > w0 and int(flags.get("sea4_won_ghostlight", 0)) == 1
+	night = false
+	# A whale pod: follow it a minute
+	ops.start_near(spot, "whales")
+	var a0 := inv.count("ambergris")
+	for k in 70:
+		if ops.ev.is_empty():
+			break
+		player.global_position = ops.ev.pos + Vector3(10, 1, 0)
+		ops._ev_host(1.0)
+	paid["whales"] = ops.ev.is_empty() and inv.count("ambergris") > a0 and int(flags.get("sea4_won_whales", 0)) == 1
+	# A sinking boat: pull the folk aboard, and bring them to land (here, the Grey Ferry)
+	boats[93].global_position = spot
+	player.global_position = spot + Vector3(0, 1, 0)
+	ops.start_near(spot, "sinking")
+	var c0 := inv.count("coin")
+	var pulled := false
+	if not ops.ev.is_empty():
+		boats[93].global_position = Vector3(ops.ev.pos.x, WIsles.SEA_Y, ops.ev.pos.z)
+		ops.host_rq(Net.me(), "pull", [int(ops.ev.id)])
+		pulled = int(ops.ev.get("bid", -1)) == 93
+		ops._ev_host(1.0)
+		var held: bool = not ops.ev.is_empty()
+		var fp: Vector2 = ops.spots.ferry
+		boats[93].global_position = Vector3(fp.x + 20.0, WIsles.SEA_Y, fp.y)
+		player.global_position = boats[93].global_position + Vector3(0, 1, 0)
+		ops._ev_host(1.0)
+		paid["sinking"] = pulled and held and ops.ev.is_empty() and inv.count("coin") > c0 and int(flags.get("sea4_castaways", 0)) == 1
+	# They may settle: at dawn, a fire with room takes them in (shown here by the word the host sends)
+	_w_sea4("settle", [str(flags.get("sea4_castaway_name", "Hild"))])
+	var settles: bool = int(flags.get("sea4_castaways", 0)) == 0
+	# A storm-wreck's flotsam: haul it all in while the eels come for it
+	boats[93].global_position = spot
+	player.global_position = spot + Vector3(0, 1, 0)
+	ops.start_near(spot, "flotsam")
+	var s0 := inv.count("scrap")
+	if not ops.ev.is_empty():
+		var eels: int = (ops.ev.foes as Array).size()
+		boats[93].global_position = Vector3(ops.ev.pos.x, WIsles.SEA_Y, ops.ev.pos.z)
+		player.global_position = boats[93].global_position + Vector3(0, 1, 0)
+		for k in WOpenSea.FLOTSAM_N:
+			ops.host_rq(Net.me(), "haul", [int(ops.ev.id), k])
+		ops._ev_host(1.0)
+		paid["flotsam"] = eels > 0 and ops.ev.is_empty() and inv.count("scrap") > s0
+		if not paid.flotsam:
+			print("SEA4 flotsam eels=%d left=%s scrap %d -> %d" % [eels, ops.ev.is_empty(), s0, inv.count("scrap")])
+	var events_ok: bool = paid.size() == 4 and paid.values().all(func(x): return x) and settles
+	print("SEA4 events paid=%s pulled=%s settles=%s" % [paid, pulled, settles])
+	_leave_boat(boats[93])
+	# 5. The rare places: the buoy rung only by night, the chapel only at low water and with oil, the eyrie's keepers
+	player.global_position = buoy + Vector3(0, 1, 0)
+	ops.rite("sea4_buoy")
+	var day_refused: bool = not flags.has("seadone_sea4_buoy")
+	night = true
+	ops.rite("sea4_buoy")
+	night = false
+	var rung: bool = flags.has("seadone_sea4_buoy") and inv.count("sea_bell_tongue") == 1
+	var ch := ops._at3("sea4_chapel")
+	player.global_position = ch + Vector3(0, 1, 0)
+	clock = 14.0
+	inv.add("oil", 1)
+	var oil0 := inv.count("oil")
+	ops.rite("sea4_chapel")
+	var tide_refused: bool = not flags.has("seadone_sea4_chapel") and inv.count("oil") == oil0
+	clock = 9.0
+	ops.rite("sea4_chapel")
+	var lit_ok: bool = flags.has("seadone_sea4_chapel") and inv.count("sea_ebb_censer") == 1 and inv.count("oil") == oil0 - 1
+	var ey := ops._at3("sea4_eyrie")
+	player.global_position = ey + Vector3(0, 1.5, 0)
+	ops._guard_host()
+	var risen: Array = ops._risen.get("sea4_eyrie", [])
+	var rose: bool = risen.size() >= 2
+	for e in risen:
+		if is_instance_valid(e):
+			e.die(true)
+	await get_tree().create_timer(0.3).timeout
+	ops._guard_host()
+	var beaten: bool = flags.has("seadone_sea4_eyrie") and ops.chest_find("sea4_eyrie_0") == "sea_eagle_hood"
+	_rq_open(Net.me(), "sea4_eyrie_0")
+	var cb := Inventory.new(14)
+	cb.from_data(containers.get("sea4_eyrie_0", {}))
+	var in_chest: bool = cb.count("sea_eagle_hood") == 1 and flags.has("seafind_sea4_eyrie") and ops.chest_find("sea4_eyrie_0") == ""
+	var rares_ok: bool = day_refused and rung and tide_refused and lit_ok and rose and beaten and in_chest
+	print("SEA4 rares day_refused=%s rung=%s tide_refused=%s lit=%s rose=%s beaten=%s in_chest=%s" % [day_refused, rung, tide_refused, lit_ok, rose, beaten, in_chest])
+	# 6. Ronja's tale: offered on her barge, the buoy reached, Ansel's horn from the chapel at low water, the vane and chart
+	quests._offer_stories()
+	var offered: bool = (quests.offers.get("ferry", []) as Array).any(func(o): return o.get("story", "") == "ronja1")
+	var o: Dictionary = quests._story_offer("ronja1")
+	o.state = "active"
+	quests.quests[o.id] = o
+	quests._place_things(o.id)
+	player.global_position = buoy + Vector3(0, 1, 0)
+	quests.on_event("move", {"pos": buoy})
+	await get_tree().create_timer(0.4).timeout
+	var reached: bool = int(quests.quests[o.id].stage) == 1
+	clock = 9.0
+	player.global_position = ch + Vector3(0, 1, 0)
+	ops._cong_t = 0.0
+	ops._tale_host(1.0)
+	var crew: int = enemies.filter(func(e): return is_instance_valid(e) and e.is_alive() and e.has_meta("ebb")).size()
+	_rq_open(Net.me(), "sea4_chapel_0")
+	var hb := Inventory.new(14)
+	hb.from_data(containers.get("sea4_chapel_0", {}))
+	var horn_in: bool = hb.count("ansel_horn") == 1
+	inv.add("ansel_horn", 1)
+	quests._check_recover()
+	await get_tree().create_timer(0.4).timeout
+	var recovered: bool = int(quests.quests[o.id].stage) == 2
+	var mult0 := boat_speed_mult()
+	var opts: Array = quests.talk_options("ronja")
+	if not opts.is_empty():
+		opts[0][1].call()
+	await get_tree().create_timer(0.4).timeout
+	var paid_tale: bool = quests.quests[o.id].state == "done" and flags.has("sea4_vane") and inv.count("ronja_chart") == 1 and boat_speed_mult() > mult0 and inv.count("ansel_horn") == 0
+	ops.local_tick(0.1)
+	var charted: bool = ops.marks().size() == ops.spots.size()
+	for e in enemies.duplicate():
+		if is_instance_valid(e) and e.has_meta("ebb"):
+			e.die(false)
+	var tale_ok: bool = offered and reached and crew > 0 and horn_in and recovered and paid_tale and charted
+	print("SEA4 tale offered=%s reached=%s crew=%d horn=%s recovered=%s paid=%s charted=%s" % [offered, reached, crew, horn_in, recovered, paid_tale, charted])
+	var journal_ok: bool = finds_journal().contains("At sea:")
+	print("SEA4 all=%s" % (placed_ok and by_tier and watch_ok and events_ok and rares_ok and tale_ok and journal_ok))
+	get_tree().quit()
+
+
 ## Every tale's places, chests, people and rewards are real, and its words read cleanly.
 func debug_tales() -> void:
 	while not ready_world:
@@ -22337,6 +22576,17 @@ func debug_subgoal() -> void:
 	get_tree().quit()
 
 
+## The open sea (WOpenSea): what the host says to all, and what is asked of the host.
+func _w_sea4(what: String, args: Array) -> void:
+	if open_sea:
+		open_sea.on_shared(what, args)
+
+
+func _rq_sea4(by: int, what: String, args: Array) -> void:
+	if open_sea:
+		open_sea.host_rq(by, what, args)
+
+
 func _w_event_start(id: int, kind: String, p: Vector3) -> void:
 	if events:
 		events.start(id, kind, p)
@@ -24610,6 +24860,12 @@ func debug_worlddump() -> void:
 		for k in lights.lanes:
 			d.lights.lanes[k] = [v2.call(lights.lanes[k][0]), v2.call(lights.lanes[k][1])]
 	d.fleet = {"ships": WDeep.SHIPS.size(), "chance": WDeep.SAIL_CHANCE, "tick": WDeep.TICK, "far_out": WDeep.FAR_OUT, "from_night": WDeep.FROM_NIGHT}
+	# The open sea toward the Bell-Wound (WOpenSea): its rare places, the Grey Ferry and Ronja's tale, the sea events' rules
+	d.open_sea = open_sea.dump(v2) if open_sea else {}
+	if open_sea and WQuests.STORIES.has("ronja1"):
+		var at1: Dictionary = WQuests.STORIES.ronja1
+		d.open_sea.tale = {"title": str(at1.title), "giver": str(at1.giver), "ready": open_sea.placed() and open_sea.spots.has("sea4_buoy") and open_sea.spots.has("sea4_chapel"),
+			"steps": (at1.steps as Array).map(func(s): return {"t": str(s.t), "who": str(s.get("who", "")), "ruin": str(s.get("ruin", "")), "crate": str(s.get("crate", ""))})}
 	d.people = {}
 	for who in people:
 		d.people[who] = v2.call(people[who].pos)

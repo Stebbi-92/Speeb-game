@@ -21,6 +21,31 @@ There is no town on the near isles, but three of them have someone living there.
 
 Each isle also keeps four **traces**: small scenes left by those who came before, not marked on any map. Look at one (**E**) to read it. Finding all four on an isle pays 25 coin.
 
+## The open sea toward the Bell-Wound
+
+Between the four near isles and the Kraken-Bell's tower lies a long stretch of open water. Once the fifth fire burns, things happen out there.
+
+**Sea events.** While a crewed boat is out on that water, every twenty to thirty minutes something happens a couple of hundred paces off. It shows on the compass and as a column on the horizon, and if it is left alone it goes by after about nine minutes. Which comes depends on the water's danger: on the harder water a ghost-light is likely by night, and on the gentler water the whales and the sinking boats are more common.
+
+| Event | What to do | What it gives |
+|---|---|---|
+| **A ghost-light** (night, danger 4) | A pale lamp runs over the water a little slower than a sloop. Catch it before dawn. | A Ghost-Light's Wick, lamp oil, a fitting, salt |
+| **A whale pod** | Keep within about 70 paces of the grey whales for a minute while they swim. | Ambergris, meat, lamp oil |
+| **A sinking boat** | Bring a boat alongside and pull the folk aboard (you cannot carry them swimming). Set them down at a town, one of the isles' dwellings, the Grey Ferry or your own fire. Lose the boat and you lose them. | Coin, salt, a fitting; at a later dawn one of them may come to stay at a fire of yours with a spare bed |
+| **A storm-wreck's flotsam** | Haul in all five crates and barrels while the weed eels come for you. | Scrap, cloth, rounds, oil, fittings |
+
+What each gives grows with the danger of the water, as the roaming events' do. The first of each kind is marked with a title card, and the journal counts them.
+
+**The sea's rare places.** Three places of the open sea are one of a kind, each with a short scene and a named find. They stand somewhere new in each world, on open water on the way to the Bell-Wound, and older worlds get them too.
+
+| Place | How it opens | Find |
+|---|---|---|
+| **The Drowned Bell-Buoy** | ring the bell for the drowned, by night only | The Fleet's First Name-Plate |
+| **The Sea-Stack Eyrie** | the raven-masks who roost there (and a draugr) drop down as you come near; beat them, and the find is in the keepers' chest | The Eyrie-Keeper's Hood |
+| **The Ebb Chapel** | it stands up out of the sea only at low water (eight to half past eleven, morning and evening); fill and light the censer on its altar (1 lamp oil) | The Ebb Chapel's Censer |
+
+**The Grey Ferry.** **Ronja Greywake** keeps her family's ferry-barge moored out on the open water. She trades, and her tale, *The Ferry-Horn*, takes you to the bell-buoy and then, at low water, into the Ebb Chapel for her brother Ansel's horn, while his drowned crew come up out of the sea to stop you. Bring it back and she fits his vane to your boat (your boats run a tenth faster) and gives you her chart, which marks the buoy, the chapel and the eyrie on your map.
+
 ## The far sea and the Far Shores
 
 Past the four isles lies the far sea, and past that the Far Shores: lands the Order never held. When the fifth beacon burns, the sea opens: they show through the fog, and the seventh night's raid comes up out of the water.

@@ -45,6 +45,7 @@ The people of the towns have their own stories. Each tale is offered by one pers
 | The Lamp-Mother's Captain | Corra Hale | Lens Camp | The lane to Quietglass is lit |
 | The Burnt Hall | Brynja | Hearthholm |  |
 | The Mirror-Fire by Night | Sabri | The Hanging Town |  |
+| The Ferry-Horn | Ronja Greywake | The Grey Ferry |  |
 
 The near isles' people ask more than a fetch: bring someone across by boat (they follow you and wait where you leave them), hold a wreck through a night until dawn, choose who gets what you found (each pays differently), or hunt a beast at sea. Their tales are only offered in a world that found room for their dwelling (see [The Grey Sea](The-Grey-Sea#the-isles-own-people)).
 

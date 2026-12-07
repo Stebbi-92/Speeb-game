@@ -453,6 +453,18 @@ const PEOPLE := {
 			"Old Mossback lies in the deep channel off my house. It takes my eel-traps. One day it will take me.",
 		],
 	},
+	# The Grey Ferry's keeper (0.37, WOpenSea): met out on the open water toward the Bell-Wound, on her own barge.
+	"ronja": {
+		"name": "Ronja Greywake", "title": "Ferrywoman of the Grey Sea", "at": "ferry", "off": Vector2(0, 0), "role": "trader", "robe": Color(0.3, 0.33, 0.36),
+		"greet": "Tie up alongside, and mind the paint. What there is of it.",
+		"about": "Greywakes have run a ferry on this water since there was a Lamp Fleet to wave at. My brother Ansel ran it with me. The Bell-Wound took his boat in the spring, and the sea gave nothing back. So I keep her moored out here, where he would look for her.",
+		"rumors": [
+			"There is a bell-buoy out on the open water that the Fleet set for its dead. Ring it at night and you will hear the others answer.",
+			"At low water a chapel comes up out of the sea. The widows went there to burn oil. Some of the drowned go there still.",
+			"Something nests on the sea-stack. It wears feathers, and it is not a bird.",
+			"Lights on the water at night that run from you are not boats. Run after them anyway. They leave things behind.",
+		],
+	},
 	"ash_lena": {
 		"name": "Lena", "title": "Ferryman's Widow", "at": "gallowmere", "off": Vector2(-12, 5), "role": "trader", "robe": Color(0.4, 0.34, 0.3),
 		"greet": "There is no water left to ferry. I sell what the lake gave back when it died.",
@@ -914,6 +926,8 @@ static func place_name(k: String) -> String:
 		return str(SETTLEMENTS[k].name)
 	if k == "round":
 		return "the Round"   # Hob's (WWayfarer): he walks the home lands' stations
+	if k == "ferry":
+		return str(WOpenSea.FERRY.name)   # the Grey Ferry, moored on the open sea (WOpenSea)
 	return str(WIsleFolk.HAMLETS.get(k, {}).get("name", k))
 
 

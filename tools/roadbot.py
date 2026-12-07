@@ -31,6 +31,8 @@ Domes, then Sigrun at Hearthholm), a rare place in each home land (the six stati
 each point the way), Hob the Round-Walker's three tales between the third fire and the fourth (he walks on to the
 next station with each), renown paced by the first far town's welcome (d["growth"]["far_welcome"]), and the olive
 ship's book given to Nell at the cove (the choice is played as the dump gives it).
+The open sea toward the Bell-Wound (0.37, d["open_sea"]): sea events to a crewed boat out on that water (by its danger),
+the sea's three rare places, and the Grey Ferry with Ronja Greywake's tale, taken on the way to the Bell-Wound.
 
 Usage: python3 tools/roadbot.py world.json [--pace normal] [--json out.json] [--log out.log] [--fake-keeps]
 """
@@ -77,6 +79,8 @@ SIDE = {
     "lair":    [500.0, GREAT_FIGHT, 0.5],  # a great one near the way
     "wayside": [60.0, 1.5, 0.6],
     "event":   [0.0, 5.0, 0.5],      # a roaming event in reach, joined
+    "searare": [450.0, 0.0, 0.85],   # a sea rare place seen from the boat (world/open_sea.gd): its rite or guard, its find
+    "ferry":   [600.0, 0.0, 0.9],    # the Grey Ferry seen on the water: Ronja Greywake and her tale
 }
 EVENT_EVERY = 7.0    # a roaming event starts near the fellowship (300 to 540 s, from the game)
 SESSION = 150.0
@@ -129,6 +133,20 @@ MOSSBACK = 12.0      # Old Mossback, from a boat over the fen's deep channel
 WRECK_SEARCH = 6.0
 CAPTAIN_FIGHT = 12.0  # the Lamp-Mother's drowned captain and his crew (drowned, kelp drowners), his chest: the Fleet Log
 NIGHT_WATCH = 8.0    # a town kept by night against the forms: kill 10 within sight (The Mirror-Fire by Night)
+# The open sea toward the Bell-Wound (0.37, world/open_sea.gd, d["open_sea"]): sea events to a crewed boat out on that
+# water (every 20 to 30 min of it, from the fifth fire; rolled by danger, a ghost-light only by night), three sea rare
+# places (the bell-buoy rung by night, the Ebb Chapel at low water with a lamp oil, the eyrie's keepers beaten) and the
+# Grey Ferry, where Ronja Greywake's tale goes to the buoy and the chapel and pays in a vane (boats a tenth faster)
+# and a chart of the rare places. [minutes, share a normal fellowship takes it up]
+SEA4_EVENTS = {"ghostlight": [5.0, 0.8], "whales": [4.0, 0.7], "sinking": [7.0, 0.85], "flotsam": [6.0, 0.85]}
+SEA4_EVERY = (20.0, 30.0)
+SEA4_FAR_EDGE = 3500.0
+SEA4_BY_TIER = {3: {"whales": 3, "sinking": 3, "flotsam": 2}, 4: {"ghostlight": 3, "whales": 1, "sinking": 2, "flotsam": 3}}
+SEA4_RARE = {"rite": 3.0, "guard": 7.0}
+SEA4_TIDE_WAIT = 6.0  # the Ebb Chapel is up 3.5 h of each 12 (about 6 min of every 20): the wait, on average, for low water
+SEA4_FERRY = 6.0      # come alongside the Grey Ferry: talk, trade, a tale offered
+SEA4_CHAPEL = 8.0     # Ansel's drowned crew at the benches (three at a time, every 45 s while there), the chest
+SEA4_TALE_TAKEN = 0.85
 # The far lands' rare places (world/rares.gd): one of a kind, a scene and a named find; a guard that rises (three of the
 # land's forms) with the find in the chest, or a rite (lay an arm-ring or a rag, light a lamp, turn the mirror by day).
 RARE_GUARD = 7.0
@@ -431,6 +449,13 @@ class Bot:
         self.far_errands = 0
         self.hob_stop = 0        # how many of Hob's tales are told (he stands by that station)
         self.welcomed = False    # the first far town's welcome (two steps of renown) had
+        self.sea4_rng = random.Random(seed * 104729 + 41)   # the open sea's own chances (keeps the fleet's draws as they were)
+        self.sea4_t = 0.0          # minutes out on the open sea's stretch since the last sea event (world/open_sea.gd)
+        self.sea4_next = None
+        self.sea4_won = {}         # sea event kind -> times won
+        self.sea4_rares = set()    # sea rare places done
+        self.sea4_ferry = False
+        self.sea4_vane = False
 
     # -------------------------------------------------------------- the record
     def note(self, kind, text, milestone=False, goal=True):
@@ -543,12 +568,14 @@ class Bot:
             out.append(("wayside", "w%d" % i, "a wayside", p))
         for s in d["shrines"]:
             out.append(("shrine", s["coal"], s["name"], s["pos"]))
+        out += self.sea4_pois()
         return out
 
     def speed(self, a, b):
         sea = not self.w.on_land(b) or not self.w.on_land(a)
         if sea:
-            return ((LONGBOAT if self.longboat else BOAT) if self.boat else RAFT) * 60, True
+            vane = 1.1 if self.boat and getattr(self, "sea4_vane", False) else 1.0   # Ronja's vane (world/open_sea.gd)
+            return ((LONGBOAT if self.longboat else BOAT) if self.boat else RAFT) * 60 * vane, True
         if self.cat:
             return 3.4 * CAT_MULT * CAT_EFF * 60, False
         return FOOT * 60, False
@@ -648,6 +675,7 @@ class Bot:
             self.wanted_seen(p)
             if sea:
                 self.fleet_watch(p, mins)
+                self.sea4_watch(p, mins)
         while self.fest_todo and not self.hunting and not self.hunting_way:
             k, kind = self.fest_todo.pop(0)
             back = list(self.pos)
@@ -665,7 +693,7 @@ class Bot:
         for kind, pid, name, at in self._pois:
             if pid in self.seen:
                 continue
-            reach = SIGHT if kind in ("town", "beacon", "lair", "shrine", "rare") else SIGHT_SMALL
+            reach = SIGHT if kind in ("town", "beacon", "lair", "shrine", "rare", "searare", "ferry") else SIGHT_SMALL
             dd = dist(p, at)
             if dd < reach:
                 self.seen.add(pid)
@@ -688,6 +716,8 @@ class Bot:
         self.spend(detour, side=True)
         if kind == "town":
             self.visit_town(pid, name)
+        elif kind in ("searare", "ferry"):
+            self.sea4_side(kind, pid, name)
         elif kind == "lair":
             self.fight_great(pid, name)
         else:
@@ -1299,6 +1329,7 @@ class Bot:
             self.trophies.remove(have[0])
             self.note("key", "A great one's trophy for the warded bowl", goal=True)
         elif key == "deep_oil":
+            self.sea4_stretch()
             self.go(d["kraken"], "the Kraken-Bell")
             self.spend(KRAKEN_FIGHT)
             self.note("great", "Brought down the Bell-Wound", milestone=True)
@@ -1466,6 +1497,151 @@ class Bot:
         if town:
             self.visit_town(town[0]["k"], town[0]["name"])
         self.far_land("domes")
+
+    # -------------------------------------------------------------- the open sea toward the Bell-Wound (0.37)
+    def sea4(self):
+        return self.d.get("open_sea") or {}
+
+    def sea4_in_stretch(self, p):
+        """Open water short of the far sea and clear of the far isles, from the fifth fire (world/open_sea.gd in_stretch)."""
+        if self.w.on_land(p) or len(self.lit) < self.sea4().get("from_fires", 5):
+            return False
+        if math.hypot(p[0], p[1]) > self.sea4().get("far_edge", SEA4_FAR_EDGE):
+            return False
+        for il in self.d["isles"]:
+            if il["key"] in FAR_KEYS and dist(p, il["c"]) < il["r"] + 250.0:
+                return False
+        return self.tier_of(p) >= 3
+
+    def sea4_watch(self, p, mins):
+        """A sea event: after 20 to 30 min of a crewed boat out on this water, one comes, by the water's danger."""
+        if not self.sea4() or self.pace == "rush" or not self.sea4_in_stretch(p):
+            return
+        ev = self.sea4().get("every", [s * 60.0 for s in SEA4_EVERY])
+        if self.sea4_next is None:
+            self.sea4_next = self.sea4_rng.uniform(ev[0] / 60.0, ev[1] / 60.0)
+        self.sea4_t += mins
+        if self.sea4_t < self.sea4_next:
+            return
+        self.sea4_t = 0.0
+        self.sea4_next = self.sea4_rng.uniform(ev[0] / 60.0, ev[1] / 60.0)
+        by = self.sea4().get("by_tier") or SEA4_BY_TIER
+        table = dict(by.get(str(max(3, min(4, self.tier_of(p)))), by.get(max(3, min(4, self.tier_of(p))), {})))
+        if self.t % DAY < DAY - NIGHT:
+            table.pop("ghostlight", None)
+        if not table:
+            return
+        kinds = list(table.keys())
+        kind = self.sea4_rng.choices(kinds, weights=[table[k] for k in kinds])[0]
+        mins_there, taken = SEA4_EVENTS[kind]
+        if self.pace == "normal" and self.sea4_rng.random() > taken:
+            self.note("sight", "At sea: %s, let go by" % kind, goal=False)
+            return
+        self.spend(mins_there, side=True)
+        n = self.sea4_won.get(kind, 0) + 1
+        self.sea4_won[kind] = n
+        what = {"ghostlight": "Ran down a ghost-light before dawn", "whales": "Followed a whale pod to its ambergris",
+                "sinking": "Pulled folk out of the sea from a sinking boat, and brought them to land",
+                "flotsam": "Hauled in a storm-wreck's flotsam with the eels about it"}[kind]
+        self.note("seaevent", "%s%s" % (what, "" if n == 1 else " (again)"), milestone=n == 1, goal=True)
+        if kind == "sinking" and self.base and self.settlers < SETTLERS_MAX and self.sea4_rng.random() < SETTLER_CHANCE:
+            self.settlers += 1
+            self.note("settler", "One of the castaways came to the fire to stay", milestone=True)
+
+    def sea4_pois(self):
+        out = []
+        for r in self.sea4().get("rares", []):
+            out.append(("searare", r["id"], r["name"], r["pos"]))
+        if self.sea4().get("ferry"):
+            out.append(("ferry", "sea4_ferry", "the Grey Ferry", self.sea4()["ferry"]))
+        return out
+
+    def sea4_rare(self, pid):
+        """A sea rare place: the buoy rung by night (else left for a night), the chapel at low water (a lamp oil), the
+        eyrie's keepers beaten (the find in their chest). Returns whether it was done."""
+        r = next((x for x in self.sea4().get("rares", []) if x["id"] == pid), None)
+        if r is None or pid in self.sea4_rares:
+            return False
+        self.seen.add(pid)
+        if r.get("night") and self.t % DAY < DAY - NIGHT:
+            self.done.discard(pid)
+            if (pid, self.days_seen) not in self.sea4_rares:
+                self.sea4_rares.add((pid, self.days_seen))
+                self.note("rare", "%s: the bell will not swing by day; back by night" % r["name"], goal=False)
+            return False
+        if r.get("tide"):
+            self.spend(SEA4_TIDE_WAIT, side=True)
+        self.spend(SEA4_RARE.get(r.get("by"), 3.0), side=True)
+        self.sea4_rares.add(pid)
+        self.rares.add(pid)
+        self.note("rare", "%s: %s, and its find (%s)" % (r["name"], "the rite done" if r.get("by") == "rite" else "its keepers beaten",
+                                                      r.get("find", "?")), milestone=True)
+        return True
+
+    def sea4_side(self, kind, pid, name):
+        """Seen from the boat on the way: the detour there is paid by side(); the ferry's tale goes on from there."""
+        back = list(self.pos)
+        if kind == "ferry":
+            self.sea4_meet(there=True)
+        else:
+            self.sea4_rare(pid)
+        if dist(self.pos, back) > 50.0:
+            self.go(back, "back on the way")
+
+    def sea4_meet(self, there=False):
+        """The Grey Ferry: Ronja Greywake, and her tale (the buoy, Ansel's horn from the Ebb Chapel at low water)."""
+        if self.sea4_ferry or not self.sea4().get("ferry"):
+            return
+        self.sea4_ferry = True
+        self.done.add("sea4_ferry")
+        if not there:
+            self.go(self.sea4()["ferry"], "the Grey Ferry")
+        self.spend(SEA4_FERRY, side=True)
+        self.note("town", "Came alongside the Grey Ferry: Ronja Greywake", milestone=True)
+        tl = self.sea4().get("tale") or {}
+        if not tl.get("ready") or (self.pace == "normal" and self.sea4_rng.random() > SEA4_TALE_TAKEN):
+            return
+        rares = {r["id"]: r for r in self.sea4().get("rares", [])}
+        for st in tl.get("steps", []):
+            if st["t"] == "reach" and st.get("ruin") in rares:
+                self.go(rares[st["ruin"]]["pos"], tl["title"])
+                self.spend(1.0)
+                self.sea4_rare(st["ruin"])   # rung, if it is night
+            elif st["t"] == "recover":
+                cid = st.get("crate", "")[:-2]
+                if cid in rares:
+                    self.go(rares[cid]["pos"], tl["title"])
+                    self.spend(SEA4_TIDE_WAIT + SEA4_CHAPEL, side=True)
+                    if cid not in self.sea4_rares:
+                        self.spend(SEA4_RARE["rite"], side=True)
+                        self.sea4_rares.add(cid)
+                        self.rares.add(cid)
+                        self.note("rare", "%s: the rite done, and its find" % rares[cid]["name"], milestone=True)
+            elif st["t"] == "talk":
+                self.go(self.sea4()["ferry"], "the Grey Ferry")
+                self.spend(TALK)
+        self.tales_done.add(tl["title"])
+        self.sea4_vane = True
+        self.note("tale", "Saw a tale through: %s (a vane for the boat, and Ronja's chart)" % tl["title"], milestone=True)
+
+    def sea4_stretch(self):
+        """On the way to the Bell-Wound: the Grey Ferry and its tale, then what Ronja's chart shows of the sea's rare
+        places, nearest first (a normal fellowship takes most; the buoy waits for a night it is passed by)."""
+        if self.pace == "rush" or not self.sea4():
+            return
+        if self.sea4().get("ferry") and not self.sea4_ferry and (self.pace == "full" or self.sea4_rng.random() < SIDE["ferry"][2]):
+            self.sea4_meet()
+        if not self.sea4_vane:
+            return
+        left = [r for r in self.sea4().get("rares", []) if r["id"] not in self.sea4_rares and not (r.get("night") and self.t % DAY < DAY - NIGHT)]
+        while left:
+            left.sort(key=lambda r: dist(self.pos, r["pos"]))
+            r = left.pop(0)
+            if self.pace == "normal" and self.sea4_rng.random() > SIDE["searare"][2]:
+                continue
+            self.go(r["pos"], r["name"])
+            self.done.add(r["id"])
+            self.sea4_rare(r["id"])
 
     def grey_sea(self):
         """The bible's 30 to 55: boats and the four isles, each with its traces and a lost book."""
@@ -1731,6 +1907,10 @@ def measure(bot):
         "hob": [round(e["t"] / 60, 1) for e in log if e["kind"] == "tale" and any(n in e["text"] for n in ("A Bead Short", "The Night at the White Choir", "The Last Station"))],
         "last_order_h": next((round(e["t"] / 60, 1) for e in log if e["kind"] == "key" and "last order" in e["text"]), None),
         "welcome": bot.welcomed,
+        "sea4_events": dict(bot.sea4_won),
+        "sea4_rares": sum(1 for x in bot.sea4_rares if isinstance(x, str)),
+        "sea4_tale": bot.sea4_vane,
+        "h50_70": sum(1 for e in ms if 3000 <= e["t"] < 4200),
     }
 
 
@@ -1793,6 +1973,8 @@ def main():
             len(m["far_parts"]), m["rungs"], m["far_errands"], m["thin_at_h"]))
         print("ROADBOT %s road4: last_order=%sh home_rares=%d at=%s hob=%s welcome=%s renown2=%sh renown8=%sh" % (
             pace, m["last_order_h"], len(m["home_rares"]), m["home_rares_h"], m["hob"], m["welcome"], m["renown"].get("2"), m["renown"].get("8")))
+        print("ROADBOT %s open sea: events=%s rares=%d ferry_tale=%s milestones_h50-70=%d" % (
+            pace, m["sea4_events"], m["sea4_rares"], m["sea4_tale"], m["h50_70"]))
         if a.log and pace == "normal":
             with open(a.log, "w") as f:
                 for e in bot.log:
