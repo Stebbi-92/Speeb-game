@@ -35,3 +35,12 @@ The people of the towns have their own stories. Each tale is offered by one pers
 | The Frost Bowl | Halvard Grim | Hearthholm | The eighth fire |
 | The Sun Bowl | Marah | Shadewell | The eighth fire |
 | The Horn Bowl | Mother Ileana | Stillwater | The eighth fire |
+| The Mainland | Solveig | Keeper's Croft |  |
+| The Wages of the Drowned | Nell Brine | Brine Cove |  |
+| The Olive Ship's Book | Gaffer Brine | Brine Cove | The Wages of the Drowned |
+| Old Mossback | Brother Osk | The Stilt House |  |
+| The Lamp-Mother's Captain | Corra Hale | Lens Camp | The lane to Quietglass is lit |
+| The Burnt Hall | Brynja | Hearthholm |  |
+| The Mirror-Fire by Night | Sabri | The Hanging Town |  |
+
+The near isles' people ask more than a fetch: bring someone across by boat (they follow you and wait where you leave them), hold a wreck through a night until dawn, choose who gets what you found (each pays differently), or hunt a beast at sea. Their tales are only offered in a world that found room for their dwelling (see [The Grey Sea](The-Grey-Sea#the-isles-own-people)).

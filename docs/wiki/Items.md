@@ -163,6 +163,10 @@ The eight **rare finds** (the Helmsman's Sun-Stone, the Law-Speaker's Tally, the
 | **Lamp Lens** | 1 | 0 | A thick glass lens from the Old Keep's lamp room. Not one scratch on it. |
 | **Coal Chart** | 1 | 0 | A chart of the sea, with Cogwright marked in black and the words: coal here. |
 | **Seal of the Inward Vault** | 1 | 0 | Cold to the touch. It was pressed from the inside of a door. |
+| **Ketil's Letter** | 1 | 2 | Folded small, and spelled the way a boy spells. For his grandmother on Hrafnsey. |
+| **The Olive Ship's Book** | 1 | 20 | The master's book of the olive ship wrecked on Kalaja. The last page tells of a lamp on Brine Cove that should not have been lit. |
+| **The Captain's Ring** | 1 | 40 | A heavy ring with the Lamp Fleet's wick cut in it, from the captain of the Lamp-Mother. |
+| **The Skald's Harp** | 1 | 40 | A small harp of black wood, its strings gone. The verses were cut into the frame. |
 
 
 ## Smoke

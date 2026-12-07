@@ -2953,7 +2953,7 @@ func _speaker_head(pd: Dictionary) -> void:
 	cv.add_theme_constant_override("separation", 0)
 	cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if st > 0:
-		var c := _label("Standing in %s: %d" % [WPlaces.SETTLEMENTS[pd.at].name, st], 16, GOLD)
+		var c := _label("Standing in %s: %d" % [WPlaces.place_name(str(pd.at)), st], 16, GOLD)
 		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		cv.add_child(c)
 	if sv >= 0:
@@ -3131,7 +3131,7 @@ func _trade() -> void:
 	_body.add_child(top)
 	_close_and_rule(top)
 	var disc := int(round(_discount(pd.at) * 100.0))
-	_body.add_child(_label(("Your standing in %s takes %d%% off." % [WPlaces.SETTLEMENTS[pd.at].name, disc]) if disc > 0 else "Better standing with %s brings better prices." % WPlaces.SETTLEMENTS[pd.at].name, 16, DIM))
+	_body.add_child(_label(("Your standing in %s takes %d%% off." % [WPlaces.place_name(str(pd.at)), disc]) if disc > 0 else "Better standing with %s brings better prices." % WPlaces.place_name(str(pd.at)), 16, DIM))
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 18)
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -5035,6 +5035,14 @@ class MapDraw extends Control:
 					draw_arc(p, rad, 0.0, TAU, 48, Color(tint, 0.5), 1.5)
 				draw_circle(p, 6.0, Color(0.85, 0.6, 0.35))
 				draw_string(font, p + Vector2(9, 5), s.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.95, 0.9, 0.8))
+		if w.isle_folk:
+			# The near isles' few dwellings: smaller than a town, once seen
+			for hk in w.isle_folk.at:
+				var hp3: Vector3 = w.gpos(w.isle_folk.at[hk])
+				if w.visited.has(hk) or w.is_revealed(hp3):
+					var hp2 := _to(hp3)
+					draw_circle(hp2, 4.0, Color(0.85, 0.65, 0.4))
+					draw_string(font, hp2 + Vector2(7, 4), str(WIsleFolk.HAMLETS[hk].name), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.92, 0.86, 0.74))
 		for fm in w.festivals.marks():
 			# The festival today or tomorrow, and a run's next post
 			var fp := _to(fm[0])

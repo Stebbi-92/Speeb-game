@@ -5,11 +5,19 @@ Past the coast of the waste lies the Grey Sea, and four near isles. Each isle is
 ## The isles
 
 - **Hrafnsey**: Black sand, green moss and smoking ground. The springs here are hot enough to heal, or to scald. Its ruin is The Saga Stones. Draugar walk here (heavy dead men, best burned), and the Nykur, a grey horse by the water whose bite drags at your legs.
-- **The Sunk Fen**: A drowned forest on a low isle. The water is black and the trees still stand in it. Its ruin is The Drowned Chapel.
+- **The Sunk Fen**: A drowned forest on a low isle. The water is black and the trees still stand in it. Its ruin is The Drowned Chapel. Two forms are its own: the **Mire-Grabber**, which creeps under the black water and rises at your feet to hold your legs fast (a gurgle and a stain on the water tell where it is), and the **Bog-Light**, a small cold light that walks you toward it while you look at it. Look away, or shoot it.
 - **Kalaja**: Pale stone hills, old olive trees and grey domes dug into every slope. Someone feared an enemy that never came. Its ruin is The Old Keep. The Shtriga hunts here at night (each bite heals her; fire undoes her), and the Kulshedra, a she-dragon that breathes fire. Get behind stone.
 - **Cogwright**: An isle of iron. Pipes and wheels and chimneys, still turning for no one. Its ruin is The Engine Vault.
 
 Each isle has a pier facing the waste, a hut by it, and two wrecks with something left aboard.
+
+## The isles' own people
+
+There is no town on the near isles, but three of them have someone living there. Each dwelling stands somewhere new in each world, has a smoke you can see from the water, and shows on the map once found. Their folk trade a little and each has a tale (see [Tales](Tales)):
+
+- **Keeper's Croft** (Hrafnsey): a turf house under the dark lamp-tower. **Solveig**, the last keeper's daughter, sells oil; her grandson **Ketil** trades and wants the mainland. In *The Mainland* you take Ketil across in your boat. He follows you, takes the last seat aboard, and will not swim: left on a shore, he waits. Once he has gone, he is gone from the croft.
+- **Brine Cove** (Kalaja): a salvagers' shack on the strand. **Gaffer Brine** and his granddaughter **Nell** sell what the sea brings in. In *The Wages of the Drowned* you hold the little wreck through a night while her crew come up in waves; in *The Olive Ship's Book* you choose who gets the master's book, Gaffer (coin and a storied fitting) or Solveig (beacon oil, a rare fitting and salve).
+- **The Stilt House** (the Sunk Fen): **Brother Osk**, the last brother of the Drowned Chapel, a healer. In *Old Mossback* you take a boat over the deep channel off his house and kill the beast that rises there.
 
 Each isle also keeps four **traces**: small scenes left by those who came before, not marked on any map. Look at one (**E**) to read it. Finding all four on an isle pays 25 coin.
 
@@ -60,6 +68,8 @@ Off one lane lies **the Kelp Forest**. Boats go at half pace there, and weed eel
 
 On a quiet night far out on open water, away from any lit sea lane, grey sails may come: a ship of the old Lamp Fleet, still looking for the Still Star. It comes at most once a night, and never in a gale or an ash storm. Climb the rope over its side; the watch on deck stands up when you board. Its hold is open until dawn, when the ship is gone.
 
+**The Lamp-Mother**, the Fleet's flagship, lies heeled over on a strand of Quietglass. Her captain still has his hands on the wheel. Until the lane to Quietglass is lit he sleeps; after it, coming aboard wakes him and his drowned crew. Beat him and the Fleet Log is in his chest (the key to the seventh fire; open the chest again for another if you lose it). Corra Hale at Lens Camp, whose great-grandmother sailed with the Fleet, asks for his ring.
+
 Each grey ship is one of six, by name: **the Patient Wick**, **the Mercy of Hesk**, **the Long Vigil**, **the Ember Oath**, **the Star-Seeker** and **the Last Lamp**. The first you have not yet found comes first. The first time its hold is opened it gives up that ship's keepsake (its lantern, its bell, its watch-glass, its muster roll, its chart, its pennant): a named find, kept or sold well. The journal counts the ships found.
 
 ## Swimming
@@ -95,4 +105,4 @@ Read a lost book and the whole fellowship learns what it teaches.
 
 ## Past the turn
 
-After the turn the far isles hold the keys the fouled bowls want, and five far materials (see [[Making]]). The Far Shores are danger 5. The Bell-Wound's trophy has a power: every eighth blow that lands strikes twice as hard.
+After the turn the far isles and shores hold the keys the fouled bowls want (the eighth wants a heart from a great one of the Far Shores, not of Quietglass or the Domes), and five far materials (see [[Making]]). The Far Shores are danger 5. The Bell-Wound's trophy has a power: every eighth blow that lands strikes twice as hard.

@@ -56,6 +56,7 @@ var builder: WBuilder
 var quests: WQuests
 var hall: WHall   ## the Tenth Hall, under the ninth beacon
 var deep: WDeep   ## the Lamp-Eater and the Drowned Fleet, far out on the Grey Sea
+var isle_folk: WIsleFolk   ## the near isles' own few, the beasts their tales hunt, and the Lamp-Mother (0.36)
 var vaults: WVaults   ## the rooms under the sealed vaults, and their keepers
 var slot := "1"
 var _owns_world := false   ## set once at build: only the host (or a lone survivor) ever writes the world file
@@ -328,6 +329,10 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 			_batch_since(one)
 	for i in range(k0, get_child_count()):
 		_fade_far(get_child(i), 700.0)
+	# The near isles' dwellings and the Lamp-Mother: last of all, by their own dice and ids (see WIsleFolk)
+	isle_folk = WIsleFolk.new(self)
+	isle_folk.plan()
+	isle_folk.build()
 	spawn_pos = gpos(WPlaces.start) + Vector3(0, 0.2, 0)
 	spawn_yaw = yaw_to(spawn_pos, gpos(WPlaces.spos("cinderwick")))
 	_progress(1.0)
@@ -563,6 +568,8 @@ func _process(delta: float) -> void:
 			hall.local_tick(delta)
 		if deep:
 			deep.local_tick()
+		if isle_folk and ready_world:
+			isle_folk.local_tick(delta)
 		if dread and ready_world:
 			dread.local_tick(delta)
 		if kraken and ready_world:
@@ -2874,6 +2881,22 @@ func _the_turn() -> void:
 ## The fouled bowls. After the turn the Mouth breathes on every bowl that has never burned; each takes oil only
 ## once its key goes in. Keys go by the most fires that have ever burned in the world, never by which beacon.
 const HEARTS := ["heart_quiet", "heart_domes", "heart_frost", "heart_sun", "heart_steppe"]
+## The eighth bowl takes only a great heart of the Far Shores (0.36). A world kept before then that had already
+## brought down the Archivist or the Lantern-Breaker keeps the key it had won ("near_heart_ok"; see apply_world).
+const SHORE_HEARTS := ["heart_frost", "heart_sun", "heart_steppe"]
+
+## A world kept before the eighth bowl wanted a Far Shore heart: one that had brought down a far isle's great
+## one keeps the key it won. (A new world is marked at its start, so this is asked once of each older one.)
+func _hearts_kept() -> void:
+	if flags.has("hearts2"):
+		return
+	if flags.has("lair_quiet") or flags.has("lair_domes") or flags.has("felled_quiet") or flags.has("felled_domes"):
+		flags["near_heart_ok"] = true
+	flags["hearts2"] = true
+
+
+func heart_fits(h: String) -> bool:
+	return h in SHORE_HEARTS or (h in HEARTS and flags.has("near_heart_ok"))
 const COALS := ["coal_frost", "coal_sun", "coal_steppe"]
 
 func most_lit() -> int:
@@ -2932,7 +2955,7 @@ func key_text(i: int) -> String:
 		7:
 			return "the Fleet Log from Quietglass"
 		8:
-			return "the heart of a far great one"
+			return "the heart of a great one of the Far Shores"
 	return "three far coals, one from the shrine-bowl of each Far Shore"
 
 
@@ -2942,7 +2965,7 @@ func _has_key(key: Array) -> bool:
 			if token_in_pack() == "":
 				return false
 		elif k[0] == "heart":
-			if not HEARTS.any(func(h): return inv.count(h) > 0):
+			if not HEARTS.any(func(h): return heart_fits(h) and inv.count(h) > 0):
 				return false
 		elif inv.count(k[0]) < int(k[1]):
 			return false
@@ -2957,8 +2980,8 @@ func _pay_key(key: Array) -> Array:
 		if id == "token":
 			id = token_in_pack()
 		elif id == "heart":
-			for h in HEARTS:
-				if inv.count(h) > 0:
+			for h in SHORE_HEARTS + HEARTS:
+				if heart_fits(h) and inv.count(h) > 0:
 					id = h
 					break
 		inv.take(id, int(k[1]))
@@ -2974,7 +2997,7 @@ func _key_fits(i: int, paid: Array) -> bool:
 	for k in want:
 		var ok := false
 		for p in paid:
-			if (k[0] == "heart" and p[0] in HEARTS) or (k[0] == "token" and HOME_TOKENS.has(p[0]) and not flags.has("token_" + str(HOME_TOKENS[p[0]]))) or p[0] == k[0]:
+			if (k[0] == "heart" and heart_fits(str(p[0]))) or (k[0] == "token" and HOME_TOKENS.has(p[0]) and not flags.has("token_" + str(HOME_TOKENS[p[0]]))) or p[0] == k[0]:
 				ok = int(p[1]) >= int(k[1])
 		if not ok:
 			return false
@@ -2996,15 +3019,21 @@ func key_hint(i: int) -> Array:
 				return ["Render Deep Oil at a workbench: two lamp oil and the Bell-Wound's ichor.", null]
 			return ["Bring down the Bell-Wound at the Kraken-Bell for its ichor.", kraken.spot if kraken and kraken.spot != Vector3.INF else null]
 		7:
+			var ship: Vector2 = isle_folk.flagship if isle_folk else Vector2.INF
 			for il in terrain.isles:
 				if il.key == "quiet":
-					return ["Light the lane to Quietglass and search it for the Fleet Log." if lights == null or not lights.lane_lit("quiet") else "Search the ruins of Quietglass for the Fleet Log.", gpos(il.c)]
+					if lights == null or not lights.lane_lit("quiet"):
+						return ["Light the lane to Quietglass, where the Fleet's flagship lies.", gpos(il.c)]
+					if ship != Vector2.INF:
+						return ["Board the Lamp-Mother on the strand of Quietglass and beat her drowned captain for the Fleet Log." if not flags.has("tale_felled_drowned_captain") else "Take the Fleet Log from the captain's chest on the Lamp-Mother.", gpos(ship)]
+					return ["Search the ruins of Quietglass for the Fleet Log.", gpos(il.c)]
 		8:
 			var best = null
+			var near_heart := HEARTS.any(func(h): return inv.count(h) > 0 and not heart_fits(h))
 			for l in lairs:
-				if l.land in ["quiet", "domes", "frost", "sun", "steppe"] and (best == null or player.global_position.distance_to(l.pos) < player.global_position.distance_to(best)):
+				if l.land in FAR_SHORE_LANDS and (best == null or player.global_position.distance_to(l.pos) < player.global_position.distance_to(best)):
 					best = l.pos
-			return ["Bring down a far great one for its heart.", best]
+			return ["The bowl will not take a far isle's heart. Bring down a great one of the Far Shores for its heart." if near_heart else "Bring down a great one of the Far Shores (the Glacier Mother, the Dry River or the Spine-King) for its heart.", best]
 	for c in COALS:
 		if inv.count(c) <= 0:
 			for sb in shrine_bowls:
@@ -5071,6 +5100,12 @@ func afflict(what: String, secs: float) -> void:
 			# Gripped by a heavy one: the legs held, a moment
 			_freeze = maxf(_freeze, secs)
 			player.shake(0.3)
+		"root":
+			# A mire-grabber has your legs: you cannot walk until it lets go
+			if _root <= 0.0:
+				hud.notify("The mire has your legs!")
+			_root = maxf(_root, secs)
+			player.shake(0.25)
 		"blind":
 			if _blind <= 0.0:
 				hud.notify("Ravens in your face!")
@@ -5101,13 +5136,39 @@ func _w_afflict(what: String, secs: float) -> void:
 	afflict(what, secs)
 
 
+## A bog-light pulls whoever looks at it toward itself, a while (FoeTraits "lure").
+func lure(at: Vector3, secs: float) -> void:
+	if _lure_t <= 0.0:
+		hud.notify("The light draws you on. Look away from it!")
+	_lure_at = at
+	_lure_t = maxf(_lure_t, secs)
+
+
+func _w_lure(at: Vector3, secs: float) -> void:
+	lure(at, secs)
+
+
 var _freeze := 0.0
+var _root := 0.0
+var _lure_t := 0.0
+var _lure_at := Vector3.ZERO
 var _blind := 0.0
 var _robbed := {}   ## ammunition a thief has taken: id -> rounds
 var _blind_rect: ColorRect
 
 
 func _afflict_tick(delta: float) -> void:
+	if _root > 0.0:
+		_root -= delta
+		player.walk_speed *= 0.05
+		player.run_speed *= 0.05
+	if _lure_t > 0.0:
+		# A bog-light's pull: the feet walk toward it (not aboard a boat)
+		_lure_t -= delta
+		var to := _lure_at - player.global_position
+		to.y = 0.0
+		if to.length() > 2.0 and (player.get("vessel") == null or not is_instance_valid(player.vessel)):
+			player.global_position += to.normalized() * 2.2 * delta
 	if _freeze > 0.0:
 		_freeze -= delta
 		player.walk_speed *= 0.25
@@ -6674,8 +6735,10 @@ func _rq_open(by: int, id: String) -> void:
 		var key_find := ""
 		if id.begins_with("kraken_"):
 			key_find = "bell_ichor"
-		elif (id.begins_with("fs_quiet_") or id.begins_with("isle_quiet")) and lights and lights.lane_lit("quiet"):
-			key_find = "fleet_log"
+		elif id == "fleet_flagship_0" and flags.has("tale_felled_drowned_captain"):
+			key_find = "fleet_log"   # the Lamp-Mother's captain let go of it (WIsleFolk)
+		elif (id.begins_with("fs_quiet_") or id.begins_with("isle_quiet")) and lights and lights.lane_lit("quiet") and (isle_folk == null or isle_folk.flagship == Vector2.INF):
+			key_find = "fleet_log"   # (a world with no strand for the Lamp-Mother: as before, in any chest of Quietglass)
 		if key_find != "" and containers.has(id):
 			var kb := Inventory.new(14)
 			kb.from_data(containers[id])
@@ -8250,6 +8313,8 @@ func _sea_tick(delta: float) -> void:
 					e.die(false)   # it will not follow onto land; it sinks back
 			if deep:
 				deep.host_tick(1.0)
+			if isle_folk:
+				isle_folk.host_tick(1.0)
 			if kraken:
 				kraken.host_tick()
 			if lights:
@@ -10358,6 +10423,7 @@ func apply_world(d: Dictionary) -> void:
 	night = bool(d.get("night", false))
 	lit = d.get("lit", [])
 	flags = d.get("flags", {})
+	_hearts_kept()
 	rep = d.get("rep", {})
 	safety = d.get("safety", {}) if d.get("safety") is Dictionary else {}
 	deeds = d.get("deeds", {}) if d.get("deeds") is Dictionary else {}
@@ -10577,6 +10643,7 @@ func _load_world() -> void:
 		world_uid = "%d%d" % [Time.get_unix_time_from_system(), randi() % 100000]
 		rules = WRules.clean(Game.new_world_rules)
 		Game.wrules = rules
+		flags["hearts2"] = true   # a new world: the eighth bowl wants a Far Shore heart
 		quests.start_new()
 		quests.refresh_offers()
 
@@ -10786,6 +10853,22 @@ func _w_door(pid: int, open: bool) -> void:
 
 func _rq_qadvance(qid: String, stage: int) -> void:
 	quests.advance(qid, stage)
+
+
+## A choice made in a tale (who was given the thing): the host keeps it and moves the tale on.
+func _rq_qchoose(qid: String, stage: int, k: int) -> void:
+	quests.rq_choose(qid, stage, k)
+
+
+## Everyone: a tale's beast (or the Lamp-Mother's captain) rises, or is beaten (WIsleFolk).
+func _w_tale_rise(b: String) -> void:
+	if isle_folk:
+		isle_folk.on_rise(b)
+
+
+func _w_tale_felled(b: String) -> void:
+	if isle_folk:
+		isle_folk.on_felled(b)
 
 
 ## A day-book handed to Ione on the beacon road: the host counts it.
@@ -19411,8 +19494,11 @@ func debug_tales() -> void:
 				bad.append("%s words" % sid)
 			if s.has("crate") and not crates.has(s.crate):
 				bad.append("%s crate %s" % [sid, s.crate])
-			if s.has("ruin") and not ruin_ids.has(s.ruin) and not str(s.ruin) in ["lake_stair", "tenth_shore", "tenth_hall", "tenth_page"]:
-				bad.append("%s ruin %s" % [sid, s.ruin])
+			if s.has("ruin") and not ruin_ids.has(s.ruin) and not WPlaces.ruin_at.has(str(s.ruin)) and not str(s.ruin) in ["lake_stair", "tenth_shore", "tenth_hall", "tenth_page"]:
+				bad.append("%s ruin %s" % [sid, s.ruin])   # (a wreck, a pier or a spot of the isles' own is a place too)
+			for o in s.get("opts", []):
+				if not WPlaces.PEOPLE.has(str(o.who)) or not (o.get("give", []) as Array).all(func(it): return Items.DB.has(it[0]) or WArms.WEAR.has(it[0])):
+					bad.append("%s choice %s" % [sid, o.who])
 			if s.has("who") and not WPlaces.PEOPLE.has(s.who):
 				bad.append("%s who %s" % [sid, s.who])
 			if s.has("item") and not (Items.DB.has(s.item) or WArms.WEAR.has(s.item)):
@@ -19725,6 +19811,275 @@ func debug_farvar() -> void:
 		print("FARVAR ", b)
 	var all_ok: bool = lines_ok and crates_ok and rare_ok and rite_ok and night_ok and guard_ok and fauna_ok and errands_ok and events_ok
 	print("FARVAR all=%s" % all_ok)
+	get_tree().quit()
+
+
+## Testing aid (0.36): the near isles' own few and their tales, the Sunk Fen's own forms, the Lamp-Mother's
+## captain and the Fleet Log, and the eighth bowl's Far Shore heart.
+func debug_isles2() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	for i in inv.general_size():
+		inv.take_slot(i)
+	var take := func(sid: String, stage: int) -> Dictionary:
+		var o: Dictionary = quests._story_offer(sid)
+		o.state = "active"
+		o.stage = stage
+		o.have = 0
+		quests.quests[o.id] = o
+		quests._place_things(o.id)
+		return o
+	# The dwellings: each found room, with its named folk, who speak and trade
+	var folk := 0
+	var trades := 0
+	var homes := true
+	for hk in WIsleFolk.HAMLETS:
+		if not isle_folk.placed(hk):
+			homes = false
+			continue
+		var c: Vector2 = isle_folk.at[hk]
+		var here: Dictionary = terrain.isle_at(c.x, c.y, 1.0)
+		homes = homes and not here.is_empty() and str(here.key) == str(WIsleFolk.HAMLETS[hk].isle) and settlement_at(gpos(c), 200.0) == ""
+		for pid in WPlaces.PEOPLE:
+			if str(WPlaces.PEOPLE[pid].at) == hk and people.has(pid):
+				folk += 1
+				ui.open_dialogue(pid)
+				await get_tree().process_frame
+				ui.close_all()
+				if Items.STOCK.has(str(WPlaces.PEOPLE[pid].role)):
+					trades += 1
+	print("ISLES2 hamlets=%d/%d folk=%d trades=%d homes=%s" % [isle_folk.at.size(), WIsleFolk.HAMLETS.size(), folk, trades, homes])
+	var hamlets_ok: bool = isle_folk.at.size() == WIsleFolk.HAMLETS.size() and folk >= 5 and trades >= 3 and homes
+	# The far late-comers, each with a tale
+	var late_ok := true
+	for pid in ["corra", "brynja", "sabri"]:
+		late_ok = late_ok and people.has(pid) and WQuests.STORIES.values().any(func(st): return st.giver == pid)
+	# The tales are offered at their dwellings
+	quests._offer_stories()
+	var offered := true
+	for sid in ["croft1", "cove1", "stilts1"]:
+		offered = offered and (quests.offers.get(WQuests.STORIES[sid].at, []) as Array).any(func(o): return o.get("story", "") == sid)
+	# 1. Brought by boat: Ketil follows, takes a seat aboard, and the pier counts only with him beside you
+	var esc: Dictionary = take.call("croft1", 0)
+	var pier: Vector3 = gpos(WPlaces.ruin_at.pier_hrafn)
+	isle_folk.local_tick(0.1)
+	var came: bool = isle_folk.passengers.has("ketil") and is_instance_valid(isle_folk.passengers.ketil)
+	var spot := Vector3.INF
+	for rad in [40.0, 60.0, 30.0, 90.0]:
+		for k in 72:
+			var a := TAU * k / 72.0
+			var q: Vector3 = pier + Vector3(cos(a), 0, sin(a)) * rad
+			if terrain.is_water(q.x, q.z, 2.0):
+				spot = Vector3(q.x, WIsles.SEA_Y, q.z)
+				break
+		if spot != Vector3.INF:
+			break
+	var seated := false
+	if spot == Vector3.INF:
+		print("ISLES2 escort no water by the pier")
+	if spot != Vector3.INF:
+		isle_folk.passengers.ketil.global_position = spot + Vector3(2, 0, 0)
+		_w_boat(78, "sloop", spot, 0.0, 420.0)
+		player.place(spot + Vector3(0, 1, 0), 0.0)
+		boat_used(boats[78])
+		var seats: Array = WBoat.SEATS.sloop
+		for k in 25:
+			await get_tree().create_timer(0.2).timeout
+			if player.vessel == null:
+				continue
+			isle_folk.passengers.ketil.global_position = player.global_position + Vector3(2, 0, 0)
+			isle_folk.local_tick(0.1)
+			seated = isle_folk.passengers.ketil.global_position.distance_to(boats[78]._deck.to_global(seats[seats.size() - 1])) < 1.5
+			break
+		if not seated:
+			print("ISLES2 escort vessel=%s ketil=%s player=%s" % [player.vessel != null, isle_folk.passengers.ketil.global_position, player.global_position])
+		_leave_boat(boats[78])
+		isle_folk.passengers.ketil.set_meta("aboard", false)   # (else he steps ashore beside whoever left the boat)
+	player.place(pier + Vector3(0, 1, 0), 0.0)
+	isle_folk.passengers.ketil.global_position = pier + Vector3(200, 0, 0)
+	quests.on_event("move", {"pos": pier})
+	await get_tree().create_timer(0.4).timeout
+	var waited: bool = int(esc.stage) == 0
+	quests._sent.clear()
+	if isle_folk.passengers.has("ketil"):
+		isle_folk.passengers.ketil.global_position = pier + Vector3(3, 0, 0)
+	quests.on_event("move", {"pos": pier})
+	await get_tree().create_timer(0.4).timeout
+	isle_folk.local_tick(0.1)
+	var escorted: bool = int(quests.quests[esc.id].stage) == 1 and flags.has("ketil_left") and not isle_folk.passengers.has("ketil") and not people.ketil.node.visible
+	print("ISLES2 escort came=%s seated=%s waited=%s brought=%s" % [came, seated, waited, escorted])
+	var escort_ok: bool = came and seated and waited and escorted
+	# 2. A night's hold at a wreck: her crew come up in waves; held till dawn, it moves on
+	var hold: Dictionary = take.call("cove1", 1)
+	var wreck: Vector3 = quests.target_of(quests.quests[hold.id])
+	player.place(wreck + Vector3(0, 1, 0), 0.0)
+	night = true
+	isle_folk._wave_t = 0.0
+	isle_folk.host_tick(1.0)
+	var waves: int = enemies.filter(func(e): return is_instance_valid(e) and e.is_alive() and e.has_meta("hold")).size()
+	for k in 8:
+		quests.on_event("kill", {"pos": wreck + Vector3(3, 0, 0), "kind": "drowned"})
+	var counted: bool = int(quests.quests[hold.id].have) == 8 and int(quests.quests[hold.id].stage) == 1
+	night = false
+	quests.on_event("dawn", {})
+	await get_tree().create_timer(0.3).timeout
+	var held: bool = int(quests.quests[hold.id].stage) == 2
+	for e in enemies.duplicate():
+		if is_instance_valid(e) and e.has_meta("hold"):
+			e.die(false)
+	print("ISLES2 hold waves=%d counted=%s held=%s" % [waves, counted, held])
+	var hold_ok: bool = waves > 0 and counted and held
+	# 3. A choice: the olive ship's book to Gaffer (burnt: coin) or to Solveig (told: beacon oil); each pays its own
+	var ch: Dictionary = take.call("cove2", 1)
+	inv.add("olive_manifest", 1)
+	var both: bool = quests.talk_options("gaffer").size() == 1 and quests.talk_options("solveig").size() == 1
+	var oil0 := inv.count("beacon_oil")
+	var coin0 := inv.count("coin")
+	var said: String = quests.talk_options("solveig")[0][1].call()
+	await get_tree().create_timer(0.4).timeout
+	var told: bool = flags.has("cove_told") and not flags.has("cove_burned") and inv.count("beacon_oil") == oil0 + 1 and inv.count("coin") == coin0 and quests.quests[ch.id].state == "done" and said.contains("lamp")
+	quests.quests.erase(ch.id)
+	quests._sent.clear()
+	ch = take.call("cove2", 1)
+	inv.add("olive_manifest", 1)
+	coin0 = inv.count("coin")
+	oil0 = inv.count("beacon_oil")
+	quests.talk_options("gaffer")[0][1].call()
+	await get_tree().create_timer(0.4).timeout
+	var burned: bool = flags.has("cove_burned") and inv.count("coin") == coin0 + 10 and inv.count("beacon_oil") == oil0 and inv.count("olive_manifest") == 0
+	print("ISLES2 choice both=%s told=%s burned=%s" % [both, told, burned])
+	var choice_ok: bool = both and told and burned
+	# 4. A hunt at sea: Old Mossback rises only for its tale, out over the deep channel, and its fall moves it on
+	var ch2: Vector2 = WPlaces.ruin_at.get("fen_channel", Vector2.INF)
+	var hunt_ok := false
+	var rose_untold := false
+	if ch2 != Vector2.INF:
+		player.place(Vector3(ch2.x, WIsles.SEA_Y + 0.5, ch2.y + 10.0), 0.0)
+		isle_folk.host_tick(1.0)
+		rose_untold = isle_folk.beasts.has("mossback")
+		var hu: Dictionary = take.call("stilts1", 0)
+		isle_folk.host_tick(1.0)
+		var mb = isle_folk.beasts.get("mossback")
+		var risen: bool = mb != null and is_instance_valid(mb) and mb.variant == "mossback" and terrain.is_water(mb.global_position.x, mb.global_position.z, 1.0)
+		if mb:
+			mb.die(true)
+		isle_folk.host_tick(1.0)
+		await get_tree().create_timer(0.4).timeout
+		hunt_ok = risen and not rose_untold and int(quests.quests[hu.id].stage) == 1 and flags.has("tale_felled_mossback")
+		print("ISLES2 hunt untold=%s risen=%s hunted=%s" % [rose_untold, risen, hunt_ok])
+	# The Sunk Fen's own forms: in its roster, and they keep their ways
+	var fen_c: Vector2 = Vector2.ZERO
+	for il in terrain.isles:
+		if il.key == "fen":
+			fen_c = terrain.isle_heart(il)
+	var fen_forms: Array = forms_at(gpos(fen_c))
+	var listed: bool = "mire_grabber" in fen_forms and "bog_light" in fen_forms
+	var fp: Vector3 = gpos(fen_c)
+	player.health = player.max_health
+	player.place(fp + Vector3(0, 1, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	var mg = _spawn_near("mire_grabber", fp, 8.0, 14.0, true)
+	var bl = _spawn_near("bog_light", fp, 10.0, 16.0, true)
+	await get_tree().create_timer(0.3).timeout
+	var on_fen: bool = mg != null and bl != null and str(terrain.isle_at(mg.global_position.x, mg.global_position.z, 1.3).get("key", "")) == "fen"
+	var under: bool = mg != null and mg.hidden
+	var rooted := false
+	var lured := false
+	for k in 40:
+		if mg and is_instance_valid(mg):
+			mg.mind = "hunt"
+		if bl and is_instance_valid(bl):
+			bl.mind = "hunt"
+			var away: Vector3 = bl.global_position - player.global_position
+			away.y = 0.0
+			if away.length() < 8.0:
+				bl.global_position = player.global_position + (away.normalized() if away.length() > 0.1 else Vector3.FORWARD) * 12.0 + Vector3(0, 1.5, 0)
+			player.yaw = yaw_to(player.global_position, bl.global_position)
+			player.rotation.y = player.yaw
+		rooted = rooted or _root > 0.0
+		lured = lured or _lure_t > 0.0
+		if rooted and lured:
+			break
+		await get_tree().create_timer(0.25).timeout
+	for e in [mg, bl]:
+		if e and is_instance_valid(e):
+			e.die(false)
+	print("ISLES2 fen listed=%s on_fen=%s under=%s rooted=%s lured=%s" % [listed, on_fen, under, rooted, lured])
+	var fen_ok: bool = listed and on_fen and under and rooted and lured
+	# 5. The Fleet Log: the Lamp-Mother's chest holds it only once her captain is beaten; Quietglass's ruins no more
+	for i in lights.houses.size():
+		if lights.houses[i].lane == "quiet":
+			flags["house_%d" % i] = true
+	var ship: Vector2 = isle_folk.flagship
+	var fleet_ok := false
+	if ship != Vector2.INF:
+		var cid := "fleet_flagship_0"
+		_rq_open(Net.me(), cid)
+		var bag := Inventory.new(14)
+		bag.from_data(containers.get(cid, []))
+		var none_yet: bool = bag.count("fleet_log") == 0
+		var ruin_none := true
+		for r in ruins:
+			if str(r.get("far", "")) == "quiet" and crates.has(str(r.id) + "_0"):
+				_rq_open(Net.me(), str(r.id) + "_0")
+				bag.from_data(containers.get(str(r.id) + "_0", []))
+				ruin_none = ruin_none and bag.count("fleet_log") == 0
+				break
+		player.health = player.max_health
+		_lure_t = 0.0
+		_root = 0.0
+		player.place(gpos(ship) + Vector3(0, 1, 0), 0.0)
+		isle_folk.host_tick(1.0)
+		var cap = isle_folk.beasts.get("drowned_captain")
+		var rose: bool = cap != null and is_instance_valid(cap) and cap.variant == "drowned_captain"
+		if not rose:
+			print("ISLES2 fleet downed=%s lane=%s dist=%.1f beasts=%s cd=%s felled=%s" % [downed, lights.lane_lit("quiet"), Vector2(player.global_position.x, player.global_position.z).distance_to(ship), isle_folk.beasts.keys(), isle_folk._rise_cd, flags.has("tale_felled_drowned_captain")])
+		if cap:
+			cap.die(true)
+		isle_folk.host_tick(1.0)
+		await get_tree().create_timer(0.3).timeout
+		crates[cid].day = day - 10
+		_rq_open(Net.me(), cid)
+		bag.from_data(containers.get(cid, []))
+		var log_in: bool = bag.count("fleet_log") == 1 and flags.has("tale_felled_drowned_captain")
+		isle_folk.host_tick(1.0)
+		var stays_down: bool = not isle_folk.beasts.has("drowned_captain")
+		fleet_ok = none_yet and ruin_none and rose and log_in and stays_down
+		print("ISLES2 fleet none_yet=%s ruin_none=%s rose=%s log=%s stays=%s" % [none_yet, ruin_none, rose, log_in, stays_down])
+	# Corra's tale opens once the lane is lit
+	quests._offer_stories()
+	var corra_offered: bool = (quests.offers.get("lenscamp", []) as Array).any(func(o): return o.get("story", "") == "corra1")
+	# 6. The eighth bowl: a far isle's heart will not do; a Far Shore's will. An older world keeps the key it won.
+	flags["turned"] = true
+	flags["most_lit"] = 7
+	var b8 := -1
+	for i in 8:
+		if not i in lit:
+			b8 = i
+			break
+	var want8: bool = key_for(b8) == [["heart", 1]]
+	inv.add("heart_quiet", 1)
+	var near_refused: bool = not _has_key(key_for(b8)) and not _key_fits(b8, [["heart_quiet", 1]])
+	inv.add("heart_frost", 1)
+	var paid: Array = _pay_key(key_for(b8))
+	var far_taken: bool = _key_fits(b8, [["heart_frost", 1]]) and paid == [["heart_frost", 1]] and inv.count("heart_quiet") == 1
+	flags.erase("hearts2")
+	flags["lair_quiet"] = day
+	_hearts_kept()
+	var kept_old: bool = flags.has("near_heart_ok") and _has_key(key_for(b8)) and _key_fits(b8, [["heart_quiet", 1]])
+	flags.erase("near_heart_ok")
+	flags.erase("lair_quiet")
+	_hearts_kept()
+	var new_strict: bool = not flags.has("near_heart_ok") and not _has_key(key_for(b8))
+	print("ISLES2 heart want=%s near_refused=%s far_taken=%s kept_old=%s new_strict=%s" % [want8, near_refused, far_taken, kept_old, new_strict])
+	var heart_ok: bool = want8 and near_refused and far_taken and kept_old and new_strict
+	var all_ok: bool = hamlets_ok and late_ok and offered and escort_ok and hold_ok and choice_ok and hunt_ok and fen_ok and fleet_ok and corra_offered and heart_ok
+	print("ISLES2 hamlets=%s late=%s offered=%s escort=%s hold=%s choice=%s hunt=%s fen=%s fleet=%s corra=%s heart=%s" % [hamlets_ok, late_ok, offered, escort_ok, hold_ok, choice_ok, hunt_ok, fen_ok, fleet_ok, corra_offered, heart_ok])
+	print("ISLES2 all=%s" % all_ok)
 	get_tree().quit()
 
 

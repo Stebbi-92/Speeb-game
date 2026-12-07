@@ -225,8 +225,8 @@ The Order warded the third and fifth bowls with a great one's fire. Each takes b
 After the turn, the Mouth fouls the dark bowls. Each wants a key from beyond the shore before beacon oil will take:
 
 - **Sixth fire:** Deep Oil, made from lamp oil and the Bell-Wound's ichor.
-- **Seventh fire:** the Fleet Log, from Quietglass.
-- **Eighth fire:** a far great one's heart.
+- **Seventh fire:** the Fleet Log, which the drowned captain of the Lamp-Mother keeps on the strand of Quietglass. Beat him, and it is in his chest.
+- **Eighth fire:** the heart of a great one of the Far Shores: the Glacier Mother, the Dry River or the Spine-King. The far isles' great ones (the Archivist, the Lantern-Breaker) will not do. A world kept before this changed, that had already brought one of those two down, keeps the key it won.
 - **Ninth fire:** three far coals, one from a shrine-bowl on each Far Shore. Each bowl's flame must be kept against its shore's forms and its warden before it gives a coal; Halvard, Marah and Mother Ileana tell of them (see [The Grey Sea](The-Grey-Sea)).
 
 Corvin, Ione and Sigrun tell you which, and the Far Shores' people tell of their shrine-bowls. A key cleans its bowl for good, and goes back to you if the vigil fails.

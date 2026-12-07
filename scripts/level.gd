@@ -3817,6 +3817,8 @@ const TELLS := {
 	"ravens": ["critter_2", 0.0, 0.6, Color(0.05, 0.05, 0.06, 0.9)],
 	"choir": ["choir", -8.0, 1.4, Color(0, 0, 0, 0)],
 	"stealth": ["cloth", -4.0, 0.8, Color(0, 0, 0, 0)],
+	"mire": ["drink", -2.0, 0.55, Color(0.2, 0.24, 0.14, 0.8)],
+	"lure": ["lantern", -6.0, 1.4, Color(0.6, 0.95, 0.6, 0.7)],
 }
 var tells_seen := {}
 

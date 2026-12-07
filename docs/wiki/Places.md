@@ -24,7 +24,9 @@ A town kept safe and fed has children, up to four, and asks the fellowship to na
 - **Stillwater** (the Pale Steppe): A town of riverfolk and cat-riders on the slow water. Lamps on every post.
 - **Hornring** (the Pale Steppe): A herders' ring of felt tents out on the grass, inside a fence of stakes. Yeva the herd-mother trades in horn; Doran keeps the bell posts and mends the hurt.
 
-The far towns stand across the sea: no road runs to them. Take a boat, and light the sea lanes on the way.
+The far towns stand across the sea: no road runs to them. Take a boat, and light the sea lanes on the way. Later-comers live there too: **Corra Hale** (Fleet-born, a healer) at Lens Camp, **Brynja** the skald at Hearthholm, and **Sabri**, who tends the mirror-fire, at the Hanging Town. Each has a tale.
+
+**The near isles' dwellings** are not towns (no wall, no notices, no festivals), but people live there and trade a little: **Keeper's Croft** on Hrafnsey (Solveig and Ketil), **Brine Cove** on Kalaja (Gaffer and Nell Brine) and **the Stilt House** on the Sunk Fen (Brother Osk). See [The Grey Sea](The-Grey-Sea#the-isles-own-people).
 
 ## Wanted
 

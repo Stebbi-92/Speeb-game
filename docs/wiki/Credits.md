@@ -87,10 +87,10 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["Drugdör The Golem Animated"](https://skfb.ly/6RvzE) | Phons | The Basalt Idol (`assets/models/foes/golem`) |
 | ["Criatura"](https://skfb.ly/6XvPB) | Mardukblake | The Long Watcher (`assets/models/foes/criatura`) |
 | ["Black widow (Animated, downloadable)"](https://skfb.ly/pwQCG) | Andrey | The Tar Mother (`assets/models/foes/widow`) |
-| ["ANIMATION ZOMBIE"](https://skfb.ly/pNsAw) | MUD | The Hollowed, the Drowned and the Hollow Colossus (`assets/models/foes/folk`) |
+| ["ANIMATION ZOMBIE"](https://skfb.ly/pNsAw) | MUD | The Hollowed, the Drowned, the Hollow Colossus, the Mire-Grabber and the Drowned Captain (`assets/models/foes/folk`) |
 | ["Black Knight Walking"](https://skfb.ly/oXUQo) | HreshkoIvan | The Gravewarden and the Ashen Knight |
 | ["Lich"](https://skfb.ly/6XNDv) | guigodead | The Pale Deacon |
-| ["Cloth Ghost"](https://skfb.ly/oqHPz) | ANDRE | The Lost Vigil and the Ember Wisp |
+| ["Cloth Ghost"](https://skfb.ly/oqHPz) | ANDRE | The Lost Vigil, the Ember Wisp and the Bog-Light |
 | ["Skelet_warrior"](https://skfb.ly/oxZI6) | EvgeshQa | The Salt-Bones |
 | ["Low Poly Soldier -Free"](https://skfb.ly/6ZKu7) | manoeldarochadeoliveira | The Unlit |
 | ["Rabbit Rigged"](https://skfb.ly/6V6FS) | FourthGreen | The Ash Hare and the Sand Hare (`assets/models/beasts`) |
@@ -104,7 +104,7 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["Nerd Survivor"](https://sketchfab.com/3d-models/nerd-survivor-8820dc9256a84aed8598eef5b67afad9) | HighPolyDensity | Walks, runs and stances for the Draugr, the Harrow, the Gaunt, the Unseen, the Tunnel Unlit and the man in the coat (its animations only, baked onto their bones: `draugr_moves.res`, `harrow_moves.res`, `dweller_moves.res`, `stranger_moves.res`, `soldier_moves.res`, `gaunt_moves.res`, `unseen_moves.res`); the Unlit's and the Tunnel Unlit's rifle aim |
 | ["European Dragon"](https://sketchfab.com/3d-models/european-dragon-82f393a2e6c048ad80c171ce3b3a7b87) | Nonexistent 101 | Kulshedra, the she-dragon (`assets/models/foes/kulshedra`) |
 | ["Horse"](https://sketchfab.com/3d-models/horse-a6f860e43e364619bccb174a1ac7d0c9) | henrysteve973 | The Nykur, unsaddled and grey (`assets/models/foes/nykur`); the Wild Horse of the Pale Steppe, unsaddled and dun |
-| ["Emerald Leviathan - Stylized Animated Model"](https://sketchfab.com/3d-models/emerald-leviathan-stylized-animated-model-1edc6281744846eca9924ce3dd2d19b5) | Meleagors | The Grey Wyrm, Weed Eel, Lamp-Eater and Bell-Wound, coloured to each (`assets/models/foes/leviathan`) |
+| ["Emerald Leviathan - Stylized Animated Model"](https://sketchfab.com/3d-models/emerald-leviathan-stylized-animated-model-1edc6281744846eca9924ce3dd2d19b5) | Meleagors | The Grey Wyrm, Weed Eel, Lamp-Eater, Bell-Wound and Old Mossback, coloured to each (`assets/models/foes/leviathan`) |
 | ["The Human Deer"](https://sketchfab.com/3d-models/the-human-deer-7644694337404bb18eb68e6b637740a1) | ceeleste | The Unseen (`assets/models/foes/unseen`) |
 | ["Living Flesh Blob - Free Organic Horror Asset"](https://sketchfab.com/3d-models/living-flesh-blob-free-organic-horror-asset-6357bbc094d54cf5ba150ef2951b3750) | Yury Misiyuk | The Ember Sack (`assets/models/foes/sack`) |
 | ["Gargoyle (8.5K Tris)"](https://sketchfab.com/3d-models/gargoyle-85k-tris-6ee63765c42642928c61510dac7b3df4) | adamvfc | Stone watchers at broken towers and shrines |

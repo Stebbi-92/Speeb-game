@@ -28,6 +28,8 @@ const FORM_TIER := {
 	# 0.12: the old tales of the themed isles
 	"nykur": 2, "draugr": 3, "shtriga": 3, "kulshedra": 4,
 	"ash_weaver": 3, "gaunt": 3, "harrow": 4,
+	# 0.36: the Sunk Fen's own, the beast in its channel, and the Lamp-Mother's captain
+	"mire_grabber": 3, "bog_light": 3, "mossback": 4, "drowned_captain": 4,
 }
 
 ## Kin of the common forms, bred hard by their own lands: each moves and fights as its "base" does,
@@ -101,6 +103,18 @@ const VARIANTS := {
 		"weak": {"fire": 2.0, "blade": 1.3}, "tough": {"bullet": 0.8}, "text": "A night witch of the keep. She drinks from you, and each sip heals her. Fire undoes her."},
 	"kulshedra": {"base": "elite", "name": "Kulshedra", "hp": 460.0, "bite": 34.0, "size": 2.4, "wings": true, "tint": Color(0.45, 0.18, 0.1),
 		"weak": {"blast": 1.5, "bullet": 1.2}, "tough": {"fire": 0.1, "shot": 0.7}, "text": "The she-dragon of the south. She breathes fire in a fan. Get behind stone."},
+	# 0.36: the Sunk Fen's own. The grabber waits under the black water; the light walks you to it.
+	"mire_grabber": {"base": "drowned", "name": "Mire-Grabber", "hp": 110.0, "bite": 16.0, "size": 1.1, "speed": 3.2, "trait": "mire", "root": 1.4,
+		"tint": Color(0.16, 0.2, 0.12), "weak": {"fire": 1.8, "blade": 1.2}, "tough": {"bullet": 0.8, "shot": 0.8},
+		"text": "It lies under the black water of the fen and rises at your feet, and holds your legs fast. Do not stand still in the reeds. Burn it."},
+	"bog_light": {"base": "wisp", "name": "Bog-Light", "hp": 50.0, "bite": 6.0, "burn": 1.0, "speed": 3.8, "trait": "lure",
+		"tint": Color(0.55, 0.95, 0.55), "weak": {"shot": 1.6, "blade": 1.4}, "tough": {"fire": 0.0, "bullet": 0.7},
+		"text": "A small cold light over the water. Look at it too long and your feet walk you toward it, into the deep places where the grabbers wait. Look away, or shoot it."},
+	"mossback": {"base": "serpent", "name": "Old Mossback", "hp": 1500.0, "size": 3.4, "bite": 30.0, "radius": 1.5, "speed": 6.0, "slow": 3.0,
+		"tint": Color(0.3, 0.42, 0.22), "text": "The old thing in the deep channel off the Sunk Fen, green with weed. It takes the hermit's eel-traps, and now and then a boat."},
+	"drowned_captain": {"base": "drowned", "name": "The Drowned Captain", "hp": 520.0, "bite": 30.0, "size": 1.45, "speed": 3.4, "slow": 4.0,
+		"tint": Color(0.42, 0.5, 0.55), "weak": {"fire": 1.6, "blunt": 1.3}, "tough": {"bullet": 0.7, "shot": 0.7},
+		"text": "The captain of the Lamp-Mother, flagship of the Lamp Fleet. Sixty years at her wheel, steering for the Still Star, with the Fleet Log under his arm."},
 	# 0.12: forms with scanned bodies of their own (see SCANS)
 	"ash_weaver": {"base": "spider", "name": "Ash Weaver", "hp": 150.0, "bite": 26.0, "size": 1.0, "speed": 6.0, "radius": 0.8,
 		"weak": {"fire": 1.8}, "tough": {"bullet": 0.8}, "text": "A spider the size of a cart. It climbs what you build. Fire still undoes it."},
@@ -2457,8 +2471,8 @@ func die(slain: bool) -> void:
 		FoeTraits.on_die(self, slain)
 	if slain and champion != "":
 		_champion_die()
-	if has_meta("wanted"):
-		set_meta("fell_slain", slain)   # a town's named one (WWanted): slain, or only gone
+	if has_meta("wanted") or has_meta("tale"):
+		set_meta("fell_slain", slain)   # (a tale's beast too, WIsleFolk)   # a town's named one (WWanted): slain, or only gone
 	collision_layer = 0
 	level.sfx("dissolve", -4, global_position)
 	if slain:
@@ -3900,7 +3914,7 @@ func _afflict(p: Node3D) -> void:
 		hp = minf(max_hp, hp + float(spec.bite) * float(spec.drain))
 	if not level.has_method("afflict"):
 		return
-	for what in ["burn", "slow", "freeze"]:
+	for what in ["burn", "slow", "freeze", "root"]:
 		if spec.has(what):
 			FoeTraits._afflict_target(self, p, what, float(spec[what]))
 

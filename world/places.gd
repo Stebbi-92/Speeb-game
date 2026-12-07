@@ -377,6 +377,82 @@ const PEOPLE := {
 			"When the ghost herd crosses, the grass lies down flat. Get out of its way, then take what it leaves.",
 		],
 	},
+	# Late-comers to the far camps and towns (0.36): one more soul each, with a tale of their own
+	"corra": {
+		"name": "Corra Hale", "title": "Fleet-born", "at": "lenscamp", "off": Vector2(7, 4), "role": "healer", "robe": Color(0.34, 0.4, 0.44),
+		"greet": "You came by the lit lane. My great-grandmother came the dark way, with the Fleet, and did not go back.",
+		"about": "The Lamp Fleet sailed here looking for the Still Star. The Lamp-Mother led them, and her captain kept the log. The ship lies on the strand now. He is still aboard. I have watched her from the dunes all my life and never gone down to her.",
+		"rumors": [
+			"The Lamp-Mother lies on the strand of Quietglass, heeled over, her lamps all out. Her captain will not give up the log to anyone who has not beaten him.",
+			"The grey ships you meet at night are the Fleet's own. They still sail in line, as if the Lamp-Mother led them.",
+		],
+	},
+	"brynja": {
+		"name": "Brynja", "title": "Skald of Hearthholm", "at": "hearthholm", "off": Vector2(-10, 5), "role": "trader", "robe": Color(0.4, 0.3, 0.32),
+		"greet": "Say your name slowly. I will need it for the verse.",
+		"about": "A skald keeps the names a town cannot afford to lose. My teacher kept nine hundred. The dead took him in his own hall, and half of the names with him.",
+		"rumors": [
+			"The burnt longhouses on the lava field were halls once, with skalds of their own. The dead sit at the benches still.",
+			"Sigrun speaks the law. I speak the rest. Between us we remember most of it.",
+		],
+	},
+	"sabri": {
+		"name": "Sabri", "title": "Mirror-tender", "at": "hanging", "off": Vector2(11, 5), "role": "quartermaster", "robe": Color(0.6, 0.42, 0.28),
+		"greet": "Mind your eyes. The mirror throws the sun further than you would think.",
+		"about": "By day the mirror-fire talks to the caravans. By night it should burn, so they can find the rim. It has not burned at night since the forms learned to climb.",
+		"rumors": [
+			"When the mirror-fire burns at night, the caravans come in by the rim and not the canyon. Fewer of them die.",
+			"The Mirror Tower out on the Reach was here before the Hanging Town. Someone turned its mirror to the ground.",
+		],
+	},
+	# The near isles' own few (0.36): a keeper's kin, a wrecker family and a hermit, each in a small dwelling of
+	# their own (WIsleFolk.HAMLETS), not a town. They trade a little and each has a tale.
+	"solveig": {
+		"name": "Solveig", "title": "The keeper's daughter", "at": "croft", "off": Vector2(0, -5), "role": "oilwright", "robe": Color(0.3, 0.32, 0.3),
+		"greet": "A boat. We hear a boat about once a year. Come in out of the wind.",
+		"about": "My father kept the lamp on the point, before the lamp went out and he went with it. He rowed out one night to a ship on the rocks of Kalaja and did not row back. I kept his oil. I keep his grandson. That is all the keeping I have left in me.",
+		"rumors": [
+			"The stones on the heights have names cut in them. Ione at Mourner's Rest would give a lot to hear them read.",
+			"The Brines on Kalaja call themselves salvagers. My father had another word for them.",
+			"The hermit on the fen is kind, and mad, and knows every plant on the isles.",
+		],
+	},
+	"ketil": {
+		"name": "Ketil", "title": "Solveig's grandson", "at": "croft", "off": Vector2(5, 2), "role": "trader", "robe": Color(0.38, 0.36, 0.3),
+		"greet": "Is it true there are towns over there? With walls? And more than four people?",
+		"about": "I was born on this rock. I have seen the mainland every clear day of my life and never set foot on it. Gran says the water is full of teeth. I have a knife.",
+		"rumors": [
+			"There is a horse by the water at dusk sometimes. Its hooves are on backwards. Gran says not to look at it.",
+		],
+	},
+	"gaffer": {
+		"name": "Gaffer Brine", "title": "Salvager of Brine Cove", "at": "cove", "off": Vector2(0, -5), "role": "quartermaster", "robe": Color(0.32, 0.28, 0.24),
+		"greet": "What the sea brings in is anybody's. That is the law of the strand, and I am the one who wrote it.",
+		"about": "Four generations of Brines on this cove, and never one went hungry. People say things about how. People say things about everyone.",
+		"rumors": [
+			"The ships on our strand still have plenty in them. It is the crews you want to mind.",
+			"The keep up the hill bought our olives once. Then it stopped paying, and then it stopped answering.",
+		],
+	},
+	"nell": {
+		"name": "Nell Brine", "title": "Gaffer's granddaughter", "at": "cove", "off": Vector2(-5, 3), "role": "trader", "robe": Color(0.42, 0.34, 0.28),
+		"greet": "If Gaffer sold you anything, check it for weed. If I sold you anything, it is clean.",
+		"about": "I strip the wrecks. Gaffer counts. One day I will row out of here and he can count the gulls.",
+		"rumors": [
+			"The little ship on our strand has a crew that comes up for their wages every night. Nobody has paid them in sixty years.",
+			"On the fen there are lights that walk. Do not follow them. Gaffer's brother did.",
+		],
+	},
+	"osk": {
+		"name": "Brother Osk", "title": "Hermit of the Fen", "at": "stilts", "off": Vector2(0, -4), "role": "healer", "robe": Color(0.28, 0.32, 0.24),
+		"greet": "Step where I step. The fen has opinions about boots.",
+		"about": "I was a brother of the Drowned Chapel when it was dry. Then the sea came up and the brothers went, and I stayed to keep the bell. Lena took the bell. I keep the fen now. It keeps me.",
+		"rumors": [
+			"Something in the black water takes your legs and holds them. The fen calls them mire-grabbers. Do not stand still in the reeds.",
+			"The little lights over the water are bog-lights. Do not look at them long. They walk you into the deep places.",
+			"Old Mossback lies in the deep channel off my house. It takes my eel-traps. One day it will take me.",
+		],
+	},
 	"ash_lena": {
 		"name": "Lena", "title": "Ferryman's Widow", "at": "gallowmere", "off": Vector2(-12, 5), "role": "trader", "robe": Color(0.4, 0.34, 0.3),
 		"greet": "There is no water left to ferry. I sell what the lake gave back when it died.",
@@ -810,6 +886,18 @@ static var start := Vector2.ZERO
 
 static func spos(k: String) -> Vector2:
 	return settle_at.get(k, Vector2.ZERO)
+
+
+## What a place where people live is called: a town, or one of the near isles' small dwellings (WIsleFolk).
+static func place_name(k: String) -> String:
+	if SETTLEMENTS.has(k):
+		return str(SETTLEMENTS[k].name)
+	return str(WIsleFolk.HAMLETS.get(k, {}).get("name", k))
+
+
+## Whether a soul lives in a town (not in one of the near isles' dwellings).
+static func in_town(pid: String) -> bool:
+	return PEOPLE.has(pid) and SETTLEMENTS.has(str(PEOPLE[pid].at))
 
 
 static func bpos(i: int) -> Vector2:
