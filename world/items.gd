@@ -184,6 +184,12 @@ const DB := {
 	"book_sun": {"name": "The Glass-Grinder's Book", "kind": "book", "stack": 1, "value": 80, "color": Color(0.5, 0.62, 0.75), "text": "Left by the Dry River. Teaches the Sunglass Carbine."},
 	"book_steppe": {"name": "The Horn-Wright's Pattern", "kind": "book", "stack": 1, "value": 80, "color": Color(0.5, 0.62, 0.75), "text": "Left by the Spine-King. Teaches Far Plate."},
 	"book_domes": {"name": "The Dome Foundry Book", "kind": "book", "stack": 1, "value": 80, "color": Color(0.5, 0.62, 0.75), "text": "Left by the Lantern-Breaker. Teaches the Dome-steel Hand Cannon."},
+	# The far lands' gun-books: each teaches its land's own gun parts (see WArms.FAR_PARTS)
+	"book_fit_frost": {"name": "The Ice-Smith's Gun-Marks", "kind": "book", "stack": 1, "value": 90, "color": Color(0.62, 0.78, 0.9), "text": "Eydis's marks for gun-work in whale-bone and ice iron. Teaches the Whale-bone Stock and the Ice-iron Barrel."},
+	"book_fit_sun": {"name": "The Mirror-Wright's Notes", "kind": "book", "stack": 1, "value": 90, "color": Color(1.0, 0.72, 0.3), "text": "How the caravans ground sunglass and cast bronze. Teaches the Sunglass Scope and the Sun-bronze Receiver."},
+	"book_fit_steppe": {"name": "The Rider's Gun-Lore", "kind": "book", "stack": 1, "value": 90, "color": Color(0.9, 0.85, 0.7), "text": "Horn-work for shooting from a running cat. Teaches the Horn Grip and the Rider's Stock."},
+	"book_fit_quiet": {"name": "The Lens-Cutter's Leaf", "kind": "book", "stack": 1, "value": 90, "color": Color(0.75, 0.88, 1.0), "text": "A glass-cutter's working notes. Teaches the Lens-glass Sight and the Hushed Barrel."},
+	"book_fit_domes": {"name": "Dren's Armoury Sheets", "kind": "book", "stack": 1, "value": 90, "color": Color(0.5, 0.48, 0.46), "text": "Stamped and numbered, from the Command Dome. Teaches the Dome-steel Receiver and Dome-steel Rounds."},
 	"book_quiet": {"name": "The Archive of Forging", "kind": "book", "stack": 1, "value": 80, "color": Color(0.5, 0.62, 0.75), "text": "Left by the Archivist. Teaches the fifth step of work on arms: Far-forged."},
 	"book_ship": {"name": "The Shipwright's Folio", "kind": "book", "stack": 1, "value": 40, "color": Color(0.3, 0.38, 0.5), "text": "The Sloop-wright's drawings, salt-stained. Teaches the Sloop. The fifth fire brings it."},
 	"book_longboat": {"name": "The Longboat-wright's Book", "kind": "book", "stack": 1, "value": 60, "color": Color(0.28, 0.34, 0.46), "text": "Eight oars and a long keel. Teaches the Longboat. The sixth fire brings it."},
@@ -372,10 +378,15 @@ const PIECES := {
 	"banner": {"name": "Fellowship Banner", "group": "Home", "cost": {"cloth": 6, "wood": 4, "red_iron": 1}, "hp": 120.0, "text": "Wanderers see it from far off: at dawn a settler is likelier to come to a fire within 40 paces. Makes a place snug."},
 	"barricade": {"name": "Iron-bound Barricade", "group": "Defence", "cost": {"wood": 8, "red_iron": 3, "scrap": 2}, "hp": 1100.0, "text": "Stakes bound in red iron, on a floor's edge. Tougher than a palisade, and it cuts what presses on it."},
 	"lamppost": {"name": "Tar Lamp-post", "group": "Camp", "cost": {"tar": 2, "salt_crystal": 1, "scrap": 4, "stone": 2}, "hp": 300.0, "ward": 25.0, "text": "Tar burning behind salt glass. While it stands, no enemies spawn within 25 paces, and it never wants wood."},
+	# The far rungs: the stuff of the far lands, built at home
+	"lens_lamp": {"name": "Lens Lamp", "group": "Camp", "cost": {"lens_glass": 2, "dome_steel": 1, "stone": 4}, "hp": 500.0, "ward": 35.0, "text": "Stored light behind a Quietglass lens. While it stands, no enemies spawn within 35 paces. It never wants wood or oil."},
+	"dome_barricade": {"name": "Dome-steel Barricade", "group": "Defence", "cost": {"dome_steel": 3, "scrap": 6, "stone": 4}, "hp": 2000.0, "text": "Curved plate cut from a dome, on a floor's edge. Nearly twice as tough as an iron-bound barricade, and its edges cut what presses on it."},
+	"far_hearth": {"name": "Long-Hearth", "group": "Home", "cost": {"stone": 16, "ice_iron": 3, "steppe_horn": 1, "wood": 6}, "hp": 900.0, "ward": 30.0, "text": "A Frostmark long-fire of ice iron and stone, banked to burn for ever. Cook at it; it never wants wood, wards 30 paces, and a base with one is snugger by two."},
+	"pelt_bed": {"name": "Pelt Bed", "group": "Home", "cost": {"wood": 6, "white_pelt": 2, "wolf_pelt": 1, "steppe_horn": 1}, "hp": 220.0, "text": "A rider's bed of horn and far pelts. Sleep here: you wake here if you fall, and rested twenty minutes longer."},
 }
 const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "bench", "anvil", "planter", "rack", "coop", "featherbed", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall",
 	"floor", "wall", "window", "doorway", "door", "roof", "stairs", "stonewall", "spikes", "palisade", "barricade", "watchtower",
-	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "banner"]
+	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "banner", "lens_lamp", "dome_barricade", "far_hearth", "pelt_bed"]
 const GROUPS := ["Camp", "Frame", "Home", "Defence"]
 
 ## The kit model that shows a thing: in the world (a quest's find, laid on its crate) and as its picture
@@ -424,18 +435,18 @@ const LOOT := {
 	"kurgan": [["hide", 3, 2, 4], ["bone", 3, 2, 5], ["coin", 3, 3, 8], ["bell", 2, 1, 2], ["cloth", 2, 1, 3], ["fittings_rare", 2, 1, 1], ["fittings_storied", 1, 1, 1], ["icon", 1, 1, 1]],
 	# The far lands' own tables, for every far ruin's chests (their own stuff, far-tier ammunition and mending, the
 	# land's trinkets, now and then a far fitting): richer than the waste's, as the far lands are harder
-	"far_frost": [["ice_iron", 3, 1, 3], ["walrus_ivory", 2, 1, 2], ["arm_ring", 1, 1, 1], ["hide", 2, 2, 4], ["white_pelt", 1, 1, 2], ["rifle", 3, 30, 60],
+	"far_frost": [["book_fit_frost", 1, 1, 1], ["ice_iron", 3, 1, 3], ["walrus_ivory", 2, 1, 2], ["arm_ring", 1, 1, 1], ["hide", 2, 2, 4], ["white_pelt", 1, 1, 2], ["rifle", 3, 30, 60],
 		["shells", 3, 14, 28], ["rockets", 1, 1, 2], ["salve", 2, 1, 2], ["bandage", 2, 2, 4], ["salts", 1, 1, 2], ["meat", 2, 2, 4], ["coin", 2, 4, 10],
 		["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
-	"far_sun": [["sunglass", 3, 1, 3], ["sun_disc", 2, 1, 1], ["glass_beads", 2, 2, 5], ["dune_pelt", 1, 1, 2], ["rifle", 3, 30, 60], ["rounds", 2, 20, 40],
+	"far_sun": [["book_fit_sun", 1, 1, 1], ["sunglass", 3, 1, 3], ["sun_disc", 2, 1, 1], ["glass_beads", 2, 2, 5], ["dune_pelt", 1, 1, 2], ["rifle", 3, 30, 60], ["rounds", 2, 20, 40],
 		["shells", 2, 14, 28], ["rockets", 1, 1, 2], ["salve", 2, 1, 2], ["milk", 1, 1, 2], ["bandage", 2, 2, 4], ["salt", 2, 20, 40], ["coin", 2, 4, 10],
 		["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
-	"far_steppe": [["steppe_horn", 3, 1, 3], ["felt_charm", 2, 1, 2], ["gold_plaque", 1, 1, 1], ["hide", 3, 2, 5], ["wolf_pelt", 1, 1, 2], ["rifle", 3, 30, 60],
+	"far_steppe": [["book_fit_steppe", 1, 1, 1], ["steppe_horn", 3, 1, 3], ["felt_charm", 2, 1, 2], ["gold_plaque", 1, 1, 1], ["hide", 3, 2, 5], ["wolf_pelt", 1, 1, 2], ["rifle", 3, 30, 60],
 		["shells", 3, 14, 28], ["rockets", 1, 1, 2], ["salve", 2, 1, 2], ["milk", 2, 1, 2], ["bandage", 2, 2, 4], ["meat", 2, 2, 4], ["coin", 2, 4, 10],
 		["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
-	"far_quiet": [["lens_glass", 3, 1, 3], ["clear_stone", 2, 1, 2], ["sleeper_token", 2, 1, 2], ["rifle", 3, 30, 60], ["rounds", 2, 20, 40], ["rockets", 1, 1, 2],
+	"far_quiet": [["book_fit_quiet", 1, 1, 1], ["lens_glass", 3, 1, 3], ["clear_stone", 2, 1, 2], ["sleeper_token", 2, 1, 2], ["rifle", 3, 30, 60], ["rounds", 2, 20, 40], ["rockets", 1, 1, 2],
 		["salve", 2, 1, 2], ["salts", 1, 1, 2], ["bandage", 2, 2, 4], ["clockwork", 1, 1, 1], ["coin", 2, 4, 10], ["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
-	"far_domes": [["dome_steel", 3, 1, 3], ["dome_tag", 2, 1, 2], ["gunner_cards", 1, 1, 1], ["rifle", 4, 30, 60], ["shells", 3, 14, 28], ["rockets", 2, 1, 3],
+	"far_domes": [["book_fit_domes", 1, 1, 1], ["dome_steel", 3, 1, 3], ["dome_tag", 2, 1, 2], ["gunner_cards", 1, 1, 1], ["rifle", 4, 30, 60], ["shells", 3, 14, 28], ["rockets", 2, 1, 3],
 		["salve", 2, 1, 2], ["bandage", 3, 2, 4], ["meat", 2, 2, 4], ["coin", 2, 4, 10], ["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
 	"corpse": [["rounds", 3, 4, 10], ["shells", 5, 3, 8], ["bone", 3, 1, 3], ["cloth", 3, 1, 2], ["salt", 3, 2, 8], ["coin", 1, 1, 2], ["meat", 1, 1, 1], ["cigarettes", 1, 1, 6], ["matches", 2, 2, 6]],
 }

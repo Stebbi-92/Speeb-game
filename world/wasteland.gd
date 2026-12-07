@@ -3874,8 +3874,9 @@ func _needs_tick(delta: float) -> void:
 	var work := 1.6 if player.cur_speed > 4.5 else 1.0
 	var wn := WArms.worn(arms)
 	var nm := WRules.needs_mult()
-	food = maxf(0.0, food - delta * 100.0 / FOOD_SECONDS * work * float(wn.hunger) * nm)
-	rest = maxf(0.0, rest - delta * 100.0 / REST_SECONDS * float(wn.weary) * nm)
+	var fw := skills.wear_mult()   # the Far Walker
+	food = maxf(0.0, food - delta * 100.0 / FOOD_SECONDS * work * float(wn.hunger) * nm * fw)
+	rest = maxf(0.0, rest - delta * 100.0 / REST_SECONDS * float(wn.weary) * nm * fw)
 	var slow := (0.85 if rest <= 0.0 else (0.93 if rest < 20.0 else 1.0)) * float(wn.speed)
 	if ember_by == Net.me():
 		slow *= 0.85   # an ember in both hands
@@ -5233,12 +5234,17 @@ func comfort(at: Vector3) -> int:
 		for ib in inn_beds:
 			if (ib as Vector3).distance_to(at) < 4.0:
 				return 8
+		if skills and skills.has_reward("hearth_right") and far_town(settlement_at(at)):
+			return 8   # hearth-right: every far town's hearth is an inn to you
 		return 5
 	var fire := false
 	for pid in pieces:
 		var pc: Dictionary = pieces[pid]
 		if pc.kind in ["campfire", "cookpot", "stove"] and pc.pos.distance_to(at) < 10.0 and burning(pid):
 			fire = true
+	if builder.near_kind(at, "far_hearth", 10.0):
+		c += 1   # a long-hearth: never out, and snugger by one more
+		fire = true
 	if fire:
 		c += 1
 	if builder.near_kind(at, "bedroll", 5.0):
@@ -5248,7 +5254,7 @@ func comfort(at: Vector3) -> int:
 	var walls := 0
 	for pid in pieces:
 		var pc: Dictionary = pieces[pid]
-		if pc.kind in ["wall", "window", "doorway", "stonewall", "palisade", "barricade"] and pc.pos.distance_to(at) < 8.0:
+		if pc.kind in ["wall", "window", "doorway", "stonewall", "palisade", "barricade", "dome_barricade"] and pc.pos.distance_to(at) < 8.0:
 			walls += 1
 	if walls >= 3:
 		c += 1
@@ -5269,6 +5275,9 @@ func comfort(at: Vector3) -> int:
 func _wake_rested() -> void:
 	var c := comfort(player.global_position)
 	var mins := 5 + 5 * c + (10 if builder.near_kind(player.global_position, "featherbed", 3.0) else 0)   # feathers: a softer sleep
+	mins += 20 if builder.near_kind(player.global_position, "pelt_bed", 3.0) else 0   # far pelts: softer still
+	if skills.has_reward("hearth_right") and far_town(settlement_at(player.global_position)):
+		mins *= 2
 	rested = mins * 60.0
 	hud.notify("Rested (comfort %d of 8): more experience and breath for %d minutes." % [c, mins])
 
@@ -8660,7 +8669,7 @@ func award(kind: String, mult := 1.0) -> void:
 	if Net.dedicated or _pfail or not WSkills.XP.has(kind):
 		return
 	var amount := int(round(WSkills.XP[kind] * mult * (1.25 if rested > 0.0 else 1.0)))
-	var ups := skills.gain(amount)
+	var ups := skills.gain(amount, player != null and far_find(player.global_position) != "")   # the far lands also make a name
 	Game.gain_pxp(maxi(1, amount / 2))
 	if ui:
 		ui.xp_gained(amount)
@@ -21110,6 +21119,10 @@ func stock_at(role: String, k: String) -> Array:
 	var out: Array = Items.STOCK.get(role, []).duplicate()
 	if role == "trader" and smokeways:
 		out.append_array(smokeways.stocked_at(k))   # pilgrims' own brands, where they have been sold
+	# A far town's smith (or, with none, its trader) keeps the land's gun-book (see WArms.FAR_PARTS)
+	var shore := str(WPlaces.SETTLEMENTS.get(k, {}).get("shore", ""))
+	if shore != "" and WArms.FAR_PARTS.has(shore) and (role == "smith" or (role == "trader" and not _town_has_role(k, "smith"))):
+		out.append("book_fit_" + shore)
 	if WPlaces.SETTLEMENTS.has(k) and safety_of(k) >= 60:
 		for id in SAFE_STOCK.get(role, []):
 			if Items.DB.has(id) and not id in out:
@@ -21117,9 +21130,41 @@ func stock_at(role: String, k: String) -> Array:
 	return out
 
 
+func _town_has_role(k: String, role: String) -> bool:
+	for pk in WPlaces.PEOPLE:
+		if str(WPlaces.PEOPLE[pk].get("at", "")) == k and str(WPlaces.PEOPLE[pk].get("role", "")) == role:
+			return true
+	return false
+
+
 ## What a town's traders ask, against the usual, by how safe its roads are.
 func price_mult_at(k: String) -> float:
-	return (DANGER_PRICE if WPlaces.SETTLEMENTS.has(k) and safety_of(k) < 25 else 1.0) * (FEAST_PRICE if k == feast_town(day) else 1.0)
+	return (DANGER_PRICE if WPlaces.SETTLEMENTS.has(k) and safety_of(k) < 25 else 1.0) * (FEAST_PRICE if k == feast_town(day) else 1.0) * far_friend_mult(k)
+
+
+## What a renown reward brings at once, beyond what WSkills keeps: the mantle is given into the pack.
+func renown_taken(r: String) -> void:
+	match r:
+		"mantle":
+			give([["far_mantle", 1]])
+			hud.notify("A rider brings a bundle from Hearthholm: the Far-Walker's Mantle, sewn for you.")
+		"title":
+			hud.notify("In the far towns they call you %s now." % WSkills.TITLE)
+		"far_friend":
+			hud.notify("The far towns' traders know your name. They sell to you a fifth cheaper.")
+		"hearth_right":
+			hud.notify("Hearth-right: in any far town you sleep as at an inn.")
+
+
+## A friend of the far towns (a renown reward) buys a fifth cheaper in them.
+const FAR_FRIEND := 0.8
+func far_friend_mult(k: String) -> float:
+	return FAR_FRIEND if skills and skills.has_reward("far_friend") and far_town(k) else 1.0
+
+
+## Whether a town stands in the far lands (the Far Shores, Lens Camp, Hatch Post).
+func far_town(k: String) -> bool:
+	return str(WPlaces.SETTLEMENTS.get(k, {}).get("shore", "")) != ""
 
 
 # ------------------------------------------------------------------ feast days
@@ -25042,4 +25087,216 @@ func debug_gunicons() -> void:
 	var t1 = WGunIcons.cache.get(k1)
 	var tex_ok: bool = t0 is Texture2D and t1 is Texture2D and t1 != t0 and (t1 as Texture2D).get_width() == WGunIcons.SIZE.x
 	print("GUNICONS gun=%s part=%s first=%s once=%s key_changed=%s new_texture=%s made=%d" % [g, part, t0 is Texture2D, once, k1 != k0 and part in k1, tex_ok, gi.made_n if gi else -1])
+	get_tree().quit()
+
+
+## Testing aid: the late game's gear and growth. Far parts exist for every far land, fit guns, show on
+## them, are taught by a gun-book that drops in the land's ruins and is sold in its towns; the far build rungs
+## open at their fires and their pieces work; the level cap and late skills; renown from the far lands and its
+## far rewards; and an old character's skills and arms still load.
+func debug_fargear() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	var bits: Array = []
+	var all := true
+	# Far parts: 2 a land, each a real part with a cost, a look and a book, and each fits some gun
+	var parts_ok := true
+	var n_parts := 0
+	for land in WArms.FAR_PARTS:
+		var ps: Array = WArms.FAR_PARTS[land]
+		parts_ok = parts_ok and ps.size() >= 2 and ps.size() <= 3
+		for m in ps:
+			n_parts += 1
+			var at: Dictionary = ArmsDB.ATTACHMENTS.get(m, {})
+			var fits := 0
+			for g in ArmsDB.GUNS:
+				if m in WArms.mounts_for(g):
+					fits += 1
+			parts_ok = parts_ok and not at.is_empty() and WArms.PARTS.has(m) and str(at.get("far", "")) == land and WArms.part_needs(m) == "book_fit_" + land \
+				and Items.DB.has(WArms.part_needs(m)) and fits > 0 and not WArms.mods_text(at.get("mods", {})).is_empty()
+			# A clear trade-off: something better and something worse
+			var md: Dictionary = at.get("mods", {})
+			var up := false
+			var down := false
+			for k in md:
+				var better: bool = (float(md[k]) < 1.0) if k in ["rate", "reload", "kick", "spread"] else (float(md[k]) > 1.0)
+				up = up or better
+				down = down or not better
+			parts_ok = parts_ok and (up or at.get("quiet", false)) and (down or at.get("glint", false))
+	bits.append("parts=%s n=%d" % [parts_ok, n_parts])
+	all = all and parts_ok
+	# Drops: each land's ruins can give its gun-book, and its towns sell it
+	var drop_ok := true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4040
+	for land in WArms.FAR_PARTS:
+		var got := false
+		for it in Items.roll("far_" + land, 400, rng):
+			got = got or it[0] == "book_fit_" + land
+		var sold := false
+		for k in WPlaces.SETTLEMENTS:
+			if str(WPlaces.SETTLEMENTS[k].get("shore", "")) == land:
+				for role in ["smith", "trader"]:
+					sold = sold or ("book_fit_" + land) in stock_at(role, k)
+		drop_ok = drop_ok and got and sold
+		if not (got and sold):
+			bits.append("%s_drop=%s sold=%s" % [land, got, sold])
+	var not_waste: bool = not ("book_fit_frost" in stock_at("smith", "kiln"))
+	bits.append("drops=%s waste_clean=%s" % [drop_ok, not_waste])
+	all = all and drop_ok and not_waste
+	# Taught, made and fitted: barred before the book, made after it, and it changes the gun and shows on it
+	for f in ["book_fit_frost", "book_fit_sun", "book_fit_steppe", "book_fit_quiet", "book_fit_domes"]:
+		flags.erase(f)
+	var barred: bool = WArms.part_needs("whalebone_stock") != "" and not flags.has(WArms.part_needs("whalebone_stock"))
+	inv.add("book_fit_frost", 1)
+	var read: bool = read_book("book_fit_frost")
+	await get_tree().create_timer(0.3).timeout
+	var taught: bool = read and flags.has("book_fit_frost")
+	var g := "shotgun"
+	var before: Dictionary = WArms.mods(arms, g)
+	var want: Array = ["whalebone_stock", "ice_iron_barrel", "horn_grip", "lens_sight", "dome_receiver"]
+	arms.parts[g] = want.duplicate()
+	arms.mounts[g] = want.duplicate()
+	arms.grade[g + "/whalebone_stock"] = WArms.roll_grade(2)
+	var after: Dictionary = WArms.mods(arms, g)
+	var changed: bool = after.kick < before.kick and after.range > before.range and after.aim < before.aim
+	var model: Node3D = player.weapon._build(g, want)
+	var shown := {}
+	for c in model.get_children():
+		if c.has_meta("far_part"):
+			shown[str(c.get_meta("far_part"))] = true
+	model.free()
+	var shown_ok: bool = shown.size() == 5
+	# Through a save: far parts and their grades come back
+	var back: Dictionary = WArms.clean(arms.duplicate(true))
+	var kept: bool = back.mounts.get(g, []).size() == 5 and back.grade.has(g + "/whalebone_stock")
+	# The sunglass scope: sharper than the short scope, and it throws the sun by day
+	var mg := "machine_gun"
+	var glint_ok: bool = "sunglass_sight" in WArms.mounts_for(mg) and float(ArmsDB.SIGHTS.sunglass_sight.zoom) > float(ArmsDB.SIGHTS.combat_scope.zoom)
+	if not mg in arms.owned:
+		arms.owned.append(mg)
+	arms.parts[mg] = ["sunglass_sight"]
+	arms.mounts[mg] = ["sunglass_sight"]
+	arms.primary = mg
+	rearm()
+	await get_tree().create_timer(0.3).timeout
+	player.weapon._aim = 1.0
+	var day_glint: bool = player.weapon.gun() == mg and player.weapon.glints()
+	night = true
+	var night_glint: bool = player.weapon.glints()
+	night = false
+	player.weapon._aim = 0.0
+	glint_ok = glint_ok and day_glint and not night_glint
+	bits.append("barred=%s taught=%s changed=%s shown=%d kept=%s glint=%s" % [barred, taught, changed, shown.size(), kept, glint_ok])
+	all = all and barred and taught and changed and shown_ok and kept and glint_ok
+	# Build: the far rungs open at the seventh and eighth fires, the far materials too
+	var was_most = flags.get("most_lit", 0)
+	var was_lit := lit.duplicate()
+	lit = []
+	flags["most_lit"] = 6
+	var shut6: bool = not WBuildTiers.open(self, "lens_lamp") and not WBuildTiers.open(self, "far_hearth") and WBuildTiers.material_why(self, 4) != ""
+	flags["most_lit"] = 7
+	var at7: bool = WBuildTiers.open(self, "lens_lamp") and WBuildTiers.open(self, "dome_barricade") and not WBuildTiers.open(self, "far_hearth") \
+		and WBuildTiers.material_why(self, 4) == "" and WBuildTiers.material_why(self, 5) != ""
+	flags["most_lit"] = 8
+	var at8: bool = WBuildTiers.open(self, "far_hearth") and WBuildTiers.open(self, "pelt_bed") and WBuildTiers.material_why(self, 5) == ""
+	var tough: bool = float(Items.PIECES.dome_barricade.hp) > float(Items.PIECES.barricade.hp) * 1.5 \
+		and float(WBuildTiers.MATERIALS[5].hp) > float(WBuildTiers.MATERIALS[4].hp) and float(WBuildTiers.MATERIALS[4].hp) > float(WBuildTiers.MATERIALS[3].hp)
+	# A long-hearth makes a camp snugger by two
+	var spot: Vector3 = player.global_position + Vector3(70, 0, -60)
+	spot.y = terrain.height_at(spot.x, spot.z)
+	var snug0 := comfort(spot)
+	builder._rq_build(1, "far_hearth", spot + Vector3(2, 0, 0), 0.0)
+	builder._rq_build(1, "dome_barricade", spot + Vector3(-4, 0, 0), 0.0)
+	builder._rq_build(1, "lens_lamp", spot + Vector3(0, 0, 5), 0.0)
+	await get_tree().create_timer(0.4).timeout
+	var snug1 := comfort(spot)
+	var kinds := {}
+	for pid in pieces:
+		kinds[str(pieces[pid].kind)] = true
+	var built: bool = kinds.has("far_hearth") and kinds.has("dome_barricade") and kinds.has("lens_lamp")
+	var warded: bool = base_at(spot + Vector3(0, 0, 25)) >= 0
+	flags["most_lit"] = was_most
+	lit = was_lit
+	bits.append("build shut6=%s at7=%s at8=%s tough=%s built=%s snug=%d->%d warded=%s" % [shut6, at7, at8, tough, built, snug0, snug1, warded])
+	all = all and shut6 and at7 and at8 and tough and built and snug1 >= snug0 + 2 and warded
+	# Levels: the cap is higher, and the late skills open only from level 31
+	var sk := WSkills.new()
+	var to_cap := 0
+	var to_old := 0
+	for lv in range(1, WSkills.MAX_LEVEL):
+		to_cap += WSkills.need(lv)
+		if lv < 30:
+			to_old += WSkills.need(lv)
+	sk.level = 30
+	sk.points = 5
+	sk.ranks = {"hardy": 3, "mending": 3, "light_step": 1}
+	var late_barred: bool = sk.blocked("far_walker").begins_with("Opens at level")
+	var hp0 := sk.health_max()
+	sk.gain(WSkills.need(30))
+	var late_ok: bool = sk.level == 31 and sk.learn("far_walker") and sk.health_max() > hp0 and sk.wear_mult() < 1.0
+	var lates := 0
+	for t in WSkills.TREES:
+		for id in WSkills.TREES[t].skills:
+			if int(WSkills.SKILLS[id].get("level", 0)) >= WSkills.LATE_LEVEL:
+				lates += 1
+	var cap_ok: bool = WSkills.MAX_LEVEL >= 34 and late_barred and late_ok and lates == 4
+	bits.append("cap=%d to_cap=%d (was %d) late=%d late_ok=%s" % [WSkills.MAX_LEVEL, to_cap, to_old, lates, cap_ok])
+	all = all and cap_ok
+	# Renown: the far lands fill it before the cap; the far rewards open at their steps
+	var rk := WSkills.new()
+	rk.level = 20
+	rk.gain(4000, true)
+	var half: bool = rk.renown_xp == 2000 and rk.xp == 4000
+	rk.gain(4000, false)
+	var only_far: bool = rk.renown_xp == 2000
+	rk.gain(int(WSkills.RENOWN_STEP * 2.0 * 8.0), true)   # eight steps of renown, earned far off
+	var steps_ok: bool = rk.renown >= 8 and rk.renown_picks == rk.renown and rk.level < WSkills.MAX_LEVEL
+	var n_far := 0
+	for r in WSkills.RENOWN_REWARDS:
+		if WSkills.RENOWN_REWARDS[r].has("at"):
+			n_far += 1
+	var rk2 := WSkills.new()
+	rk2.level = WSkills.MAX_LEVEL
+	rk2.gain(WSkills.RENOWN_STEP)
+	var early_refused: bool = not rk2.take_reward("title") and rk2.renown_picks == 1
+	var titled: bool = rk.take_reward("title") and rk.title() != "" and not rk.take_reward("title")
+	var friend: bool = rk.take_reward("far_friend")
+	var hearth: bool = rk.take_reward("hearth_right")
+	var mantle: bool = rk.take_reward("mantle")
+	# What they do, on this survivor
+	var keep_sk := skills
+	skills = rk
+	var far_k := ""
+	for k in WPlaces.SETTLEMENTS:
+		if far_town(k):
+			far_k = k
+			break
+	var cheaper: bool = far_k != "" and far_friend_mult(far_k) < 1.0 and far_friend_mult("cinderwick") == 1.0
+	var fp: Vector2 = WPlaces.spos(far_k)
+	var inn_like: bool = comfort(Vector3(fp.x, terrain.height_at(fp.x, fp.y), fp.y)) == 8
+	var m0: int = inv.count("far_mantle")
+	renown_taken("mantle")
+	var given: bool = inv.count("far_mantle") == m0 + 1 and WArms.WEAR.far_mantle.has("ward")
+	skills = keep_sk
+	var rback := WSkills.new()
+	rback.from_data(rk.to_data())
+	var rkept: bool = rback.rewards.size() == 4 and rback.title() != "" and rback.renown == rk.renown
+	var renown_ok: bool = half and only_far and steps_ok and n_far >= 3 and early_refused and titled and friend and hearth and mantle and cheaper and inn_like and given and rkept
+	bits.append("renown half=%s far_only=%s steps=%s far_rewards=%d early_refused=%s title=%s friend=%s cheaper=%s hearth=%s inn=%s mantle=%s kept=%s" % [half, only_far, steps_ok, n_far, early_refused, titled, friend, cheaper, hearth, inn_like, given, rkept])
+	all = all and renown_ok
+	# An old character: capped at the old 30 with renown and a hall place, before any of this
+	var old := WSkills.new()
+	old.from_data({"xp": 0, "level": 30, "points": 2, "ranks": {"hardy": 3, "ward": 2}, "renown": 3, "rxp": 4000, "picks": 1, "rewards": ["hall", "barding"]})
+	var old_ok: bool = old.level == 30 and old.renown == 3 and old.renown_picks == 1 and old.rewards.size() == 2 and old.blocked("far_walker") != ""
+	old.gain(100)
+	old_ok = old_ok and old.xp == 100 and old.renown_xp == 4000   # levelling again from 30, renown kept
+	var old_arms: Dictionary = WArms.clean({"owned": ["shotgun", "pistol"], "parts": {"shotgun": ["long_barrel"]}, "mounts": {"shotgun": ["long_barrel"]}})
+	old_ok = old_ok and old_arms.mounts.shotgun == ["long_barrel"]
+	bits.append("old=%s" % old_ok)
+	all = all and old_ok
+	print("FARGEAR " + "  ".join(bits))
+	print("FARGEAR all=%s" % all)
 	get_tree().quit()

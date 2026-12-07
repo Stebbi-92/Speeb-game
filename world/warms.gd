@@ -43,6 +43,9 @@ const WEAR := {
 	"sheepskin": {"name": "Frostfolk Sheepskin", "slot": "cloak", "warm": 2.0, "guard": 0.04, "ward": "frost", "cost": {"hide": 6, "cloth": 2, "bone": 2}, "look": {"cloak": 2}, "text": "Wear it on the Frostmark. The cold no longer bites."},
 	"water_gourd": {"name": "Water Gourd", "slot": "neck", "ward": "sun", "cost": {"hide": 3, "salt": 6, "herb": 2}, "look": {"neck": 1}, "text": "Wear it on the Sunward Reach. You no longer go thirsty by day."},
 	"bone_compass": {"name": "Rider's Bone Compass", "slot": "hands", "ward": "steppe", "cost": {"bone": 6, "scrap": 3, "salt_crystal": 1}, "look": {"hands": 1}, "text": "Carry it on the Pale Steppe. It points true, and you are never lost."},
+	# Never made: the far towns give it to one whose name they know (a renown reward). "needs" no book ever teaches.
+	"far_mantle": {"name": "The Far-Walker's Mantle", "slot": "cloak", "warm": 2.0, "guard": 0.08, "weary": 0.9, "ward": "frost", "cost": {"white_pelt": 3, "wolf_pelt": 2, "cloth": 4}, "look": {"cloak": 2}, "needs": "renown_mantle",
+		"text": "Sewn for you in Hearthholm from three lands' pelts. Warm as sheepskin, it turns a blow, keeps the Frostmark's cold off, and you tire more slowly."},
 	"wraps": {"name": "Foot Wraps", "slot": "feet", "guard": 0.01, "speed": 1.03, "cost": {"cloth": 2}, "text": "Better than bare feet on hot ash."},
 	"boots": {"name": "Hobnail Boots", "slot": "feet", "warm": 0.5, "guard": 0.04, "speed": 1.05, "cost": {"cloth": 2, "bone": 2, "scrap": 3}, "text": "Sure footing. You walk faster."},
 }
@@ -163,7 +166,31 @@ const PARTS := {
 	"smooth_receiver": {"scrap": 24, "oil": 6, "salt_crystal": 2},
 	"piercing_rounds": {"scrap": 24, "stone": 6, "salt_crystal": 3},
 	"hollow_rounds": {"scrap": 14, "bone": 6, "tar": 2},
+	# The far parts: each land's own, made of its stuff once its gun-book is read (FAR_PARTS)
+	"whalebone_stock": {"walrus_ivory": 2, "ice_iron": 2, "hide": 2},
+	"ice_iron_barrel": {"ice_iron": 4, "scrap": 10, "tempered": 1},
+	"sunglass_sight": {"sunglass": 4, "scrap": 8, "clockwork": 1},
+	"sun_receiver": {"sunglass": 2, "sun_disc": 1, "scrap": 14, "oil": 2},
+	"horn_grip": {"steppe_horn": 3, "wolf_pelt": 1},
+	"rider_stock": {"steppe_horn": 3, "hide": 2, "cloth": 2},
+	"lens_sight": {"lens_glass": 3, "scrap": 8, "clockwork": 1},
+	"hush_barrel": {"lens_glass": 2, "scrap": 14, "cloth": 4},
+	"dome_receiver": {"dome_steel": 4, "scrap": 10, "tempered": 1},
+	"dome_rounds": {"dome_steel": 2, "scrap": 10},
 }
+## The far lands' own parts, by land, and the gun-book that teaches each land's. A gun takes a far part
+## wherever it takes the waste's part it grows from (ArmsDB.part_look); the rounds go in any gun that takes a load.
+const FAR_PARTS := {
+	"frost": ["whalebone_stock", "ice_iron_barrel"], "sun": ["sunglass_sight", "sun_receiver"], "steppe": ["horn_grip", "rider_stock"],
+	"quiet": ["lens_sight", "hush_barrel"], "domes": ["dome_receiver", "dome_rounds"],
+}
+const FAR_PART_LOOK := {"dome_rounds": "piercing_rounds"}
+
+
+## The gun-book a far part wants read first ("" for the waste's own parts).
+static func part_needs(m: String) -> String:
+	var land := str(ArmsDB.ATTACHMENTS.get(m, {}).get("far", ""))
+	return "book_fit_" + land if land != "" else ""
 
 ## Which of the waste's own parts each gun can take.
 const FRAME := {
@@ -215,6 +242,11 @@ const MOD_KEYS := ["dmg", "rate", "spread", "range", "reload", "kick", "aim", "c
 static func mounts_for(g: String) -> Array:
 	var out: Array = ArmsDB.GUNS[g].mounts.duplicate()
 	out.append_array(FRAME.get(g, []))
+	# The far parts, wherever the part each grows from fits
+	for land in FAR_PARTS:
+		for m in FAR_PARTS[land]:
+			if str(FAR_PART_LOOK.get(m, ArmsDB.part_look(m))) in out and not m in out:
+				out.append(m)
 	return out
 
 

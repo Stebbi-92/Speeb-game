@@ -15,6 +15,7 @@ _The body's stubbornness. To live another day._
 | **Light Step** | 2 | level 3 | Walk and run 5% faster for each rank. |
 | **Deep Pockets** | 2 | level 5 | Four more places in your pack for each rank. |
 | **Second Wind** | 1 | level 8 | Once a day, a blow that would fell you leaves you standing with a third of your health. |
+| **Far Walker** | 2 | level 31 | +15 most health, and you hunger and tire 8% slower, for each rank. |
 
 ## Arms
 
@@ -27,6 +28,7 @@ _The gun and the hand that holds it._
 | **Bandolier** | 2 | level 3 | Carry 100 more shells for each rank. |
 | **Grim Harvest** | 2 | level 5 | The fallen leave something behind more often. |
 | **Ward** | 3 | level 8 | Take 6% less harm for each rank. |
+| **Old Hand** | 2 | level 31 | Your shots and blows strike 5% harder and you load 8% faster, for each rank. |
 
 ## Craft
 
@@ -39,6 +41,7 @@ _Hands that make something of the ruin._
 | **Haggler** | 3 | level 3 | Buy 6% cheaper and sell 10% dearer for each rank. |
 | **Mason** | 2 | level 5 | What you build stands 30% stronger for each rank. |
 | **Tinker** | 1 | level 8 | Bandages, shells and oil come out of the making one more at a time. |
+| **Far Wright** | 2 | level 31 | What you build stands 15% stronger, and making costs 6% less, for each rank. |
 
 ## Faith
 
@@ -51,6 +54,7 @@ _What the beacons ask of those who keep them._
 | **Pilgrim** | 2 | level 3 | 10% more experience from everything for each rank. |
 | **Witness** | 1 | level 5 | Forms within 40 metres show on your compass at night. |
 | **Last Light** | 1 | level 8 | Within sight of a burning beacon, the forms' blows are halved. |
+| **Renowned** | 2 | level 31 | Renown comes 25% faster for each rank. |
 
 ## Experience
 
@@ -84,6 +88,24 @@ Six boons are things to do, not just numbers:
 - **Quick Camp:** one free campfire a night.
 - **Deep Diver:** half the breath when swimming.
 
+## Levels
+
+The last level is 42 (it was 30). The four late skills, one in each tree, open at level 31 as well as by the points spent in their tree.
+
 ## Renown
 
-Past level 30, experience fills renown instead. Each step of renown lets you pick one: a fresh start for your skills, the Barding of Renown for your cat, or another trophy place in your hall (up to five). The fellowship list shows each player's renown.
+Out in the far lands (Quietglass, the Thousand Domes and the Far Shores), half of all the experience you earn also fills a bar of renown, at any level. Past level 42, all experience fills it. A step of renown is 9,000.
+
+Each step of renown lets you pick one reward:
+
+| Reward | From renown | Does |
+|---|---|---|
+| **A fresh start** | 1 | Unlearn every skill and have the points back. |
+| **Barding of Renown** | 1 | Red and gold barding for your cat (once). |
+| **A trophy place** | 1 | One more trophy in the halls you tend (up to five). |
+| **A far name** | 2 | The far towns call you Far-Walker and greet you by it (once). |
+| **Friend of the far towns** | 4 | Traders in the far towns sell to you a fifth cheaper (once). |
+| **Hearth-right** | 6 | In any far town you sleep as at an inn, and wake rested twice as long (once). |
+| **The Far-Walker's Mantle** | 8 | A cloak sewn for you in Hearthholm: warm, it turns a blow, keeps the Frostmark's cold off and you tire less (once). |
+
+The fellowship list shows each player's renown.

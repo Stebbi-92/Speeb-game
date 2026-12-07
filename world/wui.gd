@@ -239,7 +239,7 @@ func skills_changed() -> void:
 	var extra := "    %d to spend  [%s]" % [s.points, Game.key_text("skills")] if s.points > 0 else ""
 	if s.renown_picks > 0:
 		extra += "    a renown reward to choose  [%s]" % Game.key_text("skills")
-	_xp_text.text = ("Level %d" % s.level) + ("   Renown %d" % s.renown if top_level else "") + extra
+	_xp_text.text = ("Level %d" % s.level) + ("   Renown %d" % s.renown if top_level or s.renown > 0 else "") + ("   " + s.title() if s.title() != "" else "") + extra
 	if _panel_name == "skills":
 		_draw_skills()
 
@@ -275,6 +275,11 @@ func _draw_skills() -> void:
 	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lv.add_theme_constant_override("separation", 4)
 	lv.add_child(_label(("Level %d    %d of %d toward the next" % [s.level, s.xp, WSkills.need(s.level)]) if s.level < WSkills.MAX_LEVEL else "Level %d    Renown %d    %d of %d toward the next" % [s.level, s.renown, s.renown_xp, WSkills.RENOWN_STEP], 17, PALE))
+	if s.level < WSkills.MAX_LEVEL and (s.renown > 0 or s.renown_xp > 0):
+		# Made in the far lands before the last level: half of what is earned there
+		lv.add_child(_label("Renown %d    %d of %d toward the next%s" % [s.renown, s.renown_xp, WSkills.RENOWN_STEP, "    " + s.title() if s.title() != "" else ""], 14, DIM))
+	elif s.title() != "":
+		lv.add_child(_label("Called %s in the far towns" % s.title(), 14, DIM))
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 6)
@@ -295,17 +300,19 @@ func _draw_skills() -> void:
 	_close_and_rule(top)
 	if s.renown_picks > 0:
 		# A step of renown: choose its reward
-		var rr := HBoxContainer.new()
-		rr.add_theme_constant_override("separation", 10)
+		var rr := HFlowContainer.new()
+		rr.add_theme_constant_override("h_separation", 10)
+		rr.add_theme_constant_override("v_separation", 6)
 		rr.add_child(_label("Renown reward:", 16, GOLD))
 		for r in WSkills.RENOWN_REWARDS:
 			var rw: Dictionary = WSkills.RENOWN_REWARDS[r]
-			var can: bool = not (r == "barding" and s.has_reward("barding")) and not (r == "hall" and s.rewards.count("hall") >= 2)
-			var b := _secondary(rw.name, func():
+			var why: String = s.reward_why(r)
+			var b := _secondary(rw.name + ("" if why == "" or why == "Taken" else "  (%s)" % why.to_lower()), func():
 				if s.take_reward(r):
+					w.renown_taken(r)
 					w._apply_skills()
 					w.char_save_soon()
-				_redraw(), can, 14)
+				_redraw(), why == "", 14)
 			b.tooltip_text = rw.text
 			rr.add_child(b)
 		_body.add_child(rr)
@@ -353,7 +360,7 @@ func _skill_card(id: String) -> Button:
 	var why := s.blocked(id)
 	var can := why == ""
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(232, 82)
+	b.custom_minimum_size = Vector2(232, 72)
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can else Control.CURSOR_ARROW
 	b.tooltip_text = sk.text + ("" if can else "\n" + why)
@@ -1861,6 +1868,9 @@ func _gun_view(side: VBoxContainer, a: Dictionary, g: String, bench: bool) -> vo
 			var nb := _secondary("Make %s  (%d)" % [WArms.NAMED[land][0], nf], func(): _rework(g, m2, 3, land), bench, 14)
 			nb.tooltip_text = "Uses one %s: Storied, with the %s trait." % [Items.iname("fit_" + land), WArms.TRAITS[WArms.NAMED[land][1]].name]
 			acts.add_child(nb)
+	elif WArms.part_needs(m2) != "" and not w.flags.has(WArms.part_needs(m2)):
+		# A far part: its land's gun-book teaches it (found in that land's ruins, or bought in its towns)
+		box.add_child(_wrap("Needs %s, found in the ruins of its land or sold in its towns." % Items.iname(WArms.part_needs(m2)), 14, DIM, 540))
 	else:
 		var c: Dictionary = _acost(WArms.PARTS[m2])
 		acts.add_child(_primary("Make", func(): _arms_pay(WArms.PARTS[m2], func():
@@ -2877,6 +2887,8 @@ func _talk(text: String) -> void:
 	var pd: Dictionary = WPlaces.PEOPLE[_talking]
 	_speaker_head(pd)
 	var line := WPlaces.words(text)
+	if text == str(pd.get("greet", "")) and w.skills.title() != "" and w.far_town(str(pd.get("at", ""))):
+		line = "%s. %s" % [w.skills.title(), line]   # a far town knows a name it has heard often (a renown reward)
 	var quote := PanelContainer.new()
 	var qs := StyleBoxFlat.new()
 	qs.bg_color = Color(1, 1, 1, 0.035)

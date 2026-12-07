@@ -16,14 +16,16 @@ const KIT_HOME := {"bed": ["fu-bedSingle", 1.3], "table": ["fu-table", 2.3], "ch
 	"chest": ["sv-chest", 3.1], "bench": ["sv-workbench", 4.5], "bedroll": ["sv-bedroll", 3.3],
 	"tent": ["sv-tent-canvas", 5.4], "barrel": ["sv-barrel", 3.5], "anvil": ["sv-workbench-anvil", 4.0],
 	# Later pieces: the Survival Kit's iron-bound box, the Castle Kit's long banner, the Pirate Kit's lookout ("is-" is isles/)
-	"strongbox": ["sv-box-large", 3.2], "banner": ["is-castle/flag-banner-long", 1.5], "watchtower": ["is-pirate/tower-watch", 1.5]}
+	"strongbox": ["sv-box-large", 3.2], "banner": ["is-castle/flag-banner-long", 1.5], "watchtower": ["is-pirate/tower-watch", 1.5],
+	"pelt_bed": ["fu-bedSingle", 1.3]}
 const KIT_SV := "res://assets/models/survival/"
 const KIT_IS := "res://assets/models/isles/"
 ## Building up: timber, then stone, iron and blackglass (see WBuildTiers.MATERIALS for costs and what opens each).
 const UPGRADES := ["wall", "window", "doorway", "floor"]
 ## Furniture that does the work of a camp piece
 const ACTS := {"bed": "bedroll", "stove": "cookpot", "shelf": "chest", "floorlamp": "lamp", "tent": "bedroll", "barrel": "chest", "anvil": "bench",
-	"strongbox": "chest", "brazier": "lamp", "lamppost": "lamp", "banner": "table", "featherbed": "bedroll"}
+	"strongbox": "chest", "brazier": "lamp", "lamppost": "lamp", "banner": "table", "featherbed": "bedroll",
+	"lens_lamp": "lamp", "far_hearth": "cookpot", "pelt_bed": "bedroll"}
 ## A watchtower marks the foes within this reach of it for anyone near its foot; a barricade cuts what presses on it.
 const WATCH_REACH := 60.0
 const WATCH_NEAR := 40.0
@@ -141,7 +143,7 @@ func _physics_process(delta: float) -> void:
 			for e in w.enemies:
 				if is_instance_valid(e) and e.is_alive() and e.global_position.distance_to(pc.pos) < WATCH_REACH:
 					e.reveal(0.8)
-		elif pc.kind == "barricade" and Net.authority():
+		elif pc.kind in ["barricade", "dome_barricade"] and Net.authority():
 			var along := Vector3(cos(pc.yaw), 0, -sin(pc.yaw))
 			for e in w.enemies:
 				if not is_instance_valid(e) or not e.is_alive():
@@ -190,7 +192,7 @@ func _placement(k: String) -> Dictionary:
 					hs.append(w.terrain.height_at((ci + c[0]) * GRID, (cj + c[1]) * GRID))
 				if base < hs.max() - 0.3 or base - hs.min() > 3.0:
 					out.ok = false
-		"wall", "stonewall", "doorway", "window", "palisade", "barricade":
+		"wall", "stonewall", "doorway", "window", "palisade", "barricade", "dome_barricade":
 			var lx := at.x - cell_c.x
 			var lz := at.z - cell_c.z
 			var e := Vector3.ZERO
@@ -406,7 +408,7 @@ func _rq_tier(by: int, pid: int, t: int, paid = null, hm := 1.0) -> void:
 		Net.call_peer(by, "_w_give", [_refund(mats[clampi(t, 1, mats.size() - 1)].cost, paid)])
 		return
 	var k: String = w.pieces[pid].kind
-	w.shared("_w_tier", [pid, t, float(Items.PIECES[k].hp) * float(mats[t].hp) * clampf(hm, 1.0, 1.6)])   # Mason counts as it does for a new piece
+	w.shared("_w_tier", [pid, t, float(Items.PIECES[k].hp) * float(mats[t].hp) * clampf(hm, 1.0, 2.1)])   # Mason counts as it does for a new piece
 
 
 ## A piece rebuilt in its new tier, where it stood.
@@ -437,7 +439,7 @@ func key_of(k: String, p: Vector3, yaw: float) -> String:
 	match k:
 		"floor", "roof":
 			return "%s:%d:%d" % [k, ci, cj]
-		"wall", "stonewall", "doorway", "window", "palisade", "barricade":
+		"wall", "stonewall", "doorway", "window", "palisade", "barricade", "dome_barricade":
 			if absf(sin(yaw)) > 0.5:
 				return "edge:v:%d:%d" % [roundi(p.x / GRID), floori(p.z / GRID)]
 			return "edge:h:%d:%d" % [floori(p.x / GRID), roundi(p.z / GRID)]
@@ -460,7 +462,7 @@ func _rq_build(by: int, k: String, p: Vector3, yaw: float, hm := 1.0, paid = nul
 		return
 	var pid: int = w.piece_next
 	w.piece_next += 1
-	w.shared("_w_piece", [pid, k, p, yaw, float(Items.PIECES[k].hp) * clampf(hm, 1.0, 1.6)])
+	w.shared("_w_piece", [pid, k, p, yaw, float(Items.PIECES[k].hp) * clampf(hm, 1.0, 2.1)])
 	if k in Wasteland.FIRE_KINDS:
 		w.shared("_w_fuel", [pid, w.world_hours() + Wasteland.FUEL_START])
 	if acts(k) == "chest":
@@ -650,7 +652,7 @@ func _make(k: String, is_ghost: bool, tier := 0, footing := true) -> Node3D:
 		return n
 	match k:
 		"floor":
-			var fm: Material = [m.wood, m.stone, m.iron, _bound(3)][clampi(tier, 0, 3)]
+			var fm: Material = [m.wood, m.stone, m.iron][tier] if tier < 3 else _bound(tier)
 			_part(n, body, Vector3(GRID, 1.2, GRID), Vector3(0, -0.45, 0), fm if tier > 0 or is_ghost else m.darkwood, is_ghost)
 			if tier == 0 and not is_ghost:
 				_kit(n, "planks", Vector3(GRID, 1.0, GRID), Vector3(0, 0.12, 0), 0.0)
@@ -911,14 +913,53 @@ func _make(k: String, is_ghost: bool, tier := 0, footing := true) -> Node3D:
 				l.omni_range = 18.0
 				l.position = Vector3(0, 2.7, 0.55)
 				n.add_child(l)
-		"barricade":
-			# Kenney's fortified fence: three paces of stakes bound in iron, on a floor's edge
+		"barricade", "dome_barricade":
+			# Kenney's fortified fence: three paces of stakes bound in iron, on a floor's edge (dome steel: the
+			# same, clad in curved grey plate)
 			_part(n, body, Vector3(GRID, 3.0, 0.45), Vector3(0, 1.5, 0), null, is_ghost)
 			if is_ghost:
 				_part(n, null, Vector3(GRID, 3.0, 0.3), Vector3(0, 1.5, 0), m.wood, true)
 			else:
-				_kit(n, "sv-fence-fortified", Vector3(GRID / 0.5, 5.8, 6.0), Vector3.ZERO, 0.0)
-				_part(n, null, Vector3(GRID, 1.0, 0.4), Vector3(0, -0.5, 0), m.darkwood, false)
+				_kit(n, "sv-fence-fortified", Vector3(GRID / 0.5, 5.8, 6.0), Vector3.ZERO, 0.0, 4 if k == "dome_barricade" else 0)
+				_part(n, null, Vector3(GRID, 1.0, 0.4), Vector3(0, -0.5, 0), m.darkwood if k == "barricade" else _bound(4), false)
+				if k == "dome_barricade":
+					for y in [0.7, 1.9]:
+						_part(n, null, Vector3(GRID * 0.96, 0.9, 0.12), Vector3(0, y, 0.24), _bound(4), false)
+		"lens_lamp":
+			# A lamp-post of dome steel with a Quietglass lens for a head: stored light, cold and white
+			_part(n, body, Vector3(0.3, 3.0, 0.3), Vector3(0, 1.5, 0), null, is_ghost)
+			if is_ghost:
+				_part(n, null, Vector3(0.2, 3.0, 0.2), Vector3(0, 1.5, 0), m.iron, true)
+			else:
+				_kit(n, "is-grave/lightpost-single", Vector3.ONE * 2.4, Vector3.ZERO, 0.0, 4)
+				var lens := StandardMaterial3D.new()
+				lens.albedo_color = Color(0.8, 0.9, 1.0, 0.55)
+				lens.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				lens.emission_enabled = true
+				lens.emission = Color(0.75, 0.88, 1.0)
+				lens.emission_energy_multiplier = 1.6
+				_part(n, null, Vector3(0.34, 0.34, 0.34), Vector3(0, 2.75, 0.55), lens, false)
+				var l := OmniLight3D.new()
+				l.light_color = Color(0.82, 0.9, 1.0)
+				l.light_energy = 2.4
+				l.omni_range = 22.0
+				l.position = Vector3(0, 2.7, 0.55)
+				n.add_child(l)
+		"far_hearth":
+			# A Frostmark long-fire: a long stone kerb bound in ice iron, banked coals along it that never go out
+			_part(n, body, Vector3(3.0, 0.5, 1.2), Vector3(0, 0.25, 0), null if not is_ghost else m.stone, is_ghost)
+			if not is_ghost:
+				_part(n, null, Vector3(3.0, 0.45, 1.2), Vector3(0, 0.22, 0), m.stone, false)
+				for sx in [-1, 1]:
+					_part(n, null, Vector3(3.04, 0.1, 0.12), Vector3(0, 0.42, sx * 0.56), _bound(5), false)
+				var coal := StandardMaterial3D.new()
+				coal.albedo_color = Color(0.2, 0.08, 0.04)
+				coal.emission_enabled = true
+				coal.emission = Color(1.0, 0.4, 0.12)
+				coal.emission_energy_multiplier = 1.2
+				_part(n, null, Vector3(2.6, 0.08, 0.8), Vector3(0, 0.47, 0), coal, false)
+				for i in 2:
+					_fire(n, Vector3(-0.7 + i * 1.4, 0.55, 0), 1.6, 12.0)
 		"shrine":
 			_part(n, body, Vector3(2.2, 1.2, 1.4), Vector3(0, 0.6, 0), null, is_ghost)
 			if is_ghost:
@@ -971,7 +1012,7 @@ func _bound(tier: int) -> Material:
 		var im: StandardMaterial3D = (w._m.iron as StandardMaterial3D).duplicate()
 		im.metallic = 0.7
 		im.roughness = 0.45
-		if tier >= 3:
+		if tier == 3:
 			# Blackglass: basalt glass set in the stone, dark and glossy, with a faint ember in it
 			im.albedo_color = Color(0.09, 0.08, 0.1)
 			im.metallic = 0.35
@@ -979,6 +1020,19 @@ func _bound(tier: int) -> Material:
 			im.emission_enabled = true
 			im.emission = Color(0.35, 0.12, 0.05)
 			im.emission_energy_multiplier = 0.15
+		elif tier == 4:
+			# Dome steel: dull grey plate from the Thousand Domes
+			im.albedo_color = Color(0.44, 0.43, 0.41)
+			im.metallic = 0.85
+			im.roughness = 0.38
+		elif tier >= 5:
+			# Ice iron: pale blue Frostmark iron, cold to look at, with a faint glow of the glacier in it
+			im.albedo_color = Color(0.6, 0.74, 0.86)
+			im.metallic = 0.8
+			im.roughness = 0.22
+			im.emission_enabled = true
+			im.emission = Color(0.3, 0.5, 0.7)
+			im.emission_energy_multiplier = 0.08
 		_bound_m[tier] = im
 	return _bound_m[tier]
 
@@ -1009,7 +1063,7 @@ func _kit_wall(n: Node3D, body: StaticBody3D, k: String, tier: int, is_ghost: bo
 	var model: String = KIT_WALLS[k][0 if tier == 0 else 1]
 	_kit(n, model, Vector3.ONE * GRID, Vector3(0, 0, GRID * 0.45), PI * 0.5, tier)
 	# A footing below the ground line, for walls on a slope
-	var foot: Material = [m.darkwood, m.stone, m.iron, _bound(3)][clampi(tier, 0, 3)]
+	var foot: Material = [m.darkwood, m.stone, m.iron][tier] if tier < 3 else _bound(tier)
 	if not is_ghost:
 		if footing:
 			_part(n, null, Vector3(GRID, 1.0, 0.34), Vector3(0, -0.5, 0), foot, false)
@@ -1040,6 +1094,12 @@ func _kit_home(n: Node3D, body: StaticBody3D, k: String, is_ghost: bool) -> void
 		_part(n, body, Vector3(maxf(ab.size.x, 0.3), tall, maxf(ab.size.z, 0.3)), Vector3(0, tall * 0.5, 0), null, false)
 		if k == "stove":
 			_fire(n, Vector3(0, ab.size.y * 0.75, 0), 1.3, 8.0)
+		elif k == "pelt_bed":
+			# Far pelts heaped on it, white and grey
+			var pelt := StandardMaterial3D.new()
+			pelt.albedo_color = Color(0.9, 0.9, 0.88)
+			pelt.roughness = 1.0
+			_part(n, null, Vector3(ab.size.x * 0.9, 0.08, ab.size.z * 0.55), Vector3(0, ab.size.y * 0.55, ab.size.z * 0.12), pelt, false)
 		elif k == "floorlamp":
 			var l := OmniLight3D.new()
 			l.light_color = Color(1.0, 0.78, 0.5)

@@ -148,6 +148,7 @@ Eight places to wear things: head, eyes, face, neck, body, cloak, hands and feet
 | **Tar Boots** | Feet | 4 Heartwood, 2 Red Iron, 3 Hide | Wear them in the Tar Marsh. The tar no longer holds your feet. |
 | **Foot Wraps** | Feet | 2 Cloth | Better than bare feet on hot ash. |
 | **Hobnail Boots** | Feet | 2 Cloth, 2 Bone, 3 Scrap Iron | Sure footing. You walk faster. |
+| **The Far-Walker's Mantle** | Cloak | never made | Given by the far towns at renown 8. Warm as sheepskin, turns a blow, keeps the Frostmark's cold off, and you tire more slowly. |
 
 ## Far arms
 
@@ -158,6 +159,25 @@ Three arms are made only from the far shores' materials. Each is taught by a boo
 | **Sunglass Carbine** | long gun | One fast, flat rifle round. Taught by the Glass-Grinder's Book (the Dry River). |
 | **Dome-steel Hand Cannon** | side arm | Two shells, seven pellets each. Staggers heavy forms. Taught by the Dome Foundry Book (the Lantern-Breaker). |
 | **Ice-iron War-pick** | blade | Goes through any plate, and freezes lesser forms a moment. Taught by the Ice-Smith's Notes (the Glacier Mother). |
+
+## Far parts
+
+Each far land has its own gun-work. A land's **gun-book** teaches its two parts: it turns up in that land's ruins now and then, and its towns sell it (the smith, or the trader where there is no smith). Made at a bench from the land's own stuff, a far part goes on any gun that takes the waste's part it grows from, and it can be reworked with fittings like any other. Each one is good at one thing and costs you another.
+
+| Part | Land | Place | Cost | Does |
+|---|---|---|---|---|
+| **Whale-bone Stock** | Frostmark | Stock | 2 Walrus Ivory, 2 Ice Iron, 2 Hide | Much less kick and a tighter spread. Heavy at the shoulder: slow to raise. |
+| **Ice-iron Barrel** | Frostmark | Barrel | 4 Ice Iron, 10 Scrap Iron, 1 Tempered Steel | Hits harder and further. Slower between shots, slower to raise. |
+| **Sunglass Scope** | Sunward Reach | Sight | 4 Sunglass, 8 Scrap Iron, 1 Clockwork | The sharpest glass after the sniper's scope; better head shots. By day it throws the sun, and foes see you from further off. |
+| **Sun-bronze Receiver** | Sunward Reach | Receiver | 2 Sunglass, 1 Sun Disc, 14 Scrap Iron, 2 Lamp Oil | Fires much faster. Runs hot: more kick, a little wider. |
+| **Horn Grip** | Pale Steppe | Grip | 3 Steppe Horn, 1 Steppe Wolf Pelt | The gun comes up in a blink. Holds a little looser. |
+| **Rider's Stock** | Pale Steppe | Stock | 3 Steppe Horn, 2 Hide, 2 Cloth | Quick to raise and to load. A little wild. |
+| **Lens-glass Sight** | Quietglass | Sight | 3 Lens Glass, 8 Scrap Iron, 1 Clockwork | Tight and true, better head shots. Slow to find in a hurry. |
+| **Hushed Barrel** | Quietglass | Barrel | 2 Lens Glass, 14 Scrap Iron, 4 Cloth | The shot is as quiet as a suppressor's. Less reach and a little less harm. |
+| **Dome-steel Receiver** | Thousand Domes | Receiver | 4 Dome Steel, 10 Scrap Iron, 1 Tempered Steel | Hits much harder and goes through plate. Slow, and it kicks. |
+| **Dome-steel Rounds** | Thousand Domes | Load | 2 Dome Steel, 10 Scrap Iron | Through plate, and still hard on flesh. They kick. |
+
+The gun-books: the Ice-Smith's Gun-Marks (Hearthholm, Rimefold), the Mirror-Wright's Notes (the Hanging Town, Shadewell), the Rider's Gun-Lore (Hornring), the Lens-Cutter's Leaf (Lens Camp) and Dren's Armoury Sheets (Hatch Post).
 
 ## Far-forged
 

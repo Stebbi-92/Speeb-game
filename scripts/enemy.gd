@@ -3429,6 +3429,8 @@ func sees(p: Node3D) -> bool:
 		reach *= 0.55   # a friend crouching far off counts too
 	if p == level.player and level.has_method("power_k"):
 		reach *= 1.0 - 0.45 * level.power_k("hush")
+	if p == level.player and p.get("weapon") != null and p.weapon.has_method("glints") and p.weapon.glints():
+		reach *= 1.4   # a sunglass scope raised by day throws the sun: they see it from far off
 	if d > reach:
 		return false
 	var fwd := Vector3(sin(rotation.y), 0, cos(rotation.y))
