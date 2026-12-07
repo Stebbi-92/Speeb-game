@@ -18,6 +18,14 @@ boards most (each named ship's keepsake once); it lights the lighthouses of the 
 always, the far lands' at its choosing), slows in the Kelp Forest, and may build the longboat at the sixth fire. The Order keeps' day-book step is played when the dump has one;
 --fake-keeps puts stand-ins in (three far home ruins, and the step after the fourth fire) to measure it now.
 
+The late content (0.35-0.36): the ninth fire's coals are the shrine-bowl trials (teller, helper's oil, the bowl's
+flame kept against its shore's forms and warden, the coal carried off the shore); the fouled vigils are a little
+longer and the ninth is fought out with the Voice Below. The far lands' rare places (guard or rite, a named find),
+far beasts hunted, far errands, the far gun-books and the parts they teach, the far build rungs at the seventh and
+eighth fires, and growth to level 42 with renown and its far rewards (by the far-gear author's hourly estimate). The
+near isles' dwellings and their tales, the Lamp-Mother's drowned captain for the Fleet Log, Corra's, Brynja's and
+Sabri's tales, and the eighth bowl's Far Shore heart (d["heart_lands"]). Older dumps without these keep the old play.
+
 Usage: python3 tools/roadbot.py world.json [--pace normal] [--json out.json] [--log out.log] [--fake-keeps]
 """
 import argparse
@@ -41,9 +49,12 @@ FAR_GREAT_FIGHT = 28.0
 KRAKEN_FIGHT = 25.0
 FLEET_SEARCH = 12.0  # once its lane is lit, any crate of Quietglass keeps the log (world/wasteland.gd key_find):
                      # the nearest of its places, its forms, its chest
-SHRINE = 6.0         # light a shrine-bowl, take its coal
 DEEP_RENDER = 8.0
-LIP_VIGIL = 150 / 60 + 15  # the ninth vigil: the thing below comes up
+# The ninth vigil (world/mouth.gd): 150 s of vigil, but the flame holds only when the Voice Below falls (3,600 health,
+# a little over a Far Shore great one's 2,900 to 3,400), with fouled waves and three smothers to break; Gallowmere's
+# rifles help a little. A far great fight is 28 with its going; this one is fought where it stands.
+LIP_VIGIL = 150 / 60 + 22
+FOULED_EXTRA = 1.5   # a fouled bowl's vigil (fires six to eight, world/vigils.gd): every third wave the drowned come up
 DAY = 40.0           # a whole day and night (DAY_SECONDS)
 NIGHT = 15.0         # of which dark
 SEVENTH = 18.0       # a seventh night's raid, held at a base
@@ -56,6 +67,7 @@ SIDE = {
     "errand":  [0.0, 22.0, 0.6],     # takes a town's errand on a first visit, and does it
     "ruin":    [120.0, 4.0, 0.7],    # a ruin with a story
     "delve":   [350.0, 18.0, 0.8],   # a delve: down, its keepers, its chest
+    "rare":    [350.0, 7.0, 0.85],     # a far land's rare place (world/rares.gd): its guard or rite, its find
     "lair":    [500.0, GREAT_FIGHT, 0.5],  # a great one near the way
     "wayside": [60.0, 1.5, 0.6],
     "event":   [0.0, 5.0, 0.5],      # a roaming event in reach, joined
@@ -93,6 +105,57 @@ KELP_SLOW = 0.45      # a boat in the Kelp Forest (KELP_R 170 m) goes this fast
 LONGBOAT_BUILD = 40.0
 LONGBOAT_TAKEN = 0.5
 LONGBOAT = 10.5 * 0.6  # it sails a little slower than the sloop (10.5 to 12 m/s)
+
+# The shrine-bowl trials (world/bowls.gd, world/quests.gd bowl_<land>): the ninth fire's three coals. Once eight fires
+# burn, a teller in one of the shore's towns tells of the bowl; a helper in the other gives its oil; the bowl's
+# flame is kept 105 s against the shore's forms in waves (every 8 s while there is room), and at 30 s left its
+# warden comes (a named champion, 1.5x a champion's doubled health); it holds when the warden is down. The coal is
+# trailed at night by the shore's forms (every 16 s) until it is off the shore; the teller pays for the telling.
+BOWL_TRIAL = 105 / 60 + 3.0 + 5.0   # the vigil, setting about the bowl and clearing round it, the warden
+COAL_PURSUIT = 4.0   # carrying a coal off its shore after dark: the forms that come at its bearer
+# The near isles' own (world/isle_folk.gd, world/quests.gd croft1/cove1/cove2/stilts1): a dwelling on Hrafnsey,
+# Kalaja and the Sunk Fen, found on landing there, each with a tale that asks something besides a fetch.
+HAMLET = 8.0         # come to a dwelling: talk, trade, the map marks, a tale offered
+ESCORT = 3.0         # Ketil kept close in the boat, set down at the old pier, waved off (The Mainland)
+WRECK_HOLD = 15.0    # a night held at a wreck till dawn: her drowned crew in waves every 14 s (The Wages of the Drowned)
+WAIT_DARK = 8.0      # waiting for dark at a night task: most of the wait goes on other things nearby
+MOSSBACK = 12.0      # Old Mossback, from a boat over the fen's deep channel
+WRECK_SEARCH = 6.0
+CAPTAIN_FIGHT = 12.0  # the Lamp-Mother's drowned captain and his crew (drowned, kelp drowners), his chest: the Fleet Log
+NIGHT_WATCH = 8.0    # a town kept by night against the forms: kill 10 within sight (The Mirror-Fire by Night)
+# The far lands' rare places (world/rares.gd): one of a kind, a scene and a named find; a guard that rises (three of the
+# land's forms) with the find in the chest, or a rite (lay an arm-ring or a rag, light a lamp, turn the mirror by day).
+RARE_GUARD = 7.0
+RARE_RITE = 3.0
+ARM_RING_SEARCH = 5.0  # the Law-Rock wants a silver arm-ring: from the Frostmark's chests, if none found yet
+# The far beasts (WBeast.FAR_FAUNA): two prey and a hunter on each Far Shore; their pelts sell well and the pelt
+# bed wants one. A normal fellowship hunts the land's hunter once, for its pelt.
+FAR_HUNT = 8.0
+FAR_HUNT_TAKEN = 0.7
+# Far errands: the far towns ask their land's own goods and pay 2.5x, with the land's stuff and now and then a rare
+# fitting. Gathering the goods takes longer than a waste errand (22).
+FAR_ERRAND = 28.0
+FAR_ERRAND_TAKEN = 0.7
+# Far gear (world/warms.gd, world/items.gd book_fit_<land>): each far land's gun-book (sold by its towns' smiths and
+# traders, or in its chests) teaches two far parts, made at a bench from the land's own stuff (3 or 4 of it).
+FAR_BOOK = 0.7        # of first visits to a far land's town, the share where the book is bought (else its first delve)
+FAR_PART = 12.0       # gather the land's stuff, make and fit the part
+FAR_PARTS = {"frost": ["Whale-bone Stock", "Ice-iron Barrel"], "sun": ["Sunglass Scope", "Sun-bronze Receiver"],
+             "steppe": ["Horn Grip", "Rider's Stock"], "quiet": ["Lens-glass Sight", "Hushed Barrel"],
+             "domes": ["Dome-steel Receiver", "Dome-steel Rounds"]}
+# Far build rungs (world/build_tiers.gd): Far Lights at the seventh fire (lens lamp, dome-steel barricade, Dome Steel
+# walls: lens glass and dome steel), Long-Hearth at the eighth (long-hearth, pelt bed, Ice Iron walls: ice iron,
+# steppe horn, a pelt). Built at the base at the start of an evening once the stuff's lands are known.
+RUNGS = [(7, "Far Lights", ("quiet", "domes")), (8, "Long-Hearth", ("frost", "steppe"))]
+RUNG_BUILD = 25.0
+DOMES_TRIP = 0.5      # after the seventh fire nothing on the road leads to the Domes (the eighth bowl wants a Far
+                      # Shore heart): the share of fellowships that go for dome steel (the Far Lights rung) anyway
+# Growth (world/skills.gd): experience as the far-gear author estimates it, about 2,000 an hour (level 30 near hour 63)
+# and 2,600 in the far lands, where half of it fills renown as well (9,000 a step); past the cap all of it does.
+# The late levels (31 to 42, each a point toward the late skills) and the far renown rewards (2/4/6/8) are milestones.
+XP_HOME = 1750.0
+XP_FAR = 2600.0
+FAR_KEYS = ("quiet", "domes", "frost", "sun", "steppe")
 FAR_PLACE = 0.5      # of a far land's own places a normal fellowship takes in while there for a key
 HOME_LANDS = ("ash", "salt", "dunes", "forest", "basalt", "marsh")
 # The far lands' own tales (world/quests.gd STORIES, 0.33): [title, teller, kind of place, who it is brought to,
@@ -330,6 +393,27 @@ class Bot:
         self.lane_asked = set()   # far places whose lane the fellowship has chosen to light or not
         self.longboat = False
         self.kelp_seen = False
+        g = self.d.get("growth", {})
+        self.max_level = int(g.get("max_level", 42))
+        self.late_level = int(g.get("late_level", 31))
+        self.renown_step = float(g.get("renown_step", 9000))
+        self.far_renown = float(g.get("far_renown", 0.5))
+        self.renown_rewards = sorted(((int(v["at"]), v["name"]) for v in g.get("rewards", {}).values()), key=lambda x: x[0]) or \
+            [(2, "A far name"), (4, "Friend of the far towns"), (6, "Hearth-right"), (8, "The Far-Walker's Mantle")]
+        self.xp = 0.0
+        self.level = 1
+        self.level_at = {}       # level -> hour reached
+        self.renown_xp = 0.0
+        self.renown = 0
+        self.renown_at = {}      # renown -> hour reached
+        self.books = set()       # far lands whose gun-book is read
+        self.parts = []          # far parts made
+        self.rungs = set()       # far build rungs built
+        self.hamlets = set()     # the near isles' dwellings come to
+        self.hunts = set()       # far lands whose hunter has been hunted
+        self.rares = set()       # rare places taken (their finds)
+        self.trials = []         # [land, hour] of the shrine-bowl trials kept
+        self.far_errands = 0
 
     # -------------------------------------------------------------- the record
     def note(self, kind, text, milestone=False, goal=True):
@@ -370,7 +454,55 @@ class Bot:
         while self.pace != "rush" and int(self.t // SESSION) > self.sessions_seen:
             self.sessions_seen += 1
             self.t += UPKEEP
+            self.build_rungs()
+        self.grow(self.t - before)
         return before
+
+    # -------------------------------------------------------------- growth (world/skills.gd)
+    def grow(self, mins):
+        """Experience for minutes played (nights, upkeep and all, as the author's hourly rate counts them).
+        Experience as the far-gear author estimates it, by where the fellowship is; the late levels and the far
+        renown rewards are milestones (levels to 30 are noted, as before this content they were not counted)."""
+        if mins <= 0:
+            return
+        far = self.w.isle_at(self.pos) in FAR_KEYS
+        gain = mins / 60.0 * (XP_FAR if far else XP_HOME)
+        ren = gain * self.far_renown if far else 0.0
+        if self.level >= self.max_level:
+            ren += gain
+            gain = 0.0
+        self.xp += gain
+        while self.level < self.max_level and self.xp >= self.need(self.level):
+            self.xp -= self.need(self.level)
+            self.level += 1
+            self.level_at[self.level] = round(self.t / 60, 1)
+            late = self.level >= self.late_level
+            self.note("level", "Level %d%s" % (self.level, " (a late skill point)" if late else ""), milestone=late, goal=late)
+        self.renown_xp += ren
+        while self.renown_xp >= self.renown_step:
+            self.renown_xp -= self.renown_step
+            self.renown += 1
+            self.renown_at[self.renown] = round(self.t / 60, 1)
+            rw = [n for at, n in self.renown_rewards if at == self.renown]
+            if rw:
+                self.note("renown", "Renown %d: %s" % (self.renown, rw[0]), milestone=True)
+            else:
+                self.note("renown", "Renown %d: a reward to choose" % self.renown, goal=False)
+
+    @staticmethod
+    def need(lv):
+        return round(90.0 * lv ** 1.35)
+
+    def build_rungs(self):
+        """The far build rungs, at the base at the start of an evening, once their fire burns and their stuff's lands
+        are known."""
+        for fire, name, lands in RUNGS:
+            if name in self.rungs or len(self.lit) < fire or not all(l in self.lands for l in lands):
+                continue
+            self.rungs.add(name)
+            self.t += RUNG_BUILD
+            self.side_min += RUNG_BUILD
+            self.note("build", "Built the %s rung at the base" % name, milestone=True)
 
     # -------------------------------------------------------------- places
     def pois(self):
@@ -383,7 +515,8 @@ class Bot:
         for r in d["ruins"]:
             delve = r["far"] != "" and FAR_DELVES.get(r["far"]) == r["kind"]
             # An Order keep is the road's own (its day-book step): seen on the way, not stopped at
-            out.append(("keep" if r["kind"] == "keep" else ("delve" if delve else "ruin"), r["id"], r["kind"], r["pos"]))
+            kind = "keep" if r["kind"] == "keep" else ("delve" if delve else ("rare" if r.get("rare") else "ruin"))
+            out.append((kind, r["id"], r.get("name", r["kind"]), r["pos"]))
         for l in d["lairs"]:
             out.append(("lair", l["id"], l["name"], l["pos"]))
         for i, p in enumerate(d["waysides"]):
@@ -512,7 +645,7 @@ class Bot:
         for kind, pid, name, at in self._pois:
             if pid in self.seen:
                 continue
-            reach = SIGHT if kind in ("town", "beacon", "lair", "shrine") else SIGHT_SMALL
+            reach = SIGHT if kind in ("town", "beacon", "lair", "shrine", "rare") else SIGHT_SMALL
             dd = dist(p, at)
             if dd < reach:
                 self.seen.add(pid)
@@ -540,9 +673,17 @@ class Bot:
 
     def take_in(self, kind, pid, name):
         """A delve or a ruin, there: its time, and what it adds up to (a delve's find; a far land's survey)."""
-        self.spend(SIDE[kind][1], side=True)
+        if kind == "rare" and not self.rare(pid, name):
+            return
+        if kind != "rare":
+            self.spend(SIDE[kind][1], side=True)
         if kind == "delve":
             self.note("delve", "Cleared the delve at %s, and its find" % name, milestone=True)
+            r0 = self.ruin_by.get(pid)
+            if r0 and r0["far"] and r0["far"] not in self.books:
+                self.gun_book(r0["far"], "in the chest at %s" % name)
+        elif kind == "rare":
+            pass
         else:
             self.note("ruin", "A ruin's story: %s" % name, goal=False)
         r = self.ruin_by.get(pid)
@@ -561,6 +702,47 @@ class Bot:
             if all(x["id"] in self.found for x in self.d["ruins"] if x["far"] == land) and land not in self.surveyed:
                 self.surveyed.add(land)
                 self.note("survey", "Surveyed all of %s" % land, milestone=True)
+
+    def rare(self, pid, name):
+        """A rare place (world/rares.gd): its guard risen and beaten, or its rite done; its named find. A rite of the
+        hour (the Mirror Tower) waits for day: left, to be come back to when passed again. Returns whether it was done."""
+        r = self.ruin_by.get(pid, {})
+        if r.get("kind") == "mirrortower" and self.t % DAY >= DAY - NIGHT:
+            self.done.discard(pid)
+            if (pid, self.days_seen) not in self.rares:
+                self.rares.add((pid, self.days_seen))
+                self.note("rare", "%s: the mirror throws nothing by night; back by day" % name, goal=False)
+            return False
+        if r.get("by") == "rite":
+            if r.get("kind") == "lawrock" and not any(self.ruin_by.get(x, {}).get("far") == "frost" for x in self.found):
+                self.spend(ARM_RING_SEARCH, side=True)   # an arm-ring from a Frostmark chest first
+            self.spend(RARE_RITE, side=True)
+        else:
+            self.spend(RARE_GUARD, side=True)
+        self.rares.add(pid)
+        self.note("rare", "%s: %s, and its find (%s)" % (name, "the rite done" if r.get("by") == "rite" else "its guard beaten",
+                                                      r.get("find", "?")), milestone=True)
+        return True
+
+    def gun_book(self, land, how):
+        """A far land's gun-book read, and a far part it teaches made at a bench from the land's stuff."""
+        if land in self.books or land not in FAR_PARTS or self.pace == "rush":
+            return
+        self.books.add(land)
+        self.note("book", "The %s gun-book, %s" % (land, how), milestone=True)
+        part = FAR_PARTS[land][self.rng.randrange(2)]
+        self.spend(FAR_PART, side=True)
+        self.parts.append(part)
+        self.note("make", "Made and fitted a far part: the %s" % part, milestone=True)
+
+    def far_hunt(self, land):
+        """A Far Shore's hunter (the far beasts), once, for its pelt."""
+        if land in self.hunts or not self.d.get("fauna", {}).get(land) or self.pace == "rush" or self.rng.random() > FAR_HUNT_TAKEN:
+            return
+        self.hunts.add(land)
+        kinds = self.d["fauna"][land]
+        self.spend(FAR_HUNT, side=True)
+        self.note("hunt", "Hunted the %s of the %s, for its pelt" % (kinds[-1].replace("_", " "), land), milestone=True)
 
     def land_steps(self, land, home=False):
         """A land's places add up in steps (a quarter, half, three quarters found), each with its reward."""
@@ -585,7 +767,16 @@ class Bot:
         self.place_stone(self.town_pos(k), name)
         self.spend(SIDE["town"][1], side=True)
         self.note("town", "First came to %s" % name, milestone=True)
-        if self.pace != "rush" and self.rng.random() < SIDE["errand"][2]:
+        far = self.w.isle_at(self.town_pos(k))
+        far = far if far in FAR_KEYS else ""
+        if far and self.pace != "rush":
+            if self.rng.random() < FAR_ERRAND_TAKEN:
+                self.spend(FAR_ERRAND, side=True)
+                self.far_errands += 1
+                self.note("errand", "Did a far errand for %s (its land's goods, paid 2.5x)" % name, milestone=False)
+            if far not in self.books and self.rng.random() < FAR_BOOK:
+                self.gun_book(far, "bought at %s" % name)
+        elif self.pace != "rush" and self.rng.random() < SIDE["errand"][2]:
             self.spend(SIDE["errand"][1], side=True)
             self.note("errand", "Did an errand for %s" % name, milestone=False)
         if self.pace != "rush":
@@ -645,10 +836,122 @@ class Bot:
             self.go(self.isle_spot(tale), title)
             self.spend(there, side=True)
             self.landed.add(isle)
+            self.hamlet(isle)
             self.go(self.person(who), who)
             self.spend(TALK)
             self.tales_done.add(title)
             self.note("tale", "Saw a tale through: %s (%s)" % (title, isle), milestone=True)
+
+    # -------------------------------------------------------------- the near isles' own, and the late tales (0.36)
+    def folk(self):
+        return self.d.get("isle_folk") or {}
+
+    def hamlet(self, isle):
+        """Landed on a near isle: its dwelling, if the world has one there, come to; its tales taken up."""
+        if self.pace == "rush":
+            return
+        for k, h in self.folk().get("hamlets", {}).items():
+            if h.get("isle") != isle or k in self.hamlets:
+                continue
+            self.hamlets.add(k)
+            back = list(self.pos)
+            self.go(h["pos"], h["name"])
+            self.spend(HAMLET, side=True)
+            self.note("town", "Came to %s on %s" % (h["name"], isle), milestone=True)
+            for sid, tl in self.folk().get("tales", {}).items():
+                if tl.get("at") == k:
+                    self.tale(sid)
+            self.go(back, isle)
+
+    def tale_ok(self, sid):
+        tl = self.folk().get("tales", {}).get(sid)
+        if not tl or not tl.get("ready") or tl["title"] in self.tales_done:
+            return None
+        after = tl.get("after", "")
+        if after.startswith("done_"):
+            prev = self.folk()["tales"].get(after[5:], {}).get("title")
+            if prev and prev not in self.tales_done:
+                return None
+        if tl.get("fires", 0) > len(self.lit):
+            return None
+        return tl
+
+    def tale(self, sid, must=False):
+        """One of the late tales, step by step as the game dumps it (reach, kill, watch, recover, talk, choose). A tale
+        done opens the next of its giver's (after)."""
+        tl = self.tale_ok(sid)
+        if not tl or (not must and self.rng.random() > TALE_TAKEN):
+            return False
+        places = self.folk().get("places", {})
+        giver = tl["giver"]
+        self.go(self.person(giver), giver)
+        self.spend(TALK)
+        pick = {}
+        for key, (land, kind) in (tl.get("pick") or {}).items():
+            mine = [r for r in self.d["ruins"] if r["far"] == land and r["kind"] == kind] or [r for r in self.d["ruins"] if r["far"] == land]
+            if mine:
+                r = min(mine, key=lambda r: dist(self.person(giver), r["pos"]))
+                pick["{%s}" % key] = r
+        last = None
+        for st in tl["steps"]:
+            t = st["t"]
+            spot = None
+            if st.get("ruin") in pick:
+                spot = pick[st["ruin"]]["pos"]
+                self.done.add(pick[st["ruin"]]["id"])
+                self.found.add(pick[st["ruin"]]["id"])
+            elif st.get("ruin"):
+                spot = places.get(st["ruin"]) or (self.ruin_by.get(st["ruin"]) or {}).get("pos")
+            elif st.get("crate"):
+                spot = places.get(st["crate"][:-2] if st["crate"].endswith("_0") else st["crate"]) or places.get(st["crate"])
+            elif st.get("at"):
+                spot = self.town_pos(st["at"])
+            if t in ("reach", "kill", "watch", "recover") and spot is None:
+                spot = last or self.person(giver)
+            if t == "reach":
+                self.ready_for(spot, tl["title"])
+                self.go(spot, tl["title"])
+                if sid == "croft1":
+                    self.spend(ESCORT, side=True)
+            elif t == "kill":
+                self.ready_for(spot, tl["title"])
+                self.go(spot, tl["title"])
+                if st.get("beast") == "mossback":
+                    self.spend(MOSSBACK, side=True)
+                    self.note("great", "Killed Old Mossback over the fen's deep channel", milestone=True)
+                elif st.get("beast") == "drowned_captain":
+                    self.spend(CAPTAIN_FIGHT, side=True)
+                    self.note("great", "Beat the Lamp-Mother's drowned captain", milestone=True)
+                else:
+                    self.spend(4.0 + st.get("n", 0) * 1.0, side=True)
+            elif t == "watch":
+                self.go(spot, tl["title"])
+                self.wait_dark()
+                self.spend(WRECK_HOLD if st.get("ruin") else NIGHT_WATCH, side=True)
+            elif t == "recover":
+                self.go(spot, tl["title"])
+                self.spend(WRECK_SEARCH if spot != last else 1.0, side=True)
+            elif t == "talk":
+                self.go(self.person(st["who"]), st["who"])
+                self.spend(TALK)
+            elif t == "choose":
+                opts = [o for o in st.get("opts", []) if o] or [giver]
+                far_off = [o for o in opts if dist(self.person(o), self.pos) > 2000]
+                who = self.rng.choice(opts) if self.sea_open else ([o for o in opts if o not in far_off] or opts)[0]
+                self.go(self.person(who), who)
+                self.spend(TALK)
+            last = spot if spot is not None else last
+        self.tales_done.add(tl["title"])
+        self.note("tale", "Saw a tale through: %s" % tl["title"], milestone=True)
+        for nsid, ntl in self.folk().get("tales", {}).items():
+            if ntl.get("after") == "done_" + sid:
+                self.tale(nsid)
+        return True
+
+    def wait_dark(self):
+        r = self.t % DAY
+        if r < DAY - NIGHT:
+            self.spend(min(WAIT_DARK, DAY - NIGHT - r))
 
     def town_near(self, p):
         best, bd = "", SAFETY_REACH
@@ -924,13 +1227,29 @@ class Bot:
             q = [il for il in d["isles"] if il["key"] == "quiet"][0]
             self.lane_asked.add("quiet")
             self.light_lane("quiet", side=False)
+            ship = self.folk().get("places", {}).get("fleet_flagship")
+            if self.folk().get("fleet_log") == "captain" and ship:
+                # The Lamp-Mother (0.36): her drowned captain wakes once the lane burns; beaten, his chest keeps the log.
+                # Lens Camp is the way in, and Corra's tale is the same road (taken if she is met)
+                camp = [s for s in d["settlements"] if s["k"] == "lenscamp"]
+                if camp and self.pace != "rush":
+                    self.go(camp[0]["pos"], camp[0]["name"])
+                    self.visit_town(camp[0]["k"], camp[0]["name"])
+                if self.pace == "rush" or not self.tale("corra1"):
+                    self.go(ship, "the Lamp-Mother")
+                    self.spend(CAPTAIN_FIGHT)
+                    self.note("great", "Beat the Lamp-Mother's drowned captain", milestone=True)
+                self.note("key", "Found the Fleet Log, in the captain's chest", milestone=True)
+                self.far_land("quiet")
+                return
             spots = [r["pos"] for r in d["ruins"] if r["id"].startswith(("fs_quiet_", "isle_quiet"))] or [q["c"]]
             self.go(min(spots, key=lambda x: dist(self.pos, x)), "Quietglass")
             self.spend(FLEET_SEARCH)
             self.note("key", "Found the Fleet Log", milestone=True)
             self.far_land("quiet")
         elif key == "heart":
-            far = [l for l in d["lairs"] if l["land"] in ("quiet", "domes", "frost", "sun", "steppe")]
+            # Since 0.36 the eighth bowl takes only a Far Shore's heart (d["heart_lands"]); older dumps: any far one
+            far = [l for l in d["lairs"] if l["land"] in d.get("heart_lands", FAR_KEYS)]
             l = min(far, key=lambda l: dist(self.pos, l["pos"]))
             self.maybe_lane(l["pos"])
             self.go(l["pos"], l["name"])
@@ -938,12 +1257,39 @@ class Bot:
             self.note("key", "Took a far great one's heart", milestone=True)
             self.far_land(l["land"])
         elif key == "coals":
-            for s in sorted(d["shrines"], key=lambda s: dist(self.pos, s["pos"])):
-                self.maybe_lane(s["pos"])
-                self.go(s["pos"], s["name"])
-                self.spend(SHRINE)
-                self.note("key", "A coal from the shrine-bowl of %s" % s["name"], milestone=True)
-                self.far_land(s["land"])
+            left = list(d["shrines"])
+            while left:
+                left.sort(key=lambda s: dist(self.pos, s["pos"]))
+                self.trial(left.pop(0))
+
+    def trial(self, s):
+        """A shrine-bowl trial (world/bowls.gd): the teller, the helper's oil, the bowl's flame kept against the shore's
+        forms and its warden, the coal carried off the shore (trailed after dark), the teller paid."""
+        self.maybe_lane(s["pos"])
+        teller, helper = s.get("teller_pos") or None, s.get("helper_pos") or None
+        bowl = s.get("bowl", s["name"])
+        if teller and self.pace != "rush":
+            self.go(teller, s.get("teller", "the teller"))
+            town = [x for x in self.d["settlements"] if x["k"] == s.get("teller_at")]
+            if town:
+                self.visit_town(town[0]["k"], town[0]["name"])
+            self.spend(TALK)
+            self.note("talk", "%s told of %s" % (s.get("teller", "?"), bowl), goal=True)
+        if helper and self.pace != "rush":
+            self.go(helper, s.get("helper", "the helper"))
+            self.spend(TALK)
+        self.ready_for(s["pos"], bowl)
+        self.go(s["pos"], bowl)
+        self.spend(BOWL_TRIAL if "vigil" in s or "teller" in s else 6.0)
+        self.trials.append([s["land"], round(self.t / 60, 1)])
+        self.note("trial", "%s burns: %s down, its coal taken" % (bowl, s.get("warden") or "its keeper"), milestone=True)
+        self.far_land(s["land"])
+        if teller and self.pace != "rush":
+            self.go(teller, s.get("teller", "the teller"))
+            self.spend(TALK)
+            self.note("tale", "Saw a tale through: %s" % bowl, milestone=True)
+        if self.t % DAY >= DAY - NIGHT:
+            self.spend(COAL_PURSUIT)   # off the shore after dark: its forms after the coal
 
     def land_near(self, p):
         """The land a spot is in: the far land's key on a far shore, else the land of the nearest waste ruin."""
@@ -1002,7 +1348,9 @@ class Bot:
         self.oil()
         self.ready_for(b["pos"], b["name"])
         self.go(b["pos"], b["name"])
-        self.spend(LIP_VIGIL if i == 8 else (VIGIL_FRONT if nth >= 5 else VIGIL))
+        self.spend(LIP_VIGIL if i == 8 else (VIGIL_FRONT if nth >= 5 else VIGIL) + (FOULED_EXTRA if nth >= 6 else 0.0))
+        if i == 8:
+            self.note("great", "The Voice Below came up out of the Mouth, and fell", milestone=True)
         self.items["beacon_oil"] = 0
         self.lit.append(i)
         self.place_stone(b["pos"], b["name"])
@@ -1012,11 +1360,27 @@ class Bot:
             self.note("cat", "The cat saddle", milestone=True)
         if nth == 6:
             self.longboat_built()
+        if nth == 7 and self.pace != "rush" and "domes" not in self.far_done and (self.pace == "full" or self.rng.random() < DOMES_TRIP):
+            self.domes_trip()
         if nth == 5:
             self.sea_open = True
             self.note("sea", "The sea opens", milestone=True)
             if self.pace != "rush":
                 self.grey_sea()
+
+    def domes_trip(self):
+        """For dome steel (the Far Lights rung): to the Thousand Domes, its lane at choosing, its town and places."""
+        il = [x for x in self.d["isles"] if x["key"] == "domes"]
+        town = [s for s in self.d["settlements"] if self.w.isle_at(s["pos"]) == "domes"]
+        if not il:
+            return
+        to = town[0]["pos"] if town else il[0]["c"]
+        self.maybe_lane(to)
+        self.note("goal", "To the Thousand Domes, for dome steel", goal=True)
+        self.go(to, "the Thousand Domes")
+        if town:
+            self.visit_town(town[0]["k"], town[0]["name"])
+        self.far_land("domes")
 
     def grey_sea(self):
         """The bible's 30 to 55: boats and the four isles, each with its traces and a lost book."""
@@ -1029,6 +1393,7 @@ class Bot:
             self.spend(ISLE_VISIT - (ISLE_KNOWN if il["key"] in self.landed else 0), side=True)
             self.landed.add(il["key"])
             self.note("isle", "Landed on %s and found its lost book" % il["key"], milestone=True)
+            self.hamlet(il["key"])
             # The isle tales taken up before there was a boat: their work here, carried home after
             for tale in [t for t in self.isle_left if t[4] == il["key"]]:
                 self.isle_left.remove(tale)
@@ -1050,12 +1415,14 @@ class Bot:
         if self.pace == "rush" or key in self.far_done:
             return
         self.far_done.add(key)
-        here = [p for p in self.pois() if p[1] not in self.done and self.w.isle_at(p[3]) == key and p[0] in ("town", "delve", "ruin", "lair")]
+        here = [p for p in self.pois() if p[1] not in self.done and self.w.isle_at(p[3]) == key and p[0] in ("town", "delve", "ruin", "lair", "rare")]
         here.sort(key=lambda p: dist(self.pos, p[3]))
         for kind, pid, name, at in here:
-            if kind != "town" and self.rng.random() > FAR_PLACE:
+            if kind != "town" and self.rng.random() > (SIDE["rare"][2] if kind == "rare" else FAR_PLACE):
                 continue
             self.go(at, name)
+            if pid in self.done:
+                continue   # taken in on the way there
             self.done.add(pid)
             if kind == "town":
                 self.visit_town(pid, name)
@@ -1063,7 +1430,12 @@ class Bot:
                 self.fight_great(pid, name)
             else:
                 self.take_in(kind, pid, name)
+        self.far_hunt(key)
         self.far_tales(key)
+        for sid, tl in self.folk().get("tales", {}).items():
+            town = [x for x in self.d["settlements"] if x["k"] == tl.get("at")]
+            if town and self.w.isle_at(town[0]["pos"]) == key and sid != "corra1":
+                self.tale(sid)
 
     def far_tales(self, key):
         """A far land's two tales: its teller, the place (the nearest of its kind to them), back to whom it is for."""
@@ -1191,7 +1563,7 @@ class Bot:
 
     def play_keeping(self):
         """After the ending (pace "full"): everything not yet done, nearest first."""
-        left = [p for p in self.pois() if p[1] not in self.done and p[0] in ("town", "delve", "lair", "ruin")]
+        left = [p for p in self.pois() if p[1] not in self.done and p[0] in ("town", "delve", "lair", "ruin", "rare")]
         while left:
             left.sort(key=lambda p: dist(self.pos, p[3]))
             kind, pid, name, at = left.pop(0)
@@ -1235,6 +1607,17 @@ def measure(bot):
         "evenings": len(sessions),
         "milestones_per_evening_min": min(sessions) if sessions else 0,
         "evenings_under_3": sum(1 for x in sessions if x < 3),
+        "evening_milestones": sessions,
+        "thin_at_h": [round(i * SESSION / 60, 1) for i, x in enumerate(sessions) if x < 3],
+        "levels": {"30": bot.level_at.get(30), "31": bot.level_at.get(31), "42": bot.level_at.get(42), "top": bot.level},
+        "renown": {str(k): v for k, v in sorted(bot.renown_at.items())},
+        "trials_h": bot.trials,
+        "rares": sum(1 for x in bot.rares if isinstance(x, str)),
+        "hamlets": len(bot.hamlets),
+        "far_hunts": len(bot.hunts),
+        "far_parts": bot.parts,
+        "rungs": sorted(bot.rungs),
+        "far_errands": bot.far_errands,
         "first_great_h": next((round(e["t"] / 60, 1) for e in log if e["kind"] == "great"), None),
         "towns": len(bot.towns_visited),
         "greats": len(bot.great),
@@ -1309,6 +1692,9 @@ def main():
         print("ROADBOT %s ending=%smin (road done %sh, page %sh) keeps=%s settlers=%d pleas=%d isle_tales=%d fleet=%d lights=%d longboat=%s wanted=%d stones/steps=%s festivals=%d" % (
             pace, m["ending_min"], *(m["ending_h"] or [None, None]), m["keeps_h"], m["settlers"], m["pleas"], m["isle_tales"],
             m["fleet"], m["lights"], m["longboat"], m["wanted"], m["way"], m["festivals"]))
+        print("ROADBOT %s far: level30=%sh level31=%sh level42=%sh renown=%s trials=%s rares=%d hamlets=%d hunts=%d parts=%d rungs=%s far_errands=%d thin_at=%s" % (
+            pace, m["levels"]["30"], m["levels"]["31"], m["levels"]["42"], m["renown"], m["trials_h"], m["rares"], m["hamlets"], m["far_hunts"],
+            len(m["far_parts"]), m["rungs"], m["far_errands"], m["thin_at_h"]))
         if a.log and pace == "normal":
             with open(a.log, "w") as f:
                 for e in bot.log:

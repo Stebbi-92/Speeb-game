@@ -24212,6 +24212,37 @@ func debug_worlddump() -> void:
 			"forms": WBowls.kinds(str(sb.land))})
 	d.trials = {"exist": true, "vigil": WBowls.VIGIL, "warden_at": WBowls.WARDEN_AT, "fires": WBowls.FIRES, "coal_once": true,
 		"pursuit": {"night": true, "every": WBowls.PURSUE_EVERY, "until": "off the shore"}}
+	# The near isles' own (WIsleFolk): their dwellings, where their tales go (the pier, the wrecks, the fen's channel),
+	# the Lamp-Mother on Quietglass, and the late tales (isle folk and the far late-comers) with their steps and
+	# whether this world can tell them. fleet_log: "captain" (beat him at the Lamp-Mother) or "chest" (the old drop).
+	d.isle_folk = {"hamlets": {}, "places": {}, "tales": {}, "fleet_log": "chest"}
+	if isle_folk:
+		for k in WIsleFolk.HAMLETS:
+			if isle_folk.placed(k):
+				d.isle_folk.hamlets[k] = {"name": str(WIsleFolk.HAMLETS[k].name), "isle": str(WIsleFolk.HAMLETS[k].isle), "pos": v2.call(isle_folk.at[k])}
+		for id in ["fleet_flagship", "fen_channel", "pier_hrafn", "wreck_kala_0", "wreck_kala_1"]:
+			if WPlaces.ruin_at.has(id):
+				d.isle_folk.places[id] = v2.call(WPlaces.ruin_at[id])
+		if isle_folk.flagship != Vector2.INF and crates.has("fleet_flagship_0"):
+			d.isle_folk.fleet_log = "captain"
+	for sid in ["croft1", "cove1", "cove2", "stilts1", "corra1", "skald1", "sabri1"]:
+		if not WQuests.STORIES.has(sid):
+			continue
+		var sto: Dictionary = WQuests.STORIES[sid]
+		d.isle_folk.tales[sid] = {"title": str(sto.title), "giver": str(sto.giver), "at": str(sto.get("at", "")), "after": str(sto.get("after", "")),
+			"lane": str(sto.get("lane", "")), "fires": int(sto.get("fires", 0)), "ready": isle_folk != null and WIsleFolk.tale_ready(self, sid),
+			"pick": sto.get("pick", {}), "steps": (sto.steps as Array).map(func(s): return {"t": str(s.t), "who": str(s.get("who", "")),
+				"ruin": str(s.get("ruin", "")), "crate": str(s.get("crate", "")), "at": str(s.get("at", "")), "beast": str(s.get("beast", "")),
+				"n": int(s.get("n", 0)), "opts": (s.get("opts", []) as Array).map(func(o): return str(o.get("who", "")))})}
+	# The eighth bowl's heart: the lands whose great one's heart it takes (a Far Shore's only, since 0.36)
+	d.heart_lands = SHORE_HEARTS.map(func(h): return str(h).trim_prefix("heart_"))
+	# Growth (WSkills): the level cap, the late skills' level, renown's step and the far lands' share of it, and the
+	# far rewards' renown
+	d.growth = {"max_level": WSkills.MAX_LEVEL, "late_level": WSkills.LATE_LEVEL, "renown_step": WSkills.RENOWN_STEP,
+		"far_renown": WSkills.FAR_RENOWN, "rewards": {}}
+	for r in WSkills.RENOWN_REWARDS:
+		if WSkills.RENOWN_REWARDS[r].has("at"):
+			d.growth.rewards[r] = {"name": str(WSkills.RENOWN_REWARDS[r].name), "at": int(WSkills.RENOWN_REWARDS[r].at)}
 	d.waysides = waysides.map(func(x): return v2.call(x.pos))
 	d.isles = []
 	for il in terrain.isles:
@@ -24268,7 +24299,8 @@ func debug_worlddump() -> void:
 	var f := FileAccess.open(OS.get_environment("DUMP"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(d))
 	f.close()
-	print("WORLDDUMP settlements=%d beacons=%d ruins=%d lairs=%d shrines=%d isles=%d rows=%d lands=%d houses=%d fleet=%d" % [d.settlements.size(), d.beacons.size(), d.ruins.size(), d.lairs.size(), d.shrines.size(), d.isles.size(), rows.size(), lands.size(), d.lights.houses.size(), d.fleet.ships])
+	print("WORLDDUMP settlements=%d beacons=%d ruins=%d lairs=%d shrines=%d isles=%d rows=%d lands=%d houses=%d fleet=%d hamlets=%d isle_places=%d fleet_log=%s" % [d.settlements.size(), d.beacons.size(), d.ruins.size(), d.lairs.size(), d.shrines.size(), d.isles.size(), rows.size(), lands.size(), d.lights.houses.size(), d.fleet.ships,
+		d.isle_folk.hamlets.size(), d.isle_folk.places.size(), d.isle_folk.fleet_log])
 	get_tree().quit()
 
 
