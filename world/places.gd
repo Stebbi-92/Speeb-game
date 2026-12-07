@@ -461,6 +461,19 @@ const PEOPLE := {
 			"Corvin was the one who put out the eighth beacon. He wept while he did it. I was there.",
 		],
 	},
+	# A wanderer of the home lands (0.37, WWayfarer): he stands by whichever station of the Round his tales have
+	# reached, and walks on to the next as each is told. His place is "round" (WPlaces.settle_at, set as he walks).
+	"hob": {
+		"name": "Hob", "title": "Pedlar of the Round", "at": "round", "off": Vector2.ZERO, "role": "trader", "robe": Color(0.46, 0.4, 0.3),
+		"greet": "Buttons, needles, salt in twists, a little lamp oil. And news from every station of the Round, if you have the time.",
+		"about": "Before the fires went out the pilgrims walked the Round: six stations, one in every land of the waste, a bead from each on a string. My wife and I walked it forty times and sold needles all the way. She is dead. I am still walking. Habit, mostly.",
+		"rumors": [
+			"Every station of the Round has the same mark somewhere near it: six scratches in a ring. Look for it on the old stones, and it will point you the rest of the way.",
+			"The innkeeper of the Sunk Caravanserai gave pilgrims a veil at the gate. The dunes have not been kind to anyone since she stopped.",
+			"There is a door standing on its own out in the tar marsh. The Order salted its step every year. Nobody remembers what was on the other side.",
+			"The diggers on the White Choir sing on clear nights. Do not stand and listen.",
+		],
+	},
 }
 
 ## The nine dead beacons. Each kindled pushes the night back from the land around it.
@@ -858,6 +871,13 @@ const RUIN_KINDS := {
 	"stoneherd": {"name": "Stone herd", "loot": "shrine", "crates": 1},
 	"glassgarden": {"name": "Glass garden", "loot": "shrine", "crates": 1},
 	"commanddome": {"name": "Command dome", "loot": "vault", "crates": 1},
+	# The home lands' rare places, the six stations of the Round (see WRares)
+	"lampgrave": {"name": "Lamplighter's grave", "loot": "shrine", "crates": 1},
+	"caravanserai": {"name": "Sunk caravanserai", "loot": "caravan", "crates": 1},
+	"hollowoak": {"name": "Hollow oak", "loot": "shrine", "crates": 1},
+	"saltchoir": {"name": "Salt choir", "loot": "order", "crates": 1},
+	"causeway": {"name": "Causeway of doors", "loot": "camp", "crates": 1},
+	"glassforge": {"name": "Glass forge", "loot": "order", "crates": 1},
 }
 
 ## A handful of named ruins for the stories. The rest of the waste is scattered with nameless ones.
@@ -892,6 +912,8 @@ static func spos(k: String) -> Vector2:
 static func place_name(k: String) -> String:
 	if SETTLEMENTS.has(k):
 		return str(SETTLEMENTS[k].name)
+	if k == "round":
+		return "the Round"   # Hob's (WWayfarer): he walks the home lands' stations
 	return str(WIsleFolk.HAMLETS.get(k, {}).get("name", k))
 
 

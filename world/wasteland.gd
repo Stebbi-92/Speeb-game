@@ -57,6 +57,7 @@ var quests: WQuests
 var hall: WHall   ## the Tenth Hall, under the ninth beacon
 var deep: WDeep   ## the Lamp-Eater and the Drowned Fleet, far out on the Grey Sea
 var isle_folk: WIsleFolk   ## the near isles' own few, the beasts their tales hunt, and the Lamp-Mother (0.36)
+var wayfarer: WWayfarer   ## Hob the Round-Walker, who walks the home lands' rare places (0.37)
 var vaults: WVaults   ## the rooms under the sealed vaults, and their keepers
 var slot := "1"
 var _owns_world := false   ## set once at build: only the host (or a lone survivor) ever writes the world file
@@ -333,6 +334,19 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	isle_folk = WIsleFolk.new(self)
 	isle_folk.plan()
 	isle_folk.build()
+	# The home lands' rare places, the six stations of the Round: later still, by their own dice and ids, clear of
+	# all that stands (see WRares.plan_home); and Hob, who walks them (WWayfarer)
+	var h0 := ruins.size()
+	WRares.plan_home(self)
+	var c0 := get_child_count()
+	for i in range(h0, ruins.size()):
+		var one := get_child_count()
+		_build_ruin(ruins[i])
+		_batch_since(one)
+	for i in range(c0, get_child_count()):
+		_fade_far(get_child(i), 700.0)
+	wayfarer = WWayfarer.new(self)
+	wayfarer.build()
 	spawn_pos = gpos(WPlaces.start) + Vector3(0, 0.2, 0)
 	spawn_yaw = yaw_to(spawn_pos, gpos(WPlaces.spos("cinderwick")))
 	_progress(1.0)
@@ -570,6 +584,8 @@ func _process(delta: float) -> void:
 			deep.local_tick()
 		if isle_folk and ready_world:
 			isle_folk.local_tick(delta)
+		if wayfarer and ready_world:
+			wayfarer.local_tick(delta)
 		if dread and ready_world:
 			dread.local_tick(delta)
 		if kraken and ready_world:
@@ -2117,7 +2133,7 @@ func _person(pid: String, p: Vector3, yaw: float) -> void:
 	personal_interactable(body, "Speak with %s" % pd.name, func(): ui.open_dialogue(pid))
 	var lbl := label3d("%s\n%s" % [pd.name, pd.title], p + Vector3(0, 2.25, 0), 0.32, Color(0.92, 0.88, 0.78), 0.0, true)
 	lbl.visibility_range_end = 18.0
-	people[pid] = {"node": f, "pos": p, "fig": dressed, "yaw": yaw}
+	people[pid] = {"node": f, "pos": p, "fig": dressed, "yaw": yaw, "label": lbl}
 
 
 ## Someone speaking to the pilgrim turns to face them, and their mouth moves while the words come.
@@ -4616,7 +4632,7 @@ func _survey_check(r: Dictionary) -> void:
 	elif not r.has("isle"):
 		_home_step_check(land_at(r.pos))
 	if not FAR_KINDS.has(land) or surveys.has("%s:%s" % [land, r.kind]) or r.has("rare"):
-		if r.has("rare"):
+		if r.has("rare") and FAR_KINDS.has(land):
 			_survey_land_check(land)
 		return
 	var same: Array = ruins.filter(func(x): return str(x.get("far", "")) == land and x.kind == r.kind)
@@ -4828,6 +4844,9 @@ func _w_delve_find(item: String) -> void:
 ## A ruin's story as it is told when first come to: a far place's pointers filled in (see WPlaces.RUIN_STORIES):
 ## <near> the nearest other place of its land, <rare> its land's nearest rare place (or <near> where none stands).
 func ruin_tale(r: Dictionary) -> String:
+	var hint := WRares.home_hint(self, r)
+	if hint != "":
+		return hint   # a ruin near one of the Round's stations points the way to it
 	var tale := WPlaces.ruin_story(str(r.id), str(r.kind))
 	if not "<" in tale:
 		return tale
@@ -4899,8 +4918,11 @@ func rare_rite(id: String) -> void:
 	if flags.has("rite_" + id):
 		hud.notify("That was done here already.")
 		return
-	if rt.get("day", false) and (clock < 7.0 or clock > 18.0):
+	if rt.get("day", false) is bool and rt.get("day", false) and (clock < 7.0 or clock > 18.0):
 		hud.notify(str(rt.night))
+		return
+	if rt.get("night", false) is bool and rt.get("night", false) and not night:
+		hud.notify(str(rt.day))   # a rite of the dark (the Sleepers' Oak)
 		return
 	if rt.has("item"):
 		if inv.count(str(rt.item)) < int(rt.n):
@@ -5007,7 +5029,25 @@ func land_at(p: Vector3) -> String:
 func warded(bn: String) -> bool:
 	if power_is("dry") and bn in ["sun", "dunes", "basalt"]:
 		return true   # the Dry River's power: no heat touches you
-	return not LAND_WARD.has(bn) or bn in WArms.worn(arms).wards
+	return not LAND_WARD.has(bn) or bn in WArms.worn(arms).wards or home_find_use(bn)
+
+
+## The first far town or camp a pilgrim comes to has watched their fires across the sea: it knows the name already
+## (WSkills.FAR_WELCOME renown, once for each pilgrim).
+func far_welcome() -> void:
+	var steps := skills.gain_renown(WSkills.FAR_WELCOME)
+	skills.changed.emit()
+	if hud and not Net.dedicated:
+		hud.notify("They have watched your fires from here, across the sea, and they know your name already.%s" % (" Renown %d." % skills.renown if steps > 0 else ""))
+	char_save_soon()
+
+
+## A home land's rare find, carried, keeps out that land's hardship as its ward does (see WRares.HOME_WARDS).
+func home_find_use(bn: String) -> bool:
+	for it in WRares.HOME_WARDS:
+		if str(WRares.HOME_WARDS[it]) == bn and inv and inv.count(it) > 0:
+			return true
+	return false
 
 
 func land_warning(bn: String) -> String:
@@ -10247,8 +10287,11 @@ func _visit_check() -> void:
 	player.speed_cap = 4.4 if bn == "marsh" and not warded("marsh") and not gentle_at(player.global_position) and settlement_at(player.global_position, 4.0) == "" else -1.0
 	var k := settlement_at(player.global_position, 10.0)
 	if k != "" and not visited.has(k):
+		var first_far: bool = far_town(k) and not visited.keys().any(func(v): return far_town(str(v)))
 		visited[k] = true
 		shared("_rq_wanted_reached", [Net.me(), k])   # a far town posts once the fellowship has come to it
+		if first_far:
+			far_welcome()
 		smokeways.on_found(WPlaces.SETTLEMENTS[k].name)
 		sfx("jingle_find", -8)
 		hud.title_card("", WPlaces.SETTLEMENTS[k].name)
@@ -10270,7 +10313,7 @@ func _visit_check() -> void:
 				hud.notify(tale)
 			else:
 				hud.notify("%s\n%s" % [r.name, tale])
-			award("ruin")
+			award("ruin", WRares.HOOK_XP if inv.count("home_hook") > 0 else 1.0)   # the Lamplighter's Hook (WRares)
 			_survey_check(r)
 	quests.on_event("move", {"pos": player.global_position})
 
@@ -10869,6 +10912,11 @@ func _w_tale_rise(b: String) -> void:
 func _w_tale_felled(b: String) -> void:
 	if isle_folk:
 		isle_folk.on_felled(b)
+
+
+## A letter come over the water (WQuests.letters): everyone reads it and is given what came with it.
+func _w_letter(who: String) -> void:
+	quests.letter_came(who)
 
 
 ## A day-book handed to Ione on the beacon road: the host counts it.
@@ -19650,7 +19698,7 @@ func debug_farvar() -> void:
 	var rare_ok := true
 	var per := {}
 	for land in FAR_KINDS:
-		var mine: Array = ruins.filter(func(x): return x.has("rare") and str(x.far) == land)
+		var mine: Array = ruins.filter(func(x): return x.has("rare") and str(x.get("far", "")) == land)
 		per[land] = mine.map(func(x): return str(x.name))
 		rare_ok = rare_ok and mine.size() >= 1 and mine.size() == WRares.in_land(land).size()
 		for x in mine:
@@ -19933,15 +19981,25 @@ func debug_isles2() -> void:
 			e.die(false)
 	print("ISLES2 hold waves=%d counted=%s held=%s" % [waves, counted, held])
 	var hold_ok: bool = waves > 0 and counted and held
-	# 3. A choice: the olive ship's book to Gaffer (burnt: coin) or to Solveig (told: beacon oil); each pays its own
+	# 3. A choice: the olive ship's book to Gaffer (burnt: coin) or to Nell, both at the cove, who sends it to Solveig
+	# (told: her letter and her father's beacon oil come at the next dawn, once); each pays its own
 	var ch: Dictionary = take.call("cove2", 1)
 	inv.add("olive_manifest", 1)
-	var both: bool = quests.talk_options("gaffer").size() == 1 and quests.talk_options("solveig").size() == 1
+	var to_nell: Array = quests.talk_options("nell").filter(func(o): return "Solveig" in str(o[0]))   # (Nell may have the night's hold to hear of too)
+	var both: bool = quests.talk_options("gaffer").size() == 1 and to_nell.size() == 1 and quests.talk_options("solveig").is_empty()
 	var oil0 := inv.count("beacon_oil")
 	var coin0 := inv.count("coin")
-	var said: String = quests.talk_options("solveig")[0][1].call()
+	flags.erase("cove_letter")
+	var said: String = to_nell[0][1].call() if to_nell.size() == 1 else ""
 	await get_tree().create_timer(0.4).timeout
-	var told: bool = flags.has("cove_told") and not flags.has("cove_burned") and inv.count("beacon_oil") == oil0 + 1 and inv.count("coin") == coin0 and quests.quests[ch.id].state == "done" and said.contains("lamp")
+	var not_yet: bool = inv.count("beacon_oil") == oil0 and flags.has("cove_told")
+	quests.on_event("dawn", {})
+	await get_tree().create_timer(0.2).timeout
+	var oil1 := inv.count("beacon_oil")
+	quests.on_event("dawn", {})
+	await get_tree().create_timer(0.2).timeout
+	var told: bool = not_yet and flags.has("cove_letter") and not flags.has("cove_burned") and oil1 == oil0 + 1 and inv.count("beacon_oil") == oil1 \
+		and inv.count("coin") == coin0 and quests.quests[ch.id].state == "done" and said.contains("Solveig")
 	quests.quests.erase(ch.id)
 	quests._sent.clear()
 	ch = take.call("cove2", 1)
@@ -20185,6 +20243,292 @@ func debug_keeps() -> void:
 	var all_ok: bool = placed and asked and marked and points and found and once and to_ione and each and handed and unmarked and reveal and moved and skipped
 	print("KEEPS asked=%s marked=%s points=%s found=%s once=%s to_ione=%s each=%s handed=%s unmarked=%s reveal=%s moved=%s skipped=%s" % [asked, marked, points, found, once, to_ione, each, handed, unmarked, reveal, moved, skipped])
 	print("KEEPS all=%s" % all_ok)
+	get_tree().quit()
+
+
+## Testing aid: the fourth road's filling (0.37). Dren's last order is on the beacon road between the eighth fire
+## and Corvin's talk (found already, or no Command Dome, it passes by itself; an older save keeps its place); a
+## rare place stands in each home land, in danger 1 to 3, with its find and its small lasting use, and the waste's
+## ruins nearest it point the way; Hob the Round-Walker tells his three tales across the six lands and walks on with
+## each; renown is paced to the first far trip and the late game; and the olive ship's book goes to Nell, at the cove
+## itself, with Solveig's answer by letter at the next dawn.
+func debug_road4() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	for i in inv.general_size():
+		inv.take_slot(i)
+	var bits: Array = []
+	var take_out := func(cid: String, item: String) -> int:
+		# Opens a chest, and moves what it holds of one thing into the pack; how many there were
+		_rq_open(Net.me(), cid)
+		var bag := Inventory.new(14)
+		bag.from_data(containers.get(cid, []))
+		var n := bag.count(item)
+		if n > 0:
+			bag.take(item, n)
+			containers[cid] = bag.to_data()
+			inv.add(item, n)
+		return n
+	# 1. The Last Order on the beacon road
+	var lo_i: int = WQuests.MAIN.map(func(x): return str(x.get("item", ""))).find(WQuests.LAST_ORDER)
+	var coals_i: int = WQuests.MAIN.map(func(x): return str(x.get("key", ""))).find("coals")
+	var placed_ok: bool = lo_i > 0 and WQuests.MAIN[lo_i - 1].t == "count" and int(WQuests.MAIN[lo_i - 1].n) == 8 \
+		and str(WQuests.MAIN[lo_i + 1].get("who", "")) == "sigrun" and str(WQuests.MAIN[lo_i + 2].get("who", "")) == "corvin" and coals_i == lo_i + 3
+	var dome: bool = crates.has("rare_command_0")
+	var q: Dictionary = quests.quests.main
+	flags.erase("rarefind_rare_command")
+	q.stage = lo_i
+	q.state = "active"
+	q.have = 0
+	quests._place_things("main")
+	await get_tree().create_timer(0.3).timeout
+	var waits: bool = int(q.stage) == lo_i if dome else int(q.stage) == lo_i + 1
+	var points: bool = not dome or (quests.target_of(q) is Vector3 and (quests.target_of(q) as Vector3).distance_to(crates.rare_command_0.pos) < 1.0)
+	var found := true
+	if dome:
+		# The order-safe gives the order once (no second one for the road), and the road moves on with it in the pack
+		var n_got: int = take_out.call("rare_command_0", WQuests.LAST_ORDER)
+		quests.refresh_hud()
+		await get_tree().create_timer(0.5).timeout
+		found = n_got == 1 and inv.count(WQuests.LAST_ORDER) == 1 and int(q.stage) == lo_i + 1
+	var opts: Array = quests.talk_options("sigrun")
+	var said: String = str(opts[0][1].call()) if opts.size() == 1 else ""
+	await get_tree().create_timer(0.4).timeout
+	var read: bool = said.contains("breathes") and int(q.stage) == lo_i + 2 and quests.step_of(q).get("who", "") == "corvin"
+	# Found already in this world (an older save): the step passes by itself; and a world with no Command Dome too
+	flags["rarefind_rare_command"] = true
+	q.stage = lo_i
+	quests._place_things("main")
+	await get_tree().create_timer(0.3).timeout
+	var by_itself: bool = int(q.stage) == lo_i + 1
+	flags.erase("rarefind_rare_command")
+	var cd = crates.get("rare_command_0")
+	crates.erase("rare_command_0")
+	q.stage = lo_i
+	quests._place_things("main")
+	await get_tree().create_timer(0.3).timeout
+	by_itself = by_itself and int(q.stage) == lo_i + 1
+	if cd != null:
+		crates["rare_command_0"] = cd
+	# Older saves: one at the eighth count stays (and comes to the order when the eighth burns); one already at
+	# Corvin's (the old seventeenth) keeps its place there, on by two; a v1 save at its coals step comes to the coals
+	# step; the road done stays done
+	var old_save := func(stage: int, state: String, mv: int) -> Dictionary:
+		return {"quests": {"main": {"id": "main", "title": "The Dead Beacons", "giver": "maud", "main": true, "steps": [], "stage": stage, "have": 0, "state": state, "reward": {}, "mv": mv}}, "offers": {}, "next": 1}
+	quests.from_data(old_save.call(16, "active", 2))
+	var moved: bool = int(quests.quests.main.stage) == 16
+	quests.from_data(old_save.call(17, "active", 2))
+	moved = moved and int(quests.quests.main.stage) == lo_i + 2 and str(quests.step_of(quests.quests.main).get("who", "")) == "corvin"
+	quests.from_data(old_save.call(18, "active", 2))
+	moved = moved and int(quests.quests.main.stage) == coals_i
+	quests.from_data(old_save.call(16, "active", 1))
+	moved = moved and int(quests.quests.main.stage) == coals_i
+	quests.from_data(old_save.call(20, "done", 2))
+	moved = moved and int(quests.quests.main.stage) == WQuests.MAIN.size()
+	quests.from_data(quests.to_data().duplicate(true))
+	moved = moved and int(quests.quests.main.stage) == WQuests.MAIN.size()
+	flags.erase("done_main")
+	quests.start_new()
+	var order_ok: bool = placed_ok and waits and points and found and read and by_itself and moved
+	bits.append("order step=%d placed=%s dome=%s waits=%s points=%s found=%s read=%s by_itself=%s moved=%s" % [lo_i, placed_ok, dome, waits, points, found, read, by_itself, moved])
+	# 2. The home lands' rare places: one in each, in danger 1 to 3, with its chest and find; the nearest plain
+	# ruins point to it; its find does its small thing
+	var homes := true
+	var hinted := 0
+	var lands: Array = []
+	for id in WRares.home_ids():
+		var rd := WRares.of(id)
+		var rs: Array = ruins.filter(func(x): return x.id == id)
+		if rs.size() != 1:
+			homes = false
+			lands.append("%s=none" % rd.land)
+			continue
+		var r: Dictionary = rs[0]
+		var t := tier_at(r.pos)
+		var gap := INF
+		for o in ruins:
+			if o.id != r.id:
+				gap = minf(gap, Vector2(o.pos.x, o.pos.z).distance_to(Vector2(r.pos.x, r.pos.z)))
+		var good: bool = land_at(r.pos) == str(rd.land) and t >= 1 and t <= 3 and crates.has(id + "_0") and Items.DB.has(str(rd.find)) and gap >= 100.0 \
+			and r.has("home") and not r.has("far") and WPlaces.ruin_story(id, r.kind) != ""
+		# The plain ruins near it: the nearest tells its way (or there are none within reach)
+		var near: Array = ruins.filter(func(x): return WRares._hint_kind(x) and Vector2(x.pos.x, x.pos.z).distance_to(Vector2(r.pos.x, r.pos.z)) < WRares.HINT_REACH)
+		var told: bool = near.is_empty() or near.any(func(x): return ruin_tale(x).contains(str(rd.name)))
+		if not near.is_empty() and told:
+			hinted += 1
+		good = good and told
+		homes = homes and good
+		lands.append("%s=%s(danger %d, %d m out, %d m clear, %s)" % [rd.land, good, t, int(Vector2(r.pos.x, r.pos.z).distance_to(WPlaces.start)), int(gap), "guard" if rd.has("guard") else "rite"])
+	bits.append("homes " + " ".join(lands) + " hinted=%d" % hinted)
+	# Their finds: a guarded chest gives its find once; a rite wants its things (and the Oak the dark), then gives
+	var finds := true
+	var uses := true
+	for id in WRares.home_ids():
+		if not ruins.any(func(x): return x.id == id):
+			continue
+		var rd := WRares.of(id)
+		var f := str(rd.find)
+		inv.take(f, inv.count(f))
+		if rd.has("guard"):
+			var got: int = take_out.call(id + "_0", f)
+			crates[id + "_0"].day = day - 10
+			var again: int = take_out.call(id + "_0", f)
+			finds = finds and got == 1 and again == 0 and inv.count(f) == 1
+		else:
+			var rt: Dictionary = rd.rite
+			flags.erase("rite_" + id)
+			var refused := true
+			if rt.has("night"):
+				night = false
+				rare_rite(id)
+				refused = not flags.has("rite_" + id)
+				night = true
+			if rt.has("item"):
+				inv.take(str(rt.item), inv.count(str(rt.item)))
+				rare_rite(id)
+				refused = refused and not flags.has("rite_" + id)
+				inv.add(str(rt.item), int(rt.n))
+			rare_rite(id)
+			await get_tree().create_timer(0.2).timeout
+			night = false
+			finds = finds and refused and flags.has("rite_" + id) and inv.count(f) == 1 and (not rt.has("item") or inv.count(str(rt.item)) == 0)
+		# Its use: carried, the land's ward (the hook: more for each place first found)
+		if WRares.HOME_WARDS.has(f):
+			var land := str(WRares.HOME_WARDS[f])
+			var with_it := home_find_use(land)
+			inv.take(f, 1)
+			uses = uses and with_it and not home_find_use(land) and str(rd.land) == land
+			inv.add(f, 1)
+		else:
+			uses = uses and f == "home_hook" and WRares.HOOK_XP > 1.0
+	bits.append("finds=%s uses=%s" % [finds, uses])
+	var rares_ok: bool = homes and finds and uses
+	# 3. Hob the Round-Walker: met by the first station; his tales go out across the six lands, and he walks on
+	var hob_ok := people.has("hob") and wayfarer != null
+	var steps_seen: Array = []
+	if hob_ok:
+		for sid in WWayfarer.TALES:
+			flags.erase("done_" + sid)
+			quests.quests.erase("story_" + sid)
+		quests.offers.erase(WWayfarer.AT)
+		wayfarer.local_tick(5.0)
+		var at0: bool = (people.hob.pos as Vector3).distance_to(gpos(wayfarer.stop_pos(0))) < 1.0 and wayfarer.stop == 0
+		var station0: bool = not WPlaces.ruin_at.has("rare_ash") or Vector2(people.hob.pos.x, people.hob.pos.z).distance_to(WPlaces.ruin_at.rare_ash) < 20.0
+		flags["most_lit"] = 2
+		quests.offer_stories()
+		var early: bool = quests.offers_from("hob").is_empty()
+		flags["most_lit"] = 3
+		var walked := 0
+		var tales_ok := true
+		for ti in WWayfarer.TALES.size():
+			var sid: String = WWayfarer.TALES[ti]
+			quests.offer_stories()
+			var offered: bool = quests.offers_from("hob").any(func(o): return o.get("story", "") == sid)
+			if not WIsleFolk.tale_ready(self, sid):
+				steps_seen.append("%s=not_here" % sid)
+				break
+			quests.rq_accept(Net.me(), WWayfarer.AT, "story_" + sid)
+			await get_tree().create_timer(0.3).timeout
+			var tq: Dictionary = quests.quests.get("story_" + sid, {})
+			var ok := offered and str(tq.get("state", "")) == "active"
+			match sid:
+				"round1":
+					var got: int = take_out.call("rare_dunes_0", "round_bead")
+					quests.refresh_hud()
+					await get_tree().create_timer(0.5).timeout
+					ok = ok and got == 1 and int(tq.stage) == 1
+				"round2":
+					var at: Vector3 = quests.target_of(tq)
+					night = true
+					for k in 8:
+						quests.on_event("kill", {"pos": at + Vector3(4, 0, 0), "kind": "saltbone"})
+					night = false
+					quests.on_event("dawn", {})
+					await get_tree().create_timer(0.3).timeout
+					ok = ok and int(tq.stage) == 1
+				"round3":
+					var had := inv.count("round_string") == 1
+					var at: Vector3 = quests.target_of(tq)
+					quests.on_event("move", {"pos": at + Vector3(3, 0, 0)})
+					await get_tree().create_timer(0.5).timeout
+					ok = ok and had and int(tq.stage) == 1 and inv.count("round_string") == 0
+			var to_hob: bool = quests.target_of(tq) is Vector3 and (quests.target_of(tq) as Vector3).distance_to(people.hob.pos) < 1.0
+			var said_h := ""
+			for o in quests.talk_options("hob"):
+				said_h = str(o[1].call())
+			await get_tree().create_timer(0.5).timeout
+			ok = ok and to_hob and said_h.length() > 60 and flags.has("done_" + sid)
+			var before: Vector3 = people.hob.pos
+			wayfarer.local_tick(5.0)
+			var gone_on: bool = wayfarer.stop == ti + 1 and (people.hob.pos as Vector3).distance_to(gpos(wayfarer.stop_pos(ti + 1))) < 1.0 \
+				and (before.distance_to(people.hob.pos) > 30.0 or not WPlaces.ruin_at.has(WWayfarer.STOPS[ti + 1]))
+			if gone_on:
+				walked += 1
+			ok = ok and gone_on
+			tales_ok = tales_ok and ok
+			steps_seen.append("%s=%s" % [sid, ok])
+		# The lands his tales go out to: all six of the waste's
+		var spanned := {}
+		for sid in WWayfarer.TALES:
+			for st in WQuests.STORIES[sid].steps:
+				if WRares.RARES.has(str(st.get("ruin", st.get("crate", "")).trim_suffix("_0"))):
+					spanned[WRares.RARES[str(st.get("ruin", st.get("crate", ""))).trim_suffix("_0")].land] = true
+		for id in WWayfarer.STOPS:
+			spanned[WRares.RARES[id].land] = true
+		hob_ok = at0 and station0 and early and tales_ok and walked == 3 and spanned.size() == 6
+		bits.append("hob at_first=%s station=%s early=%s tales=%s walked=%d lands=%d" % [at0, station0, early, " ".join(steps_seen), walked, spanned.size()])
+	else:
+		bits.append("hob none")
+	# 4. Renown: the far name (2) near the first far trip, the mantle (8) late; the first far town gives two steps
+	var title_at := int(WSkills.RENOWN_REWARDS.title.at)
+	var mantle_at := int(WSkills.RENOWN_REWARDS.mantle.at)
+	var sk0 := skills
+	skills = WSkills.new()
+	skills.level = 25
+	var far_k := ""
+	for k in WPlaces.SETTLEMENTS:
+		if far_town(k):
+			far_k = k
+			break
+	var vis0 := visited.duplicate()
+	for k in visited.keys():
+		if far_town(str(k)):
+			visited.erase(k)
+	var fp := gpos(WPlaces.spos(far_k))
+	player.place(fp + Vector3(0, 1, 0), 0.0)
+	_visit_check()
+	var welcomed: bool = skills.renown == 2 and skills.reward_why("title") == ""
+	var r0 := skills.renown
+	for k in WPlaces.SETTLEMENTS:
+		if far_town(k) and k != far_k:
+			player.place(gpos(WPlaces.spos(k)) + Vector3(0, 1, 0), 0.0)
+			_visit_check()
+			break
+	var once: bool = skills.renown == r0
+	skills = sk0
+	visited = vis0
+	var renown_ok: bool = title_at == 2 and mantle_at == 8 and WSkills.FAR_WELCOME >= 2 * WSkills.RENOWN_STEP and WSkills.FAR_RENOWN > 0.5 and welcomed and once
+	bits.append("renown title_at=%d mantle_at=%d far=%.2f welcome=%d welcomed=%s once=%s" % [title_at, mantle_at, WSkills.FAR_RENOWN, WSkills.FAR_WELCOME, welcomed, once])
+	# 5. The olive ship's book: burnt by Gaffer, or given to Nell at the cove itself, Solveig answering by letter
+	var cs: Array = WQuests.STORIES.cove2.steps
+	var ch: Dictionary = cs.filter(func(x): return x.t == "choose")[0]
+	var whos: Array = (ch.opts as Array).map(func(o): return str(o.who))
+	var same_place: bool = whos.all(func(pk): return str(WPlaces.PEOPLE[pk].at) == "cove")
+	var letter: bool = "solveig" not in whos and WQuests.SOLVEIG_GIVE.size() > 0 and "Solveig" in WQuests.SOLVEIG_LETTER
+	var short := INF
+	if people.has("nell") and WPlaces.ruin_at.has("wreck_kala_0"):
+		short = Vector2(people.nell.pos.x, people.nell.pos.z).distance_to(WPlaces.ruin_at.wreck_kala_0)
+	var olive_ok: bool = whos.size() == 2 and "gaffer" in whos and "nell" in whos and same_place and letter
+	bits.append("olive who=%s same_place=%s letter=%s leg=%s" % [whos, same_place, letter, str(int(short)) if short != INF else "none"])
+	for b in bits:
+		print("ROAD4 " + b)
+	var all_ok: bool = order_ok and rares_ok and hob_ok and renown_ok and olive_ok
+	print("ROAD4 order=%s rares=%s hob=%s renown=%s olive=%s" % [order_ok, rares_ok, hob_ok, renown_ok, olive_ok])
+	print("ROAD4 all=%s" % all_ok)
 	get_tree().quit()
 
 
@@ -24192,6 +24536,9 @@ func debug_worlddump() -> void:
 			rd.name = str(r.name)
 			rd.find = str(rr0.find)
 			rd.by = "rite" if rr0.has("rite") else "guard"
+			rd.home = bool(rr0.get("home", false))   # a home land's (the Round's stations), danger 1 to 3
+			if rr0.has("danger"):
+				rd.danger = tier_at(r.pos)
 		d.ruins.append(rd)
 	# The far beasts (WBeast.FAR_FAUNA): which kinds graze each Far Shore, and whether its ground takes them there
 	d.fauna = {}
@@ -24225,7 +24572,7 @@ func debug_worlddump() -> void:
 				d.isle_folk.places[id] = v2.call(WPlaces.ruin_at[id])
 		if isle_folk.flagship != Vector2.INF and crates.has("fleet_flagship_0"):
 			d.isle_folk.fleet_log = "captain"
-	for sid in ["croft1", "cove1", "cove2", "stilts1", "corra1", "skald1", "sabri1"]:
+	for sid in ["croft1", "cove1", "cove2", "stilts1", "corra1", "skald1", "sabri1", "round1", "round2", "round3"]:
 		if not WQuests.STORIES.has(sid):
 			continue
 		var sto: Dictionary = WQuests.STORIES[sid]
@@ -24234,12 +24581,17 @@ func debug_worlddump() -> void:
 			"pick": sto.get("pick", {}), "steps": (sto.steps as Array).map(func(s): return {"t": str(s.t), "who": str(s.get("who", "")),
 				"ruin": str(s.get("ruin", "")), "crate": str(s.get("crate", "")), "at": str(s.get("at", "")), "beast": str(s.get("beast", "")),
 				"n": int(s.get("n", 0)), "opts": (s.get("opts", []) as Array).map(func(o): return str(o.get("who", "")))})}
+	# Hob the Round-Walker (WWayfarer): where he stands as 0 to 3 of his tales are told
+	d.wayfarer = {"who": WWayfarer.WHO, "stops": [], "tales": WWayfarer.TALES}
+	if wayfarer:
+		for i in WWayfarer.STOPS.size():
+			d.wayfarer.stops.append(v2.call(gpos(wayfarer.stop_pos(i))))
 	# The eighth bowl's heart: the lands whose great one's heart it takes (a Far Shore's only, since 0.36)
 	d.heart_lands = SHORE_HEARTS.map(func(h): return str(h).trim_prefix("heart_"))
 	# Growth (WSkills): the level cap, the late skills' level, renown's step and the far lands' share of it, and the
 	# far rewards' renown
 	d.growth = {"max_level": WSkills.MAX_LEVEL, "late_level": WSkills.LATE_LEVEL, "renown_step": WSkills.RENOWN_STEP,
-		"far_renown": WSkills.FAR_RENOWN, "rewards": {}}
+		"far_renown": WSkills.FAR_RENOWN, "far_welcome": WSkills.FAR_WELCOME, "rewards": {}}
 	for r in WSkills.RENOWN_REWARDS:
 		if WSkills.RENOWN_REWARDS[r].has("at"):
 			d.growth.rewards[r] = {"name": str(WSkills.RENOWN_REWARDS[r].name), "at": int(WSkills.RENOWN_REWARDS[r].at)}
@@ -24264,7 +24616,10 @@ func debug_worlddump() -> void:
 	d.main = []
 	for s in WQuests.MAIN:
 		var st := {"t": s.t, "who": str(s.get("who", "")), "at": str(s.get("at", "")), "n": int(s.get("n", 0)), "beacon": int(s.get("beacon", -1)),
-			"key": str(s.get("key", "")), "give": s.get("give", []), "text": WPlaces.words(str(s.text)).left(90)}
+			"key": str(s.get("key", "")), "give": s.get("give", []), "text": WPlaces.words(str(s.text)).left(90),
+			"item": str(s.get("item", "")), "crate": str(s.get("crate", ""))}
+		if s.t == "recover" and crates.has(str(s.get("crate", ""))):
+			st.pos = v2.call(crates[s.crate].pos)   # Dren's last order: the Command Dome's order-safe
 		if s.has("at"):
 			st.pos = v2.call(gpos(WPlaces.spos(s.at)))
 		if s.t == "books":
@@ -25636,9 +25991,10 @@ func debug_fargear() -> void:
 	var rk := WSkills.new()
 	rk.level = 20
 	rk.gain(4000, true)
-	var half: bool = rk.renown_xp == 2000 and rk.xp == 4000
+	var far_share := int(round(4000 * WSkills.FAR_RENOWN))
+	var half: bool = rk.renown_xp == far_share and rk.xp == 4000
 	rk.gain(4000, false)
-	var only_far: bool = rk.renown_xp == 2000
+	var only_far: bool = rk.renown_xp == far_share
 	rk.gain(int(WSkills.RENOWN_STEP * 2.0 * 8.0), true)   # eight steps of renown, earned far off
 	var steps_ok: bool = rk.renown >= 8 and rk.renown_picks == rk.renown and rk.level < WSkills.MAX_LEVEL
 	var n_far := 0

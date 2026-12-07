@@ -83,6 +83,8 @@ Two small bars at the bottom left. Eat to keep **Food** up and rest to keep **Re
 
 The lands grow harder the further you go: Ash first, then the Dunes and Forest, then the Salt and Marsh, and the Basalt last. Foes there have more health and hit harder. Each land has its own hazard, and a ward made at a workbench against it: a Dust Veil for the dunes' heat, a Spore Mask for the forest, Salt Goggles for the glare, Tar Boots for the marsh, an Ember Cloak for the basalt. Each also yields its own material (red iron, heartwood, salt crystal, tar, obsidian), which the better gun parts need.
 
+Each land also has one station of **the Round**, the Order's old pilgrims' road: a rare place with a guard or a small rite, and a find that, carried, keeps out that land's hardship as its ward does (the Ash Plains' teaches you more from each new place). The ruins nearest a station point the way to it. Hob the Round-Walker, a pedlar, walks from one station to the next and has three tales to tell from the third fire on (see [[Places]] and [[Tales]]).
+
 ## Waysides
 
 Between the towns, ruins and beacons, the empty stretches hold small finds: a pilgrim's cairn, an overturned handcart, one who fell on the road, a dug cache. Each has a tall pole with a rag on it, seen from a way off, and one thing to search. Wherever you stand in the waste, something is rarely more than 150 m away.
@@ -230,6 +232,8 @@ After the turn, the Mouth fouls the dark bowls. Each wants a key from beyond the
 - **Ninth fire:** three far coals, one from a shrine-bowl on each Far Shore. Each bowl's flame must be kept against its shore's forms and its warden before it gives a coal; Halvard, Marah and Mother Ileana tell of them (see [The Grey Sea](The-Grey-Sea)).
 
 Corvin, Ione and Sigrun tell you which, and the Far Shores' people tell of their shrine-bowls. A key cleans its bowl for good, and goes back to you if the vigil fails.
+
+**The Last Order.** When the eighth fire burns, word comes from Sigrun at Hearthholm: Dren of the Thousand Domes left a last order for the night the Mouth comes up, sealed in the order-safe of the Command Dome. Beat the Unlit who come up through its floor and take it from the safe, then bring it to Sigrun. She reads it to you (the thing below puts out a fire by breathing on it, three times, and each breath must be broken at the bowl, by someone standing in the light) and sends you on to Corvin for the ninth. If the order was already found in your world, the step passes by itself, and a world with no Command Dome skips it. Saves from before this step that were already at Corvin's keep their place.
 
 ## Waystones
 

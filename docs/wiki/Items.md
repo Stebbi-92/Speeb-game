@@ -129,7 +129,9 @@ Everything that can be carried in the Ashen Waste. Worth is in salt, the coin of
 | **Shelter Tag** | 10 | 35 | From the Thousand Domes' ruins. |
 | **Gunner's Cards** | 10 | 30 | From the Thousand Domes' ruins. |
 
-The eight **rare finds** (the Helmsman's Sun-Stone, the Law-Speaker's Tally, the First Caravan's Mirror, the Barge-Master's Seal, the Horse-King's Torc, the Herd-Mother's Bell, a Glass Rose and the Last Order) are worth 220 each: one in each rare place (see [[Places]]).
+The eight **rare finds** (the Helmsman's Sun-Stone, the Law-Speaker's Tally, the First Caravan's Mirror, the Barge-Master's Seal, the Horse-King's Torc, the Herd-Mother's Bell, a Glass Rose and the Last Order) are worth 220 each: one in each rare place (see [[Places]]). Sigrun reads the Last Order on the beacon road, and gives it back.
+
+The six **finds of the Round** are worth 160 each, one at each station of the Round in the waste, and each does a small thing while you carry it: **the Lamplighter's Hook** (every place found for the first time teaches half as much again), **the Innkeeper's Veil** (the dunes' heat), **the Sleepers' Linen** (the forest's spores), **the Overseer's Smoked Glass** (the salt's glare), **the Door-Keeper's Pattens** (the tar) and **the Forge-Mother's Apron** (the stone's heat), each keeping off its land's hardship as the land's ward does.
 
 ## Trophies
 
@@ -165,6 +167,8 @@ The eight **rare finds** (the Helmsman's Sun-Stone, the Law-Speaker's Tally, the
 | **Seal of the Inward Vault** | 1 | 0 | Cold to the touch. It was pressed from the inside of a door. |
 | **Ketil's Letter** | 1 | 2 | Folded small, and spelled the way a boy spells. For his grandmother on Hrafnsey. |
 | **The Olive Ship's Book** | 1 | 20 | The master's book of the olive ship wrecked on Kalaja. The last page tells of a lamp on Brine Cove that should not have been lit. |
+| **The Dunes Bead** | 1 | 0 | A sand-coloured bead from the Sunk Caravanserai's strongbox, with the Round's ring cut in it. Hob's string is missing one. |
+| **Hob's String of Beads** | 1 | 0 | Six beads on a cord, one from each station of the Round. They are to hang at the last station. |
 | **The Captain's Ring** | 1 | 40 | A heavy ring with the Lamp Fleet's wick cut in it, from the captain of the Lamp-Mother. |
 | **The Skald's Harp** | 1 | 40 | A small harp of black wood, its strings gone. The verses were cut into the frame. |
 

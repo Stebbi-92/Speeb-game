@@ -26,6 +26,12 @@ eighth fires, and growth to level 42 with renown and its far rewards (by the far
 near isles' dwellings and their tales, the Lamp-Mother's drowned captain for the Fleet Log, Corra's, Brynja's and
 Sabri's tales, and the eighth bowl's Far Shore heart (d["heart_lands"]). Older dumps without these keep the old play.
 
+The fourth road (0.37): Dren's last order on the beacon road after the eighth fire (to the Command Dome on the Thousand
+Domes, then Sigrun at Hearthholm), a rare place in each home land (the six stations of the Round; the ruins nearest
+each point the way), Hob the Round-Walker's three tales between the third fire and the fourth (he walks on to the
+next station with each), renown paced by the first far town's welcome (d["growth"]["far_welcome"]), and the olive
+ship's book given to Nell at the cove (the choice is played as the dump gives it).
+
 Usage: python3 tools/roadbot.py world.json [--pace normal] [--json out.json] [--log out.log] [--fake-keeps]
 """
 import argparse
@@ -148,10 +154,19 @@ FAR_PARTS = {"frost": ["Whale-bone Stock", "Ice-iron Barrel"], "sun": ["Sunglass
 # steppe horn, a pelt). Built at the base at the start of an evening once the stuff's lands are known.
 RUNGS = [(7, "Far Lights", ("quiet", "domes")), (8, "Long-Hearth", ("frost", "steppe"))]
 RUNG_BUILD = 25.0
-DOMES_TRIP = 0.5      # after the seventh fire nothing on the road leads to the Domes (the eighth bowl wants a Far
-                      # Shore heart): the share of fellowships that go for dome steel (the Far Lights rung) anyway
+DOMES_TRIP = 0.5      # after the seventh fire, before the road leads to the Domes for Dren's last order (after the
+                      # eighth): the share of fellowships that go for dome steel (the Far Lights rung) early anyway
+LAST_ORDER = "rare_last_order"   # the main step's find (world/quests.gd), in the Command Dome's order-safe (a rare place)
+# The home lands' rare places (world/rares.gd, "home"): the Round's six stations, danger 1 to 3. The ruins nearest each
+# tell its way, so one is gone to from further off than a far one seen by chance.
+HOME_RARE_REACH = 650.0
+# Hob the Round-Walker (world/wayfarer.gd, world/quests.gd round1-3): by the first station (the ash's) from the start;
+# his tales are told from the third fire, one going out to the next land's station each; he walks on with each told.
+# A normal fellowship takes the first after the third fire, the second before the fourth, the third after it.
+HOB_TALES = ("round1", "round2", "round3")
+HOB_NIGHT = 15.0      # the White Choir held through a night (8 of the salt's forms after dark), as at a wreck
 # Growth (world/skills.gd): experience as the far-gear author estimates it, about 2,000 an hour (level 30 near hour 63)
-# and 2,600 in the far lands, where half of it fills renown as well (9,000 a step); past the cap all of it does.
+# and 2,600 in the far lands, where some of it fills renown as well (d["growth"]["far_renown"], 0.72 since 0.37; 9,000 a step), and the first far town gives two steps at once; past the cap all of it does.
 # The late levels (31 to 42, each a point toward the late skills) and the far renown rewards (2/4/6/8) are milestones.
 XP_HOME = 1750.0
 XP_FAR = 2600.0
@@ -414,6 +429,8 @@ class Bot:
         self.rares = set()       # rare places taken (their finds)
         self.trials = []         # [land, hour] of the shrine-bowl trials kept
         self.far_errands = 0
+        self.hob_stop = 0        # how many of Hob's tales are told (he stands by that station)
+        self.welcomed = False    # the first far town's welcome (two steps of renown) had
 
     # -------------------------------------------------------------- the record
     def note(self, kind, text, milestone=False, goal=True):
@@ -478,6 +495,9 @@ class Bot:
             self.level_at[self.level] = round(self.t / 60, 1)
             late = self.level >= self.late_level
             self.note("level", "Level %d%s" % (self.level, " (a late skill point)" if late else ""), milestone=late, goal=late)
+        self.add_renown(ren)
+
+    def add_renown(self, ren):
         self.renown_xp += ren
         while self.renown_xp >= self.renown_step:
             self.renown_xp -= self.renown_step
@@ -655,6 +675,8 @@ class Bot:
             side = SIDE.get(kind)
             # Before the first fire the road leads by the hand: only what lies right on the way
             reach = side[0] if side and self.lit else 100.0
+            if kind == "rare" and self.ruin_by.get(pid, {}).get("home") and self.lit:
+                reach = HOME_RARE_REACH   # the ruins near a station of the Round point the way to it
             if side and dd < reach and pid not in self.done:
                 self.done.add(pid)
                 if self.rng.random() < side[2]:
@@ -769,6 +791,10 @@ class Bot:
         self.note("town", "First came to %s" % name, milestone=True)
         far = self.w.isle_at(self.town_pos(k))
         far = far if far in FAR_KEYS else ""
+        if far and not self.welcomed:
+            # The first far town has watched the fires across the sea: it knows the name already (world/skills.gd)
+            self.welcomed = True
+            self.add_renown(float(self.d.get("growth", {}).get("far_welcome", 0)))
         if far and self.pace != "rush":
             if self.rng.random() < FAR_ERRAND_TAKEN:
                 self.spend(FAR_ERRAND, side=True)
@@ -903,11 +929,19 @@ class Bot:
             elif st.get("ruin"):
                 spot = places.get(st["ruin"]) or (self.ruin_by.get(st["ruin"]) or {}).get("pos")
             elif st.get("crate"):
-                spot = places.get(st["crate"][:-2] if st["crate"].endswith("_0") else st["crate"]) or places.get(st["crate"])
+                cr = st["crate"][:-2] if st["crate"].endswith("_0") else st["crate"]
+                spot = places.get(cr) or places.get(st["crate"]) or (self.ruin_by.get(cr) or {}).get("pos")
             elif st.get("at"):
                 spot = self.town_pos(st["at"])
             if t in ("reach", "kill", "watch", "recover") and spot is None:
                 spot = last or self.person(giver)
+            rid = st.get("ruin") or (st.get("crate", "")[:-2] if st.get("crate", "").endswith("_0") else "")
+            if rid and self.ruin_by.get(rid, {}).get("rare") and rid not in self.rares and t in ("reach", "watch", "recover"):
+                # A tale that goes to a rare place (Hob's, to the Round's stations): its guard or rite, there
+                self.ready_for(spot, tl["title"])
+                self.go(spot, tl["title"])
+                self.done.add(rid)
+                self.rare(rid, self.ruin_by[rid].get("name", rid))
             if t == "reach":
                 self.ready_for(spot, tl["title"])
                 self.go(spot, tl["title"])
@@ -927,7 +961,7 @@ class Bot:
             elif t == "watch":
                 self.go(spot, tl["title"])
                 self.wait_dark()
-                self.spend(WRECK_HOLD if st.get("ruin") else NIGHT_WATCH, side=True)
+                self.spend((HOB_NIGHT if sid in HOB_TALES else WRECK_HOLD) if st.get("ruin") else NIGHT_WATCH, side=True)
             elif t == "recover":
                 self.go(spot, tl["title"])
                 self.spend(WRECK_SEARCH if spot != last else 1.0, side=True)
@@ -943,10 +977,57 @@ class Bot:
             last = spot if spot is not None else last
         self.tales_done.add(tl["title"])
         self.note("tale", "Saw a tale through: %s" % tl["title"], milestone=True)
+        if sid in HOB_TALES:
+            return True   # Hob walks on; his next is told at the next station, later on the road (hob_tales)
         for nsid, ntl in self.folk().get("tales", {}).items():
             if ntl.get("after") == "done_" + sid:
                 self.tale(nsid)
         return True
+
+    def hob_tales(self, upto):
+        """Hob the Round-Walker's tales, up to the nth: to his station (its rare place taken in, the first time), the
+        tale (out to the next land's station), and he walks on to the next station."""
+        if self.pace == "rush" or not self.d.get("wayfarer", {}).get("stops"):
+            return
+        while self.hob_stop < min(upto, len(HOB_TALES)):
+            sid = HOB_TALES[self.hob_stop]
+            if not self.tale_ok(sid):
+                return
+            here = list(self.pos)
+            station = "rare_" + ("ash", "forest", "marsh", "basalt")[self.hob_stop]
+            if station in self.ruin_by and station not in self.rares:
+                r = self.ruin_by[station]
+                self.ready_for(r["pos"], r.get("name", station))
+                self.go(r["pos"], r.get("name", station))
+                self.done.add(station)
+                self.rare(station, r.get("name", station))
+            if self.hob_stop == 0:
+                self.note("talk", "Met Hob the Round-Walker, a pedlar, by the first station of the Round", milestone=True)
+            if not self.tale(sid, must=True):
+                return
+            self.hob_stop += 1
+            self.go(here, "back on the road")
+
+    def last_order(self, st):
+        """Dren's last order (world/quests.gd, after the eighth fire): to the Thousand Domes and the Command Dome's
+        order-safe (its guard), the Domes' camp and places on the way; then on to Sigrun (the next, a talk)."""
+        r = self.ruin_by.get("rare_command")
+        to = st.get("pos") or (r or {}).get("pos")
+        if not to:
+            return   # a world with no Command Dome: the step passes by itself
+        self.maybe_lane(to)
+        self.note("goal", "To the Thousand Domes, for Dren's last order", goal=True)
+        town = [s for s in self.d["settlements"] if self.w.isle_at(s["pos"]) == "domes"]
+        if town and town[0]["k"] not in self.towns_visited:
+            self.go(town[0]["pos"], town[0]["name"])
+            self.visit_town(town[0]["k"], town[0]["name"])
+        self.ready_for(to, "the Command Dome")
+        self.go(to, "the Command Dome")
+        if "rare_command" not in self.rares:
+            self.done.add("rare_command")
+            self.rare("rare_command", (r or {}).get("name", "The Command Dome"))
+        self.note("key", "Dren's last order, from the Command Dome's order-safe", milestone=True)
+        self.far_land("domes")
 
     def wait_dark(self):
         r = self.t % DAY
@@ -1342,6 +1423,8 @@ class Bot:
     def kindle(self, i):
         b = self.d["beacons"][i]
         nth = len(self.lit) + 1
+        if nth == 4:
+            self.hob_tales(2)   # Hob's second tale, before the fourth fire
         key = self.key_for(nth)
         if key:
             self.fetch_key(key)
@@ -1358,6 +1441,8 @@ class Bot:
         if nth == 1:
             self.cat = True
             self.note("cat", "The cat saddle", milestone=True)
+        if nth in (3, 4):
+            self.hob_tales(1 if nth == 3 else 3)   # Hob's first tale after the third fire, his last after the fourth
         if nth == 6:
             self.longboat_built()
         if nth == 7 and self.pace != "rush" and "domes" not in self.far_done and (self.pace == "full" or self.rng.random() < DOMES_TRIP):
@@ -1462,6 +1547,9 @@ class Bot:
             self.note("tale", "Saw a tale through: %s" % title, milestone=True)
 
     def person(self, who):
+        wf = self.d.get("wayfarer") or {}
+        if who == wf.get("who") and wf.get("stops"):
+            return wf["stops"][min(self.hob_stop, len(wf["stops"]) - 1)]
         p = self.d["people"].get(who)
         if p:
             return p
@@ -1540,7 +1628,9 @@ class Bot:
             t = st["t"]
             nxt = main[n + 1] if n + 1 < len(main) else None
             books = self.daybooks(st)
-            if books or t in ("recover", "books"):
+            if t == "recover" and st.get("item") == LAST_ORDER:
+                self.last_order(st)
+            elif books or t in ("recover", "books"):
                 self.recover_daybooks(st, books, nxt)
             elif t == "reach":
                 self.go(st["pos"], st["at"])
@@ -1635,6 +1725,12 @@ def measure(bot):
         "wanted": bot.wanted_done,
         "way": [len(bot.stones), bot.way_used],
         "festivals": bot.fests,
+        "home_rares": sorted(x for x in bot.rares if isinstance(x, str) and bot.ruin_by.get(x, {}).get("home")),
+        "home_rares_h": [round(e["t"] / 60, 1) for e in log if e["kind"] == "rare" and e["milestone"] and
+                         any(bot.ruin_by.get(x, {}).get("home") and bot.ruin_by[x].get("name", "") in e["text"] for x in bot.ruin_by)],
+        "hob": [round(e["t"] / 60, 1) for e in log if e["kind"] == "tale" and any(n in e["text"] for n in ("A Bead Short", "The Night at the White Choir", "The Last Station"))],
+        "last_order_h": next((round(e["t"] / 60, 1) for e in log if e["kind"] == "key" and "last order" in e["text"]), None),
+        "welcome": bot.welcomed,
     }
 
 
@@ -1695,6 +1791,8 @@ def main():
         print("ROADBOT %s far: level30=%sh level31=%sh level42=%sh renown=%s trials=%s rares=%d hamlets=%d hunts=%d parts=%d rungs=%s far_errands=%d thin_at=%s" % (
             pace, m["levels"]["30"], m["levels"]["31"], m["levels"]["42"], m["renown"], m["trials_h"], m["rares"], m["hamlets"], m["far_hunts"],
             len(m["far_parts"]), m["rungs"], m["far_errands"], m["thin_at_h"]))
+        print("ROADBOT %s road4: last_order=%sh home_rares=%d at=%s hob=%s welcome=%s renown2=%sh renown8=%sh" % (
+            pace, m["last_order_h"], len(m["home_rares"]), m["home_rares_h"], m["hob"], m["welcome"], m["renown"].get("2"), m["renown"].get("8")))
         if a.log and pace == "normal":
             with open(a.log, "w") as f:
                 for e in bot.log:

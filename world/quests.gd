@@ -19,10 +19,12 @@ var marks := {}   ## quest -> the crate its find is shown on
 
 ## The beacon road. Each step: t (reach, talk, kindle, count, books), and what is said.
 ## A save's main quest keeps its stage as an index here: MAIN_V says which list it counts in (see _main_moved).
-const MAIN_V := 2
+const MAIN_V := 3
 ## Where steps went into MAIN since the first list: [version that has them, index of the first one, how many].
-## (2: Ione's day-books, two steps after the fourth fire)
-const MAIN_INSERTS := [[2, 7, 2]]
+## Each index counts in the list as it was just before those steps went in, so they are applied in order.
+## (2: Ione's day-books, two steps after the fourth fire; 3: Dren's last order, two steps after the eighth)
+const MAIN_INSERTS := [[2, 7, 2], [3, 17, 2]]
+const LAST_ORDER := "rare_last_order"   ## the find in the Command Dome's order-safe (WRares), wanted on the road
 const MAIN := [
 	{"t": "reach", "at": "cinderwick", "text": "There is smoke to the <dir:S:cinderwick:start>. Find shelter before nightfall."},
 	{"t": "talk", "who": "maud", "text": "Speak with the elder of Cinderwick.",
@@ -65,7 +67,11 @@ const MAIN := [
 		"ask": "Seven fires burn across the sea.",
 		"say": "We saw the seventh from the Thing-field. The old men wept, and the young ones asked why.\n\nThe eighth is the hard one. The law says: what the Mouth breathes on, a great heart of the far shores must warm. Not the things of the glass isle or the domes; they were never more than the Order's leavings. The shores have three great ones: the Ice Hall's mother, the Dry River under the Reach, and the Spine-King on the grass. Take the heart of one of them, and carry it home to your bowl.\n\nWe will speak your name here while you are gone. We keep names."},
 	{"t": "count", "n": 8, "key": "heart", "text": "Kindle an eighth beacon. A fouled bowl wants the heart of a great one of the Far Shores: the Glacier Mother, the Dry River or the Spine-King."},
-	{"t": "talk", "who": "corvin", "text": "Eight fires burn. Return to the warden of Gallowmere.",
+	{"t": "recover", "crate": "rare_command_0", "item": LAST_ORDER, "text": "Eight fires burn. Word comes over the sea from Sigrun at Hearthholm: Dren of the Thousand Domes left a last order for the night the Mouth comes up. Find it in the order-safe of the Command Dome, <dir:R:rare_command:gallowmere> across the sea, and bring it to her."},
+	{"t": "talk", "who": "sigrun", "text": "Bring Dren's last order to Sigrun, the law-speaker of Hearthholm on the Frostmark.",
+		"ask": "Dren's last order. It is still sealed.",
+		"say": "\"Open when the light at sea is lit.\" Well, it is lit. Give me the knife.\n\nHe writes like a man counting shells. To every dome: when the ninth fire is lit again, the thing below will come up to put it out. It does not put out a fire with its hands. It breathes on it, three times, and each breath must be broken at the bowl, by someone standing in the light. Never step out of the light. It puts out only what is left alone.\n\nAnd at the end: we built these domes to hide in. Do not hide. Go up the hill.\n\nKeep the paper. I have it by heart now; we keep words here. Go to your warden at Gallowmere. He will know what the ninth bowl wants."},
+	{"t": "talk", "who": "corvin", "text": "Eight fires burn, and Dren's order is read. Return to the warden of Gallowmere.",
 		"ask": "Eight are burning. What now?",
 		"say": "Now it is angry. I have not heard it this loud since I was a boy.\n\nThe ninth bowl stands at the lip of the mouth, <dir:B:8:gallowmere> of here, choked with earth and fouled besides. It wants a coal from every far shore: the Frostmark, the Sunward Reach, the Pale Steppe. Each has a shrine-bowl the Order built, and the people there still remember how it was kept. Ask them. Light the bowls, keep them, and carry one coal from each.\n\nThen pour the oil. The thing below will come up to put it out. If you keep that flame, it will have to go back down, and stay down.\n\nTake this. It is the last oil Gallowmere hid from the dark. I never had the courage to use it. Gallowmere will stand with you on the lip. That is the least we owe.",
 		"give": [["beacon_oil", 2]]},
@@ -321,12 +327,14 @@ const STORIES := {
 		"pitch": "You held the little one. Good. Now the big one, the olive ship, <dir:R:wreck_kala_0:cove> of here. Her master kept a book, and the book says things about a lamp on this strand that I would rather the sea kept.\n\nBring it to me. Unread, if you have any sense. I will pay better than anyone else will.",
 		"steps": [
 			{"t": "recover", "crate": "wreck_kala_0", "item": "olive_manifest", "text": "Search the olive ship on Kalaja's strand, <dir:R:wreck_kala_0:cove> of Brine Cove, for her master's book."},
-			{"t": "choose", "item": "olive_manifest", "text": "The master's last page says a lamp was lit on Brine Cove the night she struck, and that the keeper of Hrafnsey drowned rowing out to her. Give the book to Gaffer Brine to burn, or carry it to Solveig at Keeper's Croft.",
+			{"t": "choose", "item": "olive_manifest", "text": "The master's last page says a lamp was lit on Brine Cove the night she struck, and that the keeper of Hrafnsey drowned rowing out to her. Give the book to Gaffer Brine to burn, or give it to Nell to send across the water to Solveig at Keeper's Croft.",
 				"opts": [
 					{"who": "gaffer", "ask": "Here is the olive ship's book. Burn it.", "flag": "cove_burned", "give": [["coin", 10], ["fittings_storied", 1]],
 						"say": "Into the stove with it. There. Sixty years, and it burns in a minute.\n\nYou did right by the cove. The cove will remember. Take this, and do not tell Nell what it cost."},
-					{"who": "solveig", "ask": "This is the olive ship's book. Read the last page.", "flag": "cove_told", "give": [["beacon_oil", 1], ["fittings_rare", 1], ["salve", 3]],
-						"say": "A lamp on the cove. I knew. I always knew, and I could never say it, because who would believe the keeper's girl over the Brines?\n\nI will not go over there. I am too old to hate anybody properly. But I will keep this book, and Ketil will read it when he is grown.\n\nTake the last of my father's beacon oil. He would want it to light something true."},
+					# Told: Nell sends the book over with the next eel-boat, and Solveig's answer comes back by letter at dawn
+					# (WQuests.letters), with her father's beacon oil. No crossing of the whole sea for it.
+					{"who": "nell", "ask": "Send this to Solveig at Keeper's Croft. She should read the last page.", "flag": "cove_told", "give": [["salve", 1]],
+						"say": "The olive ship's book. You read it, then. So did I, when I was twelve, and Gaffer took it off me.\n\nThe eel-boat goes over to Hrafnsey at first light. I will put it in Solveig's hands myself, and I will not let Gaffer see me go. Her answer will come back with the boat.\n\nHere. For your trouble. It is the only thing on this strand that was never anyone else's."},
 				]},
 		], "reward": {"salt": 60, "items": [], "rep": 2}},
 	"stilts1": {"title": "Old Mossback", "giver": "osk", "at": "stilts",
@@ -362,6 +370,31 @@ const STORIES := {
 			{"t": "talk", "who": "sabri", "text": "Tell Sabri the mirror-fire burned till dawn.", "ask": "The fire burned all night.",
 				"say": "Two caravans came in by the rim before the sun was up. Two. Asha cried, and then she said it was the dust.\n\nTake this, from the mirror's stores. It burns again tonight."},
 		], "reward": {"salt": 110, "items": [["sunglass", 3], ["fittings_storied", 1]], "rep": 3}},
+	# Hob the Round-Walker's tales (0.37, WWayfarer): told at whichever station of the Round he stands by, each going
+	# out to the next land's station; he walks on as each is done. Between the third fire and the fourth.
+	"round1": {"title": "A Bead Short", "giver": "hob", "at": "round", "fires": 3,
+		"pitch": "You walk the waste with your eyes open. So did the pilgrims of the Round, before the fires went out: six stations, one in every land, and a bead from each on a string.\n\nMy wife and I walked it forty times. Her string is one bead short. The second station is the Sunk Caravanserai in the dunes, <dir:R:rare_dunes:round> of here. The innkeeper kept the beads in her strongbox, and things live in the rooms under it now. Fetch me a bead, and I will walk on.",
+		"steps": [
+			{"t": "recover", "crate": "rare_dunes_0", "item": "round_bead", "text": "Search the strongbox in the gate-house of the Sunk Caravanserai, <dir:R:rare_dunes:round> of Hob, for a bead of the Round."},
+			{"t": "talk", "who": "hob", "text": "Bring the bead to Hob, by the Lamplighter's Grave.", "ask": "A bead from the Caravanserai's strongbox.",
+				"say": "Sand-coloured, and the ring cut deep. That is the one. She lost hers in the dunes the year the wells went bad, and would not let me go back for it.\n\nThere. Five and one. I will walk on to the third station, the Sleepers' Oak in the forest. Look for me there, if you want the rest of it.", "take": ["round_bead", 1]},
+		], "reward": {"salt": 50, "items": [["coin", 3], ["salve", 2]], "rep": 0}},
+	"round2": {"title": "The Night at the White Choir", "giver": "hob", "at": "round", "after": "done_round1",
+		"pitch": "You found me. The Oak is a good station; the spores keep off it, and so does most else.\n\nThe fourth is the White Choir on the Salt Flats, <dir:R:rare_salt:round> of here. The diggers stand in rows there, and on a clear night they come down off the pan. My wife held the Choir one night, dusk to dawn, so a caravan could cross. Nobody has held it since, and the caravans go the long way round.\n\nHold it for one night. Then come and tell me what they sang.",
+		"steps": [
+			{"t": "watch", "ruin": "rare_salt", "n": 8, "text": "Hold the White Choir on the Salt Flats, <dir:R:rare_salt:round> of Hob, through one night: kill 8 that come to it after dark. It holds at dawn."},
+			{"t": "talk", "who": "hob", "text": "Tell Hob at the Sleepers' Oak that the White Choir held till dawn.", "ask": "The Choir held till dawn.",
+				"say": "And what did they sing? The names of the stations, I expect. They always did, one after the other, and never got to the end.\n\nThe caravans will cross again. I will tell them so, as I go. I am walking on to the fifth, the Causeway of Doors in the marsh."},
+		], "reward": {"salt": 70, "items": [["salt_crystal", 4], ["bandage", 3]], "rep": 0}},
+	"round3": {"title": "The Last Station", "giver": "hob", "at": "round", "after": "done_round2",
+		"pitch": "The fifth station. My knees will not take me up the Heights to the sixth; the stone is too hot and I am too old.\n\nThe last is the Glass Forge on the Basalt Heights, <dir:R:rare_basalt:round> of here. When the Round was walked the pilgrims hung their strings at the forge and went home. Take hers. Hang it there, with the others, where she would have.",
+		"hands": [["round_string", 1]],
+		"steps": [
+			{"t": "reach", "ruin": "rare_basalt", "leave": ["round_string", 1], "left": "You hang the string on the forge's hook, among the others. Some of them have been there a hundred years.",
+				"text": "Carry Hob's string of beads to the Glass Forge on the Basalt Heights, <dir:R:rare_basalt:round> of Hob, and hang it at the forge."},
+			{"t": "talk", "who": "hob", "text": "Tell Hob at the Causeway of Doors that the string hangs at the Glass Forge.", "ask": "Her string hangs at the forge, with the others.",
+				"say": "With the others. Good. Then the Round is walked, the forty-first time, and I did not have to do the hard part.\n\nI will go up there myself, slowly, and sit by it a while. A pedlar can sell from any station. Take these. I was keeping them for her."},
+		], "reward": {"salt": 100, "items": [["fittings_storied", 1], ["coin", 6]], "rep": 0}},
 	# The shrine-bowl trials (WBowls): once eight fires burn, one of each Far Shore's people tells of its bowl,
 	# another keeps its oil, and the coal is had by keeping the bowl's flame ("trial": done by the bowl's vigil).
 	"bowl_frost": {"title": "The Frost Bowl", "giver": "halvard", "at": "hearthholm", "fires": 8,
@@ -767,11 +800,33 @@ func on_event(kind: String, data: Dictionary) -> void:
 		"dawn":
 			if not Net.authority():
 				return
+			letters()
 			for q in active():
 				var s := step_of(q)
 				if s.t == "watch" and int(q.have) >= int(s.n):
 					advance(q.id, int(q.stage))
 	refresh_hud()
+
+
+## (Host, at dawn) Letters that come over the water: Solveig's answer to the olive ship's book, sent to her by Nell
+## (WQuests "cove2"), comes the first dawn after, once for the world, and pays everyone as a step does.
+const SOLVEIG_LETTER := "A letter comes over from Hrafnsey on the eel-boat, in a hand that shakes.\n\nSolveig writes: A lamp on the cove. I knew. I always knew, and I could never say it, because who would believe the keeper's girl over the Brines? I will not go over there. I am too old to hate anybody properly. But I will keep this book, and Ketil will read it when he is grown.\n\nWith it, wrapped in oilcloth: the last of her father's beacon oil. He would want it to light something true."
+const SOLVEIG_GIVE := [["beacon_oil", 1], ["fittings_rare", 1], ["salve", 2]]
+
+func letters() -> void:
+	if w.flags.has("cove_told") and not w.flags.has("cove_letter"):
+		w.shared("_w_flag", ["cove_letter"])
+		w.shared("_w_letter", ["solveig"])
+
+
+## (every machine) A letter come: its words, and what came with it.
+func letter_came(who: String) -> void:
+	if who != "solveig":
+		return
+	w.flags["cove_letter"] = true
+	w.give(SOLVEIG_GIVE)
+	if w.hud:
+		w.hud.say(SOLVEIG_LETTER, 12.0)
 
 
 func _progress(qid: String, n: int, need: int) -> void:
@@ -850,6 +905,10 @@ func step_done(qid: String, stage: int) -> void:
 		w.flags[s.flag] = true
 	if s.has("give"):
 		w.give(s.give)
+	if s.has("leave") and w.inv.count(str(s.leave[0])) > 0:
+		w.inv.take(str(s.leave[0]), int(s.leave[1]))   # left where the step was done (Hob's string at the Glass Forge)
+		if s.has("left"):
+			w.hud.notify(str(s.left))
 	if s.get("t", "") == "choose" and q.has("chose_%d" % stage):
 		var o: Dictionary = s.opts[clampi(int(q["chose_%d" % stage]), 0, s.opts.size() - 1)]
 		if o.has("flag"):
@@ -955,8 +1014,11 @@ func _offer_stories() -> bool:
 
 func _story_offer(sid: String) -> Dictionary:
 	var st: Dictionary = story(sid)
-	return {"id": "story_" + sid, "story": sid, "title": st.title, "giver": st.giver, "at": st.at, "pitch": st.pitch,
+	var o := {"id": "story_" + sid, "story": sid, "title": st.title, "giver": st.giver, "at": st.at, "pitch": st.pitch,
 		"steps": st.steps, "reward": st.reward, "stage": 0, "have": 0, "state": "offered"}
+	if st.has("hands"):
+		o.hands = st.hands   # given to the one who takes it up (Hob's string)
+	return o
 
 
 ## A tale as this world tells it: a far tale's places are picked here, each the nearest of its kind of place
@@ -1235,6 +1297,8 @@ func _place_things(qid: String) -> void:
 			w.crate_mark(c, want_books[mk])
 	if s.t == "books" and books_left(q).is_empty():
 		advance(qid, int(q.stage))   # (the host) a world with no keeps, or every book in: the step passes
+	if s.t == "recover" and q.get("main", false) and (w.flags.has("rarefind_" + str(s.crate).trim_suffix("_0")) or not w.crates.has(s.crate)):
+		advance(qid, int(q.stage))   # (the host) Dren's order found already, or a world with no Command Dome
 	if s.t == "trial" and w.flags.has("trial_" + str(s.land)):
 		advance(qid, int(q.stage))   # (the host) its bowl was kept already, before the tale was taken up
 	if s.t == "kill" and s.has("beast") and w.flags.has("tale_felled_" + str(s.beast)):
@@ -1273,6 +1337,8 @@ func cache_items(crate_id: String) -> Array:
 	var out: Array = []
 	for q in active():
 		var s := step_of(q)
+		if s.t == "recover" and s.crate == crate_id and WRares.chest_find(crate_id) == str(s.item):
+			continue   # a rare place's chest gives its own find, once (Dren's last order on the beacon road)
 		if s.t == "recover" and s.crate == crate_id and not q.get("cached_%d" % int(q.stage), false):
 			q["cached_%d" % int(q.stage)] = true
 			out.append([s.item, 1])

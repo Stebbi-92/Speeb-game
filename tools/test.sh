@@ -132,6 +132,7 @@ check powers  debug_powers   "POWERS built=true refused=true laid=true lighter=t
 check tales   debug_tales    "TALES bad=\[\] told=([0-9]+)/\1"
 check fartales debug_fartales "FARTALES all=true"
 check keeps    debug_keeps    "KEEPS all=true"
+check road4    debug_road4    "ROAD4 all=true"
 check isles2   debug_isles2   "ISLES2 all=true"
 check farvar   debug_farvar   "FARVAR all=true"
 check fargear  debug_fargear  "FARGEAR all=true"

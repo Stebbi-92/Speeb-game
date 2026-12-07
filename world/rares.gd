@@ -43,15 +43,60 @@ const RARES := {
 	"rare_command": {"land": "domes", "kind": "commanddome", "name": "The Command Dome", "find": "rare_last_order",
 		"story": "The biggest dome on the coast, a mast on its top and guns at its door. Dren gave his orders from here. The order-safe is still bolted to the floor.",
 		"guard": ["tunnel_unlit", "unlit_gun", "tunnel_unlit"], "wake": "Hatches in the floor bang open. The Unlit come up out of the dark, rifles first."},
+	# The home lands' rare places (0.37): one in each land of the waste, the six stations of the Round, the pilgrims'
+	# road the Order walked before the fires went out (see the wanderer, WWayfarer). Danger 1 to 3, met between the
+	# third fire and the fourth. Each find, carried, is of small lasting use ("use", see WWaste.home_find_use);
+	# "hint" is told at the nearest ruins of the waste, <rare> filled with the way there; "danger" is where it wants
+	# to stand. "night" on a rite: only after dark.
+	"rare_ash": {"land": "ash", "home": true, "danger": 1, "kind": "lampgrave", "name": "The Lamplighter's Grave", "find": "home_hook",
+		"story": "An Order lamp-post bent double, and under it a long cairn of white ash-stones. A lamplighter of the Round fell here on her rounds, and they buried her where she fell. Her lamp-hook is wired to the post.",
+		"hint": "Six marks scratched in a ring on a stone, and the first one blacked in with soot. An arrow under it: <rare>.",
+		"rite": {"item": "herb", "n": 3, "prompt": "Lay ash-bloom on the lamplighter's cairn (3 Ash-bloom)",
+			"want": "The hook is wired to the post with wire gone hard as stone. The pilgrims of the Round laid ash-bloom on her cairn as they passed.",
+			"done": "The ash-bloom curls on the warm stones. The wire on the post lets go, and the lamplighter's hook drops into your hand."}},
+	"rare_dunes": {"land": "dunes", "home": true, "danger": 2, "kind": "caravanserai", "name": "The Sunk Caravanserai", "find": "home_veil",
+		"story": "The roof and gate of a caravan inn stand out of a dune; the rest of it is under the sand. Over the gate, the Round's sign: six marks in a ring. The innkeeper's strongbox is still in the gate-house.",
+		"hint": "A pilgrim's water-mark on the wall: a cup, and six marks in a ring. Water and a bed at <rare>, it says, for those who walk the Round.",
+		"guard": ["rust_stalker", "lurker", "saltbone"], "wake": "The sand in the gateway heaves. Whatever sleeps in the buried rooms comes up through it."},
+	"rare_forest": {"land": "forest", "home": true, "danger": 2, "kind": "hollowoak", "name": "The Sleepers' Oak", "find": "home_linen",
+		"story": "An oak too big for four people to reach round, dead and hollow, with a shelf cut inside for a candle. The spore-sick of the Round slept in its roots, and someone lit a candle for them every night.",
+		"hint": "Moss scraped off a stone to show six marks in a ring. Under them: sleep at <rare>, and the spores will not follow you in.",
+		"rite": {"night": true, "prompt": "Light the candle in the hollow of the oak",
+			"want": "A candle-stub stands on the shelf in the hollow, unlit. The sleepers were given a light after dark.",
+			"day": "The candle will not take by day. The sleepers kept their hours in the dark. Come back after nightfall.",
+			"done": "The candle takes. For a moment the hollow is full of the breathing of people asleep, and then it is only you. A folded linen lies where the candle stood."}},
+	"rare_salt": {"land": "salt", "home": true, "danger": 3, "kind": "saltchoir", "name": "The White Choir", "find": "home_glass",
+		"story": "Forty salt-diggers stand in rows on the pan, crusted white to the crown, mouths open as if singing. The brine came up round them one night, and they did not move. Their overseer's box stands before them on a step of salt.",
+		"hint": "Salt crusted over a pilgrim's mark, six in a ring. Someone has scratched beside it: they are still singing at <rare>. Do not listen.",
+		"guard": ["saltbone", "saltrifle", "rime_bones"], "wake": "The crust on the front row cracks. The choir steps down off the pan."},
+	"rare_marsh": {"land": "marsh", "home": true, "danger": 3, "kind": "causeway", "name": "The Causeway of Doors", "find": "home_pattens",
+		"story": "A causeway of old doors laid end to end runs out over the tar to one door still standing in its frame, with nothing behind it. The Order salted that threshold every year, so that nothing would come through.",
+		"hint": "A door nailed flat over the mud, and six marks in a ring cut in it. More doors go on toward <rare>, one after the other.",
+		"rite": {"item": "salt", "n": 5, "prompt": "Salt the threshold of the standing door (5 Salt)",
+			"want": "The threshold of the standing door is black with tar. The Order kept it white.",
+			"done": "The salt hisses on the tar and goes white. Behind the door the tar settles and is still. On the latch hang the door-keeper's pattens, dry."}},
+	"rare_basalt": {"land": "basalt", "home": true, "danger": 3, "kind": "glassforge", "name": "The Glass Forge", "find": "home_apron",
+		"story": "An Order forge cut into the black stone, where they drew beacon-glass out of the heights' own heat. The forge is cold. The bellows still breathe on their own, very slowly.",
+		"hint": "Six marks in a ring, burned into the black stone, the last of the Round. The smoke-stain on the rock points to <rare>.",
+		"guard": ["idol", "wisp", "pyre_sack"], "wake": "The cold forge brightens from inside. Things climb out of the stone where the heat was."},
 }
 
+## The home lands, each with its rare place's ward: carried, the find keeps out its land's hardship as the ward does
+## (the Lamplighter's Hook has none to keep out: every place first found teaches more with it, HOOK_XP).
+const HOME_WARDS := {"home_veil": "dunes", "home_linen": "forest", "home_glass": "salt", "home_pattens": "marsh", "home_apron": "basalt"}
+const HOOK_XP := 1.5
+
 ## The kinds of place each makes (one each), for WPlaces.RUIN_KINDS and the dressing below.
-const KINDS := ["longship", "lawrock", "mirrortower", "barge", "kingcairn", "stoneherd", "glassgarden", "commanddome"]
+const KINDS := ["longship", "lawrock", "mirrortower", "barge", "kingcairn", "stoneherd", "glassgarden", "commanddome",
+	"lampgrave", "caravanserai", "hollowoak", "saltchoir", "causeway", "glassforge"]
 ## Where each one's chest stands, in its own frame; and where its rite is done.
 const CHEST := {"longship": Vector3(5.2, 0, -6.0), "lawrock": Vector3(0.0, 0, 3.6), "mirrortower": Vector3(2.6, 0, 1.6),
 	"barge": Vector3(3.4, 0, 2.0), "kingcairn": Vector3(0.0, 0, 5.4), "stoneherd": Vector3(0.0, 0, 9.4), "glassgarden": Vector3(0.0, 0, -3.4),
-	"commanddome": Vector3(0.0, 0, 1.0)}
-const RITE_AT := {"lawrock": Vector3(0.0, 1.2, 2.4), "mirrortower": Vector3(1.4, 0.0, 1.4), "stoneherd": Vector3(0.0, 0.0, 0.0), "glassgarden": Vector3(1.6, 0.0, -1.0)}
+	"commanddome": Vector3(0.0, 0, 1.0),
+	"lampgrave": Vector3(2.4, 0, 2.2), "caravanserai": Vector3(0.0, 0, 3.4), "hollowoak": Vector3(-2.6, 0, 2.4), "saltchoir": Vector3(0.0, 0, 6.2),
+	"causeway": Vector3(1.6, 0, -9.4), "glassforge": Vector3(2.8, 0, 2.4)}
+const RITE_AT := {"lawrock": Vector3(0.0, 1.2, 2.4), "mirrortower": Vector3(1.4, 0.0, 1.4), "stoneherd": Vector3(0.0, 0.0, 0.0), "glassgarden": Vector3(1.6, 0.0, -1.0),
+	"lampgrave": Vector3(0.0, 0.0, 1.6), "hollowoak": Vector3(0.0, 0.0, 1.9), "causeway": Vector3(0.0, 0.0, -7.6)}
 
 
 static func of(id: String) -> Dictionary:
@@ -60,6 +105,11 @@ static func of(id: String) -> Dictionary:
 
 static func in_land(land: String) -> Array:
 	return RARES.keys().filter(func(k): return RARES[k].land == land)
+
+
+## The home lands' rare places, in order.
+static func home_ids() -> Array:
+	return RARES.keys().filter(func(k): return RARES[k].get("home", false))
 
 
 ## The rare find in a rare place's chest (crate id), "" for any other chest or a place whose find is given at its rite.
@@ -142,6 +192,119 @@ static func il_c(w, land: String) -> Vector2:
 	return Vector2.INF
 
 
+# ------------------------------------------------------------------ the home lands' (the Round)
+
+## Each home land's rare place, on level dry ground of that land alone, in danger 1 to 3, clear of every place,
+## lair, landmark, wayside, road, pool, node and whatever the fellowship had built. Laid last of all (after the near isles' dwellings), by their own
+## dice and ids, so an older world gets them and keeps every place it had. The tries, in turn: [past the near
+## waste's cover only, no more than its own danger, least upright ground, most rise across it].
+const HOME_PASSES := [[true, true, 0.93, 1.6], [false, true, 0.93, 1.6], [true, false, 0.9, 2.4], [false, false, 0.88, 2.8],
+	[false, false, 0.84, 3.6], [false, false, 0.78, 5.0]]
+const HOME_INNER := 1010.0   ## the near waste's cover, scrub and trees reach to 950
+const HOME_R := 11.0
+
+static func plan_home(w) -> void:
+	var edge: float = WTerrain.N * WTerrain.CELL * 0.5 - 80.0
+	for id in home_ids():
+		var rd: Dictionary = RARES[id]
+		var r := RandomNumberGenerator.new()
+		r.seed = int(w.world_seed) + 5353 + hash(id)
+		var at = null
+		for ps in HOME_PASSES:
+			for t in 1200:
+				var q := Vector2(r.randf_range(-edge, edge), r.randf_range(-edge, edge))
+				if ps[0] and maxf(absf(q.x), absf(q.y)) < HOME_INNER:
+					continue
+				if _home_fits(w, q, str(rd.land), int(rd.danger) if ps[1] else 3, float(ps[2]), float(ps[3])):
+					at = q
+					break
+			if at != null:
+				break
+		if at == null:
+			continue
+		var v: Vector2 = at
+		w.ruins.append({"id": id, "name": rd.name, "kind": rd.kind, "pos": Vector3(v.x, w.terrain.height_at(v.x, v.y), v.y), "guard_day": 0,
+			"land": rd.land, "rare": true, "home": true})
+		WPlaces.ruin_at[id] = v
+
+
+static func _home_fits(w, p: Vector2, land: String, most: int, upright: float, rise: float) -> bool:
+	var p3 := Vector3(p.x, 0, p.y)
+	if w.terrain.biome_name(p.x, p.y) != land or w.land_at(p3) != land:
+		return false
+	var t: int = w.tier_at(p3)
+	if t > most or t > 3:
+		return false
+	if not w.terrain.isle_at(p.x, p.y, 1.3).is_empty() or w.terrain.is_water(p.x, p.y, HOME_R + 6.0):
+		return false
+	var y0: float = w.terrain.height_at(p.x, p.y)
+	if y0 < WIsles.SEA_Y + 2.0 or w.terrain.normal_at(p.x, p.y).y < upright or w.terrain.road_at(p.x, p.y) > 0.01:
+		return false
+	for k in 16:
+		var q := p + Vector2.from_angle(k * TAU / 8.0) * (HOME_R if k < 8 else HOME_R * 0.5)
+		if w.terrain.biome_name(q.x, q.y) != land or absf(w.terrain.height_at(q.x, q.y) - y0) > rise or w.terrain.road_at(q.x, q.y) > 0.01:
+			return false
+	if not w._clear_of_places(p, 200.0, 110.0):
+		return false
+	if w.lairs.any(func(l): return Vector2(l.pos.x, l.pos.z).distance_to(p) < 140.0):
+		return false
+	if w.shrine_bowls.any(func(sb): return Vector2(sb.pos.x, sb.pos.z).distance_to(p) < 80.0):
+		return false
+	if w._landmark_spots.any(func(q): return (q as Vector2).distance_to(p) < 90.0):
+		return false
+	if (w.get_meta("barn_spots", []) as Array).any(func(q): return (q as Vector2).distance_to(p) < 60.0):
+		return false
+	if w.waysides.any(func(wd): return Vector2(wd.pos.x, wd.pos.z).distance_to(p) < 45.0):
+		return false
+	if w._built_at.any(func(b): return (b as Vector2).distance_to(p) < 50.0):
+		return false   # an older world's fellowship built here: the station keeps clear of their walls
+	for tp in w._tar_at:
+		var o: Vector3 = (tp as Transform3D).origin
+		if absf(o.x - p.x) < 30.0 and absf(o.z - p.y) < 30.0:
+			return false
+	for k in WPlaces.ruin_at:
+		if (WPlaces.ruin_at[k] as Vector2).distance_to(p) < 80.0:
+			return false   # the pier, the wrecks and the like: no ruin of the waste's list, but a place all the same
+	for nd in w.nodes:
+		var np: Vector3 = nd.pos
+		if absf(np.x - p.x) < HOME_R + 3.0 and absf(np.z - p.y) < HOME_R + 3.0:
+			return false
+	return true
+
+
+## A home rare place's word at the ruins of the waste nearest it (two each, of the plain kinds): its "hint", with
+## the way there filled in. "" for any other ruin.
+const HINT_RUINS := 2
+const HINT_REACH := 700.0
+
+static func home_hint(w, r: Dictionary) -> String:
+	if not _hint_kind(r):
+		return ""
+	var here := Vector2(r.pos.x, r.pos.z)
+	for o in w.ruins:
+		if not o.get("home", false):
+			continue
+		var there := Vector2(o.pos.x, o.pos.z)
+		var d := here.distance_to(there)
+		if d > HINT_REACH:
+			continue
+		# Is this ruin among the nearest few of the plain ruins to it?
+		var nearer := 0
+		for x in w.ruins:
+			if x.id != r.id and _hint_kind(x) and Vector2(x.pos.x, x.pos.z).distance_to(there) < d:
+				nearer += 1
+				if nearer >= HINT_RUINS:
+					break
+		if nearer < HINT_RUINS:
+			return str(RARES[o.id].hint).replace("<rare>", "%s, to the %s" % [str(o.name), WPlaces.dir_word(here, there)])
+	return ""
+
+
+static func _hint_kind(r: Dictionary) -> bool:
+	return not r.has("far") and not r.has("isle") and not r.has("rare") and r.kind != "keep" and not WPlaces.NAMED_RUINS.has(r.id) \
+		and WPlaces.RUIN_KINDS.has(r.kind) and r.kind in ["wreck", "shrine", "tower", "camp", "vault", "stones"]
+
+
 # ------------------------------------------------------------------ how they look
 
 static func dress(w, kind: String, n: Node3D, rr: RandomNumberGenerator) -> void:
@@ -162,6 +325,18 @@ static func dress(w, kind: String, n: Node3D, rr: RandomNumberGenerator) -> void
 			_glass_garden(w, n, rr)
 		"commanddome":
 			_command_dome(w, n, rr)
+		"lampgrave":
+			_lamp_grave(w, n, rr)
+		"caravanserai":
+			_caravanserai(w, n, rr)
+		"hollowoak":
+			_hollow_oak(w, n, rr)
+		"saltchoir":
+			_salt_choir(w, n, rr)
+		"causeway":
+			_causeway(w, n, rr)
+		"glassforge":
+			_glass_forge(w, n, rr)
 
 
 static func _g(w, n: Node3D, off: Vector3) -> Vector3:
@@ -391,6 +566,141 @@ static func _command_dome(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 	WDress.scatter(w, n, "dunes", rr, 3, 9.0, 13.0)
 
 
+## An Order lamp-post bent double over a long cairn of pale ash-stones; a few lesser stones of others who fell.
+static func _lamp_grave(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var base := _g(w, n, Vector3.ZERO)
+	var pale: StandardMaterial3D = w.mat(Color(0.78, 0.76, 0.72), 0.95, 0.3, 0.4)
+	for k in 11:
+		var st: MeshInstance3D = w.sphere(Vector3.ZERO, rr.randf_range(0.35, 0.6), pale, k < 4, 0.6)
+		WDress._own(n, st)
+		st.position = _g(w, n, Vector3(rr.randf_range(-0.7, 0.7), 0, -1.4 + k * 0.3)) + Vector3(0, 0.25 + (0.25 if k % 3 == 1 else 0.0), 0)
+	# The post, bent over the head of the cairn, its lamp hanging low
+	var post: MeshInstance3D = w.cyl(Vector3.ZERO, 0.09, 3.2, w._m.iron, true, 0.07, 6)
+	WDress._own(n, post)
+	post.position = _g(w, n, Vector3(0, 0, 2.2)) + Vector3(0, 1.6, 0)
+	WDress._block(w, n, _g(w, n, Vector3(0, 0, 1.5)) + Vector3(0, 3.0, 0), Vector3(0.12, 0.12, 1.5), w._m.iron, false, Vector3(0.5, 0, 0))
+	WDress.kp(n, "grave", "lantern-candle", _g(w, n, Vector3(0, 0, 0.9)) + Vector3(0, 2.1, 0), 0.0, 1.3)
+	for k in 3:
+		WDress.kp(n, "grave", ["gravestone-round", "gravestone-broken", "gravestone-cross"][k], _g(w, n, Vector3(-4.0 + k * 4.0, 0, -4.5)), rr.randf_range(-0.3, 0.3), 1.4, true)
+	WDress.scatter(w, n, "ash", rr, 4, 6.0, 10.0)
+
+
+## The roof and gate of a caravan inn standing out of a dune; a gate-house, the Round's ring over the gate.
+static func _caravanserai(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var stone := WDress.sandstone(w)
+	var base := _g(w, n, Vector3.ZERO)
+	for side in [-1.0, 1.0]:
+		WDress._block(w, n, base + Vector3(side * 2.4, 1.6, 4.4), Vector3(1.2, 3.4, 1.2), stone, true)
+	WDress._block(w, n, base + Vector3(0, 3.5, 4.4), Vector3(6.0, 0.6, 1.4), WDress.sandstone_dark(w), true)
+	var ring: MeshInstance3D = w.cyl(Vector3.ZERO, 0.7, 0.08, WDress.bronze(w), false, -1.0, 12)
+	WDress._own(n, ring)
+	ring.position = base + Vector3(0, 4.4, 4.9)
+	ring.rotation.x = PI * 0.5
+	# The roof, half under the sand, and the gate-house beside the gate
+	WDress._block(w, n, base + Vector3(0, 0.9, -2.5), Vector3(10.0, 0.4, 8.0), w._m.darkwood, true, Vector3(0.12, 0, 0.04))
+	WDress._block(w, n, base + Vector3(3.6, 1.1, 2.8), Vector3(2.6, 2.2, 2.4), stone, true)
+	WDress._block(w, n, base + Vector3(3.6, 2.3, 2.8), Vector3(2.9, 0.2, 2.7), w._m.cloth, false)
+	for k in 7:
+		var a := rr.randf() * TAU
+		WDress._drift(w, n, _g(w, n, Vector3(cos(a), 0, sin(a)) * rr.randf_range(4.0, 8.0)), rr.randf_range(1.6, 2.8), rr.randf() * TAU)
+	for k in 2:
+		WDress.kp(n, "pirate", "barrel", _g(w, n, Vector3(-2.0 + k * 1.1, 0, 3.0)), rr.randf() * TAU, 1.0)
+
+
+## A great dead oak, hollow, a candle shelf cut inside it; roots like walls, a few bedrolls rotted in them.
+static func _hollow_oak(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var bark: Material = w._m.darkwood
+	var base := _g(w, n, Vector3.ZERO)
+	# The trunk: a ring of thick staves round a hollow, open on one side
+	for k in 9:
+		var a := TAU * k / 10.0 + PI * 0.6
+		var st: MeshInstance3D = w.cyl(Vector3.ZERO, 0.55, rr.randf_range(6.0, 8.0), bark, true, 0.4, 7)
+		WDress._own(n, st)
+		st.position = base + Vector3(cos(a) * 1.7, 3.2, sin(a) * 1.7)
+		st.rotation = Vector3(rr.randf_range(-0.06, 0.06), 0, rr.randf_range(-0.06, 0.06))
+	# Great limbs, dead, and roots across the ground
+	for k in 4:
+		var a := TAU * k / 4.0 + rr.randf_range(-0.3, 0.3)
+		var limb := WDress._block(w, n, base + Vector3(cos(a) * 3.2, 7.2, sin(a) * 3.2), Vector3(0.5, 0.5, 4.8), bark, false, Vector3(0.5, -a + PI * 0.5, 0))
+		limb.rotation.y = -a + PI * 0.5
+		var root := WDress._block(w, n, _g(w, n, Vector3(cos(a + 0.4), 0, sin(a + 0.4)) * 3.4) + Vector3(0, 0.2, 0), Vector3(0.6, 0.5, 3.4), bark, true)
+		root.rotation.y = -(a + 0.4) + PI * 0.5
+	# The candle shelf in the hollow, and the sleepers' bedrolls between the roots
+	WDress._block(w, n, base + Vector3(0, 1.1, 1.0), Vector3(0.8, 0.08, 0.4), w._m.wood, false)
+	WDress.kp(n, "grave", "candle", base + Vector3(0, 1.15, 1.0), 0.0, 1.2)
+	for k in 3:
+		WDress._block(w, n, _g(w, n, Vector3(-3.6 + k * 1.2, 0, 3.6)) + Vector3(0, 0.08, 0), Vector3(0.8, 0.14, 1.9), w._m.cloth, false, Vector3(0, rr.randf_range(-0.3, 0.3), 0))
+	WDress.scatter(w, n, "forest", rr, 4, 7.0, 11.0)
+
+
+## Rows of salt-crusted figures on the pan, mouths open, facing a step of salt with the overseer's box on it.
+static func _salt_choir(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var crust: Material = w._m.salt
+	var base := _g(w, n, Vector3.ZERO)
+	for row in 4:
+		for k in 7:
+			var at := _g(w, n, Vector3(-4.5 + k * 1.5 + (0.75 if row % 2 == 1 else 0.0), 0, -4.5 + row * 1.7))
+			var h := rr.randf_range(1.5, 1.85)
+			var body: MeshInstance3D = w.cyl(Vector3.ZERO, 0.28, h, crust, row == 0, 0.22, 7)
+			WDress._own(n, body)
+			body.position = at + Vector3(0, h * 0.5, 0)
+			var head: MeshInstance3D = w.sphere(Vector3.ZERO, 0.2, crust, false, 1.0)
+			WDress._own(n, head)
+			head.position = at + Vector3(0, h + 0.15, 0)
+	WDress._block(w, n, _g(w, n, Vector3(0, 0, 5.8)) + Vector3(0, 0.3, 0), Vector3(3.0, 0.6, 1.6), crust, true)
+	WDress._block(w, n, _g(w, n, Vector3(0, 0, 5.8)) + Vector3(0, 0.75, -0.4), Vector3(1.2, 0.3, 0.1), w._m.darkwood, false)
+	for k in 5:
+		var a := rr.randf() * TAU
+		WDress._block(w, n, _g(w, n, Vector3(cos(a), 0, sin(a)) * rr.randf_range(7.0, 10.0)) + Vector3(0, 0.1, 0), Vector3(rr.randf_range(1.0, 2.0), 0.2, rr.randf_range(1.0, 2.0)), crust, false, Vector3(0, rr.randf() * TAU, 0))
+
+
+## Old doors laid end to end over the tar, out to one door standing in its frame with nothing behind it.
+static func _causeway(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var base := _g(w, n, Vector3.ZERO)
+	for k in 8:
+		var z := 6.0 - k * 1.8
+		var at := _g(w, n, Vector3(rr.randf_range(-0.2, 0.2), 0, z)) + Vector3(0, 0.12, 0)
+		WDress._block(w, n, at, Vector3(1.0, 0.1, 1.9), [w._m.wood, w._m.darkwood][k % 2], true, Vector3(rr.randf_range(-0.04, 0.04), rr.randf_range(-0.12, 0.12), rr.randf_range(-0.05, 0.05)))
+	# The door that stands, in its frame, facing back along the causeway
+	var dz := -8.4
+	var foot := _g(w, n, Vector3(0, 0, dz))
+	for side in [-1.0, 1.0]:
+		WDress._block(w, n, foot + Vector3(side * 0.75, 1.3, 0), Vector3(0.2, 2.6, 0.2), w._m.darkwood, true)
+	WDress._block(w, n, foot + Vector3(0, 2.65, 0), Vector3(1.7, 0.2, 0.25), w._m.darkwood, false)
+	WDress._block(w, n, foot + Vector3(0.1, 1.2, 0), Vector3(1.25, 2.3, 0.08), w._m.wood, false, Vector3(0, 0.25, 0))
+	WDress._block(w, n, foot + Vector3(0, 0.05, 0.6), Vector3(1.4, 0.1, 0.5), w._m.darkstone, false)
+	# Posts with the Order's lanterns, gone out, along the way
+	for k in 3:
+		var at := _g(w, n, Vector3(1.4, 0, 4.0 - k * 4.5))
+		var pole: MeshInstance3D = w.cyl(Vector3.ZERO, 0.08, 2.4, w._m.darkwood, false, 0.06, 6)
+		WDress._own(n, pole)
+		pole.position = at + Vector3(0, 1.2, 0)
+		WDress.kp(n, "grave", "lantern-glass", at + Vector3(0, 2.4, 0), 0.0, 1.1)
+	WDress.scatter(w, n, "marsh", rr, 3, 6.0, 10.0)
+
+
+## A forge cut into a face of black stone: a hearth, an anvil, the great bellows, glass in drips on the floor.
+static func _glass_forge(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var rock: Material = w._m.darkstone
+	var base := _g(w, n, Vector3.ZERO)
+	WDress._block(w, n, base + Vector3(0, 2.2, -4.0), Vector3(9.0, 5.0, 2.4), rock, true)
+	for side in [-1.0, 1.0]:
+		WDress._block(w, n, base + Vector3(side * 4.2, 1.6, -1.6), Vector3(1.2, 3.6, 3.4), rock, true)
+	# The hearth in the face, the chimney cut up through the stone, the anvil and the bellows before it
+	WDress._block(w, n, base + Vector3(0, 0.6, -2.6), Vector3(2.6, 1.2, 1.4), w._m.stone, true)
+	WDress._block(w, n, base + Vector3(0, 1.3, -2.6), Vector3(1.8, 0.1, 1.0), w._m.rust, false)
+	WDress._block(w, n, _g(w, n, Vector3(-1.8, 0, 0.4)) + Vector3(0, 0.45, 0), Vector3(0.5, 0.9, 0.5), w._m.iron, true)
+	WDress._block(w, n, _g(w, n, Vector3(-1.8, 0, 0.4)) + Vector3(0, 0.95, 0), Vector3(1.1, 0.22, 0.45), w._m.iron, false)
+	WDress._block(w, n, _g(w, n, Vector3(1.9, 0, -0.6)) + Vector3(0, 0.6, 0), Vector3(1.0, 0.7, 1.8), w._m.cloth, true, Vector3(0.15, 0, 0))
+	var glass := WDress.glass(w)
+	for k in 6:
+		var drip: MeshInstance3D = w.sphere(Vector3.ZERO, rr.randf_range(0.12, 0.3), glass, false, 0.5)
+		WDress._own(n, drip)
+		drip.position = _g(w, n, Vector3(rr.randf_range(-2.5, 2.5), 0, rr.randf_range(-1.0, 1.5))) + Vector3(0, 0.08, 0)
+	WDress.steam(n, base + Vector3(0, 4.8, -4.0), 0.4, 4)
+	WDress.scatter(w, n, "basalt", rr, 3, 7.0, 11.0)
+
+
 ## A small low pillbox of grey stone with a gun slit to the sea, sandbags at its door (the Domes' third kind).
 static func pillbox(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 	var con := WDress.concrete(w)
@@ -457,6 +767,12 @@ static func show_done(w, r: Dictionary) -> void:
 		"stoneherd":
 			l.light_color = Color(1.0, 0.85, 0.6)
 			at += Vector3(0, 1.6, 0)
+		"lampgrave", "hollowoak":
+			l.light_color = Color(1.0, 0.78, 0.45)
+			at += Vector3(0, 1.4, 0)
+		"causeway":
+			l.light_color = Color(0.95, 0.95, 0.9)
+			at += Vector3(0, 1.0, 0)
 		_:
 			l.light_color = Color(0.85, 0.9, 1.0)
 			at += Vector3(0, 0.6, 0)

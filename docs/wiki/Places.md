@@ -60,6 +60,19 @@ The waste is made of six lands, each with its own ground, its own weather and it
 
 Three keeps of the Order stand on the edges of the hard lands, one each on the Salt Flats (**the Salt Keep**), the Tar Marsh (**the Marsh Keep**) and the Basalt Heights (**the Basalt Keep**). Each is a broken wall about a yard, a tower cut down to its stump and a stair up onto the wall, far out where the danger is 3 or 4. The land's own forms hold each one. Its chest keeps the keepers' **day-book**, which the beacon road sends you for (see [[The Ashen Waste]]); otherwise it holds what the Order left. Ione marks all three on your map when she asks for the books. They count as ruins of their land, for its steps of being known and for surveys from high places. Every world has them, older ones too: they are laid last, clear of everything that already stood. A world with no room for one in a land has none there, and the road wants one book fewer.
 
+## The Round
+
+Before the fires went out the pilgrims of the Order walked **the Round**: six stations, one in each land of the waste, a bead from each on a string. Each station is a rare place like those of the far lands, with its own name, a short scene and a named find, met in danger 1 to 3, between the third fire and the fourth. Some are kept by a guard that rises as you come near (the find is in the chest); at the others a small rite opens them. Each find, carried in your pack, is of small lasting use. The two plain ruins of the waste nearest each station tell of it, with the way there: look for six marks in a ring. Every world has them, older ones too: they are laid last of all, clear of everything that already stood. A land with no room for one has none. Hob the Round-Walker walks from station to station (see [[Tales]]).
+
+| Place | Land | How it opens | Find | Carried, it |
+|---|---|---|---|---|
+| **The Lamplighter's Grave** | the Ash Plains | lay ash-bloom on her cairn (3 ash-bloom) | The Lamplighter's Hook | makes every place you find for the first time teach half as much again |
+| **The Sunk Caravanserai** | the Dunes | what sleeps in the buried rooms comes up (Rust Stalkers, Dune Lurkers, Salt-Bones) | The Innkeeper's Veil | keeps the dunes' heat off, as a Dust Veil does |
+| **The Sleepers' Oak** | the Dead Forest | light the candle in the hollow, after dark only | The Sleepers' Linen | keeps the spores off, as a Spore Mask does |
+| **The White Choir** | the Salt Flats | the salt-crusted diggers step down off the pan (Salt-Bones, Salt Riflemen, Rime Bones) | The Overseer's Smoked Glass | keeps the glare off, as goggles do |
+| **The Causeway of Doors** | the Tar Marsh | salt the threshold of the standing door (5 salt) | The Door-Keeper's Pattens | keeps the tar from holding you, as tar boots do |
+| **The Glass Forge** | the Basalt Heights | things climb out of the stone where the heat was (Idols, Wisps, Pyre Sacks) | The Forge-Mother's Apron | keeps the stone's heat off, as an ember cloak does |
+
 ## The far lands' own places
 
 Past the sea, the ruins are each land's own. Some are **delves**: a door, a passage down and a room at the end, with a sealed chest in the room. Their keepers rise inside, not about the door.
@@ -85,7 +98,7 @@ Past the sea, the ruins are each land's own. Some are **delves**: a door, a pass
 | **The Horse-King's Cairn** | the Pale Steppe | the king's guard climb out (Mound Guards, a Grass Stalker) | The Horse-King's Torc |
 | **The Stone Herd** | the Pale Steppe | tie a rag (1 cloth) on the lead mare's neck | The Herd-Mother's Bell |
 | **The Glass Garden** | Quietglass | fill and light the gardener's lamp (1 lamp oil) | A Glass Rose |
-| **The Command Dome** | the Thousand Domes | the Unlit come up through the floor hatches | The Last Order |
+| **The Command Dome** | the Thousand Domes | the Unlit come up through the floor hatches | The Last Order (wanted on the beacon road after the eighth fire) |
 
 ### The Frostmark
 

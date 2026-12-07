@@ -94,7 +94,7 @@ The last level is 42 (it was 30). The four late skills, one in each tree, open a
 
 ## Renown
 
-Out in the far lands (Quietglass, the Thousand Domes and the Far Shores), half of all the experience you earn also fills a bar of renown, at any level. Past level 42, all experience fills it. A step of renown is 9,000.
+Out in the far lands (Quietglass, the Thousand Domes and the Far Shores), nearly three quarters of the experience you earn (72%) also fills a bar of renown, at any level. Past level 42, all experience fills it. A step of renown is 9,000. The first far town or camp you come to has watched your fires from across the sea and knows your name already: it gives two steps of renown at once, so the far name comes with your first trip over the far sea. The Far-Walker's Mantle comes late, toward the end of the road.
 
 Each step of renown lets you pick one reward:
 

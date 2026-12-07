@@ -38,9 +38,14 @@ The people of the towns have their own stories. Each tale is offered by one pers
 | The Mainland | Solveig | Keeper's Croft |  |
 | The Wages of the Drowned | Nell Brine | Brine Cove |  |
 | The Olive Ship's Book | Gaffer Brine | Brine Cove | The Wages of the Drowned |
+| A Bead Short | Hob | the Round | The third fire |
+| The Night at the White Choir | Hob | the Round | A Bead Short |
+| The Last Station | Hob | the Round | The Night at the White Choir |
 | Old Mossback | Brother Osk | The Stilt House |  |
 | The Lamp-Mother's Captain | Corra Hale | Lens Camp | The lane to Quietglass is lit |
 | The Burnt Hall | Brynja | Hearthholm |  |
 | The Mirror-Fire by Night | Sabri | The Hanging Town |  |
 
 The near isles' people ask more than a fetch: bring someone across by boat (they follow you and wait where you leave them), hold a wreck through a night until dawn, choose who gets what you found (each pays differently), or hunt a beast at sea. Their tales are only offered in a world that found room for their dwelling (see [The Grey Sea](The-Grey-Sea#the-isles-own-people)).
+
+**Hob the Round-Walker** is a pedlar who walks the Round, the pilgrims' road of the six lands of the waste. He stands by whichever station of the Round his tales have reached, and trades from his pack there. From the third fire he tells three tales, each going out to the next land's station: fetch a bead from the Sunk Caravanserai's strongbox in the dunes; hold the White Choir on the Salt Flats through a night; carry his wife's string of beads to the Glass Forge on the Basalt Heights and hang it there. With each tale told he walks on to the next station: the Lamplighter's Grave, the Sleepers' Oak, the Causeway of Doors, and at the last the Glass Forge (see [[Places]]).

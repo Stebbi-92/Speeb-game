@@ -364,8 +364,9 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 		"pillbox":
 			# A low grey pillbox with a gun slit to the sea, sandbags at its door
 			WRares.pillbox(w, n, rr)
-		"longship", "lawrock", "mirrortower", "barge", "kingcairn", "stoneherd", "glassgarden", "commanddome":
-			# The far lands' rare places, one of each (see WRares)
+		"longship", "lawrock", "mirrortower", "barge", "kingcairn", "stoneherd", "glassgarden", "commanddome", \
+				"lampgrave", "caravanserai", "hollowoak", "saltchoir", "causeway", "glassforge":
+			# The rare places, one of each in the far lands and the home lands (see WRares)
 			WRares.dress(w, kind, n, rr)
 		"kurgan":
 			# A round grass mound over a timber room: a timber door, its stone slab rolled aside, horse skulls

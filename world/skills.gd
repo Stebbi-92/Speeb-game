@@ -146,12 +146,15 @@ func learn(id: String) -> bool:
 
 ## Adds experience. Returns how many levels were gained.
 ## Renown: past the last level, experience fills a bar of renown instead (about 9,000 a step). Out in the far
-## lands (Quietglass, the Domes and the Far Shores) half of all experience fills it as well, at any level, so the
-## far towns come to know a name long before the last level.
+## lands (Quietglass, the Domes and the Far Shores) some of all experience fills it as well (FAR_RENOWN), at any
+## level, and the first far town knows the name already (FAR_WELCOME), so the far towns know it long before the last level.
 ## Each step gives one reward to choose: a re-spec, a cosmetic, or a place in a trophy hall; from the second
 ## step on, the far rewards ("at": the renown they want) open one by one.
+## Paced (0.37) so the far name (renown 2) comes with the first far trip, about hour 70, and the mantle (renown 8)
+## about hour 110: the first far town gives two steps at once (FAR_WELCOME), and the far lands fill it faster.
 const RENOWN_STEP := 9000
-const FAR_RENOWN := 0.5   ## the share of experience earned in the far lands that also fills renown
+const FAR_RENOWN := 0.72   ## the share of experience earned in the far lands that also fills renown
+const FAR_WELCOME := 18000   ## renown on first coming to a far town or camp: it has watched your fires
 const RENOWN_REWARDS := {
 	"respec": {"name": "A fresh start", "text": "Unlearn every skill and have all the points back to spend again."},
 	"barding": {"name": "Barding of Renown", "text": "Red and gold barding for your cat."},
@@ -234,7 +237,7 @@ func gain_renown(amount: int) -> int:
 	return steps
 
 
-## far: earned in the far lands, where half of it fills renown as well.
+## far: earned in the far lands, where some of it fills renown as well (FAR_RENOWN).
 func gain(amount: int, far := false) -> int:
 	if amount <= 0:
 		return 0

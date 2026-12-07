@@ -61,13 +61,15 @@ func placed(k: String) -> bool:
 ## Whether every place a tale goes to is in this world (a tale of the near isles' own, or the Lamp-Mother's).
 static func tale_ready(world, sid: String) -> bool:
 	var need: Array = {"croft1": ["pier_hrafn"], "cove1": ["wreck_kala_1"], "cove2": ["wreck_kala_0"], "stilts1": ["fen_channel"],
-		"corra1": ["fleet_flagship"]}.get(sid, [])
+		"corra1": ["fleet_flagship"], "round1": ["rare_dunes"], "round2": ["rare_salt"], "round3": ["rare_basalt"]}.get(sid, [])
 	for id in need:
 		if not WPlaces.ruin_at.has(id):
 			return false
 		if str(id).begins_with("wreck_") and not world.crates.has(id):
 			return false   # a wreck whose cargo lay in the sea
 	if sid == "corra1" and not world.crates.has("fleet_flagship_0"):
+		return false
+	if sid == "round1" and not world.crates.has("rare_dunes_0"):
 		return false
 	return true
 
