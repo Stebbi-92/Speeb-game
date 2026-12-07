@@ -128,8 +128,11 @@ Everything that can be carried in the Ashen Waste. Worth is in salt, the coin of
 | **Sleeper's Token** | 10 | 35 | From Quietglass's ruins. |
 | **Shelter Tag** | 10 | 35 | From the Thousand Domes' ruins. |
 | **Gunner's Cards** | 10 | 30 | From the Thousand Domes' ruins. |
+| **A Ghost-Light's Wick** | 10 | 60 | Left behind by a ghost-light run down at sea. |
+| **Ambergris** | 10 | 70 | Found where a whale pod sounds. |
+| **Ronja's Chart** | 1 | 90 | The Greywakes' chart of the open sea: the bell-buoy, the Ebb Chapel and the sea-stack. |
 
-The eight **rare finds** (the Helmsman's Sun-Stone, the Law-Speaker's Tally, the First Caravan's Mirror, the Barge-Master's Seal, the Horse-King's Torc, the Herd-Mother's Bell, a Glass Rose and the Last Order) are worth 220 each: one in each rare place (see [[Places]]).
+The eight **rare finds** (the Helmsman's Sun-Stone, the Law-Speaker's Tally, the First Caravan's Mirror, the Barge-Master's Seal, the Horse-King's Torc, the Herd-Mother's Bell, a Glass Rose and the Last Order) are worth 220 each: one in each rare place (see [[Places]]). So are the open sea's three (the Fleet's First Name-Plate, the Eyrie-Keeper's Hood and the Ebb Chapel's Censer; see [The Grey Sea](The-Grey-Sea#the-open-sea-toward-the-bell-wound)).
 
 ## Trophies
 
@@ -164,6 +167,7 @@ The eight **rare finds** (the Helmsman's Sun-Stone, the Law-Speaker's Tally, the
 | **Coal Chart** | 1 | 0 | A chart of the sea, with Cogwright marked in black and the words: coal here. |
 | **Seal of the Inward Vault** | 1 | 0 | Cold to the touch. It was pressed from the inside of a door. |
 | **Ketil's Letter** | 1 | 2 | Folded small, and spelled the way a boy spells. For his grandmother on Hrafnsey. |
+| **Ansel's Ferry-Horn** | 1 | 10 | A dented brass horn. Ansel Greywake blew it in every fog for twenty years. |
 | **The Olive Ship's Book** | 1 | 20 | The master's book of the olive ship wrecked on Kalaja. The last page tells of a lamp on Brine Cove that should not have been lit. |
 | **The Captain's Ring** | 1 | 40 | A heavy ring with the Lamp Fleet's wick cut in it, from the captain of the Lamp-Mother. |
 | **The Skald's Harp** | 1 | 40 | A small harp of black wood, its strings gone. The verses were cut into the frame. |

@@ -362,6 +362,16 @@ const STORIES := {
 			{"t": "talk", "who": "sabri", "text": "Tell Sabri the mirror-fire burned till dawn.", "ask": "The fire burned all night.",
 				"say": "Two caravans came in by the rim before the sun was up. Two. Asha cried, and then she said it was the dust.\n\nTake this, from the mirror's stores. It burns again tonight."},
 		], "reward": {"salt": 110, "items": [["sunglass", 3], ["fittings_storied", 1]], "rep": 3}},
+	# The open sea's own (0.37, WOpenSea): Ronja Greywake, met on her barge out on the water toward the Bell-Wound.
+	# Offered only where the world found room on the water for the ferry, the bell-buoy and the chapel.
+	"ronja1": {"title": "The Ferry-Horn", "giver": "ronja", "at": "ferry",
+		"pitch": "Ansel went down off the Bell-Wound in the spring, with his boat and the two lads who rowed for him. The sea gave nothing back.\n\nBut the old widows said the drowned of this water go to the Ebb Chapel at low tide, and take with them what they could not let go of. Ansel never let go of his horn in his life.\n\nFind the bell-buoy first, <dir:R:sea4_buoy:ferry> of here, and see if his name is on it. If it is, he is in the chapel.",
+		"steps": [
+			{"t": "reach", "ruin": "sea4_buoy", "text": "Sail to the Drowned Bell-Buoy, <dir:R:sea4_buoy:ferry> of the Grey Ferry, and look for Ansel's name on its float."},
+			{"t": "recover", "crate": "sea4_chapel_0", "item": "ansel_horn", "text": "Ansel's name is cut fresh on the float, with a mark for the Ebb Chapel beside it. At low water, go to the chapel, <dir:R:sea4_chapel:ferry> of the ferry, and take his horn from its chest. His crew will be at the benches."},
+			{"t": "talk", "who": "ronja", "flag": "sea4_vane", "text": "Bring Ansel's horn to Ronja Greywake on the Grey Ferry.", "ask": "Ansel's horn. It was in the chapel, with his crew sitting round it.",
+				"say": "Give it here.\n\nHe blew this in every fog for twenty years, so the isles would know the ferry was coming. I will blow it once, for him, and then it goes on the mast.\n\nNow. His vane is no use to me with no second boat. I will fit it to yours: it finds the wind before you do, and you will feel it. And take my chart. The buoy, the chapel and the stack are on it, and a few things that are not on anyone else's.", "take": ["ansel_horn", 1]},
+		], "reward": {"salt": 100, "items": [["ronja_chart", 1], ["fittings_storied", 1]], "rep": 2}},
 	# The shrine-bowl trials (WBowls): once eight fires burn, one of each Far Shore's people tells of its bowl,
 	# another keeps its oil, and the coal is had by keeping the bowl's flame ("trial": done by the bowl's vigil).
 	"bowl_frost": {"title": "The Frost Bowl", "giver": "halvard", "at": "hearthholm", "fires": 8,
@@ -941,6 +951,8 @@ func _offer_stories() -> bool:
 			continue   # a dwelling this world had no room for
 		if not WIsleFolk.tale_ready(w, sid):
 			continue   # a place it goes to that this world has not got
+		if str(st.at) == "ferry" and (w.get("open_sea") == null or not w.open_sea.tale_ready()):
+			continue   # the Grey Ferry, or a place its tale goes to, had no room on this world's water
 		var list: Array = offers.get(st.at, [])
 		var has := false
 		for o in list:

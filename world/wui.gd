@@ -4890,6 +4890,9 @@ class Compass extends Control:
 			for id in w.events.active:
 				var ev: Dictionary = w.events.active[id]
 				marks.append([ev.pos, Color(1.0, 0.85, 0.35), 6.5, WEvents.KINDS[ev.kind].name])
+		if w.open_sea and not w.open_sea.ev.is_empty():
+			# A sea event under way (WOpenSea), and where the castaways are to be brought
+			marks.append([w.open_sea.ev.pos, Color(0.7, 0.9, 1.0), 6.5, WOpenSea.KINDS[w.open_sea.ev.kind].name])
 		for wm in w.wanted.marks():
 			marks.append([wm[0], Color(0.95, 0.45, 0.35), 6.5, wm[1]])
 		for fm in w.festivals.marks():
@@ -5043,6 +5046,12 @@ class MapDraw extends Control:
 					var hp2 := _to(hp3)
 					draw_circle(hp2, 4.0, Color(0.85, 0.65, 0.4))
 					draw_string(font, hp2 + Vector2(7, 4), str(WIsleFolk.HAMLETS[hk].name), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.92, 0.86, 0.74))
+		if w.open_sea:
+			# The open sea's own (WOpenSea): the Grey Ferry and the sea's rare places, once seen or charted
+			for sm in w.open_sea.marks():
+				var sp2 := _to(sm[0])
+				draw_circle(sp2, 4.0, Color(0.6, 0.8, 0.85))
+				draw_string(font, sp2 + Vector2(7, 4), str(sm[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.8, 0.9, 0.92))
 		for fm in w.festivals.marks():
 			# The festival today or tomorrow, and a run's next post
 			var fp := _to(fm[0])

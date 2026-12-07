@@ -26,7 +26,7 @@ A town kept safe and fed has children, up to four, and asks the fellowship to na
 
 The far towns stand across the sea: no road runs to them. Take a boat, and light the sea lanes on the way. Later-comers live there too: **Corra Hale** (Fleet-born, a healer) at Lens Camp, **Brynja** the skald at Hearthholm, and **Sabri**, who tends the mirror-fire, at the Hanging Town. Each has a tale.
 
-**The near isles' dwellings** are not towns (no wall, no notices, no festivals), but people live there and trade a little: **Keeper's Croft** on Hrafnsey (Solveig and Ketil), **Brine Cove** on Kalaja (Gaffer and Nell Brine) and **the Stilt House** on the Sunk Fen (Brother Osk). See [The Grey Sea](The-Grey-Sea#the-isles-own-people).
+**The near isles' dwellings** are not towns (no wall, no notices, no festivals), but people live there and trade a little: **Keeper's Croft** on Hrafnsey (Solveig and Ketil), **Brine Cove** on Kalaja (Gaffer and Nell Brine) and **the Stilt House** on the Sunk Fen (Brother Osk). See [The Grey Sea](The-Grey-Sea#the-isles-own-people). Out on the open water toward the Bell-Wound, **the Grey Ferry** is moored, where Ronja Greywake trades (see [The Grey Sea](The-Grey-Sea#the-open-sea-toward-the-bell-wound)).
 
 ## Wanted
 
@@ -86,6 +86,8 @@ Past the sea, the ruins are each land's own. Some are **delves**: a door, a pass
 | **The Stone Herd** | the Pale Steppe | tie a rag (1 cloth) on the lead mare's neck | The Herd-Mother's Bell |
 | **The Glass Garden** | Quietglass | fill and light the gardener's lamp (1 lamp oil) | A Glass Rose |
 | **The Command Dome** | the Thousand Domes | the Unlit come up through the floor hatches | The Last Order |
+
+The open Grey Sea has three rare places of its own (the Drowned Bell-Buoy, the Sea-Stack Eyrie and the Ebb Chapel): see [The Grey Sea](The-Grey-Sea#the-open-sea-toward-the-bell-wound).
 
 ### The Frostmark
 

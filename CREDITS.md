@@ -45,7 +45,7 @@ Some files in the Fantasy Ambient pack carry an "ES_" prefix (Epidemic Sound). T
 | [Furniture Kit](https://kenney.nl/assets/furniture-kit) | Kenney | CC0 |
 | [Survival Kit](https://kenney.nl/assets/survival-kit) (camp chest, workbench, anvil, bedroll, tent, barrel, fire pit, strongbox, iron-bound barricade) | Kenney | CC0 |
 
-Kenney's packs are at [kenney.nl](https://kenney.nl). CC0 asks for nothing, but credit is given gladly.
+Kenney's packs are at [kenney.nl](https://kenney.nl). CC0 asks for nothing, but credit is given gladly. The open sea's ghost-light, sinking boat, flotsam, skerries and the Grey Ferry's mast and cargo are the Pirate Kit's; the Ebb Chapel's candles, bowl and benches and the eyrie's and the ferry's lanterns are the Graveyard Kit's.
 
 ## Textures and scanned models
 
