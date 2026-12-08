@@ -573,6 +573,41 @@ const STORIES := {
 				]},
 
 		], "reward": {"salt": 120, "items": [], "rep": 3}},
+	# After the page (0.40, WAfter): three tales that open once the page is settled, however it was. Lena's ferry on the
+	# water that came back to Gallowmere's dry lake, Ketil's lamp on the point at Keeper's Croft, and Hob's Round walked
+	# once more with the fires lit. Their spots by no dice (WAfter.plan): an older world, ended already, has them too.
+	"lena_ferry": {"title": "Lena's Ferry", "giver": "ash_lena", "at": "gallowmere", "after": "ending",
+		"pitch": "There is water in the lake bed again. Since the page. A hand's depth at first, and now it is over my boots by the old jetty, and it is not black. It is only water.\n\nAron would have had a boat on it by now. I am going to build one. Not his; his is down below, with the lantern. A ferry for Gallowmere, so the children can say they crossed something.\n\nI need timber, and tar to seal her. And then I need somebody on the shore the first night she is on the water. The old lake had its own dead, and they will come up to see who rows.",
+		"steps": [
+			{"t": "gather", "item": "wood", "n": 30, "who": "ash_lena", "text": "Bring Lena at Gallowmere thirty wood for the ferry's hull.", "ask": "Timber for the ferry.",
+				"say": "Good, straight wood. Corvin's people are going to help me plank her, and pretend they are not.\n\nNow tar. The marsh has it. Without it she is a basket."},
+			{"t": "gather", "item": "tar", "n": 6, "who": "ash_lena", "text": "Bring Lena six tar from the Tar Marsh to seal the ferry.", "ask": "Tar, to seal her.",
+				"say": "That smell. Aron came home smelling of it every spring.\n\nShe goes in the water tonight, off the old jetty. Stand on the shore there. Whatever comes up, it comes up to look at her, and I would rather it looked at you."},
+			{"t": "watch", "ruin": "lena_jetty", "n": 10, "text": "Keep the old jetty on Gallowmere's lake, <dir:R:lena_jetty:gallowmere> of the town, through the ferry's first night on the water: kill 10 of what comes up out of the old lake. It holds at dawn."},
+			{"t": "talk", "who": "ash_lena", "text": "Tell Lena the ferry's first night held.", "ask": "The ferry rode out the night.",
+				"say": "I know. I sat in her all night with his lantern in my lap, unlit.\n\nAt dawn I rowed her across and back. Nobody was waiting on the far side. Nobody needed to be. Aron used to say five men went across with him and one came back, and he never said which one. I think now it was him that came back, and the rest of him stayed down there with them.\n\nThe children are fighting over who crosses first. Let them. Take this. It is the fare, for the one who kept the shore."},
+		], "reward": {"salt": 160, "items": [["fittings_storied", 1], ["coin", 6]], "rep": 4}},
+	"ketil_home": {"title": "The Lamp on the Point", "giver": "maud", "at": "cinderwick", "after": "ending", "after_all": ["done_croft1"],
+		"pitch": "Ketil came to me last night. You remember him: boots full of water, counting heads. He is taller than my door now, and he has read his grandmother's book, the one her father kept.\n\nHe wants to go home. He says there is a lamp on the point at Keeper's Croft that nobody has lit since his great-grandfather rowed out to a wreck and did not row back, and that the sea is quiet enough now to light it.\n\nHe has the lamp and no oil. Bring me lamp oil for him. He will not ask you himself. He is from Hrafnsey.",
+		"steps": [
+			{"t": "gather", "item": "oil", "n": 4, "who": "maud", "text": "Bring Maud at Cinderwick four lamp oil for Ketil's lamp.", "ask": "Lamp oil, for Ketil.",
+				"say": "Four. That will burn a week, and by then he will have found more; he is that kind.\n\nHe has gone over on the eel-boat already. Go to his grandmother. She should hear it from someone who is not him, and he will want somebody on the point tonight who can hold a gun."},
+			{"t": "talk", "who": "solveig", "text": "Cross to Keeper's Croft on Hrafnsey and tell Solveig that Ketil has come home to light the lamp on the point.", "ask": "Ketil has come home. He means to light the lamp on the point.",
+				"say": "I saw the eel-boat. I saw who was in it.\n\nMy father's lamp. I have kept the wick dry sixty years, and told myself it was for nothing.\n\nStay. The point is no place to stand alone the first night a lamp burns on it. The drowned off Kalaja's rocks remember that light, and what it cost them."},
+			{"t": "watch", "ruin": "croft_point", "n": 8, "text": "Keep the point by Keeper's Croft through the night while Ketil keeps the lamp lit: kill 8 of the drowned who come up the rocks to it. It holds at dawn."},
+			{"t": "talk", "who": "solveig", "text": "Tell Solveig the lamp burned till dawn.", "ask": "The lamp burned till dawn. Ketil is asleep on the rocks.",
+				"say": "Let him sleep. His great-grandfather never got to.\n\nGaffer Brine rowed past at first light, and he took his hat off. Sixty years, and he took his hat off. I will not forgive him. But I saw it.\n\nTake this. It is the last thing in the house that was my father's, except the lamp, and the lamp is Ketil's now."},
+		], "reward": {"salt": 140, "items": [["fittings_storied", 1], ["beacon_oil", 1], ["coin", 5]], "rep": 3}},
+	"round4": {"title": "The Round by Firelight", "giver": "hob", "at": "round", "after": "ending", "after_all": ["done_round3"],
+		"pitch": "So the page is settled. I did not ask how, and you need not tell me. The fires burn, either way.\n\nForty-one times I walked the Round in the dark. I would like it walked once with the fires lit. Not for beads. Only so somebody sees the stations by their light, and tells me how they looked, and I can tell her.\n\nGo round ahead of me, the way you did before: the Lamplighter's Grave, the Sleepers' Oak, the White Choir, the Causeway of Doors. Stand at each a while. I will be here at the forge when you come back round. I am slow now, but the forge is warm.",
+		"steps": [
+			{"t": "reach", "ruin": "rare_ash", "text": "Stand a while at the Lamplighter's Grave, <dir:R:rare_ash:round> of Hob, the first station of the Round."},
+			{"t": "reach", "ruin": "rare_forest", "text": "Stand a while at the Sleepers' Oak in the forest, <dir:R:rare_forest:round> of Hob, the third station."},
+			{"t": "reach", "ruin": "rare_salt", "text": "Stand a while at the White Choir on the Salt Flats, <dir:R:rare_salt:round> of Hob, the fourth station."},
+			{"t": "reach", "ruin": "rare_marsh", "text": "Stand a while at the Causeway of Doors in the marsh, <dir:R:rare_marsh:round> of Hob, the fifth station."},
+			{"t": "talk", "who": "hob", "text": "Go back round to Hob at the Glass Forge and tell him how the stations looked with the fires lit.", "ask": "I have walked the Round. The fires were lit behind every station.",
+				"say": "Were they. All of them?\n\nThe lamplighter's post, with a fire on the hill behind it. The oak, with the spores lying down in the light. The Choir quiet. The doors standing open on the marsh with nothing coming through.\n\nShe always said the Round was not for the stations. It was for the walking between, so you would know the waste was one place and not six. I will tell her you knew it.\n\nTake these. A pedlar always has something left at the bottom of the pack."},
+		], "reward": {"salt": 120, "items": [["fittings_storied", 1], ["coin", 8]], "rep": 0}},
 }
 
 const KEEPSAKES := ["a child's carved cat", "her mother's prayer beads", "the bell from our chapel", "a box of letters", "my father's knife", "a painted icon of Speeb", "the deed to our well", "his spectacles"]

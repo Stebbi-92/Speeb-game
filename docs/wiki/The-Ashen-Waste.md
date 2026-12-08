@@ -258,6 +258,20 @@ The world goes on after an ending.
 - **Great ones walk abroad.** Some dawns a great one leaves its lair and roams its own land. A banner says where.
 - **Feast days.** Every fifth day one town keeps a feast: food and salt for those who come, and trade at four fifths of the price.
 - **Completion.** Each quarter of the bestiary and of the map you have known pays a reward, up to the whole of both.
+- **Three more tales.** The page opens three tales, however it was settled: **Lena's Ferry** (water has come back into Gallowmere's dry lake; bring Lena timber and tar for a ferry, and keep the old jetty through its first night on the water), **The Lamp on the Point** (Maud asks lamp oil for Ketil, who has gone home to Hrafnsey to light his great-grandfather's lamp; keep the point by Keeper's Croft through the night; once you have taken Ketil across) and **The Round by Firelight** (Hob asks you to stand once more at four stations of the Round with the fires lit, and tell him how they looked; once his own three are told).
+- **The rebuilding.** From the day after the page the towns you know build again, one town every second dawn: a new house by the gate, raised in three stages (its frame, its walls, its roof and lamp). Each stage asks for something (20 deadwood, 16 stone, 6 cloth); bring it to anyone in the town for 3 Order Coin and standing, and a fine fitting for the roof. The house goes up anyway, but What Now and the journal show what it wants, and its sign says who helped.
+- **The Night of the Fires.** Every sixth day after the page (never on a festival's day) the towns go up to the lit beacons with lanterns. Keep a lit beacon with them that night for a gift (2 Order Coin and a beacon oil), and its nearest town thinks better of you. You hear of it the day before.
+- **The keeping's notices.** Each town puts up three more wanted notices once its first four are paid: seen further out (500 to 1,300 paces), on ground of danger 3 or worse, tougher (half as much health again) and better guarded (two more), and paid better (12 Order Coin more, and always a fitting).
+
+### The keepsake shelf
+
+Every named find can be laid on a **keepsake shelf**, which you can build from the third fire, or from the shelf in a trophy hall's own screen. Every shelf shows every find laid, the sets one to a board. A find laid can be taken down again into your pack (a find of the Round keeps off its land's hardship only while carried).
+
+A whole set laid out pays once, to everyone in the fellowship: the Round's six; each far land's rare and delve finds (the Frostmark's five, the Sunward Reach's five, the Pale Steppe's five, Quietglass's three, the Thousand Domes' three), with a storied fitting and the land's own stuff; and the Bell-Wound's three. Every set laid out gives each of the fellowship a step of renown.
+
+The Drowned Fleet's six keepsakes are not laid on a shelf. Once the Still Star has burned through its first night, lay them at its foot. With all six there, the grey ships come in: by night all six ride at anchor off the strand by Lens Camp.
+
+**Brynja's verse.** Show Brynja a delve find (wherever she is) and she puts it in her verse: a line of her own for each, a fine fitting and 2 Order Coin. You keep the find. Every find of one land told: a storied fitting.
 
 ## The Second Vow
 

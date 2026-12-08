@@ -56,6 +56,9 @@ The people of the towns have their own stories. Each tale is offered by one pers
 | The Oil-Keeper | Brynja | Hearthholm | The seventh fire |
 | The Lamplighter of the Ninth | Brynja | Hearthholm | The seventh fire |
 | The Lay of the Ninth | Brynja | Hearthholm | The Bell-Keeper, The Oil-Keeper and The Lamplighter of the Ninth |
+| Lena's Ferry | Lena | Gallowmere | The page |
+| The Lamp on the Point | Maud | Cinderwick | The page, and The Mainland |
+| The Round by Firelight | Hob | the Round | The page, and The Last Station |
 
 The near isles' people ask more than a fetch: bring someone across by boat (they follow you and wait where you leave them), hold a wreck through a night until dawn, choose who gets what you found (each pays differently), or hunt a beast at sea. Their tales are only offered in a world that found room for their dwelling (see [The Grey Sea](The-Grey-Sea#the-isles-own-people)).
 
@@ -68,3 +71,5 @@ The near isles' people ask more than a fetch: bring someone across by boat (they
 **The Ninth's Keepers.** From the seventh fire Brynja the skald of Hearthholm asks for the names of the ninth beacon's three keepers, whom the Mouth now sends over the Far Shores as its heralds (see [[Creatures]]). Once one of her three tales is taken up she goes south to Gallowmere, where their names were cut out of the books, and stands at the warden's gate; each name-plate brought to her there is hung on a post beside her. With all three hung she tells **the Lay of the Ninth**, and stands on the lip with Gallowmere at the ninth vigil saying their names: the flame bears one more smother before it goes out (see [The Ashen Waste](The-Ashen-Waste#the-ninth-vigil)). Before the ninth, say where the names will hang once it burns. Tell Corvin, and the post stays at his gate in Gallowmere after she goes home; Gallowmere's standing rises, and he gives a beacon oil and a rare fitting. Tell Brynja, and it goes home with her to Hearthholm; Hearthholm's standing rises, and she gives a storied fitting and coin. The lay is done when the ninth fire burns. After that she goes home.
 
 **The shrine-bowl tales** end with a choice: tell the teller or the oil-keeper that the bowl burns. The teller pays in gear. The oil-keeper's town feeds the bowl from then on, so keeping it again wants no oil (see [The Grey Sea](The-Grey-Sea#the-shrine-bowls)).
+
+**After the page.** However the page is settled, three tales open after it. Water has come back into Gallowmere's dry lake, and Lena builds a ferry on it: bring her timber and tar, and keep the old jetty through the ferry's first night against what comes up out of the old lake. Ketil, grown, has read his grandmother's book and gone home to light the lamp on the point at Keeper's Croft: bring Maud lamp oil for it, tell Solveig, and keep the point through the night. And Hob, at the Glass Forge, asks you to walk the Round once more with the fires lit, standing a while at four of its stations, and tell him how they looked (see [The Ashen Waste](The-Ashen-Waste#after-an-ending)).

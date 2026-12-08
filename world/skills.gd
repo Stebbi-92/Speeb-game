@@ -163,8 +163,17 @@ const RENOWN_REWARDS := {
 	"far_friend": {"name": "Friend of the far towns", "at": 4, "once": true, "text": "Traders in the far towns sell to you a fifth cheaper."},
 	"hearth_right": {"name": "Hearth-right", "at": 6, "once": true, "text": "In any far town you sleep as at an inn, and wake rested twice as long."},
 	"mantle": {"name": "The Far-Walker's Mantle", "at": 8, "once": true, "text": "A cloak made for you in Hearthholm: warm as sheepskin, it turns a blow, keeps the cold off and tires you less."},
+	# Past the mantle (0.40): for the base, the cat and the hall, and a gift for every step after
+	"hearthstone": {"name": "The Keeper's Hearthstone", "at": 10, "once": true, "text": "Sigrun sends a stone from her own hearth for your base. What you build stands a fifth stronger, and by a fire you mend a third faster."},
+	"cat_torc": {"name": "The Cat's Torc", "at": 12, "once": true, "text": "The riders of Stillwater send a torc of grey horn for your cat. It tires a third more slowly, and runs a tenth faster."},
+	"far_trophy": {"name": "A Far Trophy", "at": 14, "once": true, "text": "The far towns send a trophy of their own for your hall: one more place in the halls you tend, and the powers hung there reach you at half strength, not a third."},
+	"gift": {"name": "A gift from the towns", "text": "The towns that know your name send what they can spare: coin, and a storied fitting."},
 }
 const TITLE := "Far-Walker"
+const HEARTH_BUILD := 1.2    ## the Keeper's Hearthstone: what you build stands a fifth stronger
+const HEARTH_MEND := 1.33    ## ... and by a fire you mend a third faster
+const TORC_BREATH := 0.67    ## the Cat's Torc: the cat tires a third more slowly
+const TORC_PACE := 1.1       ## ... and sprints a tenth faster
 var renown := 0
 var renown_xp := 0
 var renown_picks := 0      ## renown steps not yet turned into a reward
@@ -177,7 +186,7 @@ func has_reward(r: String) -> bool:
 
 ## How many trophies may hang in a hall this survivor tends: three, and up to five with renown.
 func hall_places() -> int:
-	return 3 + mini(2, rewards.count("hall"))
+	return 3 + mini(2, rewards.count("hall")) + (1 if has_reward("far_trophy") else 0)
 
 
 ## Why a renown reward cannot be taken now, or "" if it can (renown steps aside).
@@ -409,7 +418,7 @@ func wear_mult() -> float:
 func regen_mult(by_fire: bool) -> float:
 	var m := 1.0 + 0.35 * rank("mending")
 	if by_fire:
-		m *= 1.0 + rank("grace")
+		m *= (1.0 + rank("grace")) * (HEARTH_MEND if has_reward("hearthstone") else 1.0)
 	return m
 
 
@@ -466,7 +475,7 @@ func sell_mult() -> float:
 
 
 func build_hp_mult() -> float:
-	return (1.0 + 0.3 * rank("mason")) * (1.0 + 0.15 * rank("far_wright"))
+	return (1.0 + 0.3 * rank("mason")) * (1.0 + 0.15 * rank("far_wright")) * (HEARTH_BUILD if has_reward("hearthstone") else 1.0)
 
 
 func make_bonus(id: String) -> int:

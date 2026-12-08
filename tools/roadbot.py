@@ -2346,6 +2346,225 @@ class Bot:
             else:
                 self.take_in(kind, pid, name)
 
+    # -------------------------------------------------------------- after the page (0.40, d["after"], world/afterward.gd)
+    def play_after(self):
+        """After the ending (pace "full"): the leftovers nearest first, as play_keeping does, with the keeping's own
+        things in among them: the three epilogue tales (Lena's ferry, Ketil's lamp, Hob's Round by firelight), the
+        towns' new houses (a stage raised every few dawns, each asking for timber, stone or cloth), the Night of the
+        Fires at a lit beacon, the keeping's wanted notices (more per town), the keepsake shelf's sets laid at the base
+        and the Fleet's at the Still Star's foot, and Brynja's verse for the delve finds. Older dumps: play_keeping."""
+        a = self.d.get("after")
+        if not a:
+            return self.play_keeping()
+        self.after_day0 = self.days_seen
+        rules = self.d.get("wanted_rules")
+        if rules:
+            # The keeping's notices: each town puts up a few more (this bot's own copy of the rules)
+            self.d = dict(self.d)
+            self.d["wanted_rules"] = dict(rules, cap=int(rules.get("cap", 4)) + int(a.get("wanted", {}).get("extra", 0)))
+        self.after_houses = {}       # town -> [stages raised, stages brought]
+        self.after_turn = self.after_day0 + 1
+        self.after_fires = set()
+        self.after_sets = set()
+        self.after_told = set()
+        self.after_shelf = False
+        self.after_tales = [[sid, 0] for sid, tl in a.get("tales", {}).items() if self.after_tale_ok(tl)]
+        left = [p for p in self.pois() if p[1] not in self.done and p[0] in ("town", "delve", "lair", "ruin", "rare")]
+        while True:
+            self.after_tick()
+            jobs = [("left", p, p[3]) for p in left if p[1] not in self.done]
+            for tq in self.after_tales:
+                jobs.append(("tale", tq, self.after_spot(tq)))
+            for k, hs in self.after_houses.items():
+                if hs[0] > hs[1] and dist(self.pos, self.town_pos(k)) < AFTER_HOUSE_NEAR:
+                    jobs.append(("house", k, self.town_pos(k)))   # brought when the way passes near, not sailed for
+            if not self.after_star_done() and self.after_star_ready():
+                jobs.append(("star", None, self.after_star_pos()))
+            if not any(j[0] != "house" for j in jobs):
+                break   # the houses go on rising as long as the world does; the keeping is played till the rest is done
+            job = min(jobs, key=lambda j: dist(self.pos, j[2]))
+            kind, x, at = job
+            if kind == "left":
+                left.remove(x)
+                k2, pid, name, at2 = x
+                self.go(at2, name)
+                self.done.add(pid)
+                if k2 == "town":
+                    self.visit_town(pid, name)
+                elif k2 == "lair":
+                    self.fight_great(pid, name, must=True)
+                else:
+                    self.take_in(k2, pid, name)
+            elif kind == "tale":
+                self.after_tale_step(x)
+            elif kind == "house":
+                self.after_house(x)
+            elif kind == "star":
+                self.go(at, "the Still Star")
+                self.spend(TALK)
+                self.after_sets.add("fleet")
+                self.note("after", "Laid the Fleet's six keepsakes at the Still Star's foot: the grey ships come in", milestone=True)
+
+    def after_tale_ok(self, tl):
+        if not tl.get("ready"):
+            return False
+        for f in tl.get("after_all") or []:
+            prev = self.folk().get("tales", {}).get(f[5:], {}).get("title") if f.startswith("done_") else None
+            if prev and prev not in self.tales_done:
+                return False
+        return True
+
+    def after_spot(self, tq):
+        sid, i = tq
+        tl = self.d["after"]["tales"][sid]
+        st = tl["steps"][i]
+        places = dict(self.folk().get("places", {}), **self.d["after"].get("places", {}))
+        if st["t"] in ("talk", "gather"):
+            return self.person(st["who"])
+        if st.get("ruin"):
+            return places.get(st["ruin"]) or (self.ruin_by.get(st["ruin"]) or {}).get("pos") or self.person(tl["giver"])
+        if st.get("at"):
+            return self.town_pos(st["at"])
+        return self.person(tl["giver"])
+
+    def after_tale_step(self, tq):
+        """One step of an epilogue tale: there, and done (a gather is the goods brought, gathered over the evenings)."""
+        sid, i = tq
+        tl = self.d["after"]["tales"][sid]
+        st = tl["steps"][i]
+        if i == 0:
+            self.go(self.person(tl["giver"]), tl["giver"])
+            self.spend(TALK)
+            self.note("tale", "Took up %s" % tl["title"], goal=True)
+        spot = self.after_spot(tq)
+        if st["t"] == "gather":
+            self.spend(AFTER_GATHER, side=True)
+        self.go(spot, tl["title"])
+        if st["t"] == "watch":
+            self.wait_dark()
+            self.spend(WRECK_HOLD, side=True)
+            self.note("tale", "%s: held the night" % tl["title"], milestone=True)
+        elif st["t"] == "reach":
+            self.spend(AFTER_STAND, side=True)
+            self.note("tale", "%s: stood at %s" % (tl["title"], st.get("ruin", "the place")), milestone=True)
+        else:
+            self.spend(TALK)
+            self.note("tale", "%s: %s" % (tl["title"], "brought the %s" % st["item"] if st["t"] == "gather" else "spoke with %s" % st["who"]),
+                      milestone=st["t"] == "gather")
+        tq[1] += 1
+        if tq[1] >= len(tl["steps"]):
+            self.after_tales.remove(tq)
+            self.tales_done.add(tl["title"])
+            self.note("tale", "Saw a tale through: %s" % tl["title"], milestone=True)
+
+    def after_house(self, k):
+        """A town's new house wants its stage's stuff: gathered on the way, brought in."""
+        hs = self.after_houses[k]
+        self.spend(AFTER_GATHER * 0.5, side=True)
+        self.go(self.town_pos(k), k)
+        self.spend(TALK)
+        hs[1] = hs[0]
+        self.note("after", "Brought what %s's new house wanted (stage %d)" % (k, hs[0]), milestone=True)
+
+    def after_tick(self):
+        """The keeping's turning: a town's house raised a stage every few dawns; the Night of the Fires kept at the
+        nearest lit beacon; sets laid on the shelf at the base; Brynja's verse when she is near."""
+        a = self.d["after"]
+        every = int(a.get("rebuild_days", 2))
+        stages = len(a.get("stages", [])) or 3
+        while self.days_seen >= self.after_turn:
+            known = [k for k in sorted(self.towns_visited) if self.after_houses.get(k, [0, 0])[0] < stages]
+            if known:
+                start = self.d["start"]
+                k = min(known, key=lambda x: (self.after_houses.get(x, [0, 0])[0], dist(self.town_pos(x), start)))
+                self.after_houses.setdefault(k, [0, 0])[0] += 1
+            self.after_turn += every
+        fe = int(a.get("fire_every", 6))
+        d = self.days_seen + 1   # the game counts days from one
+        dark = self.t % DAY >= DAY - NIGHT
+        since = self.days_seen - self.after_day0
+        if dark and since > 0 and since % fe == 0 and (d - 1) % 5 != 0 and d not in self.after_fires and self.lit:
+            self.after_fires.add(d)
+            b = min((x for x in self.d["beacons"] if x["i"] in self.lit), key=lambda x: dist(self.pos, x["pos"]), default=None)
+            if b and dist(self.pos, b["pos"]) < AFTER_FIRE_NEAR:
+                self.go(b["pos"], "the Night of the Fires")
+                self.spend(AFTER_FIRE, side=True)
+                self.note("after", "The Night of the Fires at %s" % b["name"], milestone=True)
+        # The shelf, at the base at an evening's start (here: whenever a set has come whole)
+        for k in self.after_whole():
+            if not self.after_shelf:
+                self.after_shelf = True
+                self.spend(AFTER_SHELF, side=True)
+                self.note("build", "Built a keepsake shelf at the base", milestone=True)
+            self.after_sets.add(k)
+            self.spend(2.0, side=True)
+            self.note("after", "Laid out a set on the keepsake shelf: %s" % a["sets"][k]["name"], milestone=True)
+            if "all" not in self.after_sets and all(x in self.after_sets for x in a["sets"]):
+                self.after_sets.add("all")
+                self.note("renown", "Every named find laid out: a step of renown", milestone=True)
+        # Brynja hears the delve finds
+        new = [r for r in self.after_delves() if r not in self.after_told]
+        if new and dist(self.pos, self.person("brynja")) < AFTER_BRYNJA_NEAR:
+            self.go(self.person("brynja"), "Brynja")
+            self.spend(TALK)
+            self.after_told.update(new)
+            self.note("after", "Brynja put %d delve find%s in her verse" % (len(new), "" if len(new) == 1 else "s"), milestone=True)
+
+    def after_delves(self):
+        return [x for x in self.found if (self.ruin_by.get(x) or {}).get("far") and
+                FAR_DELVES.get(self.ruin_by[x]["far"]) == self.ruin_by[x]["kind"]]
+
+    def after_whole(self):
+        """The shelf's sets the fellowship could lay out whole now (not the Fleet's: that is the Star's)."""
+        out = []
+        delves = self.after_delves()
+        for k, sd in self.d["after"]["sets"].items():
+            if k in self.after_sets or sd.get("star"):
+                continue
+            if k == "round":
+                ok = all(x in self.rares for x in self.ruin_by if self.ruin_by[x].get("rare") and self.ruin_by[x].get("home"))
+            elif k == "sea":
+                ok = sum(1 for x in self.sea4_rares if isinstance(x, str)) >= len(sd["items"])
+            else:
+                rares = [x for x in self.ruin_by if self.ruin_by[x].get("rare") and self.ruin_by[x].get("far") == k]
+                need = len(self.d["after"].get("delve", {}).get(k, []))
+                ok = bool(rares) and all(x in self.rares for x in rares) and sum(1 for x in delves if self.ruin_by[x]["far"] == k) >= need
+            if ok:
+                out.append(k)
+        return out
+
+    def after_star_ready(self):
+        return self.fleet_found >= 6 and "The First Night of the Star" in self.tales_done and self.after_star_pos() is not None
+
+    def after_star_done(self):
+        return "fleet" in self.after_sets
+
+    def after_star_pos(self):
+        return self.folk().get("places", {}).get("star_site") or self.d["people"].get("corra")
+
+
+def after_measure(bot):
+    """Evenings after the page: how many, and how many thin (under three milestones)."""
+    if not bot.ending_at or not bot.ending_at[1]:
+        return None
+    ms = [e["t"] for e in bot.log if e["milestone"]]
+    a = int(bot.ending_at[1] // SESSION) + 1
+    n = int(math.ceil(bot.t / SESSION))
+    ev = [sum(1 for t in ms if s * SESSION <= t < (s + 1) * SESSION) for s in range(a, n)]
+    return {"evenings": len(ev), "thin": sum(1 for x in ev if x < 3), "hours": round((bot.t - bot.ending_at[1]) / 60, 1),
+            "tales": sum(1 for e in bot.log if e["kind"] == "tale" and e["milestone"] and e["text"].startswith("Saw a tale through") and e["t"] > bot.ending_at[1]),
+            "after": sum(1 for e in bot.log if e["kind"] == "after")}
+
+
+# After the page (0.40): minutes for the keeping's own things (world/afterward.gd)
+AFTER_GATHER = 8.0       # an epilogue tale's or a new house's goods, gathered over the evening (wood, tar, stone, cloth, oil)
+AFTER_STAND = 2.0        # Hob's stations, stood at a while
+AFTER_FIRE = 6.0         # the Night of the Fires: up to a lit beacon with the town's folk till the lanterns are up
+AFTER_FIRE_NEAR = 1500.0  # ... a fellowship goes if a lit beacon is this near when dark comes
+AFTER_SHELF = 6.0        # the keepsake shelf built at the base (wood, stone, cloth)
+AFTER_BRYNJA_NEAR = 1200.0  # delve finds shown to Brynja when the way passes near her
+AFTER_HOUSE_NEAR = 1000.0   # a town's new house is brought what it wants when the way passes this near
+
 
 # ------------------------------------------------------------------ the measures
 def measure(bot):
@@ -2457,7 +2676,7 @@ def main():
             bot = Bot(w, pace, seed)
             bot.play_road()
             if pace == "full":
-                bot.play_keeping()
+                bot.play_after()   # (0.40) the leftovers and the keeping's own things; play_keeping on older dumps
             runs.append((measure(bot), bot))
         runs.sort(key=lambda r: r[0]["hours"])
         m, bot = runs[len(runs) // 2]   # the middle run
@@ -2477,6 +2696,10 @@ def main():
             pace, m["last_order_h"], len(m["home_rares"]), m["home_rares_h"], m["hob"], m["welcome"], m["renown"].get("2"), m["renown"].get("8")))
         print("ROADBOT %s open sea: events=%s rares=%d ferry_tale=%s milestones_h50-70=%d" % (
             pace, m["sea4_events"], m["sea4_rares"], m["sea4_tale"], m["h50_70"]))
+        am = after_measure(bot)
+        if am and pace == "full":
+            print("ROADBOT %s after the page: hours=%s evenings=%d thin=%d tales=%d keeping=%d" % (
+                pace, am["hours"], am["evenings"], am["thin"], am["tales"], am["after"]))
         if a.log and pace == "normal":
             with open(a.log, "w") as f:
                 for e in bot.log:
