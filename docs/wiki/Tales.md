@@ -11,6 +11,9 @@ The people of the towns have their own stories. Each tale is offered by one pers
 | The Inward Seal | Ione | Mourner's Rest |  |
 | The Archive Tower | Marro | Saint Hesk's Crossing |  |
 | The Salt-Pan Caravans | Wren | Cinderwick |  |
+| The Smith's Measure | Old Hal | The Quiet Kiln | The first fire |
+| Salt in the Iron | Old Hal | The Quiet Kiln | The Smith's Measure, and the second fire |
+| The Camp on the Way | Wren | Cinderwick | The first fire (only where the next fire stands in hard ground) |
 | What Turns at the Bottom | Benedek | The Lantern Well |  |
 | The Last Crossing | Lena | Gallowmere |  |
 | The Bell on the Fen | Lena | Gallowmere | The Last Crossing |
@@ -55,6 +58,8 @@ The people of the towns have their own stories. Each tale is offered by one pers
 | The Lay of the Ninth | Brynja | Hearthholm | The Bell-Keeper, The Oil-Keeper and The Lamplighter of the Ninth |
 
 The near isles' people ask more than a fetch: bring someone across by boat (they follow you and wait where you leave them), hold a wreck through a night until dawn, choose who gets what you found (each pays differently), or hunt a beast at sea. Their tales are only offered in a world that found room for their dwelling (see [The Grey Sea](The-Grey-Sea#the-isles-own-people)).
+
+**The first hours.** From the first fire, **Old Hal** at the Quiet Kiln teaches you to make your own iron, a piece at a time, and you show him each piece: in *The Smith's Measure*, a Scrap Plate, then a ward for a hard land (a Dust Veil, Spore Mask, Salt Goggles, Tar Boots or an Ember Cloak); in *Salt in the Iron* (from the second fire), a Salt-crust Plate. Carry or wear the piece when you speak to him. Where the next dark beacon from Cinderwick stands in danger 3 or worse ground, Wren at Cinderwick also tells of forms camped at a ruin on the way to it (*The Camp on the Way*): put down eight of them there and tell her. She offers it between the first fire and the third.
 
 **Hob the Round-Walker** is a pedlar who walks the Round, the pilgrims' road of the six lands of the waste. He stands by whichever station of the Round his tales have reached, and trades from his pack there. He tells three tales, each going out to the next land's station (the first from the third fire; the second once five fires burn and the sea is open, so the Round is walked while you wait on the Bell-Wound, not on the road to the fourth and fifth fires): fetch a bead from the Sunk Caravanserai's strongbox in the dunes; hold the White Choir on the Salt Flats through a night; carry his wife's string of beads to the Glass Forge on the Basalt Heights and hang it there. He is met at the Lamplighter's Grave. As each tale is taken up he walks on ahead to the next station and hears its end there, so the Round is walked once round and never back: the bead goes to him at the Sleepers' Oak, word of the Choir at the Causeway of Doors, and at the last he comes up slowly behind you to the Glass Forge (see [[Places]]).
 

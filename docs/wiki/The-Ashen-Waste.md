@@ -127,7 +127,13 @@ Nine beacons stand dead across the waste. Kindling them is the main story, and e
 
 Each beacon lit gives a gift, lets you choose one boon out of three, and shows where the next dark beacon is. Dead beacons send up red smoke you can see from far off.
 
-**The day-books.** After the fourth fire, Ione the gravekeeper at Mourner's Rest asks why the beacons went out. The dead remember the Order's three keeps on the edges of the hard lands (the Salt Flats, the Tar Marsh and the Basalt Heights), where the keepers wrote in a day-book every night, and the night each fire was put out, and who carried the sand. She marks the keeps on your map. Search each keep's chest for its day-book and hand them to her, one at a time; in a fellowship anyone may carry one in. When all three are in, she tells you what the books say: the fires were put out by hand, and the hands came from Gallowmere. Saves from before this step that were already past Ione keep their place on the road.
+**The day-books.** After the fourth fire, Ione the gravekeeper at Mourner's Rest asks why the beacons went out. The dead remember the Order's three keeps on the edges of the hard lands (the Salt Flats, the Tar Marsh and the Basalt Heights), where the keepers wrote in a day-book every night, and the night each fire was put out, and who carried the sand. She marks the keeps on your map. None of the books lies waiting; each keep gives up its own a different way:
+
+- **The Salt Keep.** Its last keeper, Brother Aske, never left the cellar. Come near and he gets up, a plated champion with three of the cellar's dead. The chest stays crusted shut until he is put down (only gone at dawn, he rises again next time).
+- **The Marsh Keep.** Its keeper hid her book from the tar and told only the dead where. Ask Ione, and she gives you the dead keeper's riddle with three answers; a wrong one may be tried again. Answered, the book is in the keep's chest.
+- **The Basalt Keep.** The keepers wrote only by their night fire. By day the chest holds no book. Stand at the keep after dark and the fire catches; the dark comes up the hill a few at a time. Put down eight near it in one night (the count starts again at dawn) and the book lies on the chest.
+
+Hand the books to her one at a time; in a fellowship anyone may carry one in. A book already taken from its chest in an older save is not asked again. When all three are in, she tells you what the books say: the fires were put out by hand, and the hands came from Gallowmere. Saves from before this step that were already past Ione keep their place on the road.
 
 ### Vigils
 

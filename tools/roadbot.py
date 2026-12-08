@@ -321,6 +321,20 @@ EVENT_SAFETY = 5      # a roaming event met on a town's roads is a band broken t
 # from an Order keep in each of the salt, the marsh and the basalt. A keep is a delve with its keepers and its
 # chest, in hard country: a little longer than a waste delve (SIDE delve 18) and nearer a far great fight (28).
 KEEP_DELVE = 22.0
+# (early9) each keep gives up its book its own way (d["main"] books step, keeps[].way; world/quests.gd keep_tick):
+# "delve" the Salt Keep's last keeper and his cellar's dead (a plated champion and 3, in danger 3-4) put down, then the
+# chest; "riddle" the Marsh Keep's riddle answered at Ione's (the fellowship is with her when the step begins), then
+# its chest searched in the keep's own forms; "hold" the Basalt Keep's fire kept one night: dark first, then 8 forms
+# put down near it, at most 4 at once.
+KEEPER_FIGHT = 6.0
+RIDDLE_TALK = 3.0
+KEEP_SEARCH = 8.0
+KEEP_HOLD = 10.0
+# (early9) Old Hal's measure (world/quests.gd smith1, smith2, d["early9"]): from the first fire, each piece of iron
+# made (scrap plate, the first ward, salt-crust plate) is shown to Hal at the Kiln, when the way passes within
+# SMITH_NEAR of it; the camp on the way to a second fire in hard ground (way2) is broken before that fire.
+SMITH_NEAR = 1500.0
+CAMP_FIGHT = 4.0      # 8 forms at a ruin of danger 2 or less, a minute each for a group, and the walk about it
 # Festivals (world/festivals.gd): on the first day of each season after the first (days 6, 11, 16, ...) one known
 # town with Safe roads keeps the season's festival, dawn to dusk; never the same town twice running.
 FEST_KINDS = ["Naming Day", "The Long Day games", "Lantern Night", "The Hearth Feast"]   # Thaw, High Ember, Ashfall, Salt Frost
@@ -373,6 +387,11 @@ FAR_TIER5 = ("frost", "sun", "steppe")
 ARC = [(1, "beacon 1"), (13, "beacons 2 and 3"), (35, "beacons 4 and 5, the sea opens"),
        (62, "beacon 6"), (75, "beacon 7"), (92, "beacon 8"), (128, "the ninth"), (132, "an ending")]
 ARC_BEACON = {1: 1, 2: 13, 3: 13, 4: 35, 5: 35, 6: 62, 7: 75, 8: 92, 9: 128}
+
+
+def e9_why(why):
+    """The tale a leg's reason names (a tale's legs go by its title)."""
+    return why if isinstance(why, str) else ""
 
 
 def dist(a, b):
@@ -754,7 +773,7 @@ class Bot:
                         self.do_todo(x)
                     self.depth -= 1
                     self.go(p, why)
-            if self.wanted_todo and not self.hunting and not self.hunting_way and self.depth == 0:
+            if self.wanted_todo and not self.hunting and not self.hunting_way and self.depth == 0 and not self.tale_leg(why):
                 # A notice taken up on the road is hunted from its town, then on: not after the leg, back from its end
                 self.depth += 1
                 self.hunt_wanted()
@@ -783,7 +802,8 @@ class Bot:
             self.town_tales(k, [s["name"] for s in self.d["settlements"] if s["k"] == k][0])
             self.depth -= 1
             self.go(back, why)
-        if self.wanted_todo and not self.hunting:
+        if self.wanted_todo and not self.hunting and not self.tale_leg(why):
+            # (early9) never on a tale's leg: What Now no longer puts a notice in front of a tale's step
             back = list(self.pos)
             self.depth += 1
             self.hunt_wanted()
@@ -1703,13 +1723,17 @@ class Bot:
             self.gear_min += mins
             self.gear = g
             self.note("make", "Plate for danger %d (before %s)" % (g, why), goal=True)
+            self.smith_piece("plate %d" % g)
         if ln in WARD and ln not in self.wards:
             self.spend(WARD[ln])
             self.gear_min += WARD[ln]
             self.wards.add(ln)
             self.note("make", "A ward for %s" % ln, goal=True)
+        if self.wards:
+            self.smith_piece("ward")
         if moved:
             self.go(back, why)
+        self.smith_show()
 
     def kindle(self, i):
         b = self.d["beacons"][i]
@@ -1723,6 +1747,8 @@ class Bot:
             self.still_star()      # the Star's first night, if it waits yet
             self.brynja(trip=True)  # the keepers' names, and the lay, before the lip
         self.oil()
+        if nth == 2:
+            self.early_way(b)   # (early9) a camp on the way to a second fire in hard ground
         self.ready_for(b["pos"], b["name"])
         self.go(b["pos"], b["name"])
         self.spend(LIP_VIGIL if i == 8 else (VIGIL_FRONT if nth >= 5 else VIGIL) + (FOULED_EXTRA if nth >= 6 else 0.0))
@@ -2089,6 +2115,96 @@ class Bot:
             return p
         return self.pos
 
+    # -------------------------------------------------------------- the first hours (early9)
+    def early9(self):
+        """d["early9"] (Old Hal's measure, the camp on the way), or {} for an older dump; the bot's own state for it."""
+        if not hasattr(self, "_e9"):
+            self._e9 = {"pending": [], "shown": set(), "busy": False, "titles": None}
+        return self.d.get("early9") or {}
+
+    def smith_piece(self, piece):
+        """A piece of iron made that Hal asked to see (from the first fire): kept to show him."""
+        e9 = self.early9()
+        if not e9 or self.pace == "rush":
+            return
+        want = [p for _, pieces in e9.get("smith", []) for p in pieces]
+        if piece in want and piece not in self._e9["shown"] and piece not in self._e9["pending"]:
+            self._e9["pending"].append(piece)
+
+    def smith_show(self):
+        """The pieces made, shown to Old Hal at the Kiln when the way is near it: a step each, his tales done."""
+        e9 = self.early9()
+        if not e9 or not self._e9["pending"] or self._e9["busy"]:
+            return
+        hal = self.person("hal")
+        if dist(self.pos, hal) > SMITH_NEAR:
+            return
+        # A tale's pieces are shown once Hal has told it: the first from the first fire, the second from the second
+        # and once the first is done
+        told = [p for n, (title, pieces) in enumerate(e9["smith"]) if len(self.lit) > n and (n == 0 or e9["smith"][n - 1][0] in self.tales_done)
+                for p in pieces]
+        now = [p for p in self._e9["pending"] if p in told]
+        if not now:
+            return
+        self._e9["busy"] = True
+        back = list(self.pos)
+        self.go(hal, [t for t, pieces in e9["smith"] if now[0] in pieces][0])   # (a tale's leg: no notice taken up on it)
+        for piece in now:
+            self._e9["pending"].remove(piece)
+            self._e9["shown"].add(piece)
+            self.spend(TALK)
+            self.note("tale", "Showed Old Hal the %s (%s)" % ({"plate 2": "Scrap Plate", "plate 3": "Salt-crust Plate"}.get(piece, "first ward"),
+                      [t for t, pieces in e9["smith"] if piece in pieces][0]), milestone=True)
+        for title, pieces in e9["smith"]:
+            if title not in self.tales_done and all(p in self._e9["shown"] for p in pieces):
+                self.tales_done.add(title)
+                self.note("tale", "Saw a tale through: %s" % title, milestone=True)
+        self.go(back, "back on the way")
+        self._e9["busy"] = False
+
+    def early_way(self, b):
+        """A second fire in hard ground: the camp on the way to it (a plain ruin of the near waste by the way, as
+        world/quests.gd way_pick), broken first; Wren's word and pay had at the next pass home."""
+        way = self.early9().get("way")
+        if not way or self.pace == "rush" or self.tier_of(b["pos"]) < int(way["tier"]):
+            return
+        home = self.town_pos("cinderwick")
+        vx, vy = b["pos"][0] - home[0], b["pos"][1] - home[1]
+        ll = max(1.0, vx * vx + vy * vy)
+        best, bd = None, float(way["off"])
+        for r in self.d["ruins"]:
+            if r["far"] or r.get("rare") or r["kind"] == "keep" or r.get("named") or int(r.get("tier", 9)) > int(way["camp_tier"]):
+                continue
+            t = ((r["pos"][0] - home[0]) * vx + (r["pos"][1] - home[1]) * vy) / ll
+            if t < way["along"][0] or t > way["along"][1]:
+                continue
+            dd = dist(r["pos"], [home[0] + vx * t, home[1] + vy * t])
+            if dd < bd:
+                best, bd = r, dd
+        if best is None or random.Random(int(b["i"]) * 7 + len(self.d["ruins"])).random() > TALE_TAKEN:
+            return
+        self.note("tale", "Took up %s: forms camped on the way to %s" % (way["title"], b["name"]), goal=True)
+        self.ready_for(best["pos"], way["title"])
+        self.go(best["pos"], way["title"])
+        self.done.add(best["id"])
+        self.found.add(best["id"])
+        self.spend(CAMP_FIGHT + int(way["kills"]) * 1.0, side=True)
+        self.note("fight", "Broke the forms' camp on the way to %s" % b["name"], milestone=True)
+        self.spend(TALK)   # (Wren's word and pay, on the next pass by Cinderwick)
+        self.tales_done.add(way["title"])
+        self.note("tale", "Saw a tale through: %s" % way["title"], milestone=True)
+
+    def tale_leg(self, why):
+        """Whether a leg goes about a tale's step (a notice taken up waits till it is done: What Now, early9)."""
+        self.early9()
+        if self._e9["titles"] is None:
+            ts = {t[0] for t in HOME_TALES} | {t[0] for t in ISLE_TALES} | {t[0] for v in FAR_TALES.values() for t in v}
+            ts |= {tl.get("title") for tl in self.folk().get("tales", {}).values()}
+            e9 = self.d.get("early9") or {}
+            ts |= {t for t, _ in e9.get("smith", [])} | ({e9["way"]["title"]} if e9.get("way") else set())
+            self._e9["titles"] = ts
+        return bool(e9_why(why)) and e9_why(why) in self._e9["titles"]
+
     @staticmethod
     def daybooks(st):
         """The day-books a main step asks, whatever its shape: an items list ([id, n] or ids), item, key or give."""
@@ -2110,13 +2226,29 @@ class Bot:
         want = [b[:-len("_daybook")] for b in books]
         todo = [r for r in keeps if r.get("land") in want] or keeps
         giver = st.get("who") or st.get("giver") or ""
+        ways = {k.get("land"): k.get("way", "") for k in st.get("keeps", []) if isinstance(k, dict)}
+        if "riddle" in [ways.get(r.get("land")) for r in todo]:
+            # (early9) the Marsh Keep's riddle, answered at Ione's while she sends for the books
+            self.spend(RIDDLE_TALK)
+            self.note("talk", "Answered the dead's riddle: where the Marsh Keep's keeper hid her day-book", milestone=True)
         while todo:
             todo.sort(key=lambda r: dist(self.pos, r["pos"]))
             r = todo.pop(0)
             name = "the Order keep in the %s" % r.get("land", "waste")
+            way = ways.get(r.get("land"), "")
             self.ready_for(r["pos"], name)
             self.go(r["pos"], name)
-            self.spend(KEEP_DELVE)
+            if way == "delve":
+                self.spend(KEEP_DELVE + KEEPER_FIGHT)
+                self.note("fight", "Put down the last keeper of %s, in its cellar" % name, milestone=True)
+            elif way == "riddle":
+                self.spend(KEEP_SEARCH)
+            elif way == "hold":
+                self.wait_dark()
+                self.spend(KEEP_HOLD)
+                self.note("hold", "Kept the fire of %s through the night" % name, milestone=True)
+            else:
+                self.spend(KEEP_DELVE)
             self.done.add(r["id"])
             self.found.add(r["id"])
             self.note("keep", "The %s day-book, from %s" % (r.get("land", "?"), name), milestone=True)
