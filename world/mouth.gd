@@ -8,6 +8,8 @@ extends Node
 ## Voice falls: the vigil's time runs down as any other's, then the bowl waits for it.
 ## Gallowmere stands on the lip behind the bowl, as Corvin promised: a few of its people with lamps and rifles,
 ## who pick off what runs at the flame (never the Voice itself).
+## With the Lay of the Ninth told (WHeralds.LIP_FLAG), Brynja the skald stands with them and says the names of the
+## ninth beacon's keepers, whom the Voice wears: the flame bears one smother more before it goes out.
 
 const RISE_AT := 12.0      ## seconds into the vigil before it comes up
 const RISE_AGAIN := 10.0   ## if it is unmade without falling (all fled far, a dawn), it comes up again after this
@@ -17,6 +19,7 @@ const SHOT_EVERY := 6.0    ## Gallowmere's rifles: a shot this often
 const SHOT_REACH := 45.0
 const SHOT_HARM := 45.0    ## (times the land's danger, as a form's health is)
 const FOLK := 4
+const LAY_SMOTHERS := 1    ## the smothers more the flame bears with Brynja on the lip
 
 var w
 # Host: the fight
@@ -87,7 +90,18 @@ func begin() -> void:
 	spot = rise_spot()
 	_place_folk()
 	if not Net.dedicated and w.player.global_position.distance_to(bowl()) < 150.0:
-		w.hud.say("Corvin, from the lip: \"Gallowmere is here. We stand with you, as we should have stood with them. Keep your eyes on the flame.\"", 7.0)
+		w.hud.say("Corvin, from the lip: \"Gallowmere is here. We stand with you, as we should have stood with them. Keep your eyes on the flame.\"" +
+			("\n\nBrynja, beside him: \"And Hearthholm. I have three names for it, when it comes.\"" if lay() else ""), 7.0)
+
+
+## Whether Brynja stands on the lip to say the keepers' names (the Lay of the Ninth told).
+func lay() -> bool:
+	return w.flags.has(WHeralds.LIP_FLAG)
+
+
+## How many landed smothers put the flame out.
+func most_smothers() -> int:
+	return SMOTHERS + (LAY_SMOTHERS if lay() else 0)
 
 
 ## Every machine, as the ninth vigil ends (held or not).
@@ -162,12 +176,16 @@ func holds() -> bool:
 ## Host: a smother landed. The flame is driven back, and at the third it goes out.
 func smothered() -> void:
 	smothers += 1
-	if smothers >= SMOTHERS:
+	if smothers >= most_smothers():
 		_flame_out()
 		return
 	if w.vigils.has(8):
 		w.vigils[8] = float(w.vigils[8]) + PUSH
-	w.shared("_w_note", ["The flame gutters under it, and shrinks. Break the next smother: %d more and it goes out." % (SMOTHERS - smothers)])
+	var name_said := ""
+	if lay() and smothers <= WHeralds.HERALDS.size():
+		name_said = "Brynja calls out over the lip: \"%s!\" The Voice flinches from its own lamp, and the flame steadies. " % \
+			str(WHeralds.HERALDS.values()[smothers - 1].name).get_slice(" the ", 0)
+	w.shared("_w_note", [name_said + "The flame gutters under it, and shrinks. Break the next smother: %d more and it goes out." % (most_smothers() - smothers)])
 
 
 func _flame_out() -> void:
@@ -246,6 +264,11 @@ func _place_folk() -> void:
 		n.add_child(l)
 		var lab := Label3D.new()
 		lab.text = "Corvin, Warden of Gallowmere" if k == 0 else "Gallowmere"
+		if k == spots.size() - 1 and lay():
+			# Brynja the skald takes the end of the line (the Lay of the Ninth)
+			fig.queue_free()
+			n.add_child(Figure.new().setup(Figure.townsman("brynja".hash(), "hearthholm")))
+			lab.text = "Brynja, Skald of Hearthholm"
 		lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		lab.font_size = 28
 		lab.pixel_size = 0.004

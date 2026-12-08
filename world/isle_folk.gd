@@ -71,6 +71,14 @@ static func tale_ready(world, sid: String) -> bool:
 		return false
 	if sid == "round1" and not world.crates.has("rare_dunes_0"):
 		return false
+	# The late road's own (0.39): the Still Star's spot by Lens Camp, and the heralds' shores
+	if sid in WStillStar.TALES and (world.get("still_star") == null or not world.still_star.placed()):
+		return false
+	var hk := {"keeper_frost": ["herald_frost"], "keeper_sun": ["herald_sun"], "keeper_steppe": ["herald_steppe"],
+		"lay1": ["herald_frost", "herald_sun", "herald_steppe"]}
+	for h in hk.get(sid, []):
+		if world.get("heralds") == null or not world.heralds.ready_for(str(h)):
+			return false
 	return true
 
 

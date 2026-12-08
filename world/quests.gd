@@ -407,6 +407,65 @@ const STORIES := {
 			{"t": "talk", "who": "ronja", "flag": "sea4_vane", "text": "Bring Ansel's horn to Ronja Greywake on the Grey Ferry.", "ask": "Ansel's horn. It was in the chapel, with his crew sitting round it.",
 				"say": "Give it here.\n\nHe blew this in every fog for twenty years, so the isles would know the ferry was coming. I will blow it once, for him, and then it goes on the mast.\n\nNow. His vane is no use to me with no second boat. I will fit it to yours: it finds the wind before you do, and you will feel it. And take my chart. The buoy, the chapel and the stack are on it, and a few things that are not on anyone else's.", "take": ["ansel_horn", 1]},
 		], "reward": {"salt": 100, "items": [["ronja_chart", 1], ["fittings_storied", 1]], "rep": 2}},
+	# The Still Star (0.39, WStillStar): after the Fleet Log, Lens Camp raises the light the Fleet sailed for, over three
+	# tales from three fires; it stands by the camp, and rises as each is done.
+	"star1": {"title": "The Still Star", "giver": "corra", "at": "lenscamp", "after": "done_corra1", "fires": 6, "pick": {"A": ["quiet", "lenswork"]},
+		"pitch": "You gave the captain his rest. Now give him what he was steering for.\n\nThe Still Star was a light the Order swore to raise here on Quietglass, so that ships could find the far shores by night. They drew it, they cut the stone for it, and then the fires went out and nobody came. The Fleet sailed sixty years for a star that was never lit.\n\nWe will light it. Teodor can finish a great lens if he has the blank the Order poured for it, and it never left {A.n}, <dir:R:{A}:lenscamp> of here. Teodor says someone still oils the wheels there. Go and see who.",
+		"steps": [
+			{"t": "reach", "ruin": "{A}", "text": "Find {A.n}, <dir:R:{A}:lenscamp> of Lens Camp."},
+			{"t": "kill", "ruin": "{A}", "n": 6, "text": "Whatever keeps the wheels of {A.n} turning does not want them stopped. Clear the works."},
+			{"t": "recover", "crate": "{A}_0", "item": "lens_blank", "text": "Search {A.n} for the Order's great lens blank."},
+			{"t": "talk", "who": "teodor", "text": "Bring the lens blank to Teodor at Lens Camp.", "ask": "The Order's lens blank. It was still in its frame.",
+				"say": "Look at the size of it. They poured this to be seen from the far shores, and then left it in the dark for a hundred years.\n\nI will grind it. It will take me until your next fire, and I will curse every hour of it. Corra has the camp digging the footing already, out on the edge where the ships will see it. Go and light something. When you come back I will want iron.", "take": ["lens_blank", 1]},
+		], "reward": {"salt": 110, "items": [["lens_glass", 3], ["fittings_storied", 1]], "rep": 3}},
+	"star2": {"title": "Iron for the Lamp Room", "giver": "teodor", "at": "lenscamp", "after": "done_star1", "fires": 7,
+		"pitch": "The lens is ground. Do not touch it.\n\nNow it wants a lamp room that will not crack when the cold comes off the sea at night, and a stair that will not rust through in a year. Glass will not do; I have watched these towers fall. Ice iron from the Frostmark's smiths for the lamp room, and dome steel from the Thousand Domes for the stair. Four of each, and the camp will raise it.",
+		"steps": [
+			{"t": "gather", "item": "ice_iron", "n": 4, "who": "teodor", "text": "Bring Teodor at Lens Camp four Ice Iron for the Still Star's lamp room (the Frostmark's smiths, chests and errands have it).", "ask": "Ice iron for the lamp room.",
+				"say": "It rings when you strike it, like their bells. Good. Now the stair. Wenna is keeping the steel."},
+			{"t": "gather", "item": "dome_steel", "n": 4, "who": "wenna", "text": "Bring Wenna at Lens Camp four Dome Steel for the Still Star's stair (the Thousand Domes' salvagers, chests and errands have it).", "ask": "Dome steel for the stair.",
+				"say": "Brann's mark is on half of these. He will want to know what we are doing with it, and I will tell him: building something, for once, instead of cutting it up.\n\nGo and tell Corra. She has been standing at the footing since dawn."},
+			{"t": "talk", "who": "corra", "text": "Tell Corra at Lens Camp that the iron and the steel are in.", "ask": "The iron and the steel are in.",
+				"say": "Then it goes up. Look at them. Wenna has never carried a stone in her life.\n\nWhen the next fire burns, come back, and we will light it. The first night will be hard. My great-grandmother said that every light the Fleet ever lit, the drowned came up the strand for."},
+		], "reward": {"salt": 120, "items": [["coin", 6], ["salve", 2]], "rep": 3}},
+	"star3": {"title": "The First Night of the Star", "giver": "corra", "at": "lenscamp", "after": "done_star2", "fires": 8,
+		"pitch": "Eight fires. The sea is as lit as it has been since the Fleet sailed.\n\nTonight we light the Star. Stand at its foot with me till dawn. The drowned will come up the strand for it, the way they came for every light the Fleet ever lit. Keep them off it, and it will burn every night after.",
+		"steps": [
+			{"t": "watch", "ruin": "star_site", "n": 10, "text": "Hold the Still Star by Lens Camp through its first night: kill 10 of the drowned who come up the strand for it. It holds at dawn."},
+			{"t": "talk", "who": "corra", "text": "Tell Corra the Still Star burned till dawn.", "ask": "The Star burned till dawn.",
+				"say": "I know. I did not sleep. Nobody did.\n\nAnd before the light came, they came in. The grey ships, all six, in a line out of the fog. They dropped anchor off the strand where the Lamp-Mother lies, and nobody stood on their decks. When the sun came up they were gone.\n\nThey found it. Sixty years late, but they found it. Take these. They came ashore with her, and she would want them to go to whoever lit the Star."},
+		], "reward": {"salt": 160, "items": [["fittings_storied", 1], ["lens_glass", 4], ["coin", 8]], "rep": 4}},
+	# The Ninth's Keepers (0.39, WHeralds): from the seventh fire the Mouth's heralds walk the Far Shores, the three
+	# keepers of the ninth beacon it swallowed. Brynja hangs each one's name-plate on her post; with all three she
+	# tells the Lay of the Ninth, and goes ahead to the lip to say their names while the ninth flame is kept.
+	"keeper_frost": {"title": "The Bell-Keeper", "giver": "brynja", "at": "hearthholm", "fires": 7,
+		"pitch": "The seventh fire took, and the Mouth sent out its heralds. You have seen the white lights walking the shores.\n\nThey are the ninth beacon's keepers. Three were in the tower the night the Mouth swallowed it: the bell-keeper, the oil-keeper and the lamplighter. Gallowmere cut their names out of every book, so that nobody would ask. The Mouth wears them now.\n\nThe bell-keeper walks our own Frostmark. Put him down, and bring me his name: it will be on his plate. Names go on my post, where the town walks past them.",
+		"steps": [
+			{"t": "kill", "ruin": "herald_frost", "beast": "herald_frost", "n": 1, "text": "Find Ebbe the Bell-Keeper on the Frostmark, where a thin white light stands over one of its places (he moves on every second dawn), and put him down."},
+			{"t": "talk", "who": "brynja", "text": "Bring Ebbe's name-plate to Brynja at Hearthholm.", "ask": "Ebbe's name-plate. The bell-keeper is down.",
+				"say": "Ebbe Harrow, bell-keeper of the Ninth. There. It hangs on the post, and the town walks past it.\n\nHe rang the bell for the lamp every dusk. My teacher's teacher heard it once, from the sea, and put it in a verse without knowing whose hand it was. Now I can put his name beside it.", "take": ["plate_ebbe", 1]},
+		], "reward": {"salt": 100, "items": [["ice_iron", 3], ["coin", 3]], "rep": 2}},
+	"keeper_sun": {"title": "The Oil-Keeper", "giver": "brynja", "at": "hearthholm", "fires": 7,
+		"pitch": "The ninth beacon's oil-keeper walks the Sunward Reach. The water-traders have seen her, pouring out oil that is not there, and the dust stands up and sings where it falls.\n\nPut her down, and bring me her name-plate. I keep the names a town cannot afford to lose, and the keepers were the town of the ninth fire. Nobody else is left to keep theirs.",
+		"steps": [
+			{"t": "kill", "ruin": "herald_sun", "beast": "herald_sun", "n": 1, "text": "Find Mother Saltire the Oil-Keeper on the Sunward Reach, where a thin white light stands over one of its places (she moves on every second dawn), and put her down."},
+			{"t": "talk", "who": "brynja", "text": "Bring Mother Saltire's name-plate to Brynja at Hearthholm.", "ask": "Mother Saltire's name-plate. The oil-keeper is down.",
+				"say": "Saltire. Mother Saltire, oil-keeper of the Ninth. The Order wrote her as 'the old woman with the jars'. I will not.\n\nShe rendered every measure that ninth bowl ever burned. Benedek's father learned the measure from somebody. I think it was her.", "take": ["plate_saltire", 1]},
+		], "reward": {"salt": 100, "items": [["sunglass", 3], ["coin", 3]], "rep": 2}},
+	"keeper_steppe": {"title": "The Lamplighter of the Ninth", "giver": "brynja", "at": "hearthholm", "fires": 7,
+		"pitch": "The ninth beacon's lamplighter walks the Pale Steppe, putting out lamps that are not there. The riders say the grass lies down where she has been.\n\nPut her down, and bring me her name-plate. She lit that bowl every night for thirty years. She should be remembered for that, and not for this.",
+		"steps": [
+			{"t": "kill", "ruin": "herald_steppe", "beast": "herald_steppe", "n": 1, "text": "Find Ottilie the Lamp-Keeper on the Pale Steppe, where a thin white light stands over one of its places (she moves on every second dawn), and put her down."},
+			{"t": "talk", "who": "brynja", "text": "Bring Ottilie's name-plate to Brynja at Hearthholm.", "ask": "Ottilie's name-plate. The lamplighter is down.",
+				"say": "Ottilie, lamplighter of the Ninth. Thirty years, and one night she did not come down the hill.\n\nThere. On the post, with the others. The children will ask who she was, and somebody will have to tell them. That is how a name is kept.", "take": ["plate_ottilie", 1]},
+		], "reward": {"salt": 100, "items": [["steppe_horn", 3], ["coin", 3]], "rep": 2}},
+	"lay1": {"title": "The Lay of the Ninth", "giver": "brynja", "at": "hearthholm", "after_all": ["done_keeper_frost", "done_keeper_sun", "done_keeper_steppe"],
+		"pitch": "Three names on the post. Ebbe, Saltire, Ottilie: the keepers of the Ninth.\n\nI have made the lay. It is not long; it does not need to be. When you go up the hill to the last bowl, the Mouth will come up out of the dark to put it out, and it will be wearing what it swallowed. Let me stand on the lip and say their names to it. A thing that wears a name does not like to hear it said.",
+		"steps": [
+			{"t": "talk", "who": "brynja", "flag": WHeralds.LIP_FLAG, "text": "Tell Brynja at Hearthholm that she may stand on the lip of the Mouth.", "ask": "Come to the lip, then. Say their names.",
+				"say": "Sigrun will lend me her boat and two oars. I will be on the lip with Gallowmere before you are, and I will not step out of the light.\n\nGo and light it. When it breathes on the flame, I will answer it."},
+			{"t": "kindle", "beacon": 8, "text": "Kindle the Beacon of Stillness at the lip of the Mouth, with Brynja there to say the keepers' names, and keep it while the thing below comes up to put it out."},
+		], "reward": {"salt": 150, "items": [["fittings_storied", 1], ["coin", 8]], "rep": 4}},
 	# The shrine-bowl trials (WBowls): once eight fires burn, one of each Far Shore's people tells of its bowl,
 	# another keeps its oil, and the coal is had by keeping the bowl's flame ("trial": done by the bowl's vigil).
 	"bowl_frost": {"title": "The Frost Bowl", "giver": "halvard", "at": "hearthholm", "fires": 8,
@@ -667,6 +726,9 @@ func _ruin_pos(id: String):
 				return w.hall.mid
 			"tenth_page":
 				return w.hall.page_pos
+	if WHeralds.HERALDS.has(id) and w.get("heralds") != null:
+		var hs: Vector2 = w.heralds.spot(id)
+		return w.gpos(hs) if hs != Vector2.INF else null   # where it walks today (WHeralds)
 	for r in w.ruins:
 		if r.id == id:
 			return r.pos
@@ -1012,6 +1074,8 @@ func _offer_stories() -> bool:
 			continue
 		if st.has("after") and not w.flags.has(st.after):
 			continue
+		if st.has("after_all") and not (st.after_all as Array).all(func(f): return w.flags.has(str(f))):
+			continue
 		if st.has("fires") and (not w.has_method("most_lit") or w.most_lit() < int(st.fires)):
 			continue
 		if st.has("lane") and (w.get("lights") == null or not w.lights.lane_lit(str(st.lane))):
@@ -1325,6 +1389,8 @@ func _place_things(qid: String) -> void:
 		advance(qid, int(q.stage))   # (the host) its bowl was kept already, before the tale was taken up
 	if s.t == "kill" and s.has("beast") and w.flags.has("tale_felled_" + str(s.beast)):
 		advance(qid, int(q.stage))   # (the host) that one was beaten already
+	if s.t == "kindle" and not q.get("main", false) and int(s.beacon) in w.lit:
+		advance(qid, int(q.stage))   # (the host) a tale's fire lit already (the Lay of the Ninth)
 	if s.t != "nest" and nests.has(qid):
 		if is_instance_valid(nests[qid]):
 			nests[qid].queue_free()

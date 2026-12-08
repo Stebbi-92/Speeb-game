@@ -57,6 +57,8 @@ var quests: WQuests
 var hall: WHall   ## the Tenth Hall, under the ninth beacon
 var deep: WDeep   ## the Lamp-Eater and the Drowned Fleet, far out on the Grey Sea
 var isle_folk: WIsleFolk   ## the near isles' own few, the beasts their tales hunt, and the Lamp-Mother (0.36)
+var heralds: WHeralds     ## the ninth beacon's keepers, sent out over the Far Shores at the seventh fire (0.39)
+var still_star: WStillStar   ## the light Lens Camp raises on Quietglass at last (0.39)
 var wayfarer: WWayfarer   ## Hob the Round-Walker, who walks the home lands' rare places (0.37)
 var ruin_events: WRuinEvents   ## small happenings at the waste's old ruins: squatters, wired caches, nests
 var open_sea: WOpenSea   ## the open Grey Sea toward the Bell-Wound: sea events, sea rare places, the Grey Ferry (0.37)
@@ -354,6 +356,11 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	open_sea = WOpenSea.new(self)
 	open_sea.plan()
 	open_sea.build()
+	# The late road's own (0.39): the Mouth's heralds on the Far Shores, and the Still Star's spot by Lens Camp
+	# (no dice: an older world gets them as they are)
+	heralds = WHeralds.new(self)
+	still_star = WStillStar.new(self)
+	still_star.plan()
 	spawn_pos = gpos(WPlaces.start) + Vector3(0, 0.2, 0)
 	spawn_yaw = yaw_to(spawn_pos, gpos(WPlaces.spos("cinderwick")))
 	_progress(1.0)
@@ -595,6 +602,10 @@ func _process(delta: float) -> void:
 			wayfarer.local_tick(delta)
 		if open_sea and ready_world:
 			open_sea.local_tick(delta)
+		if heralds and ready_world:
+			heralds.local_tick(delta)
+		if still_star and ready_world:
+			still_star.local_tick(delta)
 		if dread and ready_world:
 			dread.local_tick(delta)
 		if kraken and ready_world:
@@ -8469,6 +8480,8 @@ func _sea_tick(delta: float) -> void:
 				deep.host_tick(1.0)
 			if isle_folk:
 				isle_folk.host_tick(1.0)
+			if heralds:
+				heralds.host_tick(1.0)
 			if open_sea:
 				open_sea.host_tick(1.0)
 			if kraken:
@@ -11033,13 +11046,17 @@ func _rq_qchoose(qid: String, stage: int, k: int) -> void:
 
 ## Everyone: a tale's beast (or the Lamp-Mother's captain) rises, or is beaten (WIsleFolk).
 func _w_tale_rise(b: String) -> void:
-	if isle_folk:
+	if heralds and WHeralds.HERALDS.has(b):
+		heralds.on_rise(b)
+	elif isle_folk:
 		isle_folk.on_rise(b)
 
 
 func _w_tale_felled(b: String) -> void:
 	if isle_folk:
 		isle_folk.on_felled(b)
+	if heralds and WHeralds.HERALDS.has(b):
+		heralds.on_felled(b)
 
 
 ## A letter come over the water (WQuests.letters): everyone reads it and is given what came with it.
@@ -25373,15 +25390,27 @@ func debug_worlddump() -> void:
 				d.isle_folk.places[id] = v2.call(WPlaces.ruin_at[id])
 		if isle_folk.flagship != Vector2.INF and crates.has("fleet_flagship_0"):
 			d.isle_folk.fleet_log = "captain"
-	for sid in ["croft1", "cove1", "cove2", "stilts1", "corra1", "skald1", "sabri1", "round1", "round2", "round3"]:
+	for sid in ["croft1", "cove1", "cove2", "stilts1", "corra1", "skald1", "sabri1", "round1", "round2", "round3",
+			"star1", "star2", "star3", "keeper_frost", "keeper_sun", "keeper_steppe", "lay1"]:
 		if not WQuests.STORIES.has(sid):
 			continue
 		var sto: Dictionary = WQuests.STORIES[sid]
 		d.isle_folk.tales[sid] = {"title": str(sto.title), "giver": str(sto.giver), "at": str(sto.get("at", "")), "after": str(sto.get("after", "")),
+			"after_all": sto.get("after_all", []),
 			"lane": str(sto.get("lane", "")), "fires": int(sto.get("fires", 0)), "ready": isle_folk != null and WIsleFolk.tale_ready(self, sid),
 			"pick": sto.get("pick", {}), "steps": (sto.steps as Array).map(func(s): return {"t": str(s.t), "who": str(s.get("who", "")),
 				"ruin": str(s.get("ruin", "")), "crate": str(s.get("crate", "")), "at": str(s.get("at", "")), "beast": str(s.get("beast", "")),
-				"n": int(s.get("n", 0)), "opts": (s.get("opts", []) as Array).map(func(o): return str(o.get("who", "")))})}
+				"n": int(s.get("n", 0)), "item": str(s.get("item", "")), "beacon": int(s.get("beacon", -1)), "opts": (s.get("opts", []) as Array).map(func(o): return str(o.get("who", "")))})}
+	# The late road's own (0.39): the Still Star's spot by Lens Camp (WStillStar), and the Mouth's heralds (WHeralds):
+	# the fires they walk from, how often they move on, how near they rise, and the places of each one's shore
+	if still_star and still_star.placed():
+		d.isle_folk.places[WStillStar.SITE] = v2.call(still_star.site)
+	d.heralds = {"fires": WHeralds.FIRES, "roam_days": WHeralds.ROAM_DAYS, "near": WHeralds.NEAR, "lip_smothers": WMouth.LAY_SMOTHERS, "walk": {}}
+	if heralds:
+		for hb in WHeralds.HERALDS:
+			if heralds.ready_for(hb):
+				d.heralds.walk[hb] = {"land": str(WHeralds.HERALDS[hb].land), "name": str(WHeralds.HERALDS[hb].name), "tale": str(WHeralds.HERALDS[hb].tale),
+					"places": heralds._places(str(WHeralds.HERALDS[hb].land)).map(func(q): return v2.call(q))}
 	# Hob the Round-Walker (WWayfarer): where he stands as 0 to 3 of his tales are told
 	d.wayfarer = {"who": WWayfarer.WHO, "stops": [], "tales": WWayfarer.TALES, "ahead": WWayfarer.AHEAD}
 	d.safety = {"decay": SAFETY_DECAY, "held_decay": SAFETY_HELD_DECAY, "hold": BEACON_HOLD, "plea": SAFETY_PLEA, "held_floor": true, "plea_week": PLEA_WEEK, "plea_gap": PLEA_GAP, "plea_out": PLEA_OUT}
@@ -27142,4 +27171,183 @@ func debug_pace6() -> void:
 		print("PACE6 " + b)
 	print("PACE6 hob=%s floor=%s pleas=%s" % [hob_ok, floor_ok, pleas_ok])
 	print("PACE6 all=%s" % all_ok)
+	get_tree().quit()
+
+
+## The late road's own (0.39): the Still Star raised by Lens Camp in three tales, the Mouth's three heralds on the
+## Far Shores and Brynja's tales of their names, and the Lay of the Ninth at the lip.
+func debug_late7() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var bits: Array = []
+	var ml0 = flags.get("most_lit", null)
+	var lit0: Array = lit.duplicate()
+	var night0: bool = night
+	# 1. The Still Star: its spot, its tales and how it rises
+	var star_ok := false
+	if still_star and still_star.placed():
+		var c := WPlaces.spos("lenscamp")
+		var d := still_star.site.distance_to(c)
+		var spot_ok: bool = d >= WStillStar.FROM - 0.1 and d <= WStillStar.TO + 0.1 and not terrain.is_water(still_star.site.x, still_star.site.y, 0.0)
+		var p0 := Vector2(still_star.site)
+		still_star.plan()
+		var same: bool = still_star.site == p0
+		quests.offers.erase("lenscamp")
+		flags["most_lit"] = 5
+		quests.offer_stories()
+		var waits: bool = not quests.offers_from("corra").any(func(o): return o.get("story", "") == "star1")
+		flags["done_corra1"] = true
+		flags["most_lit"] = 6
+		quests.offer_stories()
+		var s1: Array = quests.offers_from("corra").filter(func(o): return o.get("story", "") == "star1")
+		var opens: bool = s1.size() == 1 and not "{A" in str(s1[0].pitch) and not "{A" in str(s1[0].steps)
+		var gated: bool = not quests.offers_from("teodor").any(func(o): return o.get("story", "") == "star2")
+		# It rises with the tales
+		var built := []
+		for n in 4:
+			for k in WStillStar.TALES.size():
+				if k < n:
+					flags["done_" + WStillStar.TALES[k]] = true
+				else:
+					flags.erase("done_" + WStillStar.TALES[k])
+			still_star._t = 0.0
+			still_star.local_tick(0.1)
+			built.append(0 if not is_instance_valid(still_star._node) else still_star._node.get_child_count())
+		var rises: bool = built[0] == 0 and built[1] > 0 and built[2] > built[1] - 6 and built[3] > built[2]
+		# Its first night: the drowned come up for it, and ten held till dawn finish the watch
+		flags["done_star2"] = true
+		flags["most_lit"] = 8
+		quests.quests["story_star3"] = quests._story_offer("star3")
+		quests.quests.story_star3.state = "active"
+		var tq: Dictionary = quests.quests.story_star3
+		var tgt = quests.target_of(tq)
+		var aims: bool = tgt is Vector3 and Vector2(tgt.x, tgt.z).distance_to(still_star.site) < 1.0
+		var pp := player.global_position
+		player.place(gpos(still_star.site) + Vector3(6, 2, 0), 0.0)
+		night = true
+		isle_folk._wave_t = 0.0
+		isle_folk.host_tick(1.0)
+		var waves: bool = enemies.any(func(e): return is_instance_valid(e) and e.has_meta("hold") and e.global_position.distance_to(gpos(still_star.site)) < 30.0)
+		for k in 10:
+			quests.on_event("kill", {"pos": gpos(still_star.site) + Vector3(5, 0, 0)})
+		quests.on_event("dawn", {})
+		var held: bool = int(tq.stage) == 1
+		night = night0
+		player.place(pp, 0.0)
+		for e in enemies:
+			if is_instance_valid(e) and e.has_meta("hold"):
+				e.die(false)
+		quests.quests.erase("story_star3")
+		for sid in WStillStar.TALES:
+			flags.erase("done_" + sid)
+		flags.erase("done_corra1")
+		quests.offers.erase("lenscamp")
+		star_ok = spot_ok and same and waits and opens and gated and rises and aims and waves and held
+		bits.append("star spot=%s (%.0f m) same=%s waits=%s opens=%s gated=%s built=%s aims=%s waves=%s held=%s" % [spot_ok, d, same, waits, opens, gated, built, aims, waves, held])
+	else:
+		bits.append("star none")
+		star_ok = not WPlaces.SETTLEMENTS.has("lenscamp") or not people.has("corra")
+	# 2. The heralds: they walk from the seventh fire, move on, rise, fall, and leave their plates
+	var her_ok := false
+	if heralds and WHeralds.HERALDS.keys().all(func(b): return heralds.ready_for(b)):
+		flags["most_lit"] = 6
+		var not_yet: bool = not heralds.out()
+		flags["most_lit"] = WHeralds.FIRES
+		var walks: bool = heralds.out()
+		var day0 := day
+		var moves := false
+		var on_shore := true
+		for b in WHeralds.HERALDS:
+			var s0: Vector2 = heralds.spot(b)
+			on_shore = on_shore and str(terrain.isle_at(s0.x, s0.y, 1.0).get("key", "")) == str(WHeralds.HERALDS[b].land) and s0 == heralds.spot(b)
+			for k in 12:
+				day = day0 + k * WHeralds.ROAM_DAYS
+				if heralds.spot(b) != s0:
+					moves = true
+			day = day0
+		heralds._t = 0.0
+		heralds.local_tick(0.1)
+		var marked: bool = heralds._marks.size() == WHeralds.HERALDS.size()
+		# Keeper tales: offered at the seventh fire, the lay only when all three plates hang
+		quests.offers.erase("hearthholm")
+		quests.offer_stories()
+		var told: bool = ["keeper_frost", "keeper_sun", "keeper_steppe"].all(func(sid): return quests.offers_from("brynja").any(func(o): return o.get("story", "") == sid))
+		var no_lay: bool = not quests.offers_from("brynja").any(func(o): return o.get("story", "") == "lay1")
+		# The bell-keeper rises as one comes near, and falls
+		var b := "herald_frost"
+		quests.quests["story_keeper_frost"] = quests._story_offer("keeper_frost")
+		quests.quests.story_keeper_frost.state = "active"
+		var kq: Dictionary = quests.quests.story_keeper_frost
+		var kt = quests.target_of(kq)
+		var aims: bool = kt is Vector3 and Vector2(kt.x, kt.z).distance_to(heralds.spot(b)) < 1.0
+		var pp := player.global_position
+		player.place(gpos(heralds.spot(b)) + Vector3(20, 2, 0), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		heralds.host_tick(1.0)
+		var e = heralds.beasts.get(b)
+		var rose: bool = e != null and is_instance_valid(e) and e.variant == b and str(e.get_meta("tale", "")) == b
+		var sn0 := satchel_next
+		var plate0 := inv.count("plate_ebbe")
+		if rose:
+			e.hurt(999999.0, Vector3.FORWARD)
+			await get_tree().create_timer(0.6).timeout
+			heralds.host_tick(1.0)
+			await get_tree().create_timer(0.3).timeout
+		var fell: bool = flags.has("tale_felled_" + b) and satchel_next > sn0 and int(kq.stage) == 1
+		heralds.host_tick(1.0)
+		var stays: bool = not heralds.beasts.has(b)
+		heralds.local_tick(0.0)
+		heralds._t = 0.0
+		heralds.local_tick(0.1)
+		var unmarked: bool = not heralds._marks.has(b) and heralds._marks.size() == WHeralds.HERALDS.size() - 1
+		inv.add("plate_ebbe", 1)
+		var asks: bool = quests.talk_options("brynja").any(func(o): return "Ebbe" in str(o[0]))
+		player.place(pp, 0.0)
+		quests.quests.erase("story_keeper_frost")
+		inv.take("plate_ebbe", inv.count("plate_ebbe") - plate0)
+		# The lay, once all three hang; the flame bears a smother more with Brynja on the lip
+		flags["done_keeper_frost"] = true
+		flags["done_keeper_sun"] = true
+		quests.offer_stories()
+		var lay_waits: bool = not quests.offers_from("brynja").any(func(o): return o.get("story", "") == "lay1")
+		flags["done_keeper_steppe"] = true
+		quests.offer_stories()
+		var lay_opens: bool = quests.offers_from("brynja").any(func(o): return o.get("story", "") == "lay1")
+		heralds._t = 0.0
+		heralds.local_tick(0.1)
+		var post: bool = is_instance_valid(heralds._post)
+		var three: int = finale.most_smothers() if finale else -1
+		flags[WHeralds.LIP_FLAG] = true
+		var four: int = finale.most_smothers() if finale else -1
+		# A tale's fire lit already: the lay's last step passes by itself
+		quests.quests["story_lay1"] = quests._story_offer("lay1")
+		quests.quests.story_lay1.state = "active"
+		quests.quests.story_lay1.stage = 1
+		if not 8 in lit:
+			lit.append(8)
+		quests._place_things("story_lay1")
+		var lay_done: bool = str(quests.quests.story_lay1.state) == "done"
+		quests.quests.erase("story_lay1")
+		for f in ["done_keeper_frost", "done_keeper_sun", "done_keeper_steppe", "tale_felled_" + b, WHeralds.LIP_FLAG]:
+			flags.erase(f)
+		quests.offers.erase("hearthholm")
+		her_ok = not_yet and walks and moves and on_shore and marked and told and no_lay and aims and rose and fell and stays and unmarked and asks \
+			and lay_waits and lay_opens and post and three == WMouth.SMOTHERS and four == WMouth.SMOTHERS + WMouth.LAY_SMOTHERS and lay_done
+		bits.append("heralds not_yet=%s walks=%s moves=%s on_shore=%s marked=%s told=%s no_lay=%s aims=%s rose=%s fell=%s stays=%s unmarked=%s asks=%s" % [
+			not_yet, walks, moves, on_shore, marked, told, no_lay, aims, rose, fell, stays, unmarked, asks])
+		bits.append("lay waits=%s opens=%s post=%s smothers=%d->%d done=%s" % [lay_waits, lay_opens, post, three, four, lay_done])
+	else:
+		bits.append("heralds none")
+	lit = lit0
+	if ml0 == null:
+		flags.erase("most_lit")
+	else:
+		flags["most_lit"] = ml0
+	# 3. The world dump carries them (the road bot reads it)
+	var dump_ok: bool = WIsleFolk.tale_ready(self, "keeper_frost") == (heralds != null and heralds.ready_for("herald_frost"))
+	var all_ok: bool = star_ok and her_ok and dump_ok
+	for bt in bits:
+		print("LATE7 " + bt)
+	print("LATE7 star=%s heralds=%s ready=%s" % [star_ok, her_ok, dump_ok])
+	print("LATE7 all=%s" % all_ok)
 	get_tree().quit()
