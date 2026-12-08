@@ -27217,7 +27217,7 @@ func debug_late7() -> void:
 		var rises: bool = built[0] == 0 and built[1] > 0 and built[2] > built[1] - 6 and built[3] > built[2]
 		# Its first night: the drowned come up for it, and ten held till dawn finish the watch
 		flags["done_star2"] = true
-		flags["most_lit"] = 7
+		flags["most_lit"] = 8
 		quests.quests["story_star3"] = quests._story_offer("star3")
 		quests.quests.story_star3.state = "active"
 		quests.quests.story_star3.stage = 1   # (the lamp's iron brought)

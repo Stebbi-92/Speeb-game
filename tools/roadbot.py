@@ -34,6 +34,13 @@ ship's book given to Nell at the cove (the choice is played as the dump gives it
 The open sea toward the Bell-Wound (0.37, d["open_sea"]): sea events to a crewed boat out on that water (by its danger),
 the sea's three rare places, and the Grey Ferry with Ronja Greywake's tale, taken on the way to the Bell-Wound.
 
+The late road (0.39, d["heralds"], the tales star1-3, keeper_<land> and lay1): after Corra's tale Lens Camp raises the
+Still Star (the lens blank won from a lens works and lens-glass panes, then from the eighth fire ice iron for the lamp's
+cage once the Frostmark is known, and its first night held), from the seventh fire the Mouth's three heralds walk the Far
+Shores round their bowls and are put down when the road brings the fellowship to their shore, Brynja asks for their
+name-plates at Hearthholm and goes south to Gallowmere to hang them, and with all three she stands on the lip at the ninth
+(the Lay of the Ninth).
+
 Usage: python3 tools/roadbot.py world.json [--pace normal] [--json out.json] [--log out.log] [--fake-keeps]
 """
 import argparse
@@ -147,6 +154,19 @@ SEA4_TIDE_WAIT = 6.0  # the Ebb Chapel is up 3.5 h of each 12 (about 6 min of ev
 SEA4_FERRY = 6.0      # come alongside the Grey Ferry: talk, trade, a tale offered
 SEA4_CHAPEL = 8.0     # Ansel's drowned crew at the benches (three at a time, every 45 s while there), the chest
 SEA4_TALE_TAKEN = 0.85
+# The late road (0.39, world/still_star.gd, world/heralds.gd). The Still Star: three tales at Lens Camp (from the sixth
+# fire the lens blank from a lens works and lens-glass panes; from the eighth ice iron for the lamp's cage and its first
+# night held against the drowned). The far stuff they want is had where its land's goods are (far errands, chests,
+# smiths) once one has set foot in that land: STAR_GOODS for each. The heralds: one on each Far Shore from the seventh
+# fire, at one of the shore's places round its shrine-bowl under a white light (moving on every second dawn); a named
+# elite and two of the shore's forms.
+STAR_GOODS = 10.0
+STAR_LANDS = {"ice_iron": "frost", "dome_steel": "domes", "lens_glass": "quiet", "sunglass": "sun", "steppe_horn": "steppe"}
+HERALD_FIGHT = 12.0
+HERALD_TAKEN = 0.85   # of heralds whose light is seen while on its shore, the share hunted then (all, once Brynja asks)
+KEEPER_TAKEN = 0.85   # Brynja's three tales of the keepers' names, taken up at Hearthholm from the seventh fire
+KEEPER_TALES = ("keeper_frost", "keeper_sun", "keeper_steppe")
+LATE7_OWN = KEEPER_TALES + ("lay1",)   # played by their own code, not by tale()
 # The far lands' rare places (world/rares.gd): one of a kind, a scene and a named find; a guard that rises (three of the
 # land's forms) with the find in the chest, or a rite (lay an arm-ring or a rag, light a lamp, turn the mirror by day).
 RARE_GUARD = 7.0
@@ -478,6 +498,10 @@ class Bot:
         self.sea4_rares = set()    # sea rare places done
         self.sea4_ferry = False
         self.sea4_vane = False
+        self.heralds_down = []     # heralds put down (ids), in order
+        self.plates = set()        # their name-plates still in the pack
+        self.keepers_taken = None  # Brynja's tales of the keepers' names: None not yet asked, else taken or not
+        self.lay = False           # the Lay of the Ninth told: Brynja on the lip
 
     # -------------------------------------------------------------- the record
     def note(self, kind, text, milestone=False, goal=True):
@@ -1019,6 +1043,13 @@ class Bot:
                 return None
         if tl.get("fires", 0) > len(self.lit):
             return None
+        for a in tl.get("after_all") or []:
+            prev = self.folk()["tales"].get(a[5:], {}).get("title") if a.startswith("done_") else None
+            if prev and prev not in self.tales_done:
+                return None
+        for st in tl.get("steps", []):
+            if st.get("t") == "gather" and STAR_LANDS.get(st.get("item")) and STAR_LANDS[st["item"]] not in self.lands:
+                return None   # its far goods: not until that land is known
         return tl
 
     def tale(self, sid, must=False):
@@ -1089,6 +1120,12 @@ class Bot:
             elif t == "talk":
                 self.go(self.person(st["who"]), st["who"])
                 self.spend(TALK)
+            elif t == "gather":
+                self.spend(STAR_GOODS, side=True)   # gathered over the evenings since (errands, chests), carried here
+                self.go(self.person(st["who"]), st["who"])
+                self.spend(TALK)
+            elif t == "kindle":
+                continue   # (the Lay of the Ninth: done with the ninth fire, see brynja)
             elif t == "choose":
                 opts = [o for o in st.get("opts", []) if o] or [giver]
                 far_off = [o for o in opts if dist(self.person(o), self.pos) > 2000]
@@ -1151,6 +1188,7 @@ class Bot:
             self.rare("rare_command", (r or {}).get("name", "The Command Dome"))
         self.note("key", "Dren's last order, from the Command Dome's order-safe", milestone=True)
         self.far_land("domes")
+        self.still_star()   # (0.39) Quietglass is the Domes' near neighbour: the Star's first night, on the way back
 
     def wait_dark(self):
         r = self.t % DAY
@@ -1486,6 +1524,7 @@ class Bot:
                     self.go(ship, "the Lamp-Mother")
                     self.spend(CAPTAIN_FIGHT)
                     self.note("great", "Beat the Lamp-Mother's drowned captain", milestone=True)
+                self.still_star()
                 self.note("key", "Found the Fleet Log, in the captain's chest", milestone=True)
                 self.far_land("quiet")
                 return
@@ -1503,6 +1542,7 @@ class Bot:
             self.fight_great(l["id"], l["name"], must=True)
             self.note("key", "Took a far great one's heart", milestone=True)
             self.far_land(l["land"])
+            self.herald(l["land"])
         elif key == "coals":
             left = [x for x in d["shrines"] if x["land"] not in [t[0] for t in self.trials]]
             while left:
@@ -1531,10 +1571,12 @@ class Bot:
         self.trials.append([s["land"], round(self.t / 60, 1)])
         self.note("trial", "%s burns: %s down, its coal taken" % (bowl, s.get("warden") or "its keeper"), milestone=True)
         self.far_land(s["land"])
+        self.herald(s["land"], must=bool(self.keepers_taken))
         if teller and self.pace != "rush":
             self.go(teller, s.get("teller", "the teller"))
             self.spend(TALK)
             self.note("tale", "Saw a tale through: %s" % bowl, milestone=True)
+            self.brynja()
         if self.t % DAY >= DAY - NIGHT:
             self.spend(COAL_PURSUIT)   # off the shore after dark: its forms after the coal
 
@@ -1594,12 +1636,18 @@ class Bot:
         key = self.key_for(nth)
         if key:
             self.fetch_key(key)
+        if i == 8:
+            self.still_star()      # the Star's first night, if it waits yet
+            self.brynja(trip=True)  # the keepers' names, and the lay, before the lip
         self.oil()
         self.ready_for(b["pos"], b["name"])
         self.go(b["pos"], b["name"])
         self.spend(LIP_VIGIL if i == 8 else (VIGIL_FRONT if nth >= 5 else VIGIL) + (FOULED_EXTRA if nth >= 6 else 0.0))
         if i == 8:
             self.note("great", "The Voice Below came up out of the Mouth, and fell", milestone=True)
+            if self.lay:
+                self.tales_done.add(self.folk()["tales"]["lay1"]["title"])
+                self.note("tale", "Saw a tale through: The Lay of the Ninth (Brynja said the keepers' names on the lip)", milestone=True)
         self.items["beacon_oil"] = 0
         self.lit.append(i)
         self.place_stone(b["pos"], b["name"])
@@ -1833,8 +1881,84 @@ class Bot:
         self.far_tales(key)
         for sid, tl in self.folk().get("tales", {}).items():
             town = [x for x in self.d["settlements"] if x["k"] == tl.get("at")]
-            if town and self.w.isle_at(town[0]["pos"]) == key and sid != "corra1":
+            if town and self.w.isle_at(town[0]["pos"]) == key and sid != "corra1" and sid not in LATE7_OWN:
                 self.tale(sid)
+        self.herald(key)
+
+    # -------------------------------------------------------------- the late road (0.39)
+    def herald(self, land, must=False):
+        """The Mouth's herald on this Far Shore (world/heralds.gd), from the seventh fire: its white light seen, to the
+        place it stands at today, its fight; its name-plate kept for Brynja."""
+        hd = self.d.get("heralds") or {}
+        if self.pace == "rush" or len(self.lit) < int(hd.get("fires", 7)):
+            return
+        for hb, h in (hd.get("walk") or {}).items():
+            if h["land"] != land or hb in self.heralds_down or not h.get("places"):
+                continue
+            if not must and not self.keepers_taken and self.rng.random() > HERALD_TAKEN:
+                continue
+            spot = min((self.rng.choice(h["places"]) for _ in range(2)), key=lambda q: dist(self.pos, q))   # the light seen from the way
+            self.note("sight", "A white light walks %s: %s" % (land, h["name"]), goal=True)
+            self.ready_for(spot, h["name"])
+            self.go(spot, h["name"])
+            self.spend(HERALD_FIGHT, side=True)
+            self.heralds_down.append(hb)
+            self.plates.add(hb)
+            self.note("great", "Put down %s, a keeper of the Ninth; took the name-plate" % h["name"], milestone=True)
+
+    def brynja(self, trip=False):
+        """Brynja the skald (world/quests.gd keeper_<land>, lay1): from the seventh fire she asks at Hearthholm for the
+        keepers' names and goes south to Gallowmere (world/heralds.gd); each plate is hung on her post there; with all
+        three she tells the Lay of the Ninth. trip: go to her for it (before the ninth), hunting what heralds are left."""
+        tales = self.folk().get("tales", {})
+        walk = (self.d.get("heralds") or {}).get("walk") or {}
+        if self.pace == "rush" or not walk or not all(tales.get(k, {}).get("ready") for k in KEEPER_TALES):
+            return
+        if len(self.lit) < int(tales[KEEPER_TALES[0]].get("fires", 7)):
+            return
+        here = dist(self.pos, self.person("brynja")) < 400
+        if not here and not trip:
+            return
+        if self.keepers_taken is None:
+            if not here:
+                return
+            self.keepers_taken = self.rng.random() < KEEPER_TAKEN
+            if self.keepers_taken:
+                self.go(self.person("brynja"), "brynja")
+                self.spend(TALK)
+                self.note("talk", "Brynja the skald asked for the names of the ninth's three keepers", goal=True)
+        if not self.keepers_taken:
+            return
+        if trip:
+            for hb, h in walk.items():
+                if hb not in self.heralds_down:
+                    self.herald(h["land"], must=True)
+        if self.plates or (len(self.heralds_down) == len(walk) and not self.lay):
+            self.go(self.person("brynja"), "brynja")
+        for hb in list(self.plates):
+            self.plates.discard(hb)
+            self.spend(TALK)
+            title = tales[walk[hb]["tale"]]["title"]
+            self.tales_done.add(title)
+            self.note("tale", "Saw a tale through: %s (the name-plate hung on Brynja's post)" % title, milestone=True)
+        if len(self.heralds_down) == len(walk) and not self.lay and tales.get("lay1", {}).get("ready"):
+            self.spend(TALK)
+            self.lay = True
+            self.note("talk", "Brynja made the Lay of the Ninth, and will stand on the lip", milestone=True)
+
+    def still_star(self):
+        """The Still Star at Lens Camp (world/still_star.gd): its next tale, if it is ready (fires, and the far goods'
+        lands known); the first follows Corra's own."""
+        if self.pace == "rush":
+            return
+        for sid in ("star1", "star2", "star3"):
+            tl = self.folk().get("tales", {}).get(sid)
+            if not tl or tl["title"] in self.tales_done:
+                continue
+            if sid == "star1" and "The Lamp-Mother's Captain" not in self.tales_done:
+                return
+            if not self.tale_ok(sid) or not self.tale(sid, must=sid != "star1"):
+                return
 
     def far_tales(self, key):
         """A far land's two tales: its teller, the place (the nearest of its kind to them), back to whom it is for."""
@@ -1861,6 +1985,8 @@ class Bot:
             self.note("tale", "Saw a tale through: %s" % title, milestone=True)
 
     def person(self, who):
+        if who == "brynja" and self.keepers_taken and (self.d.get("heralds") or {}).get("south") and 8 not in self.lit:
+            return self.d["heralds"]["south"]   # (0.39) gone south to Gallowmere with the keepers' names
         wf = self.d.get("wayfarer") or {}
         if who == wf.get("who") and wf.get("stops"):
             return wf["stops"][min(self.hob_stop, len(wf["stops"]) - 1)]
@@ -1958,6 +2084,9 @@ class Bot:
                     self.items[g[0]] = self.items.get(g[0], 0) + int(g[1])
                 self.note("talk", "Spoke with %s" % st["who"], goal=True)
                 self.last_who = st["who"]
+                if len(self.lit) >= 7 and self.pace != "rush":
+                    self.brynja()       # at Hearthholm: the keepers' names
+                    self.still_star()   # the far iron known: back to Lens Camp for the Star
                 if len(self.lit) >= 8 and self.pace != "rush":
                     # Eight fires: a shore's teller in the town the road brings it to (Halvard, at Sigrun's hall) tells
                     # of its bowl, and a fellowship there keeps that trial now rather than sail back for it
