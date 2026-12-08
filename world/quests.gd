@@ -42,9 +42,9 @@ const MAIN := [
 	{"t": "count", "n": 4, "text": "Kindle more of the dead beacons. Render beacon oil at a workbench from lamp oil, salt and ash-bloom."},
 	{"t": "talk", "who": "ione", "text": "Something about the beacons is wrong. The gravekeeper of Mourner's Rest listens to the dead. Ask her.",
 		"ask": "The beacons were made to burn forever. Why did they go out?",
-		"say": "I asked the dead the same thing, the night your third fire was lit. They were very quiet for a long time.\n\nThey will not say it plainly. But they remember the Order's three keeps, on the edges of the hard lands: one on the Salt Flats, one on the Tar Marsh, one on the Basalt Heights. Every night the keepers wrote in a day-book. The night a fire was put out, they wrote that too, and who carried the sand.\n\nBring me the three day-books. I have marked the keeps on your map. The dead will not lie to their own hand.",
+		"say": "I asked the dead the same thing, the night your third fire was lit. They were very quiet for a long time.\n\nThey will not say it plainly. But they remember the Order's three keeps, on the edges of the hard lands: one on the Salt Flats, one on the Tar Marsh, one on the Basalt Heights. Every night the keepers wrote in a day-book. The night a fire was put out, they wrote that too, and who carried the sand.\n\nBring me the three day-books. I have marked the keeps on your map. The dead will not lie to their own hand.\n\nBut the dead say none of the three lies waiting on a shelf. The Salt Keep's last keeper never left his cellar. The Marsh Keep's keeper hid hers from the tar, and told only the dead where: ask me, and I will ask them. And the Basalt keepers wrote only by their own night fire.",
 		"reveal": "keeps"},
-	{"t": "books", "who": "ione", "text": "Bring Ione the day-books of the Order's three keeps, on the Salt Flats, the Tar Marsh and the Basalt Heights.",
+	{"t": "books", "who": "ione", "text": "Bring Ione the day-books of the Order's three keeps: put down the Salt Keep's keeper, answer the Marsh Keep's riddle, keep the Basalt Keep's fire one night.",
 		"ask": "The day-book of %s.",
 		"say": "Leave it with me. I will read it tonight, with the others listening.",
 		"last": "That is the last of them. Sit with me a while. I have read them already, in the dark, with the dead reading over my shoulder."},
@@ -124,6 +124,39 @@ const STORIES := {
 			{"t": "talk", "who": "wren", "text": "Tell Wren it is done.", "ask": "The caravans are clear.",
 				"say": "Good. I will not thank you; we are past that. Take these. You will need them more than I will, tonight."},
 		], "reward": {"salt": 30, "items": [["shells", 40], ["bandage", 2]], "rep": 2}},
+	# The first hours' own (fix 3): Old Hal measures the pilgrim for iron, a piece at a time ("shows": a talk step
+	# offered only to one who carries or wears one of those), and a camp on the way to a second fire in hard ground.
+	"smith1": {"title": "The Smith's Measure", "giver": "hal", "at": "kiln", "fires": 1,
+		"pitch": "You lit the ridge fire in a coat. I saw you go past. The next fires stand further out, and further out the waste has teeth.\n\nI will not make your iron for you. I will teach you to make it, a piece at a time, and you will show me each piece. That is how my master did it with me.",
+		"steps": [
+			{"t": "talk", "who": "hal", "shows": ["scrap_plate", "salt_plate", "obsidian_plate", "far_plate"],
+				"text": "Make Scrap Plate at a workbench (18 scrap, 4 cloth, 3 red iron from the Rust Dunes) and show it to Old Hal at the Quiet Kiln.",
+				"ask": "Scrap Plate. I made it myself.",
+				"say": "Turn round. Lift your arms. Hm. The straps are wrong, but the iron is good.\n\nIt will turn a claw. It will not turn the glare on the salt, or the heat of the black stone, or the tar. For that you want a ward. Every hard land has one."},
+			{"t": "talk", "who": "hal", "shows": ["veil", "spore_mask", "gas_mask", "goggles", "tar_boots", "ember_cloak"],
+				"text": "Make a ward for a hard land (a Dust Veil, Spore Mask, Salt Goggles, Tar Boots or an Ember Cloak) and show it to Old Hal.",
+				"ask": "A ward, for the land I go to next.",
+				"say": "Good. Wear it before you cross into that land, not after. The land does not wait for you to dress.\n\nThat is the first measure. Here: a smith's fittings, and something for the next piece. Come back when you have salt in your iron."},
+		], "reward": {"salt": 40, "items": [["fittings_fine", 1], ["red_iron", 3]], "rep": 2}},
+	"smith2": {"title": "Salt in the Iron", "giver": "hal", "at": "kiln", "after": "done_smith1", "fires": 2,
+		"pitch": "Scrap plate is for the near waste. Past the second ring the forms are older and harder, and they will open scrap like a tin.\n\nOut on the Salt Flats the crystal grows in the pans. Cure iron in it and it turns a blade. Make me a Salt-crust Plate and show me.",
+		"steps": [
+			{"t": "talk", "who": "hal", "shows": ["salt_plate", "obsidian_plate", "far_plate"],
+				"text": "Make Salt-crust Plate at a workbench (24 scrap, 8 stone, 4 hide, 6 salt crystal from the Salt Flats) and show it to Old Hal.",
+				"ask": "Salt-crust Plate. The crystal came out of the pans.",
+				"say": "Now that is iron. You could walk into the Heights in that, and walk out again.\n\nThe last measure is black glass, from the Heights themselves, and I cannot teach it. Nobody here has ever come back with enough. Take this. You have earned the Kiln's good fittings."},
+		], "reward": {"salt": 60, "items": [["fittings_storied", 1], ["tempered", 2]], "rep": 3}},
+	# A second fire in hard ground ("way": the next dark beacon from Cinderwick after the first, at danger 3 or more):
+	# forms have camped on the way to it, at {A} (a ruin of the near waste by the way there); {B.n} is that fire,
+	# {T} its danger, {A.dir} where the camp lies from Cinderwick.
+	"way2": {"title": "The Camp on the Way", "giver": "wren", "at": "cinderwick", "way": true,
+		"pitch": "Your next fire will be {B.n}. I can see it in how you look at the map. It stands in hard country: danger {T} out there, and nothing on the way to rest at.\n\nAnd forms have camped at {A.n}, {A.dir} of here, right on the road to it. They will be at your back the whole way. Break the camp first.\n\nThen go and see Old Hal at the Kiln. Nobody walks into danger {T} in a coat.",
+		"steps": [
+			{"t": "reach", "ruin": "{A}", "text": "Find the forms' camp at {A.n}, {A.dir} of Cinderwick, on the way to {B.n}."},
+			{"t": "kill", "ruin": "{A}", "n": 8, "text": "Break the camp at {A.n}: put down the forms that keep it."},
+			{"t": "talk", "who": "wren", "text": "Tell Wren at Cinderwick the way is open.", "ask": "The camp at {A.n} is broken.",
+				"say": "Then the road to {B.n} is yours as far as {A.n}. Past it, you are on your own.\n\nTake these. Red iron, from the last wagon that came through. Hal will know what to do with it."},
+		], "reward": {"salt": 40, "items": [["red_iron", 4], ["bandage", 2]], "rep": 2}},
 	"well": {"title": "What Turns at the Bottom", "giver": "benedek", "at": "lanternwell", "after": "oilcraft",
 		"pitch": "The well is low. If I am to keep making oil for your fires, I need ash-bloom, and a great deal of it.",
 		"steps": [
@@ -581,7 +614,7 @@ func keeps() -> Array:
 		var kd: Dictionary = WPlaces.KEEPS[land]
 		for r in w.ruins:
 			if r.id == kd.id:
-				out.append({"land": land, "id": kd.id, "name": r.name, "book": kd.book, "pos": r.pos})
+				out.append({"land": land, "id": kd.id, "name": r.name, "book": kd.book, "pos": r.pos, "way": str(kd.get("way", ""))})
 				break
 	return out
 
@@ -624,6 +657,239 @@ func rq_book(qid: String, stage: int, item: String) -> void:
 		w.shared("_w_quest", [qid, q])
 
 
+# ------------------------------------------------------------------ each keep its own way (WPlaces.KEEPS "way")
+# The book is in each keep's chest only once its way is done ("open_<land>" on the main quest, kept by the host):
+# the Salt Keep's keeper put down, the Marsh Keep's riddle answered at Ione's, the Basalt Keep's fire kept by night.
+# A book already taken from its chest ("cached_<book>", an older save) is never asked again.
+
+const KEEPER_NEAR := 40.0    ## how near the Salt Keep a pilgrim comes before its keeper rises
+const KEEPER_HP := 1.6       ## the keeper's health, on top of a champion's own
+const KEEPER_ESCORT := 3     ## the dead of the cellar that rise with him
+const HOLD_N := 8            ## forms put down by night about the Basalt Keep before its fire holds
+const HOLD_R := 45.0         ## how near the keep a pilgrim stands to keep the fire, and the forms count
+const HOLD_AT_ONCE := 4      ## the most that come up the hill at once
+const RIDDLE_ASK := "Where did the Marsh Keep's keeper hide her day-book?"
+const RIDDLE := "Ione shuts her eyes. When she speaks, it is not quite her voice.\n\n\"I kept it where the tar could not climb and the damp could not reach. Not high, for the roof let the rain in. Not low, for the tar came up the stair. I kept it where the fire kept it dry, under the stone that stayed warm all night.\"\n\nShe opens her eyes. \"Well? Where?\""
+const RIDDLE_ANSWERS := [["In the bell-loft, above the tar.", false], ["Under the hearthstone, below the chest.", true], ["In the cellar, at the foot of the stair.", false]]
+const RIDDLE_WRONG := "Ione listens, and shakes her head. \"No. She laughs at that. Think where it stayed warm.\""
+const RIDDLE_RIGHT := "\"Yes. Under the hearthstone. She says it is still dry.\"\n\nYou will have to move her chest to come at it. She asks you to put it back after."
+
+var _keeper := {}          ## (host) land -> the keeper risen there
+var _keep_t := {}          ## (host) land -> seconds until the next may rise or come
+var _keep_told := {}       ## (host) land -> the day its rising was last told
+var _riddle_heard := false ## this pilgrim has heard Ione's riddle: the answers are offered
+
+
+## Whether a keep's way is done, so its chest keeps its book.
+func keep_open(q: Dictionary, k: Dictionary) -> bool:
+	if str(k.get("way", "")) in ["delve", "riddle", "hold"]:
+		return bool(q.get("open_" + str(k.land), false))
+	return true
+
+
+## (Host) what is told to whoever opens a keep's chest before its way is done (else "").
+func keep_why(crate_id: String) -> String:
+	if not quests.has("main"):
+		return ""
+	var q: Dictionary = quests.main
+	if q.state != "active" or step_of(q).get("t", "") != "books":
+		return ""
+	for k in books_left(q):
+		if crate_id == str(k.id) + "_0" and not q.get("cached_" + str(k.book), false) and not keep_open(q, k):
+			return WPlaces.words(str(WPlaces.KEEPS[k.land].get("shut", "")))
+	return ""
+
+
+## (Host, each second) the Salt Keep's keeper rises when someone comes near; the Basalt Keep's fire draws the
+## dark up the hill by night while someone keeps it.
+func keep_tick() -> void:
+	if not Net.authority() or w == null or not w.ready_world or not quests.has("main"):
+		return
+	var q: Dictionary = quests.main
+	if q.state != "active" or step_of(q).get("t", "") != "books":
+		return
+	for k in books_left(q):
+		if q.get("cached_" + str(k.book), false) or keep_open(q, k):
+			continue
+		var land := str(k.land)
+		_keep_t[land] = float(_keep_t.get(land, 0.0)) - 1.0
+		if float(_keep_t[land]) > 0.0:
+			continue
+		match str(k.way):
+			"delve":
+				var e = _keeper.get(land)
+				if e != null and is_instance_valid(e) and e.is_alive():
+					continue
+				if _pilgrim_near(k.pos, KEEPER_NEAR):
+					_keep_t[land] = 20.0
+					_rise_keeper(k)
+			"hold":
+				if w.night and _pilgrim_near(k.pos, HOLD_R):
+					_keep_t[land] = 4.0
+					_hold_wave(k)
+
+
+func _pilgrim_near(at: Vector3, r: float) -> bool:
+	return w.targets().any(func(t): return Vector2(t.global_position.x, t.global_position.z).distance_to(Vector2(at.x, at.z)) < r)
+
+
+func _keep_roster(at: Vector3) -> Array:
+	return w.forms_at(at).filter(func(f): return not f in ["saucer", "unseen", "elite", "box_cat"] and not LesserSpeeb.BOSSES.has(f))
+
+
+## (Host) the keep's last keeper gets up in its cellar, a champion with the cellar's dead about him.
+func _rise_keeper(k: Dictionary):
+	var kd: Dictionary = WPlaces.KEEPS[k.land]
+	var pos: Vector3 = k.pos
+	pos.y = w.terrain.height_at(pos.x, pos.z) + 1.4
+	var roster := _keep_roster(pos)
+	if roster.is_empty():
+		return null
+	var e = w.spawn_at("saltbone" if roster.has("saltbone") else str(roster[randi() % roster.size()]), pos)
+	if e == null:
+		return null
+	if e.champion == "":
+		e.become_champion("plated")
+	e.max_hp *= KEEPER_HP
+	e.hp = e.max_hp
+	e.set_meta("keeper", str(k.land))
+	e.set_meta("tale", "keep_" + str(k.land))   # (so its fall says whether it was slain or only gone)
+	e.set_meta("wanted_name", str(kd.get("keeper", "The Keeper")))
+	if e._name_l:
+		e._name_l.text = str(kd.get("keeper", "The Keeper"))
+	e.died.connect(_keeper_fell.bind(str(k.land), e))
+	_keeper[str(k.land)] = e
+	for i in KEEPER_ESCORT:
+		w._spawn_near(roster[randi() % roster.size()], pos, 3.0, 9.0, true)
+	if int(_keep_told.get(k.land, -1)) != int(w.day):
+		_keep_told[k.land] = int(w.day)
+		w.shared("_w_note", [str(kd.get("rise", ""))])
+	return e
+
+
+## (Host) the keeper down (slain, not only gone at dawn): the keep's chest is open.
+func _keeper_fell(land: String, e) -> void:
+	if not is_instance_valid(e) or not bool(e.get_meta("fell_slain", float(e.hp) <= 0.0)):
+		return
+	_open_keep(land)
+
+
+## (Host, by night with a pilgrim at the Basalt Keep's fire) another comes up the hill, if few are there yet.
+func _hold_wave(k: Dictionary) -> void:
+	var at: Vector3 = k.pos
+	var here: int = w.enemies.filter(func(x): return is_instance_valid(x) and x.is_alive() and Vector2(x.global_position.x, x.global_position.z).distance_to(Vector2(at.x, at.z)) < HOLD_R).size()
+	if int(_keep_told.get(k.land, -1)) != int(w.day):
+		_keep_told[k.land] = int(w.day)
+		w.shared("_w_note", [str(WPlaces.KEEPS[k.land].get("rise", ""))])
+	if here >= HOLD_AT_ONCE:
+		return
+	var roster := _keep_roster(at)
+	if not roster.is_empty():
+		w._spawn_near(roster[randi() % roster.size()], at, 16.0, 26.0, true)
+
+
+## (Host) a form put down by night near a keep whose fire is kept: one toward its holding.
+func _hold_kill(p: Vector3) -> void:
+	if not quests.has("main") or not w.night:
+		return
+	var q: Dictionary = quests.main
+	if q.state != "active" or step_of(q).get("t", "") != "books":
+		return
+	for k in books_left(q):
+		if str(k.way) != "hold" or keep_open(q, k) or q.get("cached_" + str(k.book), false):
+			continue
+		if Vector2(p.x, p.z).distance_to(Vector2(k.pos.x, k.pos.z)) < HOLD_R:
+			q["held_" + str(k.land)] = int(q.get("held_" + str(k.land), 0)) + 1
+			if int(q["held_" + str(k.land)]) >= HOLD_N:
+				_open_keep(str(k.land))
+			else:
+				w.shared("_w_quest", ["main", q])
+
+
+## (Host, at dawn) a keep's fire not held through the night goes out: the next night starts again.
+func _hold_dawn() -> void:
+	if not quests.has("main"):
+		return
+	var q: Dictionary = quests.main
+	var any := false
+	for land in WPlaces.KEEPS:
+		if q.get("held_" + land, 0) and not q.get("open_" + land, false):
+			q["held_" + land] = 0
+			any = true
+	if any:
+		w.shared("_w_quest", ["main", q])
+
+
+## (Host) a keep's way is done: its chest keeps its book now, and everyone is told.
+func _open_keep(land: String) -> void:
+	if not quests.has("main") or not WPlaces.KEEPS.has(land):
+		return
+	var q: Dictionary = quests.main
+	if q.state != "active" or step_of(q).get("t", "") != "books" or q.get("open_" + land, false):
+		return
+	q["open_" + land] = true
+	w.shared("_w_quest", ["main", q])
+	w.shared("_w_note", [str(WPlaces.KEEPS[land].get("open", ""))])
+
+
+## Ione and the Marsh Keep's riddle: heard, then answered (a wrong answer may be tried again).
+func _hear_riddle() -> String:
+	_riddle_heard = true
+	return RIDDLE
+
+
+func _answer_riddle(qid: String, stage: int, land: String, i: int) -> String:
+	if not bool(RIDDLE_ANSWERS[i][1]):
+		return RIDDLE_WRONG
+	_riddle_heard = false
+	w.shared("_rq_qriddle", [Net.me(), qid, stage, land])
+	return RIDDLE_RIGHT
+
+
+## (Host) the riddle answered.
+func rq_riddle(qid: String, stage: int, land: String) -> void:
+	if not Net.authority() or qid != "main" or not quests.has(qid) or int(quests[qid].stage) != stage:
+		return
+	if str(WPlaces.KEEPS.get(land, {}).get("way", "")) == "riddle":
+		_open_keep(land)
+
+
+## The keep a books step points to next: the nearest whose book is still to find (a riddle not yet answered points
+## to Ione), as [where, keep], or [null, {}] once every book still owed is in the pack.
+func _books_next(q: Dictionary) -> Array:
+	var best = null
+	var bk := {}
+	var bd := INF
+	var me: Vector3 = w.player.global_position if w.player else Vector3.ZERO
+	for k in books_left(q):
+		if w.inv.count(k.book) > 0:
+			continue
+		var at: Vector3 = k.pos
+		if str(k.way) == "riddle" and not keep_open(q, k) and not q.get("cached_" + str(k.book), false) and w.people.has("ione"):
+			at = w.people.ione.pos
+		var d: float = at.distance_to(me)
+		if d < bd:
+			bd = d
+			best = at
+			bk = k
+	return [best, bk]
+
+
+## What a keep still wants, for What Now (else "").
+func _keep_hint(q: Dictionary, k: Dictionary) -> String:
+	if k.is_empty() or keep_open(q, k) or q.get("cached_" + str(k.book), false):
+		return ""
+	var nm := str(k.name).replace("The ", "the ")
+	match str(k.way):
+		"delve":
+			return "Next: put down the last keeper of %s, in its cellar. Its chest is shut till then." % nm
+		"riddle":
+			return "Next: ask Ione where the keeper of %s hid her day-book, and answer the dead's riddle." % nm
+		"hold":
+			return "Next: keep the fire of %s by night (%d / %d put down)." % [nm, int(q.get("held_" + str(k.land), 0)), HOLD_N]
+	return ""
+
+
 func step_of(q: Dictionary) -> Dictionary:
 	var st: Array = q.steps
 	var i := int(q.stage)
@@ -661,17 +927,9 @@ func target_of(q: Dictionary):
 				return w.crates[s.crate].pos if w.crates.has(s.crate) else null
 			return s.get("pos")
 		"books":
-			# The nearest keep whose book is still to find; with every one left in the pack, Ione
-			var best = null
-			var bd := INF
-			var me: Vector3 = w.player.global_position if w.player else Vector3.ZERO
-			for k in books_left(q):
-				if w.inv.count(k.book) > 0:
-					continue
-				var d: float = (k.pos as Vector3).distance_to(me)
-				if d < bd:
-					bd = d
-					best = k.pos
+			# The nearest keep whose book is still to find (Ione, for a riddle to answer); with every one left in
+			# the pack, Ione
+			var best = _books_next(q)[0]
 			if best != null:
 				return best
 			var who: String = s.who
@@ -776,6 +1034,9 @@ func next_hint(q: Dictionary) -> String:
 		var left := books_left(q).size()
 		if held > 0 and held == left:
 			return "Next: carry the day-book%s to Ione at Mourner's Rest." % ("" if held == 1 else "s")
+		var kh := _keep_hint(q, _books_next(q)[1])
+		if kh != "":
+			return kh
 		return "Next: search the keeps for the day-books (%d in your pack)." % held if held > 0 else ""
 	if s.is_empty() or not s.t in ["count", "kindle"]:
 		return ""
@@ -843,6 +1104,7 @@ func on_event(kind: String, data: Dictionary) -> void:
 			if not Net.authority():
 				return
 			var p: Vector3 = data.pos
+			_hold_kill(p)
 			for q in active():
 				var s := step_of(q)
 				if s.t == "kill":
@@ -885,6 +1147,7 @@ func on_event(kind: String, data: Dictionary) -> void:
 			if not Net.authority():
 				return
 			letters()
+			_hold_dawn()
 			for q in active():
 				var s := step_of(q)
 				if s.t == "watch" and int(q.have) >= int(s.n):
@@ -1114,6 +1377,12 @@ func _story_offer(sid: String) -> Dictionary:
 ## Empty if the world has no such land.
 func story(sid: String) -> Dictionary:
 	var st: Dictionary = STORIES[sid].duplicate(true)
+	if st.get("way", false):
+		var subs := way_pick()
+		if subs.is_empty():
+			return {}
+		st.erase("way")
+		return _filled(st, subs)
 	if not st.has("pick"):
 		return st
 	var home := WPlaces.spos(st.at)
@@ -1129,6 +1398,60 @@ func story(sid: String) -> Dictionary:
 		subs["{%s.n}" % key] = str(r.name)
 	st.erase("pick")
 	return _filled(st, subs)
+
+
+## The second fire in hard ground, and a camp on the way to it ("way" tales): after the first fire and before the
+## third, the next dark beacon from Cinderwick, if it stands at danger 3 or more; the camp, a plain ruin of the near
+## waste (danger 2 at most) by the way there (between a fifth and four fifths of it, nearest the line). As the
+## words to fill in ({A}, {A.n}, {A.dir}, {B.n}, {T}), or {} if this world has none.
+func way_pick(min_tier := 3) -> Dictionary:
+	if w == null or not w.has_method("most_lit") or w.most_lit() < 1 or w.most_lit() > 2:
+		return {}
+	var home: Vector2 = WPlaces.spos("cinderwick")
+	var bi: int = w.next_dark_beacon(w.gpos(home))
+	if bi < 0 or bi >= 8:
+		return {}
+	var bp: Vector2 = WPlaces.bpos(bi)
+	var tier: int = w.tier_at(Vector3(bp.x, 0, bp.y))
+	if tier < min_tier:
+		return {}
+	var way := bp - home
+	var best = null
+	var bd := 260.0
+	for r in w.ruins:
+		if str(r.get("far", "")) != "" or r.has("rare") or r.kind == "keep" or WPlaces.NAMED_RUINS.has(r.id) or w.tier_at(r.pos) > 2:
+			continue
+		var p := Vector2(r.pos.x, r.pos.z)
+		var t: float = (p - home).dot(way) / maxf(1.0, way.length_squared())
+		if t < 0.2 or t > 0.8:
+			continue
+		var d: float = p.distance_to(home + way * t)
+		if d < bd:
+			bd = d
+			best = r
+	if best == null:
+		return {}
+	var rp := Vector2(best.pos.x, best.pos.z)
+	return {"{A}": str(best.id), "{A.n}": str(best.name), "{A.dir}": WPlaces.dir_word(home, rp), "{B.n}": str(WPlaces.BEACONS[bi].name), "{T}": str(tier)}
+
+
+## Whether a pilgrim carries or wears one of these (a "shows" step: a piece shown to the one who asked for it).
+func shows_one(ids: Array) -> bool:
+	var worn: Array = (w.arms.get("wear", {}) as Dictionary).values() if w.get("arms") is Dictionary else []
+	return ids.any(func(id): return w.inv.count(str(id)) > 0 or worn.has(str(id)))
+
+
+## Whether a task at hand still asks for this thing (it is not sold off with the trinkets).
+func wants_item(id: String) -> bool:
+	for q in active():
+		var s := step_of(q)
+		if s.is_empty():
+			continue
+		if str(s.get("item", "")) == id or (s.get("take", []) as Array).size() > 0 and str(s.take[0]) == id:
+			return true
+		if id in (s.get("shows", []) as Array):
+			return true
+	return false
 
 
 func _far_pick(land: String, kind: String, home: Vector2, used: Dictionary):
@@ -1435,7 +1758,7 @@ func cache_items(crate_id: String) -> Array:
 		elif s.t == "books":
 			# A keep's chest keeps its day-book, once (each keep its own)
 			for k in books_left(q):
-				if crate_id == str(k.id) + "_0" and not q.get("cached_" + str(k.book), false):
+				if crate_id == str(k.id) + "_0" and not q.get("cached_" + str(k.book), false) and keep_open(q, k):
 					q["cached_" + str(k.book)] = true
 					out.append([k.book, 1])
 	return out
@@ -1457,6 +1780,8 @@ func talk_options(pid: String) -> Array:
 		match s.t:
 			"talk":
 				var take: Array = s.get("take", [])
+				if s.has("shows") and not shows_one(s.shows):
+					continue   # a piece to show, not yet made
 				if take.is_empty() or w.inv.count(take[0]) >= int(take[1]):
 					out.append([WPlaces.words(s.ask), _turn_in.bind(q.id, int(q.stage), s)])
 			"gather":
@@ -1469,6 +1794,13 @@ func talk_options(pid: String) -> Array:
 				for k in books_left(q):
 					if w.inv.count(k.book) > 0:
 						out.append([str(s.ask) % str(k.name).replace("The ", "the "), _give_book.bind(q.id, int(q.stage), str(k.book), s)])
+					elif str(k.way) == "riddle" and not keep_open(q, k) and not q.get("cached_" + str(k.book), false):
+						# The Marsh Keep's riddle: asked, then its answers
+						if not _riddle_heard:
+							out.append([RIDDLE_ASK, _hear_riddle])
+						else:
+							for i in RIDDLE_ANSWERS.size():
+								out.append([str(RIDDLE_ANSWERS[i][0]), _answer_riddle.bind(q.id, int(q.stage), str(k.land), i)])
 	return out
 
 

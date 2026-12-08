@@ -3262,10 +3262,19 @@ func _trade_row(id: String, side: String, price: String, ok: bool, n: int) -> Bu
 	return b
 
 
+## A plain trinket, for "Sell all trinkets": one that stacks, and is not Order Coin (rockets, miniguns and trade want
+## it) nor anything a task at hand still asks for. A one-of-a-kind keepsake or named find (stack 1) is kept.
+func plain_trinket(id: String) -> bool:
+	var info: Dictionary = Items.info(id)
+	if info.get("kind", "") != "trinket" or int(info.get("stack", 1)) <= 1 or id == "coin":
+		return false
+	return not (w.quests != null and w.quests.wants_item(id))
+
+
 func _junk_value() -> int:
 	var v := 0
 	for s in w.inv.slots:
-		if s != null and Items.info(s.id).kind == "trinket":
+		if s != null and plain_trinket(s.id):
 			v += sell_price(s.id) * int(s.n)
 	return v
 
@@ -3274,7 +3283,7 @@ func _sell_junk() -> void:
 	var got := 0
 	var ids := {}
 	for s in w.inv.slots:
-		if s != null and Items.info(s.id).kind == "trinket":
+		if s != null and plain_trinket(s.id):
 			ids[s.id] = true
 	for id in ids:
 		var n: int = w.inv.take(id, w.inv.count(id))   # every stack of it, wherever they lie

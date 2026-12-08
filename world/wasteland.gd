@@ -6938,6 +6938,9 @@ func _rq_open(by: int, id: String) -> void:
 			shared("_w_flag", ["found_" + sfind])
 			Net.call_peer(by, "_w_fleet_find", [sfind])
 		var cache := quests.cache_items(id)
+		var shut := quests.keep_why(id)   # a keep whose way is not yet done keeps its day-book back
+		if shut != "":
+			Net.call_peer(by, "_w_note", [shut])
 		if not cache.is_empty():
 			var bag := Inventory.new(14)
 			bag.from_data(containers[id])
@@ -8494,6 +8497,7 @@ func _sea_tick(delta: float) -> void:
 				wanted.host_tick(1.0)
 			if festivals:
 				festivals.host_tick(1.0)
+			quests.keep_tick()
 			_ember_tick(1.0)
 			_coal_pursuit_tick(1.0)
 			_serpent_t -= 1.0
@@ -11067,6 +11071,10 @@ func _w_letter(who: String) -> void:
 ## A day-book handed to Ione on the beacon road: the host counts it.
 func _rq_qbook(by: int, qid: String, stage: int, item: String) -> void:
 	quests.rq_book(qid, stage, item)
+
+
+func _rq_qriddle(by: int, qid: String, stage: int, land: String) -> void:
+	quests.rq_riddle(qid, stage, land)
 
 
 func _w_quest(qid: String, q: Dictionary) -> void:
@@ -19884,6 +19892,18 @@ func debug_tales() -> void:
 	var far_told := 0
 	for sid in WQuests.STORIES:
 		var st: Dictionary = quests.story(sid)
+		if st.is_empty() and WQuests.STORIES[sid].get("way", false):
+			# A tale of the way to a second fire in hard ground (early9): read on whatever camp this world would have
+			var was = flags.get("most_lit")
+			flags["most_lit"] = 1
+			var subs: Dictionary = quests.way_pick(1)
+			if was == null:
+				flags.erase("most_lit")
+			else:
+				flags["most_lit"] = was
+			if not subs.is_empty():
+				st = quests._filled(WQuests.STORIES[sid].duplicate(true), subs)
+				st.erase("way")
 		if st.is_empty():
 			bad.append("%s unplaced" % sid)
 			continue
@@ -20550,6 +20570,9 @@ func debug_keeps() -> void:
 	await get_tree().create_timer(0.4).timeout
 	var asked: bool = int(q.stage) == books_i and quests.step_text(q).ends_with("0 / %d" % ks.size())
 	var marked: bool = ks.all(func(k): return known_ruins.has(k.id)) and quests.marks.size() >= ks.size()
+	# Each keep's way done (the keeper, the riddle, the night fire: debug_early9 plays them)
+	for k in ks:
+		q["open_" + str(k.land)] = true
 	var points: bool = quests.target_of(q) is Vector3 and ks.any(func(k): return (k.pos as Vector3).distance_to(quests.target_of(q)) < 1.0)
 	# Each keep's chest keeps its book, once (room is made for them in a full pack)
 	for i in inv.general_size():
@@ -20609,6 +20632,304 @@ func debug_keeps() -> void:
 	var all_ok: bool = placed and asked and marked and points and found and once and to_ione and each and handed and unmarked and reveal and moved and skipped
 	print("KEEPS asked=%s marked=%s points=%s found=%s once=%s to_ione=%s each=%s handed=%s unmarked=%s reveal=%s moved=%s skipped=%s" % [asked, marked, points, found, once, to_ione, each, handed, unmarked, reveal, moved, skipped])
 	print("KEEPS all=%s" % all_ok)
+	get_tree().quit()
+
+
+## Testing aid: the early road (early9). "Sell all trinkets" sells only plain trinkets (never a keepsake, a named
+## find, Order Coin, or what a task asks); Old Hal's measure is a tale with a step for each piece shown (plate, ward,
+## then salt-crust plate); a second fire in hard ground puts a camp on the way (its tale played through); each keep
+## gives up its day-book its own way (the Salt Keep's keeper put down, the Marsh Keep's riddle answered, the Basalt
+## Keep's fire kept by night), an older save mid-step still finishes, and a wanted notice never stands in front of
+## a tale's step in What Now.
+func debug_early9() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	_debug_room(12)
+	# 1. Selling the trinkets
+	for id in ["coin", "fleetfind_0", "home_hook", "icon", "bell", "arm_ring"]:
+		inv.take(id, inv.count(id))
+	inv.add("coin", 10)
+	inv.add("fleetfind_0", 1)
+	inv.add("home_hook", 1)
+	inv.add("icon", 3)
+	inv.add("bell", 2)
+	inv.add("arm_ring", 2)
+	quests.quests["early9_ask"] = {"id": "early9_ask", "title": "A Ring", "giver": "maud", "at": "cinderwick", "stage": 0, "have": 0, "state": "active", "reward": {},
+		"steps": [{"t": "gather", "item": "arm_ring", "n": 2, "who": "maud", "text": "Bring Maud two arm-rings.", "ask": "Rings.", "say": "Rings."}]}
+	var plain: int = ui.sell_price("icon") * 3 + ui.sell_price("bell") * 2
+	var valued: bool = ui._junk_value() == plain
+	var salt0 := inv.count("salt")
+	ui._talking = "hesk_marro"   # (as from the trade screen)
+	ui._sell_junk()
+	var sold: bool = inv.count("icon") == 0 and inv.count("bell") == 0 and inv.count("salt") == salt0 + plain
+	var kept: bool = inv.count("coin") == 10 and inv.count("fleetfind_0") == 1 and inv.count("home_hook") == 1 and inv.count("arm_ring") == 2
+	quests.quests.erase("early9_ask")
+	ui.close_all()
+	print("EARLY9 sell valued=%s sold=%s kept=%s" % [valued, sold, kept])
+	# 2. Old Hal's measure: a piece shown, a step done
+	for id in ["scrap_plate", "salt_plate", "obsidian_plate", "far_plate", "veil", "spore_mask", "gas_mask", "goggles", "tar_boots", "ember_cloak"]:
+		inv.take(id, inv.count(id))
+	for slot in ["body", "neck", "face", "eyes", "feet", "cloak"]:
+		arms.wear.erase(slot)
+	var hal_opts := func(qid: String) -> Array:
+		return quests.talk_options("hal").filter(func(o): return (o[1] as Callable).get_bound_arguments().size() > 0 and str((o[1] as Callable).get_bound_arguments()[0]) == qid)
+	flags["most_lit"] = 1
+	flags.erase("done_smith1")
+	quests.quests.erase("story_smith1")
+	quests.quests.erase("story_smith2")
+	quests.offers["kiln"] = []
+	quests._offer_stories()
+	var offered: bool = (quests.offers.get("kiln", []) as Array).any(func(o): return o.get("story", "") == "smith1")
+	var no_second: bool = not (quests.offers.get("kiln", []) as Array).any(func(o): return o.get("story", "") == "smith2")
+	var o1: Dictionary = quests._story_offer("smith1")
+	o1.state = "active"
+	quests.quests[o1.id] = o1
+	var none_yet: bool = hal_opts.call(o1.id).is_empty()
+	inv.add("scrap_plate", 1)
+	var shows1: bool = hal_opts.call(o1.id).size() == 1
+	var said1 := str(hal_opts.call(o1.id)[0][1].call()) if shows1 else ""
+	await get_tree().create_timer(0.3).timeout
+	var step1: bool = int(quests.quests[o1.id].stage) == 1 and "ward" in said1 and hal_opts.call(o1.id).is_empty()
+	arms.wear["neck"] = "veil"
+	var shows2: bool = hal_opts.call(o1.id).size() == 1
+	if shows2:
+		hal_opts.call(o1.id)[0][1].call()
+	await get_tree().create_timer(0.3).timeout
+	var done1: bool = quests.quests[o1.id].state == "done" and flags.has("done_smith1")
+	flags["most_lit"] = 2
+	quests._offer_stories()
+	var next_up: bool = (quests.offers.get("kiln", []) as Array).any(func(o): return o.get("story", "") == "smith2")
+	var o2: Dictionary = quests._story_offer("smith2")
+	o2.state = "active"
+	quests.quests[o2.id] = o2
+	var scrap_not: bool = hal_opts.call(o2.id).is_empty()
+	inv.add("salt_plate", 1)
+	if hal_opts.call(o2.id).size() == 1:
+		hal_opts.call(o2.id)[0][1].call()
+	await get_tree().create_timer(0.3).timeout
+	var done2: bool = quests.quests[o2.id].state == "done" and flags.has("done_smith2")
+	var smith_ok: bool = offered and no_second and none_yet and shows1 and step1 and shows2 and done1 and next_up and scrap_not and done2
+	print("EARLY9 smith offered=%s no_second=%s none_yet=%s plate=%s ward=%s done=%s salt=%s done2=%s" % [offered, no_second, none_yet, step1, shows2, done1, scrap_not, done2])
+	# 3. A camp on the way to a second fire in hard ground (or none, where the second fire is in easy ground)
+	lit.clear()
+	lit.append(0)
+	flags["most_lit"] = 1
+	var bi := next_dark_beacon(gpos(WPlaces.spos("cinderwick")))
+	var hard: bool = tier_at(gpos(WPlaces.bpos(bi))) >= 3
+	var picked: Dictionary = quests.way_pick()
+	var as_world: bool = (not picked.is_empty()) == hard or (hard and picked.is_empty())   # (a hard world with no ruin by the way has none)
+	var way_ok: bool = as_world and (picked.is_empty() or quests.story("way2").pitch.contains(str(picked["{A.n}"])))
+	flags["most_lit"] = 3
+	var not_late: bool = quests.way_pick().is_empty()
+	flags["most_lit"] = 1
+	# Played through on a camp picked as if the second fire stood in hard ground
+	var subs: Dictionary = picked if not picked.is_empty() else quests.way_pick(1)
+	var camp_ok := false
+	if not subs.is_empty():
+		var st: Dictionary = quests._filled(WQuests.STORIES.way2.duplicate(true), subs)
+		var o3 := {"id": "story_way2", "story": "way2", "title": st.title, "giver": st.giver, "at": st.at, "pitch": st.pitch, "steps": st.steps, "reward": st.reward, "stage": 0, "have": 0, "state": "active"}
+		quests.quests[o3.id] = o3
+		var rp: Vector3 = quests.target_of(o3)
+		var between: bool = rp != null and tier_at(rp) <= 2
+		quests.on_event("move", {"pos": rp})
+		await get_tree().create_timer(0.3).timeout
+		var reached: bool = int(quests.quests.story_way2.stage) == 1
+		for i in 8:
+			quests.on_event("kill", {"pos": rp + Vector3(3, 0, 0)})
+		await get_tree().create_timer(0.3).timeout
+		var broke: bool = int(quests.quests.story_way2.stage) == 2
+		var wo: Array = quests.talk_options("wren").filter(func(x): return str(x[0]).contains(str(subs["{A.n}"])))
+		if wo.size() == 1:
+			wo[0][1].call()
+		await get_tree().create_timer(0.3).timeout
+		camp_ok = between and reached and broke and quests.quests.story_way2.state == "done"
+		print("EARLY9 way hard=%s camp=%s between=%s reached=%s broke=%s" % [hard, subs["{A.n}"], between, reached, broke])
+	quests.quests.erase("story_way2")
+	print("EARLY9 way picked=%s as_world=%s not_late=%s done=%s" % [not picked.is_empty(), way_ok, not_late, camp_ok])
+	# 4. The keeps, each its own way
+	var ks: Array = quests.keeps()
+	var books_i: int = WQuests.MAIN.map(func(x): return x.t).find("books")
+	var q: Dictionary = quests.quests.main
+	q.stage = books_i
+	q.state = "active"
+	q.have = 0
+	for key in q.keys():
+		if str(key).begins_with("open_") or str(key).begins_with("cached_") or str(key).begins_with("held_") or key == "gave":
+			q.erase(key)
+	quests._place_things("main")
+	for k in ks:
+		inv.take(k.book, inv.count(k.book))
+	var by_land := {}
+	for k in ks:
+		by_land[k.land] = k
+	var chest_has := func(k: Dictionary) -> bool:
+		var cid: String = str(k.id) + "_0"
+		crates[cid].day = day - 10
+		_rq_open(Net.me(), cid)
+		var bag := Inventory.new(14)
+		bag.from_data(containers.get(cid, []))
+		var got: bool = bag.count(k.book) > 0
+		if got:
+			bag.take(k.book, bag.count(k.book))
+			containers[cid] = bag.to_data()
+			inv.add(k.book, 1)
+		return got
+	var ways: bool = ks.all(func(k): return str(k.way) in ["delve", "riddle", "hold"])
+	var shut: bool = ks.all(func(k): return quests.keep_why(str(k.id) + "_0") != "" and not chest_has.call(k))
+	var salt_ok := true
+	var marsh_ok := true
+	var basalt_ok := true
+	if by_land.has("salt"):
+		var k: Dictionary = by_land.salt
+		player.global_position = k.pos + Vector3(8, 1, 0)
+		var hint: bool = quests._keep_hint(q, k).contains("keeper")
+		quests._keep_t.erase("salt")
+		quests.keep_tick()
+		var e = quests._keeper.get("salt")
+		var rose: bool = e != null and is_instance_valid(e) and e.is_alive() and e.champion == "plated" and str(e.get_meta("wanted_name", "")) == WPlaces.KEEPS.salt.keeper
+		if rose:
+			e.die(false)   # only gone (as at dawn): still shut, and it rises again
+		await get_tree().create_timer(0.2).timeout
+		var gone_shut: bool = not q.get("open_salt", false)
+		quests._keep_t.erase("salt")
+		quests.keep_tick()
+		var e2 = quests._keeper.get("salt")
+		var again: bool = e2 != null and is_instance_valid(e2) and e2.is_alive() and e2 != e
+		if again:
+			e2.hp = 0.0
+			e2.die(true)
+		await get_tree().create_timer(0.3).timeout
+		var opened: bool = q.get("open_salt", false) and quests.keep_why(str(k.id) + "_0") == ""
+		var book: bool = chest_has.call(k)
+		salt_ok = hint and rose and gone_shut and again and opened and book
+		print("EARLY9 salt hint=%s rose=%s gone_shut=%s again=%s opened=%s book=%s" % [hint, rose, gone_shut, again, opened, book])
+	if by_land.has("marsh"):
+		var k: Dictionary = by_land.marsh
+		quests._riddle_heard = false
+		# Not answered, it points to Ione, never to the keep itself
+		player.global_position = k.pos + Vector3(8, 1, 0)
+		var nx = quests._books_next(q)[0]
+		var to_ione: bool = nx is Vector3 and (nx as Vector3).distance_to(k.pos) > 1.0 and quests._keep_hint(q, k).contains("Ione")
+		var ask: Array = quests.talk_options("ione").filter(func(x): return str(x[0]) == WQuests.RIDDLE_ASK)
+		var told: String = str(ask[0][1].call()) if ask.size() == 1 else ""
+		var answers: Array = quests.talk_options("ione").filter(func(x): return WQuests.RIDDLE_ANSWERS.any(func(a): return str(a[0]) == str(x[0])))
+		var wrong := ""
+		var right := ""
+		for a in answers:
+			var good := false
+			for ra in WQuests.RIDDLE_ANSWERS:
+				if str(ra[0]) == str(a[0]):
+					good = bool(ra[1])
+			if not good and wrong == "":
+				wrong = str(a[1].call())
+		await get_tree().create_timer(0.2).timeout
+		var still_shut: bool = not q.get("open_marsh", false) and wrong == WQuests.RIDDLE_WRONG
+		for a in quests.talk_options("ione"):
+			for ra in WQuests.RIDDLE_ANSWERS:
+				if bool(ra[1]) and str(ra[0]) == str(a[0]):
+					right = str(a[1].call())
+		await get_tree().create_timer(0.3).timeout
+		var opened: bool = q.get("open_marsh", false) and right == WQuests.RIDDLE_RIGHT
+		var book: bool = chest_has.call(k)
+		marsh_ok = to_ione and told == WQuests.RIDDLE and answers.size() == 3 and still_shut and opened and book
+		print("EARLY9 marsh to_ione=%s told=%s answers=%d still_shut=%s opened=%s book=%s" % [to_ione, told == WQuests.RIDDLE, answers.size(), still_shut, opened, book])
+	if by_land.has("basalt"):
+		var k: Dictionary = by_land.basalt
+		player.global_position = k.pos + Vector3(8, 1, 0)
+		var at: Vector3 = k.pos
+		var count_near := func() -> int:
+			return enemies.filter(func(x): return is_instance_valid(x) and x.is_alive() and Vector2(x.global_position.x, x.global_position.z).distance_to(Vector2(at.x, at.z)) < WQuests.HOLD_R).size()
+		for x in enemies.duplicate():
+			if is_instance_valid(x) and x.is_alive() and Vector2(x.global_position.x, x.global_position.z).distance_to(Vector2(at.x, at.z)) < 80.0:
+				x.die(false)
+		await get_tree().create_timer(0.2).timeout
+		night = false
+		quests._keep_t.erase("basalt")
+		quests.keep_tick()
+		var day_quiet: bool = count_near.call() == 0
+		night = true
+		clock = 23.0
+		quests._keep_t.erase("basalt")
+		quests.keep_tick()
+		await get_tree().create_timer(0.2).timeout
+		var came: bool = count_near.call() >= 1
+		for i in WQuests.HOLD_N - 1:
+			quests.on_event("kill", {"pos": at + Vector3(10, 0, 0)})
+		var counting: bool = int(q.get("held_basalt", 0)) == WQuests.HOLD_N - 1 and not q.get("open_basalt", false) and quests._keep_hint(q, k).contains("%d / %d" % [WQuests.HOLD_N - 1, WQuests.HOLD_N])
+		quests.on_event("dawn", {})
+		var reset: bool = int(q.get("held_basalt", 0)) == 0
+		for i in WQuests.HOLD_N:
+			quests.on_event("kill", {"pos": at + Vector3(10, 0, 0)})
+		await get_tree().create_timer(0.3).timeout
+		var opened: bool = q.get("open_basalt", false)
+		night = false
+		clock = 12.0
+		var book: bool = chest_has.call(k)
+		basalt_ok = day_quiet and came and counting and reset and opened and book
+		print("EARLY9 basalt day_quiet=%s came=%s counting=%s reset=%s opened=%s book=%s" % [day_quiet, came, counting, reset, opened, book])
+	# Handed in, the step is done
+	for o in quests.talk_options("ione"):
+		o[1].call()
+		await get_tree().create_timer(0.3).timeout
+	await get_tree().create_timer(0.3).timeout
+	var handed: bool = int(q.stage) == books_i + 1
+	# An older save mid-step: a book already taken from its chest is not asked again, the rest go their ways, and
+	# what is done is kept through a save
+	var old := {"quests": {"main": {"id": "main", "title": "The Dead Beacons", "giver": "maud", "main": true, "steps": [], "stage": books_i, "have": 1, "state": "active", "reward": {},
+		"gave": ["salt_daybook"], "cached_marsh_daybook": true, "mv": WQuests.MAIN_V}}, "offers": {}, "next": 1}
+	quests.from_data(old)
+	q = quests.quests.main
+	var old_ok: bool = int(q.stage) == books_i and quests.books_left(q).size() == ks.size() - 1
+	if by_land.has("marsh"):
+		old_ok = old_ok and quests.keep_why(str(by_land.marsh.id) + "_0") == ""   # its book was had already
+	if by_land.has("basalt"):
+		old_ok = old_ok and quests.keep_why(str(by_land.basalt.id) + "_0") != ""
+		quests._open_keep("basalt")
+		quests.from_data(quests.to_data().duplicate(true))
+		q = quests.quests.main
+		old_ok = old_ok and q.get("open_basalt", false) and chest_has.call(by_land.basalt)
+	if by_land.has("marsh"):
+		inv.add("marsh_daybook", 1)
+	quests._sent.clear()   # (the same books were handed in a moment ago, above)
+	for o in quests.talk_options("ione"):
+		o[1].call()
+		await get_tree().create_timer(0.3).timeout
+	await get_tree().create_timer(0.3).timeout
+	old_ok = old_ok and int(quests.quests.main.stage) == books_i + 1
+	var keeps_ok: bool = ways and shut and salt_ok and marsh_ok and basalt_ok and handed and old_ok
+	print("EARLY9 keeps ways=%s shut=%s salt=%s marsh=%s basalt=%s handed=%s old=%s" % [ways, shut, salt_ok, marsh_ok, basalt_ok, handed, old_ok])
+	# 5. A wanted notice never stands in front of a tale's step
+	var k5 := "cinderwick"
+	wanted.from_data({})
+	for i in WWanted.HOME_FROM:
+		if not i in lit:
+			lit.append(i)
+	wanted.post_due()
+	var c: Dictionary = wanted.cur(k5)
+	var wn_ok := false
+	if not c.is_empty():
+		var wopts: Array = wanted.talk_options(k5)
+		if wopts.size() == 1:
+			wopts[0][1].call()
+		await get_tree().create_timer(0.2).timeout
+		player.global_position = (c.pos as Vector3) + Vector3(5, 1, 0)
+		for qid in quests.quests.keys():
+			if not quests.quests[qid].get("main", false) and quests.quests[qid].state == "active":
+				quests.quests[qid].state = "done"
+		var alone: bool = str(what_now()[1].title).begins_with("Wanted")
+		var o4: Dictionary = quests._story_offer("smith1")
+		o4.state = "active"
+		quests.quests["early9_tale"] = o4
+		var tale_first: bool = not str(what_now()[1].title).begins_with("Wanted")   # (the tale, or a great one close by)
+		quests.quests.erase("early9_tale")
+		wn_ok = alone and tale_first
+		print("EARLY9 wanted alone=%s tale_first=%s" % [alone, tale_first])
+	var all_ok: bool = valued and sold and kept and smith_ok and way_ok and not_late and camp_ok and keeps_ok and wn_ok
+	print("EARLY9 all=%s" % all_ok)
 	get_tree().quit()
 
 
@@ -23047,6 +23368,7 @@ func what_now() -> Array:
 		if t is Vector3 and t.distance_to(me) < nd:
 			nd = t.distance_to(me)
 			near = {"kind": "near", "title": str(q.get("title", "A task")), "text": quests.step_text(q), "at": t}
+	var tale_near := not near.is_empty()
 	if near.is_empty():
 		for k in WPlaces.SETTLEMENTS:
 			if visited.has(k):
@@ -23064,7 +23386,8 @@ func what_now() -> Array:
 	if not plea.is_empty() and (plea.at as Vector3).distance_to(me) < nd:
 		nd = (plea.at as Vector3).distance_to(me)
 		near = plea
-	var wg: Dictionary = wanted.goal(me) if wanted else {}
+	# A notice never stands in front of a tale's step: it shows only when no task taken up has a place to go to
+	var wg: Dictionary = wanted.goal(me) if wanted and not tale_near else {}
 	if not wg.is_empty() and (wg.at as Vector3).distance_to(me) < nd:
 		nd = (wg.at as Vector3).distance_to(me)
 		near = wg
@@ -25347,6 +25670,9 @@ func debug_worlddump() -> void:
 	for r in ruins:
 		var rd := {"id": r.id, "kind": r.kind, "pos": v2.call(r.pos), "land": land_at(r.pos), "far": str(r.get("far", "")),
 			"delve": r.kind in delve_kinds or DELVE_KEEPERS.has(r.kind), "story": WPlaces.ruin_story(r.id, r.kind) != ""}
+		if str(r.get("far", "")) == "":
+			rd.tier = tier_at(r.pos)   # (early9: the camp on the way to a second fire is a plain ruin of danger 2 at most)
+			rd.named = WPlaces.NAMED_RUINS.has(r.id)
 		if r.has("rare"):
 			# A far land's rare place (WRares): its name, and what it asks or who keeps it
 			var rr0 := WRares.of(str(r.id))
@@ -25412,6 +25738,10 @@ func debug_worlddump() -> void:
 			if heralds.ready_for(hb):
 				d.heralds.walk[hb] = {"land": str(WHeralds.HERALDS[hb].land), "name": str(WHeralds.HERALDS[hb].name), "tale": str(WHeralds.HERALDS[hb].tale),
 					"places": heralds._places(str(WHeralds.HERALDS[hb].land)).map(func(q): return v2.call(q))}
+	# The first hours (early9): Old Hal's measure (a tale step for each piece shown: [title, pieces]), and the camp on the
+	# way to a second fire in hard ground (the fire's least danger, the camp's most, where along the way, how far off it)
+	d.early9 = {"smith": [[str(WQuests.STORIES.smith1.title), ["plate 2", "ward"]], [str(WQuests.STORIES.smith2.title), ["plate 3"]]],
+		"way": {"title": str(WQuests.STORIES.way2.title), "tier": 3, "camp_tier": 2, "along": [0.2, 0.8], "off": 260.0, "kills": 8}}
 	# Hob the Round-Walker (WWayfarer): where he stands as 0 to 3 of his tales are told
 	d.wayfarer = {"who": WWayfarer.WHO, "stops": [], "tales": WWayfarer.TALES, "ahead": WWayfarer.AHEAD}
 	d.safety = {"decay": SAFETY_DECAY, "held_decay": SAFETY_HELD_DECAY, "hold": BEACON_HOLD, "plea": SAFETY_PLEA, "held_floor": true, "plea_week": PLEA_WEEK, "plea_gap": PLEA_GAP, "plea_out": PLEA_OUT}
@@ -25462,7 +25792,8 @@ func debug_worlddump() -> void:
 			st.pos = v2.call(gpos(WPlaces.spos(s.at)))
 		if s.t == "books":
 			# The keeps this world has, each with the day-book its chest keeps (n: how many are wanted)
-			st.keeps = quests.keeps().map(func(k): return {"id": k.id, "land": k.land, "book": k.book, "crate": str(k.id) + "_0", "pos": v2.call(k.pos)})
+			st.keeps = quests.keeps().map(func(k): return {"id": k.id, "land": k.land, "book": k.book, "crate": str(k.id) + "_0", "pos": v2.call(k.pos), "way": str(k.way)})
+			st.hold_n = WQuests.HOLD_N
 			st.n = st.keeps.size()
 		d.main.append(st)
 	# Land and sea, a cell every 32 m: "~" water, else the land's first letters
