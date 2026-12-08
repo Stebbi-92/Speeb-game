@@ -20069,7 +20069,7 @@ func debug_tales() -> void:
 			bad.append("%s giver" % sid)
 		if "<dir" in WPlaces.words(st.pitch):
 			bad.append("%s pitch" % sid)
-		if st.has("after") and not (str(st.after).begins_with("done_") or str(st.after) in ["oilcraft"]):
+		if st.has("after") and not (str(st.after).begins_with("done_") or str(st.after) in ["oilcraft", "ending"]):
 			bad.append("%s after" % sid)
 		if str(st.get("after", "")).begins_with("done_") and str(st.after) != "done_main" and not WQuests.STORIES.has(str(st.after).substr(5)):
 			bad.append("%s after-tale" % sid)
@@ -20078,14 +20078,15 @@ func debug_tales() -> void:
 				bad.append("%s words" % sid)
 			if s.has("crate") and not crates.has(s.crate):
 				bad.append("%s crate %s" % [sid, s.crate])
-			if s.has("ruin") and not ruin_ids.has(s.ruin) and not WPlaces.ruin_at.has(str(s.ruin)) and not str(s.ruin) in ["lake_stair", "tenth_shore", "tenth_hall", "tenth_page"]:
+			if s.has("ruin") and not ruin_ids.has(s.ruin) and not WPlaces.ruin_at.has(str(s.ruin)) and not str(s.ruin) in ["lake_stair", "tenth_shore", "tenth_hall", "tenth_page"] \
+					and not str(s.ruin).begins_with("herald_"):   # (a herald walks its shore: its spot moves with it)
 				bad.append("%s ruin %s" % [sid, s.ruin])   # (a wreck, a pier or a spot of the isles' own is a place too)
 			for o in s.get("opts", []):
 				if not WPlaces.PEOPLE.has(str(o.who)) or not (o.get("give", []) as Array).all(func(it): return Items.DB.has(it[0]) or WArms.WEAR.has(it[0])):
 					bad.append("%s choice %s" % [sid, o.who])
 			if s.has("who") and not WPlaces.PEOPLE.has(s.who):
 				bad.append("%s who %s" % [sid, s.who])
-			if s.has("item") and not (Items.DB.has(s.item) or WArms.WEAR.has(s.item)):
+			if s.has("item") and str(s.item) != "" and not (Items.DB.has(s.item) or WArms.WEAR.has(s.item)):   # (a choice may hand over nothing)
 				bad.append("%s item %s" % [sid, s.item])
 		for it in st.reward.get("items", []):
 			if not (Items.DB.has(it[0]) or WArms.WEAR.has(it[0])):
