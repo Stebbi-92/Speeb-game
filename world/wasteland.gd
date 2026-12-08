@@ -59,6 +59,7 @@ var deep: WDeep   ## the Lamp-Eater and the Drowned Fleet, far out on the Grey S
 var isle_folk: WIsleFolk   ## the near isles' own few, the beasts their tales hunt, and the Lamp-Mother (0.36)
 var heralds: WHeralds     ## the ninth beacon's keepers, sent out over the Far Shores at the seventh fire (0.39)
 var still_star: WStillStar   ## the light Lens Camp raises on Quietglass at last (0.39)
+var afterward: WAfter        ## after the page: the keepsake shelf, the rebuilding, the Night of the Fires (0.40)
 var wayfarer: WWayfarer   ## Hob the Round-Walker, who walks the home lands' rare places (0.37)
 var ruin_events: WRuinEvents   ## small happenings at the waste's old ruins: squatters, wired caches, nests
 var open_sea: WOpenSea   ## the open Grey Sea toward the Bell-Wound: sea events, sea rare places, the Grey Ferry (0.37)
@@ -361,6 +362,8 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	heralds = WHeralds.new(self)
 	still_star = WStillStar.new(self)
 	still_star.plan()
+	afterward = WAfter.new(self)
+	afterward.plan()
 	spawn_pos = gpos(WPlaces.start) + Vector3(0, 0.2, 0)
 	spawn_yaw = yaw_to(spawn_pos, gpos(WPlaces.spos("cinderwick")))
 	_progress(1.0)
@@ -606,6 +609,8 @@ func _process(delta: float) -> void:
 			heralds.local_tick(delta)
 		if still_star and ready_world:
 			still_star.local_tick(delta)
+		if afterward and ready_world:
+			afterward.local_tick(delta)
 		if dread and ready_world:
 			dread.local_tick(delta)
 		if kraken and ready_world:
@@ -2825,7 +2830,7 @@ func halls_here(p: Vector3) -> Dictionary:
 func power_k(k: String) -> float:
 	if power_is(k):
 		return 1.0
-	return float(HALL_K.get(k, 1.0 / 3.0)) if _hall_keys.has(k) else 0.0
+	return float(HALL_K.get(k, 1.0 / 3.0)) * (1.5 if skills and skills.has_reward("far_trophy") else 1.0) if _hall_keys.has(k) else 0.0
 
 
 ## A pilgrim hangs a trophy from their pack (on), or takes one down into it.
@@ -2846,7 +2851,7 @@ func _rq_hang(by: int, pid: int, t: String, on: bool, places: int) -> void:
 		return
 	var hung: Array = pc.get("hung", []).duplicate()
 	if on:
-		if t in hung or hung.size() >= clampi(places, 3, 5):
+		if t in hung or hung.size() >= clampi(places, 3, 6):
 			Net.call_peer(by, "_w_give", [[[t, 1]]])   # one of each, and only so many places
 			return
 		hung.append(t)
@@ -6351,6 +6356,17 @@ func _stages_catch_up() -> void:
 			flags["stage_standing"] = true
 
 
+## After the page (WAfter): a pilgrim asks the host, and the host tells everyone what is settled.
+func _rq_after(by: int, act: String, args: Array) -> void:
+	if afterward and Net.authority():
+		afterward.host_rq(by, act, args)
+
+
+func _w_after(act: String, args: Array) -> void:
+	if afterward:
+		afterward.on_shared(act, args)
+
+
 func _w_flag(f: String) -> void:
 	flags[f] = true
 	if f.begins_with("shrine_"):
@@ -8494,6 +8510,8 @@ func _sea_tick(delta: float) -> void:
 				wanted.host_tick(1.0)
 			if festivals:
 				festivals.host_tick(1.0)
+			if afterward:
+				afterward.host_tick(1.0)
 			_ember_tick(1.0)
 			_coal_pursuit_tick(1.0)
 			_serpent_t -= 1.0
@@ -22660,6 +22678,15 @@ func renown_taken(r: String) -> void:
 			hud.notify("The far towns' traders know your name. They sell to you a fifth cheaper.")
 		"hearth_right":
 			hud.notify("Hearth-right: in any far town you sleep as at an inn.")
+		"hearthstone":
+			hud.notify("A rider brings a flat grey stone from Sigrun's hearth, warm still. Set by your fire, it makes the base a keeper's.")
+		"cat_torc":
+			hud.notify("The riders of Stillwater send a torc of grey horn for your cat. It holds its head higher, and runs further.")
+		"far_trophy":
+			hud.notify("A far trophy comes for your hall: a ship's lamp from Lens Camp, a bell from Hearthholm, a mirror from the Reach. One more place, and the hall's powers reach you more strongly.")
+		"gift":
+			give([["coin", 6], ["fittings_storied", 1]])
+			hud.notify("The towns that know your name send what they can spare.")
 
 
 ## A friend of the far towns (a renown reward) buys a fifth cheaper in them.
@@ -23068,6 +23095,10 @@ func what_now() -> Array:
 	if not wg.is_empty() and (wg.at as Vector3).distance_to(me) < nd:
 		nd = (wg.at as Vector3).distance_to(me)
 		near = wg
+	var ag: Dictionary = afterward.goal(me) if afterward else {}
+	if not ag.is_empty() and (str(ag.title) == "The Night of the Fires" or (ag.at as Vector3).distance_to(me) < nd):
+		nd = (ag.at as Vector3).distance_to(me)
+		near = ag
 	# A festival today will not wait: it comes first; tomorrow's, if it is the nearest thing
 	var fg: Dictionary = festivals.goal(me) if festivals else {}
 	if not fg.is_empty() and (festivals.active() or (fg.at as Vector3).distance_to(me) < nd):
@@ -25489,6 +25520,8 @@ func debug_worlddump() -> void:
 		rows.append("".join(row))
 		z += C
 	d.grid = {"cell": C, "ext": EXT, "rows": rows, "lands": lands}
+	# After the page (0.40, WAfter): the keepsake sets, Brynja's lines, the rebuilding, the fires, the epilogue tales
+	d.after = afterward.dump(v2) if afterward else {}
 	var f := FileAccess.open(OS.get_environment("DUMP"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(d))
 	f.close()
@@ -26675,6 +26708,244 @@ func debug_gunicons() -> void:
 ## them, are taught by a gun-book that drops in the land's ruins and is sold in its towns; the far build rungs
 ## open at their fires and their pieces work; the level cap and late skills; renown from the far lands and its
 ## far rewards; and an old character's skills and arms still load.
+## Testing aid (0.40, WAfter): after the page. The keepsake shelf and its sets, the Fleet at the Still Star's foot,
+## Brynja's verse, the three epilogue tales opened by the page, the rebuilding, the Night of the Fires, the keeping's
+## wanted notices, the late renown picks, and what the road bot reads.
+func debug_post9() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var bits: Array = []
+	var af := afterward
+	# 1. The shelf: every named find is an item; a set laid out pays once; a find taken down comes back
+	var known: bool = WAfter.named_finds().all(func(it): return Items.DB.has(str(it)))
+	var n_finds: int = WAfter.named_finds().size()
+	var coin0 := inv.count("coin")
+	for it in WAfter.SETS.round.items:
+		inv.add(str(it), 1)
+	var refused: bool = af.why_not("home_hook", true) != "" and af.why_not("fleetfind_0", false) != ""
+	for it in WAfter.SETS.round.items:
+		af.lay(str(it))
+	var laid_ok: bool = af.laid_count("round") == 6 and inv.count("home_hook") == 0 and af.set_done("round") and inv.count("coin") >= coin0 + 6
+	af.lay("home_hook", false)
+	var back: bool = inv.count("home_hook") == 1 and not af.laid("home_hook") and af.set_done("round")
+	var coin1 := inv.count("coin")
+	af.lay("home_hook")
+	var once: bool = inv.count("coin") == coin1 and af.laid("home_hook")
+	bits.append("shelf known=%s finds=%d refused=%s laid=%s back=%s once=%s" % [known, n_finds, refused, laid_ok, back, once])
+	var shelf_ok: bool = known and n_finds >= 30 and refused and laid_ok and back and once
+	# The piece: it opens with the third fire, and shows what is laid
+	var opens: bool = WBuildTiers.rung_of("keepsake_shelf") >= 0 and Items.PIECES.has("keepsake_shelf")
+	var sn: Node3D = builder._make("keepsake_shelf", false)
+	add_child(sn)
+	af.dress_shelf(sn)
+	var shows: bool = (sn.get_meta("holder") as Node3D).get_child_count() == 6
+	sn.queue_free()
+	bits.append("piece opens=%s shows=%s" % [opens, shows])
+	shelf_ok = shelf_ok and opens and shows
+	# 2. The Fleet at the Still Star's foot: only once it has burned; all six call the ships in
+	var star_ok := true
+	if still_star and still_star.placed():
+		inv.add("fleetfind_0", 1)
+		var shut: bool = af.why_not("fleetfind_0", true) != ""
+		flags["done_star3"] = true
+		var open: bool = af.star_open() and af.why_not("fleetfind_0", true) == ""
+		for it in WAfter.SETS.fleet.items:
+			if inv.count(str(it)) == 0:
+				inv.add(str(it), 1)
+		af.lay_fleet()
+		var fleet_in: bool = af.set_done("fleet") and af.laid_count("fleet") == 6
+		var night0 := night
+		night = true
+		player.place(gpos(still_star.site) + Vector3(4, 2, 0), 0.0)
+		af._ships_tick(true)
+		var ships: bool = is_instance_valid(af._ships) and af._ships.get_child_count() >= 6
+		af._star_tick()
+		var spot: bool = is_instance_valid(af._star_area)
+		night = night0
+		af._ships_tick(true)
+		star_ok = shut and open and fleet_in and ships and spot
+		bits.append("star shut=%s open=%s fleet=%s ships=%s spot=%s" % [shut, open, fleet_in, ships, spot])
+	else:
+		bits.append("star none")
+	# Every set laid: a step of renown
+	var picks0: int = skills.renown_picks
+	for k in WAfter.SETS:
+		for it in WAfter.SETS[k].items:
+			if not af.laid(str(it)):
+				inv.add(str(it), 1)
+				af.lay(str(it), true, bool(WAfter.SETS[k].get("star", false)))
+	var all_ok: bool = af.set_done(WAfter.ALL) or not still_star.placed()
+	var renowned: bool = skills.renown_picks == picks0 + 1 or not still_star.placed()
+	bits.append("all set=%s renown=%s" % [all_ok, renowned])
+	shelf_ok = shelf_ok and all_ok and renowned
+	# 3. Brynja's verse: each delve find shown is a line, and kept; a land's all, a storied fitting
+	var stor0 := inv.count("fittings_storied")
+	for f in WAfter.DELVE.frost:
+		inv.add(str(f), 1)
+	var asks: Array = af.talk_options("brynja").filter(func(o): return str(o[0]).begins_with("Show Brynja"))
+	var said := ""
+	for o in asks:
+		said = o[1].call()
+	var told: bool = asks.size() == 3 and WAfter.DELVE.frost.all(func(f): return flags.has("told_" + str(f))) and "verse" in said
+	var kept: bool = WAfter.DELVE.frost.all(func(f): return inv.count(str(f)) == 1) and inv.count("fittings_storied") == stor0 + 1
+	var quiet: bool = af.talk_options("brynja").filter(func(o): return str(o[0]).begins_with("Show Brynja")).is_empty()
+	bits.append("verse asks=%d told=%s kept=%s quiet=%s" % [asks.size(), told, kept, quiet])
+	var verse_ok: bool = asks.size() == 3 and told and kept and quiet
+	# 4. The epilogue tales: none before the page; after it, each where its world has the places
+	var keys := ["lena_ferry", "ketil_home", "round4"]
+	var offered := func(sid: String) -> bool:
+		for k in quests.offers:
+			for o in quests.offers[k]:
+				if o.get("story", "") == sid:
+					return true
+		return false
+	for f in ["done_croft1", "done_round3"]:
+		flags[f] = true
+	quests.offer_stories()
+	var none_before: bool = keys.all(func(sid): return not offered.call(sid))
+	flags["ending"] = "keeper"
+	quests.offer_stories()
+	var tales := {}
+	var tales_ok := none_before
+	for sid in keys:
+		var ready: bool = WIsleFolk.tale_ready(self, sid)
+		var got: bool = offered.call(sid)
+		var aims := true
+		if got:
+			var st: Dictionary = quests._story_offer(sid)
+			for i in (st.steps as Array).size():
+				var t = quests.target_of({"steps": st.steps, "stage": i})
+				aims = aims and t is Vector3
+			var words: bool = not "<dir" in WPlaces.words(str(st.pitch)) and not "<dir" in str(quests.step_text({"steps": st.steps, "stage": 0, "have": 0}))
+			aims = aims and words
+		tales[sid] = "%s/%s/%s" % [ready, got, aims]
+		tales_ok = tales_ok and got == ready and aims
+	var lena_ready: bool = WIsleFolk.tale_ready(self, "lena_ferry")
+	tales_ok = tales_ok and lena_ready
+	bits.append("tales before=%s %s" % [none_before, tales])
+	# 5. The rebuilding: the day after the page a town starts its new house; what it asks, brought, pays
+	visited["cinderwick"] = true
+	af._host_t = 0.0
+	af.host_tick(1.0)
+	var started: bool = int(flags.get("after_day", -1)) == day
+	day += 1
+	af._host_t = 0.0
+	af.host_tick(1.0)
+	var town := ""
+	for k in WPlaces.SETTLEMENTS:
+		if af.stage(k) == 1:
+			town = k
+	var turned: bool = town != "" and int(flags.get("after_next", 0)) == day + WAfter.REBUILD_DAYS
+	var ask: int = af.ask_open(town) if town != "" else 0
+	var asker := ""
+	for pid in WPlaces.PEOPLE:
+		if str(WPlaces.PEOPLE[pid].at) == town and people.has(pid):
+			asker = pid
+			break
+	inv.add("wood", 20)
+	var c2 := inv.count("coin")
+	var r0 := int(rep.get(town, 0))
+	var hopts: Array = af.talk_options(asker).filter(func(o): return "new house" in str(o[0])) if asker != "" else []
+	if not hopts.is_empty():
+		hopts[0][1].call()
+	var helped: bool = hopts.size() == 1 and af.ask_open(town) == 0 and inv.count("coin") == c2 + WAfter.HELP_COIN and int(rep.get(town, 0)) == r0 + WAfter.HELP_REP
+	var wn: Dictionary = {}
+	day += WAfter.REBUILD_DAYS
+	af._host_t = 0.0
+	af.host_tick(1.0)
+	var second := 0
+	for k in WPlaces.SETTLEMENTS:
+		second += af.stage(k)
+	if town != "":
+		player.place(gpos(WPlaces.spos(town)) + Vector3(0, 2, 0), 0.0)
+	af._houses_tick()
+	var house: bool = town != "" and af._houses.has(town) and is_instance_valid(af._houses[town][1])
+	for k in WPlaces.SETTLEMENTS:
+		if af.ask_open(k) > 0:
+			wn = af.goal(player.global_position)
+			break
+	var whatnow: bool = str(wn.get("title", "")).begins_with("The new house")
+	bits.append("rebuild started=%s town=%s turned=%s ask=%d helped=%s second=%d house=%s whatnow=%s" % [started, town, turned, ask, helped, second, house, whatnow])
+	var rebuild_ok: bool = started and turned and ask == 1 and helped and second == 2 and house and whatnow
+	# 6. The Night of the Fires: a gift at a lit beacon, once that night
+	var fd := day
+	while not WAfter.fire_day(fd, int(flags.after_day)):
+		fd += 1
+	day = fd
+	var night1 := night
+	night = true
+	if not 0 in lit:
+		lit.append(0)
+	player.place(beacon_nodes[0].pos + Vector3(6, 2, 0), 0.0)
+	var b0 := inv.count("beacon_oil")
+	var c3 := inv.count("coin")
+	af._t = 0.0
+	af._fire_tick()
+	af._fire_tick()
+	var fire: bool = af.fire_night(day) and inv.count("beacon_oil") == b0 + 1 and inv.count("coin") == c3 + 2
+	var not_fest: bool = not WFestivals.is_turn(fd)
+	night = night1
+	bits.append("fires night=%s gift=%s not_festival=%s" % [fd, fire, not_fest])
+	# 7. The keeping's wanted notices: more of them, further out, harder and better paid
+	var cap_ok: bool = wanted.cap() == WWanted.CAP + WWanted.KEEP_CAP
+	var keep_n := {}
+	for k in ["cinderwick", "gallowmere", "kiln", "hesk"]:
+		if not WPlaces.SETTLEMENTS.has(k):
+			continue
+		var nt0: Dictionary = wanted.notice_for(k, 0)
+		var nt: Dictionary = wanted.notice_for(k, WWanted.CAP)
+		if not nt.is_empty():
+			keep_n = {"keeping": nt.get("keeping", false), "tier": int(nt.tier), "coin": int(nt.coin), "first": int(nt0.get("coin", 0)),
+				"far": Vector2(nt.pos.x, nt.pos.z).distance_to(WPlaces.spos(k)) >= WWanted.KEEP_RMIN - 1.0}
+			break
+	var wanted_ok: bool = cap_ok and bool(keep_n.get("keeping", false)) and int(keep_n.get("tier", 0)) >= WWanted.KEEP_TIER and int(keep_n.get("coin", 0)) > int(keep_n.get("first", 0)) and bool(keep_n.get("far", false))
+	bits.append("wanted cap=%s %s" % [cap_ok, keep_n])
+	# 8. Renown past the mantle: the base, the cat, a far trophy, and a gift for every step after
+	var rk := WSkills.new()
+	rk.level = WSkills.MAX_LEVEL
+	rk.gain_renown(WSkills.RENOWN_STEP * 16)
+	var early := WSkills.new()
+	early.level = WSkills.MAX_LEVEL
+	early.gain_renown(WSkills.RENOWN_STEP * 10)
+	var waits: bool = early.reward_why("hearthstone") == "" and early.reward_why("cat_torc") != "" and early.reward_why("far_trophy") != ""
+	var hp0 := rk.build_hp_mult()
+	var places0 := rk.hall_places()
+	var picks: bool = rk.take_reward("hearthstone") and rk.take_reward("cat_torc") and rk.take_reward("far_trophy") and not rk.take_reward("far_trophy")
+	var gifts: bool = rk.take_reward("gift") and rk.take_reward("gift")
+	var does: bool = is_equal_approx(rk.build_hp_mult(), hp0 * WSkills.HEARTH_BUILD) and rk.hall_places() == places0 + 1 and rk.regen_mult(true) > rk.regen_mult(false) * 1.3
+	var keep_sk := skills
+	skills = rk
+	var c4 := inv.count("coin")
+	renown_taken("gift")
+	var gave: bool = inv.count("coin") == c4 + 6
+	_hall_keys["hush"] = true
+	var half: bool = is_equal_approx(power_k("hush"), 0.5)
+	_hall_keys.erase("hush")
+	skills = keep_sk
+	var rback := WSkills.new()
+	rback.from_data(rk.to_data())
+	var rkept: bool = rback.has_reward("cat_torc") and rback.rewards.count("gift") == 2
+	bits.append("renown waits=%s picks=%s gifts=%s does=%s gave=%s half=%s kept=%s" % [waits, picks, gifts, does, gave, half, rkept])
+	var renown_ok: bool = waits and picks and gifts and does and gave and half and rkept
+	# 9. What the road bot reads
+	var v2 := func(p) -> Array:
+		if p is Vector3:
+			return [p.x, p.z]
+		if p is Vector2:
+			return [p.x, p.y]
+		return []
+	var dd: Dictionary = af.dump(v2)
+	var dump_ok: bool = dd.tales.size() == 3 and dd.sets.size() == WAfter.SETS.size() and dd.places.has(WAfter.JETTY) and int(dd.wanted.extra) == WWanted.KEEP_CAP
+	var jn: bool = af.journal() != ""
+	bits.append("dump tales=%d sets=%d places=%s journal=%s" % [dd.tales.size(), dd.sets.size(), dd.places.keys(), jn])
+	var all: bool = shelf_ok and star_ok and verse_ok and tales_ok and rebuild_ok and fire and not_fest and wanted_ok and renown_ok and dump_ok and jn
+	for bt in bits:
+		print("POST9 " + bt)
+	print("POST9 shelf=%s star=%s verse=%s tales=%s rebuild=%s fires=%s wanted=%s renown=%s dump=%s" % [shelf_ok, star_ok, verse_ok, tales_ok, rebuild_ok, fire and not_fest, wanted_ok, renown_ok, dump_ok])
+	print("POST9 all=%s" % all)
+	get_tree().quit()
+
+
 func debug_fargear() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout

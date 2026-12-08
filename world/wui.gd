@@ -786,6 +786,8 @@ func _redraw_now() -> void:
 			_draw_shrine()
 		"hall":
 			_draw_hall()
+		"shelf":
+			_draw_shelf()
 		"page":
 			_draw_page()
 		"ending":
@@ -2916,7 +2918,7 @@ func _talk(text: String) -> void:
 	var opts := VBoxContainer.new()
 	opts.add_theme_constant_override("separation", 5)
 	var n := 1
-	for o in w.quests.talk_options(_talking) + w.wanted.talk_options(str(pd.get("at", ""))) + w.festivals.talk_options(_talking):
+	for o in w.quests.talk_options(_talking) + w.wanted.talk_options(str(pd.get("at", ""))) + w.festivals.talk_options(_talking) + (w.afterward.talk_options(_talking) if w.afterward else []):
 		var cb: Callable = o[1]
 		opts.add_child(_action(o[0], func(): _talk(cb.call()), str(n), GOLD))
 		n += 1
@@ -3372,6 +3374,9 @@ func _draw_journal() -> void:
 	var fests: String = w.festivals.journal()
 	if fests != "":
 		_body.add_child(_wrap(fests, 16, DIM, 1100))
+	var kept: String = w.afterward.journal() if w.afterward else ""
+	if kept != "":
+		_body.add_child(_wrap(kept, 16, DIM, 1100))
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 22)
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -4353,6 +4358,71 @@ func _draw_hall() -> void:
 		_body.add_child(row2)
 	if hung.is_empty() and not any:
 		_body.add_child(_wrap("The hall is bare. Bring a great one's trophy, and hang it here.", 18, DIM))
+	if w.afterward:
+		# The hall's own keepsake shelf (WAfter): the named finds, laid where the fellowship can see them
+		_body.add_child(_action("The keepsake shelf  (%d of %d laid)" % [w.afterward.laid_count(), WAfter.named_finds().size()], func(): open_shelf(), "", GOLD))
+	_body.add_child(_action("Close", close_all, "Esc", DIM))
+
+
+# ------------------------------------------------------------------ the keepsake shelf (WAfter)
+
+func open_shelf() -> void:
+	_open("shelf")
+
+
+## Something laid or taken down, or a set paid: the shelf redrawn if it is open.
+func after_changed() -> void:
+	if _panel_name == "shelf":
+		_redraw()
+
+
+func _draw_shelf() -> void:
+	_clear()
+	var top := HBoxContainer.new()
+	top.add_child(_title("Keepsake Shelf"))
+	_body.add_child(top)
+	_close_and_rule(top)
+	var af: WAfter = w.afterward
+	if af == null:
+		return
+	_body.add_child(_wrap("%d of %d named finds laid. Every shelf shows them all. A set laid out whole pays once, to all of the fellowship; every set, a step of renown." % [
+		af.laid_count(), WAfter.named_finds().size()], 17, DIM, 1000))
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, 470)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 3)
+	sc.add_child(list)
+	_body.add_child(sc)
+	for k in WAfter.SETS:
+		var sd: Dictionary = WAfter.SETS[k]
+		var star: bool = sd.get("star", false)
+		var head := "%s:  %d of %d%s" % [sd.name, af.laid_count(k), sd.items.size(), "  (laid out whole)" if af.set_done(k) else ""]
+		if star:
+			head += "  (at the Still Star's foot, once it has burned)"
+		list.add_child(_label(head, 18, GOLD if af.set_done(k) else PALE))
+		var row := HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", 10)
+		row.add_theme_constant_override("v_separation", 4)
+		for it in sd.items:
+			var nm: String = Items.iname(str(it))
+			if af.laid(str(it)):
+				if star:
+					row.add_child(_label(nm, 15, GOLD))
+				else:
+					var b := _secondary("%s  (take down)" % nm, func(): af.lay(str(it), false), true, 14)
+					b.tooltip_text = str(Items.info(str(it)).get("text", ""))
+					row.add_child(b)
+			elif w.inv.count(str(it)) > 0 and not star:
+				var b2 := _secondary("Lay %s" % nm, func(): af.lay(str(it), true), true, 14)
+				b2.tooltip_text = str(Items.info(str(it)).get("text", ""))
+				row.add_child(b2)
+			else:
+				row.add_child(_label(nm + ("  (in your pack)" if w.inv.count(str(it)) > 0 else ""), 15, DIM))
+		list.add_child(row)
+	var told := WAfter.LINES.keys().filter(func(f): return w.flags.has("told_" + str(f))).size()
+	_body.add_child(_wrap("In Brynja's verse: %d of %d delve finds. Show her one, and keep it: she only wants the line." % [told, WAfter.LINES.size()], 15, DIM, 1000))
 	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
