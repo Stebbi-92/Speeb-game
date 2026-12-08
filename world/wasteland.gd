@@ -995,6 +995,28 @@ func _w_house(i: int, ok: bool) -> void:
 		lights.done(i, ok)
 
 
+## A fog lane's lamp trimmed in time (WLights).
+func _rq_house_trim(by: int, i: int) -> void:
+	if lights:
+		lights.trim(i)
+
+
+func _w_house_gutter(i: int, what: int) -> void:
+	if lights:
+		lights.gutter(i, what)
+
+
+## The barge wrecked on a Domes-lane rock stripped for its lamp-glass (WLights).
+func _rq_house_wreck(by: int, i: int) -> void:
+	if lights:
+		lights.strip(by, i)
+
+
+func _w_house_wreck(i: int) -> void:
+	if lights:
+		lights.stripped_now(i)
+
+
 ## The far isles and the Far Shores: nameless ruins over the whole of each, about one every 300 m,
 ## so there is always something to walk to (gameplay bible, rule 4). Their own dice and ids.
 const FAR_RUINS := {"quiet": 8, "domes": 9, "frost": 40, "sun": 40, "steppe": 42}
@@ -9076,6 +9098,8 @@ func _apply_time(force: bool) -> void:
 	if air:
 		air.apply_env(env, day_k)
 	weather.apply_env(env, night_k)
+	if lights:
+		lights.apply_env(env)
 	# The hour, the land and the weather each thicken the haze; together they may not white it out
 	env.fog_density = minf(env.fog_density, FOG_CAP)
 	if _scrub_fx:
@@ -10516,6 +10540,9 @@ func _visit_check() -> void:
 					sfx("jingle_find", -8)
 					hud.title_card("", il.name)
 					award("settlement")
+					# Sent by Sigrun to see the three shores (WQuests "shores"): the shore has had word of you
+					if quests.quests.has("main") and str(quests.step_of(quests.quests.main).get("t", "")) == "shores" and WBowls.of(str(il.key)).has("shore_word"):
+						hud.say(str(WBowls.of(str(il.key)).shore_word), 8.0)
 				hud.notify("%s (danger %d of %d)\n%s%s" % [il.name, tier_at(player.global_position), tiers_known(), WIsles.THEMES[il.key].text, land_warning(bn) if LAND_WARD.has(bn) else ""])
 			else:
 				hud.notify("%s (danger %d of %d)\n%s%s" % [WTerrain.BIOME_NAMES.get(bn, region), tier_at(player.global_position), tiers_known(), BIOME_TEXT.get(bn, ""), "" if gentle_at(player.global_position) else land_warning(bn)])
@@ -20794,7 +20821,7 @@ func debug_road4() -> void:
 	var old_save := func(stage: int, state: String, mv: int) -> Dictionary:
 		return {"quests": {"main": {"id": "main", "title": "The Dead Beacons", "giver": "maud", "main": true, "steps": [], "stage": stage, "have": 0, "state": state, "reward": {}, "mv": mv}}, "offers": {}, "next": 1}
 	quests.from_data(old_save.call(16, "active", 2))
-	var moved: bool = int(quests.quests.main.stage) == 16
+	var moved: bool = int(quests.quests.main.stage) == lo_i - 1 and int(quests.step_of(quests.quests.main).get("n", 0)) == 8
 	quests.from_data(old_save.call(17, "active", 2))
 	moved = moved and int(quests.quests.main.stage) == lo_i + 2 and str(quests.step_of(quests.quests.main).get("who", "")) == "corvin"
 	quests.from_data(old_save.call(18, "active", 2))
@@ -25565,9 +25592,13 @@ func debug_worlddump() -> void:
 			"teller": str(bd.get("teller", "")), "teller_at": WPlaces.PEOPLE[bd.teller].at if WPlaces.PEOPLE.has(str(bd.get("teller", ""))) else "",
 			"teller_pos": v2.call(tp) if tp != null else [], "helper": str(bd.get("helper", "")), "helper_pos": v2.call(hp) if hp != null else [],
 			"tale": str(bd.get("tale", "")), "vigil": WBowls.VIGIL, "warden": str(bd.get("warden_name", "")), "warden_kind": str(bd.get("warden", "")),
-			"forms": WBowls.kinds(str(sb.land))})
+			"forms": WBowls.kinds(str(sb.land)), "trial": WBowls.trial(str(sb.land)), "move": str(bd.get("move", "")),
+			"goal_pos": v2.call(trials.carry_goal(str(sb.land))[1]) if trials and WBowls.trial(str(sb.land)) == "carry" and not trials.carry_goal(str(sb.land)).is_empty() else [],
+			"choice": [str(bd.get("teller", "")), str(bd.get("helper", ""))]})
 	d.trials = {"exist": true, "vigil": WBowls.VIGIL, "warden_at": WBowls.WARDEN_AT, "fires": WBowls.FIRES, "coal_once": true,
-		"pursuit": {"night": true, "every": WBowls.PURSUE_EVERY, "until": "off the shore"}}
+		"pursuit": {"night": true, "every": WBowls.PURSUE_EVERY, "until": "off the shore"},
+		"carry": {"head": WBowls.CARRY_HEAD, "wall": WBowls.WALL_SPEED, "by_day": true}, "chase": {"speed": WBowls.HERD_SPEED, "catch": WBowls.HERD_CATCH_SECS, "most": WBowls.HERD_MAX},
+		"breath": {"every": WBowls.BREATH_EVERY, "cost": WBowls.BREATH_COST}}
 	# The near isles' own (WIsleFolk): their dwellings, where their tales go (the pier, the wrecks, the fen's channel),
 	# the Lamp-Mother on Quietglass, and the late tales (isle folk and the far late-comers) with their steps and
 	# whether this world can tell them. fleet_log: "captain" (beat him at the Lamp-Mother) or "chest" (the old drop).
@@ -25629,7 +25660,9 @@ func debug_worlddump() -> void:
 		"kelp": v2.call(lights.kelp) if lights and lights.kelp != Vector3.INF else [], "houses": [], "lanes": {}}
 	if lights:
 		for h in lights.houses:
-			d.lights.houses.append({"lane": h.lane, "name": h.name, "pos": v2.call(h.pos)})
+			var hi: int = lights.houses.find(h)
+			d.lights.houses.append({"lane": h.lane, "name": h.name, "pos": v2.call(h.pos), "twist": str(lights.twist(hi).get("kind", "")),
+				"hold": float(lights.twist(hi).get("hold", WLights.HOLD_SECS)), "cost": lights.cost(hi)})
 		for k in lights.lanes:
 			d.lights.lanes[k] = [v2.call(lights.lanes[k][0]), v2.call(lights.lanes[k][1])]
 	d.fleet = {"ships": WDeep.SHIPS.size(), "chance": WDeep.SAIL_CHANCE, "tick": WDeep.TICK, "far_out": WDeep.FAR_OUT, "from_night": WDeep.FROM_NIGHT}
@@ -25651,6 +25684,10 @@ func debug_worlddump() -> void:
 			st.pos = v2.call(crates[s.crate].pos)   # Dren's last order: the Command Dome's order-safe
 		if s.has("at"):
 			st.pos = v2.call(gpos(WPlaces.spos(s.at)))
+		if s.t == "shores":
+			# The Far Shores to set foot on, each with its teller's town (Sigrun's word goes there)
+			st.lands = WQuests.SHORES.map(func(l): return {"land": l, "teller": str(WBowls.of(l).get("teller", "")),
+				"pos": v2.call(gpos(WPlaces.spos(str(WPlaces.PEOPLE[WBowls.of(l).teller].at))))})
 		if s.t == "books":
 			# The keeps this world has, each with the day-book its chest keeps (n: how many are wanted)
 			st.keeps = quests.keeps().map(func(k): return {"id": k.id, "land": k.land, "book": k.book, "crate": str(k.id) + "_0", "pos": v2.call(k.pos)})
@@ -27523,7 +27560,7 @@ func debug_late7() -> void:
 		# A tale's fire lit already: the lay's last step passes by itself
 		quests.quests["story_lay1"] = quests._story_offer("lay1")
 		quests.quests.story_lay1.state = "active"
-		quests.quests.story_lay1.stage = 1
+		quests.quests.story_lay1.stage = (quests.quests.story_lay1.steps as Array).size() - 1   # (its fire)
 		if not 8 in lit:
 			lit.append(8)
 		quests._place_things("story_lay1")
@@ -27554,4 +27591,300 @@ func debug_late7() -> void:
 		print("LATE7 " + bt)
 	print("LATE7 star=%s heralds=%s ready=%s" % [star_ok, her_ok, dump_ok])
 	print("LATE7 all=%s" % all_ok)
+	get_tree().quit()
+
+
+## Testing aid: the late road's ninth part (0.40). 1. The three bowls are kept three ways: the Sun Bowl only by day,
+## its carry lost when the dust wall comes over the coal, the Horn Bowl's herd gone into the mound if not ridden down;
+## a lost trial gives its oil back and keeps nothing; an older world's bowls (flags) stay kept. 2. The bowl tale's
+## choice: told to the helper, the bowl is fed (no oil to keep it again) and the helper's town remembers. 3. Sigrun's
+## word: the three shores step stands before the eighth count, points at a shore not yet set foot on, passes once all
+## three are known, and older saves come to it (or keep the count they were at). 4. The Lay's choice of where the
+## keepers' names hang, and the post that shows it. 5. The lighthouses: five lanes, five twists, each pair alike.
+func debug_late9() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	_debug_room(6)
+	var bits: Array = []
+	var flags0: Dictionary = flags.duplicate(true)
+	var lit0: Array = lit.duplicate()
+	var vis0: Dictionary = visited.duplicate(true)
+	var pp := player.global_position
+	# 1. The bowls' trials
+	var kinds_ok: bool = WBowls.trial("frost") == "hold" and WBowls.trial("sun") == "carry" and WBowls.trial("steppe") == "chase" \
+		and WBowls.BOWLS.values().all(func(b): return str(b.get("move", "")) != "" and str(b.get("move_text", "")) != "")
+	var sun := shrine_bowl("sun")
+	var stp := shrine_bowl("steppe")
+	var bowls_ok := false
+	if not sun.is_empty() and not stp.is_empty() and not trials.carry_goal("sun").is_empty():
+		for land in ["sun", "steppe"]:
+			for f in ["shrine_", "bowlcoal_", "trial_", "bowlfed_"]:
+				flags.erase(f + land)
+		for b in shrine_bowls:
+			_shrine_bowl_show(b)
+		var goal_d: float = Vector2(sun.pos.x, sun.pos.z).distance_to(Vector2(trials.carry_goal("sun")[1].x, trials.carry_goal("sun")[1].z))
+		var prompts: bool = "carry its coal to" in str((sun.area as Area3D).get_meta("prompt", "")) and "ride down the herd" in str((stp.area as Area3D).get_meta("prompt", ""))
+		# The Sun Bowl will not take oil at night (the oil stays in the pack)
+		player.place(sun.pos + Vector3(3, 0.6, 3), 0.0)
+		await get_tree().create_timer(0.4).timeout
+		inv.take("oil", inv.count("oil"))
+		inv.add("oil", 1)
+		night = true
+		_shrine_bowl_used(sun)
+		await get_tree().create_timer(0.3).timeout
+		var by_day: bool = not trials.active("sun") and inv.count("oil") == 1
+		night = false
+		# Begun and left to stand at the bowl: the wall comes over the coal, the oil comes back, nothing is kept
+		_shrine_bowl_used(sun)
+		await get_tree().create_timer(0.3).timeout
+		var carried: bool = trials.active("sun") and inv.count("oil") == 0 and str(trials.runs.sun.kind) == "carry"
+		var hint_goal: bool = trials.goal_name("sun") in str(coal_hint(sun)[0])
+		var to_goal = trial_target("sun")
+		var aims: bool = to_goal is Vector3 and (to_goal as Vector3).distance_to(trials.runs.sun.goal) < 1.0
+		for k in 20:
+			if not trials.active("sun"):
+				break
+			trials.host_tick(3.0)
+			await get_tree().process_frame
+		await get_tree().create_timer(0.4).timeout
+		var caught: bool = not trials.active("sun") and inv.count("oil") == 1 and not flags.has("trial_sun") and not flags.has("bowlcoal_sun")
+		_clear_near(sun.pos, 200.0)
+		# The Horn Bowl: the herd runs (faster than a runner), and goes into the mound if nobody rides it down
+		player.place(stp.pos + Vector3(3, 0.6, 3), 0.0)
+		await get_tree().create_timer(0.4).timeout
+		_shrine_bowl_used(stp)
+		await get_tree().create_timer(0.3).timeout
+		var ran: bool = trials.active("steppe") and inv.count("oil") == 0 and WBowls.HERD_SPEED > player.run_speed
+		var h0: Vector3 = trials.herd_pos("steppe")
+		trials.host_tick(1.0)
+		var moves: bool = trials.herd_pos("steppe").distance_to(h0) > 4.0 and trial_target("steppe") is Vector3
+		var herd_hint: bool = "herd" in str(coal_hint(stp)[0])
+		for k in 30:
+			if not trials.active("steppe"):
+				break
+			trials.host_tick(10.0)
+			await get_tree().process_frame
+		await get_tree().create_timer(0.4).timeout
+		var lost: bool = not trials.active("steppe") and inv.count("oil") == 1 and not flags.has("trial_steppe")
+		_clear_near(stp.pos, 300.0)
+		# An older world: its bowls kept the old way (the flags) stay kept, and a bowl tale at its trial passes
+		flags["trial_steppe"] = true
+		flags["shrine_steppe"] = true
+		_shrine_bowl_show(stp)
+		var again: bool = "again" in str((stp.area as Area3D).get_meta("prompt", ""))
+		quests.quests["story_bowl_steppe"] = quests._story_offer("bowl_steppe")
+		quests.quests.story_bowl_steppe.state = "active"
+		quests.quests.story_bowl_steppe.stage = 1
+		quests._place_things("story_bowl_steppe")
+		var old_ok: bool = again and int(quests.quests.story_bowl_steppe.stage) == 2
+		# 2. The tale's choice: told to the helper, the bowl is fed and the helper's town remembers
+		var q: Dictionary = quests.quests.story_bowl_steppe
+		var yeva_rep := int(rep.get("hornring", 0))
+		var oil0 := inv.count("oil")
+		var helper_says := ""
+		var teller_offers: bool = quests.talk_options("ileana").size() > 0
+		for o in quests.talk_options("yeva"):
+			helper_says = str(o[1].call())
+		await get_tree().create_timer(0.5).timeout
+		var fed: bool = flags.has("bowlfed_steppe") and not flags.has("bowlkeep_steppe") and int(rep.get("hornring", 0)) >= yeva_rep + 4 \
+			and inv.count("oil") == oil0 + 2 and str(q.state) == "done" and helper_says.length() > 80 and teller_offers
+		_shrine_bowl_show(stp)
+		var fed_prompt: bool = "no oil wanted" in str((stp.area as Area3D).get_meta("prompt", ""))
+		inv.take("oil", inv.count("oil"))
+		_shrine_bowl_used(stp)
+		await get_tree().create_timer(0.3).timeout
+		var free: bool = trials.active("steppe") and fed_prompt
+		trials._end("steppe", false, "x")
+		await get_tree().create_timer(0.3).timeout
+		var no_refund: bool = inv.count("oil") == 0
+		_clear_near(stp.pos, 300.0)
+		quests.quests.erase("story_bowl_steppe")
+		bowls_ok = kinds_ok and prompts and by_day and carried and hint_goal and aims and caught and ran and moves and herd_hint and lost and old_ok and fed and free and no_refund
+		bits.append("bowls kinds=%s prompts=%s by_day=%s carried=%s hint=%s aims=%s caught=%s goal=%s(%.0f m) ran=%s moves=%s herd_hint=%s lost=%s old=%s fed=%s free=%s no_refund=%s" % [
+			kinds_ok, prompts, by_day, carried, hint_goal, aims, caught, trials.goal_name("sun"), goal_d, ran, moves, herd_hint, lost, old_ok, fed, free, no_refund])
+	else:
+		bits.append("bowls none")
+		bowls_ok = kinds_ok
+	player.place(pp, 0.0)
+	await get_tree().create_timer(0.3).timeout
+	# 3. Sigrun's word: the three shores before the eighth
+	var steps: Array = WQuests.MAIN.map(func(x): return str(x.t))
+	var si: int = steps.find("shores")
+	var placed: bool = si > 0 and str(WQuests.MAIN[si - 1].get("who", "")) == "sigrun" and str(WQuests.MAIN[si + 1].t) == "count" and int(WQuests.MAIN[si + 1].n) == 8 \
+		and "three shores" in str(WQuests.MAIN[si - 1].say) and WQuests.MAIN_V == 4
+	var remap: bool = WQuests._main_moved(si - 1, 3) == si - 1 and WQuests._main_moved(si, 3) == si + 1 and WQuests._main_moved(si + 1, 4) == si + 1
+	var mq: Dictionary = quests.quests.main
+	var mq0: Dictionary = mq.duplicate(true)
+	lit.clear()
+	for i in 7:
+		lit.append(i)
+	for land in WQuests.SHORES:
+		visited.erase("isle_" + land)
+	visited["isle_frost"] = true
+	mq.stage = si
+	mq.state = "active"
+	quests._place_things("main")
+	var waits: bool = int(mq.stage) == si and "1 / 3" in quests.step_text(mq) and quests.next_hint(mq).begins_with("Next: ")
+	var st = quests.target_of(mq)
+	var near_shore: bool = st is Vector3 and str(terrain.isle_at(st.x, st.z, 1.2).get("key", "")) in ["sun", "steppe"]
+	quests.on_event("move", {"pos": player.global_position})
+	await get_tree().create_timer(0.3).timeout
+	var stays: bool = int(mq.stage) == si
+	visited["isle_sun"] = true
+	visited["isle_steppe"] = true
+	quests.on_event("move", {"pos": player.global_position})
+	await get_tree().create_timer(0.5).timeout
+	var passed: bool = int(mq.stage) == si + 1
+	# Eight lit before the shores: the step has had its day, and the count it comes to passes too
+	for land in WQuests.SHORES:
+		visited.erase("isle_" + land)
+	mq.stage = si
+	lit.append(7)
+	quests._place_things("main")
+	await get_tree().create_timer(0.3).timeout
+	var eighth: bool = int(mq.stage) >= si + 2
+	var words: bool = WQuests.SHORES.all(func(l): return str(WBowls.of(l).get("shore_word", "")).length() > 60)
+	quests.quests.main = mq0
+	lit = lit0.duplicate()
+	visited = vis0
+	var shores_ok: bool = placed and remap and waits and near_shore and stays and passed and eighth and words
+	bits.append("shores step=%d placed=%s remap=%s waits=%s near=%s stays=%s passed=%s eighth=%s words=%s" % [si, placed, remap, waits, near_shore, stays, passed, eighth, words])
+	# 4. The Lay's choice: the names at Corvin's gate, or home to Hearthholm
+	var lay_ok := false
+	if heralds and people.has("brynja") and people.has("corvin"):
+		var ls: Array = WQuests.STORIES.lay1.steps
+		var ci: int = ls.map(func(x): return str(x.t)).find("choose")
+		var whos: Array = (ls[ci].opts as Array).map(func(o): return str(o.who)) if ci >= 0 else []
+		var shaped: bool = ci == 1 and str(ls[ls.size() - 1].t) == "kindle" and whos == ["corvin", "brynja"]
+		quests.quests["story_lay1"] = quests._story_offer("lay1")
+		var lq: Dictionary = quests.quests.story_lay1
+		lq.state = "active"
+		lq.stage = ci
+		var g0 := int(rep.get("gallowmere", 0))
+		var bo0 := inv.count("beacon_oil")
+		for o in quests.talk_options("corvin"):
+			o[1].call()
+		await get_tree().create_timer(0.5).timeout
+		var at_gate: bool = flags.has("names_gallowmere") and int(rep.get("gallowmere", 0)) >= g0 + 4 and inv.count("beacon_oil") == bo0 + 1 and int(lq.stage) == ci + 1
+		# The post stays at the gate once she has gone home (the road done); the other choice takes it home with her
+		for f in ["done_keeper_frost", "done_keeper_sun", "done_keeper_steppe", "done_main"]:
+			flags[f] = true
+		heralds._t = 0.0
+		heralds.local_tick(0.1)
+		var stays_post: bool = heralds.post_stays() and is_instance_valid(heralds._post) and Vector2(heralds._post.global_position.x, heralds._post.global_position.z).distance_to(WPlaces.spos(WHeralds.SOUTH)) < 60.0
+		flags.erase("names_gallowmere")
+		flags["names_hearthholm"] = true
+		heralds._t = 0.0
+		heralds.local_tick(0.1)
+		var goes_home: bool = not heralds.post_stays() and is_instance_valid(heralds._post) and Vector2(heralds._post.global_position.x, heralds._post.global_position.z).distance_to(WPlaces.spos("hearthholm")) < 60.0
+		quests.quests.erase("story_lay1")
+		quests.offers.erase("hearthholm")
+		lay_ok = shaped and at_gate and stays_post and goes_home
+		bits.append("lay shaped=%s at_gate=%s stays=%s home=%s" % [shaped, at_gate, stays_post, goes_home])
+	else:
+		bits.append("lay none")
+	flags = flags0.duplicate(true)
+	heralds._t = 0.0
+	heralds.local_tick(0.1)
+	# 5. The lighthouses: five lanes, five twists, each pair alike
+	var lights_ok := false
+	if lights and not lights.houses.is_empty():
+		var by_lane := {}
+		for i in lights.houses.size():
+			var lane: String = lights.houses[i].lane
+			if not by_lane.has(lane):
+				by_lane[lane] = []
+			by_lane[lane].append(str(lights.twist(i).kind))
+		var kinds := {}
+		var pairs := true
+		for lane in by_lane:
+			pairs = pairs and (by_lane[lane] as Array).size() == 2 and by_lane[lane][0] == by_lane[lane][1]
+			kinds[by_lane[lane][0]] = true
+		var five: bool = by_lane.size() == 5 and kinds.size() == 5
+		var find_kind := func(k: String, nth: int) -> int:
+			for i in lights.houses.size():
+				if str(lights.twist(i).kind) == k and lights.pair_index(i) == nth:
+					return i
+			return -1
+		for i in lights.houses.size():
+			flags.erase("house_%d" % i)
+			flags.erase("wreck_%d" % i)
+		lights.refresh()
+		# Lens: one lamp of oil, one of glass
+		var l0: int = find_kind.call("lens", 0)
+		var l1: int = find_kind.call("lens", 1)
+		var lens: bool = l0 >= 0 and l1 >= 0 and lights.cost(l0)[0][0] == "oil" and lights.cost(l1)[0][0] == "lens_glass"
+		# Wreck: refused until the barge is stripped, then it takes one oil
+		var wi: int = find_kind.call("wreck", 0)
+		inv.take("oil", inv.count("oil"))
+		inv.add("oil", 3)
+		lights._touched(wi)
+		await get_tree().create_timer(0.3).timeout
+		var refused: bool = not lights._holding.has(wi) and "Strip" in str(lights.houses[wi].area.get_meta("prompt", ""))
+		var steel0 := inv.count("dome_steel")
+		_rq_house_wreck(Net.me(), wi)
+		await get_tree().create_timer(0.4).timeout
+		var stripped: bool = lights.stripped(wi) and inv.count("dome_steel") == steel0 + 2
+		lights._touched(wi)
+		await get_tree().create_timer(0.4).timeout
+		var wreck: bool = refused and stripped and lights._holding.has(wi) and inv.count("oil") == 2
+		lights._holding.erase(wi)
+		# Fog: the lamp gutters; trimmed it holds, untrimmed it loses ground
+		var fi: int = find_kind.call("fog", 0)
+		lights.start(Net.me(), fi)
+		await get_tree().create_timer(0.3).timeout
+		var tw: Dictionary = lights.twist(fi)
+		for k in int(tw.every):
+			lights._fog_tick(fi)
+		await get_tree().create_timer(0.2).timeout
+		var gutters: bool = lights.guttering.has(fi) and "Trim" in str(lights.houses[fi].area.get_meta("prompt", ""))
+		lights._touched(fi)
+		await get_tree().create_timer(0.3).timeout
+		var trimmed: bool = not lights.guttering.has(fi)
+		var h0 := float(lights._holding[fi])
+		for k in int(tw.every) + int(tw.trim) + 1:
+			lights._fog_tick(fi)
+		await get_tree().create_timer(0.2).timeout
+		var lost_ground: bool = float(lights._holding[fi]) >= h0 + float(tw.lost) - 0.1
+		var env := Environment.new()
+		player.place(lights.houses[fi].pos + Vector3(0, 2.0, 3.5), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		lights.apply_env(env)
+		var foggy: bool = env.fog_density >= 0.02
+		lights._holding.erase(fi)
+		lights._trim.erase(fi)
+		var fog: bool = gutters and trimmed and lost_ground and foggy
+		# Eels by day, the drowned by night; the grey horses on the Steppe lane
+		var ei: int = find_kind.call("eels", 0)
+		night = false
+		var day_w: Array = lights.wave_kinds(ei, 0)
+		night = true
+		var night_w: Array = lights.wave_kinds(ei, 0)
+		night = false
+		var eels: bool = day_w.filter(func(k): return k == "weed_eel").size() >= 3 and night_w.filter(func(k): return k == "weed_eel").size() <= 1
+		var horses: bool = "nykur" in lights.wave_kinds(find_kind.call("horses", 0), 1)
+		var lines: bool = WLights.TWISTS.values().all(func(t): return str(t.line).length() > 40)
+		for i in lights.houses.size():
+			flags.erase("house_%d" % i)
+			flags.erase("wreck_%d" % i)
+		lights.refresh()
+		player.place(pp, 0.0)
+		lights_ok = five and pairs and lens and wreck and fog and eels and horses and lines
+		bits.append("lights lanes=%d kinds=%s pairs=%s lens=%s wreck=%s(refused=%s stripped=%s) fog=%s(gutters=%s trimmed=%s lost=%s foggy=%s) eels=%s horses=%s lines=%s" % [
+			by_lane.size(), kinds.keys(), pairs, lens, wreck, refused, stripped, fog, gutters, trimmed, lost_ground, foggy, eels, horses, lines])
+	else:
+		bits.append("lights none")
+	for e in enemies:
+		if is_instance_valid(e) and e.is_alive() and (e.has_meta("house") or e.has_meta("trial")):
+			e.die(false)
+	flags = flags0
+	lit = lit0
+	for bt in bits:
+		print("LATE9 " + bt)
+	print("LATE9 bowls=%s shores=%s lay=%s lights=%s" % [bowls_ok, shores_ok, lay_ok, lights_ok])
+	print("LATE9 all=%s" % (bowls_ok and shores_ok and lay_ok and lights_ok))
 	get_tree().quit()

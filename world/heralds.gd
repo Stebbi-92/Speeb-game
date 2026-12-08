@@ -211,6 +211,12 @@ func south() -> bool:
 	return false
 
 
+## Whether the post stays at Gallowmere though she has gone home: the keepers' names left at Corvin's gate (the Lay of
+## the Ninth's choice, "names_gallowmere"). Otherwise it stands by her, wherever she is.
+func post_stays() -> bool:
+	return w.flags.has("names_gallowmere") and not south()
+
+
 ## Where she stands at Gallowmere: by the warden's gate, on firm ground clear of its people.
 func south_pos() -> Vector2:
 	var c: Vector2 = WPlaces.spos(SOUTH)
@@ -276,19 +282,25 @@ func _refresh_post() -> void:
 	for b in HERALDS:
 		if w.flags.has("done_" + str(HERALDS[b].tale)):
 			n += 1
-	if n == _hung:
+	var key := n * 2 + (1 if post_stays() else 0)
+	if key == _hung:
 		return
-	_hung = n
+	_hung = key
 	if is_instance_valid(_post):
 		_post.queue_free()
 	if n == 0:
 		return
 	var bp: Vector3 = w.people.brynja.pos
+	var yaw := float(w.people.brynja.yaw)
+	if post_stays():
+		# Left at Corvin's gate when she went home (the Lay's choice): where she stood in Gallowmere
+		bp = w.gpos(south_pos())
+		yaw = w.yaw_to(bp, w.gpos(WPlaces.spos(SOUTH)))
 	_post = Node3D.new()
 	w.add_child(_post)
-	var side := Vector3(1.0, 0, 0).rotated(Vector3.UP, float(w.people.brynja.yaw))
+	var side := Vector3(1.0, 0, 0).rotated(Vector3.UP, yaw)
 	_post.global_position = bp + side * 2.2
-	_post.rotation.y = float(w.people.brynja.yaw)
+	_post.rotation.y = yaw
 	var wood: StandardMaterial3D = w.mat(Color(0.3, 0.22, 0.16), 0.9)
 	var brass: StandardMaterial3D = w.mat(Color(0.78, 0.62, 0.3), 0.35, 0.1, 0.25, 0.7)
 	w._add(_post, w.cyl(Vector3.ZERO, 0.12, 2.6, wood, true), Vector3(0, 1.3, 0))

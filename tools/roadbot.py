@@ -41,6 +41,11 @@ Shores round their bowls and are put down when the road brings the fellowship to
 name-plates at Hearthholm and goes south to Gallowmere to hang them, and with all three she stands on the lip at the ninth
 (the Lay of the Ninth).
 
+The ninth part (0.40, d["shrines"][i]["trial"], the main step "shores", d["lights"]["houses"][i]["twist"]): the three
+bowls are kept three ways (a hold, a carry by day to a Reach town ahead of the dust wall, a chase of the ghost herd on
+the cat), each bowl tale ends with a choice of teller or helper, the Lay with where the keepers' names hang, Sigrun sends
+the fellowship onto all three Far Shores before the eighth fire, and each lane's lighthouses have their own twist.
+
 Usage: python3 tools/roadbot.py world.json [--pace normal] [--json out.json] [--log out.log] [--fake-keeps]
 """
 import argparse
@@ -167,6 +172,27 @@ HERALD_TAKEN = 0.85   # of heralds whose light is seen while on its shore, the s
 KEEPER_TAKEN = 0.85   # Brynja's three tales of the keepers' names, taken up at Hearthholm from the seventh fire
 KEEPER_TALES = ("keeper_frost", "keeper_sun", "keeper_steppe")
 LATE7_OWN = KEEPER_TALES + ("lay1",)   # played by their own code, not by tale()
+# The late road's ninth part (0.40, world/trials.gd, world/quests.gd "shores", world/lights.gd TWISTS). The three
+# bowls are kept three ways (d["shrines"][i]["trial"]): the Frost Bowl's hold (Hrimkell breathes on it: stand in the
+# light), the Sun Bowl's carry by day to a Reach town ahead of the dust wall (WALL_SPEED 3 m/s after a 20 s start, the
+# Glass Abbess in the road), and the Horn Bowl's chase of the ghost herd on the cat (it runs 8 m/s round the bowl), then
+# Tarkhan. Each bowl tale ends with a choice: the teller (a storied fitting and the shore's stuff) or the helper (the
+# bowl fed for good: no oil to keep it again). After Sigrun's word at seven fires the road sends the fellowship to set
+# foot on all three shores (the "shores" step) before the eighth. Each lane's two lighthouses have their own twist.
+CARRY_FIGHT = 4.0     # the Sun Bowl's carry: the Abbess in the road and the forms at the coal, on top of the walk
+CARRY_RESET = 0.25    # of carries, the share caught by the wall and begun again (a second oil, by day)
+CHASE_CAT = 5.0       # the Horn Bowl's chase on the cat: round the Spine after the lead mare, the horn's turns
+CHASE_FOOT = 14.0     # without a cat: waiting on the horn's turns to close on the herd, more than once
+TARKHAN = 4.0         # Old Tarkhan stood up out of the broken herd, his horn calling the grass
+HELPER_TAKEN = 0.45   # of bowl tales, the share whose fellowship tells the helper (the bowl fed) over the teller
+SHORE_LOOK = 3.0      # set foot on a Far Shore for Sigrun: up the strand to its teller's town, the white light seen
+# Each lane's lighthouse twist (world/lights.gd TWISTS, d["lights"]["houses"][i]["twist"]): minutes on top of LIGHT_HOUSE
+# (the hold itself is in it), and what is noted. fog: the wick trimmed in the fog; wreck: the barge stripped for its
+# lamp-glass first; lens: the second lamp set with lens glass by day (a shorter hold); eels: a run of weed eels by day;
+# horses: the grey horses up out of the swell.
+TWIST_EXTRA = {"fog": 1.0, "wreck": 2.5, "lens": -0.5, "eels": 0.5, "horses": 1.5}
+TWIST_SAY = {"fog": "trimmed in the fog", "wreck": "its glass stripped from a wrecked barge", "lens": "set with lens glass",
+             "eels": "held against the eels", "horses": "held against the grey horses"}
 # The far lands' rare places (world/rares.gd): one of a kind, a scene and a named find; a guard that rises (three of the
 # land's forms) with the find in the chest, or a rite (lay an arm-ring or a rag, light a lamp, turn the mirror by day).
 RARE_GUARD = 7.0
@@ -1436,12 +1462,20 @@ class Bot:
             hs.sort(key=lambda h: dist(self.pos, h["pos"]))
             h = hs.pop(0)
             self.go(h["pos"], h["name"])
-            self.spend(LIGHT_HOUSE, side=side)
+            tw = self.house_twist(h)
+            self.spend(LIGHT_HOUSE + TWIST_EXTRA.get(tw, 0.0), side=side)
             self.houses_lit.add(h["name"])
-            self.note("light", "Lit %s" % h["name"], milestone=True)
+            self.note("light", "Lit %s%s" % (h["name"], (" (%s)" % TWIST_SAY[tw]) if tw in TWIST_SAY else ""), milestone=True)
         if key not in self.lanes_lit and any(h["lane"] == key for h in self.d.get("lights", {}).get("houses", [])):
             self.lanes_lit.add(key)
             self.note("lane", "A sea lane is lit, to %s" % key, goal=True)
+
+    def house_twist(self, h):
+        """A lighthouse's twist (0.40), as the dump gives it; the pair's lens lamp is its second (one of oil, one of glass)."""
+        tw = h.get("twist", "")
+        if tw == "lens" and not any(c[0] == "lens_glass" for c in h.get("cost", [])):
+            return ""   # the lens pair's oil lamp
+        return tw
 
     def maybe_lane(self, p):
         """On the way to a far land for a key: light its lane, at a normal fellowship's choosing."""
@@ -1567,18 +1601,64 @@ class Bot:
             self.spend(TALK)
         self.ready_for(s["pos"], bowl)
         self.go(s["pos"], bowl)
-        self.spend(BOWL_TRIAL if "vigil" in s or "teller" in s else 6.0)
+        self.bowl_trial(s, bowl)
         self.trials.append([s["land"], round(self.t / 60, 1)])
         self.note("trial", "%s burns: %s down, its coal taken" % (bowl, s.get("warden") or "its keeper"), milestone=True)
         self.far_land(s["land"])
         self.herald(s["land"], must=bool(self.keepers_taken))
         if teller and self.pace != "rush":
-            self.go(teller, s.get("teller", "the teller"))
-            self.spend(TALK)
+            self.bowl_choice(s, bowl, teller, helper)
             self.note("tale", "Saw a tale through: %s" % bowl, milestone=True)
             self.brynja()
         if self.t % DAY >= DAY - NIGHT:
             self.spend(COAL_PURSUIT)   # off the shore after dark: its forms after the coal
+
+    # -------------------------------------------------------------- the late road's ninth part (0.40)
+    def bowl_trial(self, s, bowl):
+        """The bowl's own trial (world/trials.gd): a hold, a carry ahead of the dust wall, or a chase on the cat."""
+        kind = s.get("trial", "hold")
+        if kind == "carry" and s.get("goal_pos"):
+            if self.t % DAY >= DAY - NIGHT:
+                self.spend(WAIT_DARK)   # it takes oil only by day: other things nearby till the sun is up
+            walk = dist(s["pos"], s["goal_pos"]) * DETOUR / (FOOT * 60)
+            tries = 2 if self.rng.random() < CARRY_RESET else 1
+            for k in range(tries):
+                self.spend(walk + CARRY_FIGHT)
+                if k + 1 < tries:
+                    self.note("trial", "The dust wall came over the Sun Bowl's coal; back for another", goal=True)
+                    self.spend(walk)
+            self.pos = list(s["goal_pos"])
+            self.note("trial", "Carried the Sun Bowl's coal into the shade ahead of the dust wall", goal=True)
+        elif kind == "chase":
+            self.spend((CHASE_CAT if self.cat else CHASE_FOOT) + TARKHAN)
+            self.note("trial", "Rode down Old Tarkhan's herd%s" % ("" if self.cat else " (on foot, at the horn's turns)"), goal=True)
+        else:
+            self.spend(BOWL_TRIAL if "vigil" in s or "teller" in s else 6.0)
+
+    def bowl_choice(self, s, bowl, teller, helper):
+        """The bowl tale's end: tell the teller (a storied fitting, the shore's stuff) or the helper (the bowl fed)."""
+        to_helper = helper and s.get("choice") and self.rng.random() < HELPER_TAKEN
+        who, at = (s.get("helper", "the helper"), helper) if to_helper else (s.get("teller", "the teller"), teller)
+        self.go(at, who)
+        self.spend(TALK)
+        self.note("choose", "Told %s that %s burns: %s" % (who, bowl, "the bowl is fed now" if to_helper else "a storied fitting"), goal=True)
+
+    def three_shores(self, st):
+        """Sigrun's word at seven fires (world/quests.gd "shores"): set foot on each Far Shore before the eighth, each
+        at its teller's town (a herald's light seen on the way); a shore known already is passed by."""
+        left = [x for x in st.get("lands", []) if x["land"] not in self.far_done and x["land"] not in self.landed]
+        while left:
+            left.sort(key=lambda x: dist(self.pos, x["pos"]))
+            x = left.pop(0)
+            self.maybe_lane(x["pos"])
+            self.go(x["pos"], x["land"])
+            self.spend(SHORE_LOOK)
+            self.landed.add(x["land"])
+            self.note("sight", "Set foot on %s, sent by Sigrun" % x["land"], milestone=True)
+            town = [s for s in self.d["settlements"] if dist(s["pos"], x["pos"]) < 5]
+            if town:
+                self.visit_town(town[0]["k"], town[0]["name"])
+            self.far_land(x["land"])
 
     def land_near(self, p):
         """The land a spot is in: the far land's key on a far shore, else the land of the nearest waste ruin."""
@@ -1945,6 +2025,17 @@ class Bot:
             self.spend(TALK)
             self.lay = True
             self.note("talk", "Brynja made the Lay of the Ninth, and will stand on the lip", milestone=True)
+            self.names_choice(tales.get("lay1", {}))
+
+    def names_choice(self, lay):
+        """The Lay's choice (0.40): the keepers' names stay at Corvin's gate in Gallowmere or go home to Hearthholm."""
+        if not any(st.get("t") == "choose" for st in lay.get("steps", [])):
+            return   # an older dump: no choice in the Lay
+        where = "Gallowmere" if self.rng.random() < 0.5 else "Hearthholm"
+        if where == "Gallowmere":
+            self.go(self.person("corvin"), "corvin")
+        self.spend(TALK)
+        self.note("choose", "Said the keepers' names hang at %s" % where, goal=True)
 
     def still_star(self):
         """The Still Star at Lens Camp (world/still_star.gd): its next tale, if it is ready (fires, and the far goods'
@@ -2093,6 +2184,8 @@ class Bot:
                     for sh in self.d["shrines"]:
                         if sh.get("teller_pos") and dist(sh["teller_pos"], self.pos) < 400 and sh["land"] not in [x[0] for x in self.trials]:
                             self.trial(sh)
+            elif t == "shores":
+                self.three_shores(st)
             elif t == "kindle":
                 self.kindle(int(st["beacon"]))
             elif t == "count":

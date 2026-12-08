@@ -19,11 +19,14 @@ var marks := {}   ## quest -> the crate its find is shown on
 
 ## The beacon road. Each step: t (reach, talk, kindle, count, books), and what is said.
 ## A save's main quest keeps its stage as an index here: MAIN_V says which list it counts in (see _main_moved).
-const MAIN_V := 3
+const MAIN_V := 4
 ## Where steps went into MAIN since the first list: [version that has them, index of the first one, how many].
 ## Each index counts in the list as it was just before those steps went in, so they are applied in order.
-## (2: Ione's day-books, two steps after the fourth fire; 3: Dren's last order, two steps after the eighth)
-const MAIN_INSERTS := [[2, 7, 2], [3, 17, 2]]
+## (2: Ione's day-books, two steps after the fourth fire; 3: Dren's last order, two steps after the eighth; 4: the
+## three shores, before the eighth fire's count: a save already at that count keeps it and is not sent back)
+const MAIN_INSERTS := [[2, 7, 2], [3, 17, 2], [4, 16, 1]]
+## The Far Shores set foot on for the "shores" step (WBowls' lands), before the eighth fire
+const SHORES := ["frost", "sun", "steppe"]
 const LAST_ORDER := "rare_last_order"   ## the find in the Command Dome's order-safe (WRares), wanted on the road
 const MAIN := [
 	{"t": "reach", "at": "cinderwick", "text": "There is smoke to the <dir:S:cinderwick:start>. Find shelter before nightfall."},
@@ -65,7 +68,8 @@ const MAIN := [
 	{"t": "count", "n": 7, "key": "fleet_log", "text": "Kindle a seventh beacon. A fouled bowl wants the Fleet Log, from the Fleet's flagship wrecked on Quietglass, reached by a lit sea lane."},
 	{"t": "talk", "who": "sigrun", "text": "Seven fires. Sail to Hearthholm on the Frostmark and speak with its law-speaker.",
 		"ask": "Seven fires burn across the sea.",
-		"say": "We saw the seventh from the Thing-field. The old men wept, and the young ones asked why.\n\nThe eighth is the hard one. The law says: what the Mouth breathes on, a great heart of the far shores must warm. Not the things of the glass isle or the domes; they were never more than the Order's leavings. The shores have three great ones: the Ice Hall's mother, the Dry River under the Reach, and the Spine-King on the grass. Take the heart of one of them, and carry it home to your bowl.\n\nWe will speak your name here while you are gone. We keep names."},
+		"say": "We saw the seventh from the Thing-field. The old men wept, and the young ones asked why.\n\nThe eighth is the hard one. The law says: what the Mouth breathes on, a great heart of the far shores must warm. Not the things of the glass isle or the domes; they were never more than the Order's leavings. The shores have three great ones: the Ice Hall's mother, the Dry River under the Reach, and the Spine-King on the grass. Take the heart of one of them, and carry it home to your bowl.\n\nWe will speak your name here while you are gone. We keep names.\n\nBut do not choose your great one yet. Go and stand on all three shores first: here, the Sunward Reach and the Pale Steppe. I have sent word over to Marah at Shadewell and Mother Ileana at Stillwater that you are coming. The Mouth's heralds walk all three now, under thin white lights. Look at them. Then choose."},
+	{"t": "shores", "text": "Set foot on each of the three Far Shores before the eighth fire: the Frostmark, the Sunward Reach and the Pale Steppe. Sigrun has sent word ahead to Marah at Shadewell and Mother Ileana at Stillwater, and a herald's white light walks each shore."},
 	{"t": "count", "n": 8, "key": "heart", "text": "Kindle an eighth beacon. A fouled bowl wants the heart of a great one of the Far Shores: the Glacier Mother, the Dry River or the Spine-King."},
 	{"t": "recover", "crate": "rare_command_0", "item": LAST_ORDER, "text": "Eight fires burn. Word comes over the sea from Sigrun at Hearthholm: Dren of the Thousand Domes left a last order for the night the Mouth comes up. Find it in the order-safe of the Command Dome, <dir:R:rare_command:gallowmere> across the sea, and bring it to her."},
 	{"t": "talk", "who": "sigrun", "text": "Bring Dren's last order to Sigrun, the law-speaker of Hearthholm on the Frostmark.",
@@ -462,10 +466,21 @@ const STORIES := {
 				"say": "Ottilie, lamplighter of the Ninth. Thirty years, and one night she did not come down the hill.\n\nThere. On the post, with the others. The children will ask who she was, and somebody will have to tell them. That is how a name is kept.", "take": ["plate_ottilie", 1]},
 		], "reward": {"salt": 100, "items": [["steppe_horn", 3], ["coin", 3]], "rep": 2}},
 	"lay1": {"title": "The Lay of the Ninth", "giver": "brynja", "at": "hearthholm", "after_all": ["done_keeper_frost", "done_keeper_sun", "done_keeper_steppe"],
-		"pitch": "Three names on the post. Ebbe, Saltire, Ottilie: the keepers of the Ninth.\n\nI have made the lay. It is not long; it does not need to be. When you go up the hill to the last bowl, the Mouth will come up out of the dark to put it out, and it will be wearing what it swallowed. Let me stand on the lip and say their names to it. A thing that wears a name does not like to hear it said.",
+		"pitch": "Three names on the post. Ebbe, Saltire, Ottilie: the keepers of the Ninth.\n\nI have made the lay. It is not long; it does not need to be. When you go up the hill to the last bowl, the Mouth will come up out of the dark to put it out, and it will be wearing what it swallowed. Let me stand on the lip and say their names to it. A thing that wears a name does not like to hear it said.\n\nAnd when it is done, the post. Corvin walks past it every morning and does not look. He may want it gone from his gate, or he may want it to stay. You carried the plates over the sea. You say where they hang.",
 		"steps": [
 			{"t": "talk", "who": "brynja", "flag": WHeralds.LIP_FLAG, "text": "Tell Brynja at Gallowmere that she may stand on the lip of the Mouth.", "ask": "Come to the lip, then. Say their names.",
 				"say": "Corvin has said I may stand with his people. He did not look at the post when he said it. He will.\n\nI will be on the lip with Gallowmere before you are, and I will not step out of the light.\n\nGo and light it. When it breathes on the flame, I will answer it."},
+			# The post with the keepers' names (WHeralds): it stays at Corvin's gate when Brynja goes home after the ninth,
+			# or goes home with her to Hearthholm. Each pays its own way; where the post stands shows it.
+			{"t": "choose", "item": "", "text": "Say where the keepers' names will hang once the ninth is lit: tell Corvin they stay at his gate in Gallowmere, where they were cut out, or tell Brynja to carry them home to Hearthholm, where names are kept.",
+				"opts": [
+					{"who": "corvin", "ask": "When the ninth burns, the keepers' names stay at your gate, Warden.", "flag": "names_gallowmere", "rep": ["gallowmere", 4],
+						"give": [["beacon_oil", 1], ["fittings_rare", 1]],
+						"say": "At my gate. Where my grandfather cut them out.\n\n... Yes. Let them stay. Let every child in Gallowmere walk past them and ask, and let someone tell them the truth for once. It will not be me at first. It will be, later.\n\nTake this. The last jar we hid, and something from the warden's chest. The ninth flame will want everything you have."},
+					{"who": "brynja", "ask": "When the ninth burns, take the names home to Hearthholm.", "flag": "names_hearthholm", "rep": ["hearthholm", 4],
+						"give": [["fittings_storied", 1], ["coin", 6]],
+						"say": "Home, then. They will hang in the hall beside the law-staff, and the law-speakers will say them at every Thing, with the rest of our names. Gallowmere can come and read them if it wants to. It will have to cross the sea to do it.\n\nTake this. Hearthholm pays its debts to people who carry names."},
+				]},
 			{"t": "kindle", "beacon": 8, "text": "Kindle the Beacon of Stillness at the lip of the Mouth, with Brynja there to say the keepers' names, and keep it while the thing below comes up to put it out."},
 		], "reward": {"salt": 150, "items": [["fittings_storied", 1], ["coin", 8]], "rep": 4}},
 	# The shrine-bowl trials (WBowls): once eight fires burn, one of each Far Shore's people tells of its bowl,
@@ -737,8 +752,43 @@ func target_of(q: Dictionary):
 				if w.people.has(str(o.who)) and (best == null or me.distance_to(w.people[str(o.who)].pos) < me.distance_to(best)):
 					best = w.people[str(o.who)].pos
 			return best
+		"shores":
+			var left := shores_left()
+			if left.is_empty():
+				return null
+			var best = null
+			var me: Vector3 = w.player.global_position if w.player else Vector3.ZERO
+			for land in left:
+				var at = shore_target(str(land))
+				if at != null and (best == null or me.distance_to(at) < me.distance_to(best)):
+					best = at
+			return best
 		"trial":
 			return w.trial_target(str(s.land)) if w.has_method("trial_target") else null
+	return null
+
+
+## The Far Shores this pilgrim has not yet set foot on (those this world has).
+func shores_left() -> Array:
+	var out: Array = []
+	if w == null or w.terrain == null:
+		return out
+	for land in SHORES:
+		if w.terrain.isles.any(func(il): return str(il.key) == land) and not w.visited.has("isle_" + land):
+			out.append(land)
+	return out
+
+
+## Where a shore's step sends one: its herald's white light, once the heralds walk (WHeralds), else the town of the
+## shore's teller, who has had Sigrun's word.
+func shore_target(land: String):
+	if w.get("heralds") != null and w.heralds.out() and not w.heralds.felled("herald_" + land):
+		var hs: Vector2 = w.heralds.spot("herald_" + land)
+		if hs != Vector2.INF:
+			return w.gpos(hs)
+	var teller := str(WBowls.of(land).get("teller", ""))
+	if WPlaces.PEOPLE.has(teller):
+		return w.gpos(WPlaces.spos(str(WPlaces.PEOPLE[teller].at)))
 	return null
 
 
@@ -790,6 +840,8 @@ func step_text(q: Dictionary) -> String:
 		"books":
 			var all := keeps().size()
 			t += "   %d / %d" % [all - books_left(q).size(), all]
+		"shores":
+			t += "   %d / %d" % [SHORES.size() - shores_left().size(), SHORES.size()]
 	return t
 
 
@@ -802,6 +854,12 @@ func next_hint(q: Dictionary) -> String:
 		if held > 0 and held == left:
 			return "Next: carry the day-book%s to Ione at Mourner's Rest." % ("" if held == 1 else "s")
 		return "Next: search the keeps for the day-books (%d in your pack)." % held if held > 0 else ""
+	if not s.is_empty() and s.t == "shores":
+		var left := shores_left()
+		if left.is_empty():
+			return ""
+		var names: Array = left.map(func(l): return str(WIsles.THEMES[l].name).replace("The ", "the "))
+		return "Next: %s (a white light walks %s)." % [", ".join(names), "each" if left.size() > 1 else "it"]
 	if s.is_empty() or not s.t in ["count", "kindle"]:
 		return ""
 	var nb: int = int(s.beacon) if s.t == "kindle" else w.next_dark_beacon(w.player.global_position)
@@ -884,7 +942,9 @@ func on_event(kind: String, data: Dictionary) -> void:
 			var p: Vector3 = data.pos
 			for q in active():
 				var s := step_of(q)
-				if s.t == "reach":
+				if s.t == "shores" and shores_left().is_empty():
+					ask_advance(q.id)
+				elif s.t == "reach":
 					var c = target_of(q)
 					var r := 40.0 if s.has("at") else 25.0
 					var down: bool = c != null and w.hall != null and (w.hall.inside(c) or w.hall.inside(p))
@@ -899,6 +959,8 @@ func on_event(kind: String, data: Dictionary) -> void:
 				var s := step_of(q)
 				if (s.t == "kindle" and int(s.beacon) == int(data.beacon)) or (s.t == "count" and w.lit.size() >= int(s.n)):
 					advance(q.id, int(q.stage))
+				elif s.t == "shores" and w.lit.size() >= 8:
+					advance(q.id, int(q.stage))   # the eighth lit before every shore was seen: the step has had its day
 		"bowl":
 			if not Net.authority():
 				return
@@ -1414,6 +1476,10 @@ func _place_things(qid: String) -> void:
 		advance(qid, int(q.stage))   # (the host) a world with no keeps, or every book in: the step passes
 	if s.t == "recover" and q.get("main", false) and (w.flags.has("rarefind_" + str(s.crate).trim_suffix("_0")) or not w.crates.has(s.crate)):
 		advance(qid, int(q.stage))   # (the host) Dren's order found already, or a world with no Command Dome
+	if s.t == "shores" and (w.lit.size() >= 8 or shores_left().is_empty()):
+		advance(qid, int(q.stage))   # (the host) eight fires already, or every shore known (or none in this world)
+	if s.t == "count" and q.get("main", false) and w.lit.size() >= int(s.n):
+		advance(qid, int(q.stage))   # (the host) its fires lit while an earlier step stood (the shores)
 	if s.t == "trial" and w.flags.has("trial_" + str(s.land)):
 		advance(qid, int(q.stage))   # (the host) its bowl was kept already, before the tale was taken up
 	if s.t == "kill" and s.has("beast") and w.flags.has("tale_felled_" + str(s.beast)):
