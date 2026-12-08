@@ -1658,7 +1658,10 @@ class Bot:
             town = [s for s in self.d["settlements"] if dist(s["pos"], x["pos"]) < 5]
             if town:
                 self.visit_town(town[0]["k"], town[0]["name"])
-            self.far_land(x["land"])
+            if self.pace != "full":
+                self.far_land(x["land"])
+            else:
+                self.herald(x["land"])   # a full fellowship sweeps the shore when the road brings it back
 
     def land_near(self, p):
         """The land a spot is in: the far land's key on a far shore, else the land of the nearest waste ruin."""
