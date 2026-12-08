@@ -208,6 +208,12 @@ HOME_TALES = [["The Gully Wagon", "cinderwick", "tobin_wagon", 5.0], ["The Salt-
               ["Piet's Jar", "kiln", "piet_camp", 10.0], ["The Inward Seal", "mourners", "sealed_vault", 15.0],
               ["The Archive Tower", "hesk", "order_tower", 5.0]]
 TALE_TAKEN = 0.8     # of a far land's tales a normal fellowship takes up while there
+# Road-first (0.38): a home town's tale taken up is done when the way passes near its place (TODO_REACH, like a town
+# seen off the road), or right away when its place is by the town (TODO_NOW); what is left is seen to after the sea
+# opens (the Grey Sea's stretch), and the rest before the end. A town come to on a detour for something else does not
+# send the fellowship rafting: its isle tales wait for the sloop.
+TODO_REACH = 450.0
+TODO_NOW = 350.0
 FAR_DELVES = {"frost": "barrow", "quiet": "archive", "domes": "bunker", "steppe": "kurgan", "sun": "cistern"}      # an evening: two and a half hours
 
 # The near isles' tales (world/quests.gd STORIES): home towns' people send the fellowship across the sea to the
@@ -420,6 +426,8 @@ class Bot:
         self.hunting = False
         self.depth = 0           # how deep in side things (a side thing met on the way to a side thing is 2)
         self.later = []          # towns come to deep in a side thing: their tales, taken up once back on the way
+        self.sweeping = False
+        self.todo = []           # home tales taken up, road-first: [title, town, spot, minutes there, told] (world/quests.gd)
         self.wanted_read = set()
         self.wanted_todo = []
         self.wanted_n = {}
@@ -679,6 +687,14 @@ class Bot:
             self.maybe_event(mins)
             self.plea(p)
             self.wanted_seen(p)
+            if self.todo and self.depth == 0 and not self.hunting and not self.hunting_way and self.pace != "rush":
+                near = [x for x in self.todo if dist(p, x[2] if not x[4] else self.town_pos(x[1])) < TODO_REACH]
+                if near:
+                    self.depth += 1
+                    for x in near:
+                        self.do_todo(x)
+                    self.depth -= 1
+                    self.go(p, why)
             if self.wanted_todo and not self.hunting and not self.hunting_way and self.depth == 0:
                 # A notice taken up on the road is hunted from its town, then on: not after the leg, back from its end
                 self.depth += 1
@@ -879,15 +895,41 @@ class Bot:
                 r = self.ruin_by.get(rid)
                 if town != k or not r or self.rng.random() > TALE_TAKEN:
                     continue
-                self.go(r["pos"], title)
-                self.spend(there, side=True)
                 self.done.add(rid)
-                self.go(here, name)
-                self.spend(TALK)
-                self.tales_done.add(title)
-                self.note("tale", "Saw a tale through: %s" % title, milestone=True)
+                x = [title, town, r["pos"], there, False]
+                if dist(r["pos"], here) < TODO_NOW:
+                    self.do_todo(x)
+                else:
+                    self.todo.append(x)
+                    self.note("tale", "Took up %s, for when the way goes by it" % title, goal=True)
             self.isle_tales(k)
             self.go(here, name)
+
+    def do_todo(self, x):
+        """A home tale taken up: its place (if not yet), then its teller, if near; else the telling waits on the way."""
+        title, town, spot, there, told = x
+        if x in self.todo:
+            self.todo.remove(x)
+        if not told:
+            self.go(spot, title)
+            self.spend(there, side=True)
+            if dist(self.pos, self.town_pos(town)) > TODO_REACH * 2 and self.depth <= 1 and not self.sweeping:
+                self.todo.append([title, town, spot, there, True])
+                return
+        self.go(self.town_pos(town), town)
+        self.spend(TALK)
+        self.tales_done.add(title)
+        self.note("tale", "Saw a tale through: %s" % title, milestone=True)
+
+    def sweep_todo(self, why):
+        """What is left of the home tales taken up, nearest first (after the sea opens, and before the end)."""
+        self.sweeping = True
+        while self.todo:
+            self.todo.sort(key=lambda x: dist(self.pos, x[2] if not x[4] else self.town_pos(x[1])))
+            self.depth += 1
+            self.do_todo(self.todo[0])
+            self.depth -= 1
+        self.sweeping = False
 
     # -------------------------------------------------------------- the near isles' tales, safe roads
     def isle_spot(self, tale):
@@ -918,7 +960,7 @@ class Bot:
                 continue
             if self.isle_spot(tale) is None:
                 continue
-            if not self.sea_open and (self.gear < RAFT_GEAR or self.rng.random() > RAFT_TALE):
+            if not self.sea_open and (self.gear < RAFT_GEAR or self.depth > 0 or self.rng.random() > RAFT_TALE):
                 self.isle_left.append(tale)
                 self.note("tale", "Took up %s, for when there is a boat" % title, goal=True)
                 continue
@@ -1529,6 +1571,7 @@ class Bot:
             self.note("sea", "The sea opens", milestone=True)
             if self.pace != "rush":
                 self.grey_sea()
+                self.sweep_todo("the sea open")
 
     def domes_trip(self):
         """For dome steel (the Far Lights rung): to the Thousand Domes, its lane at choosing, its town and places."""
@@ -1878,6 +1921,7 @@ class Bot:
             elif t == "count":
                 while len(self.lit) < int(st["n"]):
                     self.kindle(self.nearest_dark())
+        self.sweep_todo("before the end")
         self.play_ending()
 
     def play_keeping(self):
