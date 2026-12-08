@@ -448,8 +448,8 @@ const FAR_GOODS := {
 	"frost": [["ice_iron", 3, 6], ["white_pelt", 3, 6], ["walrus_ivory", 2, 4], ["hide", 8, 14], ["meat", 6, 12]],
 	"sun": [["sunglass", 3, 6], ["dune_pelt", 3, 6], ["glass_beads", 4, 8], ["sun_disc", 1, 3], ["hide", 6, 12]],
 	"steppe": [["steppe_horn", 3, 6], ["wolf_pelt", 3, 6], ["felt_charm", 2, 4], ["hide", 8, 14], ["meat", 6, 12]],
-	"quiet": [["lens_glass", 3, 6], ["clear_stone", 2, 4], ["sleeper_token", 2, 4], ["clockwork", 2, 3]],
-	"domes": [["dome_steel", 3, 6], ["dome_tag", 2, 4], ["rifle", 60, 120], ["scrap", 10, 20]],
+	"quiet": [["lens_glass", 3, 6], ["clear_stone", 2, 4], ["sleeper_token", 2, 4], ["clockwork", 2, 3], ["pale_pelt", 3, 6]],
+	"domes": [["dome_steel", 3, 6], ["dome_tag", 2, 4], ["rifle", 60, 120], ["scrap", 10, 20], ["crab_shell", 4, 8]],
 }
 const FAR_TRINKETS := {"frost": "walrus_ivory", "sun": "sun_disc", "steppe": "felt_charm", "quiet": "clear_stone", "domes": "dome_tag"}
 const FAR_PAY := 2.5

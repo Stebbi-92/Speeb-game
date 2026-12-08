@@ -64,6 +64,13 @@ Every far place is scattered with ruins, about one every 300 m, and each far lan
 - **The Sunward Reach:** sand hares, red ibex, and the **dune cat**, alone, which springs from twelve.
 - **The Pale Steppe:** wild horses in herds of two to four, saiga (now and then a piece of steppe horn), and **steppe wolves**, two or three together, which come from sixteen.
 
+The two far isles have theirs too:
+
+- **Quietglass:** pale hares in the fog (wary), **glass-back beetles** that grow their shells from the lens glass they graze (slow; now and then a piece of lens glass), and the **lens-eyed stalker**, alone, which comes from fifteen paces. The stalker and the hares give **pale pelt**.
+- **The Thousand Domes:** **shelter goats** and **shelter dogs**, let out of the domes when the hatches opened and wild ever since, and **grey crabs** on the shore under the guns. The dogs run in twos and threes and come from eighteen; some still wear their shelter's tin tag. The crabs give **grey crab shell**.
+
+Quietglass's errands ask for pale pelt among their goods, and the Domes' for crab shell.
+
 **Far errands.** The far towns' errands ask for their own land's goods (ice iron, pelts, ivory, sunglass, glass beads, steppe horn, lens glass, dome steel and the like), and every far errand pays as the far lands are hard: about two and a half times the salt, standing twice over, and the land's own stuff, a trinket, mending or rifle rounds besides, sometimes a rare fitting. A far town's letters go only to the other far towns.
 
 ## The shrine-bowls

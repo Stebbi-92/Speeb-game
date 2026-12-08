@@ -74,7 +74,7 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["monster spider"](https://skfb.ly/oZSFq) | aziz | The Harrow |
 | ["Sphynx Cat – Rigged & Animated (10 Anims)"](https://skfb.ly/pOMpF) | [Animal Animator](https://animalanimator.com) ([the sphynx cat reference](https://animalanimator.com/the-ultimate-sphinx-cat-reference-for-animal-animators/)) | The riding cat (`assets/models/mounts`), made big enough to ride, with a Speeb's head |
 | ["Saddle"](https://skfb.ly/oR6Az) | YaredGmGm | The riding cat's saddle (`assets/models/mounts`) |
-| ["black panther"](https://skfb.ly/oREyv) | kenchoo | The lesser forms' bodies (`assets/models/foes/panther`), tinted to each form, with its head; the Rime Lynx and the Dune Cat, in coats drawn in the game |
+| ["black panther"](https://skfb.ly/oREyv) | kenchoo | The lesser forms' bodies (`assets/models/foes/panther`), tinted to each form, with its head; the Rime Lynx, the Dune Cat and the Lens-Eyed Stalker, in coats drawn in the game |
 | ["Low Poly Apache Gunship"](https://skfb.ly/6uKJq) | Duane's Mind | The Gunship (`assets/models/air`) |
 | ["Low poly A-10 Warthog"](https://skfb.ly/oWQFH) | SIpriv | The Gun Run (`assets/models/air`) |
 | ["Lowpoly F16 Block 70"](https://skfb.ly/pwopy) | SIpriv | The Airstrike (`assets/models/air`) |
@@ -82,7 +82,7 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["Conifer (medium-Poly)"](https://skfb.ly/oTUSZ) | Sereib | Living trees |
 | ["Scots Pine Trees Set"](https://skfb.ly/6sApt) | Maksim Batyrev | Living trees |
 | ["Coniferous Forest Assets Pack"](https://skfb.ly/pBtIF) | Dari | Living and dead trees |
-| ["Infernal Magma Hound - Free Lava Creature Asset"](https://skfb.ly/pHqyD) | Yury Misiyuk | The Cinder Matron (`assets/models/foes/magma_hound`); the White Fox and the Steppe Wolf, in coats drawn in the game |
+| ["Infernal Magma Hound - Free Lava Creature Asset"](https://skfb.ly/pHqyD) | Yury Misiyuk | The Cinder Matron (`assets/models/foes/magma_hound`); the White Fox, the Steppe Wolf and the Shelter Dog, in coats drawn in the game |
 | ["Dune Sandworm RIGGED + ANIMATED"](https://skfb.ly/oSS7t) | sixonetwo | The Sand Choir (`assets/models/foes/sandworm`) |
 | ["Drugdör The Golem Animated"](https://skfb.ly/6RvzE) | Phons | The Basalt Idol (`assets/models/foes/golem`) |
 | ["Criatura"](https://skfb.ly/6XvPB) | Mardukblake | The Long Watcher (`assets/models/foes/criatura`) |
@@ -93,8 +93,8 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["Cloth Ghost"](https://skfb.ly/oqHPz) | ANDRE | The Lost Vigil, the Ember Wisp and the Bog-Light |
 | ["Skelet_warrior"](https://skfb.ly/oxZI6) | EvgeshQa | The Salt-Bones |
 | ["Low Poly Soldier -Free"](https://skfb.ly/6ZKu7) | manoeldarochadeoliveira | The Unlit |
-| ["Rabbit Rigged"](https://skfb.ly/6V6FS) | FourthGreen | The Ash Hare and the Sand Hare (`assets/models/beasts`) |
-| ["Goat"](https://sketchfab.com/3d-models/goat-5d7431517b634f4e9e8c0f3729cd9c59) | GerardoA400 | The Dune Goat, the Musk Goat, the Red Ibex and the Saiga |
+| ["Rabbit Rigged"](https://skfb.ly/6V6FS) | FourthGreen | The Ash Hare, the Sand Hare and the Pale Hare (`assets/models/beasts`) |
+| ["Goat"](https://sketchfab.com/3d-models/goat-5d7431517b634f4e9e8c0f3729cd9c59) | GerardoA400 | The Dune Goat, the Musk Goat, the Red Ibex, the Saiga and the Shelter Goat |
 | ["Wild Boar - Male"](https://skfb.ly/p9UvE) | Dakta.Grower.Nzl | The Ash Tusker (its coat is drawn in the game) |
 | ["Wooden Raft - Low Poly"](https://skfb.ly/oE6YK) | Le Moustick | The raft (`assets/models/boats`) |
 | ["Bat animated character"](https://skfb.ly/6WS9E) | GoldGryphon | The wings of the drifting lesser forms (`assets/models/foes/bat`) |

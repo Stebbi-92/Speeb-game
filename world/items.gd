@@ -262,6 +262,8 @@ const DB := {
 	# The far beasts' pelts: warm, light, and wanted in the far towns
 	"white_pelt": {"name": "White Pelt", "kind": "material", "stack": 20, "value": 18, "color": Color(0.94, 0.95, 0.97), "text": "Thick white fur from the Frostmark. Warm enough to sleep in the snow. Cuts into cloth, or sells well in the far towns."},
 	"dune_pelt": {"name": "Dune Cat Pelt", "kind": "material", "stack": 20, "value": 18, "color": Color(0.82, 0.64, 0.42), "text": "A sand-coloured pelt from the Sunward Reach. It keeps the sun off as well as the cold. Cuts into cloth, or sells well in the far towns."},
+	"pale_pelt": {"name": "Pale Pelt", "kind": "material", "stack": 20, "value": 18, "color": Color(0.88, 0.91, 0.94), "text": "Fur from Quietglass, white with a sheen like frosted glass. The lens-seekers sew it into hoods. Cuts into cloth, or sells well in the far towns."},
+	"crab_shell": {"name": "Grey Crab Shell", "kind": "material", "stack": 30, "value": 10, "color": Color(0.5, 0.54, 0.52), "text": "A grey crab's back from the Thousand Domes' shore. The salvagers grind it to a grit for mending steel. Two make scrap, or sell them to the Domes."},
 	"wolf_pelt": {"name": "Steppe Wolf Pelt", "kind": "material", "stack": 20, "value": 18, "color": Color(0.5, 0.48, 0.44), "text": "Grey wolf fur from the Pale Steppe. The riders line their coats with it. Cuts into cloth, or sells well in the far towns."},
 	# The rare places' finds: one each, kept or sold very well (see WRares)
 	"rare_sunstone": {"name": "The Helmsman's Sun-Stone", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.85, 0.92, 1.0), "text": "A clear stone that finds the sun through cloud. The helmsman of the longship in the ice held it to the sky. A rare find: kept, or sold very well."},
@@ -316,6 +318,8 @@ const RECIPES := [
 	{"id": "cloth", "n": 4, "cost": {"white_pelt": 1}, "bench": false},
 	{"id": "cloth", "n": 4, "cost": {"dune_pelt": 1}, "bench": false},
 	{"id": "cloth", "n": 4, "cost": {"wolf_pelt": 1}, "bench": false},
+	{"id": "cloth", "n": 4, "cost": {"pale_pelt": 1}, "bench": false},
+	{"id": "scrap", "n": 1, "cost": {"crab_shell": 2}, "bench": false},
 	{"id": "meat", "n": 1, "cost": {"tuber": 3}, "bench": false, "fire": true},
 	{"id": "torchwood", "n": 2, "cost": {"wood": 2, "oil": 1}, "bench": false},
 	{"id": "tuber_seed", "n": 2, "cost": {"tuber": 2}, "bench": false},

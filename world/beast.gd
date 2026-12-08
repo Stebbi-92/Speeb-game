@@ -41,10 +41,27 @@ const KINDS := {
 		"color": Color(0.82, 0.74, 0.56), "drops": [["raw_meat", 1, 2], ["hide", 1, 1], ["steppe_horn", 0, 1]], "lands": ["steppe"], "herd": [2, 4]},
 	"steppe_wolf": {"name": "Steppe Wolf", "hp": 55.0, "speed": 9.5, "walk": 1.4, "flee": 0.0, "size": 0.85, "bite": 12.0, "hunt": 16.0,
 		"color": Color(0.5, 0.48, 0.44), "drops": [["raw_meat", 1, 1], ["hide", 1, 1], ["wolf_pelt", 1, 1]], "lands": ["steppe"], "herd": [2, 3]},
+	# Quietglass's own: pale hares in the fog between the towers, beetles that grow their backs from the lens glass
+	# they graze, and the stalker that hunts them with eyes like lenses
+	"pale_hare": {"name": "Pale Hare", "hp": 14.0, "speed": 10.0, "walk": 1.6, "flee": 18.0, "size": 0.45, "like": "hare",
+		"color": Color(0.9, 0.92, 0.94), "drops": [["raw_meat", 1, 1], ["pale_pelt", 0, 1]], "lands": ["quiet"], "herd": [1, 3], "wary": 6.0},
+	"glass_beetle": {"name": "Glass-Back Beetle", "hp": 34.0, "speed": 4.5, "walk": 0.8, "flee": 9.0, "size": 0.6,
+		"color": Color(0.32, 0.36, 0.4), "drops": [["raw_meat", 1, 2], ["lens_glass", 0, 1]], "lands": ["quiet"], "herd": [2, 4]},
+	"lens_stalker": {"name": "Lens-Eyed Stalker", "hp": 85.0, "speed": 9.0, "walk": 1.2, "flee": 0.0, "size": 0.8, "bite": 14.0, "hunt": 15.0,
+		"color": Color(0.82, 0.88, 0.92), "drops": [["raw_meat", 1, 1], ["pale_pelt", 1, 2], ["lens_glass", 1, 1]], "lands": ["quiet"], "herd": [1, 1]},
+	# The Thousand Domes' own: the shelters' goats and dogs, gone wild when the hatches opened, and grey crabs on
+	# the shore under the guns
+	"shelter_goat": {"name": "Shelter Goat", "hp": 50.0, "speed": 7.5, "walk": 1.3, "flee": 22.0, "size": 0.9, "like": "goat",
+		"color": Color(0.44, 0.42, 0.38), "drops": [["raw_meat", 2, 3], ["hide", 1, 2], ["bone", 0, 1]], "lands": ["domes"], "herd": [2, 4]},
+	"grey_crab": {"name": "Grey Crab", "hp": 30.0, "speed": 5.5, "walk": 0.7, "flee": 9.0, "size": 0.6,
+		"color": Color(0.46, 0.5, 0.48), "drops": [["raw_meat", 1, 1], ["crab_shell", 1, 2]], "lands": ["domes"], "herd": [2, 4]},
+	"shelter_dog": {"name": "Shelter Dog", "hp": 50.0, "speed": 10.0, "walk": 1.4, "flee": 0.0, "size": 0.7, "bite": 11.0, "hunt": 18.0,
+		"color": Color(0.46, 0.38, 0.3), "drops": [["raw_meat", 1, 1], ["hide", 1, 2], ["dome_tag", 0, 1]], "lands": ["domes"], "herd": [2, 3]},
 }
 ## The kinds of each Far Shore (the worlddump and the far checks read it).
 const FAR_FAUNA := {"frost": ["musk_goat", "white_fox", "rime_lynx"], "sun": ["sand_hare", "red_ibex", "dune_cat"],
-	"steppe": ["wild_horse", "saiga", "steppe_wolf"]}
+	"steppe": ["wild_horse", "saiga", "steppe_wolf"], "quiet": ["pale_hare", "glass_beetle", "lens_stalker"],
+	"domes": ["shelter_goat", "grey_crab", "shelter_dog"]}
 const KID_CHANCE := 0.25        ## of a goat herd having a kid with it
 const KID_THAW := 0.6           ## in the Thaw, when the herds give birth
 
@@ -164,11 +181,18 @@ const MODELS := {
 	"wild_horse": ["res://assets/models/foes/nykur/horse_henry.glb", 1.6, "tall", 0.0,
 		{"idle": "Skeleton|1 Ilde", "walk": "Skeleton|Walk", "trot": "Skeleton|Gallop", "run": "Skeleton|Gallop"}, "",
 		{"hide": ["Object_12", "Object_115"], "horse_coat": ["Horse", Color(0.55, 0.4, 0.26)], "die": "Skeleton|Death"}],
+	"pale_hare": ["res://assets/models/beasts/rabbit_rigged.glb", 0.62, "long"],
+	"lens_stalker": ["res://assets/models/foes/panther/panther.glb", 1.5, "long", 0.0, {}, "",
+		{"coat": [Color(0.78, 0.84, 0.88), Color(0.44, 0.5, 0.56), Color(0.96, 0.98, 1.0)], "cut": true, "steps": true}],
+	"shelter_goat": ["res://assets/models/beasts/goat_gerardo.glb", 1.3, "tall"],
+	"shelter_dog": ["res://assets/models/foes/magma_hound/magma_hound.glb", 1.3, "long", 0.0, {"idle": "Idle", "walk": "Walk", "trot": "Walk", "run": "Walk"}, "",
+		{"coat": [Color(0.46, 0.38, 0.3), Color(0.2, 0.17, 0.14), Color(0.72, 0.64, 0.52)]}],
 }
 ## [file, size, measured "long" or "tall", turn to face ahead, clips {idle, walk, trot, run}, a coat made for it]
 static var _bounds := {}
 const BASE := {"hare": 0.45, "goat": 0.9, "kid": 0.9, "tusker": 1.0, "musk_goat": 1.0, "red_ibex": 0.95, "saiga": 0.7,
-	"sand_hare": 0.45, "white_fox": 0.5, "steppe_wolf": 0.85, "rime_lynx": 0.85, "dune_cat": 0.7, "wild_horse": 1.0}   ## the kind's size its body's metres are measured at
+	"sand_hare": 0.45, "white_fox": 0.5, "steppe_wolf": 0.85, "rime_lynx": 0.85, "dune_cat": 0.7, "wild_horse": 1.0,
+	"pale_hare": 0.45, "lens_stalker": 0.8, "shelter_goat": 0.9, "shelter_dog": 0.7}   ## the kind's size its body's metres are measured at
 ## Where shots land on a real body, measured from its skinned rest pose (tools/probe_beastfit.gd), in metres at
 ## the kind's base size, head ahead (+Z): ["capsule", radius, length, centre] lies along the body;
 ## ["sphere", radius, centre]; ["box", size, centre]. Kept clear of the ground so it doesn't catch on it.
@@ -340,6 +364,22 @@ static func _coat_mat(k: String, cols: Array) -> ShaderMaterial:
 	return _coats[k]
 
 
+static var _glass: StandardMaterial3D
+
+## The glass-back beetle's shell: clear glass with a little of the fog's light held in it.
+static func _glass_mat() -> StandardMaterial3D:
+	if _glass == null:
+		_glass = StandardMaterial3D.new()
+		_glass.albedo_color = Color(0.78, 0.9, 0.98, 0.55)
+		_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_glass.metallic = 0.3
+		_glass.roughness = 0.06
+		_glass.emission_enabled = true
+		_glass.emission = Color(0.55, 0.75, 0.9)
+		_glass.emission_energy_multiplier = 0.25
+	return _glass
+
+
 ## A coat for a body that came without one (see boar_fur.gdshader).
 static func _fur_mat() -> ShaderMaterial:
 	if _fur == null:
@@ -392,6 +432,43 @@ func _build() -> void:
 			for z in [0.36, -0.36]:
 				for x in [-0.18, 0.18]:
 					_legs.append(_box(Vector3(0.1, 0.62, 0.1) * s, Vector3(x, 0.31, z) * s, dark))
+		"glass_beetle":
+			# A low dark body under a dome of grown glass, with the fog's light in it; six short legs
+			_box(Vector3(0.5, 0.16, 0.72) * s, Vector3(0, 0.2, 0) * s, dark)
+			var shell := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.36 * s
+			sm.height = 0.36 * s
+			sm.is_hemisphere = true
+			shell.mesh = sm
+			shell.material_override = _glass_mat()
+			shell.scale = Vector3(1.0, 1.1, 1.3)
+			shell.position = Vector3(0, 0.25, -0.02) * s
+			_body.add_child(shell)
+			_box(Vector3(0.24, 0.13, 0.16) * s, Vector3(0, 0.21, 0.44) * s, dark)
+			for x in [-0.07, 0.07]:
+				var ant := _box(Vector3(0.02, 0.02, 0.22) * s, Vector3(x, 0.26, 0.58) * s, dark)
+				ant.rotation.x = -0.5
+			for z in [0.22, 0.0, -0.22]:
+				for x in [-0.3, 0.3]:
+					_legs.append(_box(Vector3(0.05, 0.2, 0.05) * s, Vector3(x, 0.1, z) * s, dark))
+		"grey_crab":
+			# A flat grey shell, two claws held up before it, eyes on stalks, four legs a side
+			var shellc := _mat(Color(spec.color))
+			_box(Vector3(0.72, 0.2, 0.52) * s, Vector3(0, 0.28, 0) * s, shellc)
+			_box(Vector3(0.56, 0.08, 0.4) * s, Vector3(0, 0.41, 0) * s, _mat(Color(spec.color).lightened(0.15)))
+			var claw_m := _mat(Color(0.62, 0.4, 0.32))
+			for x in [-0.32, 0.32]:
+				var arm := _box(Vector3(0.08, 0.08, 0.2) * s, Vector3(x, 0.3, 0.3) * s, shellc)
+				arm.rotation.y = -signf(x) * 0.4
+				_box(Vector3(0.16, 0.12, 0.22) * s, Vector3(x * 1.15, 0.34, 0.44) * s, claw_m)
+				_box(Vector3(0.03, 0.12, 0.03) * s, Vector3(x * 0.3, 0.46, 0.22) * s, dark)
+				_box(Vector3(0.05, 0.05, 0.05) * s, Vector3(x * 0.3, 0.54, 0.22) * s, _mat(Color(0.08, 0.08, 0.08)))
+			for z in [0.14, 0.04, -0.06, -0.16]:
+				for x in [-0.42, 0.42]:
+					var lg := _box(Vector3(0.22, 0.04, 0.04) * s, Vector3(x, 0.2, z) * s, shellc)
+					lg.rotation.z = signf(x) * -0.6
+					_legs.append(lg)
 		"tusker":
 			_box(Vector3(0.75, 0.7, 1.3) * s, Vector3(0, 0.75, 0) * s, fur)
 			_box(Vector3(0.5, 0.45, 0.45) * s, Vector3(0, 0.75, 0.82) * s, fur)

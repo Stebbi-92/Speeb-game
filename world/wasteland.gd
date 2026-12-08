@@ -58,6 +58,7 @@ var hall: WHall   ## the Tenth Hall, under the ninth beacon
 var deep: WDeep   ## the Lamp-Eater and the Drowned Fleet, far out on the Grey Sea
 var isle_folk: WIsleFolk   ## the near isles' own few, the beasts their tales hunt, and the Lamp-Mother (0.36)
 var wayfarer: WWayfarer   ## Hob the Round-Walker, who walks the home lands' rare places (0.37)
+var ruin_events: WRuinEvents   ## small happenings at the waste's old ruins: squatters, wired caches, nests
 var open_sea: WOpenSea   ## the open Grey Sea toward the Bell-Wound: sea events, sea rare places, the Grey Ferry (0.37)
 var vaults: WVaults   ## the rooms under the sealed vaults, and their keepers
 var slot := "1"
@@ -150,6 +151,7 @@ func build() -> void:
 	kraken = WKraken.new(self)
 	events = WEvents.new().setup(self)
 	add_child(events)
+	ruin_events = WRuinEvents.new(self)
 	smokeways = WSmokeWays.new().setup(self)
 	add_child(smokeways)
 	finale = WMouth.new().setup(self)
@@ -643,7 +645,72 @@ func _place_sounds() -> void:
 const OLD_RUIN_KINDS := ["wreck", "shrine", "tower", "camp", "vault", "stones"]
 
 ## Ruins are scattered where the land is level enough to have once been lived on.
+## The waste's old kinds of ruin each have RUIN_LOOKS looks (WDress.ruin_look). A ruin's look is its own id's, unless
+## a ruin of its kind within LOOK_APART has it: then the one whose nearest such ruin is farthest off (a few passes,
+## in the order the world laid them, so the nearest of a kind never look alike). Only how it is dressed changes; it
+## stands where it stood, and its chests too. The named ruins keep their first.
+const RUIN_LOOKS := 3
+const LOOK_APART := 320.0
+var _looks := {}   ## ruin id -> [look, where (Vector2), kind]
+
+func _looks_ruin(o: Dictionary) -> bool:
+	return str(o.kind) in OLD_RUIN_KINDS and not WPlaces.NAMED_RUINS.has(str(o.id)) and not o.has("far") and not o.has("isle")
+
+
+func ruin_look(r: Dictionary) -> int:
+	if not _looks_ruin(r):
+		return 0
+	if not _looks.has(r.id):
+		_lay_looks()
+	return int((_looks.get(r.id, [0]) as Array)[0])
+
+
+## For each look, how near the nearest other ruin of this one's kind that has it (INF where none within LOOK_APART).
+func _look_room(id: String, here: Vector2, kind: String) -> Array:
+	var room: Array = []
+	room.resize(RUIN_LOOKS)
+	room.fill(INF)
+	for o in _looks:
+		var lk: Array = _looks[o]
+		if o == id or lk[2] != kind:
+			continue
+		var d := (lk[1] as Vector2).distance_to(here)
+		if d < LOOK_APART:
+			room[lk[0]] = minf(float(room[lk[0]]), d)
+	return room
+
+
+## The roomiest look, its own first on a tie.
+static func _roomiest(room: Array, first: int) -> int:
+	var pick := first
+	for k in RUIN_LOOKS:
+		var l := (first + k) % RUIN_LOOKS
+		if float(room[l]) > float(room[pick]):
+			pick = l
+	return pick
+
+
+func _lay_looks() -> void:
+	var order: Array = ruins.filter(func(o): return _looks_ruin(o) and not _looks.has(o.id))
+	for o in order:
+		var here := Vector2(o.pos.x, o.pos.z)
+		var first := absi(hash(str(o.id) + ":look")) % RUIN_LOOKS
+		_looks[o.id] = [_roomiest(_look_room(str(o.id), here, str(o.kind)), first), here, str(o.kind)]
+	for pass_i in 6:
+		var moved := false
+		for o in order:
+			var lk: Array = _looks[o.id]
+			var room := _look_room(str(o.id), lk[1], lk[2])
+			var best := _roomiest(room, int(lk[0]))
+			if best != int(lk[0]) and float(room[best]) > float(room[lk[0]]):
+				lk[0] = best
+				moved = true
+		if not moved:
+			break
+
+
 func _plan_ruins() -> void:
+	_looks.clear()
 	var r := RandomNumberGenerator.new()
 	r.seed = world_seed + 4401
 	ruins.clear()
@@ -4849,7 +4916,8 @@ func _w_delve_find(item: String) -> void:
 
 
 ## A ruin's story as it is told when first come to: a far place's pointers filled in (see WPlaces.RUIN_STORIES):
-## <near> the nearest other place of its land, <rare> its land's nearest rare place (or <near> where none stands).
+## <near> the nearest other place of its land (a waste ruin: the nearest other waste ruin), <rare> its land's nearest
+## rare place (or <near> where none stands).
 func ruin_tale(r: Dictionary) -> String:
 	var hint := WRares.home_hint(self, r)
 	if hint != "":
@@ -4862,7 +4930,11 @@ func ruin_tale(r: Dictionary) -> String:
 	var near = null
 	var rare = null
 	for o in ruins:
-		if o.id == r.id or str(o.get("far", "")) != land or land == "":
+		if o.id == r.id or str(o.get("far", "")) != land:
+			continue
+		if land == "" and not o.has("rare") and not str(o.kind) in OLD_RUIN_KINDS:
+			continue   # a waste ruin points at the waste's other ruins (and the Round's stations)
+		if land == "" and o.has("rare") and str(o.get("far", "")) != "":
 			continue
 		var d := here.distance_to(Vector2(o.pos.x, o.pos.z))
 		if not o.has("rare") and (near == null or d < here.distance_to(Vector2(near.pos.x, near.pos.z))):
@@ -5472,10 +5544,33 @@ func _beast_tick(delta: float) -> void:
 			_beast_next += 1
 
 
-## Which land's beasts graze at a spot: a Far Shore's own on its shore, the waste's land elsewhere.
+## The ruins' small happenings (WRuinEvents): shown on every machine, taken up by one pilgrim, ended by the host.
+func _w_ruin_event(id: String, kind: String, at: Vector3, tier: int, sd: int) -> void:
+	if ruin_events:
+		ruin_events.show(id, kind, at, tier, sd)
+
+
+func _rq_ruin_event_use(by: int, id: String, sprung: bool) -> void:
+	if Net.authority() and ruin_events:
+		ruin_events.host_use(by, id, sprung)
+
+
+func _w_ruin_event_end(id: String, won: bool) -> void:
+	if ruin_events:
+		ruin_events.end(id, won)
+
+
+## Which land's beasts graze at a spot: a Far Shore's own on its shore, Quietglass's and the Domes' on those isles
+## (WBeast.FAR_FAUNA), the waste's land elsewhere.
 func beast_land(at: Vector3) -> String:
 	var la := land_at(at)
-	return la if la in FAR_SHORE_LANDS else terrain.biome_name(at.x, at.z)
+	if la in FAR_SHORE_LANDS:
+		return la
+	if maxf(absf(at.x), absf(at.z)) > WTerrain.N * WTerrain.CELL * 0.5:
+		var il := terrain.isle_at(at.x, at.z, 1.1)
+		if not il.is_empty() and WBeast.FAR_FAUNA.has(str(il.key)):
+			return str(il.key)
+	return terrain.biome_name(at.x, at.z)
 
 
 ## Whether a goat herd met now has a kid with it: often in the Thaw, when the herds give birth; now and then after.
@@ -6566,7 +6661,7 @@ func _build_ruin(r: Dictionary) -> void:
 		n.rotation.y = _ford_yaw(c)   # its stones run out across the water
 	var rd := RandomNumberGenerator.new()
 	rd.seed = hash(r.id) + 5
-	WDress.ruin(self, r.kind, n, rd, land_at(c))
+	WDress.ruin(self, r.kind, n, rd, land_at(c), ruin_look(r))
 	r["yaw"] = n.rotation.y
 	if r.kind == "hotspring":
 		hot_springs.append(c)
@@ -9100,6 +9195,8 @@ func _day_watch() -> void:
 	else:
 		breather = maxf(0.0, breather - 6.0)
 	_road_tick(6.0)
+	if ruin_events:
+		ruin_events.host_tick(6.0)
 	_roam_t -= 6.0
 	if _roam_t <= 0.0:
 		_roam_t = 30.0 if breather > 0.0 else randf_range(180.0, 240.0)
@@ -9161,6 +9258,9 @@ func _day_watch() -> void:
 					guards = GENTLE_FORMS   # the ground about the start is gentle, its ruins too
 				for k in n:
 					_spawn_near(guards[randi() % guards.size()], r.pos, 6.0, 14.0, true)
+				# And now and then someone or something is there already (WRuinEvents)
+				if ruin_events and not WPlaces.NAMED_RUINS.has(str(r.id)):
+					ruin_events.roll(r, tr, gentle_at(r.pos))
 
 
 ## A stray by day, or a pair: what that land breeds, come upon one of the fellowship in the open.
@@ -20048,7 +20148,10 @@ func debug_farvar() -> void:
 			if is_instance_valid(b) and b._body != null and b._body.get_child_count() > 0 and (b.spec.drops as Array).all(func(dd): return Items.DB.has(dd[0])):
 				built += 1
 			_w_beast_gone(b.id)
-	fauna_ok = fauna_ok and built == 9
+	var n_far := 0
+	for land in WBeast.FAR_FAUNA:
+		n_far += (WBeast.FAR_FAUNA[land] as Array).size()
+	fauna_ok = fauna_ok and built == n_far
 	bits.append("fauna=%s seen=%s built=%d" % [fauna_ok, seen, built])
 	# Far errands: ask for the land's goods, pay more than the waste's
 	var asks_ok := true
@@ -20770,6 +20873,234 @@ func debug_road4() -> void:
 	print("ROAD4 all=%s" % all_ok)
 	get_tree().quit()
 
+
+## Testing aid: the fifth beasts and the waste's ruins (0.41). Quietglass and the Thousand Domes have their own beasts
+## (two prey, one hunter), with bodies and drops the far errands there want; each of the waste's six old ruin kinds
+## has at least eight lines, and a waste ruin's line names the next ruin where it points; neighbouring ruins of a kind
+## never share a look, and the looks are built differently; ruin happenings roll by danger, and each is done once.
+func debug_beasts5() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	for i in inv.general_size():
+		inv.take_slot(i)
+	# 1. Fauna on the two isles: what grazes is the isle's own, each kind is built, and it drops what the isle wants
+	var fauna_ok := true
+	var seen := {}
+	for land in ["quiet", "domes"]:
+		var kinds: Array = WBeast.FAR_FAUNA.get(land, [])
+		fauna_ok = fauna_ok and kinds.size() == 3 and kinds.filter(func(k): return WBeast.KINDS[k].has("bite")).size() == 1
+		var spots: Array = ruins.filter(func(x): return str(x.get("far", "")) == land and not x.has("rare"))
+		var isle: Array = terrain.isles.filter(func(il): return str(il.key) == land)
+		if not isle.is_empty():
+			# (and a few spots of open ground on the isle itself, should its ruins stand where nothing grazes)
+			for k in 8:
+				var q: Vector2 = isle[0].c + Vector2.from_angle(k * TAU / 8.0) * float(isle[0].r) * 0.45
+				spots.append({"pos": Vector3(q.x, terrain.height_at(q.x, q.y), q.y)})
+		var got := {}
+		for sp in spots.slice(0, 16):
+			for id in beasts.keys():
+				_w_beast_gone(id)
+			player.place(sp.pos + Vector3(0, 1.0, 0), 0.0)
+			await get_tree().process_frame
+			for t in 14:
+				_beast_t = 0.0
+				_beast_tick(0.1)
+			for id in beasts:
+				if is_instance_valid(beasts[id]):
+					got[beasts[id].kind] = true
+			if got.size() >= 2:
+				break
+		seen[land] = got.keys()
+		fauna_ok = fauna_ok and not got.is_empty() and got.keys().all(func(k): return k in kinds)
+		fauna_ok = fauna_ok and beast_land(Vector3(isle[0].c.x, 0, isle[0].c.y)) == land if not isle.is_empty() else false
+	for id in beasts.keys():
+		_w_beast_gone(id)
+	var built := 0
+	var drops_ok := true
+	var wanted_ok := true
+	for land in ["quiet", "domes"]:
+		var goods: Array = (WQuests.FAR_GOODS[land] as Array).map(func(g): return str(g[0]))
+		var own := 0
+		for k in WBeast.FAR_FAUNA.get(land, []):
+			var b := _w_beast(910000 + built, k, player.global_position + Vector3(4.0 + built, 0.5, 0))
+			await get_tree().process_frame
+			if is_instance_valid(b) and b._body != null and b._body.get_child_count() > 0:
+				built += 1
+			drops_ok = drops_ok and (b.spec.drops as Array).all(func(dd): return Items.DB.has(dd[0]))
+			if (b.spec.drops as Array).any(func(dd): return str(dd[0]) in goods):
+				own += 1
+			b.take(99999.0, Net.me())
+			await get_tree().process_frame
+			drops_ok = drops_ok and not b.is_alive()
+		wanted_ok = wanted_ok and own >= 2
+	wanted_ok = wanted_ok and Items.RECIPES.any(func(rc): return rc.cost.has("pale_pelt")) and Items.RECIPES.any(func(rc): return rc.cost.has("crab_shell"))
+	fauna_ok = fauna_ok and built == 6 and drops_ok and wanted_ok
+	print("BEASTS5 fauna=%s seen=%s built=%d drops=%s wanted=%s" % [fauna_ok, seen, built, drops_ok, wanted_ok])
+	# 2. Lines: eight or more for each old kind, and every waste ruin's line told whole (its pointer filled in)
+	var lines_ok: bool = OLD_RUIN_KINDS.all(func(k): return (WPlaces.RUIN_STORIES.get(k, []) as Array).size() >= 8)
+	var waste: Array = ruins.filter(func(x): return str(x.kind) in OLD_RUIN_KINDS and not x.has("far") and not x.has("isle"))
+	var pointed := 0
+	for r in waste:
+		var raw := WPlaces.ruin_story(str(r.id), str(r.kind))
+		var told := ruin_tale(r)
+		if "<" in told or told == "":
+			lines_ok = false
+		if "<near>" in raw and WRares.home_hint(self, r) == "":
+			pointed += 1
+			lines_ok = lines_ok and not "the next place along" in told
+	var per_kind := {}
+	for k in OLD_RUIN_KINDS:
+		per_kind[k] = (WPlaces.RUIN_STORIES[k] as Array).size()
+	print("BEASTS5 lines=%s per_kind=%s waste=%d pointed=%d" % [lines_ok, per_kind, waste.size(), pointed])
+	# 3. Looks: no two ruins of a kind within LOOK_APART share one; every kind shows more than one; old places kept
+	var same := 0
+	var pairs := 0
+	var near_same := 0
+	var used := {}
+	for i in waste.size():
+		var a: Dictionary = waste[i]
+		var la := ruin_look(a)
+		if not WPlaces.NAMED_RUINS.has(str(a.id)):
+			used[str(a.kind) + str(la)] = true
+		for j in range(i + 1, waste.size()):
+			var b: Dictionary = waste[j]
+			if b.kind != a.kind or WPlaces.NAMED_RUINS.has(str(a.id)) or WPlaces.NAMED_RUINS.has(str(b.id)):
+				continue
+			if Vector2(a.pos.x, a.pos.z).distance_to(Vector2(b.pos.x, b.pos.z)) < LOOK_APART:
+				pairs += 1
+				if ruin_look(b) == la:
+					same += 1
+	# The nearest of a kind (within LOOK_APART) never looks the same
+	for a in waste:
+		if not _looks_ruin(a):
+			continue
+		var nb = null
+		for b in waste:
+			if b.id == a.id or b.kind != a.kind or not _looks_ruin(b):
+				continue
+			var d := Vector2(a.pos.x, a.pos.z).distance_to(Vector2(b.pos.x, b.pos.z))
+			if d < LOOK_APART and (nb == null or d < Vector2(a.pos.x, a.pos.z).distance_to(Vector2(nb.pos.x, nb.pos.z))):
+				nb = b
+		if nb != null and ruin_look(nb) == ruin_look(a):
+			near_same += 1
+	var varied := OLD_RUIN_KINDS.filter(func(k): return range(RUIN_LOOKS).filter(func(l): return used.has(k + str(l))).size() >= 2).size()
+	# Each look is built differently (what stands there), with the same dice
+	var differ := 0
+	var at0: Vector3 = player.global_position + Vector3(40, 0, 40)
+	for k in OLD_RUIN_KINDS:
+		var sigs := {}
+		for l in RUIN_LOOKS:
+			var nd := Node3D.new()
+			add_child(nd)
+			nd.position = at0
+			var rd := RandomNumberGenerator.new()
+			rd.seed = 77
+			WDress.ruin(self, k, nd, rd, "ash", l)
+			var names: Array = []
+			for c in nd.find_children("*", "Node3D", true, false):
+				if c is MeshInstance3D and (c as MeshInstance3D).mesh:
+					names.append(str((c as MeshInstance3D).mesh.resource_name if (c as MeshInstance3D).mesh.resource_name != "" else (c as MeshInstance3D).mesh.get_class()))
+			names.sort()
+			sigs[str(names.size()) + ":" + ",".join(names).md5_text()] = true
+			nd.queue_free()
+		if sigs.size() == RUIN_LOOKS:
+			differ += 1
+	# The old places stand where they did: the ruins' places and the vault chests are the dice's, as before
+	var kept := true
+	for r in waste:
+		if str(r.kind) == "vault" and crates.has(str(r.id) + "_1"):
+			var want: Vector3 = Vector3(r.pos.x, 0, r.pos.z) + Vector3(0, 0, 3.5).rotated(Vector3.UP, float(r.get("yaw", 0.0)))
+			var c1: Vector3 = crates[str(r.id) + "_1"].pos
+			kept = kept and Vector2(c1.x, c1.z).distance_to(Vector2(want.x, want.z)) < 0.05
+	var looks_ok: bool = near_same == 0 and same * 10 <= pairs and varied == OLD_RUIN_KINDS.size() and differ == OLD_RUIN_KINDS.size() and kept
+	print("BEASTS5 looks=%s pairs=%d same=%d nearest_same=%d varied=%d differ=%d kept=%s" % [looks_ok, pairs, same, near_same, varied, differ, kept])
+	# 4. Happenings: rolled by danger (squatters only on the gentle ground, no nests at danger 1), each taken up once
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5150
+	var by_tier := {}
+	for t in range(1, 6):
+		var c := {"squatter": 0, "cache": 0, "nest": 0}
+		for i in 400:
+			c[WRuinEvents.pick(t, false, rng)] += 1
+		by_tier[t] = c
+	var gentle_only := range(50).all(func(_i): return WRuinEvents.pick(3, true, rng) == "squatter")
+	var roll_ok: bool = gentle_only and by_tier[1].nest == 0 and by_tier[1].squatter > by_tier[1].cache and by_tier[5].nest > by_tier[5].squatter \
+		and by_tier[3].cache > 0 and by_tier[3].nest > 0 and by_tier[3].squatter > 0
+	# A real roll at a ruin: some of many come up, and each sets a happening down where every machine sees it
+	var rolled := 0
+	var test_r: Dictionary = waste[waste.size() / 2]
+	for i in 60:
+		var kd: String = ruin_events.roll(test_r, 4, false, rng)
+		if kd != "":
+			rolled += 1
+			ruin_events.end(str(test_r.id), false)
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	await get_tree().process_frame
+	roll_ok = roll_ok and rolled >= 5 and rolled <= 40
+	print("BEASTS5 rolls=%s tiers=%s gentle=%s rolled=%d/60" % [roll_ok, by_tier, gentle_only, rolled])
+	var done := {}
+	var spot: Vector3 = test_r.pos
+	player.place(spot + Vector3(0, 1.0, 0), 0.0)
+	await get_tree().process_frame
+	for kd in ["squatter", "cache", "cache", "nest"]:
+		var rid := "%s_test_%d" % [kd, done.size()]
+		var at := spot + Vector3(8.0, 0, 0)
+		at.y = terrain.height_at(at.x, at.z)
+		_w_ruin_event(rid, kd, at, 3, 99 + done.size())
+		var have_before := _pack_total()
+		var hp0: float = player.health
+		if kd == "squatter":
+			ruin_events.use(rid)   # nothing to eat: no trade
+			var refused: bool = ruin_events.active.has(rid) and _pack_total() == have_before
+			inv.add("meat", 1)
+			ruin_events.use(rid)
+			done["squatter"] = refused and not ruin_events.active.has(rid) and _pack_total() > have_before
+		elif kd == "cache":
+			player.crouch_k = 1.0 if not done.has("cache_low") else 0.0
+			ruin_events.use(rid)
+			var got: bool = not ruin_events.active.has(rid) and _pack_total() > have_before
+			if not done.has("cache_low"):
+				done["cache_low"] = got and player.health == hp0
+			else:
+				done["cache_sprung"] = got and player.health < hp0
+			player.crouch_k = 0.0
+		else:
+			# Not while its makers are about it; then it is searched
+			var f = _spawn_one("spider", at, 1.0, 3.0, true)
+			await get_tree().process_frame
+			ruin_events.use(rid)
+			var held: bool = ruin_events.active.has(rid)
+			for e in enemies:
+				if is_instance_valid(e):
+					e.queue_free()
+			await get_tree().process_frame
+			ruin_events.use(rid)
+			done["nest"] = (held or f == null) and not ruin_events.active.has(rid) and _pack_total() > have_before
+		player.health = player.max_health
+	# One left alone goes
+	_w_ruin_event("left_test", "cache", spot + Vector3(-8, 0, 0), 2, 7)
+	ruin_events.host_tick(WRuinEvents.LAST + 1.0)
+	done["fades"] = not ruin_events.active.has("left_test")
+	done["flags"] = flags.has("ruinev_squatter") and flags.has("ruinev_cache") and flags.has("ruinev_nest")
+	var events_ok: bool = roll_ok and done.values().all(func(v): return v) and done.size() == 6
+	print("BEASTS5 events=%s done=%s" % [events_ok, done])
+	var all_ok: bool = fauna_ok and lines_ok and looks_ok and events_ok
+	print("BEASTS5 all=%s" % all_ok)
+	get_tree().quit()
+
+
+func _pack_total() -> int:
+	var n := 0
+	for sl in inv.slots:
+		if sl != null:
+			n += int(sl.n)
+	return n
 
 ## Testing aid: the shrine-bowl trials (WBowls). No teller speaks of a bowl before the eighth fire; then the coals
 ## step points to them, and on each shore the teller gives the tale, the helper the oil, and the bowl's vigil
@@ -25219,8 +25550,9 @@ func debug_farisles() -> void:
 		print("FARISLE %s kinds=%s chest=%s chest_in=%s keepers=%d inside=%d dry=%s level=%s folk=%s safe=%s clear=%s apart=%s event=%s foes=%d only=%s" % [key, kinds, chest, chest_in, keepers, inside, dry, level, folk, safe, clear, apart, came, foes, only])
 		out.append("%s own=%s stories=%s delve=%s camp=%s event=%s" % [key, own, stories, chest and chest_in and inside > 0, dry and level and folk and safe and clear and apart, came and foes > 0 and only])
 	print("FARISLES " + " ".join(out))
-	# The waste and the far reaches keep their own six kinds: the far lands' kinds stand only on their isles
-	var waste_ok := ruins.all(func(r): return str(r.get("far", "")) != "" or WPlaces.NAMED_RUINS.has(r.id) or r.kind in OLD_RUIN_KINDS or r.kind == "keep")
+	# The waste and the far reaches keep their own six kinds: the far lands' kinds stand only on their isles (the
+	# Round's stations, the home lands' rare places, are their own)
+	var waste_ok := ruins.all(func(r): return str(r.get("far", "")) != "" or WPlaces.NAMED_RUINS.has(r.id) or r.kind in OLD_RUIN_KINDS or r.kind == "keep" or r.has("rare"))
 	print("FARISLES waste_kinds=%s" % waste_ok)
 func debug_steppe() -> void:
 	while not ready_world:

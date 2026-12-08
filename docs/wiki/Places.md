@@ -56,6 +56,20 @@ Keeping a festival is a moment of its own: a title ("Lantern Night at The Quiet 
 
 The waste is made of six lands, each with its own ground, its own weather and its own great one: Ash, Dunes, Salt, Forest, Basalt, Marsh.
 
+## The waste's ruins
+
+The waste is scattered with ruins of six old kinds: caravan wrecks, fallen shrines, broken towers, abandoned camps, sealed vaults and standing stones. Each kind has ten things that may have happened there, told the first time you come; some point the way to the next ruin along ("The wheel ruts run on past the wreck toward Bitter Crossing, to the north-east").
+
+**Each kind has three looks.** A wreck may be a caravan overturned, a ring of wagons drawn up against the night, or four wagons strung out along the road. A shrine is an altar in a ring of pillars, a roofless wayside chapel with its pews, or a grave-garden round a little tomb. A tower stands with its top fallen, as a square watch-tower with its windows, or as a stump with its upper half lying in the ash. A camp is tents round a cold fire, a family's camp by a cart with washing on a line, or tents dug in behind sand-bags. A vault's tomb is the same in each, but about it the dead may be dragged out before the door, or the yard still fenced and kept. Standing stones are a ring, an avenue of two rows to a stone table, or a ring of rough boulders round one great leaning stone. Two ruins of a kind close together never look the same. The look is the ruin's own, so a world from before keeps every ruin where it stood, chests too; only how they are dressed is new.
+
+**Something may be there already.** Now and then, as a ruin's guard rises, something else is there too, more often where the danger is higher:
+
+- **A squatter** by a little fire, most often on the gentle ground. Share a meal (stew, meat or raw meat) and they open their bundle for you: rounds, salt, papers, matches and the like. Some of them have a word about the ruins near by.
+- **A wired cache** under a cairn, its lid wired to a charge. Crouch to ease the wire off and the box is yours. Stand, and it goes off in your face, and you get half of what it held.
+- **A nest** of the land's forms (spiders, swarms, howlers), from danger 2. Clear them off it, then search it: bone, hide, feathers, coin, rounds, now and then a fine fitting.
+
+What each gives grows with the danger, as roaming events do. One left alone is gone in about ten minutes. The first of each is a title card.
+
 ## The Order's keeps
 
 Three keeps of the Order stand on the edges of the hard lands, one each on the Salt Flats (**the Salt Keep**), the Tar Marsh (**the Marsh Keep**) and the Basalt Heights (**the Basalt Keep**). Each is a broken wall about a yard, a tower cut down to its stump and a stair up onto the wall, far out where the danger is 3 or 4. The land's own forms hold each one. Its chest keeps the keepers' **day-book**, which the beacon road sends you for (see [[The Ashen Waste]]); otherwise it holds what the Order left. Ione marks all three on your map when she asks for the books. They count as ruins of their land, for its steps of being known and for surveys from high places. Every world has them, older ones too: they are laid last, clear of everything that already stood. A world with no room for one in a land has none there, and the road wants one book fewer.

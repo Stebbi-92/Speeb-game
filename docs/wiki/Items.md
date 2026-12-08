@@ -90,6 +90,8 @@ Everything that can be carried in the Ashen Waste. Worth is in salt, the coin of
 | **White Pelt** | 20 | 18 | Thick white fur from the Frostmark's foxes and lynxes. Cuts into 4 cloth, or sells well in the far towns. |
 | **Dune Cat Pelt** | 20 | 18 | A sand-coloured pelt from the Sunward Reach. Cuts into 4 cloth, or sells well in the far towns. |
 | **Steppe Wolf Pelt** | 20 | 18 | Grey wolf fur from the Pale Steppe. Cuts into 4 cloth, or sells well in the far towns. |
+| **Pale Pelt** | 20 | 18 | White fur with a sheen like frosted glass, from Quietglass's stalkers and hares. Cuts into 4 cloth, or sells well in the far towns. |
+| **Grey Crab Shell** | 30 | 10 | A grey crab's back from the Thousand Domes' shore. Two make 1 scrap iron (ground to a grit for mending); the Domes ask for it. |
 
 ## Ammunition
 
