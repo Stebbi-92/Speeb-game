@@ -70,7 +70,7 @@ const MAIN := [
 	{"t": "recover", "crate": "rare_command_0", "item": LAST_ORDER, "text": "Eight fires burn. Word comes over the sea from Sigrun at Hearthholm: Dren of the Thousand Domes left a last order for the night the Mouth comes up. Find it in the order-safe of the Command Dome, <dir:R:rare_command:gallowmere> across the sea, and bring it to her."},
 	{"t": "talk", "who": "sigrun", "text": "Bring Dren's last order to Sigrun, the law-speaker of Hearthholm on the Frostmark.",
 		"ask": "Dren's last order. It is still sealed.",
-		"say": "\"Open when the light at sea is lit.\" Well, it is lit. Give me the knife.\n\nHe writes like a man counting shells. To every dome: when the ninth fire is lit again, the thing below will come up to put it out. It does not put out a fire with its hands. It breathes on it, three times, and each breath must be broken at the bowl, by someone standing in the light. Never step out of the light. It puts out only what is left alone.\n\nAnd at the end: we built these domes to hide in. Do not hide. Go up the hill.\n\nKeep the paper. I have it by heart now; we keep words here. Go to your warden at Gallowmere. He will know what the ninth bowl wants."},
+		"say": "\"Open when the light at sea is lit.\" Well, it is lit. Give me the knife.\n\nHe writes like a man counting shells. To every dome: when the ninth fire is lit again, the thing below will come up to put it out. It does not put out a fire with its hands. It breathes on it, three times, and each breath must be broken at the bowl, by someone standing in the light. Never step out of the light. It puts out only what is left alone.\n\nAnd at the end: we built these domes to hide in. Do not hide. Go up the hill.\n\nKeep the paper. I have it by heart now; we keep words here. Go to your warden at Gallowmere. He will know what the ninth bowl wants.\n\nBut sit with Halvard by the hearth before you sail. He keeps the Order's old bargain with the Frost Bowl, out by the Ice Hall, and the ninth fire took a coal from it every winter. It is a short walk from here, and a long way back."},
 	{"t": "talk", "who": "corvin", "text": "Eight fires burn, and Dren's order is read. Return to the warden of Gallowmere.",
 		"ask": "Eight are burning. What now?",
 		"say": "Now it is angry. I have not heard it this loud since I was a boy.\n\nThe ninth bowl stands at the lip of the mouth, <dir:B:8:gallowmere> of here, choked with earth and fouled besides. It wants a coal from every far shore: the Frostmark, the Sunward Reach, the Pale Steppe. Each has a shrine-bowl the Order built, and the people there still remember how it was kept. Ask them. Light the bowls, keep them, and carry one coal from each.\n\nThen pour the oil. The thing below will come up to put it out. If you keep that flame, it will have to go back down, and stay down.\n\nTake this. It is the last oil Gallowmere hid from the dark. I never had the courage to use it. Gallowmere will stand with you on the lip. That is the least we owe.",
@@ -371,29 +371,30 @@ const STORIES := {
 				"say": "Two caravans came in by the rim before the sun was up. Two. Asha cried, and then she said it was the dust.\n\nTake this, from the mirror's stores. It burns again tonight."},
 		], "reward": {"salt": 110, "items": [["sunglass", 3], ["fittings_storied", 1]], "rep": 3}},
 	# Hob the Round-Walker's tales (0.37, WWayfarer): told at whichever station of the Round he stands by, each going
-	# out to the next land's station; he walks on as each is done. Between the third fire and the fourth.
+	# out to the next land's station; he walks on ahead to the station after as each is taken up, and hears its end
+	# there, so the Round is walked once round and never back. Between the third fire and the fourth.
 	"round1": {"title": "A Bead Short", "giver": "hob", "at": "round", "fires": 3,
-		"pitch": "You walk the waste with your eyes open. So did the pilgrims of the Round, before the fires went out: six stations, one in every land, and a bead from each on a string.\n\nMy wife and I walked it forty times. Her string is one bead short. The second station is the Sunk Caravanserai in the dunes, <dir:R:rare_dunes:round> of here. The innkeeper kept the beads in her strongbox, and things live in the rooms under it now. Fetch me a bead, and I will walk on.",
+		"pitch": "You walk the waste with your eyes open. So did the pilgrims of the Round, before the fires went out: six stations, one in every land, and a bead from each on a string.\n\nMy wife and I walked it forty times. Her string is one bead short. The second station is the Sunk Caravanserai in the dunes, <dir:R:rare_dunes:round> of here. The innkeeper kept the beads in her strongbox, and things live in the rooms under it now. Fetch me a bead.\n\nI will not wait here for it. I will walk on ahead to the third station, the Sleepers' Oak in the forest, <dir:R:rare_forest:round> of here, and you can bring it to me there. It is on your way round.",
 		"steps": [
 			{"t": "recover", "crate": "rare_dunes_0", "item": "round_bead", "text": "Search the strongbox in the gate-house of the Sunk Caravanserai, <dir:R:rare_dunes:round> of Hob, for a bead of the Round."},
-			{"t": "talk", "who": "hob", "text": "Bring the bead to Hob, by the Lamplighter's Grave.", "ask": "A bead from the Caravanserai's strongbox.",
-				"say": "Sand-coloured, and the ring cut deep. That is the one. She lost hers in the dunes the year the wells went bad, and would not let me go back for it.\n\nThere. Five and one. I will walk on to the third station, the Sleepers' Oak in the forest. Look for me there, if you want the rest of it.", "take": ["round_bead", 1]},
+			{"t": "talk", "who": "hob", "text": "Bring the bead to Hob, who has walked on ahead to the Sleepers' Oak in the forest.", "ask": "A bead from the Caravanserai's strongbox.",
+				"say": "Sand-coloured, and the ring cut deep. That is the one. She lost hers in the dunes the year the wells went bad, and would not let me go back for it.\n\nThere. Five and one. The Oak is a good station; the spores keep off it, and so does most else. Sit a while, if you want the rest of it.", "take": ["round_bead", 1]},
 		], "reward": {"salt": 50, "items": [["coin", 3], ["salve", 2]], "rep": 0}},
 	"round2": {"title": "The Night at the White Choir", "giver": "hob", "at": "round", "after": "done_round1",
-		"pitch": "You found me. The Oak is a good station; the spores keep off it, and so does most else.\n\nThe fourth is the White Choir on the Salt Flats, <dir:R:rare_salt:round> of here. The diggers stand in rows there, and on a clear night they come down off the pan. My wife held the Choir one night, dusk to dawn, so a caravan could cross. Nobody has held it since, and the caravans go the long way round.\n\nHold it for one night. Then come and tell me what they sang.",
+		"pitch": "The fourth station is the White Choir on the Salt Flats, <dir:R:rare_salt:round> of here. The diggers stand in rows there, and on a clear night they come down off the pan. My wife held the Choir one night, dusk to dawn, so a caravan could cross. Nobody has held it since, and the caravans go the long way round.\n\nHold it for one night. I will walk on ahead to the fifth station, the Causeway of Doors in the marsh, <dir:R:rare_marsh:round> of here. Come and tell me there what they sang.",
 		"steps": [
 			{"t": "watch", "ruin": "rare_salt", "n": 8, "text": "Hold the White Choir on the Salt Flats, <dir:R:rare_salt:round> of Hob, through one night: kill 8 that come to it after dark. It holds at dawn."},
-			{"t": "talk", "who": "hob", "text": "Tell Hob at the Sleepers' Oak that the White Choir held till dawn.", "ask": "The Choir held till dawn.",
-				"say": "And what did they sing? The names of the stations, I expect. They always did, one after the other, and never got to the end.\n\nThe caravans will cross again. I will tell them so, as I go. I am walking on to the fifth, the Causeway of Doors in the marsh."},
+			{"t": "talk", "who": "hob", "text": "Tell Hob, who has walked on ahead to the Causeway of Doors in the marsh, that the White Choir held till dawn.", "ask": "The Choir held till dawn.",
+				"say": "And what did they sing? The names of the stations, I expect. They always did, one after the other, and never got to the end.\n\nThe caravans will cross again. I told them so, as I came. This is the fifth, the Causeway: doors standing in the water, opening on nothing. I like it here."},
 		], "reward": {"salt": 70, "items": [["salt_crystal", 4], ["bandage", 3]], "rep": 0}},
 	"round3": {"title": "The Last Station", "giver": "hob", "at": "round", "after": "done_round2",
-		"pitch": "The fifth station. My knees will not take me up the Heights to the sixth; the stone is too hot and I am too old.\n\nThe last is the Glass Forge on the Basalt Heights, <dir:R:rare_basalt:round> of here. When the Round was walked the pilgrims hung their strings at the forge and went home. Take hers. Hang it there, with the others, where she would have.",
+		"pitch": "The fifth station. My knees are slow on the Heights now; the stone is hot and I am old.\n\nThe last is the Glass Forge on the Basalt Heights, <dir:R:rare_basalt:round> of here. When the Round was walked the pilgrims hung their strings at the forge and went home. Take hers. Go on ahead and hang it there, with the others, where she would have. I will come up behind you, slowly, and be at the forge by the time it is hung.",
 		"hands": [["round_string", 1]],
 		"steps": [
 			{"t": "reach", "ruin": "rare_basalt", "leave": ["round_string", 1], "left": "You hang the string on the forge's hook, among the others. Some of them have been there a hundred years.",
 				"text": "Carry Hob's string of beads to the Glass Forge on the Basalt Heights, <dir:R:rare_basalt:round> of Hob, and hang it at the forge."},
-			{"t": "talk", "who": "hob", "text": "Tell Hob at the Causeway of Doors that the string hangs at the Glass Forge.", "ask": "Her string hangs at the forge, with the others.",
-				"say": "With the others. Good. Then the Round is walked, the forty-first time, and I did not have to do the hard part.\n\nI will go up there myself, slowly, and sit by it a while. A pedlar can sell from any station. Take these. I was keeping them for her."},
+			{"t": "talk", "who": "hob", "text": "Tell Hob, who has come up slowly behind you to the Glass Forge, that the string hangs there.", "ask": "Her string hangs at the forge, with the others.",
+				"say": "With the others. Good. Then the Round is walked, the forty-first time, and I did not have to do the hard part.\n\nI will sit by it a while. A pedlar can sell from any station. Take these. I was keeping them for her."},
 		], "reward": {"salt": 100, "items": [["fittings_storied", 1], ["coin", 6]], "rep": 0}},
 	# The open sea's own (0.37, WOpenSea): Ronja Greywake, met on her barge out on the water toward the Bell-Wound.
 	# Offered only where the world found room on the water for the ferry, the bell-buoy and the chapel.
@@ -483,6 +484,14 @@ func from_data(d: Dictionary) -> void:
 	quests.main.steps = MAIN
 	if quests.main.state == "done":
 		w.flags["done_main"] = true
+	# Hob's tales offered or under way in an older save: their words as now (he walks on ahead to hear their end)
+	var hobs: Array = quests.values()
+	for k in offers:
+		hobs.append_array(offers[k])
+	for hq in hobs:
+		if hq is Dictionary and str(hq.get("story", "")) in WWayfarer.TALES and hq.get("steps", []).size() == STORIES[str(hq.story)].steps.size():
+			hq.steps = story(str(hq.story)).steps.duplicate(true)
+			hq.pitch = story(str(hq.story)).pitch
 	for qid in quests:
 		_place_things(qid)
 	offer_stories()   # a tale that came due since the last dawn (an older save past the eighth fire)

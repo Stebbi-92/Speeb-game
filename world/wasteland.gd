@@ -20670,10 +20670,14 @@ func debug_road4() -> void:
 			if not WIsleFolk.tale_ready(self, sid):
 				steps_seen.append("%s=not_here" % sid)
 				break
+			var told_at: Vector3 = people.hob.pos
 			quests.rq_accept(Net.me(), WWayfarer.AT, "story_" + sid)
 			await get_tree().create_timer(0.3).timeout
 			var tq: Dictionary = quests.quests.get("story_" + sid, {})
 			var ok := offered and str(tq.get("state", "")) == "active"
+			# He walks on ahead as soon as the tale is taken up, and hears its end at the next station
+			wayfarer.local_tick(5.0)
+			ok = ok and wayfarer.stop == ti + 1
 			match sid:
 				"round1":
 					var got: int = take_out.call("rare_dunes_0", "round_bead")
@@ -20701,7 +20705,7 @@ func debug_road4() -> void:
 				said_h = str(o[1].call())
 			await get_tree().create_timer(0.5).timeout
 			ok = ok and to_hob and said_h.length() > 60 and flags.has("done_" + sid)
-			var before: Vector3 = people.hob.pos
+			var before: Vector3 = told_at
 			wayfarer.local_tick(5.0)
 			var gone_on: bool = wayfarer.stop == ti + 1 and (people.hob.pos as Vector3).distance_to(gpos(wayfarer.stop_pos(ti + 1))) < 1.0 \
 				and (before.distance_to(people.hob.pos) > 30.0 or not WPlaces.ruin_at.has(WWayfarer.STOPS[ti + 1]))
@@ -21925,6 +21929,8 @@ const SAFETY_CAMP := 15
 const SAFETY_DECAY := 3       ## a day: roads not kept slip back
 const SAFETY_FLED := 6        ## a band left alone digs in
 const SAFETY_CAMP_DECAY := 8  ## a day, for each raid camp standing near
+const BEACON_HOLD := 700.0    ## a town this near a lit beacon has its roads kept by the fire: they slip only
+const SAFETY_HELD_DECAY := 1  ## this much a day (raid camps near still cost it), so a lit land asks fewer pleas
 const DEED_STEP := 10         ## safety earned for one more step of standing
 var safety := {}              ## town -> 0..100
 var deeds := {}               ## town -> {name: points not yet counted toward standing}
@@ -21986,13 +21992,13 @@ func _w_safety(town: String, amount: int, who: String) -> void:
 		hud.notify("The roads about %s are %s now." % [WPlaces.SETTLEMENTS[town].name, safety_word(safety_of(town)).to_lower()])
 
 
-## Each dawn the roads slip back a little, and more where raid camps stand near: keeping a town safe
-## means going out and clearing its roads.
+## Each dawn the roads slip back a little (less where a lit beacon stands near the town), and more where raid
+## camps stand near: keeping a town safe means going out and clearing its roads.
 func _safety_dawn() -> void:
 	if not Net.authority():
 		return   # the host keeps the count, and tells everyone, so a late joiner's towns agree with it
 	for k in WPlaces.SETTLEMENTS:
-		var drop := SAFETY_DECAY
+		var drop := SAFETY_HELD_DECAY if beacon_keeps(k) else SAFETY_DECAY
 		if events:
 			for id in events.active:
 				var e: Dictionary = events.active[id]
@@ -22001,6 +22007,16 @@ func _safety_dawn() -> void:
 		safety[k] = maxi(0, safety_of(k) - drop)
 	if Net.online:
 		shared("_w_safety_all", [safety.duplicate()])
+
+
+## Whether a lit beacon stands near enough to a town to keep its roads (they slip back more slowly).
+func beacon_keeps(town: String) -> bool:
+	if not WPlaces.SETTLEMENTS.has(town):
+		return false
+	for i in lit:
+		if WPlaces.spos(town).distance_to(WPlaces.bpos(int(i))) < BEACON_HOLD:
+			return true
+	return false
 
 
 func _w_safety_all(d: Dictionary) -> void:
@@ -24832,7 +24848,8 @@ func debug_worlddump() -> void:
 				"ruin": str(s.get("ruin", "")), "crate": str(s.get("crate", "")), "at": str(s.get("at", "")), "beast": str(s.get("beast", "")),
 				"n": int(s.get("n", 0)), "opts": (s.get("opts", []) as Array).map(func(o): return str(o.get("who", "")))})}
 	# Hob the Round-Walker (WWayfarer): where he stands as 0 to 3 of his tales are told
-	d.wayfarer = {"who": WWayfarer.WHO, "stops": [], "tales": WWayfarer.TALES}
+	d.wayfarer = {"who": WWayfarer.WHO, "stops": [], "tales": WWayfarer.TALES, "ahead": WWayfarer.AHEAD}
+	d.safety = {"decay": SAFETY_DECAY, "held_decay": SAFETY_HELD_DECAY, "hold": BEACON_HOLD, "plea": 25}
 	if wayfarer:
 		for i in WWayfarer.STOPS.size():
 			d.wayfarer.stops.append(v2.call(gpos(wayfarer.stop_pos(i))))
@@ -26298,4 +26315,131 @@ func debug_fargear() -> void:
 	all = all and old_ok
 	print("FARGEAR " + "  ".join(bits))
 	print("FARGEAR all=%s" % all)
+	get_tree().quit()
+
+
+## Testing aid (pace5): what was done so that a normal road lands near its hours again, without cutting anything.
+## 1. A lit beacon keeps the roads of a town near it: they slip SAFETY_HELD_DECAY a dawn, not SAFETY_DECAY.
+## 2. Hob walks on ahead as each tale is taken up, and hears its end at the next station (the Round walked once
+##    round); an older save's Hob tale under way gets the new words on load.
+## 3. Sigrun, reading Dren's order, bids you sit with Halvard (the Frost Bowl's teller, in her own town) first.
+func debug_pace5() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var bits: Array = []
+	# 1. Roads kept by a lit beacon
+	var lit0: Array = lit.duplicate()
+	lit.clear()
+	var held := ""
+	var free := ""
+	var bi := -1
+	for i in WPlaces.BEACONS.size():
+		for k in WPlaces.SETTLEMENTS:
+			if WPlaces.spos(k).distance_to(WPlaces.bpos(i)) < BEACON_HOLD * 0.8:
+				held = k
+				bi = i
+				break
+		if held != "":
+			break
+	var camp_cost := func(k: String) -> int:
+		var c := 0
+		if events:
+			for id in events.active:
+				var e: Dictionary = events.active[id]
+				if e.kind == "camp" and Vector2(e.pos.x, e.pos.z).distance_to(WPlaces.spos(k)) < SAFETY_REACH + 100.0:
+					c += SAFETY_CAMP_DECAY
+		return c
+	var roads_ok := false
+	if bi >= 0:
+		lit.append(bi)
+		for k in WPlaces.SETTLEMENTS:
+			if not beacon_keeps(k):
+				free = k
+				break
+		var s0 := {}
+		for k in WPlaces.SETTLEMENTS:
+			s0[k] = safety_of(k)
+		safety[held] = 50
+		safety[free] = 50
+		var ch: int = camp_cost.call(held)
+		var cf: int = camp_cost.call(free)
+		_safety_dawn()
+		var dh := 50 - safety_of(held)
+		var df := 50 - safety_of(free)
+		roads_ok = beacon_keeps(held) and not beacon_keeps(free) and dh == SAFETY_HELD_DECAY + ch and df == SAFETY_DECAY + cf and SAFETY_HELD_DECAY < SAFETY_DECAY
+		lit.clear()
+		var unlit_drop := 0
+		safety[held] = 50
+		_safety_dawn()
+		unlit_drop = 50 - safety_of(held)
+		roads_ok = roads_ok and unlit_drop == SAFETY_DECAY + ch and not beacon_keeps(held)
+		for k in s0:
+			safety[k] = s0[k]
+		bits.append("roads held=%s(-%d) free=%s(-%d) dark=-%d" % [held, dh, free, df, unlit_drop])
+	else:
+		bits.append("roads no_town_near_a_beacon")
+	lit = lit0
+	# 2. Hob walks on ahead
+	var hob_ok := people.has("hob") and wayfarer != null and WWayfarer.AHEAD
+	if hob_ok:
+		for sid in WWayfarer.TALES:
+			flags.erase("done_" + sid)
+			quests.quests.erase("story_" + sid)
+		quests.offers.erase(WWayfarer.AT)
+		wayfarer.local_tick(5.0)
+		var at0 := wayfarer.stop == 0
+		var ml0 = flags.get("most_lit", null)
+		flags["most_lit"] = 3
+		quests.offer_stories()
+		var offered: bool = quests.offers_from("hob").any(func(o): return o.get("story", "") == "round1")
+		var told_at: Vector3 = people.hob.pos
+		quests.rq_accept(Net.me(), WWayfarer.AT, "story_round1")
+		await get_tree().create_timer(0.3).timeout
+		wayfarer.local_tick(5.0)
+		var tq: Dictionary = quests.quests.get("story_round1", {})
+		var ahead: bool = str(tq.get("state", "")) == "active" and wayfarer.walked() == 1 and wayfarer.stop == 1 \
+			and (people.hob.pos as Vector3).distance_to(gpos(wayfarer.stop_pos(1))) < 1.0 \
+			and (told_at.distance_to(people.hob.pos) > 30.0 or not WPlaces.ruin_at.has(WWayfarer.STOPS[1]))
+		# The tale's end is heard where he now stands
+		tq.stage = 1
+		var to_him: bool = quests.target_of(tq) is Vector3 and (quests.target_of(tq) as Vector3).distance_to(people.hob.pos) < 1.0
+		var words: bool = "ahead" in str(tq.steps[1].text)
+		# An older save's words, made new on load (its place in the tale kept)
+		var data: Dictionary = quests.to_data().duplicate(true)
+		data.quests["story_round1"].steps = [{"t": "recover", "crate": "rare_dunes_0", "item": "round_bead", "text": "old"},
+			{"t": "talk", "who": "hob", "text": "Bring the bead to Hob, by the Lamplighter's Grave."}]
+		data.quests["story_round1"].stage = 1
+		var main0 := int(quests.main_stage())
+		quests.from_data(data)
+		var nq: Dictionary = quests.quests.get("story_round1", {})
+		var loaded: bool = "ahead" in str(nq.steps[1].text) and int(nq.stage) == 1 and quests.main_stage() == main0
+		# Abandoned, he would walk back; done, he stays on
+		flags["done_round1"] = true
+		nq.state = "done"
+		wayfarer.local_tick(5.0)
+		var stays := wayfarer.stop == 1
+		hob_ok = at0 and offered and ahead and to_him and words and loaded and stays
+		bits.append("hob at0=%s offered=%s ahead=%s to_him=%s words=%s loaded=%s stays=%s" % [at0, offered, ahead, to_him, words, loaded, stays])
+		flags.erase("done_round1")
+		quests.quests.erase("story_round1")
+		if ml0 == null:
+			flags.erase("most_lit")
+		else:
+			flags["most_lit"] = ml0
+	else:
+		bits.append("hob none")
+	# 3. Sigrun sends you to Halvard, in her own hall, before you sail
+	var sig: Dictionary = {}
+	for st in WQuests.MAIN:
+		if str(st.get("who", "")) == "sigrun" and "last order" in str(st.get("ask", "")):
+			sig = st
+	var halvard_here: bool = str(WQuests.STORIES.bowl_frost.at) == "hearthholm" and WPlaces.SETTLEMENTS.has("hearthholm") \
+		and (not people.has("sigrun") or not people.has("halvard") or (people.sigrun.pos as Vector3).distance_to(people.halvard.pos) < 400.0)
+	var sigrun_ok: bool = str(sig.get("who", "")) == "sigrun" and "Halvard" in str(sig.get("say", "")) and halvard_here
+	bits.append("sigrun=%s" % sigrun_ok)
+	var all_ok: bool = roads_ok and (hob_ok or not people.has("hob")) and sigrun_ok
+	for b in bits:
+		print("PACE5 " + b)
+	print("PACE5 roads=%s hob=%s sigrun=%s" % [roads_ok, hob_ok, sigrun_ok])
+	print("PACE5 all=%s" % all_ok)
 	get_tree().quit()

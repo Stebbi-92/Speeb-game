@@ -182,7 +182,7 @@ Each sitting in the waste writes a short log on your own computer, in the game's
 Every town knows how safe its roads are, from 0 to 100: **Dangerous**, **Uneasy**, **Safe** or **Peaceful**. You see it when you talk to its people.
 
 - Within about 500 m of a town, each foe you slay makes its roads a little safer (more for big foes and champions). Putting down a band met on the road adds 5, and breaking a raid camp nearby adds 15.
-- Each day the roads slip back by 3, and by 8 more for every raid camp standing near.
+- Each day the roads slip back by 3, and by 8 more for every raid camp standing near. A town within about 700 m of a lit beacon slips back only 1 a day (raid camps still count): the fire keeps its roads, so a lit land asks for fewer pleas.
 - A band met on the road and left alone for eight minutes digs in as a raid camp, and the town's roads suffer for it.
 - The town's folk remember who kept their roads: every 10 points you earn there is one more step of standing, which brings better prices.
 - Near a town with safe roads, fewer of the things met on the road are fights. Near a dangerous one, more.
@@ -233,7 +233,7 @@ After the turn, the Mouth fouls the dark bowls. Each wants a key from beyond the
 
 Corvin, Ione and Sigrun tell you which, and the Far Shores' people tell of their shrine-bowls. A key cleans its bowl for good, and goes back to you if the vigil fails.
 
-**The Last Order.** When the eighth fire burns, word comes from Sigrun at Hearthholm: Dren of the Thousand Domes left a last order for the night the Mouth comes up, sealed in the order-safe of the Command Dome. Beat the Unlit who come up through its floor and take it from the safe, then bring it to Sigrun. She reads it to you (the thing below puts out a fire by breathing on it, three times, and each breath must be broken at the bowl, by someone standing in the light) and sends you on to Corvin for the ninth. If the order was already found in your world, the step passes by itself, and a world with no Command Dome skips it. Saves from before this step that were already at Corvin's keep their place.
+**The Last Order.** When the eighth fire burns, word comes from Sigrun at Hearthholm: Dren of the Thousand Domes left a last order for the night the Mouth comes up, sealed in the order-safe of the Command Dome. Beat the Unlit who come up through its floor and take it from the safe, then bring it to Sigrun. She reads it to you (the thing below puts out a fire by breathing on it, three times, and each breath must be broken at the bowl, by someone standing in the light) and sends you on to Corvin for the ninth. She also bids you sit with Halvard in the same hall before you sail: his Frost Bowl trial (one of the ninth's three coals) is a short walk from Hearthholm, and taking it then saves crossing the sea twice. If the order was already found in your world, the step passes by itself, and a world with no Command Dome skips it. Saves from before this step that were already at Corvin's keep their place.
 
 ## Waystones
 
