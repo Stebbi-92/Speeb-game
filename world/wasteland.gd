@@ -59,6 +59,7 @@ var deep: WDeep   ## the Lamp-Eater and the Drowned Fleet, far out on the Grey S
 var isle_folk: WIsleFolk   ## the near isles' own few, the beasts their tales hunt, and the Lamp-Mother (0.36)
 var heralds: WHeralds     ## the ninth beacon's keepers, sent out over the Far Shores at the seventh fire (0.39)
 var still_star: WStillStar   ## the light Lens Camp raises on Quietglass at last (0.39)
+var trials: WTrials       ## the Sun Bowl's carry and the Horn Bowl's chase (0.40)
 var wayfarer: WWayfarer   ## Hob the Round-Walker, who walks the home lands' rare places (0.37)
 var ruin_events: WRuinEvents   ## small happenings at the waste's old ruins: squatters, wired caches, nests
 var open_sea: WOpenSea   ## the open Grey Sea toward the Bell-Wound: sea events, sea rare places, the Grey Ferry (0.37)
@@ -360,6 +361,7 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	# (no dice: an older world gets them as they are)
 	heralds = WHeralds.new(self)
 	still_star = WStillStar.new(self)
+	trials = WTrials.new(self)
 	still_star.plan()
 	spawn_pos = gpos(WPlaces.start) + Vector3(0, 0.2, 0)
 	spawn_yaw = yaw_to(spawn_pos, gpos(WPlaces.spos("cinderwick")))
@@ -606,6 +608,8 @@ func _process(delta: float) -> void:
 			heralds.local_tick(delta)
 		if still_star and ready_world:
 			still_star.local_tick(delta)
+		if trials and ready_world:
+			trials.local_tick(delta)
 		if dread and ready_world:
 			dread.local_tick(delta)
 		if kraken and ready_world:
@@ -3153,11 +3157,21 @@ func coal_hint(sb: Dictionary) -> Array:
 		return ["A coal waits in %s. Take it, and carry it home across the sea." % bowl.replace("The ", "the "), sb.pos]
 	if bowl_vigils.has(land):
 		return ["Keep %s's flame until it holds." % bowl.replace("The ", "the "), sb.pos]
+	if trials and trials.active(land):
+		if WBowls.trial(land) == "carry":
+			return ["Carry the Sun Bowl's coal to %s before the dust wall comes over you." % trials.goal_name(land), trials.target(land)]
+		var ht = trials.target(land)
+		return ["Ride down Old Tarkhan's herd: the flame runs with it." if ht != null else "Put down Old Tarkhan, and the flame goes home to the bowl.", ht if ht != null else sb.pos]
 	var tale := str(bd.get("tale", ""))
 	var told: bool = tale == "" or quests.quests.has("story_" + tale) or flags.has("trial_" + land) or flags.has("shrine_" + land)
 	if not told and people.has(str(bd.teller)):
 		var who: Dictionary = WPlaces.PEOPLE[str(bd.teller)]
 		return ["Ask %s at %s about %s, the shrine-bowl of %s." % [who.name, WPlaces.SETTLEMENTS[who.at].name, bowl.replace("The ", "the "), str(sb.name).replace("The ", "the ")], people[str(bd.teller)].pos]
+	match WBowls.trial(land):
+		"carry":
+			return ["Light %s on %s by day (1 lamp oil), and carry its coal to %s ahead of the dust wall." % [bowl.replace("The ", "the "), str(sb.name).replace("The ", "the "), trials.goal_name(land) if trials else "the shade"], sb.pos]
+		"chase":
+			return ["Light %s on %s (1 lamp oil), and ride down the herd that takes its flame. Take the cat." % [bowl.replace("The ", "the "), str(sb.name).replace("The ", "the ")], sb.pos]
 	return ["Keep the flame of %s on %s for its coal (1 lamp oil)." % [bowl.replace("The ", "the "), str(sb.name).replace("The ", "the ")], sb.pos]
 
 
@@ -3227,18 +3241,28 @@ func _shrine_bowl_show(sb: Dictionary) -> void:
 	var bowl := str(sb.get("bowl", "the shrine-bowl"))
 	var fl := sb.flame as OmniLight3D
 	var prompt := ""
+	var kind := WBowls.trial(land)
+	var how := ""   # how this bowl is kept, told on its prompt
+	if kind == "carry":
+		how = " and carry its coal to %s by day" % (trials.goal_name(land) if trials else "the shade")
+	elif kind == "chase":
+		how = " and ride down the herd that takes it"
 	if bowl_vigils.has(land):
 		fl.light_energy = 1.0
 		prompt = "Keep the flame: stay near the bowl"
+	elif trials and trials.active(land):
+		prompt = ""
 	elif flags.has("bowlcoal_" + land):
 		fl.light_energy = 2.5
 		prompt = "Take the coal from %s" % bowl.replace("The ", "the ")
 	elif flags.has("shrine_" + land):
 		fl.light_energy = 0.6   # it has burned: embers, and no coal to give until its flame is kept again
-		prompt = "Keep %s's flame again for a coal (1 lamp oil)" % bowl.replace("The ", "the ")
+		prompt = ("Keep %s's flame again for a coal (1 lamp oil)" if kind == "hold" else "Light %s again for a coal%s (1 lamp oil)") % ([bowl.replace("The ", "the ")] if kind == "hold" else [bowl.replace("The ", "the "), how])
+		if flags.has("bowlfed_" + land):
+			prompt = prompt.replace("(1 lamp oil)", "(it is fed: no oil wanted)")
 	else:
 		fl.light_energy = 0.0
-		prompt = "Light %s and keep its flame (1 lamp oil)" % bowl.replace("The ", "the ")
+		prompt = "Light %s and keep its flame (1 lamp oil)" % bowl.replace("The ", "the ") if kind == "hold" else "Light %s%s (1 lamp oil)" % [bowl.replace("The ", "the "), how]
 	(sb.area as Area3D).set_meta("prompt", prompt)
 
 
@@ -3247,16 +3271,24 @@ func _shrine_bowl_used(sb: Dictionary) -> void:
 	if bowl_vigils.has(land):
 		hud.notify("Keep the flame. Stay near the bowl until it holds.")
 		return
+	if trials and trials.active(land):
+		hud.notify("The coal is lifted: carry it to %s, ahead of the dust." % trials.goal_name(land) if WBowls.trial(land) == "carry" else "The herd has the flame. Ride it down.")
+		return
 	if flags.has("bowlcoal_" + land):
 		if inv.count(sb.coal) > 0:
 			hud.notify("You carry one of its coals already. Leave this one for another of the fellowship.")
 			return
 		shared("_rq_bowl_take", [Net.me(), land])
 		return
-	if inv.count("oil") < 1:
+	var fed := flags.has("bowlfed_" + land)   # its helper's town feeds it now (the bowl tale's choice): no oil wanted
+	if inv.count("oil") < 1 and not fed:
 		hud.notify("The shrine-bowl is cold. It wants lamp oil, and someone to keep its flame.")
 		return
-	inv.take("oil", 1)
+	if WBowls.trial(land) == "carry" and night:
+		hud.notify("The Sun Bowl will not take oil in the dark. It wants the sun on it: come back by day.")
+		return
+	if not fed:
+		inv.take("oil", 1)
 	shared("_rq_bowl_kindle", [Net.me(), land])
 
 
@@ -3264,8 +3296,13 @@ func _shrine_bowl_used(sb: Dictionary) -> void:
 func _rq_bowl_kindle(by: int, land: String) -> void:
 	if not Net.authority():
 		return
-	if shrine_bowl(land).is_empty() or bowl_vigils.has(land) or flags.has("bowlcoal_" + land):
-		Net.call_peer(by, "_w_give", [[["oil", 1]]])
+	var back := [] if flags.has("bowlfed_" + land) else [["oil", 1]]   # (a fed bowl took none)
+	if shrine_bowl(land).is_empty() or bowl_vigils.has(land) or flags.has("bowlcoal_" + land) or (trials and trials.active(land)):
+		Net.call_peer(by, "_w_give", [back])
+		return
+	if WBowls.trial(land) != "hold" and trials:
+		if not trials.begin(by, land):
+			Net.call_peer(by, "_w_give", [back])
 		return
 	_bowl_by[land] = by
 	_bowl_wave[land] = 2.0
@@ -3311,12 +3348,14 @@ func _bowl_tick(delta: float) -> void:
 			shared("_w_vigil_wave", [sb.pos + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 70.0])
 		if near and left <= WBowls.WARDEN_AT and not _bowl_warden.has(land):
 			_bowl_warden[land] = _bowl_warden_rise(land, sb.pos)
+			_bowl_breath[land] = WBowls.BREATH_EVERY
+		_warden_breath(land, sb, delta)
 		if left > 0.0:
 			continue
 		var wd = _bowl_warden.get(land)
 		var warden_up: bool = wd != null and is_instance_valid(wd) and wd.is_alive() and wd.global_position.distance_to(sb.pos) < WBowls.WARDEN_LOST
 		if near and (warden_up or not _bowl_warden.has(land)):
-			bowl_vigils[land] = 0.0   # the bowl holds its breath until its keeper is down
+			bowl_vigils[land] = maxf(float(bowl_vigils[land]), 0.0)   # the bowl holds its breath until its keeper is down (or he breathed it back)
 			continue
 		var who := {}
 		for t in targets():
@@ -3326,7 +3365,8 @@ func _bowl_tick(delta: float) -> void:
 		_bowl_by.erase(land)
 		_bowl_wave.erase(land)
 		_bowl_warden.erase(land)
-		if not near and by != 0:
+		_bowl_breath.erase(land)
+		if not near and by != 0 and not flags.has("bowlfed_" + land):
 			Net.call_peer(by, "_w_give", [[["oil", 1]]])   # nothing on the road is lost for good
 		if near:
 			_clear_near(sb.pos, 60.0)
@@ -3334,10 +3374,18 @@ func _bowl_tick(delta: float) -> void:
 
 
 ## Host: the one that has kept the bowl since the Order stopped coming: a named champion of the shore.
-func _bowl_warden_rise(land: String, at: Vector3):
+func _bowl_warden_rise(land: String, at: Vector3, where = null):
 	var bd := WBowls.of(land)
 	_vigil_side = wrapf(_vigil_side + PI, 0.0, TAU)
-	var p := at + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 55.0
+	var p: Vector3 = at + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 55.0 if where == null else where
+	if where == null:
+		# Round the bowl to a side he can walk in from: dry, and not a cliff above or below it
+		for k in 8:
+			var a := _vigil_side + k * 0.8
+			var q := at + Vector3(cos(a), 0, sin(a)) * 55.0
+			if not terrain.is_water(q.x, q.z, 1.0) and absf(terrain.height_at(q.x, q.z) - at.y) < 14.0:
+				p = q
+				break
 	p.y = terrain.height_at(p.x, p.z) + 1.4
 	_own_champion = true   # its own way, not the land's chance one
 	var e: LesserSpeeb = spawn_at(str(bd.warden), p)
@@ -3358,11 +3406,52 @@ func _bowl_warden_rise(land: String, at: Vector3):
 	return e
 
 
+var _bowl_breath := {}   ## host: land -> seconds to its warden's next breath (the Frost Bowl's Hrimkell)
+
+## Host: a warden whose move is his breath (WBowls "breath") draws it, and then breathes on the bowl; a keeper
+## standing in the bowl's light breaks it, else it blows back some of the flame's keeping.
+func _warden_breath(land: String, sb: Dictionary, delta: float) -> void:
+	if str(WBowls.of(land).get("move", "")) != "breath" or not _bowl_breath.has(land):
+		return
+	var wd = _bowl_warden.get(land)
+	if wd == null or not is_instance_valid(wd) or not wd.is_alive():
+		return
+	var was := float(_bowl_breath[land])
+	_bowl_breath[land] = was - delta
+	if was > WBowls.BREATH_WARN and float(_bowl_breath[land]) <= WBowls.BREATH_WARN:
+		shared("_w_bowl_breath", [land, 0])
+	if float(_bowl_breath[land]) > 0.0:
+		return
+	_bowl_breath[land] = WBowls.BREATH_EVERY
+	var held: bool = targets().any(func(t): return (t as Node3D).global_position.distance_to(sb.pos) < WBowls.BREATH_LIGHT)
+	if not held:
+		bowl_vigils[land] = minf(float(bowl_vigils[land]) + WBowls.BREATH_COST, WBowls.VIGIL)
+	shared("_w_bowl_breath", [land, 1 if held else 2])
+
+
+## Everyone: 0 he draws breath, 1 it broke on one standing in the light, 2 it blew the flame down.
+func _w_bowl_breath(land: String, what: int) -> void:
+	var sb := shrine_bowl(land)
+	if sb.is_empty() or player == null or player.global_position.distance_to(sb.pos) > 200.0:
+		return
+	match what:
+		0:
+			hud.notify(str(WBowls.of(land).get("move_text", "")))
+			sfx("great_roar", -2, sb.pos, 0.5)
+		1:
+			hud.notify("The breath breaks on the one standing in the light. The flame leans, and stands up again.")
+		2:
+			hud.notify("Hrimkell breathes, and the flame goes down to a blue thread. It must be kept longer now.")
+			(sb.flame as OmniLight3D).light_energy = 0.4
+
+
 func _w_bowl_warden(land: String, wname: String) -> void:
 	var sb := shrine_bowl(land)
 	sfx("great_roar", 3, sb.get("pos"), 0.7)
 	if not sb.is_empty() and player.global_position.distance_to(sb.pos) < 200.0:
-		hud.alert_banner(wname, "The bowl's old keeper comes to put out its flame. Bring it down, and the bowl will hold.")
+		var how := {"carry": "She stands in the coal's road, and the dust comes on behind her. Break her glass, or the coal will not settle.",
+			"chase": "He rides at you out of the broken herd. Bring him down, and the flame will go home to the bowl."}
+		hud.alert_banner(wname, str(how.get(WBowls.trial(land), "The bowl's old keeper comes to put out its flame. Bring it down, and the bowl will hold.")))
 
 
 func _w_bowl_end(land: String, ok: bool, who = null) -> void:
@@ -3391,12 +3480,29 @@ func _w_bowl_end(land: String, ok: bool, who = null) -> void:
 		if mine:
 			award("beacon", WBowls.XP_MULT)
 			hud.title_card(bowl, str(bd.get("card", "burns again")))
-		hud.notify("%s burns again. A white coal lies in its ash. The people of %s will hear of it." % [bowl, str(bd.get("shore", sb.get("name", "the shore")))])
+		var how := {"carry": "%s burns again, and its coal is safe in the shade. The people of %s will hear of it.",
+			"chase": "%s burns again: the flame came home to it when Tarkhan fell, and a white coal lies in its ash. The people of %s will hear of it."}
+		hud.notify(str(how.get(WBowls.trial(land), "%s burns again. A white coal lies in its ash. The people of %s will hear of it.")) % [bowl, str(bd.get("shore", sb.get("name", "the shore")))])
 	else:
-		hud.notify("%s holds again, and a white coal lies in its ash." % bowl)
+		hud.notify("%s holds again, and its coal is safe in the shade." % bowl if WBowls.trial(land) == "carry" else "%s holds again, and a white coal lies in its ash." % bowl)
 	quests.on_event("bowl", {"land": land})
 	autosave_soon(1.0)
 	char_save_soon()
+
+
+## Everyone: what the host says of a bowl's own trial (WTrials).
+func _w_trial(land: String, what: String, args: Array) -> void:
+	if trials:
+		trials.on_w(land, what, args)
+
+
+## Where a bowl's trial wants the fellowship now: the shade or the herd while one is under way, else the bowl.
+func trial_target(land: String):
+	if trials:
+		var t = trials.target(land)
+		if t != null:
+			return t
+	return bowl_pos(land)
 
 
 ## Host: one of the fellowship takes the bowl's coal; it is the only one until its flame is kept again.
@@ -8519,6 +8625,8 @@ func _world_tick(delta: float) -> void:
 		_vigil_tick(delta)
 	if not bowl_vigils.is_empty():
 		_bowl_tick(delta)
+	if trials and not trials.runs.is_empty():
+		trials.host_tick(delta)
 	if night:
 		_round_tick(delta)
 	else:
@@ -21216,30 +21324,113 @@ func debug_coals() -> void:
 		var xp0: int = skills.xp + skills.level * 100000
 		_shrine_bowl_used(sb)
 		await get_tree().create_timer(0.3).timeout
+		var kind := WBowls.trial(land)
+		var c_pre := inv.count(str(sb.coal))
 		var began: bool = bowl_vigils.has(land) and inv.count("oil") == 1 and absf(float(bowl_vigils[land]) - WBowls.VIGIL) < 2.0
+		if kind != "hold":
+			began = trials.active(land) and inv.count("oil") == 1 and str(trials.runs[land].kind) == kind and not bowl_vigils.has(land)
 		var seen := {}
-		var warden := ""
+		var wnm := {"w": ""}   # (a dictionary: the check below is a lambda, and keeps it by reference)
 		var waves := 0
-		for guard in 160:
-			if not bowl_vigils.has(land):
-				break
-			_bowl_tick(2.0)
-			await get_tree().process_frame
+		var moved := false   # the warden's own move came (Hrimkell's breath, the Abbess's glare, Tarkhan's horn)
+		var kill_near := func(at: Vector3, r: float) -> void:
 			for e in enemies:
-				if not is_instance_valid(e) or not e.is_alive() or e.global_position.distance_to(sb.pos) > 140.0:
+				if not is_instance_valid(e) or not e.is_alive() or e.global_position.distance_to(at) > r:
 					continue
 				if e.has_meta("bowl_warden"):
-					warden = "%s/%s/%s" % [e.get_meta("wanted_name", ""), e.variant if e.variant != "" else e.kind, e.champion]
-				elif e.has_meta("rush"):
+					wnm.w = "%s/%s/%s" % [e.get_meta("wanted_name", ""), e.variant if e.variant != "" else e.kind, e.champion]
+				elif e.has_meta("rush") or e.has_meta("trial"):
 					seen[e.variant if e.variant != "" else e.kind] = true
 				for k in 40:
 					if not e.is_alive():
 						break
 					e.hurt(e.max_hp + e.plate + 1000.0, Vector3.FORWARD)
-			waves += 1
+		if kind == "hold":
+			var spared := false
+			for guard in 160:
+				if not bowl_vigils.has(land):
+					break
+				_bowl_tick(2.0)
+				await get_tree().process_frame
+				# The warden is spared a while, to see his breath: stepped out of the light it blows the flame back
+				var wd = _bowl_warden.get(land)
+				if not spared and wd != null and is_instance_valid(wd) and wd.is_alive():
+					spared = true
+					var v0 := float(bowl_vigils[land])
+					player.place(sb.pos + Vector3(30, 0.6, 30), 0.0)
+					await get_tree().create_timer(0.2).timeout
+					_bowl_breath[land] = 0.5
+					_bowl_tick(1.0)
+					moved = float(bowl_vigils[land]) > v0 + WBowls.BREATH_COST - 2.0
+					player.place(sb.pos + Vector3(3, 0.6, 3), 0.0)
+					await get_tree().create_timer(0.2).timeout
+					var v1 := float(bowl_vigils[land])
+					_bowl_breath[land] = 0.5
+					_bowl_tick(1.0)
+					moved = moved and float(bowl_vigils[land]) <= v1
+				kill_near.call(sb.pos, 140.0)
+				waves += 1
+		elif kind == "carry":
+			# Carried toward the shade: the wall comes on behind, the Abbess stands in the road and glares, the
+			# shore's forms come at the coal; broken, the coal settles in the shade
+			var goal: Vector3 = trials.runs[land].goal
+			var wall0 := 0.0
+			for guard in 60:
+				if not trials.active(land):
+					break
+				var r: Dictionary = trials.runs[land]
+				var f := clampf(float(guard + 1) / 10.0, 0.0, 1.0)
+				var at: Vector3 = sb.pos.lerp(goal, f)
+				player.place(Vector3(at.x, terrain.height_at(at.x, at.z) + 0.6, at.z), 0.0)
+				await get_tree().process_frame
+				trials.host_tick(2.5)
+				var ab = r.get("warden")
+				if ab != null and is_instance_valid(ab) and ab.is_alive() and not moved:
+					wall0 = float(r.get("wall", 0.0))
+					r.t = maxf(float(r.t), WBowls.CARRY_HEAD + 1.0)
+					r.glare_t = 0.1
+					trials.host_tick(0.2)
+					moved = float(r.get("wall", 0.0)) >= wall0 + WBowls.GLARE_SURGE
+				kill_near.call(player.global_position, 160.0)
+				waves += 1
+		else:
+			# The herd runs; the horn turns it; a rider kept close cuts the mare out; Tarkhan stands and falls
+			var r: Dictionary = trials.runs[land]
+			var dir0 := float(r.dir)
+			for guard in 80:
+				if not trials.active(land):
+					break
+				if str(r.get("phase", "herd")) == "herd":
+					var hp := trials.herd_pos(land)
+					player.place(hp + Vector3(2, 1.0, 0), 0.0)
+					await get_tree().process_frame
+					if guard == 2:
+						r.horn_t = 0.05
+					trials.host_tick(1.0)
+					if float(r.dir) != dir0:
+						moved = true
+				else:
+					var wd = r.get("warden")
+					if wd != null and is_instance_valid(wd):
+						player.place(wd.global_position + Vector3(4, 1.0, 0), 0.0)
+					await get_tree().process_frame
+					kill_near.call(player.global_position, 160.0)
+					trials.host_tick(1.0)
+				waves += 1
 		await get_tree().create_timer(0.5).timeout
 		var own: bool = not seen.is_empty() and seen.keys().all(func(k): return k in bd.forms)
-		var warden_ok: bool = warden.begins_with(str(bd.warden_name) + "/" + str(bd.warden) + "/" + str(bd.trait))
+		var warden: String = wnm.w
+		var warden_ok: bool = warden.begins_with(str(bd.warden_name) + "/" + str(bd.warden) + "/" + str(bd.trait)) and moved
+		var carried := true
+		if kind == "carry":
+			# The coal went straight into the bearer's pack: nothing waits in the bowl
+			carried = inv.count(str(sb.coal)) == c_pre + 1 and not flags.has("bowlcoal_" + land)
+			if carried:
+				flags["bowlcoal_" + land] = true   # (for the checks below, which take it from the bowl)
+				inv.take(str(sb.coal), 1)
+			_clear_near(player.global_position, 200.0)
+			player.place(sb.pos + Vector3(3, 0.6, 3), 0.0)
+			await get_tree().create_timer(0.3).timeout
 		var kept: bool = not bowl_vigils.has(land) and flags.has("trial_" + land) and flags.has("bowlcoal_" + land) and flags.has("shrine_" + land)
 		var paid: bool = true
 		for i in (bd.towns as Array).size():
@@ -21249,7 +21440,7 @@ func debug_coals() -> void:
 		paid = paid and paid_xp and str(bd.name).replace("The ", "the ") in bowls_journal()
 		if not paid:
 			print("COALS %s unpaid rep=%s xp=%s (%d -> %d) journal=%s reps=%s" % [land, paid_rep, paid_xp, xp0, skills.xp + skills.level * 100000, bowls_journal(), (bd.towns as Array).map(func(t): return int(rep.get(t, 0)))])
-		var stepped: bool = quests.step_of(q).get("who", "") == str(bd.teller)
+		var stepped: bool = quests.step_of(q).get("t", "") == "choose" and (quests.step_of(q).opts as Array).any(func(o): return str(o.who) == str(bd.teller))
 		# One coal, once; it is trailed at night on its shore, and let go off it
 		var c0 := inv.count(str(sb.coal))
 		_shrine_bowl_used(sb)
@@ -21283,9 +21474,9 @@ func debug_coals() -> void:
 		await get_tree().create_timer(0.5).timeout
 		var thanked: bool = said.length() > 80 and str(q.get("state", "")) == "done" and flags.has("done_" + sid) and inv.count("fittings_storied") == fit0 + 1 \
 			and inv.count(str(bd.material)) == mat0 + 4 and int(rep.get(str(st.at), 0)) >= trep0 + int(st.reward.rep)
-		var ok: bool = told and oiled and to_bowl and hint_bowl and began and own and warden_ok and kept and paid and stepped and got and once and pursued and thanked
+		var ok: bool = told and oiled and to_bowl and hint_bowl and began and own and warden_ok and kept and paid and stepped and got and once and pursued and thanked and carried
 		all_ok = all_ok and ok
-		print("COALS %s told=%s oiled=%s to_bowl=%s hint=%s began=%s own=%s %s warden=%s(%s) kept=%s paid=%s stepped=%s got=%s once=%s pursued=%s(%d) thanked=%s ticks=%d" % [land, told, oiled, to_bowl, hint_bowl, began, own, seen.keys(), warden_ok, warden, kept, paid, stepped, got, once, pursued, trail, thanked, waves])
+		print("COALS %s kind=%s carried=%s moved=%s told=%s oiled=%s to_bowl=%s hint=%s began=%s own=%s %s warden=%s(%s) kept=%s paid=%s stepped=%s got=%s once=%s pursued=%s(%d) thanked=%s ticks=%d" % [land, kind, carried, moved, told, oiled, to_bowl, hint_bowl, began, own, seen.keys(), warden_ok, warden, kept, paid, stepped, got, once, pursued, trail, thanked, waves])
 	# With all three coals the ninth bowl's key is had, and nothing more is asked
 	var keyed: bool = _has_key(key_for(8)) and quests.next_hint(mq) == ""
 	# Through a save: the bowls' record, the tales done, nothing offered twice, no coal waiting

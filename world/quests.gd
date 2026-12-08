@@ -469,37 +469,62 @@ const STORIES := {
 			{"t": "kindle", "beacon": 8, "text": "Kindle the Beacon of Stillness at the lip of the Mouth, with Brynja there to say the keepers' names, and keep it while the thing below comes up to put it out."},
 		], "reward": {"salt": 150, "items": [["fittings_storied", 1], ["coin", 8]], "rep": 4}},
 	# The shrine-bowl trials (WBowls): once eight fires burn, one of each Far Shore's people tells of its bowl,
-	# another keeps its oil, and the coal is had by keeping the bowl's flame ("trial": done by the bowl's vigil).
+	# another keeps its oil, and the coal is had by the bowl's own trial ("trial": WBowls/WTrials; the Frost Bowl's
+	# vigil, the Sun Bowl's carry, the Horn Bowl's chase).
 	"bowl_frost": {"title": "The Frost Bowl", "giver": "halvard", "at": "hearthholm", "fires": 8,
-		"pitch": "So the eighth fire is yours, and now you want a coal. Sit. This takes a little telling.\n\nThe Order built a bowl beside the Ice Hall before Hearthholm had a wall. Every winter their keepers came over the sea, took one coal from it, and carried it home to the ninth fire. We fed the bowl between times. That was the whole bargain, and we kept it.\n\nNobody has fed it since the ninth went down. The cold things stand round it now, and they think it is theirs. Light it and they will come to put it out: the rime-walkers, the wights out of the vents, the raven masks. Last comes Hrimkell. He kept the bowl once. He keeps it still, his own way.\n\nOrm at Rimefold has the bowl-oil. He has kept it forty years. Go to him first.",
+		"pitch": "So the eighth fire is yours, and now you want a coal. Sit. This takes a little telling.\n\nThe Order built a bowl beside the Ice Hall before Hearthholm had a wall. Every winter their keepers came over the sea, took one coal from it, and carried it home to the ninth fire. We fed the bowl between times. That was the whole bargain, and we kept it.\n\nNobody has fed it since the ninth went down. The cold things stand round it now, and they think it is theirs. Light it and they will come to put it out: the rime-walkers, the wights out of the vents, the raven masks. Last comes Hrimkell. He kept the bowl once. He keeps it still, his own way: he breathes on the flame, and only someone standing in its light will break the breath.\n\nOrm at Rimefold has the bowl-oil. He has kept it forty years. Go to him first.",
 		"steps": [
 			{"t": "talk", "who": "orm", "text": "Ask Orm at Rimefold for the Frost Bowl's oil.", "ask": "Halvard says you keep the bowl's oil.",
 				"say": "I do. Forty years, two jars, and nobody to pour them. Here.\n\nOne for the bowl, and one for when it goes out the first time. It will. Stand close to it. The dark only puts out what is left alone.",
 				"give": [["oil", 2]]},
 			{"t": "trial", "land": "frost", "text": "Keep the Frost Bowl's flame beside the Ice Hall on the Frostmark until it holds, and take its coal."},
-			{"t": "talk", "who": "halvard", "text": "Tell Halvard at Hearthholm that the Frost Bowl burns.", "ask": "The Frost Bowl burns. Hrimkell is down.",
-				"say": "Then the old bargain is kept once more, and by a stranger. My grandfather would not have believed it.\n\nCarry the coal close, and get it on a boat before dark if you can. The cold things will follow it to the water. They know it is leaving.\n\nTake this. Glacier iron, and a fitting I made for nobody in particular. Now it is for you."},
-		], "reward": {"salt": 120, "items": [["fittings_storied", 1], ["ice_iron", 4]], "rep": 3}},
+			{"t": "choose", "item": "", "text": "Tell Halvard at Hearthholm or Orm at Rimefold that the Frost Bowl burns. Whoever hears it first will feed the bowl from now on: Hearthholm, as the old bargain was, or Rimefold, which kept its oil.",
+				"opts": [
+					{"who": "halvard", "ask": "The Frost Bowl burns. Hrimkell is down. Hearthholm should feed it, as the bargain was.", "flag": "bowlkeep_frost",
+						"give": [["fittings_storied", 1], ["ice_iron", 4]],
+						"say": "Then the old bargain is kept once more, and by a stranger. My grandfather would not have believed it.\n\nCarry the coal close, and get it on a boat before dark if you can. The cold things will follow it to the water. They know it is leaving.\n\nTake this. Glacier iron, and a fitting I made for nobody in particular. Now it is for you"},
+					{"who": "orm", "ask": "The Frost Bowl burns. Rimefold kept its oil forty years. Let Rimefold feed it.", "flag": "bowlfed_frost", "rep": ["rimefold", 4],
+						"give": [["oil", 2], ["ice_iron", 2]],
+						"say": "Rimefold? Halvard will not like that. Good. Let him not like it.\n\nWe will carry oil out to it every new moon, the old way, and stand with it until it takes. If you ever want a coal from it again, you will find it fed and waiting for you. No oil wanted. Just stand close.\n\nTake these two jars back. You have earned more than the bowl has."},
+				]},
+
+		], "reward": {"salt": 120, "items": [], "rep": 3}},
 	"bowl_sun": {"title": "The Sun Bowl", "giver": "marah", "at": "shadewell", "fires": 8,
-		"pitch": "Water first, then the bowl. Drink.\n\nThe Order built a bowl beside the Sun Clock, out on the Reach. Their keepers came at midsummer for a coal and took it home over the sea to their ninth fire. My grandmother's grandmother sold them water for the road. They paid in oil, and the oil went in the bowl.\n\nThe bowl has been cold since the ninth went down. The striders and the dust choir hold it now, and something of glass that sings louder than all of them. We call it the Abbess. Nobody remembers why.\n\nEnnis keeps the last of the bowl-oil down in the cistern, where it stays cool. Ask him.",
+		"pitch": "Water first, then the bowl. Drink.\n\nThe Order built a bowl beside the Sun Clock, out on the Reach. Their keepers came at midsummer for a coal and took it home over the sea to their ninth fire. My grandmother's grandmother sold them water for the road. They paid in oil, and the oil went in the bowl.\n\nThe bowl has been cold since the ninth went down. The Order's keepers never stood at that bowl. They lifted the coal in the tongs and ran for our shade with it, and the dust stood up behind them and came after. That was the custom; the Reach keeps it.\n\nThe striders and the dust choir hold the bowl now, and something of glass that sings louder than all of them. We call it the Abbess. Nobody remembers why.\n\nEnnis keeps the last of the bowl-oil down in the cistern, where it stays cool. Ask him.",
 		"steps": [
 			{"t": "talk", "who": "ennis", "text": "Ask Ennis at Shadewell for the Sun Bowl's oil.", "ask": "Marah says you keep the bowl-oil.",
-				"say": "Down in the cool, behind the water jars. I am not supposed to say so.\n\nTwo jars. Pour one. Keep one, because the dust will put out the first. When the singing starts, break the song before it breaks you.",
+				"say": "Down in the cool, behind the water jars. I am not supposed to say so.\n\nTwo jars. Pour one by day: the bowl takes oil only under the sun. Keep one, because the dust will put out the first. Then run for the nearest shade and do not stop. When the singing starts, break the song before it breaks you.",
 				"give": [["oil", 2]]},
-			{"t": "trial", "land": "sun", "text": "Keep the Sun Bowl's flame beside the Sun Clock on the Sunward Reach until it holds, and take its coal."},
-			{"t": "talk", "who": "marah", "text": "Tell Marah at Shadewell that the Sun Bowl burns.", "ask": "The Sun Bowl burns. The Abbess is broken glass.",
-				"say": "I heard it stop singing from here. The whole town went out on the ledge to listen to nothing.\n\nWater first, then trade. That is the law, and you have kept it for us. Take this. Sunglass, and a fitting from my mother's chest. Get the coal off the Reach before night. The striders will run after it."},
-		], "reward": {"salt": 120, "items": [["fittings_storied", 1], ["sunglass", 4]], "rep": 3}},
+			{"t": "trial", "land": "sun", "text": "Light the Sun Bowl beside the Sun Clock on the Sunward Reach by day, and carry its coal into the shade of a Reach town before the dust wall comes over you."},
+			{"t": "choose", "item": "", "text": "Tell Marah at Shadewell or Ennis in the cistern that the Sun Bowl burns. Whoever hears it first will feed the bowl from now on: Marah's water-traders, or the cistern that kept its oil.",
+				"opts": [
+					{"who": "marah", "ask": "The Sun Bowl burns. The Abbess is broken glass. Let the water-traders feed it.", "flag": "bowlkeep_sun",
+						"give": [["fittings_storied", 1], ["sunglass", 4]],
+						"say": "I heard it stop singing from here, and I saw the dust come up the road behind you and lie down at the gate. The whole town went out on the ledge to look.\n\nWater first, then trade. That is the law, and you have kept it for us. Take this. Sunglass, and a fitting from my mother's chest. Get the coal off the Reach before night. The striders will run after it"},
+					{"who": "ennis", "ask": "The Sun Bowl burns. You kept its oil in the cool. Let the cistern feed it.", "flag": "bowlfed_sun", "rep": ["shadewell", 4],
+						"give": [["oil", 2], ["sunglass", 2]],
+						"say": "Me? I am the one who is not supposed to say where the oil is.\n\nAll right. I will take a jar out to it at every new moon, before dawn, and run back ahead of the dust like the old keepers did. My mother will say I am a fool. If you want a coal from it again, it will be fed: no oil wanted. You only have to run.\n\nTake these. And the town will hear it was the cistern that feeds the bowl now. That has not been said in Shadewell for a long time."},
+				]},
+
+		], "reward": {"salt": 120, "items": [], "rep": 3}},
 	"bowl_steppe": {"title": "The Horn Bowl", "giver": "ileana", "at": "stillwater", "fires": 8,
-		"pitch": "You want the coal from the Horn Bowl. Sit down, then. The grass does not hurry and neither do I.\n\nThe Order built that bowl under the Spine and asked us to keep it. We said yes, because a fire on the grass is a thing a rider can steer by. Once a year their keepers rode out for a coal, badly, and carried it home over the sea.\n\nNow the stalkers lie round it in the grass, and the ghost herd runs past it at dusk, and the mound-guard Tarkhan stands at it. He was a rider. He swore to keep the bowl, and he still does, though there is nothing left of him but the oath.\n\nYeva at Hornring keeps the bowl-oil in a horn. She will give it to you if you eat with her first.",
+		"pitch": "You want the coal from the Horn Bowl. Sit down, then. The grass does not hurry and neither do I.\n\nThe Order built that bowl under the Spine and asked us to keep it. We said yes, because a fire on the grass is a thing a rider can steer by. Once a year their keepers rode out for a coal, badly, and carried it home over the sea.\n\nNow the stalkers lie round it in the grass, and the mound-guard Tarkhan keeps it with the ghost herd. Light it, and the herd will take the flame out of the bowl and run with it, and he will ride among them. He was a rider. He swore to keep the bowl, and he still does, though there is nothing left of him but the oath.\n\nYeva at Hornring keeps the bowl-oil in a horn. She will give it to you if you eat with her first.",
 		"steps": [
 			{"t": "talk", "who": "yeva", "text": "Ask Yeva at Hornring for the Horn Bowl's oil.", "ask": "Mother Ileana sent me for the bowl-oil.",
-				"say": "Then you have eaten already? No? Eat. Guests eat first.\n\nHere. Two horns of oil. My mother filled them for a keeper who never came. Pour one, and keep one by. The grass is wide, and the dark has room to come at you from every side.",
+				"say": "Then you have eaten already? No? Eat. Guests eat first.\n\nHere. Two horns of oil. My mother filled them for a keeper who never came. Pour one, and keep one by. And take your cat: nobody on foot has ever caught the herd. Ride close to the lead mare, the one with the light in her mane, and stay close until she breaks.",
 				"give": [["oil", 2]]},
-			{"t": "trial", "land": "steppe", "text": "Keep the Horn Bowl's flame under the Spine on the Pale Steppe until it holds, and take its coal."},
-			{"t": "talk", "who": "ileana", "text": "Tell Mother Ileana at Stillwater that the Horn Bowl burns.", "ask": "The Horn Bowl burns. Tarkhan lies down at last.",
-				"say": "Good. Let him rest. He kept his word longer than anyone asked him to.\n\nRide hard for the water with that coal. The stalkers will follow it through the grass after dark, and they are quieter than you are. Take this, from the riders. A horn of the grey herd, and a fitting for your cat's harness. You still ride badly. Less badly."},
-		], "reward": {"salt": 120, "items": [["fittings_storied", 1], ["steppe_horn", 4]], "rep": 3}},
+			{"t": "trial", "land": "steppe", "text": "Light the Horn Bowl under the Spine on the Pale Steppe, ride down Old Tarkhan's ghost herd when it takes the flame, put him down, and take the coal."},
+			{"t": "choose", "item": "", "text": "Tell Mother Ileana at Stillwater or Yeva at Hornring that the Horn Bowl burns. Whoever hears it first will feed the bowl from now on: Stillwater, which gave the Order its word, or Hornring, which kept the oil.",
+				"opts": [
+					{"who": "ileana", "ask": "The Horn Bowl burns. Tarkhan lies down at last. Stillwater gave the word; let Stillwater feed it.", "flag": "bowlkeep_steppe",
+						"give": [["fittings_storied", 1], ["steppe_horn", 4]],
+						"say": "Good. Let him rest. He kept his word longer than anyone asked him to.\n\nRide hard for the water with that coal. The stalkers will follow it through the grass after dark, and they are quieter than you are. Take this, from the riders. A horn of the grey herd, and a fitting for your cat's harness. You still ride badly. Less badly"},
+					{"who": "yeva", "ask": "The Horn Bowl burns. Tarkhan lies down at last. Your mother filled the horns; let Hornring feed it.", "flag": "bowlfed_steppe", "rep": ["hornring", 4],
+						"give": [["oil", 2], ["steppe_horn", 2]],
+						"say": "Hornring? Then Hornring will. The young ones will fight over who rides out with the horn.\n\nSit. Eat. Then listen: if you ever want a coal from it again, it will be fed. No oil wanted. The herd will still take the flame. That is between you and the herd.\n\nHere. The horns back, full, and two from the grey mares."},
+				]},
+
+		], "reward": {"salt": 120, "items": [], "rep": 3}},
 }
 
 const KEEPSAKES := ["a child's carved cat", "her mother's prayer beads", "the bell from our chapel", "a box of letters", "my father's knife", "a painted icon of Speeb", "the deed to our well", "his spectacles"]
@@ -713,7 +738,7 @@ func target_of(q: Dictionary):
 					best = w.people[str(o.who)].pos
 			return best
 		"trial":
-			return w.bowl_pos(str(s.land)) if w.has_method("bowl_pos") else null
+			return w.trial_target(str(s.land)) if w.has_method("trial_target") else null
 	return null
 
 
@@ -934,7 +959,7 @@ func _check_recover() -> void:
 		var key := "%s:%d" % [q.id, int(q.stage)]
 		if s.t == "talk" and not (s.get("take", []) as Array).is_empty():
 			owed[s.take[0]] = int(owed.get(s.take[0], 0)) + int(s.take[1])
-		elif s.t == "choose":
+		elif s.t == "choose" and str(s.item) != "":
 			owed[s.item] = int(owed.get(s.item, 0)) + 1
 		elif s.t == "recover" and _sent.has(key) and Time.get_ticks_msec() - int(_sent[key]) < 3000:
 			owed[s.item] = int(owed.get(s.item, 0)) + 1
@@ -998,6 +1023,8 @@ func step_done(qid: String, stage: int) -> void:
 		if o.has("flag"):
 			w.flags[str(o.flag)] = true
 		w.give(o.get("give", []))
+		if o.has("rep"):
+			w.rep[str(o.rep[0])] = int(w.rep.get(str(o.rep[0]), 0)) + int(o.rep[1])
 	if s.get("reveal", "") == "beacons":
 		for bp in WPlaces.beacon_points():
 			w.reveal_place(bp, 60.0)
@@ -1446,7 +1473,7 @@ func talk_options(pid: String) -> Array:
 	var out: Array = []
 	for q in active():
 		var s := step_of(q)
-		if not s.is_empty() and s.t == "choose" and w.inv.count(str(s.item)) > 0:
+		if not s.is_empty() and s.t == "choose" and (str(s.item) == "" or w.inv.count(str(s.item)) > 0):
 			# A choice: each of those it may go to offers to take it, and what follows differs
 			for k in s.opts.size():
 				if str(s.opts[k].who) == pid:
@@ -1497,7 +1524,8 @@ func _choose(qid: String, stage: int, k: int, s: Dictionary) -> String:
 	if _sent.has(key) and Time.get_ticks_msec() - int(_sent[key]) < 8000:
 		return ""
 	_sent[key] = Time.get_ticks_msec()
-	w.inv.take(str(s.item), 1)
+	if str(s.item) != "":
+		w.inv.take(str(s.item), 1)   # (a choice with no thing handed over is only words: who is told)
 	w.shared("_rq_qchoose", [qid, stage, k])
 	return WPlaces.words(str(s.opts[k].get("say", "")))
 
