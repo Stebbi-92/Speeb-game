@@ -190,6 +190,8 @@ XP_HOME = 1750.0
 XP_FAR = 2600.0
 FAR_KEYS = ("quiet", "domes", "frost", "sun", "steppe")
 FAR_PLACE = 0.5      # of a far land's own places a normal fellowship takes in while there for a key
+FAR_NEAR = 700.0     # ... of those near the way: within this of where the road brought it (its towns, all of them);
+                     # the far side of a far land waits for another trip, or for the keeping
 HOME_LANDS = ("ash", "salt", "dunes", "forest", "basalt", "marsh")
 # The far lands' own tales (world/quests.gd STORIES, 0.33): [title, teller, kind of place, who it is brought to,
 # minutes there (a delve's keepers, a nest)], the second told once the first is done
@@ -249,6 +251,8 @@ SAFETY_START = 40
 SAFETY_DECAY = 3
 SAFETY_PLEA = 25
 SAFETY_REACH = 500.0  # paces from a town's heart that count as its roads
+BEACON_HOLD = 700.0   # a town this near a lit beacon: its roads slip only HELD_DECAY a day (world/wasteland.gd BEACON_HOLD)
+HELD_DECAY = 1
 PLEA_TAKEN = 0.25     # of the pleas met on the way (over that town's roads, once a day a town), the share answered:
                       # What Now shows only the nearest plea, and only when no task taken up is nearer
 PLEA_CLEAR = 12.0     # break the raid camp near it (+15) and the prowlers about (about 10 kills): +25, uneasy again
@@ -414,6 +418,8 @@ class Bot:
         self.ending_at = None
         self.plea_seen = set()
         self.hunting = False
+        self.depth = 0           # how deep in side things (a side thing met on the way to a side thing is 2)
+        self.later = []          # towns come to deep in a side thing: their tales, taken up once back on the way
         self.wanted_read = set()
         self.wanted_todo = []
         self.wanted_n = {}
@@ -673,19 +679,40 @@ class Bot:
             self.maybe_event(mins)
             self.plea(p)
             self.wanted_seen(p)
+            if self.wanted_todo and not self.hunting and not self.hunting_way and self.depth == 0:
+                # A notice taken up on the road is hunted from its town, then on: not after the leg, back from its end
+                self.depth += 1
+                self.hunt_wanted()
+                self.depth -= 1
+                self.note("goal", "Back on the way: %s" % why, goal=True)
             if sea:
                 self.fleet_watch(p, mins)
                 self.sea4_watch(p, mins)
         while self.fest_todo and not self.hunting and not self.hunting_way:
-            k, kind = self.fest_todo.pop(0)
+            k, kind, day = self.fest_todo.pop(0)
+            if self.days_seen > day:
+                continue   # its day went by while the fellowship was busy elsewhere
             back = list(self.pos)
             self.hunting = True
+            self.depth += 1
             self.keep_festival(k, kind)
+            self.depth -= 1
             self.hunting = False
+            self.go(back, why)
+        if self.depth > 0:
+            return   # deep in a side thing: notices and tales taken up wait till back on the way
+        while self.later and not self.hunting and not self.hunting_way:
+            k = self.later.pop(0)
+            back = list(self.pos)
+            self.depth += 1
+            self.town_tales(k, [s["name"] for s in self.d["settlements"] if s["k"] == k][0])
+            self.depth -= 1
             self.go(back, why)
         if self.wanted_todo and not self.hunting:
             back = list(self.pos)
+            self.depth += 1
             self.hunt_wanted()
+            self.depth -= 1
             self.note("goal", "Back on the way: %s (What Now shows it once the mark is paid)" % why, goal=True)
             self.go(back, why)
 
@@ -714,6 +741,7 @@ class Bot:
         back = list(self.pos)
         detour = dist(back, at) * 2 * DETOUR / self.speed(back, at)[0]
         self.spend(detour, side=True)
+        self.depth += 1
         if kind == "town":
             self.visit_town(pid, name)
         elif kind in ("searare", "ferry"):
@@ -722,6 +750,7 @@ class Bot:
             self.fight_great(pid, name)
         else:
             self.take_in(kind, pid, name)
+        self.depth -= 1
 
     def take_in(self, kind, pid, name):
         """A delve or a ruin, there: its time, and what it adds up to (a delve's find; a far land's survey)."""
@@ -836,6 +865,15 @@ class Bot:
             self.spend(SIDE["errand"][1], side=True)
             self.note("errand", "Did an errand for %s" % name, milestone=False)
         if self.pace != "rush":
+            if self.depth > 1:
+                # Come to on the way to some other side thing: its tales are taken up, and seen to once back on the way
+                # (a road-first fellowship does not chase a tale met on a detour for another tale)
+                self.later.append(k)
+                return
+            self.town_tales(k, name)
+
+    def town_tales(self, k, name):
+        if True:
             here = list(self.pos)
             for title, town, rid, there in HOME_TALES:
                 r = self.ruin_by.get(rid)
@@ -942,6 +980,8 @@ class Bot:
         giver = tl["giver"]
         self.go(self.person(giver), giver)
         self.spend(TALK)
+        if sid in HOB_TALES and self.d.get("wayfarer", {}).get("ahead"):
+            self.hob_stop += 1   # he walks on ahead (world/wayfarer.gd AHEAD) to the next station once a tale is taken, and hears its end there
         pick = {}
         for key, (land, kind) in (tl.get("pick") or {}).items():
             mine = [r for r in self.d["ruins"] if r["far"] == land and r["kind"] == kind] or [r for r in self.d["ruins"] if r["far"] == land]
@@ -1035,8 +1075,10 @@ class Bot:
                 self.note("talk", "Met Hob the Round-Walker, a pedlar, by the first station of the Round", milestone=True)
             if not self.tale(sid, must=True):
                 return
-            self.hob_stop += 1
-            self.go(here, "back on the road")
+            if not self.d["wayfarer"].get("ahead"):
+                self.hob_stop += 1
+                self.go(here, "back on the road")
+            # (he walks on ahead: the tale ends at his next station, on the way round, and the road goes on from there)
 
     def last_order(self, st):
         """Dren's last order (world/quests.gd, after the eighth fire): to the Thousand Domes and the Command Dome's
@@ -1073,7 +1115,11 @@ class Bot:
 
     def safety_of(self, k):
         v, day = self.safety[k]
-        return max(0, v - SAFETY_DECAY * (self.days_seen - day))
+        sr = self.d.get("safety") or {}
+        dec = SAFETY_DECAY
+        if sr and any(dist(self.town_pos(k), self.d["beacons"][i]["pos"]) < sr.get("hold", BEACON_HOLD) for i in self.lit):
+            dec = sr.get("held_decay", HELD_DECAY)   # the beacon in sight keeps its roads (older dumps: no such rule)
+        return max(0, v - dec * (self.days_seen - day))
 
     def set_safety(self, k, v):
         self.safety[k] = [max(0, min(100, v)), self.days_seen]
@@ -1083,8 +1129,8 @@ class Bot:
         day = self.days_seen + 1
         if self.pace == "rush" or day < 6 or (day - 1) % 5 != 0 or not self.d.get("festival_rules"):
             return
-        known = [k for k in self.towns_visited if k in self.safety and not self.w.isle_at(self.town_pos(k))] or \
-                [k for k in self.towns_visited if k in self.safety]
+        known = [k for k in sorted(self.towns_visited) if k in self.safety and not self.w.isle_at(self.town_pos(k))] or \
+                [k for k in sorted(self.towns_visited) if k in self.safety]
         if not known:
             return
         safe = [k for k in known if self.safety_of(k) >= FEST_SAFE and k != self.fest_last] or \
@@ -1094,7 +1140,7 @@ class Bot:
         self.fest_hosted[k] = self.fest_hosted.get(k, 0) + 1
         kind = FEST_KINDS[((day - 1) // 5) % 4]
         if dist(self.pos, self.town_pos(k)) < FEST_NEAR and self.rng.random() < FEST_TAKEN:
-            self.fest_todo.append((k, kind))
+            self.fest_todo.append((k, kind, day))
 
     def keep_festival(self, k, kind):
         name = [s["name"] for s in self.d["settlements"] if s["k"] == k][0]
@@ -1369,7 +1415,7 @@ class Bot:
             self.note("key", "Took a far great one's heart", milestone=True)
             self.far_land(l["land"])
         elif key == "coals":
-            left = list(d["shrines"])
+            left = [x for x in d["shrines"] if x["land"] not in [t[0] for t in self.trials]]
             while left:
                 left.sort(key=lambda s: dist(self.pos, s["pos"]))
                 self.trial(left.pop(0))
@@ -1676,7 +1722,8 @@ class Bot:
         if self.pace == "rush" or key in self.far_done:
             return
         self.far_done.add(key)
-        here = [p for p in self.pois() if p[1] not in self.done and self.w.isle_at(p[3]) == key and p[0] in ("town", "delve", "ruin", "lair", "rare")]
+        here = [p for p in self.pois() if p[1] not in self.done and self.w.isle_at(p[3]) == key and p[0] in ("town", "delve", "ruin", "lair", "rare")
+                and (p[0] == "town" or self.pace == "full" or dist(p[3], self.pos) < FAR_NEAR)]
         here.sort(key=lambda p: dist(self.pos, p[3]))
         for kind, pid, name, at in here:
             if kind != "town" and self.rng.random() > (SIDE["rare"][2] if kind == "rare" else FAR_PLACE):
@@ -1820,6 +1867,12 @@ class Bot:
                     self.items[g[0]] = self.items.get(g[0], 0) + int(g[1])
                 self.note("talk", "Spoke with %s" % st["who"], goal=True)
                 self.last_who = st["who"]
+                if len(self.lit) >= 8 and self.pace != "rush":
+                    # Eight fires: a shore's teller in the town the road brings it to (Halvard, at Sigrun's hall) tells
+                    # of its bowl, and a fellowship there keeps that trial now rather than sail back for it
+                    for sh in self.d["shrines"]:
+                        if sh.get("teller_pos") and dist(sh["teller_pos"], self.pos) < 400 and sh["land"] not in [x[0] for x in self.trials]:
+                            self.trial(sh)
             elif t == "kindle":
                 self.kindle(int(st["beacon"]))
             elif t == "count":
