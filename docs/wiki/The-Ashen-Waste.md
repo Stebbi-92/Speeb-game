@@ -83,7 +83,7 @@ Two small bars at the bottom left. Eat to keep **Food** up and rest to keep **Re
 
 The lands grow harder the further you go: Ash first, then the Dunes and Forest, then the Salt and Marsh, and the Basalt last. Foes there have more health and hit harder. Each land has its own hazard, and a ward made at a workbench against it: a Dust Veil for the dunes' heat, a Spore Mask for the forest, Salt Goggles for the glare, Tar Boots for the marsh, an Ember Cloak for the basalt. Each also yields its own material (red iron, heartwood, salt crystal, tar, obsidian), which the better gun parts need.
 
-Each land also has one station of **the Round**, the Order's old pilgrims' road: a rare place with a guard or a small rite, and a find that, carried, keeps out that land's hardship as its ward does (the Ash Plains' teaches you more from each new place). The ruins nearest a station point the way to it. Hob the Round-Walker, a pedlar, walks from one station to the next and has three tales to tell from the third fire on (see [[Places]] and [[Tales]]).
+Each land also has one station of **the Round**, the Order's old pilgrims' road: a rare place with a guard or a small rite, and a find that, carried, keeps out that land's hardship as its ward does (the Ash Plains' teaches you more from each new place). The ruins nearest a station point the way to it. Hob the Round-Walker, a pedlar, walks from one station to the next and has three tales to tell, the first from the third fire and the rest once the sea is open (see [[Places]] and [[Tales]]).
 
 ## Waysides
 
@@ -137,9 +137,9 @@ Each beacon's waves come from the land it stands in, at that land's danger. The 
 
 ### The ninth vigil
 
-When the Beacon of Stillness takes, Gallowmere comes to the lip as Corvin promised: he and three of his people stand behind the bowl with lamps and rifles and shoot down whatever runs at the flame. Soon after, the ground breaks past the bowl, and the thing that swallowed the ninth beacon comes up out of the Mouth: **the Voice Below**, a great black worm with the lamps of the ninth beacon's keepers still lit and circling it. The battle music plays while it lives.
+When the Beacon of Stillness takes, Gallowmere comes to the lip as Corvin promised: he and three of his people (or two, and Brynja the skald, once she has made the Lay of the Ninth) stand behind the bowl with lamps and rifles and shoot down whatever runs at the flame. Soon after, the ground breaks past the bowl, and the thing that swallowed the ninth beacon comes up out of the Mouth: **the Voice Below**, a great black worm with the lamps of the ninth beacon's keepers still lit and circling it. The battle music plays while it lives.
 
-- **The smother.** It stops and pours itself over the bowl in a dark stream (seven seconds at first, five at the end). Strike it hard while it pours and it breaks off and reels, open to harm for a few seconds. If a smother lands, the flame is driven back by 25 seconds. If **three** land, the flame goes out and what was poured goes back.
+- **The smother.** It stops and pours itself over the bowl in a dark stream (seven seconds at first, five at the end). Strike it hard while it pours and it breaks off and reels, open to harm for a few seconds. If a smother lands, the flame is driven back by 25 seconds. If **three** land, the flame goes out and what was poured goes back. With Brynja the skald on the lip (the Lay of the Ninth, see [Tales](Tales)), it takes **four**: at each of the first three she calls out one of the keepers' names, and the Voice flinches from its own lamp.
 - **Wroth** (under half its health): it calls the fouled up out of the Mouth after it, Tar-Drowned and Kelp Drowners, three at a time, and sweeps a line of fire.
 - **Its last** (under a quarter): everything it has left. The smother comes sooner and shorter, and the ground breaks round it in rings.
 
@@ -182,16 +182,22 @@ Each sitting in the waste writes a short log on your own computer, in the game's
 Every town knows how safe its roads are, from 0 to 100: **Dangerous**, **Uneasy**, **Safe** or **Peaceful**. You see it when you talk to its people.
 
 - Within about 500 m of a town, each foe you slay makes its roads a little safer (more for big foes and champions). Putting down a band met on the road adds 5, and breaking a raid camp nearby adds 15.
-- Each day the roads slip back by 3, and by 8 more for every raid camp standing near. A town within about 700 m of a lit beacon slips back only 1 a day (raid camps still count): the fire keeps its roads, so a lit land asks for fewer pleas.
+- Each day the roads slip back by 3, and by 8 more for every raid camp standing near. A town within about 700 m of a lit beacon slips back only 1 a day, and never below Uneasy by days alone (a raid camp standing near can still take it there): the fire keeps its roads.
 - A band met on the road and left alone for eight minutes digs in as a raid camp, and the town's roads suffer for it.
 - The town's folk remember who kept their roads: every 10 points you earn there is one more step of standing, which brings better prices.
 - Near a town with safe roads, fewer of the things met on the road are fights. Near a dangerous one, more.
+
+### Pleas
+
+A town come to whose roads have gone Dangerous may send a **plea**: a banner, and a line in What Now, telling what has gone wrong on its roads (a carter not come home, the night lamps put out, a burial party set upon) and marking where the trouble is, a little way out of town. Go there and a band rises; put it down and the plea is answered. Raising the roads back to Uneasy any other way answers it too. An answered plea pays 12 coin, the town's own gift (salve, tea, salt, rounds and the like) and 2 standing.
+
+Pleas are not sent every dawn. Each land has at most one open at a time and sends no new one within a week (seven days) of its last, no plea comes within three days of the last one anywhere, and a town kept by a lit beacon sends none unless a raid camp stands near it.
 
 ### What the roads bring
 
 | Roads | What it means |
 |---|---|
-| **Dangerous** (under 25) | The gates are barred at night (the watch opens to you if your standing is 2 or more), traders ask a quarter more, and the town sends a plea. |
+| **Dangerous** (under 25) | The gates are barred at night (the watch opens to you if your standing is 2 or more), traders ask a quarter more, and the town may send a plea (see above). |
 | **Uneasy** (25 to 59) | As things are. |
 | **Safe** (60 to 89) | Traders sell more: tempered steel, clockwork, rare fittings, rockets, the elixir. Trade caravans run between safe towns; save one when it is set upon (or rob it, and both towns hear of it). |
 | **Peaceful** (90 and up) | The town's watch walks its roads and shoots what comes near. |

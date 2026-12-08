@@ -30,6 +30,8 @@ const FORM_TIER := {
 	"ash_weaver": 3, "gaunt": 3, "harrow": 4,
 	# 0.36: the Sunk Fen's own, the beast in its channel, and the Lamp-Mother's captain
 	"mire_grabber": 3, "bog_light": 3, "mossback": 4, "drowned_captain": 4,
+	# 0.39: the ninth beacon's keepers, worn by the Mouth and sent out over the Far Shores (WHeralds)
+	"herald_frost": 4, "herald_sun": 4, "herald_steppe": 4,
 }
 
 ## Kin of the common forms, bred hard by their own lands: each moves and fights as its "base" does,
@@ -115,6 +117,16 @@ const VARIANTS := {
 	"drowned_captain": {"base": "drowned", "name": "The Drowned Captain", "hp": 520.0, "bite": 30.0, "size": 1.45, "speed": 3.4, "slow": 4.0,
 		"tint": Color(0.42, 0.5, 0.55), "weak": {"fire": 1.6, "blunt": 1.3}, "tough": {"bullet": 0.7, "shot": 0.7},
 		"text": "The captain of the Lamp-Mother, flagship of the Lamp Fleet. Sixty years at her wheel, steering for the Still Star, with the Fleet Log under his arm."},
+	# 0.39: the Mouth's heralds, the three keepers of the ninth beacon it swallowed with the tower (WHeralds)
+	"herald_frost": {"base": "warden", "name": "Ebbe the Bell-Keeper", "hp": 700.0, "bite": 34.0, "size": 1.35, "speed": 3.4,
+		"tint": Color(0.78, 0.84, 0.9), "weak": {"fire": 1.4, "blunt": 1.2}, "tough": {"bullet": 0.75},
+		"text": "The ninth beacon's bell-keeper, swallowed with the tower and sent back up by the Mouth to walk the Frostmark. He rings his hand-bell, and the shore's forms come."},
+	"herald_sun": {"base": "deacon", "name": "Mother Saltire the Oil-Keeper", "hp": 620.0, "bite": 30.0, "size": 1.3, "speed": 4.4, "burn": 1.0,
+		"tint": Color(0.9, 0.82, 0.62), "weak": {"blade": 1.3, "shot": 1.2}, "tough": {"fire": 0.3},
+		"text": "The ninth beacon's oil-keeper, worn by the Mouth and sent out over the Sunward Reach. She pours oil that is not there, and the dust sings where it falls."},
+	"herald_steppe": {"base": "knight", "name": "Ottilie the Lamp-Keeper", "hp": 660.0, "bite": 32.0, "size": 1.35, "speed": 3.8,
+		"tint": Color(0.82, 0.86, 0.8), "weak": {"fire": 1.3, "blast": 1.3}, "tough": {"bullet": 0.8, "blade": 0.8},
+		"text": "The ninth beacon's lamplighter, thirty years at its bowl, sent back up by the Mouth to walk the Pale Steppe putting lamps out."},
 	# 0.12: forms with scanned bodies of their own (see SCANS)
 	"ash_weaver": {"base": "spider", "name": "Ash Weaver", "hp": 150.0, "bite": 26.0, "size": 1.0, "speed": 6.0, "radius": 0.8,
 		"weak": {"fire": 1.8}, "tough": {"bullet": 0.8}, "text": "A spider the size of a cart. It climbs what you build. Fire still undoes it."},

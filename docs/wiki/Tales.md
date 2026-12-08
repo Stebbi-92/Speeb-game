@@ -39,14 +39,25 @@ The people of the towns have their own stories. Each tale is offered by one pers
 | The Wages of the Drowned | Nell Brine | Brine Cove |  |
 | The Olive Ship's Book | Gaffer Brine | Brine Cove | The Wages of the Drowned |
 | A Bead Short | Hob | the Round | The third fire |
-| The Night at the White Choir | Hob | the Round | A Bead Short |
+| The Night at the White Choir | Hob | the Round | A Bead Short, and the fifth fire |
 | The Last Station | Hob | the Round | The Night at the White Choir |
 | Old Mossback | Brother Osk | The Stilt House |  |
 | The Lamp-Mother's Captain | Corra Hale | Lens Camp | The lane to Quietglass is lit |
 | The Burnt Hall | Brynja | Hearthholm |  |
 | The Mirror-Fire by Night | Sabri | The Hanging Town |  |
 | The Ferry-Horn | Ronja Greywake | The Grey Ferry |  |
+| The Still Star | Corra Hale | Lens Camp | The Lamp-Mother's Captain, and the sixth fire |
+| Panes for the Lamp Room | Teodor | Lens Camp | The Still Star |
+| The First Night of the Star | Corra Hale | Lens Camp | Panes for the Lamp Room, and the eighth fire |
+| The Bell-Keeper | Brynja | Hearthholm | The seventh fire |
+| The Oil-Keeper | Brynja | Hearthholm | The seventh fire |
+| The Lamplighter of the Ninth | Brynja | Hearthholm | The seventh fire |
+| The Lay of the Ninth | Brynja | Hearthholm | The Bell-Keeper, The Oil-Keeper and The Lamplighter of the Ninth |
 
 The near isles' people ask more than a fetch: bring someone across by boat (they follow you and wait where you leave them), hold a wreck through a night until dawn, choose who gets what you found (each pays differently), or hunt a beast at sea. Their tales are only offered in a world that found room for their dwelling (see [The Grey Sea](The-Grey-Sea#the-isles-own-people)).
 
-**Hob the Round-Walker** is a pedlar who walks the Round, the pilgrims' road of the six lands of the waste. He stands by whichever station of the Round his tales have reached, and trades from his pack there. From the third fire he tells three tales, each going out to the next land's station: fetch a bead from the Sunk Caravanserai's strongbox in the dunes; hold the White Choir on the Salt Flats through a night; carry his wife's string of beads to the Glass Forge on the Basalt Heights and hang it there. He is met at the Lamplighter's Grave. As each tale is taken up he walks on ahead to the next station and hears its end there, so the Round is walked once round and never back: the bead goes to him at the Sleepers' Oak, word of the Choir at the Causeway of Doors, and at the last he comes up slowly behind you to the Glass Forge (see [[Places]]).
+**Hob the Round-Walker** is a pedlar who walks the Round, the pilgrims' road of the six lands of the waste. He stands by whichever station of the Round his tales have reached, and trades from his pack there. He tells three tales, each going out to the next land's station (the first from the third fire; the second once five fires burn and the sea is open, so the Round is walked while you wait on the Bell-Wound, not on the road to the fourth and fifth fires): fetch a bead from the Sunk Caravanserai's strongbox in the dunes; hold the White Choir on the Salt Flats through a night; carry his wife's string of beads to the Glass Forge on the Basalt Heights and hang it there. He is met at the Lamplighter's Grave. As each tale is taken up he walks on ahead to the next station and hears its end there, so the Round is walked once round and never back: the bead goes to him at the Sleepers' Oak, word of the Choir at the Causeway of Doors, and at the last he comes up slowly behind you to the Glass Forge (see [[Places]]).
+
+**The Still Star.** The Lamp Fleet sailed for the Still Star, a light the Order swore to raise on Quietglass so ships could find the far shores by night, and never did. Once the Lamp-Mother's captain is beaten for Corra Hale, Lens Camp builds it at last, over three tales: from the sixth fire, win the Order's lens blank out of a lens works on Quietglass (something there keeps the wheels turning), and bring Teodor six Lens Glass for the panes of its lamp room; from the eighth, bring him four Ice Iron from the Frostmark for the lamp's cage, then hold it through its first night against the drowned who come up the strand (10 of them; it holds at dawn). It stands on the edge of Lens Camp and rises as each tale is done: a footing and scaffold, then the tower, then the lit lamp and a pale beam seen from far over the sea (see [The Grey Sea](The-Grey-Sea)).
+
+**The Ninth's Keepers.** From the seventh fire Brynja the skald of Hearthholm asks for the names of the ninth beacon's three keepers, whom the Mouth now sends over the Far Shores as its heralds (see [[Creatures]]). Once one of her three tales is taken up she goes south to Gallowmere, where their names were cut out of the books, and stands at the warden's gate; each name-plate brought to her there is hung on a post beside her. With all three hung she tells **the Lay of the Ninth**, and stands on the lip with Gallowmere at the ninth vigil saying their names: the flame bears one more smother before it goes out (see [The Ashen Waste](The-Ashen-Waste#the-ninth-vigil)). The lay is done when the ninth fire burns. After that she goes home.
