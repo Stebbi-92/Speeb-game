@@ -475,7 +475,6 @@ func dress_shelf(n: Node3D) -> void:
 	for c in h.get_children():
 		c.queue_free()
 	var row := 0
-	var count := 0
 	for k in SETS:
 		if bool(SETS[k].get("star", false)):
 			continue
@@ -496,7 +495,6 @@ func dress_shelf(n: Node3D) -> void:
 				mi.material_override = m
 				mi.position = Vector3(-0.95 + col * 0.36 + (0.12 if row >= 4 else 0.0), 0.43 + (row % 4) * 0.55 + bm.size.y * 0.5, 0.12 if row >= 4 else -0.1)
 				h.add_child(mi)
-				count += 1
 			col += 1
 		row += 1
 	n.set_meta("kept_n", laid_count())
