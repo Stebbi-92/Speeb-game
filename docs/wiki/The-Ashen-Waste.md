@@ -54,7 +54,7 @@ Every five to nine minutes something happens somewhere near you, marked on the c
 
 Events come on the isles and the Far Shores too, and the far lands have their own: on the Frostmark, **the vents wake**; on the Sunward Reach, **the dust wall** rolls over a caravan and foes come out of the dust; on the Pale Steppe, **the ghost herd** crosses the grass, with stalkers running beside it; on Quietglass, **the lights go out**; on the Thousand Domes, **the domes open**.
 
-Each one pays everyone near when it is done. Leave one alone and it may dig in as a **raid camp**: more foes, a strong one at its heart, and a bigger reward. A raid camp stays for twenty minutes or until you break it.
+Each one pays everyone near when it is done, more where the danger is higher: a quarter more at danger 2, about half again at 3, double at 4 and two and a half times at 5, the Far Shores' worst. From danger 4 a far land's event gives some of that land's own stuff too, and at danger 5 a fine fitting may come as a rare one. Leave one alone and it may dig in as a **raid camp**: more foes, a strong one at its heart, and a bigger reward. A raid camp stays for twenty minutes or until you break it.
 
 ## Named nights
 
@@ -82,6 +82,8 @@ Two small bars at the bottom left. Eat to keep **Food** up and rest to keep **Re
 ## The lands
 
 The lands grow harder the further you go: Ash first, then the Dunes and Forest, then the Salt and Marsh, and the Basalt last. Foes there have more health and hit harder. Each land has its own hazard, and a ward made at a workbench against it: a Dust Veil for the dunes' heat, a Spore Mask for the forest, Salt Goggles for the glare, Tar Boots for the marsh, an Ember Cloak for the basalt. Each also yields its own material (red iron, heartwood, salt crystal, tar, obsidian), which the better gun parts need.
+
+Each land also has one station of **the Round**, the Order's old pilgrims' road: a rare place with a guard or a small rite, and a find that, carried, keeps out that land's hardship as its ward does (the Ash Plains' teaches you more from each new place). The ruins nearest a station point the way to it. Hob the Round-Walker, a pedlar, walks from one station to the next and has three tales to tell from the third fire on (see [[Places]] and [[Tales]]).
 
 ## Waysides
 
@@ -127,6 +129,22 @@ Each beacon lit gives a gift, lets you choose one boon out of three, and shows w
 
 **The day-books.** After the fourth fire, Ione the gravekeeper at Mourner's Rest asks why the beacons went out. The dead remember the Order's three keeps on the edges of the hard lands (the Salt Flats, the Tar Marsh and the Basalt Heights), where the keepers wrote in a day-book every night, and the night each fire was put out, and who carried the sand. She marks the keeps on your map. Search each keep's chest for its day-book and hand them to her, one at a time; in a fellowship anyone may carry one in. When all three are in, she tells you what the books say: the fires were put out by hand, and the hands came from Gallowmere. Saves from before this step that were already past Ione keep their place on the road.
 
+### Vigils
+
+Once the oil takes, the flame must be kept until it holds (a minute and a half; the ninth longer). Stay within about 50 paces of the bowl, or it burns down fast and goes out. The night comes for it in waves, each from one side, far off, running in.
+
+Each beacon's waves come from the land it stands in, at that land's danger. The first beacon only sends the gentle forms of the first hour. On the Salt Flats come Salt-Bones and Salt Riflemen, in the dunes the Gaunt and Dune Lurkers, in the Dead Forest the Hollowed, Ash Weavers and Bone Haulers, in the Tar Marsh the Tar-Drowned and Bog Crawlers. In harder country a heavy form (a Colossus, a Tar Giant, an Iron Idol) may lead a wave, and in the worst ground an Ash Lion now and then comes behind one. A bowl the Mouth has fouled (the sixth to eighth fires, and the ninth) also sends a wave of the drowned up out of the dark every third wave: Tar-Drowned and Kelp Drowners, with grey Nykur among them in the worst ground.
+
+### The ninth vigil
+
+When the Beacon of Stillness takes, Gallowmere comes to the lip as Corvin promised: he and three of his people stand behind the bowl with lamps and rifles and shoot down whatever runs at the flame. Soon after, the ground breaks past the bowl, and the thing that swallowed the ninth beacon comes up out of the Mouth: **the Voice Below**, a great black worm with the lamps of the ninth beacon's keepers still lit and circling it. The battle music plays while it lives.
+
+- **The smother.** It stops and pours itself over the bowl in a dark stream (seven seconds at first, five at the end). Strike it hard while it pours and it breaks off and reels, open to harm for a few seconds. If a smother lands, the flame is driven back by 25 seconds. If **three** land, the flame goes out and what was poured goes back.
+- **Wroth** (under half its health): it calls the fouled up out of the Mouth after it, Tar-Drowned and Kelp Drowners, three at a time, and sweeps a line of fire.
+- **Its last** (under a quarter): everything it has left. The smother comes sooner and shorter, and the ground breaks round it in rings.
+
+The ninth flame holds only when the Voice Below falls. If the vigil's time runs out first, the bowl waits for it. Its fall brings a title card, a point of skill, and a satchel for each of the fellowship with the **Keeper's Lamp** (see [[Creatures]]). It grows with the fellowship as the other great ones do. If everyone leaves the lip, the flame burns down and goes out. If the Voice Below is only driven off, not slain, it comes up again.
+
 ## Riding cats
 
 Great stray cats roam near the towns by day. They shy away from running feet, so walk up softly. Feed one meat three times and it is yours. Press Interact to ride it; hold Sprint to run it until it is out of breath. Hold Interact on it to name it and give it barding (hide, bone or iron), which turns aside part of the harm it takes. Your cat walks faster than you can run. Harm while riding is shared with your cat; hurt too much, it throws you and must rest (or feed it meat). It waits where you leave it, and comes when you whistle (N).
@@ -164,7 +182,7 @@ Each sitting in the waste writes a short log on your own computer, in the game's
 Every town knows how safe its roads are, from 0 to 100: **Dangerous**, **Uneasy**, **Safe** or **Peaceful**. You see it when you talk to its people.
 
 - Within about 500 m of a town, each foe you slay makes its roads a little safer (more for big foes and champions). Putting down a band met on the road adds 5, and breaking a raid camp nearby adds 15.
-- Each day the roads slip back by 3, and by 8 more for every raid camp standing near.
+- Each day the roads slip back by 3, and by 8 more for every raid camp standing near. A town within about 700 m of a lit beacon slips back only 1 a day (raid camps still count): the fire keeps its roads, so a lit land asks for fewer pleas.
 - A band met on the road and left alone for eight minutes digs in as a raid camp, and the town's roads suffer for it.
 - The town's folk remember who kept their roads: every 10 points you earn there is one more step of standing, which brings better prices.
 - Near a town with safe roads, fewer of the things met on the road are fights. Near a dangerous one, more.
@@ -209,11 +227,13 @@ The Order warded the third and fifth bowls with a great one's fire. Each takes b
 After the turn, the Mouth fouls the dark bowls. Each wants a key from beyond the shore before beacon oil will take:
 
 - **Sixth fire:** Deep Oil, made from lamp oil and the Bell-Wound's ichor.
-- **Seventh fire:** the Fleet Log, from Quietglass.
-- **Eighth fire:** a far great one's heart.
-- **Ninth fire:** three far coals, one from a shrine-bowl on each Far Shore.
+- **Seventh fire:** the Fleet Log, which the drowned captain of the Lamp-Mother keeps on the strand of Quietglass. Beat him, and it is in his chest.
+- **Eighth fire:** the heart of a great one of the Far Shores: the Glacier Mother, the Dry River or the Spine-King. The far isles' great ones (the Archivist, the Lantern-Breaker) will not do. A world kept before this changed, that had already brought one of those two down, keeps the key it won.
+- **Ninth fire:** three far coals, one from a shrine-bowl on each Far Shore. Each bowl's flame must be kept against its shore's forms and its warden before it gives a coal; Halvard, Marah and Mother Ileana tell of them (see [The Grey Sea](The-Grey-Sea)).
 
-Corvin, Ione and Sigrun tell you which. A key cleans its bowl for good, and goes back to you if the vigil fails.
+Corvin, Ione and Sigrun tell you which, and the Far Shores' people tell of their shrine-bowls. A key cleans its bowl for good, and goes back to you if the vigil fails.
+
+**The Last Order.** When the eighth fire burns, word comes from Sigrun at Hearthholm: Dren of the Thousand Domes left a last order for the night the Mouth comes up, sealed in the order-safe of the Command Dome. Beat the Unlit who come up through its floor and take it from the safe, then bring it to Sigrun. She reads it to you (the thing below puts out a fire by breathing on it, three times, and each breath must be broken at the bowl, by someone standing in the light) and sends you on to Corvin for the ninth. She also bids you sit with Halvard in the same hall before you sail: his Frost Bowl trial (one of the ninth's three coals) is a short walk from Hearthholm, and taking it then saves crossing the sea twice. If the order was already found in your world, the step passes by itself, and a world with no Command Dome skips it. Saves from before this step that were already at Corvin's keep their place.
 
 ## Waystones
 

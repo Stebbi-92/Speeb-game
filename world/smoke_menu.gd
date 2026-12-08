@@ -25,7 +25,9 @@ func setup(lvl) -> WSmokeMenu:
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Fill the screen, offsets and all: set_anchors_preset alone keeps the size it has now (none, in the
+	# top-left corner, since it is already under a sized parent), which left the wheel drawn about (0, 0)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	z_index = 50   # over the hotbar, the compass and the rest of the HUD
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false

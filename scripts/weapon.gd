@@ -265,6 +265,14 @@ func fitted(id: String) -> bool:
 	return Game.has_mount(gun(), id)
 
 
+## Whether the sight on this gun is throwing the sun about: a sunglass scope raised by day (foes see farther).
+func glints() -> bool:
+	if _aim < 0.5 or blade_out or not bool(ArmsDB.ATTACHMENTS.get(mount(), {}).get("glint", false)):
+		return false
+	var lvl = player.get_parent() if player else null
+	return lvl == null or not bool(lvl.get("night"))
+
+
 ## What the work done on this gun adds to each shot.
 ## At a boat's swivel the gunner's shots strike harder.
 func station_mult() -> float:
@@ -536,7 +544,7 @@ func shot_spread() -> float:
 	# From the hip a gun wanders; down the sights it holds true
 	var hip := 1.3 if s.mode == "pump" else (2.6 if s.mode == "bolt" else 1.9)
 	spread = maxf(spread, 0.006) * lerpf(hip, float(ArmsDB.SIGHTS.get(mount(), ArmsDB.SIGHTS[""]).spread), _aim)
-	if mount() in ["red_dot", "reflex", "holo"]:
+	if ArmsDB.part_look(mount()) in ["red_dot", "reflex", "holo"]:
 		spread *= 0.85
 	if fitted("foregrip"):
 		spread *= 0.85
@@ -1325,7 +1333,7 @@ func _try_fire() -> void:
 	_string += 1
 	_bloom = minf(1.6, _bloom + float(s.kick) * (0.12 if s.mode in ["auto", "spin"] else 0.45))
 	var lvl = player.get_parent()
-	var quiet := fitted("suppressor") or fitted("heavy_suppressor")
+	var quiet := fitted("suppressor") or Game.mounts_of(gun()).any(func(m): return bool(ArmsDB.ATTACHMENTS.get(m, {}).get("quiet", false)))
 	if s.mode != "flame":
 		lvl.sfx(supp_sound(gun()) if quiet else str(s.sound), shot_db(gun(), quiet) + (HEAVY_SUPP_DB if fitted("heavy_suppressor") else 0.0), null, shot_pitch(gun()))
 	if not quiet and str(s.sound) in ["shotgun", "autoshotgun"]:
@@ -2005,6 +2013,12 @@ func _build(g: String, mnts = null) -> Node3D:
 	var fit: Array = Game.mounts_of(g) if mnts == null else mnts
 	var far_tint: Color = FAR_TINT.get(g, Color(0, 0, 0, 0))
 	g = ArmsDB.look(g)   # a far arm wears the body of the gun it borrows
+	# A far part is drawn as the waste's part it grows from, then dressed in its own stuff's colour (_far_dress)
+	var far_of := {}
+	for m in fit:
+		if ArmsDB.part_look(m) != m:
+			far_of[ArmsDB.part_look(m)] = m
+	fit = fit.map(func(m): return ArmsDB.part_look(m))
 	var ext: bool = "ext_mag" in fit
 	var metal := _metal()
 	var dark := _mat(Color(0.07, 0.07, 0.075), 0.5, 0.5)
@@ -2244,7 +2258,7 @@ func _build(g: String, mnts = null) -> Node3D:
 		var under := _cut_line(n, g, 1, 0.0, fore.z)
 		if under.x < 8.0:
 			fore.y = under.x
-	_frame_parts(g, fit, n, tip)
+	_frame_parts(g, fit, n, tip, far_of)
 	tip = n.get_meta("tip_after", tip)
 	if scan_top <= -1.0:
 		# A plain-shape gun: the sights sit on what is really its top, so the eye never looks through it
@@ -2272,6 +2286,8 @@ func _build(g: String, mnts = null) -> Node3D:
 			# hammer standing up in the way is not counted)
 			top = minf(top, tops[-1] if g in RAILED else tops[1])
 			eye = top + 0.012
+	var sight_from := n.get_child_count()
+	var sight_far: String = far_of.get(sight, "")
 	if sight != "" and not (sight == "scope" and built_glass(g, fit)):
 		scan_eye = _put_sight(n, g, sight, top, rear_z)
 	if scan_eye > -1.0:
@@ -2312,6 +2328,8 @@ func _build(g: String, mnts = null) -> Node3D:
 					var h := maxf(0.008, eye - front.y)
 					_box(Vector3(0.004, h, 0.006), Vector3(0, front.y + h * 0.5, front.z), dark, n)
 					_box(Vector3(0.012, 0.003, 0.01), Vector3(0, front.y + 0.001, front.z), dark, n)
+	if sight_far != "":
+		_far_dress(n, sight_from, sight_far)
 	# A sight on a pistol's slide rides on the slide: it goes back with it on each shot and reload
 	if g in SLIDE_SIGHT and n.has_meta("pump") and n.get_meta("pump") is Node3D:
 		var slide: Node3D = n.get_meta("pump")
@@ -2328,11 +2346,14 @@ func _build(g: String, mnts = null) -> Node3D:
 					slide.add_child(c)
 					(c as Node3D).transform = xf
 	for m in fit:
+		var acc_from := n.get_child_count()
 		if ArmsDB.ATTACHMENTS.has(m) and ArmsDB.ATTACHMENTS[m].slot in ["muzzle", "grip"]:
 			var put: Variant = _put_acc(n, g, m, tip, fore)
 			if put != null:
 				if ArmsDB.ATTACHMENTS[m].slot == "muzzle":
 					tip = put
+				if far_of.has(m):
+					_far_dress(n, acc_from, far_of[m])
 				continue
 		match ACC_FAMILY.get(m, m):
 			"suppressor":
@@ -2342,6 +2363,8 @@ func _build(g: String, mnts = null) -> Node3D:
 			"foregrip":
 				_box(Vector3(0.03, 0.012, 0.05), fore, dark, n)
 				_box(Vector3(0.026, 0.085, 0.03), fore + Vector3(0, -0.045, 0.004), dark, n, Vector3(0.12, 0, 0))
+		if far_of.has(m):
+			_far_dress(n, acc_from, far_of[m])
 	n.set_meta("tip", tip)
 	if sight == "" and not built_glass(g, fit):
 		eye -= float(IRON_DROP.get(g, 0.0))   # the scanned body's top is a hammer or slide: its own sights sit lower
@@ -3497,7 +3520,7 @@ const SIDE := {"carbine": Vector3(0.025, 0.044, -0.088), "hand_cannon": Vector3(
 
 
 ## Barrels, stocks and receivers, each shown on the gun; a graded part carries a band of its grade's colour.
-func _frame_parts(g: String, fit: Array, n: Node3D, tip: Vector3) -> void:
+func _frame_parts(g: String, fit: Array, n: Node3D, tip: Vector3, far_of := {}) -> void:
 	var dark := _mat(Color(0.07, 0.07, 0.075), 0.5, 0.5)
 	var metal := _metal()
 	var a: Dictionary = Game.arms_now()
@@ -3505,6 +3528,7 @@ func _frame_parts(g: String, fit: Array, n: Node3D, tip: Vector3) -> void:
 		if not ArmsDB.ATTACHMENTS.has(m) or not ArmsDB.ATTACHMENTS[m].slot in ["barrel", "stock", "receiver"]:
 			continue
 		var at := Vector3.ZERO
+		var part_from := n.get_child_count()
 		match m:
 			"long_barrel":
 				_tube(0.011, 0.16, tip + Vector3(0, 0, -0.08), metal, n)
@@ -3581,7 +3605,9 @@ func _frame_parts(g: String, fit: Array, n: Node3D, tip: Vector3) -> void:
 					var x := (w.y if sx > 0 else -w.x) if w.y > -8.0 else sd.x
 					_box(size, Vector3(sx * (x + 0.0015), sd.y, sd.z), _mat(c, 0.85, 0.3), n)
 				at = sd + Vector3(0.003, size.y * 0.5 + 0.003, 0)
-		var gr := WArms.grade_of(a, g, m) if Game.wasteland else {}
+		if far_of.has(m):
+			_far_dress(n, part_from, far_of[m])
+		var gr := WArms.grade_of(a, g, far_of.get(m, m)) if Game.wasteland else {}
 		var r := int(gr.get("r", 0))
 		if r > 0:
 			var glow := _mat(WArms.GRADES[r].color)
@@ -3590,6 +3616,35 @@ func _frame_parts(g: String, fit: Array, n: Node3D, tip: Vector3) -> void:
 			glow.emission_energy_multiplier = 0.6 + r * 0.3
 			_box(Vector3(0.012, 0.006, 0.03), at, glow, n)
 	n.set_meta("tip_after", tip)
+
+
+## A far part on the gun: what was just drawn for the waste's part it grows from (the children of n from index
+## "from" on), washed in the colour of its own stuff (bone, sunglass, horn, lens glass, dome steel) and grown a little.
+func _far_dress(n: Node3D, from: int, far_id: String) -> void:
+	var at: Dictionary = ArmsDB.ATTACHMENTS.get(far_id, {})
+	var tint: Color = at.get("tint", Color(0, 0, 0, 0))
+	var grow: Vector3 = at.get("grow", Vector3.ONE)
+	var ov: StandardMaterial3D = null
+	if tint.a > 0.0:
+		ov = StandardMaterial3D.new()
+		ov.albedo_color = tint
+		ov.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ov.roughness = 0.45
+		ov.metallic = 0.3
+	for i in range(from, n.get_child_count()):
+		var c := n.get_child(i)
+		if not c is Node3D:
+			continue
+		(c as Node3D).scale *= grow
+		if ov == null:
+			continue
+		var meshes: Array = c.find_children("*", "MeshInstance3D", true, false)
+		if c is MeshInstance3D:
+			meshes.append(c)
+		for mi in meshes:
+			if not (mi as Node).has_meta("reticle"):
+				(mi as MeshInstance3D).material_overlay = ov
+		c.set_meta("far_part", far_id)
 
 
 ## The melee arms as photo-scanned models (Poly Haven, CC0), in assets/models/arms/<name>/:

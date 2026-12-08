@@ -246,11 +246,28 @@ func apply_quality() -> void:
 
 
 var _scrub_mi: MeshInstance3D
+var _scrub_fx: WScrubPass
 
 
-## With glow on, a screen-wide pass puts back any pixel the card made "not a number", before the glow
-## takes it up (see scrub.gdshader). Hung on the player's eye, so it is always in view.
+## With glow on, every pixel made "not a number" or endless (by some card's driver, in the sky, the rain or any
+## see-through thing) is put back before the glow can spread it over the sky as a flat disc of magenta, cyan,
+## blue, red or yellow. Where the renderer can run a compute pass, a compositor pass does it after everything
+## see-through is drawn (see WScrubPass); elsewhere, the old screen-wide card (scrub.gdshader), hung on the
+## player's eye so it is always in view, does what a blended card can.
 func _scrub(on: bool) -> void:
+	if _scrub_fx == null and WScrubPass.supported():
+		var we: WorldEnvironment = null
+		for n in find_children("*", "WorldEnvironment", true, false):
+			if (n as WorldEnvironment).environment == env:
+				we = n
+				break
+		if we:
+			_scrub_fx = WScrubPass.new()
+			var comp := Compositor.new()
+			comp.compositor_effects = [_scrub_fx]
+			we.compositor = comp
+	if _scrub_fx:
+		_scrub_fx.enabled = on
 	var cam: Camera3D = player.get("cam") if player else null
 	if cam == null:
 		return
@@ -268,7 +285,14 @@ func _scrub(on: bool) -> void:
 		_scrub_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_scrub_mi.position = Vector3(0, 0, -0.5)
 		cam.add_child(_scrub_mi)
-	_scrub_mi.visible = on
+	_scrub_mi.visible = on and (_scrub_fx == null or _scrub_fx.failed)
+
+
+## Whether bad pixels are being scrubbed now (by the compute pass, or the card where there is none).
+func scrub_on() -> bool:
+	if _scrub_fx and _scrub_fx.enabled and not _scrub_fx.failed:
+		return true
+	return _scrub_mi != null and is_instance_valid(_scrub_mi) and _scrub_mi.visible
 
 
 func intro() -> void:
@@ -2039,6 +2063,8 @@ static func _reach(name: String) -> Vector2:
 	for n in ["great_roar", "horror", "roar", "bell", "unseen_scream", "crumble", "fall_heavy"]:
 		if name.begins_with(n):
 			return Vector2(60.0, 130.0)
+	if name.begins_with("step_"):
+		return Vector2(15.0, 35.0)   # a cat's paws (the only placed "step_" sound): heard near, not across the dunes
 	return Vector2(30.0, 65.0)
 
 
@@ -2325,7 +2351,7 @@ func _net_tick(delta: float) -> void:
 			r.current() if r and player.armed else "", player.armed, r.lantern_lit if r else false,
 			player.weapon.gun() if player.weapon else "shotgun",
 			Game.mounts_of(player.weapon.gun()) if player.weapon else [],
-			_cat_pose(), _smoking_now(), player.crouched, _kit_pose()])
+			_cat_pose(), _smoking_now(), player.crouched, _kit_pose(), _smoke_left()])
 	if Net.is_host():
 		_foes_t -= delta
 		if _foes_t <= 0.0:
@@ -2396,6 +2422,12 @@ func _watch_roster() -> void:
 func _smoking_now() -> bool:
 	var sm = get("smoking")
 	return sm != null and is_instance_valid(sm) and bool(sm.lit)
+
+
+## How much of one's lit cigarette is left, 0..1, so friends see it burn down as it does here.
+func _smoke_left() -> float:
+	var sm = get("smoking")
+	return float(sm.left_k()) if sm != null and is_instance_valid(sm) and bool(sm.lit) else 0.0
 
 
 func net_pose(id: int, data: Array) -> void:
@@ -3785,6 +3817,8 @@ const TELLS := {
 	"ravens": ["critter_2", 0.0, 0.6, Color(0.05, 0.05, 0.06, 0.9)],
 	"choir": ["choir", -8.0, 1.4, Color(0, 0, 0, 0)],
 	"stealth": ["cloth", -4.0, 0.8, Color(0, 0, 0, 0)],
+	"mire": ["drink", -2.0, 0.55, Color(0.2, 0.24, 0.14, 0.8)],
+	"lure": ["lantern", -6.0, 1.4, Color(0.6, 0.95, 0.6, 0.7)],
 }
 var tells_seen := {}
 

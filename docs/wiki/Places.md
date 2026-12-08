@@ -24,7 +24,9 @@ A town kept safe and fed has children, up to four, and asks the fellowship to na
 - **Stillwater** (the Pale Steppe): A town of riverfolk and cat-riders on the slow water. Lamps on every post.
 - **Hornring** (the Pale Steppe): A herders' ring of felt tents out on the grass, inside a fence of stakes. Yeva the herd-mother trades in horn; Doran keeps the bell posts and mends the hurt.
 
-The far towns stand across the sea: no road runs to them. Take a boat, and light the sea lanes on the way.
+The far towns stand across the sea: no road runs to them. Take a boat, and light the sea lanes on the way. Later-comers live there too: **Corra Hale** (Fleet-born, a healer) at Lens Camp, **Brynja** the skald at Hearthholm, and **Sabri**, who tends the mirror-fire, at the Hanging Town. Each has a tale.
+
+**The near isles' dwellings** are not towns (no wall, no notices, no festivals), but people live there and trade a little: **Keeper's Croft** on Hrafnsey (Solveig and Ketil), **Brine Cove** on Kalaja (Gaffer and Nell Brine) and **the Stilt House** on the Sunk Fen (Brother Osk). See [The Grey Sea](The-Grey-Sea#the-isles-own-people). Out on the open water toward the Bell-Wound, **the Grey Ferry** is moored, where Ronja Greywake trades (see [The Grey Sea](The-Grey-Sea#the-open-sea-toward-the-bell-wound)).
 
 ## Wanted
 
@@ -54,9 +56,36 @@ Keeping a festival is a moment of its own: a title ("Lantern Night at The Quiet 
 
 The waste is made of six lands, each with its own ground, its own weather and its own great one: Ash, Dunes, Salt, Forest, Basalt, Marsh.
 
+## The waste's ruins
+
+The waste is scattered with ruins of six old kinds: caravan wrecks, fallen shrines, broken towers, abandoned camps, sealed vaults and standing stones. Each kind has ten things that may have happened there, told the first time you come; some point the way to the next ruin along ("The wheel ruts run on past the wreck toward Bitter Crossing, to the north-east").
+
+**Each kind has three looks.** A wreck may be a caravan overturned, a ring of wagons drawn up against the night, or four wagons strung out along the road. A shrine is an altar in a ring of pillars, a roofless wayside chapel with its pews, or a grave-garden round a little tomb. A tower stands with its top fallen, as a square watch-tower with its windows, or as a stump with its upper half lying in the ash. A camp is tents round a cold fire, a family's camp by a cart with washing on a line, or tents dug in behind sand-bags. A vault's tomb is the same in each, but about it the dead may be dragged out before the door, or the yard still fenced and kept. Standing stones are a ring, an avenue of two rows to a stone table, or a ring of rough boulders round one great leaning stone. Two ruins of a kind close together never look the same. The look is the ruin's own, so a world from before keeps every ruin where it stood, chests too; only how they are dressed is new.
+
+**Something may be there already.** Now and then, as a ruin's guard rises, something else is there too, more often where the danger is higher:
+
+- **A squatter** by a little fire, most often on the gentle ground. Share a meal (stew, meat or raw meat) and they open their bundle for you: rounds, salt, papers, matches and the like. Some of them have a word about the ruins near by.
+- **A wired cache** under a cairn, its lid wired to a charge. Crouch to ease the wire off and the box is yours. Stand, and it goes off in your face, and you get half of what it held.
+- **A nest** of the land's forms (spiders, swarms, howlers), from danger 2. Clear them off it, then search it: bone, hide, feathers, coin, rounds, now and then a fine fitting.
+
+What each gives grows with the danger, as roaming events do. One left alone is gone in about ten minutes. The first of each is a title card.
+
 ## The Order's keeps
 
 Three keeps of the Order stand on the edges of the hard lands, one each on the Salt Flats (**the Salt Keep**), the Tar Marsh (**the Marsh Keep**) and the Basalt Heights (**the Basalt Keep**). Each is a broken wall about a yard, a tower cut down to its stump and a stair up onto the wall, far out where the danger is 3 or 4. The land's own forms hold each one. Its chest keeps the keepers' **day-book**, which the beacon road sends you for (see [[The Ashen Waste]]); otherwise it holds what the Order left. Ione marks all three on your map when she asks for the books. They count as ruins of their land, for its steps of being known and for surveys from high places. Every world has them, older ones too: they are laid last, clear of everything that already stood. A world with no room for one in a land has none there, and the road wants one book fewer.
+
+## The Round
+
+Before the fires went out the pilgrims of the Order walked **the Round**: six stations, one in each land of the waste, a bead from each on a string. Each station is a rare place like those of the far lands, with its own name, a short scene and a named find, met in danger 1 to 3, between the third fire and the fourth. Some are kept by a guard that rises as you come near (the find is in the chest); at the others a small rite opens them. Each find, carried in your pack, is of small lasting use. The two plain ruins of the waste nearest each station tell of it, with the way there: look for six marks in a ring. Every world has them, older ones too: they are laid last of all, clear of everything that already stood. A land with no room for one has none. Hob the Round-Walker walks from station to station (see [[Tales]]).
+
+| Place | Land | How it opens | Find | Carried, it |
+|---|---|---|---|---|
+| **The Lamplighter's Grave** | the Ash Plains | lay ash-bloom on her cairn (3 ash-bloom) | The Lamplighter's Hook | makes every place you find for the first time teach half as much again |
+| **The Sunk Caravanserai** | the Dunes | what sleeps in the buried rooms comes up (Rust Stalkers, Dune Lurkers, Salt-Bones) | The Innkeeper's Veil | keeps the dunes' heat off, as a Dust Veil does |
+| **The Sleepers' Oak** | the Dead Forest | light the candle in the hollow, after dark only | The Sleepers' Linen | keeps the spores off, as a Spore Mask does |
+| **The White Choir** | the Salt Flats | the salt-crusted diggers step down off the pan (Salt-Bones, Salt Riflemen, Rime Bones) | The Overseer's Smoked Glass | keeps the glare off, as goggles do |
+| **The Causeway of Doors** | the Tar Marsh | salt the threshold of the standing door (5 salt) | The Door-Keeper's Pattens | keeps the tar from holding you, as tar boots do |
+| **The Glass Forge** | the Basalt Heights | things climb out of the stone where the heat was (Idols, Wisps, Pyre Sacks) | The Forge-Mother's Apron | keeps the stone's heat off, as an ember cloak does |
 
 ## The far lands' own places
 
@@ -67,6 +96,25 @@ Past the sea, the ruins are each land's own. Some are **delves**: a door, a pass
 **A land grows known.** On the way, a far land pays in steps: when a quarter, half and three quarters of its places are found, you get some of its own stuff (ice iron, sunglass, horn, lens glass or dome steel), fine and then rare fittings at the later steps, and its towns think better of you (standing toward a free bed, a gift and a warden's name). The six lands of the waste count the same way: find a quarter, half and three quarters of a land's ruins and you get its own stuff (lamp oil on the Ash Plains, red iron, heartwood, salt crystal, tar or obsidian), fittings at the later steps, and standing in its towns.
 
 **Delve finds.** Each delve's sealed chest holds one named find of its own, such as a barrow-wife's brooch, the first time it is opened. The journal lists the finds you hold.
+
+**What the far chests hold.** A far land's chests are its own: its stuff (ice iron, sunglass, steppe horn, lens glass or dome steel), rifle rounds, shells and rockets in plenty, salve and bandages, the land's own trinkets (walrus ivory and silver arm-rings on the Frostmark, sun discs and glass beads on the Reach, felt horse charms and gold plaques on the Steppe, clear stones and sleepers' tokens on Quietglass, shelter tags and gunners' cards on the Domes), and now and then a fine or rare fitting.
+
+**Stories that point.** Every far kind of place has eight or more stories, told the first time you come to one. Some point the way: to the nearest place of the land, or to one of its rare places, with the direction.
+
+**Rare places.** Each far land has one or two places like no other, each with its own name, a short scene and a named find. Some are kept by a guard that rises as you come near; the find is in the chest. At the others a small rite opens them; the find is given when it is done. They count toward the land's steps and its whole survey. Every world has them, older ones too: they are laid last, clear of everything that already stood.
+
+| Place | Land | How it opens | Find |
+|---|---|---|---|
+| **The Ice-Bound Longship** | the Frostmark | its crew (draugr and rime bones) rise from the oars | The Helmsman's Sun-Stone |
+| **The Law-Rock** | the Frostmark | lay a Silver Arm-Ring in the hollow on its top | The Law-Speaker's Tally |
+| **The Mirror Tower** | the Sunward Reach | turn the great mirror toward the Hanging Town, by day only | The First Caravan's Mirror |
+| **The Stranded Barge** | the Sunward Reach | the sand round it stands up and sings (Dust Choir, Glass Husks, Canyon Striders) | The Barge-Master's Seal |
+| **The Horse-King's Cairn** | the Pale Steppe | the king's guard climb out (Mound Guards, a Grass Stalker) | The Horse-King's Torc |
+| **The Stone Herd** | the Pale Steppe | tie a rag (1 cloth) on the lead mare's neck | The Herd-Mother's Bell |
+| **The Glass Garden** | Quietglass | fill and light the gardener's lamp (1 lamp oil) | A Glass Rose |
+| **The Command Dome** | the Thousand Domes | the Unlit come up through the floor hatches | The Last Order (wanted on the beacon road after the eighth fire) |
+
+The open Grey Sea has three rare places of its own (the Drowned Bell-Buoy, the Sea-Stack Eyrie and the Ebb Chapel): see [The Grey Sea](The-Grey-Sea#the-open-sea-toward-the-bell-wound).
 
 ### The Frostmark
 
@@ -104,3 +152,4 @@ Past the sea, the ruins are each land's own. Some are **delves**: a door, a pass
 - **Bunker** (delve): a steel door in a dune and a concrete passage down. Tunnel Unlit sleep in it by day.
 - **Open dome**: a concrete dome cracked open, sandbags at its door.
 - **Battery trench**: rusted guns behind sandbags, still pointed out to sea.
+- **Pillbox**: a low grey dome with a gun slit to the sea, sandbags at its door.

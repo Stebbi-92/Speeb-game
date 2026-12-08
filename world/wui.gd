@@ -239,7 +239,7 @@ func skills_changed() -> void:
 	var extra := "    %d to spend  [%s]" % [s.points, Game.key_text("skills")] if s.points > 0 else ""
 	if s.renown_picks > 0:
 		extra += "    a renown reward to choose  [%s]" % Game.key_text("skills")
-	_xp_text.text = ("Level %d" % s.level) + ("   Renown %d" % s.renown if top_level else "") + extra
+	_xp_text.text = ("Level %d" % s.level) + ("   Renown %d" % s.renown if top_level or s.renown > 0 else "") + ("   " + s.title() if s.title() != "" else "") + extra
 	if _panel_name == "skills":
 		_draw_skills()
 
@@ -275,6 +275,11 @@ func _draw_skills() -> void:
 	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lv.add_theme_constant_override("separation", 4)
 	lv.add_child(_label(("Level %d    %d of %d toward the next" % [s.level, s.xp, WSkills.need(s.level)]) if s.level < WSkills.MAX_LEVEL else "Level %d    Renown %d    %d of %d toward the next" % [s.level, s.renown, s.renown_xp, WSkills.RENOWN_STEP], 17, PALE))
+	if s.level < WSkills.MAX_LEVEL and (s.renown > 0 or s.renown_xp > 0):
+		# Made in the far lands before the last level: half of what is earned there
+		lv.add_child(_label("Renown %d    %d of %d toward the next%s" % [s.renown, s.renown_xp, WSkills.RENOWN_STEP, "    " + s.title() if s.title() != "" else ""], 14, DIM))
+	elif s.title() != "":
+		lv.add_child(_label("Called %s in the far towns" % s.title(), 14, DIM))
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 6)
@@ -295,17 +300,19 @@ func _draw_skills() -> void:
 	_close_and_rule(top)
 	if s.renown_picks > 0:
 		# A step of renown: choose its reward
-		var rr := HBoxContainer.new()
-		rr.add_theme_constant_override("separation", 10)
+		var rr := HFlowContainer.new()
+		rr.add_theme_constant_override("h_separation", 10)
+		rr.add_theme_constant_override("v_separation", 6)
 		rr.add_child(_label("Renown reward:", 16, GOLD))
 		for r in WSkills.RENOWN_REWARDS:
 			var rw: Dictionary = WSkills.RENOWN_REWARDS[r]
-			var can: bool = not (r == "barding" and s.has_reward("barding")) and not (r == "hall" and s.rewards.count("hall") >= 2)
-			var b := _secondary(rw.name, func():
+			var why: String = s.reward_why(r)
+			var b := _secondary(rw.name + ("" if why == "" or why == "Taken" else "  (%s)" % why.to_lower()), func():
 				if s.take_reward(r):
+					w.renown_taken(r)
 					w._apply_skills()
 					w.char_save_soon()
-				_redraw(), can, 14)
+				_redraw(), why == "", 14)
 			b.tooltip_text = rw.text
 			rr.add_child(b)
 		_body.add_child(rr)
@@ -353,7 +360,7 @@ func _skill_card(id: String) -> Button:
 	var why := s.blocked(id)
 	var can := why == ""
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(232, 82)
+	b.custom_minimum_size = Vector2(232, 72)
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can else Control.CURSOR_ARROW
 	b.tooltip_text = sk.text + ("" if can else "\n" + why)
@@ -1861,6 +1868,9 @@ func _gun_view(side: VBoxContainer, a: Dictionary, g: String, bench: bool) -> vo
 			var nb := _secondary("Make %s  (%d)" % [WArms.NAMED[land][0], nf], func(): _rework(g, m2, 3, land), bench, 14)
 			nb.tooltip_text = "Uses one %s: Storied, with the %s trait." % [Items.iname("fit_" + land), WArms.TRAITS[WArms.NAMED[land][1]].name]
 			acts.add_child(nb)
+	elif WArms.part_needs(m2) != "" and not w.flags.has(WArms.part_needs(m2)):
+		# A far part: its land's gun-book teaches it (found in that land's ruins, or bought in its towns)
+		box.add_child(_wrap("Needs %s, found in the ruins of its land or sold in its towns." % Items.iname(WArms.part_needs(m2)), 14, DIM, 540))
 	else:
 		var c: Dictionary = _acost(WArms.PARTS[m2])
 		acts.add_child(_primary("Make", func(): _arms_pay(WArms.PARTS[m2], func():
@@ -2877,6 +2887,8 @@ func _talk(text: String) -> void:
 	var pd: Dictionary = WPlaces.PEOPLE[_talking]
 	_speaker_head(pd)
 	var line := WPlaces.words(text)
+	if text == str(pd.get("greet", "")) and w.skills.title() != "" and w.far_town(str(pd.get("at", ""))):
+		line = "%s. %s" % [w.skills.title(), line]   # a far town knows a name it has heard often (a renown reward)
 	var quote := PanelContainer.new()
 	var qs := StyleBoxFlat.new()
 	qs.bg_color = Color(1, 1, 1, 0.035)
@@ -2941,7 +2953,7 @@ func _speaker_head(pd: Dictionary) -> void:
 	cv.add_theme_constant_override("separation", 0)
 	cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if st > 0:
-		var c := _label("Standing in %s: %d" % [WPlaces.SETTLEMENTS[pd.at].name, st], 16, GOLD)
+		var c := _label("Standing in %s: %d" % [WPlaces.place_name(str(pd.at)), st], 16, GOLD)
 		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		cv.add_child(c)
 	if sv >= 0:
@@ -3119,7 +3131,7 @@ func _trade() -> void:
 	_body.add_child(top)
 	_close_and_rule(top)
 	var disc := int(round(_discount(pd.at) * 100.0))
-	_body.add_child(_label(("Your standing in %s takes %d%% off." % [WPlaces.SETTLEMENTS[pd.at].name, disc]) if disc > 0 else "Better standing with %s brings better prices." % WPlaces.SETTLEMENTS[pd.at].name, 16, DIM))
+	_body.add_child(_label(("Your standing in %s takes %d%% off." % [WPlaces.place_name(str(pd.at)), disc]) if disc > 0 else "Better standing with %s brings better prices." % WPlaces.place_name(str(pd.at)), 16, DIM))
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 18)
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -4878,6 +4890,9 @@ class Compass extends Control:
 			for id in w.events.active:
 				var ev: Dictionary = w.events.active[id]
 				marks.append([ev.pos, Color(1.0, 0.85, 0.35), 6.5, WEvents.KINDS[ev.kind].name])
+		if w.open_sea and not w.open_sea.ev.is_empty():
+			# A sea event under way (WOpenSea), and where the castaways are to be brought
+			marks.append([w.open_sea.ev.pos, Color(0.7, 0.9, 1.0), 6.5, WOpenSea.KINDS[w.open_sea.ev.kind].name])
 		for wm in w.wanted.marks():
 			marks.append([wm[0], Color(0.95, 0.45, 0.35), 6.5, wm[1]])
 		for fm in w.festivals.marks():
@@ -5023,6 +5038,20 @@ class MapDraw extends Control:
 					draw_arc(p, rad, 0.0, TAU, 48, Color(tint, 0.5), 1.5)
 				draw_circle(p, 6.0, Color(0.85, 0.6, 0.35))
 				draw_string(font, p + Vector2(9, 5), s.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.95, 0.9, 0.8))
+		if w.isle_folk:
+			# The near isles' few dwellings: smaller than a town, once seen
+			for hk in w.isle_folk.at:
+				var hp3: Vector3 = w.gpos(w.isle_folk.at[hk])
+				if w.visited.has(hk) or w.is_revealed(hp3):
+					var hp2 := _to(hp3)
+					draw_circle(hp2, 4.0, Color(0.85, 0.65, 0.4))
+					draw_string(font, hp2 + Vector2(7, 4), str(WIsleFolk.HAMLETS[hk].name), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.92, 0.86, 0.74))
+		if w.open_sea:
+			# The open sea's own (WOpenSea): the Grey Ferry and the sea's rare places, once seen or charted
+			for sm in w.open_sea.marks():
+				var sp2 := _to(sm[0])
+				draw_circle(sp2, 4.0, Color(0.6, 0.8, 0.85))
+				draw_string(font, sp2 + Vector2(7, 4), str(sm[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.8, 0.9, 0.92))
 		for fm in w.festivals.marks():
 			# The festival today or tomorrow, and a run's next post
 			var fp := _to(fm[0])

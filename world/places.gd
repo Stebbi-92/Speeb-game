@@ -377,12 +377,113 @@ const PEOPLE := {
 			"When the ghost herd crosses, the grass lies down flat. Get out of its way, then take what it leaves.",
 		],
 	},
+	# Late-comers to the far camps and towns (0.36): one more soul each, with a tale of their own
+	"corra": {
+		"name": "Corra Hale", "title": "Fleet-born", "at": "lenscamp", "off": Vector2(7, 4), "role": "healer", "robe": Color(0.34, 0.4, 0.44),
+		"greet": "You came by the lit lane. My great-grandmother came the dark way, with the Fleet, and did not go back.",
+		"about": "The Lamp Fleet sailed here looking for the Still Star. The Lamp-Mother led them, and her captain kept the log. The ship lies on the strand now. He is still aboard. I have watched her from the dunes all my life and never gone down to her.",
+		"rumors": [
+			"The Lamp-Mother lies on the strand of Quietglass, heeled over, her lamps all out. Her captain will not give up the log to anyone who has not beaten him.",
+			"The grey ships you meet at night are the Fleet's own. They still sail in line, as if the Lamp-Mother led them.",
+		],
+	},
+	"brynja": {
+		"name": "Brynja", "title": "Skald of Hearthholm", "at": "hearthholm", "off": Vector2(-10, 5), "role": "trader", "robe": Color(0.4, 0.3, 0.32),
+		"greet": "Say your name slowly. I will need it for the verse.",
+		"about": "A skald keeps the names a town cannot afford to lose. My teacher kept nine hundred. The dead took him in his own hall, and half of the names with him.",
+		"rumors": [
+			"The burnt longhouses on the lava field were halls once, with skalds of their own. The dead sit at the benches still.",
+			"Sigrun speaks the law. I speak the rest. Between us we remember most of it.",
+		],
+	},
+	"sabri": {
+		"name": "Sabri", "title": "Mirror-tender", "at": "hanging", "off": Vector2(11, 5), "role": "quartermaster", "robe": Color(0.6, 0.42, 0.28),
+		"greet": "Mind your eyes. The mirror throws the sun further than you would think.",
+		"about": "By day the mirror-fire talks to the caravans. By night it should burn, so they can find the rim. It has not burned at night since the forms learned to climb.",
+		"rumors": [
+			"When the mirror-fire burns at night, the caravans come in by the rim and not the canyon. Fewer of them die.",
+			"The Mirror Tower out on the Reach was here before the Hanging Town. Someone turned its mirror to the ground.",
+		],
+	},
+	# The near isles' own few (0.36): a keeper's kin, a wrecker family and a hermit, each in a small dwelling of
+	# their own (WIsleFolk.HAMLETS), not a town. They trade a little and each has a tale.
+	"solveig": {
+		"name": "Solveig", "title": "The keeper's daughter", "at": "croft", "off": Vector2(0, -5), "role": "oilwright", "robe": Color(0.3, 0.32, 0.3),
+		"greet": "A boat. We hear a boat about once a year. Come in out of the wind.",
+		"about": "My father kept the lamp on the point, before the lamp went out and he went with it. He rowed out one night to a ship on the rocks of Kalaja and did not row back. I kept his oil. I keep his grandson. That is all the keeping I have left in me.",
+		"rumors": [
+			"The stones on the heights have names cut in them. Ione at Mourner's Rest would give a lot to hear them read.",
+			"The Brines on Kalaja call themselves salvagers. My father had another word for them.",
+			"The hermit on the fen is kind, and mad, and knows every plant on the isles.",
+		],
+	},
+	"ketil": {
+		"name": "Ketil", "title": "Solveig's grandson", "at": "croft", "off": Vector2(5, 2), "role": "trader", "robe": Color(0.38, 0.36, 0.3),
+		"greet": "Is it true there are towns over there? With walls? And more than four people?",
+		"about": "I was born on this rock. I have seen the mainland every clear day of my life and never set foot on it. Gran says the water is full of teeth. I have a knife.",
+		"rumors": [
+			"There is a horse by the water at dusk sometimes. Its hooves are on backwards. Gran says not to look at it.",
+		],
+	},
+	"gaffer": {
+		"name": "Gaffer Brine", "title": "Salvager of Brine Cove", "at": "cove", "off": Vector2(0, -5), "role": "quartermaster", "robe": Color(0.32, 0.28, 0.24),
+		"greet": "What the sea brings in is anybody's. That is the law of the strand, and I am the one who wrote it.",
+		"about": "Four generations of Brines on this cove, and never one went hungry. People say things about how. People say things about everyone.",
+		"rumors": [
+			"The ships on our strand still have plenty in them. It is the crews you want to mind.",
+			"The keep up the hill bought our olives once. Then it stopped paying, and then it stopped answering.",
+		],
+	},
+	"nell": {
+		"name": "Nell Brine", "title": "Gaffer's granddaughter", "at": "cove", "off": Vector2(-5, 3), "role": "trader", "robe": Color(0.42, 0.34, 0.28),
+		"greet": "If Gaffer sold you anything, check it for weed. If I sold you anything, it is clean.",
+		"about": "I strip the wrecks. Gaffer counts. One day I will row out of here and he can count the gulls.",
+		"rumors": [
+			"The little ship on our strand has a crew that comes up for their wages every night. Nobody has paid them in sixty years.",
+			"On the fen there are lights that walk. Do not follow them. Gaffer's brother did.",
+		],
+	},
+	"osk": {
+		"name": "Brother Osk", "title": "Hermit of the Fen", "at": "stilts", "off": Vector2(0, -4), "role": "healer", "robe": Color(0.28, 0.32, 0.24),
+		"greet": "Step where I step. The fen has opinions about boots.",
+		"about": "I was a brother of the Drowned Chapel when it was dry. Then the sea came up and the brothers went, and I stayed to keep the bell. Lena took the bell. I keep the fen now. It keeps me.",
+		"rumors": [
+			"Something in the black water takes your legs and holds them. The fen calls them mire-grabbers. Do not stand still in the reeds.",
+			"The little lights over the water are bog-lights. Do not look at them long. They walk you into the deep places.",
+			"Old Mossback lies in the deep channel off my house. It takes my eel-traps. One day it will take me.",
+		],
+	},
+	# The Grey Ferry's keeper (0.37, WOpenSea): met out on the open water toward the Bell-Wound, on her own barge.
+	"ronja": {
+		"name": "Ronja Greywake", "title": "Ferrywoman of the Grey Sea", "at": "ferry", "off": Vector2(0, 0), "role": "trader", "robe": Color(0.3, 0.33, 0.36),
+		"greet": "Tie up alongside, and mind the paint. What there is of it.",
+		"about": "Greywakes have run a ferry on this water since there was a Lamp Fleet to wave at. My brother Ansel ran it with me. The Bell-Wound took his boat in the spring, and the sea gave nothing back. So I keep her moored out here, where he would look for her.",
+		"rumors": [
+			"There is a bell-buoy out on the open water that the Fleet set for its dead. Ring it at night and you will hear the others answer.",
+			"At low water a chapel comes up out of the sea. The widows went there to burn oil. Some of the drowned go there still.",
+			"Something nests on the sea-stack. It wears feathers, and it is not a bird.",
+			"Lights on the water at night that run from you are not boats. Run after them anyway. They leave things behind.",
+		],
+	},
 	"ash_lena": {
 		"name": "Lena", "title": "Ferryman's Widow", "at": "gallowmere", "off": Vector2(-12, 5), "role": "trader", "robe": Color(0.4, 0.34, 0.3),
 		"greet": "There is no water left to ferry. I sell what the lake gave back when it died.",
 		"about": "My husband carried people across this lake when it was a lake. When the water went, the boats went with it, and so did he. I stayed. Someone ought to remember it was blue.",
 		"rumors": [
 			"Corvin was the one who put out the eighth beacon. He wept while he did it. I was there.",
+		],
+	},
+	# A wanderer of the home lands (0.37, WWayfarer): he stands by whichever station of the Round his tales have
+	# reached, and walks on to the next as each is told. His place is "round" (WPlaces.settle_at, set as he walks).
+	"hob": {
+		"name": "Hob", "title": "Pedlar of the Round", "at": "round", "off": Vector2.ZERO, "role": "trader", "robe": Color(0.46, 0.4, 0.3),
+		"greet": "Buttons, needles, salt in twists, a little lamp oil. And news from every station of the Round, if you have the time.",
+		"about": "Before the fires went out the pilgrims walked the Round: six stations, one in every land of the waste, a bead from each on a string. My wife and I walked it forty times and sold needles all the way. She is dead. I am still walking. Habit, mostly.",
+		"rumors": [
+			"Every station of the Round has the same mark somewhere near it: six scratches in a ring. Look for it on the old stones, and it will point you the rest of the way.",
+			"The innkeeper of the Sunk Caravanserai gave pilgrims a veil at the gate. The dunes have not been kind to anyone since she stopped.",
+			"There is a door standing on its own out in the tar marsh. The Order salted its step every year. Nobody remembers what was on the other side.",
+			"The diggers on the White Choir sing on clear nights. Do not stand and listen.",
 		],
 	},
 }
@@ -401,139 +502,262 @@ const BEACONS := [
 ]
 const BEACON_SAFE := 140.0
 
-## What happened at a ruin, told the first time you come to it: one of a few for each kind of ruin.
+## What happened at a ruin, told the first time you come to it: one of a few for each kind of ruin. A far
+## place's line may point at another: <near> (the nearest other place of its land), <rare> (its land's nearest
+## rare place, or <near> where it has none), filled in as it is told (WWaste.ruin_tale).
 const RUIN_STORIES := {
 	"kurgan": [
 		"A rider was laid here with his horses round him. The horses are still at the door.",
 		"Grass over timber over the dead. The mound is round and very quiet.",
 		"The slab is rolled back from the door. From the inside.",
 		"Two guards were set at the door when the mound was closed. They are still there.",
+		"A felt saddle-cloth lies on the slab, its gold thread picked out. Whoever took the gold left the cloth.",
+		"Gold dust in the cracks of the timber room. The robbers were careful. Not careful enough.",
+		"Hoofprints in a ring round the mound, pressed deep and fresh. No horse is in sight.",
+		"The guard stand two by two in the passage, spears crossed. One pair has let its spears fall.",
+		"A line of white stones runs from the door toward <rare>.",
 	],
 	"singring": [
 		"Nine grey stones with holes through them. At night the wind sings in the holes.",
 		"The grass in the ring is short and soft. Something keeps it that way.",
 		"Herders sleep here when they are tired. They say the stones give back their breath.",
 		"A bowl on the middle stone, and the ring of a cup beside it. Someone was here last night.",
+		"Rags are tied through the holes, so the wind sings softer. Someone did not like the song.",
+		"Hoof-marks in a circle outside the ring. Inside, none. The horses would not go in.",
+		"One stone has fallen. The others lean toward it, as if listening.",
+		"The herders say the stones sing a different note for each rider who died. There are a great many notes.",
+		"Sight through the holes of the tallest stone and you are looking at <near>.",
 	],
 	"lonetree": [
 		"One tree, alone for a day's ride. Every rider who passed tied a rag to it.",
 		"Coins pressed into the bark, and bowls at its foot. Nobody takes them.",
 		"The tree leans away from the wind. Its rags point the way home.",
 		"A horse's skull under the tree, its face to the east, where the sun comes up.",
+		"A child's sling hangs from the lowest branch, and a ring of small stones lies under it, all thrown short.",
+		"The bark is scored by horn, chest-high. Something big rubs here in the spring.",
+		"A rider's bow hangs unstrung in the branches, with its quiver. Nobody took it. Nobody would.",
+		"The rags on the windward side are torn to threads. The rags on the lee side are new.",
+		"Its longest branch points at <near>, and the rags tied along it show the way.",
 	],
 	"ford": [
 		"Stepping stones across the slow river. Some are new, some very old.",
 		"A skull on a post marks the ford. It looks across the water, watching.",
 		"The herds cross here in spring. The bank is trodden flat by hooves.",
 		"Someone dropped a pack in the shallows. The river did not give it back.",
+		"Hoof-marks go down into the water and come up on the far bank. Wolf-prints go down and do not come up.",
+		"A fish-trap of woven willow is set in the shallows. Something is in it.",
+		"A cairn on each bank, so the crossing can be found in high water. One cairn has fallen.",
+		"The river is slow and very clear. On the bottom, something gold catches the light.",
+		"Cart ruts lead up out of the water toward <near>.",
 	],
 	"bellpost": [
 		"Bells on a tall post, so the lost can find the way. Ring and listen.",
 		"The bells ring when the wind is up. Herders steer by them in fog.",
 		"Rags and horse-hair hang from the crossbar. One for each rider who came home.",
 		"The post is old, the bells are new. Someone still keeps them.",
+		"One bell has a crack in it. It rings flat, and the herders steer away from it.",
+		"Notches cut in the post: one for every rider brought home in the fog. The last notch is fresh.",
+		"Wolves have gnawed the foot of the post. The bells kept ringing, and the wolves went.",
+		"A rider's name is burned into the crossbar, and under it: rang for nine days.",
+		"On a still day you can hear the next bells, off toward <near>.",
 	],
 	"barrow": [
 		"A chieftain was laid here with his ship's prow and his dogs. The dogs are still at the door.",
 		"Turf over stone over the dead. Someone has dug at the side and stopped, all at once.",
 		"The door stone is carved with a man holding a fire. The fire is scratched out.",
 		"Rime on the inside of the passage, never the outside. Whatever is down there is colder than the hill.",
+		"Whalebone stands round the door like ribs. The barrow was built to look like a ship turned over.",
+		"Grave-goods by the door: a comb, a whetstone, a pair of iron shears. The dead were to keep themselves tidy.",
+		"Runes on the lintel, cut deep: whoever opens this hill feeds this hill.",
+		"A raven feather is tucked into every crack of the door. The ravens' word was to keep out.",
+		"The passage tilts down toward <rare>, as if the dead wanted to face it.",
 	],
 	"hotspring": [
 		"Steam over still green water. The stones about it are worn smooth by a thousand winters of sitting.",
 		"Someone kept a bench here, and a cup on a nail. The cup is still on the nail.",
 		"The water smells of eggs and iron. It is the warmest thing for a day's walk.",
 		"Bathers left their marks on the rock: names, and a count of winters beside each one.",
+		"A tub of planks sunk in the warm mud, and a bundle of birch twigs to beat the cold out.",
+		"Eggs were set in the hot gravel to cook, long ago. The shells are still there, in a neat row.",
+		"Wet footprints lead out of the water and away, then stop, the way prints stop when the snow is fresh.",
+		"The steam freezes on the dead grass round it, and the grass stands up white like a fence.",
+		"From the water you can see <near> through the steam.",
 	],
 	"longhouse": [
 		"The turf roof fell in on the hall. The long hearth down its middle is still lined with stones.",
 		"Benches along both walls, for forty sleepers. They did not leave in a hurry. They did not leave.",
 		"A loom stands in the corner, the cloth half woven. The pattern is a beacon, burning.",
 		"The door faces south, away from the ice. The ice came anyway.",
+		"A high seat at the end of the hall, its posts carved with snakes. Nobody sat in it after the chief.",
+		"A sword hangs over the door, its edge turned to the ice. Halvard would say it was never used.",
+		"Barrels of soured whey along the wall, frozen solid. The household meant to last the winter.",
+		"Names are carved on the bench-ends, one for each sleeper. Forty names. The last is half carved.",
+		"The door looks out on <near>. The snow is trodden flat all the way there.",
 	],
 	"raventree": [
 		"A dead ash, black with ravens. They watch you come and do not trouble to fly.",
 		"Rags and small bones hang from every branch: gifts, so the birds would carry word to someone.",
 		"Ravens on the high branches, and one carved on the trunk with a beacon in its beak.",
 		"The birds say a word you nearly know. It sounds like the name of the ninth fire.",
+		"A rag is tied high with a name on it: Halvard. Someone is asking the birds about the smith.",
+		"Two ravens sit apart from the rest, very still. They watch the road, not you.",
+		"Under the tree, a heap of bright things the birds have brought: buttons, a ring, a bit of lens glass.",
+		"Carved low on the trunk: a ship held in ice. The birds have carried that word before.",
+		"The ravens lift all at once and turn toward <rare>, then settle again.",
 	],
 	"vent": [
 		"The ground breathes here: steam out of cracks in the black stone, and ice on every edge of them.",
 		"A ring of stones round the biggest crack, as if someone hoped to cook on it. Someone did.",
 		"The vents roar, then sleep, then roar. Old bones in the cracks say not everyone timed it.",
 		"Warm stone and frozen air. The moss grows thick and green right up to the edge.",
+		"Ice iron shows in the black stone, blue where the steam has cleaned it. Someone has been chipping at it.",
+		"Bread was baked in a pit by the vent, and a cloth laid over it. The cloth is stiff. The bread is stone.",
+		"A wight's mask lies dropped in the cracks. The face behind it went somewhere else.",
+		"When the vents roar the ground hums under your boots, and the frost on your sleeves melts.",
+		"The steam goes up in a line from here to <near>. The ground is warm the whole way.",
 	],
 	"archive": [
 		"A stair down under a glass tower. The rooms below are lined with shelves of clear stones, each one faintly lit.",
 		"Stored seeing: a crystal on a stand shows a street at noon, years ago. People are walking in it.",
 		"The archive door was sealed from the inside. The seal is broken from the inside too.",
 		"Faces scratched off every picture on the walls, neatly, one by one.",
+		"A reading desk, a lens on an arm swung down over an empty page.",
+		"Clear stones in rows, each with a date. The dates go back a thousand years, and stop.",
+		"Something has been reading here. The dust is wiped off one shelf, stone by stone.",
+		"A stored seeing of a sleeper's face, eyes open. Under it: \"Wake me when it is time.\"",
+		"A map in glass on the wall. One place is marked, and it is <rare>.",
 	],
 	"sign": [
 		"A sign the height of three men, lit with no fire behind it. It flickers a word nobody here can read.",
 		"The sign goes dark, then bright, then dark. The dark lasts a little longer each time.",
 		"Glass panels fallen from the frame lie in the grass, still glowing faintly from the inside.",
 		"Someone painted over the sign. The light comes through the paint.",
+		"Under the sign, a bench, and a cup of cold tea full of glass dust.",
+		"The sign shows a word, then a face, then the word again. The face looks like someone you know.",
+		"Moths die against the glass by the hundred. Their wings make a carpet under it.",
+		"A Flicker's shape is burned into the glass, standing, mid-step.",
+		"Watch it long enough and the word becomes an arrow, pointing at <near>.",
 	],
 	"lenswork": [
 		"A grinding wheel the size of a cart, and a lens on the bench ground perfectly on one side.",
 		"Lens-makers' tools hung in rows, each with a name. The names are of children, not the makers.",
 		"The works face the sea. A lens set in the wall throws a white spot that walks across the floor all day.",
 		"Glass dust on everything, fine as flour. Footprints in it that go in and do not come out.",
+		"A rack of lenses ground for eyes, every size, from a child's to a giant's.",
+		"A burning-glass on a stand, aimed at a black spot on the bench. At noon it still smokes.",
+		"Wages chalked on a board: lens glass by the weight, paid in stored light.",
+		"A lens so big it was never taken from its frame. Through it, the sea looks very close.",
+		"The wheels turn by themselves when the wind is up. The belts run off toward <near>.",
 	],
 	"sleepers": [
 		"A glass tower, its door ajar. Inside, cots in rows, and a shape under every blanket.",
 		"They went in to sleep until the light came back. A lamp over the door is still waiting for it.",
 		"A note on the door: \"Do not wake us. We will know when.\"",
 		"Dust on every blanket but one. That cot is empty, and still warm.",
+		"Each sleeper has a lamp at the head of the cot. One lamp in three is still lit.",
+		"A list nailed to the post: who sleeps, and who keeps watch. The watchers' names are crossed out.",
+		"Breath on the window, from the inside. It fades as you look.",
+		"Toys at the foot of a small cot, set out in a careful row for the morning.",
+		"One sleeper's hand hangs out of the cot, pointing at <rare>.",
 	],
 	"bunker": [
 		"A steel door in the dune, and a stair down into the dark. Fresh boot prints go both ways.",
 		"Bunks for forty, a map of the coast on the wall, and the sea marked as the enemy.",
 		"The bunker smells of lamp oil and wet sand. Someone was here last night.",
 		"Dren's sign over the door: a dome, and under it, \"Ready.\" Somebody added \"For what?\"",
+		"A ration store, every tin opened, cleaned and stacked. Someone counted them twice.",
+		"A radio on the desk, its dial set to one number. Dren's men never got an answer.",
+		"A tunnel runs on past the last room. It was bricked up from this side, in a hurry.",
+		"The bunks are made, the blankets folded square. The discipline lasted longer than the men.",
+		"Stencilled on the wall: next shelter, and an arrow to <near>. Under it someone drew a skull.",
 	],
 	"opendome": [
 		"A dome cracked open like an egg. Whatever hatched has gone.",
 		"A family lived in this dome for a generation. Their marks on the wall count the years. They stop at forty.",
 		"The gun slit faces the sea. Somebody stuck a flower in it.",
 		"Sandbags round a dome door, and a chair for whoever was waiting. Waiting was the job.",
+		"Lamps hang from the cracked roof on wire, so the dome would look lived-in from the sea.",
+		"A garden in tins on the sill. All dead but one stubborn thorn.",
+		"The dome door stands open, its wheel rusted fast. It will never close now.",
+		"Children drew the sea on the wall in chalk, with no ships on it. The grown-ups drew the ships.",
+		"Through the crack in the shell you can see <near> along the dunes.",
 	],
 	"trench": [
 		"A trench along the dune with its guns still pointed out to sea. Rust has them now.",
 		"Shell casings, brass gone green, in a heap by every gun. They fired at something. The log does not say what.",
 		"The battery's orders are nailed to a post: \"Fire on any light at sea.\"",
 		"A trench full of sand to the knee, and a helmet with a pine seedling growing out of it.",
+		"Range marks painted on the parapet, out to the edge of the sea. Somebody fired at a lighthouse.",
+		"A gunner's stool, a pipe and a deck of cards, one card face up: the queen of lamps.",
+		"The trench floods at high tide. The water leaves shells behind, the other kind.",
+		"A shell stood on its end, a name painted on it. It was never fired. It may still go off.",
+		"The trench runs on toward <rare>, half full of sand.",
+	],
+	"pillbox": [
+		"A low dome of grey stone with a slit for a gun. The gun is gone. The slit still looks out to sea.",
+		"Inside it is very small. Two men lived here. They scratched a board for a game on the floor.",
+		"The door is a steel plate that slides. It is stuck half open, and the sand has come in to the knee.",
+		"Dren's crest over the slit, and under it a tally of nights. It goes round the whole wall.",
+		"A bedroll, a helmet and a lamp, laid out as if for inspection. Nobody came to inspect.",
+		"Spent cases in a heap under the slit, green with age. The sea out there gave them nothing to hit.",
+		"Someone wrote on the ceiling, where an officer would not look: the domes are not for us.",
+		"Built into the dune so well it looks like a rock. The gulls nest on it.",
+		"A wire runs from the slit along the sand toward <near>. A bell hung on it once.",
 	],
 	"cistern": [
 		"Steps down into a stone tank, cut for water. It has held only dust for a hundred years.",
 		"A line on the wall where the water stood. Below it, scratches, as if something tried to climb.",
 		"At the bottom, a store with a stone door. Someone sealed it from the inside.",
 		"The dust down here sings when the wind crosses the top. Some of the singing is not the wind.",
+		"Water-priests' marks on the wall: a cup, a drop, a closed eye. The eye has been scratched open.",
+		"Clay jars along the steps, stoppered and sealed with wax. Every one holds dust.",
+		"Rope burns on the lip of the shaft, worn deep. Water was drawn here a very long time.",
+		"A ledger cut in stone by the door: who drew, how much, who paid. The last line is unpaid.",
+		"A channel cut in the rock runs off toward <rare>. It has not run in a lifetime.",
 	],
 	"lookout": [
 		"A rock with steps cut up it, and a shade on top. From here you can see half the Reach.",
 		"Old marks on the top stone: arrows, and a count of caravans seen.",
 		"A mirror of sunglass on a post, for signals. It still throws the light a day's walk.",
 		"The watcher's bedroll is still under the shade. The watcher is not.",
+		"A heap of dry brush on top, ready to light, and a flint beside it. Nobody lit it.",
+		"A water skin hangs in the shade, long empty, still where a hand could reach it.",
+		"Rows of pebbles on the top stone: a caravan for each, black or white. The last ones are black.",
+		"Bird bones on the top, and a sling. The watchers ate what flew too close.",
+		"From up here <near> is plain to see, and beyond it <rare>, catching the sun.",
 	],
 	"sundial": [
 		"A tall stone and a ring of small ones. Its shadow walks round the ring, hour by hour.",
 		"Each hour stone has a mark: a cup, a wagon, a sleeping man. Noon is a sleeping man.",
 		"The caravans set their days by this stone. Somebody broke the dusk stone.",
 		"The shadow points at you. It is only the hour. It still feels like being pointed at.",
+		"Someone set a cup on the noon stone and a bowl on the dusk stone. The cup is full of sand.",
+		"The hour stones are carved with caravan beasts, one for each hour of a day's march.",
+		"Shadow-lines cut in the ground for the long days and the short. The short-day line is worn deepest.",
+		"One stone is for the hour of the river, with a fish on it. No one has seen a fish here in an age.",
+		"At the hour of rest, the tall stone's shadow points at <near>.",
 	],
 	"bonearch": [
 		"Ribs of something huge, standing in the sand like a gate. The road went through them once.",
 		"Travellers hung charms on the bones for luck. The charms are old. So is the luck.",
 		"The sand has worn the bones smooth as glass. Nobody knows what it was. Nobody wants to.",
 		"Walk under the ribs and the wind goes quiet. The caravans said it was good to rest here.",
+		"A rib has fallen across the road. The caravans went round it, and wore a new road.",
+		"Teeth as long as a man's arm lie in the sand by the arch. They are not from the same beast.",
+		"Names cut into the bone, and the beasts each caravan drove under it.",
+		"Bells tied to the ribs, scoured silver by the sand. They ring when the dust wall comes.",
+		"Look along the spine of the arch and it points at <rare>.",
 	],
 	"drywell": [
 		"A well, a crank, a rope, and a bucket of dust at the bottom.",
 		"Someone dug past the old bottom with their hands. They did not find water.",
 		"A trough by the well, cracked in three. The beasts that drank here are bones nearby.",
 		"Drop a stone down and count. Nothing. Then, far down, something moves.",
+		"The rope is frayed through at the lip. Its other end is down there with the bucket.",
+		"A bucket of sunglass beads left on the wall to cool. They never cooled.",
+		"Words scratched on the stone: dig here, the water is close. Nothing is close.",
+		"The crank is wrapped in rags so it would not squeak. Someone drew water here by night, in secret.",
+		"A dry stream-bed leads from the well toward <near>. It ran, once.",
 	],
 	"wreck": [
 		"The wagons are drawn into a ring. Whatever came, it came from inside the ring.",
@@ -541,6 +765,11 @@ const RUIN_STORIES := {
 		"Someone scratched a tally into the axle: nine nights. There is no tenth mark.",
 		"The cargo was salt. It is still here. Nobody came back for it.",
 		"A child's shoe, a broken lamp, and the cart turned over to make a wall.",
+		"The lead wagon's lamp is still hung on its pole, wick trimmed, glass whole. Nobody lit it.",
+		"The wheel ruts run on past the wreck toward <near>. Whoever fled took the road.",
+		"Bolts of red cloth, unrolled across the ash like a road. Something dragged them.",
+		"The drivers' names are chalked on the tailboards, and the price of salt that year. Both have washed half away.",
+		"A dog's collar on the shaft, buckled shut, the strap chewed through.",
 	],
 	"shrine": [
 		"The face of Speeb has been chipped from the stone, carefully, by someone with time to spare.",
@@ -548,6 +777,11 @@ const RUIN_STORIES := {
 		"The roof fell in on the last service. The pews are still full.",
 		"Candle wax a hand deep on the altar. They prayed here a long time before the end.",
 		"A name is cut into the step, over and over, in different hands.",
+		"A pilgrim's staff leans by the door, its foot worn to a point. The pilgrim went on without it.",
+		"The bell is down in the nave, cracked through. They rang it until it broke.",
+		"Someone has swept the steps. The broom is still here, and the dust is a day old.",
+		"A path of white pebbles runs from the altar toward <near>, as if the shrine were sending someone there.",
+		"Every candle-niche has a stub in it, and every stub was lit for a name. The names are scratched beside them.",
 	],
 	"tower": [
 		"The Order watched the road from here. The last watchman's log ends in the middle of a word.",
@@ -555,6 +789,11 @@ const RUIN_STORIES := {
 		"Arrow slits face out. The scratches on the door face in.",
 		"The beacon bowl on the roof is full of sand, poured in by hand.",
 		"Bunks for twelve. Twelve packs, still on their pegs.",
+		"A signal mirror on the parapet, turned toward <near>. It was the last thing they did up here.",
+		"The door was barred with a pike. The pike is snapped. The bar held.",
+		"Charcoal on the wall: a tally of fires seen from the top, night after night, until there were none.",
+		"A pot of glue and a stack of new arrow-shafts, never fletched. They ran short of feathers before time.",
+		"The watch-bell's rope was cut, high up, by someone on the stair.",
 	],
 	"camp": [
 		"The fire was kicked out in a hurry. The pot is still on it.",
@@ -562,18 +801,35 @@ const RUIN_STORIES := {
 		"They dug a trench round the camp and filled it with oil. The oil was never lit.",
 		"A letter, unsent: we will wait here one more day for you.",
 		"Bones by the fire, picked clean and neatly stacked. Forms do not stack bones.",
+		"Washing on a line between two poles, bleached white. Nobody took it in.",
+		"A map on a flat stone, held down at the corners. A ring is drawn round <near>.",
+		"The bedrolls are laid out in a star, feet to the fire. One is rolled up and tied, ready to go.",
+		"A pot of beans soaked and never cooked, and a ladle sticking up out of the mould.",
+		"Someone kept a garden here, three rows of tubers in a box of ash. The leaves came up and died.",
 	],
 	"vault": [
 		"The Order sealed its dead in here, and some of its living.",
 		"The door was locked from both sides.",
 		"Shelves of jars, each one labelled with a name and a date. All the dates are the same.",
 		"Iron and stone, built to keep something out. Or in.",
+		"The seal is the Order's, but the lead is new. Someone opened it, and closed it again behind them.",
+		"A list on the door of who is inside. The last name is written in a different hand, very small.",
+		"Cold air comes up out of the dark, and the smell of lamp oil. Someone keeps a lamp in there.",
+		"The steps down are worn in the middle. The keepers came every day, for a long time.",
+		"A brass key hangs on a nail by the door. It does not fit this lock. It fits one toward <near>.",
+		"Chalk marks on the lintel, one for each who went in to tend the dead. They stop at forty.",
 	],
 	"stones": [
 		"A ring of stones older than the Order. The forms will not stand inside it at noon.",
 		"Names are cut into every stone, so worn they can only be felt.",
 		"The stones lean outward, as if something pushed up from the middle.",
 		"Someone has been keeping the grass cut here. Recently.",
+		"A hearth in the middle of the ring, cold. The stones are black on the side that faced it.",
+		"Sight along the two tallest stones and they point at <near>.",
+		"Ribbons are tied round the smallest stone, so many the stone is hidden. A child's height, about.",
+		"The forms have dug at the foot of every stone, and stopped at the same depth every time.",
+		"Each stone has a cup cut into its top. After rain they hold water, and the birds come.",
+		"An old wagon road runs straight through the ring. The wheel ruts bend round the middle stone.",
 	],
 }
 ## The isles' ruins have their own.
@@ -600,6 +856,8 @@ const KEEPS := {
 static func ruin_story(id: String, kind: String) -> String:
 	if ISLE_STORIES.has(id):
 		return ISLE_STORIES[id]
+	if WRares.RARES.has(id):
+		return str(WRares.RARES[id].story)
 	if kind == "keep":
 		for land in KEEPS:
 			if KEEPS[land].id == id:
@@ -635,6 +893,7 @@ const RUIN_KINDS := {
 	"bunker": {"name": "Bunker", "loot": "vault", "crates": 1},
 	"opendome": {"name": "Open dome", "loot": "camp", "crates": 1},
 	"trench": {"name": "Battery trench", "loot": "order", "crates": 2},
+	"pillbox": {"name": "Pillbox", "loot": "order", "crates": 1},
 	# The Sunward Reach's own
 	"cistern": {"name": "Dry cistern", "loot": "vault", "crates": 1},
 	"lookout": {"name": "Lookout rock", "loot": "order", "crates": 1},
@@ -647,6 +906,22 @@ const RUIN_KINDS := {
 	"lonetree": {"name": "Lone tree", "loot": "shrine", "crates": 1},
 	"ford": {"name": "Ford", "loot": "camp", "crates": 1},
 	"bellpost": {"name": "Bell post", "loot": "camp", "crates": 1},
+	# The rare places, one of each in all the far lands (see WRares)
+	"longship": {"name": "Frozen longship", "loot": "vault", "crates": 1},
+	"lawrock": {"name": "Law-rock", "loot": "shrine", "crates": 1},
+	"mirrortower": {"name": "Mirror tower", "loot": "order", "crates": 1},
+	"barge": {"name": "Stranded barge", "loot": "caravan", "crates": 1},
+	"kingcairn": {"name": "King's cairn", "loot": "kurgan", "crates": 1},
+	"stoneherd": {"name": "Stone herd", "loot": "shrine", "crates": 1},
+	"glassgarden": {"name": "Glass garden", "loot": "shrine", "crates": 1},
+	"commanddome": {"name": "Command dome", "loot": "vault", "crates": 1},
+	# The home lands' rare places, the six stations of the Round (see WRares)
+	"lampgrave": {"name": "Lamplighter's grave", "loot": "shrine", "crates": 1},
+	"caravanserai": {"name": "Sunk caravanserai", "loot": "caravan", "crates": 1},
+	"hollowoak": {"name": "Hollow oak", "loot": "shrine", "crates": 1},
+	"saltchoir": {"name": "Salt choir", "loot": "order", "crates": 1},
+	"causeway": {"name": "Causeway of doors", "loot": "camp", "crates": 1},
+	"glassforge": {"name": "Glass forge", "loot": "order", "crates": 1},
 }
 
 ## A handful of named ruins for the stories. The rest of the waste is scattered with nameless ones.
@@ -675,6 +950,22 @@ static var start := Vector2.ZERO
 
 static func spos(k: String) -> Vector2:
 	return settle_at.get(k, Vector2.ZERO)
+
+
+## What a place where people live is called: a town, or one of the near isles' small dwellings (WIsleFolk).
+static func place_name(k: String) -> String:
+	if SETTLEMENTS.has(k):
+		return str(SETTLEMENTS[k].name)
+	if k == "round":
+		return "the Round"   # Hob's (WWayfarer): he walks the home lands' stations
+	if k == "ferry":
+		return str(WOpenSea.FERRY.name)   # the Grey Ferry, moored on the open sea (WOpenSea)
+	return str(WIsleFolk.HAMLETS.get(k, {}).get("name", k))
+
+
+## Whether a soul lives in a town (not in one of the near isles' dwellings).
+static func in_town(pid: String) -> bool:
+	return PEOPLE.has(pid) and SETTLEMENTS.has(str(PEOPLE[pid].at))
 
 
 static func bpos(i: int) -> Vector2:

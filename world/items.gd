@@ -29,12 +29,16 @@ const DB := {
 	"oil": {"name": "Lamp Oil", "kind": "material", "stack": 20, "value": 6, "color": Color(0.75, 0.55, 0.2), "text": "Drawn from the Well. It burns yellow and smoky."},
 	"bell_ichor": {"name": "Bell-Wound Ichor", "kind": "material", "stack": 10, "value": 60, "color": Color(0.25, 0.5, 0.42), "text": "Green and slow, from the thing in the Kraken-Bell. Rendered with lamp oil, it makes Deep Oil."},
 	"deep_oil": {"name": "Deep Oil", "kind": "quest", "stack": 5, "value": 80, "color": Color(0.35, 0.75, 0.6), "text": "Lamp oil and the Bell-Wound's ichor. A bowl the Mouth has fouled takes it: the key to the sixth fire."},
-	"fleet_log": {"name": "The Fleet Log", "kind": "quest", "stack": 5, "value": 80, "color": Color(0.55, 0.42, 0.3), "text": "The Drowned Fleet's last log, kept in Quietglass. Its last page names the bowls. The key to the seventh fire."},
-	"heart_quiet": {"name": "Heart of the Archivist", "kind": "quest", "stack": 5, "value": 90, "color": Color(0.75, 0.85, 1.0), "text": "A far great one's heart. Any one of them is the key to the eighth fire."},
-	"heart_domes": {"name": "Heart of the Lantern-Breaker", "kind": "quest", "stack": 5, "value": 90, "color": Color(0.5, 0.45, 0.4), "text": "A far great one's heart. Any one of them is the key to the eighth fire."},
-	"heart_frost": {"name": "Heart of the Glacier Mother", "kind": "quest", "stack": 5, "value": 90, "color": Color(0.65, 0.85, 1.0), "text": "A far great one's heart. Any one of them is the key to the eighth fire."},
-	"heart_sun": {"name": "Heart of the Dry River", "kind": "quest", "stack": 5, "value": 90, "color": Color(0.85, 0.45, 0.25), "text": "A far great one's heart. Any one of them is the key to the eighth fire."},
-	"heart_steppe": {"name": "Heart of the Spine-King", "kind": "quest", "stack": 5, "value": 90, "color": Color(0.9, 0.86, 0.75), "text": "A far great one's heart. Any one of them is the key to the eighth fire."},
+	"fleet_log": {"name": "The Fleet Log", "kind": "quest", "stack": 5, "value": 80, "color": Color(0.55, 0.42, 0.3), "text": "The Drowned Fleet's last log, taken from the flagship wrecked on Quietglass when her captain let go of it. Its last page names the bowls. The key to the seventh fire."},
+	"ketil_letter": {"name": "Ketil's Letter", "kind": "quest", "stack": 1, "value": 2, "color": Color(0.85, 0.8, 0.7), "text": "Folded small, and spelled the way a boy spells. For his grandmother on Hrafnsey."},
+	"olive_manifest": {"name": "The Olive Ship's Book", "kind": "quest", "stack": 1, "value": 20, "color": Color(0.45, 0.4, 0.3), "text": "The master's book of the olive ship wrecked on Kalaja. The last page tells of a lamp on Brine Cove that should not have been lit."},
+	"captain_ring": {"name": "The Captain's Ring", "kind": "quest", "stack": 1, "value": 40, "color": Color(0.8, 0.7, 0.4), "text": "A heavy ring with the Lamp Fleet's wick cut in it, from the captain of the Lamp-Mother."},
+	"skald_harp": {"name": "The Skald's Harp", "kind": "quest", "stack": 1, "value": 40, "color": Color(0.6, 0.45, 0.3), "text": "A small harp of black wood, its strings gone. The verses were cut into the frame."},
+	"heart_quiet": {"name": "Heart of the Archivist", "kind": "quest", "stack": 5, "value": 90, "color": Color(0.75, 0.85, 1.0), "text": "The heart of a far isle's great one. The eighth bowl wants more than this: a great heart of the Far Shores."},
+	"heart_domes": {"name": "Heart of the Lantern-Breaker", "kind": "quest", "stack": 5, "value": 90, "color": Color(0.5, 0.45, 0.4), "text": "The heart of a far isle's great one. The eighth bowl wants more than this: a great heart of the Far Shores."},
+	"heart_frost": {"name": "Heart of the Glacier Mother", "kind": "quest", "stack": 5, "value": 90, "color": Color(0.65, 0.85, 1.0), "text": "A great heart of the Far Shores. Any one of the three is the key to the eighth fire."},
+	"heart_sun": {"name": "Heart of the Dry River", "kind": "quest", "stack": 5, "value": 90, "color": Color(0.85, 0.45, 0.25), "text": "A great heart of the Far Shores. Any one of the three is the key to the eighth fire."},
+	"heart_steppe": {"name": "Heart of the Spine-King", "kind": "quest", "stack": 5, "value": 90, "color": Color(0.9, 0.86, 0.75), "text": "A great heart of the Far Shores. Any one of the three is the key to the eighth fire."},
 	"coal_frost": {"name": "Frostmark Coal", "kind": "quest", "stack": 3, "value": 60, "color": Color(0.6, 0.8, 1.0), "text": "A coal from the shrine-bowl of the Frostmark. With one from each Far Shore, the ninth bowl will take."},
 	"coal_sun": {"name": "Sunward Coal", "kind": "quest", "stack": 3, "value": 60, "color": Color(1.0, 0.55, 0.25), "text": "A coal from the shrine-bowl of the Sunward Reach. With one from each Far Shore, the ninth bowl will take."},
 	"coal_steppe": {"name": "Steppe Coal", "kind": "quest", "stack": 3, "value": 60, "color": Color(0.95, 0.9, 0.7), "text": "A coal from the shrine-bowl of the Pale Steppe. With one from each Far Shore, the ninth bowl will take."},
@@ -142,6 +146,14 @@ const DB := {
 	"fleetfind_3": {"name": "The Ember Oath's Muster Roll", "kind": "trinket", "stack": 1, "value": 120, "color": Color(0.7, 0.62, 0.5), "text": "The crew's names, each struck through but the watchman's. From a grey ship of the Drowned Fleet: kept, or sold well."},
 	"fleetfind_4": {"name": "The Star-Seeker's Chart", "kind": "trinket", "stack": 1, "value": 120, "color": Color(0.55, 0.6, 0.75), "text": "A chart of the night sky with one star ringed: the Still Star. It is not where the chart says. From a grey ship of the Drowned Fleet: kept, or sold well."},
 	"fleetfind_5": {"name": "The Last Lamp's Pennant", "kind": "trinket", "stack": 1, "value": 120, "color": Color(0.65, 0.68, 0.7), "text": "The flagship's pennant, grey with salt. It still stands out in no wind. From a grey ship of the Drowned Fleet: kept, or sold well."},
+	# The open sea toward the Bell-Wound (0.37, WOpenSea): its rare places' finds, what its events leave, Ronja's tale
+	"sea_bell_tongue": {"name": "The Fleet's First Name-Plate", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.4, 0.55, 0.45), "text": "A plate of green copper from the Fleet's bell-buoy, with the first name the Lamp Fleet ever lost cut into it. Hold it near water and you hear bells. A rare find: kept, or sold very well."},
+	"sea_eagle_hood": {"name": "The Eyrie-Keeper's Hood", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.5, 0.36, 0.24), "text": "A sea-eagle's hood of tooled leather, with the Lamp Fleet's mark on the crown. The last eagle carried word from the stack to the isles. A rare find: kept, or sold very well."},
+	"sea_ebb_censer": {"name": "The Ebb Chapel's Censer", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.7, 0.6, 0.4), "text": "A brass censer, crusted with salt. The widows burned lamp oil in it at low water for the ones who did not come home. A rare find: kept, or sold very well."},
+	"ghost_wick": {"name": "A Ghost-Light's Wick", "kind": "trinket", "stack": 10, "value": 60, "color": Color(0.7, 0.95, 0.85), "text": "A burnt wick that will not go cold. Left behind by a light that ran over the Grey Sea at night. Sold well."},
+	"ambergris": {"name": "Ambergris", "kind": "trinket", "stack": 10, "value": 70, "color": Color(0.62, 0.6, 0.52), "text": "Waxy grey lumps from the sea, found where the whales sound. They smell of salt and something sweet. The traders pay well for it."},
+	"ansel_horn": {"name": "Ansel's Ferry-Horn", "kind": "quest", "stack": 1, "value": 10, "color": Color(0.6, 0.5, 0.35), "text": "A brass horn, dented, with a mouthpiece worn bright. Ansel Greywake blew it in every fog for twenty years. For his sister on the Grey Ferry."},
+	"ronja_chart": {"name": "Ronja's Chart", "kind": "trinket", "stack": 1, "value": 90, "color": Color(0.75, 0.7, 0.55), "text": "The Greywakes' own chart of the open sea between the near isles and the Bell-Wound: the bell-buoy, the Ebb Chapel and the sea-stack marked in brown ink. Kept, or sold well."},
 	"find_barrow_0": {"name": "Barrow-Wife's Brooch", "kind": "trinket", "stack": 1, "value": 120, "color": Color(0.7, 0.8, 0.9), "text": "Silver, cold as the mound. Found on the Frostmark, under a barrow. A delve's find: kept, or sold well."},
 	"find_barrow_1": {"name": "Drowned Jarl's Ring", "kind": "trinket", "stack": 1, "value": 120, "color": Color(0.65, 0.75, 0.85), "text": "A heavy ring, green with old sea. Found on the Frostmark, under a barrow. A delve's find: kept, or sold well."},
 	"find_barrow_2": {"name": "Rime-Bound Horn", "kind": "trinket", "stack": 1, "value": 120, "color": Color(0.85, 0.9, 0.95), "text": "A drinking horn frozen shut. Found on the Frostmark, under a barrow. A delve's find: kept, or sold well."},
@@ -175,6 +187,7 @@ const DB := {
 	"t_frost": {"name": "Glacier Heart", "kind": "trophy", "stack": 5, "value": 340, "color": Color(0.7, 0.85, 1.0), "text": "Blue ice that does not melt in the hand."},
 	"t_sun": {"name": "Dry River Scale", "kind": "trophy", "stack": 5, "value": 320, "color": Color(0.8, 0.4, 0.25), "text": "Red, hard and warm, like a stone left in the sun."},
 	"t_steppe": {"name": "Spine-King's Horn", "kind": "trophy", "stack": 5, "value": 340, "color": Color(0.9, 0.88, 0.8), "text": "Old white horn, light as a bird's bone. Cats follow it."},
+	"t_mouth": {"name": "The Keeper's Lamp", "kind": "trophy", "stack": 5, "value": 400, "color": Color(0.85, 0.92, 1.0), "text": "One of the lamps the Mouth swallowed with the ninth beacon's keepers. It came back up lit, white and cold, and needs no oil."},
 	"raft": {"name": "Raft", "kind": "boat", "stack": 1, "value": 30, "color": Color(0.45, 0.35, 0.24), "text": "Logs and rope, ready to lash together. Launch it from the shore. Two can ride; paddle it with the walking keys."},
 	"longboat": {"name": "Longboat", "kind": "boat", "stack": 1, "value": 220, "color": Color(0.3, 0.22, 0.16), "text": "A long boat in pieces, with oars and a mast. Launch it from the shore. Eight can ride."},
 	"sloop": {"name": "Sloop", "kind": "boat", "stack": 1, "value": 120, "color": Color(0.32, 0.24, 0.18), "text": "A small boat with a mast, in pieces. Launch it from the shore. Four can ride, and it runs before the wind."},
@@ -183,6 +196,12 @@ const DB := {
 	"book_sun": {"name": "The Glass-Grinder's Book", "kind": "book", "stack": 1, "value": 80, "color": Color(0.5, 0.62, 0.75), "text": "Left by the Dry River. Teaches the Sunglass Carbine."},
 	"book_steppe": {"name": "The Horn-Wright's Pattern", "kind": "book", "stack": 1, "value": 80, "color": Color(0.5, 0.62, 0.75), "text": "Left by the Spine-King. Teaches Far Plate."},
 	"book_domes": {"name": "The Dome Foundry Book", "kind": "book", "stack": 1, "value": 80, "color": Color(0.5, 0.62, 0.75), "text": "Left by the Lantern-Breaker. Teaches the Dome-steel Hand Cannon."},
+	# The far lands' gun-books: each teaches its land's own gun parts (see WArms.FAR_PARTS)
+	"book_fit_frost": {"name": "The Ice-Smith's Gun-Marks", "kind": "book", "stack": 1, "value": 90, "color": Color(0.62, 0.78, 0.9), "text": "Eydis's marks for gun-work in whale-bone and ice iron. Teaches the Whale-bone Stock and the Ice-iron Barrel."},
+	"book_fit_sun": {"name": "The Mirror-Wright's Notes", "kind": "book", "stack": 1, "value": 90, "color": Color(1.0, 0.72, 0.3), "text": "How the caravans ground sunglass and cast bronze. Teaches the Sunglass Scope and the Sun-bronze Receiver."},
+	"book_fit_steppe": {"name": "The Rider's Gun-Lore", "kind": "book", "stack": 1, "value": 90, "color": Color(0.9, 0.85, 0.7), "text": "Horn-work for shooting from a running cat. Teaches the Horn Grip and the Rider's Stock."},
+	"book_fit_quiet": {"name": "The Lens-Cutter's Leaf", "kind": "book", "stack": 1, "value": 90, "color": Color(0.75, 0.88, 1.0), "text": "A glass-cutter's working notes. Teaches the Lens-glass Sight and the Hushed Barrel."},
+	"book_fit_domes": {"name": "Dren's Armoury Sheets", "kind": "book", "stack": 1, "value": 90, "color": Color(0.5, 0.48, 0.46), "text": "Stamped and numbered, from the Command Dome. Teaches the Dome-steel Receiver and Dome-steel Rounds."},
 	"book_quiet": {"name": "The Archive of Forging", "kind": "book", "stack": 1, "value": 80, "color": Color(0.5, 0.62, 0.75), "text": "Left by the Archivist. Teaches the fifth step of work on arms: Far-forged."},
 	"book_ship": {"name": "The Shipwright's Folio", "kind": "book", "stack": 1, "value": 40, "color": Color(0.3, 0.38, 0.5), "text": "The Sloop-wright's drawings, salt-stained. Teaches the Sloop. The fifth fire brings it."},
 	"book_longboat": {"name": "The Longboat-wright's Book", "kind": "book", "stack": 1, "value": 60, "color": Color(0.28, 0.34, 0.46), "text": "Eight oars and a long keel. Teaches the Longboat. The sixth fire brings it."},
@@ -229,6 +248,42 @@ const DB := {
 	"marsh_daybook": {"name": "Day-Book of the Marsh Keep", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.32, 0.3, 0.24), "text": "The Marsh Keep's day-book, its edges black with tar. A line for every night the fire burned. Ione wants it."},
 	"basalt_daybook": {"name": "Day-Book of the Basalt Keep", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.22, 0.22, 0.25), "text": "The Basalt Keep's day-book, bound in black leather. A line for every night the fire burned. Ione wants it."},
 	"post_bell": {"name": "Post Bell", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.7, 0.6, 0.4), "text": "A bell from Hornring's bell posts. It rang once on the way out of the mound."},
+	# The far lands' own small finds, in their ruins (LOOT "far_<land>"): sold well, and asked for in their towns
+	"walrus_ivory": {"name": "Walrus Ivory", "kind": "trinket", "stack": 10, "value": 40, "color": Color(0.92, 0.9, 0.82), "text": "A tusk from the north sea, carved with a running line of ships. From the Frostmark."},
+	"arm_ring": {"name": "Silver Arm-Ring", "kind": "trinket", "stack": 10, "value": 55, "color": Color(0.8, 0.82, 0.86), "text": "A chief gave these to the ones who kept faith. Twisted silver, heavy. From the Frostmark."},
+	"sun_disc": {"name": "Sun Disc", "kind": "trinket", "stack": 10, "value": 45, "color": Color(0.95, 0.72, 0.3), "text": "A bronze disc polished to throw the sun. The caravans signalled with them. From the Sunward Reach."},
+	"glass_beads": {"name": "Desert Glass Beads", "kind": "trinket", "stack": 20, "value": 30, "color": Color(0.9, 0.6, 0.3), "text": "Beads of sun-fused sand on a string. Every bead is a different colour. From the Sunward Reach."},
+	"felt_charm": {"name": "Felt Horse Charm", "kind": "trinket", "stack": 10, "value": 30, "color": Color(0.7, 0.45, 0.3), "text": "A little red felt horse, sewn for a child's saddle so the rider comes home. From the Pale Steppe."},
+	"gold_plaque": {"name": "Small Gold Plaque", "kind": "trinket", "stack": 10, "value": 55, "color": Color(0.95, 0.78, 0.3), "text": "A curled beast in beaten gold, the size of a thumb. From the Pale Steppe."},
+	"clear_stone": {"name": "Clear Stone", "kind": "trinket", "stack": 10, "value": 50, "color": Color(0.8, 0.9, 1.0), "text": "A stored seeing: hold it to the light and a room long gone shows inside. From Quietglass."},
+	"sleeper_token": {"name": "Sleeper's Token", "kind": "trinket", "stack": 10, "value": 35, "color": Color(0.7, 0.78, 0.85), "text": "A glass tag with a name and a date to be woken. The date is long past. From Quietglass."},
+	"dome_tag": {"name": "Shelter Tag", "kind": "trinket", "stack": 10, "value": 35, "color": Color(0.6, 0.6, 0.56), "text": "A stamped tin tag: a name, a dome number, and Dren's mark. From the Thousand Domes."},
+	"gunner_cards": {"name": "Gunner's Cards", "kind": "trinket", "stack": 10, "value": 30, "color": Color(0.75, 0.7, 0.6), "text": "A deck soft as cloth from use. The queen of lamps is missing. From the Thousand Domes."},
+	# The far beasts' pelts: warm, light, and wanted in the far towns
+	"white_pelt": {"name": "White Pelt", "kind": "material", "stack": 20, "value": 18, "color": Color(0.94, 0.95, 0.97), "text": "Thick white fur from the Frostmark. Warm enough to sleep in the snow. Cuts into cloth, or sells well in the far towns."},
+	"dune_pelt": {"name": "Dune Cat Pelt", "kind": "material", "stack": 20, "value": 18, "color": Color(0.82, 0.64, 0.42), "text": "A sand-coloured pelt from the Sunward Reach. It keeps the sun off as well as the cold. Cuts into cloth, or sells well in the far towns."},
+	"pale_pelt": {"name": "Pale Pelt", "kind": "material", "stack": 20, "value": 18, "color": Color(0.88, 0.91, 0.94), "text": "Fur from Quietglass, white with a sheen like frosted glass. The lens-seekers sew it into hoods. Cuts into cloth, or sells well in the far towns."},
+	"crab_shell": {"name": "Grey Crab Shell", "kind": "material", "stack": 30, "value": 10, "color": Color(0.5, 0.54, 0.52), "text": "A grey crab's back from the Thousand Domes' shore. The salvagers grind it to a grit for mending steel. Two make scrap, or sell them to the Domes."},
+	"wolf_pelt": {"name": "Steppe Wolf Pelt", "kind": "material", "stack": 20, "value": 18, "color": Color(0.5, 0.48, 0.44), "text": "Grey wolf fur from the Pale Steppe. The riders line their coats with it. Cuts into cloth, or sells well in the far towns."},
+	# The rare places' finds: one each, kept or sold very well (see WRares)
+	"rare_sunstone": {"name": "The Helmsman's Sun-Stone", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.85, 0.92, 1.0), "text": "A clear stone that finds the sun through cloud. The helmsman of the longship in the ice held it to the sky. A rare find: kept, or sold very well."},
+	"rare_lawstick": {"name": "The Law-Speaker's Tally", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.6, 0.5, 0.38), "text": "A long stick notched for every law of the Thing, read out once a year. The last notch is for the fires. A rare find: kept, or sold very well."},
+	"rare_mirror": {"name": "The First Caravan's Mirror", "kind": "trinket", "stack": 1, "value": 220, "color": Color(1.0, 0.8, 0.4), "text": "A sunglass mirror in a bronze ring. It answered the Hanging Town's mirror-fire before there was a town. A rare find: kept, or sold very well."},
+	"rare_barge_seal": {"name": "The Barge-Master's Seal", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.7, 0.55, 0.38), "text": "A clay seal with a fish on it, from the last barge on the river that dried. A rare find: kept, or sold very well."},
+	"rare_torc": {"name": "The Horse-King's Torc", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.95, 0.75, 0.25), "text": "A neck-ring of twisted gold ending in two horse heads. The king who wore it is still under the cairn. A rare find: kept, or sold very well."},
+	"rare_herd_bell": {"name": "The Herd-Mother's Bell", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.75, 0.65, 0.45), "text": "A bronze bell worn by the lead mare of the first herd. The stone horses turned when it rang. A rare find: kept, or sold very well."},
+	"rare_glass_rose": {"name": "A Glass Rose", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.8, 0.9, 1.0), "text": "A rose blown from lens glass, with a little stored light in its heart. The gardener kept it for the day the sleepers wake. A rare find: kept, or sold very well."},
+	"rare_last_order": {"name": "The Last Order", "kind": "trinket", "stack": 1, "value": 220, "color": Color(0.62, 0.6, 0.55), "text": "Dren's last order to the domes, sealed. On the outside: open when the light at sea is lit. Sigrun at Hearthholm wants it read before the ninth fire. A rare find: kept, or sold very well."},
+	# The home lands' rare finds, the stations of the Round: each, carried, of small lasting use (see WRares.HOME_WARDS)
+	"home_hook": {"name": "The Lamplighter's Hook", "kind": "trinket", "stack": 1, "value": 160, "color": Color(0.55, 0.5, 0.42), "text": "A long iron hook for reaching lamps on high posts, worn bright at the grip. Carried, every place you come to for the first time teaches you half as much again. A find of the Round."},
+	"home_veil": {"name": "The Innkeeper's Veil", "kind": "trinket", "stack": 1, "value": 160, "color": Color(0.9, 0.82, 0.65), "text": "Fine gauze the innkeeper of the Sunk Caravanserai gave to pilgrims at the gate. Carried, it keeps the heat of the dunes off you, as a Dust Veil does. A find of the Round."},
+	"home_linen": {"name": "The Sleepers' Linen", "kind": "trinket", "stack": 1, "value": 160, "color": Color(0.85, 0.85, 0.78), "text": "A sleeper's face-cloth from the Sleepers' Oak, folded small. Carried, the forest's spores do not take you, as with a Spore Mask. A find of the Round."},
+	"home_glass": {"name": "The Overseer's Smoked Glass", "kind": "trinket", "stack": 1, "value": 160, "color": Color(0.3, 0.3, 0.32), "text": "Two discs of smoked glass on a cord. The White Choir's overseer watched the pans through them. Carried, the salt's glare does not burn you, as with goggles. A find of the Round."},
+	"home_pattens": {"name": "The Door-Keeper's Pattens", "kind": "trinket", "stack": 1, "value": 160, "color": Color(0.45, 0.35, 0.25), "text": "Wooden overshoes on iron rings, from the Causeway of Doors. Carried, the tar does not hold your feet, as with tar boots. A find of the Round."},
+	"home_apron": {"name": "The Forge-Mother's Apron", "kind": "trinket", "stack": 1, "value": 160, "color": Color(0.4, 0.3, 0.25), "text": "A leather apron scorched black, from the Glass Forge. Carried, the stone's heat does not burn you, as with an ember cloak. A find of the Round."},
+	# The Round-Walker's tale (WWayfarer)
+	"round_bead": {"name": "The Dunes Bead", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.85, 0.7, 0.4), "text": "A sand-coloured bead from the Sunk Caravanserai's strongbox, with the Round's ring cut in it. Hob's string is missing one."},
+	"round_string": {"name": "Hob's String of Beads", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.6, 0.5, 0.4), "text": "Six beads on a cord, one from each station of the Round. Hob's wife walked it with them. They are to hang at the last station."},
 }
 
 ## What may be made, and from what. "bench" recipes need a workbench close by.
@@ -260,6 +315,11 @@ const RECIPES := [
 	{"id": "stew", "n": 1, "cost": {"tuber": 2, "meat": 1, "salt": 2}, "bench": false, "fire": true},
 	{"id": "meat", "n": 3, "cost": {"raw_meat": 2, "salt": 3}, "bench": false},
 	{"id": "cloth", "n": 3, "cost": {"hide": 2}, "bench": false},
+	{"id": "cloth", "n": 4, "cost": {"white_pelt": 1}, "bench": false},
+	{"id": "cloth", "n": 4, "cost": {"dune_pelt": 1}, "bench": false},
+	{"id": "cloth", "n": 4, "cost": {"wolf_pelt": 1}, "bench": false},
+	{"id": "cloth", "n": 4, "cost": {"pale_pelt": 1}, "bench": false},
+	{"id": "scrap", "n": 1, "cost": {"crab_shell": 2}, "bench": false},
 	{"id": "meat", "n": 1, "cost": {"tuber": 3}, "bench": false, "fire": true},
 	{"id": "torchwood", "n": 2, "cost": {"wood": 2, "oil": 1}, "bench": false},
 	{"id": "tuber_seed", "n": 2, "cost": {"tuber": 2}, "bench": false},
@@ -344,10 +404,15 @@ const PIECES := {
 	"banner": {"name": "Fellowship Banner", "group": "Home", "cost": {"cloth": 6, "wood": 4, "red_iron": 1}, "hp": 120.0, "text": "Wanderers see it from far off: at dawn a settler is likelier to come to a fire within 40 paces. Makes a place snug."},
 	"barricade": {"name": "Iron-bound Barricade", "group": "Defence", "cost": {"wood": 8, "red_iron": 3, "scrap": 2}, "hp": 1100.0, "text": "Stakes bound in red iron, on a floor's edge. Tougher than a palisade, and it cuts what presses on it."},
 	"lamppost": {"name": "Tar Lamp-post", "group": "Camp", "cost": {"tar": 2, "salt_crystal": 1, "scrap": 4, "stone": 2}, "hp": 300.0, "ward": 25.0, "text": "Tar burning behind salt glass. While it stands, no enemies spawn within 25 paces, and it never wants wood."},
+	# The far rungs: the stuff of the far lands, built at home
+	"lens_lamp": {"name": "Lens Lamp", "group": "Camp", "cost": {"lens_glass": 2, "dome_steel": 1, "stone": 4}, "hp": 500.0, "ward": 35.0, "text": "Stored light behind a Quietglass lens. While it stands, no enemies spawn within 35 paces. It never wants wood or oil."},
+	"dome_barricade": {"name": "Dome-steel Barricade", "group": "Defence", "cost": {"dome_steel": 3, "scrap": 6, "stone": 4}, "hp": 2000.0, "text": "Curved plate cut from a dome, on a floor's edge. Nearly twice as tough as an iron-bound barricade, and its edges cut what presses on it."},
+	"far_hearth": {"name": "Long-Hearth", "group": "Home", "cost": {"stone": 16, "ice_iron": 3, "steppe_horn": 1, "wood": 6}, "hp": 900.0, "ward": 30.0, "text": "A Frostmark long-fire of ice iron and stone, banked to burn for ever. Cook at it; it never wants wood, wards 30 paces, and a base with one is snugger by two."},
+	"pelt_bed": {"name": "Pelt Bed", "group": "Home", "cost": {"wood": 6, "white_pelt": 2, "wolf_pelt": 1, "steppe_horn": 1}, "hp": 220.0, "text": "A rider's bed of horn and far pelts. Sleep here: you wake here if you fall, and rested twenty minutes longer."},
 }
 const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "bench", "anvil", "planter", "rack", "coop", "featherbed", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall",
 	"floor", "wall", "window", "doorway", "door", "roof", "stairs", "stonewall", "spikes", "palisade", "barricade", "watchtower",
-	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "banner"]
+	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "banner", "lens_lamp", "dome_barricade", "far_hearth", "pelt_bed"]
 const GROUPS := ["Camp", "Frame", "Home", "Defence"]
 
 ## The kit model that shows a thing: in the world (a quest's find, laid on its crate) and as its picture
@@ -383,6 +448,7 @@ const POWERS := {
 	"t_frost": {"key": "rime", "name": "Rime Touch", "text": "Your blows freeze weaker enemies where they stand, a moment."},
 	"t_sun": {"key": "dry", "name": "Dry Blood", "text": "No heat touches you: not the sun, the dunes or the burning stone."},
 	"t_steppe": {"key": "horn", "name": "The Rider's Horn", "text": "Your cat never tires."},
+	"t_mouth": {"key": "still", "name": "Stillness", "text": "At night, every blow you take is a sixth lighter."},
 }
 
 ## Loot tables: [item, weight, min, max]
@@ -393,6 +459,21 @@ const LOOT := {
 	"camp": [["tuber_seed", 2, 2, 4], ["rounds", 3, 6, 16], ["meat", 3, 1, 3], ["cloth", 3, 1, 3], ["wood", 2, 3, 8], ["shells", 4, 4, 12], ["bandage", 3, 1, 2], ["cigarettes", 2, 2, 10], ["papers", 2, 3, 10], ["salt", 3, 4, 12], ["bone", 2, 2, 5], ["fittings_fine", 1, 1, 1], ["matches", 3, 3, 10], ["cig_case", 1, 1, 1]],
 	"vault": [["rockets", 1, 1, 2], ["rifle", 3, 30, 60], ["coin", 4, 4, 10], ["bell", 2, 1, 2], ["icon", 2, 1, 2], ["salve", 2, 1, 2], ["ledger", 2, 1, 2], ["oil", 2, 1, 2], ["shells", 3, 12, 24], ["milk", 1, 1, 1], ["fittings_rare", 2, 1, 1], ["fittings_storied", 1, 1, 1], ["ember_leaf", 2, 2, 4], ["lighter", 1, 1, 1]],
 	"kurgan": [["hide", 3, 2, 4], ["bone", 3, 2, 5], ["coin", 3, 3, 8], ["bell", 2, 1, 2], ["cloth", 2, 1, 3], ["fittings_rare", 2, 1, 1], ["fittings_storied", 1, 1, 1], ["icon", 1, 1, 1]],
+	# The far lands' own tables, for every far ruin's chests (their own stuff, far-tier ammunition and mending, the
+	# land's trinkets, now and then a far fitting): richer than the waste's, as the far lands are harder
+	"far_frost": [["book_fit_frost", 1, 1, 1], ["ice_iron", 3, 1, 3], ["walrus_ivory", 2, 1, 2], ["arm_ring", 1, 1, 1], ["hide", 2, 2, 4], ["white_pelt", 1, 1, 2], ["rifle", 3, 30, 60],
+		["shells", 3, 14, 28], ["rockets", 1, 1, 2], ["salve", 2, 1, 2], ["bandage", 2, 2, 4], ["salts", 1, 1, 2], ["meat", 2, 2, 4], ["coin", 2, 4, 10],
+		["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
+	"far_sun": [["book_fit_sun", 1, 1, 1], ["sunglass", 3, 1, 3], ["sun_disc", 2, 1, 1], ["glass_beads", 2, 2, 5], ["dune_pelt", 1, 1, 2], ["rifle", 3, 30, 60], ["rounds", 2, 20, 40],
+		["shells", 2, 14, 28], ["rockets", 1, 1, 2], ["salve", 2, 1, 2], ["milk", 1, 1, 2], ["bandage", 2, 2, 4], ["salt", 2, 20, 40], ["coin", 2, 4, 10],
+		["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
+	"far_steppe": [["book_fit_steppe", 1, 1, 1], ["steppe_horn", 3, 1, 3], ["felt_charm", 2, 1, 2], ["gold_plaque", 1, 1, 1], ["hide", 3, 2, 5], ["wolf_pelt", 1, 1, 2], ["rifle", 3, 30, 60],
+		["shells", 3, 14, 28], ["rockets", 1, 1, 2], ["salve", 2, 1, 2], ["milk", 2, 1, 2], ["bandage", 2, 2, 4], ["meat", 2, 2, 4], ["coin", 2, 4, 10],
+		["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
+	"far_quiet": [["book_fit_quiet", 1, 1, 1], ["lens_glass", 3, 1, 3], ["clear_stone", 2, 1, 2], ["sleeper_token", 2, 1, 2], ["rifle", 3, 30, 60], ["rounds", 2, 20, 40], ["rockets", 1, 1, 2],
+		["salve", 2, 1, 2], ["salts", 1, 1, 2], ["bandage", 2, 2, 4], ["clockwork", 1, 1, 1], ["coin", 2, 4, 10], ["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
+	"far_domes": [["book_fit_domes", 1, 1, 1], ["dome_steel", 3, 1, 3], ["dome_tag", 2, 1, 2], ["gunner_cards", 1, 1, 1], ["rifle", 4, 30, 60], ["shells", 3, 14, 28], ["rockets", 2, 1, 3],
+		["salve", 2, 1, 2], ["bandage", 3, 2, 4], ["meat", 2, 2, 4], ["coin", 2, 4, 10], ["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1]],
 	"corpse": [["rounds", 3, 4, 10], ["shells", 5, 3, 8], ["bone", 3, 1, 3], ["cloth", 3, 1, 2], ["salt", 3, 2, 8], ["coin", 1, 1, 2], ["meat", 1, 1, 1], ["cigarettes", 1, 1, 6], ["matches", 2, 2, 6]],
 }
 

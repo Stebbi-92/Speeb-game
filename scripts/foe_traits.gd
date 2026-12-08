@@ -14,12 +14,16 @@ extends RefCounted
 ##   stealth  cannot be seen in the open past a few metres
 ##   pair     comes in twos; each strikes harder while the other stands near
 ##   stampede charges in straight lines, over and over; do not stand in its way. It fades after a while.
+##   mire     lies under the water and creeps after you, then rises at your feet and holds your legs fast
+##   lure     while you look at it, your feet walk you toward it; look away, or shoot it
 
 const PHASE_ON := 4.0
 const PHASE_OFF := 2.2
 const LIFE_STAMPEDE := 26.0
 ## How long before a way is done its warning comes: a sound and a sign where it will happen.
 const TELL := {"phase": 0.7, "burrow": 0.9, "vent": 1.0, "ravens": 1.0}
+const MIRE_RISE := 5.0     ## how near the grabber comes up under you
+const LURE_REACH := 26.0   ## how far the bog-light's pull reaches
 
 
 static func trait_of(e) -> String:
@@ -32,7 +36,7 @@ static func start(e) -> void:
 	if tr == "":
 		return
 	e.set_meta("trait_t", randf_range(1.0, 3.0))
-	if tr == "vent":
+	if tr == "vent" or tr == "mire":
 		e.set_hidden(true)
 	var n := int(e.spec.get("pack", 1))
 	if n > 1 and not e.has_meta("packed") and not e.puppet:
@@ -60,7 +64,7 @@ static func tick(e, delta: float, p: Node3D, dist: float) -> bool:
 	var t: float = float(e.get_meta("trait_t", 0.0)) - delta
 	e.set_meta("trait_t", t)
 	# A form still wandering its ground, not yet roused, keeps its ways to itself
-	if not e.hidden and tr != "vent" and e.mind not in ["hunt", "flee"]:
+	if not e.hidden and tr != "vent" and tr != "mire" and e.mind not in ["hunt", "flee"]:
 		return false
 	match tr:
 		"phase":
@@ -125,6 +129,40 @@ static func tick(e, delta: float, p: Node3D, dist: float) -> bool:
 				e.set_meta("trait_t", randf_range(10.0, 13.0))
 				e.level.sfx("critter_1", 0, p.global_position, 0.7)
 				_afflict_target(e, p, "blind", 3.0)
+		"mire":
+			if e.hidden:
+				# Under the water it creeps toward you; a ripple and a gurgle tell where
+				if dist < 24.0 and dist > MIRE_RISE:
+					var to: Vector3 = p.global_position - e.global_position
+					to.y = 0.0
+					e.global_position += to.normalized() * 2.6 * delta
+				if dist < 12.0 and not e.has_meta("told"):
+					_tell(e, "mire", e.global_position)
+				if dist <= MIRE_RISE:
+					_appear(e, p.global_position + Vector3(randf_range(-0.8, 0.8), 0.0, randf_range(-0.8, 0.8)))
+					_untold(e)
+					e.set_meta("trait_t", randf_range(9.0, 12.0))
+					e.level.sfx("grapple", -2, e.global_position, 0.7)
+					for t2 in e.level.targets():
+						if t2.global_position.distance_to(e.global_position) < 3.0:
+							_afflict_target(e, t2, "root", 2.2)
+				return true
+			if t <= 0.0 and dist > 9.0 and dist < 30.0:
+				e.level.sfx("drink", -6, e.global_position, 0.6)
+				e.set_hidden(true)   # back under, to come at you again
+				e.set_meta("trait_t", 3.0)
+				return true
+		"lure":
+			# Looked at, it pulls: the one looking walks toward it a while
+			if t <= 0.0 and dist < LURE_REACH and dist > 3.5:
+				e.set_meta("trait_t", randf_range(6.0, 8.5))
+				var fwd: Vector3 = -p.global_basis.z
+				fwd.y = 0.0
+				var to2: Vector3 = e.global_position - p.global_position
+				to2.y = 0.0
+				if fwd.length() > 0.01 and to2.length() > 0.01 and fwd.normalized().dot(to2.normalized()) > 0.55:
+					_tell(e, "lure", e.global_position)
+					_lure_target(e, p, 2.6)
 		"leap":
 			e._leap_cd = minf(e._leap_cd, 1.2)
 		"choir":
@@ -245,6 +283,15 @@ static func _steam(e) -> void:
 		if t.global_position.distance_to(e.global_position) < 4.5:
 			e.level.hurt_target(t, 18.0, e.global_position)
 			_afflict_target(e, t, "burn", 3.0)
+
+
+## A bog-light's pull on the one looking at it.
+static func _lure_target(e, t: Node3D, secs: float) -> void:
+	if t == e.level.player:
+		if e.level.has_method("lure"):
+			e.level.lure(e.global_position, secs)
+	elif t is Companion:
+		Net.call_peer(t.peer_id, "_w_lure", [e.global_position, secs])
 
 
 static func _afflict_target(e, t: Node3D, what: String, secs: float) -> void:

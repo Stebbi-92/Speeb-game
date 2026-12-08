@@ -1,3 +1,20 @@
+Brelm alpha 0.35.0: no empty road
+
+- Festivals: each season turn one safe town you know holds a feast: Naming Day, the Long Day games, Lantern Night or the Hearth Feast.
+- The shrine-bowls: the Frost, Sun and Horn bowls each have a keeper with a tale and a trial. Hold the bowl through its vigil, beat its warden, and carry the coal home through the night.
+- Vigils of their land: each beacon's vigil sends that land's own forms. After the Mouth fouls the bowls, the drowned climb up at the later vigils.
+- The Voice Below: the ninth vigil ends with a great one that tries to smother the flame. Strike it hard to break each smother.
+- The far shores: every far kind of place has nine or ten stories. Far chests hold the land's own goods. Eight rare places, each with a guard or a small rite and a named find. Animals to hunt and a hunter on every shore, Quietglass and the Domes too. Far errands pay as the far lands should.
+- Far gear: gun-books teach ten far gun parts, each good at one thing and worse at another. Build tiers at the seventh fire (the Far Lights) and the eighth (the Long-Hearth). Levels go to 42 with four late skills. Renown pays a title, a discount, hearth-right in far towns and the Far-Walker's Mantle.
+- The near isles: Keeper's Croft, Brine Cove and the Stilt House have folk and four tales: a crossing, a night hold, a choice, a sea-beast hunt. The Sunk Fen has the Mire-Grabber and the Bog-Light.
+- The Fleet Log is won from the Lamp-Mother's drowned captain on Quietglass. The eighth bowl now wants a Far Shore great one's heart.
+- The Round: six rare places in the home lands, and Hob the pedlar who walks them. The open sea toward the Bell-Wound has sea events, three rare places and the Grey Ferry.
+- The Last Order: after the eighth fire, Sigrun sends you to the Thousand Domes for Dren's last order.
+- The waste's ruins: ten stories and three looks per kind, and something may be going on inside.
+- Pacing: lit beacons keep nearby roads safer, Hob walks on ahead, and the Frost Bowl trial comes before the sail home.
+- Fixes: quieter mount footsteps; the smoke menu is centred at every resolution; a fix for the magenta sky; the seventh-night raid no longer lands inside a town; the cigarette glow sits on its tip and the cigarette burns down; the hotbar shows each gun as fitted.
+- An in-game update from 0.34.
+
 Brelm alpha 0.34.0: names on the road
 
 - The Order's day-books: after the fourth fire, Ione asks why the beacons went out. Find the Order's three keeps on the Salt Flats, the Tar Marsh and the Basalt Heights, held by each land's own forms, and bring her their day-books. Anyone in the fellowship can hand one in. Older worlds get the keeps too.

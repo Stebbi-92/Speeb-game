@@ -20,6 +20,11 @@ func _ready() -> void:
 	if "parts" in OS.get_cmdline_user_args():
 		sets = [["machine_gun", ["red_dot", "heavy_suppressor", "foregrip"]], ["sniper", ["scope", "suppressor"]], ["pistol", ["red_dot", "suppressor"]],
 			["machine_gun", ["scope", "compensator", "slim_grip"]], ["shotgun", ["holo", "suppressor"]]]
+	if "far" in OS.get_cmdline_user_args():
+		# The far parts beside the waste's parts they grow from
+		sets = [["shotgun", ["long_barrel", "heavy_stock", "angled_grip", "holo"]], ["shotgun", ["ice_iron_barrel", "whalebone_stock", "horn_grip", "lens_sight"]],
+			["machine_gun", ["combat_scope", "rapid_receiver", "light_stock"]], ["machine_gun", ["sunglass_sight", "sun_receiver", "rider_stock"]],
+			["machine_gun", ["heavy_barrel", "heavy_receiver"]], ["machine_gun", ["hush_barrel", "dome_receiver"]]]
 	for a2 in OS.get_cmdline_user_args():
 		if a2.begins_with("only="):
 			sets = [[a2.substr(5), []]]
@@ -53,6 +58,11 @@ func _ready() -> void:
 	if sets.size() == 1:
 		cam.size = 1.4
 		cam.position = Vector3(3, 0.15, 0.0)
+	for a3 in OS.get_cmdline_user_args():
+		if a3.begins_with("at="):
+			# Close on one set (and its gilded self above it)
+			cam.size = 1.0
+			cam.position = Vector3(3, 0.15, -int(a3.substr(3)) * 1.8 - 0.15)
 	for f in 12:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png("/tmp/claude-0/guns_view.png")

@@ -114,12 +114,40 @@ const ATTACHMENTS := {
 	# Loads: what the rounds are made of. "pierce" above 1 goes through plate; below 1, plate stops more.
 	"piercing_rounds": {"name": "Piercing Rounds", "slot": "ammo", "unlock": 99, "mods": {"pierce": 2.0, "dmg": 0.92}, "text": "Hardened tips. They go through plate, and hit flesh a little less."},
 	"hollow_rounds": {"name": "Hollow Rounds", "slot": "ammo", "unlock": 99, "mods": {"pierce": 0.5, "dmg": 1.18}, "text": "Soft-nosed. Cruel on flesh, useless on plate."},
+	# The far parts: each far land's own gun-work, taught by its gun-book (see WArms.FAR_PARTS) and made of its
+	# stuff. "look" is the waste's part it is drawn as, "tint" the colour of its stuff on it, "grow" how much bigger.
+	"whalebone_stock": {"name": "Whale-bone Stock", "slot": "stock", "unlock": 99, "far": "frost", "look": "heavy_stock", "tint": Color(0.92, 0.89, 0.8, 0.75), "grow": Vector3(1.1, 1.05, 1.12),
+		"mods": {"kick": 0.55, "spread": 0.88, "aim": 0.78}, "text": "A whale's jaw, shaped and pinned. Nothing climbs from it. It is heavy at the shoulder."},
+	"ice_iron_barrel": {"name": "Ice-iron Barrel", "slot": "barrel", "unlock": 99, "far": "frost", "look": "long_barrel", "tint": Color(0.62, 0.8, 0.95, 0.6), "grow": Vector3(1.1, 1.1, 1.0),
+		"mods": {"range": 1.3, "dmg": 1.12, "rate": 1.08, "aim": 0.88}, "text": "Frostmark iron, cold-drawn. It hits hard and far, and takes its time between shots."},
+	"sunglass_sight": {"name": "Sunglass Scope", "slot": "sight", "unlock": 99, "far": "sun", "look": "combat_scope", "tint": Color(1.0, 0.72, 0.3, 0.6), "glint": true,
+		"mods": {"aim": 0.9, "crit": 1.1}, "text": "Ground from fused sand. It brings the far ground very near. By day it throws the sun, and foes see you farther."},
+	"sun_receiver": {"name": "Sun-bronze Receiver", "slot": "receiver", "unlock": 99, "far": "sun", "look": "rapid_receiver", "tint": Color(0.85, 0.55, 0.25, 0.7),
+		"mods": {"rate": 0.84, "kick": 1.2, "spread": 1.05}, "text": "A caravan-smith's action, light and quick. It runs hot: the gun jumps."},
+	"horn_grip": {"name": "Horn Grip", "slot": "grip", "unlock": 99, "far": "steppe", "look": "angled_grip", "tint": Color(0.9, 0.85, 0.7, 0.7), "grow": Vector3(1.1, 1.15, 1.1),
+		"mods": {"aim": 1.3, "kick": 1.06}, "text": "Steppe horn, worn to the hand. The gun comes up in a blink, and holds a little looser."},
+	"rider_stock": {"name": "Rider's Stock", "slot": "stock", "unlock": 99, "far": "steppe", "look": "light_stock", "tint": Color(0.78, 0.66, 0.45, 0.7),
+		"mods": {"aim": 1.3, "reload": 0.9, "kick": 1.05, "spread": 1.04}, "text": "Horn and felt, made to shoot from a running cat. Quick up, quick to load, and a little wild."},
+	"lens_sight": {"name": "Lens-glass Sight", "slot": "sight", "unlock": 99, "far": "quiet", "look": "holo", "tint": Color(0.75, 0.88, 1.0, 0.6),
+		"mods": {"spread": 0.88, "crit": 1.08, "aim": 0.94}, "text": "A clear lens from the Archive. Shots go tight and true; it is slow to find in a hurry."},
+	"hush_barrel": {"name": "Hushed Barrel", "slot": "barrel", "unlock": 99, "far": "quiet", "look": "heavy_barrel", "tint": Color(0.6, 0.66, 0.72, 0.6), "quiet": true,
+		"mods": {"range": 0.85, "dmg": 0.94}, "text": "Wound with lens-cloth inside. The shot is quiet as a can's, and does not carry."},
+	"dome_receiver": {"name": "Dome-steel Receiver", "slot": "receiver", "unlock": 99, "far": "domes", "look": "heavy_receiver", "tint": Color(0.48, 0.47, 0.45, 0.75),
+		"mods": {"dmg": 1.2, "pierce": 1.3, "rate": 1.15, "kick": 1.15}, "text": "Dren's own steel. Heavy loads that go through plate; slow, and it kicks."},
+	"dome_rounds": {"name": "Dome-steel Rounds", "slot": "ammo", "unlock": 99, "far": "domes",
+		"mods": {"pierce": 1.7, "dmg": 1.04, "kick": 1.12}, "text": "Steel-cored. Through plate, and still hard on flesh. They kick."},
 }
 const SLOT_NAMES := {"sight": "Sight", "muzzle": "Muzzle", "grip": "Grip", "mag": "Magazine", "barrel": "Barrel", "stock": "Stock", "receiver": "Receiver", "ammo": "Load"}
 
 ## What the right mouse does to the view and the spread, per sight.
 const SIGHTS := {"": {"zoom": 1.25, "spread": 0.6}, "red_dot": {"zoom": 1.4, "spread": 0.35}, "scope": {"zoom": 8.0, "spread": 0.15},
-	"reflex": {"zoom": 1.35, "spread": 0.38}, "holo": {"zoom": 1.45, "spread": 0.32}, "combat_scope": {"zoom": 4.0, "spread": 0.2}}
+	"reflex": {"zoom": 1.35, "spread": 0.38}, "holo": {"zoom": 1.45, "spread": 0.32}, "combat_scope": {"zoom": 4.0, "spread": 0.2},
+	"sunglass_sight": {"zoom": 6.0, "spread": 0.16}, "lens_sight": {"zoom": 1.6, "spread": 0.26}}
+
+
+## The waste's part a far part is drawn as (its own id for every other part).
+static func part_look(m: String) -> String:
+	return str(ATTACHMENTS.get(m, {}).get("look", m))
 
 const DEFAULT := {"primary": "shotgun", "secondary": "pistol", "melee": "hatchet", "grenade": "frag", "gadget": "bandages", "mounts": {}}
 

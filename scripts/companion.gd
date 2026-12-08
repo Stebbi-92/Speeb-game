@@ -203,6 +203,8 @@ func pose(data: Array) -> void:
 			_cig.light(null)
 		elif not smoking and _cig.lit:
 			_cig.put_out()
+		if smoking and data.size() > 14:
+			_cig.set_left_k(float(data[14]))   # theirs burns down as it does in their own hand
 	if not _has_pose or global_position.distance_to(_to) > 6.0:
 		global_position = _to
 		_last = _to

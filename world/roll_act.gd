@@ -26,7 +26,9 @@ func setup(world, k: String) -> WRollAct:
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Fill the screen, offsets and all: set_anchors_preset alone keeps the size it has now (none, in the
+	# top-left corner, since it is already under a sized parent), which left the wheel drawn about (0, 0)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = load("res://assets/fonts/SourceSerif4.ttf")
 

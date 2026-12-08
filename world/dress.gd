@@ -285,7 +285,10 @@ static func _cover_body(w, mid: Vector3, ts: Array, bb: AABB, model: String, cut
 # ------------------------------------------------------------------ ruins
 
 ## A ruin of the kits, in the ruin's own node n (at its middle, turned). Its crates are set apart.
-static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: String) -> void:
+static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: String, look := 0) -> void:
+	if look > 0 and ruin_look(w, kind, look, n, rr):
+		scatter(w, n, land, rr, 4, 7.0, 12.0)
+		return
 	match kind:
 		"wreck":
 			# A caravan overturned: its wagons on their sides, a wheel off, what it carried spilled
@@ -361,6 +364,13 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 		"trench":
 			# A gun trench along the dune: sandbags, rusted guns pointing out to sea, shells in heaps
 			gun_trench(w, n, rr)
+		"pillbox":
+			# A low grey pillbox with a gun slit to the sea, sandbags at its door
+			WRares.pillbox(w, n, rr)
+		"longship", "lawrock", "mirrortower", "barge", "kingcairn", "stoneherd", "glassgarden", "commanddome", \
+				"lampgrave", "caravanserai", "hollowoak", "saltchoir", "causeway", "glassforge":
+			# The rare places, one of each in the far lands and the home lands (see WRares)
+			WRares.dress(w, kind, n, rr)
 		"kurgan":
 			# A round grass mound over a timber room: a timber door, its stone slab rolled aside, horse skulls
 			# on stakes about it, and the riders' horse-gear laid in the room with them
@@ -417,39 +427,7 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 			kp(n, "scan", "wooden_bucket_01", ground(w, n, Vector3(1.3, 0, -0.9)), rr.randf() * TAU, 1.0)
 		"vault":
 			# A tomb of the Order sunk in the ground, its door to the front
-			# Its walls are solid but its door is open, and it has a roof of dark slate again
-			var at := ground(w, n, Vector3(0, -0.2, -4.0))
-			kp(n, "grave", "crypt-large", at, 0.0, 4.0, false)
-			var body := StaticBody3D.new()
-			body.collision_layer = 1
-			n.add_child(body)
-			var hx := 0.925 * 4.0
-			var hz := 1.2 * 4.0
-			var hy := 4.0
-			for wall in [[Vector3(0, hy * 0.5, -hz + 0.2), Vector3(hx * 2.0, hy, 0.4)],
-					[Vector3(-hx + 0.2, hy * 0.5, 0), Vector3(0.4, hy, hz * 2.0)], [Vector3(hx - 0.2, hy * 0.5, 0), Vector3(0.4, hy, hz * 2.0)],
-					[Vector3(-(hx + 1.1) * 0.5, hy * 0.5, hz - 0.2), Vector3(hx - 1.1, hy, 0.4)], [Vector3((hx + 1.1) * 0.5, hy * 0.5, hz - 0.2), Vector3(hx - 1.1, hy, 0.4)],
-					[Vector3(0, hy * 0.5 + 1.55, hz - 0.2), Vector3(2.2, hy - 3.1, 0.4)], [Vector3(0, hy + 0.15, 0), Vector3(hx * 2.0 + 0.4, 0.3, hz * 2.0 + 0.4)]]:
-				var cs := CollisionShape3D.new()
-				var bs := BoxShape3D.new()
-				bs.size = wall[1]
-				cs.shape = bs
-				cs.position = at + (wall[0] as Vector3)
-				body.add_child(cs)
-			var slab := MeshInstance3D.new()
-			var sm := BoxMesh.new()
-			sm.size = Vector3(hx * 2.0 + 0.6, 0.3, hz * 2.0 + 0.6)
-			slab.mesh = sm
-			slab.material_override = w._m.darkstone
-			n.add_child(slab)
-			slab.position = at + Vector3(0, hy + 0.15, 0)
-			var gable := MeshInstance3D.new()
-			var pm := PrismMesh.new()
-			pm.size = Vector3(hx * 2.0 + 0.6, 1.8, hz * 2.0 + 0.6)
-			gable.mesh = pm
-			gable.material_override = w._m.darkstone
-			n.add_child(gable)
-			gable.position = at + Vector3(0, hy + 1.2, 0)
+			vault_crypt(w, n)
 			for side in [-1.0, 1.0]:
 				kp(n, "grave", "pillar-obelisk", ground(w, n, Vector3(side * 2.6, 0, 1.6)), 0.0, 4.0, true)
 				kp(n, "grave", "lantern-candle", ground(w, n, Vector3(side * 1.4, 0, 2.4)), 0.0, 1.8)
@@ -464,6 +442,223 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 					kp(n, "grave", "pillar-obelisk", ground(w, n, off) + Vector3(0, 0.5, 0), -a, 3.6, true, Vector3(PI * 0.5, 0, 0))
 			kp(n, "grave", "altar-stone", ground(w, n, Vector3.ZERO), rr.randf() * TAU, 2.4, true)
 	scatter(w, n, land, rr, 4, 7.0, 12.0)
+
+
+## The waste's six old kinds of ruin each have more than one look (WWaste.ruin_look, by the place's own id, and
+## never the same as a near neighbour of its kind): look 0 is the first, built above; 1 and 2 are these. Nothing
+## solid stands where a chest may (4 to 6 m out), and a vault keeps its tomb, so its chests are where they were.
+static func ruin_look(w, kind: String, look: int, n: Node3D, rr: RandomNumberGenerator) -> bool:
+	match [kind, look]:
+		["wreck", 1]:
+			# The laager: the wagons drawn into a ring, upright, the oxen's bones inside it, a cold fire in the middle
+			for k in 4:
+				var a := TAU * k / 4.0 + rr.randf_range(-0.2, 0.2)
+				kp(n, "town", "cart-high" if k % 2 == 0 else "cart", ground(w, n, Vector3(cos(a), 0, sin(a)) * 7.6), -a + PI * 0.5, 2.4, true)
+			kp(n, "grave", "fire-basket", ground(w, n, Vector3.ZERO), 0.0, 2.4, false, Vector3(0.06, 0, 0))
+			for k in 2:
+				w._bones(n, ground(w, n, Vector3(rr.randf_range(-2.5, 2.5), 0, rr.randf_range(-2.5, 2.5))), rr)
+			kp(n, "grave", "character-skeleton", ground(w, n, Vector3(-1.6, 0.05, 1.2)), rr.randf() * TAU, 2.0)
+			kp(n, "scan", "cement_bag", ground(w, n, Vector3(2.0, 0, -1.0)), rr.randf() * TAU, 1.3)
+			kp(n, "food", "pot", ground(w, n, Vector3(0.8, 0, 0.5)), rr.randf() * TAU, 1.5)
+			return true
+		["wreck", 2]:
+			# Strung out along the road: four wagons in a line, the last ones turned over, the load spilled behind them
+			for k in 4:
+				var x := -10.5 + k * 7.0
+				var over := k >= 2
+				kp(n, "town", "cart" if k % 2 == 0 else "cart-high", ground(w, n, Vector3(x, 0, -7.4)), rr.randf_range(-0.3, 0.3) + PI * 0.5, 2.4, true,
+					Vector3(0, 0, rr.randf_range(1.2, 1.5)) if over else Vector3.ZERO)
+			kp(n, "town", "wheel", ground(w, n, Vector3(6.0, 0, -3.0)), rr.randf() * TAU, 2.2, false, Vector3(PI * 0.5, 0, 0))
+			w._bones(n, ground(w, n, Vector3(-13.5, 0, -7.0)), rr)
+			for k in 5:
+				var pick: Array = [["scan", "barrel_03", 1.0], ["scan", "old_military_crate", 1.2], ["scan", "cement_bag", 1.3], ["food", "bag", 2.0], ["scan", "metal_jerrycan", 1.0]][k]
+				kp(n, pick[0], pick[1], ground(w, n, Vector3(rr.randf_range(-9, 9), 0, rr.randf_range(-11.5, -9.5))), rr.randf() * TAU, pick[2], false, Vector3(0, 0, rr.randf_range(0.0, 1.5)))
+			kp(n, "grave", "character-skeleton", ground(w, n, Vector3(2.0, 0.05, -1.5)), rr.randf() * TAU, 2.0)
+			return true
+		["shrine", 1]:
+			# A wayside chapel with no roof: four pillars at its corners, a wooden altar, pews, candles on the floor
+			kp(n, "grave", "altar-wood", ground(w, n, Vector3(0, 0, -2.4)), 0.0, 2.6, true)
+			for c in [Vector3(-2.4, 0, -2.6), Vector3(2.4, 0, -2.6), Vector3(-2.4, 0, 2.4), Vector3(2.4, 0, 2.4)]:
+				kp(n, "grave", "pillar-large", ground(w, n, c), rr.randf_range(-0.1, 0.1), 2.6, true, Vector3(rr.randf_range(-0.06, 0.06), 0, rr.randf_range(-0.06, 0.06)))
+			for z in [0.0, 1.6]:
+				for x in [-1.4, 1.4]:
+					kp(n, "grave", "bench-damaged", ground(w, n, Vector3(x, 0, z)), PI + rr.randf_range(-0.15, 0.15), 1.8, false)
+			for k in 5:
+				kp(n, "grave", "candle", ground(w, n, Vector3(rr.randf_range(-1.6, 1.6), 0, rr.randf_range(-3.4, -1.6))), rr.randf() * TAU, 1.6)
+			kp(n, "grave", "crypt-door", ground(w, n, Vector3(0, 0, 3.4)), rr.randf_range(-0.2, 0.2), 2.2, false, Vector3(PI * 0.5, 0, 0))
+			return true
+		["shrine", 2]:
+			# A grave-garden about a little tomb: rows of stones, a broken iron fence, urns, the altar small and low
+			kp(n, "grave", "crypt-small", ground(w, n, Vector3(0, 0, -2.0)), 0.0, 2.4, true)
+			kp(n, "grave", "altar-stone", ground(w, n, Vector3(0, 0, 1.4)), 0.0, 1.8, true)
+			kp(n, "grave", "candle-multiple", ground(w, n, Vector3(0, 0, 1.4)) + Vector3(0, 0.85, 0), 0.0, 1.4)
+			for row in 3:
+				for k in 5:
+					var a := -PI * 0.5 + (k - 2) * 0.32 + PI
+					var r := 7.0 + row * 1.6
+					var pick: String = ["gravestone-round", "gravestone-cross", "gravestone-broken", "gravestone-wide"][rr.randi() % 4]
+					kp(n, "grave", pick, ground(w, n, Vector3(cos(a), 0, sin(a)) * r), -a - PI * 0.5 + rr.randf_range(-0.2, 0.2), 2.0, false, Vector3(rr.randf_range(-0.12, 0.12), 0, 0))
+			for k in 6:
+				var a := TAU * k / 6.0 + 0.3
+				if rr.randf() < 0.7:
+					kp(n, "grave", "iron-fence-damaged", ground(w, n, Vector3(cos(a), 0, sin(a)) * 3.4), -a + PI * 0.5, 2.0, false)
+			for x in [-1.6, 1.6]:
+				kp(n, "grave", "urn-round", ground(w, n, Vector3(x, 0, 1.2)), 0.0, 1.6)
+			return true
+		["tower", 1]:
+			# A square watch-tower, its upper floor still standing with its windows, a stone stair fallen from its side
+			var base := ground(w, n, Vector3.ZERO)
+			var tb := kp(n, "castle", "tower-square-base", base, rr.randi() % 4 * PI * 0.5, 4.2, true)
+			if rr.randf() < 0.7:
+				var th: float = WIsleLife.bounds("castle/tower-square-base", tb).end.y * 4.2
+				kp(n, "castle", "tower-square-mid-windows", base + Vector3(0, th, 0), tb.rotation.y, 4.2, false)
+			kp(n, "castle", "stairs-stone", ground(w, n, Vector3(-7.0, 0, 2.0)), rr.randf() * TAU, 2.4, true, Vector3(0, 0, 0.3))
+			kp(n, "castle", "flag-banner-long", ground(w, n, Vector3(3.0, 0, 3.4)), rr.randf() * TAU, 2.0, false, Vector3(0.3, 0, 0))
+			for k in 6:
+				var a := rr.randf() * TAU
+				kp(n, "castle", "rocks-large" if k % 2 == 0 else "rocks-small", ground(w, n, Vector3(cos(a), 0, sin(a)) * rr.randf_range(7.4, 9.6)), rr.randf() * TAU, rr.randf_range(1.6, 2.6), k % 2 == 0)
+			return true
+		["tower", 2]:
+			# The fallen tower: its stump, and its upper half lying full length in the ash where it came down
+			var base := ground(w, n, Vector3.ZERO)
+			kp(n, "castle", "tower-hexagon-base", base, rr.randf() * TAU, 5.0, true)
+			# (laid on its side, a piece reaches back from where it stands by its own height: it lies clear of the chests)
+			var mid := kp(n, "castle", "tower-hexagon-mid", Vector3.ZERO, 0.0, 4.4, true, Vector3(0, 0, PI * 0.5))
+			var mb: AABB = WIsleLife.bounds("castle/tower-hexagon-mid", mid)
+			var x0 := 6.8 + mb.end.y * 4.4
+			mid.position = ground(w, n, Vector3(x0 - mb.end.y * 2.2, 0, 0)) + Vector3(mb.end.y * 2.2, maxf(mb.size.x, mb.size.z) * 2.0, 0)
+			kp(n, "castle", "tower-hexagon-top", ground(w, n, Vector3(x0 + 3.0, 0, 0.6)) + Vector3(0, 1.4, 0), rr.randf() * TAU, 3.6, false, Vector3(0.4, 0, -PI * 0.5))
+			kp(n, "castle", "siege-ballista-demolished", ground(w, n, Vector3(-7.4, 0, rr.randf_range(-3.0, 3.0))), rr.randf() * TAU, 2.0, true)
+			for k in 8:
+				var off := Vector3(rr.randf_range(6.5, 15.0), 0, rr.randf_range(-3.0, 3.0))
+				kp(n, "scan", "namaqualand_boulder_05" if k % 2 == 0 else "namaqualand_boulder_02", ground(w, n, off), rr.randf() * TAU, rr.randf_range(0.7, 1.3), false)
+			return true
+		["camp", 1]:
+			# A family's camp by a cart: two tents, washing on a line, bedrolls round a cold fire
+			for k in 2:
+				var a := PI * 0.35 + k * PI * 0.6
+				var tent := MeshInstance3D.new()
+				var pm := PrismMesh.new()
+				pm.size = Vector3(2.2, 1.6, 2.6)
+				tent.mesh = pm
+				tent.material_override = w._m.cloth
+				n.add_child(tent)
+				tent.position = ground(w, n, Vector3(cos(a) * 3.4, 0, sin(a) * 3.4)) + Vector3(0, 0.8, 0)
+				tent.rotation.y = -a
+			kp(n, "town", "cart", ground(w, n, Vector3(-7.2, 0, -1.0)), PI * 0.5 + rr.randf_range(-0.3, 0.3), 2.4, true)
+			kp(n, "grave", "fire-basket", ground(w, n, Vector3.ZERO), 0.0, 2.2, false, Vector3(0.05, 0, 0))
+			for k in 4:
+				var a := TAU * k / 4.0 + 0.6
+				_slab(w, n, ground(w, n, Vector3(cos(a), 0, sin(a)) * 1.7) + Vector3(0, 0.06, 0), Vector3(0.7, 0.12, 1.8), w._m.cloth, false, -a + PI * 0.5)
+			for x in [-1.8, 1.8]:
+				_slab(w, n, ground(w, n, Vector3(x, 0, -3.2)) + Vector3(0, 1.0, 0), Vector3(0.08, 2.0, 0.08), w._m.darkwood, false)
+			_slab(w, n, ground(w, n, Vector3(0, 0, -3.2)) + Vector3(0, 1.9, 0), Vector3(3.6, 0.03, 0.03), w._m.darkwood, false)
+			for k in 3:
+				_slab(w, n, ground(w, n, Vector3(-1.0 + k * 1.0, 0, -3.2)) + Vector3(0, 1.55, 0), Vector3(0.6, 0.7, 0.03), w._m.cloth, false, rr.randf_range(-0.1, 0.1))
+			kp(n, "food", "pot", ground(w, n, Vector3(0.7, 0, 0.4)), rr.randf() * TAU, 1.5)
+			kp(n, "scan", "wooden_bucket_01", ground(w, n, Vector3(-1.2, 0, 1.0)), rr.randf() * TAU, 1.0)
+			return true
+		["camp", 2]:
+			# A camp that dug in: its tents in a row behind a low bank of sand-bags, oil barrels set out, a spade left
+			for k in 3:
+				var tent := MeshInstance3D.new()
+				var pm := PrismMesh.new()
+				pm.size = Vector3(2.4, 1.7, 2.8)
+				tent.mesh = pm
+				tent.material_override = w._m.cloth
+				n.add_child(tent)
+				tent.position = ground(w, n, Vector3(-3.2 + k * 3.2, 0, -2.6)) + Vector3(0, 0.85, 0)
+			_sandbags(w, n, Vector3.ZERO, 7.2, 0.2, PI - 0.2, rr)
+			for k in 4:
+				var a := -0.4 - k * 0.7
+				kp(n, "scan", "barrel_03", ground(w, n, Vector3(cos(a), 0, sin(a)) * 7.0), rr.randf() * TAU, 1.0, true)
+			kp(n, "grave", "shovel-dirt", ground(w, n, Vector3(2.0, 0, 1.4)), rr.randf() * TAU, 2.0)
+			kp(n, "grave", "fire-basket", ground(w, n, Vector3(0, 0, 0.6)), 0.0, 2.2, false, Vector3(0.05, 0, 0))
+			kp(n, "town", "stall-bench", ground(w, n, Vector3(-1.6, 0, 1.2)), rr.randf() * TAU, 1.8, false)
+			return true
+		["vault", 1]:
+			# The vault let go: its coffins dragged out before the door, dead trees about it, the fence down
+			vault_crypt(w, n)
+			for x in [-3.4, 3.4]:
+				kp(n, "grave", "coffin-old", ground(w, n, Vector3(x, 0, 6.6)), rr.randf_range(-0.6, 0.6), 2.0, false, Vector3(0, 0, rr.randf_range(-0.2, 0.2)))
+			kp(n, "grave", "crypt-door", ground(w, n, Vector3(1.6, 0, 7.2)), rr.randf() * TAU, 2.4, false, Vector3(PI * 0.5, 0, 0))
+			for k in 3:
+				var a := PI * 0.5 + (k - 1) * 1.1
+				kp(n, "grave", "pine-crooked", ground(w, n, Vector3(cos(a), 0, sin(a)) * 9.5 + Vector3(0, 0, -4.0)), rr.randf() * TAU, 2.6, true)
+			for k in 5:
+				kp(n, "grave", "fence-damaged", ground(w, n, Vector3(-6.0 + k * 3.0, 0, 9.6)), rr.randf_range(-0.3, 0.3), 2.0, false, Vector3(rr.randf_range(-0.3, 0.3), 0, 0))
+			return true
+		["vault", 2]:
+			# The vault still kept: an iron fence whole about its yard, lamp-posts at the door, urns, the graves in rows
+			vault_crypt(w, n)
+			for side in [-1.0, 1.0]:
+				kp(n, "grave", "lightpost-single", ground(w, n, Vector3(side * 2.2, 0, 1.4)), 0.0, 2.2, true)
+				kp(n, "grave", "urn-round", ground(w, n, Vector3(side * 1.2, 0, 1.2)), 0.0, 1.6)
+				for k in 4:
+					kp(n, "grave", "iron-fence", ground(w, n, Vector3(side * 6.8, 0, -7.0 + k * 3.6)), PI * 0.5, 2.0, false)
+				kp(n, "grave", "gravestone-round", ground(w, n, Vector3(side * 8.6, 0, -3.0)), PI * 0.5 * side, 2.0)
+				kp(n, "grave", "gravestone-wide", ground(w, n, Vector3(side * 8.6, 0, 0.6)), PI * 0.5 * side, 2.0)
+			return true
+		["stones", 1]:
+			# An avenue: two rows of stones leading to a stone table, a hearth between them gone cold
+			for side in [-1.0, 1.0]:
+				for k in 5:
+					var off := Vector3(side * 6.8, 0, -8.0 + k * 4.0)
+					var down := rr.randf() < 0.2
+					kp(n, "grave", "pillar-obelisk", ground(w, n, off) + Vector3(0, 0.5 if down else -0.3, 0), rr.randf_range(-0.2, 0.2), rr.randf_range(3.0, 4.6) if not down else 3.4, true,
+						Vector3(PI * 0.5, 0, 0) if down else Vector3(rr.randf_range(-0.1, 0.1), 0, rr.randf_range(-0.1, 0.1)))
+			kp(n, "grave", "altar-stone", ground(w, n, Vector3(0, 0, -10.5)), 0.0, 2.6, true)
+			kp(n, "grave", "fire-basket", ground(w, n, Vector3.ZERO), 0.0, 2.0, false, Vector3(0.08, 0, 0))
+			kp(n, "grave", "detail-bowl", ground(w, n, Vector3(0, 0, -10.5)) + Vector3(0, 1.2, 0), 0.0, 1.8)
+			return true
+		["stones", 2]:
+			# A ring of rough boulders, older than the cut stones, about one great stone that leans
+			for k in 7:
+				var a := TAU * k / 7.0 + rr.randf_range(-0.1, 0.1)
+				kp(n, "grave", "rocks-tall", ground(w, n, Vector3(cos(a), 0, sin(a)) * 7.4), rr.randf() * TAU, rr.randf_range(2.4, 3.4), true)
+			kp(n, "grave", "pillar-large", ground(w, n, Vector3.ZERO) + Vector3(0, -0.4, 0), rr.randf() * TAU, 3.4, true, Vector3(0.22, 0, 0.1))
+			for k in 4:
+				var a := rr.randf() * TAU
+				kp(n, "grave", "candle", ground(w, n, Vector3(cos(a), 0, sin(a)) * 1.6), rr.randf() * TAU, 1.6)
+			return true
+	return false
+
+## The Order's tomb of a sealed vault (every look of it has the same, so its chests stand where they always did):
+## its walls solid, its door open, a roof of dark slate.
+static func vault_crypt(w, n: Node3D) -> void:
+	# Its walls are solid but its door is open, and it has a roof of dark slate again
+	var at := ground(w, n, Vector3(0, -0.2, -4.0))
+	kp(n, "grave", "crypt-large", at, 0.0, 4.0, false)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	n.add_child(body)
+	var hx := 0.925 * 4.0
+	var hz := 1.2 * 4.0
+	var hy := 4.0
+	for wall in [[Vector3(0, hy * 0.5, -hz + 0.2), Vector3(hx * 2.0, hy, 0.4)],
+			[Vector3(-hx + 0.2, hy * 0.5, 0), Vector3(0.4, hy, hz * 2.0)], [Vector3(hx - 0.2, hy * 0.5, 0), Vector3(0.4, hy, hz * 2.0)],
+			[Vector3(-(hx + 1.1) * 0.5, hy * 0.5, hz - 0.2), Vector3(hx - 1.1, hy, 0.4)], [Vector3((hx + 1.1) * 0.5, hy * 0.5, hz - 0.2), Vector3(hx - 1.1, hy, 0.4)],
+			[Vector3(0, hy * 0.5 + 1.55, hz - 0.2), Vector3(2.2, hy - 3.1, 0.4)], [Vector3(0, hy + 0.15, 0), Vector3(hx * 2.0 + 0.4, 0.3, hz * 2.0 + 0.4)]]:
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = wall[1]
+		cs.shape = bs
+		cs.position = at + (wall[0] as Vector3)
+		body.add_child(cs)
+	var slab := MeshInstance3D.new()
+	var sm := BoxMesh.new()
+	sm.size = Vector3(hx * 2.0 + 0.6, 0.3, hz * 2.0 + 0.6)
+	slab.mesh = sm
+	slab.material_override = w._m.darkstone
+	n.add_child(slab)
+	slab.position = at + Vector3(0, hy + 0.15, 0)
+	var gable := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(hx * 2.0 + 0.6, 1.8, hz * 2.0 + 0.6)
+	gable.mesh = pm
+	gable.material_override = w._m.darkstone
+	n.add_child(gable)
+	gable.position = at + Vector3(0, hy + 1.2, 0)
 
 
 ## An Order keep (see WWaste._plan_keeps): walls of plain blocks in the land's own stone, a tower stump and a stair,

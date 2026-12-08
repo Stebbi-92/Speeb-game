@@ -19,6 +19,8 @@ A new world builds only a camp. Each fire lit opens more, for the whole fellowsh
 | Light the fourth fire | Waystone, Tar Lamp-post |
 | Fell a great one | Trophy Shrine |
 | Fell 3 great ones | Trophy Hall |
+| Light the seventh fire | Lens Lamp, Dome-steel Barricade (the Far Lights) |
+| Light the eighth fire | Long-Hearth, Pelt Bed (the Long-Hearth) |
 
 ## Building up
 
@@ -30,6 +32,8 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | Stone | x2.2 | 12 Stone, 2 Deadwood | Light the first fire |
 | Iron | x3.5 | 8 Scrap Iron, 3 Red Iron, 2 Stone | Light the third fire |
 | Blackglass | x5.0 | 3 Obsidian, 2 Tar, 4 Stone | Light the fifth fire |
+| Dome Steel | x7.0 | 2 Dome Steel, 4 Scrap Iron, 2 Stone | Light the seventh fire |
+| Ice Iron | x9.0 | 2 Ice Iron, 1 Steppe Horn, 4 Stone | Light the eighth fire |
 
 ## Camp
 
@@ -53,6 +57,7 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Oil Lamp** | 2 Scrap Iron, 1 Lamp Oil | 150 | A tall light. |
 | **Iron Brazier** | 4 Scrap Iron, 6 Stone, 1 Lamp Oil | 260 | Coals in an iron basket. While it stands, no enemies spawn within 15 paces, and it never wants wood. A light for a snug place. |
 | **Tar Lamp-post** | 2 Tar, 1 Salt Crystal, 4 Scrap Iron, 2 Stone | 300 | Tar burning behind salt glass. While it stands, no enemies spawn within 25 paces, and it never wants wood. |
+| **Lens Lamp** | 2 Lens Glass, 1 Dome Steel, 4 Stone | 500 | Stored light behind a Quietglass lens. While it stands, no enemies spawn within 35 paces. It never wants wood or oil. Seventh fire. |
 | **Trophy Shrine** | 10 Stone, 4 Bone, 2 Scrap Iron | 400 | Lay a great one's trophy here once. After that, kneel to take its power for a while. |
 | **Trophy Hall** | 16 Stone, 10 Deadwood, 4 Scrap Iron, 4 Cloth | 600 | Hang up to three trophies, one of each. Each gives a third of its power to all within 60 paces. The shrine's power and the hall's never add up: the stronger one counts. |
 
@@ -81,6 +86,8 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Rug** | 4 Cloth, 1 Hide | 60 | Soft underfoot. Makes a place snug. |
 | **Standing Lamp** | 2 Scrap Iron, 1 Lamp Oil, 1 Cloth | 80 | A warm light for indoors. |
 | **Fellowship Banner** | 6 Cloth, 4 Deadwood, 1 Red Iron | 120 | Wanderers see it from far off: at dawn a settler is likelier to come to a fire within 40 paces. Makes a place snug. |
+| **Long-Hearth** | 16 Stone, 3 Ice Iron, 1 Steppe Horn, 6 Deadwood | 900 | A Frostmark long-fire that never goes out. Cook at it; no forms rise within 30 paces; a base with one is snugger by two. Eighth fire. |
+| **Pelt Bed** | 6 Deadwood, 2 White Pelt, 1 Steppe Wolf Pelt, 1 Steppe Horn | 220 | Sleep here; you wake here if you fall, and rested twenty minutes longer. Eighth fire. |
 
 ## Defence
 
@@ -90,6 +97,7 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Palisade** | 12 Deadwood | 650 | Sharpened logs on a floor's edge. Tougher than a wall. |
 | **Iron-bound Barricade** | 8 Deadwood, 3 Red Iron, 2 Scrap Iron | 1100 | Stakes bound in red iron, on a floor's edge. Tougher than a palisade, and it cuts what presses on it. |
 | **Watchtower** | 20 Deadwood, 6 Stone, 2 Scrap Iron | 700 | A lookout on stilts. Foes within 60 paces of it show through walls to anyone near its foot. |
+| **Dome-steel Barricade** | 3 Dome Steel, 6 Scrap Iron, 4 Stone | 2000 | Curved dome plate on a floor's edge. Nearly twice an iron-bound barricade, and it cuts what presses on it. Seventh fire. |
 
 ## Settlers
 

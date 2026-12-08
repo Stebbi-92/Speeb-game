@@ -9,15 +9,19 @@ extends RefCounted
 
 signal changed
 
-const MAX_LEVEL := 30
+## Raised from 30 so levelling still pays on the Far Shores. At about 2,000 experience an hour (2,600 on the
+## far lands, where kills teach most), level 30 came near hour 63; level 42 (243,000 in all) comes near hour 118.
+const MAX_LEVEL := 42
+## The late skills (one in each tree) open only from this level on, as well as by points in the tree.
+const LATE_LEVEL := 31
 
 ## Each tree: its name, a line about it, and its skills in order. "tier" is how many points must
 ## already be spent in the tree before the skill can be learned.
 const TREES := {
-	"survival": {"name": "Survival", "text": "The body's stubbornness. To live another day.", "skills": ["hardy", "mending", "light_step", "deep_pockets", "second_wind"]},
-	"arms": {"name": "Arms", "text": "The gun and the hand that holds it.", "skills": ["steady_hand", "quick_hands", "bandolier", "grim_harvest", "ward"]},
-	"craft": {"name": "Craft", "text": "Hands that make something of the ruin.", "skills": ["scavenger", "thrift", "haggler", "mason", "tinker"]},
-	"faith": {"name": "Faith", "text": "What the beacons ask of those who keep them.", "skills": ["vigil_keeper", "grace", "pilgrim", "witness", "last_light"]},
+	"survival": {"name": "Survival", "text": "The body's stubbornness. To live another day.", "skills": ["hardy", "mending", "light_step", "deep_pockets", "second_wind", "far_walker"]},
+	"arms": {"name": "Arms", "text": "The gun and the hand that holds it.", "skills": ["steady_hand", "quick_hands", "bandolier", "grim_harvest", "ward", "old_hand"]},
+	"craft": {"name": "Craft", "text": "Hands that make something of the ruin.", "skills": ["scavenger", "thrift", "haggler", "mason", "tinker", "far_wright"]},
+	"faith": {"name": "Faith", "text": "What the beacons ask of those who keep them.", "skills": ["vigil_keeper", "grace", "pilgrim", "witness", "last_light", "renowned"]},
 }
 
 const SKILLS := {
@@ -45,6 +49,11 @@ const SKILLS := {
 	"pilgrim": {"name": "Pilgrim", "ranks": 2, "tier": 2, "text": "10% more experience from everything for each rank."},
 	"witness": {"name": "Witness", "ranks": 1, "tier": 4, "text": "Enemies within 40 metres show on your compass at night."},
 	"last_light": {"name": "Last Light", "ranks": 1, "tier": 7, "text": "Within sight of a burning beacon, enemy attacks do half harm."},
+	# The late skills: open from level 31, for the Far Shores
+	"far_walker": {"name": "Far Walker", "ranks": 2, "tier": 7, "level": LATE_LEVEL, "text": "+15 most health, and you hunger and tire 8% slower, for each rank."},
+	"old_hand": {"name": "Old Hand", "ranks": 2, "tier": 7, "level": LATE_LEVEL, "text": "Your shots and blows strike 5% harder and you load 8% faster, for each rank."},
+	"far_wright": {"name": "Far Wright", "ranks": 2, "tier": 7, "level": LATE_LEVEL, "text": "What you build stands 15% stronger, and making costs 6% less, for each rank."},
+	"renowned": {"name": "Renowned", "ranks": 2, "tier": 5, "level": LATE_LEVEL, "text": "Renown comes 25% faster for each rank."},
 }
 
 ## Experience for each deed.
@@ -117,6 +126,8 @@ func blocked(id: String) -> String:
 	if rank(id) >= int(s.ranks):
 		return MASTERED
 	var t := tree_of(id)
+	if level < int(s.get("level", 0)):
+		return "Opens at level %d" % int(s.level)
 	if spent_in(t) < int(s.tier):
 		return "Needs %d points in %s" % [int(s.tier), TREES[t].name]
 	if points <= 0:
@@ -134,14 +145,26 @@ func learn(id: String) -> bool:
 
 
 ## Adds experience. Returns how many levels were gained.
-## Renown: past the last level, experience fills a bar of renown instead (about 9,000 a step).
-## Each step gives one reward to choose: a re-spec, a cosmetic, or a place in a trophy hall.
+## Renown: past the last level, experience fills a bar of renown instead (about 9,000 a step). Out in the far
+## lands (Quietglass, the Domes and the Far Shores) some of all experience fills it as well (FAR_RENOWN), at any
+## level, and the first far town knows the name already (FAR_WELCOME), so the far towns know it long before the last level.
+## Each step gives one reward to choose: a re-spec, a cosmetic, or a place in a trophy hall; from the second
+## step on, the far rewards ("at": the renown they want) open one by one.
+## Paced (0.37) so the far name (renown 2) comes with the first far trip, about hour 70, and the mantle (renown 8)
+## about hour 110: the first far town gives two steps at once (FAR_WELCOME), and the far lands fill it faster.
 const RENOWN_STEP := 9000
+const FAR_RENOWN := 0.72   ## the share of experience earned in the far lands that also fills renown
+const FAR_WELCOME := 18000   ## renown on first coming to a far town or camp: it has watched your fires
 const RENOWN_REWARDS := {
 	"respec": {"name": "A fresh start", "text": "Unlearn every skill and have all the points back to spend again."},
 	"barding": {"name": "Barding of Renown", "text": "Red and gold barding for your cat."},
 	"hall": {"name": "A trophy place", "text": "One more trophy may hang in the halls you tend (up to five)."},
+	"title": {"name": "A far name", "at": 2, "once": true, "text": "The far towns call you Far-Walker, and their folk greet you by it. The name is yours to carry."},
+	"far_friend": {"name": "Friend of the far towns", "at": 4, "once": true, "text": "Traders in the far towns sell to you a fifth cheaper."},
+	"hearth_right": {"name": "Hearth-right", "at": 6, "once": true, "text": "In any far town you sleep as at an inn, and wake rested twice as long."},
+	"mantle": {"name": "The Far-Walker's Mantle", "at": 8, "once": true, "text": "A cloak made for you in Hearthholm: warm as sheepskin, it turns a blow, keeps the cold off and tires you less."},
 }
+const TITLE := "Far-Walker"
 var renown := 0
 var renown_xp := 0
 var renown_picks := 0      ## renown steps not yet turned into a reward
@@ -157,8 +180,27 @@ func hall_places() -> int:
 	return 3 + mini(2, rewards.count("hall"))
 
 
+## Why a renown reward cannot be taken now, or "" if it can (renown steps aside).
+func reward_why(r: String) -> String:
+	if not RENOWN_REWARDS.has(r):
+		return "Unknown"
+	var rw: Dictionary = RENOWN_REWARDS[r]
+	if (r == "barding" or rw.get("once", false)) and has_reward(r):
+		return "Taken"
+	if r == "hall" and rewards.count("hall") >= 2:
+		return "Taken"
+	if renown < int(rw.get("at", 0)):
+		return "At renown %d" % int(rw.at)
+	return ""
+
+
+## The name the far towns give this survivor, or "".
+func title() -> String:
+	return TITLE if has_reward("title") else ""
+
+
 func take_reward(r: String) -> bool:
-	if renown_picks <= 0 or not RENOWN_REWARDS.has(r):
+	if renown_picks <= 0 or not RENOWN_REWARDS.has(r) or reward_why(r) != "":
 		return false
 	if r == "barding" and has_reward("barding"):
 		return false
@@ -181,17 +223,30 @@ func respec() -> void:
 	points += n
 
 
-func gain(amount: int) -> int:
+## Fills the bar of renown; returns how many steps were made.
+func gain_renown(amount: int) -> int:
+	if amount <= 0:
+		return 0
+	renown_xp += int(round(amount * (1.0 + 0.1 * rank("pilgrim")) * (1.0 + 0.25 * rank("renowned"))))
+	var steps := 0
+	while renown_xp >= RENOWN_STEP:
+		renown_xp -= RENOWN_STEP
+		renown += 1
+		renown_picks += 1
+		steps += 1
+	return steps
+
+
+## far: earned in the far lands, where some of it fills renown as well (FAR_RENOWN).
+func gain(amount: int, far := false) -> int:
 	if amount <= 0:
 		return 0
 	if level >= MAX_LEVEL:
-		renown_xp += int(round(amount * (1.0 + 0.1 * rank("pilgrim"))))
-		while renown_xp >= RENOWN_STEP:
-			renown_xp -= RENOWN_STEP
-			renown += 1
-			renown_picks += 1
+		gain_renown(amount)
 		changed.emit()
 		return 0
+	if far:
+		gain_renown(int(round(amount * FAR_RENOWN)))
 	xp += int(round(amount * (1.0 + 0.1 * rank("pilgrim"))))
 	var ups := 0
 	while level < MAX_LEVEL and xp >= need(level):
@@ -343,7 +398,12 @@ func breath_mult() -> float:
 
 
 func health_max() -> float:
-	return 100.0 + 10.0 * rank("hardy") + (25.0 if has_boon("beacon_heart") else 0.0)
+	return 100.0 + 10.0 * rank("hardy") + 15.0 * rank("far_walker") + (25.0 if has_boon("beacon_heart") else 0.0)
+
+
+## What the Far Walker takes off hunger and weariness (1 is unchanged).
+func wear_mult() -> float:
+	return 1.0 - 0.08 * rank("far_walker")
 
 
 func regen_mult(by_fire: bool) -> float:
@@ -362,11 +422,11 @@ func pack_size() -> int:
 
 
 func damage_mult() -> float:
-	return (1.0 + 0.08 * rank("steady_hand")) * (1.1 if has_boon("sure_aim") else 1.0)
+	return (1.0 + 0.08 * rank("steady_hand")) * (1.0 + 0.05 * rank("old_hand")) * (1.1 if has_boon("sure_aim") else 1.0)
 
 
 func reload_mult() -> float:
-	return (1.0 - 0.15 * rank("quick_hands")) * 1.0
+	return (1.0 - 0.15 * rank("quick_hands")) * (1.0 - 0.08 * rank("old_hand"))
 
 
 func reserve_max() -> int:
@@ -388,11 +448,12 @@ func gather_mult() -> float:
 ## A recipe or building cost, lightened by Thrift. Nothing ever costs less than one of each.
 func cost(c: Dictionary) -> Dictionary:
 	var r := rank("thrift")
-	if r == 0:
+	var fw := rank("far_wright")
+	if r == 0 and fw == 0:
 		return c
 	var out := {}
 	for k in c:
-		out[k] = maxi(1, int(ceil(int(c[k]) * (1.0 - 0.12 * r))))
+		out[k] = maxi(1, int(ceil(int(c[k]) * (1.0 - 0.12 * r) * (1.0 - 0.06 * fw))))
 	return out
 
 
@@ -405,7 +466,7 @@ func sell_mult() -> float:
 
 
 func build_hp_mult() -> float:
-	return 1.0 + 0.3 * rank("mason")
+	return (1.0 + 0.3 * rank("mason")) * (1.0 + 0.15 * rank("far_wright"))
 
 
 func make_bonus(id: String) -> int:

@@ -265,6 +265,7 @@ func _coast_landing(il: Dictionary, rr: RandomNumberGenerator) -> void:
 	var s := _shore(d * 1700.0, d.normalized(), 600.0)
 	if s == Vector2.INF:
 		return
+	WPlaces.ruin_at["pier_" + str(il.key)] = s - d.normalized() * 4.0   # (the old pier facing it, for a tale to name)
 	_pier(s, d.normalized(), rr)
 
 

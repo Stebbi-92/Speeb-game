@@ -5,25 +5,90 @@ Past the coast of the waste lies the Grey Sea, and four near isles. Each isle is
 ## The isles
 
 - **Hrafnsey**: Black sand, green moss and smoking ground. The springs here are hot enough to heal, or to scald. Its ruin is The Saga Stones. Draugar walk here (heavy dead men, best burned), and the Nykur, a grey horse by the water whose bite drags at your legs.
-- **The Sunk Fen**: A drowned forest on a low isle. The water is black and the trees still stand in it. Its ruin is The Drowned Chapel.
+- **The Sunk Fen**: A drowned forest on a low isle. The water is black and the trees still stand in it. Its ruin is The Drowned Chapel. Two forms are its own: the **Mire-Grabber**, which creeps under the black water and rises at your feet to hold your legs fast (a gurgle and a stain on the water tell where it is), and the **Bog-Light**, a small cold light that walks you toward it while you look at it. Look away, or shoot it.
 - **Kalaja**: Pale stone hills, old olive trees and grey domes dug into every slope. Someone feared an enemy that never came. Its ruin is The Old Keep. The Shtriga hunts here at night (each bite heals her; fire undoes her), and the Kulshedra, a she-dragon that breathes fire. Get behind stone.
 - **Cogwright**: An isle of iron. Pipes and wheels and chimneys, still turning for no one. Its ruin is The Engine Vault.
 
 Each isle has a pier facing the waste, a hut by it, and two wrecks with something left aboard.
 
+## The isles' own people
+
+There is no town on the near isles, but three of them have someone living there. Each dwelling stands somewhere new in each world, has a smoke you can see from the water, and shows on the map once found. Their folk trade a little and each has a tale (see [Tales](Tales)):
+
+- **Keeper's Croft** (Hrafnsey): a turf house under the dark lamp-tower. **Solveig**, the last keeper's daughter, sells oil; her grandson **Ketil** trades and wants the mainland. In *The Mainland* you take Ketil across in your boat. He follows you, takes the last seat aboard, and will not swim: left on a shore, he waits. Once he has gone, he is gone from the croft.
+- **Brine Cove** (Kalaja): a salvagers' shack on the strand. **Gaffer Brine** and his granddaughter **Nell** sell what the sea brings in. In *The Wages of the Drowned* you hold the little wreck through a night while her crew come up in waves; in *The Olive Ship's Book* you choose who gets the master's book, both at the cove: Gaffer burns it (coin and a storied fitting), or Nell sends it across to Solveig on Hrafnsey with the eel-boat (a salve from Nell; at the next dawn Solveig's answer comes back by letter, with her father's beacon oil, a rare fitting and salve).
+- **The Stilt House** (the Sunk Fen): **Brother Osk**, the last brother of the Drowned Chapel, a healer. In *Old Mossback* you take a boat over the deep channel off his house and kill the beast that rises there.
+
 Each isle also keeps four **traces**: small scenes left by those who came before, not marked on any map. Look at one (**E**) to read it. Finding all four on an isle pays 25 coin.
+
+## The open sea toward the Bell-Wound
+
+Between the four near isles and the Kraken-Bell's tower lies a long stretch of open water. Once the fifth fire burns, things happen out there.
+
+**Sea events.** While a crewed boat is out on that water, every twenty to thirty minutes something happens a couple of hundred paces off. It shows on the compass and as a column on the horizon, and if it is left alone it goes by after about nine minutes. Which comes depends on the water's danger: on the harder water a ghost-light is likely by night, and on the gentler water the whales and the sinking boats are more common.
+
+| Event | What to do | What it gives |
+|---|---|---|
+| **A ghost-light** (night, danger 4) | A pale lamp runs over the water a little slower than a sloop. Catch it before dawn. | A Ghost-Light's Wick, lamp oil, a fitting, salt |
+| **A whale pod** | Keep within about 70 paces of the grey whales for a minute while they swim. | Ambergris, meat, lamp oil |
+| **A sinking boat** | Bring a boat alongside and pull the folk aboard (you cannot carry them swimming). Set them down at a town, one of the isles' dwellings, the Grey Ferry or your own fire. Lose the boat and you lose them. | Coin, salt, a fitting; at a later dawn one of them may come to stay at a fire of yours with a spare bed |
+| **A storm-wreck's flotsam** | Haul in all five crates and barrels while the weed eels come for you. | Scrap, cloth, rounds, oil, fittings |
+
+What each gives grows with the danger of the water, as the roaming events' do. The first of each kind is marked with a title card, and the journal counts them.
+
+**The sea's rare places.** Three places of the open sea are one of a kind, each with a short scene and a named find. They stand somewhere new in each world, on open water on the way to the Bell-Wound, and older worlds get them too.
+
+| Place | How it opens | Find |
+|---|---|---|
+| **The Drowned Bell-Buoy** | ring the bell for the drowned, by night only | The Fleet's First Name-Plate |
+| **The Sea-Stack Eyrie** | the raven-masks who roost there (and a draugr) drop down as you come near; beat them, and the find is in the keepers' chest | The Eyrie-Keeper's Hood |
+| **The Ebb Chapel** | it stands up out of the sea only at low water (eight to half past eleven, morning and evening); fill and light the censer on its altar (1 lamp oil) | The Ebb Chapel's Censer |
+
+**The Grey Ferry.** **Ronja Greywake** keeps her family's ferry-barge moored out on the open water. She trades, and her tale, *The Ferry-Horn*, takes you to the bell-buoy and then, at low water, into the Ebb Chapel for her brother Ansel's horn, while his drowned crew come up out of the sea to stop you. Bring it back and she fits his vane to your boat (your boats run a tenth faster) and gives you her chart, which marks the buoy, the chapel and the eyrie on your map.
 
 ## The far sea and the Far Shores
 
 Past the four isles lies the far sea, and past that the Far Shores: lands the Order never held. When the fifth beacon burns, the sea opens: they show through the fog, and the seventh night's raid comes up out of the water.
 
 - **Quietglass**: Glass towers in the fog. Flickers blink in and out where the signs burn, and the Archivist's Hands steal what you carry. Its great one is **the Archivist**. The lens-seekers of **Lens Camp** live on it; sunk archives, lit signs, lens works and sleepers' towers are its own (see [Places](Places)).
-- **The Thousand Domes**: A grey coast with domes in every dune. The Tunnel Unlit rise behind you, shoot and sink again. Its great one is **the Lantern-Breaker**. The salvagers of **Hatch Post** live on it; bunkers, open domes and battery trenches are its own (see [Places](Places)).
+- **The Thousand Domes**: A grey coast with domes in every dune. The Tunnel Unlit rise behind you, shoot and sink again. Its great one is **the Lantern-Breaker**. The salvagers of **Hatch Post** live on it; bunkers, open domes, battery trenches and pillboxes are its own (see [Places](Places)).
 - **The Frostmark** (about 2 km across): Black lava under moss, a snowy spine, steam from the ground. The cold eats at your health; wear a **Frostfolk Sheepskin**, or keep near a fire. Rime Walkers, Geyser Wights and Raven Masks walk here. Its town is **Hearthholm**, with the steading of **Rimefold** out on the lava field; its great one is **the Glacier Mother**. Barrows, hot springs, raven trees and steam vents are its own (see [Places](Places)).
 - **The Sunward Reach** (about 2 km across): Red mesas and dry canyons. By day, thirst eats at your health; wear a **Water Gourd**. Canyon Striders, the Dust Choir and Glass Husks. Its town is **the Hanging Town**, with the cistern camp of **Shadewell** under a mesa; its great one is **the Dry River**. Dry cisterns, lookout rocks, sun-dial stones, bone arches and dry wells are its own (see [Places](Places)).
 - **The Pale Steppe** (about 2 km across): Grey grass and slow rivers. Without a **Rider's Bone Compass** you are lost: the compass wanders and the map cannot find you. Grass Stalkers, the Mound King's Guard and the Herd Ghosts. Its town is **Stillwater**, with the herders' camp of **Hornring** out on the grass; its great one is **the Spine-King**. Kurgans, singing stones, lone trees, fords and bell posts are its own (see [Places](Places)). Inside a ring of singing stones at night, your breath comes back quickly.
 
-Every far place is scattered with ruins, about one every 300 m.
+Every far place is scattered with ruins, about one every 300 m, and each far land has one or two rare places of its own (see [Places](Places)).
+
+**Beasts of the Far Shores.** Each shore has its own herds, and one thing that hunts them, and you. They come near you as the waste's beasts do, and drop meat, hide, bone and their pelts:
+
+- **The Frostmark:** musk goats in herds, white foxes (wary: come in low), and the **rime lynx**, which runs at you from fourteen paces.
+- **The Sunward Reach:** sand hares, red ibex, and the **dune cat**, alone, which springs from twelve.
+- **The Pale Steppe:** wild horses in herds of two to four, saiga (now and then a piece of steppe horn), and **steppe wolves**, two or three together, which come from sixteen.
+
+The two far isles have theirs too:
+
+- **Quietglass:** pale hares in the fog (wary), **glass-back beetles** that grow their shells from the lens glass they graze (slow; now and then a piece of lens glass), and the **lens-eyed stalker**, alone, which comes from fifteen paces. The stalker and the hares give **pale pelt**.
+- **The Thousand Domes:** **shelter goats** and **shelter dogs**, let out of the domes when the hatches opened and wild ever since, and **grey crabs** on the shore under the guns. The dogs run in twos and threes and come from eighteen; some still wear their shelter's tin tag. The crabs give **grey crab shell**.
+
+Quietglass's errands ask for pale pelt among their goods, and the Domes' for crab shell.
+
+**Far errands.** The far towns' errands ask for their own land's goods (ice iron, pelts, ivory, sunglass, glass beads, steppe horn, lens glass, dome steel and the like), and every far errand pays as the far lands are hard: about two and a half times the salt, standing twice over, and the land's own stuff, a trinket, mending or rifle rounds besides, sometimes a rare fitting. A far town's letters go only to the other far towns.
+
+## The shrine-bowls
+
+The Order built a shrine-bowl beside the heart of each Far Shore, and the shore's people kept it. The ninth fire wants a coal from each. Once eight fires have burned, one of each shore's people tells of their bowl, and another keeps its oil:
+
+| Bowl | Shore | Where | Who tells of it | Who keeps the oil | Its warden |
+|---|---|---|---|---|---|
+| **The Frost Bowl** | the Frostmark | beside the Ice Hall | Halvard Grim, Hearthholm | Orm, Rimefold | Hrimkell the Bowl-Keeper (a warded Rime Walker) |
+| **The Sun Bowl** | the Sunward Reach | beside the Sun Clock | Marah, Shadewell | Ennis, Shadewell | The Glass Abbess (a plated Glass Husk) |
+| **The Horn Bowl** | the Pale Steppe | under the Spine | Mother Ileana, Stillwater | Yeva, Hornring | Old Tarkhan of the Mound (a swift Mound Guard) |
+
+- **The vigil.** Pour 1 lamp oil and keep the flame for about 105 seconds, like a beacon's. The shore's own forms come in waves from one side (rime walkers, geyser wights and raven masks; canyon striders, the dust choir and glass husks; grass stalkers, herd ghosts and mound guards). With 30 seconds left the bowl's warden comes, and the bowl holds only once the warden is down. Leave the bowl and the flame burns down fast; if it gutters, the oil goes back to the one who poured it. In a fellowship the host keeps the vigil, and all who stood near share in it.
+- **The coal.** A kept bowl gives one coal, once. To have another (if a coal is lost), keep its flame again.
+- **The pursuit.** After dark, the shore's forms trail whoever carries its coal, until the coal is off the shore. Get it on a boat.
+- **The first keeping pays:** standing in both towns of the shore, experience, a title card, and a line in the journal. The tale's teller pays too: salt, a storied fitting and four of the shore's far material (ice iron, sunglass or steppe horn).
+
+While you hold no coal of a shore, the beacon road's hint names who to ask, then the bowl.
 
 ## The Lighthouse chain
 
@@ -34,6 +99,8 @@ Off one lane lies **the Kelp Forest**. Boats go at half pace there, and weed eel
 ## The Drowned Fleet
 
 On a quiet night far out on open water, away from any lit sea lane, grey sails may come: a ship of the old Lamp Fleet, still looking for the Still Star. It comes at most once a night, and never in a gale or an ash storm. Climb the rope over its side; the watch on deck stands up when you board. Its hold is open until dawn, when the ship is gone.
+
+**The Lamp-Mother**, the Fleet's flagship, lies heeled over on a strand of Quietglass. Her captain still has his hands on the wheel. Until the lane to Quietglass is lit he sleeps; after it, coming aboard wakes him and his drowned crew. Beat him and the Fleet Log is in his chest (the key to the seventh fire; open the chest again for another if you lose it). Corra Hale at Lens Camp, whose great-grandmother sailed with the Fleet, asks for his ring.
 
 Each grey ship is one of six, by name: **the Patient Wick**, **the Mercy of Hesk**, **the Long Vigil**, **the Ember Oath**, **the Star-Seeker** and **the Last Lamp**. The first you have not yet found comes first. The first time its hold is opened it gives up that ship's keepsake (its lantern, its bell, its watch-glass, its muster roll, its chart, its pennant): a named find, kept or sold well. The journal counts the ships found.
 
@@ -70,4 +137,4 @@ Read a lost book and the whole fellowship learns what it teaches.
 
 ## Past the turn
 
-After the turn the far isles hold the keys the fouled bowls want, and five far materials (see [[Making]]). The Far Shores are danger 5. The Bell-Wound's trophy has a power: every eighth blow that lands strikes twice as hard.
+After the turn the far isles and shores hold the keys the fouled bowls want (the eighth wants a heart from a great one of the Far Shores, not of Quietglass or the Domes), and five far materials (see [[Making]]). Once the eighth burns, the road sends you to the Thousand Domes for Dren's last order, in the Command Dome's order-safe (see [[The Ashen Waste]]). The Far Shores are danger 5. The Bell-Wound's trophy has a power: every eighth blow that lands strikes twice as hard.

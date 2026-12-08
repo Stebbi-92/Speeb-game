@@ -37,6 +37,33 @@ const GIVES := {
 	"camp": [["salt", 60, 110], ["rounds", 20, 40], ["fittings_fine", 2, 3], ["tempered", 1, 2], ["bandage", 2, 4]],
 }
 
+## How much more an event gives at each danger (1 to 5): its counts are multiplied (fittings by less), and from
+## danger 4 a far land's event gives that land's own stuff besides, and a better fitting now and then.
+const TIER_MULT := [1.0, 1.0, 1.25, 1.6, 2.0, 2.6]
+
+
+## What an event gives one pilgrim, scaled to the danger where it was won. far_stuff: the far land's own (or "").
+static func gives_for(kind: String, tier: int, far_stuff := "", rng: RandomNumberGenerator = null) -> Array:
+	var r := rng if rng != null else RandomNumberGenerator.new()
+	if rng == null:
+		r.randomize()
+	var t := clampi(tier, 1, 5)
+	var k: float = TIER_MULT[t]
+	var out: Array = []
+	for g in GIVES.get(kind, []):
+		var n := r.randi_range(int(g[1]), int(g[2]))
+		var item := str(g[0])
+		if item.begins_with("fittings_"):
+			n = maxi(n, int(round(n * (1.0 + (k - 1.0) * 0.5))))
+			if item == "fittings_fine" and t >= 5 and r.randf() < 0.35:
+				item = "fittings_rare"
+		else:
+			n = maxi(1, int(round(n * k)))
+		out.append([item, n])
+	if t >= 4 and far_stuff != "" and not out.any(func(x): return x[0] == far_stuff):
+		out.append([far_stuff, r.randi_range(1, 2) + (1 if t >= 5 else 0)])
+	return out
+
 var w
 var active := {}      ## id -> {kind, pos, left, node, foes (host), done}
 var _next_id := 1
@@ -422,9 +449,7 @@ func end(id: int, won: bool, by: int) -> void:
 	var near: bool = w.player.global_position.distance_to(e.pos) < 90.0 or by == Net.me()
 	if not near:
 		return
-	var out: Array = []
-	for g in GIVES[e.kind]:
-		out.append([g[0], randi_range(int(g[1]), int(g[2]))])
+	var out := gives_for(str(e.kind), w.tier_at(e.pos), w.far_find(e.pos))
 	w.give(out)
 	w.award("quest", 0.5)
 	w.sfx("jingle_find", -6)

@@ -25,7 +25,7 @@ const THEMES := {
 		"sand": Color(0.2, 0.18, 0.13), "green": Color(0.2, 0.22, 0.14), "rock": Color(0.18, 0.17, 0.14),
 		"text": "A drowned forest on a low isle. The water is black and the trees still stand in it.",
 		"nodes": [["tree", 6], ["herb", 4], ["bone", 2]],
-		"forms": ["drowned", "drowned", "lurker", "spider", "swarm", "colossus", "hollow"],
+		"forms": ["drowned", "drowned", "lurker", "spider", "swarm", "colossus", "hollow", "mire_grabber", "mire_grabber", "bog_light"],
 	},
 	"kala": {
 		"name": "Kalaja", "base": "dunes", "ruin": ["The Old Keep", "tower"], "relief": 58.0, "rough": 0.8,

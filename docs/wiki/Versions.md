@@ -2,6 +2,15 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.35.0 (no empty road)
+
+- **Festivals** in safe towns at each season turn.
+- **Shrine-bowl trials**, vigils of their land, and **the Voice Below** at the ninth vigil.
+- **The far shores:** rare places, beasts on every shore, far loot and errands, far gun parts, build tiers at fires 7 and 8, levels to 42, renown rewards.
+- **The near isles:** folk and four tales; Sunk Fen foes; the Lamp-Mother and the Fleet Log; the eighth bowl wants a Far Shore heart.
+- **The Round** and Hob, the open sea's events and the Grey Ferry, **the Last Order** in the Domes, and waste ruins that differ.
+- **Fixes:** mount steps, smoke menu at 1440p, magenta sky, raids in towns, the cigarette's glow and burn, hotbar gun icons.
+
 ## 0.34.0 (names on the road)
 
 - **The Order's day-books:** after the fourth fire, bring Ione the day-books of the three keeps in the hard lands.

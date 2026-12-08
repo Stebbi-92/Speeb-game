@@ -28,6 +28,8 @@ const FORM_TIER := {
 	# 0.12: the old tales of the themed isles
 	"nykur": 2, "draugr": 3, "shtriga": 3, "kulshedra": 4,
 	"ash_weaver": 3, "gaunt": 3, "harrow": 4,
+	# 0.36: the Sunk Fen's own, the beast in its channel, and the Lamp-Mother's captain
+	"mire_grabber": 3, "bog_light": 3, "mossback": 4, "drowned_captain": 4,
 }
 
 ## Kin of the common forms, bred hard by their own lands: each moves and fights as its "base" does,
@@ -101,6 +103,18 @@ const VARIANTS := {
 		"weak": {"fire": 2.0, "blade": 1.3}, "tough": {"bullet": 0.8}, "text": "A night witch of the keep. She drinks from you, and each sip heals her. Fire undoes her."},
 	"kulshedra": {"base": "elite", "name": "Kulshedra", "hp": 460.0, "bite": 34.0, "size": 2.4, "wings": true, "tint": Color(0.45, 0.18, 0.1),
 		"weak": {"blast": 1.5, "bullet": 1.2}, "tough": {"fire": 0.1, "shot": 0.7}, "text": "The she-dragon of the south. She breathes fire in a fan. Get behind stone."},
+	# 0.36: the Sunk Fen's own. The grabber waits under the black water; the light walks you to it.
+	"mire_grabber": {"base": "drowned", "name": "Mire-Grabber", "hp": 110.0, "bite": 16.0, "size": 1.1, "speed": 3.2, "trait": "mire", "root": 1.4,
+		"tint": Color(0.16, 0.2, 0.12), "weak": {"fire": 1.8, "blade": 1.2}, "tough": {"bullet": 0.8, "shot": 0.8},
+		"text": "It lies under the black water of the fen and rises at your feet, and holds your legs fast. Do not stand still in the reeds. Burn it."},
+	"bog_light": {"base": "wisp", "name": "Bog-Light", "hp": 50.0, "bite": 6.0, "burn": 1.0, "speed": 3.8, "trait": "lure",
+		"tint": Color(0.55, 0.95, 0.55), "weak": {"shot": 1.6, "blade": 1.4}, "tough": {"fire": 0.0, "bullet": 0.7},
+		"text": "A small cold light over the water. Look at it too long and your feet walk you toward it, into the deep places where the grabbers wait. Look away, or shoot it."},
+	"mossback": {"base": "serpent", "name": "Old Mossback", "hp": 1500.0, "size": 3.4, "bite": 30.0, "radius": 1.5, "speed": 6.0, "slow": 3.0,
+		"tint": Color(0.3, 0.42, 0.22), "text": "The old thing in the deep channel off the Sunk Fen, green with weed. It takes the hermit's eel-traps, and now and then a boat."},
+	"drowned_captain": {"base": "drowned", "name": "The Drowned Captain", "hp": 520.0, "bite": 30.0, "size": 1.45, "speed": 3.4, "slow": 4.0,
+		"tint": Color(0.42, 0.5, 0.55), "weak": {"fire": 1.6, "blunt": 1.3}, "tough": {"bullet": 0.7, "shot": 0.7},
+		"text": "The captain of the Lamp-Mother, flagship of the Lamp Fleet. Sixty years at her wheel, steering for the Still Star, with the Fleet Log under his arm."},
 	# 0.12: forms with scanned bodies of their own (see SCANS)
 	"ash_weaver": {"base": "spider", "name": "Ash Weaver", "hp": 150.0, "bite": 26.0, "size": 1.0, "speed": 6.0, "radius": 0.8,
 		"weak": {"fire": 1.8}, "tough": {"bullet": 0.8}, "text": "A spider the size of a cart. It climbs what you build. Fire still undoes it."},
@@ -174,6 +188,9 @@ const SCANS := {
 		{"own_head": true, "bone": "Bone.010_010", "idle": "Sandworm|SandwormIdle", "head_k": 0.7, "tint": Color(0.75, 0.38, 0.25), "bone_bounds": true, "by_long": true, "turn": PI / 2}],
 	"boss_steppe": ["res://assets/models/foes/magma_hound/magma_hound.glb", 1.15, "Walk", 1.6, Vector2(0.8, 0.45),
 		{"bone": "head_0137", "own_head": true, "idle": "Idle", "head_k": 0.55, "head_off": Vector3(0, 0.05, 0.08), "tint": Color(0.88, 0.86, 0.8), "bone_bounds": true}],
+	# The Voice Below (the ninth vigil): the great worm's body again, black as the Mouth, risen out of it
+	"boss_mouth": ["res://assets/models/foes/sandworm/sandworm.glb", 6.0, "Sandworm|SandwormWiggle", 0.0, Vector2(0.95, 0.2),
+		{"own_head": true, "bone": "Bone.010_010", "idle": "Sandworm|SandwormIdle", "head_k": 0.7, "tint": Color(0.16, 0.15, 0.19), "bone_bounds": true, "by_long": true, "turn": PI / 2}],
 	# The Nykur: "Horse" by henrysteve973, unsaddled, a grey coat; struck along its body, neck and head
 	"nykur": ["res://assets/models/foes/nykur/horse_henry.glb", 1.35, "Skeleton|Walk", 1.8, Vector2(0.9, 0.6),
 		{"own_head": true, "bone": "BN_Head", "idle": "Skeleton|1 Ilde", "run": ["Skeleton|Gallop", 7.0], "bone_bounds": true, "die": "Skeleton|Death",
@@ -378,6 +395,9 @@ const BOSSES := {
 	"boss_frost": {"name": "The Glacier Mother", "base": "idol", "hp": 3400.0, "size": 3.4, "speed": 2.0, "bite": 52.0, "radius": 1.7, "grow": 1.0, "ways": ["slam", "quake", "rain"], "land": "frost"},
 	"boss_sun": {"name": "The Dry River", "base": "spitter", "hp": 2900.0, "size": 2.8, "speed": 4.2, "bite": 0.0, "radius": 1.4, "grow": 1.0, "ways": ["volley", "rain", "brood"], "brood": "canyon_strider", "land": "sun"},
 	"boss_steppe": {"name": "The Spine-King", "base": "elite", "hp": 3200.0, "size": 3.4, "speed": 3.6, "bite": 50.0, "radius": 1.7, "grow": 1.0, "ways": ["charge", "slam", "brood"], "brood": "grass_stalker", "land": "steppe"},
+	# The ninth vigil's: what the Mouth sends up to put out the last fire (see WMouth). It pours itself over the
+	# bowl ("smother"), calls up the fouled, and is held to the lip it rose from
+	"boss_mouth": {"name": "The Voice Below", "base": "spitter", "hp": 3600.0, "size": 3.4, "speed": 3.4, "bite": 0.0, "radius": 1.7, "grow": 1.0, "ways": ["smother", "volley", "rain", "brood", "line", "quake"], "brood": ["drowned", "kelp_drowner", "drowned"], "land": "mouth"},
 }
 const IDOL_CODES := ["goldspeeb", "marblespeeb", "jadespeeb", "obsidianspeeb", "fossilspeeb"]
 
@@ -420,6 +440,9 @@ var _charge_hit := {}
 var plate := 0.0      ## iron on the body: it soaks shots and cuts until it breaks
 var _spent := 0.0     ## worn out after a charge or a slam: it stands still and takes more harm
 var _wroth := false   ## past half its life: quicker in all its ways
+var _last := false    ## (a great one with a third loop) under a quarter of its life: its last loop
+var _smother := 0.0   ## the Voice Below pouring itself over the bowl: seconds until it lands
+var _smother_hp := 0.0
 var _brood: Array = []
 var _watched_t := 0.0
 var _bar: MeshInstance3D
@@ -565,6 +588,8 @@ func _ready() -> void:
 		_build_saucer()
 	if boss != "":
 		_grow_into_boss()
+		if boss == "boss_mouth":
+			WMouth.dress(self)
 	elif spec.hp >= 30.0:
 		_make_bar()
 	if _fb:
@@ -738,6 +763,13 @@ func _physics_process(delta: float) -> void:
 				var d2 := dir.rotated(Vector3.UP, _flank * 0.7) if dist > 7.0 and (not Game.wasteland or WRules.flanks()) else dir
 				want = d2 * speed
 				want += dir.cross(Vector3.UP) * sin(_t * 2.0 + _strafe) * (2.5 if kind == "swarm" else 1.2)
+	# One held to a place (the Voice Below, to the lip it rose from) turns back once it strays from it
+	if has_meta("tether") and not frozen:
+		var off: Vector3 = global_position - (get_meta("tether") as Vector3)
+		off.y = 0.0
+		if off.length() > 22.0:
+			want.x = -off.x / off.length() * speed
+			want.z = -off.z / off.length() * speed
 	# A form in a body of its own walks on the ground: it does not hover at your height as the old heads did
 	var walker: bool = _scan != null and not spec.get("wings", false) and str(spec.get("role", "")) != "float" \
 			and not kind in ["serpent", "lampeater", "saucer", "spitter"]
@@ -2439,8 +2471,8 @@ func die(slain: bool) -> void:
 		FoeTraits.on_die(self, slain)
 	if slain and champion != "":
 		_champion_die()
-	if has_meta("wanted"):
-		set_meta("fell_slain", slain)   # a town's named one (WWanted): slain, or only gone
+	if has_meta("wanted") or has_meta("tale"):
+		set_meta("fell_slain", slain)   # (a tale's beast too, WIsleFolk)   # a town's named one (WWanted): slain, or only gone
 	collision_layer = 0
 	level.sfx("dissolve", -4, global_position)
 	if slain:
@@ -2973,7 +3005,13 @@ const PATTERNS := {
 	"boss_frost": [[["slam"], ["rain"], ["quake"]], [["quake", "slam"], ["rain", "rain"], ["quake"]]],
 	"boss_sun": [[["volley"], ["brood"], ["rain"]], [["rain", "volley"], ["brood"], ["rain", "rain"]]],
 	"boss_steppe": [[["charge"], ["slam"], ["brood"]], [["charge", "charge"], ["slam", "brood"], ["charge"]]],
+	# The Voice Below has three loops: risen (it goes for the flame), wroth (it calls up the fouled), and its
+	# last (under a quarter: everything it has left, the smother sooner and shorter)
+	"boss_mouth": [[["smother"], ["volley"], ["rain"], ["volley"]], [["brood"], ["smother"], ["line"], ["brood", "volley"], ["rain"]],
+		[["smother", "quake"], ["brood", "rain"], ["line", "volley"], ["smother"], ["quake"]]],
 }
+const SMOTHER_BREAK := 0.04   ## harm, as a part of its whole life, that breaks a smother while it pours
+const LAST_AT := 0.25          ## below this part of its life a great one with a third loop turns to it
 
 
 ## Whether a way can reach from here (otherwise the great one closes in, or gives the step up).
@@ -2991,6 +3029,8 @@ func _way_reaches(w: String, dist: float) -> bool:
 			return dist < 45.0
 		"ambush":
 			return dist < 40.0
+		"smother":
+			return has_meta("bowl")
 	return true
 
 
@@ -3019,6 +3059,8 @@ func _do_way(w: String, p: Node3D) -> void:
 			_line(p)
 		"ambush":
 			_ambush(p)
+		"smother":
+			_smother_start()
 		"brood":
 			_busy = 1.0
 			_brood = _brood.filter(func(m): return is_instance_valid(m) and m.is_alive())
@@ -3026,7 +3068,8 @@ func _do_way(w: String, p: Node3D) -> void:
 				level.sfx("roar", -2, global_position, 1.3)
 				for k in 3:
 					var at := global_position + Vector3(randf_range(-3, 3), 0.5, randf_range(-3, 3))
-					var e: LesserSpeeb = level.spawn_at(str(spec.get("brood", "swarm")), at)
+					var bk = spec.get("brood", "swarm")
+					var e: LesserSpeeb = level.spawn_at(str(bk[k % bk.size()]) if bk is Array else str(bk), at)
 					if e:
 						_brood.append(e)
 
@@ -3035,6 +3078,8 @@ func _do_way(w: String, p: Node3D) -> void:
 func _boss_tick(delta: float, p: Node3D, dist: float) -> void:
 	_busy = maxf(0.0, _busy - delta)
 	_check_wroth()
+	if _smother > 0.0:
+		_smother_tick(delta)
 	_boss_ways(delta, p, dist)
 
 
@@ -3047,13 +3092,55 @@ func _check_wroth() -> void:
 		_combo = []
 		_pat_i = 0
 		_gap = 1.5
+	if _wroth and not _last and hp < max_hp * LAST_AT and (PATTERNS.get(boss, []) as Array).size() > 2:
+		_last = true
+		level.sfx("great_roar", 10, global_position, 0.65)
+		if level.has_method("_w_boss_last"):
+			level.shared("_w_boss_last", [boss])
+		_combo = []
+		_pat_i = 0
+		_gap = 1.0
+
+
+## The Voice Below pours itself over the bowl: a dark stream from its mouth to the flame, shown to all. Struck
+## hard enough while it pours (SMOTHER_BREAK of its life), it breaks off and reels; let be, it lands, and the
+## flame is driven back (the world counts it: see WMouth).
+func _smother_start() -> void:
+	if not has_meta("bowl"):
+		return
+	var secs := 5.0 if _last else (6.0 if _wroth else 7.0)
+	_smother = secs
+	_smother_hp = hp
+	_busy = secs
+	_flash = 1.0
+	level.sfx("horror_deep", 6, global_position, 0.6)
+	level.shared("_w_smother", [0, global_position + Vector3(0, 2.0, 0), get_meta("bowl"), secs])
+
+
+func _smother_tick(delta: float) -> void:
+	_busy = maxf(_busy, 0.1)
+	if _smother_hp - hp >= max_hp * SMOTHER_BREAK:
+		_smother = 0.0
+		_busy = 0.0
+		_spent = 3.0   # broken off: it hangs there, open, and takes more harm
+		_flash = 1.0
+		level.sfx("great_roar", 6, global_position, 1.3)
+		level.shared("_w_smother", [1, global_position, get_meta("bowl"), 0.0])
+		return
+	_smother -= delta
+	if _smother <= 0.0:
+		_smother = 0.0
+		_busy = 1.0
+		level.shared("_w_smother", [2, global_position, get_meta("bowl"), 0.0])
+		if level.has_method("mouth_smothered"):
+			level.mouth_smothered()
 
 
 func _boss_ways(delta: float, p: Node3D, dist: float) -> void:
 	# One way at a time: nothing new while one is shown, run or recovered from
 	if _busy <= 0.0 and _spent <= 0.0 and _charge_t <= 0.0:
 		var pats: Array = PATTERNS.get(boss, [[spec.ways.map(func(x): return [x])]])
-		var loop: Array = pats[1 if _wroth and pats.size() > 1 else 0]
+		var loop: Array = pats[2 if _last and pats.size() > 2 else (1 if _wroth and pats.size() > 1 else 0)]
 		if _combo.is_empty():
 			_gap -= delta * level.enemy_time
 			if _gap <= 0.0:
@@ -3356,6 +3443,8 @@ func sees(p: Node3D) -> bool:
 		reach *= 0.55   # a friend crouching far off counts too
 	if p == level.player and level.has_method("power_k"):
 		reach *= 1.0 - 0.45 * level.power_k("hush")
+	if p == level.player and p.get("weapon") != null and p.weapon.has_method("glints") and p.weapon.glints():
+		reach *= 1.4   # a sunglass scope raised by day throws the sun: they see it from far off
 	if d > reach:
 		return false
 	var fwd := Vector3(sin(rotation.y), 0, cos(rotation.y))
@@ -3825,7 +3914,7 @@ func _afflict(p: Node3D) -> void:
 		hp = minf(max_hp, hp + float(spec.bite) * float(spec.drain))
 	if not level.has_method("afflict"):
 		return
-	for what in ["burn", "slow", "freeze"]:
+	for what in ["burn", "slow", "freeze", "root"]:
 		if spec.has(what):
 			FoeTraits._afflict_target(self, p, what, float(spec[what]))
 
