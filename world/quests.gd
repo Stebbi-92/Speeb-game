@@ -372,15 +372,16 @@ const STORIES := {
 		], "reward": {"salt": 110, "items": [["sunglass", 3], ["fittings_storied", 1]], "rep": 3}},
 	# Hob the Round-Walker's tales (0.37, WWayfarer): told at whichever station of the Round he stands by, each going
 	# out to the next land's station; he walks on ahead to the station after as each is taken up, and hears its end
-	# there, so the Round is walked once round and never back. Between the third fire and the fourth.
+	# there, so the Round is walked once round and never back. The first from the third fire; the second waits at the
+	# Sleepers' Oak till five burn and the sea is open (0.38: the road to the fourth and fifth fires was long enough).
 	"round1": {"title": "A Bead Short", "giver": "hob", "at": "round", "fires": 3,
 		"pitch": "You walk the waste with your eyes open. So did the pilgrims of the Round, before the fires went out: six stations, one in every land, and a bead from each on a string.\n\nMy wife and I walked it forty times. Her string is one bead short. The second station is the Sunk Caravanserai in the dunes, <dir:R:rare_dunes:round> of here. The innkeeper kept the beads in her strongbox, and things live in the rooms under it now. Fetch me a bead.\n\nI will not wait here for it. I will walk on ahead to the third station, the Sleepers' Oak in the forest, <dir:R:rare_forest:round> of here, and you can bring it to me there. It is on your way round.",
 		"steps": [
 			{"t": "recover", "crate": "rare_dunes_0", "item": "round_bead", "text": "Search the strongbox in the gate-house of the Sunk Caravanserai, <dir:R:rare_dunes:round> of Hob, for a bead of the Round."},
 			{"t": "talk", "who": "hob", "text": "Bring the bead to Hob, who has walked on ahead to the Sleepers' Oak in the forest.", "ask": "A bead from the Caravanserai's strongbox.",
-				"say": "Sand-coloured, and the ring cut deep. That is the one. She lost hers in the dunes the year the wells went bad, and would not let me go back for it.\n\nThere. Five and one. The Oak is a good station; the spores keep off it, and so does most else. Sit a while, if you want the rest of it.", "take": ["round_bead", 1]},
+				"say": "Sand-coloured, and the ring cut deep. That is the one. She lost hers in the dunes the year the wells went bad, and would not let me go back for it.\n\nThere. Five and one. The Oak is a good station; the spores keep off it, and so does most else. I will sit here a good while.\n\nThe next station is a hard one, and you have fires to light. When five of them burn and the sea is open, come back to the Oak, and I will tell you about the White Choir.", "take": ["round_bead", 1]},
 		], "reward": {"salt": 50, "items": [["coin", 3], ["salve", 2]], "rep": 0}},
-	"round2": {"title": "The Night at the White Choir", "giver": "hob", "at": "round", "after": "done_round1",
+	"round2": {"title": "The Night at the White Choir", "giver": "hob", "at": "round", "after": "done_round1", "fires": 5,
 		"pitch": "The fourth station is the White Choir on the Salt Flats, <dir:R:rare_salt:round> of here. The diggers stand in rows there, and on a clear night they come down off the pan. My wife held the Choir one night, dusk to dawn, so a caravan could cross. Nobody has held it since, and the caravans go the long way round.\n\nHold it for one night. I will walk on ahead to the fifth station, the Causeway of Doors in the marsh, <dir:R:rare_marsh:round> of here. Come and tell me there what they sang.",
 		"steps": [
 			{"t": "watch", "ruin": "rare_salt", "n": 8, "text": "Hold the White Choir on the Salt Flats, <dir:R:rare_salt:round> of Hob, through one night: kill 8 that come to it after dark. It holds at dawn."},
