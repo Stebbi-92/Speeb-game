@@ -20728,6 +20728,14 @@ func debug_early9() -> void:
 	flags["most_lit"] = 1
 	# Played through on a camp picked as if the second fire stood in hard ground
 	var subs: Dictionary = picked if not picked.is_empty() else quests.way_pick(1)
+	if subs.is_empty():
+		# (no plain ruin by the way in this world: any plain ruin of the near waste stands in for the camp)
+		var home := WPlaces.spos("cinderwick")
+		var near_r: Array = ruins.filter(func(r): return str(r.get("far", "")) == "" and not r.has("rare") and r.kind != "keep" and not WPlaces.NAMED_RUINS.has(r.id) and tier_at(r.pos) <= 2)
+		near_r.sort_custom(func(a, b): return Vector2(a.pos.x, a.pos.z).distance_to(home) < Vector2(b.pos.x, b.pos.z).distance_to(home))
+		if not near_r.is_empty():
+			var r0: Dictionary = near_r[0]
+			subs = {"{A}": str(r0.id), "{A.n}": str(r0.name), "{A.dir}": WPlaces.dir_word(home, Vector2(r0.pos.x, r0.pos.z)), "{B.n}": str(WPlaces.BEACONS[bi].name), "{T}": "3"}
 	var camp_ok := false
 	if not subs.is_empty():
 		var st: Dictionary = quests._filled(WQuests.STORIES.way2.duplicate(true), subs)
