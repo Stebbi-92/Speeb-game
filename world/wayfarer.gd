@@ -6,6 +6,8 @@ extends RefCounted
 ## next station and hears its end there, so the Round is walked once round, never back (AHEAD). He stands by the
 ## station his tales have reached, a little off it. Where a station has no room in this world he
 ## waits at Cinderwick's gate instead (and the tale that wants it is not told: WIsleFolk.tale_ready).
+## The first is told from the third fire; the second waits till five burn and the sea is open (0.38), so the Round is
+## walked between the Grey Sea's isles and the Bell-Wound, not on the road to the fourth and fifth fires.
 ## Nothing of him is saved but the world's flags (done_round1..3), so an older world gets him as it is.
 
 const WHO := "hob"

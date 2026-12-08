@@ -180,7 +180,8 @@ LAST_ORDER = "rare_last_order"   # the main step's find (world/quests.gd), in th
 HOME_RARE_REACH = 650.0
 # Hob the Round-Walker (world/wayfarer.gd, world/quests.gd round1-3): by the first station (the ash's) from the start;
 # his tales are told from the third fire, one going out to the next land's station each; he walks on with each told.
-# A normal fellowship takes the first after the third fire, the second before the fourth, the third after it.
+# A normal fellowship takes the first after the third fire, the second before the fourth, the third after it; since
+# 0.38 the second waits for five fires (its "fires" in the dump), and both are taken after the Grey Sea's isles.
 HOB_TALES = ("round1", "round2", "round3")
 HOB_NIGHT = 15.0      # the White Choir held through a night (8 of the salt's forms after dark), as at a wreck
 # Growth (world/skills.gd): experience as the far-gear author estimates it, about 2,000 an hour (level 30 near hour 63)
@@ -208,6 +209,12 @@ HOME_TALES = [["The Gully Wagon", "cinderwick", "tobin_wagon", 5.0], ["The Salt-
               ["Piet's Jar", "kiln", "piet_camp", 10.0], ["The Inward Seal", "mourners", "sealed_vault", 15.0],
               ["The Archive Tower", "hesk", "order_tower", 5.0]]
 TALE_TAKEN = 0.8     # of a far land's tales a normal fellowship takes up while there
+# Road-first (0.38): a home town's tale taken up is done when the way passes near its place (TODO_REACH, like a town
+# seen off the road), or right away when its place is by the town (TODO_NOW); what is left is seen to after the sea
+# opens (the Grey Sea's stretch), and the rest before the end. A town come to on a detour for something else does not
+# send the fellowship rafting: its isle tales wait for the sloop.
+TODO_REACH = 450.0
+TODO_NOW = 350.0
 FAR_DELVES = {"frost": "barrow", "quiet": "archive", "domes": "bunker", "steppe": "kurgan", "sun": "cistern"}      # an evening: two and a half hours
 
 # The near isles' tales (world/quests.gd STORIES): home towns' people send the fellowship across the sea to the
@@ -253,6 +260,11 @@ SAFETY_PLEA = 25
 SAFETY_REACH = 500.0  # paces from a town's heart that count as its roads
 BEACON_HOLD = 700.0   # a town this near a lit beacon: its roads slip only HELD_DECAY a day (world/wasteland.gd BEACON_HOLD)
 HELD_DECAY = 1
+# Since 0.38 (d["safety"]["plea_week"]) a plea is sent, not just shown: one open in a land at a time, none within a week
+# of the land's last, none from a town a lit beacon keeps (it does not go dangerous by days alone, "held_floor"); each
+# is a small tale with a gift. A normal fellowship answers more of them (PLEA_TAKEN_SENT).
+PLEA_TAKEN_SENT = 0.4
+PLEA_BAND = 8.0       # (0.38) the plea's trouble, out on its roads (d["safety"]["plea_out"]): its band (4-6 and an elite) put down
 PLEA_TAKEN = 0.25     # of the pleas met on the way (over that town's roads, once a day a town), the share answered:
                       # What Now shows only the nearest plea, and only when no task taken up is nearer
 PLEA_CLEAR = 12.0     # break the raid camp near it (+15) and the prowlers about (about 10 kills): +25, uneasy again
@@ -417,9 +429,13 @@ class Bot:
         self.below = False       # down the Lake Stair: the night does not come there
         self.ending_at = None
         self.plea_seen = set()
+        self.pleas = {}          # town -> day its plea was sent (0.38)
+        self.plea_day = {}       # land -> day of its last plea
         self.hunting = False
         self.depth = 0           # how deep in side things (a side thing met on the way to a side thing is 2)
         self.later = []          # towns come to deep in a side thing: their tales, taken up once back on the way
+        self.sweeping = False
+        self.todo = []           # home tales taken up, road-first: [title, town, spot, minutes there, told] (world/quests.gd)
         self.wanted_read = set()
         self.wanted_todo = []
         self.wanted_n = {}
@@ -492,6 +508,7 @@ class Bot:
                 self.settlers += 1
                 self.note("settler", "A wanderer settled at the fire: a %s (teaches %s)" % (job, book), milestone=True)
             self.festival_eve()
+            self.pleas_dawn()
             if self.days_seen % 7 == 0:
                 self.t += SEVENTH
                 self.note("night", "The seventh night (day %d) held" % self.days_seen, milestone=self.days_seen == 7)
@@ -679,6 +696,14 @@ class Bot:
             self.maybe_event(mins)
             self.plea(p)
             self.wanted_seen(p)
+            if self.todo and self.depth == 0 and not self.hunting and not self.hunting_way and self.pace != "rush":
+                near = [x for x in self.todo if dist(p, x[2] if not x[4] else self.town_pos(x[1])) < TODO_REACH]
+                if near:
+                    self.depth += 1
+                    for x in near:
+                        self.do_todo(x)
+                    self.depth -= 1
+                    self.go(p, why)
             if self.wanted_todo and not self.hunting and not self.hunting_way and self.depth == 0:
                 # A notice taken up on the road is hunted from its town, then on: not after the leg, back from its end
                 self.depth += 1
@@ -879,15 +904,41 @@ class Bot:
                 r = self.ruin_by.get(rid)
                 if town != k or not r or self.rng.random() > TALE_TAKEN:
                     continue
-                self.go(r["pos"], title)
-                self.spend(there, side=True)
                 self.done.add(rid)
-                self.go(here, name)
-                self.spend(TALK)
-                self.tales_done.add(title)
-                self.note("tale", "Saw a tale through: %s" % title, milestone=True)
+                x = [title, town, r["pos"], there, False]
+                if dist(r["pos"], here) < TODO_NOW:
+                    self.do_todo(x)
+                else:
+                    self.todo.append(x)
+                    self.note("tale", "Took up %s, for when the way goes by it" % title, goal=True)
             self.isle_tales(k)
             self.go(here, name)
+
+    def do_todo(self, x):
+        """A home tale taken up: its place (if not yet), then its teller, if near; else the telling waits on the way."""
+        title, town, spot, there, told = x
+        if x in self.todo:
+            self.todo.remove(x)
+        if not told:
+            self.go(spot, title)
+            self.spend(there, side=True)
+            if dist(self.pos, self.town_pos(town)) > TODO_REACH * 2 and self.depth <= 1 and not self.sweeping:
+                self.todo.append([title, town, spot, there, True])
+                return
+        self.go(self.town_pos(town), town)
+        self.spend(TALK)
+        self.tales_done.add(title)
+        self.note("tale", "Saw a tale through: %s" % title, milestone=True)
+
+    def sweep_todo(self, why):
+        """What is left of the home tales taken up, nearest first (after the sea opens, and before the end)."""
+        self.sweeping = True
+        while self.todo:
+            self.todo.sort(key=lambda x: dist(self.pos, x[2] if not x[4] else self.town_pos(x[1])))
+            self.depth += 1
+            self.do_todo(self.todo[0])
+            self.depth -= 1
+        self.sweeping = False
 
     # -------------------------------------------------------------- the near isles' tales, safe roads
     def isle_spot(self, tale):
@@ -918,7 +969,7 @@ class Bot:
                 continue
             if self.isle_spot(tale) is None:
                 continue
-            if not self.sea_open and (self.gear < RAFT_GEAR or self.rng.random() > RAFT_TALE):
+            if not self.sea_open and (self.gear < RAFT_GEAR or self.depth > 0 or self.rng.random() > RAFT_TALE):
                 self.isle_left.append(tale)
                 self.note("tale", "Took up %s, for when there is a boat" % title, goal=True)
                 continue
@@ -1119,7 +1170,35 @@ class Bot:
         dec = SAFETY_DECAY
         if sr and any(dist(self.town_pos(k), self.d["beacons"][i]["pos"]) < sr.get("hold", BEACON_HOLD) for i in self.lit):
             dec = sr.get("held_decay", HELD_DECAY)   # the beacon in sight keeps its roads (older dumps: no such rule)
+        if dec != SAFETY_DECAY and sr.get("held_floor"):
+            return max(0, v - dec * (self.days_seen - day), min(v, SAFETY_PLEA))   # the fire keeps them from going dangerous
         return max(0, v - dec * (self.days_seen - day))
+
+    def pleas_dawn(self):
+        """(0.38) Each dawn the worst dangerous town of each land free to ask sends its plea."""
+        week = (self.d.get("safety") or {}).get("plea_week")
+        if not week or self.pace == "rush":
+            return
+        for k in list(self.pleas):
+            if self.safety_of(k) >= SAFETY_PLEA:
+                del self.pleas[k]
+                self.note("plea", "A plea from %s answered on the way (its roads kept)" % k, goal=True)
+        land = {s["k"]: s.get("land", "") for s in self.d["settlements"]}
+        worst = {}
+        for k in sorted(self.safety):
+            if k in self.pleas or self.safety_of(k) >= SAFETY_PLEA:
+                continue
+            ln = land.get(k, "")
+            if ln not in worst or self.safety_of(k) < self.safety_of(worst[ln]):
+                worst[ln] = k
+        gap = (self.d.get("safety") or {}).get("plea_gap", 0)
+        for ln, k in sorted(worst.items(), key=lambda x: self.safety_of(x[1])):
+            if any(land.get(t) == ln for t in self.pleas) or self.days_seen - self.plea_day.get(ln, -999) < week:
+                continue
+            if gap and self.days_seen - max(self.plea_day.values(), default=-999) < gap:
+                break   # (0.38) no plea within plea_gap days of the last, anywhere
+            self.pleas[k] = self.days_seen
+            self.plea_day[ln] = self.days_seen
 
     def set_safety(self, k, v):
         self.safety[k] = [max(0, min(100, v)), self.days_seen]
@@ -1207,13 +1286,23 @@ class Bot:
         if self.pace == "rush" or self.below:
             return
         k = self.town_near(p)
-        if not k or self.safety_of(k) >= SAFETY_PLEA or (k, self.days_seen) in self.plea_seen:
+        sent = bool((self.d.get("safety") or {}).get("plea_week"))
+        if not k or self.safety_of(k) >= SAFETY_PLEA or (k, self.days_seen) in self.plea_seen or (sent and k not in self.pleas):
             return
         self.plea_seen.add((k, self.days_seen))
-        if self.rng.random() > PLEA_TAKEN:
+        if self.rng.random() > (PLEA_TAKEN_SENT if sent else PLEA_TAKEN):
             return
-        self.spend(PLEA_CLEAR, side=True)
-        self.set_safety(k, self.safety_of(k) + PLEA_GAIN)
+        out = (self.d.get("safety") or {}).get("plea_out")
+        if sent and out:
+            a = self.rng.uniform(0, 2 * math.pi)
+            tp = self.town_pos(k)
+            spot = [tp[0] + math.cos(a) * out, tp[1] + math.sin(a) * out]
+            self.spend(dist(p, spot) * 2 * DETOUR / self.speed(p, spot)[0] + PLEA_BAND, side=True)
+            self.set_safety(k, max(self.safety_of(k) + 5, SAFETY_PLEA + 5))
+        else:
+            self.spend(PLEA_CLEAR, side=True)
+            self.set_safety(k, self.safety_of(k) + PLEA_GAIN)
+        self.pleas.pop(k, None)
         self.note("plea", "Answered a plea from %s: its roads cleared, a raid camp broken" % k, goal=True)
 
     def fight_great(self, pid, name, must=False):
@@ -1529,6 +1618,8 @@ class Bot:
             self.note("sea", "The sea opens", milestone=True)
             if self.pace != "rush":
                 self.grey_sea()
+                self.hob_tales(3)   # (0.38) Hob's second and third, once five fires burn: before the Bell-Wound
+                self.sweep_todo("the sea open")
 
     def domes_trip(self):
         """For dome steel (the Far Lights rung): to the Thousand Domes, its lane at choosing, its town and places."""
@@ -1878,6 +1969,7 @@ class Bot:
             elif t == "count":
                 while len(self.lit) < int(st["n"]):
                     self.kindle(self.nearest_dark())
+        self.sweep_todo("before the end")
         self.play_ending()
 
     def play_keeping(self):

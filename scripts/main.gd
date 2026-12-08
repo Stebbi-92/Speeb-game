@@ -79,6 +79,8 @@ func _ready() -> void:
 			lvl = int(a.substr(6))
 		elif a.begins_with("pos="):
 			_debug_pos = a.substr(4).split_floats(",")
+		elif a.begins_with("seed="):
+			Game.new_world_seed = absi(int(a.substr(5)))   # a fresh world raised from this seed (the road bot's same worlds)
 	for a in args:
 		if a.begins_with("call="):
 			_debug_call(a.substr(5))
