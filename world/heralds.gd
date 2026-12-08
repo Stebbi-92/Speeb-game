@@ -7,9 +7,11 @@ extends RefCounted
 ## world's seed and the day, the same on every machine); a thin white light stands over where each is. Come near
 ## and it rises with a few of the shore's forms; put down, it drops its brass name-plate, and stays down
 ## (tale_felled_<id>, as the near isles' beasts).
-## Brynja the skald of Hearthholm keeps names (WQuests "keeper_<land>"): each plate brought to her is hung on the
-## name-post by her door; with all three hung she tells the Lay of the Ninth, and goes ahead to the lip of the
-## Mouth to speak the keepers' names while the ninth flame is kept (WMouth: the flame bears one more smother).
+## Brynja the skald of Hearthholm keeps names (WQuests "keeper_<land>"): once one of her tales of them is taken up she
+## goes south to Gallowmere, where their names were cut out of the books, and stands at the warden's gate (SOUTH); each
+## plate brought to her there is hung on a name-post beside her. With all three hung she tells the Lay of the Ninth,
+## and stands on the lip of the Mouth to speak the keepers' names while the ninth flame is kept (WMouth: the flame
+## bears one more smother). After the ninth she goes home.
 ## Nothing here is saved but the world's flags, so an older world gets them as it is.
 
 const FIRES := 7          ## they walk once this many fires have burned
@@ -18,6 +20,9 @@ const NEAR := 70.0        ## it rises when one of the fellowship comes this near
 const LEAVE := 180.0      ## up, with nobody this near it, it goes back to walking
 const RISE_AGAIN := 25.0
 const LIP_FLAG := "brynja_lip"   ## Brynja has gone ahead to the lip (the Lay of the Ninth told)
+const SKALD := "brynja"
+const SOUTH := "gallowmere"      ## where she goes with the keepers' names
+const KEEPER_TALES := ["keeper_frost", "keeper_sun", "keeper_steppe"]
 
 ## id -> the shore it walks, its name, the form it is made from (scripts/enemy.gd VARIANTS), its plate, the forms
 ## that walk with it, and what is told as it rises and as it falls
@@ -43,6 +48,8 @@ var _marks := {}        ## (every machine) id -> [the white light over it, where
 var _post: Node3D       ## (every machine) the name-post by Brynja's door, with the plates hung on it
 var _hung := -1
 var _t := 0.0
+var _south := false
+var _home := {}         ## (every machine) where she stood at Hearthholm: {pos, yaw}
 
 
 func _init(world) -> void:
@@ -169,14 +176,65 @@ func on_felled(b: String) -> void:
 		w.hud.say(str(HERALDS[b].fell) + "\n\nBrynja the skald of Hearthholm keeps names.", 9.0)
 
 
-## Now and then: the white light over each that still walks, and the plates hung on Brynja's name-post.
+## Now and then: the white light over each that still walks, where Brynja stands, and the plates on her post.
 func local_tick(delta: float) -> void:
 	_t -= delta
 	if _t > 0.0:
 		return
 	_t = 2.0
 	_refresh_marks()
+	var s := south()
+	if s != _south:
+		_move_skald(s)
 	_refresh_post()
+
+
+## Whether Brynja is at Gallowmere: one of her tales of the keepers taken up (or told), and the ninth not yet lit.
+func south() -> bool:
+	if w.flags.has("done_main") or w.quests == null:
+		return false
+	for sid in KEEPER_TALES:
+		if w.flags.has("done_" + sid) or w.quests.quests.has("story_" + sid):
+			return true
+	return false
+
+
+## Where she stands at Gallowmere: by the warden's gate, on firm ground clear of its people.
+func south_pos() -> Vector2:
+	var c: Vector2 = WPlaces.spos(SOUTH)
+	var corvin: Vector2 = c
+	if w.people.has("corvin"):
+		corvin = Vector2(w.people.corvin.pos.x, w.people.corvin.pos.z)
+	for k in 16:
+		var q := corvin + Vector2.from_angle(PI * 0.25 + k * TAU / 16.0) * 5.5
+		if w.terrain.normal_at(q.x, q.y).y < 0.85:
+			continue
+		if w.people.keys().any(func(pid): return pid != SKALD and Vector2(w.people[pid].pos.x, w.people[pid].pos.z).distance_to(q) < 3.0):
+			continue
+		return q
+	return corvin + Vector2(4.0, 4.0)
+
+
+func _move_skald(s: bool) -> void:
+	_south = s
+	var e: Dictionary = w.people.get(SKALD, {})
+	if e.is_empty() or not is_instance_valid(e.node):
+		return
+	if _home.is_empty():
+		_home = {"pos": e.pos, "yaw": e.yaw}
+	var p: Vector3 = _home.pos
+	var yaw: float = _home.yaw
+	if s:
+		p = w.gpos(south_pos())
+		yaw = w.yaw_to(p, w.gpos(WPlaces.spos(SOUTH)))
+	e.node.global_position = p
+	e.node.rotation.y = yaw
+	e.pos = p
+	e.yaw = yaw
+	if e.has("label") and is_instance_valid(e.label):
+		e.label.global_position = p + Vector3(0, 2.25, 0)
+	_hung = -1   # her post goes with her
+	w.quests.refresh_hud()
 
 
 func _refresh_marks() -> void:
@@ -200,7 +258,7 @@ func _refresh_marks() -> void:
 
 ## The name-post by Brynja's door at Hearthholm, with a plate and a small lamp for each keeper named there.
 func _refresh_post() -> void:
-	if Net.dedicated or not w.people.has("brynja"):
+	if Net.dedicated or not w.people.has(SKALD):
 		return
 	var n := 0
 	for b in HERALDS:

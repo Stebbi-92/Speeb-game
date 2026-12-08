@@ -25407,6 +25407,7 @@ func debug_worlddump() -> void:
 		d.isle_folk.places[WStillStar.SITE] = v2.call(still_star.site)
 	d.heralds = {"fires": WHeralds.FIRES, "roam_days": WHeralds.ROAM_DAYS, "near": WHeralds.NEAR, "lip_smothers": WMouth.LAY_SMOTHERS, "walk": {}}
 	if heralds:
+		d.heralds.south = v2.call(heralds.south_pos())   # where Brynja stands at Gallowmere once she has asked for their names
 		for hb in WHeralds.HERALDS:
 			if heralds.ready_for(hb):
 				d.heralds.walk[hb] = {"land": str(WHeralds.HERALDS[hb].land), "name": str(WHeralds.HERALDS[hb].name), "tale": str(WHeralds.HERALDS[hb].tale),
@@ -27279,6 +27280,9 @@ func debug_late7() -> void:
 		quests.quests.story_keeper_frost.state = "active"
 		var kq: Dictionary = quests.quests.story_keeper_frost
 		var kt = quests.target_of(kq)
+		heralds._t = 0.0
+		heralds.local_tick(0.1)
+		var south: bool = heralds._south and Vector2(people.brynja.pos.x, people.brynja.pos.z).distance_to(WPlaces.spos(WHeralds.SOUTH)) < 60.0
 		var aims: bool = kt is Vector3 and Vector2(kt.x, kt.z).distance_to(heralds.spot(b)) < 1.0
 		var pp := player.global_position
 		player.place(gpos(heralds.spot(b)) + Vector3(20, 2, 0), 0.0)
@@ -27302,6 +27306,8 @@ func debug_late7() -> void:
 		var unmarked: bool = not heralds._marks.has(b) and heralds._marks.size() == WHeralds.HERALDS.size() - 1
 		inv.add("plate_ebbe", 1)
 		var asks: bool = quests.talk_options("brynja").any(func(o): return "Ebbe" in str(o[0]))
+		var talk_south = quests.target_of({"steps": kq.steps, "stage": 1})
+		south = south and talk_south is Vector3 and Vector2(talk_south.x, talk_south.z).distance_to(WPlaces.spos(WHeralds.SOUTH)) < 60.0
 		player.place(pp, 0.0)
 		quests.quests.erase("story_keeper_frost")
 		inv.take("plate_ebbe", inv.count("plate_ebbe") - plate0)
@@ -27330,12 +27336,15 @@ func debug_late7() -> void:
 		quests.quests.erase("story_lay1")
 		for f in ["done_keeper_frost", "done_keeper_sun", "done_keeper_steppe", "tale_felled_" + b, WHeralds.LIP_FLAG]:
 			flags.erase(f)
+		heralds._t = 0.0
+		heralds.local_tick(0.1)
+		var home: bool = not heralds._south and Vector2(people.brynja.pos.x, people.brynja.pos.z).distance_to(WPlaces.spos("hearthholm")) < 60.0
 		quests.offers.erase("hearthholm")
 		her_ok = not_yet and walks and moves and on_shore and marked and told and no_lay and aims and rose and fell and stays and unmarked and asks \
-			and lay_waits and lay_opens and post and three == WMouth.SMOTHERS and four == WMouth.SMOTHERS + WMouth.LAY_SMOTHERS and lay_done
+			and lay_waits and lay_opens and post and three == WMouth.SMOTHERS and four == WMouth.SMOTHERS + WMouth.LAY_SMOTHERS and lay_done and south and home
 		bits.append("heralds not_yet=%s walks=%s moves=%s on_shore=%s marked=%s told=%s no_lay=%s aims=%s rose=%s fell=%s stays=%s unmarked=%s asks=%s" % [
 			not_yet, walks, moves, on_shore, marked, told, no_lay, aims, rose, fell, stays, unmarked, asks])
-		bits.append("lay waits=%s opens=%s post=%s smothers=%d->%d done=%s" % [lay_waits, lay_opens, post, three, four, lay_done])
+		bits.append("lay waits=%s opens=%s post=%s smothers=%d->%d done=%s south=%s home=%s" % [lay_waits, lay_opens, post, three, four, lay_done, south, home])
 	else:
 		bits.append("heralds none")
 	lit = lit0
