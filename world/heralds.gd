@@ -3,8 +3,9 @@ extends RefCounted
 ## The Ninth's Keepers (0.39): when the seventh fire takes, the Mouth sends out its heralds. They are the three
 ## keepers of the ninth beacon that it swallowed with the tower, bowl and all, worn now with their own faces and
 ## a cold lamp of the Mouth's at the breast, walking the three Far Shores to call the forms up against the last
-## bowls. Each walks one shore, standing at one of its places and moving on to another every ROAM_DAYS dawns (by the
-## world's seed and the day, the same on every machine); a thin white light stands over where each is. Come near
+## bowls. Each walks one shore round its shrine-bowl, standing at one of the shore's places within ROUND of the bowl
+## and moving on to another every ROAM_DAYS dawns (by the world's seed and the day, the same on every machine); a thin
+## white light stands over where each is. Come near
 ## and it rises with a few of the shore's forms; put down, it drops its brass name-plate, and stays down
 ## (tale_felled_<id>, as the near isles' beasts).
 ## Brynja the skald of Hearthholm keeps names (WQuests "keeper_<land>"): once one of her tales of them is taken up she
@@ -19,6 +20,8 @@ const ROAM_DAYS := 2      ## each moves on to another place of its shore this of
 const NEAR := 70.0        ## it rises when one of the fellowship comes this near where it stands
 const LEAVE := 180.0      ## up, with nobody this near it, it goes back to walking
 const RISE_AGAIN := 25.0
+const ROUND := 700.0      ## how far from its shore's shrine-bowl a herald walks
+const ROUND_MIN := 4      ## fewer of the shore's places than this so near the bowl: it walks the whole shore
 const LIP_FLAG := "brynja_lip"   ## Brynja has gone ahead to the lip (the Lay of the Ninth told)
 const SKALD := "brynja"
 const SOUTH := "gallowmere"      ## where she goes with the keepers' names
@@ -69,12 +72,21 @@ func felled(id: String) -> bool:
 	return w.flags.has("tale_felled_" + id)
 
 
-## The places of a shore a herald may stand at, in the world's order.
+## The places of a shore a herald may stand at, in the world's order: those round its shrine-bowl (the whole shore
+## where too few are near it).
 func _places(land: String) -> Array:
 	var out_: Array = []
 	for r in w.ruins:
 		if str(r.get("far", "")) == land and not r.has("rare"):
 			out_.append(Vector2(r.pos.x, r.pos.z))
+	var bowl := Vector2.INF
+	for sb in w.shrine_bowls:
+		if str(sb.land) == land:
+			bowl = Vector2(sb.pos.x, sb.pos.z)
+	if bowl != Vector2.INF:
+		var near: Array = out_.filter(func(q): return (q as Vector2).distance_to(bowl) < ROUND)
+		if near.size() >= ROUND_MIN:
+			return near
 	return out_
 
 

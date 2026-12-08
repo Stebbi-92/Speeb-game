@@ -102,6 +102,8 @@ On a quiet night far out on open water, away from any lit sea lane, grey sails m
 
 **The Lamp-Mother**, the Fleet's flagship, lies heeled over on a strand of Quietglass. Her captain still has his hands on the wheel. Until the lane to Quietglass is lit he sleeps; after it, coming aboard wakes him and his drowned crew. Beat him and the Fleet Log is in his chest (the key to the seventh fire; open the chest again for another if you lose it). Corra Hale at Lens Camp, whose great-grandmother sailed with the Fleet, asks for his ring.
 
+**The Still Star.** After the captain, Corra and the lens-seekers raise the light the Fleet sailed for, on the edge of Lens Camp, over three tales (from the sixth fire, the Order's lens blank from a lens works and lens-glass panes for its lamp room; from the seventh, Ice Iron for the lamp's cage, and its first night held against the drowned). It is built as the tales are done, and once lit it burns every night with a beam seen far over the sea (see [Tales](Tales)).
+
 Each grey ship is one of six, by name: **the Patient Wick**, **the Mercy of Hesk**, **the Long Vigil**, **the Ember Oath**, **the Star-Seeker** and **the Last Lamp**. The first you have not yet found comes first. The first time its hold is opened it gives up that ship's keepsake (its lantern, its bell, its watch-glass, its muster roll, its chart, its pennant): a named find, kept or sold well. The journal counts the ships found.
 
 ## Swimming

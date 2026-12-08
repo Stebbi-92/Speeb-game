@@ -27202,7 +27202,7 @@ func debug_late7() -> void:
 		quests.offer_stories()
 		var s1: Array = quests.offers_from("corra").filter(func(o): return o.get("story", "") == "star1")
 		var opens: bool = s1.size() == 1 and not "{A" in str(s1[0].pitch) and not "{A" in str(s1[0].steps)
-		var gated: bool = not quests.offers_from("teodor").any(func(o): return o.get("story", "") == "star2")
+		var gated: bool = not quests.offers_from("corra").any(func(o): return o.get("story", "") == "star3")
 		# It rises with the tales
 		var built := []
 		for n in 4:
@@ -27217,9 +27217,10 @@ func debug_late7() -> void:
 		var rises: bool = built[0] == 0 and built[1] > 0 and built[2] > built[1] - 6 and built[3] > built[2]
 		# Its first night: the drowned come up for it, and ten held till dawn finish the watch
 		flags["done_star2"] = true
-		flags["most_lit"] = 8
+		flags["most_lit"] = 7
 		quests.quests["story_star3"] = quests._story_offer("star3")
 		quests.quests.story_star3.state = "active"
+		quests.quests.story_star3.stage = 1   # (the lamp's iron brought)
 		var tq: Dictionary = quests.quests.story_star3
 		var tgt = quests.target_of(tq)
 		var aims: bool = tgt is Vector3 and Vector2(tgt.x, tgt.z).distance_to(still_star.site) < 1.0
@@ -27232,7 +27233,7 @@ func debug_late7() -> void:
 		for k in 10:
 			quests.on_event("kill", {"pos": gpos(still_star.site) + Vector3(5, 0, 0)})
 		quests.on_event("dawn", {})
-		var held: bool = int(tq.stage) == 1
+		var held: bool = int(tq.stage) == 2
 		night = night0
 		player.place(pp, 0.0)
 		for e in enemies:
@@ -27261,6 +27262,9 @@ func debug_late7() -> void:
 		for b in WHeralds.HERALDS:
 			var s0: Vector2 = heralds.spot(b)
 			on_shore = on_shore and str(terrain.isle_at(s0.x, s0.y, 1.0).get("key", "")) == str(WHeralds.HERALDS[b].land) and s0 == heralds.spot(b)
+			for sb in shrine_bowls:
+				if str(sb.land) == str(WHeralds.HERALDS[b].land) and heralds._places(str(sb.land)).size() >= WHeralds.ROUND_MIN:
+					on_shore = on_shore and s0.distance_to(Vector2(sb.pos.x, sb.pos.z)) < WHeralds.ROUND + 12.0
 			for k in 12:
 				day = day0 + k * WHeralds.ROAM_DAYS
 				if heralds.spot(b) != s0:

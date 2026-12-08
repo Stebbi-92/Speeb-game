@@ -3,8 +3,9 @@ extends RefCounted
 ## The Still Star (0.39): the light the Order promised to raise on Quietglass, so that ships could find the far
 ## shores by night, and never raised. The Lamp Fleet sailed for it, and its captain steered for it for sixty years.
 ## After the Fleet Log is won, Corra Hale and the lens-seekers of Lens Camp build it at last, over three tales
-## (WQuests star1-3), each from a further fire: the great lens drawn out of the lens works, a lamp room of far iron,
-## and the first night it burns, held against the drowned who come up the strand for every light of the Fleet.
+## (WQuests star1-3): from the sixth fire the great lens drawn out of the lens works and lens-glass panes for its lamp
+## room; from the seventh a cage of ice iron for its lamp, and the first night it burns, held against the drowned who
+## come up the strand for every light of the Fleet.
 ## It stands on the camp's edge (STAR_SITE in WPlaces.ruin_at), and rises as the tales are done: a footing and
 ## scaffold, then the tower, then the lit lamp and its beam. Nothing is saved but the world's flags (done_star1-3),
 ## and the spot is found by no dice, so an older world gets it as it is.

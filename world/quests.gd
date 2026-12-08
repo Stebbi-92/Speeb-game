@@ -408,7 +408,8 @@ const STORIES := {
 				"say": "Give it here.\n\nHe blew this in every fog for twenty years, so the isles would know the ferry was coming. I will blow it once, for him, and then it goes on the mast.\n\nNow. His vane is no use to me with no second boat. I will fit it to yours: it finds the wind before you do, and you will feel it. And take my chart. The buoy, the chapel and the stack are on it, and a few things that are not on anyone else's.", "take": ["ansel_horn", 1]},
 		], "reward": {"salt": 100, "items": [["ronja_chart", 1], ["fittings_storied", 1]], "rep": 2}},
 	# The Still Star (0.39, WStillStar): after the Fleet Log, Lens Camp raises the light the Fleet sailed for, over three
-	# tales from three fires; it stands by the camp, and rises as each is done.
+	# tales: the lens and the panes from the sixth fire, the lamp's iron and its first night from the seventh; it stands
+	# by the camp, and rises as each is done.
 	"star1": {"title": "The Still Star", "giver": "corra", "at": "lenscamp", "after": "done_corra1", "fires": 6, "pick": {"A": ["quiet", "lenswork"]},
 		"pitch": "You gave the captain his rest. Now give him what he was steering for.\n\nThe Still Star was a light the Order swore to raise here on Quietglass, so that ships could find the far shores by night. They drew it, they cut the stone for it, and then the fires went out and nobody came. The Fleet sailed sixty years for a star that was never lit.\n\nWe will light it. Teodor can finish a great lens if he has the blank the Order poured for it, and it never left {A.n}, <dir:R:{A}:lenscamp> of here. Teodor says someone still oils the wheels there. Go and see who.",
 		"steps": [
@@ -416,21 +417,21 @@ const STORIES := {
 			{"t": "kill", "ruin": "{A}", "n": 6, "text": "Whatever keeps the wheels of {A.n} turning does not want them stopped. Clear the works."},
 			{"t": "recover", "crate": "{A}_0", "item": "lens_blank", "text": "Search {A.n} for the Order's great lens blank."},
 			{"t": "talk", "who": "teodor", "text": "Bring the lens blank to Teodor at Lens Camp.", "ask": "The Order's lens blank. It was still in its frame.",
-				"say": "Look at the size of it. They poured this to be seen from the far shores, and then left it in the dark for a hundred years.\n\nI will grind it. It will take me until your next fire, and I will curse every hour of it. Corra has the camp digging the footing already, out on the edge where the ships will see it. Go and light something. When you come back I will want iron.", "take": ["lens_blank", 1]},
+				"say": "Look at the size of it. They poured this to be seen from the far shores, and then left it in the dark for a hundred years.\n\nI will grind it, and I will curse every hour of it. Corra has the camp digging the footing already, out on the edge where the ships will see it. Ask me again in the morning: the lamp room will want something of you.", "take": ["lens_blank", 1]},
 		], "reward": {"salt": 110, "items": [["lens_glass", 3], ["fittings_storied", 1]], "rep": 3}},
-	"star2": {"title": "Iron for the Lamp Room", "giver": "teodor", "at": "lenscamp", "after": "done_star1", "fires": 7,
-		"pitch": "The lens is ground. Do not touch it.\n\nNow it wants a lamp room that will not crack when the cold comes off the sea at night, and a stair that will not rust through in a year. Glass will not do; I have watched these towers fall. Ice iron from the Frostmark's smiths for the lamp room, and dome steel from the Thousand Domes for the stair. Four of each, and the camp will raise it.",
+	"star2": {"title": "Panes for the Lamp Room", "giver": "teodor", "at": "lenscamp", "after": "done_star1", "fires": 6,
+		"pitch": "The lens is ground. Do not touch it.\n\nThe camp is raising the tower from the old towers' own stone; there is no shortage of that here. But the lamp room wants panes, thick ones, that will let the light out and keep the sea in. Lens glass. Six of it. The archives and the signs are full of it, and the Archivist's Hands that steal from you have pockets full of it too.",
 		"steps": [
-			{"t": "gather", "item": "ice_iron", "n": 4, "who": "teodor", "text": "Bring Teodor at Lens Camp four Ice Iron for the Still Star's lamp room (the Frostmark's smiths, chests and errands have it).", "ask": "Ice iron for the lamp room.",
-				"say": "It rings when you strike it, like their bells. Good. Now the stair. Wenna is keeping the steel."},
-			{"t": "gather", "item": "dome_steel", "n": 4, "who": "wenna", "text": "Bring Wenna at Lens Camp four Dome Steel for the Still Star's stair (the Thousand Domes' salvagers, chests and errands have it).", "ask": "Dome steel for the stair.",
-				"say": "Brann's mark is on half of these. He will want to know what we are doing with it, and I will tell him: building something, for once, instead of cutting it up.\n\nGo and tell Corra. She has been standing at the footing since dawn."},
-			{"t": "talk", "who": "corra", "text": "Tell Corra at Lens Camp that the iron and the steel are in.", "ask": "The iron and the steel are in.",
-				"say": "Then it goes up. Look at them. Wenna has never carried a stone in her life.\n\nWhen the next fire burns, come back, and we will light it. The first night will be hard. My great-grandmother said that every light the Fleet ever lit, the drowned came up the strand for."},
-		], "reward": {"salt": 120, "items": [["coin", 6], ["salve", 2]], "rep": 3}},
-	"star3": {"title": "The First Night of the Star", "giver": "corra", "at": "lenscamp", "after": "done_star2", "fires": 8,
-		"pitch": "Eight fires. The sea is as lit as it has been since the Fleet sailed.\n\nTonight we light the Star. Stand at its foot with me till dawn. The drowned will come up the strand for it, the way they came for every light the Fleet ever lit. Keep them off it, and it will burn every night after.",
+			{"t": "gather", "item": "lens_glass", "n": 6, "who": "teodor", "text": "Bring Teodor at Lens Camp six Lens Glass for the panes of the Still Star's lamp room (Quietglass's archives, signs and Hands have it).", "ask": "Lens glass for the panes.",
+				"say": "Good. Clear all through, and not a bubble in it. I will cut the panes tonight.\n\nGo and tell Corra. She has been standing at the footing since dawn, and she will not come in to eat until somebody tells her it is going up."},
+			{"t": "talk", "who": "corra", "text": "Tell Corra at Lens Camp that the panes are being cut.", "ask": "Teodor is cutting the panes.",
+				"say": "Then it goes up. Look at them. Wenna has never carried a stone in her life.\n\nOne thing more, and Teodor will tell you what. When the next fire burns, come back to me with it, and we will light the Star."},
+		], "reward": {"salt": 90, "items": [["coin", 5], ["salve", 2]], "rep": 3}},
+	"star3": {"title": "The First Night of the Star", "giver": "corra", "at": "lenscamp", "after": "done_star2", "fires": 7,
+		"pitch": "Seven fires burn across the water. The sea is as lit as it has been since the Fleet sailed.\n\nThe tower is up and the lens is in it. Teodor says the lamp wants a cage of ice iron, from the Frostmark's smiths, or the cold off the sea will crack it the first winter. Bring him that, and then stand at the Star's foot with me till dawn. The drowned will come up the strand for it, the way they came for every light the Fleet ever lit. Keep them off it, and it will burn every night after.",
 		"steps": [
+			{"t": "gather", "item": "ice_iron", "n": 4, "who": "teodor", "text": "Bring Teodor at Lens Camp four Ice Iron for the cage of the Still Star's lamp (the Frostmark's smiths, chests and errands have it).", "ask": "Ice iron for the lamp's cage.",
+				"say": "It rings when you strike it, like their bells. Good. It will not crack.\n\nGo up to Corra. It is nearly dark."},
 			{"t": "watch", "ruin": "star_site", "n": 10, "text": "Hold the Still Star by Lens Camp through its first night: kill 10 of the drowned who come up the strand for it. It holds at dawn."},
 			{"t": "talk", "who": "corra", "text": "Tell Corra the Still Star burned till dawn.", "ask": "The Star burned till dawn.",
 				"say": "I know. I did not sleep. Nobody did.\n\nAnd before the light came, they came in. The grey ships, all six, in a line out of the fog. They dropped anchor off the strand where the Lamp-Mother lies, and nobody stood on their decks. When the sun came up they were gone.\n\nThey found it. Sixty years late, but they found it. Take these. They came ashore with her, and she would want them to go to whoever lit the Star."},

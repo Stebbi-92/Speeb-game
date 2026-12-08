@@ -137,9 +137,9 @@ Each beacon's waves come from the land it stands in, at that land's danger. The 
 
 ### The ninth vigil
 
-When the Beacon of Stillness takes, Gallowmere comes to the lip as Corvin promised: he and three of his people stand behind the bowl with lamps and rifles and shoot down whatever runs at the flame. Soon after, the ground breaks past the bowl, and the thing that swallowed the ninth beacon comes up out of the Mouth: **the Voice Below**, a great black worm with the lamps of the ninth beacon's keepers still lit and circling it. The battle music plays while it lives.
+When the Beacon of Stillness takes, Gallowmere comes to the lip as Corvin promised: he and three of his people (or two, and Brynja the skald, once she has made the Lay of the Ninth) stand behind the bowl with lamps and rifles and shoot down whatever runs at the flame. Soon after, the ground breaks past the bowl, and the thing that swallowed the ninth beacon comes up out of the Mouth: **the Voice Below**, a great black worm with the lamps of the ninth beacon's keepers still lit and circling it. The battle music plays while it lives.
 
-- **The smother.** It stops and pours itself over the bowl in a dark stream (seven seconds at first, five at the end). Strike it hard while it pours and it breaks off and reels, open to harm for a few seconds. If a smother lands, the flame is driven back by 25 seconds. If **three** land, the flame goes out and what was poured goes back.
+- **The smother.** It stops and pours itself over the bowl in a dark stream (seven seconds at first, five at the end). Strike it hard while it pours and it breaks off and reels, open to harm for a few seconds. If a smother lands, the flame is driven back by 25 seconds. If **three** land, the flame goes out and what was poured goes back. With Brynja the skald on the lip (the Lay of the Ninth, see [Tales](Tales)), it takes **four**: at each of the first three she calls out one of the keepers' names, and the Voice flinches from its own lamp.
 - **Wroth** (under half its health): it calls the fouled up out of the Mouth after it, Tar-Drowned and Kelp Drowners, three at a time, and sweeps a line of fire.
 - **Its last** (under a quarter): everything it has left. The smother comes sooner and shorter, and the ground breaks round it in rings.
 
