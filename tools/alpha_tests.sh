@@ -3,6 +3,7 @@
 # and far-from-origin precision, same seed = same world, edge cases, and a boot-walk-quit smoke test.
 # Usage: bash tools/alpha_tests.sh            all of them (about 10 minutes, two at a time)
 #        ONLY="smoke seed" bash tools/alpha_tests.sh
+#        SMOKE_GPU=1 ...   the smoke test with a real (software Vulkan) renderer under xvfb: ~11 min here
 # Each test raises a fresh world in its own data folder. Exit status 0 only when every test passes.
 G=${GODOT:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}
 cd "$(dirname "$0")/.."
@@ -70,7 +71,12 @@ run_smoke() {
 	want smoke || return 0
 	local t0 t1 st
 	t0=$(date +%s)
-	game "$D/smoke.log" "$(mktemp -d)" seed=$SEED call=alpha_smoke
+	if [ "${SMOKE_GPU:-0}" = 1 ]; then
+		XDG_DATA_HOME=$(mktemp -d) VK_ICD_FILENAMES=${VK_ICD:-/opt/lavapipe/lvp_icd.json} timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" \
+			"$G" --path . --resolution 1280x720 -- level=12 seed=$SEED call=alpha_smoke > "$D/smoke.log" 2>&1
+	else
+		game "$D/smoke.log" "$(mktemp -d)" seed=$SEED call=alpha_smoke
+	fi
 	st=$?
 	t1=$(date +%s)
 	judge smoke "$D/smoke.log"
@@ -78,12 +84,23 @@ run_smoke() {
 	local q after errs
 	q=$(grep -n "ALPHA smoke quitting" "$D/smoke.log" | cut -d: -f1)
 	errs=0
-	[ -n "$q" ] && errs=$(tail -n +"$q" "$D/smoke.log" | grep -c "^ERROR\|^SCRIPT ERROR")
+	dummy=0
+	if [ -n "$q" ]; then
+		# Headless runs use Godot's dummy renderer, which reports "Parameter "m" is null" from its own mesh
+		# storage (servers/rendering/dummy/...) whenever a mesh instance with a surface material is freed.
+		# It is the engine's, not the game's: tools/headless_mesh_error.sh shows it with one plain box mesh,
+		# and a real renderer (SMOKE_GPU=1) prints none. Only an error raised in that dummy file is set aside;
+		# every other error counts.
+		dummy=$(tail -n +"$q" "$D/smoke.log" | grep -A1 '^ERROR: Parameter "m" is null' | grep -c "servers/rendering/dummy/storage/mesh_storage.h")
+		errs=$(tail -n +"$q" "$D/smoke.log" | grep -c "^ERROR\|^SCRIPT ERROR")
+		errs=$((errs - dummy))
+	fi
 	local ok=1
 	[ $st -ne 0 ] && ok=0
 	[ -z "$q" ] && ok=0
 	[ "$errs" -gt 0 ] && ok=0
-	verdict smoke_clean_exit $ok "exit=$st errors_after_quit=$errs total=$((t1 - t0))s"
+	verdict smoke_clean_exit $ok "exit=$st errors_after_quit=$errs (dummy renderer's own: $dummy) total=$((t1 - t0))s"
+	[ "$errs" -gt 0 ] && tail -n +"$q" "$D/smoke.log" | grep "^ERROR\|^SCRIPT ERROR" | grep -v '"m" is null' | head -8 | sed 's/^/      /'
 }
 
 # Two at a time (each game takes ~4.7 GB here)
