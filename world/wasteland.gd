@@ -9435,6 +9435,9 @@ func _day_watch() -> void:
 					var roster: Array = forms_at(r.pos)
 					for k in n + (2 if r.has("isle") else 0):
 						_spawn_near(roster[randi() % roster.size()], r.pos, 8.0, 18.0, true)
+					# The far ruins have their happenings too (WRuinEvents), of their own land
+					if ruin_events and not WPlaces.NAMED_RUINS.has(str(r.id)):
+						ruin_events.roll(r, tier_at(r.pos), false)
 					continue
 				var tr := tier_at(r.pos)
 				var guards: Array = ["rusher", "spitter", "spider", "idol", "brute", "howler", "hollow", "saltbone", "hollow", "warden"].filter(func(k): return int(LesserSpeeb.FORM_TIER.get(k, 1)) <= tr)
