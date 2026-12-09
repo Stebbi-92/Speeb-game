@@ -34,6 +34,8 @@ print(f"memory: static {s['static_mb_end']} MB (peak {s['static_mb_peak']}), rss
 if s.get('arms_first_build_ms'):
     a = sorted(s['arms_first_build_ms'].items(), key=lambda kv: -kv[1])
     print("slowest first gun builds (ms): " + ", ".join(f"{k} {v}" for k, v in a[:8]))
+    print(f"made after a background read: {s.get('arms_prefetched_ms')} ms")
+    print(f"change of arms (3 carried guns made again), worst frame, twice: {s.get('arms_rearm_ms')} ms")
 if s.get('foes_spawn_ms'):
     a = sorted(s['foes_spawn_ms'].items(), key=lambda kv: -kv[1][0])
     print("slowest foe spawns, first/second/after-gone (ms): " + ", ".join(f"{k} {v[0]}/{v[1]}/{v[2]}" for k, v in a[:12]))

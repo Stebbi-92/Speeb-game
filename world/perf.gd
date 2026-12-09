@@ -38,6 +38,8 @@ var _load := {}            ## load stage -> seconds since launch
 var _ready_s := -1.0
 var _mem_rows: Array = []  ## [seconds, static MB, rss MB] once a minute while soaking
 var _arms_ms := {}
+var _prefetched_ms := {}     ## gun -> its making once its model was read in the background
+var _rearm_ms: Array = []   ## a change of arms after the first builds, twice: the worst frame's making
 var _foes_ms := {}       ## kind -> [first, second, after the others are gone] spawn ms
 var _route_note := ""
 
@@ -365,6 +367,21 @@ func _route(w: Wasteland, run_secs: float) -> void:
 func _arms(w: Wasteland) -> void:
 	var wp: Arms = w.player.weapon
 	_driving = true
+	# One gun read on a background thread first (Arms.prefetch, as _warm_guns does): what its making costs then
+	for g in ["rocket", "minigun"]:
+		var path := Arms.prefetch(g)
+		while path != "" and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		var had0: Array = wp.guns
+		if not wp._st.has(g):
+			wp._st[g] = {"mag": Arms.mag_of(g), "reserve": Arms.mag_of(g) * 4}
+		wp.guns = [g]
+		wp.cur = 0
+		var t2 := Time.get_ticks_usec()
+		mark("arms:prefetched:" + g)
+		wp._show_model()
+		_prefetched_ms[g] = snappedf((Time.get_ticks_usec() - t2) / 1000.0, 0.01)
+		wp.guns = had0
 	for g in ArmsDB.GUNS:
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -380,6 +397,30 @@ func _arms(w: Wasteland) -> void:
 		wp._show_model()
 		_arms_ms[g] = snappedf((Time.get_ticks_usec() - t0) / 1000.0, 0.01)
 		wp.guns = had
+	# A change of arms (the menus' rearm): every carried gun freed and made again, the one in hand at once,
+	# the rest a frame apart as _warm_guns does (which skips itself without a screen, so it is done here).
+	# Each entry: the worst single frame's making, in ms.
+	wp.guns = ["sniper", "smg", "pistol"]
+	for g in wp.guns:
+		if not wp._st.has(g):
+			wp._st[g] = {"mag": Arms.mag_of(g), "reserve": Arms.mag_of(g) * 4}
+	for i in 2:
+		await get_tree().process_frame
+		var carried: Array = wp.guns.duplicate()
+		for k in wp._models:
+			wp._models[k].queue_free()
+		wp._models.clear()
+		await get_tree().process_frame
+		var worst := 0.0
+		for j in carried.size():
+			wp.cur = j
+			var t1 := Time.get_ticks_usec()
+			mark("arms:rearm:" + str(carried[j]))
+			wp._show_model()
+			worst = maxf(worst, (Time.get_ticks_usec() - t1) / 1000.0)
+			await get_tree().process_frame
+		_rearm_ms.append(snappedf(worst, 0.01))
+	print("PERF rearm worst frame %s ms" % [_rearm_ms])
 	_driving = false
 
 
@@ -435,7 +476,7 @@ func _finish(w: Wasteland) -> void:
 		"hitches_over_50ms": over, "static_mb_end": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1),
 		"static_mb_peak": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC_MAX) / 1048576.0, 0.1),
 		"rss_mb_end": snappedf(rss_mb(), 0.1), "video_mb_end": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
-		"route": _route_note, "soak_mem": _mem_rows, "arms_first_build_ms": _arms_ms, "foes_spawn_ms": _foes_ms,
+		"route": _route_note, "soak_mem": _mem_rows, "arms_first_build_ms": _arms_ms, "arms_rearm_ms": _rearm_ms, "arms_prefetched_ms": _prefetched_ms, "foes_spawn_ms": _foes_ms,
 	}
 	var f := FileAccess.open(path + ".summary.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(sm, "  "))
