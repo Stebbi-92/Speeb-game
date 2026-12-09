@@ -190,6 +190,7 @@ const MODELS := {
 }
 ## [file, size, measured "long" or "tall", turn to face ahead, clips {idle, walk, trot, run}, a coat made for it]
 static var _bounds := {}
+static var _kept := {}               ## model path -> its scene, once met
 const BASE := {"hare": 0.45, "goat": 0.9, "kid": 0.9, "tusker": 1.0, "musk_goat": 1.0, "red_ibex": 0.95, "saiga": 0.7,
 	"sand_hare": 0.45, "white_fox": 0.5, "steppe_wolf": 0.85, "rime_lynx": 0.85, "dune_cat": 0.7, "wild_horse": 1.0,
 	"pale_hare": 0.45, "lens_stalker": 0.8, "shelter_goat": 0.9, "shelter_dog": 0.7}   ## the kind's size its body's metres are measured at
@@ -262,7 +263,11 @@ func _build_real() -> bool:
 	if not MODELS.has(kind) or not ResourceLoader.exists(MODELS[kind][0]):
 		return false
 	var spec_m: Array = MODELS[kind]
-	var m: Node3D = (load(spec_m[0]) as PackedScene).instantiate()
+	if not _kept.has(spec_m[0]):
+		# Kept for the session: load() alone let a kind's model go with its last beast, and every new herd
+		# of it read the model from disk again (70-235 ms a herd)
+		_kept[spec_m[0]] = load(spec_m[0])
+	var m: Node3D = (_kept[spec_m[0]] as PackedScene).instantiate()
 	if not _bounds.has(kind):
 		var skinned := not m.find_children("*", "Skeleton3D", true, false).is_empty()
 		var bb := AABB()
