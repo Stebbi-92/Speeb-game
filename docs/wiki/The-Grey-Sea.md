@@ -83,16 +83,34 @@ The Order built a shrine-bowl beside the heart of each Far Shore, and the shore'
 | **The Sun Bowl** | the Sunward Reach | beside the Sun Clock | Marah, Shadewell | Ennis, Shadewell | The Glass Abbess (a plated Glass Husk) |
 | **The Horn Bowl** | the Pale Steppe | under the Spine | Mother Ileana, Stillwater | Yeva, Hornring | Old Tarkhan of the Mound (a swift Mound Guard) |
 
-- **The vigil.** Pour 1 lamp oil and keep the flame for about 105 seconds, like a beacon's. The shore's own forms come in waves from one side (rime walkers, geyser wights and raven masks; canyon striders, the dust choir and glass husks; grass stalkers, herd ghosts and mound guards). With 30 seconds left the bowl's warden comes, and the bowl holds only once the warden is down. Leave the bowl and the flame burns down fast; if it gutters, the oil goes back to the one who poured it. In a fellowship the host keeps the vigil, and all who stood near share in it.
-- **The coal.** A kept bowl gives one coal, once. To have another (if a coal is lost), keep its flame again.
+Each bowl is kept its own way:
+
+- **The Frost Bowl: the hold.** Pour 1 lamp oil and keep the flame for about 105 seconds, like a beacon's. Rime walkers, geyser wights and raven masks come in waves from one side. With 30 seconds left Hrimkell comes, and the bowl holds only once he is down. **His breath:** every 11 seconds he draws a long breath and breathes on the flame. If nobody stands within about 8 paces of the bowl (in its light), it blows 12 seconds of keeping back. Leave the bowl and the flame burns down fast.
+- **The Sun Bowl: the carry.** It takes oil only by day. The coal comes out at once, in the hands of the one who poured, and a red dust wall stands up all round the bowl. After 20 seconds it spreads at about walking pace (3 m/s). Carry the coal into the nearer Reach town (Shadewell or the Hanging Town; about 400 m in most worlds) before the wall comes over you. Canyon striders, the dust choir and glass husks come at the coal on the way. A third of the way there **the Glass Abbess** stands up in the road. **Her glare:** every 10 seconds while she stands, she lifts her glass and the wall leaps about 22 m. The coal will not settle in the town while she stands. If the wall catches the bearer, the coal chokes out.
+- **The Horn Bowl: the chase.** The flame stands up, and **Old Tarkhan's ghost herd** takes it out of the bowl and runs round the Spine with it, about 200 m out, at 8 m/s: faster than a runner, slower than the cat. Ride close to the lead mare (the light in her mane, under a thin white beam), within about 16 m, for 5 seconds in all, and she is cut out. **His horn:** every 14 seconds the herd turns back on itself and grass stalkers stand up between you. Once the herd breaks, Tarkhan turns to fight, and his horn brings herd ghosts. Put him down and the flame goes home to the bowl. If the herd is not caught in about three minutes, it goes into the mound with the flame.
+- **A lost trial** gives its oil back to the one who poured it and keeps nothing. In a fellowship the host keeps the trial, and all who were near share in it.
+- **The coal.** A kept bowl gives one coal, once (the Sun Bowl's is already in its bearer's hands). To have another, if a coal is lost, keep the bowl again.
 - **The pursuit.** After dark, the shore's forms trail whoever carries its coal, until the coal is off the shore. Get it on a boat.
-- **The first keeping pays:** standing in both towns of the shore, experience, a title card, and a line in the journal. The tale's teller pays too: salt, a storied fitting and four of the shore's far material (ice iron, sunglass or steppe horn).
+- **The first keeping pays:** standing in both towns of the shore, experience, a title card, and a line in the journal.
+- **The choice.** At the tale's end, tell either the teller or the oil-keeper that the bowl burns. Whoever hears it first feeds the bowl from now on. The teller pays a storied fitting and four of the shore's far material (ice iron, sunglass or steppe horn). The oil-keeper gives back two oil and two of the material, their town's standing rises (Rimefold, Shadewell or Hornring), and the bowl is **fed**: keeping it again wants no oil.
+
+Older worlds keep the bowls they kept.
 
 While you hold no coal of a shore, the beacon road's hint names who to ask, then the bowl.
 
 ## The Lighthouse chain
 
-Ten dark lighthouses stand on rocks across the far sea, two on the way to each far place. Bring 3 lamp oil, pour it, and hold the rock while the drowned climb it. Light both on one way and it becomes a **sea lane**: a gold line on the map, and the Grey Wyrm and the Lamp-Eater keep off it.
+Ten dark lighthouses stand on rocks across the far sea, two on the way to each far place. Bring 3 lamp oil, pour it, and hold the rock while the sea comes up for the light (about 40 seconds). Light both on one way and it becomes a **sea lane**: a gold line on the map, and the Grey Wyrm and the Lamp-Eater keep off it.
+
+Each lane's pair has its own twist, and a keeper's line cut in its lamp room:
+
+| Lane | Twist |
+|---|---|
+| Quietglass | **Fog.** A fog comes down while you hold, and every 12 seconds the lamp gutters. Trim the wick (use the lamp) within 8 seconds, or the hold loses 10 seconds. Fewer come up, but you see them late. |
+| The Thousand Domes | **The wreck.** A Dome barge lies broken on the rock, and the lamp's glass is gone. Strip the barge first (2 dome steel, scrap and salt besides); then the lamp takes only 1 lamp oil. Its drowned crew come up. |
+| The Frostmark | **Oil and glass.** The first light takes oil. The second has a lens frame and takes 2 lens glass instead, set only by day, and holds in 30 seconds. |
+| The Sunward Reach | **Eels by day.** By day a run of weed eels comes up round the rock. By night they sink, and the drowned come instead. |
+| The Pale Steppe | **The grey horses.** The nykur come up out of the swell for the light, one and then two, with the drowned. |
 
 Off one lane lies **the Kelp Forest**. Boats go at half pace there, and weed eels come up under swimmers.
 

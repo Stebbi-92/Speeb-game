@@ -704,7 +704,8 @@ func _physics_tick(delta: float) -> void:
 	if idle:
 		p = level.player
 	# A form that falls from the world, or strays too far from it, is simply unmade
-	if global_position.y < level.kill_y or (not idle and global_position.distance_to(p.global_position) > 90.0):
+	# (a bowl's warden rises on the far side of the bowl from a keeper at its edge, and comes to it: not unmade)
+	if global_position.y < level.kill_y or (not idle and global_position.distance_to(p.global_position) > (WBowls.WARDEN_LOST if has_meta("bowl_warden") else 90.0)):
 		die(false)
 		return
 	var target := p.global_position + Vector3(0, 1.3, 0)

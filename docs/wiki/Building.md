@@ -15,7 +15,7 @@ A new world builds only a camp. Each fire lit opens more, for the whole fellowsh
 | The start | Campfire, Torch, Bedroll, Storage Chest, Workbench, Floor, Timber Wall, Doorway, Door, Roof, Spike Barricade |
 | Light the first fire | Cooking Station, Canvas Tent, Barrel, Window Wall, Stairs, Stone Wall, Table, Chair, Rug |
 | Light the second fire | Bed, Shelf, Oil Lamp, Standing Lamp, Iron Stove, Palisade, Iron Brazier, Strongbox, Watchtower |
-| Light the third fire | Planter Box, Curing Rack, Coop, Feather Bedroll, Anvil, Fellowship Banner, Iron-bound Barricade |
+| Light the third fire | Planter Box, Curing Rack, Coop, Feather Bedroll, Anvil, Fellowship Banner, Iron-bound Barricade, Keepsake Shelf |
 | Light the fourth fire | Waystone, Tar Lamp-post |
 | Fell a great one | Trophy Shrine |
 | Fell 3 great ones | Trophy Hall |
@@ -85,6 +85,7 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Iron Stove** | 6 Scrap Iron, 4 Stone | 260 | Cook here, like a cooking station. Burns wood and warms the room. |
 | **Rug** | 4 Cloth, 1 Hide | 60 | Soft underfoot. Makes a place snug. |
 | **Standing Lamp** | 2 Scrap Iron, 1 Lamp Oil, 1 Cloth | 80 | A warm light for indoors. |
+| **Keepsake Shelf** | 10 Deadwood, 4 Stone, 2 Cloth | 260 | Lay your named finds here, where the fellowship can see them: the Round's, each far land's, the Bell-Wound's. Every shelf shows every find laid. A whole set laid out pays once, to all. |
 | **Fellowship Banner** | 6 Cloth, 4 Deadwood, 1 Red Iron | 120 | Wanderers see it from far off: at dawn a settler is likelier to come to a fire within 40 paces. Makes a place snug. |
 | **Long-Hearth** | 16 Stone, 3 Ice Iron, 1 Steppe Horn, 6 Deadwood | 900 | A Frostmark long-fire that never goes out. Cook at it; no forms rise within 30 paces; a base with one is snugger by two. Eighth fire. |
 | **Pelt Bed** | 6 Deadwood, 2 White Pelt, 1 Steppe Wolf Pelt, 1 Steppe Horn | 220 | Sleep here; you wake here if you fall, and rested twenty minutes longer. Eighth fire. |

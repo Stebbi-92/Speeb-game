@@ -114,6 +114,8 @@ Everything that can be carried in the Ashen Waste. Worth is in salt, the coin of
 
 ## Trinkets
 
+A trader's **Sell all trinkets** sells only plain trinkets, those that stack. It never sells Order Coin (rockets, miniguns and trade want it), a one-of-a-kind keepsake or named find, or a trinket a task at hand asks for. Sell those one at a time if you mean to.
+
 | Item | Stack | Worth | Notes |
 |---|---|---|---|
 | **Order Coin** | 50 | 8 | Struck by the Order of the Silent Clerics. Worth salt at the Crossing. |

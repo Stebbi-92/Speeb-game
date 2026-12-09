@@ -243,10 +243,11 @@ func pace(sprint: bool, delta: float) -> float:
 	var base: float = w.player.walk_speed
 	if sprint and not winded and breath > 0.0:
 		_sprint_t = 0.6
-		breath = maxf(0.0, breath - delta * 7.0 * (1.0 - w.power_k("horn")))
+		var torc: bool = w.skills != null and w.skills.has_reward("cat_torc")   # a renown reward (WSkills)
+		breath = maxf(0.0, breath - delta * 7.0 * (1.0 - w.power_k("horn")) * (WSkills.TORC_BREATH if torc else 1.0))
 		if breath <= 0.0:
 			winded = true
-		return base * SPRINT
+		return base * SPRINT * (WSkills.TORC_PACE if torc else 1.0)
 	return base * WALK
 
 

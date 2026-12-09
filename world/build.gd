@@ -576,6 +576,8 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float) -> void:
 			w.personal_interactable(body, "Kneel at the shrine", func(): w.ui.open_shrine(pid))
 		"trophy_hall":
 			w.personal_interactable(body, "Look at the trophies", func(): w.ui.open_hall(pid))
+		"keepsake_shelf":
+			w.personal_interactable(body, "Look at the keepsakes", func(): w.ui.open_shelf())
 
 
 func _w_piece_hp(pid: int, hp: float) -> void:
@@ -895,6 +897,20 @@ func _make(k: String, is_ghost: bool, tier := 0, footing := true) -> Node3D:
 				hl.position = Vector3(0, 2.4, 0.4)
 				n.add_child(hl)
 				n.set_meta("light", hl)
+		"keepsake_shelf":
+			# A tall open shelf of four boards against a back, for the named finds (WAfter dresses it with what is laid)
+			_part(n, body, Vector3(2.4, 2.5, 0.5), Vector3(0, 1.25, 0), null, is_ghost)
+			if not is_ghost:
+				_part(n, null, Vector3(2.4, 2.5, 0.06), Vector3(0, 1.25, -0.24), m.darkwood, false)
+				for x in [-1.17, 1.17]:
+					_part(n, null, Vector3(0.08, 2.5, 0.5), Vector3(x, 1.25, 0), m.wood, false)
+				for i in 4:
+					_part(n, null, Vector3(2.3, 0.06, 0.46), Vector3(0, 0.4 + i * 0.55, 0), m.darkwood, false)
+				var holder := Node3D.new()
+				holder.position = Vector3(0, 0, 0.05)
+				n.add_child(holder)
+				n.set_meta("holder", holder)
+				n.set_meta("kept_n", -1)
 		"brazier":
 			# Coals in an iron basket on a stone plinth: no wood wanted, and a ward like a torch's
 			_part(n, body, Vector3(0.9, 1.0, 0.9), Vector3(0, 0.5, 0), m.stone, is_ghost)

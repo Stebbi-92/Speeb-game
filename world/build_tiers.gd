@@ -17,7 +17,7 @@ const RUNGS := [
 	{"name": "Humility", "need": {"fires": 2}, "hour": 5,
 		"pieces": ["bed", "shelf", "lamp", "floorlamp", "stove", "palisade", "brazier", "strongbox", "watchtower"]},
 	{"name": "Bounty", "need": {"fires": 3}, "hour": 12,
-		"pieces": ["planter", "rack", "coop", "featherbed", "anvil", "banner", "barricade"]},
+		"pieces": ["planter", "rack", "coop", "featherbed", "anvil", "banner", "barricade", "keepsake_shelf"]},
 	{"name": "The Swift Cast", "need": {"fires": 4}, "hour": 22,
 		"pieces": ["portal", "lamppost"]},
 	{"name": "A great one's trophy", "need": {"great": 1}, "hour": 8,

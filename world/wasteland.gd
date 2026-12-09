@@ -59,6 +59,8 @@ var deep: WDeep   ## the Lamp-Eater and the Drowned Fleet, far out on the Grey S
 var isle_folk: WIsleFolk   ## the near isles' own few, the beasts their tales hunt, and the Lamp-Mother (0.36)
 var heralds: WHeralds     ## the ninth beacon's keepers, sent out over the Far Shores at the seventh fire (0.39)
 var still_star: WStillStar   ## the light Lens Camp raises on Quietglass at last (0.39)
+var trials: WTrials       ## the Sun Bowl's carry and the Horn Bowl's chase (0.40)
+var afterward: WAfter        ## after the page: the keepsake shelf, the rebuilding, the Night of the Fires (0.40)
 var wayfarer: WWayfarer   ## Hob the Round-Walker, who walks the home lands' rare places (0.37)
 var ruin_events: WRuinEvents   ## small happenings at the waste's old ruins: squatters, wired caches, nests
 var open_sea: WOpenSea   ## the open Grey Sea toward the Bell-Wound: sea events, sea rare places, the Grey Ferry (0.37)
@@ -360,7 +362,10 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	# (no dice: an older world gets them as they are)
 	heralds = WHeralds.new(self)
 	still_star = WStillStar.new(self)
+	trials = WTrials.new(self)
 	still_star.plan()
+	afterward = WAfter.new(self)
+	afterward.plan()
 	spawn_pos = gpos(WPlaces.start) + Vector3(0, 0.2, 0)
 	spawn_yaw = yaw_to(spawn_pos, gpos(WPlaces.spos("cinderwick")))
 	_progress(1.0)
@@ -617,6 +622,10 @@ func _process_ticks(delta: float) -> void:
 			heralds.local_tick(delta)
 		if still_star and ready_world:
 			still_star.local_tick(delta)
+		if trials and ready_world:
+			trials.local_tick(delta)
+		if afterward and ready_world:
+			afterward.local_tick(delta)
 		if dread and ready_world:
 			dread.local_tick(delta)
 		if kraken and ready_world:
@@ -1000,6 +1009,28 @@ func _w_house_hold(i: int, by: int) -> void:
 func _w_house(i: int, ok: bool) -> void:
 	if lights:
 		lights.done(i, ok)
+
+
+## A fog lane's lamp trimmed in time (WLights).
+func _rq_house_trim(by: int, i: int) -> void:
+	if lights:
+		lights.trim(i)
+
+
+func _w_house_gutter(i: int, what: int) -> void:
+	if lights:
+		lights.gutter(i, what)
+
+
+## The barge wrecked on a Domes-lane rock stripped for its lamp-glass (WLights).
+func _rq_house_wreck(by: int, i: int) -> void:
+	if lights:
+		lights.strip(by, i)
+
+
+func _w_house_wreck(i: int) -> void:
+	if lights:
+		lights.stripped_now(i)
 
 
 ## The far isles and the Far Shores: nameless ruins over the whole of each, about one every 300 m,
@@ -2836,7 +2867,7 @@ func halls_here(p: Vector3) -> Dictionary:
 func power_k(k: String) -> float:
 	if power_is(k):
 		return 1.0
-	return float(HALL_K.get(k, 1.0 / 3.0)) if _hall_keys.has(k) else 0.0
+	return float(HALL_K.get(k, 1.0 / 3.0)) * (1.5 if skills and skills.has_reward("far_trophy") else 1.0) if _hall_keys.has(k) else 0.0
 
 
 ## A pilgrim hangs a trophy from their pack (on), or takes one down into it.
@@ -2857,7 +2888,7 @@ func _rq_hang(by: int, pid: int, t: String, on: bool, places: int) -> void:
 		return
 	var hung: Array = pc.get("hung", []).duplicate()
 	if on:
-		if t in hung or hung.size() >= clampi(places, 3, 5):
+		if t in hung or hung.size() >= clampi(places, 3, 6):
 			Net.call_peer(by, "_w_give", [[[t, 1]]])   # one of each, and only so many places
 			return
 		hung.append(t)
@@ -3164,11 +3195,21 @@ func coal_hint(sb: Dictionary) -> Array:
 		return ["A coal waits in %s. Take it, and carry it home across the sea." % bowl.replace("The ", "the "), sb.pos]
 	if bowl_vigils.has(land):
 		return ["Keep %s's flame until it holds." % bowl.replace("The ", "the "), sb.pos]
+	if trials and trials.active(land):
+		if WBowls.trial(land) == "carry":
+			return ["Carry the Sun Bowl's coal to %s before the dust wall comes over you." % trials.goal_name(land), trials.target(land)]
+		var ht = trials.target(land)
+		return ["Ride down Old Tarkhan's herd: the flame runs with it." if ht != null else "Put down Old Tarkhan, and the flame goes home to the bowl.", ht if ht != null else sb.pos]
 	var tale := str(bd.get("tale", ""))
 	var told: bool = tale == "" or quests.quests.has("story_" + tale) or flags.has("trial_" + land) or flags.has("shrine_" + land)
 	if not told and people.has(str(bd.teller)):
 		var who: Dictionary = WPlaces.PEOPLE[str(bd.teller)]
 		return ["Ask %s at %s about %s, the shrine-bowl of %s." % [who.name, WPlaces.SETTLEMENTS[who.at].name, bowl.replace("The ", "the "), str(sb.name).replace("The ", "the ")], people[str(bd.teller)].pos]
+	match WBowls.trial(land):
+		"carry":
+			return ["Light %s on %s by day (1 lamp oil), and carry its coal to %s ahead of the dust wall." % [bowl.replace("The ", "the "), str(sb.name).replace("The ", "the "), trials.goal_name(land) if trials else "the shade"], sb.pos]
+		"chase":
+			return ["Light %s on %s (1 lamp oil), and ride down the herd that takes its flame. Take the cat." % [bowl.replace("The ", "the "), str(sb.name).replace("The ", "the ")], sb.pos]
 	return ["Keep the flame of %s on %s for its coal (1 lamp oil)." % [bowl.replace("The ", "the "), str(sb.name).replace("The ", "the ")], sb.pos]
 
 
@@ -3238,18 +3279,28 @@ func _shrine_bowl_show(sb: Dictionary) -> void:
 	var bowl := str(sb.get("bowl", "the shrine-bowl"))
 	var fl := sb.flame as OmniLight3D
 	var prompt := ""
+	var kind := WBowls.trial(land)
+	var how := ""   # how this bowl is kept, told on its prompt
+	if kind == "carry":
+		how = " and carry its coal to %s by day" % (trials.goal_name(land) if trials else "the shade")
+	elif kind == "chase":
+		how = " and ride down the herd that takes it"
 	if bowl_vigils.has(land):
 		fl.light_energy = 1.0
 		prompt = "Keep the flame: stay near the bowl"
+	elif trials and trials.active(land):
+		prompt = ""
 	elif flags.has("bowlcoal_" + land):
 		fl.light_energy = 2.5
 		prompt = "Take the coal from %s" % bowl.replace("The ", "the ")
 	elif flags.has("shrine_" + land):
 		fl.light_energy = 0.6   # it has burned: embers, and no coal to give until its flame is kept again
-		prompt = "Keep %s's flame again for a coal (1 lamp oil)" % bowl.replace("The ", "the ")
+		prompt = ("Keep %s's flame again for a coal (1 lamp oil)" if kind == "hold" else "Light %s again for a coal%s (1 lamp oil)") % ([bowl.replace("The ", "the ")] if kind == "hold" else [bowl.replace("The ", "the "), how])
+		if flags.has("bowlfed_" + land):
+			prompt = prompt.replace("(1 lamp oil)", "(it is fed: no oil wanted)")
 	else:
 		fl.light_energy = 0.0
-		prompt = "Light %s and keep its flame (1 lamp oil)" % bowl.replace("The ", "the ")
+		prompt = "Light %s and keep its flame (1 lamp oil)" % bowl.replace("The ", "the ") if kind == "hold" else "Light %s%s (1 lamp oil)" % [bowl.replace("The ", "the "), how]
 	(sb.area as Area3D).set_meta("prompt", prompt)
 
 
@@ -3258,16 +3309,24 @@ func _shrine_bowl_used(sb: Dictionary) -> void:
 	if bowl_vigils.has(land):
 		hud.notify("Keep the flame. Stay near the bowl until it holds.")
 		return
+	if trials and trials.active(land):
+		hud.notify("The coal is lifted: carry it to %s, ahead of the dust." % trials.goal_name(land) if WBowls.trial(land) == "carry" else "The herd has the flame. Ride it down.")
+		return
 	if flags.has("bowlcoal_" + land):
 		if inv.count(sb.coal) > 0:
 			hud.notify("You carry one of its coals already. Leave this one for another of the fellowship.")
 			return
 		shared("_rq_bowl_take", [Net.me(), land])
 		return
-	if inv.count("oil") < 1:
+	var fed := flags.has("bowlfed_" + land)   # its helper's town feeds it now (the bowl tale's choice): no oil wanted
+	if inv.count("oil") < 1 and not fed:
 		hud.notify("The shrine-bowl is cold. It wants lamp oil, and someone to keep its flame.")
 		return
-	inv.take("oil", 1)
+	if WBowls.trial(land) == "carry" and night:
+		hud.notify("The Sun Bowl will not take oil in the dark. It wants the sun on it: come back by day.")
+		return
+	if not fed:
+		inv.take("oil", 1)
 	shared("_rq_bowl_kindle", [Net.me(), land])
 
 
@@ -3275,8 +3334,13 @@ func _shrine_bowl_used(sb: Dictionary) -> void:
 func _rq_bowl_kindle(by: int, land: String) -> void:
 	if not Net.authority():
 		return
-	if shrine_bowl(land).is_empty() or bowl_vigils.has(land) or flags.has("bowlcoal_" + land):
-		Net.call_peer(by, "_w_give", [[["oil", 1]]])
+	var back := [] if flags.has("bowlfed_" + land) else [["oil", 1]]   # (a fed bowl took none)
+	if shrine_bowl(land).is_empty() or bowl_vigils.has(land) or flags.has("bowlcoal_" + land) or (trials and trials.active(land)):
+		Net.call_peer(by, "_w_give", [back])
+		return
+	if WBowls.trial(land) != "hold" and trials:
+		if not trials.begin(by, land):
+			Net.call_peer(by, "_w_give", [back])
 		return
 	_bowl_by[land] = by
 	_bowl_wave[land] = 2.0
@@ -3322,12 +3386,14 @@ func _bowl_tick(delta: float) -> void:
 			shared("_w_vigil_wave", [sb.pos + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 70.0])
 		if near and left <= WBowls.WARDEN_AT and not _bowl_warden.has(land):
 			_bowl_warden[land] = _bowl_warden_rise(land, sb.pos)
+			_bowl_breath[land] = WBowls.BREATH_EVERY
+		_warden_breath(land, sb, delta)
 		if left > 0.0:
 			continue
 		var wd = _bowl_warden.get(land)
 		var warden_up: bool = wd != null and is_instance_valid(wd) and wd.is_alive() and wd.global_position.distance_to(sb.pos) < WBowls.WARDEN_LOST
 		if near and (warden_up or not _bowl_warden.has(land)):
-			bowl_vigils[land] = 0.0   # the bowl holds its breath until its keeper is down
+			bowl_vigils[land] = maxf(float(bowl_vigils[land]), 0.0)   # the bowl holds its breath until its keeper is down (or he breathed it back)
 			continue
 		var who := {}
 		for t in targets():
@@ -3337,7 +3403,8 @@ func _bowl_tick(delta: float) -> void:
 		_bowl_by.erase(land)
 		_bowl_wave.erase(land)
 		_bowl_warden.erase(land)
-		if not near and by != 0:
+		_bowl_breath.erase(land)
+		if not near and by != 0 and not flags.has("bowlfed_" + land):
 			Net.call_peer(by, "_w_give", [[["oil", 1]]])   # nothing on the road is lost for good
 		if near:
 			_clear_near(sb.pos, 60.0)
@@ -3345,10 +3412,34 @@ func _bowl_tick(delta: float) -> void:
 
 
 ## Host: the one that has kept the bowl since the Order stopped coming: a named champion of the shore.
-func _bowl_warden_rise(land: String, at: Vector3):
+func _bowl_warden_rise(land: String, at: Vector3, where = null):
 	var bd := WBowls.of(land)
 	_vigil_side = wrapf(_vigil_side + PI, 0.0, TAU)
-	var p := at + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 55.0
+	var p: Vector3 = at + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 55.0 if where == null else where
+	if where == null:
+		# Round the bowl to a side he can walk in from: dry, and not a cliff above or below it. Nearer in where
+		# the ground round a bowl is steep; failing all, the flattest dry side found (never a clifftop he would
+		# only fall from, and the vigil hold without him)
+		var best := INF
+		var found := false
+		for r: float in [55.0, 40.0, 28.0, 18.0]:
+			for k in 12:
+				var a := _vigil_side + k * TAU / 12.0
+				var q: Vector3 = at + Vector3(cos(a), 0, sin(a)) * r
+				if terrain.is_water(q.x, q.z, 1.0):
+					continue
+				var dh := absf(terrain.height_at(q.x, q.z) - at.y)
+				if dh < 14.0:
+					p = q
+					found = true
+					break
+				if dh < best:
+					best = dh
+					p = q
+			if found:
+				break
+		if not found and best == INF:
+			p = at + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 12.0
 	p.y = terrain.height_at(p.x, p.z) + 1.4
 	_own_champion = true   # its own way, not the land's chance one
 	var e: LesserSpeeb = spawn_at(str(bd.warden), p)
@@ -3369,11 +3460,52 @@ func _bowl_warden_rise(land: String, at: Vector3):
 	return e
 
 
+var _bowl_breath := {}   ## host: land -> seconds to its warden's next breath (the Frost Bowl's Hrimkell)
+
+## Host: a warden whose move is his breath (WBowls "breath") draws it, and then breathes on the bowl; a keeper
+## standing in the bowl's light breaks it, else it blows back some of the flame's keeping.
+func _warden_breath(land: String, sb: Dictionary, delta: float) -> void:
+	if str(WBowls.of(land).get("move", "")) != "breath" or not _bowl_breath.has(land):
+		return
+	var wd = _bowl_warden.get(land)
+	if wd == null or not is_instance_valid(wd) or not wd.is_alive():
+		return
+	var was := float(_bowl_breath[land])
+	_bowl_breath[land] = was - delta
+	if was > WBowls.BREATH_WARN and float(_bowl_breath[land]) <= WBowls.BREATH_WARN:
+		shared("_w_bowl_breath", [land, 0])
+	if float(_bowl_breath[land]) > 0.0:
+		return
+	_bowl_breath[land] = WBowls.BREATH_EVERY
+	var held: bool = targets().any(func(t): return (t as Node3D).global_position.distance_to(sb.pos) < WBowls.BREATH_LIGHT)
+	if not held:
+		bowl_vigils[land] = minf(float(bowl_vigils[land]) + WBowls.BREATH_COST, WBowls.VIGIL)
+	shared("_w_bowl_breath", [land, 1 if held else 2])
+
+
+## Everyone: 0 he draws breath, 1 it broke on one standing in the light, 2 it blew the flame down.
+func _w_bowl_breath(land: String, what: int) -> void:
+	var sb := shrine_bowl(land)
+	if sb.is_empty() or player == null or player.global_position.distance_to(sb.pos) > 200.0:
+		return
+	match what:
+		0:
+			hud.notify(str(WBowls.of(land).get("move_text", "")))
+			sfx("great_roar", -2, sb.pos, 0.5)
+		1:
+			hud.notify("The breath breaks on the one standing in the light. The flame leans, and stands up again.")
+		2:
+			hud.notify("Hrimkell breathes, and the flame goes down to a blue thread. It must be kept longer now.")
+			(sb.flame as OmniLight3D).light_energy = 0.4
+
+
 func _w_bowl_warden(land: String, wname: String) -> void:
 	var sb := shrine_bowl(land)
 	sfx("great_roar", 3, sb.get("pos"), 0.7)
 	if not sb.is_empty() and player.global_position.distance_to(sb.pos) < 200.0:
-		hud.alert_banner(wname, "The bowl's old keeper comes to put out its flame. Bring it down, and the bowl will hold.")
+		var how := {"carry": "She stands in the coal's road, and the dust comes on behind her. Break her glass, or the coal will not settle.",
+			"chase": "He rides at you out of the broken herd. Bring him down, and the flame will go home to the bowl."}
+		hud.alert_banner(wname, str(how.get(WBowls.trial(land), "The bowl's old keeper comes to put out its flame. Bring it down, and the bowl will hold.")))
 
 
 func _w_bowl_end(land: String, ok: bool, who = null) -> void:
@@ -3402,12 +3534,29 @@ func _w_bowl_end(land: String, ok: bool, who = null) -> void:
 		if mine:
 			award("beacon", WBowls.XP_MULT)
 			hud.title_card(bowl, str(bd.get("card", "burns again")))
-		hud.notify("%s burns again. A white coal lies in its ash. The people of %s will hear of it." % [bowl, str(bd.get("shore", sb.get("name", "the shore")))])
+		var how := {"carry": "%s burns again, and its coal is safe in the shade. The people of %s will hear of it.",
+			"chase": "%s burns again: the flame came home to it when Tarkhan fell, and a white coal lies in its ash. The people of %s will hear of it."}
+		hud.notify(str(how.get(WBowls.trial(land), "%s burns again. A white coal lies in its ash. The people of %s will hear of it.")) % [bowl, str(bd.get("shore", sb.get("name", "the shore")))])
 	else:
-		hud.notify("%s holds again, and a white coal lies in its ash." % bowl)
+		hud.notify("%s holds again, and its coal is safe in the shade." % bowl if WBowls.trial(land) == "carry" else "%s holds again, and a white coal lies in its ash." % bowl)
 	quests.on_event("bowl", {"land": land})
 	autosave_soon(1.0)
 	char_save_soon()
+
+
+## Everyone: what the host says of a bowl's own trial (WTrials).
+func _w_trial(land: String, what: String, args: Array) -> void:
+	if trials:
+		trials.on_w(land, what, args)
+
+
+## Where a bowl's trial wants the fellowship now: the shade or the herd while one is under way, else the bowl.
+func trial_target(land: String):
+	if trials:
+		var t = trials.target(land)
+		if t != null:
+			return t
+	return bowl_pos(land)
 
 
 ## Host: one of the fellowship takes the bowl's coal; it is the only one until its flame is kept again.
@@ -6362,6 +6511,17 @@ func _stages_catch_up() -> void:
 			flags["stage_standing"] = true
 
 
+## After the page (WAfter): a pilgrim asks the host, and the host tells everyone what is settled.
+func _rq_after(by: int, act: String, args: Array) -> void:
+	if afterward and Net.authority():
+		afterward.host_rq(by, act, args)
+
+
+func _w_after(act: String, args: Array) -> void:
+	if afterward:
+		afterward.on_shared(act, args)
+
+
 func _w_flag(f: String) -> void:
 	flags[f] = true
 	if f.begins_with("shrine_"):
@@ -6949,6 +7109,9 @@ func _rq_open(by: int, id: String) -> void:
 			shared("_w_flag", ["found_" + sfind])
 			Net.call_peer(by, "_w_fleet_find", [sfind])
 		var cache := quests.cache_items(id)
+		var shut := quests.keep_why(id)   # a keep whose way is not yet done keeps its day-book back
+		if shut != "":
+			Net.call_peer(by, "_w_note", [shut])
 		if not cache.is_empty():
 			var bag := Inventory.new(14)
 			bag.from_data(containers[id])
@@ -8514,6 +8677,9 @@ func _sea_tick(delta: float) -> void:
 				wanted.host_tick(1.0)
 			if festivals:
 				festivals.host_tick(1.0)
+			quests.keep_tick()
+			if afterward:
+				afterward.host_tick(1.0)
 			_ember_tick(1.0)
 			_coal_pursuit_tick(1.0)
 			_serpent_t -= 1.0
@@ -8539,6 +8705,8 @@ func _world_tick(delta: float) -> void:
 		_vigil_tick(delta)
 	if not bowl_vigils.is_empty():
 		_bowl_tick(delta)
+	if trials and not trials.runs.is_empty():
+		trials.host_tick(delta)
 	if night:
 		_round_tick(delta)
 	else:
@@ -8988,6 +9156,8 @@ func _apply_time(force: bool) -> void:
 	if air:
 		air.apply_env(env, day_k)
 	weather.apply_env(env, night_k)
+	if lights:
+		lights.apply_env(env)
 	# The hour, the land and the weather each thicken the haze; together they may not white it out
 	env.fog_density = minf(env.fog_density, FOG_CAP)
 	if _scrub_fx:
@@ -10368,6 +10538,8 @@ func respawn_point() -> Vector3:
 	var best := gpos(WPlaces.spos("cinderwick"))
 	var bd := INF
 	for k in visited:
+		if not WPlaces.settle_at.has(k):
+			continue   # not a town (an isle's first landing, a shore looked on from the deck)
 		var c := gpos(WPlaces.spos(k))
 		var d := c.distance_to(player.global_position)
 		if d < bd:
@@ -10430,6 +10602,9 @@ func _visit_check() -> void:
 					sfx("jingle_find", -8)
 					hud.title_card("", il.name)
 					award("settlement")
+					# Sent by Sigrun to see the three shores (WQuests "shores"): the shore has had word of you
+					if quests.quests.has("main") and str(quests.step_of(quests.quests.main).get("t", "")) == "shores" and WBowls.of(str(il.key)).has("shore_word"):
+						hud.say(str(WBowls.of(str(il.key)).shore_word), 8.0)
 				hud.notify("%s (danger %d of %d)\n%s%s" % [il.name, tier_at(player.global_position), tiers_known(), WIsles.THEMES[il.key].text, land_warning(bn) if LAND_WARD.has(bn) else ""])
 			else:
 				hud.notify("%s (danger %d of %d)\n%s%s" % [WTerrain.BIOME_NAMES.get(bn, region), tier_at(player.global_position), tiers_known(), BIOME_TEXT.get(bn, ""), "" if gentle_at(player.global_position) else land_warning(bn)])
@@ -11091,6 +11266,10 @@ func _w_letter(who: String) -> void:
 ## A day-book handed to Ione on the beacon road: the host counts it.
 func _rq_qbook(by: int, qid: String, stage: int, item: String) -> void:
 	quests.rq_book(qid, stage, item)
+
+
+func _rq_qriddle(by: int, qid: String, stage: int, land: String) -> void:
+	quests.rq_riddle(qid, stage, land)
 
 
 func _w_quest(qid: String, q: Dictionary) -> void:
@@ -19910,6 +20089,18 @@ func debug_tales() -> void:
 	var far_told := 0
 	for sid in WQuests.STORIES:
 		var st: Dictionary = quests.story(sid)
+		if st.is_empty() and WQuests.STORIES[sid].get("way", false):
+			# A tale of the way to a second fire in hard ground (early9): read on whatever camp this world would have
+			var was = flags.get("most_lit")
+			flags["most_lit"] = 1
+			var subs: Dictionary = quests.way_pick(1)
+			if was == null:
+				flags.erase("most_lit")
+			else:
+				flags["most_lit"] = was
+			if not subs.is_empty():
+				st = quests._filled(WQuests.STORIES[sid].duplicate(true), subs)
+				st.erase("way")
 		if st.is_empty():
 			bad.append("%s unplaced" % sid)
 			continue
@@ -19922,7 +20113,7 @@ func debug_tales() -> void:
 			bad.append("%s giver" % sid)
 		if "<dir" in WPlaces.words(st.pitch):
 			bad.append("%s pitch" % sid)
-		if st.has("after") and not (str(st.after).begins_with("done_") or str(st.after) in ["oilcraft"]):
+		if st.has("after") and not (str(st.after).begins_with("done_") or str(st.after) in ["oilcraft", "ending"]):
 			bad.append("%s after" % sid)
 		if str(st.get("after", "")).begins_with("done_") and str(st.after) != "done_main" and not WQuests.STORIES.has(str(st.after).substr(5)):
 			bad.append("%s after-tale" % sid)
@@ -19931,14 +20122,15 @@ func debug_tales() -> void:
 				bad.append("%s words" % sid)
 			if s.has("crate") and not crates.has(s.crate):
 				bad.append("%s crate %s" % [sid, s.crate])
-			if s.has("ruin") and not ruin_ids.has(s.ruin) and not WPlaces.ruin_at.has(str(s.ruin)) and not str(s.ruin) in ["lake_stair", "tenth_shore", "tenth_hall", "tenth_page"]:
+			if s.has("ruin") and not ruin_ids.has(s.ruin) and not WPlaces.ruin_at.has(str(s.ruin)) and not str(s.ruin) in ["lake_stair", "tenth_shore", "tenth_hall", "tenth_page"] \
+					and not str(s.ruin).begins_with("herald_"):   # (a herald walks its shore: its spot moves with it)
 				bad.append("%s ruin %s" % [sid, s.ruin])   # (a wreck, a pier or a spot of the isles' own is a place too)
 			for o in s.get("opts", []):
 				if not WPlaces.PEOPLE.has(str(o.who)) or not (o.get("give", []) as Array).all(func(it): return Items.DB.has(it[0]) or WArms.WEAR.has(it[0])):
 					bad.append("%s choice %s" % [sid, o.who])
 			if s.has("who") and not WPlaces.PEOPLE.has(s.who):
 				bad.append("%s who %s" % [sid, s.who])
-			if s.has("item") and not (Items.DB.has(s.item) or WArms.WEAR.has(s.item)):
+			if s.has("item") and str(s.item) != "" and not (Items.DB.has(s.item) or WArms.WEAR.has(s.item)):   # (a choice may hand over nothing)
 				bad.append("%s item %s" % [sid, s.item])
 		for it in st.reward.get("items", []):
 			if not (Items.DB.has(it[0]) or WArms.WEAR.has(it[0])):
@@ -20576,6 +20768,9 @@ func debug_keeps() -> void:
 	await get_tree().create_timer(0.4).timeout
 	var asked: bool = int(q.stage) == books_i and quests.step_text(q).ends_with("0 / %d" % ks.size())
 	var marked: bool = ks.all(func(k): return known_ruins.has(k.id)) and quests.marks.size() >= ks.size()
+	# Each keep's way done (the keeper, the riddle, the night fire: debug_early9 plays them)
+	for k in ks:
+		q["open_" + str(k.land)] = true
 	var points: bool = quests.target_of(q) is Vector3 and ks.any(func(k): return (k.pos as Vector3).distance_to(quests.target_of(q)) < 1.0)
 	# Each keep's chest keeps its book, once (room is made for them in a full pack)
 	for i in inv.general_size():
@@ -20635,6 +20830,312 @@ func debug_keeps() -> void:
 	var all_ok: bool = placed and asked and marked and points and found and once and to_ione and each and handed and unmarked and reveal and moved and skipped
 	print("KEEPS asked=%s marked=%s points=%s found=%s once=%s to_ione=%s each=%s handed=%s unmarked=%s reveal=%s moved=%s skipped=%s" % [asked, marked, points, found, once, to_ione, each, handed, unmarked, reveal, moved, skipped])
 	print("KEEPS all=%s" % all_ok)
+	get_tree().quit()
+
+
+## Testing aid: the early road (early9). "Sell all trinkets" sells only plain trinkets (never a keepsake, a named
+## find, Order Coin, or what a task asks); Old Hal's measure is a tale with a step for each piece shown (plate, ward,
+## then salt-crust plate); a second fire in hard ground puts a camp on the way (its tale played through); each keep
+## gives up its day-book its own way (the Salt Keep's keeper put down, the Marsh Keep's riddle answered, the Basalt
+## Keep's fire kept by night), an older save mid-step still finishes, and a wanted notice never stands in front of
+## a tale's step in What Now.
+func debug_early9() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	_debug_room(12)
+	# 1. Selling the trinkets
+	for id in ["coin", "fleetfind_0", "home_hook", "icon", "bell", "arm_ring"]:
+		inv.take(id, inv.count(id))
+	inv.add("coin", 10)
+	inv.add("fleetfind_0", 1)
+	inv.add("home_hook", 1)
+	inv.add("icon", 3)
+	inv.add("bell", 2)
+	inv.add("arm_ring", 2)
+	quests.quests["early9_ask"] = {"id": "early9_ask", "title": "A Ring", "giver": "maud", "at": "cinderwick", "stage": 0, "have": 0, "state": "active", "reward": {},
+		"steps": [{"t": "gather", "item": "arm_ring", "n": 2, "who": "maud", "text": "Bring Maud two arm-rings.", "ask": "Rings.", "say": "Rings."}]}
+	var plain: int = ui.sell_price("icon") * 3 + ui.sell_price("bell") * 2
+	var valued: bool = ui._junk_value() == plain
+	var salt0 := inv.count("salt")
+	ui._talking = "hesk_marro"   # (as from the trade screen)
+	ui._sell_junk()
+	var sold: bool = inv.count("icon") == 0 and inv.count("bell") == 0 and inv.count("salt") == salt0 + plain
+	var kept: bool = inv.count("coin") == 10 and inv.count("fleetfind_0") == 1 and inv.count("home_hook") == 1 and inv.count("arm_ring") == 2
+	quests.quests.erase("early9_ask")
+	ui.close_all()
+	print("EARLY9 sell valued=%s sold=%s kept=%s" % [valued, sold, kept])
+	# 2. Old Hal's measure: a piece shown, a step done
+	for id in ["scrap_plate", "salt_plate", "obsidian_plate", "far_plate", "veil", "spore_mask", "gas_mask", "goggles", "tar_boots", "ember_cloak"]:
+		inv.take(id, inv.count(id))
+	for slot in ["body", "neck", "face", "eyes", "feet", "cloak"]:
+		arms.wear.erase(slot)
+	var hal_opts := func(qid: String) -> Array:
+		return quests.talk_options("hal").filter(func(o): return (o[1] as Callable).get_bound_arguments().size() > 0 and str((o[1] as Callable).get_bound_arguments()[0]) == qid)
+	flags["most_lit"] = 1
+	flags.erase("done_smith1")
+	quests.quests.erase("story_smith1")
+	quests.quests.erase("story_smith2")
+	quests.offers["kiln"] = []
+	quests._offer_stories()
+	var offered: bool = (quests.offers.get("kiln", []) as Array).any(func(o): return o.get("story", "") == "smith1")
+	var no_second: bool = not (quests.offers.get("kiln", []) as Array).any(func(o): return o.get("story", "") == "smith2")
+	var o1: Dictionary = quests._story_offer("smith1")
+	o1.state = "active"
+	quests.quests[o1.id] = o1
+	var none_yet: bool = hal_opts.call(o1.id).is_empty()
+	inv.add("scrap_plate", 1)
+	var shows1: bool = hal_opts.call(o1.id).size() == 1
+	var said1 := str(hal_opts.call(o1.id)[0][1].call()) if shows1 else ""
+	await get_tree().create_timer(0.3).timeout
+	var step1: bool = int(quests.quests[o1.id].stage) == 1 and "ward" in said1 and hal_opts.call(o1.id).is_empty()
+	arms.wear["neck"] = "veil"
+	var shows2: bool = hal_opts.call(o1.id).size() == 1
+	if shows2:
+		hal_opts.call(o1.id)[0][1].call()
+	await get_tree().create_timer(0.3).timeout
+	var done1: bool = quests.quests[o1.id].state == "done" and flags.has("done_smith1")
+	flags["most_lit"] = 2
+	quests._offer_stories()
+	var next_up: bool = (quests.offers.get("kiln", []) as Array).any(func(o): return o.get("story", "") == "smith2")
+	var o2: Dictionary = quests._story_offer("smith2")
+	o2.state = "active"
+	quests.quests[o2.id] = o2
+	var scrap_not: bool = hal_opts.call(o2.id).is_empty()
+	inv.add("salt_plate", 1)
+	if hal_opts.call(o2.id).size() == 1:
+		hal_opts.call(o2.id)[0][1].call()
+	await get_tree().create_timer(0.3).timeout
+	var done2: bool = quests.quests[o2.id].state == "done" and flags.has("done_smith2")
+	var smith_ok: bool = offered and no_second and none_yet and shows1 and step1 and shows2 and done1 and next_up and scrap_not and done2
+	print("EARLY9 smith offered=%s no_second=%s none_yet=%s plate=%s ward=%s done=%s salt=%s done2=%s" % [offered, no_second, none_yet, step1, shows2, done1, scrap_not, done2])
+	# 3. A camp on the way to a second fire in hard ground (or none, where the second fire is in easy ground)
+	lit.clear()
+	lit.append(0)
+	flags["most_lit"] = 1
+	var bi := next_dark_beacon(gpos(WPlaces.spos("cinderwick")))
+	var hard: bool = tier_at(gpos(WPlaces.bpos(bi))) >= 3
+	var picked: Dictionary = quests.way_pick()
+	var as_world: bool = (not picked.is_empty()) == hard or (hard and picked.is_empty())   # (a hard world with no ruin by the way has none)
+	var way_ok: bool = as_world and (picked.is_empty() or quests.story("way2").pitch.contains(str(picked["{A.n}"])))
+	flags["most_lit"] = 3
+	var not_late: bool = quests.way_pick().is_empty()
+	flags["most_lit"] = 1
+	# Played through on a camp picked as if the second fire stood in hard ground
+	var subs: Dictionary = picked if not picked.is_empty() else quests.way_pick(1)
+	if subs.is_empty():
+		# (no plain ruin by the way in this world: any plain ruin of the near waste stands in for the camp)
+		var home := WPlaces.spos("cinderwick")
+		var near_r: Array = ruins.filter(func(r): return str(r.get("far", "")) == "" and not r.has("rare") and r.kind != "keep" and not WPlaces.NAMED_RUINS.has(r.id) and tier_at(r.pos) <= 2)
+		near_r.sort_custom(func(a, b): return Vector2(a.pos.x, a.pos.z).distance_to(home) < Vector2(b.pos.x, b.pos.z).distance_to(home))
+		if not near_r.is_empty():
+			var r0: Dictionary = near_r[0]
+			subs = {"{A}": str(r0.id), "{A.n}": str(r0.name), "{A.dir}": WPlaces.dir_word(home, Vector2(r0.pos.x, r0.pos.z)), "{B.n}": str(WPlaces.BEACONS[bi].name), "{T}": "3"}
+	var camp_ok := false
+	if not subs.is_empty():
+		var st: Dictionary = quests._filled(WQuests.STORIES.way2.duplicate(true), subs)
+		var o3 := {"id": "story_way2", "story": "way2", "title": st.title, "giver": st.giver, "at": st.at, "pitch": st.pitch, "steps": st.steps, "reward": st.reward, "stage": 0, "have": 0, "state": "active"}
+		quests.quests[o3.id] = o3
+		var rp: Vector3 = quests.target_of(o3)
+		var between: bool = rp != null and tier_at(rp) <= 2
+		quests.on_event("move", {"pos": rp})
+		await get_tree().create_timer(0.3).timeout
+		var reached: bool = int(quests.quests.story_way2.stage) == 1
+		for i in 8:
+			quests.on_event("kill", {"pos": rp + Vector3(3, 0, 0)})
+		await get_tree().create_timer(0.3).timeout
+		var broke: bool = int(quests.quests.story_way2.stage) == 2
+		var wo: Array = quests.talk_options("wren").filter(func(x): return str(x[0]).contains(str(subs["{A.n}"])))
+		if wo.size() == 1:
+			wo[0][1].call()
+		await get_tree().create_timer(0.3).timeout
+		camp_ok = between and reached and broke and quests.quests.story_way2.state == "done"
+		print("EARLY9 way hard=%s camp=%s between=%s reached=%s broke=%s" % [hard, subs["{A.n}"], between, reached, broke])
+	quests.quests.erase("story_way2")
+	print("EARLY9 way picked=%s as_world=%s not_late=%s done=%s" % [not picked.is_empty(), way_ok, not_late, camp_ok])
+	# 4. The keeps, each its own way
+	var ks: Array = quests.keeps()
+	var books_i: int = WQuests.MAIN.map(func(x): return x.t).find("books")
+	var q: Dictionary = quests.quests.main
+	q.stage = books_i
+	q.state = "active"
+	q.have = 0
+	for key in q.keys():
+		if str(key).begins_with("open_") or str(key).begins_with("cached_") or str(key).begins_with("held_") or key == "gave":
+			q.erase(key)
+	quests._place_things("main")
+	for k in ks:
+		inv.take(k.book, inv.count(k.book))
+	var by_land := {}
+	for k in ks:
+		by_land[k.land] = k
+	var chest_has := func(k: Dictionary) -> bool:
+		var cid: String = str(k.id) + "_0"
+		crates[cid].day = day - 10
+		_rq_open(Net.me(), cid)
+		var bag := Inventory.new(14)
+		bag.from_data(containers.get(cid, []))
+		var got: bool = bag.count(k.book) > 0
+		if got:
+			bag.take(k.book, bag.count(k.book))
+			containers[cid] = bag.to_data()
+			inv.add(k.book, 1)
+		return got
+	var ways: bool = ks.all(func(k): return str(k.way) in ["delve", "riddle", "hold"])
+	var shut: bool = ks.all(func(k): return quests.keep_why(str(k.id) + "_0") != "" and not chest_has.call(k))
+	var salt_ok := true
+	var marsh_ok := true
+	var basalt_ok := true
+	if by_land.has("salt"):
+		var k: Dictionary = by_land.salt
+		player.global_position = k.pos + Vector3(8, 1, 0)
+		var hint: bool = quests._keep_hint(q, k).contains("keeper")
+		quests._keep_t.erase("salt")
+		quests.keep_tick()
+		var e = quests._keeper.get("salt")
+		var rose: bool = e != null and is_instance_valid(e) and e.is_alive() and e.champion == "plated" and str(e.get_meta("wanted_name", "")) == WPlaces.KEEPS.salt.keeper
+		if rose:
+			e.die(false)   # only gone (as at dawn): still shut, and it rises again
+		await get_tree().create_timer(0.2).timeout
+		var gone_shut: bool = not q.get("open_salt", false)
+		quests._keep_t.erase("salt")
+		quests.keep_tick()
+		var e2 = quests._keeper.get("salt")
+		var again: bool = e2 != null and is_instance_valid(e2) and e2.is_alive() and e2 != e
+		if again:
+			e2.hp = 0.0
+			e2.die(true)
+		await get_tree().create_timer(0.3).timeout
+		var opened: bool = q.get("open_salt", false) and quests.keep_why(str(k.id) + "_0") == ""
+		var book: bool = chest_has.call(k)
+		salt_ok = hint and rose and gone_shut and again and opened and book
+		print("EARLY9 salt hint=%s rose=%s gone_shut=%s again=%s opened=%s book=%s" % [hint, rose, gone_shut, again, opened, book])
+	if by_land.has("marsh"):
+		var k: Dictionary = by_land.marsh
+		quests._riddle_heard = false
+		# Not answered, it points to Ione, never to the keep itself
+		player.global_position = k.pos + Vector3(8, 1, 0)
+		var nx = quests._books_next(q)[0]
+		var to_ione: bool = nx is Vector3 and (nx as Vector3).distance_to(k.pos) > 1.0 and quests._keep_hint(q, k).contains("Ione")
+		var ask: Array = quests.talk_options("ione").filter(func(x): return str(x[0]) == WQuests.RIDDLE_ASK)
+		var told: String = str(ask[0][1].call()) if ask.size() == 1 else ""
+		var answers: Array = quests.talk_options("ione").filter(func(x): return WQuests.RIDDLE_ANSWERS.any(func(a): return str(a[0]) == str(x[0])))
+		var wrong := ""
+		var right := ""
+		for a in answers:
+			var good := false
+			for ra in WQuests.RIDDLE_ANSWERS:
+				if str(ra[0]) == str(a[0]):
+					good = bool(ra[1])
+			if not good and wrong == "":
+				wrong = str(a[1].call())
+		await get_tree().create_timer(0.2).timeout
+		var still_shut: bool = not q.get("open_marsh", false) and wrong == WQuests.RIDDLE_WRONG
+		for a in quests.talk_options("ione"):
+			for ra in WQuests.RIDDLE_ANSWERS:
+				if bool(ra[1]) and str(ra[0]) == str(a[0]):
+					right = str(a[1].call())
+		await get_tree().create_timer(0.3).timeout
+		var opened: bool = q.get("open_marsh", false) and right == WQuests.RIDDLE_RIGHT
+		var book: bool = chest_has.call(k)
+		marsh_ok = to_ione and told == WQuests.RIDDLE and answers.size() == 3 and still_shut and opened and book
+		print("EARLY9 marsh to_ione=%s told=%s answers=%d still_shut=%s opened=%s book=%s" % [to_ione, told == WQuests.RIDDLE, answers.size(), still_shut, opened, book])
+	if by_land.has("basalt"):
+		var k: Dictionary = by_land.basalt
+		player.global_position = k.pos + Vector3(8, 1, 0)
+		var at: Vector3 = k.pos
+		var count_near := func() -> int:
+			return enemies.filter(func(x): return is_instance_valid(x) and x.is_alive() and Vector2(x.global_position.x, x.global_position.z).distance_to(Vector2(at.x, at.z)) < WQuests.HOLD_R).size()
+		for x in enemies.duplicate():
+			if is_instance_valid(x) and x.is_alive() and Vector2(x.global_position.x, x.global_position.z).distance_to(Vector2(at.x, at.z)) < 80.0:
+				x.die(false)
+		await get_tree().create_timer(0.2).timeout
+		night = false
+		quests._keep_t.erase("basalt")
+		quests.keep_tick()
+		var day_quiet: bool = count_near.call() == 0
+		night = true
+		clock = 23.0
+		quests._keep_t.erase("basalt")
+		quests.keep_tick()
+		await get_tree().create_timer(0.2).timeout
+		var came: bool = count_near.call() >= 1
+		for i in WQuests.HOLD_N - 1:
+			quests.on_event("kill", {"pos": at + Vector3(10, 0, 0)})
+		var counting: bool = int(q.get("held_basalt", 0)) == WQuests.HOLD_N - 1 and not q.get("open_basalt", false) and quests._keep_hint(q, k).contains("%d / %d" % [WQuests.HOLD_N - 1, WQuests.HOLD_N])
+		quests.on_event("dawn", {})
+		var reset: bool = int(q.get("held_basalt", 0)) == 0
+		for i in WQuests.HOLD_N:
+			quests.on_event("kill", {"pos": at + Vector3(10, 0, 0)})
+		await get_tree().create_timer(0.3).timeout
+		var opened: bool = q.get("open_basalt", false)
+		night = false
+		clock = 12.0
+		var book: bool = chest_has.call(k)
+		basalt_ok = day_quiet and came and counting and reset and opened and book
+		print("EARLY9 basalt day_quiet=%s came=%s counting=%s reset=%s opened=%s book=%s" % [day_quiet, came, counting, reset, opened, book])
+	# Handed in, the step is done
+	for o in quests.talk_options("ione"):
+		o[1].call()
+		await get_tree().create_timer(0.3).timeout
+	await get_tree().create_timer(0.3).timeout
+	var handed: bool = int(q.stage) == books_i + 1
+	# An older save mid-step: a book already taken from its chest is not asked again, the rest go their ways, and
+	# what is done is kept through a save
+	var old := {"quests": {"main": {"id": "main", "title": "The Dead Beacons", "giver": "maud", "main": true, "steps": [], "stage": books_i, "have": 1, "state": "active", "reward": {},
+		"gave": ["salt_daybook"], "cached_marsh_daybook": true, "mv": WQuests.MAIN_V}}, "offers": {}, "next": 1}
+	quests.from_data(old)
+	q = quests.quests.main
+	var old_ok: bool = int(q.stage) == books_i and quests.books_left(q).size() == ks.size() - 1
+	if by_land.has("marsh"):
+		old_ok = old_ok and quests.keep_why(str(by_land.marsh.id) + "_0") == ""   # its book was had already
+	if by_land.has("basalt"):
+		old_ok = old_ok and quests.keep_why(str(by_land.basalt.id) + "_0") != ""
+		quests._open_keep("basalt")
+		quests.from_data(quests.to_data().duplicate(true))
+		q = quests.quests.main
+		old_ok = old_ok and q.get("open_basalt", false) and chest_has.call(by_land.basalt)
+	if by_land.has("marsh"):
+		inv.add("marsh_daybook", 1)
+	quests._sent.clear()   # (the same books were handed in a moment ago, above)
+	for o in quests.talk_options("ione"):
+		o[1].call()
+		await get_tree().create_timer(0.3).timeout
+	await get_tree().create_timer(0.3).timeout
+	old_ok = old_ok and int(quests.quests.main.stage) == books_i + 1
+	var keeps_ok: bool = ways and shut and salt_ok and marsh_ok and basalt_ok and handed and old_ok
+	print("EARLY9 keeps ways=%s shut=%s salt=%s marsh=%s basalt=%s handed=%s old=%s" % [ways, shut, salt_ok, marsh_ok, basalt_ok, handed, old_ok])
+	# 5. A wanted notice never stands in front of a tale's step
+	var k5 := "cinderwick"
+	wanted.from_data({})
+	for i in WWanted.HOME_FROM:
+		if not i in lit:
+			lit.append(i)
+	wanted.post_due()
+	var c: Dictionary = wanted.cur(k5)
+	var wn_ok := false
+	if not c.is_empty():
+		var wopts: Array = wanted.talk_options(k5)
+		if wopts.size() == 1:
+			wopts[0][1].call()
+		await get_tree().create_timer(0.2).timeout
+		player.global_position = (c.pos as Vector3) + Vector3(5, 1, 0)
+		for qid in quests.quests.keys():
+			if not quests.quests[qid].get("main", false) and quests.quests[qid].state == "active":
+				quests.quests[qid].state = "done"
+		var alone: bool = str(what_now()[1].title).begins_with("Wanted")
+		var o4: Dictionary = quests._story_offer("smith1")
+		o4.state = "active"
+		quests.quests["early9_tale"] = o4
+		var tale_first: bool = not str(what_now()[1].title).begins_with("Wanted")   # (the tale, or a great one close by)
+		quests.quests.erase("early9_tale")
+		wn_ok = alone and tale_first
+		print("EARLY9 wanted alone=%s tale_first=%s" % [alone, tale_first])
+	var all_ok: bool = valued and sold and kept and smith_ok and way_ok and not_late and camp_ok and keeps_ok and wn_ok
+	print("EARLY9 all=%s" % all_ok)
 	get_tree().quit()
 
 
@@ -20712,7 +21213,7 @@ func debug_road4() -> void:
 	var old_save := func(stage: int, state: String, mv: int) -> Dictionary:
 		return {"quests": {"main": {"id": "main", "title": "The Dead Beacons", "giver": "maud", "main": true, "steps": [], "stage": stage, "have": 0, "state": state, "reward": {}, "mv": mv}}, "offers": {}, "next": 1}
 	quests.from_data(old_save.call(16, "active", 2))
-	var moved: bool = int(quests.quests.main.stage) == 16
+	var moved: bool = int(quests.quests.main.stage) == lo_i - 1 and int(quests.step_of(quests.quests.main).get("n", 0)) == 8
 	quests.from_data(old_save.call(17, "active", 2))
 	moved = moved and int(quests.quests.main.stage) == lo_i + 2 and str(quests.step_of(quests.quests.main).get("who", "")) == "corvin"
 	quests.from_data(old_save.call(18, "active", 2))
@@ -21242,30 +21743,116 @@ func debug_coals() -> void:
 		var xp0: int = skills.xp + skills.level * 100000
 		_shrine_bowl_used(sb)
 		await get_tree().create_timer(0.3).timeout
+		var kind := WBowls.trial(land)
+		var c_pre := inv.count(str(sb.coal))
 		var began: bool = bowl_vigils.has(land) and inv.count("oil") == 1 and absf(float(bowl_vigils[land]) - WBowls.VIGIL) < 2.0
+		if kind != "hold":
+			began = trials.active(land) and inv.count("oil") == 1 and str(trials.runs[land].kind) == kind and not bowl_vigils.has(land)
 		var seen := {}
-		var warden := ""
+		var wnm := {"w": ""}   # (a dictionary: the check below is a lambda, and keeps it by reference)
 		var waves := 0
-		for guard in 160:
-			if not bowl_vigils.has(land):
-				break
-			_bowl_tick(2.0)
-			await get_tree().process_frame
+		var moved := false   # the warden's own move came (Hrimkell's breath, the Abbess's glare, Tarkhan's horn)
+		var kill_near := func(at: Vector3, r: float) -> void:
 			for e in enemies:
-				if not is_instance_valid(e) or not e.is_alive() or e.global_position.distance_to(sb.pos) > 140.0:
+				if not is_instance_valid(e) or not e.is_alive() or e.global_position.distance_to(at) > r:
 					continue
 				if e.has_meta("bowl_warden"):
-					warden = "%s/%s/%s" % [e.get_meta("wanted_name", ""), e.variant if e.variant != "" else e.kind, e.champion]
-				elif e.has_meta("rush"):
+					wnm.w = "%s/%s/%s" % [e.get_meta("wanted_name", ""), e.variant if e.variant != "" else e.kind, e.champion]
+				elif e.has_meta("rush") or e.has_meta("trial"):
 					seen[e.variant if e.variant != "" else e.kind] = true
 				for k in 40:
 					if not e.is_alive():
 						break
 					e.hurt(e.max_hp + e.plate + 1000.0, Vector3.FORWARD)
-			waves += 1
+		if kind == "hold":
+			var spared := false
+			for guard in 160:
+				if not bowl_vigils.has(land):
+					break
+				# kept at the bowl: a blow from the waves can knock the keeper out of its light
+				if player.global_position.distance_to(sb.pos) > 6.0:
+					player.place(sb.pos + Vector3(3, 0.6, 3), 0.0)
+				_bowl_tick(2.0)
+				await get_tree().process_frame
+				# The warden is spared a while, to see his breath: stepped out of the light it blows the flame back
+				var wd = _bowl_warden.get(land)
+				if not spared and wd != null and is_instance_valid(wd) and wd.is_alive():
+					spared = true
+					var v0 := float(bowl_vigils[land])
+					player.place(sb.pos + Vector3(14, 0.6, 14), 0.0)   # out of the light (8 m), still keeping the bowl (50 m)
+					await get_tree().create_timer(0.2).timeout
+					_bowl_breath[land] = 0.5
+					_bowl_tick(1.0)
+					moved = float(bowl_vigils[land]) > v0 + WBowls.BREATH_COST - 2.0
+					player.place(sb.pos + Vector3(3, 0.6, 3), 0.0)
+					await get_tree().create_timer(0.2).timeout
+					var v1 := float(bowl_vigils[land])
+					_bowl_breath[land] = 0.5
+					_bowl_tick(1.0)
+					moved = moved and float(bowl_vigils[land]) <= v1
+				kill_near.call(sb.pos, 140.0)
+				waves += 1
+		elif kind == "carry":
+			# Carried toward the shade: the wall comes on behind, the Abbess stands in the road and glares, the
+			# shore's forms come at the coal; broken, the coal settles in the shade
+			var goal: Vector3 = trials.runs[land].goal
+			var wall0 := 0.0
+			for guard in 60:
+				if not trials.active(land):
+					break
+				var r: Dictionary = trials.runs[land]
+				var f := clampf(float(guard + 1) / 10.0, 0.0, 1.0)
+				var at: Vector3 = sb.pos.lerp(goal, f)
+				player.place(Vector3(at.x, terrain.height_at(at.x, at.z) + 0.6, at.z), 0.0)
+				await get_tree().process_frame
+				trials.host_tick(2.5)
+				var ab = r.get("warden")
+				if ab != null and is_instance_valid(ab) and ab.is_alive() and not moved:
+					wall0 = float(r.get("wall", 0.0))
+					r.t = maxf(float(r.t), WBowls.CARRY_HEAD + 1.0)
+					r.glare_t = 0.1
+					trials.host_tick(0.2)
+					moved = float(r.get("wall", 0.0)) >= wall0 + WBowls.GLARE_SURGE
+				kill_near.call(player.global_position, 160.0)
+				waves += 1
+		else:
+			# The herd runs; the horn turns it; a rider kept close cuts the mare out; Tarkhan stands and falls
+			var r: Dictionary = trials.runs[land]
+			var dir0 := float(r.dir)
+			for guard in 80:
+				if not trials.active(land):
+					break
+				if str(r.get("phase", "herd")) == "herd":
+					var hp := trials.herd_pos(land)
+					player.place(hp + Vector3(2, 1.0, 0), 0.0)
+					await get_tree().process_frame
+					if guard == 2:
+						r.horn_t = 0.05
+					trials.host_tick(1.0)
+					if float(r.dir) != dir0:
+						moved = true
+				else:
+					var wd = r.get("warden")
+					if wd != null and is_instance_valid(wd):
+						player.place(wd.global_position + Vector3(4, 1.0, 0), 0.0)
+					await get_tree().process_frame
+					kill_near.call(player.global_position, 160.0)
+					trials.host_tick(1.0)
+				waves += 1
 		await get_tree().create_timer(0.5).timeout
 		var own: bool = not seen.is_empty() and seen.keys().all(func(k): return k in bd.forms)
-		var warden_ok: bool = warden.begins_with(str(bd.warden_name) + "/" + str(bd.warden) + "/" + str(bd.trait))
+		var warden: String = wnm.w
+		var warden_ok: bool = warden.begins_with(str(bd.warden_name) + "/" + str(bd.warden) + "/" + str(bd.trait)) and moved
+		var carried := true
+		if kind == "carry":
+			# The coal went straight into the bearer's pack: nothing waits in the bowl
+			carried = inv.count(str(sb.coal)) == c_pre + 1 and not flags.has("bowlcoal_" + land)
+			if carried:
+				flags["bowlcoal_" + land] = true   # (for the checks below, which take it from the bowl)
+				inv.take(str(sb.coal), 1)
+			_clear_near(player.global_position, 200.0)
+			player.place(sb.pos + Vector3(3, 0.6, 3), 0.0)
+			await get_tree().create_timer(0.3).timeout
 		var kept: bool = not bowl_vigils.has(land) and flags.has("trial_" + land) and flags.has("bowlcoal_" + land) and flags.has("shrine_" + land)
 		var paid: bool = true
 		for i in (bd.towns as Array).size():
@@ -21275,7 +21862,7 @@ func debug_coals() -> void:
 		paid = paid and paid_xp and str(bd.name).replace("The ", "the ") in bowls_journal()
 		if not paid:
 			print("COALS %s unpaid rep=%s xp=%s (%d -> %d) journal=%s reps=%s" % [land, paid_rep, paid_xp, xp0, skills.xp + skills.level * 100000, bowls_journal(), (bd.towns as Array).map(func(t): return int(rep.get(t, 0)))])
-		var stepped: bool = quests.step_of(q).get("who", "") == str(bd.teller)
+		var stepped: bool = quests.step_of(q).get("t", "") == "choose" and (quests.step_of(q).opts as Array).any(func(o): return str(o.who) == str(bd.teller))
 		# One coal, once; it is trailed at night on its shore, and let go off it
 		var c0 := inv.count(str(sb.coal))
 		_shrine_bowl_used(sb)
@@ -21309,9 +21896,9 @@ func debug_coals() -> void:
 		await get_tree().create_timer(0.5).timeout
 		var thanked: bool = said.length() > 80 and str(q.get("state", "")) == "done" and flags.has("done_" + sid) and inv.count("fittings_storied") == fit0 + 1 \
 			and inv.count(str(bd.material)) == mat0 + 4 and int(rep.get(str(st.at), 0)) >= trep0 + int(st.reward.rep)
-		var ok: bool = told and oiled and to_bowl and hint_bowl and began and own and warden_ok and kept and paid and stepped and got and once and pursued and thanked
+		var ok: bool = told and oiled and to_bowl and hint_bowl and began and own and warden_ok and kept and paid and stepped and got and once and pursued and thanked and carried
 		all_ok = all_ok and ok
-		print("COALS %s told=%s oiled=%s to_bowl=%s hint=%s began=%s own=%s %s warden=%s(%s) kept=%s paid=%s stepped=%s got=%s once=%s pursued=%s(%d) thanked=%s ticks=%d" % [land, told, oiled, to_bowl, hint_bowl, began, own, seen.keys(), warden_ok, warden, kept, paid, stepped, got, once, pursued, trail, thanked, waves])
+		print("COALS %s kind=%s carried=%s moved=%s told=%s oiled=%s to_bowl=%s hint=%s began=%s own=%s %s warden=%s(%s) kept=%s paid=%s stepped=%s got=%s once=%s pursued=%s(%d) thanked=%s ticks=%d" % [land, kind, carried, moved, told, oiled, to_bowl, hint_bowl, began, own, seen.keys(), warden_ok, warden, kept, paid, stepped, got, once, pursued, trail, thanked, waves])
 	# With all three coals the ninth bowl's key is had, and nothing more is asked
 	var keyed: bool = _has_key(key_for(8)) and quests.next_hint(mq) == ""
 	# Through a save: the bowls' record, the tales done, nothing offered twice, no coal waiting
@@ -22686,6 +23273,15 @@ func renown_taken(r: String) -> void:
 			hud.notify("The far towns' traders know your name. They sell to you a fifth cheaper.")
 		"hearth_right":
 			hud.notify("Hearth-right: in any far town you sleep as at an inn.")
+		"hearthstone":
+			hud.notify("A rider brings a flat grey stone from Sigrun's hearth, warm still. Set by your fire, it makes the base a keeper's.")
+		"cat_torc":
+			hud.notify("The riders of Stillwater send a torc of grey horn for your cat. It holds its head higher, and runs further.")
+		"far_trophy":
+			hud.notify("A far trophy comes for your hall: a ship's lamp from Lens Camp, a bell from Hearthholm, a mirror from the Reach. One more place, and the hall's powers reach you more strongly.")
+		"gift":
+			give([["coin", 6], ["fittings_storied", 1]])
+			hud.notify("The towns that know your name send what they can spare.")
 
 
 ## A friend of the far towns (a renown reward) buys a fifth cheaper in them.
@@ -23073,6 +23669,7 @@ func what_now() -> Array:
 		if t is Vector3 and t.distance_to(me) < nd:
 			nd = t.distance_to(me)
 			near = {"kind": "near", "title": str(q.get("title", "A task")), "text": quests.step_text(q), "at": t}
+	var tale_near := not near.is_empty()
 	if near.is_empty():
 		for k in WPlaces.SETTLEMENTS:
 			if visited.has(k):
@@ -23090,10 +23687,15 @@ func what_now() -> Array:
 	if not plea.is_empty() and (plea.at as Vector3).distance_to(me) < nd:
 		nd = (plea.at as Vector3).distance_to(me)
 		near = plea
-	var wg: Dictionary = wanted.goal(me) if wanted else {}
+	# A notice never stands in front of a tale's step: it shows only when no task taken up has a place to go to
+	var wg: Dictionary = wanted.goal(me) if wanted and not tale_near else {}
 	if not wg.is_empty() and (wg.at as Vector3).distance_to(me) < nd:
 		nd = (wg.at as Vector3).distance_to(me)
 		near = wg
+	var ag: Dictionary = afterward.goal(me) if afterward else {}
+	if not ag.is_empty() and (str(ag.title) == "The Night of the Fires" or (ag.at as Vector3).distance_to(me) < nd):
+		nd = (ag.at as Vector3).distance_to(me)
+		near = ag
 	# A festival today will not wait: it comes first; tomorrow's, if it is the nearest thing
 	var fg: Dictionary = festivals.goal(me) if festivals else {}
 	if not fg.is_empty() and (festivals.active() or (fg.at as Vector3).distance_to(me) < nd):
@@ -25373,6 +25975,9 @@ func debug_worlddump() -> void:
 	for r in ruins:
 		var rd := {"id": r.id, "kind": r.kind, "pos": v2.call(r.pos), "land": land_at(r.pos), "far": str(r.get("far", "")),
 			"delve": r.kind in delve_kinds or DELVE_KEEPERS.has(r.kind), "story": WPlaces.ruin_story(r.id, r.kind) != ""}
+		if str(r.get("far", "")) == "":
+			rd.tier = tier_at(r.pos)   # (early9: the camp on the way to a second fire is a plain ruin of danger 2 at most)
+			rd.named = WPlaces.NAMED_RUINS.has(r.id)
 		if r.has("rare"):
 			# A far land's rare place (WRares): its name, and what it asks or who keeps it
 			var rr0 := WRares.of(str(r.id))
@@ -25400,9 +26005,13 @@ func debug_worlddump() -> void:
 			"teller": str(bd.get("teller", "")), "teller_at": WPlaces.PEOPLE[bd.teller].at if WPlaces.PEOPLE.has(str(bd.get("teller", ""))) else "",
 			"teller_pos": v2.call(tp) if tp != null else [], "helper": str(bd.get("helper", "")), "helper_pos": v2.call(hp) if hp != null else [],
 			"tale": str(bd.get("tale", "")), "vigil": WBowls.VIGIL, "warden": str(bd.get("warden_name", "")), "warden_kind": str(bd.get("warden", "")),
-			"forms": WBowls.kinds(str(sb.land))})
+			"forms": WBowls.kinds(str(sb.land)), "trial": WBowls.trial(str(sb.land)), "move": str(bd.get("move", "")),
+			"goal_pos": v2.call(trials.carry_goal(str(sb.land))[1]) if trials and WBowls.trial(str(sb.land)) == "carry" and not trials.carry_goal(str(sb.land)).is_empty() else [],
+			"choice": [str(bd.get("teller", "")), str(bd.get("helper", ""))]})
 	d.trials = {"exist": true, "vigil": WBowls.VIGIL, "warden_at": WBowls.WARDEN_AT, "fires": WBowls.FIRES, "coal_once": true,
-		"pursuit": {"night": true, "every": WBowls.PURSUE_EVERY, "until": "off the shore"}}
+		"pursuit": {"night": true, "every": WBowls.PURSUE_EVERY, "until": "off the shore"},
+		"carry": {"head": WBowls.CARRY_HEAD, "wall": WBowls.WALL_SPEED, "by_day": true}, "chase": {"speed": WBowls.HERD_SPEED, "catch": WBowls.HERD_CATCH_SECS, "most": WBowls.HERD_MAX},
+		"breath": {"every": WBowls.BREATH_EVERY, "cost": WBowls.BREATH_COST}}
 	# The near isles' own (WIsleFolk): their dwellings, where their tales go (the pier, the wrecks, the fen's channel),
 	# the Lamp-Mother on Quietglass, and the late tales (isle folk and the far late-comers) with their steps and
 	# whether this world can tell them. fleet_log: "captain" (beat him at the Lamp-Mother) or "chest" (the old drop).
@@ -25438,6 +26047,10 @@ func debug_worlddump() -> void:
 			if heralds.ready_for(hb):
 				d.heralds.walk[hb] = {"land": str(WHeralds.HERALDS[hb].land), "name": str(WHeralds.HERALDS[hb].name), "tale": str(WHeralds.HERALDS[hb].tale),
 					"places": heralds._places(str(WHeralds.HERALDS[hb].land)).map(func(q): return v2.call(q))}
+	# The first hours (early9): Old Hal's measure (a tale step for each piece shown: [title, pieces]), and the camp on the
+	# way to a second fire in hard ground (the fire's least danger, the camp's most, where along the way, how far off it)
+	d.early9 = {"smith": [[str(WQuests.STORIES.smith1.title), ["plate 2", "ward"]], [str(WQuests.STORIES.smith2.title), ["plate 3"]]],
+		"way": {"title": str(WQuests.STORIES.way2.title), "tier": 3, "camp_tier": 2, "along": [0.2, 0.8], "off": 260.0, "kills": 8}}
 	# Hob the Round-Walker (WWayfarer): where he stands as 0 to 3 of his tales are told
 	d.wayfarer = {"who": WWayfarer.WHO, "stops": [], "tales": WWayfarer.TALES, "ahead": WWayfarer.AHEAD}
 	d.safety = {"decay": SAFETY_DECAY, "held_decay": SAFETY_HELD_DECAY, "hold": BEACON_HOLD, "plea": SAFETY_PLEA, "held_floor": true, "plea_week": PLEA_WEEK, "plea_gap": PLEA_GAP, "plea_out": PLEA_OUT}
@@ -25464,7 +26077,9 @@ func debug_worlddump() -> void:
 		"kelp": v2.call(lights.kelp) if lights and lights.kelp != Vector3.INF else [], "houses": [], "lanes": {}}
 	if lights:
 		for h in lights.houses:
-			d.lights.houses.append({"lane": h.lane, "name": h.name, "pos": v2.call(h.pos)})
+			var hi: int = lights.houses.find(h)
+			d.lights.houses.append({"lane": h.lane, "name": h.name, "pos": v2.call(h.pos), "twist": str(lights.twist(hi).get("kind", "")),
+				"hold": float(lights.twist(hi).get("hold", WLights.HOLD_SECS)), "cost": lights.cost(hi)})
 		for k in lights.lanes:
 			d.lights.lanes[k] = [v2.call(lights.lanes[k][0]), v2.call(lights.lanes[k][1])]
 	d.fleet = {"ships": WDeep.SHIPS.size(), "chance": WDeep.SAIL_CHANCE, "tick": WDeep.TICK, "far_out": WDeep.FAR_OUT, "from_night": WDeep.FROM_NIGHT}
@@ -25486,9 +26101,15 @@ func debug_worlddump() -> void:
 			st.pos = v2.call(crates[s.crate].pos)   # Dren's last order: the Command Dome's order-safe
 		if s.has("at"):
 			st.pos = v2.call(gpos(WPlaces.spos(s.at)))
+		if s.t == "shores":
+			# The Far Shores to set foot on, each with its teller's town (Sigrun's word goes there)
+			st.lands = WQuests.SHORES.map(func(l): return {"land": l, "teller": str(WBowls.of(l).get("teller", "")),
+				"pos": v2.call(gpos(WPlaces.spos(str(WPlaces.PEOPLE[WBowls.of(l).teller].at))))})
+			st.sea_look = true   # (0.41) a shore counts once sailed in close under it; a heart in the pack passes the step
 		if s.t == "books":
 			# The keeps this world has, each with the day-book its chest keeps (n: how many are wanted)
-			st.keeps = quests.keeps().map(func(k): return {"id": k.id, "land": k.land, "book": k.book, "crate": str(k.id) + "_0", "pos": v2.call(k.pos)})
+			st.keeps = quests.keeps().map(func(k): return {"id": k.id, "land": k.land, "book": k.book, "crate": str(k.id) + "_0", "pos": v2.call(k.pos), "way": str(k.way)})
+			st.hold_n = WQuests.HOLD_N
 			st.n = st.keeps.size()
 		d.main.append(st)
 	# Land and sea, a cell every 32 m: "~" water, else the land's first letters
@@ -25515,6 +26136,8 @@ func debug_worlddump() -> void:
 		rows.append("".join(row))
 		z += C
 	d.grid = {"cell": C, "ext": EXT, "rows": rows, "lands": lands}
+	# After the page (0.40, WAfter): the keepsake sets, Brynja's lines, the rebuilding, the fires, the epilogue tales
+	d.after = afterward.dump(v2) if afterward else {}
 	var f := FileAccess.open(OS.get_environment("DUMP"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(d))
 	f.close()
@@ -26701,6 +27324,244 @@ func debug_gunicons() -> void:
 ## them, are taught by a gun-book that drops in the land's ruins and is sold in its towns; the far build rungs
 ## open at their fires and their pieces work; the level cap and late skills; renown from the far lands and its
 ## far rewards; and an old character's skills and arms still load.
+## Testing aid (0.40, WAfter): after the page. The keepsake shelf and its sets, the Fleet at the Still Star's foot,
+## Brynja's verse, the three epilogue tales opened by the page, the rebuilding, the Night of the Fires, the keeping's
+## wanted notices, the late renown picks, and what the road bot reads.
+func debug_post9() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var bits: Array = []
+	var af := afterward
+	# 1. The shelf: every named find is an item; a set laid out pays once; a find taken down comes back
+	var known: bool = WAfter.named_finds().all(func(it): return Items.DB.has(str(it)))
+	var n_finds: int = WAfter.named_finds().size()
+	var coin0 := inv.count("coin")
+	for it in WAfter.SETS.round.items:
+		inv.add(str(it), 1)
+	var refused: bool = af.why_not("home_hook", true) != "" and af.why_not("fleetfind_0", false) != ""
+	for it in WAfter.SETS.round.items:
+		af.lay(str(it))
+	var laid_ok: bool = af.laid_count("round") == 6 and inv.count("home_hook") == 0 and af.set_done("round") and inv.count("coin") >= coin0 + 6
+	af.lay("home_hook", false)
+	var back: bool = inv.count("home_hook") == 1 and not af.laid("home_hook") and af.set_done("round")
+	var coin1 := inv.count("coin")
+	af.lay("home_hook")
+	var once: bool = inv.count("coin") == coin1 and af.laid("home_hook")
+	bits.append("shelf known=%s finds=%d refused=%s laid=%s back=%s once=%s" % [known, n_finds, refused, laid_ok, back, once])
+	var shelf_ok: bool = known and n_finds >= 30 and refused and laid_ok and back and once
+	# The piece: it opens with the third fire, and shows what is laid
+	var opens: bool = WBuildTiers.rung_of("keepsake_shelf") >= 0 and Items.PIECES.has("keepsake_shelf")
+	var sn: Node3D = builder._make("keepsake_shelf", false)
+	add_child(sn)
+	af.dress_shelf(sn)
+	var shows: bool = (sn.get_meta("holder") as Node3D).get_child_count() == 6
+	sn.queue_free()
+	bits.append("piece opens=%s shows=%s" % [opens, shows])
+	shelf_ok = shelf_ok and opens and shows
+	# 2. The Fleet at the Still Star's foot: only once it has burned; all six call the ships in
+	var star_ok := true
+	if still_star and still_star.placed():
+		inv.add("fleetfind_0", 1)
+		var shut: bool = af.why_not("fleetfind_0", true) != ""
+		flags["done_star3"] = true
+		var open: bool = af.star_open() and af.why_not("fleetfind_0", true) == ""
+		for it in WAfter.SETS.fleet.items:
+			if inv.count(str(it)) == 0:
+				inv.add(str(it), 1)
+		af.lay_fleet()
+		var fleet_in: bool = af.set_done("fleet") and af.laid_count("fleet") == 6
+		var night0 := night
+		night = true
+		player.place(gpos(still_star.site) + Vector3(4, 2, 0), 0.0)
+		af._ships_tick(true)
+		var ships: bool = is_instance_valid(af._ships) and af._ships.get_child_count() >= 6
+		af._star_tick()
+		var spot: bool = is_instance_valid(af._star_area)
+		night = night0
+		af._ships_tick(true)
+		star_ok = shut and open and fleet_in and ships and spot
+		bits.append("star shut=%s open=%s fleet=%s ships=%s spot=%s" % [shut, open, fleet_in, ships, spot])
+	else:
+		bits.append("star none")
+	# Every set laid: a step of renown
+	var picks0: int = skills.renown_picks
+	for k in WAfter.SETS:
+		for it in WAfter.SETS[k].items:
+			if not af.laid(str(it)):
+				inv.add(str(it), 1)
+				af.lay(str(it), true, bool(WAfter.SETS[k].get("star", false)))
+	var all_ok: bool = af.set_done(WAfter.ALL) or not still_star.placed()
+	var renowned: bool = skills.renown_picks == picks0 + 1 or not still_star.placed()
+	bits.append("all set=%s renown=%s" % [all_ok, renowned])
+	shelf_ok = shelf_ok and all_ok and renowned
+	# 3. Brynja's verse: each delve find shown is a line, and kept; a land's all, a storied fitting
+	var stor0 := inv.count("fittings_storied")
+	for f in WAfter.DELVE.frost:
+		inv.add(str(f), 1)
+	var asks: Array = af.talk_options("brynja").filter(func(o): return str(o[0]).begins_with("Show Brynja"))
+	var said := ""
+	for o in asks:
+		said = o[1].call()
+	var told: bool = asks.size() == 3 and WAfter.DELVE.frost.all(func(f): return flags.has("told_" + str(f))) and "verse" in said
+	var kept: bool = WAfter.DELVE.frost.all(func(f): return inv.count(str(f)) == 1) and inv.count("fittings_storied") == stor0 + 1
+	var quiet: bool = af.talk_options("brynja").filter(func(o): return str(o[0]).begins_with("Show Brynja")).is_empty()
+	bits.append("verse asks=%d told=%s kept=%s quiet=%s" % [asks.size(), told, kept, quiet])
+	var verse_ok: bool = asks.size() == 3 and told and kept and quiet
+	# 4. The epilogue tales: none before the page; after it, each where its world has the places
+	var keys := ["lena_ferry", "ketil_home", "round4"]
+	var offered := func(sid: String) -> bool:
+		for k in quests.offers:
+			for o in quests.offers[k]:
+				if o.get("story", "") == sid:
+					return true
+		return false
+	for f in ["done_croft1", "done_round3"]:
+		flags[f] = true
+	quests.offer_stories()
+	var none_before: bool = keys.all(func(sid): return not offered.call(sid))
+	flags["ending"] = "keeper"
+	quests.offer_stories()
+	var tales := {}
+	var tales_ok := none_before
+	for sid in keys:
+		var ready: bool = WIsleFolk.tale_ready(self, sid)
+		var got: bool = offered.call(sid)
+		var aims := true
+		if got:
+			var st: Dictionary = quests._story_offer(sid)
+			for i in (st.steps as Array).size():
+				var t = quests.target_of({"steps": st.steps, "stage": i})
+				aims = aims and t is Vector3
+			var words: bool = not "<dir" in WPlaces.words(str(st.pitch)) and not "<dir" in str(quests.step_text({"steps": st.steps, "stage": 0, "have": 0}))
+			aims = aims and words
+		tales[sid] = "%s/%s/%s" % [ready, got, aims]
+		tales_ok = tales_ok and got == ready and aims
+	var lena_ready: bool = WIsleFolk.tale_ready(self, "lena_ferry")
+	tales_ok = tales_ok and lena_ready
+	bits.append("tales before=%s %s" % [none_before, tales])
+	# 5. The rebuilding: the day after the page a town starts its new house; what it asks, brought, pays
+	visited["cinderwick"] = true
+	af._host_t = 0.0
+	af.host_tick(1.0)
+	var started: bool = int(flags.get("after_day", -1)) == day
+	day += 1
+	af._host_t = 0.0
+	af.host_tick(1.0)
+	var town := ""
+	for k in WPlaces.SETTLEMENTS:
+		if af.stage(k) == 1:
+			town = k
+	var turned: bool = town != "" and int(flags.get("after_next", 0)) == day + WAfter.REBUILD_DAYS
+	var ask: int = af.ask_open(town) if town != "" else 0
+	var asker := ""
+	for pid in WPlaces.PEOPLE:
+		if str(WPlaces.PEOPLE[pid].at) == town and people.has(pid):
+			asker = pid
+			break
+	inv.add("wood", 20)
+	var c2 := inv.count("coin")
+	var r0 := int(rep.get(town, 0))
+	var hopts: Array = af.talk_options(asker).filter(func(o): return "new house" in str(o[0])) if asker != "" else []
+	if not hopts.is_empty():
+		hopts[0][1].call()
+	var helped: bool = hopts.size() == 1 and af.ask_open(town) == 0 and inv.count("coin") == c2 + WAfter.HELP_COIN and int(rep.get(town, 0)) == r0 + WAfter.HELP_REP
+	var wn: Dictionary = {}
+	day += WAfter.REBUILD_DAYS
+	af._host_t = 0.0
+	af.host_tick(1.0)
+	var second := 0
+	for k in WPlaces.SETTLEMENTS:
+		second += af.stage(k)
+	if town != "":
+		player.place(gpos(WPlaces.spos(town)) + Vector3(0, 2, 0), 0.0)
+	af._houses_tick()
+	var house: bool = town != "" and af._houses.has(town) and is_instance_valid(af._houses[town][1])
+	for k in WPlaces.SETTLEMENTS:
+		if af.ask_open(k) > 0:
+			wn = af.goal(player.global_position)
+			break
+	var whatnow: bool = str(wn.get("title", "")).begins_with("The new house")
+	bits.append("rebuild started=%s town=%s turned=%s ask=%d helped=%s second=%d house=%s whatnow=%s" % [started, town, turned, ask, helped, second, house, whatnow])
+	var rebuild_ok: bool = started and turned and ask == 1 and helped and second == 2 and house and whatnow
+	# 6. The Night of the Fires: a gift at a lit beacon, once that night
+	var fd := day
+	while not WAfter.fire_day(fd, int(flags.after_day)):
+		fd += 1
+	day = fd
+	var night1 := night
+	night = true
+	if not 0 in lit:
+		lit.append(0)
+	player.place(beacon_nodes[0].pos + Vector3(6, 2, 0), 0.0)
+	var b0 := inv.count("beacon_oil")
+	var c3 := inv.count("coin")
+	af._t = 0.0
+	af._fire_tick()
+	af._fire_tick()
+	var fire: bool = af.fire_night(day) and inv.count("beacon_oil") == b0 + 1 and inv.count("coin") == c3 + 2
+	var not_fest: bool = not WFestivals.is_turn(fd)
+	night = night1
+	bits.append("fires night=%s gift=%s not_festival=%s" % [fd, fire, not_fest])
+	# 7. The keeping's wanted notices: more of them, further out, harder and better paid
+	var cap_ok: bool = wanted.cap() == WWanted.CAP + WWanted.KEEP_CAP
+	var keep_n := {}
+	for k in ["cinderwick", "gallowmere", "kiln", "hesk"]:
+		if not WPlaces.SETTLEMENTS.has(k):
+			continue
+		var nt0: Dictionary = wanted.notice_for(k, 0)
+		var nt: Dictionary = wanted.notice_for(k, WWanted.CAP)
+		if not nt.is_empty():
+			keep_n = {"keeping": nt.get("keeping", false), "tier": int(nt.tier), "coin": int(nt.coin), "first": int(nt0.get("coin", 0)),
+				"far": Vector2(nt.pos.x, nt.pos.z).distance_to(WPlaces.spos(k)) >= WWanted.KEEP_RMIN - 1.0}
+			break
+	var wanted_ok: bool = cap_ok and bool(keep_n.get("keeping", false)) and int(keep_n.get("tier", 0)) >= WWanted.KEEP_TIER and int(keep_n.get("coin", 0)) > int(keep_n.get("first", 0)) and bool(keep_n.get("far", false))
+	bits.append("wanted cap=%s %s" % [cap_ok, keep_n])
+	# 8. Renown past the mantle: the base, the cat, a far trophy, and a gift for every step after
+	var rk := WSkills.new()
+	rk.level = WSkills.MAX_LEVEL
+	rk.gain_renown(WSkills.RENOWN_STEP * 16)
+	var early := WSkills.new()
+	early.level = WSkills.MAX_LEVEL
+	early.gain_renown(WSkills.RENOWN_STEP * 10)
+	var waits: bool = early.reward_why("hearthstone") == "" and early.reward_why("cat_torc") != "" and early.reward_why("far_trophy") != ""
+	var hp0 := rk.build_hp_mult()
+	var places0 := rk.hall_places()
+	var picks: bool = rk.take_reward("hearthstone") and rk.take_reward("cat_torc") and rk.take_reward("far_trophy") and not rk.take_reward("far_trophy")
+	var gifts: bool = rk.take_reward("gift") and rk.take_reward("gift")
+	var does: bool = is_equal_approx(rk.build_hp_mult(), hp0 * WSkills.HEARTH_BUILD) and rk.hall_places() == places0 + 1 and rk.regen_mult(true) > rk.regen_mult(false) * 1.3
+	var keep_sk := skills
+	skills = rk
+	var c4 := inv.count("coin")
+	renown_taken("gift")
+	var gave: bool = inv.count("coin") == c4 + 6
+	_hall_keys["hush"] = true
+	var half: bool = is_equal_approx(power_k("hush"), 0.5)
+	_hall_keys.erase("hush")
+	skills = keep_sk
+	var rback := WSkills.new()
+	rback.from_data(rk.to_data())
+	var rkept: bool = rback.has_reward("cat_torc") and rback.rewards.count("gift") == 2
+	bits.append("renown waits=%s picks=%s gifts=%s does=%s gave=%s half=%s kept=%s" % [waits, picks, gifts, does, gave, half, rkept])
+	var renown_ok: bool = waits and picks and gifts and does and gave and half and rkept
+	# 9. What the road bot reads
+	var v2 := func(p) -> Array:
+		if p is Vector3:
+			return [p.x, p.z]
+		if p is Vector2:
+			return [p.x, p.y]
+		return []
+	var dd: Dictionary = af.dump(v2)
+	var dump_ok: bool = dd.tales.size() == 3 and dd.sets.size() == WAfter.SETS.size() and dd.places.has(WAfter.JETTY) and int(dd.wanted.extra) == WWanted.KEEP_CAP
+	var jn: bool = af.journal() != ""
+	bits.append("dump tales=%d sets=%d places=%s journal=%s" % [dd.tales.size(), dd.sets.size(), dd.places.keys(), jn])
+	var all: bool = shelf_ok and star_ok and verse_ok and tales_ok and rebuild_ok and fire and not_fest and wanted_ok and renown_ok and dump_ok and jn
+	for bt in bits:
+		print("POST9 " + bt)
+	print("POST9 shelf=%s star=%s verse=%s tales=%s rebuild=%s fires=%s wanted=%s renown=%s dump=%s" % [shelf_ok, star_ok, verse_ok, tales_ok, rebuild_ok, fire and not_fest, wanted_ok, renown_ok, dump_ok])
+	print("POST9 all=%s" % all)
+	get_tree().quit()
+
+
 func debug_fargear() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
@@ -27358,7 +28219,7 @@ func debug_late7() -> void:
 		# A tale's fire lit already: the lay's last step passes by itself
 		quests.quests["story_lay1"] = quests._story_offer("lay1")
 		quests.quests.story_lay1.state = "active"
-		quests.quests.story_lay1.stage = 1
+		quests.quests.story_lay1.stage = (quests.quests.story_lay1.steps as Array).size() - 1   # (its fire)
 		if not 8 in lit:
 			lit.append(8)
 		quests._place_things("story_lay1")
@@ -27389,4 +28250,416 @@ func debug_late7() -> void:
 		print("LATE7 " + bt)
 	print("LATE7 star=%s heralds=%s ready=%s" % [star_ok, her_ok, dump_ok])
 	print("LATE7 all=%s" % all_ok)
+	get_tree().quit()
+
+
+## Testing aid: the late road's ninth part (0.40). 1. The three bowls are kept three ways: the Sun Bowl only by day,
+## its carry lost when the dust wall comes over the coal, the Horn Bowl's herd gone into the mound if not ridden down;
+## a lost trial gives its oil back and keeps nothing; an older world's bowls (flags) stay kept. 2. The bowl tale's
+## choice: told to the helper, the bowl is fed (no oil to keep it again) and the helper's town remembers. 3. Sigrun's
+## word: the three shores step stands before the eighth count, points at a shore not yet set foot on, passes once all
+## three are known, and older saves come to it (or keep the count they were at). 4. The Lay's choice of where the
+## keepers' names hang, and the post that shows it. 5. The lighthouses: five lanes, five twists, each pair alike.
+func debug_late9() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	_debug_room(6)
+	var bits: Array = []
+	var flags0: Dictionary = flags.duplicate(true)
+	var lit0: Array = lit.duplicate()
+	var vis0: Dictionary = visited.duplicate(true)
+	var pp := player.global_position
+	# 1. The bowls' trials
+	var kinds_ok: bool = WBowls.trial("frost") == "hold" and WBowls.trial("sun") == "carry" and WBowls.trial("steppe") == "chase" \
+		and WBowls.BOWLS.values().all(func(b): return str(b.get("move", "")) != "" and str(b.get("move_text", "")) != "")
+	var sun := shrine_bowl("sun")
+	var stp := shrine_bowl("steppe")
+	var bowls_ok := false
+	if not sun.is_empty() and not stp.is_empty() and not trials.carry_goal("sun").is_empty():
+		for land in ["sun", "steppe"]:
+			for f in ["shrine_", "bowlcoal_", "trial_", "bowlfed_"]:
+				flags.erase(f + land)
+		for b in shrine_bowls:
+			_shrine_bowl_show(b)
+		var goal_d: float = Vector2(sun.pos.x, sun.pos.z).distance_to(Vector2(trials.carry_goal("sun")[1].x, trials.carry_goal("sun")[1].z))
+		var prompts: bool = "carry its coal to" in str((sun.area as Area3D).get_meta("prompt", "")) and "ride down the herd" in str((stp.area as Area3D).get_meta("prompt", ""))
+		# The Sun Bowl will not take oil at night (the oil stays in the pack)
+		player.place(sun.pos + Vector3(3, 0.6, 3), 0.0)
+		await get_tree().create_timer(0.4).timeout
+		inv.take("oil", inv.count("oil"))
+		inv.add("oil", 1)
+		night = true
+		_shrine_bowl_used(sun)
+		await get_tree().create_timer(0.3).timeout
+		var by_day: bool = not trials.active("sun") and inv.count("oil") == 1
+		night = false
+		# Begun and left to stand at the bowl: the wall comes over the coal, the oil comes back, nothing is kept
+		_shrine_bowl_used(sun)
+		await get_tree().create_timer(0.3).timeout
+		var carried: bool = trials.active("sun") and inv.count("oil") == 0 and str(trials.runs.sun.kind) == "carry"
+		var hint_goal: bool = trials.goal_name("sun") in str(coal_hint(sun)[0])
+		var to_goal = trial_target("sun")
+		var aims: bool = to_goal is Vector3 and (to_goal as Vector3).distance_to(trials.runs.sun.goal) < 1.0
+		for k in 20:
+			if not trials.active("sun"):
+				break
+			trials.host_tick(3.0)
+			await get_tree().process_frame
+		await get_tree().create_timer(0.4).timeout
+		var caught: bool = not trials.active("sun") and inv.count("oil") == 1 and not flags.has("trial_sun") and not flags.has("bowlcoal_sun")
+		_clear_near(sun.pos, 200.0)
+		# The Horn Bowl: the herd runs (faster than a runner), and goes into the mound if nobody rides it down
+		player.place(stp.pos + Vector3(3, 0.6, 3), 0.0)
+		await get_tree().create_timer(0.4).timeout
+		_shrine_bowl_used(stp)
+		await get_tree().create_timer(0.3).timeout
+		var ran: bool = trials.active("steppe") and inv.count("oil") == 0 and WBowls.HERD_SPEED > player.run_speed
+		var h0: Vector3 = trials.herd_pos("steppe")
+		trials.host_tick(1.0)
+		var moves: bool = trials.herd_pos("steppe").distance_to(h0) > 4.0 and trial_target("steppe") is Vector3
+		var herd_hint: bool = "herd" in str(coal_hint(stp)[0])
+		for k in 30:
+			if not trials.active("steppe"):
+				break
+			trials.host_tick(10.0)
+			await get_tree().process_frame
+		await get_tree().create_timer(0.4).timeout
+		var lost: bool = not trials.active("steppe") and inv.count("oil") == 1 and not flags.has("trial_steppe")
+		_clear_near(stp.pos, 300.0)
+		# An older world: its bowls kept the old way (the flags) stay kept, and a bowl tale at its trial passes
+		flags["trial_steppe"] = true
+		flags["shrine_steppe"] = true
+		_shrine_bowl_show(stp)
+		var again: bool = "again" in str((stp.area as Area3D).get_meta("prompt", ""))
+		quests.quests["story_bowl_steppe"] = quests._story_offer("bowl_steppe")
+		quests.quests.story_bowl_steppe.state = "active"
+		quests.quests.story_bowl_steppe.stage = 1
+		quests._place_things("story_bowl_steppe")
+		var old_ok: bool = again and int(quests.quests.story_bowl_steppe.stage) == 2
+		# 2. The tale's choice: told to the helper, the bowl is fed and the helper's town remembers
+		var q: Dictionary = quests.quests.story_bowl_steppe
+		var yeva_rep := int(rep.get("hornring", 0))
+		var oil0 := inv.count("oil")
+		var helper_says := ""
+		var teller_offers: bool = quests.talk_options("ileana").size() > 0
+		for o in quests.talk_options("yeva"):
+			helper_says = str(o[1].call())
+		await get_tree().create_timer(0.5).timeout
+		var fed: bool = flags.has("bowlfed_steppe") and not flags.has("bowlkeep_steppe") and int(rep.get("hornring", 0)) >= yeva_rep + 4 \
+			and inv.count("oil") == oil0 + 2 and str(q.state) == "done" and helper_says.length() > 80 and teller_offers
+		_shrine_bowl_show(stp)
+		var fed_prompt: bool = "no oil wanted" in str((stp.area as Area3D).get_meta("prompt", ""))
+		inv.take("oil", inv.count("oil"))
+		_shrine_bowl_used(stp)
+		await get_tree().create_timer(0.3).timeout
+		var free: bool = trials.active("steppe") and fed_prompt
+		trials._end("steppe", false, "x")
+		await get_tree().create_timer(0.3).timeout
+		var no_refund: bool = inv.count("oil") == 0
+		_clear_near(stp.pos, 300.0)
+		quests.quests.erase("story_bowl_steppe")
+		bowls_ok = kinds_ok and prompts and by_day and carried and hint_goal and aims and caught and ran and moves and herd_hint and lost and old_ok and fed and free and no_refund
+		bits.append("bowls kinds=%s prompts=%s by_day=%s carried=%s hint=%s aims=%s caught=%s goal=%s(%.0f m) ran=%s moves=%s herd_hint=%s lost=%s old=%s fed=%s free=%s no_refund=%s" % [
+			kinds_ok, prompts, by_day, carried, hint_goal, aims, caught, trials.goal_name("sun"), goal_d, ran, moves, herd_hint, lost, old_ok, fed, free, no_refund])
+	else:
+		bits.append("bowls none")
+		bowls_ok = kinds_ok
+	player.place(pp, 0.0)
+	await get_tree().create_timer(0.3).timeout
+	# 3. Sigrun's word: the three shores before the eighth
+	var steps: Array = WQuests.MAIN.map(func(x): return str(x.t))
+	var si: int = steps.find("shores")
+	var placed: bool = si > 0 and str(WQuests.MAIN[si - 1].get("who", "")) == "sigrun" and str(WQuests.MAIN[si + 1].t) == "count" and int(WQuests.MAIN[si + 1].n) == 8 \
+		and "three shores" in str(WQuests.MAIN[si - 1].say) and WQuests.MAIN_V == 4
+	var remap: bool = WQuests._main_moved(si - 1, 3) == si - 1 and WQuests._main_moved(si, 3) == si + 1 and WQuests._main_moved(si + 1, 4) == si + 1
+	var mq: Dictionary = quests.quests.main
+	var mq0: Dictionary = mq.duplicate(true)
+	lit.clear()
+	for i in 7:
+		lit.append(i)
+	for land in WQuests.SHORES:
+		visited.erase("isle_" + land)
+	visited["isle_frost"] = true
+	mq.stage = si
+	mq.state = "active"
+	quests._place_things("main")
+	var waits: bool = int(mq.stage) == si and "1 / 3" in quests.step_text(mq) and quests.next_hint(mq).begins_with("Next: ")
+	var st = quests.target_of(mq)
+	var near_shore: bool = st is Vector3 and str(terrain.isle_at(st.x, st.z, 1.2).get("key", "")) in ["sun", "steppe"]
+	quests.on_event("move", {"pos": player.global_position})
+	await get_tree().create_timer(0.3).timeout
+	var stays: bool = int(mq.stage) == si
+	visited["isle_sun"] = true
+	visited["isle_steppe"] = true
+	quests.on_event("move", {"pos": player.global_position})
+	await get_tree().create_timer(0.5).timeout
+	var passed: bool = int(mq.stage) == si + 1
+	# Eight lit before the shores: the step has had its day, and the count it comes to passes too
+	for land in WQuests.SHORES:
+		visited.erase("isle_" + land)
+	mq.stage = si
+	lit.append(7)
+	quests._place_things("main")
+	await get_tree().create_timer(0.3).timeout
+	var eighth: bool = int(mq.stage) >= si + 2
+	var words: bool = WQuests.SHORES.all(func(l): return str(WBowls.of(l).get("shore_word", "")).length() > 60)
+	quests.quests.main = mq0
+	lit = lit0.duplicate()
+	visited = vis0
+	var shores_ok: bool = placed and remap and waits and near_shore and stays and passed and eighth and words
+	bits.append("shores step=%d placed=%s remap=%s waits=%s near=%s stays=%s passed=%s eighth=%s words=%s" % [si, placed, remap, waits, near_shore, stays, passed, eighth, words])
+	# 4. The Lay's choice: the names at Corvin's gate, or home to Hearthholm
+	var lay_ok := false
+	if heralds and people.has("brynja") and people.has("corvin"):
+		var ls: Array = WQuests.STORIES.lay1.steps
+		var ci: int = ls.map(func(x): return str(x.t)).find("choose")
+		var whos: Array = (ls[ci].opts as Array).map(func(o): return str(o.who)) if ci >= 0 else []
+		var shaped: bool = ci == 1 and str(ls[ls.size() - 1].t) == "kindle" and whos == ["corvin", "brynja"]
+		quests.quests["story_lay1"] = quests._story_offer("lay1")
+		var lq: Dictionary = quests.quests.story_lay1
+		lq.state = "active"
+		lq.stage = ci
+		var g0 := int(rep.get("gallowmere", 0))
+		var bo0 := inv.count("beacon_oil")
+		for o in quests.talk_options("corvin"):
+			o[1].call()
+		await get_tree().create_timer(0.5).timeout
+		var at_gate: bool = flags.has("names_gallowmere") and int(rep.get("gallowmere", 0)) >= g0 + 4 and inv.count("beacon_oil") == bo0 + 1 and int(lq.stage) == ci + 1
+		# The post stays at the gate once she has gone home (the road done); the other choice takes it home with her
+		for f in ["done_keeper_frost", "done_keeper_sun", "done_keeper_steppe", "done_main"]:
+			flags[f] = true
+		heralds._t = 0.0
+		heralds.local_tick(0.1)
+		var stays_post: bool = heralds.post_stays() and is_instance_valid(heralds._post) and Vector2(heralds._post.global_position.x, heralds._post.global_position.z).distance_to(WPlaces.spos(WHeralds.SOUTH)) < 60.0
+		flags.erase("names_gallowmere")
+		flags["names_hearthholm"] = true
+		heralds._t = 0.0
+		heralds.local_tick(0.1)
+		var goes_home: bool = not heralds.post_stays() and is_instance_valid(heralds._post) and Vector2(heralds._post.global_position.x, heralds._post.global_position.z).distance_to(WPlaces.spos("hearthholm")) < 60.0
+		quests.quests.erase("story_lay1")
+		quests.offers.erase("hearthholm")
+		lay_ok = shaped and at_gate and stays_post and goes_home
+		bits.append("lay shaped=%s at_gate=%s stays=%s home=%s" % [shaped, at_gate, stays_post, goes_home])
+	else:
+		bits.append("lay none")
+	flags = flags0.duplicate(true)
+	heralds._t = 0.0
+	heralds.local_tick(0.1)
+	# 5. The lighthouses: five lanes, five twists, each pair alike
+	var lights_ok := false
+	if lights and not lights.houses.is_empty():
+		var by_lane := {}
+		for i in lights.houses.size():
+			var lane: String = lights.houses[i].lane
+			if not by_lane.has(lane):
+				by_lane[lane] = []
+			by_lane[lane].append(str(lights.twist(i).kind))
+		var kinds := {}
+		var pairs := true
+		for lane in by_lane:
+			pairs = pairs and (by_lane[lane] as Array).size() == 2 and by_lane[lane][0] == by_lane[lane][1]
+			kinds[by_lane[lane][0]] = true
+		var five: bool = by_lane.size() == 5 and kinds.size() == 5
+		var find_kind := func(k: String, nth: int) -> int:
+			for i in lights.houses.size():
+				if str(lights.twist(i).kind) == k and lights.pair_index(i) == nth:
+					return i
+			return -1
+		for i in lights.houses.size():
+			flags.erase("house_%d" % i)
+			flags.erase("wreck_%d" % i)
+		lights.refresh()
+		# Lens: one lamp of oil, one of glass
+		var l0: int = find_kind.call("lens", 0)
+		var l1: int = find_kind.call("lens", 1)
+		var lens: bool = l0 >= 0 and l1 >= 0 and lights.cost(l0)[0][0] == "oil" and lights.cost(l1)[0][0] == "lens_glass"
+		# Wreck: refused until the barge is stripped, then it takes one oil
+		var wi: int = find_kind.call("wreck", 0)
+		inv.take("oil", inv.count("oil"))
+		inv.add("oil", 3)
+		lights._touched(wi)
+		await get_tree().create_timer(0.3).timeout
+		var refused: bool = not lights._holding.has(wi) and "Strip" in str(lights.houses[wi].area.get_meta("prompt", ""))
+		var steel0 := inv.count("dome_steel")
+		_rq_house_wreck(Net.me(), wi)
+		await get_tree().create_timer(0.4).timeout
+		var stripped: bool = lights.stripped(wi) and inv.count("dome_steel") == steel0 + 2
+		lights._touched(wi)
+		await get_tree().create_timer(0.4).timeout
+		var wreck: bool = refused and stripped and lights._holding.has(wi) and inv.count("oil") == 2
+		lights._holding.erase(wi)
+		# Fog: the lamp gutters; trimmed it holds, untrimmed it loses ground
+		var fi: int = find_kind.call("fog", 0)
+		lights.start(Net.me(), fi)
+		await get_tree().create_timer(0.3).timeout
+		var tw: Dictionary = lights.twist(fi)
+		for k in int(tw.every):
+			lights._fog_tick(fi)
+		await get_tree().create_timer(0.2).timeout
+		var gutters: bool = lights.guttering.has(fi) and "Trim" in str(lights.houses[fi].area.get_meta("prompt", ""))
+		lights._touched(fi)
+		await get_tree().create_timer(0.3).timeout
+		var trimmed: bool = not lights.guttering.has(fi)
+		var h0 := float(lights._holding[fi])
+		for k in int(tw.every) + int(tw.trim) + 1:
+			lights._fog_tick(fi)
+		await get_tree().create_timer(0.2).timeout
+		var lost_ground: bool = float(lights._holding[fi]) >= h0 + float(tw.lost) - 0.1
+		var env := Environment.new()
+		player.place(lights.houses[fi].pos + Vector3(0, 2.0, 3.5), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		lights.apply_env(env)
+		var foggy: bool = env.fog_density >= 0.02
+		lights._holding.erase(fi)
+		lights._trim.erase(fi)
+		var fog: bool = gutters and trimmed and lost_ground and foggy
+		# Eels by day, the drowned by night; the grey horses on the Steppe lane
+		var ei: int = find_kind.call("eels", 0)
+		night = false
+		var day_w: Array = lights.wave_kinds(ei, 0)
+		night = true
+		var night_w: Array = lights.wave_kinds(ei, 0)
+		night = false
+		var eels: bool = day_w.filter(func(k): return k == "weed_eel").size() >= 3 and night_w.filter(func(k): return k == "weed_eel").size() <= 1
+		var horses: bool = "nykur" in lights.wave_kinds(find_kind.call("horses", 0), 1)
+		var lines: bool = WLights.TWISTS.values().all(func(t): return str(t.line).length() > 40)
+		for i in lights.houses.size():
+			flags.erase("house_%d" % i)
+			flags.erase("wreck_%d" % i)
+		lights.refresh()
+		player.place(pp, 0.0)
+		lights_ok = five and pairs and lens and wreck and fog and eels and horses and lines
+		bits.append("lights lanes=%d kinds=%s pairs=%s lens=%s wreck=%s(refused=%s stripped=%s) fog=%s(gutters=%s trimmed=%s lost=%s foggy=%s) eels=%s horses=%s lines=%s" % [
+			by_lane.size(), kinds.keys(), pairs, lens, wreck, refused, stripped, fog, gutters, trimmed, lost_ground, foggy, eels, horses, lines])
+	else:
+		bits.append("lights none")
+	for e in enemies:
+		if is_instance_valid(e) and e.is_alive() and (e.has_meta("house") or e.has_meta("trial")):
+			e.die(false)
+	flags = flags0
+	lit = lit0
+	for bt in bits:
+		print("LATE9 " + bt)
+	print("LATE9 bowls=%s shores=%s lay=%s lights=%s" % [bowls_ok, shores_ok, lay_ok, lights_ok])
+	print("LATE9 all=%s" % (bowls_ok and shores_ok and lay_ok and lights_ok))
+	get_tree().quit()
+
+
+## Testing aid: the late road's pace (0.41). Sigrun's three shores no longer hold the eighth fire back: 1. a shore
+## counts once sailed in close under it (seen from the deck), as well as once set foot on; 2. a fitting heart in the
+## pack passes the step, and the shores not yet seen stay on the eighth's count as goals (and are still counted from
+## the deck); 3. the step's words and Sigrun's say tell of both; the step list is as it was (MAIN_V 4: no remap, older
+## saves as they were); 4. a respawn never picks a visited mark that is not a town.
+func debug_pace10() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	_debug_room(6)
+	var bits: Array = []
+	var lit0: Array = lit.duplicate()
+	var vis0: Dictionary = visited.duplicate(true)
+	var pp := player.global_position
+	var steps: Array = WQuests.MAIN.map(func(x): return str(x.t))
+	var si: int = steps.find("shores")
+	var say: String = str(WQuests.MAIN[si - 1].get("say", ""))
+	var words: bool = si > 0 and WQuests.MAIN_V == 4 and WQuests.MAIN_INSERTS.size() == 3 and "from the deck" in say and "take it" in say \
+		and "sail in close" in str(WQuests.MAIN[si].text) and "heart" in str(WQuests.MAIN[si].text) and str(WQuests.MAIN[si + 1].t) == "count"
+	bits.append("words step=%d ok=%s" % [si, words])
+	# 1. From the deck: a point at sea close in under the Sunward Reach
+	var mq: Dictionary = quests.quests.main
+	var mq0: Dictionary = mq.duplicate(true)
+	lit.clear()
+	for i in 7:
+		lit.append(i)
+	for land in WQuests.SHORES:
+		visited.erase("isle_" + land)
+		visited.erase("shore_seen_" + land)
+	visited["isle_frost"] = true
+	for h in HEARTS:
+		inv.take(h, inv.count(h))
+	mq.stage = si
+	mq.state = "active"
+	var sea_ok := false
+	var sea_at := Vector3.INF
+	var il: Dictionary = {}
+	for x in terrain.isles:
+		if str(x.key) == "sun":
+			il = x
+	if not il.is_empty():
+		for a in 72:
+			for k in [1.08, 1.15, 1.22]:
+				var c: Vector2 = il.c + Vector2.from_angle(a * TAU / 72.0) * float(il.r) * k
+				if sea_at == Vector3.INF and terrain.is_water(c.x, c.y, 0.5) and str(terrain.isle_at(c.x, c.y, WQuests.SHORE_SEA).get("key", "")) == "sun":
+					sea_at = Vector3(c.x, WIsles.SEA_Y, c.y)
+	var far_off := false
+	var deck := false
+	var stays := false
+	if sea_at != Vector3.INF:
+		# Out at sea far from any shore: nothing counts
+		quests.on_event("move", {"pos": Vector3(il.c.x, WIsles.SEA_Y, il.c.y) + Vector3(float(il.r) * 3.0, 0, 0)})
+		far_off = not visited.has("shore_seen_sun")
+		quests.on_event("move", {"pos": sea_at})
+		await get_tree().create_timer(0.5).timeout
+		deck = visited.has("shore_seen_sun") and not visited.has("isle_sun") and not quests.shores_left().has("sun") and "2 / 3" in quests.step_text(mq)
+		stays = int(mq.stage) == si   # the Pale Steppe not yet looked on
+		sea_ok = far_off and deck and stays
+		bits.append("deck at=(%.0f, %.0f) far_off=%s seen=%s stays=%s" % [sea_at.x, sea_at.z, far_off, deck, stays])
+	else:
+		bits.append("deck none")
+		sea_ok = il.is_empty()
+	# 2. A heart in the pack: the step passes, and the steppe stays as a goal on the count
+	visited.erase("shore_seen_sun")
+	inv.add("heart_steppe", 1)
+	quests.on_event("move", {"pos": pp})
+	await get_tree().create_timer(0.5).timeout
+	var passed: bool = int(mq.stage) == si + 1
+	var goals: bool = "Still to look on, for Sigrun" in quests.step_text(mq) and "the Pale Steppe" in quests.step_text(mq) and "the Sunward Reach" in quests.step_text(mq)
+	var still_counts := true
+	if sea_at != Vector3.INF:
+		quests.on_event("move", {"pos": sea_at})
+		await get_tree().create_timer(0.2).timeout
+		still_counts = visited.has("shore_seen_sun") and not "the Sunward Reach" in quests.step_text(mq)
+	# ... and on a load (the host's _place_things) too
+	mq.stage = si
+	quests._place_things("main")
+	await get_tree().create_timer(0.3).timeout
+	var on_load: bool = int(mq.stage) == si + 1
+	inv.take("heart_steppe", 1)
+	# Without a heart and with a shore left, the step waits as before
+	mq.stage = si
+	visited.erase("shore_seen_sun")
+	quests._place_things("main")
+	await get_tree().create_timer(0.3).timeout
+	var waits: bool = int(mq.stage) == si
+	# A near isle's heart does not fit the eighth bowl in a new world: it does not pass the step
+	inv.add("heart_quiet", 1)
+	quests._place_things("main")
+	await get_tree().create_timer(0.3).timeout
+	var near_no: bool = flags.has("near_heart_ok") or int(mq.stage) == si
+	inv.take("heart_quiet", 1)
+	var heart_ok: bool = passed and goals and still_counts and on_load and waits and near_no
+	bits.append("heart passed=%s goals=%s still_counts=%s on_load=%s waits=%s near=%s" % [passed, goals, still_counts, on_load, waits, near_no])
+	quests.quests.main = mq0
+	lit = lit0.duplicate()
+	# 4. A respawn picks towns only
+	visited = {"isle_frost": true, "shore_seen_sun": true, "cinderwick": true}
+	var bed0 = bedroll
+	bedroll = null
+	player.place(gpos(WPlaces.spos("cinderwick")) + Vector3(2000, 0, 2000), 0.0)
+	var rp := respawn_point()
+	var spawn_ok: bool = Vector2(rp.x, rp.z).distance_to(WPlaces.spos("cinderwick")) < 10.0
+	bedroll = bed0
+	visited = vis0
+	player.place(pp, 0.0)
+	bits.append("spawn=%s" % spawn_ok)
+	for bt in bits:
+		print("PACE10 " + bt)
+	print("PACE10 all=%s" % (words and sea_ok and heart_ok and spawn_ok))
 	get_tree().quit()

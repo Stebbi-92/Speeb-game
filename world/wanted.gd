@@ -24,6 +24,15 @@ const FITTING_EVERY := 3     ## every third named one of a land pays a fitting t
 const HP_MULT := 1.5         ## a named one is tougher than a common champion (on top of the champion's own)
 const LOST_DAYS := 8         ## a mark never brought in: the named one is said to walk again
 const ESCORT := [2, 4]
+## The keeping (0.40): after the page each town puts up KEEP_CAP more, past its first CAP: seen further out, on ground
+## of danger KEEP_TIER or worse, tougher and better guarded, and paid better (always a fitting).
+const KEEP_CAP := 3
+const KEEP_RMIN := 500.0
+const KEEP_RMAX := 1300.0
+const KEEP_TIER := 3
+const KEEP_COIN := 12
+const KEEP_HP := 1.5
+const KEEP_ESCORT := 2
 
 ## Names, and what the waste calls them by the land they walk.
 const FIRST := ["Orrin", "Sull", "Maddoc", "Vesk", "Grell", "Odda", "Harl", "Teg", "Brisk", "Mother Kell", "Old Ruck", "Fenn",
@@ -144,11 +153,12 @@ func notice_for(k: String, n: int) -> Dictionary:
 	var shore := str(WPlaces.SETTLEMENTS[k].get("shore", ""))
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("%d:%s:%d:wanted" % [int(w.world_seed), k, n])
+	var keep := n >= CAP   # one of the keeping's: further out, on harder ground
 	var at = null
 	for pass_i in 2:
 		for t in 500:
-			var p := centre + Vector2.from_angle(r.randf() * TAU) * r.randf_range(RMIN, RMAX)
-			if _fits(p, k, land, shore, pass_i == 0):
+			var p := centre + Vector2.from_angle(r.randf() * TAU) * (r.randf_range(KEEP_RMIN, KEEP_RMAX) if keep else r.randf_range(RMIN, RMAX))
+			if _fits(p, k, land, shore, pass_i == 0, KEEP_TIER if keep and pass_i == 0 else MIN_TIER):
 				at = p
 				break
 		if at != null:
@@ -167,11 +177,16 @@ func notice_for(k: String, n: int) -> Dictionary:
 	var ep: Array = (EPITHETS.get(land, []) as Array) + EPITHETS_ANY
 	var nm := "%s the %s" % [FIRST[(a + n * 7) % FIRST.size()], ep[(b + n * 5) % ep.size()]]
 	var tier: int = w.tier_at(pos)
-	return {"n": n, "name": nm, "form": plain[r.randi() % plain.size()], "pos": pos, "land": w.land_at(pos), "tier": tier,
+	var nt := {"n": n, "name": nm, "form": plain[r.randi() % plain.size()], "pos": pos, "land": w.land_at(pos), "tier": tier,
 		"trait": TRAITS[r.randi() % TRAITS.size()], "coin": COIN_BASE + COIN_TIER * tier, "taken": false, "slain": false, "slain_day": -1, "day": int(w.day)}
+	if keep:
+		nt.keeping = true
+		nt.tier = maxi(tier, KEEP_TIER)
+		nt.coin = COIN_BASE + COIN_TIER * int(nt.tier) + KEEP_COIN
+	return nt
 
 
-func _fits(p: Vector2, k: String, land: String, shore: String, strict: bool) -> bool:
+func _fits(p: Vector2, k: String, land: String, shore: String, strict: bool, min_tier := MIN_TIER) -> bool:
 	var p3 := Vector3(p.x, 0, p.y)
 	if shore != "":
 		var il: Dictionary = w.terrain.isle_at(p.x, p.y, 1.0)
@@ -186,7 +201,7 @@ func _fits(p: Vector2, k: String, land: String, shore: String, strict: bool) -> 
 		return false
 	if w.terrain.height_at(p.x, p.y) < WIsles.SEA_Y + 2.0:
 		return false
-	if w.tier_at(p3) < MIN_TIER or w.safe_at(w.gpos(p)) or w.settlement_at(p3, 140.0) != "":
+	if w.tier_at(p3) < min_tier or w.safe_at(w.gpos(p)) or w.settlement_at(p3, 140.0) != "":
 		return false
 	if w.terrain.normal_at(p.x, p.y).y < 0.8:
 		return false
@@ -234,11 +249,16 @@ func host_tick(dt: float) -> void:
 			_tell(k, "Word comes to %s: %s walks again. The price stands." % [WPlaces.SETTLEMENTS[k].name, c.name])
 
 
+## Notices a town puts up in all: CAP, and KEEP_CAP more once the page is settled (the keeping).
+func cap() -> int:
+	return CAP + (KEEP_CAP if w.has_method("keeping") and w.keeping() else 0)
+
+
 ## Whether a town may post now.
 func may_post(k: String) -> bool:
 	var ru := rule_of(k)
 	var r := rec(k)
-	if not cur(k).is_empty() or hunted(k).size() >= CAP or int(w.day) < int(r.wait):
+	if not cur(k).is_empty() or hunted(k).size() >= cap() or int(w.day) < int(r.wait):
 		return false
 	if w.most_lit() < int(ru.from_beacons):   # by the most fires that ever burned, as every fire's opening goes
 		return false
@@ -287,7 +307,7 @@ func rise(k: String) -> LesserSpeeb:
 		return null
 	if e.champion == "":
 		e.become_champion(str(c.trait))
-	e.max_hp *= HP_MULT
+	e.max_hp *= HP_MULT * (KEEP_HP if c.get("keeping", false) else 1.0)
 	e.hp = e.max_hp
 	e.set_meta("wanted", "%s:%d" % [k, int(c.n)])
 	e.set_meta("wanted_name", str(c.name))
@@ -297,7 +317,7 @@ func rise(k: String) -> LesserSpeeb:
 	_foe[k] = e
 	var roster: Array = w.forms_at(pos).filter(func(f): return not f in ["saucer", "unseen", "elite", "box_cat"] and not LesserSpeeb.BOSSES.has(f))
 	if not roster.is_empty():
-		for i in randi_range(ESCORT[0], ESCORT[1]):
+		for i in randi_range(ESCORT[0], ESCORT[1]) + (KEEP_ESCORT if c.get("keeping", false) else 0):
 			w._spawn_near(roster[randi() % roster.size()], pos, 3.0, 9.0, true)
 	return e
 
@@ -346,6 +366,9 @@ func claim(by: int, k: String, n: int) -> void:
 	var fit := ""
 	if int(lands[lk]) % FITTING_EVERY == 0:
 		fit = "fittings_rare" if int(lands[lk]) % (FITTING_EVERY * 2) == 0 or int(c.tier) >= 4 else "fittings_fine"
+		pay.append([fit, 1])
+	elif c.get("keeping", false):
+		fit = "fittings_fine"   # the keeping's always pay a fitting
 		pay.append([fit, 1])
 	r.hunted.append(str(c.name))
 	r.cur = {}
