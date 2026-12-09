@@ -2500,8 +2500,9 @@ func die(slain: bool) -> void:
 	if slain:
 		level.sfx("fall_heavy" if spec.get("size", 1.0) >= 1.5 else "fall", -4, global_position)
 	var mine := credit if puppet else last_hitter == Net.me()
+	if Net.authority() and not puppet:
+		level.foes.erase(net_id)   # solo too: only a host's net tick swept the list, so solo kept every freed foe
 	if Net.is_host() and not puppet:
-		level.foes.erase(net_id)
 		Net.foe_died(net_id, slain, last_hitter)
 	if slain:
 		level.burst(global_position, head.fur)
