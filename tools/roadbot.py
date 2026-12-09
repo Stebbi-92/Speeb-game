@@ -364,7 +364,10 @@ WAY_WALK = 60.0       # a stone this near a spot is walked to on foot
 WANTED_NEAR = 120.0   # a town's notice is read when the fellowship comes this near its heart (the talk screen)
 WANTED_TAKEN = 0.4    # of open notices read on the way, the share a normal fellowship takes up then and there
 WANTED_FIGHT = 8.0    # a champion with 1.5x health and 2-4 escorts, for a ready fellowship (a great one is 18)
-WANTED_SPOT = (300.0, 900.0)  # later notices: a spot this far from the town (the dump carries each town's first)
+WANTED_SPOT = (300.0, 900.0)  # later notices: a spot this far from the town (older dumps carry each town's first only)
+WANTED_WALK = 6.0     # a walking one (0.41): not at the first of its two ruins on the day, so on to the other
+# Ruin happenings (world/ruin_events.gd): when a ruin's guard rises, now and then a squatter, a wired cache or a nest
+RUIN_EVENT_MIN = {"squatter": 1.5, "cache": 1.0, "nest": 3.0}
 
 # The ending (world/quests.gd "ferryway", world/hall.gd, world/wasteland.gd _rq_ending): when the road is done Lena
 # at Gallowmere offers the Ferryman's Way. Talk; walk to the Lake Stair (24 m from the ninth beacon toward
@@ -516,6 +519,8 @@ class Bot:
         self.wanted_todo = []
         self.wanted_n = {}
         self.wanted_done = 0    # [minutes when the road was done, minutes at the page]
+        self.wanted_ways = {}   # way -> notices hunted
+        self.ruin_events = {}   # "kind:land" -> happenings met at ruins
         self.sea_rng = random.Random(seed * 7919 + 17)   # the sea's own chances, so the rest of the road keeps its draws
         self.fleet_night = -1     # the night a grey ship last came
         self.fleet_found = 0      # the Drowned Fleet's keepsakes found
@@ -873,6 +878,7 @@ class Bot:
             pass
         else:
             self.note("ruin", "A ruin's story: %s" % name, goal=False)
+            self.ruin_event(pid, name)
         r = self.ruin_by.get(pid)
         if r and not r["far"] and r.get("land") in HOME_LANDS and not r["id"].startswith(("isle_", "wreck_")):
             self.found.add(pid)
@@ -889,6 +895,26 @@ class Bot:
             if all(x["id"] in self.found for x in self.d["ruins"] if x["far"] == land) and land not in self.surveyed:
                 self.surveyed.add(land)
                 self.note("survey", "Surveyed all of %s" % land, milestone=True)
+
+    def ruin_event(self, pid, name):
+        """A ruin's guard rising may bring a happening (world/ruin_events.gd roll): logged, with a minute or two."""
+        rules = self.d.get("ruin_events")
+        r = self.ruin_by.get(pid)
+        if not rules or not r or not r.get("happen"):
+            return
+        t = max(1, min(5, int(r.get("tier") or self.tier_of(r["pos"]))))
+        if self.rng.random() >= float(rules["chance"][t]):
+            return
+        if not r["far"] and dist(r["pos"], self.d["start"]) < GENTLE:
+            kind = "squatter"
+        else:
+            ws = rules["weights"]
+            kind = self.rng.choices(list(ws.keys()), [ws[k][t] for k in ws])[0]
+        land = r["far"] or ("waste late" if len(self.lit) >= int(rules.get("late_fires", 8)) else "waste")
+        self.spend(RUIN_EVENT_MIN.get(kind, 1.0), side=True)
+        key = "%s:%s" % (kind, land)
+        self.ruin_events[key] = self.ruin_events.get(key, 0) + 1
+        self.note("ruin_event", "At %s: %s (%s)" % (name, kind, land), goal=False)
 
     def rare(self, pid, name):
         """A rare place (world/rares.gd): its guard risen and beaten, or its rite done; its named find. A rite of the
@@ -1355,7 +1381,13 @@ class Bot:
             s = [x for x in self.d["settlements"] if x["k"] == k][0]
             n, _ = self.wanted_n.get(k, (0, -99))
             first = [x for x in self.d.get("wanted", []) if x.get("town") == k]
-            if n == 0 and first:
+            row = next((x for x in self.d.get("wanted_all", []) if x.get("town") == k and int(x.get("n", -1)) == n), None)
+            way = "stands"
+            if row:
+                late = row.get("late") if len(self.lit) >= int((self.d.get("wanted_rules") or {}).get("late_fires", 99)) else None
+                src = late or row
+                at, name, way = src["pos"], row.get("name", "a named one"), src.get("way", row.get("way", "stands"))
+            elif n == 0 and first:
                 at, name = first[0]["pos"], first[0].get("name", "a named one")
             else:
                 a = self.rng.uniform(0, 2 * math.pi)
@@ -1363,10 +1395,15 @@ class Bot:
                 at, name = [s["pos"][0] + math.cos(a) * r, s["pos"][1] + math.sin(a) * r], "a named one"
             if min(self.tier_of(at), 4) > self.gear + 1:
                 continue   # too hard yet: left on the board
-            self.note("wanted", "Took up %s's notice: %s" % (s["name"], name), goal=True)
+            self.note("wanted", "Took up %s's notice: %s%s" % (s["name"], name, "" if way == "stands" else " (%s)" % way), goal=True)
             self.ready_for(at, name)
             self.go(at, name)
+            if way == "night":
+                self.wait_dark()   # it comes out only after dark
+            elif way == "walks" and self.rng.random() < 0.5:
+                self.spend(WANTED_WALK, side=True)   # at its other ruin today
             self.spend(WANTED_FIGHT, side=True)
+            self.wanted_ways[way] = self.wanted_ways.get(way, 0) + 1
             self.go(s["pos"], s["name"])
             self.spend(TALK)
             self.place_stone(s["pos"], s["name"])
@@ -2654,6 +2691,8 @@ def measure(bot):
         "lights": len(bot.houses_lit),
         "longboat": bot.longboat,
         "wanted": bot.wanted_done,
+        "wanted_ways": dict(bot.wanted_ways),
+        "ruin_events": dict(sorted(bot.ruin_events.items())),
         "way": [len(bot.stones), bot.way_used],
         "festivals": bot.fests,
         "home_rares": sorted(x for x in bot.rares if isinstance(x, str) and bot.ruin_by.get(x, {}).get("home")),
@@ -2730,6 +2769,7 @@ def main():
             pace, m["last_order_h"], len(m["home_rares"]), m["home_rares_h"], m["hob"], m["welcome"], m["renown"].get("2"), m["renown"].get("8")))
         print("ROADBOT %s open sea: events=%s rares=%d ferry_tale=%s milestones_h50-70=%d" % (
             pace, m["sea4_events"], m["sea4_rares"], m["sea4_tale"], m["h50_70"]))
+        print("ROADBOT %s review3: wanted_ways=%s ruin_events=%s" % (pace, m["wanted_ways"], m["ruin_events"]))
         am = after_measure(bot)
         if am and pace == "full":
             print("ROADBOT %s after the page: hours=%s evenings=%d thin=%d tales=%d keeping=%d" % (

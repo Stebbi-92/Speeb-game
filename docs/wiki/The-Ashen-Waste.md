@@ -54,6 +54,14 @@ Every five to nine minutes something happens somewhere near you, marked on the c
 
 Events come on the isles and the Far Shores too, and the far lands have their own: on the Frostmark, **the vents wake**; on the Sunward Reach, **the dust wall** rolls over a caravan and foes come out of the dust; on the Pale Steppe, **the ghost herd** crosses the grass, with stalkers running beside it; on Quietglass, **the lights go out**; on the Thousand Domes, **the domes open**.
 
+The three Far Shores with a bowl have a second event of their own:
+
+- **A crew on the ice** (the Frostmark). Two of a sled crew are down by their sled, and rime walkers come out of the fog at them. Put the walkers down, and the crew get up and follow the nearest of you. Walk them into Rimefold. Rimefold thinks better of whoever brings them in.
+- **A mirror flash** (the Sunward Reach, by day). A glass flashes from the rocks over a cache. It is bait: when one of you comes near, canyon striders come down off the rocks. Open the cache to finish it.
+- **Horse thieves** (the Pale Steppe). Thieves run a stolen herd round a hill, as Old Tarkhan's herd runs round the bowl, faster than a runner. Ride close (within about 16 m) for 5 seconds, and the thieves turn to fight. Put them down.
+
+What is said as an event starts differs by land, so a caravan on the Steppe does not sound like one in the waste.
+
 Each one pays everyone near when it is done, more where the danger is higher: a quarter more at danger 2, about half again at 3, double at 4 and two and a half times at 5, the Far Shores' worst. From danger 4 a far land's event gives some of that land's own stuff too, and at danger 5 a fine fitting may come as a rare one. Leave one alone and it may dig in as a **raid camp**: more foes, a strong one at its heart, and a bigger reward. A raid camp stays for twenty minutes or until you break it.
 
 ## Named nights

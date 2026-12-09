@@ -9435,6 +9435,9 @@ func _day_watch() -> void:
 					var roster: Array = forms_at(r.pos)
 					for k in n + (2 if r.has("isle") else 0):
 						_spawn_near(roster[randi() % roster.size()], r.pos, 8.0, 18.0, true)
+					# The far ruins have their happenings too (WRuinEvents), of their own land
+					if ruin_events and not WPlaces.NAMED_RUINS.has(str(r.id)):
+						ruin_events.roll(r, tier_at(r.pos), false)
 					continue
 				var tr := tier_at(r.pos)
 				var guards: Array = ["rusher", "spitter", "spider", "idol", "brute", "howler", "hollow", "saltbone", "hollow", "warden"].filter(func(k): return int(LesserSpeeb.FORM_TIER.get(k, 1)) <= tr)
@@ -23767,6 +23770,12 @@ func _w_event_end(id: int, won: bool, by: int) -> void:
 		events.end(id, won, by)
 
 
+## A step in a roaming event, from the host (WEvents.step): the crew get up, the striders come, the thieves turn.
+func _w_event_step(id: int, what: String, a: Array) -> void:
+	if events:
+		events.step(id, what, a)
+
+
 ## Testing aid: a roaming event starts near, shows on What now, ends when its foes fall, and gives.
 func debug_events() -> void:
 	while not ready_world:
@@ -25928,6 +25937,12 @@ func debug_worlddump() -> void:
 		d.festival_rules.minutes[str(fs.card)] = int(fs.mins)
 		d.festival_rules.rewards[str(fs.card)] = str(fs.rewards)
 	d.wanted = []
+	d.wanted_all = []
+	d.wanted_rules.late_fires = WWanted.LATE_FIRES
+	d.wanted_rules.ways = WWanted.WAYS + ["ninth"]
+	# Ruin happenings (WRuinEvents): the share of a ruin's guard rising that brings one, by danger, and how likely each is
+	d.ruin_events = {"chance": WRuinEvents.CHANCE, "weights": WRuinEvents.WEIGHTS, "late_fires": WRuinEvents.LATE_FIRES,
+		"far_lands": WRuinEvents.SQUATTER_LANDS.keys()}
 	var was_turned := flags.has("turned")
 	for st0 in d.settlements:
 		var k: String = st0.k
@@ -25940,6 +25955,19 @@ func debug_worlddump() -> void:
 		if not nt.is_empty():
 			d.wanted.append({"town": k, "name": nt.name, "form": nt.form, "pos": v2.call(nt.pos), "land": nt.land, "tier": nt.tier, "coin": nt.coin,
 				"from_town": snappedf(Vector2(nt.pos.x, nt.pos.z).distance_to(WPlaces.spos(k)), 0.1)})
+		# (0.41) Every notice the town will put up, with its way (WWanted.WAYS), so the bot names each one; a home
+		# town's drawn again as from LATE_FIRES fires ("late"), when they go by the keeping's rules
+		for n in WWanted.CAP + WWanted.KEEP_CAP:
+			var nx: Dictionary = wanted.notice_for(k, n, 2)
+			if nx.is_empty():
+				continue
+			var row := {"town": k, "n": n, "name": nx.name, "form": nx.form, "way": str(nx.get("way", "stands")), "pos": v2.call(nx.pos),
+				"ring": v2.call(wanted.shown_at(nx)), "tier": nx.tier, "coin": nx.coin, "keeping": bool(nx.get("keeping", false))}
+			if not WPlaces.SETTLEMENTS[k].has("shore") and n < WWanted.CAP:
+				var nl: Dictionary = wanted.notice_for(k, n, WWanted.LATE_FIRES)
+				if not nl.is_empty():
+					row.late = {"pos": v2.call(nl.pos), "ring": v2.call(wanted.shown_at(nl)), "tier": nl.tier, "coin": nl.coin, "way": str(nl.get("way", "stands"))}
+			d.wanted_all.append(row)
 	d.beacons = []
 	for i in WPlaces.BEACONS.size():
 		var p := gpos(WPlaces.bpos(i))
@@ -25948,7 +25976,8 @@ func debug_worlddump() -> void:
 	d.ruins = []
 	for r in ruins:
 		var rd := {"id": r.id, "kind": r.kind, "pos": v2.call(r.pos), "land": land_at(r.pos), "far": str(r.get("far", "")),
-			"delve": r.kind in delve_kinds or DELVE_KEEPERS.has(r.kind), "story": WPlaces.ruin_story(r.id, r.kind) != ""}
+			"delve": r.kind in delve_kinds or DELVE_KEEPERS.has(r.kind), "story": WPlaces.ruin_story(r.id, r.kind) != "",
+			"happen": WRuinEvents.fits(r) and not WPlaces.NAMED_RUINS.has(str(r.id))}
 		if str(r.get("far", "")) == "":
 			rd.tier = tier_at(r.pos)   # (early9: the camp on the way to a second fire is a plain ruin of danger 2 at most)
 			rd.named = WPlaces.NAMED_RUINS.has(r.id)
@@ -28636,4 +28665,299 @@ func debug_pace10() -> void:
 	for bt in bits:
 		print("PACE10 " + bt)
 	print("PACE10 all=%s" % (words and sea_ok and heart_ok and spawn_ok))
+	get_tree().quit()
+
+
+## Testing aid: content review 3's fixes (0.41). 1. Wanted notices go by a way (WWanted.WAYS): a town's first stands;
+## the others are drawn from the seed; a Far Shore town with a bowl puts the Ninth's man up fourth (of the herald's
+## crew); a walking one has two spots by two ruins and is at the second on odd days; a night one rises only after
+## dark; a robber's cart stands while its notice is up; each way's take and claim lines are filled; from seven fires
+## a home town's notice goes by the keeping's rules; an older notice with no way stands, and a way lives through a
+## save. 2. Ruin happenings on the far ruins: a far ruin may have one, its nest is of the land's forms, its cache
+## holds the land's stuff, its squatter speaks of the land; the waste's squatters talk of the road from eight fires.
+## 3. Roaming events: three lines per kind and land; a second own event on each shore with a bowl (the crew follow
+## once their foes are down, the mirror's striders come when one comes near, the thieves run a ring until caught).
+func debug_wanted11() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	_debug_room(6)
+	var bits: Array = []
+	var pp := player.global_position
+	var was_turned := flags.has("turned")
+	flags["turned"] = true
+	var lit0: Array = lit.duplicate()
+	var flags0: Dictionary = flags.duplicate(true)
+	# 1. The ways, over every town's notices
+	var ways := {}
+	var firsts := true
+	var walks_ok := true
+	var ninth_ok := true
+	var walk_ex := {}
+	var walk_town := ""
+	var robber_ex := {}
+	var robber_town := ""
+	var night_ex := {}
+	var night_town := ""
+	for k in WPlaces.SETTLEMENTS:
+		for n in WWanted.CAP + WWanted.KEEP_CAP:
+			var nt: Dictionary = wanted.notice_for(k, n, 2)
+			if nt.is_empty():
+				continue
+			var way := str(nt.get("way", ""))
+			ways[way] = int(ways.get(way, 0)) + 1
+			if n == 0 and way != "stands":
+				firsts = false
+			var shore := str(WPlaces.SETTLEMENTS[k].get("shore", ""))
+			if n == WWanted.NINTH_N and shore != "" and not WBowls.of(shore).is_empty():
+				ninth_ok = ninth_ok and way == "ninth" and str(nt.name).ends_with("the Ninth's Man") and str(nt.form) in WWanted.ninth_crew(shore) and bool(nt.get("keeping", false))
+			if way == "walks":
+				var a3: Vector3 = nt.pos
+				var b3: Vector3 = nt.get("pos_b", Vector3.INF)
+				var d := Vector2(a3.x, a3.z).distance_to(Vector2(b3.x, b3.z))
+				walks_ok = walks_ok and d >= WWanted.WALK_APART.x and d <= WWanted.WALK_APART.y and str(nt.ruin_a) != str(nt.ruin_b)
+				if walk_ex.is_empty():
+					walk_ex = nt
+					walk_town = k
+			elif way == "robber" and robber_ex.is_empty() and shore == "":
+				robber_ex = nt
+				robber_town = k
+			elif way == "night" and night_ex.is_empty() and shore == "":
+				night_ex = nt
+				night_town = k
+	var all_ways: bool = ways.has("stands") and ways.has("walks") and ways.has("night") and ways.has("robber") and ways.has("ninth")
+	bits.append("ways=%s firsts=%s walks=%s ninth=%s" % [ways, firsts, walks_ok, ninth_ok])
+	# Where a walking one is, by the day
+	var where_ok := false
+	if not walk_ex.is_empty():
+		var d0 := day
+		day = 4
+		var at_a: bool = wanted.where(walk_ex) == walk_ex.pos
+		day = 5
+		var at_b: bool = wanted.where(walk_ex) == walk_ex.pos_b
+		day = d0
+		var ring: Vector3 = wanted.shown_at(walk_ex)
+		var mid := Vector2(walk_ex.pos.x + walk_ex.pos_b.x, walk_ex.pos.z + walk_ex.pos_b.z) * 0.5
+		where_ok = at_a and at_b and Vector2(ring.x, ring.z).distance_to(mid) < 0.5
+	bits.append("where=%s" % where_ok)
+	# The lines: every way's take and claim filled, none left with a {word}
+	var lines_ok := true
+	for way: String in ["walks", "night", "robber", "ninth"]:
+		lines_ok = lines_ok and (WWanted.TAKE[way] as Array).size() >= 2 and (WWanted.CLAIM[way] as Array).size() >= 2
+	var ex_list: Array = [[walk_town, walk_ex], [robber_town, robber_ex], [night_town, night_ex]]
+	var nk := "hearthholm"
+	var nn: Dictionary = wanted.notice_for(nk, WWanted.NINTH_N, 2)
+	ex_list.append([nk, nn])
+	for pair: Array in ex_list:
+		var c: Dictionary = pair[1]
+		if c.is_empty():
+			lines_ok = false
+			continue
+		for t: String in (WWanted.TAKE[str(c.way)] as Array) + (WWanted.CLAIM[str(c.way)] as Array):
+			var f: String = wanted._fill(t, str(pair[0]), c)
+			lines_ok = lines_ok and f != "" and not "{" in f and (str(c.name) in f or not "{name}" in t)
+	var robber_said := ""
+	if not robber_ex.is_empty():
+		robber_said = wanted._fill(str(WWanted.TAKE.robber[0]), robber_town, robber_ex)
+		lines_ok = lines_ok and str(robber_ex.thing) in robber_said and str(robber_ex.owner) in robber_said
+	bits.append("lines=%s" % lines_ok)
+	# A night one keeps to its hole by day, and rises after dark
+	var night_rise := false
+	if not night_ex.is_empty():
+		wanted.from_data({})
+		var nc: Dictionary = night_ex.duplicate(true)
+		wanted.rec(night_town).cur = nc
+		var np: Vector3 = nc.pos
+		player.place(Vector3(np.x + 30, terrain.height_at(np.x + 30, np.z) + 1.0, np.z), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		wanted._spawn_t.erase(night_town)
+		wanted.host_tick(1.0)
+		var by_day: bool = wanted._foe.get(night_town) == null
+		night = true
+		wanted._spawn_t.erase(night_town)
+		wanted.host_tick(1.0)
+		var e = wanted._foe.get(night_town)
+		var by_night: bool = e != null and is_instance_valid(e)
+		if by_night and e.is_alive():
+			e.die(false)
+		night = false
+		night_rise = by_day and by_night
+	bits.append("night=%s" % night_rise)
+	# A robber's cart stands while its notice is up, and goes when it is slain
+	var cart_ok := false
+	if not robber_ex.is_empty():
+		wanted.from_data({})
+		wanted.rec(robber_town).cur = robber_ex.duplicate(true)
+		wanted.sync()
+		var up: bool = wanted._carts.has(robber_town) and is_instance_valid(wanted._carts[robber_town][0])
+		var cart_node: Node3D = wanted._carts[robber_town][0] if up else null
+		wanted._name_token(robber_town)
+		var tok_text: bool = str(robber_ex.thing) in str(Items.dyn[WWanted.token_of(robber_town, int(robber_ex.n))].text)
+		wanted.cur(robber_town).slain = true
+		wanted.sync()
+		await get_tree().process_frame
+		cart_ok = up and tok_text and not wanted._carts.has(robber_town) and not is_instance_valid(cart_node)
+	bits.append("cart=%s" % cart_ok)
+	# From seven fires a home town's notice goes by the keeping's rules; a shore town's does not
+	var late_ok := false
+	var hk := "cinderwick"
+	var early: Dictionary = wanted.notice_for(hk, 1, 2)
+	var late: Dictionary = wanted.notice_for(hk, 1, WWanted.LATE_FIRES)
+	var shore_late: Dictionary = wanted.notice_for(nk, 1, WWanted.LATE_FIRES)
+	if not early.is_empty() and not late.is_empty():
+		late_ok = not early.get("keeping", false) and late.get("keeping", false) and int(late.tier) >= WWanted.KEEP_TIER \
+			and (shore_late.is_empty() or not shore_late.get("keeping", false) or str(shore_late.way) == "ninth")
+	bits.append("late=%s" % late_ok)
+	# An older notice (no way) stands; a way lives through a save
+	var old_ok := false
+	wanted.from_data({})
+	if walk_town == hk:
+		hk = "gallowmere"
+	var oc: Dictionary = wanted.notice_for(hk, 0, 2).duplicate(true)
+	for key: String in ["way", "pos_b", "ruin_a", "ruin_b", "thing", "owner"]:
+		oc.erase(key)
+	wanted.rec(hk).cur = oc
+	var oldpanel: Array = wanted.panel_lines(hk)
+	old_ok = wanted.where(oc) == oc.pos and WWanted.way_word(oc) == "" and oldpanel.size() == 1 and not ", " + "walks" in str(oldpanel[0][0])
+	if not walk_ex.is_empty():
+		wanted.rec(walk_town).cur = walk_ex.duplicate(true)
+	var wd: Dictionary = str_to_var(var_to_str(world_data()))
+	wanted.from_data({})
+	wanted.from_data(wd.get("wanted", {}))
+	var kept: bool = walk_ex.is_empty() or (str(wanted.cur(walk_town).get("way", "")) == "walks" and wanted.cur(walk_town).get("pos_b") is Vector3)
+	old_ok = old_ok and kept and str(wanted.cur(hk).get("way", "stands")) == "stands"
+	wanted.from_data({})
+	bits.append("old=%s kept=%s" % [old_ok, kept])
+	var wanted_ok: bool = all_ways and firsts and walks_ok and ninth_ok and where_ok and lines_ok and night_rise and cart_ok and late_ok and old_ok
+	# 2. Ruin happenings on the far ruins
+	var far_r: Array = ruins.filter(func(r): return str(r.get("far", "")) == "frost" and WRuinEvents.fits(r))
+	var fits_ok: bool = not far_r.is_empty() and not WRuinEvents.fits({"kind": "keep", "id": "x", "pos": Vector3.ZERO}) \
+		and ruins.filter(func(r): return r.has("rare")).all(func(r): return not WRuinEvents.fits(r))
+	var rolled := 0
+	var nest_ok := true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	if not far_r.is_empty():
+		var fr: Dictionary = far_r[0]
+		for i in 40:
+			var kd: String = ruin_events.roll(fr, 5, false, rng)
+			if kd != "":
+				rolled += 1
+				ruin_events.end(str(fr.id), false)
+		for i in 20:
+			var fk: String = ruin_events.far_nest_foe(fr.pos, 5, rng)
+			nest_ok = nest_ok and (forms_at(fr.pos).has(fk) or fk in WRuinEvents.NEST_FOES) and not fk in WRuinEvents.NEST_NOT
+	for e in enemies:
+		if is_instance_valid(e) and e.is_alive():
+			e.die(false)
+	var stuff_ok: bool = WRuinEvents.gives("cache", 4, rng, "ice_iron").any(func(x): return x[0] == "ice_iron") \
+		and not WRuinEvents.gives("squatter", 4, rng, "ice_iron").any(func(x): return x[0] == "ice_iron")
+	var said_ok: bool = WRuinEvents.SQUATTER_LANDS.size() == 5 and WRuinEvents.SQUATTER_LANDS.values().all(func(l): return (l as Array).size() >= 6) \
+		and ruin_events.squatter_lines("frost") == WRuinEvents.SQUATTER_LANDS.frost
+	lit = [0]
+	flags.erase("most_lit")
+	var early_lines: Array = ruin_events.squatter_lines("")
+	for i in WRuinEvents.LATE_FIRES:
+		if not i in lit:
+			lit.append(i)
+	var late_lines: Array = ruin_events.squatter_lines("")
+	said_ok = said_ok and early_lines == WRuinEvents.SQUATTER and WRuinEvents.SQUATTER_LATE.all(func(l): return l in late_lines)
+	# A squatter set down on the Frostmark speaks of it
+	var land_ok := false
+	if not far_r.is_empty():
+		var at: Vector3 = (far_r[0].pos as Vector3) + Vector3(8, 0, 0)
+		at.y = terrain.height_at(at.x, at.z)
+		_w_ruin_event("w11_sq", "squatter", at, 4, 5)
+		land_ok = str(ruin_events.active.get("w11_sq", {}).get("land", "")) == "frost" and ruin_events.squatter_line("w11_sq") in WRuinEvents.SQUATTER_LANDS.frost
+		ruin_events.end("w11_sq", false)
+	lit = lit0.duplicate()
+	var ruin_ok: bool = fits_ok and rolled >= 3 and rolled <= 30 and nest_ok and stuff_ok and said_ok and land_ok
+	bits.append("ruins fits=%s rolled=%d/40 nest=%s stuff=%s said=%s land=%s" % [fits_ok, rolled, nest_ok, stuff_ok, said_ok, land_ok])
+	# 3. Roaming events: lines, and the three new ones
+	var says_ok := true
+	for k in WEvents.KINDS:
+		var by: Dictionary = WEvents.SAYS.get(k, {})
+		if by.has("any"):
+			says_ok = says_ok and (by.any as Array).size() >= 3
+		else:
+			for l: String in ["waste", "frost", "sun", "steppe", "quiet", "domes"]:
+				says_ok = says_ok and (by.get(l, []) as Array).size() >= 3
+	var own_ok: bool = ["frost", "sun", "steppe"].all(func(l): return (WEvents.OWN[l] as Array).size() == 2)
+	for id in events.active.keys():
+		shared("_w_event_end", [id, false, -1])
+	var spot: Vector3 = player.global_position + Vector3(40, 0, 0)
+	spot.y = terrain.height_at(spot.x, spot.z)
+	# The crew: down until their foes are, then they follow
+	_w_event_start(951, "crew", spot)
+	var ce: Dictionary = events.active.get(951, {})
+	var crew_ok := false
+	if not ce.is_empty():
+		ce.foes = []
+		var g0 = _spawn_one("rime_walker", spot, 6.0, 10.0, true)
+		if g0:
+			g0.set_physics_process(false)
+			ce.foes.append(g0)
+		var f0: Node3D = ce.crew[0]
+		var still0 := f0.global_position
+		player.place(spot + Vector3(12, 1.0, 0), 0.0)
+		await get_tree().create_timer(0.4).timeout
+		var stayed: bool = ce.foes.is_empty() or f0.global_position.distance_to(still0) < 0.1
+		for f in ce.foes:
+			if is_instance_valid(f) and f.is_alive():
+				f.die(false)
+		events.host_tick(1.0)
+		await get_tree().create_timer(1.0).timeout
+		var walked: bool = ce.get("follow", false) and f0.global_position.distance_to(still0) > 2.0
+		crew_ok = stayed and walked and (ce.crew as Array).size() == 2
+	shared("_w_event_end", [951, false, -1])
+	# The mirror: striders when one comes near
+	_w_event_start(952, "mirror", spot)
+	var me2: Dictionary = events.active.get(952, {})
+	var mirror_ok := false
+	if not me2.is_empty():
+		me2.foes = []
+		player.place(spot + Vector3(80, 1.0, 0), 0.0)
+		await get_tree().process_frame
+		events.host_tick(1.0)
+		var quiet: bool = me2.foes.is_empty()
+		player.place(spot + Vector3(10, 1.0, 0), 0.0)
+		await get_tree().process_frame
+		events.host_tick(1.0)
+		mirror_ok = quiet and me2.get("sprung", false) and me2.foes.size() > 0 and me2.has("flash")
+	shared("_w_event_end", [952, false, -1])
+	for e in enemies:
+		if is_instance_valid(e) and e.is_alive():
+			e.die(false)
+	# The thieves: they run their ring; ride close and they turn
+	_w_event_start(953, "thieves", spot)
+	var te: Dictionary = events.active.get(953, {})
+	var thieves_ok := false
+	if not te.is_empty():
+		te.foes = []
+		var p0: Vector3 = te.pos
+		await get_tree().create_timer(0.5).timeout
+		var ran: bool = (te.pos as Vector3).distance_to(p0) > 1.0 and absf(Vector2(te.pos.x, te.pos.z).distance_to(Vector2(spot.x, spot.z)) - WEvents.THIEF_RING) < 1.0
+		for i in int(WBowls.HERD_CATCH_SECS) + 1:
+			player.place((te.pos as Vector3) + Vector3(0, 1.0, 0), 0.0)
+			await get_tree().process_frame
+			events.host_tick(1.0)
+		await get_tree().process_frame
+		thieves_ok = ran and te.get("caught", false) and te.foes.size() > 0
+	shared("_w_event_end", [953, false, -1])
+	for e in enemies:
+		if is_instance_valid(e) and e.is_alive():
+			e.die(false)
+	var ev_ok: bool = says_ok and own_ok and crew_ok and mirror_ok and thieves_ok
+	bits.append("events says=%s own=%s crew=%s mirror=%s thieves=%s" % [says_ok, own_ok, crew_ok, mirror_ok, thieves_ok])
+	flags = flags0
+	if not was_turned:
+		flags.erase("turned")
+	player.place(pp, 0.0)
+	for bt in bits:
+		print("WANTED11 " + bt)
+	print("WANTED11 wanted=%s ruins=%s events=%s" % [wanted_ok, ruin_ok, ev_ok])
+	print("WANTED11 all=%s" % (wanted_ok and ruin_ok and ev_ok))
 	get_tree().quit()
