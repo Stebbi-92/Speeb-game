@@ -5792,12 +5792,15 @@ func _rq_catch_fowl(by: int, id: int) -> void:
 func _w_beast(id: int, k: String, at: Vector3) -> WBeast:
 	if beasts.has(id) and is_instance_valid(beasts[id]):
 		return beasts[id]
+	var t0 := Time.get_ticks_usec() if WPerf.on else 0
 	var b := WBeast.new().setup(self, id, k)
 	# Place before entering the tree: a moving body put in at the origin and then moved sweeps the whole way
 	# in the physics engine, and its first move then tests ground cells along kilometres (36-530 ms hitches).
 	b.position = at
 	b.rotation.y = randf() * TAU
 	add_child(b)
+	if WPerf.on:
+		WPerf.took("beast:" + k, t0)
 	beasts[id] = b
 	return b
 
