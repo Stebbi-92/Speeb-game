@@ -150,6 +150,9 @@ func _debug_call(method: String) -> void:
 	while not (is_instance_valid(level) and level.get("player")):
 		await get_tree().process_frame
 	await get_tree().create_timer(3.0).timeout
+	if method.begins_with("alpha_"):   # the alpha hardening tests (world/alpha_tests.gd, tools/alpha_tests.sh)
+		WAlphaTests.run(level, method)
+		return
 	if "." in method:
 		# A method of one of the level's parts: call=builder.debug_tiers
 		level.get(method.get_slice(".", 0)).call(method.get_slice(".", 1))
