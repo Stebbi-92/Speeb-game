@@ -127,7 +127,13 @@ Nine beacons stand dead across the waste. Kindling them is the main story, and e
 
 Each beacon lit gives a gift, lets you choose one boon out of three, and shows where the next dark beacon is. Dead beacons send up red smoke you can see from far off.
 
-**The day-books.** After the fourth fire, Ione the gravekeeper at Mourner's Rest asks why the beacons went out. The dead remember the Order's three keeps on the edges of the hard lands (the Salt Flats, the Tar Marsh and the Basalt Heights), where the keepers wrote in a day-book every night, and the night each fire was put out, and who carried the sand. She marks the keeps on your map. Search each keep's chest for its day-book and hand them to her, one at a time; in a fellowship anyone may carry one in. When all three are in, she tells you what the books say: the fires were put out by hand, and the hands came from Gallowmere. Saves from before this step that were already past Ione keep their place on the road.
+**The day-books.** After the fourth fire, Ione the gravekeeper at Mourner's Rest asks why the beacons went out. The dead remember the Order's three keeps on the edges of the hard lands (the Salt Flats, the Tar Marsh and the Basalt Heights), where the keepers wrote in a day-book every night, and the night each fire was put out, and who carried the sand. She marks the keeps on your map. None of the books lies waiting; each keep gives up its own a different way:
+
+- **The Salt Keep.** Its last keeper, Brother Aske, never left the cellar. Come near and he gets up, a plated champion with three of the cellar's dead. The chest stays crusted shut until he is put down (only gone at dawn, he rises again next time).
+- **The Marsh Keep.** Its keeper hid her book from the tar and told only the dead where. Ask Ione, and she gives you the dead keeper's riddle with three answers; a wrong one may be tried again. Answered, the book is in the keep's chest.
+- **The Basalt Keep.** The keepers wrote only by their night fire. By day the chest holds no book. Stand at the keep after dark and the fire catches; the dark comes up the hill a few at a time. Put down eight near it in one night (the count starts again at dawn) and the book lies on the chest.
+
+Hand the books to her one at a time; in a fellowship anyone may carry one in. A book already taken from its chest in an older save is not asked again. When all three are in, she tells you what the books say: the fires were put out by hand, and the hands came from Gallowmere. Saves from before this step that were already past Ione keep their place on the road.
 
 ### Vigils
 
@@ -234,8 +240,8 @@ After the turn, the Mouth fouls the dark bowls. Each wants a key from beyond the
 
 - **Sixth fire:** Deep Oil, made from lamp oil and the Bell-Wound's ichor.
 - **Seventh fire:** the Fleet Log, which the drowned captain of the Lamp-Mother keeps on the strand of Quietglass. Beat him, and it is in his chest.
-- **Eighth fire:** the heart of a great one of the Far Shores: the Glacier Mother, the Dry River or the Spine-King. The far isles' great ones (the Archivist, the Lantern-Breaker) will not do. A world kept before this changed, that had already brought one of those two down, keeps the key it won.
-- **Ninth fire:** three far coals, one from a shrine-bowl on each Far Shore. Each bowl's flame must be kept against its shore's forms and its warden before it gives a coal; Halvard, Marah and Mother Ileana tell of them (see [The Grey Sea](The-Grey-Sea)).
+- **Eighth fire:** the heart of a great one of the Far Shores: the Glacier Mother, the Dry River or the Spine-King. The far isles' great ones (the Archivist, the Lantern-Breaker) will not do. A world kept before this changed, that had already brought one of those two down, keeps the key it won. Before you choose, Sigrun sends you to look on all three Far Shores (the Frostmark, the Sunward Reach and the Pale Steppe), where a herald's white light walks each. A shore counts once you set foot on it, or once you sail in close under it and see its light from the deck. The step passes once all three are seen, once you hold a fitting heart (the shores you have not seen yet stay on the eighth fire's line as goals), or once the eighth burns anyway. Marah's and Mother Ileana's people have had her word, and meet you on the strand if you land.
+- **Ninth fire:** three far coals, one from a shrine-bowl on each Far Shore. Each bowl is kept its own way before it gives a coal: the Frost Bowl's flame held against its warden's breath, the Sun Bowl's coal carried by day ahead of a dust wall, the Horn Bowl's flame ridden down from a ghost herd on the cat. Halvard, Marah and Mother Ileana tell of them (see [The Grey Sea](The-Grey-Sea#the-shrine-bowls)).
 
 Corvin, Ione and Sigrun tell you which, and the Far Shores' people tell of their shrine-bowls. A key cleans its bowl for good, and goes back to you if the vigil fails.
 
@@ -252,6 +258,20 @@ The world goes on after an ending.
 - **Great ones walk abroad.** Some dawns a great one leaves its lair and roams its own land. A banner says where.
 - **Feast days.** Every fifth day one town keeps a feast: food and salt for those who come, and trade at four fifths of the price.
 - **Completion.** Each quarter of the bestiary and of the map you have known pays a reward, up to the whole of both.
+- **Three more tales.** The page opens three tales, however it was settled: **Lena's Ferry** (water has come back into Gallowmere's dry lake; bring Lena timber and tar for a ferry, and keep the old jetty through its first night on the water), **The Lamp on the Point** (Maud asks lamp oil for Ketil, who has gone home to Hrafnsey to light his great-grandfather's lamp; keep the point by Keeper's Croft through the night; once you have taken Ketil across) and **The Round by Firelight** (Hob asks you to stand once more at four stations of the Round with the fires lit, and tell him how they looked; once his own three are told).
+- **The rebuilding.** From the day after the page the towns you know build again, one town every second dawn: a new house by the gate, raised in three stages (its frame, its walls, its roof and lamp). Each stage asks for something (20 deadwood, 16 stone, 6 cloth); bring it to anyone in the town for 3 Order Coin and standing, and a fine fitting for the roof. The house goes up anyway, but What Now and the journal show what it wants, and its sign says who helped.
+- **The Night of the Fires.** Every sixth day after the page (never on a festival's day) the towns go up to the lit beacons with lanterns. Keep a lit beacon with them that night for a gift (2 Order Coin and a beacon oil), and its nearest town thinks better of you. You hear of it the day before.
+- **The keeping's notices.** Each town puts up three more wanted notices once its first four are paid: seen further out (500 to 1,300 paces), on ground of danger 3 or worse, tougher (half as much health again) and better guarded (two more), and paid better (12 Order Coin more, and always a fitting).
+
+### The keepsake shelf
+
+Every named find can be laid on a **keepsake shelf**, which you can build from the third fire, or from the shelf in a trophy hall's own screen. Every shelf shows every find laid, the sets one to a board. A find laid can be taken down again into your pack (a find of the Round keeps off its land's hardship only while carried).
+
+A whole set laid out pays once, to everyone in the fellowship: the Round's six; each far land's rare and delve finds (the Frostmark's five, the Sunward Reach's five, the Pale Steppe's five, Quietglass's three, the Thousand Domes' three), with a storied fitting and the land's own stuff; and the Bell-Wound's three. Every set laid out gives each of the fellowship a step of renown.
+
+The Drowned Fleet's six keepsakes are not laid on a shelf. Once the Still Star has burned through its first night, lay them at its foot. With all six there, the grey ships come in: by night all six ride at anchor off the strand by Lens Camp.
+
+**Brynja's verse.** Show Brynja a delve find (wherever she is) and she puts it in her verse: a line of her own for each, a fine fitting and 2 Order Coin. You keep the find. Every find of one land told: a storied fitting.
 
 ## The Second Vow
 

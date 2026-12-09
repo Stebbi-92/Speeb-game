@@ -843,13 +843,26 @@ const ISLE_STORIES := {
 
 ## The Order's three keeps on the edges of the hard lands (one in each, see WWaste._plan_keeps): where the
 ## keepers wrote their day-books, wanted on the beacon road (WQuests.MAIN, the "books" step).
+## Each keep gives up its book its own way ("way", see WQuests keep_tick): the Salt Keep's last keeper still
+## keeps its cellar ("delve": put him down), the Marsh Keep's hid hers and left Ione a riddle ("riddle": answer
+## it at Mourner's Rest), and the Basalt Keep's book is only written by its night fire ("hold": keep the fire
+## one night against what comes for it). "shut" is told to whoever opens the chest before then.
 const KEEPS := {
-	"salt": {"id": "keep_salt", "name": "The Salt Keep", "book": "salt_daybook",
-		"story": "The Order's keep on the Salt Flats. The keepers wrote here every night, and the salt kept the pages."},
-	"marsh": {"id": "keep_marsh", "name": "The Marsh Keep", "book": "marsh_daybook",
-		"story": "The Order's keep on the Tar Marsh. The tar has come up to the door. The day-book was kept up on the dry stones."},
-	"basalt": {"id": "keep_basalt", "name": "The Basalt Keep", "book": "basalt_daybook",
-		"story": "The Order's keep on the Basalt Heights. Black stone on black stone. From its tower the keepers could count three fires."},
+	"salt": {"id": "keep_salt", "name": "The Salt Keep", "book": "salt_daybook", "way": "delve",
+		"keeper": "Brother Aske, Salt-Cured",
+		"rise": "Something gets up in the Salt Keep's cellar. It still wears the Order's grey, crusted white.",
+		"shut": "The chest is crusted shut with salt, and something below the floor is keeping it. Put down the keep's last keeper first.",
+		"open": "The keeper of the Salt Keep lies down at last. The salt on the chest cracks and falls away.",
+		"story": "The Order's keep on the Salt Flats. The keepers wrote here every night, and the salt kept the pages. The last of them never left."},
+	"marsh": {"id": "keep_marsh", "name": "The Marsh Keep", "book": "marsh_daybook", "way": "riddle",
+		"shut": "Only tar and a scrap of paper in the keeper's hand: \"Not here. Ask the dead where I keep it.\" Ione at Mourner's Rest listens to the dead.",
+		"open": "Ione has the answer from the dead: the Marsh Keep's day-book lies under the hearthstone, below its chest.",
+		"story": "The Order's keep on the Tar Marsh. The tar has come up to the door. Its keeper hid the day-book from the tar, and told only the dead where."},
+	"basalt": {"id": "keep_basalt", "name": "The Basalt Keep", "book": "basalt_daybook", "way": "hold",
+		"shut": "The day-book is not in the chest by day. The Basalt keepers wrote only by their night fire. Come back after dark and keep the fire.",
+		"rise": "The keepers' fire in the Basalt Keep catches by itself. The dark comes up the hill to put it out. Keep it.",
+		"open": "The Basalt Keep's fire holds. In its light the day-book lies open on the chest, as if someone had just stopped writing.",
+		"story": "The Order's keep on the Basalt Heights. Black stone on black stone. From its tower the keepers could count three fires, and they wrote only by their own."},
 }
 
 

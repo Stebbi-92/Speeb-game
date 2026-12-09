@@ -6,6 +6,10 @@ extends RefCounted
 ## a sea lane: a safe road over the water to a far isle, shown on the map, where the Grey Wyrm and
 ## the Lamp-Eater do not come. Out on one lane lies the Kelp Forest, where boats go slowly and the
 ## weed eels pull swimmers under.
+## Each lane's pair has its own twist (0.40, TWISTS): the Quietglass lights are held in a fog that gutters the lamp
+## (trim it), the Domes lights want the lamp-glass stripped from a barge wrecked on their rock, the Frostmark lights are
+## one oil lamp and one lens lamp (lens glass, by day), the Reach lights bring up weed eels by day and the drowned by
+## night, and the Steppe lights bring up the grey horses. A keeper's line is cut in each lamp room.
 
 const OIL := 3                 ## lamp oil poured to light one
 const HOLD_SECS := 40.0        ## how long the sea comes for it before it holds
@@ -20,6 +24,29 @@ var kelp := Vector3.INF        ## the Kelp Forest's middle, on the water
 var _holding := {}             ## host: house index -> seconds left
 var _kelp_t := 20.0
 var _kelp_told := false
+var _trim := {}                ## host: fog house index -> [seconds to the next guttering, seconds left to trim it (or -1)]
+var guttering := {}            ## every machine: fog house index -> true while its lamp wants trimming
+
+## Each lane's twist (by the far place it leads to; a world with other places takes them in turn, ORDER).
+## kind, the hold, what is poured (a "lens" pair's second lamp takes lens glass), and the keeper's line.
+const ORDER := ["quiet", "domes", "frost", "sun", "steppe"]
+const TWISTS := {
+	"quiet": {"kind": "fog", "hold": 40.0, "every": 12.0, "trim": 8.0, "lost": 10.0,
+		"say": "The fog comes in off Quietglass while you hold, and the lamp gutters in it. Trim the wick each time it does.",
+		"line": "Cut in the door-post, deep: WHEN THE FOG COMES, TRIM THE WICK. A DARK LAMP IN FOG IS A GRAVE. ISELIN, KEEPER."},
+	"domes": {"kind": "wreck", "hold": 40.0, "oil": 1,
+		"say": "A Dome barge lies broken across the rock below the lamp. Its lamp-glass may still be whole.",
+		"line": "A brass plate by the lamp: THIS LIGHT IS KEPT BY THE THOUSAND DOMES. GLASS FROM STORES ONLY. Someone has scratched under it: STORES SANK."},
+	"frost": {"kind": "lens", "hold": 30.0, "lens": 2,
+		"say": "The second Frostmark light has no wick. A lens frame waits where the lamp should be: it wants Quietglass glass, and the sun.",
+		"line": "Painted over the lamp room door: ONE LAMP OF OIL, ONE LAMP OF GLASS, SO THAT ONE IS ALWAYS LIT."},
+	"sun": {"kind": "eels", "hold": 40.0,
+		"say": "The water round the rock is thick with weed eels by day. At night they sink, and the drowned come up instead.",
+		"line": "In chalk on the lamp-room wall: EELS RISE TO THE SUN. LIGHT IT AT NIGHT IF YOU MUST, AND PRAY."},
+	"steppe": {"kind": "horses", "hold": 40.0,
+		"say": "Grey horses come up out of the swell for the light, as they do on the grass for the bowl.",
+		"line": "Scratched in the iron rail: THE GREY HORSES COME UP FOR LIGHT. STAND ON THE STEPS, NOT THE ROCK."},
+}
 
 
 func _init(world) -> void:
@@ -28,6 +55,48 @@ func _init(world) -> void:
 
 func lit(i: int) -> bool:
 	return w.flags.has("house_%d" % i)
+
+
+## This lane's twist (TWISTS), and which of its pair a house is (0 or 1).
+func twist(i: int) -> Dictionary:
+	if i < 0 or i >= houses.size():
+		return {}
+	var lane := str(houses[i].lane)
+	if TWISTS.has(lane):
+		return TWISTS[lane]
+	var keys: Array = lanes.keys()
+	return TWISTS[ORDER[maxi(keys.find(lane), 0) % ORDER.size()]]
+
+
+func pair_index(i: int) -> int:
+	var k := 0
+	for j in i:
+		if houses[j].lane == houses[i].lane:
+			k += 1
+	return k
+
+
+## What a house's lamp takes: [[item, n], ...].
+func cost(i: int) -> Array:
+	var tw := twist(i)
+	if str(tw.get("kind", "")) == "lens" and pair_index(i) == 1:
+		return [["lens_glass", int(tw.lens)]]
+	if str(tw.get("kind", "")) == "wreck":
+		return [["oil", int(tw.get("oil", OIL))]]
+	return [["oil", OIL]]
+
+
+func _cost_text(i: int) -> String:
+	return ", ".join(cost(i).map(func(c): return "%d %s" % [int(c[1]), "lamp oil" if c[0] == "oil" else Items.iname(str(c[0])).to_lower()]))
+
+
+## Whether a wrecked barge lies on this house's rock (the Domes lane), and whether it has been stripped.
+func has_wreck(i: int) -> bool:
+	return str(twist(i).get("kind", "")) == "wreck"
+
+
+func stripped(i: int) -> bool:
+	return w.flags.has("wreck_%d" % i)
 
 
 ## Lays the lanes out from the world's isles: one from the waste's coast to each far isle and
@@ -120,6 +189,8 @@ func build() -> void:
 		a.position = Vector3(0, 2.2, 2.0)
 		n.add_child(a)
 		w.personal_interactable(a, "", func(): _touched(i))
+		if has_wreck(i):
+			_build_wreck(i, n)
 		h.node = n
 		h.lamp = lamp
 		h.light = light
@@ -147,7 +218,14 @@ func _show(i: int) -> void:
 		h.beam = Wasteland.landmark_column(Color(1.0, 0.88, 0.6, 0.22), 160.0, 0.8, true)
 		h.node.add_child(h.beam)
 		h.beam.position = Vector3(0, 18.0 + 80.0, 0)
-	h.area.set_meta("prompt", "" if on or _holding.has(i) else "Light the lighthouse (%d lamp oil)" % OIL)
+	var prompt := "Light the lighthouse (%s)" % _cost_text(i)
+	if has_wreck(i) and not stripped(i):
+		prompt = "The lamp's glass is gone. Strip the barge on the rock below for one"
+	if guttering.has(i):
+		prompt = "Trim the wick"
+	h.area.set_meta("prompt", "" if on or (_holding.has(i) and not guttering.has(i)) else prompt)
+	if h.has("wreck_area") and is_instance_valid(h.wreck_area):
+		(h.wreck_area as Area3D).set_meta("prompt", "" if stripped(i) else "Strip the wrecked barge for its lamp-glass")
 
 
 ## Once the world's memory is in: each lamp as it was left.
@@ -157,62 +235,221 @@ func refresh() -> void:
 
 
 func _touched(i: int) -> void:
+	if guttering.has(i):
+		w.shared("_rq_house_trim", [Net.me(), i])
+		return
 	if lit(i) or _holding.has(i):
 		return
-	if w.inv.count("oil") < OIL:
-		w.hud.notify("The lamp is dry. It wants %d lamp oil." % OIL)
+	var tw := twist(i)
+	if has_wreck(i) and not stripped(i):
+		w.hud.notify("The lamp's glass is gone, frame and all. A Dome barge lies broken on the rock below: strip it for one.")
 		return
-	w.shared("_rq_house", [Net.me(), i])   # the oil is taken once the host says the wick took
+	for c in cost(i):
+		if w.inv.count(str(c[0])) < int(c[1]):
+			w.hud.notify("The lamp is dry. It wants %s." % _cost_text(i) if c[0] == "oil" else "The lens frame is empty. It wants %s, from Quietglass." % _cost_text(i))
+			return
+	if str(tw.get("kind", "")) == "lens" and pair_index(i) == 1 and w.night:
+		w.hud.notify("A lens lamp drinks the day. Set its glass by daylight.")
+		return
+	w.shared("_rq_house", [Net.me(), i])   # what it takes is taken once the host says the wick took
 
 
 ## Host: the oil is poured; the sea comes for the light until it holds.
 func start(by: int, i: int) -> void:
 	if not Net.authority() or lit(i) or _holding.has(i) or i < 0 or i >= houses.size():
 		return
-	_holding[i] = HOLD_SECS
+	var tw := twist(i)
+	_holding[i] = float(tw.get("hold", HOLD_SECS))
+	if str(tw.get("kind", "")) == "fog":
+		_trim[i] = [float(tw.every), -1.0]
 	w.shared("_w_house_hold", [i, by])
 	var at: Vector3 = houses[i].pos
 	for wave in 2:
 		w.get_tree().create_timer(2.0 + wave * 16.0, false).timeout.connect(func():
 			if not is_instance_valid(w) or not _holding.has(i):
 				return
-			# Up out of the water onto the rock, and eels in the water about it
-			for k in WCrowd.scale_near(w, at, 3 + wave):
-				var a := randf() * TAU
-				var kind: String = ["drowned", "kelp_drowner", "kelp_drowner", "drowned"][randi() % 4]
-				var e = w.spawn_at(kind, at + Vector3(cos(a), 0, sin(a)) * randf_range(4.0, 6.5) + Vector3(0, 1.6, 0))
-				if e:
-					e.set_meta("raid", true)
-			var b := randf() * TAU
-			var eel = w.spawn_at("weed_eel", at + Vector3(cos(b), 0, sin(b)) * 22.0 + Vector3(0, 0.3, 0))
-			if eel:
-				eel.set_meta("raid", true))
+			for kind in wave_kinds(i, wave):
+				_rise(str(kind), at)
+		)
+
+
+## What comes up for a house's lamp in one wave (of two), by its lane's twist: the drowned and the kelp-wound up onto
+## the rock and an eel in the water (as all did once); by day on the Reach lane a run of weed eels; on the Steppe lane
+## the grey horses; in the fog fewer; at the wreck its drowned crew.
+func wave_kinds(i: int, wave: int) -> Array:
+	var at: Vector3 = houses[i].pos
+	var n: int = WCrowd.scale_near(w, at, 3 + wave)
+	var out: Array = []
+	match str(twist(i).get("kind", "")):
+		"eels":
+			if not w.night:
+				for k in n + 1:
+					out.append("weed_eel")
+				out.append("drowned")
+				return out
+		"horses":
+			out.append("nykur")
+			if wave == 1:
+				out.append("nykur")
+			for k in maxi(n - 2, 1):
+				out.append("drowned")
+			out.append("weed_eel")
+			return out
+		"fog":
+			n = maxi(n - 1, 2)
+		"wreck":
+			for k in n:
+				out.append("drowned")
+			out.append("kelp_drowner")
+			return out
+	for k in n:
+		out.append(["drowned", "kelp_drowner", "kelp_drowner", "drowned"][randi() % 4])
+	out.append("weed_eel")
+	return out
+
+
+## Host: one up out of the water: onto the rock, or (an eel) in the water about it.
+func _rise(kind: String, at: Vector3) -> void:
+	var a := randf() * TAU
+	var p := at + Vector3(cos(a), 0, sin(a)) * randf_range(4.0, 6.5) + Vector3(0, 1.6, 0)
+	if kind == "weed_eel":
+		p = at + Vector3(cos(a), 0, sin(a)) * randf_range(16.0, 24.0) + Vector3(0, 0.3, 0)
+	elif kind == "nykur":
+		p = at + Vector3(cos(a), 0, sin(a)) * randf_range(10.0, 14.0) + Vector3(0, 1.0, 0)
+	var e = w.spawn_at(kind, p)
+	if e:
+		e.set_meta("raid", true)
+		e.set_meta("house", true)
 
 
 ## Everyone: the oil is poured and the lamp smokes.
 func holding(i: int, by: int) -> void:
 	if by == Net.me():
-		w.inv.take("oil", OIL)   # the host starts each lamp only once, so this comes once
-	_holding[i] = HOLD_SECS
+		for c in cost(i):
+			w.inv.take(str(c[0]), int(c[1]))   # the host starts each lamp only once, so this comes once
+	var tw := twist(i)
+	_holding[i] = float(tw.get("hold", HOLD_SECS))
 	_show(i)
 	if w.player.global_position.distance_to(houses[i].pos) < 150.0:
-		w.hud.alert_banner(houses[i].name, "The wick takes. Hold the rock until the lamp burns clear. Things are coming up out of the water.")
+		var lens: bool = str(tw.get("kind", "")) == "lens" and pair_index(i) == 1
+		w.hud.alert_banner(houses[i].name, "The glass takes the day. Hold the rock until it burns clear." if lens else "The wick takes. Hold the rock until the lamp burns clear. Things are coming up out of the water.")
+		w.hud.say("%s\n\n%s" % [str(tw.get("say", "")), str(tw.get("line", ""))], 9.0)
 
 
 ## Host, once a second: a lamp held long enough, with a pilgrim still on the rock, burns.
 func host_tick() -> void:
 	for i in _holding.keys():
 		_holding[i] -= 1.0
+		_fog_tick(i)
 		if _holding[i] > 0.0:
 			continue
+		_trim.erase(i)
 		var near: bool = w.targets().any(func(t): return t.global_position.distance_to(houses[i].pos) < 45.0)
 		w.shared("_w_house", [i, near])
 	_kelp_tick()
 
 
+## Host, once a second: the fog gutters the lamp now and then; untrimmed in time, the hold loses ground.
+func _fog_tick(i: int) -> void:
+	if not _trim.has(i):
+		return
+	var tw := twist(i)
+	var tr: Array = _trim[i]
+	if float(tr[1]) >= 0.0:
+		tr[1] = float(tr[1]) - 1.0
+		if float(tr[1]) < 0.0:
+			_holding[i] = float(_holding[i]) + float(tw.lost)
+			tr[0] = float(tw.every)
+			w.shared("_w_house_gutter", [i, 2])
+		return
+	tr[0] = float(tr[0]) - 1.0
+	if float(tr[0]) <= 0.0 and float(_holding[i]) > 3.0:
+		tr[1] = float(tw.trim)
+		w.shared("_w_house_gutter", [i, 1])
+
+
+## Host: a keeper trimmed the wick in time.
+func trim(i: int) -> void:
+	if not Net.authority() or not _trim.has(i) or float(_trim[i][1]) < 0.0:
+		return
+	_trim[i] = [float(twist(i).every), -1.0]
+	w.shared("_w_house_gutter", [i, 0])
+
+
+## Everyone: 1 the fog gutters the lamp (trim it), 0 it was trimmed, 2 it went untrimmed and the hold lost ground.
+func gutter(i: int, what: int) -> void:
+	if what == 1:
+		guttering[i] = true
+	else:
+		guttering.erase(i)
+	_show(i)
+	if w.player == null or w.player.global_position.distance_to(houses[i].pos) > 150.0:
+		return
+	match what:
+		1:
+			w.hud.notify("The fog comes down over the rock and the lamp gutters. Trim the wick!")
+			w.sfx("bell", -6, houses[i].pos, 0.6)
+		0:
+			w.hud.notify("The wick is trimmed. The lamp stands up again in the fog.")
+		2:
+			w.hud.notify("Nobody trimmed it. The lamp sinks to a coal in the fog, and the sea comes on.")
+
+
+## Host: a barge's lamp-glass stripped from its wreck (the Domes lane), with what else it had.
+func strip(by: int, i: int) -> void:
+	if not Net.authority() or not has_wreck(i) or stripped(i):
+		return
+	w.shared("_w_house_wreck", [i])
+	Net.call_peer(by, "_w_give", [[["dome_steel", 2], ["scrap", 6], ["salt", 20]]])
+
+
+func stripped_now(i: int) -> void:
+	w.flags["wreck_%d" % i] = true
+	_show(i)
+	if w.player and w.player.global_position.distance_to(houses[i].pos) < 150.0:
+		w.hud.notify("You work the lamp-glass out of the barge's wheelhouse, frame and all. It will fit the lighthouse lamp. There is steel to be had too.")
+
+
+## Everyone: a fog lane's lamp being held thickens the air about it (with the world's own fog, see Wasteland).
+func apply_env(env: Environment) -> void:
+	if _holding.is_empty() or w.player == null:
+		return
+	for i in _holding:
+		if str(twist(i).get("kind", "")) == "fog" and w.player.global_position.distance_to(houses[i].pos) < 260.0:
+			env.fog_density = maxf(env.fog_density, 0.022)
+			return
+
+
+## The barge wrecked on a Domes-lane rock: a broken hull on its side at the water's edge, its wheelhouse open.
+func _build_wreck(i: int, n: Node3D) -> void:
+	var hull: StandardMaterial3D = w.mat(Color(0.3, 0.3, 0.32), 0.7, 0.2, 0.25, 0.4)
+	var rust: StandardMaterial3D = w.mat(Color(0.42, 0.22, 0.12), 0.9)
+	var wr := Node3D.new()
+	n.add_child(wr)
+	wr.position = Vector3(8.5, 0.0, -5.0)
+	wr.rotation = Vector3(0.0, 0.6, 0.35)
+	w._add(wr, w.box(Vector3.ZERO, Vector3(3.2, 1.6, 9.0), hull, true), Vector3(0, 0.4, 0))
+	w._add(wr, w.box(Vector3.ZERO, Vector3(2.2, 1.8, 2.4), rust, true), Vector3(0, 1.9, -2.0))
+	w._add(wr, w.box(Vector3.ZERO, Vector3(0.2, 3.0, 0.2), rust, false), Vector3(0, 3.2, 1.5))
+	var a := Area3D.new()
+	a.collision_layer = 16
+	a.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var sh := SphereShape3D.new()
+	sh.radius = 2.2
+	cs.shape = sh
+	a.add_child(cs)
+	n.add_child(a)
+	a.position = Vector3(6.5, 1.8, -3.6)
+	w.personal_interactable(a, "", func(): w.shared("_rq_house_wreck", [Net.me(), i]))
+	houses[i].wreck_area = a
+
+
 ## Everyone: the lamp burns, or gutters out with no one left to keep it.
 func done(i: int, ok: bool) -> void:
 	_holding.erase(i)
+	_trim.erase(i)
+	guttering.erase(i)
 	if ok:
 		w.flags["house_%d" % i] = true
 		w.sfx("choir", -2, houses[i].pos)

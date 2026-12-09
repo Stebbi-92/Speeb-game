@@ -107,5 +107,11 @@ Each step of renown lets you pick one reward:
 | **Friend of the far towns** | 4 | Traders in the far towns sell to you a fifth cheaper (once). |
 | **Hearth-right** | 6 | In any far town you sleep as at an inn, and wake rested twice as long (once). |
 | **The Far-Walker's Mantle** | 8 | A cloak sewn for you in Hearthholm: warm, it turns a blow, keeps the Frostmark's cold off and you tire less (once). |
+| **The Keeper's Hearthstone** | 10 | A stone from Sigrun's own hearth for your base: what you build stands a fifth stronger, and by a fire you mend a third faster (once). |
+| **The Cat's Torc** | 12 | A torc of grey horn from the riders of Stillwater: your cat tires a third more slowly and runs a tenth faster (once). |
+| **A Far Trophy** | 14 | One more place in the trophy halls you tend (six), and the powers hung there reach you at half strength, not a third (once). |
+| **A gift from the towns** | 1 | Six Order Coin and a storied fitting. As often as you like. |
+
+Laying out every named find on the keepsake shelf (see [The Ashen Waste](The-Ashen-Waste#after-an-ending)) gives each of the fellowship one more step of renown.
 
 The fellowship list shows each player's renown.
