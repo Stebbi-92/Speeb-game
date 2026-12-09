@@ -1,3 +1,17 @@
+Brelm alpha 0.36.0: the road on time
+
+- The first hours: Old Hal at the Kiln teaches you to make iron one piece at a time (scrap plate, a ward, salt-crust plate). Where the next fire stands in hard ground, Wren sends you to break a camp on the way first.
+- The three keeps' day-books differ: a fight with Brother Aske at the Salt Keep, a riddle for Ione at the Marsh Keep, and a night keeping the Basalt Keep's fire.
+- Beacon 5 comes on time: most of Hob's Round now waits until five fires burn.
+- Pleas for help are moments, not upkeep: at most one a week per land, none from towns near a lit beacon unless a raid camp is near. Each is a short tale with a trouble to clear and a gift.
+- Three kinds of bowl trial: hold the Frost Bowl (stand in its light when Hrimkell breathes), run the Sun Bowl's coal ahead of a dust wall by day, and chase Old Tarkhan's ghost herd on the cat. Each bowl tale ends with a choice.
+- At seven fires Sigrun sends you to look on all three Far Shores; sailing in close counts, and a heart in your pack lets you light the eighth.
+- The late road: Lens Camp raises the Still Star; the Mouth's three heralds walk the Far Shores; Brynja hangs their names at Gallowmere and stands with you at the last vigil.
+- Five kinds of lighthouse: fog, a wreck, oil and glass, eels and the drowned, grey horses.
+- After the page: three new tales, towns that rebuild, the Night of the Fires, harder wanted notices, a keepsake shelf for your named finds, and renown picks past the mantle.
+- Fixes: "Sell all trinkets" no longer sells keepsakes, named finds or Order Coin; a bowl's warden always reaches the vigil; respawning no longer heads for odd places.
+- An in-game update from 0.35.
+
 Brelm alpha 0.35.0: no empty road
 
 - Festivals: each season turn one safe town you know holds a feast: Naming Day, the Long Day games, Lantern Night or the Hearth Feast.
