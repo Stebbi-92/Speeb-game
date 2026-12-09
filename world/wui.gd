@@ -29,6 +29,7 @@ var _tab := "pack"
 var _desc: Label
 var _map_tex: ImageTexture
 var _map_task := -1           ## rows of the map's picture drawn so far (-1: not begun)
+const MAP_ROWS_US := 3000     ## time a frame may spend drawing it (at least one row)
 var _map_img: Image
 
 
@@ -37,14 +38,17 @@ func prepare_map() -> void:
 	if _map_task >= 0 or _map_tex != null or w.terrain == null:
 		return
 	# Drawn a few rows a frame on the main thread: no freeze when the map first opens, and no
-	# worker left reading a world that has gone (a thread here crashed hosted games)
+	# worker left reading a world that has gone (a thread here crashed hosted games). Rows go by time,
+	# not count: 16 a frame took 100-170 ms a frame for the first seconds after load on a slow CPU.
 	_map_task = 0
 	var img := Image.create(1024, 1024, false, Image.FORMAT_RGB8)
 	while _map_task < 1024:
 		if not is_instance_valid(w) or not is_inside_tree() or w.terrain == null:
 			return
-		w.terrain.map_rows(img, _map_task, mini(_map_task + 16, 1024))
-		_map_task += 16
+		var t0 := Time.get_ticks_usec()
+		while _map_task < 1024 and Time.get_ticks_usec() - t0 < MAP_ROWS_US:
+			w.terrain.map_rows(img, _map_task, _map_task + 1)
+			_map_task += 1
 		await get_tree().process_frame
 	if _map_tex == null:
 		_map_img = img
