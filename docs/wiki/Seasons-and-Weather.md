@@ -30,7 +30,8 @@ Who comes changes as the beacons are lit:
 |---|---|---|
 | 0 to 2 | The Hollow Pilgrimage: the Hollowed, Lost Vigils, Salt-Bones | a Gravewarden |
 | 3 to 5 | The Unlit War Band: gunmen, blades, marksmen, firebrands | two Unlit Breakers |
-| 6 or more | The Iron Host: Pale Deacons, Tar-Drowned, blades, the Hollowed | an Ashen Knight and a Hollow Colossus |
+| 6 or 7 | The Iron Host: Pale Deacons, Tar-Drowned, blades, the Hollowed | an Ashen Knight and a Hollow Colossus |
+| 8 or more | The Far Host: rime walkers, canyon striders, grass stalkers, the dust choir, geyser wights | a Mound Guard and a Sand Maw |
 
 The day before a season turns, you are told what it brings, and which town keeps the new season's festival: Naming Day, the Long Day games, Lantern Night or the Hearth Feast (see [Places](Places#festivals)).
 

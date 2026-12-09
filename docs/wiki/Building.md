@@ -106,5 +106,11 @@ A snug base (a lit fire, walls, a roof, a light) with a spare bed draws a wander
 
 - The first of each trade to settle teaches the fellowship a recipe: the woodcutter the Shipwright's Folio, the salt-digger the Salter's Receipts, the scavenger the Gunwright's Ledger, the hunter the Herbwife's Notes, and the fire-keeper the Lamplighter's Primer.
 - Each asks for something now and then (What now says what, when you stand at the base). Leave it in the base's chest: at dawn it is taken, and they leave something good in its place.
+- **A favour.** At a settler's first dawn at your fire, it asks one favour, once a world for each trade. Leave the thing in the base's chest; at dawn it is taken, and they leave a fine fitting and 3 Order Coin.
+  - The salt-digger wants her old pick, left at the salt heap (see [Tales](Tales)).
+  - The hunter wants an ash tusker's tusk (any tusker drops one while she asks).
+  - The scavenger wants a revolver frame from a caravan wreck (the next wreck's chest you open has one).
+  - The woodcutter wants a heartwood log from the Dead Forest.
+  - The fire-keeper wants 2 lamp oil (Benedek at Lanternwell sells it).
 - Let the fire die and they go.
 - **Children at your base.** With two or more settlers at a snug, lit fire and food in its chests, a base counts a good day at each dawn (outside the lean Salt Frost), and eats one food from its chests. After five good days a child is due. It is born when one of you comes by day, and you are asked to name it, as in the towns. A base has at most two children.

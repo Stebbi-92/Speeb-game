@@ -94,6 +94,8 @@ Each bowl is kept its own way:
 - **The first keeping pays:** standing in both towns of the shore, experience, a title card, and a line in the journal.
 - **The choice.** At the tale's end, tell either the teller or the oil-keeper that the bowl burns. Whoever hears it first feeds the bowl from now on. The teller pays a storied fitting and four of the shore's far material (ice iron, sunglass or steppe horn). The oil-keeper gives back two oil and two of the material, their town's standing rises (Rimefold, Shadewell or Hornring), and the bowl is **fed**: keeping it again wants no oil.
 
+- **The rebuilding begins.** When a bowl burns, its shore's two towns (Hearthholm and Rimefold; Shadewell and the Hanging Town; Stillwater and Hornring) start a new house by the gate, one stage every second dawn. The frame wants 20 deadwood, the walls the shore's own stuff (6 ice iron, 4 sunglass or 4 steppe horn), and the roof 6 cloth. Bring it to anyone in the town for Order Coin and standing. What Now shows what it wants.
+
 Older worlds keep the bowls they kept.
 
 While you hold no coal of a shore, the beacon road's hint names who to ask, then the bowl.

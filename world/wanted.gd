@@ -33,6 +33,17 @@ const KEEP_TIER := 3
 const KEEP_COIN := 12
 const KEEP_HP := 1.5
 const KEEP_ESCORT := 2
+## The way a named one goes (0.41): each notice draws one from the world's seed. "stands" waits at its spot;
+## "walks" goes between two ruins of its land, a day at each (the notice gives the ring, not the spot); "night"
+## rises only after dark; "robber" sits on a cart it took, and the town has a word for the thing that was on it;
+## "ninth" (a Far Shore town's NINTH_N-th, where the shore has a bowl) walks with the herald the Mouth sent there.
+## A town's first notice always stands. An older notice without a way stands.
+const WAYS := ["stands", "walks", "night", "robber"]
+const WAY_WEIGHT := [3, 2, 2, 2]
+const NINTH_N := 3           ## a Far Shore town's fourth notice is the Ninth's man
+const LATE_FIRES := 7        ## from this many fires, a home town's next notices go by the keeping's rules
+const WALK_OFF := Vector2(22.0, 34.0)    ## a walking one stands this far off the ruin it walks to
+const WALK_APART := Vector2(150.0, 700.0) ## and the two ruins are this far apart
 
 ## Names, and what the waste calls them by the land they walk.
 const FIRST := ["Orrin", "Sull", "Maddoc", "Vesk", "Grell", "Odda", "Harl", "Teg", "Brisk", "Mother Kell", "Old Ruck", "Fenn",
@@ -64,6 +75,7 @@ var lands := {}      ## land key -> named ones paid for there (for every third's
 var _foe := {}       ## (host) town -> the named one standing now
 var _post_t := 0.0
 var _spawn_t := {}   ## (host) town -> seconds until it may rise again
+var _carts := {}     ## (every machine) town -> [the robber's cart, "town:n"]
 
 
 func _init(world) -> void:
@@ -105,6 +117,7 @@ func from_data(d) -> void:
 		lands = l.duplicate()
 	for k in towns:
 		_name_token(k)
+	dress()
 
 
 # ------------------------------------------------------------------ who posts, and what
@@ -146,14 +159,37 @@ static func token_of(k: String, n: int) -> String:
 	return "wanted:%s:%d" % [k, n]
 
 
-## The town's nth notice, as this world draws it, or {} if its land has no spot for it.
-func notice_for(k: String, n: int) -> Dictionary:
+## The way a town's nth named one goes, as this world draws it (see WAYS).
+func way_of(k: String, n: int) -> String:
+	if n == 0:
+		return "stands"
+	var shore := str(WPlaces.SETTLEMENTS[k].get("shore", ""))
+	if n == NINTH_N and shore != "" and not WBowls.of(shore).is_empty():
+		return "ninth"
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("%d:%s:%d:way" % [int(w.world_seed), k, n])
+	var sum := 0
+	for x: int in WAY_WEIGHT:
+		sum += x
+	var roll_n := r.randi() % sum
+	for i in WAYS.size():
+		roll_n -= int(WAY_WEIGHT[i])
+		if roll_n < 0:
+			return WAYS[i]
+	return "stands"
+
+
+## The town's nth notice, as this world draws it, or {} if its land has no spot for it. fires: as if this many
+## had burned (-1: as many as ever did); from LATE_FIRES a home town's go by the keeping's rules.
+func notice_for(k: String, n: int, fires := -1) -> Dictionary:
 	var centre: Vector2 = WPlaces.spos(k)
 	var land := land_of(k)
 	var shore := str(WPlaces.SETTLEMENTS[k].get("shore", ""))
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("%d:%s:%d:wanted" % [int(w.world_seed), k, n])
-	var keep := n >= CAP   # one of the keeping's: further out, on harder ground
+	var lit_n: int = fires if fires >= 0 else int(w.most_lit())
+	var keep := n >= CAP or (shore == "" and lit_n >= LATE_FIRES)   # the keeping's: further out, on harder ground
+	var way := way_of(k, n)
 	var at = null
 	for pass_i in 2:
 		for t in 500:
@@ -165,6 +201,13 @@ func notice_for(k: String, n: int) -> Dictionary:
 			break
 	if at == null:
 		return {}
+	var walk: Array = []
+	if way == "walks":
+		walk = _walk_spots(k, land, shore, KEEP_TIER if keep else MIN_TIER, keep)
+		if walk.is_empty():
+			way = "stands"   # no two ruins of its land to walk between: it stands
+		else:
+			at = (walk[0] as Array)[0]
 	var v: Vector2 = at
 	var pos: Vector3 = w.gpos(v)
 	var plain: Array = w.forms_at(pos).filter(func(f): return not f in NOT_NAMED and not LesserSpeeb.BOSSES.has(f))
@@ -183,7 +226,100 @@ func notice_for(k: String, n: int) -> Dictionary:
 		nt.keeping = true
 		nt.tier = maxi(tier, KEEP_TIER)
 		nt.coin = COIN_BASE + COIN_TIER * int(nt.tier) + KEEP_COIN
+	nt.way = way
+	var wr := RandomNumberGenerator.new()
+	wr.seed = hash("%d:%s:%d:waydraw" % [int(w.world_seed), k, n])
+	match way:
+		"walks":
+			nt.pos_b = w.gpos((walk[1] as Array)[0])
+			nt.ruin_a = str((walk[0] as Array)[1])
+			nt.ruin_b = str((walk[1] as Array)[1])
+		"robber":
+			nt.thing = str(WQuests.KEEPSAKES[wr.randi() % WQuests.KEEPSAKES.size()])
+			nt.owner = str(WQuests.LOST[wr.randi() % WQuests.LOST.size()])
+		"ninth":
+			var crew := ninth_crew(shore)
+			if not crew.is_empty():
+				nt.form = crew[wr.randi() % crew.size()]
+			nt.name = "%s the Ninth's Man" % FIRST[(a + n * 7) % FIRST.size()]
+			nt.keeping = true   # tougher, better guarded, and always a fitting
+			nt.tier = maxi(int(nt.tier), KEEP_TIER)
+			nt.coin = COIN_BASE + COIN_TIER * int(nt.tier) + KEEP_COIN
 	return nt
+
+
+## The forms that walk with the herald of a shore (WHeralds), for the Ninth's man and its escort.
+static func ninth_crew(shore: String) -> Array:
+	for id in WHeralds.HERALDS:
+		if str(WHeralds.HERALDS[id].land) == shore:
+			return (WHeralds.HERALDS[id].crew as Array).duplicate()
+	return []
+
+
+## Two spots, each by a ruin of the town's land, for a walking named one: [[Vector2, ruin name], [Vector2, ruin name]],
+## or [] if the land has no two such ruins the right way apart.
+func _walk_spots(k: String, land: String, shore: String, min_tier: int, keep: bool) -> Array:
+	var centre: Vector2 = WPlaces.spos(k)
+	var lo := KEEP_RMIN if keep else RMIN
+	var hi := (KEEP_RMAX if keep else RMAX) + 200.0
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("%d:%s:walk" % [int(w.world_seed), k])
+	var spots: Array = []
+	for ru in w.ruins:
+		if WPlaces.NAMED_RUINS.has(str(ru.id)) or ru.has("rare"):
+			continue
+		var rp := Vector2(ru.pos.x, ru.pos.z)
+		var d := rp.distance_to(centre)
+		if d < lo or d > hi:
+			continue
+		if shore != "" and str(ru.get("far", ru.get("isle", ""))) != shore:
+			continue
+		if shore == "" and (ru.has("far") or ru.has("isle") or w.land_at(w.gpos(rp)) != land):
+			continue
+		for t in 8:
+			var p := rp + Vector2.from_angle(r.randf() * TAU) * r.randf_range(WALK_OFF.x, WALK_OFF.y)
+			if _fits(p, k, land, shore, false, min_tier):
+				spots.append([p, str(ru.name)])
+				break
+	if spots.size() < 2:
+		return []
+	# The first pair the right way apart, from a start drawn by the seed
+	var s0 := r.randi() % spots.size()
+	for i in spots.size():
+		var A: Array = spots[(s0 + i) % spots.size()]
+		for B: Array in spots:
+			var dd := (A[0] as Vector2).distance_to(B[0])
+			if dd >= WALK_APART.x and dd <= WALK_APART.y and str(A[1]) != str(B[1]):
+				return [A, B]
+	return []
+
+
+## Where a named one is today: a walking one is at its first ruin on even days and its second on odd ones.
+func where(c: Dictionary) -> Vector3:
+	if str(c.get("way", "stands")) == "walks" and c.get("pos_b") is Vector3 and int(w.day) % 2 == 1:
+		return c.pos_b
+	return c.pos
+
+
+## Where the notice points: a walking one's ring (between its two ruins), else its spot.
+func shown_at(c: Dictionary) -> Vector3:
+	if str(c.get("way", "stands")) == "walks" and c.get("pos_b") is Vector3:
+		var m: Vector3 = ((c.pos as Vector3) + (c.pos_b as Vector3)) * 0.5
+		return w.gpos(Vector2(m.x, m.z))
+	return c.pos
+
+
+static func way_word(c: Dictionary) -> String:
+	match str(c.get("way", "stands")):
+		"walks":
+			return "walks between %s and %s" % [c.get("ruin_a", "two ruins"), c.get("ruin_b", "")]
+		"night":
+			return "comes out only at night"
+		"robber":
+			return "sits on a cart it took"
+		"ninth":
+			return "walks with the Ninth's keeper"
+	return ""
 
 
 func _fits(p: Vector2, k: String, land: String, shore: String, strict: bool, min_tier := MIN_TIER) -> bool:
@@ -214,7 +350,8 @@ func _name_token(k: String) -> void:
 	if c.is_empty():
 		return
 	Items.dyn[token_of(k, int(c.n))] = {"name": "Mark of %s" % c.name, "kind": "quest", "stack": 1, "value": 0, "color": Color(0.62, 0.24, 0.18),
-		"text": "Cut from %s, wanted by %s. Bring it there, and the price is paid." % [c.name, WPlaces.SETTLEMENTS[k].name]}
+		"text": "Cut from %s, wanted by %s. Bring it there, and the price is paid.%s" % [c.name, WPlaces.SETTLEMENTS[k].name,
+			(" Tied to it: %s, off the cart." % c.thing) if c.has("thing") else ""]}
 
 
 # ------------------------------------------------------------------ the host: posting, rising, falling, paying
@@ -226,6 +363,7 @@ func host_tick(dt: float) -> void:
 	if _post_t <= 0.0:
 		_post_t = 5.0
 		post_due()
+		dress()
 	for k in towns:
 		var c := cur(k)
 		if c.is_empty() or c.slain:
@@ -236,7 +374,9 @@ func host_tick(dt: float) -> void:
 		_spawn_t[k] = float(_spawn_t.get(k, 0.0)) - dt
 		if float(_spawn_t[k]) > 0.0:
 			continue
-		var pos: Vector3 = c.pos
+		if str(c.get("way", "")) == "night" and not w.night:
+			continue   # it keeps to its hole by day
+		var pos: Vector3 = where(c)
 		if w.targets().any(func(t): return Vector2(t.global_position.x, t.global_position.z).distance_to(Vector2(pos.x, pos.z)) < SPAWN_NEAR):
 			_spawn_t[k] = 20.0
 			rise(k)
@@ -287,6 +427,49 @@ func post_due() -> void:
 
 func sync() -> void:
 	w.shared("_w_wanted_all", [to_data()])
+	dress()
+
+
+## (Every machine) a robber's cart stands by its spot while its notice is up and it lives.
+func dress() -> void:
+	if w == null or not w.is_inside_tree() or w.terrain == null or not w.ready_world:
+		return
+	for k in _carts.keys():
+		var c := cur(k)
+		var key := "%s:%d" % [k, int(c.get("n", -1))]
+		if c.is_empty() or c.slain or str(c.get("way", "")) != "robber" or str(_carts[k][1]) != key:
+			if is_instance_valid(_carts[k][0]):
+				_carts[k][0].queue_free()
+			_carts.erase(k)
+	for k in towns:
+		var c := cur(k)
+		if c.is_empty() or c.slain or str(c.get("way", "")) != "robber" or _carts.has(k):
+			continue
+		_carts[k] = [_cart(c), "%s:%d" % [k, int(c.n)]]
+
+
+## A looted cart on its side, from the caravan's pieces, its load spilled.
+func _cart(c: Dictionary) -> Node3D:
+	var p: Vector3 = c.pos
+	var at := Vector3(p.x + 4.0, 0, p.z + 1.0)
+	at.y = w.terrain.height_at(at.x, at.z)
+	var n := Node3D.new()
+	n.name = "WantedCart"
+	w.add_child(n)
+	n.global_position = at
+	n.rotation.y = float(absi(hash(str(c.name))) % 628) / 100.0
+	var parts: Array = [
+		[w.box(Vector3.ZERO, Vector3(2.0, 1.2, 3.6), w._m.darkwood, true), Vector3(0, 0.9, 0), Vector3(0, 0, 0.35)],
+		[w.cyl(Vector3.ZERO, 0.55, 0.15, w._m.wood, false, -1.0, 10), Vector3(1.4, 0.6, 1.2), Vector3(0, 0, PI * 0.5)],
+		[w.cyl(Vector3.ZERO, 0.55, 0.15, w._m.wood, false, -1.0, 10), Vector3(-1.9, 0.08, -1.6), Vector3(PI * 0.5, 0.4, 0)],
+		[w.box(Vector3.ZERO, Vector3(0.9, 0.7, 0.9), w._m.wood, true), Vector3(2.4, 0.35, -1.0), Vector3(0, 0.6, 0)],
+		[w.box(Vector3.ZERO, Vector3(0.8, 0.5, 0.8), w._m.cloth, false), Vector3(-2.2, 0.25, 1.3), Vector3(0, 0.3, 0)]]
+	for pt: Array in parts:
+		var mi: Node3D = pt[0]
+		mi.reparent(n, false)
+		mi.position = pt[1]
+		mi.rotation = pt[2]
+	return n
 
 
 func _tell(k: String, text: String) -> void:
@@ -300,7 +483,7 @@ func rise(k: String) -> LesserSpeeb:
 	var c := cur(k)
 	if c.is_empty() or c.slain:
 		return null
-	var pos: Vector3 = c.pos
+	var pos: Vector3 = where(c)
 	pos.y = w.terrain.height_at(pos.x, pos.z) + 1.4
 	var e: LesserSpeeb = w.spawn_at(str(c.form), pos)
 	if e == null:
@@ -316,6 +499,10 @@ func rise(k: String) -> LesserSpeeb:
 	e.died.connect(_fell.bind(k, int(c.n), e))
 	_foe[k] = e
 	var roster: Array = w.forms_at(pos).filter(func(f): return not f in ["saucer", "unseen", "elite", "box_cat"] and not LesserSpeeb.BOSSES.has(f))
+	if str(c.get("way", "")) == "ninth":
+		var crew := ninth_crew(str(WPlaces.SETTLEMENTS[k].get("shore", "")))
+		if not crew.is_empty():
+			roster = crew   # the herald's own walk with it
 	if not roster.is_empty():
 		for i in randi_range(ESCORT[0], ESCORT[1]) + (KEEP_ESCORT if c.get("keeping", false) else 0):
 			w._spawn_near(roster[randi() % roster.size()], pos, 3.0, 9.0, true)
@@ -409,8 +596,10 @@ func panel_lines(k: String) -> Array:
 		if c.slain:
 			out.append(["Wanted: %s is dead. Bring the mark (%d coin)" % [c.name, int(c.coin)], "notice"])
 		else:
-			out.append(["Wanted: %s, a %s (danger %d), %d m %s (%d coin)" % [c.name, form_name(str(c.form)), int(c.tier),
-				int(me.distance_to(pos)), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(pos.x, pos.z)), int(c.coin)], "notice"])
+			pos = shown_at(c)
+			var ww := way_word(c)
+			out.append(["Wanted: %s, a %s (danger %d), %d m %s%s (%d coin)" % [c.name, form_name(str(c.form)), int(c.tier),
+				int(me.distance_to(pos)), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(pos.x, pos.z)), (", " + ww) if ww != "" else "", int(c.coin)], "notice"])
 	var h := hunted(k)
 	if not h.is_empty():
 		out.append(["Hunted for %s: %s" % [WPlaces.SETTLEMENTS[k].name, ", ".join(h)], "record"])
@@ -435,6 +624,10 @@ func say_claim(k: String, n: int) -> String:
 	if c.is_empty() or int(c.n) != n or w.inv.take(token_of(k, n), 1) < 1:
 		return ""
 	w.shared("_rq_wanted_claim", [Net.me(), k, n])
+	var way := str(c.get("way", "stands"))
+	if CLAIM.has(way):
+		var lines: Array = CLAIM[way]
+		return _fill(str(lines[absi(hash("%s:%d" % [k, n])) % lines.size()]), k, c)
 	return "So %s is dead. We will cut the name into the post by the gate, under the others.\n\nHere is the price, as it was written: %d coin. Nobody will say %s did not pay." % [c.name, int(c.coin), WPlaces.SETTLEMENTS[k].name]
 
 
@@ -443,10 +636,68 @@ func say_take(k: String, n: int) -> String:
 	if c.is_empty() or int(c.n) != n:
 		return ""
 	w.shared("_rq_wanted_take", [Net.me(), k, n])
+	var way := str(c.get("way", "stands"))
+	if TAKE.has(way):
+		var lines: Array = TAKE[way]
+		return _fill(str(lines[absi(hash("%s:%d" % [k, n])) % lines.size()]), k, c)
 	var me: Vector3 = w.player.global_position
 	var pos: Vector3 = c.pos
 	return "%s. A %s of %s, bigger than the rest and meaner. Seen %s of here, %d paces out, with others about it.\n\nBring us the mark off the body and the price is yours: %d coin. Do not bring us the body." % [
 		c.name, form_name(str(c.form)), land_name(str(c.land)).replace("The ", "the "), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(pos.x, pos.z)), int(me.distance_to(pos)), int(c.coin)]
+
+
+## What a town says as a notice is taken up, and as its mark comes in, by the named one's way. {name}, {form},
+## {land}, {dir}, {dist}, {coin}, {ruin_a}, {ruin_b}, {thing}, {owner}, {shore}, {bowl}, {town} are filled in.
+const TAKE := {
+	"walks": [
+		"{name}. A {form} of {land}. It will not stay put. By day it walks between {ruin_a} and {ruin_b}, {dir} of here, about {dist} paces out.\n\nBring us the mark off the body: {coin} coin.",
+		"{name} keeps moving. One day it is at {ruin_a}, the next at {ruin_b}. Look for it there, {dir} of here.\n\nThe mark is worth {coin} coin to us.",
+		"A {form} of {land}, and it walks. {ruin_a}, then {ruin_b}, then back. Our herders call it {name}.\n\n{dir}, about {dist} paces. {coin} coin for the mark."],
+	"night": [
+		"{name}. A {form} of {land}. Nobody sees it by day. After dark it comes out, {dir} of here, {dist} paces out.\n\nGo at night. Bring us the mark: {coin} coin.",
+		"{name} only walks at night. Sleep in the day if you mean to hunt it. It is {dir} of here, {dist} paces out.\n\n{coin} coin for the mark.",
+		"We hear {name} at night, {dir} of here. In the morning there is nothing but tracks. A {form}, they say.\n\nGo after dark. {coin} coin."],
+	"robber": [
+		"{name}. A {form} of {land}. It took a cart on the road and sits on it still, {dir} of here, {dist} paces out.\n\nBring us the mark: {coin} coin. {owner}'s things were on that cart. {thing}, most of all.",
+		"{name} robs the carts. The last one it took had {thing} on it, and {owner} wants it back. {dir} of here, {dist} paces out.\n\n{coin} coin for the mark."],
+	"ninth": [
+		"{name}. A {form}, but not like the others. It walks with the keeper the Mouth sent to {shore}, and it brings the forms against {bowl}.\n\nIt is {dir} of here, {dist} paces out. {coin} coin for the mark.",
+		"{name} follows the cold lamp. Where it goes, the forms come up against {bowl}. Kill it, and the bowl has one less against it.\n\n{dir} of here, {dist} paces out. {coin} coin."],
+}
+const CLAIM := {
+	"walks": [
+		"So {name} has stopped walking. We will cut the name into the post by the gate.\n\nHere is the price: {coin} coin.",
+		"The herders will be glad. {name} will not walk between the ruins again.\n\nHere is the price: {coin} coin."],
+	"night": [
+		"Killed in the dark. Good. The night watch can sleep.\n\nHere is the price: {coin} coin.",
+		"So {name} is dead. We will leave the lamps lit tonight anyway. Old habit.\n\nHere is the price: {coin} coin."],
+	"robber": [
+		"So {name} is dead. {owner} comes out of the crowd and holds the mark a long time. 'And {thing}? Still on the cart? Then I will go for it.'\n\nHere is the price: {coin} coin.",
+		"{name}, dead. {owner} will have {thing} back, and the carts can run again.\n\nHere is the price: {coin} coin."],
+	"ninth": [
+		"One of the Ninth's own, dead. {bowl} has one less against it.\n\nHere is the price: {coin} coin, and a fitting. {town} pays well for this one.",
+		"{name} is dead. The lamp it followed is still out there. But it walks alone now.\n\nHere is the price: {coin} coin, and a fitting."],
+}
+
+
+func _fill(t: String, k: String, c: Dictionary) -> String:
+	var me: Vector3 = w.player.global_position if w.player else Vector3.ZERO
+	var pos: Vector3 = shown_at(c)
+	var shore := str(WPlaces.SETTLEMENTS[k].get("shore", ""))
+	var bd := WBowls.of(shore)
+	var bowl := str(bd.get("name", "the bowl"))
+	var subs := {"name": str(c.name), "form": form_name(str(c.form)), "land": land_name(str(c.land)).replace("The ", "the "),
+		"dir": WPlaces.dir_word(Vector2(me.x, me.z), Vector2(pos.x, pos.z)), "dist": str(int(me.distance_to(pos))), "coin": str(int(c.coin)),
+		"ruin_a": str(c.get("ruin_a", "one ruin")), "ruin_b": str(c.get("ruin_b", "another")), "thing": str(c.get("thing", "what was on it")),
+		"owner": str(c.get("owner", "Someone")), "shore": str(bd.get("shore", "this shore")), "bowl": bowl.replace("The ", "the "),
+		"town": str(WPlaces.SETTLEMENTS[k].name)}
+	for key in subs:
+		t = t.replace("{%s}" % key, str(subs[key]))
+	# A line that starts with a lower-case word (a direction, "the") is set right
+	var out := ""
+	for para in t.split("\n\n"):
+		out += ("\n\n" if out != "" else "") + (para.substr(0, 1).to_upper() + para.substr(1) if para != "" else para)
+	return out
 
 
 ## For What Now: the nearest thing to do about a notice (a mark to bring in, one taken up to hunt, or a notice
@@ -464,7 +715,8 @@ func goal(me: Vector3) -> Dictionary:
 		if c.slain and w.inv.count(token_of(k, int(c.n))) > 0:
 			g = {"kind": "near", "title": "The price on %s" % c.name, "text": "Bring the mark to %s: %d coin, and its folk's thanks." % [tn, int(c.coin)], "at": home}
 		elif c.taken and not c.slain:
-			g = {"kind": "near", "title": "Wanted: %s" % c.name, "text": "A %s of %s (danger %d), with others about it. %s pays %d coin for its mark." % [form_name(str(c.form)), land_name(str(c.land)).replace("The ", "the "), int(c.tier), tn, int(c.coin)], "at": c.pos}
+			var ww := way_word(c)
+			g = {"kind": "near", "title": "Wanted: %s" % c.name, "text": "A %s of %s (danger %d), with others about it.%s %s pays %d coin for its mark." % [form_name(str(c.form)), land_name(str(c.land)).replace("The ", "the "), int(c.tier), (" It %s." % ww) if ww != "" else "", tn, int(c.coin)], "at": shown_at(c)}
 		elif not c.taken and not c.slain and w.visited.has(k):
 			g = {"kind": "near", "title": "A notice at %s" % tn, "text": "%s has put a price on %s: %d coin. Ask there." % [tn, c.name, int(c.coin)], "at": home}
 		if g.is_empty():
@@ -486,7 +738,7 @@ func marks() -> Array:
 		if c.slain and w.inv.count(token_of(k, int(c.n))) > 0:
 			out.append([w.gpos(WPlaces.spos(k)), "Price: %s" % c.name])
 		elif c.taken and not c.slain:
-			out.append([c.pos, "Wanted: %s" % c.name])
+			out.append([shown_at(c), "Wanted: %s" % c.name])
 	return out
 
 

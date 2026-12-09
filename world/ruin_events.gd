@@ -7,6 +7,9 @@ extends RefCounted
 ## rises (once a day each ruin), by the danger there: squatters keep to the gentle ground, nests to the hard.
 ## Nothing of it is saved but the world's flags for the first of each (ruinev_<kind>), so an older world gets
 ## them as it is.
+## (0.41) The far ruins have them too: on the Far Shores and the far isles a nest is of that land's forms, a cache
+## and a nest hold that land's own stuff, and a squatter speaks of that land (SQUATTER_LANDS). Back in the waste,
+## from LATE_FIRES fires burned, a squatter has heard of them (SQUATTER_LATE).
 
 ## Of a ruin's guard rising, the share that brings a happening, by danger (1 to 5).
 const CHANCE := [0.0, 0.2, 0.22, 0.25, 0.28, 0.3]
@@ -35,7 +38,62 @@ const SQUATTER := [
 	"'My sister went to Cinderwick. If you see a woman with my nose, tell her I am well.'",
 	"'I hear the box cats at night. They sound like children. They are not children.'",
 ]
+## The squatters of the far lands, by land.
+const SQUATTER_LANDS := {
+	"frost": [
+		"'I herd goats. The vents keep this stone warm. The goats know it, and so do I.'",
+		"'Do not stand by the cracks. They spout without warning.'",
+		"'Hearthholm sends a sled out once a month. I am waiting for it. I have been waiting a while.'",
+		"'The rime walkers come out of the fog. When the fog comes, put the fire out and sit still.'",
+		"'My father cut ice for the Ice Hall. Now nobody cuts it, and nobody asks for it.'",
+		"'Rimefold will feed you if you bring wood. Nobody brings wood. There is no wood.'",
+	],
+	"sun": [
+		"'I am the cistern-keeper's boy. He sent me to watch the road. Nobody comes on it.'",
+		"'Drink before you are thirsty. That is the whole of the Reach.'",
+		"'When the sky goes red, lie flat and cover your mouth. The wall passes. It always passes.'",
+		"'I saw a flash on the mesa this morning. Mirrors. Somebody signalling, or something that wants you to think so.'",
+		"'The Hanging Town lets down a rope at dawn. Miss it, and you wait a day.'",
+		"'Sunglass cuts. Wrap it before you carry it.'",
+	],
+	"steppe": [
+		"'I sleep in the barrow when the wind is up. The old ones in there do not mind.'",
+		"'I herd for Hornring. The herd is over the hill. I am in here because it is raining.'",
+		"'Hear that? Hooves. No. Just the wind. You learn to tell.'",
+		"'Somebody took three of our mares last week. If riders will not wave, do not wave first.'",
+		"'Stillwater has a well and a fence. That is more than most of the grass has.'",
+		"'The grass hides a stalker better than a wall does. Stay by the stones.'",
+	],
+	"quiet": [
+		"'Speak low. The glass listens.'",
+		"'I grind lenses for Lens Camp. They pay in lamp oil. Fair enough.'",
+		"'The signs in the city still light up some nights. Nobody has paid for them in three hundred years.'",
+		"'If a light flickers, do not look at it. Look at your feet.'",
+		"'There are hands in the archive that still file things. I have seen them. They file people too.'",
+		"'This was a shop. You can still read the price on the wall. It was very cheap.'",
+	],
+	"domes": [
+		"'Hatch Post says the tunnels are empty. Hatch Post says a lot of things.'",
+		"'Put your ear to the sand. Hear that knocking? That is under us.'",
+		"'I strip dome steel for the smiths. One sheet a day, if nothing comes up the hatch.'",
+		"'The domes were full of people once. Now they are full of lamps nobody lights.'",
+		"'If a hatch bangs open, you run. You do not look to see what is in it.'",
+		"'I was born in a dome. I do not go back in. Do not ask me why.'",
+	],
+}
+## A squatter of the waste, once LATE_FIRES fires have burned: the road is talked of now.
+const LATE_FIRES := 8
+const SQUATTER_LATE := [
+	"'Eight fires. I counted them from the roof. One more and I will sleep easy.'",
+	"'The forms are angrier since the eighth. They come in pairs now. Did you do that?'",
+	"'They say you went over the sea. Did you bring anything back? A story will do.'",
+	"'The bowls over the water. Are they lit? People here ask me, as if I would know.'",
+	"'My sister came back from Cinderwick. She says the town is full. Full of people. Think of it.'",
+	"'Last night the sky was bright to the north. A fire I did not know. Yours?'",
+]
 const NEST_FOES := ["spider", "spider", "swarm", "howler"]
+## Never in a far nest: too big, out of the sky, or a thing of its own.
+const NEST_NOT := ["saucer", "unseen", "elite", "box_cat", "serpent", "lampeater", "herd_ghost", "mound_guard"]
 
 var w
 var active := {}   ## ruin id -> {kind, tier, node, body, left, done, at}
@@ -50,7 +108,7 @@ func roll(r: Dictionary, tier: int, gentle: bool, rng: RandomNumberGenerator = n
 	var rr := rng if rng != null else RandomNumberGenerator.new()
 	if rng == null:
 		rr.randomize()
-	if active.has(r.id) or not str(r.kind) in Wasteland.OLD_RUIN_KINDS:
+	if active.has(r.id) or not fits(r):
 		return ""
 	var t := clampi(tier, 1, 5)
 	if rr.randf() >= float(CHANCE[t]):
@@ -61,9 +119,38 @@ func roll(r: Dictionary, tier: int, gentle: bool, rng: RandomNumberGenerator = n
 	at.y = w.terrain.height_at(at.x, at.z)
 	w.shared("_w_ruin_event", [str(r.id), kind, at, t, rr.randi()])
 	if kind == "nest":
+		var far := is_far(r)
 		for k in 2 + t / 2:
-			w._spawn_near(nest_foe(t, rr), at, 2.0, 6.0, true)
+			w._spawn_near(far_nest_foe(at, t, rr) if far else nest_foe(t, rr), at, 2.0, 6.0, true)
 	return kind
+
+
+## Whether a ruin may have a happening: the waste's six old kinds, and the far ruins (Far Shores and far isles), but
+## never a rare place, an Order keep, a delve or a cistern (their keepers are inside).
+static func fits(r: Dictionary) -> bool:
+	if r.has("rare") or str(r.kind) in ["keep", "cistern"] or Wasteland.DELVE_KEEPERS.has(r.kind):
+		return false
+	return str(r.kind) in Wasteland.OLD_RUIN_KINDS or is_far(r)
+
+
+static func is_far(r: Dictionary) -> bool:
+	return r.has("far") or r.has("isle")
+
+
+## A far nest's makers: what that land breeds there, as dangerous as the ground.
+func far_nest_foe(at: Vector3, t: int, rr: RandomNumberGenerator) -> String:
+	var ok: Array = (w.forms_at(at) as Array).filter(func(k): return not k in NEST_NOT and not LesserSpeeb.BOSSES.has(k) and int(LesserSpeeb.FORM_TIER.get(k, 1)) <= t)
+	return ok[rr.randi() % ok.size()] if not ok.is_empty() else nest_foe(t, rr)
+
+
+## The land whose squatter lines are spoken at a spot: a far land with its own, else "" (the waste's).
+func land_here(at: Vector3) -> String:
+	var l: String = w.land_at(at)
+	if SQUATTER_LANDS.has(l):
+		return l
+	var il: Dictionary = w.terrain.isle_at(at.x, at.z, 1.3) if w.terrain else {}
+	var key := str(il.get("key", ""))
+	return key if SQUATTER_LANDS.has(key) else ""
 
 
 ## Which happening, by the danger (the gentle ground about the start has only squatters).
@@ -86,8 +173,8 @@ func nest_foe(t: int, rr: RandomNumberGenerator) -> String:
 	return ok[rr.randi() % ok.size()] if not ok.is_empty() else "spider"
 
 
-## What a happening gives one pilgrim, at its danger.
-static func gives(kind: String, t: int, rr: RandomNumberGenerator) -> Array:
+## What a happening gives one pilgrim, at its danger. far_stuff: the far land's own (a cache and a nest hold some).
+static func gives(kind: String, t: int, rr: RandomNumberGenerator, far_stuff := "") -> Array:
 	var k: float = WEvents.TIER_MULT[clampi(t, 1, 5)]
 	var pool: Array = (GIVES[kind] as Array).duplicate()
 	var out: Array = []
@@ -99,6 +186,8 @@ static func gives(kind: String, t: int, rr: RandomNumberGenerator) -> Array:
 		if not str(g[0]).begins_with("fittings_"):
 			n = maxi(1, int(round(n * k)))
 		out.append([str(g[0]), n])
+	if far_stuff != "" and kind != "squatter":
+		out.append([far_stuff, rr.randi_range(1, 2) + (1 if t >= 5 else 0)])
 	return out
 
 
@@ -171,7 +260,7 @@ func show(id: String, kind: String, at: Vector3, t: int, sd: int) -> void:
 		body.add_child(cs)
 		n.add_child(body)
 	w.personal_interactable(body, prompt, func(): use(id), 0.4 if kind != "squatter" else 0.0)
-	active[id] = {"kind": kind, "tier": t, "node": n, "body": body, "left": LAST, "done": false, "at": at}
+	active[id] = {"kind": kind, "tier": t, "node": n, "body": body, "left": LAST, "done": false, "at": at, "land": land_here(at)}
 	if w.hud and not Net.dedicated and w.player and w.player.global_position.distance_to(at) < 90.0:
 		w.hud.notify(str(KINDS[kind].say))
 
@@ -214,12 +303,13 @@ func use(id: String) -> void:
 
 ## The squatter's word, with the way to the nearest other ruin filled in.
 func squatter_line(id: String) -> String:
-	var line: String = SQUATTER[absi(hash(id + str(w.day))) % SQUATTER.size()]
+	var lines: Array = squatter_lines(str(active[id].get("land", "")) if active.has(id) else "")
+	var line: String = lines[absi(hash(id + str(w.day))) % lines.size()]
 	if "<near>" in line:
 		var here: Vector3 = active[id].at if active.has(id) else Vector3.ZERO
 		var best = null
 		for o in w.ruins:
-			if str(o.id) == id or not str(o.kind) in Wasteland.OLD_RUIN_KINDS:
+			if str(o.id) == id or not str(o.kind) in Wasteland.OLD_RUIN_KINDS or is_far(o):
 				continue
 			if best == null or here.distance_to(o.pos) < here.distance_to(best.pos):
 				best = o
@@ -227,6 +317,16 @@ func squatter_line(id: String) -> String:
 			return SQUATTER[0]
 		line = line.replace("<near>", str(best.name)).replace("<dir>", WPlaces.dir_word(Vector2(here.x, here.z), Vector2(best.pos.x, best.pos.z)))
 	return line
+
+
+## The lines a squatter of a land may speak: the far land's own; in the waste, once LATE_FIRES have burned, the
+## late lines with the old ones.
+func squatter_lines(land: String) -> Array:
+	if SQUATTER_LANDS.has(land):
+		return SQUATTER_LANDS[land]
+	if w.has_method("most_lit") and int(w.most_lit()) >= LATE_FIRES:
+		return SQUATTER_LATE + SQUATTER.slice(0, 5)
+	return SQUATTER
 
 
 ## Host: it is done; the one who did it gets what it gives (a sprung cache gives what the blast left: less).
@@ -237,7 +337,7 @@ func host_use(by: int, id: String, sprung: bool) -> void:
 	e.done = true
 	var rr := RandomNumberGenerator.new()
 	rr.randomize()
-	var items := gives(str(e.kind), int(e.tier), rr)
+	var items := gives(str(e.kind), int(e.tier), rr, str(w.far_find(e.at)) if e.has("at") else "")
 	if sprung:
 		items = items.map(func(it): return [it[0], maxi(1, int(it[1]) / 2)])
 	Net.call_peer(by, "_w_give", [items])
@@ -268,5 +368,10 @@ func end(id: String, won: bool) -> void:
 		var key := "ruinev_" + str(e.kind)
 		var first: bool = not w.flags.has(key)
 		w.flags[key] = int(w.flags.get(key, 0)) + 1
-		if first and w.hud and not Net.dedicated:
-			w.hud.title_card(str(KINDS[e.kind].name), "At the ruins of the waste")
+		if w.hud and not Net.dedicated:
+			var far: String = str(e.get("land", ""))
+			if far != "" and not w.flags.has("ruinev_far"):
+				w.flags["ruinev_far"] = 1
+				w.hud.title_card(str(KINDS[e.kind].name), "At the ruins of %s" % WWanted.land_name(far).replace("The ", "the "))
+			elif first:
+				w.hud.title_card(str(KINDS[e.kind].name), "At the ruins of the waste")

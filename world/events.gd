@@ -18,9 +18,65 @@ const KINDS := {
 	"herd": {"name": "The ghost herd", "say": "Hooves on the wind: a ghost herd is crossing the grass, and things run with it", "color": Color(0.88, 0.9, 0.95, 0.24)},
 	"dustwall": {"name": "The dust wall", "say": "The sky goes red: a dust wall is crossing the Reach, and a caravan caught in it is calling for help", "color": Color(0.85, 0.35, 0.2, 0.26)},
 	"convoy": {"name": "A trade caravan", "say": "A trade caravan between two safe towns has been set upon", "color": Color(0.5, 0.9, 0.6, 0.22)},
+	"crew": {"name": "A crew on the ice", "say": "A sled crew is down on the ice, and the rime walkers have found them", "color": Color(0.8, 0.9, 1.0, 0.22)},
+	"mirror": {"name": "A mirror flash", "say": "A flash off a mesa, again and again: someone is signalling", "color": Color(1.0, 0.85, 0.5, 0.22)},
+	"thieves": {"name": "Horse thieves", "say": "Hooves and shouting: thieves are running off a herd", "color": Color(0.75, 0.6, 0.4, 0.22)},
 }
-## Each far land's own event, only where it starts on that land.
-const OWN := {"frost": "geysers", "sun": "dustwall", "steppe": "herd", "quiet": "lightsout", "domes": "hatches"}
+## Each far land's own events, only where they start on that land.
+const OWN := {"frost": ["geysers", "crew"], "sun": ["dustwall", "mirror"], "steppe": ["herd", "thieves"], "quiet": ["lightsout"], "domes": ["hatches"]}
+const OWN_CHANCE := 0.5   ## of events on a far land, the share that is one of its own (0.6 where it has two)
+## A crew on the ice: the two of them follow a pilgrim this near, at this pace, to Rimefold.
+const CREW_TOWN := "rimefold"
+const CREW_FOLLOW := 30.0
+const CREW_SPEED := 6.0
+const CREW_HOME := 45.0
+const CREW_LAST := 900.0
+## A mirror flash: the striders come down when one of the fellowship comes this near the cache.
+const MIRROR_NEAR := 30.0
+## Horse thieves run round a ring like Old Tarkhan's herd (WBowls HERD_*): ride close for a few seconds to stop them.
+const THIEF_RING := 80.0
+
+## What is said as an event starts, by kind and by land ("waste" for the home lands, "any" for anywhere).
+const SAYS := {
+	"caravan": {
+		"waste": ["Shots and screaming: a caravan is under attack", "A salt wagon is on its side, and its drivers are shooting", "Someone is ringing a cart bell, over and over: a caravan needs help"],
+		"frost": ["A sled train is stuck in the snow, and things are coming out of the fog at it", "Shouting on the ice: a sled caravan is under attack", "A horn from the lava fields: traders are fighting for their sleds"],
+		"sun": ["A water caravan is pinned under a mesa, and its guards are few", "Shots in the canyon: a caravan is under attack", "Mules screaming in the heat: a caravan is set upon"],
+		"steppe": ["Wagons in a ring on the grass, and things circling them", "A trader's horn on the wind: a caravan is under attack", "Smoke in the grass: a caravan is fighting for its life"],
+		"quiet": ["A glass-cart is stuck in the old street, and its drivers are shooting", "Shouting among the dark signs: a caravan is under attack", "A lamp waving in the ruins: traders need help"],
+		"domes": ["A dome-steel wagon is stuck in the sand, and things are climbing on it", "Shots by the hatches: a caravan is under attack", "A trader's flare over the domes: a caravan is set upon"]},
+	"star": {
+		"waste": ["Something bright fell out of the sky", "A streak of light, and a thump you feel in your feet", "A star came down, and the ash is still glowing"],
+		"frost": ["Something bright fell on the ice, and the steam is still rising", "A star came down on the lava, and the snow round it is gone", "A light fell into the fog, and it is still shining"],
+		"sun": ["Something fell on the mesa, bright even in the sun", "A star came down in the dust, and the sand has turned to glass", "A white streak, and a crack like a gun: something fell"],
+		"steppe": ["A star came down in the grass, and the grass is burning", "Something bright fell over the hills", "The herds ran: something fell out of the sky"],
+		"quiet": ["Something bright fell among the dark towers", "A star came down in the old street, and every window lit up", "A light fell, and the glass hummed"],
+		"domes": ["A star came down on a dome, and rang it like a bell", "Something bright fell in the sand by the hatches", "A white light fell, and the sand is still smoking"]},
+	"cache": {
+		"waste": ["A flare goes up: someone left a cache, and it will not stay hidden long", "A rag on a pole: a scavenger's cache", "A red flare: somebody's hoard, and somebody else will find it soon"],
+		"frost": ["A flare over the ice: a cache under the snow", "A pole in the snow with a rag on it: a cache", "A flare by the vents: someone left a stash"],
+		"sun": ["A flare from a ledge: a cache in the shade", "A cairn on the sand, and a flare beside it: a cache", "A rag on a pole: a cistern-runner's cache"],
+		"steppe": ["A flare in the grass: a herder's cache", "A rag on a lance: a cache in the grass", "A red flare: a rider left a stash"],
+		"quiet": ["A flare over the dark street: a cache", "A rag in a broken window: a cache", "A red flare in the ruins: somebody's stash"],
+		"domes": ["A flare by a hatch: a cache", "A rag on a steel post: a stash", "A red flare over the domes: a cache, and others saw it too"]},
+	"swarm": {
+		"waste": ["Screaming from the ruins: box cats are gathering", "Something is crying in the ruins like a child: box cats", "Boxes moving on their own: a box cat swarm"],
+		"frost": ["Crying on the ice: box cats are gathering", "Boxes in the snow, moving: box cats", "Screaming by the vents: a box cat swarm"],
+		"sun": ["Crying in the canyon: box cats are gathering", "Boxes in the dust, moving: box cats", "Screaming under the mesa: a box cat swarm"],
+		"steppe": ["Crying in the grass: box cats are gathering", "Boxes moving in the grass: box cats", "Screaming on the hill: a box cat swarm"],
+		"quiet": ["Crying in the old street: box cats are gathering", "Boxes in the doorways, moving: box cats", "Screaming among the signs: a box cat swarm"],
+		"domes": ["Crying by the hatches: box cats are gathering", "Boxes on the sand, moving: box cats", "Screaming in the domes: a box cat swarm"]},
+	"camp": {"any": ["Left alone, the raiders dug in: a raid camp", "Nobody came, and now they have walls: a raid camp", "They stayed, and built: a raid camp"]},
+	"convoy": {"any": ["A trade caravan between two safe towns has been set upon", "The road between two towns: a trade caravan is under attack", "Traders on the safe road, and it is not safe: a caravan is set upon"]},
+	"geysers": {"any": ["The ground roars: the steam vents are bursting, and something comes up with them", "The vents scream and spout, and shapes climb out of the steam", "Steam from every crack: the vents wake"]},
+	"dustwall": {"any": ["The sky goes red: a dust wall is crossing the Reach, and a caravan caught in it is calling for help", "A red wall rolls over the sand, and a caravan is inside it", "The dust is coming, and a caravan did not get out of its way"]},
+	"herd": {"any": ["Hooves on the wind: a ghost herd is crossing the grass, and things run with it", "Grey horses on the hill, and no sound: the ghost herd", "The grass lies flat in a long line: the ghost herd is crossing"]},
+	"lightsout": {"any": ["Every sign in the city goes dark at once, and something walks in the dark", "The lights go out, all of them, and something moves", "Dark in the old street, and footsteps"]},
+	"hatches": {"any": ["Hatches bang open across the dunes: the tunnels are emptying", "Steel banging under the sand: the hatches are opening", "The hatches open, one after another"]},
+	"crew": {"any": ["A sled crew is down on the ice, and the rime walkers have found them", "Two of a sled crew are waving from the ice. The fog is coming in", "A broken sled, two people beside it, and something in the fog"]},
+	"mirror": {"any": ["A flash off a mesa, again and again: someone is signalling", "A mirror is flashing from the rocks. Somebody wants to be found", "Light off glass, on and off: a signal from the rocks"]},
+	"thieves": {"any": ["Hooves and shouting: thieves are running off a herd", "Riders driving a herd that is not theirs", "A herder is shouting after riders: horse thieves"]},
+}
 const CAMP_LAST := 1200.0   ## a raid camp stays until it is broken, or for twenty minutes
 ## What each gives every pilgrim near when it is done: [item, low, high].
 const GIVES := {
@@ -34,6 +90,9 @@ const GIVES := {
 	"hatches": [["dome_steel", 2, 4], ["rounds", 12, 24], ["fittings_fine", 1, 2]],
 	"herd": [["steppe_horn", 2, 4], ["hide", 2, 4], ["fittings_fine", 1, 2]],
 	"dustwall": [["sunglass", 2, 4], ["salt", 30, 60], ["fittings_fine", 1, 2]],
+	"crew": [["ice_iron", 2, 4], ["meat", 2, 4], ["fittings_fine", 1, 2]],
+	"mirror": [["sunglass", 2, 4], ["rifle", 15, 30], ["fittings_fine", 1, 2]],
+	"thieves": [["steppe_horn", 2, 4], ["coin", 2, 4], ["fittings_fine", 1, 2]],
 	"camp": [["salt", 60, 110], ["rounds", 20, 40], ["fittings_fine", 2, 3], ["tempered", 1, 2], ["bandage", 2, 4]],
 }
 
@@ -97,9 +156,36 @@ func host_tick(delta: float) -> void:
 					w.shared("_w_safety", [tn, -w.SAFETY_FLED, ""])
 				_dig_in(e.pos)
 			continue
-		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers", "lightsout", "hatches", "herd", "dustwall"] and e.has("foes") and e.foes.size() > 0:
+		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers", "lightsout", "hatches", "herd", "dustwall", "thieves"] and e.has("foes") and e.foes.size() > 0:
 			if _alive(e) == 0:
 				w.shared("_w_event_end", [id, true, -1])
+				continue
+		match str(e.kind):
+			"crew":
+				if not e.get("follow", false) and _alive(e) == 0:
+					w.shared("_w_event_step", [id, "follow", []])
+				elif e.get("follow", false) and Vector2(e.pos.x, e.pos.z).distance_to(WPlaces.spos(CREW_TOWN)) < CREW_HOME:
+					w.shared("_w_event_end", [id, true, -1])
+			"mirror":
+				if not e.get("sprung", false) and w.targets().any(func(t): return (t as Node3D).global_position.distance_to(e.pos) < MIRROR_NEAR):
+					e.sprung = true
+					for k in WCrowd.scale(w, randi_range(3, 5)):
+						var f = w._spawn_one("canyon_strider" if k % 3 != 2 else "saltrifle", e.pos, 10.0, 18.0, true)
+						if f:
+							e.foes.append(f)
+					w.shared("_w_event_step", [id, "ambush", []])
+			"thieves":
+				if e.get("caught", false):
+					continue
+				var hp: Vector3 = e.pos
+				if w.targets().any(func(t): return Vector2((t as Node3D).global_position.x, (t as Node3D).global_position.z).distance_to(Vector2(hp.x, hp.z)) < WBowls.HERD_CATCH):
+					e.held = float(e.get("held", 0.0)) + delta
+				if float(e.get("held", 0.0)) >= WBowls.HERD_CATCH_SECS:
+					for k in WCrowd.scale(w, randi_range(3, 5)):
+						var f = w._spawn_one(["unlit_gun", "unlit_blade", "unlit_gun", "grass_stalker"][k % 4], hp, 3.0, 10.0, true)
+						if f:
+							e.foes.append(f)
+					w.shared("_w_event_step", [id, "caught", [hp]])
 
 
 func _alive(e: Dictionary) -> int:
@@ -144,14 +230,21 @@ func _start_one(near = null) -> void:
 		kinds = ["convoy"]
 	if w.night:
 		kinds.erase("star")   # a star is a day's find; the night has enough
-	# Each far land has its own (see OWN): on the Frostmark, the vents wake
-	for own in OWN.values():
-		kinds.erase(own)
+	# Each far land has its own (see OWN): on the Frostmark, the vents wake, or a crew is down on the ice
+	for own: Array in OWN.values():
+		for o in own:
+			kinds.erase(o)
 	var at_land: String = w.land_at(from)
 	if not OWN.has(at_land):
 		at_land = str(w.terrain.isle_at(from.x, from.z, 1.2).get("key", ""))   # the far isles have no land of their own
-	if OWN.has(at_land) and randf() < 0.5:
-		kinds = [OWN[at_land]]
+	if OWN.has(at_land):
+		var own: Array = (OWN[at_land] as Array).duplicate()
+		if w.night:
+			own.erase("mirror")   # no flash without the sun
+		if at_land == "frost" and not WPlaces.SETTLEMENTS.has(CREW_TOWN):
+			own.erase("crew")
+		if not own.is_empty() and randf() < (OWN_CHANCE if own.size() < 2 else 0.6):
+			kinds = own
 	var kind: String = kinds[randi() % kinds.size()]
 	for attempt in 30:
 		var a := randf() * TAU
@@ -221,6 +314,14 @@ func _start_one(near = null) -> void:
 					var f = w._spawn_one(dust[k % dust.size()], p, 12.0, 22.0, true)
 					if f:
 						e.foes.append(f)
+			"crew":
+				# The fog's own come at the crew; put them down, and the crew get up to walk
+				for k in WCrowd.scale(w, randi_range(3, 5)):
+					var f = w._spawn_one("rime_walker" if k % 3 != 2 else "raven_mask", p, 6.0, 14.0, true)
+					if f:
+						e.foes.append(f)
+			"mirror", "thieves":
+				pass   # the striders come when one comes near; the thieves turn when caught
 			"star", "cache":
 				var roster: Array = w.forms_at(p)
 				for k in randi_range(1, 3):
@@ -245,6 +346,7 @@ func start(id: int, kind: String, p: Vector3) -> void:
 		return
 	_next_id = maxi(_next_id, id + 1)
 	var k: Dictionary = KINDS[kind]
+	var extra := {}
 	var n := Node3D.new()
 	w.add_child(n)
 	n.global_position = p
@@ -354,22 +456,210 @@ func start(id: int, kind: String, p: Vector3) -> void:
 			for k2 in 5:
 				var a := TAU * k2 / 5.0
 				_part(n, w.box(Vector3.ZERO, Vector3(0.7, 0.7, 0.7), w._m.cloth, false), Vector3(cos(a) * 3.0, 0.35, sin(a) * 3.0), Vector3(0, a, 0))
+		"crew":
+			# A sled on its side, its load in the snow, and the two of the crew crouched by it
+			_part(n, w.box(Vector3.ZERO, Vector3(1.4, 0.5, 3.0), w._m.wood, true), Vector3(0, 0.45, 0), Vector3(0, 0.2, 1.2))
+			_part(n, w.box(Vector3.ZERO, Vector3(0.1, 0.1, 3.4), w._m.iron, false), Vector3(0.75, 0.1, 0.2), Vector3(0, 0.2, 0))
+			_part(n, w.box(Vector3.ZERO, Vector3(0.8, 0.6, 0.8), w._m.cloth, false), Vector3(-1.8, 0.3, 0.9), Vector3(0, 0.5, 0))
+			_part(n, w.box(Vector3.ZERO, Vector3(0.7, 0.5, 0.7), w._m.wood, false), Vector3(-1.2, 0.25, -1.6), Vector3(0, 1.1, 0))
+			var crew: Array = []
+			for c2 in 2:
+				var at2 := p + Vector3(1.6 + c2 * 1.1, 0, -0.8 + c2 * 1.4)
+				at2.y = w.terrain.height_at(at2.x, at2.z)
+				var f: Node3D = w.figure(at2, randf() * TAU, Color(0.3, 0.32, 0.36))
+				for c in f.get_children():
+					if c is MeshInstance3D:
+						c.queue_free()
+				var dressed := Figure.new().setup(Figure.townsman(id * 7 + c2, CREW_TOWN))
+				dressed.arms_forward = false
+				f.add_child(dressed)
+				f.set_meta("fig", dressed)
+				var body = f.get_meta("body") if f.has_meta("body") else null
+				if body is CollisionObject3D:
+					body.collision_layer = 0
+				crew.append(f)
+			extra.crew = crew
+		"mirror":
+			# A cache in the rocks, and a sheet of glass on a pole throwing the sun about
+			_part(n, w.box(Vector3.ZERO, Vector3(1.2, 0.7, 0.8), w._m.rust, true), Vector3(0, 0.35, 0), Vector3.ZERO)
+			_part(n, w.box(Vector3.ZERO, Vector3(0.12, 3.2, 0.12), w._m.darkwood, false), Vector3(1.6, 1.6, 0.4), Vector3.ZERO)
+			var glass := StandardMaterial3D.new()
+			glass.albedo_color = Color(0.9, 0.95, 1.0)
+			glass.metallic = 1.0
+			glass.roughness = 0.05
+			glass.emission_enabled = true
+			glass.emission = Color(1.0, 0.95, 0.8)
+			_part(n, w.box(Vector3.ZERO, Vector3(0.9, 0.7, 0.04), glass, false), Vector3(1.6, 3.2, 0.4), Vector3(0.4, 0.6, 0))
+			var fl := OmniLight3D.new()
+			fl.light_color = Color(1.0, 0.95, 0.8)
+			fl.light_energy = 0.0
+			fl.omni_range = 30.0
+			fl.position = Vector3(1.6, 3.4, 0.6)
+			n.add_child(fl)
+			extra.flash = fl
+			extra.glass = glass
+		"thieves":
+			# The stolen herd and two riders, running round the hill as the ghost herd runs round the bowl
+			var herd := Node3D.new()
+			n.add_child(herd)
+			var hide := StandardMaterial3D.new()
+			hide.albedo_color = Color(0.42, 0.3, 0.2)
+			for h2 in 5:
+				var hn := Node3D.new()
+				herd.add_child(hn)
+				hn.position = Vector3(float(h2 % 3 - 1) * 2.4, 0.0, -float(h2 / 3) * 3.2)
+				_part(hn, w.box(Vector3.ZERO, Vector3(0.55, 0.7, 1.7), hide, false), Vector3(0, 1.35, 0), Vector3.ZERO)
+				_part(hn, w.box(Vector3.ZERO, Vector3(0.3, 0.75, 0.35), hide, false), Vector3(0, 1.85, 0.85), Vector3(-0.6, 0, 0))
+				_part(hn, w.box(Vector3.ZERO, Vector3(0.25, 0.3, 0.6), hide, false), Vector3(0, 2.2, 1.15), Vector3.ZERO)
+				for lg in 4:
+					_part(hn, w.box(Vector3.ZERO, Vector3(0.14, 1.0, 0.14), hide, false), Vector3(0.2 if lg % 2 == 0 else -0.2, 0.5, 0.65 if lg < 2 else -0.65), Vector3.ZERO)
+				if h2 < 2:
+					_part(hn, w.cyl(Vector3.ZERO, 0.22, 0.9, w._m.cloth, false), Vector3(0, 2.15, 0), Vector3.ZERO)
+					_part(hn, w.sphere(Vector3.ZERO, 0.18, w._m.cloth, false), Vector3(0, 2.75, 0), Vector3.ZERO)
+			var rr2 := RandomNumberGenerator.new()
+			rr2.seed = id * 43
+			extra.herd = herd
+			extra.ang = rr2.randf() * TAU
+			extra.dir = 1.0 if rr2.randf() < 0.5 else -1.0
+			extra.centre = p
 	if kind == "convoy":
 		# One may rob it instead: rich pickings, but both towns hear of it
 		var cid := id
 		var ra: Area3D = w.interact_area(p + Vector3(0, 1.0, 0), 2.6, "Rob the caravan (both towns will hear of it)", func():
 			w.shared("_rq_rob", [Net.me(), cid]), 0.0, false)
 		n.set_meta("area", ra)
-	if kind in ["star", "cache"]:
+	if kind in ["star", "cache", "mirror"]:
 		var eid := id
 		var a: Area3D = w.interact_area(p + Vector3(0, 1.0, 0), 2.4, "Take it" if kind == "star" else "Open the cache", func():
 			w.shared("_w_event_end", [eid, true, Net.me()]), 0.6, false)
 		n.set_meta("area", a)
-	active[id] = {"kind": kind, "pos": p, "left": CAMP_LAST if kind == "camp" else LAST, "node": n, "done": false}
+	active[id] = {"kind": kind, "pos": p, "left": CAMP_LAST if kind == "camp" else (CREW_LAST if kind == "crew" else LAST), "node": n, "done": false, "t": 0.0}
+	active[id].merge(extra)
+	if kind == "thieves":
+		_herd_place(active[id])
 	var me: Vector3 = w.player.global_position
 	if not Net.dedicated:
-		w.hud.notify("%s, %d m %s." % [k.say, int(Vector2(p.x - me.x, p.z - me.z).length()), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(p.x, p.z))])
+		w.hud.notify("%s, %d m %s." % [say_for(kind, p, id), int(Vector2(p.x - me.x, p.z - me.z).length()), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(p.x, p.z))])
 		w.sfx("bell", -10, null, 1.3)
+
+
+## The word an event starts with: one of its kind's lines for the land where it is (SAYS), else its one say.
+func say_for(kind: String, p: Vector3, id: int) -> String:
+	var by: Dictionary = SAYS.get(kind, {})
+	var land := land_key(p)
+	var lines: Array = by.get(land, by.get("any", by.get("waste", [])))
+	if lines.is_empty():
+		return str(KINDS[kind].say)
+	return str(lines[absi(id * 7 + int(w.day)) % lines.size()])
+
+
+## The land an event's lines are of: a far land (by the shore or the far isle), else "waste".
+func land_key(p: Vector3) -> String:
+	var l: String = w.land_at(p)
+	if OWN.has(l):
+		return l
+	if w.terrain:
+		var key := str(w.terrain.isle_at(p.x, p.z, 1.2).get("key", ""))
+		if OWN.has(key):
+			return key
+	return "waste"
+
+
+## Every machine, each frame: a crew walks after the one leading it, the thieves run their ring, the mirror flashes.
+func _process(delta: float) -> void:
+	if w == null or not w.ready_world:
+		return
+	for id in active:
+		var e: Dictionary = active[id]
+		e.t = float(e.get("t", 0.0)) + delta
+		match str(e.kind):
+			"crew":
+				_crew_walk(e, delta)
+			"thieves":
+				if not e.get("caught", false):
+					e.ang = wrapf(float(e.ang) + float(e.dir) * WBowls.HERD_SPEED / THIEF_RING * delta, 0.0, TAU)
+					_herd_place(e)
+			"mirror":
+				var fl = e.get("flash")
+				if is_instance_valid(fl):
+					var on: bool = fmod(float(e.t), 1.6) < 0.25 and not w.night
+					fl.light_energy = 6.0 if on else 0.0
+					(e.glass as StandardMaterial3D).emission_energy_multiplier = 8.0 if on else 0.2
+
+
+## The crew: once their foes are down they get up, and walk after the nearest of the fellowship.
+func _crew_walk(e: Dictionary, delta: float) -> void:
+	if not e.get("follow", false):
+		return
+	var crew: Array = e.get("crew", [])
+	for i in crew.size():
+		var f = crew[i]
+		if not is_instance_valid(f):
+			continue
+		var fp: Vector3 = f.global_position
+		var lead = null
+		var ld := CREW_FOLLOW
+		for t in w.targets():
+			var d := (t as Node3D).global_position.distance_to(fp)
+			if d < ld:
+				ld = d
+				lead = t
+		var fig = f.get_meta("fig") if f.has_meta("fig") else null
+		if lead == null or ld < 2.5 + i * 1.5:
+			if fig:
+				fig.stride = 0.0
+			continue
+		var to: Vector3 = (lead as Node3D).global_position - fp
+		to.y = 0.0
+		var step := minf(CREW_SPEED * delta, to.length() - 2.0)
+		var np := fp + to.normalized() * step
+		np.y = w.terrain.height_at(np.x, np.z)
+		f.global_position = np
+		f.rotation.y = atan2(to.x, to.z)
+		if fig:
+			fig.stride = 1.0
+			fig.walk += step * 1.4
+	var f0 = crew[0] if not crew.is_empty() else null
+	if is_instance_valid(f0):
+		e.pos = f0.global_position
+
+
+## Where the thieves are now on their ring.
+func _herd_place(e: Dictionary) -> void:
+	var c: Vector3 = e.centre
+	var q := Vector2(c.x, c.z) + Vector2.from_angle(float(e.ang)) * THIEF_RING
+	var hp := Vector3(q.x, w.terrain.height_at(q.x, q.y), q.y)
+	e.pos = hp
+	var h = e.get("herd")
+	if is_instance_valid(h):
+		h.global_position = hp
+		h.rotation.y = -float(e.ang) - (0.0 if float(e.dir) > 0.0 else PI)
+
+
+## Everyone: a step in an event, from the host (the crew get up; the striders come down; the thieves are caught).
+func step(id: int, what: String, a: Array) -> void:
+	if not active.has(id):
+		return
+	var e: Dictionary = active[id]
+	var near: bool = not Net.dedicated and w.player and w.player.global_position.distance_to(e.pos) < 150.0
+	match what:
+		"follow":
+			e.follow = true
+			if near:
+				w.hud.notify("The crew get up. 'Rimefold is that way. Do not walk too fast.' Lead them home.")
+		"ambush":
+			e.sprung = true
+			if near:
+				w.hud.notify("It was bait. Striders come down off the rocks.")
+		"caught":
+			e.caught = true
+			if a.size() > 0 and a[0] is Vector3:
+				e.pos = a[0]
+				var h = e.get("herd")
+				if is_instance_valid(h):
+					h.global_position = a[0]
+			if near:
+				w.hud.notify("You run them down. The thieves turn to fight for the herd.")
 
 
 ## The dust wall: a broad red cloud rolling across, thick about the caravan and thinning off to the sides.
@@ -438,6 +728,12 @@ func end(id: int, won: bool, by: int) -> void:
 				var rb := int(w.rep.get(tn, 0))
 				w.rep[tn] = rb + 1
 				w._honour_check(tn, rb)
+	if won and e.kind == "crew" and w.player and not Net.dedicated and w.player.global_position.distance_to(e.pos) < 120.0:
+		# Brought home: Rimefold thinks better of whoever walked them in
+		var rb := int(w.rep.get(CREW_TOWN, 0))
+		w.rep[CREW_TOWN] = rb + 1
+		w._honour_check(CREW_TOWN, rb)
+		w.hud.notify("The crew's families come out to meet them at the gate.")
 	if won and e.kind == "camp":
 		# A raid camp broken: the nearest town's roads are much safer, and its folk know who did it
 		var tn: String = w.town_near(e.pos, w.SAFETY_REACH + 300.0)
