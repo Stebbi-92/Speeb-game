@@ -2,6 +2,15 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.36.0 (the road on time)
+
+- **The first hours:** Old Hal's smithing tales and the camp on the way.
+- **Three different keeps**, beacon 5 on time, and **pleas** as short tales.
+- **Three kinds of bowl trial**, Sigrun's shores, and beacon 8 on time.
+- **The late road:** the Still Star, the Mouth's heralds and the Lay of the Ninth; five kinds of lighthouse.
+- **After the page:** new tales, rebuilding towns, the Night of the Fires, the keepsake shelf, late renown picks.
+- **Fixes:** Sell all trinkets keeps keepsakes; bowl wardens always come.
+
 ## 0.35.0 (no empty road)
 
 - **Festivals** in safe towns at each season turn.
