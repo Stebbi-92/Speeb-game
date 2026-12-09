@@ -3406,13 +3406,29 @@ func _bowl_warden_rise(land: String, at: Vector3, where = null):
 	_vigil_side = wrapf(_vigil_side + PI, 0.0, TAU)
 	var p: Vector3 = at + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 55.0 if where == null else where
 	if where == null:
-		# Round the bowl to a side he can walk in from: dry, and not a cliff above or below it
-		for k in 8:
-			var a := _vigil_side + k * 0.8
-			var q := at + Vector3(cos(a), 0, sin(a)) * 55.0
-			if not terrain.is_water(q.x, q.z, 1.0) and absf(terrain.height_at(q.x, q.z) - at.y) < 14.0:
-				p = q
+		# Round the bowl to a side he can walk in from: dry, and not a cliff above or below it. Nearer in where
+		# the ground round a bowl is steep; failing all, the flattest dry side found (never a clifftop he would
+		# only fall from, and the vigil hold without him)
+		var best := INF
+		var found := false
+		for r: float in [55.0, 40.0, 28.0, 18.0]:
+			for k in 12:
+				var a := _vigil_side + k * TAU / 12.0
+				var q: Vector3 = at + Vector3(cos(a), 0, sin(a)) * r
+				if terrain.is_water(q.x, q.z, 1.0):
+					continue
+				var dh := absf(terrain.height_at(q.x, q.z) - at.y)
+				if dh < 14.0:
+					p = q
+					found = true
+					break
+				if dh < best:
+					best = dh
+					p = q
+			if found:
 				break
+		if not found and best == INF:
+			p = at + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 12.0
 	p.y = terrain.height_at(p.x, p.z) + 1.4
 	_own_champion = true   # its own way, not the land's chance one
 	var e: LesserSpeeb = spawn_at(str(bd.warden), p)
@@ -21727,6 +21743,9 @@ func debug_coals() -> void:
 			for guard in 160:
 				if not bowl_vigils.has(land):
 					break
+				# kept at the bowl: a blow from the waves can knock the keeper out of its light
+				if player.global_position.distance_to(sb.pos) > 6.0:
+					player.place(sb.pos + Vector3(3, 0.6, 3), 0.0)
 				_bowl_tick(2.0)
 				await get_tree().process_frame
 				# The warden is spared a while, to see his breath: stepped out of the light it blows the flame back
@@ -21734,7 +21753,7 @@ func debug_coals() -> void:
 				if not spared and wd != null and is_instance_valid(wd) and wd.is_alive():
 					spared = true
 					var v0 := float(bowl_vigils[land])
-					player.place(sb.pos + Vector3(30, 0.6, 30), 0.0)
+					player.place(sb.pos + Vector3(14, 0.6, 14), 0.0)   # out of the light (8 m), still keeping the bowl (50 m)
 					await get_tree().create_timer(0.2).timeout
 					_bowl_breath[land] = 0.5
 					_bowl_tick(1.0)
