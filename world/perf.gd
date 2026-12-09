@@ -8,6 +8,7 @@ extends Node
 ##   bench=route          drive the player along a fixed route through several lands (BENCH_SECS, default 300)
 ##   bench=soak           the same route over and over for soak_min= minutes (default 30), for leaks
 ##   bench=arms           time the first build of every gun (the "new weapon" stutter), then quit
+##   bench=foes           time making every foe kind: first, second, and again once the others are gone
 ##   speed=<m/s>          route pace (default 11, about a cat's gallop)
 ##   secs=<n>             route length in seconds (default 300)
 ## See tools/bench.sh (Linux/cloud) and tools/bench.ps1 (Windows PC).
@@ -19,7 +20,7 @@ static var _inst: WPerf = null
 const HITCH_MS := 50.0
 
 var path := ""
-var mode := ""             ## "", "route", "soak", "arms"
+var mode := ""             ## "", "route", "soak", "arms", "foes"
 var speed := 11.0
 var secs := 300.0
 var soak_min := 30.0
@@ -37,6 +38,7 @@ var _load := {}            ## load stage -> seconds since launch
 var _ready_s := -1.0
 var _mem_rows: Array = []  ## [seconds, static MB, rss MB] once a minute while soaking
 var _arms_ms := {}
+var _foes_ms := {}       ## kind -> [first, second, after the others are gone] spawn ms
 var _route_note := ""
 
 
@@ -284,6 +286,8 @@ func _drive() -> void:
 	seed(424242)   # the same foes and rolls each run, as far as the world allows
 	if mode == "arms":
 		await _arms(w)
+	elif mode == "foes":
+		await _foes(w)
 	else:
 		await _route(w, soak_min * 60.0 if mode == "soak" else secs)
 	_finish(w)
@@ -379,6 +383,40 @@ func _arms(w: Wasteland) -> void:
 	_driving = false
 
 
+## Every foe kind made three times, 60 m off, as the world's spawns do (spawn_at): the first of its kind,
+## a second while the first still stands, and a third once both are gone (is its model kept, or loaded again?).
+func _foes(w: Wasteland) -> void:
+	_driving = true
+	w.player.max_health = 1000000.0
+	for k in LesserSpeeb.KINDS:
+		var times: Array = []
+		var made: Array = []
+		for n in 3:
+			if n == 2:   # wait for the first two to be let go
+				for i in 600:
+					if not made.any(func(e): return is_instance_valid(e)):
+						break
+					await get_tree().process_frame
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var a := randf() * TAU
+			var q := w.player.global_position + Vector3(cos(a), 0, sin(a)) * 60.0
+			q.y = w.terrain.height_at(q.x, q.z) + 2.0
+			var t0 := Time.get_ticks_usec()
+			mark("foes:" + k)
+			var e = w.spawn_at(k, q)
+			times.append(snappedf((Time.get_ticks_usec() - t0) / 1000.0, 0.01))
+			if is_instance_valid(e):
+				made.append(e)
+				if n > 0:
+					for x in made:
+						if is_instance_valid(x):
+							x.die(false)
+		_foes_ms[k] = times
+		print("PERF foe %s first=%.1f ms second=%.1f ms after_gone=%.1f ms" % [k, times[0], times[1], times[2]])
+	_driving = false
+
+
 func _finish(w: Wasteland) -> void:
 	var s := _all_ft.duplicate()
 	s.sort()
@@ -397,7 +435,7 @@ func _finish(w: Wasteland) -> void:
 		"hitches_over_50ms": over, "static_mb_end": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1),
 		"static_mb_peak": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC_MAX) / 1048576.0, 0.1),
 		"rss_mb_end": snappedf(rss_mb(), 0.1), "video_mb_end": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
-		"route": _route_note, "soak_mem": _mem_rows, "arms_first_build_ms": _arms_ms,
+		"route": _route_note, "soak_mem": _mem_rows, "arms_first_build_ms": _arms_ms, "foes_spawn_ms": _foes_ms,
 	}
 	var f := FileAccess.open(path + ".summary.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(sm, "  "))

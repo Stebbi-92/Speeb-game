@@ -3,6 +3,7 @@
 #   bash tools/bench.sh            route: rides a fixed path through several lands for SECS (300) seconds
 #   bash tools/bench.sh soak       the same route round and round for SOAK_MIN (30) minutes, for leaks
 #   bash tools/bench.sh arms       the first build of every gun, one at a time
+#   bash tools/bench.sh foes       every foe kind made three times: first, second, and once the others are gone
 # Writes OUT (default /tmp/brelm-bench-<mode>-<time>)/perf.csv, perf.csv.hitches.txt, perf.csv.summary.json
 # and the game's log. HEADLESS=0 draws a window (needs a display and a GPU for numbers that mean anything).
 # Env: GODOT, SEED (1111), SECS, SOAK_MIN, SPEED (11 m/s), RES (1920x1080, windowed runs only).
@@ -33,6 +34,9 @@ print(f"memory: static {s['static_mb_end']} MB (peak {s['static_mb_peak']}), rss
 if s.get('arms_first_build_ms'):
     a = sorted(s['arms_first_build_ms'].items(), key=lambda kv: -kv[1])
     print("slowest first gun builds (ms): " + ", ".join(f"{k} {v}" for k, v in a[:8]))
+if s.get('foes_spawn_ms'):
+    a = sorted(s['foes_spawn_ms'].items(), key=lambda kv: -kv[1][0])
+    print("slowest foe spawns, first/second/after-gone (ms): " + ", ".join(f"{k} {v[0]}/{v[1]}/{v[2]}" for k, v in a[:12]))
 EOF
 	grep -c . "$OUT/perf.csv.hitches.txt" | xargs echo "hitch lines:"
 	exit 0
