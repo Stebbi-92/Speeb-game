@@ -672,6 +672,15 @@ func _cry(sound: String, vol := 0.0) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if WPerf.on:
+		var t0 := Time.get_ticks_usec()
+		_physics_tick(delta)
+		WPerf.took_over("foe:" + kind, t0)
+	else:
+		_physics_tick(delta)
+
+
+func _physics_tick(delta: float) -> void:
 	if not _alive or level.player == null:
 		return
 	if _flinch != Vector2.ZERO:

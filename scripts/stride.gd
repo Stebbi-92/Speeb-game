@@ -20,7 +20,10 @@ static func of(sk: Skeleton3D, ap: AnimationPlayer, clip: String) -> float:
 	var an := ap.get_animation(clip)
 	var key := "%d:%s" % [an.get_instance_id(), _rig(sk)]
 	if not _cache.has(key):
+		var t0 := Time.get_ticks_usec() if WPerf.on else 0
 		_cache[key] = _measure(sk, ap, clip)
+		if WPerf.on:
+			WPerf.took("stride:" + clip, t0)
 	# (a planted foot rolls from heel to toe while down, which reads a little fast: carried along by hand at
 	# trial paces, the feet of the clips here hold stillest at about nine tenths of the measure)
 	return float(_cache[key]) * sk.global_basis.get_scale().x * 0.9

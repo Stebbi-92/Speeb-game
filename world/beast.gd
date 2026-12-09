@@ -558,6 +558,15 @@ func net_set(p: Vector3, yaw: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if WPerf.on:
+		var t0 := Time.get_ticks_usec()
+		_physics_tick(delta)
+		WPerf.took_over("beast:" + str(kind), t0)
+	else:
+		_physics_tick(delta)
+
+
+func _physics_tick(delta: float) -> void:
 	if not _alive:
 		return
 	var moving := 0.0

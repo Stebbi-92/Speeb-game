@@ -97,9 +97,35 @@ static func stage(what: String) -> void:
 		mark("load:" + what)
 
 
+## Brackets each frame's physics and process phases: this node runs first in both, its End child last.
+class End extends Node:
+	var p: WPerf
+	func _ready() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		process_priority = 100000
+		process_physics_priority = 100000
+	func _process(_d: float) -> void:
+		p._proc_us += Time.get_ticks_usec() - p._proc_from
+	func _physics_process(_d: float) -> void:
+		p._phys_us += Time.get_ticks_usec() - p._phys_from
+
+var _proc_from := 0
+var _proc_us := 0
+var _phys_from := 0
+var _phys_us := 0
+
+
+func _physics_process(_d: float) -> void:
+	_phys_from = Time.get_ticks_usec()
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = -100000   # first in every frame, so the gap between calls is the whole frame
+	process_physics_priority = -100000
+	var e := End.new()
+	e.p = self
+	add_child(e)
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	_csv = FileAccess.open(path, FileAccess.WRITE)
 	_hitch = FileAccess.open(path + ".hitches.txt", FileAccess.WRITE)
@@ -115,6 +141,13 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	var ft := (now - _last_us) / 1000.0
 	_last_us = now
+	# Of the frame just ended: the scripts' and physics' physics phase, and their process phase (the rest is
+	# drawing, deferred calls, freeing and the engine's own work between)
+	var phys_ms := _phys_us / 1000.0
+	var proc_ms := _proc_us / 1000.0
+	_phys_us = 0
+	_proc_us = 0
+	_proc_from = now
 	_sec_ft.append(ft)
 	if _driving:
 		_all_ft.append(ft)
@@ -129,9 +162,8 @@ func _process(_delta: float) -> void:
 			var tn := _thread_now()
 			why = "  cpu=%dms waits=%d preempted=%d" % [(tn[0] - _last_thread[0]) * 10, tn[1] - _last_thread[1], tn[2] - _last_thread[2]]
 			_marks.append(why.strip_edges())
-		_hitch.store_line("%.2f s  %.1f ms  process=%.1f physics=%.1f nodes%+d  %s" % [(now - _t0_us) / 1e6, ft,
-			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
-			nodes - _last_nodes, ", ".join(_marks) if not _marks.is_empty() else "-"])
+		_hitch.store_line("%.2f s  %.1f ms  physics=%.1f process=%.1f other=%.1f nodes%+d  %s" % [(now - _t0_us) / 1e6, ft,
+			phys_ms, proc_ms, ft - phys_ms - proc_ms, nodes - _last_nodes, ", ".join(_marks) if not _marks.is_empty() else "-"])
 		_hitch.flush()
 	_marks.clear()
 	if _linux:
