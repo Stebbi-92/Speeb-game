@@ -26240,6 +26240,17 @@ func debug_worlddump() -> void:
 	d.grid = {"cell": C, "ext": EXT, "rows": rows, "lands": lands}
 	# After the page (0.40, WAfter): the keepsake sets, Brynja's lines, the rebuilding, the fires, the epilogue tales
 	d.after = afterward.dump(v2) if afterward else {}
+	# The named nights (review 3): each night's theme (night_theme_for) by the land the camp is on, nights 1 to 400;
+	# "home" stands for every home land, "sea" for any land with no nights of its own
+	var nts := {"names": {}, "by_land": {}}
+	for k in NIGHT_THEMES:
+		nts.names[k] = str(NIGHT_THEMES[k].name)
+	for lk in [["home", "ash"], ["frost", "frost"], ["sun", "sun"], ["steppe", "steppe"], ["sea", "sea"]]:
+		var row: Array = []
+		for n in range(1, 401):
+			row.append(night_theme_for(n, str(lk[1])))
+		nts.by_land[lk[0]] = row
+	d.nights = nts
 	var f := FileAccess.open(OS.get_environment("DUMP"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(d))
 	f.close()
