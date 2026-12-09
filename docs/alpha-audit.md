@@ -1,7 +1,7 @@
 # Brelm alpha audit (performance and stability)
 
-Status: **Phase 1 (survey) done**. Baseline numbers (Phase 2) not yet recorded.
-Code surveyed: `main` @ dc1e2a4 (v0.35.0-alpha + PR 15). Engine: Godot 4.3-stable, Forward+, GDScript only.
+Status: **Phase 1 (survey) and Phase 2 (instrument + baseline) done.** No fixes made yet.
+Code surveyed: `main` @ dc1e2a4 (v0.35.0-alpha + PR 15). Baseline taken on `main` @ d908f0e (the 0.36 code). Engine: Godot 4.3-stable, Forward+, GDScript only.
 
 Numbers in this file are marked **[cloud]** when measured in the headless cloud container
 (4 CPU cores, 15 GB RAM, no GPU, dummy renderer) and **[PC]** when they come from a real PC.
@@ -80,48 +80,86 @@ edges use skirts so LOD seams don't crack.
 Known state of the suite (from earlier runs, to re-check): `hitbox`, `inn`, `crouch`, `hudfit`, `hands`
 fail on `main` too; `wings`, `scanfoes`, `wind` can flake under load.
 
-## 3. First measurements [cloud, headless]
+## 3. Instrumentation and benchmark (Phase 2)
 
-One cold run of `level=12 seed=1111` (new world, nothing cached but the import):
+Everything here is debug-only. Nothing runs unless the game is started with `perf=` or `bench=`; each hook in
+game code is a single `if WPerf.on` check.
 
-| Metric | Value | Target |
-|---|---|---|
-| Time from launch to world ready | **~267 s** [cloud] | ≤ 8 s |
-| Peak resident memory | **4.6 GB** [cloud] (climbs steadily during the raise, flat after) | ≤ 2 GB after 30 min |
-| Process exit after quit | did not exit cleanly within 130 s; thousands of `mesh_get_surface_count: Parameter "m" is null` errors at teardown | clean exit |
+| Piece | What it does |
+|---|---|
+| `world/perf.gd` (`WPerf`) | Writes one CSV row a second: frame count, avg/p95/p99/max frame time, hitches so far, Godot static memory, process RSS (Linux), video memory, draw calls, objects, triangles, nodes, orphan nodes, live foes, ground tiles near/far, tile jobs queued, tiles built, active physics bodies, position, land. Every frame over 50 ms goes to `<file>.hitches.txt` with what happened in it: physics/process/other split, node delta, named marks (foe spawns, gun builds, ground tiles, saves, region changes, slow foe/beast/player ticks with their ms), and on Linux the main thread's own CPU time and waits. Load stages are timed too. A `<file>.summary.json` closes the run. |
+| `bench=route` | Raises the same world (seed 1111, its own save slot `bench`, deleted first) and rides the player at 11 m/s (a cat's gallop) from the start, past the nearest town, to the beacons nearest-first, at a fixed hour, unable to die. 300 s by default: 3.3 km through 4 lands. |
+| `bench=soak` | The same route back and forth for `soak_min` minutes (30 by default), logging memory and nodes every minute. |
+| `bench=arms` | Builds every gun for the first time, one per frame, as taking it up does, and times each. |
+| `tools/bench.sh [route\|soak\|arms]` | Linux/cloud runner, headless, in its own data folder. Prints the summary. |
+| `tools/bench.ps1 -Mode route` | Windows PC runner with a real GPU, fullscreen, own user folder (your saves are never touched). Downloads Godot 4.3 once. |
 
-These are proxies: the cloud CPU is slow and the dummy renderer still keeps mesh data, but they are far
-enough from the targets that they will matter on a PC too. Steve's PC numbers will come from the
-benchmark script in Phase 2.
+GDScript frees memory by reference counting, so there are no garbage-collector pauses to measure; the hitch list covers the same ground.
 
-## 4. Findings so far (hypotheses to prove or drop in Phase 2 and 4)
+**Running it on the PC (the real numbers):** clone or unzip this branch to `D:\BrelmBench\game`, then in PowerShell
+`powershell -ExecutionPolicy Bypass -File D:\BrelmBench\game\tools\bench.ps1 -Mode route`, twice (the first run also
+compiles shaders). Then `-Mode arms`, and `-Mode soak` when the PC can be left alone for 35 minutes. Results land in `D:\BrelmBench\out\`.
 
-Ranked by how likely they are to explain what players feel. None is fixed yet; each needs a measurement.
+## 4. Baseline [cloud, headless] (main @ d908f0e, seed 1111)
 
-1. **Known issue 1, stutter crossing into new regions.** Suspects, all on the main thread:
-   - first foe of a new land's kinds: `load()` of its glTF, skins and moves at spawn time (`enemy.gd`, `foe_body.gd`), then first-use pipeline compiles for its materials;
-   - the land's particle effects (marsh spores, forest/marsh mist) starting for the first time: new particle shaders;
-   - places coming into their 420-700 m visibility range for the first time (new materials, first draw);
-   - the region change itself: title card, notice, award, music change (a track load);
-   - ground tiles: arrays are built off-thread, but each finished tile makes an `ArrayMesh` and node on the main thread (up to 2 per frame).
-2. **Known issue 2, stutter on new weapons.** `weapon.gd` builds guns synchronously: code shapes + `load()` of the scanned glTF + material setup on the first switch to a gun. `_warm_guns()` hides this only for guns already carried, and only spreads the same sync loads over frames. Changing fittings frees all built guns and rebuilds them. First draw of a new gun material = pipeline compile (Godot 4.3).
-3. **Load time.** The whole world (all towns, ~185 ruins, ~3,600 resource spots, isles, halls) is raised from the seed every time a world is opened, on the main thread with a frame yield between stages. Nothing is cached between sessions.
-4. **Memory.** Everything in the world exists as nodes all the time; only the ground mesh streams. 4.6 GB in the cloud is a strong hint that props and models are kept far beyond what is drawn.
-5. **Autosave hitch.** `world_data().duplicate(true)` and `char_data().duplicate(true)` (~600 KB of data) run on the main thread before the worker writes.
-6. **Teardown.** Leaving the world floods errors from freed meshes; quitting does not finish in the headless run. Risky for "quit to title then load again".
-7. **Engine.** Godot 4.4+ adds ubershaders and pipeline precompilation, which removes most first-use shader stutter, plus monitors that count pipeline compiles. Moving from 4.3 is a larger change than this pass should make on its own; it is listed as a decision for Steve, not done.
+Machine: 4-core Xeon @ 2.3 GHz, 15 GB, no GPU. Headless means nothing is drawn: frame times here are CPU (script,
+physics, loading) cost only, draw calls and video memory read 0. They catch CPU hitches well and say nothing about GPU cost.
 
-## 5. Plan for Phase 2 (instrument and baseline)
+| Metric | Target | Cloud baseline | Notes |
+|---|---|---|---|
+| World ready (new world, warm disk) | ≤ 8 s | **48-58 s** (12 runs) | The very first run after an import took ~4.5 min (cold disk). |
+| Frame time avg / p95 / p99 while riding | p95 ≤ 16.7 ms | 7.2 / 9.9 / 11.1 ms | CPU only. |
+| Worst frame on the 5-min route | no hitch > 50 ms | **1,161 ms** | |
+| Frames over 50 ms on the 5-min route | 0 | **52**: 21 in the first seconds after load, 31 while riding | |
+| Memory after 30 min | ≤ 2 GB | **4.6 GB** Godot static, 4.7 GB RSS | Flat for 30 min: **no leak** found (nodes 101,013 → 101,259, static memory within ±60 MB). Headless keeps mesh data in RAM that a PC partly moves to the GPU, so the PC number will differ. |
+| 30-min soak | no leak | flat; 219 frames over 50 ms, worst 2.66 s | 19.8 km through 6 lands. |
+| Nodes in the world | | 101,000 | Everything is built at load (see section 1). |
+| Ground tiles | | up to 18 near + 82 far, ≤ 1 job queued | Streaming keeps up easily. |
+| First build of each gun | no hitch > 50 ms | **27-529 ms** (flamer 507-529, smg 393-436, pistol 308-447, lmg 201-272, minigun 189-283, sniper 166-225) | CPU only; first-draw shader compiles come on top on a PC. |
 
-- A `perf` debug flag (command line `perf=<file>`, off in normal play) that logs, every frame or second:
-  frame time avg/p95/p99/max, hitches > 50 ms with what was happening, static memory, video memory,
-  draw calls, nodes/orphans, active foes, ground tiles loaded, tile jobs queued, and load-stage timings.
-  GDScript has no garbage collector (reference counting), so "GC pauses" are not measurable as such;
-  the hitch log covers the same ground.
-- `tools/bench.sh`: a scripted run through the world crossing several lands (fixed seed, fixed route,
-  ≥ 5 min) writing a CSV + summary; and `SOAK_MIN=30 tools/bench.sh soak` for leak checks.
-  Steve runs the same script on his PC for real frame times (Windows `.bat` + instructions).
-- Record the baseline here before any fix.
+Load stages (seconds since launch, typical run): land raised 5.0 → ground laid 8.9 (height grid) → sea 13.6 (collision
+heightmap) → towns 19.3 → ruins 29.0 (the longest stage, ~10 s) → resource spots 37.0 (~8 s) → isles 40.3 →
+dressing 42.8 → halls 43.6 → world ready 48.4 (keeps, rare places, isle folk, open sea, warm-up).
+
+### Where the hitches come from
+
+Right after the world is ready, about 30 frames in a row take 100-170 ms: the map picture is drawn 16 rows a frame
+on the main thread (`WUI.prepare_map`, each row asks the terrain for 1,024 points). The player feels this as the
+first seconds of play stuttering.
+
+While riding (5-min route, every frame over 50 ms once the drive began):
+
+| Cause | Hitches | Worst | Evidence |
+|---|---|---|---|
+| **Wild beasts' `move_and_slide()`** (goats, kids, hares, tuskers) | 23 of 31 | 1,161 ms | `beast_slide=` marks: one call takes 36-532 ms. Several beasts in one frame stack up. Not the stride measure (1 ms, cached). |
+| Foe spawns (`level.spawn_at`) | 3 | 439 ms | One new foe takes 75-300 ms to make (`spawn:warden=292ms`, `spawn:rusher=217ms`); bands of 3-5 arrive in one frame. |
+| Other world tick work | 5 | 304 ms | Inside `Wasteland._physics_process`, not yet split further. |
+| Ground tile streaming | 0 | | Tiles are built on worker threads; placing one never showed in a hitch. |
+| Autosave | 0 | | No save mark in any hitch frame. |
+
+## 5. Findings, ranked (to prove fixed in Phase 4)
+
+1. **Known issue 1, stutter crossing into new regions: mostly not streaming.** The ground streams smoothly. The
+   stutters line up with the wildlife and foes of the land you ride into: each wild beast's `move_and_slide()` can
+   take 36-530 ms on this CPU, and a new foe takes up to ~300 ms to make. Both happen on the main thread. The beast
+   cost is far above what a single character body should need, so the next step is to find what it collides with
+   (the one 1025x1025 ground heightmap is the first suspect). Region change itself (notice, title card) never
+   showed in a hitch.
+2. **Known issue 2, stutter on new weapons: reproduced.** Building a gun for the first time takes up to ~530 ms of
+   CPU (glTF load + build), before any shader compile. `_warm_guns()` spreads this over frames but still pays it on
+   the main thread, and any loadout change (`equip_loadout`) frees every built gun and builds them again.
+3. **Load time ~50 s** against an 8 s target: the whole world is raised from the seed every time, mostly ruins
+   (~10 s) and resource spots (~8 s). Hitting 8 s would need caching the raised world, which is a large change.
+4. **Memory ~4.6 GB** against a 2 GB target, flat (no leak). 101k nodes live all the time. Needs the PC number
+   (static + video memory) before deciding anything.
+5. **Quitting from the world** prints ~65,000 `mesh_get_surface_count: Parameter "m" is null` errors and
+   "86 resources still in use at exit" on every run; in the first run the exit took over 2 minutes. To reproduce
+   as a test in Phase 3 (quit to title and back in is the risky case for players).
+6. **The first seconds after load stutter**: drawing the map picture takes 100-170 ms a frame for ~30 frames
+   (`WUI.prepare_map`, 16 rows a frame). Cheap to fix by drawing fewer rows a frame or off the main thread.
+7. **Autosave** gathers and deep-copies ~600 KB on the main thread; no hitch seen from it in the cloud, so low priority.
+8. **Engine:** Godot 4.4+ has ubershaders that remove most first-use shader stutter (likely part of issue 2 on a PC).
+   An engine upgrade is a decision for Steve, not part of this pass.
 
 ## 6. Decisions for Steve (later, not now)
 

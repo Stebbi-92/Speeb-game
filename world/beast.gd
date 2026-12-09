@@ -656,5 +656,10 @@ func _think(delta: float) -> float:
 	var flat := Vector2(velocity.x, velocity.z)
 	if flat.length() > 0.3:
 		rotation.y = lerp_angle(rotation.y, atan2(velocity.x, velocity.z), minf(1.0, delta * 8.0))
-	move_and_slide()
+	if WPerf.on:
+		var t0 := Time.get_ticks_usec()
+		move_and_slide()
+		WPerf.took_over("beast_slide", t0, 10.0)
+	else:
+		move_and_slide()
 	return flat.length()
