@@ -72,6 +72,17 @@ const VARIANT_MODELS := {
 }
 const DROP := ["holster", "hand_knife", "Flamberge"]   ## parts left off: a stray holster, and blades our own arms replace
 static var _bounds := {}
+static var _kept := {}
+
+
+## A foe's model, skin or moves, loaded once and kept for the session. load() alone let a kind's model go
+## when its last foe went, so every new band of that kind read it from disk again (100-240 ms a spawn).
+static func kept(path: String) -> Resource:
+	var r = _kept.get(path)
+	if r == null:
+		r = load(path)
+		_kept[path] = r
+	return r
 static var _tints := {}
 static var _units := {}
 
@@ -81,7 +92,7 @@ static func _kenney_unit(file: String, part: String) -> float:
 	var key := file + "/" + part
 	if _units.has(key):
 		return _units[key]
-	var m: Node3D = (load(DIR + file) as PackedScene).instantiate()
+	var m: Node3D = (kept(DIR + file) as PackedScene).instantiate()
 	var n: Node = m.find_child(part, true, false)
 	if part == "torso" and m.find_child("head", true, false):
 		n = m.find_child("head", true, false).get_parent()
@@ -118,11 +129,11 @@ static func make(kind: String, variant := "") -> FoeBody:
 	if MODELS.has(look[0]) and ResourceLoader.exists(DIR + str(MODELS[look[0]][0])):
 		return _make_real(kind, look)
 	var b := FoeBody.new()
-	var scene: PackedScene = load(DIR + look[0])
+	var scene: PackedScene = kept(DIR + look[0])
 	var m: Node3D = scene.instantiate()
 	m.scale = Vector3.ONE * float(look[2])
 	b.add_child(m)
-	var skin: Texture2D = load(DIR + "skins/" + look[1])
+	var skin: Texture2D = kept(DIR + "skins/" + look[1])
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		var mat := StandardMaterial3D.new()
 		mat.albedo_texture = skin
@@ -157,7 +168,7 @@ static func _skin_tint(file: String) -> Color:
 	if _tints.has(file):
 		return _tints[file]
 	var c := Color(1, 1, 1)
-	var tex: Texture2D = load(DIR + "skins/" + file)
+	var tex: Texture2D = kept(DIR + "skins/" + file)
 	if tex:
 		var img := tex.get_image()
 		if img:
@@ -177,7 +188,7 @@ static func _make_real(kind: String, look: Array, own: Array = []) -> FoeBody:
 	var b := FoeBody.new()
 	var spec: Array = MODELS[look[0]] if own.is_empty() else own
 	var path := DIR + str(spec[0])
-	var m: Node3D = (load(path) as PackedScene).instantiate()
+	var m: Node3D = (kept(path) as PackedScene).instantiate()
 	if spec.size() > 9 and spec[9] != null and ResourceLoader.exists(str(spec[9])):
 		var aps0 := m.find_children("*", "AnimationPlayer", true, false)
 		var ap0: AnimationPlayer = aps0[0] if not aps0.is_empty() else null
@@ -185,7 +196,7 @@ static func _make_real(kind: String, look: Array, own: Array = []) -> FoeBody:
 			ap0 = AnimationPlayer.new()
 			ap0.name = "Moves"
 			m.add_child(ap0)
-		ap0.add_animation_library("moves", load(str(spec[9])))
+		ap0.add_animation_library("moves", kept(str(spec[9])))
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		var mm := mi as MeshInstance3D
 		for d in DROP + (["Weapons"] if look[3] != "" else []):   # a body's own sword and shield give way to what it is given
@@ -209,7 +220,7 @@ static func _make_real(kind: String, look: Array, own: Array = []) -> FoeBody:
 	# As tall as the figure it replaces stood, so each kind keeps its size and its reach
 	var kp := DIR + str(look[0])
 	if not _bounds.has(kp):
-		var km: Node3D = (load(kp) as PackedScene).instantiate()
+		var km: Node3D = (kept(kp) as PackedScene).instantiate()
 		_bounds[kp] = LesserSpeeb._skinned_bounds(km)
 		km.free()
 	var tall := (_bounds[kp] as AABB).size.y * float(look[2])
