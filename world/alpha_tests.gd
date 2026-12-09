@@ -181,6 +181,8 @@ func alpha_streaming() -> void:
 # ================================================================== save and load
 
 const EXPECT := "user://alpha_expect.txt"
+var _disk_world = null
+var _disk_char = null
 
 
 ## Changes the world and the pilgrim, moves far away (the ground still streaming), and saves at once.
@@ -203,6 +205,11 @@ func alpha_save_write() -> void:
 	var wd := w.world_data().duplicate(true)
 	var cd := w.char_data().duplicate(true)
 	w.save_all()
+	# What is on disk is exactly what was kept (checked here: leaving the world saves once more, later)
+	var file_diffs: Array = []
+	_diff("world", wd, Game.read_var_safe(Wasteland.world_path(w.slot)), file_diffs)
+	_diff("char", cd, Game.read_var_safe(w._char_path()), file_diffs)
+	_check("files_hold_what_was_saved", file_diffs.is_empty(), "diffs=%d %s" % [file_diffs.size(), str(file_diffs.slice(0, 12))])
 	var f := FileAccess.open(EXPECT, FileAccess.WRITE)
 	f.store_string(var_to_str({"world": wd, "char": cd, "scrap": w.inv.count("scrap")}))
 	f.close()
@@ -213,6 +220,7 @@ func alpha_save_write() -> void:
 ## Loads what alpha_save_write kept and compares it, field by field, with what it saved.
 func alpha_save_check() -> void:
 	_name = "save_check"
+	_disk_world = Game.read_var_safe(Wasteland.world_path(Game.world_slot))
 	while not w.ready_world:
 		await get_tree().process_frame
 	# At once, before the world has ticked on: the same moment it was kept
@@ -223,29 +231,26 @@ func alpha_save_check() -> void:
 		return
 	while w.world_uid == "" or not w.player.is_inside_tree():
 		await get_tree().process_frame
+	_disk_char = Game.read_var_safe(w._char_path())
 	await get_tree().process_frame
-	# 1. What is on disk is exactly what was kept
-	var on_disk := {"world": Game.read_var_safe(Wasteland.world_path(w.slot)), "char": Game.read_var_safe(w._char_path())}
-	var file_diffs: Array = []
-	_diff("world", exp.world, on_disk.world, file_diffs)
-	_diff("char", exp.char, on_disk.char, file_diffs)
-	_check("files_hold_what_was_saved", file_diffs.is_empty(), "diffs=%d %s" % [file_diffs.size(), str(file_diffs.slice(0, 12))])
-	# 2. The world and the pilgrim as loaded and running are what was kept. A few things run on by themselves in
+	# The world and the pilgrim as loaded and running are what the files held (as the world was left: leaving
+	# saves once more after the snapshot above). A few things run on by themselves in
 	# the seconds since (the hour, the weather's countdown, hunger and weariness, the map's fog lifting around
 	# the pilgrim, the first-steps guide moving on, the land's hardship): those are left out, and nothing else.
 	const RUN_ON := ["world.clock", "world.weather", "char.food", "char.rest", "char.revealed", "char.guide", "char.hp"]
 	var live := {"world": w.world_data(), "char": w.char_data()}
-	exp.char.warms = WArms.clean(exp.char.warms)   # (as loading tidies a pilgrim's arms: fields added since, filled in)
+	var held := {"world": _disk_world, "char": _disk_char}
+	held.char.warms = WArms.clean(held.char.warms)   # (as loading tidies a pilgrim's arms: fields added since, filled in)
 	var diffs: Array = []
-	_diff("world", exp.world, live.world, diffs)
-	_diff("char", exp.char, live.char, diffs)
+	_diff("world", held.world, live.world, diffs)
+	_diff("char", held.char, live.char, diffs)
 	diffs = diffs.filter(func(d): return not RUN_ON.any(func(r): return str(d).begins_with(r)))
 	_check("world_and_pilgrim_unchanged", diffs.is_empty(), "diffs=%d %s" % [diffs.size(), str(diffs.slice(0, 12))])
-	_check("health_kept", absf(float(live.char.hp) - float(exp.char.hp)) < 5.0 and float(live.char.hp) > 0.0, "saved=%.1f now=%.1f" % [float(exp.char.hp), float(live.char.hp)])
+	_check("health_kept", absf(float(live.char.hp) - float(held.char.hp)) < 5.0 and float(live.char.hp) > 0.0, "saved=%.1f now=%.1f" % [float(held.char.hp), float(live.char.hp)])
 	_check("inventory_kept", w.inv.count("scrap") == int(exp.scrap), "scrap=%d saved=%d" % [w.inv.count("scrap"), int(exp.scrap)])
 	_check("flags_kept", int(w.flags.get("alpha_test", 0)) == 123 and int(w.rep.get("alpha_town", 0)) == 4)
 	var p: Vector3 = w.player.global_position
-	var want: Vector3 = exp.char.pos
+	var want: Vector3 = _disk_char.pos
 	_check("position_kept", Vector2(p.x, p.z).distance_to(Vector2(want.x, want.z)) < 1.0 and p.y > w.terrain.height_at(p.x, p.z) - 0.5, "at=%s saved=%s" % [p, want])
 	_done()
 
