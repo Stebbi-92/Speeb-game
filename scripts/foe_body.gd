@@ -80,9 +80,38 @@ static var _kept := {}
 static func kept(path: String) -> Resource:
 	var r = _kept.get(path)
 	if r == null:
-		r = load(path)
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			r = ResourceLoader.load_threaded_get(path)   # read ahead (prefetch_all)
+		if r == null:
+			r = load(path)
 		_kept[path] = r
 	return r
+
+
+## Starts reading every wandering foe's model, skin and moves on background threads (not the great ones'),
+## so the first of a kind met costs no load on the frame it appears (50-475 ms each before).
+static func prefetch_all() -> void:
+	var paths := {}
+	for k in LOOKS:
+		paths[DIR + str(LOOKS[k][0])] = true
+		paths[DIR + "skins/" + str(LOOKS[k][1])] = true
+	for t in [MODELS, VARIANT_MODELS]:
+		for k in t:
+			paths[DIR + str(t[k][0])] = true
+			if t[k].size() > 9 and t[k][9] != null:
+				paths[str(t[k][9])] = true
+	for k in LesserSpeeb.SCANS:
+		if LesserSpeeb.BOSSES.has(k):
+			continue
+		var sc: Array = LesserSpeeb.SCANS[k]
+		paths[str(sc[0])] = true
+		if sc.size() > 5 and (sc[5] as Dictionary).has("moves"):
+			paths[str(sc[5].moves)] = true
+	paths[LesserSpeeb.PANTHER] = true
+	paths[LesserSpeeb.BAT] = true
+	for p in paths:
+		if not _kept.has(p) and ResourceLoader.exists(p) and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(p)
 static var _tints := {}
 static var _units := {}
 

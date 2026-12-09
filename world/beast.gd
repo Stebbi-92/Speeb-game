@@ -191,6 +191,14 @@ const MODELS := {
 ## [file, size, measured "long" or "tall", turn to face ahead, clips {idle, walk, trot, run}, a coat made for it]
 static var _bounds := {}
 static var _kept := {}               ## model path -> its scene, once met
+
+
+## Starts reading every wild beast's model on background threads, so the first of a kind met costs no load.
+static func prefetch_all() -> void:
+	for k in MODELS:
+		var p: String = MODELS[k][0]
+		if not _kept.has(p) and ResourceLoader.exists(p) and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(p)
 const BASE := {"hare": 0.45, "goat": 0.9, "kid": 0.9, "tusker": 1.0, "musk_goat": 1.0, "red_ibex": 0.95, "saiga": 0.7,
 	"sand_hare": 0.45, "white_fox": 0.5, "steppe_wolf": 0.85, "rime_lynx": 0.85, "dune_cat": 0.7, "wild_horse": 1.0,
 	"pale_hare": 0.45, "lens_stalker": 0.8, "shelter_goat": 0.9, "shelter_dog": 0.7}   ## the kind's size its body's metres are measured at
@@ -265,8 +273,11 @@ func _build_real() -> bool:
 	var spec_m: Array = MODELS[kind]
 	if not _kept.has(spec_m[0]):
 		# Kept for the session: load() alone let a kind's model go with its last beast, and every new herd
-		# of it read the model from disk again (70-235 ms a herd)
-		_kept[spec_m[0]] = load(spec_m[0])
+		# of it read the model from disk again (70-235 ms a herd). Read ahead by prefetch_all when it can be.
+		var r: Resource = null
+		if ResourceLoader.load_threaded_get_status(spec_m[0]) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			r = ResourceLoader.load_threaded_get(spec_m[0])
+		_kept[spec_m[0]] = r if r else load(spec_m[0])
 	var m: Node3D = (_kept[spec_m[0]] as PackedScene).instantiate()
 	if not _bounds.has(kind):
 		var skinned := not m.find_children("*", "Skeleton3D", true, false).is_empty()

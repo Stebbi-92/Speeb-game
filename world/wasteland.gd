@@ -12068,6 +12068,10 @@ func _cont_count(cid: String, item: String) -> int:
 func _world_ready() -> void:
 	if WPerf.on:
 		WPerf.stage("world ready")
+	if not Net.dedicated:
+		# Wandering foes' and beasts' models read in the background now, not on the frame the first one appears
+		FoeBody.prefetch_all()
+		WBeast.prefetch_all()
 	_warm_up()
 	reveal_lit()
 	for i in lit:
