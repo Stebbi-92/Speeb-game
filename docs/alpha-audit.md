@@ -137,6 +137,21 @@ While riding (5-min route, every frame over 50 ms once the drive began):
 | Ground tile streaming | 0 | | Tiles are built on worker threads; placing one never showed in a hitch. |
 | Autosave | 0 | | No save mark in any hitch frame. |
 
+## 4b. Tests for the risky systems (Phase 3)
+
+Run all: `bash tools/alpha_tests.sh` (about 12 minutes here, two games at a time; `ONLY="smoke seed"` for some).
+Each test raises a fresh world (seed 1111) in its own data folder and drives the real game headless
+(`world/alpha_tests.gd`, started with `call=alpha_<name>`).
+
+| Test | What it proves | Today |
+|---|---|---|
+| `streaming` | Riding 1.5 km at 11 m/s, the ground tile underfoot and the one 100 m ahead are always in full detail; no tile is laid twice; every kept tile has one node; far tiles are let go and near/far detail matches distance; foes left 250 m behind are unmade; no dangling foe references; no new orphan nodes. | **FAIL (real bug)**: in solo play dead foes are never removed from `level.foes` (4-7 stale entries per run; it grows all session). Everything else passes. |
+| `save_write` + `save_check` | Changes inventory, flags, standing, known places; moves 860 m away and saves while ground tiles are still being made (mid-stream); the files hold exactly what was kept; after a reload, the whole world and pilgrim data match the files, field by field (only the hour, weather countdown, hunger, weariness, map fog, guide step and health may run on, and health by less than 5). | pass |
+| `seams` | Fine tiles share their edges exactly; a fine tile beside a coarse one never opens a gap deeper than the skirt; the collision matches `height_at` everywhere tested (middle, tile borders, far corners, isles); a pilgrim standing on level ground 2.7 km out and on a far isle doesn't creep. | pass |
+| `seed` | The same seed twice gives the same ground, roads, towns, beacons, ruins, lairs, resource spots, crates, isles and waysides (fingerprints); another seed gives a different world. | pass |
+| `edges` | A 1.5 s frame stall while running (no fall-through, no fling); 10 fps for 3 s (still moves, still on the ground); tab out and back (the world is kept, play goes on); five window sizes (the HUD follows); 20 fast travels in 20 frames across the waste and isles (the ground settles around the last only, nothing stray); standing at the world's rim and past the far shores (on ground or sea bed, never under). | pass |
+| `smoke` | Boots, loads into the world, walks forward 3 s, quits; the exit must be clean (exit code 0 and no engine errors after quitting). | **FAIL (real bug)**: walks fine, but quitting prints ~24,000 `Parameter "m" is null` errors. |
+
 ## 5. Findings, ranked (to prove fixed in Phase 4)
 
 1. **Known issue 1, stutter crossing into new regions: mostly not streaming.** The ground streams smoothly. The
