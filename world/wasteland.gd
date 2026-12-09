@@ -23770,6 +23770,12 @@ func _w_event_end(id: int, won: bool, by: int) -> void:
 		events.end(id, won, by)
 
 
+## A step in a roaming event, from the host (WEvents.step): the crew get up, the striders come, the thieves turn.
+func _w_event_step(id: int, what: String, a: Array) -> void:
+	if events:
+		events.step(id, what, a)
+
+
 ## Testing aid: a roaming event starts near, shows on What now, ends when its foes fall, and gives.
 func debug_events() -> void:
 	while not ready_world:

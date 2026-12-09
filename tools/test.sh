@@ -227,7 +227,7 @@ check treebody   debug_treebody "TREEBODY bodies=[0-9]+ shapes=[0-9]+ solid=true
 check fell       debug_fell     "FELL big land=[a-z]+ blows=1[0-2] aimed=true prompt='Cut the tree' chops=1[0-2] wood=[0-9]+ heartwood=[0-9]+ ok=true heard=chop,carve gone=true solid=false fell=1 stumps=1 batches=\+1 log_left=0" "FELL peer=true saved=true days=[3-6] early=true regrown=true dead_chops=[1-6] dead_wood=[0-9]+ dead_stumps=1"
 check doorwalk   debug_doorwalk "DOORWALK tried=8 inside=[7-8]"
 check townplans debug_townplans "TOWNPLANS towns=17 styles=7 shells=(3[0-9]|[4-7][0-9]) barns=[5-7] kinds=24"
-check events    debug_events   "EVENTS started=1 kind=[a-z]+ shown=true ended=true gave=true made=11"
+check events    debug_events   "EVENTS started=1 kind=[a-z]+ shown=true ended=true gave=true made=14"
 check ownloot   debug_ownloot  "OWNLOOT alone=1 made=3 hidden=true seen=true kept=true"
 check damaged  debug_damaged  "DAMAGED tmp_first=true unread=true moved=true kept=true"
 check arbitrage debug_arbitrage "ARBITRAGE none=true"
