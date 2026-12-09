@@ -46,6 +46,11 @@ func _play_click() -> void:
 		_press.play()
 
 
+## Quitting: what the game keeps outside the tree is let go, so the exit reports no leaks.
+func _exit_tree() -> void:
+	AmmoLook.release()
+
+
 func _ready() -> void:
 	Game.main = self
 	hud = Hud.new()
