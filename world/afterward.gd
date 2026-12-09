@@ -79,6 +79,13 @@ const STAGES := [
 	{"name": "walls", "item": "stone", "n": 16, "ask": "Stone for the new house's walls.", "say": "Stone. They will lay it in courses the way their grandparents did, if anyone remembers how. Somebody always does."},
 	{"name": "roof and lamp", "item": "cloth", "n": 6, "ask": "Cloth and a lamp for the new house's roof.", "say": "A roof, and a lamp in the window. The first house built here since the fires went out. They have put your mark over the door."},
 ]
+## The bowls begin it (review 3): when a shore's bowl burns, before the page, its two towns raise a house too, a turn
+## every REBUILD_DAYS dawns; the walls want the shore's own goods instead of stone. The flags are the same.
+const SHORE_STAGE := {
+	"frost": {"name": "hearth and walls", "item": "ice_iron", "n": 6, "ask": "Ice iron for the new house's hearth.", "say": "Ice iron. It will hold the heat all winter. The old women say it is the first good iron since the bowl went cold."},
+	"sun": {"name": "walls and windows", "item": "sunglass", "n": 4, "ask": "Sunglass for the new house's windows.", "say": "Sunglass. The light will come in and the heat will stay out. They will fight over who sits by those windows."},
+	"steppe": {"name": "walls and horn beams", "item": "steppe_horn", "n": 4, "ask": "Horn for the new house's roof beams.", "say": "Horn for the beams. The riders say a house with horn in it never falls down. We will see. I think they are right."},
+}
 const HELP_COIN := 3
 const HELP_REP := 2
 const DRAW_NEAR := 360.0
@@ -239,7 +246,7 @@ func host_rq(by: int, act: String, a: Array) -> void:
 			var k := str(a[0])
 			var s := int(a[1])
 			if s < 1 or s > STAGES.size() or stage(k) < s or w.flags.has("rebuilt_help_%s_%d" % [k, s]):
-				var st: Dictionary = STAGES[clampi(s - 1, 0, STAGES.size() - 1)]
+				var st: Dictionary = stage_def(k, s)
 				Net.call_peer(by, "_w_give", [[[str(st.item), int(st.n)]]])   # helped already: it goes back
 				return
 			w.shared("_w_after", ["helped", [k, s, by]])
@@ -300,12 +307,12 @@ func on_shared(act: String, a: Array) -> void:
 		"start":
 			w.flags["after_day"] = int(a[0])
 			w.flags["after_next"] = int(a[0]) + 1
-		"turn":
+		"turn", "bturn":
 			var k := str(a[0])
 			w.flags["rebuilt_" + k] = int(a[1])
-			w.flags["after_next"] = int(a[2])
+			w.flags["after_next" if act == "turn" else "bowl_next"] = int(a[2])
 			if not Net.dedicated and w.hud:
-				var st: Dictionary = STAGES[int(a[1]) - 1]
+				var st: Dictionary = stage_def(k, int(a[1]))
 				w.hud.notify("Word from %s: they have raised the %s of a new house by the gate. They would be glad of %d %s." % [
 					WPlaces.place_name(k), st.name, int(st.n), Items.iname(str(st.item))])
 		"helped":
@@ -352,7 +359,7 @@ func talk_options(pid: String) -> Array:
 	var k := str(WPlaces.PEOPLE.get(pid, {}).get("at", ""))
 	var s := ask_open(k)
 	if s > 0:
-		var st: Dictionary = STAGES[s - 1]
+		var st: Dictionary = stage_def(k, s)
 		if w.inv.count(str(st.item)) >= int(st.n):
 			out.append(["%s (%d %s)" % [st.ask, int(st.n), Items.iname(str(st.item))], _help.bind(k, s)])
 	return out
@@ -366,7 +373,7 @@ func _tell(f: String) -> String:
 
 
 func _help(k: String, s: int) -> String:
-	var st: Dictionary = STAGES[s - 1]
+	var st: Dictionary = stage_def(k, s)
 	if w.inv.take(str(st.item), int(st.n)) < int(st.n):
 		return "You have not got it all."
 	w.shared("_rq_after", [Net.me(), "help", [k, s]])
@@ -377,6 +384,28 @@ func _help(k: String, s: int) -> String:
 
 func stage(k: String) -> int:
 	return int(w.flags.get("rebuilt_" + k, 0))
+
+
+## The shore whose bowl has burned that this town stands on ("" if none).
+static func shore_of(w2, k: String) -> String:
+	for land in WBowls.BOWLS:
+		if k in WBowls.BOWLS[land].towns and w2.flags.has("shrine_" + land):
+			return land
+	return ""
+
+
+## What a stage of a town's house wants: a burnt bowl's towns want their shore's goods for the walls.
+func stage_def(k: String, s: int) -> Dictionary:
+	var st: Dictionary = STAGES[clampi(s - 1, 0, STAGES.size() - 1)]
+	var land := shore_of(w, k)
+	if s == 2 and SHORE_STAGE.has(land):
+		return SHORE_STAGE[land]
+	return st
+
+
+## Some bowl has burned: its shore's towns build before the page.
+func bowls_begun() -> bool:
+	return WBowls.BOWLS.keys().any(func(l): return w.flags.has("shrine_" + str(l)))
 
 
 ## The stage of a town's house whose ask is open (raised, and not yet brought), or 0.
@@ -392,9 +421,12 @@ func next_town() -> String:
 	var best := ""
 	var bs := 99
 	var bd := INF
+	var before_page: bool = not w.keeping()
 	for k in WPlaces.SETTLEMENTS:
 		if not w.visited.has(k) or stage(k) >= STAGES.size():
 			continue
+		if before_page and shore_of(w, k) == "":
+			continue   # before the page only a burnt bowl's towns build
 		var d: float = WPlaces.spos(k).distance_to(WPlaces.start)
 		if stage(k) < bs or (stage(k) == bs and d < bd):
 			best = k
@@ -412,7 +444,19 @@ func fire_night(d: int) -> bool:
 
 
 func host_tick(dt: float) -> void:
-	if not Net.authority() or not w.ready_world or not w.keeping():
+	if not Net.authority() or not w.ready_world:
+		return
+	if not w.keeping():
+		if not bowls_begun():
+			return
+		_host_t -= dt
+		if _host_t > 0.0:
+			return
+		_host_t = 5.0
+		if int(w.day) >= int(w.flags.get("bowl_next", 0)):
+			var kb := next_town()
+			if kb != "":
+				w.shared("_w_after", ["bturn", [kb, stage(kb) + 1, int(w.day) + REBUILD_DAYS]])
 		return
 	_host_t -= dt
 	if _host_t > 0.0:
@@ -636,7 +680,7 @@ func build_house(k: String, s: int) -> Node3D:
 	for i in s:
 		if w.flags.has("rebuilt_help_%s_%d" % [k, i + 1]):
 			helped += 1
-	var lbl: Label3D = w.label3d("The new house (%s)" % ("built" if s >= STAGES.size() else STAGES[s - 1].name) + ("\nraised with the fellowship's help" if helped > 0 else ""),
+	var lbl: Label3D = w.label3d("The new house (%s)" % ("built" if s >= STAGES.size() else str(stage_def(k, s).name)) + ("\nraised with the fellowship's help" if helped > 0 else ""),
 		Vector3.ZERO, 0.4, Color(0.9, 0.82, 0.65), 0.0, true)
 	w._add(n, lbl, Vector3(0, 4.8, 0))
 	lbl.visibility_range_end = 45.0
@@ -674,7 +718,7 @@ func _fire_tick() -> void:
 
 ## For What Now: tonight's fire, a town's house asking for what you carry, the Fleet's keepsakes for the Star.
 func goal(me: Vector3) -> Dictionary:
-	if not w.keeping() and not star_open():
+	if not w.keeping() and not star_open() and not bowls_begun():
 		return {}
 	var d := int(w.day)
 	if fire_night(d) and w.night and _fire_given != d:
@@ -690,7 +734,7 @@ func goal(me: Vector3) -> Dictionary:
 		var s := ask_open(k)
 		if s <= 0:
 			continue
-		var st: Dictionary = STAGES[s - 1]
+		var st: Dictionary = stage_def(k, s)
 		var p: Vector3 = w.gpos(WPlaces.spos(k))
 		if p.distance_to(me) < nd:
 			nd = p.distance_to(me)

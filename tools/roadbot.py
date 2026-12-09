@@ -563,6 +563,7 @@ class Bot:
         self.plates = set()        # their name-plates still in the pack
         self.keepers_taken = None  # Brynja's tales of the keepers' names: None not yet asked, else taken or not
         self.lay = False           # the Lay of the Ninth told: Brynja on the lip
+        self.night_themes = {}     # named nights met, by name (log_night)
 
     # -------------------------------------------------------------- the record
     def note(self, kind, text, milestone=False, goal=True):
@@ -571,6 +572,24 @@ class Bot:
                 self.dry_runs.append([round(self.dry, 1), round(self.t / 60, 1), self.dry_where])
             self.dry = 0.0   # something new: the road is not empty here
         self.log.append({"t": round(self.t, 1), "kind": kind, "text": text, "milestone": milestone, "goal": goal})
+
+    def night_theme(self, n):
+        """The named night n, where the bot is (world/wasteland.gd night_theme_for, from the dump's "nights"):
+        a Far Shore's own on that shore, the home lands' own in the waste, the four old ones anywhere. "" if plain."""
+        nt = self.d.get("nights") or {}
+        by = nt.get("by_land") or {}
+        land = self.w.land_of(self.pos)
+        row = by.get("home" if land == "waste" else land) or by.get("sea") or []
+        return row[n - 1] if 0 < n <= len(row) else ""
+
+    def log_night(self, n):
+        """Logs each named night (not a goal), and counts them by name for the summary."""
+        k = self.night_theme(n)
+        if not k:
+            return
+        name = (self.d.get("nights") or {}).get("names", {}).get(k, k)
+        self.night_themes[name] = self.night_themes.get(name, 0) + 1
+        self.note("theme", "Night %d: %s (%s)" % (n, name, self.w.land_of(self.pos)), goal=False)
 
     def spend(self, mins, side=False):
         before = self.t
@@ -594,6 +613,7 @@ class Bot:
                 self.note("settler", "A wanderer settled at the fire: a %s (teaches %s)" % (job, book), milestone=True)
             self.festival_eve()
             self.pleas_dawn()
+            self.log_night(self.days_seen)
             if self.days_seen % 7 == 0:
                 self.t += SEVENTH
                 self.note("night", "The seventh night (day %d) held" % self.days_seen, milestone=self.days_seen == 7)
@@ -2705,6 +2725,7 @@ def measure(bot):
         "sea4_rares": sum(1 for x in bot.sea4_rares if isinstance(x, str)),
         "sea4_tale": bot.sea4_vane,
         "h50_70": sum(1 for e in ms if 3000 <= e["t"] < 4200),
+        "night_themes": dict(sorted(bot.night_themes.items(), key=lambda x: -x[1])),
     }
 
 
@@ -2770,6 +2791,7 @@ def main():
         print("ROADBOT %s open sea: events=%s rares=%d ferry_tale=%s milestones_h50-70=%d" % (
             pace, m["sea4_events"], m["sea4_rares"], m["sea4_tale"], m["h50_70"]))
         print("ROADBOT %s review3: wanted_ways=%s ruin_events=%s" % (pace, m["wanted_ways"], m["ruin_events"]))
+        print("ROADBOT %s nights: %s" % (pace, ", ".join("%s %d" % (k, v) for k, v in m["night_themes"].items()) or "none in the dump"))
         am = after_measure(bot)
         if am and pace == "full":
             print("ROADBOT %s after the page: hours=%s evenings=%d thin=%d tales=%d keeping=%d" % (
