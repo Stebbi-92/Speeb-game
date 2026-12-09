@@ -61,6 +61,7 @@ var heralds: WHeralds     ## the ninth beacon's keepers, sent out over the Far S
 var still_star: WStillStar   ## the light Lens Camp raises on Quietglass at last (0.39)
 var trials: WTrials       ## the Sun Bowl's carry and the Horn Bowl's chase (0.40)
 var afterward: WAfter        ## after the page: the keepsake shelf, the rebuilding, the Night of the Fires (0.40)
+var heaps: WHeaps           ## the plate grind's named heaps, in a ruin of the salt and of the basalt (review 3)
 var wayfarer: WWayfarer   ## Hob the Round-Walker, who walks the home lands' rare places (0.37)
 var ruin_events: WRuinEvents   ## small happenings at the waste's old ruins: squatters, wired caches, nests
 var open_sea: WOpenSea   ## the open Grey Sea toward the Bell-Wound: sea events, sea rare places, the Grey Ferry (0.37)
@@ -366,6 +367,8 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	still_star.plan()
 	afterward = WAfter.new(self)
 	afterward.plan()
+	heaps = WHeaps.new(self)
+	heaps.plan()
 	spawn_pos = gpos(WPlaces.start) + Vector3(0, 0.2, 0)
 	spawn_yaw = yaw_to(spawn_pos, gpos(WPlaces.spos("cinderwick")))
 	_progress(1.0)
@@ -5206,6 +5209,12 @@ func _w_rare_wake(id: String) -> void:
 			hud.notify(str(WRares.RARES[id].wake))
 
 
+## Told to the one who opened a heap of the plate grind (WHeaps).
+func _w_heap_found(key: String) -> void:
+	if heaps:
+		heaps.found(key)
+
+
 ## Told to the one who found a rare place's find.
 func _w_rare_find(item: String) -> void:
 	if not Items.DB.has(item):
@@ -7103,6 +7112,8 @@ func _rq_open(by: int, id: String) -> void:
 			containers[id] = sb.to_data()
 			shared("_w_flag", ["found_" + sfind])
 			Net.call_peer(by, "_w_fleet_find", [sfind])
+		if heaps:
+			heaps.on_open(by, id)   # a heap of the plate grind, once
 		var cache := quests.cache_items(id)
 		var shut := quests.keep_why(id)   # a keep whose way is not yet done keeps its day-book back
 		if shut != "":
@@ -9528,6 +9539,8 @@ func _day_watch() -> void:
 					for k in n + (2 if r.has("isle") else 0):
 						_spawn_near(roster[randi() % roster.size()], r.pos, 8.0, 18.0, true)
 					continue
+				if heaps and heaps.guard(r, n):
+					continue   # a heap of the plate grind keeps its own guard, the first time
 				var tr := tier_at(r.pos)
 				var guards: Array = ["rusher", "spitter", "spider", "idol", "brute", "howler", "hollow", "saltbone", "hollow", "warden"].filter(func(k): return int(LesserSpeeb.FORM_TIER.get(k, 1)) <= tr)
 				if gentle_at(r.pos):
@@ -23758,6 +23771,10 @@ func what_now() -> Array:
 	if not wg.is_empty() and (wg.at as Vector3).distance_to(me) < nd:
 		nd = (wg.at as Vector3).distance_to(me)
 		near = wg
+	var hg: Dictionary = heaps.goal(me) if heaps and not tale_near else {}
+	if not hg.is_empty() and (hg.at as Vector3).distance_to(me) < nd:
+		nd = (hg.at as Vector3).distance_to(me)
+		near = hg
 	var ag: Dictionary = afterward.goal(me) if afterward else {}
 	if not ag.is_empty() and (str(ag.title) == "The Night of the Fires" or (ag.at as Vector3).distance_to(me) < nd):
 		nd = (ag.at as Vector3).distance_to(me)
@@ -28832,9 +28849,81 @@ func debug_nights11() -> void:
 	night = false
 	var stir_ok: bool = waste_at != Vector3.INF and stirs and home_goes and by_day and seven and roam7 == 0.0 and is_equal_approx(roam8, ROAM_STIR)
 	bits.append("stir at=%s stirs=%s home=%s day=%s seven=%s roam=%.2f/%.2f" % [waste_at != Vector3.INF, stirs, home_goes, by_day, seven, roam7, roam8])
+	# 6. The rebuilding begins with the bowls: a burnt bowl's towns raise a house before the page, its walls of the
+	# shore's goods; no other town builds yet
+	var vis0: Dictionary = visited.duplicate(true)
+	for k in WPlaces.SETTLEMENTS:
+		flags.erase("rebuilt_" + k)
+	flags.erase("bowl_next")
+	flags.erase("after_day")
+	for land: String in FAR_SHORE_LANDS:
+		flags.erase("shrine_" + land)
+	for k in WPlaces.SETTLEMENTS:
+		visited[k] = true
+	afterward._host_t = 0.0
+	afterward.host_tick(1.0)
+	var none_yet: bool = WPlaces.SETTLEMENTS.keys().all(func(k): return afterward.stage(k) == 0)
+	flags["shrine_frost"] = true
+	afterward._host_t = 0.0
+	afterward.host_tick(1.0)
+	var fb: Array = WBowls.of("frost").towns
+	var first: String = fb.filter(func(k): return afterward.stage(k) == 1).front() if fb.any(func(k): return afterward.stage(k) == 1) else ""
+	var only_shore: bool = WPlaces.SETTLEMENTS.keys().all(func(k): return afterward.stage(k) == 0 or k in fb)
+	var waits: bool = int(flags.get("bowl_next", 0)) == day + WAfter.REBUILD_DAYS and not flags.has("after_day")
+	afterward._host_t = 0.0
+	afterward.host_tick(1.0)
+	var waited: bool = WPlaces.SETTLEMENTS.keys().filter(func(k): return afterward.stage(k) > 0).size() == 1
+	var goods: bool = first != "" and str(afterward.stage_def(first, 2).item) == "ice_iron" and str(afterward.stage_def("cinderwick", 2).item) == "stone"
+	var goal_ok := false
+	if first != "":
+		var ag: Dictionary = afterward.goal(gpos(WPlaces.spos(first)))
+		goal_ok = str(ag.get("title", "")).contains(WPlaces.place_name(first))
+	var rebuild_ok: bool = none_yet and first != "" and only_shore and waits and waited and goods and goal_ok
+	bits.append("rebuild none=%s first=%s shore=%s waits=%s/%s goods=%s goal=%s" % [none_yet, first, only_shore, waits, waited, goods, goal_ok])
+	visited = vis0
+	# 2. The plate grind's heaps: named in Hal's words, a guard of their own, the heap given once, a goal while wanted
+	var both: bool = heaps.at.has("salt") and heaps.at.has("obsidian")
+	var hr: Dictionary = heaps.ruin("salt")
+	var o2: Dictionary = quests._story_offer("smith2")
+	var named: bool = not hr.is_empty() and str(hr.name) in str(o2.pitch) and str(hr.name) in str(o2.steps[0].text) and not "{heap_" in str(o2) \
+		and not "{heap_" in str(quests._story_offer("smith1"))
+	var guarded := false
+	var given := false
+	var once := false
+	var goal_on := false
+	var goal_off := false
+	if not hr.is_empty():
+		var cid: String = str(hr.id) + "_0"
+		flags.erase("heap_salt")
+		var q0 = quests.quests.get("story_smith2")
+		var qa: Dictionary = o2.duplicate(true)
+		qa.state = "active"
+		quests.quests["story_smith2"] = qa
+		goal_on = str(heaps.goal(hr.pos).get("title", "")).begins_with("The salt heap")
+		var a0 := alive_count()
+		guarded = heaps.guard(hr, 1) and alive_count() > a0
+		containers.erase(cid)
+		_rq_open(Net.me(), cid)
+		var bag := Inventory.new(14)
+		bag.from_data(containers.get(cid, []))
+		var n1 := bag.count("salt_crystal")
+		given = n1 >= 6 and flags.has("heap_salt")
+		_rq_open(Net.me(), cid)
+		bag.from_data(containers.get(cid, []))
+		once = bag.count("salt_crystal") == n1 and not heaps.guard(hr, 1)
+		goal_off = heaps.goal(hr.pos).is_empty() or not str(heaps.goal(hr.pos).get("title", "")).begins_with("The salt heap")
+		if q0 == null:
+			quests.quests.erase("story_smith2")
+		else:
+			quests.quests["story_smith2"] = q0
+		for e in enemies:
+			if is_instance_valid(e) and e.is_alive():
+				e.die(false)
+	var heaps_ok: bool = both and named and guarded and given and once and goal_on and goal_off
+	bits.append("heaps both=%s at=%s named=%s guard=%s given=%s once=%s goal=%s/%s" % [both, hr.get("name", "-"), named, guarded, given, once, goal_on, goal_off])
 	lit = lit0.duplicate()
 	flags = flags0
 	for bt in bits:
 		print("NIGHTS11 " + bt)
-	print("NIGHTS11 all=%s" % (themes_ok and host_ok and stir_ok))
+	print("NIGHTS11 all=%s" % (themes_ok and host_ok and stir_ok and rebuild_ok and heaps_ok))
 	get_tree().quit()
