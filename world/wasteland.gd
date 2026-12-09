@@ -5793,9 +5793,11 @@ func _w_beast(id: int, k: String, at: Vector3) -> WBeast:
 	if beasts.has(id) and is_instance_valid(beasts[id]):
 		return beasts[id]
 	var b := WBeast.new().setup(self, id, k)
-	add_child(b)
-	b.global_position = at
+	# Place before entering the tree: a moving body put in at the origin and then moved sweeps the whole way
+	# in the physics engine, and its first move then tests ground cells along kilometres (36-530 ms hitches).
+	b.position = at
 	b.rotation.y = randf() * TAU
+	add_child(b)
 	beasts[id] = b
 	return b
 
