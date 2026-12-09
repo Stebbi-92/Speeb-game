@@ -5816,6 +5816,8 @@ func beast_died(b: WBeast, by: int) -> void:
 		var n := randi_range(int(d[1]), int(d[2]))
 		if n > 0:
 			items.append([d[0], n])
+	if b.kind == "tusker" and settlers and settlers.favour_open("hunter"):
+		items.append(["tusk", 1])   # the hunter's favour (WQuests.FAVOURS)
 	shared("_w_beast_die", [b.id, b.global_position])
 	_rq_satchel(by, b.global_position + Vector3(0, 0.3, 0), items, false)
 
@@ -7114,6 +7116,8 @@ func _rq_open(by: int, id: String) -> void:
 			Net.call_peer(by, "_w_fleet_find", [sfind])
 		if heaps:
 			heaps.on_open(by, id)   # a heap of the plate grind, once
+		if settlers:
+			settlers.on_open(id)    # a settler's favour's find, once
 		var cache := quests.cache_items(id)
 		var shut := quests.keep_why(id)   # a keep whose way is not yet done keeps its day-book back
 		if shut != "":
@@ -9104,6 +9108,18 @@ func _w_settler(s: Dictionary) -> void:
 		hud.notify("A wanderer, %s, has come to stay at your fire. A %s." % [s.name, WSettlers.JOBS[s.job].name])
 		if taught:
 			hud.notify("%s teaches you what is in %s." % [s.name, Items.iname(book)])
+
+
+## A settler's favour asked, or done (WSettlers.on_favour; WQuests.FAVOURS).
+func _w_settler_favour(id: int, what: String) -> void:
+	var s: Dictionary = settlers.on_favour(id, what)
+	if s.is_empty() or Net.dedicated or not pieces.has(int(s.fire)) or player == null or player.global_position.distance_to(pieces[int(s.fire)].pos) > 200.0:
+		return
+	if what == "ask":
+		hud.notify(settlers.favour_text(s))
+	else:
+		hud.notify("%s: \"%s\" A fitting and %d coin are in the chest." % [s.name, str(WQuests.FAVOURS[s.job].thanks), int(WSettlers.FAVOUR_PAY[1][1])])
+		WPlaylog.note("A settler's favour done: the %s" % WSettlers.JOBS[s.job].name)
 
 
 func _w_settler_paid(id: int, pay: String, n: int, next: Array) -> void:
@@ -22955,6 +22971,9 @@ func settler_ask() -> String:
 	if b < 0:
 		return ""
 	for s in settlers.list:
+		if int(s.fire) == b and settlers.favour_text(s) != "":
+			return settlers.favour_text(s)
+	for s in settlers.list:
 		if int(s.fire) == b:
 			var t := WSettlers.want_text(s)
 			if t != "":
@@ -28921,9 +28940,74 @@ func debug_nights11() -> void:
 				e.die(false)
 	var heaps_ok: bool = both and named and guarded and given and once and goal_on and goal_off
 	bits.append("heaps both=%s at=%s named=%s guard=%s given=%s once=%s goal=%s/%s" % [both, hr.get("name", "-"), named, guarded, given, once, goal_on, goal_off])
+	# 7. Settlers' favours: asked at the first dawn, once a world; the salt-digger's pick at the salt heap, a frame in a
+	# caravan wreck; brought to the chest, paid at dawn; kept in a save
+	var c: Vector3 = player.global_position + Vector3(14, 0, 6)
+	for kind_off in [["campfire", Vector3.ZERO], ["chest", Vector3(3, 0, 3)]]:
+		builder._rq_build(1, kind_off[0], gpos(Vector2(c.x + kind_off[1].x, c.z + kind_off[1].z)), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var fire := -1
+	for pid in pieces:
+		if pieces[pid].kind == "campfire" and pieces[pid].pos.distance_to(c) < 3.0:
+			fire = pid
+	var fav_ok := false
+	if fire >= 0:
+		inv.add("wood", 10)
+		add_wood(fire)
+		var list0: Array = settlers.list.duplicate(true)
+		for j in WSettlers.JOBS:
+			flags.erase("favour_" + j)
+			flags.erase("favour_done_" + j)
+		flags.erase("favour_found_salter_pick")
+		flags.erase("favour_found_revolver_frame")
+		flags.erase("heap_salt")
+		settlers.add({"id": 951, "fire": fire, "job": "salter", "name": "Oda", "seed": 1, "want": ["tar", 999]})
+		settlers.add({"id": 952, "fire": fire, "job": "scavenger", "name": "Ivo", "seed": 2, "want": ["tar", 999]})
+		var none_before: bool = not settlers.favour_open("salter")
+		settlers.host_dawn(0.0)
+		var asked: bool = settlers.favour_open("salter") and settlers.favour_open("scavenger") and flags.has("favour_salter")
+		var told: bool = "{" not in settler_ask() and "<dir" not in settler_ask() and settler_ask().contains("asks a favour")
+		var points: bool = heaps.wanted_now("salt")
+		var pick := false
+		if not hr.is_empty():
+			var hc: String = str(hr.id) + "_0"
+			containers.erase(hc)
+			_rq_open(Net.me(), hc)
+			var hb := Inventory.new(14)
+			hb.from_data(containers.get(hc, []))
+			pick = hb.count("salter_pick") == 1
+		var frame := false
+		for cid in crates:
+			if str(crates[cid].table) == "caravan":
+				containers.erase(cid)
+				_rq_open(Net.me(), cid)
+				var fb2 := Inventory.new(14)
+				fb2.from_data(containers.get(cid, []))
+				frame = fb2.count("revolver_frame") == 1
+				break
+		var kept_data: Array = JSON.parse_string(JSON.stringify(settlers.to_data()))
+		var kept: bool = kept_data.any(func(x): return int(x.id) == 951 and x.get("favour") is Array)
+		var ch: String = settlers.chests_at(fire)[0] if not settlers.chests_at(fire).is_empty() else ""
+		var paid := false
+		var once_only := false
+		if ch != "":
+			var f0 := _cont_count(ch, "fittings_fine")
+			settlers._put([ch], "salter_pick", 1)
+			settlers.host_dawn(0.0)
+			paid = _cont_count(ch, "salter_pick") == 0 and _cont_count(ch, "fittings_fine") == f0 + 1 and flags.has("favour_done_salter") and not settlers.favour_open("salter")
+			settlers.host_dawn(0.0)
+			once_only = not settlers.favour_open("salter")
+		var old_save: bool = true
+		settlers.from_data([{"id": 953, "fire": fire, "job": "hunter", "name": "Rook", "seed": 3}])
+		old_save = not settlers.favour_open("hunter") and settlers.list.size() == 1
+		settlers.from_data(list0)
+		fav_ok = none_before and asked and told and points and pick and frame and kept and paid and once_only and old_save
+		bits.append("favours asked=%s told=%s points=%s pick=%s frame=%s kept=%s paid=%s once=%s old=%s" % [asked, told, points, pick, frame, kept, paid, once_only, old_save])
+	else:
+		bits.append("favours no fire")
 	lit = lit0.duplicate()
 	flags = flags0
 	for bt in bits:
 		print("NIGHTS11 " + bt)
-	print("NIGHTS11 all=%s" % (themes_ok and host_ok and stir_ok and rebuild_ok and heaps_ok))
+	print("NIGHTS11 all=%s" % (themes_ok and host_ok and stir_ok and rebuild_ok and heaps_ok and fav_ok))
 	get_tree().quit()

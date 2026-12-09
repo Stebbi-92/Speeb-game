@@ -614,6 +614,26 @@ const STORIES := {
 		], "reward": {"salt": 120, "items": [["fittings_storied", 1], ["coin", 8]], "rep": 0}},
 }
 
+## A settler's favour (review 3): each trade's one small ask, at its first dawn at the fire, once a world. Leave the
+## thing in the base's chest; at dawn it is taken, and it pays (WSettlers.FAVOUR_PAY). Where it is had is told in the ask.
+const FAVOURS := {
+	"salter": {"item": "salter_pick", "n": 1,
+		"ask": "My old pick is still at {heap_salt}, where I dug before. Something sits on that heap now. Bring the pick back?",
+		"thanks": "My pick. It knows the salt better than I do."},
+	"hunter": {"item": "tusk", "n": 1,
+		"ask": "Bring me a tusker's tusk. The grey boars of the ash carry them. I make good handles from them.",
+		"thanks": "A good tusk. That will make three handles, and one of them is yours."},
+	"scavenger": {"item": "revolver_frame", "n": 1,
+		"ask": "Every caravan wreck has a gun in it somewhere. Find me a revolver frame and I will make it worth your while.",
+		"thanks": "A frame, and not too rusted. I can make this shoot again."},
+	"woodcutter": {"item": "heartwood", "n": 1,
+		"ask": "Bring me one log of heartwood from the Dead Forest. I have not cut good wood in years.",
+		"thanks": "Heartwood. Smell it. I had forgotten."},
+	"keeper": {"item": "oil", "n": 2,
+		"ask": "Benedek at Lanternwell sells lamp oil. Bring me two flasks, and the fire will burn steadier.",
+		"thanks": "Good oil. The fire will not go out on my watch."},
+}
+
 const KEEPSAKES := ["a child's carved cat", "her mother's prayer beads", "the bell from our chapel", "a box of letters", "my father's knife", "a painted icon of Speeb", "the deed to our well", "his spectacles"]
 const LOST := ["Anselm", "Brigid", "Coll", "Dagny", "Edda", "Fenn", "Gisla", "Hamo", "Ilse", "Jory", "Kester", "Lysa"]
 const KIN := ["son", "daughter", "brother", "sister", "husband", "wife", "father", "apprentice"]
