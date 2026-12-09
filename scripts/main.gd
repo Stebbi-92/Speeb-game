@@ -69,6 +69,10 @@ func _ready() -> void:
 	add_child(_focus_snd)
 	get_tree().node_added.connect(_on_node_added)
 	var args := OS.get_cmdline_user_args()
+	WPerf.from_args(args, get_tree().root)   # debug only: perf= / bench= (see world/perf.gd)
+	for a in args:
+		if a.begins_with("bench="):
+			Game.world_slot = "bench"   # a bench never opens or saves over the player's own worlds
 	Net.session_ended.connect(_on_session_ended)
 	if "server" in args:
 		_start_dedicated(args)

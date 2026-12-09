@@ -1,0 +1,375 @@
+class_name WPerf
+extends Node
+## Debug-only performance log and benchmark driver. Off unless the game is started with perf=<file>
+## (or bench=..., which implies it). Nothing here runs in normal play: the hooks elsewhere are a single
+## `if WPerf.on` check.
+##
+##   perf=<file>          log one CSV row a second (+ <file>.hitches.txt, <file>.summary.json)
+##   bench=route          drive the player along a fixed route through several lands (BENCH_SECS, default 300)
+##   bench=soak           the same route over and over for soak_min= minutes (default 30), for leaks
+##   bench=arms           time the first build of every gun (the "new weapon" stutter), then quit
+##   speed=<m/s>          route pace (default 11, about a cat's gallop)
+##   secs=<n>             route length in seconds (default 300)
+## See tools/bench.sh (Linux/cloud) and tools/bench.ps1 (Windows PC).
+
+static var on := false
+static var _marks: PackedStringArray = []   ## what happened since the last frame began
+static var _inst: WPerf = null
+
+const HITCH_MS := 50.0
+
+var path := ""
+var mode := ""             ## "", "route", "soak", "arms"
+var speed := 11.0
+var secs := 300.0
+var soak_min := 30.0
+
+var _t0_us := 0
+var _last_us := 0
+var _sec_ft := PackedFloat32Array()   ## frame times (ms) in the current second
+var _all_ft := PackedFloat32Array()   ## every frame time while the bench drives (for the summary)
+var _sec_t := 0.0
+var _csv: FileAccess
+var _hitch: FileAccess
+var _hitches := 0
+var _last_nodes := 0
+var _load := {}            ## load stage -> seconds since launch
+var _ready_s := -1.0
+var _mem_rows: Array = []  ## [seconds, static MB, rss MB] once a minute while soaking
+var _arms_ms := {}
+var _route_note := ""
+
+
+## Called from main.gd with the user args. Adds the logger to the tree when asked for.
+static func from_args(args: PackedStringArray, root: Node) -> void:
+	var p := ""
+	var m := ""
+	var opts := {}
+	for a in args:
+		if a.begins_with("perf="):
+			p = a.substr(5)
+		elif a.begins_with("bench="):
+			m = a.substr(6)
+		elif "=" in a:
+			opts[a.get_slice("=", 0)] = a.get_slice("=", 1)
+	if p == "" and m == "":
+		return
+	if p == "":
+		p = "user://perf_%s.csv" % m
+	var w := WPerf.new()
+	w.name = "Perf"
+	w.path = p
+	w.mode = m
+	w.speed = float(opts.get("speed", 11.0))
+	w.secs = float(opts.get("secs", 300.0))
+	w.soak_min = float(opts.get("soak_min", 30.0))
+	on = true
+	_inst = w
+	if m != "" and not opts.has("keep"):
+		# Each bench raises the same fresh world from its seed: the last bench's world is let go first
+		for suffix in ["", ".bak", ".tmp"]:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://wasteland/world_bench.dat" + suffix))
+	root.add_child.call_deferred(w)
+
+
+## Notes something that happened this frame, so a hitch can say what was going on.
+static func mark(what: String) -> void:
+	if on and _marks.size() < 64:
+		_marks.append(what)
+
+
+## Notes something that just took a measured time (t0 from Time.get_ticks_usec()).
+static func took(what: String, t0: int) -> void:
+	if on:
+		mark("%s=%.0fms" % [what, (Time.get_ticks_usec() - t0) / 1000.0])
+
+
+## The same, only when it took longer than over_ms (for things that run every frame).
+static func took_over(what: String, t0: int, over_ms := 15.0) -> void:
+	if on and (Time.get_ticks_usec() - t0) / 1000.0 > over_ms:
+		took(what, t0)
+
+
+## A load stage reached (seconds since launch).
+static func stage(what: String) -> void:
+	if on and _inst:
+		_inst._load[what] = Time.get_ticks_msec() / 1000.0
+		mark("load:" + what)
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = -100000   # first in every frame, so the gap between calls is the whole frame
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	_csv = FileAccess.open(path, FileAccess.WRITE)
+	_hitch = FileAccess.open(path + ".hitches.txt", FileAccess.WRITE)
+	_csv.store_line("t,frames,avg_ms,p95_ms,p99_ms,max_ms,hitches,static_mb,rss_mb,video_mb,draw_calls,objects,primitives,nodes,orphans,foes,tiles_near,tiles_far,tile_jobs,tiles_built,phys_active,x,z,land")
+	_t0_us = Time.get_ticks_usec()
+	_last_us = _t0_us
+	print("PERF on path=%s mode=%s" % [ProjectSettings.globalize_path(path), mode])
+	if mode != "":
+		_drive()
+
+
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_usec()
+	var ft := (now - _last_us) / 1000.0
+	_last_us = now
+	_sec_ft.append(ft)
+	if _driving:
+		_all_ft.append(ft)
+	if ft > HITCH_MS and _hitch:
+		_hitches += 1
+		# Where the frame went, as the engine counts it (the last frame's process and physics time), and how
+		# many nodes came or went in it
+		var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		# Linux: was the main thread working that whole time, or waiting (a lock, the disk) or pushed aside?
+		var why := ""
+		if _linux:
+			var tn := _thread_now()
+			why = "  cpu=%dms waits=%d preempted=%d" % [(tn[0] - _last_thread[0]) * 10, tn[1] - _last_thread[1], tn[2] - _last_thread[2]]
+			_marks.append(why.strip_edges())
+		_hitch.store_line("%.2f s  %.1f ms  process=%.1f physics=%.1f nodes%+d  %s" % [(now - _t0_us) / 1e6, ft,
+			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+			nodes - _last_nodes, ", ".join(_marks) if not _marks.is_empty() else "-"])
+		_hitch.flush()
+	_marks.clear()
+	if _linux:
+		_last_thread = _thread_now()
+	_last_nodes = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	_sec_t += ft / 1000.0
+	if _sec_t >= 1.0:
+		_sec_t = 0.0
+		_row()
+
+
+static func pct(sorted: PackedFloat32Array, q: float) -> float:
+	if sorted.is_empty():
+		return 0.0
+	return sorted[clampi(int(ceil(q * sorted.size())) - 1, 0, sorted.size() - 1)]
+
+
+func _row() -> void:
+	var s := _sec_ft.duplicate()
+	s.sort()
+	var sum := 0.0
+	for f in s:
+		sum += f
+	var w := _world()
+	var foes := 0
+	var tn := 0
+	var tf := 0
+	var jobs := 0
+	var x := 0.0
+	var z := 0.0
+	var land := ""
+	if w:
+		for e in w.enemies:
+			if is_instance_valid(e) and e.is_alive():
+				foes += 1
+		if w.terrain:
+			var tc: Dictionary = w.terrain.tiles_now()
+			tn = tc[0]
+			tf = tc[1]
+			jobs = w.terrain._jobs.size()
+		if is_instance_valid(w.player) and w.player.is_inside_tree():
+			x = w.player.global_position.x
+			z = w.player.global_position.z
+			if w.ready_world:
+				land = w.land_at(w.player.global_position)
+	_csv.store_line("%.1f,%d,%.2f,%.2f,%.2f,%.2f,%d,%.0f,%.0f,%.0f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.0f,%.0f,%s" % [
+		(Time.get_ticks_usec() - _t0_us) / 1e6, s.size(), sum / maxf(s.size(), 1), pct(s, 0.95), pct(s, 0.99), s[s.size() - 1] if s.size() else 0.0,
+		_hitches, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, rss_mb(),
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+		foes, tn, tf, jobs, WTerrain.tiles_built, int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)), x, z, land])
+	_csv.flush()
+	_sec_ft.clear()
+
+
+var _linux := OS.get_name() == "Linux"
+var _last_thread := [0, 0, 0]
+
+
+## The main thread's own CPU time (in 10 ms ticks) and how often it gave way (waited) or was made to.
+static func _thread_now() -> Array:
+	var out := [0, 0, 0]
+	var f := FileAccess.open("/proc/thread-self/stat", FileAccess.READ)
+	if f:
+		var st := f.get_line()
+		var parts := st.substr(st.rfind(")") + 2).split(" ")
+		out[0] = int(parts[11]) + int(parts[12])   # utime + stime
+	f = FileAccess.open("/proc/thread-self/status", FileAccess.READ)
+	if f:
+		while not f.eof_reached():
+			var l := f.get_line()
+			if l.begins_with("voluntary_ctxt_switches:"):
+				out[1] = int(l.get_slice(":", 1))
+			elif l.begins_with("nonvoluntary_ctxt_switches:"):
+				out[2] = int(l.get_slice(":", 1))
+	return out
+
+
+## Resident memory of the whole process (Linux only; -1 elsewhere, where static + video memory stand in).
+static func rss_mb() -> float:
+	if OS.get_name() != "Linux":
+		return -1.0
+	var f := FileAccess.open("/proc/self/status", FileAccess.READ)
+	if f == null:
+		return -1.0
+	while not f.eof_reached():   # /proc files say they are empty: read them line by line
+		var l := f.get_line()
+		if l.begins_with("VmRSS:"):
+			return float(l.substr(6).strip_edges().split(" ")[0]) / 1024.0   # "VmRSS:   123456 kB"
+	return -1.0
+
+
+func _world() -> Node:
+	var m := get_tree().root.get_node_or_null("Main")
+	if m == null:
+		return null
+	var lv = m.get("level")
+	return lv if is_instance_valid(lv) and lv is Wasteland else null
+
+
+# ------------------------------------------------------------------ the bench drive
+
+var _driving := false
+
+
+func _drive() -> void:
+	var w: Wasteland = null
+	while w == null or not w.ready_world or not is_instance_valid(w.player) or not w.player.is_inside_tree():
+		await get_tree().process_frame
+		w = _world()
+	_ready_s = Time.get_ticks_msec() / 1000.0
+	print("PERF world_ready %.1f s" % _ready_s)
+	# Let the opening settle (title card, first ground) before the clock starts
+	await get_tree().create_timer(5.0).timeout
+	seed(424242)   # the same foes and rolls each run, as far as the world allows
+	if mode == "arms":
+		await _arms(w)
+	else:
+		await _route(w, soak_min * 60.0 if mode == "soak" else secs)
+	_finish(w)
+
+
+## The route: start, the nearest town, then the beacons nearest-first: several lands, sea edges and
+## towns. Walked as a rider would, on the ground, facing the way ahead.
+func _route_points(w: Wasteland) -> Array:
+	var pts: Array = [WPlaces.start]
+	var town := ""
+	var td := INF
+	for k in WPlaces.SETTLEMENTS:
+		var d := WPlaces.spos(k).distance_to(WPlaces.start)
+		if d < td:
+			td = d
+			town = k
+	pts.append(WPlaces.spos(town))
+	var left: Array = WPlaces.beacon_points().duplicate()
+	while not left.is_empty():
+		var at: Vector2 = pts[-1]
+		left.sort_custom(func(a, b): return at.distance_to(a) < at.distance_to(b))
+		pts.append(left.pop_front())
+	return pts
+
+
+func _route(w: Wasteland, run_secs: float) -> void:
+	var pts := _route_points(w)
+	var lands := {}
+	var dist := 0.0
+	var leg := 0
+	var dir := 1
+	var at: Vector2 = pts[0]
+	var t := 0.0
+	var next_mem := 0.0
+	_driving = true
+	var keep_clock := w.clock
+	while t < run_secs:
+		var dt := get_physics_process_delta_time()
+		await get_tree().physics_frame
+		t += dt
+		if leg + dir < 0 or leg + dir >= pts.size():
+			dir = -dir   # back the other way: a soak goes round and round
+		var to: Vector2 = pts[leg + dir]
+		var step := speed * dt
+		var d := at.distance_to(to)
+		if d <= step:
+			at = to
+			leg += dir
+		else:
+			at += (to - at) / d * step
+		dist += step
+		var p := Vector3(at.x, 0, at.y)
+		if w.terrain.is_water(at.x, at.y, 0.5):
+			p.y = maxf(w.terrain.height_at(at.x, at.y), w.sea.surface(at.x, at.y) if w.sea else 0.0) + 1.2
+		else:
+			p.y = w.terrain.height_at(at.x, at.y) + 1.0
+		var yaw := atan2(-(to.x - at.x), -(to.y - at.y))
+		w.player.global_position = p
+		w.player.velocity = Vector3.ZERO
+		w.player.yaw = yaw
+		w.player.rotation.y = yaw
+		w.player.health = w.player.max_health   # the bench rider never falls
+		w.clock = keep_clock                      # a fixed hour: day light, the same waves each run
+		lands[w.land_at(p)] = true
+		if mode == "soak" and t >= next_mem:
+			next_mem += 60.0
+			_mem_rows.append([snappedf(t, 0.1), snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1), snappedf(rss_mb(), 0.1),
+				int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_COUNT))])
+			print("PERF soak t=%d min static_mb=%.0f rss_mb=%.0f nodes=%d" % [int(t / 60.0), _mem_rows[-1][1], _mem_rows[-1][2], _mem_rows[-1][3]])
+	_driving = false
+	_route_note = "%.0f m through %s" % [dist, ", ".join(lands.keys())]
+
+
+## Every gun built for the first time, one at a time, as picking it up would: how long each stalls a frame.
+func _arms(w: Wasteland) -> void:
+	var wp: Arms = w.player.weapon
+	_driving = true
+	for g in ArmsDB.GUNS:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if wp._models.has(g):
+			continue
+		var t0 := Time.get_ticks_usec()
+		var had: Array = wp.guns
+		if not wp._st.has(g):   # as taking it up would: its magazine and reserve
+			wp._st[g] = {"mag": Arms.mag_of(g), "reserve": Arms.mag_of(g) * 4}
+		wp.guns = [g]
+		wp.cur = 0
+		mark("arms:" + g)
+		wp._show_model()
+		_arms_ms[g] = snappedf((Time.get_ticks_usec() - t0) / 1000.0, 0.01)
+		wp.guns = had
+	_driving = false
+
+
+func _finish(w: Wasteland) -> void:
+	var s := _all_ft.duplicate()
+	s.sort()
+	var sum := 0.0
+	var over := 0
+	for f in s:
+		sum += f
+		if f > HITCH_MS:
+			over += 1
+	var sm := {
+		"mode": mode, "seed": w.world_seed, "engine": Engine.get_version_info().string, "renderer": str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) + " " + RenderingServer.get_video_adapter_api_version(),
+		"gpu": RenderingServer.get_video_adapter_name(), "cpu": OS.get_processor_name(), "os": OS.get_name(),
+		"window": str(get_viewport().get_visible_rect().size), "world_ready_s": snappedf(_ready_s, 0.1),
+		"load_stages": _load, "frames": s.size(), "avg_ms": snappedf(sum / maxf(s.size(), 1), 0.01),
+		"p95_ms": snappedf(pct(s, 0.95), 0.01), "p99_ms": snappedf(pct(s, 0.99), 0.01), "max_ms": snappedf(s[s.size() - 1] if s.size() else 0.0, 0.01),
+		"hitches_over_50ms": over, "static_mb_end": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1),
+		"static_mb_peak": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC_MAX) / 1048576.0, 0.1),
+		"rss_mb_end": snappedf(rss_mb(), 0.1), "video_mb_end": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
+		"route": _route_note, "soak_mem": _mem_rows, "arms_first_build_ms": _arms_ms,
+	}
+	var f := FileAccess.open(path + ".summary.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(sm, "  "))
+	f.close()
+	print("PERF summary " + JSON.stringify(sm))
+	_csv.flush()
+	get_tree().quit()

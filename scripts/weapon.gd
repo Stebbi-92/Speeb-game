@@ -1878,9 +1878,12 @@ func _show_model() -> void:
 
 
 func _make_model(g: String) -> Node3D:
+	var t0 := Time.get_ticks_usec() if WPerf.on else 0
 	var m := _build(g)
 	_models[g] = m
 	_holder.add_child(m)
+	if WPerf.on:
+		WPerf.took("gun:" + g, t0)
 	# Only in one's own hands is the red dot drawn over all else (on the glass, past the sight's body);
 	# on another's gun, or one set down, it hides behind what stands before it
 	for q in m.find_children("*", "MeshInstance3D", true, false):
