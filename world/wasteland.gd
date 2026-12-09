@@ -25937,6 +25937,12 @@ func debug_worlddump() -> void:
 		d.festival_rules.minutes[str(fs.card)] = int(fs.mins)
 		d.festival_rules.rewards[str(fs.card)] = str(fs.rewards)
 	d.wanted = []
+	d.wanted_all = []
+	d.wanted_rules.late_fires = WWanted.LATE_FIRES
+	d.wanted_rules.ways = WWanted.WAYS + ["ninth"]
+	# Ruin happenings (WRuinEvents): the share of a ruin's guard rising that brings one, by danger, and how likely each is
+	d.ruin_events = {"chance": WRuinEvents.CHANCE, "weights": WRuinEvents.WEIGHTS, "late_fires": WRuinEvents.LATE_FIRES,
+		"far_lands": WRuinEvents.SQUATTER_LANDS.keys()}
 	var was_turned := flags.has("turned")
 	for st0 in d.settlements:
 		var k: String = st0.k
@@ -25949,6 +25955,19 @@ func debug_worlddump() -> void:
 		if not nt.is_empty():
 			d.wanted.append({"town": k, "name": nt.name, "form": nt.form, "pos": v2.call(nt.pos), "land": nt.land, "tier": nt.tier, "coin": nt.coin,
 				"from_town": snappedf(Vector2(nt.pos.x, nt.pos.z).distance_to(WPlaces.spos(k)), 0.1)})
+		# (0.41) Every notice the town will put up, with its way (WWanted.WAYS), so the bot names each one; a home
+		# town's drawn again as from LATE_FIRES fires ("late"), when they go by the keeping's rules
+		for n in WWanted.CAP + WWanted.KEEP_CAP:
+			var nx: Dictionary = wanted.notice_for(k, n, 2)
+			if nx.is_empty():
+				continue
+			var row := {"town": k, "n": n, "name": nx.name, "form": nx.form, "way": str(nx.get("way", "stands")), "pos": v2.call(nx.pos),
+				"ring": v2.call(wanted.shown_at(nx)), "tier": nx.tier, "coin": nx.coin, "keeping": bool(nx.get("keeping", false))}
+			if not WPlaces.SETTLEMENTS[k].has("shore") and n < WWanted.CAP:
+				var nl: Dictionary = wanted.notice_for(k, n, WWanted.LATE_FIRES)
+				if not nl.is_empty():
+					row.late = {"pos": v2.call(nl.pos), "ring": v2.call(wanted.shown_at(nl)), "tier": nl.tier, "coin": nl.coin, "way": str(nl.get("way", "stands"))}
+			d.wanted_all.append(row)
 	d.beacons = []
 	for i in WPlaces.BEACONS.size():
 		var p := gpos(WPlaces.bpos(i))
@@ -25957,7 +25976,8 @@ func debug_worlddump() -> void:
 	d.ruins = []
 	for r in ruins:
 		var rd := {"id": r.id, "kind": r.kind, "pos": v2.call(r.pos), "land": land_at(r.pos), "far": str(r.get("far", "")),
-			"delve": r.kind in delve_kinds or DELVE_KEEPERS.has(r.kind), "story": WPlaces.ruin_story(r.id, r.kind) != ""}
+			"delve": r.kind in delve_kinds or DELVE_KEEPERS.has(r.kind), "story": WPlaces.ruin_story(r.id, r.kind) != "",
+			"happen": WRuinEvents.fits(r) and not WPlaces.NAMED_RUINS.has(str(r.id))}
 		if str(r.get("far", "")) == "":
 			rd.tier = tier_at(r.pos)   # (early9: the camp on the way to a second fire is a plain ruin of danger 2 at most)
 			rd.named = WPlaces.NAMED_RUINS.has(r.id)
