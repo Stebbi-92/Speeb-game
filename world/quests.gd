@@ -25,8 +25,12 @@ const MAIN_V := 4
 ## (2: Ione's day-books, two steps after the fourth fire; 3: Dren's last order, two steps after the eighth; 4: the
 ## three shores, before the eighth fire's count: a save already at that count keeps it and is not sent back)
 const MAIN_INSERTS := [[2, 7, 2], [3, 17, 2], [4, 16, 1]]
-## The Far Shores set foot on for the "shores" step (WBowls' lands), before the eighth fire
+## The Far Shores looked on for the "shores" step (WBowls' lands), before the eighth fire
 const SHORES := ["frost", "sun", "steppe"]
+## (0.41) A shore counts for the step once set foot on, or once sailed in close under it (at sea, within this many of
+## its rounds from its middle), where its herald's white light shows from the deck. The step passes too once a heart
+## of the Far Shores is in the pack: the choice is made, and the shores not yet seen stay on the step after as goals.
+const SHORE_SEA := 1.3
 const LAST_ORDER := "rare_last_order"   ## the find in the Command Dome's order-safe (WRares), wanted on the road
 const MAIN := [
 	{"t": "reach", "at": "cinderwick", "text": "There is smoke to the <dir:S:cinderwick:start>. Find shelter before nightfall."},
@@ -68,8 +72,8 @@ const MAIN := [
 	{"t": "count", "n": 7, "key": "fleet_log", "text": "Kindle a seventh beacon. A fouled bowl wants the Fleet Log, from the Fleet's flagship wrecked on Quietglass, reached by a lit sea lane."},
 	{"t": "talk", "who": "sigrun", "text": "Seven fires. Sail to Hearthholm on the Frostmark and speak with its law-speaker.",
 		"ask": "Seven fires burn across the sea.",
-		"say": "We saw the seventh from the Thing-field. The old men wept, and the young ones asked why.\n\nThe eighth is the hard one. The law says: what the Mouth breathes on, a great heart of the far shores must warm. Not the things of the glass isle or the domes; they were never more than the Order's leavings. The shores have three great ones: the Ice Hall's mother, the Dry River under the Reach, and the Spine-King on the grass. Take the heart of one of them, and carry it home to your bowl.\n\nWe will speak your name here while you are gone. We keep names.\n\nBut do not choose your great one yet. Go and stand on all three shores first: here, the Sunward Reach and the Pale Steppe. I have sent word over to Marah at Shadewell and Mother Ileana at Stillwater that you are coming. The Mouth's heralds walk all three now, under thin white lights. Look at them. Then choose."},
-	{"t": "shores", "text": "Set foot on each of the three Far Shores before the eighth fire: the Frostmark, the Sunward Reach and the Pale Steppe. Sigrun has sent word ahead to Marah at Shadewell and Mother Ileana at Stillwater, and a herald's white light walks each shore."},
+		"say": "We saw the seventh from the Thing-field. The old men wept, and the young ones asked why.\n\nThe eighth is the hard one. The law says: what the Mouth breathes on, a great heart of the far shores must warm. Not the things of the glass isle or the domes; they were never more than the Order's leavings. The shores have three great ones: the Ice Hall's mother, the Dry River under the Reach, and the Spine-King on the grass. Take the heart of one of them, and carry it home to your bowl.\n\nWe will speak your name here while you are gone. We keep names.\n\nBut do not choose your great one blind. Look on all three shores first: here, the Sunward Reach and the Pale Steppe. Land if you like; I have sent word over to Marah at Shadewell and Mother Ileana at Stillwater that you are coming. Or sail in close under them. The Mouth's heralds walk all three now, under thin white lights, and you will see them from the deck. Look at them. Then choose. If your heart is set on one before you have seen them all, take it; the law does not wait on looking."},
+	{"t": "shores", "text": "Look on each of the three Far Shores before the eighth fire: the Frostmark, the Sunward Reach and the Pale Steppe. Set foot on each, or sail in close under it, where a herald's white light walks; Sigrun has sent word ahead to Marah at Shadewell and Mother Ileana at Stillwater. A great one's heart in your pack ends the looking."},
 	{"t": "count", "n": 8, "key": "heart", "text": "Kindle an eighth beacon. A fouled bowl wants the heart of a great one of the Far Shores: the Glacier Mother, the Dry River or the Spine-King."},
 	{"t": "recover", "crate": "rare_command_0", "item": LAST_ORDER, "text": "Eight fires burn. Word comes over the sea from Sigrun at Hearthholm: Dren of the Thousand Domes left a last order for the night the Mouth comes up. Find it in the order-safe of the Command Dome, <dir:R:rare_command:gallowmere> across the sea, and bring it to her."},
 	{"t": "talk", "who": "sigrun", "text": "Bring Dren's last order to Sigrun, the law-speaker of Hearthholm on the Frostmark.",
@@ -1061,15 +1065,34 @@ func target_of(q: Dictionary):
 	return null
 
 
-## The Far Shores this pilgrim has not yet set foot on (those this world has).
+## The Far Shores this pilgrim has not yet looked on (those this world has): set foot on, or seen from the deck.
 func shores_left() -> Array:
 	var out: Array = []
 	if w == null or w.terrain == null:
 		return out
 	for land in SHORES:
-		if w.terrain.isles.any(func(il): return str(il.key) == land) and not w.visited.has("isle_" + land):
+		if w.terrain.isles.any(func(il): return str(il.key) == land) and not w.visited.has("isle_" + land) and not w.visited.has("shore_seen_" + land):
 			out.append(land)
 	return out
+
+
+## Whether a heart of the Far Shores that fits the eighth bowl is in the pack (the "shores" step's choice made).
+func heart_held() -> bool:
+	return w != null and w.has_method("_has_key") and w._has_key([["heart", 1]])
+
+
+## (0.41) At sea, close in under a Far Shore not yet looked on, while Sigrun's word stands: it is looked on from the deck.
+func _shore_from_sea(p: Vector3) -> void:
+	if w.terrain == null or not w.terrain.is_water(p.x, p.z, 0.5):
+		return
+	var il: Dictionary = w.terrain.isle_at(p.x, p.z, SHORE_SEA)
+	var land := str(il.get("key", ""))
+	if not land in SHORES or w.visited.has("isle_" + land) or w.visited.has("shore_seen_" + land):
+		return
+	w.visited["shore_seen_" + land] = true
+	if w.hud:
+		var lit_: bool = w.get("heralds") != null and w.heralds.out() and not w.heralds.felled("herald_" + land)
+		w.hud.notify("%s, from the deck%s\nSigrun will count it as looked on." % [str(il.name), ": a thin white light walks it" if lit_ else ""])
 
 
 ## Where a shore's step sends one: its herald's white light, once the heralds walk (WHeralds), else the town of the
@@ -1128,6 +1151,11 @@ func step_text(q: Dictionary) -> String:
 			t += "   %d / %d" % [int(q.have), int(s.n)]
 		"count":
 			t += "   %d / %d" % [w.lit.size(), int(s.n)]
+			if int(s.n) == 8 and q.get("main", false) and w.lit.size() < 8:
+				var left := shores_left()
+				if not left.is_empty():
+					# The heart taken before every shore was seen: the rest stay as goals on the way
+					t += "\nStill to look on, for Sigrun: %s." % ", ".join(left.map(func(l): return str(WIsles.THEMES[l].name).replace("The ", "the ")))
 		"gather":
 			t += "   %d / %d" % [mini(w.inv.count(s.item), int(s.n)), int(s.n)]
 		"books":
@@ -1155,7 +1183,7 @@ func next_hint(q: Dictionary) -> String:
 		if left.is_empty():
 			return ""
 		var names: Array = left.map(func(l): return str(WIsles.THEMES[l].name).replace("The ", "the "))
-		return "Next: %s (a white light walks %s)." % [", ".join(names), "each" if left.size() > 1 else "it"]
+		return "Next: %s (land, or sail in close under %s: a white light walks %s)." % [", ".join(names), "each" if left.size() > 1 else "it", "each" if left.size() > 1 else "it"]
 	if s.is_empty() or not s.t in ["count", "kindle"]:
 		return ""
 	var nb: int = int(s.beacon) if s.t == "kindle" else w.next_dark_beacon(w.player.global_position)
@@ -1239,8 +1267,10 @@ func on_event(kind: String, data: Dictionary) -> void:
 			var p: Vector3 = data.pos
 			for q in active():
 				var s := step_of(q)
-				if s.t == "shores" and shores_left().is_empty():
-					ask_advance(q.id)
+				if s.t == "shores" or (s.t == "count" and int(s.n) == 8 and q.get("main", false)):
+					_shore_from_sea(p)   # (and the shores left as goals once a heart is held)
+					if s.t == "shores" and (shores_left().is_empty() or heart_held()):
+						ask_advance(q.id)
 				elif s.t == "reach":
 					var c = target_of(q)
 					var r := 40.0 if s.has("at") else 25.0
@@ -1834,8 +1864,8 @@ func _place_things(qid: String) -> void:
 		advance(qid, int(q.stage))   # (the host) a world with no keeps, or every book in: the step passes
 	if s.t == "recover" and q.get("main", false) and (w.flags.has("rarefind_" + str(s.crate).trim_suffix("_0")) or not w.crates.has(s.crate)):
 		advance(qid, int(q.stage))   # (the host) Dren's order found already, or a world with no Command Dome
-	if s.t == "shores" and (w.lit.size() >= 8 or shores_left().is_empty()):
-		advance(qid, int(q.stage))   # (the host) eight fires already, or every shore known (or none in this world)
+	if s.t == "shores" and (w.lit.size() >= 8 or shores_left().is_empty() or heart_held()):
+		advance(qid, int(q.stage))   # (the host) eight fires already, every shore known (or none in this world), or a heart held
 	if s.t == "count" and q.get("main", false) and w.lit.size() >= int(s.n):
 		advance(qid, int(q.stage))   # (the host) its fires lit while an earlier step stood (the shores)
 	if s.t == "trial" and w.flags.has("trial_" + str(s.land)):

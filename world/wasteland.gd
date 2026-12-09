@@ -10502,6 +10502,8 @@ func respawn_point() -> Vector3:
 	var best := gpos(WPlaces.spos("cinderwick"))
 	var bd := INF
 	for k in visited:
+		if not WPlaces.settle_at.has(k):
+			continue   # not a town (an isle's first landing, a shore looked on from the deck)
 		var c := gpos(WPlaces.spos(k))
 		var d := c.distance_to(player.global_position)
 		if d < bd:
@@ -26058,6 +26060,7 @@ func debug_worlddump() -> void:
 			# The Far Shores to set foot on, each with its teller's town (Sigrun's word goes there)
 			st.lands = WQuests.SHORES.map(func(l): return {"land": l, "teller": str(WBowls.of(l).get("teller", "")),
 				"pos": v2.call(gpos(WPlaces.spos(str(WPlaces.PEOPLE[WBowls.of(l).teller].at))))})
+			st.sea_look = true   # (0.41) a shore counts once sailed in close under it; a heart in the pack passes the step
 		if s.t == "books":
 			# The keeps this world has, each with the day-book its chest keeps (n: how many are wanted)
 			st.keeps = quests.keeps().map(func(k): return {"id": k.id, "land": k.land, "book": k.book, "crate": str(k.id) + "_0", "pos": v2.call(k.pos), "way": str(k.way)})
@@ -28498,4 +28501,120 @@ func debug_late9() -> void:
 		print("LATE9 " + bt)
 	print("LATE9 bowls=%s shores=%s lay=%s lights=%s" % [bowls_ok, shores_ok, lay_ok, lights_ok])
 	print("LATE9 all=%s" % (bowls_ok and shores_ok and lay_ok and lights_ok))
+	get_tree().quit()
+
+
+## Testing aid: the late road's pace (0.41). Sigrun's three shores no longer hold the eighth fire back: 1. a shore
+## counts once sailed in close under it (seen from the deck), as well as once set foot on; 2. a fitting heart in the
+## pack passes the step, and the shores not yet seen stay on the eighth's count as goals (and are still counted from
+## the deck); 3. the step's words and Sigrun's say tell of both; the step list is as it was (MAIN_V 4: no remap, older
+## saves as they were); 4. a respawn never picks a visited mark that is not a town.
+func debug_pace10() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	_debug_room(6)
+	var bits: Array = []
+	var lit0: Array = lit.duplicate()
+	var vis0: Dictionary = visited.duplicate(true)
+	var pp := player.global_position
+	var steps: Array = WQuests.MAIN.map(func(x): return str(x.t))
+	var si: int = steps.find("shores")
+	var say: String = str(WQuests.MAIN[si - 1].get("say", ""))
+	var words: bool = si > 0 and WQuests.MAIN_V == 4 and WQuests.MAIN_INSERTS.size() == 3 and "from the deck" in say and "take it" in say \
+		and "sail in close" in str(WQuests.MAIN[si].text) and "heart" in str(WQuests.MAIN[si].text) and str(WQuests.MAIN[si + 1].t) == "count"
+	bits.append("words step=%d ok=%s" % [si, words])
+	# 1. From the deck: a point at sea close in under the Sunward Reach
+	var mq: Dictionary = quests.quests.main
+	var mq0: Dictionary = mq.duplicate(true)
+	lit.clear()
+	for i in 7:
+		lit.append(i)
+	for land in WQuests.SHORES:
+		visited.erase("isle_" + land)
+		visited.erase("shore_seen_" + land)
+	visited["isle_frost"] = true
+	for h in HEARTS:
+		inv.take(h, inv.count(h))
+	mq.stage = si
+	mq.state = "active"
+	var sea_ok := false
+	var sea_at := Vector3.INF
+	var il: Dictionary = {}
+	for x in terrain.isles:
+		if str(x.key) == "sun":
+			il = x
+	if not il.is_empty():
+		for a in 72:
+			for k in [1.08, 1.15, 1.22]:
+				var c: Vector2 = il.c + Vector2.from_angle(a * TAU / 72.0) * float(il.r) * k
+				if sea_at == Vector3.INF and terrain.is_water(c.x, c.y, 0.5) and str(terrain.isle_at(c.x, c.y, WQuests.SHORE_SEA).get("key", "")) == "sun":
+					sea_at = Vector3(c.x, WIsles.SEA_Y, c.y)
+	var far_off := false
+	var deck := false
+	var stays := false
+	if sea_at != Vector3.INF:
+		# Out at sea far from any shore: nothing counts
+		quests.on_event("move", {"pos": Vector3(il.c.x, WIsles.SEA_Y, il.c.y) + Vector3(float(il.r) * 3.0, 0, 0)})
+		far_off = not visited.has("shore_seen_sun")
+		quests.on_event("move", {"pos": sea_at})
+		await get_tree().create_timer(0.5).timeout
+		deck = visited.has("shore_seen_sun") and not visited.has("isle_sun") and not quests.shores_left().has("sun") and "2 / 3" in quests.step_text(mq)
+		stays = int(mq.stage) == si   # the Pale Steppe not yet looked on
+		sea_ok = far_off and deck and stays
+		bits.append("deck at=(%.0f, %.0f) far_off=%s seen=%s stays=%s" % [sea_at.x, sea_at.z, far_off, deck, stays])
+	else:
+		bits.append("deck none")
+		sea_ok = il.is_empty()
+	# 2. A heart in the pack: the step passes, and the steppe stays as a goal on the count
+	visited.erase("shore_seen_sun")
+	inv.add("heart_steppe", 1)
+	quests.on_event("move", {"pos": pp})
+	await get_tree().create_timer(0.5).timeout
+	var passed: bool = int(mq.stage) == si + 1
+	var goals: bool = "Still to look on, for Sigrun" in quests.step_text(mq) and "the Pale Steppe" in quests.step_text(mq) and "the Sunward Reach" in quests.step_text(mq)
+	var still_counts := true
+	if sea_at != Vector3.INF:
+		quests.on_event("move", {"pos": sea_at})
+		await get_tree().create_timer(0.2).timeout
+		still_counts = visited.has("shore_seen_sun") and not "the Sunward Reach" in quests.step_text(mq)
+	# ... and on a load (the host's _place_things) too
+	mq.stage = si
+	quests._place_things("main")
+	await get_tree().create_timer(0.3).timeout
+	var on_load: bool = int(mq.stage) == si + 1
+	inv.take("heart_steppe", 1)
+	# Without a heart and with a shore left, the step waits as before
+	mq.stage = si
+	visited.erase("shore_seen_sun")
+	quests._place_things("main")
+	await get_tree().create_timer(0.3).timeout
+	var waits: bool = int(mq.stage) == si
+	# A near isle's heart does not fit the eighth bowl in a new world: it does not pass the step
+	inv.add("heart_quiet", 1)
+	quests._place_things("main")
+	await get_tree().create_timer(0.3).timeout
+	var near_no: bool = flags.has("near_heart_ok") or int(mq.stage) == si
+	inv.take("heart_quiet", 1)
+	var heart_ok: bool = passed and goals and still_counts and on_load and waits and near_no
+	bits.append("heart passed=%s goals=%s still_counts=%s on_load=%s waits=%s near=%s" % [passed, goals, still_counts, on_load, waits, near_no])
+	quests.quests.main = mq0
+	lit = lit0.duplicate()
+	# 4. A respawn picks towns only
+	visited = {"isle_frost": true, "shore_seen_sun": true, "cinderwick": true}
+	var bed0 = bedroll
+	bedroll = null
+	player.place(gpos(WPlaces.spos("cinderwick")) + Vector3(2000, 0, 2000), 0.0)
+	var rp := respawn_point()
+	var spawn_ok: bool = Vector2(rp.x, rp.z).distance_to(WPlaces.spos("cinderwick")) < 10.0
+	bedroll = bed0
+	visited = vis0
+	player.place(pp, 0.0)
+	bits.append("spawn=%s" % spawn_ok)
+	for bt in bits:
+		print("PACE10 " + bt)
+	print("PACE10 all=%s" % (words and sea_ok and heart_ok and spawn_ok))
 	get_tree().quit()

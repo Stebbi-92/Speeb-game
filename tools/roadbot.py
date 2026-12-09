@@ -46,6 +46,11 @@ bowls are kept three ways (a hold, a carry by day to a Reach town ahead of the d
 the cat), each bowl tale ends with a choice of teller or helper, the Lay with where the keepers' names hang, Sigrun sends
 the fellowship onto all three Far Shores before the eighth fire, and each lane's lighthouses have their own twist.
 
+The late road's pace (0.41, d["main"] "shores" sea_look): a shore counts for Sigrun once sailed in close under it, and a
+heart in the pack passes the step. A normal fellowship lands on some shores (at the teller's town, its herald if it
+walks there) and looks at the rest from the deck, and takes the heart home with only what is near the great one's lair:
+the shores' long sweeps (towns' tales, hunts, delves, heralds) come with the bowls, after the eighth fire.
+
 Usage: python3 tools/roadbot.py world.json [--pace normal] [--json out.json] [--log out.log] [--fake-keeps]
 """
 import argparse
@@ -186,6 +191,10 @@ CHASE_FOOT = 14.0     # without a cat: waiting on the horn's turns to close on t
 TARKHAN = 4.0         # Old Tarkhan stood up out of the broken herd, his horn calling the grass
 HELPER_TAKEN = 0.45   # of bowl tales, the share whose fellowship tells the helper (the bowl fed) over the teller
 SHORE_LOOK = 3.0      # set foot on a Far Shore for Sigrun: up the strand to its teller's town, the white light seen
+# (0.41) A shore also counts for Sigrun once sailed in close under it (world/quests.gd SHORE_SEA of its round, at sea)
+SHORE_LAND = 0.35     # of the shores not yet known, the share a normal fellowship lands on for Sigrun (at its teller's town)
+SHORE_SEA = 1.3       # ... the rest it sails in under, this many of the shore's rounds out from its middle
+SHORE_SAIL = 1.5      # ... along under it, the white light found from the deck
 # Each lane's lighthouse twist (world/lights.gd TWISTS, d["lights"]["houses"][i]["twist"]): minutes on top of LIGHT_HOUSE
 # (the hold itself is in it), and what is noted. fog: the wick trimmed in the fog; wreck: the barge stripped for its
 # lamp-glass first; lens: the second lamp set with lens glass by day (a shorter hold); eels: a run of weed eels by day;
@@ -238,6 +247,7 @@ XP_FAR = 2600.0
 FAR_KEYS = ("quiet", "domes", "frost", "sun", "steppe")
 FAR_PLACE = 0.5      # of a far land's own places a normal fellowship takes in while there for a key
 FAR_NEAR = 700.0     # ... of those near the way: within this of where the road brought it (its towns, all of them);
+FAR_GLANCE = 350.0   # (0.41) ... with the eighth fire's heart in the pack: only what is this near the great one's lair
                      # the far side of a far land waits for another trip, or for the keeping
 HOME_LANDS = ("ash", "salt", "dunes", "forest", "basalt", "marsh")
 # The far lands' own tales (world/quests.gd STORIES, 0.33): [title, teller, kind of place, who it is brought to,
@@ -479,6 +489,7 @@ class Bot:
         self.side_min = 0.0
         self.raft = False
         self.landed = set()      # isles landed on (by raft or boat)
+        self.seen_shores = set()  # (0.41) Far Shores looked on from the deck for Sigrun
         self.tales_done = set()
         self.isle_left = []      # isle tales offered before the sea opened and left for the sloop
         self.base = False
@@ -1595,7 +1606,7 @@ class Bot:
             self.go(l["pos"], l["name"])
             self.fight_great(l["id"], l["name"], must=True)
             self.note("key", "Took a far great one's heart", milestone=True)
-            self.far_land(l["land"])
+            self.far_land(l["land"], glance=True)
             self.herald(l["land"])
         elif key == "coals":
             left = [x for x in d["shrines"] if x["land"] not in [t[0] for t in self.trials]]
@@ -1664,12 +1675,31 @@ class Bot:
         self.note("choose", "Told %s that %s burns: %s" % (who, bowl, "the bowl is fed now" if to_helper else "a storied fitting"), goal=True)
 
     def three_shores(self, st):
-        """Sigrun's word at seven fires (world/quests.gd "shores"): set foot on each Far Shore before the eighth, each
-        at its teller's town (a herald's light seen on the way); a shore known already is passed by."""
-        left = [x for x in st.get("lands", []) if x["land"] not in self.far_done and x["land"] not in self.landed]
+        """Sigrun's word at seven fires (world/quests.gd "shores"): look on each Far Shore before the eighth. Since 0.41 a
+        shore counts once set foot on or once sailed in close under it (its herald's white light seen from the deck),
+        and the step passes once a heart is in the pack. A shore underfoot already (Hearthholm's) is counted as it is;
+        a full fellowship sets foot on each (and sweeps it when the road brings it back); a normal one lands on some,
+        at its teller's town, and looks at the rest from the deck: a first landing's long sweep waits for the heart,
+        the bowls and the heralds."""
+        left = [x for x in st.get("lands", []) if x["land"] not in self.far_done and x["land"] not in self.landed and x["land"] not in self.lands]
         while left:
             left.sort(key=lambda x: dist(self.pos, x["pos"]))
             x = left.pop(0)
+            if self.w.isle_at(self.pos) == x["land"] or x["land"] in self.lands:
+                continue   # set foot on already (Hearthholm's own shore, or on the way): the step counts it
+            if self.pace == "normal" and st.get("sea_look") and self.rng.random() > SHORE_LAND:
+                il = [i for i in self.d["isles"] if i["key"] == x["land"]]
+                if il:
+                    c = il[0]["c"]
+                    dd = max(1.0, dist(self.pos, c))
+                    k = il[0]["r"] * SHORE_SEA / dd
+                    off = [c[0] + (self.pos[0] - c[0]) * k, c[1] + (self.pos[1] - c[1]) * k]
+                    self.maybe_lane(off)
+                    self.go(off, x["land"])
+                    self.spend(SHORE_SAIL)
+                    self.seen_shores.add(x["land"])
+                    self.note("sight", "Sailed in under %s for Sigrun: its herald's white light seen from the deck" % x["land"], milestone=True)
+                    continue
             self.maybe_lane(x["pos"])
             self.go(x["pos"], x["land"])
             self.spend(SHORE_LOOK)
@@ -1678,10 +1708,7 @@ class Bot:
             town = [s for s in self.d["settlements"] if dist(s["pos"], x["pos"]) < 5]
             if town:
                 self.visit_town(town[0]["k"], town[0]["name"])
-            if self.pace != "full":
-                self.far_land(x["land"])
-            else:
-                self.herald(x["land"])   # a full fellowship sweeps the shore when the road brings it back
+            self.herald(x["land"])   # its white light seen up the strand; the shore swept when the road brings it back
 
     def land_near(self, p):
         """The land a spot is in: the far land's key on a far shore, else the land of the nearest waste ruin."""
@@ -1965,13 +1992,17 @@ class Bot:
             self.note("tale", "Saw a tale through: %s (%s)" % (tale[0], tale[4]), milestone=True)
             self.isle_tales(tale[2])
 
-    def far_land(self, key):
-        """While in a far land for a key, a normal fellowship takes in some of its own places and its towns."""
+    def far_land(self, key, glance=False):
+        """While in a far land for a key, a normal fellowship takes in some of its own places and its towns.
+        glance (0.41, the eighth fire's heart): a normal fellowship with the key in its pack takes in only what is near
+        on its way back to the boat, and leaves the land's towns, tales and hunts for when the bowls bring it back."""
         if self.pace == "rush" or key in self.far_done:
             return
-        self.far_done.add(key)
+        glance = glance and self.pace == "normal"
+        if not glance:
+            self.far_done.add(key)
         here = [p for p in self.pois() if p[1] not in self.done and self.w.isle_at(p[3]) == key and p[0] in ("town", "delve", "ruin", "lair", "rare")
-                and (p[0] == "town" or self.pace == "full" or dist(p[3], self.pos) < FAR_NEAR)]
+                and (p[0] == "town" or self.pace == "full" or dist(p[3], self.pos) < (FAR_GLANCE if glance else FAR_NEAR))]
         here.sort(key=lambda p: dist(self.pos, p[3]))
         for kind, pid, name, at in here:
             if kind != "town" and self.rng.random() > (SIDE["rare"][2] if kind == "rare" else FAR_PLACE):
@@ -1986,6 +2017,8 @@ class Bot:
                 self.fight_great(pid, name)
             else:
                 self.take_in(kind, pid, name)
+        if glance:
+            return
         self.far_hunt(key)
         self.far_tales(key)
         for sid, tl in self.folk().get("tales", {}).items():
@@ -2031,11 +2064,12 @@ class Bot:
         if self.keepers_taken is None:
             if not here:
                 return
-            self.keepers_taken = self.rng.random() < KEEPER_TAKEN
-            if self.keepers_taken:
-                self.go(self.person("brynja"), "brynja")
+            take = self.rng.random() < KEEPER_TAKEN
+            if take:
+                self.go(self.person("brynja"), "brynja")   # (at Hearthholm still: she goes south once it is taken up)
                 self.spend(TALK)
                 self.note("talk", "Brynja the skald asked for the names of the ninth's three keepers", goal=True)
+            self.keepers_taken = take
         if not self.keepers_taken:
             return
         if trip:
