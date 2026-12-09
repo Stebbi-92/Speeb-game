@@ -27,6 +27,8 @@ const WANTS := {
 	"hunter": [["salt", 20], ["rounds", 30], ["bandage", 2]],
 	"keeper": [["wood", 20], ["oil", 2], ["tar", 3]],
 }
+## A favour done (WQuests.FAVOURS): a fitting and a little coin, left in the chest.
+const FAVOUR_PAY := [["fittings_fine", 1], ["coin", 3]]
 const PAYS := [["fittings_fine", 1], ["coin", 4], ["tempered", 1], ["clockwork", 1], ["salve", 2]]
 const NAMES := ["Oda", "Brann", "Mira", "Tobben", "Selk", "Ivo", "Hesse", "Rook", "Anwen", "Dagny", "Petr", "Ulla", "Corran", "Fenn", "Yrsa", "Malin"]
 
@@ -85,6 +87,7 @@ func host_dawn(chance := CHANCE) -> void:
 			continue
 		_work(s)
 		_want_dawn(s)
+		_favour_dawn(s)
 	for pid in w.pieces.keys():
 		# A banner within the fire's ground is seen from far off: a wanderer is likelier to come
 		if room_at(pid) and randf() < (chance + BANNER_DRAW if w.builder.near_kind(w.pieces[pid].pos, "banner", GROUND) else chance):
@@ -128,6 +131,101 @@ func _want_dawn(s: Dictionary) -> void:
 	var wl: Array = WANTS[s.job]
 	var next: Array = wl[randi() % wl.size()]
 	w.shared("_w_settler_paid", [int(s.id), str(pay[0]), int(pay[1]), next])
+
+
+## A settler's favour, once a world for each trade: asked at its first dawn at the fire (flag favour_<job>); done when
+## the thing is in the base's chest at a dawn (flag favour_done_<job>).
+func _favour_dawn(s: Dictionary) -> void:
+	var fav = s.get("favour")
+	if fav is Array and fav.size() >= 2:
+		var cids := chests_at(int(s.fire))
+		if _take(cids, str(fav[0]), int(fav[1])):
+			for p in FAVOUR_PAY:
+				_put(cids, str(p[0]), int(p[1]))
+			w.shared("_w_settler_favour", [int(s.id), "done"])
+		return
+	if w.flags.has("favour_" + str(s.job)) or not WQuests.FAVOURS.has(str(s.job)):
+		return
+	w.shared("_w_settler_favour", [int(s.id), "ask"])
+
+
+## Everyone: a favour asked, or done.
+func on_favour(id: int, what: String) -> Dictionary:
+	for s in list:
+		if int(s.id) != id:
+			continue
+		var fd: Dictionary = WQuests.FAVOURS.get(str(s.job), {})
+		if fd.is_empty():
+			return {}
+		if what == "ask":
+			s["favour"] = [str(fd.item), int(fd.n)]
+			w.flags["favour_" + str(s.job)] = true
+		else:
+			s.erase("favour")
+			w.flags["favour_done_" + str(s.job)] = true
+		if _nodes.has(id) and is_instance_valid(_nodes[id]):
+			_nodes[id].queue_free()
+			_nodes.erase(id)
+		_show(s)
+		return s
+	return {}
+
+
+## Whether a settler of this trade has a favour asked and not yet done.
+func favour_open(job: String) -> bool:
+	return list.any(func(s): return str(s.job) == job and s.get("favour") is Array)
+
+
+## A favour's ask, in words, with its places named.
+func favour_text(s: Dictionary) -> String:
+	if not s.get("favour") is Array:
+		return ""
+	var fd: Dictionary = WQuests.FAVOURS.get(str(s.job), {})
+	var ask: String = str(fd.get("ask", ""))
+	if w.heaps:
+		ask = str(w.heaps.fill(ask))
+	return WPlaces.words("%s the %s asks a favour: \"%s\" Leave it in your base's chest." % [s.name, JOBS[s.job].name, ask])
+
+
+## (host) A favour's find in a chest just filled: the salt-digger's pick at the salt heap, a revolver frame in a
+## caravan wreck. Once each.
+func on_open(crate_id: String) -> void:
+	if not w.containers.has(crate_id) or not w.crates.has(crate_id):
+		return
+	var item := ""
+	if favour_open("salter") and w.heaps and crate_id == str(w.heaps.at.get("salt", "")) + "_0":
+		item = "salter_pick"
+	elif favour_open("scavenger") and str(w.crates[crate_id].table) == "caravan":
+		item = "revolver_frame"
+	if item == "" or w.flags.has("favour_found_" + item):
+		return
+	var bag := Inventory.new(14)
+	bag.from_data(w.containers[crate_id])
+	bag.add(item, 1)
+	w.containers[crate_id] = bag.to_data()
+	w.shared("_w_flag", ["favour_found_" + item])
+
+
+## Takes n of a thing out of these chests, if they hold that many between them.
+func _take(cids: Array, id: String, n: int) -> bool:
+	var have := 0
+	for cid in cids:
+		for it in w.containers[cid]:
+			if it != null and it[0] == id:
+				have += int(it[1])
+	if have < n:
+		return false
+	for cid in cids:
+		var data: Array = w.containers[cid]
+		for i in data.size():
+			if n > 0 and data[i] != null and data[i][0] == id:
+				var t := mini(n, int(data[i][1]))
+				data[i][1] = int(data[i][1]) - t
+				n -= t
+				if int(data[i][1]) <= 0:
+					data[i] = null
+		w.shared("_w_cont", [cid, data])
+	return true
 
 
 ## What this settler asks for now, in words, or "".
@@ -202,6 +300,8 @@ func _show(s: Dictionary) -> void:
 	var f := WTownsfolk.new().setup(w, fp + Vector3(2.5, 0, 2.5), 7.0, int(s.seed))
 	f.lines = ["I'm %s. I'm the %s here now." % [s.name, JOBS[s.job].name], JOBS[s.job].line]
 	var want = s.get("want")
+	if s.get("favour") is Array:
+		f.lines.append(WPlaces.words(str(WQuests.FAVOURS[s.job].ask) if not w.heaps else str(w.heaps.fill(str(WQuests.FAVOURS[s.job].ask)))))
 	if want is Array and want.size() >= 2:
 		f.lines.append("If you've %d %s to spare, leave it in the chest. I'll make it worth your while." % [int(want[1]), Items.iname(str(want[0])).to_lower()])
 	w.add_child(f)
@@ -224,4 +324,6 @@ func from_data(d) -> void:
 			var one := {"id": int(s.id), "fire": int(s.fire), "job": str(s.job), "name": str(s.name), "seed": int(s.get("seed", 0))}
 			if s.get("want") is Array:
 				one["want"] = (s.want as Array).duplicate()   # what they asked for is kept, and joiners see it too
+			if s.get("favour") is Array:
+				one["favour"] = (s.favour as Array).duplicate()   # a favour asked (absent in older saves: none yet)
 			add(one)

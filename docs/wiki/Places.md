@@ -33,11 +33,18 @@ The far towns stand across the sea: no road runs to them. Take a boat, and light
 Every town puts a price on a **named one**: a champion of its land with a name the town gave it (Orrin the Salt-Eater, Mother Kell the Bog-Fed). A town has one notice up at a time. The towns of the waste post from the second fire; the far reaches (Saltreach, Ember Hollow, Last Light) too, once one of you has been there; the towns of the Far Shores as soon as one of you has come to them.
 
 - **The notice.** Talk to anyone in the town: their screen shows who is wanted, what form it is, how dangerous its ground is (2 or worse), how far and which way it was seen (300 to 900 m from the town, in the town's own land), and the price. Take it up, and it shows on your compass, your map and under What Now for the whole fellowship. What Now never puts a notice in front of a tale you have taken up: it shows there only while no tale has somewhere for you to go.
+- **The way it goes.** A town's first named one stands where it was seen. Later ones may go another way, and the notice says so:
+  - **It walks.** It walks between two ruins of its land, a day at each. The notice points between them, not at one spot.
+  - **It comes out only at night.** By day there is nothing there. Go after dark.
+  - **It sits on a cart it took.** A looted cart stands by its spot. Someone in the town wants back what was on the cart, and says so when the mark comes in.
+  - **It walks with the Ninth's keeper.** On the Frostmark, the Sunward Reach and the Pale Steppe, each town's fourth notice is one of the herald's own: of the herald's forms, with the herald's forms about it, tougher, and always paid with a fitting.
 - **The hunt.** The named one rises where it was seen when one of you comes near, a champion and tougher than most, with two to four of its land's forms about it. Left alone, it is gone at dawn and rises again the next time you come.
 - **The mark.** Slain, it leaves its **mark** where it fell. Bring the mark to the town that posted it (anyone in the fellowship may) for the price: 8 coin, and 4 more for each step of danger. The town thinks better of all of you (3 standing), and every third named one hunted in a land pays a **fine fitting** too (a **rare** one every sixth, or when the ground was danger 4 or worse). A mark never brought in: after eight days, word comes that the named one walks again.
 - **The record.** The town writes the name in its record ("Hunted for Cinderwick: ..."), shown on its people's talk screen, and puts up the next notice a day later. Each town posts four in all.
 
-The notices are kept in the world's save. A world from before them starts posting when it next may.
+From the seventh fire, the waste's towns put up harder notices: further out, on ground of danger 3 or worse, and always paid with a fitting, as after the page.
+
+The notices are kept in the world's save. A world from before them starts posting when it next may. A notice from before the ways stands.
 
 ## Festivals
 
@@ -69,6 +76,8 @@ The waste is scattered with ruins of six old kinds: caravan wrecks, fallen shrin
 - **A nest** of the land's forms (spiders, swarms, howlers), from danger 2. Clear them off it, then search it: bone, hide, feathers, coin, rounds, now and then a fine fitting.
 
 What each gives grows with the danger, as roaming events do. One left alone is gone in about ten minutes. The first of each is a title card.
+
+**The far ruins have them too.** On the Far Shores and the far isles, a nest is of that land's own forms, and a cache or a nest holds some of the land's own stuff (ice-iron, sunglass, steppe horn, lens glass, dome steel). A squatter there speaks of the land: a goat-herder by the Frostmark's vents, the cistern-keeper's boy on the Reach, a herder in a barrow on the Steppe. Back in the waste, from the eighth fire, the squatters have heard of the fires and the sea. Delves, keeps, cisterns and rare places never have one.
 
 ## The Order's keeps
 
