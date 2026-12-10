@@ -199,7 +199,7 @@ One cause per commit, each reproduced first with the perf log or a bench mode, t
 | First build of a gun put straight in hand | ≤ 50 ms | 23-400 ms | unchanged | A gun read in the background first (carried guns) is made in 2-4 ms. |
 | World ready | ≤ 8 s | 48-58 s | 45-53 s | Not worked on (see 8). |
 | Memory (static / RSS) | ≤ 2 GB | 4.63 / 4.75 GB | 5.14 / 5.20 GB | **+0.39 GB** from keeping foe and beast models (trade-off, see fix 4). Still flat over time. |
-| Soak (riding the route round and round) | no leak, no hitch | 30 min: flat memory; 219 frames over 50 ms, worst 2.66 s | 20 min (the run was cut by a machine restart): flat at 5.14 GB, nodes 101.2k ±0.2k; **7** frames over 50 ms, worst 93 ms | A full 30-minute rerun is in the PR. |
+| Soak (30 min riding the route round and round) | no leak, no hitch | flat memory; 219 frames over 50 ms, worst 2.66 s | flat (5.14 GB from minute 1 to 30, nodes 101.0-101.4k); **17** frames over 50 ms; worst **2.78 s** | Run right after a machine restart (cold disk): the worst frame waited on a tusker model still being read in the background (wall 2.7 s, CPU 0.15 s). See section 8 item 4b. |
 | Exit | clean | 24,000 errors + 86 leaked resources | 0 errors with a real renderer | Headless still prints the dummy renderer's own error (not the game's). |
 
 ### What was fixed, and why it happened
@@ -256,6 +256,11 @@ timings in `bench=arms`, and a `beast:<kind>` mark for each beast made.
    change, so it waits for Steve.
 4. **First of five foe kinds** still 50-100 ms (low impact, medium effort): the rest is one-time CPU work
    (measuring skinned bounds), which could be stored in the model data.
+4b. **Cold disk right after load** (medium impact on a slow disk, medium effort): if a foe or beast of a kind
+   appears before its background read is done, the frame waits for that read (2.7 s once on the soak run made
+   right after a machine restart; 4 more frames of 0.4-2.2 s in its first 50 s were disk waits too). The cure is
+   to hold that spawn back until its model has arrived, which changes when foes appear, so it is Steve's call.
+   Five variant kinds (mourner, drowned, rust_stalker, box_cat, warden) still cost 150-370 ms when first met.
 5. **First-use shader compiles on a PC** (unknown impact, measured only on a GPU): Godot 4.4+ ubershaders.
 6. **ObjectDB warning at exit** (4 nodes, 1 image, 1 paused coroutine): harmless, cosmetic.
 
