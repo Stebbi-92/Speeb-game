@@ -1,3 +1,15 @@
+Brelm alpha 0.37.0: never the same night
+
+- Wanted notices go by a way: a named one may stand its ground, walk between two ruins (a day at each), come out only at night, or sit on a cart it robbed. A Far Shore town's fourth notice is one of the Ninth's men. From the seventh fire, home towns post harder notices further out.
+- The far ruins have happenings too: nests of the land's own forms, caches of its own goods, and squatters who remember the old trades.
+- Each Far Shore with a bowl has a second event: a crew to walk home to Rimefold on the Frostmark, a mirror flash that baits striders on the Sunward Reach, and horse thieves to ride down on the Pale Steppe. Roaming events have new lines for every land.
+- Nights by land: the Rime Night, the Red Noon Night and the Riders' Night come only when you camp on their shore. Two home nights, the Pilgrims' Night and the Bell Night, come in the middle weeks.
+- At eight fires the seventh night brings the Far Host, and the dark shores' forms walk the waste by night until their bowl burns.
+- When a shore's bowl burns, its two towns start to rebuild.
+- The first hours: Hal's tales name where the salt crystal and obsidian lie, each in a guarded heap. New settlers each ask one small favour.
+- Smoother play: fewer stutters when foes, wild beasts and guns first appear, the map draws without a hitch, and leaving the game frees everything cleanly.
+- An in-game update from 0.36.
+
 Brelm alpha 0.36.0: the road on time
 
 - The first hours: Old Hal at the Kiln teaches you to make iron one piece at a time (scrap plate, a ward, salt-crust plate). Where the next fire stands in hard ground, Wren sends you to break a camp on the way first.

@@ -2,6 +2,15 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.37.0 (never the same night)
+
+- **Wanted notices by way:** standing, walking, night, robbers, and the Ninth's men; harder home notices from the seventh fire.
+- **Far ruin happenings** and a **second event on each bowl shore** (crew, mirror flash, horse thieves).
+- **Nights by land**, two home nights, the **Far Host** and the waste stirring at eight fires.
+- **Rebuilding** starts when a bowl burns.
+- **First hours:** named heaps for the early plates, settler favours.
+- **Smoother play:** fewer stutters when new foes, beasts and guns first load.
+
 ## 0.36.0 (the road on time)
 
 - **The first hours:** Old Hal's smithing tales and the camp on the way.

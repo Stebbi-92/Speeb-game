@@ -455,8 +455,8 @@ func _cart(c: Dictionary) -> Node3D:
 	at.y = w.terrain.height_at(at.x, at.z)
 	var n := Node3D.new()
 	n.name = "WantedCart"
+	n.position = at
 	w.add_child(n)
-	n.global_position = at
 	n.rotation.y = float(absi(hash(str(c.name))) % 628) / 100.0
 	var parts: Array = [
 		[w.box(Vector3.ZERO, Vector3(2.0, 1.2, 3.6), w._m.darkwood, true), Vector3(0, 0.9, 0), Vector3(0, 0, 0.35)],
