@@ -9767,7 +9767,7 @@ func faith_for(e: LesserSpeeb) -> float:
 func on_enemy_slain(e: LesserSpeeb) -> void:
 	life_kill()
 	kills += 1
-	kill_line()
+	kill_spoken()
 	Game.add_kill(e.kind)
 	streak += 1
 	_streak_t = 3.5
@@ -16244,6 +16244,86 @@ func debug_combat() -> void:
 ## Testing aid (polish pass, 3.1): springs and spits are gathered before they come. A hauler stops, roars and
 ## marks its lane before it charges; a rusher crouches before it leaps; a spitter hums before it spits. Each
 ## gap is measured in the game's own time; a pilgrim who steps out of the hauler's lane during it is not struck.
+## Struck foes show it: a body-built foe (its head hidden) flashes over its body and lets go of the flash,
+## plate throws sparks, a kin's tint comes back after the flash, and with blood off a blow raises dust.
+func debug_struck() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var at: Vector3 = player.global_position + Vector3(0, 0.5, -8)
+	var g := spawn_at("unlit_gun", at)
+	for i in 5:
+		await get_tree().physics_frame
+	var hid: bool = not g.head.visible
+	var s0 := LesserSpeeb.sparks_shown
+	LesserSpeeb.harm_kind = "bullet"
+	LesserSpeeb.harm_head = false
+	g.hurt(5.0, Vector3(0, 0, -1))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var lit: bool = g._body_glow != null and g._body_glow.albedo_color.a > 0.02 and not g._body_meshes.is_empty()   # a blow on plate flashes dimly (0.3)
+	var sparks: bool = LesserSpeeb.sparks_shown > s0
+	for i in 60:
+		await get_tree().physics_frame
+	var faded: bool = g._body_glow != null and g._body_glow.albedo_color.a == 0.0
+	for m in g._body_meshes:
+		if is_instance_valid(m) and m.material_overlay == g._body_glow:
+			faded = false
+	var h := spawn_at("hollow", at + Vector3(3, 0, 0))
+	for i in 5:
+		await get_tree().physics_frame
+	h._tint(Color(0.8, 0.1, 0.1))
+	Game.blood = false
+	var d0 := LesserSpeeb.dust_shown
+	LesserSpeeb.harm_kind = "bullet"
+	h.hurt(3.0, Vector3(0, 0, -1))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var lit2: bool = h._body_glow != null and h._body_glow.albedo_color.a > 0.1
+	for i in 60:
+		await get_tree().physics_frame
+	var tint := lit2 and not h._body_meshes.is_empty()
+	for m in h._body_meshes:
+		if is_instance_valid(m) and (m.material_overlay == null or m.material_overlay == h._body_glow):
+			tint = false
+	var dust: bool = LesserSpeeb.dust_shown > d0
+	Game.blood = true
+	LesserSpeeb.harm_kind = ""
+	print("STRUCK hidden=%s lit=%s faded=%s sparks=%s tint=%s dust=%s" % [hid, lit, faded, sparks, tint, dust])
+	get_tree().quit()
+
+
+## Kill voice and last cries: Brelm doesn't speak over every kill (never within 20 s, and inside a minute
+## only every fifth kill; a lone kill after a quiet spell is spoken over), no line comes back within eight,
+## and each kind falls with its own sound.
+func debug_killvoice() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var said := []
+	for t in [0.0, 5.0, 10.0, 15.0, 21.0, 22.0, 30.0, 100.0]:
+		said.append(kill_line_due(t))
+	var gate: bool = said == [true, false, false, false, false, true, false, true]
+	Game.voice_lines = true
+	var lines := []
+	for i in 8:
+		kill_line()
+		lines.append(_last_line)
+	var fresh := true
+	for i in lines.size():
+		if lines.count(lines[i]) > 1:
+			fresh = false
+	var at: Vector3 = player.global_position + Vector3(0, 0.5, -8)
+	LesserSpeeb.last_cries.clear()
+	for k in ["rusher", "brute", "hollow"]:
+		var e := spawn_at(k, at)
+		await get_tree().physics_frame
+		e.die(true)
+	var heard: Dictionary = LesserSpeeb.last_cries
+	print("KILLVOICE gate=%s fresh=%s cries=%s" % [gate, fresh, ",".join(heard.keys())])
+	get_tree().quit()
+
+
 func debug_tells() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout

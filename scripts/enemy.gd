@@ -823,7 +823,7 @@ func _physics_tick(delta: float) -> void:
 		velocity.y += 6.0 * delta * 10.0
 		_claw_at_wall()
 	_flash = maxf(0.0, _flash - delta * 5.0)
-	head.set_flash(_flash)
+	_show_flash()
 	_bar_tick(delta)
 	if frozen or level.completed or level.failing:
 		return
@@ -1136,7 +1136,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 	head.rotation.y = 0.0
 	head.rotation.x = -asin(clampf((p.global_position.y + 1.3 - global_position.y) / maxf(dist, 0.1), -0.6, 0.6)) * 0.5
 	_flash = maxf(0.0, _flash - delta * 5.0)
-	head.set_flash(_flash)
+	_show_flash()
 	_bar_tick(delta)
 	if frozen or level.completed or level.failing:
 		return
@@ -2137,6 +2137,8 @@ func _spit(target: Vector3) -> void:
 		Net.bolt(b.global_position, b.velocity, b.damage)
 
 
+var _plate_dir := Vector3.FORWARD   ## where the blow on the plate came from
+
 ## Returns true if the blow landed with force (false when a gilded face turned it aside).
 ## A blow that lands on the plate: most of it is soaked and the plate is worn. Piercing rounds go
 ## through nearly untouched, soft ones are stopped. The head is never covered.
@@ -2145,6 +2147,7 @@ func _on_plate(amount: float) -> float:
 	var soak := minf(plate, amount * (1.0 - through))
 	plate -= soak
 	level.sfx("hit_metal", -6, global_position + Vector3(0, 0.4, 0))
+	_sparks(global_position + Vector3(0, float(spec.get("radius", 0.5)) * 0.9, 0) - _plate_dir * float(spec.get("radius", 0.5)) * 0.6, _plate_dir)
 	if plate <= 0.0:
 		plate = 0.0
 		if _fb:
@@ -2153,8 +2156,81 @@ func _on_plate(amount: float) -> float:
 	return amount - soak
 
 
+## A struck form shows it. Most carry the flash on their floating head; one with a body of its own (the
+## Unlit, the hollow, the knights) has its head hidden, so the flash is laid over the body itself (polish 3.3).
+var _body_meshes: Array = []
+var _body_glow: StandardMaterial3D
+var _body_was := {}   ## each mesh's own overlay (a kin's tint) while the flash is laid over it
+static var body_flashes := 0   ## (for the tests)
+
+
+func _show_flash() -> void:
+	head.set_flash(_flash)
+	if head.visible:
+		return
+	if _flash <= 0.01:
+		if _body_glow and _body_glow.albedo_color.a > 0.0:
+			_body_glow.albedo_color.a = 0.0
+			for m in _body_meshes:
+				if is_instance_valid(m) and m.material_overlay == _body_glow:
+					m.material_overlay = _body_was.get(m)   # a kin's tint comes back
+		return
+	if _body_glow == null:
+		_body_glow = StandardMaterial3D.new()
+		_body_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_body_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_body_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_body_glow.albedo_color = Color(1.0, 0.92, 0.8, 0.0)
+	if _body_glow.albedo_color.a <= 0.0:
+		body_flashes += 1
+		_body_meshes = find_children("*", "MeshInstance3D", true, false).filter(func(m): return not head.is_ancestor_of(m))
+		_body_was.clear()
+		for m in _body_meshes:
+			_body_was[m] = m.material_overlay
+			m.material_overlay = _body_glow
+	_body_glow.albedo_color.a = clampf(_flash * 0.55, 0.0, 0.55)
+
+
+## Iron rings and throws sparks where a blow is turned by plate or guard.
+static var sparks_shown := 0   ## (for the tests)
+
+func _sparks(at: Vector3, from_dir: Vector3) -> void:
+	sparks_shown += 1
+	if Net.dedicated or not is_inside_tree():
+		return
+	var sp := CPUParticles3D.new()
+	sp.one_shot = true
+	sp.emitting = false
+	sp.amount = 10
+	sp.lifetime = 0.25
+	sp.explosiveness = 1.0
+	sp.direction = -from_dir.normalized() if from_dir.length() > 0.01 else Vector3.UP
+	sp.spread = 50.0
+	sp.initial_velocity_min = 3.0
+	sp.initial_velocity_max = 7.0
+	sp.gravity = Vector3(0, -9.0, 0)
+	sp.scale_amount_min = 0.5
+	sp.scale_amount_max = 1.0
+	var q := QuadMesh.new()
+	q.size = Vector2(0.03, 0.03)
+	sp.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.albedo_color = Color(1.0, 0.8, 0.4)
+	m.emission_enabled = true
+	m.emission = Color(1.0, 0.7, 0.3)
+	m.emission_energy_multiplier = 4.0
+	q.material = m
+	level.add_child(sp)
+	sp.global_position = at
+	sp.emitting = true
+	get_tree().create_timer(1.0, false).timeout.connect(sp.queue_free)
+
+
 var _flinch := Vector2.ZERO   ## the lean a blow gives it (about x, about z), fading
 static var flinches := 0
+static var dust_shown := 0   ## (for the tests)
 
 
 ## A blow rocks the body away from where it came from: harder for a hard blow, little for the great ones.
@@ -2198,6 +2274,7 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 	_bar_t = 8.0
 	var plated := false
 	if plate > 0.0 and harm_kind in ["bullet", "shot", "blade", "blunt"] and not harm_head:
+		_plate_dir = from_dir
 		amount = _on_plate(amount)
 		plated = plate > 0.0
 	if full and not plated and amount > 0.5:
@@ -2219,6 +2296,7 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 			amount *= 0.3
 			full = false
 			level.sfx("hit_metal", -4, global_position + Vector3(0, 0.6, 0))
+			_sparks(global_position + Vector3(0, 0.6, 0) - from_dir.normalized() * float(spec.get("radius", 0.5)) * 0.7, from_dir)
 	if _spent > 0.0:
 		amount *= 1.6
 	if _broken > 0.0:
@@ -2403,7 +2481,13 @@ func is_alive() -> bool:
 
 ## A spray where the blow landed and a stain on the ground under it, unless blood is turned off.
 func bleed(from_dir: Vector3, amount: float) -> void:
-	if not Game.blood or Net.dedicated or not is_inside_tree():
+	if Net.dedicated or not is_inside_tree():
+		return
+	if not Game.blood:
+		# With blood off a blow still shows where it landed: a puff of the waste's dust off the body
+		dust_shown += 1
+		var d0 := from_dir.normalized() if from_dir.length() > 0.01 else Vector3.FORWARD
+		level.puff(global_position + Vector3(0, float(spec.get("radius", 0.5)) * 0.9, 0) - d0 * float(spec.get("radius", 0.5)) * 0.5, -d0)
 		return
 	blood_shown += 1
 	var c: Color = BLOOD.get(kind, Color(0.3, 0.015, 0.01))
@@ -2550,6 +2634,27 @@ static func _blot_tex() -> Texture2D:
 	return _blot
 
 
+## Each kind's last sound as it falls, from the creature sounds the game already has, so a fight can be
+## followed by ear: a rusher shrieks, a brute groans like a troll, the hollow whisper out. Kinds not here
+## (bursting, burning out, falling from the sky) end in their own way.
+const LAST_CRY := {"rusher": "shriek", "howler": "shriek", "spitter": "hiss", "serpent": "hiss",
+	"spider": "spider_hiss", "swarm": "critter", "mite": "critter", "lurker": "screech", "elite": "roar",
+	"brute": "troll", "unlit_brute": "troll", "colossus": "troll", "lampeater": "growl", "unseen": "unseen_scream",
+	"unlit_gun": "growl", "unlit_blade": "growl", "unlit_mark": "growl", "unlit_flame": "growl", "saltrifle": "growl",
+	"knight": "troll", "warden": "troll", "stranger": "growl",
+	"hollow": "whispers", "saltbone": "whispers", "drowned": "whispers", "deacon": "whispers", "vigil": "whispers"}
+## The last cries heard, by sound (for the check).
+static var last_cries := {}
+
+
+func _last_cry() -> void:
+	var c: String = LAST_CRY.get(kind, "")
+	if c == "":
+		return
+	last_cries[c] = int(last_cries.get(c, 0)) + 1
+	_cry(c, -5.0 if c != "whispers" else -2.0)
+
+
 func die(slain: bool) -> void:
 	if not _alive:
 		return
@@ -2566,6 +2671,7 @@ func die(slain: bool) -> void:
 	level.sfx("dissolve", -4, global_position)
 	if slain:
 		level.sfx("fall_heavy" if spec.get("size", 1.0) >= 1.5 else "fall", -4, global_position)
+		_last_cry()
 	var mine := credit if puppet else last_hitter == Net.me()
 	if Net.authority() and not puppet:
 		level.foes.erase(net_id)   # solo too: only a host's net tick swept the list, so solo kept every freed foe
@@ -2925,7 +3031,7 @@ func _puppet_tick(delta: float) -> void:
 	head.rotation.y = lerp_angle(head.rotation.y, _net_head.x, minf(1.0, delta * 12.0))
 	head.rotation.x = lerpf(head.rotation.x, _net_head.y, minf(1.0, delta * 12.0))
 	_flash = maxf(0.0, _flash - delta * 5.0)
-	head.set_flash(_flash)
+	_show_flash()
 	if _pan_anim:
 		_pan_tick(Vector2(_net_v.x, _net_v.z).length())
 	if _scan:
@@ -3761,6 +3867,7 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 	var speed: float = spec.speed * Game.difficulty_scale("speed") * (0.55 if _shot_slow > 0.0 else 1.0) * (0.6 if _guard else 1.0) * _rush(fd)
 	_shot_slow = maxf(0.0, _shot_slow - delta)
 	_flash = maxf(0.0, _flash - delta * 5.0)
+	_show_flash()   # (this way of moving let the flash fade unseen: the body-built foes never showed a hit)
 	_bar_tick(delta)
 	var want := Vector3.ZERO
 	var hurt_bad := hp < max_hp * 0.35
