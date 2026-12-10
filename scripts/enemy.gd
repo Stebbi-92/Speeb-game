@@ -705,11 +705,11 @@ func _physics_tick(delta: float) -> void:
 		p = level.player
 	# A form that falls from the world, or strays too far from it, is simply unmade
 	# (a bowl's warden rises on the far side of the bowl from a keeper at its edge, and comes to it: not unmade)
-	if global_position.y < level.kill_y or (not idle and global_position.distance_to(p.global_position) > (WBowls.WARDEN_LOST if has_meta("bowl_warden") else 90.0)):
+	if global_position.y < level.kill_y or (not idle and global_position.distance_to(p.global_position) > lost_at()):
 		die(false)
 		return
 	var target := p.global_position + Vector3(0, 1.3, 0)
-	_rescue(delta, idle)
+	_rescue(delta, idle, p)
 	var to := target - global_position
 	var dist := to.length()
 	var dir := to / maxf(dist, 0.01)
@@ -2864,9 +2864,31 @@ var _cut_off := 0.0
 var _sight_t := 0.0
 
 
+## How far from the nearest pilgrim a form may be before it is let go. One on the hunt follows further, so
+## backing off a fight no longer simply erases it (polish 3.2: it was 90 m for all).
+const LOST_CALM := 90.0
+const LOST_HUNT := 140.0
+
+func lost_at() -> float:
+	if has_meta("bowl_warden"):
+		return WBowls.WARDEN_LOST
+	return LOST_HUNT if mind == "hunt" else LOST_CALM
+
+
+## Where a walled-off form comes back: behind the pilgrim it was hunting, out of their sight (it came back by a
+## random pilgrim before, in co-op perhaps a friend far off, and wherever, so it could appear in plain view).
+func rescue_spot(p: Node3D):
+	var fwd := -p.global_transform.basis.z
+	if p is Node3D and p.get("yaw") != null:
+		fwd = Vector3(-sin(float(p.yaw)), 0, -cos(float(p.yaw)))
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+	return level.open_spot_near(p.global_position - fwd * 10.0, 0.0, 4.0, kind == "saucer")
+
+
 ## A form walled off from every pilgrim for long (taken shape behind a wall, or wandered through a gap)
 ## is drawn back into the open near them, so that every gathering can be finished.
-func _rescue(delta: float, idle: bool) -> void:
+func _rescue(delta: float, idle: bool, p: Node3D = null) -> void:
 	if idle or kind == "mite":
 		return
 	_sight_t -= delta
@@ -2879,7 +2901,9 @@ func _rescue(delta: float, idle: bool) -> void:
 	_cut_off += 0.5
 	if _cut_off >= (6.0 if kind in ["elite", "saucer"] else 10.0):
 		_cut_off = 0.0
-		var spot = level.open_spot_near(level.focus_pos(), 7.0, 14.0, kind == "saucer")
+		var spot = rescue_spot(p) if p else null
+		if spot == null:
+			spot = level.open_spot_near(p.global_position if p else level.focus_pos(), 7.0, 14.0, kind == "saucer")
 		if spot != null:
 			global_position = spot
 			velocity = Vector3.ZERO

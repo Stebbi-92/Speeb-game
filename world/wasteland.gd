@@ -16361,6 +16361,47 @@ func debug_owed() -> void:
 	get_tree().quit()
 
 
+## A walled-off foe comes back behind the pilgrim it hunted, out of their sight; a hunting foe follows to
+## 140 m before it is let go, a calm one only to 90 m.
+func debug_rescue() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	dev.go(dev.spot_in("ash"))
+	await get_tree().create_timer(1.0).timeout
+	var pp: Vector3 = player.global_position
+	var fwd := Vector3(-sin(player.yaw), 0, -cos(player.yaw))
+	var e := spawn_at("rusher", pp + fwd * 6.0 + Vector3(0, 1, 0))
+	await get_tree().physics_frame
+	var behind := 0
+	var near := 0
+	for i in 10:
+		var sp = e.rescue_spot(player)
+		if sp == null:
+			continue
+		var off: Vector3 = sp - pp
+		off.y = 0.0
+		if off.dot(fwd) < -3.0:
+			behind += 1
+		if off.length() < 16.0:
+			near += 1
+	e.die(false)
+	var side := fwd.cross(Vector3.UP).normalized()
+	var hunt := spawn_at("rusher", pp + side * 120.0 + Vector3(0, 2, 0))
+	var calm := spawn_at("rusher", pp - side * 120.0 + Vector3(0, 2, 0))
+	hunt.mind = "hunt"
+	calm.mind = "calm"
+	var lost := [hunt.lost_at(), calm.lost_at()]
+	for i in 10:
+		await get_tree().physics_frame
+		if is_instance_valid(hunt) and hunt.is_alive():
+			hunt.mind = "hunt"
+	var kept: bool = is_instance_valid(hunt) and hunt.is_alive()
+	var gone: bool = not is_instance_valid(calm) or not calm.is_alive()
+	print("RESCUE behind=%d near=%d lost=%d,%d kept=%s gone=%s" % [behind, near, int(lost[0]), int(lost[1]), kept, gone])
+	get_tree().quit()
+
+
 ## Struck foes show it: a body-built foe (its head hidden) flashes over its body and lets go of the flash,
 ## plate throws sparks, a kin's tint comes back after the flash, and with blood off a blow raises dust.
 func debug_struck() -> void:
