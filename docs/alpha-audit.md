@@ -1,6 +1,6 @@
 # Brelm alpha audit (performance and stability)
 
-Status: **Phase 1 (survey) and Phase 2 (instrument + baseline) done.** No fixes made yet.
+Status: **Phases 1-4 done** (survey, instrument + baseline, tests, fixes). Phase 5 (playability) next. See section 7 for the fixes and their before/after numbers.
 Code surveyed: `main` @ dc1e2a4 (v0.35.0-alpha + PR 15). Baseline taken on `main` @ d908f0e (the 0.36 code). Engine: Godot 4.3-stable, Forward+, GDScript only.
 
 Numbers in this file are marked **[cloud]** when measured in the headless cloud container
@@ -152,7 +152,7 @@ Each test raises a fresh world (seed 1111) in its own data folder and drives the
 | `edges` | A 1.5 s frame stall while running (no fall-through, no fling); 10 fps for 3 s (still moves, still on the ground); tab out and back (the world is kept, play goes on); five window sizes (the HUD follows); 20 fast travels in 20 frames across the waste and isles (the ground settles around the last only, nothing stray); standing at the world's rim and past the far shores (on ground or sea bed, never under). | pass |
 | `smoke` | Boots, loads into the world, walks forward 3 s, quits; the exit must be clean (exit code 0 and no engine errors after quitting). | **FAIL (real bug)**: walks fine, but quitting prints ~24,000 `Parameter "m" is null` errors. |
 
-## 5. Findings, ranked (to prove fixed in Phase 4)
+## 5. Findings, ranked (as found in Phases 1-3; section 7 says what became of each)
 
 1. **Known issue 1, stutter crossing into new regions: mostly not streaming.** The ground streams smoothly. The
    stutters line up with the wildlife and foes of the land you ride into: each wild beast's `move_and_slide()` can
@@ -180,3 +180,122 @@ Each test raises a fresh world (seed 1111) in its own data folder and drives the
 
 - Engine upgrade 4.3 to 4.4+ for ubershaders (fixes a whole class of stutter, but touches every shader and the export templates).
 - Whether "initial load ≤ 8 s" means a cold first world or loading a saved world; today both regenerate everything.
+
+## 7. Fixes (Phase 4) [cloud, headless, seed 1111]
+
+One cause per commit, each reproduced first with the perf log or a bench mode, then measured again.
+`bash tools/bench.sh route|foes|arms` reproduces every number here.
+
+### Before / after (5-minute route, same seed, same machine)
+
+| Metric | Target | Baseline | After Phase 4 | Note |
+|---|---|---|---|---|
+| Frames over 50 ms (whole drive) | 0 | **52** | **3** | 21 after load + 31 riding before; the 3 left are 53-89 ms, all the first beast or foe of a kind. |
+| Worst frame | ≤ 50 ms | 1,161 ms | **89 ms** | |
+| Frame time avg / p95 / p99 | p95 ≤ 16.7 | 7.2 / 9.9 / 11.1 ms | 6.9 / 9.3 / 10.3 ms | CPU only. Run-to-run noise is about ±0.3 ms on p95. |
+| Change of arms (3 guns, worst frame) | ≤ 50 ms | 369-381 ms | **1.0-1.3 ms** | `bench=arms` |
+| A foe after its kind's others are gone | ≤ 50 ms | 117-238 ms | **3-13 ms** (one 69 ms) | `bench=foes` |
+| First foe of a kind | ≤ 50 ms | 50-475 ms | 7-100 ms | 5 kinds still over 50 ms (unseen 100, unlit_brute 83, stranger 60, warden 56, serpent 50). |
+| First build of a gun put straight in hand | ≤ 50 ms | 23-400 ms | unchanged | A gun read in the background first (carried guns) is made in 2-4 ms. |
+| World ready | ≤ 8 s | 48-58 s | 45-53 s | Not worked on (see 8). |
+| Memory (static / RSS) | ≤ 2 GB | 4.63 / 4.75 GB | 5.14 / 5.20 GB | **+0.39 GB** from keeping foe and beast models (trade-off, see fix 4). Still flat over time. |
+| Soak (riding the route round and round) | no leak, no hitch | 30 min: flat memory; 219 frames over 50 ms, worst 2.66 s | 20 min (the run was cut by a machine restart): flat at 5.14 GB, nodes 101.2k ±0.2k; **7** frames over 50 ms, worst 93 ms | A full 30-minute rerun is in the PR. |
+| Exit | clean | 24,000 errors + 86 leaked resources | 0 errors with a real renderer | Headless still prints the dummy renderer's own error (not the game's). |
+
+### What was fixed, and why it happened
+
+1. **Wild beasts' collision step (the top riding hitch)** `34cff4a`. A beast was added to the world at the origin
+   and then moved to its spot. Godot 4.3 takes a moving (kinematic) body's first move as real motion and grows its
+   broadphase box over the whole path, so the beast's first `move_and_slide()` tested heightmap cells along
+   kilometres: 36-530 ms each. Found with a standalone probe: the cost grew with the heightmap's size (N² : 3 / 12
+   / 52 ms for 256 / 512 / 1024), was the same 20 m above flat ground, and vanished when the body was placed before
+   it entered the tree. Fix: set the position before `add_child`. Riding hitches 31 -> 7.
+2. **Dead foes kept in `level.foes` in solo play** `0080bab`. Only an online host erased them. Caught by
+   `alpha_streaming`; it passes now.
+3. **Foe models read again for every new band** `d333a04`. `load()` lets a model go when the last foe holding it
+   goes, so each new band of a kind read it from disk again (100-240 ms). `FoeBody.kept()` holds them for the
+   session.
+4. **Beast models, the same** `5c78c6f`; and **every wandering foe's and beast's model read in the background
+   after load** `54e43c6` (`FoeBody.prefetch_all`, `WBeast.prefetch_all`; the great ones are not read ahead).
+   This took the route from 4 to 3 hitches and the worst from 317 to 89 ms, at **+0.39 GB** of memory. If memory
+   matters more than the first-of-a-kind hitch, revert `54e43c6` alone: fix 3 still stops the repeats.
+5. **The "new weapon" stutter** `e1d72ab`. Every change of arms (`equip_loadout`, used by every menu that changes
+   what you carry) frees all carried guns and makes them again; their models had been let go, so each was read
+   from disk again, one 50-380 ms frame per gun. Gun models are now kept (`Arms.kept`) and `_warm_guns` reads
+   carried guns on a background thread (`Arms.prefetch`) before making them.
+6. **Stutter in the first seconds after load** `1d30008`. The map picture was drawn 16 rows a frame (100-170 ms a
+   frame); now rows are drawn until 3 ms have passed each frame. Opening the map early still finishes it at once.
+7. **Leaks at exit** `57fbe34`. The ammo pack's instance sat in a static var outside the tree; 86 resources, 74
+   meshes, 37 render instances and 9 textures were reported leaked on every exit. Released in `Main._exit_tree`.
+   The ~24,000 `Parameter "m" is null` errors are Godot's headless dummy renderer's own
+   (`tools/headless_mesh_error.sh` shows one from a single box mesh headless and none with a real renderer);
+   `smoke_clean_exit` sets aside only errors raised in that dummy file. `SMOKE_GPU=1` runs the smoke test with a
+   real renderer: 0 errors after quitting.
+
+Instrumentation added alongside (all behind `WPerf.on`): `bench=foes`, the change-of-arms and background-read
+timings in `bench=arms`, and a `beast:<kind>` mark for each beast made.
+
+### Checks after the fixes
+
+| Check | Result |
+|---|---|
+| `bash tools/alpha_tests.sh` | **9 of 9 pass** (streaming and smoke_clean_exit failed before) |
+| `SMOKE_GPU=1 ONLY=smoke bash tools/alpha_tests.sh` | pass, 0 errors after quitting |
+| `oldsaves` (every save fixture in tools/fixtures/saves loads) | pass |
+| Gun/foe/beast checks: blade gunparts foes armour slidesight gunicons newfoes questfoes beasts5 newarms scanfoes sightline warmup isleshot gunskill fixes | pass |
+| Whole suite `bash tools/test.sh` (233 checks, two halves at once) | 220 pass. The 13 that fail: `hitbox inn hudfit hands` (known to fail on main), `great fargear late9 dev kin scanfoes raidcamp front` (re-run on main @ b4b7a76: fail there too; `dev` and `kin` count more forms than their patterns allow since new content), `link` (its three games were killed for memory beside the other half; passes alone). **None from this work.** |
+
+## 8. Not fixed, ranked by impact x effort
+
+1. **Load 45-53 s vs 8 s** (high impact, large effort): the whole world is raised from the seed on every load.
+   Needs a cached raised world or a much smaller first stage; a large change, so a decision for Steve.
+2. **Memory 5.1 GB vs 2 GB** (unknown impact until measured on a PC: headless keeps mesh data in RAM that a GPU
+   build moves to video memory). Needs `tools/bench.ps1` numbers first. 101k live nodes are the likely bulk.
+3. **First gun put straight in hand** (medium impact, small-medium effort): still read at once (50-400 ms on this
+   CPU). Showing it a few frames later, once read in the background, would end it; that is a visible behaviour
+   change, so it waits for Steve.
+4. **First of five foe kinds** still 50-100 ms (low impact, medium effort): the rest is one-time CPU work
+   (measuring skinned bounds), which could be stored in the model data.
+5. **First-use shader compiles on a PC** (unknown impact, measured only on a GPU): Godot 4.4+ ubershaders.
+6. **ObjectDB warning at exit** (4 nodes, 1 image, 1 paused coroutine): harmless, cosmetic.
+
+## 9. Playability pass (Phase 5) [cloud]
+
+What can be judged without a screen, from the tests, the bench drives and their logs. Feel, look and frame rate
+need a PC run (`tools/bench.ps1 -Mode route`, then a short play).
+
+| Severity | Finding | Done |
+|---|---|---|
+| High (fixed) | Stutter riding into new land, on new weapons, and the first seconds after load | Fixed in Phase 4 (section 7). |
+| High | Load takes 45-53 s here; the loading screen names each stage, so it does not look stuck, but it is long. | Not cheap; section 8 item 1. |
+| Medium | The first gun put straight in hand still costs one 50-400 ms frame. | Behaviour change needed; section 8 item 3. |
+| Low | After a fresh load nothing over 50 ms remains; a ride shows at most 3 frames of 53-89 ms, each the first beast or foe of a kind. | Left. |
+| Low | Edge cases hold: frame stalls, 10 fps, tab out, five window sizes, 20 fast travels in a row, the world's rim (`alpha_edges`). | Nothing to fix. |
+| Low | A long ride stays flat in memory and nodes (soak, section 7). | Nothing to fix. |
+
+No cheap polish fix was found that is safe to make blind: every remaining item either needs Steve's eyes on a PC or
+changes behaviour.
+
+## 10. Beta priorities and risks
+
+**Priorities for beta, in order**
+
+1. A PC baseline with `tools/bench.ps1 -Mode route` (twice) and `-Mode arms`: frame times, video memory and
+   first-use shader stutter on a real GPU. Everything in this file is CPU-only until then.
+2. Decide on load time (section 6): a cached raised world is the only way near 8 s.
+3. Memory: the PC number first; if it is far over 2 GB, the 101k always-live nodes are the place to look
+   (stream places like the ground already is).
+4. Engine 4.4+ for ubershaders, if the PC run shows shader stutter.
+5. Show a newly taken gun once it has been read in the background (small change, Steve's call).
+
+**Risks**
+
+- The models kept for the session (`FoeBody.kept`, `WBeast._kept`, `Arms.kept`) never let go until quit. Bounded
+  by the game's own model set (about +0.4 GB here with every wandering kind read ahead); revert `54e43c6` to keep
+  only the kinds met.
+- Background reads use `ResourceLoader.load_threaded_request`. Fine headless and under a software Vulkan
+  renderer here; not yet run on Windows with a real GPU.
+- Beasts are now in place when their `_ready` runs (before, at the origin). `_net_to` starts at their real spot,
+  which is what a joiner's copy wanted anyway; nothing else in `_ready` reads the position.
+- Cloud numbers are CPU-only and noisy by about ±0.3 ms on p95 and ±1 hitch per run.
+
