@@ -46,6 +46,11 @@ func _play_click() -> void:
 		_press.play()
 
 
+## Quitting: what the game keeps outside the tree is let go, so the exit reports no leaks.
+func _exit_tree() -> void:
+	AmmoLook.release()
+
+
 func _ready() -> void:
 	Game.main = self
 	hud = Hud.new()
@@ -69,6 +74,10 @@ func _ready() -> void:
 	add_child(_focus_snd)
 	get_tree().node_added.connect(_on_node_added)
 	var args := OS.get_cmdline_user_args()
+	WPerf.from_args(args, get_tree().root)   # debug only: perf= / bench= (see world/perf.gd)
+	for a in args:
+		if a.begins_with("bench="):
+			Game.world_slot = "bench"   # a bench never opens or saves over the player's own worlds
 	Net.session_ended.connect(_on_session_ended)
 	if "server" in args:
 		_start_dedicated(args)
@@ -146,6 +155,9 @@ func _debug_call(method: String) -> void:
 	while not (is_instance_valid(level) and level.get("player")):
 		await get_tree().process_frame
 	await get_tree().create_timer(3.0).timeout
+	if method.begins_with("alpha_"):   # the alpha hardening tests (world/alpha_tests.gd, tools/alpha_tests.sh)
+		WAlphaTests.run(level, method)
+		return
 	if "." in method:
 		# A method of one of the level's parts: call=builder.debug_tiers
 		level.get(method.get_slice(".", 0)).call(method.get_slice(".", 1))

@@ -379,6 +379,8 @@ var _steps := false
 ## Between the great works of raising the waste: the loading words move on and a frame is drawn,
 ## so the window never hangs still. Only on the host's own raising (the level waits for it).
 func _step(what: String, at := -1.0) -> void:
+	if WPerf.on:
+		WPerf.stage(what)
 	if not _steps:
 		return
 	if hud:
@@ -563,6 +565,15 @@ func _auto_take(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if WPerf.on:
+		var t0 := Time.get_ticks_usec()
+		_process_ticks(delta)
+		WPerf.took_over("world_process", t0)
+	else:
+		_process_ticks(delta)
+
+
+func _process_ticks(delta: float) -> void:
 	_auto_take(delta)
 	if _stars and player:
 		_stars.global_position = player.global_position
@@ -5781,10 +5792,15 @@ func _rq_catch_fowl(by: int, id: int) -> void:
 func _w_beast(id: int, k: String, at: Vector3) -> WBeast:
 	if beasts.has(id) and is_instance_valid(beasts[id]):
 		return beasts[id]
+	var t0 := Time.get_ticks_usec() if WPerf.on else 0
 	var b := WBeast.new().setup(self, id, k)
-	add_child(b)
-	b.global_position = at
+	# Place before entering the tree: a moving body put in at the origin and then moved sweeps the whole way
+	# in the physics engine, and its first move then tests ground cells along kilometres (36-530 ms hitches).
+	b.position = at
 	b.rotation.y = randf() * TAU
+	add_child(b)
+	if WPerf.on:
+		WPerf.took("beast:" + k, t0)
 	beasts[id] = b
 	return b
 
@@ -8482,6 +8498,15 @@ func _scatter_decor() -> void:
 # ================================================================== time, and the night
 
 func _physics_process(delta: float) -> void:
+	if WPerf.on:
+		var t0 := Time.get_ticks_usec()
+		_physics_ticks(delta)
+		WPerf.took_over("world_physics", t0)
+	else:
+		_physics_ticks(delta)
+
+
+func _physics_ticks(delta: float) -> void:
 	super._physics_process(delta)
 	if player == null or not ready_world:
 		return
@@ -10694,6 +10719,8 @@ func _visit_check() -> void:
 	var bn := land_at(player.global_position)
 	var region := terrain.region_name(player.global_position.x, player.global_position.z)
 	if region != _region:
+		if WPerf.on:
+			WPerf.mark("region:" + region)
 		var il := terrain.isle_at(player.global_position.x, player.global_position.z, 1.4)
 		if _region != "":
 			if region == WTerrain.SEA_NAME:
@@ -11207,6 +11234,8 @@ func save_all(background := false) -> void:
 	# This also runs from _exit_tree, after the player has already left the tree; its data is still good
 	if world_uid == "" or not is_instance_valid(player):
 		return
+	if WPerf.on:
+		WPerf.mark("save")
 	_save_wait()
 	DirAccess.make_dir_recursive_absolute("user://wasteland")
 	var jobs: Array = []
@@ -12037,6 +12066,12 @@ func _cont_count(cid: String, item: String) -> int:
 
 
 func _world_ready() -> void:
+	if WPerf.on:
+		WPerf.stage("world ready")
+	if not Net.dedicated:
+		# Wandering foes' and beasts' models read in the background now, not on the frame the first one appears
+		FoeBody.prefetch_all()
+		WBeast.prefetch_all()
 	_warm_up()
 	reveal_lit()
 	for i in lit:

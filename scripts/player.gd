@@ -248,6 +248,15 @@ func _ground() -> String:
 
 
 func _physics_process(delta: float) -> void:
+	if WPerf.on:
+		var t0 := Time.get_ticks_usec()
+		_physics_tick(delta)
+		WPerf.took_over("player", t0)
+	else:
+		_physics_tick(delta)
+
+
+func _physics_tick(delta: float) -> void:
 	# The right stick looks about, gently near the middle and quickly at the edge
 	if not input_locked and not get_tree().paused:
 		var st := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))

@@ -21,6 +21,15 @@ static var _inst: Node3D = null
 static var _meshes := {}   # piece -> [[mesh, transform], ...], centred and scaled
 
 
+## Lets the pack go (on quit): its instance is a node outside the tree, so nothing else ever frees it, and
+## quitting reported it and its 86 meshes, materials and textures as leaked.
+static func release() -> void:
+	if _inst != null:
+		_inst.free()
+		_inst = null
+	_meshes.clear()
+
+
 static func _piece(name: String) -> Array:
 	if _meshes.has(name):
 		return _meshes[name]

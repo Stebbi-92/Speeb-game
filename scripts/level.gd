@@ -485,12 +485,15 @@ func open_spot_near(center: Vector3, rmin: float, rmax: float, high := false):
 
 func spawn_at(kind: String, p: Vector3) -> LesserSpeeb:
 	var codes: Array = Game.lesser.keys()
+	var t0 := Time.get_ticks_usec() if WPerf.on else 0
 	var e := LesserSpeeb.new().setup(codes[randi() % codes.size()], kind, self)
 	e.position = p
 	e.net_id = _foe_next
 	_foe_next += 1
 	foes[e.net_id] = e
 	add_child(e)
+	if WPerf.on:
+		WPerf.took("spawn:" + kind, t0)
 	enemies.append(e)
 	sfx("hiss", -10, p)
 	return e
