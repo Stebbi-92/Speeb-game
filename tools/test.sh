@@ -271,6 +271,8 @@ check tells     debug_tells "TELLS charge=0\\.(6|7|8)[0-9] lane=true spared=true
 check killvoice debug_killvoice "KILLVOICE gate=true fresh=true cries=shriek,troll,whispers"
 check struck   debug_struck "STRUCK hidden=true lit=true faded=true sparks=true tint=true dust=true"
 check gunfeel  debug_gunfeel "GUNFEEL sniper=1/0\\.034 revolver=1/0\\.025 mg=0 smg=0 kill=0\\.051 capped=true mg_round=0\\.0[0-9]+ mini_round=0\\.0[0-9]+ lighter=true"
+check crowdnear debug_crowdnear "CROWDNEAR all=6 two=true event=14/24 turns=a,b,c compass=true,true"
+check owed      debug_owed "OWED fresh=true paid=14 band=1 once=true kept=true"
 check joinfight sh:joinfight_test.sh "JOINFIGHT ok"
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

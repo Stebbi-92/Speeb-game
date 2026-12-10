@@ -1424,6 +1424,8 @@ func step_done(qid: String, stage: int) -> void:
 		w.flags[s.flag] = true
 	if s.has("give"):
 		w.give(s.give)
+	if pays_away(q):
+		w.steps_paid[qid] = maxi(int(w.steps_paid.get(qid, 0)), stage + 1)
 	if s.has("leave") and w.inv.count(str(s.leave[0])) > 0:
 		w.inv.take(str(s.leave[0]), int(s.leave[1]))   # left where the step was done (Hob's string at the Glass Forge)
 		if s.has("left"):
@@ -1454,6 +1456,73 @@ func step_done(qid: String, stage: int) -> void:
 	refresh_hud()
 
 
+# ------------------------------------------------------------------ what a pilgrim away is owed (polish 1.4)
+# The main road's and the told tales' steps give things (the old oil, Benedek's measure) to each pilgrim on hand
+# when the step is done, and a tale's end its reward. A friend who was away when the fellowship went on fell
+# behind for good on a world that keeps going. Each character remembers how far each tale had paid it; on its
+# next coming the rest is paid. The people's daily work is not: what was earned by others' errands stays theirs.
+
+## Whether a tale's gifts are kept for a pilgrim who was away: the main road and the told tales.
+static func pays_away(q: Dictionary) -> bool:
+	return bool(q.get("main", false)) or q.has("story") or str(q.get("id", "")).begins_with("story_")
+
+
+## The things one step gives this pilgrim: its own, and the chosen way's.
+static func step_items(q: Dictionary, stage: int) -> Array:
+	var out: Array = []
+	if stage < 0 or stage >= (q.steps as Array).size():
+		return out
+	var s: Dictionary = q.steps[stage]
+	out.append_array(s.get("give", []))
+	if s.get("t", "") == "choose" and q.has("chose_%d" % stage):
+		var o: Dictionary = s.opts[clampi(int(q["chose_%d" % stage]), 0, s.opts.size() - 1)]
+		out.append_array(o.get("give", []))
+	return out
+
+
+static func end_items(q: Dictionary) -> Array:
+	var r: Dictionary = q.get("reward", {})
+	var out: Array = []
+	if int(r.get("salt", 0)) > 0:
+		out.append(["salt", int(r.salt)])
+	out.append_array(r.get("items", []))
+	return out
+
+
+## How far each kept tale stands now (stages done, and one more once its end is paid): a new pilgrim's
+## reckoning, so nothing from before their time is paid to them.
+func paid_now() -> Dictionary:
+	var out := {}
+	for qid in quests:
+		var q: Dictionary = quests[qid]
+		if pays_away(q):
+			out[qid] = q.steps.size() + 1 if q.state == "done" else int(q.stage)
+	return out
+
+
+## What this pilgrim is owed for the steps and ends done while they were away; marks it paid. Returns the
+## things given.
+func pay_owed() -> Array:
+	var items: Array = []
+	for qid in quests:
+		var q: Dictionary = quests[qid]
+		if not pays_away(q):
+			continue
+		var had := int(w.steps_paid.get(qid, -1))
+		if had < 0:
+			had = 0   # a tale begun while away: its steps all came after this pilgrim's time
+		var upto := int(q.stage)
+		for st in range(had, mini(upto, q.steps.size())):
+			items.append_array(step_items(q, st))
+		var now := upto
+		if q.state == "done":
+			if had <= q.steps.size():
+				items.append_array(end_items(q))
+			now = q.steps.size() + 1
+		w.steps_paid[qid] = maxi(had, now)
+	return items
+
+
 func _finish(q: Dictionary) -> void:
 	if q.has("story"):
 		w.flags["done_" + str(q.story)] = true
@@ -1467,6 +1536,8 @@ func _finish(q: Dictionary) -> void:
 	for it in r.get("items", []):
 		items.append(it)
 	w.give(items)
+	if pays_away(q):
+		w.steps_paid[str(q.id)] = q.steps.size() + 1
 	var at: String = q.get("at", "")
 	if at != "" and int(r.get("rep", 0)) > 0:
 		w.rep[at] = int(w.rep.get(at, 0)) + int(r.rep)

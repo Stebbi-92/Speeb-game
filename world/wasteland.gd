@@ -2762,6 +2762,9 @@ func _completion_check() -> void:
 
 
 var rewards_had := {}   ## the completion rewards this pilgrim has had
+## How far each kept tale has paid this pilgrim (WQuests.pay_owed); null until the character is read.
+var steps_paid := {}
+var _paid_known := false
 
 
 ## A fire beyond any before it: what it opens, for everyone.
@@ -5335,7 +5338,7 @@ func spawn_at(kind: String, p: Vector3) -> LesserSpeeb:
 		if LesserSpeeb.BOSSES.has(kind):
 			tp = mini(tp, 4)
 		var land: float = TIER_HP[tp - 1]
-		var m: float = land * vow_mult(p, 1.3) * (WCrowd.hp(self) if e.boss == "" else 1.0)
+		var m: float = land * vow_mult(p, 1.3) * (WCrowd.hp_near(self, p) if e.boss == "" else 1.0)
 		e.hp *= m
 		e.max_hp *= m
 		# Plate thickens with the land too, so piercing rounds and the Sledge stay worth carrying
@@ -9360,10 +9363,22 @@ func _night_grit(e) -> void:
 		e.max_hp *= NIGHT_HP
 
 
+var _wave_turn := 0
+
+## Who the night comes for first, turn and turn about: the cap on the waking is shared, and served in a fixed
+## order the host took the whole night and a friend far off met nothing (polish 1.2).
+func _wave_order(tg: Array) -> Array:
+	if tg.size() <= 1:
+		return tg
+	var off := _wave_turn % tg.size()
+	_wave_turn += 1
+	return tg.slice(off) + tg.slice(0, off)
+
+
 ## One round of the night's walkers, k times the usual size. Returns those it brought.
 func _night_wave(k := 1.0) -> Array:
 	var made: Array = []
-	var tg := targets()
+	var tg := _wave_order(targets())
 	if tg.is_empty():
 		return made
 	var cap := mini(int(WCrowd.scale(self, 10 + mini(nights, 10)) * (1.25 if night_theme == "long" else 1.0) * float(WRules.pace()[0])), WCrowd.ALIVE_CAP)
@@ -11036,7 +11051,7 @@ func char_data() -> Dictionary:
 	return {
 		"v": 2, "inv": inv.to_data(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
-		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had,
+		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had, "paid": steps_paid,
 		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved,
 		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(),
 	}
@@ -11073,6 +11088,9 @@ func apply_char(d: Dictionary) -> void:
 	surveys = d.get("surveys", {}) if d.get("surveys") is Dictionary else {}
 	slain_kinds = d.get("slain", {}) if d.get("slain") is Dictionary else {}
 	rewards_had = d.get("completed", {}) if d.get("completed") is Dictionary else {}
+	_paid_known = d.get("paid") is Dictionary
+	steps_paid = d.get("paid", {}) if _paid_known else {}
+	_settle_owed()
 	rest = clampf(float(d.get("rest", 100.0)), 0.0, 100.0)
 	if player and player.relics:
 		player.relics.faith = clampf(float(d.get("faith", 0.0)), 0.0, 1.0)   # a new pilgrim starts with none
@@ -11188,6 +11206,24 @@ func _load_world() -> void:
 		quests.refresh_offers()
 
 
+## Once the world's tales are known: a pilgrim back from away is paid what the fellowship's steps gave while
+## they were gone; one new to this world (or from a save before this was kept) is reckoned from now.
+func _settle_owed() -> void:
+	while not ready_world and is_inside_tree():
+		await get_tree().create_timer(0.5, false).timeout
+	if not is_inside_tree():
+		return
+	if not _paid_known:
+		steps_paid = quests.paid_now()
+		_paid_known = true
+		return
+	var owed: Array = quests.pay_owed()
+	if not owed.is_empty():
+		give(owed)
+		hud.notify("While you were away, the fellowship's road went on.\nWhat it gave you is in your pack.")
+		char_save_soon()
+
+
 func _load_character() -> void:
 	if world_uid == "":
 		while world_uid == "" and is_inside_tree():
@@ -11205,6 +11241,9 @@ func _load_character() -> void:
 		apply_char(d)
 		return
 	# Cast out with almost nothing, and shown the first steps
+	_paid_known = false
+	steps_paid = {}
+	_settle_owed()
 	if guide:
 		guide.begin(0)
 	kindled = []   # a new pilgrim has lit nothing yet, whatever the fellowship has
@@ -11501,19 +11540,28 @@ func _w_near(at: Vector3, yaw: float) -> void:
 	hud.notify("You join the others.")
 
 
-## A quest taken up by anyone in the fellowship: all of them follow it on the compass.
+## A quest taken up by anyone in the fellowship. The one who took it follows it on the compass; the others
+## hear of it, and follow it only if they follow nothing else (it moved everyone's compass before, so a friend
+## mid-way through their own tale lost it each time another took one up; polish 1.3).
 func _w_taken(by: int, qid: String) -> void:
 	if not quests.quests.has(qid):
 		return
 	if by == Net.me() or not Net.online:
 		_w_track(qid)
 		return
-	quests.tracked = qid
+	if follows_taken():
+		quests.tracked = qid
 	quests.refresh_hud()
 	sfx("bell", -8, null, 1.3)
 	hud.notify("%s took up: %s\n%s" % [Net.name_of(by), quests.quests[qid].title, quests.step_text(quests.quests[qid])])
 	if ui:
 		ui.journal_dirty = true
+
+
+## Whether a tale a friend takes up should take over this pilgrim's compass: only if it follows nothing live.
+func follows_taken() -> bool:
+	var t: String = quests.tracked
+	return t == "" or not quests.quests.has(t) or str(quests.quests[t].get("state", "")) != "active"
 
 
 func _w_track(qid: String) -> void:
@@ -16244,6 +16292,75 @@ func debug_combat() -> void:
 ## Testing aid (polish pass, 3.1): springs and spits are gathered before they come. A hauler stops, roars and
 ## marks its lane before it charges; a rusher crouches before it leaps; a spitter hums before it spits. Each
 ## gap is measured in the game's own time; a pilgrim who steps out of the hauler's lane during it is not struck.
+## A fellowship split across the waste: foes rising by two pilgrims are made for two, not for the whole
+## fellowship; an event far from the others is sized for those near it; the night serves each in turn.
+func debug_crowdnear() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	dev.go(dev.spot_in("ash"))
+	await get_tree().create_timer(0.5).timeout
+	var at: Vector3 = player.global_position
+	var far := at + Vector3(900, 0, 0)
+	WCrowd.fake_at = [at, at + Vector3(6, 0, 0), far, far + Vector3(4, 0, 0), far + Vector3(0, 0, 5), far + Vector3(3, 0, 3)]
+	var all6: int = WCrowd.count(self)
+	var e = spawn_at("rusher", at + Vector3(25, 1, 0))
+	var got: float = e.max_hp / (float(LesserSpeeb.KINDS.rusher.hp) * Game.difficulty_scale("hp"))
+	var land: float = TIER_HP[tier_at(at + Vector3(25, 1, 0)) - 1] * vow_mult(at + Vector3(25, 1, 0), 1.3)
+	var two: bool = is_equal_approx(got / land, WCrowd.hp_near(self, at)) and is_equal_approx(WCrowd.hp_near(self, at), 1.0 + WCrowd.PER_HP)
+	e.die(false)
+	var ev_here: int = WCrowd.scale_near(self, at + Vector3(200, 0, 0), 10, WEvents.NEAR_EVENT)
+	var ev_all: int = WCrowd.scale(self, 10)
+	WCrowd.fake_at = []
+	var order := []
+	_wave_turn = 0
+	for i in 3:
+		order.append(_wave_order(["a", "b", "c"])[0])
+	# A friend's tale takes over the compass only when it follows nothing live
+	var was: String = quests.tracked
+	quests.tracked = ""
+	var empty_follows := follows_taken()
+	var live: Array = quests.active()
+	quests.tracked = str(live[0].id) if not live.is_empty() else ""
+	var busy_keeps := not live.is_empty() and not follows_taken()
+	quests.tracked = was
+	print("CROWDNEAR all=%d two=%s event=%d/%d turns=%s compass=%s,%s" % [all6, two, ev_here, ev_all, ",".join(order), empty_follows, busy_keeps])
+	get_tree().quit()
+
+
+## A pilgrim away is paid on coming back what the told tales' steps and ends gave meanwhile, once; the
+## people's daily errands are not paid to the absent; a new pilgrim is reckoned from now.
+func debug_owed() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(1.0).timeout
+	var tale := {"id": "story_owed", "story": "owed", "title": "Owed", "state": "done", "stage": 2,
+		"steps": [{"t": "talk", "give": [["salt", 3]]}, {"t": "choose", "opts": [{"give": [["salt", 4]]}, {"give": [["salt", 40]]}]}],
+		"chose_1": 0, "reward": {"salt": 7, "items": [["bandage", 1]]}}
+	var errand := {"id": "errand_owed", "title": "Errand", "state": "done", "stage": 1,
+		"steps": [{"t": "talk", "give": [["salt", 50]]}], "reward": {"salt": 60}}
+	quests.quests["story_owed"] = tale
+	quests.quests["errand_owed"] = errand
+	var new_one: Dictionary = quests.paid_now()
+	var fresh: bool = int(new_one.get("story_owed", -1)) == 3 and not new_one.has("errand_owed")
+	steps_paid = new_one.duplicate()
+	steps_paid["story_owed"] = 0
+	_paid_known = true
+	var salt0: int = inv.count("salt")
+	var band0: int = inv.count("bandage")
+	await _settle_owed()
+	var paid: int = inv.count("salt") - salt0
+	var band: int = inv.count("bandage") - band0
+	var salt1: int = inv.count("salt")
+	await _settle_owed()
+	var once: bool = inv.count("salt") == salt1
+	var kept: bool = int(char_data().get("paid", {}).get("story_owed", -1)) == 3
+	quests.quests.erase("story_owed")
+	quests.quests.erase("errand_owed")
+	print("OWED fresh=%s paid=%d band=%d once=%s kept=%s" % [fresh, paid, band, once, kept])
+	get_tree().quit()
+
+
 ## Struck foes show it: a body-built foe (its head hidden) flashes over its body and lets go of the flash,
 ## plate throws sparks, a kin's tint comes back after the flash, and with blood off a blow raises dust.
 func debug_struck() -> void:
