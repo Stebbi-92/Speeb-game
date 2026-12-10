@@ -15,8 +15,11 @@ of each section. `AUDIT.md` holds the ranked problems and the order of work.
   (`No loader found for res://assets/models/ruins/ruins_falk.glb`, then a SCRIPT ERROR in `dress.gd:33`):
   62 `.import` files (kulshedra, nykur, gargoyle, ruins_falk, some audio) exist only as untracked files. The
   baseline was run on a worktree of `main` with those files copied in. Worth committing them on main.
-- Baseline on `main` (in progress when this was written; see "Full suite" below for the final count).
-  Failures so far: `great`, `patterns`, `dev`, `kin`. `dev` and `kin` were already known (alpha-audit);
+- Baseline on `main`: 108 of 233 checks run before it was stopped in favour of the branch run (failures
+  on the branch are then re-run on `main`). Failed on main: `great`, `patterns`, `steppe`, `hitbox`, `inn`,
+  `dev`, `kin`; `update` and `ghosts` were lost to memory (a third Godot ran beside them), and `oldsaves`
+  was skipped by a resume off by one. The 0.37 handover lists hitbox, inn, crouch, hudfit and hands as known
+  failures on main, and wings, scanfoes, wind and coals as flaky under load. `dev` and `kin` were already known (alpha-audit);
   `great` and `patterns` pass on this branch and appear to fail under load.
 
 ## Changes
@@ -81,6 +84,65 @@ of each section. `AUDIT.md` holds the ranked problems and the order of work.
   plate and guard throw sparks; with blood off a blow raises a puff of dust.
 - **Tests:** `killvoice` and `struck` (new, pass); `access` (which speaks a line directly) passes.
 
+### 8. Co-op: sized for those near, fair nights, own compass, the road pays those away
+- **Why (AUDIT 1.2-1.4):** foe health and roadside events counted the whole fellowship wherever they stood (two
+  at a ruin met foes made for six); night waves served players in a fixed order against one cap (the host
+  first, a far friend could get nothing); anyone taking up a tale moved everyone's compass; step gifts (the old
+  oil) and tale-end rewards went only to those online at that moment.
+- **What:** `WCrowd.hp_near` (120 m) for common foes and `scale_near` (360 m) for roadside events; great
+  ones still count everyone. Night waves rotate who is served first. A friend's tale moves your compass only
+  if you follow nothing live. Each character keeps `paid` (per main and told tale, the stages it was paid);
+  on its next visit the rest is paid with a note. Errands are never back-paid (economy unchanged); a new
+  character, or a save from before this, is reckoned from now (no flood of old rewards).
+- **Tests:** `crowdnear`, `owed` (new, pass); `crowd` passes.
+
+### 9. Foes come back out of sight; hunters follow further (AUDIT 3.2, the small part)
+- A walled-off foe was put 7-14 m from a *random* player, in view. Now behind the one it hunted (fallback:
+  near them). A hunting foe is let go at 140 m (was 90 m for all); calm ones still at 90 m. Real pathfinding
+  is still a decision for Steve.
+- **Tests:** `rescue` (new, pass).
+
+### 10. Roadmap handover and squatter salvage
+- 0.37 was released from the roadmap thread; its open items moved here. Main (0.37) merged into the branch
+  with no conflicts.
+- Review 3's last open fix: a fed squatter names a salvage heap at the nearest other ruin (world flags
+  `salvtip_`/`salvage_`, shown in What Now, 8-12 scrap once). **Tests:** `salvage` (new, pass); `beasts5`
+  and `nights11` pass.
+- Wiki: Combat, Places, Playing-Together, Tales edited by hand (`tools/wiki.gd` not run).
+
+### 11. The quest bot (AUDIT section 8)
+- **What:** `world/questbot.gd` (WQuestBot) and `debug_questbot`. It takes up the main road, every told tale and
+  one errand of each kind, and plays each step as a player would: goes to the step's place, opens its chest
+  through the host (`_rq_open`) and takes the thing out, speaks the line offered, kills where kills count,
+  burns the nest, keeps the night until dawn. Things it cannot do as a player does are done by the game's own
+  host call and counted as **stood in** (23 steps: a beacon lit for the main road, the shores, a herald's
+  fall, a piece made at a bench, a bowl trial). It fails on any stuck tale, and on budgets.
+- **Feel numbers** (estimates: distance at 5.8 m/s plus fixed costs per kind of step, the road bot's model):
+  tale duration p50/p90, share of time walking, time between rewards, longest run of one verb, tales that
+  share their exact step shape. **Co-op:** `tools/qbot_coop.sh` runs it on a host with a friend joined; after
+  each tale the host asks the friend what they see (stage, state) and counts disagreements.
+- **First results (solo / with a friend):** 62 tales played, 1 absent in that world (way2), **0 stuck, 0
+  disagreements**. p50 5 min, p90 20/25 min, walk p50 56/59%, gap p90 19/25 min. Worst walking: the herald
+  tales (keeper_steppe 20 km, keeper_sun 14 km, 96-97% walking: the hand-in is across the sea at
+  Gallowmere). 43 of 62 tales share their exact step shape with another (the repeat count to bring down).
+- **A bot mistake, not a game bug:** the first run reported 28 stuck tales. The bot's own pack filled over 60
+  tales and took nothing more in; it now starts each tale with an empty pack.
+- **Budgets** (`QBOT_BUDGET`): stuck 0, desync 0, p90 35 min, gap p90 30 min, walk p50 65%, same-shape 43.
+  **Tests:** `questbot` (3 min) and `qbotcoop` (two Godots, about 9 min) added to `tools/test.sh`; both pass.
+
+### 12. Four of the six isle-fetch tales get a twist (AUDIT section 5, cluster C1a)
+- **olives:** the cask is now a choice: Orla, who remembers the ships (reputation), or Marro the Factor, who
+  pays coin and says Orla will not thank you.
+- **seairon:** something has nested in the hull; burn it out before the iron can be had.
+- **moss:** Tamsin makes the first dressing and sends it to Wren on the wall at Cinderwick (a deliver step).
+  Wren is "she", per the bible.
+- **lens:** after the lens is in, hold Lastlight through the lamp's first night (watch, 6), and hear at dawn
+  that a light answered from the water.
+- ferry1 (it opens the Lena chain) and coal are left as they are. The herald tales are not touched while
+  Steve decides on merging them.
+- **Tests:** the quest bot plays all four to the end, solo and with a friend; `tales fartales questmarks
+  questfoes isles2` pass.
+
 ## Full suite
 
 (to be filled after the run on the branch)
@@ -91,4 +153,8 @@ See the "Ask" section in `AUDIT.md` and the decision put to Steve in the thread.
 
 ## Bible edits
 
-None yet.
+- 2026-12-10, Gameplay bible tab: added the section "Alpha polish rules (10 December 2026)". It records the
+  rules set in this pass: wind-ups on every charge, leap and spit; heavy-gun weight; hits shown on every body;
+  sparing kill lines; foes sized for the players near them; your own compass; rewards kept for those away;
+  no tale lost for good; foes that don't vanish mid-fight; squatter salvage. These are clarifications, with
+  no change to canon.
