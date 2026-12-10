@@ -7592,10 +7592,13 @@ func _age_satchels() -> void:
 			near.append(avatars[id].global_position)
 	var keep: Array = []
 	var gone: Array = []
+	var wanted: Dictionary = quests.wanted_items() if quests else {}
 	for sid in satchels:
 		var s: Dictionary = satchels[sid]
 		if s.grave or s.get("keep", false):
 			continue
+		if _holds_any(sid, wanted):
+			continue   # what a tale waits for is never let go to the dust (polish pass)
 		var by_someone := false
 		for q in near:
 			if Vector2(q.x - s.pos.x, q.z - s.pos.z).length() < 80.0:
@@ -7613,6 +7616,16 @@ func _age_satchels() -> void:
 		gone.append_array(keep.slice(0, satchels.size() - gone.size() - SATCHEL_MAX))
 	for sid in gone:
 		shared("_w_satchel_gone", [sid])
+
+
+## Whether a satchel holds any of these items.
+func _holds_any(sid: String, items: Dictionary) -> bool:
+	if items.is_empty():
+		return false
+	for it in containers.get(sid, []):
+		if it != null and it is Array and items.has(str(it[0])):
+			return true
+	return false
 
 
 ## A soft column of light over something left on the ground, and motes rising from it, so a drop is seen
@@ -14093,6 +14106,31 @@ func great_book(land: String) -> String:
 		if not flags.has("found_" + bk) and not flags.has(bk):
 			return bk
 	return ""
+
+
+## Testing aid (polish pass, 2.3): a satchel holding what a tale waits for (here the wagon's keepsake, as a
+## herald's name-plate would be) does not blow away at dawn; an ordinary one beside it does.
+func debug_questsatchel() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	quests.refresh_offers()
+	quests.rq_accept(Net.me(), "cinderwick", "story_wagon")
+	var q: Dictionary = quests.quests.get("story_wagon", {})
+	if not q.is_empty():
+		q.stage = 2   # at the hand-in to Tobin
+	var far := player.global_position + Vector3(400, 0, 0)
+	day = 10
+	var before := satchels.keys()
+	_rq_satchel(0, far, [["keepsake", 1]], false)
+	_rq_satchel(0, far + Vector3(0, 0, 6), [["bone", 1]], false)
+	await get_tree().process_frame
+	var made: Array = satchels.keys().filter(func(k): return not k in before)
+	day = 20
+	_age_satchels()
+	await get_tree().process_frame
+	var wanted: bool = quests.wanted_items().has("keepsake")
+	print("QUESTSATCHEL taken=%s wanted=%s kept=%s plain_gone=%s" % [not q.is_empty(), wanted, made.size() == 2 and satchels.has(made[0]), made.size() == 2 and not satchels.has(made[1])])
+	get_tree().quit()
 
 
 ## Testing aid: shares of loot that belong to another pilgrim are kept but not seen, and stay theirs through a save.

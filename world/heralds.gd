@@ -127,7 +127,7 @@ func host_tick(delta: float) -> void:
 				beasts.erase(b)
 				if bool(e.get_meta("fell_slain", false)):
 					var at: Vector3 = e.global_position
-					w.shared("_rq_satchel", [Net.me(), at + Vector3(-0.6, 0.2, 0), [[str(HERALDS[b].plate), 1], ["salt", 40], ["fittings_rare", 1]], false])
+					w.shared("_rq_satchel", [Net.me(), at + Vector3(-0.6, 0.2, 0), [[str(HERALDS[b].plate), 1], ["salt", 40], ["fittings_rare", 1]], false, "", true])   # kept: its name-plate is wanted, even before the tale is taken
 					w.shared("_w_tale_felled", [b])
 				else:
 					_rise_cd[b] = RISE_AGAIN

@@ -265,6 +265,7 @@ check greattown debug_greattown "GREATTOWN town=\S+ inside_spot=true town_spots=
 check skycheck sh:sky_check.sh "SKYCHECK (pass=ready shaders=1[0-9] bad_off=[0-9]{4,} bad_on=[0-9]{1,3} nan_left=0|skipped)" "SKYCHECK (shader_errors=0|skipped)"
 # Polish pass (docs/polish/LOG.md): regression checks for the bugs it fixes
 check lostfind  debug_lostfind "LOSTFIND first=1 at_talk=true asked=true lit_again=true again=1 twice=0 done=true paid=true unlit=true"
+check questsatchel debug_questsatchel "QUESTSATCHEL taken=true wanted=true kept=true plain_gone=true"
 check joinfight sh:joinfight_test.sh "JOINFIGHT ok"
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

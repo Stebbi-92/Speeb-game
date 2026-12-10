@@ -1968,6 +1968,16 @@ static func wanted_item(s: Dictionary) -> String:
 	return ""
 
 
+## Every item an active step waits to have handed over (a tale's find, a herald's name-plate, a book).
+func wanted_items() -> Dictionary:
+	var out := {}
+	for q in active():
+		var it := wanted_item(step_of(q))
+		if it != "":
+			out[it] = true
+	return out
+
+
 ## The crate an earlier step of this quest found a thing in, or "".
 func found_at(q: Dictionary, item: String) -> String:
 	if item == "":
