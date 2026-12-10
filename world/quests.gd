@@ -211,8 +211,14 @@ const STORIES := {
 		"pitch": "When I was a girl, ships came from Kalaja with olives. One of them never made it in. It lies on Kalaja's shore, <dir:R:wreck_kala_0:hesk> of here, across the sea.",
 		"steps": [
 			{"t": "recover", "crate": "wreck_kala_0", "item": "olive_cask", "text": "Search the wreck on Kalaja's shore, <dir:R:wreck_kala_0:hesk> across the sea."},
-			{"t": "talk", "who": "orla", "text": "Bring the cask to Orla at the Crossing.", "ask": "One cask, still sealed.",
-				"say": "Sealed with pitch, and stamped with the keep's mark. My father paid three salt a cask for these.\n\nThe keep sold them to keep its garrison fed. I wonder who it was feeding all those years, after the ships stopped.", "take": ["olive_cask", 1]},
+			# (polish pass: one of six "fetch it from a wreck" tales; this one is a choice)
+			{"t": "choose", "item": "olive_cask", "text": "Bring the cask to Orla, who remembers the ships, or sell it to Marro the Factor, who knows what sixty-year olives fetch.",
+				"opts": [
+					{"who": "orla", "ask": "One cask, still sealed.", "rep": ["hesk", 2],
+						"say": "Sealed with pitch, and stamped with the keep's mark. My father paid three salt a cask for these.\n\nThe keep sold them to keep its garrison fed. I wonder who it was feeding all those years, after the ships stopped."},
+					{"who": "hesk_marro", "ask": "A cask from the olive ship. Still sealed. What will you give?", "give": [["coin", 6]],
+						"say": "Kalaja olives, under the keep's own stamp. There is a house in Saltreach that will pay anything for these.\n\nOrla will not thank you. She has been telling that story since before I came. Here. And if she asks, I found it."},
+				]},
 		], "reward": {"salt": 70, "items": [["stew", 2]], "rep": 2}},
 	"keep": {"title": "The Garrison of the Old Keep", "giver": "orla", "at": "hesk", "after": "done_olives",
 		"pitch": "The Old Keep on Kalaja had a garrison waiting for an enemy that never came. Go and see who is still standing watch.",
@@ -226,7 +232,9 @@ const STORIES := {
 	"seairon": {"title": "Iron from the Sea", "giver": "hal", "at": "kiln",
 		"pitch": "My forge is starving. There is good iron in the wrecks off Cogwright, <dir:R:wreck_cog_1:kiln> across the sea. Ship iron rusts only on the skin.",
 		"steps": [
-			{"t": "recover", "crate": "wreck_cog_1", "item": "sea_iron", "text": "Search the wreck off Cogwright, <dir:R:wreck_cog_1:kiln> across the sea, for its iron."},
+			# (polish pass: a fetch tale given a fight of its own: the hull is not empty)
+			{"t": "nest", "crate": "wreck_cog_1", "text": "Something has nested in the hull of the wreck off Cogwright, <dir:R:wreck_cog_1:kiln> across the sea. Burn it out."},
+			{"t": "recover", "crate": "wreck_cog_1", "item": "sea_iron", "text": "Search the burnt-out hull for its iron."},
 			{"t": "talk", "who": "hal", "text": "Bring the sea iron to Old Hal.", "ask": "Ship iron, as you asked.",
 				"say": "Look at that. Rust on the skin and sound underneath, like I said.\n\nThis will make a good blade, or a better hinge. I will give you one of the first things I make with it.", "take": ["sea_iron", 1]},
 		], "reward": {"salt": 60, "items": [["scrap", 20], ["prybar", 1]], "rep": 2}},
@@ -244,14 +252,21 @@ const STORIES := {
 		"steps": [
 			{"t": "recover", "crate": "wreck_fen_0", "item": "fen_moss", "text": "Search the wreck on the Sunk Fen's shore, <dir:R:wreck_fen_0:saltreach> across the sea, where the moss grows thick."},
 			{"t": "talk", "who": "tamsin", "text": "Bring the moss to Tamsin at Saltreach.", "ask": "Fen moss, damp still.",
-				"say": "That is it. Grey-green, and it smells of nothing at all.\n\nI can make a dressing of it that holds better than anything we have. Take some. And if you ever see more of it, bring it.", "take": ["fen_moss", 1]},
+				"say": "That is it. Grey-green, and it smells of nothing at all.\n\nGive me an hour. There. A dressing of it, the first. Wren on the wall at Cinderwick has had a bite in her arm since the thaw, and it will not close. Take it to her before it costs her the arm.", "take": ["fen_moss", 1], "give": [["salve", 1]]},
+			# (polish pass: a fetch tale that ends with someone to help, not a counter)
+			{"t": "deliver", "item": "salve", "who": "wren", "text": "Carry Tamsin's moss dressing to Wren on the wall at Cinderwick.", "ask": "From Tamsin at Saltreach. Fen moss. Hold still.",
+				"say": "It stings. Good. Nothing has stung in a month; I thought the arm was already gone.\n\nTell Tamsin I will carry her salt for a year. Tell her I said it in front of you."},
 		], "reward": {"salt": 50, "items": [["salve", 3], ["bandage", 3]], "rep": 2}},
 	"lens": {"title": "A Lamp Across the Water", "giver": "aud", "at": "lastlight",
 		"pitch": "The Old Keep on Kalaja had a lamp room. Its lens could throw light ten miles over water. Mine is cracked, and the night is getting closer.",
 		"steps": [
 			{"t": "recover", "crate": "isle_kala_0", "item": "lamp_lens", "text": "Search the Old Keep on Kalaja, <dir:R:isle_kala:lastlight> across the sea, for its lamp lens."},
 			{"t": "talk", "who": "aud", "text": "Bring the lens to Aud at Lastlight.", "ask": "The lens. Not a scratch on it.",
-				"say": "Look at it. Hold it to the sun and it throws a spot you could not look at.\n\nTonight the lamp will be seen from the sea. If anyone is still out there, they will know where the shore is.", "take": ["lamp_lens", 1]},
+				"say": "Look at it. Hold it to the sun and it throws a spot you could not look at.\n\nTonight the lamp will be seen from the sea. If anyone is still out there, they will know where the shore is. And so will everything else. Stay the night with me.", "take": ["lamp_lens", 1]},
+			# (polish pass: a fetch tale that ends by keeping what was fetched)
+			{"t": "watch", "at": "lastlight", "n": 6, "text": "Keep Lastlight through the new lamp's first night: put down six of what comes to the light."},
+			{"t": "talk", "who": "aud", "text": "Speak with Aud at dawn.", "ask": "The lamp held.",
+				"say": "It held. And at the turn of the night, a light answered from the water, far out. Only once.\n\nI do not know who. But someone out there knows where the shore is now."},
 		], "reward": {"salt": 100, "items": [["oil", 4]], "rep": 3}},
 	"coal": {"title": "The Coal Ship", "giver": "gorm", "at": "emberhollow",
 		"pitch": "My grandfather's coal ship went down off Cogwright. There was a chart aboard showing where the good seam was. With it I could keep these fires lit for a generation.",

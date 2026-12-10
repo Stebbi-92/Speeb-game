@@ -16438,6 +16438,79 @@ func debug_salvage() -> void:
 	get_tree().quit()
 
 
+## The quest bot (WQuestBot): every tale played step by step; fails on a stuck tale and on the feel budgets
+## (docs/polish/LOG.md). Prints a QBOT line a tale and the totals.
+func debug_questbot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	dev.god = true
+	player.max_health = 100000.0
+	player.health = 100000.0
+	if "coop" in OS.get_cmdline_user_args():
+		# With a friend: wait for them, and the bot asks them after each tale what they see of it
+		for i in 120:
+			if Net.online and Net.players.size() > 1 and qbot_friend_ready:
+				break
+			await get_tree().create_timer(1.0).timeout
+		print("QBOT coop players=%d" % Net.players.size())
+	var bot := WQuestBot.new(self)
+	var tot: Dictionary = await bot.run_all()
+	var over: Array = []
+	for k in QBOT_BUDGET:
+		var b: Array = QBOT_BUDGET[k]
+		if float(tot[k]) > float(b[0]):
+			over.append("%s=%s>%s" % [k, str(tot[k]), str(b[0])])
+	print("QBOT budgets=%s %s" % ["ok" if over.is_empty() else "over", " ".join(over)])
+	get_tree().quit()
+
+
+## (quest bot, co-op) What the friend sees of a tale: the host asks, the friend answers, the host compares.
+var qbot_seen := {}
+var qbot_friend_ready := false
+
+func _w_qbot_probe(qid: String) -> void:
+	if Net.authority():
+		return
+	var q: Dictionary = quests.quests.get(qid, {})
+	shared("_rq_qbot_seen", [Net.me(), qid, int(q.get("stage", -1)), str(q.get("state", "none"))])
+
+
+func _rq_qbot_seen(by: int, qid: String, stage: int, state: String) -> void:
+	if Net.authority():
+		qbot_seen[qid] = [stage, state]
+		qbot_friend_ready = true
+
+
+## Testing aid (the quest bot's friend): joins, says it is here, and answers the bot's questions until the host goes.
+func debug_qbotclient() -> void:
+	var t := 0
+	while not ready_world and t < 150:
+		await get_tree().create_timer(1.0).timeout
+		t += 1
+	await get_tree().create_timer(3.0).timeout
+	shared("_rq_qbot_seen", [Net.me(), "", -1, "here"])
+	print("QBOTCLIENT ready=%s" % ready_world)
+	while Net.online:
+		await get_tree().create_timer(1.0).timeout
+	print("QBOTCLIENT host gone")
+	get_tree().quit()
+
+
+## The quest bot's budgets: the most each total may reach (with why). Set from the first run on this branch.
+## First run (2026-12-10, solo, 62 tales): stuck 0, p50 5 min, p90 20 min, walk p50 56%, walk max 97% (the
+## herald tales' hand-in across the sea), gap p90 19 min, 43 tales sharing a step shape with another.
+const QBOT_BUDGET := {
+	"stuck": [0, "no tale may get stuck"],
+	"desync": [0, "a friend sees every tale at the stage and state the host has"],
+	"p90_min": [35.0, "nine tales in ten take about half an hour or less (estimate; worlds differ by up to 5 min)"],
+	"gap_p90": [30.0, "nine tales in ten pay something at least every half hour (worlds differ by up to 6 min)"],
+	"walk_p50": [0.65, "the typical tale is not mostly walking"],
+	"same_shape": [43, "no more tales may play exactly like another (cut this as clusters get their twists)"],
+}
+
+
 ## Struck foes show it: a body-built foe (its head hidden) flashes over its body and lets go of the flash,
 ## plate throws sparks, a kin's tint comes back after the flash, and with blood off a blow raises dust.
 func debug_struck() -> void:

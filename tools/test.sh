@@ -276,5 +276,7 @@ check owed      debug_owed "OWED fresh=true paid=14 band=1 once=true kept=true"
 check rescue    debug_rescue "RESCUE behind=(9|10) near=(9|10) lost=140,90 kept=true gone=true"
 check salvage   debug_salvage "SALVAGE told=true shown=true crate=true scrap=true once=true gone=true"
 check joinfight sh:joinfight_test.sh "JOINFIGHT ok"
+check questbot  sh:questbot_test.sh "QUESTBOT ok"
+check qbotcoop  sh:qbot_coop.sh "QBOTCOOP ok"
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]
