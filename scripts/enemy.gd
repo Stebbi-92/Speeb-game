@@ -1159,8 +1159,10 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 		return
 	var reach: float = 1.2 + spec.radius
 	if _charge > 0.0:
-		# A hauler's charge strikes as it comes, with no pause: the roar before it was the warning
-		if dist < reach and _attack_cd <= 0.0:
+		# A hauler's charge strikes as it comes, with no pause: the roar before it was the warning. It lands on one
+		# who stays in its lane whatever its bite was doing (a bite's wait let a charge run through a pilgrim
+		# unharmed, now and then; polish pass): once, for the charge ends with it.
+		if dist < reach:
 			_attack_cd = 1.4
 			level.sfx("bite", -2, global_position)
 			level.hurt_target(p, spec.bite * 1.8, global_position)

@@ -16629,18 +16629,32 @@ func debug_tells() -> void:
 	player.place(at, 0.0)
 	await get_tree().create_timer(0.3).timeout
 	# One who stands in the lane is struck
-	var b2 := spawn_at("brute", at + fwd * 10.0 + Vector3(0, 0.5, 0))
+	var b2_at: Vector3 = at + fwd * 10.0
+	b2_at.y = terrain.height_at(b2_at.x, b2_at.z) + 0.5   # on the ground (on a slope, at the pilgrim's height it fell)
+	var b2 := spawn_at("brute", b2_at)
 	var hp2 := player.health
 	var charged := false
+	# The charge is begun here, straight at the pilgrim (whether a brute chooses to charge is its own dice; what
+	# is checked is that one standing in the lane is struck)
+	for i in 10:
+		await get_tree().physics_frame
+	if is_instance_valid(b2) and b2._pounce <= 0.0 and b2._charge <= 0.0:
+		var to2: Vector3 = player.global_position - b2.global_position
+		to2.y = 0.0
+		b2._begin_pounce("charge", to2.normalized())
+	var closest := INF
 	for i in 600:
 		await get_tree().physics_frame
 		if not is_instance_valid(b2):
 			break
 		if b2._charge > 0.0:
 			charged = true
+			closest = minf(closest, b2.global_position.distance_to(player.global_position))
 		if charged and b2._charge <= 0.0:
 			break
 	var struck: bool = player.health < hp2 - 1.0
+	if not struck:
+		print("TELLS lane2 charged=%s closest=%.2f" % [charged, closest])
 	if is_instance_valid(b2):
 		b2.queue_free()
 	player.place(at, 0.0)
