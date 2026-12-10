@@ -16381,6 +16381,66 @@ func debug_recoil() -> void:
 	get_tree().quit()
 
 
+## Testing aid (polish pass, 4.2-4.3): the heavy guns hold the world still a frame or two when a round lands in
+## a body, the light ones never; a held burst's climb stops growing (the minigun's whole belt), and each
+## automatic climbs by its own kick.
+func debug_gunfeel() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var out := {}
+	# Each gun's hit-stop when a round lands in a body: the heavy ones hold the world a moment (longer on a
+	# kill), the light and automatic ones never do. (A real shot's spread makes a fired round a coin toss in a
+	# headless run, so the stop is given the struck foe as the shot gives it.)
+	var e := spawn_at("brute", player.global_position + Vector3(0, 0.5, -6))
+	e.set_physics_process(false)
+	for g in ["sniper", "revolver", "machine_gun", "smg"]:
+		arms.owned.append(g)
+		arms.primary = g
+		rearm()
+		await get_tree().create_timer(0.3).timeout
+		var wpn = player.weapon
+		var s0: int = Arms.gun_stops
+		Arms.last_gun_stop = 0.0
+		wpn._gun_stop({e: 10.0})
+		var alive_stop: float = Arms.last_gun_stop
+		await get_tree().create_timer(0.3, true, false, true).timeout
+		out[g] = [Arms.gun_stops - s0, alive_stop]
+	# A killing shot holds a little longer
+	arms.primary = "sniper"
+	rearm()
+	await get_tree().create_timer(0.3).timeout
+	e.die(true)
+	player.weapon._gun_stop({e: 10.0})
+	var kill_stop: float = Arms.last_gun_stop
+	await get_tree().create_timer(0.3, true, false, true).timeout
+	# A held burst: the climb stops growing, and the minigun climbs less a round than the Machine Gun
+	var climbs := {}
+	for g in ["machine_gun", "minigun"]:
+		arms.owned.append(g)
+		arms.primary = g
+		rearm()
+		await get_tree().create_timer(0.5).timeout
+		var wpn = player.weapon
+		wpn.shells = 999
+		player.pitch = -0.6
+		var last := 0.0
+		for i in 150:
+			wpn._cool = 0.0
+			wpn._spin = 1.0
+			player.pitch = -0.3
+			var p0: float = player.pitch
+			wpn._try_fire()
+			last = player.pitch - p0
+			await get_tree().physics_frame
+		climbs[g] = [wpn._climb, last]
+	print("GUNFEEL sniper=%d/%.3f revolver=%d/%.3f mg=%d smg=%d kill=%.3f capped=%s mg_round=%.4f mini_round=%.4f lighter=%s" % [out.sniper[0], out.sniper[1], out.revolver[0], out.revolver[1], out.machine_gun[0], out.smg[0], kill_stop,
+		climbs.machine_gun[0] <= Arms.CLIMB_MAX + 0.001 and climbs.minigun[0] <= Arms.CLIMB_MAX + 0.001, climbs.machine_gun[1], climbs.minigun[1], climbs.minigun[1] < climbs.machine_gun[1]])
+	get_tree().quit()
+
+
 ## Testing aid: the scans that came as one piece have their moving parts cut out (pump, slide, magazine).
 func debug_gunparts() -> void:
 	while not ready_world:
@@ -16963,7 +17023,7 @@ func debug_carry() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	await _debug_home()
-	for g in ["sniper", "machine_gun"]:
+	for g in ["machine_gun", "sniper", "revolver"]:
 		if not g in arms.owned:
 			arms.owned.append(g)
 	var l: Dictionary = lairs[0]
