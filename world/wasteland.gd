@@ -11393,6 +11393,19 @@ func _w_door(pid: int, open: bool) -> void:
 	builder._w_door(pid, open)
 
 
+## A task of the people's daily work let go (WQuests.rq_drop).
+func _rq_qdrop(by: int, qid: String) -> void:
+	quests.rq_drop(by, qid)
+
+
+func _w_qdrop(qid: String, who: String, title: String) -> void:
+	quests.on_drop(qid, who, title)
+	if ui:
+		ui.journal_dirty = true
+	if ready_world:
+		autosave_soon(5.0)
+
+
 func _rq_qadvance(qid: String, stage: int) -> void:
 	quests.advance(qid, stage)
 
@@ -14106,6 +14119,36 @@ func great_book(land: String) -> String:
 		if not flags.has("found_" + bk) and not flags.has(bk):
 			return bk
 	return ""
+
+
+## Testing aid (polish pass, 2.1): a task of the daily work can be let go and frees its place; the beacon road
+## and the tales cannot be.
+func debug_qdrop() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	quests.refresh_offers()
+	var errand := ""
+	for k in quests.offers:
+		for o in quests.offers[k]:
+			if errand == "" and str(o.id) == "":
+				errand = str(o.title)
+				quests.rq_accept(Net.me(), str(k), errand)
+	var eq := ""
+	for qid in quests.quests:
+		if str(qid).begins_with("q") and quests.quests[qid].state == "active":
+			eq = str(qid)
+	quests.rq_accept(Net.me(), "cinderwick", "story_wagon")
+	var n0: int = quests.active().size()
+	var can_e: bool = eq != "" and WQuests.can_drop(quests.quests[eq])
+	var can_s: bool = quests.quests.has("story_wagon") and WQuests.can_drop(quests.quests["story_wagon"])
+	var can_m: bool = WQuests.can_drop(quests.quests["main"])
+	quests.tracked = eq
+	shared("_rq_qdrop", [Net.me(), eq])
+	shared("_rq_qdrop", [Net.me(), "story_wagon"])
+	shared("_rq_qdrop", [Net.me(), "main"])
+	await get_tree().create_timer(0.3).timeout
+	print("QDROP errand=%s can=%s,%s,%s gone=%s kept=%s,%s freed=%s untracked=%s" % [eq != "", can_e, can_s, can_m, not quests.quests.has(eq), quests.quests.has("story_wagon"), quests.quests.has("main"), quests.active().size() == n0 - 1, quests.tracked != eq])
+	get_tree().quit()
 
 
 ## Testing aid (polish pass, 2.3): a satchel holding what a tale waits for (here the wagon's keepsake, as a

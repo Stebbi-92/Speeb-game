@@ -266,6 +266,7 @@ check skycheck sh:sky_check.sh "SKYCHECK (pass=ready shaders=1[0-9] bad_off=[0-9
 # Polish pass (docs/polish/LOG.md): regression checks for the bugs it fixes
 check lostfind  debug_lostfind "LOSTFIND first=1 at_talk=true asked=true lit_again=true again=1 twice=0 done=true paid=true unlit=true"
 check questsatchel debug_questsatchel "QUESTSATCHEL taken=true wanted=true kept=true plain_gone=true"
+check qdrop     debug_qdrop "QDROP errand=true can=true,false,false gone=true kept=true,true freed=true untracked=true"
 check joinfight sh:joinfight_test.sh "JOINFIGHT ok"
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

@@ -1800,6 +1800,33 @@ func offers_from(pid: String) -> Array:
 	return out
 
 
+## Whether a task can be let go: the people's daily work can, the beacon road and the tales cannot.
+static func can_drop(q: Dictionary) -> bool:
+	return not q.get("main", false) and not str(q.get("id", "")).begins_with("story_") and str(q.get("state", "")) == "active"
+
+
+## (Host) A task let go: it leaves the journal of the whole fellowship and frees its place, so work that has
+## gone wrong never holds a place for good (polish pass, 2.1). The people offer new work at dawn as ever.
+func rq_drop(by: int, qid: String) -> void:
+	if not Net.authority() or not quests.has(qid) or not can_drop(quests[qid]):
+		return
+	var title: String = quests[qid].title
+	var who: String = str(Net.players[by].name) if Net.online and Net.players.has(by) and by != Net.me() else ""
+	w.shared("_w_qdrop", [qid, who, title])
+
+
+## (Everyone) The task is gone from the journal.
+func on_drop(qid: String, who: String, title: String) -> void:
+	if not quests.has(qid):
+		return
+	_clear_things(qid)
+	quests.erase(qid)
+	if tracked == qid:
+		tracked = "main" if quests.has("main") else ""
+	w.hud.notify(("%s let go of: %s" % [who, title]) if who != "" else "Let go: %s" % title)
+	refresh_hud()
+
+
 func accept(o: Dictionary) -> void:
 	w.shared("_rq_accept", [Net.me(), o.at, o.id if o.id != "" else o.title])
 
