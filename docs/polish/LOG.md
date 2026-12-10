@@ -143,13 +143,45 @@ of each section. `AUDIT.md` holds the ranked problems and the order of work.
 - **Tests:** the quest bot plays all four to the end, solo and with a friend; `tales fartales questmarks
   questfoes isles2` pass.
 
-## Full suite
+### 13. "I'm stuck" rules (AUDIT 6)
+- It was a free escape from any fight or vigil, with no cooldown. Now: at most once a minute; refused with a
+  hunting foe within 30 m or a vigil within 60 m; it leaves a boat seat or the cat first.
+- **Tests:** `unstickrules` (new, pass). Leaving the boat seat is not covered by the check.
 
-(to be filled after the run on the branch)
+### 14. A charge that reaches you always lands
+- Found while steadying `tells`: a brute's charge struck only if its bite's wait (`_attack_cd`) had run out, so
+  now and then it ran straight through a pilgrim in its lane unharmed (older than this pass). It now lands once
+  whenever it reaches.
+- `tells` was itself wrong 1 run in 4: it spawned the second brute at the pilgrim's height, and on a slope the
+  brute fell through its whole charge. It now spawns on the ground. 6 of 6 runs pass. `combat knock foes
+  patterns great wings boxcat` pass.
+
+## Full suite (branch, 2026-12-10)
+
+246 checks were run on the branch in two runners, paused and resumed around the quest bot work. Of 245 with a
+result: **236 pass, 9 fail**.
+- **Fail on main too** (re-run on main @ d29ab4f): `dev`, `kin`, `inn`, `hudfit`, `scanfoes`, `fargear`.
+  The 0.37 handover lists inn and hudfit as known failures on main and scanfoes as flaky.
+- **`tales`**: failed once in the full run ("way2 unplaced", a world that had no room for it). It then passed
+  4 of 4 on the branch and 2 of 2 on main. It depends on the world, and is not caused by this branch.
+- **`tells`** (mine): fixed (section 14).
+- **`update`**: killed for memory in the full run (the exported game ran beside the other runner). Re-run on its
+  own on the final code: **pass**.
+- **`oldsaves`**: skipped by the resume; re-run on its own on the final code: **pass** (every save fixture
+  loads, so no save is broken).
+- Not every check ran on the final code: checks 1-59 and 121-152 ran before sections 11-14. The checks those
+  sections touch were re-run after them (listed in each section).
 
 ## Open questions
 
-See the "Ask" section in `AUDIT.md` and the decision put to Steve in the thread. Licences: `ASSETS_LICENSES.md`.
+- Waiting on Steve (thread card and message): the GPL jet sound and the sounds with unclear terms; the AI music,
+  TTS kill lines, voice and prologue files and OFL fonts; the dev menu for co-op clients (1.6); a client
+  request allow-list (1.7); catch-up kit for late joiners (1.8); pathfinding (3.2); merging the herald tales (5).
+- The herald tales are the worst for walking (14-20 km, 96-97%: the hand-in is across the sea at Gallowmere).
+  Handing in where the tale was given would fix it, but that touches the Lay's beat, so it waits on the merge
+  decision.
+- 43 of 62 tales share their exact step shape with another: the next cluster work is the far-land pairs.
+- Not done yet: world density (AUDIT 6), presentation (7), explosive scaling, head zones and weapon roles (4.4-4.6).
 
 ## Bible edits
 
