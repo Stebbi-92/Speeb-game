@@ -872,13 +872,9 @@ func _physics_tick(delta: float) -> void:
 			if _mites.size() < 6:
 				_let_down()
 		return
-	if (kind == "spitter" or kind == "elite") and _attack_cd <= 0.0 and dist < 26.0 and _can_see(target):
+	if (kind == "spitter" or kind == "elite") and _attack_cd <= 0.0 and dist < 26.0 and _can_see(target) and _spit_wind <= 0.0:
 		_attack_cd = randf_range(1.5, 2.3)
-		if kind == "elite":
-			for k in [-0.2, 0.0, 0.2]:
-				_spit(global_position + (target - global_position).rotated(Vector3.UP, k))
-		else:
-			_spit(target)
+		_gather_spit(p, kind == "elite")
 
 
 var _coils: Array = []
@@ -1036,16 +1032,34 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 			velocity.x = lerpf(velocity.x, want.x, minf(1.0, delta * 8.0))
 			velocity.z = lerpf(velocity.z, want.z, minf(1.0, delta * 8.0))
 		_leap_cd -= delta
-		if kind == "brute":
+		if _pounce > 0.0:
+			# A tell before the spring (bible: "it sets its load down before it charges"): it stops, faces its
+			# prey and gathers, so a pilgrim who reads it can step aside (polish pass, 3.1)
+			_pounce -= delta
+			velocity.x = lerpf(velocity.x, 0.0, minf(1.0, delta * 10.0))
+			velocity.z = lerpf(velocity.z, 0.0, minf(1.0, delta * 10.0))
+			var face := _pounce_dir if _pounce_kind == "charge" else dir   # a charge's lane is fixed as it is marked
+			rotation.y = lerp_angle(rotation.y, atan2(face.x, face.z), minf(1.0, delta * 10.0))
+			_show_wind(1.0 - _pounce / maxf(_pounce_total, 0.01))
+			if _pounce <= 0.0:
+				_show_wind(-1.0)
+				if _pounce_kind == "charge":
+					rotation.y = atan2(_pounce_dir.x, _pounce_dir.z)
+					_charge = 1.1
+					level.sfx("roar", 2, global_position, 0.9)
+				elif on_floor:
+					velocity = dir * 11.0 + Vector3(0, 6.5, 0)
+					_cry("spider_hiss" if kind == "spider" else "shriek_%d" % (randi() % 4), 0)
+		elif kind == "brute":
 			if on_floor and fd < 16.0 and fd > 4.0 and _leap_cd <= 0.0 and _charge <= 0.0:
 				_leap_cd = randf_range(4.0, 6.0)
-				_charge = 1.1
-				level.sfx("roar", 0, global_position, 0.75)
+				_begin_pounce("charge", dir)
+				level.sfx("roar", 0, global_position, 0.75)   # the warning: it sets its load down
 		elif kind in ["rusher", "spider", "lurker", "elite"]:
 			if on_floor and fd < (15.0 if spec.get("trait", "") == "leap" else 7.5) and fd > 2.0 and _leap_cd <= 0.0 and _buried < 0.5 and _wind <= 0.0:
 				_leap_cd = randf_range(2.0, 3.5) * (1.6 if kind == "elite" else 1.0)
-				velocity = dir * 11.0 + Vector3(0, 6.5, 0)
-				_cry("spider_hiss" if kind == "spider" else "shriek_%d" % (randi() % 4), 0)
+				_begin_pounce("leap", dir)
+				_cry("spider_hiss" if kind == "spider" else "growl_%d" % (randi() % 3), -3)   # it crouches, and you hear it
 		# The winged ones cross open ground in a long low glide, and come down near
 		if spec.get("wings", false):
 			_wing_cd -= delta
@@ -1139,10 +1153,9 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 		if _howl_cd <= 0.0 and dist < 18.0 and _can_see(p.global_position + Vector3(0, 1.3 - _low(p), 0)):
 			_howl_cd = randf_range(5.0, 7.0)
 			_howl(p)
-	if kind == "elite" and _attack_cd <= 0.0 and dist < 22.0 and dist > 4.0 and _can_see(p.global_position + Vector3(0, 1.3 - _low(p), 0)):
+	if kind == "elite" and _attack_cd <= 0.0 and dist < 22.0 and dist > 4.0 and _can_see(p.global_position + Vector3(0, 1.3 - _low(p), 0)) and _spit_wind <= 0.0:
 		_attack_cd = randf_range(2.0, 3.0)
-		for k in [-0.2, 0.0, 0.2]:
-			_spit(global_position + Vector3(0, 0.8, 0) + (p.global_position + Vector3(0, 1.3 - _low(p), 0) - global_position).rotated(Vector3.UP, k))
+		_gather_spit(p, true)
 		return
 	var reach: float = 1.2 + spec.radius
 	if _charge > 0.0:
@@ -2257,14 +2270,68 @@ func poise_max() -> float:
 
 static var poise_breaks := 0   ## (for the tests)
 
+## A spit is gathered before it comes (bible, the Bile Choir: "it hums before it spits: three notes, always
+## the same three"; the Ash Lion's fan likewise): it rises, glows and hums, then lets fly at where its prey is
+## then, so a pilgrim who hears it can duck or step behind cover (polish pass, 3.1).
+## The sound a friend's machine plays when a foe begins to gather (name, dB, pitch).
+const TELL_SOUND := {"spitter": ["saucer_hum", -5, 1.4], "elite": ["saucer_hum", -4, 1.2], "brute": ["roar", 0, 0.75],
+	"rusher": ["growl_0", -4, 1.1], "spider": ["spider_hiss", -3, 1.0], "lurker": ["growl_1", -4, 1.0]}
+const SPIT_WIND := {"spitter": 0.5, "elite": 0.65}
+var _spit_wind := 0.0
+static var spits_gathered := 0   ## (for the tests)
+
+func _gather_spit(p: Node3D, fan: bool) -> void:
+	var t := float(SPIT_WIND.get(kind, 0.5)) / sqrt(Game.difficulty_scale("speed")) * (WRules.windup() if Game.wasteland else 1.0)
+	_spit_wind = t
+	spits_gathered += 1
+	_flash = maxf(_flash, 0.6)
+	for n in 3:   # three notes, rising
+		get_tree().create_timer(t * n / 3.0, false).timeout.connect(func():
+			if is_instance_valid(self) and _alive:
+				level.sfx("saucer_hum", -6 + n, global_position, 1.3 + 0.18 * n))
+	get_tree().create_timer(t, false).timeout.connect(func():
+		_spit_wind = 0.0
+		if not is_instance_valid(self) or not _alive or _stagger > 0.0 or not is_instance_valid(p) or hidden:
+			return
+		var aim := p.global_position + Vector3(0, 1.3 - _low(p), 0)
+		if not _can_see(aim):
+			return   # it has lost sight of its prey while it gathered
+		if fan:
+			for k in [-0.2, 0.0, 0.2]:
+				_spit(global_position + Vector3(0, 0.8, 0) + (aim - global_position).rotated(Vector3.UP, k))
+		else:
+			_spit(aim))
+
+
+## How long a spring is gathered before it comes: long enough to read and step aside, at the waste's
+## own pace (the difficulty's speed and the world's rules shorten or lengthen it as they do bites).
+const POUNCE := {"charge": 0.7, "leap": 0.32}
+var _pounce := 0.0
+var _pounce_total := 0.0
+var _pounce_kind := ""
+var _pounce_dir := Vector3.FORWARD
+static var pounces := {}   ## (for the tests) springs gathered, by kind
+
+func _begin_pounce(what: String, dir: Vector3) -> void:
+	_pounce_kind = what
+	_pounce_total = float(POUNCE[what]) / sqrt(Game.difficulty_scale("speed")) * (WRules.windup() if Game.wasteland else 1.0)
+	_pounce = _pounce_total
+	_pounce_dir = Vector3(dir.x, 0, dir.z).normalized() if Vector2(dir.x, dir.z).length() > 0.01 else Vector3.FORWARD
+	pounces[what] = int(pounces.get(what, 0)) + 1
+	if what == "charge":
+		var lane := 14.0
+		level.shared("_w_warn", [global_position + dir * lane * 0.5, lane * 0.5, _pounce_total, 1, atan2(dir.x, dir.z), spec.radius + 0.8])
+
+
 ## Its footing gives: it reels, its gathering blow is lost, and for a moment it takes more harm.
 func _break_poise(from_dir: Vector3, steady: bool) -> void:
 	poise_breaks += 1
 	_broken = BROKEN_SECS
 	_stagger = BROKEN_SECS
 	poise = poise_max()
-	if _wind > 0.0:
+	if _wind > 0.0 or _pounce > 0.0:
 		_wind = 0.0
+		_pounce = 0.0
 		_show_wind(-1.0)
 	if not steady:
 		_knock += from_dir.normalized() * 3.0
@@ -2816,7 +2883,7 @@ func weak_point() -> Array:
 
 
 func net_state() -> Array:
-	return [net_id, boss if boss != "" else (variant if variant != "" else kind), code, global_position, rotation.y, head.rotation.y, head.rotation.x, _flash, hp / max_hp, _wind > 0.0, _stagger > 0.0, hidden, champion, str(get_meta("wanted_name", ""))]
+	return [net_id, boss if boss != "" else (variant if variant != "" else kind), code, global_position, rotation.y, head.rotation.y, head.rotation.x, _flash, hp / max_hp, _wind > 0.0 or _pounce > 0.0 or _spit_wind > 0.0, _stagger > 0.0, hidden, champion, str(get_meta("wanted_name", ""))]
 
 
 func net_apply(st: Array) -> void:
@@ -2829,6 +2896,9 @@ func net_apply(st: Array) -> void:
 	if st.size() > 8:
 		hp_frac = st[8]
 	if st.size() > 10:
+		if st[9] and _wind <= 0.0 and kind in TELL_SOUND:
+			# A friend's machine hears the tell too (the host gathers it; the sound is each machine's own)
+			level.sfx(str(TELL_SOUND[kind][0]), float(TELL_SOUND[kind][1]), global_position, float(TELL_SOUND[kind][2]))
 		_wind = 0.3 if st[9] else 0.0
 		_stagger = 0.3 if st[10] else 0.0
 	if st.size() > 12 and str(st[12]) != "" and champion == "":

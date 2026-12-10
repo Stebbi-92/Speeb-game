@@ -16241,6 +16241,98 @@ func debug_combat() -> void:
 	get_tree().quit()
 
 
+## Testing aid (polish pass, 3.1): springs and spits are gathered before they come. A hauler stops, roars and
+## marks its lane before it charges; a rusher crouches before it leaps; a spitter hums before it spits. Each
+## gap is measured in the game's own time; a pilgrim who steps out of the hauler's lane during it is not struck.
+func debug_tells() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var at: Vector3 = player.global_position
+	var fwd := Vector3(0, 0, -1)
+	# The hauler
+	var b := spawn_at("brute", at + fwd * 10.0 + Vector3(0, 0.5, 0))
+	var lanes0 := int(marks_seen.get(1, 0))
+	var t0 := -1.0
+	var gap := -1.0
+	var hp0 := player.health
+	var moved := false
+	for i in 600:
+		await get_tree().physics_frame
+		if not is_instance_valid(b):
+			break
+		if t0 < 0.0 and b._pounce > 0.0:
+			t0 = Time.get_ticks_msec() / 1000.0
+		if t0 >= 0.0 and not moved:
+			moved = true
+			player.place(at + Vector3(9, 1.0, 0), 0.0)   # out of its lane while it gathers
+		if t0 >= 0.0 and b._charge > 0.0:
+			gap = Time.get_ticks_msec() / 1000.0 - t0
+			break
+	for i in 120:
+		await get_tree().physics_frame
+		if not is_instance_valid(b) or b._charge <= 0.0:
+			break   # (only the charge itself: what it does after is its ordinary bite)
+	var lane: bool = int(marks_seen.get(1, 0)) > lanes0
+	var spared: bool = player.health >= hp0 - 1.0
+	if is_instance_valid(b):
+		b.queue_free()
+	player.place(at, 0.0)
+	await get_tree().create_timer(0.3).timeout
+	# One who stands in the lane is struck
+	var b2 := spawn_at("brute", at + fwd * 10.0 + Vector3(0, 0.5, 0))
+	var hp2 := player.health
+	var charged := false
+	for i in 600:
+		await get_tree().physics_frame
+		if not is_instance_valid(b2):
+			break
+		if b2._charge > 0.0:
+			charged = true
+		if charged and b2._charge <= 0.0:
+			break
+	var struck: bool = player.health < hp2 - 1.0
+	if is_instance_valid(b2):
+		b2.queue_free()
+	player.place(at, 0.0)
+	await get_tree().create_timer(0.3).timeout
+	# The rusher
+	var r := spawn_at("rusher", at + fwd * 6.0 + Vector3(0, 0.5, 0))
+	r._attack_cd = 9.0
+	var rt0 := -1.0
+	var rgap := -1.0
+	for i in 600:
+		await get_tree().physics_frame
+		if not is_instance_valid(r):
+			break
+		if rt0 < 0.0 and r._pounce > 0.0:
+			rt0 = Time.get_ticks_msec() / 1000.0
+		if rt0 >= 0.0 and r._pounce <= 0.0 and r.velocity.y > 3.0:
+			rgap = Time.get_ticks_msec() / 1000.0 - rt0
+			break
+	if is_instance_valid(r):
+		r.queue_free()
+	# The spitter
+	var sp := spawn_at("spitter", at + fwd * 14.0 + Vector3(0, 0.5, 0))
+	var g0: int = LesserSpeeb.spits_gathered
+	var st0 := -1.0
+	var sgap := -1.0
+	var shots0 := get_tree().get_nodes_in_group("foe_shot").size()
+	for i in 900:
+		await get_tree().physics_frame
+		if not is_instance_valid(sp):
+			break
+		if st0 < 0.0 and sp._spit_wind > 0.0:
+			st0 = Time.get_ticks_msec() / 1000.0
+		if st0 >= 0.0 and sp._spit_wind <= 0.0:
+			sgap = Time.get_ticks_msec() / 1000.0 - st0
+			break
+	print("TELLS charge=%.2f lane=%s spared=%s struck=%s leap=%.2f spit=%.2f gathered=%d" % [gap, lane, spared, struck, rgap, sgap, LesserSpeeb.spits_gathered - g0])
+	get_tree().quit()
+
+
 ## Testing aid: practice with a gun grows by using it, gives its bonus, and is kept in the save.
 func debug_practice() -> void:
 	while not ready_world:

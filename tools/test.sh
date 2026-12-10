@@ -267,6 +267,7 @@ check skycheck sh:sky_check.sh "SKYCHECK (pass=ready shaders=1[0-9] bad_off=[0-9
 check lostfind  debug_lostfind "LOSTFIND first=1 at_talk=true asked=true lit_again=true again=1 twice=0 done=true paid=true unlit=true"
 check questsatchel debug_questsatchel "QUESTSATCHEL taken=true wanted=true kept=true plain_gone=true"
 check qdrop     debug_qdrop "QDROP errand=true can=true,false,false gone=true kept=true,true freed=true untracked=true"
+check tells     debug_tells "TELLS charge=0\\.(6|7|8)[0-9] lane=true spared=true struck=true leap=0\\.(2[5-9]|3[0-9]|4[0-5]) spit=0\\.(4[5-9]|5[0-9]|6[0-5]) gathered=1"
 check joinfight sh:joinfight_test.sh "JOINFIGHT ok"
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]
