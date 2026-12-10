@@ -263,5 +263,8 @@ check server_api sh:"server_test.sh api" "SERVERAPI override=true,true,true opti
 check serverui "none server port=24690 panelcheck" "PANEL tabs=Players,World,Settings,Updates,Log chips=9 settings=9 cfg=true order=true" "PANELPAUSE paused=true ticks=true log=true save=true confirm=true updater=true"
 check greattown debug_greattown "GREATTOWN town=\S+ inside_spot=true town_spots=0 spawned_in=0 in_town=0" "GREATTOWN out spot=true spawned_out=[1-9][0-9]* near_out=[1-9][0-9]* stray_gone=true kept=true"
 check skycheck sh:sky_check.sh "SKYCHECK (pass=ready shaders=1[0-9] bad_off=[0-9]{4,} bad_on=[0-9]{1,3} nan_left=0|skipped)" "SKYCHECK (shader_errors=0|skipped)"
+# Polish pass (docs/polish/LOG.md): regression checks for the bugs it fixes
+check lostfind  debug_lostfind "LOSTFIND first=1 at_talk=true asked=true lit_again=true again=1 twice=0 done=true paid=true unlit=true"
+check joinfight sh:joinfight_test.sh "JOINFIGHT ok"
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

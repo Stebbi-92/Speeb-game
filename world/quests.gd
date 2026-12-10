@@ -1847,6 +1847,11 @@ func _place_things(qid: String) -> void:
 		_clear_things(qid)
 		return
 	var s := step_of(q)
+	if marks.has(qid + "#lost") and found_at(q, wanted_item(s)) != str(marks[qid + "#lost"]):
+		var lc: String = marks[qid + "#lost"]
+		marks.erase(qid + "#lost")
+		if not marks.values().has(lc):
+			w.crate_unmark(lc)   # handed in at last, or the tale moved on: the lost thing's light goes out
 	if s.is_empty():
 		return
 	if s.t == "nest" and not nests.has(qid):
@@ -1935,6 +1940,14 @@ func cache_items(crate_id: String) -> Array:
 		if s.t == "recover" and s.crate == crate_id and not q.get("cached_%d" % int(q.stage), false):
 			q["cached_%d" % int(q.stage)] = true
 			out.append([s.item, 1])
+		elif s.t in ["talk", "choose", "deliver"]:
+			# A thing found for this tale and lost since (dropped, a satchel gone to the dust, or in the pack
+			# of a friend who has gone home) is where it was found again, once a day: no tale waits for good
+			var it := wanted_item(s)
+			var src := found_at(q, it)
+			if it != "" and src == crate_id and int(q.get("refound_day", -1)) != w.day and not _container_has(crate_id, it):
+				q["refound_day"] = w.day
+				out.append([it, 1])
 		elif s.t == "books":
 			# A keep's chest keeps its day-book, once (each keep its own)
 			for k in books_left(q):
@@ -1942,6 +1955,37 @@ func cache_items(crate_id: String) -> Array:
 					q["cached_" + str(k.book)] = true
 					out.append([k.book, 1])
 	return out
+
+
+## The thing a step wants handed over, or "".
+static func wanted_item(s: Dictionary) -> String:
+	match str(s.get("t", "")):
+		"talk":
+			var take: Array = s.get("take", [])
+			return str(take[0]) if not take.is_empty() else ""
+		"choose", "deliver":
+			return str(s.get("item", ""))
+	return ""
+
+
+## The crate an earlier step of this quest found a thing in, or "".
+func found_at(q: Dictionary, item: String) -> String:
+	if item == "":
+		return ""
+	var steps: Array = q.steps
+	for k in range(mini(int(q.stage), steps.size()) - 1, -1, -1):
+		var e: Dictionary = steps[k]
+		if str(e.get("t", "")) == "recover" and str(e.get("item", "")) == item:
+			return str(e.crate)
+	return ""
+
+
+func _container_has(crate_id: String, item: String) -> bool:
+	if not w.containers.has(crate_id):
+		return false
+	var b := Inventory.new(14)
+	b.from_data(w.containers[crate_id])
+	return b.count(item) > 0
 
 
 ## What a person may say about the work at hand: [label, callable].
@@ -1964,6 +2008,8 @@ func talk_options(pid: String) -> Array:
 					continue   # a piece to show, not yet made
 				if take.is_empty() or w.inv.count(take[0]) >= int(take[1]):
 					out.append([WPlaces.words(s.ask), _turn_in.bind(q.id, int(q.stage), s)])
+				elif found_at(q, str(take[0])) != "":
+					out.append([LOST_ASK, _lost_it.bind(str(q.id), found_at(q, str(take[0])), str(take[0]))])
 			"gather":
 				if w.inv.count(s.item) >= int(s.n):
 					out.append([WPlaces.words(s.ask), _turn_in.bind(q.id, int(q.stage), s)])
@@ -1982,6 +2028,17 @@ func talk_options(pid: String) -> Array:
 							for i in RIDDLE_ANSWERS.size():
 								out.append([str(RIDDLE_ANSWERS[i][0]), _answer_riddle.bind(q.id, int(q.stage), str(k.land), i)])
 	return out
+
+
+## A pilgrim who has lost what a tale found can ask, and is sent back to where it was found (polish pass).
+const LOST_ASK := "I've lost it."
+const LOST_SAY := "Then go back where you found it. Things like that find their way home. It will be there again."
+
+func _lost_it(qid: String, crate_id: String, item: String) -> String:
+	if not marks.has(qid + "#lost"):
+		marks[qid + "#lost"] = crate_id
+		w.crate_mark(crate_id, item)
+	return LOST_SAY
 
 
 func _turn_in(qid: String, stage: int, s: Dictionary) -> String:

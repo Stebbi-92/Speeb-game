@@ -10804,6 +10804,23 @@ func _rq_hello(by: int) -> void:
 	if open_sea and not open_sea.ev.is_empty():
 		var se: Dictionary = open_sea.ev
 		Net.call_peer(by, "_w_sea4", ["start", [int(se.id), str(se.kind), se.pos, se.dir, str(se.who)]])
+	_catch_up_fights(by)
+
+
+## A newcomer who walks in while the fellowship is fighting sees the fight: the flames being kept at the
+## beacons and the shrine-bowls, and the seventh night's raid on the camps (none of them are in the world's
+## save, so the snapshot does not carry them). Polish pass, docs/polish/LOG.md.
+func _catch_up_fights(by: int) -> void:
+	for i in vigils:
+		Net.call_peer(by, "_w_vigil", [int(i), float(vigils[i])])
+	for land in bowl_vigils:
+		Net.call_peer(by, "_w_bowl_vigil", [str(land), float(bowl_vigils[land])])
+	if not great.is_empty() and night:
+		var spots: Array = great.get("spots", [])
+		for c in spots:
+			Net.call_peer(by, "_w_great", [c, str(great.get("host", "pilgrims"))])
+		if spots.is_empty():
+			Net.call_peer(by, "_w_great", [Vector3.INF, str(great.get("host", "pilgrims"))])
 
 
 ## A newcomer asks again now and then while nothing of the world has come (a first word may be lost).
@@ -12674,6 +12691,29 @@ func debug_kickhost() -> void:
 			break
 	await get_tree().create_timer(60.0).timeout
 	print("KICKHOST after players=%d" % Net.players.size())
+	get_tree().quit()
+
+
+## Testing aid (host): keeps a vigil burning at the first beacon, so a newcomer walks into it.
+func debug_fighthost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	shared("_w_vigil", [0, 900.0])
+	print("FIGHTHOST ready vigils=%s" % vigils.keys())
+	await get_tree().create_timer(150.0).timeout
+	get_tree().quit()
+
+
+## Testing aid (joiner): once its world has come, says whether it sees the vigil the host is keeping.
+func debug_fightclient() -> void:
+	var t := 0
+	while not ready_world and t < 120:
+		await get_tree().create_timer(1.0).timeout
+		t += 1
+	await get_tree().create_timer(4.0).timeout
+	var b: Dictionary = beacon_nodes[0] if beacon_nodes.size() > 0 else {}
+	print("FIGHTCLIENT ready=%s vigil=%s left=%d flame=%s" % [ready_world, vigils.has(0), int(vigils.get(0, 0.0)), b.flame.visible if not b.is_empty() else false])
 	get_tree().quit()
 
 
@@ -20278,6 +20318,53 @@ func debug_tales() -> void:
 
 ## Testing aid: the far lands' tales. Each land's first tale is offered in its town, taken, walked (its place
 ## reached, its find searched out, the teller answered) and paid; then the second opens and is walked too.
+## Testing aid (polish pass, 2.2): a tale's find is lost before it is handed in (a satchel gone to dust).
+## The giver hears "I've lost it", the place it was found is lit again, and its chest gives it once more
+## (once a day), so the tale can still be finished. Then it is handed in and paid.
+func debug_lostfind() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var st: Dictionary = WQuests.STORIES["wagon"]
+	quests.refresh_offers()
+	var k := quests._find_offer(st.at, "story_wagon")
+	if k < 0:
+		print("LOSTFIND offered=false")
+	quests.rq_accept(Net.me(), st.at, "story_wagon")
+	var q: Dictionary = quests.quests.get("story_wagon", {})
+	if q.is_empty():
+		print("LOSTFIND offered=false")
+		get_tree().quit()
+		return
+	quests.advance(q.id, 0)   # (at the wagon)
+	await get_tree().create_timer(0.3).timeout
+	var first: Array = quests.cache_items("tobin_wagon_0")
+	for it in first:
+		inv.add(it[0], it[1])
+	quests._check_recover()
+	await get_tree().create_timer(0.4).timeout
+	var at_talk: bool = quests.step_of(q).get("t", "") == "talk"
+	inv.take("keepsake", inv.count("keepsake"))   # lost
+	var opts: Array = quests.talk_options("tobin")
+	var asked := opts.any(func(o): return str(o[0]) == WQuests.LOST_ASK)
+	for o in opts:
+		if str(o[0]) == WQuests.LOST_ASK:
+			o[1].call()
+	var lit_again: bool = crates.has("tobin_wagon_0") and crates["tobin_wagon_0"].has("mark")
+	var again: Array = quests.cache_items("tobin_wagon_0")
+	var twice: Array = quests.cache_items("tobin_wagon_0")
+	for it in again:
+		inv.add(it[0], it[1])
+	var salt0 := inv.count("salt")
+	for o in quests.talk_options("tobin"):
+		if str(o[0]) != WQuests.LOST_ASK:
+			o[1].call()
+	await get_tree().create_timer(0.6).timeout
+	var unlit: bool = not crates["tobin_wagon_0"].has("mark")
+	print("LOSTFIND first=%d at_talk=%s asked=%s lit_again=%s again=%d twice=%d done=%s paid=%s unlit=%s" % [first.size(), at_talk, asked, lit_again, again.size(), twice.size(), flags.has("done_wagon"), inv.count("salt") > salt0, unlit])
+	get_tree().quit()
+
+
 func debug_fartales() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
