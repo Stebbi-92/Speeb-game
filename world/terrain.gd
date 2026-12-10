@@ -696,6 +696,8 @@ func stream_to(p: Vector3, now := false) -> void:
 func _place_tile(k: Vector2i, lod: int, out: Array) -> void:
 	if out.is_empty():
 		return
+	if WPerf.on:
+		WPerf.mark("tile:%d" % lod)
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out[0], [], {}, LAND_FORMAT)
 	var mi := MeshInstance3D.new()

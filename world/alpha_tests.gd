@@ -1,0 +1,568 @@
+class_name WAlphaTests
+extends Node
+## Headless tests for the risky open-world systems (alpha hardening, docs/alpha-audit.md). Each is started with
+## `call=alpha_<name>` (see main.gd) on a fresh world and prints lines "ALPHA <name> <check> ok=<bool> ...", then
+## "ALPHA <name> done failed=<n>". tools/alpha_tests.sh runs them all. They drive the real game: the real ground
+## streaming, the real save files, the real physics. Nothing here runs in normal play.
+
+var w: Wasteland
+var _failed := 0
+var _name := ""
+
+
+static func run(level: Node, method: String) -> void:
+	var t := WAlphaTests.new()
+	t.name = "AlphaTests"
+	t.w = level
+	level.add_child(t)
+	t.call(method)
+
+
+func _check(what: String, ok: bool, detail := "") -> void:
+	if not ok:
+		_failed += 1
+	print("ALPHA %s %s ok=%s %s" % [_name, what, ok, detail])
+
+
+func _done() -> void:
+	print("ALPHA %s done failed=%d" % [_name, _failed])
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _ready_world() -> void:
+	while not w.ready_world or not is_instance_valid(w.player) or not w.player.is_inside_tree():
+		await get_tree().process_frame
+	# The opening settles: title card, the first ground all laid
+	for i in 30:
+		await get_tree().process_frame
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+## Rides from a to b at speed (m/s), set down on the ground each physics frame as the bench does, calling
+## each_frame(progress 0..1) after every step.
+func _ride(a: Vector2, b: Vector2, speed: float, each_frame := Callable()) -> void:
+	var d := a.distance_to(b)
+	var t := 0.0
+	var yaw := atan2(-(b.x - a.x), -(b.y - a.y))
+	while t < d:
+		await get_tree().physics_frame
+		t = minf(d, t + speed * get_physics_process_delta_time())
+		var at := a.lerp(b, t / d)
+		w.player.global_position = Vector3(at.x, _ground(at) + 1.0, at.y)
+		w.player.velocity = Vector3.ZERO
+		w.player.yaw = yaw
+		w.player.rotation.y = yaw
+		w.player.health = w.player.max_health
+		if each_frame.is_valid():
+			each_frame.call(t / d)
+
+
+func _ground(p: Vector2) -> float:
+	var y := w.terrain.height_at(p.x, p.y)
+	if w.sea and w.terrain.is_water(p.x, p.y, 0.5):
+		y = maxf(y, w.sea.surface(p.x, p.y))
+	return y
+
+
+## The ground tile key (as WTerrain keeps them) holding a point.
+func _tile_of(p: Vector3) -> Vector2i:
+	var size := WTerrain.TILE_CELLS * WTerrain.CELL
+	var half := WTerrain.N * WTerrain.CELL * 0.5
+	return Vector2i(int((p.x + half) / size), int((p.z + half) / size))
+
+
+## Ground tiles: [tiles kept, live mesh nodes under the terrain that are tiles, positions seen twice].
+func _tile_census() -> Array:
+	var live := 0
+	var seen := {}
+	var twice := 0
+	for k in w.terrain._tiles:
+		var n = w.terrain._tiles[k].node
+		if not is_instance_valid(n) or n.is_queued_for_deletion():
+			twice += 1000   # a kept tile whose node is gone: counts as broken
+			continue
+	for c in w.terrain.get_children():
+		if c is MeshInstance3D and not c.is_queued_for_deletion() and c.mesh is ArrayMesh and c.material_override == w.terrain._ground_m:
+			# A ground tile is one tile square on the waste's own grid (the isles share its material, not its shape)
+			var aabb: AABB = c.get_aabb()
+			var tile := WTerrain.TILE_CELLS * WTerrain.CELL
+			var grid := WTerrain.N * WTerrain.CELL * 0.5
+			if absf(aabb.size.x - tile) > 1.0 or absf(aabb.size.z - tile) > 1.0 or aabb.position.x < -grid - 1.0 or aabb.end.x > grid + 1.0 or aabb.position.z < -grid - 1.0 or aabb.end.z > grid + 1.0:
+				continue
+			live += 1
+			var key := Vector2i(roundi(aabb.position.x), roundi(aabb.position.z))
+			if seen.has(key):
+				twice += 1
+			seen[key] = true
+	return [w.terrain._tiles.size(), live, twice]
+
+
+# ================================================================== world streaming
+
+func alpha_streaming() -> void:
+	_name = "streaming"
+	await _ready_world()
+	var orphans0 := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	# 1. The ground ahead is laid before the player gets there: riding at a gallop (11 m/s) for 1.5 km, the tile
+	# 100 m ahead and the one underfoot are always in full detail.
+	var a := WPlaces.start
+	var b := a + (Vector2.ZERO - a).normalized().rotated(0.7) * 1500.0
+	if b.length() > WPlaces.HALF - 100.0:
+		b = b.normalized() * (WPlaces.HALF - 100.0)
+	var misses := [0, 0]
+	var dupes := [0]
+	var frames := [0]
+	var fwd := (b - a).normalized()
+	await _ride(a, b, 11.0, func(_f: float):
+		frames[0] += 1
+		var p: Vector3 = w.player.global_position
+		var under: Vector2i = _tile_of(p)
+		var ahead: Vector2i = _tile_of(p + Vector3(fwd.x, 0, fwd.y) * 100.0)
+		if int(w.terrain._tiles.get(under, {"lod": -1}).lod) != 0:
+			misses[0] += 1
+		if int(w.terrain._tiles.get(ahead, {"lod": -1}).lod) != 0:
+			misses[1] += 1
+		if frames[0] % 15 == 0:
+			var cs := _tile_census()
+			if cs[2] > 0 or cs[0] != cs[1]:
+				dupes[0] += 1)
+	_check("ground_ready_underfoot", misses[0] == 0, "frames=%d missing=%d" % [frames[0], misses[0]])
+	_check("ground_ready_100m_ahead", misses[1] == 0, "missing=%d" % misses[1])
+	_check("no_duplicate_tiles", dupes[0] == 0, "bad_samples=%d" % dupes[0])
+	# 2. What is far away is let go: once settled, every kept tile is within reach of the eye, none behind at the start
+	await _frames(90)
+	var cam := get_viewport().get_camera_3d()
+	var eye: Vector3 = cam.global_position if cam else w.player.global_position
+	var size := WTerrain.TILE_CELLS * WTerrain.CELL
+	var too_far := 0
+	var wrong_lod := 0
+	for k in w.terrain._tiles:
+		var half := WTerrain.N * WTerrain.CELL * 0.5
+		var x0: float = -half + k.x * size
+		var z0: float = -half + k.y * size
+		var d := Vector2(eye.x - clampf(eye.x, x0, x0 + size), eye.z - clampf(eye.z, z0, z0 + size)).length()
+		if d >= WTerrain.FAR_R:
+			too_far += 1
+		elif (d < WTerrain.NEAR_R) != (int(w.terrain._tiles[k].lod) == 0):
+			wrong_lod += 1
+	_check("far_tiles_let_go", too_far == 0, "kept=%d too_far=%d" % [w.terrain._tiles.size(), too_far])
+	_check("tile_detail_matches_distance", wrong_lod == 0, "wrong=%d" % wrong_lod)
+	var cs := _tile_census()
+	_check("tiles_match_nodes", cs[0] == cs[1] and cs[2] == 0, "kept=%d nodes=%d dupes=%d jobs=%d" % [cs[0], cs[1], cs[2], w.terrain._jobs.size()])
+	# 3. Foes left behind are unmade and leave nothing behind them
+	var made: Array = []
+	for kind in ["rusher", "spitter", "brute"]:
+		var e: LesserSpeeb = w.spawn_at(kind, w.player.global_position + Vector3(randf_range(-12, 12), 2, randf_range(10, 20)))
+		if e:
+			made.append(e)
+	await _frames(30)
+	var p0: Vector3 = w.player.global_position
+	var away := Vector2(p0.x, p0.z) + Vector2(fwd.x, fwd.y) * 250.0
+	await _ride(Vector2(p0.x, p0.z), away, 30.0)
+	await _frames(60)
+	var alive := made.filter(func(e): return is_instance_valid(e) and e.is_alive())
+	var stale_list := w.enemies.filter(func(e): return not is_instance_valid(e)).size()
+	var stale_ids := 0
+	for id in w.foes:
+		if not is_instance_valid(w.foes[id]):
+			stale_ids += 1
+	_check("far_foes_unmade", alive.is_empty(), "made=%d still_alive=%d" % [made.size(), alive.size()])
+	_check("no_dangling_foe_refs", stale_list == 0 and stale_ids == 0, "enemies_list=%d foes_dict=%d" % [stale_list, stale_ids])
+	await _frames(30)
+	var orphans1 := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	_check("no_new_orphan_nodes", orphans1 <= orphans0, "before=%d after=%d" % [orphans0, orphans1])
+	_done()
+
+
+# ================================================================== save and load
+
+const EXPECT := "user://alpha_expect.txt"
+var _disk_world = null
+var _disk_char = null
+
+
+## Changes the world and the pilgrim, moves far away (the ground still streaming), and saves at once.
+func alpha_save_write() -> void:
+	_name = "save_write"
+	await _ready_world()
+	w.inv.add("scrap", 37)
+	w.inv.add("wood", 5)
+	w.flags["alpha_test"] = 123
+	w.rep["alpha_town"] = 4
+	var r0: Dictionary = w.ruins[3]
+	w.known_ruins[r0.id] = true
+	w.visited["alpha_place"] = true
+	# Mid-stream: far off, with tiles still being made on the workers as the save is written
+	var to := WPlaces.start + Vector2(700, -500)
+	w.player.place(Vector3(to.x, w.terrain.height_at(to.x, to.y) + 0.3, to.y), 1.0)
+	await get_tree().process_frame
+	w._visit_check()   # the land underfoot noted, as the half-second check would (a load notes it again)
+	_check("saving_mid_stream", w.terrain._jobs.size() > 0, "tile_jobs=%d" % w.terrain._jobs.size())
+	var wd := w.world_data().duplicate(true)
+	var cd := w.char_data().duplicate(true)
+	w.save_all()
+	# What is on disk is exactly what was kept (checked here: leaving the world saves once more, later)
+	var file_diffs: Array = []
+	_diff("world", wd, Game.read_var_safe(Wasteland.world_path(w.slot)), file_diffs)
+	_diff("char", cd, Game.read_var_safe(w._char_path()), file_diffs)
+	_check("files_hold_what_was_saved", file_diffs.is_empty(), "diffs=%d %s" % [file_diffs.size(), str(file_diffs.slice(0, 12))])
+	var f := FileAccess.open(EXPECT, FileAccess.WRITE)
+	f.store_string(var_to_str({"world": wd, "char": cd, "scrap": w.inv.count("scrap")}))
+	f.close()
+	_check("written", FileAccess.file_exists(Wasteland.world_path(w.slot)), "slot=%s" % w.slot)
+	_done()
+
+
+## Loads what alpha_save_write kept and compares it, field by field, with what it saved.
+func alpha_save_check() -> void:
+	_name = "save_check"
+	_disk_world = Game.read_var_safe(Wasteland.world_path(Game.world_slot))
+	while not w.ready_world:
+		await get_tree().process_frame
+	# At once, before the world has ticked on: the same moment it was kept
+	var exp = str_to_var(FileAccess.get_file_as_string(EXPECT))
+	if not exp is Dictionary:
+		_check("expectation_found", false)
+		_done()
+		return
+	while w.world_uid == "" or not w.player.is_inside_tree():
+		await get_tree().process_frame
+	_disk_char = Game.read_var_safe(w._char_path())
+	await get_tree().process_frame
+	# The world and the pilgrim as loaded and running are what the files held (as the world was left: leaving
+	# saves once more after the snapshot above). A few things run on by themselves in
+	# the seconds since (the hour, the weather's countdown, hunger and weariness, the map's fog lifting around
+	# the pilgrim, the first-steps guide moving on, the land's hardship): those are left out, and nothing else.
+	const RUN_ON := ["world.clock", "world.weather", "char.food", "char.rest", "char.revealed", "char.guide", "char.hp"]
+	var live := {"world": w.world_data(), "char": w.char_data()}
+	var held := {"world": _disk_world, "char": _disk_char}
+	held.char.warms = WArms.clean(held.char.warms)   # (as loading tidies a pilgrim's arms: fields added since, filled in)
+	var diffs: Array = []
+	_diff("world", held.world, live.world, diffs)
+	_diff("char", held.char, live.char, diffs)
+	diffs = diffs.filter(func(d): return not RUN_ON.any(func(r): return str(d).begins_with(r)))
+	_check("world_and_pilgrim_unchanged", diffs.is_empty(), "diffs=%d %s" % [diffs.size(), str(diffs.slice(0, 12))])
+	_check("health_kept", absf(float(live.char.hp) - float(held.char.hp)) < 5.0 and float(live.char.hp) > 0.0, "saved=%.1f now=%.1f" % [float(held.char.hp), float(live.char.hp)])
+	_check("inventory_kept", w.inv.count("scrap") == int(exp.scrap), "scrap=%d saved=%d" % [w.inv.count("scrap"), int(exp.scrap)])
+	_check("flags_kept", int(w.flags.get("alpha_test", 0)) == 123 and int(w.rep.get("alpha_town", 0)) == 4)
+	var p: Vector3 = w.player.global_position
+	var want: Vector3 = _disk_char.pos
+	_check("position_kept", Vector2(p.x, p.z).distance_to(Vector2(want.x, want.z)) < 1.0 and p.y > w.terrain.height_at(p.x, p.z) - 0.5, "at=%s saved=%s" % [p, want])
+	_done()
+
+
+## Differences between two saved values, as "path: was -> now". Numbers within a hair of each other are the same
+## (the clock and the weather tick on between keeping and the moment it is read back).
+static func _diff(path: String, a, b, out: Array) -> void:
+	if out.size() > 200:
+		return
+	if (a is float or a is int) and (b is float or b is int):
+		# The clock and the weather's countdown run on in the seconds between keeping and reading back
+		var tol := 0.05 if path.ends_with("clock") else (10.0 if path.begins_with("world.weather") else 0.001)
+		if absf(float(a) - float(b)) > tol:
+			out.append("%s: %s -> %s" % [path, a, b])
+		return
+	if a is Vector3 and b is Vector3:
+		if (a as Vector3).distance_to(b) > 0.01:
+			out.append("%s: %s -> %s" % [path, a, b])
+		return
+	if a is Dictionary and b is Dictionary:
+		for k in a:
+			if not b.has(k):
+				out.append("%s.%s: missing after load" % [path, k])
+			else:
+				_diff("%s.%s" % [path, k], a[k], b[k], out)
+		for k in b:
+			if not a.has(k):
+				out.append("%s.%s: new after load (%s)" % [path, k, str(b[k]).left(40)])
+		return
+	if a is Array and b is Array:
+		if a.size() != b.size():
+			out.append("%s: %d items -> %d" % [path, a.size(), b.size()])
+			return
+		for i in a.size():
+			_diff("%s[%d]" % [path, i], a[i], b[i], out)
+		return
+	if typeof(a) != typeof(b) or a != b:
+		out.append("%s: %s -> %s" % [path, str(a).left(40), str(b).left(40)])
+
+
+# ================================================================== seams and precision
+
+func alpha_seams() -> void:
+	_name = "seams"
+	await _ready_world()
+	var t: WTerrain = w.terrain
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var tn := WTerrain.N / WTerrain.TILE_CELLS
+	# 1. Two fine tiles side by side share their edge exactly (no crack, no overlap to fight over)
+	var worst_fine := 0.0
+	var worst_cover := 0.0
+	for s in 12:
+		var k := Vector2i(rng.randi_range(0, tn - 2), rng.randi_range(0, tn - 2))
+		var a := _tile_verts(k, 0)
+		var right := _tile_verts(k + Vector2i(1, 0), 0)
+		var down := _tile_verts(k + Vector2i(0, 1), 0)
+		var cw := WTerrain.TILE_CELLS + 1
+		for j in cw:
+			worst_fine = maxf(worst_fine, (a[j * cw + cw - 1] as Vector3).distance_to(right[j * cw]))
+		for i in cw:
+			worst_fine = maxf(worst_fine, (a[(cw - 1) * cw + i] as Vector3).distance_to(down[i]))
+		# 2. A fine tile beside a coarse one: the coarse edge cuts straight between its points, the fine edge follows
+		# every point. Whatever gap opens between them must lie within the skirt hung below the edges.
+		var coarse := _tile_verts(k + Vector2i(1, 0), 1)
+		var ccw := WTerrain.TILE_CELLS / WTerrain.COARSE + 1
+		for j in cw:
+			var fine_y: float = (a[j * cw + cw - 1] as Vector3).y
+			var cj := float(j) / WTerrain.COARSE
+			var j0 := mini(int(cj), ccw - 2)
+			var y0: float = (coarse[j0 * ccw] as Vector3).y
+			var y1: float = (coarse[(j0 + 1) * ccw] as Vector3).y
+			var coarse_y := lerpf(y0, y1, cj - j0)
+			worst_cover = maxf(worst_cover, absf(fine_y - coarse_y))
+	_check("fine_tile_edges_meet", worst_fine < 0.0001, "worst=%.5f m" % worst_fine)
+	var skirt := 3.0 * WTerrain.COARSE
+	_check("lod_gap_within_skirt", worst_cover < skirt, "worst_gap=%.2f m skirt=%.1f m" % [worst_cover, skirt])
+	# 3. What is stood on is where the ground is drawn and where the game thinks it is: rays straight down
+	# (the collision) against height_at (what places things), near the middle, at tile borders, far out and on the isles
+	var space := w.get_world_3d().direct_space_state
+	var spots: Array = []
+	var size := WTerrain.TILE_CELLS * WTerrain.CELL
+	var half := WTerrain.N * WTerrain.CELL * 0.5
+	for s in 40:
+		spots.append(Vector2(rng.randf_range(-half + 20, half - 20), rng.randf_range(-half + 20, half - 20)))
+	for s in 20:   # on tile borders
+		var bx := -half + rng.randi_range(1, tn - 1) * size
+		spots.append(Vector2(bx + rng.randf_range(-0.3, 0.3), rng.randf_range(-half + 20, half - 20)))
+	for s in 20:   # far from the origin
+		spots.append(Vector2(rng.randf_range(1700, 2030) * (1 if s % 2 else -1), rng.randf_range(1700, 2030) * (1 if s % 3 else -1)))
+	for il in t.isles:
+		var c: Vector2 = t.isle_heart(il)
+		spots.append(c)
+		spots.append(c + Vector2(float(il.r) * 0.4, 0))
+	var worst_ray := 0.0
+	var worst_at := Vector2.ZERO
+	var no_hit := 0
+	var far_out := 0.0
+	for p in spots:
+		far_out = maxf(far_out, (p as Vector2).length())
+		var y := t.height_at(p.x, p.y)
+		var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, y + 60.0, p.y), Vector3(p.x, y - 60.0, p.y), 1)
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			no_hit += 1
+			continue
+		if not (hit.collider as Node).has_meta("ground") and not (hit.collider as Node).get_parent() == t:
+			continue   # something built stands there: not the ground's question
+		var dy := absf(float(hit.position.y) - y)
+		if dy > worst_ray:
+			worst_ray = dy
+			worst_at = p
+	_check("ground_under_every_spot", no_hit == 0, "spots=%d no_hit=%d farthest=%.0f m" % [spots.size(), no_hit, far_out])
+	_check("collision_matches_height", worst_ray < 0.25, "worst=%.3f m at %s" % [worst_ray, worst_at])
+	# 4. Far from the origin a body standing still stays still (no creep from rounding)
+	# (on level ground, so a slide down a slope is not taken for drift; and the same near the middle, to compare)
+	var drift := {}
+	for c in [Vector2(1900, -1900), Vector2(60, 60)]:
+		var spot := _level_spot(c)
+		w.player.place(Vector3(spot.x, t.height_at(spot.x, spot.y) + 0.5, spot.y), 0.0)
+		await _frames(120)
+		var p1: Vector3 = w.player.global_position
+		await _frames(240)
+		drift[spot] = p1.distance_to(w.player.global_position)
+	var far_spot: Vector2 = drift.keys()[0]
+	_check("still_far_from_origin", float(drift.values()[0]) < 0.01, "moved=%.4f m at %s (near the middle: %.4f m)" % [drift.values()[0], far_spot, drift.values()[1]])
+	var p1: Vector3
+	var p2: Vector3
+	var isle: Dictionary = t.isles[0]
+	var ih: Vector2 = t.isle_heart(isle)
+	w.player.place(Vector3(ih.x, t.height_at(ih.x, ih.y) + 0.5, ih.y), 0.0)
+	await _frames(120)
+	p1 = w.player.global_position
+	await _frames(240)
+	p2 = w.player.global_position
+	_check("still_on_far_isle", p1.distance_to(p2) < 0.01, "moved=%.4f m at %.0f m out" % [p1.distance_to(p2), ih.length()])
+	_done()
+
+
+## The nearest level, dry spot to c (searched outward), so standing still means still.
+func _level_spot(c: Vector2) -> Vector2:
+	var t: WTerrain = w.terrain
+	for r in range(0, 400, 8):
+		for k in 16:
+			var p := c + Vector2(r, 0).rotated(k * TAU / 16.0)
+			if absf(p.x) > WPlaces.HALF - 8.0 or absf(p.y) > WPlaces.HALF - 8.0 or t.is_water(p.x, p.y, -1.0):
+				continue
+			if t.normal_at(p.x, p.y).y > 0.995 and t.normal_at(p.x + 3, p.y).y > 0.995 and t.normal_at(p.x, p.y + 3).y > 0.995:
+				return p
+	return c
+
+
+func _tile_verts(k: Vector2i, lod: int) -> PackedVector3Array:
+	var out: Array = []
+	w.terrain._tile_arrays(k, lod, out)
+	return out[0][Mesh.ARRAY_VERTEX]
+
+
+# ================================================================== the same seed, the same world
+
+## Prints a fingerprint of everything the seed decides: the ground, the places, what lies about. tools/alpha_tests.sh
+## raises the same seed twice (and another once) and compares.
+func alpha_seed() -> void:
+	_name = "seed"
+	await _ready_world()
+	var parts := {}
+	parts["ground"] = w.terrain.h.to_byte_array()
+	parts["roads"] = w.terrain.road.to_byte_array()
+	var towns: Array = []
+	for k in WPlaces.SETTLEMENTS:
+		towns.append([k, WPlaces.spos(k)])
+	parts["towns"] = var_to_str(towns).to_utf8_buffer()
+	parts["beacons"] = var_to_str(WPlaces.beacon_points()).to_utf8_buffer()
+	parts["ruins"] = var_to_str(w.ruins.map(func(r): return [r.id, r.kind, r.pos.snapped(Vector3.ONE * 0.01)])).to_utf8_buffer()
+	parts["lairs"] = var_to_str(w.lairs.map(func(l): return [l.id, l.get("boss", ""), l.pos.snapped(Vector3.ONE * 0.01)])).to_utf8_buffer()
+	parts["nodes"] = var_to_str(w.nodes.map(func(n): return [n.id, n.kind, n.pos.snapped(Vector3.ONE * 0.01)])).to_utf8_buffer()
+	parts["crates"] = var_to_str(w.crates.keys()).to_utf8_buffer()
+	parts["isles"] = var_to_str(w.terrain.isles.map(func(il): return [il.key, il.c])).to_utf8_buffer()
+	parts["waysides"] = var_to_str(w.waysides.map(func(x): return x.pos.snapped(Vector3.ONE * 0.01))).to_utf8_buffer()
+	var line := ""
+	for k in parts:
+		var hc := HashingContext.new()
+		hc.start(HashingContext.HASH_MD5)
+		hc.update(parts[k])
+		line += " %s=%s" % [k, hc.finish().hex_encode().left(12)]
+	print("ALPHA seed fingerprint seed=%d%s" % [w.world_seed, line])
+	_done()
+
+
+# ================================================================== edge cases
+
+func alpha_edges() -> void:
+	_name = "edges"
+	await _ready_world()
+	var t: WTerrain = w.terrain
+	var start: Vector3 = w.player.global_position
+	# 1. A long stall (a frame of 1.5 s, as a slow disk or an alt-tab can give) while running: the pilgrim neither
+	# falls through the ground nor is flung across the land
+	Input.action_press("move_forward")
+	await _frames(30)
+	var before: Vector3 = w.player.global_position
+	OS.delay_msec(1500)
+	await _frames(3)
+	var after: Vector3 = w.player.global_position
+	Input.action_release("move_forward")
+	await _frames(10)
+	var ground := t.height_at(after.x, after.z)
+	_check("stall_no_fall_through", after.y > ground - 0.5, "y=%.2f ground=%.2f" % [after.y, ground])
+	_check("stall_no_fling", Vector2(after.x, after.z).distance_to(Vector2(before.x, before.z)) < 8.0, "moved=%.2f m in the stalled frame" % Vector2(after.x, after.z).distance_to(Vector2(before.x, before.z)))
+	# 2. Low frame rate: 10 frames a second for 3 s while running; still on the ground, still moving forward
+	Engine.max_fps = 10
+	Input.action_press("move_forward")
+	var lf0: Vector3 = w.player.global_position
+	await get_tree().create_timer(3.0).timeout
+	Input.action_release("move_forward")
+	Engine.max_fps = 0
+	await _frames(10)
+	var lf1: Vector3 = w.player.global_position
+	_check("low_fps_moves_and_stands", lf0.distance_to(lf1) > 3.0 and lf1.y > t.height_at(lf1.x, lf1.z) - 0.5, "moved=%.1f m y_over_ground=%.2f" % [lf0.distance_to(lf1), lf1.y - t.height_at(lf1.x, lf1.z)])
+	# 3. Tabbing out and back: kept on the way out (as Wasteland does), nothing breaks, play goes on
+	w._last_save = 0
+	var saves_before := FileAccess.get_modified_time(ProjectSettings.globalize_path(Wasteland.world_path(w.slot)))
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await get_tree().create_timer(1.5).timeout
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	w._save_wait()
+	await _frames(10)
+	var saved_now := FileAccess.file_exists(Wasteland.world_path(w.slot))
+	_check("tab_out_keeps_world", saved_now, "file=%s was=%d" % [saved_now, saves_before])
+	_check("tab_back_plays_on", w.ready_world and is_instance_valid(w.player) and not get_tree().paused)
+	# 4. The window resized through several sizes: the HUD's root follows each one
+	var win := get_window()
+	var was_size := win.size
+	var was_base := win.content_scale_size
+	var fits := 0
+	var sizes := [Vector2i(1280, 720), Vector2i(2560, 1440), Vector2i(1024, 768), Vector2i(3440, 1440), Vector2i(1920, 1080)]
+	for sz in sizes:
+		win.size = sz
+		win.content_scale_size = sz
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var vr: Rect2 = w.hud.root.get_viewport_rect() if w.hud and w.hud.root else Rect2()
+		var rr: Rect2 = w.hud.root.get_global_rect() if w.hud and w.hud.root is Control else vr
+		if vr.size.distance_to(Vector2(sz)) < 2.0 and rr.size.distance_to(vr.size) < 2.0:
+			fits += 1
+	win.size = was_size
+	win.content_scale_size = was_base
+	await get_tree().process_frame
+	_check("resize_hud_follows", fits == sizes.size(), "fit=%d of %d" % [fits, sizes.size()])
+	# 5. Rapid fast travel: 20 jumps across the waste and the isles, one a frame (as stepping through waystone after
+	# waystone does), then the ground settles around the last one only, with nothing left over
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var last := Vector3.ZERO
+	for i in 20:
+		var p := Vector2(rng.randf_range(-1900, 1900), rng.randf_range(-1900, 1900))
+		if i % 5 == 4 and not t.isles.is_empty():
+			p = t.isle_heart(t.isles[i % t.isles.size()])
+		last = Vector3(p.x, t.height_at(p.x, p.y) + 0.5, p.y)
+		w.player.place(last, 0.0)
+		await get_tree().process_frame
+	var settle := 0
+	var on_grid := maxf(absf(last.x), absf(last.z)) < WTerrain.N * WTerrain.CELL * 0.5
+	while (w.terrain._jobs.size() > 0 or (on_grid and int(w.terrain._tiles.get(_tile_of(last), {"lod": -1}).lod) != 0)) and settle < 600:
+		settle += 1
+		await get_tree().process_frame
+	await _frames(30)
+	var cs := _tile_census()
+	var size := WTerrain.TILE_CELLS * WTerrain.CELL
+	var half := WTerrain.N * WTerrain.CELL * 0.5
+	var stray := 0
+	var eye: Vector3 = get_viewport().get_camera_3d().global_position
+	for k in w.terrain._tiles:
+		var x0: float = -half + k.x * size
+		var z0: float = -half + k.y * size
+		if Vector2(eye.x - clampf(eye.x, x0, x0 + size), eye.z - clampf(eye.z, z0, z0 + size)).length() >= WTerrain.FAR_R:
+			stray += 1
+	var lp: Vector3 = w.player.global_position
+	_check("fast_travel_settles", settle < 600 and cs[0] == cs[1] and cs[2] == 0 and stray == 0, "frames=%d kept=%d nodes=%d dupes=%d stray=%d" % [settle, cs[0], cs[1], cs[2], stray])
+	_check("fast_travel_lands_on_ground", lp.y > t.height_at(lp.x, lp.z) - 0.5 and lp.distance_to(last) < 5.0, "at=%s" % lp)
+	# 6. At the very edge of the world (the waste's rim, and out past the far shores): no error, ground or sea bed
+	# underfoot, never under it
+	var edge_ok := 0
+	var edges := [Vector2(WPlaces.HALF - 2, 0), Vector2(-(WPlaces.HALF - 2), WPlaces.HALF - 2), Vector2(0, -(WPlaces.HALF - 2)),
+		Vector2(WIsles.MAP_HALF - 10, 0), Vector2(-(WIsles.MAP_HALF - 10), -(WIsles.MAP_HALF - 10))]
+	var at_edges: Array = []
+	for e in edges:
+		var gy := t.height_at(e.x, e.y)
+		w.player.place(Vector3(e.x, gy + 1.0, e.y), 0.0)
+		await _frames(90)
+		var ep: Vector3 = w.player.global_position
+		var floor_y := maxf(t.height_at(ep.x, ep.z), WIsles.FLOOR_Y)
+		at_edges.append("%.0f,%.0f:%.1f" % [e.x, e.y, ep.y - floor_y])
+		if ep.y > floor_y - 0.5 and ep.y < floor_y + 60.0 and is_instance_valid(w.player) and w.player.is_inside_tree():
+			edge_ok += 1
+	_check("world_edge_safe", edge_ok == edges.size(), "ok=%d of %d %s" % [edge_ok, edges.size(), at_edges])
+	_done()
+
+
+# ================================================================== smoke
+
+## Boots into the world, walks, and leaves. tools/alpha_tests.sh checks the exit was quick and clean.
+func alpha_smoke() -> void:
+	_name = "smoke"
+	await _ready_world()
+	var p0: Vector3 = w.player.global_position
+	Input.action_press("move_forward")
+	await get_tree().create_timer(3.0).timeout
+	Input.action_release("move_forward")
+	await _frames(10)
+	var p1: Vector3 = w.player.global_position
+	_check("walked", Vector2(p0.x, p0.z).distance_to(Vector2(p1.x, p1.z)) > 5.0, "moved=%.1f m" % Vector2(p0.x, p0.z).distance_to(Vector2(p1.x, p1.z)))
+	_check("on_ground", p1.y > w.terrain.height_at(p1.x, p1.z) - 0.5)
+	print("ALPHA smoke quitting t=%d" % Time.get_ticks_msec())
+	_done()

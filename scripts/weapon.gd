@@ -1878,9 +1878,12 @@ func _show_model() -> void:
 
 
 func _make_model(g: String) -> Node3D:
+	var t0 := Time.get_ticks_usec() if WPerf.on else 0
 	var m := _build(g)
 	_models[g] = m
 	_holder.add_child(m)
+	if WPerf.on:
+		WPerf.took("gun:" + g, t0)
 	# Only in one's own hands is the red dot drawn over all else (on the glass, past the sight's body);
 	# on another's gun, or one set down, it hides behind what stands before it
 	for q in m.find_children("*", "MeshInstance3D", true, false):
@@ -1898,10 +1901,20 @@ func _warm_guns() -> void:
 	var gen := _warm_gen
 	if not is_inside_tree() or DisplayServer.get_name() == "headless":
 		return
+	for g in guns:
+		prefetch(g)
 	for g in guns.duplicate():
 		await get_tree().process_frame
 		if gen != _warm_gen or not is_inside_tree():
 			return
+		if _models.has(g):
+			continue
+		# Its model read on a background thread first: making it then costs no load on this frame
+		var path := model_path(g)
+		while path != "" and not _kept.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+			if gen != _warm_gen or not is_inside_tree():
+				return
 		if _models.has(g):
 			continue
 		var m := _make_model(g)
@@ -2832,6 +2845,52 @@ const RIGGED_GUNS := {
 }
 
 
+static var _kept := {}   ## model path -> its scene, once a gun or blade of it has been made
+
+
+## A gun's or blade's model, loaded once and kept for the session. load() alone let it go with the last
+## gun made of it, and equip_loadout() frees and remakes every carried gun, so each change of arms read
+## every carried gun from disk again (50-380 ms a gun). A model asked for ahead (prefetch) is taken from
+## the background load.
+static func kept(path: String) -> Resource:
+	var r = _kept.get(path)
+	if r == null:
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			r = ResourceLoader.load_threaded_get(path)
+		if r == null:
+			r = load(path)
+		_kept[path] = r
+	return r
+
+
+## The model file a gun is made from (as _scan_gun picks it), or "" for one drawn of plain parts.
+static func model_path(g: String) -> String:
+	g = ArmsDB.look(g)
+	var key := ""
+	if ANIM_GUNS.has(g):
+		key = ANIM_GUNS[g][0]
+	elif RIGGED_GUNS.has(g):
+		key = RIGGED_GUNS[g][0]
+	elif SCANNED_GUNS.has(g):
+		var p := "res://assets/models/arms/%s/%s.gltf" % [SCANNED_GUNS[g][0], SCANNED_GUNS[g][0]]
+		return p if ResourceLoader.exists(p) else (p.get_basename() + ".glb" if ResourceLoader.exists(p.get_basename() + ".glb") else "")
+	else:
+		return ""
+	var path := "res://assets/models/arms/%s/%s.glb" % [key, key]
+	return path if ResourceLoader.exists(path) else ""
+
+
+## Starts loading a gun's model on a background thread, so making it later costs no load. Gives back its
+## path, "" when there is nothing to load.
+static func prefetch(g: String) -> String:
+	var path := model_path(g)
+	if path == "" or _kept.has(path):
+		return ""
+	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(path)
+	return path
+
+
 ## Puts in a rigged gun's whole model (see RIGGED_GUNS). Gives back the height of its top.
 func _rig_gun(g: String, n: Node3D) -> float:
 	var rg: Array = RIGGED_GUNS[g]
@@ -2844,7 +2903,7 @@ func _rig_gun(g: String, n: Node3D) -> float:
 		for c in (holder as Node).get_children():
 			if c is MeshInstance3D:
 				c.free()
-	var inst: Node3D = (load(path) as PackedScene).instantiate()
+	var inst: Node3D = (kept(path) as PackedScene).instantiate()
 	for nm in rg[4]:
 		var off := inst.find_child(nm, true, false)
 		if off:
@@ -2902,7 +2961,7 @@ func _anim_gun(g: String, n: Node3D) -> float:
 	if g == "revolver":   # its bore runs a little down and aside of +Z: turned so the barrel points where we look
 		pivot.basis = Basis(Vector3.UP, PI) * Basis(Quaternion(RV_BARREL.normalized(), Vector3.BACK)) * Basis.from_scale(Vector3.ONE * float(ag[1]))
 	n.add_child(pivot)
-	var inst: Node3D = (load(path) as PackedScene).instantiate()
+	var inst: Node3D = (kept(path) as PackedScene).instantiate()
 	pivot.add_child(inst)
 	var ap: AnimationPlayer = inst.find_children("*", "AnimationPlayer", true, false)[0]
 	var an: String = ap.get_animation_list()[0]
@@ -3163,7 +3222,7 @@ func _scan_gun(g: String, n: Node3D, fit: Array) -> float:
 		for c in holder.get_children():
 			if c is MeshInstance3D:
 				c.free()
-	var inst: Node3D = (load(path) as PackedScene).instantiate()
+	var inst: Node3D = (kept(path) as PackedScene).instantiate()
 	var roles: Dictionary = sg[5]
 	var pivot := Node3D.new()
 	pivot.rotation_degrees = sg[1]
@@ -3671,7 +3730,7 @@ static func scanned(key: String, turn: Vector3, grip_y: float, length: float, le
 		path = path.get_basename() + ".glb"
 	if not ResourceLoader.exists(path):
 		return null
-	var inst: Node3D = (load(path) as PackedScene).instantiate()
+	var inst: Node3D = (kept(path) as PackedScene).instantiate()
 	for nm in leave:
 		var off := inst.find_child(nm, true, false)
 		if off:

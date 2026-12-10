@@ -672,6 +672,15 @@ func _cry(sound: String, vol := 0.0) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if WPerf.on:
+		var t0 := Time.get_ticks_usec()
+		_physics_tick(delta)
+		WPerf.took_over("foe:" + kind, t0)
+	else:
+		_physics_tick(delta)
+
+
+func _physics_tick(delta: float) -> void:
 	if not _alive or level.player == null:
 		return
 	if _flinch != Vector2.ZERO:
@@ -1349,7 +1358,7 @@ func _build_box_cat() -> void:
 		head.visible = true
 		return
 	_box = Node3D.new()
-	var m: Node3D = (load(path) as PackedScene).instantiate()
+	var m: Node3D = (FoeBody.kept(path) as PackedScene).instantiate()
 	# Measured through the model's own nodes (its file shrinks it a hundredfold), then brought to about a metre
 	if not _scan_bounds.has(path):
 		var bb := AABB()
@@ -1392,7 +1401,7 @@ func _build_scan(cs: CollisionShape3D) -> void:
 	for c in get_children():
 		if c is MeshInstance3D:   # the unseen's own bent-light body gives way
 			(c as MeshInstance3D).visible = false
-	var m: Node3D = (load(sc[0]) as PackedScene).instantiate()
+	var m: Node3D = (FoeBody.kept(sc[0]) as PackedScene).instantiate()
 	if opt.get("only_skinned", false):
 		# The model came as a scene (the widow on her rock, with leaves and egg sacs): only the beast is kept
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
@@ -1458,7 +1467,7 @@ func _build_scan(cs: CollisionShape3D) -> void:
 		_scan_anim = aps[0]
 		if opt.has("moves") and ResourceLoader.exists(str(opt.moves)) and not _scan_anim.has_animation_library("moves"):
 			# Clips it lacks, baked onto its own bones from another body (see SCANS)
-			_scan_anim.add_animation_library("moves", load(str(opt.moves)))
+			_scan_anim.add_animation_library("moves", FoeBody.kept(str(opt.moves)))
 		var names := _scan_anim.get_animation_list()
 		_scan_walk = str(sc[2]) if sc[2] is String and str(sc[2]) != "" else str(names[int(sc[2]) if sc[2] is int else 0])
 		_scan_idle = str(opt.get("idle", ""))
@@ -1827,7 +1836,7 @@ var _wings: Node3D
 func _build_wings() -> void:
 	if not ResourceLoader.exists(BAT):
 		return
-	var m: Node3D = (load(BAT) as PackedScene).instantiate()
+	var m: Node3D = (FoeBody.kept(BAT) as PackedScene).instantiate()
 	# Wings a little more than twice the head's breadth; the bat's head where the lesser's is, facing as it faces
 	var k := 2.4 / BAT_SPAN
 	m.scale = Vector3.ONE * k
@@ -1863,7 +1872,7 @@ func _build_wings() -> void:
 
 
 func _panther_body(s: float, coat: Color) -> Node3D:
-	var m: Node3D = (load(PANTHER) as PackedScene).instantiate()
+	var m: Node3D = (FoeBody.kept(PANTHER) as PackedScene).instantiate()
 	m.scale = Vector3.ONE * PANTHER_K * s
 	m.position = Vector3(0, -0.74 * s, -0.05 * s)
 	_body_node.add_child(m)
@@ -2491,8 +2500,9 @@ func die(slain: bool) -> void:
 	if slain:
 		level.sfx("fall_heavy" if spec.get("size", 1.0) >= 1.5 else "fall", -4, global_position)
 	var mine := credit if puppet else last_hitter == Net.me()
+	if Net.authority() and not puppet:
+		level.foes.erase(net_id)   # solo too: only a host's net tick swept the list, so solo kept every freed foe
 	if Net.is_host() and not puppet:
-		level.foes.erase(net_id)
 		Net.foe_died(net_id, slain, last_hitter)
 	if slain:
 		level.burst(global_position, head.fur)
