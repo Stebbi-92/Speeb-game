@@ -8624,6 +8624,38 @@ func safe_keep_pos() -> Vector3:
 	return p
 
 
+## "I'm stuck" from the pause menu (polish, AUDIT 6): not while a fight is on you or a flame is being kept near
+## (it was a free escape from a vigil or a foe), once a minute at most, and off any boat seat or cat first. Returns
+## what was said.
+const UNSTICK_EVERY := 60.0
+const UNSTICK_FIGHT := 30.0
+var _unstick_at := -1000.0
+
+func ask_unstick() -> String:
+	var now := Time.get_ticks_msec() / 1000.0
+	var p: Vector3 = player.global_position
+	var why := ""
+	if now - _unstick_at < UNSTICK_EVERY:
+		why = "You only just found your feet. Try to walk out first (%d s)." % int(ceil(UNSTICK_EVERY - (now - _unstick_at)))
+	elif enemies.any(func(e): return is_instance_valid(e) and e.is_alive() and e.mind == "hunt" and e.global_position.distance_to(p) < UNSTICK_FIGHT):
+		why = "Not with something hunting you. Deal with it, or run."
+	else:
+		for i in vigils:
+			if int(i) < beacon_nodes.size() and (beacon_nodes[int(i)].pos as Vector3).distance_to(p) < 60.0:
+				why = "Not while the flame is being kept. Stay with it."
+				break
+	if why != "":
+		hud.notify(why)
+		return why
+	_unstick_at = now
+	if player.vessel != null:
+		_leave_boat(player.vessel)
+	if player.mount != null:
+		dismount()
+	unstick(false)
+	return ""
+
+
 ## Sets the pilgrim back on good ground: straight up onto the surface when under it, or else back to
 ## where they last stood freely (a few seconds ago), or the nearest town if there is no such place.
 func unstick(fell_through := false) -> void:
@@ -16509,6 +16541,32 @@ const QBOT_BUDGET := {
 	"walk_p50": [0.65, "the typical tale is not mostly walking"],
 	"same_shape": [43, "no more tales may play exactly like another (cut this as clusters get their twists)"],
 }
+
+
+## "I'm stuck": refused with a foe hunting near and beside a kept flame, once a minute, and it takes the pilgrim
+## off a boat seat.
+func debug_unstickrules() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	dev.go(dev.spot_in("ash"))
+	await get_tree().create_timer(1.0).timeout
+	var first := ask_unstick() == ""
+	var again := ask_unstick() != ""
+	_unstick_at = -1000.0
+	var e := spawn_at("rusher", player.global_position + Vector3(8, 1, 0))
+	e.mind = "hunt"
+	e.set_physics_process(false)
+	var fight := ask_unstick() != ""
+	e.die(false)
+	await get_tree().physics_frame
+	_unstick_at = -1000.0
+	player.place(beacon_nodes[0].pos + Vector3(5, 1.5, 0), 0.0)
+	vigils[0] = 60.0
+	var flame := ask_unstick() != ""
+	vigils.erase(0)
+	print("UNSTICKRULES first=%s again=%s fight=%s flame=%s" % [first, again, fight, flame])
+	get_tree().quit()
 
 
 ## Struck foes show it: a body-built foe (its head hidden) flashes over its body and lets go of the flash,
