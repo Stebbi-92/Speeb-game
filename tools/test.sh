@@ -274,6 +274,7 @@ check gunfeel  debug_gunfeel "GUNFEEL sniper=1/0\\.034 revolver=1/0\\.025 mg=0 s
 check crowdnear debug_crowdnear "CROWDNEAR all=6 two=true event=14/24 turns=a,b,c compass=true,true"
 check owed      debug_owed "OWED fresh=true paid=14 band=1 once=true kept=true"
 check rescue    debug_rescue "RESCUE behind=(9|10) near=(9|10) lost=140,90 kept=true gone=true"
+check salvage   debug_salvage "SALVAGE told=true shown=true crate=true scrap=true once=true gone=true"
 check joinfight sh:joinfight_test.sh "JOINFIGHT ok"
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

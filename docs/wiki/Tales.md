@@ -73,3 +73,9 @@ The near isles' people ask more than a fetch: bring someone across by boat (they
 **The shrine-bowl tales** end with a choice: tell the teller or the oil-keeper that the bowl burns. The teller pays in gear. The oil-keeper's town feeds the bowl from then on, so keeping it again wants no oil (see [The Grey Sea](The-Grey-Sea#the-shrine-bowls)).
 
 **After the page.** However the page is settled, three tales open after it. Water has come back into Gallowmere's dry lake, and Lena builds a ferry on it: bring her timber and tar, and keep the old jetty through the ferry's first night against what comes up out of the old lake. Ketil, grown, has read his grandmother's book and gone home to light the lamp on the point at Keeper's Croft: bring Maud lamp oil for it, tell Solveig, and keep the point through the night. And Hob, at the Glass Forge, asks you to walk the Round once more with the fires lit, standing a while at four of its stations, and tell him how they looked (see [The Ashen Waste](The-Ashen-Waste#after-an-ending)).
+
+## When a tale goes wrong
+
+- **Lost the thing a tale wants?** If a step asks you to hand over something you found earlier and you no longer have it, ask the person ("I've lost it."). The place you found it is marked, and it can be found there again, once a day.
+- **What a tale waits for stays.** A satchel that holds something a tale still wants is never lost to the dust, and a herald's satchel is kept.
+- **Let it go.** The people's daily work can be dropped from the journal: press "Let it go" twice. The main road and the told tales cannot be dropped.

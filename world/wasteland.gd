@@ -7135,6 +7135,7 @@ func _rq_open(by: int, id: String) -> void:
 			Net.call_peer(by, "_w_fleet_find", [sfind])
 		if heaps:
 			heaps.on_open(by, id)   # a heap of the plate grind, once
+			heaps.salvage_open(by, id)   # a squatter's salvage, once
 		if settlers:
 			settlers.on_open(id)    # a settler's favour's find, once
 		var cache := quests.cache_items(id)
@@ -16399,6 +16400,41 @@ func debug_rescue() -> void:
 	var kept: bool = is_instance_valid(hunt) and hunt.is_alive()
 	var gone: bool = not is_instance_valid(calm) or not calm.is_alive()
 	print("RESCUE behind=%d near=%d lost=%d,%d kept=%s gone=%s" % [behind, near, int(lost[0]), int(lost[1]), kept, gone])
+	get_tree().quit()
+
+
+## A squatter given a meal tells of salvage at the nearest other ruin: it is flagged for the fellowship, shown in
+## What Now, and its chest gives scrap once to the first who opens it.
+func debug_salvage() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var r0 = null
+	for r in ruins:
+		if str(r.kind) in OLD_RUIN_KINDS and not WRuinEvents.is_far(r):
+			r0 = r
+			break
+	var at: Vector3 = gpos(Vector2(r0.pos.x, r0.pos.z))
+	player.place(at + Vector3(0, 1.0, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	_w_ruin_event(str(r0.id), "squatter", at + Vector3(6, 0, 0), 2, 5)
+	var near = ruin_events.near_ruin(str(r0.id), at + Vector3(6, 0, 0))
+	inv.add("meat", 1)
+	ruin_events.use(str(r0.id))
+	await get_tree().create_timer(0.3).timeout
+	var rid := str(near.id)
+	var told: bool = flags.has("salvtip_" + rid)
+	var shown: bool = str(heaps.goal(player.global_position).get("title", "")).begins_with("Salvage")
+	var cid := rid + "_0"
+	var opened := crates.has(cid)
+	var n0 := WHeaps.salvage_found
+	_rq_open(Net.me(), cid)
+	var bag := Inventory.new(14)
+	bag.from_data(containers.get(cid, []))
+	var scrap: int = bag.count("scrap")
+	_rq_open(Net.me(), cid)
+	var once: bool = WHeaps.salvage_found == n0 + 1 and flags.has("salvage_" + rid)
+	var gone: bool = not str(heaps.goal(player.global_position).get("title", "")).begins_with("Salvage")
+	print("SALVAGE told=%s shown=%s crate=%s scrap=%s once=%s gone=%s" % [told, shown, opened, scrap >= WHeaps.SALVAGE[0], once, gone])
 	get_tree().quit()
 
 

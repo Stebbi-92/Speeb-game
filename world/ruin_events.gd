@@ -301,18 +301,24 @@ func use(id: String) -> void:
 			w.shared("_rq_ruin_event_use", [Net.me(), id, false])
 
 
+## The nearest other old ruin of the waste to a happening's ruin (null if none).
+func near_ruin(id: String, here: Vector3):
+	var best = null
+	for o in w.ruins:
+		if str(o.id) == id or not str(o.kind) in Wasteland.OLD_RUIN_KINDS or is_far(o):
+			continue
+		if best == null or here.distance_to(o.pos) < here.distance_to(best.pos):
+			best = o
+	return best
+
+
 ## The squatter's word, with the way to the nearest other ruin filled in.
 func squatter_line(id: String) -> String:
 	var lines: Array = squatter_lines(str(active[id].get("land", "")) if active.has(id) else "")
 	var line: String = lines[absi(hash(id + str(w.day))) % lines.size()]
 	if "<near>" in line:
 		var here: Vector3 = active[id].at if active.has(id) else Vector3.ZERO
-		var best = null
-		for o in w.ruins:
-			if str(o.id) == id or not str(o.kind) in Wasteland.OLD_RUIN_KINDS or is_far(o):
-				continue
-			if best == null or here.distance_to(o.pos) < here.distance_to(best.pos):
-				best = o
+		var best = near_ruin(id, here)
 		if best == null:
 			return SQUATTER[0]
 		line = line.replace("<near>", str(best.name)).replace("<dir>", WPlaces.dir_word(Vector2(here.x, here.z), Vector2(best.pos.x, best.pos.z)))
@@ -341,6 +347,11 @@ func host_use(by: int, id: String, sprung: bool) -> void:
 	if sprung:
 		items = items.map(func(it): return [it[0], maxi(1, int(it[1]) / 2)])
 	Net.call_peer(by, "_w_give", [items])
+	# Fed, a squatter also tells of a salvage heap at the nearest other ruin, and it is marked (review 3)
+	if str(e.kind) == "squatter" and w.heaps and e.has("at"):
+		var r = near_ruin(id, e.at)
+		if r != null:
+			w.heaps.tip(by, r, e.at)
 	w.shared("_w_ruin_event_end", [id, true])
 
 
