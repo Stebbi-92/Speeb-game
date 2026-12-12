@@ -1,3 +1,14 @@
+Brelm alpha 0.38.0: a fair fight
+
+- Fair warning: brutes, leapers and spitters wind up before they strike, and a charge marks its lane on the ground. A charge that reaches you always lands.
+- Every kind of foe dies with its own cry, and Brelm speaks less often between kills. Plate throws sparks, people flash when struck, and a hit raises dust when blood is off.
+- Heavy guns hold for a breath when a round lands, automatic fire stops climbing after a while, and impacts are louder.
+- A foe cut off behind a wall comes back behind the one it hunts, and a hunting foe follows you further.
+- Nothing stays stuck: a lost tale item turns up again ("I've lost it."), a satchel holding something a tale wants never rots, and errands can be let go from the journal. "I'm stuck" works once a minute, not in a fight or beside a kept flame.
+- Together: a friend who joins mid-fight sees the vigil or raid already under way, foes and events are sized to the players near them, night waves come to each of you in turn, every player keeps their own compass, and a reward earned while you were away is paid when you come back.
+- Four of the isle errands have a twist, and a fed squatter tells you where a salvage heap lies.
+- An in-game update from 0.37.
+
 Brelm alpha 0.37.0: never the same night
 
 - Wanted notices go by a way: a named one may stand its ground, walk between two ruins (a day at each), come out only at night, or sit on a cart it robbed. A Far Shore town's fourth notice is one of the Ninth's men. From the seventh fire, home towns post harder notices further out.

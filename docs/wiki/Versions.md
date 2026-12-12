@@ -2,6 +2,14 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.38.0 (a fair fight)
+
+- **Fair warning:** foe wind-ups and charge lanes; a cry for every kind of foe; sparks, flashes and dust on a hit.
+- **Gun feel:** a hit-stop on heavy guns, capped climb on automatic fire, louder impacts.
+- **Nothing stays stuck:** lost tale items return, wanted satchels keep, errands can be let go, firmer "I'm stuck".
+- **Together:** late joiners see the fight, foes sized to nearby players, fair night waves, per-player compass, rewards kept for the absent.
+- **Tales:** four isle errands with a twist; squatters point to salvage.
+
 ## 0.37.0 (never the same night)
 
 - **Wanted notices by way:** standing, walking, night, robbers, and the Ninth's men; harder home notices from the seventh fire.
