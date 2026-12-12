@@ -211,8 +211,14 @@ const STORIES := {
 		"pitch": "When I was a girl, ships came from Kalaja with olives. One of them never made it in. It lies on Kalaja's shore, <dir:R:wreck_kala_0:hesk> of here, across the sea.",
 		"steps": [
 			{"t": "recover", "crate": "wreck_kala_0", "item": "olive_cask", "text": "Search the wreck on Kalaja's shore, <dir:R:wreck_kala_0:hesk> across the sea."},
-			{"t": "talk", "who": "orla", "text": "Bring the cask to Orla at the Crossing.", "ask": "One cask, still sealed.",
-				"say": "Sealed with pitch, and stamped with the keep's mark. My father paid three salt a cask for these.\n\nThe keep sold them to keep its garrison fed. I wonder who it was feeding all those years, after the ships stopped.", "take": ["olive_cask", 1]},
+			# (polish pass: one of six "fetch it from a wreck" tales; this one is a choice)
+			{"t": "choose", "item": "olive_cask", "text": "Bring the cask to Orla, who remembers the ships, or sell it to Marro the Factor, who knows what sixty-year olives fetch.",
+				"opts": [
+					{"who": "orla", "ask": "One cask, still sealed.", "rep": ["hesk", 2],
+						"say": "Sealed with pitch, and stamped with the keep's mark. My father paid three salt a cask for these.\n\nThe keep sold them to keep its garrison fed. I wonder who it was feeding all those years, after the ships stopped."},
+					{"who": "hesk_marro", "ask": "A cask from the olive ship. Still sealed. What will you give?", "give": [["coin", 6]],
+						"say": "Kalaja olives, under the keep's own stamp. There is a house in Saltreach that will pay anything for these.\n\nOrla will not thank you. She has been telling that story since before I came. Here. And if she asks, I found it."},
+				]},
 		], "reward": {"salt": 70, "items": [["stew", 2]], "rep": 2}},
 	"keep": {"title": "The Garrison of the Old Keep", "giver": "orla", "at": "hesk", "after": "done_olives",
 		"pitch": "The Old Keep on Kalaja had a garrison waiting for an enemy that never came. Go and see who is still standing watch.",
@@ -226,7 +232,9 @@ const STORIES := {
 	"seairon": {"title": "Iron from the Sea", "giver": "hal", "at": "kiln",
 		"pitch": "My forge is starving. There is good iron in the wrecks off Cogwright, <dir:R:wreck_cog_1:kiln> across the sea. Ship iron rusts only on the skin.",
 		"steps": [
-			{"t": "recover", "crate": "wreck_cog_1", "item": "sea_iron", "text": "Search the wreck off Cogwright, <dir:R:wreck_cog_1:kiln> across the sea, for its iron."},
+			# (polish pass: a fetch tale given a fight of its own: the hull is not empty)
+			{"t": "nest", "crate": "wreck_cog_1", "text": "Something has nested in the hull of the wreck off Cogwright, <dir:R:wreck_cog_1:kiln> across the sea. Burn it out."},
+			{"t": "recover", "crate": "wreck_cog_1", "item": "sea_iron", "text": "Search the burnt-out hull for its iron."},
 			{"t": "talk", "who": "hal", "text": "Bring the sea iron to Old Hal.", "ask": "Ship iron, as you asked.",
 				"say": "Look at that. Rust on the skin and sound underneath, like I said.\n\nThis will make a good blade, or a better hinge. I will give you one of the first things I make with it.", "take": ["sea_iron", 1]},
 		], "reward": {"salt": 60, "items": [["scrap", 20], ["prybar", 1]], "rep": 2}},
@@ -244,14 +252,21 @@ const STORIES := {
 		"steps": [
 			{"t": "recover", "crate": "wreck_fen_0", "item": "fen_moss", "text": "Search the wreck on the Sunk Fen's shore, <dir:R:wreck_fen_0:saltreach> across the sea, where the moss grows thick."},
 			{"t": "talk", "who": "tamsin", "text": "Bring the moss to Tamsin at Saltreach.", "ask": "Fen moss, damp still.",
-				"say": "That is it. Grey-green, and it smells of nothing at all.\n\nI can make a dressing of it that holds better than anything we have. Take some. And if you ever see more of it, bring it.", "take": ["fen_moss", 1]},
+				"say": "That is it. Grey-green, and it smells of nothing at all.\n\nGive me an hour. There. A dressing of it, the first. Wren on the wall at Cinderwick has had a bite in her arm since the thaw, and it will not close. Take it to her before it costs her the arm.", "take": ["fen_moss", 1], "give": [["salve", 1]]},
+			# (polish pass: a fetch tale that ends with someone to help, not a counter)
+			{"t": "deliver", "item": "salve", "who": "wren", "text": "Carry Tamsin's moss dressing to Wren on the wall at Cinderwick.", "ask": "From Tamsin at Saltreach. Fen moss. Hold still.",
+				"say": "It stings. Good. Nothing has stung in a month; I thought the arm was already gone.\n\nTell Tamsin I will carry her salt for a year. Tell her I said it in front of you."},
 		], "reward": {"salt": 50, "items": [["salve", 3], ["bandage", 3]], "rep": 2}},
 	"lens": {"title": "A Lamp Across the Water", "giver": "aud", "at": "lastlight",
 		"pitch": "The Old Keep on Kalaja had a lamp room. Its lens could throw light ten miles over water. Mine is cracked, and the night is getting closer.",
 		"steps": [
 			{"t": "recover", "crate": "isle_kala_0", "item": "lamp_lens", "text": "Search the Old Keep on Kalaja, <dir:R:isle_kala:lastlight> across the sea, for its lamp lens."},
 			{"t": "talk", "who": "aud", "text": "Bring the lens to Aud at Lastlight.", "ask": "The lens. Not a scratch on it.",
-				"say": "Look at it. Hold it to the sun and it throws a spot you could not look at.\n\nTonight the lamp will be seen from the sea. If anyone is still out there, they will know where the shore is.", "take": ["lamp_lens", 1]},
+				"say": "Look at it. Hold it to the sun and it throws a spot you could not look at.\n\nTonight the lamp will be seen from the sea. If anyone is still out there, they will know where the shore is. And so will everything else. Stay the night with me.", "take": ["lamp_lens", 1]},
+			# (polish pass: a fetch tale that ends by keeping what was fetched)
+			{"t": "watch", "at": "lastlight", "n": 6, "text": "Keep Lastlight through the new lamp's first night: put down six of what comes to the light."},
+			{"t": "talk", "who": "aud", "text": "Speak with Aud at dawn.", "ask": "The lamp held.",
+				"say": "It held. And at the turn of the night, a light answered from the water, far out. Only once.\n\nI do not know who. But someone out there knows where the shore is now."},
 		], "reward": {"salt": 100, "items": [["oil", 4]], "rep": 3}},
 	"coal": {"title": "The Coal Ship", "giver": "gorm", "at": "emberhollow",
 		"pitch": "My grandfather's coal ship went down off Cogwright. There was a chart aboard showing where the good seam was. With it I could keep these fires lit for a generation.",
@@ -1424,6 +1439,8 @@ func step_done(qid: String, stage: int) -> void:
 		w.flags[s.flag] = true
 	if s.has("give"):
 		w.give(s.give)
+	if pays_away(q):
+		w.steps_paid[qid] = maxi(int(w.steps_paid.get(qid, 0)), stage + 1)
 	if s.has("leave") and w.inv.count(str(s.leave[0])) > 0:
 		w.inv.take(str(s.leave[0]), int(s.leave[1]))   # left where the step was done (Hob's string at the Glass Forge)
 		if s.has("left"):
@@ -1454,6 +1471,73 @@ func step_done(qid: String, stage: int) -> void:
 	refresh_hud()
 
 
+# ------------------------------------------------------------------ what a pilgrim away is owed (polish 1.4)
+# The main road's and the told tales' steps give things (the old oil, Benedek's measure) to each pilgrim on hand
+# when the step is done, and a tale's end its reward. A friend who was away when the fellowship went on fell
+# behind for good on a world that keeps going. Each character remembers how far each tale had paid it; on its
+# next coming the rest is paid. The people's daily work is not: what was earned by others' errands stays theirs.
+
+## Whether a tale's gifts are kept for a pilgrim who was away: the main road and the told tales.
+static func pays_away(q: Dictionary) -> bool:
+	return bool(q.get("main", false)) or q.has("story") or str(q.get("id", "")).begins_with("story_")
+
+
+## The things one step gives this pilgrim: its own, and the chosen way's.
+static func step_items(q: Dictionary, stage: int) -> Array:
+	var out: Array = []
+	if stage < 0 or stage >= (q.steps as Array).size():
+		return out
+	var s: Dictionary = q.steps[stage]
+	out.append_array(s.get("give", []))
+	if s.get("t", "") == "choose" and q.has("chose_%d" % stage):
+		var o: Dictionary = s.opts[clampi(int(q["chose_%d" % stage]), 0, s.opts.size() - 1)]
+		out.append_array(o.get("give", []))
+	return out
+
+
+static func end_items(q: Dictionary) -> Array:
+	var r: Dictionary = q.get("reward", {})
+	var out: Array = []
+	if int(r.get("salt", 0)) > 0:
+		out.append(["salt", int(r.salt)])
+	out.append_array(r.get("items", []))
+	return out
+
+
+## How far each kept tale stands now (stages done, and one more once its end is paid): a new pilgrim's
+## reckoning, so nothing from before their time is paid to them.
+func paid_now() -> Dictionary:
+	var out := {}
+	for qid in quests:
+		var q: Dictionary = quests[qid]
+		if pays_away(q):
+			out[qid] = q.steps.size() + 1 if q.state == "done" else int(q.stage)
+	return out
+
+
+## What this pilgrim is owed for the steps and ends done while they were away; marks it paid. Returns the
+## things given.
+func pay_owed() -> Array:
+	var items: Array = []
+	for qid in quests:
+		var q: Dictionary = quests[qid]
+		if not pays_away(q):
+			continue
+		var had := int(w.steps_paid.get(qid, -1))
+		if had < 0:
+			had = 0   # a tale begun while away: its steps all came after this pilgrim's time
+		var upto := int(q.stage)
+		for st in range(had, mini(upto, q.steps.size())):
+			items.append_array(step_items(q, st))
+		var now := upto
+		if q.state == "done":
+			if had <= q.steps.size():
+				items.append_array(end_items(q))
+			now = q.steps.size() + 1
+		w.steps_paid[qid] = maxi(had, now)
+	return items
+
+
 func _finish(q: Dictionary) -> void:
 	if q.has("story"):
 		w.flags["done_" + str(q.story)] = true
@@ -1467,6 +1551,8 @@ func _finish(q: Dictionary) -> void:
 	for it in r.get("items", []):
 		items.append(it)
 	w.give(items)
+	if pays_away(q):
+		w.steps_paid[str(q.id)] = q.steps.size() + 1
 	var at: String = q.get("at", "")
 	if at != "" and int(r.get("rep", 0)) > 0:
 		w.rep[at] = int(w.rep.get(at, 0)) + int(r.rep)
@@ -1800,6 +1886,33 @@ func offers_from(pid: String) -> Array:
 	return out
 
 
+## Whether a task can be let go: the people's daily work can, the beacon road and the tales cannot.
+static func can_drop(q: Dictionary) -> bool:
+	return not q.get("main", false) and not str(q.get("id", "")).begins_with("story_") and str(q.get("state", "")) == "active"
+
+
+## (Host) A task let go: it leaves the journal of the whole fellowship and frees its place, so work that has
+## gone wrong never holds a place for good (polish pass, 2.1). The people offer new work at dawn as ever.
+func rq_drop(by: int, qid: String) -> void:
+	if not Net.authority() or not quests.has(qid) or not can_drop(quests[qid]):
+		return
+	var title: String = quests[qid].title
+	var who: String = str(Net.players[by].name) if Net.online and Net.players.has(by) and by != Net.me() else ""
+	w.shared("_w_qdrop", [qid, who, title])
+
+
+## (Everyone) The task is gone from the journal.
+func on_drop(qid: String, who: String, title: String) -> void:
+	if not quests.has(qid):
+		return
+	_clear_things(qid)
+	quests.erase(qid)
+	if tracked == qid:
+		tracked = "main" if quests.has("main") else ""
+	w.hud.notify(("%s let go of: %s" % [who, title]) if who != "" else "Let go: %s" % title)
+	refresh_hud()
+
+
 func accept(o: Dictionary) -> void:
 	w.shared("_rq_accept", [Net.me(), o.at, o.id if o.id != "" else o.title])
 
@@ -1847,6 +1960,11 @@ func _place_things(qid: String) -> void:
 		_clear_things(qid)
 		return
 	var s := step_of(q)
+	if marks.has(qid + "#lost") and found_at(q, wanted_item(s)) != str(marks[qid + "#lost"]):
+		var lc: String = marks[qid + "#lost"]
+		marks.erase(qid + "#lost")
+		if not marks.values().has(lc):
+			w.crate_unmark(lc)   # handed in at last, or the tale moved on: the lost thing's light goes out
 	if s.is_empty():
 		return
 	if s.t == "nest" and not nests.has(qid):
@@ -1935,6 +2053,14 @@ func cache_items(crate_id: String) -> Array:
 		if s.t == "recover" and s.crate == crate_id and not q.get("cached_%d" % int(q.stage), false):
 			q["cached_%d" % int(q.stage)] = true
 			out.append([s.item, 1])
+		elif s.t in ["talk", "choose", "deliver"]:
+			# A thing found for this tale and lost since (dropped, a satchel gone to the dust, or in the pack
+			# of a friend who has gone home) is where it was found again, once a day: no tale waits for good
+			var it := wanted_item(s)
+			var src := found_at(q, it)
+			if it != "" and src == crate_id and int(q.get("refound_day", -1)) != w.day and not _container_has(crate_id, it):
+				q["refound_day"] = w.day
+				out.append([it, 1])
 		elif s.t == "books":
 			# A keep's chest keeps its day-book, once (each keep its own)
 			for k in books_left(q):
@@ -1942,6 +2068,47 @@ func cache_items(crate_id: String) -> Array:
 					q["cached_" + str(k.book)] = true
 					out.append([k.book, 1])
 	return out
+
+
+## The thing a step wants handed over, or "".
+static func wanted_item(s: Dictionary) -> String:
+	match str(s.get("t", "")):
+		"talk":
+			var take: Array = s.get("take", [])
+			return str(take[0]) if not take.is_empty() else ""
+		"choose", "deliver":
+			return str(s.get("item", ""))
+	return ""
+
+
+## Every item an active step waits to have handed over (a tale's find, a herald's name-plate, a book).
+func wanted_items() -> Dictionary:
+	var out := {}
+	for q in active():
+		var it := wanted_item(step_of(q))
+		if it != "":
+			out[it] = true
+	return out
+
+
+## The crate an earlier step of this quest found a thing in, or "".
+func found_at(q: Dictionary, item: String) -> String:
+	if item == "":
+		return ""
+	var steps: Array = q.steps
+	for k in range(mini(int(q.stage), steps.size()) - 1, -1, -1):
+		var e: Dictionary = steps[k]
+		if str(e.get("t", "")) == "recover" and str(e.get("item", "")) == item:
+			return str(e.crate)
+	return ""
+
+
+func _container_has(crate_id: String, item: String) -> bool:
+	if not w.containers.has(crate_id):
+		return false
+	var b := Inventory.new(14)
+	b.from_data(w.containers[crate_id])
+	return b.count(item) > 0
 
 
 ## What a person may say about the work at hand: [label, callable].
@@ -1964,6 +2131,8 @@ func talk_options(pid: String) -> Array:
 					continue   # a piece to show, not yet made
 				if take.is_empty() or w.inv.count(take[0]) >= int(take[1]):
 					out.append([WPlaces.words(s.ask), _turn_in.bind(q.id, int(q.stage), s)])
+				elif found_at(q, str(take[0])) != "":
+					out.append([LOST_ASK, _lost_it.bind(str(q.id), found_at(q, str(take[0])), str(take[0]))])
 			"gather":
 				if w.inv.count(s.item) >= int(s.n):
 					out.append([WPlaces.words(s.ask), _turn_in.bind(q.id, int(q.stage), s)])
@@ -1982,6 +2151,17 @@ func talk_options(pid: String) -> Array:
 							for i in RIDDLE_ANSWERS.size():
 								out.append([str(RIDDLE_ANSWERS[i][0]), _answer_riddle.bind(q.id, int(q.stage), str(k.land), i)])
 	return out
+
+
+## A pilgrim who has lost what a tale found can ask, and is sent back to where it was found (polish pass).
+const LOST_ASK := "I've lost it."
+const LOST_SAY := "Then go back where you found it. Things like that find their way home. It will be there again."
+
+func _lost_it(qid: String, crate_id: String, item: String) -> String:
+	if not marks.has(qid + "#lost"):
+		marks[qid + "#lost"] = crate_id
+		w.crate_mark(crate_id, item)
+	return LOST_SAY
 
 
 func _turn_in(qid: String, stage: int, s: Dictionary) -> String:

@@ -186,6 +186,10 @@ func _skills():
 
 ## Shots heard striking home: a wet thud in flesh, a ring off the gilded faces.
 static var heard_matter := {}
+## A hit is heard over the tail of the shot (bible, Feel: "a wet or hard thud, louder than the gun's tail");
+## it was 15 to 20 dB under the shot itself. Polish pass, 4.1: a feel value, in PLAYTEST.md.
+const IMPACT_DB := -4.0
+const IMPACT_DB_METAL := -2.0
 
 
 func _impact_sounds(hits: Dictionary) -> void:
@@ -197,7 +201,7 @@ func _impact_sounds(hits: Dictionary) -> void:
 		# Each thing struck sounds of what it is made of: flesh, iron, glass, bone, a ghost's cold air, a shell
 		var mt: String = t.matter() if t.has_method("matter") else "flesh"
 		var snd: Array = LesserSpeeb.MATTER.get(mt, ["hit_flesh", 1.0])
-		player.get_parent().sfx(snd[0], -6 if mt == "metal" else -9, t.global_position + Vector3(0, 0.8, 0), float(snd[1]))
+		player.get_parent().sfx(snd[0], IMPACT_DB_METAL if mt == "metal" else IMPACT_DB, t.global_position + Vector3(0, 0.8, 0), float(snd[1]))
 		heard_matter[mt] = int(heard_matter.get(mt, 0)) + 1
 
 
@@ -1138,6 +1142,8 @@ var _flame_snd: AudioStreamPlayer
 var _flame_hold := 0.0
 ## How loud one's own shot is played: the recordings are sharp cracks, quiet beside a growl, so they go in hot
 ## (the Guns line has a limiter). The flamer's roar never stops while held, so it sits well under them.
+const CLIMB_MAX := 1.2    ## how far a held burst's climb builds (shots' worth / 10)
+const AUTO_KICK := 0.22   ## the Machine Gun's kick: the automatics climb by their kick against it
 const GUN_DB := 9.0
 const FLAME_DB := -15.0
 ## Each gun as loud as its round: real loudness (peak dB SPL at the shooter) mapped into the game at
@@ -1322,8 +1328,10 @@ func _try_fire() -> void:
 	player.shake(0.18 * float(s.kick) * (1.0 - 0.5 * _aim) * steady)
 	var climb := 0.045 * float(s.kick) * (1.0 - 0.5 * _aim) * steady
 	if s.mode in ["auto", "spin"]:
-		_climb += 0.1
-		climb = (0.008 + 0.006 * _climb) * steady
+		# A held burst climbs, each gun by its own kick, and the climb stops growing once it is at its worst
+		# (it grew without end before: the minigun reached about 68 degrees a second; polish pass, 4.3)
+		_climb = minf(_climb + 0.1, CLIMB_MAX)
+		climb = (0.008 + 0.006 * _climb) * steady * clampf(float(s.kick) / AUTO_KICK, 0.5, 1.5)
 	var was := player.pitch
 	player.pitch = minf(player.pitch + climb, 1.45)
 	_pull = minf(_pull + player.pitch - was, 0.4)
@@ -1446,7 +1454,31 @@ func _try_fire() -> void:
 	LesserSpeeb.harm_pierce = 1.0
 	LesserSpeeb.harm_arm = ""
 	_impact_sounds(hits)
+	_gun_stop(hits)
 	_practise(gun(), hits)
+
+
+## The heavy guns hold the world still for a frame or two when a round lands in a body (bible, Feel: "1 to 2
+## frames of hit-stop on heavy guns"), a little longer on a kill. Light and automatic guns never do: a held
+## burst would stutter. Polish pass, 4.2.
+const HEAVY_STOP := {"sniper": 0.034, "hand_cannon": 0.034, "revolver": 0.025, "shotgun": 0.025, "autoshotgun": 0.017, "carbine": 0.025}
+static var gun_stops := 0   ## (for the tests)
+static var last_gun_stop := 0.0
+
+func _gun_stop(hits: Dictionary) -> void:
+	if hits.is_empty() or not HEAVY_STOP.has(gun()):
+		return
+	var killed := false
+	var body := false
+	for t in hits:
+		if is_instance_valid(t) and t.has_method("is_alive"):
+			body = true
+			killed = killed or not t.is_alive()
+	if not body:
+		return
+	gun_stops += 1
+	last_gun_stop = float(HEAVY_STOP[gun()]) * (1.5 if killed else 1.0)
+	_hit_stop(last_gun_stop, hits.keys())
 
 
 ## Applies harm to each struck thing and shows the hit marker once.

@@ -3447,6 +3447,15 @@ func _draw_journal() -> void:
 	if t is Vector3:
 		var tv: Vector3 = t
 		side.add_child(_action("Show on the map", func(): open_map(); _map_zoom = maxf(_map_zoom, 2.5); _map_center_on(tv)))
+	if WQuests.can_drop(q):
+		# The people's daily work can be let go, to free its place (asked twice, so it is never let go by a slip)
+		if _jdrop != q.id:
+			side.add_child(_action("Let it go", func(): _jdrop = q.id; _draw_journal(), "", DIM))
+		else:
+			side.add_child(_action("Let it go? Press again", func(): _jdrop = ""; w.shared("_rq_qdrop", [Net.me(), q.id]), "", GOLD))
+
+
+var _jdrop := ""   ## the task asked once to be let go
 
 
 func _quest_row(q: Dictionary) -> Button:

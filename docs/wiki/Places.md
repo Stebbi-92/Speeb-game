@@ -71,7 +71,7 @@ The waste is scattered with ruins of six old kinds: caravan wrecks, fallen shrin
 
 **Something may be there already.** Now and then, as a ruin's guard rises, something else is there too, more often where the danger is higher:
 
-- **A squatter** by a little fire, most often on the gentle ground. Share a meal (stew, meat or raw meat) and they open their bundle for you: rounds, salt, papers, matches and the like. Some of them have a word about the ruins near by.
+- **A squatter** by a little fire, most often on the gentle ground. Share a meal (stew, meat or raw meat) and they open their bundle for you: rounds, salt, papers, matches and the like. Some of them have a word about the ruins near by. Fed, a squatter also tells of a heap of salvage at the nearest other ruin: it is marked in What Now, and its chest gives a bundle of scrap to the first who opens it.
 - **A wired cache** under a cairn, its lid wired to a charge. Crouch to ease the wire off and the box is yours. Stand, and it goes off in your face, and you get half of what it held.
 - **A nest** of the land's forms (spiders, swarms, howlers), from danger 2. Clear them off it, then search it: bone, hide, feathers, coin, rounds, now and then a fine fitting.
 

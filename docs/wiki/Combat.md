@@ -1,6 +1,7 @@
 # Combat
 
 - **Read the bite.** Biting creatures gather themselves first: the head swells and glows. Then they lunge. If you are out of reach when it lands, it misses.
+- **Read the spring.** Charges, leaps and spits are gathered too. A Bone Hauler stops and roars, and a lane is marked on the ground: step out of it before it runs. Leapers crouch for about a third of a second. A spitter hums three rising notes, and lets fly at where you were standing. On the harder settings each gathering is shorter.
 - **Dodge** with Q. A quick step in the way you are moving (or back, standing still). For a moment, bites pass by you.
 - **Stamina.** Running, dodging and blade swings use the bar at the bottom of the screen. It refills after a breath. When it runs out you are winded and cannot run or dodge until a quarter has come back. It refills slower when you are tired, starving or in heavy armour.
 - **The blade.** Press the blade key to take it in hand (4). Tap fire to swing, or hold fire and let go for a heavy blow that hits twice as hard and reaches further. Hold aim to guard: a blow from the front does a quarter of its harm but costs stamina. Raise the guard just as a blow lands (within a quarter of a second) for a **perfect guard**: it costs nothing, and the creature reels open for over a second. A landed blow holds time for a blink when playing alone; with others, the struck creature freezes for a blink and your view jolts.
@@ -23,7 +24,8 @@
 - **Packs.** Creatures come in mixed packs: one leader (a heavy, a caster or a howler), two to four lesser ones, and sometimes one that strikes from afar.
 - **Champions.** In danger 3 and 4 lands, about one creature in fifteen is a champion, with a gold name. It has double health, better loot, and one trait: **Swift** (faster), **Plated** (iron plate), **Burning** (sets you alight), **Splitting** (breaks into two when slain) or **Warded** (shots to the body do half; aim for the head).
 - **What they leave.** Slain creatures often leave a few rounds, usually for a gun you carry. They never leave healing.
-- **Recoil.** Each gun pulls sideways in its own fixed way, the same every time. Pull against it, and fire in short strings.
+- **Recoil.** Each gun pulls sideways in its own fixed way, the same every time. Pull against it, and fire in short strings. A held burst climbs only so far, and the lighter guns climb less.
+- **Weight.** When a heavy gun's round lands in a body (the rifle, the revolver, the hand cannon, the shotguns, the carbine), the world holds still for a moment, a little longer on a kill.
 - **Practice.** Each gun and the blade get better the more you hit with them, through ten ranks. A practised hand also sways less down the sights: at the top rank the sway is about half.
 - **Sway.** Down the sights your aim sways a little, and the shot goes where the sights are. Heavy guns and rifles sway more, pistols less, and a foregrip steadies it. Walking or being winded makes it worse.
 - **Warnings.** The far forms warn before their ways: dust boils where a burrower will come up, a flicker crackles behind you before it appears, the ground hisses before a geyser bursts, ravens gather over a raven mask before they fly at you, a choir is heard singing, and a stalker rustles in the grass. (The far forms walk only in the dev menu until their lands arrive.)

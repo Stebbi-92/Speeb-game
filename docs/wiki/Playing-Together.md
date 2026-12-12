@@ -46,6 +46,11 @@ Joining from the internet list or by code works whatever the host's router is, w
 
 The more who walk together, the more the waste sends: more forms at night, at ruins, on the roads and in the vaults, each a little harder to bring down, and the great ones much harder. The first four count in full; past four, each counts for half. At nightfall the game says how much harder the night will be.
 
+The waste counts those **near** a fight, not the whole fellowship: two at a ruin while the others are at sea meet forms made for two, and a roadside event is sized for those within a few hundred paces of it. At night, the walkers come for each player in turn, so nobody far off is left with nothing.
+
+- **Your compass is your own.** When a friend takes up a tale you hear of it, but your compass moves to it only if you are following nothing else.
+- **Away for a while?** The main road's and the told tales' steps give things to everyone on hand (the old oil, Benedek's measure), and a tale's end its reward. If you were away when the fellowship went on, it is in your pack the next time you come. The people's daily errands are not paid to those who were away.
+
 The world belongs to the host and is saved on the host's computer. Each player's own character (pack, skills, map) is kept on their own computer, for that world.
 
 ## A dedicated server

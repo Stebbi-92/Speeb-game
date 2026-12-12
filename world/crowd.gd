@@ -11,12 +11,16 @@ const PER_BOSS := 0.35      ## a great one's strength, for each pilgrim past the
 const ALIVE_CAP := 90       ## never more forms than this awake at once, however many walk
 
 static var fake := 0        ## the dev menu's pretend fellowship, for trying a crowd alone (0 = off)
+## Pretend pilgrims standing at these places (for the tests: a fellowship split across the waste).
+static var fake_at: Array = []
 
 
 ## How many walk the waste now (at least one).
 static func count(w) -> int:
 	if fake > 0:
 		return fake
+	if not fake_at.is_empty():
+		return clampi(fake_at.size(), 1, MAX)
 	var n := 1
 	if w != null and w.has_method("targets"):
 		n = maxi(1, w.targets().size())
@@ -28,6 +32,11 @@ static func near(w, at: Vector3, reach := 70.0) -> int:
 	if fake > 0:
 		return fake
 	var n := 0
+	if not fake_at.is_empty():
+		for q in fake_at:
+			if (q as Vector3).distance_to(at) < reach:
+				n += 1
+		return clampi(n, 1, MAX)
 	if w != null and w.has_method("targets"):
 		for t in w.targets():
 			if t.global_position.distance_to(at) < reach:
@@ -71,6 +80,13 @@ static func share(w, at: Vector3, reach := 70.0) -> float:
 
 static func hp(w) -> float:
 	return 1.0 + PER_HP * (weight(w) - 1.0)
+
+
+## A common form's strength, grown for the pilgrims near where it rises, not for the whole fellowship: two at
+## a ruin while four others sail the Dark Sea meet forms made for two (polish 1.2).
+const NEAR_FOE := 120.0
+static func hp_near(w, at: Vector3, reach := NEAR_FOE) -> float:
+	return 1.0 + PER_HP * (weight_of(near(w, at, reach)) - 1.0)
 
 
 static func boss(w) -> float:

@@ -6,6 +6,9 @@ extends Node
 
 const EVERY := Vector2(300.0, 540.0)   ## seconds between events (host)
 const LAST := 420.0                    ## an event left alone fades after this long
+## An event rises 140-300 m from one pilgrim: it is sized for those within this reach of it, not for friends
+## across the sea (polish 1.2).
+const NEAR_EVENT := 360.0
 const KINDS := {
 	"caravan": {"name": "A caravan under attack", "say": "Shots and screaming: a caravan is under attack", "color": Color(1.0, 0.75, 0.3, 0.2)},
 	"star": {"name": "A fallen star", "say": "Something bright fell out of the sky", "color": Color(0.6, 0.85, 1.0, 0.22)},
@@ -169,7 +172,7 @@ func host_tick(delta: float) -> void:
 			"mirror":
 				if not e.get("sprung", false) and w.targets().any(func(t): return (t as Node3D).global_position.distance_to(e.pos) < MIRROR_NEAR):
 					e.sprung = true
-					for k in WCrowd.scale(w, randi_range(3, 5)):
+					for k in WCrowd.scale_near(w, e.pos, randi_range(3, 5)):
 						var f = w._spawn_one("canyon_strider" if k % 3 != 2 else "saltrifle", e.pos, 10.0, 18.0, true)
 						if f:
 							e.foes.append(f)
@@ -181,7 +184,7 @@ func host_tick(delta: float) -> void:
 				if w.targets().any(func(t): return Vector2((t as Node3D).global_position.x, (t as Node3D).global_position.z).distance_to(Vector2(hp.x, hp.z)) < WBowls.HERD_CATCH):
 					e.held = float(e.get("held", 0.0)) + delta
 				if float(e.get("held", 0.0)) >= WBowls.HERD_CATCH_SECS:
-					for k in WCrowd.scale(w, randi_range(3, 5)):
+					for k in WCrowd.scale_near(w, hp, randi_range(3, 5)):
 						var f = w._spawn_one(["unlit_gun", "unlit_blade", "unlit_gun", "grass_stalker"][k % 4], hp, 3.0, 10.0, true)
 						if f:
 							e.foes.append(f)
@@ -277,23 +280,23 @@ func _start_one(near = null) -> void:
 					if f:
 						e.foes.append(f)
 			"swarm":
-				for k in WCrowd.scale(w, randi_range(4, 6)):
+				for k in WCrowd.scale_near(w, p, randi_range(4, 6), NEAR_EVENT):
 					var f = w._spawn_one("box_cat", p, 3.0, 12.0, true)
 					if f:
 						e.foes.append(f)
 			"geysers":
-				for k in WCrowd.scale(w, randi_range(4, 6)):
+				for k in WCrowd.scale_near(w, p, randi_range(4, 6), NEAR_EVENT):
 					var f = w._spawn_one("geyser_wight" if k % 3 != 2 else "rime_walker", p, 3.0, 12.0, true)
 					if f:
 						e.foes.append(f)
 			"lightsout":
 				var dark: Array = ["flicker", "flicker", "archivist_hand", "glass_crawler"]
-				for k in WCrowd.scale(w, randi_range(4, 6)):
+				for k in WCrowd.scale_near(w, p, randi_range(4, 6), NEAR_EVENT):
 					var f = w._spawn_one(dark[k % dark.size()], p, 3.0, 12.0, true)
 					if f:
 						e.foes.append(f)
 			"hatches":
-				for k in WCrowd.scale(w, randi_range(5, 7)):
+				for k in WCrowd.scale_near(w, p, randi_range(5, 7), NEAR_EVENT):
 					var f = w._spawn_one("tunnel_unlit" if k % 3 != 2 else "unlit_gun", p, 2.0, 12.0, true)
 					if f:
 						e.foes.append(f)
@@ -303,20 +306,20 @@ func _start_one(near = null) -> void:
 					var f = w._spawn_one("herd_ghost", p, 6.0, 14.0, true)
 					if f:
 						e.foes.append(f)
-				for k in WCrowd.scale(w, randi_range(2, 4)):
+				for k in WCrowd.scale_near(w, p, randi_range(2, 4), NEAR_EVENT):
 					var f = w._spawn_one("grass_stalker" if k % 3 != 2 else "howler", p, 4.0, 14.0, true)
 					if f:
 						e.foes.append(f)
 			"dustwall":
 				# They come out of the dust, from all round the caravan
 				var dust := ["canyon_strider", "dust_choir", "gaunt", "canyon_strider", "saltrifle"]
-				for k in WCrowd.scale(w, randi_range(4, 6)):
+				for k in WCrowd.scale_near(w, p, randi_range(4, 6), NEAR_EVENT):
 					var f = w._spawn_one(dust[k % dust.size()], p, 12.0, 22.0, true)
 					if f:
 						e.foes.append(f)
 			"crew":
 				# The fog's own come at the crew; put them down, and the crew get up to walk
-				for k in WCrowd.scale(w, randi_range(3, 5)):
+				for k in WCrowd.scale_near(w, p, randi_range(3, 5), NEAR_EVENT):
 					var f = w._spawn_one("rime_walker" if k % 3 != 2 else "raven_mask", p, 6.0, 14.0, true)
 					if f:
 						e.foes.append(f)

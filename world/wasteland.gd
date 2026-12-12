@@ -2762,6 +2762,9 @@ func _completion_check() -> void:
 
 
 var rewards_had := {}   ## the completion rewards this pilgrim has had
+## How far each kept tale has paid this pilgrim (WQuests.pay_owed); null until the character is read.
+var steps_paid := {}
+var _paid_known := false
 
 
 ## A fire beyond any before it: what it opens, for everyone.
@@ -5335,7 +5338,7 @@ func spawn_at(kind: String, p: Vector3) -> LesserSpeeb:
 		if LesserSpeeb.BOSSES.has(kind):
 			tp = mini(tp, 4)
 		var land: float = TIER_HP[tp - 1]
-		var m: float = land * vow_mult(p, 1.3) * (WCrowd.hp(self) if e.boss == "" else 1.0)
+		var m: float = land * vow_mult(p, 1.3) * (WCrowd.hp_near(self, p) if e.boss == "" else 1.0)
 		e.hp *= m
 		e.max_hp *= m
 		# Plate thickens with the land too, so piercing rounds and the Sledge stay worth carrying
@@ -7132,6 +7135,7 @@ func _rq_open(by: int, id: String) -> void:
 			Net.call_peer(by, "_w_fleet_find", [sfind])
 		if heaps:
 			heaps.on_open(by, id)   # a heap of the plate grind, once
+			heaps.salvage_open(by, id)   # a squatter's salvage, once
 		if settlers:
 			settlers.on_open(id)    # a settler's favour's find, once
 		var cache := quests.cache_items(id)
@@ -7592,10 +7596,13 @@ func _age_satchels() -> void:
 			near.append(avatars[id].global_position)
 	var keep: Array = []
 	var gone: Array = []
+	var wanted: Dictionary = quests.wanted_items() if quests else {}
 	for sid in satchels:
 		var s: Dictionary = satchels[sid]
 		if s.grave or s.get("keep", false):
 			continue
+		if _holds_any(sid, wanted):
+			continue   # what a tale waits for is never let go to the dust (polish pass)
 		var by_someone := false
 		for q in near:
 			if Vector2(q.x - s.pos.x, q.z - s.pos.z).length() < 80.0:
@@ -7613,6 +7620,16 @@ func _age_satchels() -> void:
 		gone.append_array(keep.slice(0, satchels.size() - gone.size() - SATCHEL_MAX))
 	for sid in gone:
 		shared("_w_satchel_gone", [sid])
+
+
+## Whether a satchel holds any of these items.
+func _holds_any(sid: String, items: Dictionary) -> bool:
+	if items.is_empty():
+		return false
+	for it in containers.get(sid, []):
+		if it != null and it is Array and items.has(str(it[0])):
+			return true
+	return false
 
 
 ## A soft column of light over something left on the ground, and motes rising from it, so a drop is seen
@@ -8607,6 +8624,38 @@ func safe_keep_pos() -> Vector3:
 	return p
 
 
+## "I'm stuck" from the pause menu (polish, AUDIT 6): not while a fight is on you or a flame is being kept near
+## (it was a free escape from a vigil or a foe), once a minute at most, and off any boat seat or cat first. Returns
+## what was said.
+const UNSTICK_EVERY := 60.0
+const UNSTICK_FIGHT := 30.0
+var _unstick_at := -1000.0
+
+func ask_unstick() -> String:
+	var now := Time.get_ticks_msec() / 1000.0
+	var p: Vector3 = player.global_position
+	var why := ""
+	if now - _unstick_at < UNSTICK_EVERY:
+		why = "You only just found your feet. Try to walk out first (%d s)." % int(ceil(UNSTICK_EVERY - (now - _unstick_at)))
+	elif enemies.any(func(e): return is_instance_valid(e) and e.is_alive() and e.mind == "hunt" and e.global_position.distance_to(p) < UNSTICK_FIGHT):
+		why = "Not with something hunting you. Deal with it, or run."
+	else:
+		for i in vigils:
+			if int(i) < beacon_nodes.size() and (beacon_nodes[int(i)].pos as Vector3).distance_to(p) < 60.0:
+				why = "Not while the flame is being kept. Stay with it."
+				break
+	if why != "":
+		hud.notify(why)
+		return why
+	_unstick_at = now
+	if player.vessel != null:
+		_leave_boat(player.vessel)
+	if player.mount != null:
+		dismount()
+	unstick(false)
+	return ""
+
+
 ## Sets the pilgrim back on good ground: straight up onto the surface when under it, or else back to
 ## where they last stood freely (a few seconds ago), or the nearest town if there is no such place.
 func unstick(fell_through := false) -> void:
@@ -9347,10 +9396,22 @@ func _night_grit(e) -> void:
 		e.max_hp *= NIGHT_HP
 
 
+var _wave_turn := 0
+
+## Who the night comes for first, turn and turn about: the cap on the waking is shared, and served in a fixed
+## order the host took the whole night and a friend far off met nothing (polish 1.2).
+func _wave_order(tg: Array) -> Array:
+	if tg.size() <= 1:
+		return tg
+	var off := _wave_turn % tg.size()
+	_wave_turn += 1
+	return tg.slice(off) + tg.slice(0, off)
+
+
 ## One round of the night's walkers, k times the usual size. Returns those it brought.
 func _night_wave(k := 1.0) -> Array:
 	var made: Array = []
-	var tg := targets()
+	var tg := _wave_order(targets())
 	if tg.is_empty():
 		return made
 	var cap := mini(int(WCrowd.scale(self, 10 + mini(nights, 10)) * (1.25 if night_theme == "long" else 1.0) * float(WRules.pace()[0])), WCrowd.ALIVE_CAP)
@@ -9754,7 +9815,7 @@ func faith_for(e: LesserSpeeb) -> float:
 func on_enemy_slain(e: LesserSpeeb) -> void:
 	life_kill()
 	kills += 1
-	kill_line()
+	kill_spoken()
 	Game.add_kill(e.kind)
 	streak += 1
 	_streak_t = 3.5
@@ -10804,6 +10865,23 @@ func _rq_hello(by: int) -> void:
 	if open_sea and not open_sea.ev.is_empty():
 		var se: Dictionary = open_sea.ev
 		Net.call_peer(by, "_w_sea4", ["start", [int(se.id), str(se.kind), se.pos, se.dir, str(se.who)]])
+	_catch_up_fights(by)
+
+
+## A newcomer who walks in while the fellowship is fighting sees the fight: the flames being kept at the
+## beacons and the shrine-bowls, and the seventh night's raid on the camps (none of them are in the world's
+## save, so the snapshot does not carry them). Polish pass, docs/polish/LOG.md.
+func _catch_up_fights(by: int) -> void:
+	for i in vigils:
+		Net.call_peer(by, "_w_vigil", [int(i), float(vigils[i])])
+	for land in bowl_vigils:
+		Net.call_peer(by, "_w_bowl_vigil", [str(land), float(bowl_vigils[land])])
+	if not great.is_empty() and night:
+		var spots: Array = great.get("spots", [])
+		for c in spots:
+			Net.call_peer(by, "_w_great", [c, str(great.get("host", "pilgrims"))])
+		if spots.is_empty():
+			Net.call_peer(by, "_w_great", [Vector3.INF, str(great.get("host", "pilgrims"))])
 
 
 ## A newcomer asks again now and then while nothing of the world has come (a first word may be lost).
@@ -11006,7 +11084,7 @@ func char_data() -> Dictionary:
 	return {
 		"v": 2, "inv": inv.to_data(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
-		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had,
+		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had, "paid": steps_paid,
 		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved,
 		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(),
 	}
@@ -11043,6 +11121,9 @@ func apply_char(d: Dictionary) -> void:
 	surveys = d.get("surveys", {}) if d.get("surveys") is Dictionary else {}
 	slain_kinds = d.get("slain", {}) if d.get("slain") is Dictionary else {}
 	rewards_had = d.get("completed", {}) if d.get("completed") is Dictionary else {}
+	_paid_known = d.get("paid") is Dictionary
+	steps_paid = d.get("paid", {}) if _paid_known else {}
+	_settle_owed()
 	rest = clampf(float(d.get("rest", 100.0)), 0.0, 100.0)
 	if player and player.relics:
 		player.relics.faith = clampf(float(d.get("faith", 0.0)), 0.0, 1.0)   # a new pilgrim starts with none
@@ -11158,6 +11239,24 @@ func _load_world() -> void:
 		quests.refresh_offers()
 
 
+## Once the world's tales are known: a pilgrim back from away is paid what the fellowship's steps gave while
+## they were gone; one new to this world (or from a save before this was kept) is reckoned from now.
+func _settle_owed() -> void:
+	while not ready_world and is_inside_tree():
+		await get_tree().create_timer(0.5, false).timeout
+	if not is_inside_tree():
+		return
+	if not _paid_known:
+		steps_paid = quests.paid_now()
+		_paid_known = true
+		return
+	var owed: Array = quests.pay_owed()
+	if not owed.is_empty():
+		give(owed)
+		hud.notify("While you were away, the fellowship's road went on.\nWhat it gave you is in your pack.")
+		char_save_soon()
+
+
 func _load_character() -> void:
 	if world_uid == "":
 		while world_uid == "" and is_inside_tree():
@@ -11175,6 +11274,9 @@ func _load_character() -> void:
 		apply_char(d)
 		return
 	# Cast out with almost nothing, and shown the first steps
+	_paid_known = false
+	steps_paid = {}
+	_settle_owed()
 	if guide:
 		guide.begin(0)
 	kindled = []   # a new pilgrim has lit nothing yet, whatever the fellowship has
@@ -11363,6 +11465,19 @@ func _w_door(pid: int, open: bool) -> void:
 	builder._w_door(pid, open)
 
 
+## A task of the people's daily work let go (WQuests.rq_drop).
+func _rq_qdrop(by: int, qid: String) -> void:
+	quests.rq_drop(by, qid)
+
+
+func _w_qdrop(qid: String, who: String, title: String) -> void:
+	quests.on_drop(qid, who, title)
+	if ui:
+		ui.journal_dirty = true
+	if ready_world:
+		autosave_soon(5.0)
+
+
 func _rq_qadvance(qid: String, stage: int) -> void:
 	quests.advance(qid, stage)
 
@@ -11458,19 +11573,28 @@ func _w_near(at: Vector3, yaw: float) -> void:
 	hud.notify("You join the others.")
 
 
-## A quest taken up by anyone in the fellowship: all of them follow it on the compass.
+## A quest taken up by anyone in the fellowship. The one who took it follows it on the compass; the others
+## hear of it, and follow it only if they follow nothing else (it moved everyone's compass before, so a friend
+## mid-way through their own tale lost it each time another took one up; polish 1.3).
 func _w_taken(by: int, qid: String) -> void:
 	if not quests.quests.has(qid):
 		return
 	if by == Net.me() or not Net.online:
 		_w_track(qid)
 		return
-	quests.tracked = qid
+	if follows_taken():
+		quests.tracked = qid
 	quests.refresh_hud()
 	sfx("bell", -8, null, 1.3)
 	hud.notify("%s took up: %s\n%s" % [Net.name_of(by), quests.quests[qid].title, quests.step_text(quests.quests[qid])])
 	if ui:
 		ui.journal_dirty = true
+
+
+## Whether a tale a friend takes up should take over this pilgrim's compass: only if it follows nothing live.
+func follows_taken() -> bool:
+	var t: String = quests.tracked
+	return t == "" or not quests.quests.has(t) or str(quests.quests[t].get("state", "")) != "active"
 
 
 func _w_track(qid: String) -> void:
@@ -12674,6 +12798,29 @@ func debug_kickhost() -> void:
 			break
 	await get_tree().create_timer(60.0).timeout
 	print("KICKHOST after players=%d" % Net.players.size())
+	get_tree().quit()
+
+
+## Testing aid (host): keeps a vigil burning at the first beacon, so a newcomer walks into it.
+func debug_fighthost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	shared("_w_vigil", [0, 900.0])
+	print("FIGHTHOST ready vigils=%s" % vigils.keys())
+	await get_tree().create_timer(150.0).timeout
+	get_tree().quit()
+
+
+## Testing aid (joiner): once its world has come, says whether it sees the vigil the host is keeping.
+func debug_fightclient() -> void:
+	var t := 0
+	while not ready_world and t < 120:
+		await get_tree().create_timer(1.0).timeout
+		t += 1
+	await get_tree().create_timer(4.0).timeout
+	var b: Dictionary = beacon_nodes[0] if beacon_nodes.size() > 0 else {}
+	print("FIGHTCLIENT ready=%s vigil=%s left=%d flame=%s" % [ready_world, vigils.has(0), int(vigils.get(0, 0.0)), b.flame.visible if not b.is_empty() else false])
 	get_tree().quit()
 
 
@@ -14053,6 +14200,61 @@ func great_book(land: String) -> String:
 		if not flags.has("found_" + bk) and not flags.has(bk):
 			return bk
 	return ""
+
+
+## Testing aid (polish pass, 2.1): a task of the daily work can be let go and frees its place; the beacon road
+## and the tales cannot be.
+func debug_qdrop() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	quests.refresh_offers()
+	var errand := ""
+	for k in quests.offers:
+		for o in quests.offers[k]:
+			if errand == "" and str(o.id) == "":
+				errand = str(o.title)
+				quests.rq_accept(Net.me(), str(k), errand)
+	var eq := ""
+	for qid in quests.quests:
+		if str(qid).begins_with("q") and quests.quests[qid].state == "active":
+			eq = str(qid)
+	quests.rq_accept(Net.me(), "cinderwick", "story_wagon")
+	var n0: int = quests.active().size()
+	var can_e: bool = eq != "" and WQuests.can_drop(quests.quests[eq])
+	var can_s: bool = quests.quests.has("story_wagon") and WQuests.can_drop(quests.quests["story_wagon"])
+	var can_m: bool = WQuests.can_drop(quests.quests["main"])
+	quests.tracked = eq
+	shared("_rq_qdrop", [Net.me(), eq])
+	shared("_rq_qdrop", [Net.me(), "story_wagon"])
+	shared("_rq_qdrop", [Net.me(), "main"])
+	await get_tree().create_timer(0.3).timeout
+	print("QDROP errand=%s can=%s,%s,%s gone=%s kept=%s,%s freed=%s untracked=%s" % [eq != "", can_e, can_s, can_m, not quests.quests.has(eq), quests.quests.has("story_wagon"), quests.quests.has("main"), quests.active().size() == n0 - 1, quests.tracked != eq])
+	get_tree().quit()
+
+
+## Testing aid (polish pass, 2.3): a satchel holding what a tale waits for (here the wagon's keepsake, as a
+## herald's name-plate would be) does not blow away at dawn; an ordinary one beside it does.
+func debug_questsatchel() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	quests.refresh_offers()
+	quests.rq_accept(Net.me(), "cinderwick", "story_wagon")
+	var q: Dictionary = quests.quests.get("story_wagon", {})
+	if not q.is_empty():
+		q.stage = 2   # at the hand-in to Tobin
+	var far := player.global_position + Vector3(400, 0, 0)
+	day = 10
+	var before := satchels.keys()
+	_rq_satchel(0, far, [["keepsake", 1]], false)
+	_rq_satchel(0, far + Vector3(0, 0, 6), [["bone", 1]], false)
+	await get_tree().process_frame
+	var made: Array = satchels.keys().filter(func(k): return not k in before)
+	day = 20
+	_age_satchels()
+	await get_tree().process_frame
+	var wanted: bool = quests.wanted_items().has("keepsake")
+	print("QUESTSATCHEL taken=%s wanted=%s kept=%s plain_gone=%s" % [not q.is_empty(), wanted, made.size() == 2 and satchels.has(made[0]), made.size() == 2 and not satchels.has(made[1])])
+	get_tree().quit()
 
 
 ## Testing aid: shares of loot that belong to another pilgrim are kept but not seen, and stay theirs through a save.
@@ -16120,6 +16322,436 @@ func debug_combat() -> void:
 	get_tree().quit()
 
 
+## Testing aid (polish pass, 3.1): springs and spits are gathered before they come. A hauler stops, roars and
+## marks its lane before it charges; a rusher crouches before it leaps; a spitter hums before it spits. Each
+## gap is measured in the game's own time; a pilgrim who steps out of the hauler's lane during it is not struck.
+## A fellowship split across the waste: foes rising by two pilgrims are made for two, not for the whole
+## fellowship; an event far from the others is sized for those near it; the night serves each in turn.
+func debug_crowdnear() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	dev.go(dev.spot_in("ash"))
+	await get_tree().create_timer(0.5).timeout
+	var at: Vector3 = player.global_position
+	var far := at + Vector3(900, 0, 0)
+	WCrowd.fake_at = [at, at + Vector3(6, 0, 0), far, far + Vector3(4, 0, 0), far + Vector3(0, 0, 5), far + Vector3(3, 0, 3)]
+	var all6: int = WCrowd.count(self)
+	var e = spawn_at("rusher", at + Vector3(25, 1, 0))
+	var got: float = e.max_hp / (float(LesserSpeeb.KINDS.rusher.hp) * Game.difficulty_scale("hp"))
+	var land: float = TIER_HP[tier_at(at + Vector3(25, 1, 0)) - 1] * vow_mult(at + Vector3(25, 1, 0), 1.3)
+	var two: bool = is_equal_approx(got / land, WCrowd.hp_near(self, at)) and is_equal_approx(WCrowd.hp_near(self, at), 1.0 + WCrowd.PER_HP)
+	e.die(false)
+	var ev_here: int = WCrowd.scale_near(self, at + Vector3(200, 0, 0), 10, WEvents.NEAR_EVENT)
+	var ev_all: int = WCrowd.scale(self, 10)
+	WCrowd.fake_at = []
+	var order := []
+	_wave_turn = 0
+	for i in 3:
+		order.append(_wave_order(["a", "b", "c"])[0])
+	# A friend's tale takes over the compass only when it follows nothing live
+	var was: String = quests.tracked
+	quests.tracked = ""
+	var empty_follows := follows_taken()
+	var live: Array = quests.active()
+	quests.tracked = str(live[0].id) if not live.is_empty() else ""
+	var busy_keeps := not live.is_empty() and not follows_taken()
+	quests.tracked = was
+	print("CROWDNEAR all=%d two=%s event=%d/%d turns=%s compass=%s,%s" % [all6, two, ev_here, ev_all, ",".join(order), empty_follows, busy_keeps])
+	get_tree().quit()
+
+
+## A pilgrim away is paid on coming back what the told tales' steps and ends gave meanwhile, once; the
+## people's daily errands are not paid to the absent; a new pilgrim is reckoned from now.
+func debug_owed() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(1.0).timeout
+	var tale := {"id": "story_owed", "story": "owed", "title": "Owed", "state": "done", "stage": 2,
+		"steps": [{"t": "talk", "give": [["salt", 3]]}, {"t": "choose", "opts": [{"give": [["salt", 4]]}, {"give": [["salt", 40]]}]}],
+		"chose_1": 0, "reward": {"salt": 7, "items": [["bandage", 1]]}}
+	var errand := {"id": "errand_owed", "title": "Errand", "state": "done", "stage": 1,
+		"steps": [{"t": "talk", "give": [["salt", 50]]}], "reward": {"salt": 60}}
+	quests.quests["story_owed"] = tale
+	quests.quests["errand_owed"] = errand
+	var new_one: Dictionary = quests.paid_now()
+	var fresh: bool = int(new_one.get("story_owed", -1)) == 3 and not new_one.has("errand_owed")
+	steps_paid = new_one.duplicate()
+	steps_paid["story_owed"] = 0
+	_paid_known = true
+	var salt0: int = inv.count("salt")
+	var band0: int = inv.count("bandage")
+	await _settle_owed()
+	var paid: int = inv.count("salt") - salt0
+	var band: int = inv.count("bandage") - band0
+	var salt1: int = inv.count("salt")
+	await _settle_owed()
+	var once: bool = inv.count("salt") == salt1
+	var kept: bool = int(char_data().get("paid", {}).get("story_owed", -1)) == 3
+	quests.quests.erase("story_owed")
+	quests.quests.erase("errand_owed")
+	print("OWED fresh=%s paid=%d band=%d once=%s kept=%s" % [fresh, paid, band, once, kept])
+	get_tree().quit()
+
+
+## A walled-off foe comes back behind the pilgrim it hunted, out of their sight; a hunting foe follows to
+## 140 m before it is let go, a calm one only to 90 m.
+func debug_rescue() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	dev.go(dev.spot_in("ash"))
+	await get_tree().create_timer(1.0).timeout
+	var pp: Vector3 = player.global_position
+	var fwd := Vector3(-sin(player.yaw), 0, -cos(player.yaw))
+	var e := spawn_at("rusher", pp + fwd * 6.0 + Vector3(0, 1, 0))
+	await get_tree().physics_frame
+	var behind := 0
+	var near := 0
+	for i in 10:
+		var sp = e.rescue_spot(player)
+		if sp == null:
+			continue
+		var off: Vector3 = sp - pp
+		off.y = 0.0
+		if off.dot(fwd) < -3.0:
+			behind += 1
+		if off.length() < 16.0:
+			near += 1
+	e.die(false)
+	var side := fwd.cross(Vector3.UP).normalized()
+	var hunt := spawn_at("rusher", pp + side * 120.0 + Vector3(0, 2, 0))
+	var calm := spawn_at("rusher", pp - side * 120.0 + Vector3(0, 2, 0))
+	hunt.mind = "hunt"
+	calm.mind = "calm"
+	var lost := [hunt.lost_at(), calm.lost_at()]
+	for i in 10:
+		await get_tree().physics_frame
+		if is_instance_valid(hunt) and hunt.is_alive():
+			hunt.mind = "hunt"
+	var kept: bool = is_instance_valid(hunt) and hunt.is_alive()
+	var gone: bool = not is_instance_valid(calm) or not calm.is_alive()
+	print("RESCUE behind=%d near=%d lost=%d,%d kept=%s gone=%s" % [behind, near, int(lost[0]), int(lost[1]), kept, gone])
+	get_tree().quit()
+
+
+## A squatter given a meal tells of salvage at the nearest other ruin: it is flagged for the fellowship, shown in
+## What Now, and its chest gives scrap once to the first who opens it.
+func debug_salvage() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var r0 = null
+	for r in ruins:
+		if str(r.kind) in OLD_RUIN_KINDS and not WRuinEvents.is_far(r):
+			r0 = r
+			break
+	var at: Vector3 = gpos(Vector2(r0.pos.x, r0.pos.z))
+	player.place(at + Vector3(0, 1.0, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	_w_ruin_event(str(r0.id), "squatter", at + Vector3(6, 0, 0), 2, 5)
+	var near = ruin_events.near_ruin(str(r0.id), at + Vector3(6, 0, 0))
+	inv.add("meat", 1)
+	ruin_events.use(str(r0.id))
+	await get_tree().create_timer(0.3).timeout
+	var rid := str(near.id)
+	var told: bool = flags.has("salvtip_" + rid)
+	var shown: bool = str(heaps.goal(player.global_position).get("title", "")).begins_with("Salvage")
+	var cid := rid + "_0"
+	var opened := crates.has(cid)
+	var n0 := WHeaps.salvage_found
+	_rq_open(Net.me(), cid)
+	var bag := Inventory.new(14)
+	bag.from_data(containers.get(cid, []))
+	var scrap: int = bag.count("scrap")
+	_rq_open(Net.me(), cid)
+	var once: bool = WHeaps.salvage_found == n0 + 1 and flags.has("salvage_" + rid)
+	var gone: bool = not str(heaps.goal(player.global_position).get("title", "")).begins_with("Salvage")
+	print("SALVAGE told=%s shown=%s crate=%s scrap=%s once=%s gone=%s" % [told, shown, opened, scrap >= WHeaps.SALVAGE[0], once, gone])
+	get_tree().quit()
+
+
+## The quest bot (WQuestBot): every tale played step by step; fails on a stuck tale and on the feel budgets
+## (docs/polish/LOG.md). Prints a QBOT line a tale and the totals.
+func debug_questbot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	dev.god = true
+	player.max_health = 100000.0
+	player.health = 100000.0
+	if "coop" in OS.get_cmdline_user_args():
+		# With a friend: wait for them, and the bot asks them after each tale what they see of it
+		for i in 120:
+			if Net.online and Net.players.size() > 1 and qbot_friend_ready:
+				break
+			await get_tree().create_timer(1.0).timeout
+		print("QBOT coop players=%d" % Net.players.size())
+	var bot := WQuestBot.new(self)
+	var tot: Dictionary = await bot.run_all()
+	var over: Array = []
+	for k in QBOT_BUDGET:
+		var b: Array = QBOT_BUDGET[k]
+		if float(tot[k]) > float(b[0]):
+			over.append("%s=%s>%s" % [k, str(tot[k]), str(b[0])])
+	print("QBOT budgets=%s %s" % ["ok" if over.is_empty() else "over", " ".join(over)])
+	get_tree().quit()
+
+
+## (quest bot, co-op) What the friend sees of a tale: the host asks, the friend answers, the host compares.
+var qbot_seen := {}
+var qbot_friend_ready := false
+
+func _w_qbot_probe(qid: String) -> void:
+	if Net.authority():
+		return
+	var q: Dictionary = quests.quests.get(qid, {})
+	shared("_rq_qbot_seen", [Net.me(), qid, int(q.get("stage", -1)), str(q.get("state", "none"))])
+
+
+func _rq_qbot_seen(by: int, qid: String, stage: int, state: String) -> void:
+	if Net.authority():
+		qbot_seen[qid] = [stage, state]
+		qbot_friend_ready = true
+
+
+## Testing aid (the quest bot's friend): joins, says it is here, and answers the bot's questions until the host goes.
+func debug_qbotclient() -> void:
+	var t := 0
+	while not ready_world and t < 150:
+		await get_tree().create_timer(1.0).timeout
+		t += 1
+	await get_tree().create_timer(3.0).timeout
+	shared("_rq_qbot_seen", [Net.me(), "", -1, "here"])
+	print("QBOTCLIENT ready=%s" % ready_world)
+	while Net.online:
+		await get_tree().create_timer(1.0).timeout
+	print("QBOTCLIENT host gone")
+	get_tree().quit()
+
+
+## The quest bot's budgets: the most each total may reach (with why). Set from the first run on this branch.
+## First run (2026-12-10, solo, 62 tales): stuck 0, p50 5 min, p90 20 min, walk p50 56%, walk max 97% (the
+## herald tales' hand-in across the sea), gap p90 19 min, 43 tales sharing a step shape with another.
+const QBOT_BUDGET := {
+	"stuck": [0, "no tale may get stuck"],
+	"desync": [0, "a friend sees every tale at the stage and state the host has"],
+	"p90_min": [35.0, "nine tales in ten take about half an hour or less (estimate; worlds differ by up to 5 min)"],
+	"gap_p90": [30.0, "nine tales in ten pay something at least every half hour (worlds differ by up to 6 min)"],
+	"walk_p50": [0.65, "the typical tale is not mostly walking"],
+	"same_shape": [43, "no more tales may play exactly like another (cut this as clusters get their twists)"],
+}
+
+
+## "I'm stuck": refused with a foe hunting near and beside a kept flame, once a minute, and it takes the pilgrim
+## off a boat seat.
+func debug_unstickrules() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	dev.go(dev.spot_in("ash"))
+	await get_tree().create_timer(1.0).timeout
+	var first := ask_unstick() == ""
+	var again := ask_unstick() != ""
+	_unstick_at = -1000.0
+	var e := spawn_at("rusher", player.global_position + Vector3(8, 1, 0))
+	e.mind = "hunt"
+	e.set_physics_process(false)
+	var fight := ask_unstick() != ""
+	e.die(false)
+	await get_tree().physics_frame
+	_unstick_at = -1000.0
+	player.place(beacon_nodes[0].pos + Vector3(5, 1.5, 0), 0.0)
+	vigils[0] = 60.0
+	var flame := ask_unstick() != ""
+	vigils.erase(0)
+	print("UNSTICKRULES first=%s again=%s fight=%s flame=%s" % [first, again, fight, flame])
+	get_tree().quit()
+
+
+## Struck foes show it: a body-built foe (its head hidden) flashes over its body and lets go of the flash,
+## plate throws sparks, a kin's tint comes back after the flash, and with blood off a blow raises dust.
+func debug_struck() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var at: Vector3 = player.global_position + Vector3(0, 0.5, -8)
+	var g := spawn_at("unlit_gun", at)
+	for i in 5:
+		await get_tree().physics_frame
+	var hid: bool = not g.head.visible
+	var s0 := LesserSpeeb.sparks_shown
+	LesserSpeeb.harm_kind = "bullet"
+	LesserSpeeb.harm_head = false
+	g.hurt(5.0, Vector3(0, 0, -1))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var lit: bool = g._body_glow != null and g._body_glow.albedo_color.a > 0.02 and not g._body_meshes.is_empty()   # a blow on plate flashes dimly (0.3)
+	var sparks: bool = LesserSpeeb.sparks_shown > s0
+	for i in 60:
+		await get_tree().physics_frame
+	var faded: bool = g._body_glow != null and g._body_glow.albedo_color.a == 0.0
+	for m in g._body_meshes:
+		if is_instance_valid(m) and m.material_overlay == g._body_glow:
+			faded = false
+	var h := spawn_at("hollow", at + Vector3(3, 0, 0))
+	for i in 5:
+		await get_tree().physics_frame
+	h._tint(Color(0.8, 0.1, 0.1))
+	Game.blood = false
+	var d0 := LesserSpeeb.dust_shown
+	LesserSpeeb.harm_kind = "bullet"
+	h.hurt(3.0, Vector3(0, 0, -1))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var lit2: bool = h._body_glow != null and h._body_glow.albedo_color.a > 0.1
+	for i in 60:
+		await get_tree().physics_frame
+	var tint := lit2 and not h._body_meshes.is_empty()
+	for m in h._body_meshes:
+		if is_instance_valid(m) and (m.material_overlay == null or m.material_overlay == h._body_glow):
+			tint = false
+	var dust: bool = LesserSpeeb.dust_shown > d0
+	Game.blood = true
+	LesserSpeeb.harm_kind = ""
+	print("STRUCK hidden=%s lit=%s faded=%s sparks=%s tint=%s dust=%s" % [hid, lit, faded, sparks, tint, dust])
+	get_tree().quit()
+
+
+## Kill voice and last cries: Brelm doesn't speak over every kill (never within 20 s, and inside a minute
+## only every fifth kill; a lone kill after a quiet spell is spoken over), no line comes back within eight,
+## and each kind falls with its own sound.
+func debug_killvoice() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var said := []
+	for t in [0.0, 5.0, 10.0, 15.0, 21.0, 22.0, 30.0, 100.0]:
+		said.append(kill_line_due(t))
+	var gate: bool = said == [true, false, false, false, false, true, false, true]
+	Game.voice_lines = true
+	var lines := []
+	for i in 8:
+		kill_line()
+		lines.append(_last_line)
+	var fresh := true
+	for i in lines.size():
+		if lines.count(lines[i]) > 1:
+			fresh = false
+	var at: Vector3 = player.global_position + Vector3(0, 0.5, -8)
+	LesserSpeeb.last_cries.clear()
+	for k in ["rusher", "brute", "hollow"]:
+		var e := spawn_at(k, at)
+		await get_tree().physics_frame
+		e.die(true)
+	var heard: Dictionary = LesserSpeeb.last_cries
+	print("KILLVOICE gate=%s fresh=%s cries=%s" % [gate, fresh, ",".join(heard.keys())])
+	get_tree().quit()
+
+
+func debug_tells() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var at: Vector3 = player.global_position
+	var fwd := Vector3(0, 0, -1)
+	# The hauler
+	var b := spawn_at("brute", at + fwd * 10.0 + Vector3(0, 0.5, 0))
+	var lanes0 := int(marks_seen.get(1, 0))
+	var t0 := -1.0
+	var gap := -1.0
+	var hp0 := player.health
+	var moved := false
+	for i in 600:
+		await get_tree().physics_frame
+		if not is_instance_valid(b):
+			break
+		if t0 < 0.0 and b._pounce > 0.0:
+			t0 = Time.get_ticks_msec() / 1000.0
+		if t0 >= 0.0 and not moved:
+			moved = true
+			player.place(at + Vector3(9, 1.0, 0), 0.0)   # out of its lane while it gathers
+		if t0 >= 0.0 and b._charge > 0.0:
+			gap = Time.get_ticks_msec() / 1000.0 - t0
+			break
+	for i in 120:
+		await get_tree().physics_frame
+		if not is_instance_valid(b) or b._charge <= 0.0:
+			break   # (only the charge itself: what it does after is its ordinary bite)
+	var lane: bool = int(marks_seen.get(1, 0)) > lanes0
+	var spared: bool = player.health >= hp0 - 1.0
+	if is_instance_valid(b):
+		b.queue_free()
+	player.place(at, 0.0)
+	await get_tree().create_timer(0.3).timeout
+	# One who stands in the lane is struck
+	var b2_at: Vector3 = at + fwd * 10.0
+	b2_at.y = terrain.height_at(b2_at.x, b2_at.z) + 0.5   # on the ground (on a slope, at the pilgrim's height it fell)
+	var b2 := spawn_at("brute", b2_at)
+	var hp2 := player.health
+	var charged := false
+	# The charge is begun here, straight at the pilgrim (whether a brute chooses to charge is its own dice; what
+	# is checked is that one standing in the lane is struck)
+	for i in 10:
+		await get_tree().physics_frame
+	if is_instance_valid(b2) and b2._pounce <= 0.0 and b2._charge <= 0.0:
+		var to2: Vector3 = player.global_position - b2.global_position
+		to2.y = 0.0
+		b2._begin_pounce("charge", to2.normalized())
+	var closest := INF
+	for i in 600:
+		await get_tree().physics_frame
+		if not is_instance_valid(b2):
+			break
+		if b2._charge > 0.0:
+			charged = true
+			closest = minf(closest, b2.global_position.distance_to(player.global_position))
+		if charged and b2._charge <= 0.0:
+			break
+	var struck: bool = player.health < hp2 - 1.0
+	if not struck:
+		print("TELLS lane2 charged=%s closest=%.2f" % [charged, closest])
+	if is_instance_valid(b2):
+		b2.queue_free()
+	player.place(at, 0.0)
+	await get_tree().create_timer(0.3).timeout
+	# The rusher
+	var r := spawn_at("rusher", at + fwd * 6.0 + Vector3(0, 0.5, 0))
+	r._attack_cd = 9.0
+	var rt0 := -1.0
+	var rgap := -1.0
+	for i in 600:
+		await get_tree().physics_frame
+		if not is_instance_valid(r):
+			break
+		if rt0 < 0.0 and r._pounce > 0.0:
+			rt0 = Time.get_ticks_msec() / 1000.0
+		if rt0 >= 0.0 and r._pounce <= 0.0 and r.velocity.y > 3.0:
+			rgap = Time.get_ticks_msec() / 1000.0 - rt0
+			break
+	if is_instance_valid(r):
+		r.queue_free()
+	# The spitter
+	var sp := spawn_at("spitter", at + fwd * 14.0 + Vector3(0, 0.5, 0))
+	var g0: int = LesserSpeeb.spits_gathered
+	var st0 := -1.0
+	var sgap := -1.0
+	var shots0 := get_tree().get_nodes_in_group("foe_shot").size()
+	for i in 900:
+		await get_tree().physics_frame
+		if not is_instance_valid(sp):
+			break
+		if st0 < 0.0 and sp._spit_wind > 0.0:
+			st0 = Time.get_ticks_msec() / 1000.0
+		if st0 >= 0.0 and sp._spit_wind <= 0.0:
+			sgap = Time.get_ticks_msec() / 1000.0 - st0
+			break
+	print("TELLS charge=%.2f lane=%s spared=%s struck=%s leap=%.2f spit=%.2f gathered=%d" % [gap, lane, spared, struck, rgap, sgap, LesserSpeeb.spits_gathered - g0])
+	get_tree().quit()
+
+
 ## Testing aid: practice with a gun grows by using it, gives its bonus, and is kept in the save.
 func debug_practice() -> void:
 	while not ready_world:
@@ -16165,6 +16797,66 @@ func debug_recoil() -> void:
 	wpn._aim = 1.0
 	var ads: float = wpn.shot_spread()
 	print("RECOIL same=%s lifted=%.3f settled=%.3f hip=%.4f ads=%.4f" % [runs[0][0] == runs[1][0], runs[0][1], runs[0][2], hip, ads])
+	get_tree().quit()
+
+
+## Testing aid (polish pass, 4.2-4.3): the heavy guns hold the world still a frame or two when a round lands in
+## a body, the light ones never; a held burst's climb stops growing (the minigun's whole belt), and each
+## automatic climbs by its own kick.
+func debug_gunfeel() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var out := {}
+	# Each gun's hit-stop when a round lands in a body: the heavy ones hold the world a moment (longer on a
+	# kill), the light and automatic ones never do. (A real shot's spread makes a fired round a coin toss in a
+	# headless run, so the stop is given the struck foe as the shot gives it.)
+	var e := spawn_at("brute", player.global_position + Vector3(0, 0.5, -6))
+	e.set_physics_process(false)
+	for g in ["sniper", "revolver", "machine_gun", "smg"]:
+		arms.owned.append(g)
+		arms.primary = g
+		rearm()
+		await get_tree().create_timer(0.3).timeout
+		var wpn = player.weapon
+		var s0: int = Arms.gun_stops
+		Arms.last_gun_stop = 0.0
+		wpn._gun_stop({e: 10.0})
+		var alive_stop: float = Arms.last_gun_stop
+		await get_tree().create_timer(0.3, true, false, true).timeout
+		out[g] = [Arms.gun_stops - s0, alive_stop]
+	# A killing shot holds a little longer
+	arms.primary = "sniper"
+	rearm()
+	await get_tree().create_timer(0.3).timeout
+	e.die(true)
+	player.weapon._gun_stop({e: 10.0})
+	var kill_stop: float = Arms.last_gun_stop
+	await get_tree().create_timer(0.3, true, false, true).timeout
+	# A held burst: the climb stops growing, and the minigun climbs less a round than the Machine Gun
+	var climbs := {}
+	for g in ["machine_gun", "minigun"]:
+		arms.owned.append(g)
+		arms.primary = g
+		rearm()
+		await get_tree().create_timer(0.5).timeout
+		var wpn = player.weapon
+		wpn.shells = 999
+		player.pitch = -0.6
+		var last := 0.0
+		for i in 150:
+			wpn._cool = 0.0
+			wpn._spin = 1.0
+			player.pitch = -0.3
+			var p0: float = player.pitch
+			wpn._try_fire()
+			last = player.pitch - p0
+			await get_tree().physics_frame
+		climbs[g] = [wpn._climb, last]
+	print("GUNFEEL sniper=%d/%.3f revolver=%d/%.3f mg=%d smg=%d kill=%.3f capped=%s mg_round=%.4f mini_round=%.4f lighter=%s" % [out.sniper[0], out.sniper[1], out.revolver[0], out.revolver[1], out.machine_gun[0], out.smg[0], kill_stop,
+		climbs.machine_gun[0] <= Arms.CLIMB_MAX + 0.001 and climbs.minigun[0] <= Arms.CLIMB_MAX + 0.001, climbs.machine_gun[1], climbs.minigun[1], climbs.minigun[1] < climbs.machine_gun[1]])
 	get_tree().quit()
 
 
@@ -16750,7 +17442,7 @@ func debug_carry() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	await _debug_home()
-	for g in ["sniper", "machine_gun"]:
+	for g in ["machine_gun", "sniper", "revolver"]:
 		if not g in arms.owned:
 			arms.owned.append(g)
 	var l: Dictionary = lairs[0]
@@ -20278,6 +20970,53 @@ func debug_tales() -> void:
 
 ## Testing aid: the far lands' tales. Each land's first tale is offered in its town, taken, walked (its place
 ## reached, its find searched out, the teller answered) and paid; then the second opens and is walked too.
+## Testing aid (polish pass, 2.2): a tale's find is lost before it is handed in (a satchel gone to dust).
+## The giver hears "I've lost it", the place it was found is lit again, and its chest gives it once more
+## (once a day), so the tale can still be finished. Then it is handed in and paid.
+func debug_lostfind() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var st: Dictionary = WQuests.STORIES["wagon"]
+	quests.refresh_offers()
+	var k := quests._find_offer(st.at, "story_wagon")
+	if k < 0:
+		print("LOSTFIND offered=false")
+	quests.rq_accept(Net.me(), st.at, "story_wagon")
+	var q: Dictionary = quests.quests.get("story_wagon", {})
+	if q.is_empty():
+		print("LOSTFIND offered=false")
+		get_tree().quit()
+		return
+	quests.advance(q.id, 0)   # (at the wagon)
+	await get_tree().create_timer(0.3).timeout
+	var first: Array = quests.cache_items("tobin_wagon_0")
+	for it in first:
+		inv.add(it[0], it[1])
+	quests._check_recover()
+	await get_tree().create_timer(0.4).timeout
+	var at_talk: bool = quests.step_of(q).get("t", "") == "talk"
+	inv.take("keepsake", inv.count("keepsake"))   # lost
+	var opts: Array = quests.talk_options("tobin")
+	var asked := opts.any(func(o): return str(o[0]) == WQuests.LOST_ASK)
+	for o in opts:
+		if str(o[0]) == WQuests.LOST_ASK:
+			o[1].call()
+	var lit_again: bool = crates.has("tobin_wagon_0") and crates["tobin_wagon_0"].has("mark")
+	var again: Array = quests.cache_items("tobin_wagon_0")
+	var twice: Array = quests.cache_items("tobin_wagon_0")
+	for it in again:
+		inv.add(it[0], it[1])
+	var salt0 := inv.count("salt")
+	for o in quests.talk_options("tobin"):
+		if str(o[0]) != WQuests.LOST_ASK:
+			o[1].call()
+	await get_tree().create_timer(0.6).timeout
+	var unlit: bool = not crates["tobin_wagon_0"].has("mark")
+	print("LOSTFIND first=%d at_talk=%s asked=%s lit_again=%s again=%d twice=%d done=%s paid=%s unlit=%s" % [first.size(), at_talk, asked, lit_again, again.size(), twice.size(), flags.has("done_wagon"), inv.count("salt") > salt0, unlit])
+	get_tree().quit()
+
+
 func debug_fartales() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout

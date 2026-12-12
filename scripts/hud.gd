@@ -1430,7 +1430,10 @@ func _build_pause() -> void:
 	v.add_child(_people_btn)
 	_stuck_btn = button("I'm stuck", func():
 		var lvl = Game.main.level
-		if lvl and lvl.has_method("unstick"):
+		if lvl and lvl.has_method("ask_unstick"):
+			toggle_pause()
+			lvl.ask_unstick()
+		elif lvl and lvl.has_method("unstick"):
 			toggle_pause()
 			lvl.unstick(false))
 	v.add_child(_stuck_btn)

@@ -21,6 +21,11 @@ const HEAPS := {
 		"goal": "Black glass lies heaped here. Something keeps it."},
 }
 
+## A squatter given a meal tells of a salvage heap in the nearest other ruin: scrap, once, to whoever opens its
+## chest first. Told and taken are world flags (salvtip_<ruin>, salvage_<ruin>), so the fellowship shares them.
+const SALVAGE := [8, 12]
+static var salvage_found := 0   ## (for the tests)
+
 var w
 var at := {}   ## key -> the ruin's id
 
@@ -129,6 +134,43 @@ func on_open(by: int, crate_id: String) -> void:
 	Net.call_peer(by, "_w_heap_found", [key])
 
 
+## (host) A fed squatter's tip: the ruin is marked for all, and the one who fed them hears where.
+func tip(by: int, r: Dictionary, from: Vector3) -> void:
+	var rid := str(r.id)
+	if w.flags.has("salvage_" + rid):
+		return
+	if not w.flags.has("salvtip_" + rid):
+		w.shared("_w_flag", ["salvtip_" + rid])
+	var where := WPlaces.dir_word(Vector2(from.x, from.z), Vector2(r.pos.x, r.pos.z))
+	Net.call_peer(by, "_w_note", ["'And there is a heap of salvage at %s, %s of here. Nobody has had the nerve.'\nIt is marked on your way." % [str(r.name), where]])
+
+
+## (host, _rq_open) A tipped ruin's chest, the first time: the salvage goes in.
+func salvage_open(by: int, crate_id: String) -> void:
+	if not crate_id.ends_with("_0") or not w.containers.has(crate_id):
+		return
+	var rid := crate_id.trim_suffix("_0")
+	if not w.flags.has("salvtip_" + rid) or w.flags.has("salvage_" + rid):
+		return
+	var bag := Inventory.new(14)
+	bag.from_data(w.containers[crate_id])
+	bag.add("scrap", randi_range(SALVAGE[0], SALVAGE[1]))
+	w.containers[crate_id] = bag.to_data()
+	salvage_found += 1
+	w.shared("_w_flag", ["salvage_" + rid])
+	Net.call_peer(by, "_w_note", ["The squatter's salvage: scrap, sorted and bundled, as they said."])
+
+
+## The tipped salvage still lying (ruin ids).
+func salvage_open_tips() -> Array:
+	var out: Array = []
+	for f in w.flags:
+		var fs := str(f)
+		if fs.begins_with("salvtip_") and not w.flags.has("salvage_" + fs.trim_prefix("salvtip_")):
+			out.append(fs.trim_prefix("salvtip_"))
+	return out
+
+
 ## (the finder) A milestone: a card, the word, a little experience, the play log.
 func found(key: String) -> void:
 	if not HEAPS.has(key) or Net.dedicated:
@@ -158,6 +200,13 @@ func wanted_now(key: String) -> bool:
 func goal(me: Vector3) -> Dictionary:
 	var out := {}
 	var nd := INF
+	for rid in salvage_open_tips():
+		for r in w.ruins:
+			if str(r.id) == rid:
+				var sp: Vector3 = w.gpos(Vector2(r.pos.x, r.pos.z))
+				if sp.distance_to(me) < nd:
+					nd = sp.distance_to(me)
+					out = {"kind": "near", "title": "Salvage (%s)" % str(r.name), "text": "A squatter told of a heap of salvage here.", "at": sp}
 	for key in HEAPS:
 		if not wanted_now(key):
 			continue

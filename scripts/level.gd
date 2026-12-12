@@ -518,6 +518,35 @@ const KILL_LINES := ["Back to the void.", "Be weighed.", "Balance is restored.",
 	"Another trial.", "Do not whine.", "Unblinking.", "Begone, lesser one.", "Your form is undone.",
 	"I am still standing.", "Judgment is swift.", "Into obscurity.", "Be still.", "The paw has spoken."]
 var _last_line := -1
+## The lines spoken lately, so none comes back soon.
+var _recent_lines: Array[int] = []
+## When Brelm last spoke over a kill (seconds, engine time), and the kills since.
+var _line_at := -1000.0
+var _kills_since_line := 0
+## Brelm never speaks twice within this many seconds over the fallen...
+const LINE_GAP := 20.0
+## ...and, inside a minute, only after this many kills. A lone kill after a quiet spell is spoken over.
+const LINE_EVERY := 5
+const LINE_QUIET := 60.0
+
+
+## Whether a kill now is one Brelm speaks over: not in the thick of every fight, and never back to back.
+func kill_line_due(now: float) -> bool:
+	_kills_since_line += 1
+	var since := now - _line_at
+	if since < LINE_GAP:
+		return false
+	if since < LINE_QUIET and _kills_since_line < LINE_EVERY:
+		return false
+	_line_at = now
+	_kills_since_line = 0
+	return true
+
+
+## A kill: Brelm speaks over it when one is due.
+func kill_spoken() -> void:
+	if kill_line_due(Time.get_ticks_msec() / 1000.0):
+		kill_line()
 
 
 ## Brelm speaks over each fallen form, his voice high and wavering.
@@ -529,8 +558,11 @@ func kill_line() -> void:
 		_voice.volume_db = -3
 		add_child(_voice)
 	var i := randi() % 20
-	if i == _last_line:
+	while i in _recent_lines:
 		i = (i + 1) % 20
+	_recent_lines.append(i)
+	if _recent_lines.size() > 8:
+		_recent_lines.pop_front()
 	_last_line = i
 	_voice.stream = load("res://assets/audio/kills/kill_%02d.ogg" % i)
 	_voice.pitch_scale = randf_range(0.88, 1.3)
@@ -541,7 +573,7 @@ func kill_line() -> void:
 func on_enemy_slain(e: LesserSpeeb) -> void:
 	life_kill()
 	kills += 1
-	kill_line()
+	kill_spoken()
 	Game.add_kill(e.kind)
 	# The Litany: forms undone in quick succession
 	streak += 1

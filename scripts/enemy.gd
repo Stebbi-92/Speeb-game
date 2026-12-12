@@ -705,11 +705,11 @@ func _physics_tick(delta: float) -> void:
 		p = level.player
 	# A form that falls from the world, or strays too far from it, is simply unmade
 	# (a bowl's warden rises on the far side of the bowl from a keeper at its edge, and comes to it: not unmade)
-	if global_position.y < level.kill_y or (not idle and global_position.distance_to(p.global_position) > (WBowls.WARDEN_LOST if has_meta("bowl_warden") else 90.0)):
+	if global_position.y < level.kill_y or (not idle and global_position.distance_to(p.global_position) > lost_at()):
 		die(false)
 		return
 	var target := p.global_position + Vector3(0, 1.3, 0)
-	_rescue(delta, idle)
+	_rescue(delta, idle, p)
 	var to := target - global_position
 	var dist := to.length()
 	var dir := to / maxf(dist, 0.01)
@@ -823,7 +823,7 @@ func _physics_tick(delta: float) -> void:
 		velocity.y += 6.0 * delta * 10.0
 		_claw_at_wall()
 	_flash = maxf(0.0, _flash - delta * 5.0)
-	head.set_flash(_flash)
+	_show_flash()
 	_bar_tick(delta)
 	if frozen or level.completed or level.failing:
 		return
@@ -872,13 +872,9 @@ func _physics_tick(delta: float) -> void:
 			if _mites.size() < 6:
 				_let_down()
 		return
-	if (kind == "spitter" or kind == "elite") and _attack_cd <= 0.0 and dist < 26.0 and _can_see(target):
+	if (kind == "spitter" or kind == "elite") and _attack_cd <= 0.0 and dist < 26.0 and _can_see(target) and _spit_wind <= 0.0:
 		_attack_cd = randf_range(1.5, 2.3)
-		if kind == "elite":
-			for k in [-0.2, 0.0, 0.2]:
-				_spit(global_position + (target - global_position).rotated(Vector3.UP, k))
-		else:
-			_spit(target)
+		_gather_spit(p, kind == "elite")
 
 
 var _coils: Array = []
@@ -1036,16 +1032,34 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 			velocity.x = lerpf(velocity.x, want.x, minf(1.0, delta * 8.0))
 			velocity.z = lerpf(velocity.z, want.z, minf(1.0, delta * 8.0))
 		_leap_cd -= delta
-		if kind == "brute":
+		if _pounce > 0.0:
+			# A tell before the spring (bible: "it sets its load down before it charges"): it stops, faces its
+			# prey and gathers, so a pilgrim who reads it can step aside (polish pass, 3.1)
+			_pounce -= delta
+			velocity.x = lerpf(velocity.x, 0.0, minf(1.0, delta * 10.0))
+			velocity.z = lerpf(velocity.z, 0.0, minf(1.0, delta * 10.0))
+			var face := _pounce_dir if _pounce_kind == "charge" else dir   # a charge's lane is fixed as it is marked
+			rotation.y = lerp_angle(rotation.y, atan2(face.x, face.z), minf(1.0, delta * 10.0))
+			_show_wind(1.0 - _pounce / maxf(_pounce_total, 0.01))
+			if _pounce <= 0.0:
+				_show_wind(-1.0)
+				if _pounce_kind == "charge":
+					rotation.y = atan2(_pounce_dir.x, _pounce_dir.z)
+					_charge = 1.1
+					level.sfx("roar", 2, global_position, 0.9)
+				elif on_floor:
+					velocity = dir * 11.0 + Vector3(0, 6.5, 0)
+					_cry("spider_hiss" if kind == "spider" else "shriek_%d" % (randi() % 4), 0)
+		elif kind == "brute":
 			if on_floor and fd < 16.0 and fd > 4.0 and _leap_cd <= 0.0 and _charge <= 0.0:
 				_leap_cd = randf_range(4.0, 6.0)
-				_charge = 1.1
-				level.sfx("roar", 0, global_position, 0.75)
+				_begin_pounce("charge", dir)
+				level.sfx("roar", 0, global_position, 0.75)   # the warning: it sets its load down
 		elif kind in ["rusher", "spider", "lurker", "elite"]:
 			if on_floor and fd < (15.0 if spec.get("trait", "") == "leap" else 7.5) and fd > 2.0 and _leap_cd <= 0.0 and _buried < 0.5 and _wind <= 0.0:
 				_leap_cd = randf_range(2.0, 3.5) * (1.6 if kind == "elite" else 1.0)
-				velocity = dir * 11.0 + Vector3(0, 6.5, 0)
-				_cry("spider_hiss" if kind == "spider" else "shriek_%d" % (randi() % 4), 0)
+				_begin_pounce("leap", dir)
+				_cry("spider_hiss" if kind == "spider" else "growl_%d" % (randi() % 3), -3)   # it crouches, and you hear it
 		# The winged ones cross open ground in a long low glide, and come down near
 		if spec.get("wings", false):
 			_wing_cd -= delta
@@ -1122,7 +1136,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 	head.rotation.y = 0.0
 	head.rotation.x = -asin(clampf((p.global_position.y + 1.3 - global_position.y) / maxf(dist, 0.1), -0.6, 0.6)) * 0.5
 	_flash = maxf(0.0, _flash - delta * 5.0)
-	head.set_flash(_flash)
+	_show_flash()
 	_bar_tick(delta)
 	if frozen or level.completed or level.failing:
 		return
@@ -1139,15 +1153,16 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 		if _howl_cd <= 0.0 and dist < 18.0 and _can_see(p.global_position + Vector3(0, 1.3 - _low(p), 0)):
 			_howl_cd = randf_range(5.0, 7.0)
 			_howl(p)
-	if kind == "elite" and _attack_cd <= 0.0 and dist < 22.0 and dist > 4.0 and _can_see(p.global_position + Vector3(0, 1.3 - _low(p), 0)):
+	if kind == "elite" and _attack_cd <= 0.0 and dist < 22.0 and dist > 4.0 and _can_see(p.global_position + Vector3(0, 1.3 - _low(p), 0)) and _spit_wind <= 0.0:
 		_attack_cd = randf_range(2.0, 3.0)
-		for k in [-0.2, 0.0, 0.2]:
-			_spit(global_position + Vector3(0, 0.8, 0) + (p.global_position + Vector3(0, 1.3 - _low(p), 0) - global_position).rotated(Vector3.UP, k))
+		_gather_spit(p, true)
 		return
 	var reach: float = 1.2 + spec.radius
 	if _charge > 0.0:
-		# A hauler's charge strikes as it comes, with no pause: the roar before it was the warning
-		if dist < reach and _attack_cd <= 0.0:
+		# A hauler's charge strikes as it comes, with no pause: the roar before it was the warning. It lands on one
+		# who stays in its lane whatever its bite was doing (a bite's wait let a charge run through a pilgrim
+		# unharmed, now and then; polish pass): once, for the charge ends with it.
+		if dist < reach:
 			_attack_cd = 1.4
 			level.sfx("bite", -2, global_position)
 			level.hurt_target(p, spec.bite * 1.8, global_position)
@@ -2124,6 +2139,8 @@ func _spit(target: Vector3) -> void:
 		Net.bolt(b.global_position, b.velocity, b.damage)
 
 
+var _plate_dir := Vector3.FORWARD   ## where the blow on the plate came from
+
 ## Returns true if the blow landed with force (false when a gilded face turned it aside).
 ## A blow that lands on the plate: most of it is soaked and the plate is worn. Piercing rounds go
 ## through nearly untouched, soft ones are stopped. The head is never covered.
@@ -2132,6 +2149,7 @@ func _on_plate(amount: float) -> float:
 	var soak := minf(plate, amount * (1.0 - through))
 	plate -= soak
 	level.sfx("hit_metal", -6, global_position + Vector3(0, 0.4, 0))
+	_sparks(global_position + Vector3(0, float(spec.get("radius", 0.5)) * 0.9, 0) - _plate_dir * float(spec.get("radius", 0.5)) * 0.6, _plate_dir)
 	if plate <= 0.0:
 		plate = 0.0
 		if _fb:
@@ -2140,8 +2158,81 @@ func _on_plate(amount: float) -> float:
 	return amount - soak
 
 
+## A struck form shows it. Most carry the flash on their floating head; one with a body of its own (the
+## Unlit, the hollow, the knights) has its head hidden, so the flash is laid over the body itself (polish 3.3).
+var _body_meshes: Array = []
+var _body_glow: StandardMaterial3D
+var _body_was := {}   ## each mesh's own overlay (a kin's tint) while the flash is laid over it
+static var body_flashes := 0   ## (for the tests)
+
+
+func _show_flash() -> void:
+	head.set_flash(_flash)
+	if head.visible:
+		return
+	if _flash <= 0.01:
+		if _body_glow and _body_glow.albedo_color.a > 0.0:
+			_body_glow.albedo_color.a = 0.0
+			for m in _body_meshes:
+				if is_instance_valid(m) and m.material_overlay == _body_glow:
+					m.material_overlay = _body_was.get(m)   # a kin's tint comes back
+		return
+	if _body_glow == null:
+		_body_glow = StandardMaterial3D.new()
+		_body_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_body_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_body_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_body_glow.albedo_color = Color(1.0, 0.92, 0.8, 0.0)
+	if _body_glow.albedo_color.a <= 0.0:
+		body_flashes += 1
+		_body_meshes = find_children("*", "MeshInstance3D", true, false).filter(func(m): return not head.is_ancestor_of(m))
+		_body_was.clear()
+		for m in _body_meshes:
+			_body_was[m] = m.material_overlay
+			m.material_overlay = _body_glow
+	_body_glow.albedo_color.a = clampf(_flash * 0.55, 0.0, 0.55)
+
+
+## Iron rings and throws sparks where a blow is turned by plate or guard.
+static var sparks_shown := 0   ## (for the tests)
+
+func _sparks(at: Vector3, from_dir: Vector3) -> void:
+	sparks_shown += 1
+	if Net.dedicated or not is_inside_tree():
+		return
+	var sp := CPUParticles3D.new()
+	sp.one_shot = true
+	sp.emitting = false
+	sp.amount = 10
+	sp.lifetime = 0.25
+	sp.explosiveness = 1.0
+	sp.direction = -from_dir.normalized() if from_dir.length() > 0.01 else Vector3.UP
+	sp.spread = 50.0
+	sp.initial_velocity_min = 3.0
+	sp.initial_velocity_max = 7.0
+	sp.gravity = Vector3(0, -9.0, 0)
+	sp.scale_amount_min = 0.5
+	sp.scale_amount_max = 1.0
+	var q := QuadMesh.new()
+	q.size = Vector2(0.03, 0.03)
+	sp.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.albedo_color = Color(1.0, 0.8, 0.4)
+	m.emission_enabled = true
+	m.emission = Color(1.0, 0.7, 0.3)
+	m.emission_energy_multiplier = 4.0
+	q.material = m
+	level.add_child(sp)
+	sp.global_position = at
+	sp.emitting = true
+	get_tree().create_timer(1.0, false).timeout.connect(sp.queue_free)
+
+
 var _flinch := Vector2.ZERO   ## the lean a blow gives it (about x, about z), fading
 static var flinches := 0
+static var dust_shown := 0   ## (for the tests)
 
 
 ## A blow rocks the body away from where it came from: harder for a hard blow, little for the great ones.
@@ -2185,6 +2276,7 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 	_bar_t = 8.0
 	var plated := false
 	if plate > 0.0 and harm_kind in ["bullet", "shot", "blade", "blunt"] and not harm_head:
+		_plate_dir = from_dir
 		amount = _on_plate(amount)
 		plated = plate > 0.0
 	if full and not plated and amount > 0.5:
@@ -2206,6 +2298,7 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 			amount *= 0.3
 			full = false
 			level.sfx("hit_metal", -4, global_position + Vector3(0, 0.6, 0))
+			_sparks(global_position + Vector3(0, 0.6, 0) - from_dir.normalized() * float(spec.get("radius", 0.5)) * 0.7, from_dir)
 	if _spent > 0.0:
 		amount *= 1.6
 	if _broken > 0.0:
@@ -2257,14 +2350,68 @@ func poise_max() -> float:
 
 static var poise_breaks := 0   ## (for the tests)
 
+## A spit is gathered before it comes (bible, the Bile Choir: "it hums before it spits: three notes, always
+## the same three"; the Ash Lion's fan likewise): it rises, glows and hums, then lets fly at where its prey is
+## then, so a pilgrim who hears it can duck or step behind cover (polish pass, 3.1).
+## The sound a friend's machine plays when a foe begins to gather (name, dB, pitch).
+const TELL_SOUND := {"spitter": ["saucer_hum", -5, 1.4], "elite": ["saucer_hum", -4, 1.2], "brute": ["roar", 0, 0.75],
+	"rusher": ["growl_0", -4, 1.1], "spider": ["spider_hiss", -3, 1.0], "lurker": ["growl_1", -4, 1.0]}
+const SPIT_WIND := {"spitter": 0.5, "elite": 0.65}
+var _spit_wind := 0.0
+static var spits_gathered := 0   ## (for the tests)
+
+func _gather_spit(p: Node3D, fan: bool) -> void:
+	var t := float(SPIT_WIND.get(kind, 0.5)) / sqrt(Game.difficulty_scale("speed")) * (WRules.windup() if Game.wasteland else 1.0)
+	_spit_wind = t
+	spits_gathered += 1
+	_flash = maxf(_flash, 0.6)
+	for n in 3:   # three notes, rising
+		get_tree().create_timer(t * n / 3.0, false).timeout.connect(func():
+			if is_instance_valid(self) and _alive:
+				level.sfx("saucer_hum", -6 + n, global_position, 1.3 + 0.18 * n))
+	get_tree().create_timer(t, false).timeout.connect(func():
+		_spit_wind = 0.0
+		if not is_instance_valid(self) or not _alive or _stagger > 0.0 or not is_instance_valid(p) or hidden:
+			return
+		var aim := p.global_position + Vector3(0, 1.3 - _low(p), 0)
+		if not _can_see(aim):
+			return   # it has lost sight of its prey while it gathered
+		if fan:
+			for k in [-0.2, 0.0, 0.2]:
+				_spit(global_position + Vector3(0, 0.8, 0) + (aim - global_position).rotated(Vector3.UP, k))
+		else:
+			_spit(aim))
+
+
+## How long a spring is gathered before it comes: long enough to read and step aside, at the waste's
+## own pace (the difficulty's speed and the world's rules shorten or lengthen it as they do bites).
+const POUNCE := {"charge": 0.7, "leap": 0.32}
+var _pounce := 0.0
+var _pounce_total := 0.0
+var _pounce_kind := ""
+var _pounce_dir := Vector3.FORWARD
+static var pounces := {}   ## (for the tests) springs gathered, by kind
+
+func _begin_pounce(what: String, dir: Vector3) -> void:
+	_pounce_kind = what
+	_pounce_total = float(POUNCE[what]) / sqrt(Game.difficulty_scale("speed")) * (WRules.windup() if Game.wasteland else 1.0)
+	_pounce = _pounce_total
+	_pounce_dir = Vector3(dir.x, 0, dir.z).normalized() if Vector2(dir.x, dir.z).length() > 0.01 else Vector3.FORWARD
+	pounces[what] = int(pounces.get(what, 0)) + 1
+	if what == "charge":
+		var lane := 14.0
+		level.shared("_w_warn", [global_position + dir * lane * 0.5, lane * 0.5, _pounce_total, 1, atan2(dir.x, dir.z), spec.radius + 0.8])
+
+
 ## Its footing gives: it reels, its gathering blow is lost, and for a moment it takes more harm.
 func _break_poise(from_dir: Vector3, steady: bool) -> void:
 	poise_breaks += 1
 	_broken = BROKEN_SECS
 	_stagger = BROKEN_SECS
 	poise = poise_max()
-	if _wind > 0.0:
+	if _wind > 0.0 or _pounce > 0.0:
 		_wind = 0.0
+		_pounce = 0.0
 		_show_wind(-1.0)
 	if not steady:
 		_knock += from_dir.normalized() * 3.0
@@ -2336,7 +2483,13 @@ func is_alive() -> bool:
 
 ## A spray where the blow landed and a stain on the ground under it, unless blood is turned off.
 func bleed(from_dir: Vector3, amount: float) -> void:
-	if not Game.blood or Net.dedicated or not is_inside_tree():
+	if Net.dedicated or not is_inside_tree():
+		return
+	if not Game.blood:
+		# With blood off a blow still shows where it landed: a puff of the waste's dust off the body
+		dust_shown += 1
+		var d0 := from_dir.normalized() if from_dir.length() > 0.01 else Vector3.FORWARD
+		level.puff(global_position + Vector3(0, float(spec.get("radius", 0.5)) * 0.9, 0) - d0 * float(spec.get("radius", 0.5)) * 0.5, -d0)
 		return
 	blood_shown += 1
 	var c: Color = BLOOD.get(kind, Color(0.3, 0.015, 0.01))
@@ -2483,6 +2636,27 @@ static func _blot_tex() -> Texture2D:
 	return _blot
 
 
+## Each kind's last sound as it falls, from the creature sounds the game already has, so a fight can be
+## followed by ear: a rusher shrieks, a brute groans like a troll, the hollow whisper out. Kinds not here
+## (bursting, burning out, falling from the sky) end in their own way.
+const LAST_CRY := {"rusher": "shriek", "howler": "shriek", "spitter": "hiss", "serpent": "hiss",
+	"spider": "spider_hiss", "swarm": "critter", "mite": "critter", "lurker": "screech", "elite": "roar",
+	"brute": "troll", "unlit_brute": "troll", "colossus": "troll", "lampeater": "growl", "unseen": "unseen_scream",
+	"unlit_gun": "growl", "unlit_blade": "growl", "unlit_mark": "growl", "unlit_flame": "growl", "saltrifle": "growl",
+	"knight": "troll", "warden": "troll", "stranger": "growl",
+	"hollow": "whispers", "saltbone": "whispers", "drowned": "whispers", "deacon": "whispers", "vigil": "whispers"}
+## The last cries heard, by sound (for the check).
+static var last_cries := {}
+
+
+func _last_cry() -> void:
+	var c: String = LAST_CRY.get(kind, "")
+	if c == "":
+		return
+	last_cries[c] = int(last_cries.get(c, 0)) + 1
+	_cry(c, -5.0 if c != "whispers" else -2.0)
+
+
 func die(slain: bool) -> void:
 	if not _alive:
 		return
@@ -2499,6 +2673,7 @@ func die(slain: bool) -> void:
 	level.sfx("dissolve", -4, global_position)
 	if slain:
 		level.sfx("fall_heavy" if spec.get("size", 1.0) >= 1.5 else "fall", -4, global_position)
+		_last_cry()
 	var mine := credit if puppet else last_hitter == Net.me()
 	if Net.authority() and not puppet:
 		level.foes.erase(net_id)   # solo too: only a host's net tick swept the list, so solo kept every freed foe
@@ -2691,9 +2866,31 @@ var _cut_off := 0.0
 var _sight_t := 0.0
 
 
+## How far from the nearest pilgrim a form may be before it is let go. One on the hunt follows further, so
+## backing off a fight no longer simply erases it (polish 3.2: it was 90 m for all).
+const LOST_CALM := 90.0
+const LOST_HUNT := 140.0
+
+func lost_at() -> float:
+	if has_meta("bowl_warden"):
+		return WBowls.WARDEN_LOST
+	return LOST_HUNT if mind == "hunt" else LOST_CALM
+
+
+## Where a walled-off form comes back: behind the pilgrim it was hunting, out of their sight (it came back by a
+## random pilgrim before, in co-op perhaps a friend far off, and wherever, so it could appear in plain view).
+func rescue_spot(p: Node3D):
+	var fwd := -p.global_transform.basis.z
+	if p is Node3D and p.get("yaw") != null:
+		fwd = Vector3(-sin(float(p.yaw)), 0, -cos(float(p.yaw)))
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+	return level.open_spot_near(p.global_position - fwd * 10.0, 0.0, 4.0, kind == "saucer")
+
+
 ## A form walled off from every pilgrim for long (taken shape behind a wall, or wandered through a gap)
 ## is drawn back into the open near them, so that every gathering can be finished.
-func _rescue(delta: float, idle: bool) -> void:
+func _rescue(delta: float, idle: bool, p: Node3D = null) -> void:
 	if idle or kind == "mite":
 		return
 	_sight_t -= delta
@@ -2706,7 +2903,9 @@ func _rescue(delta: float, idle: bool) -> void:
 	_cut_off += 0.5
 	if _cut_off >= (6.0 if kind in ["elite", "saucer"] else 10.0):
 		_cut_off = 0.0
-		var spot = level.open_spot_near(level.focus_pos(), 7.0, 14.0, kind == "saucer")
+		var spot = rescue_spot(p) if p else null
+		if spot == null:
+			spot = level.open_spot_near(p.global_position if p else level.focus_pos(), 7.0, 14.0, kind == "saucer")
 		if spot != null:
 			global_position = spot
 			velocity = Vector3.ZERO
@@ -2816,7 +3015,7 @@ func weak_point() -> Array:
 
 
 func net_state() -> Array:
-	return [net_id, boss if boss != "" else (variant if variant != "" else kind), code, global_position, rotation.y, head.rotation.y, head.rotation.x, _flash, hp / max_hp, _wind > 0.0, _stagger > 0.0, hidden, champion, str(get_meta("wanted_name", ""))]
+	return [net_id, boss if boss != "" else (variant if variant != "" else kind), code, global_position, rotation.y, head.rotation.y, head.rotation.x, _flash, hp / max_hp, _wind > 0.0 or _pounce > 0.0 or _spit_wind > 0.0, _stagger > 0.0, hidden, champion, str(get_meta("wanted_name", ""))]
 
 
 func net_apply(st: Array) -> void:
@@ -2829,6 +3028,9 @@ func net_apply(st: Array) -> void:
 	if st.size() > 8:
 		hp_frac = st[8]
 	if st.size() > 10:
+		if st[9] and _wind <= 0.0 and kind in TELL_SOUND:
+			# A friend's machine hears the tell too (the host gathers it; the sound is each machine's own)
+			level.sfx(str(TELL_SOUND[kind][0]), float(TELL_SOUND[kind][1]), global_position, float(TELL_SOUND[kind][2]))
 		_wind = 0.3 if st[9] else 0.0
 		_stagger = 0.3 if st[10] else 0.0
 	if st.size() > 12 and str(st[12]) != "" and champion == "":
@@ -2855,7 +3057,7 @@ func _puppet_tick(delta: float) -> void:
 	head.rotation.y = lerp_angle(head.rotation.y, _net_head.x, minf(1.0, delta * 12.0))
 	head.rotation.x = lerpf(head.rotation.x, _net_head.y, minf(1.0, delta * 12.0))
 	_flash = maxf(0.0, _flash - delta * 5.0)
-	head.set_flash(_flash)
+	_show_flash()
 	if _pan_anim:
 		_pan_tick(Vector2(_net_v.x, _net_v.z).length())
 	if _scan:
@@ -3691,6 +3893,7 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 	var speed: float = spec.speed * Game.difficulty_scale("speed") * (0.55 if _shot_slow > 0.0 else 1.0) * (0.6 if _guard else 1.0) * _rush(fd)
 	_shot_slow = maxf(0.0, _shot_slow - delta)
 	_flash = maxf(0.0, _flash - delta * 5.0)
+	_show_flash()   # (this way of moving let the flash fade unseen: the body-built foes never showed a hit)
 	_bar_tick(delta)
 	var want := Vector3.ZERO
 	var hurt_bad := hp < max_hp * 0.35
