@@ -190,3 +190,8 @@ result: **236 pass, 9 fail**.
   sparing kill lines; foes sized for the players near them; your own compass; rewards kept for those away;
   no tale lost for good; foes that don't vanish mid-fight; squatter salvage. These are clarifications, with
   no change to canon.
+
+## 15. Release 0.38.0-alpha (12 December 2026)
+
+- Steve asked for a build and release after PR 22 merged. The version is now 0.38.0-alpha, with NEWS.txt and the wiki Versions page written by hand.
+- Before the commit: oldsaves passed (948 s). On its first run, update failed the code and textures cases with "textures fetched" / "can_patch=false". That run was the first export after switching the checkout to the new main, and Godot reimported textures between the two exports it compares, so their parts differed. On a second run with no change, code and textures passed, and whole had already passed on the first run. Nothing in the test was changed.
