@@ -775,5 +775,87 @@ func alpha_foes() -> void:
 			break
 	_check("box_cat_screams", bc != null and LesserSpeeb.box_screams > sc0, "screams=%d" % (LesserSpeeb.box_screams - sc0))
 	clear.call()
+	# Slain, its bar runs out and goes, and does not stand over the body showing what it had
+	var bf: LesserSpeeb = w._spawn_one("howler", pl.global_position, 14.0, 15.0, true)
+	if bf:
+		bf.hurt(bf.max_hp * 0.3, Vector3(1, 0, 0))
+		await _frames(3)
+		var shown: bool = bf._bar != null and bf._bar.visible
+		var bar: MeshInstance3D = bf._bar
+		bf.hurt(bf.max_hp, Vector3(1, 0, 0))
+		var zero: bool = bar != null and float(bar.get_instance_shader_parameter("frac")) == 0.0
+		await get_tree().create_timer(0.5).timeout
+		_check("bar_runs_out_on_death", shown and zero and (not is_instance_valid(bar) or not bar.visible))
+	else:
+		_check("bar_runs_out_on_death", false, "no foe")
+	clear.call()
 	_check("tougher", float(LesserSpeeb.KINDS.rusher.hp) >= 90.0 and not LesserSpeeb.KINDS.rusher.weak.has("shot"))
+	_done()
+
+
+## Going without sleep: the eyes swim, micro-sleeps take the hands and the light, visions come and go; sleep ends it.
+func alpha_sleepless() -> void:
+	_name = "sleepless"
+	await _ready_world()
+	await w._debug_open()
+	await _frames(10)
+	var pl: Player = w.player
+	for e in w.enemies.duplicate():
+		if is_instance_valid(e) and e.is_alive():
+			e.die(false)
+	var sl := WSleepless.of(w)
+	w.rest = 100.0
+	await _frames(30)
+	_check("rested_clear", sl.blur == 0.0 and sl.lapses == 0 and sl.visions == 0)
+	# Worn out: the view swims
+	sl._lapse_t = 999.0
+	sl._vision_t = 999.0
+	var most := 0.0
+	for i in 1500:
+		w.rest = 3.0
+		await get_tree().physics_frame
+		most = maxf(most, sl.blur)
+		if most > 0.3:
+			break
+	_check("eyes_swim", most > 0.3, "blur=%.2f" % most)
+	# A micro-sleep: dark, and the body does not answer, then it wakes
+	sl._lapse_t = 0.0
+	await _frames(3)
+	_check("lapse_takes_hold", sl.lapses == 1 and pl.input_locked and sl._lapse > 0.0)
+	for i in 240:
+		w.rest = 3.0
+		sl._lapse_t = 999.0
+		await get_tree().physics_frame
+		if sl._lapse <= 0.0:
+			break
+	await _frames(2)
+	_check("lapse_wakes", sl._lapse <= 0.0 and not pl.input_locked)
+	# Not over a cut-away: one already holding the input is left be
+	pl.input_locked = true
+	sl._lapse_t = 0.0
+	await _frames(3)
+	_check("no_lapse_when_locked", sl.lapses == 1)
+	pl.input_locked = false
+	sl._lapse_t = 999.0
+	# Visions: sounds with nothing behind them, a figure gone when looked at
+	var v0 := sl.visions
+	sl.phantom_sound()
+	sl.show_figure()
+	var fig := sl._figure
+	_check("figure_stands", fig != null and is_instance_valid(fig) and fig.global_position.distance_to(pl.global_position) > 10.0)
+	_check("visions_counted", sl.visions == v0 + 2)
+	if fig:
+		sl._figure_t = 99.0
+		var d := fig.global_position - pl.global_position
+		pl.yaw = atan2(-d.x, -d.z)
+		pl.rotation.y = pl.yaw
+		await _frames(5)
+		_check("figure_gone_when_looked_at", sl._figure == null and not is_instance_valid(fig))
+	sl._vision_t = 0.0
+	await _frames(3)
+	_check("visions_come_on_their_own", sl.visions > v0 + 2)
+	# Sleep ends it all
+	w.rest = 100.0
+	await _frames(5)
+	_check("sleep_ends_it", sl.blur == 0.0 and sl._figure == null and not pl.input_locked)
 	_done()

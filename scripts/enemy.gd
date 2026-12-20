@@ -2424,6 +2424,8 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		if poise <= 0.0:
 			_break_poise(from_dir, steady and not heavy_blow)
 	hp_frac = hp / max_hp
+	if _bar and hp > 0.0:
+		_bar.set_instance_shader_parameter("frac", clampf(hp_frac, 0.0, 1.0))   # at once, not at its next step
 	if hp <= 0.0:
 		die(true)
 	return full
@@ -2752,6 +2754,7 @@ func die(slain: bool) -> void:
 	if not _alive:
 		return
 	_alive = false
+	_bar_empty()
 	if kind == "bloater" and slain and not puppet:
 		_burst_fire()
 	if kind == "swarm" and slain:
@@ -3284,6 +3287,22 @@ func _make_bar() -> void:
 	_bar.set_instance_shader_parameter("shown", 0.0)
 	_bar.visible = false
 	add_child(_bar)
+
+
+## Slain, its bar runs out before it goes: once it is dead nothing steps the bar on, and it would stand over
+## the body showing the life it had before the last blow (0.40).
+func _bar_empty() -> void:
+	var bar := _bar if _bar and _bar.visible else null
+	var lab := _name_l
+	if bar == null and lab == null:
+		return
+	if bar:
+		bar.set_instance_shader_parameter("frac", 0.0)
+	get_tree().create_timer(0.35, false).timeout.connect(func():
+		if is_instance_valid(bar):
+			bar.visible = false
+		if is_instance_valid(lab):
+			lab.visible = false)
 
 
 func _bar_tick(delta: float) -> void:

@@ -115,6 +115,7 @@ run_simple ears
 run_simple cache
 run_simple saveformat
 run_simple foes
+run_simple sleepless
 run_seed
 run_smoke
 pass=$(grep -c "^pass" "$D/verdicts"); fail=$(grep -c "^FAIL" "$D/verdicts")

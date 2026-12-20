@@ -663,6 +663,8 @@ func _process_ticks(delta: float) -> void:
 			afterward.local_tick(delta)
 		if dread and ready_world:
 			dread.local_tick(delta)
+		if ready_world and not Net.dedicated:
+			WSleepless.of(self).tick(delta, rest)
 		if kraken and ready_world:
 			kraken.local_tick(delta)
 
