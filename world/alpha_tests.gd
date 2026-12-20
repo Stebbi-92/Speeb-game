@@ -933,3 +933,45 @@ func alpha_lair_call() -> void:
 		var d: float = Vector2(b.global_position.x - w.player.global_position.x, b.global_position.z - w.player.global_position.z).length()
 		_check("not_on_the_caller", d > 8.0, "d=%.1f" % d)
 	_done()
+
+
+## Heavy guns kick hard (0.40): a belt gun held down climbs and wanders far more than the machine gun, and its
+## parts (a heavy stock, a brake, a slim grip) bring it back toward manageable.
+func alpha_recoil() -> void:
+	_name = "recoil"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	w.player.max_health = 100000.0
+	w.player.health = 100000.0
+	for g in ["lmg", "machine_gun"]:
+		if not g in w.arms.owned:
+			w.arms.owned.append(g)
+	var burst := func(g: String, parts: Array) -> Vector2:
+		w.arms.primary = g
+		if not w.arms.has("mounts") or not w.arms.mounts is Dictionary:
+			w.arms["mounts"] = {}
+		w.arms.mounts[g] = parts
+		w.rearm()
+		wpn._spec_cache.clear()
+		wpn.draw_gun(0)
+		await get_tree().create_timer(1.0).timeout
+		w.player.pitch = 0.0
+		w.player.yaw = 0.0
+		var p0: float = w.player.pitch
+		var y0: float = w.player.yaw
+		var wander := 0.0
+		for k in 20:
+			wpn.shells = maxi(wpn.shells, 5)
+			wpn._cool = 0.0
+			wpn._try_fire()
+			wander = maxf(wander, absf(w.player.yaw - y0))
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+		return Vector2(w.player.pitch - p0, wander)
+	var mg: Vector2 = await burst.call("machine_gun", [])
+	var bare: Vector2 = await burst.call("lmg", [])
+	var tamed: Vector2 = await burst.call("lmg", ["heavy_stock", "muzzle_brake", "slim_grip"])
+	print("RECOIL mg=%s lmg=%s lmg_fitted=%s" % [mg, bare, tamed])
+	_check("belt_gun_kicks_hard", bare.x > mg.x * 2.0, "lmg climb %.3f vs mg %.3f" % [bare.x, mg.x])
+	_check("parts_tame_it", tamed.x < bare.x * 0.6, "fitted %.3f vs bare %.3f" % [tamed.x, bare.x])
+	_done()

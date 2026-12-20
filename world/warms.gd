@@ -215,7 +215,7 @@ const FRAME := {
 	"lmg": ["heavy_barrel", "light_stock", "padded_stock", "heavy_stock", "rapid_receiver", "heavy_receiver", "piercing_rounds", "hollow_rounds", "reflex", "holo", "combat_scope", "compensator", "muzzle_brake", "flash_hider", "angled_grip", "slim_grip"],
 	"sniper": ["long_barrel", "heavy_barrel", "light_stock", "padded_stock", "heavy_stock", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "combat_scope", "compensator", "muzzle_brake", "flash_hider", "heavy_suppressor"],
 	"rocket": ["smooth_receiver"],
-	"minigun": ["heavy_barrel", "rapid_receiver", "heavy_receiver", "piercing_rounds", "hollow_rounds"],
+	"minigun": ["heavy_barrel", "slim_grip", "angled_grip", "rapid_receiver", "heavy_receiver", "piercing_rounds", "hollow_rounds"],
 	"pistol": ["long_barrel", "heavy_barrel", "rapid_receiver", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "reflex", "compensator", "flash_hider"],
 	"pistol9": ["long_barrel", "heavy_barrel", "rapid_receiver", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "reflex", "compensator", "flash_hider"],
 	"revolver": ["long_barrel", "sawn_barrel", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "reflex", "compensator"],

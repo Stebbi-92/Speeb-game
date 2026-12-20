@@ -579,9 +579,22 @@ func shot_spread() -> float:
 		spread *= 1.4
 	if s.mode in ["auto", "spin"]:
 		spread *= 1.0 + _climb * 0.6
-	spread *= 1.0 + _bloom * (1.0 - 0.8 * _aim)
+	spread *= 1.0 + _bloom * (1.0 - 0.8 * _aim / maxf(1.0, heft_now()))   # down the sight a heavy gun still wanders
 	spread *= player.steady()   # crouched and still, the gun holds a little truer
 	return spread
+
+
+## How much more a heavy gun bucks than its kick alone (0.40): a belt gun or a minigun fired from the shoulder
+## is a fight to hold. What tames the kick (a stock, a brake, a heavy barrel: the gun's kick mods) and a foregrip
+## take the heft down with it, so the parts are what make it manageable. 1 for the guns that are not heavy.
+func heft_now() -> float:
+	var base := float(ArmsDB.GUNS.get(gun(), {}).get("heft", 1.0))
+	if base <= 1.0:
+		return 1.0
+	var tame := float(spec().kick) / maxf(0.01, float(ArmsDB.GUNS[gun()].kick))   # the parts' kick mods, all together
+	if fitted("foregrip"):
+		tame *= 0.75
+	return 1.0 + (base - 1.0) * clampf(tame, 0.2, 1.5)
 
 
 ## A gun's sideways kick, shot by shot: the same every time for that gun.
@@ -1363,22 +1376,29 @@ func _try_fire() -> void:
 	_cool = float(s.rate)
 	var steady := 0.65 if fitted("foregrip") else 1.0
 	steady *= 1.0 - 0.15 * player.crouch_k   # crouched, it kicks a little less
-	_kick = minf(1.0, _kick + float(s.kick) * (0.35 if s.mode in ["auto", "spin"] else 1.0))
-	player.shake(0.18 * float(s.kick) * (1.0 - 0.5 * _aim) * steady)
+	var heft := heft_now()
+	if heft > 1.0:
+		steady *= 1.0 - 0.25 * player.crouch_k   # a heavy gun is held best braced low
+	_kick = minf(1.0, _kick + float(s.kick) * (0.35 if s.mode in ["auto", "spin"] else 1.0) * sqrt(heft))
+	player.shake(0.18 * float(s.kick) * (1.0 - 0.5 * _aim) * steady * heft)
 	var climb := 0.045 * float(s.kick) * (1.0 - 0.5 * _aim) * steady
 	if s.mode in ["auto", "spin"]:
 		# A held burst climbs, each gun by its own kick, and the climb stops growing once it is at its worst
 		# (it grew without end before: the minigun reached about 68 degrees a second; polish pass, 4.3)
 		_climb = minf(_climb + 0.1, CLIMB_MAX)
-		climb = (0.008 + 0.006 * _climb) * steady * clampf(float(s.kick) / AUTO_KICK, 0.5, 1.5)
+		climb = (0.008 + 0.006 * _climb) * steady * clampf(float(s.kick) / AUTO_KICK, 0.5, 1.5) * heft
 	var was := player.pitch
 	player.pitch = minf(player.pitch + climb, 1.45)
-	_pull = minf(_pull + player.pitch - was, 0.4)
+	_pull = minf(_pull + player.pitch - was, 0.4 * sqrt(heft))
 	# Each gun pulls sideways in its own fixed way, so the pull can be learned and held against
 	var pat := kick_pattern(gun())
-	player.yaw += float(pat[_string % pat.size()]) * float(s.kick) * 0.011 * (1.0 - 0.45 * _aim) * steady
+	player.yaw += float(pat[_string % pat.size()]) * float(s.kick) * 0.011 * (1.0 - 0.45 * _aim) * steady * heft
+	# ...and a heavy one also bucks where it will, more than any pattern can be held against
+	if heft > 1.0:
+		player.yaw += randf_range(-1.0, 1.0) * 0.006 * (heft - 1.0) * (1.0 - 0.3 * _aim) * steady
+		player.pitch = minf(player.pitch + randf_range(0.0, 1.0) * 0.004 * (heft - 1.0) * steady, 1.45)
 	_string += 1
-	_bloom = minf(1.6, _bloom + float(s.kick) * (0.12 if s.mode in ["auto", "spin"] else 0.45))
+	_bloom = minf(1.6 * sqrt(heft), _bloom + float(s.kick) * (0.12 if s.mode in ["auto", "spin"] else 0.45) * heft)
 	var lvl = player.get_parent()
 	var quiet := fitted("suppressor") or Game.mounts_of(gun()).any(func(m): return bool(ArmsDB.ATTACHMENTS.get(m, {}).get("quiet", false)))
 	if s.mode != "flame":
