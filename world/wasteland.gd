@@ -9784,7 +9784,9 @@ func _spawn_one(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := 
 		var s := SphereShape3D.new()
 		s.radius = 0.7
 		q.shape = s
-		q.transform = Transform3D(Basis(), p)
+		# The room it needs is checked clear of the ground: a crawler sits low, and a check at its own height
+		# always touched the ground, so crawlers never came (0.40)
+		q.transform = Transform3D(Basis(), Vector3(p.x, maxf(p.y, gy + 1.3), p.z))
 		q.collision_mask = 1
 		if not space.intersect_shape(q, 1).is_empty():
 			continue

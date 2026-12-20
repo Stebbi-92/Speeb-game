@@ -15,6 +15,7 @@ var walk_speed := 3.4
 var run_speed := 5.8
 var soft_speed := 1.3
 var speed_cap := -1.0
+var tar_t := 0.0   ## seconds a Tar Crawler's spit still holds the feet (enemy.gd Bolt "tar")
 var mount = null           ## the cat being ridden (the waste), or null on foot
 var vessel = null          ## the boat the pilgrim is aboard (the waste); it carries them, and they look and shoot
 var water_y := -INF        ## the sea's surface here when the ground is well under it (set by the land), else -INF
@@ -316,6 +317,9 @@ func _physics_tick(delta: float) -> void:
 	if Game.blessed("floofspeeb"):
 		sp *= 1.12
 	sp *= carry_slow
+	if tar_t > 0.0:
+		tar_t -= get_physics_process_delta_time()
+		sp *= 0.5 if not mount else 0.8
 	if speed_cap > 0.0:
 		# A cat's broad paws ride over the tar; it is only slowed a little
 		sp = minf(sp, speed_cap) if not mount else sp * 0.85

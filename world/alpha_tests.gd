@@ -682,3 +682,98 @@ func alpha_saveformat() -> void:
 	_check("old_formats_read", Wasteland.save_unfit({}) == "" and Wasteland.save_unfit({"v": 2}) == "")
 	_check("newer_refused", Wasteland.save_unfit({"v": Wasteland.SAVE_FORMAT + 1, "made_by": "9.9"}).contains("newer"))
 	_done()
+
+
+## The starting lands' forms (0.40): the stalker circles while watched and springs once you look away; the
+## crawler's tar holds your feet; the choir's bile burns where it lands; a mote's embers burn one close; a
+## badly hurt howler runs and calls.
+func alpha_foes() -> void:
+	_name = "foes"
+	await _ready_world()
+	await w._debug_open()
+	await _frames(10)
+	var pl: Player = w.player
+	var face := func(at: Vector3, away := false) -> void:
+		var d := (at - pl.global_position) * (-1.0 if away else 1.0)
+		pl.yaw = atan2(-d.x, -d.z)
+		pl.rotation.y = pl.yaw
+	var clear := func() -> void:
+		for e in w.enemies.duplicate():
+			if is_instance_valid(e) and e.is_alive():
+				e.die(false)
+	clear.call()
+	# Stalker: watched, it circles without springing; turned from, it comes
+	var st: LesserSpeeb = w._spawn_one("rusher", pl.global_position, 11.0, 12.0, true)
+	_check("stalker_spawned", st != null)
+	if st:
+		var leaps0 := int(LesserSpeeb.pounces.get("leap", 0))
+		for i in 150:
+			face.call(st.global_position)
+			pl.health = pl.max_health
+			await get_tree().physics_frame
+		_check("stalker_circles_while_watched", int(LesserSpeeb.pounces.get("leap", 0)) == leaps0 and not st._stalk_go,
+			"leaps=%d dist=%.1f" % [int(LesserSpeeb.pounces.get("leap", 0)) - leaps0, st.global_position.distance_to(pl.global_position)])
+		for i in 240:
+			face.call(st.global_position, true)
+			pl.health = pl.max_health
+			await get_tree().physics_frame
+			if int(LesserSpeeb.pounces.get("leap", 0)) > leaps0:
+				break
+		_check("stalker_springs_when_back_turned", int(LesserSpeeb.pounces.get("leap", 0)) > leaps0)
+	clear.call()
+	# Crawler: its tar holds the feet
+	pl.tar_t = 0.0
+	var cr: LesserSpeeb = w._spawn_one("spider", pl.global_position, 10.0, 11.0, true)
+	_check("crawler_spawns", cr != null)
+	var held := false
+	for i in 600:
+		if cr and is_instance_valid(cr):
+			face.call(cr.global_position)
+		pl.health = pl.max_health
+		await get_tree().physics_frame
+		if pl.tar_t > 0.0:
+			held = true
+			break
+	_check("crawler_tar_holds", held)
+	clear.call()
+	# Choir: its bile leaves a burning pool
+	var ch: LesserSpeeb = w._spawn_one("spitter", pl.global_position, 12.0, 13.0, true)
+	var pooled := false
+	for i in 900:
+		pl.health = pl.max_health
+		await get_tree().physics_frame
+		if w.get_children().any(func(n): return n is LesserSpeeb.BilePool):
+			pooled = true
+			break
+	_check("choir_bile_pools", pooled, "choir=%s" % (ch != null))
+	clear.call()
+	# Mote: slain close, its embers burn
+	var mo: LesserSpeeb = w._spawn_one("swarm", pl.global_position, 1.2, 1.6, true)
+	await _frames(2)
+	pl.health = pl.max_health
+	if mo:
+		mo.global_position = pl.global_position + Vector3(1.2, 0.3, 0)
+		mo.die(true)
+	await _frames(2)
+	_check("mote_embers_burn", pl.health < pl.max_health, "hp=%.1f" % pl.health)
+	pl.health = pl.max_health
+	clear.call()
+	# Howler: badly hurt, it runs and calls
+	var hw: LesserSpeeb = w._spawn_one("howler", pl.global_position, 12.0, 13.0, true)
+	if hw:
+		await _frames(5)
+		hw.hurt(hw.max_hp * 0.6, Vector3(1, 0, 0))
+	_check("howler_flees_and_calls", hw != null and hw._howl_fled and hw._howl_flee_t > 0.0)
+	clear.call()
+	# Box cats scream as they come at you
+	var sc0 := LesserSpeeb.box_screams
+	var bc: LesserSpeeb = w._spawn_one("box_cat", pl.global_position, 6.0, 7.0, true)
+	for i in 300:
+		pl.health = pl.max_health
+		await get_tree().physics_frame
+		if LesserSpeeb.box_screams > sc0:
+			break
+	_check("box_cat_screams", bc != null and LesserSpeeb.box_screams > sc0, "screams=%d" % (LesserSpeeb.box_screams - sc0))
+	clear.call()
+	_check("tougher", float(LesserSpeeb.KINDS.rusher.hp) >= 90.0 and not LesserSpeeb.KINDS.rusher.weak.has("shot"))
+	_done()
