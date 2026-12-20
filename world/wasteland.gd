@@ -670,6 +670,7 @@ func _place_sounds() -> void:
 		"crickets": (0.9 if wet or land == "forest" or isle == "kala" else 0.0) * (1.0 - day_k) * open,
 		"lake": (0.8 if wet else 0.0) * open,
 		"river": (0.7 if isle == "cog" else 0.0) * open}
+	set_room(enclosed(p))
 	# The wind rises and falls in gusts, as hard as the weather blows here, and is sheltered by a town's walls
 	if is_instance_valid(_wind_snd):
 		_gust_t -= 0.5
@@ -6450,6 +6451,13 @@ func _keep_safe() -> void:
 
 
 ## Within a settlement's watch no foe may harm anyone, nor hunt them from outside its walls.
+## Closed in, for how a shot sounds: in the hall below the waste, or under a roof (a house, a ruin's vault).
+func enclosed(at: Vector3) -> bool:
+	if hall != null and hall.inside(at):
+		return true
+	return weather != null and weather.is_inside_tree() and weather._roofed(at)
+
+
 func sheltered(p: Vector3) -> bool:
 	return settlement_at(p, TOWN_SAFE) != ""
 
@@ -16947,6 +16955,46 @@ func debug_gunparts() -> void:
 		out.append("%s=%d" % [g, parts])
 		n.free()
 	print("GUNPARTS ", " ".join(out))
+	get_tree().quit()
+
+
+## Testing aid: shots indoors ring, shots through a wall are dulled, suppressed ones carry less (docs/gunshot_acoustics.md).
+func debug_gun_acoustics() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var me := player.global_position
+	var out_at := me + Vector3(40, 0, 0)
+	out_at.y = terrain.height_at(out_at.x, out_at.z)
+	var roof := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(8, 0.3, 8)
+	cs.shape = bx
+	roof.add_child(cs)
+	add_child(roof)
+	roof.global_position = me + Vector3(0, 4.0, 0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var in_me: bool = enclosed(me)
+	var in_out: bool = enclosed(out_at)
+	set_room(true)
+	var gi := AudioServer.get_bus_index("Guns")
+	var ring_on := false
+	for k in AudioServer.get_bus_effect_count(gi):
+		if AudioServer.get_bus_effect(gi, k) is AudioEffectReverb:
+			ring_on = AudioServer.is_bus_effect_enabled(gi, k)
+	set_room(false)
+	var cam := get_viewport().get_camera_3d()
+	var walled_cut := 0.0
+	var before := _voices.size()
+	if cam and enclosed(cam.global_position):
+		sfx("rifle", 0.0, out_at)
+		if _voices.size() > before:
+			walled_cut = (_voices.back() as AudioStreamPlayer3D).attenuation_filter_cutoff_hz
+	var supp_r: Vector2 = _reach("supp_pistol")
+	var rifle_r: Vector2 = _reach("supp_rifle")
+	var ok: bool = in_me and not in_out and ring_on and walled_cut == 700.0 and supp_r.y < rifle_r.y and rifle_r.y < _reach("rifle").y
+	print("GUNACOUSTICS in=%s out=%s ring=%s walled_cut=%.0f supp=%s supp_rifle=%s ok=%s" % [in_me, in_out, ring_on, walled_cut, supp_r, rifle_r, ok])
 	get_tree().quit()
 
 

@@ -1195,8 +1195,9 @@ const SHOT_DB := {
 	"rocket": -2.0,        # the launcher's whoosh was made full and loud already
 }
 ## A suppressed shot, by the same rule: a 9 mm can about 130 dB, a rifle's about 137-140, so some 25-30 dB under
-## the bare shot. Played about 15 dB under it: still a gunshot, loud close by, as a real one is.
-const SUPP_DB := {"pistol": -5.0, "smg": -5.5, "pistol9": -4.5, "revolver": -3.0, "shotgun": -1.0, "autoshotgun": -1.0,
+## the bare shot. Played about 20 dB under it for a pistol, SMG or shotgun: still a gunshot, loud close by, as a real
+## one is. A rifle stays about 15 under, its bullet's crack untouched; a revolver's cylinder gap lets most of it out.
+const SUPP_DB := {"pistol": -10.0, "smg": -10.5, "pistol9": -9.5, "revolver": -3.0, "shotgun": -5.0, "autoshotgun": -5.0,
 	"hand_cannon": 0.0, "machine_gun": -2.0, "carbine": 0.0, "lmg": -1.0, "sniper": 0.0, "minigun": -1.0}
 const HEAVY_SUPP_DB := -3.0   ## the heavy suppressor, quieter again
 ## Each gun's suppressed shot (tools/make_supp_audio.py): its own kind's slap through the can, its action
@@ -1376,7 +1377,12 @@ func _try_fire() -> void:
 		player.shake(0.05)   # a 12-gauge's boom is felt as much as heard
 	# Foes about hear it: a suppressed shot carries a short way, a bare one far across the waste
 	if lvl.has_method("noise"):
-		lvl.noise(player.global_position, 20.0 if quiet else (140.0 if gun() in ["sniper", "revolver"] else 110.0))
+		var heard := 140.0 if gun() in ["sniper", "revolver"] else 110.0
+		if quiet:
+			heard = 45.0 if supp_sound(gun()) == "supp_rifle" else 15.0   # a rifle's bullet still cracks
+		if lvl.has_method("enclosed") and lvl.enclosed(player.global_position):
+			heard *= 0.6   # fired indoors: the walls hold much of it in
+		lvl.noise(player.global_position, heard)
 	if s.mode == "pump":
 		get_tree().create_timer(0.3, false).timeout.connect(func(): lvl.sfx("pump_rack", -7))   # back at 0.35 s, home at 0.63
 	elif s.mode == "bolt":
