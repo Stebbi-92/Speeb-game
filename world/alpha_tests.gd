@@ -647,6 +647,19 @@ func alpha_ears() -> void:
 	await _frames(5)
 	_check("earplugs_stop_it", ears.ring <= 0.0, "dose=%.2f" % ears.dose)
 	_check("earplugs_shown", WArms.worn(a).ears.get("protect", 0.0) == 0.9)
+	# A foe's firearm close by counts as another's shot; its spit and magic do not
+	a.wear.erase("ears")
+	ears.dose = 0.0
+	ears.ring = 0.0
+	var gm: LesserSpeeb = w._spawn_one("saltrifle", w.player.global_position, 3.0, 3.5, true)
+	if gm:
+		gm.spec = gm.spec.duplicate()
+		gm.spec["pellets"] = 6
+		gm._shoot_at(w.player, 3.0)
+	_check("foe_firearm_counts", gm != null and ears.dose > 0.5, "dose=%.2f" % ears.dose)
+	if gm:
+		gm.die(false)
+	_check("trader_sells_cotton_plugs", Items.STOCK.trader.has("cotton_plugs") and not Items.STOCK.trader.has("earplugs"))
 	_done()
 
 
@@ -858,4 +871,39 @@ func alpha_sleepless() -> void:
 	w.rest = 100.0
 	await _frames(5)
 	_check("sleep_ends_it", sl.blur == 0.0 and sl._figure == null and not pl.input_locked)
+	_done()
+
+
+## Every chest stands clear: nothing of its ruin is built through it, so each can be seen, reached and searched.
+func alpha_crates_clear() -> void:
+	_name = "crates_clear"
+	await _ready_world()
+	await get_tree().create_timer(6.0).timeout
+	var space := w.get_world_3d().direct_space_state
+	var bad: Array = []
+	var n := 0
+	for id in w.crates:
+		var c: Dictionary = w.crates[id]
+		if not is_instance_valid(c.body):
+			continue
+		n += 1
+		var q := PhysicsShapeQueryParameters3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(0.9, 0.5, 0.6)
+		q.shape = bs
+		q.transform = Transform3D(Basis(Vector3.UP, (c.body as Node3D).global_rotation.y), (c.pos as Vector3) + Vector3(0, 0.45, 0))
+		q.collision_mask = 1
+		q.exclude = [(c.body as CollisionObject3D).get_rid()]
+		var hits := space.intersect_shape(q, 4)
+		var by: Array = []
+		for h in hits:
+			var o = h.collider
+			if o is StaticBody3D and (o.get_parent() == w.terrain or o.has_meta("ground")):
+				continue
+			by.append(str(o.get_parent().name if o.get_parent() else o.name))
+		if not by.is_empty() and id != "sea4_chapel_0":   # (the tide chapel's chest stands at its back wall, inside, by design)
+			bad.append("%s<%s>" % [id, ",".join(by)])
+	print("CRATES_BAD moved=%d " % Wasteland.crates_moved, bad)
+	_check("order_tower_chest_clear", w.crates.has("order_tower_0") and not bad.any(func(b): return str(b).begins_with("order_tower_0<")))
+	_check("all_clear", bad.is_empty(), "%d of %d: %s" % [bad.size(), n, ", ".join(bad.slice(0, 12))])
 	_done()

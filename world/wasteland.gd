@@ -403,6 +403,79 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	_steps = false
 
 
+static var crates_moved := 0   ## (for the tests)
+
+func _clear_crates_soon() -> void:
+	# (the ruins' stones take a few steps to stand in the world before a chest can be tried against them)
+	for i in 3:
+		await get_tree().physics_frame
+	clear_crates()
+	# and once more when the late-built places (the sea's isles) have stood a while
+	await get_tree().create_timer(5.0, false).timeout
+	if is_inside_tree():
+		clear_crates()
+
+## A chest a ruin was built through (a tower's wall, a fallen cart, a heap) cannot be seen or searched, and its
+## quest mark floats over nothing (0.40, the Archive Tower). Each such chest is set down at the nearest clear
+## spot close by: the same spot on every machine, for the same stones stand on every machine.
+func clear_crates() -> void:
+	var space := get_world_3d().direct_space_state
+	var skip: Array[RID] = []   # the chests themselves: two of a ruin may stand close, and they are moved apart below
+	for id in crates:
+		if is_instance_valid(crates[id].body):
+			skip.append((crates[id].body as StaticBody3D).get_rid())
+	var done: Array = []   # the chests already stood: a later one too near one of them is moved off
+	for id in crates:
+		var c: Dictionary = crates[id]
+		var body: StaticBody3D = c.body
+		if not is_instance_valid(body):
+			continue
+		var crowded := done.any(func(o): return (o.pos as Vector3).distance_to(c.pos) < 1.2)
+		done.append(c)
+		if not crowded and not _crate_blocked(space, c.pos, body, skip):
+			continue
+		var start: Vector3 = c.pos
+		var best = null
+		for ring in [1.2, 2.0, 2.8, 3.6, 4.6, 5.8, 7.2, 9.0, 11.0]:
+			for k in 16:
+				var a: float = k * TAU / 16.0 + float(ring)
+				var at: Vector3 = start + Vector3(cos(a), 0, sin(a)) * float(ring)
+				at.y = terrain.height_at(at.x, at.z)
+				if terrain.is_water(at.x, at.z, 0.2) or terrain.normal_at(at.x, at.z).y < 0.8:
+					continue
+				if crates.values().any(func(o): return o != c and (o.pos as Vector3).distance_to(at) < 1.6):
+					continue
+				if not _crate_blocked(space, at, body, skip):
+					best = at
+					break
+			if best != null:
+				break
+		if best == null:
+			continue
+		var n := body.get_parent() as Node3D
+		n.global_position = best
+		c.pos = best
+		crates_moved += 1
+		if c.has("mark") and is_instance_valid(c.mark):
+			(c.mark as Node3D).global_position = best + Vector3(0, 1.05, 0)
+
+
+func _crate_blocked(space: PhysicsDirectSpaceState3D, at: Vector3, body: StaticBody3D, skip: Array[RID]) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(0.9, 0.5, 0.6)   # the chest's own body, a little in from its edges: a chest set against a wall is fine
+	q.shape = bs
+	q.transform = Transform3D(Basis(Vector3.UP, body.global_rotation.y), at + Vector3(0, 0.45, 0))
+	q.collision_mask = 1
+	q.exclude = skip
+	for h in space.intersect_shape(q, 8):
+		var o = h.collider
+		if o is StaticBody3D and (o.get_parent() == terrain or o.has_meta("ground")):
+			continue   # the ground itself
+		return true
+	return false
+
+
 var _steps := false
 ## Between the great works of raising the waste: the loading words move on and a frame is drawn,
 ## so the window never hangs still. Only on the host's own raising (the level waits for it).
@@ -12282,6 +12355,7 @@ func _world_ready() -> void:
 	if WPerf.on:
 		WPerf.stage("world ready")
 	WEars.of(self)   # what is worn over the ears dulls the world from the start, not from the first shot
+	_clear_crates_soon()
 	if not Net.dedicated:
 		# Wandering foes' and beasts' models read in the background now, not on the frame the first one appears
 		FoeBody.prefetch_all()

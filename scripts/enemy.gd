@@ -4389,6 +4389,7 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 	if pellets > 1:
 		# A shotgun: a spray of shot, hard close up and thin far off
 		level.sfx("shotgun", Arms.shot_db("shotgun") + Arms.FOE_DB, from, 0.95)   # foes' guns are as loud as their round
+		WEars.shot(level, "shotgun", false, from)   # and ring the ears as theirs do
 		var aim_at := p.global_position + Vector3(0, 1.1 - _low(p), 0)
 		for i in pellets:
 			var sp := aim_at + Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)) * (0.15 + dist * 0.06)
@@ -4406,6 +4407,7 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 	# A marksman's heavy single round, or a gunman's rifle
 	var marks := aimed < 0.8
 	level.sfx("sniper" if marks else "mg", Arms.shot_db("sniper" if marks else "lmg") + Arms.FOE_DB, from, 1.0 if marks else 0.85)
+	WEars.shot(level, "sniper" if marks else "lmg", false, from)
 	var speed := 40.0 / clampf(aimed, 0.5, 1.2)
 	var b := Bolt.new()
 	b.level = level
