@@ -606,3 +606,79 @@ func alpha_holster() -> void:
 	await _frames(30)
 	_check("change_gun_takes_up", not r.holstered and arms.enabled)
 	_done()
+
+
+## The ears: a run of carbine shots rings bare ears and dulls the guns' line; earplugs stop it; pistols and
+## suppressed shots never ring; another's shot far off does not count.
+func alpha_ears() -> void:
+	_name = "ears"
+	await _ready_world()
+	var ears := WEars.of(w)
+	var a: Dictionary = Game.arms_now()
+	a.wear.erase("ears")
+	for i in 20:
+		WEars.shot(w, "pistol", false, null)
+	await _frames(2)
+	_check("pistol_never_rings", ears.ring <= 0.0, "dose=%.2f" % ears.dose)
+	ears.dose = 0.0
+	for i in 6:
+		WEars.shot(w, "carbine", true, null)
+	_check("suppressed_never_rings", ears.ring <= 0.0)
+	for i in 6:
+		WEars.shot(w, "carbine", false, w.player.global_position + Vector3(40, 0, 0))
+	_check("far_shot_does_not_count", ears.dose == 0.0, "dose=%.2f" % ears.dose)
+	for i in 5:
+		WEars.shot(w, "carbine", false, null)
+	await _frames(5)
+	var gi := AudioServer.get_bus_index("Guns")
+	var lp_on := false
+	for j in AudioServer.get_bus_effect_count(gi):
+		var fx := AudioServer.get_bus_effect(gi, j)
+		if fx is AudioEffectLowPassFilter and fx.resource_name == "ears" and AudioServer.is_bus_effect_enabled(gi, j):
+			lp_on = true
+	_check("carbine_rings_bare_ears", ears.ring > 5.0 and ears.ringing() > 0.8, "ring=%.1f s" % ears.ring)
+	_check("ringing_dulls_the_guns", lp_on)
+	_check("tone_plays", ears._tone != null and ears._tone.playing)
+	ears.ring = 0.0
+	ears.dose = 0.0
+	a.wear["ears"] = "earplugs"
+	for i in 5:
+		WEars.shot(w, "carbine", false, null)
+	await _frames(5)
+	_check("earplugs_stop_it", ears.ring <= 0.0, "dose=%.2f" % ears.dose)
+	_check("earplugs_shown", WArms.worn(a).ears.get("protect", 0.0) == 0.9)
+	_done()
+
+
+## A supply cache can be opened standing right at it, and from a step back.
+func alpha_cache() -> void:
+	_name = "cache"
+	await _ready_world()
+	var p: Vector3 = w.player.global_position + Vector3(6, 0, 0)
+	p.y = w.terrain.height_at(p.x, p.z)
+	w.events.start(9901, "cache", p)
+	for back in [1.1, 2.0]:
+		var at := p + Vector3(0, 0, back)
+		at.y = w.terrain.height_at(at.x, at.z) + 0.1
+		w.player.place(at, 0.0)   # facing -z, toward the cache
+		var eye: Vector3 = w.player.cam.global_position
+		var to := p + Vector3(0, 0.5, 0)
+		w.player.pitch = -atan2(eye.y - to.y, Vector2(eye.x - to.x, eye.z - to.z).length())
+		await _frames(10)
+		var t = w.player.target
+		_check("opens_from_%.1f_m" % back, t != null and str(t.get_meta("prompt", "")) == "Open the cache", "target=%s" % (str(t.get_meta("prompt", "")) if t else "none"))
+	_done()
+
+
+## The save format: written with this Brelm's format and version; a newer format or one older than the oldest
+## still read is refused with a reason, and everything from 0.17 on is still read.
+func alpha_saveformat() -> void:
+	_name = "saveformat"
+	await _ready_world()
+	var wd: Dictionary = w.world_data()
+	var cd: Dictionary = w.char_data()
+	_check("world_written_as_current", int(wd.v) == Wasteland.SAVE_FORMAT and str(wd.made_by) != "", "v=%s by=%s" % [wd.v, wd.made_by])
+	_check("char_written_as_current", int(cd.v) == Wasteland.SAVE_FORMAT)
+	_check("old_formats_read", Wasteland.save_unfit({}) == "" and Wasteland.save_unfit({"v": 2}) == "")
+	_check("newer_refused", Wasteland.save_unfit({"v": Wasteland.SAVE_FORMAT + 1, "made_by": "9.9"}).contains("newer"))
+	_done()

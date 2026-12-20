@@ -2184,6 +2184,8 @@ func _wear_sub(it: Dictionary) -> String:
 		bits.append("guard %d%%" % int(round(float(it.guard) * 100.0)))
 	if it.has("ward"):
 		bits.append("ward")
+	if it.has("ears"):
+		bits.append("hearing %d%%" % int(round(float(it.ears.protect) * 100.0)))
 	if float(it.get("warm", 0.0)) >= 1.0:
 		bits.append("warm")
 	for k in [["speed", "pace"], ["hunger", "hunger"], ["weary", "tiring"], ["gather", "gathering"]]:

@@ -2574,6 +2574,7 @@ func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 						fs.stop())
 			return
 		sfx(Arms.supp_sound(parts[1]) if quiet else str(g.sound), Arms.shot_db(parts[1], quiet) + Arms.REMOTE_DB, a, Arms.shot_pitch(parts[1]))
+		WEars.shot(self, parts[1], quiet, a)
 		if av and is_instance_valid(av) and not quiet:
 			av.muzzle()
 		if g.mode == "rocket":

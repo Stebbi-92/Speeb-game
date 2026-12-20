@@ -47,14 +47,26 @@ const WEAR := {
 	"far_mantle": {"name": "The Far-Walker's Mantle", "slot": "cloak", "warm": 2.0, "guard": 0.08, "weary": 0.9, "ward": "frost", "cost": {"white_pelt": 3, "wolf_pelt": 2, "cloth": 4}, "look": {"cloak": 2}, "needs": "renown_mantle",
 		"text": "Sewn for you in Hearthholm from three lands' pelts. Warm as sheepskin, it turns a blow, keeps the Frostmark's cold off, and you tire more slowly."},
 	"wraps": {"name": "Foot Wraps", "slot": "feet", "guard": 0.01, "speed": 1.03, "cost": {"cloth": 2}, "text": "Better than bare feet on hot ash."},
+	# The ears (docs/gunshot_acoustics.md, hearing): "ears" is what a piece does there. protect = the share of a loud
+	# shot's harm it stops (WEars), guns_db = how much quieter the guns sound, hz/db = how it dulls all else
+	# (low pass, level), boost_db = quiet sounds brought up (the electronic pair).
+	"cotton_plugs": {"name": "Cotton Plugs", "slot": "ears", "look": {"ears": 1}, "ears": {"protect": 0.35, "guns_db": -3.0, "hz": 8000.0, "db": 0.0}, "cost": {"cloth": 1},
+		"text": "A twist of cotton in each ear. Better than nothing, and not by much: a loud gun still rings them."},
+	"earplugs": {"name": "Earplugs", "slot": "ears", "look": {"ears": 2}, "ears": {"protect": 0.9, "guns_db": -12.0, "hz": 1800.0, "db": -6.0}, "cost": {"cloth": 1, "oil": 1},
+		"text": "Waxed cloth rolled tight and pushed deep. Shots become thuds, and so does everything else: steps and voices are hard to hear."},
+	"earmuffs": {"name": "Earmuffs", "slot": "ears", "look": {"ears": 3}, "ears": {"protect": 0.85, "guns_db": -10.0, "hz": 2500.0, "db": -5.0}, "cost": {"scrap": 4, "hide": 2, "cloth": 2},
+		"text": "Padded cups on an iron band. They keep the guns from your ears, and dull the world with them."},
+	"electronic_earmuffs": {"name": "Electronic Earmuffs", "slot": "ears", "look": {"ears": 4}, "ears": {"protect": 0.85, "guns_db": -10.0, "hz": 20000.0, "db": 0.0, "boost_db": 3.0},
+		"cost": {"scrap": 6, "hide": 2, "fittings_fine": 1, "oil": 1},
+		"text": "Muffs with a listening piece from before the fall. A shot is cut short, and quiet sounds come through louder than bare ears hear them."},
 	"boots": {"name": "Hobnail Boots", "slot": "feet", "warm": 0.5, "guard": 0.04, "speed": 1.05, "cost": {"cloth": 2, "bone": 2, "scrap": 3}, "text": "Sure footing. You walk faster."},
 }
-const WEAR_SLOTS := [["head", "Head"], ["eyes", "Eyes"], ["face", "Face"], ["neck", "Neck"], ["body", "Body"], ["cloak", "Cloak"], ["hands", "Hands"], ["feet", "Feet"]]
+const WEAR_SLOTS := [["head", "Head"], ["eyes", "Eyes"], ["ears", "Ears"], ["face", "Face"], ["neck", "Neck"], ["body", "Body"], ["cloak", "Cloak"], ["hands", "Hands"], ["feet", "Feet"]]
 
 
 ## The sum of what is worn: guard, and the speed, hunger and weariness it brings.
 static func worn(a: Dictionary) -> Dictionary:
-	var out := {"guard": 0.0, "speed": 1.0, "hunger": 1.0, "weary": 1.0, "gather": 1.0, "wards": [], "warm": 0.0, "covered": false}
+	var out := {"guard": 0.0, "speed": 1.0, "hunger": 1.0, "weary": 1.0, "gather": 1.0, "wards": [], "warm": 0.0, "covered": false, "ears": {}}
 	for slot in a.get("wear", {}):
 		var it: Dictionary = WEAR.get(str(a.wear[slot]), {})
 		out.warm += float(it.get("warm", 0.0))
@@ -67,6 +79,8 @@ static func worn(a: Dictionary) -> Dictionary:
 			out[k] *= float(it.get(k, 1.0))
 		if it.has("ward"):
 			out.wards.append(it.ward)
+		if it.has("ears"):
+			out.ears = it.ears
 	out.guard = minf(out.guard, 0.45)
 	return out
 

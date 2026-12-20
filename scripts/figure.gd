@@ -60,7 +60,7 @@ var _arms: Array = []
 
 
 ## Gear of the waste worn over the look: goggles, a mask, a veil or scarf, a cloak, gloves (0 = none).
-const GEAR := {"eyes": 2, "mask": 2, "neck": 3, "cloak": 3, "hands": 2}
+const GEAR := {"eyes": 2, "ears": 5, "mask": 2, "neck": 3, "cloak": 3, "hands": 2}
 
 
 ## The townsfolk's own dress, over the same look: a second colour at the cuffs, belt and collar,
@@ -244,6 +244,21 @@ func rebuild() -> void:
 			_cyl(head, 0.03, 0.03, Vector3(0.045 * side, 0.025, 0.115), glass, Vector3(PI / 2, 0, 0))
 		var strap := _cyl(head, 0.125, 0.025, Vector3(0, 0.025, 0), leather, Vector3.ZERO)
 		strap.scale = Vector3(0.95, 1, 1.0)
+	# Over the ears: 1 cotton, 2 waxed plugs, 3 muffs, 4 electronic muffs (a listening stub on the left cup)
+	var ears := int(L.get("ears", 0))
+	if ears in [1, 2]:
+		var plug := _mat(Color(0.93, 0.92, 0.88) if ears == 1 else Color(0.78, 0.62, 0.3), 0.0, 0.9)
+		for side in [-1, 1]:
+			_sphere(head, 0.018, Vector3(0.118 * side, 0.01, 0.0), plug)
+	elif ears >= 3:
+		var cup := _mat(Color(0.18, 0.18, 0.17) if ears == 3 else Color(0.33, 0.36, 0.24), 0.1, 0.7)
+		var band := _mat(Color(0.32, 0.32, 0.33), 0.7, 0.4)
+		for side in [-1, 1]:
+			_cyl(head, 0.045, 0.04, Vector3(0.13 * side, 0.005, 0.0), cup, Vector3(0, 0, PI / 2))
+			_box(head, Vector3(0.012, 0.13, 0.02), Vector3(0.138 * side, 0.09, 0.0), band, Vector3(0, 0, -0.35 * side))
+		_box(head, Vector3(0.2, 0.012, 0.02), Vector3(0, 0.15, 0.0), band)
+		if ears == 4:
+			_cyl(head, 0.008, 0.05, Vector3(-0.15, -0.01, 0.04), _mat(Color(0.1, 0.1, 0.1), 0.2, 0.6), Vector3(PI / 2, 0, 0))
 	if int(L.get("mask", 0)) == 1:
 		_box(head, Vector3(0.15, 0.08, 0.06), Vector3(0, -0.05, 0.1), _mat(Color(0.42, 0.46, 0.34), 0.0, 0.9))
 		_cyl(head, 0.035, 0.05, Vector3(0, -0.06, 0.14), _mat(Color(0.25, 0.25, 0.22), 0.4, 0.5), Vector3(PI / 2, 0, 0))

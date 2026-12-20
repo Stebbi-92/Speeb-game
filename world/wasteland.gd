@@ -177,9 +177,14 @@ func build() -> void:
 		slot = Game.world_slot
 		DirAccess.make_dir_recursive_absolute("user://wasteland")
 		var d = Game.read_var_safe(world_path(slot))
+		if d is Dictionary and save_unfit(d) != "":
+			# Made by a newer Brelm, or older than this one still reads: kept aside whole, never written over
+			_unfit = save_unfit(d)
+			Game.set_aside_damaged(world_path(slot), "v%d" % int(d.get("v", 1)))
+			d = null
 		if d is Dictionary:
 			_pending = d
-		elif Game.set_aside_damaged(world_path(slot)):
+		elif d == null and _unfit == "" and Game.set_aside_damaged(world_path(slot)):
 			_damaged = true
 		var sd := int(_pending.get("seed", 0)) if not _pending.is_empty() else Game.new_world_seed
 		if sd == 0:
@@ -199,6 +204,29 @@ func build() -> void:
 var world_seed := 0
 var _pending := {}
 var _damaged := false   ## a save was there but could not be read, and was kept aside
+var _unfit := ""        ## a save was there in a format this Brelm does not read (see SAVE_FORMAT), and was kept aside
+
+## The save files' format. Raise it by one whenever what is saved changes shape in a way an older Brelm would
+## misread, and say so in the release notes. SAVE_OLDEST is the oldest format still read: raising it drops older
+## saves (they are kept aside, with a word to the player, never loaded half right). 1 = before 0.20 (no "v"),
+## 2 = 0.20 to 0.39, 3 = 0.40 on (the first with a "made_by" version).
+const SAVE_FORMAT := 3
+const SAVE_OLDEST := 1
+
+
+## Why a save (world or pilgrim) cannot be read by this Brelm, or "" if it can.
+static func save_unfit(d: Dictionary) -> String:
+	var v := int(d.get("v", 1))
+	var by := str(d.get("made_by", ""))
+	if v > SAVE_FORMAT:
+		return "This save was made by a newer Brelm%s. Update to play it." % (" (%s)" % by if by != "" else "")
+	if v < SAVE_OLDEST:
+		return "This save is from an older Brelm%s that this version no longer reads." % (" (%s)" % by if by != "" else "")
+	return ""
+
+
+static func game_version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", ""))
 const GEN := 4          ## how the land is raised: 2 keeps the Ash Plains about where the cast-out wake; 3 gives the waste a ragged, rounded coast;
 						## 4 sets six beacons out round the rim of the wide waste
 var world_gen := GEN
@@ -11030,7 +11058,7 @@ func world_data() -> Dictionary:
 	for sid in satchels:
 		sat[sid] = [satchels[sid].pos, satchels[sid].grave, str(satchels[sid].get("owner", "")), int(satchels[sid].get("day", day)), bool(satchels[sid].get("keep", false))]
 	return {
-		"v": 2, "gen": world_gen, "uid": world_uid, "seed": world_seed, "day": day, "clock": clock, "nights": nights, "night": night, "lit": lit, "flags": flags, "rep": rep, "safety": safety, "deeds": deeds,
+		"v": SAVE_FORMAT, "made_by": game_version(), "gen": world_gen, "uid": world_uid, "seed": world_seed, "day": day, "clock": clock, "nights": nights, "night": night, "lit": lit, "flags": flags, "rep": rep, "safety": safety, "deeds": deeds,
 		"pleas": pleas, "plea_day": plea_day,
 		"mined": mined, "fell": woodcut.to_data(), "pieces": pcs, "piece_next": piece_next, "containers": containers, "crates": crate_days, "settlers": settlers.to_data(),
 		"satchels": sat, "satchel_next": satchel_next, "quests": quests.to_data(), "tracked": quests.tracked,
@@ -11131,7 +11159,7 @@ func apply_world(d: Dictionary) -> void:
 
 func char_data() -> Dictionary:
 	return {
-		"v": 2, "inv": inv.to_data(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
+		"v": SAVE_FORMAT, "made_by": game_version(), "inv": inv.to_data(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had, "paid": steps_paid,
 		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved,
@@ -11311,9 +11339,15 @@ func _load_character() -> void:
 		while world_uid == "" and is_inside_tree():
 			await get_tree().process_frame
 	var d = Game.read_var_safe(_char_path())
-	if not d is Dictionary and Game.set_aside_damaged(_char_path()):
+	if d is Dictionary and save_unfit(d) != "":
+		_unfit = save_unfit(d)
+		Game.set_aside_damaged(_char_path(), "v%d" % int(d.get("v", 1)))
+		d = null
+	elif not d is Dictionary and Game.set_aside_damaged(_char_path()):
 		_damaged = true
-	if _damaged:
+	if _unfit != "":
+		hud.say(_unfit + " It was kept aside, and a new one begun.", 12.0)
+	elif _damaged:
 		hud.say("Your save could not be read. It was kept aside, and a new one begun.", 10.0)
 	# New to a fellowship already on the road: come in beside the others. A returning pilgrim
 	# takes up where they left off.
@@ -11463,6 +11497,8 @@ static func describe(s: String) -> String:
 	var d = Game.read_var_safe(world_path(s))
 	if not d is Dictionary:
 		return ""
+	if save_unfit(d) != "":
+		return save_unfit(d)
 	return "Day %d, %d of 9 beacons burning, seed %d" % [int(d.get("day", 1)), d.get("lit", []).size(), int(d.get("seed", 1771))]
 
 
@@ -12241,6 +12277,7 @@ func _cont_count(cid: String, item: String) -> int:
 func _world_ready() -> void:
 	if WPerf.on:
 		WPerf.stage("world ready")
+	WEars.of(self)   # what is worn over the ears dulls the world from the start, not from the first shot
 	if not Net.dedicated:
 		# Wandering foes' and beasts' models read in the background now, not on the frame the first one appears
 		FoeBody.prefetch_all()

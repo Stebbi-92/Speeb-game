@@ -1420,6 +1420,7 @@ func _try_fire() -> void:
 	var origin := cam.global_position
 	var fwd := -cam.global_transform.basis.z
 	Net.fx("gun:%s%s" % [gun(), ":s" if quiet else ""], origin, fwd)
+	WEars.shot(lvl, gun(), quiet, null)
 	lvl.shots += 1
 	# The spent case flies out of the side (a pump or a bolt throws it when worked; a revolver keeps them)
 	var cd := case_delay(gun())

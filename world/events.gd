@@ -533,7 +533,9 @@ func start(id: int, kind: String, p: Vector3) -> void:
 		n.set_meta("area", ra)
 	if kind in ["star", "cache", "mirror"]:
 		var eid := id
-		var a: Area3D = w.interact_area(p + Vector3(0, 1.0, 0), 2.4, "Take it" if kind == "star" else "Open the cache", func():
+		# Close about the thing itself: the look ray finds no shape it starts inside, so a wide sphere (as it was,
+		# 2.4 m) could only be used from a few steps back, never standing at the cache
+		var a: Area3D = w.interact_area(p + Vector3(0, 0.6, 0), 1.2 if kind == "star" else 0.95, "Take it" if kind == "star" else "Open the cache", func():
 			w.shared("_w_event_end", [eid, true, Net.me()]), 0.6, false)
 		n.set_meta("area", a)
 	active[id] = {"kind": kind, "pos": p, "left": CAMP_LAST if kind == "camp" else (CREW_LAST if kind == "crew" else LAST), "node": n, "done": false, "t": 0.0}
