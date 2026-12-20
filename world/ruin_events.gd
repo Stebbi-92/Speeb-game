@@ -296,6 +296,14 @@ func use(id: String) -> void:
 			if food == "":
 				w.hud.say(line + " They look at your pack. 'Nothing to eat? Then nothing to trade.'", 5.0)
 				return
+			if not e.get("spoken", false):
+				# Spoken to first: they say their piece and ask. The meal is shared only when you speak again,
+				# so nothing is taken from the pack, and nothing ends, on the first word.
+				e.spoken = true
+				if is_instance_valid(e.body):
+					e.body.set_meta("prompt", "Share a meal with the squatter (%s)" % Items.iname(food))
+				w.hud.say(line + " They look at your pack. 'Share a meal, and I'll open my bundle for you.'", 6.0)
+				return
 			w.inv.take(food, 1)
 			w.hud.say(line + " You share a meal by the little fire, and they open their bundle for you.", 5.0)
 			w.shared("_rq_ruin_event_use", [Net.me(), id, false])

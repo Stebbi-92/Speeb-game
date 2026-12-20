@@ -16464,7 +16464,8 @@ func debug_salvage() -> void:
 	_w_ruin_event(str(r0.id), "squatter", at + Vector3(6, 0, 0), 2, 5)
 	var near = ruin_events.near_ruin(str(r0.id), at + Vector3(6, 0, 0))
 	inv.add("meat", 1)
-	ruin_events.use(str(r0.id))
+	ruin_events.use(str(r0.id))   # they ask
+	ruin_events.use(str(r0.id))   # the meal is shared
 	await get_tree().create_timer(0.3).timeout
 	var rid := str(near.id)
 	var told: bool = flags.has("salvtip_" + rid)
@@ -22500,6 +22501,8 @@ func debug_beasts5() -> void:
 			ruin_events.use(rid)   # nothing to eat: no trade
 			var refused: bool = ruin_events.active.has(rid) and _pack_total() == have_before
 			inv.add("meat", 1)
+			ruin_events.use(rid)   # the first word: they ask, and nothing is taken yet
+			var asked: bool = ruin_events.active.has(rid) and _pack_total() == have_before + 1
 			ruin_events.use(rid)
 			# Fed, they trade once and stay by their fire (no vanishing); spoken to again, nothing more
 			var have_fed := _pack_total()
@@ -22508,7 +22511,7 @@ func debug_beasts5() -> void:
 			ruin_events.use(rid)
 			var once: bool = _pack_total() == have_fed + 1
 			ruin_events.host_tick(WRuinEvents.FED_STAY + 1.0)   # and in a while they move on
-			done["squatter"] = refused and stayed and once and have_fed > have_before and not ruin_events.active.has(rid)
+			done["squatter"] = refused and asked and stayed and once and have_fed > have_before and not ruin_events.active.has(rid)
 		elif kd == "cache":
 			player.crouch_k = 1.0 if not done.has("cache_low") else 0.0
 			ruin_events.use(rid)
