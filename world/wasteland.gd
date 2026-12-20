@@ -22488,7 +22488,14 @@ func debug_beasts5() -> void:
 			var refused: bool = ruin_events.active.has(rid) and _pack_total() == have_before
 			inv.add("meat", 1)
 			ruin_events.use(rid)
-			done["squatter"] = refused and not ruin_events.active.has(rid) and _pack_total() > have_before
+			# Fed, they trade once and stay by their fire (no vanishing); spoken to again, nothing more
+			var have_fed := _pack_total()
+			var stayed: bool = ruin_events.active.has(rid) and is_instance_valid(ruin_events.active[rid].node) and bool(ruin_events.active[rid].get("fed", false))
+			inv.add("meat", 1)
+			ruin_events.use(rid)
+			var once: bool = _pack_total() == have_fed + 1
+			ruin_events.host_tick(WRuinEvents.FED_STAY + 1.0)   # and in a while they move on
+			done["squatter"] = refused and stayed and once and have_fed > have_before and not ruin_events.active.has(rid)
 		elif kd == "cache":
 			player.crouch_k = 1.0 if not done.has("cache_low") else 0.0
 			ruin_events.use(rid)

@@ -38,6 +38,15 @@ const SQUATTER := [
 	"'My sister went to Cinderwick. If you see a woman with my nose, tell her I am well.'",
 	"'I hear the box cats at night. They sound like children. They are not children.'",
 ]
+## A fed squatter, spoken to again: they stay by the fire until they move on, with nothing more to trade.
+const FED_SAY := [
+	"The squatter nods at you over the fire. 'The bundle is empty, pilgrim. Sit, if you like.'",
+	"They poke the coals and do not look up. 'Fed is fed. I have nothing more to trade.'",
+	"'Go well,' says the squatter, and turns back to the little fire.",
+]
+## A fed squatter keeps their camp at most this long (seconds of day) before moving on.
+const FED_STAY := 180.0
+
 ## The squatters of the far lands, by land.
 const SQUATTER_LANDS := {
 	"frost": [
@@ -267,9 +276,15 @@ func show(id: String, kind: String, at: Vector3, t: int, sd: int) -> void:
 
 ## This pilgrim takes up the happening: speaks, opens, searches.
 func use(id: String) -> void:
-	if not active.has(id) or active[id].done:
+	if not active.has(id):
 		return
 	var e: Dictionary = active[id]
+	if e.get("fed", false):
+		# Fed already: they stay by their fire a while, and have nothing more to trade
+		w.hud.say(str(FED_SAY[absi(hash(id + str(w.day))) % FED_SAY.size()]), 4.0)
+		return
+	if e.done:
+		return
 	match str(e.kind):
 		"squatter":
 			var line := squatter_line(id)
@@ -359,7 +374,7 @@ func host_use(by: int, id: String, sprung: bool) -> void:
 func host_tick(dt: float) -> void:
 	for id in active.keys():
 		var e: Dictionary = active[id]
-		if e.done:
+		if e.done and not e.get("fed", false):
 			continue
 		e.left = float(e.left) - dt
 		if float(e.left) <= 0.0:
@@ -372,9 +387,19 @@ func end(id: String, won: bool) -> void:
 	if not active.has(id):
 		return
 	var e: Dictionary = active[id]
-	if is_instance_valid(e.node):
-		e.node.queue_free()
-	active.erase(id)
+	# A fed squatter does not vanish: they keep their camp a while (host_tick sends them on), spoken to again
+	# they have nothing more to trade.
+	var stays: bool = won and str(e.kind) == "squatter" and not e.get("fed", false)
+	if stays:
+		e.done = true
+		e.fed = true
+		e.left = minf(float(e.left), FED_STAY)
+		if is_instance_valid(e.body):
+			e.body.set_meta("prompt", "Sit by the squatter's fire")
+	else:
+		if is_instance_valid(e.node):
+			e.node.queue_free()
+		active.erase(id)
 	if won:
 		var key := "ruinev_" + str(e.kind)
 		var first: bool = not w.flags.has(key)

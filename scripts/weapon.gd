@@ -538,7 +538,9 @@ static func throw_case(lvl: Node, g: String, at: Vector3, b: Basis, carried := V
 	if randf() < 0.5:
 		tree.create_timer(0.45, false).timeout.connect(func():
 			if is_instance_valid(rb) and is_instance_valid(lvl) and lvl.has_method("sfx"):
-				lvl.sfx("shell" if g in ["shotgun", "autoshotgun", "hand_cannon"] else "tick", -22, rb.global_position, randf_range(1.6, 2.1)))
+				# A shotgun's hull lands at its own pitch, a brass case a little higher: the recorded click, not a ping
+				var hull: bool = g in ["shotgun", "autoshotgun", "hand_cannon"]
+				lvl.sfx("shell", -22 if hull else -24, rb.global_position, randf_range(0.95, 1.08) if hull else randf_range(1.2, 1.4)))
 
 
 ## How far a shot may wander right now: wide from the hip and wider as shots pile up, tight down the sights.
