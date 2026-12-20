@@ -907,3 +907,29 @@ func alpha_crates_clear() -> void:
 	_check("order_tower_chest_clear", w.crates.has("order_tower_0") and not bad.any(func(b): return str(b).begins_with("order_tower_0<")))
 	_check("all_clear", bad.is_empty(), "%d of %d: %s" % [bad.size(), n, ", ".join(bad.slice(0, 12))])
 	_done()
+
+
+## Calling out a great one: the ground rumbles a few seconds first, and it comes up across the ring, not on the caller.
+func alpha_lair_call() -> void:
+	_name = "lair_call"
+	await _ready_world()
+	var l: Dictionary = w.lairs[0]
+	w.flags.erase("lair_" + str(l.id))
+	w.player.place(l.pos + Vector3(1.0, 0.5, 0), 0.0)
+	w.player.max_health = 100000.0
+	w.player.health = 100000.0
+	await _frames(10)
+	w._rq_lair_call(l.id)
+	await get_tree().create_timer(1.0).timeout
+	_check("waits_first", w._lair_boss.get(l.id) == null)
+	var b = null
+	for i in 400:
+		await get_tree().physics_frame
+		b = w._lair_boss.get(l.id)
+		if b != null:
+			break
+	_check("comes_up", b != null and is_instance_valid(b))
+	if b:
+		var d: float = Vector2(b.global_position.x - w.player.global_position.x, b.global_position.z - w.player.global_position.z).length()
+		_check("not_on_the_caller", d > 8.0, "d=%.1f" % d)
+	_done()

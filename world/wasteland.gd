@@ -10379,7 +10379,7 @@ func _cat_tick(delta: float) -> void:
 	if Input.is_action_just_pressed("whistle") and not player.input_locked and skills.has_boon("rally"):
 		rally()
 	if Input.is_action_just_pressed("whistle") and not player.input_locked and cat:
-		sfx("bell", -14, null, 2.2)
+		WWhistle.play(self)   # a real whistle, not a bell (0.40)
 		cat.call_to(player)
 		hud.notify("You whistle for %s." % cat.cat_name)
 	_verbs_tick(delta)
@@ -14295,7 +14295,7 @@ func _build_lair(l: Dictionary) -> void:
 		if not lair_ready(l):
 			hud.notify("Nothing answers. It has not come back yet.")
 			return
-		hud.notify("You strike the stone. Something stirs. Get back.")
+		hud.notify("You strike the stone. The ground shakes. Get back.")
 		shared("_rq_lair_call", [lid]), 1.0, false)
 	# Its smoke rises over the land while the great one waits: dark, with a bruise of purple
 	var smoke := landmark_column(Color(0.25, 0.12, 0.3, 0.2), 180.0, 1.6)
@@ -14326,10 +14326,18 @@ func _lair_tick() -> void:
 			e = null
 		if e != null or not lair_ready(l) or not _lair_called.has(l.id):
 			continue
+		if Time.get_ticks_msec() < int(_lair_called[l.id]):
+			continue   # the ground shakes a while first
 		_lair_called.erase(l.id)
 		for t in targets():
 			if t.global_position.distance_to(l.pos) < 45.0:
-				var b := spawn_at(l.boss, l.pos + Vector3(0, 3.0, 0))
+				# It comes up out of the ground across the ring from whoever called it, not on top of them
+				var away: Vector3 = l.pos - t.global_position
+				away.y = 0.0
+				away = away.normalized() if away.length() > 0.5 else Vector3(1, 0, 0).rotated(Vector3.UP, randf() * TAU)
+				var at: Vector3 = l.pos + away * LAIR_RISE_R
+				at.y = terrain.height_at(at.x, at.z) + 3.0
+				var b := spawn_at(l.boss, at)
 				if b:
 					_lair_boss[l.id] = b
 					shared("_w_lair_wake", [l.boss])
@@ -14340,8 +14348,34 @@ func _rq_lair_call(id) -> void:
 	if not Net.authority():
 		return
 	for l in lairs:
-		if str(l.id) == str(id) and lair_ready(l) and _lair_boss.get(l.id) == null:
-			_lair_called[l.id] = true
+		if str(l.id) == str(id) and lair_ready(l) and _lair_boss.get(l.id) == null and not _lair_called.has(l.id):
+			_lair_called[l.id] = Time.get_ticks_msec() + int(LAIR_STIR * 1000.0)
+			shared("_w_lair_stir", [l.pos])
+
+
+const LAIR_STIR := 4.5      ## seconds the ground rumbles before a called great one comes up
+const LAIR_RISE_R := 12.0   ## and how far across the ring from its caller
+
+
+## Everyone near: the ground rumbles and shakes harder and harder, dust and grit fall, and then it comes.
+func _w_lair_stir(at: Vector3) -> void:
+	if not is_instance_valid(player):
+		return
+	var d := player.global_position.distance_to(at)
+	if d > 90.0:
+		return
+	var near := clampf(1.0 - d / 90.0, 0.2, 1.0)
+	sfx("horror_deep", -4.0, at, 0.6)
+	sfx("crumble", 0.0, at, 0.5)
+	for i in 6:
+		get_tree().create_timer(LAIR_STIR * i / 6.0, false).timeout.connect(func():
+			if is_instance_valid(player):
+				player.shake(0.12 + 0.08 * i * near)
+				sfx("crumble", -6.0 + i, at + Vector3(randf_range(-8, 8), 0, randf_range(-8, 8)), randf_range(0.4, 0.6))
+				if i % 2 == 0:
+					sfx("fall_heavy", -8.0 + i, at, 0.5))
+	get_tree().create_timer(LAIR_STIR - 0.6, false).timeout.connect(func():
+		sfx("great_roar", 2.0, at, 0.8))
 
 
 func _w_lair_wake(b: String) -> void:
@@ -18969,7 +19003,10 @@ func debug_fixes() -> void:
 	var slept: bool = _lair_boss.get(l.id) == null
 	_rq_lair_call(l.id)
 	_lair_tick()
-	var woke: bool = _lair_boss.get(l.id) != null
+	var waits: bool = _lair_boss.get(l.id) == null   # it shakes a while first
+	_lair_called[l.id] = 0
+	_lair_tick()
+	var woke: bool = waits and _lair_boss.get(l.id) != null
 	print("FIXES map_ready=%s map_open_fast=%s slept=%s woke=%s" % [ui._map_tex != null, open_ms < 400, slept, woke])
 	get_tree().quit()
 
