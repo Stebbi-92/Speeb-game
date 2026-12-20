@@ -843,7 +843,28 @@ func apply_volume() -> void:
 				lim.ceiling_db = -0.5
 				lim.release = 0.06
 				AudioServer.add_bus_effect(i, lim)
+				# Indoors a shot rings off the walls: a short, bright room, on only while under a roof
+				var rv := AudioEffectReverb.new()
+				rv.room_size = 0.35
+				rv.damping = 0.35
+				rv.spread = 0.8
+				rv.dry = 1.0
+				rv.wet = 0.28
+				rv.predelay_msec = 8.0
+				rv.hipass = 0.1
+				AudioServer.add_bus_effect(i, rv, 0)
+				AudioServer.set_bus_effect_enabled(i, 0, false)
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(float(bus_vol[k]), 0.001)) - (0.0 if k == "Guns" else GUN_LIFT_DB))
+
+
+## The guns' room ring (the reverb on their line), on while the listener is indoors.
+static func set_room_ring(on: bool) -> void:
+	var i := AudioServer.get_bus_index("Guns")
+	if i < 0:
+		return
+	for k in AudioServer.get_bus_effect_count(i):
+		if AudioServer.get_bus_effect(i, k) is AudioEffectReverb:
+			AudioServer.set_bus_effect_enabled(i, k, on)
 
 
 ## Which line of the mixer a sound plays on, by its name.

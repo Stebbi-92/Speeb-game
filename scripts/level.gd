@@ -944,6 +944,7 @@ func slow_motion(scale: float, real_secs: float) -> void:
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
+	Game.set_room_ring(false)   # the next place begins out of doors
 
 
 func damage_player(amount: float, from: Vector3) -> void:
@@ -2025,6 +2026,8 @@ func sfx(name: String, vol_db := 0.0, pos = null, pitch := 1.0) -> void:
 		vol_db += randf_range(-1.0, 0.5)
 	var bus := Game.bus_of(name)
 	if pos == null:
+		if bus == "Guns" and _carry(name) > 0.0 and room:
+			vol_db += ROOM_DB   # one's own shot in a room: the walls throw it straight back
 		var p := AudioStreamPlayer.new()
 		p.stream = s
 		p.bus = bus
@@ -2038,6 +2041,13 @@ func sfx(name: String, vol_db := 0.0, pos = null, pitch := 1.0) -> void:
 		var reach := _reach(name)
 		var cam := get_viewport().get_camera_3d()
 		var off: float = cam.global_position.distance_to(pos) if cam else 0.0
+		# A shot through a wall: fired indoors and heard outside, or the other way, the walls take some 15 dB
+		# and nearly all of the crack, leaving a dull thud that does not carry half as far
+		var walled := false
+		if cam and _carry(name) > 0.0 and _carry(name) < 60.0 and enclosed(pos) != enclosed(cam.global_position):
+			walled = true
+			vol_db -= WALL_DB
+			reach *= 0.5
 		if off >= reach.y:
 			return
 		vol_db -= 30.0 * smoothstep(reach.x, reach.y, off)
@@ -2070,7 +2080,10 @@ func sfx(name: String, vol_db := 0.0, pos = null, pitch := 1.0) -> void:
 			p.unit_size = far
 			# a shot close by may be as hot as it was played, and no hotter: so a heavy round stays louder than a light one
 			p.max_db = vol_db + 2.0 if far < 60.0 else 8.0
-			p.attenuation_filter_cutoff_hz = 3500.0
+			p.attenuation_filter_cutoff_hz = 700.0 if walled else 3500.0
+			# the air takes the highs, not the whole shot: a far take already has no crack (Godot's default, -24 dB
+			# at the far edge, sank a shot a couple of hundred metres off into silence)
+			p.attenuation_filter_db = -10.0
 		add_child(p)
 		p.play()
 		p.finished.connect(p.queue_free)
@@ -2078,23 +2091,29 @@ func sfx(name: String, vol_db := 0.0, pos = null, pitch := 1.0) -> void:
 
 
 ## Where a sound played in the world starts to fade (x) and where it is gone (y), in metres from the
-## listener. Shots are heard clearly across a fight and gone a few hundred metres off; blasts and
+## listener. Shots fade by distance as real ones do and are cut off only far out (up to a kilometre); blasts and
 ## aircraft go further; roars and bells a fair way; every small sound stays near where it was made.
 static func _reach(name: String) -> Vector2:
 	var c := _carry(name)
 	if c >= 60.0:
 		return Vector2(200.0, 400.0)
+	if name.begins_with("supp_rifle"):
+		return Vector2(60.0, 140.0)   # suppressed, a rifle's bullet still cracks past: heard a fair way off
+	if name.begins_with("supp"):
+		return Vector2(20.0, 50.0)    # a suppressed pistol, SMG or shotgun: a loud slap close by, soon lost
 	if c > 0.0:
 		# a shot carries by its round: a pistol's or SMG's crack the least, a rifle's further, the Mosin's furthest
+		# (0.39) A real shot is heard a mile off in still air, falling only by distance (6 dB each time it doubles):
+		# so a far shot now just grows fainter and duller, and is cut off only far out (docs/gunshot_acoustics.md)
 		for g in ["pistol", "smg"]:
 			if name.begins_with(g):
-				return Vector2(100.0, 200.0)
+				return Vector2(300.0, 700.0)
 		for g in ["rifle", "mg", "minigun"]:
 			if name.begins_with(g):
-				return Vector2(150.0, 300.0)
+				return Vector2(450.0, 1000.0)
 		if name.begins_with("sniper"):
-			return Vector2(180.0, 350.0)
-		return Vector2(130.0, 250.0)   # shotguns, the revolver, the rocket
+			return Vector2(550.0, 1200.0)
+		return Vector2(400.0, 900.0)   # shotguns, the revolver, the rocket
 	for n in ["great_roar", "horror", "roar", "bell", "unseen_scream", "crumble", "fall_heavy"]:
 		if name.begins_with(n):
 			return Vector2(60.0, 130.0)
@@ -2110,8 +2129,33 @@ static func _carry(name: String) -> float:
 			return 60.0
 	for g in ["shotgun", "autoshotgun", "smg", "mg", "rifle", "sniper", "pistol", "revolver", "minigun", "rocket"]:
 		if name.begins_with(g):
-			return 30.0
+			return 45.0   # full as played out to 45 m, then 6 dB less each time the distance doubles
+	if name.begins_with("supp_rifle"):
+		return 18.0
+	if name.begins_with("supp"):
+		return 8.0
 	return 0.0
+
+
+## Indoors and out (measured shots, see docs/gunshot_acoustics.md): a room's hard walls send the blast back, so a
+## shot indoors is a few dB louder at the shooter and rings on; a shot heard through a wall loses about 15 dB and its
+## highs; a suppressor takes some 20-30 dB, but not a rifle bullet's supersonic crack.
+const ROOM_DB := 3.0
+const WALL_DB := 15.0
+var room := false   ## the listener is under a roof or below ground: shots ring (see set_room)
+
+
+## Whether a spot is closed in (under a roof, in a hall below the waste). Levels that have insides say so.
+func enclosed(_at: Vector3) -> bool:
+	return false
+
+
+## The listener has gone in or out: the guns' room ring follows.
+func set_room(on: bool) -> void:
+	if on == room:
+		return
+	room = on
+	Game.set_room_ring(on)
 
 
 const MAX_VOICES := 32   ## sounds in the world playing at once

@@ -190,7 +190,7 @@ func build() -> void:
 	else:
 		spawn_pos = Vector3(0, 400, 0)
 		snap_wait = true   # the host's world is still to come
-	ambient("wind", -10)
+	_wind_snd = ambient("wind", -60)   # follows the weather and where you stand (_place_sounds), never a steady drone
 	_beds = {"night": ambient("amb_desert_night", -60), "town": ambient("amb_town", -60), "cave": ambient("amb_cave", -60),
 		"forest": ambient("amb_forest", -60), "birds": ambient("amb_birds", -60), "crickets": ambient("amb_crickets", -60),
 		"lake": ambient("amb_lake", -60), "river": ambient("amb_river", -60)}
@@ -518,6 +518,10 @@ func _make_stars() -> void:
 
 
 var _beds := {}   ## the sound of places: night, town and cave, faded in and out by where you are
+var _wind_snd: AudioStreamPlayer   ## the open wind: loud in a gale, low on a still day, near gone indoors and in town
+var _gust := 0.8                   ## the wind's swell, drifting toward _gust_to
+var _gust_to := 0.8
+var _gust_t := 0.0
 var _bed_t := 0.0
 
 
@@ -666,6 +670,16 @@ func _place_sounds() -> void:
 		"crickets": (0.9 if wet or land == "forest" or isle == "kala" else 0.0) * (1.0 - day_k) * open,
 		"lake": (0.8 if wet else 0.0) * open,
 		"river": (0.7 if isle == "cog" else 0.0) * open}
+	set_room(enclosed(p))
+	# The wind rises and falls in gusts, as hard as the weather blows here, and is sheltered by a town's walls
+	if is_instance_valid(_wind_snd):
+		_gust_t -= 0.5
+		if _gust_t <= 0.0:
+			_gust_t = randf_range(2.5, 6.0)
+			_gust_to = randf_range(0.45, 1.0)
+		_gust = lerpf(_gust, _gust_to, 0.25)
+		var wk := (0.12 + 0.88 * _wind_here()) * _gust * (1.0 - town * 0.6)
+		create_tween().tween_property(_wind_snd, "volume_db", maxf(linear_to_db(maxf(wk, 0.001)) - 10.0, -60.0), 0.5)
 	for k in _beds:
 		var pl: AudioStreamPlayer = _beds[k]
 		if not is_instance_valid(pl):
@@ -6437,6 +6451,13 @@ func _keep_safe() -> void:
 
 
 ## Within a settlement's watch no foe may harm anyone, nor hunt them from outside its walls.
+## Closed in, for how a shot sounds: in the hall below the waste, or under a roof (a house, a ruin's vault).
+func enclosed(at: Vector3) -> bool:
+	if hall != null and hall.inside(at):
+		return true
+	return weather != null and weather.is_inside_tree() and weather._roofed(at)
+
+
 func sheltered(p: Vector3) -> bool:
 	return settlement_at(p, TOWN_SAFE) != ""
 
@@ -7372,6 +7393,34 @@ func take_all(id: String, auto := false) -> int:
 	elif idxs.is_empty() and data.is_empty():
 		hud.notify("Nothing here.")
 	return idxs.size()
+
+
+## Puts away every stack in the pack of a kind a container already holds (held interact on a chest, and the
+## chest's own button). Returns how many stacks went in.
+func store_matching(id: String) -> int:
+	var here := {}
+	for it in containers.get(id, []):
+		if it != null:
+			here[str(it[0])] = true
+	var moved := 0
+	var names: Array = []
+	for i in inv.slots.size():
+		var s = inv.slots[i]
+		if s == null or not here.has(s.id):
+			continue
+		var n := int(s.n)
+		inv.take_slot(i)
+		shared("_rq_put", [Net.me(), id, s.id, n])
+		moved += 1
+		if names.size() < 3 and not Items.iname(s.id) in names:
+			names.append(Items.iname(s.id))
+	if moved == 0:
+		hud.notify("Nothing you carry is kept here yet.")
+	else:
+		sfx("step", -4, null, 0.7)
+		hud.notify("Stored: %s%s" % [", ".join(names), "…" if moved > names.size() else ""])
+		char_save_soon()
+	return moved
 
 
 ## The host changes the world's settings; everyone takes them up.
@@ -13959,6 +14008,36 @@ func debug_chest() -> void:
 		get_tree().quit()
 
 
+## Testing aid: holding interact on a chest stores what it already holds, and nothing else.
+func debug_chest_store() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	inv.add("wood", 40)
+	var spot := player.global_position + Vector3(3, 0, 0)
+	var before := pieces.keys()
+	builder._rq_build(Net.me(), "chest", spot, 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var pid = pieces.keys().filter(func(k): return not k in before and pieces[k].kind == "chest").front()
+	var id := "p%d" % pid
+	var body: StaticBody3D = pieces[pid].node.get_meta("body")
+	var held: bool = body.has_meta("on_hold") and str(body.get_meta("hold_prompt", "")) != ""
+	containers[id] = [["salt", 5]]
+	containers[id].resize(12)
+	for i in inv.slots.size():
+		inv.take_slot(i)
+	inv.add("salt", 7)
+	inv.add("bandage", 2)
+	(body.get_meta("on_hold") as Callable).call()
+	await get_tree().create_timer(0.3).timeout
+	var salt_in := 0
+	for it in containers[id]:
+		if it != null and str(it[0]) == "salt":
+			salt_in += int(it[1])
+	var ok: bool = held and salt_in == 12 and inv.count("salt") == 0 and inv.count("bandage") == 2
+	print("CHESTSTORE held=%s salt_in=%d pack_salt=%d bandage=%d ok=%s" % [held, salt_in, inv.count("salt"), inv.count("bandage"), ok])
+	get_tree().quit()
+
+
 ## Testing aid: typing a chest's name with letters that are also hotkeys.
 func debug_chestname() -> void:
 	while not ready_world:
@@ -16451,7 +16530,8 @@ func debug_salvage() -> void:
 	_w_ruin_event(str(r0.id), "squatter", at + Vector3(6, 0, 0), 2, 5)
 	var near = ruin_events.near_ruin(str(r0.id), at + Vector3(6, 0, 0))
 	inv.add("meat", 1)
-	ruin_events.use(str(r0.id))
+	ruin_events.use(str(r0.id))   # they ask
+	ruin_events.use(str(r0.id))   # the meal is shared
 	await get_tree().create_timer(0.3).timeout
 	var rid := str(near.id)
 	var told: bool = flags.has("salvtip_" + rid)
@@ -16875,6 +16955,70 @@ func debug_gunparts() -> void:
 		out.append("%s=%d" % [g, parts])
 		n.free()
 	print("GUNPARTS ", " ".join(out))
+	get_tree().quit()
+
+
+## Testing aid: shots indoors ring, shots through a wall are dulled, suppressed ones carry less (docs/gunshot_acoustics.md).
+func debug_gun_acoustics() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var me := player.global_position
+	var out_at := me + Vector3(40, 0, 0)
+	out_at.y = terrain.height_at(out_at.x, out_at.z)
+	var roof := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(8, 0.3, 8)
+	cs.shape = bx
+	roof.add_child(cs)
+	add_child(roof)
+	roof.global_position = me + Vector3(0, 4.0, 0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var in_me: bool = enclosed(me)
+	var in_out: bool = enclosed(out_at)
+	set_room(true)
+	var gi := AudioServer.get_bus_index("Guns")
+	var ring_on := false
+	for k in AudioServer.get_bus_effect_count(gi):
+		if AudioServer.get_bus_effect(gi, k) is AudioEffectReverb:
+			ring_on = AudioServer.is_bus_effect_enabled(gi, k)
+	set_room(false)
+	var cam := get_viewport().get_camera_3d()
+	var walled_cut := 0.0
+	var before := _voices.size()
+	if cam and enclosed(cam.global_position):
+		sfx("rifle", 0.0, out_at)
+		if _voices.size() > before:
+			walled_cut = (_voices.back() as AudioStreamPlayer3D).attenuation_filter_cutoff_hz
+	var supp_r: Vector2 = _reach("supp_pistol")
+	var rifle_r: Vector2 = _reach("supp_rifle")
+	var ok: bool = in_me and not in_out and ring_on and walled_cut == 700.0 and supp_r.y < rifle_r.y and rifle_r.y < _reach("rifle").y
+	print("GUNACOUSTICS in=%s out=%s ring=%s walled_cut=%.0f supp=%s supp_rifle=%s ok=%s" % [in_me, in_out, ring_on, walled_cut, supp_r, rifle_r, ok])
+	get_tree().quit()
+
+
+## Testing aid: the pistol's weapon light comes on down the sight in the dark, and not by day or from the hip.
+func debug_pistol_light() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var wpn = player.weapon
+	var si: int = wpn.guns.find("pistol")
+	if si < 0:
+		print("PISTOLLIGHT has_pistol=false")
+		get_tree().quit()
+		return
+	wpn.swap(si)
+	await get_tree().create_timer(0.6).timeout
+	var lens: bool = wpn._torch_lens != null
+	var res := {}
+	for c in [["day_aim", 12.0, true], ["night_hip", 0.5, false], ["night_aim", 0.5, true]]:
+		clock = float(c[1])
+		wpn.debug_aim = bool(c[2])
+		await get_tree().create_timer(1.2).timeout
+		res[c[0]] = wpn._torch.visible and wpn._torch.light_energy > 1.0
+	var ok: bool = lens and not res.day_aim and not res.night_hip and res.night_aim
+	print("PISTOLLIGHT lens=%s %s ok=%s" % [lens, res, ok])
 	get_tree().quit()
 
 
@@ -22487,8 +22631,17 @@ func debug_beasts5() -> void:
 			ruin_events.use(rid)   # nothing to eat: no trade
 			var refused: bool = ruin_events.active.has(rid) and _pack_total() == have_before
 			inv.add("meat", 1)
+			ruin_events.use(rid)   # the first word: they ask, and nothing is taken yet
+			var asked: bool = ruin_events.active.has(rid) and _pack_total() == have_before + 1
 			ruin_events.use(rid)
-			done["squatter"] = refused and not ruin_events.active.has(rid) and _pack_total() > have_before
+			# Fed, they trade once and stay by their fire (no vanishing); spoken to again, nothing more
+			var have_fed := _pack_total()
+			var stayed: bool = ruin_events.active.has(rid) and is_instance_valid(ruin_events.active[rid].node) and bool(ruin_events.active[rid].get("fed", false))
+			inv.add("meat", 1)
+			ruin_events.use(rid)
+			var once: bool = _pack_total() == have_fed + 1
+			ruin_events.host_tick(WRuinEvents.FED_STAY + 1.0)   # and in a while they move on
+			done["squatter"] = refused and asked and stayed and once and have_fed > have_before and not ruin_events.active.has(rid)
 		elif kd == "cache":
 			player.crouch_k = 1.0 if not done.has("cache_low") else 0.0
 			ruin_events.use(rid)

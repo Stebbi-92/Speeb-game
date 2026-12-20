@@ -550,6 +550,9 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float) -> void:
 			w.personal_interactable(body, "Open the door", func(): w.shared("_rq_door", [pid]))
 		"chest":
 			w.personal_interactable(body, "Open the shelf" if k == "shelf" else "Open the chest", func(): w.shared("_rq_open", [Net.me(), "p%d" % pid]))
+			# Held: put away every stack of a kind it already holds, without opening it
+			body.set_meta("on_hold", func(): w.store_matching("p%d" % pid))
+			body.set_meta("hold_prompt", "Store what's already here")
 		"bedroll":
 			w.personal_interactable(body, "Lie down in the bed" if k == "bed" else "Lie down", func():
 				# One owned by another may be rested in, but it is not yours to wake in

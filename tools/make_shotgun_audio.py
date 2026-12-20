@@ -1,4 +1,4 @@
-"""Makes the shotguns' heavier shots and the pump's rack, layered onto the CC0 recordings.
+"""Makes the shotguns' heavier shots, layered onto the CC0 recordings.
 
 Run: python3 tools/make_shotgun_audio.py <cut takes> <Kenney audio> [out folder]
   <cut takes>     a folder holding the plain takes tools/cut_gunshots.py cuts from the Free Firearm Sound
@@ -6,7 +6,7 @@ Run: python3 tools/make_shotgun_audio.py <cut takes> <Kenney audio> [out folder]
   <Kenney audio>  a folder holding metalLatch.ogg, metalClick.ogg (Kenney RPG Audio, CC0) and
                   impactMetal_*.ogg (Kenney Impact Sounds, CC0)
 Writes assets/audio/shotgun_[1-3].ogg, shotgun_far_[1-3].ogg, autoshotgun_[1-3].ogg,
-autoshotgun_far_[1-3].ogg and pump_rack_[1-3].ogg.
+autoshotgun_far_[1-3].ogg (the pump's rack is cut from recordings by tools/cut_pump_rack.sh).
 
 Each close shot is the recording with, laid under it: a sub thump (a sine falling from about 115 to
 48 Hz), a chest punch around 150 Hz, a sharp crack at the front, a short mechanical body (the
@@ -213,7 +213,7 @@ def to_level(x, target, gain_db=9.0):
 metal = {k: load(os.path.join(KEN, k + ".ogg")) for k in ["metalLatch", "metalClick", "impactMetal_heavy_001",
 	"impactMetal_medium_002", "impactMetal_light_003", "impactMetal_medium_000", "impactMetal_light_001"]}
 
-for gun, kit in ({} if os.environ.get("RACK_ONLY") else KITS).items():   # RACK_ONLY=1: the pump's rack alone
+for gun, kit in KITS.items():
 	for v, (take, ratio, seed) in enumerate(VARIANTS, 1):
 		rng = np.random.default_rng(seed + (0 if gun == "shotgun" else 100))
 		n = int(kit["length"] * SR)
@@ -267,36 +267,6 @@ for gun, kit in ({} if os.environ.get("RACK_ONLY") else KITS).items():   # RACK_
 		far = fade_out(to_level(far, in_game(ref) + FAR_LIFT), 0.5)
 		save(far, "%s_far_%d" % (gun, v))
 
-# The pump worked after a shot: the fore-end slammed back (its stop at 0.05 s), then home and locked (0.33 s).
-# Played 0.3 s after the shot, so the clacks land as the pump on screen reaches the back and comes home.
-for v, seed in enumerate([5, 6, 7], 1):
-	rng = np.random.default_rng(seed)
-	n = int(0.48 * SR)
-	out = np.zeros((2, n))
-	j = rng.uniform(0.95, 1.05)
+# The pump's rack after a shot is no longer built here: pump_rack_*.ogg are real recordings, cut by
+# tools/cut_pump_rack.sh (the synthesized knocks and metal hits rang like pings).
 
-	def hit(name, at, pitch, gain):
-		s = resample(metal[name], pitch * j)
-		place(out, gain * s / max(np.abs(s).max(), 1e-6), at)
-
-	def slide(at, length, f, gain):
-		m = int(length * SR)
-		s = biquad(rng.standard_normal(m) * np.sin(np.linspace(0, np.pi, m)) ** 2, "bp", f * j, 1.5)
-		place(out, gain * np.vstack([s, s]) / max(np.abs(s).max(), 1e-6), at)
-
-	def knock(at, f, gain):
-		m = int(0.05 * SR)
-		s = np.sin(2 * np.pi * f * j * np.arange(m) / SR) * env(m, 0.0005, 0.012)
-		place(out, gain * np.vstack([s, s]), at)
-
-	slide(0.0, 0.06, 2400, 0.25)                 # back: the fore-end sliding
-	hit("metalLatch", 0.035, 0.8, 0.55)
-	hit("impactMetal_medium_002", 0.05, 0.75, 0.7)   # back: the stop
-	knock(0.05, 190, 0.45)
-	# no case kicked out here: its bright ring read as a ping, and the case is heard landing in game
-	slide(0.26, 0.07, 2000, 0.22)                # forward
-	hit("metalClick", 0.32, 0.85, 0.5)
-	hit("impactMetal_medium_000", 0.33, 0.85, 0.85)  # home: the lock
-	knock(0.33, 160, 0.55)
-	out *= 10 ** ((-16.5 - level(out)) / 20)
-	save(fade_out(limit(out, -1.6, 0.03), 0.06), "pump_rack_%d" % v)

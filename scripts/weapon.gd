@@ -103,6 +103,8 @@ var _hand_k := 0.0
 var _cyl_turn := 0.0
 var _last_quiet := 0.0   ## how far through the reload under way, for the hands
 var _melee_holder: Node3D
+var _torch: SpotLight3D          ## a gun's own weapon light (the pistol's), lit down the sight in the dark
+var _torch_lens: MeshInstance3D  ## where it shines from on the gun in hand (null: this gun has none)
 
 
 func _ready() -> void:
@@ -119,6 +121,15 @@ func _ready() -> void:
 	_flash_mesh = _make_flash()
 	_flash_mesh.visible = false
 	_holder.add_child(_flash_mesh)
+	_torch = SpotLight3D.new()
+	_torch.light_color = Color(0.95, 0.97, 1.0)
+	_torch.light_energy = 0.0
+	_torch.spot_range = 38.0
+	_torch.spot_angle = 20.0
+	_torch.spot_angle_attenuation = 1.6
+	_torch.shadow_enabled = true
+	_torch.visible = false
+	add_child(_torch)
 	position = Vector3(0.16, -0.19, -0.5)
 	rotation = Vector3(0.02, 0.05, 0)
 	equip_loadout()
@@ -538,7 +549,9 @@ static func throw_case(lvl: Node, g: String, at: Vector3, b: Basis, carried := V
 	if randf() < 0.5:
 		tree.create_timer(0.45, false).timeout.connect(func():
 			if is_instance_valid(rb) and is_instance_valid(lvl) and lvl.has_method("sfx"):
-				lvl.sfx("shell" if g in ["shotgun", "autoshotgun", "hand_cannon"] else "tick", -22, rb.global_position, randf_range(1.6, 2.1)))
+				# A shotgun's hull lands at its own pitch, a brass case a little higher: the recorded click, not a ping
+				var hull: bool = g in ["shotgun", "autoshotgun", "hand_cannon"]
+				lvl.sfx("shell", -22 if hull else -24, rb.global_position, randf_range(0.95, 1.08) if hull else randf_range(1.2, 1.4)))
 
 
 ## How far a shot may wander right now: wide from the hip and wider as shots pile up, tight down the sights.
@@ -583,6 +596,7 @@ func _process(delta: float) -> void:
 			player.get_parent().sfx("whoosh", -14, null, 0.8)   # the last of it, cut off
 	_melee_cool = maxf(0.0, _melee_cool - delta)
 	_switch = maxf(0.0, _switch - delta)
+	_torch_tick(delta)
 	var settle := 1.0 + 0.35 * (player.calm_k() if player.has_method("calm_k") else 0.0)   # a smoke settles the hands
 	_kick = move_toward(_kick, 0.0, delta * 4.0 * settle)
 	_climb = move_toward(_climb, 0.0, delta * 1.5 * settle)
@@ -981,6 +995,20 @@ func _heal(delta: float) -> void:
 	Game.main.hud.set_health(player.health / player.max_health, true)
 
 
+## The weapon light: down the sight in the dark it comes on, from the light on the gun, where one looks.
+func _torch_tick(delta: float) -> void:
+	var lvl = player.get_parent()
+	var env: Environment = lvl.get("env") if lvl else null
+	var dark: bool = env != null and env.ambient_light_energy < 0.35
+	var on: bool = visible and _torch_lens != null and is_instance_valid(_torch_lens) and _torch_lens.is_visible_in_tree() \
+			and not blade_out and _aim > 0.6 and dark
+	_torch.light_energy = move_toward(_torch.light_energy, 6.0 if on else 0.0, delta * 40.0)
+	_torch.visible = _torch.light_energy > 0.01
+	if _torch.visible and _torch_lens and is_instance_valid(_torch_lens):
+		var at: Vector3 = _torch_lens.global_transform * _torch_lens.get_aabb().get_center()
+		_torch.global_transform = Transform3D(player.cam.global_transform.basis, at)
+
+
 ## Looking down the sight narrows the view; a scope narrows it far, and darkens the edges.
 func _set_aim(target: float, delta: float) -> void:
 	_aim = move_toward(_aim, target, delta * 6.0 * (float(spec().aim) if enabled else 1.0))
@@ -1167,8 +1195,9 @@ const SHOT_DB := {
 	"rocket": -2.0,        # the launcher's whoosh was made full and loud already
 }
 ## A suppressed shot, by the same rule: a 9 mm can about 130 dB, a rifle's about 137-140, so some 25-30 dB under
-## the bare shot. Played about 15 dB under it: still a gunshot, loud close by, as a real one is.
-const SUPP_DB := {"pistol": -5.0, "smg": -5.5, "pistol9": -4.5, "revolver": -3.0, "shotgun": -1.0, "autoshotgun": -1.0,
+## the bare shot. Played about 20 dB under it for a pistol, SMG or shotgun: still a gunshot, loud close by, as a real
+## one is. A rifle stays about 15 under, its bullet's crack untouched; a revolver's cylinder gap lets most of it out.
+const SUPP_DB := {"pistol": -10.0, "smg": -10.5, "pistol9": -9.5, "revolver": -3.0, "shotgun": -5.0, "autoshotgun": -5.0,
 	"hand_cannon": 0.0, "machine_gun": -2.0, "carbine": 0.0, "lmg": -1.0, "sniper": 0.0, "minigun": -1.0}
 const HEAVY_SUPP_DB := -3.0   ## the heavy suppressor, quieter again
 ## Each gun's suppressed shot (tools/make_supp_audio.py): its own kind's slap through the can, its action
@@ -1182,7 +1211,7 @@ static func supp_sound(g: String) -> String:
 	return str(SUPP_SOUND.get(g, "supp"))
 const SHOT_PITCH := {"hand_cannon": 1.06, "carbine": 0.93}
 const REMOTE_DB := -2.0       ## another pilgrim's shot, beside one's own
-const FOE_DB := -7.0          ## a foe's shot, beside one's own with the same round
+const FOE_DB := -5.0          ## a foe's shot, beside one's own with the same round
 
 
 ## How loud a gun's shot is played (by the gun's name; a sound's name for anything else).
@@ -1348,7 +1377,12 @@ func _try_fire() -> void:
 		player.shake(0.05)   # a 12-gauge's boom is felt as much as heard
 	# Foes about hear it: a suppressed shot carries a short way, a bare one far across the waste
 	if lvl.has_method("noise"):
-		lvl.noise(player.global_position, 20.0 if quiet else (140.0 if gun() in ["sniper", "revolver"] else 110.0))
+		var heard := 140.0 if gun() in ["sniper", "revolver"] else 110.0
+		if quiet:
+			heard = 45.0 if supp_sound(gun()) == "supp_rifle" else 15.0   # a rifle's bullet still cracks
+		if lvl.has_method("enclosed") and lvl.enclosed(player.global_position):
+			heard *= 0.6   # fired indoors: the walls hold much of it in
+		lvl.noise(player.global_position, heard)
 	if s.mode == "pump":
 		get_tree().create_timer(0.3, false).timeout.connect(func(): lvl.sfx("pump_rack", -7))   # back at 0.35 s, home at 0.63
 	elif s.mode == "bolt":
@@ -1903,6 +1937,8 @@ func _show_model() -> void:
 	_show_dots()
 	_model.visible = true
 	_pump = _model.get_meta("pump") if _model.has_meta("pump") else null
+	var lens := _model.find_children("*", "MeshInstance3D", true, false).filter(func(q): return str(q.get_meta("src", q.name)).contains("light") and str(q.get_meta("src", q.name)).contains("lens"))
+	_torch_lens = lens[0] if not lens.is_empty() else null
 	var tip: Vector3 = _model.transform * (_model.get_meta("tip") as Vector3)
 	_flash.position = tip
 	_flash_mesh.position = tip
