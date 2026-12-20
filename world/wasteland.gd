@@ -7387,6 +7387,34 @@ func take_all(id: String, auto := false) -> int:
 	return idxs.size()
 
 
+## Puts away every stack in the pack of a kind a container already holds (held interact on a chest, and the
+## chest's own button). Returns how many stacks went in.
+func store_matching(id: String) -> int:
+	var here := {}
+	for it in containers.get(id, []):
+		if it != null:
+			here[str(it[0])] = true
+	var moved := 0
+	var names: Array = []
+	for i in inv.slots.size():
+		var s = inv.slots[i]
+		if s == null or not here.has(s.id):
+			continue
+		var n := int(s.n)
+		inv.take_slot(i)
+		shared("_rq_put", [Net.me(), id, s.id, n])
+		moved += 1
+		if names.size() < 3 and not Items.iname(s.id) in names:
+			names.append(Items.iname(s.id))
+	if moved == 0:
+		hud.notify("Nothing you carry is kept here yet.")
+	else:
+		sfx("step", -4, null, 0.7)
+		hud.notify("Stored: %s%s" % [", ".join(names), "…" if moved > names.size() else ""])
+		char_save_soon()
+	return moved
+
+
 ## The host changes the world's settings; everyone takes them up.
 func set_rules(r: Dictionary) -> void:
 	if Net.authority():
@@ -13970,6 +13998,36 @@ func debug_chest() -> void:
 		print("CHEST after open ", containers.get("p%d" % pid))
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit()
+
+
+## Testing aid: holding interact on a chest stores what it already holds, and nothing else.
+func debug_chest_store() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	inv.add("wood", 40)
+	var spot := player.global_position + Vector3(3, 0, 0)
+	var before := pieces.keys()
+	builder._rq_build(Net.me(), "chest", spot, 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var pid = pieces.keys().filter(func(k): return not k in before and pieces[k].kind == "chest").front()
+	var id := "p%d" % pid
+	var body: StaticBody3D = pieces[pid].node.get_meta("body")
+	var held: bool = body.has_meta("on_hold") and str(body.get_meta("hold_prompt", "")) != ""
+	containers[id] = [["salt", 5]]
+	containers[id].resize(12)
+	for i in inv.slots.size():
+		inv.take_slot(i)
+	inv.add("salt", 7)
+	inv.add("bandage", 2)
+	(body.get_meta("on_hold") as Callable).call()
+	await get_tree().create_timer(0.3).timeout
+	var salt_in := 0
+	for it in containers[id]:
+		if it != null and str(it[0]) == "salt":
+			salt_in += int(it[1])
+	var ok: bool = held and salt_in == 12 and inv.count("salt") == 0 and inv.count("bandage") == 2
+	print("CHESTSTORE held=%s salt_in=%d pack_salt=%d bandage=%d ok=%s" % [held, salt_in, inv.count("salt"), inv.count("bandage"), ok])
+	get_tree().quit()
 
 
 ## Testing aid: typing a chest's name with letters that are also hotkeys.

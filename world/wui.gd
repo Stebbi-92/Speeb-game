@@ -2861,18 +2861,7 @@ func _take_all() -> void:
 
 ## Puts away every stack of a kind the chest already holds: the usual end of a day's gathering.
 func _store_matching() -> void:
-	var here := {}
-	for it in w.containers.get(_cont_id, []):
-		if it != null:
-			here[str(it[0])] = true
-	var moved := 0
-	for i in w.inv.slots.size():
-		var s = w.inv.slots[i]
-		if s != null and here.has(s.id):
-			_put(i)
-			moved += 1
-	if moved == 0:
-		w.hud.notify("Nothing you carry is kept here yet.")
+	w.store_matching(_cont_id)
 
 
 # ------------------------------------------------------------------ talk and trade
