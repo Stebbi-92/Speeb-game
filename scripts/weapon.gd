@@ -746,6 +746,8 @@ func _process(delta: float) -> void:
 			_reload_step()
 	else:
 		_reload_rest(delta)
+	if _holder.visible:
+		_anim_sync()
 	if holding and _switch <= 0.0 and _swing <= 0.0 and (s.mode != "semi" or Input.is_action_just_pressed("fire")):
 		_try_fire()
 	_trickle_back(delta)
@@ -3120,9 +3122,16 @@ func _anim_gun(g: String, n: Node3D) -> float:
 
 ## Runs a moving gun's motion for this moment: the reload through its length, a shot's kick just after
 ## firing, and its idle breathing the rest of the time.
+var _anim_frame := -1
+
 func _anim_sync() -> void:
 	if _model == null or not _model.has_meta("anim"):
 		return
+	# Once a frame, whether the arms asked for it or not: a gun's own motion (the belt gun's reload) ran only
+	# when our arms were being posed, so with them not drawn it stood still on its first idle frame (0.40)
+	if Engine.get_process_frames() == _anim_frame:
+		return
+	_anim_frame = Engine.get_process_frames()
 	var ap: AnimationPlayer = _model.get_meta("anim")
 	var mv: Dictionary = _model.get_meta("anim_moves")
 	if mv.has("proc"):

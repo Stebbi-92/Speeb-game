@@ -975,3 +975,33 @@ func alpha_recoil() -> void:
 	_check("belt_gun_kicks_hard", bare.x > mg.x * 2.0, "lmg climb %.3f vs mg %.3f" % [bare.x, mg.x])
 	_check("parts_tame_it", tamed.x < bare.x * 0.6, "fitted %.3f vs bare %.3f" % [tamed.x, bare.x])
 	_done()
+
+
+## The belt gun's reload plays its own motion through: the cover up, the belt laid in, the cover shut.
+func alpha_beltreload() -> void:
+	_name = "beltreload"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	if not "lmg" in w.arms.owned:
+		w.arms.owned.append("lmg")
+	w.arms.primary = "lmg"
+	w.rearm()
+	wpn.draw_gun(0)
+	await get_tree().create_timer(1.5).timeout
+	var m: Node3D = wpn._model
+	var animated: bool = m != null and m.has_meta("anim")
+	print("BELT model=%s anim=%s" % [m, animated])
+	_check("animated_model", animated)
+	if animated:
+		var ap: AnimationPlayer = m.get_meta("anim")
+		w.inv.add("rifle", 300) if w.inv.has_method("add") else w.give([["rifle", 300]])
+		wpn.shells = 3
+		wpn._start_reload()
+		print("BELT reserve=%d reloading=%s" % [wpn.reserve, wpn._reloading])
+		var seen: Array = []
+		for i in 12:
+			await get_tree().create_timer(0.4).timeout
+			seen.append(snappedf(ap.current_animation_position * 30.0, 1.0))
+		print("BELT frames ", seen, " reloading=", wpn._reloading)
+		_check("reload_runs_through", seen.max() > 120.0 and seen.min() < 40.0, str(seen))
+	_done()
