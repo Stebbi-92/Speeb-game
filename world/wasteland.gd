@@ -190,7 +190,7 @@ func build() -> void:
 	else:
 		spawn_pos = Vector3(0, 400, 0)
 		snap_wait = true   # the host's world is still to come
-	ambient("wind", -10)
+	_wind_snd = ambient("wind", -60)   # follows the weather and where you stand (_place_sounds), never a steady drone
 	_beds = {"night": ambient("amb_desert_night", -60), "town": ambient("amb_town", -60), "cave": ambient("amb_cave", -60),
 		"forest": ambient("amb_forest", -60), "birds": ambient("amb_birds", -60), "crickets": ambient("amb_crickets", -60),
 		"lake": ambient("amb_lake", -60), "river": ambient("amb_river", -60)}
@@ -518,6 +518,10 @@ func _make_stars() -> void:
 
 
 var _beds := {}   ## the sound of places: night, town and cave, faded in and out by where you are
+var _wind_snd: AudioStreamPlayer   ## the open wind: loud in a gale, low on a still day, near gone indoors and in town
+var _gust := 0.8                   ## the wind's swell, drifting toward _gust_to
+var _gust_to := 0.8
+var _gust_t := 0.0
 var _bed_t := 0.0
 
 
@@ -666,6 +670,15 @@ func _place_sounds() -> void:
 		"crickets": (0.9 if wet or land == "forest" or isle == "kala" else 0.0) * (1.0 - day_k) * open,
 		"lake": (0.8 if wet else 0.0) * open,
 		"river": (0.7 if isle == "cog" else 0.0) * open}
+	# The wind rises and falls in gusts, as hard as the weather blows here, and is sheltered by a town's walls
+	if is_instance_valid(_wind_snd):
+		_gust_t -= 0.5
+		if _gust_t <= 0.0:
+			_gust_t = randf_range(2.5, 6.0)
+			_gust_to = randf_range(0.45, 1.0)
+		_gust = lerpf(_gust, _gust_to, 0.25)
+		var wk := (0.12 + 0.88 * _wind_here()) * _gust * (1.0 - town * 0.6)
+		create_tween().tween_property(_wind_snd, "volume_db", maxf(linear_to_db(maxf(wk, 0.001)) - 10.0, -60.0), 0.5)
 	for k in _beds:
 		var pl: AudioStreamPlayer = _beds[k]
 		if not is_instance_valid(pl):
