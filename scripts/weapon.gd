@@ -436,6 +436,16 @@ func swap(to := -1) -> void:
 	_ui()
 
 
+## Taken up again out of empty hands: what was put away comes back up as it was.
+func drawn() -> void:
+	_reloading = false
+	_spin = 0.0
+	_inspect = 0.0
+	_switch = 0.35
+	player.get_parent().sfx("draw" if blade_out else "shell", -12)
+	_ui()
+
+
 ## Reload with a full gun: it is brought up and turned over in the hands, one side and then the other.
 const INSPECT_LEN := 2.6
 var _inspect := 0.0

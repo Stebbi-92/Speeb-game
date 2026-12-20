@@ -176,6 +176,7 @@ const CONTROLS := [
 	["interact", "Interact", [KEY_E]],
 	["fire", "Fire, use, or build", [-1]], ["aim", "Aim, or take down a built piece", [-2]],
 	["reload", "Reload, or turn a piece", [KEY_R]], ["swap_gun", "Change gun", [KEY_X]],
+	["holster", "Holster: put away what is in hand, or take it up again", [KEY_QUOTELEFT]],
 	["melee", "Melee", [KEY_Z]], ["grenade", "Grenade", [KEY_G]], ["gadget", "Gadget", [KEY_T]], ["streak", "Call a kill streak", [KEY_H]],
 	["dash", "Dodge (the waste), Swift Cast", [KEY_Q]], ["riftwalk", "Riftwalk", [KEY_V]], ["whistle", "Whistle for your cat (the waste)", [KEY_N]],
 	["revive", "Use smelling salts on a fallen friend", [KEY_Y]], ["quick_heal", "Use your best healing (the waste)", [KEY_F]],

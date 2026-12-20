@@ -566,3 +566,43 @@ func alpha_smoke() -> void:
 	_check("on_ground", p1.y > w.terrain.height_at(p1.x, p1.z) - 0.5)
 	print("ALPHA smoke quitting t=%d" % Time.get_ticks_msec())
 	_done()
+
+
+## The holster key: what is in hand is put away (empty hands, nothing fires), then taken up again by the
+## holster key, by a slot's key (the blade) and by change gun.
+func alpha_holster() -> void:
+	_name = "holster"
+	await _ready_world()
+	var r = w.player.relics
+	var arms = w.player.weapon
+	var tap := func(action: String) -> void:
+		var e := InputEventAction.new()
+		e.action = action
+		e.pressed = true
+		Input.parse_input_event(e)
+		var u := InputEventAction.new()
+		u.action = action
+		Input.parse_input_event(u)
+	_check("starts_in_hand", not r.holstered and arms.enabled)
+	tap.call("holster")
+	await _frames(5)
+	_check("put_away", r.holstered and not arms.enabled and not arms.visible, "holstered=%s enabled=%s visible=%s" % [r.holstered, arms.enabled, arms.visible])
+	var shells: int = arms.shells
+	Input.action_press("fire")
+	await _frames(10)
+	Input.action_release("fire")
+	_check("no_fire_empty_handed", arms.shells == shells)
+	tap.call("holster")
+	await _frames(30)
+	_check("taken_up", not r.holstered and arms.enabled and arms.visible)
+	tap.call("holster")
+	await _frames(5)
+	tap.call("slot_4")
+	await _frames(30)
+	_check("slot_takes_up_blade", not r.holstered and arms.enabled and arms.blade_out, "blade_out=%s" % arms.blade_out)
+	tap.call("holster")
+	await _frames(5)
+	tap.call("swap_gun")
+	await _frames(30)
+	_check("change_gun_takes_up", not r.holstered and arms.enabled)
+	_done()

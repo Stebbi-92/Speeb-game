@@ -2427,7 +2427,7 @@ func _net_tick(delta: float) -> void:
 		_pose_t = 0.05
 		var r = player.relics
 		Net.send_pose([player.global_position, player.yaw, player.pitch, downed, player.health / player.max_health,
-			r.current() if r and player.armed else "", player.armed, r.lantern_lit if r else false,
+			r.current() if r and player.armed and not r.holstered else "", player.armed and not (r and r.holstered), r.lantern_lit if r else false,
 			player.weapon.gun() if player.weapon else "shotgun",
 			Game.mounts_of(player.weapon.gun()) if player.weapon else [],
 			_cat_pose(), _smoking_now(), player.crouched, _kit_pose(), _smoke_left()])

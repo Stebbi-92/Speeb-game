@@ -110,6 +110,7 @@ wait
 want seams && { run_simple seams & }
 run_simple edges
 wait
+run_simple holster
 run_seed
 run_smoke
 pass=$(grep -c "^pass" "$D/verdicts"); fail=$(grep -c "^FAIL" "$D/verdicts")

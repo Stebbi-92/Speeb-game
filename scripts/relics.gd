@@ -13,6 +13,7 @@ var slot := 0
 var faith := 0.0 if Game.wasteland else 1.0   ## in the waste the prayer is earned before it is first spoken
 var lantern_lit := false
 var censer_lit := false
+var holstered := false   ## all put away: the hands are empty till the holster key, a slot or change gun takes it up again
 var _models := {}
 var _lamp: OmniLight3D
 var _smoke: CPUParticles3D
@@ -243,6 +244,15 @@ func current() -> String:
 func select(i: int) -> void:
 	if i < 0 or i >= Game.RELICS.size() or not Game.has_relic(Game.RELICS[i]):
 		return
+	if holstered:
+		# Out of empty hands, a slot's key takes up that slot as it was left, not the next gun
+		holstered = false
+		if i == slot:
+			_raise = 1.0
+			refresh()
+			if i == 0 and player.weapon:
+				player.weapon.drawn()
+			return
 	if i == 0 and slot == 0 and player.armed and player.weapon:
 		player.weapon.swap()     # pressing 1 again changes between the primary and secondary gun
 		return
@@ -254,21 +264,51 @@ func select(i: int) -> void:
 
 func refresh() -> void:
 	var armed: bool = player.armed
+	var in_hand := armed and not holstered
 	if not Game.has_relic(current()):
 		slot = 0
 	if player.weapon:
-		player.weapon.enabled = armed and slot == 0
+		player.weapon.enabled = in_hand and slot == 0
 		if player.weapon.enabled:
 			player.weapon._ui()
-	if not (armed and slot == 0):
+	if not (in_hand and slot == 0):
 		Game.main.hud.set_ammo(-1, 0)
 	for k in _models:
-		_models[k].visible = armed and current() == k
-	Game.main.hud.set_hotbar(slot if armed else -1, faith, Game.milk_count())
+		_models[k].visible = in_hand and current() == k
+	Game.main.hud.set_hotbar(slot if armed else -1, faith, Game.milk_count(), holstered)
+
+
+## Puts away whatever is in hand (gun, blade or relic), or takes it up again.
+func holster(on: bool) -> void:
+	if on == holstered or not player.armed:
+		return
+	holstered = on
+	if on:
+		lvl_sfx("shell", -12)
+	else:
+		_raise = 1.0
+		if slot == 0 and player.weapon:
+			player.weapon.drawn()
+		elif slot != 0:
+			lvl_sfx("shell", -14)
+	refresh()
+
+
+func lvl_sfx(name: String, db: float) -> void:
+	var lvl = player.get_parent()
+	if lvl and lvl.has_method("sfx"):
+		lvl.sfx(name, db)
 
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not player.armed or player.input_locked or get_tree().paused:
+		return
+	if e.is_action_pressed("holster"):
+		holster(not holstered)
+		return
+	if holstered and e.is_action_pressed("swap_gun"):
+		# Change gun out of empty hands takes up what was put away
+		holster(false)
 		return
 	if Game.wasteland:
 		# In the waste the bar is: long gun, second long gun, side arm, blade, prayer, lantern, milk, claw, censer
@@ -279,14 +319,17 @@ func _unhandled_input(e: InputEvent) -> void:
 					if g == "":
 						Game.main.hud.notify("No second long gun carried. Choose one at camp, in a town or at a workbench.")
 						return
-					if slot != 0:
-						select(0)
+					var was := _unholster_to_arms() if slot != 0 or holstered else false
 					if player.weapon:
+						var same: bool = player.weapon.gun() == g and not player.weapon.blade_out
 						player.weapon.draw_named(g)
+						if was and same:
+							player.weapon.drawn()
 				elif i == 3:
-					if slot != 0:
-						select(0)
+					var was := _unholster_to_arms() if slot != 0 or holstered else false
 					if player.weapon:
+						if was and player.weapon.blade_out:
+							player.weapon.drawn()
 						player.weapon.draw_blade()
 				else:
 					var r: int = [1, 2, 5, 3, 4][i - 4]
@@ -332,7 +375,7 @@ func _process(delta: float) -> void:
 	_hands_glow.albedo_color = Color(1.0, 0.85, 0.45) * (0.4 + 0.8 * faith) if faith < 1.0 else Color(1.0, 0.92, 0.6) * (1.2 + 0.3 * sin(Time.get_ticks_msec() * 0.006))
 	(_models["hands"].get_node("glow") as OmniLight3D).light_energy = 0.2 + faith * 0.8
 	# The censer swings; lit, it smokes and shows the hidden
-	var burning: bool = censer_lit and current() == "censer" and player.armed
+	var burning: bool = censer_lit and current() == "censer" and player.armed and not holstered
 	_swing += delta * (3.2 if burning else 1.4)
 	_censer_bowl.rotation.x = sin(_swing) * (0.45 if burning else 0.12)
 	_censer_bowl.rotation.z = cos(_swing * 0.7) * 0.08
@@ -346,6 +389,9 @@ func _process(delta: float) -> void:
 		Game.main.hud.set_relic_hint("")
 		return
 	var hint := ""
+	if holstered:
+		Game.main.hud.set_relic_hint("Hands empty   [%s] or a slot's key to take up again" % Game.key_text("holster"))
+		return
 	match current():
 		"claw":
 			hint = "[LMB]  Cast the claw" if _find_anchor() != null else ("Nothing in reach to hold" if Game.wasteland else "")
@@ -360,6 +406,18 @@ func _process(delta: float) -> void:
 	Game.main.hud.set_relic_hint(hint)
 	if Input.is_action_just_pressed("fire") and _cool <= 0.0:
 		_use(lvl)
+
+
+## To the arms (slot 1) with them in hand, from a relic or from empty hands; true if they were put away.
+func _unholster_to_arms() -> bool:
+	var was := holstered
+	holstered = false
+	if slot != 0:
+		select(0)
+	else:
+		_raise = 1.0
+		refresh()
+	return was
 
 
 func _base_y(k: String) -> float:
