@@ -16892,6 +16892,30 @@ func debug_gunparts() -> void:
 	get_tree().quit()
 
 
+## Testing aid: the pistol's weapon light comes on down the sight in the dark, and not by day or from the hip.
+func debug_pistol_light() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var wpn = player.weapon
+	var si: int = wpn.guns.find("pistol")
+	if si < 0:
+		print("PISTOLLIGHT has_pistol=false")
+		get_tree().quit()
+		return
+	wpn.swap(si)
+	await get_tree().create_timer(0.6).timeout
+	var lens: bool = wpn._torch_lens != null
+	var res := {}
+	for c in [["day_aim", 12.0, true], ["night_hip", 0.5, false], ["night_aim", 0.5, true]]:
+		clock = float(c[1])
+		wpn.debug_aim = bool(c[2])
+		await get_tree().create_timer(1.2).timeout
+		res[c[0]] = wpn._torch.visible and wpn._torch.light_energy > 1.0
+	var ok: bool = lens and not res.day_aim and not res.night_hip and res.night_aim
+	print("PISTOLLIGHT lens=%s %s ok=%s" % [lens, res, ok])
+	get_tree().quit()
+
+
 ## Testing aid: sway down the sights shrinks with practice, and moves the aim itself.
 func debug_sway() -> void:
 	while not ready_world:

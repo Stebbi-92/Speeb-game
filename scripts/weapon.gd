@@ -103,6 +103,8 @@ var _hand_k := 0.0
 var _cyl_turn := 0.0
 var _last_quiet := 0.0   ## how far through the reload under way, for the hands
 var _melee_holder: Node3D
+var _torch: SpotLight3D          ## a gun's own weapon light (the pistol's), lit down the sight in the dark
+var _torch_lens: MeshInstance3D  ## where it shines from on the gun in hand (null: this gun has none)
 
 
 func _ready() -> void:
@@ -119,6 +121,15 @@ func _ready() -> void:
 	_flash_mesh = _make_flash()
 	_flash_mesh.visible = false
 	_holder.add_child(_flash_mesh)
+	_torch = SpotLight3D.new()
+	_torch.light_color = Color(0.95, 0.97, 1.0)
+	_torch.light_energy = 0.0
+	_torch.spot_range = 38.0
+	_torch.spot_angle = 20.0
+	_torch.spot_angle_attenuation = 1.6
+	_torch.shadow_enabled = true
+	_torch.visible = false
+	add_child(_torch)
 	position = Vector3(0.16, -0.19, -0.5)
 	rotation = Vector3(0.02, 0.05, 0)
 	equip_loadout()
@@ -585,6 +596,7 @@ func _process(delta: float) -> void:
 			player.get_parent().sfx("whoosh", -14, null, 0.8)   # the last of it, cut off
 	_melee_cool = maxf(0.0, _melee_cool - delta)
 	_switch = maxf(0.0, _switch - delta)
+	_torch_tick(delta)
 	var settle := 1.0 + 0.35 * (player.calm_k() if player.has_method("calm_k") else 0.0)   # a smoke settles the hands
 	_kick = move_toward(_kick, 0.0, delta * 4.0 * settle)
 	_climb = move_toward(_climb, 0.0, delta * 1.5 * settle)
@@ -981,6 +993,20 @@ func _heal(delta: float) -> void:
 	_heal_left -= n
 	player.health = minf(player.max_health, player.health + n)
 	Game.main.hud.set_health(player.health / player.max_health, true)
+
+
+## The weapon light: down the sight in the dark it comes on, from the light on the gun, where one looks.
+func _torch_tick(delta: float) -> void:
+	var lvl = player.get_parent()
+	var env: Environment = lvl.get("env") if lvl else null
+	var dark: bool = env != null and env.ambient_light_energy < 0.35
+	var on: bool = visible and _torch_lens != null and is_instance_valid(_torch_lens) and _torch_lens.is_visible_in_tree() \
+			and not blade_out and _aim > 0.6 and dark
+	_torch.light_energy = move_toward(_torch.light_energy, 6.0 if on else 0.0, delta * 40.0)
+	_torch.visible = _torch.light_energy > 0.01
+	if _torch.visible and _torch_lens and is_instance_valid(_torch_lens):
+		var at: Vector3 = _torch_lens.global_transform * _torch_lens.get_aabb().get_center()
+		_torch.global_transform = Transform3D(player.cam.global_transform.basis, at)
 
 
 ## Looking down the sight narrows the view; a scope narrows it far, and darkens the edges.
@@ -1905,6 +1931,8 @@ func _show_model() -> void:
 	_show_dots()
 	_model.visible = true
 	_pump = _model.get_meta("pump") if _model.has_meta("pump") else null
+	var lens := _model.find_children("*", "MeshInstance3D", true, false).filter(func(q): return str(q.get_meta("src", q.name)).contains("light") and str(q.get_meta("src", q.name)).contains("lens"))
+	_torch_lens = lens[0] if not lens.is_empty() else null
 	var tip: Vector3 = _model.transform * (_model.get_meta("tip") as Vector3)
 	_flash.position = tip
 	_flash_mesh.position = tip
