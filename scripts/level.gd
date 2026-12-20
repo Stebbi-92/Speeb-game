@@ -2081,6 +2081,9 @@ func sfx(name: String, vol_db := 0.0, pos = null, pitch := 1.0) -> void:
 			# a shot close by may be as hot as it was played, and no hotter: so a heavy round stays louder than a light one
 			p.max_db = vol_db + 2.0 if far < 60.0 else 8.0
 			p.attenuation_filter_cutoff_hz = 700.0 if walled else 3500.0
+			# the air takes the highs, not the whole shot: a far take already has no crack (Godot's default, -24 dB
+			# at the far edge, sank a shot a couple of hundred metres off into silence)
+			p.attenuation_filter_db = -10.0
 		add_child(p)
 		p.play()
 		p.finished.connect(p.queue_free)
@@ -2088,7 +2091,7 @@ func sfx(name: String, vol_db := 0.0, pos = null, pitch := 1.0) -> void:
 
 
 ## Where a sound played in the world starts to fade (x) and where it is gone (y), in metres from the
-## listener. Shots are heard clearly across a fight and gone a few hundred metres off; blasts and
+## listener. Shots fade by distance as real ones do and are cut off only far out (up to a kilometre); blasts and
 ## aircraft go further; roars and bells a fair way; every small sound stays near where it was made.
 static func _reach(name: String) -> Vector2:
 	var c := _carry(name)
@@ -2100,15 +2103,17 @@ static func _reach(name: String) -> Vector2:
 		return Vector2(20.0, 50.0)    # a suppressed pistol, SMG or shotgun: a loud slap close by, soon lost
 	if c > 0.0:
 		# a shot carries by its round: a pistol's or SMG's crack the least, a rifle's further, the Mosin's furthest
+		# (0.42) A real shot is heard a mile off in still air, falling only by distance (6 dB each time it doubles):
+		# so a far shot now just grows fainter and duller, and is cut off only far out (docs/gunshot_acoustics.md)
 		for g in ["pistol", "smg"]:
 			if name.begins_with(g):
-				return Vector2(100.0, 200.0)
+				return Vector2(300.0, 700.0)
 		for g in ["rifle", "mg", "minigun"]:
 			if name.begins_with(g):
-				return Vector2(150.0, 300.0)
+				return Vector2(450.0, 1000.0)
 		if name.begins_with("sniper"):
-			return Vector2(180.0, 350.0)
-		return Vector2(130.0, 250.0)   # shotguns, the revolver, the rocket
+			return Vector2(550.0, 1200.0)
+		return Vector2(400.0, 900.0)   # shotguns, the revolver, the rocket
 	for n in ["great_roar", "horror", "roar", "bell", "unseen_scream", "crumble", "fall_heavy"]:
 		if name.begins_with(n):
 			return Vector2(60.0, 130.0)
@@ -2124,7 +2129,7 @@ static func _carry(name: String) -> float:
 			return 60.0
 	for g in ["shotgun", "autoshotgun", "smg", "mg", "rifle", "sniper", "pistol", "revolver", "minigun", "rocket"]:
 		if name.begins_with(g):
-			return 30.0
+			return 45.0   # full as played out to 45 m, then 6 dB less each time the distance doubles
 	if name.begins_with("supp_rifle"):
 		return 18.0
 	if name.begins_with("supp"):

@@ -1211,7 +1211,7 @@ static func supp_sound(g: String) -> String:
 	return str(SUPP_SOUND.get(g, "supp"))
 const SHOT_PITCH := {"hand_cannon": 1.06, "carbine": 0.93}
 const REMOTE_DB := -2.0       ## another pilgrim's shot, beside one's own
-const FOE_DB := -7.0          ## a foe's shot, beside one's own with the same round
+const FOE_DB := -5.0          ## a foe's shot, beside one's own with the same round
 
 
 ## How loud a gun's shot is played (by the gun's name; a sound's name for anything else).
