@@ -9840,6 +9840,19 @@ func _spawn_near(kind: String, c: Vector3, rmin: float, rmax: float, anywhere :=
 	return _spawn_one(kind, c, rmin, rmax, anywhere, no_town)
 
 
+const VIGIL_CLEAR := 35.0   ## while a beacon burns, nothing rises this close to any pilgrim: it comes at them from the dark
+
+## While any beacon's vigil burns, a form never rises close to a pilgrim (a wave, a second front, the night's
+## own walkers, a fear-drawn thing): it is seen coming (0.40).
+func _too_near_keeper(p: Vector3) -> bool:
+	if vigils.is_empty():
+		return false
+	for t in targets():
+		if Vector2(t.global_position.x - p.x, t.global_position.z - p.z).length() < VIGIL_CLEAR:
+			return true
+	return false
+
+
 func _spawn_one(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := false, no_town := false) -> LesserSpeeb:
 	var space := get_world_3d().direct_space_state
 	for attempt in 12:
@@ -9854,6 +9867,8 @@ func _spawn_one(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := 
 		if safe_at(p) and not anywhere:
 			continue
 		if no_town and settlement_at(p, TOWN_SAFE) != "":
+			continue
+		if _too_near_keeper(p):
 			continue
 		var q := PhysicsShapeQueryParameters3D.new()
 		var s := SphereShape3D.new()

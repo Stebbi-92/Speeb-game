@@ -120,6 +120,7 @@ run_simple crates_clear
 run_simple lair_call
 run_simple recoil
 run_simple beltreload
+run_simple vigil_clear
 run_seed
 run_smoke
 pass=$(grep -c "^pass" "$D/verdicts"); fail=$(grep -c "^FAIL" "$D/verdicts")

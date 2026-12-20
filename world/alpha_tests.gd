@@ -1005,3 +1005,23 @@ func alpha_beltreload() -> void:
 		print("BELT frames ", seen, " reloading=", wpn._reloading)
 		_check("reload_runs_through", seen.max() > 120.0 and seen.min() < 40.0, str(seen))
 	_done()
+
+
+## While a beacon burns nothing rises close to a keeper: each comes out of the dark, far enough to be seen.
+func alpha_vigil_clear() -> void:
+	_name = "vigil_clear"
+	await _ready_world()
+	var pl: Node3D = w.player
+	w.vigils[0] = 999.0
+	var near = w._spawn_one("rusher", pl.global_position, 6.0, 12.0, true)
+	_check("none_close", near == null)
+	var closest := 999.0
+	for k in 12:
+		var e = w._spawn_one("rusher", pl.global_position, 20.0, 60.0, true)
+		if e:
+			closest = minf(closest, Vector2(e.global_position.x - pl.global_position.x, e.global_position.z - pl.global_position.z).length())
+	_check("all_far", closest >= Wasteland.VIGIL_CLEAR, "closest=%.1f" % closest)
+	w.vigils.erase(0)
+	var after = w._spawn_one("rusher", pl.global_position, 6.0, 12.0, true)
+	_check("normal_after", after != null)
+	_done()
