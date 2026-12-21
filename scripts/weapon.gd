@@ -181,10 +181,16 @@ func spec() -> Dictionary:
 		if sk:
 			var b: Dictionary = sk.use_bonus(g)
 			sp.dmg = float(sp.dmg) * b.dmg
-			sp.kick = float(sp.kick) * b.kick
+			sp.kick = float(sp.kick) * b.kick * float(sk.kick_mult())
 			sp.reload_t = float(sp.reload_t) * b.reload
 			sp.aim = float(sp.aim) * b.aim
 			sp.spread = float(sp.spread) * b.spread * WSkills.shot_spread(sk.shot_level())
+			# Mastery (0.40): a green hand cannot recover between shots as fast as the gun can fire; a held
+			# burst climbs faster in green hands; and the first shot after a pause flinches
+			if str(sp.mode) in ["semi", "pump", "bolt"]:
+				sp.rate = float(sp.rate) * float(b.get("rate", 1.0))
+			sp["burst_k"] = float(b.get("burst", 1.0))
+			sp["flinch"] = float(b.get("flinch", 1.0))
 		_spec_cache[g] = sp
 	return _spec_cache[g]
 
@@ -581,6 +587,8 @@ func shot_spread() -> float:
 		spread *= 1.0 + _climb * 0.6
 	spread *= 1.0 + _bloom * (1.0 - 0.8 * _aim / maxf(1.0, heft_now()))   # down the sight a heavy gun still wanders
 	spread *= player.steady()   # crouched and still, the gun holds a little truer
+	if _quiet > 0.6:
+		spread *= float(s.get("flinch", 1.0))   # the first shot after a pause: a green hand braces for the bang
 	return spread
 
 
@@ -1388,7 +1396,7 @@ func _try_fire() -> void:
 		# A held burst climbs, each gun by its own kick, and the climb stops growing once it is at its worst
 		# (it grew without end before: the minigun reached about 68 degrees a second; polish pass, 4.3)
 		_climb = minf(_climb + 0.1, CLIMB_MAX)
-		climb = (0.008 + 0.006 * _climb) * steady * clampf(float(s.kick) / AUTO_KICK, 0.5, 1.5) * heft
+		climb = (0.008 + 0.006 * _climb) * steady * clampf(float(s.kick) / AUTO_KICK, 0.5, 1.5) * heft * float(s.get("burst_k", 1.0))
 	var was := player.pitch
 	player.pitch = minf(player.pitch + climb, 1.45)
 	_pull = minf(_pull + player.pitch - was, 0.4 * sqrt(heft))

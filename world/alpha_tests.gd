@@ -946,6 +946,8 @@ func alpha_recoil() -> void:
 	for g in ["lmg", "machine_gun"]:
 		if not g in w.arms.owned:
 			w.arms.owned.append(g)
+	for g in ["lmg", "machine_gun"]:
+		w.skills.use[g] = WSkills.use_need(5)   # Hardened: mastery neutral, so only the heft is measured
 	var burst := func(g: String, parts: Array) -> Vector2:
 		w.arms.primary = g
 		if not w.arms.has("mounts") or not w.arms.mounts is Dictionary:
@@ -999,9 +1001,11 @@ func alpha_beltreload() -> void:
 		wpn._start_reload()
 		print("BELT reserve=%d reloading=%s" % [wpn.reserve, wpn._reloading])
 		var seen: Array = []
-		for i in 12:
+		for i in 30:   # (a green hand's reload is slow)
 			await get_tree().create_timer(0.4).timeout
 			seen.append(snappedf(ap.current_animation_position * 30.0, 1.0))
+			if not wpn._reloading:
+				break
 		print("BELT frames ", seen, " reloading=", wpn._reloading)
 		_check("reload_runs_through", seen.max() > 120.0 and seen.min() < 40.0, str(seen))
 	_done()
@@ -1024,4 +1028,34 @@ func alpha_vigil_clear() -> void:
 	w.vigils.erase(0)
 	var after = w._spawn_one("rusher", pl.global_position, 6.0, 12.0, true)
 	_check("normal_after", after != null)
+	_done()
+
+
+## Weapon mastery: a green hand feels more kick, cannot fire a semi-auto as fast, flinches and loads slowly;
+## a legend is the reverse. The two guns a pilgrim starts with are known a little.
+func alpha_mastery() -> void:
+	_name = "mastery"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	var sk = wpn._skills()
+	_check("starters_known", sk.use_level("shotgun") >= 1 and sk.use_level("pistol") >= 1 and sk.use_level("carbine") == 0)
+	var g := "carbine"
+	if not g in w.arms.owned:
+		w.arms.owned.append(g)
+	w.arms.primary = g
+	w.rearm()
+	wpn.draw_gun(0)
+	await _frames(5)
+	sk.use[g] = 0
+	wpn._spec_cache.clear()
+	var green: Dictionary = wpn.spec().duplicate()
+	sk.use[g] = WSkills.use_need(WSkills.USE_MAX)
+	wpn._spec_cache.clear()
+	var legend: Dictionary = wpn.spec().duplicate()
+	var base: Dictionary = ArmsDB.GUNS[g]
+	print("MASTERY green kick=%.2f rate=%.2f reload=%.2f  legend kick=%.2f rate=%.2f reload=%.2f" % [green.kick, green.rate, green.reload_t, legend.kick, legend.rate, legend.reload_t])
+	_check("green_kicks_harder", float(green.kick) > float(base.kick) * 1.5 and float(legend.kick) < float(base.kick) * 0.8)
+	_check("green_fires_slower", float(green.rate) > float(base.rate) * 1.7 and float(legend.rate) <= float(base.rate))
+	_check("green_loads_slower", float(green.reload_t) > float(legend.reload_t) * 1.8)
+	_check("green_flinches", float(green.flinch) > 1.5 and float(legend.flinch) < 0.9)
 	_done()
