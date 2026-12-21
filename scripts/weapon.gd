@@ -425,6 +425,8 @@ func draw_blade() -> void:
 		return
 	blade_out = true
 	_reloading = false
+	_clearing = false   # or the jam would clear itself with the blade in hand, or on the next gun drawn
+	_burst_left = 0
 	_spin = 0.0
 	_switch = 0.25
 	player.get_parent().sfx("draw", -10)
@@ -792,7 +794,7 @@ func _process(delta: float) -> void:
 		player.carry_slow = float(s.get("slow", 1.0))
 	else:
 		player.carry_slow = 1.0
-	if _inspect > 0.0 and (holding or _aim > 0.05 or _reloading or blade_out or _switch > 0.0 or _swing > 0.0):
+	if _inspect > 0.0 and (holding or _aim > 0.05 or _reloading or _clearing or blade_out or _switch > 0.0 or _swing > 0.0):
 		_stop_inspect()
 	_brace_t -= delta
 	if _brace_t <= 0.0:
@@ -1298,6 +1300,7 @@ func unload() -> void:
 	if blade_out or _reloading or shells <= 0 or spec().mode == "flame":
 		return
 	_stop_inspect()
+	_clearing = false
 	var n := shells
 	shells = 0
 	if not Net.unlimited_ammo():
@@ -1349,8 +1352,8 @@ static func through(space: PhysicsDirectSpaceState3D, at: Vector3, dir: Vector3,
 	q.hit_back_faces = false
 	q.hit_from_inside = false
 	var r := space.intersect_ray(q)
-	if r.is_empty():
-		return {}
+	if r.is_empty() or (r.collider as Object).has_meta("hard"):
+		return {}   # out of reach, or built of stone or iron (WBuilder): no round goes through that
 	var thick := at.distance_to(r.position)
 	if thick > depth:
 		return {}
@@ -1716,7 +1719,7 @@ var hands_full := false   ## carrying something in both hands (a beacon ember): 
 
 func _try_fire() -> void:
 	var s := spec()
-	if _cool > 0.0 or hands_full:
+	if _cool > 0.0 or hands_full or _clearing:
 		return
 	if jammed():
 		# Stuck: the trigger falls on nothing
@@ -1725,8 +1728,6 @@ func _try_fire() -> void:
 		player.get_parent().sfx("shell", -12, null, 0.6)
 		if Game.main and Game.main.hud:
 			Game.main.hud.notify("Jammed. Reload to clear it.")
-		return
-	if _clearing:
 		return
 	if shells <= 0:
 		if reserve <= 0:
@@ -1868,8 +1869,10 @@ func _try_fire() -> void:
 				kept = float(thr.k)
 				if r2.is_empty():
 					# Nothing close behind it: on it flies, weaker
-					if float(s.range) > near:
-						_loose(s, origin, dir, origin + dir * near, float(s.range) - near, dmg_m * kept, 0.0)
+					# (from the far face at the nearest: cover at the very edge of the near reach ends past it)
+					var on := maxf(near, origin.distance_to(thr.out))
+					if float(s.range) > on:
+						_loose(s, origin, dir, origin + dir * on, float(s.range) - on, dmg_m * kept, 0.0)
 					continue
 				r = r2
 				target = r2.collider
@@ -2215,7 +2218,7 @@ func _melee_hit(m: Dictionary, heavy := false, blade := true) -> void:
 		player.shake(0.3 if heavy else 0.15)
 		LesserSpeeb.harm_pierce = float(m.get("pierce", 1.0))
 		LesserSpeeb.harm_heavy = heavy
-		LesserSpeeb.harm_arm = melee if blade else gun()
+		LesserSpeeb.harm_arm = melee if blade else ""   # the butt is only a butt: not the hand cannon's shot, which staggers anything
 		Arms.deal(hits, fwd, str(m.get("harm", "blade")))
 		LesserSpeeb.harm_pierce = 1.0
 		LesserSpeeb.harm_heavy = false
