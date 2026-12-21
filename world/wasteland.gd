@@ -9469,14 +9469,14 @@ func _apply_time(force: bool) -> void:
 	else:
 		sun.rotation = Vector3(-0.9, 2.2, 0)
 		sun.light_color = Color(0.5, 0.56, 0.75)
-		sun.light_energy = 0.07
+		sun.light_energy = MOON
 	var night_k := 1.0 - day_k
-	_sun_mat.sky_top_color = Color(0.4, 0.43, 0.48).lerp(Color(0.01, 0.012, 0.025), night_k)
-	_sun_mat.sky_horizon_color = Color(0.72, 0.62, 0.5).lerp(Color(0.85, 0.42, 0.22), dusk_k * 0.8).lerp(Color(0.03, 0.035, 0.05), night_k)
+	_sun_mat.sky_top_color = Color(0.4, 0.43, 0.48).lerp(Color(0.004, 0.005, 0.012), night_k)
+	_sun_mat.sky_horizon_color = Color(0.72, 0.62, 0.5).lerp(Color(0.85, 0.42, 0.22), dusk_k * 0.8).lerp(Color(0.012, 0.014, 0.022), night_k)
 	_sun_mat.ground_horizon_color = _sun_mat.sky_horizon_color
-	env.fog_light_color = Color(0.62, 0.55, 0.46).lerp(Color(0.025, 0.03, 0.04), night_k)
+	env.fog_light_color = Color(0.62, 0.55, 0.46).lerp(Color(0.008, 0.01, 0.014), night_k)
 	env.fog_density = lerpf(0.0035, 0.011, night_k)
-	env.ambient_light_energy = lerpf(0.7, 0.07, night_k)
+	env.ambient_light_energy = lerpf(0.7, NIGHT_AMBIENT, night_k)
 	if air:
 		air.apply_env(env, day_k)
 	weather.apply_env(env, night_k)
@@ -9500,6 +9500,8 @@ func _apply_time(force: bool) -> void:
 		env.fog_density = 0.03
 
 
+const MOON := 0.025          ## moonlight: enough to see the ground's shape near you, not what waits on it
+const NIGHT_AMBIENT := 0.02  ## the dark is dark: past your own light, shapes only against the stars
 const FOG_CAP := 0.028   ## the thickest the haze may get above ground (about 35 paces of sight)
 
 
@@ -12310,6 +12312,14 @@ func debug_nightshot() -> void:
 	_light_beacon(0, true)
 	player.place(beacon_nodes[0].pos + Vector3(0, 1.0, 34), 0.0)
 	player.pitch = 0.15
+
+
+## Testing aid (with a screen): the open waste at night, far from any fire.
+func debug_darkshot() -> void:
+	clock = 22.0
+	night = true
+	_apply_time(true)
+	player.pitch = 0.0
 
 
 func debug_coop_host() -> void:

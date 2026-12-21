@@ -122,6 +122,12 @@ run_simple recoil
 run_simple beltreload
 run_simple vigil_clear
 run_simple mastery
+run_simple nights
+run_simple firemode
+run_simple chamber
+run_simple jams
+run_simple pierce
+run_simple handling
 run_seed
 run_smoke
 pass=$(grep -c "^pass" "$D/verdicts"); fail=$(grep -c "^FAIL" "$D/verdicts")

@@ -99,6 +99,8 @@ const ATTACHMENTS := {
 	"muzzle_brake": {"name": "Muzzle Brake", "slot": "muzzle", "unlock": 99, "mods": {"kick": 0.65, "spread": 1.06}, "text": "A broad brake. Kills the kick, and throws the shots a little wide."},
 	"flash_hider": {"name": "Flash Hider", "slot": "muzzle", "unlock": 99, "noflash": true, "mods": {"spread": 0.95}, "text": "Hides the flash, so foes see less of where you are."},
 	"angled_grip": {"name": "Angled Grip", "slot": "grip", "unlock": 99, "mods": {"aim": 1.12, "kick": 0.92}, "text": "A slanted grip under the barrel. Quicker to raise."},
+	"bipod": {"name": "Grip-pod", "slot": "grip", "unlock": 99, "look": "slim_grip", "mods": {"aim": 0.92},
+		"text": "A grip whose legs fold out. Rest the gun on a ledge, a rock or a crate and it hardly moves."},
 	"slim_grip": {"name": "Slim Grip", "slot": "grip", "unlock": 99, "mods": {"kick": 0.85, "spread": 0.95}, "text": "A thin upright grip. Holds the gun down."},
 	# The waste's own parts, made at a workbench. "mods" multiply the gun: dmg, rate (time between
 	# shots), spread, range, reload (time), kick, aim (how fast it is raised), crit, mag.

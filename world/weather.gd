@@ -230,7 +230,7 @@ func apply_env(env: Environment, night_k: float) -> void:
 	var kk := k * (1.0 - 0.65 * inside)
 	env.fog_density = lerpf(env.fog_density, maxf(env.fog_density, float(spec.fog)), kk)
 	var tint := Color(0.42, 0.36, 0.3) if kind == "ashstorm" else (Color(0.62, 0.66, 0.7) if kind in ["frost", "rain", "gale"] else env.fog_light_color)
-	env.fog_light_color = env.fog_light_color.lerp(tint.lerp(Color(0.03, 0.03, 0.04), night_k), kk * 0.7)
+	env.fog_light_color = env.fog_light_color.lerp(tint.lerp(Color(0.01, 0.01, 0.014), night_k), kk * 0.7)
 	env.ambient_light_energy *= lerpf(1.0, 0.7 if kind == "ashstorm" else 0.85, kk)
 
 

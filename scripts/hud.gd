@@ -2373,6 +2373,7 @@ func _page_access() -> void:
 		_choice(tg[1], ["Hold", "Press to switch"], 1 if Game.toggles[act] else 0, func(i): Game.toggles[act] = i == 1; Game.untoggle(act); Game.save())
 	_section("Motion")
 	_toggle("Head bob", Game.head_bob, func(on): Game.head_bob = on; Game.save())
+	_toggle("Ammo counter (off: hold reload to feel the rounds left)", Game.ammo_counter, func(on): Game.ammo_counter = on; Game.save())
 	_toggle("Guiding embers", Game.embers_on, func(on): Game.embers_on = on; Game.save())
 
 

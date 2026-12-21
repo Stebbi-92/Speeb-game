@@ -62,6 +62,8 @@ const TALL := 1.75           ## the body's height standing
 const CROUCH_DROP := 0.55    ## how much lower the eye and the top of the body are crouched
 const CROUCH_TIME := 0.18    ## seconds to go down or come up
 var crouched := false        ## down, or going down (a low roof can keep you down)
+var lean := 0.0             ## -1 leaning left round a corner, 1 right (hold Lean and step to a side)
+var _lean_room := 1.0       ## how far there is room to lean that way before the head meets a wall
 var crouch_k := 0.0          ## 0 standing, 1 down; eased, it sets the eye and the body
 var crouch_drop := 0.0       ## how much lower the eye is just now, in metres (foes aim and look that much lower)
 var _body: CollisionShape3D
@@ -293,6 +295,12 @@ func _physics_tick(delta: float) -> void:
 	var input := Vector2.ZERO
 	if not input_locked and not Game.main.hud.pause_panel.visible:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	# Lean held: a step to the side leans the body round the corner instead, and the feet stay put
+	var lean_want := 0.0
+	if not input_locked and mount == null and Input.is_action_pressed("lean") and absf(input.x) > 0.3:
+		lean_want = signf(input.x)
+		input.x = 0.0
+	_lean_tick(delta, lean_want)
 	if input.length() < 0.1:
 		Game.untoggle("run")   # a switched-on sprint ends when the walking does
 	var sp := walk_speed
@@ -377,15 +385,34 @@ func _physics_tick(delta: float) -> void:
 	var sat := _break_k * _break_k * (3.0 - 2.0 * _break_k)
 	_eye(delta, (0.75 if mount else 0.0) - 0.7 * sat)
 	cam.position.y = sin(_bob_t) * 0.04 * bob * (0.5 if mount else 1.0)
-	cam.position.x = cos(_bob_t * 0.5) * 0.025 * bob
+	cam.position.x = cos(_bob_t * 0.5) * 0.025 * bob + lean * LEAN_OUT * _lean_room
 	cam.position.z = 0.35 * sat
 	_trauma = maxf(0.0, _trauma - delta * 1.8)
 	var tr := _trauma * _trauma
 	var tt := Time.get_ticks_msec() * 0.001
 	cam.h_offset = sin(tt * 37.0) * 0.06 * tr
 	cam.v_offset = sin(tt * 41.0 + 1.3) * 0.06 * tr
-	cam.rotation.z = sin(tt * 29.0 + 0.7) * 0.03 * tr
+	cam.rotation.z = sin(tt * 29.0 + 0.7) * 0.03 * tr - lean * LEAN_TILT * _lean_room
 	_update_target(delta)
+
+
+const LEAN_OUT := 0.42    ## how far the eye moves out to the side at a full lean
+const LEAN_TILT := 0.2    ## and how far the head tips (radians)
+
+
+## Leans toward want (-1, 0 or 1), as far as there is room for the head that way.
+func _lean_tick(delta: float, want: float) -> void:
+	lean = move_toward(lean, want, delta * 5.0)
+	if absf(lean) < 0.01:
+		_lean_room = 1.0
+		return
+	var from := head.global_position
+	var side := global_transform.basis.x * signf(lean)
+	var q := PhysicsRayQueryParameters3D.create(from, from + side * (LEAN_OUT + 0.2), 1)
+	q.exclude = [get_rid()]
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	var room := 1.0 if r.is_empty() else clampf((from.distance_to(r.position) - 0.2) / LEAN_OUT, 0.0, 1.0)
+	_lean_room = move_toward(_lean_room, room, delta * 8.0) if room > _lean_room else room
 
 
 ## Goes down or comes up. Coming up needs room above; under a low roof you stay down until there is.

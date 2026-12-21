@@ -1059,3 +1059,288 @@ func alpha_mastery() -> void:
 	_check("green_loads_slower", float(green.reload_t) > float(legend.reload_t) * 1.8)
 	_check("green_flinches", float(green.flinch) > 1.5 and float(legend.flinch) < 0.9)
 	_done()
+
+
+## Darker nights (0.40): at night the moon and the sky give little; a lit lamp or a fire is what shows the way.
+func alpha_nights() -> void:
+	_name = "nights"
+	await _ready_world()
+	w.clock = 22.0
+	w.night = true
+	w._apply_time(true)
+	await _frames(3)
+	_check("moon_dim", w.sun.light_energy <= 0.03, "moon=%.3f" % w.sun.light_energy)
+	_check("ambient_dim", w.env.ambient_light_energy <= 0.025, "ambient=%.3f" % w.env.ambient_light_energy)
+	var lit := []
+	for l in w.find_children("*", "Light3D", true, false):
+		var li := l as Light3D
+		if li.visible and li.light_energy > 0.05 and li.is_inside_tree() and not li is DirectionalLight3D \
+				and li.global_position.distance_to(w.player.global_position) < 40.0:
+			lit.append("%s e=%.2f at %.0f m" % [li.name, li.light_energy, li.global_position.distance_to(w.player.global_position)])
+	print("ALPHA nights lights_near ", lit)
+	for l in w.find_children("*", "DirectionalLight3D", true, false):
+		print("ALPHA nights directional %s e=%.3f vis=%s" % [l.name, (l as Light3D).light_energy, (l as Light3D).visible])
+	w.clock = 12.0
+	w.night = false
+	w._apply_time(true)
+	_check("day_bright", w.env.ambient_light_energy > 0.5)
+	_done()
+
+
+## Fire modes (0.40): an automatic's selector goes round full auto, burst and single; a burst is three.
+func alpha_firemode() -> void:
+	_name = "firemode"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	var g := "smg"
+	if not g in w.arms.owned:
+		w.arms.owned.append(g)
+	w.arms.primary = g
+	w.rearm()
+	wpn.draw_gun(0)
+	await _frames(5)
+	_check("starts_auto", wpn.fire_mode() == "auto")
+	wpn.switch_fire_mode()
+	_check("to_burst", wpn.fire_mode() == "burst")
+	wpn.shells = wpn.capacity()
+	wpn._switch = 0.0
+	var before := wpn.shells
+	wpn._burst_left = Arms.BURST
+	for k in 60:
+		await get_tree().physics_frame
+	_check("burst_three", before - wpn.shells == 3, "fired=%d" % (before - wpn.shells))
+	wpn.switch_fire_mode()
+	_check("to_single", wpn.fire_mode() == "semi")
+	wpn.switch_fire_mode()
+	_check("round_again", wpn.fire_mode() == "auto")
+	w.arms.primary = "shotgun"
+	w.rearm()
+	wpn.draw_gun(0)
+	await _frames(3)
+	_check("pump_none", wpn.fire_mode() == "")
+	_done()
+
+
+## A round in the chamber (0.40): reloaded before it runs dry, a closed-bolt gun holds a magazine and one, and
+## the reload is quicker; run dry, slower. A pump is fed shell by shell and gets no extra.
+func alpha_chamber() -> void:
+	_name = "chamber"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	var g := "pistol"
+	wpn.draw_named(g)
+	await _frames(5)
+	wpn.reserve = 60
+	var cap := wpn.capacity()
+	wpn.shells = 3
+	wpn._start_reload()
+	var tac_t := wpn._reload_t
+	while wpn._reloading:
+		await get_tree().process_frame
+	_check("plus_one", wpn.shells == cap + 1, "shells=%d cap=%d" % [wpn.shells, cap])
+	wpn.shells = 0
+	wpn._start_reload()
+	var dry_t := wpn._reload_t
+	while wpn._reloading:
+		await get_tree().process_frame
+	_check("dry_full", wpn.shells == cap, "shells=%d" % wpn.shells)
+	_check("dry_slower", dry_t > tac_t * 1.2, "tac=%.2f dry=%.2f" % [tac_t, dry_t])
+	_done()
+
+
+## Wear and jams (0.40): firing wears a gun; a worn one jams; reload clears it; a workbench cleaning restores it.
+func alpha_jams() -> void:
+	_name = "jams"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	wpn.draw_named("pistol")
+	await _frames(5)
+	var c0 := Arms.cond_of("pistol")
+	wpn.reserve = 200
+	wpn.shells = wpn.capacity()
+	wpn._cool = 0.0
+	wpn._try_fire()
+	_check("wears", Arms.cond_of("pistol") < c0, "%.3f -> %.3f" % [c0, Arms.cond_of("pistol")])
+	_check("new_never", Arms.jam_chance(90.0) == 0.0 and Arms.jam_chance(0.0) > 0.04)
+	w.arms.cond["pistol"] = 0.0
+	var j0 := Arms.jams
+	for k in 400:
+		if wpn.jammed():
+			break
+		wpn.shells = wpn.capacity()
+		wpn._cool = 0.0
+		wpn._try_fire()
+	_check("jams_when_worn", Arms.jams > j0 and wpn.jammed())
+	var n := wpn.shells
+	wpn._cool = 0.0
+	wpn._try_fire()
+	_check("stuck_no_shot", wpn.shells == n)
+	wpn.reload_tap()
+	_check("clearing", wpn._clearing)
+	for k in 200:
+		if not wpn._clearing:
+			break
+		await get_tree().process_frame
+	_check("cleared", not wpn.jammed() and not wpn._clearing)
+	w.arms.cond["pistol"] = 100.0
+	_check("cleaned", Arms.cond_of("pistol") == 100.0)
+	var d: Dictionary = WArms.clean(w.arms)
+	_check("cond_saved", d.has("cond") and float(d.cond.get("pistol", -1.0)) == 100.0)
+	_done()
+
+
+## Through cover (0.40): a rifle round goes through a thin plank and harms what stands behind; a pistol's
+## does not go through a thick block.
+func alpha_pierce() -> void:
+	_name = "pierce"
+	await _ready_world()
+	var space := w.get_world_3d().direct_space_state
+	var at := w.player.global_position + Vector3(0, 30, 0)
+	var mk := func(thick: float) -> StaticBody3D:
+		var b := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = Vector3(2, 2, thick)
+		cs.shape = sh
+		b.add_child(cs)
+		w.add_child(b)
+		b.global_position = at + Vector3(0, 0, -3)
+		return b
+	var plank: StaticBody3D = mk.call(0.04)
+	for k in 3:
+		await get_tree().physics_frame
+	var face := at + Vector3(0, 0, -3 + 0.02)
+	var thr := Arms.through(space, face, Vector3.FORWARD, 0.4)
+	_check("rifle_through_plank", not thr.is_empty() and float(thr.k) > 0.8, str(thr))
+	plank.queue_free()
+	var block: StaticBody3D = mk.call(0.8)
+	for k in 3:
+		await get_tree().physics_frame
+	var thr2 := Arms.through(space, at + Vector3(0, 0, -3 + 0.4), Vector3.FORWARD, 0.1)
+	_check("pistol_stopped", thr2.is_empty())
+	var thr3 := Arms.through(space, at + Vector3(0, 0, -3 + 0.4), Vector3.FORWARD, 0.6)
+	_check("thick_stops_rifle", thr3.is_empty())
+	block.queue_free()
+	# The ground itself is never gone through
+	var gy: float = w.terrain.height_at(w.player.global_position.x, w.player.global_position.z)
+	var thr4 := Arms.through(space, Vector3(w.player.global_position.x, gy, w.player.global_position.z), Vector3.DOWN, 0.6)
+	_check("not_ground", thr4.is_empty())
+	_done()
+
+
+## Feel, unload, brace and butt (0.40).
+func alpha_handling() -> void:
+	_name = "handling"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	wpn.draw_named("pistol")
+	await _frames(5)
+	wpn.shells = 5
+	var says := wpn.check_ammo()
+	_check("feels", says != "", says)
+	var r0 := wpn.reserve
+	wpn.unload()
+	_check("unloaded", wpn.shells == 0 and wpn.reserve == r0 + 5, "res %d -> %d" % [r0, wpn.reserve])
+	# Butt strike: a foe close in front is struck
+	var pl: Node3D = w.player
+	var fwd: Vector3 = -pl.cam.global_transform.basis.z
+	fwd.y = 0.0
+	var e = w._spawn_one("rusher", pl.global_position + fwd.normalized() * 1.6, 0.0, 0.5, true)
+	if e:
+		e.global_position = pl.global_position + fwd.normalized() * 1.5
+		var hp: float = e.hp
+		wpn._melee_cool = 0.0
+		wpn.butt_strike()
+		await get_tree().create_timer(0.4).timeout
+		_check("butt_lands", not is_instance_valid(e) or e.hp < hp, "hp %.1f of %.1f" % [e.hp if is_instance_valid(e) else -1.0, hp])
+		if is_instance_valid(e):
+			e.queue_free()
+	else:
+		_check("butt_lands", false, "no foe")
+	# Leaning: the eye goes out to the side and the feet stay put
+	var stood: Vector3 = pl.global_position
+	Input.action_press("lean")
+	Input.action_press("move_right")
+	for k in 40:
+		await get_tree().physics_frame
+	_check("leans", pl.lean > 0.95 and pl.cam.position.x > 0.2, "lean=%.2f x=%.2f room=%.2f" % [pl.lean, pl.cam.position.x, pl._lean_room])
+	_check("feet_stay", Vector2(pl.global_position.x - stood.x, pl.global_position.z - stood.z).length() < 0.3)
+	Input.action_release("lean")
+	Input.action_release("move_right")
+	for k in 40:
+		await get_tree().physics_frame
+	_check("upright_again", absf(pl.lean) < 0.02)
+	# Bracing: a ledge just under the gun
+	var block := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(0.3, 0.2, 0.3)
+	cs.shape = sh
+	block.add_child(cs)
+	w.add_child(block)
+	var cam: Camera3D = pl.cam
+	fwd = -cam.global_transform.basis.z
+	fwd.y = 0.0
+	block.global_position = cam.global_position + fwd.normalized() * 0.6 + Vector3.DOWN * 0.45
+	for k in 3:
+		await get_tree().physics_frame
+	wpn._aim = 1.0
+	_check("braces", wpn._brace_check() == 1.0)
+	block.global_position += Vector3.DOWN * 5.0
+	for k in 3:
+		await get_tree().physics_frame
+	wpn._aim = 1.0
+	_check("no_ledge_no_brace", wpn._brace_check() == 0.0)
+	block.queue_free()
+	# A real rifle shot at a foe behind a plank: it is hurt, less than in the open; a thick wall keeps it whole
+	if not "carbine" in w.arms.owned:
+		w.arms.owned.append("carbine")
+	w.arms.primary = "carbine"
+	w.rearm()
+	wpn.draw_gun(0)
+	await _frames(5)
+	var harm := []
+	for thick in [0.0, 0.05, 1.5]:
+		pl.pitch = 0.0
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		fwd = -cam.global_transform.basis.z
+		var foe = w._spawn_one("rusher", pl.global_position + fwd * 8.0, 0.0, 0.5, true)
+		if foe == null:
+			harm.append(-1.0)
+			continue
+		for k in 240:   # up out of the ground first: till then nothing strikes it
+			if foe.collision_layer != 0 and foe.is_alive() and not foe.hidden:
+				break
+			await get_tree().physics_frame
+		foe.set_physics_process(false)
+		foe.set_process(false)
+		foe.global_position = cam.global_position + fwd * 8.0
+		var wall: StaticBody3D = null
+		if thick > 0.0:
+			wall = StaticBody3D.new()
+			var wcs := CollisionShape3D.new()
+			var wsh := BoxShape3D.new()
+			wsh.size = Vector3(4, 4, thick)
+			wcs.shape = wsh
+			wall.add_child(wcs)
+			w.add_child(wall)
+			wall.global_transform = Transform3D(cam.global_transform.basis, cam.global_position + fwd * 4.0)
+		for k in 3:
+			await get_tree().physics_frame
+		var was: float = foe.hp
+		wpn.shells = 5
+		wpn._cool = 0.0
+		wpn._reloading = false
+		wpn._aim = 1.0
+		wpn._bloom = 0.0
+		wpn._try_fire()
+		harm.append(was - float(foe.hp))
+		foe.queue_free()
+		if wall:
+			wall.queue_free()
+		await _frames(30)
+	_check("plank_weakens", harm[0] > 0.0 and harm[1] > 0.0 and harm[1] < harm[0], str(harm))
+	_check("wall_stops", harm[2] == 0.0, str(harm))
+	_check("pod_part", "bipod" in WArms.mounts_for("lmg") and "bipod" in WArms.mounts_for("sniper"))
+	_done()

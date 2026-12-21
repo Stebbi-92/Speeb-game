@@ -1757,6 +1757,16 @@ func _gun_view(side: VBoxContainer, a: Dictionary, g: String, bench: bool) -> vo
 	_stat(left, "Steadiness", "%d" % int(round(100.0 / maxf(0.2, float(sp.kick)))), clampf(0.6 / maxf(0.2, float(sp.kick)), 0.05, 1.0))
 	_stat(left, "Aim speed", "%d%%" % int(round(float(sp.aim) * 100.0)), clampf(float(sp.aim) / 1.6, 0.05, 1.0))
 	_stat(left, "Holds", str(Arms.mag_of(g)), clampf(Arms.mag_of(g) / 60.0, 0.05, 1.0))
+	if Arms.LIFE.has(g):
+		# How it has worn, and at a bench, the cleaning that makes it as new
+		var cond := Arms.cond_of(g)
+		_stat(left, "Condition", "%d%%" % int(ceil(cond)), clampf(cond / 100.0, 0.02, 1.0))
+		if cond < Arms.JAM_FROM:
+			left.add_child(_label("Worn: it may jam.", 14, DIM))
+		if cond < 99.0:
+			var cc: Dictionary = _acost(Arms.CLEAN_COST)
+			left.add_child(_secondary("Clean and oil it", func(): _arms_pay(Arms.CLEAN_COST, func(): a.cond[g] = 100.0), bench and w.stock_has_all(cc)))
+			left.add_child(_cost_line(cc))
 	if t < WArms.TIERS.size() - 1 and not _tier_known(t + 1):
 		left.add_child(_label("%s needs %s." % [WArms.TIERS[t + 1], Items.iname(WArms.TIER_NEEDS[t + 1])], 14, DIM))
 	elif t < WArms.TIERS.size() - 1:

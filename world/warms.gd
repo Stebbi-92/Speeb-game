@@ -7,7 +7,7 @@ const START := {
 	"owned": ["shotgun", "pistol"], "blades": ["hatchet"], "thrown": ["frag"], "kits": ["bandages"],
 	"parts": {}, "mounts": {}, "tier": {}, "grade": {}, "glass": true,
 	"primary": "shotgun", "primary2": "", "secondary": "pistol", "melee": "hatchet", "grenade": "frag", "gadget": "bandages",
-	"wear": {}, "relics": [],
+	"wear": {}, "relics": [], "cond": {}, "fmode": {},
 }
 
 ## Relics a survivor can make at a workbench. The lantern and the praying hands are carried from the start.
@@ -169,6 +169,7 @@ const PARTS := {
 	"flash_hider": {"scrap": 14, "oil": 1},
 	"angled_grip": {"scrap": 10, "wood": 4, "hide": 1},
 	"slim_grip": {"scrap": 8, "wood": 6},
+	"bipod": {"scrap": 12, "wood": 4, "red_iron": 1},
 	"long_barrel": {"scrap": 24, "oil": 2, "red_iron": 2},
 	"sawn_barrel": {"scrap": 12},
 	"heavy_barrel": {"scrap": 30, "stone": 10, "red_iron": 4},
@@ -211,16 +212,16 @@ const FRAME := {
 	"smg": ["long_barrel", "heavy_barrel", "rapid_receiver", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "reflex", "compensator", "flash_hider"],
 	"autoshotgun": ["long_barrel", "heavy_barrel", "light_stock", "padded_stock", "heavy_stock", "rapid_receiver", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "reflex", "holo", "compensator", "muzzle_brake", "heavy_suppressor", "angled_grip", "slim_grip"],
 	"shotgun": ["long_barrel", "sawn_barrel", "heavy_barrel", "light_stock", "padded_stock", "heavy_stock", "rapid_receiver", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "reflex", "holo", "compensator", "muzzle_brake", "heavy_suppressor", "angled_grip", "slim_grip"],
-	"machine_gun": ["long_barrel", "heavy_barrel", "light_stock", "padded_stock", "heavy_stock", "rapid_receiver", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "reflex", "holo", "combat_scope", "compensator", "muzzle_brake", "flash_hider", "heavy_suppressor", "angled_grip", "slim_grip"],
-	"lmg": ["heavy_barrel", "light_stock", "padded_stock", "heavy_stock", "rapid_receiver", "heavy_receiver", "piercing_rounds", "hollow_rounds", "reflex", "holo", "combat_scope", "compensator", "muzzle_brake", "flash_hider", "angled_grip", "slim_grip"],
-	"sniper": ["long_barrel", "heavy_barrel", "light_stock", "padded_stock", "heavy_stock", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "combat_scope", "compensator", "muzzle_brake", "flash_hider", "heavy_suppressor"],
+	"machine_gun": ["long_barrel", "heavy_barrel", "light_stock", "padded_stock", "heavy_stock", "rapid_receiver", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "reflex", "holo", "combat_scope", "compensator", "muzzle_brake", "flash_hider", "heavy_suppressor", "angled_grip", "slim_grip", "bipod"],
+	"lmg": ["heavy_barrel", "light_stock", "padded_stock", "heavy_stock", "rapid_receiver", "heavy_receiver", "piercing_rounds", "hollow_rounds", "reflex", "holo", "combat_scope", "compensator", "muzzle_brake", "flash_hider", "angled_grip", "slim_grip", "bipod"],
+	"sniper": ["long_barrel", "heavy_barrel", "light_stock", "padded_stock", "heavy_stock", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "combat_scope", "compensator", "muzzle_brake", "flash_hider", "heavy_suppressor", "bipod"],
 	"rocket": ["smooth_receiver"],
 	"minigun": ["heavy_barrel", "slim_grip", "angled_grip", "rapid_receiver", "heavy_receiver", "piercing_rounds", "hollow_rounds"],
 	"pistol": ["long_barrel", "heavy_barrel", "rapid_receiver", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "reflex", "compensator", "flash_hider"],
 	"pistol9": ["long_barrel", "heavy_barrel", "rapid_receiver", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "reflex", "compensator", "flash_hider"],
 	"revolver": ["long_barrel", "sawn_barrel", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "reflex", "compensator"],
 	"flamer": ["long_barrel", "rapid_receiver", "heavy_receiver", "smooth_receiver"],
-	"carbine": ["long_barrel", "heavy_barrel", "light_stock", "padded_stock", "heavy_stock", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "reflex", "holo", "combat_scope", "compensator", "muzzle_brake", "flash_hider", "heavy_suppressor", "angled_grip", "slim_grip"],
+	"carbine": ["long_barrel", "heavy_barrel", "light_stock", "padded_stock", "heavy_stock", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "reflex", "holo", "combat_scope", "compensator", "muzzle_brake", "flash_hider", "heavy_suppressor", "angled_grip", "slim_grip", "bipod"],
 	"hand_cannon": ["sawn_barrel", "heavy_receiver", "smooth_receiver", "piercing_rounds", "hollow_rounds", "reflex", "compensator"],
 }
 
@@ -462,6 +463,17 @@ static func clean(d) -> Dictionary:
 				if str(v.get("n", "")) != "":
 					keep["n"] = str(v.n)
 				a.grade[str(key)] = keep
+	# Each gun's wear (100 new) and the setting its selector was left at (0.40)
+	var cd = d.get("cond", {})
+	if cd is Dictionary:
+		for g in cd:
+			if ArmsDB.GUNS.has(g):
+				a.cond[g] = clampf(float(cd[g]), 0.0, 100.0)
+	var fm = d.get("fmode", {})
+	if fm is Dictionary:
+		for g in fm:
+			if ArmsDB.GUNS.has(g) and str(fm[g]) in ["auto", "burst", "semi"]:
+				a.fmode[g] = str(fm[g])
 	var t = d.get("tier", {})
 	if t is Dictionary:
 		for g in t:
