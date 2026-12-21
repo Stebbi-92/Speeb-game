@@ -13044,6 +13044,47 @@ func debug_snapclient() -> void:
 
 
 
+## Testing aid (host): once a newcomer's world has come, a gunman fires a few rounds close beside them.
+func debug_foegunhost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	print("FOEGUNHOST ready")
+	var seen := 0
+	for t in 150:
+		await get_tree().create_timer(1.0).timeout
+		for id in avatars:
+			var a = avatars[id]
+			if not is_instance_valid(a) or not a.visible or not Net.brisk_links.has(int(id)):
+				continue
+			seen += 1
+			if seen < 8:
+				continue
+			var gm := _spawn_one("saltrifle", a.global_position, 3.0, 3.5, true)
+			if gm == null:
+				continue
+			for k in 4:
+				gm._shoot_at(a, 3.0)
+			gm.die(false)
+			print("FOEGUNHOST fired")
+			await get_tree().create_timer(30.0).timeout
+			get_tree().quit()
+			return
+	get_tree().quit()
+
+
+## Testing aid (joiner): the most its ears took. It fires nothing itself, so any dose is the gunman's.
+func debug_foegunclient() -> void:
+	var most := 0.0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 120000 and most < 0.5:
+		await get_tree().process_frame
+		if ready_world:
+			most = maxf(most, WEars.of(self).dose)
+	print("FOEGUNCLIENT ready=%s heard=%s dose=%.2f" % [ready_world, most >= 0.5, most])
+	get_tree().quit()
+
+
 ## Testing aid (host): a long co-op soak. The host stays put, sends foes at every bot now and then and
 ## brings a new dawn every few minutes; every half minute it counts what the world holds, so anything that
 ## only grows, or a bot that drops away, shows. SOAK_MIN minutes (default 20).
