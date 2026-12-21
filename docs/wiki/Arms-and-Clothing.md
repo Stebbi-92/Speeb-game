@@ -47,7 +47,21 @@ Ammunition is made at a workbench (see [[Making]]). Each gun throws spent cases 
 - **Sway.** Down the sights your aim sways a little. Heavy guns sway more, pistols less. A foregrip and practice steady it.
 - **Bullet drop.** Past about 25 metres a round falls. Shot and pistol rounds fall most, rifle rounds least. Rockets fall too.
 - **Hold your breath.** Behind a scope, hold Sprint (Shift) to steady it for a few seconds.
-- **Practice.** Each gun and the blade get better the more you hit with them, through ten ranks.
+- **Practice.** Each gun and the blade get better the more you hit with them, through ten ranks. A hit counts 1 and a kill 5; misses teach nothing, and practice never fades. With a gun you do not know, the kick is harder, loading is slower, a held burst climbs more, the first shot after a pause may flinch, and single-shot guns cannot be fired as fast. You start out knowing the shotgun and the pistol a little.
+
+### Handling
+
+- **Fire modes.** The SMG and Machine Gun fire full auto, in bursts of three, or single shots. The Auto Pistol and Belt Gun fire full auto or single.
+- **A round in the chamber.** Reload a magazine gun before it is empty and it holds one round more, and loads quicker. Run dry, it takes a little longer.
+- **Wear and jams.** Guns wear as they fire; better-worked guns wear slower. Below 60% condition a gun may jam. Tap reload to clear it (that round is lost). At a workbench, **Clean and oil it** for 1 Lamp Oil and 1 Cloth.
+- **Resting a gun.** Aim, standing still, over a ledge, a rock or a crate, and it kicks and sways less. A Grip-pod makes it far steadier.
+- **Through cover.** Rounds go through thin cover and lose some force: pistols only thin boards, rifles much more. Piercing Rounds go deeper. Stone and iron walls you have built stop everything.
+- **Gun butt.** Melee while aiming strikes with the butt. Little harm, but it breaks a foe's footing.
+- **Rounds left.** Hold reload to feel how many are in the gun. The ammo counter can be turned off in Settings.
+
+### Hearing
+
+Very loud guns (not the small ones) make your ears ring for a while when fired quickly or close by, and foes' guns do too. Wear something over your ears: **Cotton Plugs** (1 Cloth, a little help), **Earplugs** (1 Cloth, 1 Lamp Oil, the world goes dull), **Earmuffs** (4 Scrap Iron, 2 Hide, 2 Cloth), or **Electronic Earmuffs**, which keep the world clear.
 
 ### Sights
 
@@ -108,6 +122,7 @@ A part made at the bench is **Plain**. Fittings found in the waste rework it to 
 | **Flash Hider** | Muzzle | 14 Scrap Iron, 1 Lamp Oil | Hides the flash, so foes see less of where you are. |
 | **Angled Grip** | Grip | 10 Scrap Iron, 4 Deadwood, 1 Hide | A slanted grip under the barrel. Quicker to raise. |
 | **Slim Grip** | Grip | 8 Scrap Iron, 6 Deadwood | A thin upright grip. Holds the gun down. |
+| **Grip-pod** | Grip | 12 Scrap Iron, 4 Deadwood, 1 Red Iron | Legs fold out of it: rested on a ledge, the gun hardly moves. |
 | **Long Barrel** | Barrel | 24 Scrap Iron, 2 Lamp Oil, 2 Red Iron | Reaches further and hits a little harder. Slower to raise. |
 | **Sawn Barrel** | Barrel | 12 Scrap Iron | Quick to raise, and wild. For close work. |
 | **Heavy Barrel** | Barrel | 30 Scrap Iron, 10 Stone, 4 Red Iron | Thick walled. It barely climbs. |
@@ -122,7 +137,7 @@ A part made at the bench is **Plain**. Fittings found in the waste rework it to 
 
 ## Clothing
 
-Eight places to wear things: head, eyes, face, neck, body, cloak, hands and feet. Plate soaks part of each blow and wears down; mend it at a workbench. Each land's **ward** keeps its hazard off you. Something over your face or neck keeps ash out in a storm, and warm things keep off the salt frost.
+Nine places to wear things: head, eyes, ears, face, neck, body, cloak, hands and feet. Plate soaks part of each blow and wears down; mend it at a workbench. Each land's **ward** keeps its hazard off you. Something over your face or neck keeps ash out in a storm, and warm things keep off the salt frost.
 
 | Clothing | Worn on | Cost | Notes |
 |---|---|---|---|

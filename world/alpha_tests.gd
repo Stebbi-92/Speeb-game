@@ -237,7 +237,9 @@ func alpha_save_check() -> void:
 	# saves once more after the snapshot above). A few things run on by themselves in
 	# the seconds since (the hour, the weather's countdown, hunger and weariness, the map's fog lifting around
 	# the pilgrim, the first-steps guide moving on, the land's hardship): those are left out, and nothing else.
-	const RUN_ON := ["world.clock", "world.weather", "char.food", "char.rest", "char.revealed", "char.guide", "char.hp"]
+	# (So are a stage's card, shown when the pilgrim first stands in a harsh land, and where it stands: it was kept a
+	# little above the ground and settles in the first tick. position_kept below holds it to its place.)
+	const RUN_ON := ["world.clock", "world.weather", "world.flags.stage_", "char.food", "char.rest", "char.revealed", "char.guide", "char.hp", "char.pos"]
 	var live := {"world": w.world_data(), "char": w.char_data()}
 	var held := {"world": _disk_world, "char": _disk_char}
 	held.char.warms = WArms.clean(held.char.warms)   # (as loading tidies a pilgrim's arms: fields added since, filled in)

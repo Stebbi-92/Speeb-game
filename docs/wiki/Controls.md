@@ -14,9 +14,14 @@ Every control can be changed in **Settings**. These are the defaults.
 | Interact | E |
 | Fire, use, or build | Left mouse |
 | Aim, or take down a built piece | Right mouse |
-| Reload, or turn a piece | R |
+| Reload, clear a jam, or turn a piece | R (tap) |
+| Feel how many rounds are left | R (hold) |
+| Unload the gun into the pack | R (hold 1.5 seconds) |
+| Fire mode: full auto, burst or single | Middle mouse |
+| Lean round a corner | Hold Alt, then A or D |
+| Holster: put away what is in hand, or take it up again | ` |
 | Change gun | X |
-| Melee | Z |
+| Melee (while aiming: strike with the gun's butt) | Z |
 | Grenade | G |
 | Gadget | T |
 | Call a kill streak | H |
@@ -98,7 +103,7 @@ Settings has six pages: **Display**, **Controls**, **Sound**, **Accessibility**,
 
 Every menu can be used with a controller. The first item is chosen when a page opens, **B** goes back one step (as Escape does), and on a slider the d-pad moves it a twentieth of the way each press.
 
-Controller buttons can be changed under **Settings, Controls, Controller buttons**: choose an action, then press the new button or trigger. The sticks always walk and look, and Back always holds the quick wheel.
+Controller buttons can be changed under **Settings, Controls, Controller buttons**: choose an action, then press the new button or trigger. The sticks always walk and look, and Back always holds the quick wheel. Lean has no button until you give it one there.
 
 Press **Reload** with a full gun to look it over in your hands.
 

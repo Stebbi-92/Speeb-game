@@ -95,6 +95,10 @@ The first time each kind of form falls to you, its page opens: what it is and wh
 
 Two small bars at the bottom left. Eat to keep **Food** up and rest to keep **Rest** up. When either runs low you heal slower and tire faster. Cooked food (at a cooking station) is far better than raw.
 
+Go too long without rest and it shows: under a quarter, your eyes blur in waves. Lower still, you nod off for a moment on your feet, and see and hear things that are not there. Sleep clears it.
+
+Nights are dark. Away from a fire you see little more than outlines, so carry a light.
+
 **Meals.** Cooked dishes are meals: you can have up to three at once, each adding health, stamina or healing for a while (shown at the bottom left). The same meal can be eaten again once it wears thin.
 
 **Rested.** Sleep somewhere comfortable and you wake rested, earning more experience for a while. A fire, a bed, a roof, walls, a light and furniture all add comfort; an inn bed is the best of all.

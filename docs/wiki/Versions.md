@@ -2,6 +2,17 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.40.0 (a green hand)
+
+- **Weapon mastery:** new hands are slow and shaky; each gun improves through hits and kills with it. Heavy guns kick hard until fitted, crouched or rested. .454 revolver.
+- **Handling:** fire modes, leaning, a round in the chamber, gun-butt strike, ammo check and unload, the Grip-pod.
+- **Wear and jams**, and rounds that go through timber and thin cover.
+- **Hearing:** loud guns ring your ears; plugs and earmuffs protect them.
+- **Foes** are tougher and each fights its own way; box cats scream.
+- **Darker nights**, and what too little rest does to you.
+- **Holster key**, on the controller's quick wheel with fire mode; great ones rumble first and rise across the ring; no spawns within 35 m of a beacon's keepers.
+- **Fixes:** supply caches, overlapping chests, foes' gunfire heard by everyone in co-op.
+
 ## 0.39.0 (heard and unheard)
 
 - **Gunshots by real acoustics:** a ring indoors, muffled through walls, distance falloff outdoors (louder at range), quieter suppressors that still crack on rifles.
