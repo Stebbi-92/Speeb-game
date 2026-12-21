@@ -61,7 +61,7 @@ A controller works too: the left stick walks, the right stick looks.
 | Melee | Right stick press |
 | Grenade | LB |
 | Dodge (the waste), Swift Cast | B |
-| Quick wheel: hold, point a stick, let go. Best healing, whistle, smelling salts, relics 1 to 9 and the fellowship list | Back |
+| Quick wheel: hold, point a stick, let go. Best healing, whistle, smelling salts, relics 1 to 9, the fellowship list, smoke, fire mode and holster | Back |
 | Pack (the waste) | D-pad down |
 | Map (the waste) | D-pad up |
 | Journal (the waste) | D-pad left |

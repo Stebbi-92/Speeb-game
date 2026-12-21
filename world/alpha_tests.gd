@@ -1418,3 +1418,36 @@ func alpha_handling() -> void:
 	_check("wall_stops", harm[2] == 0.0, str(harm))
 	_check("pod_part", "bipod" in WArms.mounts_for("lmg") and "bipod" in WArms.mounts_for("sniper"))
 	_done()
+
+
+## The controller's wheel turns the selector and holsters, by the same way in as the keys.
+func alpha_padwheel() -> void:
+	_name = "padwheel"
+	await _ready_world()
+	var wheel: PadWheel = w.hud.root.find_children("*", "PadWheel", true, false)[0]
+	var at := func(a: String) -> int:
+		for i in PadWheel.ENTRIES.size():
+			if PadWheel.ENTRIES[i][0] == a:
+				return i
+		return -1
+	var each := true
+	for i in PadWheel.ENTRIES.size():
+		each = each and InputMap.has_action(PadWheel.ENTRIES[i][0]) and PadWheel.pick(Vector2.UP.rotated(TAU * i / PadWheel.ENTRIES.size())) == i
+	_check("every_entry_reached", each)
+	if not "smg" in w.arms.owned:
+		w.arms.owned.append("smg")
+	w.arms.primary = "smg"
+	w.rearm()
+	var wpn: Arms = w.player.weapon
+	wpn.draw_gun(0)
+	await _frames(40)
+	wheel.use(at.call("fire_mode"))
+	await _frames(5)
+	_check("turns_selector_once", wpn.fire_mode() == "burst", wpn.fire_mode())
+	wheel.use(at.call("holster"))
+	await _frames(5)
+	_check("holsters", w.player.relics.holstered)
+	wheel.use(at.call("holster"))
+	await _frames(5)
+	_check("takes_up_again", not w.player.relics.holstered)
+	_done()

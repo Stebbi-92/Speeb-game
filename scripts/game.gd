@@ -205,7 +205,7 @@ const PAD := {
 	"map": [JOY_BUTTON_DPAD_UP], "pack": [JOY_BUTTON_DPAD_DOWN], "journal": [JOY_BUTTON_DPAD_LEFT], "build": [JOY_BUTTON_DPAD_RIGHT],
 	"pause": [JOY_BUTTON_START],
 }
-## Held on a controller, the quick wheel (see PadWheel): healing, whistle, salts, relics, the fellowship list.
+## Held on a controller, the quick wheel (see PadWheel): healing, whistle, salts, relics, the fellowship list, fire mode, holster.
 const PAD_WHEEL := JOY_BUTTON_BACK
 var pad_look := 3.2   ## how fast the right stick turns you, in radians a second at full tilt
 
