@@ -1,0 +1,3079 @@
+{
+"births": {
+"next": 1,
+"towns": {}
+},
+"boat_next": 1,
+"boats": {},
+"clock": 7.069,
+"containers": {},
+"crates": {},
+"day": 23,
+"deeds": {},
+"fell": {},
+"festivals": {
+"cur": {},
+"hist": [],
+"named": {}
+},
+"flags": {
+"hearts2": true,
+"intro_seen_1": true,
+"most_lit": 0
+},
+"gen": 4,
+"lit": [0, 1, 2],
+"made_by": "0.40.0-alpha",
+"marks": [],
+"mined": {},
+"night": false,
+"nights": 22,
+"piece_next": 91,
+"pieces": {
+1: ["floor", Vector3(480.849, -1.54117, 415.219), 0.5, 400.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+3: ["wall", Vector3(484.849, -1.54117, 415.219), 0.5, 350.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+5: ["window", Vector3(488.849, -1.54117, 415.219), 0.5, 300.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+7: ["stonewall", Vector3(492.849, -1.54117, 415.219), 0.5, 900.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+9: ["doorway", Vector3(496.849, -1.54117, 415.219), 0.5, 300.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+11: ["door", Vector3(500.849, -1.54117, 415.219), 0.5, 300.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+13: ["roof", Vector3(504.849, -1.54117, 415.219), 0.5, 300.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+15: ["stairs", Vector3(508.849, -1.54117, 415.219), 0.5, 300.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+17: ["campfire", Vector3(480.849, -1.54117, 419.219), 0.5, 200.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+19: ["cookpot", Vector3(484.849, -1.54117, 419.219), 0.5, 160.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+21: ["torch", Vector3(488.849, -1.54117, 419.219), 0.5, 80.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+23: ["bedroll", Vector3(492.849, -1.54117, 419.219), 0.5, 120.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+25: ["chest", Vector3(496.849, -1.54117, 419.219), 0.5, 250.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+27: ["coop", Vector3(500.849, -1.54117, 419.219), 0.5, 160.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+29: ["featherbed", Vector3(504.849, -1.54117, 419.219), 0.5, 120.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+31: ["rack", Vector3(508.849, -1.54117, 419.219), 0.5, 120.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+33: ["planter", Vector3(480.849, -1.54117, 423.219), 0.5, 150.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+35: ["bench", Vector3(484.849, -1.54117, 423.219), 0.5, 300.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+37: ["lamp", Vector3(488.849, -1.54117, 423.219), 0.5, 150.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+39: ["portal", Vector3(492.849, -1.54117, 423.219), 0.5, 600.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+41: ["trophy_hall", Vector3(496.849, -1.54117, 423.219), 0.5, 600.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+43: ["shrine", Vector3(500.849, -1.54117, 423.219), 0.5, 400.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+45: ["spikes", Vector3(504.849, -1.54117, 423.219), 0.5, 220.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+47: ["bed", Vector3(508.849, -1.54117, 423.219), 0.5, 160.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+49: ["table", Vector3(480.849, -1.54117, 427.219), 0.5, 140.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+51: ["chair", Vector3(484.849, -1.54117, 427.219), 0.5, 100.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+53: ["shelf", Vector3(488.849, -1.54117, 427.219), 0.5, 200.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+55: ["stove", Vector3(492.849, -1.54117, 427.219), 0.5, 260.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+57: ["rug", Vector3(496.849, -1.54117, 427.219), 0.5, 60.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+59: ["floorlamp", Vector3(500.849, -1.54117, 427.219), 0.5, 80.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+61: ["tent", Vector3(504.849, -1.54117, 427.219), 0.5, 180.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+63: ["barrel", Vector3(508.849, -1.54117, 427.219), 0.5, 200.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+65: ["anvil", Vector3(480.849, -1.54117, 431.219), 0.5, 500.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+67: ["palisade", Vector3(484.849, -1.54117, 431.219), 0.5, 650.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+69: ["brazier", Vector3(488.849, -1.54117, 431.219), 0.5, 260.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+71: ["strongbox", Vector3(492.849, -1.54117, 431.219), 0.5, 420.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+73: ["watchtower", Vector3(496.849, -1.54117, 431.219), 0.5, 700.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+75: ["keepsake_shelf", Vector3(500.849, -1.54117, 431.219), 0.5, 260.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+77: ["banner", Vector3(504.849, -1.54117, 431.219), 0.5, 120.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+79: ["barricade", Vector3(508.849, -1.54117, 431.219), 0.5, 1100.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+81: ["lamppost", Vector3(480.849, -1.54117, 435.219), 0.5, 300.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+83: ["lens_lamp", Vector3(484.849, -1.54117, 435.219), 0.5, 500.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+85: ["dome_barricade", Vector3(488.849, -1.54117, 435.219), 0.5, 2000.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+87: ["far_hearth", Vector3(492.849, -1.54117, 435.219), 0.5, 900.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}],
+89: ["pelt_bed", Vector3(496.849, -1.54117, 435.219), 0.5, 220.0, false, {
+"crop": "",
+"flock": {},
+"fuel": -1.0,
+"hung": [],
+"name": "",
+"owner": "",
+"sown": 0.0,
+"tier": 0
+}]
+},
+"plea_day": {},
+"pleas": {},
+"quests": {
+"next": 1,
+"offers": {
+"cinderwick": [{
+"at": "cinderwick",
+"giver": "maud",
+"have": 0,
+"id": "",
+"kind": "watch",
+"pitch": "Stand the wall with us tonight. We are too few. Undo 14 of the forms that come for Cinderwick, and see us to the dawn.",
+"reward": {
+"items": [["cloth", 4]],
+"rep": 1,
+"salt": 72
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"at": "cinderwick",
+"n": 14,
+"t": "watch",
+"text": "Keep Cinderwick through the night: kill 14 enemies within sight of it."
+}, {
+"ask": "We kept the wall.",
+"say": "We did. I have not slept so well in a month as I did after the dawn. Take this.",
+"t": "talk",
+"text": "Return to Maud at Cinderwick.",
+"who": "maud"
+}],
+"title": "The Wall of Cinderwick"
+}, {
+"at": "cinderwick",
+"giver": "tobin",
+"have": 0,
+"id": "",
+"kind": "nest",
+"pitch": "Something is swelling at Bitter Gully, a nest of the lesser forms. If it is left, it will burst. Burn it out.",
+"reward": {
+"items": [["shells", 20], ["salve", 1]],
+"rep": 1,
+"salt": 45
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "r24",
+"t": "nest",
+"text": "Destroy the nest at Bitter Gully."
+}, {
+"ask": "The nest at Bitter Gully is burned.",
+"say": "Then we will sleep tonight, some of us. Thank you.",
+"t": "talk",
+"text": "Return to Tobin at Cinderwick.",
+"who": "tobin"
+}],
+"title": "A Nest at Bitter Gully"
+}, {
+"at": "cinderwick",
+"giver": "tobin",
+"have": 0,
+"id": "",
+"kind": "watch",
+"pitch": "Stand the wall with us tonight. We are too few. Undo 14 of the forms that come for Cinderwick, and see us to the dawn.",
+"reward": {
+"items": [["salve", 1]],
+"rep": 1,
+"salt": 72
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"at": "cinderwick",
+"n": 14,
+"t": "watch",
+"text": "Keep Cinderwick through the night: kill 14 enemies within sight of it."
+}, {
+"ask": "We kept the wall.",
+"say": "We did. I have not slept so well in a month as I did after the dawn. Take this.",
+"t": "talk",
+"text": "Return to Tobin at Cinderwick.",
+"who": "tobin"
+}],
+"title": "The Wall of Cinderwick"
+}, {
+"at": "cinderwick",
+"giver": "tobin",
+"have": 0,
+"id": "story_wagon",
+"pitch": "There is a wagon down in the gully <dir:R:tobin_wagon:cinderwick> of here. I knew the driver. Will you go and look?",
+"reward": {
+"items": [["hatchet", 1]],
+"rep": 2,
+"salt": 40
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "tobin_wagon",
+"t": "reach",
+"text": "Find the wagon in the gully, <dir:R:tobin_wagon:cinderwick> of Cinderwick."
+}, {
+"crate": "tobin_wagon_0",
+"item": "keepsake",
+"t": "recover",
+"text": "Search the wagon for anything of the driver's."
+}, {
+"ask": "I found these in the wagon. Prayer beads.",
+"say": "Hers. She counted them every night on the road. Forty-one beads, one for every year she drove.
+
+I will put them with the salt. It keeps things. Thank you. Here, take this. It was hers too, and she would want it used.",
+"t": "talk",
+"take": ["keepsake", 1],
+"text": "Bring what you found to Tobin.",
+"who": "tobin"
+}],
+"story": "wagon",
+"title": "The Gully Wagon"
+}, {
+"at": "cinderwick",
+"giver": "wren",
+"have": 0,
+"id": "story_caravans",
+"pitch": "The caravans <dir:R:salt_caravans:cinderwick> of the camp died in one night. Forms roost in the wagons now. They come down at dusk and test our wall.",
+"reward": {
+"items": [["shells", 40], ["bandage", 2]],
+"rep": 2,
+"salt": 30
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"n": 10,
+"ruin": "salt_caravans",
+"t": "kill",
+"text": "Kill the enemies roosting in the Salt-Pan Caravans, <dir:R:salt_caravans:cinderwick> of Cinderwick."
+}, {
+"ask": "The caravans are clear.",
+"say": "Good. I will not thank you; we are past that. Take these. You will need them more than I will, tonight.",
+"t": "talk",
+"text": "Tell Wren it is done.",
+"who": "wren"
+}],
+"story": "caravans",
+"title": "The Salt-Pan Caravans"
+}],
+"cove": [{
+"at": "cove",
+"giver": "nell",
+"have": 0,
+"id": "story_cove1",
+"pitch": "The little ship on our strand, <dir:R:wreck_kala_1:cove> of the cove. Every night her crew come up out of the water for their wages, and every night Gaffer will not go near her.
+
+Hold her for one night, till the dawn, and we can strip her by day. I will make it worth it.",
+"reward": {
+"items": [["scrap", 20], ["cloth", 6], ["coin", 3]],
+"rep": 2,
+"salt": 70
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "wreck_kala_1",
+"t": "reach",
+"text": "Go to the little wreck on Kalaja's strand, <dir:R:wreck_kala_1:cove> of Brine Cove."
+}, {
+"n": 8,
+"ruin": "wreck_kala_1",
+"t": "watch",
+"text": "Hold the little wreck through the night: kill 8 of her drowned crew as they come up for their wages. It holds at dawn."
+}, {
+"ask": "The little ship held till dawn. Her crew are back in the water.",
+"say": "I watched from the cove. I have never seen the strand so busy, or so quiet after.
+
+We will strip her today. This is your share, and it is a fair one. I did the counting, not Gaffer.",
+"t": "talk",
+"text": "Tell Nell at Brine Cove that the wreck held till dawn.",
+"who": "nell"
+}],
+"story": "cove1",
+"title": "The Wages of the Drowned"
+}],
+"croft": [{
+"at": "croft",
+"giver": "solveig",
+"have": 0,
+"id": "story_croft1",
+"pitch": "Ketil wants the mainland. He has wanted it since he could walk. I am too old to row him, and he is too young to row himself past what lives in the water.
+
+Take him across in your boat, to the old pier on the waste's shore, <dir:R:pier_hrafn:croft> of here. Keep him close. Then let him go.",
+"reward": {
+"items": [["oil", 6], ["fittings_fine", 1]],
+"rep": 2,
+"salt": 80
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"flag": "ketil_left",
+"ruin": "pier_hrafn",
+"t": "reach",
+"text": "Take Ketil across the sea in your boat to the old pier on the waste's shore, <dir:R:pier_hrafn:croft> of Keeper's Croft. Keep him close: he will not swim, and he waits where you leave him.",
+"with": "ketil"
+}, {
+"ask": "A boy from Hrafnsey. Ketil. Did he come in?",
+"give": [["ketil_letter", 1]],
+"say": "He did, with his boots full of water and his eyes as big as plates. He asked how many people live here, and then he counted them.
+
+We will find him work. He wrote this for his grandmother. Carry it back across, would you? Nobody here crosses.",
+"t": "talk",
+"text": "Ketil walked on toward Cinderwick. Ask Maud whether he came in.",
+"who": "maud"
+}, {
+"ask": "A letter from Ketil. He reached Cinderwick.",
+"say": "Read it to me. My eyes are for the sea, not for his spelling.
+
+Walls. He says they have walls, and a fire in the middle, and a woman called Maud who shouts. Good. Good.
+
+Take my father's oil. I was keeping it for the lamp on the point, and nobody is going to light the lamp on the point.",
+"t": "talk",
+"take": ["ketil_letter", 1],
+"text": "Carry Ketil's letter back to Solveig at Keeper's Croft on Hrafnsey.",
+"who": "solveig"
+}],
+"story": "croft1",
+"title": "The Mainland"
+}],
+"emberhollow": [{
+"at": "emberhollow",
+"giver": "pell",
+"have": 0,
+"id": "",
+"kind": "recover",
+"pitch": "We left the bell from our chapel behind at Far Sunken Reach, the night we ran. It is foolish to want it. I want it.",
+"reward": {
+"items": [["bandage", 2], ["meat", 3]],
+"rep": 1,
+"salt": 35
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"crate": "r166_0",
+"item": "keepsake",
+"t": "recover",
+"text": "Search Far Sunken Reach for the bell from our chapel."
+}, {
+"ask": "I found it. The Bell From Our Chapel.",
+"say": "You found it. I did not think anyone would go. Here, take this, and my thanks.",
+"t": "talk",
+"take": ["keepsake", 1],
+"text": "Return to Pell at Ember Hollow.",
+"who": "pell"
+}],
+"title": "Something Left at Far Sunken Reach"
+}, {
+"at": "emberhollow",
+"giver": "gorm",
+"have": 0,
+"id": "",
+"kind": "gather",
+"pitch": "I need 7 salted meat before the week is out. I will not ask where you find it.",
+"reward": {
+"items": [["shells", 20], ["oil", 1]],
+"rep": 1,
+"salt": 54
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Here is the salted meat you asked for.",
+"item": "meat",
+"n": 7,
+"say": "Good. That will keep us another while.",
+"t": "gather",
+"text": "Bring 7 Salted Meat to Gorm.",
+"who": "gorm"
+}],
+"title": "Salted Meat for Ember Hollow"
+}, {
+"at": "emberhollow",
+"giver": "gorm",
+"have": 0,
+"id": "",
+"kind": "gather",
+"pitch": "The wall needs mending and the stores are bare. 7 scrap iron would see us through.",
+"reward": {
+"items": [["meat", 3], ["shells", 20]],
+"rep": 1,
+"salt": 32
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Here is the scrap iron you asked for.",
+"item": "scrap",
+"n": 7,
+"say": "Good. That will keep us another while.",
+"t": "gather",
+"text": "Bring 7 Scrap Iron to Gorm.",
+"who": "gorm"
+}],
+"title": "Scrap Iron for Ember Hollow"
+}, {
+"at": "emberhollow",
+"giver": "gorm",
+"have": 0,
+"id": "story_coal",
+"pitch": "My grandfather's coal ship went down off Cogwright. There was a chart aboard showing where the good seam was. With it I could keep these fires lit for a generation.",
+"reward": {
+"items": [["coin", 3], ["torchwood", 4]],
+"rep": 3,
+"salt": 90
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"crate": "wreck_cog_0",
+"item": "coal_chart",
+"t": "recover",
+"text": "Search the wreck off Cogwright, <dir:R:wreck_cog_0:emberhollow> across the sea, for the coal chart."
+}, {
+"ask": "The chart. Coal, it says, here.",
+"say": "On Cogwright itself. So that is what fed the engines.
+
+I will send men when the sea is calm. You have done the hollow a great service, and it will not forget.",
+"t": "talk",
+"take": ["coal_chart", 1],
+"text": "Bring the chart to Gorm at Emberhollow.",
+"who": "gorm"
+}],
+"story": "coal",
+"title": "The Coal Ship"
+}],
+"ferry": [{
+"at": "ferry",
+"giver": "ronja",
+"have": 0,
+"id": "story_ronja1",
+"pitch": "Ansel went down off the Bell-Wound in the spring, with his boat and the two lads who rowed for him. The sea gave nothing back.
+
+But the old widows said the drowned of this water go to the Ebb Chapel at low tide, and take with them what they could not let go of. Ansel never let go of his horn in his life.
+
+Find the bell-buoy first, <dir:R:sea4_buoy:ferry> of here, and see if his name is on it. If it is, he is in the chapel.",
+"reward": {
+"items": [["ronja_chart", 1], ["fittings_storied", 1]],
+"rep": 2,
+"salt": 100
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "sea4_buoy",
+"t": "reach",
+"text": "Sail to the Drowned Bell-Buoy, <dir:R:sea4_buoy:ferry> of the Grey Ferry, and look for Ansel's name on its float."
+}, {
+"crate": "sea4_chapel_0",
+"item": "ansel_horn",
+"t": "recover",
+"text": "Ansel's name is cut fresh on the float, with a mark for the Ebb Chapel beside it. At low water, go to the chapel, <dir:R:sea4_chapel:ferry> of the ferry, and take his horn from its chest. His crew will be at the benches."
+}, {
+"ask": "Ansel's horn. It was in the chapel, with his crew sitting round it.",
+"flag": "sea4_vane",
+"say": "Give it here.
+
+He blew this in every fog for twenty years, so the isles would know the ferry was coming. I will blow it once, for him, and then it goes on the mast.
+
+Now. His vane is no use to me with no second boat. I will fit it to yours: it finds the wind before you do, and you will feel it. And take my chart. The buoy, the chapel and the stack are on it, and a few things that are not on anyone else's.",
+"t": "talk",
+"take": ["ansel_horn", 1],
+"text": "Bring Ansel's horn to Ronja Greywake on the Grey Ferry.",
+"who": "ronja"
+}],
+"story": "ronja1",
+"title": "The Ferry-Horn"
+}],
+"gallowmere": [{
+"at": "gallowmere",
+"giver": "ash_lena",
+"have": 0,
+"id": "",
+"kind": "nest",
+"pitch": "Something is swelling at Hollow Flat, a nest of the lesser forms. If it is left, it will burst. Burn it out.",
+"reward": {
+"items": [["oil", 1]],
+"rep": 1,
+"salt": 45
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "r17",
+"t": "nest",
+"text": "Destroy the nest at Hollow Flat."
+}, {
+"ask": "The nest at Hollow Flat is burned.",
+"say": "Then we will sleep tonight, some of us. Thank you.",
+"t": "talk",
+"text": "Return to Lena at Gallowmere.",
+"who": "ash_lena"
+}],
+"title": "A Nest at Hollow Flat"
+}, {
+"at": "gallowmere",
+"giver": "ash_lena",
+"have": 0,
+"id": "",
+"kind": "gather",
+"pitch": "I need 7 ash-bloom before the week is out. I will not ask where you find it.",
+"reward": {
+"items": [["meat", 3], ["bandage", 2]],
+"rep": 1,
+"salt": 43
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Here is the ash-bloom you asked for.",
+"item": "herb",
+"n": 7,
+"say": "Good. That will keep us another while.",
+"t": "gather",
+"text": "Bring 7 Ash-bloom to Lena.",
+"who": "ash_lena"
+}],
+"title": "Ash-bloom for Gallowmere"
+}, {
+"at": "gallowmere",
+"giver": "ash_lena",
+"have": 0,
+"id": "",
+"kind": "gather",
+"pitch": "The wall needs mending and the stores are bare. 27 deadwood would see us through.",
+"reward": {
+"items": [["coin", 2]],
+"rep": 1,
+"salt": 53
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Here is the deadwood you asked for.",
+"item": "wood",
+"n": 27,
+"say": "Good. That will keep us another while.",
+"t": "gather",
+"text": "Bring 27 Deadwood to Lena.",
+"who": "ash_lena"
+}],
+"title": "Deadwood for Gallowmere"
+}, {
+"at": "gallowmere",
+"giver": "ash_lena",
+"have": 0,
+"id": "story_ferry1",
+"pitch": "Before the lake died, my husband rowed people out to the isles. His boat went down off Hrafnsey, <dir:R:wreck_hrafn_0:gallowmere> of here, across the sea. His log was aboard.",
+"reward": {
+"items": [["cloth", 6], ["wood", 20]],
+"rep": 2,
+"salt": 60
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"crate": "wreck_hrafn_0",
+"item": "ferry_log",
+"t": "recover",
+"text": "Find the ferryman's wreck on the shore of Hrafnsey, <dir:R:wreck_hrafn_0:gallowmere> across the sea, and search it."
+}, {
+"ask": "His log. It was dry, under the seat.",
+"say": "His hand. Every crossing, every name, every fare. He wrote down the weather too, like it mattered to anyone.
+
+The last page is not a crossing. It says: the chapel on the fen rings by itself at night. Someone must take the bell away, or it will call them all. Then nothing.",
+"t": "talk",
+"take": ["ferry_log", 1],
+"text": "Bring the log to Lena at Gallowmere.",
+"who": "ash_lena"
+}],
+"story": "ferry1",
+"title": "The Last Crossing"
+}],
+"hanging": [{
+"at": "hanging",
+"far": "sun",
+"giver": "tobiah",
+"have": 0,
+"id": "",
+"kind": "hunt",
+"pitch": "Forms have been gathering at Bone Ledge. They come closer every night. Undo 12 of them there, before they come all the way.",
+"reward": {
+"items": [["sunglass", 3], ["sun_disc", 1]],
+"rep": 2,
+"salt": 152
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"n": 12,
+"ruin": "fs_sun_29",
+"t": "kill",
+"text": "Kill 12 enemies at Bone Ledge."
+}, {
+"ask": "Bone Ledge is quiet, for now.",
+"say": "For now is all any of us get. Thank you.",
+"t": "talk",
+"text": "Return to Tobiah at The Hanging Town.",
+"who": "tobiah"
+}],
+"title": "Enemies at Bone Ledge"
+}, {
+"at": "hanging",
+"far": "sun",
+"giver": "sabri",
+"have": 0,
+"id": "",
+"kind": "hunt",
+"pitch": "Forms have been gathering at Sun Shelf. They come closer every night. Undo 11 of them there, before they come all the way.",
+"reward": {
+"items": [["rifle", 40], ["fittings_fine", 1]],
+"rep": 2,
+"salt": 145
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"n": 11,
+"ruin": "fs_sun_30",
+"t": "kill",
+"text": "Kill 11 enemies at Sun Shelf."
+}, {
+"ask": "Sun Shelf is quiet, for now.",
+"say": "For now is all any of us get. Thank you.",
+"t": "talk",
+"text": "Return to Sabri at The Hanging Town.",
+"who": "sabri"
+}],
+"title": "Enemies at Sun Shelf"
+}, {
+"at": "hanging",
+"far": "sun",
+"giver": "asha",
+"have": 0,
+"id": "",
+"kind": "nest",
+"pitch": "Something is swelling at Thirst Camp, a nest of the lesser forms. If it is left, it will burst. Burn it out.",
+"reward": {
+"items": [["sunglass", 2]],
+"rep": 2,
+"salt": 112
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "fs_sun_35",
+"t": "nest",
+"text": "Destroy the nest at Thirst Camp."
+}, {
+"ask": "The nest at Thirst Camp is burned.",
+"say": "Then we will sleep tonight, some of us. Thank you.",
+"t": "talk",
+"text": "Return to Asha Redwater at The Hanging Town.",
+"who": "asha"
+}],
+"title": "A Nest at Thirst Camp"
+}, {
+"at": "hanging",
+"giver": "asha",
+"have": 0,
+"id": "story_sun1",
+"pitch": "Twelve beasts, twelve bells, lost on the Long Road. The drovers say one bell hangs from Mesa Camp, <dir:R:fs_sun_5:hanging> of here. I want it back.",
+"reward": {
+"items": [["sunglass", 3]],
+"rep": 3,
+"salt": 80
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "fs_sun_5",
+"t": "reach",
+"text": "Find Mesa Camp, <dir:R:fs_sun_5:hanging> of the Hanging Town."
+}, {
+"crate": "fs_sun_5_0",
+"item": "caravan_bell",
+"t": "recover",
+"text": "Search Mesa Camp for the caravan bell."
+}, {
+"ask": "One bell. It still has your mark on it.",
+"say": "My mother's mark. That was the lead beast's bell.
+
+Eleven more are out there. One is enough for now. Tobiah has been asking for you. He says the rock is talking about a cistern.",
+"t": "talk",
+"take": ["caravan_bell", 1],
+"text": "Bring the bell to Asha at the Hanging Town.",
+"who": "asha"
+}],
+"story": "sun1",
+"title": "Twelve Bells"
+}, {
+"at": "hanging",
+"giver": "sabri",
+"have": 0,
+"id": "story_sabri1",
+"pitch": "The mirror-fire on the rim should burn by night, so the caravans can find the town. Every time I light it, the forms climb up to put it out.
+
+Stand on the rim with me for one night. Keep them off it till dawn, and it will burn every night after, because they will have learned.",
+"reward": {
+"items": [["sunglass", 3], ["fittings_storied", 1]],
+"rep": 3,
+"salt": 110
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"at": "hanging",
+"n": 10,
+"t": "watch",
+"text": "Keep the Hanging Town through the night while Sabri tends the mirror-fire: kill 10 enemies within sight of it."
+}, {
+"ask": "The fire burned all night.",
+"say": "Two caravans came in by the rim before the sun was up. Two. Asha cried, and then she said it was the dust.
+
+Take this, from the mirror's stores. It burns again tonight.",
+"t": "talk",
+"text": "Tell Sabri the mirror-fire burned till dawn.",
+"who": "sabri"
+}],
+"story": "sabri1",
+"title": "The Mirror-Fire by Night"
+}],
+"hatchpost": [{
+"at": "hatchpost",
+"far": "domes",
+"giver": "mira",
+"have": 0,
+"id": "",
+"kind": "hunt",
+"pitch": "Forms have been gathering at Pine Post. They come closer every night. Undo 8 of them there, before they come all the way.",
+"reward": {
+"items": [["salve", 2], ["fittings_fine", 1]],
+"rep": 2,
+"salt": 122
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"n": 8,
+"ruin": "fs_domes_2",
+"t": "kill",
+"text": "Kill 8 enemies at Pine Post."
+}, {
+"ask": "Pine Post is quiet, for now.",
+"say": "For now is all any of us get. Thank you.",
+"t": "talk",
+"text": "Return to Mira at Hatch Post.",
+"who": "mira"
+}],
+"title": "Enemies at Pine Post"
+}, {
+"at": "hatchpost",
+"far": "domes",
+"giver": "mira",
+"have": 0,
+"id": "",
+"kind": "scout",
+"pitch": "No one has come back from Sea Hatch in a month. Go and look upon it. Tell me if anyone is left.",
+"reward": {
+"items": [["dome_steel", 2], ["salve", 2]],
+"rep": 2,
+"salt": 127
+},
+"rid": "fs_domes_5",
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "fs_domes_5",
+"t": "reach",
+"text": "Go and look upon Sea Hatch."
+}, {
+"ask": "I have been to Sea Hatch.",
+"say": "And? No. Do not tell me. I can see it in your face. Here, for your trouble.",
+"t": "talk",
+"text": "Return to Mira at Hatch Post.",
+"who": "mira"
+}],
+"title": "A Look at Sea Hatch"
+}, {
+"at": "hatchpost",
+"far": "domes",
+"giver": "mira",
+"have": 0,
+"id": "",
+"kind": "nest",
+"pitch": "Something is swelling at Pine Post, a nest of the lesser forms. If it is left, it will burst. Burn it out.",
+"reward": {
+"items": [["salve", 2], ["dome_tag", 1]],
+"rep": 2,
+"salt": 112
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "fs_domes_2",
+"t": "nest",
+"text": "Destroy the nest at Pine Post."
+}, {
+"ask": "The nest at Pine Post is burned.",
+"say": "Then we will sleep tonight, some of us. Thank you.",
+"t": "talk",
+"text": "Return to Mira at Hatch Post.",
+"who": "mira"
+}],
+"title": "A Nest at Pine Post"
+}, {
+"at": "hatchpost",
+"giver": "brann",
+"have": 0,
+"id": "story_domes1",
+"pitch": "Dren paid the dome-builders from a strongroom in Sunk Trench, <dir:R:fs_domes_1:hatchpost> of here. The last pay never went out. My grandmother's name is on that roll.",
+"reward": {
+"items": [["dome_steel", 3]],
+"rep": 3,
+"salt": 80
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "fs_domes_1",
+"t": "reach",
+"text": "Find Sunk Trench, <dir:R:fs_domes_1:hatchpost> of Hatch Post."
+}, {
+"crate": "fs_domes_1_0",
+"item": "pay_roll",
+"t": "recover",
+"text": "Go into Sunk Trench and search its strongroom for the pay roll."
+}, {
+"ask": "The roll, and no pay with it.",
+"say": "The pay I never expected. The roll I did. There. Hatch, Ada. Forty days owing.
+
+Mira wants a word with you. She has been looking at the trenches again.",
+"t": "talk",
+"take": ["pay_roll", 1],
+"text": "Bring the roll to Brann at Hatch Post.",
+"who": "brann"
+}],
+"story": "domes1",
+"title": "Dren's Pay Roll"
+}],
+"hearthholm": [{
+"at": "hearthholm",
+"far": "frost",
+"giver": "brynja",
+"have": 0,
+"id": "",
+"kind": "hunt",
+"pitch": "Forms have been gathering at Rime Barrow. They come closer every night. Undo 6 of them there, before they come all the way.",
+"reward": {
+"items": [["rifle", 40], ["ice_iron", 3], ["fittings_rare", 1]],
+"rep": 2,
+"salt": 107
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"n": 6,
+"ruin": "fs_frost_34",
+"t": "kill",
+"text": "Kill 6 enemies at Rime Barrow."
+}, {
+"ask": "Rime Barrow is quiet, for now.",
+"say": "For now is all any of us get. Thank you.",
+"t": "talk",
+"text": "Return to Brynja at Hearthholm.",
+"who": "brynja"
+}],
+"title": "Enemies at Rime Barrow"
+}, {
+"at": "hearthholm",
+"far": "frost",
+"giver": "brynja",
+"have": 0,
+"id": "",
+"kind": "gather",
+"pitch": "I need 3 white pelt before the week is out. I will not ask where you find it.",
+"reward": {
+"items": [["ice_iron", 2], ["walrus_ivory", 1]],
+"rep": 2,
+"salt": 105
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Here is the white pelt you asked for.",
+"item": "white_pelt",
+"n": 3,
+"say": "Good. That will keep us another while.",
+"t": "gather",
+"text": "Bring 3 White Pelt to Brynja.",
+"who": "brynja"
+}],
+"title": "White Pelt for Hearthholm"
+}, {
+"at": "hearthholm",
+"far": "frost",
+"giver": "halvard",
+"have": 0,
+"id": "",
+"kind": "recover",
+"pitch": "We left a painted icon of Speeb behind at Black Hall, the night we ran. It is foolish to want it. I want it.",
+"reward": {
+"items": [["rifle", 40]],
+"rep": 2,
+"salt": 87
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"crate": "fs_frost_2_0",
+"item": "keepsake",
+"t": "recover",
+"text": "Search Black Hall for a painted icon of Speeb."
+}, {
+"ask": "I found it. A Painted Icon Of Speeb.",
+"say": "You found it. I did not think anyone would go. Here, take this, and my thanks.",
+"t": "talk",
+"take": ["keepsake", 1],
+"text": "Return to Halvard Grim at Hearthholm.",
+"who": "halvard"
+}],
+"title": "Something Left at Black Hall"
+}, {
+"at": "hearthholm",
+"giver": "sigrun",
+"have": 0,
+"id": "story_frost1",
+"pitch": "When the Thing-field fell, the last law-speaker hung his staff in a raven tree, Raven Cairn, <dir:R:fs_frost_31:hearthholm> of here, so the dead would not take it. I would speak the law again. I need the staff.",
+"reward": {
+"items": [["ice_iron", 3]],
+"rep": 3,
+"salt": 80
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "fs_frost_31",
+"t": "reach",
+"text": "Find Raven Cairn, <dir:R:fs_frost_31:hearthholm> of Hearthholm."
+}, {
+"crate": "fs_frost_31_0",
+"item": "law_staff",
+"t": "recover",
+"text": "Search Raven Cairn for the law-speaker's staff."
+}, {
+"ask": "The staff. The ravens let me take it.",
+"say": "They knew it was not theirs. Ravens keep better law than men.
+
+One thing is missing. The law is sworn on a ring, and the ring went into a barrow with the last man who wore it. Eydis at Rimefold knows the barrows. Ask her.",
+"t": "talk",
+"take": ["law_staff", 1],
+"text": "Bring the staff to Sigrun at Hearthholm.",
+"who": "sigrun"
+}],
+"story": "frost1",
+"title": "The Law-Staff"
+}, {
+"at": "hearthholm",
+"giver": "brynja",
+"have": 0,
+"id": "story_skald1",
+"pitch": "My teacher kept nine hundred names in Raven Fold, <dir:R:fs_frost_8:hearthholm> of here, before the dead came in and sat at his benches. He cut the hardest verses into the frame of his harp, so they would outlast him.
+
+They did. He did not. Bring me the harp.",
+"reward": {
+"items": [["ice_iron", 3], ["fittings_storied", 1]],
+"rep": 3,
+"salt": 100
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "fs_frost_8",
+"t": "reach",
+"text": "Find Raven Fold, <dir:R:fs_frost_8:hearthholm> of Hearthholm."
+}, {
+"n": 8,
+"ruin": "fs_frost_8",
+"t": "kill",
+"text": "The dead still sit at the benches of Raven Fold. Clear the hall."
+}, {
+"crate": "fs_frost_8_0",
+"item": "skald_harp",
+"t": "recover",
+"text": "Search Raven Fold for the skald's harp."
+}, {
+"ask": "The harp. The verses are still in the frame.",
+"say": "Four hundred names. I can read four hundred names in this. I thought them gone.
+
+Yours goes in too, at the end, where he would have put it. Take this from the hall's chest.",
+"t": "talk",
+"text": "Bring the harp to Brynja at Hearthholm.",
+"who": "brynja"
+}],
+"story": "skald1",
+"title": "The Burnt Hall"
+}],
+"hesk": [{
+"at": "hesk",
+"giver": "orla",
+"have": 0,
+"id": "",
+"kind": "scout",
+"pitch": "No one has come back from Low Hollow in a month. Go and look upon it. Tell me if anyone is left.",
+"reward": {
+"items": [["oil", 1]],
+"rep": 1,
+"salt": 73
+},
+"rid": "r9",
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "r9",
+"t": "reach",
+"text": "Go and look upon Low Hollow."
+}, {
+"ask": "I have been to Low Hollow.",
+"say": "And? No. Do not tell me. I can see it in your face. Here, for your trouble.",
+"t": "talk",
+"text": "Return to Orla at Saint Hesk's Crossing.",
+"who": "orla"
+}],
+"title": "A Look at Low Hollow"
+}, {
+"at": "hesk",
+"giver": "hesk_marro",
+"hands": [["letter", 1]],
+"have": 0,
+"id": "",
+"kind": "deliver",
+"pitch": "This must reach Aud at Last Light. I cannot leave the camp, and there is no one else I trust on the road.",
+"reward": {
+"items": [["shells", 20]],
+"rep": 1,
+"salt": 102
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Marro sent this, from Saint Hesk's Crossing.",
+"item": "letter",
+"say": "From Marro? I had thought them dead. Thank you for carrying it. Take this for the road.",
+"t": "deliver",
+"take": ["letter", 1],
+"text": "Carry the sealed letter to Aud at Last Light.",
+"who": "aud"
+}],
+"title": "Carried to Last Light"
+}, {
+"at": "hesk",
+"giver": "orla",
+"have": 0,
+"id": "",
+"kind": "hunt",
+"pitch": "Forms have been gathering at Broken Gully. They come closer every night. Undo 10 of them there, before they come all the way.",
+"reward": {
+"items": [["oil", 1]],
+"rep": 1,
+"salt": 55
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"n": 10,
+"ruin": "r44",
+"t": "kill",
+"text": "Kill 10 enemies at Broken Gully."
+}, {
+"ask": "Broken Gully is quiet, for now.",
+"say": "For now is all any of us get. Thank you.",
+"t": "talk",
+"text": "Return to Orla at Saint Hesk's Crossing.",
+"who": "orla"
+}],
+"title": "Enemies at Broken Gully"
+}, {
+"at": "hesk",
+"giver": "hesk_marro",
+"have": 0,
+"id": "story_archive",
+"pitch": "The Order kept its records in a tower <dir:R:order_tower:hesk> of the Crossing. The ledgers would be worth a great deal to me. And to you.",
+"reward": {
+"items": [["coin", 4]],
+"rep": 2,
+"salt": 80
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "order_tower",
+"t": "reach",
+"text": "Find the Archive Tower, <dir:R:order_tower:hesk> of Saint Hesk's Crossing."
+}, {
+"crate": "order_tower_0",
+"item": "keepsake",
+"t": "recover",
+"text": "Search the tower for the Order's ledgers."
+}, {
+"ask": "Your ledgers.",
+"reveal": "beacons",
+"say": "Hm. Accounts of oil carried, salt paid, and keepers fed, beacon by beacon. And here: a map of where each bowl stood, drawn by someone who had walked to every one.
+
+Copy it. You will want it more than I will. The rest I will sell to someone who misses the past.",
+"t": "talk",
+"take": ["keepsake", 1],
+"text": "Bring the ledgers to Marro.",
+"who": "hesk_marro"
+}],
+"story": "archive",
+"title": "The Archive Tower"
+}, {
+"at": "hesk",
+"giver": "orla",
+"have": 0,
+"id": "story_olives",
+"pitch": "When I was a girl, ships came from Kalaja with olives. One of them never made it in. It lies on Kalaja's shore, <dir:R:wreck_kala_0:hesk> of here, across the sea.",
+"reward": {
+"items": [["stew", 2]],
+"rep": 2,
+"salt": 70
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"crate": "wreck_kala_0",
+"item": "olive_cask",
+"t": "recover",
+"text": "Search the wreck on Kalaja's shore, <dir:R:wreck_kala_0:hesk> across the sea."
+}, {
+"item": "olive_cask",
+"opts": [{
+"ask": "One cask, still sealed.",
+"rep": ["hesk", 2],
+"say": "Sealed with pitch, and stamped with the keep's mark. My father paid three salt a cask for these.
+
+The keep sold them to keep its garrison fed. I wonder who it was feeding all those years, after the ships stopped.",
+"who": "orla"
+}, {
+"ask": "A cask from the olive ship. Still sealed. What will you give?",
+"give": [["coin", 6]],
+"say": "Kalaja olives, under the keep's own stamp. There is a house in Saltreach that will pay anything for these.
+
+Orla will not thank you. She has been telling that story since before I came. Here. And if she asks, I found it.",
+"who": "hesk_marro"
+}],
+"t": "choose",
+"text": "Bring the cask to Orla, who remembers the ships, or sell it to Marro the Factor, who knows what sixty-year olives fetch."
+}],
+"story": "olives",
+"title": "Salt for Olives"
+}],
+"hornring": [{
+"at": "hornring",
+"far": "steppe",
+"giver": "doran",
+"have": 0,
+"id": "",
+"kind": "gather",
+"pitch": "The wall needs mending and the stores are bare. 6 steppe wolf pelt would see us through.",
+"reward": {
+"items": [["salve", 2], ["fittings_fine", 1]],
+"rep": 2,
+"salt": 180
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Here is the steppe wolf pelt you asked for.",
+"item": "wolf_pelt",
+"n": 6,
+"say": "Good. That will keep us another while.",
+"t": "gather",
+"text": "Bring 6 Steppe Wolf Pelt to Doran.",
+"who": "doran"
+}],
+"title": "Steppe Wolf Pelt for Hornring"
+}, {
+"at": "hornring",
+"far": "steppe",
+"giver": "yeva",
+"have": 0,
+"id": "",
+"kind": "watch",
+"pitch": "Stand the wall with us tonight. We are too few. Undo 14 of the forms that come for Hornring, and see us to the dawn.",
+"reward": {
+"items": [["steppe_horn", 3], ["fittings_rare", 1]],
+"rep": 2,
+"salt": 180
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"at": "hornring",
+"n": 14,
+"t": "watch",
+"text": "Keep Hornring through the night: kill 14 enemies within sight of it."
+}, {
+"ask": "We kept the wall.",
+"say": "We did. I have not slept so well in a month as I did after the dawn. Take this.",
+"t": "talk",
+"text": "Return to Yeva at Hornring.",
+"who": "yeva"
+}],
+"title": "The Wall of Hornring"
+}, {
+"at": "hornring",
+"far": "steppe",
+"giver": "yeva",
+"have": 0,
+"id": "",
+"kind": "nest",
+"pitch": "Something is swelling at Lone Ring, a nest of the lesser forms. If it is left, it will burst. Burn it out.",
+"reward": {
+"items": [["steppe_horn", 4]],
+"rep": 2,
+"salt": 112
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "fs_steppe_35",
+"t": "nest",
+"text": "Destroy the nest at Lone Ring."
+}, {
+"ask": "The nest at Lone Ring is burned.",
+"say": "Then we will sleep tonight, some of us. Thank you.",
+"t": "talk",
+"text": "Return to Yeva at Hornring.",
+"who": "yeva"
+}],
+"title": "A Nest at Lone Ring"
+}],
+"kiln": [{
+"at": "kiln",
+"giver": "hal",
+"have": 0,
+"id": "",
+"kind": "gather",
+"pitch": "The wall needs mending and the stores are bare. 11 bone would see us through.",
+"reward": {
+"items": [["coin", 2], ["cloth", 4]],
+"rep": 1,
+"salt": 27
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Here is the bone you asked for.",
+"item": "bone",
+"n": 11,
+"say": "Good. That will keep us another while.",
+"t": "gather",
+"text": "Bring 11 Bone to Old Hal.",
+"who": "hal"
+}],
+"title": "Bone for The Quiet Kiln"
+}, {
+"at": "kiln",
+"giver": "ysolde",
+"have": 0,
+"id": "",
+"kind": "hunt",
+"pitch": "Forms have been gathering at Sunken Rise. They come closer every night. Undo 7 of them there, before they come all the way.",
+"reward": {
+"items": [["scrap", 4]],
+"rep": 1,
+"salt": 46
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"n": 7,
+"ruin": "r49",
+"t": "kill",
+"text": "Kill 7 enemies at Sunken Rise."
+}, {
+"ask": "Sunken Rise is quiet, for now.",
+"say": "For now is all any of us get. Thank you.",
+"t": "talk",
+"text": "Return to Ysolde at The Quiet Kiln.",
+"who": "ysolde"
+}],
+"title": "Enemies at Sunken Rise"
+}, {
+"at": "kiln",
+"giver": "ysolde",
+"have": 0,
+"id": "",
+"kind": "hunt",
+"pitch": "Forms have been gathering at Far Salt Pan. They come closer every night. Undo 10 of them there, before they come all the way.",
+"reward": {
+"items": [["bandage", 2]],
+"rep": 1,
+"salt": 55
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"n": 10,
+"ruin": "r105",
+"t": "kill",
+"text": "Kill 10 enemies at Far Salt Pan."
+}, {
+"ask": "Far Salt Pan is quiet, for now.",
+"say": "For now is all any of us get. Thank you.",
+"t": "talk",
+"text": "Return to Ysolde at The Quiet Kiln.",
+"who": "ysolde"
+}],
+"title": "Enemies at Far Salt Pan"
+}, {
+"at": "kiln",
+"giver": "ysolde",
+"have": 0,
+"id": "story_piet",
+"pitch": "My brother Piet went out <dir:R:piet_camp:kiln> of here, toward a dead beacon. He never came back. I cannot make his jar until I know.",
+"reward": {
+"items": [["salve", 2]],
+"rep": 3,
+"salt": 60
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "piet_camp",
+"t": "reach",
+"text": "Find Piet's last camp, <dir:R:piet_camp:kiln> of the Quiet Kiln."
+}, {
+"ruin": "piet_camp",
+"t": "nest",
+"text": "Something has nested in the camp. Burn it out."
+}, {
+"crate": "piet_camp_0",
+"item": "piet_ring",
+"t": "recover",
+"text": "Search the camp for anything of Piet's."
+}, {
+"ask": "I found this at his camp. He did not suffer long, I think.",
+"say": "His ring. He wore it on his thumb because his hands were too big for anything else.
+
+I will make his jar tonight. Red clay, his favourite. I will put the ring inside it, and write his name, and then he will be at the Kiln with all the others, and I can stop looking at the door.
+
+Thank you.",
+"t": "talk",
+"take": ["piet_ring", 1],
+"text": "Bring Piet's ring to Ysolde.",
+"who": "ysolde"
+}],
+"story": "piet",
+"title": "Piet's Jar"
+}, {
+"at": "kiln",
+"giver": "hal",
+"have": 0,
+"id": "story_seairon",
+"pitch": "My forge is starving. There is good iron in the wrecks off Cogwright, <dir:R:wreck_cog_1:kiln> across the sea. Ship iron rusts only on the skin.",
+"reward": {
+"items": [["scrap", 20], ["prybar", 1]],
+"rep": 2,
+"salt": 60
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"crate": "wreck_cog_1",
+"t": "nest",
+"text": "Something has nested in the hull of the wreck off Cogwright, <dir:R:wreck_cog_1:kiln> across the sea. Burn it out."
+}, {
+"crate": "wreck_cog_1",
+"item": "sea_iron",
+"t": "recover",
+"text": "Search the burnt-out hull for its iron."
+}, {
+"ask": "Ship iron, as you asked.",
+"say": "Look at that. Rust on the skin and sound underneath, like I said.
+
+This will make a good blade, or a better hinge. I will give you one of the first things I make with it.",
+"t": "talk",
+"take": ["sea_iron", 1],
+"text": "Bring the sea iron to Old Hal.",
+"who": "hal"
+}],
+"story": "seairon",
+"title": "Iron from the Sea"
+}],
+"lanternwell": [{
+"at": "lanternwell",
+"giver": "benedek",
+"have": 0,
+"id": "",
+"kind": "gather",
+"pitch": "We are short of bone, and the nights are long. Bring me 9, and I will make it worth your trouble.",
+"reward": {
+"items": [["shells", 20]],
+"rep": 1,
+"salt": 24
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Here is the bone you asked for.",
+"item": "bone",
+"n": 9,
+"say": "Good. That will keep us another while.",
+"t": "gather",
+"text": "Bring 9 Bone to Benedek.",
+"who": "benedek"
+}],
+"title": "Bone for The Lantern Well"
+}, {
+"at": "lanternwell",
+"giver": "benedek",
+"have": 0,
+"id": "",
+"kind": "scout",
+"pitch": "No one has come back from Salt Reach in a month. Go and look upon it. Tell me if anyone is left.",
+"reward": {
+"items": [["coin", 2]],
+"rep": 1,
+"salt": 59
+},
+"rid": "r7",
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "r7",
+"t": "reach",
+"text": "Go and look upon Salt Reach."
+}, {
+"ask": "I have been to Salt Reach.",
+"say": "And? No. Do not tell me. I can see it in your face. Here, for your trouble.",
+"t": "talk",
+"text": "Return to Benedek at The Lantern Well.",
+"who": "benedek"
+}],
+"title": "A Look at Salt Reach"
+}, {
+"at": "lanternwell",
+"giver": "sister_agna",
+"have": 0,
+"id": "",
+"kind": "nest",
+"pitch": "Something is swelling at Pale Pan, a nest of the lesser forms. If it is left, it will burst. Burn it out.",
+"reward": {
+"items": [["cloth", 4], ["salve", 1]],
+"rep": 1,
+"salt": 45
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "r126",
+"t": "nest",
+"text": "Destroy the nest at Pale Pan."
+}, {
+"ask": "The nest at Pale Pan is burned.",
+"say": "Then we will sleep tonight, some of us. Thank you.",
+"t": "talk",
+"text": "Return to Sister Agna at The Lantern Well.",
+"who": "sister_agna"
+}],
+"title": "A Nest at Pale Pan"
+}],
+"lastlight": [{
+"at": "lastlight",
+"giver": "fen",
+"have": 0,
+"id": "",
+"kind": "gather",
+"pitch": "We are short of cloth, and the nights are long. Bring me 9, and I will make it worth your trouble.",
+"reward": {
+"items": [["meat", 3]],
+"rep": 1,
+"salt": 38
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Here is the cloth you asked for.",
+"item": "cloth",
+"n": 9,
+"say": "Good. That will keep us another while.",
+"t": "gather",
+"text": "Bring 9 Cloth to Fen.",
+"who": "fen"
+}],
+"title": "Cloth for Last Light"
+}, {
+"at": "lastlight",
+"giver": "aud",
+"have": 0,
+"id": "",
+"kind": "gather",
+"pitch": "The wall needs mending and the stores are bare. 11 salted meat would see us through.",
+"reward": {
+"items": [["oil", 1]],
+"rep": 1,
+"salt": 80
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Here is the salted meat you asked for.",
+"item": "meat",
+"n": 11,
+"say": "Good. That will keep us another while.",
+"t": "gather",
+"text": "Bring 11 Salted Meat to Aud.",
+"who": "aud"
+}],
+"title": "Salted Meat for Last Light"
+}, {
+"at": "lastlight",
+"giver": "fen",
+"have": 0,
+"id": "",
+"kind": "gather",
+"pitch": "We are short of ash-bloom, and the nights are long. Bring me 5, and I will make it worth your trouble.",
+"reward": {
+"items": [["oil", 1]],
+"rep": 1,
+"salt": 34
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Here is the ash-bloom you asked for.",
+"item": "herb",
+"n": 5,
+"say": "Good. That will keep us another while.",
+"t": "gather",
+"text": "Bring 5 Ash-bloom to Fen.",
+"who": "fen"
+}],
+"title": "Ash-bloom for Last Light"
+}, {
+"at": "lastlight",
+"giver": "aud",
+"have": 0,
+"id": "story_lens",
+"pitch": "The Old Keep on Kalaja had a lamp room. Its lens could throw light ten miles over water. Mine is cracked, and the night is getting closer.",
+"reward": {
+"items": [["oil", 4]],
+"rep": 3,
+"salt": 100
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"crate": "isle_kala_0",
+"item": "lamp_lens",
+"t": "recover",
+"text": "Search the Old Keep on Kalaja, <dir:R:isle_kala:lastlight> across the sea, for its lamp lens."
+}, {
+"ask": "The lens. Not a scratch on it.",
+"say": "Look at it. Hold it to the sun and it throws a spot you could not look at.
+
+Tonight the lamp will be seen from the sea. If anyone is still out there, they will know where the shore is. And so will everything else. Stay the night with me.",
+"t": "talk",
+"take": ["lamp_lens", 1],
+"text": "Bring the lens to Aud at Lastlight.",
+"who": "aud"
+}, {
+"at": "lastlight",
+"n": 6,
+"t": "watch",
+"text": "Keep Lastlight through the new lamp's first night: put down six of what comes to the light."
+}, {
+"ask": "The lamp held.",
+"say": "It held. And at the turn of the night, a light answered from the water, far out. Only once.
+
+I do not know who. But someone out there knows where the shore is now.",
+"t": "talk",
+"text": "Speak with Aud at dawn.",
+"who": "aud"
+}],
+"story": "lens",
+"title": "A Lamp Across the Water"
+}],
+"lenscamp": [{
+"at": "lenscamp",
+"far": "quiet",
+"giver": "wenna",
+"have": 0,
+"id": "",
+"kind": "hunt",
+"pitch": "Forms have been gathering at Still Works. They come closer every night. Undo 9 of them there, before they come all the way.",
+"reward": {
+"items": [["lens_glass", 2], ["lens_glass", 2]],
+"rep": 2,
+"salt": 130
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"n": 9,
+"ruin": "fs_quiet_2",
+"t": "kill",
+"text": "Kill 9 enemies at Still Works."
+}, {
+"ask": "Still Works is quiet, for now.",
+"say": "For now is all any of us get. Thank you.",
+"t": "talk",
+"text": "Return to Wenna Lisle at Lens Camp.",
+"who": "wenna"
+}],
+"title": "Enemies at Still Works"
+}, {
+"at": "lenscamp",
+"far": "quiet",
+"giver": "corra",
+"have": 0,
+"id": "",
+"kind": "recover",
+"pitch": "We left a painted icon of Speeb behind at The Lantern Crown, the night we ran. It is foolish to want it. I want it.",
+"reward": {
+"items": [["rifle", 40], ["lens_glass", 2]],
+"rep": 2,
+"salt": 87
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"crate": "isle_quiet_0",
+"item": "keepsake",
+"t": "recover",
+"text": "Search The Lantern Crown for a painted icon of Speeb."
+}, {
+"ask": "I found it. A Painted Icon Of Speeb.",
+"say": "You found it. I did not think anyone would go. Here, take this, and my thanks.",
+"t": "talk",
+"take": ["keepsake", 1],
+"text": "Return to Corra Hale at Lens Camp.",
+"who": "corra"
+}],
+"title": "Something Left at The Lantern Crown"
+}, {
+"at": "lenscamp",
+"far": "quiet",
+"giver": "corra",
+"hands": [["letter", 1]],
+"have": 0,
+"id": "",
+"kind": "deliver",
+"pitch": "This must reach Marah at Shadewell. I cannot leave the camp, and there is no one else I trust on the road.",
+"reward": {
+"items": [["lens_glass", 3], ["salve", 2]],
+"rep": 2,
+"salt": 1035
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Corra Hale sent this, from Lens Camp.",
+"item": "letter",
+"say": "From Corra Hale? I had thought them dead. Thank you for carrying it. Take this for the road.",
+"t": "deliver",
+"take": ["letter", 1],
+"text": "Carry the sealed letter to Marah at Shadewell.",
+"who": "marah"
+}],
+"title": "Carried to Shadewell"
+}, {
+"at": "lenscamp",
+"giver": "wenna",
+"have": 0,
+"id": "story_quiet1",
+"pitch": "Cogwright paid me to find a jar of stored light. There is one in Still Works, <dir:R:fs_quiet_2:lenscamp> of the camp, if the archive still keeps it. I never had the nerve to go down.",
+"reward": {
+"items": [["lens_glass", 3]],
+"rep": 3,
+"salt": 80
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "fs_quiet_2",
+"t": "reach",
+"text": "Find Still Works, <dir:R:fs_quiet_2:lenscamp> of Lens Camp."
+}, {
+"crate": "fs_quiet_2_0",
+"item": "stored_light",
+"t": "recover",
+"text": "Go down into Still Works and find the jar of stored light."
+}, {
+"ask": "The jar. It is warm, and it glows when you cover it.",
+"say": "So it is real. Thirty years I said it was.
+
+I will not sell it to Cogwright. I will keep it by my bed. Teodor has been asking after you. Something about his teacher.",
+"t": "talk",
+"take": ["stored_light", 1],
+"text": "Bring the jar to Wenna at Lens Camp.",
+"who": "wenna"
+}],
+"story": "quiet1",
+"title": "Stored Light"
+}],
+"mourners": [{
+"at": "mourners",
+"giver": "ione",
+"have": 0,
+"id": "",
+"kind": "scout",
+"pitch": "No one has come back from Weeping Gully in a month. Go and look upon it. Tell me if anyone is left.",
+"reward": {
+"items": [["salve", 1]],
+"rep": 1,
+"salt": 46
+},
+"rid": "r37",
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "r37",
+"t": "reach",
+"text": "Go and look upon Weeping Gully."
+}, {
+"ask": "I have been to Weeping Gully.",
+"say": "And? No. Do not tell me. I can see it in your face. Here, for your trouble.",
+"t": "talk",
+"text": "Return to Ione at Mourner's Rest.",
+"who": "ione"
+}],
+"title": "A Look at Weeping Gully"
+}, {
+"at": "mourners",
+"giver": "ione",
+"have": 0,
+"id": "",
+"kind": "scout",
+"pitch": "No one has come back from Weeping Gully in a month. Go and look upon it. Tell me if anyone is left.",
+"reward": {
+"items": [["coin", 2]],
+"rep": 1,
+"salt": 46
+},
+"rid": "r37",
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "r37",
+"t": "reach",
+"text": "Go and look upon Weeping Gully."
+}, {
+"ask": "I have been to Weeping Gully.",
+"say": "And? No. Do not tell me. I can see it in your face. Here, for your trouble.",
+"t": "talk",
+"text": "Return to Ione at Mourner's Rest.",
+"who": "ione"
+}],
+"title": "A Look at Weeping Gully"
+}, {
+"at": "mourners",
+"giver": "ione",
+"have": 0,
+"id": "",
+"kind": "nest",
+"pitch": "Something is swelling at Rust Hill, a nest of the lesser forms. If it is left, it will burst. Burn it out.",
+"reward": {
+"items": [["scrap", 4], ["oil", 1]],
+"rep": 1,
+"salt": 45
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "r15",
+"t": "nest",
+"text": "Destroy the nest at Rust Hill."
+}, {
+"ask": "The nest at Rust Hill is burned.",
+"say": "Then we will sleep tonight, some of us. Thank you.",
+"t": "talk",
+"text": "Return to Ione at Mourner's Rest.",
+"who": "ione"
+}],
+"title": "A Nest at Rust Hill"
+}, {
+"at": "mourners",
+"giver": "ione",
+"have": 0,
+"id": "story_seal",
+"pitch": "There is a vault in the hills where the Order put its dead. The dead in it are not quiet. Something was sealed in from the inside.",
+"reward": {
+"items": [["beacon_oil", 1]],
+"rep": 3,
+"salt": 50
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "sealed_vault",
+"t": "reach",
+"text": "Find the Vault of the Inward Seal, <dir:R:sealed_vault:mourners> of Mourner's Rest."
+}, {
+"n": 8,
+"ruin": "sealed_vault",
+"t": "kill",
+"text": "Kill the enemies guarding the vault."
+}, {
+"crate": "sealed_vault_1",
+"item": "order_seal",
+"t": "recover",
+"text": "Force the iron chest within the vault (it wants a pry bar)."
+}, {
+"ask": "This was pressed into the door from the inside.",
+"say": "The Silent Clerics who sealed themselves in. I had heard it, but not believed it.
+
+When the beacons began to die, some of the Order did not run. They walled themselves in with their dead and kept silence until the end, so that the dark would find nothing to speak to. The seal says: we did not answer.
+
+Keep the oil I give you. Light something with it. That is the only answer worth giving.",
+"t": "talk",
+"take": ["order_seal", 1],
+"text": "Bring the seal to Ione.",
+"who": "ione"
+}],
+"story": "seal",
+"title": "The Inward Seal"
+}],
+"rimefold": [{
+"at": "rimefold",
+"far": "frost",
+"giver": "orm",
+"have": 0,
+"id": "",
+"kind": "scout",
+"pitch": "No one has come back from The Ice Hall in a month. Go and look upon it. Tell me if anyone is left.",
+"reward": {
+"items": [["salve", 2]],
+"rep": 2,
+"salt": 120
+},
+"rid": "isle_frost",
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "isle_frost",
+"t": "reach",
+"text": "Go and look upon The Ice Hall."
+}, {
+"ask": "I have been to The Ice Hall.",
+"say": "And? No. Do not tell me. I can see it in your face. Here, for your trouble.",
+"t": "talk",
+"text": "Return to Orm at Rimefold.",
+"who": "orm"
+}],
+"title": "A Look at The Ice Hall"
+}, {
+"at": "rimefold",
+"far": "frost",
+"giver": "orm",
+"have": 0,
+"id": "",
+"kind": "gather",
+"pitch": "We are short of hide, and the nights are long. Bring me 11, and I will make it worth your trouble.",
+"reward": {
+"items": [["salve", 2]],
+"rep": 2,
+"salt": 75
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Here is the hide you asked for.",
+"item": "hide",
+"n": 11,
+"say": "Good. That will keep us another while.",
+"t": "gather",
+"text": "Bring 11 Hide to Orm.",
+"who": "orm"
+}],
+"title": "Hide for Rimefold"
+}, {
+"at": "rimefold",
+"far": "frost",
+"giver": "orm",
+"have": 0,
+"id": "",
+"kind": "watch",
+"pitch": "Stand the wall with us tonight. We are too few. Undo 10 of the forms that come for Rimefold, and see us to the dawn.",
+"reward": {
+"items": [["ice_iron", 4], ["rifle", 40]],
+"rep": 2,
+"salt": 150
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"at": "rimefold",
+"n": 10,
+"t": "watch",
+"text": "Keep Rimefold through the night: kill 10 enemies within sight of it."
+}, {
+"ask": "We kept the wall.",
+"say": "We did. I have not slept so well in a month as I did after the dawn. Take this.",
+"t": "talk",
+"text": "Return to Orm at Rimefold.",
+"who": "orm"
+}],
+"title": "The Wall of Rimefold"
+}],
+"saltreach": [{
+"at": "saltreach",
+"giver": "tamsin",
+"have": 0,
+"id": "",
+"kind": "scout",
+"pitch": "No one has come back from Rust Bend in a month. Go and look upon it. Tell me if anyone is left.",
+"reward": {
+"items": [["cloth", 4], ["coin", 2]],
+"rep": 1,
+"salt": 52
+},
+"rid": "r97",
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "r97",
+"t": "reach",
+"text": "Go and look upon Rust Bend."
+}, {
+"ask": "I have been to Rust Bend.",
+"say": "And? No. Do not tell me. I can see it in your face. Here, for your trouble.",
+"t": "talk",
+"text": "Return to Tamsin at Saltreach.",
+"who": "tamsin"
+}],
+"title": "A Look at Rust Bend"
+}, {
+"at": "saltreach",
+"giver": "tamsin",
+"have": 0,
+"id": "",
+"kind": "gather",
+"pitch": "The wall needs mending and the stores are bare. 16 stone would see us through.",
+"reward": {
+"items": [["cloth", 4]],
+"rep": 1,
+"salt": 35
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Here is the stone you asked for.",
+"item": "stone",
+"n": 16,
+"say": "Good. That will keep us another while.",
+"t": "gather",
+"text": "Bring 16 Stone to Tamsin.",
+"who": "tamsin"
+}],
+"title": "Stone for Saltreach"
+}, {
+"at": "saltreach",
+"giver": "brannoch",
+"have": 0,
+"id": "",
+"kind": "gather",
+"pitch": "The wall needs mending and the stores are bare. 27 deadwood would see us through.",
+"reward": {
+"items": [["cloth", 4], ["coin", 2]],
+"rep": 1,
+"salt": 53
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Here is the deadwood you asked for.",
+"item": "wood",
+"n": 27,
+"say": "Good. That will keep us another while.",
+"t": "gather",
+"text": "Bring 27 Deadwood to Brannoch.",
+"who": "brannoch"
+}],
+"title": "Deadwood for Saltreach"
+}, {
+"at": "saltreach",
+"giver": "tamsin",
+"have": 0,
+"id": "story_moss",
+"pitch": "A wound that will not close is closing too many of my patients. There is a moss on the Sunk Fen, <dir:R:wreck_fen_0:saltreach> across the sea. The old books swear by it.",
+"reward": {
+"items": [["salve", 3], ["bandage", 3]],
+"rep": 2,
+"salt": 50
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"crate": "wreck_fen_0",
+"item": "fen_moss",
+"t": "recover",
+"text": "Search the wreck on the Sunk Fen's shore, <dir:R:wreck_fen_0:saltreach> across the sea, where the moss grows thick."
+}, {
+"ask": "Fen moss, damp still.",
+"give": [["salve", 1]],
+"say": "That is it. Grey-green, and it smells of nothing at all.
+
+Give me an hour. There. A dressing of it, the first. Wren on the wall at Cinderwick has had a bite in her arm since the thaw, and it will not close. Take it to her before it costs her the arm.",
+"t": "talk",
+"take": ["fen_moss", 1],
+"text": "Bring the moss to Tamsin at Saltreach.",
+"who": "tamsin"
+}, {
+"ask": "From Tamsin at Saltreach. Fen moss. Hold still.",
+"item": "salve",
+"say": "It stings. Good. Nothing has stung in a month; I thought the arm was already gone.
+
+Tell Tamsin I will carry her salt for a year. Tell her I said it in front of you.",
+"t": "deliver",
+"text": "Carry Tamsin's moss dressing to Wren on the wall at Cinderwick.",
+"who": "wren"
+}],
+"story": "moss",
+"title": "The Fen Cure"
+}],
+"shadewell": [{
+"at": "shadewell",
+"far": "sun",
+"giver": "marah",
+"have": 0,
+"id": "",
+"kind": "nest",
+"pitch": "Something is swelling at Bone Arch, a nest of the lesser forms. If it is left, it will burst. Burn it out.",
+"reward": {
+"items": [["sunglass", 3], ["fittings_rare", 1]],
+"rep": 2,
+"salt": 112
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "fs_sun_26",
+"t": "nest",
+"text": "Destroy the nest at Bone Arch."
+}, {
+"ask": "The nest at Bone Arch is burned.",
+"say": "Then we will sleep tonight, some of us. Thank you.",
+"t": "talk",
+"text": "Return to Marah at Shadewell.",
+"who": "marah"
+}],
+"title": "A Nest at Bone Arch"
+}, {
+"at": "shadewell",
+"far": "sun",
+"giver": "ennis",
+"have": 0,
+"id": "",
+"kind": "recover",
+"pitch": "We left her mother's prayer beads behind at Bone Well, the night we ran. It is foolish to want it. I want it.",
+"reward": {
+"items": [["sun_disc", 1], ["sunglass", 3]],
+"rep": 2,
+"salt": 87
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"crate": "fs_sun_22_0",
+"item": "keepsake",
+"t": "recover",
+"text": "Search Bone Well for her mother's prayer beads."
+}, {
+"ask": "I found it. Her Mother's Prayer Beads.",
+"say": "You found it. I did not think anyone would go. Here, take this, and my thanks.",
+"t": "talk",
+"take": ["keepsake", 1],
+"text": "Return to Ennis at Shadewell.",
+"who": "ennis"
+}],
+"title": "Something Left at Bone Well"
+}, {
+"at": "shadewell",
+"far": "sun",
+"giver": "ennis",
+"have": 0,
+"id": "",
+"kind": "hunt",
+"pitch": "Forms have been gathering at Red Gate. They come closer every night. Undo 9 of them there, before they come all the way.",
+"reward": {
+"items": [["fittings_fine", 1]],
+"rep": 2,
+"salt": 130
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"n": 9,
+"ruin": "fs_sun_9",
+"t": "kill",
+"text": "Kill 9 enemies at Red Gate."
+}, {
+"ask": "Red Gate is quiet, for now.",
+"say": "For now is all any of us get. Thank you.",
+"t": "talk",
+"text": "Return to Ennis at Shadewell.",
+"who": "ennis"
+}],
+"title": "Enemies at Red Gate"
+}],
+"stillwater": [{
+"at": "stillwater",
+"far": "steppe",
+"giver": "kestrel",
+"hands": [["goods", 1]],
+"have": 0,
+"id": "",
+"kind": "deliver",
+"pitch": "This must reach Corra Hale at Lens Camp. I cannot leave the camp, and there is no one else I trust on the road.",
+"reward": {
+"items": [["salve", 2], ["fittings_fine", 1]],
+"rep": 2,
+"salt": 757
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Kestrel sent this, from Stillwater.",
+"item": "goods",
+"say": "From Kestrel? I had thought them dead. Thank you for carrying it. Take this for the road.",
+"t": "deliver",
+"take": ["goods", 1],
+"text": "Carry the bundle of goods to Corra Hale at Lens Camp.",
+"who": "corra"
+}],
+"title": "Carried to Lens Camp"
+}, {
+"at": "stillwater",
+"far": "steppe",
+"giver": "kestrel",
+"have": 0,
+"id": "",
+"kind": "gather",
+"pitch": "We are short of felt horse charm, and the nights are long. Bring me 3, and I will make it worth your trouble.",
+"reward": {
+"items": [["steppe_horn", 3]],
+"rep": 2,
+"salt": 155
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ask": "Here is the felt horse charm you asked for.",
+"item": "felt_charm",
+"n": 3,
+"say": "Good. That will keep us another while.",
+"t": "gather",
+"text": "Bring 3 Felt Horse Charm to Kestrel.",
+"who": "kestrel"
+}],
+"title": "Felt Horse Charm for Stillwater"
+}, {
+"at": "stillwater",
+"far": "steppe",
+"giver": "kestrel",
+"have": 0,
+"id": "",
+"kind": "find",
+"pitch": "My son, Anselm, went to Pale Ford to scavenge and has not come back. Please. Find them.",
+"reward": {
+"items": [["salve", 2], ["fittings_fine", 1]],
+"rep": 2,
+"salt": 100
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"name": "Anselm",
+"ruin": "fs_steppe_18",
+"t": "find",
+"text": "Find Anselm at Pale Ford."
+}, {
+"ask": "Anselm is alive. They are coming home.",
+"say": "Alive. Alive. I have nothing worth what you have done. Take what I have.",
+"t": "talk",
+"text": "Return to Kestrel at Stillwater.",
+"who": "kestrel"
+}],
+"title": "Finding Anselm"
+}, {
+"at": "stillwater",
+"giver": "kestrel",
+"have": 0,
+"id": "story_steppe1",
+"pitch": "My father rode out to the Spine and did not come back. They found his cat by Low Ring, <dir:R:fs_steppe_19:stillwater> of here. His saddle-bag was not on it.",
+"reward": {
+"items": [["steppe_horn", 3]],
+"rep": 3,
+"salt": 80
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"ruin": "fs_steppe_19",
+"t": "reach",
+"text": "Find Low Ring, <dir:R:fs_steppe_19:stillwater> of Stillwater."
+}, {
+"crate": "fs_steppe_19_0",
+"item": "rider_bag",
+"t": "recover",
+"text": "Search Low Ring for the rider's saddle-bag."
+}, {
+"ask": "His saddle-bag. There is a rag tied to the tree, too.",
+"say": "He tied one every time he passed. So he got that far.
+
+I will still ride to the Spine. But not alone, and not yet. Doran at Hornring knew him. He would want to hear this.",
+"t": "talk",
+"take": ["rider_bag", 1],
+"text": "Bring the saddle-bag to Kestrel at Stillwater.",
+"who": "kestrel"
+}],
+"story": "steppe1",
+"title": "Kestrel's Father"
+}],
+"stilts": [{
+"at": "stilts",
+"giver": "osk",
+"have": 0,
+"id": "story_stilts1",
+"pitch": "Something takes my eel-traps, line and stake and all. Old Mossback, the fen calls it, though the fen calls everything something.
+
+It lies in the deep channel <dir:R:fen_channel:stilts> of my house. Take a boat out over it and it will come up to see what you are. Then kill it, if you can. I cannot.",
+"reward": {
+"items": [["salve", 4], ["fittings_storied", 1]],
+"rep": 2,
+"salt": 90
+},
+"stage": 0,
+"state": "offered",
+"steps": [{
+"beast": "mossback",
+"n": 1,
+"ruin": "fen_channel",
+"t": "kill",
+"text": "Take a boat out over the deep channel <dir:R:fen_channel:stilts> of the Stilt House, and kill Old Mossback when it rises."
+}, {
+"ask": "Old Mossback is dead. It went down slowly.",
+"say": "I felt the water go still from here. Thirty years I have listened to it turning over down there.
+
+The fen will find something else to call by that name. It always does. But not this year. Take these. I made them from the moss, the way the chapel used to.",
+"t": "talk",
+"text": "Tell Brother Osk at the Stilt House that Old Mossback is dead.",
+"who": "osk"
+}],
+"story": "stilts1",
+"title": "Old Mossback"
+}]
+},
+"quests": {
+"main": {
+"giver": "maud",
+"have": 0,
+"id": "main",
+"main": true,
+"mv": 4,
+"reward": {},
+"stage": 0,
+"state": "active",
+"steps": [{
+"at": "cinderwick",
+"t": "reach",
+"text": "There is smoke to the <dir:S:cinderwick:start>. Find shelter before nightfall."
+}, {
+"ask": "I was cast out. I have nowhere else to go.",
+"give": [["beacon_oil", 1]],
+"say": "Then you are one of us. Everyone here was thrown away by somebody.
+
+Listen. When I was a girl there were nine fires on the high places, tended by the Order, and the night did not come within sight of them. One by one they went dark. Now it comes everywhere.
+
+There is a dead beacon on the ridge to the west. I have kept one jar of the old oil for forty years, waiting for someone foolish enough to carry it there. Take it. Pour it in the bowl, and keep the flame alive until it holds. Do not leave it, whatever comes.",
+"t": "talk",
+"text": "Speak with the elder of Cinderwick.",
+"who": "maud"
+}, {
+"beacon": 0,
+"t": "kindle",
+"text": "Kindle the Beacon of Restraint, <dir:B:0:cinderwick> of Cinderwick, and keep the flame until it holds."
+}, {
+"ask": "The beacon burns.",
+"say": "I saw it from the wall. I wept, and I am not ashamed of it.
+
+There is no more of the old oil. But the Lantern Well still draws lamp oil from the deep, and Benedek the oilwright knows the measure his father used for the Order. Go to the Well, <dir:S:lanternwell:cinderwick> of here. Ask him to teach you.",
+"t": "talk",
+"text": "Return to Maud.",
+"who": "maud"
+}, {
+"ask": "Maud sent me. I need beacon oil.",
+"flag": "oilcraft",
+"give": [["beacon_oil", 1]],
+"say": "So the ridge fire was you. I wondered who had been fool enough.
+
+The measure is this: two of lamp oil, ten of salt to cleanse it, four of ash-bloom to make it burn white. Render it slowly, at a proper bench, with a fire close by. Here. Take what I have made, and learn to make the rest yourself. There are eight more bowls out there, and I am too old to carry anything up a hill.
+
+One thing more. The Order warded two of the bowls with a great one's fire, and you will know them when you come to them. They will not take oil until a great one's trophy goes in first, and a different great one for each.",
+"t": "talk",
+"text": "Find Benedek the oilwright at the Lantern Well.",
+"who": "benedek"
+}, {
+"n": 4,
+"t": "count",
+"text": "Kindle more of the dead beacons. Render beacon oil at a workbench from lamp oil, salt and ash-bloom."
+}, {
+"ask": "The beacons were made to burn forever. Why did they go out?",
+"reveal": "keeps",
+"say": "I asked the dead the same thing, the night your third fire was lit. They were very quiet for a long time.
+
+They will not say it plainly. But they remember the Order's three keeps, on the edges of the hard lands: one on the Salt Flats, one on the Tar Marsh, one on the Basalt Heights. Every night the keepers wrote in a day-book. The night a fire was put out, they wrote that too, and who carried the sand.
+
+Bring me the three day-books. I have marked the keeps on your map. The dead will not lie to their own hand.
+
+But the dead say none of the three lies waiting on a shelf. The Salt Keep's last keeper never left his cellar. The Marsh Keep's keeper hid hers from the tar, and told only the dead where: ask me, and I will ask them. And the Basalt keepers wrote only by their own night fire.",
+"t": "talk",
+"text": "Something about the beacons is wrong. The gravekeeper of Mourner's Rest listens to the dead. Ask her.",
+"who": "ione"
+}, {
+"ask": "The day-book of %s.",
+"last": "That is the last of them. Sit with me a while. I have read them already, in the dark, with the dead reading over my shoulder.",
+"say": "Leave it with me. I will read it tonight, with the others listening.",
+"t": "books",
+"text": "Bring Ione the day-books of the Order's three keeps: put down the Salt Keep's keeper, answer the Marsh Keep's riddle, keep the Basalt Keep's fire one night.",
+"who": "ione"
+}, {
+"ask": "What do the day-books say?",
+"say": "Every keeper wrote the same thing, the night their fire went out. Not wind. Not rain. People came up the hill with sand and wet sacking, and the keepers let them in, because they knew them.
+
+The beacons did not fail. They were put out, by hand, one by one. The same names are in all three books, and the dead say the hands came from Gallowmere, on the dry lake to the <dir:S:gallowmere:mourners>.
+
+Go carefully. People who will put out a light are people who have made a bargain with the dark.",
+"t": "talk",
+"text": "Ione has read the day-books. Hear what the dead remember.",
+"who": "ione"
+}, {
+"ask": "You put out the beacons.",
+"say": "Yes. I did. My father did. His father before him.
+
+You think the night comes from nowhere. It comes up out of a mouth in the earth, <dir:B:8:gallowmere> of here, where the ninth beacon stood. When the ninth was lit, the mouth was quiet. Then it swallowed the beacon whole, tower and bowl and keepers, and it began to speak.
+
+It asked for the other eight. It said: put them out, and I will leave Gallowmere standing. So we did. And we are standing. Do you understand? Every fire you light, it will want back. Light all eight, and it will have to come up and take them itself. Perhaps then you can do what we could not.",
+"t": "talk",
+"text": "Go to Gallowmere, on the dry lake far to the <dir:S:gallowmere:cinderwick>, and speak with its warden.",
+"who": "corvin"
+}, {
+"n": 5,
+"t": "count",
+"text": "Kindle a fifth beacon. Five fires, and the dark will have to turn and look at you."
+}, {
+"ask": "Five are burning. The sea has opened.",
+"say": "And the mouth breathed. Did you feel it? Every bowl still dark has been fouled. Oil will slide off it now like water off tar.
+
+A fouled bowl wants something from beyond the shore before it will take. The first is Deep Oil. My grandfather spoke of it: lamp oil, rendered at a bench with the ichor of the thing in the Kraken-Bell. The Bell-Wound. Bring it down and it bleeds green.
+
+The sea took everything from us once. Now you have to go and take something back from it.",
+"t": "talk",
+"text": "Five fires burn, and the sea has opened. Return to the warden of Gallowmere.",
+"who": "corvin"
+}, {
+"key": "deep_oil",
+"n": 6,
+"t": "count",
+"text": "Kindle a sixth beacon. A fouled bowl wants Deep Oil first: lamp oil and the Bell-Wound's ichor, rendered at a bench."
+}, {
+"ask": "The sixth bowl took the Deep Oil.",
+"say": "The drowned are talking now. They have never talked before.
+
+They were the Fleet. They sailed to Quietglass with the Order's last ships, and kept a log to the end. Its last page names the bowls, one by one, as they were fouled. They say a bowl will remember its name if you read it the page.
+
+The log is still in Quietglass. Light the lane there first, or the deep will have you before the glass does.",
+"t": "talk",
+"text": "Six fires. The gravekeeper of Mourner's Rest has heard the dead again.",
+"who": "ione"
+}, {
+"key": "fleet_log",
+"n": 7,
+"t": "count",
+"text": "Kindle a seventh beacon. A fouled bowl wants the Fleet Log, from the Fleet's flagship wrecked on Quietglass, reached by a lit sea lane."
+}, {
+"ask": "Seven fires burn across the sea.",
+"say": "We saw the seventh from the Thing-field. The old men wept, and the young ones asked why.
+
+The eighth is the hard one. The law says: what the Mouth breathes on, a great heart of the far shores must warm. Not the things of the glass isle or the domes; they were never more than the Order's leavings. The shores have three great ones: the Ice Hall's mother, the Dry River under the Reach, and the Spine-King on the grass. Take the heart of one of them, and carry it home to your bowl.
+
+We will speak your name here while you are gone. We keep names.
+
+But do not choose your great one blind. Look on all three shores first: here, the Sunward Reach and the Pale Steppe. Land if you like; I have sent word over to Marah at Shadewell and Mother Ileana at Stillwater that you are coming. Or sail in close under them. The Mouth's heralds walk all three now, under thin white lights, and you will see them from the deck. Look at them. Then choose. If your heart is set on one before you have seen them all, take it; the law does not wait on looking.",
+"t": "talk",
+"text": "Seven fires. Sail to Hearthholm on the Frostmark and speak with its law-speaker.",
+"who": "sigrun"
+}, {
+"t": "shores",
+"text": "Look on each of the three Far Shores before the eighth fire: the Frostmark, the Sunward Reach and the Pale Steppe. Set foot on each, or sail in close under it, where a herald's white light walks; Sigrun has sent word ahead to Marah at Shadewell and Mother Ileana at Stillwater. A great one's heart in your pack ends the looking."
+}, {
+"key": "heart",
+"n": 8,
+"t": "count",
+"text": "Kindle an eighth beacon. A fouled bowl wants the heart of a great one of the Far Shores: the Glacier Mother, the Dry River or the Spine-King."
+}, {
+"crate": "rare_command_0",
+"item": "rare_last_order",
+"t": "recover",
+"text": "Eight fires burn. Word comes over the sea from Sigrun at Hearthholm: Dren of the Thousand Domes left a last order for the night the Mouth comes up. Find it in the order-safe of the Command Dome, <dir:R:rare_command:gallowmere> across the sea, and bring it to her."
+}, {
+"ask": "Dren's last order. It is still sealed.",
+"say": "\"Open when the light at sea is lit.\" Well, it is lit. Give me the knife.
+
+He writes like a man counting shells. To every dome: when the ninth fire is lit again, the thing below will come up to put it out. It does not put out a fire with its hands. It breathes on it, three times, and each breath must be broken at the bowl, by someone standing in the light. Never step out of the light. It puts out only what is left alone.
+
+And at the end: we built these domes to hide in. Do not hide. Go up the hill.
+
+Keep the paper. I have it by heart now; we keep words here. Go to your warden at Gallowmere. He will know what the ninth bowl wants.
+
+But sit with Halvard by the hearth before you sail. He keeps the Order's old bargain with the Frost Bowl, out by the Ice Hall, and the ninth fire took a coal from it every winter. It is a short walk from here, and a long way back.",
+"t": "talk",
+"text": "Bring Dren's last order to Sigrun, the law-speaker of Hearthholm on the Frostmark.",
+"who": "sigrun"
+}, {
+"ask": "Eight are burning. What now?",
+"give": [["beacon_oil", 2]],
+"say": "Now it is angry. I have not heard it this loud since I was a boy.
+
+The ninth bowl stands at the lip of the mouth, <dir:B:8:gallowmere> of here, choked with earth and fouled besides. It wants a coal from every far shore: the Frostmark, the Sunward Reach, the Pale Steppe. Each has a shrine-bowl the Order built, and the people there still remember how it was kept. Ask them. Light the bowls, keep them, and carry one coal from each.
+
+Then pour the oil. The thing below will come up to put it out. If you keep that flame, it will have to go back down, and stay down.
+
+Take this. It is the last oil Gallowmere hid from the dark. I never had the courage to use it. Gallowmere will stand with you on the lip. That is the least we owe.",
+"t": "talk",
+"text": "Eight fires burn, and Dren's order is read. Return to the warden of Gallowmere.",
+"who": "corvin"
+}, {
+"beacon": 8,
+"key": "coals",
+"t": "kindle",
+"text": "Bring a coal from the shrine-bowl of each Far Shore (Halvard at Hearthholm, Marah at Shadewell and Mother Ileana at Stillwater can tell you of them), then kindle the Beacon of Stillness at the lip of the mouth, and keep it while the thing below comes up to put it out."
+}, {
+"ask": "The ninth burns. The mouth is quiet.",
+"say": "I know. The whole camp came out to look. You can see it from here, a white thread in the <dir:B:8:cinderwick>, like the one I remember.
+
+The nights will still come. The waste is still the waste. Forms will still walk out of the dark where the fires do not reach. But they will not come for everything, and they will not come forever.
+
+The waste is not saved, survivor. It is kept. And now there is someone to keep it.",
+"t": "talk",
+"text": "It is done. Return to Cinderwick.",
+"who": "maud"
+}],
+"title": "The Dead Beacons"
+}
+}
+},
+"rep": {},
+"rules": {
+"air": 1,
+"ammo": 0,
+"death": 0,
+"difficulty": 1,
+"enemies": 2,
+"needs": 2,
+"pace": 1,
+"resources": 1,
+"skill": 1,
+"vow_glass": 0,
+"vow_hunted": 0,
+"vow_tithe": 0
+},
+"safety": {},
+"satchel_next": 1,
+"satchels": {},
+"seed": 73858856,
+"settlers": [],
+"smokeways": {
+"brands": {},
+"stubs": []
+},
+"tracked": "main",
+"uid": "179789109670976",
+"v": 3,
+"wanted": {
+"lands": {},
+"towns": {
+"cinderwick": {
+"cur": {
+"coin": 16,
+"day": 23,
+"form": "spitter",
+"land": "ash",
+"n": 0,
+"name": "Wace the Ash-Mouth",
+"pos": Vector3(371.695, -1.35909, 1264.46),
+"slain": false,
+"slain_day": -1,
+"taken": false,
+"tier": 2,
+"trait": "warded",
+"way": "stands"
+},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"emberhollow": {
+"cur": {},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"gallowmere": {
+"cur": {
+"coin": 20,
+"day": 23,
+"form": "saltbone",
+"land": "basalt",
+"n": 0,
+"name": "Maddoc the Twice-Hanged",
+"pos": Vector3(-512.432, 27.1603, 83.9411),
+"slain": false,
+"slain_day": -1,
+"taken": false,
+"tier": 3,
+"trait": "plated",
+"way": "stands"
+},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"hanging": {
+"cur": {},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"hatchpost": {
+"cur": {},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"hearthholm": {
+"cur": {},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"hesk": {
+"cur": {
+"coin": 16,
+"day": 23,
+"form": "hollow",
+"land": "forest",
+"n": 0,
+"name": "Odda the Root-Breaker",
+"pos": Vector3(-473.989, 13.4995, 121.91),
+"slain": false,
+"slain_day": -1,
+"taken": false,
+"tier": 2,
+"trait": "warded",
+"way": "stands"
+},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"hornring": {
+"cur": {},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"kiln": {
+"cur": {
+"coin": 20,
+"day": 23,
+"form": "saltbone",
+"land": "dunes",
+"n": 0,
+"name": "Grell the Red Wind",
+"pos": Vector3(-1024.71, -0.850287, 350.936),
+"slain": false,
+"slain_day": -1,
+"taken": false,
+"tier": 3,
+"trait": "plated",
+"way": "stands"
+},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"lanternwell": {
+"cur": {
+"coin": 16,
+"day": 23,
+"form": "idol",
+"land": "ash",
+"n": 0,
+"name": "Morrow the Ash-Mouth",
+"pos": Vector3(1536.68, 19.4757, -97.1106),
+"slain": false,
+"slain_day": -1,
+"taken": false,
+"tier": 2,
+"trait": "plated",
+"way": "stands"
+},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"lastlight": {
+"cur": {},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"lenscamp": {
+"cur": {},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"mourners": {
+"cur": {
+"coin": 16,
+"day": 23,
+"form": "rust_stalker",
+"land": "dunes",
+"n": 0,
+"name": "Ebb the Gallows-Bird",
+"pos": Vector3(141.841, 4.96947, -459.926),
+"slain": false,
+"slain_day": -1,
+"taken": false,
+"tier": 2,
+"trait": "swift",
+"way": "stands"
+},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"rimefold": {
+"cur": {},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"saltreach": {
+"cur": {},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"shadewell": {
+"cur": {},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+},
+"stillwater": {
+"cur": {},
+"hunted": [],
+"reached": false,
+"tried": -1,
+"wait": 0
+}
+}
+},
+"weather": ["clear", 593.1, 0.0]
+}
