@@ -29,3 +29,17 @@ if grep -q "NETENDED The host has sent you away" "$C" && grep -q "NETENDED The h
 else
 	echo "FAIL  kick   (host: $H  joiner: $C  again: $C2)"; exit 1
 fi
+
+# A foe's gunfire is heard by everyone near it, not by the host alone, and is hard on their ears too
+PORT3=$((PORT + 2))
+H=$(mktemp); C=$(mktemp)
+XDG_DATA_HOME=$(mktemp -d) timeout 260 "$G" --headless --path . -- host=$PORT3 begin=12 call=debug_foegunhost name=Host > "$H" 2>&1 &
+HP=$!
+for i in $(seq 1 70); do grep -q "FOEGUNHOST ready" "$H" && break; sleep 3; done
+XDG_DATA_HOME=$(mktemp -d) timeout 180 "$G" --headless --path . -- join=127.0.0.1:$PORT3 call=debug_foegunclient name=Guest > "$C" 2>&1
+kill $HP 2>/dev/null
+if grep -q "FOEGUNHOST fired" "$H" && grep -q "FOEGUNCLIENT ready=true heard=true" "$C"; then
+	echo "pass  foe gunfire"
+else
+	echo "FAIL  foe gunfire   (host: $H  joiner: $C)"; exit 1
+fi
