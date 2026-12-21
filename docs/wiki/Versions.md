@@ -2,6 +2,13 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.39.0 (heard and unheard)
+
+- **Gunshots by real acoustics:** a ring indoors, muffled through walls, distance falloff outdoors (louder at range), quieter suppressors that still crack on rifles.
+- **Pistol light:** shines down the sight in the dark.
+- **Chests:** hold interact to store what a chest already holds.
+- **Fixes:** squatters ask before the meal and stay after it; real pump, tick and case sounds; the wind follows the weather.
+
 ## 0.38.0 (a fair fight)
 
 - **Fair warning:** foe wind-ups and charge lanes; a cry for every kind of foe; sparks, flashes and dust on a hit.
