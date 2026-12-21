@@ -497,8 +497,9 @@ func _send_away(id: int, reason: String, keep_out: bool) -> void:
 	_log("%s was sent away by the host." % nm)
 	_refused.rpc_id(id, reason)
 	_on_peer_disconnected(id)   # out of the fellowship now: nothing more they ask is heard
-	# The word goes behind whatever is still being sent them, so give it time to arrive before the link is cut
-	get_tree().create_timer(3.0).timeout.connect(func(): if peer and peer.get_peer(id): peer.disconnect_peer(id))
+	# The word goes behind whatever is still being sent them, and a machine still raising the world may stall for
+	# seconds: give it time to arrive before the link is cut (they leave by themselves the moment it does)
+	get_tree().create_timer(12.0).timeout.connect(func(): if peer and peer.get_peer(id): peer.disconnect_peer(id))
 
 
 @rpc("authority", "call_remote", "reliable")
