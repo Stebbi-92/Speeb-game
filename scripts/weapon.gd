@@ -1218,7 +1218,7 @@ const SHOT_DB := {
 	"pistol9": 0.5,        # 9x19 pistol, ~160
 	"shotgun": 5.5,        # 12 gauge, 18.5 in, ~161.5: the heaviest low end, in its file
 	"autoshotgun": 6.0,    # 12 gauge, 18.5 in, ~161.5
-	"revolver": 9.0,       # .357 Magnum, ~164
+	"revolver": 10.0,      # .454 Casull (0.40: was a .357, ~164), ~165
 	"hand_cannon": 9.5,    # sawed-off 12 gauge, ~165.5: louder and harsher (played a little higher)
 	"machine_gun": 8.0,    # 5.56x45, 14.5 in, ~165.5
 	"carbine": 12.0,       # 7.62x51, 22 in, ~167 (the rifle's take, deepened)
@@ -3044,7 +3044,7 @@ func _rig_gun(g: String, n: Node3D) -> float:
 const ANIM_GUNS := {
 	"lmg": ["lmg_anim", 0.97, Vector3(0, 10, 6.3), 0.09, {"fire": [0, 10], "reload": [11, 164], "ready": [331, 377],
 		"idle": [378, 425]}],
-	# A .357 with its own crane, cylinder, hammer and rounds; no arms of its own, so ours hold it as any pistol.
+	# A big-bore revolver (fired as a .454) with its own crane, cylinder, hammer and rounds; no arms of its own, so ours hold it as any pistol.
 	# Its point is its trigger, in the model's own space (it is made four times life size, barrel along +Z).
 	"revolver": ["python", 0.29, Vector3(0.01, 0.116, -0.462), 0.053, {"proc": true}, ["Reload Bones", "SpeedLoader", "Shell1", "Shell2", "Shell3", "Shell4", "Shell5", "Shell6",
 		"SL_Bullet1", "SL_Bullet2", "SL_Bullet3", "SL_Bullet4", "SL_Bullet5", "SL_Bullet6"]],

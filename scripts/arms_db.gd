@@ -43,9 +43,9 @@ const GUNS := {
 	"pistol9": {"name": "Auto Pistol", "slot": "secondary", "mode": "auto", "dmg": 13.0, "pellets": 1, "spread": 0.022, "range": 70.0,
 		"mag": 18, "rate": 0.05, "reload": "mag", "reload_t": 1.5, "sound": "pistol9", "kick": 0.28, "falloff": 35.0, "unlock": 4,
 		"mounts": ["red_dot", "reflex", "suppressor", "compensator", "flash_hider", "ext_mag"], "text": "Eighteen rounds as fast as you can hold it down. It climbs: keep it close."},
-	"revolver": {"name": "Revolver", "slot": "secondary", "mode": "semi", "dmg": 52.0, "pellets": 1, "spread": 0.008, "range": 110.0,
-		"mag": 6, "rate": 0.45, "reload": "mag", "reload_t": 2.0, "sound": "revolver", "kick": 0.8, "falloff": 60.0, "unlock": 5,
-		"mounts": ["red_dot"], "text": "Six heavy rounds. Slow, and sure."},
+	"revolver": {"name": "Revolver", "slot": "secondary", "mode": "semi", "dmg": 60.0, "pellets": 1, "spread": 0.008, "range": 110.0,
+		"mag": 6, "rate": 0.45, "reload": "mag", "reload_t": 2.0, "sound": "revolver", "kick": 1.25, "falloff": 60.0, "unlock": 5,
+		"mounts": ["red_dot"], "text": "Six .454 rounds: hits like a rifle, and leaps in the hand. Slow, and sure."},
 	# The far arms: made only of the far lands' stuff, never in the trials. "look" is the gun whose body they borrow
 	# (the carbine and the hand cannon have bodies of their own).
 	"carbine": {"name": "Sunglass Carbine", "slot": "primary", "mode": "semi", "dmg": 50.0, "pellets": 1, "spread": 0.005, "range": 240.0,

@@ -13,7 +13,7 @@ const DOSE := {
 	"sniper": 1.3,        # 7.62x54R, about 168.5
 	"carbine": 1.2,       # 7.62x51, about 167
 	"hand_cannon": 1.2,   # sawed-off 12 gauge, about 165.5
-	"revolver": 1.0,      # .357 Magnum, about 164
+	"revolver": 1.2,      # .454 Casull, about 165
 	"shotgun": 1.0,       # 12 gauge, about 161.5
 	"autoshotgun": 1.0,
 	"lmg": 0.35,          # 7.62x51 belt gun, about 167
