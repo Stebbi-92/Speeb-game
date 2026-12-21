@@ -1,3 +1,13 @@
+Brelm alpha 0.39.0: heard and unheard
+
+- Gunshots sound as they would. Indoors a shot is louder and rings off the walls. Heard through a wall it is a dull thud that does not carry far. Out in the open a shot fades only with distance, so you hear a far fight as a faint boom, not silence. Suppressed pistols, SMGs and shotguns are much quieter and draw foes only from close by, while a suppressed rifle's bullet still cracks.
+- The pistol's weapon light shines where you aim when you look down the sight in the dark.
+- Hold the interact key on a chest or shelf to put away everything you carry that it already holds, without opening it.
+- A squatter asks before you share a meal, and after the trade stays by the fire for a while instead of vanishing.
+- The shotgun's pump, the hit tick and spent cases are real recordings, with no more pinging.
+- The wind rises and falls with the weather and gusts, instead of droning all the time.
+- An in-game update from 0.38.
+
 Brelm alpha 0.38.0: a fair fight
 
 - Fair warning: brutes, leapers and spitters wind up before they strike, and a charge marks its lane on the ground. A charge that reaches you always lands.

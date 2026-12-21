@@ -2103,7 +2103,7 @@ static func _reach(name: String) -> Vector2:
 		return Vector2(20.0, 50.0)    # a suppressed pistol, SMG or shotgun: a loud slap close by, soon lost
 	if c > 0.0:
 		# a shot carries by its round: a pistol's or SMG's crack the least, a rifle's further, the Mosin's furthest
-		# (0.42) A real shot is heard a mile off in still air, falling only by distance (6 dB each time it doubles):
+		# (0.39) A real shot is heard a mile off in still air, falling only by distance (6 dB each time it doubles):
 		# so a far shot now just grows fainter and duller, and is cut off only far out (docs/gunshot_acoustics.md)
 		for g in ["pistol", "smg"]:
 			if name.begins_with(g):
