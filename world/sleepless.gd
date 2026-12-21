@@ -60,6 +60,9 @@ func tick(delta: float, rest: float) -> void:
 	if p == null or not is_instance_valid(p) or w.downed:
 		_clear(false)   # the fall has its own darkness: leave it be
 		return
+	if w._pfail:
+		_clear()   # dead alone: the screen fades by itself, and one wakes with open eyes
+		return
 	if rest >= BLUR_AT and _lapse <= 0.0:
 		_clear()
 		_said = 0
@@ -125,9 +128,7 @@ func begin_lapse(secs: float) -> void:
 func _wake() -> void:
 	_lapse = 0.0
 	w.hud.set_fx("dark", 0.0)
-	if _locked:
-		_locked = false
-		w.player.input_locked = false
+	_unlock()
 	w.sfx("heartbeat", -6.0)
 	if _said < 2:
 		_said = 2
@@ -235,10 +236,7 @@ func _clear(undark := true) -> void:
 		_lapse = 0.0
 		if undark:
 			w.hud.set_fx("dark", 0.0)
-	if _locked:
-		_locked = false
-		if w.player and is_instance_valid(w.player):
-			w.player.input_locked = false
+	_unlock()
 	if _figure and is_instance_valid(_figure):
 		_figure.queue_free()
 	_figure = null
@@ -249,6 +247,16 @@ func _clear(undark := true) -> void:
 		w.hud.set_fx("blur", 0.0)
 
 
+## Gives the hands back, unless something else took them while the eyes were shut: a fall (level.gd _go_down), a
+## death alone (wasteland.gd _perish) or an open menu. Those hold the same lock now, and each lets it go itself.
+func _unlock() -> void:
+	if not _locked:
+		return
+	_locked = false
+	if w == null or not is_instance_valid(w.player) or w.downed or w._pfail or (w.ui and w.ui.is_open()):
+		return
+	w.player.input_locked = false
+
+
 func _exit_tree() -> void:
-	if _locked and w and w.player and is_instance_valid(w.player):
-		w.player.input_locked = false
+	_unlock()

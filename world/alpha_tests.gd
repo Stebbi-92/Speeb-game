@@ -871,6 +871,28 @@ func alpha_sleepless() -> void:
 	w.rest = 100.0
 	await _frames(5)
 	_check("sleep_ends_it", sl.blur == 0.0 and sl._figure == null and not pl.input_locked)
+	# Felled with the eyes shut: the fall keeps the hands, and rising gives them back
+	w.rest = 3.0
+	sl._lapse_t = 0.0
+	await _frames(3)
+	var in_lapse := sl._lapse > 0.0 and pl.input_locked
+	sl._lapse_t = 999.0
+	w._go_down()
+	await _frames(3)
+	_check("fallen_in_lapse_stays_held", in_lapse and w.downed and pl.input_locked)
+	w._rise(1.0)
+	w.rest = 100.0
+	await _frames(3)
+	_check("rising_frees", not w.downed and not pl.input_locked)
+	# Dead alone with the eyes shut: held until one wakes, and the dark is gone by then
+	w.rest = 3.0
+	sl._lapse_t = 0.0
+	await _frames(3)
+	in_lapse = sl._lapse > 0.0 and pl.input_locked
+	sl._lapse_t = 999.0
+	w._perish("A test.")
+	await _frames(3)
+	_check("dead_in_lapse_stays_held", in_lapse and w._pfail and pl.input_locked and sl._lapse <= 0.0)
 	_done()
 
 
@@ -1017,6 +1039,12 @@ func alpha_vigil_clear() -> void:
 	await _ready_world()
 	var pl: Node3D = w.player
 	w.vigils[0] = 999.0
+	# The keeper stands at the bowl (the beacon's own spot is kept as it was)
+	var home: Vector3 = pl.global_position
+	var bowl: Vector3 = w.beacon_nodes[0].pos
+	pl.global_position = bowl + Vector3(14, 0, 0)
+	pl.global_position.y = w.terrain.height_at(pl.global_position.x, pl.global_position.z) + 0.2
+	await _frames(20)
 	var near = w._spawn_one("rusher", pl.global_position, 6.0, 12.0, true)
 	_check("none_close", near == null)
 	var closest := 999.0
@@ -1025,6 +1053,13 @@ func alpha_vigil_clear() -> void:
 		if e:
 			closest = minf(closest, Vector2(e.global_position.x - pl.global_position.x, e.global_position.z - pl.global_position.z).length())
 	_check("all_far", closest >= Wasteland.VIGIL_CLEAR, "closest=%.1f" % closest)
+	pl.global_position = home
+	await _frames(20)
+	# A pilgrim far from the burning beacon is no keeper: a quest's or a ruin's foes still rise about them
+	var bpos: Vector3 = w.beacon_nodes[0].pos
+	var far_bowl := pl.global_position.distance_to(bpos) >= Wasteland.VIGIL_NEAR
+	var elsewhere = w._spawn_one("rusher", pl.global_position, 6.0, 12.0, true)
+	_check("far_from_beacon_normal", not far_bowl or elsewhere != null, "beacon %.0f m off" % pl.global_position.distance_to(bpos))
 	w.vigils.erase(0)
 	var after = w._spawn_one("rusher", pl.global_position, 6.0, 12.0, true)
 	_check("normal_after", after != null)
@@ -1058,4 +1093,9 @@ func alpha_mastery() -> void:
 	_check("green_fires_slower", float(green.rate) > float(base.rate) * 1.7 and float(legend.rate) <= float(base.rate))
 	_check("green_loads_slower", float(green.reload_t) > float(legend.reload_t) * 1.8)
 	_check("green_flinches", float(green.flinch) > 1.5 and float(legend.flinch) < 0.9)
+	# Steady Hand learnt: the gun in hand kicks less at once, not from the next rank or loadout
+	var k0 := float(wpn.spec().kick)
+	sk.points += 1
+	var learnt: bool = sk.learn("steady_hand")
+	_check("steady_hand_at_once", learnt and float(wpn.spec().kick) < k0 * 0.95, "%.3f -> %.3f" % [k0, float(wpn.spec().kick)])
 	_done()

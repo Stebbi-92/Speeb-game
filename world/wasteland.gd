@@ -9443,6 +9443,7 @@ func _apply_skills() -> void:
 	player.weapon.reserve_max = skills.reserve_max()
 	player.weapon.damage_mult = skills.damage_mult() * (1.0 + 0.2 * power_k("eye")) * (alchemy.damage_mult() if alchemy else 1.0)
 	player.weapon.reload_mult = skills.reload_mult()
+	player.weapon._spec_cache.clear()   # Steady Hand's kick is in each gun's worked-out spec: learnt or unlearnt, work it out again
 	inv.grow(skills.pack_size())
 	if not Net.dedicated:
 		hud.set_health(player.health / player.max_health, true)
@@ -9840,16 +9841,22 @@ func _spawn_near(kind: String, c: Vector3, rmin: float, rmax: float, anywhere :=
 	return _spawn_one(kind, c, rmin, rmax, anywhere, no_town)
 
 
-const VIGIL_CLEAR := 35.0   ## while a beacon burns, nothing rises this close to any pilgrim: it comes at them from the dark
+const VIGIL_CLEAR := 35.0   ## while a beacon burns, nothing rises this close to its keepers: it comes at them from the dark
+const VIGIL_NEAR := 110.0   ## a keeper is a pilgrim this near a burning beacon (short of a second front's camp, 120 m on)
 
-## While any beacon's vigil burns, a form never rises close to a pilgrim (a wave, a second front, the night's
-## own walkers, a fear-drawn thing): it is seen coming (0.40).
+## While a beacon's vigil burns, a form never rises close to a pilgrim keeping it (a wave, the night's own walkers,
+## a fear-drawn thing): it is seen coming (0.40). Pilgrims elsewhere (a quest, a ruin, a camp's second front) are
+## not keepers, so their foes rise as they always have.
 func _too_near_keeper(p: Vector3) -> bool:
 	if vigils.is_empty():
 		return false
 	for t in targets():
-		if Vector2(t.global_position.x - p.x, t.global_position.z - p.z).length() < VIGIL_CLEAR:
-			return true
+		var tp: Vector3 = t.global_position
+		if Vector2(tp.x - p.x, tp.z - p.z).length() >= VIGIL_CLEAR:
+			continue
+		for i in vigils:
+			if int(i) < beacon_nodes.size() and (beacon_nodes[int(i)].pos as Vector3).distance_to(tp) < VIGIL_NEAR:
+				return true
 	return false
 
 
