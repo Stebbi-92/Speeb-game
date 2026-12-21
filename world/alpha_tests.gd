@@ -1230,6 +1230,16 @@ func alpha_jams() -> void:
 	_check("clearing", wpn._clearing)
 	await get_tree().create_timer(Arms.CLEAR_T + 1.0).timeout
 	_check("cleared", not wpn.jammed() and not wpn._clearing)
+	# The blade drawn halfway through: the gun is still jammed when it is taken up again, and no round is lost
+	wpn.shells = 5
+	wpn.set_jammed(true)
+	wpn._switch = 0.0
+	wpn.reload_tap()
+	wpn.draw_blade()
+	await get_tree().create_timer(Arms.CLEAR_T + 1.0).timeout
+	_check("blade_stops_clearing", wpn.blade_out and wpn.jammed() and wpn.shells == 5, "shells=%d" % wpn.shells)
+	wpn.draw_named("pistol")
+	wpn.set_jammed(false)
 	w.arms.cond["pistol"] = 100.0
 	_check("cleaned", Arms.cond_of("pistol") == 100.0)
 	var d: Dictionary = WArms.clean(w.arms)
@@ -1269,6 +1279,20 @@ func alpha_pierce() -> void:
 	var thr3 := Arms.through(space, at + Vector3(0, 0, -3 + 0.4), Vector3.FORWARD, 0.6)
 	_check("thick_stops_rifle", thr3.is_empty())
 	block.queue_free()
+	# A timber wall of a camp lets a rifle round through; one of stone, or raised to stone, does not
+	var passed := []
+	for b in [["wall", 0], ["stonewall", 0], ["wall", 1]]:
+		var pc: Node3D = w.builder._make(b[0], false, b[1])
+		w.add_child(pc)
+		pc.global_position = at + Vector3(0, -1, -3)
+		for k in 3:
+			await get_tree().physics_frame
+		var rq := PhysicsRayQueryParameters3D.create(at, at + Vector3(0, 0, -6), 1)
+		var rh := space.intersect_ray(rq)
+		passed.append("missed" if rh.is_empty() else not Arms.through(space, rh.position, Vector3.FORWARD, 0.6).is_empty())
+		pc.queue_free()
+		await get_tree().physics_frame
+	_check("timber_yes_stone_no", passed == [true, false, false], str(passed))
 	# The ground itself is never gone through
 	var gy: float = w.terrain.height_at(w.player.global_position.x, w.player.global_position.z)
 	var thr4 := Arms.through(space, Vector3(w.player.global_position.x, gy, w.player.global_position.z), Vector3.DOWN, 0.6)
@@ -1358,11 +1382,13 @@ func alpha_handling() -> void:
 			harm.append(-1.0)
 			continue
 		for k in 240:   # up out of the ground first: till then nothing strikes it
-			if foe.collision_layer != 0 and foe.is_alive() and not foe.hidden:
+			# (and grown to its size: it comes up tiny, and a shot at it then can pass it by)
+			if foe.collision_layer != 0 and foe.is_alive() and not foe.hidden and foe.scale.x > 0.98:
 				break
 			await get_tree().physics_frame
 		foe.set_physics_process(false)
 		foe.set_process(false)
+		fwd = -cam.global_transform.basis.z   # aimed anew: the wait above is long enough to have moved
 		foe.global_position = cam.global_position + fwd * 8.0
 		var wall: StaticBody3D = null
 		if thick > 0.0:

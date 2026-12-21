@@ -648,6 +648,8 @@ func _make(k: String, is_ghost: bool, tier := 0, footing := true) -> Node3D:
 	body.collision_mask = 0
 	n.add_child(body)
 	n.set_meta("body", body)
+	if k == "stonewall" or tier > 0:
+		body.set_meta("hard", true)   # stone, iron and better stop every round; timber does not (Arms.through)
 	var m: Dictionary = w._m
 	if KIT_WALLS.has(k):
 		_kit_wall(n, body, k, tier, is_ghost, footing)
