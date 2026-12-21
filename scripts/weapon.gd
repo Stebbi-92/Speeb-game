@@ -694,6 +694,9 @@ func _process(delta: float) -> void:
 	if not enabled:
 		_set_aim(0.0, delta)
 		_spin = 0.0
+		_burst_left = 0   # put away mid-burst or mid-clear: neither goes on by itself
+		_clearing = false
+		braced = 0.0
 		player.carry_slow = 1.0
 		return
 	var s := spec()
@@ -812,7 +815,7 @@ func _process(delta: float) -> void:
 	if _holder.visible:
 		_anim_sync()
 	var fm := fire_mode()
-	if _burst_left > 0 and (_switch > 0.0 or _reloading or shells <= 0 or _clearing):
+	if _burst_left > 0 and (_switch > 0.0 or _reloading or shells <= 0 or _clearing or in_town or player.input_locked):
 		_burst_left = 0
 	if fm == "burst":
 		if holding and Input.is_action_just_pressed("fire") and _burst_left <= 0 and _switch <= 0.0 and _swing <= 0.0:
@@ -1247,7 +1250,7 @@ const UNLOAD_HOLD := 1.5
 func _hold_tick(delta: float) -> void:
 	if _r_held < 0.0:
 		return
-	if not Input.is_action_pressed("reload") or blade_out or player.input_locked:
+	if not enabled or not Input.is_action_pressed("reload") or blade_out or player.input_locked:
 		_r_held = -1.0
 		return
 	_r_held += delta

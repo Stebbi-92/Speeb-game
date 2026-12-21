@@ -1148,6 +1148,17 @@ func alpha_firemode() -> void:
 	wpn._burst_left = Arms.BURST
 	for k in 60:
 		await get_tree().physics_frame
+	var after_burst := wpn.shells
+	wpn._cool = 0.5
+	wpn._burst_left = Arms.BURST
+	w.player.relics.holster(true)
+	for k in 20:
+		await get_tree().physics_frame
+	w.player.relics.holster(false)
+	for k in 40:
+		await get_tree().physics_frame
+	_check("holster_ends_burst", wpn.shells == after_burst and wpn._burst_left == 0)
+	wpn.shells = after_burst
 	_check("burst_three", before - wpn.shells == 3, "fired=%d" % (before - wpn.shells))
 	wpn.switch_fire_mode()
 	_check("to_single", wpn.fire_mode() == "semi")
@@ -1217,10 +1228,7 @@ func alpha_jams() -> void:
 	_check("stuck_no_shot", wpn.shells == n)
 	wpn.reload_tap()
 	_check("clearing", wpn._clearing)
-	for k in 200:
-		if not wpn._clearing:
-			break
-		await get_tree().process_frame
+	await get_tree().create_timer(Arms.CLEAR_T + 1.0).timeout
 	_check("cleared", not wpn.jammed() and not wpn._clearing)
 	w.arms.cond["pistol"] = 100.0
 	_check("cleaned", Arms.cond_of("pistol") == 100.0)
