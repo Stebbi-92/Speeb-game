@@ -104,6 +104,17 @@ var _cyl_turn := 0.0
 var _last_quiet := 0.0   ## how far through the reload under way, for the hands
 var _melee_holder: Node3D
 var _torch: SpotLight3D          ## a gun's own weapon light (the pistol's), lit down the sight in the dark
+var _clearing := false     ## clearing a jam: the action worked by hand, the stuck round thrown out
+var _clear_t := 0.0
+var _burst_left := 0       ## rounds still to go in a burst under way
+var braced := 0.0          ## 0..1: the gun rested on a ledge, a rock or a crate (a grip-pod's legs out: steadier still)
+var _brace_t := 0.0
+var _r_held := -1.0        ## how long reload has been held (-1: not held)
+var _r_stage := 0          ## what the hold has done: 1 the rounds felt for, 2 the gun unloaded
+var _peek := 0.0           ## the ammo counter shown a while, when it is set to show only on a check
+var _rl_tac := false       ## the reload under way began with a round still in the chamber
+static var jams := 0       ## (for the tests)
+static var pierced := 0    ## shots that went through cover (for the tests)
 var _torch_lens: MeshInstance3D  ## where it shines from on the gun in hand (null: this gun has none)
 
 
@@ -181,10 +192,16 @@ func spec() -> Dictionary:
 		if sk:
 			var b: Dictionary = sk.use_bonus(g)
 			sp.dmg = float(sp.dmg) * b.dmg
-			sp.kick = float(sp.kick) * b.kick
+			sp.kick = float(sp.kick) * b.kick * float(sk.kick_mult())
 			sp.reload_t = float(sp.reload_t) * b.reload
 			sp.aim = float(sp.aim) * b.aim
 			sp.spread = float(sp.spread) * b.spread * WSkills.shot_spread(sk.shot_level())
+			# Mastery (0.40): a green hand cannot recover between shots as fast as the gun can fire; a held
+			# burst climbs faster in green hands; and the first shot after a pause flinches
+			if str(sp.mode) in ["semi", "pump", "bolt"]:
+				sp.rate = float(sp.rate) * float(b.get("rate", 1.0))
+			sp["burst_k"] = float(b.get("burst", 1.0))
+			sp["flinch"] = float(b.get("flinch", 1.0))
 		_spec_cache[g] = sp
 	return _spec_cache[g]
 
@@ -347,7 +364,7 @@ func set_ammo_state(d) -> void:
 	if st is Dictionary:
 		for g in st:
 			if ArmsDB.GUNS.has(g) and st[g] is Dictionary:
-				_st[g] = {"mag": clampi(int(st[g].get("mag", 0)), 0, Arms.mag_of(g)), "reserve": maxi(0, int(st[g].get("reserve", 0)))}
+				_st[g] = {"mag": clampi(int(st[g].get("mag", 0)), 0, Arms.mag_of(g) + (1 if g in CHAMBERED else 0)), "reserve": maxi(0, int(st[g].get("reserve", 0)))}
 	grenades = clampi(int(d.get("gren", grenades)), 0, int(ArmsDB.GRENADES[grenade].carry))
 	charges = clampi(int(d.get("gad", charges)), 0, int(ArmsDB.GADGETS[gadget].charges))
 	_ui()
@@ -359,14 +376,22 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not enabled or player.input_locked or get_tree().paused:
 		return
 	if e.is_action_pressed("reload"):
-		if not blade_out and not _reloading and shells >= capacity() and _inspect <= 0.0:
-			inspect()
-		else:
-			_start_reload()
+		# A tap reloads (or clears a jam); held, the hand feels how many rounds are left; held longer, it unloads
+		_r_held = 0.0
+		_r_stage = 0
+	elif e.is_action_released("reload"):
+		if _r_held >= 0.0 and _r_stage == 0:
+			reload_tap()
+		_r_held = -1.0
+	elif e.is_action_pressed("fire_mode"):
+		switch_fire_mode()
 	elif e.is_action_pressed("swap_gun"):
 		swap()
 	elif e.is_action_pressed("melee") and not in_town:
-		strike()
+		if _aim > 0.5 and not blade_out and spec().mode != "flame":
+			butt_strike()   # the gun shouldered: the butt, not the blade
+		else:
+			strike()
 	elif e.is_action_pressed("grenade") and not in_town:
 		throw_grenade()
 	elif e.is_action_pressed("gadget"):
@@ -400,6 +425,8 @@ func draw_blade() -> void:
 		return
 	blade_out = true
 	_reloading = false
+	_clearing = false   # or the jam would clear itself with the blade in hand, or on the next gun drawn
+	_burst_left = 0
 	_spin = 0.0
 	_switch = 0.25
 	player.get_parent().sfx("draw", -10)
@@ -428,11 +455,23 @@ func swap(to := -1) -> void:
 		_sheathe()
 		return
 	_reloading = false
+	_clearing = false
+	_burst_left = 0
 	cur = to if to >= 0 and to < guns.size() else (cur + 1) % guns.size()
 	_switch = 0.35
 	_spin = 0.0
 	_show_model()
 	player.get_parent().sfx("shell", -12)
+	_ui()
+
+
+## Taken up again out of empty hands: what was put away comes back up as it was.
+func drawn() -> void:
+	_reloading = false
+	_spin = 0.0
+	_inspect = 0.0
+	_switch = 0.35
+	player.get_parent().sfx("draw" if blade_out else "shell", -12)
 	_ui()
 
 
@@ -459,12 +498,32 @@ func _inspect_pose(delta: float) -> void:
 		_holder.rotation.y = 0.0
 
 
+## Reload pressed and let go quickly: clears a jam, turns a full gun over in the hands, or reloads.
+func reload_tap() -> void:
+	if blade_out:
+		return
+	if jammed():
+		_start_clear()
+	elif not _reloading and shells >= capacity() and _inspect <= 0.0:
+		inspect()
+	else:
+		_start_reload()
+
+
 func _start_reload() -> void:
 	_stop_inspect()
-	if blade_out or shells >= capacity() or reserve <= 0 or _reloading:
+	if blade_out or shells >= capacity() or reserve <= 0 or _reloading or _clearing:
+		return
+	if jammed():
+		_start_clear()
 		return
 	_reloading = true
 	_reload_t = float(spec().reload_t) * reload_mult
+	# A round still in the chamber: only the magazine changes, a little quicker, and that round stays (30 + 1).
+	# Run dry, the bolt must be worked too.
+	_rl_tac = shells > 0 and gun() in CHAMBERED and spec().reload != "shell"
+	if gun() in CHAMBERED and spec().reload != "shell":
+		_reload_t *= TACTICAL_K if _rl_tac else EMPTY_K
 	_reload_len = _reload_t
 	_rl_out = false
 	_rl_spent = false
@@ -569,9 +628,24 @@ func shot_spread() -> float:
 		spread *= 1.4
 	if s.mode in ["auto", "spin"]:
 		spread *= 1.0 + _climb * 0.6
-	spread *= 1.0 + _bloom * (1.0 - 0.8 * _aim)
+	spread *= 1.0 + _bloom * (1.0 - 0.8 * _aim / maxf(1.0, heft_now()))   # down the sight a heavy gun still wanders
 	spread *= player.steady()   # crouched and still, the gun holds a little truer
+	if _quiet > 0.6:
+		spread *= float(s.get("flinch", 1.0))   # the first shot after a pause: a green hand braces for the bang
 	return spread
+
+
+## How much more a heavy gun bucks than its kick alone (0.40): a belt gun or a minigun fired from the shoulder
+## is a fight to hold. What tames the kick (a stock, a brake, a heavy barrel: the gun's kick mods) and a foregrip
+## take the heft down with it, so the parts are what make it manageable. 1 for the guns that are not heavy.
+func heft_now() -> float:
+	var base := float(ArmsDB.GUNS.get(gun(), {}).get("heft", 1.0))
+	if base <= 1.0:
+		return 1.0
+	var tame := float(spec().kick) / maxf(0.01, float(ArmsDB.GUNS[gun()].kick))   # the parts' kick mods, all together
+	if fitted("foregrip"):
+		tame *= 0.75
+	return 1.0 + (base - 1.0) * clampf(tame, 0.2, 1.5)
 
 
 ## A gun's sideways kick, shot by shot: the same every time for that gun.
@@ -614,9 +688,17 @@ func _process(delta: float) -> void:
 	_quiet += delta
 	_recharge(delta)
 	_heal(delta)
+	_hold_tick(delta)
+	if _peek > 0.0:
+		_peek -= delta
+		if _peek <= 0.0:
+			_ui()
 	if not enabled:
 		_set_aim(0.0, delta)
 		_spin = 0.0
+		_burst_left = 0   # put away mid-burst or mid-clear: neither goes on by itself
+		_clearing = false
+		braced = 0.0
 		player.carry_slow = 1.0
 		return
 	var s := spec()
@@ -712,10 +794,19 @@ func _process(delta: float) -> void:
 		player.carry_slow = float(s.get("slow", 1.0))
 	else:
 		player.carry_slow = 1.0
-	if _inspect > 0.0 and (holding or _aim > 0.05 or _reloading or blade_out or _switch > 0.0 or _swing > 0.0):
+	if _inspect > 0.0 and (holding or _aim > 0.05 or _reloading or _clearing or blade_out or _switch > 0.0 or _swing > 0.0):
 		_stop_inspect()
+	_brace_t -= delta
+	if _brace_t <= 0.0:
+		_brace_t = 0.12
+		var was_b := braced > 0.5
+		braced = _brace_check()
+		if braced > 0.5 and not was_b:
+			player.get_parent().sfx("shell", -18, null, 0.55)   # set down on the ledge
 	if _inspect > 0.0:
 		_inspect_pose(delta)
+	elif _clearing:
+		_clear_pose(delta)
 	elif _reloading:
 		_reload_pose(1.0 - _reload_t / maxf(_reload_len, 0.01), delta)
 		_reload_t -= delta
@@ -723,7 +814,18 @@ func _process(delta: float) -> void:
 			_reload_step()
 	else:
 		_reload_rest(delta)
-	if holding and _switch <= 0.0 and _swing <= 0.0 and (s.mode != "semi" or Input.is_action_just_pressed("fire")):
+	if _holder.visible:
+		_anim_sync()
+	var fm := fire_mode()
+	if _burst_left > 0 and (_switch > 0.0 or _reloading or shells <= 0 or _clearing or in_town or player.input_locked):
+		_burst_left = 0
+	if fm == "burst":
+		if holding and Input.is_action_just_pressed("fire") and _burst_left <= 0 and _switch <= 0.0 and _swing <= 0.0:
+			_burst_left = BURST
+		if _burst_left > 0 and _cool <= 0.0:
+			_burst_left -= 1
+			_try_fire()
+	elif holding and _switch <= 0.0 and _swing <= 0.0 and ((s.mode != "semi" and fm != "semi") or Input.is_action_just_pressed("fire")):
 		_try_fire()
 	_trickle_back(delta)
 
@@ -942,12 +1044,14 @@ func _reload_step() -> void:
 			_reloading = false
 			lvl.sfx("pump", -4)
 	else:
-		var n := mini(capacity() - shells, reserve)
+		var n := mini(capacity() + (1 if _rl_tac else 0) - shells, reserve)
 		shells += n
 		if not Net.unlimited_ammo():
 			reserve -= n
 		_reloading = false
 		lvl.sfx("pump", -6, null, 1.3)
+		if gun() in CHAMBERED and not _rl_tac:
+			get_tree().create_timer(0.12, false).timeout.connect(func(): lvl.sfx("pump", -7, null, 1.12))   # the bolt let go
 	_ui()
 
 
@@ -1027,6 +1131,281 @@ func _set_aim(target: float, delta: float) -> void:
 	_show_dots()
 
 
+## Guns whose bolt closes on a round: reloaded before they run dry, one stays in the chamber (a magazine and one)
+const CHAMBERED := ["pistol", "pistol9", "smg", "machine_gun", "carbine", "sniper", "autoshotgun"]
+const TACTICAL_K := 0.85   ## a magazine changed with a round still in the chamber: nothing to work
+const EMPTY_K := 1.1       ## run dry: the bolt must be worked as well
+
+## The settings each automatic's selector has, in the order the switch goes round
+const FIRE_MODES := {"smg": ["auto", "burst", "semi"], "machine_gun": ["auto", "burst", "semi"], "pistol9": ["auto", "semi"], "lmg": ["auto", "semi"]}
+const FIRE_MODE_NAMES := {"auto": "Full auto", "burst": "Burst", "semi": "Single"}
+const BURST := 3
+
+
+## The fire mode the gun in hand is set to ("" if it has no selector).
+func fire_mode() -> String:
+	var ms: Array = FIRE_MODES.get(gun(), [])
+	if ms.is_empty():
+		return ""
+	var fm = Game.arms_now().get("fmode", {})
+	var m := str(fm.get(gun(), ms[0])) if fm is Dictionary else str(ms[0])
+	return m if m in ms else str(ms[0])
+
+
+## Turns the selector to the next setting.
+func switch_fire_mode() -> void:
+	var ms: Array = FIRE_MODES.get(gun(), [])
+	if ms.size() < 2 or blade_out:
+		return
+	var nxt := str(ms[(ms.find(fire_mode()) + 1) % ms.size()])
+	var a: Dictionary = Game.arms_now()
+	if not a.get("fmode") is Dictionary:
+		a["fmode"] = {}
+	a.fmode[gun()] = nxt
+	_burst_left = 0
+	player.get_parent().sfx("shell", -16, null, 1.7)
+	if Game.main and Game.main.hud:
+		Game.main.hud.notify("%s: %s" % [spec().name, FIRE_MODE_NAMES[nxt]])
+	_ui()
+
+
+## Shots from new to worn right out, by gun. Wear is kept only in the waste.
+const LIFE := {"pistol": 1500, "pistol9": 2000, "revolver": 1500, "hand_cannon": 600, "smg": 2500, "machine_gun": 3000,
+	"lmg": 4000, "minigun": 6000, "shotgun": 1200, "autoshotgun": 1200, "sniper": 800, "carbine": 1000}
+const JAM_FROM := 60.0   ## below this condition a gun begins to jam
+const JAM_MAX := 0.05    ## the chance a shot leaves the gun jammed when it is worn right out
+const CLEAR_T := 1.2     ## seconds to clear a jam (quicker with practice)
+const CLEAN_COST := {"oil": 1, "cloth": 1}   ## cleaned and oiled at a workbench: as good as new
+
+
+## How a gun has worn, 100 new to 0 worn out.
+static func cond_of(g: String) -> float:
+	var c = Game.arms_now().get("cond", {})
+	return clampf(float(c.get(g, 100.0)), 0.0, 100.0) if c is Dictionary else 100.0
+
+
+static func jam_chance(c: float) -> float:
+	if c >= JAM_FROM:
+		return 0.0
+	var k := (JAM_FROM - c) / JAM_FROM
+	return JAM_MAX * k * k
+
+
+func jammed() -> bool:
+	return bool(_st.get(gun(), {}).get("jam", false))
+
+
+func set_jammed(v: bool) -> void:
+	if _st.has(gun()):
+		_st[gun()]["jam"] = v
+	_ui()
+
+
+## Each shot wears the gun a little (better-worked guns slower); a worn one may stick on the next round.
+func _wear_shot(g: String) -> void:
+	if not Game.wasteland or not LIFE.has(g):
+		return
+	var a: Dictionary = Game.arms_now()
+	if not a.get("cond") is Dictionary:
+		a["cond"] = {}
+	var c := maxf(0.0, cond_of(g) - 100.0 / float(LIFE[g]) * (1.0 - 0.12 * Game.tier_of(g)))
+	a.cond[g] = c
+	if randf() < jam_chance(c):
+		jams += 1
+		set_jammed(true)
+
+
+func _start_clear() -> void:
+	if _clearing or not jammed():
+		return
+	_stop_inspect()
+	_reloading = false
+	_clearing = true
+	var b := 1.0
+	var sk = _skills()
+	if sk:
+		b = float(sk.use_bonus(gun()).reload)
+	_clear_t = CLEAR_T * b
+	player.get_parent().sfx("mag_grab", -12, null, 0.9)
+
+
+## The gun tipped over and the action worked hard: the stuck round flicked out.
+func _clear_pose(delta: float) -> void:
+	_clear_t -= delta
+	var e := clampf(_clear_t * 4.0, 0.0, 1.0)
+	_holder.rotation.z = lerpf(_holder.rotation.z, 0.7 * e, delta * 10.0)
+	_holder.position += Vector3(-0.04, 0.03, 0.04) * e
+	if _clear_t <= 0.0:
+		_clearing = false
+		if shells > 0:
+			shells -= 1   # the stuck round is lost
+		_eject()
+		player.get_parent().sfx("pump", -5, null, 1.15)
+		set_jammed(false)
+
+
+## Reload held: past a moment the hand feels how many rounds are left; held on, the gun is unloaded into the pack.
+const CHECK_HOLD := 0.45
+const UNLOAD_HOLD := 1.5
+
+
+func _hold_tick(delta: float) -> void:
+	if _r_held < 0.0:
+		return
+	if not enabled or not Input.is_action_pressed("reload") or blade_out or player.input_locked:
+		_r_held = -1.0
+		return
+	_r_held += delta
+	if _r_stage == 0 and _r_held >= CHECK_HOLD:
+		_r_stage = 1
+		check_ammo()
+	elif _r_stage == 1 and _r_held >= UNLOAD_HOLD:
+		_r_stage = 2
+		unload()
+
+
+## Feels the magazine: a practised hand knows the count; a green one only roughly.
+func check_ammo() -> String:
+	if blade_out:
+		return ""
+	inspect()
+	_peek = 2.5
+	var cap := maxi(1, capacity())
+	var k := float(shells) / float(cap)
+	var sk = _skills()
+	var lv: int = int(sk.use_level(gun())) if sk else 9
+	var says := ""
+	if shells <= 0:
+		says = "Empty."
+	elif lv >= 3 or cap <= 8:
+		says = "%d in the gun." % shells
+	elif k > 0.85:
+		says = "It feels full."
+	elif k > 0.6:
+		says = "Most of a magazine."
+	elif k > 0.35:
+		says = "About half."
+	else:
+		says = "Only a few left."
+	if jammed():
+		says += " It is jammed."
+	if Game.main and Game.main.hud:
+		Game.main.hud.notify(says)
+	_ui()
+	return says
+
+
+## Takes every round out of the gun and back into the pack.
+func unload() -> void:
+	if blade_out or _reloading or shells <= 0 or spec().mode == "flame":
+		return
+	_stop_inspect()
+	_clearing = false
+	var n := shells
+	shells = 0
+	if not Net.unlimited_ammo():
+		reserve += n
+	set_jammed(false)
+	player.get_parent().sfx("mag_grab", -10, null, 0.95)
+	if Game.main and Game.main.hud:
+		Game.main.hud.notify("Unloaded: %d back in the pack." % n)
+	_ui()
+
+
+## How deep a piece of cover a round from this gun goes through: harder loads further, soft ones less.
+const PEN := {"pistol": 0.1, "pistol9": 0.08, "smg": 0.1, "revolver": 0.22, "hand_cannon": 0.05, "shotgun": 0.04, "autoshotgun": 0.04,
+	"machine_gun": 0.3, "carbine": 0.4, "lmg": 0.45, "minigun": 0.3, "sniper": 0.6}
+
+
+func pen_depth(g: String, s: Dictionary) -> float:
+	return float(PEN.get(g, PEN.get(ArmsDB.look(g), 0.0))) * clampf(0.5 + 0.5 * float(s.get("pierce", 1.0)), 0.5, 2.0)
+
+
+## Sends a round on its way from `from`, with `left` metres still to go.
+func _loose(s: Dictionary, origin: Vector3, dir: Vector3, from: Vector3, left: float, dmg_m: float, pen: float) -> void:
+	var b := Slug.new()
+	b.arms = self
+	b.gun_id = gun()
+	b.origin = origin
+	b.dir = dir
+	b.speed = float(MUZZLE.get(gun(), MUZZLE.get(ArmsDB.look(gun()), 340.0)))
+	b.grav = GRAVITY * float(CALIBER.get(ArmsDB.look(gun()), ["", 1.0])[1])
+	b.left = left
+	b.dmg = float(s.dmg) * dmg_m
+	b.falloff = float(s.falloff)
+	b.crit = float(s.crit)
+	b.pierce = float(s.get("pierce", 1.0))
+	b.pen = pen
+	b.harm = "shot" if int(s.pellets) > 1 else "bullet"
+	b.shooter = player
+	player.get_parent().add_child(b)
+	b.global_position = from
+
+
+## Whether a round that struck cover at `at`, going along dir, comes out the far side within depth.
+## Returns {"out": where it leaves, "k": the share of its force kept}, or {} when it stays in.
+static func through(space: PhysicsDirectSpaceState3D, at: Vector3, dir: Vector3, depth: float) -> Dictionary:
+	if depth <= 0.0:
+		return {}
+	# Looked for from beyond: the far face of the cover, back toward where it went in
+	var q := PhysicsRayQueryParameters3D.create(at + dir * (depth + 0.02), at + dir * 0.005, 1)
+	q.hit_back_faces = false
+	q.hit_from_inside = false
+	var r := space.intersect_ray(q)
+	if r.is_empty() or (r.collider as Object).has_meta("hard"):
+		return {}   # out of reach, or built of stone or iron (WBuilder): no round goes through that
+	var thick := at.distance_to(r.position)
+	if thick > depth:
+		return {}
+	return {"out": r.position + dir * 0.03, "k": 1.0 - 0.6 * thick / depth}
+
+
+## Rested: the gun is shouldered, still, and there is a ledge, a rock or a crate top just under it.
+const BRACE_REST := 0.7   ## the kick left resting a gun on something
+const BRACE_POD := 0.35   ## and with a grip-pod's legs out
+
+
+func _brace_check() -> float:
+	if _aim < 0.6 or blade_out or player.cur_speed > 0.6 or not player.is_inside_tree():
+		return 0.0
+	var cam := player.cam
+	var fwd := -cam.global_transform.basis.z
+	var flat := Vector3(fwd.x, 0.0, fwd.z)
+	if flat.length() < 0.3:
+		return 0.0
+	flat = flat.normalized()
+	var from := cam.global_position + flat * 0.55 + Vector3.UP * 0.05
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 0.7, 1)
+	q.exclude = [player.get_rid()]
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	if r.is_empty() or (r.normal as Vector3).y < 0.6:
+		return 0.0
+	var drop := from.y - (r.position as Vector3).y
+	return 1.0 if drop > 0.15 and drop < 0.62 else 0.0
+
+
+## Melee with the gun shouldered: the butt driven forward. Little harm, but it rocks what it meets back on its heels.
+const BUTT_BLOW := {"dmg": 16.0, "reach": 2.1, "arc": 0.65, "harm": "blunt", "pierce": 1.0}
+const BUTT_COST := 6.0
+static var butts := 0   ## (for the tests)
+
+
+func butt_strike() -> void:
+	if _melee_cool > 0.0 or _swing > 0.0 or _clearing:
+		return
+	if not player.spend(BUTT_COST):
+		return
+	butts += 1
+	_melee_cool = 0.6
+	_reloading = false
+	_burst_left = 0
+	_kick = minf(1.0, _kick + 0.6)   # thrust forward and back
+	var m: Dictionary = BUTT_BLOW.duplicate()
+	m.dmg = float(m.dmg) * clampf(sqrt(heft_now()), 0.8, 1.6)
+	player.get_parent().sfx("swing", -9, null, 0.75)
+	get_tree().create_timer(0.1, false).timeout.connect(func(): _melee_hit(m, true, false))
+
+
 func _ui() -> void:
 	if not enabled:
 		return
@@ -1037,6 +1416,14 @@ func _ui() -> void:
 		line = "%s   hold to swing hard, aim to guard" % ArmsDB.MELEE[melee].name
 	else:
 		hud.set_ammo(shells, capacity(), reserve if not Net.unlimited_ammo() else -2)
+		if not Game.ammo_counter and _peek <= 0.0:
+			hud.ammo_label.text = ""   # set to show only when the rounds are felt for (hold reload)
+		if fire_mode() != "":
+			line += "  [%s]" % FIRE_MODE_NAMES[fire_mode()]
+		if jammed():
+			line += "  JAMMED"
+		elif Game.wasteland and Arms.cond_of(gun()) < JAM_FROM:
+			line += "  (worn)"
 		for m in Game.mounts_of(gun()):
 			line += " · " + ArmsDB.ATTACHMENTS[m].name
 	line += "     %s %d     %s %d" % [ArmsDB.GRENADES[grenade].name.split(" ")[0], grenades, ArmsDB.GADGETS[gadget].name, charges]
@@ -1108,6 +1495,7 @@ func sway_amp(scoped: bool) -> float:
 	if sk:
 		amp *= (1.0 - 0.055 * sk.use_level(g)) * WSkills.shot_sway(sk.shot_level())
 	amp *= player.steady()
+	amp *= lerpf(1.0, 0.3 if fitted("bipod") else 0.6, braced)
 	return amp
 
 
@@ -1185,7 +1573,7 @@ const SHOT_DB := {
 	"pistol9": 0.5,        # 9x19 pistol, ~160
 	"shotgun": 5.5,        # 12 gauge, 18.5 in, ~161.5: the heaviest low end, in its file
 	"autoshotgun": 6.0,    # 12 gauge, 18.5 in, ~161.5
-	"revolver": 9.0,       # .357 Magnum, ~164
+	"revolver": 10.0,      # .454 Casull (0.40: was a .357, ~164), ~165
 	"hand_cannon": 9.5,    # sawed-off 12 gauge, ~165.5: louder and harsher (played a little higher)
 	"machine_gun": 8.0,    # 5.56x45, 14.5 in, ~165.5
 	"carbine": 12.0,       # 7.62x51, 22 in, ~167 (the rifle's take, deepened)
@@ -1331,7 +1719,15 @@ var hands_full := false   ## carrying something in both hands (a beacon ember): 
 
 func _try_fire() -> void:
 	var s := spec()
-	if _cool > 0.0 or hands_full:
+	if _cool > 0.0 or hands_full or _clearing:
+		return
+	if jammed():
+		# Stuck: the trigger falls on nothing
+		_cool = 0.35
+		_burst_left = 0
+		player.get_parent().sfx("shell", -12, null, 0.6)
+		if Game.main and Game.main.hud:
+			Game.main.hud.notify("Jammed. Reload to clear it.")
 		return
 	if shells <= 0:
 		if reserve <= 0:
@@ -1353,22 +1749,30 @@ func _try_fire() -> void:
 	_cool = float(s.rate)
 	var steady := 0.65 if fitted("foregrip") else 1.0
 	steady *= 1.0 - 0.15 * player.crouch_k   # crouched, it kicks a little less
-	_kick = minf(1.0, _kick + float(s.kick) * (0.35 if s.mode in ["auto", "spin"] else 1.0))
-	player.shake(0.18 * float(s.kick) * (1.0 - 0.5 * _aim) * steady)
+	steady *= lerpf(1.0, BRACE_POD if fitted("bipod") else BRACE_REST, braced)   # rested on something
+	var heft := heft_now()
+	if heft > 1.0:
+		steady *= 1.0 - 0.25 * player.crouch_k   # a heavy gun is held best braced low
+	_kick = minf(1.0, _kick + float(s.kick) * (0.35 if s.mode in ["auto", "spin"] else 1.0) * sqrt(heft))
+	player.shake(0.18 * float(s.kick) * (1.0 - 0.5 * _aim) * steady * heft)
 	var climb := 0.045 * float(s.kick) * (1.0 - 0.5 * _aim) * steady
 	if s.mode in ["auto", "spin"]:
 		# A held burst climbs, each gun by its own kick, and the climb stops growing once it is at its worst
 		# (it grew without end before: the minigun reached about 68 degrees a second; polish pass, 4.3)
 		_climb = minf(_climb + 0.1, CLIMB_MAX)
-		climb = (0.008 + 0.006 * _climb) * steady * clampf(float(s.kick) / AUTO_KICK, 0.5, 1.5)
+		climb = (0.008 + 0.006 * _climb) * steady * clampf(float(s.kick) / AUTO_KICK, 0.5, 1.5) * heft * float(s.get("burst_k", 1.0))
 	var was := player.pitch
 	player.pitch = minf(player.pitch + climb, 1.45)
-	_pull = minf(_pull + player.pitch - was, 0.4)
+	_pull = minf(_pull + player.pitch - was, 0.4 * sqrt(heft))
 	# Each gun pulls sideways in its own fixed way, so the pull can be learned and held against
 	var pat := kick_pattern(gun())
-	player.yaw += float(pat[_string % pat.size()]) * float(s.kick) * 0.011 * (1.0 - 0.45 * _aim) * steady
+	player.yaw += float(pat[_string % pat.size()]) * float(s.kick) * 0.011 * (1.0 - 0.45 * _aim) * steady * heft
+	# ...and a heavy one also bucks where it will, more than any pattern can be held against
+	if heft > 1.0:
+		player.yaw += randf_range(-1.0, 1.0) * 0.006 * (heft - 1.0) * (1.0 - 0.3 * _aim) * steady
+		player.pitch = minf(player.pitch + randf_range(0.0, 1.0) * 0.004 * (heft - 1.0) * steady, 1.45)
 	_string += 1
-	_bloom = minf(1.6, _bloom + float(s.kick) * (0.12 if s.mode in ["auto", "spin"] else 0.45))
+	_bloom = minf(1.6 * sqrt(heft), _bloom + float(s.kick) * (0.12 if s.mode in ["auto", "spin"] else 0.45) * heft)
 	var lvl = player.get_parent()
 	var quiet := fitted("suppressor") or Game.mounts_of(gun()).any(func(m): return bool(ArmsDB.ATTACHMENTS.get(m, {}).get("quiet", false)))
 	if s.mode != "flame":
@@ -1410,7 +1814,9 @@ func _try_fire() -> void:
 	var origin := cam.global_position
 	var fwd := -cam.global_transform.basis.z
 	Net.fx("gun:%s%s" % [gun(), ":s" if quiet else ""], origin, fwd)
+	WEars.shot(lvl, gun(), quiet, null)
 	lvl.shots += 1
+	_wear_shot(gun())
 	# The spent case flies out of the side (a pump or a bolt throws it when worked; a revolver keeps them)
 	var cd := case_delay(gun())
 	if cd > 0.0:
@@ -1447,29 +1853,34 @@ func _try_fire() -> void:
 		var r := space.intersect_ray(q)
 		if r.is_empty():
 			if float(s.range) > near:
-				var b := Slug.new()
-				b.arms = self
-				b.gun_id = gun()
-				b.origin = origin
-				b.dir = dir
-				b.speed = float(MUZZLE.get(gun(), MUZZLE.get(ArmsDB.look(gun()), 340.0)))
-				b.grav = GRAVITY * float(CALIBER.get(ArmsDB.look(gun()), ["", 1.0])[1])
-				b.left = float(s.range) - near
-				b.dmg = float(s.dmg) * dmg_m
-				b.falloff = float(s.falloff)
-				b.crit = float(s.crit)
-				b.pierce = float(s.get("pierce", 1.0))
-				b.harm = "shot" if int(s.pellets) > 1 else "bullet"
-				b.shooter = player
-				lvl.add_child(b)
-				b.global_position = origin + dir * near
+				_loose(s, origin, dir, origin + dir * near, float(s.range) - near, dmg_m, pen_depth(gun(), s))
 			continue
 		var target = r.collider
+		var kept := 1.0
+		if not (target and target.has_method("hurt")):
+			# Struck cover: a round with force enough goes through thin wood or sheet, and on, weaker
+			var thr := Arms.through(space, r.position, dir, pen_depth(gun(), s))
+			if not thr.is_empty():
+				lvl.puff(r.position, r.normal)
+				var q2 := PhysicsRayQueryParameters3D.create(thr.out, thr.out + dir * maxf(0.0, near - origin.distance_to(thr.out)), 1 | 2)
+				q2.exclude = [player.get_rid()]
+				var r2 := space.intersect_ray(q2)
+				pierced += 1
+				kept = float(thr.k)
+				if r2.is_empty():
+					# Nothing close behind it: on it flies, weaker
+					# (from the far face at the nearest: cover at the very edge of the near reach ends past it)
+					var on := maxf(near, origin.distance_to(thr.out))
+					if float(s.range) > on:
+						_loose(s, origin, dir, origin + dir * on, float(s.range) - on, dmg_m * kept, 0.0)
+					continue
+				r = r2
+				target = r2.collider
 		var dist := origin.distance_to(r.position)
 		var fall := 1.0
 		if float(s.falloff) > 0.0:
 			fall = clampf(1.4 - dist / float(s.falloff), 0.35, 1.0)
-		var dmg := float(s.dmg) * fall * dmg_m
+		var dmg := float(s.dmg) * fall * dmg_m * kept
 		if target and target.has_method("weak_point"):
 			# A shot to the head does more, and is marked so
 			var wp: Array = target.weak_point()
@@ -1777,7 +2188,7 @@ func strike(heavy := false) -> void:
 	get_tree().create_timer(0.24 if heavy else 0.12, false).timeout.connect(func(): _melee_hit(m, heavy))
 
 
-func _melee_hit(m: Dictionary, heavy := false) -> void:
+func _melee_hit(m: Dictionary, heavy := false, blade := true) -> void:
 	if not is_instance_valid(player):
 		return
 	var lvl = player.get_parent()
@@ -1807,12 +2218,13 @@ func _melee_hit(m: Dictionary, heavy := false) -> void:
 		player.shake(0.3 if heavy else 0.15)
 		LesserSpeeb.harm_pierce = float(m.get("pierce", 1.0))
 		LesserSpeeb.harm_heavy = heavy
-		LesserSpeeb.harm_arm = melee
+		LesserSpeeb.harm_arm = melee if blade else ""   # the butt is only a butt: not the hand cannon's shot, which staggers anything
 		Arms.deal(hits, fwd, str(m.get("harm", "blade")))
 		LesserSpeeb.harm_pierce = 1.0
 		LesserSpeeb.harm_heavy = false
 		LesserSpeeb.harm_arm = ""
-		_practise("blade", hits)
+		if blade:
+			_practise("blade", hits)
 		_hit_stop(0.09 if heavy else 0.05, hits.keys())
 	elif not r.is_empty():
 		lvl.puff(r.position, r.normal)
@@ -2502,7 +2914,7 @@ const ACC := {
 	"compensator": {"pistol": "Compensator 1", "pistol9": "Compensator 1", "revolver": "Compensator 1", "shotgun": "Compensator 1", "sniper": "Compensator 3", "lmg": "Compensator 3", "": "Compensator 4"},
 	"muzzle_brake": "Compensator 2",
 	"flash_hider": {"pistol": "Flashhider", "pistol9": "Flashhider", "revolver": "Flashhider", "": "Flashhider 2"},
-	"foregrip": "Cube_001", "angled_grip": "Cube", "slim_grip": "Plane",
+	"foregrip": "Cube_001", "angled_grip": "Cube", "slim_grip": "Plane", "bipod": "Plane",
 }
 ## How deep the cut in each sight's foot is (the rail's height it takes in), measured from the pack.
 const SIGHT_CUT := {"red_dot": 0.008, "reflex": 0.0072, "holo": 0.008, "scope": 0.0068, "combat_scope": 0.0092}
@@ -2633,7 +3045,7 @@ func _top_near(n: Node3D, g: String, z0: float, z1: float) -> float:
 
 ## What a new part looks like when it is drawn in plain shapes (the gilded arms)
 const ACC_FAMILY := {"reflex": "red_dot", "holo": "red_dot", "combat_scope": "scope", "heavy_suppressor": "suppressor",
-	"compensator": "suppressor", "muzzle_brake": "suppressor", "flash_hider": "suppressor", "angled_grip": "foregrip", "slim_grip": "foregrip"}
+	"compensator": "suppressor", "muzzle_brake": "suppressor", "flash_hider": "suppressor", "angled_grip": "foregrip", "slim_grip": "foregrip", "bipod": "foregrip"}
 static var _acc_inst: Node3D = null
 
 
@@ -3003,7 +3415,7 @@ func _rig_gun(g: String, n: Node3D) -> float:
 const ANIM_GUNS := {
 	"lmg": ["lmg_anim", 0.97, Vector3(0, 10, 6.3), 0.09, {"fire": [0, 10], "reload": [11, 164], "ready": [331, 377],
 		"idle": [378, 425]}],
-	# A .357 with its own crane, cylinder, hammer and rounds; no arms of its own, so ours hold it as any pistol.
+	# A big-bore revolver (fired as a .454) with its own crane, cylinder, hammer and rounds; no arms of its own, so ours hold it as any pistol.
 	# Its point is its trigger, in the model's own space (it is made four times life size, barrel along +Z).
 	"revolver": ["python", 0.29, Vector3(0.01, 0.116, -0.462), 0.053, {"proc": true}, ["Reload Bones", "SpeedLoader", "Shell1", "Shell2", "Shell3", "Shell4", "Shell5", "Shell6",
 		"SL_Bullet1", "SL_Bullet2", "SL_Bullet3", "SL_Bullet4", "SL_Bullet5", "SL_Bullet6"]],
@@ -3089,9 +3501,16 @@ func _anim_gun(g: String, n: Node3D) -> float:
 
 ## Runs a moving gun's motion for this moment: the reload through its length, a shot's kick just after
 ## firing, and its idle breathing the rest of the time.
+var _anim_frame := -1
+
 func _anim_sync() -> void:
 	if _model == null or not _model.has_meta("anim"):
 		return
+	# Once a frame, whether the arms asked for it or not: a gun's own motion (the belt gun's reload) ran only
+	# when our arms were being posed, so with them not drawn it stood still on its first idle frame (0.40)
+	if Engine.get_process_frames() == _anim_frame:
+		return
+	_anim_frame = Engine.get_process_frames()
 	var ap: AnimationPlayer = _model.get_meta("anim")
 	var mv: Dictionary = _model.get_meta("anim_moves")
 	if mv.has("proc"):
@@ -4001,11 +4420,17 @@ class Slug extends Node3D:
 	var falloff := 0.0
 	var crit := 1.0
 	var pierce := 1.0
+	var pen := 0.0    ## how deep a piece of cover it can still go through (once)
 	var harm := "bullet"
 	var grav := 0.0   ## how fast it falls (m/s each second); the shot's first NEAR metres are counted as flown
 	var vel := Vector3.ZERO
 
+	var _carried := false   ## already in flight (gone through cover): no head start to count
+
 	func _ready() -> void:
+		if _carried:
+			look_at(global_position + dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
+			return
 		var t0 := Arms.NEAR / maxf(speed, 1.0)
 		vel = dir * speed + Vector3.DOWN * grav * t0
 		global_position += Vector3.DOWN * 0.5 * grav * t0 * t0
@@ -4050,6 +4475,28 @@ class Slug extends Node3D:
 		if not (target and target.has_method("hurt")):
 			if lvl.has_method("puff"):
 				lvl.puff(r.position, r.normal)
+			var thr := Arms.through(get_world_3d().direct_space_state, r.position, dir, pen)
+			if not thr.is_empty():
+				# Through: on it goes from the far side, weaker, and no further cover will it pass
+				Arms.pierced += 1
+				var on := Slug.new()
+				on.arms = arms
+				on.shooter = shooter
+				on.gun_id = gun_id
+				on.origin = origin
+				on.dir = dir
+				on.speed = vel.length()
+				on.grav = grav
+				on.vel = vel
+				on.left = left
+				on.dmg = dmg * float(thr.k)
+				on.falloff = falloff
+				on.crit = crit
+				on.pierce = pierce
+				on.harm = harm
+				on._carried = true
+				lvl.add_child(on)
+				on.global_position = thr.out
 			return
 		var hits := {target: d}
 		if "hits" in lvl:

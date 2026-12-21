@@ -2427,7 +2427,7 @@ func _net_tick(delta: float) -> void:
 		_pose_t = 0.05
 		var r = player.relics
 		Net.send_pose([player.global_position, player.yaw, player.pitch, downed, player.health / player.max_health,
-			r.current() if r and player.armed else "", player.armed, r.lantern_lit if r else false,
+			r.current() if r and player.armed and not r.holstered else "", player.armed and not (r and r.holstered), r.lantern_lit if r else false,
 			player.weapon.gun() if player.weapon else "shotgun",
 			Game.mounts_of(player.weapon.gun()) if player.weapon else [],
 			_cat_pose(), _smoking_now(), player.crouched, _kit_pose(), _smoke_left()])
@@ -2545,8 +2545,25 @@ func _w_renown(by: int, n: int) -> void:
 	renowns[by] = n
 
 
+## A foe's firearms, by the gun each is like: [sound, pitch].
+const FOE_GUNS := {"shotgun": ["shotgun", 0.95], "sniper": ["sniper", 1.0], "lmg": ["mg", 0.85]}
+
+## A foe fires: as loud as its round, and it rings the ears near it as a pilgrim's gun would. Foes act on the host
+## alone, so the host tells the others, and each hears it (and minds their own ears) where they stand.
+func foe_shot(g: String, from: Vector3, tell := true) -> void:
+	if not FOE_GUNS.has(g):
+		return
+	sfx(FOE_GUNS[g][0], Arms.shot_db(g) + Arms.FOE_DB, from, FOE_GUNS[g][1])
+	WEars.shot(self, g, false, from)
+	if tell:
+		Net.fx("foegun:" + g, from, Vector3.ZERO)
+
+
 func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 	var av = avatars.get(id)
+	if kind.begins_with("foegun:"):
+		foe_shot(kind.substr(7), a, false)
+		return
 	if kind.begins_with("gun:"):
 		# Another pilgrim's shot: its sound, its flash, and where it struck
 		var parts := kind.split(":")
@@ -2574,6 +2591,7 @@ func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 						fs.stop())
 			return
 		sfx(Arms.supp_sound(parts[1]) if quiet else str(g.sound), Arms.shot_db(parts[1], quiet) + Arms.REMOTE_DB, a, Arms.shot_pitch(parts[1]))
+		WEars.shot(self, parts[1], quiet, a)
 		if av and is_instance_valid(av) and not quiet:
 			av.muzzle()
 		if g.mode == "rocket":

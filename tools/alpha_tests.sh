@@ -110,6 +110,25 @@ wait
 want seams && { run_simple seams & }
 run_simple edges
 wait
+run_simple holster
+run_simple ears
+run_simple cache
+run_simple saveformat
+run_simple foes
+run_simple sleepless
+run_simple crates_clear
+run_simple lair_call
+run_simple recoil
+run_simple beltreload
+run_simple vigil_clear
+run_simple mastery
+run_simple nights
+run_simple firemode
+run_simple chamber
+run_simple jams
+run_simple pierce
+run_simple handling
+run_simple padwheel
 run_seed
 run_smoke
 pass=$(grep -c "^pass" "$D/verdicts"); fail=$(grep -c "^FAIL" "$D/verdicts")

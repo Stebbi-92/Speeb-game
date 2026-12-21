@@ -32,7 +32,7 @@ const SKILLS := {
 	"deep_pockets": {"name": "Deep Pockets", "ranks": 2, "tier": 4, "text": "Four more places in your pack for each rank."},
 	"second_wind": {"name": "Second Wind", "ranks": 1, "tier": 7, "text": "Once a day, a blow that would fell you leaves you standing with a third of your health."},
 	# Arms
-	"steady_hand": {"name": "Steady Hand", "ranks": 3, "tier": 0, "text": "Your shots strike 8% harder for each rank."},
+	"steady_hand": {"name": "Steady Hand", "ranks": 3, "tier": 0, "text": "Guns kick 10% less and your shots strike 4% harder for each rank."},
 	"quick_hands": {"name": "Quick Hands", "ranks": 2, "tier": 0, "text": "Load shells 15% faster for each rank."},
 	"bandolier": {"name": "Bandolier", "ranks": 2, "tier": 2, "text": "Carry 100 more shells for each rank."},
 	"grim_harvest": {"name": "Grim Harvest", "ranks": 2, "tier": 4, "text": "The fallen leave something behind more often."},
@@ -281,7 +281,7 @@ func use_level(id: String) -> int:
 	var lv := 0
 	while lv < USE_MAX and p >= use_need(lv + 1):
 		lv += 1
-	return lv
+	return maxi(lv, 1) if id in STARTERS else lv
 
 
 ## How far to the next rank, 0 to 1.
@@ -304,10 +304,27 @@ func practise(id: String, n: int) -> bool:
 	return use_level(id) > before
 
 
-## What practice with a weapon gives: a little more harm, less kick, quicker loading and aiming.
+## Mastery of one weapon (0.40, docs: "weapon mastery and recoil map"): a Green hand has never fired one, and
+## a Legend is a master of that one gun. By rank: the kick felt (climb, shake, pull, bloom and a heavy gun's heft),
+## the fastest follow-up as a share of the gun's rate (semi, pump and bolt guns), the first shot's flinch (spread),
+## the reload time, and how fast it comes up to the eye.
+const MASTERY := {
+	"kick":   [1.60, 1.45, 1.32, 1.20, 1.10, 1.00, 0.92, 0.85, 0.78, 0.72],
+	"rate":   [1.80, 1.60, 1.45, 1.30, 1.20, 1.10, 1.05, 1.00, 1.00, 0.95],
+	"flinch": [1.60, 1.45, 1.32, 1.20, 1.10, 1.00, 0.95, 0.90, 0.88, 0.85],
+	"reload": [1.50, 1.40, 1.30, 1.20, 1.10, 1.00, 0.95, 0.90, 0.85, 0.80],
+	"aim":    [0.70, 0.76, 0.82, 0.88, 0.94, 1.00, 1.06, 1.12, 1.18, 1.25],
+	"burst":  [1.25, 1.20, 1.15, 1.10, 1.05, 1.00, 1.00, 1.00, 1.00, 1.00],   # a held burst's climb on top of the kick
+}
+## The two guns a pilgrim is cast out with: they have fired those before, a little.
+const STARTERS := ["shotgun", "pistol"]
+
+
+## What practice with a weapon gives (see MASTERY), and a little more harm as it is learned.
 func use_bonus(id: String) -> Dictionary:
 	var lv := use_level(id)
-	return {"dmg": 1.0 + 0.02 * lv, "kick": 1.0 - 0.03 * lv, "reload": 1.0 - 0.025 * lv, "aim": 1.0 + 0.03 * lv, "spread": 1.0 - 0.02 * lv}
+	return {"dmg": 1.0 + 0.02 * lv, "kick": MASTERY.kick[lv], "reload": MASTERY.reload[lv], "aim": MASTERY.aim[lv],
+		"spread": 1.0, "rate": MASTERY.rate[lv], "flinch": MASTERY.flinch[lv], "burst": MASTERY.burst[lv]}
 
 
 # ------------------------------------------------------------------ gun skill
@@ -431,7 +448,12 @@ func pack_size() -> int:
 
 
 func damage_mult() -> float:
-	return (1.0 + 0.08 * rank("steady_hand")) * (1.0 + 0.05 * rank("old_hand")) * (1.1 if has_boon("sure_aim") else 1.0)
+	return (1.0 + 0.04 * rank("steady_hand")) * (1.0 + 0.05 * rank("old_hand")) * (1.1 if has_boon("sure_aim") else 1.0)
+
+
+## Steady Hand (0.40): the kick a gun gives, held down by a practised grip; with every gun.
+func kick_mult() -> float:
+	return 1.0 - 0.1 * rank("steady_hand")
 
 
 func reload_mult() -> float:

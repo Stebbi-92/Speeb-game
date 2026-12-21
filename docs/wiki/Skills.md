@@ -23,7 +23,7 @@ _The gun and the hand that holds it._
 
 | Skill | Ranks | Opens at | Does |
 |---|---|---|---|
-| **Steady Hand** | 3 | start | Your shots strike 8% harder for each rank. |
+| **Steady Hand** | 3 | start | Your guns kick 10% less and strike 4% harder for each rank. |
 | **Quick Hands** | 2 | start | Load shells 15% faster for each rank. |
 | **Bandolier** | 2 | level 3 | Carry 100 more shells for each rank. |
 | **Grim Harvest** | 2 | level 5 | The fallen leave something behind more often. |

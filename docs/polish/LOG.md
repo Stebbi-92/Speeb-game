@@ -200,3 +200,10 @@ result: **236 pass, 9 fail**.
 
 - Stefan reported bugs from a playtest and asked for them to be fixed together and released as 0.39. The fixes: a squatter that vanished, pinging shotgun sounds, a wind drone, the pistol's weapon light, a key to store matching items in a chest, and gunshot acoustics (indoors, through walls, suppressed, distance). NEWS.txt and the wiki Versions page were written by hand.
 - Before the commit: oldsaves passed (18 fixtures, all=true), and update passed its code, textures and whole cases on the first run.
+
+## 17. Release 0.40.0-alpha (21 December 2026)
+
+- Stefan collected playtest bugs and features for 0.40 in one branch, had a second thread review it, and asked for the release when the fixes were done. The additions: weapon mastery and handling (fire modes, chambered round, wear and jams, shots through cover, lean, Grip-pod), hearing protection, sleep deprivation, darker nights, tougher starter foes. NEWS.txt and the wiki pages were written by hand.
+- Before the release: all alpha tests, the co-op test and all three update cases (code, textures, whole) passed. The save test now leaves out what the first tick after a load changes by itself (the pilgrim settling onto the ground, a stage's card).
+- Old saves are checked from 0.38 on from now on, at Stefan's word (`FROM=` in tools/oldsave_test.sh checks further back). 0.38 and 0.39 passed, and so did eleven fixtures from 0.17 to 0.31 checked before that.
+- Not in it: the rings in the sky (cause unknown), and the techniques planned for mastery ranks 3, 6 and 9.

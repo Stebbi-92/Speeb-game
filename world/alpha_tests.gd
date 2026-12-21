@@ -237,7 +237,9 @@ func alpha_save_check() -> void:
 	# saves once more after the snapshot above). A few things run on by themselves in
 	# the seconds since (the hour, the weather's countdown, hunger and weariness, the map's fog lifting around
 	# the pilgrim, the first-steps guide moving on, the land's hardship): those are left out, and nothing else.
-	const RUN_ON := ["world.clock", "world.weather", "char.food", "char.rest", "char.revealed", "char.guide", "char.hp"]
+	# (So are a stage's card, shown when the pilgrim first stands in a harsh land, and where it stands: it was kept a
+	# little above the ground and settles in the first tick. position_kept below holds it to its place.)
+	const RUN_ON := ["world.clock", "world.weather", "world.flags.stage_", "char.food", "char.rest", "char.revealed", "char.guide", "char.hp", "char.pos"]
 	var live := {"world": w.world_data(), "char": w.char_data()}
 	var held := {"world": _disk_world, "char": _disk_char}
 	held.char.warms = WArms.clean(held.char.warms)   # (as loading tidies a pilgrim's arms: fields added since, filled in)
@@ -565,4 +567,889 @@ func alpha_smoke() -> void:
 	_check("walked", Vector2(p0.x, p0.z).distance_to(Vector2(p1.x, p1.z)) > 5.0, "moved=%.1f m" % Vector2(p0.x, p0.z).distance_to(Vector2(p1.x, p1.z)))
 	_check("on_ground", p1.y > w.terrain.height_at(p1.x, p1.z) - 0.5)
 	print("ALPHA smoke quitting t=%d" % Time.get_ticks_msec())
+	_done()
+
+
+## The holster key: what is in hand is put away (empty hands, nothing fires), then taken up again by the
+## holster key, by a slot's key (the blade) and by change gun.
+func alpha_holster() -> void:
+	_name = "holster"
+	await _ready_world()
+	var r = w.player.relics
+	var arms = w.player.weapon
+	var tap := func(action: String) -> void:
+		var e := InputEventAction.new()
+		e.action = action
+		e.pressed = true
+		Input.parse_input_event(e)
+		var u := InputEventAction.new()
+		u.action = action
+		Input.parse_input_event(u)
+	_check("starts_in_hand", not r.holstered and arms.enabled)
+	tap.call("holster")
+	await _frames(5)
+	_check("put_away", r.holstered and not arms.enabled and not arms.visible, "holstered=%s enabled=%s visible=%s" % [r.holstered, arms.enabled, arms.visible])
+	var shells: int = arms.shells
+	Input.action_press("fire")
+	await _frames(10)
+	Input.action_release("fire")
+	_check("no_fire_empty_handed", arms.shells == shells)
+	tap.call("holster")
+	await _frames(30)
+	_check("taken_up", not r.holstered and arms.enabled and arms.visible)
+	tap.call("holster")
+	await _frames(5)
+	tap.call("slot_4")
+	await _frames(30)
+	_check("slot_takes_up_blade", not r.holstered and arms.enabled and arms.blade_out, "blade_out=%s" % arms.blade_out)
+	tap.call("holster")
+	await _frames(5)
+	tap.call("swap_gun")
+	await _frames(30)
+	_check("change_gun_takes_up", not r.holstered and arms.enabled)
+	_done()
+
+
+## The ears: a run of carbine shots rings bare ears and dulls the guns' line; earplugs stop it; pistols and
+## suppressed shots never ring; another's shot far off does not count.
+func alpha_ears() -> void:
+	_name = "ears"
+	await _ready_world()
+	var ears := WEars.of(w)
+	var a: Dictionary = Game.arms_now()
+	a.wear.erase("ears")
+	for i in 20:
+		WEars.shot(w, "pistol", false, null)
+	await _frames(2)
+	_check("pistol_never_rings", ears.ring <= 0.0, "dose=%.2f" % ears.dose)
+	ears.dose = 0.0
+	for i in 6:
+		WEars.shot(w, "carbine", true, null)
+	_check("suppressed_never_rings", ears.ring <= 0.0)
+	for i in 6:
+		WEars.shot(w, "carbine", false, w.player.global_position + Vector3(40, 0, 0))
+	_check("far_shot_does_not_count", ears.dose == 0.0, "dose=%.2f" % ears.dose)
+	for i in 5:
+		WEars.shot(w, "carbine", false, null)
+	await _frames(5)
+	var gi := AudioServer.get_bus_index("Guns")
+	var lp_on := false
+	for j in AudioServer.get_bus_effect_count(gi):
+		var fx := AudioServer.get_bus_effect(gi, j)
+		if fx is AudioEffectLowPassFilter and fx.resource_name == "ears" and AudioServer.is_bus_effect_enabled(gi, j):
+			lp_on = true
+	_check("carbine_rings_bare_ears", ears.ring > 5.0 and ears.ringing() > 0.8, "ring=%.1f s" % ears.ring)
+	_check("ringing_dulls_the_guns", lp_on)
+	_check("tone_plays", ears._tone != null and ears._tone.playing)
+	ears.ring = 0.0
+	ears.dose = 0.0
+	a.wear["ears"] = "earplugs"
+	for i in 5:
+		WEars.shot(w, "carbine", false, null)
+	await _frames(5)
+	_check("earplugs_stop_it", ears.ring <= 0.0, "dose=%.2f" % ears.dose)
+	_check("earplugs_shown", WArms.worn(a).ears.get("protect", 0.0) == 0.9)
+	# A foe's firearm close by counts as another's shot; its spit and magic do not
+	a.wear.erase("ears")
+	ears.dose = 0.0
+	ears.ring = 0.0
+	var gm: LesserSpeeb = w._spawn_one("saltrifle", w.player.global_position, 3.0, 3.5, true)
+	if gm:
+		gm.spec = gm.spec.duplicate()
+		gm.spec["pellets"] = 6
+		gm._shoot_at(w.player, 3.0)
+	_check("foe_firearm_counts", gm != null and ears.dose > 0.5, "dose=%.2f" % ears.dose)
+	if gm:
+		gm.die(false)
+	_check("trader_sells_cotton_plugs", Items.STOCK.trader.has("cotton_plugs") and not Items.STOCK.trader.has("earplugs"))
+	_done()
+
+
+## A supply cache can be opened standing right at it, and from a step back.
+func alpha_cache() -> void:
+	_name = "cache"
+	await _ready_world()
+	var p: Vector3 = w.player.global_position + Vector3(6, 0, 0)
+	p.y = w.terrain.height_at(p.x, p.z)
+	w.events.start(9901, "cache", p)
+	for back in [1.1, 2.0]:
+		var at := p + Vector3(0, 0, back)
+		at.y = w.terrain.height_at(at.x, at.z) + 0.1
+		w.player.place(at, 0.0)   # facing -z, toward the cache
+		var eye: Vector3 = w.player.cam.global_position
+		var to := p + Vector3(0, 0.5, 0)
+		w.player.pitch = -atan2(eye.y - to.y, Vector2(eye.x - to.x, eye.z - to.z).length())
+		await _frames(10)
+		var t = w.player.target
+		_check("opens_from_%.1f_m" % back, t != null and str(t.get_meta("prompt", "")) == "Open the cache", "target=%s" % (str(t.get_meta("prompt", "")) if t else "none"))
+	_done()
+
+
+## The save format: written with this Brelm's format and version; a newer format or one older than the oldest
+## still read is refused with a reason, and everything from 0.17 on is still read.
+func alpha_saveformat() -> void:
+	_name = "saveformat"
+	await _ready_world()
+	var wd: Dictionary = w.world_data()
+	var cd: Dictionary = w.char_data()
+	_check("world_written_as_current", int(wd.v) == Wasteland.SAVE_FORMAT and str(wd.made_by) != "", "v=%s by=%s" % [wd.v, wd.made_by])
+	_check("char_written_as_current", int(cd.v) == Wasteland.SAVE_FORMAT)
+	_check("old_formats_read", Wasteland.save_unfit({}) == "" and Wasteland.save_unfit({"v": 2}) == "")
+	_check("newer_refused", Wasteland.save_unfit({"v": Wasteland.SAVE_FORMAT + 1, "made_by": "9.9"}).contains("newer"))
+	_done()
+
+
+## The starting lands' forms (0.40): the stalker circles while watched and springs once you look away; the
+## crawler's tar holds your feet; the choir's bile burns where it lands; a mote's embers burn one close; a
+## badly hurt howler runs and calls.
+func alpha_foes() -> void:
+	_name = "foes"
+	await _ready_world()
+	await w._debug_open()
+	await _frames(10)
+	var pl: Player = w.player
+	var face := func(at: Vector3, away := false) -> void:
+		var d := (at - pl.global_position) * (-1.0 if away else 1.0)
+		pl.yaw = atan2(-d.x, -d.z)
+		pl.rotation.y = pl.yaw
+	var clear := func() -> void:
+		for e in w.enemies.duplicate():
+			if is_instance_valid(e) and e.is_alive():
+				e.die(false)
+	clear.call()
+	# Stalker: watched, it circles without springing; turned from, it comes
+	var st: LesserSpeeb = w._spawn_one("rusher", pl.global_position, 11.0, 12.0, true)
+	_check("stalker_spawned", st != null)
+	if st:
+		var leaps0 := int(LesserSpeeb.pounces.get("leap", 0))
+		for i in 150:
+			face.call(st.global_position)
+			pl.health = pl.max_health
+			await get_tree().physics_frame
+		_check("stalker_circles_while_watched", int(LesserSpeeb.pounces.get("leap", 0)) == leaps0 and not st._stalk_go,
+			"leaps=%d dist=%.1f" % [int(LesserSpeeb.pounces.get("leap", 0)) - leaps0, st.global_position.distance_to(pl.global_position)])
+		for i in 240:
+			face.call(st.global_position, true)
+			pl.health = pl.max_health
+			await get_tree().physics_frame
+			if int(LesserSpeeb.pounces.get("leap", 0)) > leaps0:
+				break
+		_check("stalker_springs_when_back_turned", int(LesserSpeeb.pounces.get("leap", 0)) > leaps0)
+	clear.call()
+	# Crawler: its tar holds the feet
+	pl.tar_t = 0.0
+	var cr: LesserSpeeb = w._spawn_one("spider", pl.global_position, 10.0, 11.0, true)
+	_check("crawler_spawns", cr != null)
+	var held := false
+	for i in 600:
+		if cr and is_instance_valid(cr):
+			face.call(cr.global_position)
+		pl.health = pl.max_health
+		await get_tree().physics_frame
+		if pl.tar_t > 0.0:
+			held = true
+			break
+	_check("crawler_tar_holds", held)
+	clear.call()
+	# Choir: its bile leaves a burning pool
+	var ch: LesserSpeeb = w._spawn_one("spitter", pl.global_position, 12.0, 13.0, true)
+	var pooled := false
+	for i in 900:
+		pl.health = pl.max_health
+		await get_tree().physics_frame
+		if w.get_children().any(func(n): return n is LesserSpeeb.BilePool):
+			pooled = true
+			break
+	_check("choir_bile_pools", pooled, "choir=%s" % (ch != null))
+	clear.call()
+	# Mote: slain close, its embers burn
+	var mo: LesserSpeeb = w._spawn_one("swarm", pl.global_position, 1.2, 1.6, true)
+	await _frames(2)
+	pl.health = pl.max_health
+	if mo:
+		mo.global_position = pl.global_position + Vector3(1.2, 0.3, 0)
+		mo.die(true)
+	await _frames(2)
+	_check("mote_embers_burn", pl.health < pl.max_health, "hp=%.1f" % pl.health)
+	pl.health = pl.max_health
+	clear.call()
+	# Howler: badly hurt, it runs and calls
+	var hw: LesserSpeeb = w._spawn_one("howler", pl.global_position, 12.0, 13.0, true)
+	if hw:
+		await _frames(5)
+		hw.hurt(hw.max_hp * 0.6, Vector3(1, 0, 0))
+	_check("howler_flees_and_calls", hw != null and hw._howl_fled and hw._howl_flee_t > 0.0)
+	clear.call()
+	# Box cats scream as they come at you
+	var sc0 := LesserSpeeb.box_screams
+	var bc: LesserSpeeb = w._spawn_one("box_cat", pl.global_position, 6.0, 7.0, true)
+	for i in 300:
+		pl.health = pl.max_health
+		await get_tree().physics_frame
+		if LesserSpeeb.box_screams > sc0:
+			break
+	_check("box_cat_screams", bc != null and LesserSpeeb.box_screams > sc0, "screams=%d" % (LesserSpeeb.box_screams - sc0))
+	clear.call()
+	# Slain, its bar runs out and goes, and does not stand over the body showing what it had
+	var bf: LesserSpeeb = w._spawn_one("howler", pl.global_position, 14.0, 15.0, true)
+	if bf:
+		bf.hurt(bf.max_hp * 0.3, Vector3(1, 0, 0))
+		await _frames(3)
+		var shown: bool = bf._bar != null and bf._bar.visible
+		var bar: MeshInstance3D = bf._bar
+		bf.hurt(bf.max_hp, Vector3(1, 0, 0))
+		var zero: bool = bar != null and float(bar.get_instance_shader_parameter("frac")) == 0.0
+		await get_tree().create_timer(0.5).timeout
+		_check("bar_runs_out_on_death", shown and zero and (not is_instance_valid(bar) or not bar.visible))
+	else:
+		_check("bar_runs_out_on_death", false, "no foe")
+	clear.call()
+	_check("tougher", float(LesserSpeeb.KINDS.rusher.hp) >= 90.0 and not LesserSpeeb.KINDS.rusher.weak.has("shot"))
+	_done()
+
+
+## Going without sleep: the eyes swim, micro-sleeps take the hands and the light, visions come and go; sleep ends it.
+func alpha_sleepless() -> void:
+	_name = "sleepless"
+	await _ready_world()
+	await w._debug_open()
+	await _frames(10)
+	var pl: Player = w.player
+	for e in w.enemies.duplicate():
+		if is_instance_valid(e) and e.is_alive():
+			e.die(false)
+	var sl := WSleepless.of(w)
+	w.rest = 100.0
+	await _frames(30)
+	_check("rested_clear", sl.blur == 0.0 and sl.lapses == 0 and sl.visions == 0)
+	# Worn out: the view swims
+	sl._lapse_t = 999.0
+	sl._vision_t = 999.0
+	var most := 0.0
+	for i in 1500:
+		w.rest = 3.0
+		await get_tree().physics_frame
+		most = maxf(most, sl.blur)
+		if most > 0.3:
+			break
+	_check("eyes_swim", most > 0.3, "blur=%.2f" % most)
+	# A micro-sleep: dark, and the body does not answer, then it wakes
+	sl._lapse_t = 0.0
+	await _frames(3)
+	_check("lapse_takes_hold", sl.lapses == 1 and pl.input_locked and sl._lapse > 0.0)
+	for i in 240:
+		w.rest = 3.0
+		sl._lapse_t = 999.0
+		await get_tree().physics_frame
+		if sl._lapse <= 0.0:
+			break
+	await _frames(2)
+	_check("lapse_wakes", sl._lapse <= 0.0 and not pl.input_locked)
+	# Not over a cut-away: one already holding the input is left be
+	pl.input_locked = true
+	sl._lapse_t = 0.0
+	await _frames(3)
+	_check("no_lapse_when_locked", sl.lapses == 1)
+	pl.input_locked = false
+	sl._lapse_t = 999.0
+	# Visions: sounds with nothing behind them, a figure gone when looked at
+	var v0 := sl.visions
+	sl.phantom_sound()
+	sl.show_figure()
+	var fig := sl._figure
+	_check("figure_stands", fig != null and is_instance_valid(fig) and fig.global_position.distance_to(pl.global_position) > 10.0)
+	_check("visions_counted", sl.visions == v0 + 2)
+	if fig:
+		sl._figure_t = 99.0
+		var d := fig.global_position - pl.global_position
+		pl.yaw = atan2(-d.x, -d.z)
+		pl.rotation.y = pl.yaw
+		await _frames(5)
+		_check("figure_gone_when_looked_at", sl._figure == null and not is_instance_valid(fig))
+	sl._vision_t = 0.0
+	await _frames(3)
+	_check("visions_come_on_their_own", sl.visions > v0 + 2)
+	# Sleep ends it all
+	w.rest = 100.0
+	await _frames(5)
+	_check("sleep_ends_it", sl.blur == 0.0 and sl._figure == null and not pl.input_locked)
+	# Felled with the eyes shut: the fall keeps the hands, and rising gives them back
+	w.rest = 3.0
+	sl._lapse_t = 0.0
+	await _frames(3)
+	var in_lapse := sl._lapse > 0.0 and pl.input_locked
+	sl._lapse_t = 999.0
+	w._go_down()
+	await _frames(3)
+	_check("fallen_in_lapse_stays_held", in_lapse and w.downed and pl.input_locked)
+	w._rise(1.0)
+	w.rest = 100.0
+	await _frames(3)
+	_check("rising_frees", not w.downed and not pl.input_locked)
+	# Dead alone with the eyes shut: held until one wakes, and the dark is gone by then
+	w.rest = 3.0
+	sl._lapse_t = 0.0
+	await _frames(3)
+	in_lapse = sl._lapse > 0.0 and pl.input_locked
+	sl._lapse_t = 999.0
+	w._perish("A test.")
+	await _frames(3)
+	_check("dead_in_lapse_stays_held", in_lapse and w._pfail and pl.input_locked and sl._lapse <= 0.0)
+	_done()
+
+
+## Every chest stands clear: nothing of its ruin is built through it, so each can be seen, reached and searched.
+func alpha_crates_clear() -> void:
+	_name = "crates_clear"
+	await _ready_world()
+	await get_tree().create_timer(6.0).timeout
+	var space := w.get_world_3d().direct_space_state
+	var bad: Array = []
+	var n := 0
+	for id in w.crates:
+		var c: Dictionary = w.crates[id]
+		if not is_instance_valid(c.body):
+			continue
+		n += 1
+		var q := PhysicsShapeQueryParameters3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(0.9, 0.5, 0.6)
+		q.shape = bs
+		q.transform = Transform3D(Basis(Vector3.UP, (c.body as Node3D).global_rotation.y), (c.pos as Vector3) + Vector3(0, 0.45, 0))
+		q.collision_mask = 1
+		q.exclude = [(c.body as CollisionObject3D).get_rid()]
+		var hits := space.intersect_shape(q, 4)
+		var by: Array = []
+		for h in hits:
+			var o = h.collider
+			if o is StaticBody3D and (o.get_parent() == w.terrain or o.has_meta("ground")):
+				continue
+			by.append(str(o.get_parent().name if o.get_parent() else o.name))
+		if not by.is_empty() and id != "sea4_chapel_0":   # (the tide chapel's chest stands at its back wall, inside, by design)
+			bad.append("%s<%s>" % [id, ",".join(by)])
+	print("CRATES_BAD moved=%d " % Wasteland.crates_moved, bad)
+	_check("order_tower_chest_clear", w.crates.has("order_tower_0") and not bad.any(func(b): return str(b).begins_with("order_tower_0<")))
+	_check("all_clear", bad.is_empty(), "%d of %d: %s" % [bad.size(), n, ", ".join(bad.slice(0, 12))])
+	_done()
+
+
+## Calling out a great one: the ground rumbles a few seconds first, and it comes up across the ring, not on the caller.
+func alpha_lair_call() -> void:
+	_name = "lair_call"
+	await _ready_world()
+	var l: Dictionary = w.lairs[0]
+	w.flags.erase("lair_" + str(l.id))
+	w.player.place(l.pos + Vector3(1.0, 0.5, 0), 0.0)
+	w.player.max_health = 100000.0
+	w.player.health = 100000.0
+	await _frames(10)
+	w._rq_lair_call(l.id)
+	await get_tree().create_timer(1.0).timeout
+	_check("waits_first", w._lair_boss.get(l.id) == null)
+	var b = null
+	for i in 400:
+		await get_tree().physics_frame
+		b = w._lair_boss.get(l.id)
+		if b != null:
+			break
+	_check("comes_up", b != null and is_instance_valid(b))
+	if b:
+		var d: float = Vector2(b.global_position.x - w.player.global_position.x, b.global_position.z - w.player.global_position.z).length()
+		_check("not_on_the_caller", d > 8.0, "d=%.1f" % d)
+	_done()
+
+
+## Heavy guns kick hard (0.40): a belt gun held down climbs and wanders far more than the machine gun, and its
+## parts (a heavy stock, a brake, a slim grip) bring it back toward manageable.
+func alpha_recoil() -> void:
+	_name = "recoil"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	w.player.max_health = 100000.0
+	w.player.health = 100000.0
+	for g in ["lmg", "machine_gun"]:
+		if not g in w.arms.owned:
+			w.arms.owned.append(g)
+	for g in ["lmg", "machine_gun"]:
+		w.skills.use[g] = WSkills.use_need(5)   # Hardened: mastery neutral, so only the heft is measured
+	var burst := func(g: String, parts: Array) -> Vector2:
+		w.arms.primary = g
+		if not w.arms.has("mounts") or not w.arms.mounts is Dictionary:
+			w.arms["mounts"] = {}
+		w.arms.mounts[g] = parts
+		w.rearm()
+		wpn._spec_cache.clear()
+		wpn.draw_gun(0)
+		await get_tree().create_timer(1.0).timeout
+		w.player.pitch = 0.0
+		w.player.yaw = 0.0
+		var p0: float = w.player.pitch
+		var y0: float = w.player.yaw
+		var wander := 0.0
+		for k in 20:
+			wpn.shells = maxi(wpn.shells, 5)
+			wpn._cool = 0.0
+			wpn._try_fire()
+			wander = maxf(wander, absf(w.player.yaw - y0))
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+		return Vector2(w.player.pitch - p0, wander)
+	var mg: Vector2 = await burst.call("machine_gun", [])
+	var bare: Vector2 = await burst.call("lmg", [])
+	var tamed: Vector2 = await burst.call("lmg", ["heavy_stock", "muzzle_brake", "slim_grip"])
+	print("RECOIL mg=%s lmg=%s lmg_fitted=%s" % [mg, bare, tamed])
+	_check("belt_gun_kicks_hard", bare.x > mg.x * 2.0, "lmg climb %.3f vs mg %.3f" % [bare.x, mg.x])
+	_check("parts_tame_it", tamed.x < bare.x * 0.6, "fitted %.3f vs bare %.3f" % [tamed.x, bare.x])
+	_done()
+
+
+## The belt gun's reload plays its own motion through: the cover up, the belt laid in, the cover shut.
+func alpha_beltreload() -> void:
+	_name = "beltreload"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	if not "lmg" in w.arms.owned:
+		w.arms.owned.append("lmg")
+	w.arms.primary = "lmg"
+	w.rearm()
+	wpn.draw_gun(0)
+	await get_tree().create_timer(1.5).timeout
+	var m: Node3D = wpn._model
+	var animated: bool = m != null and m.has_meta("anim")
+	print("BELT model=%s anim=%s" % [m, animated])
+	_check("animated_model", animated)
+	if animated:
+		var ap: AnimationPlayer = m.get_meta("anim")
+		w.inv.add("rifle", 300) if w.inv.has_method("add") else w.give([["rifle", 300]])
+		wpn.shells = 3
+		wpn._start_reload()
+		print("BELT reserve=%d reloading=%s" % [wpn.reserve, wpn._reloading])
+		var seen: Array = []
+		for i in 30:   # (a green hand's reload is slow)
+			await get_tree().create_timer(0.4).timeout
+			seen.append(snappedf(ap.current_animation_position * 30.0, 1.0))
+			if not wpn._reloading:
+				break
+		print("BELT frames ", seen, " reloading=", wpn._reloading)
+		_check("reload_runs_through", seen.max() > 120.0 and seen.min() < 40.0, str(seen))
+	_done()
+
+
+## While a beacon burns nothing rises close to a keeper: each comes out of the dark, far enough to be seen.
+func alpha_vigil_clear() -> void:
+	_name = "vigil_clear"
+	await _ready_world()
+	var pl: Node3D = w.player
+	w.vigils[0] = 999.0
+	# The keeper stands at the bowl (the beacon's own spot is kept as it was)
+	var home: Vector3 = pl.global_position
+	var bowl: Vector3 = w.beacon_nodes[0].pos
+	pl.global_position = bowl + Vector3(14, 0, 0)
+	pl.global_position.y = w.terrain.height_at(pl.global_position.x, pl.global_position.z) + 0.2
+	await _frames(20)
+	var near = w._spawn_one("rusher", pl.global_position, 6.0, 12.0, true)
+	_check("none_close", near == null)
+	var closest := 999.0
+	for k in 12:
+		var e = w._spawn_one("rusher", pl.global_position, 20.0, 60.0, true)
+		if e:
+			closest = minf(closest, Vector2(e.global_position.x - pl.global_position.x, e.global_position.z - pl.global_position.z).length())
+	_check("all_far", closest >= Wasteland.VIGIL_CLEAR, "closest=%.1f" % closest)
+	pl.global_position = home
+	await _frames(20)
+	# A pilgrim far from the burning beacon is no keeper: a quest's or a ruin's foes still rise about them
+	var bpos: Vector3 = w.beacon_nodes[0].pos
+	var far_bowl := pl.global_position.distance_to(bpos) >= Wasteland.VIGIL_NEAR
+	var elsewhere = w._spawn_one("rusher", pl.global_position, 6.0, 12.0, true)
+	_check("far_from_beacon_normal", not far_bowl or elsewhere != null, "beacon %.0f m off" % pl.global_position.distance_to(bpos))
+	w.vigils.erase(0)
+	var after = w._spawn_one("rusher", pl.global_position, 6.0, 12.0, true)
+	_check("normal_after", after != null)
+	_done()
+
+
+## Weapon mastery: a green hand feels more kick, cannot fire a semi-auto as fast, flinches and loads slowly;
+## a legend is the reverse. The two guns a pilgrim starts with are known a little.
+func alpha_mastery() -> void:
+	_name = "mastery"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	var sk = wpn._skills()
+	_check("starters_known", sk.use_level("shotgun") >= 1 and sk.use_level("pistol") >= 1 and sk.use_level("carbine") == 0)
+	var g := "carbine"
+	if not g in w.arms.owned:
+		w.arms.owned.append(g)
+	w.arms.primary = g
+	w.rearm()
+	wpn.draw_gun(0)
+	await _frames(5)
+	sk.use[g] = 0
+	wpn._spec_cache.clear()
+	var green: Dictionary = wpn.spec().duplicate()
+	sk.use[g] = WSkills.use_need(WSkills.USE_MAX)
+	wpn._spec_cache.clear()
+	var legend: Dictionary = wpn.spec().duplicate()
+	var base: Dictionary = ArmsDB.GUNS[g]
+	print("MASTERY green kick=%.2f rate=%.2f reload=%.2f  legend kick=%.2f rate=%.2f reload=%.2f" % [green.kick, green.rate, green.reload_t, legend.kick, legend.rate, legend.reload_t])
+	_check("green_kicks_harder", float(green.kick) > float(base.kick) * 1.5 and float(legend.kick) < float(base.kick) * 0.8)
+	_check("green_fires_slower", float(green.rate) > float(base.rate) * 1.7 and float(legend.rate) <= float(base.rate))
+	_check("green_loads_slower", float(green.reload_t) > float(legend.reload_t) * 1.8)
+	_check("green_flinches", float(green.flinch) > 1.5 and float(legend.flinch) < 0.9)
+	# Steady Hand learnt: the gun in hand kicks less at once, not from the next rank or loadout
+	var k0 := float(wpn.spec().kick)
+	sk.points += 1
+	var learnt: bool = sk.learn("steady_hand")
+	_check("steady_hand_at_once", learnt and float(wpn.spec().kick) < k0 * 0.95, "%.3f -> %.3f" % [k0, float(wpn.spec().kick)])
+	_done()
+
+
+## Darker nights (0.40): at night the moon and the sky give little; a lit lamp or a fire is what shows the way.
+func alpha_nights() -> void:
+	_name = "nights"
+	await _ready_world()
+	w.clock = 22.0
+	w.night = true
+	w._apply_time(true)
+	await _frames(3)
+	_check("moon_dim", w.sun.light_energy <= 0.03, "moon=%.3f" % w.sun.light_energy)
+	_check("ambient_dim", w.env.ambient_light_energy <= 0.025, "ambient=%.3f" % w.env.ambient_light_energy)
+	var lit := []
+	for l in w.find_children("*", "Light3D", true, false):
+		var li := l as Light3D
+		if li.visible and li.light_energy > 0.05 and li.is_inside_tree() and not li is DirectionalLight3D \
+				and li.global_position.distance_to(w.player.global_position) < 40.0:
+			lit.append("%s e=%.2f at %.0f m" % [li.name, li.light_energy, li.global_position.distance_to(w.player.global_position)])
+	print("ALPHA nights lights_near ", lit)
+	for l in w.find_children("*", "DirectionalLight3D", true, false):
+		print("ALPHA nights directional %s e=%.3f vis=%s" % [l.name, (l as Light3D).light_energy, (l as Light3D).visible])
+	w.clock = 12.0
+	w.night = false
+	w._apply_time(true)
+	_check("day_bright", w.env.ambient_light_energy > 0.5)
+	_done()
+
+
+## Fire modes (0.40): an automatic's selector goes round full auto, burst and single; a burst is three.
+func alpha_firemode() -> void:
+	_name = "firemode"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	var g := "smg"
+	if not g in w.arms.owned:
+		w.arms.owned.append(g)
+	w.arms.primary = g
+	w.rearm()
+	wpn.draw_gun(0)
+	await _frames(5)
+	_check("starts_auto", wpn.fire_mode() == "auto")
+	wpn.switch_fire_mode()
+	_check("to_burst", wpn.fire_mode() == "burst")
+	wpn.shells = wpn.capacity()
+	wpn._switch = 0.0
+	var before := wpn.shells
+	wpn._burst_left = Arms.BURST
+	for k in 60:
+		await get_tree().physics_frame
+	var after_burst := wpn.shells
+	wpn._cool = 0.5
+	wpn._burst_left = Arms.BURST
+	w.player.relics.holster(true)
+	for k in 20:
+		await get_tree().physics_frame
+	w.player.relics.holster(false)
+	for k in 40:
+		await get_tree().physics_frame
+	_check("holster_ends_burst", wpn.shells == after_burst and wpn._burst_left == 0)
+	wpn.shells = after_burst
+	_check("burst_three", before - wpn.shells == 3, "fired=%d" % (before - wpn.shells))
+	wpn.switch_fire_mode()
+	_check("to_single", wpn.fire_mode() == "semi")
+	wpn.switch_fire_mode()
+	_check("round_again", wpn.fire_mode() == "auto")
+	w.arms.primary = "shotgun"
+	w.rearm()
+	wpn.draw_gun(0)
+	await _frames(3)
+	_check("pump_none", wpn.fire_mode() == "")
+	_done()
+
+
+## A round in the chamber (0.40): reloaded before it runs dry, a closed-bolt gun holds a magazine and one, and
+## the reload is quicker; run dry, slower. A pump is fed shell by shell and gets no extra.
+func alpha_chamber() -> void:
+	_name = "chamber"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	var g := "pistol"
+	wpn.draw_named(g)
+	await _frames(5)
+	wpn.reserve = 60
+	var cap := wpn.capacity()
+	wpn.shells = 3
+	wpn._start_reload()
+	var tac_t := wpn._reload_t
+	while wpn._reloading:
+		await get_tree().process_frame
+	_check("plus_one", wpn.shells == cap + 1, "shells=%d cap=%d" % [wpn.shells, cap])
+	wpn.shells = 0
+	wpn._start_reload()
+	var dry_t := wpn._reload_t
+	while wpn._reloading:
+		await get_tree().process_frame
+	_check("dry_full", wpn.shells == cap, "shells=%d" % wpn.shells)
+	_check("dry_slower", dry_t > tac_t * 1.2, "tac=%.2f dry=%.2f" % [tac_t, dry_t])
+	_done()
+
+
+## Wear and jams (0.40): firing wears a gun; a worn one jams; reload clears it; a workbench cleaning restores it.
+func alpha_jams() -> void:
+	_name = "jams"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	wpn.draw_named("pistol")
+	await _frames(5)
+	var c0 := Arms.cond_of("pistol")
+	wpn.reserve = 200
+	wpn.shells = wpn.capacity()
+	wpn._cool = 0.0
+	wpn._try_fire()
+	_check("wears", Arms.cond_of("pistol") < c0, "%.3f -> %.3f" % [c0, Arms.cond_of("pistol")])
+	_check("new_never", Arms.jam_chance(90.0) == 0.0 and Arms.jam_chance(0.0) > 0.04)
+	w.arms.cond["pistol"] = 0.0
+	var j0 := Arms.jams
+	for k in 400:
+		if wpn.jammed():
+			break
+		wpn.shells = wpn.capacity()
+		wpn._cool = 0.0
+		wpn._try_fire()
+	_check("jams_when_worn", Arms.jams > j0 and wpn.jammed())
+	var n := wpn.shells
+	wpn._cool = 0.0
+	wpn._try_fire()
+	_check("stuck_no_shot", wpn.shells == n)
+	wpn.reload_tap()
+	_check("clearing", wpn._clearing)
+	await get_tree().create_timer(Arms.CLEAR_T + 1.0).timeout
+	_check("cleared", not wpn.jammed() and not wpn._clearing)
+	# The blade drawn halfway through: the gun is still jammed when it is taken up again, and no round is lost
+	wpn.shells = 5
+	wpn.set_jammed(true)
+	wpn._switch = 0.0
+	wpn.reload_tap()
+	wpn.draw_blade()
+	await get_tree().create_timer(Arms.CLEAR_T + 1.0).timeout
+	_check("blade_stops_clearing", wpn.blade_out and wpn.jammed() and wpn.shells == 5, "shells=%d" % wpn.shells)
+	wpn.draw_named("pistol")
+	wpn.set_jammed(false)
+	w.arms.cond["pistol"] = 100.0
+	_check("cleaned", Arms.cond_of("pistol") == 100.0)
+	var d: Dictionary = WArms.clean(w.arms)
+	_check("cond_saved", d.has("cond") and float(d.cond.get("pistol", -1.0)) == 100.0)
+	_done()
+
+
+## Through cover (0.40): a rifle round goes through a thin plank and harms what stands behind; a pistol's
+## does not go through a thick block.
+func alpha_pierce() -> void:
+	_name = "pierce"
+	await _ready_world()
+	var space := w.get_world_3d().direct_space_state
+	var at := w.player.global_position + Vector3(0, 30, 0)
+	var mk := func(thick: float) -> StaticBody3D:
+		var b := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = Vector3(2, 2, thick)
+		cs.shape = sh
+		b.add_child(cs)
+		w.add_child(b)
+		b.global_position = at + Vector3(0, 0, -3)
+		return b
+	var plank: StaticBody3D = mk.call(0.04)
+	for k in 3:
+		await get_tree().physics_frame
+	var face := at + Vector3(0, 0, -3 + 0.02)
+	var thr := Arms.through(space, face, Vector3.FORWARD, 0.4)
+	_check("rifle_through_plank", not thr.is_empty() and float(thr.k) > 0.8, str(thr))
+	plank.queue_free()
+	var block: StaticBody3D = mk.call(0.8)
+	for k in 3:
+		await get_tree().physics_frame
+	var thr2 := Arms.through(space, at + Vector3(0, 0, -3 + 0.4), Vector3.FORWARD, 0.1)
+	_check("pistol_stopped", thr2.is_empty())
+	var thr3 := Arms.through(space, at + Vector3(0, 0, -3 + 0.4), Vector3.FORWARD, 0.6)
+	_check("thick_stops_rifle", thr3.is_empty())
+	block.queue_free()
+	# A timber wall of a camp lets a rifle round through; one of stone, or raised to stone, does not
+	var passed := []
+	for b in [["wall", 0], ["stonewall", 0], ["wall", 1]]:
+		var pc: Node3D = w.builder._make(b[0], false, b[1])
+		w.add_child(pc)
+		pc.global_position = at + Vector3(0, -1, -3)
+		for k in 3:
+			await get_tree().physics_frame
+		var rq := PhysicsRayQueryParameters3D.create(at, at + Vector3(0, 0, -6), 1)
+		var rh := space.intersect_ray(rq)
+		passed.append("missed" if rh.is_empty() else not Arms.through(space, rh.position, Vector3.FORWARD, 0.6).is_empty())
+		pc.queue_free()
+		await get_tree().physics_frame
+	_check("timber_yes_stone_no", passed == [true, false, false], str(passed))
+	# The ground itself is never gone through
+	var gy: float = w.terrain.height_at(w.player.global_position.x, w.player.global_position.z)
+	var thr4 := Arms.through(space, Vector3(w.player.global_position.x, gy, w.player.global_position.z), Vector3.DOWN, 0.6)
+	_check("not_ground", thr4.is_empty())
+	_done()
+
+
+## Feel, unload, brace and butt (0.40).
+func alpha_handling() -> void:
+	_name = "handling"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	wpn.draw_named("pistol")
+	await _frames(5)
+	wpn.shells = 5
+	var says := wpn.check_ammo()
+	_check("feels", says != "", says)
+	var r0 := wpn.reserve
+	wpn.unload()
+	_check("unloaded", wpn.shells == 0 and wpn.reserve == r0 + 5, "res %d -> %d" % [r0, wpn.reserve])
+	# Butt strike: a foe close in front is struck
+	var pl: Node3D = w.player
+	var fwd: Vector3 = -pl.cam.global_transform.basis.z
+	fwd.y = 0.0
+	var e = w._spawn_one("rusher", pl.global_position + fwd.normalized() * 1.6, 0.0, 0.5, true)
+	if e:
+		e.global_position = pl.global_position + fwd.normalized() * 1.5
+		var hp: float = e.hp
+		wpn._melee_cool = 0.0
+		wpn.butt_strike()
+		await get_tree().create_timer(0.4).timeout
+		_check("butt_lands", not is_instance_valid(e) or e.hp < hp, "hp %.1f of %.1f" % [e.hp if is_instance_valid(e) else -1.0, hp])
+		if is_instance_valid(e):
+			e.queue_free()
+	else:
+		_check("butt_lands", false, "no foe")
+	# Leaning: the eye goes out to the side and the feet stay put
+	var stood: Vector3 = pl.global_position
+	Input.action_press("lean")
+	Input.action_press("move_right")
+	for k in 40:
+		await get_tree().physics_frame
+	_check("leans", pl.lean > 0.95 and pl.cam.position.x > 0.2, "lean=%.2f x=%.2f room=%.2f" % [pl.lean, pl.cam.position.x, pl._lean_room])
+	_check("feet_stay", Vector2(pl.global_position.x - stood.x, pl.global_position.z - stood.z).length() < 0.3)
+	Input.action_release("lean")
+	Input.action_release("move_right")
+	for k in 40:
+		await get_tree().physics_frame
+	_check("upright_again", absf(pl.lean) < 0.02)
+	# Bracing: a ledge just under the gun
+	var block := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(0.3, 0.2, 0.3)
+	cs.shape = sh
+	block.add_child(cs)
+	w.add_child(block)
+	var cam: Camera3D = pl.cam
+	fwd = -cam.global_transform.basis.z
+	fwd.y = 0.0
+	block.global_position = cam.global_position + fwd.normalized() * 0.6 + Vector3.DOWN * 0.45
+	for k in 3:
+		await get_tree().physics_frame
+	wpn._aim = 1.0
+	_check("braces", wpn._brace_check() == 1.0)
+	block.global_position += Vector3.DOWN * 5.0
+	for k in 3:
+		await get_tree().physics_frame
+	wpn._aim = 1.0
+	_check("no_ledge_no_brace", wpn._brace_check() == 0.0)
+	block.queue_free()
+	# A real rifle shot at a foe behind a plank: it is hurt, less than in the open; a thick wall keeps it whole
+	if not "carbine" in w.arms.owned:
+		w.arms.owned.append("carbine")
+	w.arms.primary = "carbine"
+	w.rearm()
+	wpn.draw_gun(0)
+	await _frames(5)
+	var harm := []
+	for thick in [0.0, 0.05, 1.5]:
+		pl.pitch = 0.0
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		fwd = -cam.global_transform.basis.z
+		var foe = w._spawn_one("rusher", pl.global_position + fwd * 8.0, 0.0, 0.5, true)
+		if foe == null:
+			harm.append(-1.0)
+			continue
+		for k in 240:   # up out of the ground first: till then nothing strikes it
+			# (and grown to its size: it comes up tiny, and a shot at it then can pass it by)
+			if foe.collision_layer != 0 and foe.is_alive() and not foe.hidden and foe.scale.x > 0.98:
+				break
+			await get_tree().physics_frame
+		foe.set_physics_process(false)
+		foe.set_process(false)
+		fwd = -cam.global_transform.basis.z   # aimed anew: the wait above is long enough to have moved
+		foe.global_position = cam.global_position + fwd * 8.0
+		var wall: StaticBody3D = null
+		if thick > 0.0:
+			wall = StaticBody3D.new()
+			var wcs := CollisionShape3D.new()
+			var wsh := BoxShape3D.new()
+			wsh.size = Vector3(4, 4, thick)
+			wcs.shape = wsh
+			wall.add_child(wcs)
+			w.add_child(wall)
+			wall.global_transform = Transform3D(cam.global_transform.basis, cam.global_position + fwd * 4.0)
+		for k in 3:
+			await get_tree().physics_frame
+		var was: float = foe.hp
+		wpn.shells = 5
+		wpn._cool = 0.0
+		wpn._reloading = false
+		wpn._aim = 1.0
+		wpn._bloom = 0.0
+		wpn._try_fire()
+		harm.append(was - float(foe.hp))
+		foe.queue_free()
+		if wall:
+			wall.queue_free()
+		await _frames(30)
+	_check("plank_weakens", harm[0] > 0.0 and harm[1] > 0.0 and harm[1] < harm[0], str(harm))
+	_check("wall_stops", harm[2] == 0.0, str(harm))
+	_check("pod_part", "bipod" in WArms.mounts_for("lmg") and "bipod" in WArms.mounts_for("sniper"))
+	_done()
+
+
+## The controller's wheel turns the selector and holsters, by the same way in as the keys.
+func alpha_padwheel() -> void:
+	_name = "padwheel"
+	await _ready_world()
+	var wheel: PadWheel = w.hud.root.find_children("*", "PadWheel", true, false)[0]
+	var at := func(a: String) -> int:
+		for i in PadWheel.ENTRIES.size():
+			if PadWheel.ENTRIES[i][0] == a:
+				return i
+		return -1
+	var each := true
+	for i in PadWheel.ENTRIES.size():
+		each = each and InputMap.has_action(PadWheel.ENTRIES[i][0]) and PadWheel.pick(Vector2.UP.rotated(TAU * i / PadWheel.ENTRIES.size())) == i
+	_check("every_entry_reached", each)
+	if not "smg" in w.arms.owned:
+		w.arms.owned.append("smg")
+	w.arms.primary = "smg"
+	w.rearm()
+	var wpn: Arms = w.player.weapon
+	wpn.draw_gun(0)
+	await _frames(40)
+	wheel.use(at.call("fire_mode"))
+	await _frames(5)
+	_check("turns_selector_once", wpn.fire_mode() == "burst", wpn.fire_mode())
+	wheel.use(at.call("holster"))
+	await _frames(5)
+	_check("holsters", w.player.relics.holstered)
+	wheel.use(at.call("holster"))
+	await _frames(5)
+	_check("takes_up_again", not w.player.relics.holstered)
 	_done()

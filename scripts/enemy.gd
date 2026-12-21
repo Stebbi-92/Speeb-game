@@ -265,28 +265,28 @@ static var _scan_bounds := {}
 
 
 const KINDS := {
-	"rusher": {"name": "Ash Stalker", "hp": 60.0, "size": 1.0, "speed": 5.6, "bite": 15.0, "radius": 0.45, "body": "cat",
-		"weak": {"shot": 1.3}, "tough": {}, "text": "Runs you down and springs at the last."},
-	"spitter": {"name": "Bile Choir", "hp": 38.0, "size": 0.85, "speed": 3.2, "bite": 0.0, "radius": 0.4,
-		"weak": {"bullet": 1.4}, "tough": {"shot": 0.7}, "text": "Keeps its distance and spits. Pick it off."},
+	"rusher": {"name": "Ash Stalker", "hp": 90.0, "size": 1.0, "speed": 5.6, "bite": 18.0, "radius": 0.45, "body": "cat",
+		"weak": {"blade": 1.3}, "tough": {}, "text": "Circles at the edge of a spring and waits. It comes when you reload or look away."},
+	"spitter": {"name": "Bile Choir", "hp": 55.0, "size": 0.85, "speed": 3.2, "bite": 0.0, "radius": 0.4,
+		"weak": {"bullet": 1.4}, "tough": {"shot": 0.7}, "text": "Keeps its distance and lobs bile that burns where it lands. Keep moving, and pick it off."},
 	"idol": {"name": "Gilt Idol", "hp": 90.0, "size": 1.25, "speed": 2.6, "bite": 26.0, "radius": 0.55, "body": "cat",
 		"weak": {"blast": 1.6, "blade": 1.4}, "tough": {"shot": 0.6}, "text": "Its golden face turns shot. Strike from the side, or with a blade or a blast."},
-	"swarm": {"name": "Cinder Mote", "hp": 12.0, "size": 0.5, "speed": 7.0, "bite": 7.0, "radius": 0.25,
-		"weak": {"shot": 1.5, "fire": 2.0}, "tough": {}, "text": "Small, quick and many. A spread of shot clears them."},
+	"swarm": {"name": "Cinder Mote", "hp": 18.0, "size": 0.5, "speed": 7.0, "bite": 7.0, "radius": 0.25,
+		"weak": {"shot": 1.5, "fire": 2.0}, "tough": {}, "text": "Small, quick and many, and each bursts into embers when it dies. Clear them before they reach you."},
 	"elite": {"name": "Ash Lion", "hp": 320.0, "size": 2.0, "speed": 4.0, "bite": 30.0, "radius": 0.9, "body": "cat",
 		"weak": {"blast": 1.5}, "tough": {"shot": 0.75, "fire": 0.7}, "text": "Great and slow to fall. It spits fire in a fan."},
 	"saucer": {"name": "Watching Disc", "hp": 150.0, "size": 1.0, "speed": 4.5, "bite": 0.0, "radius": 1.6,
 		"weak": {"bullet": 1.3, "blast": 1.3}, "tough": {"fire": 0.5}, "text": "Hangs above and lets down its brood."},
 	"mite": {"name": "Mite", "hp": 9.0, "size": 0.42, "speed": 7.6, "bite": 5.0, "radius": 0.22,
 		"weak": {"shot": 1.5}, "tough": {}, "text": "Let down by the discs."},
-	"spider": {"name": "Tar Crawler", "hp": 44.0, "size": 0.8, "speed": 6.4, "bite": 12.0, "radius": 0.55,
-		"weak": {"fire": 2.0}, "tough": {"bullet": 0.8}, "text": "Climbs what you build. Fire undoes it."},
+	"spider": {"name": "Tar Crawler", "hp": 66.0, "size": 0.8, "speed": 6.4, "bite": 14.0, "radius": 0.55,
+		"weak": {"fire": 2.0}, "tough": {"bullet": 0.8}, "text": "Spits tar that holds your feet, then springs. Climbs what you build. Fire undoes it."},
 	"unseen": {"name": "The Unseen", "hp": 140.0, "size": 1.3, "speed": 5.0, "bite": 34.0, "radius": 0.6,
 		"weak": {"fire": 1.5}, "tough": {}, "text": "Moves only when not watched. Keep your eyes on it."},
 	"brute": {"name": "Bone Hauler", "hp": 210.0, "size": 1.6, "speed": 2.8, "bite": 32.0, "radius": 0.8, "body": "cat",
 		"weak": {"blade": 1.5, "blast": 1.3}, "tough": {"shot": 0.6, "bullet": 0.8}, "text": "Slow, until it charges. Step aside and cut at it."},
-	"howler": {"name": "Howler", "hp": 70.0, "size": 1.1, "speed": 4.6, "bite": 14.0, "radius": 0.5, "body": "cat",
-		"weak": {"bullet": 1.5}, "tough": {"fire": 0.6}, "text": "Stands back and screams. The cry hurts and drives the others on."},
+	"howler": {"name": "Howler", "hp": 105.0, "size": 1.1, "speed": 4.6, "bite": 14.0, "radius": 0.5, "body": "cat",
+		"weak": {"bullet": 1.5}, "tough": {"fire": 0.6}, "text": "Stands back and screams. The cry hurts and drives the others on. Badly hurt, it runs and calls the waste down on you: finish it."},
 	"bloater": {"name": "Ember Sack", "hp": 30.0, "size": 1.15, "speed": 2.4, "bite": 0.0, "radius": 0.55,
 		"weak": {"bullet": 1.5}, "tough": {"blade": 0.5}, "text": "Bursts into fire when it reaches you, or when it dies. Shoot it far off."},
 	"lurker": {"name": "Dune Lurker", "hp": 80.0, "size": 1.0, "speed": 6.0, "bite": 24.0, "radius": 0.5, "body": "cat",
@@ -665,6 +665,13 @@ func _remember_head() -> void:
 	_flank = randf_range(-1.0, 1.0)
 
 
+## A Box Cat's scream: a cat's shriek, high and harsh, louder as it strikes.
+static var box_screams := 0   ## (for the tests)
+func _box_scream(vol: float) -> void:
+	box_screams += 1
+	level.sfx("shriek_%d" % (randi() % 4), vol, global_position, randf_range(1.9, 2.4))
+
+
 func _cry(sound: String, vol := 0.0) -> void:
 	var pitch: float = clampf(1.0 / spec.size, 0.6, 1.7) * randf_range(0.85, 1.15)
 	level.sfx(sound, vol, global_position, pitch)
@@ -982,6 +989,14 @@ var _burst := 0          ## shots left in the burst
 var _guard := false      ## an Unlit Blade with its blade up: shots from the front are turned
 var _charge := 0.0       ## a hauler's charge, seconds left
 var _howl_cd := 4.0
+## The starting lands' forms each fight their own way (0.40): the stalker circles till you are open, the crawler
+## spits tar, the howler runs and calls when badly hurt (the mote's embers and the choir's bile are in die and Bolt)
+const STALK_WAIT := 5.0   ## longest a stalker circles before it comes anyway
+var _stalk := 0.0
+var _stalk_go := false
+var _howl_fled := false
+var _howl_flee_t := 0.0
+var _tar_cd := 0.4        ## a crawler's spit: it opens with one as it comes, then every few seconds
 var seen_t := 0.0        ## shown by a flare or the censer: its name stands over it and it is marked
 var smoke_t := 0.0       ## in the censer's smoke: it chokes and slows, and cannot hide under the sand
 
@@ -1013,9 +1028,22 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 		var d2 := dir.rotated(Vector3.UP, _flank * 0.7) if fd > 7.0 and kind in ["rusher", "spider", "idol"] and (not Game.wasteland or WRules.flanks()) else dir
 		var want := d2 * speed + dir.cross(Vector3.UP) * sin(_t * 3.0 + _strafe) * (2.5 if not cat else 1.0)
 		match kind:
+			"rusher":
+				# It stalks: it circles at the edge of a spring, and comes in when its prey is open (reloading, or
+				# looking away), when it is struck, or when it has waited long enough
+				if not _stalk_go:
+					_stalk += delta
+					if _stalk > STALK_WAIT or (fd < 16.0 and _prey_open(p)):
+						_stalk_go = true
+						_cry("growl_%d" % (randi() % 3), 0)
+					elif fd < 16.0:
+						want = dir.cross(Vector3.UP) * _strafe * speed * 0.8 + dir * clampf(fd - 11.0, -3.0, 3.0) * 0.8
 			"howler":
-				# It keeps to the middle distance, where its cry carries
-				if fd < 9.0:
+				# It keeps to the middle distance, where its cry carries; badly hurt, it runs a while
+				if _howl_flee_t > 0.0:
+					_howl_flee_t -= delta
+					want = -dir * speed * 1.3
+				elif fd < 9.0:
 					want = -dir * speed * 0.8 + dir.cross(Vector3.UP) * _strafe * 2.0
 				elif fd < 15.0:
 					want = dir.cross(Vector3.UP) * _strafe * 2.5
@@ -1032,6 +1060,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 			velocity.x = lerpf(velocity.x, want.x, minf(1.0, delta * 8.0))
 			velocity.z = lerpf(velocity.z, want.z, minf(1.0, delta * 8.0))
 		_leap_cd -= delta
+		_tar_cd -= delta
 		if _pounce > 0.0:
 			# A tell before the spring (bible: "it sets its load down before it charges"): it stops, faces its
 			# prey and gathers, so a pilgrim who reads it can step aside (polish pass, 3.1)
@@ -1055,8 +1084,14 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 				_leap_cd = randf_range(4.0, 6.0)
 				_begin_pounce("charge", dir)
 				level.sfx("roar", 0, global_position, 0.75)   # the warning: it sets its load down
+		elif kind == "spider" and on_floor and fd > 4.5 and fd < 15.0 and _tar_cd <= 0.0 and _wind <= 0.0 \
+				and _can_see(p.global_position + Vector3(0, 1.0 - _low(p), 0)):
+			# The crawler spits tar from out of reach, and springs while its prey is held
+			_tar_cd = randf_range(4.5, 6.5)
+			_spit_tar(p)
 		elif kind in ["rusher", "spider", "lurker", "elite"]:
-			if on_floor and fd < (15.0 if spec.get("trait", "") == "leap" else 7.5) and fd > 2.0 and _leap_cd <= 0.0 and _buried < 0.5 and _wind <= 0.0:
+			if on_floor and fd < (15.0 if spec.get("trait", "") == "leap" else 7.5) and fd > 2.0 and _leap_cd <= 0.0 and _buried < 0.5 and _wind <= 0.0 \
+					and (kind != "rusher" or _stalk_go):
 				_leap_cd = randf_range(2.0, 3.5) * (1.6 if kind == "elite" else 1.0)
 				_begin_pounce("leap", dir)
 				_cry("spider_hiss" if kind == "spider" else "growl_%d" % (randi() % 3), -3)   # it crouches, and you hear it
@@ -1142,7 +1177,10 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 		return
 	_attack_cd -= delta
 	_cry_cd -= delta
-	if _cry_cd <= 0.0 and dist < 18.0 and _buried < 0.5:
+	if variant == "box_cat" and _cry_cd <= 0.0 and dist < 45.0:
+		_box_scream(2.0)
+		_cry_cd = randf_range(1.2, 2.6)
+	elif _cry_cd <= 0.0 and dist < 18.0 and _buried < 0.5:
 		_cry_cd = randf_range(1.2, 3.0) if not cat else randf_range(3.5, 7.0)
 		if cat:
 			_cry("growl_%d" % (randi() % 3) if randf() < 0.5 else "shriek_%d" % (randi() % 4), -2)
@@ -2126,6 +2164,41 @@ func _can_see(target: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
+const EMBER_REACH := 2.6
+const EMBER_HARM := 7.0
+
+
+## Its prey is open: reloading, or looking away from it.
+func _prey_open(p: Node3D) -> bool:
+	if not p is Player:
+		return false
+	var pl := p as Player
+	if pl.weapon and pl.weapon._reloading:
+		return true
+	var to := global_position - pl.global_position
+	to.y = 0.0
+	var look := -pl.cam.global_transform.basis.z
+	look.y = 0.0
+	return look.normalized().dot(to.normalized()) < 0.45
+
+
+## A gob of tar, straight and quick: it holds the feet of one it strikes (Player.tar_t).
+func _spit_tar(p: Node3D) -> void:
+	level.sfx("spit", -4, global_position, 0.7)
+	_cry("spider_hiss", -2)
+	var aim := p.global_position + Vector3(0, 1.0 - _low(p), 0)
+	var from := global_position + Vector3(0, 0.5, 0)
+	var b := Bolt.new()
+	b.level = level
+	b.look = "tar"
+	b.damage = 6.0
+	b.velocity = (aim - from).normalized() * 16.0
+	level.add_child(b)
+	b.global_position = from
+	if Net.online:
+		Net.bolt(b.global_position, b.velocity, b.damage, "tar")
+
+
 func _spit(target: Vector3) -> void:
 	level.sfx("spit", -6, global_position)
 	if randf() < 0.6:
@@ -2133,10 +2206,16 @@ func _spit(target: Vector3) -> void:
 	var b := Bolt.new()
 	b.level = level
 	b.velocity = (target - global_position).normalized() * 14.0
+	if kind == "spitter":
+		# The choir lobs its bile high, to burn where it lands (Bolt "bile"): over cover, and on the spot you stand
+		b.look = "bile"
+		var flat := Vector3(target.x - global_position.x, 0, target.z - global_position.z)
+		var t := clampf(flat.length() / 12.0, 0.4, 2.5)
+		b.velocity = flat / t + Vector3(0, (target.y - 1.0 - global_position.y) / t + 0.5 * Bolt.BILE_FALL * t, 0)
 	level.add_child(b)
 	b.global_position = global_position + (target - global_position).normalized() * (spec.radius + 0.2)
 	if Net.online:
-		Net.bolt(b.global_position, b.velocity, b.damage)
+		Net.bolt(b.global_position, b.velocity, b.damage, b.look)
 
 
 var _plate_dir := Vector3.FORWARD   ## where the blow on the plate came from
@@ -2310,6 +2389,15 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		_alarm(by.global_position if by else global_position)
 	hp -= amount
 	_flash = 1.0 if full else 0.3
+	if kind == "rusher":
+		_stalk_go = true   # struck, it stops circling
+	if kind == "howler" and not _howl_fled and hp > 0.0 and hp < max_hp * 0.5:
+		# Badly hurt, it breaks off, and its cry calls every form near to the hunt
+		_howl_fled = true
+		_howl_flee_t = 4.0
+		_howl_cd = 0.0
+		level.noise(global_position, 45.0)
+		level.sfx("roar", 4, global_position, 1.5)
 	# Heavy forms barely give ground unless the blow is a heavy one; they slow under fire instead
 	var heavy_blow := amount >= 60.0 or harm_kind == "blast" or harm_arm == "hand_cannon"   # the hand cannon staggers even the heavy
 	var steady := kind in ["idol", "brute", "elite"]
@@ -2336,6 +2424,8 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		if poise <= 0.0:
 			_break_poise(from_dir, steady and not heavy_blow)
 	hp_frac = hp / max_hp
+	if _bar and hp > 0.0:
+		_bar.set_instance_shader_parameter("frac", clampf(hp_frac, 0.0, 1.0))   # at once, not at its next step
 	if hp <= 0.0:
 		die(true)
 	return full
@@ -2394,6 +2484,9 @@ static var pounces := {}   ## (for the tests) springs gathered, by kind
 
 func _begin_pounce(what: String, dir: Vector3) -> void:
 	_pounce_kind = what
+	if kind == "rusher":
+		_stalk_go = false   # sprung: it falls back to circling, and waits for the next opening
+		_stalk = 0.0
 	_pounce_total = float(POUNCE[what]) / sqrt(Game.difficulty_scale("speed")) * (WRules.windup() if Game.wasteland else 1.0)
 	_pounce = _pounce_total
 	_pounce_dir = Vector3(dir.x, 0, dir.z).normalized() if Vector2(dir.x, dir.z).length() > 0.01 else Vector3.FORWARD
@@ -2661,8 +2754,15 @@ func die(slain: bool) -> void:
 	if not _alive:
 		return
 	_alive = false
+	_bar_empty()
 	if kind == "bloater" and slain and not puppet:
 		_burst_fire()
+	if kind == "swarm" and slain:
+		# A mote bursts into embers: whoever stands close is burned (each pilgrim's own, so puppets too)
+		Arms.blast_fx(level, global_position + Vector3(0, 0.3, 0), 1.2)
+		var me: Node3D = level.get("player")
+		if me and is_instance_valid(me) and me.global_position.distance_to(global_position) < EMBER_REACH:
+			level.damage_player(EMBER_HARM * level.foe_harm(), global_position)
 	if spec.has("trait"):
 		FoeTraits.on_die(self, slain)
 	if slain and champion != "":
@@ -2927,7 +3027,9 @@ func _bite_tick(delta: float, p: Node3D, dist: float, dir: Vector3, reach: float
 				_parried(dir, p)
 			elif dist < reach + 0.7:
 				level.sfx("bite", -2, global_position)
-				if randf() < 0.5:
+				if variant == "box_cat":
+					_box_scream(4.0)
+				elif randf() < 0.5:
 					_cry("growl_%d" % (randi() % 3), 0)
 				level.hurt_target(p, dmg * FoeTraits.bite_mult(self), global_position)
 				_afflict(p)
@@ -2939,7 +3041,10 @@ func _bite_tick(delta: float, p: Node3D, dist: float, dir: Vector3, reach: float
 	if dist < reach + 0.4 and _attack_cd <= 0.0 and _stagger <= 0.0:
 		_wind_total = float(WINDUP.get(kind, 0.35)) / sqrt(Game.difficulty_scale("speed")) * (WRules.windup() if Game.wasteland else 1.0)
 		_wind = _wind_total
-		_cry("growl_%d" % (randi() % 3), -4)
+		if variant == "box_cat":
+			_box_scream(6.0)   # it goes for you screaming
+		else:
+			_cry("growl_%d" % (randi() % 3), -4)
 
 
 ## A guard raised just as the blow lands (a quarter of a second): the blow is turned for nothing, and the
@@ -3182,6 +3287,22 @@ func _make_bar() -> void:
 	_bar.set_instance_shader_parameter("shown", 0.0)
 	_bar.visible = false
 	add_child(_bar)
+
+
+## Slain, its bar runs out before it goes: once it is dead nothing steps the bar on, and it would stand over
+## the body showing the life it had before the last blow (0.40).
+func _bar_empty() -> void:
+	var bar := _bar if _bar and _bar.visible else null
+	var lab := _name_l
+	if bar == null and lab == null:
+		return
+	if bar:
+		bar.set_instance_shader_parameter("frac", 0.0)
+	get_tree().create_timer(0.35, false).timeout.connect(func():
+		if is_instance_valid(bar):
+			bar.visible = false
+		if is_instance_valid(lab):
+			lab.visible = false)
 
 
 func _bar_tick(delta: float) -> void:
@@ -3576,8 +3697,11 @@ class Bolt extends Area3D:
 	var damage := 13.0
 	var level: Level
 	var life := 4.0
+	const BILE_FALL := 7.0   ## a lobbed gob of bile falls this fast (m/s each second)
+	const TAR_HOLD := 3.0    ## seconds a gob of tar holds the feet
 	var look := ""   ## "" a spat bolt; "round" a gunman's round: a quick bright streak you can step out of
 	static var _round_mesh: CapsuleMesh
+	static var _goo := {}   ## look -> [mesh, material], for tar and bile
 	static var _round_mat: StandardMaterial3D
 
 	func _ready() -> void:
@@ -3606,6 +3730,25 @@ class Bolt extends Area3D:
 			add_child(rm)
 			if velocity.length() > 0.1:
 				look_at_from_position(position, position + velocity, Vector3.UP if absf(velocity.normalized().y) < 0.99 else Vector3.RIGHT)
+			body_entered.connect(_hit)
+			return
+		if look in ["tar", "bile"]:
+			# Tar, black and glossy; bile, sick yellow-green: no light of their own
+			if not _goo.has(look):
+				var gm := StandardMaterial3D.new()
+				gm.albedo_color = Color(0.05, 0.04, 0.03) if look == "tar" else Color(0.62, 0.7, 0.12)
+				gm.roughness = 0.15 if look == "tar" else 0.5
+				if look == "bile":
+					gm.emission_enabled = true
+					gm.emission = Color(0.35, 0.45, 0.05)
+				var sm := SphereMesh.new()
+				sm.radius = 0.14
+				sm.height = 0.28
+				_goo[look] = [sm, gm]
+			var gmi := MeshInstance3D.new()
+			gmi.mesh = _goo[look][0]
+			gmi.material_override = _goo[look][1]
+			add_child(gmi)
 			body_entered.connect(_hit)
 			return
 		# One mesh and one look shared by every bolt, and only a few carry a light: a swarm spitting
@@ -3637,6 +3780,8 @@ class Bolt extends Area3D:
 			_has_light = false
 
 	func _physics_process(delta: float) -> void:
+		if look == "bile":
+			velocity.y -= BILE_FALL * delta * level.enemy_time
 		global_position += velocity * delta * level.enemy_time
 		life -= delta * level.enemy_time
 		if life <= 0.0:
@@ -3648,7 +3793,60 @@ class Bolt extends Area3D:
 			return
 		if b is Player and not level.sheltered(b.global_position):
 			level.damage_player(damage * level.foe_harm(), global_position - velocity.normalized() * 2.0)
+			if look == "tar" and b == level.player:
+				(b as Player).tar_t = TAR_HOLD
+				if level.hud:
+					level.hud.notify("Tar holds your feet.")
+		if look == "bile":
+			# It burns a while where it lands
+			var pool := BilePool.new()
+			pool.level = level
+			level.add_child(pool)
+			pool.global_position = global_position - Vector3(0, 0.15, 0)
 		queue_free()
+
+
+## Where a gob of bile lands it burns a while: standing in it hurts, a little at a time, so one keeps moving.
+class BilePool extends Node3D:
+	const RADIUS := 1.7
+	const LAST := 5.0
+	const HARM := 4.0   ## each half second stood in it
+	var level: Level
+	var _t := 0.0
+	var _tick := 0.0
+	var _mat: StandardMaterial3D
+
+	func _ready() -> void:
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = RADIUS
+		cm.bottom_radius = RADIUS
+		cm.height = 0.04
+		cm.radial_segments = 20
+		mi.mesh = cm
+		_mat = StandardMaterial3D.new()
+		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat.albedo_color = Color(0.6, 0.72, 0.1, 0.55)
+		mi.material_override = _mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		if level:
+			level.sfx("hiss", -8, global_position)
+
+	func _process(delta: float) -> void:
+		_t += delta * level.enemy_time
+		_mat.albedo_color.a = 0.55 * (1.0 - smoothstep(LAST * 0.7, LAST, _t))
+		if _t >= LAST:
+			queue_free()
+			return
+		_tick -= delta
+		var p: Node3D = level.player
+		if _tick <= 0.0 and p and is_instance_valid(p):
+			var off := p.global_position - global_position
+			if absf(off.y) < 1.6 and Vector2(off.x, off.z).length() < RADIUS:
+				_tick = 0.5
+				level.damage_player(HARM * level.foe_harm(), global_position)
 
 
 # ------------------------------------------------------------------ foes with bodies of their own
@@ -4190,7 +4388,7 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 	var pellets := int(spec.get("pellets", 1))
 	if pellets > 1:
 		# A shotgun: a spray of shot, hard close up and thin far off
-		level.sfx("shotgun", Arms.shot_db("shotgun") + Arms.FOE_DB, from, 0.95)   # foes' guns are as loud as their round
+		level.foe_shot("shotgun", from)
 		var aim_at := p.global_position + Vector3(0, 1.1 - _low(p), 0)
 		for i in pellets:
 			var sp := aim_at + Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)) * (0.15 + dist * 0.06)
@@ -4207,7 +4405,7 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 		return
 	# A marksman's heavy single round, or a gunman's rifle
 	var marks := aimed < 0.8
-	level.sfx("sniper" if marks else "mg", Arms.shot_db("sniper" if marks else "lmg") + Arms.FOE_DB, from, 1.0 if marks else 0.85)
+	level.foe_shot("sniper" if marks else "lmg", from)
 	var speed := 40.0 / clampf(aimed, 0.5, 1.2)
 	var b := Bolt.new()
 	b.level = level

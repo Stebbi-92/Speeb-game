@@ -1981,7 +1981,8 @@ func _streak_keys(e: InputEvent) -> bool:
 	return false
 
 
-func set_hotbar(slot: int, faith: float, milk: int) -> void:
+## empty: the hands are empty (all put away), so no slot is lit and "Empty hands" is named under the bar.
+func set_hotbar(slot: int, faith: float, milk: int, empty := false) -> void:
 	hotbar.visible = slot >= 0
 	var cells := 11 if Game.wasteland else 6   # the waste's belt: nine slots, the thrown and the kit
 	# Low in the middle of the screen. Offsets, not position: position would put it off the screen.
@@ -1994,6 +1995,7 @@ func set_hotbar(slot: int, faith: float, milk: int) -> void:
 	hotbar.offset_top = -108
 	hotbar.offset_bottom = -108 + Hotbar.W + 24
 	hotbar.slot = slot
+	hotbar.empty_hands = empty
 	hotbar.faith = faith
 	hotbar.milk = milk
 	hotbar.queue_redraw()
@@ -2008,6 +2010,7 @@ func set_relic_hint(text: String) -> void:
 class Hotbar extends Control:
 	const W := 58.0
 	var slot := 0
+	var empty_hands := false   ## all put away: nothing in hand
 	var faith := 1.0
 	var milk := 0
 	var font: Font
@@ -2043,7 +2046,7 @@ class Hotbar extends Control:
 			var c: Array = cells[i]
 			var x := i * W + (8.0 if i >= 9 else 0.0)
 			var r := Rect2(x + 3, 0, W - 6, W - 6)
-			var on: bool = c[3]
+			var on: bool = c[3] and not empty_hands
 			var empty: bool = c[4] == "0" or c[4] == "-"
 			draw_rect(r, Color(0.03, 0.03, 0.035, 0.6))
 			draw_rect(r, gold if on else Color(1, 1, 1, 0.16), false, 2.0 if on else 1.0)
@@ -2057,6 +2060,8 @@ class Hotbar extends Control:
 				draw_rect(Rect2(r.position.x + 4, r.end.y - 6, (r.size.x - 8) * faith, 3), Color(1.0, 0.85, 0.45) if faith >= 1.0 else Color(0.7, 0.62, 0.45))
 			if c[4] != "" and c[4] != "-":
 				draw_string(font, r.end - Vector2(15, 5), c[4], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.93, 0.92, 0.88, 0.4 if empty else 1.0))
+		if empty_hands:
+			name = "Empty hands"
 		draw_string(font, Vector2(0, W + 16), name, HORIZONTAL_ALIGNMENT_CENTER, W * 11 + 8, 16, gold)
 		var nw := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		name_rect = Rect2((W * 11 + 8 - nw) * 0.5, W + 16 - font.get_ascent(16), nw, font.get_height(16))
@@ -2103,7 +2108,8 @@ class Hotbar extends Control:
 			var owned := Game.has_relic(id) or id == "milk"
 			var r := Rect2(i * W + 3, 0, W - 6, W - 6)
 			draw_rect(r, Color(0, 0, 0, 0.45 if owned else 0.2))
-			draw_rect(r, gold if i == slot else Color(1, 1, 1, 0.18), false, 2.0 if i == slot else 1.0)
+			var lit := i == slot and not empty_hands
+			draw_rect(r, gold if lit else Color(1, 1, 1, 0.18), false, 2.0 if lit else 1.0)
 			draw_string(font, r.position + Vector2(4, 14), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.5))
 			var c := r.get_center() + Vector2(0, 3)
 			var col := Color(0.93, 0.92, 0.88, 0.95 if owned else 0.15)
@@ -2116,7 +2122,7 @@ class Hotbar extends Control:
 			if id == "milk":
 				draw_string(font, r.end - Vector2(14, 4), str(milk), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
 		if slot >= 0:
-			var name: String = Game.RELIC_NAMES[Game.RELICS[slot]]
+			var name: String = "Empty hands" if empty_hands else Game.RELIC_NAMES[Game.RELICS[slot]]
 			draw_string(font, Vector2(0, W + 14), name, HORIZONTAL_ALIGNMENT_RIGHT, W * 6 - 4, 16, gold)
 
 	func _icon(id: String, c: Vector2, col: Color) -> void:
@@ -2367,6 +2373,7 @@ func _page_access() -> void:
 		_choice(tg[1], ["Hold", "Press to switch"], 1 if Game.toggles[act] else 0, func(i): Game.toggles[act] = i == 1; Game.untoggle(act); Game.save())
 	_section("Motion")
 	_toggle("Head bob", Game.head_bob, func(on): Game.head_bob = on; Game.save())
+	_toggle("Ammo counter (off: hold reload to feel the rounds left)", Game.ammo_counter, func(on): Game.ammo_counter = on; Game.save())
 	_toggle("Guiding embers", Game.embers_on, func(on): Game.embers_on = on; Game.save())
 
 

@@ -59,6 +59,7 @@ var fov := 72.0
 var blood := true   ## foes bleed where they are struck
 var embers_on := true   ## in the waste, embers now and then drift toward the goal being followed
 var head_bob := true
+var ammo_counter := true   ## the rounds left always shown; off, only when felt for (hold reload)
 var auto_loot := true   ## satchels are taken by walking over them
 var invert_y := false
 var pad_invert := false   ## the right stick's up and down turned over (apart from the mouse)
@@ -176,6 +177,8 @@ const CONTROLS := [
 	["interact", "Interact", [KEY_E]],
 	["fire", "Fire, use, or build", [-1]], ["aim", "Aim, or take down a built piece", [-2]],
 	["reload", "Reload, or turn a piece", [KEY_R]], ["swap_gun", "Change gun", [KEY_X]],
+	["holster", "Holster: put away what is in hand, or take it up again", [KEY_QUOTELEFT]],
+	["fire_mode", "Fire mode: full auto, burst or single shot", [-3]], ["lean", "Lean: hold, and step left or right round a corner", [KEY_ALT]],
 	["melee", "Melee", [KEY_Z]], ["grenade", "Grenade", [KEY_G]], ["gadget", "Gadget", [KEY_T]], ["streak", "Call a kill streak", [KEY_H]],
 	["dash", "Dodge (the waste), Swift Cast", [KEY_Q]], ["riftwalk", "Riftwalk", [KEY_V]], ["whistle", "Whistle for your cat (the waste)", [KEY_N]],
 	["revive", "Use smelling salts on a fallen friend", [KEY_Y]], ["quick_heal", "Use your best healing (the waste)", [KEY_F]],
@@ -202,7 +205,7 @@ const PAD := {
 	"map": [JOY_BUTTON_DPAD_UP], "pack": [JOY_BUTTON_DPAD_DOWN], "journal": [JOY_BUTTON_DPAD_LEFT], "build": [JOY_BUTTON_DPAD_RIGHT],
 	"pause": [JOY_BUTTON_START],
 }
-## Held on a controller, the quick wheel (see PadWheel): healing, whistle, salts, relics, the fellowship list.
+## Held on a controller, the quick wheel (see PadWheel): healing, whistle, salts, relics, the fellowship list, fire mode, holster.
 const PAD_WHEEL := JOY_BUTTON_BACK
 var pad_look := 3.2   ## how fast the right stick turns you, in radians a second at full tilt
 
@@ -499,11 +502,11 @@ static func save_texts(path: String) -> Array[String]:
 ## A save that is there but cannot be read (every copy damaged) is moved aside as .damaged before a
 ## new one is begun in its place, so the next saves cannot write over what might still be mended.
 ## Returns whether anything was moved.
-static func set_aside_damaged(path: String) -> bool:
+static func set_aside_damaged(path: String, mark := "damaged") -> bool:
 	var moved := false
 	for p in [path, path + ".tmp", path + ".bak"]:
 		if FileAccess.file_exists(p):
-			var to: String = p + ".damaged"
+			var to: String = p + "." + mark
 			if FileAccess.file_exists(to):
 				DirAccess.remove_absolute(to)
 			moved = DirAccess.rename_absolute(p, to) == OK or moved
@@ -634,7 +637,7 @@ func tier_of(gun: String) -> int:
 func save() -> void:
 	write_safe(SAVE_PATH, JSON.stringify({"reached": reached, "found": found.keys(), "sensitivity": sensitivity, "aim_sens": aim_sens, "volume": volume, "bus_vol": bus_vol, "difficulty": Net._own_difficulty if Net._own_difficulty >= 0 else difficulty, "judgments": judgments, "relics": relics.keys(), "milk": milk,
 			"display_mode": display_mode, "resolution": resolution, "vsync": vsync, "fps_cap": fps_cap, "aa": aa,
-			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "voice_lines": voice_lines, "subtitles": subtitles, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
+			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "voice_lines": voice_lines, "subtitles": subtitles, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
 			"quality": maxi(quality - 1, 0), "gfx": quality, "render_scale": render_scale, "ui_scale": ui_scale, "gilded": gilded, "revealed": revealed.keys(), "stats": stats,
 			"leaves": leaves.keys(), "shades": shades_heard.keys(),
 			"player_name": player_name, "lobby_url": lobby_url, "autosave_min": autosave_min, "binds": binds, "pad_binds": pad_binds,
@@ -687,6 +690,7 @@ func load_save() -> void:
 		blood = bool(d.get("blood", blood))
 		embers_on = bool(d.get("embers", embers_on))
 		head_bob = bool(d.get("head_bob", head_bob))
+		ammo_counter = bool(d.get("ammo_counter", ammo_counter))
 		auto_loot = bool(d.get("auto_loot", auto_loot))
 		invert_y = bool(d.get("invert_y", invert_y))
 		pad_invert = bool(d.get("pad_invert", invert_y))   # before, one switch turned both over

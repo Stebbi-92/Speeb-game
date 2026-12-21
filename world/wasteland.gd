@@ -177,9 +177,14 @@ func build() -> void:
 		slot = Game.world_slot
 		DirAccess.make_dir_recursive_absolute("user://wasteland")
 		var d = Game.read_var_safe(world_path(slot))
+		if d is Dictionary and save_unfit(d) != "":
+			# Made by a newer Brelm, or older than this one still reads: kept aside whole, never written over
+			_unfit = save_unfit(d)
+			Game.set_aside_damaged(world_path(slot), "v%d" % int(d.get("v", 1)))
+			d = null
 		if d is Dictionary:
 			_pending = d
-		elif Game.set_aside_damaged(world_path(slot)):
+		elif d == null and _unfit == "" and Game.set_aside_damaged(world_path(slot)):
 			_damaged = true
 		var sd := int(_pending.get("seed", 0)) if not _pending.is_empty() else Game.new_world_seed
 		if sd == 0:
@@ -199,6 +204,29 @@ func build() -> void:
 var world_seed := 0
 var _pending := {}
 var _damaged := false   ## a save was there but could not be read, and was kept aside
+var _unfit := ""        ## a save was there in a format this Brelm does not read (see SAVE_FORMAT), and was kept aside
+
+## The save files' format. Raise it by one whenever what is saved changes shape in a way an older Brelm would
+## misread, and say so in the release notes. SAVE_OLDEST is the oldest format still read: raising it drops older
+## saves (they are kept aside, with a word to the player, never loaded half right). 1 = before 0.20 (no "v"),
+## 2 = 0.20 to 0.39, 3 = 0.40 on (the first with a "made_by" version).
+const SAVE_FORMAT := 3
+const SAVE_OLDEST := 1
+
+
+## Why a save (world or pilgrim) cannot be read by this Brelm, or "" if it can.
+static func save_unfit(d: Dictionary) -> String:
+	var v := int(d.get("v", 1))
+	var by := str(d.get("made_by", ""))
+	if v > SAVE_FORMAT:
+		return "This save was made by a newer Brelm%s. Update to play it." % (" (%s)" % by if by != "" else "")
+	if v < SAVE_OLDEST:
+		return "This save is from an older Brelm%s that this version no longer reads." % (" (%s)" % by if by != "" else "")
+	return ""
+
+
+static func game_version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", ""))
 const GEN := 4          ## how the land is raised: 2 keeps the Ash Plains about where the cast-out wake; 3 gives the waste a ragged, rounded coast;
 						## 4 sets six beacons out round the rim of the wide waste
 var world_gen := GEN
@@ -373,6 +401,79 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	spawn_yaw = yaw_to(spawn_pos, gpos(WPlaces.spos("cinderwick")))
 	_progress(1.0)
 	_steps = false
+
+
+static var crates_moved := 0   ## (for the tests)
+
+func _clear_crates_soon() -> void:
+	# (the ruins' stones take a few steps to stand in the world before a chest can be tried against them)
+	for i in 3:
+		await get_tree().physics_frame
+	clear_crates()
+	# and once more when the late-built places (the sea's isles) have stood a while
+	await get_tree().create_timer(5.0, false).timeout
+	if is_inside_tree():
+		clear_crates()
+
+## A chest a ruin was built through (a tower's wall, a fallen cart, a heap) cannot be seen or searched, and its
+## quest mark floats over nothing (0.40, the Archive Tower). Each such chest is set down at the nearest clear
+## spot close by: the same spot on every machine, for the same stones stand on every machine.
+func clear_crates() -> void:
+	var space := get_world_3d().direct_space_state
+	var skip: Array[RID] = []   # the chests themselves: two of a ruin may stand close, and they are moved apart below
+	for id in crates:
+		if is_instance_valid(crates[id].body):
+			skip.append((crates[id].body as StaticBody3D).get_rid())
+	var done: Array = []   # the chests already stood: a later one too near one of them is moved off
+	for id in crates:
+		var c: Dictionary = crates[id]
+		var body: StaticBody3D = c.body
+		if not is_instance_valid(body):
+			continue
+		var crowded := done.any(func(o): return (o.pos as Vector3).distance_to(c.pos) < 1.2)
+		done.append(c)
+		if not crowded and not _crate_blocked(space, c.pos, body, skip):
+			continue
+		var start: Vector3 = c.pos
+		var best = null
+		for ring in [1.2, 2.0, 2.8, 3.6, 4.6, 5.8, 7.2, 9.0, 11.0]:
+			for k in 16:
+				var a: float = k * TAU / 16.0 + float(ring)
+				var at: Vector3 = start + Vector3(cos(a), 0, sin(a)) * float(ring)
+				at.y = terrain.height_at(at.x, at.z)
+				if terrain.is_water(at.x, at.z, 0.2) or terrain.normal_at(at.x, at.z).y < 0.8:
+					continue
+				if crates.values().any(func(o): return o != c and (o.pos as Vector3).distance_to(at) < 1.6):
+					continue
+				if not _crate_blocked(space, at, body, skip):
+					best = at
+					break
+			if best != null:
+				break
+		if best == null:
+			continue
+		var n := body.get_parent() as Node3D
+		n.global_position = best
+		c.pos = best
+		crates_moved += 1
+		if c.has("mark") and is_instance_valid(c.mark):
+			(c.mark as Node3D).global_position = best + Vector3(0, 1.05, 0)
+
+
+func _crate_blocked(space: PhysicsDirectSpaceState3D, at: Vector3, body: StaticBody3D, skip: Array[RID]) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(0.9, 0.5, 0.6)   # the chest's own body, a little in from its edges: a chest set against a wall is fine
+	q.shape = bs
+	q.transform = Transform3D(Basis(Vector3.UP, body.global_rotation.y), at + Vector3(0, 0.45, 0))
+	q.collision_mask = 1
+	q.exclude = skip
+	for h in space.intersect_shape(q, 8):
+		var o = h.collider
+		if o is StaticBody3D and (o.get_parent() == terrain or o.has_meta("ground")):
+			continue   # the ground itself
+		return true
+	return false
 
 
 var _steps := false
@@ -635,6 +736,8 @@ func _process_ticks(delta: float) -> void:
 			afterward.local_tick(delta)
 		if dread and ready_world:
 			dread.local_tick(delta)
+		if ready_world and not Net.dedicated:
+			WSleepless.of(self).tick(delta, rest)
 		if kraken and ready_world:
 			kraken.local_tick(delta)
 
@@ -9340,6 +9443,7 @@ func _apply_skills() -> void:
 	player.weapon.reserve_max = skills.reserve_max()
 	player.weapon.damage_mult = skills.damage_mult() * (1.0 + 0.2 * power_k("eye")) * (alchemy.damage_mult() if alchemy else 1.0)
 	player.weapon.reload_mult = skills.reload_mult()
+	player.weapon._spec_cache.clear()   # Steady Hand's kick is in each gun's worked-out spec: learnt or unlearnt, work it out again
 	inv.grow(skills.pack_size())
 	if not Net.dedicated:
 		hud.set_health(player.health / player.max_health, true)
@@ -9366,14 +9470,14 @@ func _apply_time(force: bool) -> void:
 	else:
 		sun.rotation = Vector3(-0.9, 2.2, 0)
 		sun.light_color = Color(0.5, 0.56, 0.75)
-		sun.light_energy = 0.07
+		sun.light_energy = MOON
 	var night_k := 1.0 - day_k
-	_sun_mat.sky_top_color = Color(0.4, 0.43, 0.48).lerp(Color(0.01, 0.012, 0.025), night_k)
-	_sun_mat.sky_horizon_color = Color(0.72, 0.62, 0.5).lerp(Color(0.85, 0.42, 0.22), dusk_k * 0.8).lerp(Color(0.03, 0.035, 0.05), night_k)
+	_sun_mat.sky_top_color = Color(0.4, 0.43, 0.48).lerp(Color(0.004, 0.005, 0.012), night_k)
+	_sun_mat.sky_horizon_color = Color(0.72, 0.62, 0.5).lerp(Color(0.85, 0.42, 0.22), dusk_k * 0.8).lerp(Color(0.012, 0.014, 0.022), night_k)
 	_sun_mat.ground_horizon_color = _sun_mat.sky_horizon_color
-	env.fog_light_color = Color(0.62, 0.55, 0.46).lerp(Color(0.025, 0.03, 0.04), night_k)
+	env.fog_light_color = Color(0.62, 0.55, 0.46).lerp(Color(0.008, 0.01, 0.014), night_k)
 	env.fog_density = lerpf(0.0035, 0.011, night_k)
-	env.ambient_light_energy = lerpf(0.7, 0.07, night_k)
+	env.ambient_light_energy = lerpf(0.7, NIGHT_AMBIENT, night_k)
 	if air:
 		air.apply_env(env, day_k)
 	weather.apply_env(env, night_k)
@@ -9397,6 +9501,8 @@ func _apply_time(force: bool) -> void:
 		env.fog_density = 0.03
 
 
+const MOON := 0.025          ## moonlight: enough to see the ground's shape near you, not what waits on it
+const NIGHT_AMBIENT := 0.02  ## the dark is dark: past your own light, shapes only against the stars
 const FOG_CAP := 0.028   ## the thickest the haze may get above ground (about 35 paces of sight)
 
 
@@ -9737,6 +9843,25 @@ func _spawn_near(kind: String, c: Vector3, rmin: float, rmax: float, anywhere :=
 	return _spawn_one(kind, c, rmin, rmax, anywhere, no_town)
 
 
+const VIGIL_CLEAR := 35.0   ## while a beacon burns, nothing rises this close to its keepers: it comes at them from the dark
+const VIGIL_NEAR := 110.0   ## a keeper is a pilgrim this near a burning beacon (short of a second front's camp, 120 m on)
+
+## While a beacon's vigil burns, a form never rises close to a pilgrim keeping it (a wave, the night's own walkers,
+## a fear-drawn thing): it is seen coming (0.40). Pilgrims elsewhere (a quest, a ruin, a camp's second front) are
+## not keepers, so their foes rise as they always have.
+func _too_near_keeper(p: Vector3) -> bool:
+	if vigils.is_empty():
+		return false
+	for t in targets():
+		var tp: Vector3 = t.global_position
+		if Vector2(tp.x - p.x, tp.z - p.z).length() >= VIGIL_CLEAR:
+			continue
+		for i in vigils:
+			if int(i) < beacon_nodes.size() and (beacon_nodes[int(i)].pos as Vector3).distance_to(tp) < VIGIL_NEAR:
+				return true
+	return false
+
+
 func _spawn_one(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := false, no_town := false) -> LesserSpeeb:
 	var space := get_world_3d().direct_space_state
 	for attempt in 12:
@@ -9752,11 +9877,15 @@ func _spawn_one(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := 
 			continue
 		if no_town and settlement_at(p, TOWN_SAFE) != "":
 			continue
+		if _too_near_keeper(p):
+			continue
 		var q := PhysicsShapeQueryParameters3D.new()
 		var s := SphereShape3D.new()
 		s.radius = 0.7
 		q.shape = s
-		q.transform = Transform3D(Basis(), p)
+		# The room it needs is checked clear of the ground: a crawler sits low, and a check at its own height
+		# always touched the ground, so crawlers never came (0.40)
+		q.transform = Transform3D(Basis(), Vector3(p.x, maxf(p.y, gy + 1.3), p.z))
 		q.collision_mask = 1
 		if not space.intersect_shape(q, 1).is_empty():
 			continue
@@ -10274,7 +10403,7 @@ func _cat_tick(delta: float) -> void:
 	if Input.is_action_just_pressed("whistle") and not player.input_locked and skills.has_boon("rally"):
 		rally()
 	if Input.is_action_just_pressed("whistle") and not player.input_locked and cat:
-		sfx("bell", -14, null, 2.2)
+		WWhistle.play(self)   # a real whistle, not a bell (0.40)
 		cat.call_to(player)
 		hud.notify("You whistle for %s." % cat.cat_name)
 	_verbs_tick(delta)
@@ -11030,7 +11159,7 @@ func world_data() -> Dictionary:
 	for sid in satchels:
 		sat[sid] = [satchels[sid].pos, satchels[sid].grave, str(satchels[sid].get("owner", "")), int(satchels[sid].get("day", day)), bool(satchels[sid].get("keep", false))]
 	return {
-		"v": 2, "gen": world_gen, "uid": world_uid, "seed": world_seed, "day": day, "clock": clock, "nights": nights, "night": night, "lit": lit, "flags": flags, "rep": rep, "safety": safety, "deeds": deeds,
+		"v": SAVE_FORMAT, "made_by": game_version(), "gen": world_gen, "uid": world_uid, "seed": world_seed, "day": day, "clock": clock, "nights": nights, "night": night, "lit": lit, "flags": flags, "rep": rep, "safety": safety, "deeds": deeds,
 		"pleas": pleas, "plea_day": plea_day,
 		"mined": mined, "fell": woodcut.to_data(), "pieces": pcs, "piece_next": piece_next, "containers": containers, "crates": crate_days, "settlers": settlers.to_data(),
 		"satchels": sat, "satchel_next": satchel_next, "quests": quests.to_data(), "tracked": quests.tracked,
@@ -11131,7 +11260,7 @@ func apply_world(d: Dictionary) -> void:
 
 func char_data() -> Dictionary:
 	return {
-		"v": 2, "inv": inv.to_data(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
+		"v": SAVE_FORMAT, "made_by": game_version(), "inv": inv.to_data(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had, "paid": steps_paid,
 		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved,
@@ -11311,9 +11440,15 @@ func _load_character() -> void:
 		while world_uid == "" and is_inside_tree():
 			await get_tree().process_frame
 	var d = Game.read_var_safe(_char_path())
-	if not d is Dictionary and Game.set_aside_damaged(_char_path()):
+	if d is Dictionary and save_unfit(d) != "":
+		_unfit = save_unfit(d)
+		Game.set_aside_damaged(_char_path(), "v%d" % int(d.get("v", 1)))
+		d = null
+	elif not d is Dictionary and Game.set_aside_damaged(_char_path()):
 		_damaged = true
-	if _damaged:
+	if _unfit != "":
+		hud.say(_unfit + " It was kept aside, and a new one begun.", 12.0)
+	elif _damaged:
 		hud.say("Your save could not be read. It was kept aside, and a new one begun.", 10.0)
 	# New to a fellowship already on the road: come in beside the others. A returning pilgrim
 	# takes up where they left off.
@@ -11463,6 +11598,8 @@ static func describe(s: String) -> String:
 	var d = Game.read_var_safe(world_path(s))
 	if not d is Dictionary:
 		return ""
+	if save_unfit(d) != "":
+		return save_unfit(d)
 	return "Day %d, %d of 9 beacons burning, seed %d" % [int(d.get("day", 1)), d.get("lit", []).size(), int(d.get("seed", 1771))]
 
 
@@ -12184,6 +12321,14 @@ func debug_nightshot() -> void:
 	player.pitch = 0.15
 
 
+## Testing aid (with a screen): the open waste at night, far from any fire.
+func debug_darkshot() -> void:
+	clock = 22.0
+	night = true
+	_apply_time(true)
+	player.pitch = 0.0
+
+
 func debug_coop_host() -> void:
 	var am: Dictionary = Game.arms_now()
 	if not am.has("mounts") or not (am.mounts is Dictionary):
@@ -12241,6 +12386,8 @@ func _cont_count(cid: String, item: String) -> int:
 func _world_ready() -> void:
 	if WPerf.on:
 		WPerf.stage("world ready")
+	WEars.of(self)   # what is worn over the ears dulls the world from the start, not from the first shot
+	_clear_crates_soon()
 	if not Net.dedicated:
 		# Wandering foes' and beasts' models read in the background now, not on the frame the first one appears
 		FoeBody.prefetch_all()
@@ -12895,6 +13042,47 @@ func debug_snapclient() -> void:
 	print("SNAPCLIENT ready=%s day=%d pads=%d waiting=%s brisk=%s link=%s" % [ready_world, day, pads, snap_wait, Net.brisk_links.has(1), Net.via_link])
 	get_tree().quit()
 
+
+
+## Testing aid (host): once a newcomer's world has come, a gunman fires a few rounds close beside them.
+func debug_foegunhost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	print("FOEGUNHOST ready")
+	var seen := 0
+	for t in 150:
+		await get_tree().create_timer(1.0).timeout
+		for id in avatars:
+			var a = avatars[id]
+			if not is_instance_valid(a) or not a.visible or not Net.brisk_links.has(int(id)):
+				continue
+			seen += 1
+			if seen < 8:
+				continue
+			var gm := _spawn_one("saltrifle", a.global_position, 3.0, 3.5, true)
+			if gm == null:
+				continue
+			for k in 4:
+				gm._shoot_at(a, 3.0)
+			gm.die(false)
+			print("FOEGUNHOST fired")
+			await get_tree().create_timer(30.0).timeout
+			get_tree().quit()
+			return
+	get_tree().quit()
+
+
+## Testing aid (joiner): the most its ears took. It fires nothing itself, so any dose is the gunman's.
+func debug_foegunclient() -> void:
+	var most := 0.0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 120000 and most < 0.5:
+		await get_tree().process_frame
+		if ready_world:
+			most = maxf(most, WEars.of(self).dose)
+	print("FOEGUNCLIENT ready=%s heard=%s dose=%.2f" % [ready_world, most >= 0.5, most])
+	get_tree().quit()
 
 
 ## Testing aid (host): a long co-op soak. The host stays put, sends foes at every bot now and then and
@@ -14180,7 +14368,7 @@ func _build_lair(l: Dictionary) -> void:
 		if not lair_ready(l):
 			hud.notify("Nothing answers. It has not come back yet.")
 			return
-		hud.notify("You strike the stone. Something stirs. Get back.")
+		hud.notify("You strike the stone. The ground shakes. Get back.")
 		shared("_rq_lair_call", [lid]), 1.0, false)
 	# Its smoke rises over the land while the great one waits: dark, with a bruise of purple
 	var smoke := landmark_column(Color(0.25, 0.12, 0.3, 0.2), 180.0, 1.6)
@@ -14211,10 +14399,18 @@ func _lair_tick() -> void:
 			e = null
 		if e != null or not lair_ready(l) or not _lair_called.has(l.id):
 			continue
+		if Time.get_ticks_msec() < int(_lair_called[l.id]):
+			continue   # the ground shakes a while first
 		_lair_called.erase(l.id)
 		for t in targets():
 			if t.global_position.distance_to(l.pos) < 45.0:
-				var b := spawn_at(l.boss, l.pos + Vector3(0, 3.0, 0))
+				# It comes up out of the ground across the ring from whoever called it, not on top of them
+				var away: Vector3 = l.pos - t.global_position
+				away.y = 0.0
+				away = away.normalized() if away.length() > 0.5 else Vector3(1, 0, 0).rotated(Vector3.UP, randf() * TAU)
+				var at: Vector3 = l.pos + away * LAIR_RISE_R
+				at.y = terrain.height_at(at.x, at.z) + 3.0
+				var b := spawn_at(l.boss, at)
 				if b:
 					_lair_boss[l.id] = b
 					shared("_w_lair_wake", [l.boss])
@@ -14225,8 +14421,34 @@ func _rq_lair_call(id) -> void:
 	if not Net.authority():
 		return
 	for l in lairs:
-		if str(l.id) == str(id) and lair_ready(l) and _lair_boss.get(l.id) == null:
-			_lair_called[l.id] = true
+		if str(l.id) == str(id) and lair_ready(l) and _lair_boss.get(l.id) == null and not _lair_called.has(l.id):
+			_lair_called[l.id] = Time.get_ticks_msec() + int(LAIR_STIR * 1000.0)
+			shared("_w_lair_stir", [l.pos])
+
+
+const LAIR_STIR := 4.5      ## seconds the ground rumbles before a called great one comes up
+const LAIR_RISE_R := 12.0   ## and how far across the ring from its caller
+
+
+## Everyone near: the ground rumbles and shakes harder and harder, dust and grit fall, and then it comes.
+func _w_lair_stir(at: Vector3) -> void:
+	if not is_instance_valid(player):
+		return
+	var d := player.global_position.distance_to(at)
+	if d > 90.0:
+		return
+	var near := clampf(1.0 - d / 90.0, 0.2, 1.0)
+	sfx("horror_deep", -4.0, at, 0.6)
+	sfx("crumble", 0.0, at, 0.5)
+	for i in 6:
+		get_tree().create_timer(LAIR_STIR * i / 6.0, false).timeout.connect(func():
+			if is_instance_valid(player):
+				player.shake(0.12 + 0.08 * i * near)
+				sfx("crumble", -6.0 + i, at + Vector3(randf_range(-8, 8), 0, randf_range(-8, 8)), randf_range(0.4, 0.6))
+				if i % 2 == 0:
+					sfx("fall_heavy", -8.0 + i, at, 0.5))
+	get_tree().create_timer(LAIR_STIR - 0.6, false).timeout.connect(func():
+		sfx("great_roar", 2.0, at, 0.8))
 
 
 func _w_lair_wake(b: String) -> void:
@@ -18854,7 +19076,10 @@ func debug_fixes() -> void:
 	var slept: bool = _lair_boss.get(l.id) == null
 	_rq_lair_call(l.id)
 	_lair_tick()
-	var woke: bool = _lair_boss.get(l.id) != null
+	var waits: bool = _lair_boss.get(l.id) == null   # it shakes a while first
+	_lair_called[l.id] = 0
+	_lair_tick()
+	var woke: bool = waits and _lair_boss.get(l.id) != null
 	print("FIXES map_ready=%s map_open_fast=%s slept=%s woke=%s" % [ui._map_tex != null, open_ms < 400, slept, woke])
 	get_tree().quit()
 

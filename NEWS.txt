@@ -1,3 +1,17 @@
+Brelm alpha 0.40.0: a green hand
+
+- Weapon mastery. You begin as someone new to guns: they kick harder, load slower and cannot be fired as fast. Each gun gets better in your hands through your hits and kills with it, and never fades. You already know the shotgun and pistol a little.
+- Heavy guns kick hard. The belt gun and minigun climb and buck until you fit grips, stocks and brakes, crouch, or rest them on something. The belt gun has its reload animation. The revolver fires .454: more harm, more kick, and louder.
+- New ways to handle a gun: a fire mode switch (middle mouse), leaning (hold Alt, then step left or right), an extra round in the chamber if you reload before the gun is empty, and a gun-butt strike (melee while aiming). Hold reload to feel how many rounds are left, or longer to unload. A new part, the Grip-pod, steadies a gun rested on a ledge.
+- Guns wear and jam. Below 60% condition a gun may jam: tap reload to clear it. Clean guns at a workbench. Rounds go through timber and thin cover, but not through stone or iron walls you have built.
+- Loud guns make your ears ring, yours or anyone's close by. Wear cotton plugs, earplugs, earmuffs or electronic earmuffs (Clothing).
+- Foes are tougher and each fights its own way: stalkers circle, crawlers spit tar, motes leave embers, howlers call and run. Box cats scream when they attack. A foe's health bar runs out when it dies.
+- Nights are darker, so carry a light. Go too long without rest and your eyes blur, you nod off for a moment, and you see things that are not there.
+- A holster key (`) empties your hands. Holster and fire mode are on the controller's quick wheel too. The mount whistle is a real whistle.
+- Great ones rumble before they rise, and come up across the ring from you. Nothing rises within 35 metres of you while you keep a burning beacon.
+- Fixed: supply caches open up close, chests no longer sit inside each other or in walls, friends hear and feel foes' gunfire, and a player sent away is told why.
+- Your saves carry over. An in-game update from 0.39.
+
 Brelm alpha 0.39.0: heard and unheard
 
 - Gunshots sound as they would. Indoors a shot is louder and rings off the walls. Heard through a wall it is a dull thud that does not carry far. Out in the open a shot fades only with distance, so you hear a far fight as a faint boom, not silence. Suppressed pistols, SMGs and shotguns are much quieter and draw foes only from close by, while a suppressed rifle's bullet still cracks.
