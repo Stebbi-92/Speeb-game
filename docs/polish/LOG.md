@@ -213,4 +213,5 @@ result: **236 pass, 9 fail**.
 - Two threads' work: the mastery techniques (three for each gun, at ranks 3, 6 and 9, in `Arms._learnt` and where each acts), and the towns and the city (PR 29 and PR 30: `world/towns.gd`, `world/city.gd`, `world/cityblock.gd`).
 - Found while the two were tested together: the day turns at midnight, so in the small hours the new day's caravan was counted as already in, and after any night spent awake it was never set upon nor paid. A world loaded after a caravan came in paid again. Both fixed, with checks in `alpha_towns`.
 - Also fixed: rocket hits now count as practice, and a flinched first shot goes as wide as the crosshair shows.
-- Not in it: the 5 km map, which follows on its own. The rings in the sky are still unexplained.
+- Added before the release: the colours (PR 31) and the wider waste (PR 33, `GEN` 5: worlds begun from 0.41 are about 5 km across, older ones keep their size). Frame rate on a real graphics card was not measured, and a new world holds about twice as many resource spots.
+- The rings in the sky are still unexplained.
