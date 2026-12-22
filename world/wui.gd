@@ -1935,7 +1935,7 @@ func _tech_lines(g: String) -> Control:
 	for i in all.size():
 		var known := i < got
 		var at: String = WSkills.USE_RANKS[(i + 1) * WSkills.TECH_EVERY]
-		box.add_child(_label("%s: %s%s" % [all[i][0], all[i][1], "" if known else "  (at %s)" % at], 13, GOLD if known else DIM))
+		box.add_child(_wrap("%s: %s%s" % [all[i][0], all[i][1], "" if known else " (at %s)" % at], 13, GOLD if known else DIM, 540))
 	return box
 
 
