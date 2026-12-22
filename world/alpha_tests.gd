@@ -1834,6 +1834,12 @@ func alpha_towns() -> void:
 	if not c.is_empty():
 		w.clock = float(c.out) - 0.2
 		_check("caravan_not_yet", t.caravan_along(c) < 0.0)
+		# After midnight, before it leaves: still in its yard, and not counted as arrived
+		w.clock = 2.0
+		w.night = true
+		t.host_caravan(1.0)
+		_check("caravan_small_hours", t.caravan_along(c) < 0.0 and t._arrived != w.day, "arrived=%d day=%d" % [t._arrived, w.day])
+		w.night = false
 		var half_h: float = float(c.len) * 0.55 / WTowns.CARAVAN_SPEED / w.DAY_SECONDS * 24.0
 		w.clock = float(c.out) + half_h
 		var along := t.caravan_along(c)
@@ -1862,6 +1868,12 @@ func alpha_towns() -> void:
 		t.host_caravan(1.0)
 		await _frames(3)
 		_check("caravan_paid", w.inv.count("coin") == coin1 + WTowns.CARAVAN_COIN, "%d -> %d" % [coin1, w.inv.count("coin")])
+		# The same day loaded again: the cart is already in, and does not pay twice
+		t._arrived = -1
+		t._on_road = -1
+		t.host_caravan(1.0)
+		await _frames(3)
+		_check("caravan_paid_once", t._arrived == w.day and w.inv.count("coin") == coin1 + WTowns.CARAVAN_COIN)
 	# The night at the wall: its roads gone dangerous, one of the fellowship inside
 	w.player.place(tc + Vector3(3, 1.0, 3), 0.0)
 	await _frames(30)

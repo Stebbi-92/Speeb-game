@@ -207,3 +207,10 @@ result: **236 pass, 9 fail**.
 - Before the release: all alpha tests, the co-op test and all three update cases (code, textures, whole) passed. The save test now leaves out what the first tick after a load changes by itself (the pilgrim settling onto the ground, a stage's card).
 - Old saves are checked from 0.38 on from now on, at Stefan's word (`FROM=` in tools/oldsave_test.sh checks further back). 0.38 and 0.39 passed, and so did eleven fixtures from 0.17 to 0.31 checked before that.
 - Not in it: the rings in the sky (cause unknown), and the techniques planned for mastery ranks 3, 6 and 9.
+
+## 18. Release 0.41.0-alpha (22 December 2026)
+
+- Two threads' work: the mastery techniques (three for each gun, at ranks 3, 6 and 9, in `Arms._learnt` and where each acts), and the towns and the city (PR 29 and PR 30: `world/towns.gd`, `world/city.gd`, `world/cityblock.gd`).
+- Found while the two were tested together: the day turns at midnight, so in the small hours the new day's caravan was counted as already in, and after any night spent awake it was never set upon nor paid. A world loaded after a caravan came in paid again. Both fixed, with checks in `alpha_towns`.
+- Also fixed: rocket hits now count as practice, and a flinched first shot goes as wide as the crosshair shows.
+- Not in it: the 5 km map, which follows on its own. The rings in the sky are still unexplained.
