@@ -1,58 +1,171 @@
 # Brelm performance bench on a Windows PC with a graphics card (the real frame-time numbers).
-# Run from PowerShell, with this branch of the game unzipped or cloned at -Game:
-#   powershell -ExecutionPolicy Bypass -File tools\bench.ps1 -Game D:\BrelmBench\game [-Mode route|soak|arms] [-Res 2560x1440]
-# Downloads Godot 4.3 into -Root once, imports the game once, then runs the bench in a window and
-# writes the CSV, hitch list and summary to -Root\out\<mode>-<time>\. Uses its own user folder, so
-# your own worlds, characters and settings are never touched. Don't use the PC while it runs.
-# Run the route twice: the first run also compiles shaders (cold), the second shows the warm game.
+# The easy way: double-click "tools\Brelm Benchmark.bat" in the game folder. It runs the overhaul's
+# three scenes one after another (about 25 minutes, most of it raising the world each time) and opens the report.
+#
+# By hand, from PowerShell in the game folder:
+#   powershell -ExecutionPolicy Bypass -File tools\bench.ps1 [-Mode suite|hesk|storm|raid|route|soak|arms|foes]
+#       [-Res 1920x1080] [-Root D:\BrelmBench] [-Engine 4.3] [-Windowed] [-NoGuest]
+#   suite  Saint Hesk's Crossing at noon, then a night ash storm on the road, then a co-op great raid
+#   hesk   a walk through Saint Hesk's market and both ring streets at noon (240 s)
+#   storm  the bench route at 23:00 in an ash storm, the night's forms coming on (300 s; -Weather rain for rain)
+#   raid   a fellowship's great raid at a camp off Cinderwick: this window is the host, and a second, headless
+#          copy of the game on this PC joins as the guest (-NoGuest for the host alone) (330 s)
+#
+# Downloads the Godot the game is made for into -Root once (or -Engine, for another), imports the game once
+# per engine, then runs each scene in a window and writes the CSV, hitch list and summary to
+# -Root\out\<mode>-<time>\, and a report of the whole run to -Root\out\report-<time>.md. Uses its own user
+# folder, so your own worlds, characters and settings are never touched. Don't use the PC while it runs.
+# The very first run also compiles the shaders, so its numbers are a little worse: run it twice and keep the second.
 param(
-    [string]$Root = "D:\BrelmBench",
+    [string]$Root = "",
     [string]$Game = "",
-    [string]$Mode = "route",
-    [string]$Res = "2560x1440",
+    [string]$Mode = "suite",
+    [string]$Res = "1920x1080",
+    [string]$Engine = "",
+    [string]$Weather = "",
     [int]$Seed = 1111,
-    [int]$Secs = 300,
+    [int]$Secs = 0,
     [int]$SoakMin = 30,
-    [switch]$Windowed
+    [int]$Port = 24690,
+    [switch]$Windowed,
+    [switch]$NoGuest
 )
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
-if ($Game -eq "") { $Game = Join-Path $Root "game" }
+if ($Root -eq "") { $Root = if (Test-Path "D:\") { "D:\BrelmBench" } else { Join-Path $env:LOCALAPPDATA "BrelmBench" } }
+if ($Game -eq "") { $Game = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path }
 if (-not (Test-Path "$Game\project.godot")) { throw "No game at $Game (unzip or clone the branch there first)" }
 New-Item -ItemType Directory -Force -Path $Root | Out-Null
 
-$godot = Join-Path $Root "godot\Godot_v4.3-stable_win64_console.exe"
+# The engine: the one project.godot names (4.3 is 4.3-stable, 4.6 is 4.6.3-stable), unless -Engine says
+if ($Engine -eq "") {
+    $feat = (Select-String -Path "$Game\project.godot" -Pattern 'config/features=PackedStringArray\("([0-9.]+)"').Matches
+    $Engine = if ($feat.Count -gt 0) { $feat[0].Groups[1].Value } else { "4.3" }
+    if ($Engine -eq "4.6") { $Engine = "4.6.3" }
+}
+$gdir = Join-Path $Root "godot-$Engine"
+$godot = Join-Path $gdir "Godot_v$Engine-stable_win64_console.exe"
 if (-not (Test-Path $godot)) {
-    Write-Host "Downloading Godot 4.3 (once)..."
-    Invoke-WebRequest "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_win64.exe.zip" -OutFile "$Root\godot.zip"
-    Expand-Archive "$Root\godot.zip" -DestinationPath "$Root\godot" -Force
+    Write-Host "Downloading Godot $Engine (once)..."
+    Invoke-WebRequest "https://github.com/godotengine/godot/releases/download/$Engine-stable/Godot_v$Engine-stable_win64.exe.zip" -OutFile "$Root\godot.zip"
+    Expand-Archive "$Root\godot.zip" -DestinationPath $gdir -Force
     Remove-Item "$Root\godot.zip"
 }
-if (-not (Test-Path "$Game\.godot\imported")) {
-    Write-Host "Importing the game's files (first time only, a few minutes)..."
+$mark = "$Game\.godot\bench_engine.txt"
+if (-not (Test-Path "$Game\.godot\imported") -or -not (Test-Path $mark) -or (Get-Content $mark) -ne $Engine) {
+    Write-Host "Importing the game's files for Godot $Engine (first time only, a few minutes)..."
     $ErrorActionPreference = "Continue"
     & $godot --headless --path $Game --import 2>&1 | Out-File "$Root\import.log"
     $ErrorActionPreference = "Stop"
+    Set-Content -Path $mark -Value $Engine
 }
 
+# Its own user folders: Godot keeps user:// under %APPDATA%
+$userHost = Join-Path $Root "userdata"
+$userGuest = Join-Path $Root "userdata-guest"
+New-Item -ItemType Directory -Force -Path $userHost, $userGuest | Out-Null
+$coldShaders = -not (Get-ChildItem -Recurse -Directory -Filter "shader_cache" $userHost -ErrorAction SilentlyContinue)
+
+# The game's own process under the console wrapper (whose memory is what counts)
+function Get-GameProcess([int]$wrapperId) {
+    $kid = Get-CimInstance Win32_Process -Filter "ParentProcessId=$wrapperId AND Name LIKE 'Godot%'" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($kid) { return Get-Process -Id $kid.ProcessId -ErrorAction SilentlyContinue }
+    return Get-Process -Id $wrapperId -ErrorAction SilentlyContinue
+}
+
+function Invoke-Bench([string]$m) {
+    $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+    $out = Join-Path $Root "out\$m-$stamp"
+    New-Item -ItemType Directory -Force -Path $out | Out-Null
+    $csv = ($out -replace '\\', '/') + "/perf.csv"
+    $start = @("level=12")
+    $guest = $null
+    if ($m -eq "raid") {
+        $start = @("host=$Port", "begin=12", "name=Host")
+    }
+    $opts = @("seed=$Seed", "bench=$m", "perf=`"$csv`"", "secs=$Secs", "soak_min=$SoakMin", "res=$Res")
+    if ($Windowed) { $opts += "windowed=1" }
+    if ($Weather -ne "") { $opts += "weather=$Weather" }
+    if ($m -eq "raid" -and $NoGuest) { $opts += "guests=0" }
+    $gargs = @("--path", "`"$Game`"", "--") + $start + $opts
+    Write-Host ""
+    Write-Host "== $m : raising the world (a minute or two), then the run =="
+    $env:APPDATA = $userHost
+    $p = Start-Process -FilePath $godot -ArgumentList $gargs -PassThru -NoNewWindow `
+        -RedirectStandardOutput "$out\game.log" -RedirectStandardError "$out\game.err.log"
+    if ($m -eq "raid" -and -not $NoGuest) {
+        Start-Sleep -Seconds 15
+        $env:APPDATA = $userGuest
+        $gcsv = ($out -replace '\\', '/') + "/guest.csv"
+        $guest = Start-Process -FilePath $godot -PassThru -NoNewWindow `
+            -ArgumentList @("--headless", "--path", "`"$Game`"", "--", "join=127.0.0.1:$Port", "name=Guest", "bench=guest", "perf=`"$gcsv`"") `
+            -RedirectStandardOutput "$out\guest.log" -RedirectStandardError "$out\guest.err.log"
+        $env:APPDATA = $userHost
+    }
+    # The whole process's memory, as Windows counts it, every two seconds
+    $peakWs = 0; $peakPriv = 0; $t0 = Get-Date
+    while (-not $p.HasExited) {
+        $gp = Get-GameProcess $p.Id
+        if ($gp) {
+            $gp.Refresh()
+            $peakWs = [Math]::Max($peakWs, $gp.PeakWorkingSet64)
+            $peakPriv = [Math]::Max($peakPriv, $gp.PrivateMemorySize64)
+        }
+        Start-Sleep -Seconds 2
+        if (((Get-Date) - $t0).TotalMinutes -gt 60) { Stop-Process -Id $p.Id -Force; break }
+    }
+    if ($guest -and -not $guest.HasExited) {
+        Start-Sleep -Seconds 5
+        if (-not $guest.HasExited) { Stop-Process -Id $guest.Id -Force -ErrorAction SilentlyContinue
+            Get-CimInstance Win32_Process -Filter "ParentProcessId=$($guest.Id)" -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
+    }
+    $mins = ((Get-Date) - $t0).TotalMinutes
+    $sumFile = "$out\perf.csv.summary.json"
+    if (-not (Test-Path $sumFile)) {
+        Write-Host "The $m bench did not finish. See $out\game.log"
+        return [pscustomobject]@{ mode = $m; ok = $false; out = $out }
+    }
+    $s = Get-Content $sumFile -Raw | ConvertFrom-Json
+    $s | Add-Member -NotePropertyName win_peak_working_set_mb -NotePropertyValue ([Math]::Round($peakWs / 1MB)) -Force
+    $s | Add-Member -NotePropertyName win_peak_private_mb -NotePropertyValue ([Math]::Round($peakPriv / 1MB)) -Force
+    $s | ConvertTo-Json -Depth 6 | Set-Content $sumFile
+    Write-Host ("{0}: avg {1} fps, 1% low {2} fps | frame avg {3} ms, p95 {4}, p99 {5}, max {6} | GPU avg {7} ms, p95 {8} | hitches>50ms {9}" -f `
+        $m, $s.fps_avg, $s.fps_1pct_low, $s.avg_ms, $s.p95_ms, $s.p99_ms, $s.max_ms, $s.gpu_avg_ms, $s.gpu_p95_ms, $s.hitches_over_50ms)
+    Write-Host ("   memory: peak {0} MB in use (private {1} MB), video {2} MB | {3:N1} min | {4}" -f `
+        $s.win_peak_working_set_mb, $s.win_peak_private_mb, $s.video_mb_end, $mins, $s.route)
+    return [pscustomobject]@{ mode = $m; ok = $true; out = $out; s = $s }
+}
+
+$modes = if ($Mode -eq "suite") { @("hesk", "storm", "raid") } else { @($Mode) }
+$results = @()
+foreach ($m in $modes) { $results += Invoke-Bench $m }
+
+# The report: one table for the run, against the overhaul's budget (60 fps at 1080p, under 4 GB)
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
-$out = Join-Path $Root "out\$Mode-$stamp"
-New-Item -ItemType Directory -Force -Path $out | Out-Null
-# Its own user folder: Godot keeps user:// under %APPDATA%
-$env:APPDATA = Join-Path $Root "userdata"
-New-Item -ItemType Directory -Force -Path $env:APPDATA | Out-Null
-
-$csv = ($out -replace '\\', '/') + "/perf.csv"
-$gargs = @("--path", $Game, "--resolution", $Res)
-if (-not $Windowed) { $gargs = @("--fullscreen") + $gargs }
-$gargs += @("--", "level=12", "seed=$Seed", "bench=$Mode", "perf=$csv", "secs=$Secs", "soak_min=$SoakMin")
-Write-Host "Running the $Mode bench (world load first, then the run)..."
-$ErrorActionPreference = "Continue"
-$t0 = Get-Date
-& $godot @gargs 2>&1 | Tee-Object -FilePath "$out\game.log" | Select-String "^PERF|SCRIPT ERROR"
-Write-Host ("Done in {0:N1} minutes. Results in {1}" -f ((Get-Date) - $t0).TotalMinutes, $out)
-if (Test-Path "$out\perf.csv.summary.json") {
-    $s = Get-Content "$out\perf.csv.summary.json" | ConvertFrom-Json
-    Write-Host ("world ready {0} s | avg {1} ms | p95 {2} ms | p99 {3} ms | max {4} ms | hitches>50ms {5}" -f $s.world_ready_s, $s.avg_ms, $s.p95_ms, $s.p99_ms, $s.max_ms, $s.hitches_over_50ms)
-    Write-Host ("video memory {0} MB | static {1} MB (peak {2}) | {3}" -f $s.video_mb_end, $s.static_mb_end, $s.static_mb_peak, $s.route)
+$rep = Join-Path $Root "out\report-$stamp.md"
+$first = ($results | Where-Object { $_.ok } | Select-Object -First 1)
+$lines = @("# Brelm bench, $(Get-Date -Format 'yyyy-MM-dd HH:mm')", "")
+if ($first) {
+    $lines += "Game $((Select-String -Path "$Game\project.godot" -Pattern 'config/version="([^"]+)"').Matches[0].Groups[1].Value), engine $($first.s.engine), $($first.s.renderer)"
+    $lines += "GPU: $($first.s.gpu) | CPU: $($first.s.cpu) | picture: $($first.s.scene.picture) | seed $Seed"
+    if ($coldShaders) { $lines += "", "First run on this PC: shaders were compiled during it. Run again for the warm numbers." }
 }
+$lines += "", "| Scene | Avg fps | 1% low fps | Frame p95 ms | Frame p99 ms | Max ms | GPU avg ms | GPU p95 ms | Hitches >50 ms | Peak memory MB | Video MB | Foes at most | Folk near at most | Budget |"
+$lines += "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
+foreach ($r in $results) {
+    if (-not $r.ok) { $lines += "| $($r.mode) | did not finish, see $($r.out)\game.log |||||||||||||"; continue }
+    $s = $r.s
+    $fpsOk = ($s.fps_avg -ge 60) -and ($s.fps_1pct_low -ge 45)
+    $memOk = ($s.win_peak_working_set_mb -lt 4096)
+    $verdict = @()
+    if ($fpsOk) { $verdict += "fps ok" } else { $verdict += "fps under" }
+    if ($memOk) { $verdict += "memory ok" } else { $verdict += "memory over" }
+    $lines += "| $($r.mode) | $($s.fps_avg) | $($s.fps_1pct_low) | $($s.p95_ms) | $($s.p99_ms) | $($s.max_ms) | $($s.gpu_avg_ms) | $($s.gpu_p95_ms) | $($s.hitches_over_50ms) | $($s.win_peak_working_set_mb) | $($s.video_mb_end) | $($s.scene.foes_peak) | $($s.scene.folk_near_peak) | $($verdict -join ', ') |"
+}
+$lines += "", "Budget: an average of 60 fps with the slowest 1% of frames at 45 fps or better, and under 4 GB of memory in use.",
+    "If the GPU's time is near the whole frame's, the card is the limit; if it is well under, the CPU (scripts, physics) is.", ""
+foreach ($r in $results) { $lines += "- $($r.mode): $($r.out)" }
+$lines | Set-Content $rep
+Write-Host ""
+Write-Host "Report: $rep"
+Write-Host "Send the report and the out\ folders from this run (zipped) back to the project."

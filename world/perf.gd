@@ -9,6 +9,13 @@ extends Node
 ##   bench=soak           the same route over and over for soak_min= minutes (default 30), for leaks
 ##   bench=arms           time the first build of every gun (the "new weapon" stutter), then quit
 ##   bench=foes           time making every foe kind: first, second, and again once the others are gone
+##   bench=hesk           walk Saint Hesk's Crossing at noon: the market and both ring streets (secs, default 240)
+##   bench=storm          the route at night in a storm (weather=, default ashstorm; secs, default 300)
+##   bench=raid           a fellowship's great raid: the host and its guests at a camp off Cinderwick on the
+##                        seventh night, the three waves and their leads (guests=, default 1; secs, default 330)
+##   bench=guest          a guest for bench=raid: joins (join=) and keeps by the host's side, unable to die
+##   res=WxH, windowed=1  the bench's picture: the 3D drawn at that size (default 1920x1080), fullscreen
+##   (every bench turns vertical sync and the frame cap off, so the frame times are the game's own)
 ##   speed=<m/s>          route pace (default 11, about a cat's gallop)
 ##   secs=<n>             route length in seconds (default 300)
 ## See tools/bench.sh (Linux/cloud) and tools/bench.ps1 (Windows PC).
@@ -20,7 +27,7 @@ static var _inst: WPerf = null
 const HITCH_MS := 50.0
 
 var path := ""
-var mode := ""             ## "", "route", "soak", "arms", "foes"
+var mode := ""             ## "", "route", "soak", "arms", "foes", "hesk", "storm", "raid", "guest"
 var speed := 11.0
 var secs := 300.0
 var soak_min := 30.0
@@ -42,6 +49,14 @@ var _prefetched_ms := {}     ## gun -> its making once its model was read in the
 var _rearm_ms: Array = []   ## a change of arms after the first builds, twice: the worst frame's making
 var _foes_ms := {}       ## kind -> [first, second, after the others are gone] spawn ms
 var _route_note := ""
+var opts := {}             ## the rest of the bench's options, as given (weather, guests, res, windowed, hour)
+const SECS := {"route": 300.0, "soak": 300.0, "hesk": 240.0, "storm": 300.0, "raid": 330.0, "guest": 3600.0}
+var _gpu_sec := PackedFloat32Array()   ## the GPU's time drawing each frame (ms) in the current second
+var _gpu_all := PackedFloat32Array()   ## and every one while the bench drives
+var _cpu_draw_all := PackedFloat32Array()   ## the CPU's side of drawing each frame, while the bench drives
+var _vp_rid := RID()
+var _scene := {}           ## what the scene held: folk near, foes at most, the weather, the hour, guests
+var _proc_peak := {}       ## the whole process's memory, as Windows counts it (filled in by bench.ps1)
 
 
 ## Called from main.gd with the user args. Adds the logger to the tree when asked for.
@@ -65,7 +80,10 @@ static func from_args(args: PackedStringArray, root: Node) -> void:
 	w.path = p
 	w.mode = m
 	w.speed = float(opts.get("speed", 11.0))
-	w.secs = float(opts.get("secs", 300.0))
+	w.secs = float(opts.get("secs", 0.0))
+	if w.secs <= 0.0:
+		w.secs = float(SECS.get(m, 300.0))
+	w.opts = opts
 	w.soak_min = float(opts.get("soak_min", 30.0))
 	on = true
 	_inst = w
@@ -133,7 +151,11 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	_csv = FileAccess.open(path, FileAccess.WRITE)
 	_hitch = FileAccess.open(path + ".hitches.txt", FileAccess.WRITE)
-	_csv.store_line("t,frames,avg_ms,p95_ms,p99_ms,max_ms,hitches,static_mb,rss_mb,video_mb,draw_calls,objects,primitives,nodes,orphans,foes,tiles_near,tiles_far,tile_jobs,tiles_built,phys_active,x,z,land")
+	_csv.store_line("t,frames,avg_ms,p95_ms,p99_ms,max_ms,hitches,static_mb,rss_mb,video_mb,draw_calls,objects,primitives,nodes,orphans,foes,tiles_near,tiles_far,tile_jobs,tiles_built,phys_active,x,z,land,gpu_ms,folk_near")
+	# The GPU's own time per frame (and the CPU's side of drawing), so a slow frame says which of them it waited on
+	if DisplayServer.get_name() != "headless":
+		_vp_rid = get_viewport().get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(_vp_rid, true)
 	_t0_us = Time.get_ticks_usec()
 	_last_us = _t0_us
 	print("PERF on path=%s mode=%s" % [ProjectSettings.globalize_path(path), mode])
@@ -155,6 +177,12 @@ func _process(_delta: float) -> void:
 	_sec_ft.append(ft)
 	if _driving:
 		_all_ft.append(ft)
+	if _vp_rid.is_valid():
+		var g := RenderingServer.viewport_get_measured_render_time_gpu(_vp_rid)
+		_gpu_sec.append(g)
+		if _driving:
+			_gpu_all.append(g)
+			_cpu_draw_all.append(RenderingServer.viewport_get_measured_render_time_cpu(_vp_rid) + RenderingServer.get_frame_setup_time_cpu())
 	if ft > HITCH_MS and _hitch:
 		_hitches += 1
 		# Where the frame went, as the engine counts it (the last frame's process and physics time), and how
@@ -213,7 +241,13 @@ func _row() -> void:
 			z = w.player.global_position.z
 			if w.ready_world:
 				land = w.land_at(w.player.global_position)
-	_csv.store_line("%.1f,%d,%.2f,%.2f,%.2f,%.2f,%d,%.0f,%.0f,%.0f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.0f,%.0f,%s" % [
+	var gsum := 0.0
+	for g in _gpu_sec:
+		gsum += g
+	var gpu_ms := gsum / _gpu_sec.size() if _gpu_sec.size() else -1.0
+	_gpu_sec.clear()
+	var folk := _folk_near(w, 60.0) if w and w.ready_world and is_instance_valid(w.player) else 0
+	_csv.store_line("%.1f,%d,%.2f,%.2f,%.2f,%.2f,%d,%.0f,%.0f,%.0f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.0f,%.0f,%s,%.2f,%d" % [
 		(Time.get_ticks_usec() - _t0_us) / 1e6, s.size(), sum / maxf(s.size(), 1), pct(s, 0.95), pct(s, 0.99), s[s.size() - 1] if s.size() else 0.0,
 		_hitches, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, rss_mb(),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
@@ -221,7 +255,11 @@ func _row() -> void:
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
-		foes, tn, tf, jobs, WTerrain.tiles_built, int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)), x, z, land])
+		foes, tn, tf, jobs, WTerrain.tiles_built, int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)), x, z, land, gpu_ms, folk])
+	if _driving:
+		_scene["foes_peak"] = maxi(int(_scene.get("foes_peak", 0)), foes)
+		_scene["folk_near_peak"] = maxi(int(_scene.get("folk_near_peak", 0)), folk)
+		_scene["draw_calls_peak"] = maxi(int(_scene.get("draw_calls_peak", 0)), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 	_csv.flush()
 	_sec_ft.clear()
 
@@ -283,6 +321,7 @@ func _drive() -> void:
 		w = _world()
 	_ready_s = Time.get_ticks_msec() / 1000.0
 	print("PERF world_ready %.1f s" % _ready_s)
+	_picture()
 	# Let the opening settle (title card, first ground) before the clock starts
 	await get_tree().create_timer(5.0).timeout
 	seed(424242)   # the same foes and rolls each run, as far as the world allows
@@ -290,9 +329,163 @@ func _drive() -> void:
 		await _arms(w)
 	elif mode == "foes":
 		await _foes(w)
+	elif mode == "hesk":
+		await _hesk(w)
+	elif mode == "storm":
+		await _storm(w)
+	elif mode == "raid":
+		await _raid(w)
+	elif mode == "guest":
+		await _guest(w)
 	else:
 		await _route(w, soak_min * 60.0 if mode == "soak" else secs)
 	_finish(w)
+
+
+## The bench's picture: the 3D drawn at res= (1920x1080 unless told), fullscreen unless windowed=1, with
+## vertical sync and the frame cap off. Set through the game's own options (not saved: the bench keeps its own
+## user folder in any case).
+func _picture() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var want := str(opts.get("res", "1920x1080")).split("x")
+	var res := Vector2i(int(want[0]), int(want[1])) if want.size() == 2 else Vector2i(1920, 1080)
+	var ri := Game.RESOLUTIONS.find(res)
+	Game.resolution = ri if ri >= 0 else 2
+	Game.display_mode = 0 if str(opts.get("windowed", "0")) == "1" else 1
+	Game.vsync = false
+	Game.fps_cap = Game.FPS_CAPS.find(0)
+	Game.apply_display()
+	_scene["picture"] = "%s %s, 3D at %d%%" % [str(Game.RESOLUTIONS[Game.resolution]), Game.DISPLAY_MODES[Game.display_mode],
+		roundi(get_viewport().scaling_3d_scale * 100.0)]
+
+
+## Townsfolk within reach of the player (the city's crowd, a town's extras), as a scene's measure of life.
+func _folk_near(w: Wasteland, reach: float) -> int:
+	var n := 0
+	var at: Vector3 = w.player.global_position
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f is Node3D and f.visible and f.is_inside_tree() and f.global_position.distance_to(at) < reach:
+			n += 1
+	return n
+
+
+## Holds a scene still while it runs: the hour, and the bench rider's health.
+func _hold(w: Wasteland, hour: float) -> void:
+	if hour >= 0.0:
+		w.clock = hour
+	w.player.health = w.player.max_health
+
+
+## The weather set on every machine, for longer than any bench runs.
+func _weather(w: Wasteland, kind: String) -> void:
+	w.shared("_w_weather", [kind, 1.0e6, 0.7])
+	_scene["weather"] = kind
+
+
+## Waits out a few seconds after a move (new ground built, the city raised, the weather set in), the
+## frames still logged but not counted.
+func _settle(w: Wasteland, s: float, hour: float) -> void:
+	var t := 0.0
+	while t < s:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		_hold(w, hour)
+
+
+## Saint Hesk's Crossing at noon: from the market along the outer ring street all the way round, in by the
+## east street to the inner ring and round that, past the squares and their folk; at a walk, looking ahead.
+func _hesk(w: Wasteland) -> void:
+	var hour := float(opts.get("hour", 12.0))
+	_weather(w, "clear")
+	var c := WPlaces.spos("hesk")
+	var pts: Array = [c + Vector2(70, 0), c + Vector2(82, 0)]
+	for ring in [82.0, 58.0]:
+		for i in range(1, 49):
+			var a := i * TAU / 48.0
+			pts.append(c + Vector2(cos(a), sin(a)) * ring)
+		if ring == 82.0:
+			pts.append(c + Vector2(70, 0))
+	pts.append(c + Vector2(70, 0))
+	w.player.place(_ground(w, pts[0]), 0.0)
+	_scene["hour"] = hour
+	await _settle(w, 20.0, hour)
+	if speed == 11.0:
+		speed = 4.0   # a brisk walk through the streets, not a gallop
+	await _route(w, secs, pts, hour)
+
+
+## A storm at night: the route (as bench=route) at an hour past dusk, in an ash storm unless weather= says
+## otherwise, with the night's forms coming on as they will.
+func _storm(w: Wasteland) -> void:
+	var hour := float(opts.get("hour", 23.0))
+	_weather(w, str(opts.get("weather", "ashstorm")))
+	_scene["hour"] = hour
+	await _settle(w, 15.0, hour)
+	await _route(w, secs, [], hour)
+
+
+## A fellowship's great raid. The host waits for its guests (guests=, default 1), takes them to a camp 300 m off
+## Cinderwick, lights a fire there, and lets the seventh night fall: the great raid comes 20 s after, in three
+## waves 100 s apart, its leads with the last. The host stands by the fire and turns slowly, looking about
+## (secs counts from the raid's first wave). Nobody can die; the foes are left standing, so the last minute is the most.
+func _raid(w: Wasteland) -> void:
+	var want := int(opts.get("guests", 1))
+	var t := 0.0
+	while Net.online and Net.players.size() < want + 1 and t < 240.0:
+		await get_tree().create_timer(1.0).timeout
+		t += 1.0
+	_scene["guests"] = Net.players.size() - 1 if Net.online else 0
+	print("PERF raid guests=%d (wanted %d) after %.0f s" % [_scene.guests, want, t])
+	var camp := w.gpos(WPlaces.spos("cinderwick") + Vector2(300, 0))
+	w.player.place(camp + Vector3(0, 1.0, 4.0), 0.0)
+	await _settle(w, 8.0, 12.0)
+	w.builder._rq_build(1, "campfire", camp, 0.0)
+	_weather(w, "clear")
+	w.nights = 6           # the next night is the seventh: the great raid
+	var hour := 22.0
+	_scene["hour"] = hour
+	t = 0.0
+	while w.great.is_empty() and t < 60.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		_hold(w, hour)
+	_scene["host"] = str(w.great.get("host", "none"))
+	print("PERF raid begun host=%s after %.0f s" % [_scene.host, t])
+	_driving = true
+	t = 0.0
+	var yaw := 0.0
+	while t < secs:
+		await get_tree().physics_frame
+		var dt := get_physics_process_delta_time()
+		t += dt
+		_hold(w, hour)
+		yaw = wrapf(yaw + dt * 0.35, -PI, PI)
+		w.player.velocity = Vector3.ZERO
+		w.player.yaw = yaw
+		w.player.rotation.y = yaw
+	_driving = false
+	_route_note = "great raid (%s) at a camp off Cinderwick, %d guest(s), %.0f s" % [_scene.host, _scene.guests, secs]
+
+
+## A guest for bench=raid: keeps within a few metres of the host's pilgrim, unable to die, until the host
+## ends the fellowship (or secs pass).
+func _guest(w: Wasteland) -> void:
+	var t := 0.0
+	_driving = true
+	while t < secs and Net.online:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		w.player.health = w.player.max_health
+		var host = w.avatars.get(1)
+		if is_instance_valid(host) and host.global_position.distance_to(w.player.global_position) > 8.0:
+			w.player.place(host.global_position + Vector3(3.0, 0.5, 0.0), 0.0)
+	_driving = false
+	_route_note = "guest by the host's side for %.0f s" % t
+
+
+func _ground(w: Wasteland, at: Vector2) -> Vector3:
+	return Vector3(at.x, w.terrain.height_at(at.x, at.y) + 1.0, at.y)
 
 
 ## The route: start, the nearest town, then the beacons nearest-first: several lands, sea edges and
@@ -315,8 +508,9 @@ func _route_points(w: Wasteland) -> Array:
 	return pts
 
 
-func _route(w: Wasteland, run_secs: float) -> void:
-	var pts := _route_points(w)
+func _route(w: Wasteland, run_secs: float, pts: Array = [], hour := -1.0) -> void:
+	if pts.is_empty():
+		pts = _route_points(w)
 	var lands := {}
 	var dist := 0.0
 	var leg := 0
@@ -325,7 +519,7 @@ func _route(w: Wasteland, run_secs: float) -> void:
 	var t := 0.0
 	var next_mem := 0.0
 	_driving = true
-	var keep_clock := w.clock
+	var keep_clock := w.clock if hour < 0.0 else hour
 	while t < run_secs:
 		var dt := get_physics_process_delta_time()
 		await get_tree().physics_frame
@@ -458,6 +652,23 @@ func _foes(w: Wasteland) -> void:
 	_driving = false
 
 
+func _avg(a: PackedFloat32Array) -> float:
+	if a.is_empty():
+		return -1.0
+	var t := 0.0
+	for x in a:
+		t += x
+	return snappedf(t / a.size(), 0.01)
+
+
+func _p(a: PackedFloat32Array, q: float) -> float:
+	if a.is_empty():
+		return -1.0
+	var s := a.duplicate()
+	s.sort()
+	return snappedf(pct(s, q), 0.01)
+
+
 func _finish(w: Wasteland) -> void:
 	var s := _all_ft.duplicate()
 	s.sort()
@@ -476,6 +687,9 @@ func _finish(w: Wasteland) -> void:
 		"hitches_over_50ms": over, "static_mb_end": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1),
 		"static_mb_peak": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC_MAX) / 1048576.0, 0.1),
 		"rss_mb_end": snappedf(rss_mb(), 0.1), "video_mb_end": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
+		"gpu_avg_ms": _avg(_gpu_all), "gpu_p95_ms": _p(_gpu_all, 0.95), "cpu_draw_p95_ms": _p(_cpu_draw_all, 0.95),
+		"fps_avg": snappedf(1000.0 / maxf(sum / maxf(s.size(), 1), 0.001), 0.1), "fps_1pct_low": snappedf(1000.0 / maxf(pct(s, 0.99), 0.001), 0.1),
+		"scene": _scene,
 		"route": _route_note, "soak_mem": _mem_rows, "arms_first_build_ms": _arms_ms, "arms_rearm_ms": _rearm_ms, "arms_prefetched_ms": _prefetched_ms, "foes_spawn_ms": _foes_ms,
 	}
 	var f := FileAccess.open(path + ".summary.json", FileAccess.WRITE)
