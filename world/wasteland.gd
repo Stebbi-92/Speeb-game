@@ -26146,15 +26146,19 @@ func debug_character() -> void:
 	for k in WPlaces.SETTLEMENTS.keys().slice(0, 2):
 		visited[k] = true
 		rep[k] = 6 if rep.is_empty() else 2
+	scars.wounds["ribs"] = [21.5, 2]
+	scars.rust["pistol"] = 12.0
+	scars.dark_night = nights + 1
+	scars._apply()
 	ui.open_journal()
 	ui._jtab = "character"
 	ui._redraw()
 	for i in 4:
 		await get_tree().process_frame
 	var texts: Array = ui._body.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)
-	var has := func(t: String) -> bool: return texts.any(func(x): return str(x).begins_with(t))
+	var has := func(t: String) -> bool: return texts.any(func(x): return str(x).begins_with(t) or str(x).contains(t))
 	var ok := true
-	for t in ["Body", "Growth", "The Road", "Health", "Hungry", "Rest", "Level", "Aim:", "Beacons", "Bestiary", "Standing", "Tuber Stew"]:
+	for t in ["Body", "Growth", "The Road", "Health", "Hungry", "Rest", "Level", "Aim:", "Beacons", "Bestiary", "Standing", "Tuber Stew", "Since your fall", "Cracked ribs (badly): 30 less", "Rusty hands:", "The dark remembers", ", works as "]:
 		if not has.call(t):
 			ok = false
 			print("CHARPAGE missing %s" % t)

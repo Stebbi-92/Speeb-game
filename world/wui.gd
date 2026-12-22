@@ -3648,12 +3648,7 @@ func _char_body(col: VBoxContainer) -> void:
 			on.append([WAlchemy.EFFECTS[e].name, "%dm" % ceili(float(w.alchemy.active[e]) / 60.0), PALE])
 	if w.power != "" and w.power_left > 0.0:
 		on.append([str(Items.POWERS.get(w.power, {}).get("name", w.power)), "%dm" % ceili(w.power_left / 60.0), GOLD])
-	var scars = w.get("scars")   # wounds and rust from a fall (0.42), when this Brelm has them
-	if scars != null:
-		for b in scars.status_bits():
-			on.append([str(b), "", HURT])
-		if scars.has_method("dread_mult") and int(scars.dark_night) == int(w.nights) + 1:
-			on.append(["The dark remembers you: dread rises faster tonight", "", HURT])
+	_char_falls(col)
 	_char_head(col, "On you now")
 	if on.is_empty():
 		col.add_child(_label("Nothing eaten or drunk is working.", 15, DIM))
@@ -3665,6 +3660,43 @@ func _char_body(col: VBoxContainer) -> void:
 		if str(o[1]) != "":
 			h.add_child(_label(str(o[1]), 15, DIM))
 		col.add_child(h)
+
+
+## What the last falls left (0.42, WFalls): each wound, what it does and when it knits; the guns gone
+## rusty in the hand; and a dark that remembers a night's fall.
+func _char_falls(col: VBoxContainer) -> void:
+	var f: WFalls = w.scars
+	if f == null:
+		return
+	var dark: bool = f.dark_night == int(w.nights) + 1
+	if f.wounds.is_empty() and f.rust.is_empty() and not dark:
+		return
+	_char_head(col, "Since your fall")
+	for k in f.wounds:
+		var wd: Dictionary = WFalls.WOUNDS[k]
+		var bad := int(f.wounds[k][1])
+		var does := str(wd.text)
+		if k == "ribs":
+			does = does % int(float(wd.hp) * bad)
+		elif k == "hands":
+			does = does % int(round(float(wd.kick) * bad * 100.0))
+		var h := HBoxContainer.new()
+		var l := _wrap("%s%s: %s" % [wd.name, " (badly)" if bad > 1 else "", does], 15, HURT, 250)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+		h.add_child(_label("%dh" % ceili(float(f.wounds[k][0])), 15, DIM))
+		col.add_child(h)
+	for g in f.rust:
+		var h := HBoxContainer.new()
+		var l := _wrap("Rusty hands: %s works one rank lower" % WFalls._gun_name(g), 15, HURT, 250)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+		h.add_child(_label("%dh" % ceili(float(f.rust[g])), 15, DIM))
+		col.add_child(h)
+	if dark:
+		col.add_child(_wrap("The dark remembers you: tonight dread rises half as fast again.", 15, HURT, 300))
+	if not f.wounds.is_empty():
+		col.add_child(_label("A town's healer treats wounds for %d salt each." % WFalls.TREAT_COST, 14, DIM))
 
 
 func _char_growth(col: VBoxContainer) -> void:
@@ -3693,7 +3725,6 @@ func _char_growth(col: VBoxContainer) -> void:
 	_char_head(col, "The hand")
 	var sl := s.shot_level()
 	_char_bar(col, "Aim: %s" % WSkills.SHOT_RANKS[sl], s.shot_progress(), "rank %d of %d" % [sl, WSkills.SHOT_MAX])
-	var rust = s.get("rust")   # guns half forgotten after a fall (0.42), when this Brelm has them
 	var ids: Array = s.use.keys().filter(func(k): return int(s.use[k]) > 0 or k in WSkills.STARTERS)
 	for g in WSkills.STARTERS:
 		if not g in ids:
@@ -3702,8 +3733,8 @@ func _char_growth(col: VBoxContainer) -> void:
 	for id in ids:
 		var lv := s.use_level(id)
 		var nm := "The blade" if id == "blade" else str(ArmsDB.GUNS.get(id, {}).get("name", id))
-		var rusty: bool = rust is Dictionary and rust.has(id)
-		_char_bar(col, nm, s.use_progress(id), WSkills.USE_RANKS[lv] + (" (rusty)" if rusty else ""), HURT if rusty else GOLD)
+		var rusty: bool = s.rust.has(id)
+		_char_bar(col, nm, s.use_progress(id), WSkills.USE_RANKS[lv] + (", works as %s" % WSkills.USE_RANKS[s.hand_level(id)] if rusty else ""), HURT if rusty else GOLD)
 	if not s.boons.is_empty():
 		_char_head(col, "Beacon boons")
 		for b in s.boons:
