@@ -191,7 +191,7 @@ static func cover(w) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = w.world_seed + 9191
 	var tile := 128.0   # small tiles, so the far ones are drawn plainer (each tile picks its own detail)
-	var half := 950.0
+	var half := 950.0 * WPlaces.K
 	for land in LAND_COVER:
 		for spec in LAND_COVER[land]:
 			if int(spec[2]) <= 0:

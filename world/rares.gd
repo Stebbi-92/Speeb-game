@@ -213,7 +213,7 @@ static func plan_home(w) -> void:
 		for ps in HOME_PASSES:
 			for t in 1200:
 				var q := Vector2(r.randf_range(-edge, edge), r.randf_range(-edge, edge))
-				if ps[0] and maxf(absf(q.x), absf(q.y)) < HOME_INNER:
+				if ps[0] and maxf(absf(q.x), absf(q.y)) < HOME_INNER * WPlaces.K:
 					continue
 				if _home_fits(w, q, str(rd.land), int(rd.danger) if ps[1] else 3, float(ps[2]), float(ps[3])):
 					at = q

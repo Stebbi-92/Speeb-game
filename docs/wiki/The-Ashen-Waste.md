@@ -1,6 +1,6 @@
 # The Ashen Waste
 
-An open world, about four kilometres across, made fresh from a seed. Each world keeps its own save, and up to eight can walk it together.
+An open world, about five kilometres across (four in a world begun before 0.41), made fresh from a seed. Each world keeps its own save, and up to eight can walk it together.
 
 The world is laid out as you move: the ground near you is in full detail, the far ground in less (this makes towns much smoother). While a world loads, a bar shows how far it has got, with changing hints.
 

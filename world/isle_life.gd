@@ -58,7 +58,7 @@ func build() -> void:
 		var a := rr.randf() * TAU
 		var d := Vector2(cos(a), sin(a))
 		d /= maxf(absf(d.x), absf(d.y))
-		_gull(d * rr.randf_range(1900.0, 2100.0), rr)
+		_gull(d * rr.randf_range(1900.0, 2100.0) * WPlaces.K, rr)
 
 
 # ------------------------------------------------------------------ pieces
@@ -262,7 +262,7 @@ func _landing(il: Dictionary, rr: RandomNumberGenerator) -> void:
 func _coast_landing(il: Dictionary, rr: RandomNumberGenerator) -> void:
 	var c: Vector2 = il.c
 	var d := c / maxf(absf(c.x), absf(c.y))
-	var s := _shore(d * 1700.0, d.normalized(), 600.0)
+	var s := _shore(d * 1700.0 * WPlaces.K, d.normalized(), 600.0)
 	if s == Vector2.INF:
 		return
 	WPlaces.ruin_at["pier_" + str(il.key)] = s - d.normalized() * 4.0   # (the old pier facing it, for a tale to name)

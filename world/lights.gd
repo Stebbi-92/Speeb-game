@@ -109,7 +109,7 @@ func plan() -> void:
 			continue
 		var c: Vector2 = il.c
 		var dir := c.normalized()
-		var from := dir * 2300.0
+		var from := dir * 2300.0 * WPlaces.K
 		var to := c - dir * (float(il.r) + 160.0)
 		lanes[il.key] = [from, to, il.name]
 		for k in 2:

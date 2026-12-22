@@ -125,7 +125,7 @@ func in_stretch(p: Vector3) -> bool:
 
 ## Short of the far sea: not too far out, and clear of the far isles' own water.
 func near_sea(q: Vector2) -> bool:
-	if q.length() > FAR_EDGE:
+	if q.length() > FAR_EDGE * WPlaces.K:
 		return false
 	for il in w.terrain.isles:
 		if WIsles.far(il) and q.distance_to(Vector2(il.c)) < float(il.r) + 250.0:
@@ -174,7 +174,7 @@ func plan() -> void:
 
 
 func _fits(q: Vector2, c: Vector2, pass_i: int) -> bool:
-	if q.length() > FAR_EDGE - 150.0 or not near_sea(q) or maxf(absf(q.x), absf(q.y)) < WIsles.INLAND + 120.0:
+	if q.length() > FAR_EDGE * WPlaces.K - 150.0 or not near_sea(q) or maxf(absf(q.x), absf(q.y)) < WIsles.INLAND + 120.0:
 		return false
 	if not w.terrain.is_water(q.x, q.y, 8.0) or not w.terrain.isle_at(q.x, q.y, 1.6).is_empty():
 		return false

@@ -4,9 +4,22 @@ extends RefCounted
 ## Positions are on the ground plane (x, z). The waste runs from -2048 to 2048 on each side.
 ## The old middle (to a thousand paces out) holds the story; the far reaches beyond it hold more to find.
 
-const SIZE := 4096.0
-const HALF := 2048.0
-const OLD_HALF := 1000.0   ## the rim of the waste as it was first known
+## How much wider than the first wide waste this world is laid out (0.41): 1 for a world begun before, 1.25 for a
+## world begun since (a waste five kilometres across). Everything laid out across the land is laid out wider by it:
+## the towns, the beacons, the ruins, the land's own hills and biomes, the coast and the isles beyond.
+static var K := 1.0
+static var SIZE := 4096.0
+static var HALF := 2048.0
+const OLD_HALF := 1000.0   ## the rim of the waste as it was first known (at K 1)
+
+
+## Sets how wide this world is laid out (see K).
+static func set_scale(k: float) -> void:
+	K = k
+	SIZE = 4096.0 * k
+	HALF = 2048.0 * k
+	WIsles.INLAND = 1760.0 * k
+	WIsles.MAP_HALF = 6600.0 * k
 
 ## The settlements. Each keeps a few souls worth speaking with.
 const SETTLEMENTS := {
@@ -1052,7 +1065,20 @@ static func rpos(k: String) -> Vector2:
 
 
 ## Lays out the world. probe(p) gives the raw land's height and steepness there as Vector2(height, slope).
-static func lay_out(seed: int, probe: Callable, gen := 3) -> void:
+static func lay_out(seed: int, world_probe: Callable, gen := 3) -> void:
+	# Laid out as on the first wide waste, then spread out by K (the land is spread out by K the same way)
+	var probe := func(p: Vector2) -> Vector2: return world_probe.call(p * K)
+	_lay_out(seed, probe, gen)
+	for k in settle_at:
+		settle_at[k] *= K
+	for i in beacon_at.size():
+		beacon_at[i] *= K
+	for k in ruin_at:
+		ruin_at[k] *= K
+	start *= K
+
+
+static func _lay_out(seed: int, probe: Callable, gen := 3) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed * 7919 + 13
 	settle_at.clear()
@@ -1149,7 +1175,7 @@ static func plan_roads(seed: int, probe: Callable) -> void:
 				extra.append([a, b, settle_at[a].distance_to(settle_at[b])])
 	extra.sort_custom(func(x, y): return x[2] < y[2])
 	for k in mini(3, extra.size()):
-		if extra[k][2] < 1300.0:
+		if extra[k][2] < 1300.0 * K:
 			pairs.append([extra[k][0], extra[k][1]])
 	var r := RandomNumberGenerator.new()
 	r.seed = seed * 4049 + 7
@@ -1213,7 +1239,15 @@ static func on_shore(k: String) -> bool:
 
 ## The far settlements stand beyond the old rim, spread apart around it. Drawn from their own dice so that
 ## a world begun before the waste grew keeps every place it had.
-static func lay_out_far(seed: int, probe: Callable) -> void:
+static func lay_out_far(seed: int, world_probe: Callable) -> void:
+	var probe := func(p: Vector2) -> Vector2: return world_probe.call(p * K)
+	var far: Array = []
+	_lay_out_far(seed, probe, far)
+	for k in far:
+		settle_at[k] *= K
+
+
+static func _lay_out_far(seed: int, probe: Callable, out: Array) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed * 6271 + 29
 	var turn := r.randf() * TAU
@@ -1227,6 +1261,7 @@ static func lay_out_far(seed: int, probe: Callable) -> void:
 			var d := Vector2(cos(aa), sin(aa))
 			# Out beyond the rim on whichever face it points to
 			return d / maxf(absf(d.x), absf(d.y)) * r.randf_range(1250.0, 1700.0), [], 0.0, [], 0.0, 1800.0)
+		out.append(k)
 		i += 1
 
 
