@@ -233,6 +233,7 @@ check events    debug_events   "EVENTS started=1 kind=[a-z]+ shown=true ended=tr
 check ownloot   debug_ownloot  "OWNLOOT alone=1 made=3 hidden=true seen=true kept=true"
 check damaged  debug_damaged  "DAMAGED tmp_first=true unread=true moved=true kept=true"
 check arbitrage debug_arbitrage "ARBITRAGE none=true"
+check recipes   sh:recipe_check.sh "RECIPECHECK ok=true"
 check toasts    debug_toasts   "TOASTS merged=true all_seen=true"
 check satchelage debug_satchelage "SATCHELAGE made=5 saved_day=true old_gone=true grave=true near=true fresh=true"
 check dropin    debug_dropin   "DROPIN plain=0 four=4 tier=2 revolver=true mg=true machete=true shells=48"

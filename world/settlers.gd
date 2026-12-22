@@ -305,7 +305,8 @@ func _show(s: Dictionary) -> void:
 	if want is Array and want.size() >= 2:
 		f.lines.append("If you've %d %s to spare, leave it in the chest. I'll make it worth your while." % [int(want[1]), Items.iname(str(want[0])).to_lower()])
 	w.add_child(f)
-	f.global_position = Vector3(fp.x + 2.5, w.terrain.height_at(fp.x + 2.5, fp.z + 2.5), fp.z + 2.5)
+	# On the base's floor, if the fire stands on one (a ray from a little above the fire's foot, under any roof)
+	f.global_position = w.ground_below(Vector3(fp.x + 2.5, maxf(fp.y, w.terrain.height_at(fp.x + 2.5, fp.z + 2.5)) + 0.5, fp.z + 2.5))
 	_nodes[int(s.id)] = f
 
 

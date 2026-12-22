@@ -659,6 +659,7 @@ func _make(k: String, is_ghost: bool, tier := 0, footing := true) -> Node3D:
 		return n
 	match k:
 		"floor":
+			body.set_meta("floor", true)   # folk walking by step up onto it (WTownsfolk._ground_y)
 			var fm: Material = [m.wood, m.stone, m.iron][tier] if tier < 3 else _bound(tier)
 			_part(n, body, Vector3(GRID, 1.2, GRID), Vector3(0, -0.45, 0), fm if tier > 0 or is_ghost else m.darkwood, is_ghost)
 			if tier == 0 and not is_ghost:

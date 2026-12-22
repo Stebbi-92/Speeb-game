@@ -181,7 +181,7 @@ Nine places to wear things: head, eyes, ears, face, neck, body, cloak, hands and
 | **Ember Cloak** | Cloak | 5 Salt Crystal, 4 Tar, 4 Hide | Wear it on the Basalt Heights. The heat of the stone no longer burns. |
 | **Travelling Cloak** | Cloak | 6 Cloth, 2 Hide | Heavy wool against wind and ash. You hunger a little more slowly. |
 | **Fur Coat** | Body | 8 Hide, 3 Cloth, 2 Bone | Hides sewn fur-side in. Warm enough for the salt frost on its own. (needs a lost book) |
-| **Fur Hood** | Head | 3 Hide, 1 Cloth | Lined with fur. Warm. (needs a lost book) |
+| **Fur Hood** | Head | 3 Hide, 1 Cloth | Lined with fur. Warmer than a pilgrim's hood. (needs a lost book) |
 | **Hide Gloves** | Hands | 3 Hide, 1 Cloth | Tough hands. You gather a little more. |
 | **Tar Boots** | Feet | 4 Heartwood, 2 Red Iron, 3 Hide | Wear them in the Tar Marsh. The tar no longer holds your feet. |
 | **Foot Wraps** | Feet | 2 Cloth | Better than bare feet on hot ash. |

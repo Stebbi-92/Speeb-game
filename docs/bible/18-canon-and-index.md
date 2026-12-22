@@ -1,0 +1,113 @@
+# Canon and index
+
+Dec 22, 2026 · The map of the whole bible, the rule for which source wins, every canon decision made in the December expansion, a register of named people, and the twelve proposals Stefan approved on 22 December. Read this tab first when writing anything new for Brelm.
+
+## 1. What each tab holds
+
+| Tab | Holds | Read it when |
+| --- | --- | --- |
+| Tab 1 (the story) | The tale in brief, the ages, factions, the twelve souls, quests, lore, endings, the Order, the Unlit, the Tenth Page | Always, first |
+| Gameplay bible | Pillars, design rules, loops, the road of beacons, the hundred-hour arc, systems, co-op, guidance, feel, the game as it stands (0.42), the living-world rules | Designing any feature |
+| Isles and the sea | The Grey Sea, Hrafnsey, the Sunk Fen, Kalaja, Cogwright | Writing for the sea |
+| Foes | Every form, who it was, how it fights; the Unlit; the great ones in full; beasts | Writing or building a foe |
+| Lives | Every named soul in full | Writing a named person |
+| Threads and canon | Ties, secrets and triggers, what they say about each other, older canon decisions | Linking people |
+| The wider world (0.10) | The Far Shores, Quietglass, the Domes, far people, far features | Writing for the far lands |
+| Deep lore | Before Speeb was seen, Brelm, the Order, the Mouth, belief and truth | Any lore text |
+| Art bible | Shapes, palette, the texture standard, people, places, light, UI, the checks | Making any model, figure or screen |
+| Peoples and factions | Every group: creed, look, fighting, talk, hatreds; the hail | Writing a band or a town’s voice |
+| The chronicle | Dated history from the Loose Years to the Kindling | Any date or age |
+| Day books | Every town’s people and their hours | Building towns or placing a named person |
+| Voices and barks | Voice rules, tags, about 300 town lines | Writing any line a townsperson says |
+| The road ledger | 24 written bands and the tables for drawn ones | Writing or building anything on the road |
+| The calendar | The week, the feasts, holy days, what each day changes | Anything tied to the clock |
+| Road lines | Hails, answers, campfire talk, letters, wanted notices, rumours | Any line said on the road |
+| Scripture | Brelm’s journal (27 pages) and the Book of Speeb | Lore pages, loading screens, plaques |
+| Canon and index | This tab | Before writing anything |
+
+A full copy of every tab is kept in the speeb-game repository under `docs/bible/`, one file per tab.
+
+## 2. Which source wins
+
+When two sources disagree, the higher one stands and the lower one is corrected the next time it is touched.
+
+1. **What Stefan says**, in any thread.
+2. **What is in the game**, read from the code on `main` (names, titles, numbers, what a system does). The bible describes the game; it does not overrule it.
+3. **The canon notes** in this tab, then in Threads and canon and Deep lore.
+4. **The newest tab** over an older one on the same subject.
+5. **Proposals** (marked as such) are not canon until approved.
+
+## 3. Canon decisions from the December expansion
+
+| Subject | What stands | Why |
+| --- | --- | --- |
+| Dates | The chronicle’s years: the journal found 376 bK, the first fire 360 bK (FR 1), the Swallowing 61 bK, the bargain 60 bK, the Oath out 41 bK, the Tar Marsh fallen 27 bK | Older tabs said “about”; these agree with every age in them |
+| Two Odiles | Odile Marr founded the Order. Odile, Reeve of the Market at the Crossing (in game, 0.41), is named for her and tired of hearing it | The game added the Reeve |
+| Two Pells | Pell the lamp-trimmer (Ember Hollow) and Brother Pell, Keeper of the Archive (the Crossing, 0.41), are different people. Brother Pell says so often. The older rule (the cantor is Osk, not Pell) stands | The game added Brother Pell |
+| Two Osks | Cantor Osk of the Sand Choir is unmade. Brother Osk of the Fen (in game, the Stilt House) took his name in the Order from the cantor, his teacher | The game added Brother Osk |
+| Ebbe and Ebba | Ebbe the Bell-Keeper (a herald of the ninth) and Ebba Kross (the warden who wrote the bargain) are different people; Ebba’s line goes on as Saul and Aldo Kross | Names were close by chance |
+| The six who stayed | Five wardens of the Order and one marsh woman, Agathe. The Mourners count her among the six because she stayed. The main tab’s “six of its wardens” means “six who stood as wardens” | Agathe was never a cleric (Lives, Foes) |
+| Far materials | The game’s names stand: ice iron (not glacier iron), sunglass (not sunstone), steppe horn, lens glass, dome steel | The game named them |
+| Festivals | The game’s four (Naming Day, the Long Day games, Lantern Night, the Hearth Feast) stand. The 0.10 tab’s versions are superseded; its “every fire put out and lit again from one flame” lives on as the Blink | The game built them (0.35) |
+| World size | New worlds since 0.41 are about 5 km across. The 0.10 tab’s 20 km and its rings are relative distances, not literal | The game laid them out |
+| The Crossing | A walled city since 0.41; its wall is two years old in the chronicle. Older tabs that call it a market town are right for their time | The game built the city |
+| The week | Ash-day, Salt-day, Oil-day, Iron-day, Bone-day, Cloth-day, the Seventh. The Seventh is Hunger Night | The seventh-night raid already exists |
+| The year | The people’s year is four seasons; the Order’s long year is nine months of forty days and the Blink. In-game text never says a season is five days | Play time is compressed |
+| The Road Wardens | The Crossing’s patrols, raised two years ago by Captain Varro under the Order’s old Wardens’ charter, found by Brother Pell | The overhaul names “the Order’s patrols”; the Order itself is gone |
+| The plan’s example band | The overhaul plan’s “Salt Widows led by Ysolde Marr” is written as the Widows of the Gallows Road, led by Brenna Stook | Ysolde (the potter) and Marr (the Order’s founder) were taken |
+| Bible-only people | Dagny, Thessaly, Fenwick, Brother Quill, Mother Ruth, Ivar, the Hollow Man, Old Kolbeinn, Cook Marisol, Edda Mor, Sander and Sister Wend are canon but not yet in the game | They are named in the bible only |
+| Brelm’s last line | Journal 9.III ends mid-sentence: “There is nothing to do here and I am not”. It is the last thing he wrote | Settles Deep lore’s “he stopped” |
+| The Book of Speeb | The Church’s own eight chapters are its First Book, quoted never rewritten. The Order added Lanterns, Salt, The Road, Hearths, Ash and The Blink | The bible already quoted those books |
+
+## 4. Register of named people
+
+Who is where, and whether they are in the game today. New names from this expansion (P) were proposals; Stefan approved them all on 22 December, so they are canon.
+
+| Town or place | In the game | Bible only | New (P) |
+| --- | --- | --- | --- |
+| Cinderwick | Maud, Tobin, Wren | Pim | Jessa Coldpan, Abram |
+| The Lantern Well | Benedek, Sister Agna | Thessaly | Imke, Old Dov, Mara Tull |
+| Saint Hesk’s Crossing | Marro, Orla, Odile, Iska, Brother Pell, Captain Varro, Sule, Margery | Dagny | Corrigan, Hedda Vane, Brother Tull, Wynn and Ada, Old Mag |
+| The Quiet Kiln | Old Hal, Ysolde | — | Nessa, Ottar, Brisa |
+| Mourner’s Rest | Ione | Brother Quill (once brought) | Dunstan, Widow Carrow, Little Moth |
+| Gallowmere | Corvin, Lena | — | Saul Kross, Hester, Tib and Rosa |
+| Saltreach | Brannoch, Tamsin | — | Corla |
+| Ember Hollow | Gorm, Pell | — | Hild Ashby |
+| Last Light | Aud, Fen | — | Gilly |
+| Hearthholm | Sigrun, Halvard Grim, Brynja | Old Kolbeinn | Thora |
+| Rimefold | Eydis, Orm | — | Ulf |
+| The Hanging Town | Asha Redwater, Tobiah, Sabri | Cook Marisol | Idris |
+| Shadewell | Marah, Ennis | — | Yusra |
+| Stillwater | Mother Ileana, Kestrel | — | Tasha, Bair |
+| Hornring | Yeva, Doran | — | Temur |
+| Lens Camp | Wenna Lisle, Teodor, Corra Hale | — | — |
+| Hatch Post | Brann Hatch, Mira | — | — |
+| The near isles | Solveig, Ketil, Gaffer Brine, Nell Brine, Brother Osk | — | — |
+| The road and sea | Hob, Ronja Greywake | Fenwick, Ivar, Mother Ruth, the Hollow Man, Edda Mor, Sander | The 24 written bands’ leaders and members (the road ledger) |
+
+## 5. Approved by Stefan (22 December)
+
+The overhaul plan says Stefan approves canon before a phase builds on it. These were the open calls from this expansion, in the order the phases need them. Stefan approved all twelve on 22 December 2026. They are now canon, and the phases can build on them.
+
+| Needed by | Proposal | Tab |
+| --- | --- | --- |
+| Phase 1 | The art bible: palettes, shapes, the texture standard and the checks | Art bible |
+| Phase 1 | The UI kit: two open-licence fonts, the five-size type scale, the parchment frame | Art bible |
+| Phase 2 | The new named townsfolk (about 40, listed above) | Day books |
+| Phase 2 | The bark library and its tags | Voices and barks |
+| Phase 2 | The week’s day names and the market days | The calendar |
+| Phase 3 | The Road Wardens as the “Order’s patrols” | Peoples and factions |
+| Phase 3 | The 24 written bands, their arcs and endings | The road ledger |
+| Phase 3 | The hail’s five answers and the band moods (hostile, wary, owed) | Peoples and factions |
+| Phase 4 | The nine feasts, the Blink and the town holy days | The calendar |
+| Any | The traitor who stopped the ninth beacon’s oil: Brother Halloran, Archivist of the ninth | The chronicle |
+| Any | Brelm’s eighteen new journal pages, and the unfinished last line | Scripture |
+| Any | The Order’s six books of the Book of Speeb and their verses | Scripture |
+
+## 6. Rules for anyone writing next
+
+- **Reference the bible before creating anything.** Search this doc (or `docs/bible/` in the repository) for every name, place and date you use.
+- **Do not invent a name that is taken.** Check the register above and the game’s `world/places.gd`.
+- **Follow the writing rule** in every in-game line: short, plain, never clipped; at most three short sentences; replies under 60 characters.
+- **Belief in the mouths of people, truth only in writers’ notes.**
+- **Add a canon note** here when you settle anything that older text left open, and say which source won.
