@@ -805,6 +805,21 @@ func _input(e: InputEvent) -> void:
 var using_pad := false
 
 
+## Tabbing out and back: every key let go. On Windows the engine lets go of held keys the moment the window
+## loses focus, but a key press it has queued (the Alt of an Alt+Tab) is only read a frame later, and then
+## stays down for good, since its release goes to the other window. A stuck Alt held Lean, so A and D leaned
+## instead of stepping. Letting go again once the queue is read, and on the way back in, clears it.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		release_held.call_deferred()
+
+
+func release_held() -> void:
+	for c in CONTROLS:
+		if InputMap.has_action(c[0]) and Input.is_action_pressed(c[0]):
+			Input.action_release(c[0])
+
+
 func _first_button(n: Node) -> Control:
 	if n is CanvasItem and not n.visible:
 		return null
