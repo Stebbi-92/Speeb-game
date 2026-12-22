@@ -12,8 +12,10 @@ var seed := 1771
 const BIOMES := ["ash", "dunes", "salt", "forest", "basalt", "marsh"]
 const BIOME_NAMES := {"ash": "The Ash Plains", "dunes": "The Rust Dunes", "salt": "The Salt Flats", "forest": "The Dead Forest", "basalt": "The Basalt Heights", "marsh": "The Tar Marsh"}
 const BIOME_COLORS := {
-	"ash": Color(0.43, 0.41, 0.38), "dunes": Color(0.58, 0.4, 0.27), "salt": Color(0.82, 0.8, 0.74),
-	"forest": Color(0.3, 0.27, 0.22), "basalt": Color(0.2, 0.19, 0.19), "marsh": Color(0.17, 0.16, 0.13),
+	# Each land its own colour, not six shades of the same dust: warm grey ash, rust-red dunes, salt with a
+	# blush of pink, moss under the dead trees, black stone with a red heart, tar with a green skin
+	"ash": Color(0.46, 0.42, 0.4), "dunes": Color(0.72, 0.38, 0.18), "salt": Color(0.9, 0.84, 0.86),
+	"forest": Color(0.3, 0.3, 0.17), "basalt": Color(0.21, 0.16, 0.17), "marsh": Color(0.14, 0.17, 0.11),
 }
 
 var h := PackedFloat32Array()

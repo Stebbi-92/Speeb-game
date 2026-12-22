@@ -19,7 +19,7 @@ layout(rgba16f, set = 0, binding = 0) uniform image2D color_image;
 layout(push_constant, std430) uniform Params {
 	vec4 fallback;   // rgb: what a bad pixel becomes; a: the brightest a pixel may be
 	vec2 size;
-	vec2 pad;
+	vec2 grade;      // x: saturation, y: contrast (1, 1 leaves the picture as it is)
 } params;
 
 // Every exponent bit set: not a number, or endless (read from the bits: nothing may assume it away)
@@ -38,6 +38,14 @@ void main() {
 		return;
 	}
 	vec3 k = min(max(c.rgb, vec3(0.0)), vec3(params.fallback.a));
+	if (params.grade != vec2(1.0)) {
+		// The grade, on light that is already clean: colour pushed away from its own brightness, then
+		// contrast about middle grey (0.18 of white, in linear light), and clamped again
+		float l = dot(k, vec3(0.2126, 0.7152, 0.0722));
+		k = max(vec3(l) + (k - vec3(l)) * params.grade.x, vec3(0.0));
+		k = 0.18 * pow(k / 0.18, vec3(params.grade.y));
+		k = min(k, vec3(params.fallback.a));
+	}
 	if (any(notEqual(k, c.rgb))) {
 		imageStore(color_image, uv, vec4(k, c.a));
 	}
@@ -48,6 +56,9 @@ void main() {
 var fallback := Color(0.62, 0.55, 0.46)
 ## The brightest a good pixel may be (as the old card had it).
 var cap := 64.0
+## The colour grade (see Level.apply_quality): saturation and contrast; 1 and 1 leave the picture alone.
+var saturation := 1.0
+var contrast := 1.0
 ## Set once the pass is built on the render thread: false where it cannot be (no compute, or it failed).
 var ready := false
 var failed := false
@@ -107,7 +118,7 @@ func _render_callback(type: int, render_data: RenderData) -> void:
 	if size.x <= 0 or size.y <= 0:
 		return
 	var f := fallback
-	var push := PackedFloat32Array([f.r, f.g, f.b, cap, float(size.x), float(size.y), 0.0, 0.0]).to_byte_array()
+	var push := PackedFloat32Array([f.r, f.g, f.b, cap, float(size.x), float(size.y), saturation, contrast]).to_byte_array()
 	for view in buffers.get_view_count():
 		var img: RID = buffers.get_color_layer(view)
 		# The picture must be the half-float one this pass is written for; anything else is left alone

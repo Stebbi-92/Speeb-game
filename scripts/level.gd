@@ -216,6 +216,10 @@ func build() -> void:
 	pass
 
 
+const SATURATION := 1.2
+const CONTRAST := 1.06
+
+
 ## The graphics presets. Low: short, coarse shadows and no glow, for slower machines. Standard: the
 ## world as made. High: ambient occlusion and a richer bloom.
 func apply_quality() -> void:
@@ -236,6 +240,14 @@ func apply_quality() -> void:
 	env.adjustment_enabled = absf(Game.brightness - 1.0) > 0.01
 	env.adjustment_brightness = Game.brightness
 	_scrub(not low)
+	# The grade: a little more colour and contrast than the light alone gives, so the lands read as lands and
+	# not as one grey; the Colour setting scales it (at 0.83 it is close to the old flat picture). It is done
+	# in the scrub pass, on the clean picture before the glow and the tonemap: the environment's own
+	# saturation and a lookup table both worked after them, where a stray bright pixel became a flat
+	# magenta, cyan or yellow disc
+	if _scrub_fx:
+		_scrub_fx.saturation = SATURATION * Game.colour
+		_scrub_fx.contrast = CONTRAST
 	RenderingServer.directional_shadow_atlas_set_size(2048 if low else 4096, true)
 	if sun:
 		if not sun.has_meta("reach0"):

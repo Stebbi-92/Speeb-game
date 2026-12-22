@@ -6,12 +6,12 @@ extends Node3D
 
 const LOOK := {
 	# fog tint by day, how much thicker than plain, what drifts: [colour, size, count, fall, sideways, glow]
-	"ash": {"fog": Color(0.56, 0.53, 0.5), "thick": 1.3, "drift": [Color(0.32, 0.3, 0.29, 0.85), 0.06, 70, -0.5, 0.4, false]},
-	"dunes": {"fog": Color(0.8, 0.58, 0.38), "thick": 1.1, "drift": [Color(0.72, 0.45, 0.28, 0.5), 0.04, 120, -0.2, 3.5, false]},
-	"salt": {"fog": Color(0.86, 0.88, 0.9), "thick": 0.65, "drift": [Color(1.0, 1.0, 1.0, 0.9), 0.035, 50, 0.05, 0.3, true]},
-	"forest": {"fog": Color(0.42, 0.49, 0.43), "thick": 1.9, "drift": [Color(0.75, 0.82, 0.55, 0.7), 0.05, 60, 0.12, 0.25, true]},
-	"basalt": {"fog": Color(0.5, 0.38, 0.34), "thick": 1.35, "drift": [Color(1.0, 0.45, 0.15, 1.0), 0.05, 45, 0.6, 0.5, true]},
-	"marsh": {"fog": Color(0.42, 0.47, 0.4), "thick": 2.3, "drift": [Color(0.7, 0.95, 0.55, 1.0), 0.06, 35, 0.08, 0.35, true]},
+	"ash": {"fog": Color(0.6, 0.55, 0.58), "thick": 1.3, "drift": [Color(0.32, 0.3, 0.29, 0.85), 0.06, 70, -0.5, 0.4, false]},
+	"dunes": {"fog": Color(0.92, 0.58, 0.3), "thick": 1.1, "drift": [Color(0.72, 0.45, 0.28, 0.5), 0.04, 120, -0.2, 3.5, false]},
+	"salt": {"fog": Color(0.8, 0.9, 0.96), "thick": 0.65, "drift": [Color(1.0, 1.0, 1.0, 0.9), 0.035, 50, 0.05, 0.3, true]},
+	"forest": {"fog": Color(0.36, 0.55, 0.48), "thick": 1.9, "drift": [Color(0.75, 0.82, 0.55, 0.7), 0.05, 60, 0.12, 0.25, true]},
+	"basalt": {"fog": Color(0.62, 0.3, 0.24), "thick": 1.35, "drift": [Color(1.0, 0.45, 0.15, 1.0), 0.05, 45, 0.6, 0.5, true]},
+	"marsh": {"fog": Color(0.4, 0.56, 0.36), "thick": 2.3, "drift": [Color(0.7, 0.95, 0.55, 1.0), 0.06, 35, 0.08, 0.35, true]},
 }
 
 var w
