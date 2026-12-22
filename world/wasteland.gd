@@ -1474,6 +1474,15 @@ func terrain_probe(p: Vector2) -> float:
 	return maxf(absf(a - b), absf(c - d)) / 12.0
 
 
+## Whether a point lies within the city's wall (and pad paces past it): the waste's litter, its scrub and trees,
+## its tar and its lone barns are kept out (0.41). Not used where a place was laid out by it before, so ids keep.
+func in_city(p: Vector2, pad := 4.0) -> bool:
+	var k := city_key()
+	if k == "":
+		return false
+	return p.distance_to(WPlaces.spos(k)) < float(WPlaces.SETTLEMENTS[k].radius) + pad
+
+
 func _clear_of_places(p: Vector2, settle_r: float, other_r: float, skip_second := false) -> bool:
 	for k in WPlaces.SETTLEMENTS:
 		if skip_second and (WPlaces.SETTLEMENTS[k].get("second", false) or WPlaces.SETTLEMENTS[k].get("camp", false)):
@@ -8821,7 +8830,7 @@ func _scatter_decor() -> void:
 		var sc := r.randf_range(1.5, 5.0)
 		var turn := r.randf() * TAU
 		var thin := r.randf_range(0.5, 1.0)
-		if terrain.biome_name(x, z) != "marsh":
+		if terrain.biome_name(x, z) != "marsh" or in_city(Vector2(x, z), sc + 2.0):
 			continue
 		var lo := INF
 		var hi := -INF
@@ -8867,7 +8876,7 @@ func _scatter_decor() -> void:
 			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * r.randf_range(0.5, 1.0), s))
 			if sp[1] == _m.darkwood:
 				b = Basis.from_euler(Vector3(r.randf_range(-0.6, 0.6), r.randf() * TAU, r.randf_range(-0.6, 0.6))).scaled(Vector3.ONE * s)
-			mm.set_instance_transform(i, Transform3D(b, Vector3(x, terrain.height_at(x, z), z)))
+			mm.set_instance_transform(i, Transform3D(b, Vector3(x, terrain.height_at(x, z) - (60.0 if in_city(Vector2(x, z)) else 0.0), z)))
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.material_override = sp[1]

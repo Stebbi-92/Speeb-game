@@ -57,6 +57,7 @@ var plots: Array = []      ## the terraces' houses, as laid out
 var lamps: Array = []      ## where the street lamps stand (off the middle)
 var _birds: Array = []     ## the market's hens: {node, home, to, wait, fly}
 var _candle_day := -1
+var _lit := true
 var _m: StandardMaterial3D
 var _gm: StandardMaterial3D
 
@@ -687,6 +688,12 @@ func tick(delta: float) -> void:
 		return
 	if _birds.is_empty() and w.flock:
 		_hens()
+	# The windows lit from dusk; by day only a dull glass
+	var dark := bool(w.get("night")) or float(w.clock) < 6.5 or float(w.clock) > 18.5
+	if _gm and dark != _lit:
+		_lit = dark
+		_gm.emission_energy_multiplier = 1.6 if dark else 0.05
+		_gm.albedo_color = Color(1.0, 0.78, 0.45) if dark else Color(0.16, 0.14, 0.12)
 	var pp: Vector3 = w.player.global_position
 	if pp.distance_to(c) > 160.0:
 		return

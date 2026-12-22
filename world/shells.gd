@@ -385,7 +385,7 @@ static func lone_barns(w, count := 7) -> int:
 		var p := Vector2(rr.randf_range(-900, 900), rr.randf_range(-900, 900))
 		if w.terrain.is_water(p.x, p.y, 2.0) or w.terrain.normal_at(p.x, p.y).y < 0.92:
 			continue
-		if not w._clear_of_places(p, 90.0, 40.0):
+		if w.in_city(p, 12.0) or not w._clear_of_places(p, 90.0, 40.0):
 			continue
 		var far_enough := true
 		for s in spots:

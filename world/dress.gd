@@ -208,7 +208,7 @@ static func cover(w) -> void:
 				var z := r.randf_range(-half, half)
 				if w.terrain.biome_name(x, z) != land or w.terrain.is_water(x, z, 0.5):
 					continue
-				if not w._clear_of_places(Vector2(x, z), 40.0, 14.0):
+				if w.in_city(Vector2(x, z), 12.0) or not w._clear_of_places(Vector2(x, z), 40.0, 14.0):
 					continue
 				var key := Vector2i(int(floor(x / tile)), int(floor(z / tile)))
 				var s := r.randf_range(spec[3], spec[4])
