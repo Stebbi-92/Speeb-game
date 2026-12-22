@@ -26131,6 +26131,52 @@ func debug_uiscale() -> void:
 	get_tree().quit()
 
 
+## Testing aid (call=debug_character): the journal's character page draws, with what a pilgrim carries partway
+## along, fits its frame at the largest menu size, and keeps to its tab. Saved to $SHOT_OUT.png when set.
+func debug_character() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	skills.gain(900)
+	skills.practise("pistol", 120)
+	skills.practise("blade", 40)
+	meals["stew"] = [300.0, 600.0]
+	rested = 600.0
+	food = 14.0
+	player.health = player.max_health * 0.6
+	for k in WPlaces.SETTLEMENTS.keys().slice(0, 2):
+		visited[k] = true
+		rep[k] = 6 if rep.is_empty() else 2
+	scars.wounds["ribs"] = [21.5, 2]
+	scars.rust["pistol"] = 12.0
+	scars.dark_night = nights + 1
+	scars._apply()
+	ui.open_journal()
+	ui._jtab = "character"
+	ui._redraw()
+	for i in 4:
+		await get_tree().process_frame
+	var texts: Array = ui._body.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)
+	var has := func(t: String) -> bool: return texts.any(func(x): return str(x).begins_with(t) or str(x).contains(t))
+	var ok := true
+	for t in ["Body", "Growth", "The Road", "Health", "Hungry", "Rest", "Level", "Aim:", "Beacons", "Bestiary", "Standing", "Tuber Stew", "Since your fall", "Cracked ribs (badly): 30 less", "Rusty hands:", "The dark remembers", ", works as "]:
+		if not has.call(t):
+			ok = false
+			print("CHARPAGE missing %s" % t)
+	var r: Rect2 = ui._frame.get_global_rect()
+	var vr := get_viewport().get_visible_rect()
+	var fits := r.size.x <= vr.size.x + 1.0 and r.size.y <= vr.size.y + 1.0
+	if OS.get_environment("SHOT_OUT") != "":
+		await get_tree().create_timer(0.5).timeout
+		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT") + ".png")
+	# Back to the tasks: its own page again
+	ui._jtab = "tasks"
+	ui._redraw()
+	await get_tree().process_frame
+	var back: bool = not ui._body.find_children("*", "Label", true, false).any(func(l): return (l as Label).text == "The Road")
+	print("CHARPAGE labels=%d fits=%s back=%s ok=%s" % [texts.size(), fits, back, ok and fits and back])
+	get_tree().quit()
+
+
 ## Testing aid: Settings for all: a press-to-switch sprint, subtitles for spoken lines, colour-blind safety colours.
 func debug_access() -> void:
 	while not ready_world:
