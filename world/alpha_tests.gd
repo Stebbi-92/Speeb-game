@@ -1848,7 +1848,7 @@ func alpha_towns() -> void:
 		w.player.place(at + Vector3(4, 1.0, 0), 0.0)
 		await _frames(40)
 		t.local_tick(0.1)
-		_check("caravan_seen", is_instance_valid(t._node) and t._node.global_position.distance_to(at) < 1.0)
+		_check("caravan_seen", is_instance_valid(t._node) and t._node.global_position.distance_to(t.caravan_pos(c, t.caravan_along(c))) < 1.0)   # (it has walked on meanwhile)
 		_check("caravan_marked", not t.caravan_mark().is_empty())
 		t.host_caravan(1.0)
 		_check("caravan_set_upon", not t._ambush.is_empty(), "foes=%d" % t._ambush.size())
