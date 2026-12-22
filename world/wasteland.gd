@@ -7191,12 +7191,13 @@ func _vigil_tick(delta: float) -> void:
 		b.flame.scale = Vector3.ONE * clampf(1.0 - vigils[i] / 150.0, 0.3, 1.0)
 		_vigil_t -= delta
 		# The first vigil is most pilgrims' first fight: smaller waves and fewer at once
-		if _vigil_t <= 0.0 and alive_count() < WCrowd.scale_near(self, b.pos, 6 if i == 0 else 9, 90.0):   # met by those keeping it, not the whole fellowship
+		var at_once := WCrowd.scale_near(self, b.pos, WVigils.at_once(i), 90.0)   # met by those keeping it, not the whole fellowship
+		if _vigil_t <= 0.0 and alive_count() < at_once:
 			_vigil_t = 7.0 if i < 8 else 5.0
 			# Each wave comes out of the dark from one side, well off, and runs at the keepers: seen coming,
 			# and met head on, not risen all around them. The side turns from wave to wave.
 			_vigil_side = wrapf(_vigil_side + randf_range(1.2, 2.6) * (1 if randf() < 0.5 else -1), 0.0, TAU)
-			var n := WCrowd.scale_near(self, b.pos, (2 if i == 0 else 3) + int(nights * 0.3), 90.0)
+			var n := mini(WCrowd.scale_near(self, b.pos, WVigils.wave_size(i, nights), 90.0), at_once - alive_count())
 			# Drawn from the land the bowl stands in, at its danger (the first gentle); a fouled bowl's drowned
 			var wn := int(_vigil_waves.get(i, 0))
 			_vigil_waves[i] = wn + 1
@@ -7204,7 +7205,7 @@ func _vigil_tick(delta: float) -> void:
 				shared("_w_note", ["The drowned climb up out of the dark, wet from the deep. The Mouth has breathed on this bowl."])
 			for k in WVigils.wave(self, i, n, wn):
 				_vigil_foe(k, b.pos)
-			if randf() < WVigils.elite_chance(self, i):
+			if WVigils.lion(self, i, wn):
 				_vigil_foe("elite", b.pos)
 			if n > 0:
 				shared("_w_vigil_wave", [b.pos + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 70.0])
@@ -9902,8 +9903,8 @@ func _night_wave(k := 1.0) -> Array:
 	if flags.get("ending", "") == "unlit":
 		return made   # it has what it wanted: nothing comes at night
 	for t in tg:
-		if sheltered_at(t.global_position):
-			continue
+		if sheltered_at(t.global_position) or WVigils.keeping(self, t.global_position):
+			continue   # (a keeper of a burning vigil meets its waves instead, 0.42)
 		if alive_count() >= cap:
 			return made
 		# The town's reach (0.41): thin and late in a town's watch, heavier the further out
@@ -10239,7 +10240,7 @@ func _combat_tick(delta: float) -> void:
 	_regen_wait -= delta
 	if _regen_wait <= 0.0 and player.health < player.max_health and not downed and not Net.dedicated:
 		var rate := 0.6
-		var by_fire: bool = builder.near_kind(player.global_position, "campfire", 6.0) or settlement_at(player.global_position) != ""
+		var by_fire: bool = builder.near_kind(player.global_position, "campfire", 6.0) or settlement_at(player.global_position) != "" or WVigils.at_bowl(self, player.global_position)
 		if by_fire:
 			rate = 3.0
 		if in_hot_spring(player.global_position):
@@ -14394,6 +14395,11 @@ func debug_pace() -> void:
 ## great one rises, smothers, can be broken off, calls up the fouled, turns to its last loop and falls (WMouth).
 func debug_vigils() -> void:
 	finale.debug_vigils()
+
+
+## Testing aid: the load each kind of vigil puts on a keeper (see WVigils.debug_load).
+func debug_vigilload() -> void:
+	WVigils.debug_load(self)
 
 
 ## Testing aid: a vigil's wave comes from one side, well off the keepers, and runs in; its music is the vigil's.
