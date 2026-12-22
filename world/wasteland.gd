@@ -38,6 +38,7 @@ var arms: Dictionary = WArms.clean(null)   ## this survivor's guns, parts and ki
 var dev: WDev            ## the hidden playtest menu's tools
 var alchemy: WAlchemy    ## what the pilgrim knows of brewing, and the draughts working now
 var dread: WDread        ## fear of the open dark, and what it draws
+var prowl: WProwl        ## the bands that walk the open dark between the night's rounds (0.43)
 var settlers: WSettlers  ## wanderers who have settled at a base
 var births: WBirths      ## children born in the towns, and their names
 var wanted: WWanted      ## the towns' wanted notices: named champions with a price on them
@@ -153,6 +154,7 @@ func build() -> void:
 	dev = WDev.new(self)
 	alchemy = WAlchemy.new(self)
 	dread = WDread.new(self)
+	prowl = WProwl.new(self)
 	settlers = WSettlers.new(self)
 	births = WBirths.new(self)
 	wanted = WWanted.new(self)
@@ -9269,6 +9271,7 @@ func _world_tick(delta: float) -> void:
 		trials.host_tick(delta)
 	if night:
 		_round_tick(delta)
+		prowl.host_tick(delta)
 	else:
 		_day_t -= delta
 		if _day_t <= 0.0:
@@ -9448,6 +9451,7 @@ func _w_nightfall(_d: int) -> void:
 	_round_n = 0
 	_round_live = false
 	_round_foes.clear()
+	prowl.nightfall()
 	night_theme = night_theme_for(nights + 1)
 	_fell_tonight = false
 	_falls_tonight = 0
@@ -14479,6 +14483,60 @@ func debug_vigilwave() -> void:
 	var closing: bool = n1 > 0 and d1 / n1 < d0 / maxi(foes.size(), 1) - 10.0
 	var tune: String = music.want() if music else "none"
 	print("VIGILWAVE n=%d far=%s one_side=%s closing=%s music=%s near=%.0f" % [foes.size(), near > 45.0, one_side, closing, tune, near])
+	get_tree().quit()
+
+
+## Testing aid: the night's prowlers (0.43) come up ahead of a pilgrim out on the roads, a few at a time, and
+## never in a town's watch or about a burning beacon's vigil.
+func debug_prowl() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	for e in enemies:
+		if is_instance_valid(e):
+			e.die(false)
+	# Out on the roads (the second band of the reach), on open ground
+	var spot := Vector3.INF
+	for ring in range(1, 40):
+		for j in 16:
+			var q := spawn_pos + Vector3(cos(TAU * j / 16.0), 0, sin(TAU * j / 16.0)) * ring * 25.0
+			q.y = terrain.height_at(q.x, q.z)
+			if reach_band(q) == 1 and not terrain.is_water(q.x, q.z, -0.2) and prowl.open_here(q):
+				spot = q
+				break
+		if spot != Vector3.INF:
+			break
+	player.place(spot + Vector3(0, 0.5, 0), 0.0)
+	nights = 0
+	clock = fposmod(weather.dusk() + 1.0, 24.0)   # the world's own tick would call the dawn back
+	_w_nightfall(day)
+	await get_tree().create_timer(0.5).timeout
+	var made := 0
+	var held := 0
+	var dmin := INF
+	var dmax := 0.0
+	for k in 6:
+		prowl._t.clear()
+		prowl._t[player.get_instance_id()] = 0.0
+		var before := enemies.filter(func(e): return is_instance_valid(e) and e.is_alive() and e.has_meta("prowl")).size()
+		prowl.host_tick(0.1)
+		await get_tree().create_timer(0.3).timeout
+		var now: Array = enemies.filter(func(e): return is_instance_valid(e) and e.is_alive() and e.has_meta("prowl"))
+		made += now.size() - before
+		held = maxi(held, prowl.count_near(player.global_position))
+		for e in now:
+			var d: float = Vector2(e.global_position.x - spot.x, e.global_position.z - spot.z).length()
+			dmin = minf(dmin, d)
+			dmax = maxf(dmax, d)
+	var capped: bool = held <= int(WProwl.HELD[1])
+	# In a town's watch: none
+	var town := Vector3(WPlaces.spos(WPlaces.settle_at.keys()[0]).x, 0, WPlaces.spos(WPlaces.settle_at.keys()[0]).y)
+	town.y = terrain.height_at(town.x, town.z)
+	var watch_open: bool = prowl.open_here(town)
+	# Keeping a burning beacon: none
+	vigils[0] = 120.0
+	var vigil_open: bool = prowl.open_here(beacon_nodes[0].pos + Vector3(30, 0, 0))
+	vigils.erase(0)
+	print("PROWL band=%d made=%d held=%d capped=%s near=%.0f far=%.0f watch_open=%s vigil_open=%s" % [reach_band(spot), made, held, capped, dmin, dmax, watch_open, vigil_open])
 	get_tree().quit()
 
 

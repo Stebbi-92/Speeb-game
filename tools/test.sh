@@ -255,6 +255,7 @@ check hands debug_hands "HANDS guns=14 far=\[\] smg_rig=true locked=true home=tr
 check newbodies debug_newbodies "NEWBODIES hollow=moves,ok saltbone=moves,ok,own_arms saltrifle=moves,ok deacon=moves,ok ash_weaver=moves,ok tusker fur=true gait=[A-Za-z_0-9]+ gaits=4"
 check wings debug_wings "WINGS took=true flew=true landed=true high<6=true"
 check vigilwave debug_vigilwave "VIGILWAVE n=[1-9][0-9]* far=true one_side=true closing=true music=vigil"
+check prowl     debug_prowl    "PROWL band=1 made=[1-9][0-9]* held=[1-3] capped=true near=([4-9][0-9]) far=([4-9][0-9]) watch_open=false vigil_open=false"
 check autoloot debug_autoloot "AUTOLOOT took=true stayed=true back=true off=true"
 check gunskill debug_gunskill "GUNSKILL start=0 top=9 wider=true steadier=true blade_free=true top_mult=1.00"
 check stranger debug_stranger "STRANGER spoke=true warned=true drew=true gun=true fired=true"
