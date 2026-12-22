@@ -8,7 +8,7 @@ A town kept safe and fed has children, up to four, and asks the fellowship to na
 
 - **Cinderwick**: A walled camp of salt-diggers, the first to take in the cast-out.
 - **The Lantern Well**: A village gathered about a deep well, where the last oil of the waste is drawn and rendered.
-- **Saint Hesk's Crossing**: A market at the meeting of the old roads. Everything has a price here, and salt pays it.
+- **Saint Hesk's Crossing** (the city): A market at the meeting of the old roads, grown into the waste's one city. See [The city](#the-city).
 - **The Quiet Kiln**: Smiths and potters working in the shell of a great kiln that has not been cold in forty years.
 - **Mourner's Rest**: A camp among the graves, kept by those who still bury the dead in the old way.
 - **Gallowmere**: A hard outpost on the dry bed of a lake. Its people put out the beacons, and they know it.
@@ -27,6 +27,41 @@ A town kept safe and fed has children, up to four, and asks the fellowship to na
 The far towns stand across the sea: no road runs to them. Take a boat, and light the sea lanes on the way. Later-comers live there too: **Corra Hale** (Fleet-born, a healer) at Lens Camp, **Brynja** the skald at Hearthholm, and **Sabri**, who tends the mirror-fire, at the Hanging Town. Each has a tale.
 
 **The near isles' dwellings** are not towns (no wall, no notices, no festivals), but people live there and trade a little: **Keeper's Croft** on Hrafnsey (Solveig and Ketil), **Brine Cove** on Kalaja (Gaffer and Nell Brine) and **the Stilt House** on the Sunk Fen (Brother Osk). See [The Grey Sea](The-Grey-Sea#the-isles-own-people). Out on the open water toward the Bell-Wound, **the Grey Ferry** is moored, where Ronja Greywake trades (see [The Grey Sea](The-Grey-Sea#the-open-sea-toward-the-bell-wound)).
+
+## The town's reach
+
+The further you are from a town's wall at night, the worse the night. Within about 150 paces of a wall (the town's watch) little comes, and late. Out to 450 paces (the roads) the night is as it always was. Out to 900 paces (the dark country) the waves are half again as large, dread grows twice as fast, and the Unseen and greater things walk more often. Beyond that (the deep dark) the waves are twice as large.
+
+- **A bare campfire** keeps only 15 paces from anything rising, as a torch does, and the night's walkers still come in to it. **A snug camp**, a burning campfire with a roof within 8 paces and three walls within 10, keeps its whole 40 paces and the night off it.
+- **Raids** find camps more often the further out they are (about 7 in 100 nights on the roads, 20 in the dark country, 35 in the deep dark); a snug camp half as often.
+- **Sleep.** You sleep sound in a town, at a lit beacon or in a snug camp. Out in the open you sleep light (rest no higher than 70), and the night may be broken: some hours pass, then something finds you and the night goes on.
+- **Dusk.** Two hours before dusk, out past a town's watch, you are told which town is nearest, how far and which way, and it is marked on your compass until you reach it or the day comes. At dusk you hear its bell.
+- **A lit beacon** keeps the night off 60 paces about it once it has caught.
+
+## What a town is for
+
+- **The smith** makes every gun you carry as new, for salt by how worn they are. A bench in the field only cleans a gun to 80%.
+- **The healer** tends you for 5 salt: health, a sleeping draught's rest, the dread and the ringing ears taken off.
+- **The inn.** A night in an inn's bed rests you half as long again as any other bed, and the talk over the cups is better after dark (two ruins instead of one).
+- **A coffer.** Ask a town's elder or trader to keep one (10 salt, once, for the whole fellowship). What you leave there is safe from the night.
+- **What the town needs.** Each town's trader names three goods a week, two of them from other lands, and pays over the odds for them, with standing.
+- **Caravans.** At first light a cart goes out from a town whose roads are Safe to its neighbour along the old road. Walk with it. Past halfway it is set upon and stops until its foes are down. Those with it when it comes in are paid 12 coin and standing.
+- **The night at the wall.** When a town's roads are Dangerous, on the great seventh night, and now and then from the third night, the night comes to the wall of a town one of you is in. The bell rings; hold the gate. At dawn the town thinks better of all of you who were inside.
+- **A town grows.** A Friend of a town (standing 5) finds a stable by its south gate: its elder will feed, rest and mend your cat. A Warden (12) sees lamps put up along its wall, which carry its watch 20 paces further out.
+- After dusk the townsfolk draw in about the hearth.
+
+## The city
+
+Saint Hesk's Crossing is the waste's one city. Its old palisade is the inner ward; a stone wall stands about a hundred paces from its fire, with two great gates, north and south. Within it are the quarters:
+
+- **The Market** (east): Odile, Reeve of the Market, trades.
+- **The Gunwrights' Row** (south-east): Iska the gunwright sees to your guns.
+- **The Pit** (south-west): Sule puts you in for three rounds by day: 15 coin and a fine fitting if you walk out.
+- **The Lamplit Inn** (west): Margery keeps it.
+- **The Order's Archive** (north-west): Brother Pell reads you what the Order wrote of the land for 5 coin, and the three nearest ruins you have not found are marked on your map.
+- **The Barracks** (north-east): Captain Varro tells you whether the night will come to the wall.
+
+The quarters do not serve the cast-out until the little towns speak for you (standing 10 across the other towns, or three fires lit). The old ward, Marro and Orla, trade with anyone. The great gates shut at the dusk bell. Knock at night: the city opens to one it knows (standing 5 there), takes a toll of 10 salt from one the little towns speak for, and turns the cast-out away. A world from before keeps its ruins: any that stood where the wall now runs are moved out past it.
 
 ## Wanted
 

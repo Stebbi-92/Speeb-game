@@ -5,6 +5,9 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 ## 0.41.0 (in progress)
 
 - **Techniques:** each gun teaches three, at mastery ranks 3, 6 and 9.
+- **The town's reach:** nights grow worse the further you are from a town's wall. A bare campfire keeps only a few paces; a camp with a roof and walls keeps the night off. Sleep out in the open is light and may be broken. Dusk names the nearest town.
+- **Towns:** the smith makes your guns as new, the healer tends you, a coffer keeps your things, each town posts its week's needs, caravans go out at first light, the night sometimes comes to the wall, and towns grow a stable and warden's lamps with your standing.
+- **The city:** Saint Hesk's Crossing is walled in stone, with a market, a gunwrights' row, an inn, the Order's archive, barracks and a pit. Its gates shut at dusk, and its quarters do not serve the cast-out at first.
 - **Fixes:** the Rocket Launcher now improves with practice, and the first shot after a pause goes as wide as the crosshair shows.
 
 ## 0.40.0 (a green hand)

@@ -18,9 +18,11 @@ const SETTLEMENTS := {
 		"name": "The Lantern Well", "pos": Vector2(-480, 300), "radius": 30.0, "wall": Color(0.42, 0.36, 0.28),
 		"blurb": "A village gathered about a deep well, where the last oil of the waste is drawn and rendered.",
 	},
+	# The Crossing grew into the waste's one city (0.41): its old palisade is the inner ward ("inner"), and a stone wall
+	# a hundred paces out holds the quarters that grew up round it. Its gates shut at dusk.
 	"hesk": {
-		"name": "Saint Hesk's Crossing", "pos": Vector2(430, 190), "radius": 36.0, "wall": Color(0.4, 0.33, 0.27),
-		"blurb": "A market at the meeting of the old roads. Everything has a price here, and salt pays it.",
+		"name": "Saint Hesk's Crossing", "pos": Vector2(430, 190), "radius": 110.0, "inner": 36.0, "city": true, "wall": Color(0.4, 0.33, 0.27),
+		"blurb": "The last city: a market at the meeting of the old roads, walled in stone. Everything has a price here, and salt pays it.",
 	},
 	"kiln": {
 		"name": "The Quiet Kiln", "pos": Vector2(-320, -330), "radius": 30.0, "wall": Color(0.33, 0.28, 0.26),
@@ -149,6 +151,61 @@ const PEOPLE := {
 		"rumors": [
 			"The road to the Kiln passes near a field of standing stones. Do not camp among them.",
 			"Things that were not forms have been seen on the salt at night. Taller, and quiet. They do not come close. Yet.",
+		],
+	},
+	# The city's quarters (0.41), out between the Crossing's old palisade and the stone wall
+	"odile": {
+		"name": "Odile", "title": "Reeve of the Market", "at": "hesk", "off": Vector2(72, 8), "role": "trader", "robe": Color(0.46, 0.36, 0.2), "city": true,
+		"greet": "Every stall here pays me a tithe of salt. You do not have a stall, so you pay me in patience.",
+		"about": "I keep the weights honest. That is all a market is: a place where the weights are honest. When they stop being honest, it is a crowd, and crowds burn.",
+		"rumors": [
+			"The caravans come in at dusk or not at all. If you see a cart on the road after dark, do not go near it. It is not a cart any more.",
+			"Salt crystal from the flats sells here for twice what it fetches anywhere else. Nobody asks why, and you should not either.",
+		],
+	},
+	"iska": {
+		"name": "Iska", "title": "Gunwright of the Row", "at": "hesk", "off": Vector2(50, 58), "role": "smith", "robe": Color(0.28, 0.27, 0.26), "city": true,
+		"greet": "Put it on the bench. Barrel toward the wall. Always toward the wall.",
+		"about": "My mother made guns for the Order. I mend them for anyone who pays. She would not have liked that, but she would have liked that they still fire.",
+		"rumors": [
+			"A gun that has been cleaned in the field is a gun that has been wiped. Bring it to the Row and I will take it down to the pins.",
+			"The Basalt Keep's day-book says the Order's last gunwright walked into the heat and did not come out. I would like her tools.",
+		],
+	},
+	"brother_pell": {
+		"name": "Brother Pell", "title": "Keeper of the Archive", "at": "hesk", "off": Vector2(-56, -60), "role": "archivist", "robe": Color(0.5, 0.46, 0.4), "city": true,
+		"greet": "Quietly. The paper hears you.",
+		"about": "The Order wrote down everything. Where it built, where it buried, where it lost men. Most of it burned. What did not burn, I keep, and for a little coin I will read it to you.",
+		"rumors": [
+			"The archive has a map of the waste as it was before the fall. Half the roads on it are gone. The other half lead somewhere the Order did not want found.",
+			"Brelm passed through here once, years before he went to the caves. He asked for a book about cats. We did not have one.",
+		],
+	},
+	"varro": {
+		"name": "Captain Varro", "title": "Captain of the Wall", "at": "hesk", "off": Vector2(60, -62), "role": "captain", "robe": Color(0.3, 0.32, 0.28), "city": true,
+		"greet": "The gates shut at the bell. If you are outside when they shut, you stay outside. I do not open them for anyone I do not know.",
+		"about": "Sixty on the wall, forty in the barracks, and the rest asleep or dead. The wall has never fallen. It has come close twice, and I was on it both times.",
+		"rumors": [
+			"Out past the dark country there is nothing that answers to a bell. Camp under a roof, behind walls, or do not camp.",
+			"When the bell on our wall rings at night, every hand that can hold a gun comes up. Yours too, if you are inside.",
+		],
+	},
+	"sule": {
+		"name": "Sule", "title": "Master of the Pit", "at": "hesk", "off": Vector2(-62, 52), "role": "pitmaster", "robe": Color(0.42, 0.22, 0.2), "city": true,
+		"greet": "You want to watch, it is a copper. You want to fight, it is free, and I pay you.",
+		"about": "We keep forms in cages under the pit. The wardens bring them in from the dark country. People pay to see them die, and people pay more to see who dies with them.",
+		"rumors": [
+			"Three rounds in the pit, and you come out with coin and a fitting. Nobody has come out of the fourth. There is no fourth.",
+			"The forms in the cages go quiet before a great night. We have learned to count on it.",
+		],
+	},
+	"margery": {
+		"name": "Margery", "title": "Keeper of the Lamplit Inn", "at": "hesk", "off": Vector2(-74, -6), "role": "elder", "robe": Color(0.5, 0.4, 0.34), "city": true,
+		"greet": "A bed, a bowl, and a door that locks. That is what the city is for, in the end.",
+		"about": "I came in through the south gate with nothing, thirty years ago, the night before they started shutting it at dusk. I have not been outside the wall since. I do not miss it.",
+		"rumors": [
+			"Travellers who sleep out past the towns come in grey and shaking. A night here and they are themselves again.",
+			"The cast-out are not welcome in the quarters, not at first. Do something for the little towns, and word gets here before you do.",
 		],
 	},
 	"hal": {

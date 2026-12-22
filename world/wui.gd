@@ -2940,6 +2940,14 @@ func _talk(text: String) -> void:
 	var opts := VBoxContainer.new()
 	opts.add_theme_constant_override("separation", 5)
 	var n := 1
+	if w.towns and w.towns.refuses(_talking):
+		# The city's quarters turn the cast-out away until the little towns speak for them (0.41)
+		var no := _wrap(w.towns.refusal(_talking), 18, DIM, 1000)
+		opts.add_child(no)
+		opts.add_child(_action("Farewell.", close_all, "Esc", DIM))
+		_body.add_child(opts)
+		_talk_keys = opts
+		return
 	for o in w.quests.talk_options(_talking) + w.wanted.talk_options(str(pd.get("at", ""))) + w.festivals.talk_options(_talking) + (w.afterward.talk_options(_talking) if w.afterward else []) + (w.towns.talk_options(_talking) if w.towns else []):
 		var cb: Callable = o[1]
 		opts.add_child(_action(o[0], func(): _talk(cb.call()), str(n), GOLD))

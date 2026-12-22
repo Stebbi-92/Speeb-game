@@ -1904,3 +1904,84 @@ func alpha_towns() -> void:
 	w.inn_talk(k)
 	_check("inn_two_at_night", w._rumoured.size() == known0 + 2, "%d -> %d" % [known0, w._rumoured.size()])
 	_done()
+
+
+## The city (0.41): Saint Hesk's Crossing within a stone wall; the ground within it clear of ruins and resource
+## spots; its great gates shut at the dusk bell and open at a knock only to those it knows or will take a toll from;
+## the quarters turn the cast-out away until the little towns speak for them; the pit's three rounds pay.
+func alpha_city() -> void:
+	_name = "city"
+	await _ready_world()
+	var k: String = w.city_key()
+	_check("city_is_hesk", k == "hesk")
+	var c: Vector3 = w.gpos(WPlaces.spos(k))
+	var R: float = WPlaces.SETTLEMENTS[k].radius
+	_check("watch_covers_quarters", w.settlement_at(c + Vector3(0, 0, R - 5.0)) == k and w.settlement_at(c + Vector3(R + 40.0, 0, 0)) == "")
+	var ruins_in := w.ruins.filter(func(r): return Vector2(r.pos.x, r.pos.z).distance_to(Vector2(c.x, c.z)) < R + 10.0).size()
+	_check("no_ruins_inside", ruins_in == 0, "n=%d" % ruins_in)
+	var nodes_in := w.nodes.filter(func(nd): return Vector2(nd.pos.x, nd.pos.z).distance_to(Vector2(c.x, c.z)) < R and is_instance_valid(nd.node) and nd.node.position.y > nd.pos.y - 100.0).size()
+	_check("no_spots_inside", nodes_in == 0, "n=%d" % nodes_in)
+	var plan: Array = w._city_plan(k)
+	var houses := plan.filter(func(b): return b.kind == "house").size()
+	_check("houses", houses >= 30, "n=%d" % houses)
+	var outer: Array = (w.gates.get(k, []) as Array).filter(func(g): return g.get("outer", false))
+	_check("great_gates", outer.size() == 2)
+	_check("city_inn_bed", w.inn_beds.any(func(b): return (b as Vector3).distance_to(c) > 50.0 and (b as Vector3).distance_to(c) < R))
+	_check("pit_placed", w.city_pit != Vector3.INF)
+	# The quarters turn the cast-out away
+	for tk in w.rep.keys():
+		w.rep[tk] = 0
+	w.lit.clear()
+	_check("refused_at_first", w.towns.refuses("odile") and not w.towns.refuses("hesk_marro" if WPlaces.PEOPLE.has("hesk_marro") else "orla"))
+	w.rep["cinderwick"] = 10
+	_check("served_once_spoken_for", not w.towns.refuses("odile"))
+	w.rep["cinderwick"] = 0
+	# The great gates at night
+	var gi := (w.gates[k] as Array).find(outer[0])
+	w.night = true
+	w.clock = 22.0
+	w._gates_tick(1.0)
+	_check("shut_at_night", outer[0].leaf.visible)
+	w.inv.add("salt", 40)
+	w._knock(k, gi)
+	w._gates_tick(0.1)
+	_check("cast_out_refused", outer[0].leaf.visible)
+	w.rep["cinderwick"] = 10
+	var salt0: int = w.inv.count("salt")
+	w._knock(k, gi)
+	w._gates_tick(0.1)
+	_check("toll_opens", not outer[0].leaf.visible and w.inv.count("salt") == salt0 - w.CITY_TOLL)
+	w._gate_open_t.clear()
+	w.rep[k] = w.CITY_KNOWN
+	salt0 = w.inv.count("salt")
+	w._gates_tick(0.1)
+	w._knock(k, gi)
+	w._gates_tick(0.1)
+	_check("known_opens_free", not outer[0].leaf.visible and w.inv.count("salt") == salt0)
+	w.night = false
+	w.clock = 12.0
+	w._gates_tick(0.1)
+	_check("open_by_day", not outer[0].leaf.visible)
+	# The pit: three rounds, and paid
+	w.player.place(w.city_pit + Vector3(0, 1.0, 0), 0.0)
+	await _frames(40)
+	for e in w.enemies:
+		if is_instance_valid(e):
+			e.die(false)
+	var coin0: int = w.inv.count("coin")
+	w.towns.pit_ask()
+	var rounds := 0
+	for s in 120:
+		w.towns.host_pit(1.0)
+		if w.towns._pit.is_empty():
+			break
+		rounds = int(w.towns._pit.round)
+		for e in w.towns._pit.foes:
+			if is_instance_valid(e):
+				e.die(false)
+		await _frames(1)
+	await _frames(3)
+	_check("pit_rounds", rounds == WTowns.PIT_ROUNDS, "rounds=%d" % rounds)
+	_check("pit_paid", w.inv.count("coin") == coin0 + WTowns.PIT_COIN, "%d -> %d" % [coin0, w.inv.count("coin")])
+	print("ALPHA city plan=%d houses=%d nodes_in_scene=%d" % [plan.size(), houses, w.get_child_count()])
+	_done()

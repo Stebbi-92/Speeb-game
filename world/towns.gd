@@ -62,6 +62,15 @@ func talk_options(pid: String) -> Array:
 		return []
 	var role := str(pd.get("role", ""))
 	var out: Array = []
+	if refuses(pid):
+		return out
+	match role:
+		"archivist":
+			out.append(["Read me what the Order wrote of this land. (%d coin)" % ARCHIVE_COST, func(): return archive()])
+		"captain":
+			out.append(["Will the night come to the wall?", func(): return captain(k)])
+		"pitmaster":
+			out.append(["Put me in the pit.", func(): return pit_ask()])
 	if role == "smith" or (role == "trader" and not w._town_has_role(k, "smith")):
 		var cost := care_cost()
 		if cost > 0:
@@ -78,6 +87,106 @@ func talk_options(pid: String) -> Array:
 	if role == "elder" and stable_here(k):
 		out.append(["Stable my cat.", func(): return stable(k)])
 	return out
+
+
+## Whether this one of the city's quarters turns the fellowship away: the cast-out are not served there until the
+## little towns speak for them (Wasteland.city_earned).
+func refuses(pid: String) -> bool:
+	var pd: Dictionary = WPlaces.PEOPLE.get(pid, {})
+	return bool(pd.get("city", false)) and not w.city_earned()
+
+
+const REFUSALS := [
+	"\"We do not serve the cast-out here. Go and be useful to the little towns. Word gets back.\"",
+	"\"Not to you. Not yet. The Crossing's old ward will trade with anyone; the quarters will not.\"",
+	"\"The city has its own to look after. Come back when someone outside the wall will vouch for you.\"",
+]
+
+func refusal(pid: String) -> String:
+	return REFUSALS[absi(hash(pid)) % REFUSALS.size()]
+
+
+# ------------------------------------------------------------------ the archive, the captain, the pit
+
+const ARCHIVE_COST := 5
+const ARCHIVE_FINDS := 3
+const PIT_ROUNDS := 3
+const PIT_COIN := 15
+
+func archive() -> String:
+	if w.inv.count("coin") < ARCHIVE_COST:
+		return "\"%d coin for the reading. The lamps do not fill themselves.\"" % ARCHIVE_COST
+	var me: Vector3 = w.player.global_position
+	var left: Array = w.ruins.filter(func(r): return not r.has("isle") and not w.known_ruins.has(r.id))
+	if left.is_empty():
+		return "\"There is nothing in the Order's papers that you have not walked over already.\""
+	w.inv.take("coin", ARCHIVE_COST)
+	left.sort_custom(func(a, b): return me.distance_to(a.pos) < me.distance_to(b.pos))
+	var names: Array = []
+	for i in mini(ARCHIVE_FINDS, left.size()):
+		var r: Dictionary = left[i]
+		w.known_ruins[r.id] = true
+		w._rumoured[r.id] = true
+		names.append("%s, %s" % [r.name, WPlaces.dir_word(Vector2(me.x, me.z), Vector2(r.pos.x, r.pos.z))])
+	return "He reads from three brittle sheets, slowly, tracing the lines with a finger: %s. They are marked on your map." % "; ".join(names)
+
+
+func captain(k: String) -> String:
+	if w.night:
+		return "\"It is already night. Get on the wall or get under a roof.\""
+	var will: bool = w.safety_of(k) < w.SAFETY_PLEA
+	return ("\"Tonight? The roads are bad enough that something will try the gates. If you are inside, be on the wall when the bell goes. The city remembers who was.\"" if will
+		else "\"Most nights the wall is quiet. Not all. When our bell rings after dark, come up. The city remembers who was there.\"")
+
+
+var _pit := {}   ## the host's: {"round", "foes", "by"} while a fight is on
+
+func pit_ask() -> String:
+	if w.night:
+		return "\"The pit is shut after the bell. Come back by day.\""
+	if not _pit.is_empty():
+		return "\"There is a fight on. Wait your turn.\""
+	w.shared("_w_town", ["pit_start", [Net.me()]])
+	return "\"Three rounds. Walk in when you hear the gate in the floor. If you walk out, you have lost.\" (The pit is in the south-west quarter.)"
+
+
+## The host, each second: the pit's rounds, one after another, while the fighter stays in it.
+func host_pit(_delta: float) -> void:
+	if _pit.is_empty() or w.city_pit == Vector3.INF:
+		return
+	var who: Node3D = null
+	for t in w.targets():
+		if w.pid_of(t) == int(_pit.by):
+			who = t
+	_pit.t = float(_pit.get("t", 0.0)) + 1.0
+	if who == null or (float(_pit.t) > 30.0 and who.global_position.distance_to(w.city_pit) > 14.0) or w.night:
+		for e in _pit.foes:
+			if is_instance_valid(e):
+				e.die(false)
+		w.shared("_w_town", ["pit_over", [int(_pit.by), false]])
+		_pit = {}
+		return
+	if float(_pit.t) < 20.0 or who.global_position.distance_to(w.city_pit) > 12.0 and int(_pit.round) == 0:
+		return   # time to walk there, and in
+	var live: Array = (_pit.foes as Array).filter(func(e): return is_instance_valid(e) and e.is_alive())
+	if not live.is_empty():
+		return
+	if int(_pit.round) >= PIT_ROUNDS:
+		w.shared("_w_town", ["pit_over", [int(_pit.by), true]])
+		_pit = {}
+		return
+	_pit.round = int(_pit.round) + 1
+	var roster: Array = w.forms_at(w.city_pit)
+	var foes: Array = []
+	for i in 2 + int(_pit.round) * 2:
+		var e = w._spawn_near(roster[randi() % roster.size()], w.city_pit, 3.0, 7.0, true)
+		if e:
+			e.set_meta("raid", true)
+			if e.has_method("seek"):
+				e.seek(who.global_position, 30.0)
+			foes.append(e)
+	_pit.foes = foes
+	w.shared("_w_town", ["pit_round", [int(_pit.round)]])
 
 
 func _has_any(k: String, roles: Array) -> bool:
@@ -357,6 +466,21 @@ func on_shared(op: String, args: Array) -> void:
 				w.give([["coin", CARAVAN_COIN]])
 				w.hud.notify("The caravan is in at %s. The carter pays you %d coin, and the town thinks better of you." % [WPlaces.SETTLEMENTS[k].name, CARAVAN_COIN])
 				w.shared("_w_town_rep", [Net.my_name(), k, CARAVAN_REP])
+		"pit_start":
+			if Net.authority() and _pit.is_empty():
+				_pit = {"round": 0, "foes": [], "by": int(args[0]), "t": 0.0}
+		"pit_round":
+			if not Net.dedicated and w.player and w.player.global_position.distance_to(w.city_pit) < 40.0:
+				w.hud.notify("Round %d. The crowd stamps on the boards." % int(args[0]))
+				w.sfx("thud", -2, null, 0.6)
+		"pit_over":
+			if int(args[0]) == Net.me() and not Net.dedicated:
+				if bool(args[1]):
+					w.give([["coin", PIT_COIN], ["fittings_fine", 1]])
+					w.hud.notify("You walk out of the pit on your own feet. Sule pays you %d coin and a fine fitting." % PIT_COIN)
+					w.shared("_w_town_rep", [Net.my_name(), w.city_key(), 1])
+				else:
+					w.hud.notify("You left the pit. The crowd boos, and Sule keeps the purse.")
 		"wall":
 			if not Net.dedicated and w.player and w.settlement_at(w.player.global_position, w.TOWN_SAFE + 40.0) == str(args[0]):
 				w.hud.notify(str(args[1]))

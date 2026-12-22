@@ -15,7 +15,7 @@ A new survivor is shown **First steps** at the top left: one short task at a tim
 7. **Go to Cinderwick.** Follow the gold diamond on the compass. Speak with the elder: that starts the main story.
 8. **Open the map** with M. Scroll to zoom, drag to move, right click to mark a spot. The map is black until you have walked there.
 9. **Look at What now** in the journal (J) when you are not sure where to go. Red smoke on the horizon is a dead beacon.
-10. **Live through the night.** Nights are when the creatures come. Rest by a fire or a bedroll to sleep through, or stand and fight.
+10. **Live through the night.** Nights are when the creatures come, and the further from a town the worse they are. Sleep in a town's inn, or by a fire with a roof and walls about it, to sleep through; out in the open a bare fire only keeps them from rising close by, and the night may wake you.
 
 ## Good habits
 
