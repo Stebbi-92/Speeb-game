@@ -274,7 +274,7 @@ static func woods(w) -> void:
 			var q := c + Vector2(rr.randf_range(-1, 1), rr.randf_range(-1, 1)) * 30.0
 			if w.terrain.biome_name(q.x, q.y) != "forest" or w.terrain.is_water(q.x, q.y, 0.5):
 				continue
-			if not w._clear_of_places(q, 40.0, 14.0):
+			if w.in_city(q, 12.0) or not w._clear_of_places(q, 40.0, 14.0):
 				continue
 			if w.terrain.normal_at(q.x, q.y).y < 0.8:
 				continue

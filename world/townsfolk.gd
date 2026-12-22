@@ -29,6 +29,12 @@ var _smoked_day := -1   ## the day they were given one: they ask once a day at m
 var _greet_day := -1    ## the day they last greeted a friend
 var size := 1.0         ## a child stands smaller (see WBirths)
 var bundle := false     ## carries a newborn in a bundle
+var route: Array = []   ## a street to walk (a loop of points), never cutting through what stands beside it (0.41)
+var route_i := 0
+var route_slack := 1.0  ## how far to either side of the street's middle they wander
+var calls: Array = []   ## a hawker's cries, called out to those walking by
+var _call_t := 0.0
+var _bubble: Label3D
 
 ## What a smoker gives back for one: a thing or two, and sometimes a word worth more.
 const THANKS := [["shells", 3], ["rounds", 5], ["bandage", 1], ["salt", 4], ["meat", 1], ["cloth", 2], ["coin", 1]]
@@ -186,6 +192,14 @@ func _say(line: String) -> void:
 
 
 func _pick() -> void:
+	if not route.is_empty():
+		# Along the street a few houses, this way or that; after dusk not far from where they live
+		var reach := 1 if bool(w.get("night")) else 3
+		route_i = posmod(route_i + _rng.randi_range(-reach, reach), route.size())
+		var off := Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)).limit_length(1.0) * route_slack
+		_to = (route[route_i] as Vector3) + off
+		_to.y = w.terrain.height_at(_to.x, _to.z)
+		return
 	var a := _rng.randf() * TAU
 	# After dusk the folk draw in about the hearth (0.41)
 	var d := _rng.randf_range(2.0, minf(radius, 7.0) if bool(w.get("night")) else radius)
@@ -197,6 +211,8 @@ func _process(delta: float) -> void:
 	# Only those near enough to be seen go about their day
 	if w.player == null or global_position.distance_to(w.player.global_position) > 90.0:
 		return
+	if not calls.is_empty():
+		_hawk(delta)
 	if _greet_day != int(w.get("day")) and global_position.distance_to(w.player.global_position) < 5.0 and is_friend():
 		_greet()
 	if _wait > 0.0:
@@ -215,3 +231,27 @@ func _process(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1.0, delta * 6.0))
 	fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
 	fig.walk += delta * _speed * 5.5
+
+
+## A hawker's cry, over their head (not in the notices: a market is loud, and you need not read every cry).
+func _hawk(delta: float) -> void:
+	_call_t -= delta
+	if is_instance_valid(_bubble) and _call_t < 6.0:
+		_bubble.queue_free()
+		_bubble = null
+	if _call_t > 0.0 or bool(w.get("night")) or global_position.distance_to(w.player.global_position) > 12.0:
+		return
+	_call_t = _rng.randf_range(16.0, 26.0)
+	var line: String = calls[_rng.randi() % calls.size()]
+	_bubble = Label3D.new()
+	_bubble.text = line
+	_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_bubble.font_size = 40
+	_bubble.pixel_size = 0.005
+	_bubble.modulate = Color(1.0, 0.95, 0.8)
+	_bubble.outline_size = 8
+	_bubble.position = Vector3(0, 2.25 * size, 0)
+	add_child(_bubble)
+	_voice.stream = WBabble.make(who, line, clampf(line.length() / 55.0, 0.5, 2.0))
+	_voice.play()
+	fig.talk_t = 2.5

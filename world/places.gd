@@ -155,7 +155,7 @@ const PEOPLE := {
 	},
 	# The city's quarters (0.41), out between the Crossing's old palisade and the stone wall
 	"odile": {
-		"name": "Odile", "title": "Reeve of the Market", "at": "hesk", "off": Vector2(72, 8), "role": "trader", "robe": Color(0.46, 0.36, 0.2), "city": true,
+		"name": "Odile", "title": "Reeve of the Market", "at": "hesk", "off": Vector2(72.9, 8.5), "role": "trader", "robe": Color(0.46, 0.36, 0.2), "city": true,
 		"greet": "Every stall here pays me a tithe of salt. You do not have a stall, so you pay me in patience.",
 		"about": "I keep the weights honest. That is all a market is: a place where the weights are honest. When they stop being honest, it is a crowd, and crowds burn.",
 		"rumors": [
@@ -164,7 +164,7 @@ const PEOPLE := {
 		],
 	},
 	"iska": {
-		"name": "Iska", "title": "Gunwright of the Row", "at": "hesk", "off": Vector2(50, 58), "role": "smith", "robe": Color(0.28, 0.27, 0.26), "city": true,
+		"name": "Iska", "title": "Gunwright of the Row", "at": "hesk", "off": Vector2(43.8, 43.8), "role": "smith", "robe": Color(0.28, 0.27, 0.26), "city": true,
 		"greet": "Put it on the bench. Barrel toward the wall. Always toward the wall.",
 		"about": "My mother made guns for the Order. I mend them for anyone who pays. She would not have liked that, but she would have liked that they still fire.",
 		"rumors": [
@@ -173,7 +173,7 @@ const PEOPLE := {
 		],
 	},
 	"brother_pell": {
-		"name": "Brother Pell", "title": "Keeper of the Archive", "at": "hesk", "off": Vector2(-56, -60), "role": "archivist", "robe": Color(0.5, 0.46, 0.4), "city": true,
+		"name": "Brother Pell", "title": "Keeper of the Archive", "at": "hesk", "off": Vector2(-43.8, -43.8), "role": "archivist", "robe": Color(0.5, 0.46, 0.4), "city": true,
 		"greet": "Quietly. The paper hears you.",
 		"about": "The Order wrote down everything. Where it built, where it buried, where it lost men. Most of it burned. What did not burn, I keep, and for a little coin I will read it to you.",
 		"rumors": [
@@ -182,7 +182,7 @@ const PEOPLE := {
 		],
 	},
 	"varro": {
-		"name": "Captain Varro", "title": "Captain of the Wall", "at": "hesk", "off": Vector2(60, -62), "role": "captain", "robe": Color(0.3, 0.32, 0.28), "city": true,
+		"name": "Captain Varro", "title": "Captain of the Wall", "at": "hesk", "off": Vector2(58.0, -58.0), "role": "captain", "robe": Color(0.3, 0.32, 0.28), "city": true,
 		"greet": "The gates shut at the bell. If you are outside when they shut, you stay outside. I do not open them for anyone I do not know.",
 		"about": "Sixty on the wall, forty in the barracks, and the rest asleep or dead. The wall has never fallen. It has come close twice, and I was on it both times.",
 		"rumors": [
@@ -191,7 +191,7 @@ const PEOPLE := {
 		],
 	},
 	"sule": {
-		"name": "Sule", "title": "Master of the Pit", "at": "hesk", "off": Vector2(-62, 52), "role": "pitmaster", "robe": Color(0.42, 0.22, 0.2), "city": true,
+		"name": "Sule", "title": "Master of the Pit", "at": "hesk", "off": Vector2(-34.0, 48.0), "role": "pitmaster", "robe": Color(0.42, 0.22, 0.2), "city": true,
 		"greet": "You want to watch, it is a copper. You want to fight, it is free, and I pay you.",
 		"about": "We keep forms in cages under the pit. The wardens bring them in from the dark country. People pay to see them die, and people pay more to see who dies with them.",
 		"rumors": [
@@ -200,7 +200,7 @@ const PEOPLE := {
 		],
 	},
 	"margery": {
-		"name": "Margery", "title": "Keeper of the Lamplit Inn", "at": "hesk", "off": Vector2(-74, -6), "role": "elder", "robe": Color(0.5, 0.4, 0.34), "city": true,
+		"name": "Margery", "title": "Keeper of the Lamplit Inn", "at": "hesk", "off": Vector2(-60.7, -6.4), "role": "elder", "robe": Color(0.5, 0.4, 0.34), "city": true,
 		"greet": "A bed, a bowl, and a door that locks. That is what the city is for, in the end.",
 		"about": "I came in through the south gate with nothing, thirty years ago, the night before they started shutting it at dusk. I have not been outside the wall since. I do not miss it.",
 		"rumors": [

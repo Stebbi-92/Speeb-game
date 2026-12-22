@@ -52,14 +52,15 @@ The further you are from a town's wall at night, the worse the night. Within abo
 
 ## The city
 
-Saint Hesk's Crossing is the waste's one city. Its old palisade is the inner ward; a stone wall stands about a hundred paces from its fire, with two great gates, north and south. Within it are the quarters:
+Saint Hesk's Crossing is the waste's one city, built as a **citadel and a lower town**. The old palisade stands within a stone citadel wall with great gatehouses north and south and side gates east and west. Below it, out to the city wall about a hundred and ten paces from the fire, the lower town is packed tight: terraces of two and three storey houses along two ring streets and the lane under the wall, timber-framed and jettied out over the street, with shops, signs, flower boxes and washing hung across the way. Alleys run between the terraces every few houses. The gate street runs straight through from the north gate to the south gate. Lamps light the streets from dusk. The quarters stand in the squares where the streets meet:
 
-- **The Market** (east): Odile, Reeve of the Market, trades.
-- **The Gunwrights' Row** (south-east): Iska the gunwright sees to your guns.
+- **The Market** (east): Odile, Reeve of the Market, trades. Hawkers cry their wares, hens scratch about the stalls, and the notice board shows what the city wants this week.
+- **The Gunwrights' Yard** (south-east): Iska the gunwright sees to your guns.
 - **The Pit** (south-west): Sule puts you in for three rounds by day: 15 coin and a fine fitting if you walk out.
-- **The Lamplit Inn** (west): Margery keeps it.
+- **The Inn Yard** (west): Margery keeps the inn.
 - **The Order's Archive** (north-west): Brother Pell reads you what the Order wrote of the land for 5 coin, and the three nearest ruins you have not found are marked on your map.
 - **The Barracks** (north-east): Captain Varro tells you whether the night will come to the wall.
+- **Saint Hesk's Chapel** (north, under the wall): light a candle for a coin and the dread lifts, once a day.
 
 The quarters do not serve the cast-out until the little towns speak for you (standing 10 across the other towns, or three fires lit). The old ward, Marro and Orla, trade with anyone. The great gates shut at the dusk bell. Knock at night: the city opens to one it knows (standing 5 there), takes a toll of 10 salt from one the little towns speak for, and turns the cast-out away. A world from before keeps its ruins: any that stood where the wall now runs are moved out past it.
 
