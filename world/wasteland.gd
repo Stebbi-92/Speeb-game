@@ -50,6 +50,7 @@ var events: WEvents      ## roaming events: short goals between the long ones
 var smokeways: WSmokeWays   ## what smoke does beyond steadying the hands: leaves, brands, signs, stubs, rings
 var spirits: WSpirits    ## spirit-cat relics, and the one running with you
 var trades: WTrades      ## the pilgrim's trade: smith, cook, alchemist or tinker
+var scars: WFalls        ## what a fall leaves on the pilgrim (0.42): wounds, rust, the dark's memory
 var endings: WEndings    ## Mother Ruth, and the leaves of Brelm's journal
 var dev_fast := 1.0      ## the stride, sped up from the playtest menu
 var skills := WSkills.new()
@@ -168,6 +169,7 @@ func build() -> void:
 	WSmoke.world = self
 	spirits = WSpirits.new(self)
 	trades = WTrades.new(self)
+	scars = WFalls.new(self)
 	endings = WEndings.new(self)
 	add_child(air)
 	builder = WBuilder.new()
@@ -4481,6 +4483,7 @@ const REST_SECONDS := 3600.0   ## a rested body tires in an hour awake
 func _needs_tick(delta: float) -> void:
 	if Net.dedicated or _pfail or downed:
 		return
+	scars.tick(delta)
 	var work := 1.6 if player.cur_speed > 4.5 else 1.0
 	var wn := WArms.worn(arms)
 	var nm := WRules.needs_mult()
@@ -5893,7 +5896,7 @@ func _meals_tick(delta: float) -> void:
 		if rested <= 0.0:
 			hud.notify("You are no longer rested.")
 	if is_instance_valid(ui):
-		ui.set_boons(meals, rested)
+		ui.set_boons(meals, rested, scars.status_bits())
 
 
 ## Health and breath from the meals now eaten.
@@ -7927,6 +7930,8 @@ func _rq_satchel(_by: int, p: Vector3, items: Array, grave: bool, owner := "", k
 		bag.add(it[0], it[1])
 	shared("_w_cont", [sid, bag.to_data()])
 	shared("_w_satchel", [sid, p, grave, owner, day, keep])
+	if grave and scars:
+		scars.grave_made(sid, Net.name_of(_by) if Net.online and Net.players.has(_by) else Net.my_name())   # (0.42) its sitter and its scavengers
 
 
 ## Loot from a great one or an event falls for each pilgrim of the fellowship, a satchel apiece that
@@ -8150,6 +8155,30 @@ func _check_satchel(id: String) -> void:
 		if s != null:
 			return
 	shared("_w_satchel_gone", [id])
+
+
+## (0.42) Scavengers at a grave, at dusk: word to the one who fell there.
+func _w_scavenged(by: String, p: Vector3) -> void:
+	if Net.dedicated or (by != "" and by != Net.my_name()):
+		return
+	var at := player.global_position
+	hud.notify("Scavengers have been at what you left where you fell, %d paces %s." % [int(Vector2(p.x - at.x, p.z - at.z).length()),
+		WPlaces.dir_word(Vector2(at.x, at.z), Vector2(p.x, p.z))])
+
+
+## (0.42) Something has come to sit on a grave in the dark.
+func _w_grave_guard(p: Vector3) -> void:
+	if Net.dedicated or player.global_position.distance_to(p) > WFalls.GUARD_NEAR + 20.0:
+		return
+	hud.notify("Something sits on the belongings of the fallen, and does not mean to move.")
+	sfx("growl_1", -6, p)
+
+
+func net_revived(by: int, strength := 0.5) -> void:
+	var was := downed and not failing
+	super.net_revived(by, strength)
+	if was and not downed:
+		scars.on_raised()   # (0.42) up again, but not whole
 
 
 func _w_satchel_gone(id: String) -> void:
@@ -9205,6 +9234,7 @@ func _sea_tick(delta: float) -> void:
 
 func _world_tick(delta: float) -> void:
 	_end_vote_tick(delta)
+	scars.guard_tick(delta)
 	_sync_t -= delta
 	if _sync_t <= 0.0 and Net.online:
 		_sync_t = 10.0
@@ -9427,6 +9457,9 @@ func _w_nightfall(_d: int) -> void:
 	sfx("drone", -6)
 	hud.say("The sun goes down behind the ridges. Night comes to the waste, and the forms come with it.", 6.0)
 	_w_stage("dread")
+	scars.on_nightfall()
+	if Net.authority():
+		scars.dusk_graves()   # (0.42) graves left out lose a share to the scavengers
 	if WCrowd.describe(self) != "":
 		hud.notify(WCrowd.describe(self))
 	quests.on_event("nightfall", {})
@@ -9706,6 +9739,8 @@ func _apply_skills() -> void:
 	var full := player.health >= player.max_health - 0.01
 	# Each lit beacon steadies the fellowship a little more: +10 most health, up to +60
 	player.max_health = skills.health_max() + _meal_hp + 10.0 * mini(lit.size(), 6)
+	if scars:
+		player.max_health = maxf(40.0, player.max_health - scars.hp_loss())   # cracked ribs (0.42)
 	player.health = player.max_health if full else minf(player.health, player.max_health)
 	player.walk_speed = 3.4 * skills.speed_mult()
 	player.run_speed = 5.8 * skills.speed_mult()
@@ -10968,7 +11003,7 @@ func damage_player(amount: float, from: Vector3) -> void:
 	player.velocity += push.normalized() * 3.0
 	if player.health <= 0.0:
 		if Net.online and targets().size() > 0:
-			_bleed_t = 45.0
+			_bleed_t = scars.on_down()   # a second fall in one night bleeds out sooner (0.42)
 			_give_up_t = 0.0
 			dismount()
 			_go_down()
@@ -11027,6 +11062,8 @@ func _perish(message: String) -> void:
 	player.input_locked = true
 	if ui:
 		ui.close_all()
+	# What the fall leaves (0.42): a wound, knocked gear, a rusty hand, the dark's memory
+	var after: Array = scars.on_perish()
 	var drop: Array = []
 	var keep := WRules.get_rule("death") == 1
 	for i in inv.slots.size():
@@ -11057,15 +11094,23 @@ func _perish(message: String) -> void:
 	if downed:
 		_rise(1.0)
 	player.place(respawn_point(), player.yaw)
-	player.health = player.max_health
-	player.weapon.shells = player.weapon.capacity()
-	player.weapon.add_shells(12)
-	food = maxf(food, 40.0)
-	rest = maxf(rest, 40.0)
-	hud.set_health(1.0, true)
+	# One wakes hurt (0.42), with the rounds one fell with, as hungry and as tired as before (never so low that
+	# hunger or weariness fells one again at once). Only an empty gun finds a few rounds, so one is never unarmed.
+	player.health = player.max_health * WFalls.WAKE_HP
+	if player.weapon.shells <= 0:
+		player.weapon.shells = player.weapon.capacity()
+		after.append("You find a few loose rounds in your coat.")
+	food = maxf(food, 10.0)
+	rest = maxf(rest, 10.0)
+	_regen_wait = 7.0
+	hud.set_health(WFalls.WAKE_HP, true)
 	player.input_locked = false
 	_pfail = false
 	hud.fade_to(0.0, 1.5)
+	for i in after.size():
+		get_tree().create_timer(1.5 + 2.5 * i, false).timeout.connect(func():
+			if is_instance_valid(self):
+				hud.notify(after[i]))
 	var seen := _dream_reveal(player.global_position)
 	if seen != "":
 		hud.notify("In the dark you glimpsed %s. It is now on your map." % seen)
@@ -11220,6 +11265,8 @@ func raise_hold() -> float:
 
 
 func raise_strength(spend: bool) -> float:
+	if spend:
+		scars.on_raise_other()   # raising a friend takes it out of you (0.42)
 	if inv.count("salts") > 0:
 		if spend:
 			inv.take("salts", 1)
@@ -11592,7 +11639,7 @@ func char_data() -> Dictionary:
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had, "paid": steps_paid,
 		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved,
-		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(),
+		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(),
 	}
 
 
@@ -11643,6 +11690,7 @@ func apply_char(d: Dictionary) -> void:
 	alchemy.from_data(d.get("brews", {}))
 	spirits.from_data(d.get("spirits", {}))
 	trades.from_data(d.get("trade", ""))
+	scars.from_data(d.get("falls", {}))   # (older saves: no wounds)
 	power = str(d.get("power", ""))
 	power_left = float(d.get("power_left", 0.0))
 	_meal_stats()

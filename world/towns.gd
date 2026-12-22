@@ -77,6 +77,8 @@ func talk_options(pid: String) -> Array:
 			out.append(["See to my guns. (%d salt)" % cost, func(): return care(k)])
 	if role == "healer":
 		out.append(["Tend me. (%d salt)" % TEND_COST, func(): return tend()])
+		if w.scars and w.scars.wound_count() > 0:
+			out.append(["Treat my wounds: %s. (%d salt)" % [w.scars.describe(), w.scars.treat_cost()], func(): return w.scars.treat()])
 	if role in ["elder", "trader", "warden", "quartermaster"] or (role != "healer" and not _has_any(k, ["elder", "trader"])):
 		out.append(["Open the fellowship's coffer here." if has_coffer(k) else "Keep a coffer for us here. (%d salt)" % COFFER_COST, func(): return coffer(k)])
 	if role in ["trader", "quartermaster", "elder"]:

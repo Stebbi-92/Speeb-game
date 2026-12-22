@@ -192,7 +192,7 @@ func spec() -> Dictionary:
 		if sk:
 			var b: Dictionary = sk.use_bonus(g)
 			sp.dmg = float(sp.dmg) * b.dmg
-			sp.kick = float(sp.kick) * b.kick * float(sk.kick_mult())
+			sp.kick = float(sp.kick) * b.kick * float(sk.kick_mult()) * _shaking()
 			sp.reload_t = float(sp.reload_t) * b.reload
 			sp.aim = float(sp.aim) * b.aim
 			sp.spread = float(sp.spread) * b.spread * WSkills.shot_spread(sk.shot_level())
@@ -254,6 +254,13 @@ static func _learnt(sp: Dictionary, g: String, t: int) -> void:
 func _skills():
 	var lvl = player.get_parent() if is_instance_valid(player) else null
 	return lvl.get("skills") if lvl != null and lvl.get("skills") is WSkills else null
+
+
+## Shaking hands after a fall (0.42, WFalls): guns kick and sway more. 1 when steady.
+func _shaking() -> float:
+	var lvl = player.get_parent() if is_instance_valid(player) else null
+	var f = lvl.get("scars") if lvl != null else null
+	return float(f.kick_mult()) if f is WFalls else 1.0
 
 
 ## Shots heard striking home: a wet thud in flesh, a ring off the gilded faces.
@@ -1573,7 +1580,8 @@ func sway_amp(scoped: bool) -> float:
 		amp *= 1.6
 	var sk = _skills()
 	if sk:
-		amp *= (1.0 - 0.055 * sk.use_level(g)) * WSkills.shot_sway(sk.shot_level())
+		amp *= (1.0 - 0.055 * sk.hand_level(g)) * WSkills.shot_sway(sk.shot_level())
+	amp *= _shaking()
 	if gun() == "rocket" and _tech(2):
 		amp *= 0.6
 	amp *= player.steady()

@@ -39,6 +39,8 @@ func rate(p: Vector3) -> float:
 	if rl and rl.lantern_lit:
 		r *= 0.5
 	r *= 1.0 - w.power_k("hook")   # a hung Keeper's Hook: a third slower
+	if w.scars:
+		r *= w.scars.dread_mult()   # fallen last night: the dark remembers (0.42)
 	return r
 
 
