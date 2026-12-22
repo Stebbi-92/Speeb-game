@@ -91,12 +91,21 @@ game code is a single `if WPerf.on` check.
 | `bench=route` | Raises the same world (seed 1111, its own save slot `bench`, deleted first) and rides the player at 11 m/s (a cat's gallop) from the start, past the nearest town, to the beacons nearest-first, at a fixed hour, unable to die. 300 s by default: 3.3 km through 4 lands. |
 | `bench=soak` | The same route back and forth for `soak_min` minutes (30 by default), logging memory and nodes every minute. |
 | `bench=arms` | Builds every gun for the first time, one per frame, as taking it up does, and times each. |
-| `tools/bench.sh [route\|soak\|arms]` | Linux/cloud runner, headless, in its own data folder. Prints the summary. |
-| `tools/bench.ps1 -Mode route` | Windows PC runner with a real GPU, fullscreen, own user folder (your saves are never touched). Downloads Godot 4.3 once. |
+| `bench=hesk` | (Overhaul Phase 0.) Saint Hesk's Crossing at noon, clear: the market, round the outer ring street, in to the inner ring and round it, at 4 m/s. 240 s. The CSV's `folk_near` counts townsfolk within 60 m. |
+| `bench=storm` | (Overhaul Phase 0.) The route at 23:00 in an ash storm (`weather=` for another), the night's forms coming on. 300 s. |
+| `bench=raid` | (Overhaul Phase 0.) A fellowship's great raid: the host waits for `guests=` (1) guests, goes to a camp 300 m off Cinderwick, lights a fire, and the seventh night falls. The three waves and their leads are left standing. 330 s from the raid's start. `bench=guest` is the guest's side: it joins and keeps by the host. |
+| `res=`, `windowed=1` | Every bench with a window draws the 3D at `res` (1920x1080), fullscreen, with vsync and the frame cap off. The CSV and summary add the GPU's time per frame (`gpu_ms`, `gpu_avg_ms`, `gpu_p95_ms`) and the CPU's side of drawing. |
+| `tools/bench.sh [route\|soak\|arms\|foes\|hesk\|storm\|raid]` | Linux/cloud runner, headless, in its own data folder. Prints the summary. `raid` starts a headless guest too. |
+| `tools/bench.ps1 [-Mode suite\|hesk\|storm\|raid\|route\|...]` | Windows PC runner with a real GPU, own user folder (your saves are never touched). Downloads the Godot the project names once (`-Engine` for another). `suite` (the default) runs hesk, storm and raid, samples the process's memory as Windows counts it, and writes `out\report-<time>.md` against the budget (60 fps average, 1% low 45 fps, under 4 GB). |
+| `tools/Brelm Benchmark.bat` | Double-click: `bench.ps1 -Mode suite`. |
 
 GDScript frees memory by reference counting, so there are no garbage-collector pauses to measure; the hitch list covers the same ground.
 
-**Running it on the PC (the real numbers):** clone or unzip this branch to `D:\BrelmBench\game`, then in PowerShell
+**The overhaul's three scenes on the PC:** clone or download this branch anywhere, double-click
+`tools\Brelm Benchmark.bat`, leave the PC alone for about 25 minutes, and send back the report it names. Run it twice
+the first time (the first run compiles shaders).
+
+**Running the route on the PC:** clone or unzip this branch to `D:\BrelmBench\game`, then in PowerShell
 `powershell -ExecutionPolicy Bypass -File D:\BrelmBench\game\tools\bench.ps1 -Mode route`, twice (the first run also
 compiles shaders). Then `-Mode arms`, and `-Mode soak` when the PC can be left alone for 35 minutes. Results land in `D:\BrelmBench\out\`.
 
