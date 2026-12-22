@@ -195,7 +195,8 @@ func build() -> void:
 			sd = randi_range(10000, 99999999)
 		# Worlds made before 0.9 keep their land as it was; new ones begin on the Ash Plains
 		_built_at = _pieces_at(_pending)
-		await _make_world(sd, int(_pending.get("gen", 1)) if not _pending.is_empty() else GEN, true)
+		var new_gen := int(OS.get_environment("BRELM_GEN")) if OS.get_environment("BRELM_GEN") != "" else GEN   # (a testing aid: an older kind of world)
+		await _make_world(sd, int(_pending.get("gen", 1)) if not _pending.is_empty() else new_gen, true)
 	else:
 		spawn_pos = Vector3(0, 400, 0)
 		snap_wait = true   # the host's world is still to come
@@ -889,7 +890,7 @@ func _plan_ruins() -> void:
 		ruins.append({"id": k, "name": d.name, "kind": d.kind, "pos": Vector3(rp.x, 0, rp.y), "guard_day": 0})
 	var kinds := OLD_RUIN_KINDS
 	var tries := 0
-	while ruins.size() < int(RUINS_N * WPlaces.K) + WPlaces.NAMED_RUINS.size() and tries < 4000:
+	while ruins.size() < int(RUINS_N * WPlaces.K * WPlaces.K) + WPlaces.NAMED_RUINS.size() and tries < 4000:
 		tries += 1
 		var p := Vector2(r.randf_range(-880, 880), r.randf_range(-880, 880)) * WPlaces.K
 		if not _clear_of_places(p, 110.0, 70.0):
@@ -906,7 +907,7 @@ func _plan_ruins() -> void:
 	fr.seed = world_seed + 5503
 	var far := 0
 	tries = 0
-	while far < int(RUINS_FAR * WPlaces.K) and tries < 8000:
+	while far < int(RUINS_FAR * WPlaces.K * WPlaces.K) and tries < 8000:
 		tries += 1
 		var p := far_point(fr)
 		if not _clear_of_places(p, 110.0, 70.0) or terrain_probe(p) > 0.22:
@@ -31175,6 +31176,68 @@ func _build_city(k: String, c: Vector3) -> void:
 	city = WCity.new().setup(self, k, c)
 	add_child(city)
 	city.build()
+
+
+## Testing aid (call=debug_balance): how thick on the ground the waste's stores, ruins, crates and waysides are per
+## square km of dry mainland, near the start and out past it, and how far apart the towns lie, to weigh a wide world
+## against one of the old size (BRELM_GEN=4).
+func debug_balance() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var k: float = WPlaces.K
+	var inner: float = 1000.0 * k
+	var half: float = WPlaces.HALF
+	var cells := [0, 0]
+	var dry := [0, 0]
+	var step := half / 60.0
+	for j in 120:
+		for i in 120:
+			var x: float = -half + (i + 0.5) * step
+			var z: float = -half + (j + 0.5) * step
+			var b: int = 0 if maxf(absf(x), absf(z)) < inner else 1
+			cells[b] += 1
+			if terrain.height_at(x, z) > WIsles.SEA_Y + 1.0 and terrain.isle_at(x, z, 1.0).is_empty():
+				dry[b] += 1
+	var km2 := [float(dry[0]) * step * step / 1e6, float(dry[1]) * step * step / 1e6]
+	var tally := {}
+	var add := func(key: String, p: Vector3) -> void:
+		if maxf(absf(p.x), absf(p.z)) > half or not terrain.isle_at(p.x, p.z, 1.0).is_empty():
+			return
+		if not tally.has(key):
+			tally[key] = [0, 0]
+		tally[key][0 if maxf(absf(p.x), absf(p.z)) < inner else 1] += 1
+	for nd in nodes:
+		add.call("nodes", nd.pos)
+		add.call("node_" + str(nd.get("kind", "?")), nd.pos)
+	for r in ruins:
+		add.call("ruins", r.pos)
+	for id in crates:
+		var cp = crates[id].get("pos")
+		if cp is Vector3:
+			add.call("crates", cp)
+	for ws in waysides:
+		add.call("waysides", ws.pos)
+	for l in lairs:
+		add.call("lairs", l.pos)
+	print("BALANCE gen=%d K=%.2f dry_km2 near=%.2f far=%.2f" % [world_gen, k, km2[0], km2[1]])
+	var keys: Array = tally.keys()
+	keys.sort()
+	for key in keys:
+		var t: Array = tally[key]
+		print("BALANCE %s near=%d (%.1f/km2) far=%d (%.1f/km2)" % [key, t[0], t[0] / maxf(km2[0], 0.01), t[1], t[1] / maxf(km2[1], 0.01)])
+	var towns: Array = []
+	for key in WPlaces.SETTLEMENTS:
+		towns.append(WPlaces.spos(key))
+	var gaps: Array = []
+	for t in towns:
+		var best := INF
+		for u in towns:
+			if u != t:
+				best = minf(best, (t as Vector2).distance_to(u))
+		gaps.append(best)
+	gaps.sort()
+	print("BALANCE towns=%d nearest_gap median=%d min=%d" % [towns.size(), int(gaps[gaps.size() / 2]), int(gaps[0])])
+	get_tree().quit()
 
 
 ## Testing aid (call=debug_city_view): looks over the city and along its streets, saved to $SHOT_OUT_<n>.png.
