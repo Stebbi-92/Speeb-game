@@ -138,6 +138,9 @@ const DB := {
 	"brew_keen": {"name": "Draught of Keenness", "kind": "brew", "stack": 10, "value": 15, "color": Color(0.85, 0.45, 0.2), "text": "Brewed at a fire. Drink it: harder blows and shots for a few minutes."},
 	"brew_fireskin": {"name": "Draught of Fireskin", "kind": "brew", "stack": 10, "value": 15, "color": Color(0.9, 0.55, 0.3), "text": "Brewed at a fire. Drink it: fire does not take you for a few minutes."},
 	"rockets": {"name": "Rocket", "kind": "ammo", "stack": 10, "value": 12, "color": Color(0.35, 0.4, 0.28), "text": "A finned warhead. For the rocket launcher."},
+	# Grenades (0.43) are carried and spent like rounds: none come back on their own, and a fall leaves them in the grave
+	"frag": {"name": "Frag Grenade", "kind": "ammo", "stack": 6, "value": 14, "color": Color(0.35, 0.4, 0.3), "text": "Salt-powder in an iron can, on a stick. Thrown with G. Bursts after a moment."},
+	"incendiary": {"name": "Fire Grenade", "kind": "ammo", "stack": 6, "value": 10, "color": Color(0.6, 0.3, 0.15), "text": "Oil in a stoppered bottle, a rag in its neck. Thrown with G. Leaves the ground burning a while."},
 	"pick": {"name": "Pick", "kind": "tool", "stack": 1, "value": 25, "color": Color(0.4, 0.4, 0.42), "text": "Stone and salt come away twice as fast."},
 	"red_iron": {"name": "Red Iron", "kind": "material", "stack": 40, "value": 6, "color": Color(0.62, 0.3, 0.2), "text": "Caravan iron, rusted red through. Found in the scrap of the Rust Dunes."},
 	"heartwood": {"name": "Heartwood", "kind": "material", "stack": 40, "value": 6, "color": Color(0.36, 0.24, 0.16), "text": "The dark core of a tree of the Dead Forest. It does not rot."},
@@ -310,6 +313,8 @@ const RECIPES := [
 	{"id": "rounds", "n": 60, "cost": {"scrap": 3, "salt": 8}, "bench": true},
 	{"id": "rifle", "n": 80, "cost": {"scrap": 4, "salt": 10}, "bench": true},
 	{"id": "rockets", "n": 2, "cost": {"scrap": 6, "oil": 2, "salt": 10}, "bench": true},
+	{"id": "frag", "n": 1, "cost": {"scrap": 3, "salt": 6}, "bench": true},
+	{"id": "incendiary", "n": 1, "cost": {"oil": 1, "cloth": 1, "scrap": 1}, "bench": false},
 	{"id": "fuel", "n": 60, "cost": {"oil": 1, "tar": 1}, "bench": true},
 	{"id": "pick", "n": 1, "cost": {"wood": 4, "scrap": 4}, "bench": true},
 	{"id": "hatchet", "n": 1, "cost": {"wood": 3, "scrap": 3}, "bench": true},
@@ -464,9 +469,9 @@ const POWERS := {
 const LOOT := {
 	"caravan": [["tuber_seed", 2, 2, 5], ["herb_seed", 1, 1, 3], ["rounds", 3, 8, 20], ["rifle", 2, 15, 40], ["scrap", 5, 2, 5], ["cloth", 4, 2, 4], ["salt", 4, 6, 18], ["shells", 4, 6, 14], ["meat", 2, 1, 2], ["oil", 1, 1, 1], ["coin", 2, 1, 4], ["bandage", 2, 1, 2], ["cigarettes", 2, 4, 20], ["ash_leaf_seed", 2, 2, 4], ["papers", 2, 6, 16], ["fittings_fine", 1, 1, 1], ["salt_leaf", 2, 2, 5], ["matches", 2, 4, 12], ["grain", 2, 3, 8], ["grain_seed", 1, 2, 4]],
 	"shrine": [["coin", 4, 1, 5], ["icon", 2, 1, 1], ["herb", 3, 2, 4], ["bell", 1, 1, 1], ["cloth", 2, 1, 3], ["salve", 1, 1, 1]],
-	"order": [["rifle", 2, 20, 50], ["rounds", 2, 10, 24], ["ledger", 3, 1, 1], ["coin", 4, 2, 6], ["scrap", 3, 2, 4], ["icon", 1, 1, 1], ["shells", 3, 8, 16], ["oil", 1, 1, 2], ["bandage", 2, 1, 3], ["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1], ["ember_leaf", 1, 1, 3], ["lighter", 1, 1, 1], ["matches", 2, 4, 10]],
-	"camp": [["tuber_seed", 2, 2, 4], ["rounds", 3, 6, 16], ["meat", 3, 1, 3], ["cloth", 3, 1, 3], ["wood", 2, 3, 8], ["shells", 4, 4, 12], ["bandage", 3, 1, 2], ["cigarettes", 2, 2, 10], ["papers", 2, 3, 10], ["salt", 3, 4, 12], ["bone", 2, 2, 5], ["fittings_fine", 1, 1, 1], ["matches", 3, 3, 10], ["cig_case", 1, 1, 1]],
-	"vault": [["rockets", 1, 1, 2], ["rifle", 3, 30, 60], ["coin", 4, 4, 10], ["bell", 2, 1, 2], ["icon", 2, 1, 2], ["salve", 2, 1, 2], ["ledger", 2, 1, 2], ["oil", 2, 1, 2], ["shells", 3, 12, 24], ["milk", 1, 1, 1], ["fittings_rare", 2, 1, 1], ["fittings_storied", 1, 1, 1], ["ember_leaf", 2, 2, 4], ["lighter", 1, 1, 1]],
+	"order": [["rifle", 2, 20, 50], ["rounds", 2, 10, 24], ["ledger", 3, 1, 1], ["coin", 4, 2, 6], ["scrap", 3, 2, 4], ["icon", 1, 1, 1], ["shells", 3, 8, 16], ["oil", 1, 1, 2], ["bandage", 2, 1, 3], ["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1], ["ember_leaf", 1, 1, 3], ["lighter", 1, 1, 1], ["matches", 2, 4, 10], ["frag", 1, 1, 2]],
+	"camp": [["tuber_seed", 2, 2, 4], ["rounds", 3, 6, 16], ["meat", 3, 1, 3], ["cloth", 3, 1, 3], ["wood", 2, 3, 8], ["shells", 4, 4, 12], ["bandage", 3, 1, 2], ["cigarettes", 2, 2, 10], ["papers", 2, 3, 10], ["salt", 3, 4, 12], ["bone", 2, 2, 5], ["fittings_fine", 1, 1, 1], ["matches", 3, 3, 10], ["cig_case", 1, 1, 1], ["incendiary", 1, 1, 2]],
+	"vault": [["rockets", 1, 1, 2], ["rifle", 3, 30, 60], ["coin", 4, 4, 10], ["bell", 2, 1, 2], ["icon", 2, 1, 2], ["salve", 2, 1, 2], ["ledger", 2, 1, 2], ["oil", 2, 1, 2], ["shells", 3, 12, 24], ["milk", 1, 1, 1], ["fittings_rare", 2, 1, 1], ["fittings_storied", 1, 1, 1], ["ember_leaf", 2, 2, 4], ["lighter", 1, 1, 1], ["frag", 2, 1, 3]],
 	"kurgan": [["hide", 3, 2, 4], ["bone", 3, 2, 5], ["coin", 3, 3, 8], ["bell", 2, 1, 2], ["cloth", 2, 1, 3], ["fittings_rare", 2, 1, 1], ["fittings_storied", 1, 1, 1], ["icon", 1, 1, 1]],
 	# The far lands' own tables, for every far ruin's chests (their own stuff, far-tier ammunition and mending, the
 	# land's trinkets, now and then a far fitting): richer than the waste's, as the far lands are harder
@@ -495,10 +500,10 @@ const ISLE_BOOKS := {"hrafn": "book_saga", "fen": "book_hymnal", "kala": "book_k
 ## What each trader keeps for sale, beyond what reputation opens.
 const STOCK := {
 	"trader": ["shells", "rounds", "cotton_plugs", "tuber_seed", "tuber", "bandage", "meat", "cloth", "scrap", "oil", "cigarettes", "ash_leaf_seed", "papers", "salt_leaf", "grain_seed", "crate_hen", "crate_rooster"],
-	"oilwright": ["oil", "herb", "beacon_oil"],
-	"smith": ["pick", "hatchet", "prybar", "ash_radio", "scrap", "shells", "rounds", "rifle", "rockets", "fittings_fine", "lighter_steel"],
+	"oilwright": ["oil", "herb", "beacon_oil", "incendiary"],
+	"smith": ["pick", "hatchet", "prybar", "ash_radio", "scrap", "shells", "rounds", "rifle", "rockets", "frag", "fittings_fine", "lighter_steel"],
 	"healer": ["bandage", "salve", "salts", "herb", "herb_seed", "milk"],
-	"quartermaster": ["shells", "rounds", "rifle", "meat", "cloth", "bandage", "scrap", "cigarettes", "cig_case"],
+	"quartermaster": ["shells", "rounds", "rifle", "meat", "cloth", "bandage", "scrap", "cigarettes", "cig_case", "frag"],
 }
 
 

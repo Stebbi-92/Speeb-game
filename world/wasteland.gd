@@ -7909,7 +7909,7 @@ func rearm() -> void:
 	var wp: Arms = player.weapon
 	var had := [wp.grenade, wp.grenades, wp.gadget, wp.charges, wp.gun()]
 	wp.equip_loadout()
-	if wp.grenade == had[0]:
+	if wp.grenade == had[0] and not wp.pack:   # (in the waste the grenades are in the pack, and stay there)
 		wp.grenades = had[1]
 	if wp.gadget == had[2]:
 		wp.charges = had[3]
@@ -11923,6 +11923,7 @@ func _load_character() -> void:
 	inv.add("salt", 12)
 	inv.add("shells", 18)
 	inv.add("rounds", 24)
+	inv.add("frag", 2)   # (0.43) the two a pilgrim always had, now carried: none come back on their own
 	inv.add("milk", 1)
 	drop_in_kit()
 	player.weapon.equip_loadout()
@@ -11949,6 +11950,7 @@ func drop_in_kit() -> int:
 		arms.primary2 = "machine_gun"
 	inv.add("shells", 12 * n)
 	inv.add("rounds", 20 * n)
+	inv.add("frag", n)
 	inv.add("bandage", 2 + n)
 	inv.add("meat", 2 + n)
 	inv.add("scrap", 10 * n)
@@ -13148,6 +13150,48 @@ func debug_firetouch() -> void:
 	var pool := FirePool.scorched > s1 and player.health < player.max_health
 	fire.queue_free()
 	print("FIRETOUCH beside_ok=%s hurt=%s burning=%s still=%s out=%s pool=%s" % [beside_ok, h_in < player.max_health and FirePool.scorched > s0, burning, still, out, pool])
+	get_tree().quit()
+
+
+## Testing aid (0.43): grenades in the waste are carried in the pack. A new pilgrim has two; a throw spends one; none
+## come back with time; with the chosen kind gone the hand takes the other; an older save's grenades are put in the
+## pack once; and a fall leaves them in the grave, to wake with none.
+func debug_grenades() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	combat_frozen = true
+	var wp: Arms = player.weapon
+	var start := inv.count("frag")
+	player.pitch = -0.2
+	wp.throw_grenade()
+	var spent := inv.count("frag") == start - 1 and wp.grenades == start - 1
+	wp._recharge(120.0)
+	var no_back := inv.count("frag") == start - 1
+	inv.take("frag", inv.count("frag"))
+	inv.add("incendiary", 1)
+	wp.throw_grenade()
+	var other := wp.grenade == "incendiary" and inv.count("incendiary") == 0
+	wp.throw_grenade()   # none of either: nothing thrown, nothing made
+	var none := inv.count("frag") == 0 and inv.count("incendiary") == 0
+	wp.grenade = "frag"
+	wp.set_ammo_state({"st": {}, "gren": 1, "gad": 1})
+	var old_save := inv.count("frag") == 2
+	wp.set_ammo_state(wp.ammo_state())
+	var once := inv.count("frag") == 2 and not wp.ammo_state().has("gren")
+	rearm()
+	var rearmed := inv.count("frag") == 2
+	var graves0 := satchels.size()
+	_perish("A test of the grave.")
+	await get_tree().create_timer(9.0).timeout
+	var in_grave := 0
+	for sid in satchels:
+		if satchels[sid].grave and containers.has(sid):
+			var bag := Inventory.new(16)
+			bag.from_data(containers[sid])
+			in_grave += bag.count("frag")
+	var woke_none := inv.count("frag") == 0 and wp.grenades == 0 and not _pfail
+	print("GRENADES start=%d spent=%s no_back=%s other=%s none=%s old_save=%s once=%s rearmed=%s grave=%s in_grave=%d woke_none=%s" % [start, spent, no_back, other, none, old_save, once, rearmed, satchels.size() > graves0, in_grave, woke_none])
 	get_tree().quit()
 
 
