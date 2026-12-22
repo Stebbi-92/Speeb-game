@@ -5,6 +5,7 @@ extends Node
 ## Past a point the ears ring for a while, and the world comes through dulled until it fades. What is worn in the
 ## Ears slot stops most of the dose, and dulls (or, the electronic pair, sharpens) all else as long as it is worn.
 ## Each pilgrim's ears are their own: worked out here from the shots already heard, nothing is sent.
+## With "Ears ring after loud guns" off in Settings (Game.ear_ringing) the ears never ring; what is worn still works.
 
 ## The dose one shot gives, by gun. Guns left out (pistols, SMGs, the flamer) are too quiet to count, as is
 ## anything suppressed. The automatics give less a round: they fire so many.
@@ -67,7 +68,7 @@ func heard(weight: float, at) -> void:
 			return
 	var room := ROOM if bool(level.get("room")) else 1.0
 	dose += weight * near * room * (1.0 - float(worn().get("protect", 0.0)))
-	if dose >= RING_AT:
+	if dose >= RING_AT and Game.ear_ringing:
 		var t := minf(RING_MAX, RING_MIN + (dose - RING_AT) * RING_PER)
 		if ring <= 0.0 and Game.main and Game.main.hud:
 			Game.main.hud.notify("Your ears ring.")
@@ -92,7 +93,7 @@ func ringing() -> float:
 
 func _process(delta: float) -> void:
 	dose = maxf(0.0, dose - DRAIN * delta)
-	ring = maxf(0.0, ring - delta)
+	ring = maxf(0.0, ring - delta) if Game.ear_ringing else 0.0   # turned off in Settings: any ringing stops now
 	if ring <= 0.0:
 		ring_len = 0.0
 	var k := ringing()
