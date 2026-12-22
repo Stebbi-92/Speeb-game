@@ -64,6 +64,7 @@ var auto_loot := true   ## satchels are taken by walking over them
 var invert_y := false
 var pad_invert := false   ## the right stick's up and down turned over (apart from the mouse)
 var brightness := 1.0   ## the whole picture lighter or darker, 0.7 to 1.4
+var colour := 1.0       ## how strong the colours are, 0.5 to 1.5 (1 is the world as made; about 0.83 is the old grey look)
 var voice_lines := true
 var subtitles := false   ## spoken lines are also written out on screen
 var toggles := {"run": false, "soft": false, "aim": false}   ## press once to start, again to stop (not hold)
@@ -637,7 +638,7 @@ func tier_of(gun: String) -> int:
 func save() -> void:
 	write_safe(SAVE_PATH, JSON.stringify({"reached": reached, "found": found.keys(), "sensitivity": sensitivity, "aim_sens": aim_sens, "volume": volume, "bus_vol": bus_vol, "difficulty": Net._own_difficulty if Net._own_difficulty >= 0 else difficulty, "judgments": judgments, "relics": relics.keys(), "milk": milk,
 			"display_mode": display_mode, "resolution": resolution, "vsync": vsync, "fps_cap": fps_cap, "aa": aa,
-			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "voice_lines": voice_lines, "subtitles": subtitles, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
+			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "subtitles": subtitles, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
 			"quality": maxi(quality - 1, 0), "gfx": quality, "render_scale": render_scale, "ui_scale": ui_scale, "gilded": gilded, "revealed": revealed.keys(), "stats": stats,
 			"leaves": leaves.keys(), "shades": shades_heard.keys(),
 			"player_name": player_name, "lobby_url": lobby_url, "autosave_min": autosave_min, "binds": binds, "pad_binds": pad_binds,
@@ -696,6 +697,7 @@ func load_save() -> void:
 		pad_invert = bool(d.get("pad_invert", invert_y))   # before, one switch turned both over
 		pad_look = clampf(float(d.get("pad_look", pad_look)), 1.0, 6.0)
 		brightness = clampf(float(d.get("brightness", brightness)), 0.7, 1.4)
+		colour = clampf(float(d.get("colour", colour)), 0.5, 1.5)
 		voice_lines = bool(d.get("voice_lines", voice_lines))
 		subtitles = bool(d.get("subtitles", subtitles))
 		colorblind = bool(d.get("colorblind", colorblind))

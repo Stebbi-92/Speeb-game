@@ -2299,6 +2299,7 @@ func _page_display() -> void:
 	_choice("Render scale", ["100%", "85%", "70%", "50%"], Game.render_scale, func(i): Game.render_scale = i; _apply_display())
 	_note_line("Below 100% the world is drawn smaller and sharpened back up: faster, a little softer.")
 	_slider("Brightness", 0.7, 1.4, 0.05, Game.brightness, func(x): Game.brightness = x; Game.save(); _requality(), "%d%%", 100.0)
+	_slider("Colour", 0.5, 1.5, 0.05, Game.colour, func(x): Game.colour = x; Game.save(); _requality(), "%d%%", 100.0)
 	_slider("Field of view", 60.0, 100.0, 1.0, Game.fov, _set_fov, "%d")
 
 

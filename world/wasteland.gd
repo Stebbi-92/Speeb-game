@@ -137,7 +137,7 @@ func build() -> void:
 	_gen.randomize()
 	revealed.resize(REVEAL_N * REVEAL_N)
 	revealed.fill(0)
-	setup_env(Color(0.42, 0.44, 0.48), Color(0.72, 0.62, 0.5), Color(0.22, 0.2, 0.18), Color(0.62, 0.55, 0.46), 0.0035, 0.7)
+	setup_env(DAY_TOP, DAY_HORIZON, Color(0.22, 0.2, 0.18), Color(0.62, 0.55, 0.46), 0.0035, 0.7)
 	_sun_mat = env.sky.sky_material
 	env.fog_aerial_perspective = 0.5
 	add_sun(Vector3(-40, 30, 0), Color(1.0, 0.86, 0.68), 1.4)
@@ -9722,8 +9722,11 @@ func _apply_time(force: bool) -> void:
 		sun.light_color = Color(0.5, 0.56, 0.75)
 		sun.light_energy = MOON
 	var night_k := 1.0 - day_k
-	_sun_mat.sky_top_color = Color(0.4, 0.43, 0.48).lerp(Color(0.004, 0.005, 0.012), night_k)
-	_sun_mat.sky_horizon_color = Color(0.72, 0.62, 0.5).lerp(Color(0.85, 0.42, 0.22), dusk_k * 0.8).lerp(Color(0.012, 0.014, 0.022), night_k)
+	# A blue sky by day, rose and violet overhead as the sun goes, a fiery horizon at dusk, and a short blue
+	# hour between the last light and the dark; once night is full the sky is as black as it ever was
+	var blue_k := clampf(night_k * (1.0 - night_k) * 4.0, 0.0, 1.0)
+	_sun_mat.sky_top_color = DAY_TOP.lerp(DUSK_TOP, dusk_k * 0.7).lerp(BLUE_HOUR_TOP, blue_k * 0.8).lerp(Color(0.004, 0.005, 0.012), night_k * night_k)
+	_sun_mat.sky_horizon_color = DAY_HORIZON.lerp(DUSK_HORIZON, dusk_k * 0.9).lerp(BLUE_HOUR_HORIZON, blue_k * 0.7).lerp(Color(0.012, 0.014, 0.022), night_k * night_k)
 	_sun_mat.ground_horizon_color = _sun_mat.sky_horizon_color
 	env.fog_light_color = Color(0.62, 0.55, 0.46).lerp(Color(0.008, 0.01, 0.014), night_k)
 	env.fog_density = lerpf(0.0035, 0.011, night_k)
@@ -9751,6 +9754,12 @@ func _apply_time(force: bool) -> void:
 		env.fog_density = 0.03
 
 
+const DAY_TOP := Color(0.27, 0.44, 0.72)
+const DAY_HORIZON := Color(0.78, 0.68, 0.56)
+const DUSK_TOP := Color(0.36, 0.3, 0.5)
+const DUSK_HORIZON := Color(0.98, 0.42, 0.26)
+const BLUE_HOUR_TOP := Color(0.07, 0.07, 0.2)
+const BLUE_HOUR_HORIZON := Color(0.32, 0.17, 0.36)
 const MOON := 0.025          ## moonlight: enough to see the ground's shape near you, not what waits on it
 const NIGHT_AMBIENT := 0.02  ## the dark is dark: past your own light, shapes only against the stars
 const FOG_CAP := 0.028   ## the thickest the haze may get above ground (about 35 paces of sight)
@@ -12744,6 +12753,63 @@ func debug_isleshot() -> void:
 		if DisplayServer.get_name() != "headless":
 			get_viewport().get_texture().get_image().save_png("user://isle_%s.png" % il.key)
 	print("ISLESHOT own=%d" % own)
+	get_tree().quit()
+
+
+## Making aid (with a screen): each of the six lands at noon, late afternoon, dusk and night, in clear weather,
+## with no hud and no gun, to judge the colours. Saves user://colour_<land>_<hour>.png.
+func debug_colours() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	hud.visible = false
+	player.weapon.visible = false
+	player.weapon._holder.visible = false
+	player.weapon.set_process(false)
+	player.weapon.set_physics_process(false)
+	combat_frozen = true
+	var hours := [13.0, 17.0, weather.dusk() - 1.6, 23.5]
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("hours="):
+			hours = Array(a.substr(6).split_floats(","))
+	var lands: Array = WTerrain.BIOMES.duplicate()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("lands="):
+			lands = Array(a.substr(6).split(","))
+	for bi in WTerrain.BIOMES.size():
+		var bn: String = WTerrain.BIOMES[bi]
+		if not bn in lands:
+			continue
+		# The nearest spot to the middle that is wholly this land, on dry ground
+		var at := Vector2.INF
+		for r in range(200, 6000, 60):
+			for s in 24:
+				var a := TAU * s / 24.0
+				var p := Vector2(cos(a), sin(a)) * r
+				if terrain.weights(p.x, p.y)[bi] > 0.7 and terrain.height_at(p.x, p.y) > 1.0 and settlement_at(Vector3(p.x, 0, p.y), 40.0) == "":
+					at = p
+					break
+			if at != Vector2.INF:
+				break
+		if at == Vector2.INF:
+			print("COLOURS no spot for %s" % bn)
+			continue
+		player.place(Vector3(at.x, terrain.height_at(at.x, at.y) + 1.0, at.y), atan2(at.x, at.y))
+		player.pitch = -0.08
+		for hr in hours:
+			weather.kind = "clear"
+			weather.k = 0.0
+			clock = float(hr)
+			night = clock > 20.5 or clock < 5.0
+			_apply_time(true)
+			await get_tree().create_timer(3.0).timeout
+			clock = float(hr)
+			_apply_time(true)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			if DisplayServer.get_name() != "headless":
+				get_viewport().get_texture().get_image().save_png("user://colour_%s_%02d.png" % [bn, int(hr * 10.0)])
+			print("COLOURS %s %.1f at %s" % [bn, hr, at])
+	print("COLOURS done")
 	get_tree().quit()
 
 
