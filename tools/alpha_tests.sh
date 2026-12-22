@@ -131,6 +131,7 @@ run_simple pierce
 run_simple handling
 run_simple padwheel
 run_simple reach
+run_simple towns
 run_seed
 run_smoke
 pass=$(grep -c "^pass" "$D/verdicts"); fail=$(grep -c "^FAIL" "$D/verdicts")

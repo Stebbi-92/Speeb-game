@@ -187,7 +187,8 @@ func _say(line: String) -> void:
 
 func _pick() -> void:
 	var a := _rng.randf() * TAU
-	var d := _rng.randf_range(2.0, radius)
+	# After dusk the folk draw in about the hearth (0.41)
+	var d := _rng.randf_range(2.0, minf(radius, 7.0) if bool(w.get("night")) else radius)
 	_to = home + Vector3(cos(a) * d, 0, sin(a) * d)
 	_to.y = w.terrain.height_at(_to.x, _to.z)
 

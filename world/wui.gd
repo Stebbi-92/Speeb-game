@@ -1764,10 +1764,13 @@ func _gun_view(side: VBoxContainer, a: Dictionary, g: String, bench: bool) -> vo
 		_stat(left, "Condition", "%d%%" % int(ceil(cond)), clampf(cond / 100.0, 0.02, 1.0))
 		if cond < Arms.JAM_FROM:
 			left.add_child(_label("Worn: it may jam.", 14, DIM))
-		if cond < 99.0:
+		# A bench in the field gets the grit out, up to WTowns.FIELD_CLEAN; a town's smith makes it as new (0.41)
+		if cond < WTowns.FIELD_CLEAN - 1.0:
 			var cc: Dictionary = _acost(Arms.CLEAN_COST)
-			left.add_child(_secondary("Clean and oil it", func(): _arms_pay(Arms.CLEAN_COST, func(): a.cond[g] = 100.0), bench and w.stock_has_all(cc)))
+			left.add_child(_secondary("Clean and oil it", func(): _arms_pay(Arms.CLEAN_COST, func(): a.cond[g] = maxf(Arms.cond_of(g), WTowns.FIELD_CLEAN)), bench and w.stock_has_all(cc)))
 			left.add_child(_cost_line(cc))
+		if cond < 99.0:
+			left.add_child(_label("A town's smith can make it as new.", 14, DIM))
 	if t < WArms.TIERS.size() - 1 and not _tier_known(t + 1):
 		left.add_child(_label("%s needs %s." % [WArms.TIERS[t + 1], Items.iname(WArms.TIER_NEEDS[t + 1])], 14, DIM))
 	elif t < WArms.TIERS.size() - 1:
@@ -2937,7 +2940,7 @@ func _talk(text: String) -> void:
 	var opts := VBoxContainer.new()
 	opts.add_theme_constant_override("separation", 5)
 	var n := 1
-	for o in w.quests.talk_options(_talking) + w.wanted.talk_options(str(pd.get("at", ""))) + w.festivals.talk_options(_talking) + (w.afterward.talk_options(_talking) if w.afterward else []):
+	for o in w.quests.talk_options(_talking) + w.wanted.talk_options(str(pd.get("at", ""))) + w.festivals.talk_options(_talking) + (w.afterward.talk_options(_talking) if w.afterward else []) + (w.towns.talk_options(_talking) if w.towns else []):
 		var cb: Callable = o[1]
 		opts.add_child(_action(o[0], func(): _talk(cb.call()), str(n), GOLD))
 		n += 1
@@ -5011,6 +5014,9 @@ class Compass extends Control:
 			marks.append([wm[0], Color(0.95, 0.45, 0.35), 6.5, wm[1]])
 		for fm in w.festivals.marks():
 			marks.append([fm[0], Color(1.0, 0.78, 0.4), 6.5, fm[1]])
+		if w.towns and not w.towns.caravan_mark().is_empty():
+			var cm: Array = w.towns.caravan_mark()
+			marks.append([cm[0], Color(0.85, 0.9, 0.55), 6.0, cm[1]])   # the day's caravan, near (0.41)
 		if not w.dusk_mark.is_empty():
 			marks.append([w.dusk_mark[0], Color(0.95, 0.72, 0.45), 6.5, w.dusk_mark[1]])   # the nearest town, at dusk (0.41)
 		for sg in w.signals_now():

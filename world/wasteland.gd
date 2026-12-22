@@ -40,6 +40,7 @@ var settlers: WSettlers  ## wanderers who have settled at a base
 var births: WBirths      ## children born in the towns, and their names
 var wanted: WWanted      ## the towns' wanted notices: named champions with a price on them
 var festivals: WFestivals  ## a town's festival on the first day of each season
+var towns: WTowns          ## what a town is for: its smith, healer, coffer, needs, caravans and wall (0.41)
 var kraken: WKraken      ## the whirlpool out past the Sunk Fen
 var finale: WMouth       ## the ninth vigil: what comes up out of the Mouth
 var lights: WLights      ## the Lighthouse chain over the far sea, its lanes, and the Kelp Forest
@@ -153,6 +154,7 @@ func build() -> void:
 	births = WBirths.new(self)
 	wanted = WWanted.new(self)
 	festivals = WFestivals.new(self)
+	towns = WTowns.new(self)
 	kraken = WKraken.new(self)
 	events = WEvents.new().setup(self)
 	add_child(events)
@@ -708,9 +710,13 @@ func _process_ticks(delta: float) -> void:
 		_trade_tell_tick(delta)
 		if festivals:
 			festivals.local_tick(delta)
+		if towns:
+			towns.local_tick(delta)
 		_gate_t -= delta
 		if _gate_t <= 0.0:
 			_gate_t = 1.0
+			if towns:
+				towns.grow_tick()
 			_gates_tick(1.0)
 			_militia_tick(1.0)
 			births.tick(1.0)
@@ -2331,6 +2337,12 @@ func inn_meal() -> void:
 
 ## What people say over their cups: where a ruin lies that you have not found, marked on your map.
 func inn_talk(k: String) -> void:
+	_inn_talk_one(k)
+	if night:
+		_inn_talk_one(k)   # the talk is better after dark, over the second cup (0.41)
+
+
+func _inn_talk_one(k: String) -> void:
 	var c := WPlaces.spos(k)
 	var best = null
 	var bd := INF
@@ -4165,7 +4177,17 @@ func safe_at(p: Vector3) -> bool:
 		return true   # the night does not come down the Lake Stair: only the hall's own answer
 	if beacon_ground(p):
 		return true
-	return settlement_at(p, TOWN_SAFE) != "" or base_at(p) >= 0
+	return town_watch_at(p) or base_at(p) >= 0
+
+
+## Within a town's watch: its wall and TOWN_SAFE past it, further where the warden's lamps are up (0.41).
+func town_watch_at(p: Vector3) -> bool:
+	if settlement_at(p, TOWN_SAFE) != "":
+		return true
+	if towns == null:
+		return false
+	var k := settlement_at(p, TOWN_SAFE + WTowns.LAMPS_REACH)
+	return k != "" and towns.lamps_here(k)
 
 
 ## Within a lit beacon's night ground (0.41: smaller than the ground it clears when it catches).
@@ -4182,7 +4204,7 @@ func beacon_ground(p: Vector3) -> bool:
 func sheltered_at(p: Vector3) -> bool:
 	if hall and hall.inside(p):
 		return true
-	if beacon_ground(p) or settlement_at(p, TOWN_SAFE) != "":
+	if beacon_ground(p) or town_watch_at(p):
 		return true
 	return snug_base_at(p) >= 0
 
@@ -7600,6 +7622,26 @@ func _w_opened(id: String) -> void:
 	ui.open_container(id)
 
 
+## Towns (0.41, WTowns): a coffer asked for, word of a caravan or a wall, and standing earned in a town.
+func _rq_coffer(by: int, k: String) -> void:
+	if Net.authority() and towns:
+		towns.rq_coffer(by, k)
+
+
+func _w_town(op: String, args: Array) -> void:
+	if towns:
+		towns.on_shared(op, args)
+
+
+func _w_town_rep(who: String, k: String, n: int) -> void:
+	if not WPlaces.SETTLEMENTS.has(k):
+		return
+	var before := int(rep.get(k, 0))
+	rep[k] = before + n
+	if who == Net.my_name() and not Net.dedicated:
+		_honour_check(k, before)
+
+
 ## Takes one slot of a container into the asker's pack.
 func _rq_take(by: int, id: String, i: int, n := 0) -> void:
 	if not Net.authority() or not containers.has(id):
@@ -9073,6 +9115,9 @@ func _sea_tick(delta: float) -> void:
 				wanted.host_tick(1.0)
 			if festivals:
 				festivals.host_tick(1.0)
+			if towns:
+				towns.host_caravan(1.0)
+				towns.host_wall(1.0)
 			quests.keep_tick()
 			if afterward:
 				afterward.host_tick(1.0)
@@ -9317,6 +9362,8 @@ func _w_dawn(d: int) -> void:
 	night = false
 	if Net.authority():
 		_roam_great.call_deferred()
+		if towns:
+			towns.dawn_wall()
 	bulwark_spent = false
 	quick_camp_spent = false
 	day = d

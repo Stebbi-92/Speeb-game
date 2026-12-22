@@ -1772,3 +1772,135 @@ func alpha_reach() -> void:
 	# A lit beacon's night ground is the smaller one
 	_check("beacon_night_smaller", WPlaces.BEACON_NIGHT < WPlaces.BEACON_SAFE)
 	_done()
+
+
+## What a town is for (0.41, WTowns): the smith, the healer, the coffer, the week's needs, the caravan, the night at
+## the wall, and a town grown with its standing.
+func alpha_towns() -> void:
+	_name = "towns"
+	await _ready_world()
+	var t: WTowns = w.towns
+	var k := "cinderwick"
+	var tc: Vector3 = w.gpos(WPlaces.spos(k))
+	w.player.place(tc + Vector3(3, 1.0, 3), 0.0)
+	await _frames(30)
+	w.inv.add("salt", 200)
+	# The smith
+	var guns: Array = t._guns()
+	_check("has_guns", not guns.is_empty(), str(guns))
+	var a: Dictionary = Game.arms_now()
+	if not a.get("cond") is Dictionary:
+		a["cond"] = {}
+	for g in guns:
+		a.cond[g] = 30.0
+	var cost := t.care_cost()
+	var salt0: int = w.inv.count("salt")
+	t.care(k)
+	_check("care_new", guns.all(func(g): return Arms.cond_of(g) >= 99.9), "cost=%d" % cost)
+	_check("care_paid", w.inv.count("salt") == salt0 - cost)
+	_check("care_nothing_left", t.care_cost() == 0)
+	# The healer
+	w.player.health = 10.0
+	w.rest = 20.0
+	t.tend()
+	_check("tend_health", w.player.health >= w.player.max_health - 0.1)
+	_check("tend_rest", w.rest >= 54.0, "rest=%.0f" % w.rest)
+	# The coffer
+	_check("no_coffer_yet", not t.has_coffer(k))
+	t.coffer(k)
+	await _frames(5)
+	_check("coffer_made", t.has_coffer(k) and (w.containers[t.coffer_id(k)] as Array).size() == WTowns.COFFER_SLOTS)
+	w.ui.close_all()
+	# The week's needs
+	var nd: Array = t.needs(k)
+	_check("needs_three", nd.size() == 3, str(nd))
+	_check("needs_same_twice", str(t.needs(k)) == str(nd))
+	var own := str(w.HOME_STEP_STUFF.get(w.land_at(tc), ""))
+	_check("needs_not_own", not nd.any(func(n): return n[0] == own))
+	w.inv.add(nd[0][0], int(nd[0][1]))
+	var coin0: int = w.inv.count("coin")
+	var rep0 := int(w.rep.get(k, 0))
+	t.needs_talk(k)
+	await _frames(3)
+	_check("need_paid", w.inv.count("coin") == coin0 + int(nd[0][1]) * int(nd[0][2]))
+	_check("need_flagged", w.flags.has(t.need_flag(k, 0)))
+	_check("need_standing", int(w.rep.get(k, 0)) == rep0 + WTowns.NEED_REP, "%d -> %d" % [rep0, int(w.rep.get(k, 0))])
+	# The caravan: every road safe, out an hour after dawn
+	for tk in WPlaces.SETTLEMENTS:
+		w.safety[tk] = 100
+	w.night = false
+	var c := t.caravan_today()
+	_check("caravan_today", not c.is_empty())
+	if not c.is_empty():
+		w.clock = float(c.out) - 0.2
+		_check("caravan_not_yet", t.caravan_along(c) < 0.0)
+		var half_h: float = float(c.len) * 0.55 / WTowns.CARAVAN_SPEED / w.DAY_SECONDS * 24.0
+		w.clock = float(c.out) + half_h
+		var along := t.caravan_along(c)
+		_check("caravan_halfway", along > float(c.len) * 0.5 and along < float(c.len), "%.0f of %.0f" % [along, float(c.len)])
+		var at := t.caravan_pos(c, along)
+		w.player.place(at + Vector3(4, 1.0, 0), 0.0)
+		await _frames(40)
+		t.local_tick(0.1)
+		_check("caravan_seen", is_instance_valid(t._node) and t._node.global_position.distance_to(at) < 1.0)
+		_check("caravan_marked", not t.caravan_mark().is_empty())
+		t.host_caravan(1.0)
+		_check("caravan_set_upon", not t._ambush.is_empty(), "foes=%d" % t._ambush.size())
+		t.host_caravan(1.0)
+		var held := t.held
+		_check("caravan_held", held > 0.0 and t.caravan_along(c) < along + 0.1)
+		for e in t._ambush:
+			if is_instance_valid(e):
+				e.die(false)
+		await _frames(3)
+		# To the end of its road, the pilgrim walking with it
+		var end_at := t.caravan_pos(c, float(c.len))
+		w.player.place(end_at + Vector3(4, 1.0, 0), 0.0)
+		await _frames(40)
+		var coin1: int = w.inv.count("coin")
+		w.clock = float(c.out) + (float(c.len) / WTowns.CARAVAN_SPEED + t.held + 5.0) / w.DAY_SECONDS * 24.0
+		t.host_caravan(1.0)
+		await _frames(3)
+		_check("caravan_paid", w.inv.count("coin") == coin1 + WTowns.CARAVAN_COIN, "%d -> %d" % [coin1, w.inv.count("coin")])
+	# The night at the wall: its roads gone dangerous, one of the fellowship inside
+	w.player.place(tc + Vector3(3, 1.0, 3), 0.0)
+	await _frames(30)
+	for e in w.enemies:
+		if is_instance_valid(e):
+			e.die(false)
+	w.safety[k] = 5
+	w.night = true
+	w.clock = 22.0
+	w.nights = 4
+	_check("wall_night", t.wall_night(k))
+	for i in 25:
+		t.host_wall(1.0)
+	var s: Dictionary = t._wall.get(k, {})
+	_check("wall_came", int(s.get("n", 0)) >= 1 and not (s.get("foes", []) as Array).is_empty(), str(s.get("n", 0)))
+	await _frames(20)
+	var still := (s.get("foes", []) as Array).filter(func(e): return is_instance_valid(e) and e.is_alive()).size()
+	w._keep_safe()
+	var after := (s.get("foes", []) as Array).filter(func(e): return is_instance_valid(e) and e.is_alive()).size()
+	_check("wall_foes_not_taken", after == still, "%d -> %d" % [still, after])
+	for e in s.get("foes", []):
+		if is_instance_valid(e):
+			e.die(false)
+	t.host_wall(1.0)
+	var rep1 := int(w.rep.get(k, 0))
+	t.dawn_wall()
+	await _frames(3)
+	_check("wall_held_standing", int(w.rep.get(k, 0)) > rep1, "%d -> %d" % [rep1, int(w.rep.get(k, 0))])
+	# A town grows: the stable at FRIEND, the warden's lamps at WARDEN, and the watch reaches further
+	var edge: Vector3 = tc + Vector3(0, 0, float(WPlaces.SETTLEMENTS[k].radius) + w.TOWN_SAFE + 10.0)
+	_check("watch_short_before", not w.town_watch_at(edge))
+	w.rep[k] = WTowns.WARDEN
+	t.grow_tick()
+	_check("stable_up", (t._built.get(k, {}) as Dictionary).has("stable"))
+	_check("lamps_up", (t._built.get(k, {}) as Dictionary).has("lamps"))
+	_check("watch_further", w.town_watch_at(edge))
+	# The talk is better after dark: two rumours at the inn
+	var known0: int = w._rumoured.size()
+	w.night = true
+	w.inn_talk(k)
+	_check("inn_two_at_night", w._rumoured.size() == known0 + 2, "%d -> %d" % [known0, w._rumoured.size()])
+	_done()
