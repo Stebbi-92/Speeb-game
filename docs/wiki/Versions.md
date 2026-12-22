@@ -9,6 +9,7 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **Towns:** the smith makes your guns as new, the healer tends you, a coffer keeps your things, each town posts its week's needs, caravans go out at first light, the night sometimes comes to the wall, and towns grow a stable and warden's lamps with your standing.
 - **A wider waste:** a world begun from 0.41 is laid out a quarter wider, about five kilometres across. The towns, beacons, ruins, lairs and landmarks, the lands themselves, the coast, the isles and the rings of danger all stand further apart, and there is more to gather to match: stores, ruins, crates and waysides lie as thick on the ground as before. Nights away from a town are longer walks from safety. A world begun before keeps its size.
 - **The city:** Saint Hesk's Crossing is walled in stone and built tight, a citadel about the old ward and a lower town of about 250 terraced houses along ring streets and alleys. In its squares are a market (with hawkers, hens and a notice board), a gunwrights' yard, an inn, the Order's archive, barracks, a pit and a chapel where a candle lifts the dread. Its gates shut at dusk, and its quarters do not serve the cast-out at first.
+- **More colour:** a blue sky by day, rose and violet at dusk, a short blue hour before the dark, and each land its own shade.
 - **Fixes:** the Rocket Launcher now improves with practice, and the first shot after a pause goes as wide as the crosshair shows.
 
 ## 0.40.0 (a green hand)

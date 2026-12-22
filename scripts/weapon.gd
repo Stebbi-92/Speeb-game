@@ -805,7 +805,7 @@ func _process(delta: float) -> void:
 		_town_t = 0.3
 		var lvl = player.get_parent()
 		var was := in_town
-		in_town = lvl != null and lvl.has_method("settlement_at") and lvl.settlement_at(player.global_position) != ""
+		in_town = lvl != null and lvl.has_method("on_safe") and lvl.on_safe(player.global_position)
 		if in_town and not was and Game.main and Game.main.hud:
 			Game.main.hud.notify("Weapon on safe in town.")
 	_low = move_toward(_low, 1.0 if in_town else 0.0, delta * 3.0)
