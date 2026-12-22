@@ -206,6 +206,10 @@ func build() -> void:
 	_gm.emission = Color(1.0, 0.62, 0.3)
 	_gm.emission_energy_multiplier = 1.6
 	plots = plan(k)
+	# No house is raised over a camp built here before the city was (an older world)
+	var camps: Array = w._built_at.map(func(p): return (p as Vector2) - Vector2(c.x, c.z)).filter(func(p): return p.length() < 125.0)
+	if not camps.is_empty():
+		plots = plots.filter(func(b): return not camps.any(func(p): return dist_to(b, p) < 3.0))
 	# The terraces, gathered by eighths of the city, so what is behind you is not drawn
 	var blocks: Array = []
 	for i in 8:

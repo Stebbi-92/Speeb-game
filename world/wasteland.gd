@@ -1530,9 +1530,13 @@ func _clear_city_ground() -> void:
 			var p := Vector2(r.pos.x, r.pos.z)
 			if p.distance_to(c) < out_r:
 				var dir := (p - c).normalized() if p.distance_to(c) > 1.0 else Vector2(1, 0)
-				if absf(dir.x) < 0.2:
-					dir = dir.rotated(0.4 if dir.x >= 0.0 else -0.4)   # off the gate roads
 				var q := c + dir * out_r
+				for t in 24:
+					# Off the gate roads, and not on top of another ruin
+					q = c + dir * out_r
+					if absf(dir.x) >= 0.2 and not ruins.any(func(o): return o != r and Vector2(o.pos.x, o.pos.z).distance_to(q) < 30.0):
+						break
+					dir = dir.rotated(TAU / 24.0)
 				r.pos = Vector3(q.x, r.pos.y, q.y)
 				if WPlaces.ruin_at.has(r.id):
 					WPlaces.ruin_at[r.id] = q
@@ -6789,7 +6793,6 @@ func _keep_safe() -> void:
 			e.die(false)   # a bare fire's or a torch's ward keeps things from rising, not out (0.41)
 
 
-## Within a settlement's watch no foe may harm anyone, nor hunt them from outside its walls.
 ## Closed in, for how a shot sounds: in the hall below the waste, or under a roof (a house, a ruin's vault).
 func enclosed(at: Vector3) -> bool:
 	if hall != null and hall.inside(at):
@@ -6797,8 +6800,15 @@ func enclosed(at: Vector3) -> bool:
 	return weather != null and weather.is_inside_tree() and weather._roofed(at)
 
 
+## Within a settlement's watch no foe may harm anyone, nor hunt them from outside its walls; but not in the city's pit
+## while a fight is on, nor out of doors in a town the night has come to (0.41).
 func sheltered(p: Vector3) -> bool:
-	return settlement_at(p, TOWN_SAFE) != ""
+	return settlement_at(p, TOWN_SAFE) != "" and not (towns and towns.fight_at(p))
+
+
+## Whether a gun is carried on safe here: in a town, unless there is a fight on in it (0.41).
+func on_safe(p: Vector3) -> bool:
+	return settlement_at(p) != "" and not (towns and towns.fight_at(p, true))
 
 
 func foe_harm() -> float:
@@ -11441,6 +11451,54 @@ func _w_snap_part(i: int, n: int, raw: int, part: PackedByteArray) -> void:
 			callv(c[0], c[1])
 
 
+## Camps built close by the Crossing before it grew into a city (0.41): the ground there is levelled now, so each
+## camp is set down on it again, once, everything in it moved by the same height. The city leaves the camps standing
+## (WCity.build). Only what stood by the city's ground is touched.
+func _resettle_camps(d: Dictionary) -> void:
+	if int(d.get("gen", 1)) >= GEN_WIDE or not d.get("pieces") is Dictionary or not d.get("flags") is Dictionary or d.flags.has("city_ground"):
+		return
+	d.flags["city_ground"] = true
+	var k := city_key()
+	var c := WPlaces.spos(k)
+	var reach: float = float(WPlaces.SETTLEMENTS[k].radius) + 60.0
+	var left: Array = []
+	for pid in d.pieces:
+		var p = d.pieces[pid]
+		if p is Array and p.size() > 1 and p[1] is Vector3 and Vector2(p[1].x, p[1].z).distance_to(c) < reach:
+			left.append(pid)
+	while not left.is_empty():
+		# One camp: all that stands within a few paces of something else of it
+		var camp: Array = [left.pop_back()]
+		var i := 0
+		while i < camp.size():
+			var a: Vector3 = d.pieces[camp[i]][1]
+			for q in left.duplicate():
+				if a.distance_to(d.pieces[q][1]) < 9.0:
+					camp.append(q)
+					left.erase(q)
+			i += 1
+		var low: Vector3 = d.pieces[camp[0]][1]
+		for q in camp:
+			if (d.pieces[q][1] as Vector3).y < low.y:
+				low = d.pieces[q][1]
+		var by := terrain.height_at(low.x, low.z) - low.y
+		if absf(by) < 0.15:
+			continue
+		for q in camp:
+			d.pieces[q][1] = (d.pieces[q][1] as Vector3) + Vector3(0, by, 0)
+
+
+## Where a pilgrim last stood, if the city has not grown over it since (0.41): out of a terrace's walls, to the old
+## ward's hearth, and never under its levelled ground.
+func _clear_of_city(p: Vector3) -> Vector3:
+	if city == null or not in_city(Vector2(p.x, p.z), 60.0):
+		return p
+	var off := Vector2(p.x, p.z) - WPlaces.spos(city_key())
+	if city.plots.any(func(b): return WCity.dist_to(b, off) < 0.6):
+		return gpos(WPlaces.spos(city_key())) + Vector3(6, 1.0, 6)
+	return Vector3(p.x, maxf(p.y, terrain.height_at(p.x, p.z)), p.z)
+
+
 func _w_snapshot(d: Dictionary) -> void:
 	if terrain == null:
 		_built_at = _pieces_at(d)
@@ -11656,7 +11714,7 @@ func apply_char(d: Dictionary) -> void:
 	_armour_hud()
 	var p = d.get("pos")
 	if p is Vector3:
-		player.place(p + Vector3(0, 0.3, 0), float(d.get("yaw", 0.0)))
+		player.place(_clear_of_city(p) + Vector3(0, 0.3, 0), float(d.get("yaw", 0.0)))
 	var rv = d.get("revealed", "")
 	if rv is String and rv != "":
 		var raw := Marshalls.base64_to_raw(rv)
@@ -11733,6 +11791,7 @@ func _char_path() -> String:
 
 func _load_world() -> void:
 	if not _pending.is_empty():
+		_resettle_camps(_pending)
 		apply_world(_pending)
 		_pending = {}
 	if world_uid == "":

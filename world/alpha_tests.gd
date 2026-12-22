@@ -1885,6 +1885,15 @@ func alpha_towns() -> void:
 	w.clock = 22.0
 	w.nights = 4
 	_check("wall_night", t.wall_night(k))
+	# The night come to the wall: out of doors one can be hunted there and can shoot back; a town at peace keeps its watch
+	var by_wall: Vector3 = tc + Vector3(3, 1.0, 3)
+	_check("town_at_peace", w.sheltered(by_wall) and w.on_safe(by_wall))
+	t.on_shared("wall", [k, "The bell."])
+	_check("wall_hunted", not w.sheltered(by_wall) and w.on_safe(by_wall))
+	var by := w.spawn_at("rusher", by_wall + Vector3(12, 1, 0))
+	_check("wall_guns_live", not w.on_safe(by_wall))
+	by.die(false)
+	t.wall_at.clear()
 	for i in 25:
 		t.host_wall(1.0)
 	var s: Dictionary = t._wall.get(k, {})
@@ -2009,6 +2018,34 @@ func alpha_city() -> void:
 	await _frames(3)
 	_check("pit_rounds", rounds == WTowns.PIT_ROUNDS, "rounds=%d" % rounds)
 	_check("pit_paid", w.inv.count("coin") == coin0 + WTowns.PIT_COIN, "%d -> %d" % [coin0, w.inv.count("coin")])
+	# While the pit is on a gun is live in it and a foe may strike; not before it, nor elsewhere in the city
+	var in_pit: Vector3 = w.city_pit + Vector3(0, 1.0, 0)
+	_check("pit_quiet_after", w.on_safe(in_pit) and w.sheltered(in_pit))
+	w.towns.on_shared("pit_start", [0])
+	_check("pit_live", not w.on_safe(in_pit) and not w.sheltered(in_pit) and w.on_safe(c) and w.sheltered(c))
+	w.towns.pit_on = false
+	w.towns._pit = {}
+	# A camp from before the city: no house over it, and set down once on the levelled ground, all by one height
+	var home: Vector2 = w.city.plots[7].c
+	var at := Vector3(c.x + home.x, 0, c.z + home.y)
+	var built: Array = w._built_at
+	w._built_at = [Vector2(at.x, at.z)]
+	var again := WCity.new().setup(w, k, c)
+	w.add_child(again)
+	again.build()
+	_check("no_house_on_a_camp", again.plots.size() < w.city.plots.size() and not again.plots.any(func(b): return WCity.dist_to(b, home) < 3.0), "%d of %d" % [again.plots.size(), w.city.plots.size()])
+	again.queue_free()
+	w._built_at = built
+	var gy: float = w.terrain.height_at(at.x, at.z)
+	var far := Vector3(c.x + 900.0, 5.0, c.z)
+	var old := {"gen": 4, "flags": {}, "pieces": {1: ["campfire", Vector3(at.x, gy + 3.0, at.z), 0.0, 1.0], 2: ["roof", Vector3(at.x + 2.0, gy + 6.0, at.z), 0.0, 1.0], 3: ["campfire", far, 0.0, 1.0]}}
+	w._resettle_camps(old)
+	_check("camp_set_down", absf(old.pieces[1][1].y - gy) < 0.01 and absf(old.pieces[2][1].y - gy - 3.0) < 0.01 and old.pieces[3][1] == far, str(old.pieces))
+	old.pieces[1][1].y = gy + 1.0
+	w._resettle_camps(old)
+	_check("camp_set_down_once", absf(old.pieces[1][1].y - gy - 1.0) < 0.01)
+	var stood: Vector3 = w._clear_of_city(Vector3(at.x, gy, at.z))
+	_check("not_left_in_a_house", Vector2(stood.x, stood.z).distance_to(Vector2(c.x, c.z)) < 12.0 and w._clear_of_city(far) == far and w._clear_of_city(Vector3(c.x + 3.0, gy - 5.0, c.z + 75.0)).y > gy - 3.0)
 	print("ALPHA city plan=%d houses=%d nodes_in_scene=%d" % [plan.size(), houses, w.get_child_count()])
 	_done()
 
