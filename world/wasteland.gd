@@ -213,8 +213,9 @@ var _unfit := ""        ## a save was there in a format this Brelm does not read
 ## The save files' format. Raise it by one whenever what is saved changes shape in a way an older Brelm would
 ## misread, and say so in the release notes. SAVE_OLDEST is the oldest format still read: raising it drops older
 ## saves (they are kept aside, with a word to the player, never loaded half right). 1 = before 0.20 (no "v"),
-## 2 = 0.20 to 0.39, 3 = 0.40 on (the first with a "made_by" version).
-const SAVE_FORMAT := 3
+## 2 = 0.20 to 0.39, 3 = 0.40 (the first with a "made_by" version), 4 = 0.41 on (a new world is laid out a quarter
+## wider: 0.40 would raise it on the old measure, with every camp in the wrong place).
+const SAVE_FORMAT := 4
 const SAVE_OLDEST := 1
 
 
@@ -11729,6 +11730,11 @@ func apply_char(d: Dictionary) -> void:
 	visited = d.get("visited", {})
 	known_ruins = d.get("known", {})
 	bedroll = d.get("bedroll", null)
+	if bedroll is Vector3 and in_city(Vector2(bedroll.x, bedroll.z), 60.0):
+		for pid in pieces:   # (a camp by the Crossing was set down on new ground: see _resettle_camps)
+			var bp: Vector3 = pieces[pid].pos
+			if WBuilder.acts(pieces[pid].kind) == "bedroll" and Vector2(bp.x - bedroll.x, bp.z - bedroll.z).length() < 0.5:
+				bedroll = bp
 	player.weapon._ui()
 
 
@@ -25042,6 +25048,11 @@ func _gates_tick(delta: float) -> void:
 				g.knock.set_meta("prompt", "Knock at the gate" if closed else "")
 
 
+## Whether this pilgrim knocks from inside a wall of this radius: a gate shut for the night still lets one out.
+func _within_gate(k: String, r: float) -> bool:
+	return Vector2(player.global_position.x, player.global_position.z).distance_to(WPlaces.spos(k)) < r - 0.2
+
+
 ## The city's night gate (0.41): opened without a word to one the city knows, for a toll to one the little towns
 ## speak for, and not at all to the cast-out.
 func _knock_city(k: String, i: int) -> void:
@@ -25049,7 +25060,10 @@ func _knock_city(k: String, i: int) -> void:
 		return
 	sfx("thud", -2, null, 0.7)
 	var key := "%s:%d" % [k, i]
-	if int(rep.get(k, 0)) >= CITY_KNOWN:
+	if _within_gate(k, float(WPlaces.SETTLEMENTS[k].radius)):
+		_gate_open_t[key] = 8.0   # shut against the night, not against those who would go out into it
+		hud.notify("\"Out? Now? It's your skin.\" The wicket opens.")
+	elif int(rep.get(k, 0)) >= CITY_KNOWN:
 		_gate_open_t[key] = 8.0
 		hud.notify("A face at the grille. \"%s. In, quickly.\" The wicket opens." % (honour_title(k) if honour_title(k) != "" else "It's you"))
 	elif city_earned() and inv.count("salt") >= CITY_TOLL:
@@ -25071,7 +25085,10 @@ func _knock(k: String, i: int) -> void:
 	if not gates_shut.get(k, false):
 		return
 	sfx("thud", -4, null, 0.8)
-	if int(rep.get(k, 0)) >= 2:
+	if _within_gate(k, ward_r(k)):
+		_gate_open_t["%s:%d" % [k, i]] = 8.0
+		hud.notify("\"Out? Now? It's your skin.\" The bar is lifted.")
+	elif int(rep.get(k, 0)) >= 2:
 		_gate_open_t["%s:%d" % [k, i]] = 8.0
 		hud.notify("\"It's you. Quick, in.\" The bar is lifted.")
 	else:

@@ -694,7 +694,7 @@ func alpha_saveformat() -> void:
 	var cd: Dictionary = w.char_data()
 	_check("world_written_as_current", int(wd.v) == Wasteland.SAVE_FORMAT and str(wd.made_by) != "", "v=%s by=%s" % [wd.v, wd.made_by])
 	_check("char_written_as_current", int(cd.v) == Wasteland.SAVE_FORMAT)
-	_check("old_formats_read", Wasteland.save_unfit({}) == "" and Wasteland.save_unfit({"v": 2}) == "")
+	_check("old_formats_read", Wasteland.save_unfit({}) == "" and Wasteland.save_unfit({"v": 2}) == "" and Wasteland.save_unfit({"v": 3, "gen": 4}) == "")
 	_check("newer_refused", Wasteland.save_unfit({"v": Wasteland.SAVE_FORMAT + 1, "made_by": "9.9"}).contains("newer"))
 	_done()
 
@@ -1981,6 +1981,14 @@ func alpha_city() -> void:
 	w._knock(k, gi)
 	w._gates_tick(0.1)
 	_check("cast_out_refused", outer[0].leaf.visible)
+	var was_at: Vector3 = w.player.global_position
+	w.player.global_position = c + Vector3(0, 1.0, R - 3.0)
+	w._knock(k, gi)
+	w._gates_tick(0.1)
+	_check("let_out_at_night", not outer[0].leaf.visible)
+	w.player.global_position = was_at
+	w._gate_open_t.clear()
+	w._gates_tick(0.1)
 	w.rep["cinderwick"] = 10
 	var salt0: int = w.inv.count("salt")
 	w._knock(k, gi)
