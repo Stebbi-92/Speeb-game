@@ -2,7 +2,7 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
-## 0.41.0 (in progress)
+## 0.41.0 (walls against the night)
 
 - **Techniques:** each gun teaches three, at mastery ranks 3, 6 and 9.
 - **The town's reach:** nights grow worse the further you are from a town's wall. A bare campfire keeps only a few paces; a camp with a roof and walls keeps the night off. Sleep out in the open is light and may be broken. Dusk names the nearest town.

@@ -1,3 +1,13 @@
+Brelm alpha 0.41.0: walls against the night
+
+- Every gun now teaches you three moves, at the ranks Seasoned, Veteran and Legend: firing true from the hip, loading two shells at a time, staying on the glass while you work the bolt, letting both barrels go at once. They are listed on the gun's card in the Arms tab.
+- Saint Hesk's Crossing is now a walled city: a citadel, a lower town of about 250 terraced houses, a market, a gunwrights' yard, an inn, a pit, an archive, barracks and a chapel. Its gates shut at dusk, and its quarters do not serve the cast-out until the little towns speak for them.
+- Nights grow worse the further you are from a town. A bare campfire keeps only a few paces about it. Put a roof and walls about the fire and it keeps the night off your camp. Two hours before dusk you are told the nearest town.
+- Sleep in the open is light and may be broken. An inn's bed rests you best.
+- Towns do more for you: the smith makes your guns as new, the healer tends you, a coffer keeps your things, and each town posts what it needs that week. Walk with a caravan for pay, and hold the gate when the night comes to the wall.
+- Below rank 3 with the Sniper Rifle, working the bolt takes your eye off the scope for a moment.
+- Fixed: rockets that hit now count as practice, so the Rocket Launcher improves like any other gun, and the first shot after a pause goes as wide as the crosshair shows.
+
 Brelm alpha 0.40.0: a green hand
 
 - Weapon mastery. You begin as someone new to guns: they kick harder, load slower and cannot be fired as fast. Each gun gets better in your hands through your hits and kills with it, and never fades. You already know the shotgun and pistol a little.

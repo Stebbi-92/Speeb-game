@@ -375,6 +375,7 @@ var _held_day := -1
 var _ambushed := -1      ## the day it was set upon (host)
 var _ambush: Array = []  ## its foes (host)
 var _arrived := -1       ## the day it came in
+var _on_road := -1       ## the day it was last seen under way (host): a world loaded after it came in does not pay again
 var _node: Node3D
 var _node_day := -1
 
@@ -389,11 +390,11 @@ func caravan_talk(c: Dictionary) -> String:
 func caravan_along(c: Dictionary) -> float:
 	if c.is_empty():
 		return -1.0
-	if not w.night and w.clock < float(c.out):
+	# The day turns at midnight, so in the small hours this is already the new day's cart, still in its yard. (Read as
+	# long in, it was counted as arrived before it had left, and the day's walk was never set upon nor paid.)
+	if w.clock < float(c.out):
 		return -1.0
-	var hours: float = w.clock - float(c.out) if w.clock >= float(c.out) else w.clock + 24.0 - float(c.out)
-	if w.night and w.clock < w.weather.dawn():
-		return float(c.len)   # by the night it is long in, or long gone
+	var hours: float = w.clock - float(c.out)
 	var stood := held if _held_day == w.day else 0.0
 	var secs: float = hours / 24.0 * w.DAY_SECONDS - stood
 	return clampf(secs * CARAVAN_SPEED, 0.0, float(c.len))
@@ -441,8 +442,12 @@ func host_caravan(delta: float) -> void:
 			held = 0.0
 		held += delta
 		w.shared("_w_town", ["held", [w.day, held]])
-	if along >= float(c.len) - 0.5:
+	if along < float(c.len) - 0.5:
+		_on_road = w.day
+	else:
 		_arrived = w.day
+		if _on_road != w.day:
+			return
 		var by: Array = []
 		for t in near:
 			by.append(w.pid_of(t))
