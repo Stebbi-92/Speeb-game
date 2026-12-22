@@ -26318,11 +26318,11 @@ func debug_access() -> void:
 func debug_reports() -> void:
 	var p := "user://test_report.log"
 	var f := FileAccess.open(p, FileAccess.WRITE)
-	f.store_string("Godot Engine v4.3\nSCRIPT ERROR: Invalid access to property 'x' on null.\n   at: _tick (res://scripts/enemy.gd:12)\nSCRIPT ERROR: Invalid access to property 'x' on null.\n   at: _tick (res://scripts/enemy.gd:12)\nERROR: Parameter \"m\" is null.\n   at: mesh_get (x.cpp:1)\nplayer Steve joined\n")
+	f.store_string("Godot Engine v4.3\nSCRIPT ERROR: Invalid access to property 'x' on null.\n   at: _tick (res://scripts/enemy.gd:12)\nSCRIPT ERROR: Invalid access to property 'x' on null.\n   at: _tick (res://scripts/enemy.gd:12)\nERROR: Parameter \"m\" is null.\n   at: mesh_get (x.cpp:1)\nplayer Steve joined\nUSER ERROR: Attempt to disconnect a nonexistent connection.\n   at: _disconnect (core/object/object.cpp:1462)\n")
 	f.close()
 	var r := Game.ErrorReport.gather(p, false)
 	var found: bool = r.get("kind", "") == "error" and "enemy.gd:12" in r.text
-	var once: bool = r.text.count("enemy.gd:12") == 1
+	var once: bool = r.text.count("enemy.gd:12") == 1 and "object.cpp:1462" in r.text   # a released game's "USER ERROR:" lines count too
 	var clean: bool = not "Parameter" in r.text and not "Steve" in r.text
 	var c := Game.ErrorReport.gather("", true)
 	var crash: bool = c.get("kind", "") == "crash"

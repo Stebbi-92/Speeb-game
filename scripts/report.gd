@@ -57,7 +57,8 @@ static func gather(log_path: String, crashed: bool) -> Dictionary:
 	var i := 0
 	while i < lines.size():
 		var l := lines[i].strip_edges(false, true)
-		if l.begins_with("SCRIPT ERROR:") or l.begins_with("ERROR:"):
+		# A released game writes "USER ERROR:" and "USER SCRIPT ERROR:", the editor's runs the bare forms
+		if l.trim_prefix("USER ").begins_with("SCRIPT ERROR:") or l.trim_prefix("USER ").begins_with("ERROR:"):
 			var b := l
 			if i + 1 < lines.size() and lines[i + 1].strip_edges().begins_with("at:"):
 				b += "\n" + lines[i + 1].strip_edges(false, true)
