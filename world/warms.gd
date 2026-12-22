@@ -4,7 +4,7 @@ extends RefCounted
 ## kit are made at a workbench, fitted with parts, and worked on to make them better.
 
 const START := {
-	"owned": ["shotgun", "pistol"], "blades": ["hatchet"], "thrown": ["frag"], "kits": ["bandages"],
+	"owned": ["shotgun", "pistol"], "blades": ["hatchet"], "thrown": ["frag", "incendiary"], "kits": ["bandages"],
 	"parts": {}, "mounts": {}, "tier": {}, "grade": {}, "glass": true,
 	"primary": "shotgun", "primary2": "", "secondary": "pistol", "melee": "hatchet", "grenade": "frag", "gadget": "bandages",
 	"wear": {}, "relics": [], "cond": {}, "fmode": {},
@@ -148,7 +148,6 @@ const MAKE := {
 	"carbine": {"scrap": 60, "sunglass": 6, "dome_steel": 2, "tempered": 2, "clockwork": 3},
 	"hand_cannon": {"scrap": 40, "dome_steel": 6, "lens_glass": 2, "tempered": 2, "clockwork": 1},
 	"war_pick": {"scrap": 30, "ice_iron": 6, "steppe_horn": 3, "hide": 2, "tempered": 3},
-	"incendiary": {"oil": 2, "cloth": 2, "scrap": 3},
 	"flare": {"oil": 1, "cloth": 2, "scrap": 2},
 	"mine": {"scrap": 8, "salt": 12},
 }

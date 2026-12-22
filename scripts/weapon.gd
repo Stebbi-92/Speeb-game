@@ -27,7 +27,23 @@ var cur := 0
 var melee := "hatchet"
 var grenade := "frag"
 var gadget := "bandages"
-var grenades := 2
+## In a trial, grenades come back on their own (see _recharge). In the waste they are things in the pack, one
+## of each kind to an item of the same name ("frag", "incendiary"): made, bought or found, and lost with the pack.
+var grenades: int:
+	get:
+		if pack:
+			return pack.count(grenade)
+		return _grenades
+	set(v):
+		if pack:
+			var have := pack.count(grenade)
+			if v < have:
+				pack.take(grenade, have - v)
+			elif v > have:
+				pack.add(grenade, v - have)
+			return
+		_grenades = v
+var _grenades := 2
 var charges := 2
 var _st := {}                  ## gun id -> {mag, reserve}
 
@@ -173,7 +189,8 @@ func equip_loadout() -> void:
 		if not _st.has(g):
 			_st[g] = {"mag": Arms.mag_of(g), "reserve": Arms.mag_of(g) * 4}
 	cur = 0
-	grenades = int(ArmsDB.GRENADES[grenade].carry)
+	if not pack:
+		grenades = int(ArmsDB.GRENADES[grenade].carry)
 	charges = int(ArmsDB.GADGETS[gadget].charges)
 	_show_model()
 	_warm_guns()
@@ -389,7 +406,8 @@ func low_ammo() -> bool:
 func refill() -> void:
 	for g in guns:
 		_st[g] = {"mag": Arms.mag_of(g), "reserve": Arms.mag_of(g) * 4}
-	grenades = int(ArmsDB.GRENADES[grenade].carry)
+	if not pack:
+		grenades = int(ArmsDB.GRENADES[grenade].carry)
 	charges = int(ArmsDB.GADGETS[gadget].charges)
 	_ui()
 
@@ -409,6 +427,8 @@ func add_shells(n: int) -> void:
 
 ## What the waste keeps of the guns between sessions.
 func ammo_state() -> Dictionary:
+	if pack:
+		return {"st": _st.duplicate(true), "gad": charges, "gren_items": true}   # the grenades are kept with the pack
 	return {"st": _st.duplicate(true), "gren": grenades, "gad": charges}
 
 
@@ -420,7 +440,11 @@ func set_ammo_state(d) -> void:
 		for g in st:
 			if ArmsDB.GUNS.has(g) and st[g] is Dictionary:
 				_st[g] = {"mag": clampi(int(st[g].get("mag", 0)), 0, Arms.mag_of(g) + (1 if g in CHAMBERED else 0)), "reserve": maxi(0, int(st[g].get("reserve", 0)))}
-	grenades = clampi(int(d.get("gren", grenades)), 0, int(ArmsDB.GRENADES[grenade].carry))
+	if not pack:
+		grenades = clampi(int(d.get("gren", grenades)), 0, int(ArmsDB.GRENADES[grenade].carry))
+	elif not d.get("gren_items", false):
+		# A save from before grenades were carried (0.43): what came back on its own is put in the pack, once
+		pack.add(grenade, int(ArmsDB.GRENADES[grenade].carry))
 	charges = clampi(int(d.get("gad", charges)), 0, int(ArmsDB.GADGETS[gadget].charges))
 	_ui()
 
@@ -1162,7 +1186,7 @@ func _trickle_back(delta: float) -> void:
 
 func _recharge(delta: float) -> void:
 	var gc: int = ArmsDB.GRENADES[grenade].carry
-	if grenades < gc:
+	if not pack and grenades < gc:
 		_gren_t += delta
 		if _gren_t >= 45.0:
 			_gren_t = 0.0
@@ -2421,8 +2445,18 @@ func _back_bonus(m: Dictionary, e) -> float:
 
 
 func throw_grenade() -> void:
+	if pack and grenades <= 0:
+		# None of the chosen kind left: the hand finds the other kind, if the pack has any
+		for k in ArmsDB.GRENADES:
+			if pack.count(k) > 0:
+				if Game.main and Game.main.hud:
+					Game.main.hud.notify("No %s left. You take a %s." % [ArmsDB.GRENADES[grenade].name, ArmsDB.GRENADES[k].name])
+				grenade = k
+				break
 	if grenades <= 0:
 		player.get_parent().sfx("deny", -14)
+		if pack and Game.main and Game.main.hud:
+			Game.main.hud.notify("You have no grenades. Make them at a workbench, or buy them from a smith.")
 		return
 	grenades -= 1
 	_ui()
