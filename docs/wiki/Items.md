@@ -32,7 +32,7 @@ Everything that can be carried in the Ashen Waste. Worth is in salt, the coin of
 | **Your house cigarettes** | 20 | 5 | Rolled at a bench from 2 Blend Leaf and 2 papers (4), under the brand name you gave your blend. They have both leaves' ways at once. |
 | **Loose cigarettes** | 20 | 1 to 3 | A hand roll that went badly. It burns fast. |
 | **Matches** | 60 | 1 | Light a smoke. Wind and rain can blow one out. Made by hand: 1 deadwood and 1 salt make 10. Found in camps, caravans and on the fallen. |
-| **Brass, Steel and Bone Lighters** | 1 | 20 | Light a smoke in any weather. Brass: vaults and Order chests, or a bench (3 scrap, 1 oil, 1 fine fittings). Steel: the smith sells it. Bone: a bench (3 bone, 1 oil, 1 scrap). |
+| **Brass, Steel and Bone Lighters** | 1 | 20 | Light a smoke in any weather. Brass: vaults and Order chests, or a bench (3 scrap, 1 oil). Steel: the smith sells it. Bone: a bench (3 bone, 1 oil, 1 scrap). |
 | **Black Lighter** | 1 | 30 | Lights a smoke in any weather. Only one way to get it, and the man in the coat knows it. |
 | **Cigarette Case** | 1 | 10 | Keeps your smokes dry: without one, they are slower to light in the rain. Made at a bench (2 scrap, 1 cloth); the quartermaster sells one. |
 | **Ash-leaf** | 40 | 2 | Grown in a planter from Ash-leaf Seed (about 20 hours). Rolled into cigarettes at a bench, or one at a time by hand. Hang 4 on a curing rack for a day to cure them. |
@@ -87,11 +87,11 @@ Everything that can be carried in the Ashen Waste. Worth is in salt, the coin of
 | **Salt Crystal** | 40 | 9 | Clear salt from deep in the Salt Flats. |
 | **Tar** | 40 | 9 | Black and sticky. Gathered in the Tar Marsh. |
 | **Obsidian** | 40 | 14 | Black glass from the Basalt Heights. Sharper than iron. |
-| **White Pelt** | 20 | 18 | Thick white fur from the Frostmark's foxes and lynxes. Cuts into 4 cloth, or sells well in the far towns. |
-| **Dune Cat Pelt** | 20 | 18 | A sand-coloured pelt from the Sunward Reach. Cuts into 4 cloth, or sells well in the far towns. |
-| **Steppe Wolf Pelt** | 20 | 18 | Grey wolf fur from the Pale Steppe. Cuts into 4 cloth, or sells well in the far towns. |
-| **Pale Pelt** | 20 | 18 | White fur with a sheen like frosted glass, from Quietglass's stalkers and hares. Cuts into 4 cloth, or sells well in the far towns. |
-| **Grey Crab Shell** | 30 | 10 | A grey crab's back from the Thousand Domes' shore. Two make 1 scrap iron (ground to a grit for mending); the Domes ask for it. |
+| **White Pelt** | 20 | 18 | Thick white fur from the Frostmark's foxes and lynxes. Cuts into 9 cloth, or sells well in the far towns. |
+| **Dune Cat Pelt** | 20 | 18 | A sand-coloured pelt from the Sunward Reach. Cuts into 9 cloth, or sells well in the far towns. |
+| **Steppe Wolf Pelt** | 20 | 18 | Grey wolf fur from the Pale Steppe. Cuts into 9 cloth, or sells well in the far towns. |
+| **Pale Pelt** | 20 | 18 | White fur with a sheen like frosted glass, from Quietglass's stalkers and hares. Cuts into 9 cloth, or sells well in the far towns. |
+| **Grey Crab Shell** | 30 | 10 | A grey crab's back from the Thousand Domes' shore. One makes 3 scrap iron (ground to a grit for mending); the Domes ask for it. |
 
 ## Ammunition
 

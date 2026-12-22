@@ -16,12 +16,12 @@ Open your pack (**I**) and choose **Make**. Inside a base, the chests of that ba
 | 15 Pistol Rounds | 1 Scrap Iron, 3 Salt |  |
 | 3 Salted Meat | 2 Raw Meat, 3 Salt |  |
 | 3 Cloth | 2 Hide |  |
-| 2 Torch | 2 Deadwood, 1 Lamp Oil |  |
+| 3 Torch | 2 Deadwood, 1 Lamp Oil |  |
 | 2 Tuber Eyes | 2 Ash Tuber |  |
 | 3 Ash-bloom Salve | 4 Ash-bloom, 1 Cloth | Learned during the main story |
-| 5 Salted Meat | 2 Raw Meat, 2 Salt | Learned during the main story |
-| 5 Torch | 3 Deadwood, 1 Lamp Oil | Learned during the main story |
-| 4 Ash-bloom Salve | 3 Ash-bloom, 1 Tar, 1 Cloth | Learned during the main story |
+| 5 Salted Meat | 3 Raw Meat, 4 Salt | Learned during the main story |
+| 6 Torch | 4 Deadwood, 1 Lamp Oil | Learned during the main story |
+| 5 Ash-bloom Salve | 3 Ash-bloom, 1 Tar, 1 Cloth | Learned during the main story |
 
 ## At a cooking station
 
@@ -34,8 +34,8 @@ Open your pack (**I**) and choose **Make**. Inside a base, the chests of that ba
 | 2 Bloom Tea | 2 Ash-bloom |  |
 | 1 Bone Broth | 3 Bone, 1 Salt, 1 Ash Tuber |  |
 | 1 Salt-crust Pie | 2 Raw Meat, 2 Ash Tuber, 2 Salt, 1 Ash-bloom |  |
-| 1 Tuber Stew | 2 Ash Tuber, 1 Salted Meat, 2 Salt |  |
-| 1 Salted Meat | 3 Ash Tuber |  |
+| 1 Tuber Stew | 2 Ash Tuber, 1 Salted Meat |  |
+| 1 Salted Meat | 2 Ash Tuber |  |
 
 ## At a workbench
 
