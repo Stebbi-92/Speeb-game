@@ -722,7 +722,7 @@ var _drawn_at := ""
 func _redraw() -> void:
 	# The lists keep where they were scrolled to: a click in one does not throw it back to the top
 	var keep: Array = []
-	var where := _panel_name + "/" + _tab
+	var where := _panel_name + "/" + (_jtab if _panel_name == "journal" else _tab)
 	if where != _drawn_at:
 		_drawn_at = where
 	elif is_instance_valid(_body):
@@ -818,7 +818,13 @@ func _process(_delta: float) -> void:
 	stack_left()
 	if _panel_name == "journal" and journal_dirty:
 		journal_dirty = false
-		_draw_journal()
+		_redraw()
+	elif _panel_name == "journal" and _jtab == "character":
+		# The bars follow health, food and rest while the page is open
+		_char_t -= _delta
+		if _char_t <= 0.0:
+			_char_t = 1.0
+			_redraw()
 	if _panel_name == "map" and _map_draw:
 		_map_draw.queue_redraw()
 		if map_dirty:
@@ -3390,17 +3396,16 @@ func _what_now_row() -> HBoxContainer:
 	return row
 
 
+var _jtab := "tasks"   ## the journal's page: "tasks" or "character"
+
+
 func _draw_journal() -> void:
 	_clear()
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 16)
-	top.add_child(_title("Journal"))
 	var st := _label("Day %d    %d of 9 beacons burn    %d nights lived through" % [w.day, w.lit.size(), w.nights], 17, DIM)
-	st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	top.add_child(st)
-	_body.add_child(top)
-	_close_and_rule(top)
+	_header("Journal", [["tasks", "Tasks"], ["character", "Character"]], _jtab, func(t): _jtab = t; _redraw(), st)
+	if _jtab == "character":
+		_draw_character()
+		return
 	_body.add_child(_what_now_row())
 	var smokes: String = w.smoke_journal()
 	if smokes != "":
@@ -3516,6 +3521,230 @@ func _quest_row(q: Dictionary) -> Button:
 	b.add_child(v)
 	b.pressed.connect(func(): _jsel = q.id; _draw_journal())
 	return b
+
+
+# ------------------------------------------------------------------ the journal's character page
+
+var _char_t := 1.0   ## seconds to the character page's next fresh look
+
+
+## The character page: the body and what is on it, what has been learnt, and how far the road has come.
+## Three cards side by side, each scrolling on its own.
+func _draw_character() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(row)
+	_char_body(_char_card(row, "Body"))
+	_char_growth(_char_card(row, "Growth"))
+	_char_road(_char_card(row, "The Road"))
+
+
+## One of the character page's cards, in the skills screen's look, with its name at the top.
+func _char_card(parent: Control, title: String) -> VBoxContainer:
+	var card := PanelContainer.new()
+	var cs := StyleBoxFlat.new()
+	cs.bg_color = Color(1, 1, 1, 0.03)
+	cs.border_color = Color(1, 1, 1, 0.07)
+	cs.set_border_width_all(1)
+	cs.set_corner_radius_all(4)
+	cs.set_content_margin_all(14)
+	card.add_theme_stylebox_override("panel", cs)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size = Vector2(340, 520)
+	parent.add_child(card)
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	card.add_child(sc)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(col)
+	col.add_child(_label(title, 22, GOLD))
+	return col
+
+
+## A line of the character page: its name, a thin bar (left out when value is below 0), and what it reads.
+func _char_bar(col: Control, name: String, value: float, reads: String, c := GOLD) -> void:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 1)
+	var h := HBoxContainer.new()
+	h.add_child(_label(name, 16, PALE))
+	var r := _label(reads, 15, DIM)
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(r)
+	v.add_child(h)
+	if value >= 0.0:
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 6)
+		bar.max_value = 1.0
+		bar.value = clampf(value, 0.0, 1.0)
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color(1, 1, 1, 0.08)
+		bg.set_corner_radius_all(3)
+		var fg := StyleBoxFlat.new()
+		fg.bg_color = Color(c, 0.85)
+		fg.set_corner_radius_all(3)
+		bar.add_theme_stylebox_override("background", bg)
+		bar.add_theme_stylebox_override("fill", fg)
+		v.add_child(bar)
+	col.add_child(v)
+
+
+## A small heading inside a card.
+func _char_head(col: Control, t: String) -> void:
+	col.add_child(_gap(4))
+	col.add_child(_label(t, 14, GOLD))
+
+
+const HURT := Color(0.85, 0.45, 0.35)
+
+
+func _char_body(col: VBoxContainer) -> void:
+	var p = w.player
+	var low := func(f: float) -> Color: return HURT if f < 0.2 else GOLD
+	var hp: float = maxf(p.health, 0.0) / maxf(1.0, p.max_health)
+	_char_bar(col, "Health", hp, "%d of %d" % [ceili(maxf(p.health, 0.0)), int(p.max_health)], low.call(hp))
+	_char_bar(col, "Breath", float(p.stamina) / maxf(1.0, float(p.stamina_max)), "%d of %d" % [int(p.stamina), int(p.stamina_max)])
+	_char_bar(col, "Hungry" if w.food < 20.0 else "Food", w.food / 100.0, "%d%%" % int(w.food), low.call(w.food / 100.0))
+	_char_bar(col, "Weary" if w.rest < 20.0 else "Rest", w.rest / 100.0, "%d%%" % int(w.rest), low.call(w.rest / 100.0))
+	if w.dread and (w.night or w.dread.level > 0.5):
+		var dl: float = w.dread.level
+		_char_bar(col, "Dread", dl / 100.0, "%d%%" % int(dl), HURT if dl >= 50.0 else Color(0.62, 0.58, 0.72))
+	if p.relics:
+		var f: float = p.relics.faith
+		_char_bar(col, "Faith", f, "ready to pray" if f >= 1.0 else "%d%%" % int(f * 100.0))
+	# What is worn: the guard it gives, and the plate that is left
+	var wn: Dictionary = WArms.worn(w.arms)
+	var wear: Dictionary = w.arms.get("wear", {})
+	_char_head(col, "Worn")
+	if wear.is_empty():
+		col.add_child(_label("Nothing worn but rags.", 15, DIM))
+	else:
+		col.add_child(_label("Guard %d%%    Warmth %s" % [int(round(wn.guard * 100.0)), str(snappedf(wn.warm, 0.5))], 15, PALE))
+		for sl in WArms.WEAR_SLOTS:
+			if not wear.has(sl[0]):
+				continue
+			var it: Dictionary = WArms.WEAR.get(str(wear[sl[0]]), {})
+			var left := WArms.plate_left(w.arms, sl[0])
+			if left >= 0.0:
+				var whole := maxf(1.0, float(it.plate))
+				_char_bar(col, "%s: %s" % [sl[1], it.get("name", "?")], left / whole, "%d%%" % int(100.0 * left / whole), HURT if left <= 0.0 else GOLD)
+			else:
+				col.add_child(_label("%s: %s" % [sl[1], it.get("name", "?")], 15, DIM))
+	# What is on the body just now: meals, rest, draughts, a great one's power, and what a fall left
+	var on: Array = []
+	for k in w.meals:
+		on.append(["%s" % Items.info(k).get("name", k), "%dm" % ceili(float(w.meals[k][0]) / 60.0), PALE])
+	if w.rested > 0.0:
+		on.append(["Rested", "%dm" % ceili(w.rested / 60.0), PALE])
+	if w.alchemy:
+		for e in w.alchemy.active:
+			on.append([WAlchemy.EFFECTS[e].name, "%dm" % ceili(float(w.alchemy.active[e]) / 60.0), PALE])
+	if w.power != "" and w.power_left > 0.0:
+		on.append([str(Items.POWERS.get(w.power, {}).get("name", w.power)), "%dm" % ceili(w.power_left / 60.0), GOLD])
+	var scars = w.get("scars")   # wounds and rust from a fall (0.42), when this Brelm has them
+	if scars != null:
+		for b in scars.status_bits():
+			on.append([str(b), "", HURT])
+		if scars.has_method("dread_mult") and int(scars.dark_night) == int(w.nights) + 1:
+			on.append(["The dark remembers you: dread rises faster tonight", "", HURT])
+	_char_head(col, "On you now")
+	if on.is_empty():
+		col.add_child(_label("Nothing eaten or drunk is working.", 15, DIM))
+	for o in on:
+		var h := HBoxContainer.new()
+		var l := _wrap(str(o[0]), 15, o[2], 250)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+		if str(o[1]) != "":
+			h.add_child(_label(str(o[1]), 15, DIM))
+		col.add_child(h)
+
+
+func _char_growth(col: VBoxContainer) -> void:
+	var s: WSkills = w.skills
+	if s.level < WSkills.MAX_LEVEL:
+		_char_bar(col, "Level %d" % s.level, float(s.xp) / maxf(1.0, WSkills.need(s.level)), "%d of %d" % [s.xp, WSkills.need(s.level)])
+	else:
+		_char_bar(col, "Level %d" % s.level, 1.0, "the last level")
+	if s.renown > 0 or s.renown_xp > 0:
+		_char_bar(col, "Renown %d" % s.renown, float(s.renown_xp) / WSkills.RENOWN_STEP, "%d of %d" % [s.renown_xp, WSkills.RENOWN_STEP])
+	if s.title() != "":
+		col.add_child(_label("Called %s in the far towns" % s.title(), 15, DIM))
+	var lines: Array = []
+	if s.points > 0:
+		lines.append("%d skill point%s to spend" % [s.points, "" if s.points == 1 else "s"])
+	if w.trades.trade != "":
+		lines.append("Trade: %s" % w.trades.tname(w.trades.trade))
+	for t in WSkills.TREES:
+		if s.spent_in(t) > 0:
+			lines.append("%s: %d" % [WSkills.TREES[t].name, s.spent_in(t)])
+	if not lines.is_empty():
+		col.add_child(_wrap("    ".join(lines), 15, PALE, 320))
+	if s.points > 0:
+		col.add_child(_action("Open the skills", func(): open_skills(), Game.key_text("skills"), GOLD))
+	# The hand: how steady the shots are, and each weapon used
+	_char_head(col, "The hand")
+	var sl := s.shot_level()
+	_char_bar(col, "Aim: %s" % WSkills.SHOT_RANKS[sl], s.shot_progress(), "rank %d of %d" % [sl, WSkills.SHOT_MAX])
+	var rust = s.get("rust")   # guns half forgotten after a fall (0.42), when this Brelm has them
+	var ids: Array = s.use.keys().filter(func(k): return int(s.use[k]) > 0 or k in WSkills.STARTERS)
+	for g in WSkills.STARTERS:
+		if not g in ids:
+			ids.append(g)
+	ids.sort_custom(func(a, b): return int(s.use.get(a, 0)) > int(s.use.get(b, 0)))
+	for id in ids:
+		var lv := s.use_level(id)
+		var nm := "The blade" if id == "blade" else str(ArmsDB.GUNS.get(id, {}).get("name", id))
+		var rusty: bool = rust is Dictionary and rust.has(id)
+		_char_bar(col, nm, s.use_progress(id), WSkills.USE_RANKS[lv] + (" (rusty)" if rusty else ""), HURT if rusty else GOLD)
+	if not s.boons.is_empty():
+		_char_head(col, "Beacon boons")
+		for b in s.boons:
+			var bd: Dictionary = WSkills.BOONS.get(b, {})
+			col.add_child(_wrap("%s: %s" % [bd.get("name", b), bd.get("text", "")], 14, PALE, 320))
+	if not s.rewards.is_empty():
+		_char_head(col, "Renown rewards")
+		for r in s.rewards:
+			col.add_child(_wrap(str(WSkills.RENOWN_REWARDS.get(r, {}).get("name", r)), 14, PALE, 320))
+
+
+func _char_road(col: VBoxContainer) -> void:
+	_char_bar(col, "Beacons", w.lit.size() / 9.0, "%d of 9 burn" % w.lit.size())
+	col.add_child(_label("Day %d    %d nights lived through" % [w.day, w.nights], 15, DIM))
+	if w.endings:
+		var lv: int = w.endings.leaves_read()
+		_char_bar(col, "Leaves of Brelm's journal", float(lv) / WEndings.LEAVES, "%d of %d read" % [lv, WEndings.LEAVES])
+	if w.hall and w.hall.pages_read() > 0:
+		_char_bar(col, "The Tenth Page", w.hall.pages_read() / 6.0, "%d of 6 leaves" % w.hall.pages_read())
+	_char_bar(col, "Bestiary", w.bestiary_pct() / 100.0, "%d of %d forms" % [w.slain_kinds.size(), w.bestiary_total()])
+	_char_bar(col, "The map", w.map_pct() / 100.0, "%d%%" % w.map_pct())
+	var places := 0
+	for k in WPlaces.SETTLEMENTS:
+		if w.visited.has(k):
+			places += 1
+	_char_bar(col, "Towns and camps", float(places) / maxf(1.0, WPlaces.SETTLEMENTS.size()), "%d of %d" % [places, WPlaces.SETTLEMENTS.size()])
+	var dn: int = w.quests.quests.values().filter(func(q): return q.get("state", "") == "done").size()
+	col.add_child(_label("Tasks done: %d    under way: %d" % [dn, w.quests.active().size()], 15, PALE))
+	if w.cat:
+		col.add_child(_label("Your cat: %s" % (w.cat.cat_name if w.cat.cat_name != "" else "unnamed"), 15, PALE))
+	# Standing in the towns that know you
+	var st: Array = []
+	for k in w.rep:
+		if WPlaces.SETTLEMENTS.has(k) and int(w.rep[k]) > 0:
+			st.append(k)
+	if not st.is_empty():
+		_char_head(col, "Standing")
+		st.sort_custom(func(a, b): return int(w.rep[a]) > int(w.rep[b]))
+		for k in st:
+			var n := int(w.rep[k])
+			var title: String = w.honour_title(k)
+			var to: int = Wasteland.HONOUR_FRIEND if n < Wasteland.HONOUR_FRIEND else Wasteland.HONOUR_WARDEN
+			_char_bar(col, WPlaces.SETTLEMENTS[k].name, float(n) / float(Wasteland.HONOUR_WARDEN), title if title != "" else "%d of %d toward Friend" % [n, to])
 
 
 # ------------------------------------------------------------------ the map
