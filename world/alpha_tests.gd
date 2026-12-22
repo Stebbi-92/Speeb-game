@@ -1453,3 +1453,535 @@ func alpha_padwheel() -> void:
 	await _frames(5)
 	_check("takes_up_again", not w.player.relics.holstered)
 	_done()
+
+
+## The mastery techniques (0.41): each gun's three, at ranks 3, 6 and 9, each against the same hand without it.
+func alpha_techniques() -> void:
+	_name = "techniques"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	var sk = wpn._skills()
+	w.player.max_health = 100000.0
+	w.player.health = 100000.0
+	_check("every_gun_teaches", ArmsDB.GUNS.keys().all(func(k): return WSkills.TECHNIQUES.has(k) and WSkills.TECHNIQUES[k].size() == 3))
+	# A gun in hand, at a rank
+	var take := func(g: String, lv: int) -> void:
+		if not g in w.arms.owned:
+			w.arms.owned.append(g)
+		w.arms[ArmsDB.GUNS[g].slot] = g
+		w.rearm()
+		for id in WSkills.TECHNIQUES:
+			sk.use[id] = WSkills.use_need(lv)
+		wpn._spec_cache.clear()
+		wpn.draw_named(g)
+		wpn._switch = 0.0
+		wpn._string = 0
+		wpn._climb = 0.0
+		wpn._bloom = 0.0
+		wpn._kick = 0.0
+		wpn._pull = 0.0
+		wpn._cool = 0.0
+		wpn._quiet = 1.0
+		wpn._aim = 0.0
+		wpn.shells = wpn.capacity()
+		wpn.reserve = 500
+		w.player.cur_speed = 0.0
+		w.player.crouch_k = 0.0
+	# A gun's own figure at a rank, over what the rank alone would make it
+	var fig := func(g: String, lv: int, key: String) -> float:
+		take.call(g, lv)
+		var plain := float(wpn.spec_of(g)[key])
+		var b: Dictionary = sk.use_bonus(g)
+		if key == "kick":
+			plain *= float(b.kick) * float(sk.kick_mult())
+		elif key == "reload_t":
+			plain *= float(b.reload)
+		elif key == "aim":
+			plain *= float(b.aim)
+		return float(wpn.spec()[key]) / plain
+	# The same question asked of the hand with and without technique n: the share it makes
+	var share := func(g: String, n: int, ask: Callable) -> float:
+		take.call(g, n * 3)
+		var with := float(ask.call())
+		wpn.spec().tech = n - 1
+		var without := float(ask.call())
+		wpn.spec().tech = n
+		return with / without
+	var near := func(what: String, got: float, want: float) -> void:
+		_check(what, absf(got - want) < 0.02, "%.3f, meant %.3f" % [got, want])
+	for q in [["lmg", 6, "reload_t", 0.7], ["minigun", 3, "spin", 0.7], ["minigun", 6, "slow", 0.8 / 0.6], ["shotgun", 6, "reload_t", 0.7],
+			["shotgun", 3, "rate", 0.9 * 1.3], ["shotgun", 9, "rate", 0.75], ["autoshotgun", 3, "reload_t", 0.75], ["hand_cannon", 3, "kick", 0.8],
+			["hand_cannon", 6, "reload_t", 0.65], ["carbine", 6, "aim", 1.25], ["carbine", 9, "rate", 0.85], ["sniper", 9, "rate", 0.95 * 0.75],
+			["pistol", 6, "reload_t", 0.7], ["revolver", 3, "reload_t", 0.7], ["rocket", 3, "reload_t", 0.75], ["rocket", 9, "reload_t", 0.5],
+			["flamer", 9, "range", 1.3]]:
+		near.call("%s_%d_%s" % [q[0], q[1], q[2]], fig.call(q[0], q[1], q[2]), q[3])
+		if q[1] in [3, 6] and not (q[0] == "shotgun" and q[2] == "rate"):
+			near.call("%s_%d_not_before" % [q[0], q[1]], fig.call(q[0], q[1] - 1, q[2]), 0.75 if q[0] == "rocket" and q[1] > 3 else 1.0)
+	take.call("flamer", 3)
+	near.call("flamer_wider", acos(float(wpn.spec().cone)) / acos(0.88), 1.15)
+	near.call("smg_hip", share.call("smg", 1, func(): return wpn.shot_spread()), 0.8)
+	near.call("smg_run", share.call("smg", 2, func():
+		w.player.cur_speed = 5.0
+		return wpn.shot_spread()), 1.0 / 1.4)
+	near.call("smg_mag_dump", share.call("smg", 3, func(): return wpn._held_climb()), 0.3)
+	take.call("smg", 9)
+	wpn._string = 10
+	near.call("smg_mag_dump_ends", wpn._held_climb(), 1.0)
+	near.call("mg_steady", share.call("machine_gun", 3, func():
+		wpn._aim = 1.0
+		return wpn._held_climb()), 0.7)
+	near.call("mg_tactical", share.call("machine_gun", 2, func():
+		wpn._reloading = false
+		wpn.shells = 5
+		wpn._start_reload()
+		var t := wpn._reload_t
+		wpn._reloading = false
+		return t), 0.75)
+	near.call("lmg_brace", share.call("lmg", 1, func():
+		w.player.crouch_k = 1.0
+		return wpn.heft_now() - 1.0), 0.6)
+	near.call("lmg_walking", share.call("lmg", 3, func():
+		w.player.crouch_k = 0.0
+		w.player.cur_speed = 3.0
+		return wpn.heft_now() - 1.0), 0.7)
+	near.call("minigun_sweep", share.call("minigun", 3, func(): return wpn.heft_now() - 1.0), 0.65)
+	var second := func():
+		wpn._string = 1
+		return wpn._string_kick(0.2)
+	near.call("auto_hold", share.call("autoshotgun", 2, second), 0.7)
+	near.call("carbine_double", share.call("carbine", 1, second), 0.7)
+	near.call("pistol_pair", share.call("pistol", 1, second), 0.6)
+	near.call("pistol_draw", share.call("pistol", 3, func(): return wpn._draw_time(0.35)), 1.0 / 1.5)
+	near.call("pistol9_short", share.call("pistol9", 1, func(): return wpn._held_climb()), 0.75)
+	near.call("pistol9_grip", share.call("pistol9", 2, func(): return wpn._held_climb()), 0.75)
+	near.call("pistol9_wander", share.call("pistol9", 3, func():
+		wpn._cool = 0.0
+		wpn._string = 0
+		wpn.shells = 10
+		var y0: float = w.player.yaw
+		wpn._try_fire()
+		return w.player.yaw - y0), 0.5)
+	near.call("rocket_steady", share.call("rocket", 2, func(): return wpn.sway_amp(false)), 0.6)
+	near.call("sniper_breath", share.call("sniper", 2, func():
+		wpn._breath = 1.0
+		wpn._gasp = 0.0
+		Input.action_press("run")
+		wpn._scope_drift(0.4, true)
+		Input.action_release("run")
+		return 1.0 - wpn._breath), 4.0 / 6.0)
+	near.call("revolver_fan", share.call("revolver", 3, func():
+		wpn._cool = 0.0
+		wpn.shells = 5
+		wpn._try_fire()
+		return wpn._cool), 0.7 / 0.95)
+	# The hand's own settling, over one step
+	var settles := func():
+		wpn._quiet = 0.2
+		wpn._climb = 1.0
+		wpn._kick = 0.0
+		wpn._process(0.02)
+		return 1.0 - wpn._climb
+	near.call("mg_settles", share.call("machine_gun", 1, settles), 2.0)
+	near.call("revolver_rolls", share.call("revolver", 2, func():
+		wpn._kick = 1.0
+		wpn._process(0.02)
+		return 1.0 - wpn._kick), 2.0)
+	# Two shells to a step, and one when only one will go in
+	take.call("autoshotgun", 9)
+	wpn.shells = wpn.capacity() - 3
+	var r0: int = wpn.reserve
+	wpn._reload_step()
+	var one: int = wpn.shells
+	wpn._reload_step()
+	_check("auto_double_feed", one == wpn.capacity() - 1 and wpn.shells == wpn.capacity() and wpn.reserve == r0 - 3, "%d, %d of %d, reserve %d of %d" % [one, wpn.shells, wpn.capacity(), wpn.reserve, r0])
+	take.call("flamer", 6)
+	var f0: int = wpn.shells
+	for k in 20:
+		wpn._cool = 0.0
+		wpn._try_fire()
+	_check("flamer_fuel", f0 - wpn.shells == 16, "20 licks used %d" % (f0 - wpn.shells))
+	# Both barrels: let go quickly it is one, held it is both
+	take.call("hand_cannon", 9)
+	wpn._both_t = 0.05
+	wpn._both_tick(0.02, false)
+	var left: int = wpn.shells
+	take.call("hand_cannon", 9)
+	wpn._both_t = 0.0
+	wpn._both_tick(0.2, true)
+	_check("both_barrels", left == 1 and wpn.shells == 0, "tapped leaves %d, held leaves %d" % [left, wpn.shells])
+	# The bolt: a green hand's eye leaves the glass to work it, a practised one's stays
+	var seen: Array = []
+	for lv in [0, 3]:
+		take.call("sniper", lv)
+		wpn.in_town = false
+		wpn.debug_aim = true
+		await _frames(40)
+		var up: float = wpn._aim
+		wpn._cool = 0.0
+		wpn._try_fire()
+		var least := 1.0
+		for k in 40:
+			await get_tree().process_frame
+			least = minf(least, wpn._aim)
+		seen.append(Vector2(up, least))
+	wpn.debug_aim = false
+	_check("sniper_glass", seen[0].x > 0.9 and seen[0].y < 0.6 and seen[1].x > 0.9 and seen[1].y > 0.9, str(seen))
+	# A rocket that strikes teaches the launcher, which it never did before
+	take.call("rocket", 0)
+	var foe = w.spawn_at("rusher", w.player.global_position + Vector3(0, 0.5, -14))
+	foe.hp = 100000.0
+	foe.set_meta("raid", true)
+	await _frames(20)
+	var u0 := float(sk.use.get("rocket", 0))
+	var rk := Arms.Rocket.new()
+	rk.owner_player = w.player
+	rk.dmg = 10.0
+	rk.vel = Vector3(0, -30, 0)
+	w.add_child(rk)
+	rk.global_position = foe.global_position + Vector3(0, 3, 0)
+	await get_tree().create_timer(1.0).timeout
+	_check("rocket_practises", float(sk.use.get("rocket", 0)) > u0, "%s -> %s" % [u0, sk.use.get("rocket", 0)])
+	# Learnt aloud, and only once
+	take.call("smg", 2)
+	sk.use["smg"] = WSkills.use_need(3) - 1
+	Game.main.hud._toast_queue.clear()
+	wpn._practise("smg", {foe: 1})
+	wpn._practise("smg", {foe: 1})
+	var said: Array = (Game.main.hud._toast_queue + [Game.main.hud.toast.text]).filter(func(x): return "Hip control" in x)
+	_check("announced", said.size() == 1, str(said))
+	print("ALPHA techniques text: ", WSkills.use_text(3, "smg"), " / ", WSkills.use_text(9, "smg"), " / ", WSkills.use_text(4, "blade"))
+	_done()
+
+
+## The town's reach (0.41): night danger grows with distance from a town's wall; a bare campfire wards only a few
+## paces and the night's walkers still come to it; a snug camp (roof and walls) keeps the night off; a night slept
+## in the open is light, and may be broken; two hours before dusk the nearest town is named.
+func alpha_reach() -> void:
+	_name = "reach"
+	await _ready_world()
+	var k := "cinderwick"
+	var tc: Vector3 = w.gpos(WPlaces.spos(k))
+	var r: float = WPlaces.SETTLEMENTS[k].radius
+	_check("band_town", w.reach_band(tc) == 0)
+	# Out along the bearing that stays longest on dry land, to the dark country
+	var far := Vector3.INF
+	for a in 24:
+		var dir := Vector3(cos(a * TAU / 24.0), 0, sin(a * TAU / 24.0))
+		var q: Vector3 = tc + dir * (r + 600.0)
+		if not w.terrain.is_water(q.x, q.z, 0.0) and w.reach_band(q) == 2 and not w.safe_at(q) and w.terrain.normal_at(q.x, q.z).y > 0.93:
+			far = w.gpos(Vector2(q.x, q.z))
+			break
+	_check("found_dark_country", far != Vector3.INF)
+	if far == Vector3.INF:
+		_done()
+		return
+	_check("band_roads", w.reach_band(tc + (far - tc).normalized() * (r + 300.0)) == 1)
+	w.player.place(far + Vector3(0, 1.0, 0), 0.0)
+	await _frames(30)
+	for e in w.enemies:
+		if is_instance_valid(e):
+			e.die(false)
+	w.builder._rq_build(1, "campfire", far, 0.0)
+	await _frames(5)
+	var fire := -1
+	for pid in w.pieces:
+		if w.pieces[pid].kind == "campfire" and w.pieces[pid].pos.distance_to(far) < 2.0:
+			fire = pid
+	_check("fire_built", fire >= 0 and w.burning(fire))
+	_check("bare_ward_close", w.base_at(far + Vector3(10, 0, 0)) == fire)
+	_check("bare_ward_small", w.base_at(far + Vector3(25, 0, 0)) < 0)
+	_check("bare_not_sheltered", not w.sheltered_at(far))
+	_check("bare_chests_whole", w.base_at(far + Vector3(30, 0, 0), 0.0, true) == fire)
+	# The night comes to a bare fire
+	w.nights = 3
+	w.clock = 22.0
+	w.night = true
+	var made: Array = w._night_wave()
+	_check("wave_at_bare_fire", made.size() > 0, "n=%d" % made.size())
+	await _frames(20)
+	var alive_in := 0
+	for e in made:
+		if is_instance_valid(e) and e.is_alive():
+			alive_in += 1
+	w._keep_safe()
+	var kept := 0
+	for e in made:
+		if is_instance_valid(e) and e.is_alive():
+			kept += 1
+	_check("bare_fire_keeps_none_out", kept == alive_in, "%d of %d" % [kept, alive_in])
+	for e in w.enemies:
+		if is_instance_valid(e):
+			e.die(false)
+	# A night slept here is light
+	w.rest = 10.0
+	await w._w_sleep_through()
+	_check("open_sleep_light", absf(w.rest - w.OPEN_REST) < 1.0, "rest=%.0f" % w.rest)
+	# A broken night: hours pass, the night goes on, something comes
+	w.clock = 22.0
+	w.night = true
+	w.rest = 10.0
+	var before: int = w.alive_count()
+	await w._w_sleep_broken(2.0)
+	await _frames(5)
+	_check("broken_hours", absf(w.clock - 24.0) < 0.05 or absf(w.clock) < 0.05, "clock=%.2f" % w.clock)
+	_check("broken_rest_partial", w.rest > 10.0 and w.rest <= w.OPEN_REST, "rest=%.0f" % w.rest)
+	_check("broken_wakes_foes", w.alive_count() > before, "%d -> %d" % [before, w.alive_count()])
+	for e in w.enemies:
+		if is_instance_valid(e):
+			e.die(false)
+	# Roof and walls make it snug: the whole ground, and the night stays off
+	var fwd := Vector3(0, 0, 1)
+	for spot in [Vector3(3, 0, 0), Vector3(-3, 0, 0), Vector3(0, 0, 3), Vector3(0, 0, -3)]:
+		var p: Vector3 = far + spot
+		w.builder._rq_build(1, "wall", Vector3(p.x, w.terrain.height_at(p.x, p.z), p.z), atan2(spot.x, spot.z))
+	w.builder._rq_build(1, "roof", far + Vector3(0, 3.0, 0), 0.0)
+	await _frames(5)
+	w._snug.clear()
+	var roofs := w.pieces.values().filter(func(pc): return pc.kind == "roof").size()
+	var walls := w.pieces.values().filter(func(pc): return pc.kind == "wall").size()
+	_check("snug", w.snug_fire(fire), "roofs=%d walls=%d" % [roofs, walls])
+	_check("snug_whole_ground", w.base_at(far + Vector3(30, 0, 0)) == fire)
+	_check("snug_sheltered", w.sheltered_at(far))
+	var made2: Array = w._night_wave()
+	_check("no_wave_at_snug", made2.is_empty(), "n=%d" % made2.size())
+	w.rest = 10.0
+	await w._w_sleep_through()
+	_check("snug_sleep_full", w.rest > 99.0, "rest=%.0f" % w.rest)
+	# Dread grows faster out here than on the roads, and not at all by a snug fire
+	w.clock = 22.0
+	w.night = true
+	var dr = w.dread
+	_check("dread_off_snug", dr.rate(far) < 0.0)
+	var road: Vector3 = tc + (far - tc).normalized() * (r + 300.0)
+	var out: Vector3 = far + (far - tc).normalized() * 60.0
+	_check("dread_faster_far", w.reach_band(out) >= 2 and dr.rate(out) > dr.rate(road), "band %d: %.3f vs %.3f" % [w.reach_band(out), dr.rate(out), dr.rate(road)])
+	# In the town, no wave comes
+	w.player.place(tc + Vector3(3, 1.0, 3), 0.0)
+	await _frames(30)
+	var made3: Array = w._night_wave()
+	_check("no_wave_in_town", made3.is_empty())
+	# Two hours before dusk, out on the roads: the nearest town is named and marked
+	w.player.place(w.gpos(Vector2(road.x, road.z)) + Vector3(0, 1.0, 0), 0.0)
+	await _frames(30)
+	w.night = false
+	w.clock = w.weather.dusk() - 1.5
+	w._dusk_warned = -1
+	w.dusk_mark = []
+	w._dusk_tick()
+	_check("dusk_mark", not w.dusk_mark.is_empty() and str(w.dusk_mark[1]) == WPlaces.SETTLEMENTS[k].name, str(w.dusk_mark))
+	# A lit beacon's night ground is the smaller one
+	_check("beacon_night_smaller", WPlaces.BEACON_NIGHT < WPlaces.BEACON_SAFE)
+	_done()
+
+
+## What a town is for (0.41, WTowns): the smith, the healer, the coffer, the week's needs, the caravan, the night at
+## the wall, and a town grown with its standing.
+func alpha_towns() -> void:
+	_name = "towns"
+	await _ready_world()
+	var t: WTowns = w.towns
+	var k := "cinderwick"
+	var tc: Vector3 = w.gpos(WPlaces.spos(k))
+	w.player.place(tc + Vector3(3, 1.0, 3), 0.0)
+	await _frames(30)
+	w.inv.add("salt", 200)
+	# The smith
+	var guns: Array = t._guns()
+	_check("has_guns", not guns.is_empty(), str(guns))
+	var a: Dictionary = Game.arms_now()
+	if not a.get("cond") is Dictionary:
+		a["cond"] = {}
+	for g in guns:
+		a.cond[g] = 30.0
+	var cost := t.care_cost()
+	var salt0: int = w.inv.count("salt")
+	t.care(k)
+	_check("care_new", guns.all(func(g): return Arms.cond_of(g) >= 99.9), "cost=%d" % cost)
+	_check("care_paid", w.inv.count("salt") == salt0 - cost)
+	_check("care_nothing_left", t.care_cost() == 0)
+	# The healer
+	w.player.health = 10.0
+	w.rest = 20.0
+	t.tend()
+	_check("tend_health", w.player.health >= w.player.max_health - 0.1)
+	_check("tend_rest", w.rest >= 54.0, "rest=%.0f" % w.rest)
+	# The coffer
+	_check("no_coffer_yet", not t.has_coffer(k))
+	t.coffer(k)
+	await _frames(5)
+	_check("coffer_made", t.has_coffer(k) and (w.containers[t.coffer_id(k)] as Array).size() == WTowns.COFFER_SLOTS)
+	w.ui.close_all()
+	# The week's needs
+	var nd: Array = t.needs(k)
+	_check("needs_three", nd.size() == 3, str(nd))
+	_check("needs_same_twice", str(t.needs(k)) == str(nd))
+	var own := str(w.HOME_STEP_STUFF.get(w.land_at(tc), ""))
+	_check("needs_not_own", not nd.any(func(n): return n[0] == own))
+	w.inv.add(nd[0][0], int(nd[0][1]))
+	var coin0: int = w.inv.count("coin")
+	var rep0 := int(w.rep.get(k, 0))
+	t.needs_talk(k)
+	await _frames(3)
+	_check("need_paid", w.inv.count("coin") == coin0 + int(nd[0][1]) * int(nd[0][2]))
+	_check("need_flagged", w.flags.has(t.need_flag(k, 0)))
+	_check("need_standing", int(w.rep.get(k, 0)) == rep0 + WTowns.NEED_REP, "%d -> %d" % [rep0, int(w.rep.get(k, 0))])
+	# The caravan: every road safe, out an hour after dawn
+	for tk in WPlaces.SETTLEMENTS:
+		w.safety[tk] = 100
+	w.night = false
+	var c := t.caravan_today()
+	_check("caravan_today", not c.is_empty())
+	if not c.is_empty():
+		w.clock = float(c.out) - 0.2
+		_check("caravan_not_yet", t.caravan_along(c) < 0.0)
+		var half_h: float = float(c.len) * 0.55 / WTowns.CARAVAN_SPEED / w.DAY_SECONDS * 24.0
+		w.clock = float(c.out) + half_h
+		var along := t.caravan_along(c)
+		_check("caravan_halfway", along > float(c.len) * 0.5 and along < float(c.len), "%.0f of %.0f" % [along, float(c.len)])
+		var at := t.caravan_pos(c, along)
+		w.player.place(at + Vector3(4, 1.0, 0), 0.0)
+		await _frames(40)
+		t.local_tick(0.1)
+		_check("caravan_seen", is_instance_valid(t._node) and t._node.global_position.distance_to(at) < 1.0)
+		_check("caravan_marked", not t.caravan_mark().is_empty())
+		t.host_caravan(1.0)
+		_check("caravan_set_upon", not t._ambush.is_empty(), "foes=%d" % t._ambush.size())
+		t.host_caravan(1.0)
+		var held := t.held
+		_check("caravan_held", held > 0.0 and t.caravan_along(c) < along + 0.1)
+		for e in t._ambush:
+			if is_instance_valid(e):
+				e.die(false)
+		await _frames(3)
+		# To the end of its road, the pilgrim walking with it
+		var end_at := t.caravan_pos(c, float(c.len))
+		w.player.place(end_at + Vector3(4, 1.0, 0), 0.0)
+		await _frames(40)
+		var coin1: int = w.inv.count("coin")
+		w.clock = float(c.out) + (float(c.len) / WTowns.CARAVAN_SPEED + t.held + 5.0) / w.DAY_SECONDS * 24.0
+		t.host_caravan(1.0)
+		await _frames(3)
+		_check("caravan_paid", w.inv.count("coin") == coin1 + WTowns.CARAVAN_COIN, "%d -> %d" % [coin1, w.inv.count("coin")])
+	# The night at the wall: its roads gone dangerous, one of the fellowship inside
+	w.player.place(tc + Vector3(3, 1.0, 3), 0.0)
+	await _frames(30)
+	for e in w.enemies:
+		if is_instance_valid(e):
+			e.die(false)
+	w.safety[k] = 5
+	w.night = true
+	w.clock = 22.0
+	w.nights = 4
+	_check("wall_night", t.wall_night(k))
+	for i in 25:
+		t.host_wall(1.0)
+	var s: Dictionary = t._wall.get(k, {})
+	_check("wall_came", int(s.get("n", 0)) >= 1 and not (s.get("foes", []) as Array).is_empty(), str(s.get("n", 0)))
+	await _frames(20)
+	var still := (s.get("foes", []) as Array).filter(func(e): return is_instance_valid(e) and e.is_alive()).size()
+	w._keep_safe()
+	var after := (s.get("foes", []) as Array).filter(func(e): return is_instance_valid(e) and e.is_alive()).size()
+	_check("wall_foes_not_taken", after == still, "%d -> %d" % [still, after])
+	for e in s.get("foes", []):
+		if is_instance_valid(e):
+			e.die(false)
+	t.host_wall(1.0)
+	var rep1 := int(w.rep.get(k, 0))
+	t.dawn_wall()
+	await _frames(3)
+	_check("wall_held_standing", int(w.rep.get(k, 0)) > rep1, "%d -> %d" % [rep1, int(w.rep.get(k, 0))])
+	# A town grows: the stable at FRIEND, the warden's lamps at WARDEN, and the watch reaches further
+	var edge: Vector3 = tc + Vector3(0, 0, float(WPlaces.SETTLEMENTS[k].radius) + w.TOWN_SAFE + 10.0)
+	_check("watch_short_before", not w.town_watch_at(edge))
+	w.rep[k] = WTowns.WARDEN
+	t.grow_tick()
+	_check("stable_up", (t._built.get(k, {}) as Dictionary).has("stable"))
+	_check("lamps_up", (t._built.get(k, {}) as Dictionary).has("lamps"))
+	_check("watch_further", w.town_watch_at(edge))
+	# The talk is better after dark: two rumours at the inn
+	var known0: int = w._rumoured.size()
+	w.night = true
+	w.inn_talk(k)
+	_check("inn_two_at_night", w._rumoured.size() == known0 + 2, "%d -> %d" % [known0, w._rumoured.size()])
+	_done()
+
+
+## The city (0.41): Saint Hesk's Crossing within a stone wall; the ground within it clear of ruins and resource
+## spots; its great gates shut at the dusk bell and open at a knock only to those it knows or will take a toll from;
+## the quarters turn the cast-out away until the little towns speak for them; the pit's three rounds pay.
+func alpha_city() -> void:
+	_name = "city"
+	await _ready_world()
+	var k: String = w.city_key()
+	_check("city_is_hesk", k == "hesk")
+	var c: Vector3 = w.gpos(WPlaces.spos(k))
+	var R: float = WPlaces.SETTLEMENTS[k].radius
+	_check("watch_covers_quarters", w.settlement_at(c + Vector3(0, 0, R - 5.0)) == k and w.settlement_at(c + Vector3(R + 40.0, 0, 0)) == "")
+	var ruins_in := w.ruins.filter(func(r): return Vector2(r.pos.x, r.pos.z).distance_to(Vector2(c.x, c.z)) < R + 10.0).size()
+	_check("no_ruins_inside", ruins_in == 0, "n=%d" % ruins_in)
+	var nodes_in := w.nodes.filter(func(nd): return Vector2(nd.pos.x, nd.pos.z).distance_to(Vector2(c.x, c.z)) < R and is_instance_valid(nd.node) and nd.node.position.y > nd.pos.y - 100.0).size()
+	_check("no_spots_inside", nodes_in == 0, "n=%d" % nodes_in)
+	var plan: Array = w._city_plan(k)
+	var houses := plan.filter(func(b): return b.kind == "house").size()
+	_check("houses", houses >= 30, "n=%d" % houses)
+	var outer: Array = (w.gates.get(k, []) as Array).filter(func(g): return g.get("outer", false))
+	_check("great_gates", outer.size() == 2)
+	_check("city_inn_bed", w.inn_beds.any(func(b): return (b as Vector3).distance_to(c) > 50.0 and (b as Vector3).distance_to(c) < R))
+	_check("pit_placed", w.city_pit != Vector3.INF)
+	# The quarters turn the cast-out away
+	for tk in w.rep.keys():
+		w.rep[tk] = 0
+	w.lit.clear()
+	_check("refused_at_first", w.towns.refuses("odile") and not w.towns.refuses("hesk_marro" if WPlaces.PEOPLE.has("hesk_marro") else "orla"))
+	w.rep["cinderwick"] = 10
+	_check("served_once_spoken_for", not w.towns.refuses("odile"))
+	w.rep["cinderwick"] = 0
+	# The great gates at night
+	var gi := (w.gates[k] as Array).find(outer[0])
+	w.night = true
+	w.clock = 22.0
+	w._gates_tick(1.0)
+	_check("shut_at_night", outer[0].leaf.visible)
+	w.inv.add("salt", 40)
+	w._knock(k, gi)
+	w._gates_tick(0.1)
+	_check("cast_out_refused", outer[0].leaf.visible)
+	w.rep["cinderwick"] = 10
+	var salt0: int = w.inv.count("salt")
+	w._knock(k, gi)
+	w._gates_tick(0.1)
+	_check("toll_opens", not outer[0].leaf.visible and w.inv.count("salt") == salt0 - w.CITY_TOLL)
+	w._gate_open_t.clear()
+	w.rep[k] = w.CITY_KNOWN
+	salt0 = w.inv.count("salt")
+	w._gates_tick(0.1)
+	w._knock(k, gi)
+	w._gates_tick(0.1)
+	_check("known_opens_free", not outer[0].leaf.visible and w.inv.count("salt") == salt0)
+	w.night = false
+	w.clock = 12.0
+	w._gates_tick(0.1)
+	_check("open_by_day", not outer[0].leaf.visible)
+	# The pit: three rounds, and paid
+	w.player.place(w.city_pit + Vector3(0, 1.0, 0), 0.0)
+	await _frames(40)
+	for e in w.enemies:
+		if is_instance_valid(e):
+			e.die(false)
+	var coin0: int = w.inv.count("coin")
+	w.towns.pit_ask()
+	var rounds := 0
+	for s in 120:
+		w.towns.host_pit(1.0)
+		if w.towns._pit.is_empty():
+			break
+		rounds = int(w.towns._pit.round)
+		for e in w.towns._pit.foes:
+			if is_instance_valid(e):
+				e.die(false)
+		await _frames(1)
+	await _frames(3)
+	_check("pit_rounds", rounds == WTowns.PIT_ROUNDS, "rounds=%d" % rounds)
+	_check("pit_paid", w.inv.count("coin") == coin0 + WTowns.PIT_COIN, "%d -> %d" % [coin0, w.inv.count("coin")])
+	print("ALPHA city plan=%d houses=%d nodes_in_scene=%d" % [plan.size(), houses, w.get_child_count()])
+	_done()

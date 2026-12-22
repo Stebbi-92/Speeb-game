@@ -150,8 +150,8 @@ func road_at(x: float, z: float) -> float:
 
 
 ## A flat place: [centre, radius]. Its height is the land's own at the centre.
-func add_flat(c: Vector2, radius: float) -> void:
-	flats.append([c, radius])
+func add_flat(c: Vector2, radius: float, outer := -1.0) -> void:
+	flats.append([c, radius, outer])
 
 
 func _raw(x: float, z: float) -> float:
@@ -233,7 +233,7 @@ func generate() -> void:
 		var c: Vector2 = f[0]
 		var radius: float = f[1]
 		var target := _raw(c.x, c.y)
-		var outer := radius * 2.4
+		var outer: float = float(f[2]) if f.size() > 2 and float(f[2]) > radius else radius * 2.4
 		var i0 := clampi(int((c.x - outer + half) / CELL), 0, N)
 		var i1 := clampi(int((c.x + outer + half) / CELL) + 1, 0, N)
 		var j0 := clampi(int((c.y - outer + half) / CELL), 0, N)

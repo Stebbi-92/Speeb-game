@@ -26,7 +26,7 @@ func sheltered(p: Vector3) -> bool:
 	if w.hall and w.hall.inside(p):
 		return true
 	# a lit campfire's ground (a base) or a torch's keeps it off too, as it keeps the forms off
-	return w.near_fire(p, 10.0) or w.settlement_at(p, 6.0) != "" or w.base_at(p) >= 0
+	return w.near_fire(p, 10.0) or w.settlement_at(p, 6.0) != "" or w.base_at(p) >= 0 or w.sheltered_at(p)
 
 
 func rate(p: Vector3) -> float:
@@ -34,7 +34,7 @@ func rate(p: Vector3) -> float:
 		return -2.0 if w.night else -1.0
 	if w.near_bearer(p):
 		return -0.5   # a Lantern-bearer walks with you: the dark keeps back
-	var r: float = RISE * TIER_RATE[clampi(w.tier_at(p), 1, TIER_RATE.size()) - 1]
+	var r: float = RISE * TIER_RATE[clampi(w.tier_at(p), 1, TIER_RATE.size()) - 1] * float(w.REACH_DREAD[w.reach_band(p)])   # the town's reach (0.41)
 	var rl = w.player.get("relics")
 	if rl and rl.lantern_lit:
 		r *= 0.5

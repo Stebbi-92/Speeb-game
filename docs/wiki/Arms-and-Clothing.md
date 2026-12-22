@@ -49,6 +49,29 @@ Ammunition is made at a workbench (see [[Making]]). Each gun throws spent cases 
 - **Hold your breath.** Behind a scope, hold Sprint (Shift) to steady it for a few seconds.
 - **Practice.** Each gun and the blade get better the more you hit with them, through ten ranks. A hit counts 1 and a kill 5; misses teach nothing, and practice never fades. With a gun you do not know, the kick is harder, loading is slower, a held burst climbs more, the first shot after a pause may flinch, and single-shot guns cannot be fired as fast. You start out knowing the shotgun and the pistol a little.
 
+### Techniques
+
+Each gun teaches three techniques as you practise with it: the first at Seasoned, the second at Veteran and the last at Legend. They are listed on the gun's card in the Arms tab.
+
+| Gun | Seasoned (rank 3) | Veteran (rank 6) | Legend (rank 9) |
+|---|---|---|---|
+| SMG | **Hip control:** shots from the hip go 20% truer | **Run and gun:** walking does not spoil your aim | **Mag dump:** the first ten rounds of a burst barely climb |
+| Machine Gun | **Short bursts:** the climb settles twice as fast between bursts | **Tactical reload:** 25% quicker with a round still in the chamber | **Rock steady:** down the sights it climbs 30% less |
+| Belt Gun | **Brace:** crouched, its weight bucks 40% less | **Belt man:** a new belt goes in 30% quicker | **Walking fire:** on the move, its weight bucks 30% less |
+| Minigun | **Spin control:** it spins up 30% quicker | **Lean into it:** it slows you half as much | **Sweep:** its weight bucks 35% less |
+| Pump Shotgun | **Pump on the recoil:** 10% quicker between shots | **Two at a time:** shells go in 30% quicker | **Slam fire:** pumped as fast as the arm can go |
+| Autoshotgun | **Quad load:** shells go in 25% quicker | **Hold the line:** shots after the first kick 30% less | **Double feed:** two shells go in at a time |
+| Hand Cannon | **Brace it:** 20% less kick | **Snap reload:** 35% quicker to load | **Both barrels:** hold fire to let both go at once |
+| Sunglass Carbine | **Double tap:** a quick second shot kicks 30% less | **Natural point:** 20% quicker to the eye | **Rapid aimed fire:** 15% quicker between shots than the gun was made for |
+| Sniper Rifle | **Stay on glass:** work the bolt without leaving the sights | **Breath control:** hold your breath half as long again | **Fast bolt:** the bolt is worked 25% quicker |
+| Pistol | **Controlled pair:** a quick second shot kicks 40% less | **Speed reload:** 30% quicker to load | **Gunslinger:** drawn half as quick again |
+| Auto Pistol | **Trigger control:** the first five rounds climb 25% less | **Two-hand grip:** it climbs 25% less | **Ride the climb:** it wanders sideways half as much |
+| Revolver | **Speed loader:** 30% quicker to load | **Roll with it:** the muzzle comes down twice as fast | **Fan the hammer:** from the hip, 30% quicker between shots |
+| Rocket Launcher | **Quick load:** 25% quicker to load | **Steady tube:** the sights sway 40% less | **Hot loader:** loaded in half the time |
+| Flamethrower | **Sweep:** the flame is 15% wider | **Fuel discipline:** a fifth less fuel | **Wall of fire:** it reaches 30% further |
+
+Until you learn **Stay on glass**, working the Sniper Rifle's bolt takes your eye off the sights for a moment.
+
 ### Handling
 
 - **Fire modes.** The SMG and Machine Gun fire full auto, in bursts of three, or single shots. The Auto Pistol and Belt Gun fire full auto or single.

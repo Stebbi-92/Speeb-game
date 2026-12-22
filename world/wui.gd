@@ -1742,6 +1742,7 @@ func _gun_view(side: VBoxContainer, a: Dictionary, g: String, bench: bool) -> vo
 	side.add_child(head)
 	_carry_line(side, a, g)
 	side.add_child(_practice_line(g))
+	side.add_child(_tech_lines(g))
 	side.add_child(_shot_line())
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 20)
@@ -1763,10 +1764,13 @@ func _gun_view(side: VBoxContainer, a: Dictionary, g: String, bench: bool) -> vo
 		_stat(left, "Condition", "%d%%" % int(ceil(cond)), clampf(cond / 100.0, 0.02, 1.0))
 		if cond < Arms.JAM_FROM:
 			left.add_child(_label("Worn: it may jam.", 14, DIM))
-		if cond < 99.0:
+		# A bench in the field gets the grit out, up to WTowns.FIELD_CLEAN; a town's smith makes it as new (0.41)
+		if cond < WTowns.FIELD_CLEAN - 1.0:
 			var cc: Dictionary = _acost(Arms.CLEAN_COST)
-			left.add_child(_secondary("Clean and oil it", func(): _arms_pay(Arms.CLEAN_COST, func(): a.cond[g] = 100.0), bench and w.stock_has_all(cc)))
+			left.add_child(_secondary("Clean and oil it", func(): _arms_pay(Arms.CLEAN_COST, func(): a.cond[g] = maxf(Arms.cond_of(g), WTowns.FIELD_CLEAN)), bench and w.stock_has_all(cc)))
 			left.add_child(_cost_line(cc))
+		if cond < 99.0:
+			left.add_child(_label("A town's smith can make it as new.", 14, DIM))
 	if t < WArms.TIERS.size() - 1 and not _tier_known(t + 1):
 		left.add_child(_label("%s needs %s." % [WArms.TIERS[t + 1], Items.iname(WArms.TIER_NEEDS[t + 1])], 14, DIM))
 	elif t < WArms.TIERS.size() - 1:
@@ -1920,9 +1924,22 @@ func _practice_line(id: String) -> Control:
 	bar.add_theme_stylebox_override("background", bg)
 	bar.add_theme_stylebox_override("fill", fg)
 	row.add_child(bar)
-	row.add_child(_label(WSkills.use_text(lv), 13, DIM))
+	row.add_child(_label(WSkills.use_text(lv, id), 13, DIM))
 	row.tooltip_text = "You get better with a weapon by using it."
 	return row
+
+
+## What a gun teaches, at ranks 3, 6 and 9: bright once learnt.
+func _tech_lines(g: String) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	var got: int = w.skills.techs(g)
+	var all: Array = WSkills.TECHNIQUES.get(g, [])
+	for i in all.size():
+		var known := i < got
+		var at: String = WSkills.USE_RANKS[(i + 1) * WSkills.TECH_EVERY]
+		box.add_child(_wrap("%s: %s%s" % [all[i][0], all[i][1], "" if known else " (at %s)" % at], 13, GOLD if known else DIM, 540))
+	return box
 
 
 ## The gun skill, grown by shooting with any gun: the rank, a bar to the next, and how far shots still wander.
@@ -2923,7 +2940,15 @@ func _talk(text: String) -> void:
 	var opts := VBoxContainer.new()
 	opts.add_theme_constant_override("separation", 5)
 	var n := 1
-	for o in w.quests.talk_options(_talking) + w.wanted.talk_options(str(pd.get("at", ""))) + w.festivals.talk_options(_talking) + (w.afterward.talk_options(_talking) if w.afterward else []):
+	if w.towns and w.towns.refuses(_talking):
+		# The city's quarters turn the cast-out away until the little towns speak for them (0.41)
+		var no := _wrap(w.towns.refusal(_talking), 18, DIM, 1000)
+		opts.add_child(no)
+		opts.add_child(_action("Farewell.", close_all, "Esc", DIM))
+		_body.add_child(opts)
+		_talk_keys = opts
+		return
+	for o in w.quests.talk_options(_talking) + w.wanted.talk_options(str(pd.get("at", ""))) + w.festivals.talk_options(_talking) + (w.afterward.talk_options(_talking) if w.afterward else []) + (w.towns.talk_options(_talking) if w.towns else []):
 		var cb: Callable = o[1]
 		opts.add_child(_action(o[0], func(): _talk(cb.call()), str(n), GOLD))
 		n += 1
@@ -3962,6 +3987,13 @@ func _draw_rest() -> void:
 	elif w.night:
 		var t := "Sleep until dawn?" if not Net.online else ("Sleep until dawn? Everyone must lie down by a fire or a bedroll before the night passes." if Net.pilgrims().size() <= 4 else "Sleep until dawn? Three in four of the fellowship must lie down by a fire or a bedroll.")
 		_body.add_child(_wrap(t, 20, PALE))
+		# The town's reach (0.41): out in the open the night may be broken, and the rest is light
+		var here: Vector3 = w.player.global_position
+		if not w.sheltered_at(here):
+			var b: int = w.reach_band(here)
+			var odds := int(round(float(w.REACH_BROKEN[b]) * 100.0))
+			_body.add_child(_wrap("You are out in %s, with no roof or walls about the fire. You will sleep light%s." % [w.REACH_NAMES[b],
+				(", and there is about a %d in 100 chance something finds you before dawn" % odds) if odds > 0 else ""], 18, DIM))
 		if w._my_vote:
 			_body.add_child(_action("Get up", func(): w.vote_sleep(false); _draw_rest()))
 		else:
@@ -4990,6 +5022,11 @@ class Compass extends Control:
 			marks.append([wm[0], Color(0.95, 0.45, 0.35), 6.5, wm[1]])
 		for fm in w.festivals.marks():
 			marks.append([fm[0], Color(1.0, 0.78, 0.4), 6.5, fm[1]])
+		if w.towns and not w.towns.caravan_mark().is_empty():
+			var cm: Array = w.towns.caravan_mark()
+			marks.append([cm[0], Color(0.85, 0.9, 0.55), 6.0, cm[1]])   # the day's caravan, near (0.41)
+		if not w.dusk_mark.is_empty():
+			marks.append([w.dusk_mark[0], Color(0.95, 0.72, 0.45), 6.5, w.dusk_mark[1]])   # the nearest town, at dusk (0.41)
 		for sg in w.signals_now():
 			marks.append([sg[0], Color(sg[1].r, sg[1].g, sg[1].b).lightened(0.35), 7.0, "%s's smoke" % Net.name_of(int(sg[2])) if Net.online else "Smoke"])
 		for m in w.map_marks:

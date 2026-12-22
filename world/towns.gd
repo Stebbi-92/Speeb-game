@@ -1,0 +1,773 @@
+class_name WTowns
+extends RefCounted
+## What a town is for (0.41), beyond its notices and its festival:
+##   - the smith sees to your guns: a field bench only cleans a gun to FIELD_CLEAN; in town it is made as new;
+##   - the healer tends you: health, a sleeping draught's rest, the dread and the ringing ears taken off;
+##   - a coffer at the town: a chest kept for the fellowship behind its walls, safe from the night's raids;
+##   - what the town needs this week: three goods it pays over the odds for, most of them from other lands;
+##   - caravans: at first light one goes out from a town with safe roads to its neighbour along the old road.
+##     Walk with it; past halfway it is set upon, and it stops until its foes are down; those with it when it
+##     comes in are paid;
+##   - the night at the wall: when its roads are dangerous, on the great night, and now and then besides, the
+##     night comes to a town's wall while one of the fellowship is inside; those who hold it are thought better of;
+##   - a town grows with its standing: a stable by the gate for your cat (FRIEND), and the warden's lamps along
+##     its wall (WARDEN), which carry its watch further out.
+## The needs and the caravan's road are drawn from the day and the world's seed, so every machine knows them
+## without being told; only what is done (a need filled, a caravan held up) is shared.
+
+var w
+
+const FIELD_CLEAN := 80.0      ## a gun cleaned at a bench in the field comes back to this condition, no better
+const CARE_PER := 8.0          ## a smith asks a salt for each this many points of wear, on all the guns at once
+const CARE_MIN := 3
+const TEND_COST := 5           ## salt for the healer's tending
+const TEND_REST := 35.0        ## rest her sleeping draught gives
+const COFFER_COST := 10        ## salt to take a coffer at a town, once for the fellowship
+const COFFER_SLOTS := 16
+
+const NEEDS_N := 3
+const NEED_STUFF := ["oil", "red_iron", "heartwood", "salt_crystal", "tar", "obsidian"]
+const NEED_COMMON := ["hide", "raw_meat", "cloth", "scrap", "wood", "feather", "bandage"]
+const NEED_REP := 2
+
+const CARAVAN_SPEED := 1.6     ## paces a second, the pace of an ox-cart on the old road
+const CARAVAN_OUT := 1.0       ## hours after dawn it leaves
+const CARAVAN_NEAR := 45.0     ## within this of it, one walks with it
+const CARAVAN_COIN := 12
+const CARAVAN_REP := 2
+const CARAVAN_AMBUSH := 0.5    ## how far along the road it is set upon
+
+const WALL_EVERY := 100.0      ## seconds between the night's comings at a wall
+const WALL_MAX := 4            ## at most this many in a night, at one town
+const WALL_PLAIN := 0.12       ## the chance, on a plain night from the third, that the night comes to a wall anyway
+const WALL_PER_REP := 5        ## a standing for each this many put down at the wall, up to WALL_REP_MAX
+const WALL_REP_MAX := 3
+
+const FRIEND := 5              ## standing for the stable (as Wasteland.HONOUR_FRIEND)
+const WARDEN := 12             ## and for the warden's lamps (as Wasteland.HONOUR_WARDEN)
+const LAMPS_REACH := 20.0      ## the warden's lamps carry a town's watch this much further
+
+
+func _init(world) -> void:
+	w = world
+
+
+# ------------------------------------------------------------------ talk
+
+## What one may ask of this person, by their trade: [line, callable that returns what they say].
+func talk_options(pid: String) -> Array:
+	var pd: Dictionary = WPlaces.PEOPLE.get(pid, {})
+	var k := str(pd.get("at", ""))
+	if not WPlaces.SETTLEMENTS.has(k):
+		return []
+	var role := str(pd.get("role", ""))
+	var out: Array = []
+	if refuses(pid):
+		return out
+	match role:
+		"archivist":
+			out.append(["Read me what the Order wrote of this land. (%d coin)" % ARCHIVE_COST, func(): return archive()])
+		"captain":
+			out.append(["Will the night come to the wall?", func(): return captain(k)])
+		"pitmaster":
+			out.append(["Put me in the pit.", func(): return pit_ask()])
+	if role == "smith" or (role == "trader" and not w._town_has_role(k, "smith")):
+		var cost := care_cost()
+		if cost > 0:
+			out.append(["See to my guns. (%d salt)" % cost, func(): return care(k)])
+	if role == "healer":
+		out.append(["Tend me. (%d salt)" % TEND_COST, func(): return tend()])
+	if role in ["elder", "trader", "warden", "quartermaster"] or (role != "healer" and not _has_any(k, ["elder", "trader"])):
+		out.append(["Open the fellowship's coffer here." if has_coffer(k) else "Keep a coffer for us here. (%d salt)" % COFFER_COST, func(): return coffer(k)])
+	if role in ["trader", "quartermaster", "elder"]:
+		out.append(["What does the town need?", func(): return needs_talk(k)])
+		var c := caravan_today()
+		if not c.is_empty() and c.from == k:
+			out.append(["Is a caravan going out?", func(): return caravan_talk(c)])
+	if role == "elder" and stable_here(k):
+		out.append(["Stable my cat.", func(): return stable(k)])
+	return out
+
+
+## Whether this one of the city's quarters turns the fellowship away: the cast-out are not served there until the
+## little towns speak for them (Wasteland.city_earned).
+func refuses(pid: String) -> bool:
+	var pd: Dictionary = WPlaces.PEOPLE.get(pid, {})
+	return bool(pd.get("city", false)) and not w.city_earned()
+
+
+const REFUSALS := [
+	"\"We do not serve the cast-out here. Go and be useful to the little towns. Word gets back.\"",
+	"\"Not to you. Not yet. The Crossing's old ward will trade with anyone; the quarters will not.\"",
+	"\"The city has its own to look after. Come back when someone outside the wall will vouch for you.\"",
+]
+
+func refusal(pid: String) -> String:
+	return REFUSALS[absi(hash(pid)) % REFUSALS.size()]
+
+
+# ------------------------------------------------------------------ the archive, the captain, the pit
+
+const ARCHIVE_COST := 5
+const ARCHIVE_FINDS := 3
+const PIT_ROUNDS := 3
+const PIT_COIN := 15
+
+func archive() -> String:
+	if w.inv.count("coin") < ARCHIVE_COST:
+		return "\"%d coin for the reading. The lamps do not fill themselves.\"" % ARCHIVE_COST
+	var me: Vector3 = w.player.global_position
+	var left: Array = w.ruins.filter(func(r): return not r.has("isle") and not w.known_ruins.has(r.id))
+	if left.is_empty():
+		return "\"There is nothing in the Order's papers that you have not walked over already.\""
+	w.inv.take("coin", ARCHIVE_COST)
+	left.sort_custom(func(a, b): return me.distance_to(a.pos) < me.distance_to(b.pos))
+	var names: Array = []
+	for i in mini(ARCHIVE_FINDS, left.size()):
+		var r: Dictionary = left[i]
+		w.known_ruins[r.id] = true
+		w._rumoured[r.id] = true
+		names.append("%s, %s" % [r.name, WPlaces.dir_word(Vector2(me.x, me.z), Vector2(r.pos.x, r.pos.z))])
+	return "He reads from three brittle sheets, slowly, tracing the lines with a finger: %s. They are marked on your map." % "; ".join(names)
+
+
+func captain(k: String) -> String:
+	if w.night:
+		return "\"It is already night. Get on the wall or get under a roof.\""
+	var will: bool = w.safety_of(k) < w.SAFETY_PLEA
+	return ("\"Tonight? The roads are bad enough that something will try the gates. If you are inside, be on the wall when the bell goes. The city remembers who was.\"" if will
+		else "\"Most nights the wall is quiet. Not all. When our bell rings after dark, come up. The city remembers who was there.\"")
+
+
+var _pit := {}   ## the host's: {"round", "foes", "by"} while a fight is on
+
+func pit_ask() -> String:
+	if w.night:
+		return "\"The pit is shut after the bell. Come back by day.\""
+	if not _pit.is_empty():
+		return "\"There is a fight on. Wait your turn.\""
+	w.shared("_w_town", ["pit_start", [Net.me()]])
+	return "\"Three rounds. Walk in when you hear the gate in the floor. If you walk out, you have lost.\" (The pit is in the south-west quarter.)"
+
+
+## The host, each second: the pit's rounds, one after another, while the fighter stays in it.
+func host_pit(_delta: float) -> void:
+	if _pit.is_empty() or w.city_pit == Vector3.INF:
+		return
+	var who: Node3D = null
+	for t in w.targets():
+		if w.pid_of(t) == int(_pit.by):
+			who = t
+	_pit.t = float(_pit.get("t", 0.0)) + 1.0
+	if who == null or (float(_pit.t) > 30.0 and who.global_position.distance_to(w.city_pit) > 14.0) or w.night:
+		for e in _pit.foes:
+			if is_instance_valid(e):
+				e.die(false)
+		w.shared("_w_town", ["pit_over", [int(_pit.by), false]])
+		_pit = {}
+		return
+	if float(_pit.t) < 20.0 or who.global_position.distance_to(w.city_pit) > 12.0 and int(_pit.round) == 0:
+		return   # time to walk there, and in
+	var live: Array = (_pit.foes as Array).filter(func(e): return is_instance_valid(e) and e.is_alive())
+	if not live.is_empty():
+		return
+	if int(_pit.round) >= PIT_ROUNDS:
+		w.shared("_w_town", ["pit_over", [int(_pit.by), true]])
+		_pit = {}
+		return
+	_pit.round = int(_pit.round) + 1
+	var roster: Array = w.forms_at(w.city_pit)
+	var foes: Array = []
+	for i in 2 + int(_pit.round) * 2:
+		var e = w._spawn_near(roster[randi() % roster.size()], w.city_pit, 3.0, 7.0, true)
+		if e:
+			e.set_meta("raid", true)
+			if e.has_method("seek"):
+				e.seek(who.global_position, 30.0)
+			foes.append(e)
+	_pit.foes = foes
+	w.shared("_w_town", ["pit_round", [int(_pit.round)]])
+
+
+func _has_any(k: String, roles: Array) -> bool:
+	for r in roles:
+		if w._town_has_role(k, r):
+			return true
+	return false
+
+
+# ------------------------------------------------------------------ the smith
+
+## Salt to see to every gun one carries that is worn at all; 0 when none is.
+func care_cost() -> int:
+	var wear := 0.0
+	for g in _guns():
+		wear += 100.0 - Arms.cond_of(g)
+	if wear < 1.0:
+		return 0
+	return maxi(CARE_MIN, int(ceil(wear / CARE_PER)))
+
+
+func _guns() -> Array:
+	var out: Array = []
+	if w.arms and w.arms.get("owned") is Array:
+		for g in w.arms.owned:
+			if Arms.LIFE.has(g):
+				out.append(g)
+	return out
+
+
+func care(k: String) -> String:
+	var cost := care_cost()
+	if cost <= 0:
+		return "\"There is nothing wrong with these. Go and use them.\""
+	if w.inv.count("salt") < cost:
+		return "\"%d salt, and I strip every one of them down. You have not got it.\"" % cost
+	w.inv.take("salt", cost)
+	var a: Dictionary = Game.arms_now()
+	if not a.get("cond") is Dictionary:
+		a["cond"] = {}
+	for g in _guns():
+		a.cond[g] = 100.0
+	if w.player and w.player.weapon:
+		w.player.weapon.set_jammed(false)
+	w.sfx("thud", -6)
+	return "\"Springs, pins, the lot. A bench in the field gets the grit out; it does not do this.\" Your guns are as good as new."
+
+
+# ------------------------------------------------------------------ the healer
+
+func tend() -> String:
+	if w.inv.count("salt") < TEND_COST:
+		return "\"%d salt. I do not like to ask, but the herbs do not grow themselves.\"" % TEND_COST
+	w.inv.take("salt", TEND_COST)
+	w.player.health = w.player.max_health
+	w.hud.set_health(1.0, true)
+	w.rest = minf(100.0, w.rest + TEND_REST)
+	if w.dread:
+		w.dread.level = 0.0
+	var ears = WEars.of(w)
+	if ears:
+		ears.ring = 0.0
+		ears.dose = 0.0
+	return "She cleans what needs cleaning and binds the rest, then gives you something bitter to drink. \"Sleep tonight. Under a roof.\""
+
+
+# ------------------------------------------------------------------ the coffer
+
+func coffer_id(k: String) -> String:
+	return "coffer_" + k
+
+
+func has_coffer(k: String) -> bool:
+	return w.containers.has(coffer_id(k))
+
+
+func coffer(k: String) -> String:
+	if not has_coffer(k):
+		if w.inv.count("salt") < COFFER_COST:
+			return "\"A strongbox behind the wall costs %d salt, once. It is kept for all of you.\"" % COFFER_COST
+		w.inv.take("salt", COFFER_COST)
+	w.shared("_rq_coffer", [Net.me(), k])
+	return "\"Here. Whatever you leave in it stays in it, whatever comes in the night.\""
+
+
+## The host: the coffer made (if it was not) and opened for the asker.
+func rq_coffer(by: int, k: String) -> void:
+	var id := coffer_id(k)
+	if not w.containers.has(id):
+		var slots: Array = []
+		slots.resize(COFFER_SLOTS)
+		w.shared("_w_cont", [id, slots])
+	if by == Net.me():
+		w._w_opened(id)
+	else:
+		Net.call_peer(by, "_w_opened", [id])
+
+
+# ------------------------------------------------------------------ what the town needs
+
+func week() -> int:
+	return int((w.day - 1) / 7)
+
+
+## This week's needs of a town: [item, how many, coin each], drawn from the world's seed, the town and the week.
+func needs(k: String) -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("%s:%s:%d" % [w.world_seed, k, week()])
+	var own := str(w.HOME_STEP_STUFF.get(w.land_at(w.gpos(WPlaces.spos(k))), ""))
+	var stuff: Array = NEED_STUFF.filter(func(s): return s != own and Items.DB.has(s))
+	var common: Array = NEED_COMMON.filter(func(s): return Items.DB.has(s))
+	var out: Array = []
+	for i in NEEDS_N:
+		var from_stuff := i < 2
+		var pool: Array = stuff if from_stuff else common
+		if pool.is_empty():
+			continue
+		var it: String = pool[r.randi() % pool.size()]
+		pool.erase(it)
+		out.append([it, r.randi_range(2, 4) if from_stuff else r.randi_range(6, 10), 4 if from_stuff else 1])
+	return out
+
+
+func need_flag(k: String, i: int) -> String:
+	return "need_%s_%d_%d" % [k, week(), i]
+
+
+func needs_talk(k: String) -> String:
+	var lines: Array = []
+	var paid := 0
+	for i in needs(k).size():
+		var n: Array = needs(k)[i]
+		if w.flags.has(need_flag(k, i)):
+			lines.append("%s: we have had it, thank you." % Items.iname(n[0]).capitalize())
+			continue
+		if w.inv.count(n[0]) >= int(n[1]):
+			w.inv.take(n[0], int(n[1]))
+			var coin := int(n[1]) * int(n[2])
+			w.give([["coin", coin]])
+			w.shared("_w_flag", [need_flag(k, i)])
+			w.shared("_w_town_rep", [Net.my_name(), k, NEED_REP])
+			paid += coin
+			lines.append("%d %s: here, %d coin for it." % [int(n[1]), Items.iname(n[0]), coin])
+		else:
+			lines.append("%d %s, %d coin each (you have %d)." % [int(n[1]), Items.iname(n[0]), int(n[2]), w.inv.count(n[0])])
+	var head := "\"This week we are short of these. Bring them and we pay over the odds.\"" if paid == 0 else "\"Good. That will see us through.\""
+	return head + "\n\n" + "\n".join(lines) + "\n\nThe list changes every seventh day."
+
+
+# ------------------------------------------------------------------ caravans
+
+## Today's caravan, or {}: from a town with safe roads to a neighbour on the old road. {from, to, pts, len, out}
+func caravan_today() -> Dictionary:
+	if WPlaces.roads.is_empty():
+		return {}
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("caravan:%s:%d" % [w.world_seed, w.day])
+	var order: Array = range(WPlaces.roads.size())
+	for i in order.size():
+		var j := r.randi_range(i, order.size() - 1)
+		var t = order[i]
+		order[i] = order[j]
+		order[j] = t
+	var flip := r.randf() < 0.5
+	for idx in order:
+		var road: Array = WPlaces.roads[idx]
+		var a := str(road[0])
+		var b := str(road[1])
+		var pts := PackedVector2Array(road[2])
+		if flip:
+			var t2 := a
+			a = b
+			b = t2
+			pts.reverse()
+		if w.safety_of(a) < 60:
+			continue
+		var length := 0.0
+		for i in pts.size() - 1:
+			length += pts[i].distance_to(pts[i + 1])
+		return {"from": a, "to": b, "pts": pts, "len": length, "out": w.weather.dawn() + CARAVAN_OUT, "day": w.day}
+	return {}
+
+
+var held := 0.0          ## seconds the day's caravan has stood while it was set upon (the host's, told to all)
+var _held_day := -1
+var _ambushed := -1      ## the day it was set upon (host)
+var _ambush: Array = []  ## its foes (host)
+var _arrived := -1       ## the day it came in
+var _node: Node3D
+var _node_day := -1
+
+
+func caravan_talk(c: Dictionary) -> String:
+	var hrs: float = float(c.len) / CARAVAN_SPEED / w.DAY_SECONDS * 24.0
+	return "\"The cart goes out for %s an hour after first light. It is %d paces of old road, and it does not go fast. Walk with it, and there is %d coin in it for you at the other end.\" (It takes about %d minutes.)" % [
+		WPlaces.SETTLEMENTS[c.to].name, int(c.len / 10.0) * 10, CARAVAN_COIN, int(round(hrs / 24.0 * w.DAY_SECONDS / 60.0))]
+
+
+## How far along its road the caravan is, in paces: -1 before it leaves, its length once it is in.
+func caravan_along(c: Dictionary) -> float:
+	if c.is_empty():
+		return -1.0
+	if not w.night and w.clock < float(c.out):
+		return -1.0
+	var hours: float = w.clock - float(c.out) if w.clock >= float(c.out) else w.clock + 24.0 - float(c.out)
+	if w.night and w.clock < w.weather.dawn():
+		return float(c.len)   # by the night it is long in, or long gone
+	var stood := held if _held_day == w.day else 0.0
+	var secs: float = hours / 24.0 * w.DAY_SECONDS - stood
+	return clampf(secs * CARAVAN_SPEED, 0.0, float(c.len))
+
+
+func caravan_pos(c: Dictionary, along: float) -> Vector3:
+	var pts: PackedVector2Array = c.pts
+	var left := along
+	for i in pts.size() - 1:
+		var seg := pts[i].distance_to(pts[i + 1])
+		if left <= seg:
+			var p := pts[i].lerp(pts[i + 1], left / maxf(seg, 0.01))
+			return w.gpos(p)
+		left -= seg
+	return w.gpos(pts[pts.size() - 1])
+
+
+## The host, each second: the caravan set upon once it is past halfway with one of the fellowship by it; held
+## while its foes stand; those by it when it comes in, paid.
+func host_caravan(delta: float) -> void:
+	var c := caravan_today()
+	if c.is_empty():
+		return
+	var along := caravan_along(c)
+	if along < 0.0 or _arrived == w.day:
+		return
+	var at := caravan_pos(c, along)
+	var near: Array = w.targets().filter(func(t): return t.global_position.distance_to(at) < CARAVAN_NEAR)
+	if _ambushed != w.day and along >= float(c.len) * CARAVAN_AMBUSH and along < float(c.len) and not near.is_empty():
+		_ambushed = w.day
+		_ambush = []
+		var roster: Array = w.forms_at(at)
+		for i in 4 + mini(w.nights / 3, 4):
+			var e = w._spawn_near(roster[randi() % roster.size()], at, 18.0, 28.0, true)
+			if e:
+				e.set_meta("raid", true)
+				if e.has_method("seek"):
+					e.seek(at, 60.0)
+				_ambush.append(e)
+		w.shared("_w_town", ["caravan_hit", [c.from, c.to]])
+	var standing := _ambush.any(func(e): return is_instance_valid(e) and e.is_alive())
+	if standing:
+		if _held_day != w.day:
+			_held_day = w.day
+			held = 0.0
+		held += delta
+		w.shared("_w_town", ["held", [w.day, held]])
+	if along >= float(c.len) - 0.5:
+		_arrived = w.day
+		var by: Array = []
+		for t in near:
+			by.append(w.pid_of(t))
+		w.shared("_w_town", ["caravan_in", [c.to, by, w.day]])
+
+
+func on_shared(op: String, args: Array) -> void:
+	match op:
+		"caravan_hit":
+			if not Net.dedicated and w.player and w.player.global_position.distance_to(caravan_pos(caravan_today(), caravan_along(caravan_today()))) < 200.0:
+				w.hud.notify("Shouts from the cart: the caravan is set upon! It will not move until they are down.")
+		"held":
+			_held_day = int(args[0])
+			held = float(args[1])
+		"caravan_in":
+			_arrived = int(args[2])
+			var k := str(args[0])
+			if Net.dedicated:
+				return
+			if Net.me() in (args[1] as Array):
+				w.give([["coin", CARAVAN_COIN]])
+				w.hud.notify("The caravan is in at %s. The carter pays you %d coin, and the town thinks better of you." % [WPlaces.SETTLEMENTS[k].name, CARAVAN_COIN])
+				w.shared("_w_town_rep", [Net.my_name(), k, CARAVAN_REP])
+		"pit_start":
+			if Net.authority() and _pit.is_empty():
+				_pit = {"round": 0, "foes": [], "by": int(args[0]), "t": 0.0}
+		"pit_round":
+			if not Net.dedicated and w.player and w.player.global_position.distance_to(w.city_pit) < 40.0:
+				w.hud.notify("Round %d. The crowd stamps on the boards." % int(args[0]))
+				w.sfx("thud", -2, null, 0.6)
+		"pit_over":
+			if int(args[0]) == Net.me() and not Net.dedicated:
+				if bool(args[1]):
+					w.give([["coin", PIT_COIN], ["fittings_fine", 1]])
+					w.hud.notify("You walk out of the pit on your own feet. Sule pays you %d coin and a fine fitting." % PIT_COIN)
+					w.shared("_w_town_rep", [Net.my_name(), w.city_key(), 1])
+				else:
+					w.hud.notify("You left the pit. The crowd boos, and Sule keeps the purse.")
+		"wall":
+			if not Net.dedicated and w.player and w.settlement_at(w.player.global_position, w.TOWN_SAFE + 40.0) == str(args[0]):
+				w.hud.notify(str(args[1]))
+				w.sfx("bell", -6, null, 0.55)
+		"wall_held":
+			if not Net.dedicated and Net.my_name() in (args[2] as Array):
+				var k2 := str(args[0])
+				w.hud.notify("%s held its wall through the night, and you with it." % WPlaces.SETTLEMENTS[k2].name)
+				w.shared("_w_town_rep", [Net.my_name(), k2, int(args[1])])
+
+
+## Every machine, each frame: the caravan seen on its road, near enough to be seen.
+func local_tick(_delta: float) -> void:
+	if w.player == null or Net.dedicated:
+		return
+	var c := caravan_today()
+	var along := caravan_along(c)
+	var show := not c.is_empty() and along >= 0.0 and along < float(c.len) - 0.5
+	var at := caravan_pos(c, along) if show else Vector3.ZERO
+	show = show and at.distance_to(w.player.global_position) < 300.0
+	if not show:
+		if is_instance_valid(_node):
+			_node.queue_free()
+		_node = null
+		return
+	if not is_instance_valid(_node) or _node_day != w.day:
+		if is_instance_valid(_node):
+			_node.queue_free()
+		_node = _make_cart()
+		_node_day = w.day
+	var ahead := caravan_pos(c, minf(along + 3.0, float(c.len)))
+	_node.global_position = at
+	var to := ahead - at
+	if to.length() > 0.1:
+		_node.rotation.y = atan2(to.x, to.z)
+
+
+func caravan_mark() -> Array:
+	var c := caravan_today()
+	var along := caravan_along(c)
+	if c.is_empty() or along < 0.0 or along >= float(c.len) - 0.5 or w.player == null:
+		return []
+	var at := caravan_pos(c, along)
+	if at.distance_to(w.player.global_position) > 600.0:
+		return []
+	return [at, "Caravan to %s" % WPlaces.SETTLEMENTS[c.to].name]
+
+
+func _make_cart() -> Node3D:
+	var n := Node3D.new()
+	w.add_child(n)
+	var wood: Material = w.mat(Color(0.36, 0.26, 0.18))
+	var cloth: Material = w.mat(Color(0.7, 0.64, 0.52))
+	for part in [[Vector3(0, 0.9, 0), Vector3(1.6, 0.5, 2.8), wood], [Vector3(0, 1.6, -0.2), Vector3(1.5, 0.9, 2.2), cloth]]:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = part[1]
+		mi.mesh = bm
+		mi.material_override = part[2]
+		mi.position = part[0]
+		n.add_child(mi)
+	for x in [-0.85, 0.85]:
+		for z in [-0.9, 0.9]:
+			var wh := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.45
+			cm.bottom_radius = 0.45
+			cm.height = 0.12
+			wh.mesh = cm
+			wh.material_override = wood
+			wh.position = Vector3(x, 0.45, z)
+			wh.rotation.z = PI * 0.5
+			n.add_child(wh)
+	for i in 2:
+		var f := Figure.new().setup(Figure.townsman(("carter%d" % i).hash(), ""))
+		f.position = Vector3(-1.3 if i == 0 else 1.3, 0, 1.6 - i * 2.4)
+		n.add_child(f)
+	var lbl: Label3D = w.label3d("Caravan", Vector3(0, 3.0, 0), 0.35, Color(0.95, 0.85, 0.6), 0.0, true)
+	lbl.get_parent().remove_child(lbl)
+	n.add_child(lbl)
+	lbl.position = Vector3(0, 3.0, 0)
+	lbl.visibility_range_end = 40.0
+	return n
+
+
+# ------------------------------------------------------------------ the night at the wall
+
+var _wall := {}   ## town -> {"t": seconds to the next coming, "n": comings tonight, "foes": [], "down": put down, "by": {name: true}}
+var _wall_night := -1
+
+
+## Whether the night comes to this town's wall tonight: its roads dangerous, the great night, or now and then.
+func wall_night(k: String) -> bool:
+	if w.safety_of(k) < w.SAFETY_PLEA or not w.great.is_empty():
+		return true
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("wall:%s:%s:%d" % [w.world_seed, k, w.nights])
+	return w.nights >= 3 and r.randf() < WALL_PLAIN
+
+
+## The host, each second of the night.
+func host_wall(delta: float) -> void:
+	if not w.night:
+		return
+	if _wall_night != w.nights:
+		_wall_night = w.nights
+		_wall.clear()
+	for t in w.targets():
+		var k: String = w.settlement_at(t.global_position, w.TOWN_SAFE)
+		if k == "":
+			continue
+		if not _wall.has(k):
+			if not wall_night(k):
+				_wall[k] = {"off": true}
+				continue
+			_wall[k] = {"t": 20.0, "n": 0, "foes": [], "down": 0, "by": {}}
+		var s: Dictionary = _wall[k]
+		if s.get("off", false):
+			continue
+		s.by[Net.name_of(w.pid_of(t)) if Net.online else Net.my_name()] = true
+	for k in _wall:
+		var s: Dictionary = _wall[k]
+		if s.get("off", false):
+			continue
+		var live: Array = []
+		for e in s.foes:
+			if is_instance_valid(e) and e.is_alive():
+				live.append(e)
+			else:
+				s.down = int(s.down) + 1
+		s.foes = live
+		s.t = float(s.t) - delta
+		if float(s.t) <= 0.0 and int(s.n) < WALL_MAX and live.size() < 4:
+			s.t = WALL_EVERY
+			s.n = int(s.n) + 1
+			_wall_wave(k, s)
+
+
+func _wall_wave(k: String, s: Dictionary) -> void:
+	var c: Vector3 = w.gpos(WPlaces.spos(k))
+	var r: float = WPlaces.SETTLEMENTS[k].radius
+	# From the dark, toward one of its two gates (north and south of its middle)
+	var gate: Vector3 = c + Vector3(0, 0, -r if randf() < 0.5 else r)
+	var from: Vector3 = c + (gate - c).normalized() * (r + w.TOWN_SAFE + 14.0)
+	var roster: Array = w.forms_at(from)
+	var n := 3 + mini(w.nights / 2, 5)
+	for i in n:
+		var e = w._spawn_near(roster[randi() % roster.size()], from, 2.0, 10.0, true)
+		if e:
+			e.set_meta("raid", true)   # meant to come in: the watch's ground does not take it
+			if e.has_method("seek"):
+				e.seek(gate, 90.0)
+			w._night_grit(e)
+			s.foes.append(e)
+	if int(s.n) == 1:
+		w.shared("_w_town", ["wall", [k, "The bell on the wall is ringing: the night is coming to %s's gate. Hold it." % WPlaces.SETTLEMENTS[k].name]])
+
+
+## The host, at dawn: those who were inside a town the night came to are thought better of, by what was put down.
+func dawn_wall() -> void:
+	for k in _wall:
+		var s: Dictionary = _wall[k]
+		if s.get("off", false) or int(s.get("n", 0)) == 0:
+			continue
+		var up := mini(WALL_REP_MAX, maxi(1, int(s.down) / WALL_PER_REP))
+		w.shared("_w_town", ["wall_held", [k, up, (s.by as Dictionary).keys()]])
+	_wall.clear()
+
+
+# ------------------------------------------------------------------ a town grows
+
+func stable_here(k: String) -> bool:
+	return int(w.rep.get(k, 0)) >= FRIEND
+
+
+func lamps_here(k: String) -> bool:
+	return int(w.rep.get(k, 0)) >= WARDEN
+
+
+## How far past its wall a town's watch reaches: further with the warden's lamps up.
+func watch_of(k: String) -> float:
+	return w.TOWN_SAFE + (LAMPS_REACH if lamps_here(k) else 0.0)
+
+
+func stable(k: String) -> String:
+	var m = w.get("mount")
+	if m == null or not is_instance_valid(m):
+		return "\"Bring the beast and we will see to it. There is hay, and a dry corner.\""
+	if m.global_position.distance_to(w.gpos(WPlaces.spos(k))) > WPlaces.SETTLEMENTS[k].radius + 40.0:
+		return "\"Your cat is not here. Whistle it in first.\""
+	m.hp = m.HP_MAX
+	m.breath = m.BREATH_MAX
+	m.winded = false
+	if "fed_to" in m:
+		m.fed_to = maxf(float(m.fed_to), w.world_hours() + 24.0)
+	return "\"We have rubbed it down and fed it. It bit the boy, but only a little.\" Your cat is rested, fed and whole."
+
+
+var _built := {}   ## town -> what of its growth has been put up here: "stable", "lamps"
+
+## Every machine, now and then: what a town has grown into, put up where it stands.
+func grow_tick() -> void:
+	for k in WPlaces.SETTLEMENTS:
+		if not WPlaces.settle_at.has(k):
+			continue
+		var b: Dictionary = _built.get(k, {})
+		if stable_here(k) and not b.has("stable"):
+			b["stable"] = _put_stable(k)
+		if lamps_here(k) and not b.has("lamps"):
+			b["lamps"] = _put_lamps(k)
+		_built[k] = b
+
+
+func _put_stable(k: String) -> Node3D:
+	var c: Vector3 = w.gpos(WPlaces.spos(k))
+	var r: float = WPlaces.SETTLEMENTS[k].radius
+	var at: Vector3 = w.gpos(Vector2(c.x + 7.0, c.z + r + 9.0))   # outside the south gate, to one side of the road
+	var n := Node3D.new()
+	w.add_child(n)
+	n.global_position = at
+	var wood: Material = w.mat(Color(0.4, 0.3, 0.2))
+	var hay: Material = w.mat(Color(0.75, 0.66, 0.38))
+	for p in [Vector3(-2, 1.3, -1.5), Vector3(2, 1.3, -1.5), Vector3(-2, 1.3, 1.5), Vector3(2, 1.3, 1.5)]:
+		var post := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.25, 2.6, 0.25)
+		post.mesh = bm
+		post.material_override = wood
+		post.position = p
+		n.add_child(post)
+	var roof := MeshInstance3D.new()
+	var rm := BoxMesh.new()
+	rm.size = Vector3(4.8, 0.2, 3.8)
+	roof.mesh = rm
+	roof.material_override = wood
+	roof.position = Vector3(0, 2.7, 0)
+	roof.rotation.x = 0.12
+	n.add_child(roof)
+	var bale := MeshInstance3D.new()
+	var hm := BoxMesh.new()
+	hm.size = Vector3(1.4, 0.7, 0.9)
+	bale.mesh = hm
+	bale.material_override = hay
+	bale.position = Vector3(-1.0, 0.35, -0.9)
+	n.add_child(bale)
+	var lbl: Label3D = w.label3d("Stable", at + Vector3(0, 3.4, 0), 0.35, Color(0.9, 0.85, 0.7), 0.0, true)
+	lbl.visibility_range_end = 30.0
+	return n
+
+
+func _put_lamps(k: String) -> Node3D:
+	var c: Vector3 = w.gpos(WPlaces.spos(k))
+	var n := Node3D.new()
+	w.add_child(n)
+	var glass: StandardMaterial3D = w.mat(Color(1.0, 0.8, 0.45))
+	glass.emission_enabled = true
+	glass.emission = Color(1.0, 0.7, 0.35)
+	glass.emission_energy_multiplier = 2.0
+	var iron: Material = w.mat(Color(0.18, 0.17, 0.16), 0.6, 0.2, 0.25, 0.6)
+	for i in 8:
+		var a := i * TAU / 8.0 + 0.2
+		var rr: float = w.town_wall_r(k, a) + 2.5
+		var p: Vector3 = w.gpos(Vector2(c.x + cos(a) * rr, c.z + sin(a) * rr))
+		var pole := MeshInstance3D.new()
+		var pm := CylinderMesh.new()
+		pm.top_radius = 0.07
+		pm.bottom_radius = 0.1
+		pm.height = 3.4
+		pole.mesh = pm
+		pole.material_override = iron
+		pole.position = p + Vector3(0, 1.7, 0)
+		n.add_child(pole)
+		var lamp := MeshInstance3D.new()
+		var lm := BoxMesh.new()
+		lm.size = Vector3(0.35, 0.45, 0.35)
+		lamp.mesh = lm
+		lamp.material_override = glass
+		lamp.position = p + Vector3(0, 3.5, 0)
+		n.add_child(lamp)
+		if i % 2 == 0:
+			var li := OmniLight3D.new()
+			li.light_color = Color(1.0, 0.72, 0.4)
+			li.light_energy = 1.2
+			li.omni_range = 14.0
+			li.position = p + Vector3(0, 3.4, 0)
+			li.distance_fade_enabled = true
+			li.distance_fade_begin = 180.0
+			li.distance_fade_length = 40.0
+			n.add_child(li)
+	return n

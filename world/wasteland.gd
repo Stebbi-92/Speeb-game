@@ -40,6 +40,7 @@ var settlers: WSettlers  ## wanderers who have settled at a base
 var births: WBirths      ## children born in the towns, and their names
 var wanted: WWanted      ## the towns' wanted notices: named champions with a price on them
 var festivals: WFestivals  ## a town's festival on the first day of each season
+var towns: WTowns          ## what a town is for: its smith, healer, coffer, needs, caravans and wall (0.41)
 var kraken: WKraken      ## the whirlpool out past the Sunk Fen
 var finale: WMouth       ## the ninth vigil: what comes up out of the Mouth
 var lights: WLights      ## the Lighthouse chain over the far sea, its lanes, and the Kelp Forest
@@ -153,6 +154,7 @@ func build() -> void:
 	births = WBirths.new(self)
 	wanted = WWanted.new(self)
 	festivals = WFestivals.new(self)
+	towns = WTowns.new(self)
 	kraken = WKraken.new(self)
 	events = WEvents.new().setup(self)
 	add_child(events)
@@ -246,11 +248,14 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	WPlaces.lay_out_far(sd, func(p: Vector2) -> Vector2: return Vector2(terrain._raw(p.x, p.y), terrain_probe(p)))
 	WPlaces.lay_out_shores(terrain.isles)
 	for k in WPlaces.SETTLEMENTS:
-		terrain.add_flat(WPlaces.spos(k), WPlaces.SETTLEMENTS[k].radius + 8.0)
+		# The city's ground is levelled within its wall and eased back to the land's own a little way out (0.41)
+		var city: bool = WPlaces.SETTLEMENTS[k].get("city", false)
+		terrain.add_flat(WPlaces.spos(k), WPlaces.SETTLEMENTS[k].radius + 8.0, WPlaces.SETTLEMENTS[k].radius + 60.0 if city else -1.0)
 	for bp in WPlaces.beacon_points():
 		terrain.add_flat(bp, 16.0)
 	terrain.add_flat(WPlaces.start, 6.0)
 	_plan_ruins()
+	_clear_city_ground()
 	for r in ruins:
 		terrain.add_flat(Vector2(r.pos.x, r.pos.z), 9.0)
 	_plan_lairs()
@@ -311,6 +316,7 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	_plan_waysides()   # (built after the keeps, below, so none stands in one)
 	await _step("Stores are hidden", 0.67)
 	_scatter_nodes()
+	_clear_city_nodes()
 	await _step("Stores are hidden", 0.82)
 	_scatter_isle_nodes(false)
 	await _step("Stores are hidden", 0.84)
@@ -708,9 +714,13 @@ func _process_ticks(delta: float) -> void:
 		_trade_tell_tick(delta)
 		if festivals:
 			festivals.local_tick(delta)
+		if towns:
+			towns.local_tick(delta)
 		_gate_t -= delta
 		if _gate_t <= 0.0:
 			_gate_t = 1.0
+			if towns:
+				towns.grow_tick()
 			_gates_tick(1.0)
 			_militia_tick(1.0)
 			births.tick(1.0)
@@ -1479,12 +1489,58 @@ func _clear_of_places(p: Vector2, settle_r: float, other_r: float, skip_second :
 	return true
 
 
+## The radius a settlement was laid out with before the city grew (0.41): what is drawn from the world's dice is
+## kept clear of this, so a world from before keeps every place where it stood.
+func lay_r(k: String) -> float:
+	var s: Dictionary = WPlaces.SETTLEMENTS[k]
+	return float(s.get("inner", s.radius))
+
+
+## A settlement's own ward: the old palisade (a city's inner ward), within which its houses and people stand.
+func ward_r(k: String) -> float:
+	return lay_r(k)
+
+
+## The ruins the city's wall now stands over (0.41) are moved out past it, on the same bearing: their ids and their
+## stories stay theirs. Resource spots within the wall are taken away (see _scatter_nodes).
+func _clear_city_ground() -> void:
+	for k in WPlaces.SETTLEMENTS:
+		var s: Dictionary = WPlaces.SETTLEMENTS[k]
+		if not s.get("city", false):
+			continue
+		var c := WPlaces.spos(k)
+		var out_r: float = float(s.radius) + 28.0
+		for r in ruins:
+			var p := Vector2(r.pos.x, r.pos.z)
+			if p.distance_to(c) < out_r:
+				var dir := (p - c).normalized() if p.distance_to(c) > 1.0 else Vector2(1, 0)
+				if absf(dir.x) < 0.2:
+					dir = dir.rotated(0.4 if dir.x >= 0.0 else -0.4)   # off the gate roads
+				var q := c + dir * out_r
+				r.pos = Vector3(q.x, r.pos.y, q.y)
+				if WPlaces.ruin_at.has(r.id):
+					WPlaces.ruin_at[r.id] = q
+
+
+func _clear_city_nodes() -> void:
+	for k in WPlaces.SETTLEMENTS:
+		var s: Dictionary = WPlaces.SETTLEMENTS[k]
+		if not s.get("city", false):
+			continue
+		var c := WPlaces.spos(k)
+		for nd in nodes:
+			if Vector2(nd.pos.x, nd.pos.z).distance_to(c) < float(s.radius) + 6.0 and is_instance_valid(nd.node):
+				nd.node.position.y -= 400.0   # (kept, so every other spot keeps its number in the save)
+				if nd.body is CollisionObject3D:
+					nd.body.collision_layer = 0
+
+
 # ------------------------------------------------------------------ settlements
 
 func _build_settlement(k: String) -> void:
 	var s: Dictionary = WPlaces.SETTLEMENTS[k]
 	var c := gpos(WPlaces.spos(k))
-	var r: float = s.radius
+	var r: float = ward_r(k)   # a city's old palisade, its inner ward (0.41)
 	var wall := mat(s.wall, 1.0, 0.35, 0.5)
 	var rr := RandomNumberGenerator.new()
 	rr.seed = hash(k)
@@ -1555,6 +1611,8 @@ func _build_settlement(k: String) -> void:
 		var p := c + Vector3(pd.off.x, 0, pd.off.y)
 		p.y = terrain.height_at(p.x, p.z)
 		_person(pid, p, yaw_to(p, c))
+	if s.get("city", false):
+		_build_city(k, c)
 	# And the folk who live there, about their day
 	for i in (3 if s.get("far", false) or s.has("shore") else 5):
 		var f := WTownsfolk.new().setup(self, c, r * 0.6, hash(k) + i * 101)
@@ -1664,7 +1722,7 @@ func town_lean(k: String) -> float:
 ## How far out a town's wall stands at bearing a: no wall is a true ring. It runs in and out as the
 ## ground and the builders had it, full out only at its two gates.
 func town_wall_r(k: String, a: float) -> float:
-	var r: float = WPlaces.SETTLEMENTS[k].radius
+	var r: float = ward_r(k)
 	var h := absi(hash(k + "wall"))
 	var p1 := float(h % 628) / 100.0
 	var p2 := float((h / 628) % 628) / 100.0
@@ -1679,14 +1737,14 @@ func town_wall_r(k: String, a: float) -> float:
 
 func _town_plan(k: String) -> Array:
 	var s: Dictionary = WPlaces.SETTLEMENTS[k]
-	var r: float = s.radius
+	var r: float = ward_r(k)
 	var rr := RandomNumberGenerator.new()
 	rr.seed = hash(k) + 77
 	var G := WBuilder.GRID
 	var style := town_style(k)
 	var folk: Array = []
 	for pid in WPlaces.PEOPLE:
-		if WPlaces.PEOPLE[pid].at == k:
+		if WPlaces.PEOPLE[pid].at == k and not WPlaces.PEOPLE[pid].get("city", false):
 			folk.append(WPlaces.PEOPLE[pid].off)
 	var out: Array = []
 	# Whether a footprint of radius fr fits at off: inside the wall, off the gate road and the hearth,
@@ -1874,7 +1932,9 @@ static func _plan_rect(b: Dictionary) -> PackedVector2Array:
 ## Footpaths worn from the gates through the middle, and from each door to the fire.
 func _town_paths(k: String) -> void:
 	var c := WPlaces.spos(k)
-	var r: float = WPlaces.SETTLEMENTS[k].radius
+	var r: float = ward_r(k)
+	if WPlaces.SETTLEMENTS[k].get("city", false):
+		_city_paths(k)
 	if town_style(k) == "lane":
 		# The crooked lane, gate to gate
 		var bend := (1.0 if town_lean(k) < PI * 0.5 or town_lean(k) > PI * 1.5 else -1.0) * r * 0.32
@@ -2331,6 +2391,12 @@ func inn_meal() -> void:
 
 ## What people say over their cups: where a ruin lies that you have not found, marked on your map.
 func inn_talk(k: String) -> void:
+	_inn_talk_one(k)
+	if night:
+		_inn_talk_one(k)   # the talk is better after dark, over the second cup (0.41)
+
+
+func _inn_talk_one(k: String) -> void:
 	var c := WPlaces.spos(k)
 	var best = null
 	var bd := INF
@@ -2351,8 +2417,11 @@ func inn_talk(k: String) -> void:
 	award("rumour")
 
 
+var night_in_inn := false   ## this pilgrim took an inn's bed for the night (its rest lasts longer)
+
 ## A night in an inn's bed: the snuggest rest in the waste. You do not wake here if you fall.
 func inn_bed(k := "") -> void:
+	night_in_inn = night
 	if k != "" and int(rep.get(k, 0)) >= HONOUR_BED:
 		hud.notify("\"No salt from you, %s. The bed is yours.\"" % honour_title(k))
 		ui.ask_rest("inn")
@@ -4140,7 +4209,8 @@ func _light_beacon(i: int, on: bool) -> void:
 	_beacon_prompt(i)
 
 
-const BASE_SAFE := 40.0    ## the ground a campfire keeps: forms do not rise within it
+const BASE_SAFE := 40.0    ## the ground a campfire keeps: a snug one keeps the night off it (0.41)
+const BARE_WARD := 15.0    ## a bare campfire keeps only this much from rising, as a torch does
 const TOWN_SAFE := 30.0    ## beyond a settlement's wall, how far its watch reaches
 const RAID_CHANCE := 0.07  ## each night, the chance a camp with someone near it is raided
 
@@ -4154,13 +4224,115 @@ const GREAT_EVERY := 7       ## every seventh night the great raid comes
 var great := {}             ## the great raid tonight (host): spawned, and where it falls
 
 
+## Where nothing rises: a town's watch, a lit beacon's ground, the hall below, and the ward of a fire or a light.
+## (A bare campfire's ward is small; see base_at. The night's walkers may still walk in to it: see sheltered_at.)
 func safe_at(p: Vector3) -> bool:
 	if hall and hall.inside(p):
 		return true   # the night does not come down the Lake Stair: only the hall's own answer
+	if beacon_ground(p):
+		return true
+	return town_watch_at(p) or base_at(p) >= 0
+
+
+## Within a town's watch: its wall and TOWN_SAFE past it, further where the warden's lamps are up (0.41).
+func town_watch_at(p: Vector3) -> bool:
+	if settlement_at(p, TOWN_SAFE) != "":
+		return true
+	if towns == null:
+		return false
+	var k := settlement_at(p, TOWN_SAFE + WTowns.LAMPS_REACH)
+	return k != "" and towns.lamps_here(k)
+
+
+## Within a lit beacon's night ground (0.41: smaller than the ground it clears when it catches).
+func beacon_ground(p: Vector3) -> bool:
 	for i in lit:
-		if Vector2(p.x, p.z).distance_to(WPlaces.bpos(i)) < WPlaces.BEACON_SAFE * flame_of(i):
+		if Vector2(p.x, p.z).distance_to(WPlaces.bpos(i)) < WPlaces.BEACON_NIGHT * flame_of(i):
 			return true
-	return settlement_at(p, TOWN_SAFE) != "" or base_at(p) >= 0
+	return false
+
+
+## Where the night does not come at all (0.41): no wave is sent there, what strays in is taken, and the night may
+## be slept through: a town's watch, a lit beacon's ground, the hall below, or a snug camp. A bare fire, a torch
+## or a lamp only keeps anything from rising close by; the night's walkers still come in to it from the dark.
+func sheltered_at(p: Vector3) -> bool:
+	if hall and hall.inside(p):
+		return true
+	if beacon_ground(p) or town_watch_at(p):
+		return true
+	return snug_base_at(p) >= 0
+
+
+## A lit snug camp whose ground this is, or -1: a burning campfire with a roof over it and walls about it.
+func snug_base_at(p: Vector3, extra := 0.0) -> int:
+	for pid in pieces:
+		var pc: Dictionary = pieces[pid]
+		if pc.kind == "campfire" and burning(pid) and Vector2(p.x, p.z).distance_to(Vector2(pc.pos.x, pc.pos.z)) < BASE_SAFE + extra and snug_fire(pid):
+			return pid
+	return -1
+
+
+const SNUG_ROOF_R := 8.0     ## a roof this near the fire
+const SNUG_WALL_R := 10.0    ## and this many walls this near it make a camp snug
+const SNUG_WALLS := 3
+const WALL_KINDS := ["wall", "window", "doorway", "door", "stonewall", "palisade", "barricade", "dome_barricade"]
+var _snug := {}   ## campfire piece id -> [snug, msec it was looked at]
+
+## Whether a campfire is snug: a roof over it and walls about it. Looked at again every few seconds.
+func snug_fire(pid: int) -> bool:
+	var now := Time.get_ticks_msec()
+	var c: Array = _snug.get(pid, [])
+	if not c.is_empty() and now - int(c[1]) < 4000:
+		return bool(c[0])
+	var at: Vector3 = pieces[pid].pos
+	var roof := false
+	var walls := 0
+	for q in pieces:
+		var pc: Dictionary = pieces[q]
+		var d: float = pc.pos.distance_to(at)
+		if d < SNUG_ROOF_R and WBuilder.acts(pc.kind) == "roof" or (pc.kind == "roof" and d < SNUG_ROOF_R):
+			roof = true
+		if d < SNUG_WALL_R and (pc.kind in WALL_KINDS or WBuilder.acts(pc.kind) in WALL_KINDS):
+			walls += 1
+	var ok := roof and walls >= SNUG_WALLS
+	_snug[pid] = [ok, now]
+	return ok
+
+
+# ---- the town's reach (0.41): the further from a town's wall, the worse the night
+
+const REACH_BANDS := [150.0, 450.0, 900.0]    ## the watch, the roads, the dark country; past the last, the deep dark
+const REACH_NAMES := ["the town's watch", "the roads", "the dark country", "the deep dark"]
+const REACH_WAVE := [0.5, 1.0, 1.5, 2.0]      ## the size of the night's waves in each band
+const REACH_DREAD := [0.5, 1.0, 2.0, 2.5]     ## how fast dread grows
+const REACH_RAID := [0.0, 0.07, 0.2, 0.35]    ## each night, the chance a camp is raided
+const REACH_BROKEN := [0.0, 0.15, 0.35, 0.6]  ## the chance a night slept out in the open is broken
+const REACH_GREATER := [0.0, 0.0, 0.08, 0.3]  ## something greater walks, from the second night
+const OPEN_REST := 70.0                       ## rest from a night out in the open goes no higher
+
+## How far this is from the nearest town's wall (a city's too), in paces; 0 inside one.
+func reach_of(p: Vector3) -> float:
+	var best := INF
+	for k in WPlaces.SETTLEMENTS:
+		if not WPlaces.settle_at.has(k):
+			continue
+		var d := Vector2(p.x, p.z).distance_to(WPlaces.spos(k)) - float(WPlaces.SETTLEMENTS[k].radius)
+		best = minf(best, d)
+	return maxf(best, 0.0)
+
+
+## Which band of the reach this is in: 0 the watch, 1 the roads, 2 the dark country, 3 the deep dark.
+## Out on the sea and the isles of the near sea, with no town near, it is never worse than the dark country.
+func reach_band(p: Vector3) -> int:
+	var d := reach_of(p)
+	var b := 3
+	for i in REACH_BANDS.size():
+		if d < float(REACH_BANDS[i]):
+			b = i
+			break
+	if b == 3 and maxf(absf(p.x), absf(p.z)) > WPlaces.HALF:
+		b = 2
+	return b
 
 
 const TORCH_SAFE := 15.0
@@ -4170,7 +4342,9 @@ func base_at(p: Vector3, extra := 0.0, fires_only := false) -> int:
 	for pid in pieces:
 		var pc: Dictionary = pieces[pid]
 		# A torch, brazier or lamp-post wards its own few paces (its "ward"); only a campfire makes a camp
-		var r := BASE_SAFE if pc.kind == "campfire" else (float(Items.PIECES.get(pc.kind, {}).get("ward", -1.0)) if not fires_only else -1.0)
+		# A bare campfire wards only a torch's few paces against what rises; a snug one its whole ground (0.41).
+		# Asked for its ground as a base (fires_only: its chests, its hardships), a campfire's is always the whole.
+		var r := (BASE_SAFE if fires_only or snug_fire(pid) else BARE_WARD) if pc.kind == "campfire" else (float(Items.PIECES.get(pc.kind, {}).get("ward", -1.0)) if not fires_only else -1.0)
 		if r > 0.0 and not burning(pid):
 			continue
 		if r > 0.0 and Vector2(p.x, p.z).distance_to(Vector2(pc.pos.x, pc.pos.z)) < r + extra:
@@ -5767,6 +5941,9 @@ func _wake_rested() -> void:
 	mins += 20 if builder.near_kind(player.global_position, "pelt_bed", 3.0) else 0   # far pelts: softer still
 	if skills.has_reward("hearth_right") and far_town(settlement_at(player.global_position)):
 		mins *= 2
+	elif c >= 8 and night_in_inn:
+		mins = int(mins * 1.5)   # a whole night in an inn's bed: the best rest there is (0.41)
+	night_in_inn = false
 	rested = mins * 60.0
 	hud.notify("Rested (comfort %d of 8): more experience and breath for %d minutes." % [c, mins])
 
@@ -6481,16 +6658,22 @@ var _vote_spot := Vector3.ZERO
 func vote_sleep(on: bool) -> void:
 	_my_vote = on
 	_vote_spot = player.global_position
-	shared("_rq_sleep", [Net.me(), on])
+	# Where one lies down: sheltered (a town, a lit beacon, a snug camp) sleeps sound; out in the open the
+	# band of the town's reach says how likely the night is to be broken (0.41)
+	shared("_rq_sleep", [Net.me(), on, -1 if sheltered_at(_vote_spot) else reach_band(_vote_spot)])
 
 
-func _rq_sleep(by: int, on: bool) -> void:
+var _sleep_band := {}   ## peer id -> the reach band they lie down in, -1 when sheltered (the host's)
+
+func _rq_sleep(by: int, on: bool, band := -1) -> void:
 	if not Net.authority():
 		return
 	if on:
 		sleep_votes[by] = true
+		_sleep_band[by] = band
 	else:
 		sleep_votes.erase(by)
+		_sleep_band.erase(by)
 	var need: Array = Net.pilgrims() if Net.online else [Net.me()]
 	var have := 0
 	for id in need:
@@ -6500,8 +6683,41 @@ func _rq_sleep(by: int, on: bool) -> void:
 	var enough := need.size() if need.size() <= 4 else int(ceil(need.size() * 0.75))
 	shared("_w_sleep_count", [have, enough])
 	if have >= enough and need.size() > 0 and night:
+		var worst := -1
+		for id in sleep_votes:
+			worst = maxi(worst, int(_sleep_band.get(id, -1)))
 		sleep_votes.clear()
-		shared("_w_sleep_through", [])
+		_sleep_band.clear()
+		if worst >= 0 and randf() < float(REACH_BROKEN[worst]) and clock_to_dawn() > 2.5:
+			shared("_w_sleep_broken", [randf_range(1.5, minf(4.5, clock_to_dawn() - 1.0))])
+		else:
+			shared("_w_sleep_through", [])
+
+
+## Hours of dark left before dawn.
+func clock_to_dawn() -> float:
+	return fposmod(weather.dawn() - clock, 24.0)
+
+
+## A night slept out in the open, broken (0.41): some hours pass, then something finds the camp, and the
+## night goes on. Rest comes back only part way; whoever lay sheltered is woken by the noise all the same.
+func _w_sleep_broken(hours: float) -> void:
+	_my_vote = false
+	if is_instance_valid(ui):
+		ui.close_all()
+	player.input_locked = true
+	await hud.fade_to(1.0, 1.5)
+	if Net.authority():
+		clock = fmod(clock + hours, 24.0)
+	rest = maxf(rest, minf(OPEN_REST, rest + hours * 12.0))
+	food = maxf(0.0, food - 5.0)
+	await get_tree().create_timer(1.0, false).timeout
+	await hud.fade_to(0.0, 0.8)
+	player.input_locked = false
+	hud.notify("You wake to something moving in the dark. The night is not over.")
+	sfx("shriek_%d" % (randi() % 4), -4, player.global_position + Vector3(randf_range(-30, 30), 0, randf_range(-30, 30)), 1.6)
+	if Net.authority():
+		_night_wave(1.3)
 
 
 func _w_sleep_count(have: int, of: int) -> void:
@@ -6517,10 +6733,14 @@ func _w_sleep_through() -> void:
 	await hud.fade_to(1.0, 1.5)
 	if Net.authority():
 		clock = weather.dawn() - 0.02
-	rest = 100.0
+	# A whole night's sleep only where the night does not come; out in the open one sleeps light (0.41)
+	var sound := sheltered_at(player.global_position)
+	rest = 100.0 if sound else maxf(rest, OPEN_REST)
 	food = maxf(0.0, food - 15.0)
 	player.health = player.max_health
 	_wake_rested()
+	if not sound:
+		hud.notify("You slept light, out here past the towns' reach. A roof and walls, or a town's bed, would rest you better.")
 	hud.set_health(1.0, true)
 	await get_tree().create_timer(1.5, false).timeout
 	await hud.fade_to(0.0, 2.0)
@@ -6549,8 +6769,8 @@ func _keep_safe() -> void:
 		# A raid is meant to come into a camp, but none of the night's raiders may stand within a town's watch:
 		# there it has no one it may hunt, and it would stand there still until dawn ("raid" alone also marks
 		# what a check or a story puts down on purpose)
-		if (settlement_at(p, TOWN_SAFE - 6.0) != "" and (not e.has_meta("raid") or e.has_meta("night_raid"))) or (base_at(p, -4.0) >= 0 and not e.has_meta("raid")):
-			e.die(false)
+		if (settlement_at(p, TOWN_SAFE - 6.0) != "" and (not e.has_meta("raid") or e.has_meta("night_raid"))) or (not e.has_meta("raid") and (snug_base_at(p, -4.0) >= 0 or beacon_ground(p))):
+			e.die(false)   # a bare fire's or a torch's ward keeps things from rising, not out (0.41)
 
 
 ## Within a settlement's watch no foe may harm anyone, nor hunt them from outside its walls.
@@ -6571,13 +6791,17 @@ func foe_harm() -> float:
 
 ## Rarely, a camp is found in the night. The fellowship is told with a bell and a banner.
 func _maybe_raid() -> void:
-	if nights < 2 or randf() > RAID_CHANCE:
+	if nights < 2:
 		return
 	var camps: Array = []
 	for pid in pieces:
 		var pc: Dictionary = pieces[pid]
 		if pc.kind != "campfire" or raiding.has(pid) or settlement_at(pc.pos, TOWN_SAFE) != "":
 			continue   # (a fire within a town's watch is the town's to keep)
+		# The further from a town, the likelier the night finds a camp; a snug one half as often (0.41)
+		var odds: float = float(REACH_RAID[reach_band(pc.pos)]) * (0.5 if snug_fire(pid) else 1.0)
+		if randf() > odds:
+			continue
 		for t in targets():
 			if t.global_position.distance_to(pc.pos) < 80.0:
 				camps.append(pid)
@@ -7452,6 +7676,26 @@ func _w_opened(id: String) -> void:
 	ui.open_container(id)
 
 
+## Towns (0.41, WTowns): a coffer asked for, word of a caravan or a wall, and standing earned in a town.
+func _rq_coffer(by: int, k: String) -> void:
+	if Net.authority() and towns:
+		towns.rq_coffer(by, k)
+
+
+func _w_town(op: String, args: Array) -> void:
+	if towns:
+		towns.on_shared(op, args)
+
+
+func _w_town_rep(who: String, k: String, n: int) -> void:
+	if not WPlaces.SETTLEMENTS.has(k):
+		return
+	var before := int(rep.get(k, 0))
+	rep[k] = before + n
+	if who == Net.my_name() and not Net.dedicated:
+		_honour_check(k, before)
+
+
 ## Takes one slot of a container into the asker's pack.
 func _rq_take(by: int, id: String, i: int, n := 0) -> void:
 	if not Net.authority() or not containers.has(id):
@@ -7926,7 +8170,7 @@ func _scatter_nodes() -> void:
 			continue
 		var near_settle := false
 		for k in WPlaces.SETTLEMENTS:
-			if p2.distance_to(WPlaces.spos(k)) < WPlaces.SETTLEMENTS[k].radius + 8.0:
+			if p2.distance_to(WPlaces.spos(k)) < lay_r(k) + 8.0:
 				near_settle = true
 		for bp in WPlaces.beacon_points():
 			if p2.distance_to(bp) < 12.0:
@@ -8925,6 +9169,10 @@ func _sea_tick(delta: float) -> void:
 				wanted.host_tick(1.0)
 			if festivals:
 				festivals.host_tick(1.0)
+			if towns:
+				towns.host_caravan(1.0)
+				towns.host_wall(1.0)
+				towns.host_pit(1.0)
 			quests.keep_tick()
 			if afterward:
 				afterward.host_tick(1.0)
@@ -9169,6 +9417,8 @@ func _w_dawn(d: int) -> void:
 	night = false
 	if Net.authority():
 		_roam_great.call_deferred()
+		if towns:
+			towns.dawn_wall()
 	bulwark_spent = false
 	quick_camp_spent = false
 	day = d
@@ -9575,13 +9825,15 @@ func _night_wave(k := 1.0) -> Array:
 	if flags.get("ending", "") == "unlit":
 		return made   # it has what it wanted: nothing comes at night
 	for t in tg:
-		if safe_at(t.global_position):
+		if sheltered_at(t.global_position):
 			continue
 		if alive_count() >= cap:
 			return made
+		# The town's reach (0.41): thin and late in a town's watch, heavier the further out
+		var rb := reach_band(t.global_position)
 		# Fewer come near home, more in the far lands
 		var tier := tier_at(t.global_position)
-		var n := maxi(1, int(round((2 + int(nights * 0.5) + randi() % 2) * [0.6, 0.85, 1.0, 1.15, 1.25][tier - 1] * WCrowd.share(self, t.global_position) * float(NIGHT_THEMES.get(night_theme, {}).get("many", 1.0)) * float(WRules.pace()[0]) * night_press() * k)))
+		var n := maxi(1, int(round((2 + int(nights * 0.5) + randi() % 2) * [0.6, 0.85, 1.0, 1.15, 1.25][tier - 1] * WCrowd.share(self, t.global_position) * float(NIGHT_THEMES.get(night_theme, {}).get("many", 1.0)) * float(WRules.pace()[0]) * night_press() * k * float(REACH_WAVE[rb]))))
 		var tf: Array = theme_forms_at(t.global_position)
 		var roster: Array = forms_at(t.global_position) if tf.is_empty() else tf
 		# The night leans on the heavy and on those that strike from afar
@@ -9626,7 +9878,7 @@ func _night_wave(k := 1.0) -> Array:
 			var sc = _spawn_near("saucer", t.global_position, 30.0, 40.0)
 			if sc:
 				made.append(sc)
-		if (nights >= 4 and tier >= 3 and randf() < 0.06 + nights * 0.01) or (night_theme == "hunt" and randf() < 0.35):
+		if (nights >= 4 and tier >= 3 and randf() < 0.06 + nights * 0.01) or (night_theme == "hunt" and randf() < 0.35) or (nights >= 2 and randf() < float(REACH_GREATER[rb])):
 			var el = _spawn_near("elite", t.global_position, 35.0, 45.0)
 			if el:
 				_night_grit(el)
@@ -9634,7 +9886,7 @@ func _night_wave(k := 1.0) -> Array:
 			hud.notify("Something greater walks tonight.")
 		# Some nights, in the dark country, something follows that is hardly there at all
 		var bio: String = terrain.biome_name(t.global_position.x, t.global_position.z)
-		var dark := 0.1 if bio in ["forest", "marsh", "basalt"] else 0.04
+		var dark := (0.1 if bio in ["forest", "marsh", "basalt"] else 0.04) + 0.05 * maxi(rb - 1, 0)
 		if nights >= 1 and tier >= 2 and randf() < dark + nights * 0.01 and _unseen_count() < tg.size():
 			_spawn_near("unseen", t.global_position, 34.0, 46.0)
 		# Rarely, out in the open waste, a man in a long coat stands watching. Once a night at most; he is
@@ -10795,8 +11047,56 @@ var _radio_t := 240.0
 var _radio_warned := -1
 
 
+var _dusk_warned := -1
+var _dusk_bell := -1
+var dusk_mark := []   ## [where, label]: the nearest town, on the compass from the dusk warning until dawn or arrival
+
+## The town's reach (0.41): two hours before dusk, word of the nearest town and how far; at dusk its bell,
+## faint from far out. The town stays on the compass until one is inside a watch or the dawn comes.
+func _dusk_tick() -> void:
+	if not ready_world or _pfail or downed or not is_instance_valid(player):
+		return
+	var p := player.global_position
+	if not dusk_mark.is_empty() and (not night and clock < weather.dusk() - 2.5 or settlement_at(p, TOWN_SAFE) != ""):
+		dusk_mark = []
+	if not night and clock >= weather.dusk() - 2.0 and clock < weather.dusk() and _dusk_warned != day:
+		_dusk_warned = day
+		var k := nearest_town(p)
+		if k != "" and not sheltered_at(p) and reach_band(p) >= 1:
+			var tp := gpos(WPlaces.spos(k))
+			var d := int(round(reach_of(p) / 10.0)) * 10
+			dusk_mark = [tp, WPlaces.SETTLEMENTS[k].name]
+			var b := reach_band(p)
+			hud.notify("Dusk is coming. %s is the nearest town, about %d paces %s. Out here is %s." % [WPlaces.SETTLEMENTS[k].name, d,
+				WPlaces.dir_word(Vector2(p.x, p.z), Vector2(tp.x, tp.z)), REACH_NAMES[b]])
+	if night and _dusk_bell != day and clock >= weather.dusk() and clock < weather.dusk() + 0.5:
+		_dusk_bell = day
+		var k := nearest_town(p)
+		if k != "":
+			var tp := gpos(WPlaces.spos(k))
+			var far := clampf(reach_of(p) / 900.0, 0.0, 1.0)
+			sfx("bell", lerpf(-6.0, -24.0, far), null, 0.62)
+			if reach_band(p) >= 2:
+				hud.notify("Far off, %s rings its bell for the night." % WPlaces.SETTLEMENTS[k].name)
+
+
+## The nearest town on this side of the sea (its own shore's, out past it), or "".
+func nearest_town(p: Vector3) -> String:
+	var best := ""
+	var bd := INF
+	for k in WPlaces.SETTLEMENTS:
+		if not WPlaces.settle_at.has(k):
+			continue
+		var d := Vector2(p.x, p.z).distance_to(WPlaces.spos(k))
+		if d < bd:
+			bd = d
+			best = k
+	return best
+
+
 ## The ash-radio, carried: now and then a call for help nearby, and at dusk word of the night to come.
 func _radio_tick(delta: float) -> void:
+	_dusk_tick()
 	if not ready_world or _pfail or inv.count("ash_radio") <= 0:
 		return
 	_radio_t -= delta
@@ -24588,7 +24888,8 @@ func _gates_tick(delta: float) -> void:
 		gates_shut[k] = shut
 		for i in (gates[k] as Array).size():
 			var g: Dictionary = gates[k][i]
-			var closed: bool = shut and not _gate_open_t.has("%s:%d" % [k, i])
+			# A city's great gates shut at the dusk bell, whatever the roads (0.41)
+			var closed: bool = (night if g.get("outer", false) else shut) and not _gate_open_t.has("%s:%d" % [k, i])
 			if is_instance_valid(g.leaf):
 				g.leaf.visible = closed
 			if g.body is CollisionObject3D and is_instance_valid(g.body):
@@ -24597,8 +24898,32 @@ func _gates_tick(delta: float) -> void:
 				g.knock.set_meta("prompt", "Knock at the gate" if closed else "")
 
 
+## The city's night gate (0.41): opened without a word to one the city knows, for a toll to one the little towns
+## speak for, and not at all to the cast-out.
+func _knock_city(k: String, i: int) -> void:
+	if not night:
+		return
+	sfx("thud", -2, null, 0.7)
+	var key := "%s:%d" % [k, i]
+	if int(rep.get(k, 0)) >= CITY_KNOWN:
+		_gate_open_t[key] = 8.0
+		hud.notify("A face at the grille. \"%s. In, quickly.\" The wicket opens." % (honour_title(k) if honour_title(k) != "" else "It's you"))
+	elif city_earned() and inv.count("salt") >= CITY_TOLL:
+		inv.take("salt", CITY_TOLL)
+		_gate_open_t[key] = 8.0
+		hud.notify("\"The night toll is %d salt.\" You pay it through the grille, and the wicket opens." % CITY_TOLL)
+	elif city_earned():
+		hud.notify("\"The night toll is %d salt. No salt, no gate.\"" % CITY_TOLL)
+	else:
+		hud.notify("\"We do not open to the cast-out after the bell. Not for salt, not for anything.\" The grille shuts.")
+
+
 ## Knocking at a barred gate: the watch opens to one they know (standing 2 or more), not to strangers.
 func _knock(k: String, i: int) -> void:
+	var g: Dictionary = gates[k][i] if gates.has(k) and i < (gates[k] as Array).size() else {}
+	if g.get("outer", false):
+		_knock_city(k, i)
+		return
 	if not gates_shut.get(k, false):
 		return
 	sfx("thud", -4, null, 0.8)
@@ -30497,4 +30822,256 @@ func debug_nights11() -> void:
 	for bt in bits:
 		print("NIGHTS11 " + bt)
 	print("NIGHTS11 all=%s" % (themes_ok and host_ok and stir_ok and rebuild_ok and heaps_ok and fav_ok))
+	get_tree().quit()
+
+
+## Testing aid (call=debug_worldmap): writes the waste's ground (height, land, water on a 16 m grid) and where
+## its towns, beacons, ruins, keeps and roads stand, as JSON to $MAP_OUT, for drawing a map outside the game.
+func debug_worldmap() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var n := 256
+	var step := WPlaces.SIZE / n
+	var hs := PackedFloat32Array()
+	var bs := PackedStringArray()
+	var ws := PackedByteArray()
+	for j in n:
+		for i in n:
+			var x := -WPlaces.HALF + (i + 0.5) * step
+			var z := -WPlaces.HALF + (j + 0.5) * step
+			hs.append(terrain.height_at(x, z))
+			bs.append(land_at(Vector3(x, 0, z)))
+			ws.append(1 if terrain.is_water(x, z) else 0)
+	var towns := {}
+	for k in WPlaces.SETTLEMENTS:
+		if WPlaces.on_shore(k):
+			continue
+		var p := WPlaces.spos(k)
+		towns[k] = [p.x, p.y, WPlaces.SETTLEMENTS[k].radius, WPlaces.SETTLEMENTS[k].name]
+	var bea: Array = []
+	for i in 9:
+		bea.append([WPlaces.bpos(i).x, WPlaces.bpos(i).y])
+	var ru: Array = []
+	for r in ruins:
+		if not r.has("isle"):
+			ru.append([r.pos.x, r.pos.z, str(r.kind)])
+	var rd: Array = []
+	for road in WPlaces.roads:
+		var pts: Array = []
+		for q in road[2]:
+			pts.append([q.x, q.y])
+		rd.append(pts)
+	var out := {"n": n, "half": WPlaces.HALF, "h": Array(hs), "land": Array(bs), "water": Array(ws), "towns": towns,
+		"beacons": bea, "ruins": ru, "roads": rd, "start": [WPlaces.start.x, WPlaces.start.y], "seed": world_seed}
+	var f := FileAccess.open(OS.get_environment("MAP_OUT"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(out))
+	f.close()
+	print("WORLDMAP written")
+	get_tree().quit()
+
+
+# ------------------------------------------------------------------ the city (0.41)
+## Saint Hesk's Crossing grew into the waste's one city: its old palisade is the inner ward, and out to a stone
+## wall a hundred paces from the fire stand the quarters (the market, the gunwrights' row, the pit, the inn,
+## the Order's archive, the barracks) and the houses of those who came in from the dark. Its two great gates
+## shut at the dusk bell. The quarters' folk do not serve the cast-out until the little towns speak for them.
+
+const CITY_STREET := 7.0      ## half the width kept for the gate street, north to south
+const CITY_RING := 74.0       ## the ring street, about the ward
+const CITY_GATE_W := 7.0
+const CITY_TOLL := 10         ## salt at the night gate, for one the city does not know
+const CITY_KNOWN := 5         ## standing in the city that has the night gate opened without a toll
+const CITY_WALL_H := 6.5
+var city_pit := Vector3.INF   ## the pit's middle
+
+## Where the quarters' named buildings stand, about the city's middle: [kind, off, w, d].
+const CITY_QUARTERS := [
+	["stall", Vector2(66, -8), 1, 1], ["stall", Vector2(78, -8), 1, 1], ["stall", Vector2(90, -8), 1, 1],
+	["stall", Vector2(66, 20), 1, 1], ["stall", Vector2(78, 20), 1, 1], ["stall", Vector2(90, 20), 1, 1],
+	["well", Vector2(80, 6), 1, 1],
+	["smithy", Vector2(44, 70), 1, 1], ["smithy", Vector2(62, 46), 1, 1],
+	["inn", Vector2(-80, -22), 3, 2],
+	["house", Vector2(-70, -76), 3, 3],   # the Order's archive
+	["tower", Vector2(52, -80), 1, 1], ["tower", Vector2(76, -56), 1, 1], ["tower", Vector2(84, -30), 1, 1],
+]
+
+
+func city_key() -> String:
+	for k in WPlaces.SETTLEMENTS:
+		if WPlaces.SETTLEMENTS[k].get("city", false):
+			return k
+	return ""
+
+
+## Whether the quarters serve the fellowship: the little towns have spoken for them (standing 10 in all, or three
+## fires lit).
+func city_earned() -> bool:
+	var total := 0
+	for k in rep:
+		if WPlaces.SETTLEMENTS.has(k) and not WPlaces.SETTLEMENTS[k].get("city", false):
+			total += int(rep[k])
+	return total >= 10 or lit.size() >= 3
+
+
+func _city_plan(k: String) -> Array:
+	var R: float = WPlaces.SETTLEMENTS[k].radius
+	var inner := ward_r(k) + 8.0
+	var G := WBuilder.GRID
+	var out: Array = []
+	var face := func(off: Vector2) -> float: return atan2(-off.x, -off.y)
+	for q in CITY_QUARTERS:
+		var off: Vector2 = q[1]
+		var yaw: float = face.call(off)
+		if q[0] == "stall":
+			yaw = 0.0 if off.y < 6.0 else PI   # the stalls face across the market street
+		var fr: float = 0.5 * Vector2(float(q[2]) * G, float(q[3]) * G).length() if q[0] in ["house", "inn"] else {"stall": 1.8, "well": 1.6, "smithy": 3.2, "tower": 1.8}[q[0]]
+		out.append({"kind": q[0], "off": off, "yaw": yaw, "w": q[2], "d": q[3], "fr": fr, "city": true})
+	var keep_clear: Array = []
+	for pid in WPlaces.PEOPLE:
+		if WPlaces.PEOPLE[pid].at == k and WPlaces.PEOPLE[pid].get("city", false):
+			keep_clear.append(WPlaces.PEOPLE[pid].off)
+	keep_clear.append(Vector2(-52, 70))   # the pit
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash(k) + 4111
+	var houses := 0
+	var ring_r := inner + 4.0
+	while ring_r < R - 9.0 and houses < 64:
+		var step: float = (G * 2.0 + 5.0) / ring_r
+		var a := rr.randf() * step
+		while a < TAU and houses < 64:
+			var off := Vector2(cos(a), sin(a)) * (ring_r + rr.randf_range(-1.5, 1.5))
+			a += step * rr.randf_range(1.0, 1.35)
+			if absf(off.x) < CITY_STREET + 5.0 or absf(off.length() - CITY_RING) < 6.0 or (absf(off.y) < 6.0 and off.x > 0.0):
+				continue   # the streets: gate to gate, the ring, and the market street east
+			if keep_clear.any(func(p): return (p as Vector2).distance_to(off) < (14.0 if p == Vector2(-52, 70) else 7.0)):
+				continue
+			if rr.randf() < 0.18:
+				continue   # a plot fallen in, or never built on
+			var w: int = [2, 2, 3][rr.randi() % 3]
+			var d := 2
+			var hb := {"kind": "house", "off": off, "yaw": face.call(off) + rr.randf_range(-0.08, 0.08), "w": w, "d": d, "fr": 0.5 * Vector2(w * G, d * G).length(), "city": true}
+			var mine := _plan_rect(hb)
+			var ok := true
+			for o in out:
+				if not Geometry2D.intersect_polygons(mine, _plan_rect(o)).is_empty():
+					ok = false
+					break
+			if ok:
+				out.append(hb)
+				houses += 1
+		ring_r += G * 2.0 + 7.0
+	return out
+
+
+func _city_paths(k: String) -> void:
+	var c := WPlaces.spos(k)
+	var R: float = WPlaces.SETTLEMENTS[k].radius
+	terrain.add_road(PackedVector2Array([c + Vector2(0, -R - 6.0), c + Vector2(0, -ward_r(k))]), 4.5)
+	terrain.add_road(PackedVector2Array([c + Vector2(0, ward_r(k)), c + Vector2(0, R + 6.0)]), 4.5)
+	var ring := PackedVector2Array()
+	for i in 49:
+		var a := i * TAU / 48.0
+		ring.append(c + Vector2(cos(a), sin(a)) * CITY_RING)
+	terrain.add_road(ring, 3.6)
+	terrain.add_road(PackedVector2Array([c + Vector2(ward_r(k) + 2.0, 6.0), c + Vector2(R - 8.0, 6.0)]), 4.0)
+
+
+func _build_city(k: String, c: Vector3) -> void:
+	var R: float = WPlaces.SETTLEMENTS[k].radius
+	var stone := mat(Color(0.46, 0.42, 0.38), 1.0, 0.3, 0.4)
+	# The stone wall, broken only by the two great gates, north and south, with a tower every thirty degrees
+	var seg := 4.2
+	var n := int(TAU * R / seg)
+	var gap := (CITY_GATE_W * 0.5 + seg * 0.5) / R
+	for i in n:
+		var a := TAU * (i + 0.5) / n
+		if absf(wrapf(a - PI * 0.5, -PI, PI)) < gap or absf(wrapf(a + PI * 0.5, -PI, PI)) < gap:
+			continue
+		var p := c + Vector3(cos(a) * R, 0, sin(a) * R)
+		var lo := minf(terrain.height_at(p.x, p.z), terrain.height_at(p.x + sin(a) * 2.0, p.z - cos(a) * 2.0))
+		var blk := box(Vector3(p.x, lo + CITY_WALL_H * 0.5 - 0.8, p.z), Vector3(1.4, CITY_WALL_H + 1.6, seg + 0.15), stone, true)
+		blk.rotation.y = -a
+	for i in 12:
+		var a := i * TAU / 12.0 + TAU / 24.0
+		var p := c + Vector3(cos(a) * R, 0, sin(a) * R)
+		p.y = terrain.height_at(p.x, p.z)
+		cyl(p + Vector3(0, CITY_WALL_H * 0.75, 0), 2.4, CITY_WALL_H * 1.5 + 1.0, stone, true, 2.2, 10)
+	# The great gates: oak leaves, open by day, shut at the dusk bell
+	var leaves: Array = gates.get(k, [])
+	for g in [-1.0, 1.0]:
+		var ga: float = PI * 0.5 * g
+		var gp := c + Vector3(cos(ga) * R, 0, sin(ga) * R)
+		gp.y = terrain.height_at(gp.x, gp.z)
+		var leaf: MeshInstance3D = box(gp + Vector3(0, 2.6, 0), Vector3(CITY_GATE_W + 0.6, 5.2, 0.4), _m.darkwood, true)
+		leaf.rotation.y = -ga + PI * 0.5
+		leaf.visible = false
+		var lb = leaf.get_child(0) if leaf.get_child_count() > 0 else null
+		if lb is CollisionObject3D:
+			lb.collision_layer = 0
+		var gi := leaves.size()
+		var ka := k
+		var knock: Area3D = interact_area(gp + Vector3(cos(ga), 0, sin(ga)) * 2.2 + Vector3(0, 1.0, 0), 2.6, "", func(): _knock(ka, gi), 0.0, false)
+		leaves.append({"leaf": leaf, "body": lb, "knock": knock, "outer": true})
+		for side in [-1.0, 1.0]:
+			var tp := gp + Vector3(side * (CITY_GATE_W * 0.5 + 1.6), 0, 0)
+			cyl(tp + Vector3(0, CITY_WALL_H * 0.8, 0), 1.6, CITY_WALL_H * 1.6, stone, true, 1.4, 8)
+			sphere(tp + Vector3(0, CITY_WALL_H * 1.6 + 0.3, 0), 0.3, _m.ember)
+			omni(tp + Vector3(0, CITY_WALL_H * 1.6, 0), Color(1.0, 0.65, 0.35), 1.6, 16.0)
+	gates[k] = leaves
+	# The quarters and the houses between them
+	for b in _city_plan(k):
+		_town_house(k, c, b)
+	# The pit: sand in a ring of stakes, a little below the street
+	city_pit = c + Vector3(-52, 0, 70)
+	city_pit.y = terrain.height_at(city_pit.x, city_pit.z)
+	cyl(city_pit + Vector3(0, 0.02, 0), 9.0, 0.1, mat(Color(0.62, 0.55, 0.42), 1.0, 0.4, 0.3), false, -1.0, 24)
+	for i in 28:
+		var a := i * TAU / 28.0
+		if absf(wrapf(a - 1.2, -PI, PI)) < 0.18:
+			continue   # the way in
+		cyl(city_pit + Vector3(cos(a) * 9.6, 0.9, sin(a) * 9.6), 0.16, 1.8, _m.darkwood, true, 0.12, 6)
+	label3d("The Pit", city_pit + Vector3(0, 3.0, 0), 0.6, Color(0.9, 0.7, 0.55), 0.0, true).visibility_range_end = 50.0
+	label3d("The Order's Archive", c + Vector3(-70, 7.0, -76), 0.5, Color(0.85, 0.82, 0.72), 0.0, true).visibility_range_end = 45.0
+	label3d("The Gunwrights' Row", c + Vector3(54, 5.0, 58), 0.5, Color(0.85, 0.82, 0.72), 0.0, true).visibility_range_end = 45.0
+	label3d("The Market", c + Vector3(78, 5.0, 6), 0.5, Color(0.85, 0.82, 0.72), 0.0, true).visibility_range_end = 45.0
+	label3d("The Barracks", c + Vector3(66, 9.0, -58), 0.5, Color(0.85, 0.82, 0.72), 0.0, true).visibility_range_end = 45.0
+	# Lamps along the ring street
+	for i in 16:
+		var a := i * TAU / 16.0 + 0.1
+		var p := c + Vector3(cos(a), 0, sin(a)) * (CITY_RING + 4.5)
+		p.y = terrain.height_at(p.x, p.z)
+		cyl(p + Vector3(0, 1.8, 0), 0.08, 3.6, _m.darkwood, false, 0.06, 6)
+		sphere(p + Vector3(0, 3.7, 0), 0.2, _m.ember)
+		if i % 2 == 0:
+			omni(p + Vector3(0, 3.6, 0), Color(1.0, 0.7, 0.4), 1.0, 12.0)
+	# The city's folk, about the ring and the market
+	for i in 10:
+		var a := i * TAU / 10.0 + 0.2
+		var hc := c + Vector3(cos(a), 0, sin(a)) * CITY_RING
+		var f := WTownsfolk.new().setup(self, hc, 16.0, hash(k) + 7000 + i * 131)
+		add_child(f)
+		f.global_position = Vector3(hc.x, terrain.height_at(hc.x, hc.z), hc.z)
+
+
+## Testing aid (call=debug_city_view): a camera high over the city by day, three looks, saved to $SHOT_OUT_<n>.png.
+func debug_city_view() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var k := city_key()
+	var c := gpos(WPlaces.spos(k))
+	clock = 10.5
+	player.place(c + Vector3(0, 1.0, 60), 0.0)
+	await get_tree().create_timer(8.0).timeout
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.far = 3000.0
+	var looks := [[Vector3(0, 230, 210), c], [Vector3(120, 45, 150), c + Vector3(40, 0, 30)], [Vector3(-10, 14, 150), c + Vector3(0, 6, 90)]]
+	for i in looks.size():
+		cam.global_position = c + looks[i][0]
+		cam.look_at(looks[i][1], Vector3.UP)
+		cam.current = true
+		player.place(c + Vector3(looks[i][0].x, 1.0, looks[i][0].z), 0.0)
+		await get_tree().create_timer(6.0).timeout
+		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [OS.get_environment("SHOT_OUT"), i])
+		print("CITYVIEW %d" % i)
 	get_tree().quit()
