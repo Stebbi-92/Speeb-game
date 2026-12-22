@@ -218,37 +218,6 @@ func build() -> void:
 
 const SATURATION := 1.2
 const CONTRAST := 1.06
-const LUT_N := 32
-static var _lut: ImageTexture3D
-static var _lut_key := Vector2(-1, -1)
-
-
-## The colour grade as a 3D lookup table (on the picture after the tonemap): contrast about middle grey, then
-## saturation about each colour's own brightness. Made once for each setting.
-static func grade_lut(sat: float, con: float) -> ImageTexture3D:
-	var key := Vector2(sat, con)
-	if _lut != null and _lut_key.is_equal_approx(key):
-		return _lut
-	var slices: Array[Image] = []
-	for b in LUT_N:
-		var px := PackedByteArray()
-		px.resize(LUT_N * LUT_N * 3)
-		var i := 0
-		for g in LUT_N:
-			for r in LUT_N:
-				var c := Vector3(r, g, b) / float(LUT_N - 1)
-				c = (c - Vector3.ONE * 0.5) * con + Vector3.ONE * 0.5
-				var l := c.dot(Vector3(0.2126, 0.7152, 0.0722))
-				c = (Vector3.ONE * l).lerp(c, sat).clamp(Vector3.ZERO, Vector3.ONE)
-				px[i] = int(round(c.x * 255.0))
-				px[i + 1] = int(round(c.y * 255.0))
-				px[i + 2] = int(round(c.z * 255.0))
-				i += 3
-		slices.append(Image.create_from_data(LUT_N, LUT_N, false, Image.FORMAT_RGB8, px))
-	_lut = ImageTexture3D.new()
-	_lut.create(Image.FORMAT_RGB8, LUT_N, LUT_N, LUT_N, false, slices)
-	_lut_key = key
-	return _lut
 
 
 ## The graphics presets. Low: short, coarse shadows and no glow, for slower machines. Standard: the
@@ -268,14 +237,17 @@ func apply_quality() -> void:
 	env.glow_enabled = not low
 	env.glow_intensity = maxf(float(get_meta("glow0")), 0.8) if high else float(get_meta("glow0"))
 	env.glow_bloom = 0.08 if high else 0.0
-	# The grade: a little more colour and contrast than the light alone gives, so the lands read as lands and
-	# not as one grey; the Colour setting scales it (at 0.83 it is close to the old flat picture). It is a
-	# lookup table, not the environment's own saturation: that one stretches a stray endless pixel into a
-	# flat magenta disc, and a table can only give back colours that are in it
-	env.adjustment_enabled = true
+	env.adjustment_enabled = absf(Game.brightness - 1.0) > 0.01
 	env.adjustment_brightness = Game.brightness
-	env.adjustment_color_correction = grade_lut(SATURATION * Game.colour, CONTRAST)
 	_scrub(not low)
+	# The grade: a little more colour and contrast than the light alone gives, so the lands read as lands and
+	# not as one grey; the Colour setting scales it (at 0.83 it is close to the old flat picture). It is done
+	# in the scrub pass, on the clean picture before the glow and the tonemap: the environment's own
+	# saturation and a lookup table both worked after them, where a stray bright pixel became a flat
+	# magenta, cyan or yellow disc
+	if _scrub_fx:
+		_scrub_fx.saturation = SATURATION * Game.colour
+		_scrub_fx.contrast = CONTRAST
 	RenderingServer.directional_shadow_atlas_set_size(2048 if low else 4096, true)
 	if sun:
 		if not sun.has_meta("reach0"):
