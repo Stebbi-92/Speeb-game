@@ -87,6 +87,9 @@ const BOONS := {
 var boons: Array = []        ## the boons chosen, kept for good
 var boon_offer: Array = []   ## three boons offered by a kindled beacon, waiting to be chosen
 var use := {}   ## practice with each gun and the blade: id -> points earned by using it
+## Guns the hand has half forgotten after a fall (0.42, WFalls keeps the hours): each works one rank lower while here.
+## The rank shown and the practice earned are not touched; only what the rank gives.
+var rust := {}
 
 ## Names for how well a survivor knows a weapon, from first use to mastery.
 const USE_RANKS := ["Green", "Used", "Practised", "Seasoned", "Skilled", "Hardened", "Veteran", "Expert", "Master", "Legend"]
@@ -348,7 +351,12 @@ const TECH_EVERY := 3
 
 ## How many of a gun's techniques this hand has learnt, 0 to 3.
 func techs(id: String) -> int:
-	return mini(use_level(id) / TECH_EVERY, 3) if TECHNIQUES.has(id) else 0
+	return mini(hand_level(id) / TECH_EVERY, 3) if TECHNIQUES.has(id) else 0
+
+
+## The rank the hand works at now: the rank earned, one lower while the gun is rusty after a fall (0.42).
+func hand_level(id: String) -> int:
+	return maxi(0, use_level(id) - (1 if rust.has(id) else 0))
 
 
 ## The two guns a pilgrim is cast out with: they have fired those before, a little.
@@ -357,7 +365,7 @@ const STARTERS := ["shotgun", "pistol"]
 
 ## What practice with a weapon gives (see MASTERY), and a little more harm as it is learned.
 func use_bonus(id: String) -> Dictionary:
-	var lv := use_level(id)
+	var lv := hand_level(id)
 	return {"dmg": 1.0 + 0.02 * lv, "kick": MASTERY.kick[lv], "reload": MASTERY.reload[lv], "aim": MASTERY.aim[lv],
 		"spread": 1.0, "rate": MASTERY.rate[lv], "flinch": MASTERY.flinch[lv], "burst": MASTERY.burst[lv]}
 

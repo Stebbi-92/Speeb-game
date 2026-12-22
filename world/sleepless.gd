@@ -63,12 +63,14 @@ func tick(delta: float, rest: float) -> void:
 	if w._pfail:
 		_clear()   # dead alone: the screen fades by itself, and one wakes with open eyes
 		return
-	if rest >= BLUR_AT and _lapse <= 0.0:
+	# A cracked skull from a fall (0.42, WFalls) swims the sight in the same waves as weariness does
+	var skull: float = w.scars.blur_k() if w.get("scars") != null else 0.0
+	if rest >= BLUR_AT and _lapse <= 0.0 and skull <= 0.0:
 		_clear()
 		_said = 0
 		return
 	_shown = true
-	var k := clampf((BLUR_AT - rest) / BLUR_AT, 0.0, 1.0)
+	var k := maxf(clampf((BLUR_AT - rest) / BLUR_AT, 0.0, 1.0), skull)
 	_blur_tick(delta, k)
 	_lapse_tick(delta, rest)
 	_vision_tick(delta, rest)
@@ -80,7 +82,7 @@ func _blur_tick(delta: float, k: float) -> void:
 	if _wave_t <= 0.0:
 		_wave_t = randf_range(3.0, 8.0) * (1.3 - k * 0.6)
 		_blur_to = 0.0 if randf() < 0.45 - k * 0.3 else randf_range(0.35, 1.0) * k * BLUR_MAX
-		if _blur_to > 0.6 and _said < 1:
+		if _blur_to > 0.6 and _said < 1 and w.rest < BLUR_AT:
 			_said = 1
 			w.hud.notify("Your eyes will not hold focus. You need sleep.")
 	blur = move_toward(blur, _blur_to, delta * 0.6)
