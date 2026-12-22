@@ -501,6 +501,7 @@ const BEACONS := [
 	{"name": "The Beacon of Stillness", "pos": Vector2(-180, -900), "vision": "chillspeeb"},
 ]
 const BEACON_SAFE := 140.0
+const BEACON_NIGHT := 60.0   ## the ground a lit beacon keeps the night off, after it has caught (0.41)
 
 ## What happened at a ruin, told the first time you come to it: one of a few for each kind of ruin. A far
 ## place's line may point at another: <near> (the nearest other place of its land), <rare> (its land's nearest

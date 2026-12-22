@@ -3976,6 +3976,13 @@ func _draw_rest() -> void:
 	elif w.night:
 		var t := "Sleep until dawn?" if not Net.online else ("Sleep until dawn? Everyone must lie down by a fire or a bedroll before the night passes." if Net.pilgrims().size() <= 4 else "Sleep until dawn? Three in four of the fellowship must lie down by a fire or a bedroll.")
 		_body.add_child(_wrap(t, 20, PALE))
+		# The town's reach (0.41): out in the open the night may be broken, and the rest is light
+		var here: Vector3 = w.player.global_position
+		if not w.sheltered_at(here):
+			var b: int = w.reach_band(here)
+			var odds := int(round(float(w.REACH_BROKEN[b]) * 100.0))
+			_body.add_child(_wrap("You are out in %s, with no roof or walls about the fire. You will sleep light%s." % [w.REACH_NAMES[b],
+				(", and there is about a %d in 100 chance something finds you before dawn" % odds) if odds > 0 else ""], 18, DIM))
 		if w._my_vote:
 			_body.add_child(_action("Get up", func(): w.vote_sleep(false); _draw_rest()))
 		else:
@@ -5004,6 +5011,8 @@ class Compass extends Control:
 			marks.append([wm[0], Color(0.95, 0.45, 0.35), 6.5, wm[1]])
 		for fm in w.festivals.marks():
 			marks.append([fm[0], Color(1.0, 0.78, 0.4), 6.5, fm[1]])
+		if not w.dusk_mark.is_empty():
+			marks.append([w.dusk_mark[0], Color(0.95, 0.72, 0.45), 6.5, w.dusk_mark[1]])   # the nearest town, at dusk (0.41)
 		for sg in w.signals_now():
 			marks.append([sg[0], Color(sg[1].r, sg[1].g, sg[1].b).lightened(0.35), 7.0, "%s's smoke" % Net.name_of(int(sg[2])) if Net.online else "Smoke"])
 		for m in w.map_marks:

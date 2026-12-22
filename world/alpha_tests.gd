@@ -1651,3 +1651,124 @@ func alpha_techniques() -> void:
 	_check("announced", said.size() == 1, str(said))
 	print("ALPHA techniques text: ", WSkills.use_text(3, "smg"), " / ", WSkills.use_text(9, "smg"), " / ", WSkills.use_text(4, "blade"))
 	_done()
+
+
+## The town's reach (0.41): night danger grows with distance from a town's wall; a bare campfire wards only a few
+## paces and the night's walkers still come to it; a snug camp (roof and walls) keeps the night off; a night slept
+## in the open is light, and may be broken; two hours before dusk the nearest town is named.
+func alpha_reach() -> void:
+	_name = "reach"
+	await _ready_world()
+	var k := "cinderwick"
+	var tc: Vector3 = w.gpos(WPlaces.spos(k))
+	var r: float = WPlaces.SETTLEMENTS[k].radius
+	_check("band_town", w.reach_band(tc) == 0)
+	# Out along the bearing that stays longest on dry land, to the dark country
+	var far := Vector3.INF
+	for a in 24:
+		var dir := Vector3(cos(a * TAU / 24.0), 0, sin(a * TAU / 24.0))
+		var q: Vector3 = tc + dir * (r + 600.0)
+		if not w.terrain.is_water(q.x, q.z, 0.0) and w.reach_band(q) == 2 and not w.safe_at(q) and w.terrain.normal_at(q.x, q.z).y > 0.93:
+			far = w.gpos(Vector2(q.x, q.z))
+			break
+	_check("found_dark_country", far != Vector3.INF)
+	if far == Vector3.INF:
+		_done()
+		return
+	_check("band_roads", w.reach_band(tc + (far - tc).normalized() * (r + 300.0)) == 1)
+	w.player.place(far + Vector3(0, 1.0, 0), 0.0)
+	await _frames(30)
+	for e in w.enemies:
+		if is_instance_valid(e):
+			e.die(false)
+	w.builder._rq_build(1, "campfire", far, 0.0)
+	await _frames(5)
+	var fire := -1
+	for pid in w.pieces:
+		if w.pieces[pid].kind == "campfire" and w.pieces[pid].pos.distance_to(far) < 2.0:
+			fire = pid
+	_check("fire_built", fire >= 0 and w.burning(fire))
+	_check("bare_ward_close", w.base_at(far + Vector3(10, 0, 0)) == fire)
+	_check("bare_ward_small", w.base_at(far + Vector3(25, 0, 0)) < 0)
+	_check("bare_not_sheltered", not w.sheltered_at(far))
+	_check("bare_chests_whole", w.base_at(far + Vector3(30, 0, 0), 0.0, true) == fire)
+	# The night comes to a bare fire
+	w.nights = 3
+	w.clock = 22.0
+	w.night = true
+	var made: Array = w._night_wave()
+	_check("wave_at_bare_fire", made.size() > 0, "n=%d" % made.size())
+	await _frames(20)
+	var alive_in := 0
+	for e in made:
+		if is_instance_valid(e) and e.is_alive():
+			alive_in += 1
+	w._keep_safe()
+	var kept := 0
+	for e in made:
+		if is_instance_valid(e) and e.is_alive():
+			kept += 1
+	_check("bare_fire_keeps_none_out", kept == alive_in, "%d of %d" % [kept, alive_in])
+	for e in w.enemies:
+		if is_instance_valid(e):
+			e.die(false)
+	# A night slept here is light
+	w.rest = 10.0
+	await w._w_sleep_through()
+	_check("open_sleep_light", absf(w.rest - w.OPEN_REST) < 1.0, "rest=%.0f" % w.rest)
+	# A broken night: hours pass, the night goes on, something comes
+	w.clock = 22.0
+	w.night = true
+	w.rest = 10.0
+	var before: int = w.alive_count()
+	await w._w_sleep_broken(2.0)
+	await _frames(5)
+	_check("broken_hours", absf(w.clock - 24.0) < 0.05 or absf(w.clock) < 0.05, "clock=%.2f" % w.clock)
+	_check("broken_rest_partial", w.rest > 10.0 and w.rest <= w.OPEN_REST, "rest=%.0f" % w.rest)
+	_check("broken_wakes_foes", w.alive_count() > before, "%d -> %d" % [before, w.alive_count()])
+	for e in w.enemies:
+		if is_instance_valid(e):
+			e.die(false)
+	# Roof and walls make it snug: the whole ground, and the night stays off
+	var fwd := Vector3(0, 0, 1)
+	for spot in [Vector3(3, 0, 0), Vector3(-3, 0, 0), Vector3(0, 0, 3), Vector3(0, 0, -3)]:
+		var p: Vector3 = far + spot
+		w.builder._rq_build(1, "wall", Vector3(p.x, w.terrain.height_at(p.x, p.z), p.z), atan2(spot.x, spot.z))
+	w.builder._rq_build(1, "roof", far + Vector3(0, 3.0, 0), 0.0)
+	await _frames(5)
+	w._snug.clear()
+	var roofs := w.pieces.values().filter(func(pc): return pc.kind == "roof").size()
+	var walls := w.pieces.values().filter(func(pc): return pc.kind == "wall").size()
+	_check("snug", w.snug_fire(fire), "roofs=%d walls=%d" % [roofs, walls])
+	_check("snug_whole_ground", w.base_at(far + Vector3(30, 0, 0)) == fire)
+	_check("snug_sheltered", w.sheltered_at(far))
+	var made2: Array = w._night_wave()
+	_check("no_wave_at_snug", made2.is_empty(), "n=%d" % made2.size())
+	w.rest = 10.0
+	await w._w_sleep_through()
+	_check("snug_sleep_full", w.rest > 99.0, "rest=%.0f" % w.rest)
+	# Dread grows faster out here than on the roads, and not at all by a snug fire
+	w.clock = 22.0
+	w.night = true
+	var dr = w.dread
+	_check("dread_off_snug", dr.rate(far) < 0.0)
+	var road: Vector3 = tc + (far - tc).normalized() * (r + 300.0)
+	var out: Vector3 = far + (far - tc).normalized() * 60.0
+	_check("dread_faster_far", w.reach_band(out) >= 2 and dr.rate(out) > dr.rate(road), "band %d: %.3f vs %.3f" % [w.reach_band(out), dr.rate(out), dr.rate(road)])
+	# In the town, no wave comes
+	w.player.place(tc + Vector3(3, 1.0, 3), 0.0)
+	await _frames(30)
+	var made3: Array = w._night_wave()
+	_check("no_wave_in_town", made3.is_empty())
+	# Two hours before dusk, out on the roads: the nearest town is named and marked
+	w.player.place(w.gpos(Vector2(road.x, road.z)) + Vector3(0, 1.0, 0), 0.0)
+	await _frames(30)
+	w.night = false
+	w.clock = w.weather.dusk() - 1.5
+	w._dusk_warned = -1
+	w.dusk_mark = []
+	w._dusk_tick()
+	_check("dusk_mark", not w.dusk_mark.is_empty() and str(w.dusk_mark[1]) == WPlaces.SETTLEMENTS[k].name, str(w.dusk_mark))
+	# A lit beacon's night ground is the smaller one
+	_check("beacon_night_smaller", WPlaces.BEACON_NIGHT < WPlaces.BEACON_SAFE)
+	_done()
