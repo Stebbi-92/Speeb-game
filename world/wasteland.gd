@@ -214,8 +214,9 @@ var _unfit := ""        ## a save was there in a format this Brelm does not read
 ## The save files' format. Raise it by one whenever what is saved changes shape in a way an older Brelm would
 ## misread, and say so in the release notes. SAVE_OLDEST is the oldest format still read: raising it drops older
 ## saves (they are kept aside, with a word to the player, never loaded half right). 1 = before 0.20 (no "v"),
-## 2 = 0.20 to 0.39, 3 = 0.40 on (the first with a "made_by" version).
-const SAVE_FORMAT := 3
+## 2 = 0.20 to 0.39, 3 = 0.40 (the first with a "made_by" version), 4 = 0.41 on (a new world is laid out a quarter
+## wider: 0.40 would raise it on the old measure, with every camp in the wrong place).
+const SAVE_FORMAT := 4
 const SAVE_OLDEST := 1
 
 
@@ -1531,9 +1532,13 @@ func _clear_city_ground() -> void:
 			var p := Vector2(r.pos.x, r.pos.z)
 			if p.distance_to(c) < out_r:
 				var dir := (p - c).normalized() if p.distance_to(c) > 1.0 else Vector2(1, 0)
-				if absf(dir.x) < 0.2:
-					dir = dir.rotated(0.4 if dir.x >= 0.0 else -0.4)   # off the gate roads
 				var q := c + dir * out_r
+				for t in 24:
+					# Off the gate roads, and not on top of another ruin
+					q = c + dir * out_r
+					if absf(dir.x) >= 0.2 and not ruins.any(func(o): return o != r and Vector2(o.pos.x, o.pos.z).distance_to(q) < 30.0):
+						break
+					dir = dir.rotated(TAU / 24.0)
 				r.pos = Vector3(q.x, r.pos.y, q.y)
 				if WPlaces.ruin_at.has(r.id):
 					WPlaces.ruin_at[r.id] = q
@@ -6790,7 +6795,6 @@ func _keep_safe() -> void:
 			e.die(false)   # a bare fire's or a torch's ward keeps things from rising, not out (0.41)
 
 
-## Within a settlement's watch no foe may harm anyone, nor hunt them from outside its walls.
 ## Closed in, for how a shot sounds: in the hall below the waste, or under a roof (a house, a ruin's vault).
 func enclosed(at: Vector3) -> bool:
 	if hall != null and hall.inside(at):
@@ -6798,8 +6802,15 @@ func enclosed(at: Vector3) -> bool:
 	return weather != null and weather.is_inside_tree() and weather._roofed(at)
 
 
+## Within a settlement's watch no foe may harm anyone, nor hunt them from outside its walls; but not in the city's pit
+## while a fight is on, nor out of doors in a town the night has come to (0.41).
 func sheltered(p: Vector3) -> bool:
-	return settlement_at(p, TOWN_SAFE) != ""
+	return settlement_at(p, TOWN_SAFE) != "" and not (towns and towns.fight_at(p))
+
+
+## Whether a gun is carried on safe here: in a town, unless there is a fight on in it (0.41).
+func on_safe(p: Vector3) -> bool:
+	return settlement_at(p) != "" and not (towns and towns.fight_at(p, true))
 
 
 func foe_harm() -> float:
@@ -11442,6 +11453,59 @@ func _w_snap_part(i: int, n: int, raw: int, part: PackedByteArray) -> void:
 			callv(c[0], c[1])
 
 
+## Camps built close by the Crossing before it grew into a city (0.41): the ground there is levelled now, so each
+## camp is set down on it again, once, everything in it moved by the same height. The city leaves the camps standing
+## (WCity.build). Only what stood by the city's ground is touched.
+func _resettle_camps(d: Dictionary) -> void:
+	if int(d.get("gen", 1)) >= GEN_WIDE or not d.get("pieces") is Dictionary or not d.get("flags") is Dictionary or d.flags.has("city_ground"):
+		return
+	d.flags["city_ground"] = true
+	var k := city_key()
+	var c := WPlaces.spos(k)
+	var reach: float = float(WPlaces.SETTLEMENTS[k].radius) + 60.0
+	# What was dropped there, a fallen pilgrim's grave above all, is not left in a wall or under the ground
+	if d.get("satchels") is Dictionary:
+		for sid in d.satchels:
+			if d.satchels[sid] is Array and d.satchels[sid][0] is Vector3:
+				d.satchels[sid][0] = _clear_of_city(d.satchels[sid][0])
+	var left: Array = []
+	for pid in d.pieces:
+		var p = d.pieces[pid]
+		if p is Array and p.size() > 1 and p[1] is Vector3 and Vector2(p[1].x, p[1].z).distance_to(c) < reach:
+			left.append(pid)
+	while not left.is_empty():
+		# One camp: all that stands within a few paces of something else of it
+		var camp: Array = [left.pop_back()]
+		var i := 0
+		while i < camp.size():
+			var a: Vector3 = d.pieces[camp[i]][1]
+			for q in left.duplicate():
+				if a.distance_to(d.pieces[q][1]) < 9.0:
+					camp.append(q)
+					left.erase(q)
+			i += 1
+		var low: Vector3 = d.pieces[camp[0]][1]
+		for q in camp:
+			if (d.pieces[q][1] as Vector3).y < low.y:
+				low = d.pieces[q][1]
+		var by := terrain.height_at(low.x, low.z) - low.y
+		if absf(by) < 0.15:
+			continue
+		for q in camp:
+			d.pieces[q][1] = (d.pieces[q][1] as Vector3) + Vector3(0, by, 0)
+
+
+## Where a pilgrim last stood, if the city has not grown over it since (0.41): out of a terrace's walls, to the old
+## ward's hearth, and never under its levelled ground.
+func _clear_of_city(p: Vector3) -> Vector3:
+	if city == null or not in_city(Vector2(p.x, p.z), 60.0):
+		return p
+	var off := Vector2(p.x, p.z) - WPlaces.spos(city_key())
+	if city.plots.any(func(b): return WCity.dist_to(b, off) < 0.6):
+		return gpos(WPlaces.spos(city_key())) + Vector3(6, 1.0, 6)
+	return Vector3(p.x, maxf(p.y, terrain.height_at(p.x, p.z)), p.z)
+
+
 func _w_snapshot(d: Dictionary) -> void:
 	if terrain == null:
 		_built_at = _pieces_at(d)
@@ -11657,7 +11721,7 @@ func apply_char(d: Dictionary) -> void:
 	_armour_hud()
 	var p = d.get("pos")
 	if p is Vector3:
-		player.place(p + Vector3(0, 0.3, 0), float(d.get("yaw", 0.0)))
+		player.place(_clear_of_city(p) + Vector3(0, 0.3, 0), float(d.get("yaw", 0.0)))
 	var rv = d.get("revealed", "")
 	if rv is String and rv != "":
 		var raw := Marshalls.base64_to_raw(rv)
@@ -11672,6 +11736,11 @@ func apply_char(d: Dictionary) -> void:
 	visited = d.get("visited", {})
 	known_ruins = d.get("known", {})
 	bedroll = d.get("bedroll", null)
+	if bedroll is Vector3 and in_city(Vector2(bedroll.x, bedroll.z), 60.0):
+		for pid in pieces:   # (a camp by the Crossing was set down on new ground: see _resettle_camps)
+			var bp: Vector3 = pieces[pid].pos
+			if WBuilder.acts(pieces[pid].kind) == "bedroll" and Vector2(bp.x - bedroll.x, bp.z - bedroll.z).length() < 0.5:
+				bedroll = bp
 	player.weapon._ui()
 
 
@@ -11734,6 +11803,7 @@ func _char_path() -> String:
 
 func _load_world() -> void:
 	if not _pending.is_empty():
+		_resettle_camps(_pending)
 		apply_world(_pending)
 		_pending = {}
 	if world_uid == "":
@@ -24984,6 +25054,11 @@ func _gates_tick(delta: float) -> void:
 				g.knock.set_meta("prompt", "Knock at the gate" if closed else "")
 
 
+## Whether this pilgrim knocks from inside a wall of this radius: a gate shut for the night still lets one out.
+func _within_gate(k: String, r: float) -> bool:
+	return Vector2(player.global_position.x, player.global_position.z).distance_to(WPlaces.spos(k)) < r - 0.2
+
+
 ## The city's night gate (0.41): opened without a word to one the city knows, for a toll to one the little towns
 ## speak for, and not at all to the cast-out.
 func _knock_city(k: String, i: int) -> void:
@@ -24991,7 +25066,10 @@ func _knock_city(k: String, i: int) -> void:
 		return
 	sfx("thud", -2, null, 0.7)
 	var key := "%s:%d" % [k, i]
-	if int(rep.get(k, 0)) >= CITY_KNOWN:
+	if _within_gate(k, float(WPlaces.SETTLEMENTS[k].radius)):
+		_gate_open_t[key] = 8.0   # shut against the night, not against those who would go out into it
+		hud.notify("\"Out? Now? It's your skin.\" The wicket opens.")
+	elif int(rep.get(k, 0)) >= CITY_KNOWN:
 		_gate_open_t[key] = 8.0
 		hud.notify("A face at the grille. \"%s. In, quickly.\" The wicket opens." % (honour_title(k) if honour_title(k) != "" else "It's you"))
 	elif city_earned() and inv.count("salt") >= CITY_TOLL:
@@ -25013,7 +25091,10 @@ func _knock(k: String, i: int) -> void:
 	if not gates_shut.get(k, false):
 		return
 	sfx("thud", -4, null, 0.8)
-	if int(rep.get(k, 0)) >= 2:
+	if _within_gate(k, ward_r(k)):
+		_gate_open_t["%s:%d" % [k, i]] = 8.0
+		hud.notify("\"Out? Now? It's your skin.\" The bar is lifted.")
+	elif int(rep.get(k, 0)) >= 2:
 		_gate_open_t["%s:%d" % [k, i]] = 8.0
 		hud.notify("\"It's you. Quick, in.\" The bar is lifted.")
 	else:

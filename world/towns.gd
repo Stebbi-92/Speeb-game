@@ -139,6 +139,25 @@ func captain(k: String) -> String:
 		else "\"Most nights the wall is quiet. Not all. When our bell rings after dark, come up. The city remembers who was there.\"")
 
 
+var pit_on := false        ## a fight is on in the pit (told to all)
+var wall_at := {}          ## the towns the night has come to: key -> the night it came (told to all)
+
+## Whether there is a fight here within a town (0.41), where the watch keeps no one safe: in the pit while its rounds
+## are on; or out of doors in a town the night has come to, till dawn (under a roof one is let be). armed: asked for
+## a gun in the hand, which there comes off safe only with a foe near.
+func fight_at(p: Vector3, armed := false) -> bool:
+	if pit_on and w.city_pit != Vector3.INF and p.distance_to(w.city_pit) < 12.0:
+		return true
+	if not w.night or wall_at.is_empty():
+		return false
+	var k: String = w.settlement_at(p, w.TOWN_SAFE)
+	if k == "" or int(wall_at.get(k, -1)) != w.nights:
+		return false
+	if armed:
+		return w.enemies.any(func(e): return is_instance_valid(e) and e.is_alive() and e.global_position.distance_to(p) < 60.0)
+	return not w.enclosed(p)
+
+
 var _pit := {}   ## the host's: {"round", "foes", "by"} while a fight is on
 
 func pit_ask() -> String:
@@ -472,6 +491,7 @@ func on_shared(op: String, args: Array) -> void:
 				w.hud.notify("The caravan is in at %s. The carter pays you %d coin, and the town thinks better of you." % [WPlaces.SETTLEMENTS[k].name, CARAVAN_COIN])
 				w.shared("_w_town_rep", [Net.my_name(), k, CARAVAN_REP])
 		"pit_start":
+			pit_on = true
 			if Net.authority() and _pit.is_empty():
 				_pit = {"round": 0, "foes": [], "by": int(args[0]), "t": 0.0}
 		"pit_round":
@@ -479,6 +499,7 @@ func on_shared(op: String, args: Array) -> void:
 				w.hud.notify("Round %d. The crowd stamps on the boards." % int(args[0]))
 				w.sfx("thud", -2, null, 0.6)
 		"pit_over":
+			pit_on = false
 			if int(args[0]) == Net.me() and not Net.dedicated:
 				if bool(args[1]):
 					w.give([["coin", PIT_COIN], ["fittings_fine", 1]])
@@ -487,6 +508,7 @@ func on_shared(op: String, args: Array) -> void:
 				else:
 					w.hud.notify("You left the pit. The crowd boos, and Sule keeps the purse.")
 		"wall":
+			wall_at[str(args[0])] = w.nights
 			if not Net.dedicated and w.player and w.settlement_at(w.player.global_position, w.TOWN_SAFE + 40.0) == str(args[0]):
 				w.hud.notify(str(args[1]))
 				w.sfx("bell", -6, null, 0.55)
