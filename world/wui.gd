@@ -201,10 +201,10 @@ func set_hazard(t: String) -> void:
 	_hazard.modulate.a = 0.65 + 0.35 * absf(sin(Time.get_ticks_msec() * 0.003)) if t != "" else 1.0
 
 
-func set_boons(meals: Dictionary, rested: float) -> void:
+func set_boons(meals: Dictionary, rested: float, wounds: Array = []) -> void:
 	if _boons == null:
 		return
-	var bits := []
+	var bits := wounds.duplicate()   # what a fall left (0.42) comes first
 	for k in meals:
 		var m: Array = meals[k]
 		var thin: bool = float(m[0]) <= float(m[1]) * 0.3
@@ -1931,6 +1931,8 @@ func _practice_line(id: String) -> Control:
 	bar.add_theme_stylebox_override("fill", fg)
 	row.add_child(bar)
 	row.add_child(_label(WSkills.use_text(lv, id), 13, DIM))
+	if w.skills.rust.has(id):
+		row.add_child(_label("Rusty since your fall: works as %s" % WSkills.USE_RANKS[w.skills.hand_level(id)], 13, Color(0.85, 0.45, 0.35)))
 	row.tooltip_text = "You get better with a weapon by using it."
 	return row
 

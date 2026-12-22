@@ -2140,3 +2140,123 @@ func _city_walk(c: Vector3, R: float) -> Dictionary:
 	var ch: Vector2 = WCity.CHAPEL_AT * (1.0 - 3.0 / WCity.CHAPEL_AT.length())
 	return {"free": free.size(), "reached": reached.size(), "street": street, "street_cut": street_cut, "cut_at": cut_at,
 		"folk_cut": folk_cut, "doors": doors, "doors_cut": doors_cut, "chapel": near_reached.call(ch, 1.0)}
+
+
+## Death matters (0.42, WFalls): a fall wakes one hurt and keeps the rounds and hunger one fell with; it leaves a
+## wound, knocks the gun in hand and the plate, rusts the hand with that gun, and the dark remembers a night fall.
+## Wounds stack, act (health, kick, sight), knit with the hours and are treated by the healer; graves draw a sitter by
+## night and lose a share to the scavengers at dusk; a second fall in one night in a fellowship bleeds out sooner.
+func alpha_falls() -> void:
+	_name = "falls"
+	await _ready_world()
+	var f: WFalls = w.scars
+	var wpn: Arms = w.player.weapon
+	wpn.draw_named("shotgun")
+	await _frames(5)
+	var g := wpn.gun()
+	var mh0: float = w.player.max_health
+	var c0 := Arms.cond_of(g)
+	var lv0: int = w.skills.use_level(g)
+	var spot: Vector3 = w.player.global_position
+	w.inv.add("wood", 5)
+	wpn.shells = 2
+	w.food = 22.0
+	w.rest = 30.0
+	w.night = true
+	w.nights = 2
+	await w._perish("A test fall.")
+	_check("one_wound", f.wound_count() == 1, str(f.wounds))
+	var k: String = f.wounds.keys()[0] if not f.wounds.is_empty() else ""
+	_check("wakes_hurt", absf(w.player.health - w.player.max_health * WFalls.WAKE_HP) < 0.5, "%.1f of %.1f" % [w.player.health, w.player.max_health])
+	_check("ribs_cost_health", k != "ribs" or w.player.max_health <= mh0 - 14.0, "%s %.0f -> %.0f" % [k, mh0, w.player.max_health])
+	_check("no_free_rounds", wpn.shells == 2, "shells=%d" % wpn.shells)
+	_check("needs_kept", absf(w.food - 22.0) < 1.0 and absf(w.rest - 30.0) < 1.0, "food=%.1f rest=%.1f" % [w.food, w.rest])
+	_check("gun_knocked", Arms.cond_of(g) <= c0 - WFalls.GEAR_WEAR + 0.01, "%.1f -> %.1f" % [c0, Arms.cond_of(g)])
+	_check("hand_rusty", f.rust.has(g) and w.skills.hand_level(g) == lv0 - 1 and w.skills.use_level(g) == lv0, "lv %d hand %d" % [lv0, w.skills.hand_level(g)])
+	_check("dark_remembers", f.dark_night == 4)
+	w.nights = 3
+	w.night = true
+	_check("dread_faster", f.dread_mult() == WFalls.DARK_MULT)
+	var graves: Dictionary = w.flags.get("graves", {})
+	_check("grave_kept", graves.size() == 1, str(graves))
+	# Wounds stack: every kind first, then worse
+	f.wounds.clear()
+	for i in 4:
+		f.add_wound()
+	_check("wounds_stack", f.wounds.size() == 3 and f.wound_count() == 4, str(f.wounds))
+	f.wounds = {"ribs": [10.0, 2], "hands": [10.0, 1], "skull": [10.0, 1]}
+	f._apply()
+	_check("ribs_hp", f.hp_loss() == 30.0 and w.player.max_health <= mh0 - 29.0, "%.0f" % w.player.max_health)
+	_check("skull_blur", f.blur_k() > 0.3)
+	wpn._spec_cache.clear()
+	var kick_shaking := float(wpn.spec().kick)
+	f.wounds.erase("hands")
+	f._apply()
+	var kick_steady := float(wpn.spec().kick)
+	_check("hands_kick", kick_shaking > kick_steady * 1.2, "%.3f vs %.3f" % [kick_shaking, kick_steady])
+	# The healer
+	w.inv.add("salt", 100)
+	var salt0: int = w.inv.count("salt")
+	var cost := f.treat_cost()
+	f.treat()
+	_check("healer_treats", f.wounds.is_empty() and w.inv.count("salt") == salt0 - cost and absf(w.player.max_health - mh0) < 0.5,
+		"cost=%d max=%.0f" % [cost, w.player.max_health])
+	# The hours knit a wound, and the rust
+	f.wounds = {"ribs": [1.0, 1]}
+	f.rust = {g: 1.0}
+	f._apply()
+	f._last_clock = w.clock
+	w.clock = fmod(w.clock + 2.0, 24.0)
+	f.tick(0.1)
+	_check("knits", f.wounds.is_empty() and f.rust.is_empty() and w.skills.hand_level(g) == lv0)
+	# Kept with the character
+	f.wounds = {"skull": [12.0, 2]}
+	f.rust = {g: 5.0}
+	var back := WFalls.new(w)
+	back.from_data(f.to_data())
+	_check("saved", back.wounds.has("skull") and int(back.wounds.skull[1]) == 2 and back.rust.has(g) and back.dark_night == f.dark_night)
+	f.wounds.clear()
+	f.rust.clear()
+	f._apply()
+	# The grave: a sitter by night when someone draws near
+	var sid: String = graves.keys()[0] if not graves.is_empty() else ""
+	if sid != "":
+		var gp: Vector3 = w.satchels[sid].pos
+		w.player.place(gp + Vector3(12, 1, 0), 0.0)
+		await _frames(10)
+		w.night = true
+		var guard := false
+		for i in 5:
+			f._guard_t = 0.0
+			f.guard_tick(0.1)
+			if int(graves[sid].guard) == w.nights + 1:
+				guard = true
+				break
+			await _frames(5)
+		var sat := false
+		for e in w.enemies:
+			if is_instance_valid(e) and e.has_meta("grave_guard"):
+				sat = true
+		_check("grave_sitter", guard and sat, "tier %d at %s" % [w.tier_at(gp), gp])
+		f._guard_t = 0.0
+		var n0 := w.enemies.size()
+		f.guard_tick(0.1)
+		_check("one_sitter_a_night", w.enemies.size() == n0)
+		# Scavengers at dusk, once it has lain out long enough
+		var full := func(): return w.containers.get(sid, []).filter(func(x): return x != null).size()
+		var have0: int = full.call()
+		graves[sid].t = f._now_h() - 1.0
+		f.dusk_graves()
+		_check("grace", full.call() == have0)
+		graves[sid].t = f._now_h() - WFalls.GRAVE_GRACE - 1.0
+		f.dusk_graves()
+		_check("scavenged", have0 == 0 or full.call() < have0, "%d -> %d" % [have0, full.call()])
+	# A fellowship: the second fall in one night bleeds out sooner
+	w.night = true
+	f.downs_night = -1
+	_check("bleed_first", f.on_down() == WFalls.BLEED_FIRST)
+	_check("bleed_again", f.on_down() == WFalls.BLEED_AGAIN)
+	w.rest = 50.0
+	w.raise_strength(true)
+	_check("raising_costs_rest", absf(w.rest - (50.0 - WFalls.RAISE_REST)) < 0.01)
+	_done()
