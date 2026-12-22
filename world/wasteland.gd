@@ -1802,6 +1802,9 @@ func _town_plan(k: String) -> Array:
 	# The inn first, toward the middle, on the side the town leans to (or across from it)
 	var inn_a := town_lean(k) + (0.0 if style in ["crescent", "quarters", "lane"] else rr.randf_range(-1.2, 1.2))
 	var inn_d := r * rr.randf_range(0.42, 0.55)
+	# Clear of the hearth whatever the roll: in a small camp (Hatch Post) the roll could set the inn so close in that
+	# no bearing fitted it, and the town was raised with no inn at all
+	inn_d = maxf(inn_d, inn_fr - 1.0 + 5.6)
 	for a0 in [0.0, 0.5, -0.5, 1.0, -1.0, PI, PI - 0.5, PI + 0.5, 1.5, -1.5]:
 		var a: float = inn_a + a0
 		var off := Vector2(cos(a), sin(a)) * inn_d
