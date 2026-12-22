@@ -2046,8 +2046,10 @@ func alpha_city() -> void:
 	w._built_at = built
 	var gy: float = w.terrain.height_at(at.x, at.z)
 	var far := Vector3(c.x + 900.0, 5.0, c.z)
-	var old := {"gen": 4, "flags": {}, "pieces": {1: ["campfire", Vector3(at.x, gy + 3.0, at.z), 0.0, 1.0], 2: ["roof", Vector3(at.x + 2.0, gy + 6.0, at.z), 0.0, 1.0], 3: ["campfire", far, 0.0, 1.0]}}
+	var old := {"gen": 4, "flags": {}, "pieces": {1: ["campfire", Vector3(at.x, gy + 3.0, at.z), 0.0, 1.0], 2: ["roof", Vector3(at.x + 2.0, gy + 6.0, at.z), 0.0, 1.0], 3: ["campfire", far, 0.0, 1.0]},
+		"satchels": {"a": [Vector3(at.x, gy, at.z), true], "b": [far, true]}}
 	w._resettle_camps(old)
+	_check("grave_not_in_a_house", Vector2(old.satchels.a[0].x - c.x, old.satchels.a[0].z - c.z).length() < 12.0 and old.satchels.b[0] == far)
 	_check("camp_set_down", absf(old.pieces[1][1].y - gy) < 0.01 and absf(old.pieces[2][1].y - gy - 3.0) < 0.01 and old.pieces[3][1] == far, str(old.pieces))
 	old.pieces[1][1].y = gy + 1.0
 	w._resettle_camps(old)

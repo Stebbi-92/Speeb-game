@@ -11463,6 +11463,11 @@ func _resettle_camps(d: Dictionary) -> void:
 	var k := city_key()
 	var c := WPlaces.spos(k)
 	var reach: float = float(WPlaces.SETTLEMENTS[k].radius) + 60.0
+	# What was dropped there, a fallen pilgrim's grave above all, is not left in a wall or under the ground
+	if d.get("satchels") is Dictionary:
+		for sid in d.satchels:
+			if d.satchels[sid] is Array and d.satchels[sid][0] is Vector3:
+				d.satchels[sid][0] = _clear_of_city(d.satchels[sid][0])
 	var left: Array = []
 	for pid in d.pieces:
 		var p = d.pieces[pid]
