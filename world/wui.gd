@@ -1742,6 +1742,7 @@ func _gun_view(side: VBoxContainer, a: Dictionary, g: String, bench: bool) -> vo
 	side.add_child(head)
 	_carry_line(side, a, g)
 	side.add_child(_practice_line(g))
+	side.add_child(_tech_lines(g))
 	side.add_child(_shot_line())
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 20)
@@ -1920,9 +1921,22 @@ func _practice_line(id: String) -> Control:
 	bar.add_theme_stylebox_override("background", bg)
 	bar.add_theme_stylebox_override("fill", fg)
 	row.add_child(bar)
-	row.add_child(_label(WSkills.use_text(lv), 13, DIM))
+	row.add_child(_label(WSkills.use_text(lv, id), 13, DIM))
 	row.tooltip_text = "You get better with a weapon by using it."
 	return row
+
+
+## What a gun teaches, at ranks 3, 6 and 9: bright once learnt.
+func _tech_lines(g: String) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	var got: int = w.skills.techs(g)
+	var all: Array = WSkills.TECHNIQUES.get(g, [])
+	for i in all.size():
+		var known := i < got
+		var at: String = WSkills.USE_RANKS[(i + 1) * WSkills.TECH_EVERY]
+		box.add_child(_label("%s: %s%s" % [all[i][0], all[i][1], "" if known else "  (at %s)" % at], 13, GOLD if known else DIM))
+	return box
 
 
 ## The gun skill, grown by shooting with any gun: the rank, a bar to the next, and how far shots still wander.

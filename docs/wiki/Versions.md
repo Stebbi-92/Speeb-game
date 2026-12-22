@@ -2,6 +2,11 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.41.0 (in progress)
+
+- **Techniques:** each gun teaches three, at mastery ranks 3, 6 and 9.
+- **Fixes:** the Rocket Launcher now improves with practice, and the first shot after a pause goes as wide as the crosshair shows.
+
 ## 0.40.0 (a green hand)
 
 - **Weapon mastery:** new hands are slow and shaky; each gun improves through hits and kills with it. Heavy guns kick hard until fitted, crouched or rested. .454 revolver.

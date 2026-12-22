@@ -1453,3 +1453,201 @@ func alpha_padwheel() -> void:
 	await _frames(5)
 	_check("takes_up_again", not w.player.relics.holstered)
 	_done()
+
+
+## The mastery techniques (0.41): each gun's three, at ranks 3, 6 and 9, each against the same hand without it.
+func alpha_techniques() -> void:
+	_name = "techniques"
+	await _ready_world()
+	var wpn: Arms = w.player.weapon
+	var sk = wpn._skills()
+	w.player.max_health = 100000.0
+	w.player.health = 100000.0
+	_check("every_gun_teaches", ArmsDB.GUNS.keys().all(func(k): return WSkills.TECHNIQUES.has(k) and WSkills.TECHNIQUES[k].size() == 3))
+	# A gun in hand, at a rank
+	var take := func(g: String, lv: int) -> void:
+		if not g in w.arms.owned:
+			w.arms.owned.append(g)
+		w.arms[ArmsDB.GUNS[g].slot] = g
+		w.rearm()
+		for id in WSkills.TECHNIQUES:
+			sk.use[id] = WSkills.use_need(lv)
+		wpn._spec_cache.clear()
+		wpn.draw_named(g)
+		wpn._switch = 0.0
+		wpn._string = 0
+		wpn._climb = 0.0
+		wpn._bloom = 0.0
+		wpn._kick = 0.0
+		wpn._pull = 0.0
+		wpn._cool = 0.0
+		wpn._quiet = 1.0
+		wpn._aim = 0.0
+		wpn.shells = wpn.capacity()
+		wpn.reserve = 500
+		w.player.cur_speed = 0.0
+		w.player.crouch_k = 0.0
+	# A gun's own figure at a rank, over what the rank alone would make it
+	var fig := func(g: String, lv: int, key: String) -> float:
+		take.call(g, lv)
+		var plain := float(wpn.spec_of(g)[key])
+		var b: Dictionary = sk.use_bonus(g)
+		if key == "kick":
+			plain *= float(b.kick) * float(sk.kick_mult())
+		elif key == "reload_t":
+			plain *= float(b.reload)
+		elif key == "aim":
+			plain *= float(b.aim)
+		return float(wpn.spec()[key]) / plain
+	# The same question asked of the hand with and without technique n: the share it makes
+	var share := func(g: String, n: int, ask: Callable) -> float:
+		take.call(g, n * 3)
+		var with := float(ask.call())
+		wpn.spec().tech = n - 1
+		var without := float(ask.call())
+		wpn.spec().tech = n
+		return with / without
+	var near := func(what: String, got: float, want: float) -> void:
+		_check(what, absf(got - want) < 0.02, "%.3f, meant %.3f" % [got, want])
+	for q in [["lmg", 6, "reload_t", 0.7], ["minigun", 3, "spin", 0.7], ["minigun", 6, "slow", 0.8 / 0.6], ["shotgun", 6, "reload_t", 0.7],
+			["shotgun", 3, "rate", 0.9 * 1.3], ["shotgun", 9, "rate", 0.75], ["autoshotgun", 3, "reload_t", 0.75], ["hand_cannon", 3, "kick", 0.8],
+			["hand_cannon", 6, "reload_t", 0.65], ["carbine", 6, "aim", 1.25], ["carbine", 9, "rate", 0.85], ["sniper", 9, "rate", 0.95 * 0.75],
+			["pistol", 6, "reload_t", 0.7], ["revolver", 3, "reload_t", 0.7], ["rocket", 3, "reload_t", 0.75], ["rocket", 9, "reload_t", 0.5],
+			["flamer", 9, "range", 1.3]]:
+		near.call("%s_%d_%s" % [q[0], q[1], q[2]], fig.call(q[0], q[1], q[2]), q[3])
+		if q[1] in [3, 6] and not (q[0] == "shotgun" and q[2] == "rate"):
+			near.call("%s_%d_not_before" % [q[0], q[1]], fig.call(q[0], q[1] - 1, q[2]), 0.75 if q[0] == "rocket" and q[1] > 3 else 1.0)
+	take.call("flamer", 3)
+	near.call("flamer_wider", acos(float(wpn.spec().cone)) / acos(0.88), 1.15)
+	near.call("smg_hip", share.call("smg", 1, func(): return wpn.shot_spread()), 0.8)
+	near.call("smg_run", share.call("smg", 2, func():
+		w.player.cur_speed = 5.0
+		return wpn.shot_spread()), 1.0 / 1.4)
+	near.call("smg_mag_dump", share.call("smg", 3, func(): return wpn._held_climb()), 0.3)
+	take.call("smg", 9)
+	wpn._string = 10
+	near.call("smg_mag_dump_ends", wpn._held_climb(), 1.0)
+	near.call("mg_steady", share.call("machine_gun", 3, func():
+		wpn._aim = 1.0
+		return wpn._held_climb()), 0.7)
+	near.call("mg_tactical", share.call("machine_gun", 2, func():
+		wpn._reloading = false
+		wpn.shells = 5
+		wpn._start_reload()
+		var t := wpn._reload_t
+		wpn._reloading = false
+		return t), 0.75)
+	near.call("lmg_brace", share.call("lmg", 1, func():
+		w.player.crouch_k = 1.0
+		return wpn.heft_now() - 1.0), 0.6)
+	near.call("lmg_walking", share.call("lmg", 3, func():
+		w.player.crouch_k = 0.0
+		w.player.cur_speed = 3.0
+		return wpn.heft_now() - 1.0), 0.7)
+	near.call("minigun_sweep", share.call("minigun", 3, func(): return wpn.heft_now() - 1.0), 0.65)
+	var second := func():
+		wpn._string = 1
+		return wpn._string_kick(0.2)
+	near.call("auto_hold", share.call("autoshotgun", 2, second), 0.7)
+	near.call("carbine_double", share.call("carbine", 1, second), 0.7)
+	near.call("pistol_pair", share.call("pistol", 1, second), 0.6)
+	near.call("pistol_draw", share.call("pistol", 3, func(): return wpn._draw_time(0.35)), 1.0 / 1.5)
+	near.call("pistol9_short", share.call("pistol9", 1, func(): return wpn._held_climb()), 0.75)
+	near.call("pistol9_grip", share.call("pistol9", 2, func(): return wpn._held_climb()), 0.75)
+	near.call("pistol9_wander", share.call("pistol9", 3, func():
+		wpn._cool = 0.0
+		wpn._string = 0
+		wpn.shells = 10
+		var y0: float = w.player.yaw
+		wpn._try_fire()
+		return w.player.yaw - y0), 0.5)
+	near.call("rocket_steady", share.call("rocket", 2, func(): return wpn.sway_amp(false)), 0.6)
+	near.call("sniper_breath", share.call("sniper", 2, func():
+		wpn._breath = 1.0
+		wpn._gasp = 0.0
+		Input.action_press("run")
+		wpn._scope_drift(0.4, true)
+		Input.action_release("run")
+		return 1.0 - wpn._breath), 4.0 / 6.0)
+	near.call("revolver_fan", share.call("revolver", 3, func():
+		wpn._cool = 0.0
+		wpn.shells = 5
+		wpn._try_fire()
+		return wpn._cool), 0.7 / 0.95)
+	# The hand's own settling, over one step
+	var settles := func():
+		wpn._quiet = 0.2
+		wpn._climb = 1.0
+		wpn._kick = 0.0
+		wpn._process(0.02)
+		return 1.0 - wpn._climb
+	near.call("mg_settles", share.call("machine_gun", 1, settles), 2.0)
+	near.call("revolver_rolls", share.call("revolver", 2, func():
+		wpn._kick = 1.0
+		wpn._process(0.02)
+		return 1.0 - wpn._kick), 2.0)
+	# Two shells to a step, and one when only one will go in
+	take.call("autoshotgun", 9)
+	wpn.shells = wpn.capacity() - 3
+	var r0: int = wpn.reserve
+	wpn._reload_step()
+	var one: int = wpn.shells
+	wpn._reload_step()
+	_check("auto_double_feed", one == wpn.capacity() - 1 and wpn.shells == wpn.capacity() and wpn.reserve == r0 - 3, "%d, %d of %d, reserve %d of %d" % [one, wpn.shells, wpn.capacity(), wpn.reserve, r0])
+	take.call("flamer", 6)
+	var f0: int = wpn.shells
+	for k in 20:
+		wpn._cool = 0.0
+		wpn._try_fire()
+	_check("flamer_fuel", f0 - wpn.shells == 16, "20 licks used %d" % (f0 - wpn.shells))
+	# Both barrels: let go quickly it is one, held it is both
+	take.call("hand_cannon", 9)
+	wpn._both_t = 0.05
+	wpn._both_tick(0.02, false)
+	var left: int = wpn.shells
+	take.call("hand_cannon", 9)
+	wpn._both_t = 0.0
+	wpn._both_tick(0.2, true)
+	_check("both_barrels", left == 1 and wpn.shells == 0, "tapped leaves %d, held leaves %d" % [left, wpn.shells])
+	# The bolt: a green hand's eye leaves the glass to work it, a practised one's stays
+	var seen: Array = []
+	for lv in [0, 3]:
+		take.call("sniper", lv)
+		wpn.in_town = false
+		wpn.debug_aim = true
+		await _frames(40)
+		var up: float = wpn._aim
+		wpn._cool = 0.0
+		wpn._try_fire()
+		var least := 1.0
+		for k in 40:
+			await get_tree().process_frame
+			least = minf(least, wpn._aim)
+		seen.append(Vector2(up, least))
+	wpn.debug_aim = false
+	_check("sniper_glass", seen[0].x > 0.9 and seen[0].y < 0.6 and seen[1].x > 0.9 and seen[1].y > 0.9, str(seen))
+	# A rocket that strikes teaches the launcher, which it never did before
+	take.call("rocket", 0)
+	var foe = w.spawn_at("rusher", w.player.global_position + Vector3(0, 0.5, -14))
+	foe.hp = 100000.0
+	foe.set_meta("raid", true)
+	await _frames(20)
+	var u0 := float(sk.use.get("rocket", 0))
+	var rk := Arms.Rocket.new()
+	rk.owner_player = w.player
+	rk.dmg = 10.0
+	rk.vel = Vector3(0, -30, 0)
+	w.add_child(rk)
+	rk.global_position = foe.global_position + Vector3(0, 3, 0)
+	await get_tree().create_timer(1.0).timeout
+	_check("rocket_practises", float(sk.use.get("rocket", 0)) > u0, "%s -> %s" % [u0, sk.use.get("rocket", 0)])
+	# Learnt aloud, and only once
+	take.call("smg", 2)
+	sk.use["smg"] = WSkills.use_need(3) - 1
+	Game.main.hud._toast_queue.clear()
+	wpn._practise("smg", {foe: 1})
+	wpn._practise("smg", {foe: 1})
+	var said: Array = (Game.main.hud._toast_queue + [Game.main.hud.toast.text]).filter(func(x): return "Hip control" in x)
+	_check("announced", said.size() == 1, str(said))
+	print("ALPHA techniques text: ", WSkills.use_text(3, "smg"), " / ", WSkills.use_text(9, "smg"), " / ", WSkills.use_text(4, "blade"))
+	_done()

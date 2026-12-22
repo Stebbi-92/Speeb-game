@@ -199,11 +199,55 @@ func spec() -> Dictionary:
 			# Mastery (0.40): a green hand cannot recover between shots as fast as the gun can fire; a held
 			# burst climbs faster in green hands; and the first shot after a pause flinches
 			if str(sp.mode) in ["semi", "pump", "bolt"]:
+				sp["rate0"] = float(sp.rate)   # as the gun was made, for the techniques that beat it
 				sp.rate = float(sp.rate) * float(b.get("rate", 1.0))
 			sp["burst_k"] = float(b.get("burst", 1.0))
 			sp["flinch"] = float(b.get("flinch", 1.0))
+			sp["tech"] = sk.techs(g)
+			_learnt(sp, g, int(sp.tech))
 		_spec_cache[g] = sp
 	return _spec_cache[g]
+
+
+## Whether the hand has learnt technique n (1 to 3) of the gun in hand (WSkills.TECHNIQUES).
+func _tech(n: int) -> bool:
+	return int(spec().get("tech", 0)) >= n
+
+
+## The techniques that change the gun's own figures, t of them learnt. (The rest act where they are asked for.)
+static func _learnt(sp: Dictionary, g: String, t: int) -> void:
+	if t < 1:
+		return
+	match g:
+		"lmg":
+			sp.reload_t = float(sp.reload_t) * (0.7 if t >= 2 else 1.0)
+		"minigun":
+			sp.spin = float(sp.spin) * 0.7
+			if t >= 2:
+				sp.slow = 1.0 - (1.0 - float(sp.slow)) * 0.5
+		"shotgun":
+			sp.rate = float(sp.rate0) * 0.75 if t >= 3 else float(sp.rate) * 0.9
+			sp.reload_t = float(sp.reload_t) * (0.7 if t >= 2 else 1.0)
+		"autoshotgun":
+			sp.reload_t = float(sp.reload_t) * 0.75
+		"hand_cannon":
+			sp.kick = float(sp.kick) * 0.8
+			sp.reload_t = float(sp.reload_t) * (0.65 if t >= 2 else 1.0)
+		"carbine":
+			sp.aim = float(sp.aim) * (1.25 if t >= 2 else 1.0)
+			if t >= 3:
+				sp.rate = float(sp.rate0) * 0.85
+		"sniper":
+			sp.rate = float(sp.rate) * (0.75 if t >= 3 else 1.0)
+		"pistol":
+			sp.reload_t = float(sp.reload_t) * (0.7 if t >= 2 else 1.0)
+		"revolver":
+			sp.reload_t = float(sp.reload_t) * 0.7
+		"rocket":
+			sp.reload_t = float(sp.reload_t) * (0.5 if t >= 3 else 0.75)
+		"flamer":
+			sp["cone"] = cos(acos(float(sp.get("cone", 0.88))) * 1.15)
+			sp.range = float(sp.range) * (1.3 if t >= 3 else 1.0)
 
 
 ## The survivor's skills, in the waste only.
@@ -244,6 +288,7 @@ func _practise(id: String, hits: Dictionary) -> void:
 		if is_instance_valid(t) and t.has_method("is_alive") and not t.is_alive():
 			n += 4
 	var shot_was: int = sk.shot_level()
+	var tech_was: int = sk.techs(id)
 	var ranked: bool = sk.practise(id, n)
 	var shot_lv: int = sk.shot_level()
 	if shot_lv > shot_was:
@@ -255,7 +300,10 @@ func _practise(id: String, hits: Dictionary) -> void:
 		_spec_cache.clear()
 		var lv: int = sk.use_level(id)
 		var nm: String = ArmsDB.GUNS[id].name if ArmsDB.GUNS.has(id) else "the blade"
-		Game.main.hud.notify("%s with %s. %s." % [WSkills.USE_RANKS[lv], nm, WSkills.use_text(lv)])
+		Game.main.hud.notify("%s with %s. %s." % [WSkills.USE_RANKS[lv], nm, WSkills.use_text(lv, id)])
+		for i in range(tech_was, sk.techs(id)):
+			var tq: Array = WSkills.TECHNIQUES[id][i]
+			Game.main.hud.notify("Learnt: %s. With the %s, %s." % [tq[0], nm, tq[1]])
 		player.get_parent().sfx("choir", -10, null, 1.3)
 
 
@@ -441,10 +489,15 @@ func _sheathe() -> void:
 	blade_out = false
 	guarding = false
 	_charge = -1.0
-	_switch = 0.3
+	_switch = _draw_time(0.3)
 	_holder.visible = true
 	player.get_parent().sfx("shell", -12)
 	_ui()
+
+
+## How long a gun takes to come up: a gunslinger's pistol is there before the rest.
+func _draw_time(t: float) -> float:
+	return t / 1.5 if gun() == "pistol" and _tech(3) else t
 
 
 ## To the next gun carried, or to gun i.
@@ -458,7 +511,7 @@ func swap(to := -1) -> void:
 	_clearing = false
 	_burst_left = 0
 	cur = to if to >= 0 and to < guns.size() else (cur + 1) % guns.size()
-	_switch = 0.35
+	_switch = _draw_time(0.35)
 	_spin = 0.0
 	_show_model()
 	player.get_parent().sfx("shell", -12)
@@ -470,7 +523,7 @@ func drawn() -> void:
 	_reloading = false
 	_spin = 0.0
 	_inspect = 0.0
-	_switch = 0.35
+	_switch = _draw_time(0.35)
 	player.get_parent().sfx("draw" if blade_out else "shell", -12)
 	_ui()
 
@@ -524,6 +577,8 @@ func _start_reload() -> void:
 	_rl_tac = shells > 0 and gun() in CHAMBERED and spec().reload != "shell"
 	if gun() in CHAMBERED and spec().reload != "shell":
 		_reload_t *= TACTICAL_K if _rl_tac else EMPTY_K
+		if _rl_tac and gun() == "machine_gun" and _tech(2):
+			_reload_t *= 0.75
 	_reload_len = _reload_t
 	_rl_out = false
 	_rl_spent = false
@@ -614,23 +669,27 @@ static func throw_case(lvl: Node, g: String, at: Vector3, b: Basis, carried := V
 
 
 ## How far a shot may wander right now: wide from the hip and wider as shots pile up, tight down the sights.
-func shot_spread() -> float:
+## since: seconds since the shot before, given by the shot itself (which has already set _quiet back to 0).
+func shot_spread(since := -1.0) -> float:
 	var s := spec()
 	var spread := float(s.spread)
 	# From the hip a gun wanders; down the sights it holds true
 	var hip := 1.3 if s.mode == "pump" else (2.6 if s.mode == "bolt" else 1.9)
+	var smg := gun() == "smg"
 	spread = maxf(spread, 0.006) * lerpf(hip, float(ArmsDB.SIGHTS.get(mount(), ArmsDB.SIGHTS[""]).spread), _aim)
+	if smg and _tech(1):
+		spread *= lerpf(0.8, 1.0, _aim)
 	if ArmsDB.part_look(mount()) in ["red_dot", "reflex", "holo"]:
 		spread *= 0.85
 	if fitted("foregrip"):
 		spread *= 0.85
-	if player.cur_speed > 3.0:
+	if player.cur_speed > 3.0 and not (smg and _tech(2)):
 		spread *= 1.4
 	if s.mode in ["auto", "spin"]:
 		spread *= 1.0 + _climb * 0.6
 	spread *= 1.0 + _bloom * (1.0 - 0.8 * _aim / maxf(1.0, heft_now()))   # down the sight a heavy gun still wanders
 	spread *= player.steady()   # crouched and still, the gun holds a little truer
-	if _quiet > 0.6:
+	if (_quiet if since < 0.0 else since) > 0.6:
 		spread *= float(s.get("flinch", 1.0))   # the first shot after a pause: a green hand braces for the bang
 	return spread
 
@@ -645,7 +704,17 @@ func heft_now() -> float:
 	var tame := float(spec().kick) / maxf(0.01, float(ArmsDB.GUNS[gun()].kick))   # the parts' kick mods, all together
 	if fitted("foregrip"):
 		tame *= 0.75
-	return 1.0 + (base - 1.0) * clampf(tame, 0.2, 1.5)
+	var held := 1.0
+	match gun():
+		"lmg":
+			if _tech(1):
+				held *= lerpf(1.0, 0.6, player.crouch_k)
+			if _tech(3) and player.cur_speed > 0.5:
+				held *= 0.7
+		"minigun":
+			if _tech(3):
+				held = 0.65
+	return 1.0 + (base - 1.0) * clampf(tame, 0.2, 1.5) * held
 
 
 ## A gun's sideways kick, shot by shot: the same every time for that gun.
@@ -672,8 +741,9 @@ func _process(delta: float) -> void:
 	_switch = maxf(0.0, _switch - delta)
 	_torch_tick(delta)
 	var settle := 1.0 + 0.35 * (player.calm_k() if player.has_method("calm_k") else 0.0)   # a smoke settles the hands
-	_kick = move_toward(_kick, 0.0, delta * 4.0 * settle)
-	_climb = move_toward(_climb, 0.0, delta * 1.5 * settle)
+	var roll := 2.0 if enabled and gun() == "revolver" and _tech(2) else 1.0
+	_kick = move_toward(_kick, 0.0, delta * 4.0 * settle * roll)
+	_climb = move_toward(_climb, 0.0, delta * 1.5 * settle * (2.0 if _quiet > 0.12 and enabled and gun() == "machine_gun" and _tech(1) else 1.0))
 	_bloom = move_toward(_bloom, 0.0, delta * (2.2 + 2.0 * _aim) * settle)
 	spread_now = shot_spread() if enabled and not blade_out and spec().mode != "rocket" else 0.0
 	if Game.main and Game.main.hud:
@@ -682,7 +752,7 @@ func _process(delta: float) -> void:
 	if _quiet > 0.32:
 		_string = 0
 	if _quiet > 0.1 and _pull > 0.0:
-		var back := minf(_pull, delta * maxf(0.4, _pull * 5.0))
+		var back := minf(_pull, delta * maxf(0.4, _pull * 5.0) * roll)
 		player.pitch -= back * 0.6
 		_pull -= back
 	_quiet += delta
@@ -699,6 +769,7 @@ func _process(delta: float) -> void:
 		_burst_left = 0   # put away mid-burst or mid-clear: neither goes on by itself
 		_clearing = false
 		braced = 0.0
+		_both_t = -1.0
 		player.carry_slow = 1.0
 		return
 	var s := spec()
@@ -732,6 +803,9 @@ func _process(delta: float) -> void:
 			Game.main.hud.notify("Weapon on safe in town.")
 	_low = move_toward(_low, 1.0 if in_town else 0.0, delta * 3.0)
 	var aiming := not in_town and not blade_out and (debug_aim or Game.held("aim") and not player.input_locked and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _reloading and _swing <= 0.0)
+	# Working a bolt takes the eye off the sights, till the hand has learnt to stay on the glass
+	if s.mode == "bolt" and s.has("tech") and not _tech(1) and _quiet > 0.15 and _cool > 0.3:
+		aiming = false
 	_set_aim(1.0 if aiming else 0.0, delta)
 	if Game.main and Game.main.hud:
 		Game.main.hud.ads = _aim > 0.35   # down the sights, the dot on the screen gives way to the gun's own
@@ -819,7 +893,12 @@ func _process(delta: float) -> void:
 	var fm := fire_mode()
 	if _burst_left > 0 and (_switch > 0.0 or _reloading or shells <= 0 or _clearing or in_town or player.input_locked):
 		_burst_left = 0
-	if fm == "burst":
+	var both := gun() == "hand_cannon" and _tech(3) and shells >= 2 and not _reloading and not _clearing and not jammed() and not hands_full and _switch <= 0.0 and _swing <= 0.0
+	if not both:
+		_both_t = -1.0
+	if both:
+		_both_tick(delta, holding)
+	elif fm == "burst":
 		if holding and Input.is_action_just_pressed("fire") and _burst_left <= 0 and _switch <= 0.0 and _swing <= 0.0:
 			_burst_left = BURST
 		if _burst_left > 0 and _cool <= 0.0:
@@ -1034,9 +1113,10 @@ func _reload_step() -> void:
 		return
 	var lvl = player.get_parent()
 	if s.reload == "shell":
-		shells += 1
+		var two := 2 if gun() == "autoshotgun" and _tech(3) and capacity() - shells >= 2 and reserve >= 2 else 1
+		shells += two
 		if not Net.unlimited_ammo():
-			reserve -= 1
+			reserve -= two
 		lvl.sfx("shell", -6)
 		_reload_t = float(s.reload_t) * reload_mult * (0.65 if Game.blessed("speebchef") else 1.0)
 		_reload_len = _reload_t
@@ -1457,7 +1537,7 @@ var _drift := Vector2.ZERO
 func _scope_drift(delta: float, scoped: bool, aiming := false) -> void:
 	var holding := scoped and Input.is_action_pressed("run") and _gasp <= 0.0 and _breath > 0.0
 	if holding:
-		_breath = maxf(0.0, _breath - delta / 4.0)
+		_breath = maxf(0.0, _breath - delta / (6.0 if gun() == "sniper" and _tech(2) else 4.0))
 		if _breath <= 0.0:
 			_gasp = 2.0
 	else:
@@ -1494,6 +1574,8 @@ func sway_amp(scoped: bool) -> float:
 	var sk = _skills()
 	if sk:
 		amp *= (1.0 - 0.055 * sk.use_level(g)) * WSkills.shot_sway(sk.shot_level())
+	if gun() == "rocket" and _tech(2):
+		amp *= 0.6
 	amp *= player.steady()
 	amp *= lerpf(1.0, 0.3 if fitted("bipod") else 0.6, braced)
 	return amp
@@ -1512,7 +1594,7 @@ func _flame(s: Dictionary, lvl) -> void:
 	var origin := cam.global_position
 	var fwd := -cam.global_transform.basis.z
 	var tip: Vector3 = _model.to_global(_model.get_meta("tip")) if _model else origin + fwd
-	Arms.flame_jet(lvl, tip, fwd, _string % 3 == 0)
+	Arms.flame_jet(lvl, tip, fwd, _string % 3 == 0, float(s.range) / float(ArmsDB.GUNS.flamer.range))
 	# The roar of it, held while the trigger is; and the gun's mouth lit orange
 	if _flame_snd == null:
 		_flame_snd = AudioStreamPlayer.new()
@@ -1668,7 +1750,7 @@ static func flame_smoke(lvl: Node, at: Vector3, dir: Vector3) -> void:
 
 
 ## A tongue of fire, seen by everyone: thrown from `at` along `dir`.
-static func flame_jet(lvl: Node, at: Vector3, dir: Vector3, smoke := false) -> void:
+static func flame_jet(lvl: Node, at: Vector3, dir: Vector3, smoke := false, far := 1.0) -> void:
 	if Net.dedicated or lvl == null:
 		return
 	var p := CPUParticles3D.new()
@@ -1691,8 +1773,8 @@ static func flame_jet(lvl: Node, at: Vector3, dir: Vector3, smoke := false) -> v
 	p.local_coords = false
 	p.direction = dir
 	p.spread = 7.0
-	p.initial_velocity_min = 16.0
-	p.initial_velocity_max = 21.0
+	p.initial_velocity_min = 16.0 * far
+	p.initial_velocity_max = 21.0 * far
 	p.damping_min = 14.0
 	p.damping_max = 20.0
 	p.gravity = Vector3(0, 2.5, 0)
@@ -1715,6 +1797,63 @@ static func flame_jet(lvl: Node, at: Vector3, dir: Vector3, smoke := false) -> v
 
 
 var hands_full := false   ## carrying something in both hands (a beacon ember): no shooting
+
+
+## The share of a shot's kick a practised hand takes, by how soon it follows the last (since, in seconds).
+func _string_kick(since: float) -> float:
+	match gun():
+		"carbine":
+			if _tech(1) and _string % 2 == 1 and since < 0.3:
+				return 0.7
+		"pistol":
+			if _tech(1) and _string % 2 == 1 and since < 0.25:
+				return 0.6
+		"autoshotgun":
+			if _tech(2) and _string > 0:
+				return 0.7
+	return 1.0
+
+
+## The share of a held burst's climb a practised hand lets through.
+func _held_climb() -> float:
+	match gun():
+		"smg":
+			if _tech(3) and _string < 10:
+				return 0.3
+		"machine_gun":
+			if _tech(3):
+				return lerpf(1.0, 0.7, _aim)
+		"pistol9":
+			return (0.75 if _tech(1) and _string < 5 else 1.0) * (0.75 if _tech(2) else 1.0)
+	return 1.0
+
+
+## A pump or bolt worked faster than it was made to be is heard, and throws its case, sooner.
+func _work_k(s: Dictionary) -> float:
+	return clampf(float(s.rate) / float(s.get("rate0", s.rate)), 0.6, 1.0)
+
+
+## Both barrels: with the hand cannon mastered, fire let go quickly is one shot, and held a moment is both at once.
+const BOTH_HOLD := 0.18
+var _both_t := -1.0
+
+
+func _both_tick(delta: float, holding: bool) -> void:
+	if _both_t < 0.0:
+		if holding and _cool <= 0.0 and Input.is_action_just_pressed("fire"):
+			_both_t = 0.0
+		return
+	if not holding:
+		_both_t = -1.0
+		if not in_town and not player.input_locked:
+			_try_fire()
+		return
+	_both_t += delta
+	if _both_t >= BOTH_HOLD:
+		_both_t = -1.0
+		_try_fire()
+		_cool = 0.0
+		_try_fire()
 
 
 func _try_fire() -> void:
@@ -1743,36 +1882,41 @@ func _try_fire() -> void:
 		return
 	if s.mode == "spin" and _spin < 1.0:
 		return
-	shells -= 1
+	if not (s.mode == "flame" and _string % 5 == 4 and _tech(2)):   # (fuel discipline: every fifth lick is free)
+		shells -= 1
+	var since := _quiet   # how long since the shot before
 	_quiet = 0.0
 	_ui()
 	_cool = float(s.rate)
+	if gun() == "revolver" and _tech(3) and _aim < 0.5:
+		_cool = float(s.rate0) * 0.7   # the hammer fanned
+	var kick := float(s.kick) * _string_kick(since)
 	var steady := 0.65 if fitted("foregrip") else 1.0
 	steady *= 1.0 - 0.15 * player.crouch_k   # crouched, it kicks a little less
 	steady *= lerpf(1.0, BRACE_POD if fitted("bipod") else BRACE_REST, braced)   # rested on something
 	var heft := heft_now()
 	if heft > 1.0:
 		steady *= 1.0 - 0.25 * player.crouch_k   # a heavy gun is held best braced low
-	_kick = minf(1.0, _kick + float(s.kick) * (0.35 if s.mode in ["auto", "spin"] else 1.0) * sqrt(heft))
-	player.shake(0.18 * float(s.kick) * (1.0 - 0.5 * _aim) * steady * heft)
-	var climb := 0.045 * float(s.kick) * (1.0 - 0.5 * _aim) * steady
+	_kick = minf(1.0, _kick + kick * (0.35 if s.mode in ["auto", "spin"] else 1.0) * sqrt(heft))
+	player.shake(0.18 * kick * (1.0 - 0.5 * _aim) * steady * heft)
+	var climb := 0.045 * kick * (1.0 - 0.5 * _aim) * steady
 	if s.mode in ["auto", "spin"]:
 		# A held burst climbs, each gun by its own kick, and the climb stops growing once it is at its worst
 		# (it grew without end before: the minigun reached about 68 degrees a second; polish pass, 4.3)
 		_climb = minf(_climb + 0.1, CLIMB_MAX)
-		climb = (0.008 + 0.006 * _climb) * steady * clampf(float(s.kick) / AUTO_KICK, 0.5, 1.5) * heft * float(s.get("burst_k", 1.0))
+		climb = (0.008 + 0.006 * _climb) * steady * clampf(kick / AUTO_KICK, 0.5, 1.5) * heft * float(s.get("burst_k", 1.0)) * _held_climb()
 	var was := player.pitch
 	player.pitch = minf(player.pitch + climb, 1.45)
 	_pull = minf(_pull + player.pitch - was, 0.4 * sqrt(heft))
 	# Each gun pulls sideways in its own fixed way, so the pull can be learned and held against
 	var pat := kick_pattern(gun())
-	player.yaw += float(pat[_string % pat.size()]) * float(s.kick) * 0.011 * (1.0 - 0.45 * _aim) * steady * heft
+	player.yaw += float(pat[_string % pat.size()]) * (0.5 if gun() == "pistol9" and _tech(3) else 1.0) * kick * 0.011 * (1.0 - 0.45 * _aim) * steady * heft
 	# ...and a heavy one also bucks where it will, more than any pattern can be held against
 	if heft > 1.0:
 		player.yaw += randf_range(-1.0, 1.0) * 0.006 * (heft - 1.0) * (1.0 - 0.3 * _aim) * steady
 		player.pitch = minf(player.pitch + randf_range(0.0, 1.0) * 0.004 * (heft - 1.0) * steady, 1.45)
 	_string += 1
-	_bloom = minf(1.6 * sqrt(heft), _bloom + float(s.kick) * (0.12 if s.mode in ["auto", "spin"] else 0.45) * heft)
+	_bloom = minf(1.6 * sqrt(heft), _bloom + kick * (0.12 if s.mode in ["auto", "spin"] else 0.45) * heft)
 	var lvl = player.get_parent()
 	var quiet := fitted("suppressor") or Game.mounts_of(gun()).any(func(m): return bool(ArmsDB.ATTACHMENTS.get(m, {}).get("quiet", false)))
 	if s.mode != "flame":
@@ -1788,9 +1932,9 @@ func _try_fire() -> void:
 			heard *= 0.6   # fired indoors: the walls hold much of it in
 		lvl.noise(player.global_position, heard)
 	if s.mode == "pump":
-		get_tree().create_timer(0.3, false).timeout.connect(func(): lvl.sfx("pump_rack", -7))   # back at 0.35 s, home at 0.63
+		get_tree().create_timer(0.3 * _work_k(s), false).timeout.connect(func(): lvl.sfx("pump_rack", -7))   # back at 0.35 s, home at 0.63
 	elif s.mode == "bolt":
-		get_tree().create_timer(0.45, false).timeout.connect(func(): lvl.sfx("pump", -8, null, 1.25))
+		get_tree().create_timer(0.45 * _work_k(s), false).timeout.connect(func(): lvl.sfx("pump", -8, null, 1.25))
 	if s.mode == "flame":
 		_flame(s, lvl)
 		return
@@ -1820,7 +1964,7 @@ func _try_fire() -> void:
 	# The spent case flies out of the side (a pump or a bolt throws it when worked; a revolver keeps them)
 	var cd := case_delay(gun())
 	if cd > 0.0:
-		get_tree().create_timer(cd, false).timeout.connect(_eject)
+		get_tree().create_timer(cd * _work_k(s), false).timeout.connect(_eject)
 	elif cd == 0.0:
 		_eject()
 	if s.mode == "rocket":
@@ -1836,7 +1980,7 @@ func _try_fire() -> void:
 		return
 	var space := get_world_3d().direct_space_state
 	var spread := 0.0
-	spread = shot_spread()
+	spread = shot_spread(since)
 	var hits := {}
 	var crits := {}
 	var dmg_m := damage_mult * tier_mult() * (1.3 if Game.blessed("speebsnek") else 1.0) * (0.92 if quiet else 1.0) * station_mult()
@@ -2055,7 +2199,7 @@ static func deal(hits: Dictionary, dir: Vector3, harm := "", crits := {}) -> voi
 
 
 ## Harms everything near a point, less at the edge. The thrower is hurt too if they stand in it.
-static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: Node = null, harm := "blast") -> void:
+static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: Node = null, harm := "blast") -> Dictionary:
 	if lvl.has_method("noise"):
 		lvl.noise(at, 130.0)
 	var space: PhysicsDirectSpaceState3D = lvl.get_world_3d().direct_space_state
@@ -2077,6 +2221,7 @@ static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: No
 		lvl.damage_player(dmg * 0.3 * clampf(1.0 - thrower.global_position.distance_to(at) / radius, 0.2, 1.0), at)
 	blast_fx(lvl, at, radius)
 	Net.fx("blast", at, Vector3(radius, 0, 0))
+	return hits
 
 
 ## What a burst looks and sounds like, for everyone.
@@ -4359,7 +4504,9 @@ class Rocket extends Node3D:
 		if not r.is_empty() or _life <= 0.0:
 			var at: Vector3 = r.position if not r.is_empty() else to
 			if not shown_only:
-				Arms.blast(get_parent(), at, radius, dmg, owner_player)
+				var hits := Arms.blast(get_parent(), at, radius, dmg, owner_player)
+				if owner_player is Player and is_instance_valid(owner_player) and owner_player.weapon:
+					owner_player.weapon._practise("rocket", hits)
 			queue_free()
 			return
 		global_position = to

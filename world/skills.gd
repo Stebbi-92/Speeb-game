@@ -316,6 +316,41 @@ const MASTERY := {
 	"aim":    [0.70, 0.76, 0.82, 0.88, 0.94, 1.00, 1.06, 1.12, 1.18, 1.25],
 	"burst":  [1.25, 1.20, 1.15, 1.10, 1.05, 1.00, 1.00, 1.00, 1.00, 1.00],   # a held burst's climb on top of the kick
 }
+## What each gun teaches the hand that keeps to it (0.41): three techniques, at ranks 3, 6 and 9, each [name, what
+## it does]. What they do is in Arms (_learnt for those that change the gun's own figures; the rest where they act).
+const TECHNIQUES := {
+	"smg": [["Hip control", "shots from the hip go 20% truer"], ["Run and gun", "walking does not spoil your aim"],
+		["Mag dump", "the first ten rounds of a burst barely climb"]],
+	"machine_gun": [["Short bursts", "the climb settles twice as fast between bursts"], ["Tactical reload", "25% quicker with a round still in the chamber"],
+		["Rock steady", "down the sights it climbs 30% less"]],
+	"lmg": [["Brace", "crouched, its weight bucks 40% less"], ["Belt man", "a new belt goes in 30% quicker"],
+		["Walking fire", "on the move, its weight bucks 30% less"]],
+	"minigun": [["Spin control", "it spins up 30% quicker"], ["Lean into it", "it slows you half as much"], ["Sweep", "its weight bucks 35% less"]],
+	"shotgun": [["Pump on the recoil", "10% quicker between shots"], ["Two at a time", "shells go in 30% quicker"],
+		["Slam fire", "pumped as fast as the arm can go"]],
+	"autoshotgun": [["Quad load", "shells go in 25% quicker"], ["Hold the line", "shots after the first kick 30% less"],
+		["Double feed", "two shells go in at a time"]],
+	"hand_cannon": [["Brace it", "20% less kick"], ["Snap reload", "35% quicker to load"], ["Both barrels", "hold fire to let both go at once"]],
+	"carbine": [["Double tap", "a quick second shot kicks 30% less"], ["Natural point", "20% quicker to the eye"],
+		["Rapid aimed fire", "15% quicker between shots than the gun was made for"]],
+	"sniper": [["Stay on glass", "work the bolt without leaving the sights"], ["Breath control", "hold your breath half as long again"],
+		["Fast bolt", "the bolt is worked 25% quicker"]],
+	"pistol": [["Controlled pair", "a quick second shot kicks 40% less"], ["Speed reload", "30% quicker to load"], ["Gunslinger", "drawn half as quick again"]],
+	"pistol9": [["Trigger control", "the first five rounds climb 25% less"], ["Two-hand grip", "it climbs 25% less"],
+		["Ride the climb", "it wanders sideways half as much"]],
+	"revolver": [["Speed loader", "30% quicker to load"], ["Roll with it", "the muzzle comes down twice as fast"],
+		["Fan the hammer", "from the hip, 30% quicker between shots"]],
+	"rocket": [["Quick load", "25% quicker to load"], ["Steady tube", "the sights sway 40% less"], ["Hot loader", "loaded in half the time"]],
+	"flamer": [["Sweep", "the flame is 15% wider"], ["Fuel discipline", "a fifth less fuel"], ["Wall of fire", "it reaches 30% further"]],
+}
+const TECH_EVERY := 3
+
+
+## How many of a gun's techniques this hand has learnt, 0 to 3.
+func techs(id: String) -> int:
+	return mini(use_level(id) / TECH_EVERY, 3) if TECHNIQUES.has(id) else 0
+
+
 ## The two guns a pilgrim is cast out with: they have fired those before, a little.
 const STARTERS := ["shotgun", "pistol"]
 
@@ -380,10 +415,19 @@ static func shot_text(lv: int) -> String:
 	return "Shots wander %d%% more than they will. Shoot to steady your hand." % int(round((shot_spread(lv) - 1.0) * 100.0))
 
 
-static func use_text(lv: int) -> String:
-	if lv <= 0:
-		return "No bonus yet. Use it to get better with it."
-	return "+%d%% harm, %d%% less kick, %d%% quicker loading" % [2 * lv, 3 * lv, int(round(2.5 * lv))]
+static func use_text(lv: int, id := "") -> String:
+	if id == "blade":
+		return "+%d%% harm" % (2 * lv) if lv > 0 else "No bonus yet. Use it to get better with it."
+	var k := int(round((float(MASTERY.kick[lv]) - 1.0) * 100.0))
+	var r := int(round((float(MASTERY.reload[lv]) - 1.0) * 100.0))
+	var says: Array = []
+	if lv > 0:
+		says.append("+%d%% harm" % (2 * lv))
+	if k != 0:
+		says.append("%d%% %s kick" % [absi(k), "more" if k > 0 else "less"])
+	if r != 0:
+		says.append("%d%% %s loading" % [absi(r), "slower" if r > 0 else "quicker"])
+	return ", ".join(says)
 
 
 # ------------------------------------------------------------------ what the skills do
