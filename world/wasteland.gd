@@ -316,7 +316,6 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	_plan_waysides()   # (built after the keeps, below, so none stands in one)
 	await _step("Stores are hidden", 0.67)
 	_scatter_nodes()
-	_clear_city_nodes()
 	await _step("Stores are hidden", 0.82)
 	_scatter_isle_nodes(false)
 	await _step("Stores are hidden", 0.84)
@@ -330,6 +329,7 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	for nd in nodes:
 		_off_the_road(nd)
 		_fade_far(nd.node, 420.0)
+	_clear_city_nodes()   # after they are moved off the roads, which sets them back on the ground
 	await _step("The waste is dressed", 0.87)
 	_build_signposts()
 	await _step("The waste is dressed", 0.98)
@@ -716,6 +716,8 @@ func _process_ticks(delta: float) -> void:
 			festivals.local_tick(delta)
 		if towns:
 			towns.local_tick(delta)
+			if city:
+				city.tick(delta)
 		_gate_t -= delta
 		if _gate_t <= 0.0:
 			_gate_t = 1.0
@@ -30876,24 +30878,24 @@ func debug_worldmap() -> void:
 ## the Order's archive, the barracks) and the houses of those who came in from the dark. Its two great gates
 ## shut at the dusk bell. The quarters' folk do not serve the cast-out until the little towns speak for them.
 
-const CITY_STREET := 7.0      ## half the width kept for the gate street, north to south
-const CITY_RING := 74.0       ## the ring street, about the ward
 const CITY_GATE_W := 7.0
 const CITY_TOLL := 10         ## salt at the night gate, for one the city does not know
 const CITY_KNOWN := 5         ## standing in the city that has the night gate opened without a toll
 const CITY_WALL_H := 6.5
 var city_pit := Vector3.INF   ## the pit's middle
+var city: WCity               ## the city's terraces, streets and life (see WCity)
 
-## Where the quarters' named buildings stand, about the city's middle: [kind, off, w, d].
+## The quarters' named buildings, off the city's middle: [kind, off, w, d]. They stand in WCity's squares.
 const CITY_QUARTERS := [
-	["stall", Vector2(66, -8), 1, 1], ["stall", Vector2(78, -8), 1, 1], ["stall", Vector2(90, -8), 1, 1],
-	["stall", Vector2(66, 20), 1, 1], ["stall", Vector2(78, 20), 1, 1], ["stall", Vector2(90, 20), 1, 1],
-	["well", Vector2(80, 6), 1, 1],
-	["smithy", Vector2(44, 70), 1, 1], ["smithy", Vector2(62, 46), 1, 1],
-	["inn", Vector2(-80, -22), 3, 2],
-	["house", Vector2(-70, -76), 3, 3],   # the Order's archive
-	["tower", Vector2(52, -80), 1, 1], ["tower", Vector2(76, -56), 1, 1], ["tower", Vector2(84, -30), 1, 1],
+	["stall", Vector2(64, -7), 1, 1], ["stall", Vector2(70, -7), 1, 1], ["stall", Vector2(76, -7), 1, 1],
+	["stall", Vector2(64, 7), 1, 1], ["stall", Vector2(70, 7), 1, 1], ["stall", Vector2(76, 7), 1, 1],
+	["well", Vector2(66, 12), 1, 1],
+	["smithy", Vector2(45.3, 53.7), 1, 1], ["smithy", Vector2(53.7, 45.3), 1, 1],
+	["inn", Vector2(-71.5, -15.2), 3, 2],
+	["house", Vector2(-52.3, -52.3), 3, 3],   # the Order's archive
+	["tower", Vector2(72.0, -60.4), 1, 1], ["tower", Vector2(60.4, -72.0), 1, 1],
 ]
+const CITY_PIT_OFF := Vector2(-42.1, 55.9)
 
 
 func city_key() -> String:
@@ -30913,67 +30915,37 @@ func city_earned() -> bool:
 	return total >= 10 or lit.size() >= 3
 
 
-func _city_plan(k: String) -> Array:
-	var R: float = WPlaces.SETTLEMENTS[k].radius
-	var inner := ward_r(k) + 8.0
+## The quarters' buildings that are entered or used (the inn, the archive, the smithies, the stalls, the towers),
+## as a town's plan. The terraces between them are WCity's.
+func _city_plan(_k: String) -> Array:
 	var G := WBuilder.GRID
 	var out: Array = []
-	var face := func(off: Vector2) -> float: return atan2(-off.x, -off.y)
 	for q in CITY_QUARTERS:
 		var off: Vector2 = q[1]
-		var yaw: float = face.call(off)
+		var yaw: float = atan2(-off.x, -off.y)   # toward the citadel
 		if q[0] == "stall":
-			yaw = 0.0 if off.y < 6.0 else PI   # the stalls face across the market street
+			yaw = 0.0 if off.y < 0.0 else PI     # across the market street
 		var fr: float = 0.5 * Vector2(float(q[2]) * G, float(q[3]) * G).length() if q[0] in ["house", "inn"] else {"stall": 1.8, "well": 1.6, "smithy": 3.2, "tower": 1.8}[q[0]]
 		out.append({"kind": q[0], "off": off, "yaw": yaw, "w": q[2], "d": q[3], "fr": fr, "city": true})
-	var keep_clear: Array = []
-	for pid in WPlaces.PEOPLE:
-		if WPlaces.PEOPLE[pid].at == k and WPlaces.PEOPLE[pid].get("city", false):
-			keep_clear.append(WPlaces.PEOPLE[pid].off)
-	keep_clear.append(Vector2(-52, 70))   # the pit
-	var rr := RandomNumberGenerator.new()
-	rr.seed = hash(k) + 4111
-	var houses := 0
-	var ring_r := inner + 4.0
-	while ring_r < R - 9.0 and houses < 64:
-		var step: float = (G * 2.0 + 5.0) / ring_r
-		var a := rr.randf() * step
-		while a < TAU and houses < 64:
-			var off := Vector2(cos(a), sin(a)) * (ring_r + rr.randf_range(-1.5, 1.5))
-			a += step * rr.randf_range(1.0, 1.35)
-			if absf(off.x) < CITY_STREET + 5.0 or absf(off.length() - CITY_RING) < 6.0 or (absf(off.y) < 6.0 and off.x > 0.0):
-				continue   # the streets: gate to gate, the ring, and the market street east
-			if keep_clear.any(func(p): return (p as Vector2).distance_to(off) < (14.0 if p == Vector2(-52, 70) else 7.0)):
-				continue
-			if rr.randf() < 0.18:
-				continue   # a plot fallen in, or never built on
-			var w: int = [2, 2, 3][rr.randi() % 3]
-			var d := 2
-			var hb := {"kind": "house", "off": off, "yaw": face.call(off) + rr.randf_range(-0.08, 0.08), "w": w, "d": d, "fr": 0.5 * Vector2(w * G, d * G).length(), "city": true}
-			var mine := _plan_rect(hb)
-			var ok := true
-			for o in out:
-				if not Geometry2D.intersect_polygons(mine, _plan_rect(o)).is_empty():
-					ok = false
-					break
-			if ok:
-				out.append(hb)
-				houses += 1
-		ring_r += G * 2.0 + 7.0
 	return out
 
 
+## The city's streets worn into the ground: gate to gate, the two ring streets, the lane under the wall, the
+## streets east and west from the citadel's side gates.
 func _city_paths(k: String) -> void:
 	var c := WPlaces.spos(k)
 	var R: float = WPlaces.SETTLEMENTS[k].radius
-	terrain.add_road(PackedVector2Array([c + Vector2(0, -R - 6.0), c + Vector2(0, -ward_r(k))]), 4.5)
-	terrain.add_road(PackedVector2Array([c + Vector2(0, ward_r(k)), c + Vector2(0, R + 6.0)]), 4.5)
-	var ring := PackedVector2Array()
-	for i in 49:
-		var a := i * TAU / 48.0
-		ring.append(c + Vector2(cos(a), sin(a)) * CITY_RING)
-	terrain.add_road(ring, 3.6)
-	terrain.add_road(PackedVector2Array([c + Vector2(ward_r(k) + 2.0, 6.0), c + Vector2(R - 8.0, 6.0)]), 4.0)
+	terrain.add_road(PackedVector2Array([c + Vector2(0, -R - 6.0), c + Vector2(0, -ward_r(k))]), 6.5)
+	terrain.add_road(PackedVector2Array([c + Vector2(0, ward_r(k)), c + Vector2(0, R + 6.0)]), 6.5)
+	for side in [-1.0, 1.0]:
+		terrain.add_road(PackedVector2Array([c + Vector2(side * WCity.CITADEL, 0), c + Vector2(side * (R - 2.0), 0)]), 4.8)
+	for rs in [WCity.RINGS[0], WCity.RINGS[1], WCity.LANE]:
+		var ring := PackedVector2Array()
+		var m := int(TAU * float(rs) / 6.0)
+		for i in m + 1:
+			var a := i * TAU / m
+			ring.append(c + Vector2(cos(a), sin(a)) * float(rs))
+		terrain.add_road(ring, 5.4 if rs != WCity.LANE else 3.4)
 
 
 func _build_city(k: String, c: Vector3) -> void:
@@ -30991,11 +30963,17 @@ func _build_city(k: String, c: Vector3) -> void:
 		var lo := minf(terrain.height_at(p.x, p.z), terrain.height_at(p.x + sin(a) * 2.0, p.z - cos(a) * 2.0))
 		var blk := box(Vector3(p.x, lo + CITY_WALL_H * 0.5 - 0.8, p.z), Vector3(1.4, CITY_WALL_H + 1.6, seg + 0.15), stone, true)
 		blk.rotation.y = -a
+		# Its battlements
+		for s2 in [-1.0, 1.0]:
+			var mp: Vector3 = p + Vector3(cos(a), 0, sin(a)) * 0.45 + Vector3(-sin(a), 0, cos(a)) * s2 * seg * 0.25
+			var mb := box(Vector3(mp.x, lo + CITY_WALL_H + 1.2, mp.z), Vector3(0.5, 0.8, seg * 0.4), stone, false)
+			mb.rotation.y = -a
 	for i in 12:
 		var a := i * TAU / 12.0 + TAU / 24.0
 		var p := c + Vector3(cos(a) * R, 0, sin(a) * R)
 		p.y = terrain.height_at(p.x, p.z)
 		cyl(p + Vector3(0, CITY_WALL_H * 0.75, 0), 2.4, CITY_WALL_H * 1.5 + 1.0, stone, true, 2.2, 10)
+		cyl(p + Vector3(0, CITY_WALL_H * 1.5 + 2.2, 0), 2.8, 2.6, mat(Color(0.34, 0.32, 0.33), 1.0, 0.2), false, 0.15, 10)
 	# The great gates: oak leaves, open by day, shut at the dusk bell
 	var leaves: Array = gates.get(k, [])
 	for g in [-1.0, 1.0]:
@@ -31017,61 +30995,65 @@ func _build_city(k: String, c: Vector3) -> void:
 			cyl(tp + Vector3(0, CITY_WALL_H * 0.8, 0), 1.6, CITY_WALL_H * 1.6, stone, true, 1.4, 8)
 			sphere(tp + Vector3(0, CITY_WALL_H * 1.6 + 0.3, 0), 0.3, _m.ember)
 			omni(tp + Vector3(0, CITY_WALL_H * 1.6, 0), Color(1.0, 0.65, 0.35), 1.6, 16.0)
+		# The arch over the gate, high enough for a cart and its load
+		var arch := box(gp + Vector3(0, CITY_WALL_H + 0.6, 0), Vector3(CITY_GATE_W + 1.2, 2.0, 1.8), stone, true)
+		arch.rotation.y = -ga + PI * 0.5
 	gates[k] = leaves
-	# The quarters and the houses between them
+	# The quarters: what is entered or used
 	for b in _city_plan(k):
 		_town_house(k, c, b)
-	# The pit: sand in a ring of stakes, a little below the street
-	city_pit = c + Vector3(-52, 0, 70)
+	# The pit: sand in a ring of stakes, its way in toward the citadel
+	city_pit = c + Vector3(CITY_PIT_OFF.x, 0, CITY_PIT_OFF.y)
 	city_pit.y = terrain.height_at(city_pit.x, city_pit.z)
 	cyl(city_pit + Vector3(0, 0.02, 0), 9.0, 0.1, mat(Color(0.62, 0.55, 0.42), 1.0, 0.4, 0.3), false, -1.0, 24)
+	var way_in := atan2(-CITY_PIT_OFF.y, -CITY_PIT_OFF.x)
 	for i in 28:
 		var a := i * TAU / 28.0
-		if absf(wrapf(a - 1.2, -PI, PI)) < 0.18:
-			continue   # the way in
+		if absf(wrapf(a - way_in, -PI, PI)) < 0.18:
+			continue
 		cyl(city_pit + Vector3(cos(a) * 9.6, 0.9, sin(a) * 9.6), 0.16, 1.8, _m.darkwood, true, 0.12, 6)
-	label3d("The Pit", city_pit + Vector3(0, 3.0, 0), 0.6, Color(0.9, 0.7, 0.55), 0.0, true).visibility_range_end = 50.0
-	label3d("The Order's Archive", c + Vector3(-70, 7.0, -76), 0.5, Color(0.85, 0.82, 0.72), 0.0, true).visibility_range_end = 45.0
-	label3d("The Gunwrights' Row", c + Vector3(54, 5.0, 58), 0.5, Color(0.85, 0.82, 0.72), 0.0, true).visibility_range_end = 45.0
-	label3d("The Market", c + Vector3(78, 5.0, 6), 0.5, Color(0.85, 0.82, 0.72), 0.0, true).visibility_range_end = 45.0
-	label3d("The Barracks", c + Vector3(66, 9.0, -58), 0.5, Color(0.85, 0.82, 0.72), 0.0, true).visibility_range_end = 45.0
-	# Lamps along the ring street
-	for i in 16:
-		var a := i * TAU / 16.0 + 0.1
-		var p := c + Vector3(cos(a), 0, sin(a)) * (CITY_RING + 4.5)
-		p.y = terrain.height_at(p.x, p.z)
-		cyl(p + Vector3(0, 1.8, 0), 0.08, 3.6, _m.darkwood, false, 0.06, 6)
-		sphere(p + Vector3(0, 3.7, 0), 0.2, _m.ember)
-		if i % 2 == 0:
-			omni(p + Vector3(0, 3.6, 0), Color(1.0, 0.7, 0.4), 1.0, 12.0)
-	# The city's folk, about the ring and the market
-	for i in 10:
-		var a := i * TAU / 10.0 + 0.2
-		var hc := c + Vector3(cos(a), 0, sin(a)) * CITY_RING
-		var f := WTownsfolk.new().setup(self, hc, 16.0, hash(k) + 7000 + i * 131)
-		add_child(f)
-		f.global_position = Vector3(hc.x, terrain.height_at(hc.x, hc.z), hc.z)
+	# And the city itself: the citadel, the terraces, the streets and squares, and the life in them
+	city = WCity.new().setup(self, k, c)
+	add_child(city)
+	city.build()
 
 
-## Testing aid (call=debug_city_view): a camera high over the city by day, three looks, saved to $SHOT_OUT_<n>.png.
+## Testing aid (call=debug_city_view): looks over the city and along its streets, saved to $SHOT_OUT_<n>.png.
+## $CITY_LOOKS picks some of them ("0,3,5"); the last is at dusk.
 func debug_city_view() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	var k := city_key()
 	var c := gpos(WPlaces.spos(k))
 	clock = 10.5
-	player.place(c + Vector3(0, 1.0, 60), 0.0)
-	await get_tree().create_timer(8.0).timeout
+	var at := func(p: Vector2, h: float) -> Vector3: return c + Vector3(p.x, terrain.height_at(c.x + p.x, c.z + p.y) - c.y + h, p.y)
+	var ring := func(r: float, deg: float, h: float) -> Vector3: return at.call(Vector2.from_angle(deg_to_rad(deg)) * r, h)
+	# [eye, look at, hour]
+	var looks := [
+		[c + Vector3(150, 120, 170), c + Vector3(0, 0, 10), 10.5],
+		[ring.call(82.0, 20.0, 1.7), ring.call(82.0, 45.0, 2.5), 10.5],
+		[at.call(Vector2(58, 2), 1.7), at.call(Vector2(76, -4), 1.5), 11.0],
+		[ring.call(58.0, 150.0, 1.7), ring.call(58.0, 120.0, 3.0), 15.0],
+		[ring.call(70.0, 100.0, 1.7), ring.call(70.0, 85.0, 2.0), 9.5],
+		[at.call(Vector2(-12, -76), 1.7), at.call(Vector2(-26, -91), 6.0), 12.0],
+		[at.call(Vector2(0, 75), 1.7), at.call(Vector2(0, 40), 6.0), 13.0],
+		[c + Vector3(-60, 22, 130), c + Vector3(-30, 0, 50), 14.0],
+		[ring.call(82.0, -60.0, 1.7), ring.call(82.0, -30.0, 2.5), 20.6],
+	]
+	var pick := OS.get_environment("CITY_LOOKS")
 	var cam := Camera3D.new()
 	add_child(cam)
 	cam.far = 3000.0
-	var looks := [[Vector3(0, 230, 210), c], [Vector3(120, 45, 150), c + Vector3(40, 0, 30)], [Vector3(-10, 14, 150), c + Vector3(0, 6, 90)]]
+	cam.fov = 70.0
 	for i in looks.size():
-		cam.global_position = c + looks[i][0]
+		if pick != "" and not str(i) in pick.split(","):
+			continue
+		clock = float(looks[i][2])
+		player.place(c + Vector3(0, 1.0, -300), 0.0)   # out of the picture
+		cam.global_position = looks[i][0]
 		cam.look_at(looks[i][1], Vector3.UP)
 		cam.current = true
-		player.place(c + Vector3(looks[i][0].x, 1.0, looks[i][0].z), 0.0)
-		await get_tree().create_timer(6.0).timeout
+		await get_tree().create_timer(5.0).timeout
 		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [OS.get_environment("SHOT_OUT"), i])
 		print("CITYVIEW %d" % i)
 	get_tree().quit()

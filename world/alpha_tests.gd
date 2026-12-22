@@ -1922,8 +1922,22 @@ func alpha_city() -> void:
 	var nodes_in := w.nodes.filter(func(nd): return Vector2(nd.pos.x, nd.pos.z).distance_to(Vector2(c.x, c.z)) < R and is_instance_valid(nd.node) and nd.node.position.y > nd.pos.y - 100.0).size()
 	_check("no_spots_inside", nodes_in == 0, "n=%d" % nodes_in)
 	var plan: Array = w._city_plan(k)
-	var houses := plan.filter(func(b): return b.kind == "house").size()
-	_check("houses", houses >= 30, "n=%d" % houses)
+	var houses: int = w.city.plots.size()
+	_check("houses", houses >= 180, "n=%d" % houses)
+	# No terrace house stands on a street or in a square
+	var on_st := 0
+	for b in w.city.plots:
+		for q in WCity.corners(b, -0.15):
+			if WCity.on_street(q):
+				on_st += 1
+	_check("houses_off_streets", on_st == 0, "corners=%d" % on_st)
+	# Every street, square and door can be walked to from the south gate
+	var walk: Dictionary = await _city_walk(c, R)
+	_check("streets_walkable", int(walk.street_cut) <= int(walk.street) / 200, "street cells=%d cut off=%d at %s" % [walk.street, walk.street_cut, str(walk.cut_at)])
+	_check("folk_reachable", (walk.folk_cut as Array).is_empty(), str(walk.folk_cut))
+	_check("doors_reachable", int(walk.doors_cut) == 0, "doors=%d cut=%d" % [walk.doors, walk.doors_cut])
+	_check("chapel_reachable", bool(walk.chapel))
+	print("ALPHA city walk free=%d reached=%d" % [walk.free, walk.reached])
 	var outer: Array = (w.gates.get(k, []) as Array).filter(func(g): return g.get("outer", false))
 	_check("great_gates", outer.size() == 2)
 	_check("city_inn_bed", w.inn_beds.any(func(b): return (b as Vector3).distance_to(c) > 50.0 and (b as Vector3).distance_to(c) < R))
@@ -1985,3 +1999,85 @@ func alpha_city() -> void:
 	_check("pit_paid", w.inv.count("coin") == coin0 + WTowns.PIT_COIN, "%d -> %d" % [coin0, w.inv.count("coin")])
 	print("ALPHA city plan=%d houses=%d nodes_in_scene=%d" % [plan.size(), houses, w.get_child_count()])
 	_done()
+
+
+## The city walked over on a grid a pace wide: which cells a pilgrim fits in (a body of 0.36 paces' reach, from
+## knee height up, so steps and doorsills are walked over), and which of those can be reached from the south gate.
+func _city_walk(c: Vector3, R: float) -> Dictionary:
+	await _frames(5)
+	var space := w.get_world_3d().direct_space_state
+	var shape := CylinderShape3D.new()
+	shape.radius = 0.36
+	shape.height = 1.2
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.collision_mask = 1
+	q.collide_with_areas = false
+	q.exclude = [w.player.get_rid()] if w.player is CollisionObject3D else []
+	var n := int(R) * 2
+	var free := {}
+	for j in n:
+		for i in n:
+			var p := Vector2(i - R + 0.5, j - R + 0.5)
+			if p.length() > R - 1.5:
+				continue
+			var y: float = w.terrain.height_at(c.x + p.x, c.z + p.y)
+			q.transform = Transform3D(Basis(), Vector3(c.x + p.x, y + 1.05, c.z + p.y))
+			if space.intersect_shape(q, 1).is_empty():
+				free[Vector2i(i, j)] = true
+	var start := Vector2i(int(R), int(R + R - 4.0))
+	var reached := {start: true}
+	var todo := [start]
+	while not todo.is_empty():
+		var cur: Vector2i = todo.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nx: Vector2i = cur + d
+			if free.has(nx) and not reached.has(nx):
+				reached[nx] = true
+				todo.append(nx)
+	var cell := func(p: Vector2) -> Vector2i: return Vector2i(floori(p.x + R), floori(p.y + R))
+	var near_reached := func(p: Vector2, r: float) -> bool:
+		var cc: Vector2i = cell.call(p)
+		for dj in range(-ceili(r), ceili(r) + 1):
+			for di in range(-ceili(r), ceili(r) + 1):
+				if reached.has(cc + Vector2i(di, dj)):
+					return true
+		return false
+	var street := 0
+	var street_cut := 0
+	var cut_at: Array = []
+	var rooms: Array = []   # the buildings entered: their insides are not streets
+	for b in w._city_plan(w.city_key()):
+		rooms.append(w._plan_rect(b))
+	for key in free:
+		var p := Vector2(key.x - R + 0.5, key.y - R + 0.5)
+		if WCity.on_street(p) and not rooms.any(func(rc): return Geometry2D.is_point_in_polygon(p, rc)):
+			street += 1
+			if not reached.has(key):
+				street_cut += 1
+				if cut_at.size() < 6:
+					cut_at.append(Vector2i(int(p.x), int(p.y)))
+	var folk_cut: Array = []
+	for pid in WPlaces.PEOPLE:
+		var pd: Dictionary = WPlaces.PEOPLE[pid]
+		if pd.at == w.city_key() and not near_reached.call(pd.off as Vector2, 1.5):
+			folk_cut.append(pid)
+	var doors := 0
+	var doors_cut := 0
+	for dr in w.town_doors:
+		var o: Vector3 = dr[0]
+		var p := Vector2(o.x - c.x, o.z - c.z)
+		if p.length() < R - 2.0 and p.length() > 40.0:
+			doors += 1
+			if not near_reached.call(p, 1.0):
+				doors_cut += 1
+	if OS.get_environment("CITY_WALK_PNG") != "":
+		var img := Image.create(n, n, false, Image.FORMAT_RGB8)
+		img.fill(Color(0.15, 0.1, 0.1))
+		for key in free:
+			var p := Vector2(key.x - R + 0.5, key.y - R + 0.5)
+			img.set_pixel(key.x, key.y, Color(0.3, 0.8, 0.3) if reached.has(key) else (Color(1, 0, 0) if WCity.on_street(p) else Color(0.9, 0.7, 0.2)))
+		img.save_png(OS.get_environment("CITY_WALK_PNG"))
+	var ch: Vector2 = WCity.CHAPEL_AT * (1.0 - 3.0 / WCity.CHAPEL_AT.length())
+	return {"free": free.size(), "reached": reached.size(), "street": street, "street_cut": street_cut, "cut_at": cut_at,
+		"folk_cut": folk_cut, "doors": doors, "doors_cut": doors_cut, "chapel": near_reached.call(ch, 1.0)}
