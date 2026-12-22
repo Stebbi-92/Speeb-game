@@ -668,6 +668,23 @@ func alpha_ears() -> void:
 	_check("foe_firearm_counts", gm != null and ears.dose > 0.5, "dose=%.2f" % ears.dose)
 	if gm:
 		gm.die(false)
+	# With ringing turned off in Settings the same shots never ring, and a ringing already begun stops
+	ears.dose = 0.0
+	ears.ring = 0.0
+	for i in 5:
+		WEars.shot(w, "carbine", false, null)
+	await _frames(2)
+	var rang: bool = ears.ring > 0.0
+	Game.ear_ringing = false
+	await _frames(3)
+	var stopped: bool = ears.ring <= 0.0 and not ears._tone.playing
+	ears.dose = 0.0
+	for i in 5:
+		WEars.shot(w, "carbine", false, null)
+	await _frames(3)
+	_check("ringing_off_stops_it", rang and stopped, "rang=%s stopped=%s" % [rang, stopped])
+	_check("ringing_off_never_rings", ears.ring <= 0.0 and not ears._tone.playing, "ring=%.1f" % ears.ring)
+	Game.ear_ringing = true
 	_check("trader_sells_cotton_plugs", Items.STOCK.trader.has("cotton_plugs") and not Items.STOCK.trader.has("earplugs"))
 	_done()
 
