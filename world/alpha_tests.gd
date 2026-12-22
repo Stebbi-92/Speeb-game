@@ -483,6 +483,13 @@ func alpha_edges() -> void:
 	var saved_now := FileAccess.file_exists(Wasteland.world_path(w.slot))
 	_check("tab_out_keeps_world", saved_now, "file=%s was=%d" % [saved_now, saves_before])
 	_check("tab_back_plays_on", w.ready_world and is_instance_valid(w.player) and not get_tree().paused)
+	# An Alt+Tab's Alt, read after the window has gone, does not stay down and hold Lean on the way back
+	Input.action_press("lean")
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _frames(2)
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	await _frames(2)
+	_check("tab_lets_go_of_lean", not Input.is_action_pressed("lean"))
 	# 4. The window resized through several sizes: the HUD's root follows each one
 	var win := get_window()
 	var was_size := win.size
@@ -1452,6 +1459,41 @@ func alpha_padwheel() -> void:
 	wheel.use(at.call("holster"))
 	await _frames(5)
 	_check("takes_up_again", not w.player.relics.holstered)
+	_done()
+
+
+## Folk on a base (0.42): a settler or townsman walking onto built floors stands on them, not waist-deep in them.
+func alpha_folkfloor() -> void:
+	_name = "folkfloor"
+	await _ready_world()
+	var o: Vector3 = w.player.global_position + Vector3(30, 0, 30)
+	var ci0 := floori(o.x / WBuilder.GRID)
+	var cj0 := floori(o.z / WBuilder.GRID)
+	for i in 3:
+		for j in 3:
+			var b: float = w.builder._cell_base(ci0 + i, cj0 + j)
+			w.builder._rq_build(1, "floor", Vector3((ci0 + i + 0.5) * WBuilder.GRID, b, (cj0 + j + 0.5) * WBuilder.GRID), 0.0)
+	await _frames(10)
+	var mid := Vector3((ci0 + 1.5) * WBuilder.GRID, 0, (cj0 + 1.5) * WBuilder.GRID)
+	var top: float = w.ground_below(Vector3(mid.x, w.terrain.height_at(mid.x, mid.z) + 3.0, mid.z)).y
+	_check("floor_built", top > w.terrain.height_at(mid.x, mid.z) + 0.05, "top=%.2f land=%.2f" % [top, w.terrain.height_at(mid.x, mid.z)])
+	# One starts off the floor, on the land, and walks to its middle
+	var start := mid + Vector3(-2.5 * WBuilder.GRID, 0, 0)
+	start.y = w.terrain.height_at(start.x, start.z)
+	var f := WTownsfolk.new().setup(w, start, 1.0, 4242)
+	w.add_child(f)
+	f.global_position = start
+	f._to = mid
+	f._wait = 0.0
+	var t := 0.0
+	while t < 20.0 and Vector2(f.global_position.x - mid.x, f.global_position.z - mid.z).length() > 0.6:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		f._to = mid
+		f._wait = 0.0
+	_check("walks_there", Vector2(f.global_position.x - mid.x, f.global_position.z - mid.z).length() < 1.0, "t=%.1f" % t)
+	_check("stands_on_floor", absf(f.global_position.y - top) < 0.08, "y=%.2f top=%.2f land=%.2f" % [f.global_position.y, top, w.terrain.height_at(mid.x, mid.z)])
+	f.queue_free()
 	_done()
 
 

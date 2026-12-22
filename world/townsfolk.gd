@@ -227,10 +227,31 @@ func _process(delta: float) -> void:
 		return
 	var step := to.normalized() * _speed * delta
 	global_position += step
-	global_position.y = w.terrain.height_at(global_position.x, global_position.z)
+	global_position.y = _ground_y(global_position)
 	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1.0, delta * 6.0))
 	fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
 	fig.walk += delta * _speed * 5.5
+
+
+## Where the feet come down: on a built floor (its slab can stand a metre proud of the land on a slope), or
+## anything else up to half a metre above them, as a step; else the land. They used to keep to the land
+## alone, and so waded through a base's floor.
+const STEP_UP := 0.5
+const FLOOR_UP := 1.3
+
+func _ground_y(p: Vector3) -> float:
+	var g: float = w.terrain.height_at(p.x, p.z)
+	if not is_inside_tree():
+		return g
+	var feet := maxf(p.y, g)
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, feet + FLOOR_UP, p.z), Vector3(p.x, g - 0.5, p.z), 1)
+	var r := space.intersect_ray(q)
+	if not r.is_empty() and r.position.y > g and r.position.y > feet + STEP_UP and not (r.collider as Object).has_meta("floor"):
+		# Too high a step, and no floor: look again from a step's height, under it
+		q.from = Vector3(p.x, feet + STEP_UP, p.z)
+		r = space.intersect_ray(q)
+	return r.position.y if not r.is_empty() and r.position.y > g else g
 
 
 ## A hawker's cry, over their head (not in the notices: a market is loud, and you need not read every cry).
