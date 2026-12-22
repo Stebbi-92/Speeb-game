@@ -268,6 +268,13 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 	var main_street := row < 4
 	var shop := main_street and rr.randf() < 0.24
 	var eaves := PLINTH + floors * STOREY
+	var open_sides: Array = []
+	var cs := cos(float(b.yaw))
+	var sn := sin(float(b.yaw))
+	for sx in [-1.0, 1.0]:
+		var lx: float = sx * (fw * 0.5 + 1.6)
+		if on_street(bc + Vector2(lx * cs, -lx * sn)):
+			open_sides.append(sx)
 	# The footing, down to the lowest ground under it, and the whole house solid
 	var foot := hi - lo + 0.6
 	blk.box(_at(X, 0, PLINTH - (foot + PLINTH) * 0.5, 0), Vector3(fw, foot + PLINTH, dp), stone.darkened(0.1))
@@ -305,7 +312,7 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 				continue
 			if f == 0 and shop:
 				continue
-			var lit := rr.randf() < (0.24 if f > 0 else 0.12)
+			var lit := rr.randf() < (0.4 if f > 0 else 0.2)
 			var wy := y0 + 1.65
 			blk.box(_at(X, x, wy, front + 0.03), Vector3(0.8, 1.15, 0.06), GLASS, false, lit)
 			blk.box(_at(X, x, wy - 0.62, front + 0.06), Vector3(0.98, 0.08, 0.14), stone.lightened(0.2))
@@ -319,6 +326,20 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 					blk.box(_at(X, x - 0.3 + j * 0.3, wy - 0.52, front + 0.18), Vector3(0.12, 0.1, 0.12), CLOTH[rr.randi() % 3])
 		if f == 0 and shop:
 			_shop(blk, X, fw, front, door_i, nwin, rr)
+		# The end of a terrace, where its side looks onto a street or a square: windows there too, and a side door
+		for sx in open_sides:
+			var n := maxi(1, int(dp / 3.0))
+			for i in n:
+				var z := zc - d * 0.5 + (i + 0.5) * d / n
+				var sxf: float = sx
+				if f == 0 and i == n - 1:
+					blk.box(_at(X, sxf * (fw * 0.5 + 0.04), PLINTH + 1.08, z), Vector3(0.08, 2.15, 1.05), TIMBER.darkened(0.2))
+					continue
+				blk.box(_at(X, sxf * (fw * 0.5 + 0.03), y0 + 1.65, z), Vector3(0.06, 1.15, 0.8), GLASS, false, rr.randf() < 0.2)
+				blk.box(_at(X, sxf * (fw * 0.5 + 0.06), y0 + 1.03, z), Vector3(0.14, 0.08, 0.98), stone.lightened(0.2))
+				if shutters and f > 0:
+					for sz in [-1.0, 1.0]:
+						blk.box(_at(X, sxf * (fw * 0.5 + 0.05), y0 + 1.65, z + sz * 0.6), Vector3(0.05, 1.15, 0.36), shut)
 		# One window at the back of each storey, over the yards
 		blk.box(_at(X, rr.randf_range(-fw * 0.25, fw * 0.25), y0 + 1.65, -dp * 0.5 - 0.03), Vector3(0.7, 1.0, 0.06), GLASS, false, rr.randf() < 0.15)
 	var top_d := dp + jet * (floors - 1)
@@ -329,18 +350,23 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 		var sf := dp * 0.5 + jet
 		blk.box(_at(X, sx, PLINTH + STOREY + 0.1, sf + 0.55), Vector3(0.07, 0.07, 1.1), TIMBER)
 		blk.box(_at(X, sx, PLINTH + STOREY - 0.42, sf + 0.7), Vector3(0.06, 0.66, 0.8), CLOTH[rr.randi() % CLOTH.size()])
-	# The roof: its ridge along the street, or its gable to it
-	if rr.randf() < 0.62:
+	# The roof: its ridge along the street, or its gable to it; a chimney standing a little over the ridge
+	var roof_h: float
+	var along := rr.randf() < 0.62
+	if along:
 		var rd := top_d + 0.9
-		blk.gable(_at(X, 0, eaves, top_z), fw + 0.04, rd, rd * rr.randf_range(0.44, 0.56), roof, plaster)
+		roof_h = rd * rr.randf_range(0.44, 0.56)
+		blk.gable(_at(X, 0, eaves, top_z), fw + 0.04, rd, roof_h, roof, plaster)
 	else:
 		var span := fw + 0.3
-		blk.gable(_at(X, 0, eaves, top_z, Vector3(0, PI * 0.5, 0)), top_d + 0.7, span, span * rr.randf_range(0.6, 0.8), roof, plaster)
-	if rr.randf() < 0.55:
-		var cx := rr.randf_range(-fw * 0.3, fw * 0.3)
-		var ch := top_d * 0.55 + 1.2
-		blk.box(_at(X, cx, eaves + ch * 0.5, -top_d * 0.25), Vector3(0.62, ch, 0.62), stone.darkened(0.15))
-		blk.box(_at(X, cx, eaves + ch + 0.06, -top_d * 0.25), Vector3(0.78, 0.12, 0.78), stone.darkened(0.3))
+		roof_h = span * rr.randf_range(0.6, 0.8)
+		blk.gable(_at(X, 0, eaves, top_z, Vector3(0, PI * 0.5, 0)), top_d + 0.7, span, roof_h, roof, plaster)
+	if rr.randf() < 0.38:
+		var cx := rr.randf_range(-fw * 0.3, fw * 0.3) if along else 0.0
+		var cz := top_z - 0.5 if along else top_z - top_d * 0.3
+		var ch := roof_h + 0.9
+		blk.box(_at(X, cx, eaves + ch * 0.5, cz), Vector3(0.62, ch, 0.62), stone.darkened(0.15))
+		blk.box(_at(X, cx, eaves + ch + 0.06, cz), Vector3(0.78, 0.12, 0.78), stone.darkened(0.3))
 
 
 func _crate(blk: WCityBlock, X: Transform3D, x: float, front: float, rr: RandomNumberGenerator) -> void:
@@ -364,7 +390,7 @@ func _shop(blk: WCityBlock, X: Transform3D, fw: float, front: float, door_i: int
 		wd = fw - 2.2
 		x = (0.0 if door_x == 0.0 else -signf(door_x) * 0.5)
 	wd = maxf(wd, 1.6)
-	blk.box(_at(X, x, PLINTH + 1.55, front + 0.03), Vector3(wd, 1.5, 0.06), Color(0.14, 0.11, 0.09), false, rr.randf() < 0.3)
+	blk.box(_at(X, x, PLINTH + 1.55, front + 0.03), Vector3(wd, 1.5, 0.06), Color(0.24, 0.17, 0.11), false, rr.randf() < 0.3)
 	blk.box(_at(X, x, PLINTH + 0.8, front + 0.3), Vector3(wd + 0.2, 0.1, 0.6), TIMBER.lightened(0.2))
 	for j in int(wd / 0.5):
 		var gx := x - wd * 0.5 + 0.3 + j * 0.5
