@@ -15,7 +15,9 @@ const WOOD_HOURS := 24.0     ## one piece of wood keeps a fire for a whole day
 const FUEL_MAX := 240.0      ## a fire holds ten days of wood at most
 const FUEL_START := 72.0     ## a new fire is laid with three days' wood
 const REVEAL_N := 660
-const REVEAL_HALF := WIsles.MAP_HALF   ## the fog lies over the whole map, the sea and its isles too: 20 m to a cell
+var REVEAL_HALF: float:   ## the fog lies over the whole map, the sea and its isles too: 20 m to a cell (25 at K 1.25)
+	get:
+		return WIsles.MAP_HALF
 const BEACON_SIGHT := 520.0            ## a lit beacon shows the land about it on the map, this far
 
 var terrain: WTerrain
@@ -229,8 +231,10 @@ static func save_unfit(d: Dictionary) -> String:
 
 static func game_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", ""))
-const GEN := 4          ## how the land is raised: 2 keeps the Ash Plains about where the cast-out wake; 3 gives the waste a ragged, rounded coast;
-						## 4 sets six beacons out round the rim of the wide waste
+const GEN := 5          ## how the land is raised: 2 keeps the Ash Plains about where the cast-out wake; 3 gives the waste a ragged, rounded coast;
+						## 4 sets six beacons out round the rim of the wide waste; 5 lays the whole world out a quarter wider (0.41)
+const GEN_WIDE := 5     ## from this the world is laid out WIDE times as far (WPlaces.K)
+const WIDE := 1.25
 var world_gen := GEN
 
 
@@ -239,6 +243,7 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	_steps = steps
 	world_seed = sd
 	world_gen = gen
+	WPlaces.set_scale(WIDE if gen >= GEN_WIDE else 1.0)
 	terrain = WTerrain.new()
 	terrain.setup(sd)
 	terrain.natural_coast = gen >= 3
@@ -883,9 +888,9 @@ func _plan_ruins() -> void:
 		ruins.append({"id": k, "name": d.name, "kind": d.kind, "pos": Vector3(rp.x, 0, rp.y), "guard_day": 0})
 	var kinds := OLD_RUIN_KINDS
 	var tries := 0
-	while ruins.size() < RUINS_N + WPlaces.NAMED_RUINS.size() and tries < 4000:
+	while ruins.size() < int(RUINS_N * WPlaces.K) + WPlaces.NAMED_RUINS.size() and tries < 4000:
 		tries += 1
-		var p := Vector2(r.randf_range(-880, 880), r.randf_range(-880, 880))
+		var p := Vector2(r.randf_range(-880, 880), r.randf_range(-880, 880)) * WPlaces.K
 		if not _clear_of_places(p, 110.0, 70.0):
 			continue
 		var t := terrain_probe(p)
@@ -900,7 +905,7 @@ func _plan_ruins() -> void:
 	fr.seed = world_seed + 5503
 	var far := 0
 	tries = 0
-	while far < RUINS_FAR and tries < 8000:
+	while far < int(RUINS_FAR * WPlaces.K) and tries < 8000:
 		tries += 1
 		var p := far_point(fr)
 		if not _clear_of_places(p, 110.0, 70.0) or terrain_probe(p) > 0.22:
@@ -941,7 +946,7 @@ func _plan_keeps() -> void:
 			var ps: Array = KEEP_PASSES[pass_i]
 			for t in 1500:
 				var p := Vector2(r.randf_range(-edge, edge), r.randf_range(-edge, edge))
-				if ps[0] and maxf(absf(p.x), absf(p.y)) < KEEP_INNER:
+				if ps[0] and maxf(absf(p.x), absf(p.y)) < KEEP_INNER * WPlaces.K:
 					continue
 				if _keep_fits(p, land, ps[1], ps[2]):
 					at = p
@@ -1047,10 +1052,10 @@ func _plan_waysides() -> void:
 	for sb in shrine_bowls:
 		put.call(Vector2(sb.pos.x, sb.pos.z))
 	var pts: Array = []
-	var x := -1950.0
-	while x <= 1950.0:
-		var z := -1950.0
-		while z <= 1950.0:
+	var x := -1950.0 * WPlaces.K
+	while x <= 1950.0 * WPlaces.K:
+		var z := -1950.0 * WPlaces.K
+		while z <= 1950.0 * WPlaces.K:
 			pts.append(Vector2(x + r.randf_range(-20, 20), z + r.randf_range(-20, 20)))
 			z += 60.0
 		x += 60.0
@@ -1063,7 +1068,7 @@ func _plan_waysides() -> void:
 			var gz := c.y - rad
 			while gz <= c.y + rad:
 				var q := Vector2(gx + r.randf_range(-20, 20), gz + r.randf_range(-20, 20))
-				if q.distance_to(c) < rad and maxf(absf(q.x), absf(q.y)) > 1950.0:
+				if q.distance_to(c) < rad and maxf(absf(q.x), absf(q.y)) > 1950.0 * WPlaces.K:
 					pts.append(q)
 				gz += 60.0
 			gx += 60.0
@@ -1370,18 +1375,18 @@ func _plan_bays(sd: int) -> void:
 			break
 		var a := r.randf() * TAU
 		var d := Vector2(cos(a), sin(a))
-		var c := d / maxf(absf(d.x), absf(d.y)) * 1980.0
-		var rad := r.randf_range(420.0, 720.0)
+		var c := d / maxf(absf(d.x), absf(d.y)) * 1980.0 * WPlaces.K
+		var rad := r.randf_range(420.0, 720.0) * WPlaces.K
 		var clear := true
 		for sp in spots:
 			if (sp as Vector2).distance_to(c) < rad * 0.82 + 50.0:   # past that the sea hardly reaches
 				clear = false
 				break
 		for b in terrain.bays:
-			if (b[0] as Vector2).distance_to(c) < (rad + float(b[1])) * 0.8:
+			if (b[0] as Vector2).distance_to(c / WPlaces.K) < (rad / WPlaces.K + float(b[1])) * 0.8:
 				clear = false
 		if clear:
-			terrain.bays.append([c, rad])
+			terrain.bays.append([c / WPlaces.K, rad / WPlaces.K])   # kept in the land's own measure (WTerrain._raw_u)
 
 
 ## A tree or a rock that fell on a road is moved to its verge.
@@ -1459,8 +1464,8 @@ func _fade_far(n: Node, dist: float) -> void:
 ## A point in the far reaches: beyond the old rim, inside the new one.
 static func far_point(r: RandomNumberGenerator, inner := 1010.0, outer := 1860.0) -> Vector2:
 	while true:
-		var p := Vector2(r.randf_range(-outer, outer), r.randf_range(-outer, outer))
-		if maxf(absf(p.x), absf(p.y)) > inner:
+		var p := Vector2(r.randf_range(-outer, outer), r.randf_range(-outer, outer)) * WPlaces.K
+		if maxf(absf(p.x), absf(p.y)) > inner * WPlaces.K:
 			return p
 	return Vector2.ZERO
 
@@ -5347,9 +5352,9 @@ func crowd_great(e) -> void:
 ## 600 m, and the hard lands (salt, marsh, basalt) are a step worse once you are past the first ring.
 func tier_at(p: Vector3) -> int:
 	var d := Vector2(p.x, p.z).distance_to(WPlaces.start)
-	if d < GENTLE:
+	if d < GENTLE * WPlaces.K:
 		return 1
-	var ring := 1 + int(d / 600.0)
+	var ring := 1 + int(d / (600.0 * WPlaces.K))
 	# Danger 5 is set by place, never by distance: the Far Shores, once the sea has opened
 	if turned() and d > WTerrain.N * WTerrain.CELL * 0.5 and land_at(p) in FAR_SHORE_LANDS:
 		return 5
@@ -5584,7 +5589,7 @@ func tiers_known() -> int:
 func gentle_at(p: Vector3) -> bool:
 	if hall and hall.inside(p):
 		return true
-	return Vector2(p.x, p.z).distance_to(WPlaces.start) < GENTLE
+	return Vector2(p.x, p.z).distance_to(WPlaces.start) < GENTLE * WPlaces.K
 
 
 func land_at(p: Vector3) -> String:
@@ -8173,9 +8178,10 @@ func _scatter_nodes() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = world_seed + 9090
 	var tries := 0
-	while nodes.size() < NODES_N and tries < NODES_N * 6:
+	var want_n := int(NODES_N * WPlaces.K * WPlaces.K)   # as thick on the ground in a wider world (0.41)
+	while nodes.size() < want_n and tries < want_n * 6:
 		tries += 1
-		var p2 := Vector2(r.randf_range(-900, 900), r.randf_range(-900, 900))
+		var p2 := Vector2(r.randf_range(-900, 900), r.randf_range(-900, 900)) * WPlaces.K
 		var kinds := _node_kind(p2, r)
 		if kinds == "":
 			continue
@@ -8205,7 +8211,8 @@ func _scatter_nodes() -> void:
 	fr.seed = world_seed + 9191
 	var far := 0
 	tries = 0
-	while far < NODES_FAR and tries < NODES_FAR * 6:
+	var want_far := int(NODES_FAR * WPlaces.K * WPlaces.K)
+	while far < want_far and tries < want_far * 6:
 		tries += 1
 		var p2 := far_point(fr)
 		var kinds := _node_kind(p2, fr)
@@ -8294,7 +8301,7 @@ func _scatter_isle_nodes(far_ones: bool) -> void:
 
 ## The lie of the land as it was before the waste grew, so that the old middle is gathered from as it was.
 func _legacy_normal(p2: Vector2) -> Vector3:
-	if maxf(absf(p2.x), absf(p2.y)) < 800.0:
+	if maxf(absf(p2.x), absf(p2.y)) < 800.0 * WPlaces.K:
 		var p := gpos(p2)
 		return terrain.normal_at(p.x, p.z)
 	var e := WTerrain.CELL
@@ -8825,8 +8832,8 @@ func _scatter_decor() -> void:
 	# Tar lies only where the ground is near level, and lies along it: none left floating flat over a slope
 	var spots: Array = []
 	for i in 6000:
-		var x := r.randf_range(-950, 950)
-		var z := r.randf_range(-950, 950)
+		var x := r.randf_range(-950, 950) * WPlaces.K
+		var z := r.randf_range(-950, 950) * WPlaces.K
 		var sc := r.randf_range(1.5, 5.0)
 		var turn := r.randf() * TAU
 		var thin := r.randf_range(0.5, 1.0)
@@ -8870,8 +8877,8 @@ func _scatter_decor() -> void:
 		mm.mesh = sp[0]
 		mm.instance_count = sp[2]
 		for i in mm.instance_count:
-			var x := r.randf_range(-950, 950)
-			var z := r.randf_range(-950, 950)
+			var x := r.randf_range(-950, 950) * WPlaces.K
+			var z := r.randf_range(-950, 950) * WPlaces.K
 			var s := r.randf_range(sp[3].x, sp[3].y)
 			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * r.randf_range(0.5, 1.0), s))
 			if sp[1] == _m.darkwood:
@@ -8899,7 +8906,7 @@ func _scatter_decor() -> void:
 				for i in int(sp[2] * 0.07):
 					var x := x0 + fr.randf() * tile
 					var z := z0 + fr.randf() * tile
-					if maxf(absf(x), absf(z)) > 955.0 and maxf(absf(x), absf(z)) < 1900.0:
+					if maxf(absf(x), absf(z)) > 955.0 * WPlaces.K and maxf(absf(x), absf(z)) < 1900.0 * WPlaces.K:
 						pts.append(Vector2(x, z))
 				if pts.is_empty():
 					continue
@@ -12930,13 +12937,14 @@ func debug_coast() -> void:
 		spots.append([l.name, Vector2(l.pos.x, l.pos.z)])
 	for sp in spots:
 		var p: Vector2 = sp[1]
-		if maxf(absf(p.x), absf(p.y)) < 2048.0 and terrain.height_at(p.x, p.y) < WIsles.SEA_Y + 0.5:
+		if maxf(absf(p.x), absf(p.y)) < WPlaces.HALF and terrain.height_at(p.x, p.y) < WIsles.SEA_Y + 0.5:
 			wet.append(sp[0])
 	# Along each side, how far in the sea comes: a square has it the same everywhere
 	var reach: Array = []
+	var K := WPlaces.K
 	for t in range(-1600, 1601, 100):
-		var x := 2040.0
-		while x > 1500.0 and terrain.height_at(x, float(t)) < WIsles.SEA_Y:
+		var x := 2040.0 * K
+		while x > 1500.0 * K and terrain.height_at(x, float(t) * K) < WIsles.SEA_Y:
 			x -= 10.0
 		reach.append(x)
 	var lo: float = reach.min()
@@ -12944,12 +12952,12 @@ func debug_coast() -> void:
 	var img := Image.create(256, 256, false, Image.FORMAT_RGB8)
 	for j in 256:
 		for i in 256:
-			var x := -2300.0 + i * 18.0
-			var z := -2300.0 + j * 18.0
+			var x := (-2300.0 + i * 18.0) * K
+			var z := (-2300.0 + j * 18.0) * K
 			var y := terrain.height_at(x, z)
 			img.set_pixel(i, j, Color(0.1, 0.2, 0.4) if y < WIsles.SEA_Y else Color(0.6, 0.55, 0.4).lerp(Color.WHITE, clampf(y / 200.0, 0.0, 1.0)))
 	img.save_png("user://coast.png")
-	print("COAST gen=%d bays=%d wet=%s shore_varies=%s (%d..%d) png=%s" % [world_gen, terrain.bays.size(), wet, hi - lo > 60.0, int(lo), int(hi), ProjectSettings.globalize_path("user://coast.png")])
+	print("COAST gen=%d bays=%d wet=%s shore_varies=%s (%d..%d) png=%s" % [world_gen, terrain.bays.size(), wet, hi - lo > 60.0 * K, int(lo), int(hi), ProjectSettings.globalize_path("user://coast.png")])
 	get_tree().quit()
 
 
@@ -14682,7 +14690,7 @@ func _plan_lairs() -> void:
 		if not bosses.has(land):
 			continue
 		for attempt in 4000:
-			var p := Vector2(r.randf_range(-860, 860), r.randf_range(-860, 860))
+			var p := Vector2(r.randf_range(-860, 860), r.randf_range(-860, 860)) * WPlaces.K
 			if terrain.biome_name(p.x, p.y) != land or terrain_probe(p) > 0.2:
 				continue
 			if not _clear_of_places(p, 170.0, 90.0) or lairs.any(func(o): return Vector2(o.pos.x, o.pos.z).distance_to(p) < 250.0):
@@ -15585,9 +15593,9 @@ func _scatter_landmarks() -> void:
 	r.seed = world_seed + 6161
 	var placed: Array = []
 	var tries := 0
-	while placed.size() < 70 and tries < 3000:
+	while placed.size() < int(70 * WPlaces.K * WPlaces.K) and tries < 3000:
 		tries += 1
-		var p := Vector2(r.randf_range(-1850, 1850), r.randf_range(-1850, 1850))
+		var p := Vector2(r.randf_range(-1850, 1850), r.randf_range(-1850, 1850)) * WPlaces.K
 		if not _clear_of_places(p, 160.0, 60.0) or placed.any(func(q): return q.distance_to(p) < 260.0):
 			continue
 		if lairs.any(func(l): return Vector2(l.pos.x, l.pos.z).distance_to(p) < 120.0):

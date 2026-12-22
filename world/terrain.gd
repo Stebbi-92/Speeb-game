@@ -4,7 +4,7 @@ extends Node3D
 ## The shape is the same every time; the waste is one place, and it is learned.
 
 const CELL := 4.0
-const N := 1024
+static var N := 1024   ## grid points a side: 1024 for a world at K 1, wider for a wider world (WPlaces.K)
 const CHUNK := 16
 var seed := 1771
 
@@ -42,6 +42,7 @@ var isles: Array = []
 
 func setup(world_seed: int) -> void:
 	seed = world_seed
+	N = int(round(1024.0 * WPlaces.K))
 	_a.seed = seed
 	_a.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_a.frequency = 0.0016
@@ -75,7 +76,12 @@ func _init() -> void:
 
 
 ## How much each land holds sway at a point: six weights that sum to one.
+## The land is drawn as on the first wide waste and spread out by WPlaces.K: each point is read at x / K.
 func weights(x: float, z: float) -> PackedFloat32Array:
+	return _weights_u(x / WPlaces.K, z / WPlaces.K)
+
+
+func _weights_u(x: float, z: float) -> PackedFloat32Array:
 	var c := Vector2(_t.get_noise_2d(x, z), _m.get_noise_2d(x, z))
 	var w := PackedFloat32Array()
 	w.resize(6)
@@ -88,7 +94,7 @@ func weights(x: float, z: float) -> PackedFloat32Array:
 	for i in 6:
 		w[i] /= maxf(total, 0.000001)
 	if home != Vector2.INF:
-		var k := smoothstep(HOME_R, HOME_R * 0.55, Vector2(x, z).distance_to(home))
+		var k := smoothstep(HOME_R, HOME_R * 0.55, Vector2(x, z).distance_to(home / WPlaces.K))
 		if k > 0.0:
 			for i in 6:
 				w[i] = lerpf(w[i], 1.0 if i == 0 else 0.0, k)
@@ -112,7 +118,7 @@ func biome_name(x: float, z: float) -> String:
 
 
 func biome_at(x: float, z: float) -> float:
-	return _t.get_noise_2d(x, z)
+	return _t.get_noise_2d(x / WPlaces.K, z / WPlaces.K)
 
 
 ## Wears a road into the land along a line of points: it is drawn in dust, and the ground under it is eased.
@@ -157,7 +163,12 @@ func add_flat(c: Vector2, radius: float, outer := -1.0) -> void:
 
 
 func _raw(x: float, z: float) -> float:
-	var w := weights(x, z)
+	return _raw_u(x / WPlaces.K, z / WPlaces.K)
+
+
+## The land's height at a point of the first wide waste (see weights); the bays are kept in its measure too.
+func _raw_u(x: float, z: float) -> float:
+	var w := _weights_u(x, z)
 	var base := _a.get_noise_2d(x, z)
 	var ridge := pow((_r.get_noise_2d(x, z) + 1.0) * 0.5, 2.2)
 	var dn := _d.get_noise_2d(x, z)
@@ -187,13 +198,17 @@ func _raw(x: float, z: float) -> float:
 		return y
 	# The old rim: high cliffs on a few headlands, and elsewhere a shore running down into the Grey Sea.
 	# Past 1990 every face falls away under the water, so the sea runs on all round.
-	var ck := coast_cliff(x, z)
+	var ck := _coast_cliff_u(x, z)
 	var cliff := smoothstep(1840.0, 1950.0, e) * (110.0 + ridge * 90.0) * ck
 	return lerpf(y + cliff, WIsles.FLOOR_Y, smoothstep(lerpf(1850.0, 1975.0, ck), 2040.0, e))
 
 
 ## How much the rim here stands as a cliff (1) rather than running down as a shore (0).
 func coast_cliff(x: float, z: float) -> float:
+	return _coast_cliff_u(x / WPlaces.K, z / WPlaces.K)
+
+
+func _coast_cliff_u(x: float, z: float) -> float:
 	var ang := atan2(z, x)
 	var m := sin(ang * 3.0 + _coast_turn) * 0.8 + _a.get_noise_2d(x * 0.5, z * 0.5) * 0.5
 	return smoothstep(0.45, 0.75, m)
@@ -202,11 +217,13 @@ func coast_cliff(x: float, z: float) -> float:
 ## The land as it was laid out before the waste grew: the old rim of mountains at a thousand paces.
 ## Places in the old middle are still chosen by it, so worlds begun before keep their towns and ruins.
 func legacy_raw(x: float, z: float) -> float:
+	x /= WPlaces.K
+	z /= WPlaces.K
 	var e := maxf(absf(x), absf(z))
 	if e > 1000.0:
-		return _raw(x, z)
+		return _raw_u(x, z)
 	var ridge := pow((_r.get_noise_2d(x, z) + 1.0) * 0.5, 2.2)
-	return _raw(x, z) + smoothstep(840.0, 1000.0, e) * (110.0 + ridge * 90.0)
+	return _raw_u(x, z) + smoothstep(840.0, 1000.0, e) * (110.0 + ridge * 90.0)
 
 
 var steps := false   ## when true, generate() and build() give up a frame now and then so the window keeps drawing

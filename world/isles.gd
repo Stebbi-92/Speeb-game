@@ -5,9 +5,9 @@ extends RefCounted
 
 const SEA_Y := -20.0          ## the sea's surface
 const FLOOR_Y := -36.0        ## the sea bed, out where nothing stands
-const INLAND := 1760.0        ## no sea lies this near the middle (by the square measure)
+static var INLAND := 1760.0   ## no sea lies this near the middle (by the square measure; times WPlaces.K)
 const CELL := 4.0
-const MAP_HALF := 6600.0      ## the map shows the waste, the sea and the far shores out to here
+static var MAP_HALF := 6600.0 ## the map shows the waste, the sea and the far shores out to here (times WPlaces.K)
 const SEA_COLOR := Color(0.2, 0.25, 0.28)
 
 ## base: which land of the waste it is like, for its hardship, what it yields and what rises there.
@@ -106,7 +106,7 @@ static func plan(seed: int) -> Array:
 		var d := Vector2(cos(a), sin(a))
 		d /= maxf(absf(d.x), absf(d.y))   # out to the square edge, so it lies wholly past the land
 		var rad := r.randf_range(260.0, 340.0)
-		var reach := 2150.0 + rad + r.randf_range(40.0, 240.0)
+		var reach := 2150.0 * WPlaces.K + rad + r.randf_range(40.0, 240.0)
 		out.append({"key": key, "name": THEMES[key].name, "base": THEMES[key].base, "c": d * reach, "r": rad, "cell": CELL})
 	# The far sea and the shores past it: each where it keeps clear of the rest, by the seed's turn
 	for k in FAR_ORDER.size():
@@ -117,7 +117,7 @@ static func plan(seed: int) -> Array:
 		var placed := {}
 		for tries in 48:
 			var a := a0 + (tries / 2) * 0.11 * (1 if tries % 2 == 0 else -1)
-			var reach: float = float(th.at) + r.randf_range(-120.0, 120.0)
+			var reach: float = float(th.at) * WPlaces.K + r.randf_range(-120.0, 120.0)
 			var c := Vector2(cos(a), sin(a)) * reach
 			var clear := true
 			for o in out:

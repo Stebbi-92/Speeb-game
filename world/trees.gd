@@ -258,12 +258,12 @@ static func plant(w, feet: Array, rr: RandomNumberGenerator, mix := MIX, size_lo
 static func woods(w) -> void:
 	var rr := RandomNumberGenerator.new()
 	rr.seed = w.world_seed + 7731
-	var half := 950.0
+	var half := 950.0 * WPlaces.K
 	var tile := 160.0
 	var tiles := {}
 	var stands := 0
 	var tries := 0
-	while stands < 70 and tries < 4000:
+	while stands < int(70 * WPlaces.K * WPlaces.K) and tries < 4000:
 		tries += 1
 		var c := Vector2(rr.randf_range(-half, half), rr.randf_range(-half, half))
 		if w.terrain.biome_name(c.x, c.y) != "forest" or w.terrain.is_water(c.x, c.y, 0.5):
