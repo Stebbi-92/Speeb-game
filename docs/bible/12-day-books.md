@@ -236,7 +236,7 @@ The far towns keep their own days. Standing starts lower; the people warm as the
 ## 11. Rules for writers and builders
 
 - **Named people keep their names and roles.** People already in `world/places.gd` keep their names, titles and towns. This tab gives them a day; it never moves them to another town.
-- **New named people** above are proposals until Stefan approves them. Each has one habit that can be seen without talking to them.
+- **New named people** above were approved by Stefan on 22 December and are canon. Each has one habit that can be seen without talking to them.
 - **No one is idle.** Every person in view is doing something that fits the hour and the weather. Standing still is allowed only for the watch, the drinker and the grieving.
 - **Children are never in danger.** At the first shot or raid they go indoors, and the game never lets a fight reach them (the Pim rule, for every child).
 - **Days are computed, never simulated.** Where a person is comes from the seed, the town and the clock. Co-op shares only what players change: someone killed, hurt, moved or befriended.

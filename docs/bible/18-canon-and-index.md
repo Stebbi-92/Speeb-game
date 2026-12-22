@@ -1,6 +1,6 @@
 # Canon and index
 
-Dec 22, 2026 · The map of the whole bible, the rule for which source wins, every canon decision made in the December expansion, a register of named people, and the proposals waiting for Stefan. Read this tab first when writing anything new for Brelm.
+Dec 22, 2026 · The map of the whole bible, the rule for which source wins, every canon decision made in the December expansion, a register of named people, and the twelve proposals Stefan approved on 22 December. Read this tab first when writing anything new for Brelm.
 
 ## 1. What each tab holds
 
@@ -61,7 +61,7 @@ When two sources disagree, the higher one stands and the lower one is corrected 
 
 ## 4. Register of named people
 
-Who is where, and whether they are in the game today. New names from this expansion are proposals (P) until approved.
+Who is where, and whether they are in the game today. New names from this expansion (P) were proposals; Stefan approved them all on 22 December, so they are canon.
 
 | Town or place | In the game | Bible only | New (P) |
 | --- | --- | --- | --- |
@@ -85,9 +85,9 @@ Who is where, and whether they are in the game today. New names from this expans
 | The near isles | Solveig, Ketil, Gaffer Brine, Nell Brine, Brother Osk | — | — |
 | The road and sea | Hob, Ronja Greywake | Fenwick, Ivar, Mother Ruth, the Hollow Man, Edda Mor, Sander | The 24 written bands’ leaders and members (the road ledger) |
 
-## 5. Waiting for Stefan
+## 5. Approved by Stefan (22 December)
 
-The overhaul plan says Stefan approves canon before a phase builds on it. These are the open calls from this expansion, in the order the phases need them.
+The overhaul plan says Stefan approves canon before a phase builds on it. These were the open calls from this expansion, in the order the phases need them. Stefan approved all twelve on 22 December 2026. They are now canon, and the phases can build on them.
 
 | Needed by | Proposal | Tab |
 | --- | --- | --- |
