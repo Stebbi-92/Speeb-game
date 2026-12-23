@@ -415,9 +415,9 @@ func _skill_card(id: String) -> Button:
 	var shows_why := not can and not why in [WSkills.MASTERED, WSkills.NO_POINTS]
 	if shows_why:
 		v.add_child(_label(why, 12, Color(0.85, 0.5, 0.4, 0.85)))
-	# Tall enough for its lines: a narrow card wraps the text onto more of them (about 6 px a letter at this size)
-	var lines := ceili(float(str(sk.text).length()) * 6.0 / maxf(60.0, _skill_w - 22.0))
-	b.custom_minimum_size.y = maxf(72.0, 30.0 + 16.0 * lines + (16.0 if shows_why else 0.0) + 6.0)
+	# Tall enough for its lines: a narrow card wraps the text onto more of them (about 6.6 px a letter at this size)
+	var lines := ceili(float(str(sk.text).length()) * 6.6 / maxf(60.0, _skill_w - 22.0))
+	b.custom_minimum_size.y = maxf(72.0, 30.0 + 18.0 * lines + (17.0 if shows_why else 0.0) + 8.0)
 	b.add_child(v)
 	b.pressed.connect(func(): _learn(id))
 	return b
