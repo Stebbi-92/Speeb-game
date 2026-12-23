@@ -110,15 +110,13 @@ func _ready() -> void:
 	_frame = PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.07, 0.065, 0.06, 0.97)
-	sb.border_color = Color(GOLD, 0.28)
-	sb.set_border_width_all(1)
-	sb.border_width_top = 3
-	sb.set_corner_radius_all(10)
+	sb.set_corner_radius_all(10)   # the edge is the kit's ornament, drawn over it (UiKit.ornament)
 	sb.shadow_color = Color(0, 0, 0, 0.55)
 	sb.shadow_size = 28
 	sb.set_content_margin_all(26)
 	sb.content_margin_top = 20
 	_frame.add_theme_stylebox_override("panel", sb)
+	UiKit.ornament(_frame)   # the kit's painted edge (overhaul Phase 1)
 	_frame.custom_minimum_size = Vector2(1120, 700)
 	_pin(_frame, 0.5, 0.5, Rect2(-560, -350, 1120, 700))
 	_frame.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -712,6 +710,8 @@ func _open(name: String) -> void:
 			w.sfx("cloth", -10)
 	_panel_name = name
 	_panel = _frame
+	if not get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.connect(_on_node_added)   # every word on a screen keeps to the type scale
 	# The small screens sit in a smaller frame
 	var sz := Vector2(640, 440) if name in SMALL else Vector2(1120, 700)
 	_frame.custom_minimum_size = sz
@@ -732,6 +732,8 @@ func close_all() -> void:
 	_panel = null
 	_panel_name = ""
 	_cont_id = ""
+	if get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.disconnect(_on_node_added)
 	if _talking != "":
 		w.speaker_done(_talking)
 	_talking = ""
@@ -771,6 +773,28 @@ func _redraw() -> void:
 	_redraw_now()
 	if not keep.is_empty():
 		_restore_scrolls.call_deferred(keep)
+
+
+## The art bible's five type sizes on every screen: a word added to the open screen is set to the
+## nearest of them once it is built (UiKit.snap), whatever size the screen's code asked for.
+func _on_node_added(n: Node) -> void:
+	if (n is Label or n is Button or n is RichTextLabel or n is LineEdit) and _frame.is_ancestor_of(n):
+		_snap_type.call_deferred(n)
+
+
+func _snap_type(n: Control) -> void:
+	if not is_instance_valid(n):
+		return
+	var key := "normal_font_size" if n is RichTextLabel else "font_size"
+	if n is RichTextLabel:
+		for k in ["normal_font_size", "bold_font_size", "italics_font_size"]:
+			if n.has_theme_font_size_override(k):
+				n.add_theme_font_size_override(k, UiKit.snap(n.get_theme_font_size(k)))
+		return
+	var fs: int = n.get_theme_font_size(key)
+	var to := UiKit.snap(fs)
+	if to != fs:
+		n.add_theme_font_size_override(key, to)
 
 
 func _restore_scrolls(keep: Array) -> void:
@@ -873,6 +897,7 @@ func _process(_delta: float) -> void:
 
 const LEFT_W := 420.0   ## the widest the rows at the lower left may be, so they stay clear of the belt
 const BARS_TOP := -64.0   ## the top of the plate and health bars, from the foot of the screen
+var left_top := BARS_TOP  ## the top of the rows at the lower left, from the foot of the screen (stack_left)
 
 
 ## The rows at the lower left, from the bars up: what was eaten and rest, the land's hardship, the keys,
@@ -903,8 +928,13 @@ func stack_left() -> void:
 		ctl.offset_bottom = y
 		ctl.offset_top = y - h
 		y -= h + (8.0 if c == _xp_bar else 4.0)
+	# The level bar leaves room at its end for the "+12" it earns, so that stays inside the rows too
+	_xp_bar.offset_right = _xp_bar.offset_left + minf(300.0, lw - 64.0)
+	_xp_pop.offset_left = _xp_bar.offset_right + 8.0
+	_xp_pop.offset_right = _xp_pop.offset_left + 56.0
 	_xp_pop.offset_top = _xp_bar.offset_top - 11.0
 	_xp_pop.offset_bottom = _xp_pop.offset_top + 22.0
+	left_top = y
 	_stack_middle(y, lw)
 
 
@@ -914,7 +944,8 @@ func stack_left() -> void:
 ## then the narration, go above the crosshair instead.
 func _stack_middle(left_top: float, lw: float) -> void:
 	var hud = w.hud
-	var mid := clampf(size.x - 2.0 * (36.0 + lw + 16.0), 560.0, 1120.0)
+	var side := 36.0 + lw + 16.0
+	var mid := clampf(size.x - 2.0 * side, 560.0, 1120.0)
 	var base := -128.0   # over the stamina bar and the belt
 	if w.builder.active and _build_title.text != "":
 		_build_hint.offset_left = -mid * 0.5
@@ -925,7 +956,7 @@ func _stack_middle(left_top: float, lw: float) -> void:
 		_build_title.offset_bottom = _build_hint.offset_top - 2.0
 		_build_title.offset_top = _build_title.offset_bottom - 34.0
 		base = _build_title.offset_top - 6.0
-	if size.x - 2.0 * (36.0 + lw + 16.0) < mid - 1.0:
+	if size.x - 2.0 * side < mid - 1.0:
 		base = minf(base, left_top - 8.0)   # no room beside the lower left: go over it
 	var c := size.y * 0.5
 	var low := size.y + base   # where the low stack begins, from the top
@@ -1051,9 +1082,10 @@ func _header(title: String, tabs: Array, current: String, pick: Callable, right:
 		right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hb.add_child(right)
 		hb.add_child(_gap_x(14))
-	var x := _btn("✕  Esc", func(): close_all(), 15, DIM)
+	var x := _btn("✕  Close", func(): close_all(), 15, DIM)
 	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	x.focus_mode = Control.FOCUS_NONE
+	x.tooltip_text = "Close (Esc, or B on a pad)"
 	hb.add_child(x)
 	_body.add_child(hb)
 	var rule := ColorRect.new()
@@ -1074,9 +1106,10 @@ func _close_and_rule(top: HBoxContainer) -> void:
 		fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		top.add_child(fill)
-	var x := _btn("✕  Esc", func(): close_all(), 15, DIM)
+	var x := _btn("✕  Close", func(): close_all(), 15, DIM)
 	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	x.focus_mode = Control.FOCUS_NONE
+	x.tooltip_text = "Close (Esc, or B on a pad)"
 	top.add_child(x)
 	var rule := ColorRect.new()
 	rule.color = Color(1, 1, 1, 0.08)
@@ -1331,6 +1364,7 @@ func _action(t: String, cb: Callable, key := "", c := PALE) -> Button:
 		sb.content_margin_top = 6
 		sb.content_margin_bottom = 6
 		b.add_theme_stylebox_override(st, sb)
+	b.set_meta("action", key)   # for the screens' check (debug_uirule): a choice on a list, and its key
 	if key != "":
 		var k := _label(key, 14, DIM)
 		k.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
@@ -1543,8 +1577,9 @@ func _draw_arms() -> void:
 	var a: Dictionary = w.arms
 	var bench: bool = at_bench()
 	var home: bool = can_rearm()
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 8)
+	var top := HFlowContainer.new()   # at a large text size the notes wrap to a second row, not past the frame
+	top.add_theme_constant_override("h_separation", 8)
+	top.add_theme_constant_override("v_separation", 4)
 	top.add_child(_pill("Workbench" if bench else "Making and fitting need a workbench", bench))
 	if not home:
 		top.add_child(_pill("Change what you carry at camp, in a town or at a workbench", false))
@@ -1973,9 +2008,14 @@ func _practice_line(id: String) -> Control:
 	bar.add_theme_stylebox_override("background", bg)
 	bar.add_theme_stylebox_override("fill", fg)
 	row.add_child(bar)
-	row.add_child(_label(WSkills.use_text(lv, id), 13, DIM))
-	if w.skills.rust.has(id):
-		row.add_child(_label("Rusty since your fall: works as %s" % WSkills.USE_RANKS[w.skills.hand_level(id)], 13, Color(0.85, 0.45, 0.35)))
+	for t in [[WSkills.use_text(lv, id), DIM], ["Rusty since your fall: works as %s" % WSkills.USE_RANKS[w.skills.hand_level(id)] if w.skills.rust.has(id) else "", Color(0.85, 0.45, 0.35)]]:
+		if t[0] == "" and row.get_child_count() > 2:
+			continue   # no rust: no line for it (the first line always stands, for _shot_line)
+		var l := _label(t[0], 13, t[1])
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # wraps beside the bar rather than widening the screen
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.custom_minimum_size.x = 160
+		row.add_child(l)
 	row.tooltip_text = "You get better with a weapon by using it."
 	return row
 
@@ -3971,7 +4011,18 @@ func _draw_map() -> void:
 	_map_center_on(w.player.global_position)
 	var side := VBoxContainer.new()
 	side.add_theme_constant_override("separation", 6)
-	side.add_child(_title("The Ashen Waste"))
+	var head := HBoxContainer.new()   # the name of the land, and the way out, as on every screen
+	head.add_child(_title("The Ashen Waste"))
+	var fill := Control.new()
+	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(fill)
+	var x := _btn("✕  Close", func(): close_all(), 15, DIM)
+	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	x.focus_mode = Control.FOCUS_NONE
+	x.tooltip_text = "Close (Esc, or B on a pad)"
+	head.add_child(x)
+	side.add_child(head)
 	side.add_child(_label("Seed %d.  Day %d.  %d of 9 beacons burn." % [w.world_seed, w.day, w.lit.size()], 17, DIM))
 	side.add_child(_gap(4))
 	for k in [["◆", "your task"], ["●", "settlement"], ["▲", "beacon, bright when burning"], ["■", "ruin"], ["✶", "lair of a great one"],
@@ -4105,7 +4156,7 @@ func _draw_trade() -> void:
 			b.tooltip_text = tr.refusal(k)
 			row.add_child(b)
 		_body.add_child(row)
-	_body.add_child(_action("Done", close_all, "Esc", DIM))
+	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 # ------------------------------------------------------------------ brewing by the fire
@@ -4168,7 +4219,7 @@ func _draw_brew() -> void:
 		now.append("%s, %d min" % [WAlchemy.EFFECTS[e].name, int(ceil(float(al.active[e]) / 60.0))])
 	if not now.is_empty():
 		_body.add_child(_label("Working now: " + ",  ".join(now), 17, GOLD))
-	_body.add_child(_action("Done", close_all, "Esc", DIM))
+	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 # ------------------------------------------------------------------ the hidden playtest menu
@@ -4279,7 +4330,7 @@ func _draw_travel() -> void:
 		_body.add_child(_action(b.name, func(): _travel(i)))
 	if w.flags.has("ruth_met") and not w.flags.has("unlit_pact"):
 		_body.add_child(_action("Put this fire out, as Ruth asked", func(): w.endings.put_out_near(); close_all(), "", Color(0.75, 0.7, 0.85)))
-	_body.add_child(_action("Stay here", close_all, "Esc", DIM))
+	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 func _travel(i: int) -> void:
@@ -4362,7 +4413,7 @@ func _draw_rest() -> void:
 		_body.add_child(_fuel_row(_rest_pid))
 		if not w.burning(_rest_pid):
 			_body.add_child(_wrap("Add wood before you rest.", 20, PALE))
-			_body.add_child(_action("Not now", close_all, "Esc", DIM))
+			_body.add_child(_action("Close", close_all, "Esc", DIM))
 			return
 		_body.add_child(_action("Brew draughts", func(): open_brew()))
 		w.spirits.rekindle()
@@ -4391,7 +4442,7 @@ func _draw_rest() -> void:
 	else:
 		_body.add_child(_wrap("It is day. A short sleep will leave you rested.", 20, PALE))
 		_body.add_child(_action("Sleep a while", func(): close_all(); w.nap(), "", GOLD))
-	_body.add_child(_action("Not now", close_all, "Esc", DIM))
+	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 ## Whose bed this is, and giving it: to yourself, to another of the fellowship, or to no one.
@@ -5100,10 +5151,19 @@ static func fold(t: String) -> String:
 
 
 ## True when every word typed is found in the fields (a name, its group, its short text).
-static func search_hit(q: String, fields: Array) -> bool:
-	var hay := fold(" ".join(fields.map(func(f): return str(f))))
+## Every typed word is found in the fields: anywhere in a name, but in the fields from `whole_from` on
+## (a description) only at the start of a word and not as its plural. So "snug" finds the bed that is
+## "snugger than a bedroll", and "wall" finds the walls, not the campfire that wants "walls about it".
+static func search_hit(q: String, fields: Array, whole_from := 1 << 20) -> bool:
+	var hay := fold(" ".join(fields.slice(0, whole_from).map(func(f): return str(f))))
+	var words: Array = []
+	for f in fields.slice(whole_from):
+		for t in fold(str(f)).split(" ", false):
+			words.append(t.rstrip(".,:;!?\"'"))
 	for word in fold(q).split(" ", false):
-		if not word in hay:
+		if word in hay:
+			continue
+		if not words.any(func(t: String): return t.begins_with(word) and t != word + "s" and t != word + "es"):
 			return false
 	return true
 
@@ -5224,7 +5284,7 @@ func build_list(q: String) -> Array:
 	var out: Array = []
 	for k in Items.PIECE_ORDER:
 		var pc: Dictionary = Items.PIECES[k]
-		if (q == "" and pc.group == _bcat) or (q != "" and search_hit(q, [pc.name, pc.group, pc.text])):
+		if (q == "" and pc.group == _bcat) or (q != "" and search_hit(q, [pc.name, pc.group, pc.text], 2)):
 			out.append(k)
 	return out
 

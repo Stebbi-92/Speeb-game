@@ -227,15 +227,17 @@ One UI kit for every screen: the HUD, the journal, menus, shops and the title.
 | Labels and buttons | 17 px |
 | Small print (keys, counts) | 14 px |
 
-**Frames.** One frame style: a painted parchment panel with a dark, worn wooden or iron edge, in two weights (light for tooltips, heavy for menus). No grey default panels anywhere.
+**Frames.** One frame style: a dark, near-black panel with a painted gold ornamented edge, in two weights (light for tooltips, heavy for menus). The dark panel lets the colourful world stand out around it and keeps the HUD readable at night. No grey default panels anywhere.
 
 **Icons.** One icon set drawn in the same painted style, 64 px source, readable at 32 px: every item already has its own drawn picture, and the menus’ icons join that set.
 
-**Colour on screen.** Warm parchment `#E9DDC4` and ink `#2B241D` for panels; madder red for danger and loss; turquoise for gain; gold for the beacon road. Health, stamina, food, rest and dread each keep one colour across every screen.
+**Colour on screen.** Dark panel `#121110`, pale ink `#EDEBE0` for words and old gold `#DBCCA8` for the edge and headings; madder red for danger and loss; turquoise for gain; gold for the beacon road. Health, stamina, food, rest and dread each keep one colour across every screen.
 
 **Sound.** One click per kind of action: page turn for the journal, a soft wood knock for buttons, a coin for buying, a deeper knock for confirming. No beep-like sounds.
 
 **Less HUD, more world.** The HUD shows less by default and more when it matters (a wound, a danger, a tale step). The journal is the hub: tales, map, character, people met, bands known, the town’s day book.
+
+**Easy to use, never overwhelming, nothing missing.** Every screen opens from one key and closes with Esc or pad B, which steps back once before it closes; its last button always reads Close (Back inside a submenu, or the player's own line, such as Farewell, in a conversation or story scene). A screen shows at most nine choices at once and folds the rest into named groups, with what matters now first, in gold. Every action and fact stays reachable within two steps of the world: nothing is cut to tidy a screen, it moves to a group, a tab or a tooltip. Each thing has one home. Every screen works with mouse, keys and controller, at 100% and 120% text.
 
 ## 9. The checks
 

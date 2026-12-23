@@ -34,6 +34,9 @@ SOUNDS = {
 	# Places, as loops
 	"amb_desert_night": ("loop", ["Desert KalNight .wav"], 60.0, 1, ""),
 	"amb_town": ("loop", ["Town_01.wav"], 60.0, 1, ""),
+	"amb_village": ("loop", ["Countryside Village Ambience.wav"], 60.0, 1, ""),   # a little town by day (overhaul Phase 1)
+	"amb_crowd": ("loop", ["Large Exterior Crowd.wav"], 60.0, 1, ""),   # the city's streets and market
+	"amb_smithy": ("loop", ["Locations/Blacksmith_01.wav"], 30.0, 1, "mono"),   # at a smith's, heard where it stands
 	"amb_cave": ("loop", ["Cave Ambience Wind.wav"], 50.0, 1, ""),
 	# The sea and the weather (0.8)
 	"amb_sea": ("loop", ["Small Waves Lapping Beach .wav"], 50.0, 1, ""),
@@ -89,8 +92,9 @@ for name, (mode, srcs, length, most, _) in SOUNDS.items():
 	if mode == "loop":
 		src = find(srcs[0])
 		tmp = "/tmp/_loop.wav"
-		# Two overlapping pieces crossfaded so the end runs into the start without a seam
-		run(["-ss", "10", "-t", "%.1f" % (length + 4), "-i", src, "-ar", "44100", tmp])
+		# Two overlapping pieces crossfaded so the end runs into the start without a seam ("mono": one channel,
+		# for a loop heard from a place in the world)
+		run(["-ss", "10", "-t", "%.1f" % (length + 4), "-i", src, "-ar", "44100"] + (["-ac", "1"] if _ == "mono" else []) + [tmp])
 		run(["-i", tmp, "-t", "4", "/tmp/_head.wav"])
 		run(["-ss", "4", "-i", tmp, "/tmp/_body.wav"])
 		run(["-i", "/tmp/_body.wav", "-i", "/tmp/_head.wav", "-filter_complex", "[0][1]acrossfade=d=4,loudnorm=I=-24:TP=-3[o]",

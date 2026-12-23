@@ -17064,3 +17064,112 @@ func debug_talkmenu() -> void:
 	ui.close_all()
 	get_tree().quit()
 
+
+
+## Test: towns are heard as they work (overhaul Phase 1). A little town by day has its own bed, the city its
+## crowd, and a smith's forge is heard by them by day and falls quiet at night.
+func debug_townsound() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	var vol := func(k: String) -> float: return float(_beds[k].volume_db)
+	player.place(gpos(WPlaces.spos("cinderwick")) + Vector3(0, 0.5, 4), 0.0)
+	await get_tree().create_timer(3.0).timeout
+	var village_town: float = vol.call("village")
+	var crowd_town: float = vol.call("crowd")
+	player.place(gpos(WPlaces.spos("hesk")) + Vector3(0, 0.5, 40), 0.0)
+	await get_tree().create_timer(3.0).timeout
+	var crowd_city: float = vol.call("crowd")
+	var village_city: float = vol.call("village")
+	var smith_pid := ""
+	for pid in people:
+		if str(WPlaces.PEOPLE[pid].get("role", "")) == "smith" and not WPlaces.PEOPLE[pid].get("city", false):
+			smith_pid = pid
+			break
+	player.place(people[smith_pid].pos + Vector3(3, 0.5, 3), 0.0)
+	await get_tree().create_timer(2.0).timeout
+	var forge_day: bool = _smithies.any(func(sm): return is_instance_valid(sm) and sm.playing)
+	clock = 22.0
+	night = true
+	await get_tree().create_timer(2.0).timeout
+	var forge_night: bool = _smithies.any(func(sm): return is_instance_valid(sm) and sm.playing)
+	print("TOWNSOUND village town=%d city=%d crowd town=%d city=%d" % [village_town, village_city, crowd_town, crowd_city])
+	print("TOWNSOUND smiths=%d forge day=%s night=%s (%s)" % [_smithies.size(), forge_day, forge_night, smith_pid])
+	get_tree().quit()
+
+
+## Testing aid (call=debug_uirule): the art bible's rule for the screens, checked on each one at the
+## largest text size on a 16:9 screen. Each fits the screen, has a way out that says Close (or Back, or the
+## player's own words in a talk or a story), and puts no more than nine choices on one list. The type
+## sizes off the bible's five are counted too, for the type pass.
+func debug_uirule() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	Game.ui_scale = Game.UI_SCALES.size() - 1
+	Game.apply_display()
+	await get_tree().process_frame
+	var vr := get_viewport().get_visible_rect()
+	var vp := Rect2(Vector2.ZERO, Vector2(vr.size.x, vr.size.x * 9.0 / 16.0))
+	var scale_ok := [UiKit.TITLE, UiKit.HEAD, UiKit.BODY, UiKit.LABEL, UiKit.SMALL]
+	var ways_out := ["Close", "✕  Close", "Back.", "Farewell.", "Back"]
+	var screens := {
+		"pack": func(): ui.open_inventory("pack"),
+		"wear": func(): ui.open_inventory("wear"),
+		"craft": func(): ui.open_inventory("craft"),
+		"arms": func(): ui.open_inventory("arms"),
+		"build": func(): ui.open_inventory("build"),
+		"journal": func(): ui.open_journal(),
+		"character": func(): ui.open_journal(); ui._jtab = "character"; ui._redraw(),
+		"map": func(): ui.open_map(),
+		"skills": func(): ui.open_skills(),
+		"trade": func(): ui.open_trade(),
+		"brew": func(): ui.open_brew(),
+		"travel": func(): ui.open_travel(),
+		"shelf": func(): ui.open_shelf(),
+		"talk": func(): ui.open_dialogue("maud"),
+	}
+	var all_ok := true
+	var off_total := 0
+	for nm in screens:
+		ui.close_all()
+		screens[nm].call()
+		for i in 3:
+			await get_tree().process_frame
+		if not ui.is_open():
+			print("UIRULE %s did not open" % nm)
+			continue
+		var r: Rect2 = ui._frame.get_global_rect()
+		var fits := r.size.x <= vp.size.x + 1.0 and r.size.y <= vp.size.y + 1.0
+		var out := false
+		var most := 0
+		var lists: Dictionary = {}
+		var off: Dictionary = {}
+		for c in ui._frame.find_children("*", "Control", true, false):
+			if not (c as Control).is_visible_in_tree():
+				continue
+			if c is Button and str((c as Button).text) in ways_out:
+				out = true
+			if c is Button and c.has_meta("action") and not str((c as Button).text) in ways_out:
+				# A list counts its choices; a table (a grid) counts each row's, as each row is read on its own
+				var par: Node = c.get_parent()
+				var at: Variant = par
+				if par is GridContainer:
+					at = [par, c.get_index() / maxi((par as GridContainer).columns, 1)]
+				lists[at] = int(lists.get(at, 0)) + 1
+				most = maxi(most, lists[at])
+			if c is Label or c is Button:
+				var fs: int = (c as Control).get_theme_font_size("font_size")
+				if not fs in scale_ok:
+					off[fs] = int(off.get(fs, 0)) + 1
+		var ok := fits and out and most <= 9
+		all_ok = all_ok and ok
+		off_total += off.size()
+		var keys := off.keys()
+		keys.sort()
+		print("UIRULE %s fits=%s out=%s most=%d ok=%s off_scale=%s" % [nm, fits, out, most, ok, keys])
+	ui.close_all()
+	Game.ui_scale = 1
+	Game.apply_display()
+	print("UIRULE all=%s off_sizes=%d" % [all_ok, off_total])
+	get_tree().quit()
