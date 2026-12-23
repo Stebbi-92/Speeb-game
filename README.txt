@@ -182,8 +182,8 @@ THE TENTH TRIAL
 The Church of Speeb - www.speeb.org
 
 SOURCE
-  The full Godot 4.3 project is in Brelm-source.zip. Open project.godot in
-  Godot 4.3, or export with:
+  The full Godot 4.6.3 project is in Brelm-source.zip. Open project.godot in
+  Godot 4.6.3, or export with:
     godot --headless --export-release "Windows Desktop" build/Brelm.exe
-  (requires the Godot 4.3 export templates). tools/make_audio.py regenerates
+  (requires the Godot 4.6.3 export templates). tools/make_audio.py regenerates
   the ambient sound.

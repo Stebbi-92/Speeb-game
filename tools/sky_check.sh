@@ -1,7 +1,7 @@
 #!/bin/bash
 # The sky and shader check (tools/sky_check.gd) needs a real renderer: Vulkan, under a virtual screen. With no
 # Vulkan driver it says so and passes (the headless checks cannot draw). Lavapipe is used where it is installed.
-G=${GODOT:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}
+G=${GODOT:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}
 cd "$(dirname "$0")/.."
 # No fade with its edges the wrong way round (undefined in a shader: the rings in the sky, see world/soft_puff.gdshader)
 grep -rnE "proximity_fade_enabled = true" --include=*.gd --include=*.tscn --include=*.tres scripts world levels && echo "SKYCHECK FAIL the engine's soft edge is used: use LesserSpeeb.soften"

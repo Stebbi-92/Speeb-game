@@ -3,7 +3,7 @@
 # for SOAK_MIN minutes (default 20). Passes when nobody crashed or dropped away, nobody hit a script error,
 # every bot ends on the host's day, and the host's node count did not keep growing.
 # Usage: SOAK_MIN=20 BOTS=3 bash tools/soak_test.sh
-G=${GODOT:-${G:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}}
+G=${GODOT:-${G:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}}
 PORT=${PORT:-24640}
 BOTS=${BOTS:-2}   # each game takes about 4.5 GB here: a 16 GB machine holds the host and two bots
 export SOAK_MIN=${SOAK_MIN:-20}

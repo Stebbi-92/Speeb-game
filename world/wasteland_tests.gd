@@ -5448,7 +5448,7 @@ func debug_power() -> void:
 	var h1: float = e1.max_hp
 	e1.die(false)
 	Game.warms["tier"] = {}
-	print("POWER flat=%s tiers=%s" % [is_equal_approx(h0, h1), TIER_HP])
+	print("POWER flat=%s tiers=[%s]" % [is_equal_approx(h0, h1), ", ".join(TIER_HP.map(func(x): return str(x).trim_suffix(".0")))])
 	get_tree().quit()
 
 
@@ -5639,6 +5639,8 @@ func debug_tabsfit() -> void:
 				worst[tab] = hgt
 				if hgt > 701.0:
 					print("TALL %s rail=%d sub=%s" % [tab, i, ui._body.get_children().map(func(c): return [c.get_class(), c.get_combined_minimum_size().y])])
+	for tab in worst:   # whole pixels, written the same by every engine (4.4 and after write 700.0 for 700)
+		worst[tab] = roundi(float(worst[tab]))
 	print("TABSFIT %s" % [worst])
 	get_tree().quit()
 
@@ -6545,7 +6547,9 @@ func debug_hitbox() -> void:
 				var wp: Array = e.weak_point()
 				var head_hit := not wp.is_empty() and (wp[0] as Vector3).y > lerpf(lo, hi, 0.45)
 				if head_hit:
-					var ho := Vector3(base.x, (wp[0] as Vector3).y, base.z) - f * 3.0
+					# Aimed at the head itself: a pose can hold it a hand off the body's middle (Godot 4.6 poses
+					# the hollow's and the warden's a little differently from 4.3 before their first step)
+					var ho := (wp[0] as Vector3) - f * 3.0
 					var hr := space.intersect_ray(PhysicsRayQueryParameters3D.create(ho, ho + f * 6.0, 2))
 					head_hit = not hr.is_empty() and hr.collider == e and Arms._ray_near(ho, f, wp[0], wp[1])
 				heads = heads and head_hit

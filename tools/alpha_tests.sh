@@ -5,7 +5,7 @@
 #        ONLY="smoke seed" bash tools/alpha_tests.sh
 #        SMOKE_GPU=1 ...   the smoke test with a real (software Vulkan) renderer under xvfb: ~11 min here
 # Each test raises a fresh world in its own data folder. Exit status 0 only when every test passes.
-G=${GODOT:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}
+G=${GODOT:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}
 cd "$(dirname "$0")/.."
 D=$(mktemp -d)
 SEED=${SEED:-1111}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Join in the middle of a fight: a headless host keeps a vigil burning at a beacon, a headless newcomer
 # joins, and must see the vigil (its flame and time left) as the host does. Usage: bash tools/joinfight_test.sh
-G=${GODOT:-${G:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}}
+G=${GODOT:-${G:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}}
 cd "$(dirname "$0")/.."
 PORT=${PORT:-24640}
 H=$(mktemp); C=$(mktemp)

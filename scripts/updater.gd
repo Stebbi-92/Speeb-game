@@ -3,7 +3,7 @@ extends Node
 ##
 ## On start it asks the lobby worker (or GitHub directly, if the worker is silent) for the newest release.
 ## A release carries the game's data as one pack per platform, named for the engine it was built with:
-##   Brelm-Windows-godot4.3-rtc1.pck, Brelm-macOS-godot4.3-rtc1.pck
+##   Brelm-Windows-godot4.6-rtc1.pck, Brelm-macOS-godot4.6-rtc1.pck
 ## ("rtc1": the builds that carry the WebRTC plugin, a library beside the game that a pack cannot bring;
 ## a build from before it finds no pack of its name, and is pointed to the full download.)
 ## The player chooses to fetch it; it is kept in user://update/ and the game restarts onto it with
@@ -13,7 +13,7 @@ extends Node
 ##
 ## Split updates (tools/split_pack.py): a release also carries a small code pack and the game's data cut
 ## into parts (arms, foes, world models, textures, sound), each named for its sources, with a list of them
-## (Brelm-<OS>-godot4.3-rtc1-parts.json). An update fetches the code pack and only the parts it has not
+## (Brelm-<OS>-godot4.6-rtc1-parts.json). An update fetches the code pack and only the parts it has not
 ## got: kept in user://update/parts/, or still inside the installed game when that holds the same part.
 ## A code pack has res://.code_pack in it; starting from one, the parts it names are loaded at once, in
 ## _init, before any other script or asset is read.

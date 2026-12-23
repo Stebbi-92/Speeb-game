@@ -3,7 +3,7 @@
 # beside this one, given the fixture maker (tools/fixtures/makesave.gd.txt), and played: it fills a
 # world (buildings of every kind, beacons, pack, every arm) and keeps it, writing down what it holds.
 # Usage: bash tools/save_fixtures.sh v0.24.0-alpha [more tags...]   (run after each release)
-G=${GODOT:-${G:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}}
+G=${GODOT:-${G:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}}
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 for T in "$@"; do

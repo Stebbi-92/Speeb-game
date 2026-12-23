@@ -5,7 +5,7 @@
 # Only saves from FROM on are checked (Stefan, 21 December 2026: 0.38 is far enough back).
 # Usage: bash tools/oldsave_test.sh            FROM=v0.17.0-alpha bash tools/oldsave_test.sh   for all of them
 FROM=${FROM:-v0.38.0-alpha}
-G=${GODOT:-${G:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}}
+G=${GODOT:-${G:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}}
 cd "$(dirname "$0")/.."
 all=true; n=0
 for fx in tools/fixtures/saves/*/; do

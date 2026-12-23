@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs the game's headless checks and says which passed. Usage: GODOT=/path/to/godot bash tools/test.sh
-G=${GODOT:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}
+G=${GODOT:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}
 cd "$(dirname "$0")/.."
 D=$(mktemp -d)
 pass=0; fail=0
