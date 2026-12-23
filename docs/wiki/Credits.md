@@ -144,7 +144,7 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 
 ## Made for the game
 
-- Still made in code (`tools/make_audio*.py`), for want of a fitting recording in the packs: steam hiss, the gun run's cannon, the strange sounds of relics, lanterns, the choir and the unseen, and a few small clicks.
+- Still made in code, for want of a fitting recording in the packs, by `tools/make_sfx.py` (rebuilt with more detail in Dec 2026: voices with breath and moving vowels, struck metal and glass, water drops, rooms): the cave, ruin, hollow and glitch beds, the drone, the heartbeat and the trials' drum loop, steam hiss, the strange sounds of relics, lanterns, the censer, the grapple, the choir and the unseen, the Watching Disc's hum and beam, the spider's and Mites' cries, and a few small clicks. The whistle and the townsfolk's murmur are made in the game as they are heard (`world/whistle.gd`, `world/babble.gd`).
 - The beacon bell (`assets/audio/bell.ogg`) is a recorded bell strike from Kenney's Impact Sounds (CC0), deepened and given a hall tail by `tools/make_bell.py`.
 - The shotguns' shots (`assets/audio/shotgun_*.ogg`, `autoshotgun_*.ogg`) are the Free Firearm Sound Library's recordings (CC0) with a sub thump, a crack, a ring from Kenney's Impact Sounds (CC0) and an outdoor echo laid under them in code; the pump's rack after each shot (`pump_rack_*.ogg`) is built from Kenney's RPG Audio and Impact Sounds (CC0). Both by `tools/make_shotgun_audio.py`.
 - The Gunship's sounds are made in code by `tools/make_gunship_audio.py`: its rotor loop (`rotor_gunship.wav`), its missile and its blast entirely, and its cannon (`gunship_cannon_*.ogg`) on the Free Firearm Sound Library's AK-47 recording (CC0), deepened.

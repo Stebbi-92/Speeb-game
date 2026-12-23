@@ -18,7 +18,11 @@ def loopify(x, xf=2.0):
     r = np.linspace(0, 1, n); body[-n:] = body[-n:] * (1 - r) + head * r
     return body
 def norm(x, peak=0.8): return x / (np.max(np.abs(x)) + 1e-9) * peak
+# Made with more detail by tools/make_sfx.py now (or, the wind, a recording): this script no longer writes them.
+MOVED = set("wind drone whispers birds cave lull glitchbed heartbeat step carve ripple glitch hiss dissolve spit shell combat".split())
 def save(name, x, ogg=True):
+    if name in MOVED:
+        return
     x = np.clip(x, -1, 1); st = np.stack([x, x], 1) if x.ndim == 1 else x
     wp = f"{OUT}/{name}.wav"
     with wave.open(wp, "wb") as w:

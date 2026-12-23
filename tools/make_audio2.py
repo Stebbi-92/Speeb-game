@@ -27,7 +27,11 @@ def saw(phase): return 2.0 * (phase % 1.0) - 1.0
 def fade(x, a=0.005, r=0.05):
     n1, n2 = int(a * SR), int(r * SR); x = x.copy()
     x[:n1] *= np.linspace(0, 1, n1); x[-n2:] *= np.linspace(1, 0, n2); return x
+# Made with more detail by tools/make_sfx.py now (or, the wind, a recording): this script no longer writes them.
+MOVED = set("chitter saucer_hum beam choir grapple lantern censer drink relic critter_1 critter_2 skitter spider_hiss".split())
 def save(name, x, ogg=False):
+    if name in MOVED:
+        return
     x = np.clip(x, -1, 1); st = np.stack([x, x], 1)
     wp = f"{OUT}/{name}.wav"
     with wave.open(wp, "wb") as w:

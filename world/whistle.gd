@@ -18,17 +18,30 @@ static func stream() -> AudioStreamWAV:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var noise := 0.0
-	for nt in notes:
+	# the air through the lips: noise rung through a narrow resonance that follows the note
+	var y1 := 0.0
+	var y2 := 0.0
+	var wav := 0.0   # a slow wander in the pitch, as a mouth never holds it quite still
+	for ni in notes.size():
+		var nt: Array = notes[ni]
 		var n := int(float(nt[2]) * RATE)
 		for i in n:
 			var t := float(i) / n
-			# the pitch glides from start to end, with a quick waver
-			var hz: float = lerpf(nt[0], nt[1], t * t * (3.0 - 2.0 * t)) * (1.0 + 0.008 * sin(float(i) / RATE * TAU * 11.0))
+			wav = lerpf(wav, rng.randf_range(-1.0, 1.0), 0.0015)
+			# the pitch glides from start to end, scooping up into the note, with a quick waver
+			var hz: float = lerpf(nt[0], nt[1], t * t * (3.0 - 2.0 * t)) * (1.0 + 0.008 * sin(float(i) / RATE * TAU * 11.0) + 0.01 * wav)
+			hz *= 1.0 - 0.03 * exp(-t * 25.0)
 			phase += TAU * hz / RATE
-			# soft attack and release on each note
+			# soft attack and release on each note; the breath comes a moment before the tone and outlasts it
 			var env := minf(1.0, t / 0.08) * minf(1.0, (1.0 - t) / 0.12)
-			noise = lerpf(noise, rng.randf_range(-1.0, 1.0), 0.35)
-			var v := (sin(phase) * 0.8 + sin(phase * 2.0) * 0.06 + noise * 0.05) * env
+			var air := minf(1.0, t / 0.02) * minf(1.0, (1.0 - t) / 0.05)
+			noise = rng.randf_range(-1.0, 1.0)
+			var rr := 0.985
+			var y := 2.0 * rr * cos(TAU * hz / RATE) * y1 - rr * rr * y2 + (1.0 - rr) * noise
+			y2 = y1
+			y1 = y
+			var v := (sin(phase) * 0.8 + sin(phase * 2.0) * 0.05 + sin(phase * 3.0) * 0.012) * env
+			v += y * 2.2 * air + noise * 0.025 * air
 			var s := int(clampf(v, -1.0, 1.0) * 26000.0)
 			data.append(s & 0xff)
 			data.append((s >> 8) & 0xff)
