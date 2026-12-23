@@ -14571,25 +14571,110 @@ func debug_autoloot() -> void:
 	get_tree().quit()
 
 
-## Testing aid: a new survivor's shots wander wider, and hitting with any gun steadies them all.
+## Testing aid: a new survivor's shots wander wider, and hitting with a kind of gun steadies every gun of that kind
+## (0.43: pistols, shotguns, rifles, automatics, heavy guns, rockets and flame), with a little carried over to the rest.
 func debug_gunskill() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	skills.use = {}
 	var w: Arms = player.weapon
+	var g: String = w.gun()
+	var kind := WSkills.kind_of(g)
 	w._spec_cache.clear()
 	var s0: float = w.shot_spread()
 	var a0: float = w.sway_amp(true)
-	var lv0: int = skills.shot_level()
-	skills.practise("pistol", 300)
-	skills.practise("shotgun", 1800)
+	var lv0: int = skills.shot_level(kind)
+	# Every gun is of exactly one kind
+	var all_kinded := true
+	for id in ArmsDB.GUNS:
+		var n := 0
+		for k in WSkills.KINDS:
+			n += 1 if id in WSkills.KINDS[k].guns else 0
+		all_kinded = all_kinded and n == 1
+	# Another kind's practice: this kind gains only the carried quarter
+	var other: String = "carbine" if kind != "rifles" else "pistol"
+	skills.practise(other, WSkills.shot_need(4))
+	var carried: bool = skills.shot_points(kind) == int(round(WSkills.shot_need(4) * WSkills.CARRY)) and skills.shot_level(WSkills.kind_of(other)) == 4
+	var apart: bool = skills.shot_level(kind) < 4
+	skills.practise(g, WSkills.shot_need(WSkills.SHOT_MAX))
 	w._spec_cache.clear()
-	var lv1: int = skills.shot_level()
+	var lv1: int = skills.shot_level(kind)
 	var s1: float = w.shot_spread()
 	var a1: float = w.sway_amp(true)
 	var bonus: float = WSkills.shot_spread(lv1)
 	print("GUNSKILL start=%d top=%d wider=%s steadier=%s blade_free=%s top_mult=%.2f text=%s" % [lv0, lv1, s0 > s1 * 1.3, a0 > a1 * 1.25,
-			not ArmsDB.GUNS.has("blade"), bonus, WSkills.shot_text(lv0)])
+			not ArmsDB.GUNS.has("blade"), bonus, WSkills.shot_text(lv0, kind)])
+	print("GUNSKILL kinds=%d all_kinded=%s carried=%s apart=%s gun=%s kind=%s" % [WSkills.KINDS.size(), all_kinded, carried, apart, g, kind])
+	get_tree().quit()
+
+
+## Testing aid (0.43): levels, skills and mastery are paced to the road, not maxed in the first evenings.
+## Hours are worked out at the road's own rates (1,750 experience an hour at home, 2,600 in the far lands from
+## about hour 62, as tools/roadbot.py counts them; about 270 points of practice an hour with the gun mostly carried).
+func debug_pacing() -> void:
+	var bits: Array = []
+	var all := true
+	# Levels: 30 near hour 61, the last near the end of the road, and past level 10 never more than 4.5 hours apart
+	var c := 0.0
+	var at := {}
+	var worst := 0.0
+	var even := true
+	var last_gap := 0.0
+	for lv in range(1, WSkills.MAX_LEVEL):
+		var h0: float = c / 1750.0 if c < 1750.0 * 62.0 else 62.0 + (c - 1750.0 * 62.0) / 2600.0
+		c += WSkills.need(lv)
+		var h1: float = c / 1750.0 if c < 1750.0 * 62.0 else 62.0 + (c - 1750.0 * 62.0) / 2600.0
+		at[lv + 1] = h1
+		if lv >= 10:
+			worst = maxf(worst, h1 - h0)
+			if h1 - h0 > 4.5:
+				even = false
+		last_gap = h1 - h0
+	var lv_ok: bool = WSkills.MAX_LEVEL == 50 and at[30] > 55.0 and at[30] < 70.0 and at[WSkills.MAX_LEVEL] > 120.0 and at[WSkills.MAX_LEVEL] < 140.0 and even and at[10] > 3.0
+	bits.append("levels l10=%.1fh l30=%.1fh l42=%.1fh l50=%.1fh worst_gap=%.1fh last_gap=%.1fh ok=%s" % [at[10], at[30], at[42], at[WSkills.MAX_LEVEL], worst, last_gap, lv_ok])
+	all = all and lv_ok
+	# More ranks than points: no one learns everything, even at the last level
+	var ranks := 0
+	for id in WSkills.SKILLS:
+		ranks += int(WSkills.SKILLS[id].ranks)
+	var pts: int = WSkills.MAX_LEVEL - 1
+	var choose_ok: bool = ranks >= pts + 15 and WSkills.TREES.size() == 5
+	bits.append("choose ranks=%d points=%d ok=%s" % [ranks, pts, choose_ok])
+	all = all and choose_ok
+	# Mastery: the first move within the first hours with a gun, Legend a long arc (bible: a slow arc on the fastest loop)
+	var per_h := 270.0
+	var m3: float = WSkills.use_need(3) / per_h
+	var m6: float = WSkills.use_need(6) / per_h
+	var m9: float = WSkills.use_need(WSkills.USE_MAX) / per_h
+	var k9: float = WSkills.shot_need(WSkills.SHOT_MAX) / per_h
+	var m_ok: bool = m3 > 0.5 and m3 < 3.0 and m6 > 6.0 and m6 < 16.0 and m9 > 20.0 and m9 < 60.0 and k9 > m9
+	bits.append("mastery seasoned=%.1fh veteran=%.1fh legend=%.1fh kind_top=%.1fh ok=%s" % [m3, m6, m9, k9, m_ok])
+	all = all and m_ok
+	# A save from before 0.43 keeps each gun's rank (and so its moves), and its level, which may now rise past 42
+	var old := WSkills.new()
+	old.from_data({"level": 42, "xp": 0, "points": 0, "use": {"shotgun": WSkills.old_use_need(9) + 300, "pistol": WSkills.old_use_need(3) + 10, "smg": WSkills.old_use_need(6), "sniper": 4}})
+	var kept: bool = old.use_level("shotgun") == 9 and old.use_level("pistol") == 3 and old.use_level("smg") == 6 and old.techs("smg") == 2 and old.use_level("sniper") == 0
+	var again := WSkills.new()
+	again.from_data(old.to_data())
+	kept = kept and again.use == old.use
+	old.gain(WSkills.need(42))
+	kept = kept and old.level == 43 and old.points == 1
+	bits.append("old_save kept=%s" % kept)
+	all = all and kept
+	# Gun-work: each skill works only with its own kind
+	var gw := WSkills.new()
+	gw.points = 2
+	var learnt: bool = gw.learn("scattergun") and gw.learn("marksman")
+	var own_kind: bool = gw.gunwork("shotgun").spread < 1.0 and gw.gunwork("hand_cannon").reload < 1.0 and gw.gunwork("pistol").spread == 1.0 \
+		and gw.gunwork("sniper").kick < 1.0 and gw.gunwork("smg").kick == 1.0 and gw.gunwork("rocket").dmg == 1.0
+	var every_kind := true
+	for id in WSkills.TREES.gunwork.skills:
+		every_kind = every_kind and WSkills.KINDS.has(str(WSkills.SKILLS[id].get("kind", "")))
+	var gw_ok: bool = learnt and own_kind and every_kind and WSkills.TREES.gunwork.skills.size() == WSkills.KINDS.size()
+	bits.append("gunwork own_kind=%s every_kind=%s ok=%s" % [own_kind, every_kind, gw_ok])
+	all = all and gw_ok
+	print("PACING " + "  ".join(bits))
+	print("PACING all=%s" % all)
 	get_tree().quit()
 
 
@@ -14879,10 +14964,16 @@ func debug_chestname() -> void:
 
 
 func debug_skillshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
 	award("beacon", 6.0)
-	for id in ["hardy", "hardy", "steady_hand"]:
+	for id in ["hardy", "hardy", "steady_hand", "scattergun", "sidearm"]:
 		skills.learn(id)
 	ui.open_skills()
+	if OS.get_environment("SHOT_OUT") != "":   # a picture of the page, with all five trees (0.43)
+		await get_tree().create_timer(2.0).timeout
+		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
+		get_tree().quit()
 
 
 ## Testing aid: many nights' waves far from shelter, counting what comes that can hardly be seen.
@@ -28041,7 +28132,10 @@ func debug_worlddump() -> void:
 	d.heart_lands = SHORE_HEARTS.map(func(h): return str(h).trim_prefix("heart_"))
 	# Growth (WSkills): the level cap, the late skills' level, renown's step and the far lands' share of it, and the
 	# far rewards' renown
-	d.growth = {"max_level": WSkills.MAX_LEVEL, "late_level": WSkills.LATE_LEVEL, "renown_step": WSkills.RENOWN_STEP,
+	var needs: Array = []
+	for lv in range(1, WSkills.MAX_LEVEL):
+		needs.append(WSkills.need(lv))
+	d.growth = {"max_level": WSkills.MAX_LEVEL, "late_level": WSkills.LATE_LEVEL, "renown_step": WSkills.RENOWN_STEP, "need": needs,
 		"far_renown": WSkills.FAR_RENOWN, "far_welcome": WSkills.FAR_WELCOME, "rewards": {}}
 	for r in WSkills.RENOWN_REWARDS:
 		if WSkills.RENOWN_REWARDS[r].has("at"):

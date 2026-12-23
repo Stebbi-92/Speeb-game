@@ -530,7 +530,7 @@ class Bot:
         self.longboat = False
         self.kelp_seen = False
         g = self.d.get("growth", {})
-        self.max_level = int(g.get("max_level", 42))
+        self.max_level = int(g.get("max_level", 50))
         self.late_level = int(g.get("late_level", 31))
         self.renown_step = float(g.get("renown_step", 9000))
         self.far_renown = float(g.get("far_renown", 0.5))
@@ -662,8 +662,11 @@ class Bot:
             else:
                 self.note("renown", "Renown %d: a reward to choose" % self.renown, goal=False)
 
-    @staticmethod
-    def need(lv):
+    def need(self, lv):
+        """Experience from this level to the next: the game's own curve when the dump carries it (0.43), else the old one."""
+        n = self.d.get("growth", {}).get("need")
+        if n and 1 <= lv <= len(n):
+            return int(n[lv - 1])
         return round(90.0 * lv ** 1.35)
 
     def build_rungs(self):
@@ -2687,7 +2690,7 @@ def measure(bot):
         "evenings_under_3": sum(1 for x in sessions if x < 3),
         "evening_milestones": sessions,
         "thin_at_h": [round(i * SESSION / 60, 1) for i, x in enumerate(sessions) if x < 3],
-        "levels": {"30": bot.level_at.get(30), "31": bot.level_at.get(31), "42": bot.level_at.get(42), "top": bot.level},
+        "levels": {"30": bot.level_at.get(30), "31": bot.level_at.get(31), "42": bot.level_at.get(42), "50": bot.level_at.get(50), "top": bot.level},
         "renown": {str(k): v for k, v in sorted(bot.renown_at.items())},
         "trials_h": bot.trials,
         "rares": sum(1 for x in bot.rares if isinstance(x, str)),
@@ -2783,8 +2786,8 @@ def main():
         print("ROADBOT %s ending=%smin (road done %sh, page %sh) keeps=%s settlers=%d pleas=%d isle_tales=%d fleet=%d lights=%d longboat=%s wanted=%d stones/steps=%s festivals=%d" % (
             pace, m["ending_min"], *(m["ending_h"] or [None, None]), m["keeps_h"], m["settlers"], m["pleas"], m["isle_tales"],
             m["fleet"], m["lights"], m["longboat"], m["wanted"], m["way"], m["festivals"]))
-        print("ROADBOT %s far: level30=%sh level31=%sh level42=%sh renown=%s trials=%s rares=%d hamlets=%d hunts=%d parts=%d rungs=%s far_errands=%d thin_at=%s" % (
-            pace, m["levels"]["30"], m["levels"]["31"], m["levels"]["42"], m["renown"], m["trials_h"], m["rares"], m["hamlets"], m["far_hunts"],
+        print("ROADBOT %s far: level30=%sh level31=%sh level42=%sh level50=%sh top=%s renown=%s trials=%s rares=%d hamlets=%d hunts=%d parts=%d rungs=%s far_errands=%d thin_at=%s" % (
+            pace, m["levels"]["30"], m["levels"]["31"], m["levels"]["42"], m["levels"]["50"], m["levels"]["top"], m["renown"], m["trials_h"], m["rares"], m["hamlets"], m["far_hunts"],
             len(m["far_parts"]), m["rungs"], m["far_errands"], m["thin_at_h"]))
         print("ROADBOT %s road4: last_order=%sh home_rares=%d at=%s hob=%s welcome=%s renown2=%sh renown8=%sh" % (
             pace, m["last_order_h"], len(m["home_rares"]), m["home_rares_h"], m["hob"], m["welcome"], m["renown"].get("2"), m["renown"].get("8")))

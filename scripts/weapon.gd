@@ -208,11 +208,12 @@ func spec() -> Dictionary:
 		var sk = _skills()
 		if sk:
 			var b: Dictionary = sk.use_bonus(g)
-			sp.dmg = float(sp.dmg) * b.dmg
-			sp.kick = float(sp.kick) * b.kick * float(sk.kick_mult()) * _shaking()
-			sp.reload_t = float(sp.reload_t) * b.reload
-			sp.aim = float(sp.aim) * b.aim
-			sp.spread = float(sp.spread) * b.spread * WSkills.shot_spread(sk.shot_level())
+			var gw: Dictionary = sk.gunwork(g)   # the Gun-work skill for this kind of gun (0.43)
+			sp.dmg = float(sp.dmg) * b.dmg * gw.dmg
+			sp.kick = float(sp.kick) * b.kick * float(sk.kick_mult()) * _shaking() * gw.kick
+			sp.reload_t = float(sp.reload_t) * b.reload * gw.reload
+			sp.aim = float(sp.aim) * b.aim * gw.aim
+			sp.spread = float(sp.spread) * b.spread * WSkills.shot_spread(sk.shot_level(g)) * gw.spread
 			# Mastery (0.40): a green hand cannot recover between shots as fast as the gun can fire; a held
 			# burst climbs faster in green hands; and the first shot after a pause flinches
 			if str(sp.mode) in ["semi", "pump", "bolt"]:
@@ -311,13 +312,15 @@ func _practise(id: String, hits: Dictionary) -> void:
 		n += 1
 		if is_instance_valid(t) and t.has_method("is_alive") and not t.is_alive():
 			n += 4
-	var shot_was: int = sk.shot_level()
+	# The hand with this kind of gun (0.43): only guns have a kind; the blade keeps its own practice alone
+	var kind := WSkills.kind_of(id)
+	var shot_was: int = sk.shot_level(kind) if kind != "" else 0
 	var tech_was: int = sk.techs(id)
 	var ranked: bool = sk.practise(id, n)
-	var shot_lv: int = sk.shot_level()
+	var shot_lv: int = sk.shot_level(kind) if kind != "" else 0
 	if shot_lv > shot_was:
 		_spec_cache.clear()
-		Game.main.hud.notify("Gun skill: %s. %s" % [WSkills.SHOT_RANKS[shot_lv], WSkills.shot_text(shot_lv)])
+		Game.main.hud.notify("%s: %s. %s" % [WSkills.KINDS[kind].name, WSkills.SHOT_RANKS[shot_lv], WSkills.shot_text(shot_lv, kind)])
 		if not ranked:
 			player.get_parent().sfx("choir", -10, null, 1.3)
 	if ranked:
@@ -1604,7 +1607,7 @@ func sway_amp(scoped: bool) -> float:
 		amp *= 1.6
 	var sk = _skills()
 	if sk:
-		amp *= (1.0 - 0.055 * sk.hand_level(g)) * WSkills.shot_sway(sk.shot_level())
+		amp *= (1.0 - 0.055 * sk.hand_level(g)) * WSkills.shot_sway(sk.shot_level(g))
 	amp *= _shaking()
 	if gun() == "rocket" and _tech(2):
 		amp *= 0.6

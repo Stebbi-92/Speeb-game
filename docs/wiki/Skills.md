@@ -2,7 +2,7 @@
 
 _This page is made from the game's own data by `tools/wiki.gd`. Edit the game, not this page._
 
-Everything you do earns experience. Each level gives a point to spend; press **K** to see the skills. Deeper skills open as you level (the tier is the level at which they open).
+Everything you do earns experience. Each level gives a point to spend; press **K** to see the skills. Levels run to 50. Deeper skills open once enough points are spent in their tree, and the late skills only from level 31. There are more ranks than points, so no one learns everything: choose.
 
 ## Survival
 
@@ -12,9 +12,9 @@ _The body's stubbornness. To live another day._
 |---|---|---|---|
 | **Hardy** | 3 | start | +10 most health for each rank. |
 | **Mending** | 3 | start | Wounds close 35% faster for each rank. |
-| **Light Step** | 2 | level 3 | Walk and run 5% faster for each rank. |
-| **Deep Pockets** | 2 | level 5 | Four more places in your pack for each rank. |
-| **Second Wind** | 1 | level 8 | Once a day, a blow that would fell you leaves you standing with a third of your health. |
+| **Light Step** | 2 | 2 in Survival | Walk and run 5% faster for each rank. |
+| **Deep Pockets** | 2 | 4 in Survival | Four more places in your pack for each rank. |
+| **Second Wind** | 1 | 7 in Survival | Once a day, a blow that would fell you leaves you standing with a third of your health. |
 | **Far Walker** | 2 | level 31 | +15 most health, and you hunger and tire 8% slower, for each rank. |
 
 ## Arms
@@ -23,11 +23,11 @@ _The gun and the hand that holds it._
 
 | Skill | Ranks | Opens at | Does |
 |---|---|---|---|
-| **Steady Hand** | 3 | start | Your guns kick 10% less and strike 4% harder for each rank. |
+| **Steady Hand** | 3 | start | Guns kick 10% less and your shots strike 4% harder for each rank. |
 | **Quick Hands** | 2 | start | Load shells 15% faster for each rank. |
-| **Bandolier** | 2 | level 3 | Carry 100 more shells for each rank. |
-| **Grim Harvest** | 2 | level 5 | The fallen leave something behind more often. |
-| **Ward** | 3 | level 8 | Take 6% less harm for each rank. |
+| **Bandolier** | 2 | 2 in Arms | Carry 100 more shells for each rank. |
+| **Grim Harvest** | 2 | 4 in Arms | The fallen leave something behind more often. |
+| **Ward** | 3 | 7 in Arms | Take 6% less harm for each rank. |
 | **Old Hand** | 2 | level 31 | Your shots and blows strike 5% harder and you load 8% faster, for each rank. |
 
 ## Craft
@@ -38,9 +38,9 @@ _Hands that make something of the ruin._
 |---|---|---|---|
 | **Scavenger** | 3 | start | Take 20% more from every rock, tree and heap for each rank. |
 | **Thrift** | 3 | start | Making and building cost 12% less for each rank. |
-| **Haggler** | 3 | level 3 | Buy 6% cheaper and sell 10% dearer for each rank. |
-| **Mason** | 2 | level 5 | What you build stands 30% stronger for each rank. |
-| **Tinker** | 1 | level 8 | Bandages, shells and oil come out of the making one more at a time. |
+| **Haggler** | 3 | 2 in Craft | Buy 6% cheaper and sell 10% dearer for each rank. |
+| **Mason** | 2 | 4 in Craft | What you build stands 30% stronger for each rank. |
+| **Tinker** | 1 | 7 in Craft | Bandages, shells and oil come out of the making one more at a time. |
 | **Far Wright** | 2 | level 31 | What you build stands 15% stronger, and making costs 6% less, for each rank. |
 
 ## Faith
@@ -51,10 +51,36 @@ _What the beacons ask of those who keep them._
 |---|---|---|---|
 | **Vigil Keeper** | 2 | start | A new flame holds 15% sooner for each rank. |
 | **Grace of the Flame** | 2 | start | By fires and in settlements, wounds close twice as fast again for each rank. |
-| **Pilgrim** | 2 | level 3 | 10% more experience from everything for each rank. |
-| **Witness** | 1 | level 5 | Forms within 40 metres show on your compass at night. |
-| **Last Light** | 1 | level 8 | Within sight of a burning beacon, the forms' blows are halved. |
+| **Pilgrim** | 2 | 2 in Faith | 10% more experience from everything for each rank. |
+| **Witness** | 1 | 4 in Faith | Enemies within 40 metres show on your compass at night. |
+| **Last Light** | 1 | 7 in Faith | Within sight of a burning beacon, enemy attacks do half harm. |
 | **Renowned** | 2 | level 31 | Renown comes 25% faster for each rank. |
+
+## Gun-work
+
+_Each kind of gun asks its own hand._
+
+| Skill | Ranks | Opens at | Does |
+|---|---|---|---|
+| **Sidearm** | 3 | start | Pistols come up to the eye 15% quicker and strike 5% harder for each rank. |
+| **Scattergun** | 3 | start | Shotgun pellets fly 8% tighter and shells go in 10% quicker for each rank. |
+| **Marksman** | 3 | start | Rifles kick 8% less and strike 5% harder for each rank. |
+| **Steady Bursts** | 3 | start | The SMG and machine gun kick 10% less and load 8% quicker for each rank. |
+| **Strong Back** | 3 | start | The belt gun and minigun kick 12% less and load 10% quicker for each rank. |
+| **Sapper** | 3 | start | Rockets and flame strike 6% harder and load 10% quicker for each rank. |
+
+## The hand, kind by kind
+
+Each kind of gun has its own hand, from Unsteady to Unerring. A new hand's shots wander wide and the sights sway; hits and kills with any gun of a kind steady it for all of them, and a quarter of all other shooting carries over. Each gun also has its own mastery, from Green to Legend, with a move learnt at Seasoned, Veteran and Legend.
+
+| Kind | Guns |
+|---|---|
+| Pistols | Pistol, Auto Pistol, Revolver |
+| Shotguns | Pump Shotgun, Autoshotgun, Dome-steel Hand Cannon |
+| Rifles | Sunglass Carbine, Sniper Rifle |
+| Automatics | SMG, Machine Gun |
+| Heavy guns | Belt Gun, Minigun |
+| Rockets and flame | Rocket Launcher, Flamethrower |
 
 ## Experience
 
@@ -76,6 +102,8 @@ _What the beacons ask of those who keep them._
 | Find a ruin | 25 |
 | Enter a new land | 20 |
 | rumour | 10 |
+| survey | 60 |
+| festival | 120 |
 
 ## Boons you use
 
@@ -90,11 +118,11 @@ Six boons are things to do, not just numbers:
 
 ## Levels
 
-The last level is 42 (it was 30). The four late skills, one in each tree, open at level 31 as well as by the points spent in their tree.
+The last level is 50 (it was 30, then 42). Up to level 26 each level costs more than the last; from there each costs only a little more, so the late levels come at an even pace, about one every three to four hours. The four late skills, one in Survival, Arms, Craft and Faith, open at level 31 as well as by the points spent in their tree. There are 69 ranks and 49 points, so choose; a fresh start from renown gives them all back.
 
 ## Renown
 
-Out in the far lands (Quietglass, the Thousand Domes and the Far Shores), nearly three quarters of the experience you earn (72%) also fills a bar of renown, at any level. Past level 42, all experience fills it. A step of renown is 9,000. The first far town or camp you come to has watched your fires from across the sea and knows your name already: it gives two steps of renown at once, so the far name comes with your first trip over the far sea. The Far-Walker's Mantle comes late, toward the end of the road.
+Out in the far lands (Quietglass, the Thousand Domes and the Far Shores), nearly three quarters of the experience you earn (72%) also fills a bar of renown, at any level. Past level 50, all experience fills it. A step of renown is 9,000. The first far town or camp you come to has watched your fires from across the sea and knows your name already: it gives two steps of renown at once, so the far name comes with your first trip over the far sea. The Far-Walker's Mantle comes late, toward the end of the road.
 
 Each step of renown lets you pick one reward:
 

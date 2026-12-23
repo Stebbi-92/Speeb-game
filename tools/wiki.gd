@@ -133,13 +133,24 @@ func _creatures() -> void:
 
 func _skills() -> void:
 	var t := "# Skills\n\n" + NOTE
-	t += "Everything you do earns experience. Each level gives a point to spend; press **K** to see the skills. Deeper skills open as you level (the tier is the level at which they open).\n"
+	t += "Everything you do earns experience. Each level gives a point to spend; press **K** to see the skills. Levels run to %d. Deeper skills open once enough points are spent in their tree, and the late skills only from level %d. There are more ranks than points, so no one learns everything: choose.\n" % [WSkills.MAX_LEVEL, WSkills.LATE_LEVEL]
 	for tr in WSkills.TREES:
 		var tree: Dictionary = WSkills.TREES[tr]
 		t += "\n## %s\n\n_%s_\n\n| Skill | Ranks | Opens at | Does |\n|---|---|---|---|\n" % [tree.name, tree.text]
 		for id in tree.skills:
 			var s: Dictionary = WSkills.SKILLS[id]
-			t += "| **%s** | %d | %s | %s |\n" % [s.name, int(s.ranks), "start" if int(s.tier) == 0 else "level %d" % (int(s.tier) + 1), s.text]
+			var at := "start"
+			if s.has("level"):
+				at = "level %d" % int(s.level)
+			elif int(s.tier) > 0:
+				at = "%d in %s" % [int(s.tier), tree.name]
+			t += "| **%s** | %d | %s | %s |\n" % [s.name, int(s.ranks), at, s.text]
+	t += "\n## The hand, kind by kind\n\nEach kind of gun has its own hand, from %s to %s. A new hand's shots wander wide and the sights sway; hits and kills with any gun of a kind steady it for all of them, and a quarter of all other shooting carries over. Each gun also has its own mastery, from %s to %s, with a move learnt at %s, %s and %s.\n\n| Kind | Guns |\n|---|---|\n" % [WSkills.SHOT_RANKS[0], WSkills.SHOT_RANKS[WSkills.SHOT_MAX], WSkills.USE_RANKS[0], WSkills.USE_RANKS[WSkills.USE_MAX], WSkills.USE_RANKS[3], WSkills.USE_RANKS[6], WSkills.USE_RANKS[9]]
+	for k in WSkills.KINDS:
+		var names: Array = []
+		for g in WSkills.KINDS[k].guns:
+			names.append(str(ArmsDB.GUNS[g].name))
+		t += "| %s | %s |\n" % [WSkills.KINDS[k].name, ", ".join(names)]
 	t += "\n## Experience\n\n| Deed | Experience |\n|---|---|\n"
 	var deeds := {"kill": "Undo a form", "kill_elite": "Undo a great beast", "kill_boss": "Undo a great one", "assist": "Help undo a form",
 		"gather": "Gather", "make": "Make something", "build": "Build a piece", "step": "A step of a task", "step_main": "A step of the main story",
