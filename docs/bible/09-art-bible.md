@@ -153,7 +153,7 @@ Guns stay realistic in shape, material and detail, so they read as real tools in
 
 ## 5. People
 
-The code-built figures (`scripts/figure.gd`) give way to one rigged base body in two builds, child and adult, with modular clothes and about 40 shared animations (walk, carry, sweep, hammer, sit, eat, drink, talk, point, flee, kneel, sleep and the rest the day books need).
+The code-built figures (`scripts/figure.gd`) stay, and the player models stay mostly as they are (Stefan, 23 December). Townsfolk and named people get more detail where possible: better textures, more clothing pieces and trims, simple expressions, and one distinctive piece per named person. New work is mostly the animations the day books need (walk, carry, sweep, hammer, sit, eat, drink, talk, point, flee, kneel, sleep).
 
 **Proportions.** Slightly large hands and heads (about 7 heads tall for adults), so gestures and faces read at a distance. Not cartoon: no huge eyes, no tiny bodies.
 
@@ -251,7 +251,7 @@ Before any model, figure, building or screen ships, it passes these. A fail is f
 
 ## 10. The order of the work
 
-1. Cinderwick and the first hour, to this tab (Phase 1): the town kit and trim sheet, the base body and the Cinderwick clothing kit, Maud, Tobin, Wren and Pim, the first beacon, the UI kit.
+1. Cinderwick and the first hour, to this tab (Phase 1): the town kit and trim sheet, more detailed figures and the Cinderwick clothing kit, Maud, Tobin, Wren and Pim, the first beacon, the UI kit.
 2. Stefan signs off the look on Cinderwick.
 3. The other home towns, Saint Hesk’s, then the far reaches, the isles and the Far Shores, each in its palette (Phases 2 to 5).
 4. Forms and great ones are repainted land by land, with their emissive eyes kept to the warning hue.
