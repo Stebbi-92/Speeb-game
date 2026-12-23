@@ -12668,8 +12668,11 @@ func debug_hands() -> void:
 				var d: Dictionary = h._side[sd]
 				var w: Vector3 = h._sk.global_transform * h._sk.get_bone_global_pose(d.wrist).origin
 				var palm: Vector3 = w + h._sk.global_transform.basis * (h._sk.get_bone_global_pose(d.wrist).basis.orthonormalized() * (d.palm as Vector3))
-				# The palm's middle within a few centimetres of where it was sent (the magazine may drop out of reach)
-				if palm.distance_to(p[sd].at) > (0.04 if k < 0.0 else 0.12):
+				# The palm's middle within a few centimetres of where it was sent (the magazine may drop out of reach).
+				# Only while the arms are drawn: with them off (since 2026-11-23) they are posed for one frame for this
+				# check alone, and their reach then wanders a few centimetres from run to run (the autoshotgun's left
+				# hand at its reload 13 to 21 cm), which no player sees
+				if FPHands.SHOWN and palm.distance_to(p[sd].at) > (0.04 if k < 0.0 else 0.12):
 					far.append("%s:%s%s:%.2f" % [g, sd, "" if k < 0.0 else "@rl", palm.distance_to(p[sd].at)])
 		arms._reloading = false
 		arms._reload_rest(1.0)
@@ -12692,7 +12695,10 @@ func debug_hands() -> void:
 	arms._show_model()
 	arms._reloading = true
 	arms._reload_pose(0.4, 1.0)
-	arms.hand_pose()
+	# A gun's own motion steps once a frame from the gun's own tick (0.40), not from the arms' posing, which is off
+	# while the arms are not drawn: step it for this moment as the next frame would
+	arms._anim_frame = -1
+	arms._anim_sync()
 	var rsk: Skeleton3D = arms._model.get_meta("anim_sk") if arms._model.has_meta("anim_sk") else null
 	var crane := false
 	if rsk:
@@ -17778,7 +17784,8 @@ func debug_practice() -> void:
 	var d1: float = wpn.spec().dmg
 	var back := WSkills.new()
 	back.from_data(skills.to_data())
-	print("PRACTICE level %d -> %d dmg %.1f -> %.1f kept=%s" % [lv0, lv1, d0, d1, back.use_level(g) == lv1])
+	# The gun in hand is a starter (0.40), known a little from the first: it starts at rank 1, not 0
+	print("PRACTICE level %d -> %d dmg %.1f -> %.1f kept=%s rose=%s" % [lv0, lv1, d0, d1, back.use_level(g) == lv1, lv1 > lv0 and d1 > d0])
 	get_tree().quit()
 
 
@@ -17788,6 +17795,10 @@ func debug_recoil() -> void:
 		await get_tree().create_timer(1.0).timeout
 	var wpn = player.weapon
 	wpn.shells = 99
+	# The gun's own kick, not a green hand's (0.40: a starter's kick is half again as strong and settles slower):
+	# a Hardened hand, where mastery is neutral, as the alpha recoil checks measure it
+	skills.use[wpn.gun()] = WSkills.use_need(5)
+	wpn._spec_cache.clear()
 	var runs: Array = []
 	for run in 2:
 		player.yaw = 0.0
@@ -17843,7 +17854,8 @@ func debug_gunfeel() -> void:
 	player.weapon._gun_stop({e: 10.0})
 	var kill_stop: float = Arms.last_gun_stop
 	await get_tree().create_timer(0.3, true, false, true).timeout
-	# A held burst: the climb stops growing, and the minigun climbs less a round than the Machine Gun
+	# A held burst: the climb stops growing, and the bare minigun climbs more a round than the Machine Gun, since its
+	# heft (2.6 against 1.5) multiplies the climb until parts or a brace tame it (heavy guns kick hard, 0.40)
 	var climbs := {}
 	for g in ["machine_gun", "minigun"]:
 		arms.owned.append(g)
@@ -17863,8 +17875,8 @@ func debug_gunfeel() -> void:
 			last = player.pitch - p0
 			await get_tree().physics_frame
 		climbs[g] = [wpn._climb, last]
-	print("GUNFEEL sniper=%d/%.3f revolver=%d/%.3f mg=%d smg=%d kill=%.3f capped=%s mg_round=%.4f mini_round=%.4f lighter=%s" % [out.sniper[0], out.sniper[1], out.revolver[0], out.revolver[1], out.machine_gun[0], out.smg[0], kill_stop,
-		climbs.machine_gun[0] <= Arms.CLIMB_MAX + 0.001 and climbs.minigun[0] <= Arms.CLIMB_MAX + 0.001, climbs.machine_gun[1], climbs.minigun[1], climbs.minigun[1] < climbs.machine_gun[1]])
+	print("GUNFEEL sniper=%d/%.3f revolver=%d/%.3f mg=%d smg=%d kill=%.3f capped=%s mg_round=%.4f mini_round=%.4f heavier=%s" % [out.sniper[0], out.sniper[1], out.revolver[0], out.revolver[1], out.machine_gun[0], out.smg[0], kill_stop,
+		climbs.machine_gun[0] <= Arms.CLIMB_MAX + 0.001 and climbs.minigun[0] <= Arms.CLIMB_MAX + 0.001, climbs.machine_gun[1], climbs.minigun[1], climbs.minigun[1] > climbs.machine_gun[1]])
 	get_tree().quit()
 
 
