@@ -19,7 +19,7 @@ static var _tongue_m: ShaderMaterial
 static var _haze_shader: Shader
 static var _wisp_m: StandardMaterial3D
 static var _spark_m: StandardMaterial3D
-static var _smoke_m: StandardMaterial3D
+static var _smoke_m: ShaderMaterial
 static var _char_tex: Texture2D
 static var _glow_tex: Texture2D
 static var _scorch_next := 0   ## when one's own pilgrim may next be scorched (msec)
@@ -570,14 +570,14 @@ static func _glow_mat() -> StandardMaterial3D:
 	return m
 
 
-static func _smoke() -> StandardMaterial3D:
+static func _smoke() -> ShaderMaterial:
 	if _smoke_m == null:
-		_smoke_m = StandardMaterial3D.new()
-		_smoke_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_smoke_m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		_smoke_m.vertex_color_use_as_albedo = true
-		_smoke_m.albedo_texture = LesserSpeeb.smoke_tex()
-		LesserSpeeb.soften(_smoke_m)
+		var m := StandardMaterial3D.new()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.vertex_color_use_as_albedo = true
+		m.albedo_texture = LesserSpeeb.smoke_tex()
+		_smoke_m = LesserSpeeb.soften(m)
 	return _smoke_m
 
 

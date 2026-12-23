@@ -893,7 +893,7 @@ static func _own(n: Node3D, mi: Node3D) -> void:
 static var _turf: StandardMaterial3D
 static var _water: StandardMaterial3D
 static var _rime: StandardMaterial3D
-static var _steam_m: StandardMaterial3D
+static var _steam_m: ShaderMaterial
 
 static func turf(w) -> StandardMaterial3D:
 	if _turf == null:
@@ -919,13 +919,13 @@ static func steam(n: Node3D, at: Vector3, size := 1.0, amount := 10) -> CPUParti
 	q.size = Vector2(1.2, 1.2) * size
 	p.mesh = q
 	if _steam_m == null:
-		_steam_m = StandardMaterial3D.new()
-		_steam_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_steam_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_steam_m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		_steam_m.vertex_color_use_as_albedo = true
-		_steam_m.albedo_texture = LesserSpeeb.smoke_tex()
-		LesserSpeeb.soften(_steam_m)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.vertex_color_use_as_albedo = true
+		m.albedo_texture = LesserSpeeb.smoke_tex()
+		_steam_m = LesserSpeeb.soften(m)
 	p.material_override = _steam_m
 	p.position = at
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE

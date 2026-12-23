@@ -15992,8 +15992,7 @@ func _w_road_sign(at: Vector3, kind: String, from: Vector2) -> void:
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	sm.albedo_texture = LesserSpeeb.smoke_tex()
 	sm.albedo_color = Color(0.25, 0.23, 0.22, 0.55) if kind != "cairn" else Color(0.75, 0.7, 0.6, 0.4)
-	LesserSpeeb.soften(sm, 1.0, 6.0)
-	q.material = sm
+	q.material = LesserSpeeb.soften(sm, 1.0, 6.0)
 	smoke.mesh = q
 	smoke.position.y = 1.0
 	n.add_child(smoke)

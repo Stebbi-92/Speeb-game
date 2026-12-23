@@ -26,7 +26,7 @@ void vertex() {
 void fragment() {
 	vec2 uv = UV;
 	// Strongest low and in the middle, nothing at the card's edges
-	float mask = smoothstep(0.0, 0.3, uv.x) * smoothstep(1.0, 0.7, uv.x) * smoothstep(0.0, 0.25, uv.y) * smoothstep(1.0, 0.45, uv.y);
+	float mask = smoothstep(0.0, 0.3, uv.x) * (1.0 - smoothstep(0.7, 1.0, uv.x)) * smoothstep(0.0, 0.25, uv.y) * (1.0 - smoothstep(0.45, 1.0, uv.y));
 	float t = TIME;
 	vec2 w = vec2(noise(vec2(uv.x * 9.0, uv.y * 6.0 + t * 3.0)), noise(vec2(uv.x * 9.0 + 7.3, uv.y * 6.0 + t * 2.4))) - 0.5;
 	vec2 off = w * 0.012 * mask * strength / max(1.0, -VERTEX.z * 0.08);

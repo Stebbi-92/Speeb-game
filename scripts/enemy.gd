@@ -368,14 +368,17 @@ const BLOOD := {
 ## A puff of smoke (Kenney Particle Pack, CC0); a soft round dot if the picture is missing.
 ## Smoke and dust fade away as the eye comes into them, and take the light of the hour, so standing in a
 ## plume never fills the view with a lit sheet.
-static func soften(m: BaseMaterial3D, near := 0.4, clear := 2.5) -> BaseMaterial3D:
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	m.distance_fade_min_distance = near
-	m.distance_fade_max_distance = clear
-	m.proximity_fade_enabled = true
-	m.proximity_fade_distance = 0.6
-	return m
+## It hands back a new material (world/soft_puff.gdshader) with m's picture and colour: use that one, not m.
+## The engine's own soft edge (proximity_fade) must not be used: see the shader for why.
+static func soften(m: BaseMaterial3D, near := 0.4, clear := 2.5) -> ShaderMaterial:
+	var p := ShaderMaterial.new()
+	p.shader = preload("res://world/soft_puff.gdshader")
+	p.set_shader_parameter("albedo", m.albedo_color)
+	p.set_shader_parameter("puff", m.albedo_texture)
+	p.set_shader_parameter("own_color", m.vertex_color_use_as_albedo)
+	p.set_shader_parameter("near", near)
+	p.set_shader_parameter("clear", clear)
+	return p
 
 
 static func smoke_tex() -> Texture2D:
@@ -1832,8 +1835,7 @@ func _build_cat() -> void:
 		dm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		dm.albedo_texture = smoke_tex()
 		dm.albedo_color = Color(0.7, 0.6, 0.45, 0.6)
-		soften(dm)
-		dq.material = dm
+		dq.material = soften(dm)
 		_dust.mesh = dq
 		_dust.position.y = -0.6 * s
 		add_child(_dust)

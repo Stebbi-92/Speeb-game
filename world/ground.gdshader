@@ -36,7 +36,7 @@ void vertex() {
 	wb = CUSTOM1;
 	// Steep ground is rock, whatever land it is in
 	float n_up = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
-	float rock = smoothstep(0.86, 0.68, n_up) * 0.9;
+	float rock = (1.0 - smoothstep(0.68, 0.86, n_up)) * 0.9;
 	wa *= 1.0 - rock;
 	wb.xyw *= 1.0 - rock;
 	wb.z = max(wb.z, rock);
