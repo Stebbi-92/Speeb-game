@@ -2442,7 +2442,7 @@ func _net_tick(delta: float) -> void:
 			r.current() if r and player.armed and not r.holstered else "", player.armed and not (r and r.holstered), r.lantern_lit if r else false,
 			player.weapon.gun() if player.weapon else "shotgun",
 			Game.mounts_of(player.weapon.gun()) if player.weapon else [],
-			_cat_pose(), _smoking_now(), player.crouched, _kit_pose(), _smoke_left()])
+			_cat_pose(), _smoking_now(), player.crouched, _kit_pose(), _smoke_left(), bool(player.get("on_break"))])
 	if Net.is_host():
 		_foes_t -= delta
 		if _foes_t <= 0.0:

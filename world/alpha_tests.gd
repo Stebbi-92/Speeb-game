@@ -2302,3 +2302,148 @@ func alpha_falls() -> void:
 	w.raise_strength(true)
 	_check("raising_costs_rest", absf(w.rest - (50.0 - WFalls.RAISE_REST)) < 0.01)
 	_done()
+
+
+## Foes in a deep vault (0.42): they stand on the vault's floor as they fight, and do not climb its walls into the roof.
+func alpha_vaultfoes() -> void:
+	_name = "vaultfoes"
+	await _ready_world()
+	w.player.max_health = 100000.0
+	w.player.health = 100000.0
+	var b8: Vector2 = WPlaces.bpos(8)
+	var id := ""
+	for r in w.ruins:
+		if r.kind == "vault" and not r.has("isle") and Vector2(r.pos.x, r.pos.z).distance_to(b8) >= 200.0:
+			id = r.id
+			break
+	_check("vault_found", id != "")
+	if id == "":
+		_done()
+		return
+	w.vaults.go_down(id)
+	await _frames(30)
+	var rooms: Array = w.vaults.built[id].rooms
+	var floor_y: float = WVaults.DEPTH
+	# Into the first room: it wakes
+	var rm: Array = rooms[1]
+	w.player.place(w.vaults.at(id, 0, 0.8, rm[0] - rm[2] + 2.0), PI)
+	var foes: Array = []
+	var t := 0.0
+	while t < 5.0 and foes.is_empty():
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		if w.vaults.state.has(id):
+			foes = w.vaults.state[id].foes
+	_check("room_woke", not foes.is_empty(), "n=%d" % foes.size())
+	# And those that climb what stands in their way, each set down by a wall of the room
+	foes = foes.duplicate()
+	var k := 0
+	for kind in ["howler", "rusher", "spider", "hollow", "warden", "saltbone", "saltbone", "spitter"]:
+		var sx := -1.0 if k % 2 == 0 else 1.0
+		var sp: Vector3 = w.vaults.at(id, sx * (float(rm[1]) - 2.0), 1.4, float(rm[0]) - 3.0 + k * 1.5)
+		var e = w.spawn_at(kind, sp if WVaults.clear_at(w, sp, 1.0) else w.vaults._clear_spot(id, rm))
+		if e:
+			foes.append(e)
+		k += 1
+	var hi := {}
+	var out := {}
+	t = 0.0
+	while t < 20.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		# Kept where they are hunted from, but out of reach of their bites
+		w.player.health = 100000.0
+		for e in foes:
+			if is_instance_valid(e) and e.is_alive():
+				var up: float = e.global_position.y - float(e.spec.radius) - floor_y
+				hi[e] = maxf(float(hi.get(e, -99.0)), up)
+				var o: Vector3 = w.vaults.origin(id)
+				if w.vaults.room_at(id, e.global_position) < 0 and absf(e.global_position.x - o.x) > 4.0:
+					out[e] = true   # through a room's side wall (the corridors are four paces wide)
+	var worst := -99.0
+	for e in hi:
+		var nm: String = (e.kind + "/" + e.variant) if is_instance_valid(e) else "?"
+		print("ALPHA vaultfoes foe %s highest %.2f over the floor" % [nm, hi[e]])
+		worst = maxf(worst, hi[e])
+	_check("foes_stay_down", worst < 4.0, "highest=%.2f (roof at 7)" % worst)
+	_check("foes_stay_inside", out.is_empty(), "%d outside the rooms" % out.size())
+	_done()
+
+
+## Floors raised over the ground (0.42): stairs aimed at one from below meet its edge, and a rug laid on timber
+## lies on the planks, not under them.
+func alpha_basefloor() -> void:
+	_name = "basefloor"
+	await _ready_world()
+	var b: WBuilder = w.builder
+	var o: Vector3 = w.player.global_position + Vector3(30, 0, 30)
+	var ci := floori(o.x / WBuilder.GRID)
+	var cj := floori(o.z / WBuilder.GRID)
+	var c := Vector3((ci + 0.5) * WBuilder.GRID, 0, (cj + 0.5) * WBuilder.GRID)
+	var land: float = w.terrain.height_at(c.x, c.z)
+	# A floor a metre and a half up, as one on posts over falling ground stands
+	b._rq_build(1, "floor", Vector3(c.x, b._cell_base(ci, cj) + 1.5, c.z), 0.0)
+	await _frames(10)
+	var top: float = b._floor_top(ci, cj)
+	_check("floor_raised", top != INF and top > land + 1.2, "top=%.2f land=%.2f" % [top, land])
+	# From the ground beside it, looking at it
+	var me := c + Vector3(0, 0, WBuilder.GRID * 0.5 + 5.0)
+	me.y = w.terrain.height_at(me.x, me.z)
+	w.player.place(me, 0.0)
+	await _frames(5)
+	var out := {}
+	var snapped: bool = b._stair_to_floor({}, c, out)
+	_check("stairs_snap", snapped, str(out))
+	if snapped:
+		var t: Vector3 = out.pos
+		# Their top end (their own -Z, 1.8 m from the middle) at the floor's edge, at its walking height
+		var tip: Vector3 = t + Basis(Vector3.UP, float(out.yaw)) * Vector3(0, WBuilder.STAIR_RISE, -WBuilder.STAIR_RUN * 0.5)
+		_check("stairs_top_at_edge", absf(tip.z - (c.z + WBuilder.GRID * 0.5)) < 0.05 and absf(tip.x - c.x) < 0.05, "tip=%s edge_z=%.2f" % [tip, c.z + WBuilder.GRID * 0.5])
+		_check("stairs_top_level", absf(tip.y - (top + WBuilder.FLOOR_WALK)) < 0.05, "tip_y=%.2f walk=%.2f" % [tip.y, top + WBuilder.FLOOR_WALK])
+		_check("stairs_foot_in_ground", t.y <= w.terrain.height_at(t.x, t.z) + 0.05 + WBuilder.STAIR_RISE * 0.5, "y=%.2f" % t.y)
+	# Standing on the floor, stairs go up from it as they always did
+	w.player.place(Vector3(c.x, top + 0.2, c.z), 0.0)
+	await _frames(5)
+	_check("stairs_up_from_floor", not b._stair_to_floor({}, c, {}))
+	# A rug aimed down at the floor's middle
+	w.player.place(Vector3(c.x, top + 0.2, c.z + 1.0), 0.0)
+	w.player.pitch = -1.2
+	await _frames(5)
+	var rug: Dictionary = b._placement("rug")
+	_check("rug_on_planks", not rug.is_empty() and float(rug.pos.y) >= top + WBuilder.PLANK_TOP - 0.01, "rug_y=%s top=%.2f" % [str(rug.get("pos", "?")), top])
+	_done()
+
+
+## Sat for a smoke (0.42): a friend's figure sits down on the ground, knees up, feet flat on it, and says so in
+## the pose it sends.
+func alpha_smokesit() -> void:
+	_name = "smokesit"
+	await _ready_world()
+	var f := Figure.new()
+	f.bends = true
+	f.setup(Figure.seeded(3))
+	w.add_child(f)
+	var at: Vector3 = w.player.global_position + Vector3(4, 0, 0)
+	f.global_position = at + Vector3(0, -Figure.SIT_DROP, 0)
+	f.sit = 1.0
+	await _frames(3)
+	var lows := []
+	for a in f._ankles:
+		lows.append((a as Node3D).global_position.y - at.y)
+	var knee_up: bool = (f._knees[0] as Node3D).global_position.y > (f._legs[0] as Node3D).global_position.y
+	_check("feet_on_ground", lows.size() == 2 and absf(float(lows[0]) - 0.1) < 0.12 and absf(float(lows[1]) - 0.1) < 0.12, "ankles over the ground %s" % str(lows))
+	_check("knees_up", knee_up)
+	f.queue_free()
+	# A friend who says they sit: their figure comes down and folds its legs
+	var c := Companion.new().setup(1)
+	w.add_child(c)
+	var p: Vector3 = w.player.global_position + Vector3(-4, 0, 0)
+	c.pose([p, 0.0, 0.0, false, 1.0, "", false, false, "shotgun", [], "", true, false, "", 0.5, true])
+	var t := 0.0
+	while t < 1.5:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		c.pose([p, 0.0, 0.0, false, 1.0, "", false, false, "shotgun", [], "", true, false, "", 0.5, true])
+	_check("friend_sits", c.sitting and c._fig.sit > 0.99 and c._body.position.y < -Figure.SIT_DROP + 0.05, "sit=%.2f body_y=%.2f" % [c._fig.sit, c._body.position.y])
+	c.queue_free()
+	_done()

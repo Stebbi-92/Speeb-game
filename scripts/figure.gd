@@ -29,6 +29,7 @@ var look := DEFAULT.duplicate()
 var walk := 0.0            ## the stride's phase; the owner advances it
 var stride := 0.0          ## 0 standing, 1 walking
 var seated := false        ## astride a riding cat, legs either side of it
+var sit := 0.0             ## 0 standing, 1 sat on the ground (a smoke break): the owner lowers the body by SIT_DROP
 var arms_forward := true   ## holding something before them
 var hold := false          ## both hands on a gun, at GRIP and FORE
 var aim := 0.0             ## how far the gun is raised or lowered, in radians
@@ -39,6 +40,12 @@ var trod := 0.0            ## metres walked, for the crouched step (the owner ad
 var going := Vector2(0, 1) ## the way they walk, in their own frame (x to the side, y forward)
 const CROUCH_DROP := 0.48  ## how far the hips come down crouched
 const CROUCH_LEAN := 0.42  ## and how far the body leans forward over them, about the hips
+## Sat on the ground: knees up, the thighs rising a little before the hips and the shins down to the feet, the
+## hips this far down (legs that bend); legs that do not bend are put straight out ahead, the hips lower still
+const SIT_DROP := 0.62
+const SIT_DROP_STRAIGHT := 0.8
+const SIT_THIGH := -2.0
+const SIT_KNEE := 2.5
 const HIP_Y := 0.92
 const THIGH := 0.44        ## hip to knee
 const SHIN := 0.38         ## knee to ankle; the ankle is 0.1 off the ground
@@ -466,6 +473,21 @@ func _process(delta: float) -> void:
 			_mouth.scale.y = move_toward(_mouth.scale.y, 1.0, delta * 20.0)
 			_mouth.position.y = -0.058 - _mouth.scale.y * 0.002
 	var s := sin(walk) * 0.55 * stride
+	if sit > 0.001 and not seated:
+		# Sat down: the legs fold up before them (see SIT_THIGH), the arms come down onto the knees
+		var k := smoothstep(0.0, 1.0, sit)
+		for i in _legs.size():
+			var leg: Node3D = _legs[i]
+			leg.rotation = Vector3((SIT_THIGH if bends else -1.5) * k, 0, signf(leg.position.x) * 0.12 * k)
+			if bends and i < _knees.size():
+				_knees[i].rotation = Vector3(SIT_KNEE * k, 0, 0)
+				_ankles[i].basis = Basis(Vector3.RIGHT, (-SIT_THIGH - SIT_KNEE) * k)   # the foot flat on the ground
+		if _skirt:
+			_skirt.basis = Basis.from_scale(Vector3(1, lerpf(1.0, 0.35, k), 1))
+		if not hold:
+			for i in _arms.size():
+				_arms[i].rotation = Vector3(-0.75 * k, 0, (0.18 if i == 0 else -0.18) * k)
+		return
 	if seated:
 		s = 0.0
 		for leg in _legs:

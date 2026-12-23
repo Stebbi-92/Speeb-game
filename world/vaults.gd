@@ -342,13 +342,14 @@ func _wake(id: String, st: Dictionary, last: bool) -> void:
 	var n: int = WCrowd.scale_near(w, _ruin(id).pos, 3 + int(st.room), 120.0)
 	var foes: Array = []
 	for k in (2 if last else n):
-		var p := at(id, randf_range(-rm[1] + 2.0, rm[1] - 2.0), 1.4, rm[0] + randf_range(0.0, rm[2] - 2.0))
+		var p := _clear_spot(id, rm)
 		var e = w.spawn_at(roster[randi() % roster.size()], p)
 		if e:
 			foes.append(e)
 	if last:
 		var kind: String = KEEPERS[hash(id) % KEEPERS.size()]
-		var e = w.spawn_at(kind, at(id, 0, 1.6, rm[0] + rm[2] - 5.0))
+		var kp := at(id, 0, 1.6, rm[0] + rm[2] - 5.0)
+		var e = w.spawn_at(kind, kp if clear_at(w, kp, 1.0) else _clear_spot(id, rm, 1.6))
 		if e:
 			e.hp *= 6.0
 			e.max_hp *= 6.0
@@ -356,6 +357,33 @@ func _wake(id: String, st: Dictionary, last: bool) -> void:
 			foes.append(e)
 		w.shared("_w_note", ["The vault's keeper stands up from the altar."])
 	st.foes = foes
+
+
+## A spot in a room's far half with nothing in it to stand inside. A form that took shape in a pillar or a
+## coffin was thrown out of it, and could be thrown out through the wall behind: outside the room, it climbed
+## the vault's outer wall and stood on its roof. Anywhere free will do; failing that, the room's middle line.
+func _clear_spot(id: String, rm: Array, y := 1.4) -> Vector3:
+	var p := Vector3.ZERO
+	for attempt in 16:
+		p = at(id, randf_range(-rm[1] + 2.0, rm[1] - 2.0), y, rm[0] + randf_range(0.0, rm[2] - 2.0))
+		if clear_at(w, p, 1.0):
+			return p
+	return at(id, randf_range(-1.5, 1.5), y, rm[0] + randf_range(0.0, rm[2] - 2.0))
+
+
+## Nothing solid within r of this point (the world's ground and what is built on it, not those who walk).
+static func clear_at(world, p: Vector3, r: float) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var s := SphereShape3D.new()
+	s.radius = r
+	q.shape = s
+	q.transform = Transform3D(Basis(), p)
+	q.collision_mask = 1
+	q.collide_with_bodies = true
+	for hit in world.get_world_3d().direct_space_state.intersect_shape(q, 4):
+		if not hit.collider is CharacterBody3D:
+			return false
+	return true
 
 
 # ------------------------------------------------------------------ everyone

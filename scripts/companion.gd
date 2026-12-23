@@ -32,6 +32,8 @@ var _last := Vector3.ZERO
 var crouched := false     ## crouching, as their own pose says (foes see them from less far)
 var crouch_drop := 0.0    ## how much lower their eye is just now (foes look and aim that much lower)
 var _crouch := 0.0
+var sitting := false      ## sat down for a smoke, as their own pose says
+var _sit := 0.0
 
 
 func setup(id: int) -> Companion:
@@ -117,7 +119,7 @@ func _ready() -> void:
 
 
 ## data: [position, yaw, pitch, downed, health, relic in hand, armed, lantern lit, gun, its fittings,
-## their cat, smoking, crouched, their kit]
+## their cat, smoking, crouched, their kit, what is left of their smoke, sat for a smoke break]
 func pose(data: Array) -> void:
 	if data.size() < 8:
 		return
@@ -127,6 +129,7 @@ func pose(data: Array) -> void:
 	downed = data[3]
 	hp = data[4]
 	crouched = data.size() > 12 and bool(data[12]) and not downed
+	sitting = data.size() > 15 and bool(data[15]) and not downed
 	var armed: bool = data[6] and data[5] == "shotgun"
 	_gun.visible = armed
 	_fig.hold = armed
@@ -164,8 +167,8 @@ func pose(data: Array) -> void:
 		_cat.rotation.y = float(bits[6])
 	if _cat and not parked:
 		_body.position.y = 0.38
-	elif _body.position.y != 0.0:
-		_body.position.y = 0.0
+	elif _body.position.y != 0.0 and not sitting and _sit <= 0.0:
+		_body.position.y = 0.0   # (sat down, their body is lowered each frame: see _process)
 	_fig.seated = _cat != null and not parked
 	_lamp.light_energy = 2.0 if data[7] else 0.0
 	# Their kit, small at their heel (or their other cat, waiting while they ride the grown kit)
@@ -305,6 +308,9 @@ func _process(delta: float) -> void:
 		_gun.position = _fig.transform * Vector3(0, Figure.SHOULDER_Y, 0)
 		_label.position.y = 2.25 - 0.5 * ck
 	_fig.crouch = ck
+	# Sat for a smoke: they get down onto the ground over most of a second, and up again quicker
+	_sit = move_toward(_sit, 1.0 if sitting and not riding else 0.0, delta * (1.4 if sitting else 2.5))
+	_fig.sit = _sit
 	_fig.aim = _gun.rotation.x - lean
 	if speed > 0.2:
 		var lv := basis.inverse() * moved
@@ -317,7 +323,8 @@ func _process(delta: float) -> void:
 	if not downed:
 		# Riding, they sit up in the saddle, not down inside the cat
 		var lift := 0.75 if _cat and _cat.ridden else 0.0
-		_body.position.y = lift + absf(sin(_walk)) * 0.04 * clampf(speed / 3.0, 0.0, 1.0) * (0.0 if lift > 0.0 else 1.0 - ck) - Figure.CROUCH_DROP * ck
+		_body.position.y = lift + absf(sin(_walk)) * 0.04 * clampf(speed / 3.0, 0.0, 1.0) * (0.0 if lift > 0.0 else 1.0 - ck) - Figure.CROUCH_DROP * ck \
+				- Figure.SIT_DROP * smoothstep(0.0, 1.0, _sit)
 		_body.rotation.z = sin(_walk * 0.5) * 0.03 * clampf(speed / 3.0, 0.0, 1.0)
 	_fig.walk = _walk
 	_fig.stride = 0.0 if downed else clampf(speed / 3.0, 0.0, 1.0)

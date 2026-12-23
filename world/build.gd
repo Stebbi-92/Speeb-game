@@ -221,10 +221,18 @@ func _placement(k: String) -> Dictionary:
 				out.yaw = w.pieces[pid].yaw
 				out.key = "door:%d" % pid
 		_:
-			var base := at.y
-			out.pos = Vector3(snappedf(at.x, 0.5), base, snappedf(at.z, 0.5))
-			out.yaw = w.player.yaw + rot * PI * 0.5
-			out.key = "free:%d:%d:%s" % [roundi(at.x * 2.0), roundi(at.z * 2.0), k]
+			if k == "stairs" and _stair_to_floor(hit, at, out):
+				pass   # set against a raised floor's edge
+			else:
+				var base := at.y
+				# On a timber floor, on its planks: they stand a few centimetres proud of the floor's box, and a rug
+				# laid on the box lay under them
+				var on := _piece_from(hit)
+				if on >= 0 and w.pieces[on].kind == "floor" and int(w.pieces[on].get("tier", 0)) == 0:
+					base = maxf(base, float(w.pieces[on].pos.y) + PLANK_TOP)
+				out.pos = Vector3(snappedf(at.x, 0.5), base, snappedf(at.z, 0.5))
+				out.yaw = w.player.yaw + rot * PI * 0.5
+				out.key = "free:%d:%d:%s" % [roundi(at.x * 2.0), roundi(at.z * 2.0), k]
 	if out.key != "" and _occupied(out.key):
 		out.ok = false
 	if w.player.global_position.distance_to(out.pos) > REACH + 2.0:
@@ -235,6 +243,40 @@ func _placement(k: String) -> Dictionary:
 		if Vector2(out.pos.x, out.pos.z).distance_to(bp) < 14.0:
 			out.ok = false
 	return out
+
+
+## Stairs aimed at a floor that stands above the pilgrim (one on posts over falling ground) go up to it: their top
+## meets the floor's near edge, facing in, and their foot goes down into the ground as far as it must. They were
+## set where the aim fell, a full storey high, and so never met a floor raised a metre or two. Aimed at a floor
+## one stands on, they go up from it as before (to a roof or a floor above).
+func _stair_to_floor(hit: Dictionary, at: Vector3, out: Dictionary) -> bool:
+	var on := _piece_from(hit)
+	var fc := Vector2i(floori(at.x / GRID), floori(at.z / GRID))
+	if on >= 0 and w.pieces[on].kind == "floor":
+		var fp: Vector3 = w.pieces[on].pos
+		fc = Vector2i(floori(fp.x / GRID), floori(fp.z / GRID))
+	var top := _floor_top(fc.x, fc.y)
+	if top == INF:
+		return false
+	var me: Vector3 = w.player.global_position
+	if me.y > top + FLOOR_WALK - 0.4:
+		return false   # standing on it, or as high: up from it, as stairs always went
+	# The edge that faces the pilgrim
+	var c := Vector3((fc.x + 0.5) * GRID, 0, (fc.y + 0.5) * GRID)
+	var to := Vector2(me.x - c.x, me.z - c.z)
+	var d := Vector3(signf(to.x), 0, 0) if absf(to.x) > absf(to.y) else Vector3(0, 0, signf(to.y))
+	if d == Vector3.ZERO:
+		d = Vector3(0, 0, 1)
+	var mid: Vector3 = c + d * (GRID * 0.5 + STAIR_RUN * 0.5)
+	out.pos = Vector3(mid.x, top + FLOOR_WALK - STAIR_RISE, mid.z)
+	out.yaw = atan2(d.x, d.z)   # its top (its own -Z) toward the floor
+	out.key = key_of("stairs", out.pos, out.yaw)
+	return true
+
+
+const FLOOR_WALK := 0.15   ## a floor's walking face, over its piece's height (the top of its box)
+const STAIR_RISE := 3.0    ## how high a flight goes
+const STAIR_RUN := 3.6     ## and how far it runs, foot to top
 
 
 ## A floor held level above falling ground stands on posts down to it.
@@ -663,7 +705,7 @@ func _make(k: String, is_ghost: bool, tier := 0, footing := true) -> Node3D:
 			var fm: Material = [m.wood, m.stone, m.iron][tier] if tier < 3 else _bound(tier)
 			_part(n, body, Vector3(GRID, 1.2, GRID), Vector3(0, -0.45, 0), fm if tier > 0 or is_ghost else m.darkwood, is_ghost)
 			if tier == 0 and not is_ghost:
-				_kit(n, "planks", Vector3(GRID, 1.0, GRID), Vector3(0, 0.12, 0), 0.0)
+				_kit(n, "planks", Vector3(GRID, 1.0, GRID), Vector3(0, PLANK_TOP - 0.06, 0), 0.0)
 		"roof":
 			_part(n, body, Vector3(GRID + 0.2, 0.25, GRID + 0.2), Vector3(0, 0.12, 0), m.thatch, is_ghost)
 		"wall":
@@ -1006,6 +1048,8 @@ func _make(k: String, is_ghost: bool, tier := 0, footing := true) -> Node3D:
 
 ## A kit model set into a piece: scaled, turned and placed. From iron up (tier 2 and over), the
 ## material it is built up in binds it all over.
+const PLANK_TOP := 0.18   ## a timber floor's planks, over its footing (the planks model is 0.06 deep)
+
 func _kit(n: Node3D, model: String, scale: Vector3, pos: Vector3, yaw: float, tier := 0) -> Node3D:
 	var path := KIT + model
 	if model.begins_with("sv-"):
