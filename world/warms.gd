@@ -8,6 +8,7 @@ const START := {
 	"parts": {}, "mounts": {}, "tier": {}, "grade": {}, "glass": true,
 	"primary": "shotgun", "primary2": "", "secondary": "pistol", "melee": "hatchet", "grenade": "frag", "gadget": "bandages",
 	"wear": {}, "relics": [], "cond": {}, "fmode": {},
+	"ears_last": "",   # the hearing protection worn last: what the hearing protection key puts back on
 }
 
 ## Relics a survivor can make at a workbench. The lantern and the praying hands are carried from the start.
@@ -15,6 +16,19 @@ const RELICS := {
 	"claw": {"name": "Claw of Ascent", "cost": {"scrap": 14, "cloth": 4, "oil": 1}, "text": "Cast it at a wall, rock or roof to pull yourself up."},
 	"censer": {"name": "Censer", "cost": {"scrap": 8, "salt": 12, "oil": 2}, "text": "Its smoke shows nearby enemies, slows them and draws lurkers out."},
 }
+
+## The hearing protection in a pack that the hearing protection key puts on: the one worn last if it is
+## there, else the one that stops most of a shot. "" when there is none.
+static func ears_pick(a: Dictionary, have: Callable) -> String:
+	var last := str(a.get("ears_last", ""))
+	if last != "" and int(have.call(last)) > 0:
+		return last
+	var best := ""
+	for id in WEAR:
+		if WEAR[id].slot == "ears" and int(have.call(id)) > 0 and (best == "" or float(WEAR[id].ears.protect) > float(WEAR[best].ears.protect)):
+			best = id
+	return best
+
 
 ## What may be worn: head, body and feet. "guard" is the share of harm it turns aside.
 ## "speed" changes the stride, "hunger" how fast the belly empties, "weary" how fast the body tires.
@@ -447,6 +461,9 @@ static func clean(d) -> Dictionary:
 			# Kept in the slot it belongs in now, should that have moved (the gas mask went to the face)
 			if WEAR.has(wid) and not a.wear.has(WEAR[wid].slot):
 				a.wear[WEAR[wid].slot] = wid
+	var el := str(d.get("ears_last", ""))
+	if WEAR.has(el) and WEAR[el].slot == "ears":
+		a.ears_last = el
 	var gd = d.get("grade", {})
 	if gd is Dictionary:
 		for key in gd:

@@ -187,6 +187,8 @@ func _ready() -> void:
 var _saved: Label
 var _needs := {}
 var _boons: Label
+var _ears_text := ""   ## the hearing protection worn, first on the boons' line ("" while the ears are bare)
+var _boon_bits: Array = []
 
 
 ## The meals you have eaten and your rest, as a short line over the food and rest bars.
@@ -211,7 +213,27 @@ func set_boons(meals: Dictionary, rested: float, wounds: Array = []) -> void:
 		bits.append("%s %dm%s" % [Items.info(k).get("name", k), ceili(float(m[0]) / 60.0), " (thin)" if thin else ""])
 	if rested > 0.0:
 		bits.append("Rested %dm" % ceili(rested / 60.0))
-	_boons.text = "   ".join(bits)
+	_boon_bits = bits
+	_show_boons()
+
+
+func _show_boons() -> void:
+	var t := "   ".join(([_ears_text] if _ears_text != "" else []) + _boon_bits)
+	if t != _boons.text:
+		_boons.text = t
+		stack_left()
+
+
+## The hearing protection now worn, first on the line over the bars: "" while the ears are bare.
+func set_ears(id: String) -> void:
+	if _boons == null:
+		return
+	var t := ""
+	if WArms.WEAR.has(id):
+		var it: Dictionary = WArms.WEAR[id]
+		t = "%s on" % it.name   # kept short: the line is narrow, and the key is in Settings
+	_ears_text = t
+	_show_boons()
 
 
 func set_needs(f: float, r: float) -> void:
@@ -2102,6 +2124,8 @@ func _wear(id: String) -> void:
 		return
 	var old := str(w.arms.wear.get(slot, ""))
 	w.arms.wear[slot] = id
+	if slot == "ears":
+		w.arms.ears_last = id
 	if old != "":
 		w.give([[old, 1]])
 	w.sfx("carve", -10)
@@ -2115,6 +2139,8 @@ func _unwear(slot: String) -> void:
 	if old == "" or not w.inv.room_for(old, 1):
 		return
 	w.arms.wear.erase(slot)
+	if slot == "ears":
+		w.arms.ears_last = old
 	w.give([[old, 1]])
 	w.rearm()
 	w._armour_hud()

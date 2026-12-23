@@ -2,17 +2,17 @@ class_name PadWheel
 extends Control
 ## The controller's quick wheel: hold Back, point a stick at what you want, let go to use it.
 ## It carries what has no button of its own on a pad: healing, the whistle, smelling salts,
-## the relics, the fellowship list, the gun's fire mode and the holster. On a keyboard every one of these has its own key.
+## the relics, the fellowship list, the gun's fire mode, the holster and hearing protection. On a keyboard every one of these has its own key.
 
 const HOLD := 0.2   ## held this long before the wheel shows (a quick tap shows it too, on release)
 const ENTRIES := [
 	["quick_heal", "Best healing"], ["whistle", "Whistle"], ["revive", "Smelling salts"], ["fellowship", "Players"],
 	["slot_1", "Relic 1"], ["slot_2", "Relic 2"], ["slot_3", "Relic 3"], ["slot_4", "Relic 4"], ["slot_5", "Relic 5"],
 	["slot_6", "Relic 6"], ["slot_7", "Relic 7"], ["slot_8", "Claw"], ["slot_9", "Censer"], ["smoke", "Smoke"],
-	["fire_mode", "Fire mode"], ["holster", "Holster"],
+	["fire_mode", "Fire mode"], ["holster", "Holster"], ["ears", "Ear protection"],
 ]
 ## Read by polling (Input.is_action_just_pressed), so pressed for a frame; the rest are read as input events.
-const POLLED := ["quick_heal", "whistle", "revive", "smoke"]
+const POLLED := ["quick_heal", "whistle", "revive", "smoke", "ears"]
 
 var held := false
 var _t := 0.0

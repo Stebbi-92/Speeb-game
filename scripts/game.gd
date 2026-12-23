@@ -190,7 +190,7 @@ const CONTROLS := [
 	["codex", "The Book of Emojis", [KEY_TAB]], ["fellowship", "Player list (together)", [KEY_L]],
 	["pack", "Pack (the waste)", [KEY_I]], ["map", "Map (the waste)", [KEY_M]], ["journal", "Journal (the waste)", [KEY_J]],
 	["skills", "Skills (the waste)", [KEY_K]], ["build", "Build (the waste)", [KEY_B]],
-	["auto_loot", "Auto pickup of satchels on or off", [KEY_U]], ["smoke", "Smoke: tap to light, hold for more (the waste)", [KEY_O]],
+	["auto_loot", "Auto pickup of satchels on or off", [KEY_U]], ["ears", "Hearing protection: put on or take off (the waste)", [KEY_PERIOD]], ["smoke", "Smoke: tap to light, hold for more (the waste)", [KEY_O]],
 	["pause", "Menu", [KEY_ESCAPE, KEY_P]],
 ]
 var binds := {}   ## action -> [codes], only for those the player has changed
@@ -207,7 +207,8 @@ const PAD := {
 	"map": [JOY_BUTTON_DPAD_UP], "pack": [JOY_BUTTON_DPAD_DOWN], "journal": [JOY_BUTTON_DPAD_LEFT], "build": [JOY_BUTTON_DPAD_RIGHT],
 	"pause": [JOY_BUTTON_START],
 }
-## Held on a controller, the quick wheel (see PadWheel): healing, whistle, salts, relics, the fellowship list, fire mode, holster.
+## Held on a controller, the quick wheel (see PadWheel): healing, whistle, salts, relics, the fellowship list, fire mode, holster,
+## hearing protection.
 const PAD_WHEEL := JOY_BUTTON_BACK
 var pad_look := 3.2   ## how fast the right stick turns you, in radians a second at full tilt
 

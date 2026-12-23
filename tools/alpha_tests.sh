@@ -112,6 +112,7 @@ run_simple edges
 wait
 run_simple holster
 run_simple ears
+run_simple earkey
 run_simple cache
 run_simple saveformat
 run_simple foes
