@@ -23,6 +23,7 @@ Everything else the game uses is free to use (CC0, or CC-BY with credit below), 
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | CC0 | Footsteps in grass and on the salt crust, thuds and blows, shells landing and the shotguns' ring |
 | [Interface Sounds](https://kenney.nl/assets/interface-sounds) | Kenney | CC0 | Menu clicks and knocks, the controller tick, the hit tick, the "no" sound |
 | [Music Jingles](https://kenney.nl/assets/music-jingles) | Kenney | CC0 | Levelling up, finding a town or an isle |
+| [Fantasy UI Borders](https://kenney.nl/assets/fantasy-ui-borders) | Kenney | CC0 | The ornamented edge of the menus and the dividers (`assets/ui/`) |
 | [Fantasy Game Music Tracks](https://kmontesdev.itch.io/7-fantasy-music-tracks) | kmontesdev (LoreBook) | CC0 | Music: dawn ("Aural"), towns ("Akash Chamber"), night ("Awakening") |
 | [CC0 Game Music, Volume 1](https://duckhive.itch.io/game-music-1) | duckhive | CC0 | Music: the sea ("Unwind") |
 | [Battle Theme](https://opengameart.org/content/battle-theme-0) | Wolfgang_ (Theodore Kerr) | CC0 | Music: the seventh night's great raid ("Battle") |

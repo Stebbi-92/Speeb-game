@@ -110,15 +110,13 @@ func _ready() -> void:
 	_frame = PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.07, 0.065, 0.06, 0.97)
-	sb.border_color = Color(GOLD, 0.28)
-	sb.set_border_width_all(1)
-	sb.border_width_top = 3
-	sb.set_corner_radius_all(10)
+	sb.set_corner_radius_all(10)   # the edge is the kit's ornament, drawn over it (UiKit.ornament)
 	sb.shadow_color = Color(0, 0, 0, 0.55)
 	sb.shadow_size = 28
 	sb.set_content_margin_all(26)
 	sb.content_margin_top = 20
 	_frame.add_theme_stylebox_override("panel", sb)
+	UiKit.ornament(_frame)   # the kit's painted edge (overhaul Phase 1)
 	_frame.custom_minimum_size = Vector2(1120, 700)
 	_pin(_frame, 0.5, 0.5, Rect2(-560, -350, 1120, 700))
 	_frame.mouse_filter = Control.MOUSE_FILTER_STOP
