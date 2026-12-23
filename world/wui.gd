@@ -344,9 +344,17 @@ func _draw_skills() -> void:
 		_body.add_child(rr)
 	if s.points == 0:
 		_body.add_child(_label("Experience comes from kills, making, building and finding things, and from the beacons you light.", 15, DIM))
+	# Five trees side by side since 0.43 (Gun-work joined): the cards share the frame's width, and the page scrolls
+	# should a narrow card's lines wrap taller than the frame
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(sc)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	_body.add_child(row)
+	sc.add_child(row)
+	var card_w := int(floor((1068.0 - 12.0 * (WSkills.TREES.size() - 1)) / WSkills.TREES.size()))
+	_skill_w = card_w - 26
 	for t in WSkills.TREES:
 		var tr: Dictionary = WSkills.TREES[t]
 		var card := PanelContainer.new()
@@ -357,7 +365,7 @@ func _draw_skills() -> void:
 		cs.set_corner_radius_all(4)
 		cs.set_content_margin_all(12)
 		card.add_theme_stylebox_override("panel", cs)
-		card.custom_minimum_size.x = 258
+		card.custom_minimum_size.x = card_w
 		row.add_child(card)
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 5)
@@ -372,11 +380,14 @@ func _draw_skills() -> void:
 		var tl := _label(tr.text, 12, DIM)
 		tl.clip_text = true
 		tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		tl.custom_minimum_size.x = 230
+		tl.custom_minimum_size.x = card_w - 28
 		tl.tooltip_text = tr.text
 		col.add_child(tl)
 		for id in tr.skills:
 			col.add_child(_skill_card(id))
+
+
+var _skill_w := 232   ## how wide a skill's card is drawn, set by how many trees share the page
 
 
 func _skill_card(id: String) -> Button:
@@ -386,7 +397,7 @@ func _skill_card(id: String) -> Button:
 	var why := s.blocked(id)
 	var can := why == ""
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(232, 72)
+	b.custom_minimum_size = Vector2(_skill_w, 72)
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can else Control.CURSOR_ARROW
 	b.tooltip_text = sk.text + ("" if can else "\n" + why)
@@ -421,10 +432,14 @@ func _skill_card(id: String) -> Button:
 	v.add_child(h)
 	var tx := _label(sk.text, 12, Color(PALE, 0.8) if (can or r > 0) else Color(DIM, 0.8))
 	tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tx.custom_minimum_size.x = 210
+	tx.custom_minimum_size.x = _skill_w - 22
 	v.add_child(tx)
-	if not can and not why in [WSkills.MASTERED, WSkills.NO_POINTS]:
+	var shows_why := not can and not why in [WSkills.MASTERED, WSkills.NO_POINTS]
+	if shows_why:
 		v.add_child(_label(why, 12, Color(0.85, 0.5, 0.4, 0.85)))
+	# Tall enough for its lines: a narrow card wraps the text onto more of them (about 6.6 px a letter at this size)
+	var lines := ceili(float(str(sk.text).length()) * 6.6 / maxf(60.0, _skill_w - 22.0))
+	b.custom_minimum_size.y = maxf(72.0, 30.0 + 18.0 * lines + (17.0 if shows_why else 0.0) + 8.0)
 	b.add_child(v)
 	b.pressed.connect(func(): _learn(id))
 	return b
@@ -1774,7 +1789,7 @@ func _gun_view(side: VBoxContainer, a: Dictionary, g: String, bench: bool) -> vo
 	_carry_line(side, a, g)
 	side.add_child(_practice_line(g))
 	side.add_child(_tech_lines(g))
-	side.add_child(_shot_line())
+	side.add_child(_shot_line(g))
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 20)
 	side.add_child(cols)
@@ -1975,15 +1990,17 @@ func _tech_lines(g: String) -> Control:
 	return box
 
 
-## The gun skill, grown by shooting with any gun: the rank, a bar to the next, and how far shots still wander.
-func _shot_line() -> Control:
-	var lv: int = w.skills.shot_level()
+## The hand with this gun's kind (pistols, shotguns, rifles...), grown by shooting any gun of that kind: the rank,
+## a bar to the next, and how far shots still wander.
+func _shot_line(g: String) -> Control:
+	var kind := WSkills.kind_of(g)
+	var lv: int = w.skills.shot_level(kind)
 	var row := _practice_line("")
-	(row.get_child(0) as Label).text = "Gun skill: " + WSkills.SHOT_RANKS[lv]
+	(row.get_child(0) as Label).text = "%s: %s" % [WSkills.KINDS[kind].name if kind != "" else "Hand", WSkills.SHOT_RANKS[lv]]
 	(row.get_child(0) as Label).custom_minimum_size.x = 140
-	(row.get_child(1) as ProgressBar).value = w.skills.shot_progress()
-	(row.get_child(2) as Label).text = WSkills.shot_text(lv)
-	row.tooltip_text = "Hitting with any gun steadies your hand for all of them."
+	(row.get_child(1) as ProgressBar).value = w.skills.shot_progress(kind)
+	(row.get_child(2) as Label).text = WSkills.shot_text(lv, kind)
+	row.tooltip_text = "Hitting with any gun of this kind steadies your hand for all of them, and a little for every other kind."
 	return row
 
 
@@ -3752,8 +3769,9 @@ func _char_growth(col: VBoxContainer) -> void:
 		col.add_child(_action("Open the skills", func(): open_skills(), Game.key_text("skills"), GOLD))
 	# The hand: how steady the shots are, and each weapon used
 	_char_head(col, "The hand")
-	var sl := s.shot_level()
-	_char_bar(col, "Aim: %s" % WSkills.SHOT_RANKS[sl], s.shot_progress(), "rank %d of %d" % [sl, WSkills.SHOT_MAX])
+	for kind in s.shot_kinds():
+		var sl := s.shot_level(kind)
+		_char_bar(col, "%s: %s" % [WSkills.KINDS[kind].name, WSkills.SHOT_RANKS[sl]], s.shot_progress(kind), "rank %d of %d" % [sl, WSkills.SHOT_MAX])
 	var ids: Array = s.use.keys().filter(func(k): return int(s.use[k]) > 0 or k in WSkills.STARTERS)
 	for g in WSkills.STARTERS:
 		if not g in ids:

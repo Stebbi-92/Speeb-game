@@ -1,6 +1,6 @@
 class_name WSkills
 extends RefCounted
-## What a survivor learns in the waste: experience, levels, and four trees of skills.
+## What a survivor learns in the waste: experience, levels, and five trees of skills.
 ##
 ## Experience comes from the work of the waste: forms slain, tasks done, beacons lit, places found,
 ## nights lived through. Each level brings one point to spend. A skill has ranks; the deeper skills
@@ -9,9 +9,12 @@ extends RefCounted
 
 signal changed
 
-## Raised from 30 so levelling still pays on the Far Shores. At about 2,000 experience an hour (2,600 on the
-## far lands, where kills teach most), level 30 came near hour 63; level 42 (243,000 in all) comes near hour 118.
-const MAX_LEVEL := 42
+## Raised from 30 so levelling still pays on the Far Shores, and from 42 (0.43) so it pays to the end of the road.
+## At about 1,750 experience an hour at home (2,600 in the far lands, where kills teach most), level 30 comes near
+## hour 61. From level 26 each level costs only a little more than the last (need), so the levels never drift more
+## than about four and a half hours apart: level 42 near hour 100, and level 50 near hour 128, the end of the road.
+## (Before 0.43 the curve rose to the cap at 42 and the last levels came five hours apart.)
+const MAX_LEVEL := 50
 ## The late skills (one in each tree) open only from this level on, as well as by points in the tree.
 const LATE_LEVEL := 31
 
@@ -22,6 +25,8 @@ const TREES := {
 	"arms": {"name": "Arms", "text": "The gun and the hand that holds it.", "skills": ["steady_hand", "quick_hands", "bandolier", "grim_harvest", "ward", "old_hand"]},
 	"craft": {"name": "Craft", "text": "Hands that make something of the ruin.", "skills": ["scavenger", "thrift", "haggler", "mason", "tinker", "far_wright"]},
 	"faith": {"name": "Faith", "text": "What the beacons ask of those who keep them.", "skills": ["vigil_keeper", "grace", "pilgrim", "witness", "last_light", "renowned"]},
+	# 0.43: one skill for each kind of gun (KINDS), so a point spent on the gun-work is spent on the guns you carry
+	"gunwork": {"name": "Gun-work", "text": "Each kind of gun asks its own hand.", "skills": ["sidearm", "scattergun", "marksman", "steady_bursts", "strong_back", "sapper"]},
 }
 
 const SKILLS := {
@@ -54,6 +59,14 @@ const SKILLS := {
 	"old_hand": {"name": "Old Hand", "ranks": 2, "tier": 7, "level": LATE_LEVEL, "text": "Your shots and blows strike 5% harder and you load 8% faster, for each rank."},
 	"far_wright": {"name": "Far Wright", "ranks": 2, "tier": 7, "level": LATE_LEVEL, "text": "What you build stands 15% stronger, and making costs 6% less, for each rank."},
 	"renowned": {"name": "Renowned", "ranks": 2, "tier": 5, "level": LATE_LEVEL, "text": "Renown comes 25% faster for each rank."},
+	# Gun-work (0.43): each works only with its own kind of gun (KINDS), and all are open from the start, since which
+	# guns a pilgrim carries is their own choice; what they do is in gunwork()
+	"sidearm": {"name": "Sidearm", "ranks": 3, "tier": 0, "kind": "pistols", "text": "Pistols come up to the eye 15% quicker and strike 5% harder for each rank."},
+	"scattergun": {"name": "Scattergun", "ranks": 3, "tier": 0, "kind": "shotguns", "text": "Shotgun pellets fly 8% tighter and shells go in 10% quicker for each rank."},
+	"marksman": {"name": "Marksman", "ranks": 3, "tier": 0, "kind": "rifles", "text": "Rifles kick 8% less and strike 5% harder for each rank."},
+	"steady_bursts": {"name": "Steady Bursts", "ranks": 3, "tier": 0, "kind": "automatics", "text": "The SMG and machine gun kick 10% less and load 8% quicker for each rank."},
+	"strong_back": {"name": "Strong Back", "ranks": 3, "tier": 0, "kind": "heavy", "text": "The belt gun and minigun kick 12% less and load 10% quicker for each rank."},
+	"sapper": {"name": "Sapper", "ranks": 3, "tier": 0, "kind": "launchers", "text": "Rockets and flame strike 6% harder and load 10% quicker for each rank."},
 }
 
 ## Experience for each deed.
@@ -97,8 +110,13 @@ const USE_MAX := 9
 
 
 static func need(lv: int) -> int:
-	## Experience to go from this level to the next.
-	return int(round(90.0 * pow(lv, 1.35)))
+	## Experience to go from this level to the next: the old rising curve to level 26, then nearly level, so the late
+	## levels come at an even pace rather than ever further apart (0.43).
+	return int(round(90.0 * pow(mini(lv, LEVEL_EVEN), 1.35))) + LATE_STEP * maxi(0, lv - LEVEL_EVEN)
+
+
+const LEVEL_EVEN := 26   ## from this level on, the curve rises only by LATE_STEP a level
+const LATE_STEP := 100
 
 
 func rank(id: String) -> int:
@@ -274,9 +292,33 @@ func gain(amount: int, far := false) -> int:
 
 # ------------------------------------------------------------------ practice
 
-## Points of practice to reach a rank with a weapon.
+## Points of practice to reach a rank with a weapon (a hit 1, a kill 5). Slowed in 0.43 so mastery is the long arc
+## the bible asks for, not a few evenings: at about 270 points an hour with the gun you mostly carry, the first move
+## (rank 3, about 360) comes in the first hour or two, the second (rank 6, about 2,700) near hour 10 of use, and
+## Legend (rank 9, about 8,800) after some 30 hours with that one gun. Before 0.43 it was 25 x rank^1.7 (1,050 for
+## Legend, three or four hours); practice saved under the old curve is moved onto this one at the same rank (PACE).
 static func use_need(lv: int) -> int:
+	return int(round(15.0 * pow(lv, 2.9)))
+
+
+static func old_use_need(lv: int) -> int:
 	return int(round(25.0 * pow(lv, 1.7)))
+
+
+const PACE := 2   ## the practice curve a save was written with (none: before 0.43)
+
+
+## Practice saved under an older curve, moved onto the new one at the same rank and the same way to the next.
+static func repace(p: int, old: Callable, new: Callable, top: int) -> int:
+	var lv := 0
+	while lv < top and p >= int(old.call(lv + 1)):
+		lv += 1
+	if lv >= top:
+		return int(new.call(top))
+	var a: int = old.call(lv)
+	var f := float(p - a) / float(int(old.call(lv + 1)) - a)
+	var na: int = new.call(lv)
+	return na + int(floor(f * float(int(new.call(lv + 1)) - na)))
 
 
 func use_level(id: String) -> int:
@@ -370,42 +412,90 @@ func use_bonus(id: String) -> Dictionary:
 		"spread": 1.0, "rate": MASTERY.rate[lv], "flinch": MASTERY.flinch[lv], "burst": MASTERY.burst[lv]}
 
 
-# ------------------------------------------------------------------ gun skill
+# ------------------------------------------------------------------ the hand, kind by kind
 
-## The hand with every gun, grown from all the shooting a survivor does: a new one's shots wander wide and the
-## sights sway; travel and fights steady them. Every gun's practice counts toward it.
+## The hand with each kind of gun (0.43; before, one gun skill grew from every gun at once and was full within a few
+## evenings). A new hand's shots wander wide and the sights sway; shooting a kind steadies it for every gun of that
+## kind, and a quarter of all other shooting carries over (CARRY), since a steady hand is a steady hand.
+## Every gun is of one kind; the blade has its own practice.
+const KINDS := {
+	"pistols": {"name": "Pistols", "guns": ["pistol", "pistol9", "revolver"]},
+	"shotguns": {"name": "Shotguns", "guns": ["shotgun", "autoshotgun", "hand_cannon"]},
+	"rifles": {"name": "Rifles", "guns": ["carbine", "sniper"]},
+	"automatics": {"name": "Automatics", "guns": ["smg", "machine_gun"]},
+	"heavy": {"name": "Heavy guns", "guns": ["lmg", "minigun"]},
+	"launchers": {"name": "Rockets and flame", "guns": ["rocket", "flamer"]},
+}
+const CARRY := 0.25
 const SHOT_RANKS := ["Unsteady", "Raw", "Learning", "Fair", "Steady", "Sure", "Keen", "Sharp", "Deadeye", "Unerring"]
 const SHOT_MAX := 9
 const SHOT_WIDE := 1.45  ## how much wider shots wander at the start than at the top rank
 const SHOT_SWAY := 1.4  ## how much more the sights sway at the start
 
 
+## The kind a gun is, or "" (the blade, a thrown thing).
+static func kind_of(gun: String) -> String:
+	for k in KINDS:
+		if gun in KINDS[k].guns:
+			return k
+	return ""
+
+
+## Practice to reach a rank with a kind: a little slower than one gun, since a kind's guns all feed it. The first
+## ranks come within the first hour or two of using it; Unerring after some 35 hours with that kind.
 static func shot_need(lv: int) -> int:
-	return int(round(25.0 * pow(lv, 1.85)))   # the first ranks come within the first hour or two
+	return int(round(20.0 * pow(lv, 2.9)))
 
 
-func shot_points() -> int:
-	var n := 0
+## Points toward a kind: its own guns' practice, and a quarter of every other gun's.
+func shot_points(kind: String) -> int:
+	var own := 0
+	var other := 0
 	for k in use:
-		if ArmsDB.GUNS.has(k):
-			n += int(use[k])
-	return n
+		if not ArmsDB.GUNS.has(k):
+			continue
+		if kind_of(k) == kind:
+			own += int(use[k])
+		else:
+			other += int(use[k])
+	return own + int(round(other * CARRY))
 
 
-func shot_level() -> int:
-	var p := shot_points()
+## The rank with a kind of gun (or with the kind of the gun named).
+func shot_level(kind: String) -> int:
+	if not KINDS.has(kind):
+		kind = kind_of(kind)
+	if kind == "":
+		return SHOT_MAX
+	var p := shot_points(kind)
 	var lv := 0
 	while lv < SHOT_MAX and p >= shot_need(lv + 1):
 		lv += 1
 	return lv
 
 
-func shot_progress() -> float:
-	var lv := shot_level()
+func shot_progress(kind: String) -> float:
+	if not KINDS.has(kind):
+		kind = kind_of(kind)
+	var lv := shot_level(kind)
 	if lv >= SHOT_MAX:
 		return 1.0
 	var a := shot_need(lv)
-	return clampf(float(shot_points() - a) / float(shot_need(lv + 1) - a), 0.0, 1.0)
+	return clampf(float(shot_points(kind) - a) / float(shot_need(lv + 1) - a), 0.0, 1.0)
+
+
+## The kinds this survivor has shot with (or carries as a starter), best known first.
+func shot_kinds() -> Array:
+	var out: Array = []
+	for k in KINDS:
+		var used := false
+		for g in KINDS[k].guns:
+			if int(use.get(g, 0)) > 0 or g in STARTERS:
+				used = true
+		if used:
+			out.append(k)
+	out.sort_custom(func(a, b): return shot_points(a) > shot_points(b))
+	return out
 
 
 ## How much wider than a master's the shots wander at this rank (1 at the top).
@@ -417,10 +507,36 @@ static func shot_sway(lv: int) -> float:
 	return lerpf(SHOT_SWAY, 1.0, float(lv) / SHOT_MAX)
 
 
-static func shot_text(lv: int) -> String:
+static func shot_text(lv: int, kind := "") -> String:
+	var nm: String = str(KINDS[kind].name).to_lower() if KINDS.has(kind) else "guns"
 	if lv >= SHOT_MAX:
-		return "Your shots go where you aim."
-	return "Shots wander %d%% more than they will. Shoot to steady your hand." % int(round((shot_spread(lv) - 1.0) * 100.0))
+		return "With %s, your shots go where you aim." % nm
+	return "With %s, shots wander %d%% more than they will. Shoot them to steady your hand." % [nm, int(round((shot_spread(lv) - 1.0) * 100.0))]
+
+
+## What the Gun-work skills give the gun named (1 is unchanged): harm, kick, reload time, spread and aim speed.
+func gunwork(gun: String) -> Dictionary:
+	var out := {"dmg": 1.0, "kick": 1.0, "reload": 1.0, "spread": 1.0, "aim": 1.0}
+	match kind_of(gun):
+		"pistols":
+			out.aim = 1.0 + 0.15 * rank("sidearm")
+			out.dmg = 1.0 + 0.05 * rank("sidearm")
+		"shotguns":
+			out.spread = 1.0 - 0.08 * rank("scattergun")
+			out.reload = 1.0 - 0.1 * rank("scattergun")
+		"rifles":
+			out.kick = 1.0 - 0.08 * rank("marksman")
+			out.dmg = 1.0 + 0.05 * rank("marksman")
+		"automatics":
+			out.kick = 1.0 - 0.1 * rank("steady_bursts")
+			out.reload = 1.0 - 0.08 * rank("steady_bursts")
+		"heavy":
+			out.kick = 1.0 - 0.12 * rank("strong_back")
+			out.reload = 1.0 - 0.1 * rank("strong_back")
+		"launchers":
+			out.dmg = 1.0 + 0.06 * rank("sapper")
+			out.reload = 1.0 - 0.1 * rank("sapper")
+	return out
 
 
 static func use_text(lv: int, id := "") -> String:
@@ -564,7 +680,7 @@ func vigil_mult() -> float:
 
 func to_data() -> Dictionary:
 	return {"xp": xp, "level": level, "points": points, "ranks": ranks, "sw": second_wind_day, "use": use, "boons": boons, "offer": boon_offer,
-		"renown": renown, "rxp": renown_xp, "picks": renown_picks, "rewards": rewards}
+		"renown": renown, "rxp": renown_xp, "picks": renown_picks, "rewards": rewards, "pace": PACE}
 
 
 func from_data(d) -> void:
@@ -597,7 +713,9 @@ func from_data(d) -> void:
 			boon_offer.append(str(b))
 	use = {}
 	var u = d.get("use", {})
+	var old := int(d.get("pace", 1)) < PACE   # written before 0.43: each weapon keeps the rank it had earned
 	if u is Dictionary:
 		for k in u:
-			use[str(k)] = maxi(0, int(u[k]))
+			var p := maxi(0, int(u[k]))
+			use[str(k)] = repace(p, old_use_need, use_need, USE_MAX) if old and p > 0 else p
 	changed.emit()
