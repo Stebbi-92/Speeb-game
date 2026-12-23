@@ -17010,3 +17010,57 @@ func debug_city_view() -> void:
 		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [OS.get_environment("SHOT_OUT"), i])
 		print("CITYVIEW %d" % i)
 	get_tree().quit()
+
+
+## Test: the talk menu (overhaul Phase 1). Every named person's menu fits the number keys at the top and in each
+## group; a long menu folds its groups with what a tale waits on pinned first; Escape's way back leaves a group.
+func debug_talkmenu() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var worst := 0
+	var worst_who := ""
+	var people_n := 0
+	var bad := 0
+	for pid in WPlaces.PEOPLE:
+		ui.open_dialogue(pid)
+		await get_tree().process_frame
+		people_n += 1
+		var top: int = ui._talk_keys.get_child_count() - 1
+		if top > worst:
+			worst = top
+			worst_who = pid
+		if top > ui.TALK_FLAT:
+			bad += 1
+		var m: Dictionary = ui.talk_menu()
+		for g in ui.TALK_GROUPS:
+			if m[g].size() > ui.TALK_FLAT:
+				bad += 1
+		ui.close_all()
+	print("TALKMENU people=%d worst=%d (%s) over=%d" % [people_n, worst, worst_who, bad])
+	# A crowded menu, made up: three tale asks, five works, four services, two talks, a trade
+	ui.open_dialogue("maud")
+	await get_tree().process_frame
+	var f := func(): pass
+	var fake := {"pinned": [["p1", f, ui.GOLD], ["p2", f, ui.GOLD], ["p3", f, ui.GOLD]],
+		"work": [["w1", f, ui.PALE], ["w2", f, ui.PALE], ["w3", f, ui.PALE], ["w4", f, ui.PALE], ["w5", f, ui.PALE]],
+		"services": [["s1", f, ui.GOLD], ["s2", f, ui.GOLD], ["s3", f, ui.GOLD], ["s4", f, ui.GOLD]],
+		"talk": [["t1", f, ui.PALE], ["t2", f, ui.PALE]], "trade": [["Let us trade.", f, ui.PALE]]}
+	var lines: Array = ui.talk_lines(fake)
+	var words: Array = lines.map(func(l): return str(l[0]))
+	var pinned_first: bool = words.slice(0, 3) == ["p1", "p2", "p3"]
+	var folded: bool = words.size() == 7 and str(words[3]).begins_with("Work and notices  (5)") and str(words[5]).begins_with("Talk  (2)") and words[6] == "Let us trade."
+	ui._talk_group = "work"
+	var inside: int = ui.talk_lines(fake).size()
+	ui._talk_group = ""
+	# A short menu stays whole: Maud's own
+	var maud_flat: bool = ui._talk_keys.get_child(ui._talk_keys.get_child_count() - 1).text == "Farewell."
+	# Into a group and back out
+	ui._talk_open("talk")
+	await get_tree().process_frame
+	var in_group: bool = ui._talk_head.visible and ui._talk_keys.get_child(ui._talk_keys.get_child_count() - 1).text == "Back."
+	var back: bool = ui.talk_back() and ui._talk_group == "" and ui._panel_name == "talk"
+	var not_again: bool = not ui.talk_back()
+	print("TALKMENU fake pinned_first=%s folded=%s inside=%d flat=%s group=%s back=%s" % [pinned_first, folded, inside, maud_flat, in_group, back and not_again])
+	ui.close_all()
+	get_tree().quit()
+
