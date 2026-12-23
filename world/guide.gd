@@ -141,10 +141,26 @@ func _done() -> bool:
 	return true
 
 
-## Sits under the quest card, as wide as it, however many lines the quest takes.
+var _more_h := 0.0   ## how tall the quest card's lower lines were when they were folded away
+
+
+## Sits under the quest card, as wide as it, however many lines the quest takes. When the two would
+## reach down into the rows at the lower left, the quest card folds to its name and step; its other
+## lines (how far, how many more) are still in the journal, and come back when there is room.
 func follow_quest() -> void:
 	var q: Control = w.hud._quest
-	position.y = maxf(142.0, q.position.y + q.size.y + 14.0) if q.visible else 142.0
+	var more: Label = w.hud._quest_more
+	var floor_y: float = get_viewport_rect().size.y + (w.ui.left_top if w.ui != null else -64.0) - 8.0
+	var gh: float = _box.get_combined_minimum_size().y
+	if visible and q.visible and more.visible and q.position.y + q.size.y + 14.0 + gh > floor_y:
+		_more_h = more.size.y + 1.0
+		more.visible = false
+		q.reset_size()
+	elif more.text != "" and not more.visible and (not visible or not q.visible \
+			or q.position.y + q.size.y + _more_h + 14.0 + gh <= floor_y):
+		more.visible = true
+		q.reset_size()
+	position.y = maxf(142.0, q.position.y + q.get_combined_minimum_size().y + 14.0) if q.visible else 142.0
 	_box.custom_minimum_size.x = q.size.x + 6.0
 	_text.custom_minimum_size.x = q.size.x - 24.0
 	_box.size.x = 0.0

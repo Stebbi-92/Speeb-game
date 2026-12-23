@@ -871,6 +871,7 @@ func _process(_delta: float) -> void:
 
 const LEFT_W := 420.0   ## the widest the rows at the lower left may be, so they stay clear of the belt
 const BARS_TOP := -64.0   ## the top of the plate and health bars, from the foot of the screen
+var left_top := BARS_TOP  ## the top of the rows at the lower left, from the foot of the screen (stack_left)
 
 
 ## The rows at the lower left, from the bars up: what was eaten and rest, the land's hardship, the keys,
@@ -901,8 +902,13 @@ func stack_left() -> void:
 		ctl.offset_bottom = y
 		ctl.offset_top = y - h
 		y -= h + (8.0 if c == _xp_bar else 4.0)
+	# The level bar leaves room at its end for the "+12" it earns, so that stays inside the rows too
+	_xp_bar.offset_right = _xp_bar.offset_left + minf(300.0, lw - 64.0)
+	_xp_pop.offset_left = _xp_bar.offset_right + 8.0
+	_xp_pop.offset_right = _xp_pop.offset_left + 56.0
 	_xp_pop.offset_top = _xp_bar.offset_top - 11.0
 	_xp_pop.offset_bottom = _xp_pop.offset_top + 22.0
+	left_top = y
 	_stack_middle(y, lw)
 
 
@@ -912,7 +918,8 @@ func stack_left() -> void:
 ## then the narration, go above the crosshair instead.
 func _stack_middle(left_top: float, lw: float) -> void:
 	var hud = w.hud
-	var mid := clampf(size.x - 2.0 * (36.0 + lw + 16.0), 560.0, 1120.0)
+	var side := 36.0 + lw + 16.0
+	var mid := clampf(size.x - 2.0 * side, 560.0, 1120.0)
 	var base := -128.0   # over the stamina bar and the belt
 	if w.builder.active and _build_title.text != "":
 		_build_hint.offset_left = -mid * 0.5
@@ -923,7 +930,7 @@ func _stack_middle(left_top: float, lw: float) -> void:
 		_build_title.offset_bottom = _build_hint.offset_top - 2.0
 		_build_title.offset_top = _build_title.offset_bottom - 34.0
 		base = _build_title.offset_top - 6.0
-	if size.x - 2.0 * (36.0 + lw + 16.0) < mid - 1.0:
+	if size.x - 2.0 * side < mid - 1.0:
 		base = minf(base, left_top - 8.0)   # no room beside the lower left: go over it
 	var c := size.y * 0.5
 	var low := size.y + base   # where the low stack begins, from the top
@@ -1543,8 +1550,9 @@ func _draw_arms() -> void:
 	var a: Dictionary = w.arms
 	var bench: bool = at_bench()
 	var home: bool = can_rearm()
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 8)
+	var top := HFlowContainer.new()   # at a large text size the notes wrap to a second row, not past the frame
+	top.add_theme_constant_override("h_separation", 8)
+	top.add_theme_constant_override("v_separation", 4)
 	top.add_child(_pill("Workbench" if bench else "Making and fitting need a workbench", bench))
 	if not home:
 		top.add_child(_pill("Change what you carry at camp, in a town or at a workbench", false))
@@ -1973,9 +1981,14 @@ func _practice_line(id: String) -> Control:
 	bar.add_theme_stylebox_override("background", bg)
 	bar.add_theme_stylebox_override("fill", fg)
 	row.add_child(bar)
-	row.add_child(_label(WSkills.use_text(lv, id), 13, DIM))
-	if w.skills.rust.has(id):
-		row.add_child(_label("Rusty since your fall: works as %s" % WSkills.USE_RANKS[w.skills.hand_level(id)], 13, Color(0.85, 0.45, 0.35)))
+	for t in [[WSkills.use_text(lv, id), DIM], ["Rusty since your fall: works as %s" % WSkills.USE_RANKS[w.skills.hand_level(id)] if w.skills.rust.has(id) else "", Color(0.85, 0.45, 0.35)]]:
+		if t[0] == "" and row.get_child_count() > 2:
+			continue   # no rust: no line for it (the first line always stands, for _shot_line)
+		var l := _label(t[0], 13, t[1])
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # wraps beside the bar rather than widening the screen
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.custom_minimum_size.x = 160
+		row.add_child(l)
 	row.tooltip_text = "You get better with a weapon by using it."
 	return row
 
@@ -5100,10 +5113,19 @@ static func fold(t: String) -> String:
 
 
 ## True when every word typed is found in the fields (a name, its group, its short text).
-static func search_hit(q: String, fields: Array) -> bool:
-	var hay := fold(" ".join(fields.map(func(f): return str(f))))
+## Every typed word is found in the fields: anywhere in a name, but in the fields from `whole_from` on
+## (a description) only at the start of a word and not as its plural. So "snug" finds the bed that is
+## "snugger than a bedroll", and "wall" finds the walls, not the campfire that wants "walls about it".
+static func search_hit(q: String, fields: Array, whole_from := 1 << 20) -> bool:
+	var hay := fold(" ".join(fields.slice(0, whole_from).map(func(f): return str(f))))
+	var words: Array = []
+	for f in fields.slice(whole_from):
+		for t in fold(str(f)).split(" ", false):
+			words.append(t.rstrip(".,:;!?\"'"))
 	for word in fold(q).split(" ", false):
-		if not word in hay:
+		if word in hay:
+			continue
+		if not words.any(func(t: String): return t.begins_with(word) and t != word + "s" and t != word + "es"):
 			return false
 	return true
 
@@ -5224,7 +5246,7 @@ func build_list(q: String) -> Array:
 	var out: Array = []
 	for k in Items.PIECE_ORDER:
 		var pc: Dictionary = Items.PIECES[k]
-		if (q == "" and pc.group == _bcat) or (q != "" and search_hit(q, [pc.name, pc.group, pc.text])):
+		if (q == "" and pc.group == _bcat) or (q != "" and search_hit(q, [pc.name, pc.group, pc.text], 2)):
 			out.append(k)
 	return out
 
