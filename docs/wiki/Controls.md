@@ -47,6 +47,7 @@ Every control can be changed in **Settings**. These are the defaults.
 | Skills (the waste) | K |
 | Build (the waste) | B |
 | Auto pickup of satchels on or off | U |
+| Hearing protection: put on or take off (the waste) | Period |
 | Smoke: tap to light one, hold for the smoke wheel | O |
 | Menu | Escape or P |
 
@@ -66,7 +67,7 @@ A controller works too: the left stick walks, the right stick looks.
 | Melee | Right stick press |
 | Grenade | LB |
 | Dodge (the waste), Swift Cast | B |
-| Quick wheel: hold, point a stick, let go. Best healing, whistle, smelling salts, relics 1 to 9, the fellowship list, smoke, fire mode and holster | Back |
+| Quick wheel: hold, point a stick, let go. Best healing, whistle, smelling salts, relics 1 to 9, the fellowship list, smoke, fire mode, holster and ear protection | Back |
 | Pack (the waste) | D-pad down |
 | Map (the waste) | D-pad up |
 | Journal (the waste) | D-pad left |
@@ -115,5 +116,6 @@ Press **Reload** with a full gun to look it over in your hands.
 - **Menu and text size:** 90%, 100%, 110% or 120%.
 - **Subtitles for spoken lines:** what Brelm says over the fallen is written out at the bottom of the screen.
 - **Ears ring after loud guns** (Sound): turn it off and loud guns never make your ears ring or dull the world. Ear protection you wear still works as before.
+- **Hearing protection key** (Period, or Ear protection on the controller's quick wheel): takes off the plugs or muffs you wear, or puts back on the ones you wore last (else the best in your pack). While you wear any, the line over the health bar names them first.
 - **Colour-blind friendly map colours:** road safety on the map goes from orange (Dangerous) through yellow and blue to light blue (Peaceful), instead of red to green.
 - **Graphics quality:** Low (shorter shadows, no glow, for slower machines), Standard or High. **Render scale** draws the world at 100% down to 50% and sharpens it back up.

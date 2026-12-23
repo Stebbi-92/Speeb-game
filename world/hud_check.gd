@@ -106,7 +106,8 @@ func fill(mode: String) -> void:
 	hud.set_health(0.6, true)
 	ui._clock.text = "Day 128   23:59   Dusk\nHigh Ember,  ash storm"
 	ui.set_hazard("The salt burns: you lose health while on the flats. A sheepskin wards it.")
-	ui._boons.text = "Hearty Stew 58m   Roast Boar 44m (thin)   Ember Tea 12m   Rested 40m"
+	ui.set_ears("electronic_earmuffs")   # the longest name of hearing protection, first on the boons' line
+	ui._boons.text = ui._ears_text + "   Hearty Stew 58m   Roast Boar 44m (thin)   Ember Tea 12m   Rested 40m"
 	ui._xp_text.text = "Level 50   Renown 12    3 to spend  [K]    a renown reward to choose  [K]"
 	ui._xp_pop.text = "+1234"
 	ui._xp_pop.modulate.a = 1.0

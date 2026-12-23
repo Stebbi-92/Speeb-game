@@ -7915,6 +7915,35 @@ func give(items: Array) -> void:
 	_w_give(items)
 
 
+## The hearing protection key: takes off what is worn in the Ears slot, or puts back on the one worn last
+## (else the best in the pack). Either way it goes to or comes from the pack, as on the clothing screen.
+func toggle_ears() -> void:
+	var on := str(arms.wear.get("ears", ""))
+	if on != "":
+		if not inv.room_for(on, 1):
+			hud.notify("No room in your pack to take off the %s." % WArms.WEAR[on].name)
+			return
+		arms.wear.erase("ears")
+		arms.ears_last = on
+		give([[on, 1]])
+		hud.notify("You take off the %s." % WArms.WEAR[on].name)
+	else:
+		var id := WArms.ears_pick(arms, func(i): return inv.count(i))
+		if id == "":
+			hud.notify("You have no hearing protection in your pack. Make some under Clothing.")
+			return
+		if inv.take(id, 1) < 1:
+			return
+		arms.wear["ears"] = id
+		arms.ears_last = id
+		hud.notify("You put on the %s." % WArms.WEAR[id].name)
+	sfx("carve", -10)
+	rearm()
+	_armour_hud()
+	if is_instance_valid(ui):
+		ui.set_ears(str(arms.wear.get("ears", "")))
+
+
 ## Takes up the arms now chosen, without refilling what is thrown or used.
 func rearm() -> void:
 	Net.send_look()
@@ -10745,6 +10774,10 @@ func _cat_tick(delta: float) -> void:
 		quick_heal()
 	if Input.is_action_just_pressed("whistle") and not player.input_locked and skills.has_boon("rally"):
 		rally()
+	if Input.is_action_just_pressed("ears") and not player.input_locked and not get_tree().paused:
+		toggle_ears()
+	if is_instance_valid(ui):
+		ui.set_ears(str(arms.wear.get("ears", "")))
 	if Input.is_action_just_pressed("whistle") and not player.input_locked and cat:
 		WWhistle.play(self)   # a real whistle, not a bell (0.40)
 		cat.call_to(player)

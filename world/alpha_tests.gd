@@ -682,10 +682,52 @@ func alpha_ears() -> void:
 	for i in 5:
 		WEars.shot(w, "carbine", false, null)
 	await _frames(3)
-	_check("ringing_off_stops_it", rang and stopped, "rang=%s stopped=%s" % [rang, stopped])
+	_check("ringing_off_stops_it", rang and stopped, "rang=%s stopped=%s paused=%s proc=%s" % [rang, stopped, w.get_tree().paused, ears.can_process()])
 	_check("ringing_off_never_rings", ears.ring <= 0.0 and not ears._tone.playing, "ring=%.1f" % ears.ring)
 	Game.ear_ringing = true
 	_check("trader_sells_cotton_plugs", Items.STOCK.trader.has("cotton_plugs") and not Items.STOCK.trader.has("earplugs"))
+	_done()
+
+
+## The hearing protection key: no other control shares its key; with nothing in the pack it says so; it puts on
+## the best in the pack, takes it off into the pack, and puts back the one worn last over a better one; the line
+## over the bars names what is worn and is empty while the ears are bare; the one worn last is kept in a save.
+func alpha_earkey() -> void:
+	_name = "earkey"
+	await _ready_world()
+	var mine: Array = Game.keys_of("ears")
+	var shared := false
+	for c in Game.CONTROLS:
+		if c[0] != "ears" and Game.keys_of(c[0]).any(func(k): return k in mine):
+			shared = true
+	_check("own_key", not mine.is_empty() and not shared, str(mine))
+	var a: Dictionary = w.arms
+	a.wear.erase("ears")
+	a.ears_last = ""
+	for id in ["cotton_plugs", "earplugs", "earmuffs", "electronic_earmuffs"]:
+		w.inv.take(id, w.inv.count(id))
+	w.toggle_ears()
+	_check("none_in_pack", not a.wear.has("ears"))
+	w.give([["cotton_plugs", 1], ["earplugs", 1]])
+	w.toggle_ears()
+	_check("puts_on_best", str(a.wear.get("ears", "")) == "earplugs" and w.inv.count("earplugs") == 0, str(a.wear))
+	await _frames(2)
+	_check("indicator_names_it", w.ui._boons.text.begins_with("Earplugs on"), w.ui._boons.text)
+	w.toggle_ears()
+	_check("takes_off_to_pack", not a.wear.has("ears") and w.inv.count("earplugs") == 1)
+	await _frames(2)
+	_check("indicator_empty_when_bare", w.ui._ears_text == "" and not "hearing" in w.ui._boons.text, w.ui._boons.text)
+	# Worn last by hand on the clothing screen: the key puts that one back, not the better plugs
+	w.ui._wear("cotton_plugs")
+	w.ui._unwear("ears")
+	w.toggle_ears()
+	_check("puts_back_last_worn", str(a.wear.get("ears", "")) == "cotton_plugs", str(a.wear))
+	_check("last_kept_in_save", WArms.clean(JSON.parse_string(JSON.stringify(a))).ears_last == "cotton_plugs")
+	# From the controller's quick wheel, which presses the action as the key does
+	var wheel: PadWheel = w.hud.root.find_children("*", "PadWheel", true, false)[0]
+	wheel.use(PadWheel.ENTRIES.map(func(e): return e[0]).find("ears"))
+	await _frames(5)
+	_check("wheel_takes_off", not a.wear.has("ears"), "%s locked=%s" % [a.wear, w.player.input_locked])
 	_done()
 
 
