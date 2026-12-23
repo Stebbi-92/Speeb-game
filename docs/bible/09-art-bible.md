@@ -237,6 +237,8 @@ One UI kit for every screen: the HUD, the journal, menus, shops and the title.
 
 **Less HUD, more world.** The HUD shows less by default and more when it matters (a wound, a danger, a tale step). The journal is the hub: tales, map, character, people met, bands known, the town’s day book.
 
+**Easy to use, never overwhelming, nothing missing.** Every screen opens from one key and closes with Esc or pad B, which steps back once before it closes; its last button always reads Close (Back inside a submenu, or the player's own line, such as Farewell, in a conversation or story scene). A screen shows at most nine choices at once and folds the rest into named groups, with what matters now first, in gold. Every action and fact stays reachable within two steps of the world: nothing is cut to tidy a screen, it moves to a group, a tab or a tooltip. Each thing has one home. Every screen works with mouse, keys and controller, at 100% and 120% text.
+
 ## 9. The checks
 
 Before any model, figure, building or screen ships, it passes these. A fail is fixed or the piece waits.

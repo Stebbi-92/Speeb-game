@@ -1049,9 +1049,10 @@ func _header(title: String, tabs: Array, current: String, pick: Callable, right:
 		right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hb.add_child(right)
 		hb.add_child(_gap_x(14))
-	var x := _btn("✕  Esc", func(): close_all(), 15, DIM)
+	var x := _btn("✕  Close", func(): close_all(), 15, DIM)
 	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	x.focus_mode = Control.FOCUS_NONE
+	x.tooltip_text = "Close (Esc, or B on a pad)"
 	hb.add_child(x)
 	_body.add_child(hb)
 	var rule := ColorRect.new()
@@ -1072,9 +1073,10 @@ func _close_and_rule(top: HBoxContainer) -> void:
 		fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		top.add_child(fill)
-	var x := _btn("✕  Esc", func(): close_all(), 15, DIM)
+	var x := _btn("✕  Close", func(): close_all(), 15, DIM)
 	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	x.focus_mode = Control.FOCUS_NONE
+	x.tooltip_text = "Close (Esc, or B on a pad)"
 	top.add_child(x)
 	var rule := ColorRect.new()
 	rule.color = Color(1, 1, 1, 0.08)
@@ -4103,7 +4105,7 @@ func _draw_trade() -> void:
 			b.tooltip_text = tr.refusal(k)
 			row.add_child(b)
 		_body.add_child(row)
-	_body.add_child(_action("Done", close_all, "Esc", DIM))
+	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 # ------------------------------------------------------------------ brewing by the fire
@@ -4166,7 +4168,7 @@ func _draw_brew() -> void:
 		now.append("%s, %d min" % [WAlchemy.EFFECTS[e].name, int(ceil(float(al.active[e]) / 60.0))])
 	if not now.is_empty():
 		_body.add_child(_label("Working now: " + ",  ".join(now), 17, GOLD))
-	_body.add_child(_action("Done", close_all, "Esc", DIM))
+	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 # ------------------------------------------------------------------ the hidden playtest menu
@@ -4277,7 +4279,7 @@ func _draw_travel() -> void:
 		_body.add_child(_action(b.name, func(): _travel(i)))
 	if w.flags.has("ruth_met") and not w.flags.has("unlit_pact"):
 		_body.add_child(_action("Put this fire out, as Ruth asked", func(): w.endings.put_out_near(); close_all(), "", Color(0.75, 0.7, 0.85)))
-	_body.add_child(_action("Stay here", close_all, "Esc", DIM))
+	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 func _travel(i: int) -> void:
@@ -4360,7 +4362,7 @@ func _draw_rest() -> void:
 		_body.add_child(_fuel_row(_rest_pid))
 		if not w.burning(_rest_pid):
 			_body.add_child(_wrap("Add wood before you rest.", 20, PALE))
-			_body.add_child(_action("Not now", close_all, "Esc", DIM))
+			_body.add_child(_action("Close", close_all, "Esc", DIM))
 			return
 		_body.add_child(_action("Brew draughts", func(): open_brew()))
 		w.spirits.rekindle()
@@ -4389,7 +4391,7 @@ func _draw_rest() -> void:
 	else:
 		_body.add_child(_wrap("It is day. A short sleep will leave you rested.", 20, PALE))
 		_body.add_child(_action("Sleep a while", func(): close_all(); w.nap(), "", GOLD))
-	_body.add_child(_action("Not now", close_all, "Esc", DIM))
+	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 ## Whose bed this is, and giving it: to yourself, to another of the fellowship, or to no one.
