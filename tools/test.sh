@@ -27,6 +27,7 @@ check() {   # name, call, then patterns that must all be in the output
 	if [ $ok = 1 ]; then echo "pass  $name  ${dt}s"; pass=$((pass+1)); else echo "FAIL  $name  ${dt}s   (log: $D/$name.log)"; fail=$((fail+1)); fi
 }
 check talkmenu   debug_talkmenu "TALKMENU people=[0-9]+ worst=[1-9] \\(.*\\) over=0" "TALKMENU fake pinned_first=true folded=true inside=5 flat=true group=true back=true"
+check townsound  debug_townsound "TOWNSOUND village town=-1?[0-9] city=-(5[0-9]|60) crowd town=-(5[0-9]|60) city=-1?[0-9]" "TOWNSOUND smiths=[1-9][0-9]* forge day=true night=false"
 check take_all   debug_takeall  "TAKEALL asked=3 hide=3 meat=2 bone=6 satchel_gone=true" "TAKEALL full asked=1 still_there=true" "TIDY wood=12"
 check combat     debug_combat   "COMBAT wind frames=[1-9]" "COMBAT dodged hp ([0-9]+) -> \\1$" "COMBAT staggered=true wind_cancelled=true" "head ray hits=true body ray hits=false"
 check guide      debug_guide    "GUIDE start step=0" "GUIDE saved step=[1-9]"

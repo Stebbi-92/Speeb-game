@@ -207,7 +207,8 @@ func build() -> void:
 	_wind_snd = ambient("wind", -60)   # follows the weather and where you stand (_place_sounds), never a steady drone
 	_beds = {"night": ambient("amb_desert_night", -60), "town": ambient("amb_town", -60), "cave": ambient("amb_cave", -60),
 		"forest": ambient("amb_forest", -60), "birds": ambient("amb_birds", -60), "crickets": ambient("amb_crickets", -60),
-		"lake": ambient("amb_lake", -60), "river": ambient("amb_river", -60)}
+		"lake": ambient("amb_lake", -60), "river": ambient("amb_river", -60),
+		"village": ambient("amb_village", -60), "crowd": ambient("amb_crowd", -60)}
 
 
 var world_seed := 0
@@ -767,14 +768,25 @@ func _process_ticks(delta: float) -> void:
 
 ## Fades the sound of each place toward how near it is: a town's bustle by day, the night's insects
 ## after dark, the wind in a hollow among ruins and lairs.
+var _smithies: Array = []   ## the forge sounds by each smith (AudioStreamPlayer3D), heard by day
+
 func _place_sounds() -> void:
 	if _beds.is_empty() or terrain == null:   # a joiner has no land until the host's snapshot comes
 		return
 	var p := player.global_position
 	var town := 0.0
+	var small := 0.0   ## how near a little town (its own day's sound: voices, carts, a dog)
+	var city := 0.0    ## how far into the city (its streets' crowd, thickest about the market)
 	for k in WPlaces.SETTLEMENTS:
-		var d := Vector2(p.x, p.z).distance_to(WPlaces.spos(k)) - float(WPlaces.SETTLEMENTS[k].radius)
-		town = maxf(town, clampf(1.0 - d / 60.0, 0.0, 1.0))
+		var s: Dictionary = WPlaces.SETTLEMENTS[k]
+		var dc := Vector2(p.x, p.z).distance_to(WPlaces.spos(k))
+		var d := dc - float(s.radius)
+		var near := clampf(1.0 - d / 60.0, 0.0, 1.0)
+		town = maxf(town, near)
+		if s.get("city", false):
+			city = maxf(city, clampf(1.0 - (dc - 30.0) / 120.0, 0.0, 1.0))
+		else:
+			small = maxf(small, near)
 	var cave := 0.0
 	for r in ruins:
 		cave = maxf(cave, clampf(1.0 - (Vector2(p.x, p.z).distance_to(Vector2(r.pos.x, r.pos.z)) - 10.0) / 30.0, 0.0, 1.0))
@@ -790,7 +802,8 @@ func _place_sounds() -> void:
 	var day_k := 0.0 if night else 1.0
 	var open := (1.0 - town) * (1.0 - cave * 0.6)
 	var wet := land == "marsh" or isle == "fen"
-	var want := {"night": (1.0 if night else 0.0) * (1.0 - town * 0.5) * (0.4 if wet or land == "forest" else 1.0), "town": town * (0.35 if night else 1.0), "cave": cave * 0.8,
+	var want := {"night": (1.0 if night else 0.0) * (1.0 - town * 0.5) * (0.4 if wet or land == "forest" else 1.0), "town": maxf(small, city * 0.5) * (0.35 if night else 0.7), "cave": cave * 0.8,
+		"village": small * day_k * 0.9, "crowd": city * (0.2 if night else 1.0),
 		"forest": (0.9 if land == "forest" and isle == "" else 0.0) * day_k * open,
 		"birds": (0.8 if isle in ["hrafn", "kala"] else 0.0) * day_k * open,
 		"crickets": (0.9 if wet or land == "forest" or isle == "kala" else 0.0) * (1.0 - day_k) * open,
@@ -810,8 +823,18 @@ func _place_sounds() -> void:
 		var pl: AudioStreamPlayer = _beds[k]
 		if not is_instance_valid(pl):
 			continue
-		var db := linear_to_db(maxf(float(want[k]), 0.001)) - (6.0 if k == "town" else 11.0)   # a town's bustle over its music
+		var db := linear_to_db(maxf(float(want[k]), 0.001)) - (6.0 if k in ["town", "village", "crowd"] else 11.0)   # a town's bustle over its music
 		create_tween().tween_property(pl, "volume_db", maxf(db, -60.0), 0.5)
+	# The smiths at their work, heard from where they stand, by day
+	var working := not night and clock >= 7.0 and clock < 19.0
+	for sm in _smithies:
+		if not is_instance_valid(sm):
+			continue
+		var on: bool = working and sm.global_position.distance_to(p) < 45.0
+		if on and not sm.playing:
+			sm.play(randf() * 25.0)
+		elif not on and sm.playing:
+			sm.stop()
 
 
 ## The waste's own six kinds of ruin, in the order the old draw used them, so a world's ruins are what they
@@ -2479,6 +2502,19 @@ func _person(pid: String, p: Vector3, yaw: float) -> void:
 	var lbl := label3d("%s\n%s" % [pd.name, pd.title], p + Vector3(0, 2.25, 0), 0.32, Color(0.92, 0.88, 0.78), 0.0, true)
 	lbl.visibility_range_end = 18.0
 	people[pid] = {"node": f, "pos": p, "fig": dressed, "yaw": yaw, "label": lbl}
+	if str(pd.get("role", "")) == "smith":
+		# The hammer and the forge, a little behind them (overhaul Phase 1: towns heard as they work)
+		var sm := AudioStreamPlayer3D.new()
+		var st = load("res://assets/audio/amb_smithy.ogg").duplicate()
+		st.loop = true
+		sm.stream = st
+		sm.unit_size = 4.0
+		sm.max_distance = 40.0
+		sm.volume_db = -6.0
+		sm.bus = "World"
+		f.add_child(sm)
+		sm.position = Vector3(0, 1.2, -2.0)
+		_smithies.append(sm)
 
 
 ## Someone speaking to the pilgrim turns to face them, and their mouth moves while the words come.

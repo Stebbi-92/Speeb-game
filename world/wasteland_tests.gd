@@ -17064,3 +17064,36 @@ func debug_talkmenu() -> void:
 	ui.close_all()
 	get_tree().quit()
 
+
+
+## Test: towns are heard as they work (overhaul Phase 1). A little town by day has its own bed, the city its
+## crowd, and a smith's forge is heard by them by day and falls quiet at night.
+func debug_townsound() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	var vol := func(k: String) -> float: return float(_beds[k].volume_db)
+	player.place(gpos(WPlaces.spos("cinderwick")) + Vector3(0, 0.5, 4), 0.0)
+	await get_tree().create_timer(3.0).timeout
+	var village_town: float = vol.call("village")
+	var crowd_town: float = vol.call("crowd")
+	player.place(gpos(WPlaces.spos("hesk")) + Vector3(0, 0.5, 40), 0.0)
+	await get_tree().create_timer(3.0).timeout
+	var crowd_city: float = vol.call("crowd")
+	var village_city: float = vol.call("village")
+	var smith_pid := ""
+	for pid in people:
+		if str(WPlaces.PEOPLE[pid].get("role", "")) == "smith" and not WPlaces.PEOPLE[pid].get("city", false):
+			smith_pid = pid
+			break
+	player.place(people[smith_pid].pos + Vector3(3, 0.5, 3), 0.0)
+	await get_tree().create_timer(2.0).timeout
+	var forge_day: bool = _smithies.any(func(sm): return is_instance_valid(sm) and sm.playing)
+	clock = 22.0
+	night = true
+	await get_tree().create_timer(2.0).timeout
+	var forge_night: bool = _smithies.any(func(sm): return is_instance_valid(sm) and sm.playing)
+	print("TOWNSOUND village town=%d city=%d crowd town=%d city=%d" % [village_town, village_city, crowd_town, crowd_city])
+	print("TOWNSOUND smiths=%d forge day=%s night=%s (%s)" % [_smithies.size(), forge_day, forge_night, smith_pid])
+	get_tree().quit()
