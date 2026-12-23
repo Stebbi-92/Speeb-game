@@ -131,6 +131,9 @@ run_simple pierce
 run_simple handling
 run_simple padwheel
 run_simple folkfloor
+run_simple vaultfoes
+run_simple basefloor
+run_simple smokesit
 run_simple reach
 run_simple towns
 run_simple city

@@ -387,6 +387,8 @@ func _physics_tick(delta: float) -> void:
 	cam.position.y = sin(_bob_t) * 0.04 * bob * (0.5 if mount else 1.0)
 	cam.position.x = cos(_bob_t * 0.5) * 0.025 * bob + lean * LEAN_OUT * _lean_room
 	cam.position.z = 0.35 * sat
+	# Sat, one breathes slow and deep: the view rises and settles with it
+	cam.position.y += sin(Time.get_ticks_msec() * 0.0012) * 0.018 * sat
 	_trauma = maxf(0.0, _trauma - delta * 1.8)
 	var tr := _trauma * _trauma
 	var tt := Time.get_ticks_msec() * 0.001

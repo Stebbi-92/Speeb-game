@@ -827,7 +827,8 @@ func _physics_tick(delta: float) -> void:
 		# (and the great worms, which swim through the air low over the sand: head first)
 		_scan_walk_tick(delta, dir)
 	if is_on_wall():
-		velocity.y += 6.0 * delta * 10.0
+		if may_climb():
+			velocity.y += 6.0 * delta * 10.0
 		_claw_at_wall()
 	_flash = maxf(0.0, _flash - delta * 5.0)
 	_show_flash()
@@ -1133,7 +1134,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 		velocity.y = 0.0
 	_air_t = 0.0 if is_on_floor() else _air_t + delta
 	# Spiders climb what stands in their way; cats scramble over the low things
-	if is_on_wall() and not frozen:
+	if is_on_wall() and not frozen and may_climb():
 		velocity.y = 4.5 if not cat else 3.0
 	# The legs ripple with its pace
 	var pace := Vector2(velocity.x, velocity.z).length()
@@ -1552,8 +1553,11 @@ func _build_scan(cs: CollisionShape3D) -> void:
 			_scan_legs.face = self
 			# its feet on the ground under each, where the land is known; else level with where it stands
 			_scan_legs.ground_at = func(x: float, z: float) -> float:
+				# (not the land far over its head, in a deep vault or the Tenth Hall: there, level with where it stands)
 				var tr = level.get("terrain")
-				return float(tr.height_at(x, z)) if tr != null and tr.has_method("height_at") else _scan.global_position.y
+				var feet := global_position.y - float(spec.radius)
+				var gy: float = float(tr.height_at(x, z)) if tr != null and tr.has_method("height_at") else feet
+				return gy if absf(gy - feet) < 20.0 else feet
 			if not _scan_legs.find_legs(int(opt.legs)):
 				_scan_legs.queue_free()
 				_scan_legs = null
@@ -3090,15 +3094,21 @@ func _show_wind(k: float) -> void:
 
 ## A foe with a body is struck all over it, not only about its middle: a capsule from its feet to the
 ## crown of its head, as wide as it was (so it walks as it did).
+const FIT_TOP := 3.2   ## the tallest a body-built form's post stands, in metres at size 1
+
 func _fit_shape(cs: CollisionShape3D) -> void:
 	var to_me := global_transform.affine_inverse() if is_inside_tree() else Transform3D.IDENTITY
 	var top := float(spec.radius)
 	for mi in _fb.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
-		if m.mesh == null:
+		if m.mesh == null or (m.is_inside_tree() and not m.is_visible_in_tree()):
 			continue
 		var ab: AABB = (to_me * m.global_transform) * m.get_aabb() if is_inside_tree() else m.get_aabb()
 		top = maxf(top, ab.end.y)
+	# No taller than a body of its size could be. The Salt-Bones' model holds parts whose bounds stand hundreds of
+	# metres high, and its post went up with them: harmless under the open sky, but under a roof (a deep vault, the
+	# Tenth Hall) the post struck the stone and the land overhead and was thrust out through the walls and floor.
+	top = minf(top, FIT_TOP * maxf(float(spec.size), 1.0))
 	var r := float(spec.radius)
 	var c := CapsuleShape3D.new()
 	c.radius = r
@@ -4080,6 +4090,24 @@ func _think(delta: float, p: Node3D, fd: float, speed: float):
 			return to.normalized() * speed * 0.3
 
 
+## Whether a form pressed against a wall may climb it. Out on the waste it goes up and over what stands in its
+## way; under a roof (a deep vault, the Tenth Hall, a house) the wall goes up to the roof, and it climbed until it
+## hung against the stone overhead. Looked for a few times a second.
+const CLIMB_ROOM := 9.0   ## a roof nearer overhead than this, and it does not climb
+var _climb_t := 0.0
+var _climb_ok := true
+
+func may_climb() -> bool:
+	var now := Time.get_ticks_msec()
+	if now < _climb_t:
+		return _climb_ok
+	_climb_t = now + 250
+	var q := PhysicsRayQueryParameters3D.create(global_position, global_position + Vector3(0, CLIMB_ROOM, 0), 1)
+	q.exclude = [get_rid()]
+	_climb_ok = get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	return _climb_ok
+
+
 func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool) -> void:
 	var role: String = spec.get("role", "melee")
 	if _scan:
@@ -4111,7 +4139,7 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 		move_and_slide()
 		if is_on_floor() and velocity.y < 0.0:
 			velocity.y = 0.0
-		if is_on_wall() and role != "float":
+		if is_on_wall() and role != "float" and may_climb():
 			velocity.y = 3.5
 		var pc := Vector2(velocity.x, velocity.z).length()
 		_fb.pace_play(pc)
@@ -4176,7 +4204,7 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 	velocity = real_v
 	if is_on_floor() and velocity.y < 0.0:
 		velocity.y = 0.0
-	if is_on_wall() and not frozen and role != "float":
+	if is_on_wall() and not frozen and role != "float" and may_climb():
 		velocity.y = 3.5
 	var pace := Vector2(velocity.x, velocity.z).length()
 	if pace <= 0.4 and role == "gun" and fd < 40.0:

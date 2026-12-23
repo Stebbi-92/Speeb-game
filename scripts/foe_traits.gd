@@ -270,7 +270,10 @@ static func _appear(e, at: Vector3) -> void:
 	var lv = e.level
 	var y: float = at.y
 	if lv.has_method("gpos") and lv.get("terrain") != null:
-		y = maxf(at.y, lv.terrain.height_at(at.x, at.z) + 0.6)
+		# Up out of the land, not out of the land far overhead when it rises in a deep vault or the Tenth Hall
+		var land: float = lv.terrain.height_at(at.x, at.z)
+		if at.y > land - 20.0:
+			y = maxf(at.y, land + 0.6)
 	e.global_position = Vector3(at.x, y, at.z)
 	e.set_hidden(false)
 

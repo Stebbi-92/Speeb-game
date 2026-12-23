@@ -342,6 +342,11 @@ func host_tick(delta: float) -> void:
 	var left := int(w.quests.step_of(q).n) - int(q.get("have", 0))
 	for k in mini(WCrowd.scale_near(w, mid, 2), mini(WCrowd.scale_near(w, mid, 4), left) - here):
 		var kind: String = ["hollow", "vigil", "deacon", "saltbone", "hollow", "warden"][randi() % 6]
-		var e = w.spawn_at(kind, at(randf_range(-9, 9), 1.6, randf_range(40, 50)))
+		var sp := at(randf_range(-9, 9), 1.6, randf_range(40, 50))
+		for attempt in 8:
+			if WVaults.clear_at(w, sp, 1.0):
+				break
+			sp = at(randf_range(-9, 9), 1.6, randf_range(40, 50))   # not inside a bench or a stone (see WVaults._clear_spot)
+		var e = w.spawn_at(kind, sp)
 		if e and e.has_method("seek"):
 			e.seek(mid, 40.0)
