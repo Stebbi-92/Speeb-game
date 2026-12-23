@@ -3856,6 +3856,8 @@ func _draw_map() -> void:
 	for k in [["◆", "your task"], ["●", "settlement"], ["▲", "beacon, bright when burning"], ["■", "ruin"], ["✶", "lair of a great one"],
 			["+", "your bed"], ["✕", "what you left when you fell"], ["⚑", "a marked spot"]]:
 		side.add_child(_label("%s   %s" % k, 16, DIM))
+	if Net.online:
+		side.add_child(_label("○   a friend not heard from lately, where last seen", 16, DIM))
 	side.add_child(_gap(6))
 	side.add_child(_wrap("Scroll to zoom, drag to move. Right click marks a spot for everyone, on the map and the compass. Right click a mark to take it away.", 16, PALE, 330))
 	var row := HBoxContainer.new()
@@ -5306,6 +5308,9 @@ class Compass extends Control:
 			var a = w.avatars[id]
 			if is_instance_valid(a) and a.visible:
 				marks.append([a.global_position, Net.color_of(id).lightened(0.2), 6.0, Net.name_of(id)])
+			elif is_instance_valid(a) and a is Companion and a.placed() and Net.players.has(id):
+				# Not heard from for a while: kept at the last known spot, faint, until they truly leave
+				marks.append([a.global_position, Color(Net.color_of(id).lightened(0.2), 0.45), 5.0, "%s, last seen" % Net.name_of(id)])
 		marks.append_array(test_marks)
 		var me: Vector3 = w.player.global_position
 		var names: Array = []
@@ -5514,6 +5519,12 @@ class MapDraw extends Control:
 				draw_circle(ap, 7.0, Color(0, 0, 0, 0.7))
 				draw_circle(ap, 5.0, Net.color_of(id))
 				draw_string(font, ap + Vector2(9, 5), Net.name_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Net.color_of(id).lightened(0.3))
+			elif is_instance_valid(a) and a is Companion and a.placed() and Net.players.has(id):
+				# Gone quiet (a stall, a bad link): an open ring where they were last heard from, until they truly leave
+				var ap := _to(a.global_position)
+				draw_circle(ap, 7.0, Color(0, 0, 0, 0.5))
+				draw_arc(ap, 5.0, 0.0, TAU, 20, Color(Net.color_of(id), 0.75), 1.5)
+				draw_string(font, ap + Vector2(9, 5), "%s (last seen)" % Net.name_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Net.color_of(id).lightened(0.3), 0.6))
 		for sg in w.signals_now():
 			var sp := _to(sg[0])
 			draw_circle(sp, 8.0, Color(0, 0, 0, 0.6))
