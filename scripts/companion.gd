@@ -34,6 +34,12 @@ var crouch_drop := 0.0    ## how much lower their eye is just now (foes look and
 var _crouch := 0.0
 
 
+## Whether a pose has ever come from them here, so the spot they stand on means something. A friend who has
+## gone quiet is hidden in the world, but the map and compass keep them at this last known spot until they leave.
+func placed() -> bool:
+	return _has_pose
+
+
 func setup(id: int) -> Companion:
 	peer_id = id
 	return self
