@@ -4,7 +4,7 @@ extends RefCounted
 ## kit are made at a workbench, fitted with parts, and worked on to make them better.
 
 const START := {
-	"owned": ["shotgun", "pistol"], "blades": ["hatchet"], "thrown": ["frag"], "kits": ["bandages"],
+	"owned": ["shotgun", "pistol"], "blades": ["hatchet"], "thrown": ["frag", "incendiary"], "kits": ["bandages"],
 	"parts": {}, "mounts": {}, "tier": {}, "grade": {}, "glass": true,
 	"primary": "shotgun", "primary2": "", "secondary": "pistol", "melee": "hatchet", "grenade": "frag", "gadget": "bandages",
 	"wear": {}, "relics": [], "cond": {}, "fmode": {},
@@ -37,7 +37,7 @@ const WEAR := {
 	"ember_cloak": {"name": "Ember Cloak", "slot": "cloak", "warm": 1.0, "guard": 0.03, "ward": "basalt", "cost": {"salt_crystal": 5, "tar": 4, "hide": 4}, "look": {"cloak": 1}, "text": "Wear it on the Basalt Heights. The heat of the stone no longer burns."},
 	"travel_cloak": {"name": "Travelling Cloak", "slot": "cloak", "warm": 1.0, "guard": 0.03, "hunger": 0.92, "cost": {"cloth": 6, "hide": 2}, "look": {"cloak": 2}, "text": "Heavy wool against wind and ash. You hunger a little more slowly."},
 	"fur_coat": {"name": "Fur Coat", "slot": "body", "warm": 2.0, "guard": 0.07, "cost": {"hide": 8, "cloth": 3, "bone": 2}, "look": {"coat": 2}, "needs": "book_furrier", "text": "Hides sewn fur-side in. Warm enough for the salt frost on its own."},
-	"fur_hood": {"name": "Fur Hood", "slot": "head", "warm": 1.0, "guard": 0.03, "cost": {"hide": 3, "cloth": 1}, "look": {"head": 1}, "needs": "book_furrier", "text": "Lined with fur. Warm."},
+	"fur_hood": {"name": "Fur Hood", "slot": "head", "warm": 1.5, "guard": 0.03, "cost": {"hide": 3, "cloth": 1}, "look": {"head": 1}, "needs": "book_furrier", "text": "Lined with fur. Warmer than a pilgrim's hood."},
 	"hide_gloves": {"name": "Hide Gloves", "slot": "hands", "warm": 0.5, "guard": 0.02, "gather": 1.15, "cost": {"hide": 3, "cloth": 1}, "look": {"hands": 1}, "text": "Tough hands. You gather a little more."},
 	"tar_boots": {"name": "Tar Boots", "slot": "feet", "guard": 0.03, "ward": "marsh", "cost": {"heartwood": 4, "red_iron": 2, "hide": 3}, "text": "Wear them in the Tar Marsh. The tar no longer holds your feet."},
 	"sheepskin": {"name": "Frostfolk Sheepskin", "slot": "cloak", "warm": 2.0, "guard": 0.04, "ward": "frost", "cost": {"hide": 6, "cloth": 2, "bone": 2}, "look": {"cloak": 2}, "text": "Wear it on the Frostmark. The cold no longer bites."},
@@ -148,7 +148,6 @@ const MAKE := {
 	"carbine": {"scrap": 60, "sunglass": 6, "dome_steel": 2, "tempered": 2, "clockwork": 3},
 	"hand_cannon": {"scrap": 40, "dome_steel": 6, "lens_glass": 2, "tempered": 2, "clockwork": 1},
 	"war_pick": {"scrap": 30, "ice_iron": 6, "steppe_horn": 3, "hide": 2, "tempered": 3},
-	"incendiary": {"oil": 2, "cloth": 2, "scrap": 3},
 	"flare": {"oil": 1, "cloth": 2, "scrap": 2},
 	"mine": {"scrap": 8, "salt": 12},
 }

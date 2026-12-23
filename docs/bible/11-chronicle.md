@@ -140,4 +140,4 @@ The game’s clock runs fast (a season is five days of play), so a whole road ta
 - **Fixed:** the Ages table’s “Founding \~380” means the journal found in 376 and the Order founded in 375.
 - **Fixed:** the shrine-bowls were built with the ninth beacon in 312 bK (FR 48).
 - **Fixed:** the Crossing’s wall and the Road Wardens are recent, two years before the Kindling, so older writing that calls the Crossing a market town is right for its time.
-- **Open:** who in the Order stopped the oil to the ninth beacon in 61 bK. The Order ledgers point at it; the traitor named by reading all the ledgers (main tab, section 7) is that person. Proposal: Brother Halloran, Archivist of the ninth, who was Mother Ruth’s teacher’s teacher’s last pupil and a Quiet heretic. Stefan to approve.
+- **Open:** who in the Order stopped the oil to the ninth beacon in 61 bK. The Order ledgers point at it; the traitor named by reading all the ledgers (main tab, section 7) is that person. Canon (approved 22 December): Brother Halloran, Archivist of the ninth, who was Mother Ruth’s teacher’s teacher’s last pupil and a Quiet heretic. Approved by Stefan.

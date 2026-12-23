@@ -1584,7 +1584,10 @@ func _arms_rows(cat: String, a: Dictionary, bench: bool, home: bool) -> Array:
 			for id in tb:
 				if id in a[k[0]]:
 					var on: bool = a[k[1]] == id
-					rows.append([id, tb[id].name, "Carried" if on else "Owned", GOLD if on else DIM, {}, "" if on else "Carry", func(): a[k[1]] = id; w.rearm(); _redraw(), home])
+					var sub := "Carried" if on else "Owned"
+					if cat == "thrown":
+						sub = "%s  ·  %d in your pack" % ["In hand" if on else "Owned", w.inv.count(id)]
+					rows.append([id, tb[id].name, sub, GOLD if on else DIM, {}, "" if on else "Carry", func(): a[k[1]] = id; w.rearm(); _redraw(), home])
 				elif not _arm_known(id):
 					rows.append([id, tb[id].name, "Needs %s" % Items.iname(WArms.MAKE_NEEDS[id]), Color(DIM, 0.5), {}, "", Callable(), false])
 				else:

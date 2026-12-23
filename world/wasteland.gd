@@ -38,6 +38,7 @@ var arms: Dictionary = WArms.clean(null)   ## this survivor's guns, parts and ki
 var dev: WDev            ## the hidden playtest menu's tools
 var alchemy: WAlchemy    ## what the pilgrim knows of brewing, and the draughts working now
 var dread: WDread        ## fear of the open dark, and what it draws
+var prowl: WProwl        ## the bands that walk the open dark between the night's rounds (0.43)
 var settlers: WSettlers  ## wanderers who have settled at a base
 var births: WBirths      ## children born in the towns, and their names
 var wanted: WWanted      ## the towns' wanted notices: named champions with a price on them
@@ -153,6 +154,7 @@ func build() -> void:
 	dev = WDev.new(self)
 	alchemy = WAlchemy.new(self)
 	dread = WDread.new(self)
+	prowl = WProwl.new(self)
 	settlers = WSettlers.new(self)
 	births = WBirths.new(self)
 	wanted = WWanted.new(self)
@@ -7191,12 +7193,13 @@ func _vigil_tick(delta: float) -> void:
 		b.flame.scale = Vector3.ONE * clampf(1.0 - vigils[i] / 150.0, 0.3, 1.0)
 		_vigil_t -= delta
 		# The first vigil is most pilgrims' first fight: smaller waves and fewer at once
-		if _vigil_t <= 0.0 and alive_count() < WCrowd.scale_near(self, b.pos, 6 if i == 0 else 9, 90.0):   # met by those keeping it, not the whole fellowship
+		var at_once := WCrowd.scale_near(self, b.pos, WVigils.at_once(i), 90.0)   # met by those keeping it, not the whole fellowship
+		if _vigil_t <= 0.0 and alive_count() < at_once:
 			_vigil_t = 7.0 if i < 8 else 5.0
 			# Each wave comes out of the dark from one side, well off, and runs at the keepers: seen coming,
 			# and met head on, not risen all around them. The side turns from wave to wave.
 			_vigil_side = wrapf(_vigil_side + randf_range(1.2, 2.6) * (1 if randf() < 0.5 else -1), 0.0, TAU)
-			var n := WCrowd.scale_near(self, b.pos, (2 if i == 0 else 3) + int(nights * 0.3), 90.0)
+			var n := mini(WCrowd.scale_near(self, b.pos, WVigils.wave_size(i, nights), 90.0), at_once - alive_count())
 			# Drawn from the land the bowl stands in, at its danger (the first gentle); a fouled bowl's drowned
 			var wn := int(_vigil_waves.get(i, 0))
 			_vigil_waves[i] = wn + 1
@@ -7204,7 +7207,7 @@ func _vigil_tick(delta: float) -> void:
 				shared("_w_note", ["The drowned climb up out of the dark, wet from the deep. The Mouth has breathed on this bowl."])
 			for k in WVigils.wave(self, i, n, wn):
 				_vigil_foe(k, b.pos)
-			if randf() < WVigils.elite_chance(self, i):
+			if WVigils.lion(self, i, wn):
 				_vigil_foe("elite", b.pos)
 			if n > 0:
 				shared("_w_vigil_wave", [b.pos + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 70.0])
@@ -7909,7 +7912,7 @@ func rearm() -> void:
 	var wp: Arms = player.weapon
 	var had := [wp.grenade, wp.grenades, wp.gadget, wp.charges, wp.gun()]
 	wp.equip_loadout()
-	if wp.grenade == had[0]:
+	if wp.grenade == had[0] and not wp.pack:   # (in the waste the grenades are in the pack, and stay there)
 		wp.grenades = had[1]
 	if wp.gadget == had[2]:
 		wp.charges = had[3]
@@ -9268,6 +9271,7 @@ func _world_tick(delta: float) -> void:
 		trials.host_tick(delta)
 	if night:
 		_round_tick(delta)
+		prowl.host_tick(delta)
 	else:
 		_day_t -= delta
 		if _day_t <= 0.0:
@@ -9447,6 +9451,7 @@ func _w_nightfall(_d: int) -> void:
 	_round_n = 0
 	_round_live = false
 	_round_foes.clear()
+	prowl.nightfall()
 	night_theme = night_theme_for(nights + 1)
 	_fell_tonight = false
 	_falls_tonight = 0
@@ -9902,8 +9907,8 @@ func _night_wave(k := 1.0) -> Array:
 	if flags.get("ending", "") == "unlit":
 		return made   # it has what it wanted: nothing comes at night
 	for t in tg:
-		if sheltered_at(t.global_position):
-			continue
+		if sheltered_at(t.global_position) or WVigils.keeping(self, t.global_position):
+			continue   # (a keeper of a burning vigil meets its waves instead, 0.42)
 		if alive_count() >= cap:
 			return made
 		# The town's reach (0.41): thin and late in a town's watch, heavier the further out
@@ -10239,7 +10244,7 @@ func _combat_tick(delta: float) -> void:
 	_regen_wait -= delta
 	if _regen_wait <= 0.0 and player.health < player.max_health and not downed and not Net.dedicated:
 		var rate := 0.6
-		var by_fire: bool = builder.near_kind(player.global_position, "campfire", 6.0) or settlement_at(player.global_position) != ""
+		var by_fire: bool = builder.near_kind(player.global_position, "campfire", 6.0) or settlement_at(player.global_position) != "" or WVigils.at_bowl(self, player.global_position)
 		if by_fire:
 			rate = 3.0
 		if in_hot_spring(player.global_position):
@@ -11923,6 +11928,7 @@ func _load_character() -> void:
 	inv.add("salt", 12)
 	inv.add("shells", 18)
 	inv.add("rounds", 24)
+	inv.add("frag", 2)   # (0.43) the two a pilgrim always had, now carried: none come back on their own
 	inv.add("milk", 1)
 	drop_in_kit()
 	player.weapon.equip_loadout()
@@ -11949,6 +11955,7 @@ func drop_in_kit() -> int:
 		arms.primary2 = "machine_gun"
 	inv.add("shells", 12 * n)
 	inv.add("rounds", 20 * n)
+	inv.add("frag", n)
 	inv.add("bandage", 2 + n)
 	inv.add("meat", 2 + n)
 	inv.add("scrap", 10 * n)
@@ -13148,6 +13155,48 @@ func debug_firetouch() -> void:
 	var pool := FirePool.scorched > s1 and player.health < player.max_health
 	fire.queue_free()
 	print("FIRETOUCH beside_ok=%s hurt=%s burning=%s still=%s out=%s pool=%s" % [beside_ok, h_in < player.max_health and FirePool.scorched > s0, burning, still, out, pool])
+	get_tree().quit()
+
+
+## Testing aid (0.43): grenades in the waste are carried in the pack. A new pilgrim has two; a throw spends one; none
+## come back with time; with the chosen kind gone the hand takes the other; an older save's grenades are put in the
+## pack once; and a fall leaves them in the grave, to wake with none.
+func debug_grenades() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	combat_frozen = true
+	var wp: Arms = player.weapon
+	var start := inv.count("frag")
+	player.pitch = -0.2
+	wp.throw_grenade()
+	var spent := inv.count("frag") == start - 1 and wp.grenades == start - 1
+	wp._recharge(120.0)
+	var no_back := inv.count("frag") == start - 1
+	inv.take("frag", inv.count("frag"))
+	inv.add("incendiary", 1)
+	wp.throw_grenade()
+	var other := wp.grenade == "incendiary" and inv.count("incendiary") == 0
+	wp.throw_grenade()   # none of either: nothing thrown, nothing made
+	var none := inv.count("frag") == 0 and inv.count("incendiary") == 0
+	wp.grenade = "frag"
+	wp.set_ammo_state({"st": {}, "gren": 1, "gad": 1})
+	var old_save := inv.count("frag") == 2
+	wp.set_ammo_state(wp.ammo_state())
+	var once := inv.count("frag") == 2 and not wp.ammo_state().has("gren")
+	rearm()
+	var rearmed := inv.count("frag") == 2
+	var graves0 := satchels.size()
+	_perish("A test of the grave.")
+	await get_tree().create_timer(9.0).timeout
+	var in_grave := 0
+	for sid in satchels:
+		if satchels[sid].grave and containers.has(sid):
+			var bag := Inventory.new(16)
+			bag.from_data(containers[sid])
+			in_grave += bag.count("frag")
+	var woke_none := inv.count("frag") == 0 and wp.grenades == 0 and not _pfail
+	print("GRENADES start=%d spent=%s no_back=%s other=%s none=%s old_save=%s once=%s rearmed=%s grave=%s in_grave=%d woke_none=%s" % [start, spent, no_back, other, none, old_save, once, rearmed, satchels.size() > graves0, in_grave, woke_none])
 	get_tree().quit()
 
 
@@ -14396,6 +14445,11 @@ func debug_vigils() -> void:
 	finale.debug_vigils()
 
 
+## Testing aid: the load each kind of vigil puts on a keeper (see WVigils.debug_load).
+func debug_vigilload() -> void:
+	WVigils.debug_load(self)
+
+
 ## Testing aid: a vigil's wave comes from one side, well off the keepers, and runs in; its music is the vigil's.
 func debug_vigilwave() -> void:
 	while not ready_world:
@@ -14429,6 +14483,60 @@ func debug_vigilwave() -> void:
 	var closing: bool = n1 > 0 and d1 / n1 < d0 / maxi(foes.size(), 1) - 10.0
 	var tune: String = music.want() if music else "none"
 	print("VIGILWAVE n=%d far=%s one_side=%s closing=%s music=%s near=%.0f" % [foes.size(), near > 45.0, one_side, closing, tune, near])
+	get_tree().quit()
+
+
+## Testing aid: the night's prowlers (0.43) come up ahead of a pilgrim out on the roads, a few at a time, and
+## never in a town's watch or about a burning beacon's vigil.
+func debug_prowl() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	for e in enemies:
+		if is_instance_valid(e):
+			e.die(false)
+	# Out on the roads (the second band of the reach), on open ground
+	var spot := Vector3.INF
+	for ring in range(1, 40):
+		for j in 16:
+			var q := spawn_pos + Vector3(cos(TAU * j / 16.0), 0, sin(TAU * j / 16.0)) * ring * 25.0
+			q.y = terrain.height_at(q.x, q.z)
+			if reach_band(q) == 1 and not terrain.is_water(q.x, q.z, -0.2) and prowl.open_here(q):
+				spot = q
+				break
+		if spot != Vector3.INF:
+			break
+	player.place(spot + Vector3(0, 0.5, 0), 0.0)
+	nights = 0
+	clock = fposmod(weather.dusk() + 1.0, 24.0)   # the world's own tick would call the dawn back
+	_w_nightfall(day)
+	await get_tree().create_timer(0.5).timeout
+	var made := 0
+	var held := 0
+	var dmin := INF
+	var dmax := 0.0
+	for k in 6:
+		prowl._t.clear()
+		prowl._t[player.get_instance_id()] = 0.0
+		var before := enemies.filter(func(e): return is_instance_valid(e) and e.is_alive() and e.has_meta("prowl")).size()
+		prowl.host_tick(0.1)
+		await get_tree().create_timer(0.3).timeout
+		var now: Array = enemies.filter(func(e): return is_instance_valid(e) and e.is_alive() and e.has_meta("prowl"))
+		made += now.size() - before
+		held = maxi(held, prowl.count_near(player.global_position))
+		for e in now:
+			var d: float = Vector2(e.global_position.x - spot.x, e.global_position.z - spot.z).length()
+			dmin = minf(dmin, d)
+			dmax = maxf(dmax, d)
+	var capped: bool = held <= int(WProwl.HELD[1])
+	# In a town's watch: none
+	var town := Vector3(WPlaces.spos(WPlaces.settle_at.keys()[0]).x, 0, WPlaces.spos(WPlaces.settle_at.keys()[0]).y)
+	town.y = terrain.height_at(town.x, town.z)
+	var watch_open: bool = prowl.open_here(town)
+	# Keeping a burning beacon: none
+	vigils[0] = 120.0
+	var vigil_open: bool = prowl.open_here(beacon_nodes[0].pos + Vector3(30, 0, 0))
+	vigils.erase(0)
+	print("PROWL band=%d made=%d held=%d capped=%s near=%.0f far=%.0f watch_open=%s vigil_open=%s" % [reach_band(spot), made, held, capped, dmin, dmax, watch_open, vigil_open])
 	get_tree().quit()
 
 
@@ -26210,11 +26318,11 @@ func debug_access() -> void:
 func debug_reports() -> void:
 	var p := "user://test_report.log"
 	var f := FileAccess.open(p, FileAccess.WRITE)
-	f.store_string("Godot Engine v4.3\nSCRIPT ERROR: Invalid access to property 'x' on null.\n   at: _tick (res://scripts/enemy.gd:12)\nSCRIPT ERROR: Invalid access to property 'x' on null.\n   at: _tick (res://scripts/enemy.gd:12)\nERROR: Parameter \"m\" is null.\n   at: mesh_get (x.cpp:1)\nplayer Steve joined\n")
+	f.store_string("Godot Engine v4.3\nSCRIPT ERROR: Invalid access to property 'x' on null.\n   at: _tick (res://scripts/enemy.gd:12)\nSCRIPT ERROR: Invalid access to property 'x' on null.\n   at: _tick (res://scripts/enemy.gd:12)\nERROR: Parameter \"m\" is null.\n   at: mesh_get (x.cpp:1)\nplayer Steve joined\nUSER ERROR: Attempt to disconnect a nonexistent connection.\n   at: _disconnect (core/object/object.cpp:1462)\n")
 	f.close()
 	var r := Game.ErrorReport.gather(p, false)
 	var found: bool = r.get("kind", "") == "error" and "enemy.gd:12" in r.text
-	var once: bool = r.text.count("enemy.gd:12") == 1
+	var once: bool = r.text.count("enemy.gd:12") == 1 and "object.cpp:1462" in r.text   # a released game's "USER ERROR:" lines count too
 	var clean: bool = not "Parameter" in r.text and not "Steve" in r.text
 	var c := Game.ErrorReport.gather("", true)
 	var crash: bool = c.get("kind", "") == "crash"
