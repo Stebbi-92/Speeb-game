@@ -710,6 +710,8 @@ func _open(name: String) -> void:
 			w.sfx("cloth", -10)
 	_panel_name = name
 	_panel = _frame
+	if not get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.connect(_on_node_added)   # every word on a screen keeps to the type scale
 	# The small screens sit in a smaller frame
 	var sz := Vector2(640, 440) if name in SMALL else Vector2(1120, 700)
 	_frame.custom_minimum_size = sz
@@ -730,6 +732,8 @@ func close_all() -> void:
 	_panel = null
 	_panel_name = ""
 	_cont_id = ""
+	if get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.disconnect(_on_node_added)
 	if _talking != "":
 		w.speaker_done(_talking)
 	_talking = ""
@@ -769,6 +773,28 @@ func _redraw() -> void:
 	_redraw_now()
 	if not keep.is_empty():
 		_restore_scrolls.call_deferred(keep)
+
+
+## The art bible's five type sizes on every screen: a word added to the open screen is set to the
+## nearest of them once it is built (UiKit.snap), whatever size the screen's code asked for.
+func _on_node_added(n: Node) -> void:
+	if (n is Label or n is Button or n is RichTextLabel or n is LineEdit) and _frame.is_ancestor_of(n):
+		_snap_type.call_deferred(n)
+
+
+func _snap_type(n: Control) -> void:
+	if not is_instance_valid(n):
+		return
+	var key := "normal_font_size" if n is RichTextLabel else "font_size"
+	if n is RichTextLabel:
+		for k in ["normal_font_size", "bold_font_size", "italics_font_size"]:
+			if n.has_theme_font_size_override(k):
+				n.add_theme_font_size_override(k, UiKit.snap(n.get_theme_font_size(k)))
+		return
+	var fs: int = n.get_theme_font_size(key)
+	var to := UiKit.snap(fs)
+	if to != fs:
+		n.add_theme_font_size_override(key, to)
 
 
 func _restore_scrolls(keep: Array) -> void:
