@@ -136,6 +136,7 @@ run_simple basefloor
 run_simple smokesit
 run_simple reach
 run_simple towns
+run_simple prowl
 run_simple city
 run_simple falls
 run_seed

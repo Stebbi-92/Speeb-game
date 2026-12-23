@@ -2352,6 +2352,27 @@ func sheltered(_p: Vector3) -> bool:
 	return false
 
 
+## The nearest pilgrim a foe may not hunt just now (within a town's watch), or null: one it chased to a town's
+## edge prowls about it (see Enemy._shut_out) rather than standing still.
+func nearest_shut_out(from: Vector3, within := 150.0) -> Node3D:
+	var best: Node3D = null
+	var bd := within * within
+	for t in targets():
+		if not sheltered(t.global_position):
+			continue
+		var d: float = from.distance_squared_to(t.global_position)
+		if d < bd:
+			bd = d
+			best = t
+	return best
+
+
+## The watch that keeps one standing here, as (centre x, how far it reaches from the centre, centre z), or
+## Vector3.INF where none does (the open world's settlements).
+func shelter_ring(_p: Vector3) -> Vector3:
+	return Vector3.INF
+
+
 ## How much harder the foes strike just now (the open world's nights).
 func foe_harm() -> float:
 	return 1.0
