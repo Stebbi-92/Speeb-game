@@ -579,7 +579,8 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton and _panel != null and e.pressed:
 		# With a screen open the pad moves through it; B closes it
 		if e.button_index == JOY_BUTTON_B:
-			close_all()
+			if not talk_back():
+				close_all()
 			accept_event()
 		return
 	if get_tree().paused or w.hud.pause_panel.visible or w.hud.options_panel.visible:
@@ -603,7 +604,9 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k: int = e.physical_keycode
 		if k == KEY_ESCAPE and _panel != null:
-			if is_instance_valid(_search_edit) and _search_edit.text != "":
+			if talk_back():
+				pass   # out of a group of the talk menu, back to its top
+			elif is_instance_valid(_search_edit) and _search_edit.text != "":
 				_search[_tab] = ""   # a search is emptied before the screen closes
 				_redraw()
 			else:
@@ -2991,34 +2994,108 @@ func _talk(text: String) -> void:
 	quote.add_child(sc)
 	_body.add_child(quote)
 	_body.add_child(_gap(4))
+	_talk_group = ""
+	_talk_head = _label("", 15, DIM)
+	_talk_head.visible = false
+	_body.add_child(_talk_head)
 	var opts := VBoxContainer.new()
 	opts.add_theme_constant_override("separation", 5)
-	var n := 1
-	if w.towns and w.towns.refuses(_talking):
-		# The city's quarters turn the cast-out away until the little towns speak for them (0.41)
-		var no := _wrap(w.towns.refusal(_talking), 18, DIM, 1000)
-		opts.add_child(no)
-		opts.add_child(_action("Farewell.", close_all, "Esc", DIM))
-		_body.add_child(opts)
-		_talk_keys = opts
-		return
-	for o in w.quests.talk_options(_talking) + w.wanted.talk_options(str(pd.get("at", ""))) + w.festivals.talk_options(_talking) + (w.afterward.talk_options(_talking) if w.afterward else []) + (w.towns.talk_options(_talking) if w.towns else []):
-		var cb: Callable = o[1]
-		opts.add_child(_action(o[0], func(): _talk(cb.call()), str(n), GOLD))
-		n += 1
-	var offers: int = w.quests.offers_from(_talking).size()
-	opts.add_child(_action("Have you any work for me?" + ("  (%d)" % offers if offers > 0 else ""), func(): _offers(), str(n)))
-	n += 1
-	opts.add_child(_action("Tell me about yourself.", func(): _talk(pd.about), str(n)))
-	n += 1
-	opts.add_child(_action("What news on the road?", func(): _rumor(), str(n)))
-	n += 1
-	if Items.STOCK.has(pd.role):
-		opts.add_child(_action("Let us trade.", func(): _tsel = ""; _trade(), str(n)))
-		n += 1
-	opts.add_child(_action("Farewell.", close_all, "Esc", DIM))
 	_body.add_child(opts)
 	_talk_keys = opts
+	if w.towns and w.towns.refuses(_talking):
+		# The city's quarters turn the cast-out away until the little towns speak for them (0.41)
+		_talk_head.text = w.towns.refusal(_talking)
+		_talk_head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_talk_head.add_theme_font_size_override("font_size", 18)
+		_talk_head.visible = true
+		opts.add_child(_action("Farewell.", close_all, "Esc", DIM))
+		return
+	_talk_fill()
+
+
+## The talk menu (overhaul, Phase 1). What a tale is waiting on is pinned at the top in gold; the rest is sorted
+## into work, the town's services, talk and trade. A short list is shown whole; past TALK_FLAT lines, every
+## group of two or more folds into one line that opens it, so no list is longer than the number keys reach.
+const TALK_FLAT := 9
+const TALK_GROUPS := ["work", "services", "talk", "trade"]
+const TALK_GROUP_NAMES := {"work": "Work and notices", "services": "The town's services", "talk": "Talk", "trade": "Trade"}
+
+var _talk_group := ""      ## the group open in the talk menu; "" is the top
+var _talk_head: Label      ## the group's name over its list (or a refusal)
+
+
+## Everything that may be said to the one being talked to: {"pinned": [...], "work": [...], ...}, each entry
+## [line, what it does, colour].
+func talk_menu() -> Dictionary:
+	var pd: Dictionary = WPlaces.PEOPLE[_talking]
+	var at := str(pd.get("at", ""))
+	var said := func(cb: Callable): return func(): _talk(cb.call())
+	var m := {"pinned": [], "work": [], "services": [], "talk": [], "trade": []}
+	for o in w.quests.talk_options(_talking) + (w.afterward.talk_options(_talking) if w.afterward else []):
+		m.pinned.append([o[0], said.call(o[1]), GOLD])
+	var offers: int = w.quests.offers_from(_talking).size()
+	m.work.append(["Have you any work for me?" + ("  (%d)" % offers if offers > 0 else ""), func(): _offers(), PALE])
+	for o in w.wanted.talk_options(at) + w.festivals.talk_options(_talking):
+		m.work.append([o[0], said.call(o[1]), GOLD])
+	for o in (w.towns.talk_options(_talking) if w.towns else []):
+		var g: String = o[2] if o.size() > 2 else "services"
+		m[g].append([o[0], said.call(o[1]), GOLD])
+	m.talk.append(["Tell me about yourself.", func(): _talk(pd.about), PALE])
+	m.talk.append(["What news on the road?", func(): _rumor(), PALE])
+	if Items.STOCK.has(pd.role):
+		m.trade.append(["Let us trade.", func(): _tsel = ""; _trade(), PALE])
+	return m
+
+
+## The lines of the talk menu as they are shown now: [line, what it does, colour]. (A menu may be given, for the tests.)
+func talk_lines(m := {}) -> Array:
+	if m.is_empty():
+		m = talk_menu()
+	if _talk_group != "":
+		return m.get(_talk_group, [])
+	var all: Array = m.pinned.duplicate()
+	for g in TALK_GROUPS:
+		all += m[g]
+	if all.size() <= TALK_FLAT:
+		return all
+	var top: Array = m.pinned.duplicate()
+	for g in TALK_GROUPS:
+		var l: Array = m[g]
+		if l.size() == 1:
+			top.append(l[0])
+		elif l.size() > 1:
+			top.append(["%s  (%d)" % [TALK_GROUP_NAMES[g], l.size()], _talk_open.bind(g), PALE])
+	return top
+
+
+func _talk_open(g: String) -> void:
+	_talk_group = g
+	_talk_fill()
+
+
+## Back from a group to the top of the talk menu. Whether it went back (else there was nothing to go back from).
+func talk_back() -> bool:
+	if _panel_name != "talk" or _talk_group == "" or not is_instance_valid(_talk_keys):
+		return false
+	_talk_group = ""
+	_talk_fill()
+	return true
+
+
+func _talk_fill() -> void:
+	for c in _talk_keys.get_children():
+		_talk_keys.remove_child(c)
+		c.queue_free()
+	_talk_head.visible = _talk_group != ""
+	_talk_head.text = str(TALK_GROUP_NAMES.get(_talk_group, "")).to_upper()
+	var n := 1
+	for o in talk_lines():
+		_talk_keys.add_child(_action(o[0], o[1], str(n) if n <= 9 else "", o[2]))
+		n += 1
+	if _talk_group != "":
+		_talk_keys.add_child(_action("Back.", func(): talk_back(), "Esc", DIM))
+	else:
+		_talk_keys.add_child(_action("Farewell.", close_all, "Esc", DIM))
 
 
 var _talk_keys: VBoxContainer

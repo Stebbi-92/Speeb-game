@@ -54,7 +54,8 @@ func _init(world) -> void:
 
 # ------------------------------------------------------------------ talk
 
-## What one may ask of this person, by their trade: [line, callable that returns what they say].
+## What one may ask of this person, by their trade: [line, callable that returns what they say, and the group of
+## the talk menu it goes in when it is not one of the services: "work"].
 func talk_options(pid: String) -> Array:
 	var pd: Dictionary = WPlaces.PEOPLE.get(pid, {})
 	var k := str(pd.get("at", ""))
@@ -82,10 +83,10 @@ func talk_options(pid: String) -> Array:
 	if role in ["elder", "trader", "warden", "quartermaster"] or (role != "healer" and not _has_any(k, ["elder", "trader"])):
 		out.append(["Open the fellowship's coffer here." if has_coffer(k) else "Keep a coffer for us here. (%d salt)" % COFFER_COST, func(): return coffer(k)])
 	if role in ["trader", "quartermaster", "elder"]:
-		out.append(["What does the town need?", func(): return needs_talk(k)])
+		out.append(["What does the town need?", func(): return needs_talk(k), "work"])
 		var c := caravan_today()
 		if not c.is_empty() and c.from == k:
-			out.append(["Is a caravan going out?", func(): return caravan_talk(c)])
+			out.append(["Is a caravan going out?", func(): return caravan_talk(c), "work"])
 	if role == "elder" and stable_here(k):
 		out.append(["Stable my cat.", func(): return stable(k)])
 	return out
