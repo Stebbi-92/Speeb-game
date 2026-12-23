@@ -103,7 +103,7 @@ function Invoke-Bench([string]$m) {
         $env:APPDATA = $userHost
     }
     # The whole process's memory, as Windows counts it, every two seconds
-    $peakWs = 0; $peakPriv = 0; $t0 = Get-Date
+    $peakWs = [long]0; $peakPriv = [long]0; $t0 = Get-Date
     while (-not $p.HasExited) {
         $gp = Get-GameProcess $p.Id
         if ($gp) {
