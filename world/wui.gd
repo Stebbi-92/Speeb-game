@@ -1338,6 +1338,7 @@ func _action(t: String, cb: Callable, key := "", c := PALE) -> Button:
 		sb.content_margin_top = 6
 		sb.content_margin_bottom = 6
 		b.add_theme_stylebox_override(st, sb)
+	b.set_meta("action", key)   # for the screens' check (debug_uirule): a choice on a list, and its key
 	if key != "":
 		var k := _label(key, 14, DIM)
 		k.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
@@ -3984,7 +3985,18 @@ func _draw_map() -> void:
 	_map_center_on(w.player.global_position)
 	var side := VBoxContainer.new()
 	side.add_theme_constant_override("separation", 6)
-	side.add_child(_title("The Ashen Waste"))
+	var head := HBoxContainer.new()   # the name of the land, and the way out, as on every screen
+	head.add_child(_title("The Ashen Waste"))
+	var fill := Control.new()
+	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(fill)
+	var x := _btn("✕  Close", func(): close_all(), 15, DIM)
+	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	x.focus_mode = Control.FOCUS_NONE
+	x.tooltip_text = "Close (Esc, or B on a pad)"
+	head.add_child(x)
+	side.add_child(head)
 	side.add_child(_label("Seed %d.  Day %d.  %d of 9 beacons burn." % [w.world_seed, w.day, w.lit.size()], 17, DIM))
 	side.add_child(_gap(4))
 	for k in [["◆", "your task"], ["●", "settlement"], ["▲", "beacon, bright when burning"], ["■", "ruin"], ["✶", "lair of a great one"],
