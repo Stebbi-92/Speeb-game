@@ -10244,9 +10244,11 @@ func _combat_tick(delta: float) -> void:
 	_regen_wait -= delta
 	if _regen_wait <= 0.0 and player.health < player.max_health and not downed and not Net.dedicated:
 		var rate := 0.6
-		var by_fire: bool = builder.near_kind(player.global_position, "campfire", 6.0) or settlement_at(player.global_position) != "" or WVigils.at_bowl(self, player.global_position)
+		var by_fire: bool = builder.near_kind(player.global_position, "campfire", 6.0) or settlement_at(player.global_position) != ""
 		if by_fire:
 			rate = 3.0
+		elif WVigils.at_bowl(self, player.global_position):
+			rate = WVigils.MEND_RATE   # a burning bowl's flame, not yet a fire to rest by
 		if in_hot_spring(player.global_position):
 			rate = 4.0   # the warm water mends quicker than any fire
 			if not _spring_said:
