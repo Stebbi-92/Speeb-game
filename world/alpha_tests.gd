@@ -1969,6 +1969,87 @@ func alpha_towns() -> void:
 	_done()
 
 
+## Foes shut out of a town (0.42): one that chased a pilgrim in to a town's watch does not stand frozen at its edge.
+## It runs about the edge, outside the watch and harming no one; one within the watch runs out of it; and after a
+## while each gives the town up and goes back into the waste, where it is lost.
+func alpha_prowl() -> void:
+	_name = "prowl"
+	await _ready_world()
+	var k := "cinderwick"
+	var c2 := WPlaces.spos(k)
+	var tc: Vector3 = w.gpos(c2)
+	w.night = false
+	w.clock = 12.0
+	w.player.place(tc + Vector3(3, 1.0, 3), 0.0)
+	await _frames(30)
+	for e in w.enemies:
+		if is_instance_valid(e):
+			e.die(false)
+	var ring: Vector3 = w.shelter_ring(w.player.global_position)
+	_check("ring", ring != Vector3.INF and is_equal_approx(ring.y, float(WPlaces.SETTLEMENTS[k].radius) + w.TOWN_SAFE), str(ring))
+	var R := ring.y
+	var flat_r := func(e: Node3D) -> float: return Vector2(e.global_position.x, e.global_position.z).distance_to(c2)
+	# Outside the edge: a box cat, a crawling one, and one in a body of its own, each come running to the town
+	var foes := {}
+	var dirs := {"box_cat": Vector2(1, 0), "rusher": Vector2(0, 1), "unlit_blade": Vector2(-1, 0)}
+	for kind in dirs:
+		var at: Vector2 = c2 + (dirs[kind] as Vector2) * (R + 4.0)
+		var f: LesserSpeeb = w._spawn_one(kind, w.gpos(at) + Vector3(0, 1.0, 0), 0.5, 1.5, true)
+		if f:
+			foes[kind] = {"f": f, "from": f.global_position, "went": 0.0, "least": INF}
+	_check("spawned", foes.size() == 3, str(foes.keys()))
+	var hp0: float = w.player.health
+	for i in 360:
+		await get_tree().physics_frame
+		for kind in foes:
+			var d: Dictionary = foes[kind]
+			var f = d.f
+			if is_instance_valid(f) and f.is_alive():
+				d.went += Vector2(f.velocity.x, f.velocity.z).length() * get_physics_process_delta_time()
+				if i > 120:
+					d.least = minf(d.least, flat_r.call(f))
+	for kind in foes:
+		var d: Dictionary = foes[kind]
+		var f = d.f
+		var alive: bool = is_instance_valid(f) and f.is_alive()
+		_check("prowls_" + kind, alive and f._prowl and float(d.went) > 8.0, "went=%.1f" % float(d.went))
+		_check("keeps_out_" + kind, float(d.least) > R - 3.0, "least=%.1f R=%.1f" % [float(d.least), R])
+	_check("harms_none", w.player.health >= hp0, "%.1f -> %.1f" % [hp0, w.player.health])
+	# One within the watch runs out of it
+	var inside: LesserSpeeb = w._spawn_one("howler", w.gpos(c2 + Vector2(0, -1) * (R - 8.0)) + Vector3(0, 1.0, 0), 0.5, 1.5, true)
+	var got_out := false
+	for i in 600:
+		await get_tree().physics_frame
+		if inside == null or not is_instance_valid(inside) or not inside.is_alive():
+			break
+		if flat_r.call(inside) > R:
+			got_out = true
+			break
+	_check("runs_out", got_out, "r=%.1f" % (flat_r.call(inside) if is_instance_valid(inside) else -1.0))
+	# Walking out to them, they hunt again
+	var bc = foes.get("box_cat", {}).get("f")
+	if bc and is_instance_valid(bc) and bc.is_alive():
+		var was: Vector3 = w.player.global_position
+		w.player.place(bc.global_position + Vector3(0, 1.0, 0) + (bc.global_position - tc).normalized() * 6.0, 0.0)
+		await _frames(3)
+		_check("hunts_outside", not bc._prowl)
+		w.player.place(was, 0.0)
+		await _frames(3)
+	# Given the town up, each goes back into the waste and is lost there
+	for kind in foes:
+		var f = foes[kind].f
+		if is_instance_valid(f) and f.is_alive():
+			f._prowl_t = LesserSpeeb.PROWL_FOR + 1.0
+	for i in 2400:
+		await get_tree().physics_frame
+		if foes.values().all(func(d): return not is_instance_valid(d.f) or not d.f.is_alive()):
+			break
+	for kind in foes:
+		var f = foes[kind].f
+		_check("gone_" + kind, not is_instance_valid(f) or not f.is_alive(), "r=%.1f" % (flat_r.call(f) if is_instance_valid(f) else -1.0))
+	_done()
+
+
 ## The city (0.41): Saint Hesk's Crossing within a stone wall; the ground within it clear of ruins and resource
 ## spots; its great gates shut at the dusk bell and open at a knock only to those it knows or will take a toll from;
 ## the quarters turn the cast-out away until the little towns speak for them; the pit's three rounds pay.

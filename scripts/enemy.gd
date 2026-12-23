@@ -708,19 +708,26 @@ func _physics_tick(delta: float) -> void:
 	# It hunts the nearest pilgrim still standing; with none, it waits
 	var p: Node3D = level.nearest_target(global_position)
 	var idle := p == null
-	if idle:
+	_prowl = false
+	if idle and not level.combat_frozen and _shut_out(delta):
+		# Its prey is within a town's watch: it prowls about the edge, or goes back into the waste (see _shut_out)
+		idle = false
+		p = _prowl_mark
+	elif idle:
 		p = level.player
+	if not _alive:
+		return   # (gone back into the waste, or taken by the watch it could not leave)
 	# A form that falls from the world, or strays too far from it, is simply unmade
 	# (a bowl's warden rises on the far side of the bowl from a keeper at its edge, and comes to it: not unmade)
 	if global_position.y < level.kill_y or (not idle and global_position.distance_to(p.global_position) > lost_at()):
 		die(false)
 		return
 	var target := p.global_position + Vector3(0, 1.3, 0)
-	_rescue(delta, idle, p)
+	_rescue(delta, idle or _prowl, p)
 	var to := target - global_position
 	var dist := to.length()
 	var dir := to / maxf(dist, 0.01)
-	if not idle and not level.combat_frozen and FoeTraits.tick(self, delta, p, dist):
+	if not idle and not _prowl and not level.combat_frozen and FoeTraits.tick(self, delta, p, dist):
 		velocity = Vector3.ZERO
 		return
 	var turn := 1.5 if kind == "idol" else 12.0
@@ -746,7 +753,7 @@ func _physics_tick(delta: float) -> void:
 		_charge_tick(delta)
 		return
 	var frozen: bool = level.combat_frozen or idle or _stagger > 0.0 or _spent > 0.0 or _busy > 0.0
-	if boss != "" and not level.combat_frozen and not idle and not level.completed:
+	if boss != "" and not level.combat_frozen and not idle and not _prowl and not level.completed:
 		_boss_tick(delta, p, dist)
 	if _fb:
 		_foe_move(delta, p, dist, dir, frozen)
@@ -756,7 +763,7 @@ func _physics_tick(delta: float) -> void:
 		return
 	var speed: float = spec.speed * Game.difficulty_scale("speed") * (0.55 if _shot_slow > 0.0 else 1.0) * _rush(dist)
 	if not frozen:
-		match kind:
+		match "" if _prowl else kind:
 			"spitter":
 				var side := dir.cross(Vector3.UP) * _strafe * 2.2
 				if dist > 14.0:
@@ -832,7 +839,7 @@ func _physics_tick(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta * 5.0)
 	_show_flash()
 	_bar_tick(delta)
-	if frozen or level.completed or level.failing:
+	if frozen or _prowl or level.completed or level.failing:
 		return
 	_attack_cd -= delta
 	_cry_cd -= delta
@@ -1027,11 +1034,11 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 	if not frozen:
 		var d2 := dir.rotated(Vector3.UP, _flank * 0.7) if fd > 7.0 and kind in ["rusher", "spider", "idol"] and (not Game.wasteland or WRules.flanks()) else dir
 		var want := d2 * speed + dir.cross(Vector3.UP) * sin(_t * 3.0 + _strafe) * (2.5 if not cat else 1.0)
-		match kind:
+		match "" if _prowl else kind:   # (prowling a town's edge, each goes as any does)
 			"rusher":
 				# It stalks: it circles at the edge of a spring, and comes in when its prey is open (reloading, or
 				# looking away), when it is struck, or when it has waited long enough
-				if not _stalk_go:
+				if not _stalk_go and not _prowl:
 					_stalk += delta
 					if _stalk > STALK_WAIT or (fd < 16.0 and _prey_open(p)):
 						_stalk_go = true
@@ -1079,6 +1086,8 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 				elif on_floor:
 					velocity = dir * 11.0 + Vector3(0, 6.5, 0)
 					_cry("spider_hiss" if kind == "spider" else "shriek_%d" % (randi() % 4), 0)
+		elif _prowl:
+			pass   # (prowling a town's edge, it springs at nothing)
 		elif kind == "brute":
 			if on_floor and fd < 16.0 and fd > 4.0 and _leap_cd <= 0.0 and _charge <= 0.0:
 				_leap_cd = randf_range(4.0, 6.0)
@@ -1098,7 +1107,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 		# The winged ones cross open ground in a long low glide, and come down near
 		if spec.get("wings", false):
 			_wing_cd -= delta
-			if _wing <= 0.0 and on_floor and fd > 20.0 and _wing_cd <= 0.0 and _wind <= 0.0:
+			if _wing <= 0.0 and on_floor and fd > 20.0 and _wing_cd <= 0.0 and _wind <= 0.0 and not _prowl:
 				_wing = clampf(fd / 13.0, 1.5, 4.0)
 				_wing_cd = randf_range(10.0, 16.0)
 				velocity.y = 6.5
@@ -1173,7 +1182,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 	_flash = maxf(0.0, _flash - delta * 5.0)
 	_show_flash()
 	_bar_tick(delta)
-	if frozen or level.completed or level.failing:
+	if frozen or _prowl or level.completed or level.failing:
 		return
 	_attack_cd -= delta
 	_cry_cd -= delta
@@ -2988,6 +2997,63 @@ func rescue_spot(p: Node3D):
 	return level.open_spot_near(p.global_position - fwd * 10.0, 0.0, 4.0, kind == "saucer")
 
 
+const PROWL_FOR := 30.0    ## how long a form shut out of a town prowls about its edge before it gives it up
+const PROWL_OUT := 6.0     ## how far beyond a town's watch it keeps as it goes about
+const PROWL_GONE := 70.0   ## how far past that, giving the town up, it goes before it is lost in the waste
+var _prowl := false        ## this tick, it prowls a town's edge: it goes to _prowl_mark and strikes at nothing
+var _prowl_t := 0.0        ## how long it has prowled
+var _prowl_in := 0.0       ## how long it has been within the watch while it prowls
+var _prowl_mark: Node3D    ## where it goes next as it prowls
+
+
+## Its prey gone in to a town's watch, where no foe may hunt them (WTowns: but for the pit's fights and the night at
+## the wall, when the prey is open again and this is not asked): a form dragged to the town's edge does not stand
+## there still. Within the watch it runs out of it the nearest way; outside it, it runs about the edge a while, its
+## own way round, and then gives the town up and goes back into the waste, where it is lost. False when there is no
+## such prey near, or it is one that keeps to its own place (a great one, or one held to a spot).
+func _shut_out(delta: float) -> bool:
+	if boss != "" or has_meta("tether") or has_meta("bowl_warden") or kind == "mite":
+		return false
+	var prey: Node3D = level.nearest_shut_out(global_position)
+	if prey == null:
+		_prowl_t = 0.0
+		return false
+	var ring: Vector3 = level.shelter_ring(prey.global_position)
+	if ring == Vector3.INF:
+		return false
+	var c := Vector2(ring.x, ring.z)
+	var off := Vector2(global_position.x, global_position.z) - c
+	var r := off.length()
+	var out := off / r if r > 0.1 else Vector2.RIGHT.rotated(_flank)
+	var edge := ring.y + PROWL_OUT
+	_prowl_t += delta
+	var at: Vector2
+	if r < ring.y:
+		# Within the watch: out the nearest way, and if it cannot get out (walled in) it is taken, as the night's are
+		_prowl_in += delta
+		if _prowl_in > 15.0:
+			die(false)
+			return false
+		at = c + out * (edge + 4.0)
+	elif _prowl_t > PROWL_FOR:
+		if r > edge + PROWL_GONE:
+			die(false)   # gone back into the waste
+			return false
+		at = c + out * (r + 12.0)
+	else:
+		_prowl_in = 0.0
+		# About the edge, some ten metres on at a time, back to the edge if it has strayed out from it
+		var ang := atan2(out.y, out.x) + _strafe * 10.0 / edge
+		at = c + Vector2(cos(ang), sin(ang)) * edge
+	if _prowl_mark == null:
+		_prowl_mark = Node3D.new()
+		_prowl_mark.top_level = true
+		add_child(_prowl_mark)
+	_prowl_mark.global_position = Vector3(at.x, prey.global_position.y, at.y)
+	_prowl = true
+	return true
+
+
 ## A form walled off from every pilgrim for long (taken shape behind a wall, or wandered through a gap)
 ## is drawn back into the open near them, so that every gathering can be finished.
 func _rescue(delta: float, idle: bool, p: Node3D = null) -> void:
@@ -4095,7 +4161,7 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 	_bar_tick(delta)
 	var want := Vector3.ZERO
 	var hurt_bad := hp < max_hp * 0.35
-	var away = null if frozen else _think(delta, p, fd, speed)
+	var away = null if frozen or _prowl else _think(delta, p, fd, speed)
 	if away != null:
 		# Not hunting: it goes its own way, faces where it walks, and strikes at nothing
 		_guard = false
@@ -4116,7 +4182,20 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 		var pc := Vector2(velocity.x, velocity.z).length()
 		_fb.pace_play(pc)
 		return
-	if not frozen:
+	if _prowl:
+		# Prowling a town's edge: straight on to the next place about it, facing the way it goes
+		want = fdir * speed
+		if role == "float":
+			want.y = (p.global_position.y + 1.2 - global_position.y) * 1.5 + sin(_t * 1.7) * 0.6
+		if role == "float":
+			velocity = velocity.lerp(want, minf(1.0, delta * 3.0))
+		elif is_on_floor():
+			velocity.x = lerpf(velocity.x, want.x, minf(1.0, delta * 8.0))
+			velocity.z = lerpf(velocity.z, want.z, minf(1.0, delta * 8.0))
+		_back_step = false
+		_guard = false
+		rotation.y = lerp_angle(rotation.y, atan2(fdir.x, fdir.z), minf(1.0, delta * 8.0))
+	elif not frozen:
 		match role:
 			"gun":
 				var keep := 30.0 if hurt_bad else float(spec.get("keep", 18.0))
@@ -4183,7 +4262,7 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 		_fb.play("holding-both")
 	else:
 		_fb.pace_play(pace, _back_step)
-	if frozen or level.completed or level.failing:
+	if frozen or _prowl or level.completed or level.failing:
 		return
 	_attack_cd -= delta
 	_cry_cd -= delta

@@ -6814,6 +6814,15 @@ func sheltered(p: Vector3) -> bool:
 	return settlement_at(p, TOWN_SAFE) != "" and not (towns and towns.fight_at(p))
 
 
+## A settlement's watch about one standing in it, for a foe shut out of it: (centre x, its reach, centre z).
+func shelter_ring(p: Vector3) -> Vector3:
+	var k := settlement_at(p, TOWN_SAFE)
+	if k == "":
+		return Vector3.INF
+	var c := WPlaces.spos(k)
+	return Vector3(c.x, float(WPlaces.SETTLEMENTS[k].radius) + TOWN_SAFE, c.y)
+
+
 ## Whether a gun is carried on safe here: in a town, unless there is a fight on in it (0.41).
 func on_safe(p: Vector3) -> bool:
 	return settlement_at(p) != "" and not (towns and towns.fight_at(p, true))
