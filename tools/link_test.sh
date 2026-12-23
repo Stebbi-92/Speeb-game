@@ -5,7 +5,7 @@
 # about for a while and says how much went over its link. Prints one LINKTEST line for tools/test.sh.
 # Needs Node.js; wrangler is taken from $WRANGLER, else fetched once with npm into ~/.cache/brelm-wrangler.
 # Usage: bash tools/link_test.sh
-G=${GODOT:-${G:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}}
+G=${GODOT:-${G:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}}
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 W=${WRANGLER:-$HOME/.cache/brelm-wrangler/node_modules/.bin/wrangler}

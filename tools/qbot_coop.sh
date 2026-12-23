@@ -2,7 +2,7 @@
 # The quest bot with a friend: a headless host plays every tale while a headless friend is joined; after each tale
 # the host asks the friend what they see of it (stage and state) and counts any disagreement. Fails on a stuck tale,
 # a disagreement or a feel budget. Usage: bash tools/qbot_coop.sh
-G=${GODOT:-${G:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}}
+G=${GODOT:-${G:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}}
 cd "$(dirname "$0")/.."
 PORT=${PORT:-24650}
 H=$(mktemp); C=$(mktemp)

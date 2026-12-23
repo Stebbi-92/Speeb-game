@@ -21,7 +21,7 @@ starting from one the game loads the parts it names before anything else.
 import hashlib, json, os, struct, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ENGINE = "godot4.3"
+ENGINE = "godot4.6"   # keep in step with the engine the game is built with (scripts/updater.gd reads its own)
 LIBS = "rtc1"        # keep in step with Updater.LIBS and tools/release.sh
 EPOCH = "1"          # raise to make every part new (a change in how parts are made)
 # Part: the source folders it holds, first match wins (so "world" takes the models the others leave)
@@ -95,24 +95,39 @@ def plan(os_name):
 		"parts": [{"part": n, "name": part_file(os_name, n, hs[n])} for n, _ in PARTS]}
 
 
-# ------------------------------------------------------------------ the pack format (Godot 4.3, version 2)
+# ------------------------------------------------------------------ the pack format
+# Read: version 2 (Godot 4.3: the directory just after the header, paths as res://...) or version 3
+# (Godot 4.4 and after: the directory at an offset the header gives, at the end, paths without res://).
+# Written: version 2, which Godot 4.6 still reads, with the paths as the pack they came from had them.
+# Paths are res://... in here whichever it was.
 
 ALIGN = 16
+_bare = False   # the pack read stored its paths without res:// (version 3)
 
 
 def read_pack(path):
+	global _bare
 	f = open(path, "rb")
-	head = f.read(100)
+	head = f.read(104)
 	magic, fmt, ma, mi, pa, flags, base = struct.unpack("<IIIIIIQ", head[:32])
-	if magic != 0x43504447 or fmt != 2:
+	if magic != 0x43504447 or fmt not in (2, 3):
 		sys.exit("%s: not a Godot 4 pack" % path)
 	if flags & 1:
 		sys.exit("%s: encrypted packs cannot be split" % path)
-	count = struct.unpack("<I", head[96:100])[0]
+	if fmt == 3:
+		dir_off = struct.unpack("<Q", head[32:40])[0]
+		f.seek(dir_off)
+		count = struct.unpack("<I", f.read(4))[0]
+	else:
+		f.seek(100)
+		count = struct.unpack("<I", head[96:100])[0]
 	files = []
 	for _ in range(count):
 		n = struct.unpack("<I", f.read(4))[0]
 		name = f.read(n).rstrip(b"\0").decode("utf-8")
+		if not name.startswith(("res://", "user://")):
+			name = "res://" + name
+			_bare = True
 		off, size = struct.unpack("<QQ", f.read(16))
 		md5 = f.read(16)
 		fl = struct.unpack("<I", f.read(4))[0]
@@ -123,6 +138,8 @@ def read_pack(path):
 def write_pack(path, version, items):
 	"""items: [(res path, bytes or (file, offset, size), md5 or None)]"""
 	def padded(s):
+		if _bare and s.startswith("res://"):
+			s = s[len("res://"):]
 		b = s.encode("utf-8")
 		return b + b"\0" * ((4 - len(b) % 4) % 4)
 	dir_size = 100 + sum(4 + len(padded(p)) + 16 + 16 + 4 for p, _, _ in items)

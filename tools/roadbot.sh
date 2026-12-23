@@ -3,7 +3,7 @@
 # beacon road played on it in simulated hours (tools/roadbot.py). Prints each world's ROADBOT lines.
 # Usage: WORLDS=3 bash tools/roadbot.sh [out-dir]   (SEEDS="11 22 33" raises those worlds instead of fresh ones)
 cd "$(dirname "$0")/.."
-G=${GODOT:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}
+G=${GODOT:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}
 OUT=${1:-$(mktemp -d)}
 mkdir -p "$OUT"
 SEEDS=($SEEDS)

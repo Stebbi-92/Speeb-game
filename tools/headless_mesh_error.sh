@@ -3,7 +3,7 @@
 # 4.3's headless dummy renderer's own, not the game's: a tiny project frees one MeshInstance3D (a BoxMesh with a
 # surface material) and the error appears headless, and not with a real renderer (lavapipe under xvfb).
 # Usage: bash tools/headless_mesh_error.sh
-G=${GODOT:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}
+G=${GODOT:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}
 P=$(mktemp -d)
 printf 'config_version=5\n[application]\nrun/main_scene="res://main.tscn"\n' > "$P/project.godot"
 cat > "$P/main.tscn" <<'T'

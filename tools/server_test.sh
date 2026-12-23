@@ -3,7 +3,7 @@
 # runs while a player is in it, and is saved and paused again when they leave.
 # With "api", the commands of the server's window are tried instead (one SERVERAPI line).
 # Usage: bash tools/server_test.sh [api]   (prints one SERVERWORLD line for tools/test.sh)
-G=${GODOT:-${G:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}}
+G=${GODOT:-${G:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}}
 cd "$(dirname "$0")/.."
 PORT=${PORT:-24630}
 if [ "$1" = api ]; then

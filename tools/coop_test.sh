@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Two-machine check on one machine: a headless host raises a big world, a headless newcomer joins,
 # and the world must arrive whole (sent in parts, packed small). Usage: bash tools/coop_test.sh
-G=${G:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}
+G=${G:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}
 PORT=${PORT:-24620}
 H=$(mktemp); C=$(mktemp)
 XDG_DATA_HOME=$(mktemp -d) timeout 220 "$G" --headless --path . -- host=$PORT begin=12 call=debug_snaphost name=Host > "$H" 2>&1 &

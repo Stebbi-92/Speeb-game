@@ -5,7 +5,7 @@
 # Two releases are tried: one changing only code (every part comes from the installed game), and one
 # whose textures part is new (that part is fetched, the rest come from the installed game).
 # Usage: bash tools/update_test.sh        (prints UPDATE ... ok / FAIL)
-G=${GODOT:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}
+G=${GODOT:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 T=$(mktemp -d)
