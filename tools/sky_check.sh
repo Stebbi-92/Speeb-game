@@ -3,6 +3,9 @@
 # Vulkan driver it says so and passes (the headless checks cannot draw). Lavapipe is used where it is installed.
 G=${GODOT:-/home/user/godot/Godot_v4.3-stable_linux.x86_64}
 cd "$(dirname "$0")/.."
+# No fade with its edges the wrong way round (undefined in a shader: the rings in the sky, see world/soft_puff.gdshader)
+grep -rnE "proximity_fade_enabled = true" --include=*.gd --include=*.tscn --include=*.tres scripts world levels && echo "SKYCHECK FAIL the engine's soft edge is used: use LesserSpeeb.soften"
+grep -rnoE "smoothstep\(-?[0-9.]+, -?[0-9.]+," --include=*.gdshader --include=*.gdshaderinc scripts world | awk -F'[(,]' '$2 + 0 >= $3 + 0 { print; bad = 1 } END { if (bad) print "SKYCHECK FAIL smoothstep with its edges the wrong way round" }'
 ICD=${VK_ICD_FILENAMES:-/opt/lavapipe/lvp_icd.json}
 if [ ! -f "$ICD" ] || ! command -v xvfb-run >/dev/null; then
 	echo "SKYCHECK skipped (no Vulkan driver or no xvfb-run)"

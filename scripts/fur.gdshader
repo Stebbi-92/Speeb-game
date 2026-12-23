@@ -34,7 +34,7 @@ void fragment() {
 		c = mix(c, belly_color, smoothstep(0.62, 0.7, fbm(lp.xy * 2.5 + 7.0)));
 	}
 	// lighter muzzle and chin
-	c = mix(c, belly_color, smoothstep(0.05, -0.2, lp.y) * smoothstep(0.15, 0.3, lp.z) * 0.8);
+	c = mix(c, belly_color, (1.0 - smoothstep(-0.2, 0.05, lp.y)) * smoothstep(0.15, 0.3, lp.z) * 0.8);
 	float hairs = noise(lp.xy * 140.0 + lp.z * 60.0);
 	c *= 0.82 + 0.3 * hairs;
 	ALBEDO = mix(c, vec3(0.85, 0.66, 0.3), gild);

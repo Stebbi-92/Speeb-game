@@ -682,8 +682,7 @@ func _dust_wall() -> CPUParticles3D:
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.vertex_color_use_as_albedo = true
 	m.albedo_texture = LesserSpeeb.smoke_tex()
-	LesserSpeeb.soften(m)
-	p.material_override = m
+	p.material_override = LesserSpeeb.soften(m)
 	p.position = Vector3(-26, 4, 0)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	p.emission_box_extents = Vector3(4, 4, 28)

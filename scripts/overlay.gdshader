@@ -37,7 +37,7 @@ void fragment() {
 	float l = dot(col, vec3(0.299, 0.587, 0.114));
 	col = mix(col, vec3(l), desat);
 	vec2 d = SCREEN_UV - 0.5;
-	float v = smoothstep(0.85, 0.25, length(d) * (1.0 + vignette));
+	float v = 1.0 - smoothstep(0.25, 0.85, length(d) * (1.0 + vignette));
 	col *= mix(1.0, v, clamp(vignette, 0.0, 1.0));
 	col *= 1.0 - dark;
 	col = mix(col, vec3(0.55, 0.05, 0.03), hurt * 0.45 * smoothstep(0.2, 0.75, length(d)));

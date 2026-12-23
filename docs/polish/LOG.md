@@ -216,3 +216,8 @@ result: **236 pass, 9 fail**.
 - Added before the release: the colours (PR 31) and the wider waste (PR 33, `GEN` 5: worlds begun from 0.41 are about 5 km across, older ones keep their size). Frame rate on a real graphics card was not measured, and a new world holds about twice as many resource spots.
 - Read through before the release, and fixed: the pit and the night at the wall could not be fought (guns on safe and foes harmless anywhere in a town); a camp from an older world on the city's new ground had houses raised over it and hung off the ground; the night gate held a stranger in till dawn; and `SAVE_FORMAT` is 4, so 0.40 refuses a 0.41 save instead of raising a wide world on the old measure.
 - The rings in the sky are still unexplained.
+
+## 19. The rings in the sky (23 December 2026)
+
+- They are drawn on see-through puffs (mist, foe smoke, fire smoke, dust, steam), not on the sky. The engine's proximity fade is `smoothstep` with its first edge above its second, which shaders leave undefined; `LesserSpeeb.soften` had put it on every puff since 0.29. With that one line's clamping taken away on purpose, the software renderer draws the same overlapping black and white arcs as Stefan's screenshot of 20 December. Not seen on a 3070 itself: Stefan's card has to confirm it.
+- `soften` now gives `world/soft_puff.gdshader`, with the edges in order and the thickness held from 0 to 1. On the software renderer the picture is the same to the pixel as the engine's own. Five other shaders had `smoothstep` the wrong way round and are put right. `tools/sky_check.sh` looks for both.

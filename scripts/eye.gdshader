@@ -19,9 +19,9 @@ void fragment() {
 	vec3 iris = mix(vec3(1.0, 0.78, 0.25), vec3(0.75, 0.32, 0.05), smoothstep(0.1, 0.75, r));
 	iris *= 0.8 + 0.2 * sin(ang * 40.0 + r * 18.0);
 	iris = mix(iris, vec3(0.15, 0.05, 0.0), smoothstep(0.7, 0.82, r));
-	float slit = smoothstep(pupil * (0.6 + 0.4 * open), pupil * (0.6 + 0.4 * open) - 0.03, abs(p.x) * (1.0 + p.y * p.y * 2.5));
+	float slit = 1.0 - smoothstep(pupil * (0.6 + 0.4 * open) - 0.03, pupil * (0.6 + 0.4 * open), abs(p.x) * (1.0 + p.y * p.y * 2.5));
 	vec3 c = mix(iris, vec3(0.0), slit);
-	float glint = smoothstep(0.08, 0.0, length(p - vec2(-0.22, 0.25)));
+	float glint = 1.0 - smoothstep(0.0, 0.08, length(p - vec2(-0.22, 0.25)));
 	c += vec3(1.0) * glint * 0.8;
 	ALBEDO = c * 1.4;
 	ALPHA = inside;
