@@ -12200,6 +12200,32 @@ func debug_figjoin() -> void:
 	get_tree().quit()
 
 
+## Testing aid: the folk's code-drawn textures. Their joined meshes take the figure shader and say what
+## each piece is made of (skin, cloth, leather, eyes, hair), and dressing one stays quick.
+func debug_figlook() -> void:
+	var kinds := {}
+	var shader := true
+	var t0 := Time.get_ticks_usec()
+	for i in 40:
+		var f := Figure.new().setup(Figure.townsman(i * 613 + 9, "cinderwick") if i % 2 == 0 else Figure.seeded(i * 17 + 1))
+		add_child(f)
+		var joined := 0
+		for mi in f.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			if not (m.material_override is ShaderMaterial):
+				continue
+			joined += 1
+			var uv = m.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+			for u in uv:
+				kinds[int(round(u.x))] = true
+		shader = shader and joined >= 6   # the body, the head, two legs and two arms
+		f.free()
+	var ms := (Time.get_ticks_usec() - t0) / 40000.0
+	var need := [Figure.K_SKIN, Figure.K_CLOTH, Figure.K_LEATHER, Figure.K_HAIR, Figure.K_EYE, Figure.K_METAL]
+	print("FIGLOOK shader=%s kinds=%s quick=%s" % [shader, need.all(func(k): return kinds.has(k)), ms < 6.0])
+	get_tree().quit()
+
+
 ## Testing aid: the Low preset shortens the shadows and drops the glow; Standard puts them back.
 func debug_gfx() -> void:
 	while not ready_world:
