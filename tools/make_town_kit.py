@@ -2413,6 +2413,53 @@ def shop_goods(out):
     save(out, "goods", alb, normal_from(hgt, 1.0), cavity(hgt, 5), rough, metal)
 
 
+# ------------------------------------------------------------------ signs
+
+def inn_sign(out):
+    """The inns' hanging sign (art bible: "a lamp for the inn"), 1.3 m by 0.9 m: a board of dark planks with a
+    painted gold edge, a lit lamp painted on it, its glow round the flame, and a dark band at the foot for the
+    inn's name. Painted with a brush's unevenness and worn at the edges, as a sign that has hung for years."""
+    rng = np.random.default_rng(301)
+    h, w = 576, 832
+    c, hh, _ = wood_strip(h, w, rng, hexc("#4A3A2C"), boards=144)
+    col = c * 0.85
+    yy = np.arange(h)[:, None] * np.ones((1, w))
+    xx = np.ones((h, 1)) * np.arange(w)[None, :]
+    edge = np.minimum(np.minimum(xx, w - 1 - xx), np.minimum(yy, h - 1 - yy))
+    gold = hexc("#C9A048")
+    border = (edge > 14) & (edge < 30)
+    wob = noise(h, w, rng, 1.8) * 6
+    border = (edge + wob > 16) & (edge + wob < 30)
+    col = np.where(border[..., None], gold * (0.85 + 0.3 * noise(h, w, rng, 1.5)[..., None]), col)
+    # the lamp, its middle at (w/2, 230)
+    cx, cy = w / 2, 230
+    dx, dy = xx - cx, yy - cy
+    glow = np.exp(-(dx * dx + dy * dy) / (2 * 120.0 ** 2))
+    col = mix(col, hexc("#E8A848"), glow[..., None] * 0.55)
+    iron = hexc("#1E1C1A")
+    body = (np.abs(dx) < 70 - (dy + 90) * 0.12) & (dy > -90) & (dy < 95)
+    glass = (np.abs(dx) < 52 - (dy + 70) * 0.1) & (dy > -70) & (dy < 78)
+    cap = (np.abs(dx) < 90 - (dy + 125) * 0.9) & (dy > -125) & (dy < -88)
+    ring = (np.abs(np.sqrt(dx * dx + (dy + 150) ** 2) - 22) < 6)
+    foot = (np.abs(dx) < 80) & (dy > 92) & (dy < 112)
+    col = np.where((body | cap | ring | foot)[..., None], iron * (1.0 + 0.6 * noise(h, w, rng, 1.6)[..., None]), col)
+    flame_d = (dx / 18.0) ** 2 + ((dy - 20) / 42.0) ** 2 * (1.0 + np.clip((dy - 20) / 42.0, -1, 0) * -0.6)
+    lit = np.clip(1.2 - flame_d, 0, 1)
+    gl = mix(hexc("#F2C26A"), hexc("#FFF2C0"), lit[..., None])
+    col = np.where(glass[..., None], mix(hexc("#D98A3A"), gl, np.clip(lit * 1.5 + 0.3, 0, 1)[..., None]), col)
+    bars = glass & (np.abs(dx) < 4)
+    col = np.where(bars[..., None], iron, col)
+    # the name band
+    band = (yy > h - 150) & (yy < h - 40) & (xx > 40) & (xx < w - 40)
+    col = np.where(band[..., None], hexc("#2A221C") * (0.9 + 0.2 * noise(h, w, rng, 1.5)[..., None]), col)
+    # brushwork and wear: strokes across, the paint worn to the wood at the edges
+    col = col * (0.92 + 0.16 * brush(h, w, rng)[..., None])
+    worn = smooth(noise(h, w, rng, 1.7), 0.72, 0.86) * (1 - smooth(edge, 30, 90))
+    col = mix(col, c, worn[..., None] * 0.6)
+    hgt = hh + border * 0.002
+    save(out, "inn", col, normal_from(hgt, 1.2), cavity(hgt, 4), np.full((h, w), 0.75, np.float32))
+
+
 TOWNS = {
     "cinderwick": [cinder_wall, cinder_roof, cinder_trim],
     "hesk": [hesk_stone, hesk_lime, hesk_roof, hesk_trim],
@@ -2431,7 +2478,8 @@ TOWNS = {
     "hanging": [hang_wall, hang_roof, hang_front, hang_trim],
     "stillwater": [still_wall, still_roof, still_trim],
     "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
-    "shop": [shop_cloth, shop_goods],   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
+    "shop": [shop_cloth, shop_goods],
+    "signs": [inn_sign],   # (into assets/textures/towns/signs/: the inns' hanging sign)   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
 }
 
 

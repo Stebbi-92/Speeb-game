@@ -17562,12 +17562,11 @@ func debug_townkitshot() -> void:
 	for b in town_build._town_plan(hk) + town_build._city_plan(hk):
 		if b.kind in ["house", "inn"]:
 			hesk_houses += 1
-	# the Lantern Well's houses, each from its own kit (its inn keeps the town's old one-storey inn)
-	# and the one-storey towns' houses, each from its own kit (their inns keep the old one-storey inn)
+	# the one-storey towns' and the tent towns' houses and inns, each from its own kit
 	var plain_ok := func(t: String) -> bool:
 		var n := 0
 		for b in town_build._town_plan(t):
-			if b.kind == "house":
+			if b.kind in ["house", "inn"]:
 				n += 1
 		return n > 0 and int(kit_n.get(t, 0)) == n
 	print("TOWNKIT houses=%d kit_houses=%d drawn=%s boil=%s hesk=%s lantern=%s kiln=%s mourners=%s gallowmere=%s emberhollow=%s lastlight=%s hearthholm=%s rimefold=%s shadewell=%s saltreach=%s lenscamp=%s hornring=%s hanging=%s stillwater=%s" % [houses, int(kit_n.get(k, 0)), str(drawn), str(not bh.is_empty()),

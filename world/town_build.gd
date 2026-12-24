@@ -468,8 +468,8 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 	var roof_kind := rr.randi() % 4   # 0 thatch, 1 plank, 2 flat with a parapet, 3 iron lean-to
 	if inn:
 		roof_kind = 1
-	# A town with its own kit builds its houses (not its inn, yet) from it
-	var kit := WTownKit.use(k) and (not inn or WTownKit.two_storey(k))
+	# A town with its own kit builds its houses and its inn from it (Cinderwick's inn not yet)
+	var kit := WTownKit.use(k) and (not inn or WTownKit.two_storey(k) or WTownKit.inn_kit(k))
 	if kit:
 		tier = 1
 	# The floor: one slab, its top at the house's ground, a plinth a hand wider than the walls' footings
@@ -584,6 +584,8 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 	lamp.position = Vector3(0, 2.4, 0)
 	n.add_child(lamp)
 	if inn:
+		if kit and WTownKit.inn_kit(k):
+			n.set_meta("inn_sign", WTownKit.inn_sign(self, k, n, fb, W, D, door_x, rr))
 		_inn_inside(k, n, W, D)
 	elif kit and WTownKit.inside(self, k, n, fb, W, D, rr, b):
 		pass
@@ -865,9 +867,18 @@ func _inn_inside(k: String, n: Node3D, W: float, D: float) -> void:
 	var up := WTownKit.HK_FLOOR if n.has_meta("hesk_stair") else 0.0
 	sign_l.position = Vector3(0, 3.45 if up > 0.0 else 3.5, D * 0.5 + 0.17 + (0.03 if up > 0.0 else 0.0))   # on the wall, between the porch roof and the upper windows
 	sign_l.rotation = Vector3.ZERO
+	if n.has_meta("inn_sign"):
+		# a kit inn's name is painted on the band at the foot of its hanging sign
+		sign_l.position = n.get_meta("inn_sign")
+		sign_l.pixel_size = 0.105 / 96.0
+		sign_l.width = 1100.0
+		sign_l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	sign_l.visibility_range_end = 60.0
 	var ir := RandomNumberGenerator.new()
 	ir.seed = hash(k + "inn")
+	if WTownKit.ROUND.has(k) and n.has_meta("inn_sign"):
+		_tent_inn_inside(k, n, W, D, ir)
+		return
 	for x in [-2.3, 0.8]:
 		_furnish(n, "table", Vector3(x, 0, 0.9), 0.0)
 		WDress.table_top(n, Vector3(x, 0.76, 0.9), 0.0, ir)
@@ -891,6 +902,28 @@ func _inn_inside(k: String, n: Node3D, W: float, D: float) -> void:
 		_furnish(n, "rug", Vector3(-W * 0.5 + 2.1, up + 0.02, 0.6), 0.0)
 		_furnish(n, "shelf", Vector3(-W * 0.5 + 0.6, up, D * 0.5 - 1.0), PI * 0.5)
 		_furnish(n, "floorlamp", Vector3(-W * 0.5 + 2.2, up, -0.4), 0.0)
+
+
+## A felt inn's room (Hornring): the stove in the middle under the crown, tables between it and the door,
+## the counter and its barrels on one side, two beds laid along the curve at the back.
+func _tent_inn_inside(k: String, n: Node3D, W: float, D: float, ir: RandomNumberGenerator) -> void:
+	_furnish(n, "stove", Vector3(0.0, 0, -0.2), 0.0)
+	_furnish(n, "rug", Vector3(-0.4, 0.02, 0.5), 0.2)
+	for t in [Vector2(-2.2, 1.0), Vector2(1.6, 1.3)]:
+		_furnish(n, "table", Vector3(t.x, 0, t.y), 0.0)
+		WDress.table_top(n, Vector3(t.x, 0.76, t.y), 0.0, ir)
+		_furnish(n, "chair", Vector3(t.x - 0.2, 0, t.y - 0.8), PI)
+	var counter := _furnish(n, "table", Vector3(3.0, 0, -0.5), PI * 0.5)
+	WDress.table_top(n, Vector3(3.0, 0.76, -0.5), PI * 0.5, ir, 1)
+	WDress.kp(n, "food", "barrel", Vector3(2.5, 0, -1.9), 0.0, 1.2, true, Vector3.ZERO, 60.0)
+	WDress.kp(n, "food", "barrel", Vector3(1.7, 0, -2.3), 0.4, 1.2, true, Vector3.ZERO, 60.0)
+	w.personal_interactable(counter, "Buy a hot meal (6 salt)", func(): w.town_people.inn_meal())
+	var talk := _furnish(n, "table", Vector3(-2.2, 0, 1.0), 0.0)
+	w.personal_interactable(talk, "Listen to the talk", func(): w.town_people.inn_talk(k))
+	for bp in [Vector3(-2.9, 0, -0.4), Vector3(-0.7, 0, -2.0)]:
+		var bed := _furnish(n, "bed", bp, PI * 0.5)
+		w.personal_interactable(bed, "Rent a bed (4 salt)", func(): w.town_people.inn_bed(k))
+		inn_beds.append(n.to_global(bp) if n.is_inside_tree() else n.position)
 
 
 # ------------------------------------------------------------------ the city (0.41)
