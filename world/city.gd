@@ -287,8 +287,8 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 		lp = "lime"
 		rp = "roof"
 		stony = true
-		timbered = timbered and kr.randf() < 0.4
-		jet = 0.45 if timbered else 0.0
+		timbered = false   # (no timber framing on Hesk's stone and limewash: a stone string course instead)
+		jet = 0.0
 		shutters = kr.randf() < 0.8
 		shut = HK_SHUT.lightened(kr.randf_range(0.0, 0.12))
 		door_c = HK_SHUT.darkened(kr.randf_range(0.0, 0.2))
@@ -319,7 +319,10 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 		var col: Color = (stone_t if low else plaster_t) if _kit else (stone if low else plaster)
 		blk.box(_at(X, 0, y0 + STOREY * 0.5, zc), Vector3(fw, STOREY, d), col, false, false, true, sp if low else lp)
 		var front := zc + d * 0.5
-		if f > 0 or timbered:
+		if _kit and f > 0:
+			# the string course between the storeys, dressed stone in the walls' own picture, round the front
+			blk.box(_at(X, 0, y0 + 0.02, front + 0.04), Vector3(fw + 0.02, 0.2, 0.12), stone_t.lightened(0.15), false, false, true, sp)
+		elif f > 0 or timbered:
 			blk.box(_at(X, 0, y0 + 0.11, front + 0.03), Vector3(fw, 0.22, 0.1), TIMBER)
 		if timbered and f > 0:
 			var posts := [-fw * 0.5 + 0.1, fw * 0.5 - 0.1]
