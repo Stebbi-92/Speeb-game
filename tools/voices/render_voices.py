@@ -359,6 +359,7 @@ class Renderer:
     def __init__(self, args):
         self.manifest_path = Path(args.manifest)
         self.m = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        self._m_mtime = self.manifest_path.stat().st_mtime
         self.work = Path(args.work)
         load_settings(self.work)
         self.state = State(self.work / "state.db")
@@ -371,7 +372,17 @@ class Renderer:
 
     def load_descriptions(self):
         """The manifest's voices, with the descriptions changed on the control page (work/descriptions.json) in
-        place of theirs. Read again between rounds of work, so a change made while it runs is designed that run."""
+        place of theirs. Read again between rounds of work, so a change made while it runs is designed that run.
+        A newer manifest (new lines from GitHub, put in by the control page) is read again here too: its new
+        voices are designed and its new lines recorded in the same run, without a restart."""
+        try:
+            mt = self.manifest_path.stat().st_mtime
+            if mt != getattr(self, "_m_mtime", mt):
+                m = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+                self.m, self.lines, self._m_mtime = m, m["lines"], mt
+                print(f"New lines: the manifest now has {len(m['voices'])} voices and {len(m['lines'])} lines.", flush=True)
+        except (OSError, ValueError, KeyError):
+            pass   # half written or unreadable: keep the one in hand and look again next round
         self.voices = {v["id"]: v for v in self.m["voices"]}
         try:
             for vid, d in json.loads((self.work / "descriptions.json").read_text(encoding="utf-8")).items():
@@ -968,6 +979,7 @@ class Renderer:
             return
         while True:
             self.load_descriptions()
+            st = self.stage_now()   # new lines for a stage already uploaded are taken up first
             self.design(st)
             if self.auto_approve:
                 for v in self.stage_voices(st):

@@ -246,7 +246,10 @@ class App:
                         "description": v["description"], "edited": bool(v.get("edited")),
                         "state": r.voice_state(v), "chosen": s.get("chosen"),
                         "scores": json.loads(s.get("scores") or "[]"), "candidates": cands, "before": befores,
-                        "ref": f"voices/{vid}/ref.wav" if r.ref(vid).exists() else "", "line": about.get("line", ""),
+                        "ref": f"voices/{vid}/ref.wav" if r.ref(vid).exists() else "",
+                        # approved under an older description (the bible's facts changed since): kept, but worth a listen
+                        "changed": s.get("status") == "approved" and bool(s.get("approved_desc"))
+                                   and s.get("approved_desc") != v["description"], "line": about.get("line", ""),
                         "done": done.get(vid, 0), "lines": total.get(vid, 0)})
         return out
 
@@ -350,7 +353,7 @@ class App:
         running = self.job.running() or busy_outside
         # Picks for voices that wait for one are safe while it runs: none of their lines are recorded yet, and the
         # renderer takes them up within a minute. Changing a voice that is already recording still needs a stop.
-        live_ok = ("settings", "describe", "samples-spec", "ab-spec", "prefs")
+        live_ok = ("settings", "describe", "samples-spec", "ab-spec", "prefs", "get-lines")
         if running and what in ("approve", "redesign", "send-back", "unapprove") and d.get("id") in r.voices:
             lv = self.live()
             if lv.get("alive") and lv.get("voice") == d["id"] and lv.get("phase") in ("designing", "recording"):
@@ -452,6 +455,8 @@ class App:
             return {"prefs": self.save_prefs({k: d[k] for k in ("repo", "branch") if k in d})}
         elif what == "copy-to-repo":
             return self.copy_to_repo(int(d["stage"]))
+        elif what == "get-lines":
+            return self.get_lines()
         elif what == "git":
             return self.git(int(d["stage"]))
         else:
@@ -505,6 +510,18 @@ class App:
             return {"error": f"Pack stage {st} first."}
         dest = Path(info["repo"]) / "assets"
         n = 0
+        # Lines whose words changed or went away leave recordings nobody plays: take those out of the voices
+        # this manifest knows (git keeps them, and the game only ever asks for current lines)
+        r = self.r()
+        current = {(l["voice"], l["id"]) for l in r.lines}
+        gone = 0
+        for vid in r.voices:
+            d = dest / "voice" / vid
+            for f in d.glob("*.ogg") if d.is_dir() else []:
+                if (vid, f.stem) not in current:
+                    f.unlink()
+                    Path(str(f) + ".import").unlink(missing_ok=True)
+                    gone += 1
         with zipfile.ZipFile(z) as zf:
             for m in zf.namelist():
                 if not m.startswith("voice/") or m.endswith("/") or ".." in m:
@@ -514,7 +531,56 @@ class App:
                 with zf.open(m) as src, open(out, "wb") as f:
                     shutil.copyfileobj(src, f)
                 n += 1
-        return {"error": "", "note": f"Copied {n} files into {dest / 'voice'}."}
+        return {"error": "", "note": f"Copied {n} files into {dest / 'voice'}."
+                + (f" Took out {gone} recording(s) of lines that changed or went away." if gone else "")}
+
+    def get_lines(self) -> dict:
+        """New lines from GitHub: the manifest on main, from your speeb-game copy's origin (git fetch, which
+        changes none of your files there). The old manifest is kept in work/manifests/. A running renderer reads
+        the new one at its next round, so new voices are designed and new lines recorded without a restart."""
+        info = self.upload_info()
+        if not info["repo_ok"] or not info["git"]:
+            return {"error": "Needs git installed and the folder of your speeb-game copy set (Upload tab)."}
+        repo = info["repo"]
+        run = lambda *a: subprocess.run(["git", *a], cwd=repo, capture_output=True, text=True, encoding="utf-8",
+                                        errors="replace")
+        p = run("fetch", "origin", "main")
+        if p.returncode:
+            return {"error": "git fetch failed: " + (p.stderr or p.stdout)[-400:]}
+        p = run("show", "origin/main:tools/voices/manifest.json")
+        if p.returncode:
+            return {"error": "No manifest on main: " + p.stderr[-300:]}
+        try:
+            new = json.loads(p.stdout)
+            assert new.get("format") == 1 and new["voices"] and new["lines"]
+        except Exception as e:
+            return {"error": f"The manifest on main doesn't read right ({type(e).__name__}); nothing changed."}
+        old = json.loads(self.manifest.read_text(encoding="utf-8"))
+        ov, nv = {v["id"] for v in old["voices"]}, {v["id"] for v in new["voices"]}
+        ol, nl = {l["id"] for l in old["lines"]}, {l["id"] for l in new["lines"]}
+        od = {v["id"]: v["description"] for v in old["voices"]}
+        facts = sum(1 for v in new["voices"] if v["id"] in od and od[v["id"]] != v["description"])
+        summary = {"voices_new": len(nv - ov), "voices_gone": len(ov - nv), "lines_new": len(nl - ol),
+                   "lines_gone": len(ol - nl), "descriptions_changed": facts}
+        # The renderer's own files on main, when they differ from these: worth updating once nothing runs
+        code = []
+        for f in ("render_voices.py", "gui.py", "gui.html", "ab.py", "samples.py"):
+            q = run("show", f"origin/main:tools/voices/{f}")
+            if q.returncode == 0 and (HERE / f).exists() and \
+                    q.stdout.replace("\r\n", "\n") != (HERE / f).read_text(encoding="utf-8").replace("\r\n", "\n"):
+                code.append(f)
+        if not any(summary.values()):
+            return {"error": "", "summary": summary, "code": code, "note": "No new lines: this is the same as main's."}
+        keep = self.work / "manifests"
+        keep.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(self.manifest, keep / f"manifest_{time.strftime('%Y%m%d_%H%M%S')}.json")
+        tmp = self.manifest.with_suffix(".tmp")
+        tmp.write_text(p.stdout, encoding="utf-8")
+        os.replace(tmp, self.manifest)
+        self._r = None
+        return {"error": "", "summary": summary, "code": code,
+                "note": f"New lines in: {summary['lines_new']} new, {summary['lines_gone']} gone, "
+                        f"{summary['voices_new']} new voice(s). Recorded as the run goes."}
 
     def git(self, st: int) -> dict:
         info = self.upload_info()

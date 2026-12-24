@@ -17525,9 +17525,9 @@ func debug_townkitshot() -> void:
 				drawn = true
 	var kit_n: Dictionary = WTownKit.count
 	# Saint Hesk's: the inner ward's houses and the quarters' (the archive), each from Hesk's kit
-	var hk := city_key()
+	var hk := town_build.city_key()
 	var hesk_houses := 0
-	for b in town_build._town_plan(hk) + _city_plan(hk):
+	for b in town_build._town_plan(hk) + town_build._city_plan(hk):
 		if b.kind == "house":
 			hesk_houses += 1
 	print("TOWNKIT houses=%d kit_houses=%d drawn=%s boil=%s hesk=%s" % [houses, int(kit_n.get(k, 0)), str(drawn), str(not bh.is_empty()),

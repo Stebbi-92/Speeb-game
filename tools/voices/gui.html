@@ -69,6 +69,11 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
     <p class="dim" style="margin:.4em 0 0">Start carries on from where it stopped. Pause and Stop take effect after the clip it is on, and nothing recorded is lost. It works the same if you started it from run_renderer.bat. It restarts itself after a crash or a hang, and keeps the PC awake while it works.</p>
   </div>
   <div id="stages"></div>
+  <div class="card">
+    <h2>New lines</h2>
+    <p class="dim">When the game gets new lines or people, Claude updates the list of lines on GitHub. This brings it in from your speeb-game copy (set on the Upload tab); nothing there changes. It works while recording: new voices come to the Approve tab, new lines are recorded, lines whose words changed are recorded again, and recordings of lines that went away are left out of the pack.</p>
+    <div class="row"><button class="b go" id="getlines">Get new lines from GitHub</button><span class="dim" id="getnote"></span></div>
+  </div>
   <div class="card"><h2>What it's doing</h2><pre id="log"></pre></div>
 </section>
 
@@ -95,7 +100,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
   <div class="card">
     <div class="row">
       <label style="margin:0">Stage <select id="vstage"></select></label>
-      <label style="margin:0">Show <select id="vfilter"><option value="">everyone</option><option value="designed">waiting for you</option><option value="approved">approved</option><option value="new">to design</option><option value="edited">edited</option></select></label>
+      <label style="margin:0">Show <select id="vfilter"><option value="">everyone</option><option value="designed">waiting for you</option><option value="approved">approved</option><option value="new">to design</option><option value="edited">edited</option><option value="changed">description changed since approved</option></select></label>
       <input id="vsearch" placeholder="Find a name" style="flex:1;min-width:160px">
       <button class="b go" id="approveall">Approve every pick</button>
     </div>
@@ -277,6 +282,12 @@ async function refresh() {
 }
 setInterval(refresh, 2000);
 
+$("#getlines").addEventListener("click", async () => {
+  $("#getnote").textContent = "Fetching…";
+  const j = await act("get-lines");
+  $("#getnote").textContent = j.error ? "" : (j.code && j.code.length ? `The renderer's own files changed on GitHub too (${j.code.join(", ")}): ask Claude to update them when it's stopped.` : "");
+});
+
 // ---- voices
 let V = [];
 async function loadVoices() {
@@ -289,7 +300,7 @@ async function loadVoices() {
 }
 function drawVoices() {
   const f = $("#vfilter").value, q = $("#vsearch").value.toLowerCase(), box = $("#vlist"); box.textContent = "";
-  const list = V.filter(v => (!f || (f === "edited" ? v.edited : v.state === f)) && (!q || (v.name + " " + v.id).toLowerCase().includes(q)));
+  const list = V.filter(v => (!f || (f === "edited" ? v.edited : f === "changed" ? v.changed : v.state === f)) && (!q || (v.name + " " + v.id).toLowerCase().includes(q)));
   box.append(el("div", {class: "dim", text: `${list.length} of ${V.length} voices`}));
   for (const v of list.slice(0, 150)) {
     const desc = el("textarea", {rows: 2}); desc.value = v.description;
@@ -301,7 +312,7 @@ function drawVoices() {
     for (const b of v.before) cands.append(el("div", {class: "cand"}, el("b", {text: "Earlier voice"}), audio(b),
       el("button", {class: "b", text: "Go back to this", onclick: () => confirm("Use this earlier voice again? Its lines are recorded again.") && act("restore", {id: v.id, file: b})})));
     box.append(el("div", {class: "voice"},
-      el("h3", {text: v.name + (v.title ? `, ${v.title}` : "")}, el("span", {class: "tag " + v.state, text: v.state}), v.edited ? el("span", {class: "tag", text: "edited"}) : null,
+      el("h3", {text: v.name + (v.title ? `, ${v.title}` : "")}, el("span", {class: "tag " + v.state, text: v.state}), v.edited ? el("span", {class: "tag", text: "edited"}) : null, v.changed ? el("span", {class: "tag waiting", text: "description changed since approved"}) : null,
         el("small", {text: `  ${v.id} · ${v.done}/${v.lines} lines`})),
       v.line ? el("div", {class: "dim", text: `“${v.line}”`}) : null, cands,
       el("label", {text: "Description"}), desc,
