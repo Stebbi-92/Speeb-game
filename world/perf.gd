@@ -23,6 +23,8 @@ extends Node
 static var on := false
 static var _marks: PackedStringArray = []   ## what happened since the last frame began
 static var _inst: WPerf = null
+static var _cost_us: Dictionary = {}   ## while the bench drives: the whole time each measured thing took, in µs
+static var _cost_n: Dictionary = {}    ## and how many times it ran
 
 const HITCH_MS := 50.0
 
@@ -107,9 +109,27 @@ static func took(what: String, t0: int) -> void:
 
 
 ## The same, only when it took longer than over_ms (for things that run every frame).
+## Every call is also added to the run's costs, so the summary can say where the frames went.
 static func took_over(what: String, t0: int, over_ms := 15.0) -> void:
-	if on and (Time.get_ticks_usec() - t0) / 1000.0 > over_ms:
+	if not on:
+		return
+	var us := Time.get_ticks_usec() - t0
+	if _inst and _inst._driving:
+		_cost_us[what] = int(_cost_us.get(what, 0)) + us
+		_cost_n[what] = int(_cost_n.get(what, 0)) + 1
+	if us / 1000.0 > over_ms:
 		took(what, t0)
+
+
+## The costiest things measured while the bench drove: [what, ms a second of the run, calls a second, µs a call].
+func costs(top := 20) -> Array:
+	var secs_run := maxf(_drive_s, 0.001)
+	var rows: Array = []
+	for k in _cost_us:
+		var ms_s := float(_cost_us[k]) / 1000.0 / secs_run
+		rows.append([k, snappedf(ms_s, 0.01), snappedf(float(_cost_n[k]) / secs_run, 0.1), snappedf(float(_cost_us[k]) / maxf(float(_cost_n[k]), 1.0), 0.1)])
+	rows.sort_custom(func(a, b): return a[1] > b[1])
+	return rows.slice(0, top)
 
 
 ## A load stage reached (seconds since launch).
@@ -171,12 +191,18 @@ func _process(_delta: float) -> void:
 	# drawing, deferred calls, freeing and the engine's own work between)
 	var phys_ms := _phys_us / 1000.0
 	var proc_ms := _proc_us / 1000.0
+	_phys_us_was = _phys_us
+	_proc_us_was = _proc_us
 	_phys_us = 0
 	_proc_us = 0
 	_proc_from = now
 	_sec_ft.append(ft)
 	if _driving:
 		_all_ft.append(ft)
+		_drive_s += ft / 1000.0
+		for k in [["(all physics)", _phys_us_was], ["(all process)", _proc_us_was]]:
+			_cost_us[k[0]] = int(_cost_us.get(k[0], 0)) + int(k[1])
+			_cost_n[k[0]] = int(_cost_n.get(k[0], 0)) + 1
 	if _vp_rid.is_valid():
 		var g := RenderingServer.viewport_get_measured_render_time_gpu(_vp_rid)
 		_gpu_sec.append(g)
@@ -312,6 +338,9 @@ func _world() -> Node:
 # ------------------------------------------------------------------ the bench drive
 
 var _driving := false
+var _drive_s := 0.0      ## seconds of frames while the bench drove (for costs())
+var _phys_us_was := 0
+var _proc_us_was := 0
 
 
 func _drive() -> void:
@@ -691,6 +720,7 @@ func _finish(w: Wasteland) -> void:
 		"fps_avg": snappedf(1000.0 / maxf(sum / maxf(s.size(), 1), 0.001), 0.1), "fps_1pct_low": snappedf(1000.0 / maxf(pct(s, 0.99), 0.001), 0.1),
 		"scene": _scene,
 		"route": _route_note, "soak_mem": _mem_rows, "arms_first_build_ms": _arms_ms, "arms_rearm_ms": _rearm_ms, "arms_prefetched_ms": _prefetched_ms, "foes_spawn_ms": _foes_ms,
+		"costs": costs(),
 	}
 	var f := FileAccess.open(path + ".summary.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(sm, "  "))
