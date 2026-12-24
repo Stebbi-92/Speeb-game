@@ -16,6 +16,7 @@ const STYLE := {
 	"lanternwell": {"parts": ["wall", "roof", "trim"], "vh": 8.0},
 	"kiln": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"mourners": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"gallowmere": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"shop": {"parts": ["cloth", "goods"], "vh": 4.0},   # (no town: the shops' awnings and goods, for every kit town)
 }
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
@@ -974,6 +975,12 @@ const PLAIN := {
 		"under": "boards_b", "cap": "beam2", "chimney": 0.5, "pot": "quoin2",
 		"weights": true,                                            # the thatch held down by stones on ropes
 		"mourning": true,                                           # grey and black cloth over the door, grave-tags by it
+	},	"gallowmere": {
+		"pitch": 0.75, "eave": 0.35, "verge": 0.25,                 # dark slate
+		"corner": "posts", "corner_strip": "beam", "plate": "beam4", # tar-sealed timber at the corners
+		"lintel": "beam3", "sill": "quoin2", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam", "chimney": 0.5, "pot": "iron",
 	},
 }
 

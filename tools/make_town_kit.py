@@ -959,6 +959,129 @@ def mourn_trim(out):
     save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
 
 
+# ------------------------------------------------------------------ Gallowmere
+
+BASALT = [hexc("#3A3936"), hexc("#2F2E2C"), hexc("#45433F"), hexc("#34322F")]
+DSLATE = [hexc("#2E3033"), hexc("#272A2D"), hexc("#35373A"), hexc("#2B2C2E")]
+MUD = hexc("#6B5E4C")
+TIDE = hexc("#A8A08E")      # the dried tide-line: a pale crust of silt and salt
+
+
+def tide_and_mud(col, hgt, rng, line_m):
+    """The mere's old waterline on a wall (rows from the bottom in metres): a pale crust band at line_m, silt
+    stained below it, cracked dried mud splashed up the foot."""
+    h, w = hgt.shape
+    yy = (h - 1 - np.arange(h))[:, None] / PX + np.zeros((1, w), np.float32)
+    wob = (noise(1, w, rng, 1.6)[0][None, :] - 0.5) * 0.12
+    band = (1.0 - smooth(np.abs(yy - line_m - wob), 0.0, 0.14)) * (0.5 + 0.6 * noise(h, w, rng, 1.4))
+    below = 1.0 - smooth(yy, line_m + wob - 0.05, line_m + wob + 0.02)
+    col = mix(col, col * 0.75 + MUD * 0.25, below * 0.6)
+    col = mix(col, TIDE * (0.85 + 0.2 * noise(h, w, rng, 1.0)[..., None]), np.clip(band, 0, 1) * 0.5)
+    foot = 1.0 - smooth(yy, 0.15, 0.55 + 0.15 * noise(h, w, rng, 1.8))
+    cell = noise(h, w, rng, 0.6)
+    crack = smooth(np.abs(np.sin(cell * 40.0)), 0.0, 0.12)
+    col = mix(col, MUD * (0.6 + 0.4 * crack[..., None]), foot * 0.85)
+    hgt = hgt + foot * crack * 0.003 + band * 0.001
+    return col, hgt
+
+
+def gallow_wall(out):
+    """Dark basalt rubble, 4 m wide (tiles along x) by 5 m tall, the ground at the bottom row: rough blocks in
+    rough courses, dark joints, the dried tide-line of the mere across it at 1.1 m, cracked mud at the foot."""
+    rng = np.random.default_rng(101)
+    h, w = 5 * PX, 4 * PX
+    bid, edge, up, n = masonry(h, w, rng, 0.16, 0.32, 0.22, 0.5, 3)
+    e = edge - (noise(h, w, rng, 1.6) - 0.5) * 12.0
+    inside = smooth(e, 1.0, 5.0)
+    pal = np.stack(BASALT)
+    hue = rng.integers(0, len(BASALT), n)
+    shade = rng.uniform(-0.12, 0.12, n).astype(np.float32)
+    pits = smooth(noise(h, w, rng, 0.6), 0.6, 0.75)        # the basalt's vesicles
+    col = pal[hue[bid]] * (1.0 + shade[bid][..., None]) * (0.85 + 0.25 * noise(h, w, rng, 1.2)[..., None]) * (1 - 0.3 * pits[..., None])
+    col = mix(hexc("#1C1B1A"), col, inside)
+    hgt = smooth(e, 1.0, 9.0) * 0.02 - pits * 0.002
+    col, hgt = tide_and_mud(col, hgt, rng, 1.1)
+    save(out, "wall", col, normal_from(hgt, 1.6), cavity(hgt, 5), np.clip(0.85 + 0.1 * pits, 0, 1))
+
+
+def gallow_roof(out):
+    """Dark slate, 4 m by 4 m tiling both ways, laid as Hesk's but near black and blue-grey, no lichen, a grey
+    bloom of dried silt where the rain has run."""
+    rng = np.random.default_rng(103)
+    h = w = 4 * PX
+    bid, edge, up, n = masonry(h, w, rng, 0.21, 0.23, 0.24, 0.42, 1, tile=True)
+    pal = np.stack(DSLATE)
+    hue = rng.integers(0, len(DSLATE), n)
+    shade = rng.uniform(-0.1, 0.1, n).astype(np.float32)
+    inside = smooth(edge - (noise(h, w, rng, 1.6) - 0.5) * 2.0, 0.8, 2.0)
+    col = pal[hue[bid]] * (1.0 + shade[bid][..., None]) * (0.92 + 0.12 * noise(h, w, rng, 0.7, sx=6.0)[..., None])
+    col *= (0.86 + 0.18 * up)[..., None]
+    col = mix(col * 0.55, col, inside)
+    col = mix(col, TIDE * 0.7, smooth(noise(h, w, rng, 1.5, sx=0.1, sy=1.0, lo=2.0), 0.65, 0.9) * 0.3)
+    hgt = (1.0 - up) * 0.006 + inside * 0.002
+    save(out, "roof", col, normal_from(hgt, 1.8), cavity(hgt, 4), np.clip(0.5 + 0.25 * noise(h, w, rng, 1.2), 0, 1))
+
+
+def gallow_trim(out):
+    """The trim sheet, laid out as Cinderwick's, all without colour: tar-sealed beams, tarred shutter boards and
+    plain dark boards, basalt, a tarred door with iron straps, iron, a tarred fascia; silt crusted on the low
+    edges."""
+    rng = np.random.default_rng(107)
+    W = 8 * PX
+    alb = np.zeros((W, W, 3), np.float32)
+    hgt = np.zeros((W, W), np.float32)
+    rough = np.zeros((W, W), np.float32)
+    metal = np.zeros((W, W), np.float32)
+    for i in range(4):
+        c, hh, _ = wood_strip(64, W, rng, TAR[i % 3] * 1.5)
+        alb[i * 64:(i + 1) * 64] = mix(c * 0.6, TAR[1], 0.45)
+        hgt[i * 64:(i + 1) * 64] = hh
+        rough[i * 64:(i + 1) * 64] = 0.5 + 0.2 * noise(64, W, rng, 1.0)
+    for y0, bh in ((256, 41), (512, 33)):
+        c, hh, seam = wood_strip(256, W, rng, TAR[2] * 1.7, boards=bh)
+        silt = smooth(noise(256, W, rng, 1.8), 0.65, 0.85)
+        alb[y0:y0 + 256] = mix(mix(c * 0.6, TAR[1], 0.35), TIDE * 0.8, silt * 0.35)
+        hgt[y0:y0 + 256] = hh
+        rough[y0:y0 + 256] = 0.55 + 0.3 * silt
+    for y0, q in ((768, 128), (896, 128)):
+        bid, edge, up, n = masonry(q, W, rng, 0.2, 0.26, 0.25, 0.5, 3)
+        e = edge - (noise(q, W, rng, 1.8) - 0.5) * 6.0
+        pal = np.stack(BASALT)
+        hue = rng.integers(0, len(BASALT), n)
+        st = pal[hue[bid]] * (0.85 + 0.3 * noise(q, W, rng, 1.2)[..., None]) * (0.9 if y0 == 896 else 1.05)
+        alb[y0:y0 + q] = mix(hexc("#1C1B1A"), st, smooth(e, 1.0, 4.0))
+        hgt[y0:y0 + q] = smooth(e, 1.0, 8.0) * 0.015
+        rough[y0:y0 + q] = 0.88
+    dh = 576
+    xs = np.arange(W)[None, :] * np.ones((dh, 1))
+    rel = xs % (0.15 * PX)
+    seam = smooth(np.minimum(rel, 0.15 * PX - rel), 0, 3)
+    grain = noise(dh, W, rng, 1.5, sx=1.0, sy=18.0, lo=2.0)
+    up_m = 2.25 - np.arange(dh)[:, None] / PX * np.ones((1, W))
+    col = mix(TAR[1], TAR[0] * 1.6, grain) * (0.6 + 0.4 * seam)[..., None]
+    silt = (1 - smooth(up_m, 0.0, 0.45)) * smooth(noise(dh, W, rng, 1.6), 0.3, 0.7)
+    col = mix(col, TIDE * 0.75, silt * 0.6)
+    strap = np.zeros((dh, W), np.float32)
+    for at in (0.35, 1.7):
+        strap = np.maximum(strap, 1.0 - smooth(np.abs(up_m - at), 0.03, 0.04))
+    col = mix(col, IRON * (0.8 + 0.3 * noise(dh, W, rng, 1.0)[..., None]), strap)
+    alb[1024:1600] = col
+    hgt[1024:1600] = seam * 0.003 + strap * 0.004
+    rough[1024:1600] = np.clip(0.55 + 0.3 * silt - 0.2 * strap, 0, 1)
+    metal[1024:1600] = strap * 0.7
+    ih = 192
+    rust = smooth(noise(ih, W, rng, 2.0), 0.5, 0.8)
+    alb[1600:1792] = mix(IRON * (0.85 + 0.3 * noise(ih, W, rng, 0.7)[..., None]), hexc("#5A4436"), rust * 0.4)
+    rough[1600:1792] = 0.6 + 0.3 * rust
+    metal[1600:1792] = 0.8 * (1 - rust)
+    eh = 256
+    c, hh, _ = wood_strip(eh, W, rng, TAR[0] * 1.5, knots=False)
+    alb[1792:] = mix(c * 0.6, TAR[1], 0.45)
+    hgt[1792:] = hh
+    rough[1792:] = 0.5
+    save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
+
+
 # ------------------------------------------------------------------ rugs
 
 # The bible's bright cloth: madder, indigo, ochre, a sea green, undyed cream, soot black
@@ -1125,6 +1248,7 @@ TOWNS = {
     "lanternwell": [lantern_wall, lantern_roof, lantern_trim],
     "kiln": [kiln_wall, kiln_roof, kiln_trim],
     "mourners": [mourn_wall, mourn_roof, mourn_trim],
+    "gallowmere": [gallow_wall, gallow_roof, gallow_trim],
     "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
     "shop": [shop_cloth, shop_goods],   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
 }
