@@ -8,14 +8,19 @@ extends RefCounted
 ## smoking chimney of the boiling house over them (day books, Cinderwick). The house's plan, floor, door
 ## spot, furniture and yard are the town's as before; only its shell comes from here.
 
-const KITS := ["cinderwick"]
+## Each kit's surfaces (one material each, textures painted by make_town_kit.py) and how many metres its wall
+## pictures stand (a wall's v runs up the building by that).
+const STYLE := {
+	"cinderwick": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"hesk": {"parts": ["stone", "lime", "roof", "trim"], "vh": 4.0},
+}
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
 const PX := 256.0         ## texels per metre, as painted
 const TRIM_PX := 2048.0   ## the trim sheet's size
 ## The trim sheet's strips: [first row, rows]. Each tiles along u (see make_town_kit.py)
 const TRIM := {
 	"beam": [0, 64], "beam2": [64, 64], "beam3": [128, 64], "beam4": [192, 64],
-	"boards": [256, 512], "quoin": [768, 128], "quoin2": [896, 128],
+	"boards": [256, 512], "boards_a": [256, 256], "boards_b": [512, 256], "quoin": [768, 128], "quoin2": [896, 128],
 	"door": [1024, 576], "iron": [1600, 192], "eave": [1792, 256],
 }
 const T := 0.36           ## the walls' thickness, centred on the plan's edge
@@ -33,11 +38,12 @@ const WIN_HI := 1.85
 static var _mats := {}
 static var _boil := {}
 static var built: Array = []   ## the houses built from a kit, for the checks
+static var count := {}         ## ...and how many of each town's
 
 
 ## Whether a town's houses are built from its own kit (and the setting lets them be).
 static func use(k: String) -> bool:
-	return k in KITS and Game.town_art
+	return STYLE.has(k) and Game.town_art
 
 
 ## The kit's three shared materials, loaded once.
@@ -45,7 +51,7 @@ static func mats(k: String) -> Dictionary:
 	if _mats.has(k):
 		return _mats[k]
 	var out := {}
-	for part in ["wall", "roof", "trim"]:
+	for part in STYLE[k].parts:
 		var m := ORMMaterial3D.new()
 		m.albedo_texture = load(TEX % [k, part, "albedo"])
 		m.normal_enabled = true
@@ -74,14 +80,16 @@ static func is_boil(w, k: String, b: Dictionary) -> bool:
 
 # ------------------------------------------------------------------ the mesh
 
-## The three surfaces of one building, filled triangle by triangle.
+## The surfaces of one building (a kit's parts), filled triangle by triangle.
 class Mesher:
 	var st := {}
 	var used := {}   ## the surfaces given any triangle (an empty one is left out of the mesh)
 	var col := Color.WHITE   ## the colour every vertex is given, unless one is passed (soot, a house's own tint)
+	var vh := 5.0            ## metres of wall in its picture, up the wall
 
-	func _init() -> void:
-		for p in ["wall", "roof", "trim"]:
+	func _init(parts: Array = ["wall", "roof", "trim"], wall_m := 5.0) -> void:
+		vh = wall_m
+		for p in parts:
 			var s := SurfaceTool.new()
 			s.begin(Mesh.PRIMITIVE_TRIANGLES)
 			st[p] = s
@@ -177,7 +185,7 @@ class Mesher:
 
 	func commit(mats: Dictionary) -> ArrayMesh:
 		var am := ArrayMesh.new()
-		for p in ["wall", "roof", "trim"]:
+		for p in st:
 			if not used.has(p):
 				continue
 			var s: SurfaceTool = st[p]
@@ -326,6 +334,7 @@ static func cinder_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D:
 	mi.name = "Kit"
 	n.add_child(mi)
 	built.append(mi)
+	count[k] = int(count.get(k, 0)) + 1
 	return roof_h
 
 
@@ -456,15 +465,16 @@ static func fb_box(fb: StaticBody3D, size: Vector3, at: Vector3) -> void:
 ## One wall: from `start` along `along` for L metres, its outer face toward `out`, H high (and a gable rising
 ## to `peak` over its middle), with openings cut in it. The faces are cut on a grid through the openings'
 ## edges, so soot can be painted in the vertex colours above each one. Adds its boxes to fb.
-static func _wall(m: Mesher, fb: StaticBody3D, start: Vector3, along: Vector3, out: Vector3, L: float, peak: float, opens: Array, uoff: float) -> void:
+static func _wall(m: Mesher, fb: StaticBody3D, start: Vector3, along: Vector3, out: Vector3, L: float, peak: float, opens: Array, uoff: float,
+		part := "wall", hgt := H, foot := -0.04, low := -1.0) -> void:
 	var xs := [0.0, L]
-	var ys := [-0.04, H]   # (down to the plinth's top, a hand below the floor's)
+	var ys := [foot, hgt]   # (on the ground: down to the plinth's top, a hand below the floor's)
 	var x := 0.75
 	while x < L - 0.2:
 		xs.append(x)
 		x += 0.75
 	var y := 0.5
-	while y < H - 0.1:
+	while y < hgt - 0.1:
 		ys.append(y)
 		y += 0.5
 	for o in opens:
@@ -483,7 +493,9 @@ static func _wall(m: Mesher, fb: StaticBody3D, start: Vector3, along: Vector3, o
 			var k: float = exp(-dx * dx) * clampf(1.0 - (py - top) / 1.2, 0.0, 1.0)
 			c = c.darkened(k * (0.45 if o[4] == "door" else 0.3))
 		return c
-	var uv := func(px: float, py: float) -> Vector2: return Vector2((px + uoff) / 4.0, 1.0 - py / 5.0)
+	var vh := m.vh
+	var y0w := start.y
+	var uv := func(px: float, py: float) -> Vector2: return Vector2((px + uoff) / 4.0, 1.0 - (py + y0w) / vh)
 	for i in xs.size() - 1:
 		var x0: float = xs[i]
 		var x1: float = xs[i + 1]
@@ -501,18 +513,18 @@ static func _wall(m: Mesher, fb: StaticBody3D, start: Vector3, along: Vector3, o
 			if hole:
 				continue
 			var cs := [soot.call(x0, y0), soot.call(x1, y0), soot.call(x1, y1), soot.call(x0, y1)]
-			m.quad("wall", [at.call(x0, y0, 1.0), at.call(x1, y0, 1.0), at.call(x1, y1, 1.0), at.call(x0, y1, 1.0)],
+			m.quad(part, [at.call(x0, y0, 1.0), at.call(x1, y0, 1.0), at.call(x1, y1, 1.0), at.call(x0, y1, 1.0)],
 				[uv.call(x0, y0), uv.call(x1, y0), uv.call(x1, y1), uv.call(x0, y1)], out, cs)
 			# within: the same blocks, plain, without the weather's marks
-			m.quad("wall", [at.call(x0, y0, -1.0), at.call(x1, y0, -1.0), at.call(x1, y1, -1.0), at.call(x0, y1, -1.0)],
+			m.quad(part, [at.call(x0, y0, -1.0), at.call(x1, y0, -1.0), at.call(x1, y1, -1.0), at.call(x0, y1, -1.0)],
 				[uv.call(x0, y0), uv.call(x1, y0), uv.call(x1, y1), uv.call(x0, y1)], -out)
 	# the gable, both faces
 	if peak > 0.0:
 		for side in [1.0, -1.0]:
-			var a: Vector3 = at.call(0.0, H, side)
-			var b: Vector3 = at.call(L, H, side)
-			var c: Vector3 = at.call(L * 0.5, H + peak, side)
-			m.tri("wall", a, b, c, uv.call(0.0, H), uv.call(L, H), uv.call(L * 0.5, H + peak), out * side)
+			var a: Vector3 = at.call(0.0, hgt, side)
+			var b: Vector3 = at.call(L, hgt, side)
+			var c: Vector3 = at.call(L * 0.5, hgt + peak, side)
+			m.tri(part, a, b, c, uv.call(0.0, hgt), uv.call(L, hgt), uv.call(L * 0.5, hgt + peak), out * side)
 	# the reveals round each opening, salt block cut back to the frame
 	for o in opens:
 		var x0: float = o[0]
@@ -525,7 +537,7 @@ static func _wall(m: Mesher, fb: StaticBody3D, start: Vector3, along: Vector3, o
 		for e in pr:
 			var p: Vector2 = e[0]
 			var q: Vector2 = e[1]
-			m.quad("wall", [at.call(p.x, p.y, 1.0), at.call(q.x, q.y, 1.0), at.call(q.x, q.y, -1.0), at.call(p.x, p.y, -1.0)],
+			m.quad(part, [at.call(p.x, p.y, 1.0), at.call(q.x, q.y, 1.0), at.call(q.x, q.y, -1.0), at.call(p.x, p.y, -1.0)],
 				[uv.call(p.x, p.y), uv.call(q.x, q.y), uv.call(q.x, q.y) + Vector2(T / 4.0, 0), uv.call(p.x, p.y) + Vector2(T / 4.0, 0)], e[2])
 	# its boxes: whole where nothing is cut, around the openings where something is
 	var cuts := [0.0, L]
@@ -538,13 +550,376 @@ static func _wall(m: Mesher, fb: StaticBody3D, start: Vector3, along: Vector3, o
 		if x1 - x0 < 0.01:
 			continue
 		var mid := (x0 + x1) * 0.5
-		var spans := [[-1.0, H]]   # from below the floor (the slope's footing is the plinth's), to the top
+		var spans := [[low, hgt]]   # from below the floor (the slope's footing is the plinth's), to the top
 		for o in opens:
 			if mid > o[0] and mid < o[0] + o[2]:
-				spans = [[-1.0, o[1]], [o[1] + o[3], H]]
+				spans = [[low, o[1]], [o[1] + o[3], hgt]]
 		for sp in spans:
 			if sp[1] - sp[0] < 0.02:
 				continue
 			var c: Vector3 = start + along * mid + Vector3(0, (sp[0] + sp[1]) * 0.5, 0)
 			var sz := along.abs() * (x1 - x0) + Vector3(0, sp[1] - sp[0], 0) + out.abs() * T
 			fb_box(fb, sz, c)
+
+
+# ------------------------------------------------------------------ the town's hooks
+
+## Whether a town's kit houses lay their own upper floor (and the town leaves out its ceiling).
+static func two_storey(k: String) -> bool:
+	return k == "hesk"
+
+
+## Builds a kit house's shell (and, for two storeys, the upper floor) for the town's _town_house (w: WTownBuild).
+## Returns the roof's height over (x, z) above the walls' top, for what must clear it.
+static func house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator, b: Dictionary) -> Callable:
+	if k == "hesk":
+		return hesk_house(w, k, n, fb, W, D, door_x, rr)
+	return cinder_house(w, k, n, fb, W, D, door_x, rr, is_boil(w, k, b))
+
+
+## Furnishes a kit house that is not an ordinary home (the boiling house), or one whose rooms the kit lays
+## out itself (Hesk's two storeys). False: the town furnishes it as any house.
+static func inside(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, rr: RandomNumberGenerator, b: Dictionary) -> bool:
+	if k == "cinderwick" and is_boil(w, k, b):
+		boil_inside(w, k, n, fb, W, D, rr)
+		return true
+	if k == "hesk":
+		hesk_inside(w, n, W, D, rr)
+		return true
+	return false
+
+
+# ------------------------------------------------------------------ Saint Hesk's Crossing
+
+## Hesk's townhouse (art bible, Town kits): two storeys, the ground one of dressed grey stone, the upper one
+## limewashed; a steep slate roof; pale stone quoins up the corners and a string course between the storeys;
+## indigo shutters and an indigo door with brass. Inside, a stair of oak along the back wall up to a boarded
+## upper floor, open under the rafters.
+const HK_UP := 2.7        ## the upper storey's walls, from the floor to the eaves
+const HK_PITCH := 1.0     ## 45 degrees: a steep roof to shed the rain
+const HK_FLOOR := 3.12    ## the upper floor's top, where the town's ceilings are
+const HK_STAIR_W := 1.05
+const HK_STEPS := 16      ## risers from the ground floor to the upper one
+const HK_TREAD := 0.25
+const HK_LIME := [Color(1, 1, 1), Color(1.0, 0.97, 0.9), Color(0.98, 0.95, 0.88), Color(1.0, 0.94, 0.88), Color(0.95, 0.96, 0.98)]
+
+
+static func hesk_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator) -> Callable:
+	var m := Mesher.new(STYLE[k].parts, float(STYLE[k].vh))
+	var stone := Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.1))
+	var lime: Color = HK_LIME[rr.randi() % HK_LIME.size()]
+	var xo := W * 0.5 + T * 0.5
+	var zo := D * 0.5 + T * 0.5
+	var H1 := H
+	var top := H1 + HK_UP
+	var rise := zo * HK_PITCH
+	# Which way the stair climbs along the back wall: toward +x (s = 1) or -x
+	var s := 1.0 if rr.randf() < 0.5 else -1.0
+	n.set_meta("hesk_stair", s)
+	var win := func(at_x: float, lo: float, hi: float) -> Array: return [at_x - WIN_W * 0.5, lo, WIN_W, hi - lo, "window"]
+	# The openings. Ground: the door, windows either side; none at the back, where the stair runs.
+	var cells := int(round(W / 3.0))
+	var dcells := int(round(D / 3.0))
+	var door_i := int((door_x + W * 0.5) / 3.0)
+	var g_front: Array = [[door_x + xo - DOOR_W * 0.5, 0.0, DOOR_W, DOOR_H, "door"]]
+	var u_front: Array = []
+	var u_back: Array = []
+	for i in cells:
+		var cx := T * 0.5 + (i + 0.5) * 3.0
+		if i != door_i and rr.randf() < 0.85:
+			g_front.append(win.call(cx, WIN_LO, WIN_HI))
+		if rr.randf() < 0.9:
+			u_front.append(win.call(cx, 0.75, 1.85))
+		if rr.randf() < 0.5:
+			u_back.append(win.call(cx, 0.75, 1.85))
+	var g_sides := [[], []]
+	for si in 2:
+		for j in dcells:
+			if rr.randf() < 0.45:
+				g_sides[si].append(win.call((j + 0.5) * 3.0, WIN_LO, WIN_HI))
+	# Ground storey, stone, its top a little into the string course
+	m.col = stone
+	_wall(m, fb, Vector3(-xo, 0, D * 0.5), Vector3.RIGHT, Vector3.BACK, 2.0 * xo, 0.0, g_front, 0.0, "stone", H1)
+	_wall(m, fb, Vector3(xo, 0, -D * 0.5), Vector3.LEFT, Vector3.FORWARD, 2.0 * xo, 0.0, [], 1.3, "stone", H1)
+	_wall(m, fb, Vector3(W * 0.5, 0, D * 0.5 - T * 0.5), Vector3.FORWARD, Vector3.RIGHT, D - T, 0.0, g_sides[0], 2.1, "stone", H1)
+	_wall(m, fb, Vector3(-W * 0.5, 0, -D * 0.5 + T * 0.5), Vector3.BACK, Vector3.LEFT, D - T, 0.0, g_sides[1], 3.7, "stone", H1)
+	# Upper storey, limewashed, the gables on the sides
+	m.col = lime
+	_wall(m, fb, Vector3(-xo, H1, D * 0.5), Vector3.RIGHT, Vector3.BACK, 2.0 * xo, 0.0, u_front, 0.4, "lime", HK_UP, 0.0, 0.0)
+	_wall(m, fb, Vector3(xo, H1, -D * 0.5), Vector3.LEFT, Vector3.FORWARD, 2.0 * xo, 0.0, u_back, 2.2, "lime", HK_UP, 0.0, 0.0)
+	_wall(m, fb, Vector3(W * 0.5, H1, D * 0.5 - T * 0.5), Vector3.FORWARD, Vector3.RIGHT, D - T, rise, [], 1.1, "lime", HK_UP, 0.0, 0.0)
+	_wall(m, fb, Vector3(-W * 0.5, H1, -D * 0.5 + T * 0.5), Vector3.BACK, Vector3.LEFT, D - T, rise, [], 3.1, "lime", HK_UP, 0.0, 0.0)
+	m.col = stone
+	# The string course between the storeys, and an oak plate under the eaves
+	for sz in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), Vector3(0, H1 + 0.02, sz * D * 0.5)), Vector3(2.0 * xo + 0.1, 0.22, T + 0.1), 0.03, "quoin2", rr.randf())
+		m.cbox(Transform3D(Basis(), Vector3(0, top + 0.05, sz * D * 0.5)), Vector3(2.0 * xo - 0.1, 0.12, T + 0.04), 0.03, "beam4", rr.randf())
+	for sx in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), Vector3(sx * W * 0.5, H1 + 0.02, 0)), Vector3(T + 0.1, 0.22, D - T - 0.02), 0.03, "quoin2", rr.randf())
+	# Quoins up both storeys, long one way and then the other
+	var courses := 12
+	var ch := top / courses
+	for cx in [-1.0, 1.0]:
+		for cz in [-1.0, 1.0]:
+			for i in courses:
+				var long_x: bool = (i % 2 == 0) == (cx * cz > 0.0)
+				var L := 0.62 + rr.randf_range(-0.05, 0.05)
+				var S := T + 0.05
+				var size := Vector3(L, ch - 0.012, S) if long_x else Vector3(S, ch - 0.012, L)
+				var at := Vector3(cx * (xo + 0.025 - size.x * 0.5), (i + 0.5) * ch, cz * (zo + 0.025 - size.z * 0.5))
+				m.cbox(Transform3D(Basis(), at), size, 0.03, "quoin" if i % 2 == 0 else "quoin2", rr.randf())
+	# The door: a dressed stone surround, a step, the indigo door open into the room
+	var fz := D * 0.5
+	m.cbox(Transform3D(Basis(), Vector3(door_x, DOOR_H + 0.13, fz + 0.02)), Vector3(DOOR_W + 0.6, 0.3, T + 0.1), 0.03, "quoin", rr.randf())
+	for sx in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), Vector3(door_x + sx * (DOOR_W * 0.5 + 0.1), DOOR_H * 0.5, fz + 0.02)), Vector3(0.2, DOOR_H, T + 0.08), 0.02, "quoin2", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(door_x, 0.03, fz + 0.08)), Vector3(DOOR_W + 0.5, 0.08, T + 0.25), 0.02, "quoin", rr.randf())
+	m.col = Color.WHITE
+	var hinge := Vector3(door_x - DOOR_W * 0.5 + 0.02, 0, fz - T * 0.5 - 0.03)
+	var leaf := Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.15), hinge) * Transform3D(Basis(), Vector3(0.5, 1.0, 0))
+	m.cbox(leaf, Vector3(1.0, 2.0, 0.06), 0.01, "door", rr.randf() * 0.3)
+	m.cbox(leaf * Transform3D(Basis(), Vector3(0.38, 0.05, 0.05)), Vector3(0.06, 0.12, 0.04), 0.01, "iron")
+	# The windows, stone below, limewash above: a stone lintel and sill, an oak frame, indigo shutters
+	var walls := [
+		[g_front, Vector3(-xo, 0, fz), Vector3.RIGHT, Vector3.BACK],
+		[g_sides[0], Vector3(W * 0.5, 0, fz - T * 0.5), Vector3.FORWARD, Vector3.RIGHT],
+		[g_sides[1], Vector3(-W * 0.5, 0, -fz + T * 0.5), Vector3.BACK, Vector3.LEFT],
+		[u_front, Vector3(-xo, H1, fz), Vector3.RIGHT, Vector3.BACK],
+		[u_back, Vector3(xo, H1, -fz), Vector3.LEFT, Vector3.FORWARD]]
+	for spec in walls:
+		var along: Vector3 = spec[2]
+		var out: Vector3 = spec[3]
+		var bs := Basis(along, Vector3.UP, out)
+		for o in spec[0]:
+			if o[4] != "window":
+				continue
+			var lo: float = o[1]
+			var hi: float = o[1] + o[3]
+			var c: Vector3 = spec[1] + along * (float(o[0]) + float(o[2]) * 0.5)
+			m.col = stone
+			m.cbox(Transform3D(bs, c + Vector3(0, hi + 0.1, 0) + out * 0.02), Vector3(WIN_W + 0.4, 0.2, T + 0.08), 0.03, "quoin", rr.randf())
+			m.cbox(Transform3D(bs, c + Vector3(0, lo - 0.03, 0) + out * 0.05), Vector3(WIN_W + 0.3, 0.09, T + 0.14), 0.02, "quoin2", rr.randf())
+			m.col = Color.WHITE
+			for sx in [-1.0, 1.0]:
+				m.cbox(Transform3D(bs, c + along * sx * (WIN_W * 0.5 - 0.05) + Vector3(0, (lo + hi) * 0.5, 0)), Vector3(0.08, hi - lo, T * 0.5), 0.015, "beam4", rr.randf())
+				var sh_c: Vector3 = c + along * sx * (WIN_W * 0.5 + 0.12 + WIN_W * 0.25) + out * (T * 0.5 + 0.03) + Vector3(0, (lo + hi) * 0.5, 0)
+				m.cbox(Transform3D(bs, sh_c), Vector3(WIN_W * 0.5, hi - lo + 0.04, 0.04), 0.01, "boards_a", rr.randf())
+			m.cbox(Transform3D(bs, c + Vector3(0, lo + 0.02, 0)), Vector3(WIN_W - 0.08, 0.06, T * 0.5), 0.015, "beam4", rr.randf())
+	# The upper floor, and the stair up to it
+	m.col = Color.WHITE
+	_hesk_floor(m, fb, W, D, s, rr)
+	# The roof: slate, steep, an oak soffit under the eaves, lead along the ridge
+	m.col = Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.08))
+	var roof_top := _roof(m, xo, zo, top, HK_PITCH, 0.35, 0.25, "boards_b", "iron", rr)
+	var roof_h := func(_x: float, z: float) -> float: return maxf(roof_top - top - absf(z) * HK_PITCH, 0.0)
+	# Chimneys of dressed stone, soot-streaked: a stack up the inside of a gable wall from the upper floor (away
+	# from the stair's head) and out through the ridge; a pot of iron on each
+	m.col = stone
+	var nch := 2 if W > 7.0 and rr.randf() < 0.4 else 1
+	for ci in nch:
+		var cx := (-s if ci == 0 else s) * (W * 0.5 - T * 0.5 - 0.3)
+		var cz := 0.0
+		var foot := HK_FLOOR
+		var head := roof_top + 0.9
+		var nc := int(ceil((head - foot) / 0.45))
+		for i in nc:
+			var y := foot + (i + 0.5) * (head - foot) / nc
+			var soot := clampf(float(i - nc + 4) / 4.0, 0.0, 1.0)
+			m.col = stone.darkened(0.5 * soot)
+			m.cbox(Transform3D(Basis(), Vector3(cx, y, cz)), Vector3(0.6, (head - foot) / nc - 0.01, 0.8), 0.02, "quoin" if i % 2 else "quoin2", rr.randf())
+		m.col = stone.darkened(0.45)
+		m.cbox(Transform3D(Basis(), Vector3(cx, head + 0.05, cz)), Vector3(0.72, 0.1, 0.92), 0.02, "quoin")
+		m.col = Color.WHITE
+		m.cbox(Transform3D(Basis(), Vector3(cx, head + 0.25, cz)), Vector3(0.22, 0.3, 0.22), 0.03, "iron", rr.randf())
+		fb_box(fb, Vector3(0.6, head - foot, 0.8), Vector3(cx, (head + foot) * 0.5, cz))
+		if w._town_smokes < 3:
+			w._town_smokes += 1
+			w._smoke(n.position + Vector3(cx, head + 0.5, cz).rotated(Vector3.UP, n.rotation.y))
+	var mi := MeshInstance3D.new()
+	mi.mesh = m.commit(mats(k))
+	mi.name = "Kit"
+	n.add_child(mi)
+	built.append(mi)
+	count[k] = int(count.get(k, 0)) + 1
+	# The upper room's own light
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.78, 0.52)
+	l.light_energy = 0.7
+	l.omni_range = 5.5
+	l.position = Vector3(0, HK_FLOOR + 1.9, D * 0.15)
+	n.add_child(l)
+	return roof_h
+
+
+## Where the stair stands, as [low x, high x (where it meets the floor), its back z, its front z].
+static func _hesk_stair(W: float, D: float, s: float) -> Array:
+	var run := (HK_STEPS - 1) * HK_TREAD
+	var x1 := s * (W * 0.5 - T * 0.5 - 1.0)
+	var x0 := x1 - s * run
+	var zb := -D * 0.5 + T * 0.5
+	return [x0, x1, zb, zb + HK_STAIR_W]
+
+
+## The boarded upper floor (its top at HK_FLOOR, joists beneath), with the stairwell left open along the back
+## wall and a rail round it; and the oak stair up, its steps solid to the ground, a ramp under the feet.
+static func _hesk_floor(m: Mesher, fb: StaticBody3D, W: float, D: float, s: float, rr: RandomNumberGenerator) -> void:
+	var st := _hesk_stair(W, D, s)
+	var hx0 := minf(st[0], st[1])
+	var hx1 := maxf(st[0], st[1])
+	var zb: float = st[2]
+	var zf: float = st[3]
+	var hw := W * 0.5
+	var hd := D * 0.5
+	var y1 := HK_FLOOR
+	var y0 := HK_FLOOR - 0.06
+	var strips := ["beam", "beam2", "beam3", "beam4"]
+	# Boards along x, a quarter metre each, across the floor from the back wall to the front: each row whole,
+	# but those over the stairwell cut round it
+	var z := -hd
+	var row := 0
+	while z < hd - 0.001:
+		var z2 := minf(z + 0.25, hd)
+		var spans := [[-hw, hw]]
+		if z2 > zb + 0.001 and z < zf - 0.001:
+			spans = [[-hw, hx0], [hx1, hw]]
+		for sp in spans:
+			if sp[1] - sp[0] < 0.01:
+				continue
+			var a := Vector3(sp[0], y1, z)
+			var b := Vector3(sp[1], y1, z2)
+			var r: Array = TRIM[strips[row % 4]]
+			var v0 := (float(r[0]) + 1.0) / TRIM_PX
+			var v1 := (float(r[0]) + float(r[1]) - 2.0) / TRIM_PX
+			var u0 := rr.randf() * 2.0
+			var u1 := u0 + (b.x - a.x) * PX / TRIM_PX
+			m.quad("trim", [Vector3(a.x, y1, a.z), Vector3(b.x, y1, a.z), Vector3(b.x, y1, b.z), Vector3(a.x, y1, b.z)],
+				[Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)], Vector3.UP)
+			m.quad("trim", [Vector3(a.x, y0, a.z), Vector3(b.x, y0, a.z), Vector3(b.x, y0, b.z), Vector3(a.x, y0, b.z)],
+				[Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)], Vector3.DOWN)
+		z = z2
+		row += 1
+	# the boards' edge round the stairwell, and the joists under the floor, front to back, cut at the well
+	for e in [[Vector3((hx0 + hx1) * 0.5, (y0 + y1) * 0.5, zf), Vector3(hx1 - hx0, y1 - y0, 0.02)],
+			[Vector3(st[0], (y0 + y1) * 0.5, (zb + zf) * 0.5), Vector3(0.02, y1 - y0, zf - zb)]]:
+		m.cbox(Transform3D(Basis(), e[0]), e[1], 0.0, "beam2")
+	m.cbox(Transform3D(Basis(), Vector3((hx0 + hx1) * 0.5, y0 - 0.09, zf + 0.08)), Vector3(hx1 - hx0 + 0.16, 0.18, 0.16), 0.02, "beam", rr.randf())
+	var jx := -hw + T * 0.5 + 0.5
+	while jx < hw - T * 0.5 - 0.3:
+		var back := -hd + T * 0.5
+		if jx > hx0 - 0.1 and jx < hx1 + 0.1:
+			back = zf + 0.16
+		m.cbox(Transform3D(Basis(), Vector3(jx, y0 - 0.09, (back + hd - T * 0.5) * 0.5)), Vector3(0.12, 0.18, hd - T * 0.5 - back), 0.02, "beam3", rr.randf())
+		jx += 1.0
+	# its boxes: the floor before the well, and beside it at either end
+	fb_box(fb, Vector3(W, 0.12, hd - zf), Vector3(0, y1 - 0.06, (zf + hd) * 0.5))
+	for sp in [[-hw, hx0], [hx1, hw]]:
+		if sp[1] - sp[0] > 0.02:
+			fb_box(fb, Vector3(sp[1] - sp[0], 0.12, zf + hd), Vector3((sp[0] + sp[1]) * 0.5, y1 - 0.06, (zf - hd) * 0.5))
+	# The rail round the well, on the floor: along its open side, and across its low end
+	var ry := y1 + 0.95
+	var rz := zf + 0.05
+	m.cbox(Transform3D(Basis(), Vector3((hx0 + hx1) * 0.5, ry, rz)), Vector3(hx1 - hx0 + 0.08, 0.08, 0.08), 0.015, "beam", rr.randf())
+	var nposts := int(ceil((hx1 - hx0) / 0.9))
+	for i in nposts + 1:
+		var px := hx0 + (hx1 - hx0) * float(i) / nposts
+		m.cbox(Transform3D(Basis(), Vector3(px, (y1 + ry) * 0.5, rz)), Vector3(0.08, ry - y1, 0.08), 0.015, "beam2", rr.randf())
+	var ex: float = st[0] - s * 0.05
+	m.cbox(Transform3D(Basis(), Vector3(ex, ry, (zb + rz) * 0.5)), Vector3(0.08, 0.08, rz - zb), 0.015, "beam", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(ex, (y1 + ry) * 0.5, (zb + rz) * 0.5)), Vector3(0.06, ry - y1, 0.06), 0.015, "beam2", rr.randf())
+	fb_box(fb, Vector3(hx1 - hx0, 1.0, 0.1), Vector3((hx0 + hx1) * 0.5, y1 + 0.5, rz))
+	fb_box(fb, Vector3(0.1, 1.0, rz - zb), Vector3(ex, y1 + 0.5, (zb + rz) * 0.5))
+	# The stair: oak steps, each solid down to the floor, climbing toward s
+	var r := HK_FLOOR / HK_STEPS
+	var sw := HK_STAIR_W
+	var zc := zb + sw * 0.5
+	for i in HK_STEPS - 1:
+		var x_a: float = st[0] + s * i * HK_TREAD
+		var tp := (i + 1) * r
+		m.cbox(Transform3D(Basis(), Vector3(x_a + s * HK_TREAD * 0.5, tp * 0.5, zc)), Vector3(HK_TREAD - 0.004, tp, sw), 0.012, strips[i % 4], rr.randf())
+	# the feet's ramp along the nosings, from the floor before the first step to the upper floor's edge
+	var p0 := Vector2(st[0] - s * HK_TREAD, 0.0)
+	var p1 := Vector2(st[1], HK_FLOOR)
+	var len := p0.distance_to(p1)
+	var ang := atan2(HK_FLOOR, absf(p1.x - p0.x))
+	var nrm := Vector2(-s * sin(ang), cos(ang))
+	var mid := (p0 + p1) * 0.5 - nrm * 0.1
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(len, 0.2, sw)
+	cs.shape = bx
+	cs.position = Vector3(mid.x, mid.y, zc)
+	cs.rotation.z = s * ang
+	fb.add_child(cs)
+	# ...and the steps' bulk under it, so nothing walks into the stair's side
+	for g in 5:
+		var i0 := g * 3
+		var xa: float = st[0] + s * i0 * HK_TREAD
+		var xb: float = st[0] + s * minf(i0 + 3, HK_STEPS - 1) * HK_TREAD
+		var tp := (i0 + 1) * r - 0.02
+		fb_box(fb, Vector3(absf(xb - xa), tp, sw), Vector3((xa + xb) * 0.5, tp * 0.5, zc))
+
+
+## A pitched roof over walls whose outer corners are at ±xo, ±zo, its eaves at `base`, its ridge along x:
+## two slopes of the roof surface, a soffit of `under` boards beneath them, a fascia at each eave, verges at
+## the gables, a `cap` along the ridge. Returns the slopes' top over the ridge line.
+static func _roof(m: Mesher, xo: float, zo: float, base: float, pitch: float, eave: float, verge: float, under: String, cap: String, rr: RandomNumberGenerator) -> float:
+	var rise := zo * pitch
+	var run := zo + eave
+	var top := base + rise + SLAB / cos(atan(pitch))
+	var rx := xo + verge
+	var slope := sqrt(run * run + (run * pitch) * (run * pitch))
+	for s in [-1.0, 1.0]:
+		var eave_y := top - run * pitch
+		var ridge := [Vector3(-rx, top, 0), Vector3(rx, top, 0)]
+		var ev := [Vector3(-rx, eave_y, s * run), Vector3(rx, eave_y, s * run)]
+		var up := Vector3(0, 1, s * pitch).normalized()
+		var u0 := rr.randf() * 4.0
+		m.quad("roof", [ridge[0], ridge[1], ev[1], ev[0]], [Vector2(u0 - rx / 4.0, 0), Vector2(u0 + rx / 4.0, 0), Vector2(u0 + rx / 4.0, slope / 4.0), Vector2(u0 - rx / 4.0, slope / 4.0)], up)
+		var dn := -up * SLAB
+		var ub: Array = TRIM[under]
+		var bv0: float = float(ub[0]) / TRIM_PX
+		var bv1: float = float(ub[0] + ub[1] - 1) / TRIM_PX
+		var uu := 2 * rx * PX / TRIM_PX
+		m.quad("trim", [ridge[0] + dn, ridge[1] + dn, ev[1] + dn, ev[0] + dn], [Vector2(0, bv0), Vector2(uu, bv0), Vector2(uu, bv1), Vector2(0, bv1)], -up)
+		var et: Array = TRIM["eave"]
+		var e0: float = float(et[0]) / TRIM_PX
+		var e1: float = float(et[0] + 90) / TRIM_PX
+		m.quad("trim", [ev[0], ev[1], ev[1] + dn - Vector3(0, 0.05, 0), ev[0] + dn - Vector3(0, 0.05, 0)], [Vector2(0, e0), Vector2(uu, e0), Vector2(uu, e1), Vector2(0, e1)], Vector3(0, -pitch, s).normalized())
+		for gx in [-1.0, 1.0]:
+			var a := Vector3(gx * rx, top, 0)
+			var b := Vector3(gx * rx, eave_y, s * run)
+			m.quad("trim", [a, b, b + dn, a + dn], [Vector2(0, e0), Vector2(slope * PX / TRIM_PX, e0), Vector2(slope * PX / TRIM_PX, e1), Vector2(0, e1)], Vector3(gx, 0, 0))
+	m.cbox(Transform3D(Basis(), Vector3(0, top + 0.03, 0)), Vector3(2 * rx + 0.06, 0.14, 0.3), 0.04, cap, rr.randf())
+	return top
+
+
+## Hesk's two rooms: below, where the household eats and cooks (table and chairs, the stove, a dresser, a
+## rug); above, where it sleeps (a bed, a chest, a rug), under the rafters. The stair along the back wall
+## is kept clear.
+static func hesk_inside(w, n: Node3D, W: float, D: float, rr: RandomNumberGenerator) -> void:
+	var s: float = n.get_meta("hesk_stair", 1.0)
+	var st := _hesk_stair(W, D, s)
+	var zf: float = st[3]
+	# Below: the table toward the low end of the stair's side, the stove by the front wall at the high end
+	var tx := -s * (W * 0.5 - 1.5)
+	var tz := (zf + D * 0.5) * 0.5 - 0.2
+	w._furnish(n, "table", Vector3(tx, 0, tz), PI * 0.5)
+	WDress.table_top(n, Vector3(tx, 0.76, tz), PI * 0.5, rr)
+	w._furnish(n, "chair", Vector3(tx, 0, tz + 1.1), PI)
+	if rr.randf() < 0.6:
+		w._furnish(n, "chair", Vector3(tx + s * 0.9, 0, tz), -PI * 0.5 * s)
+	var sv := Vector3(s * (W * 0.5 - 0.6), 0, D * 0.5 - 1.3)
+	w._furnish(n, "stove", sv, -PI * 0.5 * s)
+	WDress.kp(n, "food", "pot-stew" if rr.randf() < 0.6 else "frying-pan", sv + Vector3(0, 0.99, 0), rr.randf() * TAU, 0.8, false, Vector3.ZERO, 60.0)
+	if D > 7.0:
+		w._furnish(n, "shelf", Vector3(-s * (W * 0.5 - 0.6), 0, zf + 0.9), PI * 0.5 * -s)
+	if rr.randf() < 0.7:
+		w._furnish(n, "rug", Vector3(0.2 * s, 0.02, (zf + D * 0.5) * 0.5), rr.randf() * 0.3)
+	# Above: the bed in the front corner away from the stair's head, a rug, a shelf by the gable
+	var up := HK_FLOOR
+	w._furnish(n, "bed", Vector3(-s * (W * 0.5 - 1.1), up, D * 0.5 - 1.3), PI)
+	if rr.randf() < 0.8:
+		w._furnish(n, "rug", Vector3(0.0, up + 0.02, (zf + D * 0.5) * 0.5 + 0.3), rr.randf() * 0.3)
+	w._furnish(n, "shelf", Vector3(s * (W * 0.5 - 0.6), up, D * 0.5 - 1.2), -PI * 0.5 * s)
+	if rr.randf() < 0.4:
+		w._furnish(n, "floorlamp", Vector3(-s * (W * 0.5 - 0.5), up, zf + 0.6), 0.0)
