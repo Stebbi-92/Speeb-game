@@ -1,7 +1,8 @@
 class_name WFurniture
 extends RefCounted
 ## The furniture of the towns' homes and inns (with the new town buildings on, Game.town_art): photographed
-## pieces (Poly Haven, CC0, in assets/models/home/) and rugs woven in the bible's dyes (painted by
+## pieces (Poly Haven, CC0, in assets/models/home/), painted over in the art bible's painted style by
+## tools/paint_furniture.py (their glTFs point at the <name>_paint_*_1k.jpg maps it writes), and rugs woven in the bible's dyes (painted by
 ## tools/make_town_kit.py rugs), in place of the flat-coloured pieces of the build kit. Each kind has a few
 ## pieces, and each house takes its own, so no two homes are furnished quite alike.
 ##

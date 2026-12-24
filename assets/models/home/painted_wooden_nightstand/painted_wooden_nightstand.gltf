@@ -94,17 +94,17 @@
     {
       "mimeType": "image/jpeg",
       "name": "painted_wooden_nightstand_nor_gl",
-      "uri": "textures/painted_wooden_nightstand_nor_gl_1k.jpg"
+      "uri": "textures/painted_wooden_nightstand_paint_nor_gl_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "painted_wooden_nightstand_diff",
-      "uri": "textures/painted_wooden_nightstand_diff_1k.jpg"
+      "uri": "textures/painted_wooden_nightstand_paint_diff_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "painted_wooden_nightstand_rough",
-      "uri": "textures/painted_wooden_nightstand_arm_1k.jpg"
+      "uri": "textures/painted_wooden_nightstand_paint_arm_1k.jpg"
     }
   ],
   "accessors": [
@@ -119,7 +119,7 @@
       ],
       "min": [
         -0.2534119486808777,
-        -1.6723493700965264e-8,
+        -1.6723493700965264e-08,
         -0.24924735724925995
       ],
       "type": "VEC3"

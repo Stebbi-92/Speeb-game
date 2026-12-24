@@ -167,17 +167,17 @@
     {
       "mimeType": "image/jpeg",
       "name": "chinese_cabinet_nor_gl",
-      "uri": "textures/chinese_cabinet_nor_gl_1k.jpg"
+      "uri": "textures/chinese_cabinet_paint_nor_gl_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "chinese_cabinet_diff",
-      "uri": "textures/chinese_cabinet_diff_1k.jpg"
+      "uri": "textures/chinese_cabinet_paint_diff_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "chinese_cabinet_metal-chinese_cabinet_rough",
-      "uri": "textures/chinese_cabinet_arm_1k.jpg"
+      "uri": "textures/chinese_cabinet_paint_arm_1k.jpg"
     }
   ],
   "accessors": [
@@ -328,7 +328,7 @@
       ],
       "min": [
         -0.6329219937324524,
-        -0.00004253143197274767,
+        -4.253143197274767e-05,
         -0.2558270990848541
       ],
       "type": "VEC3"

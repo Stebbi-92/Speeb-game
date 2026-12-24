@@ -69,17 +69,17 @@
     {
       "mimeType": "image/jpeg",
       "name": "ClassicNightstand_01_nor_gl",
-      "uri": "textures/ClassicNightstand_01_nor_gl_1k.jpg"
+      "uri": "textures/ClassicNightstand_01_paint_nor_gl_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "ClassicNightstand_01_diff",
-      "uri": "textures/ClassicNightstand_01_diff_1k.jpg"
+      "uri": "textures/ClassicNightstand_01_paint_diff_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "ClassicNightstand_01_metallic-ClassicNightstand_01_roughness",
-      "uri": "textures/ClassicNightstand_01_arm_1k.jpg"
+      "uri": "textures/ClassicNightstand_01_paint_arm_1k.jpg"
     }
   ],
   "accessors": [
@@ -94,7 +94,7 @@
       ],
       "min": [
         -0.2838761508464813,
-        -4.329826097659861e-8,
+        -4.329826097659861e-08,
         -0.2120964378118515
       ],
       "type": "VEC3"
