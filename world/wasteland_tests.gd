@@ -11792,6 +11792,8 @@ func debug_doorwalk() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	var me: Vector3 = player.global_position
+	if OS.get_environment("DOOR_TOWN") != "":
+		me = gpos(WPlaces.spos(OS.get_environment("DOOR_TOWN")))   # (the doors of another town: DOOR_TOWN=hesk)
 	var doors := town_build.town_doors.duplicate()
 	doors.sort_custom(func(a, b): return (a[0] as Vector3).distance_to(me) < (b[0] as Vector3).distance_to(me))
 	var tried := 0

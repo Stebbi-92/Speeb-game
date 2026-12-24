@@ -605,13 +605,13 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 		if rr.randf() < 0.35:
 			_furnish(n, "floorlamp", Vector3(flip * (W * 0.5 - 0.5), 0, -D * 0.5 + 2.6), 0.0)
 		if Game.town_art:
-			_furnish_more(n, W, D, flip)
+			_furnish_more(n, W, D, flip, door_x)
 	w._fade_far(n, 260.0)
 
 
 ## With the new town buildings, a home keeps a little more, and not the same in each: a stand by the bed, a
 ## chest of drawers or a sideboard against the back wall, a bench under the front window, a side table.
-func _furnish_more(n: Node3D, W: float, D: float, flip: float) -> void:
+func _furnish_more(n: Node3D, W: float, D: float, flip: float, door_x: float) -> void:
 	var fr := RandomNumberGenerator.new()
 	fr.seed = hash(str(n.position.snapped(Vector3.ONE))) + 5
 	var stand := fr.randf() < 0.6
@@ -622,8 +622,9 @@ func _furnish_more(n: Node3D, W: float, D: float, flip: float) -> void:
 	elif not stand and fr.randf() < 0.5:
 		_furnish(n, "sidetable", Vector3(flip * (W * 0.5 - 2.4), 0, -D * 0.5 + 0.6), 0.0)
 	if fr.randf() < 0.45:
-		# under the front window on the table's side, clear of the door
-		_furnish(n, "bench", Vector3(-flip * (W * 0.5 - 1.2), 0, D * 0.5 - 0.6), PI)
+		# under a front window, on the side away from the door
+		var side := -flip if absf(door_x) < 0.5 else -signf(door_x)
+		_furnish(n, "bench", Vector3(side * (W * 0.5 - 1.2), 0, D * 0.5 - 0.6), PI)
 
 
 var _town_smokes := 0

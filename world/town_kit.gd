@@ -623,6 +623,7 @@ static func hesk_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: f
 	# Which way the stair climbs along the back wall: toward +x (s = 1) or -x
 	var s := 1.0 if rr.randf() < 0.5 or inn else -1.0
 	n.set_meta("hesk_stair", s)
+	n.set_meta("hesk_door", door_x)
 	var win := func(at_x: float, lo: float, hi: float) -> Array: return [at_x - WIN_W * 0.5, lo, WIN_W, hi - lo, "window"]
 	# The openings. Ground: the door, windows either side; none at the back, where the stair runs.
 	var cells := int(round(W / 3.0))
@@ -907,7 +908,7 @@ static func hesk_inside(w, n: Node3D, W: float, D: float, rr: RandomNumberGenera
 	var s: float = n.get_meta("hesk_stair", 1.0)
 	var st := _hesk_stair(W, D, s)
 	var zf: float = st[3]
-	# Below: the table toward the low end of the stair's side, the stove by the front wall at the high end
+	# Below: the table toward the low end of the stair, the stove by the side wall under its head
 	var tx := -s * (W * 0.5 - 1.5)
 	var tz := (zf + D * 0.5) * 0.5 - 0.2
 	w._furnish(n, "table", Vector3(tx, 0, tz), PI * 0.5)
@@ -915,7 +916,7 @@ static func hesk_inside(w, n: Node3D, W: float, D: float, rr: RandomNumberGenera
 	w._furnish(n, "chair", Vector3(tx, 0, tz + 1.1), PI)
 	if rr.randf() < 0.6:
 		w._furnish(n, "chair", Vector3(tx + s * 0.9, 0, tz), -PI * 0.5 * s)
-	var sv := Vector3(s * (W * 0.5 - 0.6), 0, D * 0.5 - 1.3)
+	var sv := Vector3(s * (W * 0.5 - 0.6), 0, zf + 0.5)   # under the stair's head, out of the door's way
 	w._furnish(n, "stove", sv, -PI * 0.5 * s)
 	WDress.kp(n, "food", "pot-stew" if rr.randf() < 0.6 else "frying-pan", sv + Vector3(0, 0.99, 0), rr.randf() * TAU, 0.8, false, Vector3.ZERO, 60.0)
 	if D > 7.0:
@@ -930,8 +931,9 @@ static func hesk_inside(w, n: Node3D, W: float, D: float, rr: RandomNumberGenera
 	w._furnish(n, "dresser" if Game.town_art else "shelf", Vector3(s * (W * 0.5 - 0.6), up, D * 0.5 - 1.2), -PI * 0.5 * s)
 	if Game.town_art and rr.randf() < 0.7:
 		w._furnish(n, "nightstand", Vector3(-s * (W * 0.5 - 2.25), up, D * 0.5 - 0.6), PI)
-	if Game.town_art and rr.randf() < 0.5:
-		# a bench under a front window below, on the stair's side, clear of the door
+	var door_x: float = n.get_meta("hesk_door", 0.0)
+	if Game.town_art and rr.randf() < 0.5 and (absf(door_x) < 0.5 or signf(door_x) != s):
+		# a bench under a front window below, on the stair's side, where the door is not
 		w._furnish(n, "bench", Vector3(s * (W * 0.5 - 1.2), 0, D * 0.5 - 0.6), PI)
 	if rr.randf() < 0.4:
 		w._furnish(n, "floorlamp", Vector3(-s * (W * 0.5 - 0.5), up, zf + 0.6), 0.0)
