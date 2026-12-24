@@ -2295,6 +2295,8 @@ func _page_display() -> void:
 		Game.quality = i
 		Game.save()
 		_requality())
+	_toggle("New town buildings (Cinderwick)", Game.town_art, func(on): Game.town_art = on; Game.save())
+	_note_line("The first town built from its own kit, a preview. Takes effect the next time a world is loaded.")
 	_choice("Anti-aliasing", Game.AA_MODES, Game.aa, func(i): Game.aa = i; _apply_display())
 	_choice("Render scale", ["100%", "85%", "70%", "50%"], Game.render_scale, func(i): Game.render_scale = i; _apply_display())
 	_note_line("Below 100% the world is drawn smaller and sharpened back up: faster, a little softer.")

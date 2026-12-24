@@ -85,6 +85,7 @@ func safety_tint(sv: float) -> Color:
 	return (SAFETY_TINTS_CB if colorblind else SAFETY_TINTS)[i]
 var guide := true   ## the first-steps guide in the waste
 var quality := 1          ## 0 Low, 1 Standard, 2 High
+var town_art := true      ## towns with their own building kit build from it (WTownKit; Cinderwick so far)
 const RENDER_SCALES := [1.0, 0.85, 0.7, 0.5]
 var render_scale := 0     ## how sharply the world is drawn, sharpened back up when below full
 const UI_SCALES := [0.9, 1.0, 1.1, 1.2]
@@ -641,7 +642,7 @@ func save() -> void:
 	write_safe(SAVE_PATH, JSON.stringify({"reached": reached, "found": found.keys(), "sensitivity": sensitivity, "aim_sens": aim_sens, "volume": volume, "bus_vol": bus_vol, "difficulty": Net._own_difficulty if Net._own_difficulty >= 0 else difficulty, "judgments": judgments, "relics": relics.keys(), "milk": milk,
 			"display_mode": display_mode, "resolution": resolution, "vsync": vsync, "fps_cap": fps_cap, "aa": aa,
 			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "subtitles": subtitles, "ear_ringing": ear_ringing, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
-			"quality": maxi(quality - 1, 0), "gfx": quality, "render_scale": render_scale, "ui_scale": ui_scale, "gilded": gilded, "revealed": revealed.keys(), "stats": stats,
+			"quality": maxi(quality - 1, 0), "gfx": quality, "town_art": town_art, "render_scale": render_scale, "ui_scale": ui_scale, "gilded": gilded, "revealed": revealed.keys(), "stats": stats,
 			"leaves": leaves.keys(), "shades": shades_heard.keys(),
 			"player_name": player_name, "lobby_url": lobby_url, "autosave_min": autosave_min, "binds": binds, "pad_binds": pad_binds,
 			"pxp": pxp, "plevel": plevel, "loadout": loadout, "unlimited_ammo": unlimited_ammo, "look": look, "forms_style": forms_style}))
@@ -711,6 +712,7 @@ func load_save() -> void:
 				toggles[k] = bool(tg.get(k, false))
 		guide = bool(d.get("guide", guide))
 		quality = clampi(int(d.get("gfx", int(d.get("quality", 0)) + 1)), 0, 2)
+		town_art = bool(d.get("town_art", town_art))
 		render_scale = clampi(int(d.get("render_scale", render_scale)), 0, RENDER_SCALES.size() - 1)
 		ui_scale = clampi(int(d.get("ui_scale", ui_scale)), 0, UI_SCALES.size() - 1)
 		gilded = bool(d.get("gilded", gilded))

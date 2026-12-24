@@ -2049,6 +2049,10 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 	var roof_kind := rr.randi() % 4   # 0 thatch, 1 plank, 2 flat with a parapet, 3 iron lean-to
 	if inn:
 		roof_kind = 1
+	# A town with its own kit builds its houses (not its inn, yet) from it
+	var kit := WTownKit.use(k) and not inn
+	if kit:
+		tier = 1
 	# The floor: one slab, its top at the house's ground, a plinth a hand wider than the walls' footings
 	# (so no face of the two lies in one plane) and deep enough to meet the land under every edge
 	var fb := StaticBody3D.new()
@@ -2082,58 +2086,64 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 		var rcs := fb.get_child(fb.get_child_count() - 1)
 		if rcs is CollisionShape3D:
 			(rcs as CollisionShape3D).rotation.x = tilt
-	# Each piece turned with its outer face (shutters, sill) out: the back walls a half turn, each side
-	# a quarter turn its own way. The side walls' end cells reach out over the corner, closing it.
-	for i in int(b.w):
-		var x := -W * 0.5 + (i + 0.5) * G
-		_town_wall(n, "doorway" if i == door_i else ("window" if rr.randf() < 0.6 else "wall"), Vector3(x, 0, D * 0.5), 0.0, tier)
-		_town_wall(n, "window" if rr.randf() < 0.4 else "wall", Vector3(x, 0, -D * 0.5), PI, tier)
-	for j in int(b.d):
-		var z := -D * 0.5 + (j + 0.5) * G
-		for side in [-1.0, 1.0]:
-			_town_wall(n, "window" if rr.randf() < 0.35 else "wall", Vector3(side * W * 0.5, 0, z), PI * 0.5 * side, tier, true, _corner_end(j, int(b.d), side))
-	# A ceiling; a second storey for some (seen from without, a loft within)
-	builder._part(n, fb, Vector3(W + 0.3, 0.12, D + 0.3), Vector3(0, 3.06, 0), _m.darkwood, false)
-	var top := 3.12
-	if tall:
-		# The upper storey stands on the floor between: its walls have no footing to hang down through it
+	var front := D * 0.5
+	if kit:
+		# Cinderwick's own houses (WTownKit): salt-block walls, a crusted roof, the red door; the boiling house
+		# under the town's chimney
+		builder._part(n, fb, Vector3(W + 0.3, 0.12, D + 0.3), Vector3(0, 3.06, 0), _m.darkwood, false)
+		WTownKit.cinder_house(self, k, n, fb, W, D, door_x, rr, WTownKit.is_boil(self, k, b))
+	else:
+		# Each piece turned with its outer face (shutters, sill) out: the back walls a half turn, each side
+		# a quarter turn its own way. The side walls' end cells reach out over the corner, closing it.
 		for i in int(b.w):
 			var x := -W * 0.5 + (i + 0.5) * G
-			_town_wall(n, "window" if rr.randf() < 0.5 else "wall", Vector3(x, top, D * 0.5), 0.0, tier, false)
-			_town_wall(n, "window" if rr.randf() < 0.4 else "wall", Vector3(x, top, -D * 0.5), PI, tier, false)
+			_town_wall(n, "doorway" if i == door_i else ("window" if rr.randf() < 0.6 else "wall"), Vector3(x, 0, D * 0.5), 0.0, tier)
+			_town_wall(n, "window" if rr.randf() < 0.4 else "wall", Vector3(x, 0, -D * 0.5), PI, tier)
 		for j in int(b.d):
 			var z := -D * 0.5 + (j + 0.5) * G
 			for side in [-1.0, 1.0]:
-				_town_wall(n, "wall", Vector3(side * W * 0.5, top, z), PI * 0.5 * side, tier, false, _corner_end(j, int(b.d), side))
-		builder._part(n, fb, Vector3(W + 0.3, 0.12, D + 0.3), Vector3(0, top + 3.06, 0), _m.darkwood, false)
-		top += 3.12
-	var roof_h := _town_roof(n, fb, roof_kind, W, D, top, rr)
-	# A porch over the door, a chimney with its smoke, a lantern, and what is left out in the yard
-	var front := D * 0.5
-	if rr.randf() < (1.0 if inn else 0.45):
-		var pw: float = minf(W - 0.4, 4.2)
-		# Its roof falls away from the wall, and its posts stand on the ground and carry it
-		const TILT := 0.18
-		var post_top := 2.62 - 0.7 * tan(TILT) - 0.05 / cos(TILT)
-		for side in [-1.0, 1.0]:
-			var pp := Vector3(side * pw * 0.5, 0, front + 1.6)
-			var foot := minf(0.0, _ground_under(n, pp)) - 0.1
-			builder._part(n, fb, Vector3(0.16, post_top - foot, 0.16), Vector3(pp.x, (post_top + foot) * 0.5, pp.z), _m.darkwood, false)
-		var aw := builder._part(n, null, Vector3(pw + 0.5, 0.1, 1.9), Vector3(0, 2.62, front + 0.9), _m.thatch if roof_kind == 0 else _m.darkwood, false)
-		aw.rotation.x = TILT
-	if rr.randf() < 0.4 or inn:
-		var cx := rr.randf_range(-W * 0.3, W * 0.3)
-		var cz := -D * 0.25
-		# Standing on the ceiling and up through the roof, its top well clear of the roof where it rises
-		var over := 0.0
-		for q in [Vector2(-0.35, -0.35), Vector2(0.35, -0.35), Vector2(-0.35, 0.35), Vector2(0.35, 0.35)]:
-			over = maxf(over, float(roof_h.call(cx + q.x, cz + q.y)))
-		# (and over the ridge, as a chimney should be, that its smoke clears the roof)
-		var ch := maxf(maxf(over + 0.7, float(roof_h.call(cx, 0.0)) + 0.3), 1.6)
-		builder._part(n, fb, Vector3(0.7, ch + 0.06, 0.7), Vector3(cx, top + (ch - 0.06) * 0.5, cz), _m.stone, false)   # its foot in the ceiling
-		if _town_smokes < 3:
-			_town_smokes += 1
-			_smoke(n.position + Vector3(cx, top + ch + 0.2, cz).rotated(Vector3.UP, n.rotation.y))
+				_town_wall(n, "window" if rr.randf() < 0.35 else "wall", Vector3(side * W * 0.5, 0, z), PI * 0.5 * side, tier, true, _corner_end(j, int(b.d), side))
+		# A ceiling; a second storey for some (seen from without, a loft within)
+		builder._part(n, fb, Vector3(W + 0.3, 0.12, D + 0.3), Vector3(0, 3.06, 0), _m.darkwood, false)
+		var top := 3.12
+		if tall:
+			# The upper storey stands on the floor between: its walls have no footing to hang down through it
+			for i in int(b.w):
+				var x := -W * 0.5 + (i + 0.5) * G
+				_town_wall(n, "window" if rr.randf() < 0.5 else "wall", Vector3(x, top, D * 0.5), 0.0, tier, false)
+				_town_wall(n, "window" if rr.randf() < 0.4 else "wall", Vector3(x, top, -D * 0.5), PI, tier, false)
+			for j in int(b.d):
+				var z := -D * 0.5 + (j + 0.5) * G
+				for side in [-1.0, 1.0]:
+					_town_wall(n, "wall", Vector3(side * W * 0.5, top, z), PI * 0.5 * side, tier, false, _corner_end(j, int(b.d), side))
+			builder._part(n, fb, Vector3(W + 0.3, 0.12, D + 0.3), Vector3(0, top + 3.06, 0), _m.darkwood, false)
+			top += 3.12
+		var roof_h := _town_roof(n, fb, roof_kind, W, D, top, rr)
+		# A porch over the door, a chimney with its smoke, a lantern, and what is left out in the yard
+		if rr.randf() < (1.0 if inn else 0.45):
+			var pw: float = minf(W - 0.4, 4.2)
+			# Its roof falls away from the wall, and its posts stand on the ground and carry it
+			const TILT := 0.18
+			var post_top := 2.62 - 0.7 * tan(TILT) - 0.05 / cos(TILT)
+			for side in [-1.0, 1.0]:
+				var pp := Vector3(side * pw * 0.5, 0, front + 1.6)
+				var foot := minf(0.0, _ground_under(n, pp)) - 0.1
+				builder._part(n, fb, Vector3(0.16, post_top - foot, 0.16), Vector3(pp.x, (post_top + foot) * 0.5, pp.z), _m.darkwood, false)
+			var aw := builder._part(n, null, Vector3(pw + 0.5, 0.1, 1.9), Vector3(0, 2.62, front + 0.9), _m.thatch if roof_kind == 0 else _m.darkwood, false)
+			aw.rotation.x = TILT
+		if rr.randf() < 0.4 or inn:
+			var cx := rr.randf_range(-W * 0.3, W * 0.3)
+			var cz := -D * 0.25
+			# Standing on the ceiling and up through the roof, its top well clear of the roof where it rises
+			var over := 0.0
+			for q in [Vector2(-0.35, -0.35), Vector2(0.35, -0.35), Vector2(-0.35, 0.35), Vector2(0.35, 0.35)]:
+				over = maxf(over, float(roof_h.call(cx + q.x, cz + q.y)))
+			# (and over the ridge, as a chimney should be, that its smoke clears the roof)
+			var ch := maxf(maxf(over + 0.7, float(roof_h.call(cx, 0.0)) + 0.3), 1.6)
+			builder._part(n, fb, Vector3(0.7, ch + 0.06, 0.7), Vector3(cx, top + (ch - 0.06) * 0.5, cz), _m.stone, false)   # its foot in the ceiling
+			if _town_smokes < 3:
+				_town_smokes += 1
+				_smoke(n.position + Vector3(cx, top + ch + 0.2, cz).rotated(Vector3.UP, n.rotation.y))
 	var lan := builder._part(n, null, Vector3(0.18, 0.26, 0.18), Vector3(G * 0.5 + 0.2 - W * 0.5 + int(b.w) / 2 * G + 0.75, 2.2, front + 0.18), _m.ember, false)
 	lan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in rr.randi() % 4:
@@ -2154,6 +2164,8 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 	n.add_child(lamp)
 	if inn:
 		_inn_inside(k, n, W, D)
+	elif kit and WTownKit.is_boil(self, k, b):
+		WTownKit.boil_inside(self, k, n, fb, W, D, rr)
 	else:
 		# Furnished a little differently in each house: which side the bed is, what else is kept
 		var flip := -1.0 if rr.randf() < 0.5 else 1.0
