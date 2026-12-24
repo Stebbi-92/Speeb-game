@@ -665,7 +665,7 @@ func _input(e: InputEvent) -> void:
 	elif e.is_action_pressed("reload") and w.builder.active and _panel == null:
 		w.builder.turn()
 		accept_event()
-	elif _panel_name == "talk" and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9 \
+	elif _panel_name in ["talk", "meet"] and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9 \
 			and is_instance_valid(_talk_keys) and _talk_keys.is_inside_tree():
 		# Number keys choose what to say
 		var i: int = e.physical_keycode - KEY_1
@@ -850,6 +850,8 @@ func _redraw_now() -> void:
 			_draw_cat()
 		"child":
 			_draw_child()
+		"meet":
+			_draw_meet()
 		"shrine":
 			_draw_shrine()
 		"hall":
@@ -3001,6 +3003,60 @@ func open_dialogue(pid: String) -> void:
 	_open("talk")
 	var pd: Dictionary = WPlaces.PEOPLE[pid]
 	_talk(pd.greet)
+
+
+## A meeting out in the waste with someone who has no talk window of their own (WLost, the lost found): who
+## they are, what they say, and what may be said back. m: {"name", "title", "who" (their murmur), "say",
+## "replies": [[line, callable], ...]}. Each reply opens the next meeting itself, or shuts the panel.
+var _meet := {}
+
+func open_meeting(m: Dictionary) -> void:
+	_meet = m
+	_open("meet")
+
+
+func _draw_meet() -> void:
+	_clear()
+	var top := HBoxContainer.new()
+	var nv := VBoxContainer.new()
+	nv.add_theme_constant_override("separation", -2)
+	nv.add_child(_title(str(_meet.get("name", ""))))
+	nv.add_child(_label(str(_meet.get("title", "")), 17, DIM))
+	top.add_child(nv)
+	_body.add_child(top)
+	_close_and_rule(top)
+	var line := str(_meet.get("say", ""))
+	var quote := PanelContainer.new()
+	var qs := StyleBoxFlat.new()
+	qs.bg_color = Color(1, 1, 1, 0.035)
+	qs.border_color = Color(GOLD, 0.45)
+	qs.border_width_left = 3
+	qs.set_content_margin_all(18)
+	quote.add_theme_stylebox_override("panel", qs)
+	var say := _wrap(line, 21, PALE, 1000)
+	var secs := clampf(line.length() / 55.0, 0.4, 5.0)
+	say.visible_ratio = 0.0
+	say.create_tween().tween_property(say, "visible_ratio", 1.0, secs)
+	if _babble == null:
+		_babble = WBabble.new()
+		add_child(_babble)
+	_babble.speak(str(_meet.get("who", "")), line, secs)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, 220)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.add_child(say)
+	quote.add_child(sc)
+	_body.add_child(quote)
+	_body.add_child(_gap(4))
+	var opts := VBoxContainer.new()
+	opts.add_theme_constant_override("separation", 5)
+	_body.add_child(opts)
+	_talk_keys = opts
+	var n := 1
+	for r in _meet.get("replies", []):
+		opts.add_child(_action(str(r[0]), r[1], str(n), GOLD if n == 1 else PALE))
+		n += 1
+	opts.add_child(_action("Not yet.", close_all, "Esc", DIM))
 
 
 func _talk(text: String) -> void:

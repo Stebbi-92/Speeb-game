@@ -17173,3 +17173,237 @@ func debug_uirule() -> void:
 	Game.apply_display()
 	print("UIRULE all=%s off_sizes=%d" % [all_ok, off_total])
 	get_tree().quit()
+
+
+## Test: the lost one of a "Finding <name>" quest is alive (WLost). Sat hunched where they hid, they get up and
+## call out when the pilgrim comes near, and turn to face them; spoken to, the meeting goes three beats (a bandage
+## binds a hurt ankle on the way); the last reply sends them home: the step passes, they say goodbye and walk off
+## toward the giver's town, and pass from sight. Then they are home, near the one who asked, with words of their
+## own. Every sort of being lost is had, and every line is filled in.
+func debug_lostsoul() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	var o: Dictionary = {}
+	for t in 400:
+		var k: String = WPlaces.SETTLEMENTS.keys()[t % WPlaces.SETTLEMENTS.size()]
+		if WPlaces.on_shore(k):
+			continue
+		var c: Dictionary = quests._make_offer(k, r)
+		if c.kind == "find":
+			o = c
+			break
+	# The quest's id picks the sort: take one that is hurt, to see the bandage too
+	var qid := ""
+	for i in range(900, 1200):
+		if WLost.sort_of("q%d" % i) == "hurt":
+			qid = "q%d" % i
+			break
+	o.id = qid
+	o.state = "active"
+	quests.quests[qid] = o
+	quests._place_things(qid)
+	var lost = quests.finds.get(qid)
+	var made: bool = lost is WLost and is_instance_valid(lost)
+	await get_tree().create_timer(0.3).timeout
+	var sat: bool = made and lost.fig.sit > 0.9 and not lost.seen
+	# Far off: nothing. Near: they hear you, get up and turn to you
+	var at: Vector3 = lost.global_position
+	player.global_position = at + Vector3(10, 1, 0)
+	await get_tree().create_timer(2.0).timeout
+	var to: Vector3 = player.global_position - lost.global_position
+	var facing: bool = absf(angle_difference(lost.rotation.y, atan2(to.x, to.z))) < 0.3
+	var stood: bool = lost.seen and lost.fig.sit < 0.05 and is_instance_valid(lost._bubble)
+	# Spoken to: three beats, the bandage on the second
+	inv.add("bandage", 1)
+	var band0 := inv.count("bandage")
+	lost.talk()
+	var open1: bool = ui._panel_name == "meet" and str(ui._meet.say).contains("breathing")
+	(ui._meet.replies[0][1] as Callable).call()
+	var two: Array = ui._meet.replies
+	var offered_bind: bool = two.size() == 2 and str(two[1][0]).contains("bandage")
+	(two[1][1] as Callable).call()
+	var bound: bool = lost.bound and inv.count("bandage") == band0 - 1 and str(ui._meet.say).contains("Tighter") and lost.beat == 2
+	var stage0 := int(quests.quests[qid].stage)
+	(ui._meet.replies[0][1] as Callable).call()
+	await get_tree().create_timer(0.5).timeout
+	var passed: bool = int(quests.quests[qid].stage) == stage0 + 1 and ui._panel_name == "" and not quests.finds.has(qid)
+	var going: bool = is_instance_valid(lost) and lost.leaving and lost.body.collision_layer == 0
+	var bye_said: bool = is_instance_valid(lost) and is_instance_valid(lost._bubble) and lost._bubble.text.contains("Tell")
+	var p0: Vector3 = lost.global_position
+	await get_tree().create_timer(3.0).timeout
+	var tp: Vector3 = lost.town_pos
+	var walked: bool = is_instance_valid(lost) and Vector2(lost.global_position.x - tp.x, lost.global_position.z - tp.z).length() < Vector2(p0.x - tp.x, p0.z - tp.z).length() - 1.5 \
+			and lost.fig.stride > 0.5
+	# Out of sight, they are gone from the road
+	player.global_position = at + Vector3(120, 1, 0)
+	await get_tree().create_timer(0.5).timeout
+	var gone: bool = not is_instance_valid(lost)
+	# Home: near the one who asked, with their own words
+	var home = quests.homes.get(qid)
+	var giver_at: Vector3 = people[o.giver].pos if people.has(o.giver) else Vector3.INF
+	var at_home: bool = home is WTownsfolk and is_instance_valid(home) and home.global_position.distance_to(giver_at) < 6.0 \
+			and (home.lines as Array).size() == 4 and (home.lines as Array).all(func(l): return not str(l).contains("{"))
+	# Every sort, every line filled
+	var unfilled := 0
+	var sorts := {}
+	for i in 200:
+		var id := "q%d" % i
+		sorts[WLost.sort_of(id)] = true
+		var f := WLost.fills_for(self, {"id": id, "giver": o.giver, "at": o.at}, {"name": "Coll"}, at)
+		var wd: Dictionary = WLost.WORDS[WLost.sort_of(id)]
+		var all: Array = [wd.hail, wd.bye] + wd.home
+		for b in wd.beats:
+			all += b
+		for l in all:
+			if WLost.fill(str(l), f).contains("{"):
+				unfilled += 1
+	print("LOSTSOUL made=%s sat=%s stood=%s facing=%s open=%s bind=%s/%s passed=%s going=%s bye=%s walked=%s gone=%s home=%s sorts=%d unfilled=%d" %
+			[made, sat, stood, facing, open1, offered_bind, bound, passed, going, bye_said, walked, gone, at_home, sorts.size(), unfilled])
+	get_tree().quit()
+
+
+## Testing aid (under Xvfb, tools/shoot.sh): a portrait of everyone who speaks, each from three metres in front of
+## them at midday, saved as user://shot_<i>.png, and their names in order (NPCSHOTS i name). The named people,
+## a lost one of a "Finding" quest sat and stood, a squatter and the townsfolk of the first town.
+func debug_npcshots() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.fov = 50.0
+	cam.current = true
+	player.visible = false
+	var subjects: Array = []
+	for pid in people:
+		var e: Dictionary = people[pid]
+		if is_instance_valid(e.node):
+			subjects.append([pid, e.node])
+	# A lost one, sat and then stood
+	var o := {"id": "q901", "kind": "find", "giver": "maud", "at": "cinderwick", "state": "active", "stage": 0, "have": 0,
+		"title": "Finding Coll", "steps": [{"t": "find", "ruin": "", "name": "Coll", "text": "Find Coll at the test."}, {"t": "talk", "who": "maud", "text": "Return."}]}
+	quests.quests[o.id] = o
+	var lost := make_lost(o.id, people.maud.pos + Vector3(30, 0, 30), "Coll")
+	quests.finds[o.id] = lost
+	subjects.append(["lost_sat", lost])
+	var folk: Array = get_tree().get_nodes_in_group("townsfolk")
+	for i in mini(4, folk.size()):
+		subjects.append(["townsfolk%d" % i, folk[i]])
+	var i := 0
+	for s in subjects:
+		var n: Node3D = s[1]
+		if not is_instance_valid(n):
+			continue
+		if n is WTownsfolk:
+			n.set_process(false)
+		var p := n.global_position
+		var fwd := n.global_transform.basis.z.normalized()
+		fwd.y = 0
+		if fwd.length() < 0.1:
+			fwd = Vector3(0, 0, 1)
+		fwd = fwd.normalized()
+		player.global_position = p + fwd * 12.0 + Vector3(0, 40, 0)   # (far enough that the lost one does not hear)
+		cam.global_position = p + fwd * 3.2 + Vector3(0, 1.4, 0)
+		cam.look_at(p + Vector3(0, 0.95, 0), Vector3.UP)
+		await get_tree().create_timer(0.4).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("user://shot_%d.png" % i)
+		print("NPCSHOTS %d %s" % [i, s[0]])
+		i += 1
+	# The lost one stood, having heard the pilgrim
+	if is_instance_valid(lost):
+		lost.seen = true
+		await get_tree().create_timer(1.5).timeout
+		var p2 := lost.global_position
+		var f2 := lost.global_transform.basis.z.normalized()
+		cam.global_position = p2 + f2 * 3.2 + Vector3(0, 1.4, 0)
+		cam.look_at(p2 + Vector3(0, 0.95, 0), Vector3.UP)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("user://shot_%d.png" % i)
+		print("NPCSHOTS %d lost_stood" % i)
+	get_tree().quit()
+
+
+## Test: the folk keep out of walls and each other (WSteer). A wall stood up in open ground: the way through it is
+## shut and the way beside it open; a townsperson sent to the far side never walks into it; two walking at one
+## another keep apart; the pilgrim cannot walk through one; a lost one walking home goes round it.
+func debug_npcsteer() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var c: Vector3 = gpos(WPlaces.spos("cinderwick")) + Vector3(260, 0, 0)
+	c.y = terrain.height_at(c.x, c.z)
+	player.global_position = c + Vector3(0, 1, -12)
+	# A wall 8 m long, 3 high, across the x axis at c
+	var wall := StaticBody3D.new()
+	wall.collision_layer = 1
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(8.0, 3.0, 0.4)
+	cs.shape = bs
+	wall.add_child(cs)
+	add_child(wall)
+	wall.global_position = c + Vector3(0, 1.5, 0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var a := c + Vector3(0, 0, -5)
+	var b := c + Vector3(0, 0, 5)
+	var shut: bool = not WSteer.way_clear(self, a, b)
+	var open: bool = WSteer.way_clear(self, a + Vector3(6, 0, 0), b + Vector3(6, 0, 0))
+	var inside: bool = not WSteer.open_spot(self, c)
+	# A townsperson told to go to the far side, again and again: never in the wall
+	var f := WTownsfolk.new().setup(self, a, 0.5, 31)
+	add_child(f)
+	f.global_position = a
+	var crossed := 0
+	var t := 0.0
+	while t < 12.0:
+		if f._wait <= 0.0 and f._to.distance_to(b) > 1.0:
+			f._to = b   # (as if it had chosen the far side, the way _pick does)
+			f._probe_t = 0.0
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var lp := f.global_position - c
+		if absf(lp.x) < 4.0 and absf(lp.z) < 0.3:
+			crossed += 1
+	# Two walking at one another
+	var g1 := WTownsfolk.new().setup(self, c + Vector3(12, 0, -4), 0.5, 41)
+	var g2 := WTownsfolk.new().setup(self, c + Vector3(12, 0, 4), 0.5, 42)
+	add_child(g1)
+	add_child(g2)
+	g1.global_position = c + Vector3(12, 0, -4)
+	g2.global_position = c + Vector3(12.2, 0, 4)
+	var closest := INF
+	t = 0.0
+	while t < 8.0:
+		g1._wait = 0.0
+		g2._wait = 0.0
+		g1._to = c + Vector3(12.2, 0, 6)
+		g2._to = c + Vector3(12, 0, -6)
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		closest = minf(closest, Vector2(g1.global_position.x - g2.global_position.x, g1.global_position.z - g2.global_position.z).length())
+	var solid: bool = (g1._body.collision_layer & 1) == 1
+	# A lost one sent home through the wall
+	var o := {"id": "q902", "kind": "find", "giver": "maud", "at": "cinderwick", "state": "active", "stage": 0, "have": 0,
+		"title": "Finding Coll", "steps": [{"t": "find", "ruin": "", "name": "Coll", "text": "Find Coll at the test."}, {"t": "talk", "who": "maud", "text": "Return."}]}
+	quests.quests[o.id] = o
+	var lost: WLost = make_lost(o.id, a, "Coll")
+	lost.town_pos = b + Vector3(0, 0, 40)
+	lost.sort = "hiding"
+	await get_tree().process_frame
+	lost.leave()
+	var in_wall := 0
+	t = 0.0
+	player.global_position = c + Vector3(-12, 1, 0)
+	while t < 14.0 and is_instance_valid(lost):
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var lp2 := lost.global_position - c
+		if absf(lp2.x) < 4.0 and absf(lp2.z) < 0.3:
+			in_wall += 1
+	var round_ok: bool = is_instance_valid(lost) and lost.global_position.z > c.z + 1.0
+	print("NPCSTEER shut=%s open=%s inside=%s crossed=%d closest=%.2f solid=%s lost_in_wall=%d round=%s" % [shut, open, inside, crossed, closest, solid, in_wall, round_ok])
+	get_tree().quit()

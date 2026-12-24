@@ -16,6 +16,7 @@ var _sent := {}
 var nests := {}
 var finds := {}
 var marks := {}   ## quest -> the crate its find is shown on
+var homes := {}   ## (each machine) a "find" quest -> its lost one, home again in the giver's town (WLost.home_folk)
 
 ## The beacon road. Each step: t (reach, talk, kindle, count, books), and what is said.
 ## A save's main quest keeps its stage as an index here: MAIN_V says which list it counts in (see _main_moved).
@@ -682,7 +683,11 @@ func to_data() -> Dictionary:
 func from_data(d: Dictionary) -> void:
 	# What the old quests set out in the world goes first
 	for qid in marks.keys() + nests.keys() + finds.keys():
-		_clear_things(qid)
+		_clear_things(qid, true)
+	for qid in homes:
+		if is_instance_valid(homes[qid]):
+			homes[qid].queue_free()
+	homes.clear()
 	quests = d.get("quests", {})
 	offers = d.get("offers", {})
 	next_id = int(d.get("next", 1))
@@ -1956,6 +1961,7 @@ func rq_accept(by: int, k: String, key: String) -> void:
 
 func _place_things(qid: String) -> void:
 	var q: Dictionary = quests[qid]
+	_home_again(q)
 	if q.state != "active":
 		_clear_things(qid)
 		return
@@ -2019,12 +2025,44 @@ func _place_things(qid: String) -> void:
 			nests[qid].queue_free()
 		nests.erase(qid)
 	if s.t != "find" and finds.has(qid):
-		if is_instance_valid(finds[qid]):
-			finds[qid].queue_free()
-		finds.erase(qid)
+		_send_home(qid)
 
 
-func _clear_things(qid: String) -> void:
+## The lost one of a "find" quest whose step has passed: they get up, say goodbye and walk off home (WLost.leave),
+## and pass from sight on the road by themselves.
+func _send_home(qid: String) -> void:
+	var f = finds.get(qid)
+	finds.erase(qid)
+	if f != null and is_instance_valid(f):
+		if f.has_method("leave"):
+			f.leave()
+		else:
+			f.queue_free()
+
+
+## A "find" quest past its find step (or done): the one it found is home, near the one who asked. The newest
+## few in each town (WLost.HOME_PER_TOWN).
+func _home_again(q: Dictionary) -> void:
+	var qid := str(q.get("id", ""))
+	if q.get("kind", "") != "find" or homes.has(qid) or Net.dedicated or w.terrain == null:
+		return
+	if q.state == "active" and step_of(q).get("t", "") == "find":
+		return
+	if q.state != "active" and q.state != "done":
+		return
+	var newer := 0
+	for o in quests.values():
+		if o.get("kind", "") == "find" and str(o.get("at", "")) == str(q.get("at", "")) and str(o.id) != qid \
+				and int(str(o.id).trim_prefix("q")) > int(qid.trim_prefix("q")) and (o.state == "done" or (o.state == "active" and step_of(o).get("t", "") != "find")):
+			newer += 1
+	if newer >= WLost.HOME_PER_TOWN:
+		return
+	var n = WLost.home_folk(w, q)
+	if n != null:
+		homes[qid] = n
+
+
+func _clear_things(qid: String, hard := false) -> void:
 	for mk in marks.keys():
 		if str(mk).begins_with(qid + "#"):
 			var c: String = marks[mk]
@@ -2036,6 +2074,8 @@ func _clear_things(qid: String) -> void:
 		marks.erase(qid)
 		if not marks.values().has(c):
 			w.crate_unmark(c)
+	if finds.has(qid) and not hard:
+		_send_home(qid)   # (a quest done or dropped while they still stood there: they go home all the same)
 	for d in [nests, finds]:
 		if d.has(qid):
 			if is_instance_valid(d[qid]):

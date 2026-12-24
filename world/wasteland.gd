@@ -12365,25 +12365,11 @@ func _w_nest_burst(qid: String) -> void:
 		n.visible = false
 
 
+## Someone a town's "Finding <name>" work sends the pilgrim after: alive, and they walk home (WLost).
 func make_lost(qid: String, p: Vector3, nm: String) -> Node3D:
 	p.y = terrain.height_at(p.x, p.z)
-	var f := figure(p, randf() * TAU, Color(0.4, 0.36, 0.32), true)
-	# A real person, dressed as the waste's people are, sitting on a crate where they hid
-	for ch in f.get_children():
-		if ch is MeshInstance3D:
-			ch.queue_free()
-	var dressed := Figure.new().setup(Figure.seeded(qid.hash()))
-	dressed.arms_forward = true
-	dressed.seated = true
-	dressed.position.y = -0.32
-	f.add_child(dressed)
-	WDress.kp(f, "pirate", "crate", Vector3(0, 0, -0.1), PI * 0.5, 0.75, false, Vector3.ZERO, 120.0)
-	WDress.kp(f, "food", "bag", Vector3(0.7, 0, 0.4), 0.4, 1.6, false, Vector3.ZERO, 120.0)
-	var body: StaticBody3D = f.get_meta("body")
-	body.collision_layer = 1 | 16
-	personal_interactable(body, "Speak with %s" % nm, func():
-		hud.say("%s: \"I thought no one would come. I have been hiding here since the night before last. Tell them... no. I will tell them myself. I am going home.\"" % nm, 6.0)
-		quests.ask_advance(qid))
+	var f := WLost.new().setup(self, qid, p, nm)
+	add_child(f)
 	return f
 
 
