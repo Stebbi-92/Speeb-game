@@ -23,6 +23,16 @@ const SKINS := [Color(0.93, 0.8, 0.72), Color(0.87, 0.7, 0.58), Color(0.74, 0.58
 const DYES := [Color(0.36, 0.35, 0.34), Color(0.36, 0.12, 0.1), Color(0.22, 0.28, 0.18), Color(0.55, 0.42, 0.2), Color(0.26, 0.3, 0.34), Color(0.32, 0.23, 0.16), Color(0.72, 0.68, 0.6), Color(0.09, 0.09, 0.1)]
 const HAIRS := [Color(0.12, 0.09, 0.07), Color(0.25, 0.17, 0.1), Color(0.42, 0.3, 0.18), Color(0.62, 0.6, 0.57)]
 
+## What a piece is made of, for the code-drawn textures (scripts/figure.gdshader): carried in its mesh
+const K_PLAIN := 0
+const K_SKIN := 1
+const K_CLOTH := 2
+const K_LEATHER := 3
+const K_HAIR := 4
+const K_EYE := 5
+const K_METAL := 6
+const K_FELT := 7
+
 const DEFAULT := {"build": 1, "skin": 1, "face": 1, "hair": 1, "head": 1, "coat": 0, "dye": 0, "pack": 1, "trinket": 0}
 
 var look := DEFAULT.duplicate()
@@ -162,15 +172,18 @@ func rebuild() -> void:
 	_arms.clear()
 	var L := look
 	var w: float = [0.88, 1.0, 1.14][L.build]
-	var skin := _mat(SKINS[L.skin], 0.0, 0.75)
+	_seed = float(posmod(hash(str(L)), 997)) / 997.0
+	var skin := _mat(SKINS[L.skin], 0.0, 0.75, K_SKIN)
 	var dye: Color = DYES[L.dye]
-	var cloth := _mat(dye, 0.0, 0.95)
-	var cloth2 := _mat(dye.darkened(0.35), 0.0, 0.95)
-	var leather := _mat(Color(0.2, 0.13, 0.08), 0.0, 0.8)
+	var cloth := _mat(dye, 0.0, 0.95, K_CLOTH)
+	var cloth2 := _mat(dye.darkened(0.35), 0.0, 0.95, K_CLOTH)
+	var leather := _mat(Color(0.2, 0.13, 0.08), 0.0, 0.8, K_LEATHER)
+	var sole := _mat(Color(0.1, 0.08, 0.06), 0.0, 0.9, K_LEATHER)
 	var dark := _mat(Color(0.06, 0.06, 0.06), 0.0, 0.8)
 	var hair_c: Color = HAIRS[mini(L.hair, 3)]
-	var hair := _mat(hair_c, 0.0, 0.9)
-	var trousers := _mat(Color(0.17, 0.16, 0.14), 0.0, 0.95)
+	var hair := _mat(hair_c, 0.0, 0.9, K_HAIR)
+	var trousers := _mat(Color(0.17, 0.16, 0.14), 0.0, 0.95, K_CLOTH)
+	var brass := _mat(Color(0.72, 0.58, 0.3), 0.0, 0.4, K_METAL)
 	# Legs, from the hip: each a pivot so they may swing. Those that bend have a knee and an ankle too;
 	# straight, they are the same one leg from hip to sole (two more parts each, so only where needed).
 	for side in [-1, 1]:
@@ -181,6 +194,7 @@ func rebuild() -> void:
 		if not bends:
 			_box(hip, Vector3(0.13 * w, 0.84, 0.14), Vector3(0, -0.44, 0), trousers)
 			_box(hip, Vector3(0.14 * w, 0.1, 0.24), Vector3(0, -0.87, 0.04), leather)
+			_box(hip, Vector3(0.148 * w, 0.028, 0.255), Vector3(0, -0.906, 0.042), sole)
 			continue
 		_box(hip, Vector3(0.13 * w, 0.47, 0.14), Vector3(0, -0.255, 0), trousers)
 		var knee := Node3D.new()
@@ -193,6 +207,7 @@ func rebuild() -> void:
 		knee.add_child(ankle)
 		_ankles.append(ankle)
 		_box(ankle, Vector3(0.14 * w, 0.1, 0.24), Vector3(0, -0.05, 0.04), leather)
+		_box(ankle, Vector3(0.148 * w, 0.028, 0.255), Vector3(0, -0.086, 0.042), sole)
 	# Torso, neck and head
 	_box(self, Vector3(0.4 * w, 0.58, 0.22), Vector3(0, 1.22, 0), cloth)
 	_box(self, Vector3(0.36 * w, 0.12, 0.2), Vector3(0, 0.95, 0), leather)
@@ -203,19 +218,28 @@ func rebuild() -> void:
 	head_node = head
 	var skull := _sphere(head, 0.115, Vector3.ZERO, skin)
 	skull.scale = Vector3(0.92, 1.05, 1.0)
+	# The eyes blink now and then (the lid is the skin's colour: see the shader), under brows of the hair's
+	var eye := _mat(SKINS[L.skin], 0.0, 0.8, K_EYE)
 	for side in [-1, 1]:
-		_sphere(head, 0.016, Vector3(0.042 * side, 0.02, 0.1), dark)
+		_sphere(head, 0.016, Vector3(0.042 * side, 0.02, 0.1), eye)
+	if L.head != 5:
+		var brow := _mat(hair_c.darkened(0.15) if L.hair != 4 else SKINS[L.skin].darkened(0.35), 0.0, 0.9, K_HAIR)
+		for side in [-1, 1]:
+			_box(head, Vector3(0.042, 0.011, 0.014), Vector3(0.043 * side, 0.047, 0.106), brow, Vector3(0, 0, -0.12 * side))
+		if not (L.head in [1, 3, 4]) and int(L.get("ears", 0)) < 3:
+			for side in [-1, 1]:
+				_sphere(head, 0.026, Vector3(0.108 * side, 0.0, -0.005), skin).scale = Vector3(0.45, 1.0, 0.75)
 	_box(head, Vector3(0.03, 0.05, 0.04), Vector3(0, -0.01, 0.115), skin)
 	_mouth = _box(head, Vector3(0.05, 0.008, 0.01), Vector3(0, -0.058, 0.105), _mat(SKINS[L.skin].darkened(0.55)))
 	match L.face:
 		1:
-			_box(head, Vector3(0.17, 0.08, 0.1), Vector3(0, -0.07, 0.05), _mat(hair_c.lerp(SKINS[L.skin], 0.5), 0.0, 1.0))
+			_box(head, Vector3(0.17, 0.08, 0.1), Vector3(0, -0.07, 0.05), _mat(hair_c.lerp(SKINS[L.skin], 0.5), 0.0, 1.0, K_HAIR))
 		2:
 			_box(head, Vector3(0.18, 0.11, 0.1), Vector3(0, -0.08, 0.06), hair)
 		3:
 			_box(head, Vector3(0.17, 0.22, 0.09), Vector3(0, -0.13, 0.07), hair)
 		4:
-			_box(head, Vector3(0.012, 0.09, 0.01), Vector3(0.05, 0.0, 0.112), _mat(Color(0.55, 0.3, 0.28)), Vector3(0, 0, 0.4))
+			_box(head, Vector3(0.012, 0.09, 0.01), Vector3(0.05, 0.0, 0.112), _mat(SKINS[L.skin].lerp(Color(0.55, 0.3, 0.28), 0.85), 0.0, 0.7, K_SKIN), Vector3(0, 0, 0.4))
 		5:
 			_box(head, Vector3(0.1, 0.006, 0.01), Vector3(0, 0.055, 0.108), _mat(SKINS[L.skin].darkened(0.3)))
 	var bare: bool = L.head == 0
@@ -230,12 +254,15 @@ func rebuild() -> void:
 			hood.scale = Vector3(1.0, 1.1, 1.05)
 			_box(head, Vector3(0.3, 0.16, 0.24), Vector3(0, -0.14, -0.05), cloth2)
 		2:
-			_cyl(head, 0.24, 0.02, Vector3(0, 0.08, 0), leather, Vector3.ZERO)
-			_cyl(head, 0.11, 0.12, Vector3(0, 0.14, 0), leather, Vector3.ZERO)
+			var felt := _mat(Color(0.2, 0.13, 0.08), 0.0, 0.95, K_FELT)
+			_cyl(head, 0.24, 0.02, Vector3(0, 0.08, 0), felt, Vector3.ZERO)
+			_cyl(head, 0.11, 0.12, Vector3(0, 0.14, 0), felt, Vector3.ZERO)
+			_cyl(head, 0.113, 0.025, Vector3(0, 0.1, 0), _mat(Color(0.12, 0.08, 0.05), 0.0, 0.9, K_LEATHER), Vector3.ZERO)
 		3:
-			var wrap := _sphere(head, 0.128, Vector3(0, 0.035, -0.01), _mat(Color(0.6, 0.56, 0.48), 0.0, 1.0))
+			var wcl := _mat(Color(0.6, 0.56, 0.48), 0.0, 1.0, K_CLOTH)
+			var wrap := _sphere(head, 0.128, Vector3(0, 0.035, -0.01), wcl)
 			wrap.scale = Vector3(1.0, 0.85, 1.0)
-			_box(head, Vector3(0.2, 0.07, 0.04), Vector3(0, -0.075, 0.1), _mat(Color(0.6, 0.56, 0.48), 0.0, 1.0))
+			_box(head, Vector3(0.2, 0.07, 0.04), Vector3(0, -0.075, 0.1), wcl)
 		4:
 			var helm := _sphere(head, 0.135, Vector3(0, 0.035, 0), _mat(Color(0.3, 0.3, 0.31), 0.7, 0.45))
 			helm.scale = Vector3(1, 0.8, 1.05)
@@ -269,12 +296,13 @@ func rebuild() -> void:
 		if ears == 4:
 			_cyl(head, 0.008, 0.05, Vector3(-0.15, -0.01, 0.04), _mat(Color(0.1, 0.1, 0.1), 0.2, 0.6), Vector3(PI / 2, 0, 0))
 	if int(L.get("mask", 0)) == 1:
-		_box(head, Vector3(0.15, 0.08, 0.06), Vector3(0, -0.05, 0.1), _mat(Color(0.42, 0.46, 0.34), 0.0, 0.9))
+		_box(head, Vector3(0.15, 0.08, 0.06), Vector3(0, -0.05, 0.1), _mat(Color(0.42, 0.46, 0.34), 0.0, 0.9, K_CLOTH))
 		_cyl(head, 0.035, 0.05, Vector3(0, -0.06, 0.14), _mat(Color(0.25, 0.25, 0.22), 0.4, 0.5), Vector3(PI / 2, 0, 0))
 	match int(L.get("neck", 0)):
 		1:
-			_cyl(self, 0.09, 0.08, Vector3(0, 1.56, 0), _mat(Color(0.72, 0.6, 0.45), 0.0, 1.0), Vector3.ZERO)
-			_box(head, Vector3(0.2, 0.1, 0.05), Vector3(0, -0.07, 0.1), _mat(Color(0.72, 0.6, 0.45), 0.0, 1.0))
+			var scarf := _mat(Color(0.72, 0.6, 0.45), 0.0, 1.0, K_CLOTH)
+			_cyl(self, 0.09, 0.08, Vector3(0, 1.56, 0), scarf, Vector3.ZERO)
+			_box(head, Vector3(0.2, 0.1, 0.05), Vector3(0, -0.07, 0.1), scarf)
 		2:
 			_cyl(self, 0.1, 0.1, Vector3(0, 1.55, 0), cloth2, Vector3.ZERO)
 			_box(self, Vector3(0.07, 0.3, 0.02), Vector3(0.07, 1.36, 0.13), cloth2)
@@ -289,7 +317,7 @@ func rebuild() -> void:
 		lo_y = HIP_Y
 	match int(L.get("cloak", 0)):
 		1, 2:
-			var cc := _mat(Color(0.45, 0.14, 0.1), 0.0, 0.9) if int(L.cloak) == 1 else _mat(dye.darkened(0.5), 0.0, 0.95)
+			var cc := _mat(Color(0.45, 0.14, 0.1), 0.0, 0.9, K_CLOTH) if int(L.cloak) == 1 else _mat(dye.darkened(0.5), 0.0, 0.95, K_CLOTH)
 			var cl := _box(lo, Vector3(0.58 * w, 1.2, 0.04), Vector3(0, 0.88 - lo_y, -0.17), cc)
 			cl.rotation.x = 0.07
 			_box(self, Vector3(0.5 * w, 0.1, 0.3), Vector3(0, 1.48, -0.02), cc)
@@ -302,10 +330,13 @@ func rebuild() -> void:
 			_box(self, Vector3(0.44 * w, 0.62, 0.26), Vector3(0, 1.22, 0), cloth)
 			_box(lo, Vector3(0.46 * w, 0.5, 0.27), Vector3(0, 0.68 - lo_y, 0), cloth)
 			_box(self, Vector3(0.03, 0.9, 0.01), Vector3(0, 1.0, 0.14), cloth2)
+			_collar(cloth2, w)
 		2:
 			_box(self, Vector3(0.45 * w, 0.6, 0.27), Vector3(0, 1.2, 0), cloth)
 			for side in [-1, 1]:
 				_box(self, Vector3(0.1, 0.08, 0.02), Vector3(0.1 * side, 1.12, 0.14), cloth2)
+				_box(self, Vector3(0.012, 0.012, 0.01), Vector3(0.1 * side, 1.15, 0.152), brass)
+			_collar(cloth2, w)
 		3:
 			_box(self, Vector3(0.44 * w, 0.62, 0.26), Vector3(0, 1.22, 0), cloth)
 			_box(lo, Vector3(0.5 * w, 0.85, 0.27), Vector3(0, 0.52 - lo_y, 0), cloth)
@@ -324,27 +355,37 @@ func rebuild() -> void:
 		_arms.append(sh)
 		_box(sh, Vector3(0.11, 0.56, 0.12), Vector3(0, -0.27, 0), cloth if L.coat != 4 else cloth2)
 		_sphere(sh, 0.05 if int(L.get("hands", 0)) == 0 else 0.056, Vector3(0, -0.58, 0.0), skin if int(L.get("hands", 0)) == 0 else leather)
+	# A cuff at each wrist and a belt with its buckle, where the trim does not already band them
+	var tc: Color = TRIMS[int(L.get("trim", 0))]
+	if tc.a == 0.0:
+		for sh in _arms:
+			_box(sh, Vector3(0.122, 0.05, 0.132), Vector3(0, -0.52, 0), cloth2)
+		if L.coat == 0:
+			_cyl(self, 0.235 * w, 0.045, Vector3(0, 0.99, 0), cloth2, Vector3.ZERO, 0.24 * w)
+		elif int(L.get("apron", 0)) != 3:
+			var bd := 0.29 if L.coat in [1, 3] else 0.275
+			_box(self, Vector3(0.465 * w, 0.06, bd), Vector3(0, 0.95, 0), leather)
+			_box(self, Vector3(0.05, 0.05, 0.012), Vector3(0, 0.95, bd * 0.5 + 0.004), brass)
 	hand_r = Node3D.new()
 	_arms[1].add_child(hand_r)
 	hand_r.position = Vector3(0, -0.58, 0.05)
 	# The townsfolk's dress: trim, apron or tabard, and what they carry
-	var tc: Color = TRIMS[int(L.get("trim", 0))]
 	if tc.a > 0.0:
-		var trim := _mat(tc, 0.0, 0.85)
+		var trim := _mat(tc, 0.0, 0.85, K_CLOTH)
 		_box(self, Vector3(0.47 * w, 0.06, 0.29), Vector3(0, 0.96, 0), trim)
 		_box(self, Vector3(0.3 * w, 0.05, 0.27), Vector3(0, 1.5, 0.01), trim)
 		for sh in _arms:
 			_box(sh, Vector3(0.125, 0.06, 0.135), Vector3(0, -0.5, 0), trim)
 	match int(L.get("apron", 0)):
 		1:
-			var la := _mat(Color(0.3, 0.19, 0.11), 0.0, 0.7)
+			var la := _mat(Color(0.3, 0.19, 0.11), 0.0, 0.7, K_LEATHER)
 			_box(self, Vector3(0.36 * w, 0.75, 0.02), Vector3(0, 0.82, 0.155), la)
 			_box(self, Vector3(0.02, 0.32, 0.02), Vector3(0.1, 1.38, 0.15), la)
 			_box(self, Vector3(0.02, 0.32, 0.02), Vector3(-0.1, 1.38, 0.15), la)
 		2:
-			_box(self, Vector3(0.34 * w, 0.55, 0.02), Vector3(0, 0.7, 0.155), _mat(Color(0.72, 0.68, 0.6), 0.0, 1.0))
+			_box(self, Vector3(0.34 * w, 0.55, 0.02), Vector3(0, 0.7, 0.155), _mat(Color(0.72, 0.68, 0.6), 0.0, 1.0, K_CLOTH))
 		3:
-			var tb := _mat(tc if tc.a > 0.0 else dye.lightened(0.25), 0.0, 0.9)
+			var tb := _mat(tc if tc.a > 0.0 else dye.lightened(0.25), 0.0, 0.9, K_CLOTH)
 			_box(self, Vector3(0.3 * w, 0.95, 0.02), Vector3(0, 1.02, 0.16), tb)
 			_box(self, Vector3(0.3 * w, 0.95, 0.02), Vector3(0, 1.02, -0.16), tb)
 			_sphere(self, 0.05, Vector3(0, 1.22, 0.175), _mat(Color(0.85, 0.75, 0.45), 0.6, 0.4)).scale = Vector3(1, 1, 0.3)
@@ -355,11 +396,11 @@ func rebuild() -> void:
 			_box(self, Vector3(0.18, 0.2, 0.08), Vector3(-0.24 * w, 0.92, 0.0), leather)
 			_box(self, Vector3(0.03, 0.6, 0.02), Vector3(0, 1.22, 0.135), leather, Vector3(0, 0, 0.6))
 		2:
-			_box(self, Vector3(0.34, 0.5, 0.2), Vector3(0, 1.22, -0.23), _mat(Color(0.3, 0.27, 0.2), 0.0, 0.9))
+			_box(self, Vector3(0.34, 0.5, 0.2), Vector3(0, 1.22, -0.23), _mat(Color(0.3, 0.27, 0.2), 0.0, 0.9, K_CLOTH))
 			_box(self, Vector3(0.03, 0.72, 0.03), Vector3(0.18, 1.2, -0.34), leather)
 			_box(self, Vector3(0.03, 0.72, 0.03), Vector3(-0.18, 1.2, -0.34), leather)
 		3:
-			var roll := _cyl(self, 0.09, 0.5, Vector3(0, 1.52, -0.18), _mat(Color(0.4, 0.36, 0.28), 0.0, 1.0), Vector3(0, 0, PI / 2))
+			var roll := _cyl(self, 0.09, 0.5, Vector3(0, 1.52, -0.18), _mat(Color(0.4, 0.36, 0.28), 0.0, 1.0, K_FELT), Vector3(0, 0, PI / 2))
 			roll.scale = Vector3(1, 1, 1)
 	match L.trinket:
 		1:
@@ -388,7 +429,8 @@ func rebuild() -> void:
 		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
-static var _matte: StandardMaterial3D
+static var _matte: ShaderMaterial
+var _seed := 0.0   ## a number of the figure's own, so the textures of no two lie alike
 static var no_join := false   ## testing aid: leave the pieces apart
 
 
@@ -406,13 +448,19 @@ func _join(p: Node3D) -> void:
 	if parts.size() < 2:
 		return
 	if _matte == null:
-		_matte = StandardMaterial3D.new()
-		_matte.vertex_color_use_as_albedo = true
-		_matte.vertex_color_is_srgb = true
-		_matte.roughness = 0.85
+		_matte = ShaderMaterial.new()
+		_matte.shader = preload("res://scripts/figure.gdshader")
+	# Where this part stands on the figure at rest, so each vertex knows its height (dust gathers low)
+	var to_fig := Transform3D()
+	var q: Node = p
+	while q != self and q is Node3D:
+		to_fig = (q as Node3D).transform * to_fig
+		q = q.get_parent()
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
 	var idx := PackedInt32Array()
 	for c in parts:
 		var mi := c as MeshInstance3D
@@ -420,6 +468,8 @@ func _join(p: Node3D) -> void:
 		var t: Transform3D = mi.transform
 		var nb: Basis = t.basis.inverse().transposed()
 		var col: Color = (mi.material_override as StandardMaterial3D).albedo_color
+		var kind := Vector2(float(mi.material_override.get_meta("kind", K_PLAIN)), _seed)
+		var ft := to_fig * t
 		var base := verts.size()
 		var vv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
@@ -427,6 +477,8 @@ func _join(p: Node3D) -> void:
 			verts.append(t * vv[i])
 			norms.append((nb * nn[i]).normalized())
 			cols.append(col)
+			uvs.append(kind)
+			uv2s.append(Vector2((ft * vv[i]).y, 0.0))
 		var ii = a[Mesh.ARRAY_INDEX]
 		if ii == null or (ii as PackedInt32Array).is_empty():
 			for i in vv.size():
@@ -441,6 +493,8 @@ func _join(p: Node3D) -> void:
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_TEX_UV2] = uv2s
 	arr[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
@@ -568,12 +622,20 @@ func _crouch_legs() -> void:
 		_ankles[i].basis = Basis(Quaternion.IDENTITY.slerp(ab.get_rotation_quaternion(), w))
 
 
-func _mat(c: Color, metal := 0.0, rough := 0.7) -> StandardMaterial3D:
+func _mat(c: Color, metal := 0.0, rough := 0.7, kind := K_PLAIN) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.metallic = metal
 	m.roughness = rough
+	if kind != K_PLAIN:
+		m.set_meta("kind", kind)
 	return m
+
+
+## A turned-down collar at the neck of a coat
+func _collar(m: Material, w: float) -> void:
+	for side in [-1, 1]:
+		_box(self, Vector3(0.1 * w, 0.1, 0.025), Vector3(0.065 * side, 1.5, 0.132), m, Vector3(0, 0, 0.5 * side))
 
 
 func _box(p: Node3D, size: Vector3, pos: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
