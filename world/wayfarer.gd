@@ -66,7 +66,7 @@ func build() -> void:
 	var q := stop_pos(stop)
 	WPlaces.settle_at[AT] = q
 	var p: Vector3 = w.gpos(q)
-	w._person(WHO, p, w.yaw_to(p, w.gpos(_station(stop))))
+	w.town_people._person(WHO, p, w.yaw_to(p, w.gpos(_station(stop))))
 
 
 func _station(i: int) -> Vector2:

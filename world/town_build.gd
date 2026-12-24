@@ -1,0 +1,858 @@
+class_name WTownBuild
+extends RefCounted
+## How a settlement is built: its palisade and gates, the fire at its heart, its houses and inn (each town laid
+## out in its own way, see TOWN_STYLES), what stands between them, and the inn's room. Moved out of
+## world/wasteland.gd as it was (overhaul Phase 2 groundwork): nothing here plays any differently. The named
+## people and the folk who walk the town are placed by WTownPeople.
+
+var w: Wasteland
+
+
+func _init(world: Wasteland) -> void:
+	w = world
+
+
+func _build_settlement(k: String) -> void:
+	var s: Dictionary = WPlaces.SETTLEMENTS[k]
+	var c := w.gpos(WPlaces.spos(k))
+	var r: float = w.ward_r(k)   # a city's old palisade, its inner ward (0.41)
+	var wall := w.mat(s.wall, 1.0, 0.35, 0.5)
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash(k)
+	# A palisade of stakes, broken by two gates
+	var n := int(TAU * r / 0.9)
+	for i in n:
+		var a := TAU * i / n
+		if absf(wrapf(a - PI * 0.5, -PI, PI)) < 0.12 or absf(wrapf(a + PI * 0.5, -PI, PI)) < 0.12:
+			continue
+		var wr := town_wall_r(k, a)
+		var p := c + Vector3(cos(a) * wr, 0, sin(a) * wr)
+		p.y = w.terrain.height_at(p.x, p.z)
+		var hgt := rr.randf_range(3.2, 4.2)
+		w.cyl(p + Vector3(0, hgt * 0.5 - 0.4, 0), 0.22, hgt, wall, true, 0.14, 6)
+	# The gates themselves: two heavy leaves in each gap, open by day; barred at night when the roads are dangerous
+	var leaves: Array = []
+	for g in [-1.0, 1.0]:
+		var ga: float = PI * 0.5 * g
+		var gp := c + Vector3(cos(ga) * r, 0, sin(ga) * r)
+		gp.y = w.terrain.height_at(gp.x, gp.z)
+		var gw := 2.0 * r * sin(0.12)
+		var leaf: MeshInstance3D = w.box(gp + Vector3(0, 1.8, 0), Vector3(gw, 3.6, 0.3), w._m.darkwood, true)
+		leaf.rotation.y = -ga + PI * 0.5
+		leaf.visible = false
+		var lb = leaf.get_child(0) if leaf.get_child_count() > 0 else null
+		if lb is CollisionObject3D:
+			lb.collision_layer = 0
+		var gi := leaves.size()
+		var ka := k
+		var knock: Area3D = w.interact_area(gp + Vector3(cos(ga), 0, sin(ga)) * 1.8 + Vector3(0, 1.0, 0), 2.2, "", func(): w._knock(ka, gi), 0.0, false)
+		leaves.append({"leaf": leaf, "body": lb, "knock": knock})
+	w.gates[k] = leaves
+	# Gate posts with lanterns
+	for g in [-1.0, 1.0]:
+		for side in [-1.0, 1.0]:
+			var a: float = PI * 0.5 * g + side * 0.14
+			var p := c + Vector3(cos(a) * r, 0, sin(a) * r)
+			p.y = w.terrain.height_at(p.x, p.z)
+			w.cyl(p + Vector3(0, 2.4, 0), 0.3, 5.2, w._m.darkwood, true, -1.0, 8)
+			w.sphere(p + Vector3(0, 4.9, 0), 0.18, w._m.ember)
+			w.omni(p + Vector3(0, 4.6, 0), Color(1.0, 0.65, 0.35), 1.2, 9.0)
+	# Houses you can walk into about the edge, an inn, and a fire at the heart
+	for b in _town_plan(k):
+		_town_house(k, c, b)
+	var folk: Array = []
+	for pid in WPlaces.PEOPLE:
+		if WPlaces.PEOPLE[pid].at == k:
+			folk.append(WPlaces.PEOPLE[pid].off)
+	WDress.town(w, k, c, r, _town_plan(k), folk)
+	w.cyl(c + Vector3(0, 0.15, 0), 1.3, 0.3, w._m.stone, true, -1.0, 10)
+	for i in 5:
+		var lg := w.box(c + Vector3(0, 0.35, 0), Vector3(0.22, 0.22, 1.6), w._m.darkwood, false)
+		lg.rotation.y = i * TAU / 5.0
+		lg.rotation.x = 0.3
+	var fl := w.omni(c + Vector3(0, 2.0, 0), Color(1.0, 0.6, 0.3), 2.6, 22.0, true)
+	var fire := WFire.make(1.9, true, false).with_light(fl)
+	fire.position = c + Vector3(0, 0.2, 0)
+	w.add_child(fire)
+	w.settle_nodes[k] = {"center": c, "fire": fire, "light": fl}
+	_smoke(c + Vector3(0, 1.0, 0))
+	var lbl := w.label3d(s.name, c + Vector3(0, 6.5, 0), 1.2, Color(0.95, 0.85, 0.65), 0.0, true)
+	lbl.visibility_range_end = 70.0
+	# Its people
+	w.town_people.place_named(k, c)
+	if s.get("city", false):
+		w._build_city(k, c)
+	# And the folk who live there, about their day
+	w.town_people.place_folk(k, c, r)
+
+
+## A column of smoke over a hearth, seen from far across the waste.
+func _smoke(at: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	p.amount = 40
+	p.lifetime = 22.0
+	p.preprocess = 22.0
+	var q := QuadMesh.new()
+	q.size = Vector2(7, 7)
+	p.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = Relics._soft_dot()
+	p.material_override = m
+	p.direction = Vector3.UP
+	p.spread = 6.0
+	p.gravity = Vector3(0.35, 0.5, 0.1)
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 3.0
+	p.scale_amount_min = 1.0
+	p.scale_amount_max = 2.0
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.6))
+	curve.add_point(Vector2(1, 4.0))
+	p.scale_amount_curve = curve
+	var g := Gradient.new()
+	g.set_color(0, Color(0.2, 0.19, 0.18, 0.75))
+	g.set_color(1, Color(0.35, 0.33, 0.31, 0.0))
+	p.color_ramp = g
+	p.visibility_aabb = AABB(Vector3(-60, 0, -60), Vector3(120, 160, 120))
+	m.disable_fog = false
+	p.position = at
+	w.add_child(p)
+
+
+func _hut(p: Vector3, yaw: float, rr: RandomNumberGenerator) -> void:
+	var n := Node3D.new()
+	n.position = p
+	n.rotation.y = yaw
+	w.add_child(n)
+	var hw := rr.randf_range(4.0, 5.5)
+	var d := rr.randf_range(3.5, 4.5)
+	var hut := w.box(Vector3.ZERO, Vector3(hw, 2.6, d), w._m.wood)
+	hut.reparent(n, false)
+	hut.position = Vector3(0, 1.1, 0)
+	var roof := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(hw + 0.8, 1.6, d + 0.8)
+	roof.mesh = pm
+	roof.material_override = w._m.thatch
+	roof.position = Vector3(0, 3.2, 0)
+	n.add_child(roof)
+	var door := w.box(Vector3.ZERO, Vector3(1.1, 1.9, 0.1), w._m.darkwood, false)
+	door.reparent(n, false)
+	door.position = Vector3(0, 0.95, d * 0.5 + 0.05)
+	var win := w.box(Vector3.ZERO, Vector3(0.6, 0.5, 0.1), w._m.ember, false)
+	win.reparent(n, false)
+	win.position = Vector3(hw * 0.3, 1.6, d * 0.5 + 0.05)
+
+
+const INN_NAMES := ["The Banked Ember", "The Last Lamp", "The Dry Cup", "The Crooked Kettle", "The Bone and Bowl",
+	"The Sleeping Cat", "The White Hearth", "The Salt Cellar", "The Long Night"]
+
+
+const INN_MEALS := ["stew", "broth", "tea", "pie", "roast"]
+
+
+var inn_beds: Array = []      ## where the inns' beds stand: a night there is the snuggest rest in the waste
+
+
+## Where a town's buildings stand, the same every time. Each town has its own way of being laid out:
+## a ring about the fire, a street between the gates, or houses clustered as they were put up.
+## Each: {kind, off, yaw, w, d} (w, d in cells for houses and the inn; a few metres for the rest).
+## No two towns are laid out alike: each has its own way, its own lean to one side, and its own wall.
+## ring: about the fire. street: two rows from gate to gate. cluster: put up as they came.
+## crescent: crowded to one side, a yard left open on the other. terrace: rows set square to a line of
+## its own, not to the fire. lane: houses along a crooked lane from gate to gate. quarters: two knots of
+## houses with open ground between.
+const TOWN_STYLES := ["ring", "street", "cluster", "crescent", "terrace", "lane", "quarters"]
+
+
+const TOWN_STYLE_OF := {"cinderwick": "cluster", "lanternwell": "crescent", "hesk": "street", "kiln": "terrace",
+	"mourners": "ring", "gallowmere": "lane", "saltreach": "terrace", "emberhollow": "quarters", "lastlight": "crescent",
+	"maud": "cluster", "tobin": "lane", "wren": "quarters", "hornring": "ring", "lenscamp": "cluster", "hatchpost": "ring"}
+
+
+func town_style(k: String) -> String:
+	return TOWN_STYLE_OF.get(k, TOWN_STYLES[absi(hash(k + "style")) % TOWN_STYLES.size()])
+
+
+## Which way a town leans: the bearing its houses crowd toward (or its terrace is squared to).
+func town_lean(k: String) -> float:
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash(k + "lean")
+	# Kept off the gate road, so the crowded side is to one hand of it
+	return (PI if rr.randf() < 0.5 else 0.0) + rr.randf_range(-0.9, 0.9)
+
+
+## How far out a town's wall stands at bearing a: no wall is a true ring. It runs in and out as the
+## ground and the builders had it, full out only at its two gates.
+func town_wall_r(k: String, a: float) -> float:
+	var r: float = w.ward_r(k)
+	var h := absi(hash(k + "wall"))
+	var p1 := float(h % 628) / 100.0
+	var p2 := float((h / 628) % 628) / 100.0
+	var p3 := float((h / 394384) % 628) / 100.0
+	var bump := 0.5 + 0.25 * sin(a * 2.0 + p1) + 0.15 * sin(a * 3.0 + p2) + 0.1 * sin(a * 5.0 + p3)
+	var lean := town_lean(k)
+	bump = clampf(bump + 0.25 * cos(a - (lean + PI)), 0.0, 1.0)   # the open side is pulled in least
+	var to_gate := minf(absf(wrapf(a - PI * 0.5, -PI, PI)), absf(wrapf(a + PI * 0.5, -PI, PI)))
+	var g := smoothstep(0.12, 0.5, to_gate)
+	return r * (1.0 - 0.2 * (1.0 - bump) * g)
+
+
+func _town_plan(k: String) -> Array:
+	var s: Dictionary = WPlaces.SETTLEMENTS[k]
+	var r: float = w.ward_r(k)
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash(k) + 77
+	var G := WBuilder.GRID
+	var style := town_style(k)
+	var folk: Array = []
+	for pid in WPlaces.PEOPLE:
+		if WPlaces.PEOPLE[pid].at == k and not WPlaces.PEOPLE[pid].get("city", false):
+			folk.append(WPlaces.PEOPLE[pid].off)
+	var out: Array = []
+	# Whether a footprint of radius fr fits at off: inside the wall, off the gate road and the hearth,
+	# clear of the people who stand there and of what is built already
+	var fits := func(off: Vector2, fr: float) -> bool:
+		if off.length() + fr > town_wall_r(k, atan2(off.y, off.x)) - 2.5 or off.length() - fr < 5.5:
+			return false
+		if absf(off.x) < fr + 2.2 and absf(off.y) > r * 0.45:
+			return false   # the gate road, north to south
+		for f in folk:
+			if (f as Vector2).distance_to(off) < fr + 2.0:
+				return false
+		for o in out:
+			if (o.off as Vector2).distance_to(off) < fr + float(o.fr) + 1.2:
+				return false
+		return true
+	var foot := func(cw: float, d: float) -> float:
+		return 0.5 * Vector2(cw, d).length()
+	var face_c := func(off: Vector2) -> float:
+		return atan2(-off.x, -off.y)
+	# And whether what stands there, as it is drawn (a house with its eaves and the porch before its door),
+	# keeps clear of what is already put up: the rounder test above lets eaves and porches run into a neighbour
+	var clear := func(cand: Dictionary) -> bool:
+		var mine := _plan_rect(cand)
+		for o in out:
+			if not Geometry2D.intersect_polygons(mine, _plan_rect(o)).is_empty():
+				return false
+		return true
+	# The inn first, toward the middle
+	var inn_fr: float = foot.call(3 * G, 2 * G)
+	# The inn first, toward the middle, on the side the town leans to (or across from it)
+	var inn_a := town_lean(k) + (0.0 if style in ["crescent", "quarters", "lane"] else rr.randf_range(-1.2, 1.2))
+	var inn_d := r * rr.randf_range(0.42, 0.55)
+	# Clear of the hearth whatever the roll: in a small camp (Hatch Post) the roll could set the inn so close in that
+	# no bearing fitted it, and the town was raised with no inn at all
+	inn_d = maxf(inn_d, inn_fr - 1.0 + 5.6)
+	for a0 in [0.0, 0.5, -0.5, 1.0, -1.0, PI, PI - 0.5, PI + 0.5, 1.5, -1.5]:
+		var a: float = inn_a + a0
+		var off := Vector2(cos(a), sin(a)) * inn_d
+		if fits.call(off, inn_fr - 1.0):
+			out.append({"kind": "inn", "off": off, "yaw": face_c.call(off), "w": 3, "d": 2, "fr": inn_fr - 1.0})
+			break   # (the first thing put up: nothing to keep clear of)
+	# Then the houses, of a few sizes
+	var want := 8 + rr.randi() % 4
+	if style in ["crescent", "quarters"]:
+		want -= 1   # room left for the yard
+	elif style == "terrace":
+		want += 1
+	var tries := 0
+	while tries < 600 and out.size() < want + 1:
+		tries += 1
+		var cw: int = [2, 2, 2, 3][rr.randi() % 4]
+		var d: int = [2, 2, 3][rr.randi() % 3]
+		var fr: float = foot.call(cw * G, d * G) - 0.6
+		var off := Vector2.ZERO
+		var yaw := 0.0
+		var lean := town_lean(k)
+		match style:
+			"crescent":
+				# Crowded on one side; the other left open for a yard
+				var a := lean + rr.randf_range(-1.8, 1.8)
+				off = Vector2(cos(a), sin(a)) * r * rr.randf_range(0.3, 0.78)
+				yaw = face_c.call(off) + rr.randf_range(-0.25, 0.25)
+			"terrace":
+				# Rows on a line of the town's own, each house square to it, back to back across a lane
+				var ax := Vector2(cos(lean), sin(lean))
+				var nx := Vector2(-ax.y, ax.x)
+				var row := rr.randi_range(-2, 2)
+				var col := rr.randi_range(-3, 3)
+				off = ax * (col * (G * 2.0 + 2.5) + (row % 2) * 2.0) + nx * (row * (G * 2.0 + 3.5))
+				yaw = atan2(nx.x, nx.y) + (PI if row % 2 == 0 else 0.0)
+			"lane":
+				# Along a crooked lane from the south gate to the north, bent to one side and back
+				var t := rr.randf_range(-0.82, 0.82)
+				var bend := (1.0 if lean < PI * 0.5 or lean > PI * 1.5 else -1.0) * r * 0.32
+				var lane := Vector2(sin(t * PI) * bend, t * r)
+				var tng := Vector2(cos(t * PI) * bend * PI / r, 1.0).normalized()
+				var nrm := Vector2(-tng.y, tng.x) * (-1.0 if rr.randf() < 0.5 else 1.0)
+				if absf(t) < 0.2:
+					continue   # the square about the fire
+				off = lane + nrm * rr.randf_range(6.5, 9.5)
+				yaw = atan2(-nrm.x, -nrm.y) + rr.randf_range(-0.08, 0.08)
+			"quarters":
+				# Two knots of houses, open ground between
+				var q := lean + (0.0 if rr.randf() < 0.6 else 2.3)
+				var mid := Vector2(cos(q), sin(q)) * r * 0.52
+				off = mid + Vector2(rr.randf_range(-1, 1), rr.randf_range(-1, 1)) * r * 0.32
+				yaw = atan2(-(off - mid).x, -(off - mid).y) + rr.randf_range(-0.4, 0.4) if (off - mid).length() > 2.0 else rr.randf() * TAU
+			"ring":
+				var a := rr.randf() * TAU
+				off = Vector2(cos(a), sin(a)) * r * rr.randf_range(0.58, 0.7)
+				yaw = face_c.call(off) + rr.randf_range(-0.12, 0.12)
+			"street":
+				# Two rows facing each other across the road from gate to gate
+				var side := -1.0 if rr.randf() < 0.5 else 1.0
+				off = Vector2(side * rr.randf_range(7.5, 9.5), rr.randf_range(-r * 0.75, r * 0.75))
+				if absf(off.y) < 7.0:
+					continue   # the square about the fire
+				yaw = -PI * 0.5 * side + rr.randf_range(-0.06, 0.06)
+			_:
+				var a := rr.randf() * TAU
+				off = Vector2(cos(a), sin(a)) * r * rr.randf_range(0.32, 0.72)
+				yaw = face_c.call(off) + rr.randf_range(-0.7, 0.7)
+		if style == "street" and absf(off.x) < fr + 2.2:
+			continue
+		if not fits.call(off, fr):
+			continue
+		var hb := {"kind": "house", "off": off, "yaw": yaw, "w": cw, "d": d, "fr": fr}
+		if not clear.call(hb):
+			continue
+		out.append(hb)
+	# A town too tight for its way still has its homes: the rest put up wherever they fit
+	var homes := out.filter(func(o): return o.kind == "house").size()
+	tries = 0
+	while homes < 7 and tries < 400:
+		tries += 1
+		var cw: int = [2, 2, 3][rr.randi() % 3]
+		var d: int = 2
+		var fr: float = foot.call(cw * G, d * G) - 0.6
+		var a := rr.randf() * TAU
+		var off := Vector2(cos(a), sin(a)) * r * rr.randf_range(0.3, 0.75)
+		if fits.call(off, fr):
+			var hb := {"kind": "house", "off": off, "yaw": face_c.call(off) + rr.randf_range(-0.5, 0.5), "w": cw, "d": d, "fr": fr}
+			if clear.call(hb):
+				out.append(hb)
+				homes += 1
+	# And what a town has besides: a smithy, a well, market stalls, a watchtower by the wall
+	var extras := [["smithy", 3.2], ["well", 1.6], ["stall", 1.8], ["stall", 1.8], ["tower", 1.8]]
+	if s.get("far", false) or s.has("shore"):
+		extras = [["well", 1.6], ["stall", 1.8], ["tower", 1.8]]
+	# A yard on the open side: a pen, a patch of ground worked for what will grow, the town's stores
+	if style in ["crescent", "quarters", "terrace"]:
+		var ya := town_lean(k) + PI + (1.15 if style == "quarters" else 0.0)
+		for t in 8:
+			var off := Vector2(cos(ya), sin(ya)) * r * (0.5 - t * 0.03)
+			var yb := {"kind": "yard", "off": off, "yaw": face_c.call(off), "w": 1, "d": 1, "fr": 4.0}
+			if fits.call(off, 4.0) and clear.call(yb):
+				out.append(yb)
+				break
+			ya += 0.25 * (1.0 if t % 2 == 0 else -1.0) * (t + 1)
+	for ex in extras:
+		for t in 60:
+			var a := rr.randf() * TAU
+			var dist: float = r * (rr.randf_range(0.82, 0.88) if ex[0] == "tower" else rr.randf_range(0.25, 0.6))
+			var off := Vector2(cos(a), sin(a)) * dist
+			var wr := town_wall_r(k, a)
+			if ex[0] == "tower":
+				off = off.normalized() * minf(off.length(), wr - float(ex[1]) - 1.2)
+			var ok := true
+			if ex[0] == "tower":
+				for o in out:
+					if (o.off as Vector2).distance_to(off) < float(o.fr) + float(ex[1]) + 1.0:
+						ok = false
+				if absf(off.x) < 6.0 and absf(off.y) > r * 0.45:
+					ok = false
+			else:
+				ok = fits.call(off, float(ex[1]))
+			if ok:
+				var eb := {"kind": ex[0], "off": off, "yaw": face_c.call(off) + rr.randf_range(-0.3, 0.3), "w": 1, "d": 1, "fr": float(ex[1])}
+				if clear.call(eb):
+					out.append(eb)
+					break
+	return out
+
+
+## The ground a planned building covers as it is drawn: a house or inn with its eaves (half a pace out)
+## and the porch before its door (two paces), a little room kept about it; the rest a square of their reach.
+static func _plan_rect(b: Dictionary) -> PackedVector2Array:
+	var G := WBuilder.GRID
+	var hw: float
+	var front: float
+	var back: float
+	if b.kind in ["house", "inn"]:
+		hw = float(b.w) * G * 0.5 + 0.6
+		front = float(b.d) * G * 0.5 + 2.1
+		back = float(b.d) * G * 0.5 + 0.6
+	else:
+		hw = {"smithy": 2.7, "well": 1.2, "stall": 1.6, "tower": 1.6, "yard": 4.0}.get(b.kind, float(b.fr) * 0.8)
+		front = hw
+		back = hw
+	var pts := PackedVector2Array()
+	for q in [Vector2(-hw, -back), Vector2(hw, -back), Vector2(hw, front), Vector2(-hw, front)]:
+		var v := Vector3(q.x, 0, q.y).rotated(Vector3.UP, float(b.yaw))
+		pts.append((b.off as Vector2) + Vector2(v.x, v.z))
+	return pts
+
+
+## Footpaths worn from the gates through the middle, and from each door to the fire.
+func _town_paths(k: String) -> void:
+	var c := WPlaces.spos(k)
+	var r: float = w.ward_r(k)
+	if WPlaces.SETTLEMENTS[k].get("city", false):
+		w._city_paths(k)
+	if town_style(k) == "lane":
+		# The crooked lane, gate to gate
+		var bend := (1.0 if town_lean(k) < PI * 0.5 or town_lean(k) > PI * 1.5 else -1.0) * r * 0.32
+		var pts := PackedVector2Array([c + Vector2(0, -r - 4.0)])
+		for i in 11:
+			var t := -0.9 + i * 0.18
+			pts.append(c + Vector2(sin(t * PI) * bend, t * r))
+		pts.append(c + Vector2(0, r + 4.0))
+		w.terrain.add_road(pts, 3.2)
+	else:
+		w.terrain.add_road(PackedVector2Array([c + Vector2(0, -r - 4.0), c, c + Vector2(0, r + 4.0)]), 3.2)
+	for b in _town_plan(k):
+		if not b.kind in ["house", "inn"]:
+			continue
+		# From the door (on the house's front) out and on toward the fire
+		var front := Vector2(sin(float(b.yaw)), cos(float(b.yaw)))
+		var side := Vector2(cos(float(b.yaw)), -sin(float(b.yaw)))
+		# The door is in the middle cell of the front: off the middle of a house two cells wide
+		var door_x := -float(b.w) * WBuilder.GRID * 0.5 + (int(b.w) / 2 + 0.5) * WBuilder.GRID
+		var door: Vector2 = c + b.off + front * (float(b.d) * WBuilder.GRID * 0.5 + 1.0) + side * door_x
+		var mid: Vector2 = door + front * 2.5
+		w.terrain.add_road(PackedVector2Array([door, mid, c + (mid - c).normalized() * 3.0]), 2.0)
+
+
+## A house of the kit, its door toward the fire: floor, walls, a roof, and what people keep inside.
+## An inn is larger, with tables, a counter for hot meals and talk, and beds to rent.
+var town_doors: Array = []   ## [a step outside a house's door, a step inside it], for the walk test
+
+
+func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
+	if not b.kind in ["house", "inn"]:
+		_town_extra(k, c, b)
+		return
+	var G := WBuilder.GRID
+	var W: float = float(b.w) * G
+	var D: float = float(b.d) * G
+	var n := Node3D.new()
+	w.add_child(n)
+	var at := c + Vector3(b.off.x, 0, b.off.y)
+	# The floor sits on the highest ground under the house, so no corner of the land pokes through it
+	var hi := w.terrain.height_at(at.x, at.z)
+	for cx in [-0.5, 0.5]:
+		for cz in [-0.5, 0.5]:
+			var q := at + Vector3(cx * W, 0, cz * D).rotated(Vector3.UP, b.yaw)
+			hi = maxf(hi, w.terrain.height_at(q.x, q.z))
+	# ...and its footing reaches down to the lowest ground under its edges, so no side hangs in the air
+	var lo := hi
+	for cx in [-0.5, 0.0, 0.5]:
+		for cz in [-0.5, 0.0, 0.5]:
+			var q := at + Vector3(cx * (W + 0.4), 0, cz * (D + 0.4)).rotated(Vector3.UP, b.yaw)
+			lo = minf(lo, w.terrain.height_at(q.x, q.z))
+	n.position = Vector3(at.x, hi + 0.05, at.z)
+	n.rotation.y = b.yaw
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash(k) + int(b.off.x * 13.0) + int(b.off.y * 7.0)
+	# Each house its own: timber or stone, one storey or two, its roof, a porch, a chimney, its yard
+	var stony: float = 0.7 if k in ["kiln", "hesk", "gallowmere", "lastlight"] else 0.25
+	var tier := 1 if rr.randf() < stony else 0
+	var inn: bool = b.kind == "inn"
+	var tall: bool = inn or (rr.randf() < 0.3 and int(b.w) >= 2)
+	var roof_kind := rr.randi() % 4   # 0 thatch, 1 plank, 2 flat with a parapet, 3 iron lean-to
+	if inn:
+		roof_kind = 1
+	# A town with its own kit builds its houses (not its inn, yet) from it
+	var kit := WTownKit.use(k) and not inn
+	if kit:
+		tier = 1
+	# The floor: one slab, its top at the house's ground, a plinth a hand wider than the walls' footings
+	# (so no face of the two lies in one plane) and deep enough to meet the land under every edge
+	var fb := StaticBody3D.new()
+	fb.collision_layer = 1
+	n.add_child(fb)
+	var deep := maxf(1.0, n.position.y - lo + 0.3)
+	w.builder._part(n, fb, Vector3(W + 0.4, deep, D + 0.4), Vector3(0, -0.02 - deep * 0.5, 0), w._m.stone if tier else w._m.darkwood, false)
+	w.builder._kit(n, "planks", Vector3(W, 1.0, D), Vector3(0, -0.02, 0), 0.0)
+	# The walls, cell by cell; the door in the middle of the front, toward the fire
+	var door_i := int(b.w) / 2
+	# A ramp up to the door where the ground falls away below the floor
+	var door_x := -W * 0.5 + (door_i + 0.5) * G
+	var ramp_len := 1.8
+	var outside := n.position + Vector3(door_x, 0, D * 0.5 + ramp_len).rotated(Vector3.UP, b.yaw)
+	var lip := n.position.y - w.terrain.height_at(outside.x, outside.z)
+	town_doors.append([outside, n.position + Vector3(door_x, 0.2, D * 0.5 - G * 0.6).rotated(Vector3.UP, b.yaw)])
+	if lip > 0.12:
+		var run := sqrt(ramp_len * ramp_len + lip * lip)
+		var tilt := atan2(lip, ramp_len)
+		# Where the land also falls across the ramp, it is deeper below, so neither edge hangs over the ground
+		var extra := 0.0
+		for rz in [D * 0.5, D * 0.5 + ramp_len]:
+			var mid := _ground_under(n, Vector3(door_x, 0, rz))
+			for rx in [-G * 0.4, G * 0.4]:
+				extra = maxf(extra, mid - _ground_under(n, Vector3(door_x + rx, 0, rz)))
+		var thick := 0.2 + extra
+		var down := Vector3(0, cos(tilt), sin(tilt)) * (thick - 0.2) * 0.5
+		var ramp := w.builder._part(n, fb, Vector3(G * 0.8, thick, run), Vector3(door_x, -lip * 0.5 - 0.1, D * 0.5 + ramp_len * 0.5) - down, w._m.darkwood, false)
+		if ramp is Node3D:
+			(ramp as Node3D).rotation.x = tilt
+		var rcs := fb.get_child(fb.get_child_count() - 1)
+		if rcs is CollisionShape3D:
+			(rcs as CollisionShape3D).rotation.x = tilt
+	var front := D * 0.5
+	if kit:
+		# Cinderwick's own houses (WTownKit): salt-block walls, a crusted roof, the red door; the boiling house
+		# under the town's chimney
+		w.builder._part(n, fb, Vector3(W + 0.3, 0.12, D + 0.3), Vector3(0, 3.06, 0), w._m.darkwood, false)
+		WTownKit.cinder_house(self, k, n, fb, W, D, door_x, rr, WTownKit.is_boil(self, k, b))
+	else:
+		# Each piece turned with its outer face (shutters, sill) out: the back walls a half turn, each side
+		# a quarter turn its own way. The side walls' end cells reach out over the corner, closing it.
+		for i in int(b.w):
+			var x := -W * 0.5 + (i + 0.5) * G
+			_town_wall(n, "doorway" if i == door_i else ("window" if rr.randf() < 0.6 else "wall"), Vector3(x, 0, D * 0.5), 0.0, tier)
+			_town_wall(n, "window" if rr.randf() < 0.4 else "wall", Vector3(x, 0, -D * 0.5), PI, tier)
+		for j in int(b.d):
+			var z := -D * 0.5 + (j + 0.5) * G
+			for side in [-1.0, 1.0]:
+				_town_wall(n, "window" if rr.randf() < 0.35 else "wall", Vector3(side * W * 0.5, 0, z), PI * 0.5 * side, tier, true, _corner_end(j, int(b.d), side))
+		# A ceiling; a second storey for some (seen from without, a loft within)
+		w.builder._part(n, fb, Vector3(W + 0.3, 0.12, D + 0.3), Vector3(0, 3.06, 0), w._m.darkwood, false)
+		var top := 3.12
+		if tall:
+			# The upper storey stands on the floor between: its walls have no footing to hang down through it
+			for i in int(b.w):
+				var x := -W * 0.5 + (i + 0.5) * G
+				_town_wall(n, "window" if rr.randf() < 0.5 else "wall", Vector3(x, top, D * 0.5), 0.0, tier, false)
+				_town_wall(n, "window" if rr.randf() < 0.4 else "wall", Vector3(x, top, -D * 0.5), PI, tier, false)
+			for j in int(b.d):
+				var z := -D * 0.5 + (j + 0.5) * G
+				for side in [-1.0, 1.0]:
+					_town_wall(n, "wall", Vector3(side * W * 0.5, top, z), PI * 0.5 * side, tier, false, _corner_end(j, int(b.d), side))
+			w.builder._part(n, fb, Vector3(W + 0.3, 0.12, D + 0.3), Vector3(0, top + 3.06, 0), w._m.darkwood, false)
+			top += 3.12
+		var roof_h := _town_roof(n, fb, roof_kind, W, D, top, rr)
+		# A porch over the door, a chimney with its smoke, a lantern, and what is left out in the yard
+		if rr.randf() < (1.0 if inn else 0.45):
+			var pw: float = minf(W - 0.4, 4.2)
+			# Its roof falls away from the wall, and its posts stand on the ground and carry it
+			const TILT := 0.18
+			var post_top := 2.62 - 0.7 * tan(TILT) - 0.05 / cos(TILT)
+			for side in [-1.0, 1.0]:
+				var pp := Vector3(side * pw * 0.5, 0, front + 1.6)
+				var foot := minf(0.0, _ground_under(n, pp)) - 0.1
+				w.builder._part(n, fb, Vector3(0.16, post_top - foot, 0.16), Vector3(pp.x, (post_top + foot) * 0.5, pp.z), w._m.darkwood, false)
+			var aw := w.builder._part(n, null, Vector3(pw + 0.5, 0.1, 1.9), Vector3(0, 2.62, front + 0.9), w._m.thatch if roof_kind == 0 else w._m.darkwood, false)
+			aw.rotation.x = TILT
+		if rr.randf() < 0.4 or inn:
+			var cx := rr.randf_range(-W * 0.3, W * 0.3)
+			var cz := -D * 0.25
+			# Standing on the ceiling and up through the roof, its top well clear of the roof where it rises
+			var over := 0.0
+			for q in [Vector2(-0.35, -0.35), Vector2(0.35, -0.35), Vector2(-0.35, 0.35), Vector2(0.35, 0.35)]:
+				over = maxf(over, float(roof_h.call(cx + q.x, cz + q.y)))
+			# (and over the ridge, as a chimney should be, that its smoke clears the roof)
+			var ch := maxf(maxf(over + 0.7, float(roof_h.call(cx, 0.0)) + 0.3), 1.6)
+			w.builder._part(n, fb, Vector3(0.7, ch + 0.06, 0.7), Vector3(cx, top + (ch - 0.06) * 0.5, cz), w._m.stone, false)   # its foot in the ceiling
+			if _town_smokes < 3:
+				_town_smokes += 1
+				_smoke(n.position + Vector3(cx, top + ch + 0.2, cz).rotated(Vector3.UP, n.rotation.y))
+	var lan := w.builder._part(n, null, Vector3(0.18, 0.26, 0.18), Vector3(G * 0.5 + 0.2 - W * 0.5 + int(b.w) / 2 * G + 0.75, 2.2, front + 0.18), w._m.ember, false)
+	lan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in rr.randi() % 4:
+		var at2 := Vector3(rr.randf_range(-W * 0.5, W * 0.5), 0, rr.randf_range(-D * 0.5, D * 0.5))
+		at2 += (Vector3(W * 0.5 + 0.7, 0, 0) if rr.randf() < 0.5 else Vector3(-W * 0.5 - 0.7, 0, 0)) * Vector3(1, 0, 0)
+		at2.x = clampf(at2.x, -W * 0.5 - 0.9, W * 0.5 + 0.9)
+		if absf(at2.x) < W * 0.5 + 0.4:
+			at2.x = signf(at2.x if at2.x != 0.0 else 1.0) * (W * 0.5 + 0.7)
+		# on the land beside the house, not at its floor's height (where it falls away, at its lowest under the thing)
+		at2.y = minf(minf(_ground_under(n, at2 + Vector3(0.4, 0, 0)), _ground_under(n, at2 - Vector3(0.4, 0, 0))),
+			minf(_ground_under(n, at2 + Vector3(0, 0, 0.4)), _ground_under(n, at2 - Vector3(0, 0, 0.4))))
+		WDress.yard(n, k, at2, rr)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(1.0, 0.72, 0.42) if rr.randf() < 0.7 else Color(1.0, 0.82, 0.6)
+	lamp.light_energy = 1.4 if inn else 0.9
+	lamp.omni_range = 8.0 if inn else 5.5
+	lamp.position = Vector3(0, 2.4, 0)
+	n.add_child(lamp)
+	if inn:
+		_inn_inside(k, n, W, D)
+	elif kit and WTownKit.is_boil(self, k, b):
+		WTownKit.boil_inside(self, k, n, fb, W, D, rr)
+	else:
+		# Furnished a little differently in each house: which side the bed is, what else is kept
+		var flip := -1.0 if rr.randf() < 0.5 else 1.0
+		_furnish(n, "bed", Vector3(flip * (W * 0.5 - 1.1), 0, -D * 0.5 + 1.3), 0.0)
+		_furnish(n, "table", Vector3(-flip * (W * 0.5 - 1.4), 0, -0.3), PI * 0.5)
+		WDress.table_top(n, Vector3(-flip * (W * 0.5 - 1.4), 0.76, -0.3), PI * 0.5, rr)
+		_furnish(n, "chair", Vector3(-flip * (W * 0.5 - 1.4), 0, 0.8), PI)
+		if rr.randf() < 0.7:
+			_furnish(n, "shelf", Vector3(-flip * (W * 0.5 - 0.6), 0, -D * 0.5 + 0.5), PI * 0.5 * flip)
+		if rr.randf() < 0.6:
+			_furnish(n, "rug", Vector3(0.3, 0.02, 0.6), rr.randf() * 0.3)
+		if rr.randf() < 0.4:
+			var sv := Vector3(flip * (W * 0.5 - 0.6), 0, D * 0.5 - 1.6 if D > 6.5 else 0.6)
+			_furnish(n, "stove", sv, -PI * 0.5 * flip)
+			WDress.kp(n, "food", "pot-stew" if rr.randf() < 0.6 else "frying-pan", sv + Vector3(0, 0.99, 0), rr.randf() * TAU, 0.8, false, Vector3.ZERO, 60.0)
+		if rr.randf() < 0.35:
+			_furnish(n, "floorlamp", Vector3(flip * (W * 0.5 - 0.5), 0, -D * 0.5 + 2.6), 0.0)
+	w._fade_far(n, 260.0)
+
+
+var _town_smokes := 0
+
+
+## A house's roof: thatch or planks pitched over it, a flat top behind a low parapet, or a rusted lean-to.
+## Returns how high the roof's top stands over (x, z), above `top`, for what must clear it (a chimney).
+func _town_roof(n: Node3D, fb: StaticBody3D, kind: int, W: float, D: float, top: float, rr: RandomNumberGenerator) -> Callable:
+	match kind:
+		0, 1:
+			var roof := MeshInstance3D.new()
+			var pm := PrismMesh.new()
+			var pitch := rr.randf_range(1.3, 2.3)
+			# Ridge along the longer side
+			var along_x := W >= D
+			# A prism's slope spans its x and its ridge runs along its z: the slope over the short side,
+			# the ridge along the long one (turned a quarter when that long side is the house's x)
+			pm.size = Vector3(D + 1.0, pitch, W + 1.0) if along_x else Vector3(W + 1.0, pitch, D + 1.0)
+			roof.mesh = pm
+			roof.material_override = w._m.thatch if kind == 0 else w._m.darkwood
+			roof.position = Vector3(0, top + pitch * 0.5, 0)
+			if along_x:
+				roof.rotation.y = PI * 0.5
+			n.add_child(roof)
+			var half := ((D if along_x else W) + 1.0) * 0.5
+			return func(x: float, z: float) -> float: return pitch * clampf(1.0 - absf(z if along_x else x) / half, 0.0, 1.0)
+		2:
+			w.builder._part(n, fb, Vector3(W + 0.3, 0.2, D + 0.3), Vector3(0, top + 0.1, 0), w._m.stone, false)
+			for side in [-1.0, 1.0]:
+				w.builder._part(n, fb, Vector3(W + 0.3, 0.6, 0.25), Vector3(0, top + 0.5, side * (D * 0.5 + 0.03)), w._m.stone, false)
+				# The side parapets run between the front and back ones, not through them
+				w.builder._part(n, fb, Vector3(0.25, 0.6, D - 0.19), Vector3(side * (W * 0.5 + 0.03), top + 0.5, 0), w._m.stone, false)
+			return func(_x: float, _z: float) -> float: return 0.8
+		_:
+			# A lean-to: the roof rises from one long wall to the other over plank gables that close its
+			# sides, the rusted sheet laid on the slope with its eaves out over the walls
+			var hs := 1.0 if rr.randf() < 0.5 else -1.0   # which side stands high
+			var span := D + 0.3
+			var rise := span * tan(0.2)
+			var wedge := MeshInstance3D.new()
+			var pm := PrismMesh.new()
+			pm.size = Vector3(span, rise, W + 0.3)
+			pm.left_to_right = 0.0 if hs > 0.0 else 1.0   # its top edge over the high wall (the prism's x is the house's -z)
+			wedge.mesh = pm
+			wedge.material_override = w._m.darkwood
+			wedge.position = Vector3(0, top + rise * 0.5, 0)
+			wedge.rotation.y = PI * 0.5
+			n.add_child(wedge)
+			var lo_e := Vector3(0, top, -hs * span * 0.5)
+			var hi_e := Vector3(0, top + rise, hs * span * 0.5)
+			var u := (hi_e - lo_e).normalized()
+			var up := Vector3(0, absf(u.z), -u.y * signf(u.z))
+			var sheet := w.builder._part(n, null, Vector3(W + 0.8, 0.1, (hi_e - lo_e).length() + 0.9), Vector3.ZERO, w._m.rust, false)
+			sheet.transform = Transform3D(Basis(Vector3.RIGHT, up, u), (lo_e + hi_e) * 0.5 - u * 0.15 + up * 0.05)
+			return func(_x: float, z: float) -> float: return rise * clampf(0.5 + hs * z / span, 0.0, 1.0) + 0.1
+
+
+## How high the land stands under a point of a house (its own space), against the house's floor.
+func _ground_under(n: Node3D, local: Vector3) -> float:
+	var g := n.position + Vector3(local.x, 0, local.z).rotated(Vector3.UP, n.rotation.y)
+	return w.terrain.height_at(g.x, g.z) - n.position.y
+
+
+## Which way a side wall's cell reaches over the corner: its end cells do, toward their end of the house.
+func _corner_end(j: int, cells: int, side: float) -> float:
+	var e := -1.0 if j == 0 else (1.0 if j == cells - 1 else 0.0)
+	return -e * side
+
+
+## What a town has besides houses: a smithy with its glowing forge, a well, market stalls under
+## cloth, a watchtower by the wall.
+func _town_extra(k: String, c: Vector3, b: Dictionary) -> void:
+	var n := Node3D.new()
+	w.add_child(n)
+	var at := c + Vector3(b.off.x, 0, b.off.y)
+	n.position = Vector3(at.x, w.terrain.height_at(at.x, at.z), at.z)
+	n.rotation.y = b.yaw
+	var fb := StaticBody3D.new()
+	fb.collision_layer = 1
+	n.add_child(fb)
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash(k) + int(b.off.x * 17.0) + int(b.off.y * 3.0)
+	match str(b.kind):
+		"smithy":
+			# An open shed: four posts and a roof, the forge at the back, the anvil before it
+			# The posts reach from the ground up to the sloping roof's underside
+			for p in [Vector2(-2.2, -1.8), Vector2(2.2, -1.8), Vector2(-2.2, 1.8), Vector2(2.2, 1.8)]:
+				_stand(n, fb, Vector2(0.2, 0.2), p, 3.1 - p.y * tan(0.15) - 0.07 / cos(0.15), w._m.darkwood)
+			var rf := w.builder._part(n, null, Vector3(5.2, 0.14, 4.4), Vector3(0, 3.1, 0), w._m.rust, false)
+			rf.rotation.x = 0.15
+			_stand(n, fb, Vector2(1.6, 1.2), Vector2(0, -1.4), 1.0, w._m.stone)
+			var coals := w.builder._part(n, null, Vector3(1.1, 0.12, 0.8), Vector3(0, 1.04, -1.4), w._m.ember, false)
+			coals.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			w.builder._part(n, fb, Vector3(0.5, 2.6, 0.5), Vector3(0, 2.3, -1.6), w._m.darkstone, false)
+			var fl := OmniLight3D.new()
+			fl.light_color = Color(1.0, 0.5, 0.2)
+			fl.light_energy = 1.6
+			fl.omni_range = 7.0
+			fl.position = Vector3(0, 1.4, -1.0)
+			n.add_child(fl)
+			_stand(n, fb, Vector2(0.35, 0.35), Vector2(0.4, 0.4), 0.6, w._m.darkwood)
+			w.builder._part(n, fb, Vector3(0.7, 0.22, 0.3), Vector3(0.4, 0.71, 0.4), w._m.iron, false)
+			WDress.kp(n, "scan", "barrel_03", _on_ground(n, Vector3(-1.7, 0, 1.2)), rr.randf(), 1.0, true)
+			WDress.kp(n, "castle", "tree-log", _on_ground(n, Vector3(1.8, 0, 1.0)), 0.2, 2.4)
+			WDress.kp(n, "castle", "tree-log", _on_ground(n, Vector3(1.8, 0.6, 1.0)), -0.1, 2.4)
+			WDress.kp(n, "pirate", "cannon-ball", _on_ground(n, Vector3(-1.2, 0, -0.4)), 0.0, 0.5)
+		"well":
+			var ring := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 1.0
+			cm.bottom_radius = 1.05
+			cm.height = 0.9
+			ring.mesh = cm
+			ring.material_override = w._m.stone
+			ring.position = Vector3(0, 0.45, 0)
+			n.add_child(ring)
+			w.builder._part(n, fb, Vector3(2.0, 0.9, 2.0), Vector3(0, 0.45, 0), null, false)
+			w.builder._part(n, null, Vector3(1.6, 0.05, 1.6), Vector3(0, 0.8, 0), w._m.cold, false)
+			# Its posts carry the little roof (its underside at 2.46), the windlass beam between them
+			for side in [-1.0, 1.0]:
+				_stand(n, fb, Vector2(0.15, 0.15), Vector2(side * 0.9, 0), 2.46, w._m.darkwood)
+			w.builder._part(n, null, Vector3(1.65, 0.14, 0.14), Vector3(0, 2.15, 0), w._m.darkwood, false)
+			w.builder._part(n, null, Vector3(2.4, 0.08, 1.6), Vector3(0, 2.5, 0), w._m.thatch, false)
+		"stall":
+			var cloths := [Color(0.5, 0.18, 0.12), Color(0.55, 0.45, 0.2), Color(0.25, 0.32, 0.36), Color(0.4, 0.38, 0.3)]
+			var cm := w.mat(cloths[rr.randi() % cloths.size()], 1.0, 0.3, 1.0)
+			# Posts up to the tilted cloth's underside
+			for p in [Vector2(-1.3, -0.8), Vector2(1.3, -0.8), Vector2(-1.3, 0.8), Vector2(1.3, 0.8)]:
+				_stand(n, fb, Vector2(0.12, 0.12), p, 2.35 + p.y * tan(0.12) - 0.03 / cos(0.12), w._m.darkwood)
+			var awn := w.builder._part(n, null, Vector3(3.0, 0.06, 2.1), Vector3(0, 2.35, 0), cm, false)
+			awn.rotation.x = -0.12
+			_stand(n, fb, Vector2(2.4, 0.9), Vector2(0, 0.3), 0.9, w._m.wood)
+			WDress.wares(n, k, Vector3(0, 0.9, 0.3), rr)
+			WDress.kp(n, "town", "stall-stool", _on_ground(n, Vector3(0.6, 0, -0.5)), rr.randf(), 2.4)
+		"tower":
+			for p in [Vector2(-1.1, -1.1), Vector2(1.1, -1.1), Vector2(-1.1, 1.1), Vector2(1.1, 1.1)]:
+				_stand(n, fb, Vector2(0.24, 0.24), p, 6.4, w._m.darkwood)
+			w.builder._part(n, fb, Vector3(2.8, 0.18, 2.8), Vector3(0, 5.2, 0), w._m.wood, false)
+			for side in [-1.0, 1.0]:
+				w.builder._part(n, fb, Vector3(2.8, 0.8, 0.1), Vector3(0, 5.7, side * 1.35), w._m.wood, false)
+				# the side boards between the front and back ones, not through their ends
+				w.builder._part(n, fb, Vector3(0.1, 0.8, 2.6), Vector3(side * 1.35, 5.7, 0), w._m.wood, false)
+			var tr := MeshInstance3D.new()
+			var pm := PrismMesh.new()
+			pm.size = Vector3(3.2, 1.2, 3.2)
+			tr.mesh = pm
+			tr.material_override = w._m.thatch
+			tr.position = Vector3(0, 7.0, 0)
+			n.add_child(tr)
+			WDress.kp(n, "castle", "flag-banner-long", Vector3(1.3, 6.1, 1.3), 0.8, 1.6, false, Vector3.ZERO, 400.0)
+			var lt := OmniLight3D.new()
+			lt.light_color = Color(1.0, 0.65, 0.35)
+			lt.light_energy = 1.0
+			lt.omni_range = 8.0
+			lt.position = Vector3(0, 6.0, 0)
+			n.add_child(lt)
+		"yard":
+			# The open side of the town: a rail fence about worked ground, its gap toward the fire, and stores
+			var half := 3.6
+			# One post at each spot: the corners are shared by two sides of the fence
+			var posts := {}
+			for i in 9:
+				var t := -half + i * half * 2.0 / 8.0
+				for post in [Vector2(t, -half), Vector2(-half, t), Vector2(half, t)]:
+					posts[post] = true
+				if absf(t) > 1.2:
+					posts[Vector2(t, half)] = true
+			for post in posts:
+				_stand(n, fb, Vector2(0.14, 0.14), post, 1.05, w._m.darkwood)
+			for h in [0.45, 0.9]:
+				w.builder._part(n, fb, Vector3(half * 2.0, 0.08, 0.06), Vector3(0, h, -half), w._m.wood, false)
+				for side in [-1.0, 1.0]:
+					# the side rails stop at the back and front rails, not through them
+					w.builder._part(n, fb, Vector3(0.06, 0.08, half * 2.0 - 0.06), Vector3(side * half, h, 0), w._m.wood, false)
+					w.builder._part(n, fb, Vector3(half - 1.2, 0.08, 0.06), Vector3(side * (half + 1.2) * 0.5, h, half), w._m.wood, false)
+			for row in 5:
+				var furrow := w.box(Vector3.ZERO, Vector3(half * 1.6, 0.12, 0.45), w._m.darkwood, false)
+				w._add(n, furrow, Vector3(0, _ground_under(n, Vector3(0, 0, -2.4 + row * 1.0)) + 0.02, -2.4 + row * 1.0))
+			WDress.kp(n, "scan", "cement_bag", _on_ground(n, Vector3(half + 1.0, 0, -1.5)), rr.randf() * TAU, 1.2)
+			WDress.kp(n, "scan", "cement_bag", _on_ground(n, Vector3(half + 1.3, 0, -0.8)), rr.randf() * TAU, 1.2)
+			WDress.kp(n, "scan", "wooden_bucket_01", _on_ground(n, Vector3(-half - 0.8, 0, 1.0)), 0.0, 1.0)
+			WDress.kp(n, "scan", "barrel_03", _on_ground(n, Vector3(-half - 1.0, 0, -1.6)), rr.randf() * TAU, 1.0, true)
+			WDress.kp(n, "scan", "old_military_crate", _on_ground(n, Vector3(-half - 1.1, 0, -0.4)), rr.randf() * TAU, 1.2, true)
+	w._fade_far(n, 260.0)
+
+
+## A point of an extra (its own space) lifted or lowered onto the land there, keeping its height above it.
+func _on_ground(n: Node3D, local: Vector3) -> Vector3:
+	return Vector3(local.x, local.y + _ground_under(n, local), local.z)
+
+
+## A box standing on the land under an extra (a post, a forge, a counter): from just below the ground,
+## wherever it lies at that spot, up to top (in the extra's own space).
+func _stand(n: Node3D, fb: StaticBody3D, size: Vector2, at: Vector2, top: float, m: Material) -> void:
+	var foot := 0.0
+	for c in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5)]:
+		foot = minf(foot, _ground_under(n, Vector3(at.x + c.x * size.x, 0, at.y + c.y * size.y)))
+	foot -= 0.1
+	w.builder._part(n, fb, Vector3(size.x, top - foot, size.y), Vector3(at.x, (top + foot) * 0.5, at.y), m, false)
+
+
+## A kit wall of a town house. reach: a side wall's end cell is drawn a little longer toward that end
+## (along its own x, +1 or -1), over the outer corner the walls' thickness would otherwise leave open.
+func _town_wall(n: Node3D, kind: String, pos: Vector3, yaw: float, tier: int, footing := true, reach := 0.0) -> void:
+	var wl := w.builder._make(kind, false, tier, footing)
+	wl.position = pos
+	wl.rotation.y = yaw
+	if reach != 0.0:
+		const OVER := 0.16   # the walls' half thickness, and a centimetre proud so no two faces share a plane
+		for c in wl.get_children():
+			if c is Node3D and (c as Node3D).scene_file_path != "":
+				var kit := c as Node3D
+				kit.transform = Transform3D(Basis.from_scale(Vector3((WBuilder.GRID + OVER) / WBuilder.GRID, 1, 1)), Vector3(reach * OVER * 0.5, 0, 0)) * kit.transform
+	n.add_child(wl)
+
+
+func _furnish(n: Node3D, kind: String, pos: Vector3, yaw: float) -> StaticBody3D:
+	var f := w.builder._make(kind, false)
+	f.position = pos
+	f.rotation.y = yaw
+	n.add_child(f)
+	return f.get_meta("body")
+
+
+## The inn's room: tables and chairs before the door, a counter at one end, and beds at the back.
+func _inn_inside(k: String, n: Node3D, W: float, D: float) -> void:
+	var name: String = INN_NAMES[absi(hash(k)) % INN_NAMES.size()]
+	var sign_l := w.label3d(name, Vector3.ZERO, 0.7, Color(0.95, 0.82, 0.55))
+	sign_l.reparent(n, false)
+	sign_l.position = Vector3(0, 3.5, D * 0.5 + 0.17)   # on the wall, between the porch roof and the upper windows
+	sign_l.rotation = Vector3.ZERO
+	sign_l.visibility_range_end = 60.0
+	var ir := RandomNumberGenerator.new()
+	ir.seed = hash(k + "inn")
+	for x in [-2.3, 0.8]:
+		_furnish(n, "table", Vector3(x, 0, 0.9), 0.0)
+		WDress.table_top(n, Vector3(x, 0.76, 0.9), 0.0, ir)
+		_furnish(n, "chair", Vector3(x - 0.2, 0, 0.1), PI)
+		_furnish(n, "chair", Vector3(x + 0.6, 0, 1.8), 0.0)
+	_furnish(n, "stove", Vector3(W * 0.5 - 0.7, 0, 1.6), -PI * 0.5)
+	_furnish(n, "rug", Vector3(-0.8, 0.02, -0.6), 0.0)
+	# The counter: hot meals and the talk of the road
+	var counter := _furnish(n, "table", Vector3(W * 0.5 - 1.2, 0, -0.2), PI * 0.5)
+	WDress.table_top(n, Vector3(W * 0.5 - 1.2, 0.76, -0.2), PI * 0.5, ir, 1)
+	WDress.kp(n, "food", "barrel", Vector3(W * 0.5 - 0.45, 0, -1.6), 0.0, 1.2, true, Vector3.ZERO, 60.0)
+	WDress.kp(n, "food", "barrel", Vector3(W * 0.5 - 0.45, 0, -0.7), 0.4, 1.2, true, Vector3.ZERO, 60.0)
+	w.personal_interactable(counter, "Buy a hot meal (6 salt)", func(): w.town_people.inn_meal())
+	var talk := _furnish(n, "table", Vector3(-2.3, 0, 0.9), 0.0)
+	w.personal_interactable(talk, "Listen to the talk", func(): w.town_people.inn_talk(k))
+	for x in [-W * 0.5 + 1.0, -W * 0.5 + 3.2]:
+		var bed := _furnish(n, "bed", Vector3(x, 0, -D * 0.5 + 1.2), 0.0)
+		w.personal_interactable(bed, "Rent a bed (4 salt)", func(): w.town_people.inn_bed(k))
+		inn_beds.append(n.to_global(Vector3(x, 0, -D * 0.5 + 1.2)) if n.is_inside_tree() else n.position)

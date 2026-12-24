@@ -342,7 +342,7 @@ static func outskirts(w) -> int:
 			var fr := reach(pack, i)
 			if fr <= 0.0:
 				continue
-			var off: Vector2 = Vector2(cos(a), sin(a)) * (w.town_wall_r(k, a) + fr + rr.randf_range(4.0, 12.0))
+			var off: Vector2 = Vector2(cos(a), sin(a)) * (w.town_build.town_wall_r(k, a) + fr + rr.randf_range(4.0, 12.0))
 			var g: Vector2 = Vector2(c.x, c.z) + off
 			if w.terrain.is_water(g.x, g.y, 1.0) or w.terrain.normal_at(g.x, g.y).y < 0.88:
 				continue

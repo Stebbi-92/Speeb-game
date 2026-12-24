@@ -3806,18 +3806,18 @@ func debug_townplans() -> void:
 		await get_tree().create_timer(1.0).timeout
 	var shapes := {}
 	for k in WPlaces.SETTLEMENTS:
-		var plan := _town_plan(k)
+		var plan := town_build._town_plan(k)
 		var houses := 0
 		var wall := []
 		for i in 48:
-			wall.append(snappedf(town_wall_r(k, TAU * i / 48.0), 0.1))
+			wall.append(snappedf(town_build.town_wall_r(k, TAU * i / 48.0), 0.1))
 		var parts := []
 		for b in plan:
 			if b.kind == "house":
 				houses += 1
 			parts.append([b.kind, snappedf(b.off.x, 0.1), snappedf(b.off.y, 0.1), snappedf(float(b.yaw), 0.01), b.w, b.d])
-		print("TOWNPLAN ", JSON.stringify({"k": k, "style": town_style(k), "r": WPlaces.SETTLEMENTS[k].radius, "wall": wall, "parts": parts}))
-		shapes[town_style(k)] = shapes.get(town_style(k), 0) + 1
+		print("TOWNPLAN ", JSON.stringify({"k": k, "style": town_build.town_style(k), "r": WPlaces.SETTLEMENTS[k].radius, "wall": wall, "parts": parts}))
+		shapes[town_build.town_style(k)] = shapes.get(town_build.town_style(k), 0) + 1
 		if houses < 6:
 			print("TOWNPLANS few houses at ", k, " ", houses)
 	var outs: int = get_meta("shells_out", 0)
@@ -3956,7 +3956,7 @@ func debug_townsky() -> void:
 		for i in 30:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png("/tmp/claude-0/sky_%s.png" % k)
-		print("TOWNSKY ", k, " ", town_style(k))
+		print("TOWNSKY ", k, " ", town_build.town_style(k))
 	get_tree().quit()
 
 
@@ -6373,7 +6373,7 @@ func debug_screen() -> void:
 		"town", "inn":
 			var tk := "cinderwick"
 			var c := gpos(WPlaces.spos(tk))
-			var inn_b: Dictionary = _town_plan(tk)[0]
+			var inn_b: Dictionary = town_build._town_plan(tk)[0]
 			var ib := c + Vector3(inn_b.off.x, 0, inn_b.off.y)
 			var eye := c + (ib - c) * (-0.25) if which == "town" else ib + (c - ib).normalized() * 1.5
 			if which == "inn":
@@ -6760,29 +6760,29 @@ func debug_inn() -> void:
 	var inns := 0
 	var houses := 0
 	for k in WPlaces.SETTLEMENTS:
-		for b in _town_plan(k):
+		for b in town_build._town_plan(k):
 			if b.kind == "inn":
 				inns += 1
 			else:
 				houses += 1
 	var all_inns := inns == WPlaces.SETTLEMENTS.size() and houses >= WPlaces.SETTLEMENTS.size() * 3
 	inv.add("salt", 20)
-	inn_meal()
+	town_people.inn_meal()
 	var meal := false
-	for id in INN_MEALS:
+	for id in WTownBuild.INN_MEALS:
 		if inv.count(id) > 0:
 			meal = true
 	meal = meal and inv.count("salt") == 14
 	var known0 := known_ruins.size()
-	inn_talk("cinderwick")
+	town_people.inn_talk("cinderwick")
 	var talk := known_ruins.size() == known0 + 1
 	var snug := false
-	for ib in inn_beds:
+	for ib in town_build.inn_beds:
 		if comfort(ib) == 8:
 			snug = true
 	# A ray across a house from its front, at chest height: it meets the wall, unless through the doorway
 	var c := gpos(WPlaces.spos("cinderwick"))
-	var plan := _town_plan("cinderwick")
+	var plan := town_build._town_plan("cinderwick")
 	var walls := false
 	var space := get_world_3d().direct_space_state
 	var G := WBuilder.GRID
@@ -11792,7 +11792,7 @@ func debug_doorwalk() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	var me: Vector3 = player.global_position
-	var doors := town_doors.duplicate()
+	var doors := town_build.town_doors.duplicate()
 	doors.sort_custom(func(a, b): return (a[0] as Vector3).distance_to(me) < (b[0] as Vector3).distance_to(me))
 	var tried := 0
 	var inside := 0
@@ -11833,7 +11833,7 @@ func debug_rugwalk() -> void:
 	var fb := StaticBody3D.new()
 	n.add_child(fb)
 	builder._part(n, fb, Vector3(12, 1.0, 12), Vector3(0, -0.5, 0), _m.stone, false)
-	_furnish(n, "rug", Vector3(0, 0.02, 0), 0.0)
+	town_build._furnish(n, "rug", Vector3(0, 0.02, 0), 0.0)
 	player.place(base + Vector3(0, 0.3, 4.0), 0.0)
 	player.yaw = 0.0
 	player.rotation.y = 0.0
@@ -17236,8 +17236,8 @@ func debug_townkitshot() -> void:
 	clock = 21.5 if view == "night" else (float(OS.get_environment("HOUR")) if OS.get_environment("HOUR") != "" else 10.0)
 	var bh: Dictionary = {}
 	var houses := 0
-	for b in _town_plan(k):
-		if WTownKit.is_boil(self, k, b):
+	for b in town_build._town_plan(k):
+		if WTownKit.is_boil(town_build, k, b):
 			bh = b
 		if b.kind == "house":
 			houses += 1
