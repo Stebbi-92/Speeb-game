@@ -67,3 +67,11 @@ Each zip holds `voice/<voice id>/<clip id>.ogg` and `voice/index_stage<N>.json` 
 each talk-window person has). They go into `assets/voice/`. Every spoken line plays from an `AudioStreamPlayer3D`
 on the speaker's head, never as flat sound, so turning or moving changes it. A line with no recording falls back
 to the murmur.
+
+## The test pack
+
+`run.bat samples` makes a short pack of other kinds of voice work, to hear what VoxCPM2 does well before any of it is planned: raid shouts, a market crowd bed, the cast-out at a gate, a cheering pit, Brother Tull's spoken office, a three-voice chant, three great ones' last words and one try at the Sand Choir singing. What it says is in `samples.json`; how it is mixed is in `samples.py`. It reads the renderer's approved voices and designs the rest into `work/samples/`, so it never changes the renderer's progress. Open `work/samples/samples.html` to listen. `run.bat samples again` makes it fresh. It needs the graphics card, so don't run it while the renderer is running.
+
+## Settings (Dec 24 listening test)
+
+Stefan's pick from the A/B test ("E"): every voice is designed and every line recorded at 25 diffusion steps (`BRELM_STEPS`), and plain lines use Hi-Fi cloning: the voice's reference clip together with its exact words, the design line in `about.json`. Lines with a style note, such as shouts and "urgent", use reference-only cloning, because Hi-Fi copies the reference's calm delivery and lost the words in the test. Voices approved before the change are kept. Any clip made with older settings is recorded again as the run goes, and `status` shows how many are left. It takes about twice as long as before.

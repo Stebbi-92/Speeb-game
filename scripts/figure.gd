@@ -57,6 +57,7 @@ var grip_at := GRIP   ## where the near hand holds the gun now held (set from th
 var fore_at := FORE   ## and where the far hand goes on it
 var hand_r: Node3D         ## where a held thing goes
 var talk_t := 0.0          ## seconds left of moving the mouth, while words are spoken
+var head_node: Node3D      ## the head: where a voice comes from (WVoices)
 var _mouth: MeshInstance3D
 var _talk_ph := 0.0
 var _legs: Array = []
@@ -199,6 +200,7 @@ func rebuild() -> void:
 	var head := Node3D.new()
 	head.position = Vector3(0, 1.7, 0)
 	add_child(head)
+	head_node = head
 	var skull := _sphere(head, 0.115, Vector3.ZERO, skin)
 	skull.scale = Vector3(0.92, 1.05, 1.0)
 	for side in [-1, 1]:

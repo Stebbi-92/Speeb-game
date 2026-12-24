@@ -628,6 +628,70 @@ const STORIES := {
 			{"t": "talk", "who": "hob", "text": "Go back round to Hob at the Glass Forge and tell him how the stations looked with the fires lit.", "ask": "I have walked the Round. The fires were lit behind every station.",
 				"say": "Were they. All of them?\n\nThe lamplighter's post, with a fire on the hill behind it. The oak, with the spores lying down in the light. The Choir quiet. The doors standing open on the marsh with nothing coming through.\n\nShe always said the Round was not for the stations. It was for the walking between, so you would know the waste was one place and not six. I will tell her you knew it.\n\nTake these. A pedlar always has something left at the bottom of the pack."},
 		], "reward": {"salt": 120, "items": [["fittings_storied", 1], ["coin", 8]], "rep": 0}},
+	# The home's own (0.42): tales that teach the camp, the fields, the hens, the cat and the waystones by doing them,
+	# a step at a time, each step a thing done at your own fire ("home" steps, see HOME below). Each opens with the
+	# fire that opens what it teaches: the cooking station and the cat at the first, the bed at the second, planters
+	# and coops at the third, waystones at the fourth.
+	"home1": {"title": "Walls Against the Night", "giver": "wren", "at": "cinderwick", "fires": 1,
+		"pitch": "Eighteen years I have watched pilgrims' fires from this wall. A little light out on the ash with nothing round it, and the forms walking circles at the edge of it. Most of those fires were out before dawn.\n\nThe further you go from a town's wall, the worse the night gets. A bare fire keeps a few paces. A fire with a roof over it and walls about it keeps the night off, near enough.\n\nBuild yourself one. Sleep in it. Then come and tell me you woke up.",
+		"steps": [
+			{"t": "home", "do": "snug", "text": "Build a camp the night respects: a campfire with a roof over it and three walls about it (doorways and doors count). Press {build} to build: a floor first, walls on its edges, a roof on top. Keep the fire lit."},
+			{"t": "home", "do": "built", "kinds": ["bedroll", "chest"], "text": "Lay a bedroll and a storage chest in your camp. You wake at your bedroll if you fall, and every chest within a campfire's ground counts as your pack when you make or build there."},
+			{"t": "home", "do": "cook", "text": "Build a cooking station (it opens with the first fire) and cook a hot meal on it: a stew, a broth, a pie or fried eggs. Cooked food fills you far better than raw, and a meal gives you strength for a while."},
+			{"t": "home", "do": "rested", "text": "Sleep the night through in your camp, by its fire and bedroll, and wake rested. The snugger the place, the better you sleep."},
+			{"t": "talk", "who": "wren", "text": "Tell Wren at Cinderwick you slept behind your own walls.", "ask": "I slept behind my own walls, and woke.",
+				"say": "Good. Then you know more than most who come through that gate.\n\nA roof, walls, a fire, a light, a bed. Each one is worth something to a body that sleeps there. An inn bed is worth more than all of them. Rested, you learn faster. Go without, and you start seeing things on the road that are not there.\n\nTake these. Torches, for the corners. Nothing rises where a light is burning."},
+		], "reward": {"salt": 30, "items": [["torchwood", 4], ["cloth", 4]], "rep": 2}},
+	"home2": {"title": "Room at the Fire", "giver": "maud", "at": "cinderwick", "after": "done_home1", "fires": 2,
+		"pitch": "Every soul in this camp came to that wall with nothing, or was born to someone who did. We let them in. You know what I say about this camp.\n\nYour fire can be the same. People walk the waste with nowhere to go. They look for a fire with a roof and walls, a light, and a bed nobody is using. Make room, and one will come to you at dawn.\n\nThey do not come for nothing. Each keeps a trade, and brings what the trade brings.",
+		"steps": [
+			{"t": "home", "do": "beds", "n": 2, "text": "Lay a second bed at your fire, so there is one nobody is using: a bed (it opens with the second fire), a bedroll or a tent. A settler wants a bed beyond your own."},
+			{"t": "home", "do": "comfort", "n": 4, "text": "Make your camp snug enough to stay in. A lit fire, a roof, walls, a light, a bed and furniture (a table, a chair, a rug) each make it snugger."},
+			{"t": "home", "do": "settler", "text": "Keep the fire lit and wait. Now and then at dawn a wanderer comes to a snug fire with a spare bed, and stays."},
+			{"t": "talk", "who": "maud", "text": "Tell Maud at Cinderwick that someone has come to your fire to stay.", "ask": "Someone has come to my fire to stay.",
+				"say": "Then you are an elder now. I am sorry.\n\nListen to what they ask for. Leave it in the chest at your fire. At dawn it is taken, and something good is left in its place. The first of each trade teaches you something of it. Let the fire die, and they go, and they do not come back.\n\nIf two stay, and there is food in the chests, a child may come. Name it well.\n\nHere. Cinderwick's share of the salt, and cloth for the beds."},
+		], "reward": {"salt": 50, "items": [["cloth", 6]], "rep": 3}},
+	"farm1": {"title": "Poor Ground", "giver": "tobin", "at": "cinderwick", "fires": 3,
+		"pitch": "Everything Cinderwick eats comes in on a cart or out of a snare. The pans grow salt, and you cannot eat salt, whatever Old Marl tells the children.\n\nBut the Order grew things. I have seen their boxes in the old camps: planks, a bit of stone, bone ground into the soil. Three fires burn now. Somebody should try it again.\n\nHere. Tuber eyes and grain seed, off the last caravan. I was going to sell them to you. I will sell you the next lot instead.",
+		"hands": [["tuber_seed", 2], ["grain_seed", 2]],
+		"steps": [
+			{"t": "home", "do": "built", "kinds": ["planter"], "near": "campfire", "text": "Build a planter box at your camp (4 deadwood, 2 stone, 2 bone). It opens with the third fire."},
+			{"t": "home", "do": "sown", "near": "planter", "text": "Plant Tobin's tuber eyes in it: look at the planter box and press {interact}."},
+			{"t": "home", "do": "harvest", "near": "planter", "text": "Come back when the crop is grown (tubers take about 14 hours; the planter shows how long is left) and take it in. Half the time a seed comes back with it."},
+			{"t": "home", "do": "harvest", "item": "grain", "near": "planter", "text": "Now plant the grain seed, and take in the grain when it is grown (about 18 hours). Grain is what birds eat."},
+			{"t": "talk", "who": "tobin", "shows": ["grain"], "text": "Show Tobin at Cinderwick the grain you grew.", "ask": "Grain, out of my own box.",
+				"say": "Well. Look at that. Grain, in the ash, and not a cart in sight.\n\nDo not eat it. Grain is for birds. You have the grain now, so you can have the birds. Come and see me when you want them.\n\nAnd keep two tubers back from the pot. Cut them by hand and they give you two eyes again, so you never have to buy seed twice. I am a poor trader to tell you that."},
+		], "reward": {"salt": 40, "items": [["herb_seed", 2], ["ash_leaf_seed", 2]], "rep": 2}},
+	"farm2": {"title": "Hens at the Fire", "giver": "tobin", "at": "cinderwick", "after": "done_farm1",
+		"pitch": "Grain in a box is half of it. The other half eats the grain.\n\nThe caravans bring crated birds now and then. I took two hens and a rooster off the last one, against a debt, and they have pecked at my door every night since. Take them. Build them a coop at your fire, feed them, and keep a light by it. Things come out of the dusk for birds.\n\nThe Order's camps all kept hens. Pim has never seen an egg. Bring her some.",
+		"hands": [["crate_hen", 2], ["crate_rooster", 1]],
+		"steps": [
+			{"t": "home", "do": "built", "kinds": ["coop"], "near": "campfire", "text": "Build a coop at your camp (8 deadwood, 2 cloth, 2 scrap iron). It holds up to six birds."},
+			{"t": "home", "do": "loose", "n": 3, "near": "coop", "text": "Let the birds loose: carry a crated bird to the coop and press {interact}."},
+			{"t": "home", "do": "fed", "near": "coop", "text": "Fill the trough with grain, or tubers if you have no grain. One grain feeds the flock half a day, and a full trough lasts two. Hungry hens stop laying, but they never die of it."},
+			{"t": "home", "do": "guarded", "near": "coop", "text": "Keep a light by the coop (a torch, lamp or brazier), or walls close round it. Raids and dusk scavengers take birds from a coop left dark."},
+			{"t": "home", "do": "eggs", "n": 3, "near": "coop", "text": "Take eggs from the nest box at the coop. A fed hen lays about one egg a day."},
+			{"t": "home", "do": "sit", "near": "coop", "text": "With a rooster in the coop, a hen will sit on an egg left in the nest box: at the coop, choose to let her sit."},
+			{"t": "home", "do": "chick", "near": "coop", "text": "Keep the flock fed and wait. An egg sat on hatches in about two days, and the chick is grown in three."},
+			{"t": "gather", "item": "egg", "n": 3, "who": "tobin", "text": "Bring Tobin at Cinderwick three eggs, for Pim.", "ask": "Three eggs, for Pim.",
+				"say": "Three. She will want to keep them, not eat them. I will tell her they hatch if a hen sits on them, and then I will have to stop her trying it herself.\n\nYou are a keeper of hens now. Crate them if you move camp. The old ones lay half as much past twenty days, and an old bird is still meat. Keep the feathers. Six of them and some cloth make a better bedroll.\n\nHere. The debt those birds were for is paid, as far as I am concerned."},
+		], "reward": {"salt": 60, "items": [["grain_seed", 4], ["coin", 2]], "rep": 3}},
+	"cat1": {"title": "A Cat for the Road", "giver": "orla", "at": "hesk", "fires": 1,
+		"pitch": "Three wagons, nine guards, a hundred miles of nothing. Do you know what crosses a hundred miles faster than a wagon? A cat.\n\nThe great strays come in near the towns by day, now there is a fire on the ridge again. They shy from running feet. Walk up soft and feed one meat, three times, and it is yours, and it will not leave you.\n\nI would have one myself, but they do not like the smell of mules.",
+		"steps": [
+			{"t": "home", "do": "cat", "text": "Tame a great stray near a town: walk up softly, without running, and feed it meat three times."},
+			{"t": "home", "do": "ride", "text": "Ride your cat: press {interact} on it. Hold {run} to run it until it is out of breath. It walks faster than you can run."},
+			{"t": "talk", "who": "orla", "text": "Ride to Orla at Saint Hesk's Crossing and show her your cat.", "ask": "I have a cat. I rode it here.",
+				"say": "So I see. It is looking at my mules.\n\nWhat hurts you while you ride, it shares. Too much, and it throws you and must rest, or be fed. Barding turns some of it aside: hide, bone or iron. Hold your hand on it a while and you can put barding on it, and give it a name.\n\nIt waits where you leave it, and comes when you whistle. Leave it fed at your fire or in a town for three dawns, and it may give you a kit.\n\nTake this. Enough for hide barding. A caravan's leavings."},
+		], "reward": {"salt": 30, "items": [["hide", 6], ["cloth", 2], ["meat", 3]], "rep": 2}},
+	"way1": {"title": "Two Stones of One Name", "giver": "benedek", "at": "lanternwell", "fires": 4,
+		"pitch": "I measure everything in paces. From the Well to Cinderwick is a great many of them, and I have walked every one, carrying oil.\n\nThe Order did not walk. They set stones, two of a name, and went from one to the other between one breath and the next. Four fires burn. The stones will answer you now. They want lamp oil in the making.\n\nSet one at your fire and one far off, and give them the same name. Walk through. Then come and tell me how many paces it was.",
+		"steps": [
+			{"t": "home", "do": "waystones", "n": 2, "text": "Build two waystones (12 stone, 6 scrap iron, 2 lamp oil each): one at your camp, one far off. Give both the same name."},
+			{"t": "home", "do": "travel", "text": "Step through one waystone to the other: walk up to it and press {interact}."},
+			{"t": "talk", "who": "benedek", "text": "Tell Benedek at the Lantern Well how many paces it was.", "ask": "None. Not one pace.",
+				"say": "None. Forty years I have carried oil up and down that road.\n\nSet as many pairs as you like, but a name joins only two stones. A name with one stone goes nowhere. And mind what you bring. A cat will not pass a stone, nor will cargo, nor an ember.\n\nHere. Oil. Your stones were made with it."},
+		], "reward": {"salt": 40, "items": [["oil", 3]], "rep": 2}},
 }
 
 ## A settler's favour (review 3): each trade's one small ask, at its first dawn at the fire, once a world. Leave the
@@ -1102,6 +1166,8 @@ func target_of(q: Dictionary):
 			return best
 		"trial":
 			return w.trial_target(str(s.land)) if w.has_method("trial_target") else null
+		"home":
+			return _home_target(s)
 	return null
 
 
@@ -1185,8 +1251,11 @@ func step_text(q: Dictionary) -> String:
 	var s := step_of(q)
 	if s.is_empty():
 		return ""
-	var t: String = WPlaces.words(s.text)
+	var t: String = shown_text(s.text)
 	match s.t:
+		"home":
+			if home_need(s) > 1:
+				t += "   %d / %d" % [mini(home_have(q), home_need(s)), home_need(s)]
 		"kill", "watch":
 			t += "   %d / %d" % [int(q.have), int(s.n)]
 		"count":
@@ -1280,6 +1349,7 @@ func refresh_hud() -> void:
 		line += "\n+%d more in the journal [%s]" % [others, Game.key_text("journal")]
 	w.hud.set_objective(line)
 	_check_recover()
+	_check_home()
 
 
 # ------------------------------------------------------------------ what happens in the waste
@@ -1345,6 +1415,164 @@ func on_event(kind: String, data: Dictionary) -> void:
 				if s.t == "watch" and int(q.have) >= int(s.n):
 					advance(q.id, int(q.stage))
 	refresh_hud()
+
+
+# ------------------------------------------------------------------ the home's own steps (0.42)
+# A "home" step is done by doing a thing at your own fire, not by going anywhere: the home tales (home1, home2,
+# farm1, farm2, cat1, way1) teach the camp, the fields, the hens, the cat and the waystones a step at a time.
+# Its "do" names what. Most are a state of the world, looked at as each pilgrim goes (built: every piece of "kinds"
+# stands; snug: a lit snug camp; beds and comfort: at the best lit fire; settler; sown: a planter with a crop in it;
+# loose, fed, guarded, chick: at the best coop; cat, ride: this pilgrim's own; waystones: a named pair; rested).
+# A state already true when the step comes passes at once: a camp built before the tale was told still counts.
+# The rest are deeds (HOME_DEEDS), counted by the host as they are done, by anyone of the fellowship. "n" is how
+# many (1 by default; for built, every kind); "item" narrows a harvest to its crop; "near" is the piece the
+# compass points to (the nearest of that kind, else the nearest campfire).
+
+const HOME_DEEDS := ["harvest", "eggs", "sit", "cook", "travel"]
+
+static func home_need(s: Dictionary) -> int:
+	if str(s.get("do", "")) == "built" and not s.has("n"):
+		return (s.get("kinds", []) as Array).size()
+	return int(s.get("n", 1))
+
+
+## How far a home step stands: the deeds counted so far, or the state as it is now.
+func home_have(q: Dictionary) -> int:
+	var s := step_of(q)
+	var what := str(s.get("do", ""))
+	if what in HOME_DEEDS:
+		return int(q.get("have", 0))
+	var pieces: Dictionary = w.pieces
+	match what:
+		"built":
+			var n := 0
+			for k in s.get("kinds", []):
+				for pid in pieces:
+					if str(pieces[pid].kind) == str(k) or WBuilder.acts(str(pieces[pid].kind)) == str(k):
+						n += 1
+						break
+			return n
+		"snug":
+			for pid in pieces:
+				if pieces[pid].kind == "campfire" and w.burning(pid) and w.snug_fire(pid):
+					return 1
+			return 0
+		"beds", "comfort":
+			var best := 0
+			for pid in pieces:
+				if pieces[pid].kind != "campfire" or not w.burning(pid):
+					continue
+				if what == "beds":
+					best = maxi(best, w.settlers.beds_at(pid) if w.get("settlers") else 0)
+				else:
+					best = maxi(best, w.comfort(pieces[pid].pos))
+			return best
+		"settler":
+			return (w.settlers.list as Array).size() if w.get("settlers") else 0
+		"sown":
+			for pid in pieces:
+				if pieces[pid].kind == "planter" and str(pieces[pid].get("crop", "")) != "":
+					return 1
+			return 0
+		"loose", "fed", "guarded", "chick":
+			var best := 0
+			if w.get("flock") == null:
+				return 0
+			for pid in pieces:
+				if pieces[pid].kind != "coop":
+					continue
+				var f: Dictionary = w.flock.of(pid)
+				var birds: int = (f.get("birds", []) as Array).size()
+				match what:
+					"loose":
+						best = maxi(best, birds)
+					"fed":
+						if birds > 0 and w.flock.feed_left(f) > 0.0:
+							best = 1
+					"guarded":
+						if birds > 0 and w.coop_guarded(pieces[pid].pos):
+							best = 1
+					"chick":
+						if WFlock.count(f, "chick") > 0:
+							best = 1
+			return best
+		"cat":
+			return 1 if w.cat != null else 0
+		"ride":
+			return 1 if w.player != null and w.player.mount != null else 0
+		"waystones":
+			var best := 0
+			for pid in pieces:
+				if pieces[pid].kind == "portal":
+					best = maxi(best, 2 if w.portal_pair(pid) >= 0 else 1)
+			return best
+		"rested":
+			return 1 if float(w.rested) > 0.0 else 0
+	return 0
+
+
+## (Each pilgrim, as the HUD is drawn) A home step whose state is reached is asked to move on.
+func _check_home() -> void:
+	for q in active():
+		var s := step_of(q)
+		if not s.is_empty() and s.t == "home" and not str(s.get("do", "")) in HOME_DEEDS and home_have(q) >= home_need(s):
+			ask_advance(q.id)
+
+
+## A deed done at home, by this pilgrim: told to the host, who counts it (see home_did).
+func home_deed(what: String, n := 1, item := "") -> void:
+	if not _home_wanted(what):
+		return
+	w.shared("_rq_qdid", [Net.me(), what, n, item])
+
+
+func _home_wanted(what: String) -> bool:
+	for q in active():
+		var s := step_of(q)
+		if not s.is_empty() and s.t == "home" and str(s.get("do", "")) == what:
+			return true
+	return false
+
+
+## (Host) A deed done at home: each home step that wants it counts it.
+func home_did(what: String, n := 1, item := "") -> void:
+	if not Net.authority():
+		return
+	for q in active():
+		var s := step_of(q)
+		if s.is_empty() or s.t != "home" or str(s.get("do", "")) != what:
+			continue
+		if s.has("item") and str(s.item) != item:
+			continue
+		_progress(q.id, n, home_need(s))
+
+
+## Where a home step's compass points: the nearest piece it names, else the nearest campfire (none if none).
+func _home_target(s: Dictionary):
+	if w.player == null:
+		return null
+	var me: Vector3 = w.player.global_position
+	var best = null
+	for k in [str(s.get("near", "campfire")), "campfire"]:
+		for pid in w.pieces:
+			var pc: Dictionary = w.pieces[pid]
+			if (str(pc.kind) == k or WBuilder.acts(str(pc.kind)) == k) and (best == null or me.distance_to(pc.pos) < me.distance_to(best)):
+				best = pc.pos
+		if best != null:
+			return best
+	return null
+
+
+## A step's words as shown: its directions filled in, and {action} written as the key that does it.
+static func shown_text(text: String) -> String:
+	var t := WPlaces.words(text)
+	if not "{" in t:
+		return t
+	var re := RegEx.create_from_string("\\{([a-z_]+)\\}")
+	for m in re.search_all(t):
+		if InputMap.has_action(m.get_string(1)):
+			t = t.replace(m.get_string(0), "[%s]" % Game.key_text(m.get_string(1)))
+	return t
 
 
 ## (Host, at dawn) Letters that come over the water: Solveig's answer to the olive ship's book, sent to her by Nell
@@ -1471,7 +1699,7 @@ func step_done(qid: String, stage: int) -> void:
 	else:
 		var nxt := step_of(q)
 		if not nxt.is_empty() and (q.id == tracked or q.get("main", false)):
-			w.hud.notify("%s\n%s" % [q.title, WPlaces.words(nxt.text)])
+			w.hud.notify("%s\n%s" % [q.title, shown_text(nxt.text)])
 		_place_things(qid)
 	refresh_hud()
 

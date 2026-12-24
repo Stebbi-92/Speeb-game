@@ -797,7 +797,7 @@ static func town(w, k: String, c: Vector3, r: float, plan: Array, folk: Array) -
 			var off := Vector2(cos(a), sin(a)) * rr.randf_range(ring[1], ring[2])
 			if ring[0] == "wall":
 				# Along the wall wherever it runs, in or out
-				var wr: float = w.town_wall_r(k, a)
+				var wr: float = w.town_build.town_wall_r(k, a)
 				off = Vector2(cos(a), sin(a)) * rr.randf_range(wr - 2.4, wr - 1.5)
 			var it: Array = list[put % list.size()]
 			var fr := 1.2 if it[3] else 0.7
@@ -2246,6 +2246,9 @@ static func bone_arch(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 	_own(n, sk)
 	sk.position = skull + Vector3(0, 0.3, 0)
 	sk.scale = Vector3(1.0, 1.0, 1.5)
+	for b in sk.get_children():
+		if b is StaticBody3D:
+			b.scale = Vector3(1.0, 1.0, 1.0 / 1.5)   # a ball can only be scaled evenly: the skull blocks as a round one
 	for side in [-1.0, 1.0]:
 		var eye: MeshInstance3D = w.sphere(Vector3.ZERO, 0.4, w._m.cold, false)
 		_own(n, eye)

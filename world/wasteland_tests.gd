@@ -3806,18 +3806,18 @@ func debug_townplans() -> void:
 		await get_tree().create_timer(1.0).timeout
 	var shapes := {}
 	for k in WPlaces.SETTLEMENTS:
-		var plan := _town_plan(k)
+		var plan := town_build._town_plan(k)
 		var houses := 0
 		var wall := []
 		for i in 48:
-			wall.append(snappedf(town_wall_r(k, TAU * i / 48.0), 0.1))
+			wall.append(snappedf(town_build.town_wall_r(k, TAU * i / 48.0), 0.1))
 		var parts := []
 		for b in plan:
 			if b.kind == "house":
 				houses += 1
 			parts.append([b.kind, snappedf(b.off.x, 0.1), snappedf(b.off.y, 0.1), snappedf(float(b.yaw), 0.01), b.w, b.d])
-		print("TOWNPLAN ", JSON.stringify({"k": k, "style": town_style(k), "r": WPlaces.SETTLEMENTS[k].radius, "wall": wall, "parts": parts}))
-		shapes[town_style(k)] = shapes.get(town_style(k), 0) + 1
+		print("TOWNPLAN ", JSON.stringify({"k": k, "style": town_build.town_style(k), "r": WPlaces.SETTLEMENTS[k].radius, "wall": wall, "parts": parts}))
+		shapes[town_build.town_style(k)] = shapes.get(town_build.town_style(k), 0) + 1
 		if houses < 6:
 			print("TOWNPLANS few houses at ", k, " ", houses)
 	var outs: int = get_meta("shells_out", 0)
@@ -3956,7 +3956,7 @@ func debug_townsky() -> void:
 		for i in 30:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png("/tmp/claude-0/sky_%s.png" % k)
-		print("TOWNSKY ", k, " ", town_style(k))
+		print("TOWNSKY ", k, " ", town_build.town_style(k))
 	get_tree().quit()
 
 
@@ -6196,7 +6196,27 @@ func debug_screen() -> void:
 				clock = 15.0
 				hud.visible = false
 				break
-	if which in ["fleet", "lampeater"]:
+	if which == "vault_quiet":
+		# A deep vault just gone quiet: from the keeper's doorway, the white candles and the light at the altar
+		var b8q: Vector2 = WPlaces.bpos(8)
+		for r in ruins:
+			if r.kind == "vault" and not r.has("isle") and Vector2(r.pos.x, r.pos.z).distance_to(b8q) >= 200.0:
+				vaults.build(r.id)
+				var rms: Array = vaults.built[r.id].rooms
+				var rm: Array = rms[rms.size() - 1]
+				var eye: Vector3 = vaults.at(r.id, 3.0, 1.7, rm[0] - rm[2] + 1.0)
+				var look: Vector3 = vaults.at(r.id, 0.0, 1.6, rm[0] + rm[2] - 6.5)
+				player.place(eye, 0.0)
+				var to := look - eye
+				player.yaw = atan2(-to.x, -to.z)
+				player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+				player.rotation.y = player.yaw
+				player.head.rotation.x = player.pitch
+				player.set_physics_process(false)
+				clock = 15.0
+				_w_vault_done(r.id, day, [Net.me()])
+				break
+
 		# Far out on open water: the grey ship, or the pale thing risen beside a sloop
 		var spot := Vector3.INF
 		for k in 72:
@@ -6353,7 +6373,7 @@ func debug_screen() -> void:
 		"town", "inn":
 			var tk := "cinderwick"
 			var c := gpos(WPlaces.spos(tk))
-			var inn_b: Dictionary = _town_plan(tk)[0]
+			var inn_b: Dictionary = town_build._town_plan(tk)[0]
 			var ib := c + Vector3(inn_b.off.x, 0, inn_b.off.y)
 			var eye := c + (ib - c) * (-0.25) if which == "town" else ib + (c - ib).normalized() * 1.5
 			if which == "inn":
@@ -6740,29 +6760,29 @@ func debug_inn() -> void:
 	var inns := 0
 	var houses := 0
 	for k in WPlaces.SETTLEMENTS:
-		for b in _town_plan(k):
+		for b in town_build._town_plan(k):
 			if b.kind == "inn":
 				inns += 1
 			else:
 				houses += 1
 	var all_inns := inns == WPlaces.SETTLEMENTS.size() and houses >= WPlaces.SETTLEMENTS.size() * 3
 	inv.add("salt", 20)
-	inn_meal()
+	town_people.inn_meal()
 	var meal := false
-	for id in INN_MEALS:
+	for id in WTownBuild.INN_MEALS:
 		if inv.count(id) > 0:
 			meal = true
 	meal = meal and inv.count("salt") == 14
 	var known0 := known_ruins.size()
-	inn_talk("cinderwick")
+	town_people.inn_talk("cinderwick")
 	var talk := known_ruins.size() == known0 + 1
 	var snug := false
-	for ib in inn_beds:
+	for ib in town_build.inn_beds:
 		if comfort(ib) == 8:
 			snug = true
 	# A ray across a house from its front, at chest height: it meets the wall, unless through the doorway
 	var c := gpos(WPlaces.spos("cinderwick"))
-	var plan := _town_plan("cinderwick")
+	var plan := town_build._town_plan("cinderwick")
 	var walls := false
 	var space := get_world_3d().direct_space_state
 	var G := WBuilder.GRID
@@ -7904,7 +7924,8 @@ func debug_fleet() -> void:
 
 
 ## Testing aid: a deep vault. Down the stair, each room wakes and its gate opens when quiet; the keeper's
-## fall gives a share, brings you up, and the vault sleeps for days.
+## fall gives a share where you stand and the vault goes quiet around you (card, white candles, light at the
+## altar); the light brings you up, the rooms are let go, and the vault sleeps for days.
 func debug_vault() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
@@ -7950,11 +7971,39 @@ func debug_vault() -> void:
 	await get_tree().create_timer(1.5).timeout
 	var cleared := flags.has("vault_done_" + id)
 	var share := inv.count("coin") > coins
-	var up := not hall.inside(player.global_position)
+	# The vault goes quiet around those below: no one is lifted out, the card is up, the candles burn white,
+	# the gates are gone and light falls before the altar with the way out in it
+	var stayed: bool = vaults.inside(id, player.global_position) and vaults.built.has(id)
+	var card: bool = hud.card_box.modulate.a > 0.05 and hud.card_num.text == "The vault is quiet"
+	var holder: Node3D = vaults.built[id].holder if vaults.built.has(id) else null
+	var beam: Node = holder.find_child("QuietLight", false, false) if holder else null
+	var white := false
+	var shut := 0
+	if holder:
+		await get_tree().create_timer(3.0).timeout
+		for l in holder.find_children("*", "OmniLight3D", false, false):
+			white = white or (l as OmniLight3D).light_color.b > 0.8
+		shut = vaults.built[id].gates.filter(func(g): return g != null and is_instance_valid(g)).size()
+	var way := false
+	for a in get_children():
+		if a is Area3D and str(a.get_meta("prompt", "")) == "Climb out into the light" and holder \
+				and a.global_position.distance_to(beam.global_position) < 5.0:
+			way = true
+	# Nothing wakes in it again while it is quiet
+	await get_tree().create_timer(2.5).timeout
+	var still: bool = vaults.state.is_empty() and enemies.filter(func(e): return is_instance_valid(e) and e.is_alive() and vaults.inside(id, e.global_position)).is_empty()
+	var lit: bool = beam != null
+	var quiet: bool = stayed and card and lit and white and shut == 0 and way and still
+	# Up by the light: out on the waste, and the rooms let go once no one is below
+	await vaults.go_up(id)
+	await get_tree().create_timer(2.5).timeout
+	var up: bool = not vaults.inside(id, player.global_position) and player.global_position.y > vaults.DEPTH + 60.0
+	var let_go: bool = not vaults.built.has(id) and not is_instance_valid(holder)
 	vaults.go_down(id)
 	await get_tree().create_timer(0.5).timeout
-	var sleeps := not hall.inside(player.global_position)
-	print("VAULT count=%d down=%s rooms=%d gates=%d cleared=%s share=%s up=%s sleeps=%s wound=%s" % [count, down, rooms, gates, cleared, share, up, sleeps, wound])
+	var sleeps: bool = player.global_position.y > vaults.DEPTH + 60.0
+	print("VAULT quiet=%s stayed=%s card=%s beam=%s white=%s shut=%d way=%s still=%s let_go=%s" % [quiet, stayed, card, lit, white, shut, way, still, let_go])
+	print("VAULT count=%d down=%s rooms=%d gates=%d cleared=%s share=%s up=%s sleeps=%s wound=%s" % [count, down, rooms, gates, cleared, share, up, sleeps and let_go, wound])
 	get_tree().quit()
 
 
@@ -11743,7 +11792,7 @@ func debug_doorwalk() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	var me: Vector3 = player.global_position
-	var doors := town_doors.duplicate()
+	var doors := town_build.town_doors.duplicate()
 	doors.sort_custom(func(a, b): return (a[0] as Vector3).distance_to(me) < (b[0] as Vector3).distance_to(me))
 	var tried := 0
 	var inside := 0
@@ -11784,7 +11833,7 @@ func debug_rugwalk() -> void:
 	var fb := StaticBody3D.new()
 	n.add_child(fb)
 	builder._part(n, fb, Vector3(12, 1.0, 12), Vector3(0, -0.5, 0), _m.stone, false)
-	_furnish(n, "rug", Vector3(0, 0.02, 0), 0.0)
+	town_build._furnish(n, "rug", Vector3(0, 0.02, 0), 0.0)
 	player.place(base + Vector3(0, 0.3, 4.0), 0.0)
 	player.yaw = 0.0
 	player.rotation.y = 0.0
@@ -17406,4 +17455,469 @@ func debug_npcsteer() -> void:
 			in_wall += 1
 	var round_ok: bool = is_instance_valid(lost) and lost.global_position.z > c.z + 1.0
 	print("NPCSTEER shut=%s open=%s inside=%s crossed=%d closest=%.2f solid=%s lost_in_wall=%d round=%s" % [shut, open, inside, crossed, closest, solid, in_wall, round_ok])
+	get_tree().quit()
+
+
+## Picture aid: Cinderwick's houses from its own kit (WTownKit). VIEW=far (from 50 m, a little raised),
+## near (before the boiling house's door), street (from the fire), night (near, after dark), back (the chimney).
+## SHOT_OUT is the picture. Prints how many houses came from the kit and how many draws they cost.
+func debug_townkitshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var k := "cinderwick"
+	var c := gpos(WPlaces.spos(k))
+	var view := OS.get_environment("VIEW") if OS.get_environment("VIEW") != "" else "near"
+	clock = 21.5 if view == "night" else (float(OS.get_environment("HOUR")) if OS.get_environment("HOUR") != "" else 10.0)
+	var bh: Dictionary = {}
+	var houses := 0
+	for b in town_build._town_plan(k):
+		if WTownKit.is_boil(town_build, k, b):
+			bh = b
+		if b.kind == "house":
+			houses += 1
+	var at := c + Vector3(bh.off.x, 0, bh.off.y)
+	at.y = terrain.height_at(at.x, at.z)
+	var front := Vector3(0, 0, 1).rotated(Vector3.UP, float(bh.yaw))
+	var side := front.cross(Vector3.UP)
+	var eye := at
+	var aim := at + Vector3(0, 3.0, 0)
+	match view:
+		"far":
+			eye = at + front * 46.0 + side * 18.0 + Vector3(0, 7.0, 0)
+			aim = at + Vector3(0, 4.0, 0)
+		"street":
+			eye = c + (at - c).normalized() * 3.0 + Vector3(0, 1.7, 0)
+			aim = at + Vector3(0, 3.5, 0)
+		"back":
+			eye = at - front * 14.0 + side * 6.0 + Vector3(0, 1.7, 0)
+			aim = at + Vector3(0, 7.0, 0) - front * 3.0
+		_:
+			eye = at + front * 9.0 + side * 3.5 + Vector3(0, 1.7, 0)
+			aim = at + Vector3(0, 2.2, 0)
+	if view != "far":
+		eye.y = maxf(eye.y, terrain.height_at(eye.x, eye.z) + 1.7)
+	player.place(eye, 0.0)
+	if view == "far":
+		player.set_physics_process(false)
+	_debug_aim(aim)
+	for i in 90:
+		await get_tree().process_frame
+	_debug_aim(aim)
+	# The town's still pieces are gathered into a mesh per material (WBatch), so the houses are counted as
+	# built, and the kit's wall drawn if some gathered mesh carries its material
+	var wall_m: Material = WTownKit.mats(k).wall
+	var drawn := false
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var am: Mesh = (mi as MeshInstance3D).mesh
+		if am == null:
+			continue
+		for si in am.get_surface_count():
+			if am.surface_get_material(si) == wall_m or (mi as MeshInstance3D).get_surface_override_material(si) == wall_m or (mi as MeshInstance3D).material_override == wall_m:
+				drawn = true
+	print("TOWNKIT houses=%d kit_houses=%d drawn=%s boil=%s" % [houses, WTownKit.built.size(), str(drawn), str(not bh.is_empty())])
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
+	get_tree().quit()
+
+
+## Test: the home tales (0.42). Each is offered with the fire that opens what it teaches, and each "home" step
+## passes when the thing is done at the camp: a snug camp, a bed and chest, a meal, a rest; a second bed, comfort,
+## a settler; a planter sown and taken in, grain grown; a coop, birds loosed, fed, guarded, eggs, a sitting, a
+## chick; a cat tamed and ridden; two waystones of a name and a walk through them.
+func debug_hometales() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var c: Vector3 = player.global_position + Vector3(14, 0, 0)
+	var put := func(kind: String, off: Vector3) -> int:
+		builder._rq_build(1, kind, gpos(Vector2(c.x + off.x, c.z + off.z)), 0.0)
+		var best := -1
+		for pid in pieces:
+			if pieces[pid].kind == kind and (best < 0 or pid > best):
+				best = pid
+		return best
+	var take_up := func(sid: String) -> Dictionary:
+		var o: Dictionary = quests._story_offer(sid)
+		o.state = "active"
+		quests.quests[o.id] = o
+		if o.has("hands"):
+			give(o.hands)
+		return o
+	var stage_of := func(o: Dictionary) -> int:
+		return int(quests.quests[o.id].stage)
+	var settle := func() -> void:
+		for i in 3:
+			quests._sent.clear()
+			quests.refresh_hud()
+			await get_tree().create_timer(0.15).timeout
+	var talk_to := func(who: String, o: Dictionary) -> bool:
+		for op in quests.talk_options(who):
+			var b: Array = (op[1] as Callable).get_bound_arguments()
+			if b.size() > 0 and str(b[0]) == str(o.id):
+				op[1].call()
+				await get_tree().create_timer(0.3).timeout
+				return true
+		return false
+	# 1. Offered by fire, in order
+	for sid in ["home1", "home2", "farm1", "farm2", "cat1", "way1"]:
+		quests.quests.erase("story_" + sid)
+		flags.erase("done_" + sid)
+	quests.offers["cinderwick"] = []
+	quests.offers["hesk"] = []
+	quests.offers["lanternwell"] = []
+	var offered := func(town: String, sid: String) -> bool:
+		return (quests.offers.get(town, []) as Array).any(func(o): return o.get("story", "") == sid)
+	flags["most_lit"] = 0
+	quests._offer_stories()
+	var none0: bool = not offered.call("cinderwick", "home1") and not offered.call("hesk", "cat1")
+	flags["most_lit"] = 1
+	quests._offer_stories()
+	var at1: bool = offered.call("cinderwick", "home1") and offered.call("hesk", "cat1") and not offered.call("cinderwick", "home2") and not offered.call("cinderwick", "farm1")
+	flags["most_lit"] = 4
+	quests._offer_stories()
+	var at4: bool = offered.call("cinderwick", "farm1") and offered.call("lanternwell", "way1") and not offered.call("cinderwick", "farm2") and not offered.call("cinderwick", "home2")
+	print("HOMETALES offers none0=%s at1=%s at4=%s" % [none0, at1, at4])
+	# 2. Walls Against the Night
+	var h1: Dictionary = take_up.call("home1")
+	await settle.call()
+	var wait0: bool = stage_of.call(h1) == 0
+	var fire: int = put.call("campfire", Vector3.ZERO)
+	inv.add("wood", 10)
+	add_wood(fire)
+	put.call("roof", Vector3(0, 0, 0.5))
+	put.call("wall", Vector3(3, 0, 0))
+	put.call("wall", Vector3(-3, 0, 0))
+	put.call("doorway", Vector3(0, 0, 3))
+	_snug.clear()
+	await settle.call()
+	var snug_ok: bool = stage_of.call(h1) == 1
+	put.call("bedroll", Vector3(1.5, 0, 1.5))
+	put.call("chest", Vector3(-1.5, 0, 1.5))
+	await settle.call()
+	var bed_ok: bool = stage_of.call(h1) == 2
+	put.call("cookpot", Vector3(1.5, 0, -1.5))
+	inv.add("tuber", 4)
+	inv.add("raw_meat", 2)
+	inv.add("salt", 4)
+	var stew: Dictionary = {}
+	for r in Items.RECIPES:
+		if r.id == "stew" and r.get("fire", false):
+			stew = r
+			break
+	ui._make(stew)
+	await get_tree().create_timer(0.3).timeout
+	var cook_ok: bool = stage_of.call(h1) == 3
+	rested = 60.0
+	await settle.call()
+	var rest_ok: bool = stage_of.call(h1) == 4
+	var h1_done: bool = await talk_to.call("wren", h1)
+	h1_done = h1_done and quests.quests[h1.id].state == "done" and flags.has("done_home1")
+	print("HOMETALES home1 wait=%s snug=%s bed=%s cook=%s rest=%s done=%s" % [wait0, snug_ok, bed_ok, cook_ok, rest_ok, h1_done])
+	# 3. Room at the Fire
+	quests._offer_stories()
+	var h2_up: bool = offered.call("cinderwick", "home2")
+	var h2: Dictionary = take_up.call("home2")
+	put.call("bed", Vector3(-1.5, 0, -1.5))
+	put.call("table", Vector3(2.2, 0, 0))
+	await settle.call()
+	var beds_ok: bool = stage_of.call(h2) >= 1
+	await settle.call()
+	var comfort_ok: bool = stage_of.call(h2) >= 2
+	var had: int = settlers.list.size()
+	seed(2026)
+	for i in 4:
+		if settlers.list.size() > had:
+			break
+		settlers.host_dawn(1.0)
+	await settle.call()
+	var settler_ok: bool = stage_of.call(h2) == 3
+	var h2_done: bool = await talk_to.call("maud", h2)
+	h2_done = h2_done and quests.quests[h2.id].state == "done"
+	print("HOMETALES home2 up=%s beds=%s comfort=%s(%d) settler=%s done=%s" % [h2_up, beds_ok, comfort_ok, comfort(pieces[fire].pos), settler_ok, h2_done])
+	# 4. Poor Ground
+	var f1: Dictionary = take_up.call("farm1")
+	var handed: bool = inv.count("tuber_seed") >= 2 and inv.count("grain_seed") >= 2
+	var planter: int = put.call("planter", Vector3(5, 0, 2))
+	await settle.call()
+	var box_ok: bool = stage_of.call(f1) == 1
+	inv.take("tuber_seed", 1)
+	_rq_plant(1, planter, "tuber_seed")
+	await settle.call()
+	var sown_ok: bool = stage_of.call(f1) == 2
+	pieces[planter].sown = float(pieces[planter].sown) - 20.0
+	_rq_harvest(1, planter)
+	await get_tree().create_timer(0.2).timeout
+	var crop_ok: bool = stage_of.call(f1) == 3
+	inv.take("tuber_seed", 1)
+	_rq_plant(1, planter, "tuber_seed")
+	pieces[planter].sown = float(pieces[planter].sown) - 20.0
+	_rq_harvest(1, planter)
+	await get_tree().create_timer(0.2).timeout
+	var not_grain: bool = stage_of.call(f1) == 3
+	inv.take("grain_seed", 1)
+	_rq_plant(1, planter, "grain_seed")
+	pieces[planter].sown = float(pieces[planter].sown) - 20.0
+	_rq_harvest(1, planter)
+	await get_tree().create_timer(0.2).timeout
+	var grain_ok: bool = stage_of.call(f1) == 4 and inv.count("grain") > 0
+	var f1_done: bool = await talk_to.call("tobin", f1)
+	f1_done = f1_done and quests.quests[f1.id].state == "done" and flags.has("done_farm1")
+	print("HOMETALES farm1 hands=%s box=%s sown=%s crop=%s not_grain=%s grain=%s done=%s" % [handed, box_ok, sown_ok, crop_ok, not_grain, grain_ok, f1_done])
+	# 5. Hens at the Fire
+	quests._offer_stories()
+	var f2_up: bool = offered.call("cinderwick", "farm2")
+	var f2: Dictionary = take_up.call("farm2")
+	var crates: bool = inv.count("crate_hen") >= 2 and inv.count("crate_rooster") >= 1
+	var coop: int = put.call("coop", Vector3(-8, 0, 6))
+	await settle.call()
+	var coop_ok: bool = stage_of.call(f2) == 1
+	for k in ["crate_hen", "crate_hen", "crate_rooster"]:
+		inv.take(k, 1)
+		flock.rq(1, coop, "loose", k)
+	await settle.call()
+	var loose_ok: bool = stage_of.call(f2) == 2
+	inv.add("grain", 2)
+	flock.rq(1, coop, "feed", [2, 0])
+	await settle.call()
+	var fed_ok: bool = stage_of.call(f2) == 3
+	var dark_wait: bool = not coop_guarded(pieces[coop].pos)
+	put.call("torch", Vector3(-8, 0, 4))
+	await settle.call()
+	var guard_ok: bool = dark_wait and stage_of.call(f2) == 4
+	flock.of(coop).eggs = 3
+	flock.rq(1, coop, "eggs", 0)
+	await get_tree().create_timer(0.2).timeout
+	var eggs_ok: bool = stage_of.call(f2) == 5
+	flock.of(coop).eggs = 1
+	flock.rq(1, coop, "sit", 0)
+	await get_tree().create_timer(0.2).timeout
+	var sit_ok: bool = stage_of.call(f2) == 6
+	var fl: Dictionary = flock.of(coop)
+	fl.sit[0] = float(fl.sit[0]) - WFlock.HATCH_H - 1.0
+	fl.t = float(fl.t) - 1.0   # (an hour gone by since the flock was last moved on)
+	flock.tick()
+	await settle.call()
+	var chick_ok: bool = WFlock.count(flock.of(coop), "chick") > 0 and stage_of.call(f2) == 7
+	inv.add("egg", 3 - mini(inv.count("egg"), 3))
+	var f2_done: bool = await talk_to.call("tobin", f2)
+	f2_done = f2_done and quests.quests[f2.id].state == "done"
+	print("HOMETALES farm2 up=%s crates=%s coop=%s loose=%s fed=%s guard=%s eggs=%s sit=%s chick=%s done=%s" % [f2_up, crates, coop_ok, loose_ok, fed_ok, guard_ok, eggs_ok, sit_ok, chick_ok, f2_done])
+	# 6. A Cat for the Road
+	var k1: Dictionary = take_up.call("cat1")
+	var was_cat = cat
+	var cat_wait := true
+	if cat == null:
+		await settle.call()
+		cat_wait = stage_of.call(k1) == 0
+		cat = _cat_from({"face": "_speeb", "name": "Test"}, 3.0)
+	await settle.call()
+	var cat_ok: bool = cat_wait and stage_of.call(k1) == 1
+	ride()
+	await settle.call()
+	var ride_ok: bool = stage_of.call(k1) == 2
+	dismount()
+	var k1_done: bool = await talk_to.call("orla", k1)
+	k1_done = k1_done and quests.quests[k1.id].state == "done"
+	print("HOMETALES cat1 cat=%s ride=%s done=%s" % [cat_ok, ride_ok, k1_done])
+	# 7. Two Stones of One Name
+	var w1: Dictionary = take_up.call("way1")
+	var p1: int = put.call("portal", Vector3(6, 0, -6))
+	var p2: int = put.call("portal", Vector3(60, 0, 30))
+	_rq_portal_name(p1, "Hearth")
+	await settle.call()
+	var one_wait: bool = stage_of.call(w1) == 0 and "1 / 2" in quests.step_text(quests.quests[w1.id])
+	_rq_portal_name(p2, "hearth")
+	await settle.call()
+	var pair_ok: bool = stage_of.call(w1) == 1
+	for id in WAY_CARGO:
+		inv.take(id, inv.count(id))
+	quests.home_deed("travel")
+	await get_tree().create_timer(0.3).timeout
+	var walk_ok: bool = stage_of.call(w1) == 2
+	var w1_done: bool = await talk_to.call("benedek", w1)
+	w1_done = w1_done and quests.quests[w1.id].state == "done"
+	var keyed: bool = not "{interact}" in quests.shown_text(WQuests.STORIES.farm1.steps[1].text) and "[" in quests.shown_text(WQuests.STORIES.farm1.steps[1].text)
+	print("HOMETALES way1 one_wait=%s pair=%s walk=%s done=%s keys=%s" % [one_wait, pair_ok, walk_ok, w1_done, keyed])
+	var all_ok: bool = none0 and at1 and at4 and wait0 and snug_ok and bed_ok and cook_ok and rest_ok and h1_done and h2_up and beds_ok and comfort_ok and settler_ok and h2_done \
+		and handed and box_ok and sown_ok and crop_ok and not_grain and grain_ok and f1_done and f2_up and crates and coop_ok and loose_ok and fed_ok and guard_ok and eggs_ok and sit_ok and chick_ok and f2_done \
+		and cat_ok and ride_ok and k1_done and one_wait and pair_ok and walk_ok and w1_done and keyed
+	print("HOMETALES all=%s" % all_ok)
+
+
+## Voices come from the speaker's head, never as flat sound: a recorded line plays from a 3D player on the
+## head of their figure, quieter and duller when they face away; a line with no recording is murmured from the
+## same place; with spoken voices off in Settings it is the murmur too.
+func debug_spoken() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var pid := "maud"
+	var vid := WVoices.of_person(pid)
+	var pd: Dictionary = WPlaces.PEOPLE[pid]
+	var tone := AudioStreamWAV.new()
+	tone.format = AudioStreamWAV.FORMAT_16_BITS
+	tone.mix_rate = 22050
+	var pcm := PackedByteArray()
+	pcm.resize(22050 * 2 * 2)
+	for i in 22050 * 2:
+		pcm.encode_s16(i * 2, int(8000.0 * sin(i * 0.05)))
+	tone.data = pcm
+	WVoices.test_clips[WVoices.clip_id(vid, WPlaces.words(str(pd.greet)))] = tone
+	Game.spoken_voices = true
+	ui.open_dialogue(pid)
+	await get_tree().process_frame
+	var v: WVoices = ui._voice
+	var e: Dictionary = people[pid]
+	var on_head: bool = v != null and is_instance_valid(e.fig) and v.get_parent() == (e.fig as Figure).head_node
+	var spoken: bool = v != null and v.spoken and v.playing and v.stream == tone
+	var flat := false
+	for n in ui.find_children("*", "AudioStreamPlayer", true, false):
+		if (n as AudioStreamPlayer).playing:
+			flat = true
+	# Facing: the same voice from in front and from behind
+	var node: Node3D = e.node
+	var cam := get_viewport().get_camera_3d()
+	var to := cam.global_position - node.global_position
+	node.rotation.y = atan2(to.x, to.z)
+	for i in 30:
+		v._place(1.0)
+	var front := v.volume_db
+	node.rotation.y += PI
+	for i in 30:
+		v._place(1.0)
+	var back := v.volume_db
+	var dull := v.attenuation_filter_cutoff_hz
+	# A line with no recording: murmured, from the head
+	ui._talk(str(pd.about))
+	await get_tree().process_frame
+	var murmur3d: bool = not v.spoken and v.playing and v.stream is AudioStreamWAV and v.stream != tone
+	# Spoken voices off: the greeting too is murmured
+	Game.spoken_voices = false
+	ui._talk(str(pd.greet))
+	await get_tree().process_frame
+	var off: bool = not v.spoken and v.playing
+	Game.spoken_voices = true
+	WVoices.test_clips.clear()
+	ui.close_all()
+	print("SPOKEN vid=%s head=%s spoken=%s flat=%s facing=%.1f dull=%d murmur3d=%s off=%s pieces=%s" % [vid, on_head, spoken,
+		flat, front - back, int(dull), murmur3d, off, WVoices.pieces("\"One.\"\n\nTwo\nlines.\n\n(Marked on your map.)")])
+	get_tree().quit()
+
+
+
+## Testing aid: a great one falls with its last words in the voice of who it was, from where it fell, once that
+## line is recorded; with no recording, or with spoken voices off, it falls with its old cry.
+func debug_lastword() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var lw: Array = LesserSpeeb.LAST_WORDS["boss_ash"]
+	var at := player.global_position + Vector3(0, 0, -10)
+	# No recording yet: the cry, no words
+	var cries0: int = LesserSpeeb.last_cries.values().reduce(func(a, b): return a + b, 0)
+	var a := spawn_at("boss_ash", at)
+	await get_tree().process_frame
+	a.die(true)
+	var cries1: int = LesserSpeeb.last_cries.values().reduce(func(a2, b): return a2 + b, 0)
+	var unrecorded: bool = LesserSpeeb.last_words_said == 0 and cries1 == cries0 + 1
+	# Recorded: the words, from a 3D voice where its head was, with a subtitle; and no cry
+	var tone := AudioStreamWAV.new()
+	tone.format = AudioStreamWAV.FORMAT_16_BITS
+	tone.mix_rate = 22050
+	var pcm := PackedByteArray()
+	pcm.resize(22050 * 2)
+	for i in 22050:
+		pcm.encode_s16(i * 2, int(8000.0 * sin(i * 0.05)))
+	tone.data = pcm
+	WVoices.test_clips[WVoices.clip_id(lw[0], lw[1])] = tone
+	Game.spoken_voices = true
+	Game.subtitles = true
+	var b := spawn_at("boss_ash", at)
+	await get_tree().process_frame
+	var head_y: float = b.head.global_position.y
+	b.die(true)
+	var cries2: int = LesserSpeeb.last_cries.values().reduce(func(a2, b2): return a2 + b2, 0)
+	var v: WVoices = null
+	for n in find_children("*", "WVoices", true, false):
+		if (n as WVoices).voice == lw[0]:
+			v = n
+	var said: bool = LesserSpeeb.last_words_said == 1 and cries2 == cries1 and v != null and v.spoken and v.playing
+	var placed: bool = v != null and absf(v.global_position.y - head_y) < 0.5
+	var sub: bool = hud.subtitle_l != null and str(hud.subtitle_l.text).contains(lw[1])
+	# Off: the cry again
+	Game.spoken_voices = false
+	var c := spawn_at("boss_ash", at)
+	await get_tree().process_frame
+	c.die(true)
+	var off: bool = LesserSpeeb.last_words_said == 1
+	Game.spoken_voices = true
+	# A great one with no last words written keeps its cry
+	var d := spawn_at("boss_frost", at)
+	await get_tree().process_frame
+	d.die(true)
+	var none: bool = LesserSpeeb.last_words_said == 1
+	await get_tree().create_timer(2.5).timeout
+	var gone: bool = v == null or not is_instance_valid(v)
+	print("LASTWORD unrecorded=%s said=%s placed=%s sub=%s off=%s none=%s gone=%s six=%d" % [unrecorded, said, placed, sub, off, none, gone, LesserSpeeb.LAST_WORDS.size()])
+	get_tree().quit()
+
+
+## Testing aid: townsfolk get a crowd voice of their own town for life (a child a child's, a hawker a trader's),
+## and two near the pilgrim fall into talk: they stop, face each other and take turns, each from their own head,
+## with their own recorded lines, not repeating, and never more than two talks at once.
+func debug_chatter() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var at := gpos(WPlaces.spos("cinderwick"))
+	player.global_position = at + Vector3(0, 1, 6)
+	await get_tree().create_timer(0.5).timeout
+	var folk: Array = []
+	for i in 6:
+		var f := WTownsfolk.new().setup(self, at + Vector3((i % 3) * 1.5, 0, (i / 3) * 1.5), 1.0, 5000 + i * 17)
+		if i == 5:
+			f.size = 0.72
+		add_child(f)
+		f.global_position = f.home
+		folk.append(f)
+	var man0: bool = int(Figure.townsman(folk[0].who.hash(), "cinderwick").get("face", 0)) in [2, 3]
+	var same: bool = WChatter.voice_for("cinderwick", folk[0].who.hash(), false, false, man0).get("id") == folk[0].crowd.get("id")
+	var town_ok: bool = folk.all(func(f): return str(f.crowd.get("id", "")).begins_with("cinderwick.crowd."))
+	var child_ok: bool = bool(folk[5].crowd.get("child"))
+	var hawk: Dictionary = WChatter.voice_for("hesk", 3, false, true)
+	var hawker_ok: bool = hawk.get("role") in ["trader", "baker"] and not WChatter.cries(hawk).is_empty()
+	var on_head: bool = folk.all(func(f): return f._voice.get_parent() == f.fig.head_node and f._voice.voice == f.crowd.id)
+	# Every line of every voice here recorded (a tone), so what they say is heard as a recording
+	var tone := AudioStreamWAV.new()
+	tone.format = AudioStreamWAV.FORMAT_16_BITS
+	tone.mix_rate = 22050
+	var pcm := PackedByteArray()
+	pcm.resize(22050)
+	tone.data = pcm
+	for f in folk:
+		for l in f.crowd.lines:
+			WVoices.test_clips[WVoices.clip_id(f.crowd.id, l[0])] = tone
+	Game.spoken_voices = true
+	var ch: WChatter = WChatter.ensure(self)
+	ch._t = 0.0
+	var spoke := false
+	var faced := false
+	var most := 0
+	for k in 120:
+		await get_tree().create_timer(0.1).timeout
+		most = maxi(most, ch.talks.size())
+		for t in ch.talks:
+			if t.a._voice.playing and t.a._voice.spoken or t.b._voice.playing and t.b._voice.spoken:
+				spoke = true
+			var ab: Vector3 = (t.b.global_position - t.a.global_position)
+			ab.y = 0
+			if ab.length() > 0.1 and (t.a.global_basis.z as Vector3).dot(ab.normalized()) > 0.5:
+				faced = true
+		if ch.started >= 1 and ch.said >= 3 and spoke:
+			ch._t = 0.0
+	# Not the same line twice in a row in this town
+	var heard: Dictionary = ch._heard.get("cinderwick", {})
+	print("CHATTER same=%s town=%s child=%s hawker=%s head=%s started=%s said=%s spoke=%s faced=%s most=%d heard=%d" % [
+		same, town_ok, child_ok, hawker_ok, on_head, ch.started >= 1, ch.said >= 3, spoke, faced, most, heard.size()])
 	get_tree().quit()
