@@ -66,6 +66,15 @@ func _ready() -> void:
 	if inn:
 		specs[0] = [Vector3(0, 0, 0), 9.0, 6.0, false, 0.0]
 	var lamps := []
+	if OS.get_environment("MARK") != "":   # MARK=1: the town's signature building (WTownMarks) alone
+		specs = []
+		var mn := Node3D.new()
+		add_child(mn)
+		var mfb := StaticBody3D.new()
+		mn.add_child(mfb)
+		var mrr := RandomNumberGenerator.new()
+		mrr.seed = 4242
+		WTownMarks.build(w, kit, mn, mfb, mrr)
 	for i in specs.size():
 		var s: Array = specs[i]
 		var n := Node3D.new()
@@ -127,6 +136,10 @@ func _ready() -> void:
 		"street": [Vector3(4, 1.7, 14), Vector3(0, 3.5, 0)],
 		"door": [Vector3(1.6, 1.6, 7.2), Vector3(0, 1.4, 4.5)],
 		"inside": [Vector3(-1.5, 1.6, -3.0), Vector3(0, 1.3, 4.5)],
+		"mfar": [Vector3(14, 6, 20), Vector3(0, 4, 0)],
+		"mfront": [Vector3(2.5, 1.7, 10.5), Vector3(0, 3.0, 0)],
+		"min": [Vector3(0.6, 1.6, 2.2), Vector3(-0.8, 0.8, -2.5)],
+		"mup": [Vector3(0.3, 1.4, 1.2), Vector3(0, 6.0, 0)],
 		"innroom": [Vector3(2.2, 1.7, 2.3), Vector3(-1.8, 0.5, -2.4)],
 		"sign": [Vector3(4.6, 2.0, 7.6), Vector3(2.3, 1.9, 4.1)],
 		"boil": [Vector3(0.8, 1.7, 3.2), Vector3(0, 0.9, -3.8)],

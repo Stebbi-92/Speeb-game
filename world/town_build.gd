@@ -254,6 +254,21 @@ func _town_plan(k: String) -> Array:
 		if fits.call(off, inn_fr - 1.0):
 			out.append({"kind": "inn", "off": off, "yaw": face_c.call(off), "w": 3, "d": 2, "fr": inn_fr - 1.0})
 			break   # (the first thing put up: nothing to keep clear of)
+	# The town's signature building (WTownMarks), across the hearth from the inn
+	if WTownMarks.has(k):
+		var mr := WTownMarks.reach(k)
+		var placed := false
+		for a0 in [0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6]:
+			for dd in [0.42, 0.34, 0.5, 0.58]:
+				var a: float = inn_a + PI + a0
+				var off := Vector2(cos(a), sin(a)) * maxf(r * dd, mr + 5.6)
+				var mb := {"kind": "mark", "off": off, "yaw": face_c.call(off), "w": 1, "d": 1, "fr": mr}
+				if fits.call(off, mr) and clear.call(mb):
+					out.append(mb)
+					placed = true
+					break
+			if placed:
+				break
 	# Then the houses, of a few sizes
 	var want := 8 + rr.randi() % 4
 	if style in ["crescent", "quarters"]:
@@ -389,7 +404,7 @@ static func _plan_rect(b: Dictionary) -> PackedVector2Array:
 		front = float(b.d) * G * 0.5 + 2.1
 		back = float(b.d) * G * 0.5 + 0.6
 	else:
-		hw = {"smithy": 2.7, "well": 1.2, "stall": 1.6, "tower": 1.6, "yard": 4.0}.get(b.kind, float(b.fr) * 0.8)
+		hw = {"smithy": 2.7, "well": 1.2, "stall": 1.6, "tower": 1.6, "yard": 4.0, "mark": float(b.fr)}.get(b.kind, float(b.fr) * 0.8)
 		front = hw
 		back = hw
 	var pts := PackedVector2Array()
@@ -710,6 +725,18 @@ func _town_extra(k: String, c: Vector3, b: Dictionary) -> void:
 	n.add_child(fb)
 	var rr := RandomNumberGenerator.new()
 	rr.seed = hash(k) + int(b.off.x * 17.0) + int(b.off.y * 3.0)
+	if b.kind == "mark":
+		# The town's signature building, its floor on the highest ground under its middle
+		var hi := n.position.y
+		for i in 8:
+			var q := n.position + Vector3(3.6, 0, 0).rotated(Vector3.UP, i * TAU / 8.0)
+			hi = maxf(hi, w.terrain.height_at(q.x, q.z))
+		n.position.y = hi + 0.05
+		WTownMarks.build(self, k, n, fb, rr)
+		var din := WTownMarks.door_in(k)
+		if din != Vector3.INF:
+			town_doors.append([n.position + (din + Vector3(0, 0, 2.6)).rotated(Vector3.UP, b.yaw), n.position + (din - Vector3(0, -0.2, 1.6)).rotated(Vector3.UP, b.yaw)])
+		return
 	match str(b.kind):
 		"smithy":
 			# An open shed: four posts and a roof, the forge at the back, the anvil before it
