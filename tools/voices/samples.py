@@ -67,6 +67,8 @@ class Samples:
         from render_voices import finish, write_wav
         p = self.parts / f"{_h(vid, style, text)}.wav"
         if not p.exists():
+            self.r.checkpoint()
+            self.r.live("samples", voice=vid, text=text)
             ref = self.ref(vid)
             said = f"({style}){text}" if style else text
             write_wav(p, finish(self.r.eng.say(said, ref), self.r.eng.sr), self.r.eng.sr)
