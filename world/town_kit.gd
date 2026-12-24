@@ -13,6 +13,7 @@ extends RefCounted
 const STYLE := {
 	"cinderwick": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"hesk": {"parts": ["stone", "lime", "roof", "trim"], "vh": 4.0},
+	"lanternwell": {"parts": ["wall", "roof", "trim"], "vh": 8.0},
 	"shop": {"parts": ["cloth", "goods"], "vh": 4.0},   # (no town: the shops' awnings and goods, for every kit town)
 }
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
@@ -577,6 +578,8 @@ static func house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float,
 	var rh: Callable
 	if k == "hesk":
 		rh = hesk_house(w, k, n, fb, W, D, door_x, rr, b.kind == "inn")
+	elif PLAIN.has(k):
+		rh = plain_house(w, k, n, fb, W, D, door_x, rr)
 	else:
 		rh = cinder_house(w, k, n, fb, W, D, door_x, rr, is_boil(w, k, b))
 	homes.append({"k": k, "at": n.position, "yaw": n.rotation.y, "W": W, "D": D, "door_x": door_x,
@@ -938,3 +941,129 @@ static func hesk_inside(w, n: Node3D, W: float, D: float, rr: RandomNumberGenera
 		w._furnish(n, "bench", Vector3(s * (W * 0.5 - 1.2), 0, D * 0.5 - 0.6), PI)
 	if rr.randf() < 0.4:
 		w._furnish(n, "floorlamp", Vector3(-s * (W * 0.5 - 0.5), up, zf + 0.6), 0.0)
+
+
+# ------------------------------------------------------------------ one-storey towns
+
+## How each one-storey town's houses are put together from its kit (see plain_house): the roof's pitch and
+## reach, what stands at the corners (quoins of stone, or timber posts), and which strips of its trim sheet
+## make each part.
+const PLAIN := {
+	"lanternwell": {
+		"pitch": 0.85, "eave": 0.4, "verge": 0.3,                  # steep shingle
+		"corner": "posts", "corner_strip": "beam", "plate": "beam4",
+		"lintel": "beam3", "sill": "beam2", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam", "chimney": 0.55, "pot": "iron",
+	},
+}
+
+
+## A one-storey house of a town's kit over the plan's W by D (the door at door_x in the front), its floor at
+## the node's origin, under a ceiling the town lays: walls of the kit's wall picture with soot over the
+## openings, the corners, the door and its frame (the door open into the room), windows with shutters, a
+## pitched roof, a chimney for some. Returns the roof's height over (x, z) above the walls' top.
+static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator) -> Callable:
+	var sty: Dictionary = PLAIN[k]
+	var m := Mesher.new(STYLE[k].parts, float(STYLE[k].vh))
+	var tint := Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.1))
+	m.col = tint
+	var xo := W * 0.5 + T * 0.5
+	var zo := D * 0.5 + T * 0.5
+	var pitch: float = sty.pitch
+	var rise := zo * pitch
+	var win := func(at_x: float) -> Array: return [at_x - WIN_W * 0.5, WIN_LO, WIN_W, WIN_HI - WIN_LO, "window"]
+	var cells := int(round(W / 3.0))
+	var dcells := int(round(D / 3.0))
+	var door_i := int((door_x + W * 0.5) / 3.0)
+	var front: Array = [[door_x + xo - DOOR_W * 0.5, 0.0, DOOR_W, DOOR_H, "door"]]
+	var back: Array = []
+	for i in cells:
+		var cx := T * 0.5 + (i + 0.5) * 3.0
+		if i != door_i and rr.randf() < 0.75:
+			front.append(win.call(cx))
+		if rr.randf() < 0.35:
+			back.append(win.call(cx))
+	var sides := [[], []]
+	for si in 2:
+		for j in dcells:
+			if rr.randf() < 0.4:
+				sides[si].append(win.call((j + 0.5) * 3.0))
+	_wall(m, fb, Vector3(-xo, 0, D * 0.5), Vector3.RIGHT, Vector3.BACK, 2.0 * xo, 0.0, front, 0.0)
+	_wall(m, fb, Vector3(xo, 0, -D * 0.5), Vector3.LEFT, Vector3.FORWARD, 2.0 * xo, 0.0, back, 1.3)
+	_wall(m, fb, Vector3(W * 0.5, 0, D * 0.5 - T * 0.5), Vector3.FORWARD, Vector3.RIGHT, D - T, rise, sides[0], 2.1)
+	_wall(m, fb, Vector3(-W * 0.5, 0, -D * 0.5 + T * 0.5), Vector3.BACK, Vector3.LEFT, D - T, rise, sides[1], 3.7)
+	m.col = Color.WHITE
+	for sz in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), Vector3(0, H + 0.05, sz * D * 0.5)), Vector3(2.0 * xo - 0.1, 0.12, T + 0.04), 0.03, sty.plate, rr.randf())
+	# The corners: posts of timber up each one (the boards butt against them), or quoins of stone
+	for cx in [-1.0, 1.0]:
+		for cz in [-1.0, 1.0]:
+			if sty.corner == "posts":
+				m.cbox(Transform3D(Basis(), Vector3(cx * (xo - 0.06), H * 0.5 + 0.02, cz * (zo - 0.06))), Vector3(T * 0.5 + 0.14, H + 0.04, T * 0.5 + 0.14), 0.02, sty.corner_strip, rr.randf())
+			else:
+				var courses := 6
+				var ch := H / courses
+				for i in courses:
+					var long_x: bool = (i % 2 == 0) == (cx * cz > 0.0)
+					var L := 0.7 + rr.randf_range(-0.06, 0.06)
+					var S := T + 0.05
+					var size := Vector3(L, ch - 0.015, S) if long_x else Vector3(S, ch - 0.015, L)
+					m.cbox(Transform3D(Basis(), Vector3(cx * (xo + 0.025 - size.x * 0.5), (i + 0.5) * ch, cz * (zo + 0.025 - size.z * 0.5))), size, 0.035, sty.corner_strip if i % 2 == 0 else "quoin2", rr.randf())
+	# The door: its frame, a threshold, the door open into the room, a latch
+	var fz := D * 0.5
+	m.cbox(Transform3D(Basis(), Vector3(door_x, DOOR_H + 0.095, fz)), Vector3(DOOR_W + 0.5, 0.22, T + 0.06), 0.03, sty.door_lintel, rr.randf())
+	for sx in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), Vector3(door_x + sx * (DOOR_W * 0.5 + 0.045), DOOR_H * 0.5, fz)), Vector3(0.12, DOOR_H, T + 0.04), 0.02, sty.door_post, rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(door_x, 0.03, fz + 0.06)), Vector3(DOOR_W + 0.3, 0.08, T + 0.2), 0.02, sty.threshold, rr.randf())
+	var hinge := Vector3(door_x - DOOR_W * 0.5 + 0.02, 0, fz - T * 0.5 - 0.03)
+	var leaf := Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.15), hinge) * Transform3D(Basis(), Vector3(0.5, 1.0, 0))
+	m.cbox(leaf, Vector3(1.0, 2.0, 0.06), 0.01, "door", rr.randf() * 0.3)
+	m.cbox(leaf * Transform3D(Basis(), Vector3(0.38, 0.05, 0.05)), Vector3(0.06, 0.12, 0.04), 0.01, "iron")
+	# Windows: lintel, sill, frame, and the shutters folded back flat to the wall
+	for spec in [[front, Vector3(-xo, 0, fz), Vector3.RIGHT, Vector3.BACK], [back, Vector3(xo, 0, -fz), Vector3.LEFT, Vector3.FORWARD],
+			[sides[0], Vector3(W * 0.5, 0, fz - T * 0.5), Vector3.FORWARD, Vector3.RIGHT], [sides[1], Vector3(-W * 0.5, 0, -fz + T * 0.5), Vector3.BACK, Vector3.LEFT]]:
+		var along: Vector3 = spec[2]
+		var out: Vector3 = spec[3]
+		var bs := Basis(along, Vector3.UP, out)
+		for o in spec[0]:
+			if o[4] != "window":
+				continue
+			var c: Vector3 = spec[1] + along * (float(o[0]) + float(o[2]) * 0.5)
+			m.cbox(Transform3D(bs, c + Vector3(0, WIN_HI + 0.085, 0)), Vector3(WIN_W + 0.45, 0.2, T + 0.05), 0.03, sty.lintel, rr.randf())
+			m.cbox(Transform3D(bs, c + Vector3(0, WIN_LO - 0.025, 0) + out * 0.05), Vector3(WIN_W + 0.25, 0.08, T + 0.12), 0.02, sty.sill, rr.randf())
+			for sx in [-1.0, 1.0]:
+				m.cbox(Transform3D(bs, c + along * sx * (WIN_W * 0.5 - 0.05) + Vector3(0, (WIN_LO + WIN_HI) * 0.5, 0)), Vector3(0.08, WIN_HI - WIN_LO, T * 0.5), 0.015, sty.frame, rr.randf())
+				var sh_c: Vector3 = c + along * sx * (WIN_W * 0.5 + 0.06 + WIN_W * 0.25) + out * (T * 0.5 + 0.03) + Vector3(0, (WIN_LO + WIN_HI) * 0.5, 0)
+				m.cbox(Transform3D(bs, sh_c), Vector3(WIN_W * 0.5, WIN_HI - WIN_LO + 0.04, 0.04), 0.01, sty.shutter, rr.randf())
+			m.cbox(Transform3D(bs, c + Vector3(0, WIN_LO + 0.02, 0)), Vector3(WIN_W - 0.08, 0.06, T * 0.5), 0.015, sty.frame, rr.randf())
+	# The roof
+	m.col = Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.1))
+	var roof_top := _roof(m, xo, zo, H, pitch, float(sty.eave), float(sty.verge), sty.under, sty.cap, rr)
+	var roof_h := func(_x: float, z: float) -> float: return maxf(roof_top - H - absf(z) * pitch, 0.0)
+	# A chimney of the kit's stone for some, through the roof behind the ridge, sooted at its mouth
+	if rr.randf() < float(sty.chimney):
+		m.col = tint
+		var cx := rr.randf_range(-W * 0.3, W * 0.3)
+		var cz := -D * 0.25
+		var foot := H - 0.1
+		var head := H + float(roof_h.call(cx, cz + 0.36)) + 0.9
+		var nc := int(ceil((head - foot) / 0.42))
+		for i in nc:
+			var y := foot + (i + 0.5) * (head - foot) / nc
+			var soot := clampf(float(i - nc + 3) / 3.0, 0.0, 1.0)
+			m.col = tint.darkened(0.55 * soot)
+			m.cbox(Transform3D(Basis(Vector3.UP, rr.randf_range(-0.03, 0.03)), Vector3(cx, y, cz)), Vector3(0.72, (head - foot) / nc - 0.012, 0.72), 0.03, "quoin" if i % 2 else "quoin2", rr.randf())
+		m.col = Color.WHITE
+		m.cbox(Transform3D(Basis(), Vector3(cx, head + 0.04, cz)), Vector3(0.84, 0.08, 0.84), 0.02, sty.pot)
+		fb_box(fb, Vector3(0.72, head - foot, 0.72), Vector3(cx, (head + foot) * 0.5, cz))
+		if w._town_smokes < 3:
+			w._town_smokes += 1
+			w._smoke(n.position + Vector3(cx, head + 0.25, cz).rotated(Vector3.UP, n.rotation.y))
+	var mi := MeshInstance3D.new()
+	mi.mesh = m.commit(mats(k))
+	mi.name = "Kit"
+	n.add_child(mi)
+	built.append(mi)
+	count[k] = int(count.get(k, 0)) + 1
+	return roof_h
