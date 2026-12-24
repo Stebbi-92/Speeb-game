@@ -25,6 +25,7 @@ const STYLE := {
 	"saltreach": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"lenscamp": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"hornring": {"parts": ["wall", "roof", "trim"], "vh": 4.0},
+	"hanging": {"parts": ["wall", "roof", "trim", "front"], "vh": 5.0},
 	"shop": {"parts": ["cloth", "goods"], "vh": 4.0},   # (no town: the shops' awnings and goods, for every kit town)
 }
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
@@ -1046,6 +1047,16 @@ const PLAIN := {
 		"under": "boards_b", "cap": "beam", "chimney": 0.0, "pot": "iron",
 		"guys": true,                                               # guy ropes from the eaves to stakes in the ground
 	},
+	"hanging": {
+		"pitch": 0.1, "eave": 0.5, "verge": 0.5,                    # the cliff overhead: barely a fall to it
+		"corner": "none", "corner_strip": "quoin", "plate": "beam4",
+		"lintel": "quoin2", "sill": "quoin", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "eave", "chimney": 0.0, "pot": "iron",
+		"front_part": "front",                                      # only the front rendered: the rest is the rock
+		"blind": true,                                              # no windows into the rock behind and beside
+		"rock": true,                                               # the mass of cliff over the room
+	},
 }
 
 
@@ -1079,7 +1090,10 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 		for j in dcells:
 			if rr.randf() < 0.4:
 				sides[si].append(win.call((j + 0.5) * 3.0))
-	_wall(m, fb, Vector3(-xo, 0, D * 0.5), Vector3.RIGHT, Vector3.BACK, 2.0 * xo, 0.0, front, 0.0)
+	if sty.get("blind", false):
+		back = []
+		sides = [[], []]
+	_wall(m, fb, Vector3(-xo, 0, D * 0.5), Vector3.RIGHT, Vector3.BACK, 2.0 * xo, 0.0, front, 0.0, sty.get("front_part", "wall"))
 	_wall(m, fb, Vector3(xo, 0, -D * 0.5), Vector3.LEFT, Vector3.FORWARD, 2.0 * xo, 0.0, back, 1.3)
 	_wall(m, fb, Vector3(W * 0.5, 0, D * 0.5 - T * 0.5), Vector3.FORWARD, Vector3.RIGHT, D - T, rise, sides[0], 2.1)
 	_wall(m, fb, Vector3(-W * 0.5, 0, -D * 0.5 + T * 0.5), Vector3.BACK, Vector3.LEFT, D - T, rise, sides[1], 3.7)
@@ -1156,6 +1170,16 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 	m.col = Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.1))
 	var roof_top := _roof(m, xo, zo, H, pitch, float(sty.eave), float(sty.verge), sty.under, sty.cap, rr)
 	var roof_h := func(_x: float, z: float) -> float: return maxf(roof_top - H - absf(z) * pitch, 0.0)
+	if sty.get("rock", false):
+		# the cliff the room is cut under: rough masses of the rock over the roof, jutting past the front
+		var big := rr.randf_range(1.6, 2.8)
+		_rock(m, Transform3D(Basis(), Vector3(0, roof_top + big * 0.5 - 0.15, -0.1)), Vector3(2.0 * xo + 1.0, big, 2.0 * zo + 1.1), rr)
+		for i in rr.randi_range(2, 3):
+			var bw := rr.randf_range(0.4, 0.75) * 2.0 * xo
+			var bd := rr.randf_range(0.4, 0.8) * 2.0 * zo
+			var bh := rr.randf_range(0.8, 2.0)
+			var at := Vector3(rr.randf_range(-0.4, 0.4) * xo, roof_top + big + bh * 0.5 - 0.4, rr.randf_range(-0.4, 0.1) * zo)
+			_rock(m, Transform3D(Basis(Vector3.UP, rr.randf_range(-0.3, 0.3)), at), Vector3(bw, bh, bd), rr)
 	if sty.get("weights", false):
 		# ropes over the ridge every metre or so, a stone hung from each end below the eave, to hold the thatch
 		var run := zo + float(sty.eave)
@@ -1259,6 +1283,34 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 	built.append(mi)
 	count[k] = int(count.get(k, 0)) + 1
 	return roof_h
+
+
+## A rough mass of the kit's roof rock: a box whose corners are pushed about, so no face is flat, its picture
+## laid on in the world's metres (beds level across every face).
+static func _rock(m: Mesher, xf: Transform3D, size: Vector3, rr: RandomNumberGenerator) -> void:
+	var h := size * 0.5
+	var c := {}
+	for sx in [-1, 1]:
+		for sy in [-1, 1]:
+			for sz in [-1, 1]:
+				var j := Vector3(rr.randf_range(-0.18, 0.18) * h.x, rr.randf_range(-0.15, 0.1) * h.y, rr.randf_range(-0.18, 0.18) * h.z)
+				c[Vector3i(sx, sy, sz)] = xf * (Vector3(sx * h.x, sy * h.y, sz * h.z) + j)
+	var faces := [[Vector3i(1, -1, -1), Vector3i(1, 1, -1), Vector3i(1, 1, 1), Vector3i(1, -1, 1), Vector3(1, 0, 0)],
+		[Vector3i(-1, -1, 1), Vector3i(-1, 1, 1), Vector3i(-1, 1, -1), Vector3i(-1, -1, -1), Vector3(-1, 0, 0)],
+		[Vector3i(-1, 1, -1), Vector3i(-1, 1, 1), Vector3i(1, 1, 1), Vector3i(1, 1, -1), Vector3(0, 1, 0)],
+		[Vector3i(-1, -1, 1), Vector3i(-1, -1, -1), Vector3i(1, -1, -1), Vector3i(1, -1, 1), Vector3(0, -1, 0)],
+		[Vector3i(1, -1, 1), Vector3i(1, 1, 1), Vector3i(-1, 1, 1), Vector3i(-1, -1, 1), Vector3(0, 0, 1)],
+		[Vector3i(-1, -1, -1), Vector3i(-1, 1, -1), Vector3i(1, 1, -1), Vector3i(1, -1, -1), Vector3(0, 0, -1)]]
+	for f in faces:
+		var n: Vector3 = xf.basis * (f[4] as Vector3)
+		var ps: Array = []
+		var uvs: Array = []
+		for q in 4:
+			var p: Vector3 = c[f[q]]
+			ps.append(p)
+			var t := Vector3(-n.z, 0, n.x)
+			uvs.append(Vector2(p.x, p.z) / 4.0 if t.length_squared() < 0.01 else Vector2(p.dot(t.normalized()), -p.y) / 4.0)
+		m.quad("roof", ps, uvs, n)
 
 
 # ------------------------------------------------------------------ round felt tents (Hornring)

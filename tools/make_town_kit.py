@@ -2006,6 +2006,135 @@ def horn_trim(out):
     save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
 
 
+# ------------------------------------------------------------------ the Hanging Town
+
+CANYON = [hexc("#9A4A2E"), hexc("#A85A36"), hexc("#8A4028"), hexc("#B4683E"), hexc("#7E3A26")]
+HANG_TQ = hexc("#3BB5A8")   # the Hanging Town's turquoise (art bible), with white
+RENDER = hexc("#DCD6CA")
+
+
+def strata(h, w, rng, tile=False):
+    """Red canyon sandstone: beds of every thickness, each its own red, cross-bedded in fine slanting lines,
+    wind-hollowed, sand in every groove."""
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    x = np.ones((h, 1)) * np.arange(w)[None, :]
+    warp = (noise(h, w, rng, 2.4) - 0.5) * 30.0
+    yy = y + warp
+    beds = []
+    t = 0.0
+    while t < h + 60:
+        beds.append(t)
+        t += rng.uniform(0.08, 0.5) * PX
+    beds = np.array(beds)
+    if tile:
+        beds = beds * (h / beds[-2])
+    bi = np.clip(np.searchsorted(beds, yy % h if tile else yy) - 1, 0, len(beds) - 1)
+    pal = np.stack(CANYON)
+    hue = rng.integers(0, len(CANYON), len(beds))
+    shade = rng.uniform(-0.1, 0.1, len(beds)).astype(np.float32)
+    col = pal[hue[bi]] * (1 + shade[bi])[..., None]
+    rel = ((yy % h if tile else yy) - beds[bi])
+    edge = smooth(np.minimum(rel, np.abs(beds[np.clip(bi + 1, 0, len(beds) - 1)] - (yy % h if tile else yy))), 0, 6)
+    cross = np.sin((x * 0.4 + yy) / 6.0) * 0.5 + 0.5
+    col *= (0.88 + 0.08 * cross + 0.08 * noise(h, w, rng, 1.2))[..., None]
+    col *= (0.75 + 0.25 * edge)[..., None]
+    hollow = smooth(noise(h, w, rng, 2.0), 0.6, 0.8)
+    col = mix(col, col * 0.7, hollow * 0.5)
+    col = mix(col, SAND * 0.9, (1 - edge) * 0.4)
+    hgt = edge * 0.01 - hollow * 0.02 + cross * 0.001
+    return col, hgt
+
+
+def hang_wall(out):
+    """Red canyon rock, 4 m wide (tiles along x) by 5 m tall, the ground at the bottom row: the walls of a room
+    cut into the cliff, its sandstone beds level across it, sand drifted at the foot."""
+    rng = np.random.default_rng(191)
+    h, w = 5 * PX, 4 * PX
+    col, hgt = strata(h, w, rng)
+    yy = (h - 1 - np.arange(h))[:, None] / PX + np.zeros((1, w), np.float32)
+    col = mix(col, SAND, (1 - smooth(yy, 0.05, 0.3 + 0.2 * noise(h, w, rng, 1.8))) * 0.7)
+    save(out, "wall", col, normal_from(hgt, 1.2), cavity(hgt, 6), np.full((h, w), 0.92, np.float32))
+
+
+def hang_roof(out):
+    """The rock overhead, 4 m by 4 m tiling both ways: the same sandstone, for the mass of cliff the rooms are
+    cut beneath."""
+    rng = np.random.default_rng(193)
+    h = w = 4 * PX
+    col, hgt = strata(h, w, rng, tile=True)
+    save(out, "roof", col, normal_from(hgt, 1.2), cavity(hgt, 6), np.full((h, w), 0.92, np.float32))
+
+
+def hang_front(out):
+    """The rendered front of a rock room, 4 m wide by 5 m tall, the ground at the bottom row: white lime render
+    on the rock, sun-bleached, sand ground into it low down, a turquoise painted dado to 0.9 m, cracks where the
+    rock has moved, red rock showing where the render has fallen."""
+    rng = np.random.default_rng(197)
+    h, w = 5 * PX, 4 * PX
+    yy = (h - 1 - np.arange(h))[:, None] / PX + np.zeros((1, w), np.float32)
+    col = RENDER * (0.92 + 0.08 * brush(h, w, rng)[..., None]) * (0.95 + 0.06 * noise(h, w, rng, 2.0)[..., None])
+    dado = (yy < 0.9 + 0.02 * np.sin(np.arange(w)[None, :] / 40.0))
+    col = np.where(dado[..., None], HANG_TQ * 0.7 * (0.9 + 0.12 * brush(h, w, rng)[..., None]), col)
+    rock, rh = strata(h, w, rng)
+    fallen = smooth(noise(h, w, rng, 2.0), 0.72, 0.8)
+    col = mix(col, rock, fallen)
+    cell = noise(h, w, rng, 1.0)
+    crack = 1 - smooth(np.abs(np.sin(cell * 18.0)), 0.0, 0.03)
+    col = mix(col, col * 0.6, crack * smooth(noise(h, w, rng, 2.0), 0.55, 0.7))
+    col = mix(col, SAND, (1 - smooth(yy, 0.05, 0.4)) * 0.5)
+    hgt = fallen * -0.01 + rh * fallen + noise(h, w, rng, 1.2) * 0.002
+    save(out, "front", col, normal_from(hgt, 1.0), cavity(hgt, 5), np.full((h, w), 0.9, np.float32))
+
+
+def hang_trim(out):
+    """The trim sheet, laid out as Cinderwick's: sun-greyed beams, turquoise shutters and plain boards, white
+    render blocks (the quoins and sills, rendered), a turquoise door with white diamonds, iron, a white fascia."""
+    rng = np.random.default_rng(199)
+    W = 8 * PX
+    alb = np.zeros((W, W, 3), np.float32)
+    hgt = np.zeros((W, W), np.float32)
+    rough = np.zeros((W, W), np.float32)
+    metal = np.zeros((W, W), np.float32)
+    for i in range(4):
+        c, hh, _ = wood_strip(64, W, rng, hexc("#8C7E6A") * (0.8 + 0.07 * i))
+        alb[i * 64:(i + 1) * 64] = c
+        hgt[i * 64:(i + 1) * 64] = hh
+        rough[i * 64:(i + 1) * 64] = 0.85
+    c, hh, seam = wood_strip(256, W, rng, TIMBER[2], boards=41)
+    wear = smooth(noise(256, W, rng, 1.7) + (1 - seam) * 0.3, 0.62, 0.86)
+    alb[256:512] = mix(HANG_TQ * 0.8 * (0.85 + 0.25 * noise(256, W, rng, 2.0)[..., None]), c, wear)
+    hgt[256:512] = hh
+    rough[256:512] = 0.7
+    c, hh, _ = wood_strip(256, W, rng, hexc("#8C7E6A") * 0.8, boards=33)
+    alb[512:768] = c
+    hgt[512:768] = hh
+    rough[512:768] = 0.85
+    for y0 in (768, 896):
+        alb[y0:y0 + 128] = RENDER * (0.88 + 0.1 * noise(128, W, rng, 1.6)[..., None]) * (0.94 if y0 == 896 else 1.0)
+        hgt[y0:y0 + 128] = noise(128, W, rng, 1.2) * 0.002
+        rough[y0:y0 + 128] = 0.9
+    dh = 576
+    xs = np.arange(W)[None, :] * np.ones((dh, 1))
+    ys = np.arange(dh)[:, None] * np.ones((1, W))
+    rel = xs % (0.15 * PX)
+    seam = smooth(np.minimum(rel, 0.15 * PX - rel), 0, 3)
+    dia = (np.abs((xs % 192) - 96) + np.abs((ys % 192) - 96)) < 40
+    wear = smooth(noise(dh, W, rng, 1.6), 0.65, 0.88)
+    wood = mix(TIMBER[0], TIMBER[2], noise(dh, W, rng, 1.5, sx=1.0, sy=18.0, lo=2.0))
+    paint = np.where(dia[..., None], RENDER, HANG_TQ * 0.8)
+    alb[1024:1600] = mix(paint, wood, wear * 0.7) * (0.65 + 0.35 * seam)[..., None]
+    hgt[1024:1600] = seam * 0.003
+    rough[1024:1600] = 0.7
+    ih = 192
+    rust = smooth(noise(ih, W, rng, 2.0), 0.5, 0.8)
+    alb[1600:1792] = mix(IRON * (0.85 + 0.3 * noise(ih, W, rng, 0.7)[..., None]), hexc("#6A4A36"), rust * 0.5)
+    rough[1600:1792] = 0.6 + 0.3 * rust
+    metal[1600:1792] = 0.8 * (1 - rust)
+    alb[1792:] = RENDER * 0.95 * (0.9 + 0.1 * noise(256, W, rng, 1.6)[..., None])
+    rough[1792:] = 0.9
+    save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
+
+
 # ------------------------------------------------------------------ rugs
 
 # The bible's bright cloth: madder, indigo, ochre, a sea green, undyed cream, soot black
@@ -2181,6 +2310,7 @@ TOWNS = {
     "saltreach": [reach_wall, reach_roof, reach_trim],
     "lenscamp": [lens_wall, lens_roof, lens_trim],
     "hornring": [horn_wall, horn_roof, horn_trim],
+    "hanging": [hang_wall, hang_roof, hang_front, hang_trim],
     "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
     "shop": [shop_cloth, shop_goods],   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
 }
