@@ -2,7 +2,7 @@
 """Paints a town kit's textures: the wall, the roof and the trim sheet, each as albedo, normal and ORM
 (R occlusion, G roughness, B metal), at about 256 px per metre (art bible, section 4).
 
-Usage: python3 tools/make_town_kit.py [town]     (cinderwick, hesk)
+Usage: python3 tools/make_town_kit.py [town]     (cinderwick, hesk; rugs for the homes' rugs)
 Writes assets/textures/towns/<town>/. Same seed, same pictures.
 
 Everything here is painted in code, so it is Brelm's own (no licence to log).
@@ -543,9 +543,77 @@ def hesk_trim(out):
     save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
 
 
+# ------------------------------------------------------------------ rugs
+
+# The bible's bright cloth: madder, indigo, ochre, a sea green, undyed cream, soot black
+RUG_PAL = [hexc("#9E3426"), hexc("#2E3F6E"), hexc("#C08A2E"), hexc("#3F6A55"), hexc("#D9CCB0"), hexc("#2A2420"), hexc("#7A3E5C")]
+
+
+def rug(out, i):
+    """A woven rug, 1 m by 1.5 m of picture (512 by 768): bands and stepped diamonds of the bible's dyes, the
+    weave showing in a fine cross-hatch, worn pale in the middle where feet go, a cream fringe at each end."""
+    rng = np.random.default_rng(300 + i)
+    h, w = 768, 512
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    x = np.ones((h, 1)) * np.arange(w)[None, :]
+    cols = [RUG_PAL[j] for j in rng.permutation(len(RUG_PAL))[:4]]
+    ground, a, b, c = cols
+    img = np.ones((h, w, 3), np.float32) * ground
+    m = 34   # the border
+    inner = (x > m) & (x < w - m) & (y > m + 30) & (y < h - m - 30)
+    border = ~inner & (y > 30) & (y < h - 30)
+    img[border] = a
+    # a thin line inside the border
+    line = (np.abs(x - m) < 4) | (np.abs(x - (w - m)) < 4) | (np.abs(y - (m + 30)) < 4) | (np.abs(y - (h - m - 30)) < 4)
+    img[line & (y > 30) & (y < h - 30)] = c
+    # the field: stepped diamonds in a row down the middle, or bands across, by the rug
+    cx, cy = w / 2, h / 2
+    if i % 2 == 0:
+        for k, yc in enumerate(np.linspace(m + 30 + 110, h - m - 30 - 110, 3)):
+            d = np.abs(x - cx) / 1.0 + np.abs(y - yc) * 1.3
+            step = (np.floor(d / 16) * 16)
+            img[(d < 120) & inner] = b
+            img[(d < 84) & inner] = c if k % 2 == 0 else a
+            img[(d < 44) & inner] = ground
+            img[(np.abs(step - 104) < 1) & inner] = ground
+    else:
+        band = ((y - (m + 30)) // 46).astype(int)
+        for k in range(20):
+            sel = inner & (band == k)
+            img[sel] = [b, ground, c, ground][k % 4]
+        # a row of small diamonds on the ground bands
+        d = np.abs((x % 64) - 32) + np.abs(((y - m - 30) % 92) - 69)
+        img[inner & (d < 14) & (band % 4 == 1)] = a
+    # the fringe: undyed threads at both ends
+    fr = (y < 30) | (y > h - 30)
+    threads = ((x // 6) % 2 == 0).astype(np.float32)
+    img[fr] = (RUG_PAL[4] * (0.75 + 0.25 * threads[..., None]))[fr]
+    img[fr & (x < m * 0.5)] = 0
+    img[fr & (x > w - m * 0.5)] = 0
+    # the weave, the wear and the dirt
+    weave = (np.sin(x * np.pi / 2.0) * np.sin(y * np.pi / 2.0)) * 0.5 + 0.5
+    img *= (0.9 + 0.1 * weave)[..., None]
+    wear = smooth(1.0 - np.sqrt(((x - cx) / (w * 0.5)) ** 2 + ((y - cy) / (h * 0.5)) ** 2), 0.2, 0.9)
+    wn = noise(h, w, rng, 1.8)
+    img = mix(img, img * 0.75 + 0.25 * RUG_PAL[4], np.clip(wear * wn * 0.8, 0, 1))
+    img *= (0.88 + 0.2 * noise(h, w, rng, 2.2))[..., None]
+    alpha = np.ones((h, w), np.float32)
+    alpha[fr & ((x < m * 0.5) | (x > w - m * 0.5))] = 0.0
+    alpha[fr] *= threads[fr] * 0.9 + 0.1
+    os.makedirs(out, exist_ok=True)
+    u8 = lambda v: (np.clip(v, 0, 1) * 255 + 0.5).astype(np.uint8)
+    Image.fromarray(np.dstack([u8(img), u8(alpha)]), "RGBA").save(os.path.join(out, "rug_%d.png" % i))
+
+
+def rugs(out):
+    for i in range(6):
+        rug(out, i)
+
+
 TOWNS = {
     "cinderwick": [cinder_wall, cinder_roof, cinder_trim],
     "hesk": [hesk_stone, hesk_lime, hesk_roof, hesk_trim],
+    "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
 }
 
 

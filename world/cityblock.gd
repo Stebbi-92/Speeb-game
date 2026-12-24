@@ -8,6 +8,8 @@ var _glow := SurfaceTool.new()   ## lit windows and lamps: drawn with the glowin
 var _any := false
 var _any_glow := false
 var shapes: Array = []           ## [Transform3D, size] for each solid box
+var tex := {}                    ## a town kit's textured surfaces (stone, lime, roof...), by name: see `part`
+const TEX_M := 4.0               ## metres of the world in one repeat of a kit's wall and roof pictures
 
 
 func _init() -> void:
@@ -15,12 +17,35 @@ func _init() -> void:
 	_glow.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 
-func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, col: Color) -> void:
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, col: Color, uv := []) -> void:
 	st.set_color(col)
 	st.set_normal(n)
 	# Godot's front faces wind clockwise seen from outside
-	for v in [a, c, b, a, d, c]:
-		st.add_vertex(v)
+	var ix := [0, 2, 1, 0, 3, 2]
+	var vs := [a, b, c, d]
+	for i in ix:
+		if not uv.is_empty():
+			st.set_uv(uv[i])
+		st.add_vertex(vs[i])
+
+
+## The SurfaceTool of a kit's textured surface, begun on first use.
+func _part(name: String) -> SurfaceTool:
+	if not tex.has(name):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tex[name] = st
+	return tex[name]
+
+
+## A wall's picture laid on a face in the world's own metres: across it level, up it by height, so the courses
+## of one house run on into the next.
+static func _wall_uv(p: Vector3, n: Vector3) -> Vector2:
+	var t := Vector3(-n.z, 0, n.x)
+	if t.length_squared() < 0.01:
+		return Vector2(p.x, p.z) / TEX_M
+	t = t.normalized()
+	return Vector2(p.dot(t), -p.y) / TEX_M
 
 
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
@@ -31,12 +56,13 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> vo
 		st.add_vertex(v)
 
 
-## A box of the given size about xf's origin. solid: it also stands in the way.
-func box(xf: Transform3D, size: Vector3, col: Color, solid := false, glow := false, skip_bottom := true) -> void:
-	var st := _glow if glow else _st
+## A box of the given size about xf's origin. solid: it also stands in the way. part: one of a town kit's
+## textured surfaces ("stone", "lime"), its picture laid on in the world's metres and tinted by col.
+func box(xf: Transform3D, size: Vector3, col: Color, solid := false, glow := false, skip_bottom := true, part := "") -> void:
+	var st := _glow if glow else (_part(part) if part != "" else _st)
 	if glow:
 		_any_glow = true
-	else:
+	elif part == "":
 		_any = true
 	var h := size * 0.5
 	var b := xf.basis
@@ -59,15 +85,23 @@ func box(xf: Transform3D, size: Vector3, col: Color, solid := false, glow := fal
 		var vs: Array = []
 		for s in q:
 			vs.append(corner.call(float(s[0]), float(s[1]), float(s[2])))
-		_quad(st, vs[0], vs[1], vs[2], vs[3], (b * n).normalized(), c2)
+		var wn := (b * n).normalized()
+		var uv := []
+		if part != "":
+			c2 = col   # (the kit's surfaces are lit by the sun as they are, not shaded by hand)
+			for v in vs:
+				uv.append(_wall_uv(v, wn))
+		_quad(st, vs[0], vs[1], vs[2], vs[3], wn, c2, uv)
 	if solid:
 		shapes.append([xf, size])
 
 
 ## A pitched roof over a footprint w (across, along x) by d (along z), rising h from xf's origin, its ridge along x
 ## (turn xf to run it the other way). Overhang is already in w and d. Its gable ends are walled in wall_col.
-func gable(xf: Transform3D, w: float, d: float, h: float, col: Color, wall_col: Color) -> void:
-	_any = true
+## roof_part, wall_part: a town kit's surfaces for the slopes (slate laid down them) and the gables.
+func gable(xf: Transform3D, w: float, d: float, h: float, col: Color, wall_col: Color, roof_part := "", wall_part := "") -> void:
+	if roof_part == "" or wall_part == "":
+		_any = true
 	var hw := w * 0.5
 	var hd := d * 0.5
 	var p := func(x: float, y: float, z: float) -> Vector3: return xf * Vector3(x, y, z)
@@ -84,11 +118,23 @@ func gable(xf: Transform3D, w: float, d: float, h: float, col: Color, wall_col: 
 	if nb.y < 0.0:
 		nb = -nb
 	var lit := Color(col.r * 1.0, col.g * 1.0, col.b * 1.0)
-	_quad(_st, f1, r1, r0, f0, nf, lit)
-	_quad(_st, b0, r0, r1, b1, nb, Color(col.r * 0.82, col.g * 0.82, col.b * 0.82))
-	# Both sides of the slopes, so a roof seen from beneath (from an upper window, or a low jetty) is not missing
-	_quad(_st, f0, r0, r1, f1, -nf, Color(col.r * 0.5, col.g * 0.5, col.b * 0.5))
-	_quad(_st, b1, r1, r0, b0, -nb, Color(col.r * 0.5, col.g * 0.5, col.b * 0.5))
+	if roof_part != "":
+		# slate: courses along the ridge, laid down the slope from it
+		var rs := _part(roof_part)
+		var ax := (r1 - r0).normalized()
+		var sl := f0.distance_to(r0) / TEX_M
+		var u := func(p: Vector3) -> float: return p.dot(ax) / TEX_M
+		_quad(rs, f1, r1, r0, f0, nf, col, [Vector2(u.call(f1), sl), Vector2(u.call(r1), 0), Vector2(u.call(r0), 0), Vector2(u.call(f0), sl)])
+		_quad(rs, b0, r0, r1, b1, nb, col, [Vector2(u.call(b0), sl), Vector2(u.call(r0), 0), Vector2(u.call(r1), 0), Vector2(u.call(b1), sl)])
+		var dk := Color(col.r * 0.45, col.g * 0.45, col.b * 0.45)
+		_quad(rs, f0, r0, r1, f1, -nf, dk, [Vector2(u.call(f0), sl), Vector2(u.call(r0), 0), Vector2(u.call(r1), 0), Vector2(u.call(f1), sl)])
+		_quad(rs, b1, r1, r0, b0, -nb, dk, [Vector2(u.call(b1), sl), Vector2(u.call(r1), 0), Vector2(u.call(r0), 0), Vector2(u.call(b0), sl)])
+	else:
+		_quad(_st, f1, r1, r0, f0, nf, lit)
+		_quad(_st, b0, r0, r1, b1, nb, Color(col.r * 0.82, col.g * 0.82, col.b * 0.82))
+		# Both sides of the slopes, so a roof seen from beneath (from an upper window, or a low jetty) is not missing
+		_quad(_st, f0, r0, r1, f1, -nf, Color(col.r * 0.5, col.g * 0.5, col.b * 0.5))
+		_quad(_st, b1, r1, r0, b0, -nb, Color(col.r * 0.5, col.g * 0.5, col.b * 0.5))
 	# The gables, inset a hand so the roof's edge shows past them
 	var gi := 0.25
 	var g0a: Vector3 = p.call(-hw + gi, 0.0, hd - gi * 1.2)
@@ -97,19 +143,42 @@ func gable(xf: Transform3D, w: float, d: float, h: float, col: Color, wall_col: 
 	var g1a: Vector3 = p.call(hw - gi, 0.0, hd - gi * 1.2)
 	var g1b: Vector3 = p.call(hw - gi, 0.0, -hd + gi * 1.2)
 	var g1t: Vector3 = p.call(hw - gi, h - gi, 0.0)
-	_tri(_st, g0b, g0t, g0a, Color(wall_col.r * 0.9, wall_col.g * 0.9, wall_col.b * 0.9))
-	_tri(_st, g1a, g1t, g1b, Color(wall_col.r * 0.9, wall_col.g * 0.9, wall_col.b * 0.9))
+	if wall_part != "":
+		var ws := _part(wall_part)
+		for t in [[g0b, g0t, g0a], [g1a, g1t, g1b]]:
+			var n: Vector3 = (t[2] - t[0]).cross(t[1] - t[0]).normalized()
+			ws.set_color(wall_col)
+			ws.set_normal(n)
+			for v in t:
+				ws.set_uv(_wall_uv(v, n))
+				ws.add_vertex(v)
+	else:
+		_tri(_st, g0b, g0t, g0a, Color(wall_col.r * 0.9, wall_col.g * 0.9, wall_col.b * 0.9))
+		_tri(_st, g1a, g1t, g1b, Color(wall_col.r * 0.9, wall_col.g * 0.9, wall_col.b * 0.9))
 
 
 ## Whether anything was added.
 func is_empty() -> bool:
-	return not _any and not _any_glow and shapes.is_empty()
+	return not _any and not _any_glow and shapes.is_empty() and tex.is_empty()
 
 
 ## Puts it all into the world: one mesh (and one glowing mesh), one body holding every solid box.
-func commit(parent: Node3D, m: Material, glow_m: Material, far := 0.0) -> Node3D:
+## kit: the town kit's materials by surface (WTownKit.mats), for the textured surfaces.
+func commit(parent: Node3D, m: Material, glow_m: Material, far := 0.0, kit := {}) -> Node3D:
 	var root := Node3D.new()
 	parent.add_child(root)
+	if not tex.is_empty():
+		var am := ArrayMesh.new()
+		for name in tex:
+			var st: SurfaceTool = tex[name]
+			st.generate_tangents()
+			st.commit(am)
+			am.surface_set_material(am.get_surface_count() - 1, kit.get(name, m))
+		var ki := MeshInstance3D.new()
+		ki.mesh = am
+		if far > 0.0:
+			ki.visibility_range_end = far
+		root.add_child(ki)
 	if _any:
 		var mi := MeshInstance3D.new()
 		mi.mesh = _st.commit()

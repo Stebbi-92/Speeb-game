@@ -3,10 +3,14 @@
 # three scenes one after another (about 25 minutes, most of it raising the world each time) and opens the report.
 #
 # By hand, from PowerShell in the game folder:
-#   powershell -ExecutionPolicy Bypass -File tools\bench.ps1 [-Mode suite|hesk|storm|raid|route|soak|arms|foes]
+#   powershell -ExecutionPolicy Bypass -File tools\bench.ps1 [-Mode suite|towns|townab|hesk|storm|raid|route|soak|arms|foes]
 #       [-Res 1920x1080] [-Root D:\BrelmBench] [-Engine 4.3] [-Windowed] [-NoGuest]
 #   suite  Saint Hesk's Crossing at noon, then a night ash storm on the road, then a co-op great raid
 #   hesk   a walk through Saint Hesk's market and both ring streets at noon (240 s)
+#   towns  the new town buildings inside and out: Cinderwick's boiling house and a home, Saint Hesk's inn and two
+#          townhouses (in at the door, up the stair, round the upper floor), then Hesk's inner ring street (240 s)
+#   townab the towns walk twice, with the new town buildings and then with the old ones, for a before-and-after
+#          ("tools\Brelm Town Benchmark.bat" runs this)
 #   storm  the bench route at 23:00 in an ash storm, the night's forms coming on (300 s; -Weather rain for rain)
 #   raid   a fellowship's great raid at a camp off Cinderwick: this window is the host, and a second, headless
 #          copy of the game on this PC joins as the guest (-NoGuest for the host alone) (330 s)
@@ -83,7 +87,12 @@ function Invoke-Bench([string]$m) {
     if ($m -eq "raid") {
         $start = @("host=$Port", "begin=12", "name=Host")
     }
-    $opts = @("seed=$Seed", "bench=$m", "perf=`"$csv`"", "secs=$Secs", "soak_min=$SoakMin", "res=$Res")
+    # towns-new and towns-old: the towns walk with the new town buildings, and with the old
+    $bm = $m
+    $extra = @()
+    if ($m -eq "towns-new") { $bm = "towns"; $extra += "townart=1" }
+    if ($m -eq "towns-old") { $bm = "towns"; $extra += "townart=0" }
+    $opts = @("seed=$Seed", "bench=$bm", "perf=`"$csv`"", "secs=$Secs", "soak_min=$SoakMin", "res=$Res") + $extra
     if ($Windowed) { $opts += "windowed=1" }
     if ($Weather -ne "") { $opts += "weather=$Weather" }
     if ($m -eq "raid" -and $NoGuest) { $opts += "guests=0" }
@@ -136,7 +145,7 @@ function Invoke-Bench([string]$m) {
     return [pscustomobject]@{ mode = $m; ok = $true; out = $out; s = $s }
 }
 
-$modes = if ($Mode -eq "suite") { @("hesk", "storm", "raid") } else { @($Mode) }
+$modes = if ($Mode -eq "suite") { @("hesk", "towns", "storm", "raid") } elseif ($Mode -eq "townab") { @("towns-new", "towns-old") } else { @($Mode) }
 $results = @()
 foreach ($m in $modes) { $results += Invoke-Bench $m }
 

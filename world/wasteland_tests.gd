@@ -17281,11 +17281,11 @@ func debug_townkitshot() -> void:
 			if am.surface_get_material(si) == wall_m or (mi as MeshInstance3D).get_surface_override_material(si) == wall_m or (mi as MeshInstance3D).material_override == wall_m:
 				drawn = true
 	var kit_n: Dictionary = WTownKit.count
-	# Saint Hesk's: the inner ward's houses and the quarters' (the archive), each from Hesk's kit
+	# Saint Hesk's: the inner ward's houses and inn, and the quarters' (the archive, the inn), each from Hesk's kit
 	var hk := city_key()
 	var hesk_houses := 0
 	for b in town_build._town_plan(hk) + _city_plan(hk):
-		if b.kind == "house":
+		if b.kind in ["house", "inn"]:
 			hesk_houses += 1
 	print("TOWNKIT houses=%d kit_houses=%d drawn=%s boil=%s hesk=%s" % [houses, int(kit_n.get(k, 0)), str(drawn), str(not bh.is_empty()),
 		str(hesk_houses > 0 and int(kit_n.get(hk, 0)) == hesk_houses)])
@@ -17705,7 +17705,8 @@ func debug_heskstair() -> void:
 	player.max_health = 100000.0
 	player.health = 100000.0
 	var results := []
-	for spec in [[6.0, 6.0, 11], [9.0, 6.0, 12], [6.0, 9.0, 15]]:
+	# (the last: the city's inn, furnished as it is, its beds upstairs)
+	for spec in [[6.0, 6.0, 11], [9.0, 6.0, 12], [6.0, 9.0, 15], [9.0, 6.0, 21, true]]:
 		var W: float = spec[0]
 		var D: float = spec[1]
 		var base: Vector3 = player.global_position + Vector3(0, 80, 0)
@@ -17717,8 +17718,12 @@ func debug_heskstair() -> void:
 		builder._part(n, fb, Vector3(W + 0.4, 1.0, D + 0.4), Vector3(0, -0.52, 0), _m.stone, false)
 		var rr := RandomNumberGenerator.new()
 		rr.seed = int(spec[2])
-		WTownKit.hesk_house(town_build, "hesk", n, fb, W, D, 0.0, rr)
-		WTownKit.hesk_inside(town_build, n, W, D, rr)
+		var is_inn: bool = spec.size() > 3
+		WTownKit.hesk_house(town_build, "hesk", n, fb, W, D, 0.0, rr, is_inn)
+		if is_inn:
+			town_build._inn_inside("hesk", n, W, D)
+		else:
+			WTownKit.hesk_inside(town_build, n, W, D, rr)
 		var s: float = n.get_meta("hesk_stair")
 		var st := WTownKit._hesk_stair(W, D, s)
 		var zc: float = (float(st[2]) + float(st[3])) * 0.5
