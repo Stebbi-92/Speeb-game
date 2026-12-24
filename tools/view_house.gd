@@ -140,6 +140,7 @@ func _ready() -> void:
 		"mfront": [Vector3(2.5, 1.7, 10.5), Vector3(0, 3.0, 0)],
 		"min": [Vector3(0.6, 1.6, 2.2), Vector3(-0.8, 0.8, -2.5)],
 		"mup": [Vector3(0.3, 1.4, 1.2), Vector3(0, 6.0, 0)],
+		"mwalk": [Vector3(2.4, 1.6, -1.2), Vector3(0.5, 0.6, 2.4)],
 		"innroom": [Vector3(2.2, 1.7, 2.3), Vector3(-1.8, 0.5, -2.4)],
 		"sign": [Vector3(4.6, 2.0, 7.6), Vector3(2.3, 1.9, 4.1)],
 		"boil": [Vector3(0.8, 1.7, 3.2), Vector3(0, 0.9, -3.8)],

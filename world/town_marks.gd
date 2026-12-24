@@ -7,9 +7,11 @@ extends RefCounted
 ## round and into, with what it is for inside.
 ##
 ## The Lantern Well: the round well-house under its lantern cupola, and two oil derricks of black timber.
+## The Quiet Kiln: the bottle kiln, always smoking, and its drying yard of jars on racks.
 
 const MARKS := {
 	"lanternwell": 8.5,
+	"kiln": 7.5,
 }
 
 const T := WTownKit.T
@@ -31,6 +33,8 @@ static func door_in(k: String) -> Vector3:
 	match k:
 		"lanternwell":
 			return Vector3(0, 0, 3.1 * cos(PI / 8.0))
+		"kiln":
+			return Vector3(0, 0, 3.3)
 	return Vector3.INF
 
 
@@ -41,6 +45,8 @@ static func build(w, k: String, n: Node3D, fb: StaticBody3D, rr: RandomNumberGen
 	match k:
 		"lanternwell":
 			_well_house(w, k, n, fb, m, rr)
+		"kiln":
+			_bottle_kiln(w, k, n, fb, m, rr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m.commit(WTownKit.mats(k))
 	mi.name = "Mark"
@@ -152,6 +158,52 @@ static func window(m: WTownKit.Mesher, sty: Dictionary, bs: Basis, c: Vector3, r
 	for sx in [-1.0, 1.0]:
 		m.cbox(xf * Transform3D(Basis(), Vector3(sx * (WW * 0.5 - 0.05), (LO + HI) * 0.5, 0)), Vector3(0.08, HI - LO, T * 0.5), 0.015, sty.frame, rr.randf())
 		m.cbox(xf * Transform3D(Basis(), Vector3(sx * (WW * 0.5 + 0.06 + WW * 0.25), (LO + HI) * 0.5, T * 0.5 + 0.03)), Vector3(WW * 0.5, HI - LO + 0.04, 0.04), 0.01, sty.shutter, rr.randf())
+
+
+## A round shell turned about the up axis (a bottle kiln, a tower): N faces round, its outline prof (each a
+## Vector2(radius, height), from the ground up) in a part's picture, both faces, with a gap cut in the face
+## toward +z below gap_h (its door: one face's width). Its foot (below gap_h... and up to wall_h) is boxed in fb.
+static func revolve(m: WTownKit.Mesher, fb: StaticBody3D, N: int, prof: Array, part: String, gap_h: float, wall_h: float, thick := 0.4, wrap := 0.0, soot_from := 0.0) -> void:
+	var vh := m.vh
+	for i in N:
+		var t0 := -PI / N + i * TAU / N
+		var t1 := t0 + TAU / N
+		for j in prof.size() - 1:
+			var a: Vector2 = prof[j]
+			var b: Vector2 = prof[j + 1]
+			if i == 0 and b.y <= gap_h + 0.001:
+				continue
+			var p := [Vector3(a.x * sin(t0), a.y, a.x * cos(t0)), Vector3(a.x * sin(t1), a.y, a.x * cos(t1)), Vector3(b.x * sin(t1), b.y, b.x * cos(t1)), Vector3(b.x * sin(t0), b.y, b.x * cos(t0))]
+			var ua := a.x * TAU / N / 4.0
+			var ub := b.x * TAU / N / 4.0
+			# (wrap: above it the picture's band below it is laid again, a row at a time, so a tall shell keeps
+			# the picture's courses without running off its top)
+			var ya := a.y
+			if wrap > 0.0 and a.y > wrap:
+				ya = wrap - 2.0 + fposmod(a.y - wrap, 2.0)
+			var yb := ya + (b.y - a.y)
+			var uv := [Vector2(i * ua, 1.0 - ya / vh), Vector2((i + 1) * ua, 1.0 - ya / vh), Vector2((i + 1) * ub, 1.0 - yb / vh), Vector2(i * ub, 1.0 - yb / vh)]
+			var tm := (t0 + t1) * 0.5
+			var out := Vector3(sin(tm), 0, cos(tm)) * (b.y - a.y) + Vector3(0, a.x - b.x, 0)
+			if soot_from > 0.0:
+				var ca := m.col.darkened(clampf((a.y - soot_from) / 4.0, 0.0, 0.6))
+				var cb := m.col.darkened(clampf((b.y - soot_from) / 4.0, 0.0, 0.6))
+				m.quad(part, p, uv, out, [ca, ca, cb, cb])
+			else:
+				m.quad(part, p, uv, out)
+			m.quad(part, p, uv, -out)
+		# its foot, boxed
+		var r0: float = (prof[0] as Vector2).x
+		var tm2 := (t0 + t1) * 0.5
+		var chord := 2.0 * r0 * sin(PI / N) + 0.05
+		var lo := gap_h if i == 0 else -0.5
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(chord, wall_h - lo, thick)
+		cs.shape = bs
+		cs.position = Vector3(sin(tm2), 0, cos(tm2)) * (r0 * cos(PI / N)) + Vector3(0, (wall_h + lo) * 0.5, 0)
+		cs.rotation.y = tm2
+		fb.add_child(cs)
 
 
 ## A tapering lattice tower of four legs (a derrick, a pit-head frame): legs from a square of base side b0 at
@@ -333,3 +385,96 @@ static func _well_house(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.M
 		m.cbox(Transform3D(Basis(), pa + Vector3(-0.35 * sx, 0.25, 0)), Vector3(0.4, 0.5, 0.4), 0.04, "iron")
 		WTownKit.fb_box(fb, Vector3(0.6, 1.8, 0.5), pa + Vector3(0.5 * sx, 0.9, 0))
 		barrel(m, fb, pa + Vector3(1.6 * sx, float(w._ground_under(n, pa + Vector3(1.6 * sx, 0, 0.8))), 0.8), Color(0.4, 0.38, 0.36), rr)
+
+
+# ------------------------------------------------------------------ the Quiet Kiln
+
+## The bottle kiln: the brick hovel curving in from a wide foot to a narrow neck ten metres up, smoke always
+## rising from it, a door toward the hearth. Within, the walk round the oven: the round firing chamber under
+## its dome, its mouth glowing, saggars and finished jars stacked against the hovel wall. Beside it the drying
+## yard: open racks of green-glazed jars in rows.
+static func _bottle_kiln(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.Mesher, rr: RandomNumberGenerator) -> void:
+	var sty: Dictionary = WTownKit.PLAIN[k]
+	var N := 18
+	var R := 3.3
+	var prof := [Vector2(R, -0.3), Vector2(R, 1.0), Vector2(R - 0.05, DOOR_H), Vector2(3.15, 2.6), Vector2(3.0, 3.5), Vector2(2.8, 4.4), Vector2(2.5, 5.4),
+		Vector2(2.15, 6.3), Vector2(1.75, 7.2), Vector2(1.35, 8.1), Vector2(1.05, 8.9), Vector2(0.95, 9.7), Vector2(0.95, 10.4)]
+	ring_floor(w, n, m, fb, N, R, "wall", Vector2(1.0, 4.0), "wall")
+	revolve(m, fb, N, prof, "wall", DOOR_H, 3.0, 0.4, 2.6, 6.0)
+	# the lip at the neck, the bands of iron that hold the hovel, the door
+	m.cbox(Transform3D(Basis(), Vector3(0, 10.45, 0)), Vector3(2.3, 0.12, 2.3), 0.03, "quoin2", rr.randf())
+	for hy in [3.5, 5.4, 7.2]:
+		var rb: float = 0.0
+		for j in prof.size() - 1:
+			var a: Vector2 = prof[j]
+			var b: Vector2 = prof[j + 1]
+			if hy >= a.y and hy <= b.y:
+				rb = lerpf(a.x, b.x, (hy - a.y) / (b.y - a.y))
+		for i in N:
+			var th := i * TAU / N
+			m.cbox(Transform3D(Basis(Vector3.UP, th), Vector3(sin(th), 0, cos(th)) * (rb + 0.03) + Vector3(0, hy, 0)), Vector3(2.0 * rb * sin(PI / N) + 0.04, 0.08, 0.03), 0.0, "beam2", rr.randf())
+	door(m, sty, Basis(), Vector3(0, 0, R - 0.02), rr)
+	var smoke_at := n.position + Vector3(0, 10.8, 0)
+	if w._town_smokes < 3:
+		w._town_smokes += 1
+		w._smoke(smoke_at)
+	# within: the firing chamber and its glowing mouth
+	var ov := [Vector2(1.6, -0.05), Vector2(1.6, 1.9), Vector2(1.35, 2.5), Vector2(0.85, 2.9), Vector2(0.01, 3.05)]
+	revolve(m, fb, 14, ov, "wall", 0.9, 1.9, 0.35)
+	var mouth := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.7, 0.85)
+	mouth.mesh = qm
+	var em := StandardMaterial3D.new()
+	em.albedo_color = Color(1.0, 0.45, 0.15)
+	em.emission_enabled = true
+	em.emission = Color(1.0, 0.42, 0.12)
+	em.emission_energy_multiplier = 2.5
+	mouth.material_override = em
+	mouth.position = Vector3(0, 0.43, 1.25)
+	n.add_child(mouth)
+	var fl := OmniLight3D.new()
+	fl.light_color = Color(1.0, 0.5, 0.2)
+	fl.light_energy = 1.4
+	fl.omni_range = 5.0
+	fl.position = Vector3(0, 0.6, 1.9)
+	n.add_child(fl)
+	var il := OmniLight3D.new()
+	il.light_color = Color(1.0, 0.72, 0.45)
+	il.light_energy = 0.7
+	il.omni_range = 6.0
+	il.position = Vector3(0, 3.4, 0)
+	n.add_child(il)
+	# a heap of fuel by the mouth, saggars stacked round the walk, jars waiting
+	for i in 3:
+		_beam(m, Vector3(0.9 + i * 0.12, 0.08 + i * 0.1, 1.9), Vector3(1.7 + i * 0.1, 0.08 + i * 0.1, 2.3), 0.14, "beam2", rr)
+	for i in 7:
+		var th := PI * 0.45 + i * 0.5 + rr.randf_range(-0.06, 0.06)
+		var at := Vector3(sin(th), 0, cos(th)) * 2.75
+		var nh := rr.randi_range(2, 5)
+		for j in nh:
+			m.cbox(Transform3D(Basis(Vector3.UP, rr.randf()), at + Vector3(0, 0.13 + j * 0.25, 0)), Vector3(0.42, 0.24, 0.42), 0.04, "quoin" if j % 2 else "quoin2", rr.randf())
+		WTownKit.fb_box(fb, Vector3(0.45, nh * 0.25, 0.45), at + Vector3(0, nh * 0.125, 0))
+	# the drying yard, to one hand: two racks of jars
+	var side := 1.0 if rr.randf() < 0.5 else -1.0
+	for ri in 2:
+		var rx := side * (5.0 + ri * 1.5)
+		var rz := 0.6 - ri * 0.3
+		for px in [-1.2, 1.2]:
+			for pz in [-0.3, 0.3]:
+				var g := Vector3(rx + pz, 0, rz + px)
+				var gy := minf(0.0, float(w._ground_under(n, g))) - 0.1
+				m.cbox(Transform3D(Basis(), Vector3(g.x, (1.7 + gy) * 0.5, g.z)), Vector3(0.09, 1.7 - gy, 0.09), 0.015, "beam2", rr.randf())
+		WTownKit.fb_box(fb, Vector3(0.7, 1.7, 2.5), Vector3(rx, 0.85, rz))
+		for sy in [0.45, 1.05, 1.62]:
+			m.cbox(Transform3D(Basis(), Vector3(rx, sy, rz)), Vector3(0.66, 0.04, 2.6), 0.01, "boards_b", rr.randf())
+			if sy > 1.6:
+				continue
+			var nj := rr.randi_range(4, 7)
+			for j in nj:
+				var jh := rr.randf_range(0.2, 0.36)
+				var jw := jh * rr.randf_range(0.55, 0.8)
+				var jz := rz - 1.1 + (j + 0.5) * 2.2 / nj
+				m.col = Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.35)).lerp(Color(0.75, 0.9, 0.7), rr.randf() * 0.4)
+				m.cbox(Transform3D(Basis(Vector3.UP, rr.randf()), Vector3(rx + rr.randf_range(-0.12, 0.12), sy + 0.02 + jh * 0.5, jz)), Vector3(jw, jh, jw), jw * 0.3, "iron", rr.randf())
+				m.col = Color.WHITE
