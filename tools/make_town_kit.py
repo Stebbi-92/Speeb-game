@@ -1217,6 +1217,121 @@ def ember_trim(out):
     save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
 
 
+# ------------------------------------------------------------------ Last Light
+
+PALE = [hexc("#A8A090"), hexc("#9D9583"), hexc("#B2AA9A"), hexc("#938B7A")]
+LEAD = hexc("#6E7378")
+PATINA = hexc("#C9CCC6")
+SAND = hexc("#C8B48E")
+
+
+def light_wall(out):
+    """Pale weathered stone, 4 m wide (tiles along x) by 5 m tall, the ground at the bottom row: big blocks
+    whose edges the wind has rounded off, their faces polished smooth and pale on the windward, sand gathered in
+    the joints and drifted against the foot."""
+    rng = np.random.default_rng(121)
+    h, w = 5 * PX, 4 * PX
+    bid, edge, up, n = masonry(h, w, rng, 0.3, 0.45, 0.45, 0.9, 3)
+    e = edge - (noise(h, w, rng, 1.5) - 0.5) * 8.0
+    round_ = smooth(e, 0.5, 22.0)                         # wide soft shoulders: the wind's rounding
+    pal = np.stack(PALE)
+    hue = rng.integers(0, len(PALE), n)
+    shade = rng.uniform(-0.07, 0.07, n).astype(np.float32)
+    scour = noise(h, w, rng, 1.2, sx=8.0)                # streaked along the wind
+    col = pal[hue[bid]] * (1.0 + shade[bid][..., None]) * (0.9 + 0.14 * scour[..., None])
+    col = mix(SAND * 0.8, col, smooth(e, 0.5, 3.0))
+    col *= (0.8 + 0.2 * round_)[..., None]
+    yy = (h - 1 - np.arange(h))[:, None] / PX + np.zeros((1, w), np.float32)
+    drift = 1.0 - smooth(yy, 0.05, 0.25 + 0.2 * noise(h, w, rng, 1.8))
+    col = mix(col, SAND, drift * 0.8)
+    hgt = round_ * 0.012 + scour * 0.001
+    save(out, "wall", col * 0.82, normal_from(hgt, 0.7), cavity(hgt, 8), np.clip(0.75 - 0.2 * scour, 0, 1))
+
+
+def light_roof(out):
+    """Lead sheet, 4 m by 4 m tiling both ways, v down the slope: bays of 0.6 m between standing seams, drips
+    (steps) every 2 m down, dull blue-grey with a white bloom of oxide run down from each seam and sand-polished
+    pale patches."""
+    rng = np.random.default_rng(123)
+    h = w = 4 * PX
+    x = np.ones((h, 1)) * np.arange(w)[None, :]
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    bay = 0.5 * PX
+    d = np.abs((x % bay) - bay * 0.5)
+    seam = 1.0 - smooth(bay * 0.5 - d, 2.0, 6.0)          # the raised roll at each bay's edge
+    step = smooth((y % (2.0 * PX)), 0, 6)
+    bid = (x // bay).astype(int) + 16 * (y // (2.0 * PX)).astype(int)
+    tone = rng.uniform(0.9, 1.08, int(bid.max()) + 1).astype(np.float32)
+    col = LEAD * tone[bid][..., None] * (0.9 + 0.12 * noise(h, w, rng, 1.2)[..., None])
+    bloom = smooth(noise(h, w, rng, 1.3, sx=0.06, sy=1.0, lo=2.0), 0.55, 0.85) * (0.5 + 0.5 * seam)
+    col = mix(col, PATINA, bloom * 0.55)
+    polish = smooth(noise(h, w, rng, 2.0, sx=6.0), 0.6, 0.8)
+    col = mix(col, col * 1.2, polish * 0.4)
+    col *= (0.8 + 0.2 * step)[..., None]
+    roll = 1.0 - smooth(bay * 0.5 - d, 0.0, 3.0)
+    col *= (1.0 - 0.3 * (seam - roll) + 0.15 * roll)[..., None]   # each roll lit on top, shadowed at its foot
+    hgt = seam * 0.02 + step * 0.003 + noise(h, w, rng, 1.6) * 0.002
+    save(out, "roof", col, normal_from(hgt, 1.2), cavity(hgt, 4), np.clip(0.55 - 0.15 * polish + 0.2 * bloom, 0, 1), np.clip(0.6 - 0.4 * bloom, 0, 1))
+
+
+def light_trim(out):
+    """The trim sheet, laid out as Cinderwick's: beams and boards silvered by sand and wind, pale stone with
+    rounded edges, a bleached door with brass straps, brass (the lamp's), a lead fascia."""
+    rng = np.random.default_rng(127)
+    W = 8 * PX
+    alb = np.zeros((W, W, 3), np.float32)
+    hgt = np.zeros((W, W), np.float32)
+    rough = np.zeros((W, W), np.float32)
+    metal = np.zeros((W, W), np.float32)
+    grey = hexc("#948C80")
+    for i in range(4):
+        c, hh, _ = wood_strip(64, W, rng, grey * (0.85 + 0.06 * i))
+        alb[i * 64:(i + 1) * 64] = c
+        hgt[i * 64:(i + 1) * 64] = hh * 1.5
+        rough[i * 64:(i + 1) * 64] = 0.8
+    for y0, bh, tone in ((256, 41, grey * 1.05), (512, 33, grey * 0.8)):
+        c, hh, _ = wood_strip(256, W, rng, tone, boards=bh)
+        alb[y0:y0 + 256] = c
+        hgt[y0:y0 + 256] = hh * 1.5
+        rough[y0:y0 + 256] = 0.8
+    for y0, q in ((768, 128), (896, 128)):
+        bid, edge, up, n = masonry(q, W, rng, 0.24, 0.26, 0.4, 0.7, 3)
+        e = edge - (noise(q, W, rng, 1.8) - 0.5) * 5.0
+        pal = np.stack(PALE)
+        hue = rng.integers(0, len(PALE), n)
+        st = pal[hue[bid]] * (0.9 + 0.15 * noise(q, W, rng, 1.2)[..., None]) * (0.92 if y0 == 896 else 1.0)
+        r = smooth(e, 0.5, 14.0)
+        alb[y0:y0 + q] = mix(SAND * 0.8, st * (0.8 + 0.2 * r[..., None]), smooth(e, 0.5, 3.0))
+        hgt[y0:y0 + q] = r * 0.02
+        rough[y0:y0 + q] = 0.7
+    dh = 576
+    xs = np.arange(W)[None, :] * np.ones((dh, 1))
+    rel = xs % (0.15 * PX)
+    seam = smooth(np.minimum(rel, 0.15 * PX - rel), 0, 3)
+    grain = noise(dh, W, rng, 1.5, sx=1.0, sy=18.0, lo=2.0)
+    up_m = 2.25 - np.arange(dh)[:, None] / PX * np.ones((1, W))
+    col = mix(grey * 0.8, grey * 1.1, grain) * (0.65 + 0.35 * seam)[..., None]
+    strap = np.zeros((dh, W), np.float32)
+    for at in (0.35, 1.7):
+        strap = np.maximum(strap, 1.0 - smooth(np.abs(up_m - at), 0.03, 0.04))
+    col = mix(col, BRASS * (0.8 + 0.3 * noise(dh, W, rng, 1.0)[..., None]), strap)
+    alb[1024:1600] = col
+    hgt[1024:1600] = seam * 0.003 + strap * 0.004
+    rough[1024:1600] = np.clip(0.8 - 0.45 * strap, 0, 1)
+    metal[1024:1600] = strap * 0.9
+    ih = 192
+    tarn = smooth(noise(ih, W, rng, 2.0), 0.6, 0.85)
+    alb[1600:1792] = mix(BRASS * (0.9 + 0.3 * noise(ih, W, rng, 0.7)[..., None]), hexc("#5A6A4C"), tarn * 0.35)
+    rough[1600:1792] = 0.3 + 0.3 * tarn
+    metal[1600:1792] = 0.9
+    eh = 256
+    alb[1792:] = LEAD * (0.9 + 0.15 * noise(eh, W, rng, 1.2)[..., None])
+    hgt[1792:] = noise(eh, W, rng, 1.0) * 0.002
+    rough[1792:] = 0.55
+    metal[1792:] = 0.5
+    save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
+
+
 # ------------------------------------------------------------------ rugs
 
 # The bible's bright cloth: madder, indigo, ochre, a sea green, undyed cream, soot black
@@ -1385,6 +1500,7 @@ TOWNS = {
     "mourners": [mourn_wall, mourn_roof, mourn_trim],
     "gallowmere": [gallow_wall, gallow_roof, gallow_trim],
     "emberhollow": [ember_wall, ember_roof, ember_trim],
+    "lastlight": [light_wall, light_roof, light_trim],
     "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
     "shop": [shop_cloth, shop_goods],   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
 }

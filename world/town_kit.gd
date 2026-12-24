@@ -18,6 +18,7 @@ const STYLE := {
 	"mourners": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"gallowmere": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"emberhollow": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"lastlight": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"shop": {"parts": ["cloth", "goods"], "vh": 4.0},   # (no town: the shops' awnings and goods, for every kit town)
 }
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
@@ -989,6 +990,12 @@ const PLAIN := {
 		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
 		"under": "boards_b", "cap": "boards_a", "chimney": 0.75, "pot": "boards_a",
 		"lamp": true,                                               # an ember-glass lamp by the door ("iron" is the glass)
+	},	"lastlight": {
+		"pitch": 0.4, "eave": 0.15, "verge": 0.1,                   # low and tight against the wind, lead sheet
+		"corner": "none", "corner_strip": "quoin", "plate": "beam4",
+		"lintel": "quoin2", "sill": "quoin", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "quoin2", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "eave", "chimney": 0.6, "pot": "iron",   # (a brass-capped flue)
 	},
 }
 
