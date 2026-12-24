@@ -1082,6 +1082,141 @@ def gallow_trim(out):
     save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
 
 
+# ------------------------------------------------------------------ Ember Hollow
+
+COAL = [hexc("#2A2826"), hexc("#232120"), hexc("#312E2B"), hexc("#1E1D1C")]
+RUST = [hexc("#6E3A22"), hexc("#7E4628"), hexc("#5A3020"), hexc("#7A4A2C")]
+SHEET = hexc("#5A5A58")
+EMBER = hexc("#E07A2A")     # Ember Hollow's lamp glass (art bible: ember-orange)
+
+
+def corrugated(h, w, rng, pitch_m, panel_m, axis_u=True):
+    """Corrugated iron in panels: ridges every pitch_m along u (running along v), panels of panel_m lapped."""
+    x = np.ones((h, 1)) * np.arange(w)[None, :]
+    wave = np.sin(x / (pitch_m * PX) * 2 * np.pi) * 0.5 + 0.5
+    pid = (x // (panel_m * PX)).astype(int)
+    lap = smooth(np.abs((x % (panel_m * PX)) - 1), 0, 4)
+    return wave, pid, lap
+
+
+def ember_wall(out):
+    """Coal-black stone, 4 m wide (tiles along x) by 5 m tall, the ground at the bottom row: squared blocks of
+    a black, faintly glinting stone, coal dust thick in every joint and drifted up the foot, scorched brown
+    where heat has licked it, rust run down from the iron above."""
+    rng = np.random.default_rng(111)
+    h, w = 5 * PX, 4 * PX
+    bid, edge, up, n = masonry(h, w, rng, 0.2, 0.3, 0.3, 0.6, 2)
+    e = edge - (noise(h, w, rng, 1.6) - 0.5) * 6.0
+    inside = smooth(e, 1.0, 4.0)
+    pal = np.stack(COAL)
+    hue = rng.integers(0, len(COAL), n)
+    shade = rng.uniform(-0.15, 0.15, n).astype(np.float32)
+    col = pal[hue[bid]] * (1.0 + shade[bid][..., None]) * (0.85 + 0.3 * noise(h, w, rng, 1.0)[..., None])
+    col = mix(hexc("#111010"), col, inside)
+    yy = (h - 1 - np.arange(h))[:, None] / PX + np.zeros((1, w), np.float32)
+    scorch = smooth(noise(h, w, rng, 2.2), 0.6, 0.8)
+    col = mix(col, hexc("#4A3424"), scorch * 0.4)
+    rust = smooth(noise(h, w, rng, 1.3, sx=0.05, sy=1.0, lo=2.0), 0.68, 0.82) * smooth(yy, 2.0, 4.5)
+    col = mix(col, RUST[0], rust * 0.6)
+    dust = smooth(noise(h, w, rng, 1.8) * 0.4 + (1 - smooth(yy, 0.0, 0.7)) * 0.8, 0.5, 0.85)
+    col = mix(col, hexc("#0E0D0D"), dust * 0.6)
+    glint = (noise(h, w, rng, 0.3) > 0.82).astype(np.float32) * inside
+    hgt = smooth(e, 1.0, 6.0) * 0.012
+    rough = np.clip(0.8 - 0.35 * glint, 0, 1)
+    save(out, "wall", col, normal_from(hgt, 1.6), cavity(hgt, 5), rough, glint * 0.3)
+
+
+def ember_roof(out):
+    """Corrugated iron, 4 m by 4 m tiling both ways, v down the slope: ridges every 76 mm running down it,
+    sheets of 0.8 m lapped side by side and 2 m down, each sheet rusted its own way, rust running down the
+    troughs from the nail rows, black with coal smoke in drifts."""
+    rng = np.random.default_rng(113)
+    h = w = 4 * PX
+    wave, pid, lap = corrugated(h, w, rng, 0.076, 0.8)
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    rowlap = smooth(np.abs((y % (2.0 * PX)) - 1), 0, 5)
+    sid = pid + 16 * (y // (2.0 * PX)).astype(int)
+    ns = int(sid.max()) + 1
+    age = rng.uniform(0.3, 1.0, ns).astype(np.float32)
+    rpal = np.stack(RUST)
+    rh = rng.integers(0, len(RUST), ns)
+    rust = smooth(noise(h, w, rng, 2.0) * 0.6 + age[sid] * 0.5, 0.45, 0.85)
+    runs = smooth(noise(h, w, rng, 1.2, sx=0.04, sy=1.0, lo=2.0), 0.6, 0.8) * (1 - wave)   # rust down the troughs
+    col = mix(SHEET * (0.85 + 0.2 * noise(h, w, rng, 1.0)[..., None]), rpal[rh[sid]], np.clip(rust + runs * 0.6, 0, 1))
+    col *= (0.7 + 0.4 * wave)[..., None]
+    col *= (0.6 + 0.4 * lap * rowlap)[..., None]
+    col = mix(col, COAL[3], smooth(noise(h, w, rng, 2.2), 0.6, 0.8) * 0.45)
+    hgt = wave * 0.018
+    rough = np.clip(0.45 + 0.45 * rust, 0, 1)
+    save(out, "roof", col, normal_from(hgt, 1.0), cavity(hgt, 3), rough, (1 - rust) * 0.7)
+
+
+def ember_trim(out):
+    """The trim sheet, laid out as Cinderwick's: sooted timber beams, shutters of riveted iron sheet and plain
+    sooty boards, coal-black stone, an iron-sheet door with straps and rivets, ember-orange lamp glass in place of
+    iron (its lead lines dark), a sooted fascia."""
+    rng = np.random.default_rng(117)
+    W = 8 * PX
+    alb = np.zeros((W, W, 3), np.float32)
+    hgt = np.zeros((W, W), np.float32)
+    rough = np.zeros((W, W), np.float32)
+    metal = np.zeros((W, W), np.float32)
+    for i in range(4):
+        c, hh, _ = wood_strip(64, W, rng, TIMBER[i % 3] * 0.8)
+        alb[i * 64:(i + 1) * 64] = mix(c, COAL[1], smooth(noise(64, W, rng, 1.8), 0.3, 0.8) * 0.6)
+        hgt[i * 64:(i + 1) * 64] = hh
+        rough[i * 64:(i + 1) * 64] = 0.85
+    x = np.ones((256, 1)) * np.arange(W)[None, :]
+    yy = np.arange(256)[:, None] * np.ones((1, W))
+    rivets = (((x % 64) - 32) ** 2 + ((yy % 64) - 8) ** 2 < 16).astype(np.float32)
+    rust = smooth(noise(256, W, rng, 2.0), 0.4, 0.8)
+    alb[256:512] = mix(SHEET * 0.8, RUST[2], rust * 0.7) * (0.9 + 0.15 * noise(256, W, rng, 1.0)[..., None]) * (1 + 0.3 * rivets[..., None])
+    hgt[256:512] = rivets * 0.003
+    rough[256:512] = 0.5 + 0.4 * rust
+    metal[256:512] = 0.7 * (1 - rust)
+    c, hh, _ = wood_strip(256, W, rng, TIMBER[1] * 0.85, boards=33)
+    alb[512:768] = mix(c, COAL[1], 0.4)
+    hgt[512:768] = hh
+    rough[512:768] = 0.85
+    for y0, q in ((768, 128), (896, 128)):
+        bid, edge, up, n = masonry(q, W, rng, 0.2, 0.26, 0.3, 0.55, 2)
+        e = edge - (noise(q, W, rng, 1.8) - 0.5) * 4.0
+        pal = np.stack(COAL)
+        hue = rng.integers(0, len(COAL), n)
+        st = pal[hue[bid]] * (0.9 + 0.35 * noise(q, W, rng, 1.0)[..., None]) * (0.9 if y0 == 896 else 1.1)
+        alb[y0:y0 + q] = mix(hexc("#111010"), st, smooth(e, 1.0, 4.0))
+        hgt[y0:y0 + q] = smooth(e, 1.0, 6.0) * 0.012
+        rough[y0:y0 + q] = 0.8
+    dh = 576
+    xs = np.arange(W)[None, :] * np.ones((dh, 1))
+    up_m = 2.25 - np.arange(dh)[:, None] / PX * np.ones((1, W))
+    rust = smooth(noise(dh, W, rng, 2.0) + (1 - smooth(up_m, 0.0, 0.5)) * 0.4, 0.5, 0.9)
+    col = mix(SHEET * 0.75, RUST[1], rust * 0.75) * (0.9 + 0.15 * noise(dh, W, rng, 1.0)[..., None])
+    strap = np.zeros((dh, W), np.float32)
+    for at in (0.35, 1.1, 1.7):
+        strap = np.maximum(strap, 1.0 - smooth(np.abs(up_m - at), 0.03, 0.045))
+    riv = ((((xs % 38) - 19) ** 2 + 0) < 9).astype(np.float32) * strap
+    col = mix(col, IRON * 0.9, strap * 0.8) * (1 + 0.4 * riv[..., None])
+    alb[1024:1600] = col
+    hgt[1024:1600] = strap * 0.004 + riv * 0.002
+    rough[1024:1600] = 0.5 + 0.4 * rust
+    metal[1024:1600] = 0.75 * (1 - rust)
+    ih = 192
+    xg = np.arange(W)[None, :] * np.ones((ih, 1))
+    yg = np.arange(ih)[:, None] * np.ones((1, W))
+    lead = ((xg % 48) < 3) | ((yg % 48) < 3)
+    glass = EMBER * (0.8 + 0.4 * noise(ih, W, rng, 1.4)[..., None])
+    alb[1600:1792] = np.where(lead[..., None], IRON * 0.6, glass)
+    rough[1600:1792] = np.where(lead, 0.6, 0.1)
+    metal[1600:1792] = np.where(lead, 0.6, 0.0)
+    eh = 256
+    c, hh, _ = wood_strip(eh, W, rng, TIMBER[1] * 0.8, knots=False)
+    alb[1792:] = mix(c, COAL[1], 0.55)
+    hgt[1792:] = hh
+    rough[1792:] = 0.85
+    save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
+
+
 # ------------------------------------------------------------------ rugs
 
 # The bible's bright cloth: madder, indigo, ochre, a sea green, undyed cream, soot black
@@ -1249,6 +1384,7 @@ TOWNS = {
     "kiln": [kiln_wall, kiln_roof, kiln_trim],
     "mourners": [mourn_wall, mourn_roof, mourn_trim],
     "gallowmere": [gallow_wall, gallow_roof, gallow_trim],
+    "emberhollow": [ember_wall, ember_roof, ember_trim],
     "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
     "shop": [shop_cloth, shop_goods],   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
 }

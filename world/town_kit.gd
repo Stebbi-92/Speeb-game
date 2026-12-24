@@ -17,6 +17,7 @@ const STYLE := {
 	"kiln": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"mourners": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"gallowmere": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"emberhollow": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"shop": {"parts": ["cloth", "goods"], "vh": 4.0},   # (no town: the shops' awnings and goods, for every kit town)
 }
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
@@ -981,6 +982,13 @@ const PLAIN := {
 		"lintel": "beam3", "sill": "quoin2", "frame": "beam4", "shutter": "boards_a",
 		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
 		"under": "boards_b", "cap": "beam", "chimney": 0.5, "pot": "iron",
+	},	"emberhollow": {
+		"pitch": 0.45, "eave": 0.3, "verge": 0.2,                   # low, under corrugated iron
+		"corner": "quoins", "corner_strip": "quoin", "plate": "beam4",
+		"lintel": "quoin2", "sill": "quoin", "frame": "beam4", "shutter": "boards_a",   # (shutters of riveted sheet)
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "boards_a", "chimney": 0.75, "pot": "boards_a",
+		"lamp": true,                                               # an ember-glass lamp by the door ("iron" is the glass)
 	},
 }
 
@@ -1109,6 +1117,15 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 				m.col = Color(0.55, 0.53, 0.5).darkened(rr.randf_range(0.0, 0.25))   # fieldstone, unwashed
 				m.cbox(Transform3D(Basis(Vector3.UP, rr.randf() * PI), Vector3(rx, eave_y - drop - sz * 0.4, s * (run + 0.02))), Vector3(sz, sz * 0.8, sz * 0.9), sz * 0.3, "quoin", rr.randf())
 				m.col = Color.WHITE
+	if sty.get("lamp", false):
+		# a lamp on an iron bracket beside the door, its glass the town's ember orange
+		var ls := 1.0 if rr.randf() < 0.5 else -1.0
+		var lx := door_x + ls * (DOOR_W * 0.5 + 0.45)
+		var lz := fz + T * 0.5
+		m.cbox(Transform3D(Basis(), Vector3(lx, 2.25, lz + 0.14)), Vector3(0.04, 0.04, 0.28), 0.01, "beam2")
+		m.cbox(Transform3D(Basis(), Vector3(lx, 2.08, lz + 0.26)), Vector3(0.16, 0.24, 0.16), 0.02, "iron", rr.randf())
+		m.cbox(Transform3D(Basis(), Vector3(lx, 2.23, lz + 0.26)), Vector3(0.2, 0.05, 0.2), 0.01, "boards_a")
+		m.cbox(Transform3D(Basis(), Vector3(lx, 1.95, lz + 0.26)), Vector3(0.18, 0.03, 0.18), 0.01, "boards_a")
 	if sty.get("mourning", false):
 		# a swag of grey cloth bordered black over the door, and the tags of the house's dead on a cord by it
 		var oz := fz + T * 0.5 + 0.05
