@@ -38,8 +38,8 @@ var sensitivity := 0.0025
 var aim_sens := 1.0   ## looking while aiming, against what the zoom alone would give (1 = the same feel at every zoom)
 var volume := 0.8
 ## The mixer: each kind of sound on its own line, with its own volume.
-const BUSES := ["Guns", "Creatures", "World", "Interface", "Music"]
-var bus_vol := {"Guns": 1.0, "Creatures": 1.0, "World": 1.0, "Interface": 1.0, "Music": 0.8}
+const BUSES := ["Guns", "Creatures", "World", "Voices", "Interface", "Music"]
+var bus_vol := {"Guns": 1.0, "Creatures": 1.0, "World": 1.0, "Voices": 1.0, "Interface": 1.0, "Music": 0.8}
 var difficulty := 1
 var judgments := {}
 var relics := {}
@@ -66,6 +66,7 @@ var pad_invert := false   ## the right stick's up and down turned over (apart fr
 var brightness := 1.0   ## the whole picture lighter or darker, 0.7 to 1.4
 var colour := 1.0       ## how strong the colours are, 0.5 to 1.5 (1 is the world as made; about 0.83 is the old grey look)
 var voice_lines := true
+var spoken_voices := true   ## the people speak aloud in their recorded voices; off, the old murmur (WVoices)
 var subtitles := false   ## spoken lines are also written out on screen
 var ear_ringing := true   ## in the waste, loud guns make the ears ring (WEars); off, they never ring
 var toggles := {"run": false, "soft": false, "aim": false}   ## press once to start, again to stop (not hold)
@@ -641,7 +642,7 @@ func tier_of(gun: String) -> int:
 func save() -> void:
 	write_safe(SAVE_PATH, JSON.stringify({"reached": reached, "found": found.keys(), "sensitivity": sensitivity, "aim_sens": aim_sens, "volume": volume, "bus_vol": bus_vol, "difficulty": Net._own_difficulty if Net._own_difficulty >= 0 else difficulty, "judgments": judgments, "relics": relics.keys(), "milk": milk,
 			"display_mode": display_mode, "resolution": resolution, "vsync": vsync, "fps_cap": fps_cap, "aa": aa,
-			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "subtitles": subtitles, "ear_ringing": ear_ringing, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
+			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "spoken_voices": spoken_voices, "subtitles": subtitles, "ear_ringing": ear_ringing, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
 			"quality": maxi(quality - 1, 0), "gfx": quality, "town_art": town_art, "render_scale": render_scale, "ui_scale": ui_scale, "gilded": gilded, "revealed": revealed.keys(), "stats": stats,
 			"leaves": leaves.keys(), "shades": shades_heard.keys(),
 			"player_name": player_name, "lobby_url": lobby_url, "autosave_min": autosave_min, "binds": binds, "pad_binds": pad_binds,
@@ -702,6 +703,7 @@ func load_save() -> void:
 		brightness = clampf(float(d.get("brightness", brightness)), 0.7, 1.4)
 		colour = clampf(float(d.get("colour", colour)), 0.5, 1.5)
 		voice_lines = bool(d.get("voice_lines", voice_lines))
+		spoken_voices = bool(d.get("spoken_voices", spoken_voices))
 		subtitles = bool(d.get("subtitles", subtitles))
 		ear_ringing = bool(d.get("ear_ringing", ear_ringing))
 		colorblind = bool(d.get("colorblind", colorblind))
@@ -863,6 +865,18 @@ func apply_volume() -> void:
 			i = AudioServer.bus_count - 1
 			AudioServer.set_bus_name(i, k)
 			AudioServer.set_bus_send(i, "Master")
+			if k == "Voices":
+				# Speech under a roof rings a little too: a small room, on with the guns' (set_room_ring)
+				var vr := AudioEffectReverb.new()
+				vr.room_size = 0.25
+				vr.damping = 0.5
+				vr.spread = 0.6
+				vr.dry = 1.0
+				vr.wet = 0.16
+				vr.predelay_msec = 6.0
+				vr.hipass = 0.15
+				AudioServer.add_bus_effect(i, vr, 0)
+				AudioServer.set_bus_effect_enabled(i, 0, false)
 			if k == "Guns":
 				# Shots are played hot so they stand above the world; this catches their crack before it clips
 				var lim := AudioEffectHardLimiter.new()
@@ -885,12 +899,13 @@ func apply_volume() -> void:
 
 ## The guns' room ring (the reverb on their line), on while the listener is indoors.
 static func set_room_ring(on: bool) -> void:
-	var i := AudioServer.get_bus_index("Guns")
-	if i < 0:
-		return
-	for k in AudioServer.get_bus_effect_count(i):
-		if AudioServer.get_bus_effect(i, k) is AudioEffectReverb:
-			AudioServer.set_bus_effect_enabled(i, k, on)
+	for b in ["Guns", "Voices"]:
+		var i := AudioServer.get_bus_index(b)
+		if i < 0:
+			continue
+		for k in AudioServer.get_bus_effect_count(i):
+			if AudioServer.get_bus_effect(i, k) is AudioEffectReverb:
+				AudioServer.set_bus_effect_enabled(i, k, on)
 
 
 ## Which line of the mixer a sound plays on, by its name.

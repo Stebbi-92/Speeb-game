@@ -17285,3 +17285,119 @@ func debug_townkitshot() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
 	get_tree().quit()
+
+
+## Voices come from the speaker's head, never as flat sound: a recorded line plays from a 3D player on the
+## head of their figure, quieter and duller when they face away; a line with no recording is murmured from the
+## same place; with spoken voices off in Settings it is the murmur too.
+func debug_spoken() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var pid := "maud"
+	var vid := WVoices.of_person(pid)
+	var pd: Dictionary = WPlaces.PEOPLE[pid]
+	var tone := AudioStreamWAV.new()
+	tone.format = AudioStreamWAV.FORMAT_16_BITS
+	tone.mix_rate = 22050
+	var pcm := PackedByteArray()
+	pcm.resize(22050 * 2 * 2)
+	for i in 22050 * 2:
+		pcm.encode_s16(i * 2, int(8000.0 * sin(i * 0.05)))
+	tone.data = pcm
+	WVoices.test_clips[WVoices.clip_id(vid, WPlaces.words(str(pd.greet)))] = tone
+	Game.spoken_voices = true
+	ui.open_dialogue(pid)
+	await get_tree().process_frame
+	var v: WVoices = ui._voice
+	var e: Dictionary = people[pid]
+	var on_head: bool = v != null and is_instance_valid(e.fig) and v.get_parent() == (e.fig as Figure).head_node
+	var spoken: bool = v != null and v.spoken and v.playing and v.stream == tone
+	var flat := false
+	for n in ui.find_children("*", "AudioStreamPlayer", true, false):
+		if (n as AudioStreamPlayer).playing:
+			flat = true
+	# Facing: the same voice from in front and from behind
+	var node: Node3D = e.node
+	var cam := get_viewport().get_camera_3d()
+	var to := cam.global_position - node.global_position
+	node.rotation.y = atan2(to.x, to.z)
+	for i in 30:
+		v._place(1.0)
+	var front := v.volume_db
+	node.rotation.y += PI
+	for i in 30:
+		v._place(1.0)
+	var back := v.volume_db
+	var dull := v.attenuation_filter_cutoff_hz
+	# A line with no recording: murmured, from the head
+	ui._talk(str(pd.about))
+	await get_tree().process_frame
+	var murmur3d: bool = not v.spoken and v.playing and v.stream is AudioStreamWAV and v.stream != tone
+	# Spoken voices off: the greeting too is murmured
+	Game.spoken_voices = false
+	ui._talk(str(pd.greet))
+	await get_tree().process_frame
+	var off: bool = not v.spoken and v.playing
+	Game.spoken_voices = true
+	WVoices.test_clips.clear()
+	ui.close_all()
+	print("SPOKEN vid=%s head=%s spoken=%s flat=%s facing=%.1f dull=%d murmur3d=%s off=%s pieces=%s" % [vid, on_head, spoken,
+		flat, front - back, int(dull), murmur3d, off, WVoices.pieces("\"One.\"\n\nTwo\nlines.\n\n(Marked on your map.)")])
+	get_tree().quit()
+
+
+
+## Testing aid: a great one falls with its last words in the voice of who it was, from where it fell, once that
+## line is recorded; with no recording, or with spoken voices off, it falls with its old cry.
+func debug_lastword() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var lw: Array = LesserSpeeb.LAST_WORDS["boss_ash"]
+	var at := player.global_position + Vector3(0, 0, -10)
+	# No recording yet: the cry, no words
+	var cries0: int = LesserSpeeb.last_cries.values().reduce(func(a, b): return a + b, 0)
+	var a := spawn_at("boss_ash", at)
+	await get_tree().process_frame
+	a.die(true)
+	var cries1: int = LesserSpeeb.last_cries.values().reduce(func(a2, b): return a2 + b, 0)
+	var unrecorded: bool = LesserSpeeb.last_words_said == 0 and cries1 == cries0 + 1
+	# Recorded: the words, from a 3D voice where its head was, with a subtitle; and no cry
+	var tone := AudioStreamWAV.new()
+	tone.format = AudioStreamWAV.FORMAT_16_BITS
+	tone.mix_rate = 22050
+	var pcm := PackedByteArray()
+	pcm.resize(22050 * 2)
+	for i in 22050:
+		pcm.encode_s16(i * 2, int(8000.0 * sin(i * 0.05)))
+	tone.data = pcm
+	WVoices.test_clips[WVoices.clip_id(lw[0], lw[1])] = tone
+	Game.spoken_voices = true
+	Game.subtitles = true
+	var b := spawn_at("boss_ash", at)
+	await get_tree().process_frame
+	var head_y: float = b.head.global_position.y
+	b.die(true)
+	var cries2: int = LesserSpeeb.last_cries.values().reduce(func(a2, b2): return a2 + b2, 0)
+	var v: WVoices = null
+	for n in find_children("*", "WVoices", true, false):
+		if (n as WVoices).voice == lw[0]:
+			v = n
+	var said: bool = LesserSpeeb.last_words_said == 1 and cries2 == cries1 and v != null and v.spoken and v.playing
+	var placed: bool = v != null and absf(v.global_position.y - head_y) < 0.5
+	var sub: bool = hud.subtitle_l != null and str(hud.subtitle_l.text).contains(lw[1])
+	# Off: the cry again
+	Game.spoken_voices = false
+	var c := spawn_at("boss_ash", at)
+	await get_tree().process_frame
+	c.die(true)
+	var off: bool = LesserSpeeb.last_words_said == 1
+	Game.spoken_voices = true
+	# A great one with no last words written keeps its cry
+	var d := spawn_at("boss_frost", at)
+	await get_tree().process_frame
+	d.die(true)
+	var none: bool = LesserSpeeb.last_words_said == 1
+	await get_tree().create_timer(2.5).timeout
+	var gone: bool = v == null or not is_instance_valid(v)
+	print("LASTWORD unrecorded=%s said=%s placed=%s sub=%s off=%s none=%s gone=%s six=%d" % [unrecorded, said, placed, sub, off, none, gone, LesserSpeeb.LAST_WORDS.size()])
+	get_tree().quit()

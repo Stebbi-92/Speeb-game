@@ -2358,11 +2358,12 @@ func _page_controls() -> void:
 func _page_sound() -> void:
 	_section("Volume")
 	_slider("Everything", 0.0, 1.0, 0.01, Game.volume, func(x): Game.volume = x; Game.apply_volume(); Game.save(), "%d%%", 100.0)
-	for k in [["Guns", "Guns and blows"], ["Creatures", "Creatures"], ["World", "The world (wind, towns, footsteps)"], ["Interface", "Menus and bells"], ["Music", "Music"]]:
+	for k in [["Guns", "Guns and blows"], ["Creatures", "Creatures"], ["World", "The world (wind, towns, footsteps)"], ["Voices", "People's voices"], ["Interface", "Menus and bells"], ["Music", "Music"]]:
 		var bus: String = k[0]
 		_slider(k[1], 0.0, 1.0, 0.01, float(Game.bus_vol[bus]), func(x): Game.bus_vol[bus] = x; Game.apply_volume(); Game.save(), "%d%%", 100.0)
 	_section("Voice")
 	_toggle("Brelm speaks over the fallen", Game.voice_lines, func(on): Game.voice_lines = on; Game.save())
+	_toggle("People speak aloud (off: the old murmur)", Game.spoken_voices, func(on): Game.spoken_voices = on; Game.save())
 	_section("Hearing")
 	_toggle("Ears ring after loud guns", Game.ear_ringing, func(on): Game.ear_ringing = on; Game.save())
 

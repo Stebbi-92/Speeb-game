@@ -21,7 +21,7 @@ var on_talk: Callable   ## or someone with more to say: returns the line
 var _to := Vector3.ZERO
 var _wait := 0.0
 var _speed := 1.3
-var _voice: AudioStreamPlayer3D
+var _voice: WVoices   ## their voice, in their head (WVoices): a recording where there is one, else their murmur
 var _rng := RandomNumberGenerator.new()
 var smoker := false     ## one who asks a pilgrim for a smoke now and then
 var _asked := false     ## has asked, and waits to see
@@ -80,12 +80,7 @@ func _ready() -> void:
 		add_child(mi)
 	if size < 1.0:
 		_speed *= 1.15   # children run about
-	_voice = AudioStreamPlayer3D.new()
-	_voice.unit_size = 4.0
-	_voice.max_distance = 30.0
-	_voice.volume_db = -6.0
-	_voice.position.y = 1.6
-	add_child(_voice)
+	_voice = WVoices.on(fig, "", who)   # townsfolk have no recorded voice id yet: the murmur, from the head
 	var body := StaticBody3D.new()
 	body.collision_layer = 16
 	var cs := CollisionShape3D.new()
@@ -111,9 +106,8 @@ func _chat() -> void:
 		if kl != "":
 			line = kl
 	w.hud.notify(line)
-	_voice.stream = WBabble.make(who, line, clampf(line.length() / 55.0, 0.5, 2.0))
-	fig.talk_t = clampf(line.length() / 15.0, 1.5, 4.0)
-	_voice.play()
+	var secs := _voice.say(line, clampf(line.length() / 55.0, 0.5, 2.0))
+	fig.talk_t = maxf(secs, 1.5) if _voice.spoken else clampf(line.length() / 15.0, 1.5, 4.0)
 	_wait = 3.0
 	look_at(Vector3(w.player.global_position.x, global_position.y, w.player.global_position.z), Vector3.UP, true)
 
@@ -184,9 +178,8 @@ func _greet() -> void:
 
 func _say(line: String) -> void:
 	w.hud.notify(line)
-	_voice.stream = WBabble.make(who, line, clampf(line.length() / 55.0, 0.5, 2.0))
-	fig.talk_t = clampf(line.length() / 15.0, 1.5, 4.0)
-	_voice.play()
+	var secs := _voice.say(line, clampf(line.length() / 55.0, 0.5, 2.0))
+	fig.talk_t = maxf(secs, 1.5) if _voice.spoken else clampf(line.length() / 15.0, 1.5, 4.0)
 	_wait = 3.0
 	look_at(Vector3(w.player.global_position.x, global_position.y, w.player.global_position.z), Vector3.UP, true)
 
@@ -273,6 +266,5 @@ func _hawk(delta: float) -> void:
 	_bubble.outline_size = 8
 	_bubble.position = Vector3(0, 2.25 * size, 0)
 	add_child(_bubble)
-	_voice.stream = WBabble.make(who, line, clampf(line.length() / 55.0, 0.5, 2.0))
-	_voice.play()
+	_voice.say(line, clampf(line.length() / 55.0, 0.5, 2.0))
 	fig.talk_t = 2.5
