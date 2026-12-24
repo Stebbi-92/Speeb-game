@@ -2246,6 +2246,9 @@ static func bone_arch(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 	_own(n, sk)
 	sk.position = skull + Vector3(0, 0.3, 0)
 	sk.scale = Vector3(1.0, 1.0, 1.5)
+	for b in sk.get_children():
+		if b is StaticBody3D:
+			b.scale = Vector3(1.0, 1.0, 1.0 / 1.5)   # a ball can only be scaled evenly: the skull blocks as a round one
 	for side in [-1.0, 1.0]:
 		var eye: MeshInstance3D = w.sphere(Vector3.ZERO, 0.4, w._m.cold, false)
 		_own(n, eye)
