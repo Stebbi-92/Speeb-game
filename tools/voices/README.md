@@ -88,3 +88,14 @@ Double-click `gui.bat` (or run `python gui.py`) and it opens in your browser at 
 - **Upload:** pack a stage, copy the clips into your speeb-game folder, commit and push a branch, with the steps for GitHub Desktop or for sending the zip to Claude.
 
 Don't run `run.bat` at the same time: both use the graphics card.
+
+## Long runs
+
+The renderer is built to run for days unattended:
+
+- **An error on a line** (from the model, not a crash) is written to `work/errors.log`, graphics memory is freed and the line tried again. After 3 errors the line is set aside as failed and the run goes on. If 4 lines in a row fail, the model is loaded afresh; if that happens 3 times, the process hands over to a fresh one.
+- **A hard crash** (the process dies) is started again by `run.bat` or the control page: in 10 seconds, or after 5 minutes if 5 crashes come close together. A line that crashes it 3 times is set aside. "Try set-aside lines again" (or `retry-failed`) gives those another go.
+- **A hang** (no progress for 20 minutes) ends the run so it starts fresh. That counts as a crash on that line.
+- **Every 400 lines** it hands over to a fresh process, to keep memory clean.
+- **The PC is kept awake** while it works. A disk with less than 1.5 GB free pauses it until there is room.
+- The page and the renderer talk through `work/live.json` (what it is doing, with a beat every 4 seconds) and `work/control.json` (pause, resume, stop). So Pause and Stop on the page work even when it was started from `run.bat`.

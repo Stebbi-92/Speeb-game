@@ -31,6 +31,8 @@ class Compare:
         line = self.r.design_line(vid)
         out = self.dir / vid / f"ref_{tag}.wav"
         if not out.exists():
+            self.r.checkpoint()
+            self.r.live("comparing", voice=vid, text=line, way=tag, designing=True)
             best = None
             for c in range(rv.CANDIDATES):
                 x = rv.finish(self.r.eng.say(f"({v['description']}){line}", steps=steps, cfg=cfg), self.r.eng.sr)
@@ -69,6 +71,8 @@ class Compare:
                     out = self.dir / vid / f"{w['label']}_{_h(l['text'], steps, cfg, hifi, w.get('fresh'))}.wav"
                     score = None
                     if not out.exists():
+                        self.r.checkpoint()
+                        self.r.live("comparing", voice=vid, text=l["text"], way=w["label"])
                         said = f"({l['style']}){l['text']}" if l["style"] else l["text"]
                         x = rv.finish(self.r.eng.say(said, ref, None if (l["style"] or not hifi) else rtext,
                                                      steps=steps, cfg=cfg), self.r.eng.sr)

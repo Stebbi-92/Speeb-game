@@ -48,11 +48,16 @@ ol li{margin:.3em 0}code{background:#0e0c09;padding:0 .3em;border-radius:3px}
 <section class="tab" id="t-progress">
   <div class="card">
     <div class="row">
-      <button class="b go" data-job="go">Start recording</button>
+      <button class="b go" data-job="go">Start</button>
+      <button class="b" id="pausebtn">Pause</button>
       <button class="b stop" id="stopbtn">Stop</button>
+      <button class="b stop" id="stopnow" title="Ends it at once; the line it was on is made again next time">Stop now</button>
+      <select id="resetkind"><option value="">Reset…</option><option value="retry">Try set-aside lines again</option><option value="lines">Record a stage's lines again (keep voices)</option><option value="all">Start a stage from scratch (voices too)</option></select>
+      <select id="resetstage" style="display:none"></select>
       <span class="dim" id="jobnote"></span>
     </div>
-    <p class="dim" style="margin:.4em 0 0">Start carries on from where it stopped; nothing recorded is lost when you stop. New voices are designed first, then it waits for you on the Voices tab.</p>
+    <div id="livebox" style="margin-top:.7em"></div>
+    <p class="dim" style="margin:.4em 0 0">Start carries on from where it stopped. Pause and Stop take effect after the clip it is on, and nothing recorded is lost. It works the same if you started it from run_renderer.bat. It restarts itself after a crash or a hang, and keeps the PC awake while it works.</p>
   </div>
   <div id="stages"></div>
   <div class="card"><h2>What it's doing</h2><pre id="log"></pre></div>
@@ -191,17 +196,39 @@ function show(k) {
 }
 document.querySelectorAll("[data-job]").forEach(b => b.addEventListener("click", () => act("start", {job: b.dataset.job})));
 $("#stopbtn").addEventListener("click", () => act("stop"));
+$("#stopnow").addEventListener("click", () => confirm("Stop at once? The line it is on is made again next time.") && act("stop-now"));
+$("#pausebtn").addEventListener("click", () => act(S?.live?.phase === "paused" || S?.live?.pause_asked ? "resume" : "pause"));
+$("#resetkind").addEventListener("change", e => {
+  const k = e.target.value; e.target.value = ""; if (!k) return;
+  if (k === "retry") return act("reset", {kind: "retry"});
+  const st = Number(prompt("Which stage? (1 or 2)", S?.stage_now || 1)); if (!st) return;
+  const what = k === "all" ? "every line AND every voice design" : "every recorded line (voices are kept)";
+  if (prompt(`This redoes ${what} of stage ${st}. The old files are kept in a reset folder. Type RESET to go ahead.`) === "RESET") act("reset", {kind: k, stage: st});
+});
 
 // ---- progress (live)
 let S = null;
 async function refresh() {
   try { S = await get("/api/status"); } catch (e) { $("#jobline").textContent = "The control page's program isn't running."; return; }
-  const j = S.job;
-  $("#jobline").textContent = j.running ? `Running: ${j.name}` + (j.restarts ? ` (restarted ${j.restarts}×)` : "") : "Idle";
-  $("#jobline").className = j.running ? "ok" : "";
+  const j = S.job, L = S.live || {};
+  const busy = j.running || j.outside;
+  const phase = !busy ? "Idle" : L.phase === "paused" ? "Paused" : L.pause_asked ? "Pausing after this clip" : L.stop_asked ? "Stopping after this clip" : "Running";
+  $("#jobline").textContent = phase + (j.outside ? " (from run_renderer.bat)" : j.running ? `: ${j.name}` : "") + (j.restarts ? ` · restarted ${j.restarts}×` : "");
+  $("#jobline").className = busy ? (L.phase === "paused" ? "warn" : "ok") : "";
+  $("#pausebtn").textContent = L.phase === "paused" || L.pause_asked ? "Resume" : "Pause";
+  $("#pausebtn").disabled = !busy; $("#stopnow").disabled = !j.running;
+  const lb = $("#livebox"); lb.textContent = "";
+  if (busy && L.phase) {
+    const what = {recording: "Recording", designing: "Designing a voice", comparing: "Comparing", samples: "Making samples", paused: "Paused", starting: "Loading the model", recycling: "Handing over to a fresh process", hung: "Restarting after a hang"}[L.phase] || L.phase;
+    const age = Math.round(Date.now() / 1000 - (L.at || 0));
+    lb.append(...[el("div", {}, el("b", {text: what}), L.voice ? ` · ${L.voice}` : "", L.take ? el("small", {text: `  try ${L.take} of ${L.takes}`}) : null, el("small", {text: `  · ${age}s on this`})),
+      L.text ? el("div", {class: "dim", text: `“${L.text}”`}) : null,
+      L.reason ? el("div", {class: "warn", text: L.reason}) : null].filter(Boolean));
+  }
+  if (L.phase === "crashed" && L.error) lb.append(el("div", {class: "bad", text: "Last error: " + L.error}));
   $("#jobnote").textContent = S.review_waiting ? `${S.review_waiting} voice(s) wait for your approval on the Voices tab.` : "";
-  document.querySelectorAll("[data-job]").forEach(b => b.disabled = j.running);
-  $("#stopbtn").disabled = !j.running;
+  document.querySelectorAll("[data-job]").forEach(b => b.disabled = busy);
+  $("#stopbtn").disabled = !busy;
   const box = $("#stages"); box.textContent = "";
   for (const s of S.stages) {
     const pct = s.lines ? Math.floor(100 * s.done / s.lines) : 0;

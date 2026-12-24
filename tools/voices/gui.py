@@ -34,7 +34,6 @@ JOBS = {   # what the page can start: the renderer's own commands
     "go": ["go"], "go-no-review": ["go", "--no-review"], "samples": ["samples"], "samples-again": ["samples", "again"],
     "ab": ["ab"], "retry-failed": ["retry-failed"], "recheck": ["recheck"],
 }
-RESTARTS = 50   # a crash in a "go" job starts it again, as run.bat does
 
 
 class Job:
@@ -61,6 +60,7 @@ class Job:
             if name not in JOBS:
                 return f"unknown job {name}"
             self.name, self.started, self.restarts, self.stopping = name, time.time(), 0, False
+            self.control(stop=False, pause=False)
             self._spawn()
             threading.Thread(target=self._watch, daemon=True).start()
             return ""
@@ -76,23 +76,56 @@ class Job:
                                      env={**os.environ, "PYTHONIOENCODING": "utf-8"}, creationflags=flags)
 
     def _watch(self):
+        """Keeps a recording job going for days: a fresh start after a hand-over or a hang at once, after a crash in
+        10 s, and if crashes come thick (5 in half an hour) it waits 5 minutes first. Only Stop ends it."""
+        crashes: list[float] = []
         while True:
             p = self.proc
             code = p.wait()
             self.last_exit = code
-            if self.stopping or not self.name.startswith("go") or code in (0, 130) or self.restarts >= RESTARTS:
+            if self.stopping or not self.name.startswith("go") or code in (0, 130, -1073741510):
                 return
             self.restarts += 1
+            if code in (rv.EXIT_RECYCLE, rv.EXIT_HUNG):
+                wait, why = 2, "handing over to a fresh process" if code == rv.EXIT_RECYCLE else "it hung"
+            else:
+                crashes = [t for t in crashes if time.time() - t < 1800] + [time.time()]
+                wait = 300 if len(crashes) >= 5 else 10
+                why = f"it stopped unexpectedly (code {code})"
+            self._rotate()
             with open(self.log, "a", encoding="utf-8") as f:
-                f.write(f"\nThe renderer stopped unexpectedly (code {code}). Starting again in 10 s "
-                        f"({self.restarts}/{RESTARTS}).\n")
-            time.sleep(10)
-            if self.stopping:
-                return
+                f.write(f"\n{time.strftime('%H:%M:%S')} Starting again in {wait} s: {why}. (restart {self.restarts})\n")
+            for _ in range(wait):
+                time.sleep(1)
+                if self.stopping:
+                    return
             with self.lock:
                 self._spawn()
 
+    def _rotate(self):
+        """The log is kept under about 20 MB: the older half goes to gui.log.1."""
+        try:
+            if self.log.stat().st_size > 20e6:
+                os.replace(self.log, self.log.with_suffix(".log.1"))
+        except OSError:
+            pass
+
+    def control(self, **kw):
+        p = self.work / "control.json"
+        try:
+            cur = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            cur = {}
+        cur.update(kw, at=time.time())
+        p.write_text(json.dumps(cur), encoding="utf-8")
+
+    def stop_soft(self):
+        """Asks the renderer to stop after the clip it is on (however it was started)."""
+        self.stopping = True
+        self.control(stop=True, pause=False)
+
     def stop(self) -> str:
+        """Stops this page's job now (the clip it was on is made again next time)."""
         with self.lock:
             self.stopping = True
             if not self.running():
@@ -156,11 +189,28 @@ class App:
         return p
 
     # ---------------------------------------------------------------- reads
+    def live(self) -> dict:
+        """What the renderer says it is doing (work/live.json), and whether it is alive: it beats every 4 s."""
+        try:
+            d = json.loads((self.work / "live.json").read_text(encoding="utf-8"))
+        except Exception:
+            return {"alive": False, "phase": "idle"}
+        d["alive"] = d.get("phase") not in ("stopped", "finished") and time.time() - float(d.get("beat", 0)) < 20
+        d["ours"] = self.job.running() and self.job.proc is not None and d.get("pid") == self.job.proc.pid
+        try:
+            c = json.loads((self.work / "control.json").read_text(encoding="utf-8"))
+        except Exception:
+            c = {}
+        d["pause_asked"], d["stop_asked"] = bool(c.get("pause")), bool(c.get("stop"))
+        return d
+
     def status(self) -> dict:
         r = self.r()
         s = r.summary()
+        s["live"] = self.live()
         s["job"] = {"running": self.job.running(), "name": self.job.name, "started": self.job.started,
-                    "restarts": self.job.restarts, "last_exit": self.job.last_exit}
+                    "restarts": self.job.restarts, "last_exit": self.job.last_exit,
+                    "outside": s["live"]["alive"] and not self.job.running()}
         s["log"] = self.job.tail()
         s["review_waiting"] = sum(x["designed"] for x in s["stages"] if x["stage"] == s["stage_now"])
         return s
@@ -240,13 +290,27 @@ class App:
     # ---------------------------------------------------------------- writes
     def act(self, what: str, d: dict) -> dict:
         r = self.r(fresh=True)
+        busy_outside = self.live()["alive"] and not self.job.running()
         if what == "start":
+            if busy_outside:
+                return {"error": "The renderer is already running (started from run_renderer.bat). Stop it first."}
             if d.get("job") == "ab" and not (self.work / "ab" / "spec.json").exists():
                 return {"error": "Choose the voices for the comparison first."}
             return {"error": self.job.start(d.get("job", ""))}
+        if what == "pause":
+            self.job.control(pause=True)
+            return {"error": "", "note": "Pausing after the clip it is on."}
+        if what == "resume":
+            self.job.control(pause=False)
+            return {"error": "", "note": "Carrying on."}
         if what == "stop":
+            self.job.stop_soft()
+            return {"error": "", "note": "Stopping after the clip it is on. Nothing is lost."}
+        if what == "stop-now":
+            if not self.job.running():
+                return {"error": "Only a job started from this page can be stopped at once. Close its window instead."}
             return {"error": self.job.stop()}
-        if self.job.running() and what not in ("settings", "describe", "samples-spec", "ab-spec", "prefs"):
+        if (self.job.running() or busy_outside) and what not in ("settings", "describe", "samples-spec", "ab-spec", "prefs"):
             return {"error": f"Stop '{self.job.name}' first: it is using the same files."}
         if what == "approve":
             r.approve(d["id"], int(d["n"]) if d.get("n") else None)
@@ -310,6 +374,8 @@ class App:
             if not r.state.get(f"packed_{st}"):
                 return {"error": f"Stage {st} has not been packed yet."}
             r.state.put(f"uploaded_{st}", time.time())
+        elif what == "reset":
+            return self.reset(d.get("kind", ""), int(d.get("stage") or 0))
         elif what == "prefs":
             return {"prefs": self.save_prefs({k: d[k] for k in ("repo", "branch") if k in d})}
         elif what == "copy-to-repo":
@@ -320,6 +386,43 @@ class App:
             return {"error": f"unknown action {what}"}
         self._r = None
         return {"error": ""}
+
+    def reset(self, kind: str, st: int) -> dict:
+        """retry: try the set-aside lines again. lines: record a stage's lines again (voices kept).
+        all: a stage from scratch (its voices designed again too). Nothing is deleted outright: what a reset
+        replaces is moved to work/reset-<time>/."""
+        r = self.r(fresh=True)
+        db = r.state.db
+        if kind == "retry":
+            db.execute("delete from clips where status='failed'")
+            db.execute("delete from meta where k like 'crashes_%' or k like 'errors_%'")
+            db.commit()
+            return {"error": "", "note": "Lines set aside after crashes will be tried again."}
+        if kind not in ("lines", "all") or st not in r.stages():
+            return {"error": "unknown reset"}
+        keep = self.work / f"reset-{time.strftime('%Y%m%d-%H%M%S')}"
+        vids = [v["id"] for v in r.stage_voices(st)]
+        moved = 0
+        for vid in vids:
+            src = self.work / "out" / "voice" / vid
+            if src.exists():
+                (keep / "out").mkdir(parents=True, exist_ok=True)
+                shutil.move(str(src), str(keep / "out" / vid))
+                moved += 1
+        db.execute("delete from clips where stage=?", (st,))
+        for k in (f"packed_{st}", f"uploaded_{st}"):
+            db.execute("delete from meta where k=?", (k,))
+        if kind == "all":
+            for vid in vids:
+                src = r.vdir(vid)
+                if src.exists():
+                    (keep / "voices").mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(src), str(keep / "voices" / vid))
+                db.execute("delete from voices where id=?", (vid,))
+        db.commit()
+        self._r = None
+        what = "lines and voices" if kind == "all" else "lines"
+        return {"error": "", "note": f"Stage {st} starts over ({what}). The old files are kept in {keep.name}."}
 
     def copy_to_repo(self, st: int) -> dict:
         info = self.upload_info()
