@@ -1,0 +1,65 @@
+# Brelm's voices
+
+Every spoken line in Brelm is recorded ahead of time with VoxCPM2 (Apache-2.0), each person in a voice of
+their own designed from their voice facts in the bible. Two programs do it:
+
+| File | Runs where | Does |
+| --- | --- | --- |
+| `export_lines.py` | anywhere (standard library only) | Reads the bible and the game and writes `manifest.json`: every voice with its description and stage, every line with its speaker, style and clip id |
+| `render_voices.py` | the PC with the graphics card | Works through the manifest, stage by stage, saving its progress after every clip |
+| `run.bat` | Windows | Double-click: carries on from where it stopped, then shows where it stands |
+
+## Where the lines come from
+
+- `docs/bible/13b-town-voices.md`: each town's named people, roll folk and crowd voices, their lines, and the
+  `Voice:` line under each speaker. Crowd voices read the town's shared lines and the barks their `Says:` line names.
+- `docs/bible/day-books/*.md`: the Voice facts tables (age, gender, body, temper, how they sound).
+- `docs/bible/13-voices-and-barks.md`: the shared barks, by role, hour, weather and so on.
+- `world/places.gd`: the talk window's greet, about and rumour lines. A `<dir:…>` in a rumour is recorded once
+  for each compass word, so whichever direction the game fills in has a recording.
+
+Run `python tools/voices/export_lines.py` after any of these change and commit the new manifest. The renderer
+records only what is new or changed: a clip's id is the md5 of `"<voice id>\n<text>"`, first 16 hex characters,
+so changed words get a new id and are never played over an old recording.
+
+A voice with no facts yet is listed as waiting. The renderer skips it until a newer manifest has its facts.
+
+## Stages
+
+1. **Stage 1:** the 20 people the player hears most (listed at the top of Town voices), then everyone with a talk window.
+2. **Stage 2:** every other named person, the roll folk, and the crowd voices with the shared barks.
+
+Each stage runs: design its voices → wait for approval → record every line → pack
+`work/upload/brelm-voices-stage<N>.zip`. Stage 2 starts only after `render_voices.py uploaded 1`. If an
+uploaded stage later gets new work (new lines, a voice re-approved, facts that arrived late), it's taken up
+again before any later stage and packed again in full.
+
+## On the PC
+
+```
+python render_voices.py status          where it stands, per stage, with time left
+python render_voices.py                 the next thing to do (run.bat does this)
+python render_voices.py approve-all     keep every new voice's pick (review.html lets you listen first)
+python render_voices.py approve <voice> 2    use candidate 2 instead; its lines are recorded again
+python render_voices.py redesign <voice>     three new candidates
+python render_voices.py uploaded 1      stage 1's zip is uploaded; go on to stage 2
+```
+
+Ctrl+C, a crash or a reboot loses at most the clip being recorded. Everything is in `work/`: `state.db`
+(progress), `voices/<id>/` (the candidates and the chosen `ref.wav`), `out/voice/<id>/<clip>.ogg` (the
+recordings, 48 kHz mono, dry), `review.html`, `to_listen.txt` (clips whose words never matched exactly) and `upload/`.
+
+Each line is checked by Whisper `small.en`: the words heard must match the line (≥ 0.90) and the pace must
+be plausible. Otherwise it's taken again, up to three times. The best take is kept either way, and clips that
+never pass are listed for a listen.
+
+Setup: a CUDA build of PyTorch for your driver, then `pip install -r requirements.txt`, ideally in `.venv`
+beside these files (run.bat uses it if it's there). The model (about 5 GB) downloads on the first run, into
+`work/cache` or the folder named by `BRELM_VOICE_CACHE`.
+
+## In the game
+
+Each zip holds `voice/<voice id>/<clip id>.ogg` and `voice/index_stage<N>.json` (the clip list and which voice
+each talk-window person has). They go into `assets/voice/`. Every spoken line plays from an `AudioStreamPlayer3D`
+on the speaker's head, never as flat sound, so turning or moving changes it. A line with no recording falls back
+to the murmur.
