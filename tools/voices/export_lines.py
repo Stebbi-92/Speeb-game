@@ -226,7 +226,8 @@ def read_town_voices(facts: dict):
                 v = voices[vid]
                 if who is None or slug(who) == vid.split(".")[-1] or len(group) == 1:
                     # The written voice entry leads; the day book facts fill in what it leaves out
-                    v["description"] = m.group(2).strip() + (" " + describe(v["facts"]) if v.get("facts") else "")
+                    # The written voice entry is the description; the day book facts are only the fallback
+                    v["description"] = m.group(2).strip()
             continue
         m = re.match(r"^Says:\s*(.+)", ln.strip())
         if m and group and voices[group[0]]["kind"] == "crowd":

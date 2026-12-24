@@ -111,6 +111,10 @@ def num_words(n: int) -> str:
     return str(n)
 
 
+NEGATIVES = {"not", "no", "never", "nothing", "nobody", "none", "don't", "won't", "can't", "isn't", "ain't",
+             "didn't", "doesn't", "wasn't", "aren't", "couldn't", "shouldn't", "wouldn't", "nor"}
+
+
 def words(s: str) -> list[str]:
     s = s.lower().replace("’", "'").replace("-", " ")
     s = re.sub(r"\d+", lambda m: " " + num_words(int(m.group())) + " ", s)
@@ -118,11 +122,29 @@ def words(s: str) -> list[str]:
     return [w.strip("'") for w in s.split() if w.strip("'")]
 
 
+def _key(w: str) -> str:
+    """The recogniser writes "week's" as "weeks" and "Wall's" as "Wall": compare words without it."""
+    w = w.removesuffix("'s")
+    return w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
+
+
+def names(text: str) -> str:
+    """Capitalised words that don't start a sentence: Brelm's names, given to the recogniser as hints."""
+    out = []
+    for m in re.finditer(r"(?<![.!?]\s)(?<!^)\b([A-Z][a-z’']+)", text.strip()):
+        out.append(m.group(1).replace("’", "'"))
+    return " ".join(dict.fromkeys(out))
+
+
 def match(said: str, heard: str) -> float:
     a, b = words(said), words(heard)
     if not a:
         return 1.0
-    return difflib.SequenceMatcher(None, a, b).ratio()
+    score = difflib.SequenceMatcher(None, [_key(w) for w in a], [_key(w) for w in b]).ratio()
+    # A dropped or added "not" turns the line around, however small the difference looks
+    if sorted(w for w in a if w in NEGATIVES) != sorted(w for w in b if w in NEGATIVES):
+        score = min(score, 0.5)
+    return score
 
 
 # ---------------------------------------------------------------------------------------------- audio
@@ -205,7 +227,7 @@ class Engines:
             return (0.2 * np.sin(np.arange(n) * 2 * np.pi * 180 / 48000)).astype(np.float32)
         return self.tts.generate(text=text, cfg_value=2.0, inference_timesteps=10, **kw)
 
-    def hear(self, wav, sr) -> str | None:
+    def hear(self, wav, sr, hint: str = "") -> str | None:
         """What a listener hears, or None if no recogniser is installed (then every take passes)."""
         import numpy as np
         if self.fake:
@@ -213,7 +235,8 @@ class Engines:
         if self._asr is None and self.asr_kind is None:
             try:
                 from faster_whisper import WhisperModel
-                dev = "cuda" if (self.device or "cuda").startswith("cuda") else "cpu"
+                # On the CPU by default: on an 8 GB card beside VoxCPM2 it slows every line down
+                dev = os.environ.get("BRELM_ASR_DEVICE", "cpu")
                 self._asr = WhisperModel("small.en", device=dev, compute_type="float16" if dev == "cuda" else "int8",
                                          download_root=str(self.cache / "whisper"))
                 self.asr_kind = "faster"
@@ -228,11 +251,17 @@ class Engines:
         if self.asr_kind == "none":
             return None
         x = np.asarray(wav, dtype=np.float32).reshape(-1)
-        if sr != 16000:   # simple resample for the recogniser only
-            n = int(len(x) * 16000 / sr)
-            x = np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).astype(np.float32)
+        if sr != 16000:   # for the recogniser only
+            try:
+                from math import gcd
+                from scipy.signal import resample_poly
+                g = gcd(16000, sr)
+                x = resample_poly(x, 16000 // g, sr // g).astype(np.float32)
+            except ImportError:
+                n = int(len(x) * 16000 / sr)
+                x = np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).astype(np.float32)
         if self.asr_kind == "faster":
-            segs, _ = self._asr.transcribe(x, language="en", beam_size=1)
+            segs, _ = self._asr.transcribe(x, language="en", beam_size=5, hotwords=hint or None)
             return " ".join(s.text for s in segs).strip()
         return self._asr.transcribe(x, language="en", fp16=False)["text"].strip()
 
@@ -317,7 +346,7 @@ class Renderer:
                 wav = self.eng.say(f"({v['description']}){text}")
                 x = finish(wav, self.eng.sr)
                 write_wav(d / f"candidate_{c}.wav", x, self.eng.sr)
-                heard = self.eng.hear(x, self.eng.sr)
+                heard = self.eng.hear(x, self.eng.sr, names(text))
                 scores.append(1.0 if heard is None else round(match(text, heard), 3))
             best = max(range(CANDIDATES), key=lambda k: scores[k]) + 1
             shutil.copyfile(d / f"candidate_{best}.wav", self.ref(vid))
@@ -387,6 +416,7 @@ class Renderer:
             return 0
         total = len(lines)
         done0 = sum(1 for l in lines if self._done(l))
+        _ = self.eng.sr   # load the model before the first line's clock starts
         print(f"Rendering {len(todo)} line(s) of stage {st}. Ctrl+C stops it safely; progress is kept.", flush=True)
         for i, l in enumerate(todo, 1):
             t0 = time.time()
@@ -395,7 +425,7 @@ class Renderer:
             for take in range(1, TAKES + 1):
                 x = finish(self.eng.say(text, self.ref(l["voice"])), self.eng.sr)
                 secs = len(x) / self.eng.sr
-                heard = self.eng.hear(x, self.eng.sr)
+                heard = self.eng.hear(x, self.eng.sr, names(l["text"]))
                 score = 1.0 if heard is None else match(l["text"], heard)
                 # Speech far too fast or too slow for its words is a bad take whatever was heard
                 per_word = secs / max(1, len(words(l["text"])))
@@ -467,6 +497,11 @@ class Renderer:
             print(f"  lines:  {done}/{len(lines)} recorded ({100 * done // max(1, len(lines))}%), {check} to listen to")
             if len(lines) > done:
                 print(f"  time left: about {fmt_time((len(lines) - done) * self.state.avg_render_secs())}")
+            changed = [v["id"] for v in vs if self.voice_state(v) == "approved" and
+                       (self.state.voice(v["id"]) or {}).get("approved_desc") not in ("", v["description"])]
+            if changed:
+                print(f"  voice facts changed since approval ({len(changed)}): " + ", ".join(changed[:12])
+                      + (" …" if len(changed) > 12 else "") + "  → 'redesign <voice>' to redo one in its new voice")
             waiting = [v["id"] for v in vs if not v["description"]]
             if waiting:
                 print("  waiting for voice facts: " + ", ".join(waiting[:12]) + (" …" if len(waiting) > 12 else ""))
@@ -534,6 +569,11 @@ def main(argv=None):
     ap.add_argument("--device", default=None)
     ap.add_argument("--no-review", action="store_true", help="keep each voice's automatic pick without asking")
     a = ap.parse_args(argv)
+    for f in (sys.stdout, sys.stderr):   # a cp1252 console or log file must not stop the run over an arrow
+        try:
+            f.reconfigure(errors="replace")
+        except Exception:
+            pass
     r = Renderer(a)
     c = a.command
     try:
