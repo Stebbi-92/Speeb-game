@@ -100,6 +100,10 @@ func _ready() -> void:
 		ceil.material_override = dm
 		ceil.position.y = 3.06
 		n.add_child(ceil)
+		if WTownKit.PLAIN.has(kit):
+			WTownKit.plain_house(w, kit, n, fb, W, D, door_x, rr)
+			lamps.append(_lamp(n))
+			continue
 		WTownKit.cinder_house(w, "cinderwick", n, fb, W, D, door_x, rr, s[3])
 		if s[3]:
 			WTownKit.boil_inside(w, "cinderwick", n, fb, W, D, rr)
