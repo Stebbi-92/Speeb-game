@@ -785,6 +785,17 @@ func _piece(k: String) -> void:
 			_box(0.15, 0.4, 0.7, 0.42, wood)
 			_box(0.15, 0.28, 0.7, 0.14, wood.lightened(0.1))
 			_box(0.45, 0.42, 0.1, 0.1, Color(0.75, 0.62, 0.3))
+		"armoury":
+			# A bench, and a rack of guns standing behind it
+			_box(0.12, 0.14, 0.05, 0.42, wood.darkened(0.3))
+			_box(0.83, 0.14, 0.05, 0.42, wood.darkened(0.3))
+			_box(0.12, 0.18, 0.76, 0.04, wood.darkened(0.3))
+			for x in [0.3, 0.48, 0.66]:
+				_box(x, 0.1, 0.05, 0.36, Color(0.3, 0.31, 0.33))
+				_box(x - 0.02, 0.36, 0.09, 0.1, wood)
+			_box(0.08, 0.56, 0.84, 0.1, wood)
+			_box(0.14, 0.66, 0.07, 0.26, wood.darkened(0.2))
+			_box(0.79, 0.66, 0.07, 0.26, wood.darkened(0.2))
 		"bench":
 			_box(0.08, 0.38, 0.84, 0.1, wood)
 			_box(0.14, 0.48, 0.07, 0.4, wood.darkened(0.2))

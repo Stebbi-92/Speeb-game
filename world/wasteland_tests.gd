@@ -17525,9 +17525,9 @@ func debug_townkitshot() -> void:
 				drawn = true
 	var kit_n: Dictionary = WTownKit.count
 	# Saint Hesk's: the inner ward's houses and the quarters' (the archive), each from Hesk's kit
-	var hk := city_key()
+	var hk := town_build.city_key()
 	var hesk_houses := 0
-	for b in town_build._town_plan(hk) + _city_plan(hk):
+	for b in town_build._town_plan(hk) + town_build._city_plan(hk):
 		if b.kind == "house":
 			hesk_houses += 1
 	print("TOWNKIT houses=%d kit_houses=%d drawn=%s boil=%s hesk=%s" % [houses, int(kit_n.get(k, 0)), str(drawn), str(not bh.is_empty()),
@@ -18026,7 +18026,17 @@ func debug_armsview() -> void:
 		["bare", func(): ui._psel = ui.BARE; ui._redraw()],
 		["make", func(): ui._pslot = "barrel"; ui._psel = "long_barrel"; ui._redraw()],
 		["far", func(): ui._pslot = "stock"; ui._psel = "whalebone_stock"; ui._redraw()],
-		["big", func(): Game.ui_scale = Game.UI_SCALES.size() - 1; Game.apply_display(); ui._pslot = "sight"; ui._psel = "scope"; ui._redraw()]]
+		["big", func(): Game.ui_scale = Game.UI_SCALES.size() - 1; Game.apply_display(); ui._pslot = "sight"; ui._psel = "scope"; ui._redraw()],
+		["armoury", func():
+			Game.ui_scale = 1
+			Game.apply_display()
+			ui.close_all()
+			get_viewport().disable_3d = false
+			var fwd: Vector3 = -player.cam.global_transform.basis.z
+			fwd.y = 0.0
+			fwd = fwd.normalized()
+			builder._rq_build(1, "armoury", player.global_position + fwd * 3.2, atan2(fwd.x, fwd.z) + PI)
+			player.pitch = -0.25]]
 	for st in steps:
 		st[1].call()
 		await get_tree().create_timer(1.5).timeout
@@ -18098,4 +18108,45 @@ func debug_armsbench() -> void:
 		if src.contains('"%s"' % m) or (look != m and src.contains('"%s"' % look)):
 			drawn += 1
 	print("ARMSBENCH slots=%d fit_named=%s tried_only=%s zoom_shown=%s fitted=%s off_named=%s off=%s most=%d pictures=%d/%d" % [tiles.size(), fit_btn, tried_only, zoom_up, fitted, off_named, off, most, drawn, ArmsDB.ATTACHMENTS.size()])
+	# No word on the screen is cut short or runs past its box: every place of the gun, every part tried, at the
+	# largest text size
+	Game.ui_scale = Game.UI_SCALES.size() - 1
+	Game.apply_display()
+	var clipped: Array = []
+	for sl in ui.SLOT_ORDER:
+		for m in [""] + WArms.mounts_for("machine_gun").filter(func(x): return ArmsDB.ATTACHMENTS[x].slot == sl):
+			ui._pslot = sl
+			ui._psel = m
+			ui._redraw_now()
+			await get_tree().process_frame
+			await get_tree().process_frame
+			for l in ui._frame.find_children("*", "Label", true, false):
+				var lb := l as Label
+				if not lb.is_visible_in_tree() or lb.text == "" or lb.is_queued_for_deletion():
+					continue
+				var cut := false
+				if lb.autowrap_mode == TextServer.AUTOWRAP_OFF:
+					var fw: float = lb.get_theme_font("font").get_string_size(lb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, lb.get_theme_font_size("font_size")).x
+					cut = fw > lb.size.x + 1.0
+				else:
+					cut = lb.get_visible_line_count() < lb.get_line_count()
+				# Nor does a word sit past the edge of the tile or button it is on
+				var holder: Node = lb.get_parent()
+				while holder != null and not holder is Button and holder != ui._frame:
+					holder = holder.get_parent()
+				if holder is Button and not (holder as Button).get_global_rect().grow(1.0).encloses(lb.get_global_rect()):
+					cut = true
+				if cut and not lb.text in clipped:
+					clipped.append(lb.text)
+	Game.ui_scale = 1
+	Game.apply_display()
+	# The armoury: guns, blades and parts are made only there; some wait for the beacons
+	ui.debug_bench = false
+	var at_none: bool = ui.at_armoury()
+	builder._rq_build(1, "armoury", player.global_position + Vector3(2.5, 0, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var at_one: bool = ui.at_armoury() and ui.at_bench()
+	var shut: Array = ["revolver", "knife", "red_dot", "foregrip", "machine_gun", "scope", "minigun"].map(func(id): return ui._arm_open(id))
+	var built_open: bool = WBuildTiers.open(self, "armoury")
+	print("ARMSBENCH clipped=%d %s armoury none=%s near=%s buildable=%s open=%s" % [clipped.size(), clipped, at_none, at_one, built_open, shut])
 	get_tree().quit()
