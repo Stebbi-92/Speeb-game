@@ -1332,6 +1332,194 @@ def light_trim(out):
     save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
 
 
+# ------------------------------------------------------------------ Hearthholm and Rimefold (turf towns)
+
+TURF = [hexc("#5A4A36"), hexc("#4E4030"), hexc("#64533C")]
+GRASS = [hexc("#4E5C32"), hexc("#5A663A"), hexc("#42502C"), hexc("#66663E")]
+SAFFRON = hexc("#E2A93B")   # Hearthholm's paint (art bible)
+WOAD = hexc("#355E9E")      # Rimefold's (art bible)
+LAVA = [hexc("#2A2827"), hexc("#332F2C"), hexc("#242221"), hexc("#3A3430")]
+FROST = hexc("#DDE4EA")
+GREYSTONE = [hexc("#6E6A62"), hexc("#7A756C"), hexc("#625E57")]
+
+
+def turf_band(h, w, rng, slant=0.9):
+    """Cut turf laid in courses: earth blocks 0.25 m high, slanting alternately (a herringbone), grass
+    roots matted along each block's top, tufts hanging from the joints. Returns colour and height."""
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    x = np.ones((h, 1)) * np.arange(w)[None, :]
+    ch = 0.25 * PX
+    row = (y // ch).astype(int)
+    lean = np.where(row % 2 == 0, 1.0, -1.0) * slant / 0.9
+    u = (x + lean * (y % ch) * 0.9) % (0.35 * PX)
+    rel = (y % ch) / ch
+    bid = row * 64 + ((x + lean * (y % ch) * 0.9) // (0.35 * PX)).astype(int)
+    tone = rng.uniform(0.85, 1.12, int(bid.max()) + 2).astype(np.float32)
+    pal = np.stack(TURF)
+    hue = rng.integers(0, len(TURF), int(bid.max()) + 2)
+    col = pal[hue[np.clip(bid, 0, None)]] * tone[np.clip(bid, 0, None)][..., None] * (0.85 + 0.3 * noise(h, w, rng, 1.0)[..., None])
+    seam = smooth(np.minimum(u, 0.35 * PX - u), 0, 4)
+    col *= (0.7 + 0.3 * seam)[..., None]
+    roots = smooth(1.0 - rel, 0.75, 0.95)          # the grass side of each sod, matted at its top
+    g = np.stack(GRASS)[rng.integers(0, len(GRASS), int(bid.max()) + 2)][np.clip(bid, 0, None)]
+    col = mix(col, g * 0.8, roots * (0.5 + 0.5 * noise(h, w, rng, 0.8)))
+    tufts = smooth(noise(h, w, rng, 1.0, sx=0.2, sy=1.0), 0.6, 0.75) * smooth(rel, 0.0, 0.3) * (rel < 0.35)
+    col = mix(col, g, tufts * 0.7)
+    hgt = (1 - rel) * 0.02 + seam * 0.006 + roots * 0.004
+    return col, hgt
+
+
+def turf_roof(out, seed, stony=False):
+    """(stony: Rimefold's, thin dun turf over lava slabs, frost in the hollows)"""
+    """A turf roof, 4 m by 4 m tiling both ways, v down the slope: grass grown long and combed down the slope
+    by rain, dun and green, bare earth and moss in the wet hollows; stony: the edges of lava slabs showing
+    through where the turf is thin."""
+    rng = np.random.default_rng(seed)
+    h = w = 4 * PX
+    blades = noise(h, w, rng, 1.0, sx=1.0, sy=12.0, lo=6.0)
+    clumps = noise(h, w, rng, 2.0)
+    pal = np.stack(GRASS)
+    col = mix(pal[2], pal[3], clumps) * (0.75 + 0.4 * blades[..., None])
+    dun = smooth(noise(h, w, rng, 2.2), 0.5, 0.75)
+    col = mix(col, hexc("#8A7A56"), dun * 0.5)
+    bare = smooth(noise(h, w, rng, 1.8), 0.72, 0.85)
+    col = mix(col, TURF[1], bare * 0.7)
+    hgt = blades * 0.01 + clumps * 0.02
+    if stony:
+        bid, edge, up, n = masonry(h, w, rng, 0.4, 0.6, 0.5, 0.9, 3, tile=True)
+        col = mix(col, hexc("#7A6E52"), 0.45)                       # dun: grass burnt by frost
+        thin = smooth(noise(h, w, rng, 2.0), 0.45, 0.65) * (1 - smooth(edge, 2.0, 14.0)) + smooth(noise(h, w, rng, 1.6), 0.7, 0.8)
+        col = mix(col, LAVA[1] * (0.8 + 0.4 * noise(h, w, rng, 1.0)[..., None]), np.clip(thin, 0, 1) * 0.85)
+        col = mix(col, FROST, smooth(noise(h, w, rng, 2.0), 0.62, 0.8) * 0.5)
+        hgt = hgt + (1 - smooth(edge, 1.0, 6.0)) * -0.01
+    save(out, "roof", col, normal_from(hgt, 1.0), cavity(hgt, 4), np.clip(0.92 + 0.05 * blades, 0, 1))
+
+
+def turf_wall(out, seed, footing, foot_m, gable_tone, gable_paint, slant=0.9):
+    """A turf town's wall, 4 m wide (tiles along x) by 8 m tall, the ground at the bottom row: a footing of
+    stone to foot_m, cut turf to the eaves (3.1 m), and above them the gable of upright timber boards, smoke-
+    blackened toward the top, its edge boards (the last 0.3 m before the eaves) painted in the town's colour;
+    frost at the foot."""
+    rng = np.random.default_rng(seed)
+    h, w = 8 * PX, 4 * PX
+    col = np.zeros((h, w, 3), np.float32)
+    hgt = np.zeros((h, w), np.float32)
+    yy = (h - 1 - np.arange(h))[:, None] / PX + np.zeros((1, w), np.float32)
+    eaves = int(3.1 * PX)
+    # the gable: rows above the eaves
+    gb, gh, seam = boards_v(h - eaves, w, rng, gable_tone, 48)
+    gy = yy[:h - eaves]
+    soot = smooth(gy, 4.0, 7.0) * (0.6 + 0.4 * noise(h - eaves, w, rng, 2.0))
+    gb = mix(gb, hexc("#1A1714"), soot * 0.75)
+    col[:h - eaves] = gb
+    hgt[:h - eaves] = gh
+    # the turf
+    tb, th = turf_band(eaves, w, rng, slant)
+    col[h - eaves:] = tb
+    hgt[h - eaves:] = th
+    # the footing
+    fh = int(foot_m * PX)
+    bid, edge, up, n = masonry(fh, w, rng, 0.16, 0.26, 0.25, 0.5, 3)
+    e = edge - (noise(fh, w, rng, 1.6) - 0.5) * 8.0
+    pal = np.stack(footing)
+    hue = rng.integers(0, len(footing), n)
+    st = pal[hue[bid]] * (0.85 + 0.3 * noise(fh, w, rng, 1.0)[..., None])
+    st = mix(hexc("#2A2622"), st, smooth(e, 1.0, 4.0))
+    col[h - fh:] = st
+    hgt[h - fh:] = smooth(e, 1.0, 8.0) * 0.02
+    frost = (1 - smooth(yy, 0.0, 0.5 + 0.3 * noise(h, w, rng, 1.8))) * smooth(noise(h, w, rng, 1.0), 0.3, 0.6)
+    col = mix(col, FROST, frost * 0.6)
+    save(out, "wall", col, normal_from(hgt, 1.4), cavity(hgt, 5), np.clip(0.88 - 0.2 * frost, 0, 1))
+
+
+def turf_trim(out, seed, paint, beam_tone, stone):
+    """A turf town's trim sheet, laid out as Cinderwick's: smoke-dark beams, shutters painted in the town's
+    colour and plain boards, stone, a door in the town's colour with iron straps, iron, and the fascia (the
+    barge boards) in the town's colour."""
+    rng = np.random.default_rng(seed)
+    W = 8 * PX
+    alb = np.zeros((W, W, 3), np.float32)
+    hgt = np.zeros((W, W), np.float32)
+    rough = np.zeros((W, W), np.float32)
+    metal = np.zeros((W, W), np.float32)
+    for i in range(4):
+        c, hh, _ = wood_strip(64, W, rng, beam_tone * (0.85 + 0.08 * i))
+        alb[i * 64:(i + 1) * 64] = mix(c, hexc("#1A1714"), smooth(noise(64, W, rng, 1.8), 0.4, 0.8) * 0.4)
+        hgt[i * 64:(i + 1) * 64] = hh
+        rough[i * 64:(i + 1) * 64] = 0.8
+    c, hh, seam = wood_strip(256, W, rng, beam_tone, boards=41)
+    wear = smooth(noise(256, W, rng, 1.7) + (1 - seam) * 0.3, 0.6, 0.85)
+    alb[256:512] = mix(paint * 0.8 * (0.85 + 0.25 * noise(256, W, rng, 2.0)[..., None]), c, wear)
+    hgt[256:512] = hh
+    rough[256:512] = 0.6 + 0.2 * wear
+    c, hh, _ = wood_strip(256, W, rng, beam_tone * 0.9, boards=33)
+    alb[512:768] = c
+    hgt[512:768] = hh
+    rough[512:768] = 0.8
+    for y0, q in ((768, 128), (896, 128)):
+        bid, edge, up, n = masonry(q, W, rng, 0.2, 0.26, 0.25, 0.5, 3)
+        e = edge - (noise(q, W, rng, 1.8) - 0.5) * 6.0
+        pal = np.stack(stone)
+        hue = rng.integers(0, len(stone), n)
+        st = pal[hue[bid]] * (0.85 + 0.3 * noise(q, W, rng, 1.2)[..., None]) * (0.9 if y0 == 896 else 1.0)
+        alb[y0:y0 + q] = mix(hexc("#2A2622"), st, smooth(e, 1.0, 4.0))
+        hgt[y0:y0 + q] = smooth(e, 1.0, 8.0) * 0.015
+        rough[y0:y0 + q] = 0.88
+    dh = 576
+    xs = np.arange(W)[None, :] * np.ones((dh, 1))
+    rel = xs % (0.15 * PX)
+    seam = smooth(np.minimum(rel, 0.15 * PX - rel), 0, 3)
+    grain = noise(dh, W, rng, 1.5, sx=1.0, sy=18.0, lo=2.0)
+    up_m = 2.25 - np.arange(dh)[:, None] / PX * np.ones((1, W))
+    wear = smooth(noise(dh, W, rng, 1.6) + (1 - smooth(up_m, 0.0, 0.3)) * 0.6, 0.62, 0.86)
+    wood = mix(beam_tone * 0.8, beam_tone * 1.1, grain)
+    col = mix(paint * 0.8 * (0.82 + 0.25 * noise(dh, W, rng, 2.0)[..., None]), wood, wear) * (0.6 + 0.4 * seam)[..., None]
+    strap = np.zeros((dh, W), np.float32)
+    for at in (0.35, 1.7):
+        strap = np.maximum(strap, 1.0 - smooth(np.abs(up_m - at), 0.03, 0.04))
+    col = mix(col, IRON * (0.8 + 0.3 * noise(dh, W, rng, 1.0)[..., None]), strap)
+    alb[1024:1600] = col
+    hgt[1024:1600] = seam * 0.003 + strap * 0.004
+    rough[1024:1600] = np.clip(0.65 + 0.2 * wear - 0.3 * strap, 0, 1)
+    metal[1024:1600] = strap * 0.7
+    ih = 192
+    rust = smooth(noise(ih, W, rng, 2.0), 0.5, 0.8)
+    alb[1600:1792] = mix(IRON * (0.85 + 0.3 * noise(ih, W, rng, 0.7)[..., None]), hexc("#5A4436"), rust * 0.4)
+    rough[1600:1792] = 0.6 + 0.3 * rust
+    metal[1600:1792] = 0.8 * (1 - rust)
+    eh = 256
+    c, hh, _ = wood_strip(eh, W, rng, beam_tone, knots=False)
+    wear = smooth(noise(eh, W, rng, 1.7), 0.55, 0.85)
+    alb[1792:] = mix(paint * 0.8 * (0.85 + 0.2 * noise(eh, W, rng, 2.0)[..., None]), c, wear)
+    hgt[1792:] = hh
+    rough[1792:] = 0.65
+    save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
+
+
+def hearth_wall(out):
+    turf_wall(out, 131, GREYSTONE, 0.6, TIMBER[0] * 1.05, SAFFRON)
+
+
+def hearth_roof(out):
+    turf_roof(out, 133)
+
+
+def hearth_trim(out):
+    turf_trim(out, 137, SAFFRON, TIMBER[0] * 1.05, GREYSTONE)
+
+
+def rime_wall(out):
+    turf_wall(out, 141, LAVA, 2.1, TIMBER[1] * 0.9, WOAD, slant=0.0)   # lava stone to the sills' top, sods stacked level
+
+
+def rime_roof(out):
+    turf_roof(out, 143, stony=True)
+
+
+def rime_trim(out):
+    turf_trim(out, 147, WOAD, TIMBER[1] * 0.9, LAVA)
+
+
 # ------------------------------------------------------------------ rugs
 
 # The bible's bright cloth: madder, indigo, ochre, a sea green, undyed cream, soot black
@@ -1501,6 +1689,8 @@ TOWNS = {
     "gallowmere": [gallow_wall, gallow_roof, gallow_trim],
     "emberhollow": [ember_wall, ember_roof, ember_trim],
     "lastlight": [light_wall, light_roof, light_trim],
+    "hearthholm": [hearth_wall, hearth_roof, hearth_trim],
+    "rimefold": [rime_wall, rime_roof, rime_trim],
     "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
     "shop": [shop_cloth, shop_goods],   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
 }

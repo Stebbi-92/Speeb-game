@@ -19,6 +19,8 @@ const STYLE := {
 	"gallowmere": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"emberhollow": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"lastlight": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"hearthholm": {"parts": ["wall", "roof", "trim"], "vh": 8.0},
+	"rimefold": {"parts": ["wall", "roof", "trim"], "vh": 8.0},
 	"shop": {"parts": ["cloth", "goods"], "vh": 4.0},   # (no town: the shops' awnings and goods, for every kit town)
 }
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
@@ -996,6 +998,19 @@ const PLAIN := {
 		"lintel": "quoin2", "sill": "quoin", "frame": "beam4", "shutter": "boards_a",
 		"door_lintel": "quoin2", "door_post": "beam2", "threshold": "quoin",
 		"under": "boards_b", "cap": "eave", "chimney": 0.6, "pot": "iron",   # (a brass-capped flue)
+	},	"hearthholm": {
+		"pitch": 0.9, "eave": 0.3, "verge": 0.3,                    # turf, steep enough to shed the rain, timber gables
+		"corner": "none", "corner_strip": "quoin", "plate": "beam4",
+		"lintel": "beam3", "sill": "beam2", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam", "chimney": 0.6, "pot": "iron",
+	},
+	"rimefold": {
+		"pitch": 0.9, "eave": 0.3, "verge": 0.3,                    # turf, steep enough to shed the rain, timber gables
+		"corner": "none", "corner_strip": "quoin", "plate": "beam4",
+		"lintel": "beam3", "sill": "beam2", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam", "chimney": 0.6, "pot": "iron",
 	},
 }
 
