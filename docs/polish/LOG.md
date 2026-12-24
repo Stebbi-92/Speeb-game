@@ -221,3 +221,10 @@ result: **236 pass, 9 fail**.
 
 - They are drawn on see-through puffs (mist, foe smoke, fire smoke, dust, steam), not on the sky. The engine's proximity fade is `smoothstep` with its first edge above its second, which shaders leave undefined; `LesserSpeeb.soften` had put it on every puff since 0.29. With that one line's clamping taken away on purpose, the software renderer draws the same overlapping black and white arcs as Stefan's screenshot of 20 December. Not seen on a 3070 itself: Stefan's card has to confirm it.
 - `soften` now gives `world/soft_puff.gdshader`, with the edges in order and the thickness held from 0 to 1. On the software renderer the picture is the same to the pixel as the engine's own. Five other shaders had `smoothstep` the wrong way round and are put right. `tools/sky_check.sh` looks for both.
+
+## 19. Release 0.42.0-alpha (24 December 2026)
+
+- Many threads' work since 0.41 (about 100 commits): death that matters, skills by kind, the Armoury, town kits for every town, town sounds and townsfolk chatter, the UI kit, the folk's textures, tales that teach, night prowlers, vigils, grenades in the pack, Godot 4.6.3 and Jolt.
+- Built at Stefan's word so he can bench the raid on the released game (raid passes: PR 70, 79, 89, 100).
+- The engine moved from 4.3 to 4.6.3, so packs are now `godot4.6-rtc1`: a 0.41 game finds no pack for itself and fetches the whole game once.
+- Before the release: old saves from 0.38 on load; known failures on main (beasts5, coast, tells) are unchanged.

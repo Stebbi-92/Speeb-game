@@ -119,8 +119,16 @@ func _smoke(at: Vector3) -> void:
 	p.color_ramp = g
 	p.visibility_aabb = AABB(Vector3(-60, 0, -60), Vector3(120, 160, 120))
 	m.disable_fog = false
-	p.position = at
-	w.add_child(p)
+	# Drawn and moved on the card (a CPU plume in every town would cost the frame), and smoking at meal
+	# times only: see smoke_on. A works chimney stands far above its foot.
+	var gp := GPUParticles3D.new()
+	gp.convert_from_particles(p)
+	p.free()
+	gp.position = at
+	w.add_child(gp)
+	var works: bool = at.y - float(w.terrain.height_at(at.x, at.z)) > 9.0 if w.get("terrain") else false
+	_smokes.append([gp, works, randf_range(-0.4, 0.4)])
+	gp.emitting = smoke_on(float(w.clock), works, 0.0)
 
 
 func _hut(p: Vector3, yaw: float, rr: RandomNumberGenerator) -> void:
@@ -450,6 +458,10 @@ var town_doors: Array = []   ## [a step outside a house's door, a step inside it
 
 
 func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
+	if k != _smoke_town:
+		# (each town has its own few chimneys smoking, not the first three built in the world)
+		_smoke_town = k
+		_town_smokes = 0
 	if not b.kind in ["house", "inn"]:
 		_town_extra(k, c, b)
 		return
@@ -598,6 +610,7 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 	lamp.omni_range = 8.0 if inn else 5.5
 	lamp.position = Vector3(0, 2.4, 0)
 	n.add_child(lamp)
+	_keep_lamp(lamp, inn, rr)
 	if inn:
 		if kit and WTownKit.inn_kit(k):
 			n.set_meta("inn_sign", WTownKit.inn_sign(self, k, n, fb, W, D, door_x, rr))
@@ -646,6 +659,73 @@ func _furnish_more(n: Node3D, W: float, D: float, flip: float, door_x: float) ->
 
 
 var _town_smokes := 0
+var _smoke_town := ""
+
+## Windows tell the hour (art bible, Light and air): each house's lamp is lit from dusk until its people go
+## to bed, dark after, and lit again a while before dawn for the early risers; by day it only fills the
+## room a little. The inn keeps its light late. Past 30 m a lamp fades out (the light budget of a town at
+## night), so only the houses about the pilgrim light the ground.
+var _lamps: Array = []   ## [light, full energy, dusk, bed, wake, lit state]
+
+
+func _keep_lamp(lamp: OmniLight3D, inn: bool, rr: RandomNumberGenerator) -> void:
+	lamp.distance_fade_enabled = true
+	lamp.distance_fade_begin = 30.0
+	lamp.distance_fade_length = 12.0
+	var dusk := rr.randf_range(17.8, 18.8)
+	var bed := 25.5 if inn else rr.randf_range(21.0, 23.6)   # (past 24: after midnight)
+	var wake := rr.randf_range(4.8, 6.2) if rr.randf() < 0.6 else 99.0   # some rise before the light
+	_lamps.append([lamp, lamp.light_energy, dusk, bed, wake, -1])
+
+
+## The lamp's state at hour h: 2 lit, 1 dim day light, 0 dark (asleep)
+static func lamp_state(h: float, dusk: float, bed: float, wake: float) -> int:
+	if h >= dusk or h < bed - 24.0:
+		return 2 if h < bed or h < bed - 24.0 else 0
+	if h >= 6.8:
+		return 1
+	return 2 if h >= wake else 0
+
+
+## Once a second: the town's lamps, and the chimneys that smoke at meal times
+func lights_tick() -> void:
+	var h := float(w.clock)
+	var i := 0
+	while i < _lamps.size():
+		var e: Array = _lamps[i]
+		var l: OmniLight3D = e[0]
+		if not is_instance_valid(l):
+			_lamps.remove_at(i)
+			continue
+		var st := lamp_state(h, e[2], e[3], e[4])
+		if st != int(e[5]):
+			e[5] = st
+			l.visible = st > 0
+			l.light_energy = float(e[1]) * (1.0 if st == 2 else 0.45)
+		i += 1
+	i = 0
+	while i < _smokes.size():
+		var sm: Array = _smokes[i]
+		var p: GPUParticles3D = sm[0]
+		if not is_instance_valid(p):
+			_smokes.remove_at(i)
+			continue
+		var on := smoke_on(h, bool(sm[1]), float(sm[2]))
+		if p.emitting != on:
+			p.emitting = on
+		i += 1
+
+
+## Smoke rises at meal times (dawn, midday, dusk: the day books' meals); the boiling house's works chimney
+## all the working day. j shifts each house's meals a little.
+static func smoke_on(h: float, works: bool, j: float) -> bool:
+	if works:
+		return h >= 6.0 and h < 20.0
+	h -= j
+	return (h >= 5.8 and h < 8.2) or (h >= 11.6 and h < 13.2) or (h >= 17.8 and h < 20.6)
+
+
+var _smokes: Array = []   ## [particles, works chimney, meal shift]
 
 
 ## A house's roof: thatch or planks pitched over it, a flat top behind a low parapet, or a rusted lean-to.

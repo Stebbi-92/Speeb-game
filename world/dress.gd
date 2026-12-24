@@ -786,6 +786,32 @@ static func town(w, k: String, c: Vector3, r: float, plan: Array, folk: Array) -
 			taken.append(off)
 			tents += 1
 			tent(w, n, Vector3(off.x, w.terrain.height_at(c.x + off.x, c.z + off.y) - c.y, off.y), atan2(-off.x, -off.y), rr)
+	if k == "cinderwick":
+		# What the town makes, out where it is made (art bible, Places): salt pans drying in the sun, heaps of
+		# salt raked out of them, the sacks it goes away in
+		var pans := 0
+		for t in 120:
+			if pans >= 3:
+				break
+			var a := rr.randf() * TAU
+			var off := Vector2(cos(a), sin(a)) * rr.randf_range(r * 0.35, r * 0.7)
+			if not clear.call(off, 2.4):
+				continue
+			taken.append(off)
+			pans += 1
+			brine_pan(w, n, Vector3(off.x, w.terrain.height_at(c.x + off.x, c.z + off.y) - c.y, off.y), atan2(-off.x, -off.y), rr)
+	# Washing hung out between two posts: a town without it looks like a set (art bible, Places)
+	var lines := 0
+	for t in 80:
+		if lines >= (3 if k == "cinderwick" else 2):
+			break
+		var a := rr.randf() * TAU
+		var off := Vector2(cos(a), sin(a)) * rr.randf_range(r * 0.3, r * 0.75)
+		if not clear.call(off, 2.0):
+			continue
+		taken.append(off)
+		lines += 1
+		washing(w, n, Vector3(off.x, w.terrain.height_at(c.x + off.x, c.z + off.y) - c.y, off.y), atan2(-off.x, -off.y) + PI * 0.5, k, rr)
 	for ring in [["square", 3.4, 5.4, 7], ["wall", r - 2.4, r - 1.5, 16]]:
 		var list: Array = look[ring[0]]
 		var want: int = ring[3]
@@ -2293,3 +2319,72 @@ static func dry_well(w, n: Node3D, rr: RandomNumberGenerator) -> void:
 		var a := rr.randf() * TAU
 		_drift(w, n, ground(w, n, Vector3(cos(a), 0, sin(a)) * rr.randf_range(3.0, 5.0)), rr.randf_range(1.0, 1.6), a)
 	scatter(w, n, "dunes", rr, 3, 6.5, 10.0)
+
+
+static var _brine: StandardMaterial3D
+static var _salt: StandardMaterial3D
+static var _iron: StandardMaterial3D
+
+
+## A salt pan of Cinderwick: a shallow iron pan on stone footings, its brine gone white at the edges where
+## the salt comes, a heap of salt raked out beside it and a rake laid across.
+static func brine_pan(w, n: Node3D, at: Vector3, yaw: float, rr: RandomNumberGenerator) -> void:
+	if _brine == null:
+		_brine = w.mat(Color(0.72, 0.76, 0.76), 0.12, 0.25, 0.6)
+		_salt = w.mat(Color(0.93, 0.92, 0.88), 1.0, 0.35, 0.5)
+		_iron = w.mat(Color(0.2, 0.17, 0.15), 0.6, 0.4, 0.3, 0.5)
+	var t := Node3D.new()
+	n.add_child(t)
+	t.position = at
+	t.rotation.y = yaw + rr.randf_range(-0.3, 0.3)
+	var pw := rr.randf_range(2.2, 2.8)
+	var pd := rr.randf_range(1.4, 1.8)
+	for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		_own(t, w.box(Vector3(q.x * (pw * 0.5 - 0.2), 0.12, q.y * (pd * 0.5 - 0.2)), Vector3(0.35, 0.3, 0.35), w._m.stone, false))
+	_own(t, w.box(Vector3(0, 0.3, 0), Vector3(pw, 0.06, pd), _iron, true))
+	for side in [-1.0, 1.0]:
+		_own(t, w.box(Vector3(0, 0.39, side * pd * 0.5), Vector3(pw, 0.14, 0.05), _iron, false))
+		_own(t, w.box(Vector3(side * pw * 0.5, 0.39, 0), Vector3(0.05, 0.14, pd), _iron, false))
+	_own(t, w.box(Vector3(0, 0.38, 0), Vector3(pw - 0.1, 0.02, pd - 0.1), _brine, false))
+	# the crust creeping in from the rim
+	for side in [-1.0, 1.0]:
+		_own(t, w.box(Vector3(0, 0.395, side * (pd * 0.5 - 0.16)), Vector3(pw - 0.14, 0.012, 0.22), _salt, false))
+	var heap: MeshInstance3D = w.cyl(Vector3.ZERO, 0.02, 0.55, _salt, false, -1.0, 10)
+	(heap.mesh as CylinderMesh).bottom_radius = 0.6
+	_own(t, heap)
+	heap.position = Vector3(pw * 0.5 + 0.8, 0.27, rr.randf_range(-0.3, 0.3))
+	var rake: MeshInstance3D = w.box(Vector3(0, 0.48, 0), Vector3(0.04, 0.04, 1.8), w._m.darkwood, false)
+	_own(t, rake)
+	rake.rotation.y = rr.randf_range(0.6, 1.0)
+
+
+static var _line_mats: Dictionary = {}
+
+
+## A washing line: two posts, a cord between them, and the day's washing pegged out, in the town's colours.
+static func washing(w, n: Node3D, at: Vector3, yaw: float, k: String, rr: RandomNumberGenerator) -> void:
+	var t := Node3D.new()
+	n.add_child(t)
+	t.position = at
+	t.rotation.y = yaw
+	var span := rr.randf_range(3.0, 4.2)
+	for side in [-1.0, 1.0]:
+		_own(t, w.box(Vector3(side * span * 0.5, 0.95, 0), Vector3(0.09, 1.9, 0.09), w._m.darkwood, false))
+	_own(t, w.box(Vector3(0, 1.82, 0), Vector3(span, 0.015, 0.015), w._m.darkwood, false))
+	var cols: Array = [Color(0.8, 0.76, 0.66), Color(0.72, 0.26, 0.18), Color(0.55, 0.5, 0.44), Color(0.85, 0.82, 0.75)] if k == "cinderwick" \
+			else [Color(0.8, 0.76, 0.66), Color(0.5, 0.46, 0.4), Color(0.62, 0.58, 0.5)]
+	var x := -span * 0.5 + 0.35
+	while x < span * 0.5 - 0.4:
+		var cw := rr.randf_range(0.3, 0.7)
+		var ch := rr.randf_range(0.35, 0.75)
+		var c: Color = cols[rr.randi() % cols.size()]
+		var key := str(c)
+		if not _line_mats.has(key):
+			var m: StandardMaterial3D = w.mat(c, 1.0, 0.3, 0.4)
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_line_mats[key] = m
+		var cloth: MeshInstance3D = w.box(Vector3(x + cw * 0.5, 1.8 - ch * 0.5, 0), Vector3(cw, ch, 0.01), _line_mats[key], false)
+		_own(t, cloth)
+		cloth.rotation.x = rr.randf_range(-0.12, 0.12)   # the wind in it
+		x += cw + rr.randf_range(0.08, 0.3)
+
