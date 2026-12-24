@@ -17025,7 +17025,7 @@ func debug_balance() -> void:
 func debug_city_view() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
-	var k := city_key()
+	var k := town_build.city_key()
 	var c := gpos(WPlaces.spos(k))
 	clock = 10.5
 	var at := func(p: Vector2, h: float) -> Vector3: return c + Vector3(p.x, terrain.height_at(c.x + p.x, c.z + p.y) - c.y + h, p.y)
@@ -17523,7 +17523,15 @@ func debug_townkitshot() -> void:
 		for si in am.get_surface_count():
 			if am.surface_get_material(si) == wall_m or (mi as MeshInstance3D).get_surface_override_material(si) == wall_m or (mi as MeshInstance3D).material_override == wall_m:
 				drawn = true
-	print("TOWNKIT houses=%d kit_houses=%d drawn=%s boil=%s" % [houses, WTownKit.built.size(), str(drawn), str(not bh.is_empty())])
+	var kit_n: Dictionary = WTownKit.count
+	# Saint Hesk's: the inner ward's houses and the quarters' (the archive), each from Hesk's kit
+	var hk := city_key()
+	var hesk_houses := 0
+	for b in town_build._town_plan(hk) + _city_plan(hk):
+		if b.kind == "house":
+			hesk_houses += 1
+	print("TOWNKIT houses=%d kit_houses=%d drawn=%s boil=%s hesk=%s" % [houses, int(kit_n.get(k, 0)), str(drawn), str(not bh.is_empty()),
+		str(hesk_houses > 0 and int(kit_n.get(hk, 0)) == hesk_houses)])
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
@@ -17980,4 +17988,66 @@ func debug_lostvoice() -> void:
 	add_child(tf)
 	var home_voice: bool = tf._voice.voice == "lost.hiding" and tf.crowd.is_empty()
 	print("LOSTVOICE sorts=%d checked=%s missing=%d home_voice=%s %s" % [sorts.size(), checked > 100, missing.size(), home_voice, str(missing.slice(0, 3))])
+
+
+## Test: a Saint Hesk's townhouse (WTownKit.hesk_house), built in the air over the pilgrim: walked up its stair
+## from the ground floor, the pilgrim stands on the upper floor; walked at the stair's side, it is stopped.
+func debug_heskstair() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var results := []
+	for spec in [[6.0, 6.0, 11], [9.0, 6.0, 12], [6.0, 9.0, 15]]:
+		var W: float = spec[0]
+		var D: float = spec[1]
+		var base: Vector3 = player.global_position + Vector3(0, 80, 0)
+		var n := Node3D.new()
+		add_child(n)
+		n.global_position = base
+		var fb := StaticBody3D.new()
+		n.add_child(fb)
+		builder._part(n, fb, Vector3(W + 0.4, 1.0, D + 0.4), Vector3(0, -0.52, 0), _m.stone, false)
+		var rr := RandomNumberGenerator.new()
+		rr.seed = int(spec[2])
+		WTownKit.hesk_house(town_build, "hesk", n, fb, W, D, 0.0, rr)
+		WTownKit.hesk_inside(town_build, n, W, D, rr)
+		var s: float = n.get_meta("hesk_stair")
+		var st := WTownKit._hesk_stair(W, D, s)
+		var zc: float = (float(st[2]) + float(st[3])) * 0.5
+		await get_tree().physics_frame
+		# Up the stair
+		player.place(base + Vector3(float(st[0]) - s * 0.7, 0.3, zc), 0.0)
+		player.yaw = atan2(-s, 0.0)
+		player.rotation.y = player.yaw
+		await get_tree().create_timer(0.4).timeout
+		Input.action_press("move_forward")
+		var t := 0.0
+		var up := false
+		while t < 6.0:
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+			var lp: Vector3 = player.global_position - base
+			if lp.y > WTownKit.HK_FLOOR - 0.1 and s * lp.x > s * float(st[1]) + 0.2:
+				up = true
+				break
+		Input.action_release("move_forward")
+		await get_tree().create_timer(0.5).timeout
+		var lp2: Vector3 = player.global_position - base
+		var stays: bool = lp2.y > WTownKit.HK_FLOOR - 0.1
+		# Into the stair's side from the room: stopped by it
+		player.place(base + Vector3((float(st[0]) + float(st[1])) * 0.5, 0.3, float(st[3]) + 1.2), 0.0)
+		player.yaw = 0.0
+		player.rotation.y = 0.0
+		await get_tree().create_timer(0.4).timeout
+		Input.action_press("move_forward")
+		await get_tree().create_timer(1.5).timeout
+		Input.action_release("move_forward")
+		var lp3: Vector3 = player.global_position - base
+		var blocked: bool = lp3.z > float(st[3]) - 0.05 or lp3.y > 0.5
+		results.append("%s/%s/%s" % [str(up), str(stays), str(blocked)])
+		print("HESKSTAIR_ONE W=%.0f D=%.0f s=%.0f end=%s side_end=%s" % [W, D, s, str(lp2), str(lp3)])
+		n.queue_free()
+		await get_tree().physics_frame
+	print("HESKSTAIR %s" % " ".join(results))
 	get_tree().quit()
