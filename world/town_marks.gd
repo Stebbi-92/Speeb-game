@@ -13,6 +13,7 @@ extends RefCounted
 ## Ember Hollow: the pit-head: its frame and wheel over the railed shaft lit orange from below, the winding house.
 ## Last Light: the one very tall, thin tower, its small steady lamp at the top.
 ## Hearthholm: the great turf hall built round the hot spring.
+## Rimefold: the ice-iron forge, open to the town under its turf roof.
 
 const MARKS := {
 	"lanternwell": 8.5,
@@ -22,6 +23,7 @@ const MARKS := {
 	"emberhollow": 7.5,
 	"lastlight": 4.5,
 	"hearthholm": 8.0,
+	"rimefold": 6.0,
 }
 
 const T := WTownKit.T
@@ -55,6 +57,8 @@ static func door_in(k: String) -> Vector3:
 			return Vector3(0, 0, 2.3)
 		"hearthholm":
 			return Vector3(1.5, 0, 3.9)
+		"rimefold":
+			return Vector3(-1.6, 0, 2.6)
 	return Vector3.INF
 
 
@@ -78,6 +82,8 @@ static func build(w, k: String, n: Node3D, fb: StaticBody3D, rr: RandomNumberGen
 			_lamp_tower(w, k, n, fb, m, rr)
 		"hearthholm":
 			_spring_hall(w, k, n, fb, m, rr)
+		"rimefold":
+			_ice_forge(w, k, n, fb, m, rr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m.commit(WTownKit.mats(k))
 	mi.name = "Mark"
@@ -1156,3 +1162,108 @@ static func _spring_hall(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.
 	hl.omni_range = 7.0
 	hl.position = Vector3(tx - 1.0, 2.5, 0)
 	n.add_child(hl)
+
+
+# ------------------------------------------------------------------ Rimefold
+
+## The ice-iron forge: three walls of black lava stone and turf, its front open to the town between two posts of
+## woad-blue timber, a steep turf roof over it. At the back is the forge itself, a hearth of lava blocks with its
+## coals glowing and a hood and stack up through the roof, smoke and forge steam. Before it stand the anvil on
+## its stump, the bellows, the quench trough with rime-ice floating in it, bars of pale ice-iron stacked by the
+## wall, and the smith's tools hung on the side wall.
+static func _ice_forge(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.Mesher, rr: RandomNumberGenerator) -> void:
+	var sty: Dictionary = WTownKit.PLAIN[k]
+	var T := WTownKit.T
+	var H := WTownKit.H
+	var W := 7.0
+	var D := 5.2
+	var xo := W * 0.5 + T * 0.5
+	var zo := D * 0.5 + T * 0.5
+	var pitch: float = sty.pitch
+	slab(w, n, m, fb, -xo - 0.15, xo + 0.15, -zo - 0.15, zo + 0.6, "quoin", rr)
+	WTownKit._wall(m, fb, Vector3(xo, 0, -D * 0.5), Vector3.LEFT, Vector3.FORWARD, 2.0 * xo, 0.0, [], 1.3)
+	WTownKit._wall(m, fb, Vector3(W * 0.5, 0, D * 0.5 + T * 0.5), Vector3.FORWARD, Vector3.RIGHT, D, zo * pitch, [], 2.1)
+	WTownKit._wall(m, fb, Vector3(-W * 0.5, 0, -D * 0.5 + T * 0.5 - T), Vector3.BACK, Vector3.LEFT, D, zo * pitch, [], 3.7)
+	# the open front: two posts and the beam over it, the side walls' ends capped
+	for sx in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), Vector3(sx * (W * 0.5 - 0.05), H * 0.5, D * 0.5 + 0.1)), Vector3(0.3, H, 0.3), 0.03, "boards_a", rr.randf())
+		WTownKit.fb_box(fb, Vector3(0.3, H, 0.3), Vector3(sx * (W * 0.5 - 0.05), H * 0.5, D * 0.5 + 0.1))
+	m.cbox(Transform3D(Basis(), Vector3(0, H + 0.05, D * 0.5 + 0.1)), Vector3(2.0 * xo, 0.3, 0.3), 0.03, "boards_a", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(0, H + 0.05, -D * 0.5)), Vector3(2.0 * xo, 0.14, T + 0.06), 0.03, sty.plate, rr.randf())
+	var roof_top := WTownKit._roof(m, xo, zo, H, pitch, float(sty.eave), float(sty.verge), sty.under, sty.cap, rr)
+	# the forge: a hearth of lava blocks, its coals, the hood and the stack through the roof
+	var fz := -D * 0.5 + 0.75
+	for i in 3:
+		for j in 2:
+			m.cbox(Transform3D(Basis(Vector3.UP, rr.randf_range(-0.03, 0.03)), Vector3(-0.55 + i * 0.55, 0.2 + j * 0.4, fz)), Vector3(0.53, 0.38, 1.0), 0.05, "quoin" if (i + j) % 2 else "quoin2", rr.randf())
+	WTownKit.fb_box(fb, Vector3(1.65, 0.8, 1.0), Vector3(0, 0.4, fz))
+	var coals := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.1, 0.08, 0.6)
+	coals.mesh = bm
+	var em := StandardMaterial3D.new()
+	em.albedo_color = Color(1.0, 0.4, 0.12)
+	em.emission_enabled = true
+	em.emission = Color(1.0, 0.38, 0.1)
+	em.emission_energy_multiplier = 2.5
+	coals.material_override = em
+	coals.position = Vector3(0, 0.83, fz)
+	coals.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(coals)
+	var fl := OmniLight3D.new()
+	fl.light_color = Color(1.0, 0.5, 0.22)
+	fl.light_energy = 1.6
+	fl.omni_range = 6.5
+	fl.position = Vector3(0, 1.4, fz + 0.6)
+	n.add_child(fl)
+	var hood_y := 2.0
+	m.cbox(Transform3D(Basis(), Vector3(0, hood_y, fz - 0.05)), Vector3(1.5, 0.5, 0.95), 0.06, "quoin2", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(0, hood_y + 0.45, fz - 0.15)), Vector3(1.0, 0.4, 0.7), 0.05, "quoin", rr.randf())
+	var stack_top := roof_top + 0.9
+	var ns := int(ceil((stack_top - hood_y - 0.65) / 0.42))
+	for i in ns:
+		var y := hood_y + 0.65 + (i + 0.5) * (stack_top - hood_y - 0.65) / ns
+		m.col = Color(1, 1, 1).darkened(clampf(float(i - ns + 3) / 3.0, 0.0, 1.0) * 0.5)
+		m.cbox(Transform3D(Basis(Vector3.UP, rr.randf_range(-0.03, 0.03)), Vector3(0, y, fz - 0.2)), Vector3(0.62, (stack_top - hood_y - 0.65) / ns - 0.012, 0.62), 0.03, "quoin" if i % 2 else "quoin2", rr.randf())
+	m.col = Color.WHITE
+	if w._town_smokes < 3:
+		w._town_smokes += 1
+		w._smoke(n.position + Vector3(0, stack_top + 0.25, fz - 0.2).rotated(Vector3.UP, n.rotation.y))
+	# the bellows by the hearth, the anvil on its stump, the quench trough with its ice, the bars, the tools
+	m.cbox(Transform3D(Basis(Vector3.RIGHT, 0.15), Vector3(1.35, 0.75, fz)), Vector3(0.6, 0.22, 0.9), 0.05, "boards_b", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(1.35, 0.35, fz)), Vector3(0.12, 0.7, 0.12), 0.02, "beam2", rr.randf())
+	m.cbox(Transform3D(Basis(Vector3.BACK, 0.25), Vector3(1.6, 1.15, fz)), Vector3(0.05, 0.8, 0.05), 0.0, "beam2")
+	WTownKit.fb_box(fb, Vector3(0.6, 0.9, 0.9), Vector3(1.35, 0.45, fz))
+	var ac := Vector3(-0.3, 0, 0.35)
+	m.cbox(Transform3D(Basis(Vector3.UP, 0.3), ac + Vector3(0, 0.3, 0)), Vector3(0.5, 0.6, 0.5), 0.06, "beam", rr.randf())
+	m.cbox(Transform3D(Basis(Vector3.UP, 0.3), ac + Vector3(0, 0.7, 0)), Vector3(0.62, 0.2, 0.24), 0.03, "iron")
+	m.cbox(Transform3D(Basis(Vector3.UP, 0.3), ac + Vector3(0.38, 0.75, 0.11)), Vector3(0.22, 0.1, 0.14), 0.03, "iron")
+	WTownKit.fb_box(fb, Vector3(0.65, 0.8, 0.5), ac + Vector3(0, 0.4, 0))
+	var tc := Vector3(-2.3, 0, -0.6)
+	for e in [[Vector3(0, 0.3, 0.4), Vector3(1.4, 0.6, 0.08)], [Vector3(0, 0.3, -0.4), Vector3(1.4, 0.6, 0.08)], [Vector3(0.68, 0.3, 0), Vector3(0.08, 0.6, 0.8)], [Vector3(-0.68, 0.3, 0), Vector3(0.08, 0.6, 0.8)], [Vector3(0, 0.04, 0), Vector3(1.4, 0.08, 0.8)]]:
+		m.cbox(Transform3D(Basis(), tc + (e[0] as Vector3)), e[1], 0.01, "boards_b", rr.randf())
+	WTownKit.fb_box(fb, Vector3(1.45, 0.6, 0.85), tc + Vector3(0, 0.3, 0))
+	var water := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(1.3, 0.72)
+	water.mesh = qm
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.16, 0.24, 0.3)
+	wm.roughness = 0.05
+	water.material_override = wm
+	water.rotation.x = -PI * 0.5
+	water.position = tc + Vector3(0, 0.5, 0)
+	n.add_child(water)
+	m.col = Color(1.3, 1.45, 1.6)
+	for i in 4:
+		m.cbox(Transform3D(Basis(Vector3.UP, rr.randf() * TAU) * Basis(Vector3.RIGHT, rr.randf_range(-0.3, 0.3)), tc + Vector3(rr.randf_range(-0.45, 0.45), 0.52, rr.randf_range(-0.2, 0.2))), Vector3(rr.randf_range(0.12, 0.25), 0.07, rr.randf_range(0.1, 0.2)), 0.03, "quoin", rr.randf())
+	# ice-iron, pale and blue, stacked in bars against the side wall
+	m.col = Color(0.95, 1.1, 1.3)
+	for i in 9:
+		m.cbox(Transform3D(Basis(Vector3.UP, rr.randf_range(-0.04, 0.04)), Vector3(W * 0.5 - 0.35, 0.05 + (i / 3) * 0.08, 0.5 + (i % 3) * 0.14)), Vector3(0.1, 0.07, 1.2), 0.01, "iron", rr.randf())
+	m.col = Color.WHITE
+	for i in 5:
+		var tx := -1.6 + i * 0.4
+		m.cbox(Transform3D(Basis(), Vector3(-W * 0.5 + 0.08, 2.0, tx)), Vector3(0.04, 0.04, 0.3), 0.0, "beam2")
+		m.cbox(Transform3D(Basis(Vector3.RIGHT, rr.randf_range(-0.1, 0.1)), Vector3(-W * 0.5 + 0.12, 1.65, tx + 0.12)), Vector3(0.04, 0.6, 0.04), 0.0, "iron")
+	m.cbox(Transform3D(Basis(), Vector3(-W * 0.5 + 0.1, 2.05, -0.8)), Vector3(0.05, 0.08, 2.4), 0.01, "beam", rr.randf())
