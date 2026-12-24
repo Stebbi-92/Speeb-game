@@ -182,12 +182,12 @@ func land_of(k: String) -> String:
 
 ## Whether a town has a good dawn today: its roads are safe, it is fed and its hearth burns.
 func good(k: String) -> bool:
-	return w.safety_of(k) >= SAFE_AT and fed(k) and hearth_lit(k)
+	return w.town_roads.safety_of(k) >= SAFE_AT and fed(k) and hearth_lit(k)
 
 
 ## Fed: the caravans run between safe towns and its fields bear, except in the lean Salt Frost.
 func fed(k: String) -> bool:
-	return w.safety_of(k) >= SAFE_AT and WWeather.season_of(int(w.day)) != LEAN
+	return w.town_roads.safety_of(k) >= SAFE_AT and WWeather.season_of(int(w.day)) != LEAN
 
 
 ## Every town keeps its hearth lit; a town that is not drawn (a server with no one near) still has one.

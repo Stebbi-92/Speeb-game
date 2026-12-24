@@ -330,6 +330,105 @@ def read_quests():
     return lines
 
 
+# ---------------------------------------------------------------------------------------------- the found
+# The lost one of a town's "Finding <name>" work (world/lost_soul.gd, bible Road lines 11, approved Dec 24): one voice
+# for each way of being lost, since any of twelve names may be any of them. The bible gives an age range and no sex;
+# each voice is fixed to one, written from the bible's "Voice:" line.
+LOST_VOICES = {
+    "hurt": "A 32-year-old man, a scavenger, worn out and in pain after two nights in a hole with a swollen ankle; "
+            "the breath short and catching; relief breaking through the pain.",
+    "hiding": "A 24-year-old woman, a scavenger, whispering at first, jumpy and quick, hoarse from two nights of keeping silent.",
+    "lost": "A 41-year-old man, a scavenger, dry-throated from the dust, talking too much and too fast from relief.",
+    "waiting": "A 20-year-old woman, a scavenger, flat and tired, the hope dropping out of her voice on the first line.",
+}
+
+
+def _gd_literal(src: str, name: str):
+    """A GDScript const of plain strings, lists and dicts, read as Python."""
+    import ast
+    i = src.index(f"const {name} := ")
+    j = i + len(f"const {name} := ")
+    depth, k = 0, j
+    while True:
+        ch = src[k]
+        if ch == '"':
+            k += 1
+            while src[k] != '"':
+                k += 2 if src[k] == "\\" else 1
+        elif ch in "[{":
+            depth += 1
+        elif ch in "]}":
+            depth -= 1
+            if depth == 0:
+                break
+        k += 1
+    return ast.literal_eval(src[j:k + 1])
+
+
+def pieces(text: str) -> list[str]:
+    """As WVoices.pieces: the paragraphs a line is recorded in."""
+    out = []
+    for p in text.split("\n\n"):
+        p = p.replace("\n", " ").strip()
+        if p.startswith("(") and p.endswith(")"):
+            continue
+        if len(p) >= 2 and p[0] == '"' and p[-1] == '"':
+            p = p[1:-1].strip()
+        if p:
+            out.append(p)
+    return out
+
+
+def lost_fill(t: str, f: dict) -> str:
+    """As WLost.fill."""
+    for k, v in f.items():
+        t = t.replace("{%s}" % k, v)
+    d = f.get("dir", "")
+    if d:
+        up = d[0].upper() + d[1:]
+        t = t.replace(". " + d, ". " + up).replace("\n" + d, "\n" + up)
+    return t[:1].upper() + t[1:] if t else t
+
+
+def read_lost(people) -> list[tuple[str, str, int]]:
+    """(sort, piece, stage) for every way the found can speak: each paragraph with its fill-ins put in, for every
+    giver (and their town), every direction and every friend's name it can take."""
+    src = (ROOT / "world/lost_soul.gd").read_text(encoding="utf-8")
+    words, home_all = _gd_literal(src, "WORDS"), _gd_literal(src, "HOME_ALL")
+    qs = (ROOT / "world/quests.gd").read_text(encoding="utf-8")
+    names = _gd_literal(qs, "LOST")
+    pl = (ROOT / "world/places.gd").read_text(encoding="utf-8")
+    i = pl.index("const SETTLEMENTS := {")
+    towns = {}
+    for m in re.finditer(r'^\t"(\w+)": \{\n\t\t"name": "([^"]+)"', pl[i:pl.index("\n}\n", i)], re.M):
+        towns[m.group(1)] = m.group(2)
+    givers = sorted({(p["name"], towns[p["at"]]) for p in people.values() if p["at"] in towns})
+    out = []
+    for sort, w in words.items():
+        texts = [w["hail"], *[b[0] for b in w["beats"]], w.get("bind", ""), w["bye"], *w["home"], *home_all]
+        for t in texts:
+            for para in pieces(t):
+                keys = set(re.findall(r"\{(\w+)\}", para))
+                fills = [{}]
+                if "giver" in keys or "town" in keys:
+                    fills = [{"giver": g, "town": tn} for g, tn in givers]
+                if "dir" in keys:
+                    fills = [{**f, "dir": d} for f in fills for d in COMPASS]
+                if "other" in keys:
+                    fills = [{**f, "other": n} for f in fills for n in names]
+                # One fill-in is a few dozen clips; a giver and a friend together are hundreds: those wait for stage 2
+                stage = 2 if len(keys) > 1 and "other" in keys else 1
+                for f in fills:
+                    out.append((sort, lost_fill(para, f), stage))
+    return out
+
+
+def read_walk_ons() -> list[tuple[str, str]]:
+    """Walk-on lines of the isle folk (world/isle_folk.gd WALK_ON): (person id, line)."""
+    src = (ROOT / "world/isle_folk.gd").read_text(encoding="utf-8")
+    return [(pid, v[0]) for pid, v in _gd_literal(src, "WALK_ON").items()]
+
+
 COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
 
 
@@ -442,13 +541,23 @@ def main() -> int:
             lines.append({"voice": vid, "text": variant, "tags": [kind], "src": f"quests.gd:{pid}"})
             nq += 1
 
+    # The found, one voice for each way of being lost, and the isle folk's walk-on lines
+    for sort, desc in LOST_VOICES.items():
+        voices[f"lost.{sort}"] = {"id": f"lost.{sort}", "town": "road", "name": f"The lost ({sort})", "title": "",
+                                  "kind": "lost", "facts": {}, "description": desc, "says": [], "src": "16:11"}
+    for sort, text, st in read_lost(people):
+        lines.append({"voice": f"lost.{sort}", "text": text, "tags": ["found"], "src": "lost_soul.gd", "stage": st})
+    for pid, text in read_walk_ons():
+        if pid in pid_voice:
+            lines.append({"voice": pid_voice[pid], "text": text, "tags": ["walk-on"], "src": "isle_folk.gd"})
+
     for vid, desc in ROAD_VOICES.items():
         if vid in voices and not voices[vid]["description"]:
             voices[vid]["description"] = desc
 
     most = {f"{t}.{slug(n)}" for t, ns in MOST_MET.items() for n in ns}
     for v in voices.values():
-        v["stage"] = 1 if (v["id"] in most or "pid" in v) else 2
+        v["stage"] = 1 if (v["id"] in most or "pid" in v or v["kind"] == "lost") else 2
 
     # Shared lines go to every crowd voice that says them: "Says: camp, role digger, any"
     barks = read_barks()
@@ -492,7 +601,7 @@ def main() -> int:
         after = "after" in l["tags"]
         style = ", ".join(dict.fromkeys(STYLE[t] for t in l["tags"] if t in STYLE and not (after and t in CALM_AFTER)))
         out_lines.append({"id": cid, "voice": v["id"], "text": l["text"], "style": style, "tags": l["tags"],
-                          "stage": v["stage"], "src": l["src"]})
+                          "stage": max(v["stage"], l.get("stage", v["stage"])), "src": l["src"]})
 
     # Stage 1 renders the people met most first, then the other talk-window people
     order = {f"{t}.{slug(n)}": i for i, (t, n) in enumerate((t, n) for t, ns in MOST_MET.items() for n in ns)}

@@ -22,6 +22,7 @@ Other commands: design, render, review, pack, uploaded <N>, recheck, approve-all
 Options: --manifest PATH (default: manifest.json beside this file), --work DIR (default: work beside it),
          --stage N (work on that stage now, ignoring the order), --device cuda|cpu,
          --no-review (keep every voice's automatic pick without waiting for approval).
+         --no-wait (end when only voices waiting for approval are left; by default it waits for your picks).
 """
 from __future__ import annotations
 
@@ -40,6 +41,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CANDIDATES = 3          # voice designs per voice
+TRIALS = 2              # more of their own lines each candidate says, for choosing between them (a shout where they have one)
 TAKES = 3               # attempts per line before it is kept for a listen
 PASS = 0.90             # how closely the recogniser's words must match the line
 TARGET_DBFS = -20.0     # loudness every clip is brought to (RMS)
@@ -53,7 +55,7 @@ HIFI = True             # Hi-Fi cloning for plain lines
 SETTINGS = f"steps{STEPS}-hifi"
 # The control page (gui.py) writes work/settings.json; its values win over the ones above.
 EDITABLE = {"steps": ("STEPS", int), "cfg": ("CFG", float), "hifi": ("HIFI", bool), "candidates": ("CANDIDATES", int),
-            "takes": ("TAKES", int), "pass": ("PASS", float)}
+            "trials": ("TRIALS", int), "takes": ("TAKES", int), "pass": ("PASS", float)}
 
 
 def settings_name() -> str:
@@ -109,7 +111,7 @@ class State:
 
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path, timeout=30)
+        self.db = sqlite3.connect(path, timeout=30, check_same_thread=False)   # the control page serialises its use
         # The control page reads while the renderer writes: WAL lets both go on without "database is locked"
         try:
             self.db.execute("pragma journal_mode=wal")
@@ -357,21 +359,37 @@ class Renderer:
     def __init__(self, args):
         self.manifest_path = Path(args.manifest)
         self.m = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        self._m_mtime = self.manifest_path.stat().st_mtime
         self.work = Path(args.work)
         load_settings(self.work)
         self.state = State(self.work / "state.db")
         self.eng = Engines(args.device, Path(os.environ.get("BRELM_VOICE_CACHE", self.work / "cache")))
+        self.load_descriptions()
+        self.lines = self.m["lines"]
+        self.forced_stage = args.stage
+        self.auto_approve = args.no_review
+        self.no_wait = getattr(args, "no_wait", False)
+
+    def load_descriptions(self):
+        """The manifest's voices, with the descriptions changed on the control page (work/descriptions.json) in
+        place of theirs. Read again between rounds of work, so a change made while it runs is designed that run.
+        A newer manifest (new lines from GitHub, put in by the control page) is read again here too: its new
+        voices are designed and its new lines recorded in the same run, without a restart."""
+        try:
+            mt = self.manifest_path.stat().st_mtime
+            if mt != getattr(self, "_m_mtime", mt):
+                m = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+                self.m, self.lines, self._m_mtime = m, m["lines"], mt
+                print(f"New lines: the manifest now has {len(m['voices'])} voices and {len(m['lines'])} lines.", flush=True)
+        except (OSError, ValueError, KeyError):
+            pass   # half written or unreadable: keep the one in hand and look again next round
         self.voices = {v["id"]: v for v in self.m["voices"]}
-        # Descriptions changed on the control page (work/descriptions.json) win over the manifest's
         try:
             for vid, d in json.loads((self.work / "descriptions.json").read_text(encoding="utf-8")).items():
                 if vid in self.voices and d.strip():
                     self.voices[vid] = {**self.voices[vid], "description": d.strip(), "edited": True}
-        except FileNotFoundError:
+        except (FileNotFoundError, ValueError):
             pass
-        self.lines = self.m["lines"]
-        self.forced_stage = args.stage
-        self.auto_approve = args.no_review
 
     # -- talking to the control page (gui.py): work/live.json says what it is doing, work/control.json asks it to
     #    pause, carry on or stop. Both are read and written between clips, so it works however it was started.
@@ -514,7 +532,7 @@ class Renderer:
     def needs_work(self, st) -> bool:
         """Lines that could be recorded and are not: new lines, a re-approved voice, facts that arrived late.
         An uploaded stage with such lines is taken up again, before any later stage, and packed again."""
-        ok = {v["id"] for v in self.stage_voices(st) if self.voice_state(v) != "waiting"}
+        ok = {v["id"] for v in self.voices.values() if self.voice_state(v) != "waiting"}   # a line can be a later stage's than its voice
         return any(l["voice"] in ok and not self._done(l) and not self._failed(l) for l in self.stage_lines(st))
 
     def stage_lines(self, st):
@@ -543,7 +561,67 @@ class Renderer:
         good = [t for t in own if 40 <= len(t) <= 110] or own or ["Made it through. Another one."]
         return good[0]
 
+    def trial_lines(self, vid, design_text) -> list:
+        """What each candidate says besides its design line, so a choice is made on how they really talk: a
+        styled line (a shout, a plea) where they have one, since that is where voices part ways most, then plain
+        lines of another length than the design line."""
+        own = [l for l in self.lines if l["voice"] == vid and "<" not in l["text"] and l["text"] != design_text
+               and 12 <= len(l["text"]) <= 160]
+        out, seen = [], set()
+        styled = [l for l in own if l.get("style")]
+        plain = sorted((l for l in own if not l.get("style")), key=lambda l: -abs(len(l["text"]) - len(design_text)))
+        for l in styled[:1] + plain:
+            if len(out) >= TRIALS:
+                break
+            if l["text"] not in seen:
+                seen.add(l["text"])
+                out.append({"text": l["text"], "style": l.get("style", "")})
+        return out
+
+    def make_trials(self, vid, stage, n=0, total=0) -> list:
+        """Each candidate says the trial lines in its own cloned voice, the way its lines would be recorded:
+        work/voices/<voice>/candidate_<c>_trial_<k>.wav. A trial that errors is left out, never the voice."""
+        d = self.vdir(vid)
+        about_p = d / "about.json"
+        about = json.loads(about_p.read_text(encoding="utf-8"))
+        trials = self.trial_lines(vid, about["line"])
+        cands = sorted(int(p.stem.split("_")[1]) for p in d.glob("candidate_*.wav") if p.stem.count("_") == 1)
+        for c in cands:
+            for k, t in enumerate(trials, 1):
+                out = d / f"candidate_{c}_trial_{k}.wav"
+                if out.exists():
+                    continue
+                self.checkpoint()
+                self.live("designing", stage=stage, n=n, total=total, voice=vid, text=t["text"],
+                          take=c, takes=len(cands), trial=k)
+                text = f"({t['style']}){t['text']}" if t["style"] else t["text"]
+                hifi = None if (t["style"] or not HIFI) else about["line"]
+                try:
+                    write_wav(out, finish(self.eng.say(text, d / f"candidate_{c}.wav", hifi), self.eng.sr), self.eng.sr)
+                except (KeyboardInterrupt, SystemExit):
+                    raise
+                except Exception as e:
+                    print(f"  ! error on a trial line of {vid}: {type(e).__name__}: {str(e)[:120]}", flush=True)
+                    self.recover(e)
+        about["trials"] = trials
+        about_p.write_text(json.dumps(about, ensure_ascii=False, indent=1), encoding="utf-8")
+        return trials
+
+    def _needs_trials(self, v) -> bool:
+        if TRIALS <= 0 or self.voice_state(v) != "designed":
+            return False
+        try:
+            about = json.loads((self.vdir(v["id"]) / "about.json").read_text(encoding="utf-8"))
+        except Exception:
+            return False
+        return "trials" not in about and about.get("picked") != "adopted"
+
     def design(self, st):
+        # Voices designed before trial lines existed get theirs first, so every voice waiting for you has them
+        late = [v for v in self.stage_voices(st) if self._needs_trials(v)]
+        for i, v in enumerate(late, 1):
+            print(f"  trial lines for {v['id']} ({i}/{len(late)})", flush=True)
+            self.make_trials(v["id"], st, i, len(late))
         todo = [v for v in self.stage_voices(st) if self.voice_state(v) == "new"]
         if not todo:
             return
@@ -581,8 +659,35 @@ class Renderer:
             (d / "about.json").write_text(json.dumps({"voice": vid, "name": v["name"], "description": v["description"],
                                                       "line": text, "scores": scores, "picked": best},
                                                      ensure_ascii=False, indent=1), encoding="utf-8")
+            if TRIALS > 0:
+                self.make_trials(vid, st, i, len(todo))
             self.state.set_voice(vid, desc=v["description"], status="designed", chosen=best, scores=json.dumps(scores))
-            print(f"  [{i}/{len(todo)}] {vid}: picked candidate {best} {scores}", flush=True)
+            print(f"  [{i}/{len(todo)}] {vid}: picked candidate {best} {scores}; waiting for you", flush=True)
+
+    def wait_for_picks(self, st) -> bool:
+        """With nothing else to do but voices waiting for approval, it waits for them (pause and stop still
+        work) instead of ending, so a pick made on the control page is recorded straight away. True: there is
+        work again (a voice approved, or one to design). False: nothing is waiting, or this run should not wait."""
+        said = False
+        while True:
+            self.load_descriptions()
+            vs = self.stage_voices(st)
+            states = [self.voice_state(v) for v in vs]
+            if "new" in states:
+                return True
+            if self.approved() & {l["voice"] for l in self.stage_lines(st) if not self._done(l) and not self._failed(l)}:
+                return True
+            waiting = states.count("designed")
+            if not waiting or self.no_wait:
+                return False
+            if not said:
+                print(f"\nWaiting for you: {waiting} voice(s) to approve. Their lines are recorded as soon as "
+                      f"you pick (Stop ends the wait).", flush=True)
+                said = True
+            self.live("waiting", stage=st, waiting=waiting)
+            for _ in range(10):
+                self.checkpoint()
+                time.sleep(1)
 
     def approve(self, vid, n=None):
         s = self.state.voice(vid)
@@ -646,7 +751,9 @@ class Renderer:
         self.state.db.commit()
         if self.ref(vid).exists():
             self.ref(vid).unlink()
-        print(f"{vid} will get three new candidates on the next run.")
+        for p in self.vdir(vid).glob("candidate_*_trial_*.wav"):   # the old candidates' trials
+            p.unlink(missing_ok=True)
+        print(f"{vid} will get new candidates (designed next, even in a run that is going).")
 
     def review_page(self, st):
         vs = [v for v in self.stage_voices(st) if self.voice_state(v) == "designed"]
@@ -676,13 +783,22 @@ class Renderer:
         return page, len(vs)
 
     # -- render
+    def approved(self) -> set:
+        return {v["id"] for v in self.voices.values() if self.voice_state(v) == "approved"}
+
     def render(self, st):
+        """Records the stage's lines in approved voices. A voice approved on the control page while this runs is
+        taken up within a minute: the pass ends and a new one starts with that voice's lines in it."""
+        return self._render_pass(st)[0]
+
+    def _render_pass(self, st):
         lines = self.stage_lines(st)
-        ready = {v["id"] for v in self.stage_voices(st) if self.voice_state(v) == "approved"}
+        ready = self.approved()
+        looked = time.time()
         self._crash_check(st)
         todo = [l for l in lines if l["voice"] in ready and not self._done(l) and not self._failed(l)]
         if not todo:
-            return 0
+            return 0, False
         total = len(lines)
         done0 = sum(1 for l in lines if self._done(l))
         _ = self.eng.sr   # load the model before the first line's clock starts
@@ -748,8 +864,15 @@ class Renderer:
                 self.live("recycling")
                 raise SystemExit(EXIT_RECYCLE)
             self.wait_for_disk()
+            if time.time() - looked > 60:
+                looked = time.time()
+                self.load_descriptions()   # a description changed on the control page makes that voice new
+                if self.approved() - ready or any(self.voice_state(v) == "new" for v in self.stage_voices(st)):
+                    print("  Voices approved or sent back on the control page: taking them up.", flush=True)
+                    self.state.put("current_line", "")
+                    return i, False   # back to go(), which designs the new ones and starts a fresh pass
         self.state.put("current_line", "")
-        return len(todo)
+        return len(todo), False
 
     def _crash_check(self, st):
         """A line the last run died on (a hard crash leaves no message) is counted; after three it is set aside
@@ -854,17 +977,21 @@ class Renderer:
         if self.state.get(f"uploaded_{st}") and not self.needs_work(st) and not self.forced_stage:
             print("Every stage is uploaded. Nothing left to do. (A newer manifest adds work; run again then.)")
             return
-        self.design(st)
-        if self.auto_approve:
-            for v in self.stage_voices(st):
-                if self.voice_state(v) == "designed":
-                    self.approve(v["id"])
-        page, n = self.review_page(st)
-        if n:
-            print(f"\n{n} voice(s) are waiting for your approval. Open {page}, listen, then run "
-                  f"'python render_voices.py approve-all' (or approve <voice> N) and start again.")
-            # Approved voices go on rendering meanwhile
-        self.render(st)
+        while True:
+            self.load_descriptions()
+            st = self.stage_now()   # new lines for a stage already uploaded are taken up first
+            self.design(st)
+            if self.auto_approve:
+                for v in self.stage_voices(st):
+                    if self.voice_state(v) == "designed":
+                        self.approve(v["id"])
+            page, n = self.review_page(st)
+            if n:
+                print(f"\n{n} voice(s) are waiting for your approval: the Approve tab of the control page "
+                      f"(gui.bat), or {page}. Approved voices are recorded meanwhile.", flush=True)
+            self.render(st)
+            if not self.wait_for_picks(st):
+                break
         lines = self.stage_lines(st)
         left = [l for l in lines if not self._done(l) and not self._failed(l)]
         nf = sum(1 for l in lines if self._failed(l))
@@ -901,6 +1028,7 @@ def main(argv=None):
     ap.add_argument("--stage", type=int, default=0)
     ap.add_argument("--device", default=None)
     ap.add_argument("--no-review", action="store_true", help="keep each voice's automatic pick without asking")
+    ap.add_argument("--no-wait", action="store_true", help="end when only voices waiting for approval are left, instead of waiting for them")
     a = ap.parse_args(argv)
     # A crash in the GPU code kills the process without a word: write where it was to work/crash.log
     try:

@@ -38,6 +38,7 @@ var _bubble: Label3D
 var town := ""          ## the settlement they live in
 var crowd := {}         ## their crowd voice of that town (WChatter), {} outside a town that has them
 var talking_to = null   ## the townsperson they are talking with (WChatter), or null
+var voice_id := ""      ## a voice of their own (set before they are added), in place of a crowd voice: the found (WLost)
 var _body: StaticBody3D
 var _skip: Array = []    ## what their own rays pass through: their own body
 var _probe_t := 0.0     ## until the next look ahead (WSteer)
@@ -95,8 +96,9 @@ func _ready() -> void:
 	# A voice of their own town's crowd, for life: a child's for a child, a trader's for a hawker
 	town = w.settlement_at(home) if w.has_method("settlement_at") else ""
 	var look: Dictionary = Figure.townsman(who.hash(), town)
-	crowd = WChatter.voice_for(town, who.hash(), size < 1.0, not calls.is_empty(), int(look.get("face", 0)) in [2, 3])
-	_voice = WVoices.on(fig, str(crowd.get("id", "")), who)
+	if voice_id == "":
+		crowd = WChatter.voice_for(town, who.hash(), size < 1.0, not calls.is_empty(), int(look.get("face", 0)) in [2, 3])
+	_voice = WVoices.on(fig, voice_id if voice_id != "" else str(crowd.get("id", "")), who)
 	if not crowd.is_empty():
 		WChatter.ensure(w)
 		var cr := WChatter.cries(crowd)

@@ -292,3 +292,57 @@ The Gameplay bible’s alpha rule still holds: Brelm himself speaks sparingly be
 ## 10. Counting
 
 About 200 road lines here and about 300 town lines in Voices and barks make about 500 of the overhaul’s 600. Each named person’s own lines (written with their day book) make up the rest.
+
+## 11. The lost, found
+
+Approved by Stefan on Dec 24, 2026. A town's "Finding <name>" work sends the pilgrim to a ruin after someone who went out to scavenge and did not come back (in game: `WLost`, world/lost_soul.gd). They are alive. They sit hunched where they hid. When the pilgrim comes within about 14 m, they hear them, get up, call out once, and turn to face them. Spoken to, they talk in three beats and walk home, until they are out of sight. Afterwards they stand near the one who asked, in that town. Which of four ways they were lost is picked by the quest. Names fill in where braces stand: {giver} and {town} for who asked and where, {dir} for the way home, {other} for the friend a waiting one waits for. The lost are drawn from twelve names (Anselm, Brigid, Coll, Dagny, Edda, Fenn, Gisla, Hamo, Ilse, Jory, Kester, Lysa). The Dagny among them is not Dagny the Bonecutter.
+
+**Hurt in a fall.** Voice: a scavenger of 20 to 40, worn out and in pain, the breath short; relief breaks through the pain.
+
+- (heard) “Who’s there? Say something. Forms don’t talk.”
+- “Stay there. Let me see you. You’re breathing. Forms don’t breathe like that.”
+- “{giver}. {giver} sent somebody. I went through a floor two nights ago. My ankle’s gone the size of a loaf. I couldn’t climb out till yesterday, and by then it was dark again.”
+- “If I go slow. I’ll keep to the way you came. It’s clear, isn’t it? It must be. You’re here.”
+- (bandaged) “Tighter. There. That’s better than it’s been in two days. I can walk on that. Not fast. But I can walk.”
+- (goodbye) “Tell {giver} I’m coming. Slowly. Tell them to leave the door open.”
+- (home) “Ankle’s mending. {giver} won’t let me carry a thing.”
+- (home) “Still limping. Still here. That’s your doing.”
+
+**Hiding from forms.** Voice: a scavenger of 18 to 35, whispering at first, jumpy and quick, hoarse from two nights of silence.
+
+- (heard) “Down. Get down, they’ll see you.”
+- “... You’re not one of them. You walked straight in. Nobody walks straight in here.”
+- “{giver}? Then they didn’t give up on me. Forms came up out of the ground the first night. I got behind the wall and stayed there. Every night they walked past. Every night I counted them and kept still.”
+- “Gone. You say it like it’s easy. I ate the last of the bread yesterday. I’ll eat when I’m home.”
+- (goodbye) “I won’t stop till I see the {town} fire.”
+- (home) “I sleep with the lamp lit now. Don’t tell anyone.”
+- (home) “You walked straight in. I still think about that.”
+
+**Lost in the dust.** Voice: a scavenger of 25 to 50, dry-throated from the dust, talking too much from relief.
+
+- (heard) “Hello? Is someone there? Please.”
+- “A person. A real one. I’d started talking to the walls.”
+- “{giver}. I came out for scrap and the dust came down. When it lifted, nothing looked like anything. I’ve walked round this place two days. I was afraid to leave it and be lost somewhere worse.”
+- “{dir}. I’d have gone the other way. I did, twice. I’ll keep my face to it the whole way. Thank you.”
+- (goodbye) “{dir}. {dir}. I’ll say it all the way home.”
+- (home) “I don’t go out when the dust is up. Not now. Not ever.”
+- (home) “Two days walking round one ruin. Don’t laugh.”
+
+**Waiting for a friend.** Voice: a scavenger of 16 to 30, flat and tired, hope dropping out of the voice on the first line.
+
+- (heard) “{other}? Is that you?”
+- “No. You’re not. Sorry. I thought you were someone.”
+- “{giver} sent you. Not {other}. We came here together. {other} went down below for the good scrap, two days ago. I said I’d wait. So I waited.”
+- “I know. I know. I’ll leave a mark on the wall, so {other} knows I went home. That’s what you do. You leave a mark.”
+- (goodbye) “If you see {other}, tell them I waited.”
+- (home) “I left the mark. Nobody’s answered it yet.”
+- (home) “{giver} says I can stop waiting now. I can’t.”
+
+**Any of them, home again**
+
+- “You found me. I won’t forget it.”
+- “{giver} hasn’t let me out of sight since.”
+
+**What the pilgrim says** (the replies in the talk, in order): “{giver} sent me. From {town}.” · “Can you walk on it?” / “Let me bind it first.” · “It’s clear. Go home.” (hurt) · “They’re gone now.” · “Then go home. The way is clear.” (hiding) · “{town} lies {dir} of here.” · “Go home. Keep to the road.” (dust) · “{giver} is waiting too.” · “Come on. Go home.” (waiting).
+
+**Ketil at the old pier.** Brought across to the waste’s shore in “The Mainland”, he turns, says one thing, and walks on inland toward Cinderwick until he is out of sight: “The mainland. I’ll walk the rest myself.”

@@ -47,6 +47,7 @@ var towns: WTowns          ## what a town is for: its smith, healer, coffer, nee
 var town_build := WTownBuild.new(self)     ## how a settlement is built: its wall, gates, houses and inn
 var town_people := WTownPeople.new(self)   ## its named people, the folk who walk it, and the inn's meal, talk and bed
 var city: WCity               ## the city's terraces, streets and life (see WCity)
+var town_roads := WTownRoads.new(self)     ## the roads about each town: their safety, the standing they earn, pleas, gates, militia
 var kraken: WKraken      ## the whirlpool out past the Sunk Fen
 var finale: WMouth       ## the ninth vigil: what comes up out of the Mouth
 var lights: WLights      ## the Lighthouse chain over the far sea, its lanes, and the Kelp Forest
@@ -714,7 +715,7 @@ func _process_ticks(delta: float) -> void:
 		_gate_t -= delta
 		if _gate_t <= 0.0:
 			_gate_t = 1.0
-			_militia_tick(1.0)
+			town_roads._militia_tick(1.0)
 			births.tick(1.0)
 	if player and hud and not Net.dedicated:
 		_stuck_tick(delta)
@@ -739,7 +740,7 @@ func _process_ticks(delta: float) -> void:
 			if towns:
 				towns.grow_tick()
 			_gates_tick(1.0)
-			_militia_tick(1.0)
+			town_roads._militia_tick(1.0)
 			births.tick(1.0)
 		_radio_tick(delta)
 		_power_tick(delta)
@@ -4207,7 +4208,7 @@ func _w_land_step(land: String) -> void:
 		var before := int(rep.get(k, 0))
 		rep[k] = before + LAND_STEP_REP
 		if visited.has(k):
-			_honour_check(k, before)
+			town_roads._honour_check(k, before)
 	if not Net.dedicated and not towns.is_empty():
 		hud.notify("Word of it reaches %s. Its folk think better of you." % " and ".join(towns.map(func(k): return WPlaces.SETTLEMENTS[k].name)))
 
@@ -4936,7 +4937,7 @@ func comfort(at: Vector3) -> int:
 		for ib in town_build.inn_beds:
 			if (ib as Vector3).distance_to(at) < 4.0:
 				return 8
-		if skills and skills.has_reward("hearth_right") and far_town(settlement_at(at)):
+		if skills and skills.has_reward("hearth_right") and town_roads.far_town(settlement_at(at)):
 			return 8   # hearth-right: every far town's hearth is an inn to you
 		return 5
 	var fire := false
@@ -4978,7 +4979,7 @@ func _wake_rested() -> void:
 	var c := comfort(player.global_position)
 	var mins := 5 + 5 * c + (10 if builder.near_kind(player.global_position, "featherbed", 3.0) else 0)   # feathers: a softer sleep
 	mins += 20 if builder.near_kind(player.global_position, "pelt_bed", 3.0) else 0   # far pelts: softer still
-	if skills.has_reward("hearth_right") and far_town(settlement_at(player.global_position)):
+	if skills.has_reward("hearth_right") and town_roads.far_town(settlement_at(player.global_position)):
 		mins *= 2
 	elif c >= 8 and town_people.night_in_inn:
 		mins = int(mins * 1.5)   # a whole night in an inn's bed: the best rest there is (0.41)
@@ -5936,7 +5937,7 @@ func _stages_catch_up() -> void:
 	for k in WPlaces.SETTLEMENTS:
 		if visited.has(k):
 			flags["stage_trades"] = true
-		if safety_of(k) < 25:
+		if town_roads.safety_of(k) < 25:
 			flags["stage_standing"] = true
 
 
@@ -6750,7 +6751,7 @@ func _w_town_rep(who: String, k: String, n: int) -> void:
 	var before := int(rep.get(k, 0))
 	rep[k] = before + n
 	if who == Net.my_name() and not Net.dedicated:
-		_honour_check(k, before)
+		town_roads._honour_check(k, before)
 
 
 ## Takes one slot of a container into the asker's pack.
@@ -8335,7 +8336,7 @@ func _world_tick(delta: float) -> void:
 	if _band_t <= 0.0:
 		_band_t = 10.0
 		_bands_tick()
-		_pleas_tick()
+		town_roads._pleas_tick()
 	_squad_t -= delta
 	if _squad_t <= 0.0 and Net.online:
 		_squad_t = SQUAD_STEP
@@ -8586,7 +8587,7 @@ func _w_dawn(d: int) -> void:
 			if is_instance_valid(e) and e.is_alive():
 				e.die(false)
 		_dawn_world()
-	_safety_dawn()
+	town_roads._safety_dawn()
 	births.dawn()
 	_kit_dawn()
 	_rivals_dawn()
@@ -9397,9 +9398,9 @@ func on_enemy_slain(e: LesserSpeeb) -> void:
 		shared("_w_kraken_down", [day])
 		return
 	award("kill_elite" if e.kind in ["elite", "saucer"] else "kill", TIER_XP[clampi(tier_at(e.global_position), 1, TIER_XP.size()) - 1])
-	var near_town := town_near(e.global_position, SAFETY_REACH)
+	var near_town := town_roads.town_near(e.global_position, WTownRoads.SAFETY_REACH)
 	if near_town != "":
-		shared("_w_safety", [near_town, SAFETY_ELITE if e.kind in ["elite", "saucer"] or e.has_meta("champion") or e.max_hp >= 150.0 else SAFETY_KILL, Net.my_name()])
+		shared("_w_safety", [near_town, WTownRoads.SAFETY_ELITE if e.kind in ["elite", "saucer"] or e.has_meta("champion") or e.max_hp >= 150.0 else WTownRoads.SAFETY_KILL, Net.my_name()])
 	if not squadmates().is_empty():
 		shared("_w_squad_kill", [Net.me(), "kill_elite" if e.kind in ["elite", "saucer"] else "kill", e.global_position])
 	_ammo_drop(e)
@@ -10436,7 +10437,7 @@ func _visit_check() -> void:
 	player.speed_cap = 4.4 if bn == "marsh" and not warded("marsh") and not gentle_at(player.global_position) and settlement_at(player.global_position, 4.0) == "" else -1.0
 	var k := settlement_at(player.global_position, 10.0)
 	if k != "" and not visited.has(k):
-		var first_far: bool = far_town(k) and not visited.keys().any(func(v): return far_town(str(v)))
+		var first_far: bool = town_roads.far_town(k) and not visited.keys().any(func(v): return town_roads.far_town(str(v)))
 		visited[k] = true
 		shared("_rq_wanted_reached", [Net.me(), k])   # a far town posts once the fellowship has come to it
 		if first_far:
@@ -10661,8 +10662,8 @@ func world_data() -> Dictionary:
 	for sid in satchels:
 		sat[sid] = [satchels[sid].pos, satchels[sid].grave, str(satchels[sid].get("owner", "")), int(satchels[sid].get("day", day)), bool(satchels[sid].get("keep", false))]
 	return {
-		"v": SAVE_FORMAT, "made_by": game_version(), "gen": world_gen, "uid": world_uid, "seed": world_seed, "day": day, "clock": clock, "nights": nights, "night": night, "lit": lit, "flags": flags, "rep": rep, "safety": safety, "deeds": deeds,
-		"pleas": pleas, "plea_day": plea_day,
+		"v": SAVE_FORMAT, "made_by": game_version(), "gen": world_gen, "uid": world_uid, "seed": world_seed, "day": day, "clock": clock, "nights": nights, "night": night, "lit": lit, "flags": flags, "rep": rep, "safety": town_roads.safety, "deeds": town_roads.deeds,
+		"pleas": town_roads.pleas, "plea_day": town_roads.plea_day,
 		"mined": mined, "fell": woodcut.to_data(), "pieces": pcs, "piece_next": piece_next, "containers": containers, "crates": crate_days, "settlers": settlers.to_data(),
 		"satchels": sat, "satchel_next": satchel_next, "quests": quests.to_data(), "tracked": quests.tracked,
 		"marks": map_marks, "rules": rules, "boats": _boats_data(), "boat_next": boat_next,
@@ -10691,10 +10692,10 @@ func apply_world(d: Dictionary) -> void:
 	flags = d.get("flags", {})
 	_hearts_kept()
 	rep = d.get("rep", {})
-	safety = d.get("safety", {}) if d.get("safety") is Dictionary else {}
-	deeds = d.get("deeds", {}) if d.get("deeds") is Dictionary else {}
-	pleas = d.get("pleas", {}) if d.get("pleas") is Dictionary else {}   # older saves: none sent yet; the next dawn asks
-	plea_day = d.get("plea_day", {}) if d.get("plea_day") is Dictionary else {}
+	town_roads.safety = d.get("safety", {}) if d.get("safety") is Dictionary else {}
+	town_roads.deeds = d.get("deeds", {}) if d.get("deeds") is Dictionary else {}
+	town_roads.pleas = d.get("pleas", {}) if d.get("pleas") is Dictionary else {}   # older saves: none sent yet; the next dawn asks
+	town_roads.plea_day = d.get("plea_day", {}) if d.get("plea_day") is Dictionary else {}
 	for id in d.get("mined", {}):
 		var m: Array = d.mined[id]
 		_w_node(int(id), int(m[0]), int(m[1]))
@@ -11792,9 +11793,9 @@ func _road_event(at: Vector3, seen_from: Vector3) -> void:
 	# About a third of what lies ahead on the road is a fight, and none while the fellowship catches its breath
 	var roll := rr.randf() * (0.66 if breather > 0.0 else 1.0)
 	# Near a town whose roads are kept safe, fewer of them are fights; near a dangerous one, more
-	var tn := town_near(at, SAFETY_REACH + 200.0)
+	var tn := town_roads.town_near(at, WTownRoads.SAFETY_REACH + 200.0)
 	if tn != "" and roll >= 0.66:
-		var sf := safety_of(tn)
+		var sf := town_roads.safety_of(tn)
 		if sf >= 60 and rr.randf() < 0.5:
 			roll = rr.randf() * 0.66
 		elif sf < 25 and rr.randf() < 0.3:
@@ -12325,416 +12326,22 @@ func settler_ask() -> String:
 	return ""
 
 
-# ------------------------------------------------------------------ the roads about each town
+# ---- the roads about each town (WTownRoads): the fellowship's shared calls arrive here by name
 
-## Each town knows how safe its roads are, from 0 to 100. Foes slain near it, bands put down and raid
-## camps broken make it safer; days pass and it slips back, faster while a raid camp stands near. Its
-## folk remember who did it: every ten points a pilgrim earns there is one more step of standing (better
-## prices, and they greet you warmly). Safe roads bring fewer fights near the town; dangerous ones, more.
-const SAFETY_START := 40
-const SAFETY_REACH := 500.0   ## paces from a town's heart that count as its roads
-const SAFETY_KILL := 1
-const SAFETY_ELITE := 3
-const SAFETY_BAND := 5
-const SAFETY_CAMP := 15
-const SAFETY_DECAY := 3       ## a day: roads not kept slip back
-const SAFETY_FLED := 6        ## a band left alone digs in
-const SAFETY_CAMP_DECAY := 8  ## a day, for each raid camp standing near
-const BEACON_HOLD := 700.0    ## a town this near a lit beacon has its roads kept by the fire: they slip only
-const SAFETY_HELD_DECAY := 1  ## this much a day (raid camps near still cost it), so a lit land asks fewer pleas
-const SAFETY_PLEA := 25       ## under this a town's roads are Dangerous, and it may send a plea
-## Pleas (0.38): a town whose roads have gone dangerous sends word, but not every dawn. A town kept by a lit
-## beacon does not go dangerous by days alone (only a raid camp standing near takes it under SAFETY_PLEA); a land
-## has one plea open at a time, and sends no new one within PLEA_WEEK days of its last (nor any land within PLEA_GAP
-## days of the last plea anywhere). Each plea is a small tale
-## (PLEA_TALES): what went wrong on the road, at a spot out on its roads (PLEA_OUT): a band rises there when the
-## fellowship comes near, and putting it down answers the plea (as does raising the roads to Uneasy any other way).
-const PLEA_WEEK := 7
-const PLEA_GAP := 3           ## and no plea at all within this many days of the last, anywhere: one at a time
-const PLEA_COIN := 12
-const PLEA_REP := 2
-const PLEA_OUT := 260.0       ## how far out on a town's roads its plea's trouble is
-const PLEA_RISE := 140.0      ## its band rises when one of the fellowship comes this near
-var _plea_bands := {}         ## host: town -> {foes, slain, away}: a plea's band, risen
-const PLEA_TALES := [
-	{"ask": "A carter set out from %s two days ago and has not come in. They will not go looking while the roads are like this.",
-		"kept": "The carter is found under his own cart, thirsty and furious, and brought home. %s sends what it can spare.", "gift": [["salve", 2]]},
-	{"ask": "The well-diggers of %s will not walk out to the far well. The town is drinking the cistern's dregs.",
-		"kept": "The diggers go out again at first light, and come back singing. %s fills a skin for you, and a purse.", "gift": [["tea", 3]]},
-	{"ask": "Something took two goats from the pens of %s, and a boy who went after them. They found the boy. Not the goats.",
-		"kept": "The pens are mended and the boy is out with the goats again, with a stick. %s's herders send you their thanks.", "gift": [["bandage", 4]]},
-	{"ask": "The trader who brings %s its salt turned back at the last ridge. Its stores are running low.",
-		"kept": "The salt trader comes over the ridge with a full sledge. %s gives you the first measure, and coin.", "gift": [["salt", 20]]},
-	{"ask": "A burial party from %s was set on before it could reach the cairns. The dead are still waiting by the road.",
-		"kept": "The dead of %s are laid in the cairns at last. The mourners leave something for you at the gate.", "gift": [["cloth", 8]]},
-	{"ask": "The night lamps on the road out of %s have been put out, one by one, and nobody will go out to light them.",
-		"kept": "The road lamps of %s burn again, all the way to the ridge. The lamp-keeper pays you from her own oil.", "gift": [["oil", 3]]},
-	{"ask": "A peddler's girl from %s saw lights in the scrub and ran home. Since then nobody goes past the last field.",
-		"kept": "The fields of %s are worked to the edge again. The peddler's girl brings you a bag of rounds she has been saving.", "gift": [["rounds", 30]]},
-	{"ask": "The old watch-fire above %s went out, and the folk say the dark has come down to the walls.",
-		"kept": "The watch-fire above %s is lit again, and the walls are quiet. Its folk send you away with full pockets.", "gift": [["shells", 8]]},
-]
-var pleas := {}               ## town -> {day, tale}: the pleas sent and not yet answered (host's, told to all)
-var plea_day := {}            ## land -> the day its last plea was sent
-const DEED_STEP := 10         ## safety earned for one more step of standing
-var safety := {}              ## town -> 0..100
-var deeds := {}               ## town -> {name: points not yet counted toward standing}
-var gates := {}               ## town -> [{leaf, body, knock}]
-var gates_shut := {}          ## town -> true while barred
-var _gate_open_t := {}        ## "town:i" -> seconds a gate stands open for a known pilgrim
-const SAFETY_WORDS := [[90, "Peaceful"], [60, "Safe"], [25, "Uneasy"], [0, "Dangerous"]]
-
-
-func safety_of(town: String) -> int:
-	return int(safety.get(town, SAFETY_START))
-
-
-static func safety_word(v: int) -> String:
-	for sw in SAFETY_WORDS:
-		if v >= int(sw[0]):
-			return str(sw[1])
-	return "Dangerous"
-
-
-## The town whose roads this place is on, or "".
-func town_near(p: Vector3, reach: float) -> String:
-	var best := ""
-	var bd := reach
-	for k in WPlaces.SETTLEMENTS:
-		var d := Vector2(p.x, p.z).distance_to(WPlaces.spos(k))
-		if d < bd:
-			bd = d
-			best = k
-	return best
-
-
-## A deed on a town's roads: safer roads, and the folk remember who.
 func _w_safety(town: String, amount: int, who: String) -> void:
-	if not WPlaces.SETTLEMENTS.has(town):
-		return
-	var before := safety_of(town)
-	safety[town] = clampi(before + amount, 0, 100)
-	if before >= 25 and safety_of(town) < 25:
-		_w_stage("standing")
-	if before >= SAFETY_PLEA and safety_of(town) < SAFETY_PLEA and Net.authority():
-		_pleas_check()
-	if pleas.has(town) and safety_of(town) >= SAFETY_PLEA and Net.authority():
-		shared("_w_plea_kept", [town, who])
-	if amount <= 0 or who == "":
-		return
-	var dd: Dictionary = deeds.get(town, {})
-	dd[who] = int(dd.get(who, 0)) + amount
-	var up := 0
-	while int(dd[who]) >= DEED_STEP:
-		dd[who] = int(dd[who]) - DEED_STEP
-		up += 1
-	deeds[town] = dd
-	if up > 0:
-		var rb := int(rep.get(town, 0))
-		rep[town] = rb + up
-		if who == Net.my_name() and not Net.dedicated:
-			hud.notify("Word reaches %s of what you have done on its roads. Its folk think better of you." % WPlaces.SETTLEMENTS[town].name)
-			_honour_check(town, rb)
-	if not Net.dedicated and safety_word(before) != safety_word(safety_of(town)) and safety_of(town) > before:
-		hud.notify("The roads about %s are %s now." % [WPlaces.SETTLEMENTS[town].name, safety_word(safety_of(town)).to_lower()])
-
-
-## Each dawn the roads slip back a little (less where a lit beacon stands near the town), and more where raid
-## camps stand near: keeping a town safe means going out and clearing its roads.
-func _safety_dawn() -> void:
-	if not Net.authority():
-		return   # the host keeps the count, and tells everyone, so a late joiner's towns agree with it
-	for k in WPlaces.SETTLEMENTS:
-		var held := beacon_keeps(k)
-		var drop := SAFETY_HELD_DECAY if held else SAFETY_DECAY
-		var camp := false
-		if events:
-			for id in events.active:
-				var e: Dictionary = events.active[id]
-				if e.kind == "camp" and Vector2(e.pos.x, e.pos.z).distance_to(WPlaces.spos(k)) < SAFETY_REACH + 100.0:
-					drop += SAFETY_CAMP_DECAY
-					camp = true
-		var s0 := safety_of(k)
-		safety[k] = maxi(0, s0 - drop)
-		if held and not camp:
-			safety[k] = maxi(safety[k], mini(s0, SAFETY_PLEA))   # the fire keeps its roads from going dangerous by days alone
-	if Net.online:
-		shared("_w_safety_all", [safety.duplicate()])
-	_pleas_check()
-
-
-## (Host) Whether a town's land may send a plea now: none open in that land, and none sent within PLEA_WEEK days.
-func _plea_land_free(land: String) -> bool:
-	if plea_day.has(land) and day - int(plea_day[land]) < PLEA_WEEK:
-		return false
-	for t in pleas:
-		if WPlaces.SETTLEMENTS.has(t) and land_at(gpos(WPlaces.spos(t))) == land:
-			return false
-	return true
-
-
-## (Host) The towns come to whose roads have gone dangerous: the worst of each land free to ask sends its plea.
-func _pleas_check() -> void:
-	if not Net.authority():
-		return
-	for t in pleas.keys():
-		if not WPlaces.SETTLEMENTS.has(t) or safety_of(t) >= SAFETY_PLEA:
-			pleas.erase(t)   # kept some other way (a gift of the roads, a save from before)
-	var worst := {}
-	for k in WPlaces.SETTLEMENTS:
-		if not visited.has(k) or pleas.has(k) or safety_of(k) >= SAFETY_PLEA:
-			continue
-		var land := land_at(gpos(WPlaces.spos(k)))
-		if not worst.has(land) or safety_of(k) < safety_of(worst[land]):
-			worst[land] = k
-	var lands: Array = worst.keys()
-	lands.sort_custom(func(a, b): return safety_of(worst[a]) < safety_of(worst[b]))
-	for land in lands:
-		if not _plea_land_free(land):
-			continue
-		var last := -99999
-		for l in plea_day:
-			last = maxi(last, int(plea_day[l]))
-		if day - last < PLEA_GAP:
-			break
-		var k: String = worst[land]
-		var n := absi(hash([world_seed, k, day])) % PLEA_TALES.size()
-		plea_day[land] = day
-		var sp := _plea_spot(k)
-		shared("_w_plea", [k, {"day": day, "tale": n, "spot": [sp.x, sp.y]}, plea_day.duplicate()])
-
-
-## Where a town's trouble is: a spot of dry ground out on its roads, PLEA_OUT from its heart.
-func _plea_spot(town: String) -> Vector2:
-	var c := WPlaces.spos(town)
-	var a0 := float(absi(hash([world_seed, town, day, "plea"])) % 628) / 100.0
-	for k in 16:
-		var q := c + Vector2.from_angle(a0 + k * TAU / 16.0) * PLEA_OUT * (1.0 if k < 8 else 0.7)
-		if terrain and not terrain.is_water(q.x, q.y, 6.0) and settlement_at(gpos(q), TOWN_SAFE) == "":
-			return q
-	return c + Vector2.from_angle(a0) * PLEA_OUT
-
-
-## Where a town's plea sends the fellowship: its trouble's spot, or the town (an older save's plea).
-func plea_at(town: String) -> Vector3:
-	var sp = pleas.get(town, {}).get("spot")
-	if sp is Array and sp.size() == 2:
-		return gpos(Vector2(float(sp[0]), float(sp[1])))
-	return gpos(WPlaces.spos(town))
-
-
-## (Host, every ten seconds) A plea's band rises when the fellowship comes near its spot; put down, the plea is
-## answered; left alone a while, it goes back into the dark (and rises again when they come back).
-func _pleas_tick() -> void:
-	if not Net.authority():
-		return
-	for town in _plea_bands.keys():
-		if not pleas.has(town):
-			for f in _plea_bands[town].foes:
-				if is_instance_valid(f) and f.is_alive():
-					f.die(false)
-			_plea_bands.erase(town)
-	for town in pleas.keys():
-		var at := plea_at(town)
-		var near := targets().any(func(t): return t.global_position.distance_to(at) < PLEA_RISE)
-		if not _plea_bands.has(town):
-			if not near:
-				continue
-			var roster: Array = forms_at(at)
-			var foes: Array = []
-			for k in randi_range(4, 6):
-				var f = _spawn_one(roster[randi() % roster.size()], at, 3.0, 14.0, true)
-				if f:
-					foes.append(f)
-			if tier_at(at) >= 2:
-				var boss = _spawn_one("elite", at, 2.0, 6.0, true)
-				if boss:
-					foes.append(boss)
-			if foes.is_empty():
-				continue   # no room for them just now: next time
-			var b := {"foes": foes, "slain": 0, "away": 0.0}
-			for f in foes:
-				f.tree_exiting.connect(func():
-					if f.hp <= 0.0:
-						b.slain = int(b.slain) + 1)
-			_plea_bands[town] = b
-			continue
-		var bd: Dictionary = _plea_bands[town]
-		var alive := (bd.foes as Array).filter(func(f): return is_instance_valid(f) and f.is_alive())
-		if alive.is_empty():
-			_plea_bands.erase(town)
-			if int(bd.slain) > 0 or (bd.foes as Array).any(func(f): return is_instance_valid(f) and f.hp <= 0.0):
-				var who := Net.my_name()
-				if Net.online:
-					var wd := 1e9
-					for id in Net.players:
-						var p = player.global_position if id == Net.me() and not Net.dedicated else (avatars[id].global_position if avatars.has(id) and is_instance_valid(avatars[id]) else null)
-						if p != null and (p as Vector3).distance_to(at) < wd:
-							wd = (p as Vector3).distance_to(at)
-							who = Net.name_of(id)
-				shared("_w_safety", [town, maxi(SAFETY_BAND, SAFETY_PLEA + 5 - safety_of(town)), who])
-			continue
-		bd.away = 0.0 if near or targets().any(func(t): return t.global_position.distance_to(at) < 400.0) else float(bd.away) + 10.0
-		if float(bd.away) >= 120.0:
-			for f in alive:
-				f.die(false)
-			_plea_bands.erase(town)
-
-
-## A town's plea sent: told to all, and a banner with what has gone wrong there.
-func _w_plea(town: String, d: Dictionary, pd: Dictionary) -> void:
-	if not WPlaces.SETTLEMENTS.has(town):
-		return
-	pleas[town] = d
-	plea_day = pd.duplicate()
-	_w_stage("standing")
-	if not Net.dedicated:
-		hud.alert_banner("A plea from %s" % WPlaces.SETTLEMENTS[town].name, plea_ask(town) + " Its gates are barred at night now, and its traders ask more.")
-
-
-## What a town's open plea says, or "".
-func plea_ask(town: String) -> String:
-	if not pleas.has(town) or not WPlaces.SETTLEMENTS.has(town):
-		return ""
-	var t: Dictionary = PLEA_TALES[clampi(int(pleas[town].get("tale", 0)), 0, PLEA_TALES.size() - 1)]
-	return str(t.ask) % WPlaces.SETTLEMENTS[town].name
-
-
-## A plea answered: the town's roads Uneasy again. Its folk's thanks, coin and the tale's gift to each pilgrim,
-## and standing.
-func _w_plea_kept(town: String, who: String) -> void:
-	if not pleas.has(town) or not WPlaces.SETTLEMENTS.has(town):
-		return
-	var t: Dictionary = PLEA_TALES[clampi(int(pleas[town].get("tale", 0)), 0, PLEA_TALES.size() - 1)]
-	pleas.erase(town)
-	var before := int(rep.get(town, 0))
-	rep[town] = before + PLEA_REP
-	if Net.dedicated:
-		return
-	give([["coin", PLEA_COIN]] + (t.gift as Array).duplicate(true))
-	hud.alert_banner("%s's plea is answered" % WPlaces.SETTLEMENTS[town].name, str(t.kept) % WPlaces.SETTLEMENTS[town].name)
-	_honour_check(town, before)
-
-
-## Whether a lit beacon stands near enough to a town to keep its roads (they slip back more slowly).
-func beacon_keeps(town: String) -> bool:
-	if not WPlaces.SETTLEMENTS.has(town):
-		return false
-	for i in lit:
-		if WPlaces.spos(town).distance_to(WPlaces.bpos(int(i))) < BEACON_HOLD:
-			return true
-	return false
+	town_roads._w_safety(town, amount, who)
 
 
 func _w_safety_all(d: Dictionary) -> void:
-	if not Net.authority():
-		safety = d.duplicate()
+	town_roads._w_safety_all(d)
 
 
-# ---- what safe and dangerous roads mean
-
-const DANGER_PRICE := 1.25    ## at Dangerous, traders ask more
-const HONOUR_FRIEND := 5      ## standing for a title, and a free bed at the inn
-const HONOUR_BED := 5
-const HONOUR_GIFT := 8        ## standing for the town's gift, once
-const HONOUR_WARDEN := 12
-const BOUNTY_COIN := 6
-const BOUNTY_REP := 2
-
-## What a town calls one who has done well by it, or "".
-func honour_title(k: String) -> String:
-	var st := int(rep.get(k, 0))
-	if not WPlaces.SETTLEMENTS.has(k):
-		return ""
-	if st >= HONOUR_WARDEN:
-		return "Warden of %s" % WPlaces.SETTLEMENTS[k].name
-	if st >= HONOUR_FRIEND:
-		return "Friend of %s" % WPlaces.SETTLEMENTS[k].name
-	return ""
+func _w_plea(town: String, d: Dictionary, pd: Dictionary) -> void:
+	town_roads._w_plea(town, d, pd)
 
 
-## Said when standing in a town crosses a step of honour; the gift is given once.
-func _honour_check(k: String, before: int) -> void:
-	var st := int(rep.get(k, 0))
-	if Net.dedicated or st <= before:
-		return
-	var nm: String = WPlaces.SETTLEMENTS[k].name
-	if before < HONOUR_FRIEND and st >= HONOUR_FRIEND:
-		hud.title_card("Friend of %s" % nm, "Its inn's beds are yours, free")
-	if before < HONOUR_GIFT and st >= HONOUR_GIFT and not flags.has("honour_gift_" + k):
-		flags["honour_gift_" + k] = true
-		shared("_w_flag", ["honour_gift_" + k])   # the whole fellowship's world keeps that it was given
-		give([["fittings_rare", 1], ["coin", 10]])
-		hud.notify("The folk of %s send you a gift for what you have done for them: a rare fitting and ten coin." % nm)
-	if before < HONOUR_WARDEN and st >= HONOUR_WARDEN:
-		hud.title_card("Warden of %s" % nm, "Its roads are yours to keep")
-
-
-## Traders at a town with safe roads have more to sell: things that come only by road from far off.
-const SAFE_STOCK := {
-	"trader": ["salve", "fittings_fine"], "smith": ["tempered", "clockwork", "fittings_rare"],
-	"quartermaster": ["rockets", "fittings_fine"], "healer": ["elixir"], "oilwright": ["tar"],
-}
-
-func stock_at(role: String, k: String) -> Array:
-	var out: Array = Items.STOCK.get(role, []).duplicate()
-	if role == "trader" and smokeways:
-		out.append_array(smokeways.stocked_at(k))   # pilgrims' own brands, where they have been sold
-	# A far town's smith (or, with none, its trader) keeps the land's gun-book (see WArms.FAR_PARTS)
-	var shore := str(WPlaces.SETTLEMENTS.get(k, {}).get("shore", ""))
-	if shore != "" and WArms.FAR_PARTS.has(shore) and (role == "smith" or (role == "trader" and not _town_has_role(k, "smith"))):
-		out.append("book_fit_" + shore)
-	if WPlaces.SETTLEMENTS.has(k) and safety_of(k) >= 60:
-		for id in SAFE_STOCK.get(role, []):
-			if Items.DB.has(id) and not id in out:
-				out.append(id)
-	return out
-
-
-func _town_has_role(k: String, role: String) -> bool:
-	for pk in WPlaces.PEOPLE:
-		if str(WPlaces.PEOPLE[pk].get("at", "")) == k and str(WPlaces.PEOPLE[pk].get("role", "")) == role:
-			return true
-	return false
-
-
-## What a town's traders ask, against the usual, by how safe its roads are.
-func price_mult_at(k: String) -> float:
-	return (DANGER_PRICE if WPlaces.SETTLEMENTS.has(k) and safety_of(k) < 25 else 1.0) * (FEAST_PRICE if k == feast_town(day) else 1.0) * far_friend_mult(k)
-
-
-## What a renown reward brings at once, beyond what WSkills keeps: the mantle is given into the pack.
-func renown_taken(r: String) -> void:
-	match r:
-		"mantle":
-			give([["far_mantle", 1]])
-			hud.notify("A rider brings a bundle from Hearthholm: the Far-Walker's Mantle, sewn for you.")
-		"title":
-			hud.notify("In the far towns they call you %s now." % WSkills.TITLE)
-		"far_friend":
-			hud.notify("The far towns' traders know your name. They sell to you a fifth cheaper.")
-		"hearth_right":
-			hud.notify("Hearth-right: in any far town you sleep as at an inn.")
-		"hearthstone":
-			hud.notify("A rider brings a flat grey stone from Sigrun's hearth, warm still. Set by your fire, it makes the base a keeper's.")
-		"cat_torc":
-			hud.notify("The riders of Stillwater send a torc of grey horn for your cat. It holds its head higher, and runs further.")
-		"far_trophy":
-			hud.notify("A far trophy comes for your hall: a ship's lamp from Lens Camp, a bell from Hearthholm, a mirror from the Reach. One more place, and the hall's powers reach you more strongly.")
-		"gift":
-			give([["coin", 6], ["fittings_storied", 1]])
-			hud.notify("The towns that know your name send what they can spare.")
-
-
-## A friend of the far towns (a renown reward) buys a fifth cheaper in them.
-const FAR_FRIEND := 0.8
-func far_friend_mult(k: String) -> float:
-	return FAR_FRIEND if skills and skills.has_reward("far_friend") and far_town(k) else 1.0
-
-
-## Whether a town stands in the far lands (the Far Shores, Lens Camp, Hatch Post).
-func far_town(k: String) -> bool:
-	return str(WPlaces.SETTLEMENTS.get(k, {}).get("shore", "")) != ""
+func _w_plea_kept(town: String, who: String) -> void:
+	town_roads._w_plea_kept(town, who)
 
 
 # ------------------------------------------------------------------ feast days
@@ -12768,17 +12375,17 @@ func _feast_tick() -> void:
 
 ## Everyone, every couple of seconds: gates barred at night where the roads are dangerous.
 func _gates_tick(delta: float) -> void:
-	for key in _gate_open_t.keys():
-		_gate_open_t[key] = float(_gate_open_t[key]) - delta
-		if float(_gate_open_t[key]) <= 0.0:
-			_gate_open_t.erase(key)
-	for k in gates:
-		var shut: bool = night and safety_of(k) < 25
-		gates_shut[k] = shut
-		for i in (gates[k] as Array).size():
-			var g: Dictionary = gates[k][i]
+	for key in town_roads._gate_open_t.keys():
+		town_roads._gate_open_t[key] = float(town_roads._gate_open_t[key]) - delta
+		if float(town_roads._gate_open_t[key]) <= 0.0:
+			town_roads._gate_open_t.erase(key)
+	for k in town_roads.gates:
+		var shut: bool = night and town_roads.safety_of(k) < 25
+		town_roads.gates_shut[k] = shut
+		for i in (town_roads.gates[k] as Array).size():
+			var g: Dictionary = town_roads.gates[k][i]
 			# A city's great gates shut at the dusk bell, whatever the roads (0.41)
-			var closed: bool = (night if g.get("outer", false) else shut) and not _gate_open_t.has("%s:%d" % [k, i])
+			var closed: bool = (night if g.get("outer", false) else shut) and not town_roads._gate_open_t.has("%s:%d" % [k, i])
 			if is_instance_valid(g.leaf):
 				g.leaf.visible = closed
 			if g.body is CollisionObject3D and is_instance_valid(g.body):
@@ -12800,14 +12407,14 @@ func _knock_city(k: String, i: int) -> void:
 	sfx("thud", -2, null, 0.7)
 	var key := "%s:%d" % [k, i]
 	if _within_gate(k, float(WPlaces.SETTLEMENTS[k].radius)):
-		_gate_open_t[key] = 8.0   # shut against the night, not against those who would go out into it
+		town_roads._gate_open_t[key] = 8.0   # shut against the night, not against those who would go out into it
 		hud.notify("\"Out? Now? It's your skin.\" The wicket opens.")
 	elif int(rep.get(k, 0)) >= WTownBuild.CITY_KNOWN:
-		_gate_open_t[key] = 8.0
-		hud.notify("A face at the grille. \"%s. In, quickly.\" The wicket opens." % (honour_title(k) if honour_title(k) != "" else "It's you"))
+		town_roads._gate_open_t[key] = 8.0
+		hud.notify("A face at the grille. \"%s. In, quickly.\" The wicket opens." % (town_roads.honour_title(k) if town_roads.honour_title(k) != "" else "It's you"))
 	elif town_build.city_earned() and inv.count("salt") >= WTownBuild.CITY_TOLL:
 		inv.take("salt", WTownBuild.CITY_TOLL)
-		_gate_open_t[key] = 8.0
+		town_roads._gate_open_t[key] = 8.0
 		hud.notify("\"The night toll is %d salt.\" You pay it through the grille, and the wicket opens." % WTownBuild.CITY_TOLL)
 	elif town_build.city_earned():
 		hud.notify("\"The night toll is %d salt. No salt, no gate.\"" % WTownBuild.CITY_TOLL)
@@ -12817,18 +12424,18 @@ func _knock_city(k: String, i: int) -> void:
 
 ## Knocking at a barred gate: the watch opens to one they know (standing 2 or more), not to strangers.
 func _knock(k: String, i: int) -> void:
-	var g: Dictionary = gates[k][i] if gates.has(k) and i < (gates[k] as Array).size() else {}
+	var g: Dictionary = town_roads.gates[k][i] if town_roads.gates.has(k) and i < (town_roads.gates[k] as Array).size() else {}
 	if g.get("outer", false):
 		_knock_city(k, i)
 		return
-	if not gates_shut.get(k, false):
+	if not town_roads.gates_shut.get(k, false):
 		return
 	sfx("thud", -4, null, 0.8)
 	if _within_gate(k, ward_r(k)):
-		_gate_open_t["%s:%d" % [k, i]] = 8.0
+		town_roads._gate_open_t["%s:%d" % [k, i]] = 8.0
 		hud.notify("\"Out? Now? It's your skin.\" The bar is lifted.")
 	elif int(rep.get(k, 0)) >= 2:
-		_gate_open_t["%s:%d" % [k, i]] = 8.0
+		town_roads._gate_open_t["%s:%d" % [k, i]] = 8.0
 		hud.notify("\"It's you. Quick, in.\" The bar is lifted.")
 	else:
 		hud.notify("\"Not at night, not with the roads as they are.\" The gate stays shut. Clear the roads, or come back at dawn.")
@@ -12838,7 +12445,7 @@ func _knock(k: String, i: int) -> void:
 ## neighbour and not it, now and then.
 func _rivals_dawn() -> void:
 	for k in WPlaces.SETTLEMENTS:
-		if safety_of(k) > 25:
+		if town_roads.safety_of(k) > 25:
 			continue
 		var nb := ""
 		var nd := INF
@@ -12846,7 +12453,7 @@ func _rivals_dawn() -> void:
 			if o != k and WPlaces.spos(o).distance_to(WPlaces.spos(k)) < nd:
 				nd = WPlaces.spos(o).distance_to(WPlaces.spos(k))
 				nb = o
-		if nb == "" or safety_of(nb) < 60 or day - int(flags.get("grumble_" + k, -99)) < 3:
+		if nb == "" or town_roads.safety_of(nb) < 60 or day - int(flags.get("grumble_" + k, -99)) < 3:
 			continue
 		if int(rep.get(k, 0)) <= 0:
 			continue
@@ -12860,7 +12467,7 @@ func _rivals_dawn() -> void:
 func convoy_route(from: Vector3) -> Array:
 	var safe := []
 	for k in WPlaces.SETTLEMENTS:
-		if safety_of(k) >= 60 and not WPlaces.on_shore(k):   # a caravan does not walk over the sea
+		if town_roads.safety_of(k) >= 60 and not WPlaces.on_shore(k):   # a caravan does not walk over the sea
 			safe.append(k)
 	var best := []
 	var bd := 700.0
@@ -12899,7 +12506,7 @@ func _rq_rob(by: int, id: int) -> void:
 
 func _w_robbed(by: int, at: Vector3) -> void:
 	for tn in convoy_towns(at):
-		safety[tn] = maxi(0, safety_of(tn) - 10)
+		town_roads.safety[tn] = maxi(0, town_roads.safety_of(tn) - 10)
 		rep[tn] = maxi(0, int(rep.get(tn, 0)) - 3)
 	if by == Net.me() and not Net.dedicated:
 		var r := RandomNumberGenerator.new()
@@ -12912,26 +12519,26 @@ func _w_robbed(by: int, at: Vector3) -> void:
 func town_plea(me: Vector3) -> Dictionary:
 	var best := {}
 	var bd := 1500.0
-	for k in pleas:
-		if not WPlaces.SETTLEMENTS.has(k) or safety_of(k) >= SAFETY_PLEA:
+	for k in town_roads.pleas:
+		if not WPlaces.SETTLEMENTS.has(k) or town_roads.safety_of(k) >= WTownRoads.SAFETY_PLEA:
 			continue
 		var p := gpos(WPlaces.spos(k))
 		if p.distance_to(me) < bd:
 			bd = p.distance_to(me)
-			best = {"kind": "near", "title": "A plea from %s" % WPlaces.SETTLEMENTS[k].name, "text": "%s Its roads are dangerous (%d): go out to the trouble on them, marked, or slay what prowls near the town and break the camps about it." % [plea_ask(k), safety_of(k)], "at": plea_at(k)}
+			best = {"kind": "near", "title": "A plea from %s" % WPlaces.SETTLEMENTS[k].name, "text": "%s Its roads are dangerous (%d): go out to the trouble on them, marked, or slay what prowls near the town and break the camps about it." % [town_roads.plea_ask(k), town_roads.safety_of(k)], "at": town_roads.plea_at(k)}
 	return best
 
 
 ## A raid camp broken near a town pays its bounty: coin to those who broke it, and standing.
 func _bounty(tn: String, at: Vector3, by: int) -> void:
 	var before := int(rep.get(tn, 0))
-	rep[tn] = before + BOUNTY_REP
+	rep[tn] = before + WTownRoads.BOUNTY_REP
 	if Net.dedicated:
 		return
 	if player.global_position.distance_to(at) < 120.0 or by == Net.me():
-		give([["coin", BOUNTY_COIN]])
-		hud.notify("%s's bounty on the raid camp is paid: %d coin, and its folk's thanks." % [WPlaces.SETTLEMENTS[tn].name, BOUNTY_COIN])
-	_honour_check(tn, before)
+		give([["coin", WTownRoads.BOUNTY_COIN]])
+		hud.notify("%s's bounty on the raid camp is paid: %d coin, and its folk's thanks." % [WPlaces.SETTLEMENTS[tn].name, WTownRoads.BOUNTY_COIN])
+	town_roads._honour_check(tn, before)
 
 
 ## Wanted notices (see WWanted): the host's record told to all, news of a named one, and a pilgrim's asking.
@@ -12990,7 +12597,7 @@ func bounty_of(k: String) -> Dictionary:
 	if not events:
 		return {}
 	var best := {}
-	var bd := SAFETY_REACH + 300.0
+	var bd := WTownRoads.SAFETY_REACH + 300.0
 	for id in events.active:
 		var e: Dictionary = events.active[id]
 		var d := Vector2(e.pos.x, e.pos.z).distance_to(WPlaces.spos(k))
@@ -12998,61 +12605,6 @@ func bounty_of(k: String) -> Dictionary:
 			bd = d
 			best = e
 	return best
-
-
-# ---- militia: at Peaceful, the town's watch walks its roads and shoots what comes near
-
-const MILITIA_AT := 90
-const MILITIA_N := 2
-const MILITIA_SHOT := 16.0
-const MILITIA_RANGE := 35.0
-var militia: Array = []       ## everyone: {town, node, t}
-
-func _militia_tick(delta: float) -> void:
-	for m in militia.duplicate():
-		if not is_instance_valid(m.node) or safety_of(m.town) < MILITIA_AT - 10:
-			if is_instance_valid(m.node):
-				m.node.queue_free()
-			militia.erase(m)
-	for k in WPlaces.SETTLEMENTS:
-		if safety_of(k) < MILITIA_AT:
-			continue
-		var have := militia.filter(func(m): return m.town == k).size()
-		for slot in range(have, MILITIA_N):
-			_militia_add(k, slot)
-	# The host's watch shoots
-	_militia_shoot(delta)
-
-
-func _militia_add(k: String, have: int) -> void:
-	var a := float(hash(k + str(have))) / 1000.0
-	var at := gpos(WPlaces.spos(k) + Vector2(cos(a), sin(a)) * 140.0)
-	var f := WTownsfolk.new().setup(self, at, 40.0, hash(k) + have)
-	f.lines = ["The watch of %s. The roads are safe while we walk them." % WPlaces.SETTLEMENTS[k].name, "We shoot what comes near. Mind you don't."]
-	add_child(f)
-	f.global_position = at
-	militia.append({"town": k, "node": f, "t": 0.0})
-
-
-func _militia_shoot(delta: float) -> void:
-	if not Net.authority():
-		return
-	for m in militia:
-		m.t = float(m.t) - delta
-		if float(m.t) > 0.0 or not is_instance_valid(m.node):
-			continue
-		m.t = 1.3
-		var mp: Vector3 = m.node.global_position + Vector3(0, 1.5, 0)
-		for e in enemies:
-			if is_instance_valid(e) and e.is_alive() and not e.puppet and e.global_position.distance_to(mp) < MILITIA_RANGE:
-				var was := [LesserSpeeb.harm_kind, LesserSpeeb.harm_head]
-				LesserSpeeb.harm_kind = "bullet"
-				LesserSpeeb.harm_head = false
-				e.hurt(MILITIA_SHOT, (e.global_position - mp).normalized())
-				LesserSpeeb.harm_kind = was[0]
-				LesserSpeeb.harm_head = was[1]
-				sfx("pistol9", Arms.shot_db("pistol9") + Arms.FOE_DB, mp)   # the watch's 9 mm
-				break
 
 
 ## The host keeps the bands met on the roads: one put down makes the nearest town's roads safer; one
@@ -13087,7 +12639,7 @@ func _bands_tick(step := 10.0) -> void:
 		# All gone: put down if any of them was slain; otherwise they only faded, far from everyone
 		if alive.is_empty() and int(b.slain) > 0:
 			road_bands.erase(b)
-			var tn := town_near(b.pos, SAFETY_REACH)
+			var tn := town_roads.town_near(b.pos, WTownRoads.SAFETY_REACH)
 			if tn != "":
 				# Credited to whoever is nearest: they put it down
 				var who := ""
@@ -13097,7 +12649,7 @@ func _bands_tick(step := 10.0) -> void:
 					if at != null and (at as Vector3).distance_to(b.pos) < wd:
 						wd = (at as Vector3).distance_to(b.pos)
 						who = Net.name_of(id) if Net.online else Net.my_name()
-				shared("_w_safety", [tn, SAFETY_BAND, who])
+				shared("_w_safety", [tn, WTownRoads.SAFETY_BAND, who])
 			continue
 		if watched or (float(b.age) < BAND_DIG and not alive.is_empty()):
 			continue
@@ -13105,9 +12657,9 @@ func _bands_tick(step := 10.0) -> void:
 		for f in alive:
 			f.die(false)
 		# Left alone (or run from), the band digs in, and the town's roads are the worse for it
-		var tn2 := town_near(b.pos, SAFETY_REACH + 200.0)
+		var tn2 := town_roads.town_near(b.pos, WTownRoads.SAFETY_REACH + 200.0)
 		if tn2 != "":
-			shared("_w_safety", [tn2, -SAFETY_FLED, ""])
+			shared("_w_safety", [tn2, -WTownRoads.SAFETY_FLED, ""])
 		if events:
 			events._dig_in(b.pos)
 
