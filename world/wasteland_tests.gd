@@ -6196,7 +6196,27 @@ func debug_screen() -> void:
 				clock = 15.0
 				hud.visible = false
 				break
-	if which in ["fleet", "lampeater"]:
+	if which == "vault_quiet":
+		# A deep vault just gone quiet: from the keeper's doorway, the white candles and the light at the altar
+		var b8q: Vector2 = WPlaces.bpos(8)
+		for r in ruins:
+			if r.kind == "vault" and not r.has("isle") and Vector2(r.pos.x, r.pos.z).distance_to(b8q) >= 200.0:
+				vaults.build(r.id)
+				var rms: Array = vaults.built[r.id].rooms
+				var rm: Array = rms[rms.size() - 1]
+				var eye: Vector3 = vaults.at(r.id, 3.0, 1.7, rm[0] - rm[2] + 1.0)
+				var look: Vector3 = vaults.at(r.id, 0.0, 1.6, rm[0] + rm[2] - 6.5)
+				player.place(eye, 0.0)
+				var to := look - eye
+				player.yaw = atan2(-to.x, -to.z)
+				player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+				player.rotation.y = player.yaw
+				player.head.rotation.x = player.pitch
+				player.set_physics_process(false)
+				clock = 15.0
+				_w_vault_done(r.id, day, [Net.me()])
+				break
+
 		# Far out on open water: the grey ship, or the pale thing risen beside a sloop
 		var spot := Vector3.INF
 		for k in 72:
@@ -7904,7 +7924,8 @@ func debug_fleet() -> void:
 
 
 ## Testing aid: a deep vault. Down the stair, each room wakes and its gate opens when quiet; the keeper's
-## fall gives a share, brings you up, and the vault sleeps for days.
+## fall gives a share where you stand and the vault goes quiet around you (card, white candles, light at the
+## altar); the light brings you up, the rooms are let go, and the vault sleeps for days.
 func debug_vault() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
@@ -7950,11 +7971,39 @@ func debug_vault() -> void:
 	await get_tree().create_timer(1.5).timeout
 	var cleared := flags.has("vault_done_" + id)
 	var share := inv.count("coin") > coins
-	var up := not hall.inside(player.global_position)
+	# The vault goes quiet around those below: no one is lifted out, the card is up, the candles burn white,
+	# the gates are gone and light falls before the altar with the way out in it
+	var stayed: bool = vaults.inside(id, player.global_position) and vaults.built.has(id)
+	var card: bool = hud.card_box.modulate.a > 0.05 and hud.card_num.text == "The vault is quiet"
+	var holder: Node3D = vaults.built[id].holder if vaults.built.has(id) else null
+	var beam: Node = holder.find_child("QuietLight", false, false) if holder else null
+	var white := false
+	var shut := 0
+	if holder:
+		await get_tree().create_timer(3.0).timeout
+		for l in holder.find_children("*", "OmniLight3D", false, false):
+			white = white or (l as OmniLight3D).light_color.b > 0.8
+		shut = vaults.built[id].gates.filter(func(g): return g != null and is_instance_valid(g)).size()
+	var way := false
+	for a in get_children():
+		if a is Area3D and str(a.get_meta("prompt", "")) == "Climb out into the light" and holder \
+				and a.global_position.distance_to(beam.global_position) < 5.0:
+			way = true
+	# Nothing wakes in it again while it is quiet
+	await get_tree().create_timer(2.5).timeout
+	var still: bool = vaults.state.is_empty() and enemies.filter(func(e): return is_instance_valid(e) and e.is_alive() and vaults.inside(id, e.global_position)).is_empty()
+	var lit: bool = beam != null
+	var quiet: bool = stayed and card and lit and white and shut == 0 and way and still
+	# Up by the light: out on the waste, and the rooms let go once no one is below
+	await vaults.go_up(id)
+	await get_tree().create_timer(2.5).timeout
+	var up: bool = not vaults.inside(id, player.global_position) and player.global_position.y > vaults.DEPTH + 60.0
+	var let_go: bool = not vaults.built.has(id) and not is_instance_valid(holder)
 	vaults.go_down(id)
 	await get_tree().create_timer(0.5).timeout
-	var sleeps := not hall.inside(player.global_position)
-	print("VAULT count=%d down=%s rooms=%d gates=%d cleared=%s share=%s up=%s sleeps=%s wound=%s" % [count, down, rooms, gates, cleared, share, up, sleeps, wound])
+	var sleeps: bool = player.global_position.y > vaults.DEPTH + 60.0
+	print("VAULT quiet=%s stayed=%s card=%s beam=%s white=%s shut=%d way=%s still=%s let_go=%s" % [quiet, stayed, card, lit, white, shut, way, still, let_go])
+	print("VAULT count=%d down=%s rooms=%d gates=%d cleared=%s share=%s up=%s sleeps=%s wound=%s" % [count, down, rooms, gates, cleared, share, up, sleeps and let_go, wound])
 	get_tree().quit()
 
 

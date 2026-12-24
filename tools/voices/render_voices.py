@@ -177,7 +177,11 @@ def write_ogg(path: Path, x, sr):
     import soundfile as sf
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp.ogg")
-    sf.write(str(tmp), x, sr, format="OGG", subtype="VORBIS")
+    # In blocks of a second: libsndfile 1.2.2's Vorbis writer overflows its stack on one call of 15 s or more
+    # (it killed the run on Windows with 0xC00000FD on every long quest paragraph)
+    with sf.SoundFile(str(tmp), "w", sr, 1, format="OGG", subtype="VORBIS") as f:
+        for i in range(0, len(x), sr):
+            f.write(x[i:i + sr])
     os.replace(tmp, path)
 
 
@@ -305,7 +309,7 @@ class Renderer:
         """Lines that could be recorded and are not: new lines, a re-approved voice, facts that arrived late.
         An uploaded stage with such lines is taken up again, before any later stage, and packed again."""
         ok = {v["id"] for v in self.stage_voices(st) if self.voice_state(v) != "waiting"}
-        return any(l["voice"] in ok and not self._done(l) for l in self.stage_lines(st))
+        return any(l["voice"] in ok and not self._done(l) and not self._failed(l) for l in self.stage_lines(st))
 
     def stage_lines(self, st):
         return [l for l in self.lines if int(l["stage"]) == st]
@@ -411,7 +415,8 @@ class Renderer:
     def render(self, st):
         lines = self.stage_lines(st)
         ready = {v["id"] for v in self.stage_voices(st) if self.voice_state(v) == "approved"}
-        todo = [l for l in lines if l["voice"] in ready and not self._done(l)]
+        self._crash_check(st)
+        todo = [l for l in lines if l["voice"] in ready and not self._done(l) and not self._failed(l)]
         if not todo:
             return 0
         total = len(lines)
@@ -419,6 +424,7 @@ class Renderer:
         _ = self.eng.sr   # load the model before the first line's clock starts
         print(f"Rendering {len(todo)} line(s) of stage {st}. Ctrl+C stops it safely; progress is kept.", flush=True)
         for i, l in enumerate(todo, 1):
+            self.state.put("current_line", l["id"])   # if the process dies on this line, the next run knows
             t0 = time.time()
             text = f"({l['style']}){l['text']}" if l.get("style") else l["text"]
             best = None
@@ -446,7 +452,28 @@ class Renderer:
             flag = "" if status == "done" else "  ← listen"
             print(f"  [stage {st}] {n}/{total} ({100 * n // total}%) · {l['voice']} · {score:.2f} · "
                   f"about {fmt_time(left)} left{flag}", flush=True)
+        self.state.put("current_line", "")
         return len(todo)
+
+    def _crash_check(self, st):
+        """A line the last run died on (a hard crash leaves no message) is counted; after three it is set aside
+        as failed, so one bad line can never stop the whole stage. 'retry-failed' gives them another go."""
+        cid = self.state.get("current_line", "")
+        if not cid:
+            return
+        n = int(self.state.get(f"crashes_{cid}", "0")) + 1
+        self.state.put(f"crashes_{cid}", n)
+        self.state.put("current_line", "")
+        l = next((x for x in self.lines if x["id"] == cid), None)
+        print(f"! The last run stopped while recording {l['voice'] + ': ' + l['text'][:60] if l else cid} "
+              f"(time {n} on this line).", flush=True)
+        if n >= 3 and l:
+            self.state.set_clip(cid, l["voice"], st, "failed", 0.0, 0, 0.0, 0.0, "", "crashed the renderer 3 times")
+            print("  Set aside as failed after three crashes; 'retry-failed' tries it again.", flush=True)
+
+    def _failed(self, l):
+        c = self.state.clip(l["id"])
+        return bool(c and c["status"] == "failed")
 
     def _done(self, l):
         c = self.state.clip(l["id"])
@@ -487,6 +514,7 @@ class Renderer:
             lines = self.stage_lines(st)
             done = sum(1 for l in lines if self._done(l))
             check = self.state.db.execute("select count(*) from clips where stage=? and status='check'", (st,)).fetchone()[0]
+            failed = self.state.db.execute("select count(*) from clips where stage=? and status='failed'", (st,)).fetchone()[0]
             all_done += done
             up = self.state.get(f"uploaded_{st}")
             tag = ("uploaded, but has new work" if self.needs_work(st) else "uploaded") if up else ("packed, waiting for upload" if self.state.get(f"packed_{st}") else
@@ -494,7 +522,8 @@ class Renderer:
             print(f"\nStage {st}: {self.m['stages'].get(str(st), '')}  [{tag}]")
             print(f"  voices: {len(vs)} — {counts['approved']} approved, {counts['designed']} waiting for approval, "
                   f"{counts['new']} to design, {counts['waiting']} waiting for voice facts")
-            print(f"  lines:  {done}/{len(lines)} recorded ({100 * done // max(1, len(lines))}%), {check} to listen to")
+            print(f"  lines:  {done}/{len(lines)} recorded ({100 * done // max(1, len(lines))}%), {check} to listen to"
+                  + (f", {failed} set aside after crashes" if failed else ""))
             if len(lines) > done:
                 print(f"  time left: about {fmt_time((len(lines) - done) * self.state.avg_render_secs())}")
             changed = [v["id"] for v in vs if self.voice_state(v) == "approved" and
@@ -536,7 +565,10 @@ class Renderer:
             # Approved voices go on rendering meanwhile
         self.render(st)
         lines = self.stage_lines(st)
-        left = [l for l in lines if not self._done(l)]
+        left = [l for l in lines if not self._done(l) and not self._failed(l)]
+        nf = sum(1 for l in lines if self._failed(l))
+        if nf:
+            print(f"{nf} line(s) crashed the renderer three times and are set aside ('retry-failed' tries them again).")
         cl, nc = self.check_list()
         if nc:
             print(f"{nc} clip(s) never matched their words perfectly; they are listed in {cl}.")
@@ -569,6 +601,13 @@ def main(argv=None):
     ap.add_argument("--device", default=None)
     ap.add_argument("--no-review", action="store_true", help="keep each voice's automatic pick without asking")
     a = ap.parse_args(argv)
+    # A crash in the GPU code kills the process without a word: write where it was to work/crash.log
+    try:
+        import faulthandler
+        Path(a.work).mkdir(parents=True, exist_ok=True)
+        faulthandler.enable(open(Path(a.work) / "crash.log", "a", encoding="utf-8"), all_threads=False)
+    except Exception:
+        pass
     for f in (sys.stdout, sys.stderr):   # a cp1252 console or log file must not stop the run over an arrow
         try:
             f.reconfigure(errors="replace")
@@ -596,6 +635,11 @@ def main(argv=None):
             r.redesign(a.args[0])
         elif c == "render":
             r.render(r.stage_now())
+        elif c == "retry-failed":
+            r.state.db.execute("delete from clips where status='failed'")
+            r.state.db.execute("delete from meta where k like 'crashes_%'")
+            r.state.db.commit()
+            print("Failed lines will be tried again on the next run.")
         elif c == "recheck":
             print("%s (%d)" % r.check_list())
         elif c == "pack":
