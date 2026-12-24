@@ -698,6 +698,138 @@ def lantern_trim(out):
     save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
 
 
+# ------------------------------------------------------------------ the Quiet Kiln
+
+BRICK = [hexc("#76352A"), hexc("#6A2E24"), hexc("#82412F"), hexc("#5C2A22"), hexc("#874A35")]
+KMORTAR = hexc("#9A8B78")
+PANTILE = [hexc("#94492C"), hexc("#A15535"), hexc("#843F27"), hexc("#9A5032")]
+GLAZE = hexc("#3F7A4E")     # the Quiet Kiln's green glaze (art bible: green-glazed jars on every shelf and sill)
+CLAYDUST = hexc("#B8A48A")
+SOOT = hexc("#1E1A17")
+
+
+def kiln_wall(out):
+    """Kiln-fired red brick, 4 m wide (tiles along x) by 5 m tall, the ground at the bottom row: courses of
+    0.075 m a little uneven, bricks of 0.2 to 0.26 m, each fired its own shade, some over-fired dark; the brick
+    heat-blackened in drifts from above, green glaze run down it in places, clay dust about the foot."""
+    rng = np.random.default_rng(81)
+    h, w = 5 * PX, 4 * PX
+    bid, edge, up, n = masonry(h, w, rng, 0.07, 0.085, 0.2, 0.26, 2)
+    e = edge - (noise(h, w, rng, 1.8) - 0.5) * 2.5
+    inside = smooth(e, 1.0, 3.0)
+    pal = np.stack(BRICK)
+    hue = rng.integers(0, len(BRICK), n)
+    burnt = (rng.uniform(0, 1, n) < 0.12).astype(np.float32)   # clinkers: over-fired, near purple-black
+    shade = rng.uniform(-0.1, 0.1, n).astype(np.float32)
+    col = pal[hue[bid]] * (1.0 + shade[bid][..., None]) * (0.86 + 0.22 * noise(h, w, rng, 1.4)[..., None])
+    col = mix(col, hexc("#3A2224"), burnt[bid] * 0.65)
+    mort = KMORTAR * (0.8 + 0.3 * noise(h, w, rng, 1.6)[..., None])
+    col = mix(mort, col, inside)
+    yy = (h - 1 - np.arange(h))[:, None] / PX + np.zeros((1, w), np.float32)
+    heat = smooth(noise(h, w, rng, 2.2, sy=0.6) * 0.75 + smooth(yy, 1.5, 4.5) * 0.35, 0.5, 0.8)
+    col = mix(col, SOOT, heat * 0.65)
+    runs = smooth(noise(h, w, rng, 1.3, sx=0.05, sy=1.0, lo=2.0), 0.7, 0.82) * smooth(noise(h, w, rng, 2.0), 0.55, 0.7)
+    col = mix(col, GLAZE * (0.8 + 0.4 * noise(h, w, rng, 1.0)[..., None]), runs * 0.75)
+    dust = smooth(noise(h, w, rng, 1.8) * 0.5 + (1 - smooth(yy, 0.0, 0.9)) * 0.7, 0.45, 0.85)
+    col = mix(col, CLAYDUST, dust * 0.5)
+    hgt = smooth(e, 1.0, 4.0) * 0.008 + noise(h, w, rng, 1.0) * 0.0008 + runs * 0.001
+    rough = np.clip(0.85 - 0.55 * runs + 0.05 * dust, 0, 1)
+    save(out, "wall", col, normal_from(hgt, 1.6), cavity(hgt, 4), rough)
+
+
+def kiln_roof(out):
+    """Clay pantiles, 4 m by 4 m tiling both ways, v down the slope: columns of 0.25 m, each tile an S rolled
+    across it, courses of 0.33 m lapped over the one below; fired orange to red-brown, each its own, black with
+    the kiln's smoke in drifts and lichen at the laps."""
+    rng = np.random.default_rng(83)
+    h = w = 4 * PX
+    x = np.ones((h, 1)) * np.arange(w)[None, :]
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    cw, ch = int(0.25 * PX), int(0.3333 * PX) + 1
+    col_i = (x // cw).astype(int)
+    row_i = (y // ch).astype(int)
+    rel_x = (x % cw) / cw
+    rel_y = (y % ch) / ch
+    roll = np.sin(rel_x * 2 * np.pi - np.pi / 2) * 0.5 + 0.5          # the S: a pan and a roll
+    tid = row_i * 64 + col_i
+    nt = int(tid.max()) + 1
+    pal = np.stack(PANTILE)
+    hue = rng.integers(0, len(PANTILE), nt)
+    shade = rng.uniform(-0.1, 0.1, nt).astype(np.float32)
+    col = pal[hue[tid]] * (1.0 + shade[tid][..., None]) * (0.75 + 0.35 * roll[..., None])
+    lap = smooth(rel_y, 0.86, 1.0)                                      # the course below shows under its edge
+    col *= (1.0 - 0.45 * lap)[..., None]
+    col *= (0.9 + 0.15 * noise(h, w, rng, 1.6)[..., None])
+    smoke = smooth(noise(h, w, rng, 2.2), 0.55, 0.8)
+    col = mix(col, SOOT, smoke * 0.5)
+    col = mix(col, hexc("#7C8452"), smooth(noise(h, w, rng, 1.8), 0.7, 0.85) * lap * 0.6)
+    hgt = roll * 0.03 + (1 - rel_y) * 0.006
+    save(out, "roof", col, normal_from(hgt, 1.2), cavity(hgt, 6), np.clip(0.8 - 0.1 * roll + 0.05 * noise(h, w, rng, 1.0), 0, 1))
+
+
+def kiln_trim(out):
+    """The trim sheet, laid out as Cinderwick's: beams grey with clay dust and scorched, shutters and boards of
+    the same plain timber (the town's colour is in its glaze, not its paint), brick for quoins and sills, a
+    plain plank door with iron straps, green glaze in place of iron (the pots and jars), a scorched fascia."""
+    rng = np.random.default_rng(89)
+    W = 8 * PX
+    alb = np.zeros((W, W, 3), np.float32)
+    hgt = np.zeros((W, W), np.float32)
+    rough = np.zeros((W, W), np.float32)
+    metal = np.zeros((W, W), np.float32)
+    for i in range(4):
+        c, hh, _ = wood_strip(64, W, rng, TIMBER[i % 3] * 1.05)
+        dust = smooth(noise(64, W, rng, 1.8), 0.5, 0.8)
+        alb[i * 64:(i + 1) * 64] = mix(c, CLAYDUST * 0.8, dust * 0.4)
+        hgt[i * 64:(i + 1) * 64] = hh
+        rough[i * 64:(i + 1) * 64] = 0.8
+    for y0, tone, bh in ((256, TIMBER[2] * 1.1, 41), (512, TIMBER[0] * 1.15, 33)):
+        c, hh, seam = wood_strip(256, W, rng, tone, boards=bh)
+        dust = smooth(noise(256, W, rng, 1.8), 0.55, 0.8)
+        alb[y0:y0 + 256] = mix(c, CLAYDUST * 0.85, dust * 0.35)
+        hgt[y0:y0 + 256] = hh
+        rough[y0:y0 + 256] = 0.8
+    for y0, q in ((768, 128), (896, 128)):
+        bid, edge, up, n = masonry(q, W, rng, 0.07, 0.085, 0.2, 0.26, 2)
+        e = edge - (noise(q, W, rng, 1.8) - 0.5) * 2.0
+        inside = smooth(e, 1.0, 3.0)
+        pal = np.stack(BRICK)
+        hue = rng.integers(0, len(BRICK), n)
+        st = pal[hue[bid]] * (0.85 + 0.25 * noise(q, W, rng, 1.2)[..., None]) * (0.92 if y0 == 896 else 1.0)
+        alb[y0:y0 + q] = mix(KMORTAR, st, inside)
+        hgt[y0:y0 + q] = smooth(e, 1.0, 4.0) * 0.008
+        rough[y0:y0 + q] = 0.85
+    dh = 576
+    xs = np.arange(W)[None, :] * np.ones((dh, 1))
+    rel = xs % (0.15 * PX)
+    seam = smooth(np.minimum(rel, 0.15 * PX - rel), 0, 3)
+    grain = noise(dh, W, rng, 1.5, sx=1.0, sy=18.0, lo=2.0)
+    up_m = 2.25 - np.arange(dh)[:, None] / PX * np.ones((1, W))
+    wood = mix(TIMBER[0], TIMBER[2], grain) * 1.1
+    dust = smooth(noise(dh, W, rng, 1.6) + (1 - smooth(up_m, 0.0, 0.5)) * 0.5, 0.6, 0.9)
+    col = mix(wood, CLAYDUST * 0.85, dust * 0.4) * (0.6 + 0.4 * seam)[..., None]
+    strap = np.zeros((dh, W), np.float32)
+    for at in (0.35, 1.7):
+        strap = np.maximum(strap, 1.0 - smooth(np.abs(up_m - at), 0.03, 0.04))
+    col = mix(col, IRON * (0.8 + 0.3 * noise(dh, W, rng, 1.0)[..., None]), strap)
+    alb[1024:1600] = col
+    hgt[1024:1600] = seam * 0.003 + strap * 0.004
+    rough[1024:1600] = np.clip(0.8 - 0.3 * strap, 0, 1)
+    metal[1024:1600] = strap * 0.7
+    ih = 192
+    pool = noise(ih, W, rng, 1.6)
+    alb[1600:1792] = GLAZE * (0.7 + 0.5 * pool[..., None]) + hexc("#1A2A1E") * smooth(pool, 0.0, 0.3)[..., None] * 0.2
+    hgt[1600:1792] = pool * 0.001
+    rough[1600:1792] = 0.12 + 0.15 * noise(ih, W, rng, 1.0)
+    eh = 256
+    c, hh, _ = wood_strip(eh, W, rng, TIMBER[1], knots=False)
+    scorch = smooth(noise(eh, W, rng, 1.8), 0.4, 0.8)
+    alb[1792:] = mix(c, SOOT, scorch * 0.6)
+    hgt[1792:] = hh
+    rough[1792:] = 0.85
+    save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
+
+
 # ------------------------------------------------------------------ rugs
 
 # The bible's bright cloth: madder, indigo, ochre, a sea green, undyed cream, soot black
@@ -862,6 +994,7 @@ TOWNS = {
     "cinderwick": [cinder_wall, cinder_roof, cinder_trim],
     "hesk": [hesk_stone, hesk_lime, hesk_roof, hesk_trim],
     "lanternwell": [lantern_wall, lantern_roof, lantern_trim],
+    "kiln": [kiln_wall, kiln_roof, kiln_trim],
     "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
     "shop": [shop_cloth, shop_goods],   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
 }

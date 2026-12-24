@@ -17533,12 +17533,15 @@ func debug_townkitshot() -> void:
 		if b.kind in ["house", "inn"]:
 			hesk_houses += 1
 	# the Lantern Well's houses, each from its own kit (its inn keeps the town's old one-storey inn)
-	var lw_houses := 0
-	for b in town_build._town_plan("lanternwell"):
-		if b.kind == "house":
-			lw_houses += 1
-	print("TOWNKIT houses=%d kit_houses=%d drawn=%s boil=%s hesk=%s lantern=%s" % [houses, int(kit_n.get(k, 0)), str(drawn), str(not bh.is_empty()),
-		str(hesk_houses > 0 and int(kit_n.get(hk, 0)) == hesk_houses), str(lw_houses > 0 and int(kit_n.get("lanternwell", 0)) == lw_houses)])
+	# and the one-storey towns' houses, each from its own kit (their inns keep the old one-storey inn)
+	var plain_ok := func(t: String) -> bool:
+		var n := 0
+		for b in town_build._town_plan(t):
+			if b.kind == "house":
+				n += 1
+		return n > 0 and int(kit_n.get(t, 0)) == n
+	print("TOWNKIT houses=%d kit_houses=%d drawn=%s boil=%s hesk=%s lantern=%s kiln=%s" % [houses, int(kit_n.get(k, 0)), str(drawn), str(not bh.is_empty()),
+		str(hesk_houses > 0 and int(kit_n.get(hk, 0)) == hesk_houses), str(plain_ok.call("lanternwell")), str(plain_ok.call("kiln"))])
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))

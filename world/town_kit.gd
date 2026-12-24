@@ -14,6 +14,7 @@ const STYLE := {
 	"cinderwick": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"hesk": {"parts": ["stone", "lime", "roof", "trim"], "vh": 4.0},
 	"lanternwell": {"parts": ["wall", "roof", "trim"], "vh": 8.0},
+	"kiln": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"shop": {"parts": ["cloth", "goods"], "vh": 4.0},   # (no town: the shops' awnings and goods, for every kit town)
 }
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
@@ -956,6 +957,14 @@ const PLAIN := {
 		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
 		"under": "boards_b", "cap": "beam", "chimney": 0.55, "pot": "iron",
 	},
+	"kiln": {
+		"pitch": 0.5, "eave": 0.35, "verge": 0.25,                  # low, under pantiles
+		"corner": "none", "corner_strip": "quoin", "plate": "beam4",   # (brick bonds round its own corners)
+		"lintel": "quoin2", "sill": "quoin", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "quoin2", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "quoin2", "chimney": 0.8, "pot": "iron",
+		"jars": true,                                               # green-glazed jars on the sills ("iron" is the glaze)
+	},
 }
 
 
@@ -996,12 +1005,25 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 	m.col = Color.WHITE
 	for sz in [-1.0, 1.0]:
 		m.cbox(Transform3D(Basis(), Vector3(0, H + 0.05, sz * D * 0.5)), Vector3(2.0 * xo - 0.1, 0.12, T + 0.04), 0.03, sty.plate, rr.randf())
-	# The corners: posts of timber up each one (the boards butt against them), or quoins of stone
+	# The corners: posts of timber up each one (the boards butt against them), quoins of stone, or nothing
 	for cx in [-1.0, 1.0]:
 		for cz in [-1.0, 1.0]:
 			if sty.corner == "posts":
 				m.cbox(Transform3D(Basis(), Vector3(cx * (xo - 0.06), H * 0.5 + 0.02, cz * (zo - 0.06))), Vector3(T * 0.5 + 0.14, H + 0.04, T * 0.5 + 0.14), 0.02, sty.corner_strip, rr.randf())
-			else:
+			elif sty.corner == "none":
+				# the front and back walls' ends, closed in the wall's own picture, bonded round the corner
+				var zi: float = cz * (D * 0.5 - T * 0.5)
+				var ze: float = cz * (D * 0.5 + T * 0.5)
+				var x: float = cx * xo
+				var uv := func(z: float, y: float) -> Vector2: return Vector2((absf(z) + 0.37) / 4.0, 1.0 - y / m.vh)
+				var p := [Vector3(x, -0.04, zi), Vector3(x, -0.04, ze), Vector3(x, H, ze), Vector3(x, H, zi)]
+				var u := [uv.call(zi, -0.04), uv.call(ze, -0.04), uv.call(ze, H), uv.call(zi, H)]
+				var o := Vector3(float(cx), 0, 0)
+				m.col = tint
+				m.tri("wall", p[0], p[1], p[2], u[0], u[1], u[2], o)
+				m.tri("wall", p[0], p[2], p[3], u[0], u[2], u[3], o)
+				m.col = Color.WHITE
+			elif sty.corner == "quoins":
 				var courses := 6
 				var ch := H / courses
 				for i in courses:
@@ -1037,6 +1059,18 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 				var sh_c: Vector3 = c + along * sx * (WIN_W * 0.5 + 0.06 + WIN_W * 0.25) + out * (T * 0.5 + 0.03) + Vector3(0, (WIN_LO + WIN_HI) * 0.5, 0)
 				m.cbox(Transform3D(bs, sh_c), Vector3(WIN_W * 0.5, WIN_HI - WIN_LO + 0.04, 0.04), 0.01, sty.shutter, rr.randf())
 			m.cbox(Transform3D(bs, c + Vector3(0, WIN_LO + 0.02, 0)), Vector3(WIN_W - 0.08, 0.06, T * 0.5), 0.015, sty.frame, rr.randf())
+			# a town of potters puts its glaze on show: a jar or three on the sill, each its own size and green
+			if sty.get("jars", false):
+				var nj := rr.randi_range(1, 3)
+				for j in nj:
+					var jh := rr.randf_range(0.16, 0.26)
+					var jw := jh * rr.randf_range(0.55, 0.8)
+					var jx := (float(j) - (nj - 1) * 0.5) * (WIN_W / 3.2) + rr.randf_range(-0.05, 0.05)
+					m.col = Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.35)).lerp(Color(0.75, 0.9, 0.7), rr.randf() * 0.4)
+					var jc: Vector3 = c + along * jx + out * (T * 0.5 + 0.1 - jw * 0.5) + Vector3(0, WIN_LO + 0.015 + jh * 0.5, 0)
+					m.cbox(Transform3D(bs, jc), Vector3(jw, jh, jw), jw * 0.3, "iron", rr.randf())
+					m.cbox(Transform3D(bs, jc + Vector3(0, jh * 0.5 + 0.02, 0)), Vector3(jw * 0.55, 0.05, jw * 0.55), 0.01, "iron", rr.randf())
+				m.col = Color.WHITE
 	# The roof
 	m.col = Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.1))
 	var roof_top := _roof(m, xo, zo, H, pitch, float(sty.eave), float(sty.verge), sty.under, sty.cap, rr)
