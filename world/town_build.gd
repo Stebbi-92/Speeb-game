@@ -47,7 +47,7 @@ func _build_settlement(k: String) -> void:
 		var ka := k
 		var knock: Area3D = w.interact_area(gp + Vector3(cos(ga), 0, sin(ga)) * 1.8 + Vector3(0, 1.0, 0), 2.2, "", func(): w._knock(ka, gi), 0.0, false)
 		leaves.append({"leaf": leaf, "body": lb, "knock": knock})
-	w.gates[k] = leaves
+	w.town_roads.gates[k] = leaves
 	# Gate posts with lanterns
 	for g in [-1.0, 1.0]:
 		for side in [-1.0, 1.0]:
@@ -469,7 +469,7 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 	if inn:
 		roof_kind = 1
 	# A town with its own kit builds its houses (not its inn, yet) from it
-	var kit := WTownKit.use(k) and not inn
+	var kit := WTownKit.use(k) and (not inn or WTownKit.two_storey(k))
 	if kit:
 		tier = 1
 	# The floor: one slab, its top at the house's ground, a plinth a hand wider than the walls' footings
@@ -594,7 +594,8 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 		WDress.table_top(n, Vector3(-flip * (W * 0.5 - 1.4), 0.76, -0.3), PI * 0.5, rr)
 		_furnish(n, "chair", Vector3(-flip * (W * 0.5 - 1.4), 0, 0.8), PI)
 		if rr.randf() < 0.7:
-			_furnish(n, "shelf", Vector3(-flip * (W * 0.5 - 0.6), 0, -D * 0.5 + 0.5), PI * 0.5 * flip)
+			# (the photographed cupboards are wider than the kit's shelf: a little further from the corner)
+			_furnish(n, "shelf", Vector3(-flip * (W * 0.5 - 0.6), 0, -D * 0.5 + (0.95 if Game.town_art else 0.5)), PI * 0.5 * flip)
 		if rr.randf() < 0.6:
 			_furnish(n, "rug", Vector3(0.3, 0.02, 0.6), rr.randf() * 0.3)
 		if rr.randf() < 0.4:
@@ -603,7 +604,27 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 			WDress.kp(n, "food", "pot-stew" if rr.randf() < 0.6 else "frying-pan", sv + Vector3(0, 0.99, 0), rr.randf() * TAU, 0.8, false, Vector3.ZERO, 60.0)
 		if rr.randf() < 0.35:
 			_furnish(n, "floorlamp", Vector3(flip * (W * 0.5 - 0.5), 0, -D * 0.5 + 2.6), 0.0)
+		if Game.town_art:
+			_furnish_more(n, W, D, flip, door_x)
 	w._fade_far(n, 260.0)
+
+
+## With the new town buildings, a home keeps a little more, and not the same in each: a stand by the bed, a
+## chest of drawers or a sideboard against the back wall, a bench under the front window, a side table.
+func _furnish_more(n: Node3D, W: float, D: float, flip: float, door_x: float) -> void:
+	var fr := RandomNumberGenerator.new()
+	fr.seed = hash(str(n.position.snapped(Vector3.ONE))) + 5
+	var stand := fr.randf() < 0.6
+	if stand:
+		_furnish(n, "nightstand", Vector3(flip * (W * 0.5 - 2.25), 0, -D * 0.5 + 0.6), 0.0)
+	if W > 7.0 and fr.randf() < 0.7:
+		_furnish(n, "dresser", Vector3(-flip * 0.4, 0, -D * 0.5 + 0.6), 0.0)
+	elif not stand and fr.randf() < 0.5:
+		_furnish(n, "sidetable", Vector3(flip * (W * 0.5 - 2.4), 0, -D * 0.5 + 0.6), 0.0)
+	if fr.randf() < 0.45:
+		# under a front window, on the side away from the door
+		var side := -flip if absf(door_x) < 0.5 else -signf(door_x)
+		_furnish(n, "bench", Vector3(side * (W * 0.5 - 1.2), 0, D * 0.5 - 0.6), PI)
 
 
 var _town_smokes := 0
@@ -821,7 +842,13 @@ func _town_wall(n: Node3D, kind: String, pos: Vector3, yaw: float, tier: int, fo
 
 
 func _furnish(n: Node3D, kind: String, pos: Vector3, yaw: float) -> StaticBody3D:
-	var f := w.builder._make(kind, false)
+	# With the new town buildings, photographed furniture (WFurniture), each house its own pieces: the same
+	# kind is the same piece within a house (its chairs match), and another in the next
+	var f: Node3D
+	if Game.town_art and WFurniture.has(kind):
+		f = WFurniture.make(kind, absi(hash(str(n.position.snapped(Vector3.ONE)) + kind)))
+	else:
+		f = w.builder._make(kind, false)
 	f.position = pos
 	f.rotation.y = yaw
 	n.add_child(f)
@@ -833,7 +860,9 @@ func _inn_inside(k: String, n: Node3D, W: float, D: float) -> void:
 	var name: String = INN_NAMES[absi(hash(k)) % INN_NAMES.size()]
 	var sign_l := w.label3d(name, Vector3.ZERO, 0.7, Color(0.95, 0.82, 0.55))
 	sign_l.reparent(n, false)
-	sign_l.position = Vector3(0, 3.5, D * 0.5 + 0.17)   # on the wall, between the porch roof and the upper windows
+	# Saint Hesk's inn (its town's kit) keeps its rooms to rent upstairs
+	var up := WTownKit.HK_FLOOR if n.has_meta("hesk_stair") else 0.0
+	sign_l.position = Vector3(0, 3.45 if up > 0.0 else 3.5, D * 0.5 + 0.17 + (0.03 if up > 0.0 else 0.0))   # on the wall, between the porch roof and the upper windows
 	sign_l.rotation = Vector3.ZERO
 	sign_l.visibility_range_end = 60.0
 	var ir := RandomNumberGenerator.new()
@@ -854,9 +883,13 @@ func _inn_inside(k: String, n: Node3D, W: float, D: float) -> void:
 	var talk := _furnish(n, "table", Vector3(-2.3, 0, 0.9), 0.0)
 	w.personal_interactable(talk, "Listen to the talk", func(): w.town_people.inn_talk(k))
 	for x in [-W * 0.5 + 1.0, -W * 0.5 + 3.2]:
-		var bed := _furnish(n, "bed", Vector3(x, 0, -D * 0.5 + 1.2), 0.0)
+		var bed := _furnish(n, "bed", Vector3(x, up, -D * 0.5 + 1.2), 0.0)
 		w.personal_interactable(bed, "Rent a bed (4 salt)", func(): w.town_people.inn_bed(k))
-		inn_beds.append(n.to_global(Vector3(x, 0, -D * 0.5 + 1.2)) if n.is_inside_tree() else n.position)
+		inn_beds.append(n.to_global(Vector3(x, up, -D * 0.5 + 1.2)) if n.is_inside_tree() else n.position)
+	if up > 0.0:
+		_furnish(n, "rug", Vector3(-W * 0.5 + 2.1, up + 0.02, 0.6), 0.0)
+		_furnish(n, "shelf", Vector3(-W * 0.5 + 0.6, up, D * 0.5 - 1.0), PI * 0.5)
+		_furnish(n, "floorlamp", Vector3(-W * 0.5 + 2.2, up, -0.4), 0.0)
 
 
 # ------------------------------------------------------------------ the city (0.41)
@@ -962,7 +995,7 @@ func _build_city(k: String, c: Vector3) -> void:
 		w.cyl(p + Vector3(0, CITY_WALL_H * 0.75, 0), 2.4, CITY_WALL_H * 1.5 + 1.0, stone, true, 2.2, 10)
 		w.cyl(p + Vector3(0, CITY_WALL_H * 1.5 + 2.2, 0), 2.8, 2.6, w.mat(Color(0.34, 0.32, 0.33), 1.0, 0.2), false, 0.15, 10)
 	# The great gates: oak leaves, open by day, shut at the dusk bell
-	var leaves: Array = w.gates.get(k, [])
+	var leaves: Array = w.town_roads.gates.get(k, [])
 	for g in [-1.0, 1.0]:
 		var ga: float = PI * 0.5 * g
 		var gp := c + Vector3(cos(ga) * R, 0, sin(ga) * R)
@@ -985,7 +1018,7 @@ func _build_city(k: String, c: Vector3) -> void:
 		# The arch over the gate, high enough for a cart and its load
 		var arch := w.box(gp + Vector3(0, CITY_WALL_H + 0.6, 0), Vector3(CITY_GATE_W + 1.2, 2.0, 1.8), stone, true)
 		arch.rotation.y = -ga + PI * 0.5
-	w.gates[k] = leaves
+	w.town_roads.gates[k] = leaves
 	# The quarters: what is entered or used
 	for b in _city_plan(k):
 		_town_house(k, c, b)

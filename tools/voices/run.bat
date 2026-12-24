@@ -7,6 +7,8 @@ rem The control page (gui.bat) does the same and shows it all live; use one or t
 cd /d "%~dp0"
 if defined BRELM_PY (set PY=%BRELM_PY%) else if exist .venv\Scripts\python.exe (set PY=.venv\Scripts\python.exe) else (set PY=python)
 if not "%~1"=="" goto once
+rem The model's own progress bars would bury the renderer's messages
+set TQDM_DISABLE=1
 set /a TRIES=0
 set /a QUICK=0
 :again

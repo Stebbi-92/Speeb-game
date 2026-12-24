@@ -60,6 +60,10 @@ var _candle_day := -1
 var _lit := true
 var _m: StandardMaterial3D
 var _gm: StandardMaterial3D
+var shops: Array = []        ## each shop front built: [its counter's middle at the street, the way it faces]
+var _kit := false            ## the terraces built in Saint Hesk's own kit (WTownKit): stone, limewash, slate
+const HK_SHUT := Color(0.17, 0.21, 0.32)   ## the Guild's indigo, on shutters and doors
+const HK_STONE := Color(0.6, 0.58, 0.54)   ## dressed stone, for sills, lintels and steps in plain colour
 
 
 func setup(world, key: String, centre: Vector3) -> WCity:
@@ -205,6 +209,7 @@ func build() -> void:
 	_gm.emission_enabled = true
 	_gm.emission = Color(1.0, 0.62, 0.3)
 	_gm.emission_energy_multiplier = 1.6
+	_kit = WTownKit.use(k)
 	plots = plan(k)
 	# No house is raised over a camp built here before the city was (an older world)
 	var camps: Array = w._built_at.map(func(p): return (p as Vector2) - Vector2(c.x, c.z)).filter(func(p): return p.length() < 125.0)
@@ -225,8 +230,8 @@ func build() -> void:
 	_chapel(walls)
 	for blk in blocks:
 		if not (blk as WCityBlock).is_empty():
-			(blk as WCityBlock).commit(self, _m, _gm)
-	walls.commit(self, _m, _gm)
+			(blk as WCityBlock).commit(self, _m, _gm, 0.0, _kit_mats())
+	walls.commit(self, _m, _gm, 0.0, _kit_mats())
 	_folk()
 
 
@@ -236,6 +241,15 @@ func _ground(p: Vector2) -> float:
 
 func _xf(origin: Vector3, yaw: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, yaw), origin)
+
+
+## The kit's materials for the terraces' textured surfaces, with the shops' awnings and goods; none without the kit.
+func _kit_mats() -> Dictionary:
+	if not _kit:
+		return {}
+	var out: Dictionary = WTownKit.mats(k).duplicate()
+	out.merge(WTownKit.mats("shop"))
+	return out
 
 
 func _at(xf: Transform3D, x: float, y: float, z: float, rot := Vector3.ZERO) -> Transform3D:
@@ -269,6 +283,29 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 	var shutters := rr.randf() < 0.45
 	var shut: Color = SHUTTER[rr.randi() % SHUTTER.size()]
 	var stony := rr.randf() < 0.55
+	# In Hesk's kit: the ground floor of dressed stone, limewash above, slate over, indigo shutters and doors
+	var sp := ""
+	var lp := ""
+	var rp := ""
+	var stone_t := stone
+	var plaster_t := plaster
+	var door_c := TIMBER.darkened(0.2)
+	if _kit:
+		var kr := RandomNumberGenerator.new()
+		kr.seed = int(b.seed) + 7
+		sp = "stone"
+		lp = "lime"
+		rp = "roof"
+		stony = true
+		timbered = false   # (no timber framing on Hesk's stone and limewash: a stone string course instead)
+		jet = 0.0
+		shutters = kr.randf() < 0.8
+		shut = HK_SHUT.lightened(kr.randf_range(0.0, 0.12))
+		door_c = HK_SHUT.darkened(kr.randf_range(0.0, 0.2))
+		stone_t = Color(1, 1, 1).darkened(kr.randf_range(0.0, 0.12))
+		plaster_t = WTownKit.HK_LIME[kr.randi() % WTownKit.HK_LIME.size()]
+		roof = Color(1, 1, 1).darkened(kr.randf_range(0.0, 0.12))
+		stone = HK_STONE.darkened(kr.randf_range(0.0, 0.1))
 	var main_street := row < 4
 	var shop := main_street and rr.randf() < 0.24
 	var eaves := PLINTH + floors * STOREY
@@ -281,17 +318,21 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 			open_sides.append(sx)
 	# The footing, down to the lowest ground under it, and the whole house solid
 	var foot := hi - lo + 0.6
-	blk.box(_at(X, 0, PLINTH - (foot + PLINTH) * 0.5, 0), Vector3(fw, foot + PLINTH, dp), stone.darkened(0.1))
+	blk.box(_at(X, 0, PLINTH - (foot + PLINTH) * 0.5, 0), Vector3(fw, foot + PLINTH, dp), stone_t.darkened(0.1) if _kit else stone.darkened(0.1), false, false, true, sp)
 	blk.shapes.append([_at(X, 0, (eaves - foot) * 0.5, 0), Vector3(fw, eaves + foot, dp)])
 	# The storeys, each upper one out over the street a little further
 	for f in floors:
 		var y0 := PLINTH + f * STOREY
 		var d := dp + jet * f
 		var zc := jet * f * 0.5
-		var col: Color = stone if (f == 0 and stony) else plaster
-		blk.box(_at(X, 0, y0 + STOREY * 0.5, zc), Vector3(fw, STOREY, d), col)
+		var low := f == 0 and stony
+		var col: Color = (stone_t if low else plaster_t) if _kit else (stone if low else plaster)
+		blk.box(_at(X, 0, y0 + STOREY * 0.5, zc), Vector3(fw, STOREY, d), col, false, false, true, sp if low else lp)
 		var front := zc + d * 0.5
-		if f > 0 or timbered:
+		if _kit and f > 0:
+			# the string course between the storeys, dressed stone in the walls' own picture, round the front
+			blk.box(_at(X, 0, y0 + 0.02, front + 0.04), Vector3(fw + 0.02, 0.2, 0.12), stone_t.lightened(0.15), false, false, true, sp)
+		elif f > 0 or timbered:
 			blk.box(_at(X, 0, y0 + 0.11, front + 0.03), Vector3(fw, 0.22, 0.1), TIMBER)
 		if timbered and f > 0:
 			var posts := [-fw * 0.5 + 0.1, fw * 0.5 - 0.1]
@@ -308,7 +349,7 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 		for i in nwin:
 			var x := -fw * 0.5 + (i + 0.5) * fw / nwin
 			if f == 0 and i == door_i:
-				blk.box(_at(X, x, PLINTH + 1.08, front + 0.04), Vector3(1.05, 2.15, 0.08), TIMBER.darkened(0.2))
+				blk.box(_at(X, x, PLINTH + 1.08, front + 0.04), Vector3(1.05, 2.15, 0.08), door_c)
 				blk.box(_at(X, x, PLINTH + 2.24, front + 0.06), Vector3(1.4, 0.18, 0.12), stone.lightened(0.15))
 				blk.box(_at(X, x, PLINTH * 0.5, front + 0.3), Vector3(1.3, PLINTH, 0.6), stone)
 				if rr.randf() < 0.3:
@@ -337,7 +378,7 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 				var z := zc - d * 0.5 + (i + 0.5) * d / n
 				var sxf: float = sx
 				if f == 0 and i == n - 1:
-					blk.box(_at(X, sxf * (fw * 0.5 + 0.04), PLINTH + 1.08, z), Vector3(0.08, 2.15, 1.05), TIMBER.darkened(0.2))
+					blk.box(_at(X, sxf * (fw * 0.5 + 0.04), PLINTH + 1.08, z), Vector3(0.08, 2.15, 1.05), door_c)
 					continue
 				blk.box(_at(X, sxf * (fw * 0.5 + 0.03), y0 + 1.65, z), Vector3(0.06, 1.15, 0.8), GLASS, false, rr.randf() < 0.2)
 				blk.box(_at(X, sxf * (fw * 0.5 + 0.06), y0 + 1.03, z), Vector3(0.14, 0.08, 0.98), stone.lightened(0.2))
@@ -360,11 +401,11 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 	if along:
 		var rd := top_d + 0.9
 		roof_h = rd * rr.randf_range(0.44, 0.56)
-		blk.gable(_at(X, 0, eaves, top_z), fw + 0.04, rd, roof_h, roof, plaster)
+		blk.gable(_at(X, 0, eaves, top_z), fw + 0.04, rd, roof_h, roof, plaster_t, rp, lp)
 	else:
 		var span := fw + 0.3
 		roof_h = span * rr.randf_range(0.6, 0.8)
-		blk.gable(_at(X, 0, eaves, top_z, Vector3(0, PI * 0.5, 0)), top_d + 0.7, span, roof_h, roof, plaster)
+		blk.gable(_at(X, 0, eaves, top_z, Vector3(0, PI * 0.5, 0)), top_d + 0.7, span, roof_h, roof, plaster_t, rp, lp)
 	if rr.randf() < 0.38:
 		var cx := rr.randf_range(-fw * 0.3, fw * 0.3) if along else 0.0
 		var cz := top_z - 0.5 if along else top_z - top_d * 0.3
@@ -394,6 +435,10 @@ func _shop(blk: WCityBlock, X: Transform3D, fw: float, front: float, door_i: int
 		wd = fw - 2.2
 		x = (0.0 if door_x == 0.0 else -signf(door_x) * 0.5)
 	wd = maxf(wd, 1.6)
+	shops.append([X * Vector3(x, PLINTH, front), X.basis.z.normalized()])
+	if _kit:
+		_kit_shop(blk, X, front, x, wd, rr)
+		return
 	blk.box(_at(X, x, PLINTH + 1.55, front + 0.03), Vector3(wd, 1.5, 0.06), Color(0.24, 0.17, 0.11), false, rr.randf() < 0.3)
 	blk.box(_at(X, x, PLINTH + 0.8, front + 0.3), Vector3(wd + 0.2, 0.1, 0.6), TIMBER.lightened(0.2))
 	for j in int(wd / 0.5):
@@ -404,6 +449,69 @@ func _shop(blk: WCityBlock, X: Transform3D, fw: float, front: float, door_i: int
 	var cl: Color = CLOTH[rr.randi() % CLOTH.size()]
 	blk.box(_at(X, x, PLINTH + 2.6, front + 0.62, Vector3(0.38, 0, 0)), Vector3(wd + 0.4, 0.05, 1.35), cl)
 	blk.box(_at(X, x, PLINTH + 2.32, front + 1.24), Vector3(wd + 0.4, 0.24, 0.04), cl.darkened(0.2))
+
+
+## A shop's front in the town's kit: the opening backed with boards, the lower shutter let down on two brackets
+## as the counter (the town's shutter paint), crates and open sacks of one or two goods on it, and a striped
+## canvas awning in the shop's dye on a pole, its valance hanging at the front.
+func _kit_shop(blk: WCityBlock, X: Transform3D, front: float, x: float, wd: float, rr: RandomNumberGenerator) -> void:
+	var um := WTownKit.PX / WTownKit.TRIM_PX
+	var strip := func(name: String) -> Vector2:
+		var r: Array = WTownKit.TRIM[name]
+		return Vector2(float(r[0]) + 2.0, float(r[0]) + float(r[1]) - 2.0) / WTownKit.TRIM_PX
+	var sb := func(xf: Transform3D, size: Vector3, name: String, col := Color.WHITE) -> void:
+		var v: Vector2 = strip.call(name)
+		blk.sbox(xf, size, col, "trim", um, v.x, v.y, rr.randf())
+	if rr.randf() < 0.3:
+		blk.box(_at(X, x, PLINTH + 1.55, front + 0.03), Vector3(wd, 1.5, 0.06), Color(0.24, 0.17, 0.11), false, true)
+	else:
+		sb.call(_at(X, x, PLINTH + 1.55, front + 0.03), Vector3(wd, 1.5, 0.06), "boards_b", Color(0.45, 0.42, 0.4))
+	# the counter: the shutter let down flat, a rail along its edge, two brackets under it
+	sb.call(_at(X, x, PLINTH + 0.8, front + 0.32), Vector3(wd + 0.1, 0.06, 0.6), "boards_a")
+	sb.call(_at(X, x, PLINTH + 0.85, front + 0.6), Vector3(wd + 0.1, 0.06, 0.05), "beam4")
+	for sx in [-1.0, 1.0]:
+		sb.call(_at(X, x + sx * (wd * 0.5 - 0.2), PLINTH + 0.55, front + 0.2, Vector3(0.6, 0, 0)), Vector3(0.07, 0.5, 0.07), "beam2")
+	# the goods: crates and open sacks along the counter, each heaped with one of the shop's one or two kinds
+	var kinds := [rr.randi() % 8]
+	if rr.randf() < 0.6:
+		kinds.append(rr.randi() % 8)
+	var gx := x - wd * 0.5 + 0.12
+	while gx < x + wd * 0.5 - 0.45:
+		var cw := rr.randf_range(0.36, 0.5)
+		var cd := rr.randf_range(0.3, 0.42)
+		var ch := rr.randf_range(0.14, 0.24)
+		var cz := front + 0.32 + rr.randf_range(-0.06, 0.06)
+		var cx := gx + cw * 0.5
+		var y0 := PLINTH + 0.83
+		var sack := rr.randf() < 0.35
+		var turn := Vector3(0, rr.randf_range(-0.12, 0.12), 0)
+		if sack:
+			blk.sbox(_at(X, cx, y0 + ch * 0.5, cz, turn), Vector3(cw * 0.9, ch, cd * 0.9), Color(0.62, 0.52, 0.38), "cloth", 1.0 / 4.0, -1.0, -1.0, rr.randf())
+		else:
+			# a crate: four board sides round the heap
+			var t := 0.025
+			for e in [[Vector3(0, 0, cd * 0.5 - t * 0.5), Vector3(cw, ch, t)], [Vector3(0, 0, -cd * 0.5 + t * 0.5), Vector3(cw, ch, t)],
+					[Vector3(cw * 0.5 - t * 0.5, 0, 0), Vector3(t, ch, cd - 2 * t)], [Vector3(-cw * 0.5 + t * 0.5, 0, 0), Vector3(t, ch, cd - 2 * t)]]:
+				sb.call(_at(X, cx, y0 + ch * 0.5, cz, turn) * Transform3D(Basis(), e[0]), e[1], "boards_b", Color(1.0, 0.95, 0.86))
+		# the heap on top, a little proud of the rim
+		var g: int = kinds[rr.randi() % kinds.size()]
+		var gu := float(g % 4) * 0.25
+		var gv := float(g / 4) * 0.5
+		var top := _at(X, cx, y0 + ch + (0.02 if sack else -0.02), cz, turn)
+		var hw := cw * 0.5 - (0.06 if sack else 0.025)
+		var hd := cd * 0.5 - (0.06 if sack else 0.025)
+		var span := Vector2(hw / 0.5 * 0.25, hd / 0.5 * 0.5) * 0.5   # 1 m of picture in each tile, a piece of it
+		var o := Vector2(gu + 0.125 - span.x, gv + 0.25 - span.y)
+		blk.squad("goods", top * Vector3(-hw, 0, -hd), top * Vector3(-hw, 0, hd), top * Vector3(hw, 0, hd), top * Vector3(hw, 0, -hd),
+				top.basis.y.normalized(), Color.WHITE, [o, o + Vector2(0, span.y * 2.0), o + span * 2.0, o + Vector2(span.x * 2.0, 0)])
+		gx += cw + rr.randf_range(0.04, 0.14)
+	# the awning: striped canvas sloping out from over the opening, its valance at the front, a pole at each end
+	var cl: Color = CLOTH[rr.randi() % CLOTH.size()]
+	cl = cl.lightened(0.15)
+	blk.sbox(_at(X, x, PLINTH + 2.6, front + 0.62, Vector3(0.38, 0, 0)), Vector3(wd + 0.4, 0.04, 1.35), cl, "cloth", 1.0 / 4.0, -1.0, -1.0, rr.randf())
+	blk.sbox(_at(X, x, PLINTH + 2.32, front + 1.24), Vector3(wd + 0.4, 0.26, 0.03), cl, "cloth", 1.0 / 4.0, 0.0, 0.06, rr.randf())
+	for sx in [-1.0, 1.0]:
+		sb.call(_at(X, x + sx * (wd * 0.5 + 0.15), PLINTH + 1.22, front + 1.22), Vector3(0.06, 2.44, 0.06), "beam2")
 
 
 ## Washing hung across the ring streets, from an upper window to the house over the way.

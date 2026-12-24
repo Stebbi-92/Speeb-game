@@ -154,9 +154,9 @@ func host_tick(delta: float) -> void:
 		if e.left <= 0.0:
 			w.shared("_w_event_end", [id, false, -1])
 			if e.kind in ["caravan", "swarm", "convoy", "dustwall"] and _alive(e) > 0:
-				var tn: String = w.town_near(e.pos, w.SAFETY_REACH + 200.0)
+				var tn: String = w.town_roads.town_near(e.pos, WTownRoads.SAFETY_REACH + 200.0)
 				if tn != "":
-					w.shared("_w_safety", [tn, -w.SAFETY_FLED, ""])
+					w.shared("_w_safety", [tn, -WTownRoads.SAFETY_FLED, ""])
 				_dig_in(e.pos)
 			continue
 		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers", "lightsout", "hatches", "herd", "dustwall", "thieves"] and e.has("foes") and e.foes.size() > 0:
@@ -727,23 +727,23 @@ func end(id: int, won: bool, by: int) -> void:
 	if won and e.kind == "convoy" and by != -2:
 		# Saved: both towns are glad of it
 		for tn in w.convoy_towns(e.pos):
-			w._w_safety(tn, w.SAFETY_BAND, "")
+			w.town_roads._w_safety(tn, WTownRoads.SAFETY_BAND, "")
 			if w.player and w.player.global_position.distance_to(e.pos) < 120.0 and not Net.dedicated:
 				var rb := int(w.rep.get(tn, 0))
 				w.rep[tn] = rb + 1
-				w._honour_check(tn, rb)
+				w.town_roads._honour_check(tn, rb)
 	if won and e.kind == "crew" and w.player and not Net.dedicated and w.player.global_position.distance_to(e.pos) < 120.0:
 		# Brought home: Rimefold thinks better of whoever walked them in
 		var rb := int(w.rep.get(CREW_TOWN, 0))
 		w.rep[CREW_TOWN] = rb + 1
-		w._honour_check(CREW_TOWN, rb)
+		w.town_roads._honour_check(CREW_TOWN, rb)
 		w.hud.notify("The crew's families come out to meet them at the gate.")
 	if won and e.kind == "camp":
 		# A raid camp broken: the nearest town's roads are much safer, and its folk know who did it
-		var tn: String = w.town_near(e.pos, w.SAFETY_REACH + 300.0)
+		var tn: String = w.town_roads.town_near(e.pos, WTownRoads.SAFETY_REACH + 300.0)
 		if tn != "":
 			w._bounty(tn, e.pos, by)
-			w._w_safety(tn, w.SAFETY_CAMP, Net.name_of(by) if by > 0 and Net.online else (Net.my_name() if by == Net.me() or by < 0 else ""))
+			w.town_roads._w_safety(tn, WTownRoads.SAFETY_CAMP, Net.name_of(by) if by > 0 and Net.online else (Net.my_name() if by == Net.me() or by < 0 else ""))
 	if Net.dedicated or not won:
 		return
 	var near: bool = w.player.global_position.distance_to(e.pos) < 90.0 or by == Net.me()

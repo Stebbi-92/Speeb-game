@@ -698,8 +698,30 @@ func _think_every() -> int:
 	return 2 if _near_d < 60.0 else 3
 
 
+var _lap := 0   ## (bench only) when the part of its step being timed began
+
+
+## (bench only) The part of its step since the last mark took this long: added to the bench's costs as
+## "foe." + what, so a run shows whether thinking, moving, animating or its looks cost the most.
+func _lap_mark(what: String) -> void:
+	var now := Time.get_ticks_usec()
+	WPerf.add("foe." + what, now - _lap)
+	_lap = now
+
+
+## move_and_slide, with the moving that came before it and the slide timed apart (bench only).
+func _slide(before := "move") -> void:
+	if WPerf.on:
+		_lap_mark(before)
+		move_and_slide()
+		_lap_mark("slide")
+	else:
+		move_and_slide()
+
+
 func _physics_process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec() if WPerf.on else 0
+	_lap = t0
 	_lod_n += 1
 	_lod_dt += delta
 	if _alive and level.player != null and _lod_n < _think_every():
@@ -710,6 +732,7 @@ func _physics_process(delta: float) -> void:
 		_lod_dt = 0.0
 		_physics_tick(dt)
 	if WPerf.on:
+		_lap_mark("rest")
 		WPerf.took_over("foe:" + kind, t0)
 
 
@@ -719,7 +742,7 @@ func _coast(delta: float) -> void:
 	if motion_mode == CharacterBody3D.MOTION_MODE_GROUNDED and not is_on_floor():
 		real_v.y -= 20.0 * delta
 	velocity = real_v * level.enemy_time
-	move_and_slide()
+	_slide()
 	if is_on_floor() and real_v.y < 0.0:
 		real_v.y = -1.0
 	velocity = real_v
@@ -736,6 +759,7 @@ func _physics_tick(delta: float) -> void:
 		rotation.x = _flinch.x
 		rotation.z = _flinch.y
 	FoeTraits.look(self, delta)
+	if WPerf.on: _lap_mark("look")
 	if puppet:
 		_puppet_tick(delta)
 		return
@@ -745,6 +769,7 @@ func _physics_tick(delta: float) -> void:
 	smoke_t -= delta
 	# It hunts the nearest pilgrim still standing; with none, it waits
 	var p: Node3D = level.nearest_target(global_position)
+	if WPerf.on: _lap_mark("target")
 	var idle := p == null
 	_prowl = false
 	if idle and not level.combat_frozen and _shut_out(delta):
@@ -762,11 +787,14 @@ func _physics_tick(delta: float) -> void:
 		return
 	var target := p.global_position + Vector3(0, 1.3, 0)
 	_rescue(delta, idle or _prowl, p)
+	if WPerf.on: _lap_mark("rescue")
 	var to := target - global_position
 	var dist := to.length()
 	_near_d = dist
 	var dir := to / maxf(dist, 0.01)
-	if not idle and not _prowl and not level.combat_frozen and FoeTraits.tick(self, delta, p, dist):
+	var busy_trait: bool = not idle and not _prowl and not level.combat_frozen and FoeTraits.tick(self, delta, p, dist)
+	if WPerf.on: _lap_mark("traits")
+	if busy_trait:
 		velocity = Vector3.ZERO
 		return
 	var turn := 1.5 if kind == "idol" else 12.0
@@ -867,11 +895,12 @@ func _physics_tick(delta: float) -> void:
 	_knock = _knock.lerp(Vector3.ZERO, minf(1.0, delta * 6.0))
 	var real_v := velocity
 	velocity *= level.enemy_time
-	move_and_slide()
+	_slide()
 	velocity = real_v
 	if walker or (_scan and kind == "spitter"):
 		# (and the great worms, which swim through the air low over the sand: head first)
 		_scan_walk_tick(delta, dir)
+		if WPerf.on: _lap_mark("anim")
 	if is_on_wall():
 		if may_climb():
 			velocity.y += 6.0 * delta * 10.0
@@ -879,6 +908,7 @@ func _physics_tick(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta * 5.0)
 	_show_flash()
 	_bar_tick(delta)
+	if WPerf.on: _lap_mark("looks")
 	if frozen or _prowl or level.completed or level.failing:
 		return
 	_attack_cd -= delta
@@ -1173,7 +1203,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 	_knock = _knock.lerp(Vector3.ZERO, minf(1.0, delta * 6.0))
 	var real_v := velocity
 	velocity *= level.enemy_time
-	move_and_slide()
+	_slide()
 	velocity = real_v
 	if is_on_wall():
 		_claw_at_wall()
@@ -3803,7 +3833,7 @@ func _charge_tick(delta: float) -> void:
 	_charge_t -= delta
 	velocity = _charge_dir * 24.0 * level.enemy_time
 	velocity.y = -4.0 if walks() or not kind in ["saucer", "unseen"] else 0.0
-	move_and_slide()
+	_slide()
 	if _scan and not _fb:
 		# A body of its own runs the charge down, facing it, its legs as quick as they go
 		rotation.y = lerp_angle(rotation.y, atan2(_charge_dir.x, _charge_dir.z), minf(1.0, delta * 10.0))
@@ -4262,8 +4292,10 @@ func may_climb() -> bool:
 
 func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool) -> void:
 	var role: String = spec.get("role", "melee")
+	if WPerf.on: _lap_mark("steer")
 	if _scan:
 		_scan_tick(Vector2(velocity.x, velocity.z).length())
+	if WPerf.on: _lap_mark("anim")
 	var flat := p.global_position - global_position
 	flat.y = 0.0
 	var fd := flat.length()
@@ -4273,9 +4305,11 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 	_flash = maxf(0.0, _flash - delta * 5.0)
 	_show_flash()   # (this way of moving let the flash fade unseen: the body-built foes never showed a hit)
 	_bar_tick(delta)
+	if WPerf.on: _lap_mark("looks")
 	var want := Vector3.ZERO
 	var hurt_bad := hp < max_hp * 0.35
 	var away = null if frozen or _prowl else _think(delta, p, fd, speed)
+	if WPerf.on: _lap_mark("think")
 	if away != null:
 		# Not hunting: it goes its own way, faces where it walks, and strikes at nothing
 		_guard = false
@@ -4288,7 +4322,7 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 			velocity.y -= 22.0 * delta
 		if Vector2(away.x, away.z).length() > 0.2:
 			rotation.y = lerp_angle(rotation.y, atan2(away.x, away.z), minf(1.0, delta * 6.0))
-		move_and_slide()
+		_slide()
 		if is_on_floor() and velocity.y < 0.0:
 			velocity.y = 0.0
 		if is_on_wall() and role != "float" and may_climb():
@@ -4365,7 +4399,7 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 	_knock = _knock.lerp(Vector3.ZERO, minf(1.0, delta * 6.0))
 	var real_v := velocity
 	velocity *= level.enemy_time
-	move_and_slide()
+	_slide()
 	velocity = real_v
 	if is_on_floor() and velocity.y < 0.0:
 		velocity.y = 0.0

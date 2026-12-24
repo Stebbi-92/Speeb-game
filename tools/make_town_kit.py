@@ -2,7 +2,7 @@
 """Paints a town kit's textures: the wall, the roof and the trim sheet, each as albedo, normal and ORM
 (R occlusion, G roughness, B metal), at about 256 px per metre (art bible, section 4).
 
-Usage: python3 tools/make_town_kit.py [town]     (cinderwick, hesk)
+Usage: python3 tools/make_town_kit.py [town]     (cinderwick, hesk, lanternwell; rugs for the homes' rugs)
 Writes assets/textures/towns/<town>/. Same seed, same pictures.
 
 Everything here is painted in code, so it is Brelm's own (no licence to log).
@@ -543,9 +543,327 @@ def hesk_trim(out):
     save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
 
 
+# ------------------------------------------------------------------ The Lantern Well
+
+TAR = [hexc("#2E2925"), hexc("#26221F"), hexc("#35302A")]     # black-tarred boards, brown in the grain
+RUBBLE = [hexc("#77706A"), hexc("#6A635C"), hexc("#82796F"), hexc("#5F5953")]
+SHINGLE = [hexc("#4A3B2E"), hexc("#3E3127"), hexc("#55443A"), hexc("#34291F")]
+OCHRE = hexc("#8A6834")     # the Lantern Well's shutters and doors (art bible: ochre shutters)
+BRASS = hexc("#A8843A")
+OIL = hexc("#141210")
+
+
+def boards_v(h, w, rng, tone, board_px):
+    """Upright boards, grain running up them: wood_strip laid on its side."""
+    c, hh, seam = wood_strip(w, h, rng, tone, boards=board_px)
+    return np.transpose(c, (1, 0, 2)).copy(), hh.T.copy(), seam.T.copy()
+
+
+def lantern_wall(out):
+    """Tarred timber boards, upright, on a rubble footing: 4 m wide (tiles along x) by 8 m tall (a gable's
+    height), the ground at the bottom row. Oil stains and drips run down it; hands have wiped it by the door."""
+    rng = np.random.default_rng(71)
+    h, w = 8 * PX, 4 * PX
+    col, hgt, seam = boards_v(h, w, rng, TAR[0] * 1.4, 56)
+    yy = (h - 1 - np.arange(h))[:, None] / PX + np.zeros((1, w), np.float32)
+    # the tar: near black, glossy where fresh, brown where the sun has had it; each board its own coat
+    bi = (np.arange(w) // 56)[None, :] + np.zeros((h, 1), np.int32)
+    coat = rng.uniform(0.75, 1.15, int(w // 56) + 2).astype(np.float32)
+    col = mix(col * 0.55, TAR[1], 0.55) * coat[bi][..., None]
+    sunned = smooth(noise(h, w, rng, 2.0) * 0.7 + smooth(yy, 1.0, 5.0) * 0.3, 0.45, 0.8)
+    col = mix(col, col * 1.6 + hexc("#2A1C10") * 0.3, sunned * 0.5)
+    # oil: long dark runs from the top down, and pools of stain lower down
+    runs = noise(h, w, rng, 1.3, sx=0.05, sy=1.0, lo=2.0)
+    run = smooth(runs, 0.62, 0.8)
+    stain = smooth(noise(h, w, rng, 2.1), 0.6, 0.75) * (1 - smooth(yy, 0.6, 2.2))
+    oil = np.clip(run * 0.8 + stain, 0, 1)
+    col = mix(col, OIL, oil * 0.7)
+    # hand-wiped marks at hand height: paler, where a rag has taken the tar's grime off
+    hands = smooth(noise(h, w, rng, 1.6), 0.7, 0.82) * smooth(yy, 0.85, 1.0) * (1 - smooth(yy, 1.5, 1.7))
+    col = mix(col, col * 1.7, hands * 0.6)
+    rough = np.clip(0.62 - 0.35 * oil + 0.2 * sunned + 0.05 * noise(h, w, rng, 1.0), 0.1, 1)
+    # the rubble footing, 0.6 m with a ragged top
+    fh = int(0.75 * PX)
+    bid, edge, up, n = masonry(fh, w, rng, 0.14, 0.24, 0.18, 0.42, 2)
+    chip = (noise(fh, w, rng, 1.8) - 0.5) * 6.0
+    e = edge - chip
+    inside = smooth(e, 1.0, 4.0)
+    pal = np.stack(RUBBLE)
+    hue = rng.integers(0, len(RUBBLE), n)
+    st = pal[hue[bid]] * (0.85 + 0.25 * noise(fh, w, rng, 1.2)[..., None]) * (0.92 + 0.1 * up[..., None])
+    st = mix(hexc("#3E3934") * (0.8 + 0.3 * noise(fh, w, rng, 1.5)[..., None]), st, inside)
+    top = np.arange(fh)[:, None] + np.zeros((1, w))
+    ragged = (0.62 + 0.08 * (noise(1, w, rng, 1.5)[0][None, :] - 0.5)) * PX
+    foot = (fh - 1 - top) < ragged   # rows below the ragged line are stone
+    band = slice(h - fh, h)
+    fcol = col[band].copy()
+    fcol[foot] = st[foot]
+    # oil and ash splashed on its stones
+    fcol = mix(fcol, OIL, (stain[band] * 0.5 + 0.1) * foot)
+    col[band] = fcol
+    fh_h = hgt[band].copy()
+    fh_h[foot] = (smooth(e, 1.0, 8.0) * 0.02)[foot]
+    hgt[band] = fh_h
+    fr = rough[band].copy()
+    fr[foot] = 0.88
+    rough[band] = fr
+    # the boards' shadow line over the footing's top
+    col *= (1.0 - 0.3 * ((yy > 0.58) & (yy < 0.68)).astype(np.float32) * 0)[..., None]
+    save(out, "wall", col, normal_from(hgt, 1.6), cavity(hgt, 5), rough)
+
+
+def lantern_roof(out):
+    """Wooden shingles, oil-darkened, 4 m by 4 m tiling both ways: courses of 0.18 m, staggered, grain down
+    the slope, each shingle its own shade, mossed and black with soot and oil in patches; v runs down the slope."""
+    rng = np.random.default_rng(73)
+    h = w = 4 * PX
+    bid, edge, up, n = masonry(h, w, rng, 0.17, 0.19, 0.1, 0.24, 1, tile=True)
+    pal = np.stack(SHINGLE)
+    hue = rng.integers(0, len(SHINGLE), n)
+    shade = rng.uniform(-0.12, 0.1, n).astype(np.float32)
+    grain = noise(h, w, rng, 1.4, sx=1.0, sy=14.0, lo=2.0)
+    col = pal[hue[bid]] * (1.0 + shade[bid][..., None]) * (0.85 + 0.25 * grain[..., None])
+    inside = smooth(edge - (noise(h, w, rng, 1.5) - 0.5) * 2.0, 0.6, 1.8)
+    col *= (0.78 + 0.26 * up)[..., None]
+    col = mix(col * 0.4, col, inside)
+    oil = smooth(noise(h, w, rng, 2.0), 0.6, 0.78)
+    col = mix(col, OIL, oil * 0.5)
+    col = mix(col, hexc("#4F5A34"), smooth(noise(h, w, rng, 2.2), 0.72, 0.85) * 0.35)
+    hgt = (1.0 - up) * 0.008 + inside * 0.002 + grain * 0.001
+    save(out, "roof", col, normal_from(hgt, 1.8), cavity(hgt, 4), np.clip(0.75 - 0.3 * oil + 0.1 * noise(h, w, rng, 1.2), 0, 1))
+
+
+def lantern_trim(out):
+    """The trim sheet, laid out as Cinderwick's: tarred beams, ochre shutters and plain dark boards, rubble
+    stones, an ochre door with brass strap hinges, brass, and a tarred fascia dripping oil."""
+    rng = np.random.default_rng(79)
+    W = 8 * PX
+    alb = np.zeros((W, W, 3), np.float32)
+    hgt = np.zeros((W, W), np.float32)
+    rough = np.zeros((W, W), np.float32)
+    metal = np.zeros((W, W), np.float32)
+    for i in range(4):
+        c, hh, _ = wood_strip(64, W, rng, TAR[i % 3] * 1.5)
+        alb[i * 64:(i + 1) * 64] = mix(c * 0.6, TAR[1], 0.4)
+        hgt[i * 64:(i + 1) * 64] = hh
+        rough[i * 64:(i + 1) * 64] = 0.55 + 0.15 * noise(64, W, rng, 1.0)
+    c, hh, seam = wood_strip(256, W, rng, TIMBER[2], boards=41)
+    wear = smooth(noise(256, W, rng, 1.7) + (1 - seam) * 0.3, 0.68, 0.85)
+    alb[256:512] = mix(OCHRE * (0.85 + 0.25 * noise(256, W, rng, 2.0)[..., None]), c, wear)
+    hgt[256:512] = hh
+    rough[256:512] = 0.6 + 0.2 * wear
+    c, hh, _ = wood_strip(256, W, rng, TAR[2] * 1.6, boards=33)
+    alb[512:768] = c * 0.8
+    hgt[512:768] = hh
+    rough[512:768] = 0.65
+    q = 256
+    bid, edge, up, n = masonry(q, W, rng, 0.24, 0.26, 0.25, 0.5, 2)
+    pal = np.stack(RUBBLE)
+    hue = rng.integers(0, len(RUBBLE), n)
+    e = edge - (noise(q, W, rng, 1.8) - 0.5) * 6.0
+    inside = smooth(e, 1.0, 4.0)
+    st = pal[hue[bid]] * (0.85 + 0.25 * noise(q, W, rng, 1.2)[..., None])
+    alb[768:1024] = mix(hexc("#3E3934"), st, inside)
+    hgt[768:1024] = smooth(e, 1.0, 8.0) * 0.015
+    rough[768:1024] = 0.88
+    dh = 576
+    xs = np.arange(W)[None, :] * np.ones((dh, 1))
+    rel = xs % (0.15 * PX)
+    seam = smooth(np.minimum(rel, 0.15 * PX - rel), 0, 3)
+    grain = noise(dh, W, rng, 1.5, sx=1.0, sy=18.0, lo=2.0)
+    up_m = 2.25 - np.arange(dh)[:, None] / PX * np.ones((1, W))
+    wear = smooth(noise(dh, W, rng, 1.6) + (1 - smooth(up_m, 0.0, 0.3)) * 0.6, 0.72, 0.88)
+    wood = mix(TIMBER[0], TIMBER[2], grain)
+    col = mix(OCHRE * (0.82 + 0.25 * noise(dh, W, rng, 2.0)[..., None]), wood, wear) * (0.6 + 0.4 * seam)[..., None]
+    strap = np.zeros((dh, W), np.float32)
+    for at in (0.35, 1.7):
+        strap = np.maximum(strap, 1.0 - smooth(np.abs(up_m - at), 0.03, 0.04))
+    col = mix(col, BRASS * (0.8 + 0.3 * noise(dh, W, rng, 1.0)[..., None]), strap)
+    alb[1024:1600] = col
+    hgt[1024:1600] = seam * 0.003 + strap * 0.004
+    rough[1024:1600] = np.clip(0.6 + 0.2 * wear - 0.35 * strap, 0, 1)
+    metal[1024:1600] = strap * 0.9
+    ih = 192
+    tarn = smooth(noise(ih, W, rng, 2.0), 0.55, 0.85)
+    alb[1600:1792] = mix(BRASS * (0.85 + 0.3 * noise(ih, W, rng, 0.7)[..., None]), hexc("#4A5A3C"), tarn * 0.45)
+    hgt[1600:1792] = noise(ih, W, rng, 0.7) * 0.002
+    rough[1600:1792] = 0.35 + 0.4 * tarn
+    metal[1600:1792] = 0.9 * (1 - tarn * 0.6)
+    eh = 256
+    c, hh, _ = wood_strip(eh, W, rng, TAR[0] * 1.5, knots=False)
+    drip = smooth(noise(eh, W, rng, 1.3, sx=0.05, sy=1.0, lo=2.0), 0.6, 0.8)
+    alb[1792:] = mix(mix(c * 0.6, TAR[1], 0.4), OIL, drip * 0.6)
+    hgt[1792:] = hh
+    rough[1792:] = 0.5 - 0.3 * drip
+    save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
+
+
+# ------------------------------------------------------------------ rugs
+
+# The bible's bright cloth: madder, indigo, ochre, a sea green, undyed cream, soot black
+RUG_PAL = [hexc("#9E3426"), hexc("#2E3F6E"), hexc("#C08A2E"), hexc("#3F6A55"), hexc("#D9CCB0"), hexc("#2A2420"), hexc("#7A3E5C")]
+
+
+def rug(out, i):
+    """A woven rug, 1 m by 1.5 m of picture (512 by 768): bands and stepped diamonds of the bible's dyes, the
+    weave showing in a fine cross-hatch, worn pale in the middle where feet go, a cream fringe at each end."""
+    rng = np.random.default_rng(300 + i)
+    h, w = 768, 512
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    x = np.ones((h, 1)) * np.arange(w)[None, :]
+    cols = [RUG_PAL[j] for j in rng.permutation(len(RUG_PAL))[:4]]
+    ground, a, b, c = cols
+    img = np.ones((h, w, 3), np.float32) * ground
+    m = 34   # the border
+    inner = (x > m) & (x < w - m) & (y > m + 30) & (y < h - m - 30)
+    border = ~inner & (y > 30) & (y < h - 30)
+    img[border] = a
+    # a thin line inside the border
+    line = (np.abs(x - m) < 4) | (np.abs(x - (w - m)) < 4) | (np.abs(y - (m + 30)) < 4) | (np.abs(y - (h - m - 30)) < 4)
+    img[line & (y > 30) & (y < h - 30)] = c
+    # the field: stepped diamonds in a row down the middle, or bands across, by the rug
+    cx, cy = w / 2, h / 2
+    if i % 2 == 0:
+        for k, yc in enumerate(np.linspace(m + 30 + 110, h - m - 30 - 110, 3)):
+            d = np.abs(x - cx) / 1.0 + np.abs(y - yc) * 1.3
+            step = (np.floor(d / 16) * 16)
+            img[(d < 120) & inner] = b
+            img[(d < 84) & inner] = c if k % 2 == 0 else a
+            img[(d < 44) & inner] = ground
+            img[(np.abs(step - 104) < 1) & inner] = ground
+    else:
+        band = ((y - (m + 30)) // 46).astype(int)
+        for k in range(20):
+            sel = inner & (band == k)
+            img[sel] = [b, ground, c, ground][k % 4]
+        # a row of small diamonds on the ground bands
+        d = np.abs((x % 64) - 32) + np.abs(((y - m - 30) % 92) - 69)
+        img[inner & (d < 14) & (band % 4 == 1)] = a
+    # the fringe: undyed threads at both ends
+    fr = (y < 30) | (y > h - 30)
+    threads = ((x // 6) % 2 == 0).astype(np.float32)
+    img[fr] = (RUG_PAL[4] * (0.75 + 0.25 * threads[..., None]))[fr]
+    img[fr & (x < m * 0.5)] = 0
+    img[fr & (x > w - m * 0.5)] = 0
+    # the weave, the wear and the dirt
+    weave = (np.sin(x * np.pi / 2.0) * np.sin(y * np.pi / 2.0)) * 0.5 + 0.5
+    img *= (0.9 + 0.1 * weave)[..., None]
+    wear = smooth(1.0 - np.sqrt(((x - cx) / (w * 0.5)) ** 2 + ((y - cy) / (h * 0.5)) ** 2), 0.2, 0.9)
+    wn = noise(h, w, rng, 1.8)
+    img = mix(img, img * 0.75 + 0.25 * RUG_PAL[4], np.clip(wear * wn * 0.8, 0, 1))
+    img *= (0.88 + 0.2 * noise(h, w, rng, 2.2))[..., None]
+    alpha = np.ones((h, w), np.float32)
+    alpha[fr & ((x < m * 0.5) | (x > w - m * 0.5))] = 0.0
+    alpha[fr] *= threads[fr] * 0.9 + 0.1
+    os.makedirs(out, exist_ok=True)
+    u8 = lambda v: (np.clip(v, 0, 1) * 255 + 0.5).astype(np.uint8)
+    Image.fromarray(np.dstack([u8(img), u8(alpha)]), "RGBA").save(os.path.join(out, "rug_%d.png" % i))
+
+
+def rugs(out):
+    for i in range(6):
+        rug(out, i)
+
+
+# ------------------------------------------------------------------ shop fronts (every kit town's shops)
+
+def shop_cloth(out):
+    """Awning canvas, 4 m by 4 m, tiling both ways: undyed and near white, so the shop's own dye (the vertex
+    colour) tints it, in broad stripes of full and half dye across u; the weave, sun-bleached folds and old rain
+    stains, a darker hem along v's ends."""
+    rng = np.random.default_rng(71)
+    h = w = 4 * PX
+    x = np.ones((h, 1)) * np.arange(w)[None, :]
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    stripe = ((x // (0.25 * PX)) % 2).astype(np.float32)
+    edge = np.abs(((x + 0.125 * PX) % (0.25 * PX)) - 0.125 * PX)   # distance to a stripe's seam
+    base = 0.95 - 0.22 * stripe
+    weave = (np.sin(x * np.pi / 1.5) * 0.5 + 0.5) * 0.5 + (np.sin(y * np.pi / 1.5) * 0.5 + 0.5) * 0.5
+    fade = noise(h, w, rng, 2.4, sx=4.0)        # bleached along the folds
+    stain = smooth(noise(h, w, rng, 2.0, sy=3.0), 0.62, 0.8)   # rain runs, down v
+    val = base * (0.9 + 0.1 * weave) * (0.92 + 0.12 * fade) * (1.0 - 0.22 * stain)
+    val *= np.where(edge < 3, 0.8, 1.0)          # the stitched seams
+    tint = np.stack([val, val * 0.97, val * 0.9], -1)   # canvas is a little warm even undyed
+    hgt = weave * 0.0006 + fade * 0.004 + np.where(edge < 3, -0.0012, 0.0)
+    rough = 0.85 + 0.1 * noise(h, w, rng, 2.0)
+    save(out, "cloth", tint, normal_from(hgt, 1.0), cavity(hgt, 6), rough)
+
+
+GOODS = ["salt", "turnips", "onions", "beans", "potatoes", "peppers", "cabbages", "bolts"]
+
+
+def shop_goods(out):
+    """What fills the shops' crates and baskets, seen from above: 8 tiles of 1 m (256 px) in a row of four by
+    two, each a heap that fills its tile (see GOODS): lumps of salt, turnips, onions, beans, potatoes, dried
+    peppers, cabbages and a heap of iron bolts and nails, each piece rounded and shaded by its own height."""
+    rng = np.random.default_rng(72)
+    T = PX
+    alb = np.zeros((2 * T, 4 * T, 3), np.float32)
+    hgt = np.zeros((2 * T, 4 * T), np.float32)
+    rough = np.ones((2 * T, 4 * T), np.float32) * 0.7
+    metal = np.zeros((2 * T, 4 * T), np.float32)
+    kinds = {   # radius px (lo, hi), colours, squash (y/x), roughness, metal, count
+        "salt": ((14, 30), [hexc("#D8D2C4"), hexc("#C9C1B0"), hexc("#E2DDD2")], 0.8, 0.8, 0, 160),
+        "turnips": ((22, 30), [hexc("#E6DCCB"), hexc("#D9C9B8")], 1.0, 0.55, 0, 90),
+        "onions": ((18, 26), [hexc("#B8822F"), hexc("#A56F27"), hexc("#C79445")], 1.0, 0.45, 0, 120),
+        "beans": ((5, 8), [hexc("#8A5A3A"), hexc("#6E4630"), hexc("#A7724A"), hexc("#D8CBB0")], 0.6, 0.5, 0, 1800),
+        "potatoes": ((16, 26), [hexc("#9C7E57"), hexc("#8B6E4A"), hexc("#A88B63")], 0.75, 0.8, 0, 120),
+        "peppers": ((7, 11), [hexc("#8E2A1C"), hexc("#7A2216"), hexc("#A53A22")], 0.35, 0.4, 0, 1100),
+        "cabbages": ((32, 44), [hexc("#6F8A4A"), hexc("#7F9A55"), hexc("#5E7A3E")], 1.0, 0.6, 0, 45),
+        "bolts": ((5, 10), [hexc("#4A4642"), hexc("#5A544C"), hexc("#6B4A36")], 0.4, 0.45, 1, 1800),
+    }
+    yy, xx = np.mgrid[0:T, 0:T].astype(np.float32)
+    for i, name in enumerate(GOODS):
+        (rlo, rhi), cols, sq, ro, me, n = kinds[name]
+        oy, ox = (i // 4) * T, (i % 4) * T
+        ta = np.ones((T, T, 3), np.float32) * (cols[0] * 0.3)   # the gaps between, in shadow
+        th = np.zeros((T, T), np.float32)
+        for _ in range(n):
+            r = rng.uniform(rlo, rhi)
+            cx, cy = rng.uniform(0, T), rng.uniform(0, T)
+            ang = rng.uniform(0, np.pi)
+            lift = rng.uniform(0, 0.4) * r / PX
+            x0, x1 = int(max(cx - r - 2, 0)), int(min(cx + r + 2, T))
+            y0, y1 = int(max(cy - r - 2, 0)), int(min(cy + r + 2, T))
+            if x1 <= x0 or y1 <= y0:
+                continue
+            dx = xx[y0:y1, x0:x1] - cx
+            dy = yy[y0:y1, x0:x1] - cy
+            u = dx * np.cos(ang) + dy * np.sin(ang)
+            v = (-dx * np.sin(ang) + dy * np.cos(ang)) / sq
+            d2 = (u * u + v * v) / (r * r)
+            if name == "salt":
+                d2 = np.maximum(np.abs(u), np.abs(v)) ** 2 / (r * r) * 0.7 + d2 * 0.3   # blocky lumps
+            inside = d2 < 1.0
+            z = np.sqrt(np.clip(1.0 - d2, 0, 1)) * r / PX * 0.8 + lift
+            top = inside & (z > th[y0:y1, x0:x1])
+            c = cols[rng.integers(len(cols))] * rng.uniform(0.88, 1.08)
+            shade = 0.55 + 0.45 * np.sqrt(np.clip(1.0 - d2, 0, 1))
+            col = c[None, None, :] * shade[..., None]
+            if name == "cabbages":
+                vein = np.abs(np.sin(np.arctan2(v, u) * 7 + np.sqrt(d2) * 4)) < 0.12
+                col = np.where(vein[..., None], col * 1.25, col)
+            if name == "turnips":   # purple shoulders
+                col = mix(col, hexc("#7A3E68") * shade[..., None], np.clip((np.sqrt(d2) - 0.55) * 2.5, 0, 1) * (v < 0))
+            if name == "onions":    # papery lines
+                col = col * (0.95 + 0.05 * np.sin(u / r * 9.0))[..., None]
+            blk = ta[y0:y1, x0:x1]
+            blk[top] = col[top]
+            th[y0:y1, x0:x1] = np.where(top, z, th[y0:y1, x0:x1])
+        ta *= (0.9 + 0.15 * noise(T, T, rng, 2.0))[..., None]
+        alb[oy:oy + T, ox:ox + T] = ta
+        hgt[oy:oy + T, ox:ox + T] = th
+        rough[oy:oy + T, ox:ox + T] = ro
+        metal[oy:oy + T, ox:ox + T] = me * (th > 0.001)
+    save(out, "goods", alb, normal_from(hgt, 1.0), cavity(hgt, 5), rough, metal)
+
+
 TOWNS = {
     "cinderwick": [cinder_wall, cinder_roof, cinder_trim],
     "hesk": [hesk_stone, hesk_lime, hesk_roof, hesk_trim],
+    "lanternwell": [lantern_wall, lantern_roof, lantern_trim],
+    "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
+    "shop": [shop_cloth, shop_goods],   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
 }
 
 

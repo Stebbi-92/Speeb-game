@@ -10,21 +10,13 @@ class Stub:
 		return -0.25
 	func _smoke(_at: Vector3) -> void:
 		pass
-	## (the furniture as plain boxes of about its size, to see that it stands clear)
+	## (the town's own furniture, as WTownBuild._furnish makes it)
 	func _furnish(n: Node3D, kind: String, pos: Vector3, yaw: float) -> StaticBody3D:
-		var sz: Vector3 = {"bed": Vector3(1.0, 0.5, 2.0), "table": Vector3(1.6, 0.76, 0.9), "chair": Vector3(0.45, 0.9, 0.45),
-			"stove": Vector3(0.7, 0.95, 0.7), "shelf": Vector3(0.4, 1.8, 1.2), "rug": Vector3(1.6, 0.02, 2.2), "floorlamp": Vector3(0.3, 1.6, 0.3)}.get(kind, Vector3.ONE)
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = sz
-		mi.mesh = bm
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.45, 0.3, 0.2) if kind != "rug" else Color(0.5, 0.15, 0.12)
-		mi.material_override = m
-		mi.position = pos + Vector3(0, sz.y * 0.5, 0)
-		mi.rotation.y = yaw
-		n.add_child(mi)
-		return null
+		var f := WFurniture.make(kind, absi(hash(str(n.position.snapped(Vector3.ONE)) + kind)))
+		f.position = pos
+		f.rotation.y = yaw
+		n.add_child(f)
+		return f.get_meta("body")
 
 var cam: Camera3D
 var sun: DirectionalLight3D
@@ -108,6 +100,10 @@ func _ready() -> void:
 		ceil.material_override = dm
 		ceil.position.y = 3.06
 		n.add_child(ceil)
+		if WTownKit.PLAIN.has(kit):
+			WTownKit.plain_house(w, kit, n, fb, W, D, door_x, rr)
+			lamps.append(_lamp(n))
+			continue
 		WTownKit.cinder_house(w, "cinderwick", n, fb, W, D, door_x, rr, s[3])
 		if s[3]:
 			WTownKit.boil_inside(w, "cinderwick", n, fb, W, D, rr)
