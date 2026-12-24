@@ -1520,6 +1520,121 @@ def rime_trim(out):
     turf_trim(out, 147, WOAD, TIMBER[1] * 0.9, LAVA)
 
 
+# ------------------------------------------------------------------ Shadewell
+
+MUDB = [hexc("#9C7E5C"), hexc("#8E7152"), hexc("#A88A66"), hexc("#86694C")]
+MUDPLASTER = hexc("#B39878")
+SHADE_TQ = hexc("#2A8C96")  # Shadewell's awnings: a deeper, bluer turquoise than Saltreach's #2FA6A0
+
+
+def shade_wall(out):
+    """Mud brick, 4 m wide (tiles along x) by 5 m tall, the ground at the bottom row: big sun-dried bricks
+    in a mud mortar, a mud plaster over them fallen away in patches, dark water stains down from the roof's
+    spouts and a damp band at the foot, sun-bleached above."""
+    rng = np.random.default_rng(151)
+    h, w = 5 * PX, 4 * PX
+    bid, edge, up, n = masonry(h, w, rng, 0.1, 0.12, 0.32, 0.42, 4)
+    e = edge - (noise(h, w, rng, 1.6) - 0.5) * 5.0
+    inside = smooth(e, 1.0, 5.0)
+    pal = np.stack(MUDB)
+    hue = rng.integers(0, len(MUDB), n)
+    straw = smooth(noise(h, w, rng, 0.6, sx=3.0), 0.7, 0.8)
+    brick = pal[hue[bid]] * (0.88 + 0.2 * noise(h, w, rng, 1.2)[..., None]) * (1 + 0.12 * straw[..., None])
+    col = mix(MUDB[3] * 0.8, brick, inside)
+    plaster = smooth(noise(h, w, rng, 2.0), 0.42, 0.58)
+    col = mix(col, MUDPLASTER * (0.9 + 0.15 * brush(h, w, rng)[..., None]), plaster)
+    yy = (h - 1 - np.arange(h))[:, None] / PX + np.zeros((1, w), np.float32)
+    stain = smooth(noise(h, w, rng, 1.3, sx=0.05, sy=1.0, lo=2.0), 0.7, 0.85) * smooth(yy, 1.0, 3.0)
+    col = mix(col, col * 0.62, stain * 0.7)
+    damp = 1 - smooth(yy, 0.1, 0.5 + 0.2 * noise(h, w, rng, 1.8))
+    col = mix(col, col * 0.7, damp * 0.6)
+    col = mix(col, col * 1.12 + 0.04, smooth(yy, 2.5, 4.5) * 0.4)
+    hgt = smooth(e, 1.0, 6.0) * 0.01 * (1 - plaster) + plaster * 0.008
+    save(out, "wall", col, normal_from(hgt, 1.4), cavity(hgt, 5), np.full((h, w), 0.92, np.float32))
+
+
+def shade_roof(out):
+    """A flat roof of packed mud over poles, 4 m by 4 m tiling both ways: smoothed by hand in overlapping
+    sweeps, cracked where it has dried, patched darker, sand blown into the cracks."""
+    rng = np.random.default_rng(153)
+    h = w = 4 * PX
+    sweep = noise(h, w, rng, 1.8, sx=2.0)
+    cell = noise(h, w, rng, 0.7)
+    crack = 1 - smooth(np.abs(np.sin(cell * 30.0)), 0.0, 0.08)
+    col = MUDPLASTER * (0.85 + 0.2 * sweep[..., None])
+    patch = smooth(noise(h, w, rng, 2.2), 0.65, 0.75)
+    col = mix(col, MUDB[1] * 0.85, patch * 0.6)
+    col = mix(col, col * 0.55, crack * 0.6)
+    hgt = sweep * 0.006 - crack * 0.003
+    save(out, "roof", col, normal_from(hgt, 1.2), cavity(hgt, 4), np.full((h, w), 0.95, np.float32))
+
+
+def shade_trim(out):
+    """The trim sheet, laid out as Cinderwick's: sun-greyed poles and beams, shutters of bare boards and plain
+    boards, mud brick, a plank door with iron straps, iron, a mud-plastered fascia; across the bottom (from row
+    1904) the awning canvas in Shadewell's turquoise, sun-bleached in stripes."""
+    rng = np.random.default_rng(157)
+    W = 8 * PX
+    alb = np.zeros((W, W, 3), np.float32)
+    hgt = np.zeros((W, W), np.float32)
+    rough = np.zeros((W, W), np.float32)
+    metal = np.zeros((W, W), np.float32)
+    pale = hexc("#8C7E6A")
+    for i in range(4):
+        c, hh, _ = wood_strip(64, W, rng, pale * (0.8 + 0.07 * i))
+        alb[i * 64:(i + 1) * 64] = c
+        hgt[i * 64:(i + 1) * 64] = hh
+        rough[i * 64:(i + 1) * 64] = 0.85
+    for y0, bh, tone in ((256, 41, pale), (512, 33, pale * 0.8)):
+        c, hh, _ = wood_strip(256, W, rng, tone, boards=bh)
+        alb[y0:y0 + 256] = c
+        hgt[y0:y0 + 256] = hh
+        rough[y0:y0 + 256] = 0.85
+    for y0, q in ((768, 128), (896, 128)):
+        bid, edge, up, n = masonry(q, W, rng, 0.1, 0.12, 0.32, 0.42, 4)
+        e = edge - (noise(q, W, rng, 1.8) - 0.5) * 4.0
+        pal = np.stack(MUDB)
+        hue = rng.integers(0, len(MUDB), n)
+        st = pal[hue[bid]] * (0.9 + 0.2 * noise(q, W, rng, 1.2)[..., None]) * (0.92 if y0 == 896 else 1.0)
+        alb[y0:y0 + q] = mix(MUDB[3] * 0.8, st, smooth(e, 1.0, 4.0))
+        hgt[y0:y0 + q] = smooth(e, 1.0, 6.0) * 0.01
+        rough[y0:y0 + q] = 0.92
+    dh = 576
+    xs = np.arange(W)[None, :] * np.ones((dh, 1))
+    rel = xs % (0.15 * PX)
+    seam = smooth(np.minimum(rel, 0.15 * PX - rel), 0, 3)
+    grain = noise(dh, W, rng, 1.5, sx=1.0, sy=18.0, lo=2.0)
+    up_m = 2.25 - np.arange(dh)[:, None] / PX * np.ones((1, W))
+    col = mix(pale * 0.75, pale * 1.05, grain) * (0.6 + 0.4 * seam)[..., None]
+    strap = np.zeros((dh, W), np.float32)
+    for at in (0.35, 1.7):
+        strap = np.maximum(strap, 1.0 - smooth(np.abs(up_m - at), 0.03, 0.04))
+    col = mix(col, IRON * (0.8 + 0.3 * noise(dh, W, rng, 1.0)[..., None]), strap)
+    alb[1024:1600] = col
+    hgt[1024:1600] = seam * 0.003 + strap * 0.004
+    rough[1024:1600] = np.clip(0.85 - 0.3 * strap, 0, 1)
+    metal[1024:1600] = strap * 0.7
+    ih = 192
+    rust = smooth(noise(ih, W, rng, 2.0), 0.5, 0.8)
+    alb[1600:1792] = mix(IRON * (0.85 + 0.3 * noise(ih, W, rng, 0.7)[..., None]), hexc("#6A4A36"), rust * 0.5)
+    rough[1600:1792] = 0.6 + 0.3 * rust
+    metal[1600:1792] = 0.8 * (1 - rust)
+    alb[1792:1904] = MUDPLASTER * (0.85 + 0.2 * noise(112, W, rng, 1.6)[..., None])
+    rough[1792:1904] = 0.92
+    ch = W - 1904
+    x = np.ones((ch, 1)) * np.arange(W)[None, :]
+    yy = np.arange(ch)[:, None] * np.ones((1, W))
+    weave = (np.sin(x * np.pi / 1.5) * 0.5 + 0.5) * 0.5 + (np.sin(yy * np.pi / 1.5) * 0.5 + 0.5) * 0.5
+    stripe = ((x // (0.2 * PX)) % 2).astype(np.float32)
+    faded = smooth(noise(ch, W, rng, 2.0, sx=4.0), 0.4, 0.8)
+    cl = mix(SHADE_TQ * 0.85, hexc("#C8C0AC"), stripe * 0.7) * (0.88 + 0.12 * weave[..., None])
+    cl = mix(cl, cl * 0.6 + 0.35, faded * 0.35)
+    alb[1904:] = cl
+    hgt[1904:] = weave * 0.0006
+    rough[1904:] = 0.92
+    save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
+
+
 # ------------------------------------------------------------------ rugs
 
 # The bible's bright cloth: madder, indigo, ochre, a sea green, undyed cream, soot black
@@ -1691,6 +1806,7 @@ TOWNS = {
     "lastlight": [light_wall, light_roof, light_trim],
     "hearthholm": [hearth_wall, hearth_roof, hearth_trim],
     "rimefold": [rime_wall, rime_roof, rime_trim],
+    "shadewell": [shade_wall, shade_roof, shade_trim],
     "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
     "shop": [shop_cloth, shop_goods],   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
 }

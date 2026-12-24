@@ -21,6 +21,7 @@ const STYLE := {
 	"lastlight": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"hearthholm": {"parts": ["wall", "roof", "trim"], "vh": 8.0},
 	"rimefold": {"parts": ["wall", "roof", "trim"], "vh": 8.0},
+	"shadewell": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"shop": {"parts": ["cloth", "goods"], "vh": 4.0},   # (no town: the shops' awnings and goods, for every kit town)
 }
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
@@ -1012,6 +1013,16 @@ const PLAIN := {
 		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
 		"under": "boards_b", "cap": "beam", "chimney": 0.6, "pot": "iron",
 	},
+	"shadewell": {
+		"pitch": 0.06, "eave": 0.12, "verge": 0.12,                 # flat, packed mud over poles
+		"corner": "none", "corner_strip": "quoin", "plate": "beam4",
+		"lintel": "beam3", "sill": "quoin2", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "eave", "chimney": 0.0, "pot": "iron",
+		"awnings": true,                                            # turquoise canvas over the door and front windows ("cloth")
+		"spouts": true,                                             # wooden spouts through the parapet to throw the rain off
+
+	},
 }
 
 
@@ -1139,6 +1150,30 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 				m.col = Color(0.55, 0.53, 0.5).darkened(rr.randf_range(0.0, 0.25))   # fieldstone, unwashed
 				m.cbox(Transform3D(Basis(Vector3.UP, rr.randf() * PI), Vector3(rx, eave_y - drop - sz * 0.4, s * (run + 0.02))), Vector3(sz, sz * 0.8, sz * 0.9), sz * 0.3, "quoin", rr.randf())
 				m.col = Color.WHITE
+	if sty.get("awnings", false):
+		# turquoise canvas on two poles over the door, and over some front windows on a frame from the wall
+		for o in front:
+			if o[4] == "window" and rr.randf() > 0.6:
+				continue
+			var ax: float = float(o[0]) - xo + float(o[2]) * 0.5
+			var aw: float = float(o[2]) + 0.6
+			var top: float = float(o[1]) + float(o[3]) + 0.35
+			var reach := 1.4 if o[4] == "door" else 0.8
+			var drop := 0.35
+			var az := fz + T * 0.5
+			var ln := sqrt(reach * reach + drop * drop)
+			m.cbox(Transform3D(Basis(Vector3.RIGHT, atan2(drop, reach)), Vector3(ax, top - drop * 0.5, az + reach * 0.5)), Vector3(aw, 0.02, ln), 0.005, "cloth", rr.randf())
+			m.cbox(Transform3D(Basis(), Vector3(ax, top - drop - 0.1, az + reach)), Vector3(aw, 0.2, 0.015), 0.004, "cloth", rr.randf())
+			if o[4] == "door":
+				for sx in [-1.0, 1.0]:
+					m.cbox(Transform3D(Basis(), Vector3(ax + sx * (aw * 0.5 - 0.04), (top - drop) * 0.5, az + reach - 0.04)), Vector3(0.06, top - drop, 0.06), 0.01, "beam2", rr.randf())
+			else:
+				for sx in [-1.0, 1.0]:
+					m.cbox(Transform3D(Basis(Vector3.RIGHT, -0.7), Vector3(ax + sx * (aw * 0.5 - 0.04), top - drop - 0.3, az + reach * 0.5)), Vector3(0.04, 0.04, reach * 1.1), 0.008, "beam2", rr.randf())
+	if sty.get("spouts", false):
+		for sx in [-1.0, 1.0]:
+			if rr.randf() < 0.7:
+				m.cbox(Transform3D(Basis(), Vector3(sx * (xo - 0.8), H + 0.12, fz + T * 0.5 + 0.3)), Vector3(0.12, 0.1, 0.7), 0.01, "beam2", rr.randf())
 	if sty.get("lamp", false):
 		# a lamp on an iron bracket beside the door, its glass the town's ember orange
 		var ls := 1.0 if rr.randf() < 0.5 else -1.0
