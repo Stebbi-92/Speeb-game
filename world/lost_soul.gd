@@ -82,7 +82,6 @@ var _left_t := 0.0
 var _look_t := 0.0
 var _look_yaw := 0.0
 var _rest_yaw := 0.0
-var _voice: AudioStreamPlayer3D
 var _bubble: Label3D
 var _bubble_t := 0.0
 var _label: Label3D
@@ -155,12 +154,6 @@ func _ready() -> void:
 	add_child(fig)
 	# What they carried out, and dropped beside them: a scavenger's bag (and a lamp gone out, for the one in the dust)
 	WDress.kp(self, "food", "bag", Vector3(0.7, 0, 0.4), 0.4, 1.6, false, Vector3.ZERO, 120.0)
-	_voice = AudioStreamPlayer3D.new()
-	_voice.unit_size = 4.0
-	_voice.max_distance = 30.0
-	_voice.volume_db = -6.0
-	_voice.position.y = 1.6
-	add_child(_voice)
 	_label = Label3D.new()
 	_label.text = nm
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -219,7 +212,7 @@ func talk() -> void:
 func _open(said := "") -> void:
 	var c := current()
 	var text: String = said if said != "" else c[0]
-	w.ui.open_meeting({"name": nm, "title": "Lost at %s" % _ruin_name(), "who": "lost_" + qid, "say": text, "replies": c[1]})
+	w.ui.open_meeting({"name": nm, "title": "Lost at %s" % _ruin_name(), "who": "lost_" + qid, "say": text, "replies": c[1], "node": self})
 	fig.talk_t = clampf(text.length() / 15.0, 1.5, 4.0)
 
 
@@ -285,10 +278,11 @@ func say(t: String) -> void:
 	_bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_bubble)
 	_bubble_t = clampf(t.length() / 12.0, 3.0, 7.0)
+	var secs := clampf(t.length() / 15.0, 1.5, 4.0)
 	if not Net.dedicated:
-		_voice.stream = WBabble.make("lost_" + qid, t, clampf(t.length() / 55.0, 0.5, 2.0))
-		_voice.play()
-	fig.talk_t = clampf(t.length() / 15.0, 1.5, 4.0)
+		var v := WVoices.on(self, "", "lost_" + qid)   # from their own head, as everyone speaks (no recording yet: the murmur)
+		secs = maxf(secs, v.say(t))
+	fig.talk_t = secs
 
 
 func _process(delta: float) -> void:

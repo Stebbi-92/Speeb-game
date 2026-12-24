@@ -423,14 +423,7 @@ func _walk_on(pid: String, n: Node3D) -> void:
 		var fig = n.get_meta("fig", null)
 		if fig is Figure:
 			fig.talk_t = 2.5
-		var v := AudioStreamPlayer3D.new()
-		v.unit_size = 4.0
-		v.max_distance = 30.0
-		v.volume_db = -6.0
-		v.position.y = 1.6
-		n.add_child(v)
-		v.stream = WBabble.make(pid, line, clampf(line.length() / 55.0, 0.5, 2.0))
-		v.play()
+		WVoices.on(n, WVoices.of_person(pid), pid).say(line)   # in his own voice, where it is recorded
 		var me: Vector3 = w.player.global_position - n.global_position
 		n.rotation.y = atan2(me.x, me.z)
 

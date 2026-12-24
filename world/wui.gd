@@ -3009,7 +3009,7 @@ func open_dialogue(pid: String) -> void:
 
 ## A meeting out in the waste with someone who has no talk window of their own (WLost, the lost found): who
 ## they are, what they say, and what may be said back. m: {"name", "title", "who" (their murmur), "say",
-## "replies": [[line, callable], ...]}. Each reply opens the next meeting itself, or shuts the panel.
+## "replies": [[line, callable], ...], "node" (who speaks, for their voice), "voice" (a voice id, "" for the murmur)}. Each reply opens the next meeting itself, or shuts the panel.
 var _meet := {}
 
 func open_meeting(m: Dictionary) -> void:
@@ -3037,12 +3037,15 @@ func _draw_meet() -> void:
 	quote.add_theme_stylebox_override("panel", qs)
 	var say := _wrap(line, 21, PALE, 1000)
 	var secs := clampf(line.length() / 55.0, 0.4, 5.0)
+	# Spoken from their own head, as the talk window's people are (a recording where there is one, else their murmur)
+	var sp = _meet.get("node")
+	if sp is Node3D and is_instance_valid(sp):
+		_voice = WVoices.on(sp, str(_meet.get("voice", "")), str(_meet.get("who", "")))
+		var ts: float = _voice.say(line, minf(secs, 2.6))
+		if _voice.spoken:
+			secs = maxf(secs, minf(ts, 12.0))
 	say.visible_ratio = 0.0
 	say.create_tween().tween_property(say, "visible_ratio", 1.0, secs)
-	if _babble == null:
-		_babble = WBabble.new()
-		add_child(_babble)
-	_babble.speak(str(_meet.get("who", "")), line, secs)
 	var sc := ScrollContainer.new()
 	sc.custom_minimum_size = Vector2(0, 220)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

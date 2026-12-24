@@ -17325,6 +17325,9 @@ func debug_npcshots() -> void:
 	cam.fov = 50.0
 	cam.current = true
 	player.visible = false
+	hud.root.visible = false   # (the picture is of them, not of the screen's words)
+	if hud.has_method("hide"):
+		hud.hide()
 	var subjects: Array = []
 	for pid in people:
 		var e: Dictionary = people[pid]
@@ -17353,8 +17356,14 @@ func debug_npcshots() -> void:
 		if fwd.length() < 0.1:
 			fwd = Vector3(0, 0, 1)
 		fwd = fwd.normalized()
+		# From in front, or the nearest way round to it with nothing between the camera and their face
+		for k in 8:
+			var tf := fwd.rotated(Vector3.UP, [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, PI][k])
+			if not WSteer.blocked(self, p + Vector3(0, 1.4, 0) + tf * 0.5, p + tf * 2.6 + Vector3(0, 1.4, 0)):
+				fwd = tf
+				break
 		player.global_position = p + fwd * 12.0 + Vector3(0, 40, 0)   # (far enough that the lost one does not hear)
-		cam.global_position = p + fwd * 3.2 + Vector3(0, 1.4, 0)
+		cam.global_position = p + fwd * 2.6 + Vector3(0, 1.4, 0)
 		cam.look_at(p + Vector3(0, 0.95, 0), Vector3.UP)
 		await get_tree().create_timer(0.4).timeout
 		await RenderingServer.frame_post_draw
