@@ -11,6 +11,7 @@ extends RefCounted
 ## Mourner's Rest: the graveyard behind its lych-gate, the bell on its frame, rows of white markers.
 ## Gallowmere: the Wardens' dark chapel, its squat tower beside it where the Fen's bell hangs.
 ## Ember Hollow: the pit-head: its frame and wheel over the railed shaft lit orange from below, the winding house.
+## Last Light: the one very tall, thin tower, its small steady lamp at the top.
 
 const MARKS := {
 	"lanternwell": 8.5,
@@ -18,6 +19,7 @@ const MARKS := {
 	"mourners": 7.5,
 	"gallowmere": 7.5,
 	"emberhollow": 7.5,
+	"lastlight": 4.5,
 }
 
 const T := WTownKit.T
@@ -47,6 +49,8 @@ static func door_in(k: String) -> Vector3:
 			return Vector3(0.8, 0, 4.2)
 		"emberhollow":
 			return Vector3(1.9, 0, 4.3)
+		"lastlight":
+			return Vector3(0, 0, 2.3)
 	return Vector3.INF
 
 
@@ -66,6 +70,8 @@ static func build(w, k: String, n: Node3D, fb: StaticBody3D, rr: RandomNumberGen
 			_dark_chapel(w, k, n, fb, m, rr)
 		"emberhollow":
 			_pit_head(w, k, n, fb, m, rr)
+		"lastlight":
+			_lamp_tower(w, k, n, fb, m, rr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m.commit(WTownKit.mats(k))
 	mi.name = "Mark"
@@ -238,6 +244,22 @@ static func gable(m: WTownKit.Mesher, c: Vector3, half: float, run: float, eave_
 		m.quad("roof", p, uv, out)
 		m.quad("roof", p, uv, -out)
 	m.cbox(Transform3D(Basis(), c + Vector3(0, top + 0.04, 0)), Vector3(2.0 * half + 0.1, 0.14, 0.2), 0.03, cap, rr.randf())
+
+
+## A flat disc of N sides at height y (a ceiling, a gallery's floor), in a trim strip's picture, facing up and
+## down; from radius r_in (0: whole) out to r.
+static func disc(m: WTownKit.Mesher, N: int, r: float, y: float, strip: String, r_in := 0.0, at := Vector3.ZERO) -> void:
+	var a: Array = ring_pts(N, r)
+	var b: Array = ring_pts(N, maxf(r_in, 0.001))
+	var sv: Array = WTownKit.TRIM[strip]
+	var v0 := float(sv[0]) / 2048.0
+	var vs := float(sv[1] - 1) / 2048.0
+	var uv := func(p: Vector3) -> Vector2: return Vector2(p.x / 4.0, v0 + vs * clampf((p.z + r) / (2.0 * r), 0.0, 1.0))
+	for i in N:
+		var p := [(a[i] as Vector3) + Vector3(0, y, 0) + at, (a[i + 1] as Vector3) + Vector3(0, y, 0) + at, (b[i + 1] as Vector3) + Vector3(0, y, 0) + at, (b[i] as Vector3) + Vector3(0, y, 0) + at]
+		var u := [uv.call(a[i]), uv.call(a[i + 1]), uv.call(b[i + 1]), uv.call(b[i])]
+		m.quad("trim", p, u, Vector3.UP)
+		m.quad("trim", p, u, Vector3.DOWN)
 
 
 ## A tapering lattice tower of four legs (a derrick, a pit-head frame): legs from a square of base side b0 at
@@ -936,3 +958,110 @@ static func _pit_head(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.Mes
 	hl.omni_range = 5.0
 	hl.position = Vector3(hx + hw - 0.5, 1.2, hz - hd + 0.9)
 	n.add_child(hl)
+
+
+# ------------------------------------------------------------------ Last Light
+
+## The tower: twelve faces of pale wind-rounded stone rising sixteen metres, narrowing as they go, slit windows
+## up its height, a stone gallery round the top with a brass rail, and the lantern room of brass and glass under a
+## lead cap where the small steady lamp burns. Within, the keeper's room at its foot: a ceiling of boards with a
+## hatch and the ladder up to it, oil in barrels, a table and chair, coiled rope.
+static func _lamp_tower(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.Mesher, rr: RandomNumberGenerator) -> void:
+	var sty: Dictionary = WTownKit.PLAIN[k]
+	var N := 12
+	var R := 2.3
+	var top := 16.0
+	var prof := [Vector2(R, -0.3), Vector2(R, 1.0), Vector2(R - 0.02, DOOR_H), Vector2(2.22, 3.4), Vector2(2.12, 5.4), Vector2(2.02, 7.4), Vector2(1.92, 9.4),
+		Vector2(1.82, 11.4), Vector2(1.72, 13.4), Vector2(1.62, 15.0), Vector2(1.58, top)]
+	ring_floor(w, n, m, fb, N, R, "wall", Vector2(1.0, 3.5), "wall")
+	revolve(m, fb, N, prof, "wall", DOOR_H, 3.2, 0.4, 2.6)
+	door(m, sty, Basis(), Vector3(0, 0, R * cos(PI / N) - 0.02), rr)
+	# slit windows, up the faces in turn
+	for i in 6:
+		var y := 4.6 + i * 1.9
+		var face := (i * 5 + 3) % N
+		var th := face * TAU / N
+		var rr0 := lerpf(2.2, 1.6, (y - 3.4) / (top - 3.4)) * cos(PI / N)
+		var bs := Basis(Vector3.UP, th)
+		var c := Vector3(sin(th), 0, cos(th)) * (rr0 + 0.01)
+		m.cbox(Transform3D(bs, c + Vector3(0, y, 0)), Vector3(0.22, 0.85, 0.04), 0.0, "beam2")
+		m.cbox(Transform3D(bs, c + Vector3(0, y + 0.5, 0.02)), Vector3(0.45, 0.14, 0.08), 0.02, "quoin2", rr.randf())
+		m.cbox(Transform3D(bs, c + Vector3(0, y - 0.48, 0.03)), Vector3(0.4, 0.08, 0.1), 0.02, "quoin", rr.randf())
+	# the gallery round the top: a ring of stone on corbels, a brass rail on posts
+	disc(m, N, 2.45, top + 0.15, "quoin", 0.0)
+	disc(m, N, 2.45, top - 0.05, "quoin", 0.0)
+	for i in N:
+		var th := (i + 0.5) * TAU / N
+		var p := Vector3(sin(th), 0, cos(th))
+		m.cbox(Transform3D(Basis(Vector3.UP, th), p * 1.7 + Vector3(0, top - 0.35, 0)), Vector3(0.3, 0.4, 0.5), 0.04, "quoin2", rr.randf())
+		m.cbox(Transform3D(Basis(), p * 2.35 + Vector3(0, top + 0.65, 0)), Vector3(0.05, 1.0, 0.05), 0.01, "iron")
+		var q := Vector3(sin(th + TAU / N), 0, cos(th + TAU / N))
+		_beam(m, p * 2.35 + Vector3(0, top + 1.12, 0), q * 2.35 + Vector3(0, top + 1.12, 0), 0.05, "iron", rr)
+	# the lantern room: brass posts and glass, the lamp, a lead cap and a finial
+	var lr := 0.95
+	for p in ring_pts(8, lr).slice(0, 8):
+		m.cbox(Transform3D(Basis(), (p as Vector3) + Vector3(0, top + 0.95, 0)), Vector3(0.08, 1.6, 0.08), 0.01, "iron")
+	disc(m, 8, lr + 0.12, top + 1.78, "iron")
+	m.cbox(Transform3D(Basis(), Vector3(0, top + 0.45, 0)), Vector3(0.5, 0.6, 0.5), 0.04, "iron")
+	cone(m, 8, lr + 0.35, top + 1.78, 0.0, top + 2.9)
+	m.cbox(Transform3D(Basis(), Vector3(0, top + 3.1, 0)), Vector3(0.08, 0.5, 0.08), 0.01, "iron")
+	m.cbox(Transform3D(Basis(), Vector3(0, top + 3.32, 0)), Vector3(0.16, 0.16, 0.16), 0.03, "iron")
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color(0.75, 0.85, 0.85, 0.18)
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gm.roughness = 0.05
+	var glass := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = lr - 0.02
+	cyl.bottom_radius = lr - 0.02
+	cyl.height = 1.5
+	cyl.radial_segments = 8
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	glass.mesh = cyl
+	glass.material_override = gm
+	glass.position = Vector3(0, top + 0.95, 0)
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(glass)
+	var flame := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.16
+	sm.height = 0.36
+	flame.mesh = sm
+	var em := StandardMaterial3D.new()
+	em.albedo_color = Color(1.0, 0.92, 0.7)
+	em.emission_enabled = true
+	em.emission = Color(1.0, 0.85, 0.55)
+	em.emission_energy_multiplier = 4.0
+	flame.material_override = em
+	flame.position = Vector3(0, top + 0.95, 0)
+	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(flame)
+	var ll := OmniLight3D.new()
+	ll.light_color = Color(1.0, 0.86, 0.6)
+	ll.light_energy = 1.3
+	ll.omni_range = 18.0
+	ll.position = Vector3(0, top + 1.0, 0)
+	n.add_child(ll)
+	# within: the keeper's room, its ceiling and hatch, the ladder, oil, a table and chair, rope
+	disc(m, N, 2.2, 3.3, "boards_b", 0.0)
+	m.cbox(Transform3D(Basis(), Vector3(-1.0, 3.27, -0.9)), Vector3(0.7, 0.05, 0.7), 0.01, "beam2", rr.randf())
+	for sx in [-0.22, 0.22]:
+		_beam(m, Vector3(-1.0 + sx, 0.0, -1.55), Vector3(-1.0 + sx, 3.25, -1.2), 0.07, "beam2", rr)
+	for i in 10:
+		var y := 0.3 + i * 0.3
+		var z := lerpf(-1.55, -1.2, y / 3.25)
+		m.cbox(Transform3D(Basis(), Vector3(-1.0, y, z)), Vector3(0.44, 0.04, 0.05), 0.0, "beam2", rr.randf())
+	for i in 3:
+		var th := PI * 0.6 + i * 0.55
+		barrel(m, fb, Vector3(sin(th), 0, cos(th)) * 1.55, Color(0.7, 0.66, 0.6), rr)
+	w._furnish(n, "table", Vector3(-0.9, 0, 0.6), PI * 0.5)
+	w._furnish(n, "chair", Vector3(-0.2, 0, 0.6), -PI * 0.5)
+	for i in 4:
+		m.cbox(Transform3D(Basis(Vector3.UP, i * 0.7), Vector3(0.9, 0.05 + i * 0.06, -1.3)), Vector3(0.5 - i * 0.05, 0.05, 0.5 - i * 0.05), 0.05, "beam2", rr.randf())
+	var il := OmniLight3D.new()
+	il.light_color = Color(1.0, 0.75, 0.48)
+	il.light_energy = 0.7
+	il.omni_range = 4.5
+	il.position = Vector3(0, 2.6, 0)
+	n.add_child(il)
