@@ -147,6 +147,42 @@ Aldo is named in the road ledger and gets a talk menu there; in town he is named
 
 **Nils, 9, and Elske, 7, children.** Nils hums the wardens’ drill. Elske is always “it”, and does not mind, because “it” gets to call.
 
+## Voice facts
+
+What a voice is designed from, for everyone here who has lines. Trade and home are in the roll above. Gallowmere speaks flatly, formally and briefly, and never names the Mouth (Voices and barks). The town is ashamed and keeps its voice down after dark; tar smoke roughens the boilers. Coats are buttoned to the throat, and so are voices: little rise and fall, short sentences.
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Corvin | 59 | Man | Tall, gaunt, grey, sleepless; holds himself very still | Warden; the wardens’ hall, alone | Flat, formal, crushed by duty | The flattest, most formal voice in the waste; never raised |
+| Lena | 64 | Woman | Small, weathered, tar on her hands from the boat she mends | Ferryman’s widow; her own house by the dry jetty | Gentle, wry, grieving | The one warm voice in town, wry and gentle, always about water |
+| Saul Kross | 45 | Man | Square, hard-muscled | Warden; the Kross house with his son | Stern, afraid of being soft | A barked drill voice, hard and short |
+| Hester | 50 | Woman | Thin, tight-lipped, lamp soot on her fingers | Chapel-keeper; the chapel house | Fearful, devout | A low, anxious, careful voice |
+| Tib | 8 | Boy | Small, pale | Lives with his father; his mother is gone | Playful, unknowing | A child’s light voice, the only play in town |
+| Rosa | 10 | Girl | Thin, quick | Lives with her mother and brother | Sharp, bossy at games | A sweet “Mother” voice in the game, a plain girl’s voice otherwise |
+| Aldo Kross | 18 | Man | Lean, tired, a white strip at his cuff | The Penitents’ leader; the Kross house, sleeps by day | Fierce, guilty, righteous | A young man’s intense, quick voice |
+| Godric | 52 | Man | Heavy, solemn | Warden; shares a room in the hall | Grieving, stoic | Deep and funereal |
+| Alard | 40 | Man | Wiry, a cold pipe in his teeth | Night warden; the hall | Wary, superstitious | Talks round a cold pipe, clipped |
+| Wystan | 47 | Man | Tall, alert, watchful | Warden; his own house with his wife and daughter | Anxious, dutiful | Quick and tense |
+| Merrin | 44 | Woman | Strong, hums | Night warden; married to Wystan | Quietly rebellious | Low and musical, humming under her words |
+| Edwy | 33 | Man | Neat, buttoned to the throat | Warden; the smithy loft | Restless, ashamed | Clipped, with a few Crossing words picked up |
+| Teo | 17 | Man | Lanky, young | A Penitent; his mother’s house | Protective, earnest | A breaking young voice, earnest |
+| Hesper | 19 | Woman | Slim, carries the lamp | A Penitent; a house with her brother, orphaned | Quiet, grim | Soft and steady |
+| Ban | 18 | Man | Sturdy, curious | A Penitent; a house with his sister, orphaned | Inquisitive | Quick questions, a young man’s voice |
+| Gideon | 41 | Man | Strong, hands scrubbed raw; a tar cough | Tar-boiler; a widower with his son | Tender, careful | Gentle and husky |
+| Morwen | 39 | Woman | Hard-worked, tar-stained | Tar-boiler; a widow with two children | Anxious, protective | Sharp and urgent |
+| Cuthbert | 55 | Man | Thick, steady hands | Tar-boiler; his own house | Precise, secretive | Slow and precise |
+| Simeon | 60 | Man | An old soldier’s stiff back | Stair-keeper by day | Frightened, holds it in | A dry, controlled whisper |
+| Lorne | 37 | Man | Pale, night-eyed | Stair-keeper by night | Rule-bound | A monotone night murmur |
+| Fitch | 36 | Man | Collar up, hunched | Carter | Ashamed, lonely | Mumbling; hides where he is from |
+| Sabine | 48 | Woman | Plump, tired | Innkeeper; lives at the inn | Kind, grieving | Warm but low |
+| Ruben | 50 | Man | Big, quiet hands | Smith; the smithy loft | Silent, careful | A near-silent rumble |
+| Old Tamar | 78 | Woman | Frail, sits in the sun | The old folks’ house | Nostalgic, devout | A cracked old whisper, reciting names |
+| Widow Ferrel | 74 | Woman | Bent, needle hands | The old folks’ house | Severe | Thin and severe |
+| Abner | 80 | Man | Very old, walks slowly | The old folks’ house | Fussy, counting | A wavering old voice |
+| Old Sefton | 77 | Man | Old, shaking hands, a weak heart | The old folks’ house | Haunted, guilty | A frightened, quavering voice |
+| Nils | 9 | Boy | Small, marches | Cuthbert’s house | Copies the wardens | Hums the drill; a boy’s voice |
+| Elske | 7 | Girl | Tiny, cheerful | Wystan’s house | Contented | A small sing-song calling voice |
+
 ## The town by the hour
 
 | Hour | Out | Where they are |

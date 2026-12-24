@@ -219,6 +219,42 @@ Each person in the same shape as the Lives tab, kept short: where they came from
 
 **Nim, 8, Arlo, 6, and Dory, 11, children.** Nim chases the mule because Abram pretends to mind. Arlo’s clay cat was pressed by Haf the week he was born. Dory bosses the younger ones and wants to be Wren.
 
+### Voice facts
+
+What a voice is designed from, for everyone here who has lines. Trade and home are in the roll above; this adds age, gender, body and health, how they live, and temper. The town’s speech is dry, counting and practical (Voices and barks): numbers for nights, sacks and graves. Salt dust roughens every digger’s and boiler’s throat; the watch, the inn and the children have clean throats. The last column says what most sets each person apart from the rest of the camp.
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Maud | 61 | Woman | Small, straight-backed, wiry; stiff knees in the cold; sound teeth | Elder; the best house in the camp, which is still two rooms; raises Pim | Steady, dry, slow to speak and never hurried; warmth kept under | The camp’s authority: low, even and unhurried, every word placed |
+| Pim | 9 | Girl | Thin, quick, sharp-eyed; always grubby at the knees | Lives with Maud, fed well by camp standards | Blunt, curious, counts lies out loud | A bright child’s voice that asks what adults won’t |
+| Tobin | 45 | Man | Broad, sun-cracked hands, a paunch from drink; salt-raw throat | Digger and trader; alone in a small hut, lamp late | Jovial on top, guilty underneath; talks too much when he drinks | Warm and chatty, a trader’s patter, a rasp from the salt |
+| Wren | 32 | Woman | Lean, hard, a scar on her chin; sleeps by day and looks it | Night watch; the watch-house, shuttered by day | Sardonic, clipped, kind only in deeds | Short, cool and dry, a little hoarse from night air |
+| Jessa Coldpan | 40 | Woman | Strong forearms, hands scalded white to the wrist; ruddy from the pans | Salt-boiler; a lean-to warm all year from the pans | Warm, stubborn, sings over work; grief for her brother kept quiet | The singer: full and warm, a chest voice, steam-roughened |
+| Abram | 50 | Man | Weathered, rangy, a bad shoulder from the harness; few teeth on one side | Carter; a loft over the mule stall, shared with Kip | Withdrawn, gentle with animals, wary of people | Low and sparse; talks more softly to the mule than to anyone |
+| Hobb | 38 | Man | Big, heavy-shouldered, the strongest back in the camp | Digger; the loudest house at supper, two sons | Hearty, plain, proud of strength | A big, booming, easy voice; laughs between words |
+| Bette | 36 | Woman | Sturdy, broad-hipped, quick hands | Digger; a full house, her three at home every evening | Brisk, practical, quietly superstitious | Brisk and counting, a hint of the Well’s careful vowels |
+| Colm | 44 | Man | Once strong, now soft and shaky; a crushed left hand from the collapse; red-faced from drink | Digger and the camp’s drinker; shares a house with his brother and uncle | Maudlin, charming when drunk, sharp when sober | Slurred and sing-song by night, flat and tired by day |
+| Sim | 41 | Man | Wiry, stooped from carrying his brother home; salt-stiff hat | Digger; up at 1:00 every night | Patient, long-suffering, dry | Quiet, weary and patient; salt-rough |
+| Dace | 29 | Man | Thin from hunger years, porter’s calloused shoulders, a broken nose | Digger, cast-out from the Crossing; the newcomers’ house | Nervous, watchful, eager to please | Quick and jumpy, with the Crossing’s polite city turns |
+| Quen | 24 | Woman | Pale, slight, holds herself small; flinches at noise | Digger, cast-out; the newcomers’ house, alone at the fire | Guarded, soft-spoken, ashamed | Very quiet and flat; Gallowmere’s formal shortness slips through |
+| Tansy | 33 | Woman | Lean, red scarf over her mouth at the pans; a dry cough | Digger; keeps house for her old father | Practical, protective, a little sharp | Muffled and husky, a dry cough between words |
+| Peg | 35 | Woman | Round-faced, strong, steam-flushed | Salt-boiler; Garth’s wife, one daughter | Cheerful, steady, hums | Bright and round, with Saltreach’s loud, proud vowels |
+| Ludo | 52 | Man | Thick-set, grey, burn scars on both arms | Salt-boiler; raised his two nephews | Gruff, few words, quietly proud | Gravelly and blunt; four words where others use ten |
+| Garth | 46 | Man | Heavy, square, a shoulder worn from the gate bar | Head of the day watch; family house by the south gate | Dutiful, earnest, still in Jory’s shadow | Solid and formal, a watchman’s carrying voice |
+| Haf | 30 | Woman | Small, round, clay under her nails | Day watch; shares a house with Brin | Gentle, sad-eyed, kind to children | Soft and warm, the gentlest grown voice on the wall |
+| Brin | 31 | Man | Lanky, restless, always moving | Day watch; shares a house with Haf | Jittery, quick to joke, hides shame | Fast and over-bright, words tumbling |
+| Oswin | 19 | Man | Gangly, unfinished, big hands | Day watch; the smithy loft with his father | Earnest, unsure, eager | A young man’s voice that cracks when pressed |
+| Clem | 40 | Man | Middling, oil-stained fingers, night-pale | Night watch; the watch-house | Fussy, careful, superstitious about lamps | Precise and fussy, mid-pitched |
+| Edric | 23 | Man | Slim, young, a clear set of lungs | Night watch; the watch-house | Hopeful, eager for praise | Clear and carrying, a caller’s voice |
+| Kip | 26 | Man | Fit, sun-browned, quick | Carter; the gate-house loft | Easy, cheerful, shy about love | Light and cheerful; whistles between sentences |
+| Joss | 48 | Woman | Broad, solid, burn marks on her forearms | Innkeeper and cook; a room behind the counter with her son | Tough, motherly, quick temper | Loud and commanding, a kitchen voice |
+| Lute | 10 | Boy | Small, careful, strong for his size | Lives at the inn | Earnest, dreamy about wagons | A boy’s voice, careful and proud |
+| Hugh | 57 | Man | Thick arms, half-deaf from the hammer, grey beard | Pick-mender; the smithy loft with his son | Calm, craftsman’s patience, praises work | Deep and loud, the way the hard of hearing speak |
+| Old Marl | 70 | Man | Bent, bony, salt-gnarled hands, few teeth; bad chest | Once a digger; lives with his daughter, sits in the cold | Patient, teacherly, quietly doubtful | Old, thin and wheezy, counting in a sing-song |
+| Nim | 8 | Boy | Skinny, all knees, always running | Hobb’s house | Loud, cheeky | A shrill, excited boy’s voice |
+| Arlo | 6 | Boy | Small, round-cheeked | Hobb’s house | Shy, clings to his clay cat | The smallest voice in the camp, soft and lisping |
+| Dory | 11 | Girl | Tall for her age, bossy stance | Garth’s house | Bossy, brave, wants to be Wren | A firm girl’s voice that gives orders |
+
 ### The town by the hour
 
 What a pilgrim standing by the fire sees on an ordinary working day (Ash-day) in fair weather. “Out” counts people outdoors inside the wall or at the pans. The town check (Gameplay bible) should find 90% of them busy at each of these hours.

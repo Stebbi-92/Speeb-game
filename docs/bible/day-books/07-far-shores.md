@@ -276,3 +276,149 @@ Not towns, and no rolls beyond their keepers. Their hours:
 | Nell Brine | Brine Cove | Mends nets; trades | The cove fire |
 | Brother Osk | The Stilt House | Watches the black water | Watches the black water |
 | Ronja Greywake | The ferry | Crosses the Grey Sea by day | Moored at whichever shore she reached |
+
+## Voice facts
+
+What a voice is designed from, for everyone on the Far Shores who has lines. Trade and home are in each town’s roll above. Each land has its own sound (Voices and barks): the Frostfolk are slow, weighty and legal, hearth before name; Reach-folk use few words in sun and many in shade, water first; the Steppe Riders are quiet and sudden and talk to their cats. Describe these as qualities of the voice, not as any real-world accent. The ages of the near isles’ keepers are set here.
+
+**Hearthholm.** Slow, weighty, formal; old sayings; deep chest voices from the cold. Hearth before name.
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Sigrun | 56 | Woman | Tall, strong, grey braids, a staff | Law-speaker; the hall | Grave, just, deliberate | A slow, resonant reciting voice, every word legal |
+| Halvard Grim | 50 | Man | Massive, scarred, silent | Smith; the smithy longhouse | Taciturn, exacting | Almost never speaks; a deep, heavy rumble when he does |
+| Brynja | 31 | Woman | Lithe, a skald’s lungs, taps her knee | Skald; the hall, sleeps late | Proud, playful | A trained, musical voice with rhythm in plain speech |
+| Old Kolbeinn | 81 | Man | Very old, thin, lips always moving | Keeper of the fire-names; the spring house | Devoted, forgetful, anxious | A dry old murmur, always reciting under his breath |
+| Thora | 38 | Woman | Strong, cold-reddened hands, smells of smoke | Fisher; the river longhouse | Practical, good-humoured | Plain and hearty, river-weathered |
+| Solrun | 45 | Woman | Sturdy, a coal-pot on a chain | Fire-keeper; the hall | Dutiful, worried | Warm and steady, a little anxious |
+| Arnor | 28 | Man | Lean, earnest | Fire-keeper; the north longhouse | Reverent, studious | Soft and reverent, names said slowly |
+| Bersi | 24 | Man | Strong, chatty, burn marks | Smith’s hand; the smithy longhouse | Talkative, cheerful | Quick and chatty for a Frostman; speaks for two |
+| Steinar | 40 | Man | Weathered, a crook taller than he is | Herder; alone on the hill most of the year | Solitary, awkward in company | Gruff and rusty from disuse |
+| Eirik | 19 | Man | Gangly, a ram’s horn at his belt | Herder; the byre longhouse | Dreamy, eager | A young voice that wants to sing and cannot hold a tune |
+| Siv | 30 | Woman | Wiry, net-callused | Fisher; the river longhouse | Busy, cheerful | Light and brisk |
+
+**Rimefold.** Short and hard, shouted over steam and wind; frost-rough throats.
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Eydis | 47 | Woman | Strong, frost scars and burn scars on her hands | Ice-smith; the forge hall | Driven, proud | Hard and clipped, a forge voice |
+| Orm | 60 | Man | Heavy, careful, a lost winter in his face | Steading-keeper; the great hall | Cautious, counting | Slow and careful, counts jars aloud |
+| Ulf | 39 | Man | Broad, wind-burnt | Sled-driver; the crew hall | Hard, protective | A hoarse, shouting voice; calls the dogs’ names |
+| Hauk | 34 | Man | Strong, ropes over both shoulders | Ice crew | Steady, quiet | Low and plain |
+| Bodvar | 42 | Man | Big, rime in his beard, cold-cracked lips | Ice crew; twenty winters crewed | Dour, warning | A deep, dour growl |
+| Grani | 26 | Man | Young, strong, red-cheeked | Ice crew | Reckless, laughing | A loud laughing young voice |
+| Eyvind | 30 | Man | Scarred hands, wiry | Forge hand | Patient | Mid-pitched and even |
+| Svala | 22 | Woman | Slim, bellows-strong arms | Forge hand | Cheerful, rhythmic | Sings to the beat; a bright voice |
+| Aslaug | 58 | Woman | Stout, warm | Keeps the hall kitchen | Motherly, firm | Warm and firm |
+| Thrain | 44 | Man | Lean, watchful | Day watch | Observant, quiet | Quiet and dry |
+| Gro | 37 | Woman | Tense, alert | Night watch | Jumpy, apologetic | Quick and startled |
+| Signy | 10 | Girl | Small, mittened | The great hall with her grandmother | Mischievous | A cheeky girl’s voice |
+| Sindri | 8 | Boy | Small, waits in the cold | The crew hall | Watchful, hopeful | A small, serious counting voice |
+
+**The Hanging Town.** Few words in sun, many in shade; water first. Dry throats in the heat; voices echo off the rock.
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Asha Redwater | 48 | Woman | Tall, sun-dark, strong | Caravan-mistress; the caravan rooms | Shrewd, commanding | A rich, commanding bargaining voice |
+| Tobiah | 66 | Man | Blind, thin, ear always to the rock | Water-finder; the coolest room | Mystic, uneasy | A very quiet, listening voice with slow pauses |
+| Sabri | 35 | Man | Lean, squinting, sun-cracked lips | Mirror-tender; the rim room | Ambitious, dreamy | Dry and soft from the sun |
+| Cook Marisol | 52 | Woman | Broad, steam-flushed | Cook; the kitchen | Bossy, generous | A loud kitchen voice, tasting as she talks |
+| Idris | 17 | Man | Fast, light, sure-footed | Water-runner; the caravan rooms | Eager, proud | A quick, breathless young voice |
+| Farid | 40 | Man | Thin, a scarf over his face | Caravan hand | Haunted, withdrawn | Muffled and low through the scarf |
+| Nasrin | 33 | Woman | Strong, gentle with beasts | Caravan hand | Soothing | A soft singing voice |
+| Jalil | 25 | Man | Agile, bold | Caravan hand | Reckless, showy | Cocky and loud |
+| Hakim | 55 | Man | Rope-hard hands, careful | Bridge-keeper; with his daughter | Cautious, fatherly | Slow and careful |
+| Lamya | 29 | Woman | Barefoot, balanced | Bridge-keeper; with her father | Fearless, cheerful | Light and teasing |
+| Zaid | 20 | Man | Restless, taps his leg | Mirror helper | Fidgety, keen | Rhythmic and quick |
+| Samira | 38 | Woman | Strong arms, five bowls at once | Kitchen hand | Loyal, efficient | Brisk and busy |
+| Karim | 42 | Man | Heat-tough, sleepy-eyed | Watch by day | Lonely, laconic | A drowsy, heat-slowed voice |
+| Huda | 31 | Woman | Night-eyed, patient | Watch by night | Patient, hopeful | Calm and low |
+| Rami | 9 | Boy | Skinny, throws pebbles | The caravan rooms | Curious | An echoing boy’s voice |
+| Dalia | 7 | Girl | Small, licks a finger to the wind | The kitchen | Copies Sabri | A small careful voice |
+| Noor | 11 | Girl | Fast, sure-footed | The bridge room | Competitive | A quick, bright girl |
+
+**Shadewell.** As the Reach: water first, every cup counted. Dust in every throat.
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Marah | 50 | Woman | Stately, a cup on a chain | Water-trader; the cistern house | Proud, scrupulous | A proud, measured trader’s voice |
+| Ennis | 46 | Man | Thin, broom in hand, a dust cough | Cistern-keeper; married to Marah | Fussy, devoted | A mild, coughing, fussy voice |
+| Yusra | 24 | Woman | A swimmer’s lungs, wet hair | Cistern-diver | Secretive, daring | Breathy and quiet, holding something back |
+| Bilal | 38 | Man | A strong neck from the yoke | Water-trader | Cheerful | Hearty and friendly |
+| Rania | 33 | Woman | Neat, ink-stained | Keeps the water book | Exact, strict | Precise and strict |
+| Omar | 52 | Man | Thin, dust-lunged | Dust-sweeper | Jolly despite his cough | Coughs, then laughs |
+| Safa | 27 | Woman | Scarf tied twice | Dust-sweeper | Careful | Muffled and careful |
+| Tariq | 40 | Man | Solid, a hand on the lid | Cistern guard by day | Vigilant | Gruff and short |
+| Leyla | 35 | Woman | Night-pale | Cistern guard by night | Uneasy | Hushed and uneasy |
+| Old Fatin | 70 | Woman | Frail, steady hands | Keeps the inn; tea all day | Nostalgic, hospitable | A slow, warm old voice |
+| Amin | 10 | Boy | Skinny, curious | The traders’ house | Curious | A counting boy’s voice |
+| Sana | 8 | Girl | Small, a little broom | The sweepers’ room | Earnest | A tiny copying voice |
+
+**Stillwater.** Quiet and sudden, as the Steppe; they talk to their cats; voices softened by the water.
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Mother Ileana | 63 | Woman | Upright, a rider’s straight back, grey | Elder of the Riders; the prow house | Wise, sudden | A quiet voice that turns sharp without warning |
+| Kestrel | 19 | Woman | Lean, wind-burnt, restless | Young rider; the riders’ house | Defiant, grieving | Short and sudden, a young voice |
+| Tasha | 40 | Woman | Strong, tar under her nails | Boat-wright; the yard house | Practical, talks to the river | Low and steady |
+| Bair | 30 | Man | Soft-moving, fur on everything | Cat-keeper; sleeps with the cats | Gentle, guilty | A soft, purring murmur |
+| Ostap | 45 | Man | Hard-muscled, bow-legged | Rider | Laconic | Few words, very quiet |
+| Mirela | 34 | Woman | Slim, deft | Rider | Tender | Soft and fond |
+| Danka | 26 | Woman | Lively | Rider | Cheerful | Sing-song |
+| Bogdan | 50 | Man | Thick-set, whistles | Rider and teacher | Patient | Slow, whistling between words |
+| Vasil | 42 | Man | Strong, nets on his shoulders | Fisher; married to Tasha | Steady | Plain and steady |
+| Zora | 38 | Woman | Sturdy | Fisher | Brisk | Brisk, counting aloud |
+| Petro | 23 | Man | Balanced, playful | Fisher and pole-man | Playful | A light joking voice |
+| Old Lyuba | 77 | Woman | Small, careful hands, a long taper | Lamp-keeper; the prow house | Gentle, ritual | A thin, gentle old voice |
+| Raisa | 49 | Woman | Big, laughing | Keeps the inn boat | Jolly | A big rolling laugh |
+| Mitya | 11 | Boy | Grown too big for his kit | The riders’ house | Stubborn | A boy on the edge of his voice breaking |
+| Lada | 8 | Girl | Feet always wet | The yard house | Dreamy | A soft dreamy girl |
+| Yarik | 6 | Boy | Tiny, quick | The prow house | Naughty | A giggling small boy |
+
+**Hornring.** Quiet and sudden, as the Steppe; bells everywhere, so they speak between the ringing.
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Yeva | 52 | Woman | Strong, horn rings on every finger | Herd-mother; the great tent | Authoritative, proud | Deep and authoritative |
+| Doran | 60 | Man | Thin, head cocked, listening | Bell-keeper | Watchful, odd | A quiet, listening voice |
+| Temur | 28 | Man | A lean rider, a coiled rope | Herder; Yeva’s son | Confident, restless | Clear and confident |
+| Batu | 40 | Man | Saddle-worn, sleepy | Herder | Easygoing | A drowsy drawl |
+| Oyun | 33 | Woman | Strong, sings to the herd | Herder | Warm | A singing call |
+| Chagan | 24 | Man | Young, counts on his fingers | Herder | Muddled, cheerful | Hesitant, counting |
+| Saran | 45 | Woman | Sturdy, a milk pail on her hip | Herder; her own tent | Practical | Brisk and plain |
+| Altan | 55 | Man | Strong arms from beating felt | Felt-maker | Rhythmic, calm | Steady, in time with the bells |
+| Naran | 30 | Woman | Neat, a needle in her collar | Felt-maker | Tidy | Tidy and quick |
+| Dolgor | 61 | Woman | Old, warm | Keeps the inn tent | Hospitable | Warm and low |
+| Tuya | 9 | Girl | Small, rides behind Temur | Saran’s tent | Adoring | A bright girl |
+| Mergen | 7 | Boy | Small, mischievous | The herders’ tent | Naughty | A giggling boy |
+
+**Lens Camp and Hatch Post.** Folk from many places; plain speech.
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Wenna Lisle | 44 | Woman | Wiry, goggles on her brow | Lens-seeker; the big tent | Obsessive, loyal | Fast and absorbed |
+| Teodor | 50 | Man | Hunched, glass dust in his lungs | Glass-cutter; the wheel tent | Grumbling, fond | A grumbling, wheezy voice |
+| Corra Hale | 36 | Woman | Sea-weathered, steady | Keeps the lamp; Fleet-born | Calm, watchful | A calm voice with a sailor’s lilt |
+| Aster | 31 | Man | Strong, ropes and a hammer | Lens-seeker | Steady | Plain and steady |
+| Lio | 22 | Man | Agile, fearless | Lens-seeker | Daring | Bright and boastful |
+| Brigid | 17 | Woman | Slim, glass dust in her hair | Teodor’s apprentice | Patient, wry | Young and dry |
+| Marta | 54 | Woman | Stout | Cook | Kind | Warm and slow |
+| Brann Hatch | 55 | Man | Heavy, a scale on his belt | Salvage-boss; the cracked dome | Mercenary, gruff | A gruff haggling voice |
+| Mira | 39 | Woman | Strong, rivets in her mouth | Dome-wright; with her son | Hopeful, determined | Mumbles round rivets; determined |
+| Garrick | 41 | Man | Big, a cutting bar | Salvager | Blunt | Blunt and loud |
+| Petal | 28 | Woman | Small, paint on her hands | Salvager | Cheerful, artistic | Bright and sweet |
+| Uwe | 47 | Man | Never takes off his helmet | Salvager | Superstitious | Muffled and echoing inside the helmet |
+| Lukas | 60 | Man | Thin, sand-weary | Keeps the inn | Fussy | A sighing, fussy voice |
+| Stanz | 35 | Man | Tense, night-pale | Hatch-barrer; sleeps by day | Frightened, dutiful | Tight and quiet |
+| Bix | 9 | Boy | Small, a helmet too big for him | The work dome | Eager | A boy’s voice echoing in the helmet |
+
+**The near isles.**
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Solveig | 68 | Woman | Weathered, strong | Keeps the croft and the light on Hrafnsey with Ketil | Proud, distrustful | Slow and weighty, the Frostmark’s cadence |
+| Ketil | 70 | Man | Lean, a fisher’s hands | Fishes from the croft | Quiet, stubborn | Very few words, salt-rough |
+| Gaffer Brine | 74 | Man | Bent, tough, wreck-scarred hands | Salvages the wrecks at Brine Cove | Garrulous, sly | A cackling old storyteller’s voice |
+| Nell Brine | 66 | Woman | Sturdy, mends nets | Mends nets and trades at Brine Cove | A sharp trader | Sharp and haggling |
+| Brother Osk | 60 | Man | Gaunt, damp-pale from the fen | Watches the black water at the Stilt House | Withdrawn, uncanny | A hushed, damp whisper |
+| Ronja Greywake | 45 | Woman | Strong, sea-burnt, rope-hard | The Grey Ferry; never ashore for long | Independent, curt | A sea-weathered, carrying voice |

@@ -146,6 +146,41 @@ The game needs nine ordinary houses here plus Annet’s, dark.
 
 **Mila, 10, Benno, 6, Zita, 9, and Ferko, 8, children.** Mila carries Benno everywhere because Juna works. Benno paces things out like Benedek, who pretends not to notice and is pleased. Zita hides in Anton’s barrels and has been rolled once. Ferko holds his breath past the vats.
 
+## Voice facts
+
+What a voice is designed from, for everyone here who has lines. Trade and home are in the roll above. The Well speaks carefully and measures everything: distances in paces, warnings about flame (Voices and barks). Oil fumes thicken the vat-workers’ throats; the night drawers speak low from habit, because sound carries at the winch in the dark.
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Benedek | 55 | Man | Tall, gaunt, oil-black to the elbow; eats too little | Oilwright; alone in the oilwright’s house with an empty bed kept made | Measured, lonely, exact | Slow, low and deliberate; every distance counted |
+| Sister Agna | 60 | Woman | Slight, upright, cool hands; tired eyes | Healer; the healer’s house, a lamp in the window for the sick | Silent by vow and by grief; firm | Rarely speaks; when she does, a quiet, dry, exact voice |
+| Thessaly | 38 | Woman | Slim, ink on her left hand, sun-narrowed eyes | Cartographer; the map-room, alone, lamp late | Absorbed, secretive, a dry wit | Clear and precise, a scholar’s Crossing polish |
+| Imke | 14 | Girl | Wiry, oil-stained, careful in her movements | Vat-worker; the vat row with her mother | Earnest, cautious, shy of asking | A young girl’s voice, careful and quiet |
+| Old Dov | 72 | Man | Small, rope-hard hands, rheumy eyes; slightly deaf | Rope-man; sleeps at the end of the rope-walk shed with his grandson | Mystical, stubborn, grieving | Old and creaky, half a whisper, as if listening to the well |
+| Mara Tull | 40 | Woman | Rangy, strong, a carter’s tan; one knee bad | Carter; the carters’ house on the yard | Shrewd, independent, haunted by one night | Firm and wary; counts twice in speech too |
+| Haskel | 47 | Man | Stocky, thick-wristed from the winch | Head of the day draw; a full house of four | Proud, rivalrous, a keeper of old ways | A foreman’s voice: solid, chalk-dry, a touch pompous |
+| Juna | 44 | Woman | Neat, clean hands for the Well, tired | Day drawer and oil-seller; mother of two | Tidy, warm, homesick for the city | Pleasant and tidy, the Crossing’s polite lilt under the Well’s care |
+| Petra | 33 | Woman | Strong, sleeves tied back, quick | Day drawer; the cooperage loft with husband and daughter | Practical, guarded about her mother’s death | Plain and quick, no wasted words |
+| Garran | 50 | Man | Big, night-pale, eyes used to dark | Head of the night draw; sleeps by day | Stern, ritual-minded | A deep, slow night voice, always low |
+| Tibor | 28 | Man | Lean, young, restless | Night drawer; shares the night drawers’ house | Romantic, a little sulky | Soft and humming, a light tenor |
+| Laszlo | 35 | Man | Thin, hunched, a tremor in his hands | Night drawer; shares the night drawers’ house | Haunted, avoids talk of the well | Hollow and quiet, words held back |
+| Selma | 39 | Woman | Burn-scarred arms, black to the shoulder; strong | Vat-worker; widow, lives with her daughter | Fierce, protective, few smiles | Hard and husky, fume-roughened |
+| Rudd | 42 | Man | Very tall, long arms | Vat-worker; married, one son | Easygoing, slow | Slow and deep, a big man’s mumble |
+| Vash | 40 | Woman | Round, strong, always singing | Vat-worker; married to Rudd, one son | Jolly, teasing | Sing-song even in speech, counting rhythms |
+| Aurel | 20 | Man | Lithe, rope-callused, quick on his feet | Rope-man; raised in the rope-walk shed | Curious, daring, chafes at his grandfather | Eager and quick, a young man’s light voice |
+| Konrad | 31 | Man | Solid, grease on his hands | Carter; the carters’ house | Competitive, cheerful, practical | Cheerful and brisk, the roads in his talk |
+| Liesl | 25 | Woman | Small, quick, sleeves wet from boiling cloth | Healer’s helper; raised in the healer’s house | Chatty, anxious, loving | Fast and nervous, talks for two |
+| Anton | 49 | Man | Burly, a cooper’s forearms, a limp from a dropped barrel | Cooper; the cooperage loft with wife and daughter | Kindly, wistful about his old apprentice | Warm and round, a little gruff |
+| Wilma | 56 | Woman | Plump, soot on her fingers from the lamp chimneys | Innkeeper; lives at the inn | Fussy, motherly, keeps a secret | Busy and scolding, a hostess’s voice |
+| Ilka | 29 | Woman | Tall, strong, carries a long pole | Day watch; shares a house with her brother | Responsible, steady, a little stern | Steady and older-sister firm |
+| Jakob | 26 | Man | Lean, alert | Day watch; shares a house with his sister | Friendly, nosy, likes numbers | Friendly and questioning, quick |
+| Brun | 45 | Man | Heavy, a burn-marked palm from shading his lamp | Night watch; the watch-house | Wary, superstitious about light | A gruff murmur, half-hushed |
+| Csaba | 34 | Man | Slim, wide-eyed, night-pale | Night watch; the watch-house | Uneasy, counts to stay calm | Tight and nervous, counting aloud |
+| Mila | 10 | Girl | Thin, carries her brother on her hip | Haskel’s house | Responsible beyond her years | A small mother’s voice, bossy and tender |
+| Benno | 6 | Boy | Small, solemn | Haskel’s house | Solemn, copies Benedek | A tiny, serious voice counting paces |
+| Zita | 9 | Girl | Small, quick, hides in barrels | The cooperage loft | Mischievous, giggly | A giggling girl’s voice |
+| Ferko | 8 | Boy | Skinny, holds his breath past the vats | The vat row | Literal, earnest | A breathless boy’s voice |
+
 ## The town by the hour
 
 | Hour | Out | Where they are |

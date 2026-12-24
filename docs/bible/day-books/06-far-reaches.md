@@ -113,3 +113,56 @@ Seven people in four homes. In view: 5 to 7. A watchtower at the far rim that ne
 - **Isidore, 40, day watch.** Sweeps the tower steps when there is nothing else. There is usually nothing else.
 - **Bethan, 36, night watch.** Signals Aud with her lamp every hour from the wall; Aud answers from the top. Two lights talking all night.
 - **Nedric, 19, carter’s boy.** Left behind with a broken axle on last year’s cart and stayed. Hunts for the tower, mends the cart, and asks every pilgrim what is past the rim.
+
+## Voice facts
+
+What a voice is designed from, for everyone in the far reaches who has lines. Trade and home are in each town’s roll above. Each town boasts of being the edge (Voices and barks): Saltreach is loud and proud, Ember Hollow booms, Last Light is patient.
+
+**Saltreach.** Loud and proud; everyone shouts across the pans, and the salt wind leaves every throat rough.
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Brannoch | 45 | Man | Huge, sunburnt, salt-cracked hands, a booming chest | Salt-boss; the hut on the highest stilts | Loud, blunt, proud, unsure underneath | The loudest voice in the waste: blunt, boasting, rough |
+| Tamsin | 34 | Woman | Small, strong hands, practical clothes | Bone-setter; her hut by the ladder | Sharp, caring, the camp’s conscience | Brisk and scolding, a healer’s firmness |
+| Corla | 30 | Woman | Lean, rope-burnt palms, strong shoulders | Rope-woman; the rope shed | Determined, protective | A clear, carrying call, made for across the pans |
+| Kenan | 26 | Man | Wiry, quick | Rope-man; the rope shed | Cheerful, keen | Whistles; the Well’s careful vowels gone loud |
+| Rafe | 40 | Man | Thick, deep chest | Deep-pan digger; the long hut | Hearty, reassuring | A big singing baritone |
+| Dunk | 33 | Man | Stocky, a rope at his waist, an old fall in his back | Deep-pan digger; the long hut | Nervous, careful | A tight, cautious voice |
+| Brodie | 29 | Man | Strong, a mended leg, limps slightly | Deep-pan digger; the long hut | Boastful, cheerful | A cocky, laughing voice |
+| Sallow | 51 | Man | Lean, deeply lined, salt in every crease | Deep-pan digger; the long hut | Quiet, ashamed | The quietest man in a loud town, with Cinderwick’s dry counting |
+| Jinny | 24 | Woman | Small, fast, wiry | Deep-pan digger; lodges at the inn | Competitive, cocky | A sharp, challenging voice |
+| Big Hetty | 55 | Woman | Very large, strong arms | Cook and innkeeper | Bossy, warm | A huge, rough, bellowing voice |
+| Fargo | 38 | Man | Middling, watchful | Day watch | Anxious, counts | A steady counting call |
+| Breda | 36 | Woman | Strong, used to the dark | Night watch | Tough, unsentimental | Husky and low, a horn-blower’s lungs |
+| Tad | 9 | Boy | Sunburnt, stubborn | Lives at the inn with his grandmother | Eager, impatient | A loud, wheedling boy |
+
+**Ember Hollow.** Booming; the diggers shout over the pit-head and the forge. Coal dust gives most of them a cough.
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Gorm | 62 | Man | Massive, coal-black, forge-burnt, a heavy chest | Coal-master; the forge house | Boastful, rivalrous, generous | A huge booming bass, the boast of the edge |
+| Pell | 41 | Man | Thin, pale from the shafts, a miner’s cough | Lamp-trimmer; a hut at the shaft mouth | Watchful, haunted, quiet | A soft, watchful voice in a loud town |
+| Hild Ashby | 35 | Woman | Strong, exhausted, works two shifts | Coal-digger; a widow with three children | Worn, steadfast | A tired, flat, low voice |
+| Brenn | 12 | Boy | Thin, coal-dusted, grown up too soon | The Ashby house | Responsible | A serious boy, old for his age |
+| Nettie | 8 | Girl | Small, black to the knees | The Ashby house | Playful | A bright, chirpy girl |
+| Lenny | 5 | Boy | Tiny, clings to his brother | The Ashby house | Shy | A tiny, whispery voice |
+| Torr | 44 | Man | Big, a bad cough from the coal | Coal-digger; the diggers’ house | Jolly, hides his illness | A booming laugh broken by coughing |
+| Corliss | 31 | Woman | Sturdy, a lamp on her helmet | Coal-digger; the diggers’ house | Practical, inventive | Brisk and loud |
+| Hackett | 50 | Man | Grizzled, a shake in his hands | Coal-digger; the diggers’ house | Frightened, stubborn | Gruff with a tremor |
+| Rorke | 28 | Man | Very strong, quiet | Gorm’s striker; the forge house | Loyal, competitive | Few words, a hammer-deafened shout |
+| Bryn | 22 | Woman | Slim, oil-stained | Lamp-trimmer; Pell’s hut | Curious, earnest | A clear young voice, questioning |
+| Agneta | 57 | Woman | Heavy, warm | Keeps the inn | Kind, incurious | Warm and rounded |
+| Fergal | 39 | Man | Lean, squints at the smoke | Day watch | Observant | Measured and quiet for the Hollow |
+| Dacey | 33 | Woman | Glow-lit, night-pale | Night watch | Content, a little dreamy | A soft, warm voice, with the Kiln road in it |
+
+**Last Light.** Patient, plain, a little proud; seven people who know each other’s voices in the dark.
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Aud | 58 | Woman | Tall, thin, eyes strained from the lamp; sleeps too little | Keeper of the Lamp; the tower room | Patient, devoted, proud | A slow, quiet, steady voice, as if from far above |
+| Fen | 44 | Man | Stocky, careful | Provisioner; the stores | Anxious, counting | A worried, counting voice |
+| Gilly | 15 | Girl | Thin, quick, oil on her sleeves | Lamp-girl; the tower room below Aud’s | Eager, afraid of being ready | A young girl, the Crossing wall lane still in her vowels |
+| Old Pruett | 70 | Man | Old, a boatman’s arms gone thin | Cook; the tower kitchen | Gentle, talks to his pot | A fen boatman’s slow burr, old and soft |
+| Isidore | 40 | Man | Plain, slow | Day watch | Placid, bored | Slow and placid |
+| Bethan | 36 | Woman | Sturdy, used to the dark | Night watch | Companionable | Warm and low |
+| Nedric | 19 | Man | Strong, restless | Carter’s boy | Curious, adventurous | An eager young voice full of questions |
