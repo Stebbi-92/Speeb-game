@@ -14,6 +14,19 @@ const STYLE := {
 	"cinderwick": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"hesk": {"parts": ["stone", "lime", "roof", "trim"], "vh": 4.0},
 	"lanternwell": {"parts": ["wall", "roof", "trim"], "vh": 8.0},
+	"kiln": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"mourners": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"gallowmere": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"emberhollow": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"lastlight": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"hearthholm": {"parts": ["wall", "roof", "trim"], "vh": 8.0},
+	"rimefold": {"parts": ["wall", "roof", "trim"], "vh": 8.0},
+	"shadewell": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"saltreach": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"lenscamp": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"hornring": {"parts": ["wall", "roof", "trim"], "vh": 4.0},
+	"hanging": {"parts": ["wall", "roof", "trim", "front"], "vh": 5.0},
+	"stillwater": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"shop": {"parts": ["cloth", "goods"], "vh": 4.0},   # (no town: the shops' awnings and goods, for every kit town)
 }
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
@@ -23,7 +36,7 @@ const TRIM_PX := 2048.0   ## the trim sheet's size
 const TRIM := {
 	"beam": [0, 64], "beam2": [64, 64], "beam3": [128, 64], "beam4": [192, 64],
 	"boards": [256, 512], "boards_a": [256, 256], "boards_b": [512, 256], "quoin": [768, 128], "quoin2": [896, 128],
-	"door": [1024, 576], "iron": [1600, 192], "eave": [1792, 256],
+	"door": [1024, 576], "iron": [1600, 192], "eave": [1792, 256], "cloth": [1904, 144],   # (cloth: Mourner's Rest's drapes)
 }
 const T := 0.36           ## the walls' thickness, centred on the plan's edge
 const H := 3.1            ## the walls' height, to the ceiling's top
@@ -580,6 +593,8 @@ static func house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float,
 		rh = hesk_house(w, k, n, fb, W, D, door_x, rr, b.kind == "inn")
 	elif PLAIN.has(k):
 		rh = plain_house(w, k, n, fb, W, D, door_x, rr)
+	elif ROUND.has(k):
+		rh = felt_house(w, k, n, fb, W, D, door_x, rr)
 	else:
 		rh = cinder_house(w, k, n, fb, W, D, door_x, rr, is_boil(w, k, b))
 	homes.append({"k": k, "at": n.position, "yaw": n.rotation.y, "W": W, "D": D, "door_x": door_x,
@@ -595,6 +610,9 @@ static func inside(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float
 		return true
 	if k == "hesk":
 		hesk_inside(w, n, W, D, rr)
+		return true
+	if ROUND.has(k):
+		felt_inside(w, n, W, D, rr)
 		return true
 	return false
 
@@ -956,6 +974,98 @@ const PLAIN := {
 		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
 		"under": "boards_b", "cap": "beam", "chimney": 0.55, "pot": "iron",
 	},
+	"kiln": {
+		"pitch": 0.5, "eave": 0.35, "verge": 0.25,                  # low, under pantiles
+		"corner": "none", "corner_strip": "quoin", "plate": "beam4",   # (brick bonds round its own corners)
+		"lintel": "quoin2", "sill": "quoin", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "quoin2", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "quoin2", "chimney": 0.8, "pot": "iron",
+		"jars": true,                                               # green-glazed jars on the sills ("iron" is the glaze)
+	},
+	"mourners": {
+		"pitch": 1.0, "eave": 0.55, "verge": 0.35,                  # steep thatch, deep at the eaves
+		"corner": "none", "corner_strip": "quoin", "plate": "beam4",
+		"lintel": "quoin", "sill": "quoin2", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam2", "chimney": 0.5, "pot": "quoin2",
+		"weights": true,                                            # the thatch held down by stones on ropes
+		"mourning": true,                                           # grey and black cloth over the door, grave-tags by it
+	},	"gallowmere": {
+		"pitch": 0.75, "eave": 0.35, "verge": 0.25,                 # dark slate
+		"corner": "posts", "corner_strip": "beam", "plate": "beam4", # tar-sealed timber at the corners
+		"lintel": "beam3", "sill": "quoin2", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam", "chimney": 0.5, "pot": "iron",
+	},	"emberhollow": {
+		"pitch": 0.45, "eave": 0.3, "verge": 0.2,                   # low, under corrugated iron
+		"corner": "quoins", "corner_strip": "quoin", "plate": "beam4",
+		"lintel": "quoin2", "sill": "quoin", "frame": "beam4", "shutter": "boards_a",   # (shutters of riveted sheet)
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "boards_a", "chimney": 0.75, "pot": "boards_a",
+		"lamp": true,                                               # an ember-glass lamp by the door ("iron" is the glass)
+	},	"lastlight": {
+		"pitch": 0.4, "eave": 0.15, "verge": 0.1,                   # low and tight against the wind, lead sheet
+		"corner": "none", "corner_strip": "quoin", "plate": "beam4",
+		"lintel": "quoin2", "sill": "quoin", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "quoin2", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "eave", "chimney": 0.6, "pot": "iron",   # (a brass-capped flue)
+	},	"hearthholm": {
+		"pitch": 0.9, "eave": 0.3, "verge": 0.3,                    # turf, steep enough to shed the rain, timber gables
+		"corner": "none", "corner_strip": "quoin", "plate": "beam4",
+		"lintel": "beam3", "sill": "beam2", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam", "chimney": 0.6, "pot": "iron",
+	},
+	"rimefold": {
+		"pitch": 0.9, "eave": 0.3, "verge": 0.3,                    # turf, steep enough to shed the rain, timber gables
+		"corner": "none", "corner_strip": "quoin", "plate": "beam4",
+		"lintel": "beam3", "sill": "beam2", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam", "chimney": 0.6, "pot": "iron",
+	},
+	"shadewell": {
+		"pitch": 0.06, "eave": 0.12, "verge": 0.12,                 # flat, packed mud over poles
+		"corner": "none", "corner_strip": "quoin", "plate": "beam4",
+		"lintel": "beam3", "sill": "quoin2", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "eave", "chimney": 0.0, "pot": "iron",
+		"awnings": true,                                            # turquoise canvas over the door and front windows ("cloth")
+		"spouts": true,                                             # wooden spouts through the parapet to throw the rain off
+
+	},
+	"saltreach": {
+		"pitch": 0.55, "eave": 0.5, "verge": 0.3,                   # canvas over a timber frame, overhanging deep for shade
+		"corner": "posts", "corner_strip": "beam", "plate": "beam4", # salt-crusted posts
+		"lintel": "beam3", "sill": "beam2", "frame": "beam4", "shutter": "boards_a",   # (cloth hung in place of shutters)
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam", "chimney": 0.0, "pot": "iron",
+	},
+	"lenscamp": {
+		"pitch": 1.1, "eave": 0.25, "verge": 0.15,                  # a steep canvas ridge over salvaged frames
+		"corner": "posts", "corner_strip": "beam", "plate": "beam4", # (the frames: salvaged grey metal)
+		"lintel": "beam3", "sill": "beam2", "frame": "beam4", "shutter": "boards_a",   # (violet flaps)
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam", "chimney": 0.0, "pot": "iron",
+		"guys": true,                                               # guy ropes from the eaves to stakes in the ground
+	},
+	"hanging": {
+		"pitch": 0.1, "eave": 0.5, "verge": 0.5,                    # the cliff overhead: barely a fall to it
+		"corner": "none", "corner_strip": "quoin", "plate": "beam4",
+		"lintel": "quoin2", "sill": "quoin", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "eave", "chimney": 0.0, "pot": "iron",
+		"front_part": "front",                                      # only the front rendered: the rest is the rock
+		"blind": true,                                              # no windows into the rock behind and beside
+		"rock": true,                                               # the mass of cliff over the room
+	},
+	"stillwater": {
+		"pitch": 0.45, "eave": 0.35, "verge": 0.35,                 # an upturned riverboat for a roof
+		"corner": "posts", "corner_strip": "beam", "plate": "beam4",
+		"lintel": "beam3", "sill": "beam2", "frame": "beam4", "shutter": "boards_a",   # (painted like the prows)
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam", "chimney": 0.0, "pot": "iron",
+		"hull": true, "lamp": true,                                 # a lamp on every one
+	},
 }
 
 
@@ -989,19 +1099,35 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 		for j in dcells:
 			if rr.randf() < 0.4:
 				sides[si].append(win.call((j + 0.5) * 3.0))
-	_wall(m, fb, Vector3(-xo, 0, D * 0.5), Vector3.RIGHT, Vector3.BACK, 2.0 * xo, 0.0, front, 0.0)
+	if sty.get("blind", false):
+		back = []
+		sides = [[], []]
+	_wall(m, fb, Vector3(-xo, 0, D * 0.5), Vector3.RIGHT, Vector3.BACK, 2.0 * xo, 0.0, front, 0.0, sty.get("front_part", "wall"))
 	_wall(m, fb, Vector3(xo, 0, -D * 0.5), Vector3.LEFT, Vector3.FORWARD, 2.0 * xo, 0.0, back, 1.3)
 	_wall(m, fb, Vector3(W * 0.5, 0, D * 0.5 - T * 0.5), Vector3.FORWARD, Vector3.RIGHT, D - T, rise, sides[0], 2.1)
 	_wall(m, fb, Vector3(-W * 0.5, 0, -D * 0.5 + T * 0.5), Vector3.BACK, Vector3.LEFT, D - T, rise, sides[1], 3.7)
 	m.col = Color.WHITE
 	for sz in [-1.0, 1.0]:
 		m.cbox(Transform3D(Basis(), Vector3(0, H + 0.05, sz * D * 0.5)), Vector3(2.0 * xo - 0.1, 0.12, T + 0.04), 0.03, sty.plate, rr.randf())
-	# The corners: posts of timber up each one (the boards butt against them), or quoins of stone
+	# The corners: posts of timber up each one (the boards butt against them), quoins of stone, or nothing
 	for cx in [-1.0, 1.0]:
 		for cz in [-1.0, 1.0]:
 			if sty.corner == "posts":
 				m.cbox(Transform3D(Basis(), Vector3(cx * (xo - 0.06), H * 0.5 + 0.02, cz * (zo - 0.06))), Vector3(T * 0.5 + 0.14, H + 0.04, T * 0.5 + 0.14), 0.02, sty.corner_strip, rr.randf())
-			else:
+			elif sty.corner == "none":
+				# the front and back walls' ends, closed in the wall's own picture, bonded round the corner
+				var zi: float = cz * (D * 0.5 - T * 0.5)
+				var ze: float = cz * (D * 0.5 + T * 0.5)
+				var x: float = cx * xo
+				var uv := func(z: float, y: float) -> Vector2: return Vector2((absf(z) + 0.37) / 4.0, 1.0 - y / m.vh)
+				var p := [Vector3(x, -0.04, zi), Vector3(x, -0.04, ze), Vector3(x, H, ze), Vector3(x, H, zi)]
+				var u := [uv.call(zi, -0.04), uv.call(ze, -0.04), uv.call(ze, H), uv.call(zi, H)]
+				var o := Vector3(float(cx), 0, 0)
+				m.col = tint
+				m.tri("wall", p[0], p[1], p[2], u[0], u[1], u[2], o)
+				m.tri("wall", p[0], p[2], p[3], u[0], u[2], u[3], o)
+				m.col = Color.WHITE
+			elif sty.corner == "quoins":
 				var courses := 6
 				var ch := H / courses
 				for i in courses:
@@ -1037,10 +1163,109 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 				var sh_c: Vector3 = c + along * sx * (WIN_W * 0.5 + 0.06 + WIN_W * 0.25) + out * (T * 0.5 + 0.03) + Vector3(0, (WIN_LO + WIN_HI) * 0.5, 0)
 				m.cbox(Transform3D(bs, sh_c), Vector3(WIN_W * 0.5, WIN_HI - WIN_LO + 0.04, 0.04), 0.01, sty.shutter, rr.randf())
 			m.cbox(Transform3D(bs, c + Vector3(0, WIN_LO + 0.02, 0)), Vector3(WIN_W - 0.08, 0.06, T * 0.5), 0.015, sty.frame, rr.randf())
+			# a town of potters puts its glaze on show: a jar or three on the sill, each its own size and green
+			if sty.get("jars", false):
+				var nj := rr.randi_range(1, 3)
+				for j in nj:
+					var jh := rr.randf_range(0.16, 0.26)
+					var jw := jh * rr.randf_range(0.55, 0.8)
+					var jx := (float(j) - (nj - 1) * 0.5) * (WIN_W / 3.2) + rr.randf_range(-0.05, 0.05)
+					m.col = Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.35)).lerp(Color(0.75, 0.9, 0.7), rr.randf() * 0.4)
+					var jc: Vector3 = c + along * jx + out * (T * 0.5 + 0.1 - jw * 0.5) + Vector3(0, WIN_LO + 0.015 + jh * 0.5, 0)
+					m.cbox(Transform3D(bs, jc), Vector3(jw, jh, jw), jw * 0.3, "iron", rr.randf())
+					m.cbox(Transform3D(bs, jc + Vector3(0, jh * 0.5 + 0.02, 0)), Vector3(jw * 0.55, 0.05, jw * 0.55), 0.01, "iron", rr.randf())
+				m.col = Color.WHITE
 	# The roof
 	m.col = Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.1))
-	var roof_top := _roof(m, xo, zo, H, pitch, float(sty.eave), float(sty.verge), sty.under, sty.cap, rr)
+	var roof_top := _hull_roof(m, xo, zo, H, pitch, float(sty.eave), float(sty.verge), sty, rr) if sty.get("hull", false) else _roof(m, xo, zo, H, pitch, float(sty.eave), float(sty.verge), sty.under, sty.cap, rr)
 	var roof_h := func(_x: float, z: float) -> float: return maxf(roof_top - H - absf(z) * pitch, 0.0)
+	if sty.get("rock", false):
+		# the cliff the room is cut under: rough masses of the rock over the roof, jutting past the front
+		var big := rr.randf_range(1.6, 2.8)
+		_rock(m, Transform3D(Basis(), Vector3(0, roof_top + big * 0.5 - 0.15, -0.1)), Vector3(2.0 * xo + 1.0, big, 2.0 * zo + 1.1), rr)
+		for i in rr.randi_range(2, 3):
+			var bw := rr.randf_range(0.4, 0.75) * 2.0 * xo
+			var bd := rr.randf_range(0.4, 0.8) * 2.0 * zo
+			var bh := rr.randf_range(0.8, 2.0)
+			var at := Vector3(rr.randf_range(-0.4, 0.4) * xo, roof_top + big + bh * 0.5 - 0.4, rr.randf_range(-0.4, 0.1) * zo)
+			_rock(m, Transform3D(Basis(Vector3.UP, rr.randf_range(-0.3, 0.3)), at), Vector3(bw, bh, bd), rr)
+	if sty.get("weights", false):
+		# ropes over the ridge every metre or so, a stone hung from each end below the eave, to hold the thatch
+		var run := zo + float(sty.eave)
+		var slope := sqrt(run * run * (1.0 + pitch * pitch))
+		var eave_y := roof_top - run * pitch
+		var nr := maxi(2, int(2.0 * xo / 1.3))
+		for i in nr:
+			var rx := -xo + (i + 0.5) * 2.0 * xo / nr + rr.randf_range(-0.1, 0.1)
+			for s in [-1.0, 1.0]:
+				var mid := Vector3(rx, (roof_top + eave_y) * 0.5 + 0.03, s * run * 0.5)
+				m.cbox(Transform3D(Basis(Vector3.RIGHT, s * atan(pitch)), mid), Vector3(0.035, 0.035, slope), 0.01, "beam2", rr.randf())
+				var drop := rr.randf_range(0.15, 0.3)
+				m.cbox(Transform3D(Basis(), Vector3(rx, eave_y - drop * 0.5, s * (run + 0.02))), Vector3(0.025, drop, 0.025), 0.005, "beam2", rr.randf())
+				var sz := rr.randf_range(0.18, 0.26)
+				m.col = Color(0.55, 0.53, 0.5).darkened(rr.randf_range(0.0, 0.25))   # fieldstone, unwashed
+				m.cbox(Transform3D(Basis(Vector3.UP, rr.randf() * PI), Vector3(rx, eave_y - drop - sz * 0.4, s * (run + 0.02))), Vector3(sz, sz * 0.8, sz * 0.9), sz * 0.3, "quoin", rr.randf())
+				m.col = Color.WHITE
+	if sty.get("awnings", false):
+		# turquoise canvas on two poles over the door, and over some front windows on a frame from the wall
+		for o in front:
+			if o[4] == "window" and rr.randf() > 0.6:
+				continue
+			var ax: float = float(o[0]) - xo + float(o[2]) * 0.5
+			var aw: float = float(o[2]) + 0.6
+			var top: float = float(o[1]) + float(o[3]) + 0.35
+			var reach := 1.4 if o[4] == "door" else 0.8
+			var drop := 0.35
+			var az := fz + T * 0.5
+			var ln := sqrt(reach * reach + drop * drop)
+			m.cbox(Transform3D(Basis(Vector3.RIGHT, atan2(drop, reach)), Vector3(ax, top - drop * 0.5, az + reach * 0.5)), Vector3(aw, 0.02, ln), 0.005, "cloth", rr.randf())
+			m.cbox(Transform3D(Basis(), Vector3(ax, top - drop - 0.1, az + reach)), Vector3(aw, 0.2, 0.015), 0.004, "cloth", rr.randf())
+			if o[4] == "door":
+				for sx in [-1.0, 1.0]:
+					m.cbox(Transform3D(Basis(), Vector3(ax + sx * (aw * 0.5 - 0.04), (top - drop) * 0.5, az + reach - 0.04)), Vector3(0.06, top - drop, 0.06), 0.01, "beam2", rr.randf())
+			else:
+				for sx in [-1.0, 1.0]:
+					m.cbox(Transform3D(Basis(Vector3.RIGHT, -0.7), Vector3(ax + sx * (aw * 0.5 - 0.04), top - drop - 0.3, az + reach * 0.5)), Vector3(0.04, 0.04, reach * 1.1), 0.008, "beam2", rr.randf())
+	if sty.get("spouts", false):
+		for sx in [-1.0, 1.0]:
+			if rr.randf() < 0.7:
+				m.cbox(Transform3D(Basis(), Vector3(sx * (xo - 0.8), H + 0.12, fz + T * 0.5 + 0.3)), Vector3(0.12, 0.1, 0.7), 0.01, "beam2", rr.randf())
+	if sty.get("guys", false):
+		# guy ropes from the eaves' ends and middles down to stakes, along the side walls (clear of the door)
+		var run := zo + float(sty.eave)
+		var eave_y := roof_top - run * pitch
+		for gx in [-1.0, 0.0, 1.0]:
+			for s in [-1.0, 1.0]:
+				if s > 0.0 and absf(gx * (xo - 0.3) - door_x) < 1.4:
+					continue
+				var top := Vector3(gx * (xo - 0.3), eave_y - 0.05, s * run)
+				var foot := Vector3(gx * (xo - 0.3), 0.0, s * (run + 1.0))
+				var mid := (top + foot) * 0.5
+				var dir := (top - foot)
+				var yd := dir.normalized()
+				m.cbox(Transform3D(Basis(Vector3.RIGHT, yd, Vector3.RIGHT.cross(yd)), mid), Vector3(0.02, dir.length(), 0.02), 0.004, "beam2")
+				m.cbox(Transform3D(Basis(), foot + Vector3(0, 0.12, 0)), Vector3(0.05, 0.3, 0.05), 0.01, "beam", rr.randf())
+	if sty.get("lamp", false):
+		# a lamp on an iron bracket beside the door, its glass the town's ember orange
+		var ls := 1.0 if rr.randf() < 0.5 else -1.0
+		var lx := door_x + ls * (DOOR_W * 0.5 + 0.45)
+		var lz := fz + T * 0.5
+		m.cbox(Transform3D(Basis(), Vector3(lx, 2.25, lz + 0.14)), Vector3(0.04, 0.04, 0.28), 0.01, "beam2")
+		m.cbox(Transform3D(Basis(), Vector3(lx, 2.08, lz + 0.26)), Vector3(0.16, 0.24, 0.16), 0.02, "iron", rr.randf())
+		m.cbox(Transform3D(Basis(), Vector3(lx, 2.23, lz + 0.26)), Vector3(0.2, 0.05, 0.2), 0.01, "boards_a")
+		m.cbox(Transform3D(Basis(), Vector3(lx, 1.95, lz + 0.26)), Vector3(0.18, 0.03, 0.18), 0.01, "boards_a")
+	if sty.get("mourning", false):
+		# a swag of grey cloth bordered black over the door, and the tags of the house's dead on a cord by it
+		var oz := fz + T * 0.5 + 0.05
+		m.cbox(Transform3D(Basis(), Vector3(door_x, DOOR_H + 0.02, oz)), Vector3(DOOR_W + 0.4, 0.34, 0.025), 0.005, "cloth", rr.randf())
+		for sx in [-1.0, 1.0]:
+			m.cbox(Transform3D(Basis(Vector3.BACK, sx * 0.08), Vector3(door_x + sx * (DOOR_W * 0.5 + 0.12), DOOR_H - 0.45, oz)), Vector3(0.16, 0.7, 0.02), 0.005, "cloth", rr.randf())
+		var side := 1.0 if rr.randf() < 0.5 else -1.0
+		var tx := door_x + side * (DOOR_W * 0.5 + 0.38)
+		var nt := rr.randi_range(1, 4)
+		m.cbox(Transform3D(Basis(), Vector3(tx, 1.95 - nt * 0.09, oz - 0.02)), Vector3(0.012, nt * 0.18, 0.012), 0.003, "beam2")
+		for i in nt:
+			m.cbox(Transform3D(Basis(Vector3.BACK, rr.randf_range(-0.15, 0.15)), Vector3(tx, 1.88 - i * 0.18, oz - 0.01)), Vector3(0.07, 0.11, 0.012), 0.004, "boards_a", rr.randf())
 	# A chimney of the kit's stone for some, through the roof behind the ridge, sooted at its mouth
 	if rr.randf() < float(sty.chimney):
 		m.col = tint
@@ -1067,3 +1292,238 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 	built.append(mi)
 	count[k] = int(count.get(k, 0)) + 1
 	return roof_h
+
+
+## An upturned boat for a roof (Stillwater): a hull of planks curved over the house from eave to keel, its
+## ends closed down to the gables, a painted prow post standing up at each end. The hull rises over the
+## walls' gable triangles (pitch), so it stands clear of them everywhere. Returns the keel's height.
+static func _hull_roof(m: Mesher, xo: float, zo: float, base: float, pitch: float, eave: float, verge: float, sty: Dictionary, rr: RandomNumberGenerator) -> float:
+	var run := zo + eave
+	var rise := zo * pitch + 0.35
+	var rx := xo + verge
+	var N := 6
+	var prof: Array = []      # (z, y) from the front eave over the keel to the back eave
+	for i in 2 * N + 1:
+		var t := float(i) / (2 * N) * 2.0 - 1.0
+		var z := t * run
+		var y := base - 0.15 + rise * (1.0 - pow(absf(t), 1.6)) + 0.15
+		prof.append(Vector2(z, y))
+	var top: float = prof[N].y
+	var arc := 0.0
+	for i in 2 * N:
+		var a: Vector2 = prof[i]
+		var b: Vector2 = prof[i + 1]
+		var seg := a.distance_to(b)
+		var nrm := Vector3(0, b.x - a.x, -(b.y - a.y)).normalized()
+		if nrm.y < 0.0:
+			nrm = -nrm
+		var p := [Vector3(-rx, a.y, a.x), Vector3(rx, a.y, a.x), Vector3(rx, b.y, b.x), Vector3(-rx, b.y, b.x)]
+		m.quad("roof", p, [Vector2(-rx / 4.0, arc / 4.0), Vector2(rx / 4.0, arc / 4.0), Vector2(rx / 4.0, (arc + seg) / 4.0), Vector2(-rx / 4.0, (arc + seg) / 4.0)], nrm)
+		var dn := -nrm * 0.12
+		var ub: Array = TRIM[sty.under]
+		var bv0: float = float(ub[0]) / TRIM_PX
+		var bv1: float = float(ub[0] + ub[1] - 1) / TRIM_PX
+		var uu := 2 * rx * PX / TRIM_PX
+		m.quad("trim", [p[0] + dn, p[1] + dn, p[2] + dn, p[3] + dn], [Vector2(0, bv0), Vector2(uu, bv0), Vector2(uu, bv1), Vector2(0, bv1)], -nrm)
+		# the ends: closed from the hull down to the gable (its triangle) in the hull's own planks, both faces
+		for gx in [-1.0, 1.0]:
+			var x: float = gx * xo
+			var za := clampf(a.x, -zo, zo)
+			var zb := clampf(b.x, -zo, zo)
+			var ga := base + (zo - absf(za)) * pitch
+			var gb := base + (zo - absf(zb)) * pitch
+			if a.x < -zo and b.x < -zo or a.x > zo and b.x > zo:
+				ga = base
+				gb = base
+			var q := [Vector3(x, ga, za), Vector3(x, gb, zb), Vector3(x, b.y - 0.06, b.x), Vector3(x, a.y - 0.06, a.x)]
+			var uv := [Vector2(za / 4.0, 0.0), Vector2(zb / 4.0, 0.0), Vector2(b.x / 4.0, (b.y - gb) / 4.0), Vector2(a.x / 4.0, (a.y - ga) / 4.0)]
+			m.quad("roof", q, uv, Vector3(gx, 0, 0))
+			m.quad("roof", q, uv, Vector3(-gx, 0, 0))
+		# the gunwale along each eave
+		arc += seg
+	for s in [-1.0, 1.0]:
+		var e: Vector2 = prof[0] if s < 0.0 else prof[2 * N]
+		m.cbox(Transform3D(Basis(), Vector3(0, e.y - 0.02, e.x)), Vector3(2 * rx + 0.1, 0.14, 0.12), 0.03, "beam", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(0, top + 0.06, 0)), Vector3(2 * rx + 0.3, 0.12, 0.2), 0.03, "beam", rr.randf())
+	# the prow posts, painted, curling up past the keel at each end
+	for gx in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), Vector3(gx * (rx + 0.13), top - 0.05, 0)), Vector3(0.2, 1.7, 0.36), 0.03, "boards_a", rr.randf())
+		m.cbox(Transform3D(Basis(Vector3.BACK, gx * 0.6), Vector3(gx * (rx + 0.4), top + 0.9, 0)), Vector3(0.18, 0.75, 0.32), 0.03, "boards_a", rr.randf())
+	return top
+
+
+## A rough mass of the kit's roof rock: a box whose corners are pushed about, so no face is flat, its picture
+## laid on in the world's metres (beds level across every face).
+static func _rock(m: Mesher, xf: Transform3D, size: Vector3, rr: RandomNumberGenerator) -> void:
+	var h := size * 0.5
+	var c := {}
+	for sx in [-1, 1]:
+		for sy in [-1, 1]:
+			for sz in [-1, 1]:
+				var j := Vector3(rr.randf_range(-0.18, 0.18) * h.x, rr.randf_range(-0.15, 0.1) * h.y, rr.randf_range(-0.18, 0.18) * h.z)
+				c[Vector3i(sx, sy, sz)] = xf * (Vector3(sx * h.x, sy * h.y, sz * h.z) + j)
+	var faces := [[Vector3i(1, -1, -1), Vector3i(1, 1, -1), Vector3i(1, 1, 1), Vector3i(1, -1, 1), Vector3(1, 0, 0)],
+		[Vector3i(-1, -1, 1), Vector3i(-1, 1, 1), Vector3i(-1, 1, -1), Vector3i(-1, -1, -1), Vector3(-1, 0, 0)],
+		[Vector3i(-1, 1, -1), Vector3i(-1, 1, 1), Vector3i(1, 1, 1), Vector3i(1, 1, -1), Vector3(0, 1, 0)],
+		[Vector3i(-1, -1, 1), Vector3i(-1, -1, -1), Vector3i(1, -1, -1), Vector3i(1, -1, 1), Vector3(0, -1, 0)],
+		[Vector3i(1, -1, 1), Vector3i(1, 1, 1), Vector3i(-1, 1, 1), Vector3i(-1, -1, 1), Vector3(0, 0, 1)],
+		[Vector3i(-1, -1, -1), Vector3i(-1, 1, -1), Vector3i(1, 1, -1), Vector3i(1, -1, -1), Vector3(0, 0, -1)]]
+	for f in faces:
+		var n: Vector3 = xf.basis * (f[4] as Vector3)
+		var ps: Array = []
+		var uvs: Array = []
+		for q in 4:
+			var p: Vector3 = c[f[q]]
+			ps.append(p)
+			var t := Vector3(-n.z, 0, n.x)
+			uvs.append(Vector2(p.x, p.z) / 4.0 if t.length_squared() < 0.01 else Vector2(p.dot(t.normalized()), -p.y) / 4.0)
+		m.quad("roof", ps, uvs, n)
+
+
+# ------------------------------------------------------------------ round felt tents (Hornring)
+
+const ROUND := {"hornring": true}   ## towns whose homes are round felt tents on a lattice (felt_house), not houses
+const FELT_WALL := 2.3              ## the lattice wall's height, the door's head under it
+
+
+## The tent's outline: an ellipse just inside the floor's plinth, its point at angle t (0 at +x, toward +z).
+static func _felt_at(W: float, D: float, t: float) -> Vector3:
+	return Vector3(cos(t) * (W * 0.5 + 0.08), 0, sin(t) * (D * 0.5 + 0.08))
+
+
+## A round tent of felt over a lattice wall (art bible: Hornring, felt red and saffron), over the plan's W by D:
+## the wall a ring of panels round an ellipse, the door through it at door_x in the front with a painted frame
+## and its leaf open inward, the domed roof of felt on poles up to a crown ring, a stove pipe out through the
+## crown, ropes bound round the wall. No ceiling: the poles and felt are the roof seen from within.
+static func felt_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator) -> Callable:
+	var m := Mesher.new(STYLE[k].parts, float(STYLE[k].vh))
+	var tint := Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.12))
+	var a := W * 0.5 + 0.08
+	var b := D * 0.5 + 0.08
+	var crown := minf(a, b) * 0.62 + FELT_WALL                 # the crown's height: a low dome
+	var cr := 0.45                                              # the crown ring's radius
+	# The outline, with the door's two jambs put in exactly
+	var dz := b * sqrt(maxf(1.0 - (door_x / a) * (door_x / a), 0.0))
+	var jl := door_x - DOOR_W * 0.5 - 0.06
+	var jr := door_x + DOOR_W * 0.5 + 0.06
+	var tl := atan2(sqrt(maxf(1.0 - (jl / a) * (jl / a), 0.0)), jl / a)
+	var tr := atan2(sqrt(maxf(1.0 - (jr / a) * (jr / a), 0.0)), jr / a)
+	var N := 40
+	var ts: Array = []
+	for i in N:
+		var t := TAU * float(i) / N
+		if t > tr + 0.02 and t < tl - 0.02:
+			continue
+		ts.append(t)
+	ts.append_array([tr, tl])
+	ts.sort()
+	var pts: Array = []
+	for t in ts:
+		pts.append(_felt_at(W, D, t))
+	var arc := 0.0
+	m.col = tint
+	for i in pts.size():
+		var p0: Vector3 = pts[i]
+		var p1: Vector3 = pts[(i + 1) % pts.size()]
+		var tm := (float(ts[i]) + float(ts[(i + 1) % ts.size()]) + (TAU if i == ts.size() - 1 else 0.0)) * 0.5
+		var seg := p0.distance_to(p1)
+		var is_door: bool = absf(float(ts[i]) - tr) < 1e-5
+		var out := Vector3(p1.z - p0.z, 0, p0.x - p1.x).normalized()
+		if out.dot(p0 + p1) < 0.0:
+			out = -out
+		var lo := DOOR_H if is_door else -0.04
+		var u0 := arc / 4.0
+		var u1 := (arc + seg) / 4.0
+		var y0v := 1.0 - lo / m.vh
+		var y1v := 1.0 - FELT_WALL / m.vh
+		var th := out * 0.07
+		m.quad("wall", [p0 + th + Vector3(0, lo, 0), p1 + th + Vector3(0, lo, 0), p1 + th + Vector3(0, FELT_WALL, 0), p0 + th + Vector3(0, FELT_WALL, 0)],
+				[Vector2(u0, y0v), Vector2(u1, y0v), Vector2(u1, y1v), Vector2(u0, y1v)], out)
+		m.quad("wall", [p0 - th + Vector3(0, lo, 0), p1 - th + Vector3(0, lo, 0), p1 - th + Vector3(0, FELT_WALL, 0), p0 - th + Vector3(0, FELT_WALL, 0)],
+				[Vector2(u0, y0v), Vector2(u1, y0v), Vector2(u1, y1v), Vector2(u0, y1v)], -out)
+		if not is_door:
+			var cs := CollisionShape3D.new()
+			var bs := BoxShape3D.new()
+			bs.size = Vector3(seg + 0.02, FELT_WALL, 0.16)
+			cs.shape = bs
+			cs.transform = Transform3D(Basis(Vector3.UP, atan2(p1.x - p0.x, p1.z - p0.z) - PI * 0.5), (p0 + p1) * 0.5 + Vector3(0, FELT_WALL * 0.5, 0))
+			fb.add_child(cs)
+		arc += seg
+		# the roof: felt from the wall's head up to the crown ring, poles seen beneath
+		var c0 := Vector3(p0.x / a * cr, crown, p0.z / b * cr)
+		var c1 := Vector3(p1.x / a * cr, crown, p1.z / b * cr)
+		var e0 := p0 * 1.04 + Vector3(0, FELT_WALL + 0.02, 0)
+		var e1 := p1 * 1.04 + Vector3(0, FELT_WALL + 0.02, 0)
+		var sl := e0.distance_to(c0)
+		var rup := (e1 - e0).cross(c0 - e0).normalized()
+		if rup.y < 0.0:
+			rup = -rup
+		m.quad("roof", [e0, e1, c1, c0], [Vector2(u0, sl / 4.0), Vector2(u1, sl / 4.0), Vector2(u1, 0), Vector2(u0, 0)], rup)
+		var ub: Array = TRIM["boards_b"]
+		var bv0: float = float(ub[0]) / TRIM_PX
+		var bv1: float = float(ub[0] + ub[1] - 1) / TRIM_PX
+		var dn := -rup * 0.08
+		m.quad("trim", [e0 + dn, e1 + dn, c1 + dn, c0 + dn], [Vector2(u0 * 2.0, bv0), Vector2(u1 * 2.0, bv0), Vector2(u1 * 2.0, bv1), Vector2(u0 * 2.0, bv1)], -rup)
+		# a roof pole under every other panel's edge
+		if i % 2 == 0:
+			var pm := (e0 + c0) * 0.5 + dn * 1.6
+			var pd := (c0 - e0)
+			var yd := pd.normalized()
+			var xd := yd.cross(Vector3.UP).normalized()
+			m.cbox(Transform3D(Basis(xd, yd, xd.cross(yd)), pm), Vector3(0.05, pd.length(), 0.05), 0.01, "beam2", rr.randf())
+		# the band bound round the wall's head and its middle
+		for by in [FELT_WALL - 0.15, 1.1]:
+			if is_door and by < DOOR_H:
+				continue
+			var bm := (p0 + p1) * 0.5 + out * 0.085 + Vector3(0, by, 0)
+			m.cbox(Transform3D(Basis(Vector3.UP, atan2(p1.x - p0.x, p1.z - p0.z) - PI * 0.5), bm), Vector3(seg + 0.03, 0.07, 0.02), 0.004, "cloth", float(i) * 0.37)
+	m.col = Color.WHITE
+	# The crown: a ring of timber, felt over it, the stove's pipe out through it
+	for s in 8:
+		var t0 := TAU * s / 8.0
+		var t1 := TAU * (s + 1) / 8.0
+		var q0 := Vector3(cos(t0) * cr, crown + 0.02, sin(t0) * cr)
+		var q1 := Vector3(cos(t1) * cr, crown + 0.02, sin(t1) * cr)
+		m.cbox(Transform3D(Basis(Vector3.UP, atan2(q1.x - q0.x, q1.z - q0.z) - PI * 0.5), (q0 + q1) * 0.5), Vector3(q0.distance_to(q1) + 0.04, 0.12, 0.1), 0.02, "beam", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(0, crown + 0.05, 0)), Vector3(cr * 1.6, 0.06, cr * 1.6), 0.02, "boards_a", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(0.0, crown * 0.5 + 0.6, -0.2)), Vector3(0.14, crown + 0.2, 0.14), 0.02, "iron")
+	fb_box(fb, Vector3(0.14, crown, 0.14), Vector3(0.0, crown * 0.5, -0.2))
+	if w._town_smokes < 3:
+		w._town_smokes += 1
+		w._smoke(n.position + Vector3(0.0, crown + 1.1, -0.2).rotated(Vector3.UP, n.rotation.y))
+	# The door: a painted frame, a lintel, its leaf open inward, a felt flap rolled up over it
+	var dc := Vector3(door_x, 0, dz)
+	m.cbox(Transform3D(Basis(), dc + Vector3(0, DOOR_H + 0.08, 0)), Vector3(DOOR_W + 0.3, 0.16, 0.2), 0.02, "boards_a", rr.randf())
+	for sx in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), dc + Vector3(sx * (DOOR_W * 0.5 + 0.06), DOOR_H * 0.5, 0)), Vector3(0.12, DOOR_H, 0.2), 0.02, "boards_a", rr.randf())
+		fb_box(fb, Vector3(0.12, DOOR_H, 0.2), dc + Vector3(sx * (DOOR_W * 0.5 + 0.06), DOOR_H * 0.5, 0))
+	m.cbox(Transform3D(Basis(), dc + Vector3(0, DOOR_H + 0.26, 0.12)), Vector3(DOOR_W + 0.2, 0.2, 0.2), 0.08, "cloth", rr.randf())
+	var hinge := dc + Vector3(-DOOR_W * 0.5 + 0.02, 0, -0.12)
+	var leaf := Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.15), hinge) * Transform3D(Basis(), Vector3(0.5, 1.0, 0))
+	m.cbox(leaf, Vector3(1.0, 2.0, 0.05), 0.01, "door", rr.randf() * 0.3)
+	var mi := MeshInstance3D.new()
+	mi.mesh = m.commit(mats(k))
+	mi.name = "Kit"
+	n.add_child(mi)
+	built.append(mi)
+	count[k] = int(count.get(k, 0)) + 1
+	return func(_x: float, _z: float) -> float: return 0.0
+
+
+## The inside of a round tent: the stove in the middle under the crown, the bed at the back, chests and a shelf
+## round the wall, a table and seats to one side of the door, a rug before the stove.
+static func felt_inside(w, n: Node3D, W: float, D: float, rr: RandomNumberGenerator) -> void:
+	var a := W * 0.5
+	var b := D * 0.5
+	var flip := -1.0 if rr.randf() < 0.5 else 1.0
+	w._furnish(n, "stove", Vector3(0.0, 0, -0.2), 0.0)
+	w._furnish(n, "bed", Vector3(0.0, 0, -b + 1.5), 0.0)
+	w._furnish(n, "shelf", Vector3(flip * (a - 0.9), 0, -b * 0.45), PI * 0.5 * flip)
+	var tx := -flip * (a - 1.5)
+	w._furnish(n, "table", Vector3(tx, 0, 0.6), PI * 0.5)
+	WDress.table_top(n, Vector3(tx, 0.76, 0.6), PI * 0.5, rr)
+	w._furnish(n, "chair", Vector3(tx + flip * 0.85, 0, 0.6), -PI * 0.5 * flip)
+	if rr.randf() < 0.7:
+		w._furnish(n, "rug", Vector3(0.0, 0.02, 1.2), rr.randf() * 0.3)
+	if rr.randf() < 0.6:
+		w._furnish(n, "dresser" if Game.town_art else "shelf", Vector3(flip * (a - 1.0), 0, b * 0.3), PI * 0.5 * flip)

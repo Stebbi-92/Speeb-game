@@ -509,7 +509,7 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 	if kit:
 		# The town's own houses (WTownKit): Cinderwick's salt-block walls and red doors, the boiling house under
 		# its chimney; Saint Hesk's two storeys of stone and limewash under slate, which lay their own upper floor
-		if not WTownKit.two_storey(k):
+		if not WTownKit.two_storey(k) and not WTownKit.ROUND.has(k):   # (a round tent's roof is its ceiling)
 			w.builder._part(n, fb, Vector3(W + 0.3, 0.12, D + 0.3), Vector3(0, 3.06, 0), w._m.darkwood, false)
 		WTownKit.house(self, k, n, fb, W, D, door_x, rr, b)
 	else:
@@ -564,8 +564,9 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 			if _town_smokes < 3:
 				_town_smokes += 1
 				_smoke(n.position + Vector3(cx, top + ch + 0.2, cz).rotated(Vector3.UP, n.rotation.y))
-	var lan := w.builder._part(n, null, Vector3(0.18, 0.26, 0.18), Vector3(G * 0.5 + 0.2 - W * 0.5 + int(b.w) / 2 * G + 0.75, 2.2, front + 0.18), w._m.ember, false)
-	lan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not (kit and WTownKit.ROUND.has(k)):   # (no flat wall for it on a round tent)
+		var lan := w.builder._part(n, null, Vector3(0.18, 0.26, 0.18), Vector3(G * 0.5 + 0.2 - W * 0.5 + int(b.w) / 2 * G + 0.75, 2.2, front + 0.18), w._m.ember, false)
+		lan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in rr.randi() % 4:
 		var at2 := Vector3(rr.randf_range(-W * 0.5, W * 0.5), 0, rr.randf_range(-D * 0.5, D * 0.5))
 		at2 += (Vector3(W * 0.5 + 0.7, 0, 0) if rr.randf() < 0.5 else Vector3(-W * 0.5 - 0.7, 0, 0)) * Vector3(1, 0, 0)
