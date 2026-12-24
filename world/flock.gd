@@ -171,6 +171,8 @@ func rq(by: int, pid: int, act: String, arg) -> void:
 				give.append(["feather", int(f.feathers)])
 			if give.is_empty():
 				return
+			if int(f.eggs) > 0 and w.get("quests"):
+				w.quests.home_did("eggs", int(f.eggs))   # (the home tales: eggs taken from the nest box)
 			f.eggs = 0
 			f.feathers = 0
 			Net.call_peer(by, "_w_give", [give])
@@ -179,6 +181,8 @@ func rq(by: int, pid: int, act: String, arg) -> void:
 				return
 			f.eggs = int(f.eggs) - 1
 			f.sit.append(now)
+			if w.get("quests"):
+				w.quests.home_did("sit")
 		"crate", "butcher":
 			var at := -1
 			for i in f.birds.size():

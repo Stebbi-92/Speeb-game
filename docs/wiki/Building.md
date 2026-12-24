@@ -10,6 +10,8 @@ While building, the pack key (**I**) opens the pieces to pick from. Rain and sno
 
 A new world builds only a camp. Each fire lit opens more, for the whole fellowship, and the later pieces want the stuff of the harder lands. Pieces not yet open show greyed in the build menu with what opens them.
 
+New to a camp, planters, coops or waystones? A tale walks you through each, step by step, from the fire that opens it: see [[Tales That Teach|Tales-That-Teach]].
+
 | Opens with | Pieces |
 |---|---|
 | The start | Campfire, Torch, Bedroll, Storage Chest, Workbench, Floor, Timber Wall, Doorway, Door, Roof, Spike Barricade |

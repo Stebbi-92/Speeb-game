@@ -59,8 +59,16 @@ The people of the towns have their own stories. Each tale is offered by one pers
 | Lena's Ferry | Lena | Gallowmere | The page |
 | The Lamp on the Point | Maud | Cinderwick | The page, and The Mainland |
 | The Round by Firelight | Hob | the Round | The page, and The Last Station |
+| Walls Against the Night | Wren | Cinderwick | The first fire |
+| Room at the Fire | Maud | Cinderwick | Walls Against the Night, and the second fire |
+| Poor Ground | Tobin | Cinderwick | The third fire |
+| Hens at the Fire | Tobin | Cinderwick | Poor Ground |
+| A Cat for the Road | Orla | Saint Hesk's Crossing | The first fire |
+| Two Stones of One Name | Benedek | The Lantern Well | The fourth fire |
 
 The near isles' people ask more than a fetch: bring someone across by boat (they follow you and wait where you leave them), hold a wreck through a night until dawn, choose who gets what you found (each pays differently), or hunt a beast at sea. Their tales are only offered in a world that found room for their dwelling (see [The Grey Sea](The-Grey-Sea#the-isles-own-people)).
+
+**Tales that teach.** Six tales walk you through the work of your own fire, step by step, each opening with the fire that opens what it teaches: Wren's snug camp, cooking and rest (*Walls Against the Night*), Maud's spare bed and settlers (*Room at the Fire*), Tobin's planter and grain (*Poor Ground*) and his hens, coop, eggs and chicks (*Hens at the Fire*), Orla's riding cat (*A Cat for the Road*) and Benedek's waystones (*Two Stones of One Name*). Each step is done by doing the thing at your camp. Every step is set out on [[Tales That Teach|Tales-That-Teach]].
 
 **The first hours.** From the first fire, **Old Hal** at the Quiet Kiln teaches you to make your own iron, a piece at a time, and you show him each piece: in *The Smith's Measure*, a Scrap Plate, then a ward for a hard land (a Dust Veil, Spore Mask, Salt Goggles, Tar Boots or an Ember Cloak); in *Salt in the Iron* (from the second fire), a Salt-crust Plate. Carry or wear the piece when you speak to him. Hal also says where things are. Scrap is in any ruin, and red iron is in the wrecks of the Rust Dunes. A **salt heap** (6 salt crystal and some scrap) lies in an old camp or wreck on the Salt Flats, the one nearest the Kiln. When *Salt in the Iron* is done, he names a **black-glass heap** (8 obsidian and a tempered iron) in an old tower on the Basalt Heights. A guard of that land rises the first time you come near a heap. The heap's chest gives it once. What Now points to a heap while you need it. Where the next dark beacon from Cinderwick stands in danger 3 or worse ground, Wren at Cinderwick also tells of forms camped at a ruin on the way to it (*The Camp on the Way*): put down eight of them there and tell her. She offers it between the first fire and the third.
 

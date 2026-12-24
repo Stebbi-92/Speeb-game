@@ -2862,6 +2862,8 @@ func _make(r: Dictionary, times := 1) -> void:
 	w.give([[r.id, (int(r.n) + w.skills.make_bonus(r.id) + w.trades.bonus(r)) * made]])
 	for t in made:
 		w.award("make")
+	if r.get("fire", false):
+		w.quests.home_deed("cook", made, str(r.id))   # (the home tales: a hot meal cooked)
 	_redraw()
 
 

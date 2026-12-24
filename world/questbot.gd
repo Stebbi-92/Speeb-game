@@ -15,7 +15,7 @@ const RUN := 5.8
 ## Seconds a step of each kind costs beyond the walk to it.
 const COST := {"talk": 20.0, "recover": 40.0, "reach": 0.0, "nest": 60.0, "watch": 240.0, "choose": 25.0,
 	"deliver": 15.0, "find": 30.0, "trial": 600.0, "kindle": 120.0, "page": 300.0, "books": 600.0, "shores": 1800.0,
-	"count": 900.0}
+	"count": 900.0, "home": 180.0}
 const PER_KILL := 12.0
 const PER_GATHER := 8.0
 
@@ -89,7 +89,7 @@ func play(item: Dictionary) -> Dictionary:
 		if q0.state == "active" and (q0.id == key or q0.get("title", "") == key):
 			qid = k
 	var rec := {"id": "main" if item.kind == "main" else item.get("sid", "errand_" + str(o.get("kind", ""))), "steps": 0, "dist": 0.0, "secs": 0.0, "walk": 0.0,
-		"rewards": 0, "stood": 0, "verbs": [], "stuck": "", "done": false}
+		"rewards": 0, "stood": 0, "verbs": [], "shape": [], "stuck": "", "done": false}
 	if qid == "":
 		rec.stuck = "not taken up"
 		return rec
@@ -103,6 +103,7 @@ func play(item: Dictionary) -> Dictionary:
 		var stage := int(q.stage)
 		var t: String = s.t
 		rec.verbs.append(t)
+		rec.shape.append(t + ":" + str(s.do) if t == "home" else t)   # a home step's play is what it has done: a coop built is not a chick waited for
 		rec.steps += 1
 		if s.has("give") or (t == "choose"):
 			rec.rewards += 1
@@ -266,7 +267,7 @@ func run_all() -> Dictionary:
 			mins.append(m)
 			shares.append(share)
 			gaps.append(gap)
-		var shape := "-".join(r.verbs)
+		var shape := "-".join(r.get("shape", r.verbs))
 		same_shape[shape] = int(same_shape.get(shape, 0)) + 1
 		_say("QBOT tale %s %s steps=%d km=%.1f min=%.0f walk=%d%% rewards=%d gap=%.0f run=%d stood=%d" % [r.id,
 			"ok" if r.stuck == "" else "STUCK(" + r.stuck + ")", r.steps, r.dist / 1000.0, m, int(share * 100.0), r.rewards, gap,
