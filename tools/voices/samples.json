@@ -1,0 +1,93 @@
+{
+ "about": "Test pack: kinds of voice work beyond talk lines, to hear what VoxCPM2 does well before any is planned. Rendered by 'run.bat samples' into work/samples/. A part names a voice from manifest.json (its approved voice is used if it has one, else it is designed from its description) or gives a description of its own. Words come from the bible (13 Voices and barks, 13b Town voices, 04 Foes, 17 Scripture); lines marked new in 'note' are sample-only, not canon.",
+ "voices": {
+  "great.hilde": "A woman in her late fifties, once a warden who ran a soup line on the road; warm, motherly and patient, but hollowed out and far away, a cracked, breathy voice coming from somewhere too large.",
+  "great.sunniva": "A woman in her twenties, the youngest of three cantors; a trained, clear singer's voice gone thin and dry with forty years of singing in the dunes; exhausted, pleading and gentle.",
+  "great.ivo": "A man in his forties, a cantor of the Order; a deep, trained chanting voice, steady and solemn, dry as sand.",
+  "great.osk": "A man in his sixties, the eldest cantor of the Order; a worn, resonant baritone, slow and devout.",
+  "great.maelis": "A woman in her sixties, a nun who sat vigil over the dead and stopped sleeping; a hushed, papery whisper, very tired, guilty, almost too quiet to hear.",
+  "pit.crowd_a": "A 30-year-old man in a fighting-pit crowd; loud, rough and excited, a working man's shout.",
+  "pit.crowd_b": "A 45-year-old woman in a fighting-pit crowd; hoarse, raucous, laughing as she shouts.",
+  "pit.crowd_c": "A 22-year-old man in a fighting-pit crowd; high, wild and drunk, cheering."
+ },
+ "samples": [
+  {"id": "01_shouts", "title": "Raid at the wall: five shouts", "kind": "sequence", "gap": 0.6,
+   "note": "13 Voices and barks, section 13, 'A raid at the wall'",
+   "parts": [
+    {"voice": "hesk.crowd.crossing_watch_woman", "style": "shouting urgently from a wall, out of breath", "text": "They're at the wall. They're at the wall!"},
+    {"voice": "hesk.crowd.crossing_soldier_man", "style": "bellowing an order across a yard", "text": "To the gate! Bring what you've got!"},
+    {"voice": "hesk.crowd.crossing_elder_woman", "style": "shouting, frightened but firm", "text": "Old ones and children to the hall!"},
+    {"voice": "hesk.crowd.crossing_porter_man", "style": "yelling, panicked, running", "text": "Lamps! Get the lamps up on the wall!"},
+    {"voice": "hesk.captain_varro", "style": "a command shouted at full voice, deep and hard", "text": "Hold the gate. Hold it!"}
+   ]},
+  {"id": "02_market", "title": "The Crossing's market: a crowd bed from 15 crowd voices", "kind": "crowd", "length": 22, "gain_db": [-16, -6],
+   "note": "Every crowd voice of the Crossing, saying the town's own lines at the market",
+   "parts": [
+    {"voice": "hesk.crowd.crossing_trader_man", "style": "calling out to buyers across a busy market", "text": "Seven hundred souls and every one of them selling."},
+    {"voice": "hesk.crowd.crossing_trader_woman", "style": "calling out a price, bright and fast", "text": "You can buy anything here. Getting it home is your trouble."},
+    {"voice": "hesk.crowd.crossing_baker_woman", "style": "calling across the market", "text": "Toll at the bridge, prices at the market. The city takes twice."},
+    {"voice": "hesk.crowd.crossing_washer_woman", "style": "calling across the lane", "text": "Keep to the ring streets. The lanes go nowhere you want."},
+    {"voice": "hesk.crowd.crossing_clerk_man", "style": "talking to a neighbour in a crowd", "text": "The Guild owns the salt. The Wall owns the gate. We own nothing."},
+    {"voice": "hesk.crowd.crossing_porter_man", "style": "breathless, calling for room", "text": "Every road in the waste ends at this bridge. Ask Corrigan."},
+    {"voice": "hesk.crowd.crossing_drinker_woman", "style": "laughing, too loud", "text": "Seven hundred souls and every one of them selling."},
+    {"voice": "hesk.crowd.crossing_child_boy", "style": "a child shouting a question", "text": "You can buy anything here. Getting it home is your trouble."},
+    {"voice": "hesk.crowd.crossing_child_girl", "style": "a quick child's chatter", "text": "Keep to the ring streets. The lanes go nowhere you want."},
+    {"voice": "hesk.crowd.crossing_elder_woman", "style": "talking quietly to a friend", "text": "The Guild owns the salt. The Wall owns the gate. We own nothing."},
+    {"voice": "hesk.crowd.crossing_beggar_man", "style": "wheedling, asking passers-by", "text": "Toll at the bridge, prices at the market. The city takes twice."},
+    {"voice": "hesk.crowd.crossing_soldier_man", "style": "telling someone to move along", "text": "Keep to the ring streets. The lanes go nowhere you want."},
+    {"voice": "hesk.crowd.crossing_watch_woman", "style": "flat, talking to a trader", "text": "Every road in the waste ends at this bridge. Ask Corrigan."},
+    {"voice": "hesk.crowd.crossing_trader_man", "style": "haggling, warm", "text": "You can buy anything here. Getting it home is your trouble."},
+    {"voice": "hesk.crowd.crossing_trader_woman", "style": "laughing with a customer", "text": "Toll at the bridge, prices at the market. The city takes twice."}
+   ]},
+  {"id": "03_gate_mob", "title": "The cast-out pressing at the Crossing's gate", "kind": "crowd", "length": 18, "gain_db": [-12, -3],
+   "note": "13 Voices and barks, 'The cast-out at the Crossing's gate'; 'Open the gate!' and 'Back from the gate!' are new, sample only",
+   "parts": [
+    {"voice": "hesk.crowd.crossing_cast_out_man", "style": "shouting angrily at a gate", "text": "Open the gate!"},
+    {"voice": "hesk.crowd.crossing_cast_out_woman", "style": "shouting, desperate", "text": "They won't let us in. Not till someone speaks for us."},
+    {"voice": "hesk.crowd.crossing_beggar_man", "style": "shouting, hoarse", "text": "Cold out here. Colder every night."},
+    {"voice": "hesk.crowd.crossing_cast_out_man", "style": "angry, to the crowd", "text": "I'm from Gallowmere. Nobody speaks for Gallowmere."},
+    {"voice": "hesk.crowd.crossing_cast_out_woman", "style": "calling up to the wall", "text": "If you're going in, tell them we're still here."},
+    {"voice": "hesk.crowd.crossing_child_girl", "style": "a frightened child, crying out", "text": "Open the gate!"},
+    {"voice": "hesk.crowd.crossing_watch_woman", "style": "shouting down from a wall, hard and cold", "text": "Gate's shut to the cast-out. Get a town to vouch."},
+    {"voice": "hesk.crowd.crossing_soldier_man", "style": "bellowing an order", "text": "Back from the gate! Back!"}
+   ]},
+  {"id": "04_pit", "title": "Sule's pit: a crowd cheering a bout", "kind": "crowd", "length": 16, "gain_db": [-10, -2],
+   "note": "Crowd cries are new, sample only; Sule's 'Two in, one out' is his own line, shortened",
+   "parts": [
+    {"voice": "hesk.sule", "style": "a showman roaring to a crowd", "text": "Two in, one out!"},
+    {"voice": "pit.crowd_a", "style": "cheering wildly", "text": "Up! Get up!"},
+    {"voice": "pit.crowd_b", "style": "shouting and laughing", "text": "Down he goes!"},
+    {"voice": "pit.crowd_c", "style": "screaming encouragement", "text": "Again! Again!"},
+    {"voice": "hesk.crispin", "style": "calling odds over a crowd, fast", "text": "Two to one! Two to one!"},
+    {"voice": "pit.crowd_a", "style": "roaring", "text": "Finish it!"},
+    {"voice": "pit.crowd_b", "style": "a groan of disappointment", "text": "Oh, no!"},
+    {"voice": "pit.crowd_c", "style": "cheering", "text": "Yes!"}
+   ]},
+  {"id": "05_tull_office", "title": "Brother Tull's evening office, spoken", "kind": "sequence", "gap": 1.1,
+   "note": "Tull speaks the offices because he cannot sing (13b). The words are verses from 17 Scripture, quoted as written",
+   "parts": [
+    {"voice": "hesk.brother_tull", "style": "a big rough voice in a stone chapel, slow and plain, saying holy words", "text": "Evening office. Come in. Nobody checks your boots."},
+    {"voice": "hesk.brother_tull", "style": "reciting scripture plainly, slow", "text": "A fire on a hill is a word said to the dark. Say it every night, or the dark will think you have nothing to say."},
+    {"voice": "hesk.brother_tull", "style": "reciting scripture plainly, slow", "text": "Feed the stranger first. You do not know whose child they are."},
+    {"voice": "hesk.brother_tull", "style": "reciting scripture plainly, slow", "text": "Turn your back to the dark, never to the fire."},
+    {"voice": "hesk.brother_tull", "style": "quietly, ending a prayer", "text": "Light one. It is enough to begin."}
+   ]},
+  {"id": "06_chant", "title": "Three voices chanting a verse, no tune", "kind": "chant", "gap": 0.5,
+   "note": "Salt 1:1 from 17 Scripture, said together by three of the Crossing's crowd voices, line by line",
+   "voices": ["hesk.crowd.crossing_elder_woman", "hesk.crowd.crossing_clerk_man", "hesk.crowd.crossing_cast_out_man"],
+   "style": "chanting in unison with others, slow, even and rhythmic, on one note",
+   "lines": ["What is salted is kept.", "What is kept is seen.", "What is seen is not lost."]},
+  {"id": "07_last_words", "title": "Three great ones' last words", "kind": "sequence", "gap": 1.5,
+   "note": "04 Foes: the Cinder Matron, the Sand Choir (Sunniva, the youngest) and the Long Watcher",
+   "parts": [
+    {"voice": "great.hilde", "style": "dying, faint and puzzled, kindly", "text": "Has everyone eaten?"},
+    {"voice": "great.sunniva", "style": "dying, relieved, barely a breath", "text": "We only wanted to finish the verse."},
+    {"voice": "great.maelis", "style": "a dying whisper", "text": "I only looked away once."}
+   ]},
+  {"id": "08_sand_choir_sung", "title": "The Sand Choir singing (a try, to show the limit)", "kind": "chant", "gap": 0.3,
+   "note": "Lanterns 1:1 stands in for their verse: the bible doesn't say which verse it is. Expect speech more than song",
+   "voices": ["great.sunniva", "great.ivo", "great.osk"],
+   "style": "singing a slow hymn together, sustained notes, a plainchant melody",
+   "lines": ["A fire on a hill is a word said to the dark.", "Say it every night,", "or the dark will think you have nothing to say."]}
+ ]
+}

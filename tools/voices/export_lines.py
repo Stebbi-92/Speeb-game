@@ -67,7 +67,11 @@ STYLE = {
     "ash": "muffled, coughing slightly", "cast-out": "cold, unwelcoming", "keeper": "warm, grateful",
     "kin": "warm, familiar", "trusted": "friendly", "Unsafe": "tense", "seventh": "tense, quiet, grim",
     "Lantern Night": "solemn", "Restraint": "solemn, quiet",
+    # The cries said on the moment (Voices and barks, 13. Reactions in town); not the "after" ones
+    "A raid at the wall": "shouting urgently, out of breath", "A shot inside the walls": "shouting in alarm, frightened",
+    "A pilgrim with a gun drawn in town": "sharp and wary",
 }
+CALM_AFTER = {"A raid at the wall", "A shot inside the walls"}   # "(after, …)" in these is said once it is over
 
 
 def slug(s: str) -> str:
@@ -426,7 +430,8 @@ def main() -> int:
         if cid in seen:
             continue
         seen.add(cid)
-        style = ", ".join(dict.fromkeys(STYLE[t] for t in l["tags"] if t in STYLE))
+        after = "after" in l["tags"]
+        style = ", ".join(dict.fromkeys(STYLE[t] for t in l["tags"] if t in STYLE and not (after and t in CALM_AFTER)))
         out_lines.append({"id": cid, "voice": v["id"], "text": l["text"], "style": style, "tags": l["tags"],
                           "stage": v["stage"], "src": l["src"]})
 
