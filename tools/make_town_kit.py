@@ -830,6 +830,135 @@ def kiln_trim(out):
     save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
 
 
+# ------------------------------------------------------------------ Mourner's Rest
+
+LIMEW = [hexc("#CFCBC2"), hexc("#C4C0B6"), hexc("#D8D5CE")]   # pale limewash, cool and grey, not Hesk's warm cream
+FIELD = [hexc("#8A867E"), hexc("#7A766F"), hexc("#958F86")]   # the fieldstone under it
+LICHEN = hexc("#8C9466")
+DAMP = hexc("#5C5C52")
+THATCH = [hexc("#6E6250"), hexc("#615645"), hexc("#7A6D58"), hexc("#544B3E")]   # old straw, gone grey-brown
+MCLOTH = [hexc("#5A5A5E"), hexc("#2A2A2E")]                    # mourning grey and black
+
+
+def mourn_wall(out):
+    """Pale limewash on low fieldstone walls, 4 m wide (tiles along x) by 5 m tall, the ground at the bottom
+    row: the stones show through where the wash has worn thin, it runs grey where rain comes off the thatch, and
+    damp and lichen climb the foot."""
+    rng = np.random.default_rng(91)
+    h, w = 5 * PX, 4 * PX
+    bid, edge, up, n = masonry(h, w, rng, 0.14, 0.34, 0.18, 0.5, 3)
+    e = edge - (noise(h, w, rng, 1.6) - 0.5) * 14.0
+    stone_h = smooth(e, 1.0, 9.0)
+    pal = np.stack(FIELD)
+    hue = rng.integers(0, len(FIELD), n)
+    stone = pal[hue[bid]] * (0.85 + 0.25 * noise(h, w, rng, 1.3)[..., None])
+    stone = mix(hexc("#5E5A54"), stone, stone_h)
+    wpal = np.stack(LIMEW)
+    coats = noise(h, w, rng, 2.4)
+    wash = mix(wpal[0], wpal[2], coats) * (0.94 + 0.08 * brush(h, w, rng)[..., None])
+    thin = smooth(noise(h, w, rng, 1.9) * 0.85 + stone_h * 0.2, 0.68, 0.84)   # worn through on the stones' faces
+    # the wash fills the joints, so the stones show only as soft swells under it, and bare where it has worn
+    col = mix(wash * (0.95 + 0.05 * stone_h[..., None]), stone, thin * 0.85)
+    yy = (h - 1 - np.arange(h))[:, None] / PX + np.zeros((1, w), np.float32)
+    rain = smooth(noise(h, w, rng, 1.3, sx=0.06, sy=1.0, lo=2.0), 0.6, 0.8) * smooth(yy, 1.0, 2.8)
+    col = mix(col, col * 0.7 + DAMP * 0.3, rain * 0.6)
+    damp = smooth(noise(h, w, rng, 2.0) * 0.4 + (1 - smooth(yy, 0.0, 0.8)) * 0.8, 0.45, 0.85)
+    col = mix(col, DAMP, damp * 0.55)
+    lich = smooth(noise(h, w, rng, 1.5), 0.68, 0.78) * (1 - smooth(yy, 0.3, 1.4))
+    col = mix(col, LICHEN, lich * 0.7)
+    hgt = stone_h * 0.01 * (0.4 + 0.6 * thin) + coats * 0.001
+    save(out, "wall", col, normal_from(hgt, 1.6), cavity(hgt, 6), np.clip(0.9 - 0.1 * thin, 0, 1))
+
+
+def mourn_roof(out):
+    """Thatch, 4 m by 4 m tiling both ways, v down the slope: straw in long streaks down it, laid in courses
+    whose butts show as soft steps, grey-gold where weathered, darker and greener in the wet hollows."""
+    rng = np.random.default_rng(93)
+    h = w = 4 * PX
+    straw = noise(h, w, rng, 1.2, sx=1.0, sy=40.0, lo=4.0)
+    fine = noise(h, w, rng, 0.8, sx=1.0, sy=25.0, lo=8.0)
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    course = (y % (0.3 * PX)) / (0.3 * PX)
+    pal = np.stack(THATCH)
+    col = mix(pal[3], pal[2], straw) * (0.85 + 0.25 * fine[..., None])
+    col *= (0.84 + 0.2 * course)[..., None]           # each course's butts in the shadow of the one above
+    weather = noise(h, w, rng, 2.2)
+    col = mix(col, hexc("#8C877A"), smooth(weather, 0.5, 0.8) * 0.45)
+    col = mix(col, hexc("#4F5638"), smooth(noise(h, w, rng, 2.0), 0.7, 0.85) * 0.4)
+    hgt = course * 0.03 + straw * 0.006 + fine * 0.003
+    save(out, "roof", col, normal_from(hgt, 1.0), cavity(hgt, 6), np.clip(0.92 + 0.05 * fine, 0, 1))
+
+
+def mourn_trim(out):
+    """The trim sheet, laid out as Cinderwick's: grey weathered oak beams, shutters of bare silvered boards
+    and plain dark boards, fieldstone, a door stained black, iron, the fascia; and across the bottom a band of
+    mourning cloth (rows 1904 to 2048), grey with a black border, for the drapes over the doors."""
+    rng = np.random.default_rng(97)
+    W = 8 * PX
+    alb = np.zeros((W, W, 3), np.float32)
+    hgt = np.zeros((W, W), np.float32)
+    rough = np.zeros((W, W), np.float32)
+    metal = np.zeros((W, W), np.float32)
+    silver = hexc("#8A847A")
+    for i in range(4):
+        c, hh, _ = wood_strip(64, W, rng, silver * (0.8 + 0.08 * i))
+        alb[i * 64:(i + 1) * 64] = c
+        hgt[i * 64:(i + 1) * 64] = hh
+        rough[i * 64:(i + 1) * 64] = 0.85
+    c, hh, seam = wood_strip(256, W, rng, silver * 0.95, boards=41)
+    alb[256:512] = mix(c, LICHEN, smooth(noise(256, W, rng, 1.8), 0.72, 0.85) * 0.35)
+    hgt[256:512] = hh
+    rough[256:512] = 0.85
+    c, hh, _ = wood_strip(256, W, rng, TIMBER[1] * 0.9, boards=33)
+    alb[512:768] = c
+    hgt[512:768] = hh
+    rough[512:768] = 0.8
+    for y0, q in ((768, 128), (896, 128)):
+        bid, edge, up, n = masonry(q, W, rng, 0.2, 0.26, 0.3, 0.55, 3)
+        e = edge - (noise(q, W, rng, 1.8) - 0.5) * 5.0
+        pal = np.stack(FIELD)
+        hue = rng.integers(0, len(FIELD), n)
+        st = pal[hue[bid]] * (0.85 + 0.25 * noise(q, W, rng, 1.2)[..., None]) * (0.9 if y0 == 896 else 1.0)
+        alb[y0:y0 + q] = mix(hexc("#55514B"), mix(st, LIMEW[0], 0.25), smooth(e, 1.0, 4.0))
+        hgt[y0:y0 + q] = smooth(e, 1.0, 7.0) * 0.012
+        rough[y0:y0 + q] = 0.88
+    dh = 576
+    xs = np.arange(W)[None, :] * np.ones((dh, 1))
+    rel = xs % (0.15 * PX)
+    seam = smooth(np.minimum(rel, 0.15 * PX - rel), 0, 3)
+    grain = noise(dh, W, rng, 1.5, sx=1.0, sy=18.0, lo=2.0)
+    up_m = 2.25 - np.arange(dh)[:, None] / PX * np.ones((1, W))
+    col = mix(hexc("#1E1C1B"), hexc("#3A3633"), grain) * (0.6 + 0.4 * seam)[..., None]
+    worn = smooth(noise(dh, W, rng, 1.6) + (1 - smooth(up_m, 0.0, 0.3)) * 0.5, 0.75, 0.9)
+    col = mix(col, silver * 0.7, worn * 0.5)
+    strap = np.zeros((dh, W), np.float32)
+    for at in (0.35, 1.7):
+        strap = np.maximum(strap, 1.0 - smooth(np.abs(up_m - at), 0.03, 0.04))
+    col = mix(col, IRON * (0.8 + 0.3 * noise(dh, W, rng, 1.0)[..., None]), strap)
+    alb[1024:1600] = col
+    hgt[1024:1600] = seam * 0.003 + strap * 0.004
+    rough[1024:1600] = np.clip(0.75 - 0.3 * strap, 0, 1)
+    metal[1024:1600] = strap * 0.7
+    ih = 192
+    rust = smooth(noise(ih, W, rng, 2.0), 0.5, 0.8)
+    alb[1600:1792] = mix(IRON * (0.85 + 0.3 * noise(ih, W, rng, 0.7)[..., None]), hexc("#6A4A36"), rust * 0.5)
+    rough[1600:1792] = 0.6 + 0.3 * rust
+    metal[1600:1792] = 0.8 * (1 - rust)
+    c, hh, _ = wood_strip(112, W, rng, silver * 0.75, knots=False)
+    alb[1792:1904] = c
+    hgt[1792:1904] = hh
+    rough[1792:1904] = 0.85
+    ch = W - 1904
+    yy = np.arange(ch)[:, None] * np.ones((1, W))
+    weave = (np.sin(np.arange(W)[None, :] * np.pi / 1.5) * 0.5 + 0.5) * 0.5 + (np.sin(yy * np.pi / 1.5) * 0.5 + 0.5) * 0.5
+    border = (yy < 18) | (yy > ch - 22)
+    cl = np.where(border[..., None], MCLOTH[1], MCLOTH[0]) * (0.88 + 0.12 * weave[..., None]) * (0.9 + 0.15 * noise(ch, W, rng, 1.8, sx=6.0)[..., None])
+    alb[1904:] = cl
+    hgt[1904:] = weave * 0.0006
+    rough[1904:] = 0.95
+    save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
+
+
 # ------------------------------------------------------------------ rugs
 
 # The bible's bright cloth: madder, indigo, ochre, a sea green, undyed cream, soot black
@@ -995,6 +1124,7 @@ TOWNS = {
     "hesk": [hesk_stone, hesk_lime, hesk_roof, hesk_trim],
     "lanternwell": [lantern_wall, lantern_roof, lantern_trim],
     "kiln": [kiln_wall, kiln_roof, kiln_trim],
+    "mourners": [mourn_wall, mourn_roof, mourn_trim],
     "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
     "shop": [shop_cloth, shop_goods],   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
 }
