@@ -1762,6 +1762,117 @@ def reach_trim(out):
     save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
 
 
+# ------------------------------------------------------------------ Lens Camp
+
+LENS_V = hexc("#7A6AC2")    # Lens Camp's violet (art bible)
+TENT = hexc("#A89E88")      # fog-damp canvas, greyer than Saltreach's sun-bleached
+SALVAGE = [hexc("#5E6266"), hexc("#6E6A62"), hexc("#4E5256")]
+
+
+def lens_wall(out):
+    """Canvas walls on salvaged frames, 4 m wide (tiles along x) by 5 m tall, the ground at the bottom row:
+    panels 1 m wide stitched at vertical seams, pulled taut at the frame rails (a band every 1.5 m) and sagging
+    between, grey with fog damp, a tide of grime and glass grit up the foot, darker where it has been wet."""
+    rng = np.random.default_rng(171)
+    h, w = 5 * PX, 4 * PX
+    x = np.ones((h, 1)) * np.arange(w)[None, :]
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    yy = (h - 1 - y) / PX
+    weave = (np.sin(x * np.pi / 1.5) * 0.5 + 0.5) * 0.5 + (np.sin(y * np.pi / 1.5) * 0.5 + 0.5) * 0.5
+    seam = 1 - smooth(np.abs((x % PX) - PX * 0.5) - (PX * 0.5 - 4), 0, 2)
+    rail = np.abs(((yy + 0.2) % 1.5) - 0.75) / 0.75     # 1 at the rails, 0 midway
+    sag = (1 - rail) ** 2
+    col = TENT * (0.9 + 0.08 * weave[..., None]) * (0.85 + 0.15 * (1 - sag)[..., None])
+    col *= (1 - 0.25 * (1 - seam))[..., None]
+    damp = smooth(noise(h, w, rng, 2.0, sy=2.0), 0.5, 0.8)
+    col = mix(col, col * 0.7, damp * 0.5)
+    grime = 1 - smooth(yy, 0.1, 0.6 + 0.3 * noise(h, w, rng, 1.8))
+    col = mix(col, hexc("#4A4640"), grime * 0.7)
+    grit = (noise(h, w, rng, 0.3) > 0.85).astype(np.float32) * grime
+    col = mix(col, hexc("#C8D0D8"), grit * 0.6)
+    hgt = -sag * 0.02 + weave * 0.0006 - (1 - seam) * 0.001
+    save(out, "wall", col, normal_from(hgt, 1.0), cavity(hgt, 6), np.clip(0.9 - 0.4 * grit, 0, 1))
+
+
+def lens_roof(out):
+    """Canvas over salvaged frames, 4 m by 4 m tiling both ways, v down the slope: the same fog-grey canvas
+    sagging between the frame's ribs every 0.8 m, mended with violet patches, streaked with run-off."""
+    rng = np.random.default_rng(173)
+    h = w = 4 * PX
+    x = np.ones((h, 1)) * np.arange(w)[None, :]
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    rib = 0.8 * PX
+    d = np.abs((x % rib) - rib * 0.5) / (rib * 0.5)
+    sag = 1 - d * d
+    weave = (np.sin(x * np.pi / 1.5) * 0.5 + 0.5) * 0.5 + (np.sin(y * np.pi / 1.5) * 0.5 + 0.5) * 0.5
+    col = TENT * 0.92 * (0.9 + 0.08 * weave[..., None]) * (0.8 + 0.2 * (1 - sag)[..., None])
+    col *= (1 - 0.35 * smooth(d, 0.93, 1.0))[..., None]
+    runs = smooth(noise(h, w, rng, 1.2, sx=0.06, sy=1.0, lo=2.0), 0.6, 0.85)
+    col = mix(col, col * 0.65, runs * 0.5)
+    patch = (noise(h, w, rng, 2.4) > 0.82).astype(np.float32)
+    col = mix(col, LENS_V * 0.85 * (0.85 + 0.15 * weave[..., None]), patch * 0.85)
+    hgt = -sag * 0.03 + weave * 0.0006 + patch * 0.001
+    save(out, "roof", col, normal_from(hgt, 1.0), cavity(hgt, 6), np.full((h, w), 0.92, np.float32))
+
+
+def lens_trim(out):
+    """The trim sheet, laid out as Cinderwick's: salvaged frame members (grey metal, old paint flaking), violet
+    door-flap cloth in place of shutters and plain salvaged boards, rubble of old concrete, a door of boards with
+    a violet flap over it, iron, a canvas fascia."""
+    rng = np.random.default_rng(177)
+    W = 8 * PX
+    alb = np.zeros((W, W, 3), np.float32)
+    hgt = np.zeros((W, W), np.float32)
+    rough = np.zeros((W, W), np.float32)
+    metal = np.zeros((W, W), np.float32)
+    for i in range(4):
+        base = SALVAGE[i % 3] * (0.9 + 0.2 * noise(64, W, rng, 1.0)[..., None])
+        paint = smooth(noise(64, W, rng, 1.6), 0.5, 0.65)
+        rust = smooth(noise(64, W, rng, 2.0), 0.6, 0.8)
+        alb[i * 64:(i + 1) * 64] = mix(mix(base, hexc("#6E5A88"), paint * 0.5), hexc("#6A4A36"), rust * 0.6)
+        hgt[i * 64:(i + 1) * 64] = paint * 0.0015
+        rough[i * 64:(i + 1) * 64] = 0.5 + 0.4 * rust
+        metal[i * 64:(i + 1) * 64] = 0.7 * (1 - rust) * (1 - paint)
+    xx = np.ones((256, 1)) * np.arange(W)[None, :]
+    yy = np.arange(256)[:, None] * np.ones((1, W))
+    weave = (np.sin(xx * np.pi / 1.5) * 0.5 + 0.5) * 0.5 + (np.sin(yy * np.pi / 1.5) * 0.5 + 0.5) * 0.5
+    fold = np.sin(xx / 36.0 + noise(256, W, rng, 2.0) * 3) * 0.5 + 0.5
+    alb[256:512] = LENS_V * 0.8 * (0.75 + 0.25 * fold[..., None]) * (0.9 + 0.1 * weave[..., None])
+    hgt[256:512] = fold * 0.004
+    rough[256:512] = 0.92
+    c, hh, _ = wood_strip(256, W, rng, TIMBER[2] * 0.9, boards=33)
+    alb[512:768] = c
+    hgt[512:768] = hh
+    rough[512:768] = 0.85
+    for y0, q in ((768, 128), (896, 128)):
+        bid, edge, up, n = masonry(q, W, rng, 0.2, 0.26, 0.3, 0.6, 3)
+        e = edge - (noise(q, W, rng, 1.8) - 0.5) * 6.0
+        st = hexc("#8A8780") * (0.8 + 0.3 * noise(q, W, rng, 1.2)[..., None]) * (0.9 if y0 == 896 else 1.0)
+        alb[y0:y0 + q] = mix(hexc("#3A3834"), st, smooth(e, 1.0, 4.0))
+        hgt[y0:y0 + q] = smooth(e, 1.0, 8.0) * 0.012
+        rough[y0:y0 + q] = 0.9
+    dh = 576
+    xs = np.arange(W)[None, :] * np.ones((dh, 1))
+    rel = xs % (0.15 * PX)
+    seam = smooth(np.minimum(rel, 0.15 * PX - rel), 0, 3)
+    grain = noise(dh, W, rng, 1.5, sx=1.0, sy=18.0, lo=2.0)
+    up_m = 2.25 - np.arange(dh)[:, None] / PX * np.ones((1, W))
+    col = mix(TIMBER[0], TIMBER[2], grain) * (0.6 + 0.4 * seam)[..., None]
+    flap = (up_m > 1.55).astype(np.float32)
+    col = mix(col, LENS_V * 0.8 * (0.8 + 0.2 * np.sin(xs / 28.0)[..., None]), flap)
+    alb[1024:1600] = col
+    hgt[1024:1600] = seam * 0.003
+    rough[1024:1600] = 0.85
+    ih = 192
+    rust = smooth(noise(ih, W, rng, 2.0), 0.5, 0.8)
+    alb[1600:1792] = mix(SALVAGE[0] * (0.85 + 0.3 * noise(ih, W, rng, 0.7)[..., None]), hexc("#6A4A36"), rust * 0.5)
+    rough[1600:1792] = 0.5 + 0.4 * rust
+    metal[1600:1792] = 0.8 * (1 - rust)
+    alb[1792:] = TENT * 0.85 * (0.9 + 0.1 * noise(256, W, rng, 1.2)[..., None])
+    rough[1792:] = 0.92
+    save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
+
+
 # ------------------------------------------------------------------ rugs
 
 # The bible's bright cloth: madder, indigo, ochre, a sea green, undyed cream, soot black
@@ -1935,6 +2046,7 @@ TOWNS = {
     "rimefold": [rime_wall, rime_roof, rime_trim],
     "shadewell": [shade_wall, shade_roof, shade_trim],
     "saltreach": [reach_wall, reach_roof, reach_trim],
+    "lenscamp": [lens_wall, lens_roof, lens_trim],
     "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
     "shop": [shop_cloth, shop_goods],   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
 }

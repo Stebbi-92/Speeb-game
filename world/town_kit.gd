@@ -23,6 +23,7 @@ const STYLE := {
 	"rimefold": {"parts": ["wall", "roof", "trim"], "vh": 8.0},
 	"shadewell": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"saltreach": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"lenscamp": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"shop": {"parts": ["cloth", "goods"], "vh": 4.0},   # (no town: the shops' awnings and goods, for every kit town)
 }
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
@@ -1031,6 +1032,14 @@ const PLAIN := {
 		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
 		"under": "boards_b", "cap": "beam", "chimney": 0.0, "pot": "iron",
 	},
+	"lenscamp": {
+		"pitch": 1.1, "eave": 0.25, "verge": 0.15,                  # a steep canvas ridge over salvaged frames
+		"corner": "posts", "corner_strip": "beam", "plate": "beam4", # (the frames: salvaged grey metal)
+		"lintel": "beam3", "sill": "beam2", "frame": "beam4", "shutter": "boards_a",   # (violet flaps)
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam", "chimney": 0.0, "pot": "iron",
+		"guys": true,                                               # guy ropes from the eaves to stakes in the ground
+	},
 }
 
 
@@ -1182,6 +1191,21 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 		for sx in [-1.0, 1.0]:
 			if rr.randf() < 0.7:
 				m.cbox(Transform3D(Basis(), Vector3(sx * (xo - 0.8), H + 0.12, fz + T * 0.5 + 0.3)), Vector3(0.12, 0.1, 0.7), 0.01, "beam2", rr.randf())
+	if sty.get("guys", false):
+		# guy ropes from the eaves' ends and middles down to stakes, along the side walls (clear of the door)
+		var run := zo + float(sty.eave)
+		var eave_y := roof_top - run * pitch
+		for gx in [-1.0, 0.0, 1.0]:
+			for s in [-1.0, 1.0]:
+				if s > 0.0 and absf(gx * (xo - 0.3) - door_x) < 1.4:
+					continue
+				var top := Vector3(gx * (xo - 0.3), eave_y - 0.05, s * run)
+				var foot := Vector3(gx * (xo - 0.3), 0.0, s * (run + 1.0))
+				var mid := (top + foot) * 0.5
+				var dir := (top - foot)
+				var yd := dir.normalized()
+				m.cbox(Transform3D(Basis(Vector3.RIGHT, yd, Vector3.RIGHT.cross(yd)), mid), Vector3(0.02, dir.length(), 0.02), 0.004, "beam2")
+				m.cbox(Transform3D(Basis(), foot + Vector3(0, 0.12, 0)), Vector3(0.05, 0.3, 0.05), 0.01, "beam", rr.randf())
 	if sty.get("lamp", false):
 		# a lamp on an iron bracket beside the door, its glass the town's ember orange
 		var ls := 1.0 if rr.randf() < 0.5 else -1.0
