@@ -81,7 +81,7 @@ func _build_settlement(k: String) -> void:
 	# Its people
 	w.town_people.place_named(k, c)
 	if s.get("city", false):
-		w._build_city(k, c)
+		_build_city(k, c)
 	# And the folk who live there, about their day
 	w.town_people.place_folk(k, c, r)
 
@@ -404,7 +404,7 @@ func _town_paths(k: String) -> void:
 	var c := WPlaces.spos(k)
 	var r: float = w.ward_r(k)
 	if WPlaces.SETTLEMENTS[k].get("city", false):
-		w._city_paths(k)
+		_city_paths(k)
 	if town_style(k) == "lane":
 		# The crooked lane, gate to gate
 		var bend := (1.0 if town_lean(k) < PI * 0.5 or town_lean(k) > PI * 1.5 else -1.0) * r * 0.32
@@ -889,3 +889,149 @@ func _inn_inside(k: String, n: Node3D, W: float, D: float) -> void:
 		_furnish(n, "rug", Vector3(-W * 0.5 + 2.1, up + 0.02, 0.6), 0.0)
 		_furnish(n, "shelf", Vector3(-W * 0.5 + 0.6, up, D * 0.5 - 1.0), PI * 0.5)
 		_furnish(n, "floorlamp", Vector3(-W * 0.5 + 2.2, up, -0.4), 0.0)
+
+
+# ------------------------------------------------------------------ the city (0.41)
+## Saint Hesk's Crossing grew into the waste's one city: its old palisade is the inner ward, and out to a stone
+## wall a hundred paces from the fire stand the quarters (the market, the gunwrights' row, the pit, the inn,
+## the Order's archive, the barracks) and the houses of those who came in from the dark. Its two great gates
+## shut at the dusk bell. The quarters' folk do not serve the cast-out until the little towns speak for them.
+
+const CITY_GATE_W := 7.0
+const CITY_TOLL := 10         ## salt at the night gate, for one the city does not know
+const CITY_KNOWN := 5         ## standing in the city that has the night gate opened without a toll
+const CITY_WALL_H := 6.5
+var city_pit := Vector3.INF   ## the pit's middle
+
+
+## The quarters' named buildings, off the city's middle: [kind, off, w, d]. They stand in WCity's squares.
+const CITY_QUARTERS := [
+	["stall", Vector2(64, -7), 1, 1], ["stall", Vector2(70, -7), 1, 1], ["stall", Vector2(76, -7), 1, 1],
+	["stall", Vector2(64, 7), 1, 1], ["stall", Vector2(70, 7), 1, 1], ["stall", Vector2(76, 7), 1, 1],
+	["well", Vector2(66, 12), 1, 1],
+	["smithy", Vector2(45.3, 53.7), 1, 1], ["smithy", Vector2(53.7, 45.3), 1, 1],
+	["inn", Vector2(-71.5, -15.2), 3, 2],
+	["house", Vector2(-52.3, -52.3), 3, 3],   # the Order's archive
+	["tower", Vector2(72.0, -60.4), 1, 1], ["tower", Vector2(60.4, -72.0), 1, 1],
+]
+const CITY_PIT_OFF := Vector2(-42.1, 55.9)
+
+
+func city_key() -> String:
+	for k in WPlaces.SETTLEMENTS:
+		if WPlaces.SETTLEMENTS[k].get("city", false):
+			return k
+	return ""
+
+
+## Whether the quarters serve the fellowship: the little towns have spoken for them (standing 10 in all, or three
+## fires lit).
+func city_earned() -> bool:
+	var total := 0
+	for k in w.rep:
+		if WPlaces.SETTLEMENTS.has(k) and not WPlaces.SETTLEMENTS[k].get("city", false):
+			total += int(w.rep[k])
+	return total >= 10 or w.lit.size() >= 3
+
+
+## The quarters' buildings that are entered or used (the inn, the archive, the smithies, the stalls, the towers),
+## as a town's plan. The terraces between them are WCity's.
+func _city_plan(_k: String) -> Array:
+	var G := WBuilder.GRID
+	var out: Array = []
+	for q in CITY_QUARTERS:
+		var off: Vector2 = q[1]
+		var yaw: float = atan2(-off.x, -off.y)   # toward the citadel
+		if q[0] == "stall":
+			yaw = 0.0 if off.y < 0.0 else PI     # across the market street
+		var fr: float = 0.5 * Vector2(float(q[2]) * G, float(q[3]) * G).length() if q[0] in ["house", "inn"] else {"stall": 1.8, "well": 1.6, "smithy": 3.2, "tower": 1.8}[q[0]]
+		out.append({"kind": q[0], "off": off, "yaw": yaw, "w": q[2], "d": q[3], "fr": fr, "city": true})
+	return out
+
+
+## The city's streets worn into the ground: gate to gate, the two ring streets, the lane under the wall, the
+## streets east and west from the citadel's side gates.
+func _city_paths(k: String) -> void:
+	var c := WPlaces.spos(k)
+	var R: float = WPlaces.SETTLEMENTS[k].radius
+	w.terrain.add_road(PackedVector2Array([c + Vector2(0, -R - 6.0), c + Vector2(0, -w.ward_r(k))]), 6.5)
+	w.terrain.add_road(PackedVector2Array([c + Vector2(0, w.ward_r(k)), c + Vector2(0, R + 6.0)]), 6.5)
+	for side in [-1.0, 1.0]:
+		w.terrain.add_road(PackedVector2Array([c + Vector2(side * WCity.CITADEL, 0), c + Vector2(side * (R - 2.0), 0)]), 4.8)
+	for rs in [WCity.RINGS[0], WCity.RINGS[1], WCity.LANE]:
+		var ring := PackedVector2Array()
+		var m := int(TAU * float(rs) / 6.0)
+		for i in m + 1:
+			var a := i * TAU / m
+			ring.append(c + Vector2(cos(a), sin(a)) * float(rs))
+		w.terrain.add_road(ring, 5.4 if rs != WCity.LANE else 3.4)
+
+
+func _build_city(k: String, c: Vector3) -> void:
+	var R: float = WPlaces.SETTLEMENTS[k].radius
+	var stone := w.mat(Color(0.46, 0.42, 0.38), 1.0, 0.3, 0.4)
+	# The stone wall, broken only by the two great gates, north and south, with a tower every thirty degrees
+	var seg := 4.2
+	var n := int(TAU * R / seg)
+	var gap := (CITY_GATE_W * 0.5 + seg * 0.5) / R
+	for i in n:
+		var a := TAU * (i + 0.5) / n
+		if absf(wrapf(a - PI * 0.5, -PI, PI)) < gap or absf(wrapf(a + PI * 0.5, -PI, PI)) < gap:
+			continue
+		var p := c + Vector3(cos(a) * R, 0, sin(a) * R)
+		var lo := minf(w.terrain.height_at(p.x, p.z), w.terrain.height_at(p.x + sin(a) * 2.0, p.z - cos(a) * 2.0))
+		var blk := w.box(Vector3(p.x, lo + CITY_WALL_H * 0.5 - 0.8, p.z), Vector3(1.4, CITY_WALL_H + 1.6, seg + 0.15), stone, true)
+		blk.rotation.y = -a
+		# Its battlements
+		for s2 in [-1.0, 1.0]:
+			var mp: Vector3 = p + Vector3(cos(a), 0, sin(a)) * 0.45 + Vector3(-sin(a), 0, cos(a)) * s2 * seg * 0.25
+			var mb := w.box(Vector3(mp.x, lo + CITY_WALL_H + 1.2, mp.z), Vector3(0.5, 0.8, seg * 0.4), stone, false)
+			mb.rotation.y = -a
+	for i in 12:
+		var a := i * TAU / 12.0 + TAU / 24.0
+		var p := c + Vector3(cos(a) * R, 0, sin(a) * R)
+		p.y = w.terrain.height_at(p.x, p.z)
+		w.cyl(p + Vector3(0, CITY_WALL_H * 0.75, 0), 2.4, CITY_WALL_H * 1.5 + 1.0, stone, true, 2.2, 10)
+		w.cyl(p + Vector3(0, CITY_WALL_H * 1.5 + 2.2, 0), 2.8, 2.6, w.mat(Color(0.34, 0.32, 0.33), 1.0, 0.2), false, 0.15, 10)
+	# The great gates: oak leaves, open by day, shut at the dusk bell
+	var leaves: Array = w.gates.get(k, [])
+	for g in [-1.0, 1.0]:
+		var ga: float = PI * 0.5 * g
+		var gp := c + Vector3(cos(ga) * R, 0, sin(ga) * R)
+		gp.y = w.terrain.height_at(gp.x, gp.z)
+		var leaf: MeshInstance3D = w.box(gp + Vector3(0, 2.6, 0), Vector3(CITY_GATE_W + 0.6, 5.2, 0.4), w._m.darkwood, true)
+		leaf.rotation.y = -ga + PI * 0.5
+		leaf.visible = false
+		var lb = leaf.get_child(0) if leaf.get_child_count() > 0 else null
+		if lb is CollisionObject3D:
+			lb.collision_layer = 0
+		var gi := leaves.size()
+		var ka := k
+		var knock: Area3D = w.interact_area(gp + Vector3(cos(ga), 0, sin(ga)) * 2.2 + Vector3(0, 1.0, 0), 2.6, "", func(): w._knock(ka, gi), 0.0, false)
+		leaves.append({"leaf": leaf, "body": lb, "knock": knock, "outer": true})
+		for side in [-1.0, 1.0]:
+			var tp := gp + Vector3(side * (CITY_GATE_W * 0.5 + 1.6), 0, 0)
+			w.cyl(tp + Vector3(0, CITY_WALL_H * 0.8, 0), 1.6, CITY_WALL_H * 1.6, stone, true, 1.4, 8)
+			w.sphere(tp + Vector3(0, CITY_WALL_H * 1.6 + 0.3, 0), 0.3, w._m.ember)
+			w.omni(tp + Vector3(0, CITY_WALL_H * 1.6, 0), Color(1.0, 0.65, 0.35), 1.6, 16.0)
+		# The arch over the gate, high enough for a cart and its load
+		var arch := w.box(gp + Vector3(0, CITY_WALL_H + 0.6, 0), Vector3(CITY_GATE_W + 1.2, 2.0, 1.8), stone, true)
+		arch.rotation.y = -ga + PI * 0.5
+	w.gates[k] = leaves
+	# The quarters: what is entered or used
+	for b in _city_plan(k):
+		_town_house(k, c, b)
+	# The pit: sand in a ring of stakes, its way in toward the citadel
+	city_pit = c + Vector3(CITY_PIT_OFF.x, 0, CITY_PIT_OFF.y)
+	city_pit.y = w.terrain.height_at(city_pit.x, city_pit.z)
+	w.cyl(city_pit + Vector3(0, 0.02, 0), 9.0, 0.1, w.mat(Color(0.62, 0.55, 0.42), 1.0, 0.4, 0.3), false, -1.0, 24)
+	var way_in := atan2(-CITY_PIT_OFF.y, -CITY_PIT_OFF.x)
+	for i in 28:
+		var a := i * TAU / 28.0
+		if absf(wrapf(a - way_in, -PI, PI)) < 0.18:
+			continue
+		w.cyl(city_pit + Vector3(cos(a) * 9.6, 0.9, sin(a) * 9.6), 0.16, 1.8, w._m.darkwood, true, 0.12, 6)
+	# And the city itself: the citadel, the terraces, the streets and squares, and the life in them
+	w.city = WCity.new().setup(w, k, c)
+	w.add_child(w.city)
+	w.city.build()

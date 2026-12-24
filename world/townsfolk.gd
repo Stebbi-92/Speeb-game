@@ -38,6 +38,15 @@ var _bubble: Label3D
 var town := ""          ## the settlement they live in
 var crowd := {}         ## their crowd voice of that town (WChatter), {} outside a town that has them
 var talking_to = null   ## the townsperson they are talking with (WChatter), or null
+var _body: StaticBody3D
+var _skip: Array = []    ## what their own rays pass through: their own body
+var _probe_t := 0.0     ## until the next look ahead (WSteer)
+var _push := Vector3.ZERO   ## a step apart from those too near, looked at with the look ahead
+var _cell := Vector2i(1 << 30, 0)
+
+## Who walks where, by cells of CELL metres, so each finds those near it without searching the scene (WSteer.apart).
+const CELL := 16.0
+static var _cells := {}
 
 ## What a smoker gives back for one: a thing or two, and sometimes a word worth more.
 const THANKS := [["shells", 3], ["rounds", 5], ["bandage", 1], ["salt", 4], ["meat", 1], ["cloth", 2], ["coin", 1]]
@@ -94,7 +103,10 @@ func _ready() -> void:
 		if not calls.is_empty() and not cr.is_empty():
 			calls = cr   # the same cries, now in the voice they were recorded in
 	var body := StaticBody3D.new()
-	body.collision_layer = 16
+	# Solid (layer 1) as the named people are: the pilgrim and the other folk walk round them, not through
+	body.collision_layer = 1 | 16
+	_body = body
+	_skip = [body.get_rid()]
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.35 * size
@@ -105,6 +117,44 @@ func _ready() -> void:
 	add_child(body)
 	w.personal_interactable(body, "Talk", _chat)
 	_pick()
+
+
+func _exit_tree() -> void:
+	_leave_cell()
+
+
+func _leave_cell() -> void:
+	var l: Array = _cells.get(_cell, [])
+	l.erase(self)
+	if l.is_empty():
+		_cells.erase(_cell)
+
+
+func _enter_cell() -> void:
+	var c := Vector2i(floori(global_position.x / CELL), floori(global_position.z / CELL))
+	if c == _cell:
+		return
+	_leave_cell()
+	_cell = c
+	if not _cells.has(c):
+		_cells[c] = []
+	_cells[c].append(self)
+
+
+## Where those near stand: the folk of this cell and the cells about it, and the pilgrims.
+func _near_spots() -> Array:
+	var out: Array = []
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			for f in _cells.get(_cell + Vector2i(dx, dz), []):
+				if f != self and is_instance_valid(f):
+					out.append(f.global_position)
+	if w.has_method("targets"):
+		for t in w.targets():
+			out.append((t as Node3D).global_position)
+	elif w.player != null:
+		out.append(w.player.global_position)
+	return out
 
 
 func _chat() -> void:
@@ -240,6 +290,17 @@ func _make_bubble(line: String) -> Label3D:
 
 
 func _pick() -> void:
+	# A place to go only if the way there is clear and it is open ground; else they stand a moment and choose again
+	_probe_t = 0.0   # (and the first step of the new way is looked at before it is taken)
+	for k in 4:
+		_pick_once()
+		if not is_inside_tree() or WSteer.way_clear(w, global_position, _to, _skip):
+			return
+	_to = global_position
+	_wait = _rng.randf_range(1.5, 4.0)
+
+
+func _pick_once() -> void:
 	if not route.is_empty():
 		# Along the street a few houses, this way or that; after dusk not far from where they live
 		var reach := 1 if bool(w.get("night")) else 3
@@ -273,7 +334,17 @@ func _process(delta: float) -> void:
 		_wait = _rng.randf_range(2.0, 9.0)
 		_pick()
 		return
-	var step := to.normalized() * _speed * delta
+	# Now and then: what is ahead (something put down since, or someone in the way), and who is too near
+	_probe_t -= delta
+	if _probe_t <= 0.0:
+		_probe_t = WSteer.PROBE_EVERY * _rng.randf_range(0.8, 1.2)
+		_enter_cell()
+		_push = WSteer.apart(global_position, _near_spots())
+		if not WSteer.ahead_clear(w, global_position, to, _skip):
+			_wait = _rng.randf_range(0.6, 1.6)
+			_pick()
+			return
+	var step := (to.normalized() + _push * 1.5).limit_length(1.0) * _speed * delta
 	global_position += step
 	global_position.y = _ground_y(global_position)
 	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1.0, delta * 6.0))
@@ -294,6 +365,7 @@ func _ground_y(p: Vector3) -> float:
 	var feet := maxf(p.y, g)
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, feet + FLOOR_UP, p.z), Vector3(p.x, g - 0.5, p.z), 1)
+	q.exclude = _skip   # (not their own body, now that it is solid)
 	var r := space.intersect_ray(q)
 	if not r.is_empty() and r.position.y > g and r.position.y > feet + STEP_UP and not (r.collider as Object).has_meta("floor"):
 		# Too high a step, and no floor: look again from a step's height, under it

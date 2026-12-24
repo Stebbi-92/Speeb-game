@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Brelm voices</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#15120e;--panel:#1f1a14;--line:#3a3127;--ink:#ece2cf;--dim:#a39680;--gold:#e0b354;--red:#d46a4f;--green:#8fbf6a}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;gap:1.2em;padding:.7em 1.2em;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2;flex-wrap:wrap}
+header h1{font-size:1.1em;margin:0;color:var(--gold);letter-spacing:.02em}
+nav button{background:none;border:0;color:var(--dim);font:inherit;padding:.3em .6em;cursor:pointer;border-radius:4px}
+nav button.on{color:var(--ink);background:var(--panel)}
+#jobline{margin-left:auto;color:var(--dim);font-size:.9em}
+main{max-width:1100px;margin:0 auto;padding:1em 1.2em 4em}
+section.tab{display:none}section.tab.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:1em;margin:0 0 1em}
+h2{font-size:1.05em;margin:.2em 0 .6em}h3{font-size:.95em;margin:.8em 0 .3em;color:var(--gold)}
+.dim{color:var(--dim)}small{color:var(--dim)}
+button.b{background:#3b3125;color:var(--ink);border:1px solid #5a4a36;border-radius:6px;padding:.35em .8em;font:inherit;cursor:pointer;margin:.15em .3em .15em 0}
+button.b:hover{border-color:var(--gold)}button.b.go{background:#4a3a1c;border-color:var(--gold)}button.b.stop{background:#4a231c;border-color:var(--red)}
+button.b:disabled{opacity:.45;cursor:default}
+.bar{height:10px;background:#2c251d;border-radius:5px;overflow:hidden;margin:.3em 0}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#b98a35,var(--gold))}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.6em}
+pre#log{background:#0e0c09;border:1px solid var(--line);border-radius:6px;padding:.6em;max-height:340px;overflow:auto;font:12.5px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;margin:0}
+audio{width:100%;height:34px}
+.voice{border-top:1px solid var(--line);padding:.8em 0}
+.voice h3{margin:0;color:var(--ink)}.tag{display:inline-block;font-size:.75em;padding:0 .5em;border-radius:9px;margin-left:.4em;border:1px solid var(--line);color:var(--dim)}
+.tag.approved{color:var(--green);border-color:#4f6a3a}.tag.designed{color:var(--gold);border-color:#6a5530}.tag.new{color:#9cc3e0}.tag.waiting{color:var(--red)}
+.cands{display:flex;gap:.6em;flex-wrap:wrap;margin:.4em 0}.cand{min-width:220px;flex:1}.cand.pick b{color:var(--gold)}
+textarea,input,select{background:#0e0c09;color:var(--ink);border:1px solid var(--line);border-radius:5px;font:inherit;padding:.35em .5em}
+textarea{width:100%}label{display:block;margin:.5em 0 .2em}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:.35em .4em;text-align:left;vertical-align:top}
+th{color:var(--dim);font-weight:500}
+.ok{color:var(--green)}.warn{color:var(--gold)}.bad{color:var(--red)}
+#toast{position:fixed;bottom:1em;left:50%;transform:translateX(-50%);background:#2d2418;border:1px solid var(--gold);padding:.5em 1em;border-radius:6px;display:none;max-width:90vw;z-index:5}
+ol li{margin:.3em 0}code{background:#0e0c09;padding:0 .3em;border-radius:3px}
+.row{display:flex;gap:.6em;flex-wrap:wrap;align-items:center}
+</style>
+<header>
+  <h1>Brelm voices</h1>
+  <nav id="nav"></nav>
+  <span id="jobline">…</span>
+</header>
+<main>
+
+<section class="tab" id="t-progress">
+  <div class="card">
+    <div class="row">
+      <button class="b go" data-job="go">Start</button>
+      <button class="b" id="pausebtn">Pause</button>
+      <button class="b stop" id="stopbtn">Stop</button>
+      <button class="b stop" id="stopnow" title="Ends it at once; the line it was on is made again next time">Stop now</button>
+      <select id="resetkind"><option value="">Reset…</option><option value="retry">Try set-aside lines again</option><option value="lines">Record a stage's lines again (keep voices)</option><option value="all">Start a stage from scratch (voices too)</option></select>
+      <select id="resetstage" style="display:none"></select>
+      <span class="dim" id="jobnote"></span>
+    </div>
+    <div id="livebox" style="margin-top:.7em"></div>
+    <p class="dim" style="margin:.4em 0 0">Start carries on from where it stopped. Pause and Stop take effect after the clip it is on, and nothing recorded is lost. It works the same if you started it from run_renderer.bat. It restarts itself after a crash or a hang, and keeps the PC awake while it works.</p>
+  </div>
+  <div id="stages"></div>
+  <div class="card"><h2>What it's doing</h2><pre id="log"></pre></div>
+</section>
+
+<section class="tab" id="t-voices">
+  <div class="card">
+    <div class="row">
+      <label style="margin:0">Stage <select id="vstage"></select></label>
+      <label style="margin:0">Show <select id="vfilter"><option value="">everyone</option><option value="designed">waiting for you</option><option value="approved">approved</option><option value="new">to design</option><option value="edited">edited</option></select></label>
+      <input id="vsearch" placeholder="Find a name" style="flex:1;min-width:160px">
+      <button class="b go" id="approveall">Approve every pick</button>
+    </div>
+    <p class="dim" style="margin:.5em 0 0">Listen to each voice's candidates, then approve one. Changing a description or redesigning makes three new candidates on the next start. A new voice for someone who is already recorded records their lines again.</p>
+  </div>
+  <div class="card" id="vlist"></div>
+  <div class="card"><h2>Lines to listen to</h2><p class="dim">Lines the word check wasn't sure of, after three tries. They're kept and packed; redesign the voice if many in one voice sound wrong.</p><div id="checks"></div></div>
+</section>
+
+<section class="tab" id="t-settings">
+  <div class="card">
+    <h2>How lines are made</h2>
+    <div class="grid" id="setform"></div>
+    <div class="row" style="margin-top:.8em"><button class="b go" id="saveset">Save</button><button class="b" id="resetset">Back to the defaults</button><span class="dim" id="setnote"></span></div>
+    <p class="dim">Changing steps, guidance or Hi-Fi gives the settings a new name. Every line made under the old name is then recorded again as the run goes (Progress shows how many). Candidates, takes and the word check only change what happens from now on.</p>
+  </div>
+</section>
+
+<section class="tab" id="t-compare">
+  <div class="card">
+    <h2>Compare settings on a few voices</h2>
+    <p class="dim">Pick up to four voices and the ways to make them. Each voice says one styled line and two plain ones (or the lines you type). "Fresh voice" designs that voice anew at that way's settings. Running it uses the graphics card, so the renderer must be stopped.</p>
+    <label>Voices <small>(ids, one per line; find them on the Voices tab)</small></label>
+    <textarea id="abvoices" rows="4"></textarea>
+    <h3>Ways</h3>
+    <table id="abways"><thead><tr><th>Label</th><th>Steps</th><th>Guidance</th><th>Hi-Fi</th><th>Fresh voice</th><th></th></tr></thead><tbody></tbody></table>
+    <div class="row" style="margin-top:.6em"><button class="b" id="abadd">Add a way</button><button class="b go" id="abrun">Save and make the comparison</button><button class="b" id="abclear">Clear it all</button></div>
+  </div>
+  <div class="card" id="abresult"></div>
+</section>
+
+<section class="tab" id="t-samples">
+  <div class="card">
+    <h2>Sample packs</h2>
+    <p class="dim">Shouts, crowds, chants and last words, to hear what works before it's planned. Mixes are for listening only; in the game every line plays from its speaker's head.</p>
+    <div class="row"><button class="b go" data-job="samples">Make what's missing</button><button class="b" data-job="samples-again">Make it all fresh</button></div>
+    <div id="smade" style="margin-top:.6em"></div>
+  </div>
+  <div class="card">
+    <h2>What the pack says</h2>
+    <p class="dim">The pack's list (samples.json). Edit and save to change it; empty it and save to go back to the repo's own.</p>
+    <textarea id="sspec" rows="18" spellcheck="false" style="font:12.5px ui-monospace,Consolas,monospace"></textarea>
+    <div class="row"><button class="b go" id="ssave">Save</button><span class="dim" id="snote"></span></div>
+  </div>
+</section>
+
+<section class="tab" id="t-upload">
+  <div class="card">
+    <h2>1. Pack the stage</h2>
+    <p class="dim">When a stage is fully recorded the renderer packs it by itself. You can also pack what's done so far, to try it in the game.</p>
+    <div id="packs"></div>
+  </div>
+  <div class="card">
+    <h2>2. Put it on GitHub</h2>
+    <p>The recordings belong in the game's repository under <code>assets/voice/</code>. Pick one way:</p>
+    <h3>A. Let this page do it (needs git and a copy of the repository)</h3>
+    <label>Your speeb-game folder <small>(the one with project.godot in it)</small></label>
+    <div class="row"><input id="repo" style="flex:1" placeholder="E:\Claude\speeb-game"><input id="branch" placeholder="voices-stage1" style="width:12em"><button class="b" id="saverepo">Save</button><span id="repook"></span></div>
+    <div class="row" style="margin-top:.5em"><select id="upstage"></select><button class="b" id="copyrepo">Copy the clips into it</button><button class="b go" id="gitpush">Commit and push a branch</button></div>
+    <pre id="gitout" style="display:none;background:#0e0c09;padding:.6em;border-radius:6px;white-space:pre-wrap;font-size:12.5px"></pre>
+    <p class="dim">Then open the pull request GitHub offers for that branch, or tell Claude in the project thread and Claude opens it.</p>
+    <h3>B. GitHub Desktop</h3>
+    <ol><li>Unzip the stage's zip into your speeb-game folder's <code>assets</code> folder, so the clips land in <code>assets\voice\&lt;voice&gt;\</code>.</li>
+    <li>In GitHub Desktop: Current branch → New branch (for example <code>voices-stage1</code>).</li>
+    <li>Commit to that branch, then Publish branch, then Create Pull Request.</li></ol>
+    <h3>C. Through Claude</h3>
+    <ol><li>Attach the zip in the project thread (it's in the folder shown above).</li><li>Claude puts the clips in the repository and opens the pull request.</li></ol>
+    <p class="dim">The GitHub website's own upload takes at most 100 files at a time, and a stage has well over a thousand, so it isn't practical here.</p>
+  </div>
+  <div class="card">
+    <h2>3. Tell the renderer it's uploaded</h2>
+    <p class="dim">Only then does the next stage start.</p>
+    <div id="upmark"></div>
+  </div>
+</section>
+
+<section class="tab" id="t-help">
+  <div class="card">
+    <h2>How it works</h2>
+    <ol>
+      <li><b>Stage 1</b> is the people heard most and everyone with a talk window. <b>Stage 2</b>, everyone else, starts only once stage 1 is marked uploaded.</li>
+      <li>Each new voice is <b>designed</b> from its written description: three candidates. You approve one on the Voices tab.</li>
+      <li>Every line is then <b>recorded</b> in that voice, checked by a speech recogniser, and retried up to three times if the words come out wrong.</li>
+      <li>Progress is saved after every clip. Stop and start whenever you like; closing this window stops a running job too.</li>
+      <li>Only one job runs at a time, because they all use the graphics card. Don't also run run_renderer.bat while this page is recording.</li>
+    </ol>
+    <p class="dim">Files: everything lives in the renderer's <code>work</code> folder: state.db (progress), voices\ (designs), out\ (clips), upload\ (zips), samples\, ab\, settings.json and descriptions.json (your changes here).</p>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+};
+const audio = f => el("audio", {controls: "", preload: "none", src: "/work/" + f.split("/").map(encodeURIComponent).join("/")});
+const fmt = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${m} min` : `${m} min`; };
+function toast(t, bad) { const e = $("#toast"); e.textContent = t; e.style.borderColor = bad ? "var(--red)" : "var(--gold)"; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = "none", 4500); }
+async function get(p) { const r = await fetch(p); return r.json(); }
+async function act(what, d = {}) {
+  const r = await fetch("/api/act/" + what, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(d)});
+  const j = await r.json();
+  if (j.error) toast(j.error, true); else if (j.note) toast(j.note);
+  refresh(); return j;
+}
+
+// ---- tabs
+const TABS = [["progress", "Progress"], ["voices", "Voices"], ["settings", "Settings"], ["compare", "Compare"], ["samples", "Samples"], ["upload", "Upload"], ["help", "Help"]];
+let tab = location.hash.slice(1) || "progress";
+for (const [k, n] of TABS) $("#nav").append(el("button", {text: n, "data-t": k, onclick: () => show(k)}));
+function show(k) {
+  tab = k; location.hash = k;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.t === k));
+  document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("on", s.id === "t-" + k));
+  loadTab();
+}
+document.querySelectorAll("[data-job]").forEach(b => b.addEventListener("click", () => act("start", {job: b.dataset.job})));
+$("#stopbtn").addEventListener("click", () => act("stop"));
+$("#stopnow").addEventListener("click", () => confirm("Stop at once? The line it is on is made again next time.") && act("stop-now"));
+$("#pausebtn").addEventListener("click", () => act(S?.live?.phase === "paused" || S?.live?.pause_asked ? "resume" : "pause"));
+$("#resetkind").addEventListener("change", e => {
+  const k = e.target.value; e.target.value = ""; if (!k) return;
+  if (k === "retry") return act("reset", {kind: "retry"});
+  const st = Number(prompt("Which stage? (1 or 2)", S?.stage_now || 1)); if (!st) return;
+  const what = k === "all" ? "every line AND every voice design" : "every recorded line (voices are kept)";
+  if (prompt(`This redoes ${what} of stage ${st}. The old files are kept in a reset folder. Type RESET to go ahead.`) === "RESET") act("reset", {kind: k, stage: st});
+});
+
+// ---- progress (live)
+let S = null;
+async function refresh() {
+  try { S = await get("/api/status"); } catch (e) { $("#jobline").textContent = "The control page's program isn't running."; return; }
+  const j = S.job, L = S.live || {};
+  const busy = j.running || j.outside;
+  const phase = !busy ? "Idle" : L.phase === "paused" ? "Paused" : L.pause_asked ? "Pausing after this clip" : L.stop_asked ? "Stopping after this clip" : "Running";
+  $("#jobline").textContent = phase + (j.outside ? " (from run_renderer.bat)" : j.running ? `: ${j.name}` : "") + (j.restarts ? ` · restarted ${j.restarts}×` : "");
+  $("#jobline").className = busy ? (L.phase === "paused" ? "warn" : "ok") : "";
+  $("#pausebtn").textContent = L.phase === "paused" || L.pause_asked ? "Resume" : "Pause";
+  $("#pausebtn").disabled = !busy; $("#stopnow").disabled = !j.running;
+  const lb = $("#livebox"); lb.textContent = "";
+  if (busy && L.phase) {
+    const what = {recording: "Recording", designing: "Designing a voice", comparing: "Comparing", samples: "Making samples", paused: "Paused", starting: "Loading the model", recycling: "Handing over to a fresh process", hung: "Restarting after a hang"}[L.phase] || L.phase;
+    const age = Math.round(Date.now() / 1000 - (L.at || 0));
+    lb.append(...[el("div", {}, el("b", {text: what}), L.voice ? ` · ${L.voice}` : "", L.take ? el("small", {text: `  try ${L.take} of ${L.takes}`}) : null, el("small", {text: `  · ${age}s on this`})),
+      L.text ? el("div", {class: "dim", text: `“${L.text}”`}) : null,
+      L.reason ? el("div", {class: "warn", text: L.reason}) : null].filter(Boolean));
+  }
+  if (L.phase === "crashed" && L.error) lb.append(el("div", {class: "bad", text: "Last error: " + L.error}));
+  $("#jobnote").textContent = S.review_waiting ? `${S.review_waiting} voice(s) wait for your approval on the Voices tab.` : "";
+  document.querySelectorAll("[data-job]").forEach(b => b.disabled = busy);
+  $("#stopbtn").disabled = !busy;
+  const box = $("#stages"); box.textContent = "";
+  for (const s of S.stages) {
+    const pct = s.lines ? Math.floor(100 * s.done / s.lines) : 0;
+    const state = s.uploaded ? "uploaded" : s.packed ? "packed, waiting for upload" : s.stage === S.stage_now ? "working on it" : "waiting for the stage before";
+    box.append(el("div", {class: "card"},
+      el("h2", {text: `Stage ${s.stage}: ${s.about}`}, el("span", {class: "tag", text: state})),
+      el("div", {class: "bar"}, el("i", {style: `width:${pct}%`})),
+      el("div", {text: `${s.done.toLocaleString()} of ${s.lines.toLocaleString()} lines (${pct}%)` + (s.done < s.lines ? ` · about ${fmt(s.secs_left)} left` : "")}),
+      el("div", {class: "dim", text: `Voices: ${s.approved} approved, ${s.designed} waiting for you, ${s.new} to design, ${s.waiting} waiting for voice facts.`}),
+      s.check || s.failed || s.older ? el("div", {class: "warn", text: [s.check && `${s.check} to listen to`, s.failed && `${s.failed} set aside after crashes`, s.older && `${s.older} made with older settings, to record again`].filter(Boolean).join(" · ")}) : null));
+  }
+  const log = $("#log"), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+  log.textContent = S.log || "Nothing yet.";
+  if (atEnd) log.scrollTop = log.scrollHeight;
+  if (!$("#vstage").options.length) for (const s of S.stages) { $("#vstage").append(el("option", {value: s.stage, text: s.stage})); $("#upstage").append(el("option", {value: s.stage, text: "Stage " + s.stage})); }
+  if (tab === "settings" && !setLoaded) loadSettings();
+}
+setInterval(refresh, 2000);
+
+// ---- voices
+let V = [];
+async function loadVoices() {
+  V = await get("/api/voices?stage=" + ($("#vstage").value || S?.stage_now || 1));
+  drawVoices();
+  const ch = await get("/api/checks"), cb = $("#checks"); cb.textContent = "";
+  if (!ch.length) cb.append(el("p", {class: "dim", text: "None."}));
+  for (const c of ch.slice(0, 200)) cb.append(el("div", {class: "voice"}, el("b", {text: c.voice}), " ", el("small", {text: `score ${c.score}`}),
+    el("div", {text: "Said: " + c.text}), el("div", {class: "dim", text: "Heard: " + (c.heard || "")}), audio(c.file)));
+}
+function drawVoices() {
+  const f = $("#vfilter").value, q = $("#vsearch").value.toLowerCase(), box = $("#vlist"); box.textContent = "";
+  const list = V.filter(v => (!f || (f === "edited" ? v.edited : v.state === f)) && (!q || (v.name + " " + v.id).toLowerCase().includes(q)));
+  box.append(el("div", {class: "dim", text: `${list.length} of ${V.length} voices`}));
+  for (const v of list.slice(0, 150)) {
+    const desc = el("textarea", {rows: 2}); desc.value = v.description;
+    const cands = el("div", {class: "cands"});
+    v.candidates.forEach((c, i) => cands.append(el("div", {class: "cand" + (v.chosen === i + 1 ? " pick" : "")},
+      el("b", {text: `${i + 1}`}), v.chosen === i + 1 ? " (picked)" : "", " ", el("small", {text: v.scores[i] ?? ""}), audio(c),
+      el("button", {class: "b", text: v.state === "approved" && v.chosen === i + 1 ? "In use" : "Use this one", onclick: () => act("approve", {id: v.id, n: i + 1})}))));
+    if (v.ref && !v.candidates.length) cands.append(el("div", {class: "cand pick"}, el("b", {text: "In use"}), audio(v.ref)));
+    for (const b of v.before) cands.append(el("div", {class: "cand"}, el("b", {text: "Earlier voice"}), audio(b),
+      el("button", {class: "b", text: "Go back to this", onclick: () => confirm("Use this earlier voice again? Its lines are recorded again.") && act("restore", {id: v.id, file: b})})));
+    box.append(el("div", {class: "voice"},
+      el("h3", {text: v.name + (v.title ? `, ${v.title}` : "")}, el("span", {class: "tag " + v.state, text: v.state}), v.edited ? el("span", {class: "tag", text: "edited"}) : null,
+        el("small", {text: `  ${v.id} · ${v.done}/${v.lines} lines`})),
+      v.line ? el("div", {class: "dim", text: `“${v.line}”`}) : null, cands,
+      el("label", {text: "Description"}), desc,
+      el("div", {class: "row"},
+        el("button", {class: "b", text: "Save description", onclick: () => act("describe", {id: v.id, description: desc.value}).then(() => v.state === "approved" && toast("Saved. Redesign the voice to hear it in the new description."))}),
+        v.edited ? el("button", {class: "b", text: "Back to the bible's", onclick: () => act("describe", {id: v.id, description: ""})}) : null,
+        el("button", {class: "b", text: "Redesign", onclick: () => confirm(`Three new candidates for ${v.name} on the next start? Their recorded lines are recorded again.`) && act("redesign", {id: v.id})}),
+        el("button", {class: "b", text: "Add to the comparison", onclick: () => { const t = $("#abvoices"); if (!t.value.split("\n").includes(v.id)) t.value = (t.value.trim() + "\n" + v.id).trim(); toast(`${v.name} added on the Compare tab.`); }}))));
+  }
+  if (list.length > 150) box.append(el("p", {class: "dim", text: "Showing the first 150: narrow it with the filter or search."}));
+}
+$("#vstage").addEventListener("change", loadVoices); $("#vfilter").addEventListener("change", drawVoices); $("#vsearch").addEventListener("input", drawVoices);
+$("#approveall").addEventListener("click", () => act("approve-all").then(loadVoices));
+
+// ---- settings
+const SETS = [["steps", "Steps", "number", "Diffusion steps: more is smoother and slower (10 fast, 25 your pick, 30 at most)."],
+  ["cfg", "Guidance", "number", "How hard it holds to the description and voice (1.0 to 3.0; 2.0 normal, lower is looser)."],
+  ["hifi", "Hi-Fi cloning", "checkbox", "Clone plain lines with the reference's exact words too. Shouted and styled lines never use it."],
+  ["candidates", "Candidates per new voice", "number", "How many designs you choose between."],
+  ["takes", "Tries per line", "number", "How often a line is retried when the word check fails."],
+  ["pass", "Word check", "number", "How closely the heard words must match (0.90 normal)."]];
+let setLoaded = false;
+function loadSettings() {
+  if (!S) return; setLoaded = true; const box = $("#setform"); box.textContent = "";
+  for (const [k, n, type, help] of SETS) {
+    const i = el("input", {type, id: "set-" + k, step: k === "cfg" || k === "pass" ? "0.05" : "1"});
+    if (type === "checkbox") i.checked = !!S.settings[k]; else i.value = S.settings[k];
+    box.append(el("div", {}, el("label", {text: n}), i, el("div", {class: "dim", style: "font-size:.85em", text: help})));
+  }
+  $("#setnote").textContent = "In use: " + S.settings.name;
+}
+$("#saveset").addEventListener("click", async () => {
+  const d = {}; for (const [k, , type] of SETS) { const i = $("#set-" + k); d[k] = type === "checkbox" ? i.checked : i.value; }
+  const j = await act("settings", d); setLoaded = false; if (j.settings) $("#setnote").textContent = "In use: " + j.settings.name;
+});
+$("#resetset").addEventListener("click", () => act("settings-reset").then(() => { setLoaded = false; setTimeout(loadSettings, 300); }));
+
+// ---- compare
+let AB = null;
+async function loadAB() {
+  AB = await get("/api/ab");
+  if (!$("#abvoices").value) $("#abvoices").value = AB.spec.voices.join("\n");
+  drawWays(); drawAB();
+}
+function drawWays() {
+  const tb = $("#abways tbody"); tb.textContent = "";
+  AB.spec.ways.forEach((w, i) => {
+    const inp = (k, type) => { const e = el("input", {type, style: "width:6em", step: k === "cfg" ? "0.1" : "1"}); if (type === "checkbox") e.checked = !!w[k]; else e.value = w[k];
+      e.addEventListener("change", () => w[k] = type === "checkbox" ? e.checked : (type === "number" ? Number(e.value) : e.value)); return e; };
+    tb.append(el("tr", {}, el("td", {}, inp("label", "text")), el("td", {}, inp("steps", "number")), el("td", {}, inp("cfg", "number")),
+      el("td", {}, inp("hifi", "checkbox")), el("td", {}, inp("fresh", "checkbox")),
+      el("td", {}, el("button", {class: "b", text: "Remove", onclick: () => { AB.spec.ways.splice(i, 1); drawWays(); }}))));
+  });
+}
+function drawAB() {
+  const box = $("#abresult"); box.textContent = ""; box.append(el("h2", {text: "Listen"}));
+  if (!AB.rows.length) { box.append(el("p", {class: "dim", text: "Nothing made yet."})); return; }
+  const ways = [...new Set(AB.rows.map(r => r.way))];
+  const byWay = Object.fromEntries(AB.spec.ways.map(w => [w.label, w]));
+  for (const vid of [...new Set(AB.rows.map(r => r.voice))]) {
+    const rows = AB.rows.filter(r => r.voice === vid), texts = [...new Set(rows.map(r => r.text))];
+    const t = el("table", {}, el("tr", {}, el("th", {text: "Line"}), ...ways.map(w => el("th", {text: w}))));
+    for (const tx of texts) t.append(el("tr", {}, el("td", {text: tx}), ...ways.map(w => { const r = rows.find(x => x.way === w && x.text === tx);
+      return el("td", {}, r ? audio(r.file) : "", r && r.score != null ? el("small", {class: r.score >= 0.9 ? "ok" : "warn", text: `words ${r.score}`}) : null); })));
+    const refs = el("tr", {}, el("td", {class: "dim", text: "The voice it cloned from"}), ...ways.map(w => { const r = rows.find(x => x.way === w);
+      const fresh = byWay[w]?.fresh && r && r.ref.includes("/ref_");
+      return el("td", {}, r ? audio(r.ref) : "", fresh ? el("button", {class: "b", text: "Use this voice", onclick: () => confirm(`Make this ${vid}'s voice from now on? Its lines are recorded again.`) && act("adopt", {id: vid, file: r.ref})}) : null); }));
+    t.append(refs);
+    t.append(el("tr", {}, el("td", {class: "dim", text: "Settings"}), ...ways.map(w => el("td", {}, el("button", {class: "b", text: `Use ${w}'s settings`, onclick: () => byWay[w] && act("use-way", {way: byWay[w]})})))));
+    box.append(el("h3", {text: vid}), t);
+  }
+}
+$("#abadd").addEventListener("click", () => { const L = "ABCDEFGHIJ"[AB.spec.ways.length] || "X"; AB.spec.ways.push({label: L, steps: 25, cfg: 2.0, hifi: true, fresh: false}); drawWays(); });
+$("#abrun").addEventListener("click", async () => {
+  AB.spec.voices = $("#abvoices").value.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 4);
+  if (!AB.spec.voices.length) return toast("Add at least one voice.", true);
+  const j = await act("ab-spec", {spec: AB.spec}); if (!j.error) act("start", {job: "ab"});
+});
+$("#abclear").addEventListener("click", () => confirm("Delete the comparison and its clips?") && act("ab-clear").then(() => { $("#abvoices").value = ""; loadAB(); }));
+
+// ---- samples
+async function loadSamples() {
+  const s = await get("/api/samples"); $("#sspec").value = s.spec; $("#snote").textContent = s.edited ? "Your edited list is in use." : "The repo's list is in use.";
+  const box = $("#smade"); box.textContent = "";
+  if (!s.made.length) box.append(el("p", {class: "dim", text: "No pack made yet."}));
+  for (const f of s.made) box.append(el("div", {}, el("small", {text: f.split("/").pop()}), audio(f)));
+}
+$("#ssave").addEventListener("click", () => act("samples-spec", {spec: $("#sspec").value}).then(loadSamples));
+
+// ---- upload
+async function loadUpload() {
+  const u = await get("/api/upload");
+  $("#repo").value = $("#repo").value || u.repo; $("#branch").value = $("#branch").value || u.branch;
+  $("#repook").textContent = u.repo ? (u.repo_ok ? "✓ found the game" : "✗ no project.godot there") : ""; $("#repook").className = u.repo_ok ? "ok" : "bad";
+  $("#gitpush").disabled = !u.git || !u.repo_ok; $("#copyrepo").disabled = !u.repo_ok;
+  if (!u.git) $("#gitpush").title = "git isn't installed on this computer";
+  const box = $("#packs"); box.textContent = "";
+  for (const s of S?.stages || []) box.append(el("div", {class: "row"}, el("span", {text: `Stage ${s.stage}: ${s.done} of ${s.lines} lines`}),
+    el("button", {class: "b", text: "Pack it now", onclick: () => act("pack", {stage: s.stage}).then(loadUpload)})));
+  for (const z of u.zips) box.append(el("div", {class: "dim", text: `${z.name} · ${z.mb} MB · ${z.path}`}));
+  const m = $("#upmark"); m.textContent = "";
+  for (const s of S?.stages || []) m.append(el("button", {class: "b", text: s.uploaded ? `Stage ${s.stage} is uploaded` : `Stage ${s.stage} is uploaded now`, disabled: s.uploaded || !s.packed ? "" : null,
+    onclick: () => confirm(`Mark stage ${s.stage} as uploaded? The next stage starts on the next run.`) && act("uploaded", {stage: s.stage})}));
+}
+$("#saverepo").addEventListener("click", () => act("prefs", {repo: $("#repo").value.trim(), branch: $("#branch").value.trim()}).then(loadUpload));
+$("#copyrepo").addEventListener("click", () => act("copy-to-repo", {stage: Number($("#upstage").value)}));
+$("#gitpush").addEventListener("click", async () => {
+  if (!confirm("Copy nothing new, but commit assets/voice in your speeb-game folder to a new branch and push it to GitHub?")) return;
+  const j = await act("git", {stage: Number($("#upstage").value)}); const o = $("#gitout"); o.style.display = "block"; o.textContent = j.out || j.error;
+});
+
+function loadTab() {
+  if (tab === "voices") loadVoices(); else if (tab === "settings") { setLoaded = false; loadSettings(); }
+  else if (tab === "compare") loadAB(); else if (tab === "samples") loadSamples(); else if (tab === "upload") loadUpload();
+}
+window.addEventListener("hashchange", () => { const k = location.hash.slice(1); if (k && k !== tab) show(k); });
+refresh().then(() => show(tab));
+</script>
+</html>
