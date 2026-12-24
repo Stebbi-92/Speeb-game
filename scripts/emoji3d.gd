@@ -66,8 +66,12 @@ func set_menace(v: float) -> void:
 		_mat.set_shader_parameter("menace", v)
 
 
+var _flash_sent := -1.0
+
+
 func set_flash(v: float) -> void:
-	if _mat:
+	if _mat and not is_equal_approx(v, _flash_sent):   # only a change is sent to the renderer
+		_flash_sent = v
 		_mat.set_shader_parameter("hit_flash", v)
 
 
