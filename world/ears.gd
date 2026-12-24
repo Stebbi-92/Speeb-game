@@ -29,7 +29,7 @@ const ROOM := 1.5          ## indoors the walls throw it back
 const RING_MIN := 6.0      ## seconds of ringing when it starts ...
 const RING_PER := 4.0      ## ... and more for each point of dose past RING_AT
 const RING_MAX := 40.0
-const BUSES := ["World", "Creatures", "Guns", "Music"]
+const BUSES := ["World", "Creatures", "Guns", "Voices", "Music"]
 const TAG := "ears"        ## the name of the effects this puts on the buses
 
 var level: Node

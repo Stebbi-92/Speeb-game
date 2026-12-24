@@ -2530,6 +2530,15 @@ func speaker_says(pid: String, secs: float) -> void:
 		fig.talk_t = secs
 
 
+## The voice of a talk-window person, in their head (WVoices), or null if they are not standing about.
+func speaker_voice(pid: String) -> WVoices:
+	var e: Dictionary = people.get(pid, {})
+	if e.is_empty() or not is_instance_valid(e.node):
+		return null
+	var at: Node3D = e.fig if is_instance_valid(e.get("fig")) else e.node
+	return WVoices.on(at, WVoices.of_person(pid), pid)
+
+
 ## When the talk ends they go back to how they stood, after a moment.
 func speaker_done(pid: String) -> void:
 	var e: Dictionary = people.get(pid, {})
