@@ -75,3 +75,28 @@ to the murmur.
 ## Settings (Dec 24 listening test)
 
 Stefan's pick from the A/B test ("E"): every voice is designed and every line recorded at 25 diffusion steps (`BRELM_STEPS`), and plain lines use Hi-Fi cloning: the voice's reference clip together with its exact words, the design line in `about.json`. Lines with a style note, such as shouts and "urgent", use reference-only cloning, because Hi-Fi copies the reference's calm delivery and lost the words in the test. Voices approved before the change are kept. Any clip made with older settings is recorded again as the run goes, and `status` shows how many are left. It takes about twice as long as before.
+
+## The control page
+
+Double-click `gui.bat` (or run `python gui.py`) and it opens in your browser at http://127.0.0.1:8765. Only this computer can reach it. Keep its window open while you use it.
+
+- **Progress:** start and stop, each stage's progress and time left, and the live log. If the renderer crashes it is started again, as `run.bat` does.
+- **Approve:** the approval round, one voice at a time. Each candidate says its design line and, by default, two of the person's real lines cloned the way they'd be recorded (a styled line such as a shout where they have one, since that is where voices differ most). Pick buttons (or keys 1–3), skip, back, undo a pick, and a count of voices approved, waiting for you and still to design, with a number on the tab. "None of these" sends the voice back for new candidates, with reasons such as "Too robotic" or "Too young" that add a few words to its description (kept in `work/feedback.json`). Picks and send-backs work while the renderer runs: it takes them up within a minute, and with nothing else to do it waits for your picks instead of stopping (`--no-wait` ends instead). The `trials` setting is how many real lines each candidate says (0 turns them off); each trial line adds about a recording per candidate to designing a voice.
+- **Voices:** listen to every voice's candidates and choose one, approve every pick, redesign a voice, edit its description (saved in `work/descriptions.json`; "Back to the bible's" undoes it), go back to an earlier voice, and listen to the lines the word check wasn't sure of.
+- **Settings:** steps, guidance, Hi-Fi cloning, candidates, tries per line and the word check (saved in `work/settings.json`).
+- **Compare:** the same lines in up to four voices, made several ways (`ab.py`). Listen side by side, use a way's settings, or adopt a freshly designed voice.
+- **Samples:** make the test pack and edit what it says.
+- **Upload:** pack a stage, copy the clips into your speeb-game folder, commit and push a branch, with the steps for GitHub Desktop or for sending the zip to Claude.
+
+Don't run `run.bat` at the same time: both use the graphics card.
+
+## Long runs
+
+The renderer is built to run for days unattended:
+
+- **An error on a line** (from the model, not a crash) is written to `work/errors.log`, graphics memory is freed and the line tried again. After 3 errors the line is set aside as failed and the run goes on. If 4 lines in a row fail, the model is loaded afresh; if that happens 3 times, the process hands over to a fresh one.
+- **A hard crash** (the process dies) is started again by `run.bat` or the control page: in 10 seconds, or after 5 minutes if 5 crashes come close together. A line that crashes it 3 times is set aside. "Try set-aside lines again" (or `retry-failed`) gives those another go.
+- **A hang** (no progress for 20 minutes) ends the run so it starts fresh. That counts as a crash on that line.
+- **Every 400 lines** it hands over to a fresh process, to keep memory clean.
+- **The PC is kept awake** while it works. A disk with less than 1.5 GB free pauses it until there is room.
+- The page and the renderer talk through `work/live.json` (what it is doing, with a beat every 4 seconds) and `work/control.json` (pause, resume, stop). So Pause and Stop on the page work even when it was started from `run.bat`.

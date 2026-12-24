@@ -84,8 +84,8 @@ var night_in_inn := false   ## this pilgrim took an inn's bed for the night (its
 ## A night in an inn's bed: the snuggest rest in the waste. You do not wake here if you fall.
 func inn_bed(k := "") -> void:
 	night_in_inn = w.night
-	if k != "" and int(w.rep.get(k, 0)) >= Wasteland.HONOUR_BED:
-		w.hud.notify("\"No salt from you, %s. The bed is yours.\"" % w.honour_title(k))
+	if k != "" and int(w.rep.get(k, 0)) >= WTownRoads.HONOUR_BED:
+		w.hud.notify("\"No salt from you, %s. The bed is yours.\"" % w.town_roads.honour_title(k))
 		w.ui.ask_rest("inn")
 		return
 	if w.inv.count("salt") < 4:

@@ -1402,6 +1402,34 @@ func figure(pos: Vector3, yaw: float, robe: Color, kneel := false) -> Node3D:
 	return n
 
 
+## A person, dressed (Figure), in the place of the old robed shape: a look (Figure.OPTIONS), standing or knelt
+## (sat back on the heels: Figure.sit). Same body and "body" meta as figure(), and the Figure as "fig".
+func person(pos: Vector3, yaw: float, look: Dictionary, kneel := false) -> Node3D:
+	var n := figure(pos, yaw, Color.WHITE)
+	for c in n.get_children():
+		if c is MeshInstance3D:
+			c.queue_free()
+	var f := Figure.new().setup(look)
+	f.arms_forward = false
+	if kneel:
+		f.sit = 1.0
+		f.position.y = -Figure.SIT_DROP
+	n.add_child(f)
+	n.set_meta("fig", f)
+	return n
+
+
+## A Silent Cleric's look: hooded, in a pilgrim's robe of bone, clean-shaven (seed: which of them).
+static func cleric_look(seed: int) -> Dictionary:
+	var l := Figure.seeded(seed, 6)
+	l.head = 1
+	l.coat = 0
+	l.face = 0
+	l.pack = 0
+	l.trinket = 2
+	return l
+
+
 # ------------------------------------------------------------------ interaction
 
 ## A shared interaction is taken by the whole fellowship, in the order the host receives it.
@@ -1740,8 +1768,11 @@ func _place_story() -> void:
 ## A wayfarer's shade: pale, hooded, and willing to speak to one who stops.
 func _shade(k: String, at: Vector3) -> void:
 	var d: Dictionary = Story.SHADES[k]
-	var f := figure(at, yaw_to(at, spawn_pos), Color(0.55, 0.58, 0.64))
+	# A person, as they were, gone pale and see-through: hooded like the clerics they walked among
+	var f := person(at, yaw_to(at, spawn_pos), cleric_look(k.hash()))
 	for c in f.find_children("*", "MeshInstance3D", true, false):
+		if not c.material_override is StandardMaterial3D:
+			continue
 		var m: StandardMaterial3D = c.material_override.duplicate()
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.albedo_color.a = 0.55

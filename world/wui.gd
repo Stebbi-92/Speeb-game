@@ -333,7 +333,7 @@ func _draw_skills() -> void:
 			var why: String = s.reward_why(r)
 			var b := _secondary(rw.name + ("" if why == "" or why == "Taken" else "  (%s)" % why.to_lower()), func():
 				if s.take_reward(r):
-					w.renown_taken(r)
+					w.town_roads.renown_taken(r)
 					w._apply_skills()
 					w.char_save_soon()
 				_redraw(), why == "", 14)
@@ -665,7 +665,7 @@ func _input(e: InputEvent) -> void:
 	elif e.is_action_pressed("reload") and w.builder.active and _panel == null:
 		w.builder.turn()
 		accept_event()
-	elif _panel_name == "talk" and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9 \
+	elif _panel_name in ["talk", "meet"] and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9 \
 			and is_instance_valid(_talk_keys) and _talk_keys.is_inside_tree():
 		# Number keys choose what to say
 		var i: int = e.physical_keycode - KEY_1
@@ -850,6 +850,8 @@ func _redraw_now() -> void:
 			_draw_cat()
 		"child":
 			_draw_child()
+		"meet":
+			_draw_meet()
 		"shrine":
 			_draw_shrine()
 		"hall":
@@ -3005,12 +3007,69 @@ func open_dialogue(pid: String) -> void:
 	_talk(pd.greet)
 
 
+## A meeting out in the waste with someone who has no talk window of their own (WLost, the lost found): who
+## they are, what they say, and what may be said back. m: {"name", "title", "who" (their murmur), "say",
+## "replies": [[line, callable], ...], "node" (who speaks, for their voice), "voice" (a voice id, "" for the murmur)}. Each reply opens the next meeting itself, or shuts the panel.
+var _meet := {}
+
+func open_meeting(m: Dictionary) -> void:
+	_meet = m
+	_open("meet")
+
+
+func _draw_meet() -> void:
+	_clear()
+	var top := HBoxContainer.new()
+	var nv := VBoxContainer.new()
+	nv.add_theme_constant_override("separation", -2)
+	nv.add_child(_title(str(_meet.get("name", ""))))
+	nv.add_child(_label(str(_meet.get("title", "")), 17, DIM))
+	top.add_child(nv)
+	_body.add_child(top)
+	_close_and_rule(top)
+	var line := str(_meet.get("say", ""))
+	var quote := PanelContainer.new()
+	var qs := StyleBoxFlat.new()
+	qs.bg_color = Color(1, 1, 1, 0.035)
+	qs.border_color = Color(GOLD, 0.45)
+	qs.border_width_left = 3
+	qs.set_content_margin_all(18)
+	quote.add_theme_stylebox_override("panel", qs)
+	var say := _wrap(line, 21, PALE, 1000)
+	var secs := clampf(line.length() / 55.0, 0.4, 5.0)
+	# Spoken from their own head, as the talk window's people are (a recording where there is one, else their murmur)
+	var sp = _meet.get("node")
+	if sp is Node3D and is_instance_valid(sp):
+		_voice = WVoices.on(sp, str(_meet.get("voice", "")), str(_meet.get("who", "")))
+		var ts: float = _voice.say(line, minf(secs, 2.6))
+		if _voice.spoken:
+			secs = maxf(secs, minf(ts, 12.0))
+	say.visible_ratio = 0.0
+	say.create_tween().tween_property(say, "visible_ratio", 1.0, secs)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, 220)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.add_child(say)
+	quote.add_child(sc)
+	_body.add_child(quote)
+	_body.add_child(_gap(4))
+	var opts := VBoxContainer.new()
+	opts.add_theme_constant_override("separation", 5)
+	_body.add_child(opts)
+	_talk_keys = opts
+	var n := 1
+	for r in _meet.get("replies", []):
+		opts.add_child(_action(str(r[0]), r[1], str(n), GOLD if n == 1 else PALE))
+		n += 1
+	opts.add_child(_action("Not yet.", close_all, "Esc", DIM))
+
+
 func _talk(text: String) -> void:
 	_clear()
 	var pd: Dictionary = WPlaces.PEOPLE[_talking]
 	_speaker_head(pd)
 	var line := WPlaces.words(text)
-	if text == str(pd.get("greet", "")) and w.skills.title() != "" and w.far_town(str(pd.get("at", ""))):
+	if text == str(pd.get("greet", "")) and w.skills.title() != "" and w.town_roads.far_town(str(pd.get("at", ""))):
 		line = "%s. %s" % [w.skills.title(), line]   # a far town knows a name it has heard often (a renown reward)
 	var quote := PanelContainer.new()
 	var qs := StyleBoxFlat.new()
@@ -3156,7 +3215,7 @@ func _speaker_head(pd: Dictionary) -> void:
 	nv.add_child(_label(pd.title, 17, DIM))
 	top.add_child(nv)
 	var st := int(w.rep.get(pd.at, 0))
-	var sv: int = w.safety_of(pd.at) if WPlaces.SETTLEMENTS.has(pd.at) and w.staged("standing") else -1
+	var sv: int = w.town_roads.safety_of(pd.at) if WPlaces.SETTLEMENTS.has(pd.at) and w.staged("standing") else -1
 	var cv := VBoxContainer.new()
 	cv.add_theme_constant_override("separation", 0)
 	cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3165,7 +3224,7 @@ func _speaker_head(pd: Dictionary) -> void:
 		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		cv.add_child(c)
 	if sv >= 0:
-		var r := _label("Its roads: %s (%d)" % [Wasteland.safety_word(sv), sv], 15, DIM)
+		var r := _label("Its roads: %s (%d)" % [WTownRoads.safety_word(sv), sv], 15, DIM)
 		r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		cv.add_child(r)
 		var born: String = w.births.ledger(pd.at)
@@ -3173,7 +3232,7 @@ func _speaker_head(pd: Dictionary) -> void:
 			var bl0 := _label(born, 15, PALE)
 			bl0.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			cv.add_child(bl0)
-		var ttl: String = w.honour_title(pd.at)
+		var ttl: String = w.town_roads.honour_title(pd.at)
 		if ttl != "":
 			var tl := _label(ttl, 15, GOLD)
 			tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -3181,7 +3240,7 @@ func _speaker_head(pd: Dictionary) -> void:
 		var bty: Dictionary = w.bounty_of(pd.at)
 		if not bty.is_empty():
 			var me3: Vector3 = w.player.global_position
-			var bl := _label("Bounty: the raid camp %d m %s (%d coin)" % [int(me3.distance_to(bty.pos)), WPlaces.dir_word(Vector2(me3.x, me3.z), Vector2(bty.pos.x, bty.pos.z)), w.BOUNTY_COIN], 15, Color(0.95, 0.5, 0.4))
+			var bl := _label("Bounty: the raid camp %d m %s (%d coin)" % [int(me3.distance_to(bty.pos)), WPlaces.dir_word(Vector2(me3.x, me3.z), Vector2(bty.pos.x, bty.pos.z)), WTownRoads.BOUNTY_COIN], 15, Color(0.95, 0.5, 0.4))
 			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			cv.add_child(bl)
 	# The town's wanted notice, and the named ones hunted for it (WWanted); its festival, and those kept (WFestivals)
@@ -3276,7 +3335,7 @@ const AMMO_PRICE := {"shells": [12, 3], "rounds": [6, 1], "rifle": [6, 1], "fuel
 
 ## The price of one (or of one lot, for ammunition).
 func buy_price(id: String, at: String) -> int:
-	var road: float = w.price_mult_at(at)   # dearer where the roads are dangerous
+	var road: float = w.town_roads.price_mult_at(at)   # dearer where the roads are dangerous
 	if AMMO_PRICE.has(id):
 		return maxi(1, ceili(AMMO_PRICE[id][0] * (1.0 - _discount(at)) * w.skills.buy_mult() * road))
 	return maxi(1, ceili(Items.info(id).value * 2.0 * (1.0 - _discount(at)) * w.skills.buy_mult() * road))
@@ -3301,7 +3360,7 @@ func _made_cap(id: String) -> int:
 	var best: float = (1.0 - 0.3) * w.skills.buy_mult() * Wasteland.FEAST_PRICE
 	var sold := {}
 	for role in Items.STOCK:
-		for k in Items.STOCK[role] + Wasteland.SAFE_STOCK.get(role, []):
+		for k in Items.STOCK[role] + WTownRoads.SAFE_STOCK.get(role, []):
 			sold[k] = true
 	if sold.has(id):   # never fetches what the cheapest trader asks for it
 		cap = maxi(1, ceili(Items.info(id).value * 2.0 * best) - 1)
@@ -3346,7 +3405,7 @@ func _trade() -> void:
 	_body.add_child(split)
 	# What they sell
 	var buy_ids: Array = []
-	for id in w.stock_at(pd.role, pd.at):
+	for id in w.town_roads.stock_at(pd.role, pd.at):
 		if id == "beacon_oil" and not w.flags.has("oilcraft"):
 			continue
 		buy_ids.append(id)
@@ -3944,9 +4003,9 @@ func _char_road(col: VBoxContainer) -> void:
 		st.sort_custom(func(a, b): return int(w.rep[a]) > int(w.rep[b]))
 		for k in st:
 			var n := int(w.rep[k])
-			var title: String = w.honour_title(k)
-			var to: int = Wasteland.HONOUR_FRIEND if n < Wasteland.HONOUR_FRIEND else Wasteland.HONOUR_WARDEN
-			_char_bar(col, WPlaces.SETTLEMENTS[k].name, float(n) / float(Wasteland.HONOUR_WARDEN), title if title != "" else "%d of %d toward Friend" % [n, to])
+			var title: String = w.town_roads.honour_title(k)
+			var to: int = WTownRoads.HONOUR_FRIEND if n < WTownRoads.HONOUR_FRIEND else WTownRoads.HONOUR_WARDEN
+			_char_bar(col, WPlaces.SETTLEMENTS[k].name, float(n) / float(WTownRoads.HONOUR_WARDEN), title if title != "" else "%d of %d toward Friend" % [n, to])
 
 
 # ------------------------------------------------------------------ the map
@@ -5617,9 +5676,9 @@ class MapDraw extends Control:
 				var p := _to(p3)
 				# How safe its roads are, as a soft ring of colour: red, amber, green, pale gold
 				if w.visited.has(k) and w.staged("standing"):
-					var sv: int = w.safety_of(k)
+					var sv: int = w.town_roads.safety_of(k)
 					var tint := Game.safety_tint(sv)
-					var rad: float = (_to(p3 + Vector3(w.SAFETY_REACH, 0, 0)) - p).length()
+					var rad: float = (_to(p3 + Vector3(WTownRoads.SAFETY_REACH, 0, 0)) - p).length()
 					draw_circle(p, rad, Color(tint, 0.13))
 					draw_arc(p, rad, 0.0, TAU, 48, Color(tint, 0.5), 1.5)
 				draw_circle(p, 6.0, Color(0.85, 0.6, 0.35))

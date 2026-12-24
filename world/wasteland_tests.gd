@@ -2744,7 +2744,7 @@ func debug_arbitrage() -> void:
 		day += 1
 	var sold := {}
 	for role in Items.STOCK:
-		for id in stock_at(role, at) + SAFE_STOCK.get(role, []):
+		for id in town_roads.stock_at(role, at) + WTownRoads.SAFE_STOCK.get(role, []):
 			sold[id] = true
 	var bad: Array = []
 	for id in sold:
@@ -2993,32 +2993,32 @@ func debug_safety() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	var t := "cinderwick"
-	safety.erase(t)
-	deeds.erase(t)
-	var start := safety_of(t)
+	town_roads.safety.erase(t)
+	town_roads.deeds.erase(t)
+	var start := town_roads.safety_of(t)
 	var rep0 := int(rep.get(t, 0))
 	for k in 12:
-		_w_safety(t, SAFETY_KILL, Net.my_name())
-	var up: bool = safety_of(t) == start + 12 and int(rep.get(t, 0)) == rep0 + 1
-	var nearest: bool = town_near(gpos(WPlaces.spos(t) + Vector2(100, 0)), SAFETY_REACH) == t
-	var s1 := safety_of(t)
-	_safety_dawn()
-	var slipped := safety_of(t) == s1 - SAFETY_DECAY
+		town_roads._w_safety(t, WTownRoads.SAFETY_KILL, Net.my_name())
+	var up: bool = town_roads.safety_of(t) == start + 12 and int(rep.get(t, 0)) == rep0 + 1
+	var nearest: bool = town_roads.town_near(gpos(WPlaces.spos(t) + Vector2(100, 0)), WTownRoads.SAFETY_REACH) == t
+	var s1 := town_roads.safety_of(t)
+	town_roads._safety_dawn()
+	var slipped := town_roads.safety_of(t) == s1 - WTownRoads.SAFETY_DECAY
 	# A band left alone, far from anyone, digs in and costs the town
 	var at := gpos(WPlaces.spos(t) + Vector2(260, 0))
 	var f = spawn_at("rusher", at + Vector3(0, 1.5, 0))
 	_track_band(at, [f])
-	var s2 := safety_of(t)
+	var s2 := town_roads.safety_of(t)
 	var camps0 := events.active.values().filter(func(x): return x.kind == "camp").size()
 	player.place(at + Vector3(600, 2, 0), 0.0)
 	await get_tree().create_timer(0.5).timeout
 	_bands_tick(BAND_DIG + 1.0)
 	await get_tree().process_frame
-	var dug: bool = events.active.values().filter(func(x): return x.kind == "camp").size() == camps0 + 1 and safety_of(t) == s2 - SAFETY_FLED
-	var s3 := safety_of(t)
-	_safety_dawn()
-	var camp_hurts := safety_of(t) <= s3 - SAFETY_DECAY - SAFETY_CAMP_DECAY
-	print("SAFETY up=%s nearest=%s slipped=%s dug=%s camp_hurts=%s word=%s" % [up, nearest, slipped, dug, camp_hurts, safety_word(safety_of(t))])
+	var dug: bool = events.active.values().filter(func(x): return x.kind == "camp").size() == camps0 + 1 and town_roads.safety_of(t) == s2 - WTownRoads.SAFETY_FLED
+	var s3 := town_roads.safety_of(t)
+	town_roads._safety_dawn()
+	var camp_hurts := town_roads.safety_of(t) <= s3 - WTownRoads.SAFETY_DECAY - WTownRoads.SAFETY_CAMP_DECAY
+	print("SAFETY up=%s nearest=%s slipped=%s dug=%s camp_hurts=%s word=%s" % [up, nearest, slipped, dug, camp_hurts, town_roads.safety_word(town_roads.safety_of(t))])
 	get_tree().quit()
 
 
@@ -3033,61 +3033,61 @@ func debug_roads() -> void:
 	ks.sort_custom(func(x, y): return WPlaces.spos(x).distance_to(WPlaces.spos(a)) < WPlaces.spos(y).distance_to(WPlaces.spos(a)))
 	var b: String = ks[1]
 	visited[a] = true
-	safety[a] = 70
-	var stock_safe := stock_at("smith", a).has("tempered")
-	safety[a] = 40
-	var stock_plain := not stock_at("smith", a).has("tempered")
-	safety[a] = 10
-	var dear := price_mult_at(a) > 1.0
+	town_roads.safety[a] = 70
+	var stock_safe := town_roads.stock_at("smith", a).has("tempered")
+	town_roads.safety[a] = 40
+	var stock_plain := not town_roads.stock_at("smith", a).has("tempered")
+	town_roads.safety[a] = 10
+	var dear := town_roads.price_mult_at(a) > 1.0
 	# Gates barred at night, and the knock
 	night = true
 	rep[a] = 0
 	_gates_tick(1.0)
-	var shut: bool = gates_shut.get(a, false) and (gates[a][0].body as CollisionObject3D).collision_layer == 1
+	var shut: bool = town_roads.gates_shut.get(a, false) and (town_roads.gates[a][0].body as CollisionObject3D).collision_layer == 1
 	_knock(a, 0)
 	_gates_tick(0.1)
-	var stranger_kept: bool = (gates[a][0].body as CollisionObject3D).collision_layer == 1
+	var stranger_kept: bool = (town_roads.gates[a][0].body as CollisionObject3D).collision_layer == 1
 	rep[a] = 3
 	_knock(a, 0)
 	_gates_tick(0.1)
-	var known_in: bool = (gates[a][0].body as CollisionObject3D).collision_layer == 0
+	var known_in: bool = (town_roads.gates[a][0].body as CollisionObject3D).collision_layer == 0
 	night = false
 	_gates_tick(0.1)
-	pleas.clear()
-	plea_day.clear()
-	_pleas_check()   # (a land sends its plea at dawn, or as its roads go dangerous)
+	town_roads.pleas.clear()
+	town_roads.plea_day.clear()
+	town_roads._pleas_check()   # (a land sends its plea at dawn, or as its roads go dangerous)
 	var plea: Dictionary = town_plea(gpos(WPlaces.spos(a)) + Vector3(50, 0, 0))
 	# Honours, and the gift once
 	rep[a] = 4
 	flags.erase("honour_gift_" + a)
 	var fr0 := inv.count("fittings_rare")
 	_bounty(a, player.global_position, Net.me())
-	var friend := honour_title(a).begins_with("Friend")
+	var friend := town_roads.honour_title(a).begins_with("Friend")
 	rep[a] = 7
 	_bounty(a, player.global_position, Net.me())
 	var gift := inv.count("fittings_rare") == fr0 + 1
 	_bounty(a, player.global_position, Net.me())
 	var once := inv.count("fittings_rare") == fr0 + 1
 	# Rivals: a dangerous town beside a safe one grumbles
-	safety[a] = 10
-	safety[b] = 80
+	town_roads.safety[a] = 10
+	town_roads.safety[b] = 80
 	rep[a] = 3
 	flags.erase("grumble_" + a)
 	_rivals_dawn()
 	var grumble := int(rep[a]) == 2
 	# The watch walks the roads of a peaceful town
-	safety[b] = 95
-	_militia_tick(1.0)
-	var watch := militia.filter(func(m): return m.town == b).size() == MILITIA_N
+	town_roads.safety[b] = 95
+	town_roads._militia_tick(1.0)
+	var watch := town_roads.militia.filter(func(m): return m.town == b).size() == WTownRoads.MILITIA_N
 	# A caravan between safe towns, robbed
-	safety[a] = 70
-	safety[b] = 70
+	town_roads.safety[a] = 70
+	town_roads.safety[b] = 70
 	var mid: Vector2 = (WPlaces.spos(a) + WPlaces.spos(b)) * 0.5
 	var route := convoy_route(gpos(mid)).size() == 2
 	rep[a] = 5
-	var s0 := safety_of(a)
+	var s0 := town_roads.safety_of(a)
 	_w_robbed(Net.me(), gpos(mid))
-	var robbed: bool = safety_of(a) == s0 - 10 and int(rep[a]) == 2
+	var robbed: bool = town_roads.safety_of(a) == s0 - 10 and int(rep[a]) == 2
 	print("ROADS stock=%s plain=%s dear=%s shut=%s stranger=%s known=%s plea=%s friend=%s gift=%s once=%s grumble=%s watch=%s route=%s robbed=%s" % [stock_safe, stock_plain, dear, shut, stranger_kept, known_in, not plea.is_empty(), friend, gift, once, grumble, watch, route, robbed])
 	get_tree().quit()
 
@@ -7137,7 +7137,7 @@ func debug_keeping() -> void:
 	var ft := feast_town(7)
 	var d0 := day
 	day = 7
-	var cheaper: bool = ft != "" and price_mult_at(ft) < price_mult_at("__none__") and feast_town(8) == ""
+	var cheaper: bool = ft != "" and town_roads.price_mult_at(ft) < town_roads.price_mult_at("__none__") and feast_town(8) == ""
 	day = d0
 	# Completion
 	var slain0 := slain_kinds.duplicate()
@@ -10405,12 +10405,12 @@ func debug_road4() -> void:
 	skills.level = 25
 	var far_k := ""
 	for k in WPlaces.SETTLEMENTS:
-		if far_town(k):
+		if town_roads.far_town(k):
 			far_k = k
 			break
 	var vis0 := visited.duplicate()
 	for k in visited.keys():
-		if far_town(str(k)):
+		if town_roads.far_town(str(k)):
 			visited.erase(k)
 	var fp := gpos(WPlaces.spos(far_k))
 	player.place(fp + Vector3(0, 1, 0), 0.0)
@@ -10418,7 +10418,7 @@ func debug_road4() -> void:
 	var welcomed: bool = skills.renown == 2 and skills.reward_why("title") == ""
 	var r0 := skills.renown
 	for k in WPlaces.SETTLEMENTS:
-		if far_town(k) and k != far_k:
+		if town_roads.far_town(k) and k != far_k:
 			player.place(gpos(WPlaces.spos(k)) + Vector3(0, 1, 0), 0.0)
 			_visit_check()
 			break
@@ -11128,7 +11128,7 @@ func debug_festivals() -> void:
 			visited.erase(k)
 	for k in keep:
 		visited[k] = true
-		safety[k] = 80
+		town_roads.safety[k] = 80
 		rep[k] = 0
 	# Nothing to eat or plant in the pack but what the test gives (a dawn may give some: strip it each time)
 	var strip := func():
@@ -11281,11 +11281,11 @@ func debug_festivals() -> void:
 	var fallback: bool = festivals.choose(99, "") == "cinderwick" and festivals.choose(99, "cinderwick") != "cinderwick"
 	visited = vis0
 	wanted.from_data(wd0)
-	safety["cinderwick"] = 30
-	safety["lanternwell"] = 40
+	town_roads.safety["cinderwick"] = 30
+	town_roads.safety["lanternwell"] = 40
 	fallback = fallback and festivals.choose(99, "") == "lanternwell"
-	safety["cinderwick"] = 80
-	safety["lanternwell"] = 80
+	town_roads.safety["cinderwick"] = 80
+	town_roads.safety["lanternwell"] = 80
 	var all_ok: bool = not_yet and kept_n == 4 and record and journal and kept and old and fallback
 	for kk in ok:
 		all_ok = all_ok and ok[kk]
@@ -13203,10 +13203,10 @@ func debug_births() -> void:
 	var k := "cinderwick"
 	births.from_data({})
 	day = 3   # the Thaw, and no feast here
-	safety[k] = 10
+	town_roads.safety[k] = 10
 	births.dawn()
 	var held_unsafe: bool = int(births.rec(k).good) == 0
-	safety[k] = 80
+	town_roads.safety[k] = 80
 	day = WWeather.SEASON_DAYS * WBirths.LEAN + 3   # the Salt Frost: lean
 	births.dawn()
 	var held_lean: bool = int(births.rec(k).good) == 0
@@ -13563,7 +13563,7 @@ func debug_chickens() -> void:
 	await get_tree().create_timer(0.3).timeout
 	_wake_rested()
 	var soft: bool = rested > plain
-	var sold: bool = "crate_hen" in stock_at("trader", "cinderwick") and Items.RECIPES.any(func(r): return r.id == "egg_pie")
+	var sold: bool = "crate_hen" in town_roads.stock_at("trader", "cinderwick") and Items.RECIPES.any(func(r): return r.id == "egg_pie")
 	print("CHICKENS loose=%s hungry=%s filled=%s laid=%s sat=%s took=%s hatched=%s grew=%s crated=%s butchered=%s saved=%s drawn=%s open=%s guarded=%s raid=%s tall_fails=%s caught=%s soft=%s sold=%s" % [
 		loose, hungry, filled, laid, sat, took, hatched, grew, crated, butchered, saved, drawn, open_coop, guarded, raid_took, tall_fails, caught, soft, sold])
 	get_tree().quit()
@@ -13753,7 +13753,7 @@ func debug_worlddump() -> void:
 		"way": {"title": str(WQuests.STORIES.way2.title), "tier": 3, "camp_tier": 2, "along": [0.2, 0.8], "off": 260.0, "kills": 8}}
 	# Hob the Round-Walker (WWayfarer): where he stands as 0 to 3 of his tales are told
 	d.wayfarer = {"who": WWayfarer.WHO, "stops": [], "tales": WWayfarer.TALES, "ahead": WWayfarer.AHEAD}
-	d.safety = {"decay": SAFETY_DECAY, "held_decay": SAFETY_HELD_DECAY, "hold": BEACON_HOLD, "plea": SAFETY_PLEA, "held_floor": true, "plea_week": PLEA_WEEK, "plea_gap": PLEA_GAP, "plea_out": PLEA_OUT}
+	d.safety = {"decay": WTownRoads.SAFETY_DECAY, "held_decay": WTownRoads.SAFETY_HELD_DECAY, "hold": WTownRoads.BEACON_HOLD, "plea": WTownRoads.SAFETY_PLEA, "held_floor": true, "plea_week": WTownRoads.PLEA_WEEK, "plea_gap": WTownRoads.PLEA_GAP, "plea_out": WTownRoads.PLEA_OUT}
 	if wayfarer:
 		for i in WWayfarer.STOPS.size():
 			d.wayfarer.stops.append(v2.call(gpos(wayfarer.stop_pos(i))))
@@ -14853,7 +14853,7 @@ func debug_smokeways() -> void:
 	var town := "cinderwick"
 	sw.on_spread("cig_house", WSmokeWays.SOLD_TO_STOCK, town)
 	await get_tree().process_frame
-	var stocked: bool = stock_at("trader", town).has("brand:" + sw.my_key()) and not stock_at("smith", town).has("brand:" + sw.my_key())
+	var stocked: bool = town_roads.stock_at("trader", town).has("brand:" + sw.my_key()) and not town_roads.stock_at("smith", town).has("brand:" + sw.my_key())
 	for i in 40:
 		sw.spread_at_dawn()
 	await get_tree().process_frame
@@ -15239,7 +15239,7 @@ func debug_post9() -> void:
 	var keep_sk := skills
 	skills = rk
 	var c4 := inv.count("coin")
-	renown_taken("gift")
+	town_roads.renown_taken("gift")
 	var gave: bool = inv.count("coin") == c4 + 6
 	_hall_keys["hush"] = true
 	var half: bool = is_equal_approx(power_k("hush"), 0.5)
@@ -15314,11 +15314,11 @@ func debug_fargear() -> void:
 		for k in WPlaces.SETTLEMENTS:
 			if str(WPlaces.SETTLEMENTS[k].get("shore", "")) == land:
 				for role in ["smith", "trader"]:
-					sold = sold or ("book_fit_" + land) in stock_at(role, k)
+					sold = sold or ("book_fit_" + land) in town_roads.stock_at(role, k)
 		drop_ok = drop_ok and got and sold
 		if not (got and sold):
 			bits.append("%s_drop=%s sold=%s" % [land, got, sold])
-	var not_waste: bool = not ("book_fit_frost" in stock_at("smith", "kiln"))
+	var not_waste: bool = not ("book_fit_frost" in town_roads.stock_at("smith", "kiln"))
 	bits.append("drops=%s waste_clean=%s" % [drop_ok, not_waste])
 	all = all and drop_ok and not_waste
 	# Taught, made and fitted: barred before the book, made after it, and it changes the gun and shows on it
@@ -15447,14 +15447,14 @@ func debug_fargear() -> void:
 	skills = rk
 	var far_k := ""
 	for k in WPlaces.SETTLEMENTS:
-		if far_town(k):
+		if town_roads.far_town(k):
 			far_k = k
 			break
-	var cheaper: bool = far_k != "" and far_friend_mult(far_k) < 1.0 and far_friend_mult("cinderwick") == 1.0
+	var cheaper: bool = far_k != "" and town_roads.far_friend_mult(far_k) < 1.0 and town_roads.far_friend_mult("cinderwick") == 1.0
 	var fp: Vector2 = WPlaces.spos(far_k)
 	var inn_like: bool = comfort(Vector3(fp.x, terrain.height_at(fp.x, fp.y), fp.y)) == 8
 	var m0: int = inv.count("far_mantle")
-	renown_taken("mantle")
+	town_roads.renown_taken("mantle")
 	var given: bool = inv.count("far_mantle") == m0 + 1 and WArms.WEAR.far_mantle.has("ward")
 	skills = keep_sk
 	var rback := WSkills.new()
@@ -15495,7 +15495,7 @@ func debug_pace5() -> void:
 	var bi := -1
 	for i in WPlaces.BEACONS.size():
 		for k in WPlaces.SETTLEMENTS:
-			if WPlaces.spos(k).distance_to(WPlaces.bpos(i)) < BEACON_HOLD * 0.8:
+			if WPlaces.spos(k).distance_to(WPlaces.bpos(i)) < WTownRoads.BEACON_HOLD * 0.8:
 				held = k
 				bi = i
 				break
@@ -15506,35 +15506,35 @@ func debug_pace5() -> void:
 		if events:
 			for id in events.active:
 				var e: Dictionary = events.active[id]
-				if e.kind == "camp" and Vector2(e.pos.x, e.pos.z).distance_to(WPlaces.spos(k)) < SAFETY_REACH + 100.0:
-					c += SAFETY_CAMP_DECAY
+				if e.kind == "camp" and Vector2(e.pos.x, e.pos.z).distance_to(WPlaces.spos(k)) < WTownRoads.SAFETY_REACH + 100.0:
+					c += WTownRoads.SAFETY_CAMP_DECAY
 		return c
 	var roads_ok := false
 	if bi >= 0:
 		lit.append(bi)
 		for k in WPlaces.SETTLEMENTS:
-			if not beacon_keeps(k):
+			if not town_roads.beacon_keeps(k):
 				free = k
 				break
 		var s0 := {}
 		for k in WPlaces.SETTLEMENTS:
-			s0[k] = safety_of(k)
-		safety[held] = 50
-		safety[free] = 50
+			s0[k] = town_roads.safety_of(k)
+		town_roads.safety[held] = 50
+		town_roads.safety[free] = 50
 		var ch: int = camp_cost.call(held)
 		var cf: int = camp_cost.call(free)
-		_safety_dawn()
-		var dh := 50 - safety_of(held)
-		var df := 50 - safety_of(free)
-		roads_ok = beacon_keeps(held) and not beacon_keeps(free) and dh == SAFETY_HELD_DECAY + ch and df == SAFETY_DECAY + cf and SAFETY_HELD_DECAY < SAFETY_DECAY
+		town_roads._safety_dawn()
+		var dh := 50 - town_roads.safety_of(held)
+		var df := 50 - town_roads.safety_of(free)
+		roads_ok = town_roads.beacon_keeps(held) and not town_roads.beacon_keeps(free) and dh == WTownRoads.SAFETY_HELD_DECAY + ch and df == WTownRoads.SAFETY_DECAY + cf and WTownRoads.SAFETY_HELD_DECAY < WTownRoads.SAFETY_DECAY
 		lit.clear()
 		var unlit_drop := 0
-		safety[held] = 50
-		_safety_dawn()
-		unlit_drop = 50 - safety_of(held)
-		roads_ok = roads_ok and unlit_drop == SAFETY_DECAY + ch and not beacon_keeps(held)
+		town_roads.safety[held] = 50
+		town_roads._safety_dawn()
+		unlit_drop = 50 - town_roads.safety_of(held)
+		roads_ok = roads_ok and unlit_drop == WTownRoads.SAFETY_DECAY + ch and not town_roads.beacon_keeps(held)
 		for k in s0:
-			safety[k] = s0[k]
+			town_roads.safety[k] = s0[k]
 		bits.append("roads held=%s(-%d) free=%s(-%d) dark=-%d" % [held, dh, free, df, unlit_drop])
 	else:
 		bits.append("roads no_town_near_a_beacon")
@@ -15644,14 +15644,14 @@ func debug_pace6() -> void:
 		bits.append("hob none")
 	# 2. Pleas
 	var lit0: Array = lit.duplicate()
-	var s0 := safety.duplicate()
+	var s0 := town_roads.safety.duplicate()
 	var v0 := visited.duplicate()
 	var day0 := day
 	lit.clear()
 	var held := ""
 	for i in WPlaces.BEACONS.size():
 		for k in WPlaces.SETTLEMENTS:
-			if WPlaces.spos(k).distance_to(WPlaces.bpos(i)) < BEACON_HOLD * 0.8:
+			if WPlaces.spos(k).distance_to(WPlaces.bpos(i)) < WTownRoads.BEACON_HOLD * 0.8:
 				held = k
 				lit.append(i)
 				break
@@ -15659,84 +15659,84 @@ func debug_pace6() -> void:
 			break
 	var free := ""
 	for k in WPlaces.SETTLEMENTS:
-		if k != held and not beacon_keeps(k):
+		if k != held and not town_roads.beacon_keeps(k):
 			free = k
 			break
 	var camp_near := func(k: String) -> bool:
 		if events:
 			for id in events.active:
 				var e: Dictionary = events.active[id]
-				if e.kind == "camp" and Vector2(e.pos.x, e.pos.z).distance_to(WPlaces.spos(k)) < SAFETY_REACH + 100.0:
+				if e.kind == "camp" and Vector2(e.pos.x, e.pos.z).distance_to(WPlaces.spos(k)) < WTownRoads.SAFETY_REACH + 100.0:
 					return true
 		return false
 	var floor_ok := true
 	var pleas_ok := false
 	if free != "":
-		pleas.clear()
-		plea_day.clear()
+		town_roads.pleas.clear()
+		town_roads.plea_day.clear()
 		for k in WPlaces.SETTLEMENTS:
-			safety[k] = 60
+			town_roads.safety[k] = 60
 		visited[free] = true
-		safety[free] = SAFETY_PLEA + 1
+		town_roads.safety[free] = WTownRoads.SAFETY_PLEA + 1
 		if held != "":
 			visited[held] = true
-			safety[held] = SAFETY_PLEA + 1
-		_safety_dawn()
+			town_roads.safety[held] = WTownRoads.SAFETY_PLEA + 1
+		town_roads._safety_dawn()
 		if held != "" and not camp_near.call(held):
-			floor_ok = safety_of(held) == SAFETY_PLEA and not pleas.has(held)
-		var sent: bool = pleas.has(free) and plea_ask(free).length() > 40
+			floor_ok = town_roads.safety_of(held) == WTownRoads.SAFETY_PLEA and not town_roads.pleas.has(held)
+		var sent: bool = town_roads.pleas.has(free) and town_roads.plea_ask(free).length() > 40
 		var land := land_at(gpos(WPlaces.spos(free)))
 		var shown: Dictionary = town_plea(gpos(WPlaces.spos(free)) + Vector3(40, 0, 0))
-		var what_now: bool = sent and not shown.is_empty() and plea_ask(free) in str(shown.get("text", ""))
+		var what_now: bool = sent and not shown.is_empty() and town_roads.plea_ask(free) in str(shown.get("text", ""))
 		var wd := world_data()
 		var saved: bool = (wd.get("pleas", {}) as Dictionary).has(free) and (wd.get("plea_day", {}) as Dictionary).has(land)
 		# Its trouble, out on the roads: a band rises there as the fellowship comes near; put down, the plea is answered
-		var spot := plea_at(free)
+		var spot := town_roads.plea_at(free)
 		var spot_ok: bool = Vector2(spot.x, spot.z).distance_to(WPlaces.spos(free)) > 150.0 and not terrain.is_water(spot.x, spot.z, 2.0) \
 			and (shown.get("at", Vector3.ZERO) as Vector3).distance_to(spot) < 1.0
 		var p0 := player.global_position
 		player.place(spot + Vector3(25, 2, 0), 0.0)
 		await get_tree().create_timer(0.5).timeout
-		_pleas_tick()
-		var risen: bool = _plea_bands.has(free) and not (_plea_bands[free].foes as Array).is_empty()
-		var gift: Array = PLEA_TALES[int(pleas[free].tale)].gift if sent else [["coin", 0]]
+		town_roads._pleas_tick()
+		var risen: bool = town_roads._plea_bands.has(free) and not (town_roads._plea_bands[free].foes as Array).is_empty()
+		var gift: Array = WTownRoads.PLEA_TALES[int(town_roads.pleas[free].tale)].gift if sent else [["coin", 0]]
 		var coin0 := inv.count("coin")
 		var g0 := inv.count(str(gift[0][0]))
 		var rep0 := int(rep.get(free, 0))
 		if risen:
-			for f in _plea_bands[free].foes:
+			for f in town_roads._plea_bands[free].foes:
 				if is_instance_valid(f) and f.is_alive():
 					f.hurt(99999.0, Vector3.FORWARD)
 			await get_tree().create_timer(0.5).timeout
-			_pleas_tick()
+			town_roads._pleas_tick()
 		await get_tree().create_timer(0.3).timeout
 		player.place(p0, 0.0)
-		var paid: bool = sent and not pleas.has(free) and inv.count("coin") >= coin0 + PLEA_COIN and inv.count(str(gift[0][0])) > g0 \
-			and int(rep.get(free, 0)) >= rep0 + PLEA_REP
+		var paid: bool = sent and not town_roads.pleas.has(free) and inv.count("coin") >= coin0 + WTownRoads.PLEA_COIN and inv.count(str(gift[0][0])) > g0 \
+			and int(rep.get(free, 0)) >= rep0 + WTownRoads.PLEA_REP
 		# Dangerous again within the week: no new plea from that land till the week is out
-		safety[free] = 10
-		_pleas_check()
-		var capped: bool = not pleas.has(free) and town_plea(gpos(WPlaces.spos(free))).is_empty()
-		day += PLEA_WEEK
-		_pleas_check()
-		var again: bool = pleas.has(free)
+		town_roads.safety[free] = 10
+		town_roads._pleas_check()
+		var capped: bool = not town_roads.pleas.has(free) and town_plea(gpos(WPlaces.spos(free))).is_empty()
+		day += WTownRoads.PLEA_WEEK
+		town_roads._pleas_check()
+		var again: bool = town_roads.pleas.has(free)
 		# Nor does another land, within PLEA_GAP days of that
 		var other := ""
 		for k in WPlaces.SETTLEMENTS:
-			if land_at(gpos(WPlaces.spos(k))) != land and not beacon_keeps(k):
+			if land_at(gpos(WPlaces.spos(k))) != land and not town_roads.beacon_keeps(k):
 				other = k
 				break
 		var gap_ok := true
 		if other != "":
 			visited[other] = true
-			safety[other] = 10
-			_pleas_check()
-			gap_ok = not pleas.has(other)
-			day += PLEA_GAP
-			_pleas_check()
-			gap_ok = gap_ok and pleas.has(other)
+			town_roads.safety[other] = 10
+			town_roads._pleas_check()
+			gap_ok = not town_roads.pleas.has(other)
+			day += WTownRoads.PLEA_GAP
+			town_roads._pleas_check()
+			gap_ok = gap_ok and town_roads.pleas.has(other)
 			visited.erase(other)
-			pleas.erase(other)
+			town_roads.pleas.erase(other)
 		day = day0
 		# A town not come to sends none
 		var unseen := ""
@@ -15746,19 +15746,19 @@ func debug_pace6() -> void:
 				break
 		var quiet := true
 		if unseen != "":
-			safety[unseen] = 5
-			pleas.clear()
-			plea_day.clear()
-			_pleas_check()
-			quiet = not pleas.has(unseen)
+			town_roads.safety[unseen] = 5
+			town_roads.pleas.clear()
+			town_roads.plea_day.clear()
+			town_roads._pleas_check()
+			quiet = not town_roads.pleas.has(unseen)
 		pleas_ok = sent and what_now and saved and spot_ok and risen and paid and capped and again and gap_ok and quiet
 		bits.append("pleas town=%s sent=%s what_now=%s saved=%s spot=%s risen=%s paid=%s capped=%s again=%s gap=%s quiet=%s" % [free, sent, what_now, saved, spot_ok, risen, paid, capped, again, gap_ok, quiet])
 		bits.append("held town=%s floor=%s" % [held, floor_ok])
 	else:
 		bits.append("pleas no_free_town")
-	pleas.clear()
-	plea_day.clear()
-	safety = s0
+	town_roads.pleas.clear()
+	town_roads.plea_day.clear()
+	town_roads.safety = s0
 	visited = v0
 	lit = lit0
 	var all_ok: bool = hob_ok and floor_ok and pleas_ok
@@ -17025,7 +17025,7 @@ func debug_balance() -> void:
 func debug_city_view() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
-	var k := city_key()
+	var k := town_build.city_key()
 	var c := gpos(WPlaces.spos(k))
 	clock = 10.5
 	var at := func(p: Vector2, h: float) -> Vector3: return c + Vector3(p.x, terrain.height_at(c.x + p.x, c.z + p.y) - c.y + h, p.y)
@@ -17224,6 +17224,249 @@ func debug_uirule() -> void:
 	get_tree().quit()
 
 
+## Test: the lost one of a "Finding <name>" quest is alive (WLost). Sat hunched where they hid, they get up and
+## call out when the pilgrim comes near, and turn to face them; spoken to, the meeting goes three beats (a bandage
+## binds a hurt ankle on the way); the last reply sends them home: the step passes, they say goodbye and walk off
+## toward the giver's town, and pass from sight. Then they are home, near the one who asked, with words of their
+## own. Every sort of being lost is had, and every line is filled in.
+func debug_lostsoul() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	var o: Dictionary = {}
+	for t in 400:
+		var k: String = WPlaces.SETTLEMENTS.keys()[t % WPlaces.SETTLEMENTS.size()]
+		if WPlaces.on_shore(k):
+			continue
+		var c: Dictionary = quests._make_offer(k, r)
+		if c.kind == "find":
+			o = c
+			break
+	# The quest's id picks the sort: take one that is hurt, to see the bandage too
+	var qid := ""
+	for i in range(900, 1200):
+		if WLost.sort_of("q%d" % i) == "hurt":
+			qid = "q%d" % i
+			break
+	o.id = qid
+	o.state = "active"
+	quests.quests[qid] = o
+	quests._place_things(qid)
+	var lost = quests.finds.get(qid)
+	var made: bool = lost is WLost and is_instance_valid(lost)
+	await get_tree().create_timer(0.3).timeout
+	var sat: bool = made and lost.fig.sit > 0.9 and not lost.seen
+	# Far off: nothing. Near: they hear you, get up and turn to you
+	var at: Vector3 = lost.global_position
+	player.global_position = at + Vector3(10, 1, 0)
+	await get_tree().create_timer(2.0).timeout
+	var to: Vector3 = player.global_position - lost.global_position
+	var facing: bool = absf(angle_difference(lost.rotation.y, atan2(to.x, to.z))) < 0.3
+	var stood: bool = lost.seen and lost.fig.sit < 0.05 and is_instance_valid(lost._bubble)
+	# Spoken to: three beats, the bandage on the second
+	inv.add("bandage", 1)
+	var band0 := inv.count("bandage")
+	lost.talk()
+	var open1: bool = ui._panel_name == "meet" and str(ui._meet.say).contains("breathing")
+	(ui._meet.replies[0][1] as Callable).call()
+	var two: Array = ui._meet.replies
+	var offered_bind: bool = two.size() == 2 and str(two[1][0]).contains("bandage")
+	(two[1][1] as Callable).call()
+	var bound: bool = lost.bound and inv.count("bandage") == band0 - 1 and str(ui._meet.say).contains("Tighter") and lost.beat == 2
+	var stage0 := int(quests.quests[qid].stage)
+	(ui._meet.replies[0][1] as Callable).call()
+	await get_tree().create_timer(0.5).timeout
+	var passed: bool = int(quests.quests[qid].stage) == stage0 + 1 and ui._panel_name == "" and not quests.finds.has(qid)
+	var going: bool = is_instance_valid(lost) and lost.leaving and lost.body.collision_layer == 0
+	var bye_said: bool = is_instance_valid(lost) and is_instance_valid(lost._bubble) and lost._bubble.text.contains("Tell")
+	var p0: Vector3 = lost.global_position
+	await get_tree().create_timer(3.0).timeout
+	var tp: Vector3 = lost.town_pos
+	var walked: bool = is_instance_valid(lost) and Vector2(lost.global_position.x - tp.x, lost.global_position.z - tp.z).length() < Vector2(p0.x - tp.x, p0.z - tp.z).length() - 1.5 \
+			and lost.fig.stride > 0.5
+	# Out of sight, they are gone from the road
+	player.global_position = at + Vector3(120, 1, 0)
+	await get_tree().create_timer(0.5).timeout
+	var gone: bool = not is_instance_valid(lost)
+	# Home: near the one who asked, with their own words
+	var home = quests.homes.get(qid)
+	var giver_at: Vector3 = people[o.giver].pos if people.has(o.giver) else Vector3.INF
+	var at_home: bool = home is WTownsfolk and is_instance_valid(home) and home.global_position.distance_to(giver_at) < 6.0 \
+			and (home.lines as Array).size() == 4 and (home.lines as Array).all(func(l): return not str(l).contains("{"))
+	# Every sort, every line filled
+	var unfilled := 0
+	var sorts := {}
+	for i in 200:
+		var id := "q%d" % i
+		sorts[WLost.sort_of(id)] = true
+		var f := WLost.fills_for(self, {"id": id, "giver": o.giver, "at": o.at}, {"name": "Coll"}, at)
+		var wd: Dictionary = WLost.WORDS[WLost.sort_of(id)]
+		var all: Array = [wd.hail, wd.bye] + wd.home
+		for b in wd.beats:
+			all += b
+		for l in all:
+			if WLost.fill(str(l), f).contains("{"):
+				unfilled += 1
+	print("LOSTSOUL made=%s sat=%s stood=%s facing=%s open=%s bind=%s/%s passed=%s going=%s bye=%s walked=%s gone=%s home=%s sorts=%d unfilled=%d" %
+			[made, sat, stood, facing, open1, offered_bind, bound, passed, going, bye_said, walked, gone, at_home, sorts.size(), unfilled])
+	get_tree().quit()
+
+
+## Testing aid (under Xvfb, tools/shoot.sh): a portrait of everyone who speaks, each from three metres in front of
+## them at midday, saved as user://shot_<i>.png, and their names in order (NPCSHOTS i name). The named people,
+## a lost one of a "Finding" quest sat and stood, a squatter and the townsfolk of the first town.
+func debug_npcshots() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.fov = 50.0
+	cam.current = true
+	player.visible = false
+	hud.root.visible = false   # (the picture is of them, not of the screen's words)
+	if hud.has_method("hide"):
+		hud.hide()
+	var subjects: Array = []
+	for pid in people:
+		var e: Dictionary = people[pid]
+		if is_instance_valid(e.node):
+			subjects.append([pid, e.node])
+	# A lost one, sat and then stood
+	var o := {"id": "q901", "kind": "find", "giver": "maud", "at": "cinderwick", "state": "active", "stage": 0, "have": 0,
+		"title": "Finding Coll", "steps": [{"t": "find", "ruin": "", "name": "Coll", "text": "Find Coll at the test."}, {"t": "talk", "who": "maud", "text": "Return."}]}
+	quests.quests[o.id] = o
+	var lost := make_lost(o.id, people.maud.pos + Vector3(30, 0, 30), "Coll")
+	quests.finds[o.id] = lost
+	subjects.append(["lost_sat", lost])
+	var folk: Array = get_tree().get_nodes_in_group("townsfolk")
+	for i in mini(4, folk.size()):
+		subjects.append(["townsfolk%d" % i, folk[i]])
+	var i := 0
+	for s in subjects:
+		var n: Node3D = s[1]
+		if not is_instance_valid(n):
+			continue
+		if n is WTownsfolk:
+			n.set_process(false)
+		var p := n.global_position
+		var fwd := n.global_transform.basis.z.normalized()
+		fwd.y = 0
+		if fwd.length() < 0.1:
+			fwd = Vector3(0, 0, 1)
+		fwd = fwd.normalized()
+		# From in front, or the nearest way round to it with nothing between the camera and their face
+		for k in 8:
+			var tf := fwd.rotated(Vector3.UP, [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, PI][k])
+			if not WSteer.blocked(self, p + Vector3(0, 1.4, 0) + tf * 0.5, p + tf * 2.6 + Vector3(0, 1.4, 0)):
+				fwd = tf
+				break
+		player.global_position = p + fwd * 12.0 + Vector3(0, 40, 0)   # (far enough that the lost one does not hear)
+		cam.global_position = p + fwd * 2.6 + Vector3(0, 1.4, 0)
+		cam.look_at(p + Vector3(0, 0.95, 0), Vector3.UP)
+		await get_tree().create_timer(0.4).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("user://shot_%d.png" % i)
+		print("NPCSHOTS %d %s" % [i, s[0]])
+		i += 1
+	# The lost one stood, having heard the pilgrim
+	if is_instance_valid(lost):
+		lost.seen = true
+		await get_tree().create_timer(1.5).timeout
+		var p2 := lost.global_position
+		var f2 := lost.global_transform.basis.z.normalized()
+		cam.global_position = p2 + f2 * 3.2 + Vector3(0, 1.4, 0)
+		cam.look_at(p2 + Vector3(0, 0.95, 0), Vector3.UP)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("user://shot_%d.png" % i)
+		print("NPCSHOTS %d lost_stood" % i)
+	get_tree().quit()
+
+
+## Test: the folk keep out of walls and each other (WSteer). A wall stood up in open ground: the way through it is
+## shut and the way beside it open; a townsperson sent to the far side never walks into it; two walking at one
+## another keep apart; the pilgrim cannot walk through one; a lost one walking home goes round it.
+func debug_npcsteer() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var c: Vector3 = gpos(WPlaces.spos("cinderwick")) + Vector3(260, 0, 0)
+	c.y = terrain.height_at(c.x, c.z)
+	player.global_position = c + Vector3(0, 1, -12)
+	# A wall 8 m long, 3 high, across the x axis at c
+	var wall := StaticBody3D.new()
+	wall.collision_layer = 1
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(8.0, 3.0, 0.4)
+	cs.shape = bs
+	wall.add_child(cs)
+	add_child(wall)
+	wall.global_position = c + Vector3(0, 1.5, 0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var a := c + Vector3(0, 0, -5)
+	var b := c + Vector3(0, 0, 5)
+	var shut: bool = not WSteer.way_clear(self, a, b)
+	var open: bool = WSteer.way_clear(self, a + Vector3(6, 0, 0), b + Vector3(6, 0, 0))
+	var inside: bool = not WSteer.open_spot(self, c)
+	# A townsperson told to go to the far side, again and again: never in the wall
+	var f := WTownsfolk.new().setup(self, a, 0.5, 31)
+	add_child(f)
+	f.global_position = a
+	var crossed := 0
+	var t := 0.0
+	while t < 12.0:
+		if f._wait <= 0.0 and f._to.distance_to(b) > 1.0:
+			f._to = b   # (as if it had chosen the far side, the way _pick does)
+			f._probe_t = 0.0
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var lp := f.global_position - c
+		if absf(lp.x) < 4.0 and absf(lp.z) < 0.3:
+			crossed += 1
+	# Two walking at one another
+	var g1 := WTownsfolk.new().setup(self, c + Vector3(12, 0, -4), 0.5, 41)
+	var g2 := WTownsfolk.new().setup(self, c + Vector3(12, 0, 4), 0.5, 42)
+	add_child(g1)
+	add_child(g2)
+	g1.global_position = c + Vector3(12, 0, -4)
+	g2.global_position = c + Vector3(12.2, 0, 4)
+	var closest := INF
+	t = 0.0
+	while t < 8.0:
+		g1._wait = 0.0
+		g2._wait = 0.0
+		g1._to = c + Vector3(12.2, 0, 6)
+		g2._to = c + Vector3(12, 0, -6)
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		closest = minf(closest, Vector2(g1.global_position.x - g2.global_position.x, g1.global_position.z - g2.global_position.z).length())
+	var solid: bool = (g1._body.collision_layer & 1) == 1
+	# A lost one sent home through the wall
+	var o := {"id": "q902", "kind": "find", "giver": "maud", "at": "cinderwick", "state": "active", "stage": 0, "have": 0,
+		"title": "Finding Coll", "steps": [{"t": "find", "ruin": "", "name": "Coll", "text": "Find Coll at the test."}, {"t": "talk", "who": "maud", "text": "Return."}]}
+	quests.quests[o.id] = o
+	var lost: WLost = make_lost(o.id, a, "Coll")
+	lost.town_pos = b + Vector3(0, 0, 40)
+	lost.sort = "hiding"
+	await get_tree().process_frame
+	lost.leave()
+	var in_wall := 0
+	t = 0.0
+	player.global_position = c + Vector3(-12, 1, 0)
+	while t < 14.0 and is_instance_valid(lost):
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var lp2 := lost.global_position - c
+		if absf(lp2.x) < 4.0 and absf(lp2.z) < 0.3:
+			in_wall += 1
+	var round_ok: bool = is_instance_valid(lost) and lost.global_position.z > c.z + 1.0
+	print("NPCSTEER shut=%s open=%s inside=%s crossed=%d closest=%.2f solid=%s lost_in_wall=%d round=%s" % [shut, open, inside, crossed, closest, solid, in_wall, round_ok])
+	get_tree().quit()
+
+
 ## Picture aid: Cinderwick's houses from its own kit (WTownKit). VIEW=far (from 50 m, a little raised),
 ## near (before the boiling house's door), street (from the fire), night (near, after dark), back (the chimney).
 ## SHOT_OUT is the picture. Prints how many houses came from the kit and how many draws they cost.
@@ -17280,7 +17523,15 @@ func debug_townkitshot() -> void:
 		for si in am.get_surface_count():
 			if am.surface_get_material(si) == wall_m or (mi as MeshInstance3D).get_surface_override_material(si) == wall_m or (mi as MeshInstance3D).material_override == wall_m:
 				drawn = true
-	print("TOWNKIT houses=%d kit_houses=%d drawn=%s boil=%s" % [houses, WTownKit.built.size(), str(drawn), str(not bh.is_empty())])
+	var kit_n: Dictionary = WTownKit.count
+	# Saint Hesk's: the inner ward's houses and the quarters' (the archive), each from Hesk's kit
+	var hk := town_build.city_key()
+	var hesk_houses := 0
+	for b in town_build._town_plan(hk) + town_build._city_plan(hk):
+		if b.kind == "house":
+			hesk_houses += 1
+	print("TOWNKIT houses=%d kit_houses=%d drawn=%s boil=%s hesk=%s" % [houses, int(kit_n.get(k, 0)), str(drawn), str(not bh.is_empty()),
+		str(hesk_houses > 0 and int(kit_n.get(hk, 0)) == hesk_houses)])
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
@@ -17686,4 +17937,117 @@ func debug_chatter() -> void:
 	var heard: Dictionary = ch._heard.get("cinderwick", {})
 	print("CHATTER same=%s town=%s child=%s hawker=%s head=%s started=%s said=%s spoke=%s faced=%s most=%d heard=%d" % [
 		same, town_ok, child_ok, hawker_ok, on_head, ch.started >= 1, ch.said >= 3, spoke, faced, most, heard.size()])
+	get_tree().quit()
+
+
+## Testing aid: every way the found can speak has its recording named in the voices' manifest: for many "find"
+## quests (every sort, many givers and places), each piece of each line, filled in as WLost fills it, is a line of
+## that sort's voice. And at home they keep the voice they spoke in out in the waste.
+func debug_lostvoice() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var have := {}
+	var m = JSON.parse_string(FileAccess.get_file_as_string("res://tools/voices/manifest.json"))
+	for l in m.lines:
+		have[str(l.id)] = true
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var checked := 0
+	var missing: Array = []
+	var sorts := {}
+	for t in 300:
+		var k: String = WPlaces.SETTLEMENTS.keys()[t % WPlaces.SETTLEMENTS.size()]
+		var o: Dictionary = quests._make_offer(k, r)
+		if o.kind != "find":
+			continue
+		var qid := "q%d" % (2000 + t)
+		var sort := WLost.sort_of(qid)
+		sorts[sort] = true
+		var s: Dictionary = {}
+		for st in o.steps:
+			if str(st.get("t", "")) == "find":
+				s = st
+		var at := Vector3(r.randf_range(-900, 900), 0, r.randf_range(-900, 900))
+		var q2: Dictionary = o.duplicate()
+		q2.id = qid
+		var f := WLost.fills_for(self, q2, s, at)
+		var w: Dictionary = WLost.WORDS[sort]
+		var texts: Array = [w.hail, w.bye] + w.home + WLost.HOME_ALL
+		for b in w.beats:
+			texts.append(b[0])
+		if w.has("bind"):
+			texts.append(w.bind)
+		for tx in texts:
+			for p in WVoices.pieces(WLost.fill(str(tx), f)):
+				checked += 1
+				if not have.has(WVoices.clip_id("lost." + sort, p)):
+					missing.append(p)
+	var tf := WTownsfolk.new().setup(self, player.global_position + Vector3(3, 0, 0), 2.0, 99)
+	tf.voice_id = "lost.hiding"
+	tf.lines = ["You walked straight in. I still think about that."]
+	add_child(tf)
+	var home_voice: bool = tf._voice.voice == "lost.hiding" and tf.crowd.is_empty()
+	print("LOSTVOICE sorts=%d checked=%s missing=%d home_voice=%s %s" % [sorts.size(), checked > 100, missing.size(), home_voice, str(missing.slice(0, 3))])
+
+
+## Test: a Saint Hesk's townhouse (WTownKit.hesk_house), built in the air over the pilgrim: walked up its stair
+## from the ground floor, the pilgrim stands on the upper floor; walked at the stair's side, it is stopped.
+func debug_heskstair() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var results := []
+	for spec in [[6.0, 6.0, 11], [9.0, 6.0, 12], [6.0, 9.0, 15]]:
+		var W: float = spec[0]
+		var D: float = spec[1]
+		var base: Vector3 = player.global_position + Vector3(0, 80, 0)
+		var n := Node3D.new()
+		add_child(n)
+		n.global_position = base
+		var fb := StaticBody3D.new()
+		n.add_child(fb)
+		builder._part(n, fb, Vector3(W + 0.4, 1.0, D + 0.4), Vector3(0, -0.52, 0), _m.stone, false)
+		var rr := RandomNumberGenerator.new()
+		rr.seed = int(spec[2])
+		WTownKit.hesk_house(town_build, "hesk", n, fb, W, D, 0.0, rr)
+		WTownKit.hesk_inside(town_build, n, W, D, rr)
+		var s: float = n.get_meta("hesk_stair")
+		var st := WTownKit._hesk_stair(W, D, s)
+		var zc: float = (float(st[2]) + float(st[3])) * 0.5
+		await get_tree().physics_frame
+		# Up the stair
+		player.place(base + Vector3(float(st[0]) - s * 0.7, 0.3, zc), 0.0)
+		player.yaw = atan2(-s, 0.0)
+		player.rotation.y = player.yaw
+		await get_tree().create_timer(0.4).timeout
+		Input.action_press("move_forward")
+		var t := 0.0
+		var up := false
+		while t < 6.0:
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+			var lp: Vector3 = player.global_position - base
+			if lp.y > WTownKit.HK_FLOOR - 0.1 and s * lp.x > s * float(st[1]) + 0.2:
+				up = true
+				break
+		Input.action_release("move_forward")
+		await get_tree().create_timer(0.5).timeout
+		var lp2: Vector3 = player.global_position - base
+		var stays: bool = lp2.y > WTownKit.HK_FLOOR - 0.1
+		# Into the stair's side from the room: stopped by it
+		player.place(base + Vector3((float(st[0]) + float(st[1])) * 0.5, 0.3, float(st[3]) + 1.2), 0.0)
+		player.yaw = 0.0
+		player.rotation.y = 0.0
+		await get_tree().create_timer(0.4).timeout
+		Input.action_press("move_forward")
+		await get_tree().create_timer(1.5).timeout
+		Input.action_release("move_forward")
+		var lp3: Vector3 = player.global_position - base
+		var blocked: bool = lp3.z > float(st[3]) - 0.05 or lp3.y > 0.5
+		results.append("%s/%s/%s" % [str(up), str(stays), str(blocked)])
+		print("HESKSTAIR_ONE W=%.0f D=%.0f s=%.0f end=%s side_end=%s" % [W, D, s, str(lp2), str(lp3)])
+		n.queue_free()
+		await get_tree().physics_frame
+	print("HESKSTAIR %s" % " ".join(results))
 	get_tree().quit()

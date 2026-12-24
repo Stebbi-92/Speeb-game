@@ -43,8 +43,8 @@ const WALL_PLAIN := 0.12       ## the chance, on a plain night from the third, t
 const WALL_PER_REP := 5        ## a standing for each this many put down at the wall, up to WALL_REP_MAX
 const WALL_REP_MAX := 3
 
-const FRIEND := 5              ## standing for the stable (as Wasteland.HONOUR_FRIEND)
-const WARDEN := 12             ## and for the warden's lamps (as Wasteland.HONOUR_WARDEN)
+const FRIEND := 5              ## standing for the stable (as WTownRoads.HONOUR_FRIEND)
+const WARDEN := 12             ## and for the warden's lamps (as WTownRoads.HONOUR_WARDEN)
 const LAMPS_REACH := 20.0      ## the warden's lamps carry a town's watch this much further
 
 
@@ -72,7 +72,7 @@ func talk_options(pid: String) -> Array:
 			out.append(["Will the night come to the wall?", func(): return captain(k)])
 		"pitmaster":
 			out.append(["Put me in the pit.", func(): return pit_ask()])
-	if role == "smith" or (role == "trader" and not w._town_has_role(k, "smith")):
+	if role == "smith" or (role == "trader" and not w.town_roads._town_has_role(k, "smith")):
 		var cost := care_cost()
 		if cost > 0:
 			out.append(["See to my guns. (%d salt)" % cost, func(): return care(k)])
@@ -93,10 +93,10 @@ func talk_options(pid: String) -> Array:
 
 
 ## Whether this one of the city's quarters turns the fellowship away: the cast-out are not served there until the
-## little towns speak for them (Wasteland.city_earned).
+## little towns speak for them (WTownBuild.city_earned).
 func refuses(pid: String) -> bool:
 	var pd: Dictionary = WPlaces.PEOPLE.get(pid, {})
-	return bool(pd.get("city", false)) and not w.city_earned()
+	return bool(pd.get("city", false)) and not w.town_build.city_earned()
 
 
 const REFUSALS := [
@@ -137,7 +137,7 @@ func archive() -> String:
 func captain(k: String) -> String:
 	if w.night:
 		return "\"It is already night. Get on the wall or get under a roof.\""
-	var will: bool = w.safety_of(k) < w.SAFETY_PLEA
+	var will: bool = w.town_roads.safety_of(k) < WTownRoads.SAFETY_PLEA
 	return ("\"Tonight? The roads are bad enough that something will try the gates. If you are inside, be on the wall when the bell goes. The city remembers who was.\"" if will
 		else "\"Most nights the wall is quiet. Not all. When our bell rings after dark, come up. The city remembers who was there.\"")
 
@@ -149,7 +149,7 @@ var wall_at := {}          ## the towns the night has come to: key -> the night 
 ## are on; or out of doors in a town the night has come to, till dawn (under a roof one is let be). armed: asked for
 ## a gun in the hand, which there comes off safe only with a foe near.
 func fight_at(p: Vector3, armed := false) -> bool:
-	if pit_on and w.city_pit != Vector3.INF and p.distance_to(w.city_pit) < 12.0:
+	if pit_on and w.town_build.city_pit != Vector3.INF and p.distance_to(w.town_build.city_pit) < 12.0:
 		return true
 	if not w.night or wall_at.is_empty():
 		return false
@@ -174,21 +174,21 @@ func pit_ask() -> String:
 
 ## The host, each second: the pit's rounds, one after another, while the fighter stays in it.
 func host_pit(_delta: float) -> void:
-	if _pit.is_empty() or w.city_pit == Vector3.INF:
+	if _pit.is_empty() or w.town_build.city_pit == Vector3.INF:
 		return
 	var who: Node3D = null
 	for t in w.targets():
 		if w.pid_of(t) == int(_pit.by):
 			who = t
 	_pit.t = float(_pit.get("t", 0.0)) + 1.0
-	if who == null or (float(_pit.t) > 30.0 and who.global_position.distance_to(w.city_pit) > 14.0) or w.night:
+	if who == null or (float(_pit.t) > 30.0 and who.global_position.distance_to(w.town_build.city_pit) > 14.0) or w.night:
 		for e in _pit.foes:
 			if is_instance_valid(e):
 				e.die(false)
 		w.shared("_w_town", ["pit_over", [int(_pit.by), false]])
 		_pit = {}
 		return
-	if float(_pit.t) < 20.0 or who.global_position.distance_to(w.city_pit) > 12.0 and int(_pit.round) == 0:
+	if float(_pit.t) < 20.0 or who.global_position.distance_to(w.town_build.city_pit) > 12.0 and int(_pit.round) == 0:
 		return   # time to walk there, and in
 	var live: Array = (_pit.foes as Array).filter(func(e): return is_instance_valid(e) and e.is_alive())
 	if not live.is_empty():
@@ -198,10 +198,10 @@ func host_pit(_delta: float) -> void:
 		_pit = {}
 		return
 	_pit.round = int(_pit.round) + 1
-	var roster: Array = w.forms_at(w.city_pit)
+	var roster: Array = w.forms_at(w.town_build.city_pit)
 	var foes: Array = []
 	for i in 2 + int(_pit.round) * 2:
-		var e = w._spawn_near(roster[randi() % roster.size()], w.city_pit, 3.0, 7.0, true)
+		var e = w._spawn_near(roster[randi() % roster.size()], w.town_build.city_pit, 3.0, 7.0, true)
 		if e:
 			e.set_meta("raid", true)
 			if e.has_method("seek"):
@@ -213,7 +213,7 @@ func host_pit(_delta: float) -> void:
 
 func _has_any(k: String, roles: Array) -> bool:
 	for r in roles:
-		if w._town_has_role(k, r):
+		if w.town_roads._town_has_role(k, r):
 			return true
 	return false
 
@@ -383,7 +383,7 @@ func caravan_today() -> Dictionary:
 			a = b
 			b = t2
 			pts.reverse()
-		if w.safety_of(a) < 60:
+		if w.town_roads.safety_of(a) < 60:
 			continue
 		var length := 0.0
 		for i in pts.size() - 1:
@@ -498,7 +498,7 @@ func on_shared(op: String, args: Array) -> void:
 			if Net.authority() and _pit.is_empty():
 				_pit = {"round": 0, "foes": [], "by": int(args[0]), "t": 0.0}
 		"pit_round":
-			if not Net.dedicated and w.player and w.player.global_position.distance_to(w.city_pit) < 40.0:
+			if not Net.dedicated and w.player and w.player.global_position.distance_to(w.town_build.city_pit) < 40.0:
 				w.hud.notify("Round %d. The crowd stamps on the boards." % int(args[0]))
 				w.sfx("thud", -2, null, 0.6)
 		"pit_over":
@@ -507,7 +507,7 @@ func on_shared(op: String, args: Array) -> void:
 				if bool(args[1]):
 					w.give([["coin", PIT_COIN], ["fittings_fine", 1]])
 					w.hud.notify("You walk out of the pit on your own feet. Sule pays you %d coin and a fine fitting." % PIT_COIN)
-					w.shared("_w_town_rep", [Net.my_name(), w.city_key(), 1])
+					w.shared("_w_town_rep", [Net.my_name(), w.town_build.city_key(), 1])
 				else:
 					w.hud.notify("You left the pit. The crowd boos, and Sule keeps the purse.")
 		"wall":
@@ -604,7 +604,7 @@ var _wall_night := -1
 
 ## Whether the night comes to this town's wall tonight: its roads dangerous, the great night, or now and then.
 func wall_night(k: String) -> bool:
-	if w.safety_of(k) < w.SAFETY_PLEA or not w.great.is_empty():
+	if w.town_roads.safety_of(k) < WTownRoads.SAFETY_PLEA or not w.great.is_empty():
 		return true
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("wall:%s:%s:%d" % [w.world_seed, k, w.nights])
