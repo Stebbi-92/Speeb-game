@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import re
 import os
 import shutil
 import subprocess
@@ -73,7 +74,8 @@ class Job:
         f.flush()
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
         self.proc = subprocess.Popen(args, cwd=str(HERE), stdout=f, stderr=subprocess.STDOUT,
-                                     env={**os.environ, "PYTHONIOENCODING": "utf-8"}, creationflags=flags)
+                                     env={**os.environ, "PYTHONIOENCODING": "utf-8", "TQDM_DISABLE": "1"},
+                                     creationflags=flags)   # the model's own progress bars would bury the log
 
     def _watch(self):
         """Keeps a recording job going for days: a fresh start after a hand-over or a hang at once, after a crash in
@@ -153,10 +155,13 @@ class Job:
         with open(self.log, "rb") as f:
             f.seek(0, 2)
             size = f.tell()
-            f.seek(max(0, size - 20000))
+            f.seek(max(0, size - 400000))
             text = f.read().decode("utf-8", "replace")
-        # progress bars rewrite one line with \r: keep the last state of each
+        # Progress bars (the model's, from a run started elsewhere) rewrite one line with \r: keep the last state
+        # of each, and leave out lines that are only a bar, so the renderer's own messages stay in view
+        bar = re.compile(r"^\s*\d+%\|.*\|\s*\d+/\d+")
         lines = [ln.split("\r")[-1] for ln in text.split("\n")]
+        lines = [ln for ln in lines if not bar.match(ln)]
         return "\n".join(lines[-n:])
 
 
