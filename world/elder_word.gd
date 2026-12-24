@@ -84,9 +84,9 @@ func talk_options(pid: String) -> Array:
 	var k := str(WPlaces.PEOPLE.get(pid, {}).get("at", ""))
 	if not WPlaces.SETTLEMENTS.has(k) or speaker(k) != pid:
 		return []
-	return [[ASK_SAFE, func(): return status(k), "talk"],
-		[ASK_BETTER, func(): return better(k), "talk"],
-		[ASK_ROADS, func(): return roads(k), "talk"]]
+	return [[ASK_SAFE, func(): return status(k), "safety"],
+		[ASK_BETTER, func(): return better(k), "safety"],
+		[ASK_ROADS, func(): return roads(k), "safety"]]
 
 
 # ------------------------------------------------------------------ what is so now

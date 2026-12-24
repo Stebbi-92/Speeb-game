@@ -18130,6 +18130,15 @@ func debug_elderword() -> void:
 			if not p in says:
 				loose += 1
 				print("ELDERWORD loose: ", p)
+	# In the talk window the three asks fold into one line, so a short menu stays short
+	ui.open_dialogue("maud")
+	await get_tree().process_frame
+	var top: Array = ui.talk_lines().map(func(l): return str(l[0]))
+	var folded: bool = top.filter(func(x): return x.begins_with("The town's safety  (3)")).size() == 1 and not WElderWord.ASK_SAFE in top
+	ui._talk_open("safety")
+	var inside: Array = ui.talk_lines().map(func(l): return str(l[0]))
+	ui.close_all()
+	print("ELDERWORD menu folded=%s inside=%s" % [folded, inside == [WElderWord.ASK_SAFE, WElderWord.ASK_BETTER, WElderWord.ASK_ROADS]])
 	print(all_safe)
 	print(some)
 	print("ELDERWORD who=%s asked=%s not_tobin=%s low=%s wall=%s high=%s roads=%d/%d safe=%s camp=%s do_camp=%s some=%s shore=%s loose=%d" % [

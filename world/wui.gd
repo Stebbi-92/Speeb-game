@@ -3121,8 +3121,9 @@ func _talk(text: String) -> void:
 ## into work, the town's services, talk and trade. A short list is shown whole; past TALK_FLAT lines, every
 ## group of two or more folds into one line that opens it, so no list is longer than the number keys reach.
 const TALK_FLAT := 9
-const TALK_GROUPS := ["work", "services", "talk", "trade"]
-const TALK_GROUP_NAMES := {"work": "Work and notices", "services": "The town's services", "talk": "Talk", "trade": "Trade"}
+const TALK_GROUPS := ["work", "services", "talk", "safety", "trade"]
+const TALK_GROUP_NAMES := {"work": "Work and notices", "services": "The town's services", "talk": "Talk", "safety": "The town's safety", "trade": "Trade"}
+const TALK_FOLDED := ["safety"]   ## groups that fold into one line even in a short menu (the elder's three asks of WElderWord)
 
 var _talk_group := ""      ## the group open in the talk menu; "" is the top
 var _talk_head: Label      ## the group's name over its list (or a refusal)
@@ -3134,7 +3135,7 @@ func talk_menu() -> Dictionary:
 	var pd: Dictionary = WPlaces.PEOPLE[_talking]
 	var at := str(pd.get("at", ""))
 	var said := func(cb: Callable): return func(): _talk(cb.call())
-	var m := {"pinned": [], "work": [], "services": [], "talk": [], "trade": []}
+	var m := {"pinned": [], "work": [], "services": [], "talk": [], "safety": [], "trade": []}
 	for o in w.quests.talk_options(_talking) + (w.afterward.talk_options(_talking) if w.afterward else []):
 		m.pinned.append([o[0], said.call(o[1]), GOLD])
 	var offers: int = w.quests.offers_from(_talking).size()
@@ -3159,13 +3160,20 @@ func talk_lines(m := {}) -> Array:
 		return m.get(_talk_group, [])
 	var all: Array = m.pinned.duplicate()
 	for g in TALK_GROUPS:
-		all += m[g]
-	if all.size() <= TALK_FLAT:
+		all += m.get(g, [])
+	var folds := TALK_GROUPS.filter(func(g): return g in TALK_FOLDED and m.get(g, []).size() > 1)
+	if all.size() <= TALK_FLAT and folds.is_empty():
 		return all
+	var folded_away := 0
+	for g in folds:
+		folded_away += m[g].size() - 1
+	var flat: bool = all.size() - folded_away <= TALK_FLAT
 	var top: Array = m.pinned.duplicate()
 	for g in TALK_GROUPS:
-		var l: Array = m[g]
-		if l.size() == 1:
+		var l: Array = m.get(g, [])
+		if flat and not g in folds:
+			top += l
+		elif l.size() == 1:
 			top.append(l[0])
 		elif l.size() > 1:
 			top.append(["%s  (%d)" % [TALK_GROUP_NAMES[g], l.size()], _talk_open.bind(g), PALE])
