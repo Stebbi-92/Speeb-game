@@ -17224,6 +17224,69 @@ func debug_uirule() -> void:
 	get_tree().quit()
 
 
+## Picture aid: Cinderwick's houses from its own kit (WTownKit). VIEW=far (from 50 m, a little raised),
+## near (before the boiling house's door), street (from the fire), night (near, after dark), back (the chimney).
+## SHOT_OUT is the picture. Prints how many houses came from the kit and how many draws they cost.
+func debug_townkitshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var k := "cinderwick"
+	var c := gpos(WPlaces.spos(k))
+	var view := OS.get_environment("VIEW") if OS.get_environment("VIEW") != "" else "near"
+	clock = 21.5 if view == "night" else (float(OS.get_environment("HOUR")) if OS.get_environment("HOUR") != "" else 10.0)
+	var bh: Dictionary = {}
+	var houses := 0
+	for b in _town_plan(k):
+		if WTownKit.is_boil(self, k, b):
+			bh = b
+		if b.kind == "house":
+			houses += 1
+	var at := c + Vector3(bh.off.x, 0, bh.off.y)
+	at.y = terrain.height_at(at.x, at.z)
+	var front := Vector3(0, 0, 1).rotated(Vector3.UP, float(bh.yaw))
+	var side := front.cross(Vector3.UP)
+	var eye := at
+	var aim := at + Vector3(0, 3.0, 0)
+	match view:
+		"far":
+			eye = at + front * 46.0 + side * 18.0 + Vector3(0, 7.0, 0)
+			aim = at + Vector3(0, 4.0, 0)
+		"street":
+			eye = c + (at - c).normalized() * 3.0 + Vector3(0, 1.7, 0)
+			aim = at + Vector3(0, 3.5, 0)
+		"back":
+			eye = at - front * 14.0 + side * 6.0 + Vector3(0, 1.7, 0)
+			aim = at + Vector3(0, 7.0, 0) - front * 3.0
+		_:
+			eye = at + front * 9.0 + side * 3.5 + Vector3(0, 1.7, 0)
+			aim = at + Vector3(0, 2.2, 0)
+	if view != "far":
+		eye.y = maxf(eye.y, terrain.height_at(eye.x, eye.z) + 1.7)
+	player.place(eye, 0.0)
+	if view == "far":
+		player.set_physics_process(false)
+	_debug_aim(aim)
+	for i in 90:
+		await get_tree().process_frame
+	_debug_aim(aim)
+	# The town's still pieces are gathered into a mesh per material (WBatch), so the houses are counted as
+	# built, and the kit's wall drawn if some gathered mesh carries its material
+	var wall_m: Material = WTownKit.mats(k).wall
+	var drawn := false
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var am: Mesh = (mi as MeshInstance3D).mesh
+		if am == null:
+			continue
+		for si in am.get_surface_count():
+			if am.surface_get_material(si) == wall_m or (mi as MeshInstance3D).get_surface_override_material(si) == wall_m or (mi as MeshInstance3D).material_override == wall_m:
+				drawn = true
+	print("TOWNKIT houses=%d kit_houses=%d drawn=%s boil=%s" % [houses, WTownKit.built.size(), str(drawn), str(not bh.is_empty())])
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
+	get_tree().quit()
+
+
 ## Test: the home tales (0.42). Each is offered with the fire that opens what it teaches, and each "home" step
 ## passes when the thing is done at the camp: a snug camp, a bed and chest, a meal, a rest; a second bed, comfort,
 ## a settler; a planter sown and taken in, grain grown; a coop, birds loosed, fed, guarded, eggs, a sitting, a
