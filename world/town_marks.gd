@@ -10,12 +10,14 @@ extends RefCounted
 ## The Quiet Kiln: the bottle kiln, always smoking, and its drying yard of jars on racks.
 ## Mourner's Rest: the graveyard behind its lych-gate, the bell on its frame, rows of white markers.
 ## Gallowmere: the Wardens' dark chapel, its squat tower beside it where the Fen's bell hangs.
+## Ember Hollow: the pit-head: its frame and wheel over the railed shaft lit orange from below, the winding house.
 
 const MARKS := {
 	"lanternwell": 8.5,
 	"kiln": 7.5,
 	"mourners": 7.5,
 	"gallowmere": 7.5,
+	"emberhollow": 7.5,
 }
 
 const T := WTownKit.T
@@ -43,6 +45,8 @@ static func door_in(k: String) -> Vector3:
 			return Vector3(0, 0, 4.6)
 		"gallowmere":
 			return Vector3(0.8, 0, 4.2)
+		"emberhollow":
+			return Vector3(1.9, 0, 4.3)
 	return Vector3.INF
 
 
@@ -59,6 +63,8 @@ static func build(w, k: String, n: Node3D, fb: StaticBody3D, rr: RandomNumberGen
 			_graveyard(w, k, n, fb, m, rr)
 		"gallowmere":
 			_dark_chapel(w, k, n, fb, m, rr)
+		"emberhollow":
+			_pit_head(w, k, n, fb, m, rr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m.commit(WTownKit.mats(k))
 	mi.name = "Mark"
@@ -794,3 +800,137 @@ static func _dark_chapel(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.
 	tl.omni_range = 3.5
 	tl.position = Vector3(tx, 2.2, tz)
 	n.add_child(tl)
+
+
+# ------------------------------------------------------------------ Ember Hollow
+
+## The pit-head: a lattice frame of sooted timber nine metres over the shaft, the great wheel at its head, its
+## rope running down to the drum in the winding house. The shaft is railed all round and grated over, the glow
+## of the deep coming up orange through the bars. The winding house is a shed of coal-black stone under rusted
+## iron, its door toward the hearth. Inside are the drum, its brake lever, the stove and the tally board.
+static func _pit_head(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.Mesher, rr: RandomNumberGenerator) -> void:
+	var sty: Dictionary = WTownKit.PLAIN[k]
+	var T := WTownKit.T
+	# the shaft
+	var sc := Vector3(-2.6, 0, -2.6)
+	var sh := 1.1
+	var sg := minf(float(w._ground_under(n, sc)), 0.0)
+	slab(w, n, m, fb, sc.x - sh - 0.5, sc.x + sh + 0.5, sc.z - sh - 0.5, sc.z + sh + 0.5, "beam4", rr)
+	for i in 4:
+		var bs := Basis(Vector3.UP, i * PI * 0.5)
+		var e: Vector3 = sc + bs * Vector3(0, 0, sh + 0.2)
+		m.cbox(Transform3D(bs, e + Vector3(0, 0.15, 0)), Vector3(2.0 * sh + 0.8, 0.3, 0.4), 0.03, "beam", rr.randf())
+		m.cbox(Transform3D(bs, e + Vector3(0, 1.05, 0)), Vector3(2.0 * sh + 0.6, 0.08, 0.08), 0.01, "beam2", rr.randf())
+		m.cbox(Transform3D(bs, e + Vector3(0, 0.65, 0)), Vector3(2.0 * sh + 0.6, 0.06, 0.06), 0.01, "beam2", rr.randf())
+		WTownKit.fb_box(fb, Vector3(2.0 * sh + 0.8, 1.1, 0.4) if i % 2 == 0 else Vector3(2.0 * sh + 0.8, 1.1, 0.4), e + Vector3(0, 0.55, 0))
+	for cx in [-1.0, 1.0]:
+		for cz in [-1.0, 1.0]:
+			m.cbox(Transform3D(Basis(), sc + Vector3(cx * (sh + 0.2), 0.6, cz * (sh + 0.2))), Vector3(0.12, 1.2, 0.12), 0.02, "beam", rr.randf())
+	for i in 9:
+		m.cbox(Transform3D(Basis(), sc + Vector3(-sh + 0.1 + i * (2.0 * sh - 0.2) / 8.0, 0.02, 0)), Vector3(0.05, 0.05, 2.0 * sh), 0.0, "boards_a")
+	m.cbox(Transform3D(Basis(), sc + Vector3(0, 0.0, 0)), Vector3(2.0 * sh, 0.05, 0.06), 0.0, "boards_a")
+	var glow := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2.0 * sh, 2.0 * sh)
+	glow.mesh = qm
+	var em := StandardMaterial3D.new()
+	em.albedo_color = Color(0.9, 0.35, 0.1)
+	em.emission_enabled = true
+	em.emission = Color(1.0, 0.4, 0.12)
+	em.emission_energy_multiplier = 2.2
+	glow.material_override = em
+	glow.rotation.x = -PI * 0.5
+	glow.position = sc + Vector3(0, -0.5, 0)
+	n.add_child(glow)
+	var gl := OmniLight3D.new()
+	gl.light_color = Color(1.0, 0.45, 0.15)
+	gl.light_energy = 1.8
+	gl.omni_range = 8.0
+	gl.position = sc + Vector3(0, 0.3, 0)
+	n.add_child(gl)
+	# the frame over it, its wheel, its back-stays raking toward the winding house
+	lattice(w, n, m, fb, sc, 3.4, 1.3, 9.0, 1.5, "beam", 0.22, rr)
+	var top := sc + Vector3(0, 9.0, 0)
+	m.cbox(Transform3D(Basis(), top + Vector3(0, 0.1, 0)), Vector3(1.6, 0.24, 1.6), 0.03, "beam4", rr.randf())
+	var wr := 1.25
+	var wc := top + Vector3(0, 0.25 + wr, 0)
+	var wb := Basis(Vector3.UP, atan2(4.6, 4.3))   # the wheel turned toward the drum
+	for i in 16:
+		var a := i * TAU / 16.0
+		var p := wc + wb * Vector3(cos(a) * wr, sin(a) * wr, 0)
+		m.cbox(Transform3D(wb * Basis(Vector3.BACK, a + PI * 0.5), p), Vector3(2.0 * wr * sin(PI / 16.0) + 0.04, 0.14, 0.16), 0.02, "boards_a", rr.randf())
+	for i in 4:
+		var a := i * PI / 4.0
+		_beam(m, wc + wb * Vector3(cos(a) * wr, sin(a) * wr, 0), wc - wb * Vector3(cos(a) * wr, sin(a) * wr, 0), 0.07, "boards_a", rr)
+	m.cbox(Transform3D(wb, wc), Vector3(0.24, 0.24, 0.5), 0.03, "boards_a", rr.randf())
+	for sx in [-1.0, 1.0]:
+		_beam(m, top + wb * Vector3(0, 0.1, sx * 0.3), wc + wb * Vector3(0, 0, sx * 0.3), 0.16, "beam", rr)
+	var drum := Vector3(2.8, 1.1, 2.2)
+	for sx in [-0.7, 0.7]:
+		var foot := sc + Vector3(2.4, 0, 2.4) + Vector3(sx, 0, -sx) * 0.9
+		var fg := float(w._ground_under(n, foot)) - 0.2
+		_beam(m, foot + Vector3(0, fg, 0), top + Vector3(sx * 0.5, -0.4, -sx * 0.5), 0.2, "beam", rr)
+	# the rope, from the wheel's rim down to the drum through the shed's front wall
+	m.cbox(Transform3D(Basis(), wc + Vector3(0, -wr - 0.2, 0)), Vector3(0.04, 2.0 * wr, 0.04), 0.0, "beam2")
+	_beam(m, wc + wb * Vector3(0, wr, 0), drum + Vector3(0, 0.45, 0), 0.04, "beam2", rr)
+	m.cbox(Transform3D(Basis(), sc + Vector3(0, 4.5, 0)), Vector3(0.04, 8.5, 0.04), 0.0, "beam2")
+	# the winding house: four walls, a door toward the hearth, a window, a lean-to roof of rusted iron
+	var hx := 2.8
+	var hz := 2.6
+	var hw := 1.9
+	var hd := 1.7
+	slab(w, n, m, fb, hx - hw - T * 0.5 - 0.1, hx + hw + T * 0.5 + 0.1, hz - hd - T * 0.5 - 0.1, hz + hd + T * 0.5 + 0.1, "beam4", rr)
+	var xo := hw + T * 0.5
+	var hf := 3.1
+	var hb := 2.6
+	var wi := [hw - WTownKit.WIN_W * 0.5 + 1.0, WTownKit.WIN_LO, WTownKit.WIN_W, WTownKit.WIN_HI - WTownKit.WIN_LO, "window"]
+	WTownKit._wall(m, fb, Vector3(hx - xo, 0, hz + hd), Vector3.RIGHT, Vector3.BACK, 2.0 * xo, 0.0, [[xo - 0.9 - DOOR_W * 0.5, 0.0, DOOR_W, DOOR_H, "door"]], 0.0, "wall", hf)
+	WTownKit._wall(m, fb, Vector3(hx + xo, 0, hz - hd), Vector3.LEFT, Vector3.FORWARD, 2.0 * xo, 0.0, [], 1.3, "wall", hb)
+	for sd in [-1.0, 1.0]:
+		var st := Vector3(hx + sd * hw, 0, hz + sd * (hd - T * 0.5))
+		var al := Vector3(0, 0, -sd)
+		var L := 2.0 * hd - T
+		WTownKit._wall(m, fb, st, al, Vector3(sd, 0, 0), L, 0.0, [wi] if sd > 0.0 else [], 2.1 + sd, "wall", hb)
+		# the wedge between the back's height and the front's, under the lean-to
+		var zf := hz + hd - T * 0.5
+		var zb := hz - hd + T * 0.5
+		var x: float = hx + sd * (hw + T * 0.5)
+		var yb := hb + (hf - hb) * (zb - (hz - hd)) / (2.0 * hd)
+		var yf := hb + (hf - hb) * (zf - (hz - hd)) / (2.0 * hd)
+		for f in [1.0, -1.0]:
+			var xx: float = x if f > 0.0 else x - sd * T
+			var q := [Vector3(xx, hb, zb), Vector3(xx, hb, zf), Vector3(xx, yf, zf), Vector3(xx, yb, zb)]
+			var uv := [Vector2(zb / 4.0, 1.0 - hb / m.vh), Vector2(zf / 4.0, 1.0 - hb / m.vh), Vector2(zf / 4.0, 1.0 - yf / m.vh), Vector2(zb / 4.0, 1.0 - yb / m.vh)]
+			m.quad("wall", q, uv, Vector3(sd * f, 0, 0))
+	door(m, sty, Basis(), Vector3(hx - 0.9, 0, hz + hd), rr)
+	window(m, sty, Basis(Vector3.FORWARD, Vector3.UP, Vector3.RIGHT), Vector3(hx + hw, 0, hz + hd - T * 0.5 - float(wi[0]) - WTownKit.WIN_W * 0.5), rr)
+	var run := 2.0 * hd + T + 0.7
+	var ry0 := hb - 0.12
+	var ry1 := hf + 0.12
+	var rp := [Vector3(hx - xo - 0.3, ry0, hz - hd - T * 0.5 - 0.35), Vector3(hx + xo + 0.3, ry0, hz - hd - T * 0.5 - 0.35), Vector3(hx + xo + 0.3, ry1 + 0.08, hz + hd + T * 0.5 + 0.35), Vector3(hx - xo - 0.3, ry1 + 0.08, hz + hd + T * 0.5 + 0.35)]
+	var rw := 2.0 * xo + 0.6
+	var ruv := [Vector2(0, run / 4.0), Vector2(rw / 4.0, run / 4.0), Vector2(rw / 4.0, 0), Vector2(0, 0)]
+	var rn := Vector3(0, run, -(ry1 - ry0))
+	m.quad("roof", rp, ruv, rn)
+	m.quad("roof", rp, ruv, -rn)
+	# within: the drum on its frame, the brake lever, the stove, the tally board
+	for i in 12:
+		var a := i * TAU / 12.0
+		var p := drum + Vector3(0, cos(a) * 0.45, sin(a) * 0.45)
+		m.cbox(Transform3D(Basis(Vector3.RIGHT, a), p), Vector3(1.4, 0.04, 0.25), 0.01, "boards_a", rr.randf())
+	for sx in [-0.8, 0.8]:
+		m.cbox(Transform3D(Basis(), drum + Vector3(sx, -0.1, 0)), Vector3(0.1, 1.15, 1.1), 0.02, "beam", rr.randf())
+	m.cbox(Transform3D(Basis(Vector3.RIGHT, PI * 0.5), drum), Vector3(1.9, 0.1, 0.1), 0.01, "boards_a")
+	WTownKit.fb_box(fb, Vector3(1.8, 1.6, 1.2), drum + Vector3(0, -0.3, 0))
+	m.cbox(Transform3D(Basis(Vector3.RIGHT, -0.4), drum + Vector3(-1.05, 0.0, 0.6)), Vector3(0.07, 1.3, 0.07), 0.01, "boards_a")
+	barrel(m, fb, Vector3(hx - hw + 0.55, 0, hz - hd + 0.55), Color(0.35, 0.33, 0.3), rr)
+	m.cbox(Transform3D(Basis(), Vector3(hx + hw - 0.5, 0.45, hz - hd + 0.5)), Vector3(0.6, 0.9, 0.6), 0.04, "boards_a", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(hx + hw - 0.5, (0.9 + hb + 0.6) * 0.5, hz - hd + 0.5)), Vector3(0.16, hb - 0.3, 0.16), 0.01, "boards_a")
+	WTownKit.fb_box(fb, Vector3(0.6, 0.9, 0.6), Vector3(hx + hw - 0.5, 0.45, hz - hd + 0.5))
+	m.cbox(Transform3D(Basis(), Vector3(hx - 0.6, 1.6, hz - hd + T * 0.5 + 0.03)), Vector3(0.9, 0.6, 0.03), 0.005, "boards_b", rr.randf())
+	var hl := OmniLight3D.new()
+	hl.light_color = Color(1.0, 0.6, 0.3)
+	hl.light_energy = 0.8
+	hl.omni_range = 5.0
+	hl.position = Vector3(hx + hw - 0.5, 1.2, hz - hd + 0.9)
+	n.add_child(hl)
