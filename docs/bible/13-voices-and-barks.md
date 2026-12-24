@@ -9,7 +9,7 @@ Dec 22, 2026, grown Dec 24 · How the people of the waste sound, and the lines t
 - **Plain words.** Salt, ash, oil, bone, wood. No jargon beyond the bible’s names.
 - **Belief, not truth.** A digger does not know what the Mouth is. A bark says what its speaker believes.
 - **Never wink.** Humour comes from people, never from the world winking at the player.
-- **Murmur, not voice.** Lines are shown as text over a wordless murmur, one voice per person drawn from their name.
+- **Spoken aloud.** Lines are spoken in each person’s own voice, designed from their voice entry (Town voices tab, and section 19 for the crowd), and shown as text too. No two people share a voice. Stefan chose spoken voices on Dec 24; until they ship, the game’s wordless murmur stands in.
 
 ### Tone by town and faction
 
@@ -974,3 +974,54 @@ This tab holds about 260 town lines in sections 2 to 8 and 330 general lines in 
 | Town voices tab | 2,688 |
 | Road lines tab | about 145 |
 | **Total** | **about 3,420** |
+
+## 19. Voices for the crowd
+
+Added Dec 24 at Stefan’s ask: lines are spoken aloud (section 1), and each voice is designed from a written description. Every named or roll person has a voice entry of their own under their name in the Town voices tab, and each town there ends with its crowd voices: about 100 unnamed voices in all, each naming the lines it reads. This section is the rule those crowd voices follow, and the guide for any more. A crowd voice is built from three parts: the town’s sound, the role, and an age and gender. Each unnamed person keeps the voice they were drawn for the whole game. No crowd voice should sound like a named person of the same town.
+
+**How each town sounds**
+
+| Town | How it sounds |
+| --- | --- |
+| Cinderwick | Dry, level, unhurried. Low voices roughened by salt dust and ash; short breaths between counts. Words clipped at the end, numbers said with care. |
+| The Lantern Well | Quiet and careful, never raised near the vats. Soft consonants, slow even pace, a slight oily rasp from the fumes. Pauses before warnings. |
+| Saint Hesk’s Crossing | Quick, bright and warm on top, sharp underneath. Fast pace, lifting pitch at the end of a price, crowd-trained voices that carry. The most varied town: every accent of the waste passes through. |
+| The Quiet Kiln | Gruff, loud from working beside the fire, a little deaf. Heavy chests, rough low voices, few words, a grunt for a full stop. |
+| Mourner’s Rest | Calm, soft, gentle and a little sing-song, as if someone nearby is asleep. Slow pace, warm and slightly odd, never sad in tone. |
+| Gallowmere | Flat, formal, tired. Low and even, no lift at the end of a sentence, no laughter. Voices quiet and careful, as if listened to. |
+| Saltreach | Loud, proud, wind-trained. Big open voices, a laugh in them, shouted across stilts and ropes. |
+| Ember Hollow | Booming and hearty. Deep, warm, resonant voices that fill a cave, slow rolling pace. |
+| Last Light | Quiet and patient, soft-edged, a little dreamy. Slow, with long pauses while they look up. |
+| Hearthholm and Rimefold (Frostfolk) | Slow, weighty, deep, every word placed like a stone. Rounded vowels, a rolled r, breath that steams. Sayings spoken in a slightly lifted, ceremonial voice. |
+| The Hanging Town and Shadewell (Reach-folk) | Dry and husky from dust. Terse and low in the sun, then quicker, warmer and talkative in the shade. A soft, hissing s. |
+| Stillwater and Hornring (Steppe Riders) | Quiet, low and sudden: long silences, then quick bursts. Softer, coaxing tone when talking to their cats. |
+| Lens Camp | Precise and a little mournful. Clear, light voices, careful diction, a slight hush. The fleet-born are salt-cracked and rougher. |
+| Hatch Post | Blunt, quick and funny. Nasal, a little echoey from living under domes, always halfway to a sales pitch. |
+
+**How each role sounds**
+
+| Role | Who says it | How it sounds |
+| --- | --- | --- |
+| Digger | Men and women 16 to 55, poor, strong, bad backs, salt-cracked hands | Rough, breathy, tired at the end of the day; a dry cough now and then |
+| Salt-boiler | Adults 20 to 60, burnt and steamed hands, smoke in the lungs | Hoarse, husky, slightly wheezy |
+| Watch and soldier | Adults 18 to 50, fit, short of sleep | Firm, clipped, loud enough for a wall; flatter and slower at night |
+| Trader | Adults 20 to 65, well fed, comfortable | Warm, quick, persuasive, a smile in the voice |
+| Smith and stoker | Adults 25 to 60, big arms, burn scars, a little deaf | Loud, low, gravelly; talks over noise even when there is none |
+| Healer | Women and men 30 to 65, tired, steady hands | Calm, low, unhurried, kind but firm |
+| Carter and porter | Adults 18 to 55, weathered, strong legs, poor to middling | Hearty, a little hoarse from shouting at mules; porters breathless under a load |
+| Cook and baker | Adults 25 to 65, warm, up before dawn | Warm, brisk, a little bossy; bakers a touch sleepy at dawn |
+| Washer | Women and men 20 to 65, raw red hands, poor | Brisk, sharp, quick tongue, used to calling across lines |
+| Elder | Women and men 60 to 85, frail or sturdy, respected | Slower, deeper or thinner with age, a slight shake; speaks as if heard |
+| Mourner and gravedigger | Adults 30 to 75 | Soft, slow, even, quiet without being sad |
+| Clerk | Adults 25 to 65, soft hands, poor eyes, comfortable | Precise, dry, a little nasal, clear consonants |
+| Drinker | Adults 30 to 70, red-faced, poor or ruined | Loose, slurred at the edges, warm and too loud |
+| Potter | Adults 20 to 65, clay-grey hands | Quiet, patient, slightly absent, as if still at the wheel |
+| Oil-drawer and vat-worker | Adults 18 to 60, fume-sore eyes | Quiet, careful, a faint rasp; never shouts |
+| Herder | Adults 16 to 65, wind-burnt, outdoors all day | Easy, slow, a little rough, calls and clicks to animals |
+| Fisher | Adults 18 to 65, cold-reddened hands | Easy-going, gravelly, a damp hoarseness |
+| Beggar | Adults 25 to 80, thin, hungry, old injuries | Thin, rough, wheedling or proud; a cough; voice wavers when cold |
+| Cast-out | Adults of any age, thin, cold, sleeping outside | Hoarse, tired, low, guarded; speaks softly, used to being sent away |
+| Child | Girls and boys 5 to 12, thin but lively | Light, high, quick, loud when excited; younger ones lisp a little |
+| The Unlit (hidden in towns) | Any adult, looks ordinary | Soft, kind, tired, almost a whisper; slower than everyone around them |
+
+**Drawing a crowd voice.** Take the town’s sound, then the role’s, then draw an age within the role’s band and a gender (about half and half, except where a day book says a trade is mostly one or the other). Add one small mark of its own: a cough, a lisp, a missing tooth, a deep or thin pitch, a fast or slow pace. That mark is what keeps two diggers of the same town apart.

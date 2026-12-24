@@ -1,6 +1,6 @@
 # Town voices
 
-Dec 24, 2026 · The lines of each town, its named people and its roll folk: 2,688 in all, built on the Day books tab and the Lives tab, so the lines stand or change with them. The voice rules, the tags and the picking rules are in the Voices and barks tab. Lines show what a person does and believes, never a writers’ secret. Bible-only people (Thessaly, Dagny, Brother Quill, Old Kolbeinn, Cook Marisol) get lines when they come into the game. The Crossing’s fourteen named people marked ★ came in with the day books, approved on Dec 24.
+Dec 24, 2026 · The lines of each town, its named people and its roll folk: 2,688 in all, built on the Day books tab and the Lives tab, so the lines stand or change with them. The voice rules, the tags and the picking rules are in the Voices and barks tab. Under each speaker’s name is their voice entry, for designing a spoken voice: age, gender, build and body, how they live, temper, and what sets the voice apart in its town. The facts come from the Voice facts in the day books; each town’s speech and what the place does to throats is there too, and in Voices and barks, section 19. Each town ends with its crowd voices: the unnamed folk who read the town’s shared lines and the role lines. Lines show what a person does and believes, never a writers’ secret. Bible-only people (Thessaly, Dagny, Brother Quill, Old Kolbeinn, Cook Marisol) get lines when they come into the game. The Crossing’s fourteen named people marked ★ came in with the day books, approved on Dec 24.
 
 The 20 people the player meets most have 18 extra lines each (28 for a named person, 22 for Joss, who is roll folk), so they don’t repeat on return visits: Maud, Pim, Tobin, Wren, Jessa Coldpan, Abram and Joss at Cinderwick; Benedek, Sister Agna, Old Dov and Mara Tull at the Lantern Well; Marro, Margery, Orla and Iska at the Crossing; Old Hal and Ysolde at the Kiln; Ione at Mourner’s Rest; Corvin and Hester at Gallowmere. Everyone else named has 10, and each roll person has 4.
 
@@ -56,6 +56,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Maud, Elder**
 
+Voice: 61-year-old woman, small, straight-backed, wiry; stiff knees in the cold; sound teeth. Sounds: the camp’s authority: low, even and unhurried, every word placed.
+
 - (morning) “Sit if you’re staying. Stand if you’re not.”
 - (Ash-day) “The week’s work. I say it once.”
 - (afternoon) “Wall’s sound. Store’s full. That’s a good day.”
@@ -86,6 +88,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 - “Thirty winters I’ve kept this camp. I mean to keep thirty more.”
 
 **Pim**
+
+Voice: 9-year-old girl, thin, quick, sharp-eyed; always grubby at the knees. Sounds: a bright child’s voice that asks what adults won’t.
 
 - “Tobin told a fib today. Only a small one.”
 - “Old Marl says count everything. I count fibs too.”
@@ -118,6 +122,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Tobin, Salt-digger**
 
+Voice: 45-year-old man, broad, sun-cracked hands, a paunch from drink; salt-raw throat. Sounds: warm and chatty, a trader’s patter, a rasp from the salt.
+
 - (dawn) “Half four. Salt doesn’t wait. Neither do I.”
 - (morning) “Back’s gone. The pans don’t care.”
 - (stall) “Salt, meat, bandages. You’ll need two of those.”
@@ -148,6 +154,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 - “Salt’s honest. People, less so. Present company excepted.”
 
 **Wren, Watch of the Wall**
+
+Voice: 32-year-old woman, lean, hard, a scar on her chin; sleeps by day and looks it. Sounds: short, cool and dry, a little hoarse from night air.
 
 - (afternoon) “You’re in my light. I’m cleaning.”
 - (afternoon) “Second step’s filling up. With notches.”
@@ -180,6 +188,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Jessa Coldpan, Salt-boiler**
 
+Voice: 40-year-old woman, strong forearms, hands scalded white to the wrist; ruddy from the pans. Sounds: the singer: full and warm, a chest voice, steam-roughened.
+
 - (morning) “Mind the spit. The pans are wild today.”
 - (morning) “Since I was twelve. Stoke, stir, rake.”
 - (afternoon) “Rake it thin. Thin and white.”
@@ -210,6 +220,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 - (ash) “Cold chimney, cold salt, cold me.”
 
 **Abram, Carter**
+
+Voice: 50-year-old man, weathered, rangy, a bad shoulder from the harness; few teeth on one side. Sounds: low and sparse; talks more softly to the mule than to anyone.
 
 - (to his mule) “Easy, girl. It’s only a pilgrim.”
 - (to his mule) “Salt-day tomorrow, old girl. Long road.”
@@ -244,12 +256,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Hobb, digger**
 
+Voice: 38-year-old man, big, heavy-shouldered, the strongest back in the camp. Sounds: a big, booming, easy voice; laughs between words.
+
 - “Two picks. One breaks, I keep going.”
 - (supper) “Loud? You should hear us at supper.”
 - “My boys’ll dig. Best diggers this camp’s seen.”
 - “Tobin? Good man. Gives fair weight.”
 
 **Bette, digger**
+
+Voice: 36-year-old woman, sturdy, broad-hipped, quick hands. Sounds: brisk and counting, a hint of the Well’s careful vowels.
 
 - “Thirty-one. Thirty-two. Don’t make me lose count.”
 - “Count it with me. I want a witness.”
@@ -258,12 +274,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Colm, digger and drinker**
 
+Voice: 44-year-old man, once strong, now soft and shaky; a crushed left hand from the collapse; red-faced from drink. Sounds: slurred and sing-song by night, flat and tired by day.
+
 - (night) “One more. Sim comes for me at one. Always one.”
 - (night) “Sing with me. The words don’t matter.”
 - “Ludo taught me the pans. Best teacher. Worst pupil.”
 - “Ask me anything. Not about the collapse.”
 
 **Sim, digger**
+
+Voice: 41-year-old man, wiry, stooped from carrying his brother home; salt-stiff hat. Sounds: quiet, weary and patient; salt-rough.
 
 - “Seen my brother? Inn yard. Right.”
 - “Keep a hat on. The salt finds your face.”
@@ -272,12 +292,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Dace, digger**
 
+Voice: 29-year-old man, thin from hunger years, porter’s calloused shoulders, a broken nose. Sounds: quick and jumpy, with the Crossing’s polite city turns.
+
 - (the gate opens) “Who’s that? Oh. Just you.”
 - “Maud took me in two Salt Frosts ago. I dig. I’m glad.”
 - “I was a porter once. At the Crossing. Long ago.”
 - (dusk) “Gate’s barred? Good. Good.”
 
 **Quen, digger**
+
+Voice: 24-year-old woman, pale, slight, holds herself small; flinches at noise. Sounds: very quiet and flat; Gallowmere’s formal shortness slips through.
 
 - “Sorry. The fire made me jump.”
 - “I came down the Kiln road.”
@@ -286,12 +310,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Tansy, digger**
 
+Voice: 33-year-old woman, lean, red scarf over her mouth at the pans; a dry cough. Sounds: muffled and husky, a dry cough between words.
+
 - (midday) “Dad’s meal. He forgets to eat if I don’t.”
 - “Scarf up at the pans. The dust burns.”
 - (cold) “Dad sits at that stall in the cold. Tell him to come in.”
 - “Bette and me. Side by side at the pans, every day.”
 
 **Peg, salt-boiler**
+
+Voice: 35-year-old woman, round-faced, strong, steam-flushed. Sounds: bright and round, with Saltreach’s loud, proud vowels.
 
 - “Nine, ten, stir. Nine, ten, stir.”
 - “Dory! Back from the edge!”
@@ -300,12 +328,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Ludo, salt-boiler**
 
+Voice: 52-year-old man, thick-set, grey, burn scars on both arms. Sounds: gravelly and blunt; four words where others use ten.
+
 - “Taste it. Good salt’s sweet after.”
 - “My nephews. One digs, one drinks. Both mine.”
 - “Marro offered me a place. I said no. Four words.”
 - “Jessa should’ve married. Don’t tell her I said.”
 
 **Garth, head of the day watch**
+
+Voice: 46-year-old man, heavy, square, a shoulder worn from the gate bar. Sounds: solid and formal, a watchman’s carrying voice.
 
 - (dawn) “Gate’s open. Mind the hinge.”
 - (dusk) “Barring the gate. In or out. Pick one.”
@@ -314,12 +346,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Haf, day watch**
 
+Voice: 30-year-old woman, small, round, clay under her nails. Sounds: soft and warm, the gentlest grown voice on the wall.
+
 - “Want a clay cat? I’ve made forty this week.”
 - “A cat for every child. There are more each year.”
 - “Brin, stand still a minute. No? Fine.”
 - (the Blink) “Every sill gets one. I made them all.”
 
 **Brin, day watch**
+
+Voice: 31-year-old man, lanky, restless, always moving. Sounds: fast and over-bright, words tumbling.
 
 - “Can’t stop. Wall’s long.”
 - “Round again. There’s always more wall.”
@@ -328,12 +364,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Oswin, day watch**
 
+Voice: 19-year-old man, gangly, unfinished, big hands. Sounds: a young man’s voice that cracks when pressed.
+
 - “Never fired it. Doesn’t mean I can’t.”
 - “North gate. Nothing comes in this way. Nearly nothing.”
 - “Hal made this rifle. Dad gave it me.”
 - “I want nights. With Wren.”
 
 **Clem, night watch**
+
+Voice: 40-year-old man, middling, oil-stained fingers, night-pale. Sounds: precise and fussy, mid-pitched.
 
 - (dusk) “Lamps first. Then the wall. Then the dark.”
 - “Oil can’s half full. So’s the night.”
@@ -342,6 +382,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Edric, night watch**
 
+Voice: 23-year-old man, slim, young, a clear set of lungs. Sounds: clear and carrying, a caller’s voice.
+
 - (night) “Two. All quiet.”
 - “I call the hours so you know someone’s awake.”
 - “Was that well called? Wren says it wasn’t.”
@@ -349,12 +391,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Kip, carter**
 
+Voice: 26-year-old man, fit, sun-browned, quick. Sounds: light and cheerful; whistles between sentences.
+
 - “Where’s that mule? Here, girl!”
 - (Ash-day) “Lantern Well and back. Oil for every window.”
 - “Abram taught me the roads. All of them.”
 - (Ash-day) “Staying the night at the Well. For the oil. Yes.”
 
 **Joss, innkeeper and cook**
+
+Voice: 48-year-old woman, broad, solid, burn marks on her forearms. Sounds: loud and commanding, a kitchen voice.
 
 - “Up since three. A bowl’s a coin.”
 - (1:00) “Out, Colm. Door’s shutting.”
@@ -381,12 +427,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Lute, child**
 
+Voice: 10-year-old boy, small, careful, strong for his size. Sounds: a boy’s voice, careful and proud.
+
 - (midday) “Hot pot! Out of the way! Hot pot!”
 - “I’ve never spilled it. Not once.”
 - “Pot goes high so the ash can’t get in.”
 - “I’ll drive a wagon one day. Don’t tell Mum.”
 
 **Hugh, pick-mender**
+
+Voice: 57-year-old man, thick arms, half-deaf from the hammer, grey beard. Sounds: deep and loud, the way the hard of hearing speak.
 
 - “Edge is good. My thumb says so.”
 - “Picks and shovels. Guns go to the Kiln.”
@@ -395,12 +445,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Old Marl, the camp’s counter**
 
+Voice: 70-year-old man, bent, bony, salt-gnarled hands, few teeth; bad chest. Sounds: old, thin and wheezy, counting in a sing-song.
+
 - “Fourteen sacks. Fifteen. Sixteen.”
 - (morning) “Count with me. One, two. Good. Again.”
 - “Fifty years in the pans. Now I count them.”
 - (the Blink) “Every sack in the store, aloud. Sit. It’s long.”
 
 **Nim, child**
+
+Voice: 8-year-old boy, skinny, all knees, always running. Sounds: a shrill, excited boy’s voice.
 
 - “I nearly caught the mule! Nearly!”
 - “Dory says I’m too small for the pans. I’m not.”
@@ -409,6 +463,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Arlo, child**
 
+Voice: 6-year-old boy, small, round-cheeked. Sounds: the smallest voice in the camp, soft and lisping.
+
 - “This is my cat. You can look. Not hold.”
 - “Did you make a cat? Everyone makes a cat.”
 - “Haf made my cat. Before I could walk.”
@@ -416,10 +472,88 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Dory, child**
 
+Voice: 11-year-old girl, tall for her age, bossy stance. Sounds: a firm girl’s voice that gives orders.
+
 - “Nim! Arlo! Not by the pans!”
 - “I’m in charge when Mum’s at the racks.”
 - “I’m going to be Wren when I’m big.”
 - “Dad says dig. I say wall.”
+
+### Crowd voices
+
+Unnamed townsfolk. Each voice reads its town’s shared lines, the lines for its role in the Voices and barks tab, and the untagged lines there (“any”). A crowd voice never reads a named person’s lines.
+
+**Cinderwick digger, man**
+
+Voice: 42-year-old man, Cinderwick digger. Dry, level and unhurried, roughened by salt dust; rough and breathy, a dry cough between words.
+
+Says: camp, role digger, any
+
+**Cinderwick digger, woman**
+
+Voice: 28-year-old woman, Cinderwick digger. Dry, level and unhurried, roughened by salt dust; quicker and lighter, breathless after the climb from the pans.
+
+Says: camp, role digger, any
+
+**Cinderwick salt-boiler, woman**
+
+Voice: 47-year-old woman, Cinderwick salt-boiler. Dry, level and unhurried, roughened by salt dust; hoarse and wheezy from the steam.
+
+Says: camp, role salt-boiler, any
+
+**Cinderwick watch, man**
+
+Voice: 34-year-old man, Cinderwick watch. Dry, level and unhurried, roughened by salt dust; firm and clipped, carries along the wall.
+
+Says: camp, role watch, any
+
+**Cinderwick carter, man**
+
+Voice: 51-year-old man, Cinderwick carter. Dry, level and unhurried, roughened by salt dust; hearty and hoarse from shouting at mules.
+
+Says: camp, role carter, any
+
+**Cinderwick washer, woman**
+
+Voice: 39-year-old woman, Cinderwick washer. Dry, level and unhurried, roughened by salt dust; brisk and sharp, a quick tongue.
+
+Says: camp, role washer, any
+
+**Cinderwick elder, man**
+
+Voice: 72-year-old man, Cinderwick elder. Dry, level and unhurried, roughened by salt dust; slow and thin with age, a slight shake.
+
+Says: camp, role elder, any
+
+**Cinderwick drinker, man**
+
+Voice: 56-year-old man, Cinderwick drinker. Dry, level and unhurried, roughened by salt dust; loose, slurred at the edges, too loud.
+
+Says: camp, role drinker, any
+
+**Cinderwick gravedigger, man**
+
+Voice: 60-year-old man, Cinderwick gravedigger. Dry, level and unhurried, roughened by salt dust; soft, slow and even, one missing front tooth.
+
+Says: camp, role gravedigger, any
+
+**Cinderwick beggar, woman**
+
+Voice: 64-year-old woman, Cinderwick beggar. Dry, level and unhurried, roughened by salt dust; thin and wavering, a cough, proud.
+
+Says: camp, role beggar, any
+
+**Cinderwick child, girl**
+
+Voice: 8-year-old girl, Cinderwick child. Dry, level and unhurried, roughened by salt dust; light, high and quick, a small lisp.
+
+Says: camp, role child, any
+
+**Cinderwick child, boy**
+
+Voice: 10-year-old boy, Cinderwick child. Dry, level and unhurried, roughened by salt dust; loud and eager, voice cracking when excited.
+
+Says: camp, role child, any
 
 ## The Lantern Well
 
@@ -456,6 +590,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Benedek, Oilwright**
 
+Voice: 55-year-old man, tall, gaunt, oil-black to the elbow; eats too little. Sounds: slow, low and deliberate; every distance counted.
+
 - “Forty paces to the gate. You took fifty.”
 - (morning) “Last night’s draw: eleven jars. One short.”
 - (morning) “Measuring. Stand three paces off. Thank you.”
@@ -486,6 +622,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 - (evening) “Supper alone. I’m used to it.”
 
 **Sister Agna, Healer**
+
+Voice: 60-year-old woman, slight, upright, cool hands; tired eyes. Sounds: rarely speaks; when she does, a quiet, dry, exact voice.
 
 - “Sit.”
 - (wounded) “Rest it. Three days.”
@@ -518,6 +656,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Imke, vat-worker**
 
+Voice: 14-year-old girl, wiry, oil-stained, careful in her movements. Sounds: a young girl’s voice, careful and quiet.
+
 - “Never run near the vats. Never.”
 - (morning) “Skimming. The scum goes there, the oil stays.”
 - (afternoon) “Jars to the store. Walk, don’t run.”
@@ -530,6 +670,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 - (child) “You’re too close to the vat. Back up. Thank you.”
 
 **Old Dov, rope-man**
+
+Voice: 72-year-old man, small, rope-hard hands, rheumy eyes; slightly deaf. Sounds: old and creaky, half a whisper, as if listening to the well.
 
 - “Hear that? The well’s breathing.”
 - “Rope’s spliced. It’ll hold a man. Maybe two.”
@@ -561,6 +703,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 - “A rope is a promise. Don’t make one you won’t keep.”
 
 **Mara Tull, Carter**
+
+Voice: 40-year-old woman, rangy, strong, a carter’s tan; one knee bad. Sounds: firm and wary; counts twice in speech too.
 
 - “Twelve barrels. Twelve. I’ll count again.”
 - (Oil-day) “Crossing by Cloth-day, if the axles hold.”
@@ -595,12 +739,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Haskel, head of the day draw**
 
+Voice: 47-year-old man, stocky, thick-wristed from the winch. Sounds: a foreman’s voice: solid, chalk-dry, a touch pompous.
+
 - “Every bucket chalked. The door doesn’t lie.”
 - “My grandfather chalked that door for the Order.”
 - “Forty buckets today. Garran’ll say he did forty-one.”
 - (midday) “Well-house step. Best seat at noon.”
 
 **Juna, day drawer and oil-seller**
+
+Voice: 44-year-old woman, neat, clean hands for the Well, tired. Sounds: pleasant and tidy, the Crossing’s polite lilt under the Well’s care.
 
 - “Wiped and full. That’s how a jar should be.”
 - (afternoon) “Oil stall’s open. Bring your jar.”
@@ -609,12 +757,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Petra, day drawer**
 
+Voice: 33-year-old woman, strong, sleeves tied back, quick. Sounds: plain and quick, no wasted words.
+
 - “Tie your sleeves near the winch. It takes them.”
 - “Twine, not cloth. Twine snaps. Cloth drags you in.”
 - “Anton makes the barrels. I fill them.”
 - “Zita! Out of the barrel!”
 
 **Anton, cooper**
+
+Voice: 49-year-old man, burly, a cooper’s forearms, a limp from a dropped barrel. Sounds: warm and round, a little gruff.
 
 - “Barrels, barrels. The Well drinks barrels.”
 - “Rolling saves carrying. Try it.”
@@ -623,12 +775,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Garran, head of the night draw**
 
+Voice: 50-year-old man, big, night-pale, eyes used to dark. Sounds: a deep, slow night voice, always low.
+
 - (16:00) “Morning, for me. Breakfast at four in the afternoon.”
 - (night) “Night oil comes up cool and clear. That’s the rule.”
 - “Haskel says forty. I say forty-one.”
 - (dawn) “Winch is yours, Haskel. Mind her.”
 
 **Tibor, night drawer**
+
+Voice: 28-year-old man, lean, young, restless. Sounds: soft and humming, a light tenor.
 
 - “If you hear humming in the dark, it’s me.”
 - “Days would be nice. Sun on your face. Imagine.”
@@ -637,12 +793,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Laszlo, night drawer**
 
+Voice: 35-year-old man, thin, hunched, a tremor in his hands. Sounds: hollow and quiet, words held back.
+
 - “Don’t look down the well. I never do.”
 - “Hand over hand. Don’t think about the bottom.”
 - (night) “The rope’s fine. The rope’s fine.”
 - “Ask Dov about the well. Not me.”
 
 **Selma, vat-worker**
+
+Voice: 39-year-old woman, burn-scarred arms, black to the shoulder; strong. Sounds: hard and husky, fume-roughened.
 
 - “Black to the shoulder. It doesn’t wash out.”
 - “Imke’s not staying in the vats. Not if I can help it.”
@@ -651,12 +811,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Rudd, vat-worker**
 
+Voice: 42-year-old man, very tall, long arms. Sounds: slow and deep, a big man’s mumble.
+
 - “Stir slow. Fast makes foam. Foam burns.”
 - “Pole’s twice my height. Keeps me back from the heat.”
 - “Married Vash at the yard fire. Best night of my life.”
 - “Ferko! Breathe! It was a joke!”
 
 **Vash, vat-worker**
+
+Voice: 40-year-old woman, round, strong, always singing. Sounds: sing-song even in speech, counting rhythms.
 
 - “One, two, round we go. Three, four, slow.”
 - “Sing to the stir and the oil turns even.”
@@ -665,12 +829,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Aurel, rope-man**
 
+Voice: 20-year-old man, lithe, rope-callused, quick on his feet. Sounds: eager and quick, a young man’s light voice.
+
 - “Walking backwards is how rope gets made.”
 - (afternoon) “Rope and twine. Good lengths. Fair price.”
 - “One day I’ll go down and see. Don’t tell Grandad.”
 - “Grandad says it breathes. I want to know what does.”
 
 **Konrad, carter**
+
+Voice: 31-year-old man, solid, grease on his hands. Sounds: cheerful and brisk, the roads in his talk.
 
 - “Your axle’s dry. I can hear it from here.”
 - “Lost a cart to a dry axle once. Never again.”
@@ -679,12 +847,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Liesl, healer’s helper**
 
+Voice: 25-year-old woman, small, quick, sleeves wet from boiling cloth. Sounds: fast and nervous, talks for two.
+
 - “Sister Agna says rest. Well, she would say it.”
 - “I talk for her. She lets me. I talk too much.”
 - (evening) “Waiting at the chapel door. She’ll come out.”
 - (Ash-day) “Kip’s in tonight? Oh. Is he? I hadn’t heard.”
 
 **Wilma, innkeeper**
+
+Voice: 56-year-old woman, plump, soot on her fingers from the lamp chimneys. Sounds: busy and scolding, a hostess’s voice.
 
 - (dawn) “Night draw’s in for breakfast. Sit quiet.”
 - “A smoked chimney is a lazy house. So I polish.”
@@ -693,12 +865,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Ilka, day watch**
 
+Voice: 29-year-old woman, tall, strong, carries a long pole. Sounds: steady and older-sister firm.
+
 - “No guns near the vats. I carry a pole.”
 - “A pole’s enough. Hasn’t failed me yet.”
 - “Jakob was this big when I started raising him.”
 - (a shot) “Who fired? Near the vats? Who fired?”
 
 **Jakob, day watch**
+
+Voice: 26-year-old man, lean, alert. Sounds: friendly and questioning, quick.
 
 - “How many barrels on that cart? Just asking.”
 - “Mara taught me to count barrels. Twice.”
@@ -707,12 +883,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Brun, night watch**
 
+Voice: 45-year-old man, heavy, a burn-marked palm from shading his lamp. Sounds: a gruff murmur, half-hushed.
+
 - (night) “Shade your lamp. Like this. See?”
 - “A bright lamp on the wall draws them. I’ve seen it.”
 - (dusk) “Going up. Hand over your light.”
 - (night) “Quiet. Don’t make me shout.”
 
 **Csaba, night watch**
+
+Voice: 34-year-old man, slim, wide-eyed, night-pale. Sounds: tight and nervous, counting aloud.
 
 - (night) “Nine derricks. Ten. Eleven. All there.”
 - “Eleven derricks. Always eleven.”
@@ -721,12 +901,16 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Mila, child**
 
+Voice: 10-year-old girl, thin, carries her brother on her hip. Sounds: a small mother’s voice, bossy and tender.
+
 - “This is Benno. I carry him. He’s heavy.”
 - “Mum’s at the stall. I’m in charge.”
 - “Lessons at the chapel step. Liesl talks the whole time.”
 - “Benno, stop pacing. Benno.”
 
 **Benno, child**
+
+Voice: 6-year-old boy, small, solemn. Sounds: a tiny, serious voice counting paces.
 
 - “That’s eleven paces. I’m good at paces.”
 - “Benedek paces too. He doesn’t know I copy.”
@@ -735,6 +919,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Zita, child**
 
+Voice: 9-year-old girl, small, quick, hides in barrels. Sounds: a giggling girl’s voice.
+
 - “You can’t see me. I’m a barrel.”
 - “I got rolled once. All the way to the yard.”
 - “This barrel’s mine. Dad made it.”
@@ -742,10 +928,70 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Ferko, child**
 
+Voice: 8-year-old boy, skinny, holds his breath past the vats. Sounds: a breathless boy’s voice.
+
 - “Holding my breath past the vats. Don’t talk.”
 - “Mum says it’s a joke. I hold it anyway.”
 - (after the vats) “Haaah. Made it.”
 - “Dad’s pole is the biggest in the Well.”
+
+### Crowd voices
+
+Unnamed townsfolk. Each voice reads its town’s shared lines, the lines for its role in the Voices and barks tab, and the untagged lines there (“any”). A crowd voice never reads a named person’s lines.
+
+**Lantern Well oil-drawer, man**
+
+Voice: 44-year-old man, Lantern Well oil-drawer. Quiet, careful and slow, a faint oily rasp from the fumes; low and steady, never raised, counts paces under his breath.
+
+Says: town, role oil-drawer, any
+
+**Lantern Well oil-drawer, woman**
+
+Voice: 31-year-old woman, Lantern Well oil-drawer. Quiet, careful and slow, a faint oily rasp from the fumes; soft and precise, a slight rasp.
+
+Says: town, role oil-drawer, any
+
+**Lantern Well watch, woman**
+
+Voice: 36-year-old woman, Lantern Well watch. Quiet, careful and slow, a faint oily rasp from the fumes; calm and firm, warns before she orders.
+
+Says: town, role watch, any
+
+**Lantern Well carter, man**
+
+Voice: 27-year-old man, Lantern Well carter. Quiet, careful and slow, a faint oily rasp from the fumes; eager and a little fast for the Well, still careful.
+
+Says: town, role carter, any
+
+**Lantern Well healer, woman**
+
+Voice: 52-year-old woman, Lantern Well healer. Quiet, careful and slow, a faint oily rasp from the fumes; low, unhurried and kind.
+
+Says: town, role healer, any
+
+**Lantern Well cook, man**
+
+Voice: 48-year-old man, Lantern Well cook. Quiet, careful and slow, a faint oily rasp from the fumes; warm and murmuring, a little bossy.
+
+Says: town, role cook, any
+
+**Lantern Well elder, woman**
+
+Voice: 74-year-old woman, Lantern Well elder. Quiet, careful and slow, a faint oily rasp from the fumes; thin, slow, a faint tremor.
+
+Says: town, role elder, any
+
+**Lantern Well child, girl**
+
+Voice: 9-year-old girl, Lantern Well child. Quiet, careful and slow, a faint oily rasp from the fumes; light and careful, already says “mind the flame”.
+
+Says: town, role child, any
+
+**Lantern Well child, boy**
+
+Voice: 7-year-old boy, Lantern Well child. Quiet, careful and slow, a faint oily rasp from the fumes; high, quick, hushed near the vats.
+
+Says: town, role child, any
 
 ## Saint Hesk’s Crossing
 
@@ -798,6 +1044,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Marro, Factor**
 
+Voice: 56-year-old man, well-fed, soft hands, rings; good teeth. Sounds: the smoothest voice in the waste: polite, warm on the surface, a price in every line.
+
 - “Prices are a promise. Mine are kept.”
 - “The Hesks held this bridge five lifetimes. I mean to see a sixth.”
 - (morning) “Ledgers. Come back when the market’s open.”
@@ -828,6 +1076,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 - “I’m not a fool. I check twice.”
 
 **Orla, Caravan Mistress**
+
+Voice: 55-year-old woman, broad, weathered, strong arms; a road tan, her Kalaja mother in her looks. Sounds: a big trader’s laugh, brisk and warm.
 
 - “Three wagons, nine guards, and the whole waste between.”
 - (dawn) “Loading. Lift or get out of the way.”
@@ -860,6 +1110,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Odile, Reeve of the Market**
 
+Voice: 50-year-old woman, tall, spare, upright, brass dust on her fingers from the weights. Sounds: crisp, official and tired; weighs each word.
+
 - “Market opens at seven. Not one breath before.”
 - (morning) “Weights in the box. Show me yours.”
 - (noon) “A short spoon is theft. I don’t care how hungry you are.”
@@ -872,6 +1124,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 - (trusted) “Fair dealer. I’ve put a mark by your name.”
 
 **Iska, Gunwright**
+
+Voice: 46-year-old woman, compact, powder-burnt hands, deaf in the left ear from the butts. Sounds: short and hard like the Kiln, a little loud from deafness.
 
 - “Every gun on the Row has a voice. I know them all.”
 - (morning) “Forge is hot. Speak up or stand back.”
@@ -904,6 +1158,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Brother Pell, Keeper of the Archive**
 
+Voice: 64-year-old man, thin, stooped, short-sighted; a dry cough from archive dust. Sounds: soft and precise, a reader’s voice, coughs between sentences.
+
 - “The archive keeps everything. Even what nobody wants.”
 - (morning) “Copying. Quietly, if you please.”
 - (afternoon) “I read to anyone who asks. Sit down. Ask.”
@@ -916,6 +1172,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 - (trusted) “Come by after dark. There’s a ledger you’d like.”
 
 **Captain Varro, Captain of the Wall**
+
+Voice: 52-year-old man, tall, hard, grey at the temples; an old sword cut on the forearm. Sounds: a command voice: deep, clear, never raised.
 
 - “The Wall holds. That’s all the Wall is for.”
 - (dawn) “Gate inspection. Stand clear.”
@@ -930,6 +1188,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Sule, Master of the Pit**
 
+Voice: 50-year-old man, heavy, scarred, a broken nose and torn ear from the pit. Sounds: rough and amused, a showman’s rasp.
+
 - “The pit’s honest. Two in, one out, nobody lies.”
 - (morning) “Sleeping. Go away.”
 - (noon) “Training. Watch if you like. Don’t help.”
@@ -942,6 +1202,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 - (trusted) “You’ve the build. Think about it.”
 
 **Margery, the Lamplit Inn**
+
+Voice: 60-year-old woman, stout, red-cheeked, strong from the kitchen. Sounds: rich and hearty, an innkeeper’s welcome.
 
 - “Sit. Eat. Pay. In that order is fine.”
 - (dawn) “Kitchen’s on. The bread’s not. Wait.”
@@ -974,6 +1236,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Corrigan, Toll-keeper**
 
+Voice: 58-year-old man, ex-soldier, a stiff knee from a raider’s axe; walks with a stick. Sounds: gruff and clipped, an old soldier’s bark.
+
 - “Name and coin. Both go in the book.”
 - (dawn) “Bridge is open. Line up.”
 - “Every soul that walks the old roads crosses here. I write them all.”
@@ -986,6 +1250,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 - (known) “You again. Page’s getting full of you.”
 
 **Hedda Vane, Guild clerk**
+
+Voice: 34-year-old woman, neat, slim, needle-pricked fingers. Sounds: prim and quick, a clerk’s careful politeness.
 
 - “Guild row born. Ledgers in my blood.”
 - (morning) “Guild house. Amberley’s got me on the old books.”
@@ -1000,6 +1266,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Brother Tull, Chaplain**
 
+Voice: 47-year-old man, huge, scarred, knuckles broken in the pit. Sounds: a big rough voice saying holy words plainly; cannot sing.
+
 - “I can’t sing the offices. So I speak them.”
 - (morning) “Chapel’s open. It’s always open.”
 - (noon) “Bread at the gate. Carry a basket if you’ve arms.”
@@ -1013,6 +1281,10 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 
 **Wynn and Ada, porters’ children**
 
+Voice (Wynn): 11-year-old boy, skinny, fast, scabbed knees. Sounds: fast city patter, a boy’s voice.
+
+Voice (Ada): 9-year-old girl, small, quick, sharp. Sounds: a small, confident girl’s voice.
+
 - (Wynn) “Message? A coin and it’s anywhere by noon.”
 - (Ada) “I’m faster than Wynn. Ask Gussie. Ask anyone.”
 - (Wynn) “We know every short cut. Every one.”
@@ -1025,6 +1297,8 @@ The 20 people the player meets most have 18 extra lines each (28 for a named per
 - (Ada, trusted) “You can have a short cut. A small one.”
 
 **Old Mag, Washerwoman**
+
+Voice: 71-year-old woman, bent, hands red raw from the river, strong arms. Sounds: an old woman’s low gossiping murmur.
 
 - “Fifty years at the river steps. The water’s the same.”
 - (morning) “Steps are mine till noon. Bring your shirts or go.”
@@ -1045,6 +1319,8 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **★ Lady Ottoline Hesk, the last of the old Hesks**
 
+Voice: 81-year-old woman, tiny, frail, sharp eyes; never leaves her chair. Sounds: a frail, crisp, old-money voice that laughs at itself.
+
 - “That’s the salt woman. That’s the rope man. I name them all.”
 - (morning) “Sit at my window. You’ll learn the city by noon.”
 - “The saint was named for us by mistake. Isn’t that lovely?”
@@ -1057,6 +1333,8 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 - (Humility) “Grey. Ha. My mother wore grey to her own wedding.”
 
 **★ Aldric Saltash, Senior factor**
+
+Voice: 55-year-old man, lean, well-dressed. Sounds: cool and silken, politeness with no warmth.
 
 - “Good day. Do keep walking.”
 - (morning) “The Guild house is busy. So am I.”
@@ -1071,6 +1349,8 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **★ Theodora, the Guild’s assayer**
 
+Voice: 47-year-old woman, spare, acid-stained fingers. Sounds: brisk and enthusiastic about tests.
+
 - “Salt, oil or shot. Bring it here and I’ll tell you what it is.”
 - (morning) “Assay room. Don’t touch the jars.”
 - “Acid never lies. People do. Salt doesn’t, mostly.”
@@ -1083,6 +1363,8 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 - (trusted) “I’ll test anything you bring. No charge. I’m curious.”
 
 **★ Norbert, the Guild’s debt-collector**
+
+Voice: 49-year-old man, heavy, unsmiling. Sounds: flat and heavy, a menacing calm.
 
 - “Everyone owes someone. I just keep the book.”
 - (dawn) “At the gate. I watch who comes in. And who comes back.”
@@ -1097,6 +1379,8 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **★ Esme, Apothecary**
 
+Voice: 45-year-old woman, thin, herb-stained hands. Sounds: a honeyed seller’s voice with an edge.
+
 - “Salves, draughts, a powder for the teeth. Step in.”
 - (morning) “Shop’s open. Mind the shelves. They’re older than me.”
 - “Sister Agna at the Well? Never met her. I hear things.”
@@ -1109,6 +1393,8 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 - (death lately) “I had nothing for it. Nobody does, at the end.”
 
 **★ Percival, Pawnbroker**
+
+Voice: 58-year-old man, pale, rarely in daylight. Sounds: murmuring and wary.
 
 - “What’s it worth to you? Less to me.”
 - (morning) “Grille’s open. Push it through the slot.”
@@ -1123,6 +1409,8 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **★ Nerys, Gunwright, stocks and furniture**
 
+Voice: 38-year-old woman, strong hands, wood shavings in her hair. Sounds: low and determined, a craftswoman’s quiet.
+
 - “Iska makes the barrel. I make it fit a shoulder.”
 - (morning) “Bench. Wood dust. Breathe through your nose.”
 - “Every stock on the Row came through my hands.”
@@ -1135,6 +1423,8 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 - “Nobody says I’m Iska’s equal. Iska knows.”
 
 **★ Vincent, Locksmith**
+
+Voice: 44-year-old man, slight, nimble fingers, pale. Sounds: quiet and precise, a little sly.
 
 - “The only locksmith in the waste. Lock it or lose it.”
 - (morning) “Shop’s open. Ring twice. I’m in the back.”
@@ -1149,6 +1439,8 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **★ Jenks, Caravan guard, one of Orla’s nine**
 
+Voice: 44-year-old man, hard, scarred, tired. Sounds: gritty and weary, a guard’s low voice.
+
 - “Eighteen years on Orla’s wagons. Lost three. Not a fourth.”
 - (dawn) “Loading. Check your shot. Then check it again.”
 - “Every raider band wears its colours. I know every one.”
@@ -1161,6 +1453,8 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 - (caravan lost lately) “Not ours. Not this time. Somebody’s, though.”
 
 **★ Clary, Seamstress, cast-out let in**
+
+Voice: 30-year-old woman, thin from the nights at the gate. Sounds: quiet and determined.
 
 - “Eleven nights at that gate. Tilly and me. Then the Rest spoke.”
 - (morning) “Sewing the Wall’s coats. Good work. Steady.”
@@ -1175,6 +1469,8 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **★ Noddy, Old soldier**
 
+Voice: 70-year-old man, old soldier, a shake in his hands. Sounds: rambling and old, talking to the dead.
+
 - “Served the Wall before it was stone. Wood, then. And mud.”
 - (morning) “Chapel step with Aggie. Best seat in the city.”
 - “Hullo, Sergeant Brack. He’s been dead fifty years. Nice man.”
@@ -1187,6 +1483,8 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 - (raid) “To the gate! Oh. No. That’s long ago. Isn’t it.”
 
 **★ Delphine, Copyist at the archive**
+
+Voice: 29-year-old woman, slim, ink-stained, short-sighted. Sounds: soft and careful, a scholar’s voice.
 
 - “Order script. It’s not hard. It just hates you a little.”
 - (morning) “Copying for Brother Pell. He reads slower than he copies.”
@@ -1201,6 +1499,8 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **★ Crispin, Sule’s bookmaker**
 
+Voice: 40-year-old man, sleek, rings. Sounds: fast, smooth odds-talk.
+
 - “Odds on anything. The pit, the weather, your boots.”
 - (afternoon) “Pit’s open. Bets in, coin down, mouths shut.”
 - “I know what every factor’s son owes. Every one.”
@@ -1213,6 +1513,8 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 - (rain) “Rain doesn’t stop the pit. Doesn’t stop the betting.”
 
 **★ Hyacinth, Singer at the Lamplit Inn**
+
+Voice: 31-year-old woman, graceful, a singer’s lungs. Sounds: a trained singing voice with a far-shore lilt.
 
 - “Every evening but the Seventh. Come and listen.”
 - (dusk) “Inn yard. I’m warming up. Don’t mind the croaking.”
@@ -1229,12 +1531,16 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **Benna, broth hawker**
 
+Voice: 50-year-old woman, plump, steam-flushed, left-handed. Sounds: a cracked, cheerful street cry.
+
 - “Broth! Hot broth! Cheap for the Wall, dear for you!”
 - “My man served with Tolman. The Wall eats for less here.”
 - (Salt Frost) “Broth weather! Get it in you!”
 - (trusted) “You’ve earned the Wall price. Don’t tell anyone.”
 
 **Ruddock, salt fish hawker**
+
+Voice: 44-year-old man, stocky, salt-cracked hands, smells of fish. Sounds: gravelly and wistful, talks of the sea.
 
 - “Salt fish! Cinderwick salt, river fish!”
 - “Smells of the sea, they say. Never seen it. I will.”
@@ -1243,12 +1549,16 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **Saffi, lamp-oil hawker**
 
+Voice: 31-year-old woman, slim, oil-stained fingertips. Sounds: quick and bright, a seller’s honesty.
+
 - “Lamp oil! Full jar! Hear it? Full!”
 - “I shake every jar. The Guild’s never are full.”
 - “Juna’s my sister. Lantern Well oil, the best there is.”
 - (Oil-day) “Fresh from the Well today! Full jars!”
 
 **Garnet, shells hawker**
+
+Voice: 27-year-old woman, small, deft hands, a powder smudge. Sounds: sharp and quick, mid-pitched.
 
 - “Shells! Sorted and dry! Spent, but clean!”
 - “Aunt Iska wanted me on the Row. I’d rather sort.”
@@ -1257,12 +1567,16 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **Pomfrey, bread hawker**
 
+Voice: 38-year-old man, upright, strong neck from the tray, flour-dusted. Sounds: a sing-song baker’s call, soft-spoken off it.
+
 - “Bread! Citadel bread! Guild loaves, what’s left!”
 - (dawn) “First loaves to Margery. The rest to you.”
 - “Never dropped the tray. Once, in a dream. Woke up sweating.”
 - (night) “Ovens at three. Bread doesn’t sleep. Nor do I.”
 
 **Neddie, needles and thread**
+
+Voice: 62-year-old woman, small, round, pins in her collar. Sounds: a twittery old voice, all luck and blessings.
 
 - “Needles! Thread! A pin for luck, free!”
 - “There. A pin in your collar. You’re lucky now.”
@@ -1271,12 +1585,16 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **Tuck, roast tubers**
 
+Voice: 15-year-old boy, lean, tough, a street orphan. Sounds: a cocky boy’s voice, breaking.
+
 - “Hot tubers! Roast tubers! Watch this!”
 - “Five in the air! Six! Who’s watching? Good.”
 - “Sule won’t let me fight. One day he will.”
 - (dusk) “Tibby caught all of them today. All of them!”
 
 **Wise Ursel, news from the roads**
+
+Voice: 70-year-old woman, wiry, sun-dried, a scout’s narrow eyes. Sounds: a storyteller’s old voice, dramatic pauses.
 
 - “News! A coin a telling! True or not, I’ll say which!”
 - “Thirty years scouting for Orla. I’ve seen every road.”
@@ -1285,12 +1603,18 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **Bryony, cook at the Lamplit Inn**
 
+Voice: 40-year-old woman, solid, flour to the elbow. Sounds: plain and practical, a kitchen voice.
+
 - “Kitchen’s hot, I’m busy. What do you want?”
 - “I was Joss’s under-cook. Never asked why she left. Won’t.”
 - (dawn) “Stock’s on. Ferris, the onions!”
 - (Bounty) “Every pot on, every pot to the gate.”
 
 **Kitto and Ferris, pot-boys**
+
+Voice (Kitto): 14-year-old boy, skinny, always running. Sounds: breathless and quick.
+
+Voice (Ferris): 13-year-old boy, small, calm. Sounds: slow and dry for a boy.
 
 - (Kitto) “Coming through! Mind!”
 - (Ferris) “I’ll get it. Kitto’s still running.”
@@ -1299,12 +1623,16 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **Lisette, serves at the inn**
 
+Voice: 26-year-old woman, pretty, quick on her feet. Sounds: sweet and attentive, a server’s patter.
+
 - “What’ll it be? I’ll remember. I always do.”
 - “Broth, bread, ale. Yours was ale last time.”
 - (noon) “Full tables. I’ll get to you.”
 - (trusted) “You tip like a Guild man. I’ll not forget.”
 
 **Dunmore, ostler**
+
+Voice: 55-year-old man, lean, cat-scratched arms. Sounds: a low grunting murmur; Steppe quiet under city words.
 
 - “Mind the cats. They don’t like your smell yet.”
 - (grunts) “That’s hello. She’s saying it back.”
@@ -1313,12 +1641,16 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **Sergeant Tolman, day sergeant of the Wall**
 
+Voice: 48-year-old man, thick-set, loud. Sounds: a drill voice, counting aloud.
+
 - “Twelve, thirteen, fourteen. All present. Move along.”
 - (dawn) “Gate count. Don’t step between my men.”
 - “The Captain lost one on his watch once. Not on mine.”
 - (shot) “Wall! On me! Everyone else, in!”
 
 **Sergeant Maddox, night sergeant of the Wall**
+
+Voice: 41-year-old man, rangy, night-pale. Sounds: a low, tired night voice.
 
 - (night) “Gate’s shut. Back at first light.”
 - (night) “The cells? Nobody you know. Go to bed.”
@@ -1327,12 +1659,16 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **Red Anneka, pit-fighter**
 
+Voice: 29-year-old woman, muscular, scarred knuckles, a cast-out’s lean years behind her. Sounds: hard and fierce, Cinderwick’s dry count in it.
+
 - “Red rag on my fist. For Cinderwick’s doors.”
 - “Maud spoke for me. Seven years. I’ll go back somebody.”
 - (afternoon) “Sule’s best tonight. I’ll have him.”
 - (trusted) “Bet on me. You’ll eat well.”
 
 **Big Tolly, pit-fighter**
+
+Voice: 33-year-old man, huge, battered face. Sounds: a big man’s soft, sad voice.
 
 - “Big Tolly. Biggest in the pit.”
 - (afternoon) “Fighting tonight. Maybe I win. Maybe.”
@@ -1341,12 +1677,20 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **Osgar and Wilf, gunwrights**
 
+Voice (Osgar): 30-year-old man, lean, burn-flecked hands, partly deaf. Sounds: distracted and a bit loud.
+
+Voice (Wilf): 24-year-old man, wiry, grease behind his ear. Sounds: light and cheeky.
+
 - (Osgar) “Hear that? Old Hal’s make. You can tell by the crack.”
 - (Osgar) “Iska’s Row will be mine one day. I’m still listening.”
 - (Wilf) “Grease behind the ear. Always handy.”
 - (Wilf) “Spent shells? Garnet gets them. Garnet gets everything.”
 
 **Amberley and Doss, Guild clerks**
+
+Voice (Amberley): 45-year-old woman, thin, ink to the wrists. Sounds: thin and exact, a ledger voice.
+
+Voice (Doss): 22-year-old man, tall, thin, carries scales. Sounds: nasal and eager.
 
 - (Amberley) “Oldest ledgers in the waste. Ink on both hands for it.”
 - (Amberley) “I trained Hedda. She’s quick. Quicker than me.”
@@ -1355,12 +1699,16 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **Big Jansa, head of the porters**
 
+Voice: 46-year-old woman, huge, broad-backed, a porter’s neck. Sounds: a big, flat, booming voice.
+
 - (dawn) “Hiring! Backs, not faces! Show me your back!”
 - “I hired a Cinderwick lad once. Good back. The Guild ran him off.”
 - “You’ve the shoulders. Come at first light.”
 - (seventh) “No hiring on the Seventh. The backs rest.”
 
 **Bertil Crane, caravan master**
+
+Voice: 52-year-old man, grizzled, road-worn. Sounds: weathered and slow.
 
 - “The Long Line rides when the roads say. Not before.”
 - (dusk) “Inn with Ursel. She tells it faster. I tell it truer.”
@@ -1369,12 +1717,16 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **Ninefingers, beggar**
 
+Voice: 60-year-old man, gaunt, a missing finger, ragged. Sounds: a thin, bitter whine.
+
 - “Nine. See? Nine. Don’t forget it.”
 - “The Guild’s old law. A debt and a finger. Before Marro.”
 - “A coin for an old man? I’ve only nine to hold it.”
 - (Humility) “Grey day. The Guild’s all humble. Lovely.”
 
 **Aggie, beggar**
+
+Voice: 55-year-old woman, frail, a novice’s posture still. Sounds: soft and churchly, a cleric’s words.
 
 - “Blessings on your road. The light keep you.”
 - “Novice of the Order, once. A girl. A long time ago.”
@@ -1383,12 +1735,16 @@ Lines for the fourteen people the day book added for a talk menu and a tale, app
 
 **Penny, beggar**
 
+Voice: 12-year-old girl, thin, hungry, a copper on a string. Sounds: a small, careful girl’s voice.
+
 - “My mum left me the copper on the string. It’s not for spending.”
 - “Brother Tull says indoors at dark. I always am.”
 - (noon) “Polly gives me stew. Always one free. Every day.”
 - “Mirabel lights the candles. I help. She lets me.”
 
 **Lantry, beggar**
+
+Voice: 34-year-old man, strong but thin from hunger. Sounds: a hoarse, earnest voice asking for work.
 
 - “Any carting work? Any at all? I mean it.”
 - “The Ford Lot took my cart at the river. Took all of it.”
@@ -1403,12 +1759,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Casimir, Steward of the Guild house**
 
+Voice: 58-year-old man, upright, neat. Sounds: polished and deferential.
+
 - “The Factor sees no one before noon. Who are you? I’ve forgotten.”
 - “Forty years in this house. I’ve forgotten better visitors.”
 - (noon) “Kitchen. If you’re hungry, you’re in the wrong house.”
 - (trusted) “I’ll remember you. Don’t let it go to your head.”
 
 **Rosalind, Housekeeper to Marro**
+
+Voice: 44-year-old woman, plain, quiet. Sounds: soft and low.
 
 - “The Factor’s rooms are clean. His silences are his own.”
 - (dusk) “Chapel. Somebody ought to pray for him.”
@@ -1417,12 +1777,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Honora, the Reeve’s weigher**
 
+Voice: 39-year-old woman, sturdy, carries a locked box. Sounds: firm and exact.
+
 - “True weights. Locked in the box. Want to see? You can’t.”
 - (morning) “Market with Odile. Every spoon gets weighed.”
 - “Cornelius casts them, I check them. He checks me back.”
 - “Odile’s place, one day. Fairly won. Not before.”
 
 **Gregor, Master of the citadel ovens**
+
+Voice: 60-year-old man, big, floury, oven-burnt arms. Sounds: deep and warm, a little wheezy from oven heat.
 
 - “Forty years of Guild bread. Every loaf the same.”
 - (night) “Ovens at three. Pomfrey’s late again.”
@@ -1431,6 +1795,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Matilda, Cook of the citadel**
 
+Voice: 51-year-old woman, stout, red hands. Sounds: plain and motherly.
+
 - “Officers’ kitchen. Not the inn. Out.”
 - (noon) “Tull’s bread for the gate. It comes out of my pantry.”
 - “The Captain eats what the men eat. I make sure it’s good.”
@@ -1438,12 +1804,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Lucan, the Captain’s aide**
 
+Voice: 24-year-old man, fit, soldierly. Sounds: young and clipped, copying his uncle.
+
 - “Orders from the Captain. Make way.”
 - (dusk) “Wall walk with my uncle. He hates that I call him that.”
 - “A red crest of my own. One day.”
 - (stranger) “Pilgrims sign in at the bridge. Did you sign?”
 
 **Edmund, Keeper of the armoury**
+
+Voice: 66-year-old man, grey, gun-oil on his hands. Sounds: old and precise.
 
 - “Every gun the Wall owns. Oiled. Counted. Twice.”
 - “That’s one of Old Hal’s. I can tell with my eyes shut.”
@@ -1454,12 +1824,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Beatrix Saltash, keeps the Guild’s loans**
 
+Voice: 50-year-old woman, comfortable, well-dressed. Sounds: gentle and genteel.
+
 - “Cinderwick got its gate leaves from me. I’m proud of that.”
 - “Loans to the little towns. Not all of them, sadly.”
 - (dusk) “Chapel. I pray for the towns I said no to.”
 - “Fabian’s a good boy. Mostly. Spends like his father.”
 
 **Fabian Saltash, Factor’s son**
+
+Voice: 22-year-old man, handsome, soft. Sounds: a lazy, charming drawl.
 
 - “Fabian Saltash. You’ll have heard of my father.”
 - (afternoon) “Pit, of course. Where else is there?”
@@ -1468,12 +1842,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Winifred, Guild scribe**
 
+Voice: 36-year-old woman, slim, neat. Sounds: light and confiding.
+
 - “The Guild’s letters, in a perfect hand. Mine.”
 - (afternoon) “Archive. Brother Pell trades me old books.”
 - “I hear the letters as I copy them. I forget them after.”
 - (trusted) “Got news from the road? I’ve old books to trade.”
 
 **Leopold, Old factor, retired**
+
+Voice: 77-year-old man, old, round, a gouty foot. Sounds: old and wheezing, always “in my day”.
 
 - “In my day salt fetched six a sack. Six.”
 - (dusk) “Inn, by the fire. My seat. Always was.”
@@ -1482,6 +1860,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Clementine, the Guild’s rider**
 
+Voice: 33-year-old woman, wiry, a rider’s legs, sunburnt. Sounds: loud and quick, road-hardened.
+
 - “Saltreach twice a season. Guild letters. My backside’s leather.”
 - “Brannoch shouts at me. I shout back. We get on.”
 - (dawn) “Caravan yard. Saddling up. Clear off.”
@@ -1489,12 +1869,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Sylvester, Keeper of contracts**
 
+Voice: 62-year-old man, thin, spectacles. Sounds: dry, as if reading aloud.
+
 - “A price is a promise. Every promise, I write down.”
 - “I read them back. Folk are always surprised by what they said.”
 - (afternoon) “Archive. Old contracts keep me honest.”
 - (trusted) “Your word’s good. I’d write it down anyway.”
 
 **Imogen, Guild clerk**
+
+Voice: 30-year-old woman, small, observant. Sounds: quiet and careful.
 
 - “Hedda and I grew up on this row. I know her better than she does.”
 - (noon) “Inn with Hedda. She’s always running somewhere.”
@@ -1505,12 +1889,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Barnaby, Cloth merchant**
 
+Voice: 52-year-old man, portly, well-dressed. Sounds: jovial haggling patter.
+
 - “Indigo! The Guild’s own blue! Best on the row!”
 - (Cloth-day) “Far dye in today. Dear, but the road’s long.”
 - “Every sash in the Guild came off my bolt.”
 - (dusk) “Inn. Cloth’s sold or it isn’t. Either way, ale.”
 
 **Flora, Dyer**
+
+Voice: 29-year-old woman, blue to the wrists from the dye. Sounds: light and hopeful.
 
 - “Blue to the wrist. All year. It never washes off.”
 - (morning) “River steps. Rinsing. The river runs blue below me.”
@@ -1519,12 +1907,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Octavia, Candle-maker**
 
+Voice: 41-year-old woman, pale, waxy fingers. Sounds: soft and devout.
+
 - “Candles for the chapel. One for every pilgrim. Light yours.”
 - “Every tenth candle to Brother Tull. Don’t tell my sister.”
 - (dusk) “Chapel. I like to see them burn.”
 - (Lantern Night) “Not a candle left in the shop. Every year.”
 
 **Tabitha, Salt and spice shop**
+
+Voice: 37-year-old woman, neat, quick. Sounds: quick, smiling patter.
 
 - “Cinderwick salt, by the spoon. Worth every grain.”
 - “Four times the Guild price. Twice the salt.”
@@ -1533,12 +1925,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Viola, Hatter**
 
+Voice: 34-year-old woman, stylish. Sounds: bright and chatty.
+
 - “Guild hats. Every one made here.”
 - “Never sold a hat to Gallowmere. They never ask. Odd folk.”
 - (afternoon) “Inn yard. Watching heads. Professional habit.”
 - (heat) “Sun like this, you want a hat. I have hats.”
 
 **Wallace, Lamp-maker**
+
+Voice: 48-year-old man, soot on his hands. Sounds: calm and measured.
 
 - “Every street lamp in the city. Made here, mended here.”
 - “That one in the window? Order lamp. Never been lit.”
@@ -1547,12 +1943,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Cornelius, Maker of scales and weights**
 
+Voice: 63-year-old man, thin, careful hands. Sounds: a fussy, precise old voice.
+
 - “Every true weight in the city came out of this shop.”
 - “Honora checks my weights. I check hers. We’re both right.”
 - (afternoon) “Reeve’s house. Weights to deliver. Heavy work.”
 - (stranger) “A short weight? Bring it. I’ll know.”
 
 **Desmond, Bookbinder**
+
+Voice: 40-year-old man, hunched, glue on his fingers. Sounds: low and eager.
 
 - “Ledgers, toll books, the archive’s old volumes. I bind them all.”
 - “I read every one before it’s bound. Wouldn’t you?”
@@ -1561,12 +1961,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Lavinia, Glove-maker**
 
+Voice: 26-year-old woman, slim, needle hands. Sounds: sweet and sighing.
+
 - “Fighters’ wraps, gunwrights’ gloves. Hands are my trade.”
 - (afternoon) “Pit. Watching my wraps work.”
 - “Osgar listens to guns all day. Not to me.”
 - (Salt Frost) “Gloves! Lined ones! Before your fingers go!”
 
 **Tobias, Dry goods shop**
+
+Voice: 44-year-old man, ordinary, a shopkeeper’s apron. Sounds: glib and quick.
 
 - “Rope, nails, wicks. Everything a house wants.”
 - “That rope? My own make. Very good rope.”
@@ -1577,12 +1981,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Hector, Cooper**
 
+Voice: 50-year-old man, burly, hoop-scarred hands. Sounds: gruff and grudging.
+
 - “Water casks for the caravans. They don’t leak.”
 - “Anton at the Well makes a fair barrel. Fair. Don’t tell him.”
 - (dusk) “Inn. My casks are full of something there too.”
 - (heat) “Heat shrinks the staves. Busy season.”
 
 **Kaspar, Tailor**
+
+Voice: 46-year-old man, slight, pins in his mouth. Sounds: mild and fussy.
 
 - “Guild coats and the Wall’s greys. Cut right, they last a life.”
 - “That coat on the hook? Made for a man who never came back for it.”
@@ -1591,12 +1999,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Magnus, Smith’s hand at the Row**
 
+Voice: 35-year-old man, huge, slow. Sounds: slow, deep, gentle.
+
 - “I strike for Iska. Steady. Steady is the job.”
 - (night) “Pit. Every night. My brother fought there.”
 - “He didn’t come out. I still go. I don’t know why.”
 - (stranger) “Mind the sparks. They’re not fussy who they land on.”
 
 **Oswald, Cobbler**
+
+Voice: 57-year-old man, bent from the last, leather hands. Sounds: folksy and slow.
 
 - “You can tell a town by its soles. Yours say long road.”
 - “Porters half price. Their feet hold this city up.”
@@ -1605,12 +2017,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Philippa, Baker**
 
+Voice: 42-year-old woman, floury, strong. Sounds: brisk and combative.
+
 - “Lower-town bread. Real bread. Not citadel cake.”
 - “Gregor and I have argued twenty years. I’m winning.”
 - (dawn) “First batch out. Smell that? That’s a real crust.”
 - (Hearth Feast) “Feast loaves for every table. Order early.”
 
 **Rufus, Dagny’s butcher’s man**
+
+Voice: 31-year-old man, heavy, tired eyes, sleeps badly. Sounds: dull and flat, avoids details.
 
 - “I cut what Dagny brings. Don’t ask what it was.”
 - (night) “Pit. Better than lying awake.”
@@ -1619,12 +2035,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Sabina, Tanner**
 
+Voice: 40-year-old woman, strong, stained hands, smells of the tanyard. Sounds: blunt and loud.
+
 - “Hides by the river. Stand upwind, thank you.”
 - “The smell keeps my neighbours polite. And far off.”
 - (morning) “River steps. Mag pretends not to notice me.”
 - (heat) “Heat makes it worse. Sorry. Not very.”
 
 **Jasper, Wheelwright**
+
+Voice: 47-year-old man, strong, sawdust on him. Sounds: steady and plain.
 
 - “Orla’s wagons roll on my wheels. Every one.”
 - (afternoon) “Caravan yard. Spokes to check. Always spokes.”
@@ -1633,12 +2053,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Ursula, Chandler**
 
+Voice: 54-year-old woman, heavy, tallow-greasy. Sounds: sour and sharp.
+
 - “Tallow, rope, lamp oil. For the road or the house.”
 - “Octavia’s my sister. We share a cat. Nothing else.”
 - (dusk) “Chapel. Sitting across from Octavia. As always.”
 - (Oil-day) “Fresh oil in. Cheaper than Saffi. Barely.”
 
 **Gaspard, Armourer for the Wall**
+
+Voice: 60-year-old man, thick arms, a grey soldier. Sounds: gravelly and grumbling.
 
 - “Blades and breastplates. I keep the Wall in one piece.”
 - “Three captains in thirty years. Varro’s the best.”
@@ -1649,12 +2073,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Dickon, Porter**
 
+Voice: 39-year-old man, big, strong back. Sounds: loud and hearty, the carters’ row twang.
+
 - “Best back in Jansa’s crew. Ask her.”
 - (dawn) “Gate. Guild loads by day.”
 - (seventh) “The Seventh’s mine. I carry for myself.”
 - (rain) “Wet sacks weigh double. Pay’s the same.”
 
 **Barty, Porter**
+
+Voice: 28-year-old man, big, soft. Sounds: soft-spoken for his size.
 
 - “Dickon’s brother. Smaller back, bigger heart, he says.”
 - (afternoon) “Pit. I want to fight. They laugh.”
@@ -1663,12 +2091,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Polly, sells the porters’ dinners**
 
+Voice: 41-year-old woman, round, strong. Sounds: a loud, warm street voice.
+
 - “Stew at the gate! A coin a bowl!”
 - (noon) “Noon pot’s out. Penny’s bowl first. Always.”
 - “Dickon’s my husband. The best back. The worst manners.”
 - (Salt Frost) “Hot stew! Frost stew! Get it down you!”
 
 **Nance, Washer**
+
+Voice: 33-year-old woman, strong-armed, wet sleeves. Sounds: loud and singing.
 
 - “River steps. I sing louder than Mag. Ask anyone.”
 - (morning) “Washing with Mag and Bess. Mag scowls at my singing.”
@@ -1677,12 +2109,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Bess, Washer**
 
+Voice: 45-year-old woman, strong, tired. Sounds: weary and worried.
+
 - “Mag’s my mother. The steps will be mine. I’m not ready.”
 - (morning) “Washing. Mag’s watching my wringing.”
 - “Fifty years on those steps. I can’t think it.”
 - (Salt Frost) “The river’s ice at the edges. We wash anyway.”
 
 **Rab, Caravan hand**
+
+Voice: 30-year-old man, lean, road-brown. Sounds: shy and mumbling.
 
 - “Third wagon’s mine. Orla’s caravan.”
 - “I write to a girl at the Well. Never met her. Not yet.”
@@ -1691,12 +2127,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Dobbin, Carter**
 
+Voice: 52-year-old man, stout, red-faced. Sounds: loud and blustering.
+
 - “Guild short hauls. The Kiln and back. Good road.”
 - “Far reaches? Never been. Never will. Proud of it.”
 - (afternoon) “Inn yard. Feet up. Cat fed.”
 - (stranger) “Going to the Kiln? Ride with me. I’ll talk the whole way.”
 
 **Morris, Caravan guard**
+
+Voice: 36-year-old man, wiry, a scowl. Sounds: snappish and sharp.
 
 - “Jenks and me. Eighteen years. He talks. I shoot.”
 - (afternoon) “Pit. Somebody’s always wrong about something.”
@@ -1705,12 +2145,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Ottie, Orla’s youngest driver**
 
+Voice: 19-year-old woman, slim, sharp-eyed. Sounds: young, clear and confident.
+
 - “Lead wagon. Orla trusts my eyes. They’re good eyes.”
 - “Abram of Cinderwick was Mum’s friend. He’s gone, I think.”
 - (dawn) “Yard. Up before the cats. Every day.”
 - (stranger) “Seen the far road? I want to see all of it.”
 
 **Tobe, Wheel-greaser**
+
+Voice: 23-year-old man, grease-black hands. Sounds: quick and cheerful.
 
 - “Every axle, every dawn. Greased.”
 - (Salt-day) “Racing Konrad to the Cinderwick road. I’ll lose. I’ll race anyway.”
@@ -1719,12 +2163,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Cuddy, Keeper of the caravan cats**
 
+Voice: 58-year-old woman, weathered, cat-scratched. Sounds: brusque and grumbling.
+
 - “The great cats. I breed them. Dunmore spoils them.”
 - (morning) “Stable. Feeding. Watch your fingers.”
 - “That one’s a puller. That one’s a sulker. You can tell.”
 - (stranger) “Don’t stroke her. She’ll take your hand. Lovingly.”
 
 **Huw, Driver**
+
+Voice: 47-year-old man, solid, a guilty look. Sounds: soft and regretful.
 
 - “I was at the ford the day they took Lantry’s cart.”
 - “I buy him a drink. Every time. It’s not enough.”
@@ -1735,12 +2183,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Dunny, Day labourer**
 
+Voice: 50-year-old man, broad, worn out. Sounds: slow and worn.
+
 - “Carried every stone of this wall. At least once.”
 - (dawn) “Whatever Jansa won’t take, I’ll take.”
 - (afternoon) “Inn yard. Standing about. Looking useful.”
 - (rain) “No work in the wet. Wet’s cheap, at least.”
 
 **Grub, Pit-hand**
+
+Voice: 27-year-old man, small, sandy. Sounds: eager and nasal.
 
 - “Ten years sweeping the sand. Seen every bout.”
 - (afternoon) “Pit. Sand down, blood up. Same every day.”
@@ -1749,12 +2201,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Josh, Day labourer, cast-out let in**
 
+Voice: 25-year-old man, thin, cast-out lean. Sounds: hesitant, with a Kiln roughness.
+
 - “The Kiln spoke for me. Hal did. I don’t know why.”
 - (dusk) “Chapel. I owe a lot of thanks.”
 - “Last season I was outside. This season I’m in. Funny.”
 - (cast-out) “I was where you are. It ends. It does.”
 
 **Tilly, Clary’s daughter**
+
+Voice: 8-year-old girl, thin, unafraid. Sounds: a calm, unsettling child’s voice.
 
 - “We waited at the gate eleven nights. I counted the stars.”
 - “I’m not scared of the dark. Mama is, for me.”
@@ -1763,12 +2219,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Lally, Pit-hand**
 
+Voice: 34-year-old woman, strong, blood on her apron. Sounds: cheerful and rough.
+
 - “Patching fighters between bouts. Eustace stitches, I hold.”
 - (afternoon) “Pit. Anneka’s on tonight. She’ll win.”
 - “Hold still. This bit stings. There.”
 - (stranger) “Hurt? Sit there. I’ll get Eustace.”
 
 **Mags, Washer**
+
+Voice: 39-year-old woman, tired, wet hands. Sounds: tired and kind.
 
 - “Washing for the wall lane. They can’t pay Mag.”
 - “Mag sends me her overflow. Good woman.”
@@ -1777,12 +2237,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Wenda, Mender**
 
+Voice: 52-year-old woman, small, sharp. Sounds: sharp and tutting.
+
 - “The city throws it out. I mend it. Sell it back.”
 - “Neddie’s pins? Mine are better. And cheaper.”
 - (dusk) “Inn’s back step. Neddie’s there. I’m there.”
 - (stranger) “Torn coat? I’ll have that right by dusk.”
 
 **Hodge, Rat-catcher**
+
+Voice: 61-year-old man, gnarled, dog-bitten hands. Sounds: croaky and sly.
 
 - “Three dogs and every cellar in the city clear.”
 - “I know every cellar. Every single one.”
@@ -1791,6 +2255,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Batt, Night-soil man**
 
+Voice: 45-year-old man, hunched, smells. Sounds: low and seldom heard, a mutter.
+
 - (night) “Cart’s coming through. Stand aside.”
 - (night) “I walk every street after the gates shut. Nobody asks me anything.”
 - “Nobody wants to talk to me by day. That’s fine.”
@@ -1798,12 +2264,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Gussie, child**
 
+Voice: 10-year-old boy, small, always running. Sounds: an eager, puffing boy.
+
 - “I’m faster than Ada. Nearly.”
 - “Race you to the gate! Ready? Go!”
 - (dusk) “Indoors now. Bye!”
 - (trusted) “I’ll run your message. Faster than Wynn. Probably.”
 
 **Tibby, child**
+
+Voice: 7-year-old girl, tiny, quick hands. Sounds: a tiny giggling voice.
 
 - “Tuck! Throw me one!”
 - “I caught three. Three! Did you see?”
@@ -1814,12 +2284,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Corporal Fitz, Road Warden**
 
+Voice: 34-year-old man, a rider’s build, hard. Sounds: steady and clear.
+
 - “Ride with the Captain twice a week. Never leave a rider.”
 - (Ash-day) “Saddling up. The roads want walking.”
 - “Carried two men home. I’d carry a third.”
 - (trusted) “If you’re hurt on the road, look for the grey coats.”
 
 **Rolf, Road Warden**
+
+Voice: 27-year-old man, a rider, keen. Sounds: formal and quick.
 
 - “What town are you from? Then your name.”
 - (Iron-day) “Riding out. Back by dusk if the road behaves.”
@@ -1828,12 +2302,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Elspet, Road Warden, the lamp-carrier**
 
+Voice: 22-year-old woman, slim, strong arms from the lamp-pole. Sounds: young and keen.
+
 - “Lamp at the back of the patrol. One day I’ll ride the front.”
 - (dusk) “Chapel. A Warden’s lamp should be blessed.”
 - “The lamp’s on its pole so the towns know we’re coming.”
 - (trusted) “Ride beside the lamp sometime. It’s a fine view.”
 
 **Thaddeus, Sexton of the archive**
+
+Voice: 73-year-old man, very old, stooped, dust in his lungs. Sounds: whispery and slow.
 
 - “I swept these floors when the Order kept them.”
 - “Some shelves were emptied the year the Order fell. I remember.”
@@ -1842,12 +2320,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Mirabel, Candle-girl at the chapel**
 
+Voice: 12-year-old girl, small, careful with fire. Sounds: soft and reverent.
+
 - “Light a candle? One for each pilgrim. I’ll light it.”
 - “Brother Tull took me in. Now I light the candles.”
 - (dusk) “Indoors at dark. Penny too.”
 - (Lantern Night) “Every candle in the chapel tonight. Every one!”
 
 **Eustace, Pit surgeon**
+
+Voice: 50-year-old man, bloodied hands, drinks. Sounds: gruff and tipsy.
 
 - “Sew ’em up, send ’em back. Drink after.”
 - “Trained under Tamsin at Saltreach. One season. She’s better.”
@@ -1856,12 +2338,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Godwin, Caller of the pit**
 
+Voice: 45-year-old man, barrel chest. Sounds: booming when calling, a whisper otherwise.
+
 - (afternoon) “BOUT THE FIRST! Come and see!”
 - “That voice? Only for the pit. The rest of the time I whisper.”
 - (night) “Last bout. My throat’s done.”
 - (seventh) “Shh. The Seventh. No calling today.”
 
 **Florian, Dice player**
+
+Voice: 38-year-old man, lean, quick hands. Sounds: lazy and amused.
 
 - “Dice? A friendly game. I’ll go easy.”
 - (night) “Inn yard. Every night. Exactly enough.”
@@ -1870,10 +2356,106 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Cosima, Margery’s niece**
 
+Voice: 20-year-old woman, quick, flour on her. Sounds: bright and eager.
+
 - “I’ll run this inn one day. I’m learning every corner.”
 - “Joss taught me the kitchen. Before she went to Cinderwick.”
 - (noon) “Full tables. Aunt Margery’s everywhere at once.”
 - (trusted) “Your bowl’s on me. Don’t tell my aunt.”
+
+### Crowd voices
+
+Unnamed townsfolk. Each voice reads its town’s shared lines, the lines for its role in the Voices and barks tab, and the untagged lines there (“any”). A crowd voice never reads a named person’s lines.
+
+**Crossing trader, man**
+
+Voice: 46-year-old man, Crossing trader. Quick, bright and carrying, a seller’s lift at the end of a price; warm, quick and persuasive, a smile in it.
+
+Says: city, role trader, any
+
+**Crossing trader, woman**
+
+Voice: 33-year-old woman, Crossing trader. Quick, bright and carrying, a seller’s lift at the end of a price; bright, fast and sharp underneath.
+
+Says: city, role trader, any
+
+**Crossing porter, man**
+
+Voice: 29-year-old man, Crossing porter. Quick, bright and carrying, a seller’s lift at the end of a price; breathless under a load, cheerful.
+
+Says: city, role porter, any
+
+**Crossing soldier, man**
+
+Voice: 38-year-old man, Crossing soldier. Quick, bright and carrying, a seller’s lift at the end of a price; clipped and loud, a Wardens’ bark.
+
+Says: city, role soldier, any
+
+**Crossing watch, woman**
+
+Voice: 41-year-old woman, Crossing watch. Quick, bright and carrying, a seller’s lift at the end of a price; cool and flat, used to arguments at the gate.
+
+Says: city, role watch, any
+
+**Crossing clerk, man**
+
+Voice: 55-year-old man, Crossing clerk. Quick, bright and carrying, a seller’s lift at the end of a price; precise, dry and a little nasal.
+
+Says: city, role clerk, any
+
+**Crossing baker, woman**
+
+Voice: 50-year-old woman, Crossing baker. Quick, bright and carrying, a seller’s lift at the end of a price; warm and brisk, sleepy at dawn.
+
+Says: city, role baker, any
+
+**Crossing washer, woman**
+
+Voice: 35-year-old woman, Crossing washer. Quick, bright and carrying, a seller’s lift at the end of a price; sharp and quick, calls across the lane.
+
+Says: city, role washer, any
+
+**Crossing drinker, woman**
+
+Voice: 47-year-old woman, Crossing drinker. Quick, bright and carrying, a seller’s lift at the end of a price; warm, too loud, laughs at her own jokes.
+
+Says: city, role drinker, any
+
+**Crossing beggar, man**
+
+Voice: 62-year-old man, Crossing beggar. Quick, bright and carrying, a seller’s lift at the end of a price; wheedling, thin, a wet cough.
+
+Says: city, role beggar, any
+
+**Crossing cast-out, man**
+
+Voice: 40-year-old man, Crossing cast-out. Quick, bright and carrying, a seller’s lift at the end of a price; hoarse, tired and low, guarded.
+
+Says: city, role cast-out, any
+
+**Crossing cast-out, woman**
+
+Voice: 33-year-old woman, Crossing cast-out. Quick, bright and carrying, a seller’s lift at the end of a price; soft and cold, used to being sent away.
+
+Says: city, role cast-out, any
+
+**Crossing elder, woman**
+
+Voice: 78-year-old woman, Crossing elder. Quick, bright and carrying, a seller’s lift at the end of a price; slow and dry, a rich woman’s care with words.
+
+Says: city, role elder, any
+
+**Crossing child, girl**
+
+Voice: 10-year-old girl, Crossing child. Quick, bright and carrying, a seller’s lift at the end of a price; quick city patter, bold.
+
+Says: city, role child, any
+
+**Crossing child, boy**
+
+Voice: 8-year-old boy, Crossing child. Quick, bright and carrying, a seller’s lift at the end of a price; high and loud, always asking a price.
+
+Says: city, role child, any
 
 ## The Quiet Kiln
 
@@ -1908,6 +2490,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Old Hal, Smith**
 
+Voice: 68-year-old man, broad, heavy shoulders, burn-scarred forearms; half-deaf from the hammer; a bad hip. Sounds: the deepest voice in town, gravel and few words, loud from deafness.
+
 - “Good work.”
 - (morning) “Forge is hot. Say it quick.”
 - “Bring that gun here. I’ll hear what’s wrong.”
@@ -1938,6 +2522,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - “One day I’ll ring something. You’ll hear it from Cinderwick.”
 
 **Ysolde, Potter**
+
+Voice: 45-year-old woman, slim, clay-dried hands, chalk behind her ear. Sounds: soft and careful, says names often; the gentlest voice at the Kiln.
 
 - (morning) “A jar a morning. More, if the clay’s kind.”
 - “Some of these names I wrote crying.”
@@ -1970,6 +2556,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Nessa, glazer**
 
+Voice: 30-year-old woman, strong, green glaze to the elbow. Sounds: Ember Hollow’s booming confidence, tamed to Kiln shortness.
+
 - “Green to the elbow. Glaze doesn’t come off.”
 - “Small kiln’s firing. Don’t open it.”
 - “I’m from the Hollow. Gorm’s girl. Still visiting, he says.”
@@ -1983,6 +2571,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Ottar, kiln-boy**
 
+Voice: 13-year-old boy, skinny, soot-black, warm from sleeping by the kiln. Sounds: a foundling boy’s quiet, earnest voice.
+
 - “One day I’ll feed it. Hal says maybe.”
 - “Coal. More coal. It’s always hungry.”
 - (morning) “Two buckets. Two more. Two more.”
@@ -1995,6 +2585,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (Hal not well) “Hal’s fine. Hal’s always fine.”
 
 **Brisa, clay-digger**
+
+Voice: 27-year-old woman, strong, clay-caked, a big chest. Sounds: a singer’s full voice, held down to a murmur in town.
 
 - (at the pit) “Oh! I didn’t know anyone was listening.”
 - (in town) “Singing? Not me. Not in town.”
@@ -2011,12 +2603,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Arvid, smith**
 
+Voice: 34-year-old man, strong, burn-flecked, tense shoulders. Sounds: low and careful, words weighed.
+
 - “I stayed. The others didn’t. That’s all.”
 - “Back to the curtain. Always. Don’t ask.”
 - “Hal’s hard. He’s right, mostly.”
 - “Sigge, the bellows. Slow and even.”
 
 **Ulric, day stoker**
+
+Voice: 50-year-old man, thick, soot-lined face, bad knees from kneeling. Sounds: a smoke-roughened, steady baritone.
 
 - “Burnt my apron through. Not my knee. Yet.”
 - “Thirty years on this mouth. It’s never thanked me.”
@@ -2025,12 +2621,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Hamm, night stoker**
 
+Voice: 44-year-old man, gaunt, red-eyed from sleeplessness. Sounds: hoarse and spare, a night man’s rasp.
+
 - (dusk) “Shovel’s ready for Hal. Every dusk.”
 - “Can’t sleep in the dark. So I stoke it.”
 - (16:00) “Breakfast, then the night.”
 - (night) “Hot as noon in here. All night long.”
 
 **Gisla, night stoker**
+
+Voice: 38-year-old woman, wiry, soot on her face. Sounds: husky and dry.
 
 - “Soot? That’s a night stoker’s face.”
 - “Better stoking beside Hamm than lying awake.”
@@ -2039,12 +2639,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Liv, potter**
 
+Voice: 41-year-old woman, round, clay to the wrists, a child on her hip. Sounds: warm and brisk, a seller’s friendliness.
+
 - “Pots and jars. Good ones. Fair price.”
 - “Bo, Sigge, hands off the wheel.”
 - “A second wheel for Bo, when he’s big. That’s the plan.”
 - (afternoon) “Jar stall’s open. Look, don’t knock.”
 
 **Tove, potter**
+
+Voice: 23-year-old woman, slight, rag-wrapped fingers. Sounds: young and hopeful.
 
 - “Rag on the fingers. The wheel bites.”
 - “I opened my first firing too soon. Never again.”
@@ -2053,12 +2657,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Marit, glazer**
 
+Voice: 52-year-old woman, spare, green-tinged nails. Sounds: precise and a little sharp.
+
 - “Glaze test, on my thumb. Good green.”
 - “The Kiln’s colour. I keep it.”
 - “Nessa’s quick. Very quick.”
 - (rain) “Lids on the glaze vats!”
 
 **Oddny, clay-digger**
+
+Voice: 35-year-old woman, strong, clay to the thigh, a widow’s set face. Sounds: flat and heavy, few words.
 
 - “Clay to the thigh. Good clay, though.”
 - “The pit slid once. Mind the edge.”
@@ -2067,12 +2675,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Leif, clay-digger**
 
+Voice: 19-year-old man, strong, showing off. Sounds: a young man’s loud boast.
+
 - “Pulled the cart alone. Again.”
 - “No help needed. Watch.”
 - “Did Hanna see that? She didn’t, did she.”
 - (evening) “The inn. Someone might be there.”
 
 **Old Runa, jar-keeper**
+
+Voice: 74-year-old woman, frail, careful hands, cataracts beginning. Sounds: a thin old whisper, precise.
 
 - “Careful. Every jar here is someone.”
 - “Which jar, which name, which week. It’s all in the ledger.”
@@ -2081,12 +2693,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Cyril, once a stoker**
 
+Voice: 77-year-old man, old, bent, pipe-stained teeth; a smoker’s cough. Sounds: a cracked, grumbling old voice with a cough.
+
 - “Too much coal! Too little! You’re doing it wrong.”
 - “First winter, I stoked beside Hal. Still could.”
 - “Ottar, the wrist. Turn the wrist.”
 - “Pipe says you’re wrong. Pipe’s never wrong.”
 
 **Grete, innkeeper**
+
+Voice: 47-year-old woman, stout, cook-burnt hands. Sounds: hearty and loud.
 
 - “Pot’s always on. Bowl?”
 - “Stokers eat at all hours. So the pot never stops.”
@@ -2095,12 +2711,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Holm, gate-keeper**
 
+Voice: 58-year-old man, solid, grey, a smith’s hands. Sounds: measured and gravelly.
+
 - “Let me tap that barrel. Hm. Hal’s work. Or a copy.”
 - “Iska and I learned together. She went to the Crossing.”
 - (dawn) “South gate’s open. Iron-day folk, this way.”
 - “Iska writes. She says the city’s loud.”
 
 **Hanna, gate-keeper**
+
+Voice: 24-year-old woman, tall, strong, a rifle on her back. Sounds: clear and confident.
 
 - “One of Hal’s rifles. Earned it at the butts.”
 - “I’d like the Row. Under Iska. One day.”
@@ -2109,12 +2729,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Kjell, night watch**
 
+Voice: 30-year-old man, lean, night-pale. Sounds: flat and monotone: “Still going”.
+
 - (night) “Still going.”
 - (night) “Still going. Every hour, still going.”
 - (dusk) “Up the tower. Smoke’s fine.”
 - “If the smoke stops, I’ll say. It won’t.”
 
 **Asger, night watch**
+
+Voice: 36-year-old man, strong, one eye lost to a burst gun. Sounds: a hard, quiet growl.
 
 - “A hammer does fine. Never bursts.”
 - “One eye’s enough for the wall.”
@@ -2123,12 +2747,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Torvald, coal-carter**
 
+Voice: 45-year-old man, big, black with coal to the eyes; a coal cough. Sounds: deep and coughing, a carter’s easy humour.
+
 - (Oil-day) “Back from the Hollow. Black to the eyes.”
 - “Gorm sends his love. Well. He sends something.”
 - “My brother drives oil for the Well. Cleaner work.”
 - (afternoon) “Coal and charcoal. Fresh from the crater.”
 
 **Sigge, child**
+
+Voice: 10-year-old boy, sturdy, soot on his hands. Sounds: a boy’s eager voice.
 
 - “I pumped the bellows! Arvid let me!”
 - “Errands for the forge. Very important errands.”
@@ -2137,6 +2765,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Bo, child**
 
+Voice: 7-year-old boy, small, clay-dusted. Sounds: a small soft voice.
+
 - “I made a cat. I put it on a shelf. Shh.”
 - “Runa lets them stay. She likes them.”
 - “Mum and Dad sleep all day. I’m with Liv.”
@@ -2144,10 +2774,70 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Lotta, child**
 
+Voice: 8-year-old girl, small, quick. Sounds: a sing-song counting girl.
+
 - “Three hundred and… I lost count again.”
 - “One, two, three… start again.”
 - “If I lose count I get to start over. That’s the fun.”
 - “Mum’s pot never stops. Never ever.”
+
+### Crowd voices
+
+Unnamed townsfolk. Each voice reads its town’s shared lines, the lines for its role in the Voices and barks tab, and the untagged lines there (“any”). A crowd voice never reads a named person’s lines.
+
+**Kiln smith, man**
+
+Voice: 45-year-old man, Kiln smith. Gruff, loud and low, a little deaf from the fire, few words; loud and gravelly, talks over noise.
+
+Says: town, role smith, any
+
+**Kiln stoker, woman**
+
+Voice: 37-year-old woman, Kiln stoker. Gruff, loud and low, a little deaf from the fire, few words; rough and husky, smoke in the throat.
+
+Says: town, role stoker, any
+
+**Kiln potter, man**
+
+Voice: 58-year-old man, Kiln potter. Gruff, loud and low, a little deaf from the fire, few words; quiet and absent, still at the wheel.
+
+Says: town, role potter, any
+
+**Kiln potter, woman**
+
+Voice: 29-year-old woman, Kiln potter. Gruff, loud and low, a little deaf from the fire, few words; patient and soft for the Kiln, a short laugh.
+
+Says: town, role potter, any
+
+**Kiln watch, man**
+
+Voice: 31-year-old man, Kiln watch. Gruff, loud and low, a little deaf from the fire, few words; short and blunt, a grunt for a full stop.
+
+Says: town, role watch, any
+
+**Kiln cook, woman**
+
+Voice: 54-year-old woman, Kiln cook. Gruff, loud and low, a little deaf from the fire, few words; loud and warm, bangs the pot.
+
+Says: town, role cook, any
+
+**Kiln elder, man**
+
+Voice: 69-year-old man, Kiln elder. Gruff, loud and low, a little deaf from the fire, few words; deep, slow, deaf, too loud.
+
+Says: town, role elder, any
+
+**Kiln child, boy**
+
+Voice: 9-year-old boy, Kiln child. Gruff, loud and low, a little deaf from the fire, few words; loud from living by the fire, blunt.
+
+Says: town, role child, any
+
+**Kiln child, girl**
+
+Voice: 11-year-old girl, Kiln child. Gruff, loud and low, a little deaf from the fire, few words; gruff on purpose, copying the smiths.
+
+Says: town, role child, any
 
 ## Mourner’s Rest
 
@@ -2180,6 +2870,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Ione, Gravekeeper**
 
+Voice: 52-year-old woman, tall, thin, grave-dirt on her knees; pale, sleeps badly. Sounds: calm and dreamy, a little far away; present tense for the dead.
+
 - “My mother kept these rows. She still checks my work.”
 - (morning) “Walking the rows. They like to be counted.”
 - (afternoon) “Hush. I’m listening.”
@@ -2211,6 +2903,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Dunstan, Bell-ringer**
 
+Voice: 63-year-old man, broad shoulders and rope-hard hands from the bell; going deaf. Sounds: a deep, ringing voice, too loud from bell-deafness, with Gallowmere’s formal cut.
+
 - “Noon. Exactly noon.”
 - “I rang for someone this morning. You’ll hear who.”
 - (any hour) “Listen. That’s the hour. I rang it.”
@@ -2224,6 +2918,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Widow Carrow, Keeper of the long house**
 
+Voice: 66-year-old woman, stout, strong, a widow’s black shawl. Sounds: dry and practical, a wry old woman.
+
 - “Four husbands. All here. All behaving.”
 - “Eat. The dead don’t, so you must.”
 - “A digger, a carter, a soldier, a mourner. Their things are on the wall.”
@@ -2236,6 +2932,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (Lantern Night) “Beds for everyone tonight. On the floor, if need be.”
 
 **Little Moth**
+
+Voice: 8-year-old girl, small, pale, always among the markers. Sounds: a small solemn voice that talks to a grave as Mother.
 
 - “This one’s my friend. Nobody else visits her.”
 - “Ione says I walk like a ghost. Good.”
@@ -2252,12 +2950,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Amos, gravedigger**
 
+Voice: 44-year-old man, thick-set, spade-callused. Sounds: plain, steady and quiet.
+
 - “One dug ahead. Always one.”
 - “Someone always comes. So it’s ready.”
 - “Ezra’s listening again. Let him.”
 - (evening) “At the graves with Ione. Just keeping her company.”
 
 **Ezra, gravedigger**
+
+Voice: 40-year-old man, lean, always leaning on his spade. Sounds: soft and hesitant.
 
 - “Shh. I’m listening to the ground.”
 - “Ione hears them. I’ll hear them too, one day.”
@@ -2266,12 +2968,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Bartle, gravedigger**
 
+Voice: 58-year-old man, hard, scarred hands, a raider’s old knife scar. Sounds: low and gravelly, a hard edge under the quiet.
+
 - (dusk) “Lych-gate’s barring. Inside or out?”
 - “A spade wants care. Like a blade.”
 - “I came here young. I stayed.”
 - “Wendel walks soft. Gets it from his mother.”
 
 **Wendel, gravedigger**
+
+Voice: 20-year-old man, tall, gentle-handed. Sounds: a soft young voice.
 
 - “Walk soft between the rows. They sleep lightly.”
 - (dawn) “Cart at the north gate. I’ll carry them in.”
@@ -2280,12 +2986,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Orrin, stone-cutter**
 
+Voice: 46-year-old man, strong arms, stone dust in his lungs. Sounds: dusty and murmuring; mouths names.
+
 - “M, A, R… sorry. I say them as I cut.”
 - “Three thousand stones. The stone hears the name first.”
 - “Moth’s stone is waiting. Blank. For when she knows.”
 - “Linnet, read me that one back. Good.”
 
 **Silas, stone-cutter**
+
+Voice: 29-year-old man, white dust in his beard, a slight stoop. Sounds: kiln-short and careful.
 
 - “Tags, markers, candles. Bone-day’s busy.”
 - “Ysolde and I trade names each season. Jar and stone.”
@@ -2294,12 +3004,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Constance, mourner**
 
+Voice: 61-year-old woman, thin, folded hands always moving. Sounds: low and trembling.
+
 - “Sit if you like. They like company.”
 - “A husband and four little ones. All in one winter.”
 - “My hands won’t be still. They never are.”
 - (morning) “Morning turn. The new graves, first.”
 
 **Patience, mourner**
+
+Voice: 35-year-old woman, slight, wistful. Sounds: humming and soft.
 
 - “Mm. Mm-mm. Oh. Hello.”
 - “I came for one season. That was eleven years ago.”
@@ -2308,12 +3022,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Absalom, mourner**
 
+Voice: 50-year-old man, once well-fed, now thin. Sounds: Polished Crossing diction gone gentle.
+
 - “Cold? Here. Take the shawl.”
 - “I counted for the Guild once. Now I sit.”
 - “The dead owe nothing. That’s a comfort.”
 - (afternoon) “Second turn. Bring your own shawl next time.”
 
 **Verity, mourner**
+
+Voice: 27-year-old woman, lively, rosy. Sounds: the only bright, laughing voice among the graves.
 
 - “I tell them the news. They like to know.”
 - “Salt’s up this week, Grandad! Can you believe it?”
@@ -2322,12 +3040,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Obed, mourner**
 
+Voice: 55-year-old man, heavy, cold-hardened, night eyes. Sounds: a slow, hoarse night voice.
+
 - (night) “The lamp stays at my feet. Not in my hand.”
 - “A lamp in the hand blinds you to the dark.”
 - (night) “Night turn. They’re quiet. Mostly.”
 - (dawn) “All still here. Handing over.”
 
 **Thea, mourner**
+
+Voice: 31-year-old woman, wiry, tired. Sounds: The Crossing wall lane’s twang, low and tired.
 
 - (night) “Twelve rows. Thirteen. It keeps me awake.”
 - “I grew up in the Crossing’s wall lane. This is quieter.”
@@ -2336,12 +3058,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Joan, refugee**
 
+Voice: 38-year-old woman, worn, thin from the road. Sounds: quiet and worried, a hamlet way of speaking.
+
 - “I still look north. Old habit.”
 - “We came from the Gallows Road. Two winters back.”
 - “My sister’s out there somewhere. On that road.”
 - (long house) “Cooking for Carrow. Hand me that pot.”
 
 **Davit, refugee**
+
+Voice: 40-year-old man, strong, stooped from carrying. Sounds: gentle and deferential.
 
 - “Hat off at every grave. It’s only right.”
 - “Stone and water. That’s my day.”
@@ -2350,12 +3076,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Old Bramwell, the old**
 
+Voice: 81-year-old man, very old, warm hands, shaky legs. Sounds: a frail, warm, crackling voice.
+
 - “Give me your hand. There. Better.”
 - “Nobody should go alone. So I sit.”
 - “Nine years I’ve asked her. Ten, this Oath.”
 - (the Oath) “Carrow! Will you? No? Next year, then.”
 
 **Linnet, child**
+
+Voice: 10-year-old girl, thin, bright-eyed. Sounds: a clear reading-aloud voice.
 
 - “Here lies… Tam. I can read!”
 - “I learned my letters off the markers.”
@@ -2364,10 +3094,64 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Noll, child**
 
+Voice: 7-year-old boy, small, pockets full of pebbles. Sounds: a soft little boy’s voice.
+
 - “White pebbles for the graves. Want one?”
 - “These are for Moth’s mother. The whitest ones.”
 - “Moth’s my friend. She talks to graves. I bring rocks.”
 - “Found a really white one! Look!”
+
+### Crowd voices
+
+Unnamed townsfolk. Each voice reads its town’s shared lines, the lines for its role in the Voices and barks tab, and the untagged lines there (“any”). A crowd voice never reads a named person’s lines.
+
+**Mourner’s Rest mourner, woman**
+
+Voice: 57-year-old woman, Mourner’s Rest mourner. Calm, soft and slow, a little sing-song, never sad in tone; soft and warm, as if someone is asleep nearby.
+
+Says: Rest, role mourner, any
+
+**Mourner’s Rest mourner, man**
+
+Voice: 66-year-old man, Mourner’s Rest mourner. Calm, soft and slow, a little sing-song, never sad in tone; slow, gentle, slightly odd.
+
+Says: Rest, role mourner, any
+
+**Mourner’s Rest gravedigger, man**
+
+Voice: 41-year-old man, Mourner’s Rest gravedigger. Calm, soft and slow, a little sing-song, never sad in tone; even and quiet, a damp hoarseness.
+
+Says: Rest, role gravedigger, any
+
+**Mourner’s Rest gravedigger, woman**
+
+Voice: 35-year-old woman, Mourner’s Rest gravedigger. Calm, soft and slow, a little sing-song, never sad in tone; soft and steady, hums between lines.
+
+Says: Rest, role gravedigger, any
+
+**Mourner’s Rest cook, woman**
+
+Voice: 49-year-old woman, Mourner’s Rest cook. Calm, soft and slow, a little sing-song, never sad in tone; warm and hushed.
+
+Says: Rest, role cook, any
+
+**Mourner’s Rest elder, man**
+
+Voice: 80-year-old man, Mourner’s Rest elder. Calm, soft and slow, a little sing-song, never sad in tone; thin and slow, talks to the dead as if they answer.
+
+Says: Rest, role elder, any
+
+**Mourner’s Rest child, girl**
+
+Voice: 8-year-old girl, Mourner’s Rest child. Calm, soft and slow, a little sing-song, never sad in tone; light, calm and a little strange.
+
+Says: Rest, role child, any
+
+**Mourner’s Rest child, boy**
+
+Voice: 6-year-old boy, Mourner’s Rest child. Calm, soft and slow, a little sing-song, never sad in tone; small and soft, whispers by habit.
+
+Says: Rest, role child, any
 
 ## Gallowmere
 
@@ -2400,6 +3184,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Corvin, Warden of Gallowmere**
 
+Voice: 59-year-old man, tall, gaunt, grey, sleepless; holds himself very still. Sounds: the flattest, most formal voice in the waste; never raised.
+
 - “Speak. I’m listening.”
 - (morning) “Petitions at the hall. One at a time.”
 - (afternoon) “Not here. Come to the hall in the morning.”
@@ -2431,6 +3217,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Lena, Ferryman’s widow**
 
+Voice: 64-year-old woman, small, weathered, tar on her hands from the boat she mends. Sounds: the one warm voice in town, wry and gentle, always about water.
+
 - “The water came up to here. The children swam.”
 - (morning) “Sit on the jetty. It’s a good jetty.”
 - (afternoon) “The boat needs caulking. Before the water comes back.”
@@ -2444,6 +3232,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Saul Kross, Warden**
 
+Voice: 45-year-old man, square, hard-muscled. Sounds: a barked drill voice, hard and short.
+
 - “Drill at dawn. Buttons to the throat.”
 - “My grandmother was a warden. A good one, they say.”
 - (morning) “Again. Again. The raid won’t wait for you to tire.”
@@ -2456,6 +3246,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (seventh) “Every blade on the wall. Every one.”
 
 **Hester, Chapel-keeper**
+
+Voice: 50-year-old woman, thin, tight-lipped, lamp soot on her fingers. Sounds: a low, anxious, careful voice.
 
 - “I sweep every step. Down to the door.”
 - “I don’t go down. Nobody goes down.”
@@ -2488,6 +3280,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Tib, child**
 
+Voice: 8-year-old boy, small, pale. Sounds: a child’s light voice, the only play in town.
+
 - “Hide From Mother! You’re it!”
 - “I’m not allowed past the jetty.”
 - “Dad scrubs himself white every night. For me.”
@@ -2501,6 +3295,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Rosa, child**
 
+Voice: 10-year-old girl, thin, quick. Sounds: a sweet “Mother” voice in the game, a plain girl’s voice otherwise.
+
 - “Don’t look that way. Just don’t.”
 - “Mother calls you sweetly. That’s how you know to hide.”
 - “Teo walks me home. Then he goes out.”
@@ -2513,6 +3309,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (stranger) “Are you from somewhere with water?”
 
 **Aldo Kross, the Penitents’ leader**
+
+Voice: 18-year-old man, lean, tired, a white strip at his cuff. Sounds: a young man’s intense, quick voice.
 
 - (dusk) “We walk the roads. Someone has to.”
 - (afternoon) “Drilling with Father’s wardens. He watches me.”
@@ -2529,12 +3327,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Godric, warden**
 
+Voice: 52-year-old man, heavy, solemn. Sounds: deep and funereal.
+
 - “The gate’s open. That’s all it is.”
 - “My brother fell at this gate. I stand on it.”
 - (dusk) “Gate’s shutting. Quickly now.”
 - “Alard snores. Don’t tell him I said.”
 
 **Alard, warden**
+
+Voice: 40-year-old man, wiry, a cold pipe in his teeth. Sounds: talks round a cold pipe, clipped.
 
 - (night) “No pipe on the wall. A light draws them.”
 - “I smoke it cold. Tastes of nothing. Safe.”
@@ -2543,12 +3345,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Wystan, warden**
 
+Voice: 47-year-old man, tall, alert, watchful. Sounds: quick and tense.
+
 - “Nothing on the road. I’ll look again.”
 - “Every quarter hour. The Gallows Road’s not safe.”
 - “We don’t chase. That’s the rule.”
 - “Elske, back from the gate.”
 
 **Merrin, warden**
+
+Voice: 44-year-old woman, strong, hums. Sounds: low and musical, humming under her words.
 
 - “That tune has no words. It never had.”
 - “It had words once. We don’t sing them.”
@@ -2557,12 +3363,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Edwy, warden**
 
+Voice: 33-year-old man, neat, buttoned to the throat. Sounds: clipped, with a few Crossing words picked up.
+
 - “Buttons stay done. Heat or no heat.”
 - “I went to the Crossing once. Nobody hires Gallowmere.”
 - (afternoon) “Guarding the tar pits. Thrilling.”
 - “I’d like to say I’m from somewhere else. Once.”
 
 **Teo, the young**
+
+Voice: 17-year-old man, lanky, young. Sounds: a breaking young voice, earnest.
 
 - (dusk) “I walk Rosa home first. Then the road.”
 - “The roads at night. Someone has to walk them.”
@@ -2571,12 +3381,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Hesper, the young**
 
+Voice: 19-year-old woman, slim, carries the lamp. Sounds: soft and steady.
+
 - “I carry the lamp at the back. So they can see.”
 - “Ban and me, we’ve only got each other.”
 - (dusk) “Lamp’s full. We’re ready.”
 - “Our parents went out one winter. Both.”
 
 **Ban, the young**
+
+Voice: 18-year-old man, sturdy, curious. Sounds: quick questions, a young man’s voice.
 
 - “Where are you going? Which road?”
 - “We could walk with you. If you want.”
@@ -2585,12 +3399,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Gideon, tar-boiler**
 
+Voice: 41-year-old man, strong, hands scrubbed raw; a tar cough. Sounds: gentle and husky.
+
 - “Tar to the elbow. Scrubbed by dusk.”
 - “Tib doesn’t see me black. I make sure.”
 - (afternoon) “Pits are boiling. Stand upwind.”
 - (dusk) “Scrubbing. Then home to the boy.”
 
 **Morwen, tar-boiler**
+
+Voice: 39-year-old woman, hard-worked, tar-stained. Sounds: sharp and urgent.
 
 - “Rosa! In!”
 - “An hour before dusk. Every day. No arguing.”
@@ -2599,12 +3417,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Cuthbert, tar-boiler**
 
+Voice: 55-year-old man, thick, steady hands. Sounds: slow and precise.
+
 - “Tar by the pot. Not a drop spilled.”
 - (afternoon) “Tar stall’s open. Carters only.”
 - “My father sealed things for the wardens. Never said what.”
 - “Nils, hum something else. Anything.”
 
 **Simeon, stair-keeper**
+
+Voice: 60-year-old man, an old soldier’s stiff back. Sounds: a dry, controlled whisper.
 
 - “Someone stands here always. Today it’s me.”
 - “Back to the door. Eyes out. That’s the post.”
@@ -2613,12 +3435,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Lorne, stair-keeper**
 
+Voice: 37-year-old man, pale, night-eyed. Sounds: a monotone night murmur.
+
 - “The lamp stays unlit. Don’t ask me why.”
 - “No light down the stair after dusk. That’s the rule.”
 - (18:00) “My turn. Simeon, go home.”
 - (night) “Hush. Not so loud near the door.”
 
 **Fitch, carter**
+
+Voice: 36-year-old man, collar up, hunched. Sounds: mumbling; hides where he is from.
 
 - “Where am I from? The road. Leave it there.”
 - “Collar up. Keeps the dust out. And the questions.”
@@ -2627,12 +3453,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Sabine, innkeeper**
 
+Voice: 48-year-old woman, plump, tired. Sounds: warm but low.
+
 - “There’s a lamp in the window for the young ones.”
 - (dusk) “Eat before you go. All of you. Sit.”
 - “My boy went out at their age. Before there were Penitents.”
 - (night) “Shutting at ten. The lamp stays.”
 
 **Ruben, smith**
+
+Voice: 50-year-old man, big, quiet hands. Sounds: a near-silent rumble.
 
 - “Mm. Done.”
 - “Old Order blades. Better steel than ours.”
@@ -2641,12 +3471,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Old Tamar, the old**
 
+Voice: 78-year-old woman, frail, sits in the sun. Sounds: a cracked old whisper, reciting names.
+
 - “I say the fires’ names. Someone should.”
 - “The Beacon of the Oath. I saw it lit. I was small.”
 - “My father kept it. A good keeper.”
 - (beacon lit lately) “One more name I can say out loud.”
 
 **Widow Ferrel, the old**
+
+Voice: 74-year-old woman, bent, needle hands. Sounds: thin and severe.
 
 - “Black thread. It goes with everything here.”
 - “Wardens’ coats. Always a button off.”
@@ -2655,12 +3489,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Abner, the old**
 
+Voice: 80-year-old man, very old, walks slowly. Sounds: a wavering old voice.
+
 - “Every door, end to end. Still all here.”
 - “Touch the door, count the house. That’s how.”
 - “One less, last winter. I knew before anyone.”
 - “Good morning, door. Good morning, door.”
 
 **Old Sefton, the old**
+
+Voice: 77-year-old man, old, shaking hands, a weak heart. Sounds: a frightened, quavering voice.
 
 - “Not facing that way. I’ll sit this way.”
 - “I held a lamp once. For the wardens. Long ago.”
@@ -2669,6 +3507,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Nils, child**
 
+Voice: 9-year-old boy, small, marches. Sounds: hums the drill; a boy’s voice.
+
 - “Left, two, three. Right, two, three.”
 - “I’m going to be a warden. Buttons and everything.”
 - “Dad pours tar. Never spills. Never.”
@@ -2676,10 +3516,70 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Elske, child**
 
+Voice: 7-year-old girl, tiny, cheerful. Sounds: a small sing-song calling voice.
+
 - “I’m always it. Always.”
 - “It gets to call. I like calling.”
 - “Come out, come out, wherever you are.”
 - (stopped) “Why? I was only calling.”
+
+### Crowd voices
+
+Unnamed townsfolk. Each voice reads its town’s shared lines, the lines for its role in the Voices and barks tab, and the untagged lines there (“any”). A crowd voice never reads a named person’s lines.
+
+**Gallowmere watch, man**
+
+Voice: 43-year-old man, Gallowmere watch. Flat, formal and tired, low and even, no lift at the end; flat and correct, a little hollow.
+
+Says: town, role watch, any
+
+**Gallowmere watch, woman**
+
+Voice: 38-year-old woman, Gallowmere watch. Flat, formal and tired, low and even, no lift at the end; low and careful, as if listened to.
+
+Says: town, role watch, any
+
+**Gallowmere clerk, man**
+
+Voice: 60-year-old man, Gallowmere clerk. Flat, formal and tired, low and even, no lift at the end; dry and exact, slow.
+
+Says: town, role clerk, any
+
+**Gallowmere mourner, woman**
+
+Voice: 52-year-old woman, Gallowmere mourner. Flat, formal and tired, low and even, no lift at the end; quiet and flat, no tears in it.
+
+Says: town, role mourner, any
+
+**Gallowmere carter, man**
+
+Voice: 47-year-old man, Gallowmere carter. Flat, formal and tired, low and even, no lift at the end; sparse and low, avoids names.
+
+Says: town, role carter, any
+
+**Gallowmere elder, woman**
+
+Voice: 76-year-old woman, Gallowmere elder. Flat, formal and tired, low and even, no lift at the end; thin and formal, a long breath before speaking.
+
+Says: town, role elder, any
+
+**Gallowmere drinker, man**
+
+Voice: 58-year-old man, Gallowmere drinker. Flat, formal and tired, low and even, no lift at the end; flat even drunk, a sour edge.
+
+Says: town, role drinker, any
+
+**Gallowmere child, girl**
+
+Voice: 9-year-old girl, Gallowmere child. Flat, formal and tired, low and even, no lift at the end; quiet for a child, careful words.
+
+Says: town, role child, any
+
+**Gallowmere child, boy**
+
+Voice: 11-year-old boy, Gallowmere child. Flat, formal and tired, low and even, no lift at the end; flat and solemn, copying the adults.
+
+Says: town, role child, any
 
 ## The far reaches
 
@@ -2705,6 +3605,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Brannoch, Salt-boss**
 
+Voice: 45-year-old man, huge, sunburnt, salt-cracked hands, a booming chest. Sounds: the loudest voice in the waste: blunt, boasting, rough.
+
 - “The edge of the world! You’re standing on it! Feel that?”
 - (morning) “Out on the deep pans. Where else would I be?”
 - (afternoon) “Weighing! Nine and a half! Ten! Who dug that? Good!”
@@ -2717,6 +3619,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (trusted) “When this is a town, there’ll be a house with your name on it.”
 
 **Tamsin, Bone-setter**
+
+Voice: 34-year-old woman, small, strong hands, practical clothes. Sounds: brisk and scolding, a healer’s firmness.
 
 - “Fell in, did you? Most climb back. Sit.”
 - (dawn) “Setting last night’s breaks. Hold this. Don’t look.”
@@ -2731,6 +3635,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Corla, Rope-woman**
 
+Voice: 30-year-old woman, lean, rope-burnt palms, strong shoulders. Sounds: a clear, carrying call, made for across the pans.
+
 - “First child born at Saltreach. Second tent. Mind your feet.”
 - (morning) “Rigging. Don’t touch a rope you don’t know.”
 - “A net over the deep pans. Then nobody falls. Ever.”
@@ -2744,12 +3650,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Kenan, Rope-man**
 
+Voice: 26-year-old man, wiry, quick. Sounds: whistles; the Well’s careful vowels gone loud.
+
 - (whistles) “That’s pull. Two short’s hold. Long’s let go.”
 - “Old Dov’s my grandfather. Aurel’s my cousin. I’m the far one.”
 - “Came out for Corla’s knots. Staying for the edge.”
 - (dusk) “Fire. Somebody sing. Rafe, sing.”
 
 **Rafe, Deep-pan digger**
+
+Voice: 40-year-old man, thick, deep chest. Sounds: a big singing baritone.
 
 - “If you can hear me singing, I’m still down there.”
 - (morning) “Deep pans. Deeper today. Louder, then.”
@@ -2758,12 +3668,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Dunk, Deep-pan digger**
 
+Voice: 33-year-old man, stocky, a rope at his waist, an old fall in his back. Sounds: a tight, cautious voice.
+
 - “See the rope at my waist? Never come off since.”
 - “Fell in once. Corla had me out. Rope’s for next time.”
 - (morning) “Down the ladder. Rope on. Rope checked.”
 - (rain) “Flood’s coming. Up I go. Rope first.”
 
 **Brodie, Deep-pan digger**
+
+Voice: 29-year-old man, strong, a mended leg, limps slightly. Sounds: a cocky, laughing voice.
 
 - “See this leg? Fell in. Lived. Tamsin set it.”
 - “You can fall in and live! Look! Look at it!”
@@ -2772,12 +3686,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Sallow, Deep-pan digger**
 
+Voice: 51-year-old man, lean, deeply lined, salt in every crease. Sounds: the quietest man in a loud town, with Cinderwick’s dry counting.
+
 - “Walked out from Cinderwick with Brannoch. Long time back.”
 - “Salt in every line on my face. It doesn’t wash out.”
 - (dusk) “Bed early. Old men dig slower and sleep longer.”
 - “Cinderwick? I don’t go back. Nothing for me there.”
 
 **Jinny, Deep-pan digger**
+
+Voice: 24-year-old woman, small, fast, wiry. Sounds: a sharp, challenging voice.
 
 - “Bottom first! Again! Brannoch, did you see?”
 - “I beat the men down every morning. He won’t say it.”
@@ -2786,12 +3704,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Big Hetty, Cook; keeps the inn**
 
+Voice: 55-year-old woman, very large, strong arms. Sounds: a huge, rough, bellowing voice.
+
 - (dusk) “POT! Up the ladders, all of you!”
 - “One pot for everyone. Eat or don’t. It’s good.”
 - “Third tent was mine. Brannoch forgets that.”
 - (dawn) “Pot’s on from four. Diggers eat first.”
 
 **Fargo, Watch by day**
+
+Voice: 38-year-old man, middling, watchful. Sounds: a steady counting call.
 
 - (dawn) “Eleven down. Count them with me.”
 - (dusk) “Eleven up. Good. Good.”
@@ -2800,12 +3722,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Breda, Watch by night**
 
+Voice: 36-year-old woman, strong, used to the dark. Sounds: husky and low, a horn-blower’s lungs.
+
 - (night) “No lamp. A light on the pans draws them. A horn’s enough.”
 - (night) “If I blow twice, run. Don’t ask.”
 - (morning) “Sleeping. Go away. Kindly.”
 - (stranger) “Put that lamp out. Out there, I mean it.”
 
 **Tad, Hetty’s grandson**
+
+Voice: 9-year-old boy, sunburnt, stubborn. Sounds: a loud, wheedling boy.
 
 - “I carry the water! To the edge. Not further.”
 - “I want to dig the deep pans. Gran says no.”
@@ -2832,6 +3758,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Gorm, Coal-master**
 
+Voice: 62-year-old man, massive, coal-black, forge-burnt, a heavy chest. Sounds: a huge booming bass, the boast of the edge.
+
 - “Best iron in the waste! Tell Old Hal I said it. Loudly.”
 - (morning) “Pit-head. That’s Old Blackie coming up. Good coal.”
 - (afternoon) “Forge. Rorke! Not yet. Now.”
@@ -2844,6 +3772,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (trusted) “Here. Ember iron. Don’t sell it to Hal.”
 
 **Pell, Lamp-trimmer**
+
+Voice: 41-year-old man, thin, pale from the shafts, a miner’s cough. Sounds: a soft, watchful voice in a loud town.
 
 - “Every lamp that goes down, I count. Every lamp up.”
 - (morning) “Shafts. Lamps want trimming down there.”
@@ -2858,6 +3788,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Hild Ashby, Coal-digger**
 
+Voice: 35-year-old woman, strong, exhausted, works two shifts. Sounds: a tired, flat, low voice.
+
 - “Two shifts. His and mine. Somebody has to.”
 - (morning) “Shafts. Brenn has the little ones.”
 - (dusk) “Bed early. The shift comes early.”
@@ -2871,6 +3803,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Brenn, Nettie and Lenny, the Ashby children**
 
+Voice: 12-year-old boy, thin, coal-dusted, grown up too soon. Sounds: a serious boy, old for his age.
+
 - (Brenn) “Sorting coal. Good lumps here, dust there.”
 - (Brenn) “Lenny, hold my sleeve. Not the coal. My sleeve.”
 - (Nettie) “I’m black to the knees! Look!”
@@ -2880,12 +3814,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Torr, Coal-digger**
 
+Voice: 44-year-old man, big, a bad cough from the coal. Sounds: a booming laugh broken by coughing.
+
 - (coughs) “Ha! It’s nothing. See? Laughing.”
 - “Gorm’s oldest friend. That means I listen the most.”
 - (dusk) “The rim with Gorm. He talks, I cough.”
 - (stranger) “Don’t mind the cough. Mind the vents.”
 
 **Corliss, Coal-digger**
+
+Voice: 31-year-old woman, sturdy, a lamp on her helmet. Sounds: brisk and loud.
 
 - “Lamp on my helmet. Bryn made it. Best thing I own.”
 - “One for every digger. That’s what I want.”
@@ -2894,12 +3832,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Hackett, Coal-digger**
 
+Voice: 50-year-old man, grizzled, a shake in his hands. Sounds: gruff with a tremor.
+
 - “Not the deep shaft. Any shaft but that.”
 - “I was down there with Ivar. The night the lamps went.”
 - (dusk) “Inn. Ask me anything but that.”
 - (lamp out lately) “I’m not going. Don’t ask me.”
 
 **Rorke, Gorm’s striker**
+
+Voice: 28-year-old man, very strong, quiet. Sounds: few words, a hammer-deafened shout.
 
 - “I swing when he nods. Not before. Never before.”
 - (morning) “Coal cart. Then the forge. Then sore arms.”
@@ -2908,12 +3850,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Bryn, Lamp-trimmer**
 
+Voice: 22-year-old woman, slim, oil-stained. Sounds: a clear young voice, questioning.
+
 - “Ivar’s lamp. I carry it now.”
 - “Why did Ivar leave? Nobody says. I’ll find out.”
 - (morning) “Down with Pell. Every day.”
 - (dusk) “Shaft mouth with Pell. We count them up.”
 
 **Agneta, keeps the inn**
+
+Voice: 57-year-old woman, heavy, warm. Sounds: warm and rounded.
 
 - (dawn) “Shift’s fed at six. Sit, sit.”
 - “Plates warmed on the crater stones. Nicest thing here.”
@@ -2922,12 +3868,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Fergal, Watch by day**
 
+Voice: 39-year-old man, lean, squints at the smoke. Sounds: measured and quiet for the Hollow.
+
 - “I watch the smoke, not the road. The road doesn’t move.”
 - “When the smoke changes, the crater’s moving.”
 - (morning) “Rim path. Smoke’s steady today. Good.”
 - (stranger) “Came by the road? Odd. Nobody watches that.”
 
 **Dacey, Watch by night**
+
+Voice: 33-year-old woman, glow-lit, night-pale. Sounds: a soft, warm voice, with the Kiln road in it.
 
 - (night) “The glow’s on my face all night. I like it.”
 - “Came from the Kiln road. The Hollow’s warmer.”
@@ -2950,6 +3900,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Aud, Keeper of the Lamp**
 
+Voice: 58-year-old woman, tall, thin, eyes strained from the lamp; sleeps too little. Sounds: a slow, quiet, steady voice, as if from far above.
+
 - (looks up) “Good. Still burning. Now, you.”
 - “My mother kept it. Hers before. Nobody told us to stop.”
 - (afternoon) “Cleaning the lens. It’s old. It’s tired.”
@@ -2962,6 +3914,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (lens lately) “I slept. A full night. Gilly kept it.”
 
 **Fen, Provisioner**
+
+Voice: 44-year-old man, stocky, careful. Sounds: a worried, counting voice.
 
 - “Counting. Always counting. What’s left is what we eat.”
 - (morning) “Stores. Twelve sacks. Then eleven. Then ten.”
@@ -2976,6 +3930,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Gilly, Lamp-girl**
 
+Voice: 15-year-old girl, thin, quick, oil on her sleeves. Sounds: a young girl, the Crossing wall lane still in her vowels.
+
 - “Oil to the elbows. That’s how you know a lamp-girl.”
 - (morning) “Wicks. Then oil up the stair. Then wicks.”
 - (dusk) “Up with Aud. She’s teaching me the lamp.”
@@ -2989,12 +3945,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Old Pruett, Cook**
 
+Voice: 70-year-old man, old, a boatman’s arms gone thin. Sounds: a fen boatman’s slow burr, old and soft.
+
 - “There, pot. Nearly done. Patience.”
 - “The pot was on the boat too. We go back.”
 - (noon) “One meal at noon. One at dusk. That’s the tower.”
 - (stranger) “Eat. The pot says you look thin.”
 
 **Isidore, Watch by day**
+
+Voice: 40-year-old man, plain, slow. Sounds: slow and placid.
 
 - “Swept the steps. Again. Nothing else to do.”
 - “There’s usually nothing else. I like it.”
@@ -3003,6 +3963,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Bethan, Watch by night**
 
+Voice: 36-year-old woman, sturdy, used to the dark. Sounds: warm and low.
+
 - (night) “Every hour. My light, then hers.”
 - “Nobody else hears us talking. That’s the best of it.”
 - (morning) “Asleep. Shh.”
@@ -3010,10 +3972,88 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Nedric, Carter’s boy**
 
+Voice: 19-year-old man, strong, restless. Sounds: an eager young voice full of questions.
+
 - “What’s past the rim? Have you been? Tell me.”
 - “Broken axle. Last year’s cart. I stayed.”
 - (morning) “Hunting. Or mending. Both, most days.”
 - (stranger) “You’ve been further than me! Sit! Tell!”
+
+### Crowd voices
+
+Unnamed townsfolk. Each voice reads its town’s shared lines, the lines for its role in the Voices and barks tab, and the untagged lines there (“any”). A crowd voice never reads a named person’s lines.
+
+**Saltreach digger, man**
+
+Voice: 39-year-old man, Saltreach digger. Loud, proud and wind-trained, a laugh in it; big and open, shouted across the stilts.
+
+Says: Saltreach, role digger, any
+
+**Saltreach digger, woman**
+
+Voice: 30-year-old woman, Saltreach digger. Loud, proud and wind-trained, a laugh in it; loud and bright, a hoarse edge from the wind.
+
+Says: Saltreach, role digger, any
+
+**Saltreach watch, man**
+
+Voice: 27-year-old man, Saltreach watch. Loud, proud and wind-trained, a laugh in it; boastful, carries a long way.
+
+Says: Saltreach, role watch, any
+
+**Saltreach child, girl**
+
+Voice: 9-year-old girl, Saltreach child. Loud, proud and wind-trained, a laugh in it; loud and fearless, shouts from ladders.
+
+Says: Saltreach, role child, any
+
+**Ember Hollow smith, man**
+
+Voice: 48-year-old man, Ember Hollow smith. Booming, deep and warm, a slow rolling pace; deep and resonant, fills the cave.
+
+Says: Ember Hollow, role smith, any
+
+**Ember Hollow stoker, woman**
+
+Voice: 36-year-old woman, Ember Hollow stoker. Booming, deep and warm, a slow rolling pace; warm and booming, smoky.
+
+Says: Ember Hollow, role stoker, any
+
+**Ember Hollow trader, man**
+
+Voice: 52-year-old man, Ember Hollow trader. Booming, deep and warm, a slow rolling pace; hearty, laughs at his own price.
+
+Says: Ember Hollow, role trader, any
+
+**Ember Hollow child, boy**
+
+Voice: 10-year-old boy, Ember Hollow child. Booming, deep and warm, a slow rolling pace; big voice for a small boy.
+
+Says: Ember Hollow, role child, any
+
+**Last Light watch, woman**
+
+Voice: 44-year-old woman, Last Light watch. Quiet, patient and soft-edged, long pauses while they look up; soft and slow, distant.
+
+Says: Last Light, role watch, any
+
+**Last Light elder, man**
+
+Voice: 71-year-old man, Last Light elder. Quiet, patient and soft-edged, long pauses while they look up; gentle, dreamy, very slow.
+
+Says: Last Light, role elder, any
+
+**Last Light herder, man**
+
+Voice: 33-year-old man, Last Light herder. Quiet, patient and soft-edged, long pauses while they look up; easy and quiet, clicks to animals.
+
+Says: Last Light, role herder, any
+
+**Last Light child, girl**
+
+Voice: 7-year-old girl, Last Light child. Quiet, patient and soft-edged, long pauses while they look up; small and wondering.
+
+Says: Last Light, role child, any
 
 ## The Far Shores
 
@@ -3034,6 +4074,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Sigrun, Law-speaker**
 
+Voice: 56-year-old woman, tall, strong, grey braids, a staff. Sounds: a slow, resonant reciting voice, every word legal.
+
 - “The Kettle Hearth, Egil. The Ash Hearth, Finna. Good day.”
 - (morning) “The hall. Disputes until noon. Sit at the back.”
 - (afternoon) “Walking the hearths. Each one named. Each one heard.”
@@ -3046,6 +4088,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (keeper) “Keeper. The far shores will hear of this from me.”
 
 **Halvard Grim, Smith**
+
+Voice: 50-year-old man, massive, scarred, silent. Sounds: almost never speaks; a deep, heavy rumble when he does.
 
 - (nods) “Mm.”
 - “Bring something you made. That broke. Then we talk.”
@@ -3060,6 +4104,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Brynja, Skald**
 
+Voice: 31-year-old woman, lithe, a skald’s lungs, taps her knee. Sounds: a trained, musical voice with rhythm in plain speech.
+
 - “Every song is a hearth. Every verse a name.”
 - (morning) “Asleep. Songs come late.”
 - (noon) “The hot spring. That is where verses come up.”
@@ -3072,6 +4118,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (keeper) “Your song is long now. They will sing it after us.”
 
 **Thora, Fisher**
+
+Voice: 38-year-old woman, strong, cold-reddened hands, smells of smoke. Sounds: plain and hearty, river-weathered.
 
 - “Cold river, glacier water. The fish taste of ice.”
 - (dawn) “River. Siv has the nets.”
@@ -3086,12 +4134,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Solrun, Fire-keeper**
 
+Voice: 45-year-old woman, sturdy, a coal-pot on a chain. Sounds: warm and steady, a little anxious.
+
 - “Coal-pot on a chain. No hearth waits for flame.”
 - (dusk) “Four fires to feed. Out of my way, kindly.”
 - “Kolbeinn has lost one name. I pray he finds it.”
 - (snow) “Snow nights, the fires eat. I feed them.”
 
 **Arnor, Fire-keeper**
+
+Voice: 28-year-old man, lean, earnest. Sounds: soft and reverent, names said slowly.
 
 - “Good evening, Broad Hearth. There. Eat.”
 - “I speak to each fire by its name. They burn better.”
@@ -3100,12 +4152,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Bersi, Smith’s hand**
 
+Voice: 24-year-old man, strong, chatty, burn marks. Sounds: quick and chatty for a Frostman; speaks for two.
+
 - “He says hello. He did. You missed it.”
 - “I brought him a knife that broke. Been here since.”
 - (morning) “Forge. I talk, he hammers.”
 - (stranger) “He won’t talk to you. Talk to me.”
 
 **Steinar, Herder**
+
+Voice: 40-year-old man, weathered, a crook taller than he is. Sounds: gruff and rusty from disuse.
 
 - “The hill pasture. Me and the herd. Most of the year.”
 - (the Thing) “I come down for the Thing. Only the Thing.”
@@ -3114,12 +4170,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Eirik, Herder**
 
+Voice: 19-year-old man, gangly, a ram’s horn at his belt. Sounds: a young voice that wants to sing and cannot hold a tune.
+
 - “Brynja sang the long song last night. Did you hear?”
 - “I want to be a skald. My voice says otherwise.”
 - (dusk) “Hall. Listening. Always listening.”
 - (trusted) “Don’t tell Brynja I sang. Badly.”
 
 **Siv, Fisher**
+
+Voice: 30-year-old woman, wiry, net-callused. Sounds: light and brisk.
 
 - “Mending nets. I mend while I walk. Saves time.”
 - (dawn) “River with Thora.”
@@ -3139,6 +4199,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Eydis, Ice-smith**
 
+Voice: 47-year-old woman, strong, frost scars and burn scars on her hands. Sounds: hard and clipped, a forge voice.
+
 - “Ice iron takes an edge only in the cold. So I work cold.”
 - (dawn) “Forge. Gloves on. Frost on them already.”
 - (night) “Still working. The iron doesn’t sleep. Neither do I.”
@@ -3151,6 +4213,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (keeper) “I made you this. Halvard will find nothing wrong.”
 
 **Orm, Steading-keeper**
+
+Voice: 60-year-old man, heavy, careful, a lost winter in his face. Sounds: slow and careful, counts jars aloud.
 
 - “Twenty-two jars. Twenty-two. Good.”
 - (dusk) “Counting the oil. Every dusk. Hush.”
@@ -3165,6 +4229,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Ulf, Sled-driver**
 
+Voice: 39-year-old man, broad, wind-burnt. Sounds: a hoarse, shouting voice; calls the dogs’ names.
+
 - “Frost! Raven! Pull! Pull!”
 - (dawn) “Crews out. Ropes on. Dogs first.”
 - “I shout the dogs’ names. The dogs come back more often.”
@@ -3177,6 +4243,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (crew lost lately) “One sled short. I drive it anyway.”
 
 **Hauk, Bodvar and Grani, the ice crew**
+
+Voice: 34-year-old man, strong, ropes over both shoulders. Sounds: low and plain.
 
 - (Hauk) “Ropes over both shoulders. That’s the job.”
 - (Hauk) “Ulf shouts the dogs. We don’t mind. Mostly.”
@@ -3193,6 +4261,10 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Eyvind and Svala, forge hands**
 
+Voice (Eyvind): 30-year-old man, scarred hands, wiry. Sounds: mid-pitched and even.
+
+Voice (Svala): 22-year-old woman, slim, bellows-strong arms. Sounds: sings to the beat; a bright voice.
+
 - (Eyvind) “Burns and frostbite. Same hand. Eydis’s forge.”
 - (Eyvind) “Ice iron bites. Ask my fingers.”
 - (Svala) “Hah, ho, hah, ho. The bellows like a song.”
@@ -3204,12 +4276,18 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Aslaug, keeps the hall kitchen**
 
+Voice: 58-year-old woman, stout, warm. Sounds: warm and firm.
+
 - “Pot on the lava stones. Always warm. Always.”
 - (dawn) “Crews eat first. Then you.”
 - “Orm counts the oil. I count the bowls.”
 - (crew lost lately) “One bowl less. I set it anyway.”
 
 **Thrain and Gro, the watch**
+
+Voice (Thrain): 44-year-old man, lean, watchful. Sounds: quiet and dry.
+
+Voice (Gro): 37-year-old woman, tense, alert. Sounds: quick and startled.
 
 - (Thrain) “I watch the ice. The land doesn’t move.”
 - (Thrain) “When the ice shifts, I shout. Then you run.”
@@ -3221,6 +4299,10 @@ Four lines each for the people the day book added, quarter by quarter.
 - (Gro, trusted) “If I blow for you, it means come home.”
 
 **Signy and Sindri, children**
+
+Voice (Signy): 10-year-old girl, small, mittened. Sounds: a cheeky girl’s voice.
+
+Voice (Sindri): 8-year-old boy, small, waits in the cold. Sounds: a small, serious counting voice.
 
 - (Signy) “Warm stones in my mitts. Want one?”
 - (Signy) “Gran says I’ll burn my hands. I won’t.”
@@ -3248,6 +4330,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Asha Redwater, Caravan-mistress**
 
+Voice: 48-year-old woman, tall, sun-dark, strong. Sounds: a rich, commanding bargaining voice.
+
 - “I pay in water. Coin is for people with rivers.”
 - (morning) “Canyon floor. Loading. Help or get out of the shade.”
 - (noon) “Sleep. Even me.”
@@ -3260,6 +4344,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (bell found lately) “One bell home. Her mark on it. Thank you.”
 
 **Tobiah, Water-finder**
+
+Voice: 66-year-old man, blind, thin, ear always to the rock. Sounds: a very quiet, listening voice with slow pauses.
 
 - (ear to rock) “Hush. There. Hear it? No. You wouldn’t.”
 - (morning) “Listening at the walls. Don’t speak.”
@@ -3274,6 +4360,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Sabri, Mirror-tender**
 
+Voice: 35-year-old man, lean, squinting, sun-cracked lips. Sounds: dry and soft from the sun.
+
 - (squints) “Sun’s up. The mirror’s talking.”
 - (morning) “Signalling the caravans. Flash, flash, wait.”
 - (noon) “Shading the mirror. Even it needs sleep.”
@@ -3287,6 +4375,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Idris, Water-runner**
 
+Voice: 17-year-old man, fast, light, sure-footed. Sounds: a quick, breathless young voice.
+
 - “Never spilled a drop. Not one. Ever.”
 - (morning) “Water to the caravans! Down, up, down!”
 - (noon) “Sleeping. Running later.”
@@ -3299,6 +4389,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (rain) “Rain! I don’t have to run today!”
 
 **Farid, Nasrin and Jalil, caravan hands**
+
+Voice: 40-year-old man, thin, a scarf over his face. Sounds: muffled and low through the scarf.
 
 - (Farid) “Scarf stays on. Don’t ask.”
 - (Farid) “The Long Road. I came back. That’s all.”
@@ -3315,6 +4407,10 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Hakim and Lamya, bridge-keepers**
 
+Voice (Hakim): 55-year-old man, rope-hard hands, careful. Sounds: slow and careful.
+
+Voice (Lamya): 29-year-old woman, barefoot, balanced. Sounds: light and teasing.
+
 - (Hakim) “Every knot, by hand. Every day.”
 - (Hakim) “A bridge is only as good as its worst knot.”
 - (Lamya) “Barefoot is better. You feel the rope.”
@@ -3326,6 +4422,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Zaid, Mirror helper**
 
+Voice: 20-year-old man, restless, taps his leg. Sounds: rhythmic and quick.
+
 - (tapping) “Long, short, short. That’s caravan coming.”
 - (morning) “Turning the mirror with Sabri.”
 - “I practise all day. On my leg. Tap, tap.”
@@ -3333,12 +4431,18 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Samira, Kitchen hand**
 
+Voice: 38-year-old woman, strong arms, five bowls at once. Sounds: brisk and busy.
+
 - “Five bowls at once. Watch. Don’t bump me.”
 - “Marisol only lets me taste. Nobody else.”
 - (morning) “Kitchen. One pot for forty. Busy.”
 - (dusk) “Serving on the ledge. Sit. Wait. Eat.”
 
 **Karim and Huda, the watch**
+
+Voice (Karim): 42-year-old man, heat-tough, sleepy-eyed. Sounds: a drowsy, heat-slowed voice.
+
+Voice (Huda): 31-year-old woman, night-eyed, patient. Sounds: calm and low.
 
 - (Karim, noon) “Hot hours. I’m the one awake. Hello.”
 - (Karim) “The only shade on the gate. It’s mine.”
@@ -3350,6 +4454,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (Huda, dusk) “Up to the rim. The dust comes at dusk.”
 
 **Rami, Dalia and Noor, children**
+
+Voice: 9-year-old boy, skinny, throws pebbles. Sounds: an echoing boy’s voice.
 
 - (Rami) “Listen! The pebble’s still falling!”
 - (Rami) “It’s very deep. Very, very deep.”
@@ -3377,6 +4483,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Marah, Water-trader**
 
+Voice: 50-year-old woman, stately, a cup on a chain. Sounds: a proud, measured trader’s voice.
+
 - “Cup on a chain. Never once a short cup. Ask anyone.”
 - (morning) “Cistern mouth. Water for sale. Fair price.”
 - (dusk) “Counting the day’s water. Shh.”
@@ -3389,6 +4497,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (spring found lately) “The price falls. Good. I’ll still sell it.”
 
 **Ennis, Cistern-keeper**
+
+Voice: 46-year-old man, thin, broom in hand, a dust cough. Sounds: a mild, coughing, fussy voice.
 
 - (sweeping) “Dust. Always dust. Mind your feet.”
 - (morning) “Canvas over the mouth. Then the steps.”
@@ -3403,6 +4513,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Yusra, Cistern-diver**
 
+Voice: 24-year-old woman, a swimmer’s lungs, wet hair. Sounds: breathy and quiet, holding something back.
+
 - “Something falls in, I go down. That’s the job.”
 - (morning) “Going down. Hold the rope. Don’t let go.”
 - (afternoon) “Drying out in the sun. Wet hair in the desert.”
@@ -3416,6 +4528,10 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Bilal and Rania, water-traders**
 
+Voice (Bilal): 38-year-old man, a strong neck from the yoke. Sounds: hearty and friendly.
+
+Voice (Rania): 33-year-old woman, neat, ink-stained. Sounds: precise and strict.
+
 - (Bilal) “Two jars on the yoke. To the carts and back.”
 - (Bilal) “Don’t bump me. A spilled jar is a day’s pay.”
 - (Rania) “Every cup in the book. Every one.”
@@ -3426,6 +4542,10 @@ Four lines each for the people the day book added, quarter by quarter.
 - (Rania, trusted) “You’re in the book. In the good column.”
 
 **Omar and Safa, dust-sweepers**
+
+Voice (Omar): 52-year-old man, thin, dust-lunged. Sounds: coughs, then laughs.
+
+Voice (Safa): 27-year-old woman, scarf tied twice. Sounds: muffled and careful.
 
 - (Omar, coughs) “Ha! Dust. Always dust.”
 - (Omar) “Fifty years of dust. I laugh or I’d cry.”
@@ -3438,6 +4558,10 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Tariq and Leyla, cistern guards**
 
+Voice (Tariq): 40-year-old man, solid, a hand on the lid. Sounds: gruff and short.
+
+Voice (Leyla): 35-year-old woman, night-pale. Sounds: hushed and uneasy.
+
 - (Tariq) “Hand on the lid. All day. Nobody touches it.”
 - (Tariq) “Water is the Reach’s gold. I guard gold.”
 - (Leyla, night) “Lamp shaded toward the water. Always.”
@@ -3449,12 +4573,18 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Old Fatin, keeps the inn**
 
+Voice: 70-year-old woman, frail, steady hands. Sounds: a slow, warm old voice.
+
 - (pours from high) “Tea. Watch. Not a drop lost.”
 - “Three full cisterns, when I was a girl. Three.”
 - (night) “Tea all night. Who needs sleep?”
 - (stranger) “Sit. Tea. You look like the road.”
 
 **Amin and Sana, children**
+
+Voice (Amin): 10-year-old boy, skinny, curious. Sounds: a counting boy’s voice.
+
+Voice (Sana): 8-year-old girl, small, a little broom. Sounds: a tiny copying voice.
 
 - (Amin) “One, two, three… splash! Very deep!”
 - (Amin) “I count the echo. Seven! I counted seven!”
@@ -3479,6 +4609,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Mother Ileana, Elder of the Riders**
 
+Voice: 63-year-old woman, upright, a rider’s straight back, grey. Sounds: a quiet voice that turns sharp without warning.
+
 - (to her cat) “Hush, love. A guest. Be civil.”
 - (morning) “Riding the bank. The cats want running.”
 - (afternoon) “Lessons. One trick per lesson. Patience.”
@@ -3491,6 +4623,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (moving day) “Strike the town. We’ll be somewhere new by dusk.”
 
 **Kestrel, Young rider**
+
+Voice: 19-year-old woman, lean, wind-burnt, restless. Sounds: short and sudden, a young voice.
 
 - “Out alone. Back late. Don’t wait.”
 - (morning) “Riding the far bank. The far, far bank.”
@@ -3505,6 +4639,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Tasha, Boat-wright**
 
+Voice: 40-year-old woman, strong, tar under her nails. Sounds: low and steady.
+
 - “Tar under my nails. Every day of my life.”
 - (morning) “Hulls first. Then stilts. Then hulls.”
 - (dusk) “Talking to the river. She answers in how the hulls sit.”
@@ -3518,6 +4654,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Bair, Cat-keeper**
 
+Voice: 30-year-old man, soft-moving, fur on everything. Sounds: a soft, purring murmur.
+
 - “Fur on everything. Don’t mind it.”
 - (morning) “Feeding. Then grooming. Then feeding.”
 - (night) “I sleep with them. They’re warm. They don’t talk.”
@@ -3530,6 +4668,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (rain) “Wet cats. Angry cats. Stay back.”
 
 **Ostap, Mirela, Danka and Bogdan, riders**
+
+Voice: 45-year-old man, hard-muscled, bow-legged. Sounds: few words, very quiet.
 
 - (Ostap) “Saddle? Why? Cat’s got a back.”
 - (Ostap) “Riding the bank with Ileana. Every dawn.”
@@ -3550,6 +4690,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Vasil, Zora and Petro, river-folk**
 
+Voice: 42-year-old man, strong, nets on his shoulders. Sounds: plain and steady.
+
 - (Vasil) “Nets at dawn, lamps at dusk. Then home to Tasha.”
 - (Vasil, dusk) “Lighting the post lamps. Lyuba starts the far end.”
 - (Zora) “Nine, ten, eleven fish. Eleven! Good day.”
@@ -3565,6 +4707,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Old Lyuba, Lamp-keeper**
 
+Voice: 77-year-old woman, small, careful hands, a long taper. Sounds: a thin, gentle old voice.
+
 - “Long taper. Never a torch. Torches spit.”
 - (dusk) “Post by post. Fifty years. Every dusk.”
 - (dawn) “Trimming. A lamp wants care after a night.”
@@ -3572,12 +4716,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Raisa, keeps the inn boat**
 
+Voice: 49-year-old woman, big, laughing. Sounds: a big rolling laugh.
+
 - (laughs) “Ha! Hold on, the boat rocks!”
 - “Meals and beds. The bed rocks. You’ll sleep better.”
 - (dusk) “Serving. Sit down quick, before I laugh.”
 - (stranger) “First night on the water? You’ll dream of fish.”
 
 **Mitya, Lada and Yarik, children**
+
+Voice: 11-year-old boy, grown too big for his kit. Sounds: a boy on the edge of his voice breaking.
 
 - (Mitya) “I help Bair with the cats! I’m good at it!”
 - (Mitya) “My kit’s small. I’m not too big. I’m not.”
@@ -3605,6 +4753,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Yeva, Herd-mother**
 
+Voice: 52-year-old woman, strong, horn rings on every finger. Sounds: deep and authoritative.
+
 - (holds up her hands) “One ring for each herd I’ve brought through winter.”
 - (morning) “Trading horn. Good horn. Come see.”
 - “The Horn Bowl’s oil is mine to keep. I keep it.”
@@ -3617,6 +4767,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (the herd’s return) “All home. Every one. Ring the bells again.”
 
 **Doran, Bell-keeper**
+
+Voice: 60-year-old man, thin, head cocked, listening. Sounds: a quiet, listening voice.
 
 - (rings a bell, listens) “Good. That one’s right.”
 - (dawn) “Walking the posts. One ring each.”
@@ -3631,6 +4783,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Temur, Herder**
 
+Voice: 28-year-old man, a lean rider, a coiled rope. Sounds: clear and confident.
+
 - “Never lost a beast to the night. Not one.”
 - (morning) “Out with the herd. Far out.”
 - (dusk) “Bringing them in. Count them with me.”
@@ -3643,6 +4797,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (the herd’s return) “Every bell ringing! For us!”
 
 **Batu, Oyun, Chagan and Saran, herders**
+
+Voice: 40-year-old man, saddle-worn, sleepy. Sounds: a drowsy drawl.
 
 - (Batu) “Slept in the saddle. Again. Good sleep.”
 - (Batu) “Ride all day, sleep riding. Why stop?”
@@ -3663,6 +4819,10 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Altan and Naran, felt-makers**
 
+Voice (Altan): 55-year-old man, strong arms from beating felt. Sounds: steady, in time with the bells.
+
+Voice (Naran): 30-year-old woman, neat, a needle in her collar. Sounds: tidy and quick.
+
 - (Altan) “Beat with the bells. Thump, ring, thump.”
 - (Altan) “Felt is patience. Beat it a thousand times.”
 - (Naran) “Needle in my collar. Always ready.”
@@ -3674,12 +4834,18 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Dolgor, keeps the inn tent**
 
+Voice: 61-year-old woman, old, warm. Sounds: warm and low.
+
 - “Salt in the tea. Always. Drink.”
 - (morning) “Tea first. Then food. Then tea.”
 - (dusk) “Serving. Sit on the felt. Not the stool.”
 - (stranger) “Salty? It’s good for you. Drink.”
 
 **Tuya and Mergen, children**
+
+Voice (Tuya): 9-year-old girl, small, rides behind Temur. Sounds: a bright girl.
+
+Voice (Mergen): 7-year-old boy, small, mischievous. Sounds: a giggling boy.
 
 - (Tuya) “Temur let me ride! Behind him! Fast!”
 - (Tuya, dawn) “Milking with Mama. I hold the pail.”
@@ -3698,6 +4864,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Wenna Lisle, Lens-seeker**
 
+Voice: 44-year-old woman, wiry, goggles on her brow. Sounds: fast and absorbed.
+
 - “Goggles on. Always. The towers bite.”
 - (morning) “Searching the towers. Aster’s with me.”
 - (night) “Sorting by lamplight. Good, bad, broken, broken.”
@@ -3710,6 +4878,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (stored light lately) “It’s by my bed now. The jar. I sleep well.”
 
 **Teodor, Glass-cutter**
+
+Voice: 50-year-old man, hunched, glass dust in his lungs. Sounds: a grumbling, wheezy voice.
 
 - (to the wheel) “Turn. Turn, you lump.”
 - (morning) “Grinding. Complaining. The usual.”
@@ -3724,6 +4894,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Corra Hale, keeps the lamp**
 
+Voice: 36-year-old woman, sea-weathered, steady. Sounds: a calm voice with a sailor’s lilt.
+
 - “The sea first. Then the sky. Then you.”
 - (morning) “Watching the sea. Something always moves.”
 - (dusk) “The camp’s lamp. Mine to keep.”
@@ -3737,6 +4909,10 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Aster and Lio, lens-seekers**
 
+Voice (Aster): 31-year-old man, strong, ropes and a hammer. Sounds: plain and steady.
+
+Voice (Lio): 22-year-old man, agile, fearless. Sounds: bright and boastful.
+
 - (Aster) “Ropes and a hammer. That’s a lens-seeker.”
 - (Aster) “Came with Wenna from Cogwright. Long walk.”
 - (Lio) “I’ve been to the top of the highest tower. Once.”
@@ -3748,12 +4924,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Brigid, Teodor’s apprentice**
 
+Voice: 17-year-old woman, slim, glass dust in her hair. Sounds: young and dry.
+
 - “Glass dust in my hair. Always. It sparkles.”
 - “Teodor complains about me. That means he likes me.”
 - (morning) “Turning the wheel. Round and round.”
 - (dusk) “Bed early. Wheel arms.”
 
 **Marta, Cook; keeps the inn tent**
+
+Voice: 54-year-old woman, stout. Sounds: warm and slow.
 
 - “I cook by Wenna’s rejects. Best light in the camp.”
 - (dusk) “Pot’s on. Sit under the lenses.”
@@ -3771,6 +4951,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Brann Hatch, Salvage-boss**
 
+Voice: 55-year-old man, heavy, a scale on his belt. Sounds: a gruff haggling voice.
+
 - “By the pound. Everything by the pound.”
 - (morning) “Selling. Bring it to the scale.”
 - (dusk) “Counting the day’s pounds. Good day. Bad day.”
@@ -3784,6 +4966,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Mira, Dome-wright**
 
+Voice: 39-year-old woman, strong, rivets in her mouth. Sounds: mumbles round rivets; determined.
+
 - (rivets in mouth) “Mm. Hold that. Mm-hm.”
 - (morning) “Patching domes. Ten years. That’s all I ask.”
 - “Dren built them for a thousand. I want ten.”
@@ -3796,6 +4980,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (book found lately) “No more lost hands. Thank you. Truly.”
 
 **Garrick, Petal and Uwe, salvagers**
+
+Voice: 41-year-old man, big, a cutting bar. Sounds: blunt and loud.
 
 - (Garrick) “Cutting bar. Heavy. Heavier every day.”
 - (Garrick) “Dome steel cuts slow. Pays well.”
@@ -3812,6 +4998,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Lukas, keeps the inn**
 
+Voice: 60-year-old man, thin, sand-weary. Sounds: a sighing, fussy voice.
+
 - (sweeping) “Sand. Always sand. Out, sand.”
 - “The inn keeps its own fire. Apart from the hearth. Always has.”
 - (dusk) “Serving. Sit, before the sand does.”
@@ -3819,12 +5007,16 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Stanz, Hatch-barrer**
 
+Voice: 35-year-old man, tense, night-pale. Sounds: tight and quiet.
+
 - (dusk) “Knock, knock. Barred. Next.”
 - (night) “Walking the hatches. Every one. Twice.”
 - (morning) “Asleep. Hatches are open. Go.”
 - (stranger) “Inside by dusk, or outside till dawn. Your choice.”
 
 **Bix, Mira’s son**
+
+Voice: 9-year-old boy, small, a helmet too big for him. Sounds: a boy’s voice echoing in the helmet.
 
 - “Rivets! Big ones here, little ones there!”
 - “My helmet’s too big. I’ll grow.”
@@ -3835,6 +5027,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Solveig, Keeper’s Croft**
 
+Voice: 68-year-old woman, weathered, strong. Sounds: slow and weighty, the Frostmark’s cadence.
+
 - “The croft and the light. That’s mine to keep.”
 - (morning) “Croft work. The sheep don’t mind the wind.”
 - (dusk) “The light’s lit. My father rowed out from this point.”
@@ -3843,6 +5037,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (trusted) “Sit by the fire. Ketil will be back with fish.”
 
 **Ketil, Keeper’s Croft**
+
+Voice: 70-year-old man, lean, a fisher’s hands. Sounds: very few words, salt-rough.
 
 - (dawn) “Fishing. Back by noon if the sea’s kind.”
 - (dusk) “Mending lines by the fire. Gran’s watching.”
@@ -3853,6 +5049,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Gaffer Brine, Brine Cove**
 
+Voice: 74-year-old man, bent, tough, wreck-scarred hands. Sounds: a cackling old storyteller’s voice.
+
 - “Low tide, the wrecks show. I go out.”
 - (morning) “Salvaging. Mind the rocks.”
 - (dusk) “Cove fire. Sit. I’ll tell you about the wrecks.”
@@ -3861,6 +5059,8 @@ Four lines each for the people the day book added, quarter by quarter.
 - (trusted) “I’ll tell you the true one. Not the cove version.”
 
 **Nell Brine, Brine Cove**
+
+Voice: 66-year-old woman, sturdy, mends nets. Sounds: sharp and haggling.
 
 - “Nets mended, goods traded. Brine Cove keeps going.”
 - (morning) “Mending. Hand me that float.”
@@ -3871,6 +5071,8 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Brother Osk, the Stilt House**
 
+Voice: 60-year-old man, gaunt, damp-pale from the fen. Sounds: a hushed, damp whisper.
+
 - “The black water. I watch it.”
 - (morning) “Watching.”
 - (night) “Still watching.”
@@ -3880,9 +5082,171 @@ Four lines each for the people the day book added, quarter by quarter.
 
 **Ronja Greywake, the Grey Ferry**
 
+Voice: 45-year-old woman, strong, sea-burnt, rope-hard. Sounds: a sea-weathered, carrying voice.
+
 - “The Grey Ferry crosses by day. Never by night.”
 - (morning) “Casting off. On or off, quick.”
 - (dusk) “Moored at whichever shore. Tonight, this one.”
 - “Ruddock at the Crossing keeps asking. He’ll get his crossing.”
 - (stranger) “A crossing? Coin first. Sea after.”
 - (trusted) “Sit up at the bow with me. Best seat on the sea.”
+
+### Crowd voices
+
+Unnamed townsfolk. Each voice reads its town’s shared lines, the lines for its role in the Voices and barks tab, and the untagged lines there (“any”). A crowd voice never reads a named person’s lines.
+
+**Hearthholm smith, man**
+
+Voice: 46-year-old man, Hearthholm smith. Slow, weighty and deep, rounded vowels, a rolled r; deep and steady, every word placed.
+
+Says: Hearthholm, role smith, any
+
+**Hearthholm herder, woman**
+
+Voice: 38-year-old woman, Hearthholm herder. Slow, weighty and deep, rounded vowels, a rolled r; warm and slow, breath that steams.
+
+Says: Hearthholm, role herder, any
+
+**Hearthholm elder, woman**
+
+Voice: 73-year-old woman, Hearthholm elder. Slow, weighty and deep, rounded vowels, a rolled r; ceremonial lift on old sayings.
+
+Says: Hearthholm, role elder, any
+
+**Hearthholm child, boy**
+
+Voice: 9-year-old boy, Hearthholm child. Slow, weighty and deep, rounded vowels, a rolled r; solemn, says his hearth before his name.
+
+Says: Hearthholm, role child, any
+
+**Rimefold fisher, man**
+
+Voice: 41-year-old man, Rimefold fisher. Slow, weighty and cold, rounded vowels, a rolled r; gravelly and slow, damp hoarseness.
+
+Says: Rimefold, role fisher, any
+
+**Rimefold watch, woman**
+
+Voice: 34-year-old woman, Rimefold watch. Slow, weighty and cold, rounded vowels, a rolled r; firm and deep, legal-sounding.
+
+Says: Rimefold, role watch, any
+
+**Rimefold child, girl**
+
+Voice: 8-year-old girl, Rimefold child. Slow, weighty and cold, rounded vowels, a rolled r; clear and serious.
+
+Says: Rimefold, role child, any
+
+**The Hanging Town trader, woman**
+
+Voice: 42-year-old woman, The Hanging Town trader. Dry and husky, terse in sun, warmer in shade, a soft hissing s; hard bargainer, husky and slow.
+
+Says: The Hanging Town, role trader, any
+
+**The Hanging Town porter, man**
+
+Voice: 26-year-old man, The Hanging Town porter. Dry and husky, terse in sun, warmer in shade, a soft hissing s; breathless on the ropes, terse.
+
+Says: The Hanging Town, role porter, any
+
+**The Hanging Town watch, man**
+
+Voice: 37-year-old man, The Hanging Town watch. Dry and husky, terse in sun, warmer in shade, a soft hissing s; dry and few-worded.
+
+Says: The Hanging Town, role watch, any
+
+**The Hanging Town child, boy**
+
+Voice: 10-year-old boy, The Hanging Town child. Dry and husky, terse in sun, warmer in shade, a soft hissing s; quick in the shade, silent in the sun.
+
+Says: The Hanging Town, role child, any
+
+**Shadewell cook, woman**
+
+Voice: 51-year-old woman, Shadewell cook. Dry and husky, talkative in the shade, a soft hissing s; warm and chatty in the shade.
+
+Says: Shadewell, role cook, any
+
+**Shadewell herder, man**
+
+Voice: 45-year-old man, Shadewell herder. Dry and husky, talkative in the shade, a soft hissing s; dusty and low.
+
+Says: Shadewell, role herder, any
+
+**Shadewell child, girl**
+
+Voice: 7-year-old girl, Shadewell child. Dry and husky, talkative in the shade, a soft hissing s; whispery, always offers water first.
+
+Says: Shadewell, role child, any
+
+**Stillwater herder, man**
+
+Voice: 39-year-old man, Stillwater herder. Quiet and low, long silences then sudden bursts; low and sudden, coaxing with the cats.
+
+Says: Stillwater, role herder, any
+
+**Stillwater herder, woman**
+
+Voice: 31-year-old woman, Stillwater herder. Quiet and low, long silences then sudden bursts; quiet, then quick and sharp.
+
+Says: Stillwater, role herder, any
+
+**Stillwater child, girl**
+
+Voice: 9-year-old girl, Stillwater child. Quiet and low, long silences then sudden bursts; talks to cats more than people, soft.
+
+Says: Stillwater, role child, any
+
+**Hornring soldier, man**
+
+Voice: 35-year-old man, Hornring soldier. Quiet and low, long silences then sudden bursts; quiet then sharp, a rider’s clipped call.
+
+Says: Hornring, role soldier, any
+
+**Hornring elder, woman**
+
+Voice: 68-year-old woman, Hornring elder. Quiet and low, long silences then sudden bursts; low, slow, never says a dead name.
+
+Says: Hornring, role elder, any
+
+**Hornring child, boy**
+
+Voice: 10-year-old boy, Hornring child. Quiet and low, long silences then sudden bursts; sudden and loud, then shy.
+
+Says: Hornring, role child, any
+
+**Lens Camp trader, woman**
+
+Voice: 40-year-old woman, Lens Camp trader. Precise and a little mournful, clear and careful; precise, describes by the light.
+
+Says: Lens Camp, role trader, any
+
+**Lens Camp fisher, man**
+
+Voice: 47-year-old man, Lens Camp fisher. Precise and a little mournful, clear and careful; fleet-born, salt-cracked and rougher.
+
+Says: Lens Camp, role fisher, any
+
+**Lens Camp child, girl**
+
+Voice: 8-year-old girl, Lens Camp child. Precise and a little mournful, clear and careful; clear and careful, a little hushed.
+
+Says: Lens Camp, role child, any
+
+**Hatch Post trader, man**
+
+Voice: 44-year-old man, Hatch Post trader. Blunt, quick and funny, a little nasal and echoey from the domes; fast, joking, always selling.
+
+Says: Hatch Post, role trader, any
+
+**Hatch Post smith, woman**
+
+Voice: 36-year-old woman, Hatch Post smith. Blunt, quick and funny, a little nasal and echoey from the domes; blunt and nasal, laughs short.
+
+Says: Hatch Post, role smith, any
+
+**Hatch Post child, boy**
+
+Voice: 9-year-old boy, Hatch Post child. Blunt, quick and funny, a little nasal and echoey from the domes; cheeky and quick.
+
+Says: Hatch Post, role child, any

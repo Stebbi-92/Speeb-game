@@ -433,7 +433,7 @@ At most three short sentences a line. Replies under 60 characters.
 
 ### NPC voices
 
-Each named soul speaks in a wordless murmur of their own, in the manner of *The Sims*: a distinct base voice, pitch, pace and set of syllables. No two share a voice. Maud is low and slow; Wren clipped and quick; Benedek mutters; Corvin is flat and formal; Mother Ruth is soft, almost sung.
+Each named soul speaks aloud in a voice of their own, designed from their voice entry in the Town voices tab: a distinct base voice, pitch and pace. No two share a voice. Maud is low and slow; Wren clipped and quick; Benedek mutters; Corvin is flat and formal; Mother Ruth is soft, almost sung. (Changed Dec 24 from a wordless murmur in the manner of *The Sims*, which the game uses until the voices ship.)
 
 ## 19. Small stories
 
@@ -484,7 +484,7 @@ The waste tells most of its story in things found, not things said. Each one is 
 - Brands, modern slang, and real-world references.
 - Gore for its own sake. Death is shown by what is left behind.
 
-**Sound.** The people of the waste speak in a murmur of made-up syllables, one voice per person, drawn from their name. Fires crackle, the wind never fully stops, and the forms are heard before they are seen.
+**Sound.** The people of the waste speak aloud, one voice per person, each shaped by their town, trade and body. Fires crackle, the wind never fully stops, and the forms are heard before they are seen.
 
 ## 21. The expansion (16 November)
 

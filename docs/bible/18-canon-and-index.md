@@ -106,6 +106,8 @@ The overhaul plan says Stefan approves canon before a phase builds on it. These 
 
 **Approved on 24 December.** Stefan approved the townsfolk voices library: 330 new general lines in the Voices and barks tab (sections 9 to 16), the new Town voices tab (2,688 lines for every town, its named people and its roll folk), the new tag groups (season, day, prompt, the longer list of hours and the new trade roles) and the line-picking rules (Voices and barks, section 17). They are canon, and the code can build on them.
 
+**Spoken voices (24 December).** Stefan chose to voice the townsfolk with VoxCPM2, so people in Brelm now speak aloud instead of in a wordless murmur. The rule changed in Voices and barks (section 1) and Tab 1. Each speaker’s voice entry is in the Town voices tab, and the crowd voices are in Voices and barks, section 19. The game keeps its murmur until the voices ship.
+
 ## 6. Rules for anyone writing next
 
 - **Reference the bible before creating anything.** Search this doc (or `docs/bible/` in the repository) for every name, place and date you use.
