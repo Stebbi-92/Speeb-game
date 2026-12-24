@@ -1146,7 +1146,7 @@ const PLAIN := {
 ## the node's origin, under a ceiling the town lays: walls of the kit's wall picture with soot over the
 ## openings, the corners, the door and its frame (the door open into the room), windows with shutters, a
 ## pitched roof, a chimney for some. Returns the roof's height over (x, z) above the walls' top.
-static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator) -> Callable:
+static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator, hall := false) -> Callable:
 	var sty: Dictionary = PLAIN[k]
 	var m := Mesher.new(STYLE[k].parts, float(STYLE[k].vh))
 	var tint := Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.1))
@@ -1340,7 +1340,7 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 		for i in nt:
 			m.cbox(Transform3D(Basis(Vector3.BACK, rr.randf_range(-0.15, 0.15)), Vector3(tx, 1.88 - i * 0.18, oz - 0.01)), Vector3(0.07, 0.11, 0.012), 0.004, "boards_a", rr.randf())
 	# A chimney of the kit's stone for some, through the roof behind the ridge, sooted at its mouth
-	if rr.randf() < float(sty.chimney):
+	if rr.randf() < float(sty.chimney) and not hall:   # (a hall open to its rafters has no ceiling to stand one on)
 		m.col = tint
 		var cx := rr.randf_range(-W * 0.3, W * 0.3)
 		var cz := -D * 0.25

@@ -12,6 +12,7 @@ extends RefCounted
 ## Gallowmere: the Wardens' dark chapel, its squat tower beside it where the Fen's bell hangs.
 ## Ember Hollow: the pit-head: its frame and wheel over the railed shaft lit orange from below, the winding house.
 ## Last Light: the one very tall, thin tower, its small steady lamp at the top.
+## Hearthholm: the great turf hall built round the hot spring.
 
 const MARKS := {
 	"lanternwell": 8.5,
@@ -20,6 +21,7 @@ const MARKS := {
 	"gallowmere": 7.5,
 	"emberhollow": 7.5,
 	"lastlight": 4.5,
+	"hearthholm": 8.0,
 }
 
 const T := WTownKit.T
@@ -51,6 +53,8 @@ static func door_in(k: String) -> Vector3:
 			return Vector3(1.9, 0, 4.3)
 		"lastlight":
 			return Vector3(0, 0, 2.3)
+		"hearthholm":
+			return Vector3(1.5, 0, 3.9)
 	return Vector3.INF
 
 
@@ -72,6 +76,8 @@ static func build(w, k: String, n: Node3D, fb: StaticBody3D, rr: RandomNumberGen
 			_pit_head(w, k, n, fb, m, rr)
 		"lastlight":
 			_lamp_tower(w, k, n, fb, m, rr)
+		"hearthholm":
+			_spring_hall(w, k, n, fb, m, rr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m.commit(WTownKit.mats(k))
 	mi.name = "Mark"
@@ -1065,3 +1071,88 @@ static func _lamp_tower(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.M
 	il.omni_range = 4.5
 	il.position = Vector3(0, 2.6, 0)
 	n.add_child(il)
+
+
+# ------------------------------------------------------------------ Hearthholm
+
+## The great hall: a turf longhouse twice a home's length, built from the town's own kit (turf on a stone
+## footing, saffron gables), its door in the long side toward the hearth. Within, open to the rafters, the hot
+## spring in a kerb of stone in the middle of the floor, its steam going up through the roof, the warm light of
+## it on the walls. Benches line the long walls, and a long table stands at the far end.
+static func _spring_hall(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.Mesher, rr: RandomNumberGenerator) -> void:
+	var W := 12.0
+	var D := 7.5
+	slab(w, n, m, fb, -W * 0.5 - 0.3, W * 0.5 + 0.3, -D * 0.5 - 0.3, D * 0.5 + 0.3, "quoin", rr)
+	var roof_h: Callable = WTownKit.plain_house(w, k, n, fb, W, D, 1.5, rr, true)
+	WTownKit.count[k] = int(WTownKit.count.get(k, 1)) - 1   # (the hall is no house: the town's count is of its homes and inn)
+	WTownKit.built.pop_back()
+	# open to the rafters: a ridge beam the length of it, tie beams across on posts
+	var ridge: float = WTownKit.H + float(roof_h.call(0.0, 0.0))
+	m.cbox(Transform3D(Basis(), Vector3(0, ridge - 0.3, 0)), Vector3(W + 0.2, 0.36, 0.3), 0.04, "beam", rr.randf())
+	for gx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			# a rafter along each gable's rake, inside, closing it to the roof
+			_beam(m, Vector3(gx * (W * 0.5 - 0.12), WTownKit.H - 0.05, sz * (D * 0.5 + 0.1)), Vector3(gx * (W * 0.5 - 0.12), ridge - 0.4, 0), 0.26, "beam", rr)
+	for tx2 in [-3.6, 0.0, 3.6]:
+		m.cbox(Transform3D(Basis(), Vector3(tx2, WTownKit.H - 0.15, 0)), Vector3(0.26, 0.26, D + 0.2), 0.03, "beam", rr.randf())
+		m.cbox(Transform3D(Basis(), Vector3(tx2, (WTownKit.H + ridge) * 0.5 - 0.3, 0)), Vector3(0.2, ridge - WTownKit.H - 0.3, 0.2), 0.03, "beam2", rr.randf())
+	# the spring: a kerb of stone round warm water, its steam, its light
+	var px := -1.2
+	var pw := 1.8
+	var pd := 1.15
+	for i in 4:
+		var horiz := i % 2 == 0
+		var L := 2.0 * pw + 0.5 if horiz else 2.0 * pd - 0.1
+		var c := Vector3(px, 0.2, 0) + (Vector3(0, 0, (pd + 0.2) * (1.0 if i == 0 else -1.0)) if horiz else Vector3((pw + 0.2) * (1.0 if i == 1 else -1.0), 0, 0))
+		var bs := Basis() if horiz else Basis(Vector3.UP, PI * 0.5)
+		var nst := int(L / 0.55)
+		for j in nst:
+			m.cbox(Transform3D(bs, c + bs * Vector3(-L * 0.5 + (j + 0.5) * L / nst, rr.randf_range(-0.03, 0.03), 0)), Vector3(L / nst - 0.03, 0.4, 0.4), 0.06, "quoin" if (j + i) % 2 else "quoin2", rr.randf())
+		WTownKit.fb_box(fb, (Vector3(L, 0.4, 0.4) if horiz else Vector3(0.4, 0.4, L)), c)
+	var water := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2.0 * pw, 2.0 * pd)
+	water.mesh = qm
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.25, 0.55, 0.55)
+	wm.roughness = 0.05
+	wm.emission_enabled = true
+	wm.emission = Color(0.2, 0.45, 0.42)
+	wm.emission_energy_multiplier = 0.4
+	water.material_override = wm
+	water.rotation.x = -PI * 0.5
+	water.position = Vector3(px, 0.28, 0)
+	n.add_child(water)
+	WTownKit.fb_box(fb, Vector3(2.0 * pw, 0.3, 2.0 * pd), Vector3(px, 0.15, 0))
+	if w._town_smokes < 3:
+		w._town_smokes += 1
+		w._smoke(n.position + Vector3(px, 0.5, 0).rotated(Vector3.UP, n.rotation.y))
+	var sl := OmniLight3D.new()
+	sl.light_color = Color(1.0, 0.8, 0.55)
+	sl.light_energy = 1.0
+	sl.omni_range = 7.0
+	sl.position = Vector3(px, 1.2, 0)
+	n.add_child(sl)
+	# benches down the long walls, the long table at the far end
+	for sz in [-1.0, 1.0]:
+		for bx in [-4.2, 2.6]:
+			var bz: float = sz * (D * 0.5 - 0.55)
+			m.cbox(Transform3D(Basis(), Vector3(bx, 0.45, bz)), Vector3(2.4, 0.07, 0.42), 0.015, "boards_b", rr.randf())
+			for lx in [-1.0, 1.0]:
+				m.cbox(Transform3D(Basis(), Vector3(bx + lx, 0.21, bz)), Vector3(0.08, 0.42, 0.36), 0.01, "beam2", rr.randf())
+			WTownKit.fb_box(fb, Vector3(2.4, 0.5, 0.45), Vector3(bx, 0.25, bz))
+	var tx := W * 0.5 - 1.4
+	m.cbox(Transform3D(Basis(), Vector3(tx, 0.76, 0)), Vector3(0.95, 0.07, 3.6), 0.015, "boards_b", rr.randf())
+	for lz in [-1.5, 1.5]:
+		m.cbox(Transform3D(Basis(), Vector3(tx, 0.37, lz)), Vector3(0.7, 0.74, 0.1), 0.01, "beam2", rr.randf())
+	WTownKit.fb_box(fb, Vector3(0.95, 0.8, 3.6), Vector3(tx, 0.4, 0))
+	for sx in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), Vector3(tx + sx * 0.75, 0.45, 0)), Vector3(0.36, 0.07, 3.2), 0.015, "boards_b", rr.randf())
+		for lz in [-1.3, 1.3]:
+			m.cbox(Transform3D(Basis(), Vector3(tx + sx * 0.75, 0.21, lz)), Vector3(0.3, 0.42, 0.08), 0.01, "beam2", rr.randf())
+	var hl := OmniLight3D.new()
+	hl.light_color = Color(1.0, 0.72, 0.45)
+	hl.light_energy = 0.8
+	hl.omni_range = 7.0
+	hl.position = Vector3(tx - 1.0, 2.5, 0)
+	n.add_child(hl)
