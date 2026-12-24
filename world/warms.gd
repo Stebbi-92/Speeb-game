@@ -297,6 +297,23 @@ const NAMED := {
 	"domes": ["Lantern-Breaker's", "swift"], "frost": ["Glacier", "nimble"], "sun": ["Dry River", "far"], "steppe": ["Spine-King's", "keen"],
 }
 ## What the far arms and the fifth step of work need read first (the far great ones leave the books).
+## What the armoury can make grows with the beacons lit in the world (WBuildTiers' "fires"): the number here
+## is the beacons it waits for. What is not listed is open from the start, so the first beacon can be met with
+## a revolver, a blade and the plain parts (sights, grips, a long magazine, stocks, a sawn barrel). The far
+## arms and parts also want their land's book (MAKE_NEEDS, part_needs).
+const OPENS := {
+	"pistol9": 1, "smg": 1, "sword": 1, "sledge": 1,
+	"suppressor": 1, "flash_hider": 1, "angled_grip": 1, "compensator": 1, "long_barrel": 1, "scope": 1, "reflex": 1, "hollow_rounds": 1, "bipod": 1,
+	"autoshotgun": 2, "machine_gun": 2, "sniper": 2,
+	"holo": 2, "combat_scope": 2, "muzzle_brake": 2, "heavy_suppressor": 2, "heavy_barrel": 2, "heavy_stock": 2, "rapid_receiver": 2, "smooth_receiver": 2, "piercing_rounds": 2,
+	"lmg": 3, "flamer": 3, "rocket": 3, "glaive": 3, "battle_axe": 3, "heavy_receiver": 3,
+	"minigun": 4,
+}
+
+
+static func opens_at(id: String) -> int:
+	return int(OPENS.get(id, 0))
+
 const MAKE_NEEDS := {"carbine": "book_sun", "hand_cannon": "book_domes", "war_pick": "book_frost"}
 const TIER_NEEDS := {4: "book_quiet"}
 

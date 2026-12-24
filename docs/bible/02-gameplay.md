@@ -254,6 +254,24 @@ The second game needs its own gear, or skill outgrows challenge and the last 70 
 - **Three far arms**, each the best answer to one problem, not a bigger copy: the sunglass carbine (long, precise, little drop), the ice-iron war-pick (blunt, breaks plate, freezes lesser forms for a moment), the dome-steel hand cannon (a side arm that staggers heavies). They use the ammunition that exists; no new kind of round crowds the pack.
 - Ammunition and wards stay made from the waste's materials, so nobody is stuck far from home for a lack of rounds. The far materials stack to 40, and every new item gets its own drawn picture.
 
+### The armoury
+
+The armoury is the camp piece where guns, blades and gun parts are made. It can be built from the start, before the first beacon, because beating the first beacon takes better arms. What it can make grows with each beacon lit.
+
+- **The piece:** Armoury, in the Camp group of the build menu next to the workbench. It costs 10 wood, 8 scrap and 4 stone and has 400 health. It is a bench with a vice and a rack of guns, and it works as a workbench too.
+- **What moves there:** making guns, blades and gun parts, and reworking parts with fittings. The workbench keeps ammunition, tools, wear and relics, cleaning guns and mending plate. Thrown things and kits are still made at a workbench.
+- **Trying before fitting:** in the arms menu a player picks a part and sees the gun with it fitted and each measure beside the gun as it is now, before they fit it, make it or take a part off. Fitting and taking off parts works anywhere; making a part or reworking it needs the armoury.
+
+| Opens | Guns and blades | Parts |
+| --- | --- | --- |
+| From the start | Pump Shotgun, Pistol, Revolver, Knife, Hatchet, Machete | Red Dot, Foregrip, Long Magazine, Slim Grip, Sawn Barrel, Light Stock, Padded Stock |
+| First beacon lit | Auto Pistol, SMG, Sword, Sledge | Suppressor, Flash Hider, Angled Grip, Compensator, Long Barrel, Scope, Reflex Sight, Hollow Rounds, Grip-pod |
+| Second beacon lit | Autoshotgun, Machine Gun, Sniper Rifle | Holo Sight, Short Scope, Muzzle Brake, Heavy Suppressor, Heavy Barrel, Heavy Stock, Rapid Receiver, Smooth Action, Piercing Rounds |
+| Third beacon lit | Belt Gun, Flamethrower, Rocket Launcher, Obsidian Glaive, Battle Axe | Heavy Receiver |
+| Fourth beacon lit | Minigun | |
+
+Far arms and far parts keep their own needs (a book, far materials) on top of the armoury. A locked row in the menu says which beacon opens it.
+
 ### Great ones and the trophy hall
 
 In Monster Hunter, every hunt changes your kit. In Brelm, every great one now leaves something lasting as well as its trophy:
