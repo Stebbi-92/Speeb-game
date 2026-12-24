@@ -280,7 +280,7 @@ func say(t: String) -> void:
 	_bubble_t = clampf(t.length() / 12.0, 3.0, 7.0)
 	var secs := clampf(t.length() / 15.0, 1.5, 4.0)
 	if not Net.dedicated:
-		var v := WVoices.on(self, "", "lost_" + qid)   # from their own head, as everyone speaks (no recording yet: the murmur)
+		var v := WVoices.on(self, "lost." + sort, "lost_" + qid)   # from their own head, in the voice of their sort of lost
 		secs = maxf(secs, v.say(t))
 	fig.talk_t = secs
 
@@ -400,6 +400,7 @@ static func home_folk(lvl, q: Dictionary) -> Node3D:
 	for l in WORDS[sort_of(qid)]["home"] + HOME_ALL:
 		pool.append(fill(str(l), f))
 	tf.lines = pool
+	tf.voice_id = "lost." + sort_of(qid)   # the same voice they spoke in out in the waste
 	tf.name = "Found_" + qid
 	lvl.add_child(tf)
 	tf.global_position = at
