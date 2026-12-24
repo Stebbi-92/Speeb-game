@@ -54,6 +54,7 @@ static func door_in(k: String) -> Vector3:
 ## toward the hearth). w: WTownBuild (or a stand-in with _ground_under, _furnish and _smoke).
 static func build(w, k: String, n: Node3D, fb: StaticBody3D, rr: RandomNumberGenerator) -> void:
 	var m := WTownKit.Mesher.new(WTownKit.STYLE[k].parts, float(WTownKit.STYLE[k].vh))
+	WTownKit.wins = []
 	match k:
 		"lanternwell":
 			_well_house(w, k, n, fb, m, rr)
@@ -69,6 +70,7 @@ static func build(w, k: String, n: Node3D, fb: StaticBody3D, rr: RandomNumberGen
 	mi.mesh = m.commit(WTownKit.mats(k))
 	mi.name = "Mark"
 	n.add_child(mi)
+	n.set_meta("windows", WTownKit.wins.duplicate())   # (as a kit house's: for the town to glaze and light)
 	WTownKit.built.append(mi)
 
 

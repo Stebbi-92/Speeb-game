@@ -55,6 +55,7 @@ static var _boil := {}
 static var built: Array = []   ## the houses built from a kit, for the checks
 static var count := {}         ## ...and how many of each town's
 static var homes: Array = []   ## each kit house as built: {k, at (its floor's middle), yaw, W, D, door_x, stair (Hesk's: 1 or -1, else 0), inn, boil}
+static var wins: Array = []    ## the windows the walls drawn since it was last emptied cut: [centre on the outer face, size, facing yaw]
 
 
 ## Whether a town's houses are built from its own kit (and the setting lets them be).
@@ -499,6 +500,9 @@ static func _wall(m: Mesher, fb: StaticBody3D, start: Vector3, along: Vector3, o
 	xs.sort()
 	ys.sort()
 	var at := func(px: float, py: float, side: float) -> Vector3: return start + along * px + Vector3(0, py, 0) + out * (side * T * 0.5)
+	for o in opens:
+		if o[4] == "window":
+			wins.append([at.call(float(o[0]) + float(o[2]) * 0.5, float(o[1]) + float(o[3]) * 0.5, 1.0), Vector2(float(o[2]), float(o[3])), atan2(out.x, out.z)])
 	var soot := func(px: float, py: float) -> Color:
 		var c := m.col
 		for o in opens:
@@ -589,6 +593,7 @@ static func two_storey(k: String) -> bool:
 ## Returns the roof's height over (x, z) above the walls' top, for what must clear it.
 static func house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator, b: Dictionary) -> Callable:
 	var rh: Callable
+	wins = []
 	if k == "hesk":
 		rh = hesk_house(w, k, n, fb, W, D, door_x, rr, b.kind == "inn")
 	elif PLAIN.has(k):
@@ -597,6 +602,8 @@ static func house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float,
 		rh = felt_house(w, k, n, fb, W, D, door_x, rr)
 	else:
 		rh = cinder_house(w, k, n, fb, W, D, door_x, rr, is_boil(w, k, b))
+	# its windows, for the town to glaze and light (WTownBuild): [centre on the wall's outer face, size, facing yaw]
+	n.set_meta("windows", wins.duplicate())
 	homes.append({"k": k, "at": n.position, "yaw": n.rotation.y, "W": W, "D": D, "door_x": door_x,
 		"stair": float(n.get_meta("hesk_stair", 0.0)), "inn": b.kind == "inn", "boil": k == "cinderwick" and is_boil(w, k, b)})
 	return rh
