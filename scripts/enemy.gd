@@ -731,6 +731,14 @@ func _physics_process(delta: float) -> void:
 		_lod_n = 0
 		_lod_dt = 0.0
 		_physics_tick(dt)
+		if _fb:
+			# Posed as often as it thinks; out of sight, a few times a second is enough
+			var every := _think_every()
+			var cam := get_viewport().get_camera_3d()
+			if cam and boss == "" and not cam.is_position_in_frustum(global_position + Vector3(0, 1.0, 0)) \
+					and not cam.is_position_in_frustum(global_position):
+				every = maxi(every, 4)
+			_fb.anim_every = every
 	if WPerf.on:
 		_lap_mark("rest")
 		WPerf.took_over("foe:" + kind, t0)

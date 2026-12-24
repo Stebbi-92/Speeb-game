@@ -573,13 +573,48 @@ func net_set(p: Vector3, yaw: float) -> void:
 	_net_yaw = yaw
 
 
+## Far from every pilgrim and at its ease, a beast thinks, moves and is posed every third step (on as far
+## each time, so it goes no slower): nobody sees a hare forty metres off think less often.
+const FAR_LOD := 40.0
+var _lod_n := 0
+var _lod_dt := 0.0
+var _lod_k := 1.0   ## how many steps this one stands for, for its slide
+
+
+func _lod_every() -> int:
+	if not _alive or _flee > 0.0 or _rage > 0.0 or not Net.authority() or w.player == null:
+		return 1
+	var p: Node3D = w.nearest_target(global_position)
+	if p and global_position.distance_squared_to(p.global_position) < FAR_LOD * FAR_LOD:
+		return 1
+	return 3
+
+
 func _physics_process(delta: float) -> void:
+	_lod_n += 1
+	_lod_dt += delta
+	if _lod_n < (3 if _lod_far else 1):
+		return
+	var dt := _lod_dt
+	_lod_k = float(_lod_n)
+	_lod_n = 0
+	_lod_dt = 0.0
 	if WPerf.on:
 		var t0 := Time.get_ticks_usec()
-		_physics_tick(delta)
+		_physics_tick(dt)
 		WPerf.took_over("beast:" + str(kind), t0)
 	else:
-		_physics_tick(delta)
+		_physics_tick(dt)
+	var far := _lod_every() > 1
+	if far != _lod_far:
+		_lod_far = far
+		if _anim:
+			_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if far else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	if _lod_far and _anim:
+		_anim.advance(dt)
+
+
+var _lod_far := false
 
 
 func _physics_tick(delta: float) -> void:
@@ -672,10 +707,12 @@ func _think(delta: float) -> float:
 	var flat := Vector2(velocity.x, velocity.z)
 	if flat.length() > 0.3:
 		rotation.y = lerp_angle(rotation.y, atan2(velocity.x, velocity.z), minf(1.0, delta * 8.0))
+	velocity *= _lod_k   # standing for several steps, it goes as far as they would have
 	if WPerf.on:
 		var t0 := Time.get_ticks_usec()
 		move_and_slide()
 		WPerf.took_over("beast_slide", t0, 10.0)
 	else:
 		move_and_slide()
+	velocity /= _lod_k
 	return flat.length()
