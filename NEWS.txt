@@ -1,3 +1,21 @@
+Brelm alpha 0.42.0: towns of their own
+
+- A fall now costs something. You wake at 40% health with what you fell with, carrying a wound for a day or so (cracked ribs, shaky hands or a cracked skull) that a healer treats for 12 salt. The gun in your hand goes rusty for a day, and the dark remembers: the next night's dread comes faster. Your Character page in the Journal shows your body, your growth and the road so far.
+- Gun skill is now split by kind (pistols, shotguns, rifles, automatics, heavy guns, rockets, flame), with a fifth skill tree, Gun-work. Mastery is a longer road, and levels run to 50. Your old guns keep their ranks and moves.
+- The Armoury: a camp bench where guns, blades and gun parts are made, with more opening as you light beacons. Each gun has a gunsmith's bench of its own.
+- Every town is built in its own way: turf houses, felt tents, riverboat homes, mud brick, salt-bleached planks, basalt and slate. Saint Hesk's Crossing has two-storey houses with a real upper floor and shops with their shutters let down as counters.
+- Towns sound like towns: crowds, hawkers and the smith's forge. Townsfolk stop and talk to each other, each in a voice of their own.
+- Folk look better: woven cloth, leather, hair and skin, dust on their boots, belts, collars and brows, and eyes that blink.
+- A new look for every screen: dark panels with a painted gold edge, clear type, and Close on every window. The talk menu is grouped, with tale asks first.
+- Six new tales teach the camp: walls against the night, a settler, crops, hens, taming a cat, and waystones.
+- The lost you are sent to find get up, talk, and walk home. Foes shut out of a town prowl its edge and go back into the waste.
+- Nights on the road: small bands cross your way in the open dark. Beacon vigils are hard, but no longer a pile-on.
+- Grenades are carried in your pack, made at a bench or bought, and lost with the pack when you fall. Making costs are fairer: bigger batches cost more, but less each.
+- Ear protection has its own key (.) and an indicator, and the ringing after loud guns can be turned off in Settings.
+- Smoother: a new engine (Godot 4.6.3) and new physics. The great raid runs much faster, and far foes and beasts cost less.
+- Fixed: smoke and mist no longer draw rings over the sky; vault foes stay on the floor; a quiet vault lets you climb out into the light; A and D strafe after Alt+Tab; a friend who goes quiet stays on the map.
+- Your saves carry over. Because the engine changed, the update from 0.41 downloads the whole game once.
+
 Brelm alpha 0.41.0: walls against the night
 
 - Every gun now teaches you three moves, at the ranks Seasoned, Veteran and Legend: firing true from the hip, loading two shells at a time, staying on the glass while you work the bolt, letting both barrels go at once. They are listed on the gun's card in the Arms tab.

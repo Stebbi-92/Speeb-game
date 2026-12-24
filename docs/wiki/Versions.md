@@ -2,6 +2,18 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.42.0 (towns of their own)
+
+- **Death matters:** waking at 40% health, wounds a healer treats, a rusty gun for a day, and the dark's memory. A Character page in the Journal.
+- **Skills:** gun skill by kind, a Gun-work tree, a longer mastery arc, levels to 50.
+- **The Armoury:** guns, blades and parts made at a camp bench, more with each beacon lit.
+- **Towns:** every town built from its own kit; town sounds; townsfolk talk to each other in their own voices.
+- **Look:** a new UI kit (dark panels, painted gold edge) on every screen; folk with code-drawn cloth, leather, hair and skin.
+- **Tales that teach** the camp, settlers, crops, hens, the cat and waystones. The lost walk home.
+- **Nights and vigils:** small bands in the open dark; beacon vigils rebalanced.
+- **Grenades** are pack items; making costs rebalanced.
+- **Engine:** Godot 4.6.3 and Jolt physics; the great raid much faster. The update from 0.41 downloads the whole game once.
+
 ## 0.41.0 (walls against the night)
 
 - **Techniques:** each gun teaches three, at mastery ranks 3, 6 and 9.
