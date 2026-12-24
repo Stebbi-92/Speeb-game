@@ -9,7 +9,7 @@ Dec 22, 2026, grown Dec 24 · How the people of the waste sound, and the lines t
 - **Plain words.** Salt, ash, oil, bone, wood. No jargon beyond the bible’s names.
 - **Belief, not truth.** A digger does not know what the Mouth is. A bark says what its speaker believes.
 - **Never wink.** Humour comes from people, never from the world winking at the player.
-- **Murmur, not voice.** Lines are shown as text over a wordless murmur, one voice per person drawn from their name.
+- **Spoken aloud.** Lines are spoken in each person’s own voice, designed from their voice entry (Town voices tab, and section 19 for the crowd), and shown as text too. No two people share a voice. Stefan chose spoken voices on Dec 24; until they ship, the game’s wordless murmur stands in.
 
 ### Tone by town and faction
 
@@ -977,7 +977,7 @@ This tab holds about 260 town lines in sections 2 to 8 and 330 general lines in 
 
 ## 19. Voices for the crowd
 
-Added Dec 24 at Stefan’s ask, for when lines are voiced rather than murmured (the voice rule in section 1 still says murmur until that is decided). Each voice is designed from a written description. Every named or roll person has a voice entry of their own under their name in the Town voices tab, and each town there ends with its crowd voices: about 100 unnamed voices in all, each naming the lines it reads. This section is the rule those crowd voices follow, and the guide for any more. A crowd voice is built from three parts: the town’s sound, the role, and an age and gender. Each unnamed person keeps the voice they were drawn for the whole game. No crowd voice should sound like a named person of the same town.
+Added Dec 24 at Stefan’s ask: lines are spoken aloud (section 1), and each voice is designed from a written description. Every named or roll person has a voice entry of their own under their name in the Town voices tab, and each town there ends with its crowd voices: about 100 unnamed voices in all, each naming the lines it reads. This section is the rule those crowd voices follow, and the guide for any more. A crowd voice is built from three parts: the town’s sound, the role, and an age and gender. Each unnamed person keeps the voice they were drawn for the whole game. No crowd voice should sound like a named person of the same town.
 
 **How each town sounds**
 
