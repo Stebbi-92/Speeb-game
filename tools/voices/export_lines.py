@@ -352,6 +352,59 @@ def expand_dirs(text: str) -> list[str]:
 
 
 # ---------------------------------------------------------------------------------------------- build
+# ---------------------------------------------------------------------------------------------- townsfolk
+HAWKERS = {"trader", "baker"}
+# When a crowd line may be said in passing chatter: the hour it is tagged with, or any time. A line tagged with
+# anything else (a raid, the weather, a feast, the pilgrim's standing) waits for the bark system that knows it.
+CHAT_WHEN = {"Dawn": "morning", "dawn": "morning", "morning": "morning", "Day": "day", "noon": "day",
+             "afternoon": "day", "Dusk": "dusk", "dusk": "dusk", "Night": "night", "night": "night"}
+
+
+def read_calls() -> list[str]:
+    s = (ROOT / "world/city.gd").read_text(encoding="utf-8")
+    m = re.search(r"const CALLS := \[(.*?)\]", s, re.S)
+    return re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1)) if m else []
+
+
+def crowd_role(v) -> str:
+    """'hesk.crowd.crossing_trader_woman' -> 'trader' (the word before the man/woman/boy/girl)."""
+    parts = v["id"].rsplit(".", 1)[-1].split("_")
+    if parts[-3:-1] == ["cast", "out"]:
+        return "cast-out"
+    return parts[-2] if len(parts) >= 2 else ""
+
+
+def write_crowd(voices, out_lines):
+    """assets/voice/crowd.json: each town's crowd voices, for the generated townsfolk (WChatter). Who they are
+    (sex, age, child, role) so a figure gets a voice that fits, and the lines it can say in passing chatter."""
+    by_voice = {}
+    for l in out_lines:
+        if l["voice"] in voices and voices[l["voice"]]["kind"] == "crowd":
+            tags = [t for t in l["tags"] if t != "child"]
+            if tags == ["hawk"]:
+                when = "hawk"
+            elif not tags:
+                when = ""
+            elif len(tags) == 1 and tags[0] in CHAT_WHEN:
+                when = CHAT_WHEN[tags[0]]
+            else:
+                continue
+            by_voice.setdefault(l["voice"], []).append([l["text"], when])
+    towns = {}
+    for v in sorted(voices.values(), key=lambda v: v["id"]):
+        if v["kind"] != "crowd":
+            continue
+        m = re.match(r"\s*(\d+)-year-old (man|woman|boy|girl)", v["description"])
+        age, who = (int(m.group(1)), m.group(2)) if m else (35, "")
+        towns.setdefault(v["town"], []).append({
+            "id": v["id"], "sex": "m" if who in ("man", "boy") else ("f" if who else ""), "age": age,
+            "child": who in ("boy", "girl") or age < 15, "role": crowd_role(v), "lines": by_voice.get(v["id"], [])})
+    path = ROOT / "assets/voice/crowd.json"
+    path.write_text(json.dumps(towns, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    n = sum(len(x["lines"]) for t in towns.values() for x in t)
+    print(f"townsfolk: {sum(len(t) for t in towns.values())} crowd voices in {len(towns)} towns, {n} chatter lines")
+
+
 def main() -> int:
     facts = read_facts()
     voices, lines = read_town_voices(facts)
@@ -422,6 +475,12 @@ def main() -> int:
                 lines.append({**{k: l[k] for k in ("text", "tags", "src")}, "voice": v["id"],
                               "tags": l["tags"] + ([l["group"]] if l["group"] else [])})
 
+    # The Crossing's market hawkers (world/city.gd CALLS) cry their wares in a trader's or a baker's voice
+    for v in voices.values():
+        if v["kind"] == "crowd" and v["town"] == "hesk" and crowd_role(v) in HAWKERS:
+            for t in read_calls():
+                lines.append({"voice": v["id"], "text": t, "tags": ["hawk"], "src": "city.gd:CALLS"})
+
     # One entry per (voice, text); a line said by the same voice in two places is rendered once
     seen, out_lines = set(), []
     for l in lines:
@@ -472,6 +531,7 @@ def main() -> int:
     people_json = ROOT / "assets/voice/people.json"
     people_json.parent.mkdir(parents=True, exist_ok=True)
     people_json.write_text(json.dumps(pid_voice, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    write_crowd(voices, out_lines)
     print(f"quest dialogue: {nq} lines (with every compass word for a direction)")
     print(f"wrote {OUT.relative_to(ROOT)}")
     return 0
