@@ -16,7 +16,9 @@ How it goes:
      "uploaded <N>"; only then does the next stage start.
   Voices still waiting for voice facts in the manifest are skipped until a newer manifest has them.
 
-Other commands: design, render, review, pack, uploaded <N>, recheck, approve-all, approve, redesign.
+Other commands: design, render, review, pack, uploaded <N>, recheck, approve-all, approve, redesign,
+                samples (the test pack in samples.json; see samples.py), ab (a comparison; see ab.py).
+    The control page: python gui.py (or gui.bat) shows all of this in a browser.
 Options: --manifest PATH (default: manifest.json beside this file), --work DIR (default: work beside it),
          --stage N (work on that stage now, ignoring the order), --device cuda|cpu,
          --no-review (keep every voice's automatic pick without waiting for approval).
@@ -41,6 +43,64 @@ CANDIDATES = 3          # voice designs per voice
 TAKES = 3               # attempts per line before it is kept for a listen
 PASS = 0.90             # how closely the recogniser's words must match the line
 TARGET_DBFS = -20.0     # loudness every clip is brought to (RMS)
+# How lines are made (Stefan's pick "E" from the listening test, Dec 24): 25 diffusion steps, and Hi-Fi cloning
+# (the voice's reference clip together with its exact words) for plain lines. A line with a style note (a shout,
+# "urgent") uses reference-only cloning instead: Hi-Fi copies the reference's calm delivery and lost the words.
+# A clip made with other settings is made again; voices approved before the change are kept.
+STEPS = int(os.environ.get("BRELM_STEPS", "25"))
+CFG = 2.0               # guidance: how hard the model holds to the description and voice (1.0 to 3.0)
+HIFI = True             # Hi-Fi cloning for plain lines
+SETTINGS = f"steps{STEPS}-hifi"
+# The control page (gui.py) writes work/settings.json; its values win over the ones above.
+EDITABLE = {"steps": ("STEPS", int), "cfg": ("CFG", float), "hifi": ("HIFI", bool), "candidates": ("CANDIDATES", int),
+            "takes": ("TAKES", int), "pass": ("PASS", float)}
+
+
+def settings_name() -> str:
+    """The name clips are stamped with; a clip with another name is recorded again."""
+    return f"steps{STEPS}" + ("" if CFG == 2.0 else f"-cfg{CFG:g}") + ("-hifi" if HIFI else "-ref")
+
+
+def load_settings(work: Path) -> dict:
+    global SETTINGS
+    for name, v in DEFAULTS.items():   # a setting taken out of the file goes back to its default
+        globals()[name] = v
+    p = work / "settings.json"
+    try:
+        d = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    except Exception:
+        d = {}
+    for k, (name, kind) in EDITABLE.items():
+        if k in d:
+            globals()[name] = kind(d[k])
+    SETTINGS = settings_name()
+    return current_settings()
+
+
+DEFAULTS = {name: globals()[name] for name, _ in EDITABLE.values()}
+
+# Running for days (see README, "Long runs"):
+LINE_ERRORS = 3         # errors (not crashes) on one line before it is set aside as failed
+RELOAD_AFTER = 4        # lines in a row that error before the model is loaded afresh
+RECYCLE_AFTER = int(os.environ.get("BRELM_RECYCLE", "400"))    # lines made before the process hands over to a fresh one (exit RECYCLE), to keep memory clean
+HANG_SECS = int(os.environ.get("BRELM_HANG_SECS", str(20 * 60)))    # no progress for this long: the process ends itself (exit HUNG) and is started again
+MIN_FREE_GB = 1.5       # less free disk than this pauses it until there is room
+EXIT_RECYCLE, EXIT_HUNG = 75, 76   # run.bat and the control page start it again at once on these
+
+
+def keep_awake(on: bool):
+    """Windows: don't let the PC sleep while it works (the screen may still turn off)."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x00000001 if on else 0))
+    except Exception:
+        pass
+
+
+def current_settings() -> dict:
+    return {k: globals()[name] for k, (name, kind) in EDITABLE.items()} | {"name": SETTINGS}
 
 
 # ---------------------------------------------------------------------------------------------- state
@@ -49,7 +109,13 @@ class State:
 
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path)
+        self.db = sqlite3.connect(path, timeout=30)
+        # The control page reads while the renderer writes: WAL lets both go on without "database is locked"
+        try:
+            self.db.execute("pragma journal_mode=wal")
+            self.db.execute("pragma busy_timeout=30000")
+        except sqlite3.DatabaseError:
+            pass
         self.db.executescript("""
         create table if not exists voices (id text primary key, desc text, status text, chosen int,
             scores text, approved_desc text, updated real);
@@ -57,6 +123,9 @@ class State:
             takes int, secs real, render_secs real, path text, heard text, updated real);
         create table if not exists meta (k text primary key, v text);
         """)
+        cols = [r[1] for r in self.db.execute("pragma table_info(clips)")]
+        if "settings" not in cols:   # older state: its clips were made at 10 steps, reference-only
+            self.db.execute("alter table clips add column settings text default 'steps10'")
         self.db.commit()
 
     def get(self, k, default=None):
@@ -79,18 +148,19 @@ class State:
         self.db.commit()
 
     def clip(self, cid):
-        r = self.db.execute("select status, score, takes, path from clips where id=?", (cid,)).fetchone()
-        return dict(zip(["status", "score", "takes", "path"], r)) if r else None
+        r = self.db.execute("select status, score, takes, path, settings from clips where id=?", (cid,)).fetchone()
+        return dict(zip(["status", "score", "takes", "path", "settings"], r)) if r else None
 
     def set_clip(self, cid, voice, stage, status, score, takes, secs, render_secs, path, heard):
-        self.db.execute("insert or replace into clips values (?,?,?,?,?,?,?,?,?,?,?)",
-                        (cid, voice, stage, status, score, takes, secs, render_secs, path, heard, time.time()))
+        self.db.execute("insert or replace into clips (id, voice, stage, status, score, takes, secs, render_secs, path, "
+                        "heard, updated, settings) values (?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (cid, voice, stage, status, score, takes, secs, render_secs, path, heard, time.time(), SETTINGS))
         self.db.commit()
 
     def avg_render_secs(self):
         r = self.db.execute("select avg(render_secs) from (select render_secs from clips where render_secs > 0 "
-                            "order by updated desc limit 200)").fetchone()
-        return r[0] or 5.0
+                            "and settings=? order by updated desc limit 200)", (SETTINGS,)).fetchone()
+        return r[0] or 11.0   # about what a line takes at 25 steps on an RTX 3070
 
 
 # ---------------------------------------------------------------------------------------------- text check
@@ -222,14 +292,26 @@ class Engines:
     def sr(self) -> int:
         return int(self.tts.tts_model.sample_rate)
 
-    def say(self, text: str, ref: Path | None = None):
+    def say(self, text: str, ref: Path | None = None, ref_text: str | None = None, steps: int | None = None,
+            cfg: float | None = None):
+        """Speech for these words: designed from a description in the text, or cloned from ref; with ref_text (the
+        reference's exact words) as Hi-Fi cloning."""
         kw = {"reference_wav_path": str(ref)} if ref else {}
+        if ref and ref_text:
+            kw.update(prompt_wav_path=str(ref), prompt_text=ref_text)
         if self.fake:
             import numpy as np
+            import random
+            time.sleep(float(os.environ.get("BRELM_VOICE_FAKE_DELAY", "0")))
+            if random.random() < float(os.environ.get("BRELM_VOICE_FAKE_ERR", "0")):
+                raise RuntimeError("stand-in model error")
+            if os.environ.get("BRELM_VOICE_FAKE_HANG") and random.random() < 0.05:
+                time.sleep(10_000)
             self._said = re.sub(r"^\([^)]*\)", "", text)
             n = int(48000 * (0.4 + 0.33 * len(words(self._said))))
             return (0.2 * np.sin(np.arange(n) * 2 * np.pi * 180 / 48000)).astype(np.float32)
-        return self.tts.generate(text=text, cfg_value=2.0, inference_timesteps=10, **kw)
+        return self.tts.generate(text=text, cfg_value=CFG if cfg is None else cfg,
+                                 inference_timesteps=STEPS if steps is None else steps, **kw)
 
     def hear(self, wav, sr, hint: str = "") -> str | None:
         """What a listener hears, or None if no recogniser is installed (then every take passes)."""
@@ -276,12 +358,129 @@ class Renderer:
         self.manifest_path = Path(args.manifest)
         self.m = json.loads(self.manifest_path.read_text(encoding="utf-8"))
         self.work = Path(args.work)
+        load_settings(self.work)
         self.state = State(self.work / "state.db")
         self.eng = Engines(args.device, Path(os.environ.get("BRELM_VOICE_CACHE", self.work / "cache")))
         self.voices = {v["id"]: v for v in self.m["voices"]}
+        # Descriptions changed on the control page (work/descriptions.json) win over the manifest's
+        try:
+            for vid, d in json.loads((self.work / "descriptions.json").read_text(encoding="utf-8")).items():
+                if vid in self.voices and d.strip():
+                    self.voices[vid] = {**self.voices[vid], "description": d.strip(), "edited": True}
+        except FileNotFoundError:
+            pass
         self.lines = self.m["lines"]
         self.forced_stage = args.stage
         self.auto_approve = args.no_review
+
+    # -- talking to the control page (gui.py): work/live.json says what it is doing, work/control.json asks it to
+    #    pause, carry on or stop. Both are read and written between clips, so it works however it was started.
+    def live(self, phase: str, **kw):
+        self._live = {"pid": os.getpid(), "phase": phase, "at": time.time(), "settings": SETTINGS, **kw}
+        self._write_live()
+
+    def _write_live(self):
+        if not getattr(self, "_live", None):
+            return
+        self._live["beat"] = time.time()
+        p = self.work / "live.json"
+        tmp = p.with_suffix(".tmp")
+        try:
+            tmp.write_text(json.dumps(self._live, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, p)
+        except OSError:
+            pass   # the page reading it at that instant on Windows: the next beat writes it
+
+    def heartbeat(self):
+        """A beat every few seconds while a long line is being made, so the page knows it is alive."""
+        import threading
+
+        def beat():
+            while True:
+                time.sleep(4)
+                self._write_live()
+                at = (getattr(self, "_live", None) or {}).get("at", time.time())
+                if time.time() - at > HANG_SECS and self._live.get("phase") in ("recording", "designing", "comparing", "samples"):
+                    msg = f"No progress for {HANG_SECS // 60} minutes on {self._live.get('voice')}: {self._live.get('text', '')[:60]}"
+                    self._log_error(msg)
+                    print(f"\n! {msg}. Ending this run so it can start fresh.", flush=True)
+                    self.live("hung", was=self._live.get("phase"))
+                    os._exit(EXIT_HUNG)   # current_line stays set: the next run counts it like a crash
+        threading.Thread(target=beat, daemon=True).start()
+
+    def _log_error(self, msg: str):
+        try:
+            with open(self.work / "errors.log", "a", encoding="utf-8") as f:
+                f.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')}\n{msg}\n")
+        except OSError:
+            pass
+
+    def wait_for_disk(self):
+        while True:
+            try:
+                free = shutil.disk_usage(self.work).free / 1e9
+            except OSError:
+                return
+            if free >= MIN_FREE_GB:
+                return
+            print(f"! Only {free:.1f} GB free on the disk. Waiting for room (free some space; it carries on by itself).", flush=True)
+            self.live("paused", reason=f"disk nearly full ({free:.1f} GB free)")
+            for _ in range(30):
+                time.sleep(1)
+                self.checkpoint()
+
+    def recover(self, e: Exception):
+        """After an error inside the model: free the graphics memory; reload the model if it keeps happening."""
+        import gc
+        import traceback
+        self._log_error("".join(traceback.format_exception(type(e), e, e.__traceback__)))
+        oom = "out of memory" in str(e).lower()
+        self._errors_in_a_row = getattr(self, "_errors_in_a_row", 0) + 1
+        try:
+            import torch
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
+        if self._errors_in_a_row >= RELOAD_AFTER:
+            print("! Several lines in a row failed: loading the model afresh.", flush=True)
+            self.eng._tts = None
+            gc.collect()
+            self._errors_in_a_row = 0
+            self._reloads = getattr(self, "_reloads", 0) + 1
+            if self._reloads >= 3:   # reloading didn't help: a fresh process will
+                self._log_error("Three reloads did not help; ending the run so it starts fresh.")
+                raise SystemExit(EXIT_RECYCLE)
+        time.sleep(10 if oom else 3)
+
+    def control(self) -> dict:
+        try:
+            return json.loads((self.work / "control.json").read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+    def checkpoint(self):
+        """Between clips: wait while paused; stop if asked (progress is already saved)."""
+        c = self.control()
+        if c.get("pause") and not c.get("stop"):
+            was = dict(getattr(self, "_live", {}) or {})
+            print("Paused from the control page. Resume there to carry on.", flush=True)
+            self.live("paused", was=was.get("phase", ""), **{k: was[k] for k in ("stage", "n", "total", "voice", "text") if k in was})
+            while True:
+                time.sleep(1)
+                c = self.control()
+                if c.get("stop") or not c.get("pause"):
+                    break
+            if not c.get("stop"):
+                print("Resumed.", flush=True)
+                self._live.update(was)
+                self._live["phase"] = was.get("phase", "working")
+        if c.get("stop"):
+            c["stop"] = False
+            c["pause"] = False
+            (self.work / "control.json").write_text(json.dumps(c), encoding="utf-8")
+            raise KeyboardInterrupt
 
     # -- where things live
     def vdir(self, vid):
@@ -289,6 +488,13 @@ class Renderer:
 
     def ref(self, vid):
         return self.vdir(vid) / "ref.wav"
+
+    def ref_text(self, vid) -> str | None:
+        """The exact words of a voice's reference clip (its design line), for Hi-Fi cloning."""
+        try:
+            return json.loads((self.vdir(vid) / "about.json").read_text(encoding="utf-8"))["line"] or None
+        except Exception:
+            return None
 
     def clip_path(self, line):
         return self.work / "out" / "voice" / line["voice"] / f"{line['id']}.ogg"
@@ -346,12 +552,30 @@ class Renderer:
             vid, text = v["id"], self.design_line(v["id"])
             d = self.vdir(vid)
             scores = []
+            failed = False
             for c in range(1, CANDIDATES + 1):
-                wav = self.eng.say(f"({v['description']}){text}")
+                self.checkpoint()
+                self.live("designing", stage=st, n=i, total=len(todo), voice=vid, text=text, take=c, takes=CANDIDATES)
+                for attempt in range(3):
+                    try:
+                        wav = self.eng.say(f"({v['description']}){text}")
+                        break
+                    except (KeyboardInterrupt, SystemExit):
+                        raise
+                    except Exception as e:
+                        print(f"  ! error designing {vid}: {type(e).__name__}: {str(e)[:120]}", flush=True)
+                        self.recover(e)
+                else:
+                    failed = True
+                    break
                 x = finish(wav, self.eng.sr)
                 write_wav(d / f"candidate_{c}.wav", x, self.eng.sr)
                 heard = self.eng.hear(x, self.eng.sr, names(text))
                 scores.append(1.0 if heard is None else round(match(text, heard), 3))
+            if failed:
+                self._log_error(f"Designing {vid} failed three times; skipped this run (its description may need a look).")
+                print(f"  [{i}/{len(todo)}] {vid}: skipped after errors (see errors.log); tried again next run", flush=True)
+                continue
             best = max(range(CANDIDATES), key=lambda k: scores[k]) + 1
             shutil.copyfile(d / f"candidate_{best}.wav", self.ref(vid))
             (d / "about.json").write_text(json.dumps({"voice": vid, "name": v["name"], "description": v["description"],
@@ -375,6 +599,46 @@ class Renderer:
             self.state.db.commit()
         self.state.set_voice(vid, status="approved", chosen=n, approved_desc=self.voices[vid]["description"])
         print(f"Approved {vid} (candidate {n}).")
+
+    def adopt(self, vid, wav: Path, line: str):
+        """Takes a clip (a comparison's fresh design) as this voice's approved voice; its lines are made again."""
+        d = self.vdir(vid)
+        d.mkdir(parents=True, exist_ok=True)
+        if self.ref(vid).exists():
+            shutil.copyfile(self.ref(vid), d / f"ref_before_{int(time.time())}.wav")
+        shutil.copyfile(wav, self.ref(vid))
+        about = {"voice": vid, "name": self.voices[vid]["name"], "description": self.voices[vid]["description"],
+                 "line": line, "scores": [], "picked": "adopted", "from": str(wav)}
+        (d / "about.json").write_text(json.dumps(about, ensure_ascii=False, indent=1), encoding="utf-8")
+        self.state.db.execute("delete from clips where voice=?", (vid,))
+        self.state.db.commit()
+        self.state.set_voice(vid, desc=self.voices[vid]["description"], status="approved", chosen=0,
+                             approved_desc=self.voices[vid]["description"])
+
+    def summary(self) -> dict:
+        """Where it all stands, for the control page (the same numbers status prints)."""
+        out = {"stage_now": self.stage_now(), "settings": current_settings(), "stages": [], "lines": len(self.lines)}
+        done_all = 0
+        for st in self.stages():
+            vs = self.stage_voices(st)
+            counts = {k: 0 for k in ("approved", "designed", "new", "waiting")}
+            for v in vs:
+                counts[self.voice_state(v)] += 1
+            lines = self.stage_lines(st)
+            done = sum(1 for l in lines if self._done(l))
+            done_all += done
+            q = lambda sql, *a: self.state.db.execute(sql, a).fetchone()[0]
+            out["stages"].append({
+                "stage": st, "about": self.m["stages"].get(str(st), ""), "voices": len(vs), **counts,
+                "lines": len(lines), "done": done,
+                "check": q("select count(*) from clips where stage=? and status='check' and settings=?", st, SETTINGS),
+                "failed": q("select count(*) from clips where stage=? and status='failed'", st),
+                "older": q("select count(*) from clips where stage=? and status in ('done','check') and settings!=?", st, SETTINGS),
+                "packed": bool(self.state.get(f"packed_{st}")), "uploaded": bool(self.state.get(f"uploaded_{st}")),
+                "secs_left": (len(lines) - done) * self.state.avg_render_secs()})
+        out["done"] = done_all
+        out["current_line"] = self.state.get("current_line", "")
+        return out
 
     def redesign(self, vid):
         self.state.db.execute("delete from voices where id=?", (vid,))
@@ -423,13 +687,32 @@ class Renderer:
         done0 = sum(1 for l in lines if self._done(l))
         _ = self.eng.sr   # load the model before the first line's clock starts
         print(f"Rendering {len(todo)} line(s) of stage {st}. Ctrl+C stops it safely; progress is kept.", flush=True)
+        self.wait_for_disk()
         for i, l in enumerate(todo, 1):
             self.state.put("current_line", l["id"])   # if the process dies on this line, the next run knows
             t0 = time.time()
             text = f"({l['style']}){l['text']}" if l.get("style") else l["text"]
+            hifi = None if (l.get("style") or not HIFI) else self.ref_text(l["voice"])
             best = None
+            errs = int(self.state.get(f"errors_{l['id']}", "0"))
             for take in range(1, TAKES + 1):
-                x = finish(self.eng.say(text, self.ref(l["voice"])), self.eng.sr)
+                self.checkpoint()
+                if errs >= LINE_ERRORS:
+                    break
+                self.live("recording", stage=st, n=done0 + i - 1, total=total, todo_left=len(todo) - i + 1,
+                          voice=l["voice"], text=l["text"], take=take, takes=TAKES,
+                          secs_left=(len(todo) - i + 1) * self.state.avg_render_secs())
+                try:
+                    x = finish(self.eng.say(text, self.ref(l["voice"]), hifi), self.eng.sr)
+                except (KeyboardInterrupt, SystemExit):
+                    raise
+                except Exception as e:   # an error in the model, not a crash: note it, recover, try again
+                    errs += 1
+                    self.state.put(f"errors_{l['id']}", errs)
+                    print(f"  ! error on {l['voice']} (try {take}): {type(e).__name__}: {str(e)[:120]}", flush=True)
+                    self.recover(e)
+                    continue
+                self._errors_in_a_row = 0
                 secs = len(x) / self.eng.sr
                 heard = self.eng.hear(x, self.eng.sr, names(l["text"]))
                 score = 1.0 if heard is None else match(l["text"], heard)
@@ -441,6 +724,12 @@ class Renderer:
                     best = (score, x, secs, heard or "", take)
                 if score >= PASS:
                     break
+            if best is None:   # every try errored
+                if errs >= LINE_ERRORS:
+                    self.state.set_clip(l["id"], l["voice"], st, "failed", 0.0, 0, 0.0, 0.0, "",
+                                        f"errored {errs} times (see errors.log)")
+                    print(f"  Set aside after {errs} errors; 'retry-failed' tries it again.", flush=True)
+                continue
             score, x, secs, heard, takes = best
             path = self.clip_path(l)
             write_ogg(path, x, self.eng.sr)
@@ -452,6 +741,13 @@ class Renderer:
             flag = "" if status == "done" else "  ← listen"
             print(f"  [stage {st}] {n}/{total} ({100 * n // total}%) · {l['voice']} · {score:.2f} · "
                   f"about {fmt_time(left)} left{flag}", flush=True)
+            self._made = getattr(self, "_made", 0) + 1
+            if self._made >= RECYCLE_AFTER and i < len(todo):
+                self.state.put("current_line", "")
+                print(f"\n{self._made} lines made: handing over to a fresh process to keep memory clean.", flush=True)
+                self.live("recycling")
+                raise SystemExit(EXIT_RECYCLE)
+            self.wait_for_disk()
         self.state.put("current_line", "")
         return len(todo)
 
@@ -477,7 +773,7 @@ class Renderer:
 
     def _done(self, l):
         c = self.state.clip(l["id"])
-        return bool(c and c["status"] in ("done", "check") and (self.work / c["path"]).exists())
+        return bool(c and c["status"] in ("done", "check") and c["settings"] == SETTINGS and (self.work / c["path"]).exists())
 
     # -- pack and upload
     def pack(self, st):
@@ -513,7 +809,10 @@ class Renderer:
                 counts[self.voice_state(v)] += 1
             lines = self.stage_lines(st)
             done = sum(1 for l in lines if self._done(l))
-            check = self.state.db.execute("select count(*) from clips where stage=? and status='check'", (st,)).fetchone()[0]
+            check = self.state.db.execute("select count(*) from clips where stage=? and status='check' and settings=?",
+                                          (st, SETTINGS)).fetchone()[0]
+            older = self.state.db.execute("select count(*) from clips where stage=? and status in ('done','check') "
+                                          "and settings!=?", (st, SETTINGS)).fetchone()[0]
             failed = self.state.db.execute("select count(*) from clips where stage=? and status='failed'", (st,)).fetchone()[0]
             all_done += done
             up = self.state.get(f"uploaded_{st}")
@@ -524,6 +823,8 @@ class Renderer:
                   f"{counts['new']} to design, {counts['waiting']} waiting for voice facts")
             print(f"  lines:  {done}/{len(lines)} recorded ({100 * done // max(1, len(lines))}%), {check} to listen to"
                   + (f", {failed} set aside after crashes" if failed else ""))
+            if older:
+                print(f"  {older} recorded with the old settings: made again with {SETTINGS} as the run goes")
             if len(lines) > done:
                 print(f"  time left: about {fmt_time((len(lines) - done) * self.state.avg_render_secs())}")
             changed = [v["id"] for v in vs if self.voice_state(v) == "approved" and
@@ -615,6 +916,14 @@ def main(argv=None):
             pass
     r = Renderer(a)
     c = a.command
+    busy = c in ("go", "design", "render", "samples", "ab")
+    if busy:
+        ctl = r.control()
+        if ctl.get("stop"):   # a stop left over from before this start
+            (r.work / "control.json").write_text(json.dumps({**ctl, "stop": False}), encoding="utf-8")
+        r.live("starting", command=c)
+        r.heartbeat()
+        keep_awake(True)
     try:
         if c == "go":
             r.go()
@@ -637,13 +946,20 @@ def main(argv=None):
             r.render(r.stage_now())
         elif c == "retry-failed":
             r.state.db.execute("delete from clips where status='failed'")
-            r.state.db.execute("delete from meta where k like 'crashes_%'")
+            r.state.db.execute("delete from meta where k like 'crashes_%' or k like 'errors_%'")
             r.state.db.commit()
             print("Failed lines will be tried again on the next run.")
         elif c == "recheck":
             print("%s (%d)" % r.check_list())
         elif c == "pack":
             r.pack(r.stage_now())
+        elif c == "samples":   # the test pack (samples.json): shouts, crowds, chants, last words
+            from samples import Samples
+            spec = r.work / "samples.json" if (r.work / "samples.json").exists() else HERE / "samples.json"
+            Samples(r, spec).make(fresh=bool(a.args and a.args[0] == "again"))
+        elif c == "ab":        # a comparison of settings on a few voices (work/ab/spec.json, made by the control page)
+            from ab import Compare
+            Compare(r).make()
         elif c == "uploaded":
             st = int(a.args[0])
             if not r.state.get(f"packed_{st}"):
@@ -653,9 +969,23 @@ def main(argv=None):
         else:
             ap.print_help()
             return 2
+    except SystemExit:
+        raise
+    except Exception as e:   # anything else: written down, and the run ends so run.bat or the page starts it again
+        import traceback
+        r._log_error("".join(traceback.format_exception(type(e), e, e.__traceback__)))
+        print(f"\n! {type(e).__name__}: {e}\n  (written to {r.work / 'errors.log'}; it starts again by itself)", flush=True)
+        if busy:
+            r.live("crashed", command=c, error=f"{type(e).__name__}: {e}")
+        return 1
     except KeyboardInterrupt:
+        r.state.put("current_line", "")   # stopped on purpose: not a crash on that line
+        if busy:
+            r.live("stopped", command=c)
         print("\nStopped. Everything recorded so far is saved; run again to carry on.")
         return 130
+    if busy:
+        r.live("finished", command=c)
     return 0
 
 

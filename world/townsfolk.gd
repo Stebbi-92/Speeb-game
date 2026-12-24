@@ -21,7 +21,7 @@ var on_talk: Callable   ## or someone with more to say: returns the line
 var _to := Vector3.ZERO
 var _wait := 0.0
 var _speed := 1.3
-var _voice: AudioStreamPlayer3D
+var _voice: WVoices   ## their voice, in their head (WVoices): a recording where there is one, else their murmur
 var _rng := RandomNumberGenerator.new()
 var smoker := false     ## one who asks a pilgrim for a smoke now and then
 var _asked := false     ## has asked, and waits to see
@@ -35,6 +35,18 @@ var route_slack := 1.0  ## how far to either side of the street's middle they wa
 var calls: Array = []   ## a hawker's cries, called out to those walking by
 var _call_t := 0.0
 var _bubble: Label3D
+var town := ""          ## the settlement they live in
+var crowd := {}         ## their crowd voice of that town (WChatter), {} outside a town that has them
+var talking_to = null   ## the townsperson they are talking with (WChatter), or null
+var _body: StaticBody3D
+var _skip: Array = []    ## what their own rays pass through: their own body
+var _probe_t := 0.0     ## until the next look ahead (WSteer)
+var _push := Vector3.ZERO   ## a step apart from those too near, looked at with the look ahead
+var _cell := Vector2i(1 << 30, 0)
+
+## Who walks where, by cells of CELL metres, so each finds those near it without searching the scene (WSteer.apart).
+const CELL := 16.0
+static var _cells := {}
 
 ## What a smoker gives back for one: a thing or two, and sometimes a word worth more.
 const THANKS := [["shells", 3], ["rounds", 5], ["bandage", 1], ["salt", 4], ["meat", 1], ["cloth", 2], ["coin", 1]]
@@ -80,14 +92,21 @@ func _ready() -> void:
 		add_child(mi)
 	if size < 1.0:
 		_speed *= 1.15   # children run about
-	_voice = AudioStreamPlayer3D.new()
-	_voice.unit_size = 4.0
-	_voice.max_distance = 30.0
-	_voice.volume_db = -6.0
-	_voice.position.y = 1.6
-	add_child(_voice)
+	# A voice of their own town's crowd, for life: a child's for a child, a trader's for a hawker
+	town = w.settlement_at(home) if w.has_method("settlement_at") else ""
+	var look: Dictionary = Figure.townsman(who.hash(), town)
+	crowd = WChatter.voice_for(town, who.hash(), size < 1.0, not calls.is_empty(), int(look.get("face", 0)) in [2, 3])
+	_voice = WVoices.on(fig, str(crowd.get("id", "")), who)
+	if not crowd.is_empty():
+		WChatter.ensure(w)
+		var cr := WChatter.cries(crowd)
+		if not calls.is_empty() and not cr.is_empty():
+			calls = cr   # the same cries, now in the voice they were recorded in
 	var body := StaticBody3D.new()
-	body.collision_layer = 16
+	# Solid (layer 1) as the named people are: the pilgrim and the other folk walk round them, not through
+	body.collision_layer = 1 | 16
+	_body = body
+	_skip = [body.get_rid()]
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.35 * size
@@ -100,10 +119,52 @@ func _ready() -> void:
 	_pick()
 
 
+func _exit_tree() -> void:
+	_leave_cell()
+
+
+func _leave_cell() -> void:
+	var l: Array = _cells.get(_cell, [])
+	l.erase(self)
+	if l.is_empty():
+		_cells.erase(_cell)
+
+
+func _enter_cell() -> void:
+	var c := Vector2i(floori(global_position.x / CELL), floori(global_position.z / CELL))
+	if c == _cell:
+		return
+	_leave_cell()
+	_cell = c
+	if not _cells.has(c):
+		_cells[c] = []
+	_cells[c].append(self)
+
+
+## Where those near stand: the folk of this cell and the cells about it, and the pilgrims.
+func _near_spots() -> Array:
+	var out: Array = []
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			for f in _cells.get(_cell + Vector2i(dx, dz), []):
+				if f != self and is_instance_valid(f):
+					out.append(f.global_position)
+	if w.has_method("targets"):
+		for t in w.targets():
+			out.append((t as Node3D).global_position)
+	elif w.player != null:
+		out.append(w.player.global_position)
+	return out
+
+
 func _chat() -> void:
 	if _smoke_talk():
 		return
 	var pool: Array = lines if not lines.is_empty() else LINES
+	if lines.is_empty() and not crowd.is_empty():
+		var own := WChatter.lines_now(crowd, float(w.get("clock") if w.get("clock") != null else 12.0))
+		if not own.is_empty():
+			pool = own   # what their voice was recorded saying
 	var line: String = on_talk.call() if on_talk.is_valid() else pool[_rng.randi() % pool.size()]
 	# Now and then the town's folk talk of its children, by name
 	if not on_talk.is_valid() and lines.is_empty() and w.get("births") != null and _rng.randf() < 0.35:
@@ -111,9 +172,8 @@ func _chat() -> void:
 		if kl != "":
 			line = kl
 	w.hud.notify(line)
-	_voice.stream = WBabble.make(who, line, clampf(line.length() / 55.0, 0.5, 2.0))
-	fig.talk_t = clampf(line.length() / 15.0, 1.5, 4.0)
-	_voice.play()
+	var secs := _voice.say(line, clampf(line.length() / 55.0, 0.5, 2.0))
+	fig.talk_t = maxf(secs, 1.5) if _voice.spoken else clampf(line.length() / 15.0, 1.5, 4.0)
 	_wait = 3.0
 	look_at(Vector3(w.player.global_position.x, global_position.y, w.player.global_position.z), Vector3.UP, true)
 
@@ -184,14 +244,63 @@ func _greet() -> void:
 
 func _say(line: String) -> void:
 	w.hud.notify(line)
-	_voice.stream = WBabble.make(who, line, clampf(line.length() / 55.0, 0.5, 2.0))
-	fig.talk_t = clampf(line.length() / 15.0, 1.5, 4.0)
-	_voice.play()
+	var secs := _voice.say(line, clampf(line.length() / 55.0, 0.5, 2.0))
+	fig.talk_t = maxf(secs, 1.5) if _voice.spoken else clampf(line.length() / 15.0, 1.5, 4.0)
 	_wait = 3.0
 	look_at(Vector3(w.player.global_position.x, global_position.y, w.player.global_position.z), Vector3.UP, true)
 
 
+## Stops where they stand for a while, facing someone (WChatter).
+func hold(at: Vector3, secs: float) -> void:
+	_wait = maxf(_wait, secs)
+	var to := at - global_position
+	to.y = 0.0
+	if to.length() > 0.1:
+		rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), 0.25)
+
+
+## Says a line to whoever is near, from their head; a bubble over them if subtitles are on. Returns its length.
+func speak(line: String) -> float:
+	var secs := _voice.say(line, clampf(line.length() / 55.0, 0.5, 2.2))
+	fig.talk_t = maxf(secs, 1.2) if _voice.spoken else clampf(line.length() / 15.0, 1.2, 3.5)
+	if Game.get("subtitles"):
+		if is_instance_valid(_bubble):
+			_bubble.queue_free()
+		_bubble = _make_bubble(line)
+		get_tree().create_timer(maxf(secs, 2.0) + 0.6, false).timeout.connect(_unbubble.bind(line))
+	return secs if _voice.spoken else fig.talk_t
+
+
+func _unbubble(line: String) -> void:
+	if is_instance_valid(_bubble) and _bubble.text == line:
+		_bubble.queue_free()
+
+
+func _make_bubble(line: String) -> Label3D:
+	var b := Label3D.new()
+	b.text = line
+	b.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	b.font_size = 40
+	b.pixel_size = 0.005
+	b.modulate = Color(1.0, 0.95, 0.8)
+	b.outline_size = 8
+	b.position = Vector3(0, 2.25 * size, 0)
+	add_child(b)
+	return b
+
+
 func _pick() -> void:
+	# A place to go only if the way there is clear and it is open ground; else they stand a moment and choose again
+	_probe_t = 0.0   # (and the first step of the new way is looked at before it is taken)
+	for k in 4:
+		_pick_once()
+		if not is_inside_tree() or WSteer.way_clear(w, global_position, _to, _skip):
+			return
+	_to = global_position
+	_wait = _rng.randf_range(1.5, 4.0)
+
+
+func _pick_once() -> void:
 	if not route.is_empty():
 		# Along the street a few houses, this way or that; after dusk not far from where they live
 		var reach := 1 if bool(w.get("night")) else 3
@@ -225,7 +334,17 @@ func _process(delta: float) -> void:
 		_wait = _rng.randf_range(2.0, 9.0)
 		_pick()
 		return
-	var step := to.normalized() * _speed * delta
+	# Now and then: what is ahead (something put down since, or someone in the way), and who is too near
+	_probe_t -= delta
+	if _probe_t <= 0.0:
+		_probe_t = WSteer.PROBE_EVERY * _rng.randf_range(0.8, 1.2)
+		_enter_cell()
+		_push = WSteer.apart(global_position, _near_spots())
+		if not WSteer.ahead_clear(w, global_position, to, _skip):
+			_wait = _rng.randf_range(0.6, 1.6)
+			_pick()
+			return
+	var step := (to.normalized() + _push * 1.5).limit_length(1.0) * _speed * delta
 	global_position += step
 	global_position.y = _ground_y(global_position)
 	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1.0, delta * 6.0))
@@ -246,6 +365,7 @@ func _ground_y(p: Vector3) -> float:
 	var feet := maxf(p.y, g)
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, feet + FLOOR_UP, p.z), Vector3(p.x, g - 0.5, p.z), 1)
+	q.exclude = _skip   # (not their own body, now that it is solid)
 	var r := space.intersect_ray(q)
 	if not r.is_empty() and r.position.y > g and r.position.y > feet + STEP_UP and not (r.collider as Object).has_meta("floor"):
 		# Too high a step, and no floor: look again from a step's height, under it
@@ -264,15 +384,8 @@ func _hawk(delta: float) -> void:
 		return
 	_call_t = _rng.randf_range(16.0, 26.0)
 	var line: String = calls[_rng.randi() % calls.size()]
-	_bubble = Label3D.new()
-	_bubble.text = line
-	_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_bubble.font_size = 40
-	_bubble.pixel_size = 0.005
-	_bubble.modulate = Color(1.0, 0.95, 0.8)
-	_bubble.outline_size = 8
-	_bubble.position = Vector3(0, 2.25 * size, 0)
-	add_child(_bubble)
-	_voice.stream = WBabble.make(who, line, clampf(line.length() / 55.0, 0.5, 2.0))
-	_voice.play()
+	if is_instance_valid(_bubble):
+		_bubble.queue_free()
+	_bubble = _make_bubble(line)
+	_voice.say(line, clampf(line.length() / 55.0, 0.5, 2.0))
 	fig.talk_t = 2.5

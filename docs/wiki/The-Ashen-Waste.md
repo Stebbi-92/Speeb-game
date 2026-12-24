@@ -240,7 +240,7 @@ Pleas are not sent every dawn. Each land has at most one open at a time and send
 
 ## Every fire opens something
 
-Each beacon lit opens a new thing to do. These go by the most fires that ever burned in the world, so a fire that gutters out does not take them back.
+Each beacon lit opens a new thing to do. These go by the most fires that ever burned in the world, so a fire that gutters out does not take them back. Riding, planters (and with them coops) and waystones each come with a tale that walks you through them, offered as the fire is lit; so do the snug camp and settlers (see [[Tales That Teach|Tales-That-Teach]]).
 
 | Fire | Opens |
 |---|---|

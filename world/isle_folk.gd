@@ -38,6 +38,9 @@ var yaws := {}                  ## hamlet -> which way it faces
 var flagship := Vector2.INF     ## where the Lamp-Mother's chest stands, on the strand
 var _ship_dir := Vector2.ZERO
 var passengers := {}            ## (every machine) pid -> the one being brought along, while it is so
+var walking_on := {}            ## (every machine) pid -> one brought where they were going, walking on from there
+## What one brought along says as they walk on, and where they walk to (Ketil, at the old pier: on to Cinderwick).
+const WALK_ON := {"ketil": ["The mainland. I'll walk the rest myself.", "cinderwick"]}
 var beasts := {}                ## (host) beast -> the one up now
 var _rise_cd := {}
 var _wave_t := 0.0
@@ -232,7 +235,7 @@ func build() -> void:
 				continue
 			var off: Vector2 = pd.off
 			var p: Vector3 = w.gpos(c + off.rotated(yaw))
-			w._person(pid, p, w.yaw_to(p, g))
+			w.town_people._person(pid, p, w.yaw_to(p, g))
 	_build_flagship()
 	_build_channel()
 
@@ -271,7 +274,7 @@ func _croft(g: Vector3, yaw: float, rr: RandomNumberGenerator) -> void:
 		_piece("pirate", "barrel", _at(g, yaw, Vector2(-6.0 + k * 0.9, -5.0)), rr.randf() * TAU, 0.8, true)
 	_piece("pirate", "bottle-large", _at(g, yaw, Vector2(-4.5, -4.0)), 0.0, 0.8)
 	_lamp(_at(g, yaw, Vector2(2.5, -3.5)))
-	w._smoke(hp + Vector3(0, 5.0, 0))
+	w.town_build._smoke(hp + Vector3(0, 5.0, 0))
 
 
 ## Brine Cove: a shack of ship's planking, a mast for a flagpole, a salvage stall, heaps of what came ashore.
@@ -287,7 +290,7 @@ func _cove(g: Vector3, yaw: float, rr: RandomNumberGenerator) -> void:
 	_piece("pirate", "cannon", _at(g, yaw, Vector2(-7, 4)), -yaw + 0.6, 1.0, true)
 	_piece("pirate", "boat-row-small", _at(g, yaw, Vector2(-3, 6)) + Vector3(0, 0.1, 0), -yaw + 1.2, 1.1, false, Vector3(0, 0, 0.3))
 	_lamp(_at(g, yaw, Vector2(1.5, -3.0)))
-	w._smoke(hp + Vector3(0, 4.8, 0))
+	w.town_build._smoke(hp + Vector3(0, 4.8, 0))
 
 
 ## The Stilt House: a hut up on dock-posts, a ladder of planks, eel-traps on stakes, a chapel candle.
@@ -304,7 +307,7 @@ func _stilts(g: Vector3, yaw: float, rr: RandomNumberGenerator) -> void:
 		_piece("pirate", "crate-bottles", q + Vector3(0.3, 0.0, 0.2), rr.randf() * TAU, 0.5)
 	_piece("grave", "candle", _at(g, yaw, Vector2(2.0, -4.0)), 0.0, 1.6)
 	_lamp(_at(g, yaw, Vector2(-2.5, -3.5)), 1.0)
-	w._smoke(hp + Vector3(0, 5.5, 0))
+	w.town_build._smoke(hp + Vector3(0, 5.5, 0))
 
 
 ## The Lamp-Mother, heeled over in the shallows of Quietglass, her masts down; her captain's chest on the strand.
@@ -358,8 +361,14 @@ func local_tick(delta: float) -> void:
 	for pid in passengers.keys():
 		if not want.has(pid):
 			if is_instance_valid(passengers[pid]):
-				passengers[pid].queue_free()
+				if WALK_ON.has(pid) and w.flags.has("%s_left" % pid) and not passengers[pid].get_meta("aboard", false):
+					_walk_on(pid, passengers[pid])   # brought where they were going: a word, and they walk on
+				else:
+					passengers[pid].queue_free()
 			passengers.erase(pid)
+	for pid in walking_on.keys():
+		if not _walking(walking_on[pid], delta):
+			walking_on.erase(pid)
 	for pid in want:
 		if not passengers.has(pid) or not is_instance_valid(passengers[pid]):
 			_board(pid)
@@ -393,7 +402,71 @@ func _board(pid: String) -> void:
 	lbl.visibility_range_end = 25.0
 	var from: Vector3 = w.people[pid].pos if w.people.has(pid) else w.player.global_position + Vector3(2, 0, 2)
 	n.global_position = from
+	n.set_meta("fig", fig)
 	passengers[pid] = n
+
+
+## Brought where they were going: they turn, say their word, and walk on, until they pass from sight.
+func _walk_on(pid: String, n: Node3D) -> void:
+	var wo: Array = WALK_ON[pid]
+	var line: String = wo[0]
+	var to: Vector2 = WPlaces.spos(str(wo[1])) if WPlaces.SETTLEMENTS.has(str(wo[1])) else Vector2(n.global_position.x, n.global_position.z) + Vector2(200, 0)
+	n.set_meta("to", to)
+	n.set_meta("t", 0.0)
+	walking_on[pid] = n
+	if w.player != null and n.global_position.distance_to(w.player.global_position) < 30.0:
+		w.hud.notify("%s: \"%s\"" % [str(WPlaces.PEOPLE[pid].name), line])
+		var b: Label3D = w.label3d(line, Vector3.ZERO, 0.25, Color(1.0, 0.95, 0.8), 0.0, true)
+		b.reparent(n, false)
+		b.position = Vector3(0, 2.45, 0)
+		n.set_meta("bubble", b)
+		var fig = n.get_meta("fig", null)
+		if fig is Figure:
+			fig.talk_t = 2.5
+		WVoices.on(n, WVoices.of_person(pid), pid).say(line)   # in his own voice, where it is recorded
+		var me: Vector3 = w.player.global_position - n.global_position
+		n.rotation.y = atan2(me.x, me.z)
+
+
+## One walking on, a frame: whether they are still about (else they have passed from sight, and are gone).
+func _walking(n, delta: float) -> bool:
+	if n == null or not is_instance_valid(n):
+		return false
+	var t: float = float(n.get_meta("t", 0.0)) + delta
+	n.set_meta("t", t)
+	var fig = n.get_meta("fig", null)
+	if t > 5.0 and n.has_meta("bubble") and is_instance_valid(n.get_meta("bubble")):
+		n.get_meta("bubble").queue_free()
+		n.remove_meta("bubble")
+	if t > 1.5:
+		var to: Vector2 = n.get_meta("to")
+		var me: Vector3 = n.global_position
+		var d := to - Vector2(me.x, me.z)
+		# Straight on when the way is clear, round what stands in it when not (WSteer)
+		var hp: float = float(n.get_meta("probe", 0.0)) - delta
+		var hd: Vector3 = n.get_meta("heading", Vector3.ZERO)
+		var want := Vector3(d.x, 0, d.y).normalized()
+		if hp <= 0.0 or hd == Vector3.ZERO:
+			hp = WSteer.PROBE_EVERY
+			hd = want if WSteer.ahead_clear(w, me, want) else WSteer.detour(w, me, want)
+			n.set_meta("heading", hd)
+		n.set_meta("probe", hp)
+		if d.length() > 1.0 and hd != Vector3.ZERO:
+			var step := Vector2(hd.x, hd.z) * 1.6 * delta
+			var nx := Vector3(me.x + step.x, 0, me.z + step.y)
+			nx.y = maxf(w.terrain.height_at(nx.x, nx.z), WIsles.SEA_Y - 0.6)
+			n.global_position = nx
+			n.rotation.y = lerp_angle(n.rotation.y, atan2(hd.x, hd.z), minf(1.0, delta * 3.0))
+			if fig is Figure:
+				fig.stride = move_toward(fig.stride, 1.0, delta * 3.0)
+				fig.walk += delta * 1.6 * 5.5
+	var far: float = n.global_position.distance_to(w.player.global_position) if w.player != null else INF
+	var cam: Camera3D = n.get_viewport().get_camera_3d() if n.is_inside_tree() else null
+	var seen: bool = cam != null and cam.is_position_in_frustum(n.global_position + Vector3(0, 1.0, 0))
+	if (far > 30.0 and not seen) or far > 80.0 or t > 150.0:
+		n.queue_free()
+		return false
+	return true
 
 
 func _follow(n, delta: float) -> void:
@@ -431,8 +504,17 @@ func _follow(n, delta: float) -> void:
 		if gy < WIsles.SEA_Y - 0.6 and w.terrain.height_at(me.x, me.z) >= WIsles.SEA_Y - 0.6:
 			return   # they will not walk into the sea
 		n.global_position = Vector3(nx.x, maxf(gy, WIsles.SEA_Y - 0.6), nx.z)
-		n.rotation.y = atan2(to.x, to.z)
-	elif me.y < w.terrain.height_at(me.x, me.z) - 0.2:
+		n.rotation.y = lerp_angle(n.rotation.y, atan2(to.x, to.z), minf(1.0, delta * 6.0))
+		var fig = n.get_meta("fig", null)
+		if fig is Figure:
+			# They walk after you, not slide: the legs go with the ground covered
+			fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
+			fig.walk += step.length() * 2.6
+		return
+	var still = n.get_meta("fig", null)
+	if still is Figure:
+		still.stride = move_toward(still.stride, 0.0, delta * 4.0)
+	if me.y < w.terrain.height_at(me.x, me.z) - 0.2:
 		n.global_position.y = w.terrain.height_at(me.x, me.z)
 
 

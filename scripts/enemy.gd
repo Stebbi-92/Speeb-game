@@ -461,6 +461,7 @@ var _smother_hp := 0.0
 var _brood: Array = []
 var _watched_t := 0.0
 var _bar: MeshInstance3D
+var _bar_sent := Vector2(-1.0, -1.0)   ## the bar's shown and frac last sent to the renderer
 var _bar_t := 0.0
 static var _bar_mat: ShaderMaterial
 var _shimmer: ShaderMaterial
@@ -681,13 +682,47 @@ func _cry(sound: String, vol := 0.0) -> void:
 
 
 
+var _near_d := 0.0   ## how far its prey was at its last full step (for _think_every)
+var _lod_n := 0       ## physics steps since its last full one
+var _lod_dt := 0.0    ## and the time they held
+
+
+## A foe far from every pilgrim thinks every second or third physics step, and only coasts on (moves as it
+## last chose, and falls) between: its choices do not change much at that distance, and a raid's sixty cost
+## a third as much. Near ones, great ones, and any charging, struck or flinching think every step.
+func _think_every() -> int:
+	if puppet or boss != "" or _charge_t > 0.0 or _stagger > 0.0 or _flash > 0.0 or _flinch != Vector2.ZERO:
+		return 1
+	if _near_d < 30.0:
+		return 1
+	return 2 if _near_d < 60.0 else 3
+
+
 func _physics_process(delta: float) -> void:
-	if WPerf.on:
-		var t0 := Time.get_ticks_usec()
-		_physics_tick(delta)
-		WPerf.took_over("foe:" + kind, t0)
+	var t0 := Time.get_ticks_usec() if WPerf.on else 0
+	_lod_n += 1
+	_lod_dt += delta
+	if _alive and level.player != null and _lod_n < _think_every():
+		_coast(delta)
 	else:
-		_physics_tick(delta)
+		var dt := _lod_dt
+		_lod_n = 0
+		_lod_dt = 0.0
+		_physics_tick(dt)
+	if WPerf.on:
+		WPerf.took_over("foe:" + kind, t0)
+
+
+## Between its full steps: on as it was going, held to the ground (as _physics_tick moves it).
+func _coast(delta: float) -> void:
+	var real_v := velocity
+	if motion_mode == CharacterBody3D.MOTION_MODE_GROUNDED and not is_on_floor():
+		real_v.y -= 20.0 * delta
+	velocity = real_v * level.enemy_time
+	move_and_slide()
+	if is_on_floor() and real_v.y < 0.0:
+		real_v.y = -1.0
+	velocity = real_v
 
 
 func _physics_tick(delta: float) -> void:
@@ -729,6 +764,7 @@ func _physics_tick(delta: float) -> void:
 	_rescue(delta, idle or _prowl, p)
 	var to := target - global_position
 	var dist := to.length()
+	_near_d = dist
 	var dir := to / maxf(dist, 0.01)
 	if not idle and not _prowl and not level.combat_frozen and FoeTraits.tick(self, delta, p, dist):
 		velocity = Vector3.ZERO
@@ -2757,7 +2793,46 @@ const LAST_CRY := {"rusher": "shriek", "howler": "shriek", "spitter": "hiss", "s
 static var last_cries := {}
 
 
+## The great ones' last words (bible, Foes): who each was, and what they say as they fall. Spoken from where its
+## head was, in the voice of the person it had been, when that line has been recorded (tools/voices); with no
+## recording it falls with the cry it always had.
+const LAST_WORDS := {
+	"boss_ash": ["great.hilde", "Has everyone eaten?"],
+	"boss_dunes": ["great.sunniva", "We only wanted to finish the verse."],
+	"boss_salt": ["great.anselm", "Are they back? I cannot see from here."],
+	"boss_forest": ["great.maelis", "I only looked away once."],
+	"boss_basalt": ["great.ottokar", "Do not look at me like that."],
+	"boss_marsh": ["great.agathe", "I counted them. I counted them all."]}
+static var last_words_said := 0   ## (for the check)
+## The bible's rule is that only a pilgrim who has read the lair's object (a ledger, a hymn sheet, a child's slate)
+## hears the words. No lair has its object yet, so for now every great one speaks; when they come, set this and
+## give the level a lair_known(kind) -> bool.
+const LAST_WORDS_NEED_LAIR := false
+
+
+## Says its last words where it fell. True if it did (then no cry); the voice stays a moment after the body.
+func _last_word() -> bool:
+	var lw = LAST_WORDS.get(boss)
+	if lw == null or Game.get("spoken_voices") == false or WVoices.clip(lw[0], lw[1]) == null:
+		return false
+	if LAST_WORDS_NEED_LAIR and not (level.has_method("lair_known") and level.call("lair_known", boss)):
+		return false
+	var at := Node3D.new()
+	level.add_child(at)
+	at.global_position = (head.global_position if head and is_instance_valid(head) else global_position + Vector3(0, 2, 0))
+	at.global_basis = global_basis
+	var v := WVoices.on(at, lw[0], "", 0.0)
+	var secs := v.say(lw[1])
+	if level.get("hud") and level.hud.has_method("subtitle"):
+		level.hud.subtitle(str(spec.get("name", "")), lw[1], secs + 0.5)
+	get_tree().create_timer(secs + 1.0, false).timeout.connect(at.queue_free)
+	last_words_said += 1
+	return true
+
+
 func _last_cry() -> void:
+	if _last_word():
+		return
 	var c: String = LAST_CRY.get(kind, "")
 	if c == "":
 		return
@@ -3387,16 +3462,25 @@ func _bar_tick(delta: float) -> void:
 	if _name_l:
 		var near: bool = _alive and level.player != null and (seen_t > 0.0 or global_position.distance_to(level.player.global_position) < 10.0)
 		var a := maxf(clampf(_bar_t, 0.0, 1.0) if _alive else 0.0, 0.85 if near else 0.0) * (1.0 - _buried)
-		_name_l.modulate.a = move_toward(_name_l.modulate.a, a, delta * 3.0)
-		_name_l.outline_modulate.a = _name_l.modulate.a * 0.8
+		var na := move_toward(_name_l.modulate.a, a, delta * 3.0)
+		if na != _name_l.modulate.a:   # (each change is sent to the renderer: none when nothing changes)
+			_name_l.modulate.a = na
+			_name_l.outline_modulate.a = na * 0.8
 	if _bar == null:
 		return
 	_bar_t -= delta
 	var show := clampf(_bar_t, 0.0, 1.0) if _alive else 0.0
-	_bar.visible = show > 0.0
+	if _bar.visible != (show > 0.0):
+		_bar.visible = show > 0.0
 	if show > 0.0:
-		_bar.set_instance_shader_parameter("shown", show)
-		_bar.set_instance_shader_parameter("frac", clampf(hp_frac if puppet else hp / max_hp, 0.0, 1.0))
+		var fr := clampf(hp_frac if puppet else hp / max_hp, 0.0, 1.0)
+		if show != _bar_sent.x:
+			_bar.set_instance_shader_parameter("shown", show)
+		if fr != _bar_sent.y:
+			_bar.set_instance_shader_parameter("frac", fr)
+		_bar_sent = Vector2(show, fr)
+	else:
+		_bar_sent = Vector2(-1.0, -1.0)
 
 
 ## A great one is a lesser body made vast: its flesh, legs and disc are grown, its shape for collision set by spec.

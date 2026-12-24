@@ -2021,10 +2021,10 @@ func alpha_towns() -> void:
 	_check("lamps_up", (t._built.get(k, {}) as Dictionary).has("lamps"))
 	_check("watch_further", w.town_watch_at(edge))
 	# The talk is better after dark: two rumours at the inn
-	var known0: int = w._rumoured.size()
+	var known0: int = w.town_people._rumoured.size()
 	w.night = true
-	w.inn_talk(k)
-	_check("inn_two_at_night", w._rumoured.size() == known0 + 2, "%d -> %d" % [known0, w._rumoured.size()])
+	w.town_people.inn_talk(k)
+	_check("inn_two_at_night", w.town_people._rumoured.size() == known0 + 2, "%d -> %d" % [known0, w.town_people._rumoured.size()])
 	_done()
 
 
@@ -2115,7 +2115,7 @@ func alpha_prowl() -> void:
 func alpha_city() -> void:
 	_name = "city"
 	await _ready_world()
-	var k: String = w.city_key()
+	var k: String = w.town_build.city_key()
 	_check("city_is_hesk", k == "hesk")
 	var c: Vector3 = w.gpos(WPlaces.spos(k))
 	var R: float = WPlaces.SETTLEMENTS[k].radius
@@ -2124,7 +2124,7 @@ func alpha_city() -> void:
 	_check("no_ruins_inside", ruins_in == 0, "n=%d" % ruins_in)
 	var nodes_in := w.nodes.filter(func(nd): return Vector2(nd.pos.x, nd.pos.z).distance_to(Vector2(c.x, c.z)) < R and is_instance_valid(nd.node) and nd.node.position.y > nd.pos.y - 100.0).size()
 	_check("no_spots_inside", nodes_in == 0, "n=%d" % nodes_in)
-	var plan: Array = w._city_plan(k)
+	var plan: Array = w.town_build._city_plan(k)
 	var houses: int = w.city.plots.size()
 	_check("houses", houses >= 180, "n=%d" % houses)
 	# No terrace house stands on a street or in a square
@@ -2143,8 +2143,8 @@ func alpha_city() -> void:
 	print("ALPHA city walk free=%d reached=%d" % [walk.free, walk.reached])
 	var outer: Array = (w.gates.get(k, []) as Array).filter(func(g): return g.get("outer", false))
 	_check("great_gates", outer.size() == 2)
-	_check("city_inn_bed", w.inn_beds.any(func(b): return (b as Vector3).distance_to(c) > 50.0 and (b as Vector3).distance_to(c) < R))
-	_check("pit_placed", w.city_pit != Vector3.INF)
+	_check("city_inn_bed", w.town_build.inn_beds.any(func(b): return (b as Vector3).distance_to(c) > 50.0 and (b as Vector3).distance_to(c) < R))
+	_check("pit_placed", w.town_build.city_pit != Vector3.INF)
 	# The quarters turn the cast-out away
 	for tk in w.rep.keys():
 		w.rep[tk] = 0
@@ -2175,9 +2175,9 @@ func alpha_city() -> void:
 	var salt0: int = w.inv.count("salt")
 	w._knock(k, gi)
 	w._gates_tick(0.1)
-	_check("toll_opens", not outer[0].leaf.visible and w.inv.count("salt") == salt0 - w.CITY_TOLL)
+	_check("toll_opens", not outer[0].leaf.visible and w.inv.count("salt") == salt0 - WTownBuild.CITY_TOLL)
 	w._gate_open_t.clear()
-	w.rep[k] = w.CITY_KNOWN
+	w.rep[k] = WTownBuild.CITY_KNOWN
 	salt0 = w.inv.count("salt")
 	w._gates_tick(0.1)
 	w._knock(k, gi)
@@ -2188,7 +2188,7 @@ func alpha_city() -> void:
 	w._gates_tick(0.1)
 	_check("open_by_day", not outer[0].leaf.visible)
 	# The pit: three rounds, and paid
-	w.player.place(w.city_pit + Vector3(0, 1.0, 0), 0.0)
+	w.player.place(w.town_build.city_pit + Vector3(0, 1.0, 0), 0.0)
 	await _frames(40)
 	for e in w.enemies:
 		if is_instance_valid(e):
@@ -2209,7 +2209,7 @@ func alpha_city() -> void:
 	_check("pit_rounds", rounds == WTowns.PIT_ROUNDS, "rounds=%d" % rounds)
 	_check("pit_paid", w.inv.count("coin") == coin0 + WTowns.PIT_COIN, "%d -> %d" % [coin0, w.inv.count("coin")])
 	# While the pit is on a gun is live in it and a foe may strike; not before it, nor elsewhere in the city
-	var in_pit: Vector3 = w.city_pit + Vector3(0, 1.0, 0)
+	var in_pit: Vector3 = w.town_build.city_pit + Vector3(0, 1.0, 0)
 	_check("pit_quiet_after", w.on_safe(in_pit) and w.sheltered(in_pit))
 	w.towns.on_shared("pit_start", [0])
 	_check("pit_live", not w.on_safe(in_pit) and not w.sheltered(in_pit) and w.on_safe(c) and w.sheltered(c))
@@ -2288,8 +2288,8 @@ func _city_walk(c: Vector3, R: float) -> Dictionary:
 	var street_cut := 0
 	var cut_at: Array = []
 	var rooms: Array = []   # the buildings entered: their insides are not streets
-	for b in w._city_plan(w.city_key()):
-		rooms.append(w._plan_rect(b))
+	for b in w.town_build._city_plan(w.town_build.city_key()):
+		rooms.append(w.town_build._plan_rect(b))
 	for key in free:
 		var p := Vector2(key.x - R + 0.5, key.y - R + 0.5)
 		if WCity.on_street(p) and not rooms.any(func(rc): return Geometry2D.is_point_in_polygon(p, rc)):
@@ -2301,11 +2301,11 @@ func _city_walk(c: Vector3, R: float) -> Dictionary:
 	var folk_cut: Array = []
 	for pid in WPlaces.PEOPLE:
 		var pd: Dictionary = WPlaces.PEOPLE[pid]
-		if pd.at == w.city_key() and not near_reached.call(pd.off as Vector2, 1.5):
+		if pd.at == w.town_build.city_key() and not near_reached.call(pd.off as Vector2, 1.5):
 			folk_cut.append(pid)
 	var doors := 0
 	var doors_cut := 0
-	for dr in w.town_doors:
+	for dr in w.town_build.town_doors:
 		var o: Vector3 = dr[0]
 		var p := Vector2(o.x - c.x, o.z - c.z)
 		if p.length() < R - 2.0 and p.length() > 40.0:

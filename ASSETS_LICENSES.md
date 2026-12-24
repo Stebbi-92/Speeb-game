@@ -14,7 +14,8 @@ of what was already in the repo on 2026-12-10 (`main` @ d29ab4f); the full per-f
 
 | File | Title | Author | Source | Licence | Retrieved |
 |---|---|---|---|---|---|
-| (none yet) | | | | | |
+| `assets/textures/towns/cinderwick/*.png` | Cinderwick town kit: salt-block wall, crusted roof, trim sheet (albedo, normal, ORM) | Brelm (painted in code by `tools/make_town_kit.py`) | this repository | own work | 2026-12-24 |
+| `assets/textures/towns/hesk/*.png` | Saint Hesk's Crossing town kit: dressed grey stone, limewash, slate roof, trim sheet with Guild indigo and gold (albedo, normal, ORM) | Brelm (painted in code by `tools/make_town_kit.py`) | this repository | own work | 2026-12-24 |
 
 ## Audit of what was already here (2026-12-10)
 

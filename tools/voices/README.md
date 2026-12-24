@@ -67,3 +67,35 @@ Each zip holds `voice/<voice id>/<clip id>.ogg` and `voice/index_stage<N>.json` 
 each talk-window person has). They go into `assets/voice/`. Every spoken line plays from an `AudioStreamPlayer3D`
 on the speaker's head, never as flat sound, so turning or moving changes it. A line with no recording falls back
 to the murmur.
+
+## The test pack
+
+`run.bat samples` makes a short pack of other kinds of voice work, to hear what VoxCPM2 does well before any of it is planned: raid shouts, a market crowd bed, the cast-out at a gate, a cheering pit, Brother Tull's spoken office, a three-voice chant, three great ones' last words and one try at the Sand Choir singing. What it says is in `samples.json`; how it is mixed is in `samples.py`. It reads the renderer's approved voices and designs the rest into `work/samples/`, so it never changes the renderer's progress. Open `work/samples/samples.html` to listen. `run.bat samples again` makes it fresh. It needs the graphics card, so don't run it while the renderer is running.
+
+## Settings (Dec 24 listening test)
+
+Stefan's pick from the A/B test ("E"): every voice is designed and every line recorded at 25 diffusion steps (`BRELM_STEPS`), and plain lines use Hi-Fi cloning: the voice's reference clip together with its exact words, the design line in `about.json`. Lines with a style note, such as shouts and "urgent", use reference-only cloning, because Hi-Fi copies the reference's calm delivery and lost the words in the test. Voices approved before the change are kept. Any clip made with older settings is recorded again as the run goes, and `status` shows how many are left. It takes about twice as long as before.
+
+## The control page
+
+Double-click `gui.bat` (or run `python gui.py`) and it opens in your browser at http://127.0.0.1:8765. Only this computer can reach it. Keep its window open while you use it.
+
+- **Progress:** start and stop, each stage's progress and time left, and the live log. If the renderer crashes it is started again, as `run.bat` does.
+- **Voices:** listen to every voice's candidates and choose one, approve every pick, redesign a voice, edit its description (saved in `work/descriptions.json`; "Back to the bible's" undoes it), go back to an earlier voice, and listen to the lines the word check wasn't sure of.
+- **Settings:** steps, guidance, Hi-Fi cloning, candidates, tries per line and the word check (saved in `work/settings.json`).
+- **Compare:** the same lines in up to four voices, made several ways (`ab.py`). Listen side by side, use a way's settings, or adopt a freshly designed voice.
+- **Samples:** make the test pack and edit what it says.
+- **Upload:** pack a stage, copy the clips into your speeb-game folder, commit and push a branch, with the steps for GitHub Desktop or for sending the zip to Claude.
+
+Don't run `run.bat` at the same time: both use the graphics card.
+
+## Long runs
+
+The renderer is built to run for days unattended:
+
+- **An error on a line** (from the model, not a crash) is written to `work/errors.log`, graphics memory is freed and the line tried again. After 3 errors the line is set aside as failed and the run goes on. If 4 lines in a row fail, the model is loaded afresh; if that happens 3 times, the process hands over to a fresh one.
+- **A hard crash** (the process dies) is started again by `run.bat` or the control page: in 10 seconds, or after 5 minutes if 5 crashes come close together. A line that crashes it 3 times is set aside. "Try set-aside lines again" (or `retry-failed`) gives those another go.
+- **A hang** (no progress for 20 minutes) ends the run so it starts fresh. That counts as a crash on that line.
+- **Every 400 lines** it hands over to a fresh process, to keep memory clean.
+- **The PC is kept awake** while it works. A disk with less than 1.5 GB free pauses it until there is room.
+- The page and the renderer talk through `work/live.json` (what it is doing, with a beat every 4 seconds) and `work/control.json` (pause, resume, stop). So Pause and Stop on the page work even when it was started from `run.bat`.

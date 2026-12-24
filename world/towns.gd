@@ -93,10 +93,10 @@ func talk_options(pid: String) -> Array:
 
 
 ## Whether this one of the city's quarters turns the fellowship away: the cast-out are not served there until the
-## little towns speak for them (Wasteland.city_earned).
+## little towns speak for them (WTownBuild.city_earned).
 func refuses(pid: String) -> bool:
 	var pd: Dictionary = WPlaces.PEOPLE.get(pid, {})
-	return bool(pd.get("city", false)) and not w.city_earned()
+	return bool(pd.get("city", false)) and not w.town_build.city_earned()
 
 
 const REFUSALS := [
@@ -129,7 +129,7 @@ func archive() -> String:
 	for i in mini(ARCHIVE_FINDS, left.size()):
 		var r: Dictionary = left[i]
 		w.known_ruins[r.id] = true
-		w._rumoured[r.id] = true
+		w.town_people._rumoured[r.id] = true
 		names.append("%s, %s" % [r.name, WPlaces.dir_word(Vector2(me.x, me.z), Vector2(r.pos.x, r.pos.z))])
 	return "He reads from three brittle sheets, slowly, tracing the lines with a finger: %s. They are marked on your map." % "; ".join(names)
 
@@ -149,7 +149,7 @@ var wall_at := {}          ## the towns the night has come to: key -> the night 
 ## are on; or out of doors in a town the night has come to, till dawn (under a roof one is let be). armed: asked for
 ## a gun in the hand, which there comes off safe only with a foe near.
 func fight_at(p: Vector3, armed := false) -> bool:
-	if pit_on and w.city_pit != Vector3.INF and p.distance_to(w.city_pit) < 12.0:
+	if pit_on and w.town_build.city_pit != Vector3.INF and p.distance_to(w.town_build.city_pit) < 12.0:
 		return true
 	if not w.night or wall_at.is_empty():
 		return false
@@ -174,21 +174,21 @@ func pit_ask() -> String:
 
 ## The host, each second: the pit's rounds, one after another, while the fighter stays in it.
 func host_pit(_delta: float) -> void:
-	if _pit.is_empty() or w.city_pit == Vector3.INF:
+	if _pit.is_empty() or w.town_build.city_pit == Vector3.INF:
 		return
 	var who: Node3D = null
 	for t in w.targets():
 		if w.pid_of(t) == int(_pit.by):
 			who = t
 	_pit.t = float(_pit.get("t", 0.0)) + 1.0
-	if who == null or (float(_pit.t) > 30.0 and who.global_position.distance_to(w.city_pit) > 14.0) or w.night:
+	if who == null or (float(_pit.t) > 30.0 and who.global_position.distance_to(w.town_build.city_pit) > 14.0) or w.night:
 		for e in _pit.foes:
 			if is_instance_valid(e):
 				e.die(false)
 		w.shared("_w_town", ["pit_over", [int(_pit.by), false]])
 		_pit = {}
 		return
-	if float(_pit.t) < 20.0 or who.global_position.distance_to(w.city_pit) > 12.0 and int(_pit.round) == 0:
+	if float(_pit.t) < 20.0 or who.global_position.distance_to(w.town_build.city_pit) > 12.0 and int(_pit.round) == 0:
 		return   # time to walk there, and in
 	var live: Array = (_pit.foes as Array).filter(func(e): return is_instance_valid(e) and e.is_alive())
 	if not live.is_empty():
@@ -198,10 +198,10 @@ func host_pit(_delta: float) -> void:
 		_pit = {}
 		return
 	_pit.round = int(_pit.round) + 1
-	var roster: Array = w.forms_at(w.city_pit)
+	var roster: Array = w.forms_at(w.town_build.city_pit)
 	var foes: Array = []
 	for i in 2 + int(_pit.round) * 2:
-		var e = w._spawn_near(roster[randi() % roster.size()], w.city_pit, 3.0, 7.0, true)
+		var e = w._spawn_near(roster[randi() % roster.size()], w.town_build.city_pit, 3.0, 7.0, true)
 		if e:
 			e.set_meta("raid", true)
 			if e.has_method("seek"):
@@ -498,7 +498,7 @@ func on_shared(op: String, args: Array) -> void:
 			if Net.authority() and _pit.is_empty():
 				_pit = {"round": 0, "foes": [], "by": int(args[0]), "t": 0.0}
 		"pit_round":
-			if not Net.dedicated and w.player and w.player.global_position.distance_to(w.city_pit) < 40.0:
+			if not Net.dedicated and w.player and w.player.global_position.distance_to(w.town_build.city_pit) < 40.0:
 				w.hud.notify("Round %d. The crowd stamps on the boards." % int(args[0]))
 				w.sfx("thud", -2, null, 0.6)
 		"pit_over":
@@ -507,7 +507,7 @@ func on_shared(op: String, args: Array) -> void:
 				if bool(args[1]):
 					w.give([["coin", PIT_COIN], ["fittings_fine", 1]])
 					w.hud.notify("You walk out of the pit on your own feet. Sule pays you %d coin and a fine fitting." % PIT_COIN)
-					w.shared("_w_town_rep", [Net.my_name(), w.city_key(), 1])
+					w.shared("_w_town_rep", [Net.my_name(), w.town_build.city_key(), 1])
 				else:
 					w.hud.notify("You left the pit. The crowd boos, and Sule keeps the purse.")
 		"wall":
@@ -772,7 +772,7 @@ func _put_lamps(k: String) -> Node3D:
 	var iron: Material = w.mat(Color(0.18, 0.17, 0.16), 0.6, 0.2, 0.25, 0.6)
 	for i in 8:
 		var a := i * TAU / 8.0 + 0.2
-		var rr: float = w.town_wall_r(k, a) + 2.5
+		var rr: float = w.town_build.town_wall_r(k, a) + 2.5
 		var p: Vector3 = w.gpos(Vector2(c.x + cos(a) * rr, c.z + sin(a) * rr))
 		var pole := MeshInstance3D.new()
 		var pm := CylinderMesh.new()
