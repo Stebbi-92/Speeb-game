@@ -10,6 +10,10 @@ extends Node
 ##   bench=arms           time the first build of every gun (the "new weapon" stutter), then quit
 ##   bench=foes           time making every foe kind: first, second, and again once the others are gone
 ##   bench=hesk           walk Saint Hesk's Crossing at noon: the market and both ring streets (secs, default 240)
+##   bench=towns          the new town buildings, inside and out: Cinderwick's boiling house and a home, then
+##                        Saint Hesk's: two townhouses and the inn walked in at the door, up the stair and round
+##                        the upper floor, then the inner ring street of terraces (secs, default 240);
+##                        townart=0 builds the towns the old way, for a before-and-after
 ##   bench=storm          the route at night in a storm (weather=, default ashstorm; secs, default 300)
 ##   bench=raid           a fellowship's great raid: the host and its guests at a camp off Cinderwick on the
 ##                        seventh night, the three waves and their leads (guests=, default 1; secs, default 330)
@@ -52,7 +56,7 @@ var _rearm_ms: Array = []   ## a change of arms after the first builds, twice: t
 var _foes_ms := {}       ## kind -> [first, second, after the others are gone] spawn ms
 var _route_note := ""
 var opts := {}             ## the rest of the bench's options, as given (weather, guests, res, windowed, hour)
-const SECS := {"route": 300.0, "soak": 300.0, "hesk": 240.0, "storm": 300.0, "raid": 330.0, "guest": 3600.0}
+const SECS := {"route": 300.0, "soak": 300.0, "hesk": 240.0, "towns": 240.0, "storm": 300.0, "raid": 330.0, "guest": 3600.0}
 var _gpu_sec := PackedFloat32Array()   ## the GPU's time drawing each frame (ms) in the current second
 var _gpu_all := PackedFloat32Array()   ## and every one while the bench drives
 var _cpu_draw_all := PackedFloat32Array()   ## the CPU's side of drawing each frame, while the bench drives
@@ -86,6 +90,8 @@ static func from_args(args: PackedStringArray, root: Node) -> void:
 	if w.secs <= 0.0:
 		w.secs = float(SECS.get(m, 300.0))
 	w.opts = opts
+	if opts.has("townart"):
+		Game.town_art = str(opts.townart) != "0"   # (before the world is raised; not saved)
 	w.soak_min = float(opts.get("soak_min", 30.0))
 	on = true
 	_inst = w
@@ -367,6 +373,8 @@ func _drive() -> void:
 		await _foes(w)
 	elif mode == "hesk":
 		await _hesk(w)
+	elif mode == "towns":
+		await _towns(w)
 	elif mode == "storm":
 		await _storm(w)
 	elif mode == "raid":
@@ -542,6 +550,136 @@ func _route_points(w: Wasteland) -> Array:
 		left.sort_custom(func(a, b): return at.distance_to(a) < at.distance_to(b))
 		pts.append(left.pop_front())
 	return pts
+
+
+## The town buildings, inside and out, at noon: in each chosen house, from the street in at the door, round the
+## room (and in Saint Hesk's, up the stair and round the upper floor) and out again, at a slow walk, looking
+## ahead; a few seconds to settle between towns (not counted); then Hesk's inner ring street for the rest.
+## With townart=0 the same houses are walked as the old builds stand (their door and room are the same).
+func _towns(w: Wasteland) -> void:
+	var hour := float(opts.get("hour", 12.0))
+	_weather(w, "clear")
+	_scene["hour"] = hour
+	_scene["town_art"] = Game.town_art
+	if speed == 11.0:
+		speed = 1.8
+	var t_end := secs
+	var spent := 0.0
+	for k in ["cinderwick", "hesk"]:
+		# The houses walked: Cinderwick's boiling house and the home nearest the fire; Hesk's two townhouses
+		# nearest its fire and its inn. Without the kit, the same houses from the town's plan.
+		var picks: Array = []
+		for b in _town_homes(w, k):
+			if picks.size() >= (2 if k == "cinderwick" else 3):
+				break
+			picks.append(b)
+		for h in picks:
+			var pts := _house_walk(w, h)
+			w.player.global_position = pts[0]
+			await _settle(w, 3.0, hour)
+			spent += await _walk3(w, pts, hour)
+	# The rest of the time down Hesk's inner ring street
+	var c := WPlaces.spos("hesk")
+	var ring: Array = []
+	for i in 25:
+		var a := 0.15 + i * TAU / 48.0
+		ring.append(c + Vector2(cos(a), sin(a)) * 58.0)
+	w.player.place(_ground(w, ring[0]), 0.0)
+	await _settle(w, 3.0, hour)
+	await _route(w, maxf(t_end - spent, 30.0), ring, hour)
+	_route_note = "%d houses walked through (%s), then the ring street; new town buildings %s" % [_walked, "Cinderwick, Saint Hesk's", "on" if Game.town_art else "off"]
+
+
+var _walked := 0
+
+
+## A town's houses (kind house or inn), the boiling house (Cinderwick) or the inn (Hesk) first, then nearest the fire first:
+## {at, yaw, W, D, door_x, stair, inn, boil}, at the floor's middle.
+func _town_homes(w: Wasteland, k: String) -> Array:
+	var c3 := w.gpos(WPlaces.spos(k))
+	var out: Array = []
+	var G := WBuilder.GRID
+	for b in w.town_build._town_plan(k):
+		if not b.kind in ["house", "inn"]:
+			continue
+		var W: float = float(b.w) * G
+		var D: float = float(b.d) * G
+		var at := c3 + Vector3(b.off.x, 0, b.off.y)
+		var h := {"at": at, "yaw": float(b.yaw), "W": W, "D": D, "door_x": -W * 0.5 + (int(b.w) / 2 + 0.5) * G, "stair": 0.0,
+			"inn": b.kind == "inn", "boil": k == "cinderwick" and WTownKit.is_boil(w.town_build, k, b)}
+		for kh in WTownKit.homes:
+			if Vector2(kh.at.x, kh.at.z).distance_to(Vector2(at.x, at.z)) < 0.5:
+				h.at = kh.at
+				h.stair = kh.stair
+		if h.at.y == 0.0:
+			h.at.y = w.terrain.height_at(at.x, at.z) + 0.05
+		out.append(h)
+	out.sort_custom(func(a, b):
+		var ra: int = 0 if (a.boil or (a.inn and k == "hesk")) else 1
+		var rb: int = 0 if (b.boil or (b.inn and k == "hesk")) else 1
+		if ra != rb:
+			return ra < rb
+		return Vector2(a.at.x - c3.x, a.at.z - c3.z).length() < Vector2(b.at.x - c3.x, b.at.z - c3.z).length())
+	return out
+
+
+## The eye's path through one house, in the world: from the street to the door, in, round the room, up the
+## stair and round the upper floor where there is one, and out again the same way.
+func _house_walk(_w: Wasteland, h: Dictionary) -> Array:
+	var W: float = h.W
+	var D: float = h.D
+	var dx: float = h.door_x
+	var s: float = h.stair
+	var loc: Array = [Vector3(dx, 0, D * 0.5 + 6.0), Vector3(dx, 0, D * 0.5 + 0.8), Vector3(dx, 0, D * 0.5 - 1.4)]
+	if s != 0.0:
+		var st := WTownKit._hesk_stair(W, D, s)
+		var zc: float = (float(st[2]) + float(st[3])) * 0.5
+		var x0: float = st[0]
+		var x1: float = st[1]
+		var up := WTownKit.HK_FLOOR
+		loc += [Vector3(x0 - s * 0.8, 0, float(st[3]) + 0.4), Vector3(x0 - s * 0.4, 0, zc), Vector3(x0, 0.2, zc), Vector3(x1, up, zc),
+			Vector3(x1 + s * 0.55, up, zc), Vector3(x1 + s * 0.55, up, D * 0.5 - 1.0), Vector3(-s * (W * 0.5 - 1.2), up, D * 0.5 - 1.0),
+			Vector3(-s * (W * 0.5 - 1.2), up, 0.0), Vector3(x1 + s * 0.55, up, D * 0.5 - 1.0), Vector3(x1 + s * 0.55, up, zc),
+			Vector3(x1, up, zc), Vector3(x0, 0.2, zc), Vector3(x0 - s * 0.8, 0, float(st[3]) + 0.4)]
+	else:
+		loc += [Vector3(W * 0.25, 0, 0.0), Vector3(-W * 0.25, 0, -D * 0.5 + 1.6), Vector3(-W * 0.25, 0, 0.5)]
+	loc += [Vector3(dx, 0, D * 0.5 - 1.4), Vector3(dx, 0, D * 0.5 + 0.8), Vector3(dx, 0, D * 0.5 + 6.0)]
+	var bas := Basis(Vector3.UP, float(h.yaw))
+	var out: Array = []
+	for p in loc:
+		out.append(h.at + bas * (p as Vector3) + Vector3(0, 1.0, 0))
+	return out
+
+
+## Walks the eye along points in the world (heights as given), looking ahead; returns the seconds it took.
+func _walk3(w: Wasteland, pts: Array, hour: float) -> float:
+	_walked += 1
+	var t := 0.0
+	var leg := 0
+	var at: Vector3 = pts[0]
+	_driving = true
+	while leg < pts.size() - 1:
+		var dt := get_physics_process_delta_time()
+		await get_tree().physics_frame
+		t += dt
+		var to: Vector3 = pts[leg + 1]
+		var step := speed * dt
+		var d := at.distance_to(to)
+		if d <= step:
+			at = to
+			leg += 1
+		else:
+			at += (to - at) / d * step
+		var flat := Vector2(to.x - at.x, to.z - at.z)
+		if flat.length() > 0.05:
+			var yaw := atan2(-flat.x, -flat.y)
+			w.player.yaw = yaw
+			w.player.rotation.y = yaw
+		w.player.global_position = at
+		w.player.velocity = Vector3.ZERO
+		_hold(w, hour)
+	_driving = false
+	return t
 
 
 func _route(w: Wasteland, run_secs: float, pts: Array = [], hour := -1.0) -> void:
