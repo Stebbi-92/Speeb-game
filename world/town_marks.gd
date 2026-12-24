@@ -9,11 +9,13 @@ extends RefCounted
 ## The Lantern Well: the round well-house under its lantern cupola, and two oil derricks of black timber.
 ## The Quiet Kiln: the bottle kiln, always smoking, and its drying yard of jars on racks.
 ## Mourner's Rest: the graveyard behind its lych-gate, the bell on its frame, rows of white markers.
+## Gallowmere: the Wardens' dark chapel, its squat tower beside it where the Fen's bell hangs.
 
 const MARKS := {
 	"lanternwell": 8.5,
 	"kiln": 7.5,
 	"mourners": 7.5,
+	"gallowmere": 7.5,
 }
 
 const T := WTownKit.T
@@ -39,6 +41,8 @@ static func door_in(k: String) -> Vector3:
 			return Vector3(0, 0, 3.3)
 		"mourners":
 			return Vector3(0, 0, 4.6)
+		"gallowmere":
+			return Vector3(0.8, 0, 4.2)
 	return Vector3.INF
 
 
@@ -53,6 +57,8 @@ static func build(w, k: String, n: Node3D, fb: StaticBody3D, rr: RandomNumberGen
 			_bottle_kiln(w, k, n, fb, m, rr)
 		"mourners":
 			_graveyard(w, k, n, fb, m, rr)
+		"gallowmere":
+			_dark_chapel(w, k, n, fb, m, rr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m.commit(WTownKit.mats(k))
 	mi.name = "Mark"
@@ -120,16 +126,16 @@ static func ring_floor(w, n: Node3D, m: WTownKit.Mesher, fb: StaticBody3D, N: in
 
 ## A cone of N faces from an eave ring (radius r0 at height y0) up to a ring of radius r1 at y1 (0: a point),
 ## in the roof picture, both faces (the underside seen from within).
-static func cone(m: WTownKit.Mesher, N: int, r0: float, y0: float, r1: float, y1: float, part := "roof") -> void:
-	var a0 := ring_pts(N, r0)
-	var a1 := ring_pts(N, maxf(r1, 0.001))
+static func cone(m: WTownKit.Mesher, N: int, r0: float, y0: float, r1: float, y1: float, part := "roof", at := Vector3.ZERO) -> void:
+	var a0: Array = ring_pts(N, r0).map(func(p): return p + at)
+	var a1: Array = ring_pts(N, maxf(r1, 0.001)).map(func(p): return p + at)
 	var slant := Vector2(r0 - r1, y1 - y0).length()
 	for i in N:
 		var p := [(a0[i] as Vector3) + Vector3(0, y0, 0), (a0[i + 1] as Vector3) + Vector3(0, y0, 0), (a1[i + 1] as Vector3) + Vector3(0, y1, 0), (a1[i] as Vector3) + Vector3(0, y1, 0)]
 		var w0: float = (p[0] as Vector3).distance_to(p[1])
 		var w1: float = (p[3] as Vector3).distance_to(p[2])
 		var uv := [Vector2(-w0 * 0.125, slant / 4.0), Vector2(w0 * 0.125, slant / 4.0), Vector2(w1 * 0.125, 0.0), Vector2(-w1 * 0.125, 0.0)]
-		var mid: Vector3 = ((p[0] as Vector3) + (p[1] as Vector3)) * 0.5
+		var mid: Vector3 = ((p[0] as Vector3) + (p[1] as Vector3)) * 0.5 - at
 		var out := Vector3(mid.x, 0, mid.z).normalized() * (y1 - y0) + Vector3(0, r0 - r1, 0)
 		if r1 < 0.01:
 			m.tri(part, p[0], p[1], p[2], uv[0], uv[1], uv[2], out)
@@ -620,3 +626,171 @@ static func _graveyard(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.Me
 	m.cbox(Transform3D(Basis(), Vector3(0, bg + bt - 0.06, bz)), Vector3(0.12, 0.14, 0.12), 0.02, "iron")
 	m.cbox(Transform3D(Basis(), Vector3(0.3, (by + bg + 1.0) * 0.5, bz + 0.05)), Vector3(0.03, by - bg - 1.0, 0.03), 0.0, "beam2")
 	m.cbox(Transform3D(Basis(), Vector3(0.3, bg + 0.95, bz + 0.05)), Vector3(0.06, 0.15, 0.06), 0.01, "cloth", rr.randf())
+
+
+# ------------------------------------------------------------------ Gallowmere
+
+## A box of floor: its top at y=0 over [x0, x1] by [z0, z1], down to below the lowest ground at its corners,
+## its top in a trim strip, its sides in the wall picture's footing. Boxed in fb.
+static func slab(w, n: Node3D, m: WTownKit.Mesher, fb: StaticBody3D, x0: float, x1: float, z0: float, z1: float, top: String, rr: RandomNumberGenerator) -> void:
+	var lo := 0.0
+	for p in [Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x0, 0, z1), Vector3(x1, 0, z1)]:
+		lo = minf(lo, float(w._ground_under(n, p)))
+	lo -= 0.3
+	var c := Vector3((x0 + x1) * 0.5, 0, (z0 + z1) * 0.5)
+	m.cbox(Transform3D(Basis(), c + Vector3(0, -0.06, 0)), Vector3(x1 - x0, 0.12, z1 - z0), 0.02, top, rr.randf())
+	var vh := m.vh
+	for e in [[Vector3(x0, 0, z1), Vector3(x1, 0, z1), Vector3(0, 0, 1)], [Vector3(x1, 0, z0), Vector3(x0, 0, z0), Vector3(0, 0, -1)],
+			[Vector3(x0, 0, z0), Vector3(x0, 0, z1), Vector3(-1, 0, 0)], [Vector3(x1, 0, z1), Vector3(x1, 0, z0), Vector3(1, 0, 0)]]:
+		var a: Vector3 = e[0]
+		var b: Vector3 = e[1]
+		var L := a.distance_to(b)
+		m.quad("wall", [a + Vector3(0, -0.11, 0), b + Vector3(0, -0.11, 0), b + Vector3(0, lo, 0), a + Vector3(0, lo, 0)],
+			[Vector2(0, 1.0), Vector2(L / 4.0, 1.0), Vector2(L / 4.0, 1.0 + lo / vh), Vector2(0, 1.0 + lo / vh)], e[2])
+	WTownKit.fb_box(fb, Vector3(x1 - x0, -lo, z1 - z0), c + Vector3(0, lo * 0.5, 0))
+
+
+## The Wardens' chapel: a long nave of dark basalt under steep slate, its door in the gable toward the hearth,
+## tall narrow windows down each side, tar-black timber at every frame. Within, benches each side of the
+## aisle, a stone altar at the far end with its candles, the Wardens' lamp. Beside its door the squat tower,
+## open at the top, where the bell Lena brought from the Fen hangs, its rope down to the floor.
+static func _dark_chapel(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.Mesher, rr: RandomNumberGenerator) -> void:
+	var sty: Dictionary = WTownKit.PLAIN[k]
+	var T := WTownKit.T
+	var cx := 0.8           # the nave's middle, a little to one side of the plan's spot (the tower takes the other)
+	var hw := 2.6
+	var hd := 4.2
+	var H := 3.6
+	var rise := 2.7
+	var xo := hw + T * 0.5
+	slab(w, n, m, fb, cx - xo - 0.1, cx + xo + 0.1, -hd - T * 0.5 - 0.1, hd + T * 0.5 + 0.1, "quoin2", rr)
+	var lancet := func(x: float) -> Array: return [x - 0.3, 1.2, 0.6, 2.0, "window"]
+	var sides: Array = [lancet.call(1.6), lancet.call(4.2), lancet.call(6.8)]
+	# the front gable (the door), the back gable (a lancet over the altar), the long sides
+	WTownKit._wall(m, fb, Vector3(cx - xo, 0, hd), Vector3.RIGHT, Vector3.BACK, 2.0 * xo, rise + T * 0.5, [[xo - DOOR_W * 0.5 - 0.15, 0.0, DOOR_W + 0.3, DOOR_H + 0.25, "door"]], 0.0, "wall", H)
+	WTownKit._wall(m, fb, Vector3(cx + xo, 0, -hd), Vector3.LEFT, Vector3.FORWARD, 2.0 * xo, rise + T * 0.5, [[xo - 0.3, 1.6, 0.6, 2.2, "window"]], 1.3, "wall", H)
+	WTownKit._wall(m, fb, Vector3(cx + hw, 0, hd - T * 0.5), Vector3.FORWARD, Vector3.RIGHT, 2.0 * hd - T, 0.0, sides, 2.1, "wall", H)
+	WTownKit._wall(m, fb, Vector3(cx - hw, 0, -hd + T * 0.5), Vector3.BACK, Vector3.LEFT, 2.0 * hd - T, 0.0, sides, 3.7, "wall", H)
+	# the frames: tarred timber round the door and every lancet
+	var fz := hd
+	m.cbox(Transform3D(Basis(), Vector3(cx, DOOR_H + 0.35, fz)), Vector3(DOOR_W + 0.7, 0.24, T + 0.08), 0.03, "beam", rr.randf())
+	for sx in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), Vector3(cx + sx * (DOOR_W * 0.5 + 0.2), (DOOR_H + 0.25) * 0.5, fz)), Vector3(0.14, DOOR_H + 0.25, T + 0.06), 0.02, "beam2", rr.randf())
+	var hinge := Vector3(cx - DOOR_W * 0.5 - 0.13, 0, fz - T * 0.5 - 0.03)
+	var leaf := Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.2), hinge) * Transform3D(Basis(), Vector3(0.6, 1.1, 0))
+	m.cbox(leaf, Vector3(1.2, 2.2, 0.07), 0.01, "door", rr.randf() * 0.3)
+	m.cbox(Transform3D(Basis(), Vector3(cx, 0.03, fz + 0.08)), Vector3(DOOR_W + 0.6, 0.1, T + 0.3), 0.02, "quoin", rr.randf())
+	for spec in [[Vector3(cx + hw, 0, hd - T * 0.5), Vector3.FORWARD, Vector3.RIGHT], [Vector3(cx - hw, 0, -hd + T * 0.5), Vector3.BACK, Vector3.LEFT]]:
+		var al: Vector3 = spec[1]
+		var ou: Vector3 = spec[2]
+		var bs := Basis(al, Vector3.UP, ou)
+		for o in sides:
+			var c: Vector3 = (spec[0] as Vector3) + al * (float(o[0]) + 0.3)
+			m.cbox(Transform3D(bs, c + Vector3(0, 3.3, 0)), Vector3(0.95, 0.2, T + 0.05), 0.03, "beam", rr.randf())
+			m.cbox(Transform3D(bs, c + Vector3(0, 1.17, 0.05)), Vector3(0.8, 0.08, T + 0.12), 0.02, "beam2", rr.randf())
+			for sx in [-1.0, 1.0]:
+				m.cbox(Transform3D(bs, c + al * sx * 0.27 + Vector3(0, 2.2, 0)), Vector3(0.07, 2.0, T * 0.5), 0.015, "beam2", rr.randf())
+			m.cbox(Transform3D(bs, c + Vector3(0, 2.2, 0)), Vector3(0.04, 2.0, 0.05), 0.0, "iron")
+	m.cbox(Transform3D(Basis(Vector3.UP, PI), Vector3(cx, 3.9, -hd)), Vector3(0.95, 0.2, T + 0.05), 0.03, "beam", rr.randf())
+	for sz in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(cx + sz * hw, H + 0.06, 0)), Vector3(2.0 * hd + 0.3, 0.14, T + 0.06), 0.03, sty.plate, rr.randf())
+	# the roof: steep slate, its ridge along the nave, over the gables
+	var eave := 0.4
+	var run := xo + eave
+	var top := H + rise + 0.1
+	var ey := H - eave * rise / xo + 0.05
+	var slant := Vector2(run, top - ey).length()
+	var half := hd + T * 0.5 + 0.3
+	for sx in [-1.0, 1.0]:
+		var p := [Vector3(cx + sx * run, ey, -half), Vector3(cx + sx * run, ey, half), Vector3(cx, top, half), Vector3(cx, top, -half)]
+		var uv := [Vector2(-half / 4.0, slant / 4.0), Vector2(half / 4.0, slant / 4.0), Vector2(half / 4.0, 0), Vector2(-half / 4.0, 0)]
+		var out := Vector3(sx * (top - ey), run, 0)
+		m.quad("roof", p, uv, out)
+		m.quad("roof", p, uv, -out)
+	m.cbox(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(cx, top + 0.05, 0)), Vector3(2.0 * half + 0.1, 0.16, 0.24), 0.03, sty.cap, rr.randf())
+	for sz in [-1.0, 1.0]:
+		for sx in [-1.0, 1.0]:
+			var a := Vector3(cx + sx * run, ey, sz * half)
+			var b := Vector3(cx, top, sz * half)
+			_beam(m, a + Vector3(0, -0.06, 0), b + Vector3(0, -0.06, 0), 0.16, "beam", rr)
+	# within: benches each side of the aisle, the altar and its candles, the lamp
+	for row in 5:
+		var bz := 2.6 - row * 1.15
+		for sx in [-1.0, 1.0]:
+			var bx: float = cx + sx * 1.35
+			m.cbox(Transform3D(Basis(), Vector3(bx, 0.45, bz)), Vector3(1.7, 0.06, 0.36), 0.015, "boards_b", rr.randf())
+			m.cbox(Transform3D(Basis(), Vector3(bx, 0.8, bz - 0.2)), Vector3(1.7, 0.32, 0.05), 0.01, "boards_b", rr.randf())
+			for lx in [-0.75, 0.75]:
+				m.cbox(Transform3D(Basis(), Vector3(bx + lx, 0.5, bz - 0.05)), Vector3(0.06, 1.0, 0.45), 0.01, "beam2", rr.randf())
+			WTownKit.fb_box(fb, Vector3(1.7, 0.5, 0.4), Vector3(bx, 0.25, bz))
+	var az := -hd + 0.9
+	m.cbox(Transform3D(Basis(), Vector3(cx, 0.5, az)), Vector3(1.8, 1.0, 0.8), 0.05, "quoin", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(cx, 1.04, az)), Vector3(1.95, 0.08, 0.92), 0.02, "quoin2", rr.randf())
+	WTownKit.fb_box(fb, Vector3(1.9, 1.05, 0.9), Vector3(cx, 0.52, az))
+	var cm := StandardMaterial3D.new()
+	cm.albedo_color = Color(0.92, 0.88, 0.78)
+	cm.emission_enabled = true
+	cm.emission = Color(1.0, 0.75, 0.4)
+	cm.emission_energy_multiplier = 1.2
+	for i in 5:
+		var cxx := cx - 0.7 + i * 0.35
+		var ch := rr.randf_range(0.15, 0.32)
+		m.cbox(Transform3D(Basis(), Vector3(cxx, 1.08 + ch * 0.5, az - 0.15)), Vector3(0.05, ch, 0.05), 0.0, "boards_a", rr.randf())
+		var fl := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.02
+		sm.height = 0.05
+		fl.mesh = sm
+		fl.material_override = cm
+		fl.position = Vector3(cxx, 1.1 + ch, az - 0.15)
+		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(fl)
+	var al := OmniLight3D.new()
+	al.light_color = Color(1.0, 0.72, 0.45)
+	al.light_energy = 0.8
+	al.omni_range = 7.0
+	al.position = Vector3(cx, 2.2, az + 0.8)
+	n.add_child(al)
+	# the tower beside the door: four walls of basalt, a door of its own, open at the top on every side
+	var tx := cx - xo - 1.75
+	var tz := hd - 1.55
+	var th := 7.4
+	var tw := 1.4
+	var bel := 5.6
+	var bh := 1.3
+	slab(w, n, m, fb, tx - tw - T * 0.5 - 0.1, tx + tw + T * 0.5 + 0.1, tz - tw - T * 0.5 - 0.1, tz + tw + T * 0.5 + 0.1, "quoin2", rr)
+	var belfry := func(L: float) -> Array: return [[L * 0.5 - 0.5, bel, 1.0, bh, "window"]]
+	var tL := 2.0 * tw + T
+	WTownKit._wall(m, fb, Vector3(tx - tw - T * 0.5, 0, tz + tw), Vector3.RIGHT, Vector3.BACK, tL, 0.0, [[tL * 0.5 - DOOR_W * 0.5, 0.0, DOOR_W, DOOR_H, "door"]] + belfry.call(tL), 0.0, "wall", th)
+	WTownKit._wall(m, fb, Vector3(tx + tw + T * 0.5, 0, tz - tw), Vector3.LEFT, Vector3.FORWARD, tL, 0.0, belfry.call(tL), 1.3, "wall", th)
+	WTownKit._wall(m, fb, Vector3(tx + tw, 0, tz + tw - T * 0.5), Vector3.FORWARD, Vector3.RIGHT, tL - 2.0 * T, 0.0, belfry.call(tL - 2.0 * T), 2.1, "wall", th)
+	WTownKit._wall(m, fb, Vector3(tx - tw, 0, tz - tw + T * 0.5), Vector3.BACK, Vector3.LEFT, tL - 2.0 * T, 0.0, belfry.call(tL - 2.0 * T), 3.7, "wall", th)
+	door(m, sty, Basis(), Vector3(tx, 0, tz + tw), rr)
+	for i in 4:
+		var bs := Basis(Vector3.UP, i * PI * 0.5)
+		var c := Vector3(tx, 0, tz) + bs * Vector3(0, 0, tw)
+		m.cbox(Transform3D(bs, c + Vector3(0, bel + bh + 0.1, 0)), Vector3(1.4, 0.2, T + 0.05), 0.03, "beam", rr.randf())
+		m.cbox(Transform3D(bs, c + Vector3(0, bel - 0.04, 0.05)), Vector3(1.2, 0.08, T + 0.12), 0.02, "beam2", rr.randf())
+		m.cbox(Transform3D(bs, c + Vector3(0, th + 0.07, 0)), Vector3(tL + 0.2, 0.14, T + 0.06), 0.03, sty.plate, rr.randf())
+	# its cap: a squat slate pyramid
+	cone(m, 4, (tw + T * 0.5 + 0.3) * sqrt(2.0), th - 0.15, 0.0, th + 1.9, "roof", Vector3(tx, 0, tz))
+	m.cbox(Transform3D(Basis(), Vector3(tx, th + 2.1, tz)), Vector3(0.1, 0.5, 0.1), 0.02, "iron")
+	# the bell, on its beam within the open top; its rope down to the floor; a ladder up the wall
+	m.cbox(Transform3D(Basis(), Vector3(tx, th - 0.2, tz)), Vector3(2.0 * tw, 0.22, 0.24), 0.03, "beam", rr.randf())
+	var bell := [[0.2, 0.12], [0.26, 0.12], [0.3, 0.14], [0.34, 0.14], [0.4, 0.12], [0.48, 0.08]]
+	var by := th - 0.32
+	for b in bell:
+		by -= float(b[1])
+		m.cbox(Transform3D(Basis(Vector3.UP, rr.randf()), Vector3(tx, by + float(b[1]) * 0.5, tz)), Vector3(float(b[0]) * 2.0, float(b[1]) + 0.01, float(b[0]) * 2.0), float(b[0]) * 0.5, "iron", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(tx + 0.25, (by + 1.0) * 0.5, tz)), Vector3(0.03, by - 1.0, 0.03), 0.0, "beam2")
+	m.cbox(Transform3D(Basis(), Vector3(tx + 0.25, 0.95, tz)), Vector3(0.07, 0.16, 0.07), 0.01, "beam2", rr.randf())
+	for sx in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), Vector3(tx + sx * 0.25, bel * 0.5, tz - tw + 0.12)), Vector3(0.07, bel, 0.07), 0.01, "beam2", rr.randf())
+	for i in int(bel / 0.3):
+		m.cbox(Transform3D(Basis(), Vector3(tx, 0.3 + i * 0.3, tz - tw + 0.12)), Vector3(0.5, 0.04, 0.05), 0.0, "beam2", rr.randf())
+	var tl := OmniLight3D.new()
+	tl.light_color = Color(0.9, 0.8, 0.7)
+	tl.light_energy = 0.4
+	tl.omni_range = 3.5
+	tl.position = Vector3(tx, 2.2, tz)
+	n.add_child(tl)
