@@ -1873,13 +1873,15 @@ func _gun_view(side: VBoxContainer, a: Dictionary, g: String, bench: bool) -> vo
 	if slots.is_empty():
 		side.add_child(_label("Takes no parts.", UiKit.LABEL, DIM))
 	else:
+		# The bench itself sits beneath the scroll, always in sight: the places, their parts and the button
+		var foot := _side_footer(side)
 		var strip := HFlowContainer.new()
 		strip.add_theme_constant_override("h_separation", 4)
 		strip.add_theme_constant_override("v_separation", 6)
-		side.add_child(strip)
+		foot.add_child(strip)
 		for sl in slots:
 			strip.add_child(_slot_tile(a, g, sl))
-		_slot_parts(side, _side_footer(side), a, g, parts, on, bench)
+		_slot_parts(foot, foot, a, g, parts, on, bench)
 	# The gun's care: how well it is known, its wear, and the work that raises it
 	side.add_child(UiKit.divider())
 	side.add_child(_label("Your hand with it, and its care", UiKit.SMALL, DIM))
@@ -2020,7 +2022,7 @@ func _measures_box(now_m: Array, then_m: Array, trying: bool) -> VBoxContainer:
 		var good: bool = (b[1] > a[1]) == bool(a[4])
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 5)
-		row.custom_minimum_size.y = 18
+		row.custom_minimum_size.y = 16
 		var nm := _label(a[0], UiKit.SMALL, PALE if changed else DIM)
 		nm.custom_minimum_size.x = 92
 		row.add_child(nm)
@@ -2045,7 +2047,7 @@ func _measures_box(now_m: Array, then_m: Array, trying: bool) -> VBoxContainer:
 	return box
 
 
-## Under the side panel's scroll, a bar that always shows: the gun view's chosen part and its buttons, so what
+## Under the side panel's scroll, a bar that always shows: the gun view's places, parts and buttons, so what
 ## will happen is never scrolled out of sight.
 func _side_footer(side: VBoxContainer) -> VBoxContainer:
 	var sc: Control = side.get_parent()
@@ -2060,7 +2062,7 @@ func _side_footer(side: VBoxContainer) -> VBoxContainer:
 	sb.bg_color = Color(GOLD, 0.06)
 	sb.border_color = Color(GOLD, 0.45)
 	sb.border_width_top = 1
-	sb.set_content_margin_all(10)
+	sb.set_content_margin_all(8)
 	bar.add_theme_stylebox_override("panel", sb)
 	outer.add_child(bar)
 	var v := VBoxContainer.new()
@@ -2077,7 +2079,7 @@ func _slot_tile(a: Dictionary, g: String, sl: String) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.custom_minimum_size = Vector2(66, 80)
+	b.custom_minimum_size = Vector2(66, 72)
 	b.tooltip_text = "%s: %s" % [ArmsDB.SLOT_NAMES[sl], WArms.part_name(a, g, m) if m != "" else "nothing fitted"]
 	b.set_meta("action", sl)
 	for st in ["normal", "hover", "pressed"]:
@@ -2100,7 +2102,7 @@ func _slot_tile(a: Dictionary, g: String, sl: String) -> Button:
 	var gc := CenterContainer.new()
 	gc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if m != "":
-		gc.add_child(WGlyph.make(m, 36))
+		gc.add_child(WGlyph.make(m, 32))
 	else:
 		gc.add_child(EmptySocket.new())
 	v.add_child(gc)
@@ -2142,7 +2144,7 @@ func _slot_parts(side: VBoxContainer, foot: VBoxContainer, a: Dictionary, g: Str
 	head.add_theme_constant_override("separation", 10)
 	foot.add_child(head)
 	var gc := CenterContainer.new()
-	gc.add_child(EmptySocket.new() if m2 == BARE else WGlyph.make(m2, 40))
+	gc.add_child(EmptySocket.new() if m2 == BARE else WGlyph.make(m2, 34))
 	head.add_child(gc)
 	var hv := VBoxContainer.new()
 	hv.add_theme_constant_override("separation", 0)
@@ -2202,10 +2204,11 @@ func _slot_parts(side: VBoxContainer, foot: VBoxContainer, a: Dictionary, g: Str
 		var cl := _cost_line(c)
 		cl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		acts.add_child(cl)
-		if not bench:
-			foot.add_child(_label("Making a part needs a workbench.", UiKit.SMALL, UiKit.LOSS))
-		elif not w.stock_has_all(c):
-			foot.add_child(_label("You have too little of what is marked in red.", UiKit.SMALL, UiKit.LOSS))
+		var why := "Making a part needs a workbench." if not bench else ("Too little of what is in red." if not w.stock_has_all(c) else "")
+		if why != "":
+			var wl := _label(why, UiKit.SMALL, UiKit.LOSS)
+			wl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			acts.add_child(wl)
 		return
 	# Rework with fittings: to a higher grade, or the same grade again for new traits
 	for rr in [1, 2, 3]:
@@ -2274,7 +2277,7 @@ func _part_tile(a: Dictionary, g: String, m: String, have: Array, on: Array) -> 
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.custom_minimum_size = Vector2(90, 82)
+	b.custom_minimum_size = Vector2(90, 74)
 	b.tooltip_text = nm + ("\n" + str(ArmsDB.ATTACHMENTS[m].text) if m != BARE else "\nThe place left empty.")
 	b.set_meta("action", m)
 	for st in ["normal", "hover", "pressed"]:
@@ -2298,7 +2301,7 @@ func _part_tile(a: Dictionary, g: String, m: String, have: Array, on: Array) -> 
 	if m == BARE:
 		gc.add_child(EmptySocket.new())
 	else:
-		var gl := WGlyph.make(m, 38)
+		var gl := WGlyph.make(m, 32)
 		if state == "Needs a book":
 			gl.modulate.a = 0.45
 		gc.add_child(gl)
@@ -5751,7 +5754,7 @@ class CompareBar extends Control:
 ## An empty place on a gun: a dashed socket, so "nothing here" reads at a glance.
 class EmptySocket extends Control:
 	func _init() -> void:
-		custom_minimum_size = Vector2(36, 36)
+		custom_minimum_size = Vector2(32, 32)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
