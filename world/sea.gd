@@ -393,7 +393,7 @@ func _chimney(p: Vector3, rr: RandomNumberGenerator) -> void:
 		_kid(c, band)
 		band.position.y = -hgt * 0.5 + 2.0 + k * hgt * 0.3
 	if rr.randf() < 0.6:
-		w._smoke(p + Vector3(0, hgt, 0))
+		w.town_build._smoke(p + Vector3(0, hgt, 0))
 
 
 ## A great iron wheel, half sunk, that still turns.

@@ -232,7 +232,7 @@ func build() -> void:
 				continue
 			var off: Vector2 = pd.off
 			var p: Vector3 = w.gpos(c + off.rotated(yaw))
-			w._person(pid, p, w.yaw_to(p, g))
+			w.town_people._person(pid, p, w.yaw_to(p, g))
 	_build_flagship()
 	_build_channel()
 
@@ -271,7 +271,7 @@ func _croft(g: Vector3, yaw: float, rr: RandomNumberGenerator) -> void:
 		_piece("pirate", "barrel", _at(g, yaw, Vector2(-6.0 + k * 0.9, -5.0)), rr.randf() * TAU, 0.8, true)
 	_piece("pirate", "bottle-large", _at(g, yaw, Vector2(-4.5, -4.0)), 0.0, 0.8)
 	_lamp(_at(g, yaw, Vector2(2.5, -3.5)))
-	w._smoke(hp + Vector3(0, 5.0, 0))
+	w.town_build._smoke(hp + Vector3(0, 5.0, 0))
 
 
 ## Brine Cove: a shack of ship's planking, a mast for a flagpole, a salvage stall, heaps of what came ashore.
@@ -287,7 +287,7 @@ func _cove(g: Vector3, yaw: float, rr: RandomNumberGenerator) -> void:
 	_piece("pirate", "cannon", _at(g, yaw, Vector2(-7, 4)), -yaw + 0.6, 1.0, true)
 	_piece("pirate", "boat-row-small", _at(g, yaw, Vector2(-3, 6)) + Vector3(0, 0.1, 0), -yaw + 1.2, 1.1, false, Vector3(0, 0, 0.3))
 	_lamp(_at(g, yaw, Vector2(1.5, -3.0)))
-	w._smoke(hp + Vector3(0, 4.8, 0))
+	w.town_build._smoke(hp + Vector3(0, 4.8, 0))
 
 
 ## The Stilt House: a hut up on dock-posts, a ladder of planks, eel-traps on stakes, a chapel candle.
@@ -304,7 +304,7 @@ func _stilts(g: Vector3, yaw: float, rr: RandomNumberGenerator) -> void:
 		_piece("pirate", "crate-bottles", q + Vector3(0.3, 0.0, 0.2), rr.randf() * TAU, 0.5)
 	_piece("grave", "candle", _at(g, yaw, Vector2(2.0, -4.0)), 0.0, 1.6)
 	_lamp(_at(g, yaw, Vector2(-2.5, -3.5)), 1.0)
-	w._smoke(hp + Vector3(0, 5.5, 0))
+	w.town_build._smoke(hp + Vector3(0, 5.5, 0))
 
 
 ## The Lamp-Mother, heeled over in the shallows of Quietglass, her masts down; her captain's chest on the strand.

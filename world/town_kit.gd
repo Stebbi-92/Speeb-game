@@ -191,7 +191,7 @@ class Mesher:
 
 ## A salt-block house over the plan's W by D (the door in the middle of the front, at door_x), on its floor
 ## at the node's origin. Adds the mesh to n and the walls' boxes to fb. Returns the roof's height over
-## (x, z) above the walls' top, as Wasteland._town_roof does, for what must clear it.
+## (x, z) above the walls' top, as WTownBuild._town_roof does, for what must clear it.
 static func cinder_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator, boil: bool) -> Callable:
 	var m := Mesher.new()
 	# Each house a little its own: a shade of the salt, and a little more or less sun on it

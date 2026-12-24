@@ -2021,10 +2021,10 @@ func alpha_towns() -> void:
 	_check("lamps_up", (t._built.get(k, {}) as Dictionary).has("lamps"))
 	_check("watch_further", w.town_watch_at(edge))
 	# The talk is better after dark: two rumours at the inn
-	var known0: int = w._rumoured.size()
+	var known0: int = w.town_people._rumoured.size()
 	w.night = true
-	w.inn_talk(k)
-	_check("inn_two_at_night", w._rumoured.size() == known0 + 2, "%d -> %d" % [known0, w._rumoured.size()])
+	w.town_people.inn_talk(k)
+	_check("inn_two_at_night", w.town_people._rumoured.size() == known0 + 2, "%d -> %d" % [known0, w.town_people._rumoured.size()])
 	_done()
 
 
@@ -2143,7 +2143,7 @@ func alpha_city() -> void:
 	print("ALPHA city walk free=%d reached=%d" % [walk.free, walk.reached])
 	var outer: Array = (w.gates.get(k, []) as Array).filter(func(g): return g.get("outer", false))
 	_check("great_gates", outer.size() == 2)
-	_check("city_inn_bed", w.inn_beds.any(func(b): return (b as Vector3).distance_to(c) > 50.0 and (b as Vector3).distance_to(c) < R))
+	_check("city_inn_bed", w.town_build.inn_beds.any(func(b): return (b as Vector3).distance_to(c) > 50.0 and (b as Vector3).distance_to(c) < R))
 	_check("pit_placed", w.city_pit != Vector3.INF)
 	# The quarters turn the cast-out away
 	for tk in w.rep.keys():
@@ -2289,7 +2289,7 @@ func _city_walk(c: Vector3, R: float) -> Dictionary:
 	var cut_at: Array = []
 	var rooms: Array = []   # the buildings entered: their insides are not streets
 	for b in w._city_plan(w.city_key()):
-		rooms.append(w._plan_rect(b))
+		rooms.append(w.town_build._plan_rect(b))
 	for key in free:
 		var p := Vector2(key.x - R + 0.5, key.y - R + 0.5)
 		if WCity.on_street(p) and not rooms.any(func(rc): return Geometry2D.is_point_in_polygon(p, rc)):
@@ -2305,7 +2305,7 @@ func _city_walk(c: Vector3, R: float) -> Dictionary:
 			folk_cut.append(pid)
 	var doors := 0
 	var doors_cut := 0
-	for dr in w.town_doors:
+	for dr in w.town_build.town_doors:
 		var o: Vector3 = dr[0]
 		var p := Vector2(o.x - c.x, o.z - c.z)
 		if p.length() < R - 2.0 and p.length() > 40.0:
