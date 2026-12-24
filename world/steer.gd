@@ -29,7 +29,8 @@ static func blocked(w, a: Vector3, b: Vector3, skip: Array = []) -> bool:
 	q.exclude = skip
 	q.hit_back_faces = false
 	var r := space.intersect_ray(q)
-	return not r.is_empty() and (r.normal as Vector3).y < GROUND_UP
+	# A built floor is walked up onto, however high its edge stands off the land (WTownsfolk._ground_y, 0.41)
+	return not r.is_empty() and (r.normal as Vector3).y < GROUND_UP and not _floor(r)
 
 
 ## The way from here to there, along the ground, is clear, and the spot is open ground (not inside a house, not
@@ -61,7 +62,13 @@ static func open_spot(w, p: Vector3, skip: Array = []) -> bool:
 	if r.is_empty():
 		return true
 	# A floor under the feet (a step, a built floor) is somewhere to stand; anything higher is in the way
-	return (r.normal as Vector3).y >= GROUND_UP and float(r.position.y) < g + 0.6
+	return (r.normal as Vector3).y >= GROUND_UP and (float(r.position.y) < g + 0.6 or _floor(r))
+
+
+## Whether a ray hit a built floor (the builder marks them "floor"), which folk walk on.
+static func _floor(r: Dictionary) -> bool:
+	var c = r.get("collider")
+	return c is Object and is_instance_valid(c) and (c as Object).has_meta("floor")
 
 
 ## A walker's look ahead: whether the next AHEAD metres the way they face are clear.
