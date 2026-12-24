@@ -17,7 +17,8 @@ How it goes:
   Voices still waiting for voice facts in the manifest are skipped until a newer manifest has them.
 
 Other commands: design, render, review, pack, uploaded <N>, recheck, approve-all, approve, redesign,
-                samples (the test pack in samples.json; see samples.py).
+                samples (the test pack in samples.json; see samples.py), ab (a comparison; see ab.py).
+    The control page: python gui.py (or gui.bat) shows all of this in a browser.
 Options: --manifest PATH (default: manifest.json beside this file), --work DIR (default: work beside it),
          --stage N (work on that stage now, ignoring the order), --device cuda|cpu,
          --no-review (keep every voice's automatic pick without waiting for approval).
@@ -47,7 +48,40 @@ TARGET_DBFS = -20.0     # loudness every clip is brought to (RMS)
 # "urgent") uses reference-only cloning instead: Hi-Fi copies the reference's calm delivery and lost the words.
 # A clip made with other settings is made again; voices approved before the change are kept.
 STEPS = int(os.environ.get("BRELM_STEPS", "25"))
+CFG = 2.0               # guidance: how hard the model holds to the description and voice (1.0 to 3.0)
+HIFI = True             # Hi-Fi cloning for plain lines
 SETTINGS = f"steps{STEPS}-hifi"
+# The control page (gui.py) writes work/settings.json; its values win over the ones above.
+EDITABLE = {"steps": ("STEPS", int), "cfg": ("CFG", float), "hifi": ("HIFI", bool), "candidates": ("CANDIDATES", int),
+            "takes": ("TAKES", int), "pass": ("PASS", float)}
+
+
+def settings_name() -> str:
+    """The name clips are stamped with; a clip with another name is recorded again."""
+    return f"steps{STEPS}" + ("" if CFG == 2.0 else f"-cfg{CFG:g}") + ("-hifi" if HIFI else "-ref")
+
+
+def load_settings(work: Path) -> dict:
+    global SETTINGS
+    for name, v in DEFAULTS.items():   # a setting taken out of the file goes back to its default
+        globals()[name] = v
+    p = work / "settings.json"
+    try:
+        d = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    except Exception:
+        d = {}
+    for k, (name, kind) in EDITABLE.items():
+        if k in d:
+            globals()[name] = kind(d[k])
+    SETTINGS = settings_name()
+    return current_settings()
+
+
+DEFAULTS = {name: globals()[name] for name, _ in EDITABLE.values()}
+
+
+def current_settings() -> dict:
+    return {k: globals()[name] for k, (name, kind) in EDITABLE.items()} | {"name": SETTINGS}
 
 
 # ---------------------------------------------------------------------------------------------- state
@@ -233,7 +267,8 @@ class Engines:
     def sr(self) -> int:
         return int(self.tts.tts_model.sample_rate)
 
-    def say(self, text: str, ref: Path | None = None, ref_text: str | None = None):
+    def say(self, text: str, ref: Path | None = None, ref_text: str | None = None, steps: int | None = None,
+            cfg: float | None = None):
         """Speech for these words: designed from a description in the text, or cloned from ref; with ref_text (the
         reference's exact words) as Hi-Fi cloning."""
         kw = {"reference_wav_path": str(ref)} if ref else {}
@@ -244,7 +279,8 @@ class Engines:
             self._said = re.sub(r"^\([^)]*\)", "", text)
             n = int(48000 * (0.4 + 0.33 * len(words(self._said))))
             return (0.2 * np.sin(np.arange(n) * 2 * np.pi * 180 / 48000)).astype(np.float32)
-        return self.tts.generate(text=text, cfg_value=2.0, inference_timesteps=STEPS, **kw)
+        return self.tts.generate(text=text, cfg_value=CFG if cfg is None else cfg,
+                                 inference_timesteps=STEPS if steps is None else steps, **kw)
 
     def hear(self, wav, sr, hint: str = "") -> str | None:
         """What a listener hears, or None if no recogniser is installed (then every take passes)."""
@@ -291,9 +327,17 @@ class Renderer:
         self.manifest_path = Path(args.manifest)
         self.m = json.loads(self.manifest_path.read_text(encoding="utf-8"))
         self.work = Path(args.work)
+        load_settings(self.work)
         self.state = State(self.work / "state.db")
         self.eng = Engines(args.device, Path(os.environ.get("BRELM_VOICE_CACHE", self.work / "cache")))
         self.voices = {v["id"]: v for v in self.m["voices"]}
+        # Descriptions changed on the control page (work/descriptions.json) win over the manifest's
+        try:
+            for vid, d in json.loads((self.work / "descriptions.json").read_text(encoding="utf-8")).items():
+                if vid in self.voices and d.strip():
+                    self.voices[vid] = {**self.voices[vid], "description": d.strip(), "edited": True}
+        except FileNotFoundError:
+            pass
         self.lines = self.m["lines"]
         self.forced_stage = args.stage
         self.auto_approve = args.no_review
@@ -398,6 +442,46 @@ class Renderer:
         self.state.set_voice(vid, status="approved", chosen=n, approved_desc=self.voices[vid]["description"])
         print(f"Approved {vid} (candidate {n}).")
 
+    def adopt(self, vid, wav: Path, line: str):
+        """Takes a clip (a comparison's fresh design) as this voice's approved voice; its lines are made again."""
+        d = self.vdir(vid)
+        d.mkdir(parents=True, exist_ok=True)
+        if self.ref(vid).exists():
+            shutil.copyfile(self.ref(vid), d / f"ref_before_{int(time.time())}.wav")
+        shutil.copyfile(wav, self.ref(vid))
+        about = {"voice": vid, "name": self.voices[vid]["name"], "description": self.voices[vid]["description"],
+                 "line": line, "scores": [], "picked": "adopted", "from": str(wav)}
+        (d / "about.json").write_text(json.dumps(about, ensure_ascii=False, indent=1), encoding="utf-8")
+        self.state.db.execute("delete from clips where voice=?", (vid,))
+        self.state.db.commit()
+        self.state.set_voice(vid, desc=self.voices[vid]["description"], status="approved", chosen=0,
+                             approved_desc=self.voices[vid]["description"])
+
+    def summary(self) -> dict:
+        """Where it all stands, for the control page (the same numbers status prints)."""
+        out = {"stage_now": self.stage_now(), "settings": current_settings(), "stages": [], "lines": len(self.lines)}
+        done_all = 0
+        for st in self.stages():
+            vs = self.stage_voices(st)
+            counts = {k: 0 for k in ("approved", "designed", "new", "waiting")}
+            for v in vs:
+                counts[self.voice_state(v)] += 1
+            lines = self.stage_lines(st)
+            done = sum(1 for l in lines if self._done(l))
+            done_all += done
+            q = lambda sql, *a: self.state.db.execute(sql, a).fetchone()[0]
+            out["stages"].append({
+                "stage": st, "about": self.m["stages"].get(str(st), ""), "voices": len(vs), **counts,
+                "lines": len(lines), "done": done,
+                "check": q("select count(*) from clips where stage=? and status='check' and settings=?", st, SETTINGS),
+                "failed": q("select count(*) from clips where stage=? and status='failed'", st),
+                "older": q("select count(*) from clips where stage=? and status in ('done','check') and settings!=?", st, SETTINGS),
+                "packed": bool(self.state.get(f"packed_{st}")), "uploaded": bool(self.state.get(f"uploaded_{st}")),
+                "secs_left": (len(lines) - done) * self.state.avg_render_secs()})
+        out["done"] = done_all
+        out["current_line"] = self.state.get("current_line", "")
+        return out
+
     def redesign(self, vid):
         self.state.db.execute("delete from voices where id=?", (vid,))
         self.state.db.execute("delete from clips where voice=?", (vid,))
@@ -449,7 +533,7 @@ class Renderer:
             self.state.put("current_line", l["id"])   # if the process dies on this line, the next run knows
             t0 = time.time()
             text = f"({l['style']}){l['text']}" if l.get("style") else l["text"]
-            hifi = None if l.get("style") else self.ref_text(l["voice"])
+            hifi = None if (l.get("style") or not HIFI) else self.ref_text(l["voice"])
             best = None
             for take in range(1, TAKES + 1):
                 x = finish(self.eng.say(text, self.ref(l["voice"]), hifi), self.eng.sr)
@@ -674,7 +758,11 @@ def main(argv=None):
             r.pack(r.stage_now())
         elif c == "samples":   # the test pack (samples.json): shouts, crowds, chants, last words
             from samples import Samples
-            Samples(r, HERE / "samples.json").make(fresh=bool(a.args and a.args[0] == "again"))
+            spec = r.work / "samples.json" if (r.work / "samples.json").exists() else HERE / "samples.json"
+            Samples(r, spec).make(fresh=bool(a.args and a.args[0] == "again"))
+        elif c == "ab":        # a comparison of settings on a few voices (work/ab/spec.json, made by the control page)
+            from ab import Compare
+            Compare(r).make()
         elif c == "uploaded":
             st = int(a.args[0])
             if not r.state.get(f"packed_{st}"):

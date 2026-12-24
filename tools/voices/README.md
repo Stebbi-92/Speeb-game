@@ -75,3 +75,16 @@ to the murmur.
 ## Settings (Dec 24 listening test)
 
 Stefan's pick from the A/B test ("E"): every voice is designed and every line recorded at 25 diffusion steps (`BRELM_STEPS`), and plain lines use Hi-Fi cloning: the voice's reference clip together with its exact words, the design line in `about.json`. Lines with a style note, such as shouts and "urgent", use reference-only cloning, because Hi-Fi copies the reference's calm delivery and lost the words in the test. Voices approved before the change are kept. Any clip made with older settings is recorded again as the run goes, and `status` shows how many are left. It takes about twice as long as before.
+
+## The control page
+
+Double-click `gui.bat` (or run `python gui.py`) and it opens in your browser at http://127.0.0.1:8765. Only this computer can reach it. Keep its window open while you use it.
+
+- **Progress:** start and stop, each stage's progress and time left, and the live log. If the renderer crashes it is started again, as `run.bat` does.
+- **Voices:** listen to every voice's candidates and choose one, approve every pick, redesign a voice, edit its description (saved in `work/descriptions.json`; "Back to the bible's" undoes it), go back to an earlier voice, and listen to the lines the word check wasn't sure of.
+- **Settings:** steps, guidance, Hi-Fi cloning, candidates, tries per line and the word check (saved in `work/settings.json`).
+- **Compare:** the same lines in up to four voices, made several ways (`ab.py`). Listen side by side, use a way's settings, or adopt a freshly designed voice.
+- **Samples:** make the test pack and edit what it says.
+- **Upload:** pack a stage, copy the clips into your speeb-game folder, commit and push a branch, with the steps for GitHub Desktop or for sending the zip to Claude.
+
+Don't run `run.bat` at the same time: both use the graphics card.
