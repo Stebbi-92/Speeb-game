@@ -35,6 +35,9 @@ var route_slack := 1.0  ## how far to either side of the street's middle they wa
 var calls: Array = []   ## a hawker's cries, called out to those walking by
 var _call_t := 0.0
 var _bubble: Label3D
+var town := ""          ## the settlement they live in
+var crowd := {}         ## their crowd voice of that town (WChatter), {} outside a town that has them
+var talking_to = null   ## the townsperson they are talking with (WChatter), or null
 
 ## What a smoker gives back for one: a thing or two, and sometimes a word worth more.
 const THANKS := [["shells", 3], ["rounds", 5], ["bandage", 1], ["salt", 4], ["meat", 1], ["cloth", 2], ["coin", 1]]
@@ -80,7 +83,16 @@ func _ready() -> void:
 		add_child(mi)
 	if size < 1.0:
 		_speed *= 1.15   # children run about
-	_voice = WVoices.on(fig, "", who)   # townsfolk have no recorded voice id yet: the murmur, from the head
+	# A voice of their own town's crowd, for life: a child's for a child, a trader's for a hawker
+	town = w.settlement_at(home) if w.has_method("settlement_at") else ""
+	var look: Dictionary = Figure.townsman(who.hash(), town)
+	crowd = WChatter.voice_for(town, who.hash(), size < 1.0, not calls.is_empty(), int(look.get("face", 0)) in [2, 3])
+	_voice = WVoices.on(fig, str(crowd.get("id", "")), who)
+	if not crowd.is_empty():
+		WChatter.ensure(w)
+		var cr := WChatter.cries(crowd)
+		if not calls.is_empty() and not cr.is_empty():
+			calls = cr   # the same cries, now in the voice they were recorded in
 	var body := StaticBody3D.new()
 	body.collision_layer = 16
 	var cs := CollisionShape3D.new()
@@ -99,6 +111,10 @@ func _chat() -> void:
 	if _smoke_talk():
 		return
 	var pool: Array = lines if not lines.is_empty() else LINES
+	if lines.is_empty() and not crowd.is_empty():
+		var own := WChatter.lines_now(crowd, float(w.get("clock") if w.get("clock") != null else 12.0))
+		if not own.is_empty():
+			pool = own   # what their voice was recorded saying
 	var line: String = on_talk.call() if on_talk.is_valid() else pool[_rng.randi() % pool.size()]
 	# Now and then the town's folk talk of its children, by name
 	if not on_talk.is_valid() and lines.is_empty() and w.get("births") != null and _rng.randf() < 0.35:
@@ -184,6 +200,45 @@ func _say(line: String) -> void:
 	look_at(Vector3(w.player.global_position.x, global_position.y, w.player.global_position.z), Vector3.UP, true)
 
 
+## Stops where they stand for a while, facing someone (WChatter).
+func hold(at: Vector3, secs: float) -> void:
+	_wait = maxf(_wait, secs)
+	var to := at - global_position
+	to.y = 0.0
+	if to.length() > 0.1:
+		rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), 0.25)
+
+
+## Says a line to whoever is near, from their head; a bubble over them if subtitles are on. Returns its length.
+func speak(line: String) -> float:
+	var secs := _voice.say(line, clampf(line.length() / 55.0, 0.5, 2.2))
+	fig.talk_t = maxf(secs, 1.2) if _voice.spoken else clampf(line.length() / 15.0, 1.2, 3.5)
+	if Game.get("subtitles"):
+		if is_instance_valid(_bubble):
+			_bubble.queue_free()
+		_bubble = _make_bubble(line)
+		get_tree().create_timer(maxf(secs, 2.0) + 0.6, false).timeout.connect(_unbubble.bind(line))
+	return secs if _voice.spoken else fig.talk_t
+
+
+func _unbubble(line: String) -> void:
+	if is_instance_valid(_bubble) and _bubble.text == line:
+		_bubble.queue_free()
+
+
+func _make_bubble(line: String) -> Label3D:
+	var b := Label3D.new()
+	b.text = line
+	b.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	b.font_size = 40
+	b.pixel_size = 0.005
+	b.modulate = Color(1.0, 0.95, 0.8)
+	b.outline_size = 8
+	b.position = Vector3(0, 2.25 * size, 0)
+	add_child(b)
+	return b
+
+
 func _pick() -> void:
 	if not route.is_empty():
 		# Along the street a few houses, this way or that; after dusk not far from where they live
@@ -257,14 +312,8 @@ func _hawk(delta: float) -> void:
 		return
 	_call_t = _rng.randf_range(16.0, 26.0)
 	var line: String = calls[_rng.randi() % calls.size()]
-	_bubble = Label3D.new()
-	_bubble.text = line
-	_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_bubble.font_size = 40
-	_bubble.pixel_size = 0.005
-	_bubble.modulate = Color(1.0, 0.95, 0.8)
-	_bubble.outline_size = 8
-	_bubble.position = Vector3(0, 2.25 * size, 0)
-	add_child(_bubble)
+	if is_instance_valid(_bubble):
+		_bubble.queue_free()
+	_bubble = _make_bubble(line)
 	_voice.say(line, clampf(line.length() / 55.0, 0.5, 2.0))
 	fig.talk_t = 2.5

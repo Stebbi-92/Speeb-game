@@ -17628,3 +17628,62 @@ func debug_lastword() -> void:
 	var gone: bool = v == null or not is_instance_valid(v)
 	print("LASTWORD unrecorded=%s said=%s placed=%s sub=%s off=%s none=%s gone=%s six=%d" % [unrecorded, said, placed, sub, off, none, gone, LesserSpeeb.LAST_WORDS.size()])
 	get_tree().quit()
+
+
+## Testing aid: townsfolk get a crowd voice of their own town for life (a child a child's, a hawker a trader's),
+## and two near the pilgrim fall into talk: they stop, face each other and take turns, each from their own head,
+## with their own recorded lines, not repeating, and never more than two talks at once.
+func debug_chatter() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var at := gpos(WPlaces.spos("cinderwick"))
+	player.global_position = at + Vector3(0, 1, 6)
+	await get_tree().create_timer(0.5).timeout
+	var folk: Array = []
+	for i in 6:
+		var f := WTownsfolk.new().setup(self, at + Vector3((i % 3) * 1.5, 0, (i / 3) * 1.5), 1.0, 5000 + i * 17)
+		if i == 5:
+			f.size = 0.72
+		add_child(f)
+		f.global_position = f.home
+		folk.append(f)
+	var man0: bool = int(Figure.townsman(folk[0].who.hash(), "cinderwick").get("face", 0)) in [2, 3]
+	var same: bool = WChatter.voice_for("cinderwick", folk[0].who.hash(), false, false, man0).get("id") == folk[0].crowd.get("id")
+	var town_ok: bool = folk.all(func(f): return str(f.crowd.get("id", "")).begins_with("cinderwick.crowd."))
+	var child_ok: bool = bool(folk[5].crowd.get("child"))
+	var hawk: Dictionary = WChatter.voice_for("hesk", 3, false, true)
+	var hawker_ok: bool = hawk.get("role") in ["trader", "baker"] and not WChatter.cries(hawk).is_empty()
+	var on_head: bool = folk.all(func(f): return f._voice.get_parent() == f.fig.head_node and f._voice.voice == f.crowd.id)
+	# Every line of every voice here recorded (a tone), so what they say is heard as a recording
+	var tone := AudioStreamWAV.new()
+	tone.format = AudioStreamWAV.FORMAT_16_BITS
+	tone.mix_rate = 22050
+	var pcm := PackedByteArray()
+	pcm.resize(22050)
+	tone.data = pcm
+	for f in folk:
+		for l in f.crowd.lines:
+			WVoices.test_clips[WVoices.clip_id(f.crowd.id, l[0])] = tone
+	Game.spoken_voices = true
+	var ch: WChatter = WChatter.ensure(self)
+	ch._t = 0.0
+	var spoke := false
+	var faced := false
+	var most := 0
+	for k in 120:
+		await get_tree().create_timer(0.1).timeout
+		most = maxi(most, ch.talks.size())
+		for t in ch.talks:
+			if t.a._voice.playing and t.a._voice.spoken or t.b._voice.playing and t.b._voice.spoken:
+				spoke = true
+			var ab: Vector3 = (t.b.global_position - t.a.global_position)
+			ab.y = 0
+			if ab.length() > 0.1 and (t.a.global_basis.z as Vector3).dot(ab.normalized()) > 0.5:
+				faced = true
+		if ch.started >= 1 and ch.said >= 3 and spoke:
+			ch._t = 0.0
+	# Not the same line twice in a row in this town
+	var heard: Dictionary = ch._heard.get("cinderwick", {})
+	print("CHATTER same=%s town=%s child=%s hawker=%s head=%s started=%s said=%s spoke=%s faced=%s most=%d heard=%d" % [
+		same, town_ok, child_ok, hawker_ok, on_head, ch.started >= 1, ch.said >= 3, spoke, faced, most, heard.size()])
+	get_tree().quit()
