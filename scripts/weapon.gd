@@ -335,8 +335,13 @@ func _practise(id: String, hits: Dictionary) -> void:
 
 
 static func spec_of(g: String) -> Dictionary:
+	return spec_with(g, Game.gun_mods(g))
+
+
+## A gun's measures with a given set of mods (what its parts do): the arms screen uses it to show what a
+## part would change before it is fitted.
+static func spec_with(g: String, md: Dictionary) -> Dictionary:
 	var s: Dictionary = ArmsDB.GUNS[g].duplicate()
-	var md: Dictionary = Game.gun_mods(g)
 	s.dmg = float(s.dmg) * md.dmg
 	s.rate = float(s.rate) * md.rate
 	s.spread = float(s.spread) * md.spread
@@ -356,10 +361,15 @@ func capacity() -> int:
 
 ## How many rounds a gun holds: more with a longer magazine, and more again as it is worked on in the waste.
 static func mag_of(g: String) -> int:
+	return mag_with(g, Game.mounts_of(g), Game.gun_mods(g))
+
+
+## How many rounds a gun would hold with these parts and their mods.
+static func mag_with(g: String, parts: Array, md: Dictionary) -> int:
 	var m := float(ArmsDB.GUNS[g].mag)
-	if Game.has_mount(g, "ext_mag"):
+	if "ext_mag" in parts:
 		m *= 1.5
-	m *= float(Game.gun_mods(g).mag)
+	m *= float(md.get("mag", 1.0))
 	return maxi(1, int(round(m * (1.0 + 0.15 * Game.tier_of(g)))))
 
 

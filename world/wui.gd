@@ -1489,10 +1489,10 @@ var _asel := ""
 
 
 ## A card in a grid: picture, name, a line beneath, what it costs (if anything), and one button.
-func _card(pic: String, title: String, sub: String, sub_c: Color, cost: Dictionary, btn: String, cb: Callable, enabled: bool, on: bool, pick: Callable, info := "") -> PanelContainer:
+func _card(pic: String, title: String, sub: String, sub_c: Color, cost: Dictionary, btn: String, cb: Callable, enabled: bool, on: bool, pick: Callable, info := "", min_w := 272.0) -> PanelContainer:
 	var card := RichTip.new()
 	card.tooltip_text = title + ("\n" + info if info != "" else "")
-	card.custom_minimum_size = Vector2(272, 0)
+	card.custom_minimum_size = Vector2(min_w, 0)
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(GOLD, 0.1) if on else Color(1, 1, 1, 0.045)
@@ -1517,10 +1517,16 @@ func _card(pic: String, title: String, sub: String, sub_c: Color, cost: Dictiona
 	hv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var nm := _label(title, 17, PALE)
-	nm.clip_text = true
-	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if min_w < 272.0:
+		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a narrow card: a long name takes two lines
+	else:
+		nm.clip_text = true
+		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hv.add_child(nm)
-	hv.add_child(_label(sub, 13, sub_c))
+	var sl := _label(sub, 13, sub_c)
+	if min_w < 272.0:
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a narrow card: its line wraps rather than widening it
+	hv.add_child(sl)
 	head.add_child(hv)
 	v.add_child(head)
 	if info != "":
@@ -1582,7 +1588,10 @@ func _draw_arms() -> void:
 	var top := HFlowContainer.new()   # at a large text size the notes wrap to a second row, not past the frame
 	top.add_theme_constant_override("h_separation", 8)
 	top.add_theme_constant_override("v_separation", 4)
-	top.add_child(_pill("Workbench" if bench else "Making and fitting need a workbench", bench))
+	var armoury := at_armoury()
+	top.add_child(_pill("Armoury" if armoury else "Guns, blades and parts are made at an armoury", armoury))
+	if not armoury:
+		top.add_child(_pill("Workbench" if bench else "Ammunition, tools and wear are made at a workbench", bench))
 	if not home:
 		top.add_child(_pill("Change what you carry at camp, in a town or at a workbench", false))
 	var wn := WArms.worn(a)
@@ -1603,8 +1612,9 @@ func _draw_arms() -> void:
 	var grid := _card_grid()
 	split.add_child(grid.get_parent())
 	if _acat == "guns":
+		# A narrow list of guns, so the gunsmith's bench beside it has room
 		grid.columns = 1
-		grid.get_parent().custom_minimum_size.x = 284
+		grid.get_parent().custom_minimum_size.x = 226
 	var side := _side_panel(split)
 	side.custom_minimum_size.x = 250
 	var q := search_q()
@@ -1627,7 +1637,7 @@ func _draw_arms() -> void:
 		_asel = rows[0][0]
 	for r in rows:
 		var id: String = r[0]
-		grid.add_child(_card(id, r[1], r[2], r[3], r[4], r[5], r[6], r[7], id == _asel, func(): _asel = id; _psel = ""; _redraw()))
+		grid.add_child(_card(id, r[1], r[2], r[3], r[4], r[5], r[6], r[7], id == _asel, func(): _asel = id; _psel = ""; _redraw(), "", 214.0 if _acat == "guns" and q == "" else 272.0))
 	_arms_side(side, a, bench)
 
 
@@ -1649,9 +1659,11 @@ func _arms_rows(cat: String, a: Dictionary, bench: bool, home: bool) -> Array:
 					rows.append([g, sp.name, "%s  ·  %s" % ["Long gun" if sp.slot == "primary" else "Side arm", WArms.TIERS[t]], DIM, {}, "Carry", func(): _carry(g, _free_place(g)), home])
 				elif not _arm_known(g):
 					rows.append([g, sp.name, "Needs %s" % Items.iname(WArms.MAKE_NEEDS[g]), Color(DIM, 0.5), {}, "", Callable(), false])
+				elif not _arm_open(g):
+					rows.append([g, sp.name, _arm_opens_text(g), Color(DIM, 0.5), {}, "", Callable(), false])
 				else:
 					var c: Dictionary = _acost(WArms.MAKE[g])
-					rows.append([g, sp.name, "Not made", Color(DIM, 0.7), c, "Make", func(): _arms_pay(WArms.MAKE[g], func(): a.owned.append(g); WArms.carry(a, g, _free_place(g))), bench and w.stock_has_all(c)])
+					rows.append([g, sp.name, "Not made" if at_armoury() else "Not made: make it at an armoury", Color(DIM, 0.7), c, "Make", func(): _arms_pay(WArms.MAKE[g], func(): a.owned.append(g); WArms.carry(a, g, _free_place(g))), at_armoury() and w.stock_has_all(c)])
 		"blades", "thrown", "kits":
 			var k: Array = []
 			for kk in WArms.KINDS:
@@ -1667,9 +1679,14 @@ func _arms_rows(cat: String, a: Dictionary, bench: bool, home: bool) -> Array:
 					rows.append([id, tb[id].name, sub, GOLD if on else DIM, {}, "" if on else "Carry", func(): a[k[1]] = id; w.rearm(); _redraw(), home])
 				elif not _arm_known(id):
 					rows.append([id, tb[id].name, "Needs %s" % Items.iname(WArms.MAKE_NEEDS[id]), Color(DIM, 0.5), {}, "", Callable(), false])
+				elif not _arm_open(id):
+					rows.append([id, tb[id].name, _arm_opens_text(id), Color(DIM, 0.5), {}, "", Callable(), false])
 				else:
+					# Blades are made at an armoury; thrown things and kits at any workbench
 					var c: Dictionary = _acost(WArms.MAKE[id])
-					rows.append([id, tb[id].name, "Not made", Color(DIM, 0.7), c, "Make", func(): _arms_pay(WArms.MAKE[id], func(): a[k[0]].append(id); a[k[1]] = id), bench and w.stock_has_all(c)])
+					var here: bool = at_armoury() if cat == "blades" else bench
+					var sub := "Not made" if here or cat != "blades" else "Not made: make it at an armoury"
+					rows.append([id, tb[id].name, sub, Color(DIM, 0.7), c, "Make", func(): _arms_pay(WArms.MAKE[id], func(): a[k[0]].append(id); a[k[1]] = id), here and w.stock_has_all(c)])
 		"relics":
 			for id in WArms.RELICS:
 				var it: Dictionary = WArms.RELICS[id]
@@ -1813,178 +1830,510 @@ func _carry_line(side: VBoxContainer, a: Dictionary, g: String) -> void:
 		side.add_child(_label("Only at camp, in a town or at a workbench.", 13, DIM))
 
 
-## The gun view: the gun turning slowly as it is now fitted, its measures, every part it can take
-## by place, and the chosen part with its grade, traits and what reworking it costs.
+## The gun view, a gunsmith's bench: the gun as it would be, beside its measures now and after; a row of its
+## places (sight, muzzle, barrel...) each showing what is on it; the parts that fit the chosen place, each with
+## its picture; and one button that says what it will do. Choosing a part only tries it: the picture and the
+## measures show the gun with it on, and nothing changes until the button is pressed. Below, the gun's care.
 func _gun_view(side: VBoxContainer, a: Dictionary, g: String, bench: bool) -> void:
 	var sp: Dictionary = Arms.spec_of(g)
 	var t: int = int(a.tier.get(g, 0))
-	side.add_child(_gun_preview(g, Vector2(540, 170)))
+	var parts: Array = WArms.mounts_for(g)
+	var on: Array = a.mounts.get(g, [])
+	var slots: Array = []
+	for sl in SLOT_ORDER:
+		if parts.any(func(m): return ArmsDB.ATTACHMENTS[m].slot == sl):
+			slots.append(sl)
+	if not _pslot in slots:
+		_pslot = slots[0] if not slots.is_empty() else ""
+		_psel = ""
+	if _psel != "" and _psel != BARE and not _psel in parts:
+		_psel = ""
+	var trial: Array = _trial_parts(g, _pslot, _psel)
+	var now_m := _gun_measures(g, on)
+	var then_m := _gun_measures(g, trial)
+	# The picture and the measures, side by side
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	side.add_child(top)
+	var pic := VBoxContainer.new()
+	pic.add_theme_constant_override("separation", 2)
+	pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(pic)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 12)
-	head.add_child(_label(sp.name, 23, PALE))
-	var tl := _label(WArms.TIERS[t], 15, GOLD)
+	head.add_child(_label(sp.name, UiKit.HEAD, PALE))
+	var tl := _label(WArms.TIERS[t], UiKit.SMALL, GOLD)
 	tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(tl)
-	side.add_child(head)
+	pic.add_child(head)
+	var was := _fitted_in(g, _pslot)
+	var cap := "As it is now"
+	if trial != on:
+		if _psel == BARE:
+			cap = "Trying it without the %s" % WArms.part_name(a, g, was)
+		elif was != "":
+			cap = "Trying the %s in place of the %s" % [WArms.part_name(a, g, _psel), WArms.part_name(a, g, was)]
+		else:
+			cap = "Trying the %s" % WArms.part_name(a, g, _psel)
+	var cl := _wrap(cap, UiKit.SMALL, GOLD if trial != on else DIM, 280)
+	pic.add_child(cl)
+	var pv := _gun_preview(g, Vector2(280, 140), trial)
+	pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pic.add_child(pv)
+	var tags := _gun_tags(trial)
+	if tags != "":
+		pic.add_child(_wrap(tags, UiKit.SMALL, DIM, 280))
+	top.add_child(_measures_box(now_m, then_m, trial != on))
 	_carry_line(side, a, g)
+	if slots.is_empty():
+		side.add_child(_label("Takes no parts.", UiKit.LABEL, DIM))
+	else:
+		# The bench itself sits beneath the scroll, always in sight: the places, their parts and the button
+		var foot := _side_footer(side)
+		var strip := HFlowContainer.new()
+		strip.add_theme_constant_override("h_separation", 4)
+		strip.add_theme_constant_override("v_separation", 6)
+		foot.add_child(strip)
+		for sl in slots:
+			strip.add_child(_slot_tile(a, g, sl))
+		_slot_parts(foot, foot, a, g, parts, on, bench)
+	# The gun's care: how well it is known, its wear, and the work that raises it
+	side.add_child(UiKit.divider())
+	side.add_child(_label("Your hand with it, and its care", UiKit.SMALL, DIM))
 	side.add_child(_practice_line(g))
 	side.add_child(_tech_lines(g))
 	side.add_child(_shot_line(g))
-	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 20)
-	side.add_child(cols)
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 4)
-	left.custom_minimum_size.x = 250
-	cols.add_child(left)
-	var dmg := float(sp.dmg) * WArms.tier_mult(t)
-	_stat(left, "Harm", "%d%s" % [int(round(dmg)), " × %d" % int(sp.pellets) if int(sp.pellets) > 1 else ""], clampf(dmg * float(sp.pellets) / 150.0, 0.05, 1.0))
-	_stat(left, "Shots a second", "%.1f" % (1.0 / float(sp.rate)), clampf((1.0 / float(sp.rate)) / 12.0, 0.05, 1.0))
-	_stat(left, "Reach", "%d m" % int(sp.range), clampf(float(sp.range) / 400.0, 0.05, 1.0))
-	_stat(left, "Steadiness", "%d" % int(round(100.0 / maxf(0.2, float(sp.kick)))), clampf(0.6 / maxf(0.2, float(sp.kick)), 0.05, 1.0))
-	_stat(left, "Aim speed", "%d%%" % int(round(float(sp.aim) * 100.0)), clampf(float(sp.aim) / 1.6, 0.05, 1.0))
-	_stat(left, "Holds", str(Arms.mag_of(g)), clampf(Arms.mag_of(g) / 60.0, 0.05, 1.0))
+	var care := VBoxContainer.new()
+	care.add_theme_constant_override("separation", 4)
+	side.add_child(care)
 	if Arms.LIFE.has(g):
 		# How it has worn, and at a bench, the cleaning that makes it as new
 		var cond := Arms.cond_of(g)
-		_stat(left, "Condition", "%d%%" % int(ceil(cond)), clampf(cond / 100.0, 0.02, 1.0))
+		_stat(care, "Condition", "%d%%" % int(ceil(cond)), clampf(cond / 100.0, 0.02, 1.0))
 		if cond < Arms.JAM_FROM:
-			left.add_child(_label("Worn: it may jam.", 14, DIM))
+			care.add_child(_label("Worn: it may jam.", UiKit.SMALL, DIM))
 		# A bench in the field gets the grit out, up to WTowns.FIELD_CLEAN; a town's smith makes it as new (0.41)
 		if cond < WTowns.FIELD_CLEAN - 1.0:
 			var cc: Dictionary = _acost(Arms.CLEAN_COST)
-			left.add_child(_secondary("Clean and oil it", func(): _arms_pay(Arms.CLEAN_COST, func(): a.cond[g] = maxf(Arms.cond_of(g), WTowns.FIELD_CLEAN)), bench and w.stock_has_all(cc)))
-			left.add_child(_cost_line(cc))
+			var crow := HBoxContainer.new()
+			crow.add_theme_constant_override("separation", 10)
+			crow.add_child(_secondary("Clean and oil it", func(): _arms_pay(Arms.CLEAN_COST, func(): a.cond[g] = maxf(Arms.cond_of(g), WTowns.FIELD_CLEAN)), bench and w.stock_has_all(cc)))
+			crow.add_child(_cost_line(cc))
+			care.add_child(crow)
 		if cond < 99.0:
-			left.add_child(_label("A town's smith can make it as new.", 14, DIM))
+			care.add_child(_label("A town's smith can make it as new.", UiKit.SMALL, DIM))
 	if t < WArms.TIERS.size() - 1 and not _tier_known(t + 1):
-		left.add_child(_label("%s needs %s." % [WArms.TIERS[t + 1], Items.iname(WArms.TIER_NEEDS[t + 1])], 14, DIM))
+		care.add_child(_label("%s needs %s." % [WArms.TIERS[t + 1], Items.iname(WArms.TIER_NEEDS[t + 1])], UiKit.SMALL, DIM))
 	elif t < WArms.TIERS.size() - 1:
 		var c: Dictionary = _acost(WArms.tier_cost(t + 1, g))
-		var wb := _secondary("Work on it: %s" % WArms.TIERS[t + 1], func(): _arms_pay(WArms.tier_cost(t + 1, g), func(): a.tier[g] = t + 1), bench and _anvil_ok(t + 1) and w.stock_has_all(c))
-		left.add_child(wb)
-		left.add_child(_cost_line(c))
+		var wrow := HBoxContainer.new()
+		wrow.add_theme_constant_override("separation", 10)
+		wrow.add_child(_secondary("Work on it: %s (+15%% harm, more rounds)" % WArms.TIERS[t + 1], func(): _arms_pay(WArms.tier_cost(t + 1, g), func(): a.tier[g] = t + 1), bench and _anvil_ok(t + 1) and w.stock_has_all(c)))
+		wrow.add_child(_cost_line(c))
+		care.add_child(wrow)
 		if not _anvil_ok(t + 1):
-			left.add_child(_label("%s work is done at an anvil." % WArms.TIERS[t + 1], 14, DIM))
-	# Every part it can take, by place on the gun
-	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", 3)
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cols.add_child(right)
-	var parts: Array = WArms.mounts_for(g)
-	if parts.is_empty():
-		right.add_child(_label("Takes no parts.", 15, DIM))
-		return
-	var have: Array = a.parts.get(g, [])
-	var on: Array = a.mounts.get(g, [])
-	if _psel == "" or not _psel in parts:
-		_psel = on[0] if not on.is_empty() else parts[0]
-	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(0, 210)
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	right.add_child(sc)
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 2)
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sc.add_child(list)
-	var last_slot := ""
-	var order: Array = parts.duplicate()
-	var slot_order := ["sight", "muzzle", "barrel", "grip", "stock", "receiver", "mag", "ammo"]
-	order.sort_custom(func(x, y): return slot_order.find(ArmsDB.ATTACHMENTS[x].slot) < slot_order.find(ArmsDB.ATTACHMENTS[y].slot))
-	for m in order:
-		var at: Dictionary = ArmsDB.ATTACHMENTS[m]
-		if at.slot != last_slot:
-			last_slot = at.slot
-			list.add_child(_label(ArmsDB.SLOT_NAMES[at.slot], 13, DIM))
-		var gr := WArms.grade_of(a, g, m)
-		var r := int(gr.get("r", 0)) if m in have else 0
-		var row := Button.new()
-		row.focus_mode = Control.FOCUS_NONE
-		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		row.custom_minimum_size = Vector2(0, 30)
+			care.add_child(_label("%s work is done at an anvil." % WArms.TIERS[t + 1], UiKit.SMALL, DIM))
+
+
+var _pslot := ""     ## the place on the gun whose parts are shown in the gun view
+const SLOT_ORDER := ["sight", "muzzle", "barrel", "grip", "stock", "receiver", "mag", "ammo"]
+const BARE := "-"    ## in the gun view: the place left with nothing on it
+
+
+## The part on gun g at place sl ("" if none).
+func _fitted_in(g: String, sl: String) -> String:
+	for m in w.arms.mounts.get(g, []):
+		if ArmsDB.ATTACHMENTS.has(m) and ArmsDB.ATTACHMENTS[m].slot == sl:
+			return m
+	return ""
+
+
+## The parts gun g would carry with m tried at place sl (BARE: nothing there; "": as it is).
+func _trial_parts(g: String, sl: String, m: String) -> Array:
+	var on: Array = w.arms.mounts.get(g, []).duplicate()
+	if m == "" or sl == "" or m in on:
+		return on
+	on = on.filter(func(x): return ArmsDB.ATTACHMENTS[x].slot != sl)
+	if m != BARE:
+		on.append(m)
+	return on
+
+
+## What a gun would be with these parts on: each measure as [name, value, text, bar fraction, higher is better].
+func _gun_measures(g: String, parts: Array) -> Array:
+	var a2: Dictionary = w.arms.duplicate()
+	var mm: Dictionary = a2.get("mounts", {}).duplicate()
+	mm[g] = parts
+	a2.mounts = mm
+	var md := WArms.mods(a2, g)
+	var sp := Arms.spec_with(g, md)
+	var quiet := parts.any(func(m): return m == "suppressor" or bool(ArmsDB.ATTACHMENTS.get(m, {}).get("quiet", false)))
+	var sight := ""
+	for m in parts:
+		if ArmsDB.ATTACHMENTS[m].slot == "sight":
+			sight = m
+	var sg: Dictionary = ArmsDB.SIGHTS.get(sight, ArmsDB.SIGHTS[""])
+	var zoom := float(sg.zoom)
+	if Arms.built_glass(g, parts):
+		zoom = maxf(zoom, float(sp.get("zoom", zoom)))
+	elif sight == "" and sp.has("iron_zoom"):
+		zoom = float(sp.iron_zoom)
+	var dmg := float(sp.dmg) * WArms.tier_mult(int(w.arms.tier.get(g, 0))) * (0.92 if quiet else 1.0)
+	var pel := int(sp.pellets)
+	var aimed := maxf(float(sp.spread), 0.006) * float(sg.spread)
+	var acc := clampf(1.0 - aimed / 0.03, 0.0, 1.0) * 100.0
+	var holds := Arms.mag_with(g, parts, md)
+	var out: Array = [
+		["Harm", dmg * pel, "%d%s" % [int(round(dmg)), " × %d" % pel if pel > 1 else ""], dmg * pel / 150.0, true],
+		["Shots a second", 1.0 / float(sp.rate), "%.1f" % (1.0 / float(sp.rate)), (1.0 / float(sp.rate)) / 12.0, true],
+		["Reach", float(sp.range), "%d m" % int(sp.range), float(sp.range) / 400.0, true],
+		["Accuracy", acc, "%d" % int(round(acc)), acc / 100.0, true],
+		["Steadiness", 100.0 / maxf(0.2, float(sp.kick)), "%d" % int(round(100.0 / maxf(0.2, float(sp.kick)))), 0.6 / maxf(0.2, float(sp.kick)), true],
+		["Aim speed", float(sp.aim) * 100.0, "%d%%" % int(round(float(sp.aim) * 100.0)), float(sp.aim) / 1.6, true],
+		["Zoom", zoom, "×%.1f" % zoom, log(zoom) / log(8.0), true],
+		["Loading", float(sp.reload_t), "%.1f s" % float(sp.reload_t), 1.0 - float(sp.reload_t) / 5.0, false],
+		["Holds", float(holds), str(holds), holds / 60.0, true],
+		["Through plate", float(sp.pierce), "×%.2f" % float(sp.pierce), float(sp.pierce) / 2.5, true],
+		["Head shots", float(sp.crit), "×%.2f" % float(sp.crit), float(sp.crit) / 1.5, true],
+	]
+	return out
+
+
+## What a set of parts does that no number shows.
+func _gun_tags(parts: Array) -> String:
+	var t: Array = []
+	if parts.any(func(m): return m == "suppressor" or bool(ArmsDB.ATTACHMENTS.get(m, {}).get("quiet", false))):
+		t.append("Quiet: foes hear it less far, and it hits a little softer")
+	if parts.any(func(m): return m in ["suppressor", "flash_hider"] or bool(ArmsDB.ATTACHMENTS.get(m, {}).get("noflash", false))):
+		t.append("Hides the flash")
+	if parts.any(func(m): return bool(ArmsDB.ATTACHMENTS.get(m, {}).get("glint", false))):
+		t.append("Glints by day when raised")
+	return ".  ".join(t) + ("." if not t.is_empty() else "")
+
+
+## The gun's measures, now and with what is being tried: a bar each, the change drawn on the bar (turquoise for
+## better, madder for worse), and the value now beside the value with it.
+func _measures_box(now_m: Array, then_m: Array, trying: bool) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	box.custom_minimum_size.x = 266
+	var hd := HBoxContainer.new()
+	hd.add_child(_label("Measures", UiKit.SMALL, DIM))
+	var f := Control.new()
+	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hd.add_child(f)
+	if trying:
+		var hw := _label("now  →  with it", UiKit.SMALL, DIM)
+		hw.custom_minimum_size.x = 124
+		hd.add_child(hw)
+	box.add_child(hd)
+	for i in now_m.size():
+		var a: Array = now_m[i]
+		var b: Array = then_m[i]
+		# A rarely moved measure shows only when it is not plain, or is changing
+		if a[0] in ["Through plate", "Head shots"] and is_equal_approx(a[1], 1.0) and is_equal_approx(b[1], 1.0):
+			continue
+		var changed: bool = absf(float(b[1]) - float(a[1])) > 0.0005 * maxf(1.0, absf(float(a[1])))
+		var good: bool = (b[1] > a[1]) == bool(a[4])
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 5)
+		row.custom_minimum_size.y = 16
+		var nm := _label(a[0], UiKit.SMALL, PALE if changed else DIM)
+		nm.custom_minimum_size.x = 92
+		row.add_child(nm)
+		var bar := CompareBar.new()
+		bar.now = clampf(a[3], 0.03, 1.0)
+		bar.then = clampf(b[3], 0.03, 1.0)
+		bar.better = good
+		bar.custom_minimum_size = Vector2(40, 12)
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(bar)
+		var was := _label(str(a[2]) + "  →" if changed else "", UiKit.SMALL, DIM)
+		was.custom_minimum_size.x = 60
+		was.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(was)
+		var v := _label(str(b[2]), UiKit.SMALL, (UiKit.GAIN if good else UiKit.LOSS) if changed else PALE)
+		v.custom_minimum_size.x = 56   # with room before the panel's scroll bar
+		row.add_child(v)
+		if changed:
+			row.tooltip_text = "%s: %s now, %s with it (%s)" % [a[0], a[2], b[2], "better" if good else "worse"]
+		box.add_child(row)
+	return box
+
+
+## Under the side panel's scroll, a bar that always shows: the gun view's places, parts and buttons, so what
+## will happen is never scrolled out of sight.
+func _side_footer(side: VBoxContainer) -> VBoxContainer:
+	var sc: Control = side.get_parent()
+	var panel: Control = sc.get_parent()
+	panel.remove_child(sc)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 8)
+	panel.add_child(outer)
+	outer.add_child(sc)
+	var bar := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(GOLD, 0.06)
+	sb.border_color = Color(GOLD, 0.45)
+	sb.border_width_top = 1
+	sb.set_content_margin_all(8)
+	bar.add_theme_stylebox_override("panel", sb)
+	outer.add_child(bar)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	bar.add_child(v)
+	return v
+
+
+## One place on the gun, as a tile: its name, the picture of what is on it (or an empty socket), and that
+## part's name. Choosing it shows the parts that fit there.
+func _slot_tile(a: Dictionary, g: String, sl: String) -> Button:
+	var m := _fitted_in(g, sl)
+	var pick := sl == _pslot
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.custom_minimum_size = Vector2(66, 62)   # its name and picture; what is on it is named on hover and in the list below
+	b.tooltip_text = "%s: %s" % [ArmsDB.SLOT_NAMES[sl], WArms.part_name(a, g, m) if m != "" else "nothing fitted"]
+	b.set_meta("action", sl)
+	for st in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(GOLD, 0.12) if m == _psel else Color(1, 1, 1, 0.03)
-		sb.border_color = WArms.GRADES[r].color if m in on else Color(0, 0, 0, 0)
-		sb.border_width_left = 3
-		sb.set_corner_radius_all(3)
-		row.add_theme_stylebox_override("normal", sb)
-		var hs := sb.duplicate()
-		hs.bg_color = Color(1, 1, 1, 0.08)
-		row.add_theme_stylebox_override("hover", hs)
-		row.add_theme_stylebox_override("pressed", hs)
-		var hb := HBoxContainer.new()
-		hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		hb.offset_left = 8
-		hb.offset_right = -8
-		hb.add_theme_constant_override("separation", 6)
-		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var nm := _label(WArms.part_name(a, g, m), 15, WArms.GRADES[r].color if m in have else Color(DIM, 0.7))
-		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		hb.add_child(nm)
-		var state := _label("Fitted" if m in on else ("Owned" if m in have else ""), 12, GOLD if m in on else DIM)
-		state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		hb.add_child(state)
-		row.add_child(hb)
-		row.pressed.connect(func(): _psel = m; _redraw())
-		list.add_child(row)
-	# The chosen part
+		sb.bg_color = Color(GOLD, 0.14) if pick else Color(1, 1, 1, 0.08 if st == "hover" else 0.035)
+		sb.border_color = Color(GOLD, 0.9) if pick else Color(1, 1, 1, 0.1)
+		sb.set_border_width_all(2 if pick else 1)
+		sb.set_corner_radius_all(6)
+		b.add_theme_stylebox_override(st, sb)
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_top = 3
+	v.offset_bottom = -3
+	v.add_theme_constant_override("separation", 1)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	var sn := _label(ArmsDB.SLOT_NAMES[sl], UiKit.SMALL, GOLD if pick else DIM)
+	sn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sn)
+	var gc := CenterContainer.new()
+	gc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if m != "":
+		gc.add_child(WGlyph.make(m, 32))
+	else:
+		gc.add_child(EmptySocket.new())
+	v.add_child(gc)
+	b.pressed.connect(func(): _pslot = sl; _psel = ""; _redraw())
+	return b
+
+
+## The parts that fit the chosen place, each a tile with its picture and where it stands (on the gun, owned,
+## to be made); and in the bar beneath (foot), the chosen one in full with the one button that does it.
+func _slot_parts(side: VBoxContainer, foot: VBoxContainer, a: Dictionary, g: String, parts: Array, on: Array, bench: bool) -> void:
+	var have: Array = a.parts.get(g, [])
+	var was := _fitted_in(g, _pslot)
+	side.add_child(_label("Parts for the %s: choose one to try it on the gun" % ArmsDB.SLOT_NAMES[_pslot].to_lower(), UiKit.SMALL, DIM))
+	var row := GridContainer.new()   # two columns of rows: a picture, the name in full, where it stands
+	row.columns = 2
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 4)
+	side.add_child(row)
+	var opts: Array = [BARE]
+	for m in parts:
+		if ArmsDB.ATTACHMENTS[m].slot == _pslot:
+			opts.append(m)
+	# What is on the gun first, then what is owned, then what can be made, then what wants a far land's book
+	opts.sort_custom(func(x, y): return _part_rank(x, have, on) < _part_rank(y, have, on))
+	for m in opts:
+		row.add_child(_part_tile(a, g, m, have, on))
+	# The chosen part in full, and what can be done with it
 	var m2 := _psel
+	if m2 == "":
+		foot.add_child(_wrap("Choose a part above to try it: the picture and the measures show the gun with it on. Nothing changes until you press the button that appears here.", UiKit.SMALL, DIM, 540))
+		return
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	foot.add_child(head)
+	var gc := CenterContainer.new()
+	gc.add_child(EmptySocket.new() if m2 == BARE else WGlyph.make(m2, 34))
+	head.add_child(gc)
+	var hv := VBoxContainer.new()
+	hv.add_theme_constant_override("separation", 0)
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(hv)
+	var acts := HFlowContainer.new()
+	acts.add_theme_constant_override("h_separation", 10)
+	acts.add_theme_constant_override("v_separation", 6)
+	if m2 == BARE:
+		hv.add_child(_label("No %s" % ArmsDB.SLOT_NAMES[_pslot].to_lower(), UiKit.LABEL, PALE))
+		if was == "":
+			hv.add_child(_label("Nothing is fitted here.", UiKit.SMALL, DIM))
+		else:
+			hv.add_child(_label("Taken off, it goes back with your other parts for this gun.", UiKit.SMALL, DIM))
+			foot.add_child(acts)
+			acts.add_child(_primary("Take off the %s" % WArms.part_name(a, g, was), func(): _fit(g, was), true, UiKit.LABEL))
+		return
 	var at2: Dictionary = ArmsDB.ATTACHMENTS[m2]
 	var gr2 := WArms.grade_of(a, g, m2)
 	var r2 := int(gr2.get("r", 0)) if m2 in have else 0
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	side.add_child(box)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 10)
-	line.add_child(_label(WArms.part_name(a, g, m2), 18, WArms.GRADES[r2].color))
+	line.add_child(_label(WArms.part_name(a, g, m2), UiKit.LABEL, WArms.GRADES[r2].color))
 	if m2 in have:
-		line.add_child(_label(WArms.GRADES[r2].name, 14, WArms.GRADES[r2].color))
-	box.add_child(line)
-	var md: Dictionary = at2.get("mods", {}).duplicate()
-	var words := WArms.mods_text(md)
-	box.add_child(_wrap(at2.text + ("  " + words + "." if words != "" else ""), 14, Color(PALE, 0.8), 540))
+		var gl := _label(WArms.GRADES[r2].name, UiKit.SMALL, WArms.GRADES[r2].color)
+		gl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(gl)
+	hv.add_child(line)
+	var words := WArms.mods_text(at2.get("mods", {}))
+	hv.add_child(_wrap(at2.text + ("  " + words + "." if words != "" else ""), UiKit.SMALL, Color(PALE, 0.8), 470))
 	if m2 in have and not gr2.get("t", []).is_empty():
 		var tn: Array = []
 		for tid in gr2.t:
 			tn.append("%s (%s)" % [WArms.TRAITS[tid].name, WArms.TRAITS[tid].text])
-		box.add_child(_wrap("Traits: " + ", ".join(tn), 14, WArms.GRADES[r2].color, 540))
-	var acts := HBoxContainer.new()
-	acts.add_theme_constant_override("separation", 8)
-	box.add_child(acts)
-	if m2 in have:
-		acts.add_child(_primary("Take off" if m2 in on else "Fit", func(): _fit(g, m2), true, 15))
-		# Rework with fittings: to a higher grade, or the same grade again for new traits
-		for rr in [1, 2, 3]:
-			if rr < r2:
-				continue
-			var fid: String = WArms.FITTINGS[rr]
-			var n: int = w.stock_count(fid)
-			if n <= 0 and rr != r2 + 1:
-				continue
-			var b := _secondary("%s %s  (%d)" % ["Rework" if rr == r2 else "Make", WArms.GRADES[rr].name, n], func(): _rework(g, m2, rr), bench and n > 0, 14)
-			b.tooltip_text = "Uses one %s." % Items.iname(fid)
-			acts.add_child(b)
-		# A great one's own fittings, where there are any
-		for land in WArms.NAMED:
-			var nf: int = w.stock_count("fit_" + land)
-			if nf <= 0:
-				continue
-			var nb := _secondary("Make %s  (%d)" % [WArms.NAMED[land][0], nf], func(): _rework(g, m2, 3, land), bench, 14)
-			nb.tooltip_text = "Uses one %s: Storied, with the %s trait." % [Items.iname("fit_" + land), WArms.TRAITS[WArms.NAMED[land][1]].name]
-			acts.add_child(nb)
+		hv.add_child(_wrap("Traits: " + ", ".join(tn), UiKit.SMALL, WArms.GRADES[r2].color, 470))
+	foot.add_child(acts)
+	if m2 in on:
+		acts.add_child(_pill("On the gun now", true))
+		acts.add_child(_secondary("Take off the %s" % WArms.part_name(a, g, m2), func(): _fit(g, m2), true, UiKit.LABEL))
+	elif m2 in have:
+		var fit_t := "Fit the %s" % WArms.part_name(a, g, m2)
+		if was != "":
+			fit_t += " in place of the %s" % WArms.part_name(a, g, was)
+		acts.add_child(_primary(fit_t, func(): _fit(g, m2), true, UiKit.LABEL))
 	elif WArms.part_needs(m2) != "" and not w.flags.has(WArms.part_needs(m2)):
 		# A far part: its land's gun-book teaches it (found in that land's ruins, or bought in its towns)
-		box.add_child(_wrap("Needs %s, found in the ruins of its land or sold in its towns." % Items.iname(WArms.part_needs(m2)), 14, DIM, 540))
+		foot.add_child(_wrap("Needs %s, found in the ruins of its land or sold in its towns." % Items.iname(WArms.part_needs(m2)), UiKit.SMALL, DIM, 540))
+		return
+	elif not _arm_open(m2):
+		foot.add_child(_wrap("%s. Then an armoury can make it." % _arm_opens_text(m2), UiKit.SMALL, DIM, 540))
+		return
 	else:
 		var c: Dictionary = _acost(WArms.PARTS[m2])
-		acts.add_child(_primary("Make", func(): _arms_pay(WArms.PARTS[m2], func():
+		var armoury := at_armoury()
+		var ok: bool = armoury and w.stock_has_all(c)
+		acts.add_child(_primary("Make the %s and fit it" % at2.name, func(): _arms_pay(WArms.PARTS[m2], func():
 			if not a.parts.has(g):
 				a.parts[g] = []
 			a.parts[g].append(m2)
-			_fit(g, m2, false)), bench and w.stock_has_all(c), 15))
-		acts.add_child(_cost_line(c))
+			_fit(g, m2, false)), ok, UiKit.LABEL))
+		var cl := _cost_line(c)
+		cl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		acts.add_child(cl)
+		var why := "Parts are made at an armoury." if not armoury else ("Too little of what is in red." if not w.stock_has_all(c) else "")
+		if why != "":
+			var wl := _label(why, UiKit.SMALL, UiKit.LOSS)
+			wl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			acts.add_child(wl)
+		return
+	# Rework with fittings: to a higher grade, or the same grade again for new traits
+	for rr in [1, 2, 3]:
+		if rr < r2:
+			continue
+		var fid: String = WArms.FITTINGS[rr]
+		var n: int = w.stock_count(fid)
+		if n <= 0 and rr != r2 + 1:
+			continue
+		var lab := ("Rework for new %s traits" % WArms.GRADES[rr].name) if rr == r2 else ("Rework to %s" % WArms.GRADES[rr].name)
+		var b := _secondary("%s  (uses 1 of your %d %s)" % [lab, n, Items.iname(fid)], func(): _rework(g, m2, rr), at_armoury() and n > 0, UiKit.SMALL)
+		b.tooltip_text = "Uses one %s: a %s grade with fresh traits." % [Items.iname(fid), WArms.GRADES[rr].name]
+		acts.add_child(b)
+	# A great one's own fittings, where there are any
+	for land in WArms.NAMED:
+		var nf: int = w.stock_count("fit_" + land)
+		if nf <= 0:
+			continue
+		var nb := _secondary("Rework to %s  (uses 1 of your %d)" % [WArms.NAMED[land][0], nf], func(): _rework(g, m2, 3, land), at_armoury(), UiKit.SMALL)
+		nb.tooltip_text = "Uses one %s: Storied, with the %s trait." % [Items.iname("fit_" + land), WArms.TRAITS[WArms.NAMED[land][1]].name]
+		acts.add_child(nb)
+	if not at_armoury() and acts.get_child_count() > 1:
+		foot.add_child(_label("Parts are reworked at an armoury.", UiKit.SMALL, DIM))
+
+
+## The order of the parts in a place: none, on the gun, owned, to be made, wanting a book.
+func _part_rank(m: String, have: Array, on: Array) -> int:
+	if m == BARE:
+		return 0
+	if m in on:
+		return 1
+	if m in have:
+		return 2
+	if (WArms.part_needs(m) != "" and not w.flags.has(WArms.part_needs(m))) or not _arm_open(m):
+		return 4
+	return 3
+
+
+## A part, as a row: its picture, its name in full in its grade's colour, and where it stands.
+func _part_tile(a: Dictionary, g: String, m: String, have: Array, on: Array) -> Button:
+	var pick := m == _psel
+	var fitted := m in on or (m == BARE and _fitted_in(g, _pslot) == "")
+	var state := ""
+	var sc := DIM
+	var nm := "None"
+	var nc := PALE
+	if m == BARE:
+		state = "Nothing fitted" if fitted else "Take off"
+		sc = GOLD if fitted else DIM
+	else:
+		var r := int(WArms.grade_of(a, g, m).get("r", 0)) if m in have else 0
+		nm = WArms.part_name(a, g, m)
+		nc = WArms.GRADES[r].color if m in have else Color(PALE, 0.75)
+		if m in on:
+			state = "On the gun"
+			sc = GOLD
+		elif m in have:
+			state = "Owned"
+			sc = PALE
+		elif WArms.part_needs(m) != "" and not w.flags.has(WArms.part_needs(m)):
+			state = "Needs a book"
+			sc = Color(DIM, 0.7)
+		elif not _arm_open(m):
+			state = "After beacon %d" % WArms.opens_at(m)
+			sc = Color(DIM, 0.7)
+		else:
+			state = "Make"
+			sc = DIM
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.custom_minimum_size = Vector2(0, 40)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.tooltip_text = nm + ("\n" + str(ArmsDB.ATTACHMENTS[m].text) if m != BARE else "\nThe place left empty.")
+	b.set_meta("action", m)
+	for st in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(GOLD, 0.14) if pick else Color(1, 1, 1, 0.08 if st == "hover" else 0.035)
+		sb.border_color = Color(GOLD, 0.9) if pick else (Color(GOLD, 0.45) if fitted else Color(1, 1, 1, 0.1))
+		sb.set_border_width_all(2 if pick else 1)
+		sb.set_corner_radius_all(5)
+		b.add_theme_stylebox_override(st, sb)
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 4
+	h.offset_right = -8
+	h.add_theme_constant_override("separation", 6)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var gc := CenterContainer.new()
+	gc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if m == BARE:
+		gc.add_child(EmptySocket.new())
+	else:
+		var gl := WGlyph.make(m, 32)
+		if state == "Needs a book" or state.begins_with("After beacon"):
+			gl.modulate.a = 0.45
+		gc.add_child(gl)
+	h.add_child(gc)
+	var nl := _label(nm, UiKit.SMALL, nc)
+	nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a long name takes two lines, never cut short
+	nl.custom_minimum_size.x = 60
+	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nl.size_flags_vertical = Control.SIZE_FILL
+	h.add_child(nl)
+	var sl := _label(state, UiKit.SMALL, sc)
+	sl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sl.size_flags_vertical = Control.SIZE_FILL
+	h.add_child(sl)
+	b.pressed.connect(func(): _psel = m; _redraw())
+	return b
 
 
 ## How well this survivor knows a weapon: the rank, a bar to the next, and what it gives.
@@ -2049,6 +2398,21 @@ func _shot_line(g: String) -> Control:
 	return row
 
 
+## Standing at an armoury, where guns, blades and gun parts are made.
+func at_armoury() -> bool:
+	return debug_bench or w.builder.at_station(w.player.global_position, ["armoury"])
+
+
+## Whether enough beacons have burned in this world for the armoury to make this (WArms.OPENS).
+func _arm_open(id: String) -> bool:
+	return WBuildTiers.met(w, {"fires": WArms.opens_at(id)})
+
+
+## When the armoury will make this: "Opens when the second beacon burns".
+func _arm_opens_text(id: String) -> String:
+	return "Opens when the %s beacon burns" % WBuildTiers.ORDINAL[clampi(WArms.opens_at(id), 0, 9)]
+
+
 ## Whether the fellowship has read what a far arm needs (every other arm is known).
 func _arm_known(id: String) -> bool:
 	return not WArms.MAKE_NEEDS.has(id) or w.flags.has(WArms.MAKE_NEEDS[id])
@@ -2073,8 +2437,8 @@ func _rework(g: String, m: String, r: int, named := "") -> void:
 	_redraw()
 
 
-## The gun as it is fitted, turning slowly in a small room of its own.
-func _gun_preview(g: String, sz: Vector2) -> SubViewportContainer:
+## The gun as it is fitted (or with the parts given), turning slowly in a small room of its own.
+func _gun_preview(g: String, sz: Vector2, parts = null) -> SubViewportContainer:
 	var box := SubViewportContainer.new()
 	# Only a picture: it takes no clicks or wheel, so the lists and tabs around it always get them
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2109,7 +2473,7 @@ func _gun_preview(g: String, sz: Vector2) -> SubViewportContainer:
 	vp.add_child(env)
 	var turn := Node3D.new()
 	vp.add_child(turn)
-	var model: Node3D = w.player.weapon._build(g, Game.mounts_of(g))
+	var model: Node3D = w.player.weapon._build(g, parts if parts is Array else Game.mounts_of(g))
 	turn.add_child(model)
 	# Frame it: the gun lies along z, so look at it from the side
 	var aabb := AABB()
@@ -5459,6 +5823,42 @@ class RichTip extends PanelContainer:
 		l.add_theme_color_override("default_color", Color(0.93, 0.92, 0.88))
 		l.text = bb
 		return l
+
+
+## A measure's bar in the gun view: the gold part is what it is now; a change being tried is drawn on it, turquoise
+## where it grows better and madder where it grows worse.
+class CompareBar extends Control:
+	var now := 0.0
+	var then := 0.0
+	var better := true
+
+	func _draw() -> void:
+		var h := 6.0
+		var y := (size.y - h) * 0.5
+		draw_rect(Rect2(0, y, size.x, h), Color(1, 1, 1, 0.08))
+		var lo := minf(now, then) * size.x
+		var hi := maxf(now, then) * size.x
+		draw_rect(Rect2(0, y, lo, h), Color(UiKit.GOLD, 0.85))
+		if absf(then - now) > 0.002:
+			var c: Color = UiKit.GAIN if better else UiKit.LOSS
+			draw_rect(Rect2(lo, y - 1.0, maxf(2.0, hi - lo), h + 2.0), c if then > now else Color(c, 0.55))
+			draw_rect(Rect2(then * size.x - 1.0, y - 3.0, 2.0, h + 6.0), c)
+
+
+## An empty place on a gun: a dashed socket, so "nothing here" reads at a glance.
+class EmptySocket extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(32, 32)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var r := Rect2(Vector2(4, 4), size - Vector2(8, 8))
+		var c := Color(UiKit.DIM, 0.6)
+		var pts := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]
+		for i in 4:
+			draw_dashed_line(pts[i], pts[i + 1], c, 1.5, 4.0)
+		var m := r.get_center()
+		draw_line(m - Vector2(7, 0), m + Vector2(7, 0), c, 1.5)
 
 
 # ================================================================== drawn things

@@ -13,7 +13,7 @@ const KIT_WALLS := {"wall": ["wall-wood", "wall"], "window": ["wall-wood-window-
 const KIT_HOME := {"bed": ["fu-bedSingle", 1.3], "table": ["fu-table", 2.3], "chair": ["fu-chair", 2.1], "shelf": ["fu-bookcaseOpen", 2.3],
 	"stove": ["fu-kitchenStove", 2.2], "rug": ["fu-rugRectangle", 1.9], "floorlamp": ["fu-lampRoundFloor", 2.1],
 	# Camp pieces from Kenney's Survival Kit ("sv-" is that kit's folder)
-	"chest": ["sv-chest", 3.1], "bench": ["sv-workbench", 4.5], "bedroll": ["sv-bedroll", 3.3],
+	"chest": ["sv-chest", 3.1], "bench": ["sv-workbench", 4.5], "armoury": ["sv-workbench", 4.5], "bedroll": ["sv-bedroll", 3.3],
 	"tent": ["sv-tent-canvas", 5.4], "barrel": ["sv-barrel", 3.5], "anvil": ["sv-workbench-anvil", 4.0],
 	# Later pieces: the Survival Kit's iron-bound box, the Castle Kit's long banner, the Pirate Kit's lookout ("is-" is isles/)
 	"strongbox": ["sv-box-large", 3.2], "banner": ["is-castle/flag-banner-long", 1.5], "watchtower": ["is-pirate/tower-watch", 1.5],
@@ -23,7 +23,7 @@ const KIT_IS := "res://assets/models/isles/"
 ## Building up: timber, then stone, iron and blackglass (see WBuildTiers.MATERIALS for costs and what opens each).
 const UPGRADES := ["wall", "window", "doorway", "floor"]
 ## Furniture that does the work of a camp piece
-const ACTS := {"bed": "bedroll", "stove": "cookpot", "shelf": "chest", "floorlamp": "lamp", "tent": "bedroll", "barrel": "chest", "anvil": "bench",
+const ACTS := {"armoury": "bench", "bed": "bedroll", "stove": "cookpot", "shelf": "chest", "floorlamp": "lamp", "tent": "bedroll", "barrel": "chest", "anvil": "bench",
 	"strongbox": "chest", "brazier": "lamp", "lamppost": "lamp", "banner": "table", "featherbed": "bedroll",
 	"lens_lamp": "lamp", "far_hearth": "cookpot", "pelt_bed": "bedroll"}
 ## A watchtower marks the foes within this reach of it for anyone near its foot; a barricade cuts what presses on it.
@@ -602,7 +602,7 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float) -> void:
 					w.bedroll = p
 				w.ui.ask_rest("bed", pid))
 		"bench":
-			w.personal_interactable(body, "Work at the bench", func(): w.ui.open_inventory("arms"))
+			w.personal_interactable(body, "Work at the armoury" if k == "armoury" else "Work at the bench", func(): w.ui.open_inventory("arms"))
 		"campfire":
 			w.personal_interactable(body, "Sit by the fire", func(): w.ui.ask_rest("fire", pid))
 		"cookpot":
@@ -1160,6 +1160,8 @@ func _kit_home(n: Node3D, body: StaticBody3D, k: String, is_ghost: bool) -> void
 		_part(n, body, Vector3(maxf(ab.size.x, 0.3), tall, maxf(ab.size.z, 0.3)), Vector3(0, tall * 0.5, 0), null, false)
 		if k == "stove":
 			_fire(n, Vector3(0, ab.size.y * 0.75, 0), 1.3, 8.0)
+		elif k == "armoury":
+			_armoury_rack(n, ab)
 		elif k == "pelt_bed":
 			# Far pelts heaped on it, white and grey
 			var pelt := StandardMaterial3D.new()
@@ -1173,6 +1175,34 @@ func _kit_home(n: Node3D, body: StaticBody3D, k: String, is_ghost: bool) -> void
 			l.omni_range = 10.0
 			l.position.y = ab.size.y * 0.9
 			n.add_child(l)
+
+
+## The armoury's rack behind its bench: two posts and two rails of dark wood, with a long gun and a shotgun
+## standing in it (the guns' own models) and a vice on the bench.
+func _armoury_rack(n: Node3D, ab: AABB) -> void:
+	var m: Dictionary = w._m
+	var back := -ab.size.z * 0.5 - 0.18
+	var wide := ab.size.x * 0.9
+	for x in [-wide * 0.5, wide * 0.5]:
+		_part(n, null, Vector3(0.1, 1.9, 0.1), Vector3(x, 0.95, back), m.darkwood, false)
+	_part(n, null, Vector3(wide, 0.08, 0.16), Vector3(0, 0.3, back + 0.04), m.darkwood, false)
+	_part(n, null, Vector3(wide, 0.08, 0.1), Vector3(0, 1.55, back), m.darkwood, false)
+	_part(n, null, Vector3(0.22, 0.16, 0.18), Vector3(ab.size.x * 0.3, ab.size.y + 0.08, 0.0), m.iron, false)
+	if w.player == null or w.player.weapon == null:
+		return
+	var i := 0
+	for g in ["machine_gun", "shotgun", "sniper"]:
+		var gun: Node3D = w.player.weapon._build(g, [])
+		if gun == null:
+			continue
+		# Standing on its butt, muzzle up, its side to the front (turned in a holder of its own, so nothing the
+		# gun does to its own transform undoes it)
+		var hold := Node3D.new()
+		hold.position = Vector3(-wide * 0.3 + i * wide * 0.3, 0.85, back + 0.12)
+		hold.basis = Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, PI * 0.5)
+		n.add_child(hold)
+		hold.add_child(gun)
+		i += 1
 
 
 ## The glow of a stove: an ember and a light, lit while wood burns (see Wasteland.burning).
