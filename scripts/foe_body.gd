@@ -147,6 +147,11 @@ var muzzle: Node3D        ## the end of a gunman's rifle
 var _plate: Node3D        ## iron strapped to the chest, until it breaks
 var _now := ""
 var _once := 0.0          ## a one-off animation (a swing, a shot) still playing
+## The body's bones are posed every this many frames (its foe sets it by how near the fight is: see
+## LesserSpeeb._think_every). Far off, a pose every second or third frame looks the same and costs a third.
+var anim_every := 1
+var _anim_dt := 0.0
+var _anim_n := 0
 
 
 static func make(kind: String, variant := "") -> FoeBody:
@@ -596,12 +601,29 @@ func act(a: String, speed := 1.0) -> void:
 
 
 func _ready() -> void:
+	_own_anim()
 	if not _fit.is_empty():
 		_fit_now()
 
 
+## Its animation is stepped here, not by the engine, so a far body may be posed less often (anim_every)
+func _own_anim() -> void:
+	if anim and anim.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
+		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+
+
 func _process(delta: float) -> void:
 	_once = maxf(0.0, _once - delta)
+	if anim:
+		_anim_dt += delta
+		_anim_n += 1
+		if _anim_n >= anim_every:
+			var t0 := Time.get_ticks_usec() if WPerf.on else 0
+			anim.advance(_anim_dt)
+			if WPerf.on:
+				WPerf.add("foe.pose", Time.get_ticks_usec() - t0)
+			_anim_dt = 0.0
+			_anim_n = 0
 	if not _fit.is_empty():
 		_fit_now()
 	if level_hold and hand and hand.get_parent() is Node3D:
