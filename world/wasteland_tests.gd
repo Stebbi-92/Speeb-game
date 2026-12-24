@@ -18058,3 +18058,71 @@ func debug_heskstair() -> void:
 		await get_tree().physics_frame
 	print("HESKSTAIR %s" % " ".join(results))
 	get_tree().quit()
+
+
+## Testing aid: the one who speaks for a town tells of its safety, what would help and its roads, from the world as it
+## is; every piece they say aloud is one of WElderWord.SAY (so it can be recorded), the rest is narration.
+func debug_elderword() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var ew: WElderWord = towns.word
+	var who := [WElderWord.speaker("cinderwick"), WElderWord.speaker("hesk"), WElderWord.speaker("gallowmere"), WElderWord.speaker("stillwater")]
+	var asks: Array = towns.talk_options("maud").map(func(o): return str(o[0]))
+	var asked: bool = WElderWord.ASK_SAFE in asks and WElderWord.ASK_BETTER in asks and WElderWord.ASK_ROADS in asks
+	var not_tobin: bool = not towns.talk_options("tobin").any(func(o): return str(o[0]) == WElderWord.ASK_SAFE)
+	var said: Array = []
+	var t := "cinderwick"
+	town_roads.safety[t] = 10
+	var low := ew.status(t)
+	said.append(low)
+	var low_ok := low.contains(WElderWord.SAY["Dangerous"])
+	var low_do := ew.better(t)
+	said.append(low_do)
+	var wall_ok := low_do.contains(WElderWord.SAY["do_wall"]) or low_do.split("\n\n").size() >= 3
+	town_roads.safety[t] = 95
+	for o in WPlaces.SETTLEMENTS:
+		town_roads.safety[o] = 95
+	var high := ew.status(t)
+	said.append(high)
+	var keep := ew.better(t)
+	said.append(keep)
+	var high_ok := high.contains(WElderWord.SAY["Peaceful"]) and keep == "\"%s\"" % WElderWord.SAY["do_keep"]
+	var rs := ew.roads_of(t)
+	var ends := WPlaces.roads.filter(func(r): return str(r[0]) == t or str(r[1]) == t).size()
+	var all_safe := ew.roads(t)
+	said.append(all_safe)
+	var safe_ok := all_safe.contains(WElderWord.SAY["roads_safe"])
+	# A raid camp on the first road in: the town and the road both know it
+	var road: Array = WPlaces.roads.filter(func(r): return str(r[0]) == t or str(r[1]) == t)[0]
+	var mid: Vector2 = PackedVector2Array(road[2])[PackedVector2Array(road[2]).size() / 2]
+	var fake_id := 987654
+	events.active[fake_id] = {"kind": "camp", "pos": gpos(mid), "left": 999.0, "node": null, "done": false, "t": 0.0}
+	var other := str(road[1]) if str(road[0]) == t else str(road[0])
+	var camp_road := ew.roads(other)
+	said.append(camp_road)
+	var camp_ok := camp_road.contains(WElderWord.SAY["roads_camp"]) and camp_road.contains("a raid camp on it")
+	var near_camp := ew.camps_near(other).size() > 0
+	var camp_do := ew.better(other) if near_camp else ""
+	said.append(camp_do)
+	var do_camp := (not near_camp) or camp_do.contains(WElderWord.SAY["do_camp"])
+	events.active.erase(fake_id)
+	town_roads.safety[other] = 10
+	var some := ew.roads(t)
+	said.append(some)
+	var some_ok := some.contains(WElderWord.SAY["roads_some"]) or some.contains(WElderWord.SAY["roads_bad"])
+	var shore := ew.roads("hearthholm")
+	said.append(shore)
+	var shore_ok := shore.contains(WElderWord.SAY["roads_none"])
+	# Every piece said aloud is fixed words
+	var says: Array = WElderWord.SAY.values()
+	var loose := 0
+	for text in said:
+		for p in WVoices.pieces(text):
+			if not p in says:
+				loose += 1
+				print("ELDERWORD loose: ", p)
+	print(all_safe)
+	print(some)
+	print("ELDERWORD who=%s asked=%s not_tobin=%s low=%s wall=%s high=%s roads=%d/%d safe=%s camp=%s do_camp=%s some=%s shore=%s loose=%d" % [
+		",".join(who), asked, not_tobin, low_ok, wall_ok, high_ok, rs.size(), ends, safe_ok, camp_ok, do_camp, some_ok, shore_ok, loose])
+	get_tree().quit()

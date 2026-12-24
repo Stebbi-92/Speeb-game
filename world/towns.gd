@@ -16,6 +16,7 @@ extends RefCounted
 ## without being told; only what is done (a need filled, a caravan held up) is shared.
 
 var w
+var word: WElderWord   ## what the one who speaks for a town says of its safety
 
 const FIELD_CLEAN := 80.0      ## a gun cleaned at a bench in the field comes back to this condition, no better
 const CARE_PER := 8.0          ## a smith asks a salt for each this many points of wear, on all the guns at once
@@ -50,6 +51,7 @@ const LAMPS_REACH := 20.0      ## the warden's lamps carry a town's watch this m
 
 func _init(world) -> void:
 	w = world
+	word = WElderWord.new(world)
 
 
 # ------------------------------------------------------------------ talk
@@ -89,6 +91,7 @@ func talk_options(pid: String) -> Array:
 			out.append(["Is a caravan going out?", func(): return caravan_talk(c), "work"])
 	if role == "elder" and stable_here(k):
 		out.append(["Stable my cat.", func(): return stable(k)])
+	out.append_array(word.talk_options(pid))
 	return out
 
 
