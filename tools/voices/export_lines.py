@@ -7,6 +7,7 @@ Sources (all in this repo, read fresh every run):
   docs/bible/day-books/*.md       the Voice facts tables: age, gender, body, living, temper, "sets them apart"
   docs/bible/13-voices-and-barks.md  the shared barks by role, hour, weather and so on
   world/places.gd                 the talk window's lines (greet, about, rumours) of the named people
+  world/quests.gd                 the quest dialogue: the beacon road and the stories
 
 Run it again whenever any of those change; the renderer only renders what is new or changed.
 Standard library only, so it runs anywhere:  python tools/voices/export_lines.py
@@ -296,6 +297,28 @@ ANY_CHAPTERS = {"2. Greetings by standing", "3. By hour", "4. By weather", "6. W
                 "13. Reactions in town", "16. More of what happened lately"}
 TOWN_CHAPTER = "7. Town lines"   # its groups are towns: their lines go to that town's crowd voices
 
+def read_quests():
+    """world/quests.gd: what the people say in the beacon road (MAIN) and the stories (STORIES): each story's
+    pitch by its giver, and each talk step's answer by its speaker. The pilgrim's own lines ("ask") are not
+    spoken. A long answer is recorded paragraph by paragraph, the way the talk window shows it; a paragraph the
+    game fills in at play ({…} or %s) keeps the murmur."""
+    s = (ROOT / "world/quests.gd").read_text(encoding="utf-8")
+    out = []
+    for key_ in ("say", "last"):   # "last": what a giver says when the last of several things is brought
+        for m in re.finditer(r'"who": "(\w+)"((?:(?!\{"t":).)*?)"' + key_ + r'": "((?:[^"\\]|\\.)*)"', s, re.S):
+            out.append((m.group(1), m.group(3), "quest"))
+    for m in re.finditer(r'"giver": "(\w+)"(?:(?!"giver").)*?"pitch": "((?:[^"\\]|\\.)*)"', s, re.S):
+        out.append((m.group(1), m.group(2), "pitch"))
+    lines = []
+    for pid, raw, kind in out:
+        text = raw.replace('\\"', '"')
+        for para in text.split("\\n\\n"):
+            para = para.replace("\\n", " ").strip()
+            if para and not re.search(r"\{[^}]*\}|%[sd]", para):
+                lines.append((pid, para, kind))
+    return lines
+
+
 COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
 
 
@@ -343,6 +366,17 @@ def main() -> int:
         for t in p["lines"]:
             for variant in expand_dirs(t):
                 lines.append({"voice": vid, "text": variant, "tags": ["talk"], "src": f"places.gd:{pid}"})
+
+    # The quest dialogue, said by the talk-window people
+    nq = 0
+    for pid, text, kind in read_quests():
+        vid = pid_voice.get(pid)
+        if not vid:
+            print(f"! quest line for unknown person {pid}: {text[:50]}")
+            continue
+        for variant in expand_dirs(text):
+            lines.append({"voice": vid, "text": variant, "tags": [kind], "src": f"quests.gd:{pid}"})
+            nq += 1
 
     most = {f"{t}.{slug(n)}" for t, ns in MOST_MET.items() for n in ns}
     for v in voices.values():
@@ -418,6 +452,7 @@ def main() -> int:
     missing = [v["id"] for v in vlist if not v["ready"]]
     if missing:
         print("waiting for voice facts:", ", ".join(missing[:40]) + (" …" if len(missing) > 40 else ""))
+    print(f"quest dialogue: {nq} lines (with every compass word for a direction)")
     print(f"wrote {OUT.relative_to(ROOT)}")
     return 0
 

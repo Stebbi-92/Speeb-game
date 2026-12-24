@@ -15,6 +15,10 @@ their own designed from their voice facts in the bible. Two programs do it:
   `Voice:` line under each speaker. Crowd voices read the town's shared lines and the barks their `Says:` line names.
 - `docs/bible/day-books/*.md`: the Voice facts tables (age, gender, body, temper, how they sound).
 - `docs/bible/13-voices-and-barks.md`: the shared barks, by role, hour, weather and so on.
+- `world/quests.gd`: the quest dialogue, in stage 1. That is the beacon road's and the stories' answers
+  (`say`, `last`) by the person in `who`, and each story's `pitch` by its giver. Long answers are recorded one
+  paragraph per clip, the way the talk window shows them. The pilgrim's own `ask` lines are not voiced, and a
+  paragraph the game fills in at play (`{…}`, `%s`) keeps the murmur.
 - `world/places.gd`: the talk window's greet, about and rumour lines. A `<dir:…>` in a rumour is recorded once
   for each compass word, so whichever direction the game fills in has a recording.
 
