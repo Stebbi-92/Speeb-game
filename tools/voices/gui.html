@@ -254,7 +254,7 @@ async function refresh() {
   if (busy && L.phase) {
     const what = {recording: "Recording", designing: L.trial ? "Trial lines for a new voice" : "Designing a voice", waiting: `Waiting for you: ${L.waiting} voice(s) to approve on the Approve tab`, comparing: "Comparing", samples: "Making samples", paused: "Paused", starting: "Loading the model", recycling: "Handing over to a fresh process", hung: "Restarting after a hang"}[L.phase] || L.phase;
     const age = Math.round(Date.now() / 1000 - (L.at || 0));
-    lb.append(...[el("div", {}, el("b", {text: what}), L.voice ? ` · ${L.voice}` : "", L.take ? el("small", {text: `  try ${L.take} of ${L.takes}`}) : null, el("small", {text: `  · ${age}s on this`})),
+    lb.append(...[el("div", {}, el("b", {text: what}), L.voice ? ` · ${L.voice}` : "", L.take ? el("small", {text: L.phase === "designing" ? `  candidate ${L.take} of ${L.takes}` + (L.trial ? `, trial line ${L.trial}` : "") : `  try ${L.take} of ${L.takes}`}) : null, el("small", {text: `  · ${age}s on this`})),
       L.text ? el("div", {class: "dim", text: `“${L.text}”`}) : null,
       L.reason ? el("div", {class: "warn", text: L.reason}) : null].filter(Boolean));
   }
@@ -271,6 +271,7 @@ async function refresh() {
       el("h2", {text: `Stage ${s.stage}: ${s.about}`}, el("span", {class: "tag", text: state})),
       el("div", {class: "bar"}, el("i", {style: `width:${pct}%`})),
       el("div", {text: `${s.done.toLocaleString()} of ${s.lines.toLocaleString()} lines (${pct}%)` + (s.done < s.lines ? ` · about ${fmt(s.secs_left)} left` : "")}),
+      s.new && s.stage === S.stage_now ? el("div", {class: "warn", text: `Designing ${s.new} new voice(s) first: the line count starts moving once that's done (a few minutes each). Pick them on the Approve tab.`}) : null,
       el("div", {class: "dim", text: `Voices: ${s.approved} approved, ${s.designed} waiting for you, ${s.new} to design, ${s.waiting} waiting for voice facts.`}),
       s.check || s.failed || s.older ? el("div", {class: "warn", text: [s.check && `${s.check} to listen to`, s.failed && `${s.failed} set aside after crashes`, s.older && `${s.older} made with older settings, to record again`].filter(Boolean).join(" · ")}) : null));
   }
