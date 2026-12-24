@@ -5825,7 +5825,19 @@ func enclosed(at: Vector3) -> bool:
 ## Within a settlement's watch no foe may harm anyone, nor hunt them from outside its walls; but not in the city's pit
 ## while a fight is on, nor out of doors in a town the night has come to (0.41).
 func sheltered(p: Vector3) -> bool:
-	return settlement_at(p, TOWN_SAFE) != "" and not (towns and towns.fight_at(p))
+	# Every foe asks this of every pilgrim every step: worked out once a step for each place asked about
+	var f := Engine.get_physics_frames()
+	if f != _shelter_step:
+		_shelter_step = f
+		_shelter_memo.clear()
+	if _shelter_memo.has(p):
+		return _shelter_memo[p]
+	var r: bool = settlement_at(p, TOWN_SAFE) != "" and not (towns and towns.fight_at(p))
+	_shelter_memo[p] = r
+	return r
+
+var _shelter_step := -1
+var _shelter_memo: Dictionary = {}
 
 
 ## A settlement's watch about one standing in it, for a foe shut out of it: (centre x, its reach, centre z).
