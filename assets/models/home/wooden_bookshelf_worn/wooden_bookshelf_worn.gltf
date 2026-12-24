@@ -69,17 +69,17 @@
     {
       "mimeType": "image/jpeg",
       "name": "wooden_bookshelf_worn_nor_gl",
-      "uri": "textures/wooden_bookshelf_worn_nor_gl_1k.jpg"
+      "uri": "textures/wooden_bookshelf_worn_paint_nor_gl_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "wooden_bookshelf_worn_diff",
-      "uri": "textures/wooden_bookshelf_worn_diff_1k.jpg"
+      "uri": "textures/wooden_bookshelf_worn_paint_diff_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "wooden_bookshelf_worn_metal-wooden_bookshelf_worn_rough",
-      "uri": "textures/wooden_bookshelf_worn_arm_1k.jpg"
+      "uri": "textures/wooden_bookshelf_worn_paint_arm_1k.jpg"
     }
   ],
   "accessors": [
@@ -94,7 +94,7 @@
       ],
       "min": [
         -0.68697589635849,
-        -5.960464477539063e-8,
+        -5.960464477539063e-08,
         -0.29065102338790894
       ],
       "type": "VEC3"

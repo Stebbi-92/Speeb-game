@@ -69,17 +69,17 @@
     {
       "mimeType": "image/jpeg",
       "name": "small_wooden_table_01_nor_gl",
-      "uri": "textures/small_wooden_table_01_nor_gl_1k.jpg"
+      "uri": "textures/small_wooden_table_01_paint_nor_gl_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "small_wooden_table_01_diff",
-      "uri": "textures/small_wooden_table_01_diff_1k.jpg"
+      "uri": "textures/small_wooden_table_01_paint_diff_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "small_wooden_table_01_metal-small_wooden_table_01_rough",
-      "uri": "textures/small_wooden_table_01_arm_1k.jpg"
+      "uri": "textures/small_wooden_table_01_paint_arm_1k.jpg"
     }
   ],
   "accessors": [
@@ -94,7 +94,7 @@
       ],
       "min": [
         -0.45809391140937805,
-        -3.725290298461914e-9,
+        -3.725290298461914e-09,
         -0.22005823254585266
       ],
       "type": "VEC3"

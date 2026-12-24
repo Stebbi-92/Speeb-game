@@ -62,7 +62,19 @@ func _ready() -> void:
 	if kit == "":
 		kit = "cinderwick"
 	var specs := [[Vector3(0, 0, 0), 6.0, 9.0, true, 0.0], [Vector3(-11, 0, 2), 6.0, 6.0, false, 0.15], [Vector3(10, 0, 3), 9.0, 6.0, false, -0.2]]
+	var inn := OS.get_environment("INN") != ""   # INN=1: the town's inn (9 by 6, its sign and its room) in the middle
+	if inn:
+		specs[0] = [Vector3(0, 0, 0), 9.0, 6.0, false, 0.0]
 	var lamps := []
+	if OS.get_environment("MARK") != "":   # MARK=1: the town's signature building (WTownMarks) alone
+		specs = []
+		var mn := Node3D.new()
+		add_child(mn)
+		var mfb := StaticBody3D.new()
+		mn.add_child(mfb)
+		var mrr := RandomNumberGenerator.new()
+		mrr.seed = 4242
+		WTownMarks.build(w, kit, mn, mfb, mrr)
 	for i in specs.size():
 		var s: Array = specs[i]
 		var n := Node3D.new()
@@ -103,11 +115,16 @@ func _ready() -> void:
 			n.add_child(ceil)
 		if WTownKit.PLAIN.has(kit):
 			WTownKit.plain_house(w, kit, n, fb, W, D, door_x, rr)
+			if inn and i == 0:
+				_inn(w, kit, n, fb, W, D, door_x, rr)
 			lamps.append(_lamp(n))
 			continue
 		if WTownKit.ROUND.has(kit):
 			WTownKit.felt_house(w, kit, n, fb, W, D, door_x, rr)
-			WTownKit.felt_inside(w, n, W, D, rr)
+			if inn and i == 0:
+				_inn(w, kit, n, fb, W, D, door_x, rr)
+			else:
+				WTownKit.felt_inside(w, n, W, D, rr)
 			lamps.append(_lamp(n))
 			continue
 		WTownKit.cinder_house(w, "cinderwick", n, fb, W, D, door_x, rr, s[3])
@@ -119,6 +136,13 @@ func _ready() -> void:
 		"street": [Vector3(4, 1.7, 14), Vector3(0, 3.5, 0)],
 		"door": [Vector3(1.6, 1.6, 7.2), Vector3(0, 1.4, 4.5)],
 		"inside": [Vector3(-1.5, 1.6, -3.0), Vector3(0, 1.3, 4.5)],
+		"mfar": [Vector3(14, 6, 20), Vector3(0, 4, 0)],
+		"mfront": [Vector3(2.5, 1.7, 10.5), Vector3(0, 3.0, 0)],
+		"min": [Vector3(0.6, 1.6, 2.2), Vector3(-0.8, 0.8, -2.5)],
+		"mup": [Vector3(0.3, 1.4, 1.2), Vector3(0, 6.0, 0)],
+		"mwalk": [Vector3(2.4, 1.6, -1.2), Vector3(0.5, 0.6, 2.4)],
+		"innroom": [Vector3(2.2, 1.7, 2.3), Vector3(-1.8, 0.5, -2.4)],
+		"sign": [Vector3(4.6, 2.0, 7.6), Vector3(2.3, 1.9, 4.1)],
 		"boil": [Vector3(0.8, 1.7, 3.2), Vector3(0, 0.9, -3.8)],
 		"back": [Vector3(-9, 2.0, -15), Vector3(0, 7.0, -5)],
 		"racks": [Vector3(4.5, 1.7, -9.5), Vector3(1.2, 1.0, -6.2)],
@@ -147,6 +171,39 @@ func _ready() -> void:
 			l.visible = true
 		await _shot(Vector3(4, 1.7, 12), Vector3(0, 2.5, 0), "%s_night.png" % out)
 	get_tree().quit()
+
+
+## An inn's sign and room as the town lays them (WTownBuild._inn_inside, without its people).
+func _inn(w, kit: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator) -> void:
+	var at := WTownKit.inn_sign(w, kit, n, fb, W, D, door_x, rr)
+	var l := Label3D.new()
+	l.text = "The Crooked Kettle"
+	l.font = load("res://assets/fonts/Marcellus-Regular.ttf")
+	l.font_size = 96
+	l.pixel_size = 0.105 / 96.0
+	l.modulate = Color(0.95, 0.82, 0.55)
+	l.shaded = false
+	l.position = at
+	n.add_child(l)
+	if WTownKit.ROUND.has(kit):
+		w._furnish(n, "stove", Vector3(0.0, 0, -0.2), 0.0)
+		w._furnish(n, "rug", Vector3(-0.4, 0.02, 0.5), 0.2)
+		for t in [Vector2(-2.2, 1.0), Vector2(1.6, 1.3)]:
+			w._furnish(n, "table", Vector3(t.x, 0, t.y), 0.0)
+			w._furnish(n, "chair", Vector3(t.x - 0.2, 0, t.y - 0.8), PI)
+		w._furnish(n, "table", Vector3(3.0, 0, -0.5), PI * 0.5)
+		for bp in [Vector3(-2.9, 0, -0.4), Vector3(-0.7, 0, -2.0)]:
+			w._furnish(n, "bed", bp, PI * 0.5)
+		return
+	for x in [-2.3, 0.8]:
+		w._furnish(n, "table", Vector3(x, 0, 0.9), 0.0)
+		w._furnish(n, "chair", Vector3(x - 0.2, 0, 0.1), PI)
+		w._furnish(n, "chair", Vector3(x + 0.6, 0, 1.8), 0.0)
+	w._furnish(n, "stove", Vector3(W * 0.5 - 0.7, 0, 1.6), -PI * 0.5)
+	w._furnish(n, "rug", Vector3(-0.8, 0.02, -0.6), 0.0)
+	w._furnish(n, "table", Vector3(W * 0.5 - 1.2, 0, -0.2), PI * 0.5)
+	for x in [-W * 0.5 + 1.0, -W * 0.5 + 3.2]:
+		w._furnish(n, "bed", Vector3(x, 0, -D * 0.5 + 1.2), 0.0)
 
 
 func _lamp(n: Node3D) -> OmniLight3D:

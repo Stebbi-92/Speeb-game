@@ -70,12 +70,12 @@
     {
       "mimeType": "image/jpeg",
       "name": "wooden_stool_01_nor_gl",
-      "uri": "textures/wooden_stool_01_nor_gl_1k.jpg"
+      "uri": "textures/wooden_stool_01_paint_nor_gl_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "wooden_stool_01_diff",
-      "uri": "textures/wooden_stool_01_diff_1k.jpg"
+      "uri": "textures/wooden_stool_01_paint_diff_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
@@ -95,7 +95,7 @@
       ],
       "min": [
         -0.21267758309841156,
-        0.00003679741712403484,
+        3.679741712403484e-05,
         -0.22118140757083893
       ],
       "type": "VEC3"

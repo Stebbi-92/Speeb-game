@@ -602,6 +602,72 @@ static func house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float,
 	return rh
 
 
+## Whether a town's inn is built from its kit: the one-storey towns' and the tents' (Saint Hesk's has its own;
+## Cinderwick's keeps the old inn until its art is settled).
+static func inn_kit(k: String) -> bool:
+	return PLAIN.has(k) or ROUND.has(k)
+
+
+static var _sign_m: StandardMaterial3D
+
+## The inn's hanging sign (art bible: every inn has a painted sign, "a lamp for the inn"): a post in the
+## town's timber beside the door, a step out from the wall, an arm over toward the door and a painted board
+## hung from it on two chains, facing the street. Returns where the board's name band is (in n's space, on its
+## face), for the inn's name.
+static func inn_sign(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator) -> Vector3:
+	var m := Mesher.new(STYLE[k].parts, float(STYLE[k].vh))
+	var side := 1.0 if door_x <= 0.0 else -1.0
+	var px := door_x + side * 2.3
+	var pz := D * 0.5 + (1.9 if ROUND.has(k) else 1.1)
+	var foot := minf(0.0, float(w._ground_under(n, Vector3(px, 0, pz)))) - 0.15
+	var top := 3.2
+	var post := "beam"
+	m.cbox(Transform3D(Basis(), Vector3(px, (top + foot) * 0.5, pz)), Vector3(0.18, top - foot, 0.18), 0.03, post, rr.randf())
+	var ax := px - side * 0.75
+	m.cbox(Transform3D(Basis(), Vector3(ax, top - 0.18, pz)), Vector3(1.6, 0.12, 0.12), 0.02, post, rr.randf())
+	# a brace under the arm
+	var bl := 0.6
+	m.cbox(Transform3D(Basis(Vector3.BACK, side * PI * 0.25), Vector3(px - side * 0.21, top - 0.42, pz)), Vector3(0.08, bl, 0.08), 0.01, post, rr.randf())
+	var bx := ax - side * 0.05
+	m.col = Color(0.3, 0.3, 0.3)   # (the chains dark, whatever the town's iron strip holds)
+	for cx in [-0.5, 0.5]:
+		m.cbox(Transform3D(Basis(), Vector3(bx + cx, top - 0.42, pz)), Vector3(0.025, 0.36, 0.025), 0.0, "iron")
+	m.col = Color.WHITE
+	var mi := MeshInstance3D.new()
+	mi.mesh = m.commit(mats(k))
+	n.add_child(mi)
+	fb_box(fb, Vector3(0.18, top - foot, 0.18), Vector3(px, (top + foot) * 0.5, pz))
+	if _sign_m == null:
+		_sign_m = StandardMaterial3D.new()
+		_sign_m.albedo_texture = load("res://assets/textures/towns/signs/inn_albedo.png")
+		_sign_m.normal_enabled = true
+		_sign_m.normal_texture = load("res://assets/textures/towns/signs/inn_normal.png")
+		_sign_m.roughness = 0.75
+		_sign_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	# the board: a plank edge, and its picture painted on both faces
+	var cy := top - 0.6 - 0.45
+	var edge := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.3, 0.9, 0.06)
+	edge.mesh = bm
+	var em := StandardMaterial3D.new()
+	em.albedo_color = Color(0.2, 0.15, 0.11)
+	em.roughness = 0.85
+	edge.material_override = em
+	edge.position = Vector3(bx, cy, pz)
+	n.add_child(edge)
+	for f in [1.0, -1.0]:
+		var face := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(1.3, 0.9)
+		face.mesh = qm
+		face.material_override = _sign_m
+		face.position = Vector3(bx, cy, pz + f * 0.032)
+		face.rotation.y = 0.0 if f > 0.0 else PI
+		n.add_child(face)
+	return Vector3(bx, cy - 0.45 + 0.9 * (95.0 / 576.0), pz + 0.035)
+
+
 ## Furnishes a kit house that is not an ordinary home (the boiling house), or one whose rooms the kit lays
 ## out itself (Hesk's two storeys). False: the town furnishes it as any house.
 static func inside(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, rr: RandomNumberGenerator, b: Dictionary) -> bool:

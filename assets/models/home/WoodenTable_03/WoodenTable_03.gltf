@@ -195,17 +195,17 @@
     {
       "mimeType": "image/jpeg",
       "name": "WoodenTable_03_nor_gl",
-      "uri": "textures/WoodenTable_03_nor_gl_1k.jpg"
+      "uri": "textures/WoodenTable_03_paint_nor_gl_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "WoodenTable_03_diff",
-      "uri": "textures/WoodenTable_03_diff_1k.jpg"
+      "uri": "textures/WoodenTable_03_paint_diff_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "WoodenTable_03_metallic-WoodenTable_03_roughness",
-      "uri": "textures/WoodenTable_03_arm_1k.jpg"
+      "uri": "textures/WoodenTable_03_paint_arm_1k.jpg"
     }
   ],
   "accessors": [
@@ -288,7 +288,7 @@
       ],
       "min": [
         -0.6587448120117188,
-        -5.960464477539063e-8,
+        -5.960464477539063e-08,
         -0.28085485100746155
       ],
       "type": "VEC3"

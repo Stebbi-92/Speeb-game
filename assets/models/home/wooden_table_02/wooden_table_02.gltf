@@ -69,17 +69,17 @@
     {
       "mimeType": "image/jpeg",
       "name": "wooden_table_02_nor_gl",
-      "uri": "textures/wooden_table_02_nor_gl_1k.jpg"
+      "uri": "textures/wooden_table_02_paint_nor_gl_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "wooden_table_02_diff",
-      "uri": "textures/wooden_table_02_diff_1k.jpg"
+      "uri": "textures/wooden_table_02_paint_diff_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "wooden_table_02_metal-wooden_table_02_rough",
-      "uri": "textures/wooden_table_02_arm_1k.jpg"
+      "uri": "textures/wooden_table_02_paint_arm_1k.jpg"
     }
   ],
   "accessors": [

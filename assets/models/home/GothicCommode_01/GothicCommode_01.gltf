@@ -141,17 +141,17 @@
     {
       "mimeType": "image/jpeg",
       "name": "GothicCommode_01_nor_gl",
-      "uri": "textures/GothicCommode_01_nor_gl_1k.jpg"
+      "uri": "textures/GothicCommode_01_paint_nor_gl_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "GothicCommode_01_diff",
-      "uri": "textures/GothicCommode_01_diff_1k.jpg"
+      "uri": "textures/GothicCommode_01_paint_diff_1k.jpg"
     },
     {
       "mimeType": "image/jpeg",
       "name": "GothicCommode_01_metallic-GothicCommode_01_roughness",
-      "uri": "textures/GothicCommode_01_arm_1k.jpg"
+      "uri": "textures/GothicCommode_01_paint_arm_1k.jpg"
     }
   ],
   "accessors": [
@@ -166,7 +166,7 @@
       ],
       "min": [
         -0.6017770767211914,
-        -2.5067352638075135e-8,
+        -2.5067352638075135e-08,
         -0.28910031914711
       ],
       "type": "VEC3"
@@ -196,7 +196,7 @@
       "max": [
         0.5006497502326965,
         0.12801483273506165,
-        4.5334481058034726e-8
+        4.5334481058034726e-08
       ],
       "min": [
         -0.5004239678382874,
@@ -230,7 +230,7 @@
       "max": [
         0.5007211565971375,
         0.12796872854232788,
-        4.533447750532105e-8
+        4.533447750532105e-08
       ],
       "min": [
         -0.5003523230552673,
@@ -264,7 +264,7 @@
       "max": [
         0.5001448392868042,
         0.12745743989944458,
-        3.043332341690075e-8
+        3.043332341690075e-08
       ],
       "min": [
         -0.5009286999702454,
