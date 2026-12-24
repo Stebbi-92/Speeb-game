@@ -44,12 +44,18 @@ func build() -> void:
 	cyl(KEEPER + Vector3(0, 3.4, -3), 3.8, 1.4, mat(Color(0.6, 0.5, 0.3), 1.0, 0.3, 0.5), false, 0.4, 8)
 	for k in 4:
 		sphere(KEEPER + Vector3(-2.2 + k * 0.6, 0.4, -0.6), 0.4, mat(Color(0.7, 0.6, 0.42), 1.0, 0.2), true, 1.1)
-	var keeper := figure(KEEPER + Vector3(1.6, 0, -0.3), PI, Color(0.4, 0.33, 0.26))
+	var kl := Figure.seeded(4040, 5)   # the granary's keeper: an old man in an umber duster, a wide hat against the sun
+	kl.head = 2
+	kl.coat = 3
+	kl.hair = 3
+	var keeper := person(KEEPER + Vector3(1.6, 0, -0.3), PI, kl)
 	keeper_body = keeper.get_meta("body")
 	make_interactable(keeper_body, "Beg the keeper for alms", _beg)
 	# The strangers, kneeling in the dust
 	for p in STRANGERS:
-		var f := figure(p, yaw_to(p, KEEPER), Color(0.32, 0.29, 0.25), true)
+		var sl := Figure.seeded(int(p.x * 13.0 + p.z * 7.0), 0)   # strangers off the road, ragged and grey
+		sl.coat = 4
+		var f := person(p, yaw_to(p, KEEPER), sl, true)
 		var sb: StaticBody3D = f.get_meta("body")
 		sb.set_meta("pos", p)
 		stranger_bodies.append(sb)

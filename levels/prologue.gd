@@ -47,8 +47,8 @@ func build() -> void:
 	box(Vector3(0, 0.22, 0), Vector3(4, 0.2, 36), water_mat(Color(0.05, 0.07, 0.09)))
 	# Silent Clerics seated along the hall, facing the water
 	for z in [-15.0, -6.0, 3.0, 12.0]:
-		figure(Vector3(-3.4, 0.1, z), PI / 2, Color(0.82, 0.8, 0.76), true)
-		figure(Vector3(3.4, 0.1, z + 3), -PI / 2, Color(0.82, 0.8, 0.76), true)
+		person(Vector3(-3.4, 0.1, z), PI / 2, cleric_look(int(z) * 2), true)
+		person(Vector3(3.4, 0.1, z + 3), -PI / 2, cleric_look(int(z) * 2 + 1), true)
 	# Paw-glyphs carved into the walls
 	for z in range(-20, 22, 4):
 		pawprint(Vector3(-6.98, 2.2, z), PI / 2, 0.5, glyph, true)
