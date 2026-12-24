@@ -124,13 +124,13 @@ func held_at(k: String) -> int:
 ## world's seed), never the last one; else the safest known town; none known, Cinderwick (or the next home town).
 func choose(d: int, last: String) -> String:
 	var ks: Array = known().filter(func(k): return k != last)
-	var safe: Array = ks.filter(func(k): return w.safety_of(k) >= SAFE_AT)
+	var safe: Array = ks.filter(func(k): return w.town_roads.safety_of(k) >= SAFE_AT)
 	var pool: Array = safe
 	if pool.is_empty() and not ks.is_empty():
 		var best := -1
 		for k in ks:
-			best = maxi(best, w.safety_of(k))
-		pool = ks.filter(func(k): return w.safety_of(k) == best)
+			best = maxi(best, w.town_roads.safety_of(k))
+		pool = ks.filter(func(k): return w.town_roads.safety_of(k) == best)
 	if pool.is_empty():
 		if last != "cinderwick":
 			return "cinderwick"
@@ -482,7 +482,7 @@ func on_kept(by: int, k: String, kind: int, extra: Dictionary) -> void:
 	if Net.dedicated or w.hud == null:
 		return
 	for t in befores:
-		w._honour_check(t, int(befores[t]))
+		w.town_roads._honour_check(t, int(befores[t]))
 	var mine: bool = by == Net.me() or not Net.online
 	var tn := town_name(k)
 	if mine:

@@ -573,7 +573,7 @@ func on_paid(k: String, nm: String, by: int, coin: int, fit: String) -> void:
 	w.rep[k] = before + REP
 	if Net.dedicated:
 		return
-	w._honour_check(k, before)
+	w.town_roads._honour_check(k, before)
 	var tn: String = WPlaces.SETTLEMENTS[k].name
 	var who: String = "" if by == Net.me() or not Net.online else "%s brings in the mark. " % Net.name_of(by)
 	w.hud.title_card("Hunted for %s" % tn, nm)

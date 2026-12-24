@@ -47,7 +47,7 @@ func _build_settlement(k: String) -> void:
 		var ka := k
 		var knock: Area3D = w.interact_area(gp + Vector3(cos(ga), 0, sin(ga)) * 1.8 + Vector3(0, 1.0, 0), 2.2, "", func(): w._knock(ka, gi), 0.0, false)
 		leaves.append({"leaf": leaf, "body": lb, "knock": knock})
-	w.gates[k] = leaves
+	w.town_roads.gates[k] = leaves
 	# Gate posts with lanterns
 	for g in [-1.0, 1.0]:
 		for side in [-1.0, 1.0]:
@@ -961,7 +961,7 @@ func _build_city(k: String, c: Vector3) -> void:
 		w.cyl(p + Vector3(0, CITY_WALL_H * 0.75, 0), 2.4, CITY_WALL_H * 1.5 + 1.0, stone, true, 2.2, 10)
 		w.cyl(p + Vector3(0, CITY_WALL_H * 1.5 + 2.2, 0), 2.8, 2.6, w.mat(Color(0.34, 0.32, 0.33), 1.0, 0.2), false, 0.15, 10)
 	# The great gates: oak leaves, open by day, shut at the dusk bell
-	var leaves: Array = w.gates.get(k, [])
+	var leaves: Array = w.town_roads.gates.get(k, [])
 	for g in [-1.0, 1.0]:
 		var ga: float = PI * 0.5 * g
 		var gp := c + Vector3(cos(ga) * R, 0, sin(ga) * R)
@@ -984,7 +984,7 @@ func _build_city(k: String, c: Vector3) -> void:
 		# The arch over the gate, high enough for a cart and its load
 		var arch := w.box(gp + Vector3(0, CITY_WALL_H + 0.6, 0), Vector3(CITY_GATE_W + 1.2, 2.0, 1.8), stone, true)
 		arch.rotation.y = -ga + PI * 0.5
-	w.gates[k] = leaves
+	w.town_roads.gates[k] = leaves
 	# The quarters: what is entered or used
 	for b in _city_plan(k):
 		_town_house(k, c, b)
