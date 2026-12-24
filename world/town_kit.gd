@@ -14,6 +14,9 @@ const STYLE := {
 	"cinderwick": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"hesk": {"parts": ["stone", "lime", "roof", "trim"], "vh": 4.0},
 	"lanternwell": {"parts": ["wall", "roof", "trim"], "vh": 8.0},
+	"kiln": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"mourners": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"gallowmere": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"shop": {"parts": ["cloth", "goods"], "vh": 4.0},   # (no town: the shops' awnings and goods, for every kit town)
 }
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
@@ -23,7 +26,7 @@ const TRIM_PX := 2048.0   ## the trim sheet's size
 const TRIM := {
 	"beam": [0, 64], "beam2": [64, 64], "beam3": [128, 64], "beam4": [192, 64],
 	"boards": [256, 512], "boards_a": [256, 256], "boards_b": [512, 256], "quoin": [768, 128], "quoin2": [896, 128],
-	"door": [1024, 576], "iron": [1600, 192], "eave": [1792, 256],
+	"door": [1024, 576], "iron": [1600, 192], "eave": [1792, 256], "cloth": [1904, 144],   # (cloth: Mourner's Rest's drapes)
 }
 const T := 0.36           ## the walls' thickness, centred on the plan's edge
 const H := 3.1            ## the walls' height, to the ceiling's top
@@ -956,6 +959,29 @@ const PLAIN := {
 		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
 		"under": "boards_b", "cap": "beam", "chimney": 0.55, "pot": "iron",
 	},
+	"kiln": {
+		"pitch": 0.5, "eave": 0.35, "verge": 0.25,                  # low, under pantiles
+		"corner": "none", "corner_strip": "quoin", "plate": "beam4",   # (brick bonds round its own corners)
+		"lintel": "quoin2", "sill": "quoin", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "quoin2", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "quoin2", "chimney": 0.8, "pot": "iron",
+		"jars": true,                                               # green-glazed jars on the sills ("iron" is the glaze)
+	},
+	"mourners": {
+		"pitch": 1.0, "eave": 0.55, "verge": 0.35,                  # steep thatch, deep at the eaves
+		"corner": "none", "corner_strip": "quoin", "plate": "beam4",
+		"lintel": "quoin", "sill": "quoin2", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam2", "chimney": 0.5, "pot": "quoin2",
+		"weights": true,                                            # the thatch held down by stones on ropes
+		"mourning": true,                                           # grey and black cloth over the door, grave-tags by it
+	},	"gallowmere": {
+		"pitch": 0.75, "eave": 0.35, "verge": 0.25,                 # dark slate
+		"corner": "posts", "corner_strip": "beam", "plate": "beam4", # tar-sealed timber at the corners
+		"lintel": "beam3", "sill": "quoin2", "frame": "beam4", "shutter": "boards_a",
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam", "chimney": 0.5, "pot": "iron",
+	},
 }
 
 
@@ -996,12 +1022,25 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 	m.col = Color.WHITE
 	for sz in [-1.0, 1.0]:
 		m.cbox(Transform3D(Basis(), Vector3(0, H + 0.05, sz * D * 0.5)), Vector3(2.0 * xo - 0.1, 0.12, T + 0.04), 0.03, sty.plate, rr.randf())
-	# The corners: posts of timber up each one (the boards butt against them), or quoins of stone
+	# The corners: posts of timber up each one (the boards butt against them), quoins of stone, or nothing
 	for cx in [-1.0, 1.0]:
 		for cz in [-1.0, 1.0]:
 			if sty.corner == "posts":
 				m.cbox(Transform3D(Basis(), Vector3(cx * (xo - 0.06), H * 0.5 + 0.02, cz * (zo - 0.06))), Vector3(T * 0.5 + 0.14, H + 0.04, T * 0.5 + 0.14), 0.02, sty.corner_strip, rr.randf())
-			else:
+			elif sty.corner == "none":
+				# the front and back walls' ends, closed in the wall's own picture, bonded round the corner
+				var zi: float = cz * (D * 0.5 - T * 0.5)
+				var ze: float = cz * (D * 0.5 + T * 0.5)
+				var x: float = cx * xo
+				var uv := func(z: float, y: float) -> Vector2: return Vector2((absf(z) + 0.37) / 4.0, 1.0 - y / m.vh)
+				var p := [Vector3(x, -0.04, zi), Vector3(x, -0.04, ze), Vector3(x, H, ze), Vector3(x, H, zi)]
+				var u := [uv.call(zi, -0.04), uv.call(ze, -0.04), uv.call(ze, H), uv.call(zi, H)]
+				var o := Vector3(float(cx), 0, 0)
+				m.col = tint
+				m.tri("wall", p[0], p[1], p[2], u[0], u[1], u[2], o)
+				m.tri("wall", p[0], p[2], p[3], u[0], u[2], u[3], o)
+				m.col = Color.WHITE
+			elif sty.corner == "quoins":
 				var courses := 6
 				var ch := H / courses
 				for i in courses:
@@ -1037,10 +1076,51 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 				var sh_c: Vector3 = c + along * sx * (WIN_W * 0.5 + 0.06 + WIN_W * 0.25) + out * (T * 0.5 + 0.03) + Vector3(0, (WIN_LO + WIN_HI) * 0.5, 0)
 				m.cbox(Transform3D(bs, sh_c), Vector3(WIN_W * 0.5, WIN_HI - WIN_LO + 0.04, 0.04), 0.01, sty.shutter, rr.randf())
 			m.cbox(Transform3D(bs, c + Vector3(0, WIN_LO + 0.02, 0)), Vector3(WIN_W - 0.08, 0.06, T * 0.5), 0.015, sty.frame, rr.randf())
+			# a town of potters puts its glaze on show: a jar or three on the sill, each its own size and green
+			if sty.get("jars", false):
+				var nj := rr.randi_range(1, 3)
+				for j in nj:
+					var jh := rr.randf_range(0.16, 0.26)
+					var jw := jh * rr.randf_range(0.55, 0.8)
+					var jx := (float(j) - (nj - 1) * 0.5) * (WIN_W / 3.2) + rr.randf_range(-0.05, 0.05)
+					m.col = Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.35)).lerp(Color(0.75, 0.9, 0.7), rr.randf() * 0.4)
+					var jc: Vector3 = c + along * jx + out * (T * 0.5 + 0.1 - jw * 0.5) + Vector3(0, WIN_LO + 0.015 + jh * 0.5, 0)
+					m.cbox(Transform3D(bs, jc), Vector3(jw, jh, jw), jw * 0.3, "iron", rr.randf())
+					m.cbox(Transform3D(bs, jc + Vector3(0, jh * 0.5 + 0.02, 0)), Vector3(jw * 0.55, 0.05, jw * 0.55), 0.01, "iron", rr.randf())
+				m.col = Color.WHITE
 	# The roof
 	m.col = Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.1))
 	var roof_top := _roof(m, xo, zo, H, pitch, float(sty.eave), float(sty.verge), sty.under, sty.cap, rr)
 	var roof_h := func(_x: float, z: float) -> float: return maxf(roof_top - H - absf(z) * pitch, 0.0)
+	if sty.get("weights", false):
+		# ropes over the ridge every metre or so, a stone hung from each end below the eave, to hold the thatch
+		var run := zo + float(sty.eave)
+		var slope := sqrt(run * run * (1.0 + pitch * pitch))
+		var eave_y := roof_top - run * pitch
+		var nr := maxi(2, int(2.0 * xo / 1.3))
+		for i in nr:
+			var rx := -xo + (i + 0.5) * 2.0 * xo / nr + rr.randf_range(-0.1, 0.1)
+			for s in [-1.0, 1.0]:
+				var mid := Vector3(rx, (roof_top + eave_y) * 0.5 + 0.03, s * run * 0.5)
+				m.cbox(Transform3D(Basis(Vector3.RIGHT, s * atan(pitch)), mid), Vector3(0.035, 0.035, slope), 0.01, "beam2", rr.randf())
+				var drop := rr.randf_range(0.15, 0.3)
+				m.cbox(Transform3D(Basis(), Vector3(rx, eave_y - drop * 0.5, s * (run + 0.02))), Vector3(0.025, drop, 0.025), 0.005, "beam2", rr.randf())
+				var sz := rr.randf_range(0.18, 0.26)
+				m.col = Color(0.55, 0.53, 0.5).darkened(rr.randf_range(0.0, 0.25))   # fieldstone, unwashed
+				m.cbox(Transform3D(Basis(Vector3.UP, rr.randf() * PI), Vector3(rx, eave_y - drop - sz * 0.4, s * (run + 0.02))), Vector3(sz, sz * 0.8, sz * 0.9), sz * 0.3, "quoin", rr.randf())
+				m.col = Color.WHITE
+	if sty.get("mourning", false):
+		# a swag of grey cloth bordered black over the door, and the tags of the house's dead on a cord by it
+		var oz := fz + T * 0.5 + 0.05
+		m.cbox(Transform3D(Basis(), Vector3(door_x, DOOR_H + 0.02, oz)), Vector3(DOOR_W + 0.4, 0.34, 0.025), 0.005, "cloth", rr.randf())
+		for sx in [-1.0, 1.0]:
+			m.cbox(Transform3D(Basis(Vector3.BACK, sx * 0.08), Vector3(door_x + sx * (DOOR_W * 0.5 + 0.12), DOOR_H - 0.45, oz)), Vector3(0.16, 0.7, 0.02), 0.005, "cloth", rr.randf())
+		var side := 1.0 if rr.randf() < 0.5 else -1.0
+		var tx := door_x + side * (DOOR_W * 0.5 + 0.38)
+		var nt := rr.randi_range(1, 4)
+		m.cbox(Transform3D(Basis(), Vector3(tx, 1.95 - nt * 0.09, oz - 0.02)), Vector3(0.012, nt * 0.18, 0.012), 0.003, "beam2")
+		for i in nt:
+			m.cbox(Transform3D(Basis(Vector3.BACK, rr.randf_range(-0.15, 0.15)), Vector3(tx, 1.88 - i * 0.18, oz - 0.01)), Vector3(0.07, 0.11, 0.012), 0.004, "boards_a", rr.randf())
 	# A chimney of the kit's stone for some, through the roof behind the ridge, sooted at its mouth
 	if rr.randf() < float(sty.chimney):
 		m.col = tint
