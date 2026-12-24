@@ -17222,3 +17222,63 @@ func debug_uirule() -> void:
 	Game.apply_display()
 	print("UIRULE all=%s off_sizes=%d" % [all_ok, off_total])
 	get_tree().quit()
+
+
+## Voices come from the speaker's head, never as flat sound: a recorded line plays from a 3D player on the
+## head of their figure, quieter and duller when they face away; a line with no recording is murmured from the
+## same place; with spoken voices off in Settings it is the murmur too.
+func debug_spoken() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var pid := "maud"
+	var vid := WVoices.of_person(pid)
+	var pd: Dictionary = WPlaces.PEOPLE[pid]
+	var tone := AudioStreamWAV.new()
+	tone.format = AudioStreamWAV.FORMAT_16_BITS
+	tone.mix_rate = 22050
+	var pcm := PackedByteArray()
+	pcm.resize(22050 * 2 * 2)
+	for i in 22050 * 2:
+		pcm.encode_s16(i * 2, int(8000.0 * sin(i * 0.05)))
+	tone.data = pcm
+	WVoices.test_clips[WVoices.clip_id(vid, WPlaces.words(str(pd.greet)))] = tone
+	Game.spoken_voices = true
+	ui.open_dialogue(pid)
+	await get_tree().process_frame
+	var v: WVoices = ui._voice
+	var e: Dictionary = people[pid]
+	var on_head: bool = v != null and is_instance_valid(e.fig) and v.get_parent() == (e.fig as Figure).head_node
+	var spoken: bool = v != null and v.spoken and v.playing and v.stream == tone
+	var flat := false
+	for n in ui.find_children("*", "AudioStreamPlayer", true, false):
+		if (n as AudioStreamPlayer).playing:
+			flat = true
+	# Facing: the same voice from in front and from behind
+	var node: Node3D = e.node
+	var cam := get_viewport().get_camera_3d()
+	var to := cam.global_position - node.global_position
+	node.rotation.y = atan2(to.x, to.z)
+	for i in 30:
+		v._place(1.0)
+	var front := v.volume_db
+	node.rotation.y += PI
+	for i in 30:
+		v._place(1.0)
+	var back := v.volume_db
+	var dull := v.attenuation_filter_cutoff_hz
+	# A line with no recording: murmured, from the head
+	ui._talk(str(pd.about))
+	await get_tree().process_frame
+	var murmur3d: bool = not v.spoken and v.playing and v.stream is AudioStreamWAV and v.stream != tone
+	# Spoken voices off: the greeting too is murmured
+	Game.spoken_voices = false
+	ui._talk(str(pd.greet))
+	await get_tree().process_frame
+	var off: bool = not v.spoken and v.playing
+	Game.spoken_voices = true
+	WVoices.test_clips.clear()
+	ui.close_all()
+	print("SPOKEN vid=%s head=%s spoken=%s flat=%s facing=%.1f dull=%d murmur3d=%s off=%s pieces=%s" % [vid, on_head, spoken,
+		flat, front - back, int(dull), murmur3d, off, WVoices.pieces("\"One.\"\n\nTwo\nlines.\n\n(Marked on your map.)")])
+	get_tree().quit()
+

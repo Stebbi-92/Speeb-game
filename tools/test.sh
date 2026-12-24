@@ -27,6 +27,7 @@ check() {   # name, call, then patterns that must all be in the output
 	if [ $ok = 1 ]; then echo "pass  $name  ${dt}s"; pass=$((pass+1)); else echo "FAIL  $name  ${dt}s   (log: $D/$name.log)"; fail=$((fail+1)); fi
 }
 check talkmenu   debug_talkmenu "TALKMENU people=[0-9]+ worst=[1-9] \\(.*\\) over=0" "TALKMENU fake pinned_first=true folded=true inside=5 flat=true group=true back=true"
+check spoken    debug_spoken   "SPOKEN vid=cinderwick.maud head=true spoken=true flat=false facing=[4-6]\\.[0-9] dull=[0-9]+ murmur3d=true off=true pieces=\\[\"One.\", \"Two lines.\"\\]"
 check uirule    debug_uirule   "UIRULE all=true off_sizes=0"
 check townsound  debug_townsound "TOWNSOUND village town=-1?[0-9] city=-(5[0-9]|60) crowd town=-(5[0-9]|60) city=-1?[0-9]" "TOWNSOUND smiths=[1-9][0-9]* forge day=true night=false"
 check take_all   debug_takeall  "TAKEALL asked=3 hide=3 meat=2 bone=6 satchel_gone=true" "TAKEALL full asked=1 still_there=true" "TIDY wood=12"
