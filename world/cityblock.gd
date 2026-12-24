@@ -96,6 +96,48 @@ func box(xf: Transform3D, size: Vector3, col: Color, solid := false, glow := fal
 		shapes.append([xf, size])
 
 
+## A box of a town kit's textured surface (part) with its picture laid on in the box's own frame, so it turns
+## with the box: u along the box's x (along z on its x faces) at um per metre from uoff; v down the face at um per
+## metre, or, given a strip (v0 < v1, fractions of the picture's height), stretched across that strip as the kit's
+## trim pieces are. col tints it.
+func sbox(xf: Transform3D, size: Vector3, col: Color, part: String, um := 1.0 / TEX_M, v0 := -1.0, v1 := -1.0, uoff := 0.0, solid := false) -> void:
+	var st := _part(part)
+	var h := size * 0.5
+	for a in 3:
+		var ua := 2 if a == 0 else 0
+		var va := 3 - a - ua
+		for sg in [-1.0, 1.0]:
+			var n := Vector3.ZERO
+			n[a] = sg
+			var pts: Array = []
+			var uv: Array = []
+			for d in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]:
+				var p := Vector3.ZERO
+				p[a] = sg * h[a]
+				p[ua] = d.x * h[ua]
+				p[va] = d.y * h[va]
+				pts.append(p)
+				var u := (p[ua] + h[ua]) * um + uoff
+				var t := (h[va] - p[va]) / size[va] if va == 1 else (p[va] + h[va]) / size[va]
+				uv.append(Vector2(u, v0 + t * (v1 - v0)) if v1 > v0 else Vector2(u, t * size[va] * um))
+			# order the corners as box() does ((b - a) x (c - a) along the face's normal); _quad winds them
+			var wn := (xf.basis * n).normalized()
+			var vs: Array = []
+			for p in pts:
+				vs.append(xf * p)
+			if (vs[1] - vs[0]).cross(vs[2] - vs[0]).dot(wn) < 0.0:
+				vs.reverse()
+				uv.reverse()
+			_quad(st, vs[0], vs[1], vs[2], vs[3], wn, col, uv)
+	if solid:
+		shapes.append([xf, size])
+
+
+## A flat quad of a kit's surface, its corners a, b, c, d (clockwise seen from n's side), uvs given.
+func squad(part: String, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, col: Color, uv: Array) -> void:
+	_quad(_part(part), a, b, c, d, n, col, uv)
+
+
 ## A pitched roof over a footprint w (across, along x) by d (along z), rising h from xf's origin, its ridge along x
 ## (turn xf to run it the other way). Overhang is already in w and d. Its gable ends are walled in wall_col.
 ## roof_part, wall_part: a town kit's surfaces for the slopes (slate laid down them) and the gables.

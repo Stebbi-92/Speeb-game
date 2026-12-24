@@ -67,15 +67,25 @@ func _ready() -> void:
 	for b in WCity.plan("hesk"):
 		if (b.c as Vector2).distance_to(at) < 34.0:
 			city._shell(blk, b)
-	blk.commit(city, city._m, city._gm, 0.0, WTownKit.mats("hesk") if city._kit else {})
+	blk.commit(city, city._m, city._gm, 0.0, city._kit_mats())
 	var a3 := Vector3(at.x, 0, at.y)
 	var tang := Vector3(-at.y, 0, at.x).normalized()
 	var views := {
+		"shop": [Vector3.ZERO, Vector3.ZERO],   # (set below, at the nearest shop front)
 		"street": [a3 + Vector3(0, 1.7, 0), a3 + tang * 20.0 + Vector3(0, 3.5, 0)],
 		"street2": [a3 + Vector3(0, 1.7, 0), a3 - tang * 20.0 + Vector3(0, 4.5, 0)],
 		"high": [a3 + Vector3(0, 22, 0) - Vector3(at.x, 0, at.y).normalized() * 18.0, a3 + Vector3(0, 0, 0)],
 		"close": [a3 + Vector3(0, 1.7, 0) + tang * 2.0, a3 + Vector3(at.x, 0, at.y).normalized() * 3.5 + tang * 5.0 + Vector3(0, 3.0, 0)],
 	}
+	if not city.shops.is_empty():
+		var sh: Array = city.shops[0]
+		for s2 in city.shops:
+			if (s2[0] as Vector3).distance_to(a3) < (sh[0] as Vector3).distance_to(a3):
+				sh = s2
+		var p: Vector3 = sh[0]
+		var f: Vector3 = sh[1]
+		views["shop"] = [p + f * 4.2 + f.cross(Vector3.UP) * 1.6 + Vector3(0, 1.6, 0), p + Vector3(0, 0.9, 0)]
+		views["counter"] = [p + f * 1.6 + Vector3(0, 2.0, 0), p + f * 0.3 + Vector3(0, 0.8, 0)]
 	var only := OS.get_environment("VIEWS").split(",", false)
 	for v in views:
 		if not only.is_empty() and not v in only:

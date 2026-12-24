@@ -13,6 +13,7 @@ extends RefCounted
 const STYLE := {
 	"cinderwick": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"hesk": {"parts": ["stone", "lime", "roof", "trim"], "vh": 4.0},
+	"shop": {"parts": ["cloth", "goods"], "vh": 4.0},   # (no town: the shops' awnings and goods, for every kit town)
 }
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
 const PX := 256.0         ## texels per metre, as painted

@@ -610,10 +610,104 @@ def rugs(out):
         rug(out, i)
 
 
+# ------------------------------------------------------------------ shop fronts (every kit town's shops)
+
+def shop_cloth(out):
+    """Awning canvas, 4 m by 4 m, tiling both ways: undyed and near white, so the shop's own dye (the vertex
+    colour) tints it, in broad stripes of full and half dye across u; the weave, sun-bleached folds and old rain
+    stains, a darker hem along v's ends."""
+    rng = np.random.default_rng(71)
+    h = w = 4 * PX
+    x = np.ones((h, 1)) * np.arange(w)[None, :]
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    stripe = ((x // (0.25 * PX)) % 2).astype(np.float32)
+    edge = np.abs(((x + 0.125 * PX) % (0.25 * PX)) - 0.125 * PX)   # distance to a stripe's seam
+    base = 0.95 - 0.22 * stripe
+    weave = (np.sin(x * np.pi / 1.5) * 0.5 + 0.5) * 0.5 + (np.sin(y * np.pi / 1.5) * 0.5 + 0.5) * 0.5
+    fade = noise(h, w, rng, 2.4, sx=4.0)        # bleached along the folds
+    stain = smooth(noise(h, w, rng, 2.0, sy=3.0), 0.62, 0.8)   # rain runs, down v
+    val = base * (0.9 + 0.1 * weave) * (0.92 + 0.12 * fade) * (1.0 - 0.22 * stain)
+    val *= np.where(edge < 3, 0.8, 1.0)          # the stitched seams
+    tint = np.stack([val, val * 0.97, val * 0.9], -1)   # canvas is a little warm even undyed
+    hgt = weave * 0.0006 + fade * 0.004 + np.where(edge < 3, -0.0012, 0.0)
+    rough = 0.85 + 0.1 * noise(h, w, rng, 2.0)
+    save(out, "cloth", tint, normal_from(hgt, 1.0), cavity(hgt, 6), rough)
+
+
+GOODS = ["salt", "turnips", "onions", "beans", "potatoes", "peppers", "cabbages", "bolts"]
+
+
+def shop_goods(out):
+    """What fills the shops' crates and baskets, seen from above: 8 tiles of 1 m (256 px) in a row of four by
+    two, each a heap that fills its tile (see GOODS): lumps of salt, turnips, onions, beans, potatoes, dried
+    peppers, cabbages and a heap of iron bolts and nails, each piece rounded and shaded by its own height."""
+    rng = np.random.default_rng(72)
+    T = PX
+    alb = np.zeros((2 * T, 4 * T, 3), np.float32)
+    hgt = np.zeros((2 * T, 4 * T), np.float32)
+    rough = np.ones((2 * T, 4 * T), np.float32) * 0.7
+    metal = np.zeros((2 * T, 4 * T), np.float32)
+    kinds = {   # radius px (lo, hi), colours, squash (y/x), roughness, metal, count
+        "salt": ((14, 30), [hexc("#D8D2C4"), hexc("#C9C1B0"), hexc("#E2DDD2")], 0.8, 0.8, 0, 160),
+        "turnips": ((22, 30), [hexc("#E6DCCB"), hexc("#D9C9B8")], 1.0, 0.55, 0, 90),
+        "onions": ((18, 26), [hexc("#B8822F"), hexc("#A56F27"), hexc("#C79445")], 1.0, 0.45, 0, 120),
+        "beans": ((5, 8), [hexc("#8A5A3A"), hexc("#6E4630"), hexc("#A7724A"), hexc("#D8CBB0")], 0.6, 0.5, 0, 1800),
+        "potatoes": ((16, 26), [hexc("#9C7E57"), hexc("#8B6E4A"), hexc("#A88B63")], 0.75, 0.8, 0, 120),
+        "peppers": ((7, 11), [hexc("#8E2A1C"), hexc("#7A2216"), hexc("#A53A22")], 0.35, 0.4, 0, 1100),
+        "cabbages": ((32, 44), [hexc("#6F8A4A"), hexc("#7F9A55"), hexc("#5E7A3E")], 1.0, 0.6, 0, 45),
+        "bolts": ((5, 10), [hexc("#4A4642"), hexc("#5A544C"), hexc("#6B4A36")], 0.4, 0.45, 1, 1800),
+    }
+    yy, xx = np.mgrid[0:T, 0:T].astype(np.float32)
+    for i, name in enumerate(GOODS):
+        (rlo, rhi), cols, sq, ro, me, n = kinds[name]
+        oy, ox = (i // 4) * T, (i % 4) * T
+        ta = np.ones((T, T, 3), np.float32) * (cols[0] * 0.3)   # the gaps between, in shadow
+        th = np.zeros((T, T), np.float32)
+        for _ in range(n):
+            r = rng.uniform(rlo, rhi)
+            cx, cy = rng.uniform(0, T), rng.uniform(0, T)
+            ang = rng.uniform(0, np.pi)
+            lift = rng.uniform(0, 0.4) * r / PX
+            x0, x1 = int(max(cx - r - 2, 0)), int(min(cx + r + 2, T))
+            y0, y1 = int(max(cy - r - 2, 0)), int(min(cy + r + 2, T))
+            if x1 <= x0 or y1 <= y0:
+                continue
+            dx = xx[y0:y1, x0:x1] - cx
+            dy = yy[y0:y1, x0:x1] - cy
+            u = dx * np.cos(ang) + dy * np.sin(ang)
+            v = (-dx * np.sin(ang) + dy * np.cos(ang)) / sq
+            d2 = (u * u + v * v) / (r * r)
+            if name == "salt":
+                d2 = np.maximum(np.abs(u), np.abs(v)) ** 2 / (r * r) * 0.7 + d2 * 0.3   # blocky lumps
+            inside = d2 < 1.0
+            z = np.sqrt(np.clip(1.0 - d2, 0, 1)) * r / PX * 0.8 + lift
+            top = inside & (z > th[y0:y1, x0:x1])
+            c = cols[rng.integers(len(cols))] * rng.uniform(0.88, 1.08)
+            shade = 0.55 + 0.45 * np.sqrt(np.clip(1.0 - d2, 0, 1))
+            col = c[None, None, :] * shade[..., None]
+            if name == "cabbages":
+                vein = np.abs(np.sin(np.arctan2(v, u) * 7 + np.sqrt(d2) * 4)) < 0.12
+                col = np.where(vein[..., None], col * 1.25, col)
+            if name == "turnips":   # purple shoulders
+                col = mix(col, hexc("#7A3E68") * shade[..., None], np.clip((np.sqrt(d2) - 0.55) * 2.5, 0, 1) * (v < 0))
+            if name == "onions":    # papery lines
+                col = col * (0.95 + 0.05 * np.sin(u / r * 9.0))[..., None]
+            blk = ta[y0:y1, x0:x1]
+            blk[top] = col[top]
+            th[y0:y1, x0:x1] = np.where(top, z, th[y0:y1, x0:x1])
+        ta *= (0.9 + 0.15 * noise(T, T, rng, 2.0))[..., None]
+        alb[oy:oy + T, ox:ox + T] = ta
+        hgt[oy:oy + T, ox:ox + T] = th
+        rough[oy:oy + T, ox:ox + T] = ro
+        metal[oy:oy + T, ox:ox + T] = me * (th > 0.001)
+    save(out, "goods", alb, normal_from(hgt, 1.0), cavity(hgt, 5), rough, metal)
+
+
 TOWNS = {
     "cinderwick": [cinder_wall, cinder_roof, cinder_trim],
     "hesk": [hesk_stone, hesk_lime, hesk_roof, hesk_trim],
-    "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
+    "rugs": [rugs],
+    "shop": [shop_cloth, shop_goods],   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
 }
 
 
