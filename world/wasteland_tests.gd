@@ -12682,7 +12682,9 @@ func debug_greattown() -> void:
 	await get_tree().create_timer(40.0, false).timeout   # the first wave (and its stragglers)
 	var in_town := 0
 	for e in enemies:
-		if is_instance_valid(e) and e.is_alive() and settlement_at(e.global_position, TOWN_SAFE) != "":
+		# (the great raid's own: on the great night the night also comes to the town's wall by design, WTowns 0.41,
+		# and those foes are meant to come in)
+		if is_instance_valid(e) and e.is_alive() and e.has_meta("great") and settlement_at(e.global_position, TOWN_SAFE) != "":
 			in_town += 1
 	var spawned_in := int(great.get("spawned", 0))
 	# Out of the gates: the next wave finds the pilgrim in the open
@@ -15336,9 +15338,11 @@ func debug_fargear() -> void:
 	var want: Array = ["whalebone_stock", "ice_iron_barrel", "horn_grip", "lens_sight", "dome_receiver"]
 	arms.parts[g] = want.duplicate()
 	arms.mounts[g] = want.duplicate()
-	arms.grade[g + "/whalebone_stock"] = WArms.roll_grade(2)
+	# (what the parts themselves do, before the stock's grade: a grade's random traits may be Ready or Steady,
+	# which push aim and kick on their own)
 	var after: Dictionary = WArms.mods(arms, g)
 	var changed: bool = after.kick < before.kick and after.range > before.range and after.aim < before.aim
+	arms.grade[g + "/whalebone_stock"] = WArms.roll_grade(2)
 	var model: Node3D = player.weapon._build(g, want)
 	var shown := {}
 	for c in model.get_children():
