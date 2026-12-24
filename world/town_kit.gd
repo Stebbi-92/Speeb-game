@@ -712,25 +712,26 @@ static func hesk_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: f
 	m.col = Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.08))
 	var roof_top := _roof(m, xo, zo, top, HK_PITCH, 0.35, 0.25, "boards_b", "iron", rr)
 	var roof_h := func(_x: float, z: float) -> float: return maxf(roof_top - top - absf(z) * HK_PITCH, 0.0)
-	# Chimneys of dressed stone, soot-streaked, through the roof behind the ridge; a pot of iron on each
+	# Chimneys of dressed stone, soot-streaked: a stack up the inside of a gable wall from the upper floor (away
+	# from the stair's head) and out through the ridge; a pot of iron on each
 	m.col = stone
-	var nch := 1 if rr.randf() < 0.6 else (2 if W > 7.0 else 1)
+	var nch := 2 if W > 7.0 and rr.randf() < 0.4 else 1
 	for ci in nch:
-		var cx := rr.randf_range(-W * 0.3, W * 0.3) if nch == 1 else (W * 0.5 - 1.0) * (1.0 if ci == 0 else -1.0)
-		var cz := -D * 0.2
-		var foot := top - 0.2
-		var head := top + float(roof_h.call(cx, cz + 0.4)) + 1.0
+		var cx := (-s if ci == 0 else s) * (W * 0.5 - T * 0.5 - 0.3)
+		var cz := 0.0
+		var foot := HK_FLOOR
+		var head := roof_top + 0.9
 		var nc := int(ceil((head - foot) / 0.45))
 		for i in nc:
 			var y := foot + (i + 0.5) * (head - foot) / nc
 			var soot := clampf(float(i - nc + 4) / 4.0, 0.0, 1.0)
 			m.col = stone.darkened(0.5 * soot)
-			m.cbox(Transform3D(Basis(), Vector3(cx, y, cz)), Vector3(0.8, (head - foot) / nc - 0.01, 0.6), 0.02, "quoin" if i % 2 else "quoin2", rr.randf())
+			m.cbox(Transform3D(Basis(), Vector3(cx, y, cz)), Vector3(0.6, (head - foot) / nc - 0.01, 0.8), 0.02, "quoin" if i % 2 else "quoin2", rr.randf())
 		m.col = stone.darkened(0.45)
-		m.cbox(Transform3D(Basis(), Vector3(cx, head + 0.05, cz)), Vector3(0.92, 0.1, 0.72), 0.02, "quoin")
+		m.cbox(Transform3D(Basis(), Vector3(cx, head + 0.05, cz)), Vector3(0.72, 0.1, 0.92), 0.02, "quoin")
 		m.col = Color.WHITE
 		m.cbox(Transform3D(Basis(), Vector3(cx, head + 0.25, cz)), Vector3(0.22, 0.3, 0.22), 0.03, "iron", rr.randf())
-		fb_box(fb, Vector3(0.8, head - foot, 0.6), Vector3(cx, (head + foot) * 0.5, cz))
+		fb_box(fb, Vector3(0.6, head - foot, 0.8), Vector3(cx, (head + foot) * 0.5, cz))
 		if w._town_smokes < 3:
 			w._town_smokes += 1
 			w._smoke(n.position + Vector3(cx, head + 0.5, cz).rotated(Vector3.UP, n.rotation.y))
