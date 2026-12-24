@@ -37,6 +37,15 @@ th{color:var(--dim);font-weight:500}
 #toast{position:fixed;bottom:1em;left:50%;transform:translateX(-50%);background:#2d2418;border:1px solid var(--gold);padding:.5em 1em;border-radius:6px;display:none;max-width:90vw;z-index:5}
 ol li{margin:.3em 0}code{background:#0e0c09;padding:0 .3em;border-radius:3px}
 .row{display:flex;gap:.6em;flex-wrap:wrap;align-items:center}
+.badge{display:inline-block;min-width:1.5em;padding:0 .4em;margin-left:.35em;border-radius:9px;background:var(--gold);color:#1a140c;font-size:.78em;font-weight:600;text-align:center}
+table.pick{table-layout:fixed}table.pick td,table.pick th{padding:.45em .4em}
+table.pick th.cand{text-align:center}table.pick th.cand.auto{color:var(--gold)}
+table.pick td.line{width:30%;color:var(--dim);font-size:.92em}
+table.pick td.playing{background:#2a2216}
+button.b.pickbtn{display:block;width:100%;margin:.3em 0 0;padding:.5em;font-weight:600;background:#4a3a1c;border-color:var(--gold)}
+.chips{display:flex;flex-wrap:wrap;gap:.35em;margin:.3em 0}.chip{border:1px solid var(--line);border-radius:14px;padding:.15em .7em;cursor:pointer;background:none;color:var(--ink);font:inherit;font-size:.9em}
+.chip.on{border-color:var(--gold);background:#3b3125}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 .35em;font-size:.82em;color:var(--dim)}
 </style>
 <header>
   <h1>Brelm voices</h1>
@@ -60,14 +69,38 @@ ol li{margin:.3em 0}code{background:#0e0c09;padding:0 .3em;border-radius:3px}
     <p class="dim" style="margin:.4em 0 0">Start carries on from where it stopped. Pause and Stop take effect after the clip it is on, and nothing recorded is lost. It works the same if you started it from run_renderer.bat. It restarts itself after a crash or a hang, and keeps the PC awake while it works.</p>
   </div>
   <div id="stages"></div>
+  <div class="card">
+    <h2>New lines</h2>
+    <p class="dim">When the game gets new lines or people, Claude updates the list of lines on GitHub. This brings it in from your speeb-game copy (set on the Upload tab); nothing there changes. It works while recording: new voices come to the Approve tab, new lines are recorded, lines whose words changed are recorded again, and recordings of lines that went away are left out of the pack.</p>
+    <div class="row"><button class="b go" id="getlines">Get new lines from GitHub</button><span class="dim" id="getnote"></span></div>
+  </div>
   <div class="card"><h2>What it's doing</h2><pre id="log"></pre></div>
+</section>
+
+<section class="tab" id="t-approve">
+  <div class="card">
+    <h2>Approving voices</h2>
+    <div class="bar"><i id="abar" style="width:0"></i></div>
+    <div id="around"></div>
+    <p class="dim" style="margin:.4em 0 0">Each candidate says its design line and some of the person's real lines, the way they'd be recorded (a shout where they have one). Pick the one that sounds most like a real person. A pick is recorded straight away, even while the renderer runs. Keys: <kbd>1</kbd>–<kbd>3</kbd> pick, <kbd>A</kbd> play everything, <kbd>S</kbd> skip, <kbd>B</kbd> back, <kbd>N</kbd> none of these.</p>
+  </div>
+  <div class="card" id="avoice"></div>
+  <div class="card" id="aback" style="display:none">
+    <h2>None of these: send it back</h2>
+    <p class="dim">What's wrong? Some choices add a few words to the description, which you can still change. New candidates are designed next, even if the renderer is running.</p>
+    <div class="chips" id="achips"></div>
+    <label>Description for the new candidates</label><textarea id="adesc" rows="3"></textarea>
+    <label>A note for yourself <small>(optional, kept with the voice)</small></label><input id="anote" style="width:100%">
+    <div class="row" style="margin-top:.6em"><button class="b go" id="asend">Send back for new candidates</button><button class="b" id="acancel">Cancel</button></div>
+  </div>
+  <div class="card"><h2>Picked this session</h2><div id="apicked" class="dim">None yet.</div></div>
 </section>
 
 <section class="tab" id="t-voices">
   <div class="card">
     <div class="row">
       <label style="margin:0">Stage <select id="vstage"></select></label>
-      <label style="margin:0">Show <select id="vfilter"><option value="">everyone</option><option value="designed">waiting for you</option><option value="approved">approved</option><option value="new">to design</option><option value="edited">edited</option></select></label>
+      <label style="margin:0">Show <select id="vfilter"><option value="">everyone</option><option value="designed">waiting for you</option><option value="approved">approved</option><option value="new">to design</option><option value="edited">edited</option><option value="changed">description changed since approved</option></select></label>
       <input id="vsearch" placeholder="Find a name" style="flex:1;min-width:160px">
       <button class="b go" id="approveall">Approve every pick</button>
     </div>
@@ -149,7 +182,7 @@ ol li{margin:.3em 0}code{background:#0e0c09;padding:0 .3em;border-radius:3px}
     <h2>How it works</h2>
     <ol>
       <li><b>Stage 1</b> is the people heard most and everyone with a talk window. <b>Stage 2</b>, everyone else, starts only once stage 1 is marked uploaded.</li>
-      <li>Each new voice is <b>designed</b> from its written description: three candidates. You approve one on the Voices tab.</li>
+      <li>Each new voice is <b>designed</b> from its written description: three candidates, each also saying a few of the person's real lines. You pick one on the Approve tab while it goes on working. With nothing else left to do it waits for your picks instead of stopping.</li>
       <li>Every line is then <b>recorded</b> in that voice, checked by a speech recogniser, and retried up to three times if the words come out wrong.</li>
       <li>Progress is saved after every clip. Stop and start whenever you like; closing this window stops a running job too.</li>
       <li>Only one job runs at a time, because they all use the graphics card. Don't also run run_renderer.bat while this page is recording.</li>
@@ -185,9 +218,9 @@ async function act(what, d = {}) {
 }
 
 // ---- tabs
-const TABS = [["progress", "Progress"], ["voices", "Voices"], ["settings", "Settings"], ["compare", "Compare"], ["samples", "Samples"], ["upload", "Upload"], ["help", "Help"]];
+const TABS = [["progress", "Progress"], ["approve", "Approve"], ["voices", "Voices"], ["settings", "Settings"], ["compare", "Compare"], ["samples", "Samples"], ["upload", "Upload"], ["help", "Help"]];
 let tab = location.hash.slice(1) || "progress";
-for (const [k, n] of TABS) $("#nav").append(el("button", {text: n, "data-t": k, onclick: () => show(k)}));
+for (const [k, n] of TABS) $("#nav").append(el("button", {text: n, "data-t": k, onclick: () => show(k)}, k === "approve" ? el("span", {class: "badge", id: "abadge", style: "display:none"}) : null));
 function show(k) {
   tab = k; location.hash = k;
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.t === k));
@@ -219,14 +252,15 @@ async function refresh() {
   $("#pausebtn").disabled = !busy; $("#stopnow").disabled = !j.running;
   const lb = $("#livebox"); lb.textContent = "";
   if (busy && L.phase) {
-    const what = {recording: "Recording", designing: "Designing a voice", comparing: "Comparing", samples: "Making samples", paused: "Paused", starting: "Loading the model", recycling: "Handing over to a fresh process", hung: "Restarting after a hang"}[L.phase] || L.phase;
+    const what = {recording: "Recording", designing: L.trial ? "Trial lines for a new voice" : "Designing a voice", waiting: `Waiting for you: ${L.waiting} voice(s) to approve on the Approve tab`, comparing: "Comparing", samples: "Making samples", paused: "Paused", starting: "Loading the model", recycling: "Handing over to a fresh process", hung: "Restarting after a hang"}[L.phase] || L.phase;
     const age = Math.round(Date.now() / 1000 - (L.at || 0));
     lb.append(...[el("div", {}, el("b", {text: what}), L.voice ? ` · ${L.voice}` : "", L.take ? el("small", {text: `  try ${L.take} of ${L.takes}`}) : null, el("small", {text: `  · ${age}s on this`})),
       L.text ? el("div", {class: "dim", text: `“${L.text}”`}) : null,
       L.reason ? el("div", {class: "warn", text: L.reason}) : null].filter(Boolean));
   }
   if (L.phase === "crashed" && L.error) lb.append(el("div", {class: "bad", text: "Last error: " + L.error}));
-  $("#jobnote").textContent = S.review_waiting ? `${S.review_waiting} voice(s) wait for your approval on the Voices tab.` : "";
+  $("#jobnote").textContent = S.review_waiting ? `${S.review_waiting} voice(s) wait for your approval on the Approve tab.` : "";
+  const bd = $("#abadge"); bd.textContent = S.review_waiting || ""; bd.style.display = S.review_waiting ? "" : "none";
   document.querySelectorAll("[data-job]").forEach(b => b.disabled = busy);
   $("#stopbtn").disabled = !busy;
   const box = $("#stages"); box.textContent = "";
@@ -248,6 +282,12 @@ async function refresh() {
 }
 setInterval(refresh, 2000);
 
+$("#getlines").addEventListener("click", async () => {
+  $("#getnote").textContent = "Fetching…";
+  const j = await act("get-lines");
+  $("#getnote").textContent = j.error ? "" : (j.code && j.code.length ? `The renderer's own files changed on GitHub too (${j.code.join(", ")}): ask Claude to update them when it's stopped.` : "");
+});
+
 // ---- voices
 let V = [];
 async function loadVoices() {
@@ -260,7 +300,7 @@ async function loadVoices() {
 }
 function drawVoices() {
   const f = $("#vfilter").value, q = $("#vsearch").value.toLowerCase(), box = $("#vlist"); box.textContent = "";
-  const list = V.filter(v => (!f || (f === "edited" ? v.edited : v.state === f)) && (!q || (v.name + " " + v.id).toLowerCase().includes(q)));
+  const list = V.filter(v => (!f || (f === "edited" ? v.edited : f === "changed" ? v.changed : v.state === f)) && (!q || (v.name + " " + v.id).toLowerCase().includes(q)));
   box.append(el("div", {class: "dim", text: `${list.length} of ${V.length} voices`}));
   for (const v of list.slice(0, 150)) {
     const desc = el("textarea", {rows: 2}); desc.value = v.description;
@@ -272,7 +312,7 @@ function drawVoices() {
     for (const b of v.before) cands.append(el("div", {class: "cand"}, el("b", {text: "Earlier voice"}), audio(b),
       el("button", {class: "b", text: "Go back to this", onclick: () => confirm("Use this earlier voice again? Its lines are recorded again.") && act("restore", {id: v.id, file: b})})));
     box.append(el("div", {class: "voice"},
-      el("h3", {text: v.name + (v.title ? `, ${v.title}` : "")}, el("span", {class: "tag " + v.state, text: v.state}), v.edited ? el("span", {class: "tag", text: "edited"}) : null,
+      el("h3", {text: v.name + (v.title ? `, ${v.title}` : "")}, el("span", {class: "tag " + v.state, text: v.state}), v.edited ? el("span", {class: "tag", text: "edited"}) : null, v.changed ? el("span", {class: "tag waiting", text: "description changed since approved"}) : null,
         el("small", {text: `  ${v.id} · ${v.done}/${v.lines} lines`})),
       v.line ? el("div", {class: "dim", text: `“${v.line}”`}) : null, cands,
       el("label", {text: "Description"}), desc,
@@ -292,6 +332,7 @@ const SETS = [["steps", "Steps", "number", "Diffusion steps: more is smoother an
   ["cfg", "Guidance", "number", "How hard it holds to the description and voice (1.0 to 3.0; 2.0 normal, lower is looser)."],
   ["hifi", "Hi-Fi cloning", "checkbox", "Clone plain lines with the reference's exact words too. Shouted and styled lines never use it."],
   ["candidates", "Candidates per new voice", "number", "How many designs you choose between."],
+  ["trials", "Trial lines per candidate", "number", "How many of the person's real lines each candidate also says on the Approve tab (2 normal, 0 none). Each adds a recording per candidate."],
   ["takes", "Tries per line", "number", "How often a line is retried when the word check fails."],
   ["pass", "Word check", "number", "How closely the heard words must match (0.90 normal)."]];
 let setLoaded = false;
@@ -384,8 +425,131 @@ $("#gitpush").addEventListener("click", async () => {
   const j = await act("git", {stage: Number($("#upstage").value)}); const o = $("#gitout"); o.style.display = "block"; o.textContent = j.out || j.error;
 });
 
+// ---- approve: one voice at a time, its candidates side by side
+let Q = null, AV = {}, acur = "", askip = new Set(), ahist = [], apicked = [], ACOLS = [];
+const CHIPS = [["Too robotic", "Natural and unpolished, with real breath and small hesitations, like a person talking, not a narrator."],
+  ["Too polished", "Plain, rough everyday speech, nothing performed."], ["Too young", "Sounds older, more worn."], ["Too old", "Sounds younger and lighter."],
+  ["Too deep", "A lighter, higher voice."], ["Too high", "A lower, deeper voice."], ["Too flat", "Feeling in it; the voice moves."],
+  ["Too much", "Quieter and more held back."], ["Wrong sex", ""], ["Words garbled", ""]];
+async function loadQueue(keep) {
+  Q = await get("/api/queue");
+  const c = Q.counts, total = c.approved + c.designed + c.new + c.waiting;
+  $("#abar").style.width = (total ? 100 * c.approved / total : 0) + "%";
+  const r = $("#around"); r.textContent = "";
+  r.append(el("div", {}, el("b", {text: `${c.approved} of ${total} voices approved`}), ` · ${c.designed} waiting for you · ${c.new} still to design` + (c.new && Q.design_secs_left ? ` (about ${fmt(Q.design_secs_left)} of designing in this stage)` : "") + (c.waiting ? ` · ${c.waiting} waiting for voice facts` : "")));
+  for (const [st, x] of Object.entries(Q.stages)) r.append(el("div", {class: "dim", text: `Stage ${st}: ${x.approved} approved, ${x.designed} waiting for you, ${x.new} to design` + (x.waiting ? `, ${x.waiting} waiting for facts` : "")}));
+  if (Q.designing) r.append(el("div", {class: "ok", text: `Designing now: ${Q.designing}. It appears here when its candidates are ready.`}));
+  if (Q.waiting_run) r.append(el("div", {class: "warn", text: "The renderer has nothing else to do: it's waiting for your picks."}));
+  if (Q.ids.some(id => !AV[id])) for (const st of Object.keys(Q.stages)) for (const v of await get("/api/voices?stage=" + st)) AV[v.id] = v;
+  if (!keep || !Q.ids.includes(acur)) nextVoice();
+  else if (!$("#avoice").childElementCount) drawAVoice();
+}
+function nextVoice() {
+  const list = Q.ids.filter(id => !askip.has(id));
+  if (!list.length && askip.size) { askip.clear(); return nextVoice(); }
+  acur = list.find(id => id !== acur) || list[0] || "";
+  drawAVoice();
+}
+function stopAll() { document.querySelectorAll("#avoice audio").forEach(a => { a.onended = null; a.pause(); a.currentTime = 0; }); document.querySelectorAll("td.playing").forEach(t => t.classList.remove("playing")); }
+function playSeq(auds) {
+  stopAll(); let i = 0;
+  const go = () => { document.querySelectorAll("td.playing").forEach(t => t.classList.remove("playing")); if (i >= auds.length) return; const a = auds[i++]; a.closest("td")?.classList.add("playing"); a.onended = go; a.play().catch(go); };
+  go();
+}
+function drawAVoice() {
+  const box = $("#avoice"); box.textContent = ""; $("#aback").style.display = "none"; ACOLS = [];
+  const v = AV[acur];
+  if (!acur || !v) {
+    const more = Q && Q.counts.new;
+    box.append(el("h2", {text: more ? "Nothing to pick yet" : "Nothing waiting for you"}),
+      el("p", {class: "dim", text: more ? "New voices appear here as their candidates are designed (this page checks every 10 seconds). Press Start on Progress if the renderer isn't running." : "Every designed voice has its pick."}));
+    return;
+  }
+  const pos = Q.ids.indexOf(acur) + 1;
+  box.append(el("div", {class: "row"}, el("h2", {style: "margin:0", text: v.name + (v.title ? `, ${v.title}` : "")}),
+    el("span", {class: "tag", text: `${v.town || v.kind} · stage ${v.stage} · ${v.lines} lines`}), el("span", {class: "dim", style: "margin-left:auto", text: `${pos} of ${Q.ids.length} waiting`})),
+    el("p", {style: "margin:.4em 0", text: v.description}),
+    ...v.notes.map(n => el("div", {class: "warn", text: `Sent back before: ${n.why.join(", ") || "no reason given"}${n.note ? ` · ${n.note}` : ""}`})));
+  const n = v.candidates.length, t = el("table", {class: "pick"});
+  ACOLS = Array.from({length: n}, () => []);
+  const head = el("tr", {}, el("th", {text: "Line"}));
+  for (let k = 0; k < n; k++) head.append(el("th", {class: "cand" + (v.chosen === k + 1 ? " auto" : "")},
+    `Candidate ${k + 1}`, v.chosen === k + 1 ? el("small", {text: " (clearest words)"}) : null,
+    el("div", {}, el("button", {class: "b", text: "▶ Play its lines", onclick: () => playSeq(ACOLS[k])}))));
+  t.append(head);
+  const rows = [{text: v.line, style: "", files: v.candidates, design: true}, ...v.trials];
+  for (const row of rows) {
+    const tr = el("tr", {}, el("td", {class: "line"}, row.style ? el("span", {class: "tag", text: row.style.slice(0, 40)}) : row.design ? el("span", {class: "tag", text: "design line"}) : null, el("div", {text: `“${row.text}”`})));
+    for (let k = 0; k < n; k++) {
+      const f = row.files[k], a = f ? audio(f) : null;
+      if (a) { a.preload = "auto"; ACOLS[k].push(a); }
+      tr.append(el("td", {}, a || el("small", {text: "not made"})));
+    }
+    t.append(tr);
+  }
+  const picks = el("tr", {}, el("td", {}));
+  for (let k = 0; k < n; k++) picks.append(el("td", {}, el("button", {class: "b pickbtn", text: `Pick ${k + 1}`, onclick: () => pick(k + 1)})));
+  t.append(picks);
+  box.append(t);
+  if (!v.trials.length) box.append(el("p", {class: "dim", text: "This voice was designed before trial lines existed: they're made on the next start."}));
+  box.append(el("div", {class: "row", style: "margin-top:.6em"},
+    el("button", {class: "b", text: "▶ Play everything", onclick: playAll}),
+    el("button", {class: "b stop", text: "None of these…", onclick: openBack}),
+    el("button", {class: "b", text: "Skip for now", onclick: skip}),
+    ahist.length ? el("button", {class: "b", text: "Back", onclick: back}) : null));
+}
+function playAll() { playSeq(ACOLS.flat()); }
+async function pick(k) {
+  const v = AV[acur]; if (!v) return; stopAll();
+  const j = await act("approve", {id: v.id, n: k});
+  if (j.error) return;
+  apicked.unshift({id: v.id, name: v.name, k}); drawPicked();
+  toast(`${v.name}: candidate ${k}. ` + (S?.job?.running || S?.job?.outside ? "Their lines are recorded within a minute." : "Press Start on Progress to record them."));
+  ahist.push(acur); Q.ids = Q.ids.filter(x => x !== v.id); nextVoice(); loadQueue(true);
+}
+function skip() { stopAll(); askip.add(acur); ahist.push(acur); nextVoice(); }
+function back() {
+  stopAll(); const p = ahist.pop();
+  if (p && Q.ids.includes(p)) { askip.delete(p); acur = p; drawAVoice(); } else if (p) toast("That one is picked already: undo it under Picked this session.");
+}
+function drawPicked() {
+  const b = $("#apicked"); b.textContent = ""; if (!apicked.length) { b.textContent = "None yet."; return; }
+  for (const p of apicked.slice(0, 30)) b.append(el("div", {class: "row"}, el("span", {text: `${p.name}: candidate ${p.k}`}),
+    el("button", {class: "b", text: "Undo", onclick: async () => {
+      const j = await act("unapprove", {id: p.id}); if (j.error) return;
+      apicked = apicked.filter(x => x !== p); drawPicked(); delete AV[p.id];
+      await loadQueue(true); acur = p.id; drawAVoice(); }})));
+}
+function openBack() {
+  const v = AV[acur]; if (!v) return;
+  $("#aback").style.display = ""; $("#adesc").value = v.description; $("#anote").value = "";
+  const c = $("#achips"); c.textContent = "";
+  for (const [name, add] of CHIPS) c.append(el("button", {class: "chip", text: name, onclick: e => {
+    const on = e.target.classList.toggle("on");
+    if (add) { const d = $("#adesc"); d.value = on ? (d.value.trim() + " " + add).trim() : d.value.replace(" " + add, "").replace(add, "").trim(); }
+  }}));
+  $("#aback").scrollIntoView({behavior: "smooth"});
+}
+$("#acancel").addEventListener("click", () => $("#aback").style.display = "none");
+$("#asend").addEventListener("click", async () => {
+  const v = AV[acur]; if (!v) return;
+  const why = [...document.querySelectorAll("#achips .chip.on")].map(c => c.textContent);
+  const j = await act("send-back", {id: v.id, why, description: $("#adesc").value, note: $("#anote").value});
+  if (j.error) return;
+  delete AV[v.id]; Q.ids = Q.ids.filter(x => x !== v.id); nextVoice(); loadQueue(true);
+});
+document.addEventListener("keydown", e => {
+  if (tab !== "approve" || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
+  const v = AV[acur], k = e.key.toLowerCase();
+  if (v && /^[1-9]$/.test(k) && Number(k) <= v.candidates.length) pick(Number(k));
+  else if (k === "s" && v) skip(); else if (k === "b") back(); else if (k === "n" && v) openBack(); else if (k === "a" && v) playAll();
+  else return;
+  e.preventDefault();
+});
+setInterval(() => { if (tab === "approve") loadQueue(true); }, 10000);
+
 function loadTab() {
-  if (tab === "voices") loadVoices(); else if (tab === "settings") { setLoaded = false; loadSettings(); }
+  if (tab === "approve") loadQueue(true); else if (tab === "voices") loadVoices(); else if (tab === "settings") { setLoaded = false; loadSettings(); }
   else if (tab === "compare") loadAB(); else if (tab === "samples") loadSamples(); else if (tab === "upload") loadUpload();
 }
 window.addEventListener("hashchange", () => { const k = location.hash.slice(1); if (k && k !== tab) show(k); });

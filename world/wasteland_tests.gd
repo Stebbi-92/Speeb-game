@@ -17940,6 +17940,56 @@ func debug_chatter() -> void:
 	get_tree().quit()
 
 
+## Testing aid: every way the found can speak has its recording named in the voices' manifest: for many "find"
+## quests (every sort, many givers and places), each piece of each line, filled in as WLost fills it, is a line of
+## that sort's voice. And at home they keep the voice they spoke in out in the waste.
+func debug_lostvoice() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var have := {}
+	var m = JSON.parse_string(FileAccess.get_file_as_string("res://tools/voices/manifest.json"))
+	for l in m.lines:
+		have[str(l.id)] = true
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var checked := 0
+	var missing: Array = []
+	var sorts := {}
+	for t in 300:
+		var k: String = WPlaces.SETTLEMENTS.keys()[t % WPlaces.SETTLEMENTS.size()]
+		var o: Dictionary = quests._make_offer(k, r)
+		if o.kind != "find":
+			continue
+		var qid := "q%d" % (2000 + t)
+		var sort := WLost.sort_of(qid)
+		sorts[sort] = true
+		var s: Dictionary = {}
+		for st in o.steps:
+			if str(st.get("t", "")) == "find":
+				s = st
+		var at := Vector3(r.randf_range(-900, 900), 0, r.randf_range(-900, 900))
+		var q2: Dictionary = o.duplicate()
+		q2.id = qid
+		var f := WLost.fills_for(self, q2, s, at)
+		var w: Dictionary = WLost.WORDS[sort]
+		var texts: Array = [w.hail, w.bye] + w.home + WLost.HOME_ALL
+		for b in w.beats:
+			texts.append(b[0])
+		if w.has("bind"):
+			texts.append(w.bind)
+		for tx in texts:
+			for p in WVoices.pieces(WLost.fill(str(tx), f)):
+				checked += 1
+				if not have.has(WVoices.clip_id("lost." + sort, p)):
+					missing.append(p)
+	var tf := WTownsfolk.new().setup(self, player.global_position + Vector3(3, 0, 0), 2.0, 99)
+	tf.voice_id = "lost.hiding"
+	tf.lines = ["You walked straight in. I still think about that."]
+	add_child(tf)
+	var home_voice: bool = tf._voice.voice == "lost.hiding" and tf.crowd.is_empty()
+	print("LOSTVOICE sorts=%d checked=%s missing=%d home_voice=%s %s" % [sorts.size(), checked > 100, missing.size(), home_voice, str(missing.slice(0, 3))])
+
+
 ## Test: a Saint Hesk's townhouse (WTownKit.hesk_house), built in the air over the pilgrim: walked up its stair
 ## from the ground floor, the pilgrim stands on the upper floor; walked at the stair's side, it is stopped.
 func debug_heskstair() -> void:

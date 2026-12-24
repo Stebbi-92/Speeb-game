@@ -166,13 +166,14 @@ class App:
         self.job = Job(work, manifest)
         self._r = None
         self._r_at = 0.0
+        self.lock = threading.RLock()   # requests come on threads of their own; the renderer below is shared
         self.prefs_path = work / "gui_prefs.json"
 
     def r(self, fresh=False):
         """A renderer for reading state (never for rendering: that is the job's)."""
         if fresh or self._r is None or time.time() - self._r_at > 3.0:
             ns = argparse.Namespace(manifest=str(self.manifest), work=str(self.work), stage=0, device="cpu",
-                                    no_review=False)
+                                    no_review=False, no_wait=False)
             self._r = rv.Renderer(ns)
             self._r_at = time.time()
         return self._r
@@ -235,13 +236,52 @@ class App:
                 about = json.loads((d / "about.json").read_text(encoding="utf-8"))
             except Exception:
                 about = {}
+            trials = [{"text": t["text"], "style": t.get("style", ""),
+                       "files": [f"voices/{vid}/candidate_{k}_trial_{j}.wav" if (d / f"candidate_{k}_trial_{j}.wav").exists()
+                                 else "" for k in range(1, len(cands) + 1)]}
+                      for j, t in enumerate(about.get("trials", []), 1)]
             out.append({"id": vid, "name": v["name"], "title": v.get("title", ""), "kind": v["kind"],
+                        "town": v.get("town", ""), "stage": int(v["stage"]), "trials": trials,
+                        "notes": self.notes().get(vid, []),
                         "description": v["description"], "edited": bool(v.get("edited")),
                         "state": r.voice_state(v), "chosen": s.get("chosen"),
                         "scores": json.loads(s.get("scores") or "[]"), "candidates": cands, "before": befores,
-                        "ref": f"voices/{vid}/ref.wav" if r.ref(vid).exists() else "", "line": about.get("line", ""),
+                        "ref": f"voices/{vid}/ref.wav" if r.ref(vid).exists() else "",
+                        # approved under an older description (the bible's facts changed since): kept, but worth a listen
+                        "changed": s.get("status") == "approved" and bool(s.get("approved_desc"))
+                                   and s.get("approved_desc") != v["description"], "line": about.get("line", ""),
                         "done": done.get(vid, 0), "lines": total.get(vid, 0)})
         return out
+
+    def notes(self) -> dict:
+        """What was said about voices sent back (work/feedback.json): voice -> [{at, why, note, description}]."""
+        try:
+            return json.loads((self.work / "feedback.json").read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+    def queue(self) -> dict:
+        """The approval round: every voice waiting for a pick, the current stage's first, and how far it has come."""
+        r = self.r()
+        now = r.stage_now()
+        counts = {k: 0 for k in ("approved", "designed", "new", "waiting")}
+        per = {}
+        ids = []
+        for st in r.stages():
+            c = {k: 0 for k in counts}
+            for v in r.stage_voices(st):
+                k = r.voice_state(v)
+                c[k] += 1
+                counts[k] += 1
+                if k == "designed":
+                    ids.append((st != now, st, v.get("town", ""), v["name"], v["id"]))
+            per[st] = c
+        one = rv.CANDIDATES * (1 + rv.TRIALS) * r.state.avg_render_secs()   # seconds to design one voice
+        live = self.live()
+        return {"stage_now": now, "counts": counts, "stages": per, "ids": [x[-1] for x in sorted(ids)],
+                "design_secs_left": per.get(now, {}).get("new", 0) * one,
+                "designing": live.get("voice", "") if live.get("alive") and live.get("phase") == "designing" else "",
+                "waiting_run": bool(live.get("alive") and live.get("phase") == "waiting")}
 
     def checks(self) -> list:
         r = self.r()
@@ -310,7 +350,17 @@ class App:
             if not self.job.running():
                 return {"error": "Only a job started from this page can be stopped at once. Close its window instead."}
             return {"error": self.job.stop()}
-        if (self.job.running() or busy_outside) and what not in ("settings", "describe", "samples-spec", "ab-spec", "prefs"):
+        running = self.job.running() or busy_outside
+        # Picks for voices that wait for one are safe while it runs: none of their lines are recorded yet, and the
+        # renderer takes them up within a minute. Changing a voice that is already recording still needs a stop.
+        live_ok = ("settings", "describe", "samples-spec", "ab-spec", "prefs", "get-lines")
+        if running and what in ("approve", "redesign", "send-back", "unapprove") and d.get("id") in r.voices:
+            lv = self.live()
+            if lv.get("alive") and lv.get("voice") == d["id"] and lv.get("phase") in ("designing", "recording"):
+                return {"error": "The renderer is on that voice right now. Give it a moment."}
+            if what == "unapprove" or r.voice_state(r.voices[d["id"]]) in ("designed", "new"):
+                live_ok = live_ok + (what,)
+        if running and what not in live_ok:
             return {"error": f"Stop '{self.job.name}' first: it is using the same files."}
         if what == "approve":
             r.approve(d["id"], int(d["n"]) if d.get("n") else None)
@@ -320,6 +370,31 @@ class App:
                     r.approve(v["id"])
         elif what == "redesign":
             r.redesign(d["id"])
+        elif what == "send-back":   # none of the candidates will do: new ones, from a description that says why
+            vid = d["id"]
+            why = [str(w) for w in d.get("why", [])][:10]
+            desc = (d.get("description") or "").strip()
+            p = self.work / "descriptions.json"
+            cur = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+            if desc and desc != r.voices[vid]["description"]:
+                cur[vid] = desc
+                p.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
+            notes = self.notes()
+            notes.setdefault(vid, []).append({"at": time.time(), "why": why, "note": str(d.get("note", ""))[:500],
+                                              "description": desc or r.voices[vid]["description"]})
+            (self.work / "feedback.json").write_text(json.dumps(notes, ensure_ascii=False, indent=1), encoding="utf-8")
+            r.redesign(vid)
+            self._r = None
+            return {"error": "", "note": "Sent back: new candidates are designed next."}
+        elif what == "unapprove":   # undo a pick from the approval round, before any line is recorded in it
+            vid = d["id"]
+            s = r.state.voice(vid)
+            n = r.state.db.execute("select count(*) from clips where voice=? and status in ('done','check')", (vid,)).fetchone()[0]
+            if not s or s["status"] != "approved":
+                return {"error": "That voice isn't approved."}
+            if n:
+                return {"error": f"{n} of its lines are recorded already. Pick another candidate on the Voices tab instead (with the renderer stopped)."}
+            r.state.set_voice(vid, status="designed")
         elif what == "adopt":
             src = (self.work / d["file"]).resolve()
             if self.work.resolve() not in src.parents:
@@ -380,6 +455,8 @@ class App:
             return {"prefs": self.save_prefs({k: d[k] for k in ("repo", "branch") if k in d})}
         elif what == "copy-to-repo":
             return self.copy_to_repo(int(d["stage"]))
+        elif what == "get-lines":
+            return self.get_lines()
         elif what == "git":
             return self.git(int(d["stage"]))
         else:
@@ -433,6 +510,18 @@ class App:
             return {"error": f"Pack stage {st} first."}
         dest = Path(info["repo"]) / "assets"
         n = 0
+        # Lines whose words changed or went away leave recordings nobody plays: take those out of the voices
+        # this manifest knows (git keeps them, and the game only ever asks for current lines)
+        r = self.r()
+        current = {(l["voice"], l["id"]) for l in r.lines}
+        gone = 0
+        for vid in r.voices:
+            d = dest / "voice" / vid
+            for f in d.glob("*.ogg") if d.is_dir() else []:
+                if (vid, f.stem) not in current:
+                    f.unlink()
+                    Path(str(f) + ".import").unlink(missing_ok=True)
+                    gone += 1
         with zipfile.ZipFile(z) as zf:
             for m in zf.namelist():
                 if not m.startswith("voice/") or m.endswith("/") or ".." in m:
@@ -442,7 +531,56 @@ class App:
                 with zf.open(m) as src, open(out, "wb") as f:
                     shutil.copyfileobj(src, f)
                 n += 1
-        return {"error": "", "note": f"Copied {n} files into {dest / 'voice'}."}
+        return {"error": "", "note": f"Copied {n} files into {dest / 'voice'}."
+                + (f" Took out {gone} recording(s) of lines that changed or went away." if gone else "")}
+
+    def get_lines(self) -> dict:
+        """New lines from GitHub: the manifest on main, from your speeb-game copy's origin (git fetch, which
+        changes none of your files there). The old manifest is kept in work/manifests/. A running renderer reads
+        the new one at its next round, so new voices are designed and new lines recorded without a restart."""
+        info = self.upload_info()
+        if not info["repo_ok"] or not info["git"]:
+            return {"error": "Needs git installed and the folder of your speeb-game copy set (Upload tab)."}
+        repo = info["repo"]
+        run = lambda *a: subprocess.run(["git", *a], cwd=repo, capture_output=True, text=True, encoding="utf-8",
+                                        errors="replace")
+        p = run("fetch", "origin", "main")
+        if p.returncode:
+            return {"error": "git fetch failed: " + (p.stderr or p.stdout)[-400:]}
+        p = run("show", "origin/main:tools/voices/manifest.json")
+        if p.returncode:
+            return {"error": "No manifest on main: " + p.stderr[-300:]}
+        try:
+            new = json.loads(p.stdout)
+            assert new.get("format") == 1 and new["voices"] and new["lines"]
+        except Exception as e:
+            return {"error": f"The manifest on main doesn't read right ({type(e).__name__}); nothing changed."}
+        old = json.loads(self.manifest.read_text(encoding="utf-8"))
+        ov, nv = {v["id"] for v in old["voices"]}, {v["id"] for v in new["voices"]}
+        ol, nl = {l["id"] for l in old["lines"]}, {l["id"] for l in new["lines"]}
+        od = {v["id"]: v["description"] for v in old["voices"]}
+        facts = sum(1 for v in new["voices"] if v["id"] in od and od[v["id"]] != v["description"])
+        summary = {"voices_new": len(nv - ov), "voices_gone": len(ov - nv), "lines_new": len(nl - ol),
+                   "lines_gone": len(ol - nl), "descriptions_changed": facts}
+        # The renderer's own files on main, when they differ from these: worth updating once nothing runs
+        code = []
+        for f in ("render_voices.py", "gui.py", "gui.html", "ab.py", "samples.py"):
+            q = run("show", f"origin/main:tools/voices/{f}")
+            if q.returncode == 0 and (HERE / f).exists() and \
+                    q.stdout.replace("\r\n", "\n") != (HERE / f).read_text(encoding="utf-8").replace("\r\n", "\n"):
+                code.append(f)
+        if not any(summary.values()):
+            return {"error": "", "summary": summary, "code": code, "note": "No new lines: this is the same as main's."}
+        keep = self.work / "manifests"
+        keep.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(self.manifest, keep / f"manifest_{time.strftime('%Y%m%d_%H%M%S')}.json")
+        tmp = self.manifest.with_suffix(".tmp")
+        tmp.write_text(p.stdout, encoding="utf-8")
+        os.replace(tmp, self.manifest)
+        self._r = None
+        return {"error": "", "summary": summary, "code": code,
+                "note": f"New lines in: {summary['lines_new']} new, {summary['lines_gone']} gone, "
+                        f"{summary['voices_new']} new voice(s). Recorded as the run goes."}
 
     def git(self, st: int) -> dict:
         info = self.upload_info()
@@ -493,18 +631,12 @@ def make_handler(app: App):
             try:
                 if u.path == "/":
                     return self._send(200, page, "text/html; charset=utf-8")
-                if u.path == "/api/status":
-                    return self._json(app.status())
-                if u.path == "/api/voices":
-                    return self._json(app.voices(int(q.get("stage", ["1"])[0])))
-                if u.path == "/api/checks":
-                    return self._json(app.checks())
-                if u.path == "/api/samples":
-                    return self._json(app.samples())
-                if u.path == "/api/ab":
-                    return self._json(app.ab())
-                if u.path == "/api/upload":
-                    return self._json(app.upload_info())
+                api = {"/api/status": app.status, "/api/queue": app.queue, "/api/checks": app.checks,
+                       "/api/samples": app.samples, "/api/ab": app.ab, "/api/upload": app.upload_info,
+                       "/api/voices": lambda: app.voices(int(q.get("stage", ["1"])[0]))}
+                if u.path in api:
+                    with app.lock:   # one request at a time uses the shared renderer and its database
+                        return self._json(api[u.path]())
                 if u.path.startswith("/work/"):
                     f = (app.work / unquote(u.path[6:])).resolve()
                     if app.work.resolve() not in f.parents or not f.is_file():
@@ -523,7 +655,8 @@ def make_handler(app: App):
             n = int(self.headers.get("Content-Length") or 0)
             try:
                 d = json.loads(self.rfile.read(n) or b"{}")
-                return self._json(app.act(u.path[9:], d))
+                with app.lock:
+                    return self._json(app.act(u.path[9:], d))
             except SystemExit as e:
                 return self._json({"error": str(e)})
             except Exception as e:
