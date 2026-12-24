@@ -461,6 +461,7 @@ var _smother_hp := 0.0
 var _brood: Array = []
 var _watched_t := 0.0
 var _bar: MeshInstance3D
+var _bar_sent := Vector2(-1.0, -1.0)   ## the bar's shown and frac last sent to the renderer
 var _bar_t := 0.0
 static var _bar_mat: ShaderMaterial
 var _shimmer: ShaderMaterial
@@ -681,13 +682,47 @@ func _cry(sound: String, vol := 0.0) -> void:
 
 
 
+var _near_d := 0.0   ## how far its prey was at its last full step (for _think_every)
+var _lod_n := 0       ## physics steps since its last full one
+var _lod_dt := 0.0    ## and the time they held
+
+
+## A foe far from every pilgrim thinks every second or third physics step, and only coasts on (moves as it
+## last chose, and falls) between: its choices do not change much at that distance, and a raid's sixty cost
+## a third as much. Near ones, great ones, and any charging, struck or flinching think every step.
+func _think_every() -> int:
+	if puppet or boss != "" or _charge_t > 0.0 or _stagger > 0.0 or _flash > 0.0 or _flinch != Vector2.ZERO:
+		return 1
+	if _near_d < 30.0:
+		return 1
+	return 2 if _near_d < 60.0 else 3
+
+
 func _physics_process(delta: float) -> void:
-	if WPerf.on:
-		var t0 := Time.get_ticks_usec()
-		_physics_tick(delta)
-		WPerf.took_over("foe:" + kind, t0)
+	var t0 := Time.get_ticks_usec() if WPerf.on else 0
+	_lod_n += 1
+	_lod_dt += delta
+	if _alive and level.player != null and _lod_n < _think_every():
+		_coast(delta)
 	else:
-		_physics_tick(delta)
+		var dt := _lod_dt
+		_lod_n = 0
+		_lod_dt = 0.0
+		_physics_tick(dt)
+	if WPerf.on:
+		WPerf.took_over("foe:" + kind, t0)
+
+
+## Between its full steps: on as it was going, held to the ground (as _physics_tick moves it).
+func _coast(delta: float) -> void:
+	var real_v := velocity
+	if motion_mode == CharacterBody3D.MOTION_MODE_GROUNDED and not is_on_floor():
+		real_v.y -= 20.0 * delta
+	velocity = real_v * level.enemy_time
+	move_and_slide()
+	if is_on_floor() and real_v.y < 0.0:
+		real_v.y = -1.0
+	velocity = real_v
 
 
 func _physics_tick(delta: float) -> void:
@@ -729,6 +764,7 @@ func _physics_tick(delta: float) -> void:
 	_rescue(delta, idle or _prowl, p)
 	var to := target - global_position
 	var dist := to.length()
+	_near_d = dist
 	var dir := to / maxf(dist, 0.01)
 	if not idle and not _prowl and not level.combat_frozen and FoeTraits.tick(self, delta, p, dist):
 		velocity = Vector3.ZERO
@@ -3426,16 +3462,25 @@ func _bar_tick(delta: float) -> void:
 	if _name_l:
 		var near: bool = _alive and level.player != null and (seen_t > 0.0 or global_position.distance_to(level.player.global_position) < 10.0)
 		var a := maxf(clampf(_bar_t, 0.0, 1.0) if _alive else 0.0, 0.85 if near else 0.0) * (1.0 - _buried)
-		_name_l.modulate.a = move_toward(_name_l.modulate.a, a, delta * 3.0)
-		_name_l.outline_modulate.a = _name_l.modulate.a * 0.8
+		var na := move_toward(_name_l.modulate.a, a, delta * 3.0)
+		if na != _name_l.modulate.a:   # (each change is sent to the renderer: none when nothing changes)
+			_name_l.modulate.a = na
+			_name_l.outline_modulate.a = na * 0.8
 	if _bar == null:
 		return
 	_bar_t -= delta
 	var show := clampf(_bar_t, 0.0, 1.0) if _alive else 0.0
-	_bar.visible = show > 0.0
+	if _bar.visible != (show > 0.0):
+		_bar.visible = show > 0.0
 	if show > 0.0:
-		_bar.set_instance_shader_parameter("shown", show)
-		_bar.set_instance_shader_parameter("frac", clampf(hp_frac if puppet else hp / max_hp, 0.0, 1.0))
+		var fr := clampf(hp_frac if puppet else hp / max_hp, 0.0, 1.0)
+		if show != _bar_sent.x:
+			_bar.set_instance_shader_parameter("shown", show)
+		if fr != _bar_sent.y:
+			_bar.set_instance_shader_parameter("frac", fr)
+		_bar_sent = Vector2(show, fr)
+	else:
+		_bar_sent = Vector2(-1.0, -1.0)
 
 
 ## A great one is a lesser body made vast: its flesh, legs and disc are grown, its shape for collision set by spec.

@@ -280,13 +280,23 @@ func _process(delta: float) -> void:
 	if _thorns:
 		_thorns.rotation.z += delta * 0.6
 	if _cat_mat and frames > 1:
-		_cat_mat.set_shader_parameter("frame", float(int(_t * fps) % frames))
+		var fr := int(_t * fps) % frames
+		if fr != _frame_sent:
+			_frame_sent = fr
+			_cat_mat.set_shader_parameter("frame", float(fr))
 	if _jaw:
 		_jaw.rotation.x = 0.25 + sin(_t * 3.0) * 0.12 + _flash * 0.4
 
 
+var _flash_sent := -1.0   ## the flash last given the materials: each change costs the renderer, so only changes go
+var _frame_sent := -1
+
+
 func set_flash(v: float) -> void:
 	_flash = v
+	if is_equal_approx(v, _flash_sent):
+		return
+	_flash_sent = v
 	if _cat_mat:
 		_cat_mat.set_shader_parameter("hit_flash", v)
 	if _fur_mat:
