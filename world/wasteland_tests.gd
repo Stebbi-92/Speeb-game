@@ -18146,6 +18146,21 @@ func debug_armsbench() -> void:
 	builder._rq_build(1, "armoury", player.global_position + Vector3(2.5, 0, 0), 0.0)
 	await get_tree().create_timer(0.5).timeout
 	var at_one: bool = ui.at_armoury() and ui.at_bench()
+	# The rack's guns stand side-on to the bench's front: in the piece's frame each is tall, wide and thin
+	var faces := []
+	for pid in pieces:
+		if pieces[pid].kind == "armoury" and pieces[pid].has("node") and is_instance_valid(pieces[pid].node):
+			var root: Node3D = pieces[pid].node
+			for hold in root.get_children():
+				if hold is Node3D and hold.get_child_count() == 1 and hold.get_child(0) is Node3D and not hold.get_child(0) is MeshInstance3D:
+					var bb := AABB()
+					var first := true
+					for mi in hold.find_children("*", "MeshInstance3D", true, false):
+						var b: AABB = (root.global_transform.affine_inverse() * (mi as MeshInstance3D).global_transform) * (mi as MeshInstance3D).get_aabb()
+						bb = b if first else bb.merge(b)
+						first = false
+					faces.append("%.2f/%.2f/%.2f" % [bb.size.x, bb.size.y, bb.size.z])
+	print("ARMSBENCH rack ", faces)
 	var shut: Array = ["revolver", "knife", "red_dot", "foregrip", "machine_gun", "scope", "minigun"].map(func(id): return ui._arm_open(id))
 	var built_open: bool = WBuildTiers.open(self, "armoury")
 	print("ARMSBENCH clipped=%d %s armoury none=%s near=%s buildable=%s open=%s" % [clipped.size(), clipped, at_none, at_one, built_open, shut])

@@ -1195,10 +1195,13 @@ func _armoury_rack(n: Node3D, ab: AABB) -> void:
 		var gun: Node3D = w.player.weapon._build(g, [])
 		if gun == null:
 			continue
-		# Standing on its butt, muzzle up, its side to the front
-		gun.basis = Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, PI * 0.5)
-		gun.position = Vector3(-wide * 0.3 + i * wide * 0.3, 0.85, back + 0.12)
-		n.add_child(gun)
+		# Standing on its butt, muzzle up, its side to the front (turned in a holder of its own, so nothing the
+		# gun does to its own transform undoes it)
+		var hold := Node3D.new()
+		hold.position = Vector3(-wide * 0.3 + i * wide * 0.3, 0.85, back + 0.12)
+		hold.basis = Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, PI * 0.5)
+		n.add_child(hold)
+		hold.add_child(gun)
 		i += 1
 
 
