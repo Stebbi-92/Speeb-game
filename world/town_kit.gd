@@ -22,6 +22,7 @@ const STYLE := {
 	"hearthholm": {"parts": ["wall", "roof", "trim"], "vh": 8.0},
 	"rimefold": {"parts": ["wall", "roof", "trim"], "vh": 8.0},
 	"shadewell": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"saltreach": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"shop": {"parts": ["cloth", "goods"], "vh": 4.0},   # (no town: the shops' awnings and goods, for every kit town)
 }
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
@@ -1022,6 +1023,13 @@ const PLAIN := {
 		"awnings": true,                                            # turquoise canvas over the door and front windows ("cloth")
 		"spouts": true,                                             # wooden spouts through the parapet to throw the rain off
 
+	},
+	"saltreach": {
+		"pitch": 0.55, "eave": 0.5, "verge": 0.3,                   # canvas over a timber frame, overhanging deep for shade
+		"corner": "posts", "corner_strip": "beam", "plate": "beam4", # salt-crusted posts
+		"lintel": "beam3", "sill": "beam2", "frame": "beam4", "shutter": "boards_a",   # (cloth hung in place of shutters)
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam", "chimney": 0.0, "pot": "iron",
 	},
 }
 

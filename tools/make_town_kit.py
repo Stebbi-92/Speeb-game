@@ -1635,6 +1635,133 @@ def shade_trim(out):
     save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
 
 
+# ------------------------------------------------------------------ Saltreach
+
+SALT_TQ = hexc("#2FA6A0")   # Saltreach's turquoise cloth (art bible)
+DRIFT = hexc("#9A8E7C")     # sun-bleached plank, grey-tan
+CANVAS = hexc("#CFC6B0")
+
+
+def salt_crust(col, hgt, rng, foot_m):
+    """Salt crusted up a surface from the bottom: white, granular, ragged-topped, foot_m high."""
+    h, w = hgt.shape
+    yy = (h - 1 - np.arange(h))[:, None] / PX + np.zeros((1, w), np.float32)
+    top = foot_m * (0.4 + 1.0 * noise(h, w, rng, 1.4))
+    crust = 1 - smooth(yy, top * 0.3, top)
+    grain = noise(h, w, rng, 0.4)
+    col = mix(col, CRUST * (0.85 + 0.15 * grain[..., None]), crust * smooth(grain, 0.3, 0.7) * 0.8)
+    return col, hgt + crust * grain * 0.004
+
+
+def reach_wall(out):
+    """Plank walls, 4 m wide (tiles along x) by 5 m tall, the ground at the bottom row: wide boards laid level
+    and lapped, bleached grey-tan by sun and salt wind, each board its own, nail rows at the studs, salt crusted
+    up the foot."""
+    rng = np.random.default_rng(161)
+    h, w = 5 * PX, 4 * PX
+    c, hh, seam = wood_strip(h, w, rng, DRIFT, boards=64)
+    yy = np.arange(h)[:, None] * np.ones((1, w))
+    lap = smooth(yy % 64, 0, 10)                       # each board's lower edge proud, shadow under it
+    col = c * (0.72 + 0.28 * lap)[..., None]
+    x = np.ones((h, 1)) * np.arange(w)[None, :]
+    nails = ((((x % (0.6 * PX)) - 12) ** 2 + ((yy % 64) - 50) ** 2) < 5).astype(np.float32)
+    col = mix(col, hexc("#5A4A3A"), nails * 0.8)
+    col = mix(col, col * 1.15 + 0.03, smooth(noise(h, w, rng, 2.0), 0.4, 0.8) * 0.4)
+    hgt = hh + lap * 0.004
+    col, hgt = salt_crust(col, hgt, rng, 0.5)
+    save(out, "wall", col, normal_from(hgt, 1.4), cavity(hgt, 5), np.full((h, w), 0.88, np.float32))
+
+
+def reach_roof(out):
+    """Canvas stretched over timber, 4 m by 4 m tiling both ways, v down the slope: undyed canvas bleached
+    near white, sagging between ribs every 0.5 m (the rib lines darker where it presses), patched in places
+    with turquoise and darker cloth, salt bloom and rain stains."""
+    rng = np.random.default_rng(163)
+    h = w = 4 * PX
+    x = np.ones((h, 1)) * np.arange(w)[None, :]
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    rib = 0.5 * PX
+    d = np.abs((x % rib) - rib * 0.5) / (rib * 0.5)
+    sag = 1 - d * d                                    # low midway between ribs
+    weave = (np.sin(x * np.pi / 1.5) * 0.5 + 0.5) * 0.5 + (np.sin(y * np.pi / 1.5) * 0.5 + 0.5) * 0.5
+    col = CANVAS * (0.88 + 0.1 * weave[..., None]) * (0.85 + 0.15 * (1 - sag)[..., None])
+    col *= (1 - 0.3 * smooth(d, 0.92, 1.0))[..., None]
+    stain = smooth(noise(h, w, rng, 1.6, sy=3.0), 0.62, 0.82)
+    col = mix(col, col * 0.75 + hexc("#6A5A44") * 0.25, stain * 0.5)
+    ph = noise(h, w, rng, 2.4)
+    patch = (ph > 0.8).astype(np.float32)
+    col = mix(col, SALT_TQ * (0.8 + 0.15 * weave[..., None]), patch * 0.85)
+    col = mix(col, CRUST, smooth(noise(h, w, rng, 1.8), 0.72, 0.85) * 0.4)
+    hgt = -sag * 0.03 + weave * 0.0006 + patch * 0.001
+    save(out, "roof", col, normal_from(hgt, 1.0), cavity(hgt, 6), np.full((h, w), 0.92, np.float32))
+
+
+def reach_trim(out):
+    """The trim sheet, laid out as Cinderwick's: salt-crusted posts and beams, shutters hung with turquoise
+    cloth and plain bleached boards, salt-block stone, a plank door with a turquoise cloth hung across its top,
+    iron, a bleached fascia."""
+    rng = np.random.default_rng(167)
+    W = 8 * PX
+    alb = np.zeros((W, W, 3), np.float32)
+    hgt = np.zeros((W, W), np.float32)
+    rough = np.zeros((W, W), np.float32)
+    metal = np.zeros((W, W), np.float32)
+    for i in range(4):
+        c, hh, _ = wood_strip(64, W, rng, DRIFT * (0.8 + 0.07 * i))
+        crust = smooth(noise(64, W, rng, 1.0), 0.55, 0.8)
+        alb[i * 64:(i + 1) * 64] = mix(c, CRUST, crust * 0.6)
+        hgt[i * 64:(i + 1) * 64] = hh + crust * 0.002
+        rough[i * 64:(i + 1) * 64] = 0.88
+    xx = np.ones((256, 1)) * np.arange(W)[None, :]
+    yy = np.arange(256)[:, None] * np.ones((1, W))
+    weave = (np.sin(xx * np.pi / 1.5) * 0.5 + 0.5) * 0.5 + (np.sin(yy * np.pi / 1.5) * 0.5 + 0.5) * 0.5
+    fold = np.sin(xx / 40.0 + noise(256, W, rng, 2.0) * 3) * 0.5 + 0.5
+    faded = smooth(noise(256, W, rng, 2.0, sx=3.0), 0.4, 0.8)
+    cl = SALT_TQ * (0.75 + 0.25 * fold[..., None]) * (0.9 + 0.1 * weave[..., None])
+    alb[256:512] = mix(cl, cl * 0.6 + 0.35, faded * 0.35)
+    hgt[256:512] = fold * 0.004
+    rough[256:512] = 0.92
+    c, hh, _ = wood_strip(256, W, rng, DRIFT * 0.85, boards=33)
+    alb[512:768] = c
+    hgt[512:768] = hh
+    rough[512:768] = 0.88
+    for y0, q in ((768, 128), (896, 128)):
+        bid, edge, up, n = masonry(q, W, rng, 0.2, 0.26, 0.3, 0.5, 2)
+        e = edge - (noise(q, W, rng, 1.8) - 0.5) * 3.0
+        pal = np.stack(SALT)
+        hue = rng.integers(0, len(SALT), n)
+        st = pal[hue[bid]] * (0.9 + 0.15 * noise(q, W, rng, 1.2)[..., None]) * (0.92 if y0 == 896 else 1.0)
+        alb[y0:y0 + q] = mix(MORTAR, st, smooth(e, 1.0, 3.0))
+        hgt[y0:y0 + q] = smooth(e, 1.0, 5.0) * 0.01
+        rough[y0:y0 + q] = 0.85
+    dh = 576
+    xs = np.arange(W)[None, :] * np.ones((dh, 1))
+    rel = xs % (0.15 * PX)
+    seam = smooth(np.minimum(rel, 0.15 * PX - rel), 0, 3)
+    grain = noise(dh, W, rng, 1.5, sx=1.0, sy=18.0, lo=2.0)
+    up_m = 2.25 - np.arange(dh)[:, None] / PX * np.ones((1, W))
+    col = mix(DRIFT * 0.75, DRIFT * 1.05, grain) * (0.6 + 0.4 * seam)[..., None]
+    hang = (up_m > 1.7).astype(np.float32)             # the cloth hung across the door's head
+    col = mix(col, SALT_TQ * (0.8 + 0.2 * np.sin(xs / 30.0)[..., None]), hang)
+    strap = 1.0 - smooth(np.abs(up_m - 0.4), 0.03, 0.04)
+    col = mix(col, IRON * (0.8 + 0.3 * noise(dh, W, rng, 1.0)[..., None]), strap)
+    col, _ = salt_crust(col, np.zeros((dh, W), np.float32), rng, 0.3)
+    alb[1024:1600] = col
+    hgt[1024:1600] = seam * 0.003 + strap * 0.004
+    rough[1024:1600] = np.clip(0.88 - 0.3 * strap, 0, 1)
+    metal[1024:1600] = strap * 0.7
+    ih = 192
+    rust = smooth(noise(ih, W, rng, 2.0), 0.4, 0.75)
+    alb[1600:1792] = mix(IRON * (0.85 + 0.3 * noise(ih, W, rng, 0.7)[..., None]), hexc("#7A5236"), rust * 0.6)
+    rough[1600:1792] = 0.6 + 0.3 * rust
+    metal[1600:1792] = 0.8 * (1 - rust)
+    c, hh, _ = wood_strip(256, W, rng, DRIFT, knots=False)
+    alb[1792:] = c
+    hgt[1792:] = hh
+    rough[1792:] = 0.88
+    save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
+
+
 # ------------------------------------------------------------------ rugs
 
 # The bible's bright cloth: madder, indigo, ochre, a sea green, undyed cream, soot black
@@ -1807,6 +1934,7 @@ TOWNS = {
     "hearthholm": [hearth_wall, hearth_roof, hearth_trim],
     "rimefold": [rime_wall, rime_roof, rime_trim],
     "shadewell": [shade_wall, shade_roof, shade_trim],
+    "saltreach": [reach_wall, reach_roof, reach_trim],
     "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
     "shop": [shop_cloth, shop_goods],   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
 }
