@@ -16,7 +16,8 @@ How it goes:
      "uploaded <N>"; only then does the next stage start.
   Voices still waiting for voice facts in the manifest are skipped until a newer manifest has them.
 
-Other commands: design, render, review, pack, uploaded <N>, recheck, approve-all, approve, redesign.
+Other commands: design, render, review, pack, uploaded <N>, recheck, approve-all, approve, redesign,
+                samples (the test pack in samples.json; see samples.py).
 Options: --manifest PATH (default: manifest.json beside this file), --work DIR (default: work beside it),
          --stage N (work on that stage now, ignoring the order), --device cuda|cpu,
          --no-review (keep every voice's automatic pick without waiting for approval).
@@ -41,6 +42,12 @@ CANDIDATES = 3          # voice designs per voice
 TAKES = 3               # attempts per line before it is kept for a listen
 PASS = 0.90             # how closely the recogniser's words must match the line
 TARGET_DBFS = -20.0     # loudness every clip is brought to (RMS)
+# How lines are made (Stefan's pick "E" from the listening test, Dec 24): 25 diffusion steps, and Hi-Fi cloning
+# (the voice's reference clip together with its exact words) for plain lines. A line with a style note (a shout,
+# "urgent") uses reference-only cloning instead: Hi-Fi copies the reference's calm delivery and lost the words.
+# A clip made with other settings is made again; voices approved before the change are kept.
+STEPS = int(os.environ.get("BRELM_STEPS", "25"))
+SETTINGS = f"steps{STEPS}-hifi"
 
 
 # ---------------------------------------------------------------------------------------------- state
@@ -57,6 +64,9 @@ class State:
             takes int, secs real, render_secs real, path text, heard text, updated real);
         create table if not exists meta (k text primary key, v text);
         """)
+        cols = [r[1] for r in self.db.execute("pragma table_info(clips)")]
+        if "settings" not in cols:   # older state: its clips were made at 10 steps, reference-only
+            self.db.execute("alter table clips add column settings text default 'steps10'")
         self.db.commit()
 
     def get(self, k, default=None):
@@ -79,18 +89,19 @@ class State:
         self.db.commit()
 
     def clip(self, cid):
-        r = self.db.execute("select status, score, takes, path from clips where id=?", (cid,)).fetchone()
-        return dict(zip(["status", "score", "takes", "path"], r)) if r else None
+        r = self.db.execute("select status, score, takes, path, settings from clips where id=?", (cid,)).fetchone()
+        return dict(zip(["status", "score", "takes", "path", "settings"], r)) if r else None
 
     def set_clip(self, cid, voice, stage, status, score, takes, secs, render_secs, path, heard):
-        self.db.execute("insert or replace into clips values (?,?,?,?,?,?,?,?,?,?,?)",
-                        (cid, voice, stage, status, score, takes, secs, render_secs, path, heard, time.time()))
+        self.db.execute("insert or replace into clips (id, voice, stage, status, score, takes, secs, render_secs, path, "
+                        "heard, updated, settings) values (?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (cid, voice, stage, status, score, takes, secs, render_secs, path, heard, time.time(), SETTINGS))
         self.db.commit()
 
     def avg_render_secs(self):
         r = self.db.execute("select avg(render_secs) from (select render_secs from clips where render_secs > 0 "
-                            "order by updated desc limit 200)").fetchone()
-        return r[0] or 5.0
+                            "and settings=? order by updated desc limit 200)", (SETTINGS,)).fetchone()
+        return r[0] or 11.0   # about what a line takes at 25 steps on an RTX 3070
 
 
 # ---------------------------------------------------------------------------------------------- text check
@@ -177,7 +188,11 @@ def write_ogg(path: Path, x, sr):
     import soundfile as sf
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp.ogg")
-    sf.write(str(tmp), x, sr, format="OGG", subtype="VORBIS")
+    # In blocks of a second: libsndfile 1.2.2's Vorbis writer overflows its stack on one call of 15 s or more
+    # (it killed the run on Windows with 0xC00000FD on every long quest paragraph)
+    with sf.SoundFile(str(tmp), "w", sr, 1, format="OGG", subtype="VORBIS") as f:
+        for i in range(0, len(x), sr):
+            f.write(x[i:i + sr])
     os.replace(tmp, path)
 
 
@@ -218,14 +233,18 @@ class Engines:
     def sr(self) -> int:
         return int(self.tts.tts_model.sample_rate)
 
-    def say(self, text: str, ref: Path | None = None):
+    def say(self, text: str, ref: Path | None = None, ref_text: str | None = None):
+        """Speech for these words: designed from a description in the text, or cloned from ref; with ref_text (the
+        reference's exact words) as Hi-Fi cloning."""
         kw = {"reference_wav_path": str(ref)} if ref else {}
+        if ref and ref_text:
+            kw.update(prompt_wav_path=str(ref), prompt_text=ref_text)
         if self.fake:
             import numpy as np
             self._said = re.sub(r"^\([^)]*\)", "", text)
             n = int(48000 * (0.4 + 0.33 * len(words(self._said))))
             return (0.2 * np.sin(np.arange(n) * 2 * np.pi * 180 / 48000)).astype(np.float32)
-        return self.tts.generate(text=text, cfg_value=2.0, inference_timesteps=10, **kw)
+        return self.tts.generate(text=text, cfg_value=2.0, inference_timesteps=STEPS, **kw)
 
     def hear(self, wav, sr, hint: str = "") -> str | None:
         """What a listener hears, or None if no recogniser is installed (then every take passes)."""
@@ -285,6 +304,13 @@ class Renderer:
 
     def ref(self, vid):
         return self.vdir(vid) / "ref.wav"
+
+    def ref_text(self, vid) -> str | None:
+        """The exact words of a voice's reference clip (its design line), for Hi-Fi cloning."""
+        try:
+            return json.loads((self.vdir(vid) / "about.json").read_text(encoding="utf-8"))["line"] or None
+        except Exception:
+            return None
 
     def clip_path(self, line):
         return self.work / "out" / "voice" / line["voice"] / f"{line['id']}.ogg"
@@ -423,9 +449,10 @@ class Renderer:
             self.state.put("current_line", l["id"])   # if the process dies on this line, the next run knows
             t0 = time.time()
             text = f"({l['style']}){l['text']}" if l.get("style") else l["text"]
+            hifi = None if l.get("style") else self.ref_text(l["voice"])
             best = None
             for take in range(1, TAKES + 1):
-                x = finish(self.eng.say(text, self.ref(l["voice"])), self.eng.sr)
+                x = finish(self.eng.say(text, self.ref(l["voice"]), hifi), self.eng.sr)
                 secs = len(x) / self.eng.sr
                 heard = self.eng.hear(x, self.eng.sr, names(l["text"]))
                 score = 1.0 if heard is None else match(l["text"], heard)
@@ -473,7 +500,7 @@ class Renderer:
 
     def _done(self, l):
         c = self.state.clip(l["id"])
-        return bool(c and c["status"] in ("done", "check") and (self.work / c["path"]).exists())
+        return bool(c and c["status"] in ("done", "check") and c["settings"] == SETTINGS and (self.work / c["path"]).exists())
 
     # -- pack and upload
     def pack(self, st):
@@ -509,7 +536,10 @@ class Renderer:
                 counts[self.voice_state(v)] += 1
             lines = self.stage_lines(st)
             done = sum(1 for l in lines if self._done(l))
-            check = self.state.db.execute("select count(*) from clips where stage=? and status='check'", (st,)).fetchone()[0]
+            check = self.state.db.execute("select count(*) from clips where stage=? and status='check' and settings=?",
+                                          (st, SETTINGS)).fetchone()[0]
+            older = self.state.db.execute("select count(*) from clips where stage=? and status in ('done','check') "
+                                          "and settings!=?", (st, SETTINGS)).fetchone()[0]
             failed = self.state.db.execute("select count(*) from clips where stage=? and status='failed'", (st,)).fetchone()[0]
             all_done += done
             up = self.state.get(f"uploaded_{st}")
@@ -520,6 +550,8 @@ class Renderer:
                   f"{counts['new']} to design, {counts['waiting']} waiting for voice facts")
             print(f"  lines:  {done}/{len(lines)} recorded ({100 * done // max(1, len(lines))}%), {check} to listen to"
                   + (f", {failed} set aside after crashes" if failed else ""))
+            if older:
+                print(f"  {older} recorded with the old settings: made again with {SETTINGS} as the run goes")
             if len(lines) > done:
                 print(f"  time left: about {fmt_time((len(lines) - done) * self.state.avg_render_secs())}")
             changed = [v["id"] for v in vs if self.voice_state(v) == "approved" and
@@ -640,6 +672,9 @@ def main(argv=None):
             print("%s (%d)" % r.check_list())
         elif c == "pack":
             r.pack(r.stage_now())
+        elif c == "samples":   # the test pack (samples.json): shouts, crowds, chants, last words
+            from samples import Samples
+            Samples(r, HERE / "samples.json").make(fresh=bool(a.args and a.args[0] == "again"))
         elif c == "uploaded":
             st = int(a.args[0])
             if not r.state.get(f"packed_{st}"):

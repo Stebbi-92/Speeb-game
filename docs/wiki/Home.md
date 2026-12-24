@@ -24,6 +24,7 @@ There are two ways to play, in one install:
 - [[The Grey Sea|The-Grey-Sea]]: the isles, swimming, boats and lost books
 - [[Seasons and Weather|Seasons-and-Weather]]: seasons, weather, the seventh night and trophy powers
 - [[Tales]]: the townsfolk's stories
+- [[Tales That Teach|Tales-That-Teach]]: the tales that walk you through your camp, settlers, crops, hens, cat and waystones
 
 ## Other
 

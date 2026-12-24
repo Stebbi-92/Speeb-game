@@ -358,7 +358,7 @@ func _ferry(n: Node3D, g: Vector3, yaw: float) -> void:
 		if str(WPlaces.PEOPLE[pid].at) != "ferry":
 			continue
 		var p: Vector3 = n.to_global(Vector3(-1.0, 0.65, 0.5))
-		w._person(pid, p, yaw + PI)
+		w.town_people._person(pid, p, yaw + PI)
 
 
 # ------------------------------------------------------------------ the rites, the guard, the find

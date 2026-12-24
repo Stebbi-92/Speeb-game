@@ -735,10 +735,10 @@ func close_all() -> void:
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
 	if _talking != "":
-		w.speaker_done(_talking)
+		w.town_people.speaker_done(_talking)
 	_talking = ""
-	if _babble:
-		_babble.hush()
+	if is_instance_valid(_voice):
+		_voice.hush()
 	_frame.visible = false
 	_shade.visible = false
 	if not w._pfail:
@@ -2862,6 +2862,8 @@ func _make(r: Dictionary, times := 1) -> void:
 	w.give([[r.id, (int(r.n) + w.skills.make_bonus(r.id) + w.trades.bonus(r)) * made]])
 	for t in made:
 		w.award("make")
+	if r.get("fire", false):
+		w.quests.home_deed("cook", made, str(r.id))   # (the home tales: a hot meal cooked)
 	_redraw()
 
 
@@ -2992,7 +2994,7 @@ func _store_matching() -> void:
 
 # ------------------------------------------------------------------ talk and trade
 
-var _babble: WBabble
+var _voice: WVoices   ## the voice of the one being talked to, in their head (never flat sound)
 
 
 func open_dialogue(pid: String) -> void:
@@ -3020,13 +3022,16 @@ func _talk(text: String) -> void:
 	var say := _wrap(line, 21, PALE, 1000)
 	# The words come up as they are spoken, in the speaker's own murmur
 	var secs := clampf(line.length() / 55.0, 0.4, 5.0)
+	# Spoken from their own head: the recording of the words where there is one (without the title a far town
+	# puts before a greeting), else their murmur
+	var talk_secs := secs
+	_voice = w.town_people.speaker_voice(_talking) if w.get("town_people") else null
+	if _voice:
+		talk_secs = _voice.say(WPlaces.words(text), minf(secs, 2.6))
+		secs = maxf(secs, minf(talk_secs, 12.0)) if _voice.spoken else secs
 	say.visible_ratio = 0.0
 	say.create_tween().tween_property(say, "visible_ratio", 1.0, secs)
-	if _babble == null:
-		_babble = WBabble.new()
-		add_child(_babble)
-	_babble.speak(_talking, line, secs)
-	w.speaker_says(_talking, minf(secs, 2.8))
+	w.town_people.speaker_says(_talking, talk_secs if _voice and _voice.spoken else minf(secs, 2.8))
 	var sc := ScrollContainer.new()
 	sc.custom_minimum_size = Vector2(0, 220)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

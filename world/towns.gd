@@ -129,7 +129,7 @@ func archive() -> String:
 	for i in mini(ARCHIVE_FINDS, left.size()):
 		var r: Dictionary = left[i]
 		w.known_ruins[r.id] = true
-		w._rumoured[r.id] = true
+		w.town_people._rumoured[r.id] = true
 		names.append("%s, %s" % [r.name, WPlaces.dir_word(Vector2(me.x, me.z), Vector2(r.pos.x, r.pos.z))])
 	return "He reads from three brittle sheets, slowly, tracing the lines with a finger: %s. They are marked on your map." % "; ".join(names)
 
@@ -772,7 +772,7 @@ func _put_lamps(k: String) -> Node3D:
 	var iron: Material = w.mat(Color(0.18, 0.17, 0.16), 0.6, 0.2, 0.25, 0.6)
 	for i in 8:
 		var a := i * TAU / 8.0 + 0.2
-		var rr: float = w.town_wall_r(k, a) + 2.5
+		var rr: float = w.town_build.town_wall_r(k, a) + 2.5
 		var p: Vector3 = w.gpos(Vector2(c.x + cos(a) * rr, c.z + sin(a) * rr))
 		var pole := MeshInstance3D.new()
 		var pm := CylinderMesh.new()

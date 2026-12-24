@@ -797,7 +797,7 @@ static func town(w, k: String, c: Vector3, r: float, plan: Array, folk: Array) -
 			var off := Vector2(cos(a), sin(a)) * rr.randf_range(ring[1], ring[2])
 			if ring[0] == "wall":
 				# Along the wall wherever it runs, in or out
-				var wr: float = w.town_wall_r(k, a)
+				var wr: float = w.town_build.town_wall_r(k, a)
 				off = Vector2(cos(a), sin(a)) * rr.randf_range(wr - 2.4, wr - 1.5)
 			var it: Array = list[put % list.size()]
 			var fr := 1.2 if it[3] else 0.7

@@ -52,6 +52,13 @@ MOST_MET = {
     "gallowmere": ["Corvin", "Hester"],
 }
 
+# People of the road, who are in no town's day book: their voices, written from the bible (Lives, Chronicle,
+# Art bible) until a Voice facts table has them. A table entry, when there is one, wins.
+ROAD_VOICES = {
+    "round.hob": "An old man in his seventies, a wandering pedlar, lean and road-worn, a pack frame of beads on his back. "
+                 "A worn, warm, slightly hoarse voice, slow and unhurried; a dry, patient pedlar's patter, grief kept quiet under plain words.",
+}
+
 # A line's tags to how it is said. Anything not listed is read plainly.
 STYLE = {
     "raid": "urgent, loud, frightened", "raid-held": "relieved, worn out", "raid-lost": "numb with grief",
@@ -60,7 +67,11 @@ STYLE = {
     "ash": "muffled, coughing slightly", "cast-out": "cold, unwelcoming", "keeper": "warm, grateful",
     "kin": "warm, familiar", "trusted": "friendly", "Unsafe": "tense", "seventh": "tense, quiet, grim",
     "Lantern Night": "solemn", "Restraint": "solemn, quiet",
+    # The cries said on the moment (Voices and barks, 13. Reactions in town); not the "after" ones
+    "A raid at the wall": "shouting urgently, out of breath", "A shot inside the walls": "shouting in alarm, frightened",
+    "A pilgrim with a gun drawn in town": "sharp and wary",
 }
+CALM_AFTER = {"A raid at the wall", "A shot inside the walls"}   # "(after, …)" in these is said once it is over
 
 
 def slug(s: str) -> str:
@@ -341,6 +352,59 @@ def expand_dirs(text: str) -> list[str]:
 
 
 # ---------------------------------------------------------------------------------------------- build
+# ---------------------------------------------------------------------------------------------- townsfolk
+HAWKERS = {"trader", "baker"}
+# When a crowd line may be said in passing chatter: the hour it is tagged with, or any time. A line tagged with
+# anything else (a raid, the weather, a feast, the pilgrim's standing) waits for the bark system that knows it.
+CHAT_WHEN = {"Dawn": "morning", "dawn": "morning", "morning": "morning", "Day": "day", "noon": "day",
+             "afternoon": "day", "Dusk": "dusk", "dusk": "dusk", "Night": "night", "night": "night"}
+
+
+def read_calls() -> list[str]:
+    s = (ROOT / "world/city.gd").read_text(encoding="utf-8")
+    m = re.search(r"const CALLS := \[(.*?)\]", s, re.S)
+    return re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1)) if m else []
+
+
+def crowd_role(v) -> str:
+    """'hesk.crowd.crossing_trader_woman' -> 'trader' (the word before the man/woman/boy/girl)."""
+    parts = v["id"].rsplit(".", 1)[-1].split("_")
+    if parts[-3:-1] == ["cast", "out"]:
+        return "cast-out"
+    return parts[-2] if len(parts) >= 2 else ""
+
+
+def write_crowd(voices, out_lines):
+    """assets/voice/crowd.json: each town's crowd voices, for the generated townsfolk (WChatter). Who they are
+    (sex, age, child, role) so a figure gets a voice that fits, and the lines it can say in passing chatter."""
+    by_voice = {}
+    for l in out_lines:
+        if l["voice"] in voices and voices[l["voice"]]["kind"] == "crowd":
+            tags = [t for t in l["tags"] if t != "child"]
+            if tags == ["hawk"]:
+                when = "hawk"
+            elif not tags:
+                when = ""
+            elif len(tags) == 1 and tags[0] in CHAT_WHEN:
+                when = CHAT_WHEN[tags[0]]
+            else:
+                continue
+            by_voice.setdefault(l["voice"], []).append([l["text"], when])
+    towns = {}
+    for v in sorted(voices.values(), key=lambda v: v["id"]):
+        if v["kind"] != "crowd":
+            continue
+        m = re.match(r"\s*(\d+)-year-old (man|woman|boy|girl)", v["description"])
+        age, who = (int(m.group(1)), m.group(2)) if m else (35, "")
+        towns.setdefault(v["town"], []).append({
+            "id": v["id"], "sex": "m" if who in ("man", "boy") else ("f" if who else ""), "age": age,
+            "child": who in ("boy", "girl") or age < 15, "role": crowd_role(v), "lines": by_voice.get(v["id"], [])})
+    path = ROOT / "assets/voice/crowd.json"
+    path.write_text(json.dumps(towns, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    n = sum(len(x["lines"]) for t in towns.values() for x in t)
+    print(f"townsfolk: {sum(len(t) for t in towns.values())} crowd voices in {len(towns)} towns, {n} chatter lines")
+
+
 def main() -> int:
     facts = read_facts()
     voices, lines = read_town_voices(facts)
@@ -378,6 +442,10 @@ def main() -> int:
             lines.append({"voice": vid, "text": variant, "tags": [kind], "src": f"quests.gd:{pid}"})
             nq += 1
 
+    for vid, desc in ROAD_VOICES.items():
+        if vid in voices and not voices[vid]["description"]:
+            voices[vid]["description"] = desc
+
     most = {f"{t}.{slug(n)}" for t, ns in MOST_MET.items() for n in ns}
     for v in voices.values():
         v["stage"] = 1 if (v["id"] in most or "pid" in v) else 2
@@ -407,6 +475,12 @@ def main() -> int:
                 lines.append({**{k: l[k] for k in ("text", "tags", "src")}, "voice": v["id"],
                               "tags": l["tags"] + ([l["group"]] if l["group"] else [])})
 
+    # The Crossing's market hawkers (world/city.gd CALLS) cry their wares in a trader's or a baker's voice
+    for v in voices.values():
+        if v["kind"] == "crowd" and v["town"] == "hesk" and crowd_role(v) in HAWKERS:
+            for t in read_calls():
+                lines.append({"voice": v["id"], "text": t, "tags": ["hawk"], "src": "city.gd:CALLS"})
+
     # One entry per (voice, text); a line said by the same voice in two places is rendered once
     seen, out_lines = set(), []
     for l in lines:
@@ -415,7 +489,8 @@ def main() -> int:
         if cid in seen:
             continue
         seen.add(cid)
-        style = ", ".join(dict.fromkeys(STYLE[t] for t in l["tags"] if t in STYLE))
+        after = "after" in l["tags"]
+        style = ", ".join(dict.fromkeys(STYLE[t] for t in l["tags"] if t in STYLE and not (after and t in CALM_AFTER)))
         out_lines.append({"id": cid, "voice": v["id"], "text": l["text"], "style": style, "tags": l["tags"],
                           "stage": v["stage"], "src": l["src"]})
 
@@ -452,6 +527,11 @@ def main() -> int:
     missing = [v["id"] for v in vlist if not v["ready"]]
     if missing:
         print("waiting for voice facts:", ", ".join(missing[:40]) + (" …" if len(missing) > 40 else ""))
+    # The game's own copy of who has which voice (WVoices.of_person)
+    people_json = ROOT / "assets/voice/people.json"
+    people_json.parent.mkdir(parents=True, exist_ok=True)
+    people_json.write_text(json.dumps(pid_voice, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    write_crowd(voices, out_lines)
     print(f"quest dialogue: {nq} lines (with every compass word for a direction)")
     print(f"wrote {OUT.relative_to(ROOT)}")
     return 0

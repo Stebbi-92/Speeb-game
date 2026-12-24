@@ -2295,6 +2295,8 @@ func _page_display() -> void:
 		Game.quality = i
 		Game.save()
 		_requality())
+	_toggle("New town buildings (Cinderwick)", Game.town_art, func(on): Game.town_art = on; Game.save())
+	_note_line("The first town built from its own kit, a preview. Takes effect the next time a world is loaded.")
 	_choice("Anti-aliasing", Game.AA_MODES, Game.aa, func(i): Game.aa = i; _apply_display())
 	_choice("Render scale", ["100%", "85%", "70%", "50%"], Game.render_scale, func(i): Game.render_scale = i; _apply_display())
 	_note_line("Below 100% the world is drawn smaller and sharpened back up: faster, a little softer.")
@@ -2356,11 +2358,12 @@ func _page_controls() -> void:
 func _page_sound() -> void:
 	_section("Volume")
 	_slider("Everything", 0.0, 1.0, 0.01, Game.volume, func(x): Game.volume = x; Game.apply_volume(); Game.save(), "%d%%", 100.0)
-	for k in [["Guns", "Guns and blows"], ["Creatures", "Creatures"], ["World", "The world (wind, towns, footsteps)"], ["Interface", "Menus and bells"], ["Music", "Music"]]:
+	for k in [["Guns", "Guns and blows"], ["Creatures", "Creatures"], ["World", "The world (wind, towns, footsteps)"], ["Voices", "People's voices"], ["Interface", "Menus and bells"], ["Music", "Music"]]:
 		var bus: String = k[0]
 		_slider(k[1], 0.0, 1.0, 0.01, float(Game.bus_vol[bus]), func(x): Game.bus_vol[bus] = x; Game.apply_volume(); Game.save(), "%d%%", 100.0)
 	_section("Voice")
 	_toggle("Brelm speaks over the fallen", Game.voice_lines, func(on): Game.voice_lines = on; Game.save())
+	_toggle("People speak aloud (off: the old murmur)", Game.spoken_voices, func(on): Game.spoken_voices = on; Game.save())
 	_section("Hearing")
 	_toggle("Ears ring after loud guns", Game.ear_ringing, func(on): Game.ear_ringing = on; Game.save())
 

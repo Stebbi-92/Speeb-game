@@ -55,6 +55,41 @@ Each faction and each kind of thing has a silhouette rule. The rule is what lets
 | Lens Camp | A ring of tents under dead glass towers |
 | Hatch Post | Cleared domes cracked open and patched with plate |
 
+### Town kits
+
+Every town and the city builds from a kit of its own: one set of wall, roof and trim pieces, and one set of textures painted for it (a wall, a roof and a 2048 trim sheet). No two places share a kit, a wall texture or an accent colour. Cinderwick's kit is the first (Stefan, 24 December; `world/town_kit.gd`, textures painted by `tools/make_town_kit.py`).
+
+**Building rules** (Stefan, 24 December). Every building passes these, in every town and the city:
+
+1. **Built for its purpose.** Its shape and its contents fit what it is: a home, an inn, a smithy, a store, a boiling house, a hall.
+2. **No gaps, glitches or misplaced parts.** Nothing floats, no face flickers against another, no seam or hole shows.
+3. **Walk round it and into it.** The player can walk all the way round every building and go in at its door.
+4. **A real inside.** Every building has an interior holding what its purpose needs. A home has a bed, a table and a hearth. A workplace has its tools and its stock.
+5. **Closed homes only in the city.** In Saint Hesk's, some private homes of people with no part in the story may stay shut. Everywhere else, every building can be entered.
+6. **Each place its own.** Every town and the city has its own style, colours and textures, as in the table below.
+
+| Place | Walls | Roofs | Trim and accent | Wear | Signature and big buildings |
+| --- | --- | --- | --- | --- | --- |
+| Cinderwick | Cut salt blocks, off-white to buff, thin joints, dressed quoins | Low gables under white salt crust | Black timber frames, madder-red doors `#B8432F` | Salt rising up the foot of the walls, soot over doors | The boiling house and its 13 m chimney; the salt store with one iron door |
+| The Lantern Well | Black-tarred timber boards on a rubble footing | Steep shingle, oil-darkened | Brass fittings, ochre shutters | Black oil stains and drips, rag-wiped hand marks | The round well-house with its lantern cupola; oil derricks |
+| Saint Hesk's Crossing (the city) | Dressed grey stone below, limewashed upper storeys | Slate, steep, with dormers | Guild indigo and gold paint, brass | Cart-scuffed corners, soot-streaked chimneys | The citadel's square tower, the chapel spire, the toll bridge; terraces of two and three storeys; a guild hall |
+| The Quiet Kiln | Kiln-fired red brick, the courses uneven | Clay pantiles | Green-glazed jars on every shelf and sill | Heat-blackened brick, glaze drips, clay dust | The bottle kiln, always smoking; the drying yard |
+| Mourner's Rest | Pale limewashed stone, low | Thatch weighted with stones | Grey and black cloth, grave-tags hung at doors | Lichen and damp at the foot | The lych-gate, the bell frame, rows of white markers |
+| Gallowmere | Dark basalt rubble, tar-sealed timber | Dark slate | No accent colour at all (the only such town) | Cracked mud, a dried tide-line on everything | The dark chapel with its squat tower over the stair; the dry jetty |
+| Saltreach | Plank walls and canvas on stilts | Canvas stretched over timber | Turquoise cloth `#2FA6A0` | Salt crust on every post, sun-bleached canvas | Stilt-houses above the pans |
+| Ember Hollow | Coal-black stone, iron sheet | Corrugated iron, rusted | Ember-orange lamp glass | Coal dust, heat scorch, rust runs | Pit-head frames over the crater rim |
+| Last Light | Pale weathered stone, wind-rounded | Lead sheet | Brass at the lamp | Wind-scoured, sand-polished | The tall thin tower and its steady lamp |
+| Hearthholm | Turf on a stone footing, timber gables | Turf, grass growing | Saffron paint `#E2A93B` on doors and gable boards | Smoke-blackened gables, frost at the foot | Turf longhouses, one big hall round the hot spring |
+| Rimefold | Black lava stone, turf | Turf over lava slabs | Woad blue `#355E9E` | Forge steam, frost | Turf halls in a ring; the ice-iron forge |
+| The Hanging Town | Rooms cut in red canyon rock, rendered fronts | None (the rock overhead) | Turquoise and white `#3BB5A8` | Sun-bleached, sand in every joint | Rope bridges; the mirror-fire on the rim |
+| Shadewell | Dark stone round the cistern, mud brick | Flat roofs under awnings | Turquoise awnings | Water stains, sun-bleached cloth | The stone cistern mouth under the mesa |
+| Stillwater | Riverboats lashed together on stilts | Boat hulls, planked | Painted prows, a lamp on every one | Waterlines, weed, rope wear | The lashed boat-town; lamp posts |
+| Hornring | Felt over a lattice | Felt domes | Felt red and saffron `#B73A2E` | Wind-worn felt, mud at the hem | Felt tents in a ring of stakes; bell posts |
+| Lens Camp | Canvas over salvaged frames | Canvas | Lens violet `#7A6AC2` | Fog damp, glass grit | Tents under the dead glass towers |
+| Hatch Post | Cracked dome shells patched with plate | The domes' own curve | Signal red `#C53A2E` | Rust, weld seams, rivets | Cleared domes with barred hatches |
+
+**Large and two-storey buildings.** The kit builds to any size, so two- and three-storey houses, halls and a city hall are planned, mostly for Saint Hesk's and the bigger towns. An upper floor counts as a building only when it has a real floor, a stair and collisions, and the player can walk all of it (rule 3). Until townsfolk can climb stairs, their places stay on the ground floor.
+
 ## 3. Palette
 
 The palette is bright and poppy, but every land has a ruling hue, a cloth hue and a warning hue. The ruling hue owns the ground and the sky’s horizon. The cloth hue is what its people wear and paint. The warning hue appears only on danger: forms’ eyes, raid flags, the glow of a dead beacon. Values below are targets for the base albedo before light.
