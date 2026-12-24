@@ -742,6 +742,8 @@ func _process_ticks(delta: float) -> void:
 		_power_tick(delta)
 		if hall:
 			hall.local_tick(delta)
+		if vaults:
+			vaults.local_tick(delta)
 		if deep:
 			deep.local_tick()
 		if isle_folk and ready_world:

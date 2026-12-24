@@ -3,7 +3,9 @@ extends RefCounted
 ## The deep vaults: under every sealed vault in the waste, a stair goes down to a few rooms the Order
 ## cut for its dead, and a keeper at the end. For a fellowship: each room wakes when the living walk in,
 ## its gate opens when it is quiet again, and the keeper's fall gives every pilgrim below their own share.
-## A vault empties for three days, then fills again.
+## A vault empties for three days, then fills again. When the keeper falls the vault goes quiet with those below
+## still in it: its candles burn up white, the card says so, the shares are given there, and light comes down on
+## the altar. Stand in it to climb out, or walk back to the stair; the rooms are let go once no one is below.
 
 const DEPTH := WHall.DEPTH   ## as deep as the Tenth Hall: the dark, the quiet and the light are the same
 const REFILL := 3            ## days before a cleared vault has something in it again
@@ -13,6 +15,8 @@ var w
 var built := {}      ## ruin id -> {rooms, gates, stair, holder}
 var state := {}      ## host: ruin id -> {room (next to wake), foes [], woke}
 var _t := 1.0
+var _let_t := 1.0
+var _climbing := false
 
 
 func _init(world) -> void:
@@ -231,13 +235,25 @@ func go_down(id: String) -> void:
 
 func go_up(id: String) -> void:
 	var r := _ruin(id)
-	w.player.place(r.pos + Vector3(4.0, 1.0, 4.0), 0.0)
+	if r.is_empty() or _climbing:
+		return
+	_climbing = true
+	var dark: bool = w.hud != null and not Net.dedicated
+	if dark:
+		await w.hud.fade_to(1.0, 0.5)
+	if is_instance_valid(w.player):
+		w.player.place(r.pos + Vector3(4.0, 1.0, 4.0), 0.0)
 	w.sfx("whoosh", -10)
+	_climbing = false
+	if dark and is_instance_valid(w.hud):
+		w.hud.fade_to(0.0, 0.9)
 
 
 # ------------------------------------------------------------------ the host keeps each vault
 
 func host_tick(delta: float) -> void:
+	if Net.dedicated:
+		local_tick(delta)   # no one plays on a dedicated host: quiet vaults are let go from here
 	if not Net.authority():
 		return
 	_t -= delta
@@ -245,6 +261,8 @@ func host_tick(delta: float) -> void:
 		return
 	_t = 1.0
 	for id in built:
+		if built[id].get("quiet", false):
+			continue   # its keeper is down: nothing wakes in it again until it is let go and fills
 		var down: Array = []
 		for t in w.targets():
 			if inside(id, t.global_position):
@@ -400,18 +418,16 @@ func open_gate(id: String, room: int) -> void:
 		w.hud.notify("The room is quiet. A gate grinds open.")
 
 
-## The keeper is down: every pilgrim below takes their own share, and the vault sleeps.
+## The keeper is down: every pilgrim below takes their own share, and the vault goes quiet around them. No one
+## is lifted out: those below see it end where they fought, and climb out by the altar's light or the stair.
 func done(id: String, d: int, shares: Array) -> void:
 	w.flags["vault_done_" + id] = d
 	w.flags.erase("vault_open_" + id)
 	state.erase(id)
-	# One lying fallen below is still below: they climb out with the rest, and take their share
+	# One lying fallen below is still below: they take their share with the rest
 	var below: bool = w.player != null and built.has(id) and inside(id, w.player.global_position)
 	if built.has(id):
-		var holder: Node3D = built[id].holder
-		built.erase(id)
-		# Freed once those below have climbed out
-		holder.get_tree().create_timer(1.0).timeout.connect(holder.queue_free)
+		_hush(id)
 	if Net.me() in shares or below:
 		var rr := RandomNumberGenerator.new()
 		rr.randomize()
@@ -420,7 +436,88 @@ func done(id: String, d: int, shares: Array) -> void:
 		if rr.randf() < 0.5:
 			items.append(["fittings_rare", 1])
 		w.give(items)
-		w.hud.title_card("The vault is quiet", "Your share of what the Order kept")
+		var nm := str(_ruin(id).get("name", ""))
+		w.hud.title_card("The vault is quiet", ("%s: its dead are still again" % nm) if nm != "" else "Its dead are still again")
 		w.award("ruin", 6.0)
-		if w.player:
-			go_up(id)
+		w.sfx("choir", -8)
+		w.sfx("bell", -12)
+		w.hud.feed("The vault of %s is quiet. It fills again in %d days." % [nm if nm != "" else "the Order", REFILL])
+		w.hud.say("The candles burn up white. Light comes down on the altar from far above: stand in it to climb out, or walk back to the stair.", 7.0)
+
+
+## The keeper's fall, seen below: every room's candles burn up white, the iron gates still shut are gone, and a
+## shaft of pale light falls on the altar with the way out in it.
+func _hush(id: String) -> void:
+	var b: Dictionary = built[id]
+	if b.get("quiet", false):
+		return
+	b["quiet"] = true
+	var holder: Node3D = b.holder
+	for l in holder.find_children("*", "OmniLight3D", false, false):
+		var tw := holder.create_tween()
+		tw.tween_property(l, "light_color", Color(1.0, 0.95, 0.84), 2.5)
+		tw.parallel().tween_property(l, "light_energy", 2.2, 2.5)
+	var gates: Array = b.gates
+	for g in gates.size():
+		if gates[g] != null and is_instance_valid(gates[g]):
+			(gates[g] as Node3D).queue_free()
+			gates[g] = null
+	var rooms: Array = b.rooms
+	var last: Array = rooms[rooms.size() - 1]
+	var spot := Vector3(0, 0, last[0] + last[2] - 6.5)   # before the altar, in the keeper's own room
+	var beam := MeshInstance3D.new()
+	beam.name = "QuietLight"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 1.3
+	cyl.bottom_radius = 1.7
+	cyl.height = 8.0
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	beam.mesh = cyl
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(1.0, 0.96, 0.85, 0.0)
+	beam.material_override = m
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam.position = spot + Vector3(0, 4.0, 0)
+	holder.add_child(beam)
+	holder.create_tween().tween_property(m, "albedo_color:a", 0.16, 3.0)
+	var sun := OmniLight3D.new()
+	sun.light_color = Color(1.0, 0.96, 0.86)
+	sun.light_energy = 0.0
+	sun.omni_range = 9.0
+	sun.position = spot + Vector3(0, 3.0, 0)
+	holder.add_child(sun)
+	holder.create_tween().tween_property(sun, "light_energy", 2.5, 3.0)
+	var way: Area3D = w.interact_area(holder.position + spot + Vector3(0, 1.4, 0), 2.2, "Climb out into the light", func(): go_up(id), 0.0, false)
+	way.set_meta("prompt", "Climb out into the light")
+	holder.tree_exiting.connect(func():
+		if is_instance_valid(way):
+			way.queue_free())
+
+
+## Every machine, about once a second: a quiet vault with no one left below is let go (its rooms freed).
+func local_tick(delta: float) -> void:
+	_let_t -= delta
+	if _let_t > 0.0:
+		return
+	_let_t = 1.0
+	for id in built.keys():
+		if not built[id].get("quiet", false):
+			continue
+		var anyone := false
+		for t in w.targets():
+			if inside(id, t.global_position):
+				anyone = true
+				break
+		if not anyone and w.player != null and inside(id, w.player.global_position):
+			anyone = true   # fallen below: still below
+		if anyone or _climbing:
+			continue
+		var holder: Node3D = built[id].holder
+		built.erase(id)
+		if is_instance_valid(holder):
+			holder.queue_free()
