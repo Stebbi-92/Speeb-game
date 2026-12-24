@@ -17025,7 +17025,7 @@ func debug_balance() -> void:
 func debug_city_view() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
-	var k := city_key()
+	var k := town_build.city_key()
 	var c := gpos(WPlaces.spos(k))
 	clock = 10.5
 	var at := func(p: Vector2, h: float) -> Vector3: return c + Vector3(p.x, terrain.height_at(c.x + p.x, c.z + p.y) - c.y + h, p.y)
