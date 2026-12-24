@@ -18,6 +18,7 @@
 - [[The Grey Sea|The-Grey-Sea]]
 - [[Seasons and Weather|Seasons-and-Weather]]
 - [[Tales]]
+- [[Tales That Teach|Tales-That-Teach]]
 
 **The Trials**
 - [[The Trials|The-Trials]]
