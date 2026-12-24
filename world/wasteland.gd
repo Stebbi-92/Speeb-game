@@ -5826,9 +5826,12 @@ func enclosed(at: Vector3) -> bool:
 ## while a fight is on, nor out of doors in a town the night has come to (0.41).
 func sheltered(p: Vector3) -> bool:
 	# Every foe asks this of every pilgrim every step: worked out once a step for each place asked about
+	# (and again whenever a fight starts or ends in a town, which can happen within the step)
 	var f := Engine.get_physics_frames()
-	if f != _shelter_step:
+	var st: int = hash([towns.pit_on, towns.wall_at, night, nights]) if towns else int(night)
+	if f != _shelter_step or st != _shelter_state:
 		_shelter_step = f
+		_shelter_state = st
 		_shelter_memo.clear()
 	if _shelter_memo.has(p):
 		return _shelter_memo[p]
@@ -5837,6 +5840,7 @@ func sheltered(p: Vector3) -> bool:
 	return r
 
 var _shelter_step := -1
+var _shelter_state := 0
 var _shelter_memo: Dictionary = {}
 
 
