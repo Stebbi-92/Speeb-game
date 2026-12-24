@@ -27,6 +27,10 @@ func _ready() -> void:
 	var looks := [Figure.townsman(11, "cinderwick"), Figure.townsman(4242, "gallowmere"), Figure.seeded(7),
 		Figure.townsman(97, "hearthholm"), Figure.seeded(31), Figure.townsman(7777, ""), Figure.seeded(5, 3),
 		Figure.townsman(123456, "cinderwick")]
+	if OS.get_environment("FOLK") == "cinderwick":
+		looks = [Figure.named("maud", "cinderwick"), Figure.named("tobin", "cinderwick"), Figure.named("wren", "cinderwick"),
+			Figure.townsman(11, "cinderwick"), Figure.townsman(222, "cinderwick"), Figure.townsman(3333, "cinderwick"),
+			Figure.townsman(44444, "cinderwick"), Figure.townsman(5555, "cinderwick")]
 	for i in looks.size():
 		var f := Figure.new().setup(looks[i])
 		f.arms_forward = false
@@ -43,9 +47,10 @@ func _ready() -> void:
 	for f in 10:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(out + "_line.png")
-	cam.fov = 24
-	cam.position = Vector3(-1.7, 1.5, 2.4)
-	cam.look_at(Vector3(-1.7, 1.38, 0))
+	var cx := -2.15 if OS.get_environment("FOLK") == "cinderwick" else -1.7
+	cam.fov = 34 if OS.get_environment("FOLK") == "cinderwick" else 24
+	cam.position = Vector3(cx, 1.4, 2.6)
+	cam.look_at(Vector3(cx, 1.2, 0))
 	for f in 6:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(out + "_close.png")

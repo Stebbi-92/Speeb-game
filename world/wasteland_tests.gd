@@ -18337,3 +18337,46 @@ func debug_elderword() -> void:
 	print("ELDERWORD who=%s asked=%s not_tobin=%s low=%s wall=%s high=%s roads=%d/%d safe=%s camp=%s do_camp=%s some=%s shore=%s loose=%d" % [
 		",".join(who), asked, not_tobin, low_ok, wall_ok, high_ok, rs.size(), ends, safe_ok, camp_ok, do_camp, some_ok, shore_ok, loose])
 	get_tree().quit()
+
+
+## Testing aid: windows tell the hour. House lamps are lit at dusk, dim by day, dark once each house is abed
+## and some lit again before dawn; they fade out past 30 m. Chimneys smoke at meal times, in every town.
+func debug_townlights() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var states := {}
+	for h in [12.0, 19.2, 23.8, 3.0]:
+		clock = h
+		town_build.lights_tick()
+		var lit := 0
+		var dim := 0
+		var dark := 0
+		for e in town_build._lamps:
+			var l: OmniLight3D = e[0]
+			if not l.visible:
+				dark += 1
+			elif l.light_energy < float(e[1]) - 0.01:
+				dim += 1
+			else:
+				lit += 1
+		states[h] = [lit, dim, dark]
+	var n: int = town_build._lamps.size()
+	var day_dim: bool = states[12.0][1] == n
+	var dusk_lit: bool = states[19.2][0] > n * 0.6
+	var late_dark: bool = states[23.8][2] > n * 0.5 and states[23.8][0] > 0   # the inns still lit
+	var faded: bool = n > 0 and (town_build._lamps[0][0] as OmniLight3D).distance_fade_enabled
+	var smokes: int = town_build._smokes.size()
+	clock = 12.4
+	town_build.lights_tick()
+	var noon := 0
+	for sm in town_build._smokes:
+		noon += 1 if (sm[0] as GPUParticles3D).emitting else 0
+	clock = 15.0
+	town_build.lights_tick()
+	var afternoon := 0
+	for sm in town_build._smokes:
+		afternoon += 1 if (sm[0] as GPUParticles3D).emitting and not bool(sm[1]) else 0
+	print("TOWNLIGHTS lamps=%s day_dim=%s dusk_lit=%s late_dark=%s faded=%s smokes_many=%s noon=%s afternoon_home=%d" % [
+		n > 10, day_dim, dusk_lit, late_dark, faded, smokes > 3, noon > smokes / 2, afternoon])
+	get_tree().quit()
+

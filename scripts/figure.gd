@@ -93,7 +93,7 @@ const DRESS := {"trim": 8, "apron": 4, "held": 14}
 
 ## What each town's people work with: [aprons], [held things], [dyes]; a town's people favour its own.
 const TOWN_DRESS := {
-	"cinderwick": [[0, 2], [2, 8, 3], [0, 3, 5]],
+	"cinderwick": [[0, 0, 1, 2], [2, 8, 3], [0, 3, 5]],
 	"lanternwell": [[0, 2], [1, 7, 12], [3, 5, 7]],
 	"hesk": [[0, 2, 2], [2, 5, 3, 4], [1, 3, 6]],
 	"kiln": [[1, 1, 0], [9, 11, 8], [5, 0, 7]],
@@ -103,6 +103,19 @@ const TOWN_DRESS := {
 	"emberhollow": [[1, 0], [8, 1, 9], [5, 7, 1]],
 	"lastlight": [[3, 0], [12, 6, 1], [4, 6, 2]],
 }
+
+
+## Each town's own dress beyond the above (art bible, People: a clothing kit in the town's colours): the
+## dust its folk carry low on them (0 ash, 1 salt, 2 mud), the trims and the head pieces it favours
+const TOWN_KIT := {
+	"cinderwick": {"dust": 1, "trims": [2, 2, 4, 0], "heads": [0, 0, 1, 1, 3], "dyes": [0, 5, 0, 1, 3]},
+	"saltreach": {"dust": 1},
+	"gallowmere": {"dust": 2},
+	"stillwater": {"dust": 2},
+}
+
+## The one piece each named person wears that no one else has (art bible, People)
+const SIGS := ["maud", "tobin", "wren"]
 
 
 static func clean(l) -> Dictionary:
@@ -117,6 +130,10 @@ static func clean(l) -> Dictionary:
 		for k in DRESS:
 			if l.has(k):
 				out[k] = clampi(int(l[k]), 0, int(DRESS[k]) - 1)
+		if l.has("dust"):
+			out.dust = clampi(int(l.dust), 0, 2)
+		if str(l.get("sig", "")) in SIGS:
+			out.sig = str(l.sig)
 	return out
 
 
@@ -136,6 +153,44 @@ static func townsman(seed: int, town := "") -> Dictionary:
 	l.neck = r.randi_range(1, 2) if r.randf() < 0.4 else 0
 	l.cloak = r.randi_range(1, 2) if r.randf() < 0.25 else 0
 	l.hands = 1 if r.randf() < 0.35 else 0
+	var kit: Dictionary = TOWN_KIT.get(town, {})
+	l.dust = int(kit.get("dust", 0))
+	if kit.has("trims") and r.randf() < 0.8:
+		l.trim = kit.trims[r.randi() % kit.trims.size()]
+	if kit.has("heads") and r.randf() < 0.7:
+		l.head = kit.heads[r.randi() % kit.heads.size()]
+	if kit.has("dyes") and r.randf() < 0.7:
+		l.dye = kit.dyes[r.randi() % kit.dyes.size()]
+	return l
+
+
+## A named person's look: a townsman's of their town, with their own piece (SIGS) and what goes with it.
+static func named(pid: String, town: String) -> Dictionary:
+	var l := townsman(pid.hash(), town)
+	if pid in SIGS:
+		l.sig = pid
+	l.eyes = 0
+	l.mask = 0
+	match pid:
+		"maud":
+			l.neck = 0
+			l.cloak = 0
+			l.head = 0
+			l.face = 5
+			l.hair = 3
+		"tobin":
+			l.apron = 1
+			l.trim = 0
+			l.head = 0
+			l.coat = 1
+		"wren":
+			l.face = 0
+			l.hair = 1
+			l.head = 0
+			l.held = 0
+			l.cloak = 0
+			l.pack = 0
+			l.trinket = 0
 	return l
 
 
@@ -173,6 +228,7 @@ func rebuild() -> void:
 	var L := look
 	var w: float = [0.88, 1.0, 1.14][L.build]
 	_seed = float(posmod(hash(str(L)), 997)) / 997.0
+	_dust = float(L.get("dust", 0))
 	var skin := _mat(SKINS[L.skin], 0.0, 0.75, K_SKIN)
 	var dye: Color = DYES[L.dye]
 	var cloth := _mat(dye, 0.0, 0.95, K_CLOTH)
@@ -402,6 +458,7 @@ func rebuild() -> void:
 		3:
 			var roll := _cyl(self, 0.09, 0.5, Vector3(0, 1.52, -0.18), _mat(Color(0.4, 0.36, 0.28), 0.0, 1.0, K_FELT), Vector3(0, 0, PI / 2))
 			roll.scale = Vector3(1, 1, 1)
+	_signature(L, w, leather)
 	match L.trinket:
 		1:
 			_box(self, Vector3(0.05, 0.7, 0.03), Vector3(0, 1.22, 0.14), leather, Vector3(0, 0, -0.6))
@@ -431,6 +488,7 @@ func rebuild() -> void:
 
 static var _matte: ShaderMaterial
 var _seed := 0.0   ## a number of the figure's own, so the textures of no two lie alike
+var _dust := 0.0   ## the dust of the figure's land, low on it (Figure.TOWN_KIT): 0 ash, 1 salt, 2 mud
 static var no_join := false   ## testing aid: leave the pieces apart
 
 
@@ -478,7 +536,7 @@ func _join(p: Node3D) -> void:
 			norms.append((nb * nn[i]).normalized())
 			cols.append(col)
 			uvs.append(kind)
-			uv2s.append(Vector2((ft * vv[i]).y, 0.0))
+			uv2s.append(Vector2((ft * vv[i]).y, _dust))
 		var ii = a[Mesh.ARRAY_INDEX]
 		if ii == null or (ii as PackedInt32Array).is_empty():
 			for i in vv.size():
@@ -630,6 +688,57 @@ func _mat(c: Color, metal := 0.0, rough := 0.7, kind := K_PLAIN) -> StandardMate
 	if kind != K_PLAIN:
 		m.set_meta("kind", kind)
 	return m
+
+
+## A named person's own piece (SIGS): Maud's salt-key on its cord and her grey shawl with the red border,
+## Tobin's digger's apron crusted white and the pinch of salt in his fingers, Wren's long rifle on her back
+## and the bracer she cuts her tally into.
+func _signature(L: Dictionary, w: float, leather: Material) -> void:
+	match str(L.get("sig", "")):
+		"maud":
+			var shawl := _mat(Color(0.47, 0.46, 0.43), 0.0, 1.0, K_FELT)
+			var red := _mat(Color(0.62, 0.2, 0.14), 0.0, 0.95, K_CLOTH)
+			_box(self, Vector3(0.54 * w, 0.16, 0.32), Vector3(0, 1.45, -0.005), shawl)
+			_box(self, Vector3(0.56 * w, 0.035, 0.335), Vector3(0, 1.37, -0.005), red)
+			for side in [-1, 1]:
+				_box(self, Vector3(0.12, 0.34, 0.03), Vector3(0.09 * side, 1.27, 0.15), shawl, Vector3(0, 0, -0.18 * side))
+				_box(self, Vector3(0.125, 0.03, 0.035), Vector3(0.12 * side, 1.1, 0.151), red, Vector3(0, 0, -0.18 * side))
+			_box(self, Vector3(0.008, 0.22, 0.008), Vector3(0, 1.43, 0.163), _mat(Color(0.18, 0.13, 0.09), 0.0, 0.9, K_LEATHER))
+			var brass := _mat(Color(0.74, 0.6, 0.32), 0.0, 0.4, K_METAL)
+			_cyl(self, 0.018, 0.008, Vector3(0, 1.31, 0.167), brass)
+			_box(self, Vector3(0.012, 0.075, 0.008), Vector3(0, 1.26, 0.167), brass)
+			_box(self, Vector3(0.03, 0.012, 0.008), Vector3(0.012, 1.23, 0.167), brass)
+		"tobin":
+			var crust := _mat(Color(0.92, 0.91, 0.87), 0.0, 1.0, K_FELT)
+			_box(self, Vector3(0.34 * w, 0.07, 0.006), Vector3(0, 0.49, 0.168), crust)
+			_box(self, Vector3(0.12, 0.05, 0.006), Vector3(-0.06 * w, 0.62, 0.168), crust)
+			_box(self, Vector3(0.08, 0.04, 0.006), Vector3(0.09 * w, 0.75, 0.168), crust)
+			if _arms.size() > 1:
+				_sphere(_arms[1], 0.018, Vector3(0.0, -0.6, 0.045), crust)
+		"wren":
+			var steel := _mat(Color(0.16, 0.16, 0.17), 0.0, 0.45, K_METAL)
+			var wood := _mat(Color(0.36, 0.22, 0.12), 0.0, 0.6, K_LEATHER)
+			var back := Node3D.new()
+			back.position = Vector3(0, 1.15, -0.19)
+			back.rotation.z = 0.75
+			add_child(back)
+			_cyl(back, 0.014, 0.75, Vector3(0, 0.38, 0), steel, Vector3.ZERO)
+			_box(back, Vector3(0.05, 0.42, 0.06), Vector3(0, -0.18, 0), wood)
+			_box(back, Vector3(0.045, 0.18, 0.08), Vector3(0, -0.45, 0), wood)
+			_box(self, Vector3(0.03, 0.62, 0.015), Vector3(0, 1.2, 0.135), leather, Vector3(0, 0, -0.75))
+			# (laid on the body itself, so the rifle joins the body's one mesh)
+			for c in back.get_children():
+				var t: Transform3D = back.transform * (c as Node3D).transform
+				back.remove_child(c)
+				add_child(c)
+				(c as Node3D).transform = t
+			remove_child(back)
+			back.free()
+			if not _arms.is_empty():
+				_box(_arms[0], Vector3(0.126, 0.17, 0.136), Vector3(0, -0.42, 0), leather)
+				var cut := _mat(Color(0.62, 0.5, 0.36), 0.0, 0.9, K_LEATHER)
+				for i in 5:
+					_box(_arms[0], Vector3(0.004, 0.035, 0.004), Vector3(-0.03 + i * 0.015, -0.42, 0.069), cut)
 
 
 ## A turned-down collar at the neck of a coat
