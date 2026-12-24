@@ -177,7 +177,11 @@ def write_ogg(path: Path, x, sr):
     import soundfile as sf
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp.ogg")
-    sf.write(str(tmp), x, sr, format="OGG", subtype="VORBIS")
+    # In blocks of a second: libsndfile 1.2.2's Vorbis writer overflows its stack on one call of 15 s or more
+    # (it killed the run on Windows with 0xC00000FD on every long quest paragraph)
+    with sf.SoundFile(str(tmp), "w", sr, 1, format="OGG", subtype="VORBIS") as f:
+        for i in range(0, len(x), sr):
+            f.write(x[i:i + sr])
     os.replace(tmp, path)
 
 
