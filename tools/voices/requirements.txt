@@ -1,0 +1,6 @@
+# Brelm voice renderer. Install a CUDA build of PyTorch first, matching your driver, from https://pytorch.org
+# (VoxCPM2 runs in about 6 GB of video memory in bf16), then:  pip install -r requirements.txt
+voxcpm>=2.0.3
+soundfile>=0.12
+numpy
+faster-whisper>=1.0   # the speech check; without it every take is kept unchecked

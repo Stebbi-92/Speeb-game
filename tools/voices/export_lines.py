@@ -1,0 +1,426 @@
+#!/usr/bin/env python3
+"""Builds tools/voices/manifest.json: every line that should be spoken, who speaks it, the voice facts
+each voice is designed from, and the stage it is rendered in.
+
+Sources (all in this repo, read fresh every run):
+  docs/bible/13b-town-voices.md   the town lines: each town's named people, roll folk and shared town lines
+  docs/bible/day-books/*.md       the Voice facts tables: age, gender, body, living, temper, "sets them apart"
+  docs/bible/13-voices-and-barks.md  the shared barks by role, hour, weather and so on
+  world/places.gd                 the talk window's lines (greet, about, rumours) of the named people
+
+Run it again whenever any of those change; the renderer only renders what is new or changed.
+Standard library only, so it runs anywhere:  python tools/voices/export_lines.py
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import sys
+import unicodedata
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = Path(__file__).resolve().parent / "manifest.json"
+
+# The 13b "## Town" headings (and, in the far lands, "### Town" headings) to the game's settlement keys.
+TOWNS = {
+    "cinderwick": "cinderwick", "the lantern well": "lanternwell", "saint hesk’s crossing": "hesk",
+    "the quiet kiln": "kiln", "mourner’s rest": "mourners", "gallowmere": "gallowmere",
+    "saltreach": "saltreach", "ember hollow": "emberhollow", "last light": "lastlight",
+    "hearthholm": "hearthholm", "rimefold": "rimefold", "the hanging town": "hanging", "shadewell": "shadewell",
+    "stillwater": "stillwater", "hornring": "hornring", "lens camp": "lenscamp", "hatch post": "hatchpost",
+    "the near isles": "isles",
+}
+# 13b "##" sections whose "###" headings are towns rather than kinds of people
+MULTI_TOWN = {"the far reaches", "the far shores"}
+# Day book files to the town (or towns) they describe; within a file, "**Town.**" paragraphs switch town
+DAYBOOK_TOWN = {
+    "00": "cinderwick", "01": "lanternwell", "02": "hesk", "03": "kiln", "04": "mourners", "05": "gallowmere",
+    "06": None, "07": None,
+}
+
+# Stage 1: the people the player hears most (13b, "The 20 people the player meets most"), plus everyone
+# with a talk window in the game (world/places.gd PEOPLE). Everyone and everything else is stage 2.
+MOST_MET = {
+    "cinderwick": ["Maud", "Pim", "Tobin", "Wren", "Jessa Coldpan", "Abram", "Joss"],
+    "lanternwell": ["Benedek", "Sister Agna", "Old Dov", "Mara Tull"],
+    "hesk": ["Marro", "Margery", "Orla", "Iska"],
+    "kiln": ["Old Hal", "Ysolde"],
+    "mourners": ["Ione"],
+    "gallowmere": ["Corvin", "Hester"],
+}
+
+# A line's tags to how it is said. Anything not listed is read plainly.
+STYLE = {
+    "raid": "urgent, loud, frightened", "raid-held": "relieved, worn out", "raid-lost": "numb with grief",
+    "worst": "tense, low, afraid", "hard": "wary", "night": "quiet, low, tired", "dawn": "sleepy, calm",
+    "death": "quiet, grieving", "festival": "cheerful", "rain": "raised over the rain", "storm": "shouting over wind",
+    "ash": "muffled, coughing slightly", "cast-out": "cold, unwelcoming", "keeper": "warm, grateful",
+    "kin": "warm, familiar", "trusted": "friendly", "Unsafe": "tense", "seventh": "tense, quiet, grim",
+    "Lantern Night": "solemn", "Restraint": "solemn, quiet",
+}
+
+
+def slug(s: str) -> str:
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
+
+
+def key(s: str) -> str:
+    return re.sub(r"\s+", " ", s.replace("★", "").replace("'", "’").strip().lower())
+
+
+def clip_id(voice: str, text: str) -> str:
+    """The same id the game computes to find a line's recording: md5 of "<voice>\\n<text>", first 16 hex."""
+    return hashlib.md5(f"{voice}\n{text}".encode("utf-8")).hexdigest()[:16]
+
+
+LINE = re.compile(r"^- (?:\(([^)]*)\)\s*)?“(.+)”\s*$")
+
+
+def parse_line(s: str):
+    m = LINE.match(s.strip())
+    if not m:
+        return None
+    tags = [t.strip() for t in (m.group(1) or "").split(",") if t.strip()]
+    return tags, m.group(2).strip()
+
+
+def split_names(head: str) -> tuple[list[str], str]:
+    """'**★ Norbert, the Guild’s debt-collector**' -> (['Norbert'], 'the Guild’s debt-collector');
+    '**Wynn and Ada, porters’ children**' -> (['Wynn', 'Ada'], ...)."""
+    h = head.strip().strip("*").replace("★", "").strip()
+    names, _, title = h.partition(", ")
+    parts = re.split(r",\s*|\s+and\s+|\s*&\s*", names)
+    return [p.strip() for p in parts if p.strip()], title.strip()
+
+
+# ---------------------------------------------------------------------------------------------- day books
+def read_facts() -> dict[str, dict[str, dict]]:
+    """town -> name key -> facts row (plus the town's speech line)."""
+    facts: dict[str, dict[str, dict]] = {}
+    for f in sorted((ROOT / "docs/bible/day-books").glob("*.md")):
+        town = DAYBOOK_TOWN.get(f.name[:2])
+        towns = [town] if town else []
+        lines = f.read_text(encoding="utf-8").splitlines()
+        in_vf, speech, cols = False, "", []
+        for ln in lines:
+            if re.match(r"^#{2,3} Voice facts", ln):
+                in_vf = True
+                continue
+            if not in_vf:
+                continue
+            if re.match(r"^#{1,3} ", ln):
+                in_vf = False
+                continue
+            m = re.match(r"^\*\*(.+?)\.\*\*\s*(.*)", ln)
+            if m and not ln.startswith("|"):
+                # "**Hearthholm (the Frostmark).**", "**Lens Camp and Hatch Post.**"
+                names = re.split(r"\s+and\s+", re.sub(r"\s*\(.*\)$", "", m.group(1)))
+                ts = [TOWNS[key(x)] for x in names if key(x) in TOWNS]
+                if ts:
+                    towns, speech = ts, m.group(2).strip()
+                continue
+            if ln.startswith("|"):
+                cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+                if cells and cells[0] == "Name":
+                    cols = [slug(c) for c in cells]
+                    continue
+                if set("".join(cells)) <= set("-: ") or not cols or not towns:
+                    continue
+                row = dict(zip(cols, cells))
+                row["town_speech"] = speech
+                for t in towns:
+                    facts.setdefault(t, {})[key(row["name"])] = row
+            elif ln.strip() and not speech and not ln.startswith("**"):
+                # the lead paragraph of a single-town file: the town's speech and what the place does to throats
+                sm = re.search(r"speech is ([^.(]+)", ln)
+                speech = sm.group(1).strip() if sm else " "
+    return facts
+
+
+def find_facts(facts: dict, town: str, name: str) -> dict | None:
+    pool = facts.get(town, {})
+    k = key(name)
+    if k in pool:
+        return pool[k]
+    words = set(k.split())
+    for fk, row in pool.items():   # "Captain Varro" vs "Varro", "Old Hal" vs "Hal"
+        fw = set(fk.split())
+        if fw <= words or words <= fw:
+            return row
+    if town != "*":   # someone the day books list under another place (the near isles' dwellings)
+        hits = [r for t in facts for fk, r in facts[t].items() if fk == k]
+        if len(hits) == 1:
+            return hits[0]
+    return None
+
+
+def describe(row: dict, extra: str = "") -> str:
+    """The voice design prompt, written from a person's voice facts."""
+    age = row.get("age", "").strip()
+    gender = row.get("gender", "").strip().lower()
+    who = f"A {gender} of {age}" if age and gender else (f"A {gender}" if gender else "A person")
+    speech = re.split(r"(?<=[.;])\s", row.get("town_speech", "").strip())[0].rstrip(";.")
+    speech = f"Speaks the way their town does: {speech[0].lower() + speech[1:]}" if 0 < len(speech) <= 120 else ""
+    bits = [who + ".", row.get("build_and_body", ""), row.get("temper", ""), row.get("sets_them_apart", ""), speech, extra]
+    s = " ".join(b.strip().rstrip(".") + "." for b in bits if b and b.strip())
+    return re.sub(r"\s+", " ", s).replace("..", ".")
+
+
+# ---------------------------------------------------------------------------------------------- town voices
+def read_town_voices(facts: dict):
+    voices: dict[str, dict] = {}
+    lines: list[dict] = []
+    src = ROOT / "docs/bible/13b-town-voices.md"
+    town = section = None
+    group: list[str] = []
+    group_voice_lines: dict[str, str] = {}
+    multi = False
+    for n, ln in enumerate(src.read_text(encoding="utf-8").splitlines(), 1):
+        if ln.startswith("## "):
+            h = key(ln[3:])
+            multi = h in MULTI_TOWN
+            town = None if multi else TOWNS.get(h)
+            section, group = None, []
+            continue
+        if ln.startswith("### "):
+            h = key(ln[4:])
+            if multi and h == "crowd voices":
+                section = h   # the crowd heading names its town: "**Saltreach digger, man**"
+            elif multi:
+                town, section = TOWNS.get(h), "town"
+            else:
+                section = h
+            group = []
+            continue
+        if town is None:
+            continue
+        if ln.startswith("**") and ln.rstrip().endswith("**"):
+            names, title = split_names(ln)
+            if section == "crowd voices":
+                h = key(ln.strip("* "))
+                if multi:
+                    town = next((t for n_, t in sorted(TOWNS.items(), key=lambda x: -len(x[0]))
+                                 if h.startswith(n_) or h.startswith(n_.removeprefix("the "))), town)
+                vid = f"{town}.crowd.{slug(ln.strip('* '))}"
+                voices[vid] = {"id": vid, "town": town, "name": ln.strip("* "), "kind": "crowd", "title": "",
+                               "description": "", "says": [], "src": f"13b:{n}"}
+                group = [vid]
+                continue
+            group = []
+            for nm in names:
+                vid = f"{town}.{slug(nm)}"
+                row = find_facts(facts, town, nm)
+                kind = "roll" if section and "roll" in section else "named"
+                voices.setdefault(vid, {"id": vid, "town": town, "name": nm, "title": title, "kind": kind,
+                                        "facts": row, "description": describe(row) if row else "",
+                                        "says": [], "src": f"13b:{n}"})
+                group.append(vid)
+            continue
+        m = re.match(r"^Voice(?: \(([^)]+)\))?:\s*(.+)", ln.strip())
+        if m and group:
+            who = m.group(1)
+            for vid in group:
+                v = voices[vid]
+                if who is None or slug(who) == vid.split(".")[-1] or len(group) == 1:
+                    # The written voice entry leads; the day book facts fill in what it leaves out
+                    # The written voice entry is the description; the day book facts are only the fallback
+                    v["description"] = m.group(2).strip()
+            continue
+        m = re.match(r"^Says:\s*(.+)", ln.strip())
+        if m and group and voices[group[0]]["kind"] == "crowd":
+            voices[group[0]]["says"] = [s.strip() for s in m.group(1).split(",") if s.strip()]
+            continue
+        p = parse_line(ln)
+        if not p:
+            continue
+        tags, text = p
+        if not group:   # a town's own line (the camp, the city, the town): said by its crowd voices
+            lines.append({"pool": f"town:{town}", "text": text, "tags": tags, "src": f"13b:{n}"})
+            continue
+        speaker = group[0]
+        if len(group) > 1 and tags:   # '(Wynn, dusk) "…"'
+            for vid in group:
+                if slug(tags[0]) == vid.split(".")[-1]:
+                    speaker, tags = vid, tags[1:]
+                    break
+        lines.append({"voice": speaker, "text": text, "tags": tags, "src": f"13b:{n}"})
+    return voices, lines
+
+
+# ---------------------------------------------------------------------------------------------- shared barks
+def read_barks():
+    out = []
+    src = ROOT / "docs/bible/13-voices-and-barks.md"
+    chapter = group = ""
+    for n, ln in enumerate(src.read_text(encoding="utf-8").splitlines(), 1):
+        if ln.startswith("## "):
+            chapter, group = ln[3:].strip(), ""
+            continue
+        if ln.startswith("**") and ln.rstrip().endswith("**"):
+            group = ln.strip("* ").strip()
+            continue
+        p = parse_line(ln)
+        if p:
+            tags, text = p
+            out.append({"pool": "barks", "text": text, "tags": tags, "group": group, "chapter": chapter,
+                        "src": f"13:{n}"})
+    return out
+
+
+# ---------------------------------------------------------------------------------------------- talk window
+def read_people():
+    """world/places.gd PEOPLE: id, name, town and the talk window's lines. <dir:…> becomes each compass word."""
+    s = (ROOT / "world/places.gd").read_text(encoding="utf-8")
+    i = s.index("const PEOPLE := {")
+    j = s.index("\n}\n", i)
+    body = s[i:j]
+    people = {}
+    for m in re.finditer(r'^\t"(\w+)": \{\n(.*?)^\t\},?$', body, re.S | re.M):
+        pid, blk = m.group(1), m.group(2)
+        g = lambda k: (re.search(rf'"{k}": "((?:[^"\\]|\\.)*)"', blk) or [None, ""])[1]
+        rumors = []
+        rm = re.search(r'"rumors": \[(.*?)\]', blk, re.S)
+        if rm:
+            rumors = re.findall(r'"((?:[^"\\]|\\.)*)"', rm.group(1))
+        people[pid] = {"name": g("name"), "title": g("title"), "at": g("at"), "role": g("role"),
+                       "lines": [x for x in [g("greet"), g("about")] if x] + rumors}
+    return people
+
+
+# The Voices and barks chapters whose untagged lines any townsperson may say ("Says: … any")
+ANY_CHAPTERS = {"2. Greetings by standing", "3. By hour", "4. By weather", "6. What happened lately",
+                "9. By the land’s danger", "10. More weather", "11. The calendar: seasons, days, feasts",
+                "13. Reactions in town", "16. More of what happened lately"}
+TOWN_CHAPTER = "7. Town lines"   # its groups are towns: their lines go to that town's crowd voices
+
+COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
+
+
+def expand_dirs(text: str) -> list[str]:
+    text = text.replace('\\"', '"')
+    if "<dir:" not in text:
+        return [text]
+    out = [text]
+    while any("<dir:" in t for t in out):
+        nxt = []
+        for t in out:
+            a = t.find("<dir:")
+            if a < 0:
+                nxt.append(t)
+                continue
+            b = t.find(">", a)
+            nxt += [t[:a] + c + t[b + 1:] for c in COMPASS]
+        out = nxt
+    return out
+
+
+# ---------------------------------------------------------------------------------------------- build
+def main() -> int:
+    facts = read_facts()
+    voices, lines = read_town_voices(facts)
+    people = read_people()
+    # Everyone with a talk window: their voice is the town voice of the same name, or a new one
+    pid_voice = {}
+    for pid, p in people.items():
+        town = p["at"]
+        vid = f"{town}.{slug(p['name'])}"
+        if vid not in voices:
+            # match "Marro" to "Captain Marro", "Hal" to "Old Hal"
+            cands = [v for v in voices if v.startswith(town + ".") and
+                     (set(slug(p["name"]).split("_")) <= set(v.split(".", 1)[1].split("_")))]
+            if not cands:
+                cands = [v for v in voices if v.split(".", 1)[1] == slug(p["name"]) and voices[v]["town"] == "isles"]
+            vid = cands[0] if cands else vid
+        if vid not in voices:
+            row = find_facts(facts, town, p["name"])
+            voices[vid] = {"id": vid, "town": town, "name": p["name"], "title": p["title"], "kind": "named",
+                           "facts": row, "description": describe(row) if row else "", "says": [], "src": "places.gd"}
+        voices[vid]["pid"] = pid
+        pid_voice[pid] = vid
+        for t in p["lines"]:
+            for variant in expand_dirs(t):
+                lines.append({"voice": vid, "text": variant, "tags": ["talk"], "src": f"places.gd:{pid}"})
+
+    most = {f"{t}.{slug(n)}" for t, ns in MOST_MET.items() for n in ns}
+    for v in voices.values():
+        v["stage"] = 1 if (v["id"] in most or "pid" in v) else 2
+
+    # Shared lines go to every crowd voice that says them: "Says: camp, role digger, any"
+    barks = read_barks()
+    shared = [l for l in lines if "pool" in l]
+    lines = [l for l in lines if "voice" in l]
+    for v in voices.values():
+        if v["kind"] != "crowd":
+            continue
+        items = [i.strip().lower() for i in ",".join(v["says"]).split(",") if i.strip()]
+        roles = {i[5:].strip() for i in items if i.startswith("role ")}
+        pools = [i for i in items if not i.startswith("role ") and i != "any"]
+        for l in shared:
+            if l["pool"] == f"town:{v['town']}" and pools:
+                lines.append({**{k: l[k] for k in ("text", "tags", "src")}, "voice": v["id"]})
+        for l in barks:
+            g = l["group"].lower()
+            tag = l["tags"][0].lower() if l["tags"] else ""
+            if l["chapter"] == TOWN_CHAPTER:
+                if TOWNS.get(key(l["group"])) == v["town"] and pools:
+                    lines.append({**{k: l[k] for k in ("text", "tags", "src")}, "voice": v["id"]})
+                continue
+            if (roles and (tag in roles or any(re.search(rf"\b{re.escape(r)}", g) for r in roles))) or \
+                    ("any" in items and not l["tags"] and l["chapter"] in ANY_CHAPTERS):
+                lines.append({**{k: l[k] for k in ("text", "tags", "src")}, "voice": v["id"],
+                              "tags": l["tags"] + ([l["group"]] if l["group"] else [])})
+
+    # One entry per (voice, text); a line said by the same voice in two places is rendered once
+    seen, out_lines = set(), []
+    for l in lines:
+        v = voices[l["voice"]]
+        cid = clip_id(v["id"], l["text"])
+        if cid in seen:
+            continue
+        seen.add(cid)
+        style = ", ".join(dict.fromkeys(STYLE[t] for t in l["tags"] if t in STYLE))
+        out_lines.append({"id": cid, "voice": v["id"], "text": l["text"], "style": style, "tags": l["tags"],
+                          "stage": v["stage"], "src": l["src"]})
+
+    # Stage 1 renders the people met most first, then the other talk-window people
+    order = {f"{t}.{slug(n)}": i for i, (t, n) in enumerate((t, n) for t, ns in MOST_MET.items() for n in ns)}
+    out_lines.sort(key=lambda l: (l["stage"], order.get(l["voice"], 999), l["voice"]))
+    for v in voices.values():
+        v.pop("facts", None)
+        v["ready"] = bool(v["description"])
+        v["lines"] = sum(1 for l in out_lines if l["voice"] == v["id"])
+    vlist = sorted((v for v in voices.values() if v["lines"]), key=lambda v: (v["stage"], order.get(v["id"], 999), v["id"]))
+    manifest = {
+        "format": 1,
+        "about": "Made by tools/voices/export_lines.py. Do not edit by hand: change the bible or the game and run it again.",
+        "clip_id": "md5 of '<voice id>\\n<text>' (UTF-8), first 16 hex characters",
+        "stages": {"1": "The people the player hears most, and everyone with a talk window",
+                   "2": "Every other named person, the roll folk and the crowd voices"},
+        "voice_of_person": pid_voice,
+        "voices": vlist,
+        "lines": out_lines,
+    }
+    # One voice or line per row: readable in a diff, without the weight of full indenting
+    body = json.dumps({k: v for k, v in manifest.items() if k not in ("voices", "lines")}, ensure_ascii=False, indent=1)
+    rows = lambda xs: ",\n".join("  " + json.dumps(x, ensure_ascii=False) for x in xs)
+    OUT.write_text(body[:-2] + ',\n "voices": [\n' + rows(vlist) + '\n ],\n "lines": [\n' + rows(out_lines) + "\n ]\n}\n",
+                   encoding="utf-8")
+
+    def count(stage):
+        vs = [v for v in vlist if v["stage"] == stage]
+        return len(vs), sum(v["ready"] for v in vs), sum(1 for l in out_lines if l["stage"] == stage)
+    for st in (1, 2):
+        nv, nr, nl = count(st)
+        print(f"stage {st}: {nv} voices ({nr} with voice facts, {nv - nr} waiting for them), {nl} lines")
+    missing = [v["id"] for v in vlist if not v["ready"]]
+    if missing:
+        print("waiting for voice facts:", ", ".join(missing[:40]) + (" …" if len(missing) > 40 else ""))
+    print(f"wrote {OUT.relative_to(ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

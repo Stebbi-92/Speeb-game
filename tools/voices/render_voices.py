@@ -1,0 +1,619 @@
+#!/usr/bin/env python3
+"""Brelm's voice renderer. Works through manifest.json and records every line in its speaker's own voice
+with VoxCPM2, saving its progress after every clip so it can be stopped and started at any time.
+
+    python render_voices.py            the next thing to do (the same as "go"); run.bat does this
+    python render_voices.py status     where it stands: per stage, voices and lines, done and left, time left
+
+How it goes:
+  1. Stage 1 first (the people the player hears most, and everyone with a talk window).
+  2. Each voice is designed from its written description: three candidates, the clearest picked.
+     New voices wait for approval (review.html shows them). "approve-all" takes the picks;
+     "approve <voice> <n>" takes candidate n instead; "redesign <voice>" makes three new ones.
+  3. Every line of every approved voice is rendered by cloning that voice, checked by a speech recogniser
+     and retaken if the words come out wrong. Lines that never pass are kept but listed for a listen.
+  4. When a stage is done it is packed into upload/brelm-voices-stage<N>.zip. Upload it, then run
+     "uploaded <N>"; only then does the next stage start.
+  Voices still waiting for voice facts in the manifest are skipped until a newer manifest has them.
+
+Other commands: design, render, review, pack, uploaded <N>, recheck, approve-all, approve, redesign.
+Options: --manifest PATH (default: manifest.json beside this file), --work DIR (default: work beside it),
+         --stage N (work on that stage now, ignoring the order), --device cuda|cpu,
+         --no-review (keep every voice's automatic pick without waiting for approval).
+"""
+from __future__ import annotations
+
+import argparse
+import difflib
+import html
+import json
+import os
+import re
+import shutil
+import sqlite3
+import sys
+import time
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CANDIDATES = 3          # voice designs per voice
+TAKES = 3               # attempts per line before it is kept for a listen
+PASS = 0.90             # how closely the recogniser's words must match the line
+TARGET_DBFS = -20.0     # loudness every clip is brought to (RMS)
+
+
+# ---------------------------------------------------------------------------------------------- state
+class State:
+    """Everything the renderer knows, in one SQLite file, written after every step."""
+
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path)
+        self.db.executescript("""
+        create table if not exists voices (id text primary key, desc text, status text, chosen int,
+            scores text, approved_desc text, updated real);
+        create table if not exists clips (id text primary key, voice text, stage int, status text, score real,
+            takes int, secs real, render_secs real, path text, heard text, updated real);
+        create table if not exists meta (k text primary key, v text);
+        """)
+        self.db.commit()
+
+    def get(self, k, default=None):
+        r = self.db.execute("select v from meta where k=?", (k,)).fetchone()
+        return r[0] if r else default
+
+    def put(self, k, v):
+        self.db.execute("insert or replace into meta values (?,?)", (k, str(v)))
+        self.db.commit()
+
+    def voice(self, vid):
+        r = self.db.execute("select id, desc, status, chosen, scores, approved_desc from voices where id=?", (vid,)).fetchone()
+        return dict(zip(["id", "desc", "status", "chosen", "scores", "approved_desc"], r)) if r else None
+
+    def set_voice(self, vid, **kw):
+        cur = self.voice(vid) or {"id": vid, "desc": "", "status": "", "chosen": 0, "scores": "[]", "approved_desc": ""}
+        cur.update(kw)
+        self.db.execute("insert or replace into voices values (?,?,?,?,?,?,?)",
+                        (vid, cur["desc"], cur["status"], cur["chosen"], cur["scores"], cur["approved_desc"], time.time()))
+        self.db.commit()
+
+    def clip(self, cid):
+        r = self.db.execute("select status, score, takes, path from clips where id=?", (cid,)).fetchone()
+        return dict(zip(["status", "score", "takes", "path"], r)) if r else None
+
+    def set_clip(self, cid, voice, stage, status, score, takes, secs, render_secs, path, heard):
+        self.db.execute("insert or replace into clips values (?,?,?,?,?,?,?,?,?,?,?)",
+                        (cid, voice, stage, status, score, takes, secs, render_secs, path, heard, time.time()))
+        self.db.commit()
+
+    def avg_render_secs(self):
+        r = self.db.execute("select avg(render_secs) from (select render_secs from clips where render_secs > 0 "
+                            "order by updated desc limit 200)").fetchone()
+        return r[0] or 5.0
+
+
+# ---------------------------------------------------------------------------------------------- text check
+ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen " \
+       "seventeen eighteen nineteen".split()
+TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
+
+
+def num_words(n: int) -> str:
+    if n < 20:
+        return ONES[n]
+    if n < 100:
+        return TENS[n // 10] + ("" if n % 10 == 0 else " " + ONES[n % 10])
+    if n < 1000:
+        return ONES[n // 100] + " hundred" + ("" if n % 100 == 0 else " and " + num_words(n % 100))
+    if n < 1_000_000:
+        return num_words(n // 1000) + " thousand" + ("" if n % 1000 == 0 else " " + num_words(n % 1000))
+    return str(n)
+
+
+NEGATIVES = {"not", "no", "never", "nothing", "nobody", "none", "don't", "won't", "can't", "isn't", "ain't",
+             "didn't", "doesn't", "wasn't", "aren't", "couldn't", "shouldn't", "wouldn't", "nor"}
+
+
+def words(s: str) -> list[str]:
+    s = s.lower().replace("’", "'").replace("-", " ")
+    s = re.sub(r"\d+", lambda m: " " + num_words(int(m.group())) + " ", s)
+    s = re.sub(r"[^a-z' ]+", " ", s)
+    return [w.strip("'") for w in s.split() if w.strip("'")]
+
+
+def _key(w: str) -> str:
+    """The recogniser writes "week's" as "weeks" and "Wall's" as "Wall": compare words without it."""
+    w = w.removesuffix("'s")
+    return w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
+
+
+def names(text: str) -> str:
+    """Capitalised words that don't start a sentence: Brelm's names, given to the recogniser as hints."""
+    out = []
+    for m in re.finditer(r"(?<![.!?]\s)(?<!^)\b([A-Z][a-z’']+)", text.strip()):
+        out.append(m.group(1).replace("’", "'"))
+    return " ".join(dict.fromkeys(out))
+
+
+def match(said: str, heard: str) -> float:
+    a, b = words(said), words(heard)
+    if not a:
+        return 1.0
+    score = difflib.SequenceMatcher(None, [_key(w) for w in a], [_key(w) for w in b]).ratio()
+    # A dropped or added "not" turns the line around, however small the difference looks
+    if sorted(w for w in a if w in NEGATIVES) != sorted(w for w in b if w in NEGATIVES):
+        score = min(score, 0.5)
+    return score
+
+
+# ---------------------------------------------------------------------------------------------- audio
+def finish(wav, sr):
+    """Trim silence, bring to a common loudness, soft edges. Dry and mono: the game places it in the world."""
+    import numpy as np
+    x = np.asarray(wav, dtype=np.float32).reshape(-1)
+    if x.size == 0:
+        return x
+    env = np.abs(x)
+    gate = 10 ** (-45 / 20) * max(env.max(), 1e-6)
+    idx = np.nonzero(env > gate)[0]
+    if idx.size:
+        pad = int(0.06 * sr)
+        x = x[max(0, idx[0] - pad): idx[-1] + pad]
+    rms = float(np.sqrt(np.mean(x ** 2))) or 1e-6
+    x = x * (10 ** (TARGET_DBFS / 20) / rms)
+    peak = float(np.abs(x).max()) or 1.0
+    if peak > 0.89:
+        x = x * (0.89 / peak)
+    f = min(int(0.01 * sr), x.size // 2)
+    if f > 0:
+        ramp = np.linspace(0.0, 1.0, f, dtype=np.float32)
+        x[:f] *= ramp
+        x[-f:] *= ramp[::-1]
+    return x
+
+
+def write_ogg(path: Path, x, sr):
+    import soundfile as sf
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp.ogg")
+    sf.write(str(tmp), x, sr, format="OGG", subtype="VORBIS")
+    os.replace(tmp, path)
+
+
+def write_wav(path: Path, x, sr):
+    import soundfile as sf
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp.wav")
+    sf.write(str(tmp), x, sr, subtype="PCM_16")
+    os.replace(tmp, path)
+
+
+# ---------------------------------------------------------------------------------------------- engines
+class Engines:
+    """VoxCPM2 and the speech recogniser, loaded on first use."""
+
+    def __init__(self, device: str | None, cache: Path):
+        self.device, self.cache = device, cache
+        self._tts = self._asr = None
+        self.asr_kind = None
+
+    fake = bool(os.environ.get("BRELM_VOICE_FAKE"))   # tests: a tone instead of a voice, the words heard back as said
+
+    @property
+    def tts(self):
+        if self._tts is None and self.fake:
+            class _F:
+                class tts_model:
+                    sample_rate = 48000
+            self._tts = _F()
+        if self._tts is None:
+            print("Loading VoxCPM2 …", flush=True)
+            from voxcpm import VoxCPM
+            self._tts = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False, optimize=False,
+                                               cache_dir=str(self.cache), device=self.device)
+        return self._tts
+
+    @property
+    def sr(self) -> int:
+        return int(self.tts.tts_model.sample_rate)
+
+    def say(self, text: str, ref: Path | None = None):
+        kw = {"reference_wav_path": str(ref)} if ref else {}
+        if self.fake:
+            import numpy as np
+            self._said = re.sub(r"^\([^)]*\)", "", text)
+            n = int(48000 * (0.4 + 0.33 * len(words(self._said))))
+            return (0.2 * np.sin(np.arange(n) * 2 * np.pi * 180 / 48000)).astype(np.float32)
+        return self.tts.generate(text=text, cfg_value=2.0, inference_timesteps=10, **kw)
+
+    def hear(self, wav, sr, hint: str = "") -> str | None:
+        """What a listener hears, or None if no recogniser is installed (then every take passes)."""
+        import numpy as np
+        if self.fake:
+            return self._said
+        if self._asr is None and self.asr_kind is None:
+            try:
+                from faster_whisper import WhisperModel
+                # On the CPU by default: on an 8 GB card beside VoxCPM2 it slows every line down
+                dev = os.environ.get("BRELM_ASR_DEVICE", "cpu")
+                self._asr = WhisperModel("small.en", device=dev, compute_type="float16" if dev == "cuda" else "int8",
+                                         download_root=str(self.cache / "whisper"))
+                self.asr_kind = "faster"
+            except Exception:
+                try:
+                    import whisper
+                    self._asr = whisper.load_model("small.en", download_root=str(self.cache / "whisper"))
+                    self.asr_kind = "openai"
+                except Exception:
+                    self.asr_kind = "none"
+                    print("! No speech recogniser installed (pip install faster-whisper): takes are not checked.")
+        if self.asr_kind == "none":
+            return None
+        x = np.asarray(wav, dtype=np.float32).reshape(-1)
+        if sr != 16000:   # for the recogniser only
+            try:
+                from math import gcd
+                from scipy.signal import resample_poly
+                g = gcd(16000, sr)
+                x = resample_poly(x, 16000 // g, sr // g).astype(np.float32)
+            except ImportError:
+                n = int(len(x) * 16000 / sr)
+                x = np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).astype(np.float32)
+        if self.asr_kind == "faster":
+            segs, _ = self._asr.transcribe(x, language="en", beam_size=5, hotwords=hint or None)
+            return " ".join(s.text for s in segs).strip()
+        return self._asr.transcribe(x, language="en", fp16=False)["text"].strip()
+
+
+# ---------------------------------------------------------------------------------------------- the work
+class Renderer:
+    def __init__(self, args):
+        self.manifest_path = Path(args.manifest)
+        self.m = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        self.work = Path(args.work)
+        self.state = State(self.work / "state.db")
+        self.eng = Engines(args.device, Path(os.environ.get("BRELM_VOICE_CACHE", self.work / "cache")))
+        self.voices = {v["id"]: v for v in self.m["voices"]}
+        self.lines = self.m["lines"]
+        self.forced_stage = args.stage
+        self.auto_approve = args.no_review
+
+    # -- where things live
+    def vdir(self, vid):
+        return self.work / "voices" / vid
+
+    def ref(self, vid):
+        return self.vdir(vid) / "ref.wav"
+
+    def clip_path(self, line):
+        return self.work / "out" / "voice" / line["voice"] / f"{line['id']}.ogg"
+
+    # -- stage logic
+    def stages(self):
+        return sorted({int(v["stage"]) for v in self.voices.values()})
+
+    def stage_now(self) -> int:
+        if self.forced_stage:
+            return self.forced_stage
+        for st in self.stages():
+            if not self.state.get(f"uploaded_{st}") or self.needs_work(st):
+                return st
+        return self.stages()[-1]
+
+    def needs_work(self, st) -> bool:
+        """Lines that could be recorded and are not: new lines, a re-approved voice, facts that arrived late.
+        An uploaded stage with such lines is taken up again, before any later stage, and packed again."""
+        ok = {v["id"] for v in self.stage_voices(st) if self.voice_state(v) != "waiting"}
+        return any(l["voice"] in ok and not self._done(l) for l in self.stage_lines(st))
+
+    def stage_lines(self, st):
+        return [l for l in self.lines if int(l["stage"]) == st]
+
+    def stage_voices(self, st):
+        return [v for v in self.voices.values() if int(v["stage"]) == st]
+
+    def voice_state(self, v):
+        """waiting (no facts yet) · new · designed (awaiting approval) · approved"""
+        if not v["description"]:
+            return "waiting"
+        s = self.state.voice(v["id"])
+        if not s or not self.ref(v["id"]).exists():
+            return "new"
+        if s["status"] == "approved":
+            return "approved"
+        if s["desc"] != v["description"]:
+            return "new"   # the description changed before it was approved: design again
+        return "designed"
+
+    # -- design
+    def design_line(self, vid):
+        """A line of their own, of a good length, so the design hears how they actually talk."""
+        own = [l["text"] for l in self.lines if l["voice"] == vid and "<" not in l["text"]]
+        good = [t for t in own if 40 <= len(t) <= 110] or own or ["Made it through. Another one."]
+        return good[0]
+
+    def design(self, st):
+        todo = [v for v in self.stage_voices(st) if self.voice_state(v) == "new"]
+        if not todo:
+            return
+        print(f"Designing {len(todo)} voice(s) for stage {st}.", flush=True)
+        for i, v in enumerate(todo, 1):
+            vid, text = v["id"], self.design_line(v["id"])
+            d = self.vdir(vid)
+            scores = []
+            for c in range(1, CANDIDATES + 1):
+                wav = self.eng.say(f"({v['description']}){text}")
+                x = finish(wav, self.eng.sr)
+                write_wav(d / f"candidate_{c}.wav", x, self.eng.sr)
+                heard = self.eng.hear(x, self.eng.sr, names(text))
+                scores.append(1.0 if heard is None else round(match(text, heard), 3))
+            best = max(range(CANDIDATES), key=lambda k: scores[k]) + 1
+            shutil.copyfile(d / f"candidate_{best}.wav", self.ref(vid))
+            (d / "about.json").write_text(json.dumps({"voice": vid, "name": v["name"], "description": v["description"],
+                                                      "line": text, "scores": scores, "picked": best},
+                                                     ensure_ascii=False, indent=1), encoding="utf-8")
+            self.state.set_voice(vid, desc=v["description"], status="designed", chosen=best, scores=json.dumps(scores))
+            print(f"  [{i}/{len(todo)}] {vid}: picked candidate {best} {scores}", flush=True)
+
+    def approve(self, vid, n=None):
+        s = self.state.voice(vid)
+        if not s:
+            sys.exit(f"{vid} has not been designed yet.")
+        n = n or s["chosen"]
+        src = self.vdir(vid) / f"candidate_{n}.wav"
+        if not src.exists():
+            sys.exit(f"{src} does not exist.")
+        if n != s["chosen"] or not self.ref(vid).exists():
+            shutil.copyfile(src, self.ref(vid))
+            # A new reference voice: anything already rendered in the old one is redone
+            self.state.db.execute("delete from clips where voice=?", (vid,))
+            self.state.db.commit()
+        self.state.set_voice(vid, status="approved", chosen=n, approved_desc=self.voices[vid]["description"])
+        print(f"Approved {vid} (candidate {n}).")
+
+    def redesign(self, vid):
+        self.state.db.execute("delete from voices where id=?", (vid,))
+        self.state.db.execute("delete from clips where voice=?", (vid,))
+        self.state.db.commit()
+        if self.ref(vid).exists():
+            self.ref(vid).unlink()
+        print(f"{vid} will get three new candidates on the next run.")
+
+    def review_page(self, st):
+        vs = [v for v in self.stage_voices(st) if self.voice_state(v) == "designed"]
+        page = self.work / "review.html"
+        rows = []
+        for v in vs:
+            s = self.state.voice(v["id"])
+            scores = json.loads(s["scores"] or "[]")
+            about = json.loads((self.vdir(v["id"]) / "about.json").read_text(encoding="utf-8"))
+            cands = "".join(
+                f"<div class='c{' pick' if k == s['chosen'] else ''}'><b>{k}</b>{' (picked)' if k == s['chosen'] else ''}"
+                f" <small>{scores[k - 1] if k <= len(scores) else ''}</small><br>"
+                f"<audio controls preload=none src='voices/{html.escape(v['id'])}/candidate_{k}.wav'></audio></div>"
+                for k in range(1, CANDIDATES + 1))
+            rows.append(f"<section><h2>{html.escape(v['name'])} <small>{html.escape(v['id'])}</small></h2>"
+                        f"<p>{html.escape(v['description'])}</p><p class=l>“{html.escape(about['line'])}”</p>{cands}"
+                        f"<code>python render_voices.py approve {html.escape(v['id'])} N</code></section>")
+        page.write_text(
+            "<!doctype html><meta charset=utf-8><title>Brelm voices to approve</title><style>"
+            "body{font:15px/1.5 system-ui;background:#16130f;color:#e8dfcf;max-width:960px;margin:2em auto;padding:0 1em}"
+            "section{border-top:1px solid #3a332a;padding:1em 0}h2{margin:0}small{color:#9a8f7e}.l{font-style:italic}"
+            ".c{display:inline-block;margin:.3em 1em .3em 0}.pick b{color:#e6b450}code{color:#9a8f7e}</style>"
+            f"<h1>Stage {st}: {len(vs)} voices to approve</h1><p>Listen, then run <code>python render_voices.py "
+            "approve-all</code> to keep every pick, or <code>approve &lt;voice&gt; N</code> to choose another "
+            "candidate, or <code>redesign &lt;voice&gt;</code> for three new ones.</p>" + "".join(rows),
+            encoding="utf-8")
+        return page, len(vs)
+
+    # -- render
+    def render(self, st):
+        lines = self.stage_lines(st)
+        ready = {v["id"] for v in self.stage_voices(st) if self.voice_state(v) == "approved"}
+        todo = [l for l in lines if l["voice"] in ready and not self._done(l)]
+        if not todo:
+            return 0
+        total = len(lines)
+        done0 = sum(1 for l in lines if self._done(l))
+        _ = self.eng.sr   # load the model before the first line's clock starts
+        print(f"Rendering {len(todo)} line(s) of stage {st}. Ctrl+C stops it safely; progress is kept.", flush=True)
+        for i, l in enumerate(todo, 1):
+            t0 = time.time()
+            text = f"({l['style']}){l['text']}" if l.get("style") else l["text"]
+            best = None
+            for take in range(1, TAKES + 1):
+                x = finish(self.eng.say(text, self.ref(l["voice"])), self.eng.sr)
+                secs = len(x) / self.eng.sr
+                heard = self.eng.hear(x, self.eng.sr, names(l["text"]))
+                score = 1.0 if heard is None else match(l["text"], heard)
+                # Speech far too fast or too slow for its words is a bad take whatever was heard
+                per_word = secs / max(1, len(words(l["text"])))
+                if not 0.15 <= per_word <= 1.4:
+                    score *= 0.5
+                if best is None or score > best[0]:
+                    best = (score, x, secs, heard or "", take)
+                if score >= PASS:
+                    break
+            score, x, secs, heard, takes = best
+            path = self.clip_path(l)
+            write_ogg(path, x, self.eng.sr)
+            status = "done" if score >= PASS else "check"
+            self.state.set_clip(l["id"], l["voice"], st, status, round(score, 3), takes, round(secs, 2),
+                                round(time.time() - t0, 2), str(path.relative_to(self.work)), heard)
+            n = done0 + i
+            left = (len(todo) - i) * self.state.avg_render_secs()
+            flag = "" if status == "done" else "  ← listen"
+            print(f"  [stage {st}] {n}/{total} ({100 * n // total}%) · {l['voice']} · {score:.2f} · "
+                  f"about {fmt_time(left)} left{flag}", flush=True)
+        return len(todo)
+
+    def _done(self, l):
+        c = self.state.clip(l["id"])
+        return bool(c and c["status"] in ("done", "check") and (self.work / c["path"]).exists())
+
+    # -- pack and upload
+    def pack(self, st):
+        lines = [l for l in self.stage_lines(st) if self._done(l)]
+        up = self.work / "upload"
+        up.mkdir(parents=True, exist_ok=True)
+        zpath = up / f"brelm-voices-stage{st}.zip"
+        index = {"format": 1, "stage": st, "clip_id": self.m["clip_id"], "voice_of_person": self.m["voice_of_person"],
+                 "clips": {l["id"]: f"{l['voice']}/{l['id']}.ogg" for l in lines}}
+        tmp = zpath.with_suffix(".tmp")
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:   # ogg is already compressed
+            for l in lines:
+                z.write(self.clip_path(l), f"voice/{l['voice']}/{l['id']}.ogg")
+            z.writestr(f"voice/index_stage{st}.json", json.dumps(index, ensure_ascii=False, indent=1))
+        os.replace(tmp, zpath)
+        self.state.put(f"packed_{st}", time.time())
+        self.state.db.execute("delete from meta where k=?", (f"uploaded_{st}",))   # this pack is not uploaded yet
+        self.state.db.commit()
+        mb = zpath.stat().st_size / 1e6
+        print(f"Packed stage {st}: {len(lines)} clips, {mb:.0f} MB → {zpath}")
+        return zpath
+
+    # -- reports
+    def report(self):
+        st_now = self.stage_now()
+        print(f"Manifest: {self.manifest_path}  ·  work folder: {self.work}")
+        all_lines = len(self.lines)
+        all_done = 0
+        for st in self.stages():
+            vs = self.stage_voices(st)
+            counts = {k: 0 for k in ("approved", "designed", "new", "waiting")}
+            for v in vs:
+                counts[self.voice_state(v)] += 1
+            lines = self.stage_lines(st)
+            done = sum(1 for l in lines if self._done(l))
+            check = self.state.db.execute("select count(*) from clips where stage=? and status='check'", (st,)).fetchone()[0]
+            all_done += done
+            up = self.state.get(f"uploaded_{st}")
+            tag = ("uploaded, but has new work" if self.needs_work(st) else "uploaded") if up else ("packed, waiting for upload" if self.state.get(f"packed_{st}") else
+                                         ("working on it" if st == st_now else "waiting for the stage before"))
+            print(f"\nStage {st}: {self.m['stages'].get(str(st), '')}  [{tag}]")
+            print(f"  voices: {len(vs)} — {counts['approved']} approved, {counts['designed']} waiting for approval, "
+                  f"{counts['new']} to design, {counts['waiting']} waiting for voice facts")
+            print(f"  lines:  {done}/{len(lines)} recorded ({100 * done // max(1, len(lines))}%), {check} to listen to")
+            if len(lines) > done:
+                print(f"  time left: about {fmt_time((len(lines) - done) * self.state.avg_render_secs())}")
+            changed = [v["id"] for v in vs if self.voice_state(v) == "approved" and
+                       (self.state.voice(v["id"]) or {}).get("approved_desc") not in ("", v["description"])]
+            if changed:
+                print(f"  voice facts changed since approval ({len(changed)}): " + ", ".join(changed[:12])
+                      + (" …" if len(changed) > 12 else "") + "  → 'redesign <voice>' to redo one in its new voice")
+            waiting = [v["id"] for v in vs if not v["description"]]
+            if waiting:
+                print("  waiting for voice facts: " + ", ".join(waiting[:12]) + (" …" if len(waiting) > 12 else ""))
+        print(f"\nAll together: {all_done}/{all_lines} lines recorded ({100 * all_done // max(1, all_lines)}%).")
+
+    def check_list(self):
+        rows = self.state.db.execute("select id, voice, score, heard from clips where status='check' order by voice").fetchall()
+        by_id = {l["id"]: l for l in self.lines}
+        out = self.work / "to_listen.txt"
+        with out.open("w", encoding="utf-8") as f:
+            for cid, vid, score, heard in rows:
+                l = by_id.get(cid)
+                if l:
+                    f.write(f"{vid}/{cid}.ogg  {score:.2f}\n  line:  {l['text']}\n  heard: {heard}\n\n")
+        return out, len(rows)
+
+    # -- the whole loop
+    def go(self):
+        st = self.stage_now()
+        if self.state.get(f"uploaded_{st}") and not self.needs_work(st) and not self.forced_stage:
+            print("Every stage is uploaded. Nothing left to do. (A newer manifest adds work; run again then.)")
+            return
+        self.design(st)
+        if self.auto_approve:
+            for v in self.stage_voices(st):
+                if self.voice_state(v) == "designed":
+                    self.approve(v["id"])
+        page, n = self.review_page(st)
+        if n:
+            print(f"\n{n} voice(s) are waiting for your approval. Open {page}, listen, then run "
+                  f"'python render_voices.py approve-all' (or approve <voice> N) and start again.")
+            # Approved voices go on rendering meanwhile
+        self.render(st)
+        lines = self.stage_lines(st)
+        left = [l for l in lines if not self._done(l)]
+        cl, nc = self.check_list()
+        if nc:
+            print(f"{nc} clip(s) never matched their words perfectly; they are listed in {cl}.")
+        if left:
+            blocked = {self.voice_state(self.voices[l['voice']]) for l in left}
+            why = {"designed": "voices waiting for approval", "waiting": "voices still waiting for voice facts",
+                   "new": "voices still to design"}
+            print(f"\nStage {st}: {len(left)} line(s) not recorded yet, held by "
+                  + " and ".join(why[b] for b in blocked if b in why) + ".")
+            if blocked <= {"waiting"}:
+                print("The stage can be packed and uploaded now without them: 'python render_voices.py pack'.")
+            return
+        z = self.pack(st)
+        print(f"\nStage {st} is complete. Upload {z}, then run 'python render_voices.py uploaded {st}' "
+              f"and start again for the next stage.")
+
+
+def fmt_time(s: float) -> str:
+    s = int(s)
+    return f"{s // 3600}h {s % 3600 // 60:02d}m" if s >= 3600 else f"{s // 60}m {s % 60:02d}s"
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("command", nargs="?", default="go")
+    ap.add_argument("args", nargs="*")
+    ap.add_argument("--manifest", default=str(HERE / "manifest.json"))
+    ap.add_argument("--work", default=str(HERE / "work"))
+    ap.add_argument("--stage", type=int, default=0)
+    ap.add_argument("--device", default=None)
+    ap.add_argument("--no-review", action="store_true", help="keep each voice's automatic pick without asking")
+    a = ap.parse_args(argv)
+    for f in (sys.stdout, sys.stderr):   # a cp1252 console or log file must not stop the run over an arrow
+        try:
+            f.reconfigure(errors="replace")
+        except Exception:
+            pass
+    r = Renderer(a)
+    c = a.command
+    try:
+        if c == "go":
+            r.go()
+        elif c == "status":
+            r.report()
+        elif c == "design":
+            r.design(r.stage_now())
+            print(f"Review page: {r.review_page(r.stage_now())[0]}")
+        elif c == "review":
+            print(r.review_page(r.stage_now())[0])
+        elif c == "approve-all":
+            for v in r.stage_voices(r.stage_now()):
+                if r.voice_state(v) == "designed":
+                    r.approve(v["id"])
+        elif c == "approve":
+            r.approve(a.args[0], int(a.args[1]) if len(a.args) > 1 else None)
+        elif c == "redesign":
+            r.redesign(a.args[0])
+        elif c == "render":
+            r.render(r.stage_now())
+        elif c == "recheck":
+            print("%s (%d)" % r.check_list())
+        elif c == "pack":
+            r.pack(r.stage_now())
+        elif c == "uploaded":
+            st = int(a.args[0])
+            if not r.state.get(f"packed_{st}"):
+                sys.exit(f"Stage {st} has not been packed yet.")
+            r.state.put(f"uploaded_{st}", time.time())
+            print(f"Stage {st} marked as uploaded. The next run starts stage {r.stage_now()}.")
+        else:
+            ap.print_help()
+            return 2
+    except KeyboardInterrupt:
+        print("\nStopped. Everything recorded so far is saved; run again to carry on.")
+        return 130
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
