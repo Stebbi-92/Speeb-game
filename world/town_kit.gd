@@ -26,6 +26,7 @@ const STYLE := {
 	"lenscamp": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"hornring": {"parts": ["wall", "roof", "trim"], "vh": 4.0},
 	"hanging": {"parts": ["wall", "roof", "trim", "front"], "vh": 5.0},
+	"stillwater": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"shop": {"parts": ["cloth", "goods"], "vh": 4.0},   # (no town: the shops' awnings and goods, for every kit town)
 }
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
@@ -1057,6 +1058,14 @@ const PLAIN := {
 		"blind": true,                                              # no windows into the rock behind and beside
 		"rock": true,                                               # the mass of cliff over the room
 	},
+	"stillwater": {
+		"pitch": 0.45, "eave": 0.35, "verge": 0.35,                 # an upturned riverboat for a roof
+		"corner": "posts", "corner_strip": "beam", "plate": "beam4",
+		"lintel": "beam3", "sill": "beam2", "frame": "beam4", "shutter": "boards_a",   # (painted like the prows)
+		"door_lintel": "beam", "door_post": "beam2", "threshold": "quoin",
+		"under": "boards_b", "cap": "beam", "chimney": 0.0, "pot": "iron",
+		"hull": true, "lamp": true,                                 # a lamp on every one
+	},
 }
 
 
@@ -1168,7 +1177,7 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 				m.col = Color.WHITE
 	# The roof
 	m.col = Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.1))
-	var roof_top := _roof(m, xo, zo, H, pitch, float(sty.eave), float(sty.verge), sty.under, sty.cap, rr)
+	var roof_top := _hull_roof(m, xo, zo, H, pitch, float(sty.eave), float(sty.verge), sty, rr) if sty.get("hull", false) else _roof(m, xo, zo, H, pitch, float(sty.eave), float(sty.verge), sty.under, sty.cap, rr)
 	var roof_h := func(_x: float, z: float) -> float: return maxf(roof_top - H - absf(z) * pitch, 0.0)
 	if sty.get("rock", false):
 		# the cliff the room is cut under: rough masses of the rock over the roof, jutting past the front
@@ -1283,6 +1292,64 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 	built.append(mi)
 	count[k] = int(count.get(k, 0)) + 1
 	return roof_h
+
+
+## An upturned boat for a roof (Stillwater): a hull of planks curved over the house from eave to keel, its
+## ends closed down to the gables, a painted prow post standing up at each end. The hull rises over the
+## walls' gable triangles (pitch), so it stands clear of them everywhere. Returns the keel's height.
+static func _hull_roof(m: Mesher, xo: float, zo: float, base: float, pitch: float, eave: float, verge: float, sty: Dictionary, rr: RandomNumberGenerator) -> float:
+	var run := zo + eave
+	var rise := zo * pitch + 0.35
+	var rx := xo + verge
+	var N := 6
+	var prof: Array = []      # (z, y) from the front eave over the keel to the back eave
+	for i in 2 * N + 1:
+		var t := float(i) / (2 * N) * 2.0 - 1.0
+		var z := t * run
+		var y := base - 0.15 + rise * (1.0 - pow(absf(t), 1.6)) + 0.15
+		prof.append(Vector2(z, y))
+	var top: float = prof[N].y
+	var arc := 0.0
+	for i in 2 * N:
+		var a: Vector2 = prof[i]
+		var b: Vector2 = prof[i + 1]
+		var seg := a.distance_to(b)
+		var nrm := Vector3(0, b.x - a.x, -(b.y - a.y)).normalized()
+		if nrm.y < 0.0:
+			nrm = -nrm
+		var p := [Vector3(-rx, a.y, a.x), Vector3(rx, a.y, a.x), Vector3(rx, b.y, b.x), Vector3(-rx, b.y, b.x)]
+		m.quad("roof", p, [Vector2(-rx / 4.0, arc / 4.0), Vector2(rx / 4.0, arc / 4.0), Vector2(rx / 4.0, (arc + seg) / 4.0), Vector2(-rx / 4.0, (arc + seg) / 4.0)], nrm)
+		var dn := -nrm * 0.12
+		var ub: Array = TRIM[sty.under]
+		var bv0: float = float(ub[0]) / TRIM_PX
+		var bv1: float = float(ub[0] + ub[1] - 1) / TRIM_PX
+		var uu := 2 * rx * PX / TRIM_PX
+		m.quad("trim", [p[0] + dn, p[1] + dn, p[2] + dn, p[3] + dn], [Vector2(0, bv0), Vector2(uu, bv0), Vector2(uu, bv1), Vector2(0, bv1)], -nrm)
+		# the ends: closed from the hull down to the gable (its triangle) in the hull's own planks, both faces
+		for gx in [-1.0, 1.0]:
+			var x: float = gx * xo
+			var za := clampf(a.x, -zo, zo)
+			var zb := clampf(b.x, -zo, zo)
+			var ga := base + (zo - absf(za)) * pitch
+			var gb := base + (zo - absf(zb)) * pitch
+			if a.x < -zo and b.x < -zo or a.x > zo and b.x > zo:
+				ga = base
+				gb = base
+			var q := [Vector3(x, ga, za), Vector3(x, gb, zb), Vector3(x, b.y - 0.06, b.x), Vector3(x, a.y - 0.06, a.x)]
+			var uv := [Vector2(za / 4.0, 0.0), Vector2(zb / 4.0, 0.0), Vector2(b.x / 4.0, (b.y - gb) / 4.0), Vector2(a.x / 4.0, (a.y - ga) / 4.0)]
+			m.quad("roof", q, uv, Vector3(gx, 0, 0))
+			m.quad("roof", q, uv, Vector3(-gx, 0, 0))
+		# the gunwale along each eave
+		arc += seg
+	for s in [-1.0, 1.0]:
+		var e: Vector2 = prof[0] if s < 0.0 else prof[2 * N]
+		m.cbox(Transform3D(Basis(), Vector3(0, e.y - 0.02, e.x)), Vector3(2 * rx + 0.1, 0.14, 0.12), 0.03, "beam", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(0, top + 0.06, 0)), Vector3(2 * rx + 0.3, 0.12, 0.2), 0.03, "beam", rr.randf())
+	# the prow posts, painted, curling up past the keel at each end
+	for gx in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), Vector3(gx * (rx + 0.13), top - 0.05, 0)), Vector3(0.2, 1.7, 0.36), 0.03, "boards_a", rr.randf())
+		m.cbox(Transform3D(Basis(Vector3.BACK, gx * 0.6), Vector3(gx * (rx + 0.4), top + 0.9, 0)), Vector3(0.18, 0.75, 0.32), 0.03, "boards_a", rr.randf())
+	return top
 
 
 ## A rough mass of the kit's roof rock: a box whose corners are pushed about, so no face is flat, its picture

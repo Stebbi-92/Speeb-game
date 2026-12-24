@@ -2135,6 +2135,124 @@ def hang_trim(out):
     save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
 
 
+# ------------------------------------------------------------------ Stillwater
+
+HULL = [hexc("#4A4038"), hexc("#3E352E"), hexc("#554A40")]     # old tarred hull planks
+RIVERWOOD = hexc("#7A6A56")
+WEED = hexc("#4E5A34")
+PROW = [hexc("#A63A2A"), hexc("#D0A040"), hexc("#2E6A78"), hexc("#E0D8C4")]   # the prows' paints
+AMBER = hexc("#E8A848")
+
+
+def still_wall(out):
+    """The planked sides of a riverboat home, 4 m wide (tiles along x) by 5 m tall, the ground at the bottom
+    row: clinker planks lapped level, weathered grey-brown, the old waterline across at 0.7 m with weed and
+    a dark wet stain below it, rope wear in pale scuffs."""
+    rng = np.random.default_rng(201)
+    h, w = 5 * PX, 4 * PX
+    c, hh, seam = wood_strip(h, w, rng, RIVERWOOD, boards=46)
+    yy_px = np.arange(h)[:, None] * np.ones((1, w))
+    lap = smooth(yy_px % 46, 0, 8)
+    col = c * (0.7 + 0.3 * lap)[..., None]
+    yy = (h - 1 - yy_px) / PX
+    wob = (noise(1, w, rng, 1.6)[0][None, :] - 0.5) * 0.08
+    below = 1 - smooth(yy, 0.6 + wob, 0.72 + wob)
+    col = mix(col, col * 0.55 + HULL[1] * 0.3, below * 0.8)
+    line = 1 - smooth(np.abs(yy - 0.7 - wob), 0.0, 0.06)
+    col = mix(col, WEED * (0.8 + 0.3 * noise(h, w, rng, 1.0)[..., None]), np.clip(line + below * smooth(noise(h, w, rng, 1.4), 0.55, 0.7), 0, 1) * 0.7)
+    scuff = smooth(noise(h, w, rng, 1.0, sx=6.0), 0.75, 0.85) * smooth(yy, 0.8, 1.2) * (1 - smooth(yy, 1.6, 2.0))
+    col = mix(col, col * 1.4 + 0.05, scuff * 0.5)
+    hgt = hh + lap * 0.005
+    save(out, "wall", col, normal_from(hgt, 1.4), cavity(hgt, 5), np.clip(0.85 - 0.3 * below, 0, 1))
+
+
+def still_roof(out):
+    """An upturned hull, 4 m by 4 m tiling both ways, v across the planks (down the curve): clinker planks of
+    0.18 m running the boat's length, tarred black-brown and sun-cracked, a pale line of old paint at each lap,
+    weed dried green-grey in patches, nail rows."""
+    rng = np.random.default_rng(203)
+    h = w = 4 * PX
+    c, hh, seam = wood_strip(h, w, rng, HULL[2] * 1.3, boards=46)
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    x = np.ones((h, 1)) * np.arange(w)[None, :]
+    lap = smooth(y % 46, 0, 8)
+    col = mix(c * 0.6, HULL[0], 0.45) * (0.65 + 0.35 * lap)[..., None]
+    col = mix(col, PROW[3] * 0.6, (1 - smooth(y % 46, 0, 2.5)) * 0.4)
+    nails = ((((x % (0.5 * PX)) - 10) ** 2 + ((y % 46) - 40) ** 2) < 4).astype(np.float32)
+    col = mix(col, hexc("#6A5A4A"), nails)
+    col = mix(col, hexc("#6E7458"), smooth(noise(h, w, rng, 2.0), 0.68, 0.82) * 0.5)
+    hgt = hh + lap * 0.006
+    save(out, "roof", col, normal_from(hgt, 1.4), cavity(hgt, 4), np.clip(0.6 + 0.2 * noise(h, w, rng, 1.2), 0, 1))
+
+
+def still_trim(out):
+    """The trim sheet, laid out as Cinderwick's: weathered oak beams, the prows' paint (bands of red, yellow,
+    blue-green and white with an eye) for the shutters and prow posts, plain boards, river stones, a plank door
+    painted in a band of the prows' colours, amber lamp glass in place of iron, a tarred fascia."""
+    rng = np.random.default_rng(207)
+    W = 8 * PX
+    alb = np.zeros((W, W, 3), np.float32)
+    hgt = np.zeros((W, W), np.float32)
+    rough = np.zeros((W, W), np.float32)
+    metal = np.zeros((W, W), np.float32)
+    for i in range(4):
+        c, hh, _ = wood_strip(64, W, rng, RIVERWOOD * (0.8 + 0.07 * i))
+        alb[i * 64:(i + 1) * 64] = c
+        hgt[i * 64:(i + 1) * 64] = hh
+        rough[i * 64:(i + 1) * 64] = 0.8
+    x = np.ones((256, 1)) * np.arange(W)[None, :]
+    yy = np.arange(256)[:, None] * np.ones((1, W))
+    band = (yy // 52).astype(int) % 4
+    pal = np.stack(PROW)
+    paint = pal[band] * (0.85 + 0.2 * noise(256, W, rng, 1.6)[..., None])
+    eye = ((((x % 256) - 128) / 1.8) ** 2 + (yy - 128) ** 2) < 34 ** 2
+    pupil = ((((x % 256) - 128)) ** 2 + (yy - 128) ** 2) < 14 ** 2
+    paint = np.where(eye[..., None], PROW[3], paint)
+    paint = np.where(pupil[..., None], hexc("#1A1A1A"), paint)
+    c, hh, _ = wood_strip(256, W, rng, RIVERWOOD, boards=41)
+    wear = smooth(noise(256, W, rng, 1.7), 0.65, 0.88)
+    alb[256:512] = mix(paint, c, wear * 0.7)
+    hgt[256:512] = hh
+    rough[256:512] = 0.65
+    c, hh, _ = wood_strip(256, W, rng, RIVERWOOD * 0.85, boards=33)
+    alb[512:768] = c
+    hgt[512:768] = hh
+    rough[512:768] = 0.8
+    for y0, q in ((768, 128), (896, 128)):
+        bid, edge, up, n = masonry(q, W, rng, 0.14, 0.22, 0.2, 0.35, 3)
+        e = edge - (noise(q, W, rng, 1.8) - 0.5) * 10.0
+        st = hexc("#7A7468") * (0.8 + 0.35 * noise(q, W, rng, 1.0)[..., None]) * (0.9 if y0 == 896 else 1.0)
+        alb[y0:y0 + q] = mix(hexc("#3A3630"), st, smooth(e, 1.0, 5.0))
+        hgt[y0:y0 + q] = smooth(e, 1.0, 12.0) * 0.02
+        rough[y0:y0 + q] = 0.8
+    dh = 576
+    xs = np.arange(W)[None, :] * np.ones((dh, 1))
+    up_m = 2.25 - np.arange(dh)[:, None] / PX * np.ones((1, W))
+    rel = xs % (0.15 * PX)
+    seam = smooth(np.minimum(rel, 0.15 * PX - rel), 0, 3)
+    wood = mix(RIVERWOOD * 0.8, RIVERWOOD * 1.05, noise(dh, W, rng, 1.5, sx=1.0, sy=18.0, lo=2.0))
+    bi = np.clip(((up_m - 1.3) / 0.12).astype(int), 0, 3)
+    bandm = (up_m > 1.3) & (up_m < 1.78)
+    col = np.where(bandm[..., None], pal[bi] * 0.9, wood)
+    wear = smooth(noise(dh, W, rng, 1.6), 0.7, 0.9)
+    col = mix(col, wood, wear * 0.6) * (0.65 + 0.35 * seam)[..., None]
+    alb[1024:1600] = col
+    hgt[1024:1600] = seam * 0.003
+    rough[1024:1600] = 0.75
+    ih = 192
+    xg = np.arange(W)[None, :] * np.ones((ih, 1))
+    yg = np.arange(ih)[:, None] * np.ones((1, W))
+    lead = ((xg % 64) < 3) | ((yg % 64) < 3)
+    alb[1600:1792] = np.where(lead[..., None], IRON * 0.6, AMBER * (0.8 + 0.4 * noise(ih, W, rng, 1.4)[..., None]))
+    rough[1600:1792] = np.where(lead, 0.6, 0.1)
+    metal[1600:1792] = np.where(lead, 0.6, 0.0)
+    c, hh, _ = wood_strip(256, W, rng, HULL[2] * 1.3, knots=False)
+    alb[1792:] = mix(c * 0.6, HULL[0], 0.45)
+    hgt[1792:] = hh
+    rough[1792:] = 0.6
+    save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
+
+
 # ------------------------------------------------------------------ rugs
 
 # The bible's bright cloth: madder, indigo, ochre, a sea green, undyed cream, soot black
@@ -2311,6 +2429,7 @@ TOWNS = {
     "lenscamp": [lens_wall, lens_roof, lens_trim],
     "hornring": [horn_wall, horn_roof, horn_trim],
     "hanging": [hang_wall, hang_roof, hang_front, hang_trim],
+    "stillwater": [still_wall, still_roof, still_trim],
     "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
     "shop": [shop_cloth, shop_goods],   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
 }
