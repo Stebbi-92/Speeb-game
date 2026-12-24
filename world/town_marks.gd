@@ -8,10 +8,12 @@ extends RefCounted
 ##
 ## The Lantern Well: the round well-house under its lantern cupola, and two oil derricks of black timber.
 ## The Quiet Kiln: the bottle kiln, always smoking, and its drying yard of jars on racks.
+## Mourner's Rest: the graveyard behind its lych-gate, the bell on its frame, rows of white markers.
 
 const MARKS := {
 	"lanternwell": 8.5,
 	"kiln": 7.5,
+	"mourners": 7.5,
 }
 
 const T := WTownKit.T
@@ -35,6 +37,8 @@ static func door_in(k: String) -> Vector3:
 			return Vector3(0, 0, 3.1 * cos(PI / 8.0))
 		"kiln":
 			return Vector3(0, 0, 3.3)
+		"mourners":
+			return Vector3(0, 0, 4.6)
 	return Vector3.INF
 
 
@@ -47,6 +51,8 @@ static func build(w, k: String, n: Node3D, fb: StaticBody3D, rr: RandomNumberGen
 			_well_house(w, k, n, fb, m, rr)
 		"kiln":
 			_bottle_kiln(w, k, n, fb, m, rr)
+		"mourners":
+			_graveyard(w, k, n, fb, m, rr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m.commit(WTownKit.mats(k))
 	mi.name = "Mark"
@@ -204,6 +210,20 @@ static func revolve(m: WTownKit.Mesher, fb: StaticBody3D, N: int, prof: Array, p
 		cs.position = Vector3(sin(tm2), 0, cos(tm2)) * (r0 * cos(PI / N)) + Vector3(0, (wall_h + lo) * 0.5, 0)
 		cs.rotation.y = tm2
 		fb.add_child(cs)
+
+
+## A gable roof of its own over a small thing (a lych-gate, a bell frame): ridge along x at height top over
+## (cx, cz), its slopes falling to eaves `run` metres out each way at height eave_y, `half` metres long each way
+## along the ridge, in the roof picture, both faces, a ridge cap of a trim strip.
+static func gable(m: WTownKit.Mesher, c: Vector3, half: float, run: float, eave_y: float, top: float, cap: String, rr: RandomNumberGenerator) -> void:
+	var slant := Vector2(run, top - eave_y).length()
+	for sz in [-1.0, 1.0]:
+		var p := [c + Vector3(-half, eave_y, sz * run), c + Vector3(half, eave_y, sz * run), c + Vector3(half, top, 0), c + Vector3(-half, top, 0)]
+		var uv := [Vector2(-half / 4.0, slant / 4.0), Vector2(half / 4.0, slant / 4.0), Vector2(half / 4.0, 0), Vector2(-half / 4.0, 0)]
+		var out := Vector3(0, run, sz * (top - eave_y))
+		m.quad("roof", p, uv, out)
+		m.quad("roof", p, uv, -out)
+	m.cbox(Transform3D(Basis(), c + Vector3(0, top + 0.04, 0)), Vector3(2.0 * half + 0.1, 0.14, 0.2), 0.03, cap, rr.randf())
 
 
 ## A tapering lattice tower of four legs (a derrick, a pit-head frame): legs from a square of base side b0 at
@@ -478,3 +498,125 @@ static func _bottle_kiln(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.
 				m.col = Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.35)).lerp(Color(0.75, 0.9, 0.7), rr.randf() * 0.4)
 				m.cbox(Transform3D(Basis(Vector3.UP, rr.randf()), Vector3(rx + rr.randf_range(-0.12, 0.12), sy + 0.02 + jh * 0.5, jz)), Vector3(jw, jh, jw), jw * 0.3, "iron", rr.randf())
 				m.col = Color.WHITE
+
+
+# ------------------------------------------------------------------ Mourner's Rest
+
+## The graveyard: a low limewashed wall about it, the lych-gate in the middle of its front (posts, a steep
+## thatched gable, mourning cloth and grave-tags, a bench each side to rest the coffin), within it rows of white
+## markers, and the bell hung on its timber frame at the back, its rope down to a hand's reach.
+static func _graveyard(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.Mesher, rr: RandomNumberGenerator) -> void:
+	var sty: Dictionary = WTownKit.PLAIN[k]
+	var hx := 5.2
+	var hz := 4.6
+	var gate := 1.9
+	var gy := func(x: float, z: float) -> float: return minf(float(w._ground_under(n, Vector3(x, 0, z))), 0.4)
+	# the wall, in runs of about two metres, each on its own ground: [start, along, out, length]
+	var runs: Array = []
+	for sgn in [-1.0, 1.0]:
+		runs.append([Vector3(sgn * hx, 0, hz), Vector3(-sgn, 0, 0), Vector3(0, 0, 1), hx - gate * 0.5])   # the front, each side of the gate
+	runs.append([Vector3(hx, 0, -hz), Vector3(-1, 0, 0), Vector3(0, 0, -1), 2.0 * hx])
+	runs.append([Vector3(-hx, 0, -hz), Vector3(0, 0, 1), Vector3(-1, 0, 0), 2.0 * hz])
+	runs.append([Vector3(hx, 0, hz), Vector3(0, 0, -1), Vector3(1, 0, 0), 2.0 * hz])
+	m.col = Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.08))
+	for r in runs:
+		var st: Vector3 = r[0]
+		var al: Vector3 = r[1]
+		var ou: Vector3 = r[2]
+		var L: float = r[3]
+		var ns := maxi(1, int(round(L / 2.0)))
+		var sl := L / ns
+		for i in ns:
+			var a: Vector3 = st + al * (i * sl)
+			var g := minf(float(gy.call(a.x, a.z)), float(gy.call(a.x + al.x * sl, a.z + al.z * sl)))
+			WTownKit._wall(m, fb, a + Vector3(0, g, 0), al, ou, sl + (0.18 if i < ns - 1 else 0.0), 0.0, [], i * sl, "wall", 0.95, -0.5, -0.5)
+			var mid: Vector3 = a + al * (sl * 0.5)
+			m.cbox(Transform3D(Basis(al, Vector3.UP, ou), mid + Vector3(0, g + 1.0, 0)), Vector3(sl + 0.05, 0.1, WTownKit.T + 0.1), 0.03, "quoin2", rr.randf())
+	# the wall's ends at the gate and its corners: a capped pier each
+	m.col = Color.WHITE
+	for p in [Vector3(-gate * 0.5, 0, hz), Vector3(gate * 0.5, 0, hz), Vector3(-hx, 0, -hz), Vector3(hx, 0, -hz), Vector3(-hx, 0, hz), Vector3(hx, 0, hz)]:
+		var g: float = gy.call(p.x, p.z)
+		m.cbox(Transform3D(Basis(), p + Vector3(0, (g - 0.5 + g + 1.15) * 0.5, 0)), Vector3(0.5, 1.65, 0.5), 0.04, "boards_b", rr.randf(), "wall")
+		m.cbox(Transform3D(Basis(), p + Vector3(0, g + 1.2, 0)), Vector3(0.6, 0.12, 0.6), 0.03, "quoin2", rr.randf())
+	# the lych-gate
+	var g0: float = gy.call(0.0, hz)
+	var lh := 2.45
+	for px in [-gate * 0.5 - 0.05, gate * 0.5 + 0.05]:
+		for pz in [-0.75, 0.75]:
+			var gp := Vector3(px, 0, hz + pz)
+			var gg: float = gy.call(gp.x, gp.z) - 0.3
+			m.cbox(Transform3D(Basis(), Vector3(gp.x, (gg + g0 + lh) * 0.5, gp.z)), Vector3(0.18, g0 + lh - gg, 0.18), 0.03, "beam", rr.randf())
+			WTownKit.fb_box(fb, Vector3(0.2, 2.6, 0.2), Vector3(gp.x, g0 + 1.3, gp.z))
+		m.cbox(Transform3D(Basis(), Vector3(px, g0 + lh + 0.06, hz)), Vector3(0.16, 0.14, 1.9), 0.03, "beam4", rr.randf())
+		# the coffin bench along each side
+		m.cbox(Transform3D(Basis(), Vector3(px * 0.78, g0 + 0.45, hz)), Vector3(0.36, 0.07, 1.4), 0.02, "boards_b", rr.randf())
+		for bz in [-0.55, 0.55]:
+			m.cbox(Transform3D(Basis(), Vector3(px * 0.78, g0 + 0.2, hz + bz)), Vector3(0.3, 0.45, 0.08), 0.02, "beam2", rr.randf())
+	for pz in [-0.75, 0.75]:
+		m.cbox(Transform3D(Basis(), Vector3(0, g0 + lh + 0.06, hz + pz)), Vector3(gate + 0.5, 0.14, 0.16), 0.03, "beam4", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(0, g0 + lh + 0.06, hz)), Vector3(gate + 0.5, 0.12, 0.12), 0.03, "beam", rr.randf())
+	# its thatch runs front to back (the ridge across the way in), the gable over the path
+	var gb := Basis(Vector3.UP, PI * 0.5)
+	var c := Vector3(0, g0, hz)
+	var top := lh + 1.35
+	var run := gate * 0.5 + 0.55
+	var half := 1.25
+	var slant := Vector2(run, top - lh + 0.15).length()
+	for sx in [-1.0, 1.0]:
+		var p := [c + Vector3(sx * run, lh - 0.15, -half), c + Vector3(sx * run, lh - 0.15, half), c + Vector3(0, top, half), c + Vector3(0, top, -half)]
+		var uv := [Vector2(-half / 4.0, slant / 4.0), Vector2(half / 4.0, slant / 4.0), Vector2(half / 4.0, 0), Vector2(-half / 4.0, 0)]
+		var out := Vector3(sx * (top - lh + 0.15), run, 0)
+		m.quad("roof", p, uv, out)
+		m.quad("roof", p, uv, -out)
+	m.cbox(Transform3D(gb, c + Vector3(0, top + 0.04, 0)), Vector3(2.0 * half + 0.1, 0.14, 0.22), 0.03, sty.cap, rr.randf())
+	# its gables closed in boards over the beam, both ends
+	for sz in [-1.0, 1.0]:
+		var z: float = hz + sz * 0.8
+		m.tri("trim", Vector3(-run + 0.25, g0 + lh + 0.13, z), Vector3(run - 0.25, g0 + lh + 0.13, z), Vector3(0, g0 + top - 0.12, z),
+			Vector2(0, float(WTownKit.TRIM.boards_b[0]) / 2048.0), Vector2(2.0 * run / 4.0, float(WTownKit.TRIM.boards_b[0]) / 2048.0), Vector2(run / 4.0, float(WTownKit.TRIM.boards_b[0] + WTownKit.TRIM.boards_b[1]) / 2048.0), Vector3(0, 0, sz))
+		m.tri("trim", Vector3(-run + 0.25, g0 + lh + 0.13, z), Vector3(run - 0.25, g0 + lh + 0.13, z), Vector3(0, g0 + top - 0.12, z),
+			Vector2(0, float(WTownKit.TRIM.boards_b[0]) / 2048.0), Vector2(2.0 * run / 4.0, float(WTownKit.TRIM.boards_b[0]) / 2048.0), Vector2(run / 4.0, float(WTownKit.TRIM.boards_b[0] + WTownKit.TRIM.boards_b[1]) / 2048.0), Vector3(0, 0, -sz))
+	# mourning cloth along the outer beam, and the tags of the town's dead hung from it
+	var oz := hz + 0.86
+	m.cbox(Transform3D(Basis(), Vector3(0, g0 + lh - 0.1, oz)), Vector3(gate + 0.3, 0.3, 0.025), 0.005, "cloth", rr.randf())
+	for i in 9:
+		var tx := -gate * 0.5 + 0.1 + i * (gate - 0.2) / 8.0
+		var drop := rr.randf_range(0.1, 0.4)
+		m.cbox(Transform3D(Basis(), Vector3(tx, g0 + lh - 0.25 - drop * 0.5, hz - 0.86)), Vector3(0.01, drop, 0.01), 0.0, "beam2")
+		m.cbox(Transform3D(Basis(Vector3.BACK, rr.randf_range(-0.2, 0.2)), Vector3(tx, g0 + lh - 0.3 - drop, hz - 0.86)), Vector3(0.07, 0.11, 0.012), 0.004, "boards_a", rr.randf())
+	# the markers, in rows, white, each a little askew, each on its own ground, a mound before some
+	for row in 3:
+		for col in 6:
+			if col in [2, 3] and row < 2:
+				continue   # (the path from the gate to the bell)
+			var mx := -3.9 + col * 1.56 + rr.randf_range(-0.1, 0.1)
+			var mz := 2.3 - row * 1.9 + rr.randf_range(-0.1, 0.1)
+			var g: float = gy.call(mx, mz)
+			var mh := rr.randf_range(0.6, 0.85)
+			m.col = Color(1.12, 1.1, 1.05).darkened(rr.randf_range(0.0, 0.15))
+			var tilt := Basis(Vector3.UP, rr.randf_range(-0.12, 0.12)) * Basis(Vector3.RIGHT, rr.randf_range(-0.07, 0.07)) * Basis(Vector3.BACK, rr.randf_range(-0.06, 0.06))
+			# (limewashed stone: a patch of the wall's own picture, without its joints)
+			m.cbox(Transform3D(tilt, Vector3(mx, g + mh * 0.5 - 0.15, mz)), Vector3(0.46, mh, 0.1), 0.06, "quoin", rr.randf(), "wall")
+			m.cbox(Transform3D(tilt, Vector3(mx, g + mh - 0.12, mz)), Vector3(0.34, 0.12, 0.11), 0.05, "quoin", rr.randf(), "wall")
+			m.col = Color.WHITE
+			WTownKit.fb_box(fb, Vector3(0.48, mh, 0.14), Vector3(mx, g + mh * 0.5 - 0.15, mz))
+	# the bell frame at the back, on the path: two raking legs each side, a headstock, the bell, its rope
+	var bz := -3.2
+	var bg: float = gy.call(0.0, bz)
+	var bt := 3.3
+	for sx in [-1.0, 1.0]:
+		for lz in [-0.55, 0.55]:
+			_beam(m, Vector3(sx * 0.95, bg - 0.3, bz + lz), Vector3(sx * 0.75, bg + bt, bz + lz * 0.35), 0.18, "beam", rr)
+		WTownKit.fb_box(fb, Vector3(0.3, bt, 1.3), Vector3(sx * 0.85, bg + bt * 0.5, bz))
+		_beam(m, Vector3(sx * 0.9, bg + 0.9, bz - 0.5), Vector3(sx * 0.9, bg + 0.9, bz + 0.5), 0.1, "beam2", rr)
+	m.cbox(Transform3D(Basis(), Vector3(0, bg + bt + 0.1, bz)), Vector3(1.9, 0.22, 0.26), 0.04, "beam", rr.randf())
+	gable(m, Vector3(0, bg, bz), 1.25, 0.75, bt + 0.1, bt + 0.75, sty.cap, rr)
+	# the bell: rings of the iron strip, widening to its lip
+	var bell := [[0.18, 0.12], [0.24, 0.12], [0.28, 0.14], [0.32, 0.14], [0.38, 0.12], [0.46, 0.08]]
+	var by := bg + bt - 0.12
+	for b in bell:
+		by -= float(b[1])
+		m.cbox(Transform3D(Basis(Vector3.UP, rr.randf()), Vector3(0, by + float(b[1]) * 0.5, bz)), Vector3(float(b[0]) * 2.0, float(b[1]) + 0.01, float(b[0]) * 2.0), float(b[0]) * 0.5, "iron", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(0, bg + bt - 0.06, bz)), Vector3(0.12, 0.14, 0.12), 0.02, "iron")
+	m.cbox(Transform3D(Basis(), Vector3(0.3, (by + bg + 1.0) * 0.5, bz + 0.05)), Vector3(0.03, by - bg - 1.0, 0.03), 0.0, "beam2")
+	m.cbox(Transform3D(Basis(), Vector3(0.3, bg + 0.95, bz + 0.05)), Vector3(0.06, 0.15, 0.06), 0.01, "cloth", rr.randf())
