@@ -2757,7 +2757,46 @@ const LAST_CRY := {"rusher": "shriek", "howler": "shriek", "spitter": "hiss", "s
 static var last_cries := {}
 
 
+## The great ones' last words (bible, Foes): who each was, and what they say as they fall. Spoken from where its
+## head was, in the voice of the person it had been, when that line has been recorded (tools/voices); with no
+## recording it falls with the cry it always had.
+const LAST_WORDS := {
+	"boss_ash": ["great.hilde", "Has everyone eaten?"],
+	"boss_dunes": ["great.sunniva", "We only wanted to finish the verse."],
+	"boss_salt": ["great.anselm", "Are they back? I cannot see from here."],
+	"boss_forest": ["great.maelis", "I only looked away once."],
+	"boss_basalt": ["great.ottokar", "Do not look at me like that."],
+	"boss_marsh": ["great.agathe", "I counted them. I counted them all."]}
+static var last_words_said := 0   ## (for the check)
+## The bible's rule is that only a pilgrim who has read the lair's object (a ledger, a hymn sheet, a child's slate)
+## hears the words. No lair has its object yet, so for now every great one speaks; when they come, set this and
+## give the level a lair_known(kind) -> bool.
+const LAST_WORDS_NEED_LAIR := false
+
+
+## Says its last words where it fell. True if it did (then no cry); the voice stays a moment after the body.
+func _last_word() -> bool:
+	var lw = LAST_WORDS.get(boss)
+	if lw == null or Game.get("spoken_voices") == false or WVoices.clip(lw[0], lw[1]) == null:
+		return false
+	if LAST_WORDS_NEED_LAIR and not (level.has_method("lair_known") and level.call("lair_known", boss)):
+		return false
+	var at := Node3D.new()
+	level.add_child(at)
+	at.global_position = (head.global_position if head and is_instance_valid(head) else global_position + Vector3(0, 2, 0))
+	at.global_basis = global_basis
+	var v := WVoices.on(at, lw[0], "", 0.0)
+	var secs := v.say(lw[1])
+	if level.get("hud") and level.hud.has_method("subtitle"):
+		level.hud.subtitle(str(spec.get("name", "")), lw[1], secs + 0.5)
+	get_tree().create_timer(secs + 1.0, false).timeout.connect(at.queue_free)
+	last_words_said += 1
+	return true
+
+
 func _last_cry() -> void:
+	if _last_word():
+		return
 	var c: String = LAST_CRY.get(kind, "")
 	if c == "":
 		return

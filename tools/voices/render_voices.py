@@ -16,7 +16,8 @@ How it goes:
      "uploaded <N>"; only then does the next stage start.
   Voices still waiting for voice facts in the manifest are skipped until a newer manifest has them.
 
-Other commands: design, render, review, pack, uploaded <N>, recheck, approve-all, approve, redesign.
+Other commands: design, render, review, pack, uploaded <N>, recheck, approve-all, approve, redesign,
+                samples (the test pack in samples.json; see samples.py).
 Options: --manifest PATH (default: manifest.json beside this file), --work DIR (default: work beside it),
          --stage N (work on that stage now, ignoring the order), --device cuda|cpu,
          --no-review (keep every voice's automatic pick without waiting for approval).
@@ -644,6 +645,9 @@ def main(argv=None):
             print("%s (%d)" % r.check_list())
         elif c == "pack":
             r.pack(r.stage_now())
+        elif c == "samples":   # the test pack (samples.json): shouts, crowds, chants, last words
+            from samples import Samples
+            Samples(r, HERE / "samples.json").make(fresh=bool(a.args and a.args[0] == "again"))
         elif c == "uploaded":
             st = int(a.args[0])
             if not r.state.get(f"packed_{st}"):

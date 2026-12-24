@@ -52,6 +52,13 @@ MOST_MET = {
     "gallowmere": ["Corvin", "Hester"],
 }
 
+# People of the road, who are in no town's day book: their voices, written from the bible (Lives, Chronicle,
+# Art bible) until a Voice facts table has them. A table entry, when there is one, wins.
+ROAD_VOICES = {
+    "round.hob": "An old man in his seventies, a wandering pedlar, lean and road-worn, a pack frame of beads on his back. "
+                 "A worn, warm, slightly hoarse voice, slow and unhurried; a dry, patient pedlar's patter, grief kept quiet under plain words.",
+}
+
 # A line's tags to how it is said. Anything not listed is read plainly.
 STYLE = {
     "raid": "urgent, loud, frightened", "raid-held": "relieved, worn out", "raid-lost": "numb with grief",
@@ -60,7 +67,11 @@ STYLE = {
     "ash": "muffled, coughing slightly", "cast-out": "cold, unwelcoming", "keeper": "warm, grateful",
     "kin": "warm, familiar", "trusted": "friendly", "Unsafe": "tense", "seventh": "tense, quiet, grim",
     "Lantern Night": "solemn", "Restraint": "solemn, quiet",
+    # The cries said on the moment (Voices and barks, 13. Reactions in town); not the "after" ones
+    "A raid at the wall": "shouting urgently, out of breath", "A shot inside the walls": "shouting in alarm, frightened",
+    "A pilgrim with a gun drawn in town": "sharp and wary",
 }
+CALM_AFTER = {"A raid at the wall", "A shot inside the walls"}   # "(after, …)" in these is said once it is over
 
 
 def slug(s: str) -> str:
@@ -378,6 +389,10 @@ def main() -> int:
             lines.append({"voice": vid, "text": variant, "tags": [kind], "src": f"quests.gd:{pid}"})
             nq += 1
 
+    for vid, desc in ROAD_VOICES.items():
+        if vid in voices and not voices[vid]["description"]:
+            voices[vid]["description"] = desc
+
     most = {f"{t}.{slug(n)}" for t, ns in MOST_MET.items() for n in ns}
     for v in voices.values():
         v["stage"] = 1 if (v["id"] in most or "pid" in v) else 2
@@ -415,7 +430,8 @@ def main() -> int:
         if cid in seen:
             continue
         seen.add(cid)
-        style = ", ".join(dict.fromkeys(STYLE[t] for t in l["tags"] if t in STYLE))
+        after = "after" in l["tags"]
+        style = ", ".join(dict.fromkeys(STYLE[t] for t in l["tags"] if t in STYLE and not (after and t in CALM_AFTER)))
         out_lines.append({"id": cid, "voice": v["id"], "text": l["text"], "style": style, "tags": l["tags"],
                           "stage": v["stage"], "src": l["src"]})
 
@@ -452,6 +468,10 @@ def main() -> int:
     missing = [v["id"] for v in vlist if not v["ready"]]
     if missing:
         print("waiting for voice facts:", ", ".join(missing[:40]) + (" …" if len(missing) > 40 else ""))
+    # The game's own copy of who has which voice (WVoices.of_person)
+    people_json = ROOT / "assets/voice/people.json"
+    people_json.parent.mkdir(parents=True, exist_ok=True)
+    people_json.write_text(json.dumps(pid_voice, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(f"quest dialogue: {nq} lines (with every compass word for a direction)")
     print(f"wrote {OUT.relative_to(ROOT)}")
     return 0
