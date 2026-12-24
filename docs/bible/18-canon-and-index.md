@@ -17,8 +17,8 @@ Dec 22, 2026 · The map of the whole bible, the rule for which source wins, ever
 | Art bible | Shapes, palette, the texture standard, people, places, light, UI, the checks | Making any model, figure or screen |
 | Peoples and factions | Every group: creed, look, fighting, talk, hatreds; the hail | Writing a band or a town’s voice |
 | The chronicle | Dated history from the Loose Years to the Kindling | Any date or age |
-| Day books | Every town’s people and their hours | Building towns or placing a named person |
-| Voices and barks | Voice rules, tags, about 300 town lines | Writing any line a townsperson says |
+| Day books | Every town’s people and their hours. The full rolls and life stories (approved 24 December 2026) are in the companion doc Brelm day books: every townsperson, town by town, copied to docs/bible/day-books/ | Building towns or placing a named person |
+| Voices and barks | Voice rules, tags, the picking rules and about 590 lines for any town. Each town’s own lines (2,688, by town, named person and roll folk) are in the Town voices tab, which sits beside it | Writing any line a townsperson says |
 | The road ledger | 24 written bands and the tables for drawn ones | Writing or building anything on the road |
 | The calendar | The week, the feasts, holy days, what each day changes | Anything tied to the clock |
 | Road lines | Hails, answers, campfire talk, letters, wanted notices, rumours | Any line said on the road |
@@ -103,6 +103,8 @@ The overhaul plan says Stefan approves canon before a phase builds on it. These 
 | Any | The traitor who stopped the ninth beacon’s oil: Brother Halloran, Archivist of the ninth | The chronicle |
 | Any | Brelm’s eighteen new journal pages, and the unfinished last line | Scripture |
 | Any | The Order’s six books of the Book of Speeb and their verses | Scripture |
+
+**Approved on 24 December.** Stefan approved the townsfolk voices library: 330 new general lines in the Voices and barks tab (sections 9 to 16), the new Town voices tab (2,688 lines for every town, its named people and its roll folk), the new tag groups (season, day, prompt, the longer list of hours and the new trade roles) and the line-picking rules (Voices and barks, section 17). They are canon, and the code can build on them.
 
 ## 6. Rules for anyone writing next
 

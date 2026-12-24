@@ -18,7 +18,8 @@ Start with `18-canon-and-index.md`. It maps the whole bible, says which source w
 | 10-peoples-and-factions.md | Peoples and factions | Every faction, what it wants, how it speaks and fights |
 | 11-chronicle.md | The chronicle | Year-by-year history of Brelm |
 | 12-day-books.md | Day books | Daily routines for named people |
-| 13-voices-and-barks.md | Voices and barks | How each kind of person talks, with lines ready for the game |
+| 13-voices-and-barks.md | Voices and barks | How each kind of person talks, the tags, the line-picking rules, and about 590 lines for anyone in any town |
+| 13b-town-voices.md | Town voices | Each town’s own lines: the town, every named person and every roll person (2,688 lines) |
 | 14-road-ledger.md | The road ledger | Roads, travellers, encounters and road events |
 | 15-calendar.md | The calendar | Seasons, week names, festivals and holy days |
 | 16-road-lines.md | Road lines | Lines spoken on the road |

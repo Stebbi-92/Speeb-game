@@ -1,6 +1,6 @@
 # Voices and barks
 
-Dec 22, 2026 · How the people of the waste sound, and the lines they say in passing. The 15 shared townsfolk lines in `world/townsfolk.gd` become a bark library tagged by role, hour, weather, danger, standing and what has happened lately. This tab holds the voice rules, the tags and about 300 town lines. The road’s lines (bands, hails, rumours, letters) are in the Road lines tab.
+Dec 22, 2026, grown Dec 24 · How the people of the waste sound, and the lines they say in passing. The 15 shared townsfolk lines in `world/townsfolk.gd` become a bark library tagged by role, hour, weather, season, day, danger, standing and what has happened lately. This tab holds the voice rules, the tags, the picking rules and about 590 lines for anyone in any town. Each town’s own lines, for the town, its named people and its roll folk, are in the Town voices tab (2,688 lines). The road’s lines (bands, hails, rumours, letters) are in the Road lines tab.
 
 ## 1. Voice rules
 
@@ -30,16 +30,19 @@ Dec 22, 2026 · How the people of the waste sound, and the lines they say in pas
 
 ### Tags
 
-A line carries any of these tags. The bark picker chooses the line with the most matching tags that has not been said by this person in the last game day, and never repeats a line within earshot within ten minutes.
+A line carries any of these tags. The picker chooses the line with the most matching tags, by the rules in section 17. In the Town voices tab a bracket can also hold a stage note (laughs, to his mule) or, where two roll folk share lines, which of them speaks.
 
 | Tag group | Values |
 | --- | --- |
-| Role | digger, watch, trader, smith, healer, child, elder, carter, mourner, clerk, soldier, cook, washer, drinker, any |
-| Hour | dawn, day, dusk, night |
+| Role | digger, watch, trader, smith, healer, child, elder, carter, mourner, clerk, soldier, cook, washer, drinker, salt-boiler, porter, baker, stoker, potter, gravedigger, oil-drawer, herder, fisher, beggar, cast-out, any |
+| Hour | dawn, morning, noon, afternoon, dusk, evening, night (day covers morning to afternoon) |
 | Weather | clear, rain, snow, ash, heat, fog, storm |
+| Season | thaw, high-ember, ashfall, salt-frost |
+| Day | the seven week days (Ash-day, Salt-day, Oil-day, Iron-day, Bone-day, Cloth-day, the Seventh), market, feast, festival, blink, wedding, funeral, and each town’s own days |
 | Danger | gentle (1), hard (2 to 3), worst (4 to 5) |
 | Standing | cast-out, stranger, known, trusted, kin, keeper |
-| Lately | beacon-lit, beacon-lost, great-one-fell, raid-held, raid-lost, death, caravan-in, caravan-lost, festival, seventh-soon, pilgrim-wounded, pilgrim-fell, heavy-pack, band-spared, band-broken |
+| Lately | beacon-lit, beacon-lost, great-one-fell, raid-held, raid-lost, death, caravan-in, caravan-lost, festival, seventh-soon, pilgrim-wounded, pilgrim-fell, heavy-pack, band-spared, band-broken, and town news named in the Town voices tab |
+| Prompt | doing, way, gift (answers for the light prompt, section 12) |
 | Place | a town key, or any |
 
 ## 2. Greetings by standing
@@ -470,6 +473,504 @@ One or two in every town, chosen per world. Their barks look ordinary and are no
 - “Sit by me. I won’t ask you for anything.”
 - “He watched them die and did nothing. Think on it.”
 
-## 9. Counting
+## 9. By the land’s danger
 
-This tab holds about 300 town lines. With the Road lines tab, the library passes 500 of the overhaul’s 600-line aim; the last hundred come from each named person’s own lines, written into their day books as they are built.
+The danger tag is the land the town stands in, not the pilgrim’s gear. Gentle towns talk about chores; the worst talk about who is left.
+
+**Gentle (danger 1)**
+
+- “Quiet out on the plains. Quiet enough.”
+- “Worst we get is ash in the bread.”
+- “You can walk to the next fire by daylight. Easy.”
+- “My brother went to the dunes. Came back thinner.”
+- (child) “Is it true it’s worse out past the rim?”
+- (watch) “One at the wall last night. Just one.”
+
+**Hard (danger 2 to 3)**
+
+- “Nobody walks to the forest alone. Nobody.”
+- “Mask on past the trees. The spores get in your chest.”
+- “The glare out on the flats takes your eyes. Goggles.”
+- “Tar takes your boots, then your feet.”
+- “We lost two to the dunes this season. Heat, not teeth.”
+- “Every house here has an empty chair.”
+- “We keep the gate shut by day now too.”
+- (healer) “Burns, bites, bad lungs. Pick one, I’ve seen it.”
+- (watch) “They come in fours here. Count to four.”
+- (child) “I’m not allowed past the well.”
+
+**Worst (danger 4 to 5)**
+
+- “Don’t unpack. Nobody unpacks here.”
+- “The stone burns at noon. Stay on the paths.”
+- “The sea takes one a season. It’s owed, they say.”
+- “Cold kills more than claws. Keep your fire up.”
+- “We don’t name the children till their second Salt Frost.”
+- “If you hear your name out there, don’t answer.”
+- “The ones who stay here are stubborn or stuck.”
+- (watch) “I stopped counting. The count was too long.”
+- (elder) “We’re the last fire before nothing. Remember that.”
+- (trader) “Everything costs more out here. So does dying.”
+
+## 10. More weather
+
+**Clear**
+
+- “Clear sky. You can see three hills from the wall.”
+- “Good drying day. Get the washing out.”
+- “No cloud. It’ll be cold tonight.”
+- “Clear like this, you can see the fires on the hills.”
+- (digger) “Dry crust. Best digging all week.”
+- (child) “I can see the next town! Is that it?”
+
+**Storm**
+
+- “Thunder. Get the animals in.”
+- “Lightning hit the east wall once. Burned a man.”
+- “Keep away from the high places. And the wire.”
+- “The storm hides their noise. Watch harder.”
+- (watch) “Can’t hear a thing up there. I hate storms.”
+- (child) “Count after the flash. That’s how far off it is.”
+
+**Weather by role**
+
+- (digger, rain) “Rain on the pans. A day’s salt gone to brine.”
+- (trader, rain) “Cover the cloth! Cover it!”
+- (smith, rain) “Wet air. Every blade I own wants to rust.”
+- (washer, rain) “Two hours to dry it. Ten seconds to soak it.”
+- (cook, snow) “Soup. Only soup. Until the Thaw.”
+- (healer, snow) “Show me your toes. All of them.”
+- (carter, snow) “No cart’s going out in this. Not mine.”
+- (watch, ash) “Double on the wall tonight. I’m on both.”
+- (elder, ash) “Everyone in. Lamps lit. Count the doors.”
+- (drinker, heat) “Too hot to drink. Almost.”
+- (carter, fog) “Fog’s the worst for carts. The mule won’t move.”
+- (mourner, fog) “The graves look closer in fog. They aren’t.”
+
+## 11. The calendar: seasons, days, feasts
+
+These follow the Calendar tab. Folk count seasons, never days, and never say a season is short.
+
+**The Thaw**
+
+- “Mud to the knee. Every Thaw, mud to the knee.”
+- “The herds are dropping young. Good sign.”
+- “Roads are soft. Carts’ll be late all season.”
+- (child) “There’s a lamb! Can I name it?”
+
+**High Ember**
+
+- “Long days. Long work. Short tempers.”
+- “Ash storm season. Keep a cloth on you.”
+- “Water’s low in the well. Don’t waste it.”
+- (watch) “The light lasts. That’s the only good of it.”
+
+**Ashfall**
+
+- “Ash like snow. It gets in the bread.”
+- “The dead are near this season. Be kind to them.”
+- “Short days now. Do the outside work first.”
+- (mourner) “Ashfall. My mother visits more.”
+
+**Salt Frost**
+
+- “Frost on the salt every night. Mind your step.”
+- “Longest nights of the year. Everyone in early.”
+- “The Salt Frost Tam died was colder than this.”
+- (digger) “Frozen pans. Pick bounces right off.”
+
+**The week**
+
+- (Ash-day) “Ash-day. New week. Same back.”
+- (Salt-day, Cinderwick) “Salt-day. The carts are in. Weigh it twice.”
+- (Oil-day, Lantern Well) “Oil-day. Bring a jar. Your own jar.”
+- (Iron-day, Kiln or Ember Hollow) “Iron-day. Bring what’s broken.”
+- (Bone-day, Mourner’s Rest) “Bone-day. Half the waste is here to see its dead.”
+- (Cloth-day, Crossing) “Cloth-day. Hold your purse in front of you.”
+- (Cloth-day, elsewhere) “Cloth-day. Everyone with coin’s gone to the Crossing.”
+- (seventh, morning) “The Seventh. Finish by noon.”
+- (seventh, afternoon) “Stalls are shutting. Get what you need.”
+- (seventh, dusk) “Bar the door. Don’t open it for anyone.”
+- (seventh, child) “Mum says I sleep in the middle tonight.”
+- (seventh, trader) “No market on the Seventh. Come back tomorrow. If.”
+
+**Market days**
+
+- “Market’s in. Every fool with a cart’s here.”
+- “Strangers selling. Check the weights.”
+- “I saw a hat at the market. Nobody needs a hat.”
+- (trader) “Market day. Prices are firm. Mostly.”
+- (child) “There’s a man with sweets. Real sweets.”
+
+**The nine feasts**
+
+- (Restraint) “Restraint. Nothing to eat till the first lamp.”
+- (Restraint, child) “I’m so hungry. Is it lamp time?”
+- (Humility) “Humility. Wear your worst. I am.”
+- (Bounty) “Bounty. Food at the gate for anyone who comes.”
+- (The Swift Cast) “The Swift Cast. I threw a stone for my brother’s debt.”
+- (The Swift Cast) “What you owe me, I’ve thrown away. Don’t thank me.”
+- (The Rift) “The Rift. Nobody’s late today. Nice, isn’t it.”
+- (Discernment) “Discernment. Ask me anything. I can’t lie till dusk.”
+- (Discernment, child) “Do you like me? You have to say. It’s the rule.”
+- (Wakefulness) “Wakefulness. My turn to sit up tonight.”
+- (The Oath) “The Oath. Two weddings at the fire tonight.”
+- (The Oath) “Say your vows again. Mean them this time.”
+
+**The Blink**
+
+- “Last night of the year. The fire goes out at dusk.”
+- “One coal in a clay cat. That’s all we keep.”
+- “Don’t be scared when it goes dark. It comes back.”
+- (after) “It caught. It always catches.”
+- (child, Cinderwick) “I made my cat myself. Its ear fell off.”
+- (trader, Crossing) “Debts settled in the square tonight. All of them.”
+- (Gallowmere) “We don’t keep the Blink. Go somewhere that does.”
+
+**Festival days**
+
+- (Naming Day) “Naming Day. Three new names at the fire.”
+- (Naming Day) “Bring something for the table. Seed will do.”
+- (the Long Day games) “Are you running the posts? You look slow.”
+- (the Long Day games, child) “I raced round the well four times!”
+- (Lantern Night) “A lamp in every window for this year’s dead.”
+- (Lantern Night) “We needed more lamps this year.”
+- (the Hearth Feast) “Door’s open. Sit, eat. No one asks why.”
+- (the Hearth Feast) “It isn’t much. It’s all of it, though.”
+
+**Weddings and funerals**
+
+- (wedding) “First wedding in years. Wash your face.”
+- (wedding) “They’re dancing. Even the watch is dancing.”
+- (wedding, drinker) “To the two of them! And to me.”
+- (funeral) “We walk to the graves at dusk. All of us.”
+- (funeral) “Bring a lamp. Or carry someone else’s.”
+- (funeral, child) “Why is everyone so quiet?”
+
+## 12. Answers for the light prompt
+
+The plan gives townsfolk a light prompt with three choices. Each answer follows the person’s day book block (its act) and the pilgrim’s standing. A cast-out pilgrim gets the short answers marked so.
+
+**“What are you doing?” (by act)**
+
+- (wash) “Washing. Same as every morning.”
+- (eat) “Eating. You can watch, if it pleases you.”
+- (open shutters) “Letting the day in. Such as it is.”
+- (dig) “Digging. Forty sacks by dusk, if my back holds.”
+- (rake salt) “Raking it thin so it dries white.”
+- (stoke) “Feeding the fire. It’s always hungry.”
+- (hammer) “Making a hinge. Doors need hinges.”
+- (sweep) “Sweeping. The ash comes back. I sweep again.”
+- (carry) “Carrying this. Want to carry it instead?”
+- (sell) “Selling. Are you buying?”
+- (mend) “Mending. Everything here is mended twice.”
+- (cook) “Cooking. Ask what’s in it and you won’t get any.”
+- (splice) “Splicing rope. A bad splice drops a man.”
+- (skim) “Skimming the vats. No flame near me, please.”
+- (throw jars) “Making a jar. Someone will need it.”
+- (watch) “Watching. Not you. Out there.”
+- (drink) “Drinking. It’s my evening. My business.”
+- (pray) “Sitting quiet. That’s all praying is.”
+- (talk) “Talking. We were, anyway.”
+- (play, child) “Playing stones. I’m winning. Don’t tell her.”
+- (errand, child) “Taking this to the smith. It’s important.”
+- (graves) “Visiting. They don’t get many visitors.”
+- (wander, drinker) “Going home. I think it’s this way.”
+- (cast-out) “Working. Move along.”
+
+**“Where can I find {name}?”**
+
+- “{name}? At the {place} this hour.”
+- “Try the {place}. {name}’s always there about now.”
+- “{name}’s at the {place}. Don’t keep them long.”
+- “Gone to the {place}. Back by dusk, maybe.”
+- (the person is asleep) “Asleep, if they’ve any sense. Try at first light.”
+- (the person is on the road) “Out on the road. Back in a day or two.”
+- (the person is dead) “You didn’t hear? We buried them.”
+- (night) “At this hour? Indoors. Like you should be.”
+- (stranger) “Why do you want them? Fine. The {place}.”
+- (trusted) “Come on, I’ll walk you to the {place}.”
+- (child) “I know! The {place}! Follow me!”
+- (cast-out) “I don’t know anyone. Not for you.”
+
+**Given something**
+
+- (food) “For me? I’ll eat it now, before anyone sees.”
+- (food, child) “Can I share it with my sister? She’s small.”
+- (drink) “That’s kind. That’s very kind.”
+- (drink, drinker) “Now you’re a friend. A real one.”
+- (salt) “Salt. You know what that’s worth here.”
+- (coin) “Coin? I’ll put it by for the bad days.”
+- (bandage) “A bandage. I’ll need it. I always do.”
+- (bandage, healer) “Clean cloth. I’ll use every inch of it.”
+- (smoke) “Haven’t had one since the caravan. Thank you.”
+- (trinket) “What’s it for? Never mind. I like it.”
+- (trinket, child) “Is this from out there? Really out there?”
+- (wood, snow) “Wood. In this cold. You’re a good one.”
+- (a second gift the same day) “Again? You’ll make me owe you.”
+- (stranger) “What do you want for it? Nothing? Huh.”
+- (kin) “You shouldn’t have. I’m glad you did.”
+- (cast-out) “I don’t take from the cast-out. Sorry.”
+- (refused, proud) “Keep it. Someone needs it more.”
+
+## 13. Reactions in town
+
+Short cries for the moments the day books already name: a shot inside the walls, a raid at the wall, and how folk treat a pilgrim by standing. These are said once, on the moment, not picked from the idle pool. Children never stay near a fight (the Pim rule).
+
+**A shot inside the walls**
+
+- “Inside! Get inside!”
+- “Who’s shooting? Who’s shooting?”
+- “Not in the town! Never in the town!”
+- “The children. Where are the children?”
+- (watch) “Drop it. Now.”
+- (watch) “That came from here. Stay where you are.”
+- (after, stranger) “You fire in here again, you’re out.”
+- (after, trusted) “What was that? Was it one of them?”
+- (child, running) “Mum! Mum!”
+
+**A raid at the wall**
+
+- “To the gate! Bring what you’ve got!”
+- “Old ones and children to the hall!”
+- “They’re at the wall. They’re at the wall!”
+- “Lamps! Get the lamps up on the wall!”
+- (smith) “Here, take this one. It’s loaded.”
+- (healer) “Bring the hurt to me. Not the dead. The hurt.”
+- (elder) “Hold the gate. Hold it!”
+- (watch, to the pilgrim) “You. Up here. Now.”
+- (after, held) “That’s all of them. I think that’s all.”
+- (after, lost) “Count. Somebody count.”
+
+**A pilgrim with a gun drawn in town**
+
+- “Put that away. There’s children here.”
+- “You expecting trouble? Or bringing it?”
+- (trader) “Not pointed at my stall, please.”
+- (watch) “Sling it. Nobody draws inside the wall.”
+- (trusted) “Something out there? Should I go in?”
+
+**Standing, shown**
+
+- (stepping aside, trusted) “Make room. Let them by.”
+- (stepping aside, keeper) “After you. Always after you.”
+- (not stepping aside, stranger) “Go round. There’s room.”
+- (child following, trusted) “Where are we going? I’m coming too.”
+- (child following, called home) “Bye! I have to go in! Bye!”
+- (child kept away, stranger) “Mum says I can’t follow strangers.”
+- (better price, kin) “For you, the old price. Don’t tell anyone.”
+- (worse price, cast-out) “Cast-out price. It’s higher. You know why.”
+
+## 14. More trades
+
+Each of these trades is named in the Day books tab. Each has its own role tag.
+
+**Salt-boiler**
+
+- “Keep back from the pans. They spit.”
+- “My hands went white the first year. They stay white.”
+- “Brine in, salt out. Smoke in between.”
+- “The chimney’s drawing well today. Good salt.”
+
+**Porter**
+
+- “Mind your back! Load coming through!”
+- “Two coin a sack. Three up the hill.”
+- “I’ve carried half this city on my shoulders.”
+- “Nobody looks at a porter. That’s fine by me.”
+
+**Baker**
+
+- “Up since the third hour. Don’t talk to me.”
+- “First loaves are out. Smell that.”
+- “Ash in the flour again. Call it seasoning.”
+- “Yesterday’s bread is half price. Still good.”
+
+**Stoker**
+
+- “The fire doesn’t care if you’re tired.”
+- “Coal, coal, coal. I dream in coal.”
+- “Stand back from the mouth. It bites.”
+- (the Kiln) “Never cold. Not once. We see to that.”
+
+**Potter**
+
+- “Centre the clay or it all goes wrong.”
+- “Every jar’s for someone. Most just don’t know yet.”
+- “Cracked in the firing. Start again.”
+- “Thin walls ring. Hear?”
+
+**Gravedigger and stone-cutter**
+
+- “Deep as a man. Always. Even for the small ones.”
+- “The ground’s soft this season. Easy digging. Bad sign.”
+- “I cut the names. Spell yours for me sometime.”
+- “The dead don’t complain. That’s why I like the work.”
+- “We’re ahead this season. Two graves dug spare.”
+
+**Oil-drawer and vat-worker**
+
+- “Ten paces from the vats. I’ll measure if I must.”
+- “The winch sings when the rope’s full.”
+- “Smell that? That’s good oil. Light for a week.”
+- “No pipes. No sparks. No exceptions.”
+
+**Herder**
+
+- “Counted them out, counted them in. One short.”
+- “The herd knows weather before I do.”
+- “Don’t walk through them. Walk round.”
+- “Horn grows back. Most things don’t.”
+
+**Fisher**
+
+- “Cold river, fat fish. Wet feet.”
+- “Smoke it today, eat it in the Salt Frost.”
+- “The net came up empty. Twice.”
+- “Something took my line. Something big.”
+
+**Beggar**
+
+- “A coin, friend? Bread? Anything?”
+- “I dug salt once. Back gave out. Then the rest.”
+- “Speeb sees you. So does a hungry man.”
+- “No shame in asking. Plenty in not giving.”
+- (after a gift) “I’ll remember your face.”
+
+**The cast-out at the Crossing’s gate**
+
+- “They won’t let us in. Not till someone speaks for us.”
+- “Cold out here. Colder every night.”
+- “Brother Tull brings bread at noon. Only him.”
+- “I’m from Gallowmere. Nobody speaks for Gallowmere.”
+- “If you’re going in, tell them we’re still here.”
+- (night) “Stay close to the fire. They come for the edges.”
+
+## 15. Greetings by role and standing
+
+Section 2 greets by standing for anyone. These give each common trade its own greeting at the two ends of the scale and the middle, so the change is heard as standing rises.
+
+| Role | Stranger | Known | Kin or keeper |
+| --- | --- | --- | --- |
+| Digger | “Off the crust. You’ll go through.” | “Grab a pick if you’re staying.” | “Sit on my sacks. I’ll not charge you.” |
+| Watch | “State your name. Then keep moving.” | “Back before dark this time. Good.” | “Sleep easy. I’ve got the wall.” |
+| Trader | “Hands where I can see them.” | “The usual? I kept some back.” | “Take it. Pay me when you’re rich.” |
+| Smith | “Wait your turn.” | “That barrel’s holding up. Good.” | “Anything you carry, I’ll mend first.” |
+| Healer | “Bleeding? No? Then wait.” | “Let me look at you. Turn round.” | “You’re the one I worry about.” |
+| Carter | “No riders. Mule’s rule.” | “Road’s yours if you want a lift.” | “Mule likes you. She likes nobody.” |
+| Cook | “Bowls are for those who work.” | “There’s a scrape left in the pot.” | “First bowl’s yours. Always is.” |
+| Washer | “Don’t touch the lines.” | “Your shirt’s a disgrace. Give it here.” | “I mended your coat. Don’t argue.” |
+| Elder | “Who sent you? What do you want?” | “Sit. Tell me what you’ve seen.” | “Ask, and the town will answer.” |
+| Mourner | “Hush. They’re resting.” | “You came back. They noticed.” | “When your time comes, I’ll keep your lamp.” |
+| Clerk | “Not in the ledger. Not my concern.” | “You’re in the ledger now. Twice.” | “I wrote your name in the good book.” |
+| Drinker | “Who’re you? Never mind. Sit.” | “My friend! My other friend!” | “I tell everyone about you. Mostly true.” |
+| Child | “Are you a raider?” | “Did you bring anything?” | “You’re back! I counted the days!” |
+| Beggar | “Spare a crust, stranger?” | “The kind one. Good day to you.” | “I don’t ask you. You’ve done enough.” |
+
+**Cast-out, by role**
+
+- (trader) “No sale. Get a town to vouch, then come back.”
+- (healer) “I’ll stitch you. I stitch anyone. Then go.”
+- (watch) “You’re not welcome past this line.”
+- (elder) “No one here speaks for you. Earn it somewhere.”
+- (mourner) “The dead don’t mind you. The living do.”
+
+## 16. More of what happened lately
+
+The same lately tags as section 6, now with role lines so the news sounds different in each mouth.
+
+**A beacon lit**
+
+- (digger) “Dug by firelight from the hill last night. Strange.”
+- (watch) “Nothing came to the wall after it caught. Nothing.”
+- (trader) “A lit hill brings carts. Carts bring coin.”
+- (elder) “We’ll send oil when we have it. Tell them.”
+- (mourner) “The dead turned to look. I felt it.”
+
+**A beacon lost again**
+
+- (watch) “They came closer last night. Closer than before.”
+- (elder) “Who had the oil? Who carried it?”
+- (child) “Why did the light go out?”
+
+**A great one fell**
+
+- “They say the Tar Mother’s gone. The marsh is breathing easier.”
+- (watch) “No howling from the hills last night.”
+- (healer) “You walked away from that? Sit. Show me.”
+- (child) “Was it big? How big? Bigger than the wall?”
+
+**A raid held**
+
+- (smith) “Half my guns came back hot. All came back.”
+- (cook) “Everyone eats tonight. Double bowls.”
+- (child) “I heard it all from the hall. Were you brave?”
+
+**A raid lost, or a death in town**
+
+- (gravedigger) “Three to dig. Help if you’ve hands.”
+- (cook) “I made too much. I keep making too much.”
+- (watch) “I was on the wall. I was on the wall.”
+- (elder) “Say their names at the fire. All of them.”
+
+**A caravan in, or lost**
+
+- (carter, in) “Made it. The mule’s earned a rest.”
+- (child, in) “The caravan brought a dog! A spotted one!”
+- (carter, lost) “That was my road. That should’ve been me.”
+- (trader, lost) “No stock. I’m selling what I’ve got left.”
+
+**The seventh night coming**
+
+- (smith) “Bring your gun in today. Tomorrow’s too late.”
+- (cook) “Cooking for two days. Nobody cooks on the Seventh.”
+- (child) “Is it the bad night? Is it tonight?”
+
+**The pilgrim wounded, or fell lately**
+
+- (cook) “Eat. You look like you’ve been dug up.”
+- (child) “Does it hurt? It looks like it hurts.”
+- (elder) “We can’t spare you. Mind yourself.”
+
+**The pilgrim carries a lot**
+
+- (porter) “Two coin and I’ll take half of that.”
+- (beggar) “Heavy pack. Light heart, I hope.”
+
+**A band spared or broken**
+
+- (watch) “One less band on the road. My nights thank you.”
+- (elder) “Mercy’s dear out here. Spend it well.”
+- (carter) “Road’s open again. I’ll go out tomorrow.”
+
+## 17. How lines are picked
+
+A big library still feels small if the same line comes up twice in a row. These rules keep repeat visits fresh. They replace the old rule under Tags (one line per person per game day, nothing within earshot twice in ten minutes).
+
+- **No repeats until the pool is used.** Each person keeps a list of lines they have said. A line comes back only after every line that fits the moment (hour, weather, standing, day, what happened lately) has been used.
+- **No line twice in one game-day,** even from two different people in the same town.
+- **One line per visit.** Someone who already spoke to the player this visit just nods, or says a short greeting from section 2 or 15.
+- **Event lines win.** A death, raid, beacon, feast or the Seventh comes before everyday lines, so news is always heard first.
+- **Rare lines stay rare.** Kin and keeper lines, and lines for rare events, are never used as filler.
+- **Check after playtests.** Count which people the player hears most often in a full playthrough. Anyone who runs out of fresh lines gets more written.
+
+With these rules, the 20 most-met people (22 to 28 lines each) have about 6 to 8 lines fitting any one moment, which is around a dozen visits before a line comes back. Others (10 lines) last 3 to 4 visits, which suits people met less often.
+
+## 18. Counting
+
+This tab holds about 260 town lines in sections 2 to 8 and 330 general lines in sections 9 to 16, about 590 in all. The Town voices tab holds 2,688 lines for each town, its named people and its roll folk. With the Road lines tab (about 145), the library is about 3,420 lines, well past the overhaul’s 600-line aim.
+
+| Where | Lines |
+| --- | --- |
+| Sections 2 to 8 (Dec 22) | about 260 |
+| 9. By the land’s danger | 26 |
+| 10. More weather | 24 |
+| 11. The calendar | 66 |
+| 12. Light prompt answers | 53 |
+| 13. Reactions in town | 32 |
+| 14. More trades | 48 |
+| 15. Greetings by role and standing | 47 |
+| 16. What happened lately | 34 |
+| Town voices tab | 2,688 |
+| Road lines tab | about 145 |
+| **Total** | **about 3,420** |
