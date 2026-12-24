@@ -160,7 +160,8 @@ class Job:
         # Progress bars (the model's, from a run started elsewhere) rewrite one line with \r: keep the last state
         # of each, and leave out lines that are only a bar, so the renderer's own messages stay in view
         bar = re.compile(r"^\s*\d+%\|.*\|\s*\d+/\d+")
-        lines = [ln.split("\r")[-1] for ln in text.split("\n")]
+        # (Windows writes \r\n: the \r that ends a line is not a rewrite, or every line would come out blank)
+        lines = [ln.rstrip("\r").split("\r")[-1] for ln in text.split("\n")]
         lines = [ln for ln in lines if not bar.match(ln)]
         return "\n".join(lines[-n:])
 

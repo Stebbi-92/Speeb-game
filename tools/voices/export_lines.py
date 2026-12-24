@@ -423,6 +423,26 @@ def read_lost(people) -> list[tuple[str, str, int]]:
     return out
 
 
+def read_elder_word(people) -> list[tuple[str, str]]:
+    """(person id, piece): what the one who speaks for each town says of its safety (world/elder_word.gd SAY), as
+    WElderWord.speaker picks them: SPEAKS_FOR, else the town's elder, else its warden, else its first named person."""
+    src = (ROOT / "world/elder_word.gd").read_text(encoding="utf-8")
+    say, speaks_for = _gd_literal(src, "SAY"), _gd_literal(src, "SPEAKS_FOR")
+    pl = (ROOT / "world/places.gd").read_text(encoding="utf-8")
+    i = pl.index("const SETTLEMENTS := {")
+    towns = re.findall(r'^\t"(\w+)": \{\n\t\t"name": ', pl[i:pl.index("\n}\n", i)], re.M)
+    out = []
+    for k in towns:
+        pid = speaks_for.get(k)
+        if not pid:
+            here = [q for q, p in people.items() if p["at"] == k]
+            pick = [q for q in here if people[q]["role"] == "elder"] or [q for q in here if people[q]["role"] == "warden"] or here
+            pid = pick[0] if pick else None
+        if pid:
+            out += [(pid, t) for t in say.values()]
+    return out
+
+
 def read_walk_ons() -> list[tuple[str, str]]:
     """Walk-on lines of the isle folk (world/isle_folk.gd WALK_ON): (person id, line)."""
     src = (ROOT / "world/isle_folk.gd").read_text(encoding="utf-8")
@@ -547,6 +567,9 @@ def main() -> int:
                                   "kind": "lost", "facts": {}, "description": desc, "says": [], "src": "16:11"}
     for sort, text, st in read_lost(people):
         lines.append({"voice": f"lost.{sort}", "text": text, "tags": ["found"], "src": "lost_soul.gd", "stage": st})
+    for pid, text in read_elder_word(people):
+        if pid in pid_voice:
+            lines.append({"voice": pid_voice[pid], "text": text, "tags": ["safety"], "src": "elder_word.gd"})
     for pid, text in read_walk_ons():
         if pid in pid_voice:
             lines.append({"voice": pid_voice[pid], "text": text, "tags": ["walk-on"], "src": "isle_folk.gd"})
