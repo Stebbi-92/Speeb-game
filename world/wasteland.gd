@@ -6259,6 +6259,7 @@ func _rq_harvest(by: int, pid: int) -> void:
 		give.append([pieces[pid].crop, 1])
 	shared("_w_plant", [pid, "", 0.0])
 	Net.call_peer(by, "_w_give", [give])
+	quests.home_did("harvest", 1, str(info.grows))   # (the home tales: a crop taken in)
 
 
 func _w_plant(pid: int, seed: String, sown: float) -> void:
@@ -6648,6 +6649,7 @@ func step_through(pid: int) -> void:
 	player.input_locked = true
 	await hud.fade_to(1.0, 0.35)
 	player.place(pc.pos + fwd * 2.2 + Vector3(0, 0.5, 0), pc.yaw + PI)
+	quests.home_deed("travel")   # (the home tales: a waystone walked through)
 	await get_tree().create_timer(0.3, false).timeout
 	await hud.fade_to(0.0, 0.6)
 	player.input_locked = false
@@ -12141,6 +12143,11 @@ func _w_qdrop(qid: String, who: String, title: String) -> void:
 
 func _rq_qadvance(qid: String, stage: int) -> void:
 	quests.advance(qid, stage)
+
+
+## A deed done at home (a crop cooked, a waystone walked through): the host counts it for the home tales' steps.
+func _rq_qdid(by: int, what: String, n: int, item: String) -> void:
+	quests.home_did(what, n, item)
 
 
 ## A choice made in a tale (who was given the thing): the host keeps it and moves the tale on.

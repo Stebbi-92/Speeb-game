@@ -17222,3 +17222,231 @@ func debug_uirule() -> void:
 	Game.apply_display()
 	print("UIRULE all=%s off_sizes=%d" % [all_ok, off_total])
 	get_tree().quit()
+
+
+## Test: the home tales (0.42). Each is offered with the fire that opens what it teaches, and each "home" step
+## passes when the thing is done at the camp: a snug camp, a bed and chest, a meal, a rest; a second bed, comfort,
+## a settler; a planter sown and taken in, grain grown; a coop, birds loosed, fed, guarded, eggs, a sitting, a
+## chick; a cat tamed and ridden; two waystones of a name and a walk through them.
+func debug_hometales() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var c: Vector3 = player.global_position + Vector3(14, 0, 0)
+	var put := func(kind: String, off: Vector3) -> int:
+		builder._rq_build(1, kind, gpos(Vector2(c.x + off.x, c.z + off.z)), 0.0)
+		var best := -1
+		for pid in pieces:
+			if pieces[pid].kind == kind and (best < 0 or pid > best):
+				best = pid
+		return best
+	var take_up := func(sid: String) -> Dictionary:
+		var o: Dictionary = quests._story_offer(sid)
+		o.state = "active"
+		quests.quests[o.id] = o
+		if o.has("hands"):
+			give(o.hands)
+		return o
+	var stage_of := func(o: Dictionary) -> int:
+		return int(quests.quests[o.id].stage)
+	var settle := func() -> void:
+		for i in 3:
+			quests._sent.clear()
+			quests.refresh_hud()
+			await get_tree().create_timer(0.15).timeout
+	var talk_to := func(who: String, o: Dictionary) -> bool:
+		for op in quests.talk_options(who):
+			var b: Array = (op[1] as Callable).get_bound_arguments()
+			if b.size() > 0 and str(b[0]) == str(o.id):
+				op[1].call()
+				await get_tree().create_timer(0.3).timeout
+				return true
+		return false
+	# 1. Offered by fire, in order
+	for sid in ["home1", "home2", "farm1", "farm2", "cat1", "way1"]:
+		quests.quests.erase("story_" + sid)
+		flags.erase("done_" + sid)
+	quests.offers["cinderwick"] = []
+	quests.offers["hesk"] = []
+	quests.offers["lanternwell"] = []
+	var offered := func(town: String, sid: String) -> bool:
+		return (quests.offers.get(town, []) as Array).any(func(o): return o.get("story", "") == sid)
+	flags["most_lit"] = 0
+	quests._offer_stories()
+	var none0: bool = not offered.call("cinderwick", "home1") and not offered.call("hesk", "cat1")
+	flags["most_lit"] = 1
+	quests._offer_stories()
+	var at1: bool = offered.call("cinderwick", "home1") and offered.call("hesk", "cat1") and not offered.call("cinderwick", "home2") and not offered.call("cinderwick", "farm1")
+	flags["most_lit"] = 4
+	quests._offer_stories()
+	var at4: bool = offered.call("cinderwick", "farm1") and offered.call("lanternwell", "way1") and not offered.call("cinderwick", "farm2") and not offered.call("cinderwick", "home2")
+	print("HOMETALES offers none0=%s at1=%s at4=%s" % [none0, at1, at4])
+	# 2. Walls Against the Night
+	var h1: Dictionary = take_up.call("home1")
+	await settle.call()
+	var wait0: bool = stage_of.call(h1) == 0
+	var fire: int = put.call("campfire", Vector3.ZERO)
+	inv.add("wood", 10)
+	add_wood(fire)
+	put.call("roof", Vector3(0, 0, 0.5))
+	put.call("wall", Vector3(3, 0, 0))
+	put.call("wall", Vector3(-3, 0, 0))
+	put.call("doorway", Vector3(0, 0, 3))
+	_snug.clear()
+	await settle.call()
+	var snug_ok: bool = stage_of.call(h1) == 1
+	put.call("bedroll", Vector3(1.5, 0, 1.5))
+	put.call("chest", Vector3(-1.5, 0, 1.5))
+	await settle.call()
+	var bed_ok: bool = stage_of.call(h1) == 2
+	put.call("cookpot", Vector3(1.5, 0, -1.5))
+	inv.add("tuber", 4)
+	inv.add("raw_meat", 2)
+	inv.add("salt", 4)
+	var stew: Dictionary = {}
+	for r in Items.RECIPES:
+		if r.id == "stew" and r.get("fire", false):
+			stew = r
+			break
+	ui._make(stew)
+	await get_tree().create_timer(0.3).timeout
+	var cook_ok: bool = stage_of.call(h1) == 3
+	rested = 60.0
+	await settle.call()
+	var rest_ok: bool = stage_of.call(h1) == 4
+	var h1_done: bool = await talk_to.call("wren", h1)
+	h1_done = h1_done and quests.quests[h1.id].state == "done" and flags.has("done_home1")
+	print("HOMETALES home1 wait=%s snug=%s bed=%s cook=%s rest=%s done=%s" % [wait0, snug_ok, bed_ok, cook_ok, rest_ok, h1_done])
+	# 3. Room at the Fire
+	quests._offer_stories()
+	var h2_up: bool = offered.call("cinderwick", "home2")
+	var h2: Dictionary = take_up.call("home2")
+	put.call("bed", Vector3(-1.5, 0, -1.5))
+	put.call("table", Vector3(2.2, 0, 0))
+	await settle.call()
+	var beds_ok: bool = stage_of.call(h2) >= 1
+	await settle.call()
+	var comfort_ok: bool = stage_of.call(h2) >= 2
+	var had: int = settlers.list.size()
+	seed(2026)
+	for i in 4:
+		if settlers.list.size() > had:
+			break
+		settlers.host_dawn(1.0)
+	await settle.call()
+	var settler_ok: bool = stage_of.call(h2) == 3
+	var h2_done: bool = await talk_to.call("maud", h2)
+	h2_done = h2_done and quests.quests[h2.id].state == "done"
+	print("HOMETALES home2 up=%s beds=%s comfort=%s(%d) settler=%s done=%s" % [h2_up, beds_ok, comfort_ok, comfort(pieces[fire].pos), settler_ok, h2_done])
+	# 4. Poor Ground
+	var f1: Dictionary = take_up.call("farm1")
+	var handed: bool = inv.count("tuber_seed") >= 2 and inv.count("grain_seed") >= 2
+	var planter: int = put.call("planter", Vector3(5, 0, 2))
+	await settle.call()
+	var box_ok: bool = stage_of.call(f1) == 1
+	inv.take("tuber_seed", 1)
+	_rq_plant(1, planter, "tuber_seed")
+	await settle.call()
+	var sown_ok: bool = stage_of.call(f1) == 2
+	pieces[planter].sown = float(pieces[planter].sown) - 20.0
+	_rq_harvest(1, planter)
+	await get_tree().create_timer(0.2).timeout
+	var crop_ok: bool = stage_of.call(f1) == 3
+	inv.take("tuber_seed", 1)
+	_rq_plant(1, planter, "tuber_seed")
+	pieces[planter].sown = float(pieces[planter].sown) - 20.0
+	_rq_harvest(1, planter)
+	await get_tree().create_timer(0.2).timeout
+	var not_grain: bool = stage_of.call(f1) == 3
+	inv.take("grain_seed", 1)
+	_rq_plant(1, planter, "grain_seed")
+	pieces[planter].sown = float(pieces[planter].sown) - 20.0
+	_rq_harvest(1, planter)
+	await get_tree().create_timer(0.2).timeout
+	var grain_ok: bool = stage_of.call(f1) == 4 and inv.count("grain") > 0
+	var f1_done: bool = await talk_to.call("tobin", f1)
+	f1_done = f1_done and quests.quests[f1.id].state == "done" and flags.has("done_farm1")
+	print("HOMETALES farm1 hands=%s box=%s sown=%s crop=%s not_grain=%s grain=%s done=%s" % [handed, box_ok, sown_ok, crop_ok, not_grain, grain_ok, f1_done])
+	# 5. Hens at the Fire
+	quests._offer_stories()
+	var f2_up: bool = offered.call("cinderwick", "farm2")
+	var f2: Dictionary = take_up.call("farm2")
+	var crates: bool = inv.count("crate_hen") >= 2 and inv.count("crate_rooster") >= 1
+	var coop: int = put.call("coop", Vector3(-8, 0, 6))
+	await settle.call()
+	var coop_ok: bool = stage_of.call(f2) == 1
+	for k in ["crate_hen", "crate_hen", "crate_rooster"]:
+		inv.take(k, 1)
+		flock.rq(1, coop, "loose", k)
+	await settle.call()
+	var loose_ok: bool = stage_of.call(f2) == 2
+	inv.add("grain", 2)
+	flock.rq(1, coop, "feed", [2, 0])
+	await settle.call()
+	var fed_ok: bool = stage_of.call(f2) == 3
+	var dark_wait: bool = not coop_guarded(pieces[coop].pos)
+	put.call("torch", Vector3(-8, 0, 4))
+	await settle.call()
+	var guard_ok: bool = dark_wait and stage_of.call(f2) == 4
+	flock.of(coop).eggs = 3
+	flock.rq(1, coop, "eggs", 0)
+	await get_tree().create_timer(0.2).timeout
+	var eggs_ok: bool = stage_of.call(f2) == 5
+	flock.of(coop).eggs = 1
+	flock.rq(1, coop, "sit", 0)
+	await get_tree().create_timer(0.2).timeout
+	var sit_ok: bool = stage_of.call(f2) == 6
+	var fl: Dictionary = flock.of(coop)
+	fl.sit[0] = float(fl.sit[0]) - WFlock.HATCH_H - 1.0
+	fl.t = float(fl.t) - 1.0   # (an hour gone by since the flock was last moved on)
+	flock.tick()
+	await settle.call()
+	var chick_ok: bool = WFlock.count(flock.of(coop), "chick") > 0 and stage_of.call(f2) == 7
+	inv.add("egg", 3 - mini(inv.count("egg"), 3))
+	var f2_done: bool = await talk_to.call("tobin", f2)
+	f2_done = f2_done and quests.quests[f2.id].state == "done"
+	print("HOMETALES farm2 up=%s crates=%s coop=%s loose=%s fed=%s guard=%s eggs=%s sit=%s chick=%s done=%s" % [f2_up, crates, coop_ok, loose_ok, fed_ok, guard_ok, eggs_ok, sit_ok, chick_ok, f2_done])
+	# 6. A Cat for the Road
+	var k1: Dictionary = take_up.call("cat1")
+	var was_cat = cat
+	var cat_wait := true
+	if cat == null:
+		await settle.call()
+		cat_wait = stage_of.call(k1) == 0
+		cat = _cat_from({"face": "_speeb", "name": "Test"}, 3.0)
+	await settle.call()
+	var cat_ok: bool = cat_wait and stage_of.call(k1) == 1
+	ride()
+	await settle.call()
+	var ride_ok: bool = stage_of.call(k1) == 2
+	dismount()
+	var k1_done: bool = await talk_to.call("orla", k1)
+	k1_done = k1_done and quests.quests[k1.id].state == "done"
+	print("HOMETALES cat1 cat=%s ride=%s done=%s" % [cat_ok, ride_ok, k1_done])
+	# 7. Two Stones of One Name
+	var w1: Dictionary = take_up.call("way1")
+	var p1: int = put.call("portal", Vector3(6, 0, -6))
+	var p2: int = put.call("portal", Vector3(60, 0, 30))
+	_rq_portal_name(p1, "Hearth")
+	await settle.call()
+	var one_wait: bool = stage_of.call(w1) == 0 and "1 / 2" in quests.step_text(quests.quests[w1.id])
+	_rq_portal_name(p2, "hearth")
+	await settle.call()
+	var pair_ok: bool = stage_of.call(w1) == 1
+	for id in WAY_CARGO:
+		inv.take(id, inv.count(id))
+	quests.home_deed("travel")
+	await get_tree().create_timer(0.3).timeout
+	var walk_ok: bool = stage_of.call(w1) == 2
+	var w1_done: bool = await talk_to.call("benedek", w1)
+	w1_done = w1_done and quests.quests[w1.id].state == "done"
+	var keyed: bool = not "{interact}" in quests.shown_text(WQuests.STORIES.farm1.steps[1].text) and "[" in quests.shown_text(WQuests.STORIES.farm1.steps[1].text)
+	print("HOMETALES way1 one_wait=%s pair=%s walk=%s done=%s keys=%s" % [one_wait, pair_ok, walk_ok, w1_done, keyed])
+	var all_ok: bool = none0 and at1 and at4 and wait0 and snug_ok and bed_ok and cook_ok and rest_ok and h1_done and h2_up and beds_ok and comfort_ok and settler_ok and h2_done \
+		and handed and box_ok and sown_ok and crop_ok and not_grain and grain_ok and f1_done and f2_up and crates and coop_ok and loose_ok and fed_ok and guard_ok and eggs_ok and sit_ok and chick_ok and f2_done \
+		and cat_ok and ride_ok and k1_done and one_wait and pair_ok and walk_ok and w1_done and keyed
+	print("HOMETALES all=%s" % all_ok)
+	get_tree().quit()
