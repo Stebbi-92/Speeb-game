@@ -2,7 +2,7 @@
 """Paints a town kit's textures: the wall, the roof and the trim sheet, each as albedo, normal and ORM
 (R occlusion, G roughness, B metal), at about 256 px per metre (art bible, section 4).
 
-Usage: python3 tools/make_town_kit.py [town]     (only cinderwick so far)
+Usage: python3 tools/make_town_kit.py [town]     (cinderwick, hesk)
 Writes assets/textures/towns/<town>/. Same seed, same pictures.
 
 Everything here is painted in code, so it is Brelm's own (no licence to log).
@@ -108,17 +108,22 @@ MADDER = hexc("#B8432F")    # Cinderwick's red doors (art bible: the one accent 
 IRON = hexc("#3B3936")
 
 
-def courses(rng, height_px, lo_m, hi_m):
+def courses(rng, height_px, lo_m, hi_m, tile=False):
     rows = []
     y = 0
     while y < height_px:
         hgt = int(rng.uniform(lo_m, hi_m) * PX)
         rows.append((y, min(y + hgt, height_px)))
         y += hgt
+    if tile and len(rows) > 1:
+        # stretched to fill the height exactly, so the courses run on over the picture's top edge
+        k = height_px / float(rows[-1][0] + int(rng.uniform(lo_m, hi_m) * PX))
+        cuts = [int(round(r[0] * k)) for r in rows] + [height_px]
+        rows = [(cuts[i], cuts[i + 1]) for i in range(len(rows))]
     return rows
 
 
-def masonry(h, w, rng, course_lo, course_hi, len_lo, len_hi, joint_px):
+def masonry(h, w, rng, course_lo, course_hi, len_lo, len_hi, joint_px, tile=False):
     """Blocks laid in courses, wrapping across x. Returns per-pixel block id, the distance (px) to the block's
     edge, and each block's place within its course (0..1 up the block)."""
     bid = np.zeros((h, w), np.int32)
@@ -126,7 +131,7 @@ def masonry(h, w, rng, course_lo, course_hi, len_lo, len_hi, joint_px):
     up = np.zeros((h, w), np.float32)
     xs = np.arange(w)
     n = 0
-    for (y0, y1) in courses(rng, h, course_lo, course_hi):
+    for (y0, y1) in courses(rng, h, course_lo, course_hi, tile):
         cuts = []
         x = rng.uniform(0, len_hi * PX)
         while x < w + len_hi * PX:
@@ -370,14 +375,187 @@ def cinder_trim(out):
     save(out, "trim", alb, nrm, ao, rough, metal)
 
 
+# ------------------------------------------------------------------ Saint Hesk's Crossing
+
+ASHLAR = [hexc("#7A766F"), hexc("#6C6862"), hexc("#847F77"), hexc("#736E68")]   # dressed grey stone
+LIME = [hexc("#D6CDBA"), hexc("#CDBFA4"), hexc("#DCD4C4")]                       # limewash, warm white to cream
+SLATE = [hexc("#4A4E56"), hexc("#41454C"), hexc("#555960"), hexc("#3C3F45")]
+OAK = [hexc("#4A3626"), hexc("#3E2D20"), hexc("#574130")]
+INDIGO = hexc("#2B3550")    # the Guild's indigo (art bible: Hesk's own paint), with gold
+GOLD = hexc("#C9A13E")
+LEAD = hexc("#6E7176")
+
+
+def hesk_stone(out):
+    """Dressed grey ashlar, 4 m by 4 m, tiling both ways: the ground storeys, the citadel, plinths and quoins."""
+    rng = np.random.default_rng(51)
+    h = w = 4 * PX
+    bid, edge, up, n = masonry(h, w, rng, 0.38, 0.5, 0.6, 1.15, 2, tile=True)
+    chip = (noise(h, w, rng, 1.9) - 0.5) * 2.0 + smooth(noise(h, w, rng, 1.0), 0.7, 0.9) * 4.0
+    e = edge - chip
+    joint = 1.2
+    inside = smooth(e, joint, joint + 2.5)
+    pal = np.stack(ASHLAR)
+    hue = rng.integers(0, len(ASHLAR), n)
+    shade = rng.uniform(-0.06, 0.06, n).astype(np.float32)
+    drift = noise(h, w, rng, 2.4)
+    base = mix(pal[hue[bid]], pal[(hue[bid] + 1) % len(ASHLAR)], drift * 0.5) * (1.0 + shade[bid][..., None])
+    # tooled faces: fine strokes across each block, and a drafted margin round it
+    tool = noise(h, w, rng, 0.8, sx=1.0, sy=10.0, lo=4.0)
+    base *= (0.95 + 0.08 * tool + 0.05 * (brush(h, w, rng, 4.0) - 0.5))[..., None]
+    margin = smooth(e, joint + 2.0, joint + 3.5) * (1.0 - smooth(e, joint + 9.0, joint + 11.0))
+    base *= (1.0 - 0.05 * margin)[..., None]
+    base *= (0.95 + 0.08 * up)[..., None]
+    alb = mix(hexc("#6A665F") * (0.9 + 0.2 * drift[..., None]), base, inside)
+    # soot and rain streaks down the face, lichen in patches
+    streak = noise(h, w, rng, 1.4, sx=0.08, sy=1.0, lo=2.0)
+    alb *= (1.0 - smooth(streak, 0.6, 0.85) * 0.18)[..., None]
+    lichen = smooth(noise(h, w, rng, 2.0) * 0.7 + noise(h, w, rng, 0.8) * 0.3, 0.62, 0.72)
+    alb = mix(alb, hexc("#8C8A5A"), lichen * 0.35)
+    hgt = smooth(e, joint, joint + 6.0) * 0.012 + tool * 0.002 * inside - margin * 0.001
+    save(out, "stone", alb, normal_from(hgt, 1.6), cavity(hgt, 5) * (0.8 + 0.2 * inside),
+         np.clip(0.82 + 0.08 * noise(h, w, rng, 1.2) - 0.06 * lichen, 0, 1))
+
+
+def hesk_lime(out):
+    """Limewash over render, 4 m by 4 m, tiling both ways: the upper storeys. Coats of different ages, brushed on,
+    flaking where the weather gets in to show the stone beneath."""
+    rng = np.random.default_rng(53)
+    h = w = 4 * PX
+    coats = noise(h, w, rng, 2.6)
+    col = mix(LIME[0], LIME[1], smooth(coats, 0.3, 0.7))
+    col = mix(col, LIME[2], smooth(noise(h, w, rng, 2.2), 0.55, 0.8) * 0.6)
+    strokes = noise(h, w, rng, 1.2, sx=3.0, sy=0.6, lo=4.0)
+    col *= (0.95 + 0.08 * strokes)[..., None]
+    # flaking: the render gone in patches, rough stone beneath
+    flake = smooth(noise(h, w, rng, 2.4) * 0.8 + noise(h, w, rng, 0.9) * 0.2, 0.74, 0.78)
+    under = mix(ASHLAR[1] * 0.9, ASHLAR[0], noise(h, w, rng, 1.0))
+    col = mix(col, under, flake)
+    # dirt and rain under sills and down from the eaves, and a faint green of damp
+    streak = noise(h, w, rng, 1.3, sx=0.07, sy=1.0, lo=2.0)
+    col *= (1.0 - smooth(streak, 0.58, 0.86) * 0.16)[..., None]
+    col = mix(col, hexc("#9A9C7E"), smooth(noise(h, w, rng, 2.0), 0.7, 0.85) * 0.25)
+    hgt = (1 - flake) * 0.004 + noise(h, w, rng, 0.9) * 0.0015 + strokes * 0.0008
+    save(out, "lime", col, normal_from(hgt, 1.4), cavity(hgt, 6),
+         np.clip(0.9 + 0.05 * noise(h, w, rng, 1.0) - 0.05 * flake, 0, 1))
+
+
+def hesk_roof(out):
+    """Slate, 4 m by 4 m, tiling both ways: courses showing 0.22 m, slates of every width, staggered, each a
+    shade of its own, their lower edges lifting a little; v runs down the slope."""
+    rng = np.random.default_rng(57)
+    h = w = 4 * PX
+    bid, edge, up, n = masonry(h, w, rng, 0.21, 0.23, 0.26, 0.45, 1, tile=True)
+    pal = np.stack(SLATE)
+    hue = rng.integers(0, len(SLATE), n)
+    shade = rng.uniform(-0.08, 0.08, n).astype(np.float32)
+    inside = smooth(edge - (noise(h, w, rng, 1.6) - 0.5) * 2.0, 0.8, 2.0)
+    col = pal[hue[bid]] * (1.0 + shade[bid][..., None])
+    col *= (0.93 + 0.1 * noise(h, w, rng, 0.7, sx=6.0)[..., None])
+    # each slate's foot (the bottom of its course) darker where the next laps it, its face lighter up top
+    col *= (0.86 + 0.18 * up)[..., None]
+    col = mix(col * 0.55, col, inside)
+    # lichen and a pale bloom of dried rain
+    col = mix(col, hexc("#8F8C62"), smooth(noise(h, w, rng, 2.1), 0.7, 0.82) * 0.4)
+    col = mix(col, col * 1.25, smooth(noise(h, w, rng, 1.5, sx=0.1, sy=1.0, lo=2.0), 0.65, 0.9) * 0.3)
+    hgt = (1.0 - up) * 0.006 + inside * 0.002
+    save(out, "roof", col, normal_from(hgt, 1.8), cavity(hgt, 4),
+         np.clip(0.55 + 0.25 * noise(h, w, rng, 1.2), 0, 1))
+
+
+def hesk_trim(out):
+    """The trim sheet, laid out as Cinderwick's (see cinder_trim), in Hesk's own: dark oak, shutters in Guild
+    indigo, dressed pale stone, an indigo door with brass studs and a gold line, iron, and lead flashing."""
+    rng = np.random.default_rng(59)
+    W = 8 * PX
+    alb = np.zeros((W, W, 3), np.float32)
+    hgt = np.zeros((W, W), np.float32)
+    rough = np.zeros((W, W), np.float32)
+    metal = np.zeros((W, W), np.float32)
+    for i in range(4):
+        c, hh, _ = wood_strip(64, W, rng, OAK[i % 3] * (1.0 - 0.05 * i))
+        alb[i * 64:(i + 1) * 64] = c
+        hgt[i * 64:(i + 1) * 64] = hh
+        rough[i * 64:(i + 1) * 64] = 0.7 + 0.1 * noise(64, W, rng, 1.0)
+    # "boards_a": shutters, boards painted indigo, worn to the oak at the edges; "boards_b": plain oak boards,
+    # for floors, the eaves' soffits and stairs
+    c, hh, seam = wood_strip(256, W, rng, OAK[2] * 1.1, boards=41)
+    wear = smooth(noise(256, W, rng, 1.7) + (1 - seam) * 0.3, 0.7, 0.85)
+    paint = INDIGO * (0.9 + 0.2 * noise(256, W, rng, 2.0)[..., None])
+    alb[256:512] = mix(paint, c, wear)
+    hgt[256:512] = hh
+    rough[256:512] = 0.6 + 0.2 * wear
+    c, hh, _ = wood_strip(256, W, rng, OAK[0] * 1.15, boards=33)
+    alb[512:768] = c
+    hgt[512:768] = hh
+    rough[512:768] = 0.72 + 0.1 * noise(256, W, rng, 1.0)
+    # dressed pale stone, two blocks of 0.5 m
+    q = 256
+    y = np.arange(q)[:, None] * np.ones((1, W))
+    chip = noise(q, W, rng, 1.0)
+    rim = 1.0 - smooth(np.minimum(y % 128, 127 - y % 128), 0, 4 + chip * 4)
+    col = mix(ASHLAR[2] * 1.12, ASHLAR[0] * 1.08, noise(q, W, rng, 2.2)) * (0.95 + 0.08 * noise(q, W, rng, 0.8, sx=1.0, sy=10.0, lo=4.0)[..., None])
+    alb[768:1024] = mix(col, hexc("#6A665F"), rim * 0.7)
+    hgt[768:1024] = (1 - rim) * 0.01
+    rough[768:1024] = 0.8 + 0.08 * chip
+    # the door: indigo boards, a gold line round its panels, brass studs in rows
+    dh = 576
+    grain = noise(dh, W, rng, 1.5, sx=1.0, sy=18.0, lo=2.0)
+    xs = np.arange(W)[None, :] * np.ones((dh, 1))
+    rel = xs % (0.15 * PX)
+    seam = smooth(np.minimum(rel, 0.15 * PX - rel), 0, 3)
+    up_m = 2.25 - np.arange(dh)[:, None] / PX * np.ones((1, W))
+    wear = smooth(noise(dh, W, rng, 1.6) + (1 - smooth(up_m, 0.0, 0.3)) * 0.6, 0.75, 0.88)
+    wood = mix(OAK[0], OAK[2], grain)
+    col = mix(INDIGO * (0.88 + 0.2 * noise(dh, W, rng, 2.0)[..., None]), wood, wear) * (0.6 + 0.4 * seam)[..., None]
+    gold = np.zeros((dh, W), np.float32)
+    for at in (0.3, 1.0, 1.9):
+        gold = np.maximum(gold, 1.0 - smooth(np.abs(up_m - at), 0.012, 0.02))
+    studs = np.zeros((dh, W), np.float32)
+    for at in (0.45, 1.75):
+        d = np.sqrt(((xs % (0.15 * PX)) - 0.075 * PX) ** 2 + ((up_m - at) * PX) ** 2)
+        studs = np.maximum(studs, 1.0 - smooth(d, 3.0, 4.5))
+    col = mix(col, GOLD, gold)
+    col = mix(col, GOLD * 0.9, studs)
+    alb[1024:1600] = col
+    hgt[1024:1600] = seam * 0.003 + studs * 0.004 + gold * 0.001
+    rough[1024:1600] = np.clip(0.55 + 0.2 * wear - 0.3 * np.maximum(gold, studs), 0, 1)
+    metal[1024:1600] = np.maximum(gold, studs) * 0.9
+    # iron
+    ih = 192
+    dents = noise(ih, W, rng, 0.7)
+    rust = smooth(noise(ih, W, rng, 2.0), 0.6, 0.85)
+    alb[1600:1792] = mix(IRON * (0.8 + 0.4 * dents[..., None]), hexc("#7A4A2E"), rust * 0.5)
+    hgt[1600:1792] = dents * 0.003
+    rough[1600:1792] = 0.45 + 0.4 * rust
+    metal[1600:1792] = 0.8 * (1 - rust)
+    # the eave: an oak fascia board over lead flashing turned down
+    eh = 256
+    c, hh, _ = wood_strip(eh, W, rng, OAK[1], knots=False)
+    y = np.arange(eh)[:, None] / PX * np.ones((1, W))
+    lead = smooth(y, 0.2, 0.22)
+    lc = LEAD * (0.85 + 0.25 * noise(eh, W, rng, 1.2)[..., None])
+    lc = mix(lc, hexc("#C9CBC4"), smooth(noise(eh, W, rng, 1.4, sx=0.15), 0.6, 0.8) * 0.4)
+    alb[1792:] = mix(c, lc, lead)
+    hgt[1792:] = hh + lead * 0.004
+    rough[1792:] = 0.75 - 0.25 * lead
+    metal[1792:] = lead * 0.5
+    save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
+
+
+TOWNS = {
+    "cinderwick": [cinder_wall, cinder_roof, cinder_trim],
+    "hesk": [hesk_stone, hesk_lime, hesk_roof, hesk_trim],
+}
+
+
 def main():
     town = sys.argv[1] if len(sys.argv) > 1 else "cinderwick"
-    if town != "cinderwick":
-        sys.exit("Only Cinderwick's kit is painted so far.")
+    if town not in TOWNS:
+        sys.exit("No kit painted for %s yet (there are: %s)." % (town, ", ".join(TOWNS)))
     out = os.path.join(ROOT, "assets", "textures", "towns", town)
-    cinder_wall(out)
-    cinder_roof(out)
-    cinder_trim(out)
+    for paint in TOWNS[town]:
+        paint(out)
     print("painted", out)
 
 

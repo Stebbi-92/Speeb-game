@@ -507,10 +507,11 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 			(rcs as CollisionShape3D).rotation.x = tilt
 	var front := D * 0.5
 	if kit:
-		# Cinderwick's own houses (WTownKit): salt-block walls, a crusted roof, the red door; the boiling house
-		# under the town's chimney
-		w.builder._part(n, fb, Vector3(W + 0.3, 0.12, D + 0.3), Vector3(0, 3.06, 0), w._m.darkwood, false)
-		WTownKit.cinder_house(self, k, n, fb, W, D, door_x, rr, WTownKit.is_boil(self, k, b))
+		# The town's own houses (WTownKit): Cinderwick's salt-block walls and red doors, the boiling house under
+		# its chimney; Saint Hesk's two storeys of stone and limewash under slate, which lay their own upper floor
+		if not WTownKit.two_storey(k):
+			w.builder._part(n, fb, Vector3(W + 0.3, 0.12, D + 0.3), Vector3(0, 3.06, 0), w._m.darkwood, false)
+		WTownKit.house(self, k, n, fb, W, D, door_x, rr, b)
 	else:
 		# Each piece turned with its outer face (shutters, sill) out: the back walls a half turn, each side
 		# a quarter turn its own way. The side walls' end cells reach out over the corner, closing it.
@@ -583,8 +584,8 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 	n.add_child(lamp)
 	if inn:
 		_inn_inside(k, n, W, D)
-	elif kit and WTownKit.is_boil(self, k, b):
-		WTownKit.boil_inside(self, k, n, fb, W, D, rr)
+	elif kit and WTownKit.inside(self, k, n, fb, W, D, rr, b):
+		pass
 	else:
 		# Furnished a little differently in each house: which side the bed is, what else is kept
 		var flip := -1.0 if rr.randf() < 0.5 else 1.0
