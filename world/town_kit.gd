@@ -24,6 +24,7 @@ const STYLE := {
 	"shadewell": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"saltreach": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
 	"lenscamp": {"parts": ["wall", "roof", "trim"], "vh": 5.0},
+	"hornring": {"parts": ["wall", "roof", "trim"], "vh": 4.0},
 	"shop": {"parts": ["cloth", "goods"], "vh": 4.0},   # (no town: the shops' awnings and goods, for every kit town)
 }
 const TEX := "res://assets/textures/towns/%s/%s_%s.png"
@@ -590,6 +591,8 @@ static func house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float,
 		rh = hesk_house(w, k, n, fb, W, D, door_x, rr, b.kind == "inn")
 	elif PLAIN.has(k):
 		rh = plain_house(w, k, n, fb, W, D, door_x, rr)
+	elif ROUND.has(k):
+		rh = felt_house(w, k, n, fb, W, D, door_x, rr)
 	else:
 		rh = cinder_house(w, k, n, fb, W, D, door_x, rr, is_boil(w, k, b))
 	homes.append({"k": k, "at": n.position, "yaw": n.rotation.y, "W": W, "D": D, "door_x": door_x,
@@ -605,6 +608,9 @@ static func inside(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float
 		return true
 	if k == "hesk":
 		hesk_inside(w, n, W, D, rr)
+		return true
+	if ROUND.has(k):
+		felt_inside(w, n, W, D, rr)
 		return true
 	return false
 
@@ -1253,3 +1259,152 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 	built.append(mi)
 	count[k] = int(count.get(k, 0)) + 1
 	return roof_h
+
+
+# ------------------------------------------------------------------ round felt tents (Hornring)
+
+const ROUND := {"hornring": true}   ## towns whose homes are round felt tents on a lattice (felt_house), not houses
+const FELT_WALL := 2.3              ## the lattice wall's height, the door's head under it
+
+
+## The tent's outline: an ellipse just inside the floor's plinth, its point at angle t (0 at +x, toward +z).
+static func _felt_at(W: float, D: float, t: float) -> Vector3:
+	return Vector3(cos(t) * (W * 0.5 + 0.08), 0, sin(t) * (D * 0.5 + 0.08))
+
+
+## A round tent of felt over a lattice wall (art bible: Hornring, felt red and saffron), over the plan's W by D:
+## the wall a ring of panels round an ellipse, the door through it at door_x in the front with a painted frame
+## and its leaf open inward, the domed roof of felt on poles up to a crown ring, a stove pipe out through the
+## crown, ropes bound round the wall. No ceiling: the poles and felt are the roof seen from within.
+static func felt_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator) -> Callable:
+	var m := Mesher.new(STYLE[k].parts, float(STYLE[k].vh))
+	var tint := Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.12))
+	var a := W * 0.5 + 0.08
+	var b := D * 0.5 + 0.08
+	var crown := minf(a, b) * 0.62 + FELT_WALL                 # the crown's height: a low dome
+	var cr := 0.45                                              # the crown ring's radius
+	# The outline, with the door's two jambs put in exactly
+	var dz := b * sqrt(maxf(1.0 - (door_x / a) * (door_x / a), 0.0))
+	var jl := door_x - DOOR_W * 0.5 - 0.06
+	var jr := door_x + DOOR_W * 0.5 + 0.06
+	var tl := atan2(sqrt(maxf(1.0 - (jl / a) * (jl / a), 0.0)), jl / a)
+	var tr := atan2(sqrt(maxf(1.0 - (jr / a) * (jr / a), 0.0)), jr / a)
+	var N := 40
+	var ts: Array = []
+	for i in N:
+		var t := TAU * float(i) / N
+		if t > tr + 0.02 and t < tl - 0.02:
+			continue
+		ts.append(t)
+	ts.append_array([tr, tl])
+	ts.sort()
+	var pts: Array = []
+	for t in ts:
+		pts.append(_felt_at(W, D, t))
+	var arc := 0.0
+	m.col = tint
+	for i in pts.size():
+		var p0: Vector3 = pts[i]
+		var p1: Vector3 = pts[(i + 1) % pts.size()]
+		var tm := (float(ts[i]) + float(ts[(i + 1) % ts.size()]) + (TAU if i == ts.size() - 1 else 0.0)) * 0.5
+		var seg := p0.distance_to(p1)
+		var is_door: bool = absf(float(ts[i]) - tr) < 1e-5
+		var out := Vector3(p1.z - p0.z, 0, p0.x - p1.x).normalized()
+		if out.dot(p0 + p1) < 0.0:
+			out = -out
+		var lo := DOOR_H if is_door else -0.04
+		var u0 := arc / 4.0
+		var u1 := (arc + seg) / 4.0
+		var y0v := 1.0 - lo / m.vh
+		var y1v := 1.0 - FELT_WALL / m.vh
+		var th := out * 0.07
+		m.quad("wall", [p0 + th + Vector3(0, lo, 0), p1 + th + Vector3(0, lo, 0), p1 + th + Vector3(0, FELT_WALL, 0), p0 + th + Vector3(0, FELT_WALL, 0)],
+				[Vector2(u0, y0v), Vector2(u1, y0v), Vector2(u1, y1v), Vector2(u0, y1v)], out)
+		m.quad("wall", [p0 - th + Vector3(0, lo, 0), p1 - th + Vector3(0, lo, 0), p1 - th + Vector3(0, FELT_WALL, 0), p0 - th + Vector3(0, FELT_WALL, 0)],
+				[Vector2(u0, y0v), Vector2(u1, y0v), Vector2(u1, y1v), Vector2(u0, y1v)], -out)
+		if not is_door:
+			var cs := CollisionShape3D.new()
+			var bs := BoxShape3D.new()
+			bs.size = Vector3(seg + 0.02, FELT_WALL, 0.16)
+			cs.shape = bs
+			cs.transform = Transform3D(Basis(Vector3.UP, atan2(p1.x - p0.x, p1.z - p0.z) - PI * 0.5), (p0 + p1) * 0.5 + Vector3(0, FELT_WALL * 0.5, 0))
+			fb.add_child(cs)
+		arc += seg
+		# the roof: felt from the wall's head up to the crown ring, poles seen beneath
+		var c0 := Vector3(p0.x / a * cr, crown, p0.z / b * cr)
+		var c1 := Vector3(p1.x / a * cr, crown, p1.z / b * cr)
+		var e0 := p0 * 1.04 + Vector3(0, FELT_WALL + 0.02, 0)
+		var e1 := p1 * 1.04 + Vector3(0, FELT_WALL + 0.02, 0)
+		var sl := e0.distance_to(c0)
+		var rup := (e1 - e0).cross(c0 - e0).normalized()
+		if rup.y < 0.0:
+			rup = -rup
+		m.quad("roof", [e0, e1, c1, c0], [Vector2(u0, sl / 4.0), Vector2(u1, sl / 4.0), Vector2(u1, 0), Vector2(u0, 0)], rup)
+		var ub: Array = TRIM["boards_b"]
+		var bv0: float = float(ub[0]) / TRIM_PX
+		var bv1: float = float(ub[0] + ub[1] - 1) / TRIM_PX
+		var dn := -rup * 0.08
+		m.quad("trim", [e0 + dn, e1 + dn, c1 + dn, c0 + dn], [Vector2(u0 * 2.0, bv0), Vector2(u1 * 2.0, bv0), Vector2(u1 * 2.0, bv1), Vector2(u0 * 2.0, bv1)], -rup)
+		# a roof pole under every other panel's edge
+		if i % 2 == 0:
+			var pm := (e0 + c0) * 0.5 + dn * 1.6
+			var pd := (c0 - e0)
+			var yd := pd.normalized()
+			var xd := yd.cross(Vector3.UP).normalized()
+			m.cbox(Transform3D(Basis(xd, yd, xd.cross(yd)), pm), Vector3(0.05, pd.length(), 0.05), 0.01, "beam2", rr.randf())
+		# the band bound round the wall's head and its middle
+		for by in [FELT_WALL - 0.15, 1.1]:
+			if is_door and by < DOOR_H:
+				continue
+			var bm := (p0 + p1) * 0.5 + out * 0.085 + Vector3(0, by, 0)
+			m.cbox(Transform3D(Basis(Vector3.UP, atan2(p1.x - p0.x, p1.z - p0.z) - PI * 0.5), bm), Vector3(seg + 0.03, 0.07, 0.02), 0.004, "cloth", float(i) * 0.37)
+	m.col = Color.WHITE
+	# The crown: a ring of timber, felt over it, the stove's pipe out through it
+	for s in 8:
+		var t0 := TAU * s / 8.0
+		var t1 := TAU * (s + 1) / 8.0
+		var q0 := Vector3(cos(t0) * cr, crown + 0.02, sin(t0) * cr)
+		var q1 := Vector3(cos(t1) * cr, crown + 0.02, sin(t1) * cr)
+		m.cbox(Transform3D(Basis(Vector3.UP, atan2(q1.x - q0.x, q1.z - q0.z) - PI * 0.5), (q0 + q1) * 0.5), Vector3(q0.distance_to(q1) + 0.04, 0.12, 0.1), 0.02, "beam", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(0, crown + 0.05, 0)), Vector3(cr * 1.6, 0.06, cr * 1.6), 0.02, "boards_a", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(0.0, crown * 0.5 + 0.6, -0.2)), Vector3(0.14, crown + 0.2, 0.14), 0.02, "iron")
+	fb_box(fb, Vector3(0.14, crown, 0.14), Vector3(0.0, crown * 0.5, -0.2))
+	if w._town_smokes < 3:
+		w._town_smokes += 1
+		w._smoke(n.position + Vector3(0.0, crown + 1.1, -0.2).rotated(Vector3.UP, n.rotation.y))
+	# The door: a painted frame, a lintel, its leaf open inward, a felt flap rolled up over it
+	var dc := Vector3(door_x, 0, dz)
+	m.cbox(Transform3D(Basis(), dc + Vector3(0, DOOR_H + 0.08, 0)), Vector3(DOOR_W + 0.3, 0.16, 0.2), 0.02, "boards_a", rr.randf())
+	for sx in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), dc + Vector3(sx * (DOOR_W * 0.5 + 0.06), DOOR_H * 0.5, 0)), Vector3(0.12, DOOR_H, 0.2), 0.02, "boards_a", rr.randf())
+		fb_box(fb, Vector3(0.12, DOOR_H, 0.2), dc + Vector3(sx * (DOOR_W * 0.5 + 0.06), DOOR_H * 0.5, 0))
+	m.cbox(Transform3D(Basis(), dc + Vector3(0, DOOR_H + 0.26, 0.12)), Vector3(DOOR_W + 0.2, 0.2, 0.2), 0.08, "cloth", rr.randf())
+	var hinge := dc + Vector3(-DOOR_W * 0.5 + 0.02, 0, -0.12)
+	var leaf := Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.15), hinge) * Transform3D(Basis(), Vector3(0.5, 1.0, 0))
+	m.cbox(leaf, Vector3(1.0, 2.0, 0.05), 0.01, "door", rr.randf() * 0.3)
+	var mi := MeshInstance3D.new()
+	mi.mesh = m.commit(mats(k))
+	mi.name = "Kit"
+	n.add_child(mi)
+	built.append(mi)
+	count[k] = int(count.get(k, 0)) + 1
+	return func(_x: float, _z: float) -> float: return 0.0
+
+
+## The inside of a round tent: the stove in the middle under the crown, the bed at the back, chests and a shelf
+## round the wall, a table and seats to one side of the door, a rug before the stove.
+static func felt_inside(w, n: Node3D, W: float, D: float, rr: RandomNumberGenerator) -> void:
+	var a := W * 0.5
+	var b := D * 0.5
+	var flip := -1.0 if rr.randf() < 0.5 else 1.0
+	w._furnish(n, "stove", Vector3(0.0, 0, -0.2), 0.0)
+	w._furnish(n, "bed", Vector3(0.0, 0, -b + 1.5), 0.0)
+	w._furnish(n, "shelf", Vector3(flip * (a - 0.9), 0, -b * 0.45), PI * 0.5 * flip)
+	var tx := -flip * (a - 1.5)
+	w._furnish(n, "table", Vector3(tx, 0, 0.6), PI * 0.5)
+	WDress.table_top(n, Vector3(tx, 0.76, 0.6), PI * 0.5, rr)
+	w._furnish(n, "chair", Vector3(tx + flip * 0.85, 0, 0.6), -PI * 0.5 * flip)
+	if rr.randf() < 0.7:
+		w._furnish(n, "rug", Vector3(0.0, 0.02, 1.2), rr.randf() * 0.3)
+	if rr.randf() < 0.6:
+		w._furnish(n, "dresser" if Game.town_art else "shelf", Vector3(flip * (a - 1.0), 0, b * 0.3), PI * 0.5 * flip)

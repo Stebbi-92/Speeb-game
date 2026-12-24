@@ -17544,8 +17544,8 @@ func debug_townkitshot() -> void:
 			if b.kind == "house":
 				n += 1
 		return n > 0 and int(kit_n.get(t, 0)) == n
-	print("TOWNKIT houses=%d kit_houses=%d drawn=%s boil=%s hesk=%s lantern=%s kiln=%s mourners=%s gallowmere=%s emberhollow=%s lastlight=%s hearthholm=%s rimefold=%s shadewell=%s saltreach=%s lenscamp=%s" % [houses, int(kit_n.get(k, 0)), str(drawn), str(not bh.is_empty()),
-		str(hesk_houses > 0 and int(kit_n.get(hk, 0)) == hesk_houses), str(plain_ok.call("lanternwell")), str(plain_ok.call("kiln")), str(plain_ok.call("mourners")), str(plain_ok.call("gallowmere")), str(plain_ok.call("emberhollow")), str(plain_ok.call("lastlight")), str(plain_ok.call("hearthholm")), str(plain_ok.call("rimefold")), str(plain_ok.call("shadewell")), str(plain_ok.call("saltreach")), str(plain_ok.call("lenscamp"))])
+	print("TOWNKIT houses=%d kit_houses=%d drawn=%s boil=%s hesk=%s lantern=%s kiln=%s mourners=%s gallowmere=%s emberhollow=%s lastlight=%s hearthholm=%s rimefold=%s shadewell=%s saltreach=%s lenscamp=%s hornring=%s" % [houses, int(kit_n.get(k, 0)), str(drawn), str(not bh.is_empty()),
+		str(hesk_houses > 0 and int(kit_n.get(hk, 0)) == hesk_houses), str(plain_ok.call("lanternwell")), str(plain_ok.call("kiln")), str(plain_ok.call("mourners")), str(plain_ok.call("gallowmere")), str(plain_ok.call("emberhollow")), str(plain_ok.call("lastlight")), str(plain_ok.call("hearthholm")), str(plain_ok.call("rimefold")), str(plain_ok.call("shadewell")), str(plain_ok.call("saltreach")), str(plain_ok.call("lenscamp")), str(plain_ok.call("hornring"))])
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))

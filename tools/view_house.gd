@@ -99,9 +99,15 @@ func _ready() -> void:
 		dm.albedo_color = Color(0.3, 0.22, 0.16)
 		ceil.material_override = dm
 		ceil.position.y = 3.06
-		n.add_child(ceil)
+		if not WTownKit.ROUND.has(kit):   # (a round tent's roof is its ceiling)
+			n.add_child(ceil)
 		if WTownKit.PLAIN.has(kit):
 			WTownKit.plain_house(w, kit, n, fb, W, D, door_x, rr)
+			lamps.append(_lamp(n))
+			continue
+		if WTownKit.ROUND.has(kit):
+			WTownKit.felt_house(w, kit, n, fb, W, D, door_x, rr)
+			WTownKit.felt_inside(w, n, W, D, rr)
 			lamps.append(_lamp(n))
 			continue
 		WTownKit.cinder_house(w, "cinderwick", n, fb, W, D, door_x, rr, s[3])

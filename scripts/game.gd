@@ -86,7 +86,7 @@ func safety_tint(sv: float) -> Color:
 	return (SAFETY_TINTS_CB if colorblind else SAFETY_TINTS)[i]
 var guide := true   ## the first-steps guide in the waste
 var quality := 1          ## 0 Low, 1 Standard, 2 High
-var town_art := true      ## towns with their own building kit build from it (WTownKit: Cinderwick, Saint Hesk's, the Lantern Well, the Quiet Kiln, Mourner's Rest, Gallowmere, Ember Hollow, Last Light, Hearthholm, Rimefold, Shadewell, Saltreach, Lens Camp)
+var town_art := true      ## towns with their own building kit build from it (WTownKit: Cinderwick, Saint Hesk's, the Lantern Well, the Quiet Kiln, Mourner's Rest, Gallowmere, Ember Hollow, Last Light, Hearthholm, Rimefold, Shadewell, Saltreach, Lens Camp, Hornring)
 const RENDER_SCALES := [1.0, 0.85, 0.7, 0.5]
 var render_scale := 0     ## how sharply the world is drawn, sharpened back up when below full
 const UI_SCALES := [0.9, 1.0, 1.1, 1.2]

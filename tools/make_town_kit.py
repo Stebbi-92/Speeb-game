@@ -1873,6 +1873,139 @@ def lens_trim(out):
     save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
 
 
+# ------------------------------------------------------------------ Hornring
+
+HORN_RED = hexc("#B73A2E")  # Hornring's felt red (art bible), with saffron
+FELT = hexc("#ADA48F")
+
+
+def felt_cloth(h, w, rng, tone):
+    """Felt: no weave, a soft mottle of pressed wool, pilled, with fibres."""
+    mott = noise(h, w, rng, 1.6)
+    fib = noise(h, w, rng, 0.5, sx=2.0)
+    return tone * (0.85 + 0.18 * mott[..., None]) * (0.95 + 0.08 * fib[..., None]), mott * 0.004 + fib * 0.001
+
+
+def horn_wall(out):
+    """Felt over a lattice wall, 4 m round (tiles along u) by 4 m (v up from the ground): undyed felt, the
+    lattice's crossing laths pressing faint diamonds through it, a band of red and saffron felt appliqué along
+    the bottom and the top, mud splashed up the hem, the felt wind-worn and greyer high up."""
+    rng = np.random.default_rng(181)
+    h, w = 4 * PX, 4 * PX
+    col, hgt = felt_cloth(h, w, rng, FELT)
+    x = np.ones((h, 1)) * np.arange(w)[None, :]
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    yy = (h - 1 - y) / PX
+    lat = np.minimum(np.abs(((x + y) % (0.35 * PX)) - 0.175 * PX), np.abs(((x - y) % (0.35 * PX)) - 0.175 * PX))
+    ridge = 1 - smooth(lat, 2.0, 7.0)
+    col *= (0.94 + 0.08 * ridge)[..., None]
+    hgt = hgt + ridge * 0.003
+    for lo, hi in ((0.15, 0.45), (1.9, 2.2)):
+        band = (yy > lo) & (yy < hi)
+        mid = (lo + hi) * 0.5
+        steps = np.abs(((x / PX) % 0.3) - 0.15) * 2.0 + np.abs(yy - mid) / (hi - lo) * 2.0
+        pat = np.where((steps < 0.6)[..., None], SAFFRON, HORN_RED)
+        c2, _ = felt_cloth(h, w, rng, 1.0)
+        col = np.where(band[..., None], pat * c2 * 0.9, col)
+        hgt = hgt + band * 0.002
+    mud = 1 - smooth(yy, 0.0, 0.25 + 0.25 * noise(h, w, rng, 1.6))
+    col = mix(col, hexc("#5A4A3A"), mud * 0.7)
+    col = mix(col, col * 0.8 + hexc("#8A8478") * 0.2, smooth(yy, 1.0, 3.0) * 0.5)
+    save(out, "wall", col, normal_from(hgt, 1.2), cavity(hgt, 6), np.full((h, w), 0.95, np.float32))
+
+
+def horn_roof(out):
+    """The felt of the dome, 4 m by 4 m tiling both ways, v up the slope to the crown: undyed felt grown grey
+    with smoke toward the crown, wind-worn thin in streaks, sewn seams across, a red patch here and there."""
+    rng = np.random.default_rng(183)
+    h = w = 4 * PX
+    col, hgt = felt_cloth(h, w, rng, FELT * 0.92)
+    y = np.arange(h)[:, None] * np.ones((1, w))
+    seam = 1 - smooth(np.abs((y % (1.0 * PX)) - 0.5 * PX) - (0.5 * PX - 4), 0, 2)
+    col *= (0.8 + 0.2 * seam)[..., None]
+    wind = smooth(noise(h, w, rng, 1.4, sx=0.1, sy=1.0, lo=2.0), 0.6, 0.85)
+    col = mix(col, col * 0.75, wind * 0.4)
+    smoke = smooth(noise(h, w, rng, 2.2), 0.5, 0.8)
+    col = mix(col, hexc("#4A4540"), smoke * 0.3)
+    patch = (noise(h, w, rng, 2.4) > 0.84).astype(np.float32)
+    col = mix(col, HORN_RED * 0.85, patch * 0.8)
+    hgt = hgt - (1 - seam) * 0.002
+    save(out, "roof", col, normal_from(hgt, 1.0), cavity(hgt, 6), np.full((h, w), 0.95, np.float32))
+
+
+def horn_trim(out):
+    """The trim sheet, laid out as Cinderwick's: poles painted red with saffron rings, a door panel painted in
+    red and saffron, plain boards (the roof poles from beneath), stone, the door (its boards painted with a saffron
+    knot pattern on red), iron, and at the bottom (from row 1904) a woven band of red and saffron."""
+    rng = np.random.default_rng(187)
+    W = 8 * PX
+    alb = np.zeros((W, W, 3), np.float32)
+    hgt = np.zeros((W, W), np.float32)
+    rough = np.zeros((W, W), np.float32)
+    metal = np.zeros((W, W), np.float32)
+    xs64 = np.ones((64, 1)) * np.arange(W)[None, :]
+    for i in range(4):
+        c, hh, _ = wood_strip(64, W, rng, TIMBER[i % 3])
+        ring = ((xs64 % (0.6 * PX)) < 0.06 * PX)
+        wear = smooth(noise(64, W, rng, 1.6), 0.6, 0.8)
+        paint = np.where(ring[..., None], SAFFRON, HORN_RED) * (0.85 + 0.2 * noise(64, W, rng, 1.6)[..., None])
+        alb[i * 64:(i + 1) * 64] = mix(paint, c, wear * 0.7) if i < 2 else mix(c, paint, 0.3)
+        hgt[i * 64:(i + 1) * 64] = hh
+        rough[i * 64:(i + 1) * 64] = 0.7
+    x = np.ones((256, 1)) * np.arange(W)[None, :]
+    yy = np.arange(256)[:, None] * np.ones((1, W))
+    knot = (np.abs(((x % 64) - 32)) + np.abs((yy % 64) - 32)) < 20
+    c, hh, _ = wood_strip(256, W, rng, TIMBER[1], boards=41)
+    wear = smooth(noise(256, W, rng, 1.7), 0.65, 0.85)
+    alb[256:512] = mix(np.where(knot[..., None], SAFFRON, HORN_RED) * 0.85, c, wear * 0.6)
+    hgt[256:512] = hh
+    rough[256:512] = 0.7
+    c, hh, _ = wood_strip(256, W, rng, TIMBER[2], boards=33)
+    alb[512:768] = c
+    hgt[512:768] = hh
+    rough[512:768] = 0.8
+    for y0, q in ((768, 128), (896, 128)):
+        bid, edge, up, n = masonry(q, W, rng, 0.2, 0.26, 0.25, 0.5, 3)
+        e = edge - (noise(q, W, rng, 1.8) - 0.5) * 6.0
+        pal = np.stack(GREYSTONE)
+        hue = rng.integers(0, len(GREYSTONE), n)
+        st = pal[hue[bid]] * (0.85 + 0.3 * noise(q, W, rng, 1.2)[..., None])
+        alb[y0:y0 + q] = mix(hexc("#2A2622"), st, smooth(e, 1.0, 4.0))
+        hgt[y0:y0 + q] = smooth(e, 1.0, 8.0) * 0.015
+        rough[y0:y0 + q] = 0.88
+    dh = 576
+    xs = np.arange(W)[None, :] * np.ones((dh, 1))
+    ys = np.arange(dh)[:, None] * np.ones((1, W))
+    rel = xs % (0.15 * PX)
+    seam = smooth(np.minimum(rel, 0.15 * PX - rel), 0, 3)
+    knot = (np.abs(((xs % 96) - 48)) + np.abs((ys % 96) - 48)) < 30
+    ring = (np.abs(((xs % 96) - 48)) + np.abs((ys % 96) - 48)) < 22
+    pat = np.where((knot & ~ring)[..., None], SAFFRON, HORN_RED)
+    c = mix(TIMBER[0], TIMBER[2], noise(dh, W, rng, 1.5, sx=1.0, sy=18.0, lo=2.0))
+    wear = smooth(noise(dh, W, rng, 1.6), 0.65, 0.85)
+    alb[1024:1600] = mix(pat * 0.85, c, wear * 0.6) * (0.65 + 0.35 * seam)[..., None]
+    hgt[1024:1600] = seam * 0.003
+    rough[1024:1600] = 0.7
+    ih = 192
+    rust = smooth(noise(ih, W, rng, 2.0), 0.5, 0.8)
+    alb[1600:1792] = mix(IRON * (0.85 + 0.3 * noise(ih, W, rng, 0.7)[..., None]), hexc("#5A4436"), rust * 0.4)
+    rough[1600:1792] = 0.6 + 0.3 * rust
+    metal[1600:1792] = 0.8 * (1 - rust)
+    c, hh, _ = wood_strip(112, W, rng, TIMBER[0], knots=False)
+    alb[1792:1904] = c
+    hgt[1792:1904] = hh
+    rough[1792:1904] = 0.8
+    ch = W - 1904
+    xb = np.ones((ch, 1)) * np.arange(W)[None, :]
+    yb = np.arange(ch)[:, None] * np.ones((1, W))
+    chev = ((np.abs((xb % 48) - 24) + yb * 0.5) // 12 % 2).astype(bool)
+    weave = (np.sin(xb * np.pi / 1.5) * 0.5 + 0.5) * 0.5 + (np.sin(yb * np.pi / 1.5) * 0.5 + 0.5) * 0.5
+    alb[1904:] = np.where(chev[..., None], SAFFRON, HORN_RED) * 0.85 * (0.88 + 0.12 * weave[..., None])
+    hgt[1904:] = weave * 0.0006
+    rough[1904:] = 0.95
+    save(out, "trim", alb, normal_from(hgt, 1.4), cavity(hgt, 5), rough, metal)
+
+
 # ------------------------------------------------------------------ rugs
 
 # The bible's bright cloth: madder, indigo, ochre, a sea green, undyed cream, soot black
@@ -2047,6 +2180,7 @@ TOWNS = {
     "shadewell": [shade_wall, shade_roof, shade_trim],
     "saltreach": [reach_wall, reach_roof, reach_trim],
     "lenscamp": [lens_wall, lens_roof, lens_trim],
+    "hornring": [horn_wall, horn_roof, horn_trim],
     "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
     "shop": [shop_cloth, shop_goods],   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
 }
