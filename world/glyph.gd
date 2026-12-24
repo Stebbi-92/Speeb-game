@@ -401,11 +401,10 @@ func _picture(item: String, info: Dictionary, c: Color) -> void:
 			_poly([[0.3, 0.35], [0.7, 0.35], [0.64, 0.7], [0.36, 0.7]], Color(0.75, 0.6, 0.3))
 			for i in 3:
 				_dot(0.42 + i * 0.08, 0.8 + (i % 2) * 0.06, 0.05, Color(0.85, 0.85, 0.85, 0.5))
-		"red_dot", "scope", "foregrip", "suppressor", "ext_mag":
-			_part(item)
-		"reflex", "holo", "combat_scope", "heavy_suppressor", "compensator", "muzzle_brake", "flash_hider", "angled_grip", "slim_grip", "bipod":
-			_part(Arms.ACC_FAMILY[item])
 		_:
+			if ArmsDB.ATTACHMENTS.has(item):
+				_part(item)   # every gun part has a picture of its own
+				return
 			if item.begins_with("heart_"):
 				# A great one's heart, still warm
 				_poly([[0.5, 0.86], [0.18, 0.5], [0.22, 0.28], [0.38, 0.2], [0.5, 0.32], [0.62, 0.2], [0.78, 0.28], [0.82, 0.5]], c.darkened(0.35))
@@ -570,30 +569,172 @@ func _gun(g: String) -> void:
 			_box(0.8, 0.5, 0.08, 0.2, dark)
 
 
-func _part(m: String) -> void:
-	var dark := Color(0.5, 0.51, 0.54)
+## A gun part, seen from the side (the muzzle to the right). Each part has its own picture; a far land's part
+## is drawn as the part it grows from, in the colour of its stuff (tint).
+func _part(m: String, tint := Color(0, 0, 0, 0)) -> void:
+	var dark := Color(0.5, 0.51, 0.54).lerp(Color(tint, 1.0), tint.a)
+	var deep := dark.darkened(0.3)
+	var lite := dark.lightened(0.3)
+	var wood := Color(0.55, 0.38, 0.24).lerp(Color(tint, 1.0), tint.a)
+	var brass := Color(0.82, 0.64, 0.32)
+	var red := Color(1, 0.2, 0.15)
+	var glass := Color(0.6, 0.8, 0.95, 0.45)
+	var stock := [[0.08, 0.3], [0.58, 0.36], [0.9, 0.38], [0.9, 0.54], [0.58, 0.56], [0.16, 0.8], [0.08, 0.8]]
 	match m:
 		"red_dot":
 			_box(0.25, 0.55, 0.5, 0.12, dark)
 			_ring(0.5, 0.42, 0.18, dark, 0.07)
-			_dot(0.5, 0.42, 0.05, Color(1, 0.2, 0.15))
+			_dot(0.5, 0.42, 0.05, red)
+		"reflex":
+			# An open glass, leaning back on a low rail
+			_box(0.2, 0.62, 0.6, 0.1, dark)
+			_poly([[0.34, 0.62], [0.42, 0.26], [0.64, 0.26], [0.7, 0.62]], glass)
+			_ln([0.34, 0.62], [0.42, 0.26], dark, 0.06)
+			_ln([0.42, 0.26], [0.64, 0.26], dark, 0.06)
+			_ln([0.64, 0.26], [0.7, 0.62], dark, 0.06)
+			_dot(0.54, 0.44, 0.045, red)
+		"holo":
+			# A boxed window with a ring to aim by
+			_box(0.18, 0.62, 0.64, 0.12, dark)
+			_poly([[0.26, 0.26], [0.74, 0.26], [0.74, 0.62], [0.26, 0.62]], glass)
+			for e in [[[0.26, 0.26], [0.74, 0.26]], [[0.74, 0.26], [0.74, 0.62]], [[0.26, 0.26], [0.26, 0.62]]]:
+				_ln(e[0], e[1], dark, 0.08)
+			_ring(0.5, 0.44, 0.09, red, 0.025)
+			_dot(0.5, 0.44, 0.02, red)
 		"scope":
 			_box(0.15, 0.4, 0.7, 0.16, dark)
 			_box(0.08, 0.36, 0.12, 0.24, dark)
 			_box(0.8, 0.36, 0.12, 0.24, dark)
 			_box(0.35, 0.56, 0.06, 0.12, dark)
 			_box(0.6, 0.56, 0.06, 0.12, dark)
+		"combat_scope":
+			# Short and stout
+			_box(0.24, 0.36, 0.52, 0.22, dark)
+			_box(0.14, 0.32, 0.14, 0.3, dark)
+			_box(0.72, 0.3, 0.16, 0.34, dark)
+			_box(0.86, 0.34, 0.03, 0.26, glass)
+			_box(0.4, 0.58, 0.2, 0.12, deep)
 		"foregrip":
 			_box(0.2, 0.25, 0.6, 0.1, dark)
 			_poly([[0.42, 0.35], [0.6, 0.35], [0.58, 0.85], [0.44, 0.85]], dark)
+		"angled_grip":
+			_box(0.16, 0.25, 0.68, 0.1, dark)
+			_poly([[0.3, 0.35], [0.76, 0.35], [0.4, 0.72], [0.3, 0.72]], dark)
+		"slim_grip":
+			_box(0.2, 0.25, 0.6, 0.1, dark)
+			_poly([[0.46, 0.35], [0.56, 0.35], [0.55, 0.88], [0.47, 0.88]], dark)
+			for i in 4:
+				_box(0.47, 0.44 + i * 0.1, 0.08, 0.02, deep)
+		"bipod":
+			# A grip whose legs fold out
+			_box(0.2, 0.22, 0.6, 0.1, dark)
+			_poly([[0.44, 0.32], [0.56, 0.32], [0.55, 0.6], [0.45, 0.6]], dark)
+			_ln([0.47, 0.58], [0.26, 0.9], lite, 0.05)
+			_ln([0.53, 0.58], [0.74, 0.9], lite, 0.05)
 		"suppressor":
 			_box(0.1, 0.38, 0.8, 0.22, dark)
 			for i in 4:
 				_box(0.2 + i * 0.16, 0.38, 0.02, 0.22, Color(0.4, 0.4, 0.42))
+		"heavy_suppressor":
+			# A thick can
+			_box(0.06, 0.3, 0.88, 0.36, deep)
+			_box(0.06, 0.34, 0.88, 0.06, dark)
+			for i in 5:
+				_box(0.16 + i * 0.15, 0.3, 0.03, 0.36, dark.darkened(0.45))
+		"compensator":
+			# A short muzzle with ports cut along its top
+			_box(0.22, 0.38, 0.56, 0.24, dark)
+			for i in 3:
+				_box(0.34 + i * 0.14, 0.38, 0.07, 0.08, Color(0.12, 0.12, 0.13))
+			_box(0.1, 0.44, 0.12, 0.12, deep)
+		"muzzle_brake":
+			# A broad brake: plates either side of the bore
+			_box(0.12, 0.44, 0.76, 0.12, dark)
+			for i in 3:
+				_box(0.32 + i * 0.18, 0.28, 0.06, 0.44, dark)
+		"flash_hider":
+			# A tube that splits into prongs
+			_box(0.1, 0.4, 0.4, 0.2, dark)
+			for y in [0.4, 0.47, 0.54]:
+				_box(0.5, y, 0.36, 0.05, dark)
 		"ext_mag":
 			_poly([[0.38, 0.1], [0.62, 0.1], [0.7, 0.9], [0.46, 0.9]], dark)
 			for i in 4:
-				_box(0.44, 0.2 + i * 0.16, 0.18, 0.03, Color(0.78, 0.62, 0.32))
+				_box(0.44, 0.2 + i * 0.16, 0.18, 0.03, brass)
+		"long_barrel":
+			# Long and thin, a post at the muzzle
+			_box(0.04, 0.45, 0.92, 0.1, dark)
+			_box(0.04, 0.42, 0.14, 0.16, deep)
+			_box(0.84, 0.36, 0.04, 0.09, deep)
+			_box(0.92, 0.43, 0.04, 0.14, lite)
+		"sawn_barrel":
+			# Two short barrels, cut ragged
+			_box(0.16, 0.36, 0.5, 0.12, dark)
+			_box(0.16, 0.5, 0.5, 0.12, dark)
+			_poly([[0.66, 0.36], [0.72, 0.4], [0.68, 0.46], [0.74, 0.52], [0.68, 0.58], [0.72, 0.62], [0.66, 0.62]], lite)
+			_box(0.1, 0.34, 0.1, 0.3, deep)
+		"heavy_barrel":
+			# Thick walled, fluted
+			_box(0.08, 0.36, 0.84, 0.26, dark)
+			for y in [0.42, 0.5, 0.56]:
+				_box(0.2, y, 0.62, 0.025, deep)
+			_box(0.86, 0.34, 0.06, 0.3, deep)
+		"light_stock":
+			# A frame of bent rod
+			for e in [[[0.1, 0.3], [0.9, 0.4]], [[0.1, 0.78], [0.9, 0.52]], [[0.1, 0.3], [0.1, 0.78]], [[0.4, 0.35], [0.4, 0.68]]]:
+				_ln(e[0], e[1], dark, 0.06)
+			_box(0.82, 0.36, 0.1, 0.2, deep)
+		"padded_stock":
+			_poly(stock, wood)
+			_poly([[0.04, 0.28], [0.16, 0.3], [0.2, 0.8], [0.04, 0.82]], Color(0.62, 0.5, 0.36).lerp(Color(tint, 1.0), tint.a * 0.5))
+			for i in 3:
+				_box(0.08, 0.4 + i * 0.14, 0.08, 0.025, Color(0.4, 0.3, 0.2))
+		"heavy_stock":
+			_poly([[0.06, 0.24], [0.58, 0.32], [0.92, 0.34], [0.92, 0.58], [0.58, 0.62], [0.16, 0.86], [0.06, 0.86]], wood)
+			_ln([0.2, 0.4], [0.8, 0.44], wood.darkened(0.25), 0.03)
+			_ln([0.2, 0.6], [0.7, 0.54], wood.darkened(0.25), 0.03)
+			_box(0.04, 0.24, 0.05, 0.62, deep)
+		"rapid_receiver":
+			# A light action, cut away to save weight
+			_box(0.14, 0.32, 0.72, 0.32, dark)
+			for i in 3:
+				_dot(0.3 + i * 0.16, 0.5, 0.05, Color(0.12, 0.12, 0.13))
+			_box(0.56, 0.36, 0.2, 0.08, lite)
+		"heavy_receiver":
+			# A thick action, bolted
+			_box(0.1, 0.26, 0.8, 0.44, deep)
+			_box(0.1, 0.26, 0.8, 0.08, dark)
+			for x in [0.2, 0.8]:
+				for y in [0.42, 0.6]:
+					_dot(x, y, 0.035, lite)
+			_box(0.5, 0.4, 0.22, 0.1, Color(0.12, 0.12, 0.13))
+		"smooth_receiver":
+			# Polished and oiled
+			_box(0.14, 0.32, 0.72, 0.32, dark)
+			_poly([[0.2, 0.36], [0.5, 0.36], [0.36, 0.44], [0.2, 0.44]], Color(1, 1, 1, 0.45))
+			_poly([[0.7, 0.66], [0.75, 0.76], [0.72, 0.84], [0.66, 0.8], [0.66, 0.74]], Color(0.75, 0.6, 0.25))
+		"piercing_rounds", "hollow_rounds", "dome_rounds":
+			# Three rounds standing, their tips telling the load
+			for i in 3:
+				var x := 0.24 + i * 0.2
+				_box(x, 0.46, 0.14, 0.38, brass)
+				_box(x, 0.8, 0.14, 0.04, brass.darkened(0.25))
+				match m:
+					"piercing_rounds":
+						_poly([[x, 0.46], [x + 0.14, 0.46], [x + 0.07, 0.14]], Color(0.25, 0.25, 0.28))
+					"hollow_rounds":
+						_poly([[x, 0.46], [x + 0.14, 0.46], [x + 0.12, 0.28], [x + 0.02, 0.28]], Color(0.75, 0.5, 0.35))
+						_box(x + 0.05, 0.28, 0.04, 0.06, Color(0.2, 0.12, 0.08))
+					_:
+						_poly([[x, 0.46], [x + 0.14, 0.46], [x + 0.11, 0.22], [x + 0.03, 0.22]], Color(0.62, 0.62, 0.62))
+						_box(x + 0.05, 0.2, 0.04, 0.06, Color(0.85, 0.85, 0.85))
+		_:
+			var look := ArmsDB.part_look(m)
+			if look != m:
+				var at: Dictionary = ArmsDB.ATTACHMENTS.get(m, {})
+				_part(look, at.get("tint", Color(0.85, 0.7, 0.4, 0.5)))
+			else:
+				_box(0.2, 0.4, 0.6, 0.2, dark)
 
 
 func _piece(k: String) -> void:

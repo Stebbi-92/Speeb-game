@@ -28,6 +28,7 @@ check() {   # name, call, then patterns that must all be in the output
 }
 check talkmenu   debug_talkmenu "TALKMENU people=[0-9]+ worst=[1-9] \\(.*\\) over=0" "TALKMENU fake pinned_first=true folded=true inside=5 flat=true group=true back=true"
 check uirule    debug_uirule   "UIRULE all=true off_sizes=0"
+check armsbench debug_armsbench "ARMSBENCH slots=[6-8] fit_named=true tried_only=true zoom_shown=true fitted=true off_named=true off=true most=[2-9] pictures=([0-9]+)/\\1"
 check townsound  debug_townsound "TOWNSOUND village town=-1?[0-9] city=-(5[0-9]|60) crowd town=-(5[0-9]|60) city=-1?[0-9]" "TOWNSOUND smiths=[1-9][0-9]* forge day=true night=false"
 check take_all   debug_takeall  "TAKEALL asked=3 hide=3 meat=2 bone=6 satchel_gone=true" "TAKEALL full asked=1 still_there=true" "TIDY wood=12"
 check combat     debug_combat   "COMBAT wind frames=[1-9]" "COMBAT dodged hp ([0-9]+) -> \\1$" "COMBAT staggered=true wind_cancelled=true" "head ray hits=true body ray hits=false"

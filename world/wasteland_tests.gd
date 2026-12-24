@@ -17222,3 +17222,103 @@ func debug_uirule() -> void:
 	Game.apply_display()
 	print("UIRULE all=%s off_sizes=%d" % [all_ok, off_total])
 	get_tree().quit()
+
+
+## Testing aid: the arms screen with a fitted machine gun, saved as <SHOT_OUT>_<step>.png: as it opens, with a part
+## chosen to try, and at the largest text size.
+func debug_armsview() -> void:
+	# The world behind the screen is not drawn while it is raised (a software renderer takes an age over it)
+	get_viewport().disable_3d = true
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	get_viewport().disable_3d = "world" not in OS.get_cmdline_user_args()
+	for it in [["scrap", 60], ["wood", 30], ["oil", 6], ["cloth", 8], ["salt", 120], ["coin", 12], ["bone", 14], ["fittings_fine", 2]]:
+		inv.add(it[0], it[1])
+	ui.debug_bench = true
+	arms.owned.append("machine_gun")
+	arms.primary = "machine_gun"
+	arms.parts["machine_gun"] = ["red_dot", "foregrip"]
+	arms.mounts["machine_gun"] = ["red_dot", "foregrip"]
+	arms.tier["machine_gun"] = 1
+	rearm()
+	_save_t = 9999.0
+	var out := OS.get_environment("SHOT_OUT")
+	var steps := [["open", func(): ui.open_inventory("arms"); ui._acat = "guns"; ui._asel = "machine_gun"; ui._pslot = "sight"; ui._psel = ""; ui._redraw()],
+		["try", func(): ui._psel = "scope"; ui._redraw()],
+		["owned", func(): ui._pslot = "grip"; ui._psel = "foregrip"; ui._redraw()],
+		["bare", func(): ui._psel = ui.BARE; ui._redraw()],
+		["make", func(): ui._pslot = "barrel"; ui._psel = "long_barrel"; ui._redraw()],
+		["far", func(): ui._pslot = "stock"; ui._psel = "whalebone_stock"; ui._redraw()],
+		["big", func(): Game.ui_scale = Game.UI_SCALES.size() - 1; Game.apply_display(); ui._pslot = "sight"; ui._psel = "scope"; ui._redraw()]]
+	for st in steps:
+		st[1].call()
+		await get_tree().create_timer(1.5).timeout
+		await RenderingServer.frame_post_draw
+		if out != "":
+			get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, st[0]])
+	print("ARMSVIEW done")
+	get_tree().quit()
+
+
+## Test: the arms screen's gunsmith bench. Choosing a part only tries it (the picture and the measures show it
+## on, nothing is fitted); the button names what it does and does it; the bare choice takes a part off; every
+## part has a picture of its own; and no place offers more than nine choices.
+func debug_armsbench() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	ui.debug_bench = true
+	arms.owned.append("machine_gun")
+	arms.primary = "machine_gun"
+	arms.parts["machine_gun"] = ["red_dot", "foregrip", "scope"]
+	arms.mounts["machine_gun"] = ["red_dot", "foregrip"]
+	rearm()
+	_save_t = 9999.0
+	ui.open_inventory("arms")
+	ui._acat = "guns"
+	ui._asel = "machine_gun"
+	ui._pslot = "sight"
+	ui._psel = "scope"
+	ui._redraw_now()
+	await get_tree().process_frame
+	var tiles := ui._frame.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("action") and str(b.get_meta("action")) in ArmsDB.SLOT_NAMES)
+	var texts: Array = ui._frame.find_children("*", "Button", true, false).map(func(b): return str(b.text))
+	var fit_btn := "Fit the Scope in place of the Red Dot" in texts
+	var tried_only: bool = arms.mounts.machine_gun == ["red_dot", "foregrip"]
+	var zoom_up := false
+	for l in ui._frame.find_children("*", "Label", true, false):
+		if str(l.text) == "×8.0" and (l as Label).get_theme_color("font_color").is_equal_approx(UiKit.GAIN):
+			zoom_up = true
+	# Press it
+	for b in ui._frame.find_children("*", "Button", true, false):
+		if str(b.text) == "Fit the Scope in place of the Red Dot":
+			b.pressed.emit()
+	ui._redraw_now()
+	await get_tree().process_frame
+	var fitted: bool = "scope" in arms.mounts.machine_gun and not "red_dot" in arms.mounts.machine_gun
+	# The bare choice on the grip: the button takes the foregrip off
+	ui._pslot = "grip"
+	ui._psel = ui.BARE
+	ui._redraw_now()
+	await get_tree().process_frame
+	var off_named := false
+	for b in ui._frame.find_children("*", "Button", true, false):
+		if str(b.text) == "Take off the Foregrip":
+			off_named = true
+			b.pressed.emit()
+	var off: bool = not "foregrip" in arms.mounts.machine_gun
+	# Every part's picture is its own (none falls to the plain box), and no place has more than nine choices
+	var most := 0
+	for g in ArmsDB.GUNS:
+		var by := {}
+		for m in WArms.mounts_for(g):
+			by[ArmsDB.ATTACHMENTS[m].slot] = int(by.get(ArmsDB.ATTACHMENTS[m].slot, 0)) + 1
+		for k in by:
+			most = maxi(most, by[k] + 1)
+	var src: String = FileAccess.get_file_as_string("res://world/glyph.gd")
+	var drawn := 0
+	for m in ArmsDB.ATTACHMENTS:
+		var look := ArmsDB.part_look(m)
+		if src.contains('"%s"' % m) or (look != m and src.contains('"%s"' % look)):
+			drawn += 1
+	print("ARMSBENCH slots=%d fit_named=%s tried_only=%s zoom_shown=%s fitted=%s off_named=%s off=%s most=%d pictures=%d/%d" % [tiles.size(), fit_btn, tried_only, zoom_up, fitted, off_named, off, most, drawn, ArmsDB.ATTACHMENTS.size()])
+	get_tree().quit()
