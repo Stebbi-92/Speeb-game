@@ -138,6 +138,38 @@ The approved counts stand. Added for the game’s buildings and the kiln’s nee
 
 **Sigge, 10, Bo, 7, and Lotta, 8, children.** Sigge works the forge bellows when Arvid lets him. Bo leaves little clay cats on the shelves, and Runa leaves them there. Lotta counts the jars.
 
+## Voice facts
+
+What a voice is designed from, for everyone here who has lines. Trade and home are in the roll above. The Kiln speaks gruffly and shortly and praises work, never people: “Good work” (Voices and barks). Kiln smoke and coal dust roughen the stokers; the forge has left the smiths a little deaf, so they speak loud. Nobody sings inside the wall.
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Old Hal | 68 | Man | Broad, heavy shoulders, burn-scarred forearms; half-deaf from the hammer; a bad hip | Smith; the forge loft, plain and warm | Gruff, short, kind underneath; carries guilt | The deepest voice in town, gravel and few words, loud from deafness |
+| Ysolde | 45 | Woman | Slim, clay-dried hands, chalk behind her ear | Potter; the potter’s house | Soft, careful, grieving, steady | Soft and careful, says names often; the gentlest voice at the Kiln |
+| Nessa | 30 | Woman | Strong, green glaze to the elbow | Glazer; a hut in the drying yard | Ambitious, proud, a little homesick | Ember Hollow’s booming confidence, tamed to Kiln shortness |
+| Ottar | 13 | Boy | Skinny, soot-black, warm from sleeping by the kiln | Kiln-boy; sleeps in the kiln house | Devoted, quietly anxious | A foundling boy’s quiet, earnest voice |
+| Brisa | 27 | Woman | Strong, clay-caked, a big chest | Clay-digger; a pit hut outside the wall | Free, curious, rebellious | A singer’s full voice, held down to a murmur in town |
+| Arvid | 34 | Man | Strong, burn-flecked, tense shoulders | Smith, Hal’s journeyman; the forge loft | Loyal, anxious, guarded | Low and careful, words weighed |
+| Ulric | 50 | Man | Thick, soot-lined face, bad knees from kneeling | Day stoker; a family house | Steady, plain | A smoke-roughened, steady baritone |
+| Hamm | 44 | Man | Gaunt, red-eyed from sleeplessness | Night stoker; sleeps by day | Taciturn, restless | Hoarse and spare, a night man’s rasp |
+| Gisla | 38 | Woman | Wiry, soot on her face | Night stoker; sleeps by day | Loyal, wry | Husky and dry |
+| Liv | 41 | Woman | Round, clay to the wrists, a child on her hip | Potter and jar-seller; a busy family house | Motherly, practical | Warm and brisk, a seller’s friendliness |
+| Tove | 23 | Woman | Slight, rag-wrapped fingers | Potter; lives with her aunt | Eager, self-critical | Young and hopeful |
+| Marit | 52 | Woman | Spare, green-tinged nails | Glazer; her own house | Proud, secretly insecure | Precise and a little sharp |
+| Oddny | 35 | Woman | Strong, clay to the thigh, a widow’s set face | Clay-digger; a pit hut with her son | Grim, enduring | Flat and heavy, few words |
+| Leif | 19 | Man | Strong, showing off | Clay-digger; the pit hut with his mother | Showy, lovesick | A young man’s loud boast |
+| Old Runa | 74 | Woman | Frail, careful hands, cataracts beginning | Jar-keeper; shares a house with Cyril | Careful, secretive, just | A thin old whisper, precise |
+| Cyril | 77 | Man | Old, bent, pipe-stained teeth; a smoker’s cough | Once a stoker; sits at the kiln mouth | Cantankerous, usually right | A cracked, grumbling old voice with a cough |
+| Grete | 47 | Woman | Stout, cook-burnt hands | Innkeeper; lives at the inn with her daughter | Hospitable, tireless | Hearty and loud |
+| Holm | 58 | Man | Solid, grey, a smith’s hands | Gate-keeper; a house with his daughter | Methodical, proud of craft | Measured and gravelly |
+| Hanna | 24 | Woman | Tall, strong, a rifle on her back | Gate-keeper; lives with her father | Ambitious, oblivious | Clear and confident |
+| Kjell | 30 | Man | Lean, night-pale | Night watch | Laconic, routine | Flat and monotone: “Still going” |
+| Asger | 36 | Man | Strong, one eye lost to a burst gun | Night watch; carries a hammer | Bitter but loyal | A hard, quiet growl |
+| Torvald | 45 | Man | Big, black with coal to the eyes; a coal cough | Coal-carter; the coal shed loft | Diplomatic, humorous | Deep and coughing, a carter’s easy humour |
+| Sigge | 10 | Boy | Sturdy, soot on his hands | Ulric’s house | Keen, wants to be a smith | A boy’s eager voice |
+| Bo | 7 | Boy | Small, clay-dusted | The night stokers’ house; days with Liv | Quiet, makes things | A small soft voice |
+| Lotta | 8 | Girl | Small, quick | The inn | Playful, counts | A sing-song counting girl |
+
 ## The town by the hour
 
 | Hour | Out | Where they are |

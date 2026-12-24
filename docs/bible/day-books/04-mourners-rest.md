@@ -127,6 +127,35 @@ The approved counts stand. The game’s inn is the mourners’ long house, its s
 
 **Linnet, 10, and Noll, 7, children.** Linnet learned her letters from the markers and reads them aloud. Noll collects white pebbles for Moth’s mother’s grave.
 
+## Voice facts
+
+What a voice is designed from, for everyone here who has lines. Trade and home are in the roll above. The Rest speaks calmly and oddly, and speaks of the dead in the present tense: “My mother likes the rain” (Voices and barks). Nobody raises a voice among the graves; even the children speak softly. The mourners on the night turns are hoarse from cold air.
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ione | 52 | Woman | Tall, thin, grave-dirt on her knees; pale, sleeps badly | Gravekeeper; the keeper’s house, as her mother before her | Calm, odd, listening | Calm and dreamy, a little far away; present tense for the dead |
+| Dunstan | 63 | Man | Broad shoulders and rope-hard hands from the bell; going deaf | Bell-ringer; sleeps in the bell frame | Ashamed, devoted, uncanny | A deep, ringing voice, too loud from bell-deafness, with Gallowmere’s formal cut |
+| Widow Carrow | 66 | Woman | Stout, strong, a widow’s black shawl | Keeper of the long house; feeds the mourners | Matter-of-fact, wry about death | Dry and practical, a wry old woman |
+| Little Moth | 8 | Girl | Small, pale, always among the markers | Raised by Carrow in the long house | Earnest, dreamy | A small solemn voice that talks to a grave as Mother |
+| Brother Quill | 74 | Man | Frail, candle-pale, a tremor; sleeps by day | Scribe of the Five; the vault room | Fearful, scholarly, grieving | A thin, papery whisper, an old cleric’s diction |
+| Amos | 44 | Man | Thick-set, spade-callused | Gravedigger; the diggers’ house with his brother | Practical, steady | Plain, steady and quiet |
+| Ezra | 40 | Man | Lean, always leaning on his spade | Gravedigger; the diggers’ house | Wistful, earnest | Soft and hesitant |
+| Bartle | 58 | Man | Hard, scarred hands, a raider’s old knife scar | Gravedigger; his own house with his son | Penitent, close | Low and gravelly, a hard edge under the quiet |
+| Wendel | 20 | Man | Tall, gentle-handed | Gravedigger; his father’s house | Gentle, innocent | A soft young voice |
+| Orrin | 46 | Man | Strong arms, stone dust in his lungs | Stone-cutter; the stone-cutter’s house | Devout, patient | Dusty and murmuring; mouths names |
+| Silas | 29 | Man | White dust in his beard, a slight stoop | Stone-cutter; the stone yard loft | Methodical, hopeful | Kiln-short and careful |
+| Constance | 61 | Woman | Thin, folded hands always moving | Mourner; the long house | Grief-worn, gentle | Low and trembling |
+| Patience | 35 | Woman | Slight, wistful | Mourner; the long house | Dreamy, lost | Humming and soft |
+| Absalom | 50 | Man | Once well-fed, now thin | Mourner, once a Guild factor; the long house | Kind, gave everything away | Polished Crossing diction gone gentle |
+| Verity | 27 | Woman | Lively, rosy | Mourner; the long house | Cheerful, chatty | The only bright, laughing voice among the graves |
+| Obed | 55 | Man | Heavy, cold-hardened, night eyes | Night mourner; sleeps by day | Patient, wise | A slow, hoarse night voice |
+| Thea | 31 | Woman | Wiry, tired | Night mourner; sleeps by day | Stubborn, practical | The Crossing wall lane’s twang, low and tired |
+| Joan | 38 | Woman | Worn, thin from the road | Refugee; a given house with her husband and son | Anxious, homesick | Quiet and worried, a hamlet way of speaking |
+| Davit | 40 | Man | Strong, stooped from carrying | Refugee; a given house | Humble, respectful | Gentle and deferential |
+| Old Bramwell | 81 | Man | Very old, warm hands, shaky legs | The old; his own house | Tender, romantic | A frail, warm, crackling voice |
+| Linnet | 10 | Girl | Thin, bright-eyed | The stone-cutter’s house | Studious | A clear reading-aloud voice |
+| Noll | 7 | Boy | Small, pockets full of pebbles | A given house | Quiet, kind | A soft little boy’s voice |
+
 ## The town by the hour
 
 | Hour | Out | Where they are |

@@ -285,6 +285,142 @@ The fourteen marked ★ would get a talk menu and a small tale, the same size as
 | Crispin | Fabian’s debt, and who really pays it. |
 | Hyacinth | Bring her a song from the Far Shores, and hear her sing it at the Blink. |
 
+## Voice facts
+
+What a voice is designed from, for everyone here who has lines: the fourteen named, the written roll folk and the eighty more of the city’s people. Trade and home are in the tables above. The Crossing speaks quickly and politely, with a price in every sentence: “For you, friend”, coin and salt (Voices and barks). The citadel and the Guild row speak smoothest; the carters’ row and the wall lane are rougher and louder, with dropped endings. Ages for the named people that the Lives tab leaves open are set here.
+
+**The named people and the written roll**
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| Marro | 56 | Man | Well-fed, soft hands, rings; good teeth | Factor; the Guild house in the citadel, rich and alone | Smooth, careful, afraid of looking a fool | The smoothest voice in the waste: polite, warm on the surface, a price in every line |
+| Orla | 55 | Woman | Broad, weathered, strong arms; a road tan, her Kalaja mother in her looks | Caravan Mistress; rooms above the caravan yard | Brisk, warm, grieving under the laugh | A big trader’s laugh, brisk and warm |
+| Odile | 50 | Woman | Tall, spare, upright, brass dust on her fingers from the weights | Reeve of the Market; the Reeve’s house on the square | Fair, weary, short with cheats | Crisp, official and tired; weighs each word |
+| Iska | 46 | Woman | Compact, powder-burnt hands, deaf in the left ear from the butts | Gunwright; lives over the Row | Exacting, blunt, Kiln-trained | Short and hard like the Kiln, a little loud from deafness |
+| Brother Pell | 64 | Man | Thin, stooped, short-sighted; a dry cough from archive dust | Keeper of the Archive; sleeps among the ledgers | Bookish, gentle, pedantic | Soft and precise, a reader’s voice, coughs between sentences |
+| Captain Varro | 52 | Man | Tall, hard, grey at the temples; an old sword cut on the forearm | Captain of the Wall; the citadel | Stern, duty-bound, fair | A command voice: deep, clear, never raised |
+| Sule | 50 | Man | Heavy, scarred, a broken nose and torn ear from the pit | Master of the Pit; lives behind it, sleeps till noon | Cunning, cold humour | Rough and amused, a showman’s rasp |
+| Margery | 60 | Woman | Stout, red-cheeked, strong from the kitchen | Keeper of the Lamplit Inn; lives at the inn | Hospitable, proud, a little bossy | Rich and hearty, an innkeeper’s welcome |
+| Dagny | 38 | Woman | Big-boned, butcher’s forearms, blood under the nails | Bonecutter; over the butcher’s | Cheerful, gruesome, practical | Jolly and loud, laughs at the grim parts |
+| Corrigan | 58 | Man | Ex-soldier, a stiff knee from a raider’s axe; walks with a stick | Toll-keeper; the toll house on the bridge | Dutiful, bitter, secretly kind | Gruff and clipped, an old soldier’s bark |
+| Hedda Vane | 34 | Woman | Neat, slim, needle-pricked fingers | Guild clerk; a clerk’s house on the Guild row | Diligent, trusting, ambitious | Prim and quick, a clerk’s careful politeness |
+| Brother Tull | 47 | Man | Huge, scarred, knuckles broken in the pit | Chaplain; the chapel | Penitent, earnest, plain-spoken | A big rough voice saying holy words plainly; cannot sing |
+| Wynn | 11 | Boy | Skinny, fast, scabbed knees | Porters’ son, the lower town; poor but fed | Cheeky, quick | Fast city patter, a boy’s voice |
+| Ada | 9 | Girl | Small, quick, sharp | Porters’ daughter, the lower town | Knowing, bossy with her brother | A small, confident girl’s voice |
+| Old Mag | 71 | Woman | Bent, hands red raw from the river, strong arms | Washerwoman; the river steps | Shrewd, close-mouthed | An old woman’s low gossiping murmur |
+| Benna | 50 | Woman | Plump, steam-flushed, left-handed | Broth hawker; a soldier’s widow on the shop row | Warm to the Wall, sharp to others | A cracked, cheerful street cry |
+| Ruddock | 44 | Man | Stocky, salt-cracked hands, smells of fish | Salt fish hawker; shop row | Wistful, chatty | Gravelly and wistful, talks of the sea |
+| Saffi | 31 | Woman | Slim, oil-stained fingertips | Lamp-oil hawker; shop row | Honest, indignant about the Guild | Quick and bright, a seller’s honesty |
+| Garnet | 27 | Woman | Small, deft hands, a powder smudge | Shells hawker; craft row | Independent, a bit prickly | Sharp and quick, mid-pitched |
+| Pomfrey | 38 | Man | Upright, strong neck from the tray, flour-dusted | Bread hawker; sleeps by the citadel ovens | Dreamy, proud | A sing-song baker’s call, soft-spoken off it |
+| Neddie | 62 | Woman | Small, round, pins in her collar | Needles and thread hawker; shop row | Fond, superstitious | A twittery old voice, all luck and blessings |
+| Tuck | 15 | Boy | Lean, tough, a street orphan | Roast tuber hawker; the wall lane | Bold, showy, wants to fight | A cocky boy’s voice, breaking |
+| Wise Ursel | 70 | Woman | Wiry, sun-dried, a scout’s narrow eyes | News-seller; the wall lane | Wry, a storyteller | A storyteller’s old voice, dramatic pauses |
+| Bryony | 40 | Woman | Solid, flour to the elbow | Cook at the Lamplit Inn | Steady, incurious | Plain and practical, a kitchen voice |
+| Kitto | 14 | Boy | Skinny, always running | Pot-boy; the inn | Eager, breathless | Breathless and quick |
+| Ferris | 13 | Boy | Small, calm | Pot-boy; the inn | Calm, dry, knowing | Slow and dry for a boy |
+| Lisette | 26 | Woman | Pretty, quick on her feet | Serves at the inn | Clever, two-faced, charming | Sweet and attentive, a server’s patter |
+| Dunmore | 55 | Man | Lean, cat-scratched arms | Ostler; over the inn stable | Odd, gentle, secretive | A low grunting murmur; Steppe quiet under city words |
+| Sergeant Tolman | 48 | Man | Thick-set, loud | Day sergeant of the Wall; a Guild row home | Strict, conscientious | A drill voice, counting aloud |
+| Sergeant Maddox | 41 | Man | Rangy, night-pale | Night sergeant; the barracks | Quietly merciful | A low, tired night voice |
+| Red Anneka | 29 | Woman | Muscular, scarred knuckles, a cast-out’s lean years behind her | Pit-fighter; the wall lane | Fierce, proud, homesick | Hard and fierce, Cinderwick’s dry count in it |
+| Big Tolly | 33 | Man | Huge, battered face | Pit-fighter; the wall lane | Gentle, ashamed | A big man’s soft, sad voice |
+| Osgar | 30 | Man | Lean, burn-flecked hands, partly deaf | Gunwright; craft row | Absorbed, talks only of guns | Distracted and a bit loud |
+| Wilf | 24 | Man | Wiry, grease behind his ear | Gunwright; craft row | Easy, flirty | Light and cheeky |
+| Amberley | 45 | Woman | Thin, ink to the wrists | Guild clerk; Guild row | Exact, dry | Thin and exact, a ledger voice |
+| Doss | 22 | Man | Tall, thin, carries scales | Guild clerk; Guild row | Ambitious, a toady | Nasal and eager |
+| Big Jansa | 46 | Woman | Huge, broad-backed, a porter’s neck | Head of the porters; carters’ row | Hard, fair, sizes people up | A big, flat, booming voice |
+| Bertil Crane | 52 | Man | Grizzled, road-worn | Caravan master; carters’ row | Grim, loyal | Weathered and slow |
+| Ninefingers | 60 | Man | Gaunt, a missing finger, ragged | Beggar; the wall lane | Bitter, proud | A thin, bitter whine |
+| Aggie | 55 | Woman | Frail, a novice’s posture still | Beggar; the wall lane | Gentle, secretive | Soft and churchly, a cleric’s words |
+| Penny | 12 | Girl | Thin, hungry, a copper on a string | Beggar; the wall lane | Wary, hopeful | A small, careful girl’s voice |
+| Lantry | 34 | Man | Strong but thin from hunger | Beggar, once a carter; the wall lane | Earnest, ashamed | A hoarse, earnest voice asking for work |
+
+**The eighty more**
+
+| Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
+| --- | --- | --- | --- | --- | --- | --- |
+| ★ Lady Ottoline Hesk | 81 | Woman | Tiny, frail, sharp eyes; never leaves her chair | The Guild house, an upper room; wealthy and idle | Amused, sharp, grand | A frail, crisp, old-money voice that laughs at itself |
+| Casimir | 58 | Man | Upright, neat | Steward; the Guild house | Discreet, dry | Polished and deferential |
+| Rosalind | 44 | Woman | Plain, quiet | Housekeeper; the Guild house | Devoted, prayerful | Soft and low |
+| Honora | 39 | Woman | Sturdy, carries a locked box | The Reeve’s weigher | Ambitious, scrupulous | Firm and exact |
+| Gregor | 60 | Man | Big, floury, oven-burnt arms | Master of the citadel ovens | Kindly, quietly defiant | Deep and warm, a little wheezy from oven heat |
+| Matilda | 51 | Woman | Stout, red hands | Cook of the citadel | Generous, practical | Plain and motherly |
+| Lucan | 24 | Man | Fit, soldierly | The Captain’s aide; the citadel | Eager, proud | Young and clipped, copying his uncle |
+| Edmund | 66 | Man | Grey, gun-oil on his hands | Keeper of the armoury | Meticulous, fond of guns | Old and precise |
+| ★ Aldric Saltash | 55 | Man | Lean, well-dressed | Senior factor; Guild row | Polite, cold, watchful | Cool and silken, politeness with no warmth |
+| Beatrix Saltash | 50 | Woman | Comfortable, well-dressed | Keeps the Guild’s loans | Kind, careful | Gentle and genteel |
+| Fabian Saltash | 22 | Man | Handsome, soft | Factor’s son; idle | Charming, feckless | A lazy, charming drawl |
+| ★ Theodora | 47 | Woman | Spare, acid-stained fingers | The Guild’s assayer | Curious, exacting | Brisk and enthusiastic about tests |
+| ★ Norbert | 49 | Man | Heavy, unsmiling | Debt-collector; Guild row | Grim, secretly soft | Flat and heavy, a menacing calm |
+| Winifred | 36 | Woman | Slim, neat | Guild scribe | Gossipy, bookish | Light and confiding |
+| Leopold | 77 | Man | Old, round, a gouty foot | Retired factor | Nostalgic, opinionated | Old and wheezing, always “in my day” |
+| Clementine | 33 | Woman | Wiry, a rider’s legs, sunburnt | The Guild’s rider | Bold, shouts back | Loud and quick, road-hardened |
+| Sylvester | 62 | Man | Thin, spectacles | Keeper of contracts | Pedantic, principled | Dry, as if reading aloud |
+| Imogen | 30 | Woman | Small, observant | Guild clerk | Watchful, loyal | Quiet and careful |
+| Barnaby | 52 | Man | Portly, well-dressed | Cloth merchant | Grasping, jovial | Jovial haggling patter |
+| Flora | 29 | Woman | Blue to the wrists from the dye | Dyer; behind her father’s shop | Dreamy, ambitious | Light and hopeful |
+| ★ Esme | 45 | Woman | Thin, herb-stained hands | Apothecary | Jealous, scheming, charming | A honeyed seller’s voice with an edge |
+| ★ Percival | 58 | Man | Pale, rarely in daylight | Pawnbroker behind a grille | Secretive, careful | Murmuring and wary |
+| Octavia | 41 | Woman | Pale, waxy fingers | Candle-maker | Pious, quiet | Soft and devout |
+| Tabitha | 37 | Woman | Neat, quick | Salt and spice shop | Canny, cheerful | Quick, smiling patter |
+| Viola | 34 | Woman | Stylish | Hatter | Curious, gossipy | Bright and chatty |
+| Wallace | 48 | Man | Soot on his hands | Lamp-maker | Thoughtful, reverent of the old lamp | Calm and measured |
+| Cornelius | 63 | Man | Thin, careful hands | Maker of scales and weights | Fussy, exact | A fussy, precise old voice |
+| Desmond | 40 | Man | Hunched, glue on his fingers | Bookbinder | Nosy, bookish | Low and eager |
+| Lavinia | 26 | Woman | Slim, needle hands | Glove-maker | Romantic, wistful | Sweet and sighing |
+| Tobias | 44 | Man | Ordinary, a shopkeeper’s apron | Dry goods shop | Sly, boastful | Glib and quick |
+| Hector | 50 | Man | Burly, hoop-scarred hands | Cooper | Grudging, honest | Gruff and grudging |
+| Kaspar | 46 | Man | Slight, pins in his mouth | Tailor | Sentimental, careful | Mild and fussy |
+| Magnus | 35 | Man | Huge, slow | Smith’s hand at the Row | Kind, sad | Slow, deep, gentle |
+| ★ Nerys | 38 | Woman | Strong hands, wood shavings in her hair | Gunwright, stocks | Proud, under-praised, guarded | Low and determined, a craftswoman’s quiet |
+| Oswald | 57 | Man | Bent from the last, leather hands | Cobbler | Philosophical | Folksy and slow |
+| Philippa | 42 | Woman | Floury, strong | Baker for the lower town | Argumentative | Brisk and combative |
+| Rufus | 31 | Man | Heavy, tired eyes, sleeps badly | Dagny’s butcher’s man | Quiet, haunted | Dull and flat, avoids details |
+| Sabina | 40 | Woman | Strong, stained hands, smells of the tanyard | Tanner | Blunt, unbothered | Blunt and loud |
+| Jasper | 47 | Man | Strong, sawdust on him | Wheelwright | Steady, knowing | Steady and plain |
+| Ursula | 54 | Woman | Heavy, tallow-greasy | Chandler | Sour, practical | Sour and sharp |
+| ★ Vincent | 44 | Man | Slight, nimble fingers, pale | Locksmith; lives alone | Secretive, clever | Quiet and precise, a little sly |
+| Gaspard | 60 | Man | Thick arms, a grey soldier | Armourer for the Wall | Loyal, grumbling | Gravelly and grumbling |
+| Dickon | 39 | Man | Big, strong back | Porter | Cheerful, hard-working | Loud and hearty, the carters’ row twang |
+| Barty | 28 | Man | Big, soft | Porter | Gentle, dreamy | Soft-spoken for his size |
+| Polly | 41 | Woman | Round, strong | Sells the porters’ dinners | Generous, loud | A loud, warm street voice |
+| Nance | 33 | Woman | Strong-armed, wet sleeves | Washer | Lively, sings | Loud and singing |
+| Bess | 45 | Woman | Strong, tired | Washer, Old Mag’s daughter | Anxious, dutiful | Weary and worried |
+| Rab | 30 | Man | Lean, road-brown | Caravan hand | Shy, romantic | Shy and mumbling |
+| Dobbin | 52 | Man | Stout, red-faced | Carter | Boastful | Loud and blustering |
+| ★ Jenks | 44 | Man | Hard, scarred, tired | Caravan guard | Weary, loyal | Gritty and weary, a guard’s low voice |
+| Morris | 36 | Man | Wiry, a scowl | Caravan guard | Bad-tempered | Snappish and sharp |
+| Ottie | 19 | Woman | Slim, sharp-eyed | Orla’s youngest driver | Keen, confident | Young, clear and confident |
+| Tobe | 23 | Man | Grease-black hands | Wheel-greaser | Competitive, cheerful | Quick and cheerful |
+| Cuddy | 58 | Woman | Weathered, cat-scratched | Keeper of the caravan cats | Brusque, fond of cats | Brusque and grumbling |
+| Huw | 47 | Man | Solid, a guilty look | Driver | Regretful, kind | Soft and regretful |
+| Dunny | 50 | Man | Broad, worn out | Day labourer | Stoic | Slow and worn |
+| Grub | 27 | Man | Small, sandy | Pit-hand | Obsessive about fights | Eager and nasal |
+| Josh | 25 | Man | Thin, cast-out lean | Day labourer, let in | Grateful, puzzled | Hesitant, with a Kiln roughness |
+| ★ Clary | 30 | Woman | Thin from the nights at the gate | Seamstress, cast-out let in | Determined, tender | Quiet and determined |
+| Tilly | 8 | Girl | Thin, unafraid | Clary’s daughter | Unafraid, solemn | A calm, unsettling child’s voice |
+| Lally | 34 | Woman | Strong, blood on her apron | Pit-hand | Cheerful, tough | Cheerful and rough |
+| Mags | 39 | Woman | Tired, wet hands | Washer for the wall lane | Patient | Tired and kind |
+| Wenda | 52 | Woman | Small, sharp | Mender | Competitive | Sharp and tutting |
+| Hodge | 61 | Man | Gnarled, dog-bitten hands | Rat-catcher | Wry, knows secrets | Croaky and sly |
+| Batt | 45 | Man | Hunched, smells | Night-soil man | A silent watcher | Low and seldom heard, a mutter |
+| ★ Noddy | 70 | Man | Old soldier, a shake in his hands | The wall lane | Wandering, haunted | Rambling and old, talking to the dead |
+| Gussie | 10 | Boy | Small, always running | The wall lane | Competitive | An eager, puffing boy |
+| Tibby | 7 | Girl | Tiny, quick hands | The wall lane | Delighted, follows Tuck | A tiny giggling voice |
+| Corporal Fitz | 34 | Man | A rider’s build, hard | Road Warden | Loyal, steady | Steady and clear |
+| Rolf | 27 | Man | A rider, keen | Road Warden | Formal, by the book | Formal and quick |
+| Elspet | 22 | Woman | Slim, strong arms from the lamp-pole | Road Warden | Eager, frustrated | Young and keen |
+| ★ Delphine | 29 | Woman | Slim, ink-stained, short-sighted | Copyist at the archive | Scholarly, troubled | Soft and careful, a scholar’s voice |
+| Thaddeus | 73 | Man | Very old, stooped, dust in his lungs | Sexton of the archive | Knowing, laconic | Whispery and slow |
+| Mirabel | 12 | Girl | Small, careful with fire | Candle-girl at the chapel | Gentle | Soft and reverent |
+| ★ Crispin | 40 | Man | Sleek, rings | Sule’s bookmaker | Calculating, amiable | Fast, smooth odds-talk |
+| Eustace | 50 | Man | Bloodied hands, drinks | Pit surgeon | Gallows humour | Gruff and tipsy |
+| Godwin | 45 | Man | Barrel chest | Caller of the pit | A showman, private off it | Booming when calling, a whisper otherwise |
+| ★ Hyacinth | 31 | Woman | Graceful, a singer’s lungs | Singer at the inn | Wistful, ambitious | A trained singing voice with a far-shore lilt |
+| Florian | 38 | Man | Lean, quick hands | Dice player | Easygoing, lucky | Lazy and amused |
+| Cosima | 20 | Woman | Quick, flour on her | Margery’s niece | Ambitious, warm | Bright and eager |
+
 ## The drawn roll
 
 Every other house in the terraces gets a household from the tables below, drawn from the seed and the house’s place, so every machine draws the same city.
