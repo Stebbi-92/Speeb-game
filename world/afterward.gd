@@ -323,7 +323,7 @@ func on_shared(act: String, a: Array) -> void:
 			w.rep[k] = before + HELP_REP
 			if Net.dedicated:
 				return
-			w._honour_check(k, before)
+			w.town_roads._honour_check(k, before)
 			if int(a[2]) == Net.me():
 				w.give([["coin", HELP_COIN]] + ([["fittings_fine", 1]] if s == STAGES.size() else []))
 				w.award("quest", 0.5)

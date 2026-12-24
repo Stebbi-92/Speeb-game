@@ -1928,7 +1928,7 @@ func alpha_towns() -> void:
 	_check("need_standing", int(w.rep.get(k, 0)) == rep0 + WTowns.NEED_REP, "%d -> %d" % [rep0, int(w.rep.get(k, 0))])
 	# The caravan: every road safe, out an hour after dawn
 	for tk in WPlaces.SETTLEMENTS:
-		w.safety[tk] = 100
+		w.town_roads.safety[tk] = 100
 	w.night = false
 	var c := t.caravan_today()
 	_check("caravan_today", not c.is_empty())
@@ -1981,7 +1981,7 @@ func alpha_towns() -> void:
 	for e in w.enemies:
 		if is_instance_valid(e):
 			e.die(false)
-	w.safety[k] = 5
+	w.town_roads.safety[k] = 5
 	w.night = true
 	w.clock = 22.0
 	w.nights = 4
@@ -2141,7 +2141,7 @@ func alpha_city() -> void:
 	_check("doors_reachable", int(walk.doors_cut) == 0, "doors=%d cut=%d" % [walk.doors, walk.doors_cut])
 	_check("chapel_reachable", bool(walk.chapel))
 	print("ALPHA city walk free=%d reached=%d" % [walk.free, walk.reached])
-	var outer: Array = (w.gates.get(k, []) as Array).filter(func(g): return g.get("outer", false))
+	var outer: Array = (w.town_roads.gates.get(k, []) as Array).filter(func(g): return g.get("outer", false))
 	_check("great_gates", outer.size() == 2)
 	_check("city_inn_bed", w.town_build.inn_beds.any(func(b): return (b as Vector3).distance_to(c) > 50.0 and (b as Vector3).distance_to(c) < R))
 	_check("pit_placed", w.town_build.city_pit != Vector3.INF)
@@ -2154,7 +2154,7 @@ func alpha_city() -> void:
 	_check("served_once_spoken_for", not w.towns.refuses("odile"))
 	w.rep["cinderwick"] = 0
 	# The great gates at night
-	var gi := (w.gates[k] as Array).find(outer[0])
+	var gi := (w.town_roads.gates[k] as Array).find(outer[0])
 	w.night = true
 	w.clock = 22.0
 	w._gates_tick(1.0)
@@ -2169,14 +2169,14 @@ func alpha_city() -> void:
 	w._gates_tick(0.1)
 	_check("let_out_at_night", not outer[0].leaf.visible)
 	w.player.global_position = was_at
-	w._gate_open_t.clear()
+	w.town_roads._gate_open_t.clear()
 	w._gates_tick(0.1)
 	w.rep["cinderwick"] = 10
 	var salt0: int = w.inv.count("salt")
 	w._knock(k, gi)
 	w._gates_tick(0.1)
 	_check("toll_opens", not outer[0].leaf.visible and w.inv.count("salt") == salt0 - WTownBuild.CITY_TOLL)
-	w._gate_open_t.clear()
+	w.town_roads._gate_open_t.clear()
 	w.rep[k] = WTownBuild.CITY_KNOWN
 	salt0 = w.inv.count("salt")
 	w._gates_tick(0.1)

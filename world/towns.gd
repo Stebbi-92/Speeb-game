@@ -43,8 +43,8 @@ const WALL_PLAIN := 0.12       ## the chance, on a plain night from the third, t
 const WALL_PER_REP := 5        ## a standing for each this many put down at the wall, up to WALL_REP_MAX
 const WALL_REP_MAX := 3
 
-const FRIEND := 5              ## standing for the stable (as Wasteland.HONOUR_FRIEND)
-const WARDEN := 12             ## and for the warden's lamps (as Wasteland.HONOUR_WARDEN)
+const FRIEND := 5              ## standing for the stable (as WTownRoads.HONOUR_FRIEND)
+const WARDEN := 12             ## and for the warden's lamps (as WTownRoads.HONOUR_WARDEN)
 const LAMPS_REACH := 20.0      ## the warden's lamps carry a town's watch this much further
 
 
@@ -72,7 +72,7 @@ func talk_options(pid: String) -> Array:
 			out.append(["Will the night come to the wall?", func(): return captain(k)])
 		"pitmaster":
 			out.append(["Put me in the pit.", func(): return pit_ask()])
-	if role == "smith" or (role == "trader" and not w._town_has_role(k, "smith")):
+	if role == "smith" or (role == "trader" and not w.town_roads._town_has_role(k, "smith")):
 		var cost := care_cost()
 		if cost > 0:
 			out.append(["See to my guns. (%d salt)" % cost, func(): return care(k)])
@@ -137,7 +137,7 @@ func archive() -> String:
 func captain(k: String) -> String:
 	if w.night:
 		return "\"It is already night. Get on the wall or get under a roof.\""
-	var will: bool = w.safety_of(k) < w.SAFETY_PLEA
+	var will: bool = w.town_roads.safety_of(k) < WTownRoads.SAFETY_PLEA
 	return ("\"Tonight? The roads are bad enough that something will try the gates. If you are inside, be on the wall when the bell goes. The city remembers who was.\"" if will
 		else "\"Most nights the wall is quiet. Not all. When our bell rings after dark, come up. The city remembers who was there.\"")
 
@@ -213,7 +213,7 @@ func host_pit(_delta: float) -> void:
 
 func _has_any(k: String, roles: Array) -> bool:
 	for r in roles:
-		if w._town_has_role(k, r):
+		if w.town_roads._town_has_role(k, r):
 			return true
 	return false
 
@@ -383,7 +383,7 @@ func caravan_today() -> Dictionary:
 			a = b
 			b = t2
 			pts.reverse()
-		if w.safety_of(a) < 60:
+		if w.town_roads.safety_of(a) < 60:
 			continue
 		var length := 0.0
 		for i in pts.size() - 1:
@@ -604,7 +604,7 @@ var _wall_night := -1
 
 ## Whether the night comes to this town's wall tonight: its roads dangerous, the great night, or now and then.
 func wall_night(k: String) -> bool:
-	if w.safety_of(k) < w.SAFETY_PLEA or not w.great.is_empty():
+	if w.town_roads.safety_of(k) < WTownRoads.SAFETY_PLEA or not w.great.is_empty():
 		return true
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("wall:%s:%s:%d" % [w.world_seed, k, w.nights])
