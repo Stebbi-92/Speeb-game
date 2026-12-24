@@ -121,8 +121,15 @@ static func took_over(what: String, t0: int, over_ms := 15.0) -> void:
 		took(what, t0)
 
 
+## Adds us µs to the run's cost of what, while the bench drives (for parts of a step, timed by the caller).
+static func add(what: String, us: int) -> void:
+	if _inst and _inst._driving:
+		_cost_us[what] = int(_cost_us.get(what, 0)) + us
+		_cost_n[what] = int(_cost_n.get(what, 0)) + 1
+
+
 ## The costiest things measured while the bench drove: [what, ms a second of the run, calls a second, µs a call].
-func costs(top := 20) -> Array:
+func costs(top := 32) -> Array:
 	var secs_run := maxf(_drive_s, 0.001)
 	var rows: Array = []
 	for k in _cost_us:
