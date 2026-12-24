@@ -1,6 +1,6 @@
 # Day books
 
-Dec 22, 2026 · Where every townsperson is at every hour, town by town. Each person’s day is worked out from the world’s seed, the town and the clock, so every co-op machine agrees without being told. This tab gives the pattern for each trade, the people of all 17 settlements, and the market and holy days that change them.
+Dec 22, 2026 · Where every townsperson is at every hour, town by town. Each person’s day is worked out from the world’s seed, the town and the clock, so every co-op machine agrees without being told. This tab gives the pattern for each trade, the people of all 17 settlements, and the market and holy days that change them. The full rolls, homes, hours and life stories of every resident, town by town, are in the companion doc Brelm day books: every townsperson, town by town (https://claude.ai/artifact/GLf2dM1B3B9C35grXkg7vu), approved on 24 December 2026; its repo copy is docs/bible/day-books/. Where the two differ, the companion doc is newer and wins.
 
 ## 1. How a day book works
 

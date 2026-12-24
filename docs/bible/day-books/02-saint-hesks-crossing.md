@@ -1,0 +1,362 @@
+# Saint Hesk’s Crossing
+
+About 700 people live in the Crossing, too many to write one by one. So the city has three layers: 14 named people (with 14 more proposed below), 80 more written people quarter by quarter, 27 written roll folk who are the faces of its squares, and a drawn roll that fills every terrace house from tables, the same way on every machine. By day 120 to 180 are in view across the city, by evening about 60, and after the gates shut only the Wall, the inn and the pit are busy.
+
+**At a glance.** The last city: a market at the meeting of the old roads, walled in stone. A citadel with a square tower over two ring streets of terraced houses, two and three storeys, the lane under the city wall, seven squares, a toll bridge and a chapel spire. The richest cloth in the waste: dyed coats, brass buttons, Guild indigo and gold; the Wall in grey with red crests. Polite and quick, a price in every sentence. The gates shut at dusk.
+
+## Quarters and squares
+
+The game lays the city out in `world/city.gd`. The day book gives each part a people.
+
+| Key | Place | In game | Who lives or works there |
+| --- | --- | --- | --- |
+| `citadel` | The citadel | Yes | The Guild house (Marro), the Reeve’s house, the citadel ovens, Captain Varro’s rooms |
+| `ring1_in` | First ring, inner side | Yes (terraces) | **The Guild row:** clerks, factors’ households, the Guild’s servants |
+| `ring1_out` | First ring, outer side | Yes (terraces) | **The shop row:** stall-keepers and shopkeepers, shops on the ground floor |
+| `ring2_in` | Second ring, inner side | Yes (terraces) | **The craft row:** gunwrights near the Row, coopers, tailors, bakers, the butcher |
+| `ring2_out` | Second ring, outer side | Yes (terraces) | **The carters’ row:** porters, carters, caravan hands, washers |
+| `lane` | The lane under the wall | Yes (terraces) | **The wall lane:** the poorest. Pit-hands, day labourers, beggars, the newly let in |
+| `market` | The Market | Yes (square) | Odile’s market, every day but the Seventh. The hawkers. |
+| `smiths` | The Gunwrights’ Yard (the Row) | Yes (square) | Iska and the gunwrights; the butts where guns are proved |
+| `pit` | The Pit | Yes (square) | Sule’s bouts from 15:00 to midnight |
+| `inn` | The Inn Yard and the Lamplit Inn | Yes (square) | Margery’s. The city’s evening. |
+| `archive` | The Order’s Archive | Yes (square) | Brother Pell |
+| `barracks` | The Barracks | Yes (square) | The Wall’s soldiers, the Road Wardens’ stable |
+| `chapel` | Saint Hesk’s Chapel | Yes (square) | Brother Tull. The candle. |
+| `gates` | The city gates | Yes | Shut at dusk. The cast-out wait outside. |
+| `bridge` | The toll bridge and toll house | New | Corrigan. The river steps below it, where Old Mag washes. |
+| `yard` | The caravan yard | New | Orla’s wagons; Orla lives above it |
+| `butcher` | Dagny’s shop | New | Over the butcher’s, on the craft row; the trophy wall |
+
+## Named people
+
+The fourteen of the approved tab keep their hours. Filled in by the hour:
+
+| Name | Home | Wake | Morning | Midday | Afternoon | Evening | Sleep |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Marro, Factor | The Guild house | 6:00 | Ledgers in the Guild house | Dines at the Lamplit Inn | **Walks the market, buying** (14:00 to 17:00) | The Guild house, a lamp late | 0:00 |
+| Orla, Caravan Mistress | Above the caravan yard | 4:00 | Loads at first light when a caravan leaves; else the yard | The yard | On the road, or the yard | The inn, laughing loudest | 23:00 |
+| Odile, Reeve of the Market | The Reeve’s house | 5:30 | **Opens the market at 7:00** | Walks the stalls, weighing | Settles quarrels | The chapel | 22:00 |
+| Iska, Gunwright | The Row | 6:00 | Forge and bench | Eats at the bench | Proves guns at the butts | The inn | 22:00 |
+| Brother Pell, Archive | The archive | 6:00 | Copies ledgers | Eats in the archive | Reads to anyone who asks | The archive, lamp late | 0:00 |
+| Captain Varro | The citadel | 5:00 | Inspects the gate | The barracks | Rides out with the Road Wardens on Ash-day and Iron-day | **Walks the wall at dusk** | 22:00 |
+| Sule, Master of the Pit | Behind the pit | 11:00 | Sleeps | Trains fighters | Pit bouts from 15:00 | Pit bouts until midnight | 1:00 |
+| Margery, Lamplit Inn | The inn | 4:00 | Cooks | Serves | Cleans | **Serves until the last drinker**; lights the inn lamp at dusk, never before | 1:00 |
+| Dagny (bible only) | Over the butcher’s | 5:00 | Butchers | Sells meat | Posts bounties, buys trophies | The pit, cheering | 0:00 |
+| Corrigan, Toll-keeper | The toll house | 5:00 | Takes the toll from first light | Takes the toll | Takes the toll | Locks the bridge gate at dusk | 22:00 |
+| Hedda Vane, Guild clerk | The Guild row | 6:00 | The Guild house | Market, checking weights | The Guild house | Home, sewing | 22:00 |
+| Brother Tull, Chaplain | The chapel | 5:00 | Keeps the chapel | Feeds the cast-out at the gate | The chapel | **Evening office, spoken** | 22:00 |
+| Wynn and Ada | The wall lane | 6:00 | Run messages | Eat where they can | Run messages | Play in the second ring street until dark | 20:00 |
+| Old Mag, Washerwoman | The river steps | 5:00 | Washes at the river | Strings lines across the lower town | Takes in washing | The inn’s back step | 21:00 |
+
+## Written roll folk
+
+The faces a pilgrim sees every day. The eight hawkers are the ones whose cries are already in the game (`WCity.CALLS`).
+
+| Name | Age | Trade | Home | Work | Evening | Tell |
+| --- | --- | --- | --- | --- | --- | --- |
+| Benna | 50 | Hawker: “Hot broth!” | Shop row | A pot on a brazier in the market, 7:00 to dusk | Home | Ladles with her left hand, takes coin with her right |
+| Ruddock | 44 | Hawker: salt fish | Shop row | The market | The inn yard | Smells of the sea, though he has never seen it |
+| Saffi | 31 | Hawker: lamp oil | Shop row | The market; buys from the Well’s carts on Oil-day | Home | Shakes each jar to show it is full |
+| Garnet | 27 | Hawker: shells | Craft row | The market, near the Row | The pit | Sorts shells while she calls |
+| Pomfrey | 38 | Hawker: bread from the citadel ovens | The citadel ovens | Ovens from 3:00; the market from 7:00 until sold out (about 14:00) | Home | A tray on his head, never a hand on it |
+| Neddie | 62 | Hawker: needles and thread | Shop row | Walks the ring streets with a tray | The inn’s back step with Old Mag | A pin in her collar for everyone she passes |
+| Tuck | 15 | Hawker: roast tubers | The wall lane | A brazier at the market’s edge | The second ring street | Juggles a tuber when trade is slow |
+| Wise Ursel | 70 | Hawker: news from the roads | The wall lane | The market steps, a coin a telling | The inn, still telling | Makes up what she does not know, and says so |
+| Bryony | 40 | Cook at the Lamplit Inn | The inn | The kitchen from 4:00 | The kitchen | Flour to the elbow |
+| Kitto | 14 | Pot-boy | The inn | Carries, scrubs, fetches | The inn yard | Runs everywhere |
+| Ferris | 13 | Pot-boy | The inn | Carries, scrubs, fetches | The inn yard | Never runs, gets there first |
+| Lisette | 26 | Serves at the inn | The inn | Serves from 11:00 | Serves until the last drinker | Remembers every order |
+| Dunmore | 55 | Ostler | Over the inn stable | The stable and the caravans’ beasts | The stable | Talks to the cats in their own grunts |
+| Sergeant Tolman | 48 | The Wall, day sergeant | The barracks | The gates from first light | Home to the Guild row | Counts the soldiers at the gate aloud |
+| Sergeant Maddox | 41 | The Wall, night sergeant | The barracks | The wall from dusk | (asleep 7:00 to 14:00) | A lamp on his pike |
+| Red Anneka | 29 | Pit-fighter | The wall lane | Trains behind the pit, fights from 15:00 | The pit | A red rag on her fist |
+| Big Tolly | 33 | Pit-fighter | The wall lane | Trains, fights | The pit, then the inn | Loses on purpose when Sule says |
+| Osgar | 30 | Gunwright, Iska’s journeyman | Craft row | The Row | The inn | Listens to every shot from the butts |
+| Wilf | 24 | Gunwright | Craft row | The Row | The pit | Grease behind his ear |
+| Amberley | 45 | Guild clerk | Guild row | The Guild house | Home | Inked fingers, all ten |
+| Doss | 22 | Guild clerk | Guild row | The market with Hedda, weighing | The inn | Carries the Guild’s scales |
+| Big Jansa | 46 | Head of the porters | Carters’ row | The gates and the yard, hiring porters at first light | The inn yard | Sizes up every back that walks in |
+| Bertil Crane | 52 | Caravan master (road ledger, Orla’s Long Line) | Carters’ row | With Orla’s wagons; away for days | The inn | Knows what was in the eleventh wagon |
+| Ninefingers | 60 | Beggar | The wall lane | The market steps | The inn’s back door | Holds up nine fingers, never ten |
+| Aggie | 55 | Beggar | The wall lane | The chapel step | The chapel | Thanks you in a cleric’s words |
+| Penny | 12 | Beggar | The wall lane | The gate road | **Indoors at dark** (Brother Tull sees to it) | A copper on a string round her neck, never spent |
+| Lantry | 34 | Beggar, once a carter | The wall lane | The caravan yard gate | The inn yard | Asks every carter for work, and means it |
+
+## Lives
+
+**Marro, Orla, Odile, Iska, Brother Pell, Captain Varro, Sule, Margery and Dagny** have their lives in the Lives tab or the main tab. What the day book adds: Marro’s afternoon walk is where he picks up the go-between’s packets. Orla laughs loudest at the inn on the nights she is thinking about the eleven wagons. Odile goes to the chapel to hear Brother Tull say her namesake’s name without wincing. Varro walks the wall at dusk because his men see him do it.
+
+**Corrigan, 58, toll-keeper.** A soldier of the Wall until a raider’s axe took the use of one knee. Varro gave him the bridge. Writes every name in the toll book, and the toll book is now the best record of who walks the old roads; Brother Pell copies it each season. **Hides** a second column: every cast-out turned away at the gate, by name when he can get it. **Hates** the Hesk, when nobody pays.
+
+**Hedda Vane, 34, Guild clerk.** A clerk’s daughter on the Guild row. Twice a week Marro gives her a sealed packet to hand to Aggie on the chapel step, and once a month Aggie hands one back. Hedda thinks it is charity. **Wants** to be trusted with the ledgers. **Ties:** Marro; Amberley, who trained her; Aggie.
+
+**Brother Tull, 47, chaplain.** No cleric of the Order: he fought in Sule’s pit for nine years, lost to a man he then buried, and put on a robe from the archive the next morning. Brother Pell found him the old offices. He speaks them because he cannot sing. **Wants** the gates opened to the cast-out at night. **Ties:** Sule, who still calls him by his pit name; Aggie; Penny.
+
+**Wynn, 11, and Ada, 9, porters’ children.** Their father carries in Big Jansa’s crew; their mother washes with Old Mag. They run messages for anyone with a coin, and for Orla for nothing. They know every short cut, including two through the archive’s cellar that Brother Pell has not found. **Ties:** Tuck, their hero.
+
+**Old Mag, 71, washerwoman.** Has washed the city’s linen at the river steps for fifty years. Hears everything said over a wall and repeats none of it, except to Neddie on the inn’s back step. Knows more about the Guild than the Guild. **Ties:** Neddie; Wynn and Ada’s mother.
+
+**Benna, 50, the broth hawker.** A Wall soldier’s widow. Sells broth cheap to the Wall and dear to everyone else, and the Wall knows it. **Ties:** Sergeant Tolman, who served with her husband.
+
+**Ruddock, 44, the salt fish hawker.** Salts river fish in Cinderwick salt. Smells of the sea he has never seen, and **wants** to see it before he dies. **Ties:** Ronja Greywake, whom he pesters for a crossing every time she is in.
+
+**Saffi, 31, the lamp-oil hawker.** Juna of the Lantern Well’s younger sister. Shakes each jar to show it is full because the Guild’s oil never is. **Ties:** Juna.
+
+**Garnet, 27, the shells hawker.** Iska’s niece, who would not work the Row and sells its spent shells sorted and dry instead. **Ties:** Iska; Wilf, who brings her the Row’s spoils.
+
+**Pomfrey, 38, the bread hawker.** Bakes in the citadel ovens for the Guild and sells what is left. The tray on his head has never fallen; he says it once did, in a dream. **Ties:** Margery, who buys his first loaves.
+
+**Neddie, 62, needles and thread.** Mends the Wall’s coats for nothing and everyone else’s for coin. Puts a pin in the collar of everyone she passes, for luck. **Ties:** Old Mag.
+
+**Tuck, 15, roast tubers.** A wall-lane orphan. Wynn and Ada’s hero. Juggles when trade is slow and has started to draw a crowd. **Wants** Sule to let him fight. Sule will not.
+
+**Wise Ursel, 70, news from the roads.** Rode as Orla’s scout for thirty years. Sells news a coin a telling, and makes up what she does not know, and says so. **Ties:** Orla; Bertil Crane.
+
+**Bryony, 40, cook at the Lamplit Inn.** Was Joss’s under-cook, and took the kitchen when Joss left. Has never asked what the quarrel was. **Ties:** Margery; Joss of Cinderwick.
+
+**Kitto, 14, and Ferris, 13, pot-boys.** Brothers. Kitto runs everywhere; Ferris never runs and gets there first. Margery took them in off the wall lane the winter their mother died.
+
+**Lisette, 26, serves at the inn.** Remembers every order, and Marro pays her for what she hears with them. **Hides** that she tells Orla the same things, for free.
+
+**Dunmore, 55, ostler.** Keeps the caravans’ cats and beasts. Talks to the cats in their own grunts, and they answer. **Hides: h**e was a Stillwater boy once, and does not say why he left.
+
+**Sergeant Tolman, 48, day sergeant of the Wall.** Guild row born, Wall since sixteen. Counts the soldiers at the gate aloud because Varro once lost one on his watch. **Ties:** Benna; Varro.
+
+**Sergeant Maddox, 41, night sergeant of the Wall.** Keeps the barracks cells at night, where Davey Stook is held. Brings him his supper himself. **Hides** that he thinks the boy should go home. **Ties:** Davey; the Widows of the Gallows Road.
+
+**Red Anneka, 29, pit-fighter.** A cast-out let in on Maud’s word, seven years ago. Fights with a red rag on her fist for Cinderwick’s doors. **Wants** to beat Sule’s best, and to go back to Cinderwick once as somebody.
+
+**Big Tolly, 33, pit-fighter.** Loses on purpose when Sule says, and is paid more for it than for winning. **Hides** that he hates it.
+
+**Osgar, 30, and Wilf, 24, gunwrights.** Osgar is Iska’s journeyman and will have the Row; he listens to every shot from the butts to learn the maker. Wilf keeps grease behind his ear and gives Garnet the spent shells.
+
+**Amberley, 45, and Doss, 22, Guild clerks.** Amberley keeps the oldest ledgers and has inked fingers on both hands from it. Doss carries the Guild’s scales for Hedda and wants her job.
+
+**Big Jansa, 46, head of the porters.** Hires at first light and sizes up every back that walks in. Hired Dace once, and was sorry when the Guild ran him out. **Ties:** Dace of Cinderwick; Wynn and Ada’s father.
+
+**Bertil Crane, 52, caravan master.** In the road ledger (Orla’s Long Line). In town he drinks at the inn with Wise Ursel.
+
+**Ninefingers, 60, beggar.** Lost a finger to the Guild’s old law for a debt, before Marro’s time. Holds up nine fingers, so nobody forgets.
+
+**Aggie, 55, beggar.** Was a novice of the Order as a girl, which is why she thanks you in a cleric’s words. **Hides** that she is the hand the go-between’s packets reach, and where they go from her. **Ties:** Hedda Vane; Brother Tull, who feeds her.
+
+**Penny, 12, beggar.** Her mother left her the copper on the string. Brother Tull sees her indoors at dark, every night.
+
+**Lantry, 34, beggar.** Was a carter until the Ford Lot took his cart at the river. Asks every carter for work, and means it.
+
+## More of the city’s people
+
+Eighty more people of the Crossing, quarter by quarter, each with a home, a trade, a haunt and a life. With the 14 named and the 27 above, the city now has 121 written people; the drawn roll fills the rest. Fourteen of them, marked ★, are proposed for a talk menu and a small tale of their own (the table at the end of this section).
+
+### The citadel
+
+| Name | Age | Trade | Home and work | Haunt | Life |
+| --- | --- | --- | --- | --- | --- |
+| ★ Lady Ottoline Hesk | 81 | The last of the old Hesks | The Guild house, an upper room | Her window over the market | Marro’s great-aunt. Sits at the window all day and names every trader below. Knows the saint was named for her family by mistake and finds it funny. **Hides** the family’s first ledger, which shows what the Hesks traded before salt. |
+| Casimir | 58 | Steward of the Guild house | The Guild house | The Guild house kitchen | Has served Marro since Marro was a boy. Knows every visitor and forgets them aloud on purpose. |
+| Rosalind | 44 | Housekeeper to Marro | The Guild house | The chapel at dusk | Keeps Marro’s rooms and his silences. Prays for him because nobody else does. |
+| Honora | 39 | The Reeve’s weigher | The Reeve’s house; the market | The inn | Odile’s right hand at the market. Carries the city’s true weights in a locked box. **Wants** Odile’s place, fairly. |
+| Gregor | 60 | Master of the citadel ovens | The ovens | The inn yard | Pomfrey’s master. Has baked the Guild’s bread for forty years and the cast-out’s for ten, without telling the Guild. |
+| Matilda | 51 | Cook of the citadel | The citadel kitchen | The chapel | Cooks for Varro’s officers. Brother Tull’s noon bread for the cast-out comes out of her pantry. |
+| Lucan | 24 | The Captain’s aide | The citadel | The wall walk with Varro | Varro’s nephew, sworn to the Wall at sixteen. Carries the Captain’s orders and wants a red crest of his own. |
+| Edmund | 66 | Keeper of the armoury | The citadel armoury | The Row | Keeps every gun the Wall owns, oiled and counted. Old Hal made a third of them; Edmund can tell which by touch. |
+
+### The Guild row
+
+| Name | Age | Trade | Home and work | Haunt | Life |
+| --- | --- | --- | --- | --- | --- |
+| ★ Aldric Saltash | 55 | Senior factor | Guild row; the Guild house | The inn, a corner table | Marro’s rival inside the Guild, who would hold the Crossing if Marro fell. Polite to everyone, warm to no one. **Hides** that he has begun to watch Hedda Vane’s packets. |
+| Beatrix Saltash | 50 | Keeps the Guild’s loans to little towns | Guild row | The chapel | Aldric’s wife. Lent Cinderwick its new gate leaves and Gallowmere nothing. Kinder than her ledger. |
+| Fabian Saltash | 22 | Factor’s son | Guild row | The pit, betting | Idle, charming, in debt to Crispin the bookmaker. His mother pays it and his father does not know. |
+| ★ Theodora | 47 | The Guild’s assayer | Guild row; the assay room | Home | Tests every sack of salt and jar of oil for the Guild. Says Ludo of Cinderwick grades salt better by tongue than she does with acid. **Wants** to meet him. |
+| ★ Norbert | 49 | The Guild’s debt-collector | Guild row | The gate, watching who comes in | The man the cast-out fear. Carries a book of every debt owed the Guild. Dace of Cinderwick is on page nine. **Hides** that he once let a debt go, and has paid it himself every season since. |
+| Winifred | 36 | Guild scribe | Guild row | The archive, reading | Copies the Guild’s letters in a perfect hand. Trades gossip with Brother Pell for old books. |
+| Leopold | 77 | Old factor, retired | Guild row | The inn, by the fire | Ran the salt trade before Marro. Tells everyone what salt fetched in his day, and is usually right. |
+| Clementine | 33 | The Guild’s rider to the far reaches | Guild row, when home | The caravan yard | Rides to Saltreach twice a season with the Guild’s letters. Brannoch shouts at her; she shouts back. **Ties:** Brannoch; Marro, who owes him. |
+| Sylvester | 62 | Keeper of contracts | Guild row; the Guild house | The archive | Writes every promise the Guild makes, and reads them back. “A price is a promise” is his phrase, and he has heard Marro use it. |
+| Imogen | 30 | Guild clerk | Guild row | The inn with Hedda | Hedda’s friend from childhood. Noticed the packets before Hedda did. Has said nothing yet. |
+
+### The shop row
+
+| Name | Age | Trade | Home and work | Haunt | Life |
+| --- | --- | --- | --- | --- | --- |
+| Barnaby | 52 | Cloth merchant | Shop row, the indigo shop | The inn | Sells the Guild its indigo sashes. Buys dye from far caravans on Cloth-day and charges for the journey. |
+| Flora | 29 | Dyer | Behind Barnaby’s shop | The river steps | Barnaby’s daughter. Blue to the wrist, all year. **Wants** to dye something red, for Cinderwick, and be paid for it. |
+| ★ Esme | 45 | Apothecary | Shop row | The chapel | Sells salves and draughts. Sister Agna’s rival, though Agna does not know it. **Wants** Agna’s recipe for the green salve, and has bribed two carters for it. |
+| ★ Percival | 58 | Pawnbroker | Shop row, behind a grille | Home | Holds what the city cannot pay for: rings, guns, a beacon plaque. **Hides** a box of Order relics pledged by a man who never came back. Marro has asked to see it. |
+| Octavia | 41 | Candle-maker | Shop row | The chapel | Makes the chapel’s candles, and the one candle a pilgrim lights there. Gives Brother Tull every tenth candle. |
+| Tabitha | 37 | Salt and spice shop | Shop row | The market | Sells Cinderwick salt by the spoon at four times the Guild price. Tobin’s best buyer, and he does not know her name. |
+| Viola | 34 | Hatter | Shop row | The inn yard | Makes the Guild’s hats. Has never sold one to anyone from Gallowmere, and wonders why they never ask. |
+| Wallace | 48 | Lamp-maker | Shop row | The inn | Makes the city’s street lamps and mends them. Keeps one Order lamp in his window that has never been lit. |
+| Cornelius | 63 | Maker of scales and weights | Shop row | The Reeve’s house | Every true weight in the city was cast in his shop. Honora checks them; he checks her. |
+| Desmond | 40 | Bookbinder | Shop row | The archive | Binds the archive’s ledgers and Corrigan’s toll books. Reads all of them before he binds them. |
+| Lavinia | 26 | Glove-maker | Shop row | The pit | Makes the pit-fighters’ wraps and the gunwrights’ gloves. Sweet on Osgar, who listens only to guns. |
+| Tobias | 44 | Shopkeeper, the dry goods shop | Shop row | The inn yard | Sells rope, nails and lamp wicks. Buys Aurel’s rope from the Well and calls it his own make. |
+
+### The craft row
+
+| Name | Age | Trade | Home and work | Haunt | Life |
+| --- | --- | --- | --- | --- | --- |
+| Hector | 50 | Cooper | Craft row | The inn | Makes the caravans’ water casks. Swears Anton of the Well makes better barrels and will not say it to his face. |
+| Kaspar | 46 | Tailor | Craft row | The chapel | Cuts the Guild’s coats and the Wall’s greys. Keeps a coat he made for a man who died before he could collect it, in case. |
+| Magnus | 35 | Smith’s hand at the Row | Craft row; the Row | The pit | Strikes for Iska. Strong, slow, kind. Lost a brother in Sule’s pit and still goes every night. |
+| ★ Nerys | 38 | Gunwright, stocks and furniture | Craft row; the Row | The butts | Carves every stock on the Row. Iska’s equal at the bench, and nobody says so. **Wants** her own mark on a gun. **Hides** that she once fitted a stock to a gun with the Ninth’s mark on its barrel. |
+| Oswald | 57 | Cobbler | Craft row | The inn | Mends the porters’ boots for half price. Says you can tell a town by its soles. |
+| Philippa | 42 | Baker | Craft row | Home | Bakes for the lower town while Gregor bakes for the citadel. The two have argued about bread for twenty years. |
+| Rufus | 31 | Dagny’s butcher’s man | Over the butcher’s | The pit | Cuts what Dagny brings in, even the things that are not meat. Asks no questions and sleeps badly. |
+| Sabina | 40 | Tanner | Craft row, the yard at the end | The river steps | Works the hides by the river. The smell keeps her neighbours polite. |
+| Jasper | 47 | Wheelwright | Craft row | The caravan yard | Builds and mends the caravans’ wheels. Orla’s wagons ride on his work. Knows which wheel came back from the eleventh wagon. |
+| Ursula | 54 | Chandler | Craft row | The chapel | Sells tallow, rope and lamp oil to the caravans. Octavia’s older sister; they share a cat and nothing else. |
+| ★ Vincent | 44 | Locksmith | Craft row | Home, alone | The only locksmith in the waste. Made the Guild’s strongroom lock and the archive’s. **Hides** that he kept a copy of every key. |
+| Gaspard | 60 | Armourer for the Wall | Craft row; the barracks | The barracks | Mends the Wall’s blades and breastplates. Served thirty years under three captains and likes Varro best. |
+
+### The carters’ row
+
+| Name | Age | Trade | Home and work | Haunt | Life |
+| --- | --- | --- | --- | --- | --- |
+| Dickon | 39 | Porter | Carters’ row; the gates | The inn yard | Big Jansa’s best back. Carries for the Guild by day and for himself on the Seventh. |
+| Barty | 28 | Porter | Carters’ row | The pit | Dickon’s brother. Wants to fight in the pit and is too gentle for it. |
+| Polly | 41 | Sells the porters’ dinners | Carters’ row; the gate road | Home | Dickon’s wife. A pot of stew at the gate at noon, a coin a bowl, and always one free for Penny. |
+| Nance | 33 | Washer | Carters’ row; the river steps | The inn’s back step | Washes with Old Mag and Bess, and sings louder than either. |
+| Bess | 45 | Washer | Carters’ row; the river steps | Home | Old Mag’s daughter. Will take the steps when Mag stops, and dreads it. |
+| Rab | 30 | Caravan hand | Carters’ row; with Orla’s wagons | The inn | Loads Orla’s wagons and drives the third. Writes to a girl at the Well he has never met. |
+| Dobbin | 52 | Carter | Carters’ row | The inn yard | Drives the Guild’s short hauls to the Kiln and back. Has never been to the far reaches and boasts about it. |
+| ★ Jenks | 44 | Caravan guard, one of Orla’s nine | Carters’ row | The inn | Has guarded Orla’s wagons for eighteen years and lost three of them. Knows the name of every raider band by its colours. **Wants** to stop before the fourth. |
+| Morris | 36 | Caravan guard | Carters’ row | The pit | Jenks’s partner on the road, a crack shot with a bad temper. |
+| Ottie | 19 | Orla’s youngest driver | Above the caravan yard | The yard | Drives the lead wagon because Orla trusts her eyes. Abram of Cinderwick was her mother’s friend; she thinks he is dead. |
+| Tobe | 23 | Wheel-greaser | Carters’ row; the caravan yard | The yard fire | Greases every axle at dawn. Races Konrad of the Well to the Cinderwick road on Salt-day, and loses. |
+| Cuddy | 58 | Keeper of the caravan cats | The caravan yard | The stable with Dunmore | Breeds the great cats that pull Orla’s wagons. Thinks Dunmore spoils them. |
+| Huw | 47 | Driver | Carters’ row | The inn yard | Drove a cart at the ford the day the Ford Lot took Lantry’s. Still buys Lantry a drink. |
+
+### The wall lane
+
+| Name | Age | Trade | Home and work | Haunt | Life |
+| --- | --- | --- | --- | --- | --- |
+| Dunny | 50 | Day labourer | The wall lane | The inn yard | Takes whatever work Big Jansa does not want. Has carried every stone of the city wall at least once. |
+| Grub | 27 | Pit-hand | Behind the pit | The pit | Sweeps the pit sand between bouts. Has seen every fight for ten years and remembers each. |
+| Josh | 25 | Day labourer, cast-out let in | The wall lane | The chapel | Let in on the Kiln’s word last season. Hal spoke for him; Josh does not know why. |
+| ★ Clary | 30 | Seamstress, cast-out let in | The wall lane | The chapel | Waited at the gate eleven nights with her daughter Tilly until Mourner’s Rest spoke for her. Sews the Wall’s coats now. **Wants** the gate opened at night for the next ones. **Ties:** Brother Tull; Tilly. |
+| Tilly | 8 | Child | The wall lane | Indoors at dark | Clary’s daughter. Remembers the eleven nights at the gate and is not afraid of the dark, which worries her mother. |
+| Lally | 34 | Pit-hand | Behind the pit | The pit | Patches the fighters between bouts with Eustace. Red Anneka’s friend. |
+| Mags | 39 | Washer | The wall lane; the river steps | Home | Washes for the wall lane, who cannot pay Old Mag. Mag sends her the overflow. |
+| Wenda | 52 | Mender | The wall lane | The inn’s back step | Mends what the city throws away and sells it back. Neddie’s rival in pins. |
+| Hodge | 61 | Rat-catcher | The wall lane | The inn’s back door | Keeps three dogs and the city’s cellars clear. Knows every cellar, including the two under the archive. |
+| Batt | 45 | Night-soil man | The wall lane | Nowhere; he works at night | Walks the city with his cart after the gates shut. Sees who goes where after dark, and is never asked. |
+| ★ Noddy | 70 | Old soldier | The wall lane | The chapel step with Aggie | Served the Wall before it was stone. Talks to soldiers who died fifty years ago. **Hides** that some of what he says is true. |
+| Gussie | 10 | Child | The wall lane | Indoors at dark | Runs with Wynn and Ada and wants to be faster than Ada. Never is. |
+| Tibby | 7 | Child | The wall lane | Indoors at dark | Follows Tuck and catches the tubers he juggles. |
+
+### The Wall, the archive, the chapel, the pit and the inn yard
+
+| Name | Age | Trade | Home and work | Haunt | Life |
+| --- | --- | --- | --- | --- | --- |
+| Corporal Fitz | 34 | Road Warden | The barracks | The stable | Rides with Varro twice a week. Never leaves a wounded rider; has carried two. |
+| Rolf | 27 | Road Warden | The barracks | The inn | Fitz’s second. Asks every pilgrim’s town before their name, as the Wardens do. |
+| Elspet | 22 | Road Warden, the lamp-carrier | The barracks | The chapel | Carries the lamp on its pole at the back of the patrol. **Wants** to ride at the front. |
+| ★ Delphine | 29 | Copyist at the archive | The archive | The archive, lamp late | Brother Pell’s copyist. Reads Order script better than Pell, which he finds a relief. **Hides** that she found Brother Halloran’s name in a ledger and has not told Pell what it says. |
+| Thaddeus | 73 | Sexton of the archive | The archive cellar | The chapel | Has swept the archive since the Order kept it. Knows which shelves were emptied the year the Order fell, and by whom. |
+| Mirabel | 12 | Candle-girl at the chapel | The chapel | Indoors at dark | Lights the pilgrims’ candles. Brother Tull took her in off the wall lane. Penny’s friend. |
+| ★ Crispin | 40 | Sule’s bookmaker | Behind the pit | The pit | Takes every bet in the city, and knows what every factor owes. Fabian Saltash owes him most. |
+| Eustace | 50 | Pit surgeon | Behind the pit | The pit | Trained a season under Tamsin at Saltreach. Sews fighters up between bouts and drinks after. |
+| Godwin | 45 | Caller of the pit | Behind the pit | The pit | Calls the bouts in a voice heard across the second ring street. Whispers the rest of the time. |
+| ★ Hyacinth | 31 | Singer at the Lamplit Inn | The inn | The inn | Sings in the inn yard every evening but the Seventh. Came in with a caravan from the Far Shores and knows songs nobody here has heard. **Wants** to sing at the Blink. |
+| Florian | 38 | Dice player | The wall lane | The inn yard | Plays dice at the inn every night and wins exactly enough. Margery lets him because he pays for his ale. |
+| Cosima | 20 | Margery’s niece | The inn | The inn | Learns the inn from Margery and wants to run it. Joss of Cinderwick was her teacher in the kitchen. |
+
+### Ready for tales
+
+The fourteen marked ★ would get a talk menu and a small tale, the same size as the hawkers’ errands. Their hooks:
+
+| Person | Tale hook |
+| --- | --- |
+| Lady Ottoline Hesk | Find the Hesks’ first ledger before Marro does, and decide who reads it. |
+| Aldric Saltash | He asks the pilgrim to follow Hedda’s packet one day. |
+| Theodora | Carry Ludo’s salt from Cinderwick for a test of tongue against acid. |
+| Norbert | Page nine: settle Dace’s debt, hide it, or tell Norbert where he is. |
+| Esme | She asks for Agna’s green salve. Agna answers in one word. |
+| Percival | The box of relics: whose they were, and whether Marro gets them. |
+| Nerys | Find the man who brought her the gun with the Ninth’s mark. |
+| Vincent | A key is missing from his copies. |
+| Jenks | Ride the fourth wagon with him, and bring it home. |
+| Clary | Speak for the next family waiting at the gate. |
+| Noddy | One of his dead soldiers’ stories leads to a real place. |
+| Delphine | What Halloran’s ledger entry says, and whether Pell should know. |
+| Crispin | Fabian’s debt, and who really pays it. |
+| Hyacinth | Bring her a song from the Far Shores, and hear her sing it at the Blink. |
+
+## The drawn roll
+
+Every other house in the terraces gets a household from the tables below, drawn from the seed and the house’s place, so every machine draws the same city.
+
+**Who lives in a house, by row.**
+
+| Row | Household size | Trades drawn from (in order of weight) |
+| --- | --- | --- |
+| The Guild row | 2 to 4 | Clerk, the Guild’s servant, factor’s kin, cook |
+| The shop row | 3 to 5 | Stall-keeper, shopkeeper, baker, child |
+| The craft row | 3 to 5 | Gunwright’s hand, cooper, tailor, cobbler, smith’s hand, child |
+| The carters’ row | 3 to 6 | Porter, carter, caravan hand, washer, child |
+| The wall lane | 1 to 6 | Day labourer, pit-hand, washer, the newly let in, child |
+
+About one house in eight is dark: its people are away with a caravan, gone, or dead. A house of a cast-out let in by a little town’s word is drawn from the wall lane.
+
+**Names.** First names are drawn from this pool, and each household takes a house name, so two drawn Tamases are told apart as Tamas Greaves and Tamas Oakum. Written names are never drawn.
+
+- **First names:** Alba, Bastian, Cecily, Dorin, Elva, Faro, Gwen, Isbet, Jarro, Kesia, Lorcan, Mabry, Nico, Perrin, Quilla, Rosamund, Seren, Tamas, Vida, Yorick, Zillah, Abelard, Bettany, Coby, Della, Emmet, Florin, Gisel, Hamlin, Iolo, Jessamy, Merrow, Oriel, Pask, Roswitha, Swithin, Tamsy, Una, Willet, Ysa, Zander.
+- **House names:** Ashcombe, Dunmarch, Fairweather, Greaves, Holloway, Inchley, Juniper, Kettering, Marchbank, Netherby, Oakum, Quarrie, Redfern, Saltash, Thorne, Underhill, Vintner, Waymark.
+
+A drawn person keeps their trade’s pattern from the approved tab. Their work place is the square nearest their trade: stall-keepers to the market, gunwrights’ hands to the Row, porters to the gates and the yard, washers to the river steps. Their haunt is drawn: the inn yard, the pit, the chapel, or home.
+
+## The city by the hour
+
+| Hour | In view | Where they are |
+| --- | --- | --- |
+| 3:00 | 25 | The Wall at night (14), Pomfrey and the citadel ovens, Margery and Bryony, a few leaving the pit |
+| First light | 70 | The gates open; Big Jansa hiring porters; carts in; the market setting up; Corrigan at the bridge |
+| 7:00 to 12:00 | 150 to 180 | The market at its fullest (Odile opens at 7:00); the Row ringing; porters on every street; washing on lines across the lower town by 9:00 |
+| 12:30 | 140 | The inn yard and the market’s cook-stalls; Brother Tull feeding the cast-out at the gate; Marro at the inn |
+| 15:00 | 150 | The pit opens; Marro walks the market; guns proved at the butts |
+| Dusk | 110 | The gates shut; stalls taken in; Varro walks the wall; Margery lights the inn lamp; the evening office |
+| 20:00 | 60 | The inn yard (about 25), the pit (about 20), the Wall, a few in the chapel |
+| 0:00 | 30 | The pit’s last bout, the inn’s last drinkers, the Wall |
+
+## The week, feasts and holy days
+
+| Day | What changes |
+| --- | --- |
+| Every day but the Seventh | The market, 7:00 to dusk. |
+| Ash-day, Iron-day | Varro rides out with the Road Wardens after noon. |
+| Oil-day | The Well’s carts in; Saffi restocks. |
+| **Cloth-day** | **The great market.** Far goods and caravans in; the market spills into the first ring street; about 40 more in view. |
+| The Seventh | No market. Stalls shuttered. The gates shut at noon. The Wall doubled. The pit is closed (Sule’s one rule). |
+| **The Hesk** (day 6) | The day the toll began: **the toll is free.** Corrigan sits on the bridge with nothing to do and hates it. |
+| Humility | The Guild wears grey. Marro too. |
+| Bounty | Margery feeds the cast-out free at the gate. |
+| Every feast | Brother Tull preaches, spoken, in the chapel square at noon. |
+| **The Blink** | **The Guild settles all debts in the square.** Margery is the coal-keeper and relights the city from the inn’s hearth. |
+
+## Gates and the cast-out
+
+The gates shut at dusk. The quarters do not serve the cast-out until a little town speaks for them. The cast-out wait outside the gate: 2 to 4 on a quiet night, more after a raid or a hard Seventh. Brother Tull feeds them at noon. A cast-out let in by a town’s word gets a house in the wall lane.
+
+## Weather and danger
+
+| When | What the Crossing does |
+| --- | --- |
+| Rain | The market moves under the shop row’s eaves. Washing taken in across the lower town at once. The pit goes on. |
+| Heat | The market thins from 12:00 to 15:00; folk sit in the arcades. |
+| Ash storm | Gates shut by day, the market shut, everyone in. The inn full. |
+| Salt Frost | Braziers at every corner of the market. The pit is the warmest place in the city. |
+| A shot inside the walls | Everyone within 60 m runs indoors. The Wall comes; Sergeant Tolman by day. |
+| A raid at the gate | The Wall holds the gate; the hired guns go up. Children and the old go to the citadel. The cast-out outside are let in for the night, the one time they are. |
+
+## Fortune
+
+| If | Then |
+| --- | --- |
+| Marro is found to deal with the Unlit (“Marro’s Customers”) | The Guild house lamp goes dark late; Hedda Vane walks the market alone. |
+| Davey is brought out of the barracks (the Widows) | Brenna Stook’s son leaves the city; Sergeant Maddox says nothing about it, ever. |
+| Orla loses a wagon | Bertil Crane drinks alone at the inn for three nights; the market’s far goods are thin that Cloth-day. |
+| A caravan is lost | Its drivers’ houses in the carters’ row go dark. |
+| Dagny comes into the game | Her hours above stand; the butcher’s shop is built then. |

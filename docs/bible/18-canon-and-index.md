@@ -17,7 +17,7 @@ Dec 22, 2026 · The map of the whole bible, the rule for which source wins, ever
 | Art bible | Shapes, palette, the texture standard, people, places, light, UI, the checks | Making any model, figure or screen |
 | Peoples and factions | Every group: creed, look, fighting, talk, hatreds; the hail | Writing a band or a town’s voice |
 | The chronicle | Dated history from the Loose Years to the Kindling | Any date or age |
-| Day books | Every town’s people and their hours | Building towns or placing a named person |
+| Day books | Every town’s people and their hours. The full rolls and life stories (approved 24 December 2026) are in the companion doc Brelm day books: every townsperson, town by town, copied to docs/bible/day-books/ | Building towns or placing a named person |
 | Voices and barks | Voice rules, tags, about 300 town lines | Writing any line a townsperson says |
 | The road ledger | 24 written bands and the tables for drawn ones | Writing or building anything on the road |
 | The calendar | The week, the feasts, holy days, what each day changes | Anything tied to the clock |

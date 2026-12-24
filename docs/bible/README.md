@@ -18,6 +18,7 @@ Start with `18-canon-and-index.md`. It maps the whole bible, says which source w
 | 10-peoples-and-factions.md | Peoples and factions | Every faction, what it wants, how it speaks and fights |
 | 11-chronicle.md | The chronicle | Year-by-year history of Brelm |
 | 12-day-books.md | Day books | Daily routines for named people |
+| day-books/ | Day books, town by town (companion doc, https://claude.ai/artifact/GLf2dM1B3B9C35grXkg7vu) | Every resident of every town: homes, rolls, hours and life stories, one file per tab |
 | 13-voices-and-barks.md | Voices and barks | How each kind of person talks, with lines ready for the game |
 | 14-road-ledger.md | The road ledger | Roads, travellers, encounters and road events |
 | 15-calendar.md | The calendar | Seasons, week names, festivals and holy days |
