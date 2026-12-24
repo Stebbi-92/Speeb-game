@@ -103,7 +103,7 @@ func _person(pid: String, p: Vector3, yaw: float) -> void:
 	for c in f.get_children():
 		if c is MeshInstance3D:
 			c.queue_free()
-	var dressed := Figure.new().setup(Figure.townsman(pid.hash(), str(pd.at)))
+	var dressed := Figure.new().setup(Figure.named(pid, str(pd.at)))
 	dressed.arms_forward = false
 	f.add_child(dressed)
 	var body: StaticBody3D = f.get_meta("body")

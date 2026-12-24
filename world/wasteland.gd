@@ -739,6 +739,7 @@ func _process_ticks(delta: float) -> void:
 			_gate_t = 1.0
 			if towns:
 				towns.grow_tick()
+			town_build.lights_tick()
 			_gates_tick(1.0)
 			town_roads._militia_tick(1.0)
 			births.tick(1.0)

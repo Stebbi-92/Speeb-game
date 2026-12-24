@@ -8,12 +8,15 @@ shader_type spatial;
 
 uniform vec3 dust : source_color = vec3(0.46, 0.4, 0.32);   // the land's dust, on boots and hems
 uniform float dust_k = 0.38;
+uniform vec3 salt : source_color = vec3(0.86, 0.85, 0.8);   // Cinderwick's and Saltreach's crust (UV2.y 1)
+uniform vec3 mud : source_color = vec3(0.24, 0.2, 0.15);    // the wet lands' (UV2.y 2)
 
 varying vec3 lp;      // the piece's own place, so the pattern rides with the limb
 varying vec3 ln;
 varying float kind;
 varying float seed;
 varying float rest_h;
+varying float land;
 
 float hash3(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -51,6 +54,7 @@ void vertex() {
 	kind = floor(UV.x + 0.5);
 	seed = UV.y;
 	rest_h = UV2.x;
+	land = UV2.y;
 }
 
 void fragment() {
@@ -90,7 +94,7 @@ void fragment() {
 		float crease = smoothstep(0.42, 0.5, vnoise(sp * vec3(30.0, 6.0, 30.0))) * (1.0 - smoothstep(0.5, 0.58, vnoise(sp * vec3(30.0, 6.0, 30.0))));
 		c *= 0.92 + 0.16 * mix(0.5, g, k);
 		c = mix(c, c * 1.35 + vec3(0.03, 0.02, 0.0), smoothstep(0.55, 0.85, big) * 0.6);
-		c *= 1.0 - crease * 0.35 * k;
+		c *= 1.0 - crease * 0.14 * k;
 		bump = (g - 0.5) * 0.5 * k;
 		rough = mix(0.5, 0.75, big);
 		spec = 0.45;
@@ -116,10 +120,10 @@ void fragment() {
 		spec = 0.5;
 	} else if (kind > 6.5 && kind < 7.5) {
 		// Felt and knit: soft and fuzzy, no weave to see
-		float fz = vnoise(sp * 90.0);
-		float k = keep(uv, 90.0);
-		c *= 0.9 + 0.2 * mix(0.5, fz, k) + 0.08 * (big - 0.5);
-		bump = (fz - 0.5) * 0.4 * k;
+		float fz = vnoise(sp * 60.0) * 0.6 + vnoise(sp * 17.0) * 0.4;
+		float k = keep(uv, 60.0);
+		c *= 0.95 + 0.09 * mix(0.5, fz, k) + 0.08 * (big - 0.5);
+		bump = (fz - 0.5) * 0.25 * k;
 		rough = 0.98;
 		spec = 0.15;
 	} else {
@@ -129,7 +133,8 @@ void fragment() {
 	if (kind < 4.5 || kind > 6.5) {
 		float low = 1.0 - smoothstep(0.08, 0.55, rest_h);
 		float spot = vnoise(sp * 7.0);
-		c = mix(c, dust * (0.85 + 0.3 * spot), clamp(low * dust_k * (0.6 + 0.8 * spot), 0.0, 1.0));
+		vec3 d = land > 1.5 ? mud : (land > 0.5 ? salt : dust);
+		c = mix(c, d * (0.85 + 0.3 * spot), clamp(low * dust_k * (0.6 + 0.8 * spot), 0.0, 1.0));
 		c *= mix(0.86, 1.03, smoothstep(0.0, 1.7, rest_h));
 	}
 	ALBEDO = c;
