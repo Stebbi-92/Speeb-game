@@ -50,11 +50,12 @@ func _init() -> void:
 	var kind := OS.get_environment("KIND")
 	if kind == "":
 		kind = "stalker"
-	H = float({"hauler": 2.0, "crawler": 1.25, "howler": 1.8, "lurker": 1.1, "lion": 1.9, "idol": 1.8, "choir": .7, "mote": .25, "mite": .25, "ugun": 1.8, "ublade": 1.8, "ubrute": 2.1, "umark": 1.8, "uflame": 1.8, "hhollow": 1.7, "hdrowned": 1.7, "hcolossus": 2.8, "sbones": 1.75, "srifle": 1.75, "udeacon": 1.8, "uwarden": 2.3, "uknight": 2.2, "uvigil": 1.8, "ewisp": .8}.get(kind, 1.0))
+	H = float({"hauler": 2.0, "crawler": 1.25, "howler": 1.8, "lurker": 1.1, "lion": 1.9, "idol": 1.8, "choir": .7, "mote": .25, "mite": .25, "ugun": 1.8, "ublade": 1.8, "ubrute": 2.1, "umark": 1.8, "uflame": 1.8, "hhollow": 1.7, "hdrowned": 1.7, "hcolossus": 2.8, "sbones": 1.75, "srifle": 1.75, "udeacon": 1.8, "uwarden": 2.3, "uknight": 2.2, "uvigil": 1.8, "ewisp": .8, "utunnel": 1.8, "ucoat": 1.8}.get(kind, 1.0))
 	for i in 5:
 		var f := SculptForm.new()
 		w.add_child(f)
 		f.setup(kind, 1.12)
+		f.stowed = OS.has_environment("STOW") and i % 2 == 0   # (the man in the coat: every other one, his gun put away)
 		f.position = Vector3((i - 2) * 1.5, 0, -i * 0.7) * H
 		if kind in ["choir", "mote", "mite"]:
 			f.position.y = H * .8   # (flying)

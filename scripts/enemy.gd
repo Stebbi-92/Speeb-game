@@ -579,8 +579,10 @@ func _ready() -> void:
 		add_child(_fb)
 		if _fb.form and not _fb._float:
 			_fb.form.ground_at = _ground_fn()   # drawn in code: its feet find the ground
-		if kind == "stranger" and _fb.muzzle:
-			_fb.muzzle.get_parent().visible = false   # his shotgun stays under his coat until he draws
+		if kind == "stranger" and _fb.form:
+			_fb.form.stowed = true   # his shotgun stays under his coat until he draws
+		elif kind == "stranger" and _fb.muzzle:
+			_fb.muzzle.get_parent().visible = false
 		head.visible = false
 		if _scan:
 			# A scanned body of its own (the draugr): the kind's body still keeps its ways, unseen
@@ -4394,7 +4396,9 @@ func _stranger_think(delta: float, p: Node3D, fd: float):
 	if hp < max_hp or fd < 7.0:
 		_talk = 3
 		_stranger_says("Then you have your answer." if fd < 7.0 else "So be it.")
-		if _fb and _fb.muzzle:
+		if _fb and _fb.form:
+			_fb.form.stowed = false
+		elif _fb and _fb.muzzle:
 			_fb.muzzle.get_parent().visible = true
 		_attack_cd = 0.4
 		return null

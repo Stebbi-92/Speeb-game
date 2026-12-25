@@ -24,6 +24,7 @@ var dead := false            ## fallen: it holds its last pose and is drawn as i
 var posed := 0               ## (testing aid) how many times it has been posed
 var _turn := 0
 var aiming := false          ## (people) its weapon raised to fire, standing
+var stowed := false          ## (people) its weapon put away (the man in the coat, his gun under his coat)
 var climb := false           ## on a wall: its feet go where its gait puts them, with no ground to find
 var far := false
 var skel: Skeleton3D
@@ -1062,7 +1063,7 @@ static func data(k: String) -> Dictionary:
 		"mote": d = mote()
 		"ewisp": d = wisp()
 		"mite": d = mite()
-		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil": d = SculptFolk.unlit(k)
+		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil", "utunnel", "ucoat": d = SculptFolk.unlit(k)
 		"hhollow", "hdrowned", "hcolossus": d = SculptFolk.dead(k)
 		"sbones", "srifle": d = SculptFolk.bones(k)
 		_: d = stalker()
@@ -1122,7 +1123,7 @@ static func data(k: String) -> Dictionary:
 ## fix (near forms only): (leg, toe, down, how far through its swing) -> where the toe is really to go, so a
 ## foot that is down holds its place in the world while the form turns, and every foot finds the ground.
 ## way: the way it goes, in its own space (x, z), so a stride runs along it whether it goes ahead, aside or back.
-static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Array, toes = null, fix := Callable(), way := Vector2(0, 1)) -> void:
+static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Array, toes = null, fix := Callable(), way := Vector2(0, 1), stow := false) -> void:
 	var names: Array = d.names
 	var parent: Array = d.parent
 	var n := names.size()
@@ -1132,6 +1133,8 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 	var add := {}
 	var hands := []   # [arm, where its hand goes, which way its elbow bows], in its own space
 	var feet: Array
+	if stow:
+		add["@stow"] = true   # (what it carries put away: the man in the coat's gun, under his coat)
 	match str(d.key):
 		"hauler": feet = hauler_pose(ph_, g, rot, add, hands)
 		"crawler": feet = crawler_pose(ph_, g, rot, add)
@@ -1143,7 +1146,7 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 		"mote": feet = mote_pose(ph_, g, rot, add)
 		"ewisp": feet = wisp_pose(ph_, g, rot, add)
 		"mite": feet = mite_pose(ph_, g, rot, add)
-		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil": feet = SculptFolk.unlit_pose(d, ph_, g, rot, add, hands)
+		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil", "utunnel", "ucoat": feet = SculptFolk.unlit_pose(d, ph_, g, rot, add, hands)
 		"hhollow", "hdrowned", "hcolossus": feet = SculptFolk.dead_pose(d, ph_, g, rot, add, hands)
 		"sbones", "srifle": feet = SculptFolk.bones_pose(d, ph_, g, rot, add, hands)
 		_: feet = stalker_pose(ph_, g, rot, add)
@@ -1306,12 +1309,13 @@ func tick(delta: float) -> void:
 	visible = not far
 	if far:
 		return
-	# Posing is the dear part (the raid bench, 25 December): out of sight it is not posed at all, and past
-	# half the near distance only every other time
+	# Posing is the dear part (the raid bench, 25 December): out of sight it is not posed at all, past half the
+	# near distance only every other time, and past three quarters of it every third
 	_turn += 1
 	if cam and dist > 4.0 * scale.x and not cam.is_position_in_frustum(global_position + Vector3(0, scale.x * .6, 0)):
 		return
-	if dist > near_m * .5 and _turn % 2 == 1:
+	var every := 1 if dist <= near_m * .5 else (2 if dist <= near_m * .75 else 3)
+	if _turn % every != 0:
 		return
 	posed += 1
 	toes.clear()
@@ -1319,7 +1323,7 @@ func tick(delta: float) -> void:
 		_feet.clear()
 		for l in _d.legs:
 			_feet.append([null, null])
-	pose_into(_d, strike if gait == "strike" else fposmod(ph + _off, 1.0), gait, _loc, _glob, toes, _fix, _way if gait != "stand" else Vector2(0, 1))
+	pose_into(_d, strike if gait == "strike" else fposmod(ph + _off, 1.0), gait, _loc, _glob, toes, _fix, _way if gait != "stand" else Vector2(0, 1), stowed)
 	for i in _loc.size():
 		skel.set_bone_pose_position(i, _loc[i].origin)
 		skel.set_bone_pose_rotation(i, _loc[i].basis.get_rotation_quaternion())
@@ -1486,7 +1490,7 @@ static func rope_mesh() -> ArrayMesh:
 	return _rope
 
 
-const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame", "hhollow", "hdrowned", "hcolossus", "sbones", "srifle", "udeacon", "uwarden", "uknight", "ewisp", "uvigil"]
+const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame", "hhollow", "hdrowned", "hcolossus", "sbones", "srifle", "udeacon", "uwarden", "uknight", "ewisp", "uvigil", "utunnel", "ucoat"]
 
 ## Under the opening fade: each kind's skins and baked moves loaded, and its near skin, crowd and load drawn
 ## once before the eye, so the first one met does not stall the frame while its paint compiles (the raid bench

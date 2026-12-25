@@ -35,16 +35,6 @@ const MODELS := {
 ## whose hand bone lies another way) the turn of what it holds; that is then held level, the way the body faces;
 ## and what it holds sized by so much, where the old figure's arm made it too big].
 const VARIANT_MODELS := {
-	# "Dune Dweller Rig" by DM-913: the Tunnel Unlit, wrapped and hooded. Its walk, run and stance are
-	# Nerd Survivor's, baked onto its bones (tools/bake_dweller_moves.gd)
-	"tunnel_unlit": ["dweller/dune_dweller_rig.glb", 1.95, 0.68, {"idle": "moves/Idle", "walk": "moves/Walk", "sprint": "moves/Run",
-		"holding-both": "moves/Aim", "holding-both-shoot": "moves/Aim"}, "Head_87", "Hand.R_142", "Torso_148", 0.0, null,
-		"res://assets/models/foes/dweller/dweller_moves.res", PI],
-	# "Man In Coat" by Saitam: the man in the coat. His walk, stance and aim are Nerd Survivor's, baked onto
-	# his bones (tools/bake_stranger_moves.gd); the clip he came with is not used
-	"stranger": ["stranger/man_in_coat.glb", 1.85, 0.68, {"idle": "moves/Idle", "walk": "moves/Walk", "sprint": "moves/Run",
-		"holding-both": "moves/Aim", "holding-both-shoot": "moves/Aim"}, "mixamorig_Head_06", "mixamorig_RightHand_035", "mixamorig_Spine2_04", 0.0, null,
-		"res://assets/models/foes/stranger/stranger_moves.res", PI],
 }
 const DROP := ["holster", "hand_knife", "Flamberge"]   ## parts left off: a stray holster, and blades our own arms replace
 static var _bounds := {}
@@ -131,12 +121,16 @@ var _act_len := 0.0       ## how long its one-off (a swing, a shot) runs, for th
 const FORMS := {"unlit_gun": "ugun", "unlit_blade": "ublade", "unlit_brute": "ubrute", "unlit_mark": "umark", "unlit_flame": "uflame",
 	"hollow": "hhollow", "drowned": "hdrowned", "colossus": "hcolossus",
 	"saltbone": "sbones", "saltrifle": "srifle", "deacon": "udeacon", "warden": "uwarden", "knight": "uknight",
-	"vigil": "uvigil", "wisp": "ewisp"}
+	"vigil": "uvigil", "wisp": "ewisp", "stranger": "ucoat"}
+## Kin drawn in code with a form of their own
+const VARIANT_FORMS := {"tunnel_unlit": "utunnel"}
 var _anim_dt := 0.0
 var _anim_n := 0
 
 
 static func make(kind: String, variant := "") -> FoeBody:
+	if VARIANT_FORMS.has(variant) and SculptForm.ready_for(VARIANT_FORMS[variant]):
+		return _make_form(VARIANT_FORMS[variant])
 	if FORMS.has(kind) and (not VARIANT_MODELS.has(variant) or variant == kind) and SculptForm.ready_for(FORMS[kind]):
 		return _make_form(FORMS[kind])
 	var look: Array = LOOKS[kind]

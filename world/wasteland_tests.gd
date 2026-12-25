@@ -3813,7 +3813,7 @@ func debug_stranger() -> void:
 			if not drew:
 				hp0 = player.health
 			drew = true
-			gun = e._fb != null and e._fb.muzzle != null and e._fb.muzzle.get_parent().visible
+			gun = e._fb != null and e._fb.muzzle != null and e._fb.muzzle.get_parent().visible and not (e._fb.form and e._fb.form.stowed)
 		player.health = maxf(player.health, 1000.0) if not drew else player.health
 		fired = fired or (drew and player.health < hp0)
 		if i % 4 == 0:
@@ -19072,6 +19072,9 @@ func debug_sculptform() -> void:
 		var e = _spawn_near(foe, player.global_position + Vector3(0, 0, -70), 1.0, 6.0, true)
 		if e:
 			far.append(e)
+	if foe == "stranger":
+		for e in near + far:
+			e._talk = 3   # (the man in the coat, already drawn: by day he would only walk off)
 	var built := near.all(func(e): return _form_of(e) != null and _form_of(e).mesh.mesh != null and _form_of(e).mesh.skin != null)
 	# Watch one walk in: each foot that stays down stays put in the world, and is on the ground
 	var e0: LesserSpeeb = near[0]
