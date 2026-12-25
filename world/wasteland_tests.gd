@@ -449,6 +449,8 @@ func debug_newbodies() -> void:
 		for mi in root.find_children("*", "MeshInstance3D", true, false):
 			if (mi as MeshInstance3D).mesh and "Weapons" in (mi as MeshInstance3D).mesh.resource_name:
 				weapons += 1
+		if e._fb and e._fb.form and str(e._fb.form._d.get("weapon", "")) in ["pick", "sword"]:
+			weapons += 1   # drawn in code, holding its own
 		out.append("%s=%s,%s%s" % [k, "moves" if moving else "still", "ok" if tall > e.global_position.y else "flat", ",own_arms" if weapons > 0 else ""])
 		e.queue_free()
 	var b := _w_beast(990001, "tusker", player.global_position + f * 10.0)

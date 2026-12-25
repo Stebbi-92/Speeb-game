@@ -91,7 +91,6 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["Black Knight Walking"](https://skfb.ly/oXUQo) | HreshkoIvan | The Gravewarden and the Ashen Knight (and, pale, Ebbe the Bell-Keeper and Ottilie the Lamp-Keeper) |
 | ["Lich"](https://skfb.ly/6XNDv) | guigodead | The Pale Deacon (and Mother Saltire the Oil-Keeper) |
 | ["Cloth Ghost"](https://skfb.ly/oqHPz) | ANDRE | The Lost Vigil, the Ember Wisp and the Bog-Light |
-| ["Skelet_warrior"](https://skfb.ly/oxZI6) | EvgeshQa | The Salt-Bones |
 | ["Rabbit Rigged"](https://skfb.ly/6V6FS) | FourthGreen | The Ash Hare, the Sand Hare and the Pale Hare (`assets/models/beasts`) |
 | ["Goat"](https://sketchfab.com/3d-models/goat-5d7431517b634f4e9e8c0f3729cd9c59) | GerardoA400 | The Dune Goat, the Musk Goat, the Red Ibex, the Saiga and the Shelter Goat |
 | ["Wild Boar - Male"](https://skfb.ly/p9UvE) | Dakta.Grower.Nzl | The Ash Tusker (its coat is drawn in the game) |
