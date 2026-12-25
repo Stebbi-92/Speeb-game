@@ -208,7 +208,56 @@ def great():
     write("great", x, loop=True)
 
 
+def place_wrap(track, sound, at):
+    """As place, but what runs past the end comes round to the start (for a piece that loops)."""
+    i = int(at * SR) % len(track)
+    s = sound
+    while len(s):
+        j = min(len(track), i + len(s))
+        track[i:j] += s[: j - i]
+        s = s[j - i:]
+        i = 0
+
+
+def held(note, dur, fade=4.0):
+    """A drone that never fades: its end is crossfaded into its start, so it loops with no seam."""
+    n, m = int(dur * SR), int(fade * SR)
+    t = np.arange(n + m) / SR
+    f = hz(note)
+    x = np.sin(2 * np.pi * f * t) + 0.5 * np.sin(2 * np.pi * f * 2.003 * t) + 0.25 * np.sin(2 * np.pi * f * 3.01 * t)
+    out = x[:n].copy()
+    k = np.linspace(0, 1, m)
+    out[:m] = x[:m] * np.sqrt(k) + x[n:n + m] * np.sqrt(1 - k)
+    return out * (0.8 + 0.2 * np.sin(2 * np.pi * t[:n] / dur * 4)) * 0.3
+
+
+def loading():
+    """While a land is raised: still and patient, a low fire under slow chords, a string counting the time
+    and now and then a bell. 64 s, and it loops."""
+    L = 64.0
+    x = np.zeros(int(SR * L))
+    x += held("D2", L) * 0.9
+    chords = [["D3", "A3", "F4"], ["Bb2", "F3", "D4"], ["F2", "C3", "A3"], ["C3", "G3", "E4"],
+              ["D3", "A3", "F4"], ["G2", "D3", "Bb3"], ["Bb2", "F3", "D4"], ["A2", "E3", "C#4"]]
+    for i, c in enumerate(chords):
+        place_wrap(x, pad(c, 11.0, 3.5, 4.0, 0.28) * 0.75, i * 8.0)
+    # The string: a slow count, two notes of each chord, high and soft
+    counts = [["A4", "D5"], ["F4", "D5"], ["A4", "C5"], ["G4", "E5"], ["A4", "F5"], ["Bb4", "D5"], ["F4", "D5"], ["A4", "E5"]]
+    for i, pair in enumerate(counts):
+        for j in range(4):
+            place_wrap(x, pluck(pair[j % 2], 2.2, 0.995) * (0.22 if j % 2 == 0 else 0.15), i * 8.0 + j * 2.0 + 1.0)
+    # A few bells, far apart
+    for at, nt in ((5.0, "A5"), (13.5, "F5"), (22.0, "E5"), (37.0, "D5"), (45.5, "F5"), (53.0, "E5"), (58.5, "C#5")):
+        place_wrap(x, bell(nt, 6.0) * 0.45, at)
+    write("loading", x, loop=True)
+
+
 if __name__ == "__main__":
-    # Only the swell is still made here; the rest are CC0 recordings (see CREDITS.md). --all makes every piece.
-    for f in ((dawn, night, seventh, swell, town, sea, great) if "--all" in sys.argv else (swell,)):
-        f()
+    # Only the swell and the loading piece are still made here; the rest are CC0 recordings (see CREDITS.md).
+    # --all makes every piece.
+    # The loading screen's piece is made here too: --loading makes it alone.
+    if "--loading" in sys.argv:
+        loading()
+    else:
+        for f in ((dawn, night, seventh, swell, town, sea, great, loading) if "--all" in sys.argv else (swell,)):
+            f()

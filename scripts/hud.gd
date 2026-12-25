@@ -1181,29 +1181,133 @@ var _load_shown := 0.0
 var _load_since := 0.0
 var _load_tips: Array = []
 var _load_pic: TextureRect   ## a view of the waste behind the loading screen, a new one each time
+var _load_verse: Label       ## one verse of scripture for each time the screen is up
+var _load_source: Label      ## the verse's place ("Salt 1:1")
+var _load_music: AudioStreamPlayer   ## the loading piece (made in code by tools/make_music.py), looping
+var _load_music_tw: Tween
 static var _load_pic_last := -1
 
 ## Things worth knowing, shown while a land is raised. Short and plain.
 const TIPS := [
+	# Camp and fire
 	"A lit campfire makes a base. No enemies spawn near it.",
 	"Fires burn wood. One piece lasts a day.",
-	"Hunt hares, goats and tuskers for meat and hide. Cook meat before you eat it.",
-	"Make, fit and improve guns at a workbench.",
-	"Aim down the sights. Firing from the hip is less sure.",
-	"Flares show what moves. The Censer's smoke shows and slows enemies.",
-	"The Claw of Ascent grips any wall or rock.",
-	"Roads join the towns. Follow the signposts.",
-	"Two waystones with the same name are joined.",
-	"A bell rings before a camp is raided at night.",
-	"Talk to the people of the towns. They have work, and news of the road.",
+	"A bare campfire keeps the night off only a few paces. Roof it and wall it to keep the whole camp safe.",
+	"Nights grow worse the further you are from a town.",
 	"Eat and sleep at camp, or hunger and weariness wear you down.",
+	"Sleep in the open is light and broken. An inn's bed rests you best.",
+	"Too little rest blurs your eyes, and you may see things that are not there.",
 	"Lie down by a fire together to skip the night.",
+	"A bell rings before a camp is raided at night.",
 	"Name your chests to tell your stores apart.",
+	"A hanging lantern gives a warm light and never wants wood.",
+	# The dark and the land
+	"In the open dark your fear rises. A fire, a town or a lit lantern eases it.",
+	"Some lands bite. Gear made from a land's own stuff wards it off. Towns and roofs are safe.",
 	"Light a beacon to see the land around it on your map.",
 	"The map shows only what you have seen.",
-	"Heavy bullets drop less over a long shot.",
+	"Roads join the towns. Follow the signposts.",
+	"Two waystones with the same name are joined.",
+	"Waystones carry people, not cargo. Oil, embers and ore go by road or by sea.",
+	"Smoke, a flag or a light on the horizon is worth walking toward.",
+	# Towns and people
+	"Talk to the people of the towns. They have work, and news of the road.",
+	"Every town knows how safe its roads are. Kill enemies near it and break nearby camps to make them safer.",
+	"Saint Hesk's Crossing shuts its gates at the dusk bell. Be inside, or stay out.",
+	"Caravans leave the towns. Walk with one and keep it safe.",
+	"Each player keeps one trade and makes something no one else can. Choose yours in the pack.",
+	"Feed a squatter and they may tell you of salvage in a nearby ruin.",
+	"Lost something a task needs? Tell the person who gave it: \"I've lost it.\"",
+	"Errands can be dropped from the journal. The main road and told tales cannot.",
+	# Fighting
 	"Listen. Many enemies make a sound before they attack.",
+	"Every charge, leap and spit is wound up first. Watch for it.",
+	"A charge marks its lane on the ground. Step out of it.",
+	"Stagger an enemy and its wind-up is broken.",
+	"A dodge lets bites and blows pass by. It costs stamina.",
+	"At empty stamina you are winded, and cannot run or dodge for a while.",
+	"Aim down the sights. Firing from the hip is less sure.",
+	"Aim for the head. Head shots hit harder.",
+	"Hold lean and step left or right to look round a corner.",
+	"Flares show what moves. The Censer's smoke shows and slows enemies.",
+	"The Claw of Ascent grips any wall or rock.",
+	"Lay a great one's trophy on a shrine to take up its power.",
+	# Guns
+	"Make, fit and improve guns at a workbench.",
+	"You start new to guns. Each kind of gun grows steadier the more you use it.",
+	"Every gun has its own moves to learn: Seasoned, then Veteran, then Legend.",
+	"A worn gun jams. Reload to clear it, and clean it at a workbench.",
+	"Heavy guns kick hard until they are fitted or braced.",
+	"Change fire mode for full auto, a burst or a single shot.",
+	"Heavy bullets drop less over a long shot.",
 	"A shotgun is loaded one shell at a time.",
+	"Loud guns ring your ears. Earplugs or muffs keep them clear.",
+	"A suppressed gun draws enemies only from close by.",
+	# Falling
+	"A fall costs. You wake hurt, with a wound that takes a day and more to knit.",
+	"A healer treats a wound for twelve salt.",
+	"The gun in your hand goes rusty when you fall, and works a rank lower for a day.",
+	"Go back to your grave soon. By night something may sit on it, and scavengers come.",
+	"In a fellowship, raise a fallen friend before they bleed out. A second fall in one night bleeds out faster.",
+]
+
+## One verse for each loading screen, with its place (the bible's Scripture tab: one verse at a time,
+## found, not preached). Brelm's last page is never shown here: it is to be found last, on the road.
+const VERSES := [
+	["A fire on a hill is a word said to the dark. Say it every night, or the dark will think you have nothing to say.", "Lanterns 1:1"],
+	["The keeper does not own the fire. The keeper is owed nothing by it. The keeper only stays.", "Lanterns 1:4"],
+	["Speeb does not lead. Speeb lights the hill, and waits to see who walks.", "Lanterns 2:9"],
+	["Nine fires for nine faces. And the ninth fire belongs to no one, so that it belongs to all.", "Lanterns 3:2"],
+	["Turn your back to the dark, never to the fire.", "Lanterns 4:6"],
+	["When the oil is thin, trim the wick. When the wick is short, sit closer.", "Lanterns 5:1"],
+	["A lamp seen from far off is a promise. A lamp seen up close is a chore. Keep both.", "Lanterns 6:3"],
+	["The last keeper and the first are the same keeper, for the fire does not know the difference.", "Lanterns 9:9"],
+	["What is salted is kept. What is kept is seen. What is seen is not lost.", "Salt 1:1"],
+	["Salt your bread three times: once for the field, once for the hand, once for the mouth.", "Salt 2:5"],
+	["A debt written down is a kind of keeping. A debt forgiven is a kinder one.", "Salt 3:3"],
+	["Do not swear on the book. Swear on salt. The book can be wrong. Salt cannot.", "Salt 4:7"],
+	["The sea is salt and does not rot. Think on that when you are afraid of it.", "Salt 6:2"],
+	["Leave salt at the door for the walker. Leave none for the one who would not knock.", "Salt 7:1"],
+	["The road was walked before it was a road.", "The Road 1:1"],
+	["Walk the road as though someone walks it behind you. Someone does.", "The Road 2:4"],
+	["At every crossroads a choice, and at every choice the same question: will you be seen choosing it?", "The Road 3:8"],
+	["The pilgrim's string has six beads. The seventh bead is the walk home.", "The Road 5:2"],
+	["Brelm counted his steps on the road and found the number did not matter. What mattered was what he saw between them.", "The Road 7:3"],
+	["Do not envy the one who arrives. Envy the one still walking. They have more road.", "The Road 8:1"],
+	["Every road ends at a door, and every door at a road.", "The Road 9:9"],
+	["A house is four walls and a fire. Without the fire it is a place to be cold in.", "Hearths 1:1"],
+	["Name your fire, as you name your child. A thing with a name is called home at dusk.", "Hearths 2:3"],
+	["Speeb does not count the houses. Speeb counts the lamps that are lit in them.", "Hearths 3:4"],
+	["Feed the stranger first. You do not know whose child they are.", "Hearths 4:2"],
+	["When the last fire in a town goes out, the town is not dead. It is waiting to be called.", "Hearths 5:5"],
+	["The fires went out and we said nothing, for we had been taught to say nothing.", "Ash 1:1"],
+	["Silence was our gift. It became our sin.", "Ash 1:6"],
+	["Ash is what a fire leaves to prove it was there.", "Ash 2:2"],
+	["Light one. It is enough to begin.", "Ash 4:9"],
+	["Keep a coal in a clay cat. Keep it warm in your hands.", "The Blink 1:4"],
+	["If it catches, he is looking.", "The Blink 1:7"],
+	["He is always looking. It is we who blink.", "The Blink 1:9"],
+	["First night out. No roof. I lay on my back and felt nothing looking at me. I was disappointed. Then I slept better than I had in twenty years.", "Brelm's journal, the Plateau, III"],
+	["I ate half of what I carried, and gave the rest to the gulls. Not from virtue. I wanted to know what I would do with less.", "Brelm's journal, the Cliffs, III"],
+	["A woman fed me and would not take my thanks. She said: thank the next one. I have been trying to find the next one ever since.", "Brelm's journal, the Verdant Wastes, II"],
+	["The field came up green in rows. Mine was the crooked row. Nobody minded. Bread does not care who planted it.", "Brelm's journal, the Verdant Wastes, III"],
+	["I climbed back up to see where I had fallen from. It was not very high. It had felt like the top of the world.", "Brelm's journal, the Heights, III"],
+	["If you find a place where nothing is asked of you, count your days there carefully.", "Brelm's journal, the Hollow, I"],
+	["A promise is a heavy thing to carry and a heavier thing to put down. I chose to carry it. My back is better for it, oddly.", "Brelm's journal, the Sealed Stone, III"],
+]
+
+## A trial's own lands carry a page Brelm wrote there (the order of the levels; the waste draws from VERSES).
+const LAND_VERSES := [
+	["I have seen Speeb in pieces all my life, as everyone does. A whisker in the incense. An eye in the mirror. I am leaving because I want to be seen whole, even if it ends me.", "Brelm's journal, the Plateau, I"],
+	["The cliffs answered every cry I made with my own voice. I learned to be quiet. It was the first thing Speeb taught me, and the hardest.", "Brelm's journal, the Cliffs, II"],
+	["I found a crown in the dust and put it on, because no one was there. It was heavy and it pinched. I took it off and felt foolish, and then free.", "Brelm's journal, the Ruins, II"],
+	["I begged for seed and was given it by people who had none to spare. I planted it beside strangers. The Giver watched our hands, not our faces.", "Brelm's journal, the Verdant Wastes, I"],
+	["I had been holding on to something I should have let go, and it was taken from me the fast way.", "Brelm's journal, the Heights, I"],
+	["I got out by stopping. I sat down and said: I do not know the way. The field let me go at once. It had only ever wanted me to say it.", "Brelm's journal, the Fields, III"],
+	["In every mirror I was a better man. Kinder, braver, less tired. I wanted to be him very much. He never once looked back at me.", "Brelm's journal, the Mirror Caves, II"],
+	["I left in the night, cold on purpose. The cold asked something of me. I was grateful to be asked.", "Brelm's journal, the Hollow, III"],
+	["The stone had other oaths on it, scratched by other hands. Some were broken. You could tell which.", "Brelm's journal, the Sealed Stone, II"],
+	["The water was so still I could not tell where it ended. I threw nothing in. I did not want to be the one who made a ripple.", "Brelm's journal, the Silent Lake, II"],
 ]
 
 
@@ -1255,9 +1359,29 @@ func _build_loading() -> void:
 	rule.custom_minimum_size = Vector2(220, 1)
 	rule.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(rule)
-	_load_tip = _label("", 22, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	# The verse: the serif leaned a little, as a hand writes it
+	var lean := FontVariation.new()
+	lean.base_font = serif
+	lean.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.18, 1), Vector2.ZERO)
+	_load_verse = _label("", 25, Color(PALE, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
+	_load_verse.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_load_verse.custom_minimum_size = Vector2(820, 0)
+	_load_verse.add_theme_font_override("font", lean)
+	_load_verse.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(_load_verse)
+	_load_source = _label("", 16, Color(GOLD, 0.75), HORIZONTAL_ALIGNMENT_CENTER)
+	_load_source.add_theme_font_override("font", serif)
+	v.add_child(_load_source)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 26)
+	v.add_child(gap)
+	# The hint, under a small heading of its own, so it reads apart from the verse
+	var head := _label("A WORD FOR THE ROAD", 13, Color(GOLD, 0.55), HORIZONTAL_ALIGNMENT_CENTER)
+	head.add_theme_font_override("font", title_font)
+	v.add_child(head)
+	_load_tip = _label("", 21, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	_load_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_load_tip.custom_minimum_size = Vector2(760, 0)
+	_load_tip.custom_minimum_size = Vector2(760, 56)
 	_load_tip.add_theme_font_override("font", serif)
 	_load_tip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(_load_tip)
@@ -1279,6 +1403,10 @@ func _build_loading() -> void:
 	_load_bar.color = Color(GOLD, 0.8)
 	_load_bar.size = Vector2(0, 3)
 	_load_frame.add_child(_load_bar)
+	_load_music = AudioStreamPlayer.new()
+	_load_music.bus = "Music"
+	_load_music.process_mode = Node.PROCESS_MODE_ALWAYS
+	loading.add_child(_load_music)
 
 
 ## Shows the loading screen and waits until it is really on the screen, so the work that follows
@@ -1289,6 +1417,9 @@ func show_loading(title: String, what := "The land is raised") -> void:
 	_load_tips.shuffle()
 	_load_tip.text = _load_tips.pop_back()
 	_load_tip.modulate.a = 1.0
+	var verse: Array = _verse_for(title)
+	_load_verse.text = "\u201c%s\u201d" % verse[0]
+	_load_source.text = verse[1]
 	_load_t = 0.0
 	_load_goal = 0.0
 	_load_shown = 0.0
@@ -1298,7 +1429,9 @@ func show_loading(title: String, what := "The land is raised") -> void:
 	_load_dots.text = what + "..."
 	_load_dots.set_meta("what", what)
 	_load_pic.texture = _next_load_pic()
+	_load_pic.scale = Vector2.ONE
 	loading.visible = true
+	_start_load_music()
 	loading.modulate.a = 1.0
 	loading.mouse_filter = Control.MOUSE_FILTER_STOP
 	_load_hiding = false
@@ -1325,6 +1458,52 @@ func _next_load_pic() -> Texture2D:
 	return load(have[_load_pic_last])
 
 
+## The verse for this screen: a trial's own page in its land, otherwise one of the verses, never the last one twice.
+static var _verse_last := -1
+
+
+func _verse_for(title: String) -> Array:
+	var i := Game.LEVEL_NAMES.find(title)
+	if i >= 0 and i < LAND_VERSES.size():
+		return LAND_VERSES[i]
+	var k := randi() % VERSES.size()
+	if k == _verse_last:
+		k = (k + 1) % VERSES.size()
+	_verse_last = k
+	return VERSES[k]
+
+
+const LOAD_MUSIC := "res://assets/music/loading.ogg"
+const LOAD_MUSIC_DB := -14.0
+
+
+## The loading piece starts at once at its own soft level (the work behind the screen can hold the game still,
+## but the sound goes on), and only the lift out of the screen fades it.
+func _start_load_music() -> void:
+	if _load_music_tw and _load_music_tw.is_valid():
+		_load_music_tw.kill()
+	if _load_music.stream == null:
+		if not ResourceLoader.exists(LOAD_MUSIC):
+			return
+		var st = load(LOAD_MUSIC)
+		if st is AudioStreamOggVorbis:
+			st.loop = true
+		_load_music.stream = st
+	_load_music.volume_db = LOAD_MUSIC_DB
+	if not _load_music.playing:
+		_load_music.play()
+
+
+func _stop_load_music(t: float) -> void:
+	if not _load_music.playing:
+		return
+	if _load_music_tw and _load_music_tw.is_valid():
+		_load_music_tw.kill()
+	_load_music_tw = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_load_music_tw.tween_property(_load_music, "volume_db", -60.0, t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_load_music_tw.tween_callback(_load_music.stop)
+
+
 func set_loading(what: String) -> void:
 	if loading.visible:
 		_load_dots.text = what + "..."
@@ -1348,6 +1527,9 @@ func _tick_loading(d: float) -> void:
 	var aim := maxf(_load_shown, minf(1.0, _load_goal + minf(0.06, _load_since * 0.012)))
 	_load_shown = move_toward(_load_shown, aim, d * maxf(0.012, (aim - _load_shown) * 4.0))
 	_load_bar.size.x = _load_frame.size.x * _load_shown
+	# The picture draws in slowly, so the screen is never quite still
+	_load_pic.pivot_offset = _load_pic.size * 0.5
+	_load_pic.scale = Vector2.ONE * (1.0 + minf(_load_t, 40.0) * 0.0015)
 	_load_t += d
 	const EVERY := 6.0
 	var into := fmod(_load_t, EVERY)
@@ -1370,6 +1552,7 @@ func hide_loading() -> void:
 	# It lets clicks through at once, and is gone for good even if its fade is cut short
 	loading.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_load_hiding = true
+	_stop_load_music(2.5)
 	var tw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.tween_property(loading, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(func(): loading.visible = false)
