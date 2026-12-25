@@ -21,6 +21,8 @@ var ph := 0.0                ## its gait's phase, 0..1
 var pace := 0.0              ## metres a second, from its owner
 var strike := -1.0           ## 0..1 through a pounce, or -1
 var dead := false            ## fallen: it holds its last pose and is drawn as itself, near or far
+var posed := 0               ## (testing aid) how many times it has been posed
+var _turn := 0
 var climb := false           ## on a wall: its feet go where its gait puts them, with no ground to find
 var far := false
 var skel: Skeleton3D
@@ -1020,10 +1022,19 @@ func tick(delta: float) -> void:
 		f *= clampf(pace / (float(gt.v) * scale.x), 0.45, 2.2)
 	ph = fposmod(ph + delta * f, 1.0)
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	far = cam != null and cam.global_position.distance_to(global_position) > near_m
+	var dist := cam.global_position.distance_to(global_position) if cam else 0.0
+	far = cam != null and dist > near_m
 	visible = not far
 	if far:
 		return
+	# Posing is the dear part (the raid bench, 25 December): out of sight it is not posed at all, and past
+	# half the near distance only every other time
+	_turn += 1
+	if cam and dist > 4.0 * scale.x and not cam.is_position_in_frustum(global_position + Vector3(0, scale.x * .6, 0)):
+		return
+	if dist > near_m * .5 and _turn % 2 == 1:
+		return
+	posed += 1
 	toes.clear()
 	if _feet.size() != _d.legs.size():
 		_feet.clear()
@@ -1192,3 +1203,32 @@ static func rope_mesh() -> ArrayMesh:
 	_rope = ArrayMesh.new()
 	_rope.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
 	return _rope
+
+
+const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol"]
+
+## Under the opening fade: each kind's skins and baked moves loaded, and its near skin, crowd and load drawn
+## once before the eye, so the first one met does not stall the frame while its paint compiles (the raid bench
+## showed a 2 s stall as the first stalker came near). Returns what to free after a frame or two.
+static func warm(parent: Node, at: Vector3) -> Array:
+	var made := []
+	var i := 0
+	for k in KINDS:
+		if not ready_for(k):
+			continue
+		var f := SculptForm.new()
+		parent.add_child(f)
+		f.setup(k, .3)
+		f.global_position = at + Vector3(i * .4 - 1.2, 0, 0)
+		made.append(f)
+		FormCrowd.add(k, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * .3), at + Vector3(i * .4 - 1.2, 0, -.6)), 0.0, 1)
+		i += 1
+	if ready_for("hauler"):
+		var ld := MeshInstance3D.new()
+		ld.mesh = load_mesh()
+		ld.material_override = FormCrowd.skin_material("hauler")
+		parent.add_child(ld)
+		ld.global_position = at + Vector3(0, 0, .6)
+		ld.scale = Vector3.ONE * .2
+		made.append(ld)
+	return made

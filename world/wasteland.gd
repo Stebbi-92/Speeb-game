@@ -1385,6 +1385,7 @@ func _warm_up(force := false) -> void:
 	Arms.flame_jet(self, at, fwd, true)
 	Arms.blast_fx(self, at + fwd * 3.0, 1.5)
 	_w_slam_fx(at, 2.0)
+	var forms := SculptForm.warm(self, at + fwd * 2.0)   # the forms drawn in code: their skins, crowds and paint
 	var wpn = player.weapon
 	if wpn and wpn._flash_mesh:
 		wpn._flash_mesh.visible = true
@@ -1392,6 +1393,9 @@ func _warm_up(force := false) -> void:
 	await get_tree().process_frame
 	if wpn and wpn._flash_mesh:
 		wpn._flash_mesh.visible = false
+	for n in forms:
+		if is_instance_valid(n):
+			n.queue_free()
 	hush = false
 
 

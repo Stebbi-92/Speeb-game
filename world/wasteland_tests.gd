@@ -19005,12 +19005,16 @@ func debug_sculptform() -> void:
 	var gaits := {}
 	var held := 0
 	var slips := 0
+	var posed_was := -1
 	for f in 150:
 		await get_tree().physics_frame
 		if not is_instance_valid(e0) or e0._sculpt == null:
 			break
 		var sf: SculptForm = e0._sculpt
 		gaits[sf.gait] = true
+		if sf.posed == posed_was:
+			continue   # (not posed this frame: off screen, or its other frame further off)
+		posed_was = sf.posed
 		# (not while it is up on another of its pack, or on a rock: its feet are measured against the ground)
 		var stand := e0.global_position.y - float(e0.spec.radius) - terrain.height_at(e0.global_position.x, e0.global_position.z)
 		if f < 30 or sf.far or sf.gait == "strike" or not e0.is_on_floor() or absf(stand) > 0.25 or e0._buried > 0.0:
