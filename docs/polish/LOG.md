@@ -246,3 +246,11 @@ result: **236 pass, 9 fail**.
 - Not fixed, minor: Cinderwick's salt sacks use the trim sheet's "cloth" strip, which that town's sheet paints as its eave.
 - Checks: 45 picked for what changed (the whole suite takes about five hours, longer than the machine stays up). All pass but `newarms`, which fails the same way at 0.42.0 (its blade numbers are stale), and `foes`, which passed on a second run. `kitstream` now waits for the loader's threads before it looks.
 - The raid was not benched with the new stalker against `forms=old`: Stefan chose to release without it.
+
+## 22. Release 0.44.0-alpha (25 December 2026)
+
+- For Stefan's playtest that night. The work since 0.43 (PRs 122 to 142): every foe drawn in code, the foes' voices, darker nights, the towns' day books, farmsteads from the town kits, clear windows up close, the loading screens, the raid's frame work.
+- Reviewed for what would spoil a playtest (crashes, saves, co-op): nothing found. PR 142 leaves no reference to the models it removes.
+- Checks: about 25 picked for what changed, among them oldsaves, update, the co-op joins, greatraid, sculptform, crowd and nights. Results are in the PR.
+- Not measured before the release: the day books' cost and the raid after PR 139 and 142 on Stefan's PC. The last bench: the slowest 1% at 31 fps alone, 46 fps with a co-op guest.
+- Known on main: `kin` expects 37 kin and more have been added; `newarms` has stale blade numbers.
