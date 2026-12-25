@@ -656,19 +656,42 @@ var _toast_queue: Array[String] = []
 var _toast_busy := false
 var _toast_held := false   ## while the title card is up
 var _toast_at := 0
+var _toast_now := false   ## the line up was put there at once (notify_now)
+var _toast_fade: Tween
 
 
 func _toast_next() -> void:
 	if _toast_queue.is_empty():
 		_toast_busy = false
 		return
+	_toast_show(_toast_queue.pop_front(), false)
+
+
+## Puts a line up under the compass now and holds it while it is read.
+func _toast_show(text: String, now: bool) -> void:
 	_toast_busy = true
-	toast.text = _toast_queue.pop_front()
+	_toast_now = now
+	toast.text = text
 	_place_right.call_deferred()
 	_toast_at = Time.get_ticks_msec()
 	_logged("shown", toast.text)
-	create_tween().tween_property(toast, "modulate:a", 1.0, 0.25)
+	if _toast_fade:
+		_toast_fade.kill()
+	if now:
+		toast.modulate.a = 1.0
+	else:
+		_toast_fade = create_tween()
+		_toast_fade.tween_property(toast, "modulate:a", 1.0, 0.25)
 	_toast_hold()
+
+
+## A line that answers something just done (a gun's fire mode turned): shown at once, not after the lines
+## waiting. A line it cuts short goes back to the head of the queue, unless it was such a line itself.
+func notify_now(text: String) -> void:
+	_logged("note", text)
+	if _toast_busy and not _toast_now and toast.text != "" and toast.modulate.a > 0.0:
+		_toast_queue.push_front(toast.text)
+	_toast_show(text, true)
 
 
 ## Waits while the line shown is read, then shows the next, or fades when there is none.
@@ -688,8 +711,11 @@ func _toast_hold() -> void:
 		_toast_next()
 		return
 	_toast_busy = false
-	var tw := create_tween()
-	tw.tween_property(toast, "modulate:a", 0.0, 1.5)
+	_toast_now = false
+	if _toast_fade:
+		_toast_fade.kill()
+	_toast_fade = create_tween()
+	_toast_fade.tween_property(toast, "modulate:a", 0.0, 1.5)
 
 
 func set_prompt(text: String, progress: float) -> void:
