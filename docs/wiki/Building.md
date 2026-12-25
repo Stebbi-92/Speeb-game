@@ -14,15 +14,44 @@ New to a camp, planters, coops or waystones? A tale walks you through each, step
 
 | Opens with | Pieces |
 |---|---|
-| The start | Campfire, Torch, Bedroll, Storage Chest, Workbench, Floor, Timber Wall, Doorway, Door, Roof, Spike Barricade |
-| Light the first fire | Cooking Station, Canvas Tent, Barrel, Window Wall, Stairs, Stone Wall, Table, Chair, Rug |
-| Light the second fire | Bed, Shelf, Oil Lamp, Standing Lamp, Iron Stove, Palisade, Iron Brazier, Strongbox, Watchtower |
-| Light the third fire | Planter Box, Curing Rack, Coop, Feather Bedroll, Anvil, Fellowship Banner, Iron-bound Barricade, Keepsake Shelf |
+| The start | Campfire, Torch, Bedroll, Storage Chest, Workbench, Floor, Timber Wall, Doorway, Door, Roof, Spike Barricade, Pitched Roof, Gable End, Low Wall |
+| Light the first fire | Cooking Station, Canvas Tent, Barrel, Window Wall, Stairs, Stone Wall, Table, Chair, Rug, Railing, Post, Candle Stand, Pawprint Stone |
+| Light the second fire | Bed, Shelf, Oil Lamp, Standing Lamp, Iron Stove, Palisade, Iron Brazier, Strongbox, Watchtower, Iron Fence |
+| Light the third fire | Planter Box, Curing Rack, Coop, Feather Bedroll, Anvil, Fellowship Banner, Iron-bound Barricade, Keepsake Shelf, Fountain |
 | Light the fourth fire | Waystone, Tar Lamp-post |
 | Fell a great one | Trophy Shrine |
 | Fell 3 great ones | Trophy Hall |
 | Light the seventh fire | Lens Lamp, Dome-steel Barricade (the Far Lights) |
 | Light the eighth fire | Long-Hearth, Pelt Bed (the Long-Hearth) |
+| Make the roads about Cinderwick safe | Chimney |
+| Make the roads about the Lantern Well safe | Hanging Lantern |
+| Make the roads about Mourner's Rest safe | Bell Frame |
+| Make the roads about Gallowmere safe | Gargoyle |
+| Make the roads about Shadewell safe | Awning |
+
+## Ways of building
+
+Floors, walls, windows, doorways, doors, roofs, pitched roofs, gable ends, low walls, railings and posts can be built in a town's own way, with its walls, roofs and trim. A camp builds in rough timber; each town shows the fellowship its way the first time the roads about it are **Safe**, and the way is kept after. While building, **X** changes the look of what you build next. Aim at a built piece in another look and press **E** to give it the chosen look, for a quarter of its makings. A look does not change a piece's strength: build it up for that, and a wall built up wears its step along its foot.
+
+| Way | Learned | Look |
+|---|---|---|
+| Camp Timber | The start | Rough timber and thatch: how a camp is built. |
+| Cinderwick Salt-block | Roads about Cinderwick Safe | Cut salt blocks with dressed quoins, black timber frames and a white-crusted roof. |
+| Lantern Well Tarred Board | Roads about the Lantern Well Safe | Black-tarred boards on a rubble footing, under steep oil-dark shingle. |
+| Saint Hesk's Limewash | Roads about Saint Hesk's Crossing Safe | Limewashed walls in the city's way, under steep grey slate. |
+| Quiet Kiln Brick | Roads about the Quiet Kiln Safe | Kiln-fired red brick in uneven courses, under clay pantiles. |
+| Mourner's Rest Limewash | Roads about Mourner's Rest Safe | Pale limewashed stone, low, under thatch weighted with stones. |
+| Gallowmere Basalt | Roads about Gallowmere Safe | Dark basalt rubble and tar-sealed timber, under dark slate. |
+| Saltreach Plank | Roads about Saltreach Safe | Salt-crusted plank walls, with canvas stretched over the roof. |
+| Ember Hollow Coal-stone | Roads about Ember Hollow Safe | Coal-black stone and iron sheet, under rusted corrugated iron. |
+| Last Light Stone | Roads about Last Light Safe | Pale stone rounded by the wind, roofed in lead sheet. |
+| Hearthholm Turf | Roads about Hearthholm Safe | Turf on a stone footing with timber gables, and grass growing on the roof. |
+| Rimefold Lava-stone | Roads about Rimefold Safe | Black lava stone and turf, trimmed in woad blue. |
+| Lens Camp Canvas | Roads about Lens Camp Safe | Canvas over salvaged frames, as under the dead glass towers. |
+| Shadewell Mud Brick | Roads about Shadewell Safe | Mud brick and dark stone, under flat roofs and awnings. |
+| Hanging Town Render | Roads about the Hanging Town Safe | Rendered fronts in turquoise and white, as on the canyon wall. |
+| Stillwater Planking | Roads about Stillwater Safe | Planked like a riverboat's hull, the prows painted. |
+| Hornring Felt | Roads about Hornring Safe | Felt over a lattice, red and saffron, worn by the wind. |
 
 ## Building up
 
@@ -75,6 +104,11 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Roof** | 4 Deadwood | 300 | Sits atop the walls. |
 | **Stairs** | 6 Deadwood | 300 | Up to a roof or a second floor. |
 | **Stone Wall** | 14 Stone, 2 Deadwood | 900 | Slow to build. Slow to fall. |
+| **Pitched Roof** | 5 Deadwood | 300 | Sits on the walls and slopes up across its square; [R] turns it. Set two back to back for a gabled roof, and close each end with gable ends. |
+| **Gable End** | 4 Deadwood | 300 | Stands on a wall's top and closes the side of a pitched roof. [R] turns which end is high. |
+| **Low Wall** | 3 Deadwood | 220 | A wall to the waist, on a floor's edge, for a porch or a yard. You can shoot over it. |
+| **Railing** | 2 Deadwood | 120 | Posts and rails on a floor's edge, so nobody walks off a high floor. |
+| **Post** | 3 Deadwood | 260 | A squared post on a corner of the grid, to hold up a porch roof. |
 
 ## Home
 
@@ -92,6 +126,19 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Long-Hearth** | 16 Stone, 3 Ice Iron, 1 Steppe Horn, 6 Deadwood | 900 | A Frostmark long-fire that never goes out. Cook at it; no forms rise within 30 paces; a base with one is snugger by two. Eighth fire. |
 | **Pelt Bed** | 6 Deadwood, 2 White Pelt, 1 Steppe Wolf Pelt, 1 Steppe Horn | 220 | Sleep here; you wake here if you fall, and rested twenty minutes longer. Eighth fire. |
 
+## Fittings
+
+| Piece | Cost | Strength | Notes |
+|---|---|---|---|
+| **Candle Stand** | 1 Scrap Iron, 1 Lamp Oil | 40 | Candles on an iron stand. A small light for a quiet room. |
+| **Pawprint Stone** | 6 Stone, 1 Bone | 400 | A smooth pale stone with Speeb's pawprint painted on it in gold. Makes a place snug. |
+| **Hanging Lantern** | 2 Scrap Iron, 1 Lamp Oil | 80 | A lantern on an iron bracket, as the Lantern Well hangs them by its doors. A warm light that never wants wood. |
+| **Chimney** | 10 Stone, 2 Deadwood | 400 | A stone stack in Cinderwick's way, for a roof or a floor's corner. Smoke rises from it while a fire or a stove burns within ten paces. |
+| **Bell Frame** | 6 Deadwood, 4 Scrap Iron, 1 Red Iron | 250 | A bell on a timber frame, as at Mourner's Rest. At night it rings when foes come within 40 paces of it, and you hear it within 150. |
+| **Gargoyle** | 8 Stone, 1 Obsidian | 300 | A stone watcher for a roof's edge, carved in Gallowmere's dark way. |
+| **Fountain** | 14 Stone, 2 Scrap Iron | 600 | Water in a round stone basin. Makes a place snug. |
+| **Awning** | 4 Cloth, 3 Deadwood | 150 | Striped cloth on two poles, as over Shadewell's doors. What stands under it keeps out of the rain and the sun. |
+
 ## Defence
 
 | Piece | Cost | Strength | Notes |
@@ -100,6 +147,7 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Palisade** | 12 Deadwood | 650 | Sharpened logs on a floor's edge. Tougher than a wall. |
 | **Iron-bound Barricade** | 8 Deadwood, 3 Red Iron, 2 Scrap Iron | 1100 | Stakes bound in red iron, on a floor's edge. Tougher than a palisade, and it cuts what presses on it. |
 | **Watchtower** | 20 Deadwood, 6 Stone, 2 Scrap Iron | 700 | A lookout on stilts. Foes within 60 paces of it show through walls to anyone near its foot. |
+| **Iron Fence** | 4 Scrap Iron, 2 Stone | 500 | Iron railings on a stone kerb, on a floor's edge. You can see and shoot through it. |
 | **Dome-steel Barricade** | 3 Dome Steel, 6 Scrap Iron, 4 Stone | 2000 | Curved dome plate on a floor's edge. Nearly twice an iron-bound barricade, and it cuts what presses on it. Seventh fire. |
 
 ## Settlers

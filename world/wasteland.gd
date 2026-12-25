@@ -10674,7 +10674,7 @@ func world_data() -> Dictionary:
 	var pcs := {}
 	for pid in pieces:
 		var pc: Dictionary = pieces[pid]
-		pcs[pid] = [pc.kind, pc.pos, pc.yaw, pc.hp, pc.get("open", false), {"name": pc.get("name", ""), "crop": pc.get("crop", ""), "sown": pc.get("sown", 0.0), "fuel": pc.get("fuel", -1.0), "tier": pc.get("tier", 0), "owner": pc.get("owner", ""), "hung": pc.get("hung", []), "flock": pc.get("flock", {})}]
+		pcs[pid] = [pc.kind, pc.pos, pc.yaw, pc.hp, pc.get("open", false), {"name": pc.get("name", ""), "crop": pc.get("crop", ""), "sown": pc.get("sown", 0.0), "fuel": pc.get("fuel", -1.0), "tier": pc.get("tier", 0), "style": pc.get("style", "camp"), "owner": pc.get("owner", ""), "hung": pc.get("hung", []), "flock": pc.get("flock", {})}]
 	var crate_days := {}
 	for id in crates:
 		if int(crates[id].day) > -99:
@@ -10723,7 +10723,7 @@ func apply_world(d: Dictionary) -> void:
 	woodcut.from_data(d.get("fell", {}))
 	for pid in d.get("pieces", {}):
 		var p: Array = d.pieces[pid]
-		builder._w_piece(int(pid), p[0], p[1], p[2], p[3])
+		builder._w_piece(int(pid), p[0], p[1], p[2], p[3], str(p[5].get("style", "camp")) if p.size() > 5 and p[5] is Dictionary else "camp")
 		if p[4]:
 			builder._w_door(int(pid), true)
 		if p.size() > 5 and p[5] is Dictionary:
@@ -11138,16 +11138,16 @@ static func describe(s: String) -> String:
 
 # ================================================================== calls the fellowship shares, passed on to their keepers
 
-func _rq_build(by: int, k: String, p: Vector3, yaw: float, hm := 1.0, paid = null) -> void:
-	builder._rq_build(by, k, p, yaw, hm, paid)
+func _rq_build(by: int, k: String, p: Vector3, yaw: float, hm := 1.0, paid = null, sty := "camp") -> void:
+	builder._rq_build(by, k, p, yaw, hm, paid, sty)
 
 
 func _rq_unbuild(by: int, pid: int) -> void:
 	builder._rq_unbuild(by, pid)
 
 
-func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float) -> void:
-	builder._w_piece(pid, k, p, yaw, hp)
+func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "camp") -> void:
+	builder._w_piece(pid, k, p, yaw, hp, sty)
 	if ready_world:
 		autosave_soon(5.0)
 		if weather and is_instance_valid(player) and p.distance_to(player.global_position) < 40.0:
@@ -11176,6 +11176,16 @@ func _rq_tier(by: int, pid: int, t: int, paid = null, hm := 1.0) -> void:
 
 func _w_tier(pid: int, t: int, hp: float) -> void:
 	builder._w_tier(pid, t, hp)
+	if ready_world:
+		autosave_soon(5.0)
+
+
+func _rq_style(by: int, pid: int, s: String, paid = null) -> void:
+	builder._rq_style(by, pid, s, paid)
+
+
+func _w_style(pid: int, s: String) -> void:
+	builder._w_style(pid, s)
 	if ready_world:
 		autosave_soon(5.0)
 

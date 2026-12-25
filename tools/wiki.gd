@@ -96,6 +96,10 @@ func _build_rungs() -> String:
 		for k in r.pieces:
 			names.append(Items.PIECES[k].name)
 		t += "| %s | %s |\n" % [WBuildTiers.need_text(r.need) if not r.need.is_empty() else "The start", ", ".join(names)]
+	t += "\n## Ways of building\n\nFloors, walls, windows, doorways, doors, roofs, pitched roofs, gable ends, low walls, railings and posts can be built in a town's own way, with its walls, roofs and trim. A camp builds in rough timber; each town shows the fellowship its way the first time the roads about it are **Safe**, and the way is kept after. While building, **X** changes the look of what you build next. Aim at a built piece in another look and press **E** to give it the chosen look, for a quarter of its makings. A look does not change a piece's strength: build it up for that, and a wall built up wears its step along its foot.\n\n| Way | Learned | Look |\n|---|---|---|\n"
+	for st in WBuildStyles.ORDER:
+		var sd: Dictionary = WBuildStyles.STYLES[st]
+		t += "| %s | %s | %s |\n" % [sd.name, "The start" if st == "camp" else "Roads about %s Safe" % WBuildStyles.town_name(str(sd.town)), sd.text]
 	t += "\n## Building up\n\nLook at a wall, window, doorway or floor and press **E** to build it up a step.\n\n| Step | Strength | Cost | Opens with |\n|---|---|---|---|\n"
 	for m in WBuildTiers.MATERIALS:
 		t += "| %s | x%s | %s | %s |\n" % [m.name, str(m.hp), _cost(m.cost) if not m.cost.is_empty() else "", WBuildTiers.need_text(m.need) if not m.need.is_empty() else "The start"]

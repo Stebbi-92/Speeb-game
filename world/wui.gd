@@ -665,6 +665,9 @@ func _input(e: InputEvent) -> void:
 	elif e.is_action_pressed("reload") and w.builder.active and _panel == null:
 		w.builder.turn()
 		accept_event()
+	elif e.is_action_pressed("swap_gun") and w.builder.active and _panel == null:
+		w.builder.next_style()
+		accept_event()
 	elif _panel_name in ["talk", "meet"] and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9 \
 			and is_instance_valid(_talk_keys) and _talk_keys.is_inside_tree():
 		# Number keys choose what to say
@@ -1044,8 +1047,11 @@ func set_build_bar(k: String, sel: int) -> void:
 	var pc: Dictionary = Items.PIECES[k]
 	var prev: String = Items.PIECES[Items.PIECE_ORDER[w.builder.step(sel, -1)]].name
 	var next: String = Items.PIECES[Items.PIECE_ORDER[w.builder.step(sel, 1)]].name
-	_build_title.text = "%s" % pc.name
-	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a wall or floor: build it up to stone, then iron[/color][/center]" % [cost_bb(w.skills.cost(pc.cost)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact")]
+	var look := ""
+	if WBuildStyles.takes(k):
+		look = "    [%s] the look: %s" % [Game.key_text("swap_gun"), WBuildStyles.name_of(w.builder.style_for(k))]
+	_build_title.text = "%s" % pc.name if not WBuildStyles.takes(k) or w.builder.style_for(k) == "camp" else "%s, %s" % [pc.name, WBuildStyles.name_of(w.builder.style_for(k))]
+	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a wall or floor: build it up to stone, then iron%s[/color][/center]" % [cost_bb(w.skills.cost(pc.cost)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), look]
 
 
 # ------------------------------------------------------------------ the pack, and making things
@@ -5710,8 +5716,57 @@ func _draw_build_guide() -> void:
 		side.add_child(_wrap("Not yet: %s." % WBuildTiers.why(w, chosen), 16, LOCKED_C, 220))
 	_stat(side, "Strength", str(int(pcs.hp)), clampf(float(pcs.hp) / 900.0, 0.05, 1.0))
 	side.add_child(_cost_line(w.skills.cost(pcs.cost)))
+	if WBuildStyles.takes(chosen):
+		side.add_child(_style_box(chosen))
 	if chosen in WBuilder.UPGRADES:
 		side.add_child(_upgrade_box(chosen))
+
+
+## Under a frame piece in the build guide: the look it will be built in, with the ways learned to step through
+## (each town's way is learned when its roads are Safe), and what the rest wait on.
+func _style_box(k: String) -> Control:
+	var box := RichTip.new()
+	box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.mouse_default_cursor_shape = Control.CURSOR_HELP
+	box.tooltip_text = "Ways of building"
+	var known: Array = WBuildStyles.known(w)
+	var lines: Array = []
+	for st in WBuildStyles.ORDER:
+		var why := WBuildStyles.why(w, st)
+		if why == "":
+			lines.append("[color=#dccca8]%s[/color]  %s" % [WBuildStyles.name_of(st), WBuildStyles.STYLES[st].text])
+		else:
+			lines.append("[color=#8d877b]%s: %s[/color]" % [WBuildStyles.name_of(st), why])
+	box.bb = "\n".join(lines) + "\n[color=#9e988c][%s] while building changes the look. [%s] on a built piece gives it the look chosen, for a quarter of its makings.[/color]" % [Game.key_text("swap_gun"), Game.key_text("interact")]
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(v)
+	var head := _label("The look  (?)", UiKit.LABEL, GOLD)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(head)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var cur: String = w.builder.style_for(k)
+	var go := func(d: int):
+		w.builder.next_style(d)
+		_redraw()
+	var lb := _btn("‹", func(): go.call(-1), UiKit.BODY, PALE)
+	lb.disabled = known.size() <= 1
+	row.add_child(lb)
+	var nm := _label(WBuildStyles.name_of(cur), UiKit.LABEL, PALE)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(nm)
+	var rb := _btn("›", func(): go.call(1), UiKit.BODY, PALE)
+	rb.disabled = known.size() <= 1
+	row.add_child(rb)
+	v.add_child(row)
+	var t := _wrap("%d of %d ways learned. A town teaches its way when its roads are Safe." % [known.size(), WBuildStyles.ORDER.size()], UiKit.SMALL, DIM, 220)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(t)
+	return box
 
 
 ## The pieces the build guide lists: those of the chosen group, or with something typed, every piece
@@ -5813,6 +5868,19 @@ func set_upgrade_tip(k: String, t: int) -> void:
 	_up_sig = bb
 	_up_tip.text = "[center]%s[/center]" % bb if bb != "" else ""
 	_up_tip.visible = bb != ""
+
+
+## The tip under the crosshair when [E] on the aimed piece would give it the look chosen.
+func set_restyle_tip(k: String, st: String) -> void:
+	if _up_tip == null:
+		return
+	var bb := "[color=#dccca8]Build it in the %s way[/color]\nCosts  %s      [color=#9e988c][%s] give it the look[/color]" % [
+		WBuildStyles.name_of(st), cost_bb(w.skills.cost(WBuildStyles.restyle_cost(k))), Game.key_text("interact")]
+	if bb == _up_sig:
+		return
+	_up_sig = bb
+	_up_tip.text = "[center]%s[/center]" % bb
+	_up_tip.visible = true
 
 
 ## A tip that can be coloured: BBCode, shown in the tooltip's own frame.
