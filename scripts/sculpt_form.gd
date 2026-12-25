@@ -21,6 +21,7 @@ var ph := 0.0                ## its gait's phase, 0..1
 var pace := 0.0              ## metres a second, from its owner
 var strike := -1.0           ## 0..1 through a pounce, or -1
 var dead := false            ## fallen: it holds its last pose and is drawn as itself, near or far
+var climb := false           ## on a wall: its feet go where its gait puts them, with no ground to find
 var far := false
 var skel: Skeleton3D
 var mesh: MeshInstance3D
@@ -113,6 +114,200 @@ static func stalker() -> Dictionary:
 			"strike": {"v": 0.0, "f": 1.0 / 1.6, "duty": 1.0, "off": [0, 0, 0, 0]}}}
 
 
+## Bone Hauler: the oil carters, who hauled the Lantern Well's barrels up to the beacons and kept hauling when
+## the carts were stopped. A massive figure of bones bound with ash, leaning into its load: great shoulder plates,
+## a cage of ribs, a heavy skull low on its neck, and long arms of paired bones. It drags its sledge of barrels
+## (SculptForm.load_mesh) by a rope over its shoulder, and sets it down before it charges.
+## arms: chains the pose reaches with its hands (not walked on).
+static func hauler() -> Dictionary:
+	var B := [["body", "", Vector3(0, 1.12, 0)], ["pelvis", "body", Vector3(0, 1.12, 0)], ["spine", "pelvis", Vector3(0, 1.4, .06)],
+		["chest", "spine", Vector3(0, 1.72, .22)], ["neck", "chest", Vector3(0, 1.92, .42)], ["head", "neck", Vector3(0, 2.0, .56)],
+		["jaw", "head", Vector3(0, 1.92, .62)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	cap.call("pelvis", Vector3(-.17, 1.13, 0), Vector3(.17, 1.13, 0), .13, .13, 1)
+	cap.call("pelvis", Vector3(0, 1.1, -.05), Vector3(0, 1.4, .05), .13, .11)
+	cap.call("spine", Vector3(0, 1.38, .04), Vector3(0, 1.7, .2), .11, .14)
+	var y := 1.2
+	while y < 1.85:   # the spine's knuckles stand out of the back
+		var bz := -.08 + (y - 1.2) * .35
+		cap.call("pelvis" if y < 1.42 else ("spine" if y < 1.68 else "chest"), Vector3(0, y, bz), Vector3(0, y, bz), .055, .055, 1)
+		y += .09
+	cap.call("chest", Vector3(0, 1.6, .25), Vector3(0, 1.82, .3), .24, .26)
+	for i in 6:   # the cage of ribs
+		var ry := 1.92 - i * .085
+		for s in [-1.0, 1.0]:
+			cap.call("chest", Vector3(s * .06, ry + .04, .02), Vector3(s * .33, ry, .22), .035, .032, 1)
+			cap.call("chest", Vector3(s * .33, ry, .22), Vector3(s * .12, ry - .07, .52), .032, .026, 1)
+	cap.call("neck", Vector3(0, 1.85, .34), Vector3(0, 1.98, .54), .085, .075)
+	cap.call("head", Vector3(0, 2.03, .54), Vector3(0, 2.02, .62), .14, .12, 1)
+	cap.call("head", Vector3(0, 1.97, .63), Vector3(0, 1.93, .7), .08, .06, 1)
+	cap.call("jaw", Vector3(0, 1.9, .58), Vector3(0, 1.86, .7), .075, .055, 1)
+	cap.call("head", Vector3(-.085, 2.075, .7), Vector3(.085, 2.075, .7), .032, .032, 1)   # the brow
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .056, 2.02, .715), Vector3(s * .056, 2.02, .715), .042, .042, 2)   # the sockets, black
+		cap.call("head", Vector3(s * .056, 2.02, .74), Vector3(s * .056, 2.02, .74), .024, .024, 3, true)   # eyes
+		cap.call("head", Vector3(s * .1, 1.95, .66), Vector3(s * .08, 1.93, .71), .03, .022, 1)   # cheekbones
+		for t in 3:
+			var tx: float = s * (.015 + t * .02)
+			cap.call("jaw", Vector3(tx, 1.89, .72 - t * .015), Vector3(tx, 1.86, .725 - t * .015), .011, .004, 7, true)
+	var legs := []
+	var arms := []
+	for s in [-1.0, 1.0]:
+		var S := "L" if s < 0 else "R"
+		B.append(["thigh" + S, "pelvis", Vector3(s * .2, 1.1, 0)])
+		B.append(["shin" + S, "thigh" + S, Vector3(s * .24, .6, .1)])
+		B.append(["foot" + S, "shin" + S, Vector3(s * .25, .12, -.02)])
+		cap.call("thigh" + S, Vector3(s * .2, 1.1, 0), Vector3(s * .24, .62, .1), .075, .06, 1)
+		cap.call("thigh" + S, Vector3(s * .2, 1.06, -.06), Vector3(s * .23, .7, 0), .13, .085)
+		cap.call("thigh" + S, Vector3(s * .212, .95, -.04), Vector3(s * .216, .89, -.03), .155, .15, 4, true)   # bound with rope (never melted in: between ash and rope the paint would pass through bone, tar and eye)
+		cap.call("shin" + S, Vector3(s * .24, .6, .1), Vector3(s * .24, .6, .1), .085, .085, 1)
+		cap.call("shin" + S, Vector3(s * .248, .4, .01), Vector3(s * .25, .35, 0), .08, .078, 4, true)
+		cap.call("shin" + S, Vector3(s * .225, .58, .08), Vector3(s * .235, .14, -.02), .04, .035, 1)
+		cap.call("shin" + S, Vector3(s * .265, .58, .08), Vector3(s * .27, .14, -.02), .035, .03, 1)
+		cap.call("shin" + S, Vector3(s * .25, .52, .03), Vector3(s * .25, .22, -.04), .07, .045)
+		cap.call("foot" + S, Vector3(s * .25, .12, -.04), Vector3(s * .25, .04, .18), .075, .06, 1)
+		for d in [-1.0, 0.0, 1.0]:
+			cap.call("foot" + S, Vector3(s * .25 + d * .045, .04, .2), Vector3(s * .25 + d * .05, .02, .3), .028, .016, 1, true)
+		legs.append({"chain": ["thigh" + S, "shin" + S, "foot" + S], "home": Vector2(s * .25, .2), "up": Vector3(0, .1, -.22),
+			"pole": Vector3(0, 0, 1), "lift": .14, "end": Vector3(s * .25, .02, .2)})
+		B.append(["arm" + S, "chest", Vector3(s * .4, 1.84, .24)])
+		B.append(["fore" + S, "arm" + S, Vector3(s * .52, 1.42, .3)])
+		B.append(["hand" + S, "fore" + S, Vector3(s * .54, 1.02, .36)])
+		cap.call("arm" + S, Vector3(s * .38, 1.86, .2), Vector3(s * .4, 1.86, .2), .13, .12, 1)   # great shoulder plates of bone
+		cap.call("arm" + S, Vector3(s * .4, 1.84, .24), Vector3(s * .52, 1.42, .3), .085, .065, 1)
+		cap.call("arm" + S, Vector3(s * .42, 1.78, .2), Vector3(s * .5, 1.5, .26), .11, .07)
+		cap.call("arm" + S, Vector3(s * .45, 1.66, .23), Vector3(s * .47, 1.6, .245), .125, .12, 4, true)
+		cap.call("fore" + S, Vector3(s * .5, 1.42, .3), Vector3(s * .52, 1.04, .36), .04, .035, 1)
+		cap.call("fore" + S, Vector3(s * .535, 1.2, .33), Vector3(s * .54, 1.15, .34), .062, .062, 4, true)
+		cap.call("fore" + S, Vector3(s * .55, 1.42, .3), Vector3(s * .57, 1.04, .36), .035, .03, 1)
+		cap.call("fore" + S, Vector3(s * .52, 1.42, .3), Vector3(s * .52, 1.42, .3), .07, .07, 1)
+		cap.call("hand" + S, Vector3(s * .54, 1.02, .36), Vector3(s * .55, .9, .4), .07, .055, 1)
+		for d in [-1.0, 0.0, 1.0]:
+			cap.call("hand" + S, Vector3(s * .55 + d * .035, .9, .4), Vector3(s * .56 + d * .04, .78, .44), .02, .012, 1, true)
+		arms.append({"chain": ["arm" + S, "fore" + S, "hand" + S], "end": Vector3(s * .56, .78, .44)})
+	return {"key": "hauler", "warn": Color("e2402a"), "cell": .028, "k": .05, "sigma": .035, "bones": B, "caps": C, "legs": legs, "arms": arms,
+		# (its plod is drawn for the game's 2.8 m/s at its size; it runs only when it charges)
+		"run_at": 5.0, "gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.0, "duty": .6, "off": [0, .5]},
+			"walk": {"v": 1.8, "f": .9, "duty": .66, "off": [0, .5]},
+			"run": {"v": 6.0, "f": 2.0, "duty": .35, "off": [0, .5]},
+			"strike": {"v": 0.0, "f": 1.0 / 1.8, "duty": 1.0, "off": [0, 0]}}}
+
+
+static func hauler_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary, hands: Array) -> Array:
+	var a := ph_ * TAU
+	match g:
+		"stand":
+			add["body"] = Vector3(0, -.06, 0)
+			add["chest"] = Vector3(0, .015 * sin(a * 2.0), 0)
+			rot["head"] = Vector3(0, .25 * sin(a), 0)
+			rot["spine"] = Vector3(.12, 0, 0)
+			hands.append_array([[0, Vector3(-.5, .95, .5), Vector3(-1, 0, -.5)], [1, Vector3(.5, .95, .5), Vector3(1, 0, -.5)]])
+		"walk":
+			add["body"] = Vector3(0, -.035 * cos(a * 2.0) - .08, 0)
+			rot["body"] = Vector3(0, 0, .05 * sin(a))
+			rot["spine"] = Vector3(.14, 0, 0)   # leaning into the load
+			rot["chest"] = Vector3(.04, .08 * sin(a), 0)
+			rot["head"] = Vector3(-.12, 0, 0)
+			# the rope over the right shoulder, the left hand on it below
+			hands.append_array([[1, Vector3(.34, 1.62, .5), Vector3(1, -.6, -.3)], [0, Vector3(.16, 1.36, .62), Vector3(-1, -.6, 0)]])
+		"run":
+			add["body"] = Vector3(0, -.06 * cos(a * 2.0) - .14, 0)
+			rot["body"] = Vector3(0, 0, .06 * sin(a))
+			rot["spine"] = Vector3(.28, 0, 0)
+			rot["chest"] = Vector3(.08, .14 * sin(a), 0)
+			rot["head"] = Vector3(-.3, 0, 0)
+			hands.append_array([[0, Vector3(-.5, 1.1 + .15 * sin(a), .5 + .45 * sin(a)), Vector3(-1, 0, -1)],
+				[1, Vector3(.5, 1.1 - .15 * sin(a), .5 - .45 * sin(a)), Vector3(1, 0, -1)]])
+		"strike":
+			# both fists up over the skull, then down on what is before it
+			var up := _sm(0, .45, ph_) * (1.0 - _sm(.5, .6, ph_))
+			var down := _sm(.5, .6, ph_) * (1.0 - _sm(.75, 1.0, ph_))
+			add["body"] = Vector3(0, -.1 * up - .25 * down, 0)
+			rot["spine"] = Vector3(-.25 * up + .6 * down, 0, 0)
+			rot["head"] = Vector3(.2 * up - .4 * down, 0, 0)
+			var hy := 1.0 + 1.6 * up - .6 * down
+			var hz := .4 + .1 * up + .9 * down
+			hands.append_array([[0, Vector3(-.12, hy, hz), Vector3(-1, 0, -.4)], [1, Vector3(.12, hy, hz), Vector3(1, 0, -.4)]])
+	return []
+
+
+## Tar Crawler: the marsh children Agathe could not reach, still climbing up out of the tar. A low body of wet,
+## shining tar that drips from the belly, lumps of it on the back, six small eyes, and eight long legs, each
+## ending in small fingers. Its eyes are the marsh's warning hue.
+## A leg with no foot (nofoot) reaches its tip to the ground itself.
+static func crawler() -> Dictionary:
+	var B := [["body", "", Vector3(0, .42, 0)], ["abdomen", "body", Vector3(0, .46, -.3)], ["head", "body", Vector3(0, .4, .34)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 2, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	cap.call("body", Vector3(0, .42, .28), Vector3(0, .44, -.05), .17, .2)
+	cap.call("abdomen", Vector3(0, .48, -.12), Vector3(0, .47, -.6), .27, .17)
+	cap.call("head", Vector3(0, .41, .3), Vector3(0, .38, .48), .12, .08)
+	for i in 6:   # drips under the belly
+		var x := (1.0 if i % 2 else -1.0) * (.04 + i * .02)
+		var z := .1 - i * .11
+		cap.call("body" if i < 3 else "abdomen", Vector3(x, .3, z), Vector3(x * 1.2, .14 + i * .01, z - .02), .04, .012)
+	for i in 5:   # lumps on the back
+		var p := Vector3(sin(i * 2.3) * .12, .7 - i * .02, -.2 - i * .08)
+		cap.call("abdomen", p, p, .05 + (i % 2) * .02, .05)
+	for e in [[-.05, .46, .48, .024], [.05, .46, .48, .024], [-.09, .44, .44, .017], [.09, .44, .44, .017], [-.03, .5, .45, .014], [.03, .5, .45, .014]]:
+		var p := Vector3(e[0], e[1], e[2])
+		cap.call("head", p, p, e[3], e[3], 3, true)
+	var legs := []
+	var off := []
+	for i in 4:
+		for s in [-1.0, 1.0]:
+			var S := ("L" if s < 0 else "R") + str(i)
+			var z := .22 - i * .16
+			var hip := Vector3(s * .17, .46, z)
+			var knee := Vector3(s * .55, .78, z * 1.5 + .02)
+			var tip := Vector3(s * .86, 0, z * 1.9 + .05)
+			B.append(["fem" + S, "body" if i < 3 else "abdomen", hip])
+			B.append(["tib" + S, "fem" + S, knee])
+			B.append(["tip" + S, "tib" + S, tip])
+			cap.call("fem" + S, hip, knee, .06, .042)
+			cap.call("tib" + S, knee, knee, .052, .052)
+			cap.call("tib" + S, knee, tip, .04, .014)
+			for d in [-1.0, 0.0, 1.0]:   # small fingers
+				cap.call("tip" + S, tip, Vector3(tip.x + s * .02, 0, tip.z + d * .035 + .02), .01, .004, 2, true)
+			legs.append({"chain": ["fem" + S, "tib" + S, "tip" + S], "home": Vector2(tip.x, tip.z), "up": Vector3.ZERO,
+				"pole": Vector3(s * .4, 1, 0), "lift": .16, "end": tip, "nofoot": true})
+			off.append(((i + (1 if s > 0 else 0)) % 2) * .5 + i * .04)
+	var still := []
+	for o in off:
+		still.append(0)
+	return {"key": "crawler", "warn": Color("8fcb3a"), "cell": .021, "k": .045, "sigma": .03, "bones": B, "caps": C, "legs": legs,
+		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.0, "duty": .6, "off": off},
+			"walk": {"v": 1.1, "f": 1.5, "duty": .58, "off": off},
+			"run": {"v": 3.2, "f": 3.0, "duty": .5, "off": off},
+			"strike": {"v": 0.0, "f": 1.0 / 1.6, "duty": 1.0, "off": still}}}
+
+
+static func crawler_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	var feet := []
+	rot["abdomen"] = Vector3(.04 * sin(a * 2.0), 0, 0)
+	match g:
+		"stand":
+			add["body"] = Vector3(0, .015 * sin(a * 2.0), 0)
+			rot["head"] = Vector3(0, .3 * sin(a), 0)
+		"walk", "run":
+			add["body"] = Vector3(0, .012 * cos(a * 4.0), 0)
+			rot["body"] = Vector3(0, 0, .03 * sin(a * 2.0))
+			rot["abdomen"] = Vector3(.04 * sin(a * 2.0), .08 * sin(a), 0)
+		"strike":
+			# it rears, the fore legs up, and lashes down with them
+			var rear := _sm(0, .3, ph_) * (1.0 - _sm(.75, 1.0, ph_))
+			var lash := _sm(.4, .5, ph_) * (1.0 - _sm(.55, .8, ph_))
+			rot["body"] = Vector3(-.5 * rear + .25 * lash, 0, 0)
+			add["body"] = Vector3(0, .12 * rear, .2 * lash)
+			for i in 8:
+				feet.append([.1 * rear + .35 * lash, .55 * rear - .4 * lash] if i < 2 else [0, 0])
+	return feet
+
+
 static func _sm(a: float, b: float, x: float) -> float:
 	var t := clampf((x - a) / (b - a), 0.0, 1.0)
 	return t * t * (3.0 - 2.0 * t)
@@ -161,7 +356,7 @@ static func stalker_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary
 static func data(k: String) -> Dictionary:
 	if _kinds.has(k):
 		return _kinds[k]
-	var d: Dictionary = stalker()
+	var d: Dictionary = hauler() if k == "hauler" else (crawler() if k == "crawler" else stalker())
 	var names := []
 	var parent := []
 	var rest_g := []
@@ -184,7 +379,17 @@ static func data(k: String) -> Dictionary:
 		for i in idx.size():
 			var to: Vector3 = rest_g[idx[i + 1]] if i + 1 < idx.size() else l.end
 			axis[idx[i]] = (to - rest_g[idx[i]]).normalized()
+		if l.get("nofoot", false):
+			axis[idx[2]] = axis[idx[1]]   # its tip goes on the way the leg points
 		l["len"] = [rest_g[idx[1]].distance_to(rest_g[idx[0]]), rest_g[idx[2]].distance_to(rest_g[idx[1]])]
+	for l in d.get("arms", []):
+		var idx := []
+		for n in l.chain:
+			idx.append(names.find(n))
+		l["idx"] = idx
+		for i in idx.size():
+			var to: Vector3 = rest_g[idx[i + 1]] if i + 1 < idx.size() else l.end
+			axis[idx[i]] = (to - rest_g[idx[i]]).normalized()
 	for i in names.size():
 		if axis[i] == null:
 			var kid := parent.find(i)
@@ -216,7 +421,12 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 	glob.resize(n)
 	var rot := {}
 	var add := {}
-	var feet := stalker_pose(ph_, g, rot, add)
+	var hands := []   # [arm, where its hand goes, which way its elbow bows], in its own space
+	var feet: Array
+	match str(d.key):
+		"hauler": feet = hauler_pose(ph_, g, rot, add, hands)
+		"crawler": feet = crawler_pose(ph_, g, rot, add)
+		_: feet = stalker_pose(ph_, g, rot, add)
 	for i in n:
 		var nm: String = names[i]
 		var t := Transform3D(Basis.IDENTITY, d.rest_l[i] + add.get(nm, Vector3.ZERO))
@@ -250,14 +460,20 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 			toe = fix.call(li, toe, down and (feet.size() <= li or feet[li][1] <= 0.0), q)
 		if toes != null:
 			toes.append([toe, S > 0.0 and p < gt.duty])
-		var curl := minf(1.0, y * 6.0)
-		var ankle: Vector3 = toe + l.up + Vector3(0, .03 * curl, .05 * curl)
-		_reach(d, l.idx, ankle, l.pole, toe, loc, glob)
+		if l.get("nofoot", false):
+			_reach(d, l.idx, toe, l.pole, Vector3.INF, loc, glob)
+		else:
+			var curl := minf(1.0, y * 6.0)
+			var ankle: Vector3 = toe + l.up + Vector3(0, .03 * curl, .05 * curl)
+			_reach(d, l.idx, ankle, l.pole, toe, loc, glob)
 		li += 1
+	for h in hands:
+		var arm: Dictionary = d.arms[h[0]]
+		_reach(d, arm.idx, h[1], h[2], Vector3.INF, loc, glob)
 
 
 ## A chain of three bones reaches: the first two set the ankle where it is asked (the knee bowed toward pole),
-## the third points at the toe. Then the chain's kin below follow.
+## the third points at the toe (or, given none, goes on the way the second points). Then the chain's kin below follow.
 static func _reach(d: Dictionary, idx: Array, target: Vector3, pole: Vector3, toe: Vector3, loc: Array, glob: Array) -> void:
 	var H: Vector3 = glob[idx[0]].origin
 	var L1: float = d.rest_g[idx[1]].distance_to(d.rest_g[idx[0]])
@@ -272,7 +488,7 @@ static func _reach(d: Dictionary, idx: Array, target: Vector3, pole: Vector3, to
 	var E := H + u * dist
 	_aim(d, idx[0], K - H, loc, glob)
 	_aim(d, idx[1], E - K, loc, glob)
-	_aim(d, idx[2], toe - E, loc, glob)
+	_aim(d, idx[2], (toe - E) if toe != Vector3.INF else (E - K), loc, glob)   # (no toe: the end goes on straight)
 
 
 static func _aim(d: Dictionary, i: int, dir: Vector3, loc: Array, glob: Array) -> void:
@@ -341,7 +557,7 @@ func tick(delta: float) -> void:
 	var g := "stand"
 	if strike >= 0.0:
 		g = "strike"
-	elif pace > 2.4:
+	elif pace > float(_d.get("run_at", 2.4)):
 		g = "run"
 	elif pace > 0.25:
 		g = "walk"
@@ -372,7 +588,8 @@ func tick(delta: float) -> void:
 ## A foot held where it was set while it is down (let go if the body has gone too far from it), carried
 ## from where it lifted to its new mark while it swings, and set on the ground under it either way.
 func _fix(li: int, toe: Vector3, down: bool, q: float) -> Vector3:
-	if not is_inside_tree():
+	if not is_inside_tree() or climb:
+		_feet[li] = [null, null]
 		return toe
 	var st: Array = _feet[li]
 	var at := toe + Vector3(0, _ground(toe), 0)
@@ -383,7 +600,7 @@ func _fix(li: int, toe: Vector3, down: bool, q: float) -> Vector3:
 		if Vector2(own.x - toe.x, own.z - toe.z).length() > 0.22:
 			st[0] = global_transform * at   # stretched too far: set down again under it
 			own = at
-		own.y = at.y
+		own.y = toe.y + _ground(own)   # the ground where it is held, not where the stride would have put it
 		st[1] = own
 		return own
 	st[0] = null
@@ -415,3 +632,113 @@ func head_at() -> Vector3:
 	if _glob.size() <= i:
 		return global_position
 	return global_transform * (_glob[i] as Transform3D) * Vector3(0, .02, .1)
+
+
+## Where one of its arms' hands is, in the world (the Bone Hauler's rope hangs from its right, arm 1).
+func hand_at(arm: int) -> Vector3:
+	var a: Array = _d.get("arms", [])
+	if arm >= a.size() or _glob.size() < _d.names.size():
+		return global_transform * Vector3(0, 1.6, .3)
+	var i: int = a[arm].idx[2]
+	return global_transform * (_glob[i] as Transform3D) * Vector3(0, -.1, 0)
+
+
+static var _load: ArrayMesh
+
+## The Bone Hauler's load: a sledge of the Lantern Well's barrels on two runners, its front at +z, painted like
+## the forms (wood, iron hoops). Made once, from plain shapes.
+static func load_mesh() -> ArrayMesh:
+	if _load:
+		return _load
+	var st := []   # [mesh, material, place]
+	for sx in [-1.0, 1.0]:
+		var r := BoxMesh.new()
+		r.size = Vector3(.1, .12, 1.7)
+		st.append([r, 5, Transform3D(Basis.IDENTITY, Vector3(sx * .42, .06, 0))])
+		var tip := BoxMesh.new()   # the runners turn up at the front
+		tip.size = Vector3(.1, .1, .3)
+		st.append([tip, 5, Transform3D(Basis.from_euler(Vector3(-.6, 0, 0)), Vector3(sx * .42, .13, .92))])
+	var deck := BoxMesh.new()
+	deck.size = Vector3(1.0, .07, 1.5)
+	st.append([deck, 5, Transform3D(Basis.IDENTITY, Vector3(0, .15, 0))])
+	for b in [[-.25, -.38], [.25, -.38], [0.0, .3]]:
+		var c := CylinderMesh.new()
+		c.top_radius = .24
+		c.bottom_radius = .24
+		c.height = .62
+		c.radial_segments = 18
+		st.append([c, 5, Transform3D(Basis.IDENTITY, Vector3(b[0], .5, b[1]))])
+		for hy in [.3, .7]:
+			var h := CylinderMesh.new()
+			h.top_radius = .252
+			h.bottom_radius = .252
+			h.height = .05
+			h.radial_segments = 18
+			st.append([h, 6, Transform3D(Basis.IDENTITY, Vector3(b[0], hy, b[1]))])
+	var lie := CylinderMesh.new()   # one fallen on its side
+	lie.top_radius = .22
+	lie.bottom_radius = .22
+	lie.height = .6
+	lie.radial_segments = 18
+	st.append([lie, 5, Transform3D(Basis.from_euler(Vector3(PI / 2, 0, 1.2)), Vector3(-.05, .43, -.45))])
+	var pos := PackedVector3Array()
+	var nrm := PackedVector3Array()
+	var idx := PackedInt32Array()
+	var c0 := PackedFloat32Array()
+	var c1 := PackedFloat32Array()
+	for e in st:
+		var a: Array = (e[0] as PrimitiveMesh).get_mesh_arrays()
+		var t: Transform3D = e[2]
+		var base := pos.size()
+		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		for v in vs.size():
+			var p := t * vs[v]
+			var n := (t.basis * ns[v]).normalized()
+			pos.append(p)
+			nrm.append(n)
+			c0.append_array([p.x, p.y, p.z, float(e[1])])
+			c1.append_array([n.x, n.y, n.z, clampf(.55 + p.y * .8, .55, 1.0)])   # darker low down, between the barrels
+		for i in (a[Mesh.ARRAY_INDEX] as PackedInt32Array):
+			idx.append(base + i)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = pos
+	arr[Mesh.ARRAY_NORMAL] = nrm
+	arr[Mesh.ARRAY_INDEX] = idx
+	arr[Mesh.ARRAY_CUSTOM0] = c0
+	arr[Mesh.ARRAY_CUSTOM1] = c1
+	_load = ArrayMesh.new()
+	_load.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+	return _load
+
+
+static var _rope: ArrayMesh
+
+## A length of rope a metre long, from its foot (y 0) up, to be stretched between two points.
+static func rope_mesh() -> ArrayMesh:
+	if _rope:
+		return _rope
+	var c := CylinderMesh.new()
+	c.top_radius = .025
+	c.bottom_radius = .025
+	c.height = 1.0
+	c.radial_segments = 6
+	c.rings = 1
+	var a: Array = c.get_mesh_arrays()
+	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var c0 := PackedFloat32Array()
+	var c1 := PackedFloat32Array()
+	for v in vs.size():
+		vs[v].y += .5
+		c0.append_array([vs[v].x, vs[v].y * 3.0, vs[v].z, 4.0])
+		c1.append_array([ns[v].x, ns[v].y, ns[v].z, 1.0])
+	a[Mesh.ARRAY_VERTEX] = vs
+	a[Mesh.ARRAY_CUSTOM0] = c0
+	a[Mesh.ARRAY_CUSTOM1] = c1
+	a[Mesh.ARRAY_TANGENT] = null
+	a[Mesh.ARRAY_TEX_UV] = null
+	_rope = ArrayMesh.new()
+	_rope.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+	return _rope

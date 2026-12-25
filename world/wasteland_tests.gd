@@ -18973,21 +18973,25 @@ func debug_uishots() -> void:
 	get_tree().quit()
 
 
-## Testing aid: the Ash Stalker drawn in code (SculptForm). Near, it wears its sculpted skin and its feet hold
+## Testing aid: a form drawn in code (SculptForm; the Ash Stalker, or foe=brute / foe=spider). Near, it wears its sculpted skin and its feet hold
 ## still on the ground while down; far, the crowd draws it in one MultiMesh; its hidden head still rides its skull.
 func debug_sculptform() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	_debug_open()
 	await get_tree().create_timer(0.5).timeout
+	var foe := "rusher"   # foe=brute (the Bone Hauler) or foe=spider (the Tar Crawler)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("foe="):
+			foe = a.substr(4)
 	var near: Array = []
 	var far: Array = []
 	for i in 3:
-		var e = _spawn_near("rusher", player.global_position + Vector3(0, 0, -14), 1.0, 3.0, true)
+		var e = _spawn_near(foe, player.global_position + Vector3(0, 0, -14), 1.0, 3.0, true)
 		if e:
 			near.append(e)
 	for i in 5:
-		var e = _spawn_near("rusher", player.global_position + Vector3(0, 0, -70), 1.0, 6.0, true)
+		var e = _spawn_near(foe, player.global_position + Vector3(0, 0, -70), 1.0, 6.0, true)
 		if e:
 			far.append(e)
 	var built := near.all(func(e): return e._sculpt != null and e._sculpt.mesh.mesh != null and e._sculpt.mesh.skin != null)
@@ -19007,7 +19011,9 @@ func debug_sculptform() -> void:
 			break
 		var sf: SculptForm = e0._sculpt
 		gaits[sf.gait] = true
-		if f < 30 or sf.far or sf.gait == "strike" or not e0.is_on_floor():
+		# (not while it is up on another of its pack, or on a rock: its feet are measured against the ground)
+		var stand := e0.global_position.y - float(e0.spec.radius) - terrain.height_at(e0.global_position.x, e0.global_position.z)
+		if f < 30 or sf.far or sf.gait == "strike" or not e0.is_on_floor() or absf(stand) > 0.25:
 			down_was.clear()
 			continue
 		for li in sf.toes.size():
@@ -19030,6 +19036,9 @@ func debug_sculptform() -> void:
 	await get_tree().process_frame
 	var far_hidden := far.filter(func(e): return is_instance_valid(e) and e._sculpt and e._sculpt.far and not e._sculpt.visible).size()
 	var head_ok := is_instance_valid(e0) and not e0.head.visible and e0.head.global_position.distance_to(e0._sculpt.head_at()) < 0.3
+	var loads := near.filter(func(e): return is_instance_valid(e) and e._load != null and e._load.visible).size()
+	var rope_ok := near.all(func(e): return not is_instance_valid(e) or e._rope == null or not e._rope.visible or e._rope.global_position.distance_to(e._load.global_transform * Vector3(0, 0.15, 0.9)) < 0.05)
+	print("SCULPTLOAD loads=%d rope=%s" % [loads, rope_ok])
 	print("SCULPTFORM built=%s near=%d far=%d far_hidden=%d crowd=%d head=%s moved=%.1f gaits=%s drift=%.3f slips=%d/%d ground=%.3f" % [built, near.size(), far.size(),
 		far_hidden, FormCrowd.drawn, head_ok, moved, ",".join(gaits.keys()), drift, slips, held, worst_h])
 	# A far one slain falls as itself (still, shown), and the crowd lets it go

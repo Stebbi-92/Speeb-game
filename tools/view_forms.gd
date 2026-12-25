@@ -8,6 +8,8 @@ var forms: Array[SculptForm] = []
 var cam: Camera3D
 var t := 0.0
 var step := 0
+var H := 1.0   ## how big the kind is, to frame it
+var ropes: Array = []   ## the hauler's: [form, rope, load]
 
 
 func _init() -> void:
@@ -26,6 +28,7 @@ func _init() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = float(OS.get_environment("EXPOSURE")) if OS.get_environment("EXPOSURE") != "" else 1.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	w.add_child(we)
@@ -47,13 +50,26 @@ func _init() -> void:
 	var kind := OS.get_environment("KIND")
 	if kind == "":
 		kind = "stalker"
+	H = float({"hauler": 2.0, "crawler": 1.25}.get(kind, 1.0))
 	for i in 5:
 		var f := SculptForm.new()
 		w.add_child(f)
 		f.setup(kind, 1.12)
-		f.position = Vector3((i - 2) * 1.5, 0, -i * 0.7)
-		f.pace = [0.0, 1.0, 1.0, 5.0, 5.0][i]
+		f.position = Vector3((i - 2) * 1.5, 0, -i * 0.7) * H
+		f.pace = [0.0, 1.0, 1.0, 5.0, 5.0][i] * (0.75 if kind == "hauler" else 1.0)
 		forms.append(f)
+		if kind == "hauler" and f.pace > 0.0 and f.pace < 2.0:
+			var ld := MeshInstance3D.new()
+			ld.mesh = SculptForm.load_mesh()
+			ld.material_override = FormCrowd.skin_material(kind)
+			w.add_child(ld)
+			ld.scale = Vector3.ONE * 1.12
+			ld.position = f.position + Vector3(0, 0, -3.3)
+			var rp := MeshInstance3D.new()
+			rp.mesh = SculptForm.rope_mesh()
+			rp.material_override = ld.material_override
+			w.add_child(rp)
+			ropes.append([f, rp, ld])
 	cam = Camera3D.new()
 	cam.fov = 50
 	w.add_child(cam)
@@ -62,19 +78,23 @@ func _init() -> void:
 func _process(delta: float) -> bool:
 	t += delta
 	if step == 0:
-		cam.look_at_from_position(Vector3(4.2, 1.9, 4.6), Vector3(0, 0.45, -1.4))
+		cam.look_at_from_position(Vector3(4.2, 1.9, 4.6) * H, Vector3(0, 0.45, -1.4) * H)
 	for f in forms:
 		f.tick(1.0 / 30.0)
+	for r in ropes:
+		var front: Vector3 = r[2].global_transform * Vector3(0, 0.15, 0.9)
+		var d: Vector3 = r[0].hand_at(1) - front
+		r[1].global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.from_scale(Vector3(1.12, d.length(), 1.12)), front)
 	var out := OS.get_environment("OUT")
 	if out == "":
 		out = "/tmp/forms"
 	if t > 1.0 and step == 0:
 		root.get_texture().get_image().save_png(out + "_near.png")
-		cam.look_at_from_position(forms[1].global_position + Vector3(1.5, 0.75, 1.1), forms[1].global_position + Vector3(0, 0.5, 0.1))
+		cam.look_at_from_position(forms[1].global_position + Vector3(1.5, 0.75, 1.1) * H, forms[1].global_position + Vector3(0, 0.5, 0.1) * H)
 		step = 1
 	elif t > 1.6 and step == 1:
 		root.get_texture().get_image().save_png(out + "_close.png")
-		cam.look_at_from_position(Vector3(4.2, 1.9, 4.6), Vector3(0, 0.45, -1.4))
+		cam.look_at_from_position(Vector3(4.2, 1.9, 4.6) * H, Vector3(0, 0.45, -1.4) * H)
 		SculptForm.near_m = 1.0
 		step = 2
 	elif t > 2.4 and step == 2:

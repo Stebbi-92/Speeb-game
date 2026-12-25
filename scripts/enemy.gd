@@ -1045,6 +1045,13 @@ func _coil_tick() -> void:
 
 ## Eight legs about a dark abdomen, the head carried low in front.
 func _build_spider() -> void:
+	if SculptForm.ready_for("crawler"):
+		# Drawn in code: wet tar, eight legs with small fingers, six eyes in the marsh's warning hue
+		_body_node = Node3D.new()
+		add_child(_body_node)
+		head.reparent(_body_node, false)
+		_sculpt_body(float(spec.size), "crawler", -float(spec.radius) / float(spec.size))
+		return
 	head.position = Vector3(0, 0.1, 0.25)
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = head.fur.darkened(0.85)
@@ -1901,6 +1908,10 @@ func _build_cat() -> void:
 	var torso: Node3D
 	if kind == "rusher" and SculptForm.ready_for("stalker"):
 		torso = _sculpt_body(s)   # drawn in code: its own charred hide, with its own ember cracks
+	elif kind == "brute" and SculptForm.ready_for("hauler"):
+		torso = _sculpt_body(s, "hauler")   # drawn in code: bones bound with ash and rope, its load behind it
+		if spec.get("trait", "") != "stampede":
+			_make_load.call_deferred()
 	else:
 		torso = _panther_body(s, coat)
 	# Cracks of ember along the spine: the mark of a lesser form
@@ -1921,7 +1932,7 @@ func _build_cat() -> void:
 		for mi in torso.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).material_override = gold
 		fur = gold
-	if kind == "brute":
+	if kind == "brute" and not _sculpt:
 		# Plates of bone over the shoulders
 		var bone := StandardMaterial3D.new()
 		bone.albedo_color = Color(0.82, 0.78, 0.68)
@@ -2100,14 +2111,15 @@ func _panther_body(s: float, coat: Color) -> Node3D:
 ## its head (where a head-shot lands).
 var _sculpt: SculptForm
 var _tick_dt := 0.0   ## the time this think covered (summed when far, slowed with the foes' time), for its legs
-const SCULPT_K := 1.12    ## its size to the lesser's
+const SCULPT_K := {"stalker": 1.12, "hauler": 0.82, "crawler": 1.15}    ## each form's size to the lesser's
 
 
-func _sculpt_body(s: float) -> Node3D:
+## floor: where the ground is below the body node, which it stands on.
+func _sculpt_body(s: float, k := "stalker", floor_y := -0.74) -> Node3D:
 	_sculpt = SculptForm.new()
 	_body_node.add_child(_sculpt)
-	_sculpt.setup("stalker", SCULPT_K * s)
-	_sculpt.position = Vector3(0, -0.74 * s, 0)
+	_sculpt.setup(k, float(SCULPT_K[k]) * s)
+	_sculpt.position = Vector3(0, floor_y * s, 0)
 	_sculpt.ground_at = func(x: float, z: float) -> float:
 		var tr = level.get("terrain")
 		var feet := global_position.y - float(spec.radius)
@@ -2120,9 +2132,70 @@ func _sculpt_body(s: float) -> Node3D:
 func _sculpt_tick(pace: float) -> void:
 	_sculpt.pace = pace
 	_sculpt.strike = (1.0 - _pounce / maxf(_pounce_total, 0.01)) * 0.42 if _pounce > 0.0 else -1.0
+	if kind == "spider":
+		# Up a wall it climbs face first, its legs on the wall before it
+		var up := is_on_wall() and velocity.y > 1.0 and not is_on_floor()
+		_sculpt.climb = up
+		_sculpt.rotation.x = lerpf(_sculpt.rotation.x, -1.15 if up else 0.0, minf(1.0, _tick_dt * 8.0))
 	_sculpt.tick(_tick_dt)
 	if not _sculpt.far:
 		head.position = _body_node.to_local(_sculpt.head_at())
+	if _load:
+		_haul_tick()
+
+
+## The Bone Hauler's load (bible: "a massive figure built of bones, dragging a load... it sets its load down
+## before it charges"): a sledge of barrels on a rope from its right hand. Let go when it marks a charge, it lies
+## where it fell; the hauler takes it up again when it comes back by it, done charging.
+var _load: MeshInstance3D
+var _rope: MeshInstance3D
+var _load_held := true
+const LOAD_ROPE := 2.1   ## from the hand to the sledge's front, at size 1 of the form
+
+
+func _make_load() -> void:
+	var k := _sculpt.scale.x
+	_load = MeshInstance3D.new()
+	_load.mesh = SculptForm.load_mesh()
+	_load.material_override = FormCrowd.skin_material("hauler")
+	_load.top_level = true
+	_load.visibility_range_end = 90.0
+	add_child(_load)
+	_load.scale = Vector3.ONE * k
+	var back := -global_transform.basis.z.normalized()
+	_load.global_position = _ground_under(global_position + back * (LOAD_ROPE + 1.2) * k)
+	_load.rotation.y = rotation.y
+	_rope = MeshInstance3D.new()
+	_rope.mesh = SculptForm.rope_mesh()
+	_rope.material_override = _load.material_override
+	_rope.top_level = true
+	_rope.visibility_range_end = 60.0
+	add_child(_rope)
+
+
+func _ground_under(p: Vector3) -> Vector3:
+	return Vector3(p.x, float(_sculpt.ground_at.call(p.x, p.z)), p.z)
+
+
+func _haul_tick() -> void:
+	var k := _sculpt.scale.x
+	if _pounce > 0.0 and _pounce_kind == "charge" or _charge > 0.0 or not _alive:
+		_load_held = false   # it sets its load down
+	elif not _load_held and global_position.distance_to(_load.global_position) < (LOAD_ROPE + 1.6) * k:
+		_load_held = true
+	var hand: Vector3 = _sculpt.hand_at(1) if not _sculpt.far else global_transform * Vector3(0.3 * k, 1.5 * k - float(spec.radius), 0.3 * k)
+	if _load_held:
+		var to := Vector3(hand.x - _load.global_position.x, 0, hand.z - _load.global_position.z)
+		var reach := (LOAD_ROPE + 0.85) * k   # the rope, and the sledge from its middle to its front
+		if to.length() > reach:
+			_load.global_position = _ground_under(_load.global_position + to.normalized() * (to.length() - reach))
+		if to.length() > 0.2:
+			_load.rotation.y = lerp_angle(_load.rotation.y, atan2(to.x, to.z), minf(1.0, _tick_dt * 3.0))
+	_rope.visible = _load_held
+	if _load_held:
+		var front := _load.global_transform * Vector3(0, 0.15, 0.9)
+		var d := hand - front
+		_rope.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.from_scale(Vector3(k, d.length(), k)), front)
 
 
 func _pan_play(g: String) -> void:
@@ -3112,6 +3185,8 @@ func _topple(way := "crumple", bones := false) -> void:
 		_sculpt.dead = true   # the legs go slack where they were, and it falls as itself, never handed to the crowd
 		_sculpt.far = false
 		_sculpt.visible = true
+	if _rope:
+		_rope.visible = false   # the rope falls from its hand; the load stays where it lies
 	var side := 1.0 if way != "back" else -1.0
 	var roll := clampf(_flinch.y * 2.0, -0.5, 0.5)
 	var axis := "rotation:x"

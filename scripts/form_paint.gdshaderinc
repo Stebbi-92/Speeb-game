@@ -33,7 +33,7 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
  float b30 = (1.0 - smoothstep(0.06, 0.16, px*(30.0))), b80 = (1.0 - smoothstep(0.06, 0.16, px*(80.0))), b200 = (1.0 - smoothstep(0.06, 0.16, px*(200.0))), b11 = (1.0 - smoothstep(0.06, 0.16, px*(11.0)));
  float occ = r_o;
  float top = clamp(n.y*0.5+0.5, 0.0, 1.0);
- float m = floor(r_m + 0.5 + (r_m > 0.01 && r_m < 1.99 && fract(r_m) > 0.001 ? (fbm(p*24.0) - 0.5)*0.7 : 0.0));
+ float m = floor(r_m + 0.5 + (r_m > 0.01 && r_m < 1.99 && fract(r_m) > 0.001 ? (fbm(p*24.0) - 0.5)*1.1 + (vn(p*95.0) - 0.5)*0.4 : 0.0));   // a ragged, torn edge, never the mesh's own
  pEm = vec3(0); pMetal = 0.0; pH = 0.0;
  vec3 flatC;
  if (m < 0.5) {            // ash hide
