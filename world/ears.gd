@@ -3,7 +3,7 @@ extends Node
 ## The pilgrim's ears in the waste (docs/gunshot_acoustics.md, "Hearing"). Guns that are extremely loud in real
 ## life (about 161 dB peak and up) give the ears a dose with each shot: one's own, or another pilgrim's close by.
 ## Past a point the ears ring for a while, and the world comes through dulled until it fades. What is worn in the
-## Ears slot stops most of the dose, and dulls (or, the electronic pair, sharpens) all else as long as it is worn.
+## Ears slot stops most of the dose, and shapes all else as the real thing does as long as it is worn (_mix).
 ## Each pilgrim's ears are their own: worked out here from the shots already heard, nothing is sent.
 ## With "Ears ring after loud guns" off in Settings (Game.ear_ringing) the ears never ring; what is worn still works.
 
@@ -37,6 +37,14 @@ var dose := 0.0
 var ring := 0.0            ## seconds of ringing left
 var ring_len := 0.0        ## how long this ringing was at its longest (the fade is measured on it)
 var _tone: AudioStreamPlayer
+var _hiss_p: AudioStreamPlayer
+var duck := 0.0            ## how far the electronic pair's microphones are shut down now, 1 fully, 0 not
+var _duck_hold := 0.0
+const CUT_NEAR := 30.0     ## a shot this close shuts the microphones fully ...
+const CUT_FAR := 300.0     ## ... and from this far not at all (a suppressed one from a third as far)
+const CUT_DB := -24.0      ## shut down, the world comes through the cups alone
+const CUT_HOLD := 0.06     ## held shut this long after the shot ...
+const CUT_BACK := 0.3      ## ... then back up over this long
 
 
 ## The ears of the level's pilgrim, made on first need.
@@ -52,9 +60,31 @@ static func of(lvl: Node) -> WEars:
 
 ## A shot was heard: gun g, suppressed or not, from `at` (null: one's own).
 static func shot(lvl: Node, g: String, quiet: bool, at) -> void:
-	if not Game.wasteland or lvl == null or not is_instance_valid(lvl) or quiet or not DOSE.has(g):
+	if not Game.wasteland or lvl == null or not is_instance_valid(lvl):
+		return
+	of(lvl).cut_out(quiet, at)
+	if quiet or not DOSE.has(g):
 		return
 	of(lvl).heard(float(DOSE[g]), at)
+
+
+## The electronic pair's microphones shut down at any shot loud enough at the ear (real ones clamp anything over
+## about 82 dB, which even a far or suppressed shot is), and come back up a moment later (_mix).
+func cut_out(quiet: bool, at) -> void:
+	if not worn().has("mic"):
+		return
+	var depth := 1.0
+	if at != null:
+		var p = level.get("player")
+		if p == null or not is_instance_valid(p):
+			return
+		var far := (CUT_FAR * (0.3 if quiet else 1.0))
+		depth = 1.0 - smoothstep(CUT_NEAR, far, (p as Node3D).global_position.distance_to(at))
+	elif quiet:
+		depth = 0.7
+	if depth > duck:
+		duck = depth
+		_duck_hold = CUT_HOLD
 
 
 func heard(weight: float, at) -> void:
@@ -97,57 +127,142 @@ func _process(delta: float) -> void:
 	if ring <= 0.0:
 		ring_len = 0.0
 	var k := ringing()
-	_mix(worn(), k)
+	var w := worn()
+	if _duck_hold > 0.0:
+		_duck_hold -= delta
+	else:
+		duck = maxf(0.0, duck - delta / CUT_BACK)
+	if not w.has("mic"):
+		duck = 0.0
+	_mix(w, k)
+	_hiss(w.has("mic"))
 	_ring_tone(k)
 
 
 ## The buses as the ears hear them: what is worn, and the ringing over it.
+## Passive protection (plugs and muffs) takes off each band as its makers measured it: little at the lows, most at
+## the highs, so the world goes dull and boomy (ATT_HZ, the piece's "att"). The electronic pair hears the world
+## through its own microphones instead: a narrow band (about 150 Hz to 6 kHz), brought up by its gain, and shut
+## down for a moment by each shot (cut_out); the shot itself comes through the cups, as with plain muffs. Music is not heard through the ears, but plugs and muffs
+## dull it a little so it sits with the rest.
 func _mix(w: Dictionary, k: float) -> void:
-	var hz := minf(float(w.get("hz", 20000.0)), lerpf(20000.0, 1200.0, k))
-	var db := float(w.get("db", 0.0)) - 10.0 * k
+	var ring_hz := lerpf(20000.0, 1200.0, k)
+	var ring_db := -10.0 * k
+	var mic: Dictionary = w.get("mic", {})
+	var att: Array = w.get("att", [])
 	for b in BUSES:
-		var bdb := db
-		if b == "Guns":
-			bdb += float(w.get("guns_db", 0.0))
-		elif b in ["World", "Creatures"]:
-			bdb += float(w.get("boost_db", 0.0))
-		set_bus(b, hz, bdb)
+		var eq: Array = []
+		var lo := 0.0
+		var hi := ring_hz
+		var db := ring_db
+		if not att.is_empty():
+			var depth := DEPTH * (MUSIC_DEPTH if b == "Music" else 1.0)
+			if not mic.is_empty() and b in MIC_BUSES:
+				# Through the microphones: the band they pass, their gain, and the duck after a shot
+				lo = float(mic.lo)
+				hi = minf(hi, float(mic.hi))
+				db += float(mic.gain_db) + CUT_DB * self.duck
+			elif not mic.is_empty() and b == "Music":
+				pass   # the microphones do not hear the music, and the cups do not shut it out
+			else:
+				eq = att.map(func(x): return -float(x) * depth)
+		set_bus(b, hi, db, eq, lo)
 
 
-## Puts the ears' low pass and level on a bus, adding them the first time; off when they would do nothing.
-static func set_bus(bus: String, hz: float, db: float) -> void:
+## The octave bands the protection's attenuation is given at, and the EQ10 band each lands on (31 Hz to 16 kHz).
+const ATT_HZ := [125, 250, 500, 1000, 2000, 4000, 8000]
+const EQ_BAND := [2, 3, 4, 5, 6, 7, 8]
+## The game's sound is already squeezed into a narrow range (a 165 dB shot and a quiet step both play near full),
+## so the measured attenuation is applied at this share of its dB: the shape is as measured, the depth playable.
+const DEPTH := 0.5
+const MUSIC_DEPTH := 0.3
+const MIC_BUSES := ["World", "Creatures", "Voices"]
+
+
+## Puts the ears' effects on a bus, adding them the first time; each is off when it would do nothing.
+## hz: the low pass (ringing, or the microphones' top); db: the level; eq: the dB taken off at ATT_HZ;
+## lo: the high pass (the microphones' bottom, 0 for none).
+static func set_bus(bus: String, hz: float, db: float, eq: Array = [], lo := 0.0) -> void:
 	var i := AudioServer.get_bus_index(bus)
 	if i < 0:
 		return
-	var lp: AudioEffectLowPassFilter = null
-	var amp: AudioEffectAmplify = null
-	var lpi := -1
-	var ampi := -1
+	var fx := {}
 	for j in AudioServer.get_bus_effect_count(i):
-		var fx := AudioServer.get_bus_effect(i, j)
-		if fx.resource_name != TAG:
-			continue
-		if fx is AudioEffectLowPassFilter:
-			lp = fx
-			lpi = j
-		elif fx is AudioEffectAmplify:
-			amp = fx
-			ampi = j
-	if lp == null:
-		if hz >= 19000.0 and absf(db) < 0.05:
+		var e := AudioServer.get_bus_effect(i, j)
+		if e.resource_name == TAG:
+			fx[e.get_class()] = j
+	if not fx.has("AudioEffectEQ10"):
+		if hz >= 19000.0 and absf(db) < 0.05 and eq.is_empty() and lo <= 0.0:
 			return   # bare ears and quiet: nothing to add yet
-		lp = AudioEffectLowPassFilter.new()
-		lp.resource_name = TAG
-		AudioServer.add_bus_effect(i, lp)
-		lpi = AudioServer.get_bus_effect_count(i) - 1
-		amp = AudioEffectAmplify.new()
-		amp.resource_name = TAG
-		AudioServer.add_bus_effect(i, amp)
-		ampi = lpi + 1
+		# Added in this order, after what the bus already has: the cups, the microphones' band, the level
+		for e in [AudioEffectEQ10.new(), AudioEffectHighPassFilter.new(), AudioEffectLowPassFilter.new(), AudioEffectAmplify.new()]:
+			e.resource_name = TAG
+			AudioServer.add_bus_effect(i, e)
+			fx[e.get_class()] = AudioServer.get_bus_effect_count(i) - 1
+	var q: AudioEffectEQ10 = AudioServer.get_bus_effect(i, fx.AudioEffectEQ10)
+	for n in q.get_band_count():
+		q.set_band_gain_db(n, 0.0)
+	if not eq.is_empty():
+		for n in EQ_BAND.size():
+			q.set_band_gain_db(EQ_BAND[n], float(eq[n]))
+		q.set_band_gain_db(0, float(eq[0]) * 0.8)   # below 125 Hz the cups hold back less still
+		q.set_band_gain_db(1, float(eq[0]) * 0.9)
+		q.set_band_gain_db(9, float(eq[-1]))
+	AudioServer.set_bus_effect_enabled(i, fx.AudioEffectEQ10, not eq.is_empty())
+	var hp: AudioEffectHighPassFilter = AudioServer.get_bus_effect(i, fx.AudioEffectHighPassFilter)
+	hp.cutoff_hz = maxf(lo, 20.0)
+	AudioServer.set_bus_effect_enabled(i, fx.AudioEffectHighPassFilter, lo > 0.0)
+	var lp: AudioEffectLowPassFilter = AudioServer.get_bus_effect(i, fx.AudioEffectLowPassFilter)
 	lp.cutoff_hz = hz
+	AudioServer.set_bus_effect_enabled(i, fx.AudioEffectLowPassFilter, hz < 19000.0)
+	var amp: AudioEffectAmplify = AudioServer.get_bus_effect(i, fx.AudioEffectAmplify)
 	amp.volume_db = db
-	AudioServer.set_bus_effect_enabled(i, lpi, hz < 19000.0)
-	AudioServer.set_bus_effect_enabled(i, ampi, absf(db) >= 0.05)
+	AudioServer.set_bus_effect_enabled(i, fx.AudioEffectAmplify, absf(db) >= 0.05)
+
+
+## The microphones' own faint hiss while the electronic pair is on, as a cheap circuit has in a quiet place.
+func _hiss(on: bool) -> void:
+	if not on:
+		if _hiss_p and _hiss_p.playing:
+			_hiss_p.stop()
+		return
+	if _hiss_p == null:
+		_hiss_p = AudioStreamPlayer.new()
+		_hiss_p.stream = hiss()
+		_hiss_p.bus = "World"   # on the microphones' line, so it ducks with them after a shot
+		_hiss_p.volume_db = HISS_DB
+		add_child(_hiss_p)
+	if not _hiss_p.playing:
+		_hiss_p.play()
+
+
+const HISS_DB := -40.0
+static var _hiss_wav: AudioStreamWAV
+
+## Two seconds of soft noise, the highs and lows taken off (a circuit's hiss, not wind), looping without a seam.
+static func hiss() -> AudioStreamWAV:
+	if _hiss_wav:
+		return _hiss_wav
+	var rate := 22050
+	var n := rate * 2
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var a := 0.0
+	var b := 0.0
+	for i in n:
+		a = lerpf(a, rng.randf_range(-1.0, 1.0), 0.55)   # off the very top
+		b = lerpf(b, a, 0.02)                              # and the low rumble out
+		data.encode_s16(i * 2, int(clampf(a - b, -1.0, 1.0) * 9000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_end = n
+	_hiss_wav = w
+	return w
 
 
 ## The ringing itself: a thin tone near 5 kHz that wavers a little, loudest as it starts, gone in the last third.
