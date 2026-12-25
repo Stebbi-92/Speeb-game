@@ -15,6 +15,7 @@ extends RefCounted
 ## Hearthholm: the great turf hall built round the hot spring.
 ## Rimefold: the ice-iron forge, open to the town under its turf roof.
 ## The Hanging Town: the mirror-fire on its crag of red rock, a stair cut up to it, a rope bridge to the lookout.
+## Shadewell: the dark stone cistern under its mesa of rock, turquoise awnings over the rim.
 
 const MARKS := {
 	"lanternwell": 8.5,
@@ -26,6 +27,7 @@ const MARKS := {
 	"hearthholm": 8.0,
 	"rimefold": 6.0,
 	"hanging": 8.5,
+	"shadewell": 7.0,
 }
 
 const T := WTownKit.T
@@ -88,6 +90,8 @@ static func build(w, k: String, n: Node3D, fb: StaticBody3D, rr: RandomNumberGen
 			_ice_forge(w, k, n, fb, m, rr)
 		"hanging":
 			_mirror_fire(w, k, n, fb, m, rr)
+		"shadewell":
+			_cistern(w, k, n, fb, m, rr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m.commit(WTownKit.mats(k))
 	mi.name = "Mark"
@@ -1412,3 +1416,117 @@ static func _mirror_fire(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.
 		m.cbox(Transform3D(Basis(), pc + (e[0] as Vector3) + Vector3(0, ptop + 0.25, 0)), Vector3((e[1] as Vector3).x, 0.5, (e[1] as Vector3).z), 0.03, "quoin2", rr.randf(), "front")
 	m.cbox(Transform3D(Basis(), pc + Vector3(-0.5, ptop + 1.6, -0.5)), Vector3(0.1, 3.2, 0.1), 0.02, "beam", rr.randf())
 	m.cbox(Transform3D(Basis(), pc + Vector3(-0.5, ptop + 2.85, -0.05)), Vector3(0.03, 0.6, 0.9), 0.005, "boards_a", rr.randf())
+
+
+# ------------------------------------------------------------------ Shadewell
+
+## The cistern: a great round drum of dark stone, its rim two metres up, a stair to it from the town. Inside,
+## dark water stands a little below the rim, and a stair goes down the inner face to a ledge where the town
+## draws water, with a bucket and rope there. Behind it the mesa rises as a mass of rock, and turquoise striped
+## awnings on poles shade the rim. Water stains run down the stone.
+static func _cistern(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.Mesher, rr: RandomNumberGenerator) -> void:
+	var N := 20
+	var R := 3.4
+	var Ri := 2.75
+	var rim := 2.0
+	var lo := 0.0
+	for p in ring_pts(N, R):
+		lo = minf(lo, float(w._ground_under(n, p)))
+	lo -= 0.3
+	# the drum: its outer face, its inner face, the rim's top, all of the wall picture (dark stone)
+	m.col = Color(0.5, 0.5, 0.54)   # (the town's mud-brick picture, darkened to the cistern's old dark stone)
+	revolve(m, fb, N, [Vector2(R, lo), Vector2(R, 0.8), Vector2(R - 0.02, rim)], "wall", -10.0, rim, 0.65)
+	revolve(m, fb, N, [Vector2(Ri, 0.9), Vector2(Ri, rim)], "wall", -10.0, 0.0, 0.1)
+	m.col = Color(0.58, 0.57, 0.6)
+	var a0 := ring_pts(N, R + 0.08)
+	var a1 := ring_pts(N, Ri - 0.08)
+	for i in N:
+		var p := [(a0[i] as Vector3) + Vector3(0, rim, 0), (a0[i + 1] as Vector3) + Vector3(0, rim, 0), (a1[i + 1] as Vector3) + Vector3(0, rim, 0), (a1[i] as Vector3) + Vector3(0, rim, 0)]
+		m.cbox(Transform3D(Basis(Vector3.UP, (i + 0.5) * TAU / N - PI / N + PI / N), ((p[0] as Vector3) + (p[1] as Vector3) + (p[2] as Vector3) + (p[3] as Vector3)) * 0.25 + Vector3(0, 0.06, 0)),
+			Vector3(2.0 * (R + Ri) * 0.5 * sin(PI / N) + 0.06, 0.14, R - Ri + 0.16), 0.03, "quoin" if i % 2 else "quoin2", rr.randf())
+		# the rim, walked on: a box over each face's width
+		var th := i * TAU / N
+		var mid := Vector3(sin(th), 0, cos(th)) * (R + Ri) * 0.5
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(2.0 * R * sin(PI / N) + 0.05, rim - lo, R - Ri + 0.1)
+		cs.shape = bs
+		cs.position = mid + Vector3(0, (rim + lo) * 0.5, 0)
+		cs.rotation.y = th
+		fb.add_child(cs)
+	m.col = Color.WHITE
+	# the water, and a floor under it (a wader stands in it to the knee)
+	var water := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = Ri
+	cm.bottom_radius = Ri
+	cm.height = 0.04
+	cm.radial_segments = N
+	water.mesh = cm
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.06, 0.12, 0.13)
+	wm.roughness = 0.04
+	wm.metallic = 0.3
+	water.material_override = wm
+	water.position = Vector3(0, 1.2, 0)
+	n.add_child(water)
+	var fcs := CollisionShape3D.new()
+	var fcy := CylinderShape3D.new()
+	fcy.radius = Ri
+	fcy.height = 1.0
+	fcs.shape = fcy
+	fcs.position = Vector3(0, 0.4, 0)
+	fb.add_child(fcs)
+	# the stair up the front, from the town to the rim
+	m.col = Color(0.58, 0.57, 0.6)
+	var steps := 7
+	for i in steps:
+		var y := (i + 1) * rim / steps
+		var z := R + 0.25 + (steps - 1 - i) * 0.32
+		var g := minf(float(w._ground_under(n, Vector3(0, 0, z))), 0.0) - 0.2
+		m.cbox(Transform3D(Basis(), Vector3(0, (y + g) * 0.5, z)), Vector3(1.4, y - g, 0.34), 0.02, "quoin" if i % 2 else "quoin2", rr.randf())
+		WTownKit.fb_box(fb, Vector3(1.4, y - g, 0.34), Vector3(0, (y + g) * 0.5, z))
+	# the inner stair down to the drawing ledge, at the back
+	for i in 4:
+		var y := rim - (i + 1) * 0.17
+		var x := -0.9 + i * 0.45
+		m.cbox(Transform3D(Basis(), Vector3(x, (y + 0.9) * 0.5, -Ri + 0.4)), Vector3(0.46, y - 0.9, 0.8), 0.02, "quoin2", rr.randf())
+		WTownKit.fb_box(fb, Vector3(0.46, y - 0.9, 0.8), Vector3(x, (y + 0.9) * 0.5, -Ri + 0.4))
+	m.cbox(Transform3D(Basis(), Vector3(1.25, 0.9 + 0.15, -Ri + 0.45)), Vector3(1.1, 0.3, 0.9), 0.03, "quoin", rr.randf())
+	WTownKit.fb_box(fb, Vector3(1.1, 0.3, 0.9), Vector3(1.25, 1.05, -Ri + 0.45))
+	m.col = Color.WHITE
+	barrel(m, fb, Vector3(1.5, 1.2, -Ri + 0.4), Color(0.8, 0.75, 0.68), rr)
+	m.cbox(Transform3D(Basis(), Vector3(1.0, 1.3, -Ri + 0.55)), Vector3(0.3, 0.3, 0.3), 0.04, "beam2", rr.randf())
+	# water stains down the outside from the rim
+	m.col = Color(0.55, 0.6, 0.62)
+	for i in 8:
+		var th := rr.randf() * TAU
+		var ln := rr.randf_range(0.6, 1.5)
+		m.cbox(Transform3D(Basis(Vector3.UP, th), Vector3(sin(th), 0, cos(th)) * (R + 0.01) + Vector3(0, rim - ln * 0.5, 0)), Vector3(rr.randf_range(0.15, 0.4), ln, 0.01), 0.0, "quoin2", rr.randf(), "wall")
+	m.col = Color.WHITE
+	# the mesa behind: a mass of dark rock rising over the back of the drum
+	for i in 3:
+		var a := PI + (i - 1) * 0.55
+		var rs := Vector3(rr.randf_range(3.0, 4.2), rr.randf_range(4.5, 6.5), rr.randf_range(2.2, 3.0))
+		var at := Vector3(sin(a), 0, cos(a)) * (R + 1.6) + Vector3(0, rs.y * 0.5 + lo, 0)
+		m.col = Color(0.42, 0.4, 0.42)
+		WTownKit._rock(m, Transform3D(Basis(Vector3.UP, a), at), rs, rr, "wall")
+		m.col = Color.WHITE
+		WTownKit.fb_box(fb, rs * 0.85, at)
+	# awnings on poles over the rim's front half, turquoise and striped
+	for i in 3:
+		var a := -0.9 + i * 0.9
+		var c := Vector3(sin(a), 0, cos(a)) * (R + 0.35)
+		var cb := Vector3(sin(a), 0, cos(a)) * (R - 0.4)
+		var bs := Basis(Vector3.UP, a)
+		for sx in [-1.0, 1.0]:
+			var pc: Vector3 = c + bs * Vector3(sx * 1.2, 0, 0)
+			var g := minf(float(w._ground_under(n, pc)), 0.0) - 0.15
+			m.cbox(Transform3D(Basis(), pc + Vector3(0, (g + rim + 2.1) * 0.5, 0)), Vector3(0.08, rim + 2.1 - g, 0.08), 0.01, "beam2", rr.randf())
+			WTownKit.fb_box(fb, Vector3(0.1, rim + 2.1 - g, 0.1), pc + Vector3(0, (g + rim + 2.1) * 0.5, 0))
+		var hi := rim + 2.6
+		var lo2 := rim + 2.1
+		var mid: Vector3 = (c + cb) * 0.5
+		var ln := Vector2((c - cb).length() + 0.6, hi - lo2).length()
+		m.cbox(Transform3D(bs * Basis(Vector3.RIGHT, -atan2(hi - lo2, (c - cb).length() + 0.6)), mid + Vector3(0, (hi + lo2) * 0.5, 0)), Vector3(2.6, 0.02, ln), 0.005, "cloth", rr.randf())
+		m.cbox(Transform3D(bs, c + bs * Vector3(0, 0, 0.3) + Vector3(0, lo2 - 0.1, 0)), Vector3(2.6, 0.22, 0.015), 0.004, "cloth", rr.randf())

@@ -1427,7 +1427,7 @@ static func _hull_roof(m: Mesher, xo: float, zo: float, base: float, pitch: floa
 
 ## A rough mass of the kit's roof rock: a box whose corners are pushed about, so no face is flat, its picture
 ## laid on in the world's metres (beds level across every face).
-static func _rock(m: Mesher, xf: Transform3D, size: Vector3, rr: RandomNumberGenerator) -> void:
+static func _rock(m: Mesher, xf: Transform3D, size: Vector3, rr: RandomNumberGenerator, part := "roof") -> void:
 	var h := size * 0.5
 	var c := {}
 	for sx in [-1, 1]:
@@ -1450,7 +1450,7 @@ static func _rock(m: Mesher, xf: Transform3D, size: Vector3, rr: RandomNumberGen
 			ps.append(p)
 			var t := Vector3(-n.z, 0, n.x)
 			uvs.append(Vector2(p.x, p.z) / 4.0 if t.length_squared() < 0.01 else Vector2(p.dot(t.normalized()), -p.y) / 4.0)
-		m.quad("roof", ps, uvs, n)
+		m.quad(part, ps, uvs, n)
 
 
 # ------------------------------------------------------------------ round felt tents (Hornring)
