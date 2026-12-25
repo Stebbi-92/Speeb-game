@@ -272,6 +272,16 @@ The armoury is the camp piece where guns, blades and gun parts are made. It can 
 
 Far arms and far parts keep their own needs (a book, far materials) on top of the armoury. A locked row in the menu says which beacon opens it.
 
+### Ways of building
+
+A town teaches the fellowship its way of building the first time the roads about it are Safe, and the way is kept however the roads go after (Stefan, 25 December; in game since PR 108). A camp builds in rough timber; each of the 16 kit towns adds its own look, made from its town kit's walls, roofs and trim.
+
+- **What takes a look:** floors, walls, windows, doorways, doors, flat and pitched roofs, gable ends, low walls, railings and posts. X while building picks the look; E on a built piece gives it the chosen look for a quarter of its makings.
+- **A look is only a look.** Strength still comes from building up (timber to ice iron); a styled wall shows its step as a plinth along its foot.
+- **New frame pieces:** pitched roof (two back to back make a gabled roof), gable end, low wall, railing, post, and the iron fence in Defence.
+- **Fittings:** candle stand, Pawprint Stone (Speeb's pawprint in gold, makes a place snug), hanging lantern, chimney (smokes while a fire burns below), bell frame (rings at night when foes come within 40 paces), gargoyle, fountain and awning.
+- **Fittings learned from towns:** Cinderwick's chimney, the Lantern Well's hanging lantern, Mourner's Rest's bell frame, Gallowmere's gargoyle and Shadewell's awning come with that town's way. The rest open with the fires.
+
 ### Great ones and the trophy hall
 
 In Monster Hunter, every hunt changes your kit. In Brelm, every great one now leaves something lasting as well as its trophy:
