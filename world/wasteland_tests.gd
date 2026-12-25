@@ -18993,6 +18993,15 @@ func debug_sculptform() -> void:
 	var head_ok := is_instance_valid(e0) and not e0.head.visible and e0.head.global_position.distance_to(e0._sculpt.head_at()) < 0.3
 	print("SCULPTFORM built=%s near=%d far=%d far_hidden=%d crowd=%d head=%s moved=%.1f gaits=%s drift=%.3f slips=%d/%d ground=%.3f" % [built, near.size(), far.size(),
 		far_hidden, FormCrowd.drawn, head_ok, moved, ",".join(gaits.keys()), drift, slips, held, worst_h])
+	# A far one slain falls as itself (still, shown), and the crowd lets it go
+	var crowd_was := FormCrowd.drawn
+	var slain = far.filter(func(e): return is_instance_valid(e) and e._sculpt and e._sculpt.far)[0] if far_hidden > 0 else null
+	if slain:
+		slain.die(true)
+		for i in 4:
+			await get_tree().process_frame
+	var fell: bool = slain != null and is_instance_valid(slain) and slain._sculpt.dead and slain._sculpt.visible
+	print("SCULPTFALL fell=%s crowd=%d->%d" % [fell, crowd_was, FormCrowd.drawn])
 	get_tree().quit()
 
 
