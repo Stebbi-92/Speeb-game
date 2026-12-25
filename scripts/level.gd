@@ -137,6 +137,17 @@ func life_kill() -> void:
 				player.weapon._ui()
 
 
+## A fall ends the run: the air support earned in it is lost with it, and the count starts again from nothing.
+func _lose_streaks() -> void:
+	if streaks_ready.is_empty():
+		return
+	streaks_ready.clear()
+	if hud and hud.streak_menu_open():
+		hud.close_streak_menu()
+	if player and player.weapon:
+		player.weapon._ui()
+
+
 ## Calls the oldest earned streak onto the point under the crosshair.
 func call_streak() -> void:
 	if hud.streak_menu_open():
@@ -1071,6 +1082,7 @@ func fail(message: String, sound := "deny") -> void:
 	if failing or completed:
 		return
 	life_kills = 0
+	_lose_streaks()
 	# In a fellowship a failed step sends back only the one who failed; the others walk on
 	if Net.online and not _wiping:
 		_personal_fail(message, sound)
@@ -2753,6 +2765,7 @@ func _go_down() -> void:
 	if downed:
 		return
 	life_kills = 0
+	_lose_streaks()
 	downed = true
 	if "_fell_tonight" in self and get("night"):
 		set("_fell_tonight", true)

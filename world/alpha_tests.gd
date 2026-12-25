@@ -2346,7 +2346,15 @@ func alpha_falls() -> void:
 	w.rest = 30.0
 	w.night = true
 	w.nights = 2
+	# Walking loot up as one goes is on (it is off in most headless checks): the fallen must not take their own pack
+	# back while they lie there, and nobody takes up a grave by walking past it. Air support earned is lost.
+	Game.auto_loot = true
+	w.auto_take_on = true
+	w._auto_take_t = 0.5
+	w.streaks_ready = ["airstrike"]
 	await w._perish("A test fall.")
+	_check("pack_left_where_fell", w.inv.count("wood") == 0, "wood=%d" % w.inv.count("wood"))
+	_check("air_support_lost", w.streaks_ready.is_empty() and w.life_kills == 0)
 	_check("one_wound", f.wound_count() == 1, str(f.wounds))
 	var k: String = f.wounds.keys()[0] if not f.wounds.is_empty() else ""
 	_check("wakes_hurt", absf(w.player.health - w.player.max_health * WFalls.WAKE_HP) < 0.5, "%.1f of %.1f" % [w.player.health, w.player.max_health])
@@ -2361,6 +2369,12 @@ func alpha_falls() -> void:
 	_check("dread_faster", f.dread_mult() == WFalls.DARK_MULT)
 	var graves: Dictionary = w.flags.get("graves", {})
 	_check("grave_kept", graves.size() == 1, str(graves))
+	if graves.size() == 1:
+		var gsid: String = graves.keys()[0]
+		w.player.place(w.satchels[gsid].pos + Vector3(0.5, 1, 0), 0.0)
+		await get_tree().create_timer(1.5).timeout
+		_check("grave_not_walked_up", w.inv.count("wood") == 0 and w.containers.get(gsid, []).any(func(x): return x != null and str(x[0]) == "wood"))
+		w.auto_take_on = false
 	# Wounds stack: every kind first, then worse
 	f.wounds.clear()
 	for i in 4:
