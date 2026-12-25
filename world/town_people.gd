@@ -21,9 +21,54 @@ func place_named(k: String, c: Vector3) -> void:
 			continue
 		var p := c + Vector3(pd.off.x, 0, pd.off.y)
 		p.y = w.terrain.height_at(p.x, p.z)
-		_person(pid, p, w.yaw_to(p, c))
+		# Turned to its fire: a Figure faces its +Z (yaw_to turns -Z to the fire, which left them facing the wall)
+		var face := w.yaw_to(p, c) + PI
+		_person(pid, p, face)
 		if TRADE_SIGNS.has(str(pd.get("role", ""))):
-			signs.append(trade_sign(k, str(pd.role), p, w.yaw_to(p, c)))
+			signs.append(trade_sign(k, str(pd.role), p, face))
+		if WDayBook.TABLE_ROLES.has(str(pd.get("role", ""))) and not WDayBook.NO_TABLE.has(pid) and not WDayBook.INNKEEPERS.has(pid):
+			tables.append(trade_table(k, pid, p, (w.people[pid].node as Node3D).global_basis.z))
+
+
+## The table a merchant stands behind (bible: Day books, "Trader and stall-keeper: stall or shop"): a trestle of
+## planks just before them, the way they face (toward the town's fire), their wares on it, so whoever comes to
+## buy meets them across it.
+var tables: Array = []   ## the merchants' tables put up (for the tests)
+
+
+func trade_table(k: String, pid: String, p: Vector3, front: Vector3) -> Node3D:
+	var n := Node3D.new()
+	w.add_child(n)
+	front.y = 0.0
+	var fwd := front.normalized() if front.length() > 0.1 else Vector3(0, 0, 1)
+	var at := p + fwd * 0.85
+	at.y = w.terrain.height_at(at.x, at.z)
+	n.position = at
+	n.rotation.y = atan2(fwd.x, fwd.z)   # its +Z toward the buyers, as a stall's (and as a Figure faces)
+	var wood := _sign_mat(Color(0.36, 0.25, 0.16))
+	var dark := _sign_mat(Color(0.22, 0.15, 0.1))
+	var cloth := _sign_mat([Color(0.5, 0.18, 0.12), Color(0.55, 0.45, 0.2), Color(0.25, 0.32, 0.36), Color(0.4, 0.38, 0.3)][absi(hash(pid)) % 4], 1.0)
+	n.add_child(_bx(Vector3(0, 0.84, 0), Vector3(2.0, 0.06, 0.62), wood))
+	n.add_child(_bx(Vector3(0, 0.82, 0.3), Vector3(2.02, 0.22, 0.02), cloth))   # a cloth hung over its front
+	for x in [-0.9, 0.9]:
+		for z in [-0.24, 0.24]:
+			n.add_child(_bx(Vector3(x, 0.41, z), Vector3(0.07, 0.82, 0.07), dark))
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash(pid + "table")
+	# Its wares, smaller than a stall's heap: a table's worth, laid out along it
+	var list: Array = WDress.WARES.get(k, WDress.WARES["_"])
+	for i in 4:
+		var it: Array = list[rr.randi() % list.size()]
+		WDress.kp(n, it[0], it[1], Vector3(-0.72 + i * 0.48, 0.87, rr.randf_range(-0.1, 0.1)), rr.randf() * TAU, float(it[2]) * 0.55, false, Vector3.ZERO, 60.0)
+	var sb := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(2.0, 0.87, 0.62)
+	cs.shape = bs
+	cs.position.y = 0.435
+	sb.add_child(cs)
+	n.add_child(sb)
+	return n
 
 
 ## What hangs over a trade (art bible, Places: signs are painted pictures, no words): a hammer for the smith,
@@ -45,7 +90,7 @@ func _sign_mat(c: Color, rough := 0.85, metal := 0.0) -> StandardMaterial3D:
 func trade_sign(k: String, role: String, p: Vector3, yaw: float) -> Node3D:
 	var n := Node3D.new()
 	w.add_child(n)
-	var back := Vector3(0, 0, 1).rotated(Vector3.UP, yaw)   # (yaw turns -Z to the town's middle)
+	var back := Vector3(0, 0, -1).rotated(Vector3.UP, yaw)   # (yaw turns the Figure's front, +Z, to the town's middle)
 	var side := back.cross(Vector3.UP)
 	var at := p + back * 1.5 + side * 1.1
 	at.y = w.terrain.height_at(at.x, at.z)
@@ -116,8 +161,13 @@ func _bx(pos: Vector3, size: Vector3, m: Material) -> MeshInstance3D:
 ## c: the town's middle; r: its inner ward (Wasteland.ward_r).
 func place_folk(k: String, c: Vector3, r: float) -> void:
 	var s: Dictionary = WPlaces.SETTLEMENTS[k]
+	# First the people the town's buildings need, at their posts: an innkeeper, the stalls' keepers, a smith
+	w.day_book.settle(k, c)
 	for i in (3 if s.get("far", false) or s.has("shore") else 5):
 		var f := WTownsfolk.new().setup(w, c, r * 0.6, hash(k) + i * 101)
+		# Each with a day of their own: drawing water, buying at the stalls, sweeping, the fire, the inn yard
+		f.book = WDayBook.FOLK_ROLES[i % WDayBook.FOLK_ROLES.size()]
+		f.town_c = c
 		w.add_child(f)
 		var a := i * TAU / 5.0 + 0.4
 		f.global_position = c + Vector3(cos(a), 0, sin(a)) * r * 0.35
