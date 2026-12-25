@@ -86,7 +86,7 @@ func bonus(r: Dictionary) -> int:
 	var n := int(r.n)
 	if trade == "cook" and r.get("fire", false):
 		return 1
-	if trade == "smith" and r.get("furnace", false) and str(r.id) != "charcoal":
+	if trade == "smith" and r.get("furnace", false) and not str(r.id) in ["charcoal", "tempered"]:
 		return 1
 	if trade == "tinker" and Items.info(str(r.id)).kind == "ammo":
 		return int(n * 0.5)

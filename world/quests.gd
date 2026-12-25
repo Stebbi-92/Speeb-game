@@ -136,10 +136,10 @@ const STORIES := {
 	# The first hours' own (fix 3): Old Hal measures the pilgrim for iron, a piece at a time ("shows": a talk step
 	# offered only to one who carries or wears one of those), and a camp on the way to a second fire in hard ground.
 	"smith1": {"title": "The Smith's Measure", "giver": "hal", "at": "kiln", "fires": 1,
-		"pitch": "You lit the ridge fire in a coat. I saw you go past. The next fires stand further out, and further out the waste has teeth.\n\nI will not make your iron for you. I will teach you to make it, a piece at a time, and you will show me each piece. That is how my master did it with me.\n\nScrap is in every ruin. Red iron is in the old wrecks of the Rust Dunes, rusted to ore. Build a furnace, burn deadwood to charcoal in it and smelt the ore clean, or bring it here and use my forge.",
+		"pitch": "You lit the ridge fire in a coat. I saw you go past. The next fires stand further out, and further out the waste has teeth.\n\nI will not make your iron for you. I will teach you to make it, a piece at a time, and you will show me each piece. That is how my master did it with me.\n\nScrap is in every ruin. Red iron is in the old wrecks of the Rust Dunes, rusted to ore. Build a furnace, burn deadwood to charcoal in it and smelt the ore clean. It takes a while. Let it.",
 		"steps": [
 			{"t": "talk", "who": "hal", "shows": ["scrap_plate", "salt_plate", "obsidian_plate", "far_plate"],
-				"text": "Make Scrap Plate at a workbench (18 scrap, 4 cloth, 3 red iron: red ore from the Rust Dunes, smelted with charcoal at a furnace or the Kiln's forge) and show it to Old Hal at the Quiet Kiln.",
+				"text": "Make Scrap Plate at a workbench (18 scrap, 4 cloth, 3 red iron: red ore from the Rust Dunes, smelted with charcoal at a furnace) and show it to Old Hal at the Quiet Kiln.",
 				"ask": "Scrap Plate. I made it myself.",
 				"say": "Turn round. Lift your arms. Hm. The straps are wrong, but the iron is good.\n\nIt will turn a claw. It will not turn the glare on the salt, or the heat of the black stone, or the tar. For that you want a ward. Every hard land has one."},
 			{"t": "talk", "who": "hal", "shows": ["veil", "spore_mask", "gas_mask", "goggles", "tar_boots", "ember_cloak"],
@@ -151,7 +151,7 @@ const STORIES := {
 		"pitch": "Scrap plate is for the near waste. Past the second ring the forms are older and harder, and they will open scrap like a tin.\n\nOut on the Salt Flats the crystal grows in the pans. Cure iron in it and it turns a blade. Make me a Salt-crust Plate and show me.\n\nThere is a heap of crystal at {heap_salt}. Something keeps it. Go armed.",
 		"steps": [
 			{"t": "talk", "who": "hal", "shows": ["salt_plate", "obsidian_plate", "far_plate"],
-				"text": "Make Salt-crust Plate at a workbench (24 scrap, 8 stone, 4 hide, 6 salt crystal: a heap lies at {heap_salt}) and show it to Old Hal.",
+				"text": "Make Salt-crust Plate at a workbench (12 bar iron smelted from scrap at a furnace, 8 stone, 4 hide, 6 salt crystal: a heap lies at {heap_salt}) and show it to Old Hal.",
 				"ask": "Salt-crust Plate. The crystal came out of the pans.",
 				"say": "Now that is iron. You could walk into the Heights in that, and walk out again.\n\nThe last measure is black glass, from the Heights themselves, and I cannot teach it. Nobody here has ever come back with enough. If you want to try, there is a heap of it at {heap_obsidian}.\n\nTake this. You have earned the Kiln's good fittings."},
 		], "reward": {"salt": 60, "items": [["fittings_storied", 1], ["tempered", 2]], "rep": 3}},

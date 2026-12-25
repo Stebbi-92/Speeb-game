@@ -44,7 +44,7 @@ const RUNGS := [
 const MATERIALS := [
 	{"name": "Timber", "hp": 1.0, "cost": {}, "need": {}},
 	{"name": "Stone", "hp": 2.2, "cost": {"stone": 12, "wood": 2}, "need": {"fires": 1}},
-	{"name": "Iron", "hp": 3.5, "cost": {"scrap": 8, "red_iron": 3, "stone": 2}, "need": {"fires": 3}},
+	{"name": "Iron", "hp": 3.5, "cost": {"bar_iron": 4, "red_iron": 3, "stone": 2}, "need": {"fires": 3}},
 	{"name": "Blackglass", "hp": 5.0, "cost": {"obsidian": 3, "tar": 2, "stone": 4}, "need": {"fires": 5}},
 	{"name": "Dome Steel", "hp": 7.0, "cost": {"dome_steel": 2, "scrap": 4, "stone": 2}, "need": {"fires": 7}},
 	{"name": "Ice Iron", "hp": 9.0, "cost": {"ice_iron": 2, "steppe_horn": 1, "stone": 4}, "need": {"fires": 8}},
