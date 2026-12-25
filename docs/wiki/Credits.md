@@ -97,7 +97,6 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["Goat"](https://sketchfab.com/3d-models/goat-5d7431517b634f4e9e8c0f3729cd9c59) | GerardoA400 | The Dune Goat, the Musk Goat, the Red Ibex, the Saiga and the Shelter Goat |
 | ["Wild Boar - Male"](https://skfb.ly/p9UvE) | Dakta.Grower.Nzl | The Ash Tusker (its coat is drawn in the game) |
 | ["Wooden Raft - Low Poly"](https://skfb.ly/oE6YK) | Le Moustick | The raft (`assets/models/boats`) |
-| ["Bat animated character"](https://skfb.ly/6WS9E) | GoldGryphon | The wings of the drifting lesser forms (`assets/models/foes/bat`) |
 | ["Cursed Undead Soldier Rig"](https://sketchfab.com/3d-models/cursed-undead-soldier-rig-b2e39de76b834d978adee5716aec814d) | DM-913 | The Draugr (`assets/models/foes/draugr`) |
 | ["Dune Dweller Rig"](https://skfb.ly/o7NDJ) | DM-913 | The Tunnel Unlit (`assets/models/foes/dweller`) |
 | ["Man In Coat - Human Rigged Model"](https://skfb.ly/oAJQt) | Saitam | The man in the coat (`assets/models/foes/stranger`) |

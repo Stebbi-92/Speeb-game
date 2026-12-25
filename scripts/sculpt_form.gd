@@ -622,7 +622,7 @@ static func lion() -> Dictionary:
 			cap.call("hand" + S, Vector3(s * .24 + d * .055, .03, .68), Vector3(s * .24 + d * .06, .0, .73), .024, .004, 7, true)
 		legs.append({"chain": ["arm" + S, "fore" + S, "hand" + S], "home": Vector2(s * .24, .58), "up": Vector3(0, .12, -.1),
 			"pole": Vector3(0, -.2, -1), "lift": .14, "end": Vector3(s * .24, 0, .6)})
-	return {"key": "lion", "warn": Color("e0762e"), "cell": .026, "k": .05, "sigma": .035, "bones": B, "caps": C, "legs": legs,
+	return {"key": "lion", "warn": Color("e0762e"), "heat": .25, "cell": .026, "k": .05, "sigma": .035, "bones": B, "caps": C, "legs": legs,
 		"run_at": 4.6, "gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.5, "duty": .6, "off": [0, .5, .25, .75]},
 			"walk": {"v": 1.8, "f": .8, "duty": .66, "off": [0, .25, .5, .75]},
 			"run": {"v": 5.0, "f": 1.7, "duty": .4, "off": [0, .55, .1, .65]},
@@ -748,6 +748,203 @@ static func idol_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary, h
 	return []
 
 
+## Bile Choir: novices of the evening office who lost their voices in the Lesser Silence; the Mouth gave them
+## something else to bring up. A hunched thing that hangs in the air and keeps its distance: a bowed back
+## under the rags of a novice's hood, a long neck thrust forward, a swollen throat and a jaw that drops to spit,
+## withered arms folded at its chest as if in prayer, and no legs, only strips of hide and rag trailing below.
+## Its eyes and its burning bile are the Ash Plains' warning hue.
+static func choir() -> Dictionary:
+	var B := [["body", "", Vector3(0, 0, 0)], ["spine", "body", Vector3(0, .1, 0)], ["chest", "spine", Vector3(0, .3, .02)],
+		["neck", "chest", Vector3(0, .44, .12)], ["head", "neck", Vector3(0, .52, .25)], ["jaw", "head", Vector3(0, .47, .29)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	cap.call("spine", Vector3(0, -.02, 0), Vector3(0, .2, 0), .085, .125)
+	cap.call("chest", Vector3(0, .2, 0), Vector3(0, .38, .03), .135, .15)
+	cap.call("chest", Vector3(0, .38, -.07), Vector3(0, .36, -.07), .14, .14)   # the bowed back
+	var y := .04
+	while y < .5:
+		var bz := -.1 - .08 * sin(y * 4.0)
+		cap.call("spine" if y < .2 else "chest", Vector3(0, y, bz), Vector3(0, y, bz), .026, .026, 1)
+		y += .055
+	cap.call("neck", Vector3(0, .4, .06), Vector3(0, .5, .21), .058, .046)
+	cap.call("neck", Vector3(0, .43, .17), Vector3(0, .42, .23), .068, .058)   # the throat, swollen with bile
+	cap.call("head", Vector3(0, .54, .23), Vector3(0, .53, .31), .066, .048, 1)
+	cap.call("jaw", Vector3(0, .48, .26), Vector3(0, .45, .35), .04, .028, 1)
+	cap.call("jaw", Vector3(0, .475, .3), Vector3(0, .475, .3), .026, .026, 3, true)   # bile in its mouth
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .028, .545, .305), Vector3(s * .028, .545, .305), .022, .022, 2, true)
+		cap.call("head", Vector3(s * .028, .545, .325), Vector3(s * .028, .545, .325), .011, .011, 3, true)
+		for t in 3:
+			var tz := .345 - t * .022
+			cap.call("jaw", Vector3(s * (.01 + t * .008), .47, tz), Vector3(s * (.01 + t * .008), .49, tz), .006, .002, 7, true)
+	# the hood, ragged, over the back of the skull and the shoulders
+	cap.call("head", Vector3(0, .575, .21), Vector3(0, .54, .15), .07, .08, 9, true)
+	cap.call("chest", Vector3(0, .44, .0), Vector3(0, .36, -.1), .1, .13, 9, true)
+	for k in 5:
+		var a := -1.2 + k * .6
+		cap.call("chest", Vector3(sin(a) * .15, .38, cos(a) * .1 - .04), Vector3(sin(a) * .2, .22 - .04 * (k % 2), cos(a) * .12 - .06), .05, .02, 9, true)
+	# withered arms folded at its chest
+	for s in [-1.0, 1.0]:
+		var S := "L" if s < 0 else "R"
+		B.append(["arm" + S, "chest", Vector3(s * .15, .36, .05)])
+		B.append(["fore" + S, "arm" + S, Vector3(s * .18, .18, .12)])
+		B.append(["hand" + S, "fore" + S, Vector3(s * .05, .24, .2)])
+		cap.call("arm" + S, Vector3(s * .15, .36, .05), Vector3(s * .18, .18, .12), .03, .024)
+		cap.call("fore" + S, Vector3(s * .18, .18, .12), Vector3(s * .18, .18, .12), .026, .026, 1)
+		cap.call("fore" + S, Vector3(s * .18, .18, .12), Vector3(s * .05, .24, .2), .022, .018)
+		for d in [-1.0, 0.0, 1.0]:
+			cap.call("hand" + S, Vector3(s * .05, .24, .2), Vector3(s * .015, .27 + d * .012, .23), .008, .004, 1)
+	# below, no legs: strips of hide and rag trailing
+	for i in 5:
+		var a := TAU * i / 5.0 + .3
+		var top := Vector3(cos(a) * .08, -.02, sin(a) * .07)
+		var T := "t%d" % i
+		B.append([T + "a", "body", top])
+		B.append([T + "b", T + "a", top + Vector3(cos(a) * .03, -.22, sin(a) * .02 - .03)])
+		B.append([T + "c", T + "b", top + Vector3(cos(a) * .05, -.46, sin(a) * .03 - .08)])
+		var m := 9 if i % 2 else 0
+		var pa: Vector3 = B[B.size() - 3][2]
+		var pb: Vector3 = B[B.size() - 2][2]
+		var pc: Vector3 = B[B.size() - 1][2]
+		cap.call(T + "a", pa, pb, .045, .03, m, m == 9)
+		cap.call(T + "b", pb, pc, .03, .016, m, m == 9)
+		cap.call(T + "c", pc, pc + Vector3(0, -.14, -.03), .016, .004, m, m == 9)
+	return {"key": "choir", "warn": Color("e0762e"), "grain": 1.6, "cell": .01, "k": .02, "sigma": .014, "bones": B, "caps": C, "legs": [],
+		"run_at": 3.0, "gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.0, "duty": 1.0, "off": []},
+			"walk": {"v": 1.5, "f": .5, "duty": 1.0, "off": []},
+			"run": {"v": 4.0, "f": .8, "duty": 1.0, "off": []},
+			"strike": {"v": 0.0, "f": 1.0, "duty": 1.0, "off": []}}}
+
+
+static func choir_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	var lean := .0 if g == "stand" else (.2 if g == "walk" else .4)
+	add["body"] = Vector3(0, .03 * sin(a), 0)
+	rot["body"] = Vector3(lean, 0, .06 * sin(a * .5))
+	rot["neck"] = Vector3(.1 * sin(a + 1.0), .15 * sin(a * .5), 0)
+	rot["armL"] = Vector3(.05 * sin(a), 0, 0)
+	rot["armR"] = Vector3(.05 * sin(a + .5), 0, 0)
+	if g == "strike":
+		# three notes hummed, the throat working; then the head goes back and lurches forward, the jaw dropped
+		var hum := 1.0 - _sm(.6, .7, ph_)
+		var back := _sm(.5, .66, ph_) * (1.0 - _sm(.68, .74, ph_))
+		var spit := _sm(.68, .76, ph_) * (1.0 - _sm(.88, 1.0, ph_))
+		var note := sin(ph_ * TAU * 3.0 / .6) * .5 + .5
+		rot["chest"] = Vector3(-.25 * back + .3 * spit, 0, 0)
+		rot["neck"] = Vector3(.06 * note * hum - .4 * back + .35 * spit, 0, 0)
+		rot["head"] = Vector3(-.2 * back + .1 * spit, 0, 0)
+		rot["jaw"] = Vector3(.12 * note * hum + .9 * spit, 0, 0)
+	for i in 5:   # the trailing strips sway after it
+		var w := sin(a * 2.0 + i * 1.3)
+		rot["t%da" % i] = Vector3(lean * .8 + .1 * w, 0, .1 * sin(a + i))
+		rot["t%db" % i] = Vector3(lean * .6 + .2 * sin(a * 2.0 + i * 1.3 - .8), 0, .12 * sin(a + i - .8))
+		rot["t%dc" % i] = Vector3(lean * .5 + .25 * sin(a * 2.0 + i * 1.3 - 1.6), 0, .15 * sin(a + i - 1.6))
+	return []
+
+
+## Cinder Mote: not people; what is left of the beacon fires, sparks that flew up when the bowls were thrown
+## down, drawn to warmth because they remember being fire. Small and quick: a lump of cinder cracked through
+## with fire, a ring of teeth round a glowing mouth, spikes of cinder and four flickering flakes of ash for wings.
+static func mote() -> Dictionary:
+	var B := [["body", "", Vector3(0, 0, 0)], ["jaw", "body", Vector3(0, -.03, .07)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	cap.call("body", Vector3(0, .01, .02), Vector3(0, 0, -.06), .095, .07)
+	cap.call("body", Vector3(0, 0, -.06), Vector3(0, -.01, -.14), .07, .02)   # a tail of ash, like a spark's
+	for k in 9:   # spikes of cinder
+		var a := k * 2.4
+		var dir := Vector3(cos(a) * .9, sin(a * 1.3) * .8 + .3, -.3 - .4 * sin(a * .7)).normalized()
+		cap.call("body", dir * .06, dir * .14, .03, .004)
+	cap.call("body", Vector3(0, .0, .085), Vector3(0, .0, .085), .03, .03, 3, true)   # the fire in its mouth
+	for k in 8:   # a ring of teeth
+		var a := k * TAU / 8.0
+		var r := Vector3(cos(a) * .045, sin(a) * .04, .09)
+		cap.call("jaw" if sin(a) < 0 else "body", r, r * Vector3(.6, .6, 1.0) + Vector3(0, 0, .02), .01, .002, 7, true)
+	for s in [-1.0, 1.0]:
+		cap.call("body", Vector3(s * .04, .05, .07), Vector3(s * .04, .05, .07), .012, .012, 3, true)
+		for w in 2:
+			var S := ("L" if s < 0 else "R") + str(w)
+			var root := Vector3(s * .05, .05, .01 - w * .05)
+			B.append(["wing" + S, "body", root])
+			var tip := root + Vector3(s * .13, .07 - w * .02, -.03 - w * .03)
+			cap.call("wing" + S, root, tip, .016, .004, 1)
+			cap.call("wing" + S, root + Vector3(0, 0, -.015), tip + Vector3(-s * .02, -.03, -.04), .013, .003, 1)
+	return {"key": "mote", "warn": Color("e0762e"), "grain": 3.0, "heat": 1.0, "cell": .006, "k": .015, "sigma": .01, "bones": B, "caps": C, "legs": [],
+		"run_at": 4.0, "gaits": {"stand": {"v": 0.0, "f": 6.0, "duty": 1.0, "off": []},
+			"walk": {"v": 2.5, "f": 8.0, "duty": 1.0, "off": []},
+			"run": {"v": 6.0, "f": 10.0, "duty": 1.0, "off": []},
+			"strike": {"v": 0.0, "f": 2.0, "duty": 1.0, "off": []}}}
+
+
+static func mote_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	var beat := sin(a)
+	add["body"] = Vector3(.008 * sin(a * 3.0), .012 * cos(a), 0)   # it jitters as it flies
+	rot["body"] = Vector3(.1 * sin(a * 2.0) + (.25 if g == "run" else 0.0), .08 * sin(a * 3.0), 0)
+	rot["jaw"] = Vector3(.3 + .25 * sin(a * 2.0) if g != "strike" else .2 + .8 * _sm(.3, .5, ph_) * (1.0 - _sm(.6, .9, ph_)), 0, 0)
+	for w in 2:
+		rot["wingL%d" % w] = Vector3(0, 0, -.9 * beat - .2 + w * .2)
+		rot["wingR%d" % w] = Vector3(0, 0, .9 * beat + .2 - w * .2)
+	return []
+
+
+## Mite: nothing; the Watching Discs' fear, given legs, let down to bite and dying with its disc. A small,
+## round, pale biting thing: a shell of old bone, a head that is mostly mouth, too many small eyes in the Salt
+## Flats' warning hue, six legs that paddle at the air as it drops, and two buzzing scraps of wing.
+static func mite() -> Dictionary:
+	var B := [["body", "", Vector3(0, 0, 0)], ["head", "body", Vector3(0, 0, .08)], ["jaw", "head", Vector3(0, -.02, .12)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 1, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	cap.call("body", Vector3(0, .01, -.02), Vector3(0, .0, -.12), .075, .055)
+	cap.call("body", Vector3(-.05, .06, -.06), Vector3(.05, .06, -.06), .02, .02)   # ridges across its back
+	cap.call("body", Vector3(-.045, .05, -.11), Vector3(.045, .05, -.11), .016, .016)
+	cap.call("head", Vector3(0, 0, .06), Vector3(0, -.005, .12), .05, .04, 0)
+	cap.call("jaw", Vector3(0, -.025, .1), Vector3(0, -.03, .15), .03, .02, 2)
+	for s in [-1.0, 1.0]:
+		cap.call("jaw", Vector3(s * .02, -.02, .15), Vector3(s * .008, -.035, .18), .01, .002, 7, true)   # mandibles
+		for e in 3:
+			var p := Vector3(s * (.015 + e * .014), .035 - e * .006, .12 - e * .012)
+			cap.call("head", p, p, .008 - e * .001, .008 - e * .001, 3, true)
+		for i in 3:
+			var S := ("L" if s < 0 else "R") + str(i)
+			var z := .05 - i * .05
+			var hip := Vector3(s * .05, -.02, z)
+			var knee := Vector3(s * .12, .01, z + .01 - i * .01)
+			var tip := Vector3(s * .16, -.09, z + .02 - i * .03)
+			B.append(["leg" + S, "body", hip])
+			B.append(["shin" + S, "leg" + S, knee])
+			cap.call("leg" + S, hip, knee, .014, .01, 2)
+			cap.call("shin" + S, knee, tip, .01, .003, 2)
+	for s in [-1.0, 1.0]:
+		var S := "L" if s < 0 else "R"
+		B.append(["wing" + S, "body", Vector3(s * .02, .07, -.02)])
+		cap.call("wing" + S, Vector3(s * .02, .07, -.02), Vector3(s * .07, .1, -.12), .012, .003, 9, true)
+		cap.call("wing" + S, Vector3(s * .02, .07, -.03), Vector3(s * .04, .09, -.14), .01, .002, 9, true)
+	return {"key": "mite", "warn": Color("fff0b0"), "grain": 3.0, "cell": .006, "k": .012, "sigma": .009, "bones": B, "caps": C, "legs": [],
+		"run_at": 4.0, "gaits": {"stand": {"v": 0.0, "f": 3.0, "duty": 1.0, "off": []},
+			"walk": {"v": 2.5, "f": 4.0, "duty": 1.0, "off": []},
+			"run": {"v": 6.0, "f": 6.0, "duty": 1.0, "off": []},
+			"strike": {"v": 0.0, "f": 2.0, "duty": 1.0, "off": []}}}
+
+
+static func mite_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	add["body"] = Vector3(0, .01 * sin(a * 2.0), 0)
+	rot["body"] = Vector3(.15 if g == "run" else .05, 0, .06 * sin(a))
+	rot["jaw"] = Vector3(.15 + .15 * sin(a * 3.0), 0, 0)
+	for s in ["L", "R"]:
+		var sg := -1.0 if s == "L" else 1.0
+		rot["wing" + s] = Vector3(0, 0, sg * (.6 * sin(a * 4.0) + .2))
+		for i in 3:
+			var p := a + i * 2.1 + (0.0 if s == "L" else PI)
+			rot["leg%s%d" % [s, i]] = Vector3(0, .35 * sin(p), sg * (.2 * cos(p) - .1))   # paddling at the air
+			rot["shin%s%d" % [s, i]] = Vector3(.25 * sin(p + .8), 0, 0)
+	return []
+
+
 static func _sm(a: float, b: float, x: float) -> float:
 	var t := clampf((x - a) / (b - a), 0.0, 1.0)
 	return t * t * (3.0 - 2.0 * t)
@@ -804,6 +1001,9 @@ static func data(k: String) -> Dictionary:
 		"lurker": d = lurker()
 		"lion": d = lion()
 		"idol": d = idol()
+		"choir": d = choir()
+		"mote": d = mote()
+		"mite": d = mite()
 		_: d = stalker()
 	var names := []
 	var parent := []
@@ -878,6 +1078,9 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 		"lurker": feet = lurker_pose(ph_, g, rot, add)
 		"lion": feet = lion_pose(ph_, g, rot, add)
 		"idol": feet = idol_pose(ph_, g, rot, add, hands)
+		"choir": feet = choir_pose(ph_, g, rot, add)
+		"mote": feet = mote_pose(ph_, g, rot, add)
+		"mite": feet = mite_pose(ph_, g, rot, add)
 		_: feet = stalker_pose(ph_, g, rot, add)
 	for i in n:
 		var nm: String = names[i]
@@ -1205,7 +1408,7 @@ static func rope_mesh() -> ArrayMesh:
 	return _rope
 
 
-const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol"]
+const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite"]
 
 ## Under the opening fade: each kind's skins and baked moves loaded, and its near skin, crowd and load drawn
 ## once before the eye, so the first one met does not stall the frame while its paint compiles (the raid bench

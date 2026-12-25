@@ -4,9 +4,11 @@
 // Fine patterns fade as they shrink below a pixel, and the bump fades sooner, so far forms stay clean.
 // Kept in step with the preview page (Code-drawn forms for Brelm).
 // mat: 0 ash hide (tinted by the kind's hide), 1 bone, 2 tar, 3 eye (the land's warning hue), 4 rope, 5 wood, 6 iron,
-// 7 claws and teeth, 8 gold leaf
+// 7 claws and teeth, 8 gold leaf, 9 cloth (coarse undyed linen, ragged and ash-grey)
 
 uniform vec3 warn : source_color = vec3(0.88, 0.46, 0.18);
+uniform float heat = 0.0;   // how much of the fire shows through its cracks (a Cinder Mote is mostly fire)
+uniform float grain = 1.0;  // how fine the paint is laid against the form's own size (small forms paint finer)
 uniform vec3 hide = vec3(1.0);   // the hide's colour against the Ash Plains' charred grey (a Dune Lurker's is red sand)
 varying vec3 v_rest;
 varying vec3 v_rest_n;
@@ -29,7 +31,7 @@ vec3 my_bump(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDir){
  vec3 vGrad=sign(fDet)*(dHdxy.x*R1+dHdxy.y*R2); return normalize(abs(fDet)*surf_norm-vGrad);}
 
 void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm, out float pRough, out float pMetal, out float pH){
- vec3 p = r_p; vec3 n = normalize(r_n);  float px = length(fwidth(p)) + 1e-5;           // how big a pixel is here: fine patterns fade as they shrink
+ vec3 p = r_p * grain; vec3 n = normalize(r_n);  float px = length(fwidth(p)) + 1e-5;           // how big a pixel is here: fine patterns fade as they shrink
   float f30 = (1.0 - smoothstep(0.2, 0.5, px*(30.0))), f80 = (1.0 - smoothstep(0.2, 0.5, px*(80.0))), f200 = (1.0 - smoothstep(0.2, 0.5, px*(200.0)));
  // the bump needs coarser fading than the colour, or the slope breaks into blocks of pixels
  float b30 = (1.0 - smoothstep(0.06, 0.16, px*(30.0))), b80 = (1.0 - smoothstep(0.06, 0.16, px*(80.0))), b200 = (1.0 - smoothstep(0.06, 0.16, px*(200.0))), b11 = (1.0 - smoothstep(0.06, 0.16, px*(11.0)));
@@ -62,13 +64,14 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   float fleck = step(0.94, vn(p*70.0))*f80;
   c = mix(c, vec3(0.6,0.56,0.5), fleck*0.6);
   float r = 1.0 - abs(2.0*vn(p*11.0 + fbm(p*3.0)*1.6) - 1.0);
-  float crack = smoothstep(0.935, 0.985, r) * smoothstep(-0.1, 0.6, n.y);
-  float rim = smoothstep(0.88, 0.935, r)*(1.0-crack) * smoothstep(-0.1, 0.6, n.y);
+  float up = mix(smoothstep(-0.1, 0.6, n.y), 1.0, heat);
+  float crack = smoothstep(0.935 - heat*0.2, 0.985 - heat*0.12, r) * up;
+  float rim = smoothstep(0.88 - heat*0.25, 0.935 - heat*0.2, r)*(1.0-crack) * up;
   c *= hide;
   c = mix(c, vec3(0.07,0.03,0.02), crack);
   c = mix(c, vec3(0.42,0.2,0.1), rim*0.5);         // scorched edges round each crack
   float flick = 0.75 + 0.25*vn(vec3(p.xz*9.0, TIME*1.5));
-  pEm = warn * crack * (1.4 + 0.8*sin(TIME*2.3 + p.z*7.0 + p.x*5.0)) * flick + warn*rim*0.12;
+  pEm = warn * crack * (1.4 + 0.8*sin(TIME*2.3 + p.z*7.0 + p.x*5.0)) * flick * (1.0 + heat) + warn*rim*(0.12 + heat*0.5);
   pH = br*0.25 + dome*0.6*b30 - crease*0.9*b30 - crease2*0.35*b80 + flake*0.3*b30 - pore*0.3*b200 - crack*1.4*b11;
   pRough = 0.92 - nn*0.12 - flake*0.1;
   pAlb = c;
@@ -133,6 +136,17 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   flatC = vec3(0.86,0.82,0.74);
   pAlb = mix(vec3(0.9,0.86,0.76), vec3(0.35,0.3,0.24), smoothstep(0.3,1.0,fbm(p*20.0)));
   pRough = 0.35;
+ } else if (m > 8.5) {     // cloth: coarse undyed linen gone grey with ash, worn to holes
+  flatC = vec3(0.36,0.33,0.29);
+  float wx = sin(p.x*260.0 + p.y*20.0)*0.5+0.5, wy = sin(p.y*260.0 + p.z*20.0)*0.5+0.5;
+  float weave = mix(wx, wy, step(0.5, fract((p.x+p.y+p.z)*130.0)))*f200;
+  float nn = fbm(p*7.0);
+  vec3 c = mix(vec3(0.32,0.3,0.27), vec3(0.56,0.52,0.45), nn);
+  float stain = smoothstep(0.55, 0.85, fbm(p*4.0 + 6.0));
+  c = mix(c, vec3(0.12,0.1,0.09), stain*0.6);
+  float hole = smoothstep(0.8, 0.9, fbm(p*18.0 + 2.0))*f80;
+  c *= (0.85 + 0.25*weave) * (1.0 - hole*0.75);
+  pAlb = c; pRough = 0.97; pH = weave*0.3*b200 - hole*0.6*b80 + nn*0.3*b30;
  } else if (m < 8.5) {     // gold leaf, laid in squares over black lacquer, worn through where it was touched
   flatC = vec3(0.83,0.64,0.28);
   vec2 sq = abs(fract(p.xy*vec2(38.0, 38.0) + vec2(fbm(p*6.0))*0.3) - 0.5);
@@ -152,7 +166,7 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   pAlb = mix(pAlb, vec3(0.56,0.51,0.45), dust*0.75);    // ash dust on feet and shins
   pRough = mix(pRough, 0.95, dust);
  }
- if (m != 3.0 && m < 8.5) {
+ if (m != 3.0 && (m < 8.5 || m > 8.5)) {
   pAlb *= mix(0.45, 1.0, occ);
   pAlb = mix(pAlb, vec3(0.5,0.46,0.4), (1.0-occ)*0.35*step(m, 1.5));   // ash caked in the hollows
   pRough = mix(pRough, 0.95, (1.0-occ)*0.5);
