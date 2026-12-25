@@ -33,7 +33,10 @@ func setup(world) -> WAir:
 
 func _ready() -> void:
 	_drift = CPUParticles3D.new()
-	_drift.amount = 120
+	# The marsh's own count, set once: a new amount on particles at rest makes the engine draw them from memory
+	# nothing has written (see Game._still_particles), which filled the sky with flat colour
+	_drift.amount = int(LOOK.marsh.drift[2])
+	_drift.emitting = false
 	_drift.lifetime = 6.0
 	_drift.preprocess = 6.0
 	var q := QuadMesh.new()
@@ -116,7 +119,6 @@ func _set_drift() -> void:
 	var d: Array = LOOK[land].drift
 	# Only the marsh has its drifting lights (its spores): elsewhere the air is clear
 	_drift.emitting = land == "marsh"
-	_drift.amount = int(d[2])
 	_drift.color = d[0]
 	_drift.scale_amount_min = float(d[1]) * 0.6 / 1.0
 	_drift.scale_amount_max = float(d[1]) * 1.4
