@@ -16,6 +16,7 @@ extends RefCounted
 ## Rimefold: the ice-iron forge, open to the town under its turf roof.
 ## The Hanging Town: the mirror-fire on its crag of red rock, a stair cut up to it, a rope bridge to the lookout.
 ## Shadewell: the dark stone cistern under its mesa of rock, turquoise awnings over the rim.
+## Hornring: the herd-mother's great felt tent in its ring of stakes, a bell frame before its door.
 ## Stillwater: two riverboats lashed together on a deck of stilts, a lamp on every prow and lamp posts round it.
 
 const MARKS := {
@@ -30,6 +31,7 @@ const MARKS := {
 	"hanging": 8.5,
 	"shadewell": 7.0,
 	"stillwater": 8.0,
+	"hornring": 7.2,
 }
 
 const T := WTownKit.T
@@ -63,6 +65,8 @@ static func door_in(k: String) -> Vector3:
 			return Vector3(0, 0, 2.3)
 		"stillwater":
 			return Vector3(-3.6, 0, 6.6)
+		"hornring":
+			return Vector3(0, 0, 4.2)
 		"hearthholm":
 			return Vector3(1.5, 0, 3.9)
 		"rimefold":
@@ -98,6 +102,8 @@ static func build(w, k: String, n: Node3D, fb: StaticBody3D, rr: RandomNumberGen
 			_cistern(w, k, n, fb, m, rr)
 		"stillwater":
 			_lashed_boats(w, k, n, fb, m, rr)
+		"hornring":
+			_great_tent(w, k, n, fb, m, rr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m.commit(WTownKit.mats(k))
 	mi.name = "Mark"
@@ -1732,3 +1738,97 @@ static func _lashed_boats(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit
 	for lx in [-2.5, 0.0, 2.5]:
 		_beam(m, Vector3(lx, keel + bd + 0.05, hz - 1.3), Vector3(lx + 0.3, keel + 0.95, wz + 1.0), 0.035, "beam2", rr)
 		_beam(m, Vector3(lx, keel + 0.95, wz - 1.0), Vector3(lx, dy - 0.15, z0 + 0.15), 0.03, "beam2", rr)
+
+
+# ------------------------------------------------------------------ Hornring
+
+## A bell hung at `at` (its crown): iron, flaring to its lip, a clapper below.
+static func bell(m: WTownKit.Mesher, at: Vector3, sz: float, rr: RandomNumberGenerator) -> void:
+	m.cbox(Transform3D(Basis(), at + Vector3(0, -0.12, 0) * sz), Vector3(0.22, 0.24, 0.22) * sz, 0.05 * sz, "iron", rr.randf())
+	m.cbox(Transform3D(Basis(Vector3.UP, PI * 0.25), at + Vector3(0, -0.32, 0) * sz), Vector3(0.3, 0.2, 0.3) * sz, 0.05 * sz, "iron", rr.randf())
+	m.cbox(Transform3D(Basis(), at + Vector3(0, -0.46, 0) * sz), Vector3(0.4, 0.08, 0.4) * sz, 0.03 * sz, "iron", rr.randf())
+	m.cbox(Transform3D(Basis(), at + Vector3(0, -0.55, 0) * sz), Vector3(0.06, 0.14, 0.06) * sz, 0.02 * sz, "beam4", rr.randf())
+
+
+## The great tent: the herd-mother's tent, twice a home's size, where Yeva trades horn and keeps the Horn Bowl's
+## oil. Felt over a lattice as every tent of the town, under a higher crown. Inside, the hearth stove under the
+## crown, horn racked on the walls, the oil in jars and barrels at the back, rugs and low benches round the
+## fire. Outside, a ring of stakes with felt pennants round it, open to the town at the front, and a bell frame
+## before the door with three bells, the bell posts' sound in little.
+static func _great_tent(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.Mesher, rr: RandomNumberGenerator) -> void:
+	var W := 9.0
+	var D := 8.0
+	WTownKit.felt_house(w, k, n, fb, W, D, 0.0, rr)
+	WTownKit.count[k] = int(WTownKit.count.get(k, 1)) - 1   # (the great tent is no home: the town's count is of its homes and inn)
+	var a := W * 0.5
+	var b := D * 0.5
+	# within: the hearth, rugs and benches round it
+	w._furnish(n, "stove", Vector3(0, 0, -0.2), 0.0)
+	w._furnish(n, "rug", Vector3(0, 0.02, 1.3), 0.0)
+	w._furnish(n, "rug", Vector3(-1.6, 0.02, -0.4), PI * 0.5)
+	w._furnish(n, "rug", Vector3(1.6, 0.02, -0.4), PI * 0.5)
+	for sx in [-1.0, 1.0]:
+		var x: float = sx * 2.4
+		m.cbox(Transform3D(Basis(Vector3.UP, sx * 0.2), Vector3(x, 0.38, 0.4)), Vector3(0.45, 0.06, 2.0), 0.01, "boards_b", rr.randf())
+		for z in [-0.4, 1.2]:
+			m.cbox(Transform3D(Basis(Vector3.UP, sx * 0.2), Vector3(x + sx * (z - 0.4) * -0.2, 0.18, z)), Vector3(0.4, 0.36, 0.08), 0.01, "beam2", rr.randf())
+		WTownKit.fb_box(fb, Vector3(0.5, 0.42, 2.0), Vector3(x, 0.21, 0.4))
+	# the oil at the back: barrels and jars, a trade table with horn on it
+	for i in 3:
+		barrel(m, fb, Vector3(-1.4 + i * 0.75, 0, -b + 0.85), Color(0.75, 0.68, 0.6), rr)
+	for i in 5:
+		var jx := 1.2 + i * 0.36
+		var jz := -b + 1.1 + (i % 2) * 0.3
+		m.cbox(Transform3D(Basis(Vector3.UP, rr.randf()), Vector3(jx, 0.25, jz)), Vector3(0.28, 0.5, 0.28), 0.1, "quoin", rr.randf())
+		m.cbox(Transform3D(Basis(), Vector3(jx, 0.53, jz)), Vector3(0.12, 0.08, 0.12), 0.03, "quoin2", rr.randf())
+	w._furnish(n, "table", Vector3(-a + 1.6, 0, -0.6), PI * 0.5)
+	m.col = Color(0.95, 0.9, 0.78)
+	for i in 4:
+		var hz := -1.2 + i * 0.35
+		m.cbox(Transform3D(Basis(Vector3.UP, rr.randf_range(-0.4, 0.4)) * Basis(Vector3.BACK, 0.35), Vector3(-a + 1.6, 0.82, hz)), Vector3(0.5, 0.06, 0.06), 0.02, "quoin2", rr.randf())
+	# horn racked on the walls: a rail and pairs of horns curving up from it
+	for t in [PI * 0.72, PI * 0.28, PI * 1.25, PI * 1.75]:
+		var th: float = t
+		var p := WTownKit._felt_at(W, D, th) * 0.93
+		var yaw := atan2(-p.x, -p.z)
+		var bs := Basis(Vector3.UP, yaw)
+		m.col = Color.WHITE
+		m.cbox(Transform3D(bs, p + Vector3(0, 1.75, 0)), Vector3(1.4, 0.08, 0.08), 0.02, "beam", rr.randf())
+		m.col = Color(0.95, 0.9, 0.78)
+		for j in 3:
+			var hp := p + bs * Vector3(-0.45 + j * 0.45, 1.9, 0.05)
+			for sx in [-1.0, 1.0]:
+				m.cbox(Transform3D(bs * Basis(Vector3.BACK, -sx * 0.5), hp + bs * Vector3(sx * 0.1, 0.0, 0)), Vector3(0.05, 0.3, 0.05), 0.02, "quoin2", rr.randf())
+				m.cbox(Transform3D(bs * Basis(Vector3.BACK, sx * 0.3), hp + bs * Vector3(sx * 0.2, 0.22, 0)), Vector3(0.04, 0.2, 0.04), 0.015, "quoin2", rr.randf())
+	m.col = Color.WHITE
+	# the ring of stakes, a felt pennant on every third, open at the front to the town
+	var R := 6.4
+	var S := 30
+	for i in S:
+		var th := TAU * (i + 0.5) / S
+		if absf(wrapf(th - PI * 0.5, -PI, PI)) < 0.42:
+			continue
+		var p := Vector3(cos(th) * R, 0, sin(th) * R)
+		var g := minf(float(w._ground_under(n, p)), 0.0) - 0.2
+		var hh := 1.5 + rr.randf_range(-0.15, 0.2)
+		m.cbox(Transform3D(Basis(Vector3.UP, rr.randf()) * Basis(Vector3.RIGHT, rr.randf_range(-0.06, 0.06)), p + Vector3(0, (g + hh) * 0.5, 0)), Vector3(0.12, hh - g, 0.12), 0.03, "beam2", rr.randf())
+		m.cbox(Transform3D(Basis(Vector3.UP, rr.randf()), p + Vector3(0, hh + 0.05, 0)), Vector3(0.08, 0.12, 0.08), 0.03, "beam2", rr.randf())
+		WTownKit.fb_box(fb, Vector3(0.14, hh - g, 0.14), p + Vector3(0, (g + hh) * 0.5, 0))
+		if i % 3 == 0:
+			var tg := Vector3(-sin(th), 0, cos(th))
+			m.cbox(Transform3D(Basis(Vector3.UP, atan2(tg.x, tg.z) + PI * 0.5) * Basis(Vector3.BACK, 0.1), p + tg * 0.3 + Vector3(0, hh - 0.25, 0)), Vector3(0.55, 0.32, 0.015), 0.004, "cloth", rr.randf())
+	# the bell frame before the door, off to one side of the way in: two posts, a beam, three bells
+	var fx := 2.6
+	var fz := b + 1.6
+	for sx in [-1.0, 1.0]:
+		var pc := Vector3(fx + sx * 1.1, 0, fz)
+		var g := minf(float(w._ground_under(n, pc)), 0.0) - 0.25
+		m.cbox(Transform3D(Basis(), pc + Vector3(0, (g + 2.6) * 0.5, 0)), Vector3(0.18, 2.6 - g, 0.18), 0.03, "beam", rr.randf())
+		WTownKit.fb_box(fb, Vector3(0.2, 2.6 - g, 0.2), pc + Vector3(0, (g + 2.6) * 0.5, 0))
+		_beam(m, pc + Vector3(0, 1.6, 0), pc + Vector3(-sx * 0.6, 2.45, 0), 0.08, "beam2", rr)
+	m.cbox(Transform3D(Basis(), Vector3(fx, 2.6, fz)), Vector3(2.8, 0.18, 0.18), 0.03, "beam", rr.randf())
+	for j in 3:
+		var bx := fx - 0.6 + j * 0.6
+		m.cbox(Transform3D(Basis(), Vector3(bx, 2.47, fz)), Vector3(0.03, 0.1, 0.03), 0.0, "iron")
+		bell(m, Vector3(bx, 2.42, fz), 1.1 - j * 0.15, rr)
+	m.cbox(Transform3D(Basis(Vector3.BACK, 0.2), Vector3(fx + 1.0, 1.2, fz + 0.15)), Vector3(0.05, 1.4, 0.05), 0.01, "beam2", rr.randf())
