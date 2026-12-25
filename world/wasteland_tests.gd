@@ -18927,7 +18927,10 @@ func debug_uishots() -> void:
 		["journal", func(): ui._jtab = "tasks"; ui.open_journal()], ["character", func(): ui._jtab = "character"; ui.open_journal()],
 		["map", func(): ui.open_map()], ["trade", func(): ui.open_trade()], ["travel", func(): ui.open_travel()],
 		["brew", func(): ui.open_brew()], ["shelf", func(): ui.open_shelf()]]
+	var only := OS.get_environment("SHOT_ONLY").split(" ", false)
 	for s in shots:
+		if not only.is_empty() and not s[0] in only:
+			continue
 		ui.close_all()
 		await get_tree().process_frame
 		s[1].call()
