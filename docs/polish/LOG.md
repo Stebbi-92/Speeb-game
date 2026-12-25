@@ -221,6 +221,7 @@ result: **236 pass, 9 fail**.
 
 - They are drawn on see-through puffs (mist, foe smoke, fire smoke, dust, steam), not on the sky. The engine's proximity fade is `smoothstep` with its first edge above its second, which shaders leave undefined; `LesserSpeeb.soften` had put it on every puff since 0.29. With that one line's clamping taken away on purpose, the software renderer draws the same overlapping black and white arcs as Stefan's screenshot of 20 December. Not seen on a 3070 itself: Stefan's card has to confirm it.
 - `soften` now gives `world/soft_puff.gdshader`, with the edges in order and the thickness held from 0 to 1. On the software renderer the picture is the same to the pixel as the engine's own. Five other shaders had `smoothstep` the wrong way round and are put right. `tools/sky_check.sh` looks for both.
+- **Correction, 25 December:** this was not the cause. 0.42 has the change above and Stefan's sky still flooded. See the last section.
 
 ## 19. Release 0.42.0-alpha (24 December 2026)
 
@@ -228,3 +229,12 @@ result: **236 pass, 9 fail**.
 - Built at Stefan's word so he can bench the raid on the released game (raid passes: PR 70, 79, 89, 100).
 - The engine moved from 4.3 to 4.6.3, so packs are now `godot4.6-rtc1`: a 0.41 game finds no pack for itself and fetches the whole game once.
 - Before the release: old saves from 0.38 on load; known failures on main (beasts5, coast, tells) are unchanged.
+
+## 20. The flat colours and rings in the sky, found (25 December 2026)
+
+- Stefan's recording of 0.42 shows round sheets of flat yellow, blue, red and cyan, facing the eye and hundreds of metres across. They are particles that are switched off.
+- A `CPUParticles3D` that has not yet run draws its whole buffer, and so does one at rest whose `amount` is set. Nothing has been written to that buffer, so a real card draws what was left in its memory. The software renderer has zeros there, so it never showed here.
+- `WAir._set_drift` set a new `amount` on the marsh's drifting lights at every border between lands, while they were off. Their shader keeps the particle's own size and did not hold its thickness to 1, so each stray one could cover the sky and flip its colours. With junk put in the buffer, the game's own air node draws the same picture as the recording; the engine does this in 4.3 and in 4.6.3.
+- `Game._still_particles` hides every resting `CPUParticles3D` as it enters the tree, the marsh lights keep one `amount`, and `weather_fleck.gdshader` bounds size, colour and thickness. `tools/sky_check.sh` crosses the lands with junk in the buffers and fails if anything shows.
+- Rule: never set `amount` on a `CPUParticles3D` at rest. `GPUParticles3D` is safe (checked).
+- The junk was put there by hand; what Stefan's card holds in that memory cannot be seen from here.

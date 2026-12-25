@@ -611,7 +611,7 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 	lamp.omni_range = 8.0 if inn else 5.5
 	lamp.position = Vector3(0, 2.4, 0)
 	n.add_child(lamp)
-	_keep_lamp(lamp, inn, rr)
+	_keep_lamp(lamp, inn, rr, _window_panes(n))
 	if inn:
 		if kit and WTownKit.inn_kit(k):
 			n.set_meta("inn_sign", WTownKit.inn_sign(self, k, n, fb, W, D, door_x, rr))
@@ -669,14 +669,62 @@ var _smoke_town := ""
 var _lamps: Array = []   ## [light, full energy, dusk, bed, wake, lit state]
 
 
-func _keep_lamp(lamp: OmniLight3D, inn: bool, rr: RandomNumberGenerator) -> void:
+func _keep_lamp(lamp: OmniLight3D, inn: bool, rr: RandomNumberGenerator, panes: MeshInstance3D = null) -> void:
 	lamp.distance_fade_enabled = true
 	lamp.distance_fade_begin = 30.0
 	lamp.distance_fade_length = 12.0
 	var dusk := rr.randf_range(17.8, 18.8)
 	var bed := 25.5 if inn else rr.randf_range(21.0, 23.6)   # (past 24: after midnight)
 	var wake := rr.randf_range(4.8, 6.2) if rr.randf() < 0.6 else 99.0   # some rise before the light
-	_lamps.append([lamp, lamp.light_energy, dusk, bed, wake, -1])
+	_lamps.append([lamp, lamp.light_energy, dusk, bed, wake, -1, panes])
+
+
+static var _glass_lit: StandardMaterial3D
+static var _glass_dark: StandardMaterial3D
+
+
+## The glass of a house's windows, as the house kit lists them (meta "windows": [centre on the wall's outer
+## face, size, facing yaw]), in one mesh: lit warm while the house's lamp is lit, so a town at night shows
+## its windows from far off where the lamps themselves have faded (art bible: windows are emissive past 30 m).
+func _window_panes(n: Node3D) -> MeshInstance3D:
+	if not n.has_meta("windows"):
+		return null
+	var wins: Array = n.get_meta("windows")
+	if wins.is_empty():
+		return null
+	if _glass_lit == null:
+		_glass_lit = StandardMaterial3D.new()
+		_glass_lit.albedo_color = Color(1.0, 0.78, 0.45)
+		_glass_lit.emission_enabled = true
+		_glass_lit.emission = Color(1.0, 0.68, 0.34)
+		_glass_lit.emission_energy_multiplier = 1.6
+		_glass_lit.roughness = 0.4
+		_glass_dark = StandardMaterial3D.new()
+		_glass_dark.albedo_color = Color(0.1, 0.1, 0.11)
+		_glass_dark.roughness = 0.12
+		_glass_dark.metallic_specular = 0.8
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for wv in wins:
+		var c: Vector3 = wv[0]
+		var sz: Vector2 = wv[1]
+		var b := Basis(Vector3.UP, float(wv[2]))
+		var out := b * Vector3(0, 0, 1)
+		var o := c - out * 0.02
+		var hx := b * Vector3(sz.x * 0.5, 0, 0)
+		var hy := Vector3(0, sz.y * 0.5, 0)
+		var q := [o - hx - hy, o + hx - hy, o + hx + hy, o - hx + hy]
+		st.set_normal(out)
+		for i in [0, 1, 2, 0, 2, 3]:
+			st.add_vertex(q[i])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _glass_dark
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 450.0
+	mi.set_meta("keep_apart", true)   # (not gathered into the town's still meshes: lights_tick swaps its glass)
+	n.add_child(mi)
+	return mi
 
 
 ## The lamp's state at hour h: 2 lit, 1 dim day light, 0 dark (asleep)
@@ -703,6 +751,9 @@ func lights_tick() -> void:
 			e[5] = st
 			l.visible = st > 0
 			l.light_energy = float(e[1]) * (1.0 if st == 2 else 0.45)
+			var pn = e[6]
+			if pn != null and is_instance_valid(pn):
+				(pn as MeshInstance3D).material_override = _glass_lit if st == 2 else _glass_dark
 		i += 1
 	i = 0
 	while i < _smokes.size():
