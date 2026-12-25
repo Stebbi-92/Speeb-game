@@ -136,10 +136,10 @@ const STORIES := {
 	# The first hours' own (fix 3): Old Hal measures the pilgrim for iron, a piece at a time ("shows": a talk step
 	# offered only to one who carries or wears one of those), and a camp on the way to a second fire in hard ground.
 	"smith1": {"title": "The Smith's Measure", "giver": "hal", "at": "kiln", "fires": 1,
-		"pitch": "You lit the ridge fire in a coat. I saw you go past. The next fires stand further out, and further out the waste has teeth.\n\nI will not make your iron for you. I will teach you to make it, a piece at a time, and you will show me each piece. That is how my master did it with me.\n\nScrap is in every ruin. Red iron is in the old wrecks of the Rust Dunes.",
+		"pitch": "You lit the ridge fire in a coat. I saw you go past. The next fires stand further out, and further out the waste has teeth.\n\nI will not make your iron for you. I will teach you to make it, a piece at a time, and you will show me each piece. That is how my master did it with me.\n\nScrap is in every ruin. Red iron is in the old wrecks of the Rust Dunes, rusted to ore. Build a furnace, burn deadwood to charcoal in it and smelt the ore clean, or bring it here and use my forge.",
 		"steps": [
 			{"t": "talk", "who": "hal", "shows": ["scrap_plate", "salt_plate", "obsidian_plate", "far_plate"],
-				"text": "Make Scrap Plate at a workbench (18 scrap, 4 cloth, 3 red iron from the Rust Dunes) and show it to Old Hal at the Quiet Kiln.",
+				"text": "Make Scrap Plate at a workbench (18 scrap, 4 cloth, 3 red iron: red ore from the Rust Dunes, smelted with charcoal at a furnace or the Kiln's forge) and show it to Old Hal at the Quiet Kiln.",
 				"ask": "Scrap Plate. I made it myself.",
 				"say": "Turn round. Lift your arms. Hm. The straps are wrong, but the iron is good.\n\nIt will turn a claw. It will not turn the glare on the salt, or the heat of the black stone, or the tar. For that you want a ward. Every hard land has one."},
 			{"t": "talk", "who": "hal", "shows": ["veil", "spore_mask", "gas_mask", "goggles", "tar_boots", "ember_cloak"],

@@ -63,11 +63,11 @@ func _items() -> void:
 
 func _making() -> void:
 	var t := "# Making\n\n" + NOTE
-	t += "Open your pack (**I**) and choose **Make**. Inside a base, the chests of that base count as part of your pack, so there is no need to fetch things first. Some things need a **workbench** or a **cooking station** close by.\n"
-	for g in [["By hand", false, false], ["At a cooking station", false, true], ["At a workbench", true, false]]:
+	t += "Open your pack (**I**) and choose **Make**. Inside a base, the chests of that base count as part of your pack, so there is no need to fetch things first. Some things need a **workbench**, a **cooking station** or a **furnace** close by. Ore must be smelted at a furnace (or the Quiet Kiln's forge) with charcoal, which a furnace burns from deadwood.\n"
+	for g in [["By hand", false, false, false], ["At a cooking station", false, true, false], ["At a workbench", true, false, false], ["At a furnace", false, false, true]]:
 		t += "\n## %s\n\n| Makes | From | Note |\n|---|---|---|\n" % g[0]
 		for r in Items.RECIPES:
-			if bool(r.bench) == g[1] and bool(r.get("fire", false)) == g[2]:
+			if bool(r.bench) == g[1] and bool(r.get("fire", false)) == g[2] and bool(r.get("furnace", false)) == g[3]:
 				var note := ""
 				if r.has("needs"):
 					note = "Learned during the main story"

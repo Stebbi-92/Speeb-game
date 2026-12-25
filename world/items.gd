@@ -50,7 +50,7 @@ const DB := {
 	"coal_frost": {"name": "Frostmark Coal", "kind": "quest", "stack": 3, "value": 60, "color": Color(0.6, 0.8, 1.0), "text": "A coal from the shrine-bowl of the Frostmark. With one from each Far Shore, the ninth bowl will take."},
 	"coal_sun": {"name": "Sunward Coal", "kind": "quest", "stack": 3, "value": 60, "color": Color(1.0, 0.55, 0.25), "text": "A coal from the shrine-bowl of the Sunward Reach. With one from each Far Shore, the ninth bowl will take."},
 	"coal_steppe": {"name": "Steppe Coal", "kind": "quest", "stack": 3, "value": 60, "color": Color(0.95, 0.9, 0.7), "text": "A coal from the shrine-bowl of the Pale Steppe. With one from each Far Shore, the ninth bowl will take."},
-	"ice_iron": {"name": "Ice Iron", "kind": "material", "stack": 40, "value": 30, "color": Color(0.62, 0.78, 0.9), "text": "Iron frozen into the Frostmark's stone. Far-forged blades, far plate and the war-pick want it."},
+	"ice_iron": {"name": "Ice Iron", "kind": "material", "stack": 40, "value": 30, "color": Color(0.62, 0.78, 0.9), "text": "Iron smelted out of the Frostmark's stone. Far-forged blades, far plate and the war-pick want it."},
 	"sunglass": {"name": "Sunglass", "kind": "material", "stack": 40, "value": 30, "color": Color(1.0, 0.72, 0.3), "text": "Sand of the Sunward Reach, fused clear by the sun. The carbine's sights are ground from it."},
 	"steppe_horn": {"name": "Steppe Horn", "kind": "material", "stack": 40, "value": 30, "color": Color(0.9, 0.85, 0.7), "text": "Horn of the Pale Steppe's great beasts. Light and hard: hafts, grips and far plate."},
 	"lens_glass": {"name": "Lens Glass", "kind": "material", "stack": 40, "value": 30, "color": Color(0.75, 0.88, 1.0), "text": "Ground glass from the Archive of Quietglass. Far-forged guns want it."},
@@ -142,7 +142,11 @@ const DB := {
 	"frag": {"name": "Frag Grenade", "kind": "ammo", "stack": 6, "value": 14, "color": Color(0.35, 0.4, 0.3), "text": "Salt-powder in an iron can, on a stick. Thrown with G. Bursts after a moment."},
 	"incendiary": {"name": "Fire Grenade", "kind": "ammo", "stack": 6, "value": 10, "color": Color(0.6, 0.3, 0.15), "text": "Oil in a stoppered bottle, a rag in its neck. Thrown with G. Leaves the ground burning a while."},
 	"pick": {"name": "Pick", "kind": "tool", "stack": 1, "value": 25, "color": Color(0.4, 0.4, 0.42), "text": "Stone and salt come away twice as fast."},
-	"red_iron": {"name": "Red Iron", "kind": "material", "stack": 40, "value": 6, "color": Color(0.62, 0.3, 0.2), "text": "Caravan iron, rusted red through. Found in the scrap of the Rust Dunes."},
+	"red_iron": {"name": "Red Iron", "kind": "material", "stack": 40, "value": 6, "color": Color(0.62, 0.3, 0.2), "text": "Caravan iron with the rust burned out of it. Smelted from red ore at a furnace, or found already worked in chests and caravans."},
+	# Smelting (0.43): what the ground gives is ore, and a furnace burns it clean with charcoal
+	"charcoal": {"name": "Charcoal", "kind": "material", "stack": 60, "value": 2, "color": Color(0.16, 0.15, 0.15), "text": "Deadwood burned down slow in a furnace, black and light. It burns hot enough to melt iron."},
+	"red_ore": {"name": "Red Ore", "kind": "material", "stack": 40, "value": 3, "color": Color(0.55, 0.32, 0.24), "text": "Wreck iron from the Rust Dunes, eaten to red crust. Smelt it with charcoal at a furnace for red iron."},
+	"ice_ore": {"name": "Ice Ore", "kind": "material", "stack": 40, "value": 14, "color": Color(0.5, 0.6, 0.68), "text": "Frostmark stone with iron frozen in its veins. Smelt it with charcoal at a furnace for ice iron."},
 	"heartwood": {"name": "Heartwood", "kind": "material", "stack": 40, "value": 6, "color": Color(0.36, 0.24, 0.16), "text": "The dark core of a tree of the Dead Forest. It does not rot."},
 	"salt_crystal": {"name": "Salt Crystal", "kind": "material", "stack": 40, "value": 9, "color": Color(0.85, 0.92, 0.98), "text": "Clear salt from deep in the Salt Flats."},
 	"tar": {"name": "Tar", "kind": "material", "stack": 40, "value": 9, "color": Color(0.12, 0.1, 0.09), "text": "Black and sticky. Gathered in the Tar Marsh."},
@@ -297,8 +301,12 @@ const DB := {
 	"round_string": {"name": "Hob's String of Beads", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.6, 0.5, 0.4), "text": "Six beads on a cord, one from each station of the Round. Hob's wife walked it with them. They are to hang at the last station."},
 }
 
-## What may be made, and from what. "bench" recipes need a workbench close by.
+## What may be made, and from what. "bench" recipes need a workbench close by, "fire" ones a lit cooking
+## station, "furnace" ones a furnace (or the Quiet Kiln's forge).
 const RECIPES := [
+	{"id": "charcoal", "n": 2, "cost": {"wood": 3}, "bench": false, "furnace": true},
+	{"id": "red_iron", "n": 1, "cost": {"red_ore": 1, "charcoal": 1}, "bench": false, "furnace": true},
+	{"id": "ice_iron", "n": 1, "cost": {"ice_ore": 1, "charcoal": 2}, "bench": false, "furnace": true},
 	{"id": "bandage", "n": 1, "cost": {"cloth": 2}, "bench": false},
 	{"id": "tempered", "n": 1, "cost": {"scrap": 4, "red_iron": 1}, "bench": true, "trade": "smith"},
 	{"id": "clockwork", "n": 1, "cost": {"scrap": 3, "oil": 1, "salt_crystal": 1}, "bench": true, "trade": "tinker"},
@@ -411,6 +419,7 @@ const PIECES := {
 	"tent": {"name": "Canvas Tent", "group": "Camp", "cost": {"cloth": 6, "wood": 4}, "hp": 180.0, "text": "Rest here. You wake here if you fall. Easy to carry the makings of."},
 	"barrel": {"name": "Barrel", "group": "Camp", "cost": {"wood": 5, "scrap": 1}, "hp": 200.0, "text": "Sixteen places to keep things, like a chest."},
 	"anvil": {"name": "Anvil", "group": "Camp", "cost": {"scrap": 10, "red_iron": 4, "stone": 4}, "hp": 500.0, "text": "Work here as at a workbench. Arms are Master-worked and Far-forged only at an anvil. Hard to break."},
+	"furnace": {"name": "Furnace", "group": "Camp", "cost": {"stone": 12, "wood": 4}, "hp": 450.0, "text": "A stone furnace with a bellows. Burn deadwood down to charcoal here, and smelt ore with the charcoal: red ore into red iron, ice ore into ice iron. The Quiet Kiln's forge serves as one too."},
 	"palisade": {"name": "Palisade", "group": "Defence", "cost": {"wood": 12}, "hp": 650.0, "text": "Sharpened logs on a floor's edge. Tougher than a wall."},
 	# Later pieces (see WBuildTiers for when each opens)
 	"brazier": {"name": "Iron Brazier", "group": "Camp", "cost": {"scrap": 4, "stone": 6, "oil": 1}, "hp": 260.0, "ward": 15.0, "text": "Coals in an iron basket. While it stands, no enemies spawn within 15 paces, and it never wants wood. A light for a snug place."},
@@ -442,7 +451,7 @@ const PIECES := {
 	"awning": {"name": "Awning", "group": "Fittings", "cost": {"cloth": 4, "wood": 3}, "hp": 150.0, "text": "Striped cloth on two poles, as over Shadewell's doors. What stands under it keeps out of the rain and the sun."},
 	"iron_fence": {"name": "Iron Fence", "group": "Defence", "cost": {"scrap": 4, "stone": 2}, "hp": 500.0, "text": "Iron railings on a stone kerb, on a floor's edge. You can see and shoot through it."},
 }
-const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "bench", "armoury", "anvil", "planter", "rack", "coop", "featherbed", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall",
+const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "bench", "armoury", "anvil", "furnace", "planter", "rack", "coop", "featherbed", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall",
 	"floor", "wall", "window", "doorway", "door", "roof", "stairs", "stonewall", "spikes", "palisade", "barricade", "watchtower",
 	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "keepsake_shelf", "banner", "lens_lamp", "dome_barricade", "far_hearth", "pelt_bed",
 	"slope", "gable", "half_wall", "railing", "pillar", "iron_fence",
@@ -521,7 +530,7 @@ const ISLE_BOOKS := {"hrafn": "book_saga", "fen": "book_hymnal", "kala": "book_k
 const STOCK := {
 	"trader": ["shells", "rounds", "cotton_plugs", "tuber_seed", "tuber", "bandage", "meat", "cloth", "scrap", "oil", "cigarettes", "ash_leaf_seed", "papers", "salt_leaf", "grain_seed", "crate_hen", "crate_rooster"],
 	"oilwright": ["oil", "herb", "beacon_oil", "incendiary"],
-	"smith": ["pick", "hatchet", "prybar", "ash_radio", "scrap", "shells", "rounds", "rifle", "rockets", "frag", "fittings_fine", "lighter_steel"],
+	"smith": ["pick", "hatchet", "prybar", "ash_radio", "scrap", "charcoal", "shells", "rounds", "rifle", "rockets", "frag", "fittings_fine", "lighter_steel"],
 	"healer": ["bandage", "salve", "salts", "herb", "herb_seed", "milk"],
 	"quartermaster": ["shells", "rounds", "rifle", "meat", "cloth", "bandage", "scrap", "cigarettes", "cig_case", "frag"],
 }

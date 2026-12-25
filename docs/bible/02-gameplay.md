@@ -107,7 +107,7 @@ Each lighting gives the fellowship a big moment (a pillar of light, the music sw
 | --- | --- | --- |
 | Start | On foot; the raft for the near isles | Night and dread make every trip a choice |
 | Fire 1 | The riding cat: a little faster, a sprint on its own breath, comes when whistled | Food and the cat's breath; cats tamed in older worlds are kept |
-| Fire 4 | Waystones: two of one name link | One end must stand within a lit beacon's ground or a town. Both on the same land: the waste and its near isles count as separate lands. Never with beacon oil, an ember, a key, ore (red iron, salt crystal, obsidian) or far materials in the pack, and never while riding |
+| Fire 4 | Waystones: two of one name link | One end must stand within a lit beacon's ground or a town. Both on the same land: the waste and its near isles count as separate lands. Never with beacon oil, an ember, a key, ore (red ore, ice ore, red iron, salt crystal, obsidian) or far materials in the pack, and never while riding |
 | Fire 5 | The sloop, four seats | The deep, the Grey Wyrm, the Lamp-Eater; danger rises with distance from shore |
 | Lit lighthouses | Sea lanes: safe roads over the water. A far isle's waystone links to the waste only when both lighthouses on its lane burn | Each lighthouse needs lamp oil and a hold against the sea |
 | Fire 6 | The longboat: eight seats, rowers, long voyages | Needs a crew; the way to haul far materials home |
@@ -281,6 +281,18 @@ A town teaches the fellowship its way of building the first time the roads about
 - **New frame pieces:** pitched roof (two back to back make a gabled roof), gable end, low wall, railing, post, and the iron fence in Defence.
 - **Fittings:** candle stand, Pawprint Stone (Speeb's pawprint in gold, makes a place snug), hanging lantern, chimney (smokes while a fire burns below), bell frame (rings at night when foes come within 40 paces), gargoyle, fountain and awning.
 - **Fittings learned from towns:** Cinderwick's chimney, the Lantern Well's hanging lantern, Mourner's Rest's bell frame, Gallowmere's gargoyle and Shadewell's awning come with that town's way. The rest open with the fires.
+
+### Smelting (0.43)
+
+Iron that comes out of the ground must be smelted before it can be worked. Worked iron that people left behind does not.
+
+- **What is smelted:** red iron and ice iron. The scrap heaps of the Rust Dunes now give **red ore**, and the Frostmark's ground gives **ice ore**. Chests, caravans, traders, wanted notices, tales and land steps still give the worked iron, so a pilgrim who finds it ready never has to smelt.
+- **What is not:** scrap iron. It is iron from before the fall and is already worked ("better than anything dug since"), so the first hours run as before. Dome steel and the other far stuff are not smelted either.
+- **Charcoal:** deadwood burned down slow in a furnace. 3 deadwood make 2 charcoal. Smiths sell it too.
+- **The furnace:** a camp piece (12 stone, 4 deadwood, 450 health), open from the first rung so nobody is locked out. It burns charcoal and smelts: 1 red ore and 1 charcoal make 1 red iron; 1 ice ore and 2 charcoal make 1 ice iron. The Quiet Kiln's forge serves as a furnace for anyone, and Old Hal's first measure says so.
+- **The smith:** each smelt gives a smith one more iron.
+- **Cargo:** ore is cargo, like red iron, and does not pass a waystone.
+- **Older saves:** red iron and ice iron already carried or stored stay as they are and spend as before.
 
 ### Great ones and the trophy hall
 

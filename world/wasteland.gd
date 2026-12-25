@@ -5605,7 +5605,7 @@ func _chest_label(pid: int) -> void:
 ## Waystones wake with the fourth fire; one end must stand in a lit beacon's ground or a town; both on one
 ## land (the waste and each isle are lands of their own), save that a far isle links to the waste along a
 ## lit sea lane. A waystone whose anchor beacon goes dark dims and says why; it is never taken down.
-const WAY_CARGO := ["beacon_oil", "deep_oil", "fleet_log", "bell_ichor", "red_iron", "salt_crystal", "obsidian"]
+const WAY_CARGO := ["beacon_oil", "deep_oil", "fleet_log", "bell_ichor", "red_iron", "red_ore", "ice_ore", "salt_crystal", "obsidian"]
 
 func waystone_land(p: Vector3) -> String:
 	if terrain == null:
@@ -7784,15 +7784,20 @@ func _land_finds(kind: String, np: Vector3, rr: RandomNumberGenerator) -> Array:
 	var out: Array = []
 	var ls: Array = LAND_STUFF.get(land_at(np), [])
 	if not ls.is_empty() and ls[0] == kind and rr.randf() < float(ls[2]):
-		out.append([ls[1], rr.randi_range(1, 2)])
+		out.append([str(ORE_OF.get(ls[1], ls[1])), rr.randi_range(1, 2)])
 	var leaf: Array = smokeways.land_leaf(kind, land_at(np), rr)   # each land's own wild leaf, now and then
 	if not leaf.is_empty():
 		out.append(leaf)
 	# Out past the sea, the land's own stuff comes up with whatever else is taken
 	var ff := far_find(np)
 	if ff != "" and kind != "herb" and rr.randf() < 0.3:
-		out.append([ff, rr.randi_range(1, 2)])
+		out.append([str(ORE_OF.get(ff, ff)), rr.randi_range(1, 2)])
 	return out
+
+
+## Iron comes out of the ground as ore, to be smelted at a furnace with charcoal (0.43). Chests, caravans,
+## traders and tales still give the worked iron, so a pilgrim who finds it ready never needs a furnace.
+const ORE_OF := {"red_iron": "red_ore", "ice_iron": "ice_ore"}
 
 
 ## A pilgrim's own hands, with the right tool, take twice as much.

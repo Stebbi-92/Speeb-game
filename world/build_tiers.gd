@@ -12,7 +12,7 @@ class_name WBuildTiers
 
 const RUNGS := [
 	{"name": "Cast out", "need": {}, "hour": 0,
-		"pieces": ["campfire", "torch", "bedroll", "chest", "bench", "armoury", "floor", "wall", "doorway", "door", "roof", "spikes", "slope", "gable", "half_wall"]},
+		"pieces": ["campfire", "torch", "bedroll", "chest", "bench", "armoury", "floor", "wall", "doorway", "door", "roof", "spikes", "slope", "gable", "half_wall", "furnace"]},
 	{"name": "Restraint", "need": {"fires": 1}, "hour": 1,
 		"pieces": ["cookpot", "tent", "barrel", "window", "stairs", "stonewall", "table", "chair", "rug", "railing", "pillar", "candles", "paw_stone"]},
 	{"name": "Humility", "need": {"fires": 2}, "hour": 5,

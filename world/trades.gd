@@ -5,7 +5,7 @@ extends RefCounted
 ## The first trade is chosen anywhere; changing it takes a town and some coin.
 
 const TRADES := {
-	"smith": {"name": "Smith", "makes": "Tempered steel", "text": "Makes tempered steel, which the best blades and plate need. Arms and plate cost a fifth less to make."},
+	"smith": {"name": "Smith", "makes": "Tempered steel", "text": "Makes tempered steel, which the best blades and plate need. Arms and plate cost a fifth less to make, and each smelt at a furnace gives one more iron."},
 	"cook": {"name": "Cook", "makes": "Wayfarer's Feast", "text": "Makes the Wayfarer's Feast, the best meal there is. Cooking at a fire gives one more each time."},
 	"alchemist": {"name": "Alchemist", "makes": "Restoring Elixir", "text": "Makes the Restoring Elixir, which heals and ends burning and tar. Each brew gives two draughts."},
 	"tinker": {"name": "Tinker", "makes": "Clockwork", "text": "Makes clockwork, which the great guns and fittings need. Ammunition comes out half again as much."},
@@ -85,6 +85,8 @@ func recipe_cost(r: Dictionary) -> Dictionary:
 func bonus(r: Dictionary) -> int:
 	var n := int(r.n)
 	if trade == "cook" and r.get("fire", false):
+		return 1
+	if trade == "smith" and r.get("furnace", false) and str(r.id) != "charcoal":
 		return 1
 	if trade == "tinker" and Items.info(str(r.id)).kind == "ammo":
 		return int(n * 0.5)

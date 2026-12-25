@@ -773,6 +773,8 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "ca
 			w.personal_interactable(body, "Sit by the fire", func(): w.ui.ask_rest("fire", pid))
 		"cookpot":
 			w.personal_interactable(body, "Cook", func(): w.ui.open_inventory("craft"))
+		"furnace":
+			w.personal_interactable(body, "Work the furnace", func(): w.ui.open_inventory("craft"))
 		"torch":
 			w.personal_interactable(body, "Add wood to the torch", func(): w.add_wood(pid))
 		"planter":
@@ -1131,6 +1133,25 @@ func _make(k: String, is_ghost: bool, tier := 0, footing := true, sty := "camp")
 				n.add_child(holder)
 				n.set_meta("holder", holder)
 				n.set_meta("kept_n", -1)
+		"furnace":
+			# A squat stone furnace: a wide footing, the shaft narrowing up to an iron-rimmed mouth, a short
+			# chimney, coals glowing in the hearth at its foot and a leather bellows beside it
+			_part(n, body, Vector3(1.9, 0.4, 1.9), Vector3(0, 0.2, 0), m.stone, is_ghost)
+			_part(n, body, Vector3(1.5, 1.2, 1.5), Vector3(0, 1.0, 0), m.stone, is_ghost)
+			_part(n, null, Vector3(1.1, 0.7, 1.1), Vector3(0, 1.95, 0), m.stone, is_ghost)
+			_part(n, null, Vector3(0.5, 0.9, 0.5), Vector3(0, 2.75, 0), m.stone, is_ghost)
+			_part(n, null, Vector3(0.6, 0.1, 0.6), Vector3(0, 3.25, 0), m.iron, is_ghost)
+			_part(n, null, Vector3(0.7, 0.08, 0.1), Vector3(0, 1.22, 0.76), m.iron, is_ghost)
+			_part(n, null, Vector3(0.56, 0.4, 0.06), Vector3(0, 0.95, 0.74), m.ember, is_ghost)
+			_part(n, null, Vector3(0.5, 0.3, 0.7), Vector3(1.1, 0.55, 0.3), m.darkwood, is_ghost).rotation.z = 0.25
+			_part(n, null, Vector3(0.06, 0.06, 0.5), Vector3(1.1, 0.75, 0.85), m.wood, is_ghost)
+			if not is_ghost:
+				var gl := OmniLight3D.new()
+				gl.light_color = Color(1.0, 0.55, 0.25)
+				gl.light_energy = 1.2
+				gl.omni_range = 5.0
+				gl.position = Vector3(0, 0.9, 1.2)
+				n.add_child(gl)
 		"brazier":
 			# Coals in an iron basket on a stone plinth: no wood wanted, and a ward like a torch's
 			_part(n, body, Vector3(0.9, 1.0, 0.9), Vector3(0, 0.5, 0), m.stone, is_ghost)
