@@ -630,12 +630,12 @@ func debug_vistas() -> void:
 	# [kind, which, hour, offset from it, height of the eye] (refreshed 25 December: the newer towns, beacons and hours)
 	var spots := [
 		["town", "cinderwick", 6.6, Vector2(46, 34), 3.0],
-		["town", "hesk", 18.9, Vector2(-70, 52), 4.0],
+		["town", "hesk", 17.4, Vector2(-160, 120), 9.0],
 		["beacon", "0", 21.8, Vector2(30, 26), 1.6],
 		["town", "lanternwell", 19.6, Vector2(44, -36), 2.5],
 		["ruin", "stone_field", 6.2, Vector2(34, -22), 1.8],
 		["town", "gallowmere", 16.8, Vector2(-48, 40), 3.0],
-		["ruin", "order_tower", 18.4, Vector2(-40, -46), 1.8],
+		["ruin", "order_tower", 17.0, Vector2(52, 44), 6.0],
 		["town", "kiln", 8.4, Vector2(44, -34), 2.4],
 		["town", "mourners", 20.4, Vector2(50, 22), 3.0],
 		["ruin", "sealed_vault", 17.6, Vector2(-34, 30), 1.8],
@@ -648,10 +648,16 @@ func debug_vistas() -> void:
 	player.weapon.set_physics_process(false)
 	player.weapon._holder.visible = false
 	var from := 0
+	var only := []   ## only=1,6 takes just those views again
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("from="):
 			from = int(arg.substr(5))
+		elif arg.begins_with("only="):
+			for k in arg.substr(5).split(","):
+				only.append(int(k))
 	for i in range(from, spots.size()):
+		if not only.is_empty() and not i in only:
+			continue
 		var sp: Array = spots[i]
 		var c: Vector2
 		match sp[0]:
