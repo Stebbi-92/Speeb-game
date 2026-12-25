@@ -17,6 +17,7 @@ extends RefCounted
 ## The Hanging Town: the mirror-fire on its crag of red rock, a stair cut up to it, a rope bridge to the lookout.
 ## Shadewell: the dark stone cistern under its mesa of rock, turquoise awnings over the rim.
 ## Hornring: the herd-mother's great felt tent in its ring of stakes, a bell frame before its door.
+## Lens Camp: the lens workshop at the foot of a dead glass tower, its grinding wheel under a canvas lean-to.
 ## Stillwater: two riverboats lashed together on a deck of stilts, a lamp on every prow and lamp posts round it.
 
 const MARKS := {
@@ -32,6 +33,7 @@ const MARKS := {
 	"shadewell": 7.0,
 	"stillwater": 8.0,
 	"hornring": 7.2,
+	"lenscamp": 6.5,
 }
 
 const T := WTownKit.T
@@ -67,6 +69,8 @@ static func door_in(k: String) -> Vector3:
 			return Vector3(-3.6, 0, 6.6)
 		"hornring":
 			return Vector3(0, 0, 4.2)
+		"lenscamp":
+			return Vector3(0, 0, -0.4)
 		"hearthholm":
 			return Vector3(1.5, 0, 3.9)
 		"rimefold":
@@ -104,6 +108,8 @@ static func build(w, k: String, n: Node3D, fb: StaticBody3D, rr: RandomNumberGen
 			_lashed_boats(w, k, n, fb, m, rr)
 		"hornring":
 			_great_tent(w, k, n, fb, m, rr)
+		"lenscamp":
+			_glass_tower(w, k, n, fb, m, rr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m.commit(WTownKit.mats(k))
 	mi.name = "Mark"
@@ -1832,3 +1838,196 @@ static func _great_tent(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.M
 		m.cbox(Transform3D(Basis(), Vector3(bx, 2.47, fz)), Vector3(0.03, 0.1, 0.03), 0.0, "iron")
 		bell(m, Vector3(bx, 2.42, fz), 1.1 - j * 0.15, rr)
 	m.cbox(Transform3D(Basis(Vector3.BACK, 0.2), Vector3(fx + 1.0, 1.2, fz + 0.15)), Vector3(0.05, 1.4, 0.05), 0.01, "beam2", rr.randf())
+
+
+# ------------------------------------------------------------------ Lens Camp
+
+static var _glass_m: StandardMaterial3D
+
+## A pane of old lens glass: pale, faintly violet, half clear.
+static func glass(n: Node3D, xf: Transform3D, size: Vector3) -> void:
+	if _glass_m == null:
+		_glass_m = StandardMaterial3D.new()
+		_glass_m.albedo_color = Color(0.78, 0.8, 0.9, 0.32)
+		_glass_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_glass_m.roughness = 0.08
+		_glass_m.metallic = 0.2
+		_glass_m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var g := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	g.mesh = bm
+	g.material_override = _glass_m
+	g.transform = xf
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(g)
+
+
+## The glass tower and the lens workshop: one of the dead towers of the old city, a square frame of grey metal
+## four storeys up and broken off above, most of its panes still in. The camp has made its ground storey the
+## lens store: a doorway knocked through the front, shelves of sorted lenses round the walls, a sorting table
+## with a lamp. Before it a canvas lean-to on salvaged poles shades the grinding wheel, its treadle and trough,
+## a bench of half-ground blanks, and crates of glass picked from the towers.
+static func _glass_tower(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.Mesher, rr: RandomNumberGenerator) -> void:
+	var cz := -2.6
+	var hw := 2.2
+	var fl := 2.6
+	var floors := 4
+	var lo := 0.0
+	for c in [Vector3(-hw, 0, cz - hw), Vector3(hw, 0, cz - hw), Vector3(-hw, 0, cz + hw), Vector3(hw, 0, cz + hw)]:
+		lo = minf(lo, float(w._ground_under(n, c)))
+	lo -= 0.3
+	slab(w, n, m, fb, -hw - 0.3, hw + 0.3, cz - hw - 0.3, cz + hw + 0.3, "quoin", rr)
+	# the corner columns, broken off at different heights
+	var tops := [fl * floors + 1.4, fl * floors - 0.6, fl * floors + 0.3, fl * (floors - 1) + 0.8]
+	var ci := 0
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var c := Vector3(sx * hw, 0, cz + sz * hw)
+			var tp: float = tops[ci]
+			ci += 1
+			m.cbox(Transform3D(Basis(), c + Vector3(0, (tp + lo) * 0.5, 0)), Vector3(0.3, tp - lo, 0.3), 0.04, "beam4", rr.randf())
+			WTownKit.fb_box(fb, Vector3(0.3, tp - lo, 0.3), c + Vector3(0, (tp + lo) * 0.5, 0))
+			m.cbox(Transform3D(Basis(Vector3.UP, rr.randf()) * Basis(Vector3.RIGHT, 0.4), c + Vector3(0, tp + 0.15, 0)), Vector3(0.18, 0.4, 0.18), 0.03, "beam4", rr.randf())
+	# each face: floor bands, a mullion in the middle, panes in the bays (some gone, the upper ones broken)
+	var faces := [[Vector3(0, 0, cz + hw), Vector3.RIGHT], [Vector3(0, 0, cz - hw), Vector3.LEFT], [Vector3(hw, 0, cz), Vector3.FORWARD], [Vector3(-hw, 0, cz), Vector3.BACK]]
+	for fi in faces.size():
+		var fc: Vector3 = faces[fi][0]
+		var al: Vector3 = faces[fi][1]
+		var bs := Basis(Vector3.UP, atan2(al.x, al.z) - PI * 0.5)
+		var top := fl * floors - (0.0 if fi < 2 else fl * 0.6)
+		for f in floors + 1:
+			var y := f * fl
+			if y > top + 0.1:
+				break
+			m.cbox(Transform3D(bs, fc + Vector3(0, y, 0)), Vector3(2.0 * hw, 0.22, 0.26), 0.03, "beam4", rr.randf())
+		m.cbox(Transform3D(bs, fc + Vector3(0, (top + 0.0) * 0.5 + fl * 0.5 if fi == 0 else top * 0.5, 0)), Vector3(0.14, top - fl if fi == 0 else top, 0.2), 0.02, "beam4", rr.randf())
+		for f in floors:
+			var y0 := f * fl + 0.11
+			var y1 := minf((f + 1) * fl - 0.11, top)
+			if y1 <= y0 + 0.3:
+				continue
+			for side in [-1.0, 1.0]:
+				var sd: float = side
+				if fi == 0 and f == 0:
+					continue                     # the doorway knocked through
+				var gone := rr.randf() < (0.12 if f == 0 else 0.25 + 0.1 * f)
+				if gone:
+					continue
+				var hh := y1 - y0
+				if f == floors - 1 and rr.randf() < 0.6:
+					hh *= rr.randf_range(0.35, 0.8)  # broken across
+				glass(n, Transform3D(bs, fc + bs * Vector3(sd * hw * 0.5, 0, 0) + Vector3(0, y0 + hh * 0.5, 0)), Vector3(hw - 0.2, hh, 0.04))
+		if not (fi == 0):
+			WTownKit.fb_box(fb, (bs * Vector3(2.0 * hw, 0, 0)).abs() + (bs * Vector3(0, 0, 0.2)).abs() + Vector3(0, fl, 0), fc + Vector3(0, fl * 0.5, 0))
+	# the doorway's sides at the front, to the ground floor's head
+	for sx in [-1.0, 1.0]:
+		WTownKit.fb_box(fb, Vector3(hw - 0.75, fl, 0.2), Vector3(sx * (hw + 0.75) * 0.5, fl * 0.5, cz + hw))
+		glass(n, Transform3D(Basis(), Vector3(sx * (hw + 0.75) * 0.5, fl * 0.5, cz + hw)), Vector3(hw - 0.85, fl - 0.25, 0.04))
+	m.cbox(Transform3D(Basis(), Vector3(0, 2.2, cz + hw)), Vector3(1.5, 0.14, 0.24), 0.02, "beam", rr.randf())
+	for sx in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), Vector3(sx * 0.72, 1.1, cz + hw)), Vector3(0.12, 2.2, 0.24), 0.02, "beam", rr.randf())
+	# floors: the first storey's floor as a ceiling over the store, the rest fallen in
+	m.cbox(Transform3D(Basis(), Vector3(0, fl - 0.04, cz)), Vector3(2.0 * hw, 0.1, 2.0 * hw), 0.01, "boards_b", rr.randf())
+	m.cbox(Transform3D(Basis(Vector3.BACK, 0.2), Vector3(0.6, fl * 2.0 - 0.1, cz - 0.6)), Vector3(hw * 1.2, 0.1, hw * 1.4), 0.01, "boards_b", rr.randf())
+	# the store within: shelves of lenses round the walls, a sorting table with a lamp
+	var lenses: Array = []
+	for side in [[Vector3(-hw + 0.4, 0, cz), PI * 0.5], [Vector3(hw - 0.4, 0, cz), -PI * 0.5], [Vector3(0, 0, cz - hw + 0.4), 0.0]]:
+		var sp: Vector3 = side[0]
+		var yaw: float = side[1]
+		var bs := Basis(Vector3.UP, yaw)
+		for sh in 4:
+			var y := 0.35 + sh * 0.5
+			m.cbox(Transform3D(bs, sp + Vector3(0, y, 0)), Vector3(2.8, 0.05, 0.4), 0.01, "boards_b", rr.randf())
+			for j in 7:
+				if rr.randf() < 0.3:
+					continue
+				var lx := -1.2 + j * 0.4
+				var r := rr.randf_range(0.08, 0.16)
+				lenses.append(Transform3D(bs * Basis(Vector3.RIGHT, PI * 0.5 - 0.35) * Basis.from_scale(Vector3(r, 1.0, r)), sp + bs * Vector3(lx, 0, 0.02) + Vector3(0, y + r * 0.95, 0)))
+		for sx in [-1.0, 1.0]:
+			m.cbox(Transform3D(bs, sp + bs * Vector3(sx * 1.4, 1.05, 0)), Vector3(0.06, 2.1, 0.4), 0.01, "beam4", rr.randf())
+		WTownKit.fb_box(fb, (bs * Vector3(2.8, 0, 0)).abs() + (bs * Vector3(0, 0, 0.42)).abs() + Vector3(0, 2.1, 0), sp + Vector3(0, 1.05, 0))
+	w._furnish(n, "table", Vector3(0.3, 0, cz + 0.2), 0.0)
+	lantern(n, m, Vector3(0.6, 0.92, cz + 0.2))
+	for i in 6:
+		var r := rr.randf_range(0.06, 0.13)
+		lenses.append(Transform3D(Basis.from_scale(Vector3(r, 1.0, r)), Vector3(-0.2 + i * 0.14, 0.79, cz + 0.1 + rr.randf_range(-0.15, 0.15))))
+	# the lean-to before it: canvas on salvaged poles, sloping down from the tower's first floor band
+	var lz0 := cz + hw + 0.2
+	var lz1 := lz0 + 3.4
+	var lx := 1.8
+	for sx in [-1.0, 1.0]:
+		var pc := Vector3(sx * lx, 0, lz1)
+		var g := minf(float(w._ground_under(n, pc)), 0.0) - 0.2
+		m.cbox(Transform3D(Basis(), pc + Vector3(0, (2.1 + g) * 0.5, 0)), Vector3(0.12, 2.1 - g, 0.12), 0.02, "beam4", rr.randf())
+		WTownKit.fb_box(fb, Vector3(0.14, 2.1 - g, 0.14), pc + Vector3(0, (2.1 + g) * 0.5, 0))
+	var hi := fl - 0.1
+	var cl := Vector2(lz1 - lz0, hi - 2.1).length()
+	var tilt := atan2(hi - 2.1, lz1 - lz0)
+	m.cbox(Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(0, (hi + 2.1) * 0.5 + 0.05, (lz0 + lz1) * 0.5)), Vector3(2.0 * lx + 0.5, 0.03, cl + 0.3), 0.005, "boards_a", rr.randf(), "roof")
+	m.cbox(Transform3D(Basis(), Vector3(0, 2.1, lz1)), Vector3(2.0 * lx + 0.2, 0.1, 0.1), 0.01, "beam4", rr.randf())
+	for sx in [-1.0, 1.0]:
+		_beam(m, Vector3(sx * lx, 2.1, lz1), Vector3(sx * (lx + 0.9), 0.0, lz1 + 1.3), 0.025, "beam2", rr)   # guys
+	# the grinding wheel: a stone disc on an axle in a frame, a treadle, a trough of water and grit under it
+	var wc := Vector3(-0.9, 0, lz0 + 1.6)
+	var wheel := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.5
+	cm.bottom_radius = 0.5
+	cm.height = 0.14
+	cm.radial_segments = 20
+	wheel.mesh = cm
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = Color(0.55, 0.53, 0.5)
+	sm.roughness = 0.9
+	wheel.material_override = sm
+	wheel.transform = Transform3D(Basis(Vector3.BACK, PI * 0.5), wc + Vector3(0, 0.95, 0))
+	n.add_child(wheel)
+	for sx in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), wc + Vector3(sx * 0.2, 0.55, 0)), Vector3(0.07, 1.1, 0.5), 0.01, "beam", rr.randf())
+	m.cbox(Transform3D(Basis(Vector3.BACK, PI * 0.5), wc + Vector3(0, 0.95, 0)), Vector3(0.05, 0.6, 0.05), 0.01, "iron")
+	m.cbox(Transform3D(Basis(), wc + Vector3(0, 0.25, 0)), Vector3(0.36, 0.3, 0.8), 0.02, "boards_b", rr.randf())
+	m.cbox(Transform3D(Basis(Vector3.RIGHT, 0.2), wc + Vector3(0, 0.08, 0.6)), Vector3(0.3, 0.04, 0.6), 0.01, "beam", rr.randf())
+	m.cbox(Transform3D(Basis(), wc + Vector3(0, 0.25, 0.85)), Vector3(0.5, 0.5, 0.06), 0.01, "beam", rr.randf())
+	WTownKit.fb_box(fb, Vector3(0.6, 1.4, 1.0), wc + Vector3(0, 0.7, 0))
+	m.cbox(Transform3D(Basis(), wc + Vector3(0.7, 0.24, 0.4)), Vector3(0.5, 0.48, 0.4), 0.06, "boards_b", rr.randf())   # (the grinder's stool)
+	# the bench of blanks, and crates of picked glass
+	var bc := Vector3(1.0, 0, lz0 + 1.2)
+	m.cbox(Transform3D(Basis(), bc + Vector3(0, 0.8, 0)), Vector3(0.7, 0.06, 1.8), 0.01, "boards_b", rr.randf())
+	for sz in [-0.75, 0.75]:
+		m.cbox(Transform3D(Basis(), bc + Vector3(0, 0.39, sz)), Vector3(0.6, 0.78, 0.07), 0.01, "beam4", rr.randf())
+	WTownKit.fb_box(fb, Vector3(0.7, 0.85, 1.8), bc + Vector3(0, 0.42, 0))
+	for i in 7:
+		var r := rr.randf_range(0.07, 0.15)
+		lenses.append(Transform3D(Basis.from_scale(Vector3(r, 1.0, r)), bc + Vector3(rr.randf_range(-0.2, 0.2), 0.845, -0.75 + i * 0.25)))
+	for i in 3:
+		var cp := Vector3(lx + 0.8, 0, lz0 + 0.6 + i * 0.75)
+		m.cbox(Transform3D(Basis(Vector3.UP, rr.randf_range(-0.2, 0.2)), cp + Vector3(0, 0.25, 0)), Vector3(0.6, 0.5, 0.6), 0.02, "boards_b", rr.randf())
+		WTownKit.fb_box(fb, Vector3(0.6, 0.5, 0.6), cp + Vector3(0, 0.25, 0))
+		for j in 3:
+			glass(n, Transform3D(Basis(Vector3.UP, rr.randf()) * Basis(Vector3.RIGHT, rr.randf_range(-0.5, 0.5)), cp + Vector3(rr.randf_range(-0.15, 0.15), 0.55, rr.randf_range(-0.15, 0.15))), Vector3(0.35, 0.3, 0.02))
+	# the lenses, all in one: thick discs of pale glass catching the light
+	var lm := CylinderMesh.new()
+	lm.top_radius = 0.85
+	lm.bottom_radius = 1.0
+	lm.height = 0.035
+	lm.radial_segments = 14
+	lm.rings = 1
+	var lmat := StandardMaterial3D.new()
+	lmat.albedo_color = Color(0.82, 0.8, 0.96, 0.75)
+	lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lmat.roughness = 0.05
+	lmat.metallic = 0.4
+	lmat.rim_enabled = true
+	lm.material = lmat
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = lm
+	mm.instance_count = lenses.size()
+	for i in lenses.size():
+		mm.set_instance_transform(i, lenses[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(mmi)
