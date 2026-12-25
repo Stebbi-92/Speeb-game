@@ -561,7 +561,8 @@ func _ready() -> void:
 	elif spec.get("body", "") == "cat" and _sk == "":
 		_build_cat()
 	elif kind in WINGED and _sk == "":
-		_build_wings()
+		if SculptForm.ready_for(SCULPT_FLY[kind]):
+			_build_flyer(SCULPT_FLY[kind])   # (with forms=old, the bare drifting head of before)
 	if kind == "bloater":
 		_build_sack()
 	if _sk != "":
@@ -944,6 +945,8 @@ func _physics_tick(delta: float) -> void:
 	velocity *= level.enemy_time
 	_slide()
 	velocity = real_v
+	if _sculpt and not walker:
+		_sculpt_tick(Vector2(velocity.x, velocity.z).length())   # a flying form drawn in code: its wings and its sway
 	if walker or (_scan and kind == "spitter"):
 		# (and the great worms, which swim through the air low over the sand: head first)
 		_scan_walk_tick(delta, dir)
@@ -2020,51 +2023,17 @@ static func _cut_panther(an: Animation, head_path: String) -> AnimationLibrary:
 	return lib
 
 
-## The drifting heads fly on a bat's wings ("Bat animated character" by GoldGryphon, CC-BY 4.0): the bat's own
-## head is shrunk away and the lesser's head sits where it was, the wings beating behind it.
 const WINGED := ["spitter", "swarm", "mite"]
-const BAT := "res://assets/models/foes/bat/bat.glb"
-const BAT_HEAD := "mixamorig_Head_06"
-const BAT_AT := Vector3(-0.009, -0.45, -1.5)   ## where the bat's head is, in its own units
-const BAT_SPAN := 12.0                           ## its wingspan, in its own units
-var _wings: Node3D
+## The flying forms drawn in code, in place of the bat's wings
+const SCULPT_FLY := {"spitter": "choir", "swarm": "mote", "mite": "mite"}
 
-func _build_wings() -> void:
-	if not ResourceLoader.exists(BAT):
-		return
-	var m: Node3D = (FoeBody.kept(BAT) as PackedScene).instantiate()
-	# Wings a little more than twice the head's breadth; the bat's head where the lesser's is, facing as it faces
-	var k := 2.4 / BAT_SPAN
-	m.scale = Vector3.ONE * k
-	m.rotation.y = PI
-	m.position = Basis(Vector3.UP, PI) * (-BAT_AT * k) + Vector3(0, -0.05, 0)
-	head.add_child(m)
-	_wings = m
-	var sk: Skeleton3D = m.find_children("*", "Skeleton3D", true, false)[0]
-	var ap: AnimationPlayer = m.find_children("*", "AnimationPlayer", true, false)[0]
-	var hi := sk.find_bone(BAT_HEAD)
-	for lib in ap.get_animation_library_list():
-		for an in ap.get_animation_library(lib).get_animation_list():
-			var a: Animation = ap.get_animation_library(lib).get_animation(an)
-			for t in range(a.get_track_count() - 1, -1, -1):
-				if a.track_get_type(t) == Animation.TYPE_SCALE_3D and str(a.track_get_path(t)).ends_with(":" + BAT_HEAD):
-					a.remove_track(t)
-			a.loop_mode = Animation.LOOP_LINEAR
-	sk.set_bone_pose_scale(hi, Vector3.ONE * 0.02)
-	var coat: Color = head.coat if head.coat != Color() else head.fur.darkened(0.6)
-	for mi in m.find_children("*", "MeshInstance3D", true, false):
-		var mm: MeshInstance3D = mi
-		var sm: Material = mm.mesh.surface_get_material(0) if mm.mesh else null
-		if sm is StandardMaterial3D:
-			var t := (sm as StandardMaterial3D).duplicate() as StandardMaterial3D
-			t.albedo_color = Color(1, 1, 1).lerp(coat.lightened(0.15), 0.5) * 1.4
-			t.cull_mode = BaseMaterial3D.CULL_DISABLED
-			mm.material_override = t
-	var names := ap.get_animation_list()
-	if not names.is_empty():
-		ap.play(names[0])
-		ap.speed_scale = randf_range(1.6, 2.2) / maxf(float(spec.size), 0.5)
-		ap.seek(randf() * 1.0, true)
+
+## A form drawn in code that flies: hung about its middle, the lesser's head hidden but riding its skull.
+func _build_flyer(k: String) -> void:
+	_body_node = Node3D.new()
+	add_child(_body_node)
+	head.reparent(_body_node, false)
+	_sculpt_body(float(spec.size), k, 0.0)
 
 
 func _panther_body(s: float, coat: Color) -> Node3D:
@@ -2111,7 +2080,8 @@ func _panther_body(s: float, coat: Color) -> Node3D:
 ## its head (where a head-shot lands).
 var _sculpt: SculptForm
 var _tick_dt := 0.0   ## the time this think covered (summed when far, slowed with the foes' time), for its legs
-const SCULPT_K := {"stalker": 1.12, "hauler": 0.82, "crawler": 1.15, "howler": 1.0, "lurker": 1.12, "lion": 0.78, "idol": 0.95}    ## each form's size to the lesser's
+const SCULPT_K := {"stalker": 1.12, "hauler": 0.82, "crawler": 1.15, "howler": 1.0, "lurker": 1.12, "lion": 0.78, "idol": 0.95,
+	"choir": 1.25, "mote": 1.6, "mite": 1.5}    ## each form's size to the lesser's
 ## The cat-bodied kinds drawn in code, and their forms (the crawler is built in _build_spider)
 const SCULPT_OF := {"rusher": "stalker", "brute": "hauler", "howler": "howler", "lurker": "lurker", "elite": "lion", "idol": "idol"}
 var _act_t := 0.0       ## a form's own act playing out (a howler's scream, a lion's breath, an idol's hand to its face): seconds left
@@ -2709,6 +2679,8 @@ func _gather_spit(p: Node3D, fan: bool) -> void:
 	spits_gathered += 1
 	if kind == "elite":
 		_sculpt_act(t / 0.5)   # the lion gathers, and its fire goes out at the middle of the act
+	elif kind == "spitter":
+		_sculpt_act(t / 0.7)   # the choir hums its three notes, then spits
 	_flash = maxf(_flash, 0.6)
 	for n in 3:   # three notes, rising
 		get_tree().create_timer(t * n / 3.0, false).timeout.connect(func():
@@ -3122,9 +3094,10 @@ func die(slain: bool) -> void:
 ## A winged form or a disc, slain in the air, drops: wings still, turning as it falls, it strikes the ground
 ## (the disc bursts there), lies a moment and sinks.
 func _fall_from_sky() -> void:
-	if _wings:
-		for ap in _wings.find_children("*", "AnimationPlayer", true, false):
-			(ap as AnimationPlayer).pause()
+	if _sculpt:
+		_sculpt.dead = true   # wings still, it falls as itself
+		_sculpt.far = false
+		_sculpt.visible = true
 	var from := global_position
 	var ground := from.y - 30.0
 	var space := get_world_3d().direct_space_state if is_inside_tree() else null

@@ -50,12 +50,14 @@ func _init() -> void:
 	var kind := OS.get_environment("KIND")
 	if kind == "":
 		kind = "stalker"
-	H = float({"hauler": 2.0, "crawler": 1.25, "howler": 1.8, "lurker": 1.1, "lion": 1.9, "idol": 1.8}.get(kind, 1.0))
+	H = float({"hauler": 2.0, "crawler": 1.25, "howler": 1.8, "lurker": 1.1, "lion": 1.9, "idol": 1.8, "choir": .7, "mote": .25, "mite": .25}.get(kind, 1.0))
 	for i in 5:
 		var f := SculptForm.new()
 		w.add_child(f)
 		f.setup(kind, 1.12)
 		f.position = Vector3((i - 2) * 1.5, 0, -i * 0.7) * H
+		if kind in ["choir", "mote", "mite"]:
+			f.position.y = H * .8   # (flying)
 		f.pace = [0.0, 1.0, 1.0, 5.0, 5.0][i] * (0.75 if kind == "hauler" else 1.0)
 		forms.append(f)
 		if kind == "hauler" and f.pace > 0.0 and f.pace < 2.0:
