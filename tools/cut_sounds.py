@@ -24,6 +24,7 @@ SOUNDS = {
 	"fall_heavy": ("one", ["Battle/Body Fall Heavy 5.wav", "Battle/Body Fall Heavy 7.wav"], 1.4, 2, ""),
 	# Great ones: the roar of something very large
 	"great_roar": ("one", ["dragon/Dragon_01.wav", "dragon/Dragon_03.wav", "dragon/Dragon_05.wav", "dragon/Dragon_08.wav"], 3.0, 4, ""),
+	# (troll is now made by tools/make_mob_voices.py, and skipped below)
 	"troll": ("one", ["monsters_creatures_sfx_1_wav/Troll/0014_monster_troll_vocal_a.wav", "monsters_creatures_sfx_1_wav/Troll/0014_monster_troll_vocal_b.wav", "monsters_creatures_sfx_1_wav/Minotaur/0014_monster_minotaur_vocal_a.wav"], 2.0, 3, ""),
 	"heavy_step": ("one", ["Footsteps/Monster Footsteps 1.wav", "Footsteps/Monster Footsteps 2 .wav", "Footsteps/Monster Footsteps 3.wav"], 1.0, 3, ""),
 	# Footsteps by ground
@@ -84,7 +85,7 @@ def cut(src, at, length, dest, norm="-16"):
 
 only = sys.argv[2:]
 for name, (mode, srcs, length, most, _) in SOUNDS.items():
-	if only and name not in only:
+	if name == "troll" or (only and name not in only):
 		continue
 	for f in os.listdir(OUT):
 		if re.fullmatch(re.escape(name) + r"(_\d+)?\.(ogg|wav)(\.import)?", f):
