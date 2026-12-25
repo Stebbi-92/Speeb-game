@@ -6,6 +6,11 @@
 #   powershell -ExecutionPolicy Bypass -File tools\bench.ps1 [-Mode suite|towns|townab|hesk|storm|raid|route|soak|arms|foes]
 #       [-Res 1920x1080] [-Root D:\BrelmBench] [-Engine 4.3] [-Windowed] [-NoGuest]
 #       [-Forms old]   (any scene: the Ash Stalker in its old panther body, for a before-and-after)
+#   full   everything the overhaul's roadmap needs, in one go ("tools\Brelm Benchmark - Full.bat", about 75 minutes):
+#          a short warm-up if the shaders are cold, the towns walk with the new buildings and the old, Saint Hesk's
+#          at noon, the night storm, the raid with the host alone, the same with the old forms, the co-op raid,
+#          the foe and gun first-build stutters, and a memory soak (-SoakMin, 10 here). Its report adds the phase
+#          gates, the before-and-afters, where the raid's frames go, load times and memory growth.
 #   suite  Saint Hesk's Crossing at noon, then a night ash storm on the road, then a co-op great raid
 #   hesk   a walk through Saint Hesk's market and both ring streets at noon (240 s)
 #   towns  the new town buildings inside and out: Cinderwick's boiling house and a home, Saint Hesk's inn and two
@@ -13,6 +18,7 @@
 #   townab the towns walk twice, with the new town buildings and then with the old ones, for a before-and-after
 #          ("tools\Brelm Town Benchmark.bat" runs this)
 #   storm  the bench route at 23:00 in an ash storm, the night's forms coming on (300 s; -Weather rain for rain)
+#   -Report <folder>,<folder>...  write a report again from runs already made (no game is started)
 #   raid   a fellowship's great raid at a camp off Cinderwick: this window is the host, and a second, headless
 #          copy of the game on this PC joins as the guest (-NoGuest for the host alone) (330 s)
 #
@@ -31,18 +37,22 @@ param(
     [string]$Forms = "",
     [int]$Seed = 1111,
     [int]$Secs = 0,
-    [int]$SoakMin = 30,
+    [int]$SoakMin = 0,
+    [string[]]$Report = @(),
     [int]$Port = 24690,
     [switch]$Windowed,
     [switch]$NoGuest
 )
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
+$Report = @($Report | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() -ne "" } | ForEach-Object { $_.Trim() })   # (from a .bat: one comma-separated word)
+if ($SoakMin -le 0) { $SoakMin = if ($Mode -eq "full") { 10 } else { 30 } }
 if ($Root -eq "") { $Root = if (Test-Path "D:\") { "D:\BrelmBench" } else { Join-Path $env:LOCALAPPDATA "BrelmBench" } }
 if ($Game -eq "") { $Game = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path }
 if (-not (Test-Path "$Game\project.godot")) { throw "No game at $Game (unzip or clone the branch there first)" }
 New-Item -ItemType Directory -Force -Path $Root | Out-Null
 
+$reportOnly = $Report.Count -gt 0
 # The engine: the one project.godot names (4.3 is 4.3-stable, 4.6 is 4.6.3-stable), unless -Engine says
 if ($Engine -eq "") {
     $feat = (Select-String -Path "$Game\project.godot" -Pattern 'config/features=PackedStringArray\("([0-9.]+)"').Matches
@@ -50,6 +60,7 @@ if ($Engine -eq "") {
     if ($Engine -eq "4.6") { $Engine = "4.6.3" }
 }
 $gdir = Join-Path $Root "godot-$Engine"
+if (-not $reportOnly) {
 $godot = Join-Path $gdir "Godot_v$Engine-stable_win64_console.exe"
 if (-not (Test-Path $godot)) {
     Write-Host "Downloading Godot $Engine (once)..."
@@ -64,6 +75,7 @@ if (-not (Test-Path "$Game\.godot\imported") -or -not (Test-Path $mark) -or (Get
     & $godot --headless --path $Game --import 2>&1 | Out-File "$Root\import.log"
     $ErrorActionPreference = "Stop"
     Set-Content -Path $mark -Value $Engine
+}
 }
 
 # Its own user folders: Godot keeps user:// under %APPDATA%
@@ -86,7 +98,9 @@ function Invoke-Bench([string]$m) {
     $csv = ($out -replace '\\', '/') + "/perf.csv"
     $start = @("level=12")
     $guest = $null
-    if ($m -eq "raid") {
+    # raid-alone: the host alone; raid-oldforms: the same with the Ash Stalker in its old body; raid: co-op
+    $alone = $NoGuest -or ($m -in @("raid-alone", "raid-oldforms"))
+    if ($m -like "raid*") {
         $start = @("host=$Port", "begin=12", "name=Host")
     }
     # towns-new and towns-old: the towns walk with the new town buildings, and with the old
@@ -94,18 +108,22 @@ function Invoke-Bench([string]$m) {
     $extra = @()
     if ($m -eq "towns-new") { $bm = "towns"; $extra += "townart=1" }
     if ($m -eq "towns-old") { $bm = "towns"; $extra += "townart=0" }
-    $opts = @("seed=$Seed", "bench=$bm", "perf=`"$csv`"", "secs=$Secs", "soak_min=$SoakMin", "res=$Res") + $extra
+    if ($m -like "raid*") { $bm = "raid" }
+    $runSecs = $Secs
+    if ($m -eq "warm") { $bm = "towns"; $runSecs = 60 }
+    $opts = @("seed=$Seed", "bench=$bm", "perf=`"$csv`"", "secs=$runSecs", "soak_min=$SoakMin", "res=$Res") + $extra
     if ($Windowed) { $opts += "windowed=1" }
     if ($Weather -ne "") { $opts += "weather=$Weather" }
     if ($Forms -ne "") { $opts += "forms=$Forms" }
-    if ($m -eq "raid" -and $NoGuest) { $opts += "guests=0" }
+    elseif ($m -eq "raid-oldforms") { $opts += "forms=old" }
+    if ($m -like "raid*" -and $alone) { $opts += "guests=0" }
     $gargs = @("--path", "`"$Game`"", "--") + $start + $opts
     Write-Host ""
     Write-Host "== $m : raising the world (a minute or two), then the run =="
     $env:APPDATA = $userHost
     $p = Start-Process -FilePath $godot -ArgumentList $gargs -PassThru -NoNewWindow `
         -RedirectStandardOutput "$out\game.log" -RedirectStandardError "$out\game.err.log"
-    if ($m -eq "raid" -and -not $NoGuest) {
+    if ($m -like "raid*" -and -not $alone) {
         Start-Sleep -Seconds 15
         $env:APPDATA = $userGuest
         $gcsv = ($out -replace '\\', '/') + "/guest.csv"
@@ -148,9 +166,101 @@ function Invoke-Bench([string]$m) {
     return [pscustomobject]@{ mode = $m; ok = $true; out = $out; s = $s }
 }
 
-$modes = if ($Mode -eq "suite") { @("hesk", "towns", "storm", "raid") } elseif ($Mode -eq "townab") { @("towns-new", "towns-old") } else { @($Mode) }
 $results = @()
-foreach ($m in $modes) { $results += Invoke-Bench $m }
+if ($reportOnly) {
+    # Runs already made: each folder's name says its scene (towns-new-20261225-002707 is towns-new)
+    foreach ($d in $Report) {
+        $sf = Join-Path $d "perf.csv.summary.json"
+        $nm = (Split-Path $d -Leaf) -replace '-\d{8}-\d{6}$', ''
+        if (Test-Path $sf) { $results += [pscustomobject]@{ mode = $nm; ok = $true; out = $d; s = (Get-Content $sf -Raw | ConvertFrom-Json) } }
+        else { $results += [pscustomobject]@{ mode = $nm; ok = $false; out = $d } }
+    }
+    $coldShaders = $false
+} else {
+    $modes = if ($Mode -eq "suite") { @("hesk", "towns", "storm", "raid") }
+        elseif ($Mode -eq "townab") { @("towns-new", "towns-old") }
+        elseif ($Mode -eq "full") { @("towns-new", "towns-old", "hesk", "storm", "raid-alone", "raid-oldforms", "raid", "foes", "arms", "soak") }
+        else { @($Mode) }
+    if ($Mode -eq "full" -and $coldShaders) {
+        # The first run on a PC compiles every shader as it goes: a short walk first, so the measured runs are warm
+        $null = Invoke-Bench "warm"
+        $coldShaders = $false
+    }
+    foreach ($m in $modes) { $results += Invoke-Bench $m }
+}
+
+# For the overhaul's roadmap: the phase gates, the before-and-afters, and what later phases are planned against
+function Get-RoadmapLines($results) {
+    $by = @{}
+    foreach ($r in $results) { if ($r.ok) { $by[$r.mode] = $r.s } }
+    $out = @()
+    if ($by.Count -lt 2) { return $out }
+    function Pct($a, $b) { if ($b -and [double]$b -ne 0) { return "{0:+0;-0;0}%" -f ((([double]$a) - [double]$b) / [double]$b * 100) } return "-" }
+    function FpsOk($s) { return ($s.fps_avg -ge 60) -and ($s.fps_1pct_low -ge 45) }
+    function Cost($s, $what) { foreach ($c in $s.costs) { if ($c[0] -eq $what) { return $c } } return $null }
+    $out += "", "## For the roadmap", ""
+    # The Phase 1 gate: the towns of step 1 and the raid with the Ash Stalker, against the budget
+    $out += "### Phase 1 gate (budget: 60 fps average, 1% low 45, under 4 GB)", ""
+    foreach ($k in @("towns-new", "hesk", "raid-alone")) {
+        if ($by.ContainsKey($k)) {
+            $s = $by[$k]
+            $v = if ((FpsOk $s) -and $s.win_peak_working_set_mb -lt 4096) { "passes" } else { "does not pass" }
+            $out += "- ${k}: $($s.fps_avg) fps average, $($s.fps_1pct_low) at the 1% low, $($s.win_peak_working_set_mb) MB peak: $v"
+        }
+    }
+    $out += "", "### Before and after", ""
+    if ($by.ContainsKey("towns-new") -and $by.ContainsKey("towns-old")) {
+        $n = $by["towns-new"]; $o = $by["towns-old"]
+        $out += "- Town buildings (new against old): average fps $(Pct $n.fps_avg $o.fps_avg), 1% low $(Pct $n.fps_1pct_low $o.fps_1pct_low), video memory $([Math]::Round($n.video_mb_end - $o.video_mb_end)) MB, draw calls at most $($n.scene.draw_calls_peak) against $($o.scene.draw_calls_peak)"
+    }
+    if ($by.ContainsKey("raid-alone") -and $by.ContainsKey("raid-oldforms")) {
+        $n = $by["raid-alone"]; $o = $by["raid-oldforms"]
+        $cn = Cost $n "foe:rusher"; $co = Cost $o "foe:rusher"
+        $rush = if ($cn -and $co) { ", an Ash Stalker's step $($cn[3]) $([char]0xB5)s against $($co[3]) $([char]0xB5)s" } else { "" }
+        $out += "- Forms drawn in code (new against old body): average fps $(Pct $n.fps_avg $o.fps_avg), 1% low $(Pct $n.fps_1pct_low $o.fps_1pct_low), hitches $($n.hitches_over_50ms) against $($o.hitches_over_50ms)$rush"
+    }
+    if ($by.ContainsKey("raid") -and $by.ContainsKey("raid-alone")) {
+        $g = $by["raid"]; $a = $by["raid-alone"]
+        $out += "- A co-op guest on the same PC: average fps $(Pct $g.fps_avg $a.fps_avg), 1% low $(Pct $g.fps_1pct_low $a.fps_1pct_low), foes at most $($g.scene.foes_peak) against $($a.scene.foes_peak)"
+    }
+    $base = if ($by.ContainsKey("raid-alone")) { "raid-alone" } elseif ($by.ContainsKey("raid")) { "raid" } else { "" }
+    if ($base -ne "") {
+        $s = $by[$base]
+        $out += "", "### Where the raid's frames go ($base, ms of each second, $([char]0xB5)s a call)", ""
+        foreach ($c in ($s.costs | Select-Object -First 10)) { $out += "- $($c[0]): $($c[1]) ms/s, $($c[3]) $([char]0xB5)s a call" }
+        $gpuShare = if ($s.avg_ms -gt 0) { [Math]::Round($s.gpu_avg_ms / $s.avg_ms * 100) } else { 0 }
+        $out += "- The card's share of the frame: $gpuShare% (near 100% the card is the limit; well under, the scripts are)"
+    }
+    $out += "", "### Loading", ""
+    foreach ($k in @("towns-new", "raid-alone")) {
+        if ($by.ContainsKey($k) -and $by[$k].load_stages) {
+            $st = $by[$k].load_stages.PSObject.Properties | Sort-Object { [double]$_.Value }
+            $prev = 0.0; $steps = @()
+            foreach ($p in $st) { $steps += [pscustomobject]@{ n = $p.Name; d = [double]$p.Value - $prev }; $prev = [double]$p.Value }
+            $slow = ($steps | Sort-Object d -Descending | Select-Object -First 3 | ForEach-Object { "{0} {1:N1} s" -f $_.n, $_.d }) -join ", "
+            $out += "- ${k}: the world ready in $($by[$k].world_ready_s) s; the longest stages: $slow"
+        }
+    }
+    if ($by.ContainsKey("soak") -and $by["soak"].soak_mem -and $by["soak"].soak_mem.Count -ge 2) {
+        $m = $by["soak"].soak_mem
+        $f = $m[0]; $l = $m[$m.Count - 1]
+        $mins = ([double]$l[0] - [double]$f[0]) / 60.0
+        $per10 = if ($mins -gt 0) { [Math]::Round(([double]$l[1] - [double]$f[1]) / $mins * 10, 1) } else { 0 }
+        $out += "", "### Memory over time (soak)", ""
+        $out += "- Over $([Math]::Round($mins)) min: memory $($f[1]) MB to $($l[1]) MB ($per10 MB each 10 min), nodes $($f[3]) to $($l[3]). A steady climb means a leak."
+    }
+    if ($by.ContainsKey("foes") -and $by["foes"].foes_spawn_ms) {
+        $fl = $by["foes"].foes_spawn_ms.PSObject.Properties | Sort-Object { -[double]$_.Value[0] } | Select-Object -First 6
+        $out += "", "### First appearances (stutters)", ""
+        $out += "- Slowest foes to make the first time (ms): " + (($fl | ForEach-Object { "$($_.Name) $($_.Value[0])" }) -join ", ")
+    }
+    if ($by.ContainsKey("arms") -and $by["arms"].arms_first_build_ms) {
+        $al = $by["arms"].arms_first_build_ms.PSObject.Properties | Sort-Object { -[double]$_.Value } | Select-Object -First 6
+        if (-not ($by.ContainsKey("foes"))) { $out += "", "### First appearances (stutters)", "" }
+        $out += "- Slowest guns to build the first time (ms): " + (($al | ForEach-Object { "$($_.Name) $($_.Value)" }) -join ", ")
+    }
+    return $out
+}
 
 # The report: one table for the run, against the overhaul's budget (60 fps at 1080p, under 4 GB)
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
@@ -177,6 +287,7 @@ foreach ($r in $results) {
 $lines += "", "Budget: an average of 60 fps with the slowest 1% of frames at 45 fps or better, and under 4 GB of memory in use.",
     "If the GPU's time is near the whole frame's, the card is the limit; if it is well under, the CPU (scripts, physics) is.", ""
 foreach ($r in $results) { $lines += "- $($r.mode): $($r.out)" }
+$lines += Get-RoadmapLines $results
 $lines | Set-Content $rep
 Write-Host ""
 Write-Host "Report: $rep"
