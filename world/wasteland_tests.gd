@@ -18864,6 +18864,24 @@ func debug_footfalls() -> void:
 
 ## Foes' feet: a beast running in on the open ground is heard stepping (soft pads and claws), and a great one
 ## treads heavily; a pack's footfalls are held to a few a frame.
+## Testing aid: every foe's cries are heard. Each last cry and tell names a sound that has takes (a family name
+## like "growl" plays its members); the foes' code-made voices come in several takes.
+func debug_cries() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var silent: Array = []
+	for k in LesserSpeeb.LAST_CRY:
+		if Level.takes_of(LesserSpeeb.LAST_CRY[k]).is_empty():
+			silent.append(LesserSpeeb.LAST_CRY[k])
+	for k in LesserSpeeb.TELL_SOUND:
+		if Level.takes_of(LesserSpeeb.TELL_SOUND[k][0]).is_empty():
+			silent.append(LesserSpeeb.TELL_SOUND[k][0])
+	var fam := Level.takes_of("growl").size() >= 3 and Level.takes_of("shriek").size() >= 4 and Level.takes_of("critter").size() >= 6
+	var takes := ["spider_hiss", "spit", "hiss", "critter_1", "critter_2", "unseen_scream"].all(func(n): return Level.takes_of(n).size() >= 3)
+	print("CRIES heard=%s family=%s takes=%s %s" % [silent.is_empty(), fam, takes, silent])
+	get_tree().quit()
+
+
 func debug_foesteps() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
