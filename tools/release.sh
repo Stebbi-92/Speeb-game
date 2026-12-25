@@ -48,11 +48,16 @@ REPO=Stebbi-92/Speeb-game
 # and the list points to the release that holds them (so never delete an old release's files)
 PREV=$(gh release list --repo $REPO --limit 5 --json tagName --jq '.[].tagName' | grep -vx "$TAG" | head -1)
 rm -rf dist/prev && mkdir -p dist/prev
-[ -n "$PREV" ] && gh release download "$PREV" --repo $REPO -p "*-parts.json" -D dist/prev 2>/dev/null || true
+[ -n "$PREV" ] && gh release download "$PREV" --repo $REPO -p "*-parts*.json" -D dist/prev 2>/dev/null || true
+# The list is named for split_pack.PARTS_LIST (raised when games out there must stop fetching parts);
+# the last release's may still carry an older name
+LIST=$(python3 -c "import sys; sys.path.insert(0, 'tools'); import split_pack; print(split_pack.PARTS_LIST)")
 UPLOAD=()
 for OS in Windows macOS Linux; do
-  M="dist/split/$OS/Brelm-$OS-$ENGINE-parts.json"
-  mapfile -t KEEP < <(python3 tools/split_pack.py reuse "$M" "dist/prev/Brelm-$OS-$ENGINE-parts.json" "$PREV")
+  M="dist/split/$OS/Brelm-$OS-$ENGINE-$LIST.json"
+  OLD="dist/prev/Brelm-$OS-$ENGINE-$LIST.json"
+  [ -f "$OLD" ] || OLD="dist/prev/Brelm-$OS-$ENGINE-parts.json"
+  mapfile -t KEEP < <(python3 tools/split_pack.py reuse "$M" "$OLD" "$PREV")
   UPLOAD+=("$M" "dist/split/$OS/Brelm-$OS-$ENGINE-code.pck")
   for F in dist/split/$OS/*.pck; do
     case "$F" in *-code.pck) continue;; esac

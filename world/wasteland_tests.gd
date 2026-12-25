@@ -257,6 +257,9 @@ func debug_updtest() -> void:
 		return
 	else:
 		Updater.download()
+	# The clean-up runs half a minute after start and on each return to the title, so on a real line it
+	# meets the download half done: run it all through this one too (a test download is over in seconds)
+	Updater.progress.connect(func(_d, _t): Updater.mark_booted())
 	var r = await Updater.finished
 	print("UPDTEST fetched ok=%s %s" % [r[0], r[1]])
 	if r[0]:

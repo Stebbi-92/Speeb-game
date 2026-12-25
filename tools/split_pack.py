@@ -77,8 +77,11 @@ def code_file(os_name):
 	return "Brelm-%s-%s-%s-code.pck" % (os_name, ENGINE, LIBS)
 
 
+PARTS_LIST = "parts2"   # keep in step with Updater.PARTS_LIST (why it was raised is told there)
+
+
 def manifest_file(os_name):
-	return "Brelm-%s-%s-%s-parts.json" % (os_name, ENGINE, LIBS)
+	return "Brelm-%s-%s-%s-%s.json" % (os_name, ENGINE, LIBS, PARTS_LIST)
 
 
 OSES = ["Windows", "Linux", "macOS"]

@@ -3,7 +3,8 @@
 #   the "installed" game (this project as it is, a full pack beside the program) finds a newer release,
 #   fetches its code pack and only the parts it lacks, restarts onto it, and the new version runs.
 # Two releases are tried: one changing only code (every part comes from the installed game), and one
-# whose textures part is new (that part is fetched, the rest come from the installed game).
+# whose textures and sound parts are new (those are fetched, the rest come from the installed game). The
+# clean-up of fetched parts is run all through the download, as a real one meets it half done.
 # Usage: bash tools/update_test.sh        (prints UPDATE ... ok / FAIL)
 G=${GODOT:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}
 cd "$(dirname "$0")/.."
@@ -30,7 +31,7 @@ fail=0
 for CASE in ${CASES:-code textures whole}; do
 	D="$T/srv/releases/download/v$NEW"
 	rm -rf "$T/srv/releases"; mkdir -p "$D"
-	CHANGED=$([ $CASE = textures ] && echo textures || echo "")
+	CHANGED=$([ $CASE = textures ] && echo textures,sound || echo "")
 	if [ $CASE = whole ]; then
 		# A release this build has no pack for (a new engine or plugin): only the whole game, zipped
 		rm -rf "$T/zipsrc"; mkdir -p "$T/zipsrc"; cp "$G" "$T/zipsrc/Brelm"; cp "$T/full-b.pck" "$T/zipsrc/Brelm.pck"
@@ -63,7 +64,7 @@ P
 	elif [ $CASE = code ]; then
 		want=$(grep "UPDTEST on" "$T/$CASE-1.log" | grep -c fetched | grep -x 0)   # every part from the installed game
 	else
-		want=$(grep "UPDTEST on" "$T/$CASE-1.log" | grep -o '"textures": "fetched"')
+		want=$(grep "UPDTEST on" "$T/$CASE-1.log" | grep '"textures": "fetched"' | grep '"sound": "fetched"' | grep "missing=0")
 	fi
 	if grep -q "UPDTEST on $NEW" "$T/$CASE-1.log" && [ -n "$want" ] && grep -q "UPDTEST folk ok" "$T/$CASE-1.log"; then
 		echo "UPDATE $CASE ok"
