@@ -50,7 +50,7 @@ func _init() -> void:
 	var kind := OS.get_environment("KIND")
 	if kind == "":
 		kind = "stalker"
-	H = float({"hauler": 2.0, "crawler": 1.25}.get(kind, 1.0))
+	H = float({"hauler": 2.0, "crawler": 1.25, "howler": 1.8, "lurker": 1.1, "lion": 1.9, "idol": 1.8}.get(kind, 1.0))
 	for i in 5:
 		var f := SculptForm.new()
 		w.add_child(f)

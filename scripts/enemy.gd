@@ -1348,6 +1348,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 ## The howler's cry: it hurts what hears it close, and the forms near it come on faster a while.
 func _howl(p: Node3D) -> void:
 	level.sfx("roar", 2, global_position, 1.35)
+	_sculpt_act(1.4)   # its head thrown forward, the jaw dropped
 	head.set_flash(1.0)
 	var d := global_position.distance_to(p.global_position)
 	if d < 14.0:
@@ -1906,12 +1907,11 @@ func _build_cat() -> void:
 	head.position = Vector3(0, 0.15 * s, 0.55 * s)
 	head.scale = Vector3.ONE * 0.72
 	var torso: Node3D
-	if kind == "rusher" and SculptForm.ready_for("stalker"):
-		torso = _sculpt_body(s)   # drawn in code: its own charred hide, with its own ember cracks
-	elif kind == "brute" and SculptForm.ready_for("hauler"):
-		torso = _sculpt_body(s, "hauler")   # drawn in code: bones bound with ash and rope, its load behind it
-		if spec.get("trait", "") != "stampede":
-			_make_load.call_deferred()
+	var drawn: String = SCULPT_OF.get(kind, "")
+	if drawn != "" and SculptForm.ready_for(drawn):
+		torso = _sculpt_body(s, drawn)   # drawn in code (SculptForm): its own body, hide and paint
+		if kind == "brute" and spec.get("trait", "") != "stampede":
+			_make_load.call_deferred()   # the hauler's load behind it
 	else:
 		torso = _panther_body(s, coat)
 	# Cracks of ember along the spine: the mark of a lesser form
@@ -1924,7 +1924,7 @@ func _build_cat() -> void:
 		c.position = Vector3(sin(i * 2.3) * 0.06 * s, 0.25 * s, (0.2 - i * 0.2) * s)
 		c.rotation.y = sin(i * 1.7) * 0.5
 		_body_node.add_child(c)
-	if kind == "idol":
+	if kind == "idol" and not _sculpt:
 		var gold := StandardMaterial3D.new()
 		gold.albedo_color = Color(0.85, 0.66, 0.3)
 		gold.metallic = 0.9
@@ -2111,7 +2111,17 @@ func _panther_body(s: float, coat: Color) -> Node3D:
 ## its head (where a head-shot lands).
 var _sculpt: SculptForm
 var _tick_dt := 0.0   ## the time this think covered (summed when far, slowed with the foes' time), for its legs
-const SCULPT_K := {"stalker": 1.12, "hauler": 0.82, "crawler": 1.15}    ## each form's size to the lesser's
+const SCULPT_K := {"stalker": 1.12, "hauler": 0.82, "crawler": 1.15, "howler": 1.0, "lurker": 1.12, "lion": 0.78, "idol": 0.95}    ## each form's size to the lesser's
+## The cat-bodied kinds drawn in code, and their forms (the crawler is built in _build_spider)
+const SCULPT_OF := {"rusher": "stalker", "brute": "hauler", "howler": "howler", "lurker": "lurker", "elite": "lion", "idol": "idol"}
+var _act_t := 0.0       ## a form's own act playing out (a howler's scream, a lion's breath, an idol's hand to its face): seconds left
+var _act_total := 1.0
+
+
+func _sculpt_act(t: float) -> void:
+	if _sculpt:
+		_act_t = t
+		_act_total = t
 
 
 ## floor: where the ground is below the body node, which it stands on.
@@ -2132,6 +2142,9 @@ func _sculpt_body(s: float, k := "stalker", floor_y := -0.74) -> Node3D:
 func _sculpt_tick(pace: float) -> void:
 	_sculpt.pace = pace
 	_sculpt.strike = (1.0 - _pounce / maxf(_pounce_total, 0.01)) * 0.42 if _pounce > 0.0 else -1.0
+	if _act_t > 0.0 and _pounce <= 0.0:
+		_act_t -= _tick_dt
+		_sculpt.strike = clampf(1.0 - _act_t / _act_total, 0.0, 0.999) if _act_t > 0.0 else -1.0
 	if kind == "spider":
 		# Up a wall it climbs face first, its legs on the wall before it
 		var up := is_on_wall() and velocity.y > 1.0 and not is_on_floor()
@@ -2590,6 +2603,8 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		incoming.y = 0
 		if facing.dot(incoming.normalized()) > 0.35:
 			full = false
+			if _act_t <= 0.0:
+				_sculpt_act(0.9)   # bible: "it lifts a hand to its face when struck there"
 	_bar_t = 8.0
 	var plated := false
 	if plate > 0.0 and harm_kind in ["bullet", "shot", "blade", "blunt"] and not harm_head:
@@ -2692,6 +2707,8 @@ func _gather_spit(p: Node3D, fan: bool) -> void:
 	var t := float(SPIT_WIND.get(kind, 0.5)) / sqrt(Game.difficulty_scale("speed")) * (WRules.windup() if Game.wasteland else 1.0)
 	_spit_wind = t
 	spits_gathered += 1
+	if kind == "elite":
+		_sculpt_act(t / 0.5)   # the lion gathers, and its fire goes out at the middle of the act
 	_flash = maxf(_flash, 0.6)
 	for n in 3:   # three notes, rising
 		get_tree().create_timer(t * n / 3.0, false).timeout.connect(func():

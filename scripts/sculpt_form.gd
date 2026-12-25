@@ -21,6 +21,8 @@ var ph := 0.0                ## its gait's phase, 0..1
 var pace := 0.0              ## metres a second, from its owner
 var strike := -1.0           ## 0..1 through a pounce, or -1
 var dead := false            ## fallen: it holds its last pose and is drawn as itself, near or far
+var posed := 0               ## (testing aid) how many times it has been posed
+var _turn := 0
 var climb := false           ## on a wall: its feet go where its gait puts them, with no ground to find
 var far := false
 var skel: Skeleton3D
@@ -308,6 +310,444 @@ static func crawler_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary
 	return feet
 
 
+## A two-legged form's arms, legs and the parts on them (Howler, Gilt Idol): a helper so each keeps to its own look.
+static func _biped_limbs(B: Array, cap: Callable, legs: Array, arms: Array, L: Dictionary) -> void:
+	for s in [-1.0, 1.0]:
+		var S := "L" if s < 0 else "R"
+		var hip: Vector3 = L.hip * Vector3(s, 1, 1)
+		var knee: Vector3 = L.knee * Vector3(s, 1, 1)
+		var ankle: Vector3 = L.ankle * Vector3(s, 1, 1)
+		var toe: Vector3 = L.toe * Vector3(s, 1, 1)
+		B.append(["thigh" + S, "pelvis", hip])
+		B.append(["shin" + S, "thigh" + S, knee])
+		B.append(["foot" + S, "shin" + S, ankle])
+		cap.call("thigh" + S, hip, knee, L.r[0], L.r[1], L.m[0])
+		cap.call("shin" + S, knee, knee, L.r[2], L.r[2], L.get("knob", 1))
+		cap.call("shin" + S, knee, ankle, L.r[3], L.r[4], L.m[1])
+		cap.call("foot" + S, ankle, toe - Vector3(0, 0, .04), L.r[5], L.r[5] * .8, 1)
+		for d in [-1.0, 0.0, 1.0]:
+			cap.call("foot" + S, toe + Vector3(d * L.r[5] * .6, 0, -.03), toe + Vector3(d * L.r[5] * .7, -.01, .06), .018, .006, 7, true)
+		legs.append({"chain": ["thigh" + S, "shin" + S, "foot" + S], "home": Vector2(toe.x, toe.z - .02), "up": ankle - toe,
+			"pole": Vector3(0, 0, 1), "lift": L.lift, "end": toe})
+		var sh: Vector3 = L.shoulder * Vector3(s, 1, 1)
+		var el: Vector3 = L.elbow * Vector3(s, 1, 1)
+		var wr: Vector3 = L.wrist * Vector3(s, 1, 1)
+		var tip: Vector3 = L.fingers * Vector3(s, 1, 1)
+		B.append(["arm" + S, "chest", sh])
+		B.append(["fore" + S, "arm" + S, el])
+		B.append(["hand" + S, "fore" + S, wr])
+		cap.call("arm" + S, sh, sh, L.a[0] * 1.15, L.a[0] * 1.15, L.get("knob", 1))
+		cap.call("arm" + S, sh, el, L.a[0], L.a[1], L.m[2])
+		cap.call("fore" + S, el, el, L.a[1] * 1.1, L.a[1] * 1.1, L.get("knob", 1))
+		cap.call("fore" + S, el, wr, L.a[2], L.a[3], L.m[3])
+		var palm: Vector3 = wr.lerp(tip, .45)
+		cap.call("hand" + S, wr, palm, L.a[3] * 1.1, L.a[3], L.m[3])
+		for d in [-1.5, -.5, .5, 1.5]:
+			var f0: Vector3 = palm + Vector3(d * L.a[3] * .45 * s, 0, 0)
+			var f1: Vector3 = tip + Vector3(d * L.a[3] * .6 * s, 0, .01)
+			cap.call("hand" + S, f0, f1, L.a[3] * .32, L.a[3] * .18, 1)
+			cap.call("hand" + S, f1, f1 + (f1 - f0).normalized() * .03, L.a[3] * .16, .002, 7, true)
+		arms.append({"chain": ["arm" + S, "fore" + S, "hand" + S], "end": tip})
+
+
+## Howler: the Order's bell-ringers, who rang the hours and now ring them in their throats. A thin thing that
+## stands back and screams: too tall and too thin, a stoop, a long neck, a narrow skull over a jaw that drops
+## open far too wide, ribs through the hide, arms hanging to its knees with long fingers, and the frayed end of a
+## bell rope still knotted round its right wrist. Its eyes are the Ash Plains' warning hue.
+static func howler() -> Dictionary:
+	var B := [["body", "", Vector3(0, 1.0, 0)], ["pelvis", "body", Vector3(0, 1.0, 0)], ["spine", "pelvis", Vector3(0, 1.25, .02)],
+		["chest", "spine", Vector3(0, 1.5, .08)], ["neck", "chest", Vector3(0, 1.66, .16)], ["head", "neck", Vector3(0, 1.84, .26)],
+		["jaw", "head", Vector3(0, 1.8, .29)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	cap.call("pelvis", Vector3(-.1, 1.0, 0), Vector3(.1, 1.0, 0), .075, .075, 1)
+	cap.call("pelvis", Vector3(0, .98, -.01), Vector3(0, 1.28, .02), .075, .058)
+	cap.call("chest", Vector3(0, 1.36, .06), Vector3(0, 1.56, .1), .11, .13)
+	for i in 6:   # ribs through the hide
+		var ry := 1.58 - i * .045
+		for s in [-1.0, 1.0]:
+			cap.call("chest", Vector3(s * .03, ry + .02, -.02), Vector3(s * .13, ry, .07), .016, .015, 1)
+			cap.call("chest", Vector3(s * .13, ry, .07), Vector3(s * .05, ry - .04, .19), .015, .012, 1)
+	var y := 1.02
+	while y < 1.62:
+		var bz := -.07 + (y - 1.0) * .1
+		cap.call("pelvis" if y < 1.15 else ("spine" if y < 1.4 else "chest"), Vector3(0, y, bz), Vector3(0, y, bz), .028, .028, 1)
+		y += .06
+	cap.call("neck", Vector3(0, 1.6, .12), Vector3(0, 1.82, .24), .052, .04)
+	cap.call("neck", Vector3(0, 1.64, .2), Vector3(0, 1.74, .26), .07, .05)   # the throat, swollen like a bell
+	cap.call("head", Vector3(0, 1.89, .23), Vector3(0, 1.87, .33), .08, .055, 1)
+	cap.call("head", Vector3(-.05, 1.91, .32), Vector3(.05, 1.91, .32), .02, .02, 1)   # the brow
+	cap.call("jaw", Vector3(0, 1.81, .26), Vector3(0, 1.77, .39), .045, .03, 1)
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .034, 1.88, .335), Vector3(s * .034, 1.88, .335), .026, .026, 2)   # sockets
+		cap.call("head", Vector3(s * .034, 1.88, .352), Vector3(s * .034, 1.88, .352), .013, .013, 3, true)
+		for t in 4:
+			var tz := .385 - t * .025
+			cap.call("jaw", Vector3(s * (.012 + t * .008), 1.795, tz), Vector3(s * (.012 + t * .008), 1.82, tz), .007, .002, 7, true)
+			cap.call("head", Vector3(s * (.012 + t * .008), 1.845, tz - .01), Vector3(s * (.012 + t * .008), 1.82, tz - .01), .006, .002, 7, true)
+	var legs := []
+	var arms := []
+	_biped_limbs(B, cap, legs, arms, {"hip": Vector3(.11, .98, 0), "knee": Vector3(.12, .56, .07), "ankle": Vector3(.12, .1, -.04),
+		"toe": Vector3(.12, .02, .14), "r": [.055, .04, .045, .034, .027, .038], "m": [0, 1, 0, 0], "lift": .12,
+		"shoulder": Vector3(.19, 1.6, .08), "elbow": Vector3(.25, 1.2, .06), "wrist": Vector3(.26, .82, .12),
+		"fingers": Vector3(.27, .6, .17), "a": [.042, .032, .03, .026]})
+	# the bell rope, frayed, knotted round its right wrist
+	cap.call("foreR", Vector3(.26, .86, .115), Vector3(.26, .9, .115), .036, .036, 4, true)
+	cap.call("foreR", Vector3(.27, .86, .1), Vector3(.31, .42, .02), .012, .009, 4, true)
+	cap.call("foreR", Vector3(.31, .42, .02), Vector3(.33, .36, .03), .01, .004, 4, true)
+	return {"key": "howler", "warn": Color("e0762e"), "cell": .017, "k": .03, "sigma": .022, "bones": B, "caps": C, "legs": legs, "arms": arms,
+		"run_at": 3.4, "gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.0, "duty": .6, "off": [0, .5]},
+			"walk": {"v": 1.3, "f": .85, "duty": .64, "off": [0, .5]},
+			"run": {"v": 4.4, "f": 1.7, "duty": .4, "off": [0, .5]},
+			"strike": {"v": 0.0, "f": 1.0 / 1.4, "duty": 1.0, "off": [0, 0]}}}
+
+
+static func howler_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary, hands: Array) -> Array:
+	var a := ph_ * TAU
+	match g:
+		"stand":
+			add["body"] = Vector3(0, -.03 + .01 * sin(a * 2.0), 0)
+			rot["spine"] = Vector3(.14, 0, .03 * sin(a))
+			rot["neck"] = Vector3(.1, 0, 0)
+			rot["head"] = Vector3(.05 * sin(a), .35 * sin(a), .12 * sin(a * .5 + 1.0))   # it listens, head on one side
+			hands.append_array([[0, Vector3(-.28, .78, .16), Vector3(-1, 0, -.6)], [1, Vector3(.28, .78 + .02 * sin(a), .16), Vector3(1, 0, -.6)]])
+		"walk":
+			add["body"] = Vector3(0, -.025 * cos(a * 2.0) - .05, 0)
+			rot["body"] = Vector3(0, 0, .05 * sin(a))
+			rot["spine"] = Vector3(.2, 0, 0)
+			rot["chest"] = Vector3(0, .1 * sin(a), 0)
+			rot["head"] = Vector3(-.2, 0, -.05 * sin(a))
+			hands.append_array([[0, Vector3(-.28, .8, .14 - .18 * sin(a)), Vector3(-1, 0, -.6)], [1, Vector3(.28, .8, .14 + .18 * sin(a)), Vector3(1, 0, -.6)]])
+		"run":
+			add["body"] = Vector3(0, -.05 * cos(a * 2.0) - .1, 0)
+			rot["spine"] = Vector3(.35, 0, 0)
+			rot["chest"] = Vector3(.1, .15 * sin(a), 0)
+			rot["head"] = Vector3(-.4, 0, 0)
+			hands.append_array([[0, Vector3(-.3, .95, .1 - .4 * sin(a)), Vector3(-1, 0, -1)], [1, Vector3(.3, .95, .1 + .4 * sin(a)), Vector3(1, 0, -1)]])
+		"strike":
+			# the scream: it draws back, chest out and arms wide, then throws its head forward and the jaw drops
+			var draw := _sm(0, .25, ph_) * (1.0 - _sm(.3, .45, ph_))
+			var cry := _sm(.28, .45, ph_) * (1.0 - _sm(.82, 1.0, ph_))
+			var shake := sin(ph_ * 90.0) * .025 * cry
+			rot["spine"] = Vector3(-.2 * draw + .25 * cry, 0, shake)
+			rot["chest"] = Vector3(-.15 * draw + .1 * cry, 0, 0)
+			rot["neck"] = Vector3(-.5 * draw + .35 * cry, 0, 0)
+			rot["head"] = Vector3(-.3 * draw - .25 * cry + shake * 3.0, 0, 0)
+			rot["jaw"] = Vector3(.25 * draw + 1.05 * cry, 0, 0)
+			var wide := draw * .6 + cry
+			hands.append_array([[0, Vector3(-.3 - .35 * wide, .85 + .45 * wide, .1 - .15 * wide), Vector3(-1, -.3, -.6)],
+				[1, Vector3(.3 + .35 * wide, .85 + .45 * wide, .1 - .15 * wide), Vector3(1, -.3, -.6)]])
+	return []
+
+
+## Dune Lurker: the dune guides, who led the caravans by feeling the sand with their feet and went under it to
+## hide when the night came. Long, low and flat, a swimmer under sand: wide splayed limbs ending in great hands
+## and feet with long feeling fingers, a flat wide head with a slit of a mouth and small eyes on top, a ridge of
+## fins along the back and a flat tail. Its hide is the dunes' red sand; its eyes the Rust Dunes' warning hue.
+static func lurker() -> Dictionary:
+	var B := [["body", "", Vector3(0, .32, 0)], ["pelvis", "body", Vector3(0, .3, -.36)], ["spine", "body", Vector3(0, .32, -.02)],
+		["chest", "spine", Vector3(0, .33, .3)], ["neck", "chest", Vector3(0, .32, .5)], ["head", "neck", Vector3(0, .31, .64)],
+		["jaw", "head", Vector3(0, .27, .66)], ["tail1", "pelvis", Vector3(0, .28, -.56)], ["tail2", "tail1", Vector3(0, .24, -.86)],
+		["tail3", "tail2", Vector3(0, .19, -1.14)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	for x in [-.06, .06]:   # side by side, so the body is flat and wide
+		cap.call("chest", Vector3(x, .33, .42), Vector3(x, .32, .12), .1, .11)
+		cap.call("spine", Vector3(x, .32, .14), Vector3(x, .31, -.3), .1, .095)
+		cap.call("pelvis", Vector3(x, .3, -.26), Vector3(x * .7, .29, -.5), .095, .085)
+		cap.call("head", Vector3(x * .9, .31, .58), Vector3(x * .75, .3, .8), .07, .045)
+	cap.call("neck", Vector3(0, .32, .42), Vector3(0, .31, .6), .09, .08)
+	cap.call("jaw", Vector3(0, .265, .62), Vector3(0, .262, .82), .055, .032)
+	var z := .5
+	var i := 0
+	while z > -1.1:   # the fins along its back, bone through the hide
+		var yb := .42 - (0.0 if z > -.5 else (-.5 - z) * .32)
+		var bb := "chest" if z > .15 else ("spine" if z > -.3 else ("pelvis" if z > -.56 else ("tail1" if z > -.86 else "tail2")))
+		var hh := .05 + .03 * sin(i * 1.3) if z > -.7 else .03
+		cap.call(bb, Vector3(0, yb - .03, z + .02), Vector3(0, yb + hh, z - .05), .022, .006, 1)
+		z -= .1
+		i += 1
+	cap.call("tail1", Vector3(0, .28, -.5), Vector3(0, .24, -.86), .07, .05)
+	cap.call("tail2", Vector3(0, .24, -.86), Vector3(0, .19, -1.14), .05, .03)
+	cap.call("tail3", Vector3(0, .19, -1.14), Vector3(0, .15, -1.4), .03, .008)
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .07, .35, .7), Vector3(s * .07, .35, .7), .024, .024, 2, true)
+		cap.call("head", Vector3(s * .07, .365, .705), Vector3(s * .07, .365, .705), .012, .012, 3, true)
+		for t in 6:
+			var tz := .81 - t * .035
+			var tx: float = s * (.02 + t * .011)
+			cap.call("jaw", Vector3(tx, .27, tz), Vector3(tx, .29, tz), .006, .002, 7, true)
+	var legs := []
+	for s in [-1.0, 1.0]:
+		var S := "L" if s < 0 else "R"
+		for fore in [false, true]:
+			var a := ["arm", "fore", "hand"] if fore else ["thigh", "shin", "meta"]
+			var zz := .32 if fore else -.4
+			var hip := Vector3(s * .13, .31, zz)
+			var knee := Vector3(s * .36, .36, zz + (.04 if fore else .02))
+			var ank := Vector3(s * .47, .06, zz + (.08 if fore else -.02))
+			var toe := Vector3(s * .5, 0, zz + (.18 if fore else .06))
+			B.append([a[0] + S, "chest" if fore else "pelvis", hip])
+			B.append([a[1] + S, a[0] + S, knee])
+			B.append([a[2] + S, a[1] + S, ank])
+			cap.call(a[0] + S, hip, knee, .075, .05)
+			cap.call(a[1] + S, knee, knee, .045, .045, 1)
+			cap.call(a[1] + S, knee, ank, .045, .036)
+			cap.call(a[2] + S, ank, ank.lerp(toe, .5), .045, .042)
+			var palm := ank.lerp(toe, .5)
+			for d in [-1.0, -.33, .33, 1.0]:   # long feeling fingers, fanned
+				var f1 := palm + Vector3(s * (.035 + .06 * d * s * s) * (1.0 if fore else .8), -.03, .12 - .03 * absf(d))
+				f1.y = .008
+				cap.call(a[2] + S, palm, f1, .016, .009)
+				cap.call(a[2] + S, f1, f1 + (f1 - palm).normalized() * .03, .008, .002, 7, true)
+			legs.append({"chain": [a[0] + S, a[1] + S, a[2] + S], "home": Vector2(toe.x, toe.z - .04), "up": ank - toe,
+				"pole": Vector3(s * .6, 1, 0), "lift": .09, "end": toe})
+	return {"key": "lurker", "warn": Color("f2c230"), "hide": Color(2.2, 1.55, 1.1), "cell": .016, "k": .03, "sigma": .022,
+		"bones": B, "caps": C, "legs": legs,
+		# legs: hind L, fore L, hind R, fore R; it trots on the diagonals like a lizard
+		"run_at": 3.6, "gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.0, "duty": .6, "off": [0, .5, .25, .75]},
+			"walk": {"v": 1.5, "f": 1.6, "duty": .6, "off": [0, .5, .5, 0]},
+			"run": {"v": 5.0, "f": 3.0, "duty": .42, "off": [0, .5, .5, 0]},
+			"strike": {"v": 0.0, "f": 1.0 / 1.4, "duty": 1.0, "off": [0, 0, 0, 0]}}}
+
+
+static func lurker_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	var feet := []
+	var wave := 0.0
+	match g:
+		"stand":
+			add["body"] = Vector3(0, -.01 + .006 * sin(a * 2.0), 0)
+			rot["neck"] = Vector3(.12, .25 * sin(a), 0)   # head low, feeling side to side
+			rot["head"] = Vector3(.06, .2 * sin(a + .6), 0)
+			wave = .05
+		"walk":
+			wave = .22
+			add["body"] = Vector3(0, -.008 * cos(a * 4.0), 0)
+		"run":
+			wave = .3
+			add["body"] = Vector3(0, -.02, 0)
+		"strike":
+			var crouch := _sm(0, .35, ph_) * (1.0 - _sm(.42, .5, ph_))
+			var leap := _sm(.4, .52, ph_) * (1.0 - _sm(.62, .95, ph_))
+			add["body"] = Vector3(0, -.1 * crouch + .12 * leap, -.05 * crouch + .5 * leap)
+			rot["body"] = Vector3(.08 * crouch - .15 * leap, 0, 0)
+			rot["neck"] = Vector3(.2 * crouch - .25 * leap, 0, 0)
+			rot["jaw"] = Vector3(.7 * leap, 0, 0)
+			feet = [[0, 0], [.5 * leap, .2 * leap], [0, 0], [.5 * leap, .2 * leap]]
+	if wave > 0.0:   # the body swims from side to side as it goes
+		rot["chest"] = Vector3(0, wave * sin(a), 0)
+		rot["spine"] = Vector3(0, -wave * .5 * sin(a), 0)
+		rot["pelvis"] = Vector3(0, -wave * .8 * sin(a), 0)
+		if not rot.has("neck"):
+			rot["neck"] = Vector3(0, -wave * .7 * sin(a), 0)
+	var tails := ["tail1", "tail2", "tail3"]
+	for t in 3:
+		rot[tails[t]] = Vector3(.04, (wave + .08) * 1.2 * sin(a - (t + 1) * .9), 0)
+	return feet
+
+
+## Ash Lion: the beacon-dogs, the great hounds every beacon kept to guard the oil; when the keepers died the
+## dogs kept guarding, and the fire got into them. A great, slow beast of cinders: a deep chest and heavy
+## shoulders, a mane of cinder spikes, a long heavy head with fire in its throat, thick legs on wide paws and a
+## heavy tail. Its hide is cracked all over with embers; its eyes the Ash Plains' warning hue.
+static func lion() -> Dictionary:
+	var B := [["body", "", Vector3(0, .9, 0)], ["pelvis", "body", Vector3(0, .86, -.55)], ["spine", "body", Vector3(0, .92, -.1)],
+		["chest", "spine", Vector3(0, .95, .35)], ["neck", "chest", Vector3(0, 1.02, .62)], ["head", "neck", Vector3(0, 1.12, .86)],
+		["jaw", "head", Vector3(0, 1.02, .92)], ["tail1", "pelvis", Vector3(0, .9, -.72)], ["tail2", "tail1", Vector3(0, .82, -1.05)],
+		["tail3", "tail2", Vector3(0, .66, -1.32)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	cap.call("chest", Vector3(0, .96, .46), Vector3(0, .9, .15), .29, .25)
+	cap.call("chest", Vector3(0, .8, .38), Vector3(0, .78, .18), .2, .18)   # the deep brisket
+	cap.call("spine", Vector3(0, .92, .15), Vector3(0, .88, -.36), .19, .16)
+	cap.call("pelvis", Vector3(0, .87, -.34), Vector3(0, .86, -.66), .18, .17)
+	var z := .45
+	while z > -.7:   # the spine's knuckles under the hide
+		var yy := 1.16 - .03 * (z - .45) * (z - .45) - (.0 if z > .1 else (.1 - z) * .12)
+		cap.call("chest" if z > .1 else ("spine" if z > -.36 else "pelvis"), Vector3(0, yy, z), Vector3(0, yy, z), .045, .045, 1)
+		z -= .12
+	for k in 14:   # the mane: spikes of cinder round the neck and shoulders
+		var th := -PI * .1 + PI * 1.2 * k / 13.0
+		var ring := Vector3(cos(th), sin(th), 0)
+		var base := Vector3(0, 1.0, .58) + ring * .16
+		var tip := Vector3(0, 1.0, .34) + ring * Vector3(.36, .38, 0) + Vector3(0, .04 * sin(k * 2.1), .04 * cos(k * 1.7))
+		cap.call("neck" if k % 2 else "chest", base, tip, .065, .012)
+	cap.call("neck", Vector3(0, .98, .52), Vector3(0, 1.08, .8), .17, .14)
+	cap.call("head", Vector3(0, 1.15, .84), Vector3(0, 1.13, 1.02), .15, .12)
+	cap.call("head", Vector3(0, 1.1, 1.02), Vector3(0, 1.06, 1.2), .095, .075)   # the muzzle
+	cap.call("head", Vector3(-.1, 1.21, .98), Vector3(.1, 1.21, .98), .035, .035)   # the brow
+	cap.call("jaw", Vector3(0, 1.0, .9), Vector3(0, .99, 1.18), .085, .06)
+	cap.call("jaw", Vector3(0, 1.01, 1.0), Vector3(0, 1.01, 1.0), .045, .045, 3, true)   # the fire in its throat, seen when it opens
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .085, 1.18, 1.035), Vector3(s * .085, 1.18, 1.035), .04, .04, 2, true)   # sockets, set in whole
+		cap.call("head", Vector3(s * .085, 1.18, 1.065), Vector3(s * .085, 1.18, 1.065), .02, .02, 3, true)
+		cap.call("head", Vector3(s * .09, 1.25, .86), Vector3(s * .13, 1.36, .8), .04, .008)   # short ears
+		cap.call("jaw", Vector3(s * .045, 1.04, 1.17), Vector3(s * .045, 1.1, 1.17), .014, .003, 7, true)   # fangs
+		cap.call("head", Vector3(s * .05, 1.05, 1.19), Vector3(s * .05, .99, 1.19), .016, .003, 7, true)
+		for t in 3:
+			var tz := 1.12 - t * .05
+			cap.call("jaw", Vector3(s * .055, 1.04, tz), Vector3(s * .055, 1.07, tz), .008, .002, 7, true)
+	cap.call("tail1", Vector3(0, .9, -.7), Vector3(0, .82, -1.05), .07, .055)
+	cap.call("tail2", Vector3(0, .82, -1.05), Vector3(0, .66, -1.32), .055, .04)
+	cap.call("tail3", Vector3(0, .66, -1.32), Vector3(0, .52, -1.52), .04, .012)
+	for k in 4:   # a brush of cinder at the tail's end
+		cap.call("tail3", Vector3(0, .58, -1.45), Vector3(.05 * sin(k * 1.6), .5 + .05 * cos(k * 2.3), -1.62), .03, .006)
+	var legs := []
+	for s in [-1.0, 1.0]:
+		var S := "L" if s < 0 else "R"
+		B.append(["thigh" + S, "pelvis", Vector3(s * .18, .85, -.6)])
+		B.append(["shin" + S, "thigh" + S, Vector3(s * .22, .48, -.42)])
+		B.append(["meta" + S, "shin" + S, Vector3(s * .22, .22, -.7)])
+		cap.call("thigh" + S, Vector3(s * .17, .88, -.58), Vector3(s * .22, .5, -.42), .17, .1)
+		cap.call("shin" + S, Vector3(s * .22, .48, -.42), Vector3(s * .22, .22, -.7), .08, .065)
+		cap.call("shin" + S, Vector3(s * .22, .48, -.42), Vector3(s * .22, .48, -.42), .075, .075, 1)
+		cap.call("meta" + S, Vector3(s * .22, .22, -.7), Vector3(s * .22, .05, -.62), .065, .07)
+		cap.call("meta" + S, Vector3(s * .22, .06, -.62), Vector3(s * .22, .05, -.54), .095, .09)
+		for d in [-1.0, -.33, .33, 1.0]:
+			cap.call("meta" + S, Vector3(s * .22 + d * .05, .03, -.5), Vector3(s * .22 + d * .055, .0, -.45), .022, .004, 7, true)
+		legs.append({"chain": ["thigh" + S, "shin" + S, "meta" + S], "home": Vector2(s * .22, -.56), "up": Vector3(0, .17, -.08),
+			"pole": Vector3(0, 0, 1), "lift": .16, "end": Vector3(s * .22, 0, -.54)})
+		B.append(["arm" + S, "chest", Vector3(s * .2, .9, .42)])
+		B.append(["fore" + S, "arm" + S, Vector3(s * .24, .5, .38)])
+		B.append(["hand" + S, "fore" + S, Vector3(s * .24, .12, .48)])
+		cap.call("arm" + S, Vector3(s * .19, .96, .46), Vector3(s * .24, .5, .38), .18, .1)
+		cap.call("fore" + S, Vector3(s * .24, .5, .38), Vector3(s * .24, .5, .38), .085, .085, 1)
+		cap.call("fore" + S, Vector3(s * .24, .5, .38), Vector3(s * .24, .12, .48), .085, .07)
+		cap.call("hand" + S, Vector3(s * .24, .1, .5), Vector3(s * .24, .06, .62), .1, .09)
+		for d in [-1.0, -.33, .33, 1.0]:
+			cap.call("hand" + S, Vector3(s * .24 + d * .055, .03, .68), Vector3(s * .24 + d * .06, .0, .73), .024, .004, 7, true)
+		legs.append({"chain": ["arm" + S, "fore" + S, "hand" + S], "home": Vector2(s * .24, .58), "up": Vector3(0, .12, -.1),
+			"pole": Vector3(0, -.2, -1), "lift": .14, "end": Vector3(s * .24, 0, .6)})
+	return {"key": "lion", "warn": Color("e0762e"), "cell": .026, "k": .05, "sigma": .035, "bones": B, "caps": C, "legs": legs,
+		"run_at": 4.6, "gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.5, "duty": .6, "off": [0, .5, .25, .75]},
+			"walk": {"v": 1.8, "f": .8, "duty": .66, "off": [0, .25, .5, .75]},
+			"run": {"v": 5.0, "f": 1.7, "duty": .4, "off": [0, .55, .1, .65]},
+			"strike": {"v": 0.0, "f": 1.0 / 1.6, "duty": 1.0, "off": [0, 0, 0, 0]}}}
+
+
+static func lion_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	var feet := []
+	match g:
+		"stand":
+			add["chest"] = Vector3(0, .012 * sin(a * 2.0), 0)   # slow, heavy breaths
+			rot["neck"] = Vector3(.05, .2 * sin(a), 0)
+			rot["head"] = Vector3(.05 * sin(a * 2.0), .15 * sin(a + .5), 0)
+			rot["jaw"] = Vector3(.06 + .04 * sin(a * 2.0), 0, 0)
+		"walk":
+			add["body"] = Vector3(0, -.02 * cos(a * 4.0) - .03, 0)
+			rot["body"] = Vector3(0, 0, .03 * sin(a))
+			rot["chest"] = Vector3(0, .06 * sin(a), 0)
+			rot["pelvis"] = Vector3(0, -.06 * sin(a), 0)
+			rot["neck"] = Vector3(.12, 0, 0)
+			rot["head"] = Vector3(-.05 + .04 * sin(a * 2.0), 0, 0)
+		"run":
+			add["body"] = Vector3(0, .05 * sin(a + 1.0) - .06, 0)
+			rot["spine"] = Vector3(.1 * sin(a + .4), 0, 0)
+			rot["chest"] = Vector3(-.07 * sin(a + .4), 0, 0)
+			rot["pelvis"] = Vector3(-.08 * sin(a + .4), 0, 0)
+			rot["neck"] = Vector3(.05, 0, 0)
+		"strike":
+			# it gathers, head low, and throws its fire forward in a fan, the jaw wide
+			var gather := _sm(0, .4, ph_) * (1.0 - _sm(.5, .6, ph_))
+			var out := _sm(.45, .6, ph_) * (1.0 - _sm(.85, 1.0, ph_))
+			add["body"] = Vector3(0, -.1 * gather - .04 * out, -.06 * gather + .08 * out)
+			rot["body"] = Vector3(.06 * gather - .04 * out, 0, 0)
+			rot["neck"] = Vector3(.35 * gather - .25 * out, .25 * out * sin(ph_ * 18.0), 0)
+			rot["head"] = Vector3(.1 * gather - .2 * out, 0, 0)
+			rot["jaw"] = Vector3(.1 * gather + .75 * out, 0, 0)
+	var sway := .08 if g == "run" else .22
+	var tails := ["tail1", "tail2", "tail3"]
+	for t in 3:
+		rot[tails[t]] = Vector3((.0 if g == "run" else .2) + .04 * sin(a * 2.0 - t), sway * sin(a * (2.0 if g == "stand" else 1.0) - t * .9), 0)
+	return feet
+
+
+## Gilt Idol: the Order's vain, clerics who kept their own portraits in gold leaf in the beacon halls; their
+## faces were the thing they loved, so their faces are what the Mouth left them. A heavy, hunched figure of
+## ash, slow and broad, a golden mask for a face and gold plates over its chest (armoured in front), gold
+## bands on its forearms. It lifts a hand to its face when struck there. Its eyes the Ash Plains' warning hue.
+static func idol() -> Dictionary:
+	var B := [["body", "", Vector3(0, .98, 0)], ["pelvis", "body", Vector3(0, .98, 0)], ["spine", "pelvis", Vector3(0, 1.24, .02)],
+		["chest", "spine", Vector3(0, 1.48, .06)], ["neck", "chest", Vector3(0, 1.66, .1)], ["head", "neck", Vector3(0, 1.8, .14)],
+		["jaw", "head", Vector3(0, 1.76, .2)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	cap.call("pelvis", Vector3(-.15, .98, 0), Vector3(.15, .98, 0), .15, .15)
+	cap.call("pelvis", Vector3(0, .98, .0), Vector3(0, 1.3, .04), .18, .19)
+	cap.call("chest", Vector3(0, 1.36, .05), Vector3(0, 1.58, .07), .22, .24)
+	cap.call("chest", Vector3(0, 1.56, -.08), Vector3(0, 1.56, -.08), .21, .21)   # the hunch
+	for s in [-1.0, 1.0]:
+		cap.call("chest", Vector3(s * .25, 1.6, .03), Vector3(s * .25, 1.6, .03), .15, .15)
+	var y := 1.0
+	while y < 1.74:
+		var bz := -.16 - (y - 1.0) * .12
+		cap.call("pelvis" if y < 1.15 else ("spine" if y < 1.4 else "chest"), Vector3(0, y, bz), Vector3(0, y, bz), .04, .04, 1)
+		y += .08
+	cap.call("neck", Vector3(0, 1.62, .08), Vector3(0, 1.76, .12), .1, .09)
+	cap.call("head", Vector3(0, 1.84, .1), Vector3(0, 1.84, .14), .14, .135)
+	# the golden face, set on the skull whole (gold is never melted into the ash)
+	cap.call("head", Vector3(0, 1.86, .2), Vector3(0, 1.8, .21), .115, .1, 8, true)
+	cap.call("head", Vector3(0, 1.88, .31), Vector3(0, 1.8, .325), .022, .03, 8, true)   # the nose
+	cap.call("head", Vector3(-.07, 1.905, .29), Vector3(.07, 1.905, .29), .022, .022, 8, true)   # the brow
+	cap.call("head", Vector3(-.035, 1.755, .3), Vector3(.035, 1.755, .3), .015, .015, 8, true)   # closed lips, smiling
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .045, 1.865, .305), Vector3(s * .045, 1.865, .305), .016, .016, 3, true)
+		# the gold plates over its chest, a ridge between
+		cap.call("chest", Vector3(s * .11, 1.53, .2), Vector3(s * .12, 1.42, .19), .125, .115, 8, true)
+	cap.call("chest", Vector3(0, 1.58, .3), Vector3(0, 1.34, .27), .025, .025, 8, true)
+	var legs := []
+	var arms := []
+	_biped_limbs(B, cap, legs, arms, {"hip": Vector3(.15, .96, 0), "knee": Vector3(.17, .54, .06), "ankle": Vector3(.17, .1, -.03),
+		"toe": Vector3(.17, .02, .16), "r": [.14, .1, .095, .085, .07, .075], "m": [0, 0, 0, 0], "knob": 0, "lift": .1,
+		"shoulder": Vector3(.3, 1.58, .04), "elbow": Vector3(.38, 1.2, .08), "wrist": Vector3(.4, .86, .16),
+		"fingers": Vector3(.41, .72, .21), "a": [.105, .085, .08, .065]})
+	for s in [-1.0, 1.0]:
+		var S := "L" if s < 0 else "R"
+		cap.call("fore" + S, Vector3(s * .392, 1.06, .115), Vector3(s * .397, .96, .135), .088, .085, 8, true)   # gold bands
+	return {"key": "idol", "warn": Color("e0762e"), "cell": .022, "k": .04, "sigma": .03, "bones": B, "caps": C, "legs": legs, "arms": arms,
+		"run_at": 4.0, "gaits": {"stand": {"v": 0.0, "f": 1.0 / 4.0, "duty": .6, "off": [0, .5]},
+			"walk": {"v": 1.8, "f": .75, "duty": .68, "off": [0, .5]},
+			"run": {"v": 3.6, "f": 1.3, "duty": .45, "off": [0, .5]},
+			"strike": {"v": 0.0, "f": 1.0 / 0.9, "duty": 1.0, "off": [0, 0]}}}
+
+
+static func idol_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary, hands: Array) -> Array:
+	var a := ph_ * TAU
+	match g:
+		"stand":
+			add["chest"] = Vector3(0, .01 * sin(a * 2.0), 0)
+			rot["spine"] = Vector3(.1, 0, 0)
+			rot["head"] = Vector3(-.05, .2 * sin(a), 0)
+			hands.append_array([[0, Vector3(-.42, .9, .2), Vector3(-1, 0, -.5)], [1, Vector3(.42, .9, .2), Vector3(1, 0, -.5)]])
+		"walk":
+			add["body"] = Vector3(0, -.03 * cos(a * 2.0) - .04, 0)
+			rot["body"] = Vector3(0, .05 * sin(a), .06 * sin(a))   # a heavy, rolling gait
+			rot["spine"] = Vector3(.12, 0, 0)
+			rot["chest"] = Vector3(0, -.08 * sin(a), 0)
+			rot["head"] = Vector3(-.1, .04 * sin(a), 0)
+			hands.append_array([[0, Vector3(-.42, .92, .2 - .14 * sin(a)), Vector3(-1, 0, -.5)], [1, Vector3(.42, .92, .2 + .14 * sin(a)), Vector3(1, 0, -.5)]])
+		"run":
+			add["body"] = Vector3(0, -.05 * cos(a * 2.0) - .08, 0)
+			rot["body"] = Vector3(0, .08 * sin(a), .07 * sin(a))
+			rot["spine"] = Vector3(.25, 0, 0)
+			rot["head"] = Vector3(-.25, 0, 0)
+			hands.append_array([[0, Vector3(-.42, 1.0, .2 - .3 * sin(a)), Vector3(-1, 0, -1)], [1, Vector3(.42, 1.0, .2 + .3 * sin(a)), Vector3(1, 0, -1)]])
+		"strike":
+			# struck in the face: it turns its head aside and lifts its right hand over the gold, then lowers it
+			var up := _sm(0, .25, ph_) * (1.0 - _sm(.7, 1.0, ph_))
+			rot["spine"] = Vector3(.1 - .08 * up, -.15 * up, 0)
+			rot["head"] = Vector3(.15 * up, .35 * up, 0)
+			hands.append_array([[0, Vector3(-.42, .92 + .1 * up, .2), Vector3(-1, 0, -.5)],
+				[1, Vector3(.42, .92, .2).lerp(Vector3(.06, 1.84, .42), up), Vector3(1, -.5, -.4)]])
+	return []
+
+
 static func _sm(a: float, b: float, x: float) -> float:
 	var t := clampf((x - a) / (b - a), 0.0, 1.0)
 	return t * t * (3.0 - 2.0 * t)
@@ -356,7 +796,15 @@ static func stalker_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary
 static func data(k: String) -> Dictionary:
 	if _kinds.has(k):
 		return _kinds[k]
-	var d: Dictionary = hauler() if k == "hauler" else (crawler() if k == "crawler" else stalker())
+	var d: Dictionary
+	match k:
+		"hauler": d = hauler()
+		"crawler": d = crawler()
+		"howler": d = howler()
+		"lurker": d = lurker()
+		"lion": d = lion()
+		"idol": d = idol()
+		_: d = stalker()
 	var names := []
 	var parent := []
 	var rest_g := []
@@ -426,6 +874,10 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 	match str(d.key):
 		"hauler": feet = hauler_pose(ph_, g, rot, add, hands)
 		"crawler": feet = crawler_pose(ph_, g, rot, add)
+		"howler": feet = howler_pose(ph_, g, rot, add, hands)
+		"lurker": feet = lurker_pose(ph_, g, rot, add)
+		"lion": feet = lion_pose(ph_, g, rot, add)
+		"idol": feet = idol_pose(ph_, g, rot, add, hands)
 		_: feet = stalker_pose(ph_, g, rot, add)
 	for i in n:
 		var nm: String = names[i]
@@ -570,10 +1022,19 @@ func tick(delta: float) -> void:
 		f *= clampf(pace / (float(gt.v) * scale.x), 0.45, 2.2)
 	ph = fposmod(ph + delta * f, 1.0)
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	far = cam != null and cam.global_position.distance_to(global_position) > near_m
+	var dist := cam.global_position.distance_to(global_position) if cam else 0.0
+	far = cam != null and dist > near_m
 	visible = not far
 	if far:
 		return
+	# Posing is the dear part (the raid bench, 25 December): out of sight it is not posed at all, and past
+	# half the near distance only every other time
+	_turn += 1
+	if cam and dist > 4.0 * scale.x and not cam.is_position_in_frustum(global_position + Vector3(0, scale.x * .6, 0)):
+		return
+	if dist > near_m * .5 and _turn % 2 == 1:
+		return
+	posed += 1
 	toes.clear()
 	if _feet.size() != _d.legs.size():
 		_feet.clear()
@@ -742,3 +1203,32 @@ static func rope_mesh() -> ArrayMesh:
 	_rope = ArrayMesh.new()
 	_rope.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
 	return _rope
+
+
+const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol"]
+
+## Under the opening fade: each kind's skins and baked moves loaded, and its near skin, crowd and load drawn
+## once before the eye, so the first one met does not stall the frame while its paint compiles (the raid bench
+## showed a 2 s stall as the first stalker came near). Returns what to free after a frame or two.
+static func warm(parent: Node, at: Vector3) -> Array:
+	var made := []
+	var i := 0
+	for k in KINDS:
+		if not ready_for(k):
+			continue
+		var f := SculptForm.new()
+		parent.add_child(f)
+		f.setup(k, .3)
+		f.global_position = at + Vector3(i * .4 - 1.2, 0, 0)
+		made.append(f)
+		FormCrowd.add(k, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * .3), at + Vector3(i * .4 - 1.2, 0, -.6)), 0.0, 1)
+		i += 1
+	if ready_for("hauler"):
+		var ld := MeshInstance3D.new()
+		ld.mesh = load_mesh()
+		ld.material_override = FormCrowd.skin_material("hauler")
+		parent.add_child(ld)
+		ld.global_position = at + Vector3(0, 0, .6)
+		ld.scale = Vector3.ONE * .2
+		made.append(ld)
+	return made
