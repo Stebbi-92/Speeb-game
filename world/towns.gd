@@ -403,6 +403,12 @@ var _arrived := -1       ## the day it came in
 var _on_road := -1       ## the day it was last seen under way (host): a world loaded after it came in does not pay again
 var _node: Node3D
 var _node_day := -1
+var _wheels: Array = []      ## the cart's wheels, turned as it goes
+var _carters: Array = []     ## the two who walk beside it, their feet kept on the ground
+var _last_along := -1.0      ## how far along it was last frame, so the wheels and feet go as far as the cart
+const WHEEL_R := 0.45
+const CART_WHEELBASE := 0.9  ## from the middle to the front and back axles
+const CART_TRACK := 0.85     ## from the middle to the wheels on either side
 
 
 func caravan_talk(c: Dictionary) -> String:
@@ -526,7 +532,7 @@ func on_shared(op: String, args: Array) -> void:
 
 
 ## Every machine, each frame: the caravan seen on its road, near enough to be seen.
-func local_tick(_delta: float) -> void:
+func local_tick(delta: float) -> void:
 	if w.player == null or Net.dedicated:
 		return
 	var c := caravan_today()
@@ -538,17 +544,48 @@ func local_tick(_delta: float) -> void:
 		if is_instance_valid(_node):
 			_node.queue_free()
 		_node = null
+		_last_along = -1.0
 		return
 	if not is_instance_valid(_node) or _node_day != w.day:
 		if is_instance_valid(_node):
 			_node.queue_free()
 		_node = _make_cart()
 		_node_day = w.day
+		_last_along = -1.0
 	var ahead := caravan_pos(c, minf(along + 3.0, float(c.len)))
-	_node.global_position = at
 	var to := ahead - at
-	if to.length() > 0.1:
-		_node.rotation.y = atan2(to.x, to.z)
+	var yaw := _node.rotation.y
+	if Vector2(to.x, to.z).length() > 0.1:
+		yaw = atan2(to.x, to.z)
+	# The cart sits on its four wheels: tilted with the ground under them, not level over its middle
+	var fwd := Vector3(sin(yaw), 0, cos(yaw))
+	var side := Vector3(cos(yaw), 0, -sin(yaw))
+	var hf := _ground_y(at + fwd * CART_WHEELBASE)
+	var hb := _ground_y(at - fwd * CART_WHEELBASE)
+	var hl := _ground_y(at - side * CART_TRACK)
+	var hr := _ground_y(at + side * CART_TRACK)
+	var pitch := -atan2(hf - hb, CART_WHEELBASE * 2.0)
+	var roll := atan2(hr - hl, CART_TRACK * 2.0)
+	_node.global_position = Vector3(at.x, (hf + hb + hl + hr) * 0.25, at.z)
+	_node.rotation = Vector3(pitch, yaw, roll)
+	# It goes as far as the road says: the wheels roll that far and the carters walk it; stood (set upon), all stop
+	var moved := 0.0 if _last_along < 0.0 else clampf(along - _last_along, 0.0, 5.0)
+	_last_along = along
+	for wh in _wheels:
+		(wh as Node3D).rotation.x += moved / WHEEL_R
+	var going := moved > 0.0005 and delta > 0.0
+	for f in _carters:
+		var fig: Figure = f
+		fig.stride = move_toward(fig.stride, 1.0 if going else 0.0, delta * 4.0)
+		fig.walk += moved * 5.5
+		# Each carter walks on the ground beside the cart, not at the cart's own height and tilt
+		var gp := fig.global_position
+		fig.global_position = Vector3(gp.x, _ground_y(gp), gp.z)
+		fig.global_rotation = Vector3(0, yaw, 0)
+
+
+func _ground_y(p: Vector3) -> float:
+	return w.terrain.height_at(p.x, p.z)
 
 
 func caravan_mark() -> Array:
@@ -575,22 +612,50 @@ func _make_cart() -> Node3D:
 		mi.material_override = part[2]
 		mi.position = part[0]
 		n.add_child(mi)
-	for x in [-0.85, 0.85]:
-		for z in [-0.9, 0.9]:
-			var wh := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.45
-			cm.bottom_radius = 0.45
-			cm.height = 0.12
-			wh.mesh = cm
-			wh.material_override = wood
-			wh.position = Vector3(x, 0.45, z)
-			wh.rotation.z = PI * 0.5
+	# Spoked wheels, so they are seen to turn (a plain disc turning looks the same as one standing still)
+	_wheels.clear()
+	var dark: Material = w.mat(Color(0.24, 0.17, 0.12))
+	var iron: Material = w.mat(Color(0.2, 0.2, 0.21))
+	for x in [-CART_TRACK, CART_TRACK]:
+		for z in [-CART_WHEELBASE, CART_WHEELBASE]:
+			var wh := Node3D.new()
+			wh.position = Vector3(x, WHEEL_R, z)
 			n.add_child(wh)
+			var tyre := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = WHEEL_R - 0.07
+			tm.outer_radius = WHEEL_R
+			tm.rings = 24
+			tm.ring_segments = 6
+			tyre.mesh = tm
+			tyre.material_override = iron
+			tyre.rotation.z = PI * 0.5   # the torus lies in its own xz: stood up, about the axle (x)
+			wh.add_child(tyre)
+			for k in 3:
+				var sp := MeshInstance3D.new()
+				var sb := BoxMesh.new()
+				sb.size = Vector3(0.06, (WHEEL_R - 0.05) * 2.0, 0.06)
+				sp.mesh = sb
+				sp.material_override = dark
+				sp.rotation.x = k * PI / 3.0
+				wh.add_child(sp)
+			var hub := MeshInstance3D.new()
+			var hm := CylinderMesh.new()
+			hm.top_radius = 0.09
+			hm.bottom_radius = 0.09
+			hm.height = 0.16
+			hub.mesh = hm
+			hub.material_override = dark
+			hub.rotation.z = PI * 0.5
+			wh.add_child(hub)
+			_wheels.append(wh)
+	_carters.clear()
 	for i in 2:
 		var f := Figure.new().setup(Figure.townsman(("carter%d" % i).hash(), ""))
 		f.position = Vector3(-1.3 if i == 0 else 1.3, 0, 1.6 - i * 2.4)
+		f.arms_forward = false
 		n.add_child(f)
+		_carters.append(f)
 	var lbl: Label3D = w.label3d("Caravan", Vector3(0, 3.0, 0), 0.35, Color(0.95, 0.85, 0.6), 0.0, true)
 	lbl.get_parent().remove_child(lbl)
 	n.add_child(lbl)

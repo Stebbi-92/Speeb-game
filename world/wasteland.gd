@@ -666,8 +666,8 @@ func _auto_take(delta: float) -> void:
 	if _auto_take_t > 0.0 or player == null or Net.dedicated or not ready_world or not Game.auto_loot or not auto_take_on or player.mount != null:   # loot is taken on foot
 		return
 	_auto_take_t = 0.2
-	if player.get("dead") == true:
-		return
+	if player.get("dead") == true or _pfail or downed:
+		return   # the fallen take nothing: their own pack, just laid down, stays where they fell
 	var now := Time.get_ticks_msec()
 	var at: Vector3 = player.global_position
 	for sid in satchels:
@@ -675,6 +675,8 @@ func _auto_take(delta: float) -> void:
 		var n: Node3D = s.node
 		if not is_instance_valid(n) or not n.visible:
 			continue
+		if s.grave:
+			continue   # what the fallen left is taken up by hand, never by walking past it (a friend's least of all)
 		var d: Vector3 = n.global_position - at
 		if _auto_wait.has(sid):
 			if Vector2(d.x, d.z).length() > 3.5:
@@ -10152,6 +10154,7 @@ func _perish(message: String) -> void:
 	meals.clear()
 	_meal_stats()
 	life_kills = 0
+	_lose_streaks()
 	_pfail = true
 	if night:
 		_fell_tonight = true   # a named night gives nothing at dawn to one who fell in it
