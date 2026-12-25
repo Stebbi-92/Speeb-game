@@ -87,7 +87,6 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["Drugdör The Golem Animated"](https://skfb.ly/6RvzE) | Phons | The Basalt Idol (`assets/models/foes/golem`) |
 | ["Criatura"](https://skfb.ly/6XvPB) | Mardukblake | The Long Watcher (`assets/models/foes/criatura`) |
 | ["Black widow (Animated, downloadable)"](https://skfb.ly/pwQCG) | Andrey | The Tar Mother (`assets/models/foes/widow`) |
-| ["ANIMATION ZOMBIE"](https://skfb.ly/pNsAw) | MUD | The Hollowed, the Drowned, the Hollow Colossus, the Mire-Grabber and the Drowned Captain (`assets/models/foes/folk`) |
 | ["Black Knight Walking"](https://skfb.ly/oXUQo) | HreshkoIvan | The Gravewarden and the Ashen Knight (and, pale, Ebbe the Bell-Keeper and Ottilie the Lamp-Keeper) |
 | ["Lich"](https://skfb.ly/6XNDv) | guigodead | The Pale Deacon (and Mother Saltire the Oil-Keeper) |
 | ["Cloth Ghost"](https://skfb.ly/oqHPz) | ANDRE | The Lost Vigil, the Ember Wisp and the Bog-Light |
