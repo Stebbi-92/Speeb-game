@@ -1444,7 +1444,8 @@ const LOAD_PICS := ["res://assets/textures/loading/vista_0.jpg", "res://assets/t
 	"res://assets/textures/loading/vista_2.jpg", "res://assets/textures/loading/vista_3.jpg",
 	"res://assets/textures/loading/vista_4.jpg", "res://assets/textures/loading/vista_5.jpg",
 	"res://assets/textures/loading/vista_6.jpg", "res://assets/textures/loading/vista_7.jpg",
-	"res://assets/textures/loading/vista_8.jpg", "res://assets/textures/loading/vista_9.jpg"]
+	"res://assets/textures/loading/vista_8.jpg", "res://assets/textures/loading/vista_9.jpg",
+	"res://assets/textures/loading/vista_10.jpg", "res://assets/textures/loading/vista_11.jpg"]
 
 
 func _next_load_pic() -> Texture2D:
