@@ -16,6 +16,7 @@ extends RefCounted
 ## Rimefold: the ice-iron forge, open to the town under its turf roof.
 ## The Hanging Town: the mirror-fire on its crag of red rock, a stair cut up to it, a rope bridge to the lookout.
 ## Shadewell: the dark stone cistern under its mesa of rock, turquoise awnings over the rim.
+## Stillwater: two riverboats lashed together on a deck of stilts, a lamp on every prow and lamp posts round it.
 
 const MARKS := {
 	"lanternwell": 8.5,
@@ -28,6 +29,7 @@ const MARKS := {
 	"rimefold": 6.0,
 	"hanging": 8.5,
 	"shadewell": 7.0,
+	"stillwater": 8.0,
 }
 
 const T := WTownKit.T
@@ -59,6 +61,8 @@ static func door_in(k: String) -> Vector3:
 			return Vector3(1.9, 0, 4.3)
 		"lastlight":
 			return Vector3(0, 0, 2.3)
+		"stillwater":
+			return Vector3(-3.6, 0, 6.6)
 		"hearthholm":
 			return Vector3(1.5, 0, 3.9)
 		"rimefold":
@@ -92,6 +96,8 @@ static func build(w, k: String, n: Node3D, fb: StaticBody3D, rr: RandomNumberGen
 			_mirror_fire(w, k, n, fb, m, rr)
 		"shadewell":
 			_cistern(w, k, n, fb, m, rr)
+		"stillwater":
+			_lashed_boats(w, k, n, fb, m, rr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m.commit(WTownKit.mats(k))
 	mi.name = "Mark"
@@ -280,6 +286,43 @@ static func disc(m: WTownKit.Mesher, N: int, r: float, y: float, strip: String, 
 		var u := [uv.call(a[i]), uv.call(a[i + 1]), uv.call(b[i + 1]), uv.call(b[i])]
 		m.quad("trim", p, u, Vector3.UP)
 		m.quad("trim", p, u, Vector3.DOWN)
+
+
+## A box of collision turned about x (a ramp), its middle at c.
+static func tilted_box(fb: StaticBody3D, size: Vector3, c: Vector3, tilt: float) -> void:
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	cs.position = c
+	cs.rotation.x = tilt
+	fb.add_child(cs)
+
+
+## A lantern on a post or a prow: a little iron box of amber glass with its light.
+static func lantern(n: Node3D, m: WTownKit.Mesher, at: Vector3, light := true) -> void:
+	m.cbox(Transform3D(Basis(), at), Vector3(0.2, 0.28, 0.2), 0.02, "iron")
+	m.cbox(Transform3D(Basis(), at + Vector3(0, 0.17, 0)), Vector3(0.26, 0.05, 0.26), 0.01, "beam2")
+	var g := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.12, 0.18, 0.12)
+	g.mesh = bm
+	var em := StandardMaterial3D.new()
+	em.albedo_color = Color(1.0, 0.72, 0.35)
+	em.emission_enabled = true
+	em.emission = Color(1.0, 0.68, 0.3)
+	em.emission_energy_multiplier = 2.5
+	g.material_override = em
+	g.position = at
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(g)
+	if light:
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.72, 0.4)
+		l.light_energy = 0.8
+		l.omni_range = 6.0
+		l.position = at
+		n.add_child(l)
 
 
 ## A tapering lattice tower of four legs (a derrick, a pit-head frame): legs from a square of base side b0 at
@@ -1530,3 +1573,162 @@ static func _cistern(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.Mesh
 		var ln := Vector2((c - cb).length() + 0.6, hi - lo2).length()
 		m.cbox(Transform3D(bs * Basis(Vector3.RIGHT, -atan2(hi - lo2, (c - cb).length() + 0.6)), mid + Vector3(0, (hi + lo2) * 0.5, 0)), Vector3(2.6, 0.02, ln), 0.005, "cloth", rr.randf())
 		m.cbox(Transform3D(bs, c + bs * Vector3(0, 0, 0.3) + Vector3(0, lo2 - 0.1, 0)), Vector3(2.6, 0.22, 0.015), 0.004, "cloth", rr.randf())
+
+
+# ------------------------------------------------------------------ Stillwater
+
+## A boat's hull along x, its keel at c, L long and B across at the beam, `depth` from keel to gunwale, the
+## gunwale sweeping up `sheer` at the ends. Planked in the wall picture (its waterline and weed low down),
+## both faces; a painted stem post at each end with a lamp on the fore one.
+static func hull(n: Node3D, m: WTownKit.Mesher, c: Vector3, L: float, B: float, depth: float, sheer: float, rr: RandomNumberGenerator) -> void:
+	var S := 12
+	var secs: Array = []
+	for i in S + 1:
+		var t := -1.0 + 2.0 * i / S
+		var hb := B * 0.5 * (1.0 - pow(absf(t), 2.4))
+		var gun := depth + sheer * pow(absf(t), 2.5)
+		var x := t * L * 0.5
+		secs.append([Vector3(x, gun, -hb), Vector3(x, depth * 0.38, -hb * 0.72), Vector3(x, 0.0, 0.0), Vector3(x, depth * 0.38, hb * 0.72), Vector3(x, gun, hb)])
+	var vh := m.vh
+	for i in S:
+		var a: Array = secs[i]
+		var b: Array = secs[i + 1]
+		for j in 4:
+			var p := [c + (a[j] as Vector3), c + (b[j] as Vector3), c + (b[j + 1] as Vector3), c + (a[j + 1] as Vector3)]
+			var uv := [Vector2((a[j] as Vector3).x / 4.0, 1.0 - (a[j] as Vector3).y / vh), Vector2((b[j] as Vector3).x / 4.0, 1.0 - (b[j] as Vector3).y / vh),
+				Vector2((b[j + 1] as Vector3).x / 4.0, 1.0 - (b[j + 1] as Vector3).y / vh), Vector2((a[j + 1] as Vector3).x / 4.0, 1.0 - (a[j + 1] as Vector3).y / vh)]
+			var mid: Vector3 = ((a[j] as Vector3) + (a[j + 1] as Vector3)) * 0.5
+			var out := Vector3(0, mid.y - depth * 0.6, mid.z).normalized()
+			m.quad("wall", p, uv, out)
+			m.quad("wall", p, uv, -out)
+	for sx in [-1.0, 1.0]:
+		var e := c + Vector3(sx * L * 0.5, 0, 0)
+		m.cbox(Transform3D(Basis(Vector3.BACK, -sx * 0.25), e + Vector3(sx * 0.15, (depth + sheer) * 0.55, 0)), Vector3(0.14, depth + sheer + 0.5, 0.18), 0.03, "boards_a", rr.randf())
+		m.cbox(Transform3D(Basis(Vector3.BACK, -sx * 0.9), e + Vector3(sx * 0.45, depth + sheer + 0.35, 0)), Vector3(0.12, 0.45, 0.16), 0.03, "boards_a", rr.randf())
+	lantern(n, m, c + Vector3(L * 0.5 + 0.55, depth + sheer + 0.75, 0))
+	# the gunwale rail
+	for i in S:
+		var a: Array = secs[i]
+		var b: Array = secs[i + 1]
+		for j in [0, 4]:
+			_beam(m, c + (a[j] as Vector3) + Vector3(0, 0.03, 0), c + (b[j] as Vector3) + Vector3(0, 0.03, 0), 0.08, "beam", rr)
+
+
+## The lashed boats: a deck of planks on stilts a man's height over the ground, a ramp up to it from the town,
+## lamp posts at its corners. On it two riverboats are lashed side by side: the near one a home, a cabin of
+## planks on its deck under an upturned hull of its own, a door onto the walk and a bunk, table and lamp within;
+## the far one a working boat with its nets, creels and barrels. A lamp burns on every prow.
+static func _lashed_boats(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.Mesher, rr: RandomNumberGenerator) -> void:
+	var sty: Dictionary = WTownKit.PLAIN[k]
+	var dy := 1.5
+	var x0 := -5.2
+	var x1 := 5.2
+	var z0 := -3.8
+	var z1 := 3.6
+	# the stilts, braced, and the deck on them
+	var xs := [-5.0, -2.5, 0.0, 2.5, 5.0]
+	var zs := [-3.6, -1.2, 1.2, 3.4]
+	for px in xs:
+		for pz in zs:
+			var g := minf(float(w._ground_under(n, Vector3(px, 0, pz))), 0.0) - 0.3
+			m.cbox(Transform3D(Basis(), Vector3(px, (dy + g) * 0.5, pz)), Vector3(0.22, dy - g, 0.22), 0.03, "beam", rr.randf())
+			WTownKit.fb_box(fb, Vector3(0.24, dy - g, 0.24), Vector3(px, (dy + g) * 0.5, pz))
+	for pz in zs:
+		_beam(m, Vector3(x0 + 0.2, 0.3, pz), Vector3(x1 - 0.2, dy - 0.3, pz), 0.1, "beam2", rr)
+		m.cbox(Transform3D(Basis(), Vector3(0, dy - 0.2, pz)), Vector3(x1 - x0, 0.2, 0.2), 0.03, "beam", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(0, dy - 0.05, (z0 + z1) * 0.5)), Vector3(x1 - x0, 0.1, z1 - z0), 0.02, "boards_b", rr.randf())
+	WTownKit.fb_box(fb, Vector3(x1 - x0, 0.2, z1 - z0), Vector3(0, dy - 0.1, (z0 + z1) * 0.5))
+	# a rail along the open edges (the front's walk and the ends), a gap at the ramp
+	for e in [[Vector3(x0, 0, z1), Vector3(-4.3, 0, z1)], [Vector3(-2.9, 0, z1), Vector3(x1, 0, z1)], [Vector3(x0, 0, z0), Vector3(x0, 0, z1)], [Vector3(x1, 0, z0), Vector3(x1, 0, z1)]]:
+		var a: Vector3 = e[0]
+		var b: Vector3 = e[1]
+		_beam(m, a + Vector3(0, dy + 0.95, 0), b + Vector3(0, dy + 0.95, 0), 0.07, "beam", rr)
+		var L := a.distance_to(b)
+		var np := maxi(1, int(L / 1.3))
+		for i in np + 1:
+			var p := a.lerp(b, float(i) / np)
+			m.cbox(Transform3D(Basis(), p + Vector3(0, dy + 0.48, 0)), Vector3(0.08, 0.96, 0.08), 0.01, "beam2", rr.randf())
+		var c := (a + b) * 0.5
+		WTownKit.fb_box(fb, (b - a).abs() + Vector3(0.1, 1.0, 0.1), c + Vector3(0, dy + 0.5, 0))
+	# the ramp up from the town
+	var rl := 3.4
+	var rz := z1 + rl * 0.5
+	var g0 := minf(float(w._ground_under(n, Vector3(-3.6, 0, z1 + rl))), 0.0)
+	var tilt := atan2(dy - g0, rl)
+	var rlen := Vector2(rl, dy - g0).length()
+	m.cbox(Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(-3.6, (dy + g0) * 0.5 - 0.06, rz)), Vector3(1.3, 0.08, rlen), 0.01, "boards_b", rr.randf())
+	tilted_box(fb, Vector3(1.3, 0.2, rlen), Vector3(-3.6, (dy + g0) * 0.5 - 0.12, rz), tilt)
+	for i in 6:
+		var t := (i + 0.5) / 6.0
+		m.cbox(Transform3D(Basis(), Vector3(-3.6, lerpf(dy, g0, t) + 0.0, z1 + t * rl)), Vector3(1.3, 0.04, 0.06), 0.0, "beam2")
+	# lamp posts at the deck's front corners and at the ramp's foot
+	for lp in [Vector3(x0 + 0.15, dy, z1 - 0.15), Vector3(x1 - 0.15, dy, z1 - 0.15), Vector3(-4.4, g0, z1 + rl + 0.2), Vector3(-2.8, g0, z1 + rl + 0.2)]:
+		var base: Vector3 = lp
+		m.cbox(Transform3D(Basis(), base + Vector3(0, 1.3, 0)), Vector3(0.12, 2.6, 0.12), 0.02, "beam", rr.randf())
+		m.cbox(Transform3D(Basis(), base + Vector3(0.25, 2.55, 0)), Vector3(0.55, 0.07, 0.07), 0.01, "beam", rr.randf())
+		lantern(n, m, base + Vector3(0.45, 2.3, 0), lp.y > 0.5)
+		WTownKit.fb_box(fb, Vector3(0.14, 2.6, 0.14), base + Vector3(0, 1.3, 0))
+	# the home boat, near the walk
+	var hz := 0.7
+	var bd := 1.1
+	var keel := dy + 0.02
+	hull(n, m, Vector3(0, keel, hz), 9.0, 2.9, bd, 0.6, rr)
+	var deck := keel + bd - 0.18
+	m.cbox(Transform3D(Basis(), Vector3(0, deck - 0.04, hz)), Vector3(6.6, 0.08, 2.5), 0.01, "boards_b", rr.randf())
+	WTownKit.fb_box(fb, Vector3(6.8, deck - dy, 2.6), Vector3(0, (deck + dy) * 0.5, hz))
+	# a step up from the walk onto it
+	m.cbox(Transform3D(Basis(), Vector3(1.6, (deck + dy) * 0.5 - 0.15, hz + 1.65)), Vector3(1.2, deck - dy - 0.3, 0.45), 0.02, "boards_b", rr.randf())
+	WTownKit.fb_box(fb, Vector3(1.2, deck - dy - 0.3, 0.45), Vector3(1.6, (deck + dy) * 0.5 - 0.15, hz + 1.65))
+	# its cabin: plank walls, a door toward the walk, a window aft, a hull roof
+	var cx0 := -2.6
+	var cx1 := 1.1
+	var cw := 0.95
+	var ch := 2.15
+	var T := WTownKit.T
+	var LW := cx1 - cx0
+	WTownKit._wall(m, fb, Vector3(cx0, deck, hz + cw), Vector3.RIGHT, Vector3.BACK, LW, 0.0, [[LW - 1.35, 0.0, 0.85, 1.95, "door"]], 0.0, "wall", ch, -0.02, -0.02)
+	WTownKit._wall(m, fb, Vector3(cx1, deck, hz - cw), Vector3.LEFT, Vector3.FORWARD, LW, 0.0, [[1.0, 0.95, 0.6, 0.6, "window"]], 1.3, "wall", ch, -0.02, -0.02)
+	WTownKit._wall(m, fb, Vector3(cx1 - T * 0.5, deck, hz + cw - T * 0.5), Vector3.FORWARD, Vector3.RIGHT, 2.0 * cw - T, 0.0, [], 2.1, "wall", ch, -0.02, -0.02)
+	WTownKit._wall(m, fb, Vector3(cx0 + T * 0.5, deck, hz - cw + T * 0.5), Vector3.BACK, Vector3.LEFT, 2.0 * cw - T, 0.0, [[0.4, 0.9, 0.5, 0.5, "window"]], 3.7, "wall", ch, -0.02, -0.02)
+	var dc := Vector3(cx0 + LW - 0.925, deck, hz + cw)
+	m.cbox(Transform3D(Basis(), dc + Vector3(0, 2.02, 0)), Vector3(1.2, 0.16, T + 0.06), 0.02, sty.door_lintel, rr.randf())
+	for sx in [-1.0, 1.0]:
+		m.cbox(Transform3D(Basis(), dc + Vector3(sx * 0.475, 0.975, 0)), Vector3(0.1, 1.95, T + 0.04), 0.02, "beam", rr.randf())
+	var leaf := Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.2), dc + Vector3(-0.42, 0, -T * 0.5 - 0.03)) * Transform3D(Basis(), Vector3(0.4, 0.95, 0))
+	m.cbox(leaf, Vector3(0.8, 1.9, 0.05), 0.01, "door", rr.randf() * 0.3)
+	# the cabin's roof: an upturned hull of its own, and its gables closed in planks
+	var rtop := deck + ch + 0.9
+	gable(m, Vector3((cx0 + cx1) * 0.5, 0, hz), LW * 0.5 + 0.35, cw + 0.35, deck + ch - 0.1, rtop, "beam", rr)
+	for sx in [cx0 - 0.01, cx1 + 0.01]:
+		var x: float = sx
+		var face := Vector3(-1, 0, 0) if x < 0.0 else Vector3(1, 0, 0)
+		var a := Vector3(x, deck + ch, hz - cw)
+		var b := Vector3(x, deck + ch, hz + cw)
+		var t := Vector3(x, rtop - 0.12, hz)
+		var uvf := func(p: Vector3) -> Vector2: return Vector2(p.z / 4.0, 1.0 - (p.y - deck) / m.vh)
+		m.tri("wall", a, b, t, uvf.call(a), uvf.call(b), uvf.call(t), face)
+		m.tri("wall", a, b, t, uvf.call(a), uvf.call(b), uvf.call(t), -face)
+	# within: a bunk, a table, a lamp
+	w._furnish(n, "bed", Vector3(cx0 + 1.2, deck, hz - 0.05), PI * 0.5)
+	m.cbox(Transform3D(Basis(), Vector3(cx1 - 0.55, deck + 0.72, hz - 0.45)), Vector3(0.7, 0.05, 0.6), 0.01, "boards_b", rr.randf())
+	m.cbox(Transform3D(Basis(), Vector3(cx1 - 0.55, deck + 0.36, hz - 0.45)), Vector3(0.08, 0.72, 0.08), 0.01, "beam2", rr.randf())
+	WTownKit.fb_box(fb, Vector3(0.7, 0.75, 0.6), Vector3(cx1 - 0.55, deck + 0.37, hz - 0.45))
+	lantern(n, m, Vector3(cx1 - 0.4, deck + 1.9, hz - 0.6))
+	# the working boat, lashed on the far side: nets, creels, barrels, oars
+	var wz := -2.4
+	hull(n, m, Vector3(0.4, keel, wz), 7.4, 2.2, 0.9, 0.55, rr)
+	m.cbox(Transform3D(Basis(), Vector3(0.4, keel + 0.7, wz)), Vector3(5.2, 0.06, 1.8), 0.01, "boards_b", rr.randf())
+	WTownKit.fb_box(fb, Vector3(5.6, 0.8, 2.0), Vector3(0.4, keel + 0.35, wz))
+	for i in 3:
+		m.cbox(Transform3D(Basis(Vector3.UP, rr.randf()), Vector3(-1.4 + i * 0.9, keel + 0.92, wz + rr.randf_range(-0.4, 0.4))), Vector3(0.45, 0.4, 0.45), 0.08, "boards_b", rr.randf())
+	barrel(m, fb, Vector3(1.7, keel + 0.73, wz + 0.35), Color(0.7, 0.66, 0.6), rr)
+	m.col = Color(0.75, 0.8, 0.7)
+	for i in 5:
+		m.cbox(Transform3D(Basis(Vector3.UP, rr.randf()) * Basis(Vector3.RIGHT, rr.randf_range(-0.2, 0.2)), Vector3(2.6 + rr.randf_range(-0.3, 0.3), keel + 0.76 + i * 0.04, wz + rr.randf_range(-0.4, 0.4))), Vector3(1.1, 0.05, 0.9), 0.04, "beam2", rr.randf())
+	m.col = Color.WHITE
+	for sz in [-0.5, 0.5]:
+		_beam(m, Vector3(-2.0, keel + 0.95, wz + sz), Vector3(2.6, keel + 0.9, wz + sz * 0.8), 0.05, "beam2", rr)
+	# the lashings: ropes between the two gunwales, and to the stilts
+	for lx in [-2.5, 0.0, 2.5]:
+		_beam(m, Vector3(lx, keel + bd + 0.05, hz - 1.3), Vector3(lx + 0.3, keel + 0.95, wz + 1.0), 0.035, "beam2", rr)
+		_beam(m, Vector3(lx, keel + 0.95, wz - 1.0), Vector3(lx, dy - 0.15, z0 + 0.15), 0.03, "beam2", rr)
