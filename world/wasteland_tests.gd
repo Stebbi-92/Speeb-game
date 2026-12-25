@@ -985,6 +985,190 @@ func debug_slotdrag() -> void:
 	get_tree().quit()
 
 
+## Testing aid: ways of building (WBuildStyles). A new world builds only in the camp's timber; Safe roads about
+## Cinderwick teach its way and open its chimney; pieces are built in a look, given another, built up keeping
+## it, and come back through a save in it; the new frame pieces and fittings stand; every look of every piece
+## makes a mesh; a pitched roof counts as a roof for a snug camp.
+func debug_buildstyles() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	flags["most_lit"] = 4
+	inv.from_data([])
+	give([["wood", 200], ["stone", 160], ["scrap", 40], ["oil", 10], ["cloth", 20], ["bone", 6], ["red_iron", 4], ["obsidian", 4], ["salt_crystal", 2]])
+	var fresh: bool = WBuildStyles.known(self) == ["camp"] and not WBuildTiers.open(self, "chimney")
+	town_roads._w_safety("cinderwick", 60 - town_roads.safety_of("cinderwick"), "")
+	var learned: bool = "cinderwick" in WBuildStyles.known(self) and flags.has("ways_cinderwick") and WBuildTiers.open(self, "chimney")
+	town_roads.safety["cinderwick"] = 10   # the way is kept when the roads slip back
+	var kept: bool = WBuildStyles.learned(self, "cinderwick")
+	var f: Vector3 = -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var c0: Vector3 = player.global_position + f * 14.0
+	var ci := floori(c0.x / WBuilder.GRID)
+	var cj := floori(c0.z / WBuilder.GRID)
+	var g := WBuilder.GRID
+	var gy: float = terrain.height_at((ci + 0.5) * g, (cj + 0.5) * g)
+	var newest := func(k: String) -> int:
+		var best := -1
+		for pid in pieces:
+			if pieces[pid].kind == k:
+				best = maxi(best, int(pid))
+		return best
+	# A little house in Cinderwick's way: a floor, three walls and a doorway, a pitched roof and a gable end
+	builder._rq_build(1, "floor", Vector3((ci + 0.5) * g, gy, (cj + 0.5) * g), 0.0, 1.0, null, "cinderwick")
+	await get_tree().create_timer(0.2).timeout
+	var fl: int = newest.call("floor")
+	var base: float = pieces[fl].pos.y
+	builder._rq_build(1, "wall", Vector3((ci + 0.5) * g, base, cj * g), 0.0, 1.0, null, "cinderwick")
+	builder._rq_build(1, "doorway", Vector3((ci + 0.5) * g, base, (cj + 1) * g), 0.0, 1.0, null, "cinderwick")
+	builder._rq_build(1, "window", Vector3(ci * g, base, (cj + 0.5) * g), PI * 0.5, 1.0, null, "cinderwick")
+	builder._rq_build(1, "wall", Vector3((ci + 1) * g, base, (cj + 0.5) * g), PI * 0.5, 1.0, null, "camp")
+	builder._rq_build(1, "slope", Vector3((ci + 0.5) * g, base + 3.0, (cj + 0.5) * g), 0.0, 1.0, null, "cinderwick")
+	builder._rq_build(1, "gable", Vector3(ci * g, base + 3.0, (cj + 0.5) * g), PI * 0.5, 1.0, null, "cinderwick")
+	builder._rq_build(1, "campfire", Vector3((ci + 0.5) * g, base + 0.15, (cj + 0.5) * g), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	var styled := 0
+	for k in ["floor", "wall", "doorway", "window", "slope", "gable"]:
+		var pid: int = newest.call(k)
+		if pid >= 0 and str(pieces[pid].get("style", "")) == "cinderwick" or (k == "wall" and pid >= 0):
+			var mis: Array = pieces[pid].node.find_children("*", "MeshInstance3D", true, false)
+			if not mis.is_empty() and (mis[0] as MeshInstance3D).mesh != null and (mis[0] as MeshInstance3D).mesh.get_surface_count() >= 1:
+				styled += 1
+	var fire: int = newest.call("campfire")
+	_w_fuel(fire, world_hours() + 10.0)
+	_snug.clear()
+	var snug: bool = snug_fire(fire)
+	# Give the camp wall Cinderwick's look, for a quarter of its makings; then build it up, keeping the look
+	var cw: int = -1
+	for pid in pieces:
+		if pieces[pid].kind == "wall" and str(pieces[pid].get("style", "")) == "camp":
+			cw = pid
+	builder.style = "cinderwick"
+	var wood0: int = inv.count("wood")
+	var tip: bool = builder._restyles(cw)
+	var restyled: bool = builder.restyle_pid(cw, "cinderwick")
+	await get_tree().create_timer(0.2).timeout
+	restyled = restyled and str(pieces[cw].style) == "cinderwick" and wood0 - inv.count("wood") == int(WBuildStyles.restyle_cost("wall").wood)
+	var barred: bool = not builder.restyle_pid(cw, "kiln")   # not learned
+	var up: bool = builder.upgrade_pid(cw)
+	await get_tree().create_timer(0.2).timeout
+	up = up and int(pieces[cw].get("tier", 0)) == 1 and str(pieces[cw].style) == "cinderwick"
+	# The new pieces and fittings, built where a pilgrim would set them
+	var side: Vector3 = f.cross(Vector3.UP)
+	var made := []
+	var news := ["half_wall", "railing", "pillar", "iron_fence", "candles", "paw_stone", "lantern", "chimney", "bell", "gargoyle", "fountain", "awning"]
+	for i in news.size():
+		var p: Vector3 = player.global_position + f * 30.0 + side * (i - 6) * 4.0
+		p.y = terrain.height_at(p.x, p.z)
+		var k: String = news[i]
+		if k in WBuilder.EDGE_KINDS:
+			p = Vector3((floori(p.x / g) + 0.5) * g, p.y, roundf(p.z / g) * g)
+		elif k == "pillar":
+			p = Vector3(roundf(p.x / g) * g, p.y, roundf(p.z / g) * g)
+		var before: int = pieces.size()
+		builder._rq_build(1, k, p, 0.0)
+		await get_tree().create_timer(0.1).timeout
+		if pieces.size() == before + 1:
+			made.append(k)
+	# Through a save: every piece comes back in its look and step
+	var d: Dictionary = world_data()
+	var before_s := {}
+	for pid in pieces:
+		before_s[pid] = [pieces[pid].kind, str(pieces[pid].get("style", "camp")), int(pieces[pid].get("tier", 0))]
+	for pid in pieces.keys():
+		builder._w_piece_gone(pid)
+	await get_tree().create_timer(0.3).timeout
+	for pid in d.pieces:
+		var p: Array = d.pieces[pid]
+		builder._w_piece(int(pid), p[0], p[1], p[2], p[3], str(p[5].get("style", "camp")))
+		if int(p[5].get("tier", 0)) > 0:
+			builder._w_tier(int(pid), int(p[5].tier), float(p[3]))
+	var saved := pieces.size() == before_s.size()
+	for pid in before_s:
+		saved = saved and pieces.has(pid) and [pieces[pid].kind, str(pieces[pid].get("style", "camp")), int(pieces[pid].get("tier", 0))] == before_s[pid]
+	# Every look of every piece that takes one makes a mesh
+	var meshes := 0
+	var want := 0
+	for st in WBuildStyles.ORDER:
+		for k in WBuildStyles.KINDS:
+			if not WBuildStyles.drawn_here(k, st):
+				continue
+			want += 1
+			var am := WBuildStyles.mesh(self, st, k, 1, true, _m.stone)
+			if am != null and am.get_surface_count() >= 1:
+				meshes += 1
+	print("BUILDSTYLES fresh=%s learned=%s kept=%s styled=%d/6 snug=%s tip=%s restyled=%s barred=%s up=%s made=%d/%d %s saved=%s meshes=%d/%d" % [
+		fresh, learned, kept, styled, snug, tip, restyled, barred, up, made.size(), news.size(), made, saved, meshes, want])
+	get_tree().quit()
+
+
+## Testing aid for screenshots (call=debug_view_styles): a small house in each of six ways of building, in a row
+## before you, gabled, with the fittings beside them. Saves user://shot_0.png (the row) and shot_1.png (close).
+func debug_view_styles(first := 0) -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	clock = 10.0
+	flags["most_lit"] = 4
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	var looks: Array = WBuildStyles.ORDER.slice(first, first + 6)
+	var f: Vector3 = -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized() if absf(f.z) < absf(f.x) else Vector3(0, 0, signf(f.z))
+	f = Vector3(signf(f.x), 0, 0) if absf(f.x) > absf(f.z) else Vector3(0, 0, signf(f.z))
+	var g := WBuilder.GRID
+	var o: Vector3 = player.global_position + f * 18.0
+	var oi := floori(o.x / g)
+	var oj := floori(o.z / g)
+	var gy: float = terrain.height_at(o.x, o.z)
+	for n in looks.size():
+		var st: String = looks[n]
+		var ci := oi + (n - 3) * 4
+		var cj := oj
+		var y := ceilf(gy * 4.0) / 4.0 + 0.5
+		for dj in 2:
+			builder._rq_build(1, "floor", Vector3((ci + 0.5) * g, y, (cj + dj + 0.5) * g), 0.0, 1.0, null, st)
+		await get_tree().create_timer(0.1).timeout
+		var b := y
+		builder._rq_build(1, "doorway", Vector3((ci + 0.5) * g, b, cj * g), 0.0, 1.0, null, st)
+		builder._rq_build(1, "wall", Vector3((ci + 0.5) * g, b, (cj + 2) * g), 0.0, 1.0, null, st)
+		for dj in 2:
+			builder._rq_build(1, "window" if dj == 0 else "wall", Vector3(ci * g, b, (cj + dj + 0.5) * g), PI * 0.5, 1.0, null, st)
+			builder._rq_build(1, "wall" if dj == 0 else "window", Vector3((ci + 1) * g, b, (cj + dj + 0.5) * g), PI * 0.5, 1.0, null, st)
+		await get_tree().create_timer(0.1).timeout
+		builder._rq_build(1, "slope", Vector3((ci + 0.5) * g, b + 3.0, (cj + 0.5) * g), 0.0, 1.0, null, st)
+		builder._rq_build(1, "slope", Vector3((ci + 0.5) * g, b + 3.0, (cj + 1.5) * g), PI, 1.0, null, st)
+		for x in [ci, ci + 1]:
+			builder._rq_build(1, "gable", Vector3(x * g, b + 3.0, (cj + 0.5) * g), -PI * 0.5, 1.0, null, st)
+			builder._rq_build(1, "gable", Vector3(x * g, b + 3.0, (cj + 1.5) * g), PI * 0.5, 1.0, null, st)
+		builder._rq_build(1, "door", Vector3((ci + 0.5) * g, b, cj * g), 0.0, 1.0, null, st)
+		builder._rq_build(1, "half_wall", Vector3((ci + 0.5) * g, b, (cj - 1) * g), 0.0, 1.0, null, st)
+		builder._rq_build(1, "pillar", Vector3(ci * g, b, (cj - 1) * g), 0.0, 1.0, null, st)
+		await get_tree().create_timer(0.1).timeout
+	# the fittings in a row before the houses
+	var fits := ["candles", "paw_stone", "lantern", "chimney", "bell", "gargoyle", "fountain", "awning", "iron_fence"]
+	for i in fits.size():
+		var p := Vector3((oi + (i - 4) * 2.5) * g, 0, (oj - 3) * g)
+		p.y = terrain.height_at(p.x, p.z)
+		builder._rq_build(1, fits[i], p, PI)
+	await get_tree().create_timer(10.0).timeout
+	var c := Vector3((oi + 0.5) * g, gy + 2.0, (oj + 1) * g)
+	var eye: Vector3 = c - Vector3(0, 0, 1) * 34.0 + Vector3(-8.0, 0, 0)
+	eye.y = terrain.height_at(eye.x, eye.z) + 0.2
+	player.place(eye, atan2(-(c - eye).x, -(c - eye).z))
+	player.pitch = -0.08
+	await builder._snap(0)
+	var c2 := Vector3((oi - 3 * 4 + 0.5) * g, gy + 2.0, (oj + 1) * g)
+	var eye2: Vector3 = c2 + Vector3(-9.0, 0, -11.0)
+	eye2.y = terrain.height_at(eye2.x, eye2.z) + 0.2
+	player.place(eye2, atan2(-(c2 - eye2).x, -(c2 - eye2).z))
+	player.pitch = -0.05
+	await builder._snap(1)
+	get_tree().quit()
+
+
 ## Testing aid: while building, the pack key opens the pieces at the group of the piece in hand.
 func debug_buildmenu() -> void:
 	while not ready_world:

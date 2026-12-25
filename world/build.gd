@@ -25,7 +25,18 @@ const UPGRADES := ["wall", "window", "doorway", "floor"]
 ## Furniture that does the work of a camp piece
 const ACTS := {"armoury": "bench", "bed": "bedroll", "stove": "cookpot", "shelf": "chest", "floorlamp": "lamp", "tent": "bedroll", "barrel": "chest", "anvil": "bench",
 	"strongbox": "chest", "brazier": "lamp", "lamppost": "lamp", "banner": "table", "featherbed": "bedroll",
-	"lens_lamp": "lamp", "far_hearth": "cookpot", "pelt_bed": "bedroll"}
+	"lens_lamp": "lamp", "far_hearth": "cookpot", "pelt_bed": "bedroll",
+	"slope": "roof", "gable": "wall", "half_wall": "wall", "lantern": "lamp", "candles": "lamp", "paw_stone": "table", "fountain": "table"}
+## The pieces that stand on a floor's edge, as walls do (one to an edge)
+const EDGE_KINDS := ["wall", "stonewall", "doorway", "window", "palisade", "barricade", "dome_barricade", "half_wall", "railing", "iron_fence"]
+## The pieces _fitting draws
+const FITTINGS := ["candles", "lantern", "chimney", "bell", "gargoyle", "fountain", "paw_stone", "awning", "iron_fence"]
+## A bell frame rings when foes come this near it at night, for anyone this near the bell
+const BELL_REACH := 40.0
+const BELL_HEAR := 150.0
+const BELL_AGAIN := 45.0
+## A chimney smokes while a fire or a stove this near it burns
+const CHIMNEY_FIRE := 10.0
 ## A watchtower marks the foes within this reach of it for anyone near its foot; a barricade cuts what presses on it.
 const WATCH_REACH := 60.0
 const WATCH_NEAR := 40.0
@@ -45,6 +56,8 @@ var _plan := {}
 var _ok_m: StandardMaterial3D
 var _bad_m: StandardMaterial3D
 var _hp_send := {}
+var style := "camp"   ## the look new pieces are built in (WBuildStyles), chosen while building
+var _bell_t := {}     ## bell piece -> seconds until it may ring again
 
 
 func _ready() -> void:
@@ -91,6 +104,21 @@ func turn() -> void:
 	rot = (rot + 1) % 4
 
 
+## The next way of building this world has learned (the camp's timber, then each town's), for what is built next.
+func next_style(d := 1) -> void:
+	var ks: Array = WBuildStyles.known(w)
+	var i := ks.find(style)
+	style = ks[posmod(i + d, ks.size())] if not ks.is_empty() else "camp"
+	if w.hud and ks.size() <= 1:
+		w.hud.notify("You build only in the camp's timber yet. Make a town's roads safe and its builders show you their way.")
+	_hint()
+
+
+## The look the piece in hand would be built in: the chosen way for a piece that takes one, else the camp's.
+func style_for(k: String) -> String:
+	return style if WBuildStyles.takes(k) and WBuildStyles.learned(w, style) else "camp"
+
+
 func _hint() -> void:
 	if not w.ui:
 		return
@@ -105,17 +133,20 @@ func _process(_delta: float) -> void:
 		return
 	# Aimed at a wall or floor: what building it up gives and costs, under the crosshair
 	var ap := aimed()
-	if ap >= 0 and w.pieces[ap].kind in UPGRADES:
+	if ap >= 0 and _restyles(ap):
+		w.ui.set_restyle_tip(w.pieces[ap].kind, style)
+	elif ap >= 0 and w.pieces[ap].kind in UPGRADES:
 		w.ui.set_upgrade_tip(w.pieces[ap].kind, int(w.pieces[ap].get("tier", 0)))
 	else:
 		w.ui.set_upgrade_tip("", 0)
 	var k := kind()
-	if ghost_kind != k:
+	var gk := k + "|" + style_for(k)
+	if ghost_kind != gk:
 		if ghost:
 			ghost.queue_free()
-		ghost = _make(k, true)
+		ghost = _make(k, true, 0, true, style_for(k))
 		add_child(ghost)
-		ghost_kind = k
+		ghost_kind = gk
 	_plan = _placement(k)
 	ghost.visible = not _plan.is_empty()
 	if _plan.is_empty():
@@ -143,6 +174,10 @@ func _physics_process(delta: float) -> void:
 			for e in w.enemies:
 				if is_instance_valid(e) and e.is_alive() and e.global_position.distance_to(pc.pos) < WATCH_REACH:
 					e.reveal(0.8)
+		elif pc.kind == "bell":
+			_bell_work(pid, pc, me)
+		elif pc.kind == "chimney":
+			_chimney_work(pc)
 		elif pc.kind in ["barricade", "dome_barricade"] and Net.authority():
 			var along := Vector3(cos(pc.yaw), 0, -sin(pc.yaw))
 			for e in w.enemies:
@@ -152,6 +187,42 @@ func _physics_process(delta: float) -> void:
 				d.y = 0.0
 				if absf(d.dot(along)) < GRID * 0.5 + 0.4 and (d - along * d.dot(along)).length() < 1.6:
 					e.hurt(BARRICADE_BITE * 0.5, Vector3.ZERO)
+
+
+## A bell frame at night: foes within its reach, and it rings for anyone who can hear it (each player's own ears,
+## so nothing need be sent). Then it is still a while.
+func _bell_work(pid: int, pc: Dictionary, me: Vector3) -> void:
+	_bell_t[pid] = float(_bell_t.get(pid, 0.0)) - 0.5
+	if me == Vector3.INF or float(_bell_t[pid]) > 0.0 or not w.night or me.distance_to(pc.pos) > BELL_HEAR:
+		return
+	for e in w.enemies:
+		if is_instance_valid(e) and e.is_alive() and e.global_position.distance_to(pc.pos) < BELL_REACH:
+			_bell_t[pid] = BELL_AGAIN
+			w.sfx("bell", -4, pc.pos, 0.8)
+			var sw = pc.node.get_meta("swing", null)
+			if sw is Node3D:
+				var tw := create_tween()
+				for i in 3:
+					tw.tween_property(sw, "rotation:x", 0.5, 0.35).set_trans(Tween.TRANS_SINE)
+					tw.tween_property(sw, "rotation:x", -0.5, 0.7).set_trans(Tween.TRANS_SINE)
+				tw.tween_property(sw, "rotation:x", 0.0, 0.35)
+			w.hud.notify("The bell rings: foes at the walls.")
+			return
+
+
+## A chimney smokes while a fire or a stove burns near it (under it, in the room below).
+func _chimney_work(pc: Dictionary) -> void:
+	var sm = pc.node.get_meta("smoke", null)
+	if not sm is CPUParticles3D:
+		return
+	var lit := false
+	for q in w.pieces:
+		var o: Dictionary = w.pieces[q]
+		if o.kind in Wasteland.FIRE_KINDS or o.kind == "far_hearth":
+			if Vector2(o.pos.x - pc.pos.x, o.pos.z - pc.pos.z).length() < CHIMNEY_FIRE and absf(o.pos.y - pc.pos.y) < 8.0 and (o.kind == "far_hearth" or w.burning(q)):
+				lit = true
+				break
+	(sm as CPUParticles3D).emitting = lit
 
 
 ## Whether a station of one of these kinds stands within a few steps (measured flat, as a bench is).
@@ -179,20 +250,46 @@ func _placement(k: String) -> Dictionary:
 	var cell_c := Vector3((ci + 0.5) * GRID, 0, (cj + 0.5) * GRID)
 	var out := {"ok": true, "kind": k}
 	match k:
-		"floor", "roof":
+		"floor", "roof", "slope":
 			var base := _cell_base(ci, cj)
 			if base == INF:
 				return {}
-			out.pos = Vector3(cell_c.x, base + (3.0 if k == "roof" else 0.0), cell_c.z)
-			out.yaw = 0.0
-			out.key = "%s:%d:%d" % ["roof" if k == "roof" else "floor", ci, cj]
+			out.pos = Vector3(cell_c.x, base + (0.0 if k == "floor" else 3.0), cell_c.z)
+			# a pitched roof rises away from the pilgrim, then as [R] turns it
+			out.yaw = snappedf(w.player.yaw + PI, PI * 0.5) + rot * PI * 0.5 if k == "slope" else 0.0
+			out.key = "%s:%d:%d" % ["floor" if k == "floor" else "roof", ci, cj]
 			if k == "floor" and _floor_top(ci, cj) == INF:
 				var hs: Array = []
 				for c in [[0, 0], [1, 0], [0, 1], [1, 1]]:
 					hs.append(w.terrain.height_at((ci + c[0]) * GRID, (cj + c[1]) * GRID))
 				if base < hs.max() - 0.3 or base - hs.min() > 3.0:
 					out.ok = false
-		"wall", "stonewall", "doorway", "window", "palisade", "barricade", "dome_barricade":
+		"gable":
+			# on top of the wall aimed at, its high end as [R] turns it
+			var on := _piece_from(hit)
+			if on >= 0 and w.pieces[on].kind in ["wall", "window", "doorway", "stonewall"]:
+				var wp: Dictionary = w.pieces[on]
+				out.pos = wp.pos + Vector3(0, 3.0, 0)
+				out.yaw = float(wp.yaw) + (PI if rot % 2 == 1 else 0.0)
+				out.key = "gable:" + str(wp.key)
+			else:
+				out.pos = at
+				out.yaw = 0.0
+				out.ok = false
+				out.key = ""
+		"pillar":
+			var gi := roundi(at.x / GRID)
+			var gj := roundi(at.z / GRID)
+			var c := Vector3(gi * GRID, 0, gj * GRID)
+			var base := -INF
+			for d in [Vector3(0.75, 0, 0.75), Vector3(-0.75, 0, 0.75), Vector3(0.75, 0, -0.75), Vector3(-0.75, 0, -0.75)]:
+				var f := _floor_top(floori((c.x + d.x) / GRID), floori((c.z + d.z) / GRID))
+				if f != INF:
+					base = maxf(base, f)
+			out.pos = Vector3(c.x, base if base > -INF else w.terrain.height_at(c.x, c.z), c.z)
+			out.yaw = 0.0
+			out.key = "post:%d:%d" % [gi, gj]
+		"wall", "stonewall", "doorway", "window", "palisade", "barricade", "dome_barricade", "half_wall", "railing", "iron_fence":
 			var lx := at.x - cell_c.x
 			var lz := at.z - cell_c.z
 			var e := Vector3.ZERO
@@ -228,7 +325,7 @@ func _placement(k: String) -> Dictionary:
 				# On a timber floor, on its planks: they stand a few centimetres proud of the floor's box, and a rug
 				# laid on the box lay under them
 				var on := _piece_from(hit)
-				if on >= 0 and w.pieces[on].kind == "floor" and int(w.pieces[on].get("tier", 0)) == 0:
+				if on >= 0 and w.pieces[on].kind == "floor" and int(w.pieces[on].get("tier", 0)) == 0 and str(w.pieces[on].get("style", "camp")) == "camp":
 					base = maxf(base, float(w.pieces[on].pos.y) + PLANK_TOP)
 				out.pos = Vector3(snappedf(at.x, 0.5), base, snappedf(at.z, 0.5))
 				out.yaw = w.player.yaw + rot * PI * 0.5
@@ -379,7 +476,7 @@ func place() -> void:
 		return
 	w.sfx("carve", -4, _plan.pos)
 	_hint.call_deferred()
-	w.shared("_rq_build", [Net.me(), k, _plan.pos, _plan.yaw, w.skills.build_hp_mult(), cost])
+	w.shared("_rq_build", [Net.me(), k, _plan.pos, _plan.yaw, w.skills.build_hp_mult(), cost, style_for(k)])
 	w.award("build")
 	if acts(k) == "bedroll":
 		w.bedroll = _plan.pos
@@ -411,8 +508,51 @@ func upgrade() -> bool:
 	var pid := aimed()
 	if pid < 0:
 		return false
-	upgrade_pid(pid)
+	if _restyles(pid):
+		restyle_pid(pid, style)
+	else:
+		upgrade_pid(pid)
 	return true
+
+
+## Whether [E] on this piece gives it the chosen look (it takes a look, and wears another) rather than building it up.
+func _restyles(pid: int) -> bool:
+	var pc: Dictionary = w.pieces[pid]
+	return WBuildStyles.takes(pc.kind) and style_for(pc.kind) != str(pc.get("style", "camp"))
+
+
+## Gives a built piece another look, for a quarter of its makings. True if it was paid for.
+func restyle_pid(pid: int, s: String) -> bool:
+	var pc: Dictionary = w.pieces[pid]
+	if not WBuildStyles.takes(pc.kind) or not WBuildStyles.learned(w, s) or str(pc.get("style", "camp")) == s:
+		return false
+	var cost: Dictionary = w.skills.cost(WBuildStyles.restyle_cost(pc.kind))
+	if not w.stock_pay(cost):
+		w.hud.notify("To build it in the %s way: %s." % [WBuildStyles.name_of(s), Items.cost_text(cost)])
+		w.sfx("deny", -10)
+		return false
+	w.sfx("carve", -4, pc.pos)
+	w.shared("_rq_style", [Net.me(), pid, s, cost])
+	w.award("build")
+	return true
+
+
+func _rq_style(by: int, pid: int, s: String, paid = null) -> void:
+	if not Net.authority():
+		return
+	if not w.pieces.has(pid) or not WBuildStyles.STYLES.has(s) or not WBuildStyles.takes(w.pieces[pid].kind):
+		if w.pieces.has(pid):
+			Net.call_peer(by, "_w_give", [_refund(WBuildStyles.restyle_cost(w.pieces[pid].kind), paid)])
+		return
+	w.shared("_w_style", [pid, s])
+
+
+## A piece rebuilt in another look, where it stood, as strong as it was.
+func _w_style(pid: int, s: String) -> void:
+	if not w.pieces.has(pid):
+		return
+	w.pieces[pid].style = s
+	_rebuild(pid)
 
 
 ## Builds one piece up a step, if the world has opened that step and the makings are carried. True if it was paid for.
@@ -460,8 +600,14 @@ func _w_tier(pid: int, t: int, hp: float) -> void:
 	var pc: Dictionary = w.pieces[pid]
 	pc.tier = t
 	pc.hp = hp
+	_rebuild(pid)
+
+
+## A built piece's node made again from what it is now (its step and its look), the old one let go.
+func _rebuild(pid: int) -> void:
+	var pc: Dictionary = w.pieces[pid]
 	var old: Node3D = pc.node
-	var n := _make(pc.kind, false, t)
+	var n := _make(pc.kind, false, int(pc.get("tier", 0)), true, str(pc.get("style", "camp")))
 	add_child(n)
 	n.global_position = pc.pos
 	n.rotation.y = pc.yaw
@@ -470,6 +616,13 @@ func _w_tier(pid: int, t: int, hp: float) -> void:
 		_stilts(n, pc.pos)
 	for b in n.find_children("*", "StaticBody3D", true, false):
 		b.set_meta("piece", pid)
+	if pc.kind == "door":
+		var body: StaticBody3D = n.get_meta("body")
+		w.personal_interactable(body, "Open the door", func(): w.shared("_rq_door", [pid]))
+		if pc.get("open", false):
+			(n.get_meta("hinge") as Node3D).rotation.y = 1.7
+			body.collision_layer = 16
+			body.set_meta("prompt", "Close the door")
 	old.queue_free()
 
 
@@ -481,10 +634,15 @@ func key_of(k: String, p: Vector3, yaw: float) -> String:
 	match k:
 		"floor", "roof":
 			return "%s:%d:%d" % [k, ci, cj]
-		"wall", "stonewall", "doorway", "window", "palisade", "barricade", "dome_barricade":
-			if absf(sin(yaw)) > 0.5:
-				return "edge:v:%d:%d" % [roundi(p.x / GRID), floori(p.z / GRID)]
-			return "edge:h:%d:%d" % [floori(p.x / GRID), roundi(p.z / GRID)]
+		"slope":
+			return "roof:%d:%d" % [ci, cj]
+		"pillar":
+			return "post:%d:%d" % [roundi(p.x / GRID), roundi(p.z / GRID)]
+		"gable":
+			return "gable:" + _edge_key(p, yaw)
+	if k in EDGE_KINDS:
+		return _edge_key(p, yaw)
+	match k:
 		"door":
 			for pid in w.pieces:
 				var pc: Dictionary = w.pieces[pid]
@@ -494,7 +652,13 @@ func key_of(k: String, p: Vector3, yaw: float) -> String:
 	return "free:%d:%d:%s" % [roundi(p.x * 2.0), roundi(p.z * 2.0), k]
 
 
-func _rq_build(by: int, k: String, p: Vector3, yaw: float, hm := 1.0, paid = null) -> void:
+func _edge_key(p: Vector3, yaw: float) -> String:
+	if absf(sin(yaw)) > 0.5:
+		return "edge:v:%d:%d" % [roundi(p.x / GRID), floori(p.z / GRID)]
+	return "edge:h:%d:%d" % [floori(p.x / GRID), roundi(p.z / GRID)]
+
+
+func _rq_build(by: int, k: String, p: Vector3, yaw: float, hm := 1.0, paid = null, sty := "camp") -> void:
 	if not Net.authority():
 		return
 	var key := key_of(k, p, yaw)
@@ -504,7 +668,7 @@ func _rq_build(by: int, k: String, p: Vector3, yaw: float, hm := 1.0, paid = nul
 		return
 	var pid: int = w.piece_next
 	w.piece_next += 1
-	w.shared("_w_piece", [pid, k, p, yaw, float(Items.PIECES[k].hp) * clampf(hm, 1.0, 2.1)])
+	w.shared("_w_piece", [pid, k, p, yaw, float(Items.PIECES[k].hp) * clampf(hm, 1.0, 2.1), sty if WBuildStyles.takes(k) and WBuildStyles.STYLES.has(sty) else "camp"])
 	if k in Wasteland.FIRE_KINDS:
 		w.shared("_w_fuel", [pid, w.world_hours() + Wasteland.FUEL_START])
 	if acts(k) == "chest":
@@ -573,14 +737,16 @@ func _gone(pid: int) -> void:
 
 # ------------------------------------------------------------------ what everyone sees
 
-func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float) -> void:
+func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "camp") -> void:
 	if w.pieces.has(pid):
 		return
-	var n := _make(k, false)
+	if not WBuildStyles.STYLES.has(sty) or not WBuildStyles.takes(k):
+		sty = "camp"
+	var n := _make(k, false, 0, true, sty)
 	add_child(n)
 	n.global_position = p
 	n.rotation.y = yaw
-	w.pieces[pid] = {"kind": k, "pos": p, "yaw": yaw, "hp": hp, "node": n, "key": key_of(k, p, yaw), "open": false, "name": "", "crop": "", "sown": 0.0}
+	w.pieces[pid] = {"kind": k, "pos": p, "yaw": yaw, "hp": hp, "node": n, "key": key_of(k, p, yaw), "open": false, "name": "", "crop": "", "sown": 0.0, "style": sty}
 	w.piece_next = maxi(w.piece_next, pid + 1)
 	if k == "floor":
 		_stilts(n, p)
@@ -683,21 +849,27 @@ func near_kind(p, k: String, r: float) -> bool:
 # ------------------------------------------------------------------ the pieces themselves
 
 ## footing: walls carry a footing below their line, for the ground; an upper storey's walls stand on a floor and have none.
-func _make(k: String, is_ghost: bool, tier := 0, footing := true) -> Node3D:
+func _make(k: String, is_ghost: bool, tier := 0, footing := true, sty := "camp") -> Node3D:
 	var n := Node3D.new()
 	var body := StaticBody3D.new()
 	body.collision_layer = 0 if is_ghost else (1 | 16)
 	body.collision_mask = 0
 	n.add_child(body)
 	n.set_meta("body", body)
-	if k == "stonewall" or tier > 0:
+	if k in ["stonewall", "iron_fence", "chimney", "paw_stone", "gargoyle", "fountain"] or tier > 0:
 		body.set_meta("hard", true)   # stone, iron and better stop every round; timber does not (Arms.through)
+	if WBuildStyles.drawn_here(k, sty):
+		_styled(n, body, k, tier, is_ghost, footing, sty)
+		return n
 	var m: Dictionary = w._m
 	if KIT_WALLS.has(k):
 		_kit_wall(n, body, k, tier, is_ghost, footing)
 		return n
 	if KIT_HOME.has(k):
 		_kit_home(n, body, k, is_ghost)
+		return n
+	if k in FITTINGS:
+		_fitting(n, body, k, is_ghost)
 		return n
 	match k:
 		"floor":
@@ -1048,6 +1220,178 @@ func _make(k: String, is_ghost: bool, tier := 0, footing := true) -> Node3D:
 
 ## A kit model set into a piece: scaled, turned and placed. From iron up (tier 2 and over), the
 ## material it is built up in binds it all over.
+## A piece in a way of building (WBuildStyles): one shared mesh for its look, kind and step, and its boxes.
+func _styled(n: Node3D, body: StaticBody3D, k: String, tier: int, is_ghost: bool, footing: bool, sty: String) -> void:
+	var m: Dictionary = w._m
+	var step_m: Material = null
+	if tier > 0:
+		step_m = [m.darkwood, m.stone, m.iron][tier] if tier < 3 else _bound(tier)
+	var holder: Node3D = n
+	if k == "door":
+		# hung at its hinge, as the camp's door is, sized to the doorway's opening
+		var hinge := Node3D.new()
+		hinge.position = Vector3(-0.59, 0, 0)
+		n.add_child(hinge)
+		n.set_meta("hinge", hinge)
+		body.reparent(hinge, false)
+		holder = hinge
+		if not is_ghost:
+			var cs := CollisionShape3D.new()
+			var bs := BoxShape3D.new()
+			bs.size = Vector3(1.18, 2.23, 0.12)
+			cs.shape = bs
+			cs.position = Vector3(0.59, 1.115, 0)
+			body.add_child(cs)
+	var mi := MeshInstance3D.new()
+	mi.mesh = WBuildStyles.mesh(w, sty, k, tier, footing, step_m)
+	if is_ghost:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(mi)
+	if is_ghost:
+		return
+	for b in WBuildStyles.boxes(k, footing):
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = b[0]
+		cs.shape = bs
+		cs.position = b[1]
+		cs.rotation.x = b[2]
+		body.add_child(cs)
+	if k in ["floor", "slope", "roof"]:
+		body.set_meta("floor", true)
+
+
+## A fitting that is a light: a warm omni light where its flame is.
+func _glow(n: Node3D, at: Vector3, energy: float, reach: float, col := Color(1.0, 0.72, 0.42)) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = col
+	l.light_energy = energy
+	l.omni_range = reach
+	l.position = at
+	n.add_child(l)
+
+
+## A kit model for a fitting, set on the ground at the node's origin, scaled so its height is h, with a box to bump
+## into. Returns its bounds as set.
+func _fit_kit(n: Node3D, body: StaticBody3D, model: String, h: float, is_ghost: bool, box := true) -> AABB:
+	var inst := _kit(n, model, Vector3.ONE, Vector3.ZERO, 0.0)
+	var ab := _local_aabb(inst)
+	var sc := h / maxf(ab.size.y, 0.01)
+	inst.scale = Vector3.ONE * sc
+	inst.position = Vector3(-ab.get_center().x * sc, -ab.position.y * sc, -ab.get_center().z * sc)
+	var sab := AABB(Vector3(-ab.size.x * sc * 0.5, 0, -ab.size.z * sc * 0.5), ab.size * sc)
+	if box and not is_ghost:
+		_part(n, body, Vector3(maxf(sab.size.x, 0.3), maxf(sab.size.y, 0.2), maxf(sab.size.z, 0.3)), Vector3(0, sab.size.y * 0.5, 0), null, false)
+	return sab
+
+
+## The fittings: what makes a house look lived in. Some carry a kit model, some are drawn here.
+func _fitting(n: Node3D, body: StaticBody3D, k: String, is_ghost: bool) -> void:
+	var m: Dictionary = w._m
+	match k:
+		"candles":
+			var ab := _fit_kit(n, body, "is-grave/candle-multiple", 0.9, is_ghost)
+			if not is_ghost:
+				_glow(n, Vector3(0, ab.size.y * 0.95, 0), 0.9, 6.0)
+		"lantern":
+			# a post with an arm, the lantern hung from it
+			_part(n, body, Vector3(0.14, 2.6, 0.14), Vector3(0, 1.3, 0), m.darkwood, is_ghost)
+			_part(n, null, Vector3(0.08, 0.08, 0.8), Vector3(0, 2.5, 0.36), m.iron, is_ghost)
+			var lt := _kit(n, "is-town/lantern", Vector3.ONE, Vector3.ZERO, 0.0)
+			var ab := _local_aabb(lt)
+			var sc := 0.55 / maxf(ab.size.y, 0.01)
+			lt.scale = Vector3.ONE * sc
+			lt.position = Vector3(-ab.get_center().x * sc, 2.46 - ab.end.y * sc, 0.7 - ab.get_center().z * sc)
+			if not is_ghost:
+				_glow(n, Vector3(0, 2.2, 0.7), 1.5, 11.0)
+		"chimney":
+			# a stone stack a hand over three metres, its cap of slab, the smoke from its top
+			var st: Material = m.stone
+			_part(n, body, Vector3(1.0, 3.2, 1.0), Vector3(0, 1.6, 0), st, is_ghost)
+			_part(n, null, Vector3(1.2, 0.16, 1.2), Vector3(0, 3.28, 0), m.darkstone, is_ghost)
+			_part(n, null, Vector3(0.6, 0.06, 0.6), Vector3(0, 3.37, 0), m.cold, is_ghost)
+			for i in 4:
+				_part(n, null, Vector3(1.04, 0.05, 1.04), Vector3(0, 0.7 + i * 0.7, 0), m.darkstone, is_ghost)
+			if not is_ghost:
+				var sm := WFire._smoke(0.9)
+				sm.position = Vector3(0, 3.4, 0)
+				sm.emitting = false
+				n.add_child(sm)
+				n.set_meta("smoke", sm)
+		"bell":
+			# two posts and a beam, the bell hung under it to swing
+			for x in [-0.8, 0.8]:
+				_part(n, body, Vector3(0.18, 2.6, 0.18), Vector3(x, 1.3, 0), m.darkwood, is_ghost)
+			_part(n, null, Vector3(1.9, 0.2, 0.22), Vector3(0, 2.6, 0), m.wood, is_ghost)
+			_part(n, null, Vector3(1.4, 0.12, 0.6), Vector3(0, 0.06, 0), m.darkwood, is_ghost)
+			var sw := Node3D.new()
+			sw.position = Vector3(0, 2.5, 0)
+			n.add_child(sw)
+			n.set_meta("swing", sw)
+			var brass := StandardMaterial3D.new()
+			brass.albedo_color = Color(0.62, 0.45, 0.2)
+			brass.metallic = 0.85
+			brass.roughness = 0.35
+			var bell := _cone(sw, 0.36, 0.6, Vector3(0, -0.4, 0), brass, is_ghost)
+			bell.rotation.x = 0.0
+			_cyl(sw, 0.38, 0.06, Vector3(0, -0.7, 0), brass, is_ghost)
+			_cyl(sw, 0.05, 0.25, Vector3(0, -0.8, 0), m.iron, is_ghost)
+		"gargoyle":
+			_fit_kit(n, body, "is-ruin/gargoyle", 1.2, is_ghost)
+		"fountain":
+			_fit_kit(n, body, "is-town/fountain-round", 1.6, is_ghost)
+		"paw_stone":
+			# a smooth pale stone, a little leaning, Speeb's pawprint painted on its face in gold (art bible: never worn off)
+			var pale := StandardMaterial3D.new()
+			pale.albedo_color = Color(0.86, 0.84, 0.8)
+			pale.roughness = 0.55
+			var stone := _part(n, body, Vector3(0.9, 1.5, 0.4), Vector3(0, 0.75, 0), pale, is_ghost)
+			if stone:
+				var sm := SphereMesh.new()
+				sm.radius = 0.5
+				sm.height = 1.6
+				stone.mesh = sm
+				stone.scale = Vector3(0.95, 1.0, 0.42)
+			var gold := StandardMaterial3D.new()
+			gold.albedo_color = Color(0.86, 0.68, 0.3)
+			gold.metallic = 0.6
+			gold.roughness = 0.4
+			gold.emission_enabled = true
+			gold.emission = Color(0.4, 0.3, 0.1)
+			gold.emission_energy_multiplier = 0.2
+			_cyl(n, 0.16, 0.03, Vector3(0, 0.78, 0.215), gold, is_ghost).rotation.x = PI * 0.5
+			for t in 4:
+				var a := -0.9 + t * 0.6
+				_cyl(n, 0.065, 0.03, Vector3(sin(a) * 0.24, 0.78 + cos(a) * 0.24, 0.212), gold, is_ghost).rotation.x = PI * 0.5
+		"awning":
+			# two poles at the front, the cloth sloping back to the wall, in stripes
+			for x in [-1.3, 1.3]:
+				_cyl(n, 0.05, 2.3, Vector3(x, 1.15, 1.2), m.darkwood, is_ghost)
+			var c1 := StandardMaterial3D.new()
+			c1.albedo_color = Color(0.18, 0.62, 0.6)
+			c1.roughness = 1.0
+			var c2 := StandardMaterial3D.new()
+			c2.albedo_color = Color(0.9, 0.88, 0.8)
+			c2.roughness = 1.0
+			for i in 6:
+				var strip := _part(n, null, Vector3(0.45, 0.04, 1.5), Vector3(-1.125 + i * 0.45, 2.55, 0.5), c1 if i % 2 == 0 else c2, is_ghost)
+				if strip:
+					strip.rotation.x = -0.32
+			_part(n, body, Vector3(2.7, 0.06, 1.5), Vector3(0, 2.55, 0.5), null, is_ghost)
+		"iron_fence":
+			_part(n, body, Vector3(GRID, 0.3, 0.4), Vector3(0, 0.0, 0), m.stone, is_ghost)
+			_part(n, body, Vector3(GRID, 1.6, 0.12), Vector3(0, 0.95, 0), null, is_ghost)
+			var iron: Material = _bound(2)
+			for i in 13:
+				var x := -1.44 + i * 0.24
+				_part(n, null, Vector3(0.04, 1.45, 0.04), Vector3(x, 0.87, 0), iron, is_ghost)
+				_cone(n, 0.04, 0.12, Vector3(x, 1.65, 0), iron, is_ghost)
+			for y in [0.4, 1.4]:
+				_part(n, null, Vector3(GRID, 0.05, 0.06), Vector3(0, y, 0), iron, is_ghost)
+			for x in [-1.45, 1.45]:
+				_part(n, null, Vector3(0.14, 1.8, 0.14), Vector3(x, 0.9, 0), m.stone, is_ghost)
+
+
 const PLANK_TOP := 0.18   ## a timber floor's planks, over its footing (the planks model is 0.06 deep)
 
 func _kit(n: Node3D, model: String, scale: Vector3, pos: Vector3, yaw: float, tier := 0) -> Node3D:

@@ -109,6 +109,7 @@ func _w_safety(town: String, amount: int, who: String) -> void:
 		_pleas_check()
 	if pleas.has(town) and safety_of(town) >= SAFETY_PLEA and Net.authority():
 		w.shared("_w_plea_kept", [town, who])
+	WBuildStyles.roads_changed(w, town, safety_of(town))   # Safe roads: the town's builders show their way
 	if amount <= 0 or who == "":
 		return
 	var dd: Dictionary = deeds.get(town, {})
