@@ -737,15 +737,21 @@ func _physics_process(delta: float) -> void:
 		_lod_n = 0
 		_lod_dt = 0.0
 		_physics_tick(dt)
+		if WPerf.on: _lap_mark("tail")
 		_strides(dt)
-		if _fb:
+		if WPerf.on: _lap_mark("strides")
+		if _fb or _scan_anim:
 			# Posed as often as it thinks; out of sight, a few times a second is enough
 			var every := _think_every()
 			var cam := get_viewport().get_camera_3d()
 			if cam and boss == "" and not cam.is_position_in_frustum(global_position + Vector3(0, 1.0, 0)) \
 					and not cam.is_position_in_frustum(global_position):
 				every = maxi(every, 4)
-			_fb.anim_every = every
+			if _fb:
+				_fb.anim_every = every
+			_pose_every = every
+	if _scan_anim:
+		_scan_pose(delta)
 	if WPerf.on:
 		_lap_mark("rest")
 		WPerf.took_over("foe:" + kind, t0)
@@ -1832,6 +1838,36 @@ func _scan_strike(wind: float) -> void:
 	_scan_anim.play(str(st[0]), 0.1)
 	_scan_anim.speed_scale = sp
 	_scan_busy = Time.get_ticks_msec() + int(1000.0 * _scan_anim.get_animation(str(st[0])).length / sp)
+
+
+var _pose_every := 1   ## how often a scanned body is posed: every frame near and in sight, less far off or unseen
+var _scan_dt := 0.0
+var _scan_n := 0
+
+
+## A scanned body near and in sight is posed by the engine each frame; far off or out of sight it is stepped
+## here every few physics steps instead, as the bodies in parts are (FoeBody.anim_every). A raid's forty
+## scanned bodies were each posed every frame wherever they stood (0.44).
+func _scan_pose(delta: float) -> void:
+	if _pose_every <= 1 or not _alive:   # (fallen, it is left to the engine as it always was)
+		if _scan_anim.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE:
+			if _scan_dt > 0.0:
+				_scan_anim.advance(_scan_dt)
+			_scan_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+			_scan_dt = 0.0
+			_scan_n = 0
+		return
+	if _scan_anim.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
+		_scan_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_scan_dt += delta
+	_scan_n += 1
+	if _scan_n >= _pose_every:
+		var t0 := Time.get_ticks_usec() if WPerf.on else 0
+		_scan_anim.advance(_scan_dt)
+		if WPerf.on:
+			WPerf.add("foe.scanpose", Time.get_ticks_usec() - t0)
+		_scan_dt = 0.0
+		_scan_n = 0
 
 
 func _scan_play(an: String) -> void:
@@ -4645,6 +4681,7 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 		_fb.play("holding-both")
 	else:
 		_fb.pace_play(pace, _back_step)
+	if WPerf.on: _lap_mark("pace")
 	if frozen or _prowl or level.completed or level.failing:
 		return
 	_attack_cd -= delta

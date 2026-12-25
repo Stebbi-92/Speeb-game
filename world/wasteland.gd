@@ -11475,6 +11475,7 @@ func _world_ready() -> void:
 		# Wandering foes' and beasts' models read in the background now, not on the frame the first one appears
 		FoeBody.prefetch_all()
 		WBeast.prefetch_all()
+		Level.prefetch_sounds()
 	_warm_up()
 	reveal_lit()
 	for i in lit:
