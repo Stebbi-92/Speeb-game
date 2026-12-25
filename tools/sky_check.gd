@@ -193,7 +193,48 @@ func _run() -> void:
 				nan_left += 1
 	print("SKYCHECK pass=%s shaders=%d bad_off=%d bad_on=%d nan_left=%d" % ["ready" if fx.ready else ("failed" if fx.failed else "unbuilt"), n, _changed(clean, off), _changed(clean, on), nan_left])
 	print("SKYCHECK old_card bad=%d" % _changed(clean, old_card))
+	await _resting(clean)
 	quit()
+
+
+## The drifting lights and mist of a land that has none: after crossing from land to land they must draw nothing,
+## even with junk in their buffer, as a real card has where nothing was written (this renderer has only zeros).
+## And in the marsh they must come back.
+func _resting(clean: Image) -> void:
+	var air = load("res://world/air.gd").new()   # (by path: named, it is compiled before the autoloads it needs)
+	vp.add_child(air)
+	air.set_process(false)
+	await _frames(2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var shown := 0
+	var worst := 0
+	for land in ["ash", "dunes", "salt", "basalt", ""]:
+		air.land = land
+		air._set_drift()
+		await _frames(2)
+		for ps: CPUParticles3D in [air._drift, air._mist]:
+			var base := ps.get_base()
+			var junk := PackedFloat32Array()
+			junk.resize(RenderingServer.multimesh_get_buffer(base).size())
+			for i in junk.size():
+				junk[i] = rng.randf_range(-700.0, 700.0)
+			RenderingServer.multimesh_set_buffer(base, junk)
+			if RenderingServer.multimesh_get_visible_instances(base) != 0:
+				shown += 1
+		await _frames(2)
+		worst = maxi(worst, _changed(clean, await _shot()))
+	air.land = "marsh"
+	air._set_drift()
+	await _frames(4)
+	var back := 0
+	for ps: CPUParticles3D in [air._drift, air._mist]:
+		if RenderingServer.multimesh_get_visible_instances(ps.get_base()) != 0:
+			back += 1
+	print("SKYCHECK resting particles drawn=%d bad=%d, running again in the marsh=%d of 2" % [shown, worst, back])
+	if shown > 0 or worst > 1000 or back < 2:   # (a hundred or two differ from frame to frame on their own; the fault changes most of the picture)
+		print("SKYCHECK FAIL particles at rest are drawn (see Game._still_particles)")
+	air.queue_free()
 
 
 func _frames(k: int) -> void:
