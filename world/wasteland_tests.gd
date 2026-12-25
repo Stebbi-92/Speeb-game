@@ -6667,12 +6667,12 @@ func debug_lands() -> void:
 	var stuff := 0
 	for nd in nodes:
 		if nd.kind == "scrap" and land_at(nd.pos) == "dunes":
-			var before := inv.count("red_iron")
+			var before := inv.count("red_ore")
 			for k in 30:
 				nodes[nd.id].charges = 3
 				_rq_gather(Net.me(), nd.id)
 			await get_tree().create_timer(0.5).timeout
-			stuff = inv.count("red_iron") - before
+			stuff = inv.count("red_ore") - before
 			break
 	player.place(home, 0.0)
 	await get_tree().create_timer(1.0).timeout
@@ -18411,4 +18411,78 @@ func debug_kitstream() -> void:
 		await get_tree().create_timer(0.25).timeout
 	set_process(true)
 	print("KITSTREAM far_off=%s hesk_on=%s fewer=%s back=%s white=%s" % [far_off, hesk_on, held < all, back, wall.albedo_color == Color.WHITE])
+	get_tree().quit()
+
+
+## Smelting (0.43): the dunes' scrap gives red ore, not red iron; a furnace (open from the first rung) burns
+## deadwood to charcoal and smelts ore with it; nothing is smelted away from a furnace; the Kiln's forge serves
+## too; a smith gets one more iron each smelt; and red iron already carried (an older save) still spends.
+func debug_smelt() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var r_ore := -1
+	var r_char := -1
+	var r_ice := -1
+	for i in Items.RECIPES.size():
+		var rc: Dictionary = Items.RECIPES[i]
+		if rc.get("furnace", false):
+			match str(rc.id):
+				"red_iron": r_ore = i
+				"charcoal": r_char = i
+				"ice_iron": r_ice = i
+	var open_first: bool = "furnace" in WBuildTiers.RUNGS[0].pieces
+	# The ground gives ore
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 7
+	var dunes_at := Vector3.ZERO
+	for nd in nodes:
+		if nd.kind == "scrap" and land_at(nd.pos) == "dunes":
+			dunes_at = nd.pos
+			break
+	var got := {}
+	for k in 200:
+		for it in _land_finds("scrap", dunes_at, rr):
+			got[it[0]] = true
+	var ore_ok: bool = got.has("red_ore") and not got.has("red_iron")
+	# Away from any furnace: shown, but not made here
+	inv.add("wood", 6)
+	inv.add("red_ore", 2)
+	inv.add("ice_ore", 1)
+	ui.debug_bench = false
+	var away: bool = not ui.at_furnace() and not WUI.made_here(Items.RECIPES[r_ore], false, false, false)
+	var where: String = WUI.made_at(Items.RECIPES[r_ore])
+	# A furnace beside the pilgrim
+	var p := player.global_position + Vector3(3, 0, 0)
+	builder._rq_build(1, "furnace", gpos(Vector2(p.x, p.z)), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var built := false
+	for pid in pieces:
+		if pieces[pid].kind == "furnace":
+			built = true
+	var near: bool = ui.at_furnace()
+	ui.open_inventory("craft")
+	await get_tree().process_frame
+	var iron0 := inv.count("red_iron")
+	trades.trade = ""
+	ui._make(Items.RECIPES[r_char])
+	var charcoal := inv.count("charcoal")
+	ui._make(Items.RECIPES[r_ore])
+	var one: bool = inv.count("red_iron") == iron0 + 1 and inv.count("red_ore") == 1 and inv.count("charcoal") == charcoal - 1
+	trades.trade = "smith"
+	ui._make(Items.RECIPES[r_ore])
+	var smith: bool = inv.count("red_iron") == iron0 + 3 and inv.count("red_ore") == 0
+	trades.trade = ""
+	ui.close_all()
+	# An older save's red iron still spends on Hal's first piece, with no furnace in it
+	var spends: bool = stock_has_all({"red_iron": 3})
+	# The Kiln's forge smelts for anyone
+	var kiln_ok := false
+	if WPlaces.SETTLEMENTS.has("kiln"):
+		var kp: Vector2 = WPlaces.spos("kiln")
+		player.place(gpos(kp) + Vector3(0, 0.5, 0), 0.0)
+		await get_tree().create_timer(0.5).timeout
+		kiln_ok = ui.at_furnace()
+	print("SMELT open_first=%s recipes=%s ore=%s away=%s where=%s built=%s near=%s charcoal=%d one=%s smith=%s spends=%s kiln=%s ice=%s" % [
+		open_first, r_ore >= 0 and r_char >= 0 and r_ice >= 0, ore_ok, away, where, built, near, charcoal, one, smith, spends, kiln_ok,
+		str(Items.RECIPES[r_ice].cost) if r_ice >= 0 else "-"])
 	get_tree().quit()

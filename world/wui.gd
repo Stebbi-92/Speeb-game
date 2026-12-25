@@ -2399,6 +2399,23 @@ func _shot_line(g: String) -> Control:
 
 
 ## Standing at an armoury, where guns, blades and gun parts are made.
+## By a furnace, or at the Quiet Kiln, whose forge smelts for anyone: where ore is smelted and charcoal burned.
+func at_furnace() -> bool:
+	return debug_bench or w.builder.at_station(w.player.global_position, ["furnace"]) or w.settlement_at(w.player.global_position) == "kiln"
+
+
+## Whether a recipe can be made where the pilgrim stands: at a bench, a lit cooking station, a furnace, or by hand.
+static func made_here(r: Dictionary, bench: bool, fire: bool, furnace: bool) -> bool:
+	return (not r.bench or bench) and (not r.get("fire", false) or fire) and (not r.get("furnace", false) or furnace)
+
+
+## Where a recipe is made, by name.
+static func made_at(r: Dictionary) -> String:
+	if r.get("furnace", false):
+		return "Furnace"
+	return "Workbench" if r.bench else ("Cooking station" if r.get("fire", false) else "By hand")
+
+
 func at_armoury() -> bool:
 	return debug_bench or w.builder.at_station(w.player.global_position, ["armoury"])
 
@@ -2924,12 +2941,14 @@ func _draw_craft() -> void:
 	var bench: bool = at_bench()
 	var pot: int = w.builder.near_pid(w.player.global_position, "cookpot", 5.0)
 	var fire: bool = (pot >= 0 and w.burning(pot)) or w.settlement_at(w.player.global_position) != ""
+	var furnace: bool = at_furnace()
 	var chests: int = w.base_chests().size()
 	# Where you stand, at a glance
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 8)
 	top.add_child(_pill("Workbench", bench))
 	top.add_child(_pill("Cooking station", fire))
+	top.add_child(_pill("Furnace", furnace))
 	if chests > 0:
 		top.add_child(_pill("%d chest%s in reach" % [chests, "" if chests == 1 else "s"], true))
 	if w.trades.trade == "":
@@ -2961,7 +2980,7 @@ func _draw_craft() -> void:
 			continue
 		if not station_shows(r, bench, pot >= 0):
 			continue
-		var here: bool = (not r.bench or bench) and (not r.get("fire", false) or fire) and w.trades.can_make(r)
+		var here: bool = made_here(r, bench, fire, furnace) and w.trades.can_make(r)
 		var ok: bool = here and w.stock_has_all(w.trades.recipe_cost(r))
 		var grp := _make_group(r)
 		if ok:
@@ -3027,7 +3046,7 @@ func _draw_craft() -> void:
 		side.add_child(_wrap("Only a %s can make this. Ask a friend who keeps that trade." % w.trades.tname(rr.trade).to_lower(), 17, NO_C, 220))
 		return
 	if not chosen[1]:
-		side.add_child(_wrap("Made at a %s." % ("workbench" if rr.bench else "cooking station"), 17, NO_C, 220))
+		side.add_child(_wrap("Made at a %s." % made_at(rr).to_lower(), 17, NO_C, 220))
 		return
 	var most := 99
 	for k in cost2:
@@ -3082,7 +3101,7 @@ func _recipe_card(i: int, here: bool, ok: bool) -> PanelContainer:
 	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var n: int = int(r.n) + w.skills.make_bonus(r.id) + w.trades.bonus(r)
 	hv.add_child(_label(Items.iname(r.id) + ("" if n == 1 else "  × %d" % n), 17, PALE if here else DIM))
-	var where := "Workbench" if r.bench else ("Cooking station" if r.get("fire", false) else "By hand")
+	var where := made_at(r)
 	if r.has("trade"):
 		where = "%s's work%s · %s" % [w.trades.tname(r.trade), " (x%d without it)" % WTrades.OPEN_MULT if w.trades.dear(r) else "", where]
 	hv.add_child(_label(where, 13, Color(DIM, 0.85) if here else NO_C))
