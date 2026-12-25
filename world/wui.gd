@@ -4098,6 +4098,9 @@ func _draw_journal() -> void:
 		_jsel = w.quests.tracked if w.quests.quests.has(w.quests.tracked) else qs[0].id
 	for q in qs:
 		list.add_child(_quest_row(q))
+	if qs.size() < 3:
+		list.add_child(_gap(6))
+		list.add_child(_wrap("More work is asked for in the settlements: talk to the people, and look for the wanted notices in their towns.", 15, DIM, 520))
 	var q: Dictionary = w.quests.quests[_jsel]
 	var tracked: bool = w.quests.tracked == q.id
 	side.add_child(_label(q.title, 25, PALE))
@@ -4670,12 +4673,19 @@ func _draw_brew() -> void:
 	g.columns = 5
 	g.add_theme_constant_override("h_separation", 18)
 	g.add_theme_constant_override("v_separation", 6)
+	# A head row, so the columns say what they are; what you have none of is dimmed, whole row
+	for hd in ["", "You have", "Its two virtues", "", ""]:
+		g.add_child(_label(hd, UiKit.SMALL, DIM))
 	for ing in WAlchemy.INGREDIENTS:
 		var have: int = w.inv.count(ing)
 		var picked: bool = ing in _brew_pick
-		g.add_child(_label(Items.iname(ing), 19, GOLD if picked else PALE))
-		g.add_child(_label("x%d" % have, 17, DIM))
-		g.add_child(_label(al.known_text(ing), 17, PALE))
+		g.add_child(_label(Items.iname(ing), 19, GOLD if picked else (PALE if have > 0 else DIM)))
+		g.add_child(_label(str(have) if have > 0 else "none", 17, PALE if have > 0 else DIM))
+		var kt: String = al.known_text(ing)
+		kt = "Unknown: taste one to learn" if kt == "?, ?" else kt.replace(", ?", ", and one still unknown").replace("?, ", "One unknown, and ")
+		var vt := _label(kt, 17, PALE if have > 0 else DIM)
+		vt.custom_minimum_size.x = 380
+		g.add_child(vt)
 		var id: String = ing
 		var t := _action("Taste", func(): al.taste(id); _redraw())
 		t.disabled = have < 1 or (al.knows(ing, WAlchemy.INGREDIENTS[ing][0]) and al.knows(ing, WAlchemy.INGREDIENTS[ing][1]))
@@ -4813,9 +4823,15 @@ func _draw_travel() -> void:
 	_body.add_child(top)
 	_close_and_rule(top)
 	_body.add_child(_wrap("Burning beacons see one another. Walk their light to any of them.", 19, DIM))
+	if w.lit.is_empty():
+		# Nothing to walk to yet: say so, and what opens it, rather than leave a bare line
+		_body.add_child(_wrap("No beacon burns yet. Kindle one with beacon oil, and its light becomes a road.", 17, GOLD, 520))
+	var me: Vector3 = w.player.global_position
 	for i in w.lit:
 		var b: Dictionary = WPlaces.BEACONS[i]
-		_body.add_child(_action(b.name, func(): _travel(i)))
+		var to: Vector3 = w.beacon_nodes[i].pos
+		var far := "%d m %s" % [int(Vector2(to.x - me.x, to.z - me.z).length()), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(to.x, to.z))]
+		_body.add_child(_action("%s    %s" % [b.name, far], func(): _travel(i)))
 	if w.flags.has("ruth_met") and not w.flags.has("unlit_pact"):
 		_body.add_child(_action("Put this fire out, as Ruth asked", func(): w.endings.put_out_near(); close_all(), "", Color(0.75, 0.7, 0.85)))
 
@@ -5374,6 +5390,8 @@ func _draw_shelf() -> void:
 		var head := "%s:  %d of %d%s" % [sd.name, af.laid_count(k), sd.items.size(), "  (laid out whole)" if af.set_done(k) else ""]
 		if star:
 			head += "  (at the Still Star's foot, once it has burned)"
+		if list.get_child_count() > 0:
+			list.add_child(_gap(8))   # air between sets, so each reads as one
 		list.add_child(_label(head, 18, GOLD if af.set_done(k) else PALE))
 		var row := HFlowContainer.new()
 		row.add_theme_constant_override("h_separation", 10)

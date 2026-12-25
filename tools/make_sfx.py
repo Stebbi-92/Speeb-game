@@ -562,8 +562,8 @@ def unseen_click():
 @sound("unseen_scream", ogg=True)
 def unseen_scream():
     """The scream, close: two torn throats at once, one cracking up as the other breaks down."""
-    L = 1.4; x = T(L)
-    f0 = 520 + 260 * np.sin(2 * np.pi * 7 * x) * np.exp(-x * 1.5) + 80 * np.clip(x / 0.1, 0, 1)
+    L = K.rng.uniform(1.2, 1.6); x = T(L)
+    f0 = K.rng.uniform(470, 580) + 260 * np.sin(2 * np.pi * 7 * x) * np.exp(-x * 1.5) + 80 * np.clip(x / 0.1, 0, 1)
     a = K.glottal(f0, jitter=0.03, shimmer=0.25, breath=0.6, tilt=-2, rough=0.35)
     a = K.formants_moving(a, K.vowel_tracks([(0, "a"), (0.6, "a"), (L, "e")], 1.2), floor=0.05)
     b = K.glottal(f0 * 1.41 * (1 + 0.15 * x), jitter=0.04, shimmer=0.3, breath=0.8, tilt=-1)
@@ -635,11 +635,11 @@ def skitter():
 @sound("critter_1")
 def critter_1():
     """A small throat's chirrup, the way a cat trills: a rolling, rising mrrp."""
-    L = 0.6; x = T(L); u = x / L
-    f0 = 520 * (1 + 0.45 * np.sin(np.pi * u ** 0.8)) * (1 + 0.02 * np.sin(2 * np.pi * 9 * x))
+    L = K.rng.uniform(0.5, 0.7); x = T(L); u = x / L
+    f0 = K.rng.uniform(460, 600) * (1 + 0.45 * np.sin(np.pi * u ** 0.8)) * (1 + 0.02 * np.sin(2 * np.pi * 9 * x))
     v = K.glottal(f0, jitter=0.01, shimmer=0.1, breath=0.25, tilt=-3)
     v = K.formants_moving(v, K.vowel_tracks([(0, "m"), (0.08, "u"), (0.35, "a"), (L, "o")], 1.9), floor=0.03)
-    v *= 0.55 + 0.45 * np.sin(2 * np.pi * 27 * x) ** 2    # the roll of the trill
+    v *= 0.55 + 0.45 * np.sin(2 * np.pi * K.rng.uniform(22, 32) * x) ** 2    # the roll of the trill
     v *= np.minimum(1, x / 0.02) * np.sin(np.pi * np.minimum(u * 1.15, 1)) ** 0.6
     return room(width(v, 0.3, 0.0005), rt60=0.5, size=0.3, wet=0.2, damp=0.5)
 
@@ -648,7 +648,9 @@ def critter_1():
 def critter_2():
     """A harsh squawk, twice: a torn little throat, raven-rough (it calls the ravens, too)."""
     out = np.zeros(N(0.97))
-    for at, d, f in [(0.0, 0.32, 760), (0.42, 0.42, 680)]:
+    k = K.rng.uniform(0.9, 1.1)
+    calls = [(0.0, 0.32, 760 * k), (0.42, 0.42, 680 * k)] if K.rng.uniform() < 0.7 else [(0.0, 0.5, 720 * k)]
+    for at, d, f in calls:
         x = T(d); u = x / d
         f0 = f * (1 + 0.15 * np.sin(np.pi * u)) * (1 - 0.1 * u)
         v = K.glottal(f0, jitter=0.06, shimmer=0.35, breath=0.4, tilt=-1, rough=0.55)
@@ -661,11 +663,17 @@ def critter_2():
 @sound("spider_hiss")
 def spider_hiss():
     """A cat's hiss from a thing too big for a cat: a spat 'kh', then a long forced breath through bared teeth."""
-    L = 0.9; x = T(L); u = x / L; n = len(x)
-    spit = filt(noise(N(0.03)), lambda f: peak(f, 1800, 2000)) * np.exp(-np.arange(N(0.03)) / SR * 150)
-    breath = filt(noise(n), lambda f: 0.6 * peak(f, 2900, 900) + peak(f, 4800, 1400) + 0.7 * peak(f, 7200, 2500) + 0.08)
-    breath *= np.minimum(1, x / 0.025) * (1 - u) ** 1.3 * (1 + 0.15 * np.sin(2 * np.pi * 19 * x))
-    growl = K.glottal(np.full(n, 70.0) * (1 - 0.1 * u), jitter=0.05, shimmer=0.3, breath=0.0, tilt=-6, rough=0.5)
+    L = K.rng.uniform(0.7, 1.1); x = T(L); u = x / L; n = len(x)
+    s = K.rng.uniform(0.88, 1.12)   # each take a slightly other mouth
+    spit = filt(noise(N(0.03)), lambda f: peak(f, 1800 * s, 2000)) * np.exp(-np.arange(N(0.03)) / SR * 150)
+    breath = filt(noise(n), lambda f: 0.6 * peak(f, 2900 * s, 900) + peak(f, 4800 * s, 1400) + 0.7 * peak(f, 7200 * s, 2500) + 0.08)
+    breath *= np.minimum(1, x / 0.025) * (1 - u) ** 1.3 * (1 + 0.15 * np.sin(2 * np.pi * K.rng.uniform(14, 24) * x))
+    # the chelicerae working under it: a few dry clicks
+    for _ in range(int(K.rng.integers(2, 6))):
+        m = N(0.008); fc = K.rng.uniform(2500, 4500)
+        ck = filt(noise(m), lambda f: peak(f, fc, 1000)) * np.exp(-np.arange(m) / SR * 800)
+        place(breath, ck * 4.0, N(K.rng.uniform(0.05, L * 0.6)))
+    growl = K.glottal(np.full(n, K.rng.uniform(55, 85)) * (1 - 0.1 * u), jitter=0.05, shimmer=0.3, breath=0.0, tilt=-6, rough=0.5)
     growl = lp(growl, 500) * np.minimum(1, x / 0.1) * (1 - u) ** 2
     out = breath / np.std(breath) + 0.25 * growl / (np.std(growl) + 1e-9)
     out = place(out, spit / np.max(np.abs(spit)) * 1.5, 0)
@@ -676,10 +684,12 @@ def spider_hiss():
 def spit():
     """A spitter's gob: a hawk in the throat, a wet pop as it leaves, and the gob's wobbling flight away."""
     L = 0.7; n = N(L); x = T(L); out = np.zeros(n)
-    hawk = K.glottal(np.full(N(0.08), 150.0), jitter=0.2, shimmer=0.4, breath=1.2, tilt=0, rough=0.5)
-    hawk = filt(hawk, lambda f: peak(f, 1600, 900) + 0.5 * peak(f, 3200, 1500)) * np.hanning(N(0.08))
+    s = K.rng.uniform(0.85, 1.15)
+    hd = K.rng.uniform(0.06, 0.12)   # a longer hawk, a wetter one
+    hawk = K.glottal(np.full(N(hd), 150.0 * s), jitter=0.2, shimmer=0.4, breath=1.2, tilt=0, rough=0.5)
+    hawk = filt(hawk, lambda f: peak(f, 1600 * s, 900) + 0.5 * peak(f, 3200 * s, 1500)) * np.hanning(N(hd))
     place(out, hawk / (np.max(np.abs(hawk)) + 1e-9) * 0.6, 0)
-    pop = K.bubble(0.06, 260, 3, 50) + 0.6 * lp(noise(N(0.06)), 900) * np.exp(-np.arange(N(0.06)) / SR * 70)
+    pop = K.bubble(0.06, 260 * s, 3, 50) + 0.6 * lp(noise(N(0.06)), 900) * np.exp(-np.arange(N(0.06)) / SR * 70)
     place(out, pop, N(0.07))
     for _ in range(6):
         place(out, K.bubble(0.03, K.rng.uniform(600, 1600), 2, 120) * K.rng.uniform(0.2, 0.5), N(0.07 + K.rng.uniform(0, 0.08)))
@@ -692,8 +702,9 @@ def spit():
 @sound("hiss")
 def hiss():
     """Steam forced out: a spit of water first, then a hard jet of it, tearing, and its pressure falling away."""
-    L = 0.8; x = T(L); u = x / L; n = len(x)
-    jet = filt(noise(n), lambda f: peak(f, 3500, 3000) + 0.6 * peak(f, 7500, 5000) + 0.25 * peak(f, 1200, 1500))
+    L = K.rng.uniform(0.6, 1.0); x = T(L); u = x / L; n = len(x)
+    s = K.rng.uniform(0.85, 1.15)
+    jet = filt(noise(n), lambda f: peak(f, 3500 * s, 3000) + 0.6 * peak(f, 7500 * s, 5000) + 0.25 * peak(f, 1200 * s, 1500))
     tear = 1 + 0.35 * lp(noise(n), 40) / 0.05
     shape = np.minimum(1, x / 0.012) * (1 - u) ** 1.2 * (0.7 + 0.3 * np.exp(-x * 6))
     out = jet / np.std(jet) * np.clip(tear, 0.4, 1.8) * shape
@@ -944,6 +955,18 @@ for _i in range(1, 7):
     SOUNDS["foe_step_%d" % _i] = (foe_step, True)
 LEVEL.update({"foe_step_%d" % i: -24.0 for i in range(1, 7)})
 ONE_SHOT_OGG |= {k for k in SOUNDS if k.startswith("foe_step")}
+
+
+# The foes' voices in takes, so no two cries are the same (sound pass two, 2026-12-25). The game plays name_N
+# when it exists, so the single files these replace are gone.
+_VOICE_TAKES = {"spider_hiss": (spider_hiss, 5), "spit": (spit, 4), "hiss": (hiss, 4), "critter_1": (critter_1, 4),
+                "critter_2": (critter_2, 4), "unseen_scream": (unseen_scream, 3)}
+for _nm, (_fn, _k) in _VOICE_TAKES.items():
+    for _i in range(1, _k + 1):
+        SOUNDS["%s_%d" % (_nm, _i)] = (_fn, True)
+        LEVEL["%s_%d" % (_nm, _i)] = LEVEL[_nm]
+        ONE_SHOT_OGG.add("%s_%d" % (_nm, _i))
+    del SOUNDS[_nm]
 
 
 # ================================================================= run
