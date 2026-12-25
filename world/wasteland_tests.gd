@@ -8802,7 +8802,7 @@ func debug_trades() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	_debug_room(10)
-	for it in [["scrap", 40], ["red_iron", 6], ["coin", 40], ["salt", 30], ["herb", 4], ["heartwood", 4]]:
+	for it in [["scrap", 40], ["bar_iron", 10], ["charcoal", 6], ["red_iron", 6], ["coin", 40], ["salt", 30], ["herb", 4], ["heartwood", 4]]:
 		inv.add(it[0], it[1])
 	var rec := func(id: String) -> Dictionary:
 		for r in Items.RECIPES:
@@ -8816,8 +8816,8 @@ func debug_trades() -> void:
 	var first := trades.choose("smith")
 	ui._make(tm)
 	var smithed := inv.count("tempered") - before
-	var sword_full: int = int(WArms.MAKE.sword.scrap)
-	var sword_smith: int = int(ui._acost(WArms.MAKE.sword).scrap)
+	var sword_full: int = int(WArms.MAKE.sword.bar_iron)
+	var sword_smith: int = int(ui._acost(WArms.MAKE.sword).bar_iron)
 	dev.go(dev.spot_in("ash"))
 	await get_tree().create_timer(0.5).timeout
 	var away := trades.refusal("tinker") != ""
@@ -18959,6 +18959,60 @@ func debug_smelt() -> void:
 	var smith: bool = inv.count("red_iron") == iron0 + 3 and inv.count("red_ore") == 0
 	trades.trade = ""
 	ui.close_all()
+	# A chest beside the furnace, with no campfire about, is drawn on as a bench's is
+	var cp := player.global_position + Vector3(-3, 0, 1.5)
+	builder._rq_build(1, "chest", gpos(Vector2(cp.x, cp.z)), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var cid := ""
+	for pid in pieces:
+		if pieces[pid].kind == "chest" and pieces[pid].pos.distance_to(cp) < 4.0:
+			cid = "p%d" % pid
+	var no_fire: bool = base_at(player.global_position, 0.0, true) < 0
+	inv.take("scrap", inv.count("scrap"))
+	inv.add("scrap", 3)
+	if cid != "":
+		_rq_put(1, cid, "scrap", 3)
+		inv.take("scrap", 3)
+	inv.take("wood", inv.count("wood"))
+	inv.add("wood", 3)
+	var chest_ok: bool = no_fire and cid in base_chests() and stock_count("scrap") == 3 and inv.count("scrap") == 0
+	# The furnace's own screen: charcoal burned, then scrap from the chest drawn into bar iron, each taking time
+	ui.open_furnace()
+	await get_tree().process_frame
+	var panel_ok: bool = ui._panel_name == "furnace" and is_instance_valid(ui._fart) and ui._fpid >= 0
+	var fp: int = ui._fpid
+	inv.take("charcoal", inv.count("charcoal"))
+	ui._fsel = "bar_iron"
+	ui._redraw()
+	var short_ok: bool = ui._smelt_most(ui._furnace_recipe()) == 0
+	ui._fsel = "charcoal"
+	ui._smelt(1)
+	await get_tree().process_frame
+	var started: bool = not smelt_job(fp).is_empty() and smelt_done(fp) == 0 and inv.count("wood") == 0 and ui._fart.lit
+	_rq_smelt_take(1, fp)   # nothing is ready yet: nothing comes out
+	var early_ok: bool = inv.count("charcoal") == 0
+	clock += 1.05
+	var ready_ok: bool = smelt_done(fp) == 1 and smelt_left(fp) == 0.0
+	_rq_smelt_take(1, fp)
+	await get_tree().process_frame
+	var took_ok: bool = inv.count("charcoal") == 2 and smelt_job(fp).is_empty()
+	ui._fsel = "bar_iron"
+	var bars0 := stock_count("bar_iron")
+	ui._smelt(1)
+	var busy_ok: bool = not smelt_job(fp).is_empty()
+	ui._smelt(1)   # a furnace at work takes nothing more
+	clock += 0.55
+	_rq_smelt_take(1, fp)
+	await get_tree().process_frame
+	var bar_ok: bool = stock_count("bar_iron") == bars0 + 2 and stock_count("scrap") == 0 and inv.count("charcoal") == 1 and ui.furnace_smelts == 2
+	# Raked out before it is done: the makings come back
+	inv.add("wood", 3)
+	ui._fsel = "charcoal"
+	ui._smelt(1)
+	_rq_smelt_stop(1, fp)
+	var stop_ok: bool = inv.count("wood") == 3 and smelt_job(fp).is_empty()
+	ui.close_all()
+	print("SMELT ui chest=%s panel=%s short=%s started=%s early=%s ready=%s took=%s busy=%s bar=%s stop=%s rows=%d" % [chest_ok, panel_ok, short_ok, started, early_ok, ready_ok, took_ok, busy_ok, bar_ok, stop_ok, WUI.furnace_recipes().size()])
 	# An older save's red iron still spends on Hal's first piece, with no furnace in it
 	var spends: bool = stock_has_all({"red_iron": 3})
 	# The Kiln's forge smelts for anyone
@@ -18967,7 +19021,7 @@ func debug_smelt() -> void:
 		var kp: Vector2 = WPlaces.spos("kiln")
 		player.place(gpos(kp) + Vector3(0, 0.5, 0), 0.0)
 		await get_tree().create_timer(0.5).timeout
-		kiln_ok = ui.at_furnace()
+		kiln_ok = not ui.at_furnace()   # the Kiln has no furnace of the pilgrim's: smelting wants one
 	print("SMELT open_first=%s recipes=%s ore=%s away=%s where=%s built=%s near=%s charcoal=%d one=%s smith=%s spends=%s kiln=%s ice=%s" % [
 		open_first, r_ore >= 0 and r_char >= 0 and r_ice >= 0, ore_ok, away, where, built, near, charcoal, one, smith, spends, kiln_ok,
 		str(Items.RECIPES[r_ice].cost) if r_ice >= 0 else "-"])

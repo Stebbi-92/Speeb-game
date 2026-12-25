@@ -3405,18 +3405,38 @@ func base_at(p: Vector3, extra := 0.0, fires_only := false) -> int:
 
 ## Inside a base (near a lit campfire), what lies in its chests counts as carried for making and
 ## building, so a pilgrim need not run from chest to chest. Chests within the fire's reach count.
+## A work station (a bench, armoury, anvil, furnace, cooking station or stove) draws on the chests about it
+## too, lit campfire or none: a furnace by the woodpile and an ore chest works as a workbench by its crates does.
+const STATION_KINDS := ["bench", "cookpot", "furnace"]
+const STATION_NEAR := 6.5     ## standing at a station (as WUI.at_bench measures it)
+const STATION_CHESTS := 12.0  ## the chests a station reaches
+
 func base_chests() -> Array:
 	if player == null:
 		return []
-	var fire := base_at(player.global_position, 0.0, true)
-	if fire < 0:
+	var me: Vector3 = player.global_position
+	var centres: Array = []   # [flat centre, reach]
+	var fire := base_at(me, 0.0, true)
+	if fire >= 0:
+		centres.append([Vector2(pieces[fire].pos.x, pieces[fire].pos.z), BASE_SAFE])
+	for pid in pieces:
+		var pc: Dictionary = pieces[pid]
+		if WBuilder.acts(pc.kind) in STATION_KINDS:
+			var q: Vector3 = pc.pos
+			if Vector2(q.x - me.x, q.z - me.z).length() < STATION_NEAR and absf(q.y - me.y) < 4.0:
+				centres.append([Vector2(q.x, q.z), STATION_CHESTS])
+	if centres.is_empty():
 		return []
-	var fp: Vector3 = pieces[fire].pos
 	var out: Array = []
 	for pid in pieces:
 		var pc: Dictionary = pieces[pid]
-		if WBuilder.acts(pc.kind) == "chest" and Vector2(pc.pos.x, pc.pos.z).distance_to(Vector2(fp.x, fp.z)) < BASE_SAFE and containers.has("p%d" % pid):
-			out.append("p%d" % pid)
+		if WBuilder.acts(pc.kind) != "chest" or not containers.has("p%d" % pid):
+			continue
+		var at := Vector2(pc.pos.x, pc.pos.z)
+		for c in centres:
+			if at.distance_to(c[0]) < float(c[1]):
+				out.append("p%d" % pid)
+				break
 	return out
 
 
@@ -5231,6 +5251,140 @@ func _days_text(hours: float) -> String:
 	if hours >= 36.0:
 		return "%d days" % int(round(hours / 24.0))
 	return "%d hours" % int(ceil(hours))
+
+
+# ------------------------------------------------------------------ a furnace at work
+## Smelting takes time (0.43): makings go into a furnace, the charcoal burns, and what is made comes out one
+## piece at a time, to be taken out when it is done. The work in hand is kept on the furnace itself (its crop:
+## "recipe|times|per piece|hours a piece", sown: the world hour it was begun), so it goes on while the
+## pilgrim is away or asleep, survives a save, and any friend at the furnace sees it and may take it out.
+
+## The furnace recipe of this id.
+static func smelt_recipe(rid: String) -> Dictionary:
+	for r in Items.RECIPES:
+		if r.get("furnace", false) and str(r.id) == rid:
+			return r
+	return {}
+
+
+## The work in a furnace: {id, times, per, hours, start}, or {} when it stands cold.
+func smelt_job(pid: int) -> Dictionary:
+	var pc: Dictionary = pieces.get(pid, {})
+	if pc.is_empty() or pc.kind != "furnace" or str(pc.get("crop", "")) == "":
+		return {}
+	var parts := str(pc.crop).split("|")
+	if parts.size() < 4:
+		return {}
+	return {"id": parts[0], "times": int(parts[1]), "per": int(parts[2]), "hours": maxf(0.01, float(parts[3])), "start": float(pc.get("sown", 0.0))}
+
+
+## How many of the job's pieces are done by now.
+func smelt_done(pid: int) -> int:
+	var j := smelt_job(pid)
+	if j.is_empty():
+		return 0
+	return clampi(int(floor((world_hours() - float(j.start)) / float(j.hours))), 0, int(j.times))
+
+
+## World hours until the whole job is done.
+func smelt_left(pid: int) -> float:
+	var j := smelt_job(pid)
+	if j.is_empty():
+		return 0.0
+	return maxf(0.0, float(j.start) + float(j.times) * float(j.hours) - world_hours())
+
+
+## The nearest furnace to a place, within reach (-1 if none).
+func furnace_at(p: Vector3, reach := 6.5) -> int:
+	var best := -1
+	var bd := reach
+	for pid in pieces:
+		var pc: Dictionary = pieces[pid]
+		if pc.kind == "furnace":
+			var d := Vector2(pc.pos.x - p.x, pc.pos.z - p.z).length()
+			if d < bd and absf(pc.pos.y - p.y) < 4.0:
+				bd = d
+				best = pid
+	return best
+
+
+## (host) Makings already paid go into a furnace; a furnace already at work gives them back.
+func _rq_smelt(by: int, pid: int, rid: String, times: int, per: int) -> void:
+	if not Net.authority():
+		return
+	var r := smelt_recipe(rid)
+	if r.is_empty() or times < 1:
+		return
+	if not pieces.has(pid) or pieces[pid].kind != "furnace" or not smelt_job(pid).is_empty():
+		Net.call_peer(by, "_w_give", [_smelt_makings(r, times)])
+		return
+	shared("_w_smelt", [pid, "%s|%d|%d|%s" % [rid, times, per, str(float(r.get("hours", 0.5)))], world_hours()])
+
+
+func _smelt_makings(r: Dictionary, times: int) -> Array:
+	var out: Array = []
+	for k in r.cost:
+		out.append([k, int(r.cost[k]) * times])
+	return out
+
+
+## (host) What is done comes out to the one at the furnace; the rest goes on.
+func _rq_smelt_take(by: int, pid: int) -> void:
+	if not Net.authority():
+		return
+	var j := smelt_job(pid)
+	var done := smelt_done(pid)
+	if j.is_empty() or done < 1:
+		return
+	Net.call_peer(by, "_w_give", [[[str(j.id), done * int(j.per)]]])
+	Net.call_peer(by, "_w_smelt_taken", [str(j.id), done * int(j.per)])
+	if done >= int(j.times):
+		shared("_w_smelt", [pid, "", 0.0])
+	else:
+		shared("_w_smelt", [pid, "%s|%d|%d|%s" % [j.id, int(j.times) - done, int(j.per), str(float(j.hours))], float(j.start) + done * float(j.hours)])
+
+
+## (host) The fire is raked out: what is done comes out, and the makings of the rest are given back.
+func _rq_smelt_stop(by: int, pid: int) -> void:
+	if not Net.authority():
+		return
+	var j := smelt_job(pid)
+	if j.is_empty():
+		return
+	var done := smelt_done(pid)
+	var give: Array = []
+	if done > 0:
+		give.append([str(j.id), done * int(j.per)])
+	give.append_array(_smelt_makings(smelt_recipe(str(j.id)), int(j.times) - done))
+	Net.call_peer(by, "_w_give", [give])
+	shared("_w_smelt", [pid, "", 0.0])
+
+
+func _w_smelt(pid: int, job: String, start: float) -> void:
+	if not pieces.has(pid):
+		return
+	pieces[pid].crop = job
+	pieces[pid].sown = start
+	_furnace_look(pid)
+	if is_instance_valid(ui):
+		ui.furnace_changed(pid)
+	autosave_soon(10.0)
+
+
+## Taken out at a furnace: counted as made (the deeds and the journal), as at a bench.
+func _w_smelt_taken(rid: String, n: int) -> void:
+	for t in maxi(1, n / maxi(1, int(smelt_recipe(rid).get("n", 1)))):
+		award("make")
+	sfx("hit_metal", -10, null, 0.7)
+
+
+## A furnace glows while it works, and stands dull when cold or done.
+func _furnace_look(pid: int) -> void:
+	var pc: Dictionary = pieces.get(pid, {})
+	if pc.is_empty() or not pc.node is Node3D or not is_instance_valid(pc.node) or not pc.node.has_meta("glow"):
+		return
+	var working := not smelt_job(pid).is_empty() and smelt_left(pid) > 0.0
+	(pc.node.get_meta("glow") as OmniLight3D).light_energy = 2.4 if working else 0.35
 
 
 func _rq_fuel(pid: int, n: int) -> void:
@@ -8101,6 +8255,8 @@ func _physics_ticks(delta: float) -> void:
 					_crop_look(pid)
 				elif pieces[pid].kind in FIRE_KINDS:
 					_fire_look(pid)
+				elif pieces[pid].kind == "furnace":
+					_furnace_look(pid)
 	if downed and Net.online and not failing and not _pfail:
 		_bleed_t -= delta
 		# Holding jump gives up the wait and wakes at camp

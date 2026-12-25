@@ -14,7 +14,7 @@ const BARDING := {
 	"": {"name": "None", "guard": 0.0},
 	"hide_barding": {"name": "Hide Barding", "guard": 0.2, "cost": {"hide": 6, "cloth": 2}},
 	"bone_barding": {"name": "Bone Barding", "guard": 0.35, "cost": {"bone": 10, "hide": 4}},
-	"iron_barding": {"name": "Iron Barding", "guard": 0.5, "cost": {"scrap": 20, "hide": 4}},
+	"iron_barding": {"name": "Iron Barding", "guard": 0.5, "cost": {"bar_iron": 10, "hide": 4}},
 	"far_barding": {"name": "Far Barding", "guard": 0.6, "cost": {"steppe_horn": 6, "ice_iron": 2, "hide": 4}},
 	"renown_barding": {"name": "Barding of Renown", "guard": 0.5, "cost": {"cloth": 4, "hide": 4}, "renown": true},
 }

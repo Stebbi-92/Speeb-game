@@ -119,6 +119,12 @@ func _picture(item: String, info: Dictionary, c: Color) -> void:
 				var ang := i * TAU / 8.0
 				_ln([0.5 + cos(ang) * 0.28, 0.5 + sin(ang) * 0.28], [0.5 + cos(ang) * 0.4, 0.5 + sin(ang) * 0.4], Color(0.55, 0.38, 0.28), 0.12)
 			_dot(0.5, 0.5, 0.11, Color(0.1, 0.09, 0.08))
+		"bar_iron":
+			for i in 3:
+				var y := 0.66 - i * 0.16
+				var x := 0.18 + (i % 2) * 0.06
+				_poly([[x, y], [x + 0.6, y], [x + 0.54, y - 0.12], [x + 0.06, y - 0.12]], c.lightened(0.08 * i))
+				_ln([x + 0.08, y - 0.1], [x + 0.52, y - 0.1], c.lightened(0.35), 0.02)
 		"charcoal":
 			for q in [[0.3, 0.6, 0.2], [0.62, 0.62, 0.22], [0.46, 0.38, 0.2]]:
 				_poly([[q[0] - q[2], q[1]], [q[0] - q[2] * 0.4, q[1] - q[2]], [q[0] + q[2], q[1] - q[2] * 0.6], [q[0] + q[2] * 0.8, q[1] + q[2] * 0.5], [q[0] - q[2] * 0.3, q[1] + q[2] * 0.6]], Color(0.14, 0.13, 0.13))
