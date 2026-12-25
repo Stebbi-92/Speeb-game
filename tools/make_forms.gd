@@ -205,7 +205,57 @@ func _skin(d: Dictionary, s: float) -> ArrayMesh:
 			_weights({c[0]: 1.0}, bones, weights)
 		for i in g[2]:
 			idx.append(base + i)
+	# the slabs (a stock, a blade, a plate), whole and flat-sided on their bones
+	for sl in d.get("slabs", []):
+		var base := pos.size()
+		var g := _slab(sl)
+		for i in g[0].size():
+			pos.append(g[0][i])
+			nrm.append(g[1][i])
+			mats.append(sl[7])
+			_weights({d.names.find(sl[0]): 1.0}, bones, weights)
+		for i in g[2]:
+			idx.append(base + i)
 	return _mesh(pos, nrm, idx, mats, bones, weights, soft, s)
+
+
+## A slab: a box from a to b, so wide along side and so thick across, its far end narrowed by taper.
+func _slab(sl: Array) -> Array:
+	var a: Vector3 = sl[1]
+	var b: Vector3 = sl[2]
+	var ax := (b - a).normalized()
+	var sd: Vector3 = (sl[3] as Vector3)
+	sd = (sd - ax * sd.dot(ax)).normalized()
+	var th := ax.cross(sd).normalized()
+	var w: float = float(sl[4]) * .5
+	var t: float = float(sl[5]) * .5
+	var tp: float = sl[6]
+	var c := []
+	for e in [0, 1]:
+		var o: Vector3 = a if e == 0 else b
+		var k := 1.0 if e == 0 else tp
+		var kt := 1.0 if e == 0 else maxf(tp, .6)
+		for q in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
+			c.append(o + sd * (w * k * q[0]) + th * (t * kt * q[1]))
+	var faces := [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]]
+	var P := PackedVector3Array()
+	var N := PackedVector3Array()
+	var I := PackedInt32Array()
+	var mid := (a + b) * .5
+	for f in faces:
+		var v0: Vector3 = c[f[0]]
+		var n: Vector3 = (c[f[1]] - v0).cross(c[f[2]] - v0)
+		if n.length() < 1e-9:
+			n = (c[f[2]] - v0).cross(c[f[3]] - v0)
+		n = n.normalized()
+		if n.dot(v0 - mid) < 0.0:
+			n = -n
+		var b0 := P.size()
+		for vi in f:
+			P.append(c[vi])
+			N.append(n)
+		I.append_array([b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3])
+	return [P, N, I]
 
 
 func _quad(idx: PackedInt32Array, a: int, b: int, c: int, d: int) -> void:

@@ -22,6 +22,8 @@ static func skin_material(k: String) -> ShaderMaterial:
 		m.set_shader_parameter("hide", SculptForm.data(k).get("hide", Color(1, 1, 1)))
 		m.set_shader_parameter("grain", float(SculptForm.data(k).get("grain", 1.0)))
 		m.set_shader_parameter("heat", float(SculptForm.data(k).get("heat", 0.0)))
+		m.set_shader_parameter("cloth", SculptForm.data(k).get("cloth", Color(1, 1, 1)))
+		m.set_shader_parameter("dye_from", float(SculptForm.data(k).get("dye_from", 0.0)))
 		_skin_mats[k] = m
 	return _skin_mats[k]
 
@@ -57,6 +59,8 @@ func _ready() -> void:
 	m.set_shader_parameter("hide", d.get("hide", Color(1, 1, 1)))
 	m.set_shader_parameter("grain", float(d.get("grain", 1.0)))
 	m.set_shader_parameter("heat", float(d.get("heat", 0.0)))
+	m.set_shader_parameter("cloth", d.get("cloth", Color(1, 1, 1)))
+	m.set_shader_parameter("dye_from", float(d.get("dye_from", 0.0)))
 	m.set_shader_parameter("moves", ImageTexture.create_from_image(mv.image))
 	m.set_shader_parameter("vw", int(mv.w))
 	m.set_shader_parameter("rows", int(mv.rows))

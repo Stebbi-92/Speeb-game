@@ -577,6 +577,8 @@ func _ready() -> void:
 		_fb = FoeBody.make(kind, variant)
 		_fb.position.y = -float(spec.radius)
 		add_child(_fb)
+		if _fb.form:
+			_fb.form.ground_at = _ground_fn()   # drawn in code: its feet find the ground
 		if kind == "stranger" and _fb.muzzle:
 			_fb.muzzle.get_parent().visible = false   # his shotgun stays under his coat until he draws
 		head.visible = false
@@ -2103,13 +2105,18 @@ func _sculpt_body(s: float, k := "stalker", floor_y := -0.74) -> Node3D:
 	_body_node.add_child(_sculpt)
 	_sculpt.setup(k, float(SCULPT_K[k]) * s)
 	_sculpt.position = Vector3(0, floor_y * s, 0)
-	_sculpt.ground_at = func(x: float, z: float) -> float:
+	_sculpt.ground_at = _ground_fn()
+	head.visible = false
+	return _sculpt
+
+
+## (x, z) -> the ground's height there, for a form's feet (where it stands, if the land is far off or missing).
+func _ground_fn() -> Callable:
+	return func(x: float, z: float) -> float:
 		var tr = level.get("terrain")
 		var feet := global_position.y - float(spec.radius)
 		var gy: float = float(tr.height_at(x, z)) if tr != null and tr.has_method("height_at") else feet
 		return gy if absf(gy - feet) < 20.0 else feet
-	head.visible = false
-	return _sculpt
 
 
 func _sculpt_tick(pace: float) -> void:
@@ -3210,6 +3217,10 @@ func _topple(way := "crumple", bones := false) -> void:
 		_pan_anim.speed_scale = 0.0
 	if _pan_step:
 		_pan_step.active = false
+	if _fb and _fb.form:
+		_fb.form.dead = true
+		_fb.form.far = false
+		_fb.form.visible = true
 	if _sculpt:
 		_sculpt.dead = true   # the legs go slack where they were, and it falls as itself, never handed to the crowd
 		_sculpt.far = false

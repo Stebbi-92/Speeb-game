@@ -1,6 +1,6 @@
 class_name FoeBody
 extends Node3D
-## A body for the foes that are not lesser forms: the Unlit (raiders in cat masks), the Hollowed,
+## A body for the foes that are not lesser forms: the Unlit (drawn in code: SculptFolk), the Hollowed,
 ## the Salt-Bones, the Lost Vigil and the Gravewarden. Each is a CC0 Kenney character with a skin of
 ## the waste (see tools/retexture.py), and it moves by the character's own animations.
 
@@ -41,10 +41,6 @@ const MODELS := {
 	"character-skeleton.glb": ["folk/skelet_warrior.glb", 1.8, 3.2, {"idle": "rig|Idel", "walk": "rig|Walck", "sprint": "rig|Run",
 		"attack-melee-right": "rig|Attack_1", "die": "rig|Dead"}, "head_0111", "DEF-hand.R_0245", "chest_019", 0.0,
 		AABB(Vector3(-0.26, 0.0, -0.3), Vector3(0.52, 1.65, 0.72))],
-	"character-a.glb": ["folk/soldier.glb", 1.8, 0.68, {"idle": "rig|idle ", "walk": "rig|walk ", "sprint": "rig|run ",
-		"attack-melee-right": "rig|knife_action", "holding-both": "moves/Aim", "holding-both-shoot": "moves/Aim"}, "head_05", "hand_R_022", "neck_04", 0.0,
-		# its rifle raised to the shoulder: Nerd Survivor's aim, baked onto its bones (tools/bake_stranger_moves.gd)
-		null, "res://assets/models/foes/folk/soldier_moves.res", PI],
 }
 ## Kin with a body of their own in place of their kind's: [file, height, base scale, clips, head bone, hand bone,
 ## chest bone, turn, bounds or null, moves library (clips baked onto a model that came with none), and (for a rig
@@ -149,11 +145,17 @@ var _once := 0.0          ## a one-off animation (a swing, a shot) still playing
 ## The body's bones are posed every this many frames (its foe sets it by how near the fight is: see
 ## LesserSpeeb._think_every). Far off, a pose every second or third frame looks the same and costs a third.
 var anim_every := 1
+var form: SculptForm      ## a body drawn in code (the Unlit), in place of a model: posed by its own gaits
+var _act_len := 0.0       ## how long its one-off (a swing, a shot) runs, for the form's strike
+## The kinds drawn in code, and their forms (scripts/sculpt_folk.gd); kin with a model of their own keep it
+const FORMS := {"unlit_gun": "ugun", "unlit_blade": "ublade", "unlit_brute": "ubrute", "unlit_mark": "umark", "unlit_flame": "uflame"}
 var _anim_dt := 0.0
 var _anim_n := 0
 
 
 static func make(kind: String, variant := "") -> FoeBody:
+	if FORMS.has(kind) and not VARIANT_MODELS.has(variant) and SculptForm.ready_for(FORMS[kind]):
+		return _make_form(FORMS[kind])
 	var look: Array = LOOKS[kind]
 	# A kin's own body, or a kind's (the man in the coat has one of his own)
 	var own := variant if VARIANT_MODELS.has(variant) else (kind if VARIANT_MODELS.has(kind) else "")
@@ -193,6 +195,81 @@ static func make(kind: String, variant := "") -> FoeBody:
 			if b.anim.has_animation(a):
 				b.anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	b.play("idle")
+	return b
+
+
+## A body drawn in code: the form stands at the body's feet; the head box (for shots) and the muzzle ride its
+## bones. Its play and act set the form's pace, aim and strike, and it is posed in _process.
+static func _make_form(k: String) -> FoeBody:
+	var b := FoeBody.new()
+	var f := SculptForm.new()
+	b.add_child(f)
+	f.setup(k, 1.0)
+	b.form = f
+	b.skel = f.skel
+	var hb := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE * 0.26
+	hb.mesh = box
+	var clear := StandardMaterial3D.new()
+	clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	clear.albedo_color = Color(1, 1, 1, 0)
+	hb.material_override = clear
+	hb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ha := BoneAttachment3D.new()
+	ha.bone_name = "head"
+	f.skel.add_child(ha)
+	ha.add_child(hb)
+	hb.position = Vector3(0, 0.0, 0.03)
+	b.head_node = hb
+	var d: Dictionary = SculptForm.data(k)
+	if d.weapon == "flame":
+		# the firebrand's blade burns along its length
+		var fa := BoneAttachment3D.new()
+		fa.bone_name = "gun"
+		f.skel.add_child(fa)
+		var fire := CPUParticles3D.new()
+		fire.amount = 28
+		fire.lifetime = 0.45
+		fire.local_coords = false
+		fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		fire.emission_box_extents = Vector3(0.02, 0.01, 0.36)
+		fire.position = Vector3(0, 0.02, 0.48)
+		fire.direction = Vector3(0, 1, 0)
+		fire.spread = 15.0
+		fire.gravity = Vector3(0, 1.6, 0)
+		fire.initial_velocity_min = 0.1
+		fire.initial_velocity_max = 0.35
+		fire.scale_amount_min = 0.5
+		fire.scale_amount_max = 1.0
+		var sc := Curve.new()
+		sc.add_point(Vector2(0, 0.6))
+		sc.add_point(Vector2(0.3, 1.0))
+		sc.add_point(Vector2(1, 0.0))
+		fire.scale_amount_curve = sc
+		var gr := Gradient.new()
+		gr.set_color(0, Color(1.0, 0.85, 0.45, 1.0))
+		gr.set_color(1, Color(0.9, 0.25, 0.05, 0.0))
+		fire.color_ramp = gr
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.07, 0.1)
+		var fm := StandardMaterial3D.new()
+		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		fm.vertex_color_use_as_albedo = true
+		fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		qm.material = fm
+		fire.mesh = qm
+		fire.visibility_range_end = 40.0
+		fa.add_child(fire)
+	if d.muzzle != Vector3.ZERO:
+		var ga := BoneAttachment3D.new()
+		ga.bone_name = "gun"
+		f.skel.add_child(ga)
+		b.muzzle = Node3D.new()
+		ga.add_child(b.muzzle)
+		b.muzzle.position = d.muzzle
 	return b
 
 
@@ -354,6 +431,8 @@ static func _make_real(kind: String, look: Array, own: Array = []) -> FoeBody:
 
 ## How high the body reaches above its feet, in its own space: the top of every part it shows.
 func top() -> float:
+	if form:
+		return float(form._d.get("tall", 1.8)) * form.scale.y
 	var y := 0.0
 	for g in find_children("*", "GeometryInstance3D", true, false):
 		var gi := g as GeometryInstance3D
@@ -483,6 +562,8 @@ func _maul() -> void:
 
 ## Rough iron plates strapped over the chest (and the shoulders, for a heavy one).
 func wear_plate(heavy: bool) -> void:
+	if form:
+		return   # (a body drawn in code wears what it wears; the plate still turns shots)
 	var torso: Node3D = get_meta("torso") if has_meta("torso") else (head_node.get_parent() if head_node else null)
 	if has_meta("torso") == false and not clips.is_empty():
 		return
@@ -549,6 +630,9 @@ func break_plate() -> void:
 
 ## Plays a looping way of moving (walk, sprint, idle), unless a one-off is still playing.
 func play(a: String, speed := 1.0) -> void:
+	if form:
+		form.aiming = a == "holding-both"
+		return
 	if not clips.is_empty():
 		a = str(clips.get(a, clips.get("idle", "")))
 	if anim == null or _once > 0.0 or not anim.has_animation(a):
@@ -562,6 +646,10 @@ func play(a: String, speed := 1.0) -> void:
 ## Walks, runs or stands by its pace over the ground (metres a second): a walk or run is played as fast as its
 ## steps carry the body, so its feet do not skate.
 func pace_play(pace: float, backward := false) -> void:
+	if form:
+		form.pace = pace
+		form.aiming = false
+		return
 	_pace_play(pace)
 	if backward and _now != str(clips.get("idle", "idle")) and anim:
 		anim.speed_scale = -absf(anim.speed_scale)   # stepping back: the walk run backward
@@ -589,6 +677,16 @@ func _pace_play(pace: float) -> void:
 
 ## A one-off: a swing, a shot, a fall. It plays through before the walking takes up again.
 func act(a: String, speed := 1.0) -> void:
+	if form:
+		# a swing or a grab runs about a second at speed 1; a shot is a quick kick
+		var t := {"attack-melee-right": 1.0, "holding-both": 0.9, "holding-both-shoot": 0.35}.get(a, 0.0) as float
+		if t <= 0.0:
+			return
+		_act_len = t / maxf(speed, 0.1)
+		_once = _act_len
+		if a == "holding-both-shoot":
+			form.aiming = true
+		return
 	if not clips.is_empty():
 		a = str(clips.get(a, ""))
 	if anim == null or not anim.has_animation(a):
@@ -613,6 +711,10 @@ func _own_anim() -> void:
 
 func _process(delta: float) -> void:
 	_once = maxf(0.0, _once - delta)
+	if form:
+		form.strike = clampf(1.0 - _once / _act_len, 0.0, 0.999) if _once > 0.0 and _act_len > 0.0 else -1.0
+		form.tick(delta)
+		return
 	if anim:
 		_anim_dt += delta
 		_anim_n += 1

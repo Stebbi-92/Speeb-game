@@ -4,11 +4,13 @@
 // Fine patterns fade as they shrink below a pixel, and the bump fades sooner, so far forms stay clean.
 // Kept in step with the preview page (Code-drawn forms for Brelm).
 // mat: 0 ash hide (tinted by the kind's hide), 1 bone, 2 tar, 3 eye (the land's warning hue), 4 rope, 5 wood, 6 iron,
-// 7 claws and teeth, 8 gold leaf, 9 cloth (coarse undyed linen, ragged and ash-grey)
+// 7 claws and teeth, 8 gold leaf, 9 cloth (coarse linen, ragged and ash-grey, dyed by cloth), 10 leather, 11 skin
 
 uniform vec3 warn : source_color = vec3(0.88, 0.46, 0.18);
 uniform float heat = 0.0;   // how much of the fire shows through its cracks (a Cinder Mote is mostly fire)
 uniform float grain = 1.0;  // how fine the paint is laid against the form's own size (small forms paint finer)
+uniform vec3 cloth = vec3(1.0);
+uniform float dye_from = 0.0;    // (people) below this the cloth is undyed: the trousers under a coat  // the dye in a person's cloth (the Unlit Gunman's rust, the Blade's ochre)
 uniform vec3 hide = vec3(1.0);   // the hide's colour against the Ash Plains' charred grey (a Dune Lurker's is red sand)
 varying vec3 v_rest;
 varying vec3 v_rest_n;
@@ -136,17 +138,56 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   flatC = vec3(0.86,0.82,0.74);
   pAlb = mix(vec3(0.9,0.86,0.76), vec3(0.35,0.3,0.24), smoothstep(0.3,1.0,fbm(p*20.0)));
   pRough = 0.35;
- } else if (m > 8.5) {     // cloth: coarse undyed linen gone grey with ash, worn to holes
-  flatC = vec3(0.36,0.33,0.29);
-  float wx = sin(p.x*260.0 + p.y*20.0)*0.5+0.5, wy = sin(p.y*260.0 + p.z*20.0)*0.5+0.5;
-  float weave = mix(wx, wy, step(0.5, fract((p.x+p.y+p.z)*130.0)))*f200;
-  float nn = fbm(p*7.0);
-  vec3 c = mix(vec3(0.32,0.3,0.27), vec3(0.56,0.52,0.45), nn);
-  float stain = smoothstep(0.55, 0.85, fbm(p*4.0 + 6.0));
-  c = mix(c, vec3(0.12,0.1,0.09), stain*0.6);
-  float hole = smoothstep(0.8, 0.9, fbm(p*18.0 + 2.0))*f80;
-  c *= (0.85 + 0.25*weave) * (1.0 - hole*0.75);
-  pAlb = c; pRough = 0.97; pH = weave*0.3*b200 - hole*0.6*b80 + nn*0.3*b30;
+ } else if (m > 10.5) {    // skin: weathered, pale from the hood, grey with ash in its lines
+  flatC = vec3(0.6,0.48,0.4);
+  float nn = fbm(p*9.0);
+  vec3 c = mix(vec3(0.5,0.38,0.32), vec3(0.68,0.56,0.47), nn);
+  c = mix(c, vec3(0.62,0.4,0.36), smoothstep(0.55,0.8,fbm(p*5.0+2.0))*0.3);
+  float pore = smoothstep(0.75, 0.9, vn(p*260.0))*f200;
+  c *= 1.0 - pore*0.12;
+  pAlb = c; pRough = 0.7 - nn*0.15; pH = pore*-0.2*b200 + nn*0.2*b30;
+ } else if (m > 9.5) {     // leather: dark, oiled once and long since cracked, scuffed pale where it bends
+  flatC = vec3(0.2,0.14,0.1);
+  float nn = fbm(p*6.0);
+  vec3 c = mix(vec3(0.11,0.075,0.05), vec3(0.27,0.18,0.11), nn);
+  vec2 wl = worley(p*55.0 + fbm(p*8.0)*0.8);
+  float crk = (1.0 - smoothstep(0.0, 0.05, wl.y - wl.x))*f80;
+  float scuff = smoothstep(0.6, 0.85, fbm(p*12.0 + 4.0));
+  c = mix(c, vec3(0.42,0.33,0.24), scuff*0.45);
+  c *= 1.0 - crk*0.35;
+  float stitch = step(0.5, fract(p.y*90.0))*smoothstep(0.9, 0.97, vn(p*vec3(3.0, 0.5, 3.0)))*f200;
+  c = mix(c, vec3(0.5,0.44,0.34), stitch*0.6);
+  pAlb = c; pRough = mix(0.45, 0.85, scuff); pH = nn*0.3*b30 - crk*0.5*b80 + stitch*0.2*b200;
+ } else if (m > 8.5) {     // cloth: coarse linen gone grey with ash, dyed (cloth), creased, stained, mended, worn to holes
+  flatC = vec3(0.36,0.33,0.29)*cloth;
+  float wx = sin(p.x*180.0 + p.y*14.0)*0.5+0.5, wy = sin(p.y*180.0 + p.z*14.0)*0.5+0.5;
+  float weave = mix(wx, wy, step(0.5, fract((p.x+p.y+p.z)*90.0)))*f200;
+  float nn = fbm(p*9.0);
+  float br = vn(p*20.0 + fbm(p*4.0)*2.2);
+  br = mix(br, floor(br*4.0)/4.0, 0.6);           // dabs of paint
+  vec3 c = mix(vec3(0.3,0.28,0.25), vec3(0.68,0.63,0.56), nn) * (0.76 + 0.48*br);
+  // hanging folds, long and soft, and the creases of wear across them
+  float fold = 1.0 - abs(2.0*vn(vec3(p.x*16.0, p.y*2.4, p.z*16.0) + fbm(p*3.0)*0.9) - 1.0);
+  float cr = 1.0 - abs(2.0*vn(vec3(p.x*7.0, p.y*34.0, p.z*7.0) + fbm(p*5.0)*1.6) - 1.0);
+  float crease = smoothstep(0.82, 0.97, cr)*smoothstep(0.35, 0.65, fbm(p*4.0 + 13.0))*f30;
+  c *= (0.62 + 0.55*fold) * (1.0 - crease*0.4);
+  c *= mix(vec3(0.8,0.76,0.68), cloth, smoothstep(dye_from - 0.02, dye_from + 0.02, r_p.y));
+  float fade = smoothstep(0.3, 0.95, top)*0.3;   // sun-faded on top, the dye kept in the folds
+  c = mix(c, vec3(0.55,0.51,0.45), fade*(0.5 + 0.5*fold));
+  float stain = smoothstep(0.5, 0.8, fbm(p*5.0 + 6.0));
+  c = mix(c, vec3(0.1,0.08,0.07), stain*0.55);
+  // mended: a patch of other cloth here and there, its seam stitched pale
+  float pv = vn(p*vec3(3.6, 2.7, 3.6) + 21.0);
+  float patch = smoothstep(0.8, 0.81, pv);
+  c = mix(c, vec3(0.42,0.38,0.31)*(0.7 + 0.5*nn), patch*0.85);
+  float seam = (1.0 - smoothstep(0.0, 0.012, abs(pv - 0.805)))*f80;
+  float stitch = seam*step(0.5, fract((p.x + p.z + p.y)*70.0));
+  c = mix(c*(1.0 - seam*0.5), vec3(0.7,0.64,0.52), stitch*0.7);
+  float hole = smoothstep(0.83, 0.9, fbm(p*16.0 + 2.0))*f80;
+  float fray = smoothstep(0.76, 0.83, fbm(p*16.0 + 2.0))*(1.0 - hole)*f80;
+  c = mix(c, vec3(0.62,0.58,0.5), fray*0.5);
+  c *= (0.82 + 0.3*weave) * (1.0 - hole*0.85);
+  pAlb = c; pRough = 0.97; pH = weave*0.35*b200 - hole*0.8*b80 + br*0.2 + fold*0.9*b30 - crease*0.7*b30 - seam*0.3*b80 + patch*0.15;
  } else if (m < 8.5) {     // gold leaf, laid in squares over black lacquer, worn through where it was touched
   flatC = vec3(0.83,0.64,0.28);
   vec2 sq = abs(fract(p.xy*vec2(38.0, 38.0) + vec2(fbm(p*6.0))*0.3) - 0.5);
@@ -160,9 +201,9 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   pRough = mix(0.22 + tone*0.15 + seam*0.2, 0.6, worn);
   pH = -worn*0.6*b30 + seam*0.25*b80 + tone*0.15*b80;
  }
- if (m < 1.5 || (m > 5.5 && m < 8.5)) {
+ if (m < 1.5 || (m > 5.5 && m < 8.5) || m > 8.5) {
   pAlb *= mix(0.68, 1.12, top);                        // light from above, dark below
-  float dust = smoothstep(0.28, 0.0, r_p.y) * (0.6 + 0.4*fbm(p*8.0));
+  float dust = smoothstep(m > 8.5 ? 0.7 : 0.28, 0.0, r_p.y) * (0.6 + 0.4*fbm(p*8.0));
   pAlb = mix(pAlb, vec3(0.56,0.51,0.45), dust*0.75);    // ash dust on feet and shins
   pRough = mix(pRough, 0.95, dust);
  }

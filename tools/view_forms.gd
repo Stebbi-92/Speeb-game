@@ -50,7 +50,7 @@ func _init() -> void:
 	var kind := OS.get_environment("KIND")
 	if kind == "":
 		kind = "stalker"
-	H = float({"hauler": 2.0, "crawler": 1.25, "howler": 1.8, "lurker": 1.1, "lion": 1.9, "idol": 1.8, "choir": .7, "mote": .25, "mite": .25}.get(kind, 1.0))
+	H = float({"hauler": 2.0, "crawler": 1.25, "howler": 1.8, "lurker": 1.1, "lion": 1.9, "idol": 1.8, "choir": .7, "mote": .25, "mite": .25, "ugun": 1.8, "ublade": 1.8, "ubrute": 2.1, "umark": 1.8, "uflame": 1.8}.get(kind, 1.0))
 	for i in 5:
 		var f := SculptForm.new()
 		w.add_child(f)
@@ -102,5 +102,12 @@ func _process(delta: float) -> bool:
 	elif t > 2.4 and step == 2:
 		root.get_texture().get_image().save_png(out + "_crowd.png")
 		print("VIEWFORMS crowd=%d" % FormCrowd.drawn)
+		# and the first, standing, face to face
+		SculptForm.near_m = 32.0
+		var f0: SculptForm = forms[0]
+		cam.look_at_from_position(f0.global_position + Vector3(0.35, 0.62, 0.75) * H, f0.global_position + Vector3(0, 0.6, 0) * H)
+		step = 3
+	elif t > 3.0 and step == 3:
+		root.get_texture().get_image().save_png(out + "_face.png")
 		quit()
 	return false
