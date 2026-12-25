@@ -2038,9 +2038,20 @@ const MIX := {
 
 
 ## The takes of a sound: name_1, name_2 ... if there are several, else the one file.
-static func takes_of(name: String) -> Array:
+static func takes_of(name: String, family := true) -> Array:
 	if _takes.has(name):
 		return _takes[name]
+	var out: Array = _own_takes(name)
+	if out.is_empty() and family:
+		# A family name ("growl", "shriek", "critter") plays any of its members (growl_0, growl_1 ...), each with
+		# its own takes. Without this a cry asked for by family (the foes' last cries) was never heard.
+		for j in 6:
+			out.append_array(takes_of("%s_%d" % [name, j], false))
+	_takes[name] = out
+	return out
+
+
+static func _own_takes(name: String) -> Array:
 	var out: Array = []
 	var i := 1
 	while ResourceLoader.exists("res://assets/audio/%s_%d.ogg" % [name, i]):
@@ -2052,7 +2063,6 @@ static func takes_of(name: String) -> Array:
 			path = "res://assets/audio/%s.ogg" % name
 		if ResourceLoader.exists(path):
 			out.append(load(path))
-	_takes[name] = out
 	return out
 
 

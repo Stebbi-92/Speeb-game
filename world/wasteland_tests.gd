@@ -4968,17 +4968,22 @@ func debug_tells() -> void:
 	var gap := -1.0
 	var hp0 := player.health
 	var moved := false
+	# Timed in game time (physics steps), not by the wall clock: a slow headless machine drops frames, and the
+	# wall clock then read the 0.7 s gather as 0.9 s and failed the check with nothing wrong in the game
+	var step := 1.0 / float(Engine.physics_ticks_per_second)
 	for i in 600:
 		await get_tree().physics_frame
 		if not is_instance_valid(b):
 			break
+		if t0 >= 0.0:
+			t0 += step
 		if t0 < 0.0 and b._pounce > 0.0:
-			t0 = Time.get_ticks_msec() / 1000.0
+			t0 = 0.0
 		if t0 >= 0.0 and not moved:
 			moved = true
 			player.place(at + Vector3(9, 1.0, 0), 0.0)   # out of its lane while it gathers
 		if t0 >= 0.0 and b._charge > 0.0:
-			gap = Time.get_ticks_msec() / 1000.0 - t0
+			gap = t0
 			break
 	for i in 120:
 		await get_tree().physics_frame
@@ -5030,10 +5035,12 @@ func debug_tells() -> void:
 		await get_tree().physics_frame
 		if not is_instance_valid(r):
 			break
+		if rt0 >= 0.0:
+			rt0 += step
 		if rt0 < 0.0 and r._pounce > 0.0:
-			rt0 = Time.get_ticks_msec() / 1000.0
+			rt0 = 0.0
 		if rt0 >= 0.0 and r._pounce <= 0.0 and r.velocity.y > 3.0:
-			rgap = Time.get_ticks_msec() / 1000.0 - rt0
+			rgap = rt0
 			break
 	if is_instance_valid(r):
 		r.queue_free()
@@ -5047,10 +5054,12 @@ func debug_tells() -> void:
 		await get_tree().physics_frame
 		if not is_instance_valid(sp):
 			break
+		if st0 >= 0.0:
+			st0 += step
 		if st0 < 0.0 and sp._spit_wind > 0.0:
-			st0 = Time.get_ticks_msec() / 1000.0
+			st0 = 0.0
 		if st0 >= 0.0 and sp._spit_wind <= 0.0:
-			sgap = Time.get_ticks_msec() / 1000.0 - st0
+			sgap = st0
 			break
 	print("TELLS charge=%.2f lane=%s spared=%s struck=%s leap=%.2f spit=%.2f gathered=%d" % [gap, lane, spared, struck, rgap, sgap, LesserSpeeb.spits_gathered - g0])
 	get_tree().quit()
@@ -18864,6 +18873,24 @@ func debug_footfalls() -> void:
 
 ## Foes' feet: a beast running in on the open ground is heard stepping (soft pads and claws), and a great one
 ## treads heavily; a pack's footfalls are held to a few a frame.
+## Testing aid: every foe's cries are heard. Each last cry and tell names a sound that has takes (a family name
+## like "growl" plays its members); the foes' code-made voices come in several takes.
+func debug_cries() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var silent: Array = []
+	for k in LesserSpeeb.LAST_CRY:
+		if Level.takes_of(LesserSpeeb.LAST_CRY[k]).is_empty():
+			silent.append(LesserSpeeb.LAST_CRY[k])
+	for k in LesserSpeeb.TELL_SOUND:
+		if Level.takes_of(LesserSpeeb.TELL_SOUND[k][0]).is_empty():
+			silent.append(LesserSpeeb.TELL_SOUND[k][0])
+	var fam := Level.takes_of("growl").size() >= 3 and Level.takes_of("shriek").size() >= 4 and Level.takes_of("critter").size() >= 6
+	var takes := ["spider_hiss", "spit", "hiss", "critter_1", "critter_2", "unseen_scream"].all(func(n): return Level.takes_of(n).size() >= 3)
+	print("CRIES heard=%s family=%s takes=%s %s" % [silent.is_empty(), fam, takes, silent])
+	get_tree().quit()
+
+
 func debug_foesteps() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
