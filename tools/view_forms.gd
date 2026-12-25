@@ -50,7 +50,7 @@ func _init() -> void:
 	var kind := OS.get_environment("KIND")
 	if kind == "":
 		kind = "stalker"
-	H = float({"hauler": 2.0, "crawler": 1.25, "howler": 1.8, "lurker": 1.1, "lion": 1.9, "idol": 1.8, "choir": .7, "mote": .25, "mite": .25, "ugun": 1.8, "ublade": 1.8, "ubrute": 2.1, "umark": 1.8, "uflame": 1.8, "hhollow": 1.7, "hdrowned": 1.7, "hcolossus": 2.8, "sbones": 1.75, "srifle": 1.75, "udeacon": 1.8, "uwarden": 2.3, "uknight": 2.2, "uvigil": 1.8, "ewisp": .8, "utunnel": 1.8, "ucoat": 1.8, "klynx": .9, "kdune": .7, "klens": .9, "kfox": .6, "kwolf": .95, "kdog": .8}.get(kind, 1.0))
+	H = float({"hauler": 2.0, "crawler": 1.25, "howler": 1.8, "lurker": 1.1, "lion": 1.9, "idol": 1.8, "choir": .7, "mote": .25, "mite": .25, "ugun": 1.8, "ublade": 1.8, "ubrute": 2.1, "umark": 1.8, "uflame": 1.8, "hhollow": 1.7, "hdrowned": 1.7, "hcolossus": 2.8, "sbones": 1.75, "srifle": 1.75, "udeacon": 1.8, "uwarden": 2.3, "uknight": 2.2, "uvigil": 1.8, "ewisp": .8, "utunnel": 1.8, "ucoat": 1.8, "klynx": .9, "kdune": .7, "klens": .9, "kfox": .6, "kwolf": .95, "kdog": .8, "kgoat": 1.3, "kkid": 1.1, "kmusk": 1.3, "kibex": 1.5, "ksaiga": 1.0, "kshgoat": 1.2}.get(kind, 1.0))
 	for i in 5:
 		var f := SculptForm.new()
 		w.add_child(f)
@@ -108,7 +108,8 @@ func _process(delta: float) -> bool:
 		var f0: SculptForm = forms[0]
 		var fy := float(OS.get_environment("FACE_Y")) if OS.has_environment("FACE_Y") else 0.6   # a height to look at, over H
 		var fd := float(OS.get_environment("FACE_D")) if OS.has_environment("FACE_D") else 1.0   # and how near
-		cam.look_at_from_position(f0.global_position + Vector3(0.35 * fd, fy + 0.02, 0.75 * fd) * H, f0.global_position + Vector3(0, fy, 0) * H)
+		var fz := float(OS.get_environment("FACE_Z")) if OS.has_environment("FACE_Z") else 0.0   # and how far forward
+		cam.look_at_from_position(f0.global_position + Vector3(0.35 * fd, fy + 0.02, 0.75 * fd + fz) * H, f0.global_position + Vector3(0, fy, fz) * H)
 		step = 3
 	elif t > 3.0 and step == 3:
 		root.get_texture().get_image().save_png(out + "_face.png")
