@@ -941,7 +941,7 @@ func _town_extra(k: String, c: Vector3, b: Dictionary) -> void:
 			WDress.kp(n, "town", "stall-stool", _on_ground(n, Vector3(0.6, 0, -0.5)), rr.randf(), 2.4)
 			# Its keeper stands behind the counter, facing those who come (its +Z: toward the fire or the street)
 			if n.is_inside_tree():
-				w.day_book.note(k, "stalls", n.to_global(Vector3(-0.35, 0, -0.6)), n.global_rotation.y,
+				w.day_book.note(k, "stalls", n.to_global(Vector3(-0.35, 0, -0.5)), n.global_rotation.y,
 					[n.to_global(Vector3(0, 0, 1.6)), n.to_global(Vector3(1.95, 0, 0.6)), n.to_global(Vector3(1.95, 0, -0.6))],
 					{"front": n.to_global(Vector3(0, 0, 1.4))})
 		"tower":
