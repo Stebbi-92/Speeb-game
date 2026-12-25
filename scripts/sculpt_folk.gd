@@ -208,6 +208,13 @@ static func _key(keys: Array, t: float) -> Transform3D:
 	return Transform3D(Basis(qa.slerp(qb, u)), (a[1] as Vector3).lerp(b[1], u))
 
 
+## Held at p, pointing along dir, its top kept up as near as it can be.
+static func _along(p: Vector3, dir: Vector3) -> Transform3D:
+	var z := dir.normalized()
+	var x := Vector3.UP.cross(z).normalized()
+	return Transform3D(Basis(x, z.cross(x), z), p)
+
+
 static func _at(p: Vector3, e: Vector3) -> Transform3D:
 	return Transform3D(Basis.from_euler(e), p)
 
@@ -284,7 +291,7 @@ static func unlit_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, ad
 			match g:
 				"strike":
 					# up behind the head, then down on what is before it, and up again slowly
-					gun = _key([[0.0, Vector3(.18, 1.0, .3) * Vector3(W, 1, 1), Vector3(.9, -.3, 0)], [.45, Vector3(.08, 1.75, -.12), Vector3(-2.6, 0, 0)],
+					gun = _key([[0.0, Vector3(.18, 1.0, .3) * Vector3(W, 1, 1), Vector3(.9, -.3, 0)], [.45, Vector3(.24, 1.7, -.1), Vector3(-2.6, .15, 0)],
 						[.6, Vector3(.02, 1.1, .5), Vector3(1.2, 0, 0)], [.8, Vector3(.02, .9, .5), Vector3(1.3, 0, 0)],
 						[1.0, Vector3(.18 * W, 1.0, .3), Vector3(.9, -.3, 0)]], ph_)
 					var up := clampf(ph_ / .45, 0.0, 1.0) * (1.0 - clampf((ph_ - .45) / .15, 0.0, 1.0))
@@ -294,7 +301,7 @@ static func unlit_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, ad
 				"run":
 					gun = _at(Vector3(.05, 1.25, .2), Vector3(-.6, -1.2, .4))
 				"walk":
-					gun = _at(Vector3(.0, 1.3 + .01 * sin(a * 2.0), .12), Vector3(-1.9, -1.1, -.6))   # over the shoulder
+					gun = _along(Vector3(.17 * W, 1.12 + .01 * sin(a * 2.0), .22), Vector3(.13, .68, -.55))   # over the right shoulder, the head behind it, clear of the hood
 				_:
 					gun = _at(Vector3(.18 * W, 1.0, .3), Vector3(.9, -.3, 0))   # its head down by its feet, both hands on the haft
 			hands.append([1, Vector3(0, 0, 0), Vector3(1, -.5, -.3), true])
