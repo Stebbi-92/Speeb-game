@@ -18932,3 +18932,93 @@ func debug_uishots() -> void:
 		img.save_jpg("%s/ui_%s.jpg" % [out, s[0]], 0.85)
 		print("UISHOT ", s[0])
 	get_tree().quit()
+
+
+## Testing aid: the Ash Stalker drawn in code (SculptForm). Near, it wears its sculpted skin and its feet hold
+## still on the ground while down; far, the crowd draws it in one MultiMesh; its hidden head still rides its skull.
+func debug_sculptform() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	var near: Array = []
+	var far: Array = []
+	for i in 3:
+		var e = _spawn_near("rusher", player.global_position + Vector3(0, 0, -14), 1.0, 3.0, true)
+		if e:
+			near.append(e)
+	for i in 5:
+		var e = _spawn_near("rusher", player.global_position + Vector3(0, 0, -70), 1.0, 6.0, true)
+		if e:
+			far.append(e)
+	var built := near.all(func(e): return e._sculpt != null and e._sculpt.mesh.mesh != null and e._sculpt.mesh.skin != null)
+	# Watch one walk in: each foot that stays down stays put in the world, and is on the ground
+	var e0: LesserSpeeb = near[0]
+	var drift := 0.0
+	var worst_h := 0.0
+	var down_was := {}
+	var moved := 0.0
+	var start := e0.global_position
+	var gaits := {}
+	var held := 0
+	var slips := 0
+	for f in 150:
+		await get_tree().physics_frame
+		if not is_instance_valid(e0) or e0._sculpt == null:
+			break
+		var sf: SculptForm = e0._sculpt
+		gaits[sf.gait] = true
+		if f < 30 or sf.far or sf.gait == "strike" or not e0.is_on_floor():
+			down_was.clear()
+			continue
+		for li in sf.toes.size():
+			var t: Array = sf.toes[li]
+			var w: Vector3 = sf.global_transform * (t[0] as Vector3)
+			if t[1]:
+				if down_was.has(li):
+					var dd := Vector2(w.x - down_was[li].x, w.z - down_was[li].z).length()
+					held += 1
+					if dd > 0.03:
+						slips += 1   # (a foot stretched too far is set down again: a shuffle, not a slide)
+					else:
+						drift = maxf(drift, dd)
+				down_was[li] = w
+				worst_h = maxf(worst_h, absf(w.y - terrain.height_at(w.x, w.z)))
+			else:
+				down_was.erase(li)
+	moved = start.distance_to(e0.global_position) if is_instance_valid(e0) else 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var far_hidden := far.filter(func(e): return is_instance_valid(e) and e._sculpt and e._sculpt.far and not e._sculpt.visible).size()
+	var head_ok := is_instance_valid(e0) and not e0.head.visible and e0.head.global_position.distance_to(e0._sculpt.head_at()) < 0.3
+	print("SCULPTFORM built=%s near=%d far=%d far_hidden=%d crowd=%d head=%s moved=%.1f gaits=%s drift=%.3f slips=%d/%d ground=%.3f" % [built, near.size(), far.size(),
+		far_hidden, FormCrowd.drawn, head_ok, moved, ",".join(gaits.keys()), drift, slips, held, worst_h])
+	get_tree().quit()
+
+
+## Testing aid: the Ash Stalker drawn in code, seen near (posed here) and then the same pack drawn by its crowd
+## (near_m let down so the crowd takes them), saved to SHOT_OUT_near.png and SHOT_OUT_crowd.png.
+func debug_sculptshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	_debug_open()
+	player.pitch = -0.12
+	await get_tree().create_timer(1.0).timeout
+	var ahead := -player.global_transform.basis.z
+	ahead.y = 0
+	ahead = ahead.normalized()
+	for i in 4:
+		var e = _spawn_near("rusher", player.global_position + ahead * (5.0 + i * 1.6) + ahead.cross(Vector3.UP) * (i - 1.5) * 1.4, 0.0, 0.5, true)
+		if e:
+			e.set_physics_process(i > 0)   # the first stands where it is, side on
+			e.rotation.y = atan2(ahead.x, ahead.z) + PI / 2
+	await get_tree().create_timer(1.2).timeout
+	await RenderingServer.frame_post_draw
+	var out := OS.get_environment("SHOT_OUT")
+	get_viewport().get_texture().get_image().save_png(out + "_near.png")
+	SculptForm.near_m = 2.0
+	await get_tree().create_timer(0.4).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out + "_crowd.png")
+	print("SCULPTSHOT crowd=%d" % FormCrowd.drawn)
+	get_tree().quit()
