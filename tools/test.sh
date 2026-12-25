@@ -266,6 +266,7 @@ check ember      debug_ember    "EMBER alone_refused=true carrying=true kindling
 check cooklist   debug_cooklist "COOKLIST pot=[1-9][0-9]* bench=[0-9]+ odd=0"
 check split      debug_split    "SPLIT half=true one=true all=true"
 check buildmenu  debug_buildmenu "BUILDMENU open=true tab=build group=true"
+check builtground debug_builtground "BUILTGROUND node_gone=true tree_gone=true rose=[1-9] on_floor=0 back=true"
 check buildstyles debug_buildstyles "BUILDSTYLES fresh=true learned=true kept=true styled=6/6 snug=true tip=true restyled=true barred=true up=true made=12/12 .* saved=true meshes=([0-9]+)/\\1"
 check slotdrag   debug_slotdrag "SLOTDRAG clicked=true dragged=true"
 check flamer     debug_flamer   "FLAMER roaring=true quiet_after=true particles=true"

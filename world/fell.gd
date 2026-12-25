@@ -17,6 +17,9 @@ var w   ## the waste
 var stands := {}   ## key -> {"trees": [[batch, index, trunk shape, foot, height, girth, place in batch, dead], ...]}
 var cut := {}      ## key -> {i: [blows left, day it stands again]}: only the trees struck
 var _hidden := {}  ## key -> {i: true}: the felled, taken from their batches
+var _cleared := {} ## "key|i" -> [key, i]: trees under a pilgrim's building, gone while it stands (0.45)
+var _index := {}   ## a coarse square of the map -> [[key, i], ...], to find the trees under a building
+const INDEX_CELL := 24.0
 var _stumps: MultiMeshInstance3D
 var _stump_mesh: Array = []
 var falls := 0     ## (for the tests)
@@ -101,7 +104,7 @@ func aimed(body: StaticBody3D) -> int:
 	var trees: Array = stands[key].trees
 	for i in trees.size():
 		var d := Vector2(p.x, p.z).distance_squared_to(Vector2(trees[i][3].x, trees[i][3].z))
-		if d < bd and blows(key, i) > 0:
+		if d < bd and blows(key, i) > 0 and not cleared(key, i):
 			bd = d
 			best = i
 	return best
@@ -296,15 +299,71 @@ func _fall(key: String, i: int, show: bool) -> void:
 func _stand(key: String, i: int) -> void:
 	if not (_hidden.has(key) and _hidden[key].has(i)):
 		return
-	var t := tree(key, i)
-	(t[0] as MultiMeshInstance3D).multimesh.set_instance_transform(int(t[1]), t[6])
 	_hidden[key].erase(i)
 	if _hidden[key].is_empty():
 		_hidden.erase(key)
-	var cs: CollisionShape3D = t[2]
-	if cs:
-		cs.set_deferred("disabled", false)
+	if not _cleared.has("%s|%d" % [key, i]):
+		_show(key, i, true)
 	_redraw_stumps()
+
+
+func _show(key: String, i: int, on: bool) -> void:
+	var t := tree(key, i)
+	if t.is_empty():
+		return
+	var mmi: MultiMeshInstance3D = t[0]
+	if is_instance_valid(mmi):
+		var t0: Transform3D = t[6]
+		mmi.multimesh.set_instance_transform(int(t[1]), t0 if on else Transform3D(Basis.from_scale(Vector3.ZERO), t0.origin))
+	var cs: CollisionShape3D = t[2]
+	if is_instance_valid(cs):
+		cs.set_deferred("disabled", not on)
+
+
+## Built ground (0.45, see Wasteland.built_over): the trees under a pilgrim's building, and their stumps, are gone
+## while it stands, and stand again (as they were, felled or not) once it is taken down. Every peer works it out
+## from the pieces, so nothing of it is sent or kept.
+func settle_ground() -> void:
+	if stands.is_empty():
+		return
+	if _index.is_empty():
+		for key in stands:
+			var trees: Array = stands[key].trees
+			for i in trees.size():
+				var f: Vector3 = trees[i][3]
+				var b := Vector2i(floori(f.x / INDEX_CELL), floori(f.z / INDEX_CELL))
+				if not _index.has(b):
+					_index[b] = []
+				_index[b].append([key, i])
+	var now := {}
+	var seen := {}
+	for c in w.built_cells():
+		var b := Vector2i(floori(c.x * WBuilder.GRID / INDEX_CELL), floori(c.y * WBuilder.GRID / INDEX_CELL))
+		if seen.has(b):
+			continue
+		seen[b] = true
+		for e in _index.get(b, []):
+			if w.built_over(tree(e[0], e[1])[3]):
+				now["%s|%d" % [e[0], e[1]]] = e
+	var changed := false
+	for id in _cleared.keys():
+		if not now.has(id):
+			var e: Array = _cleared[id]
+			_cleared.erase(id)
+			if not felled(e[0], e[1]):
+				_show(e[0], e[1], true)
+			changed = true
+	for id in now:
+		if not _cleared.has(id):
+			_cleared[id] = now[id]
+			_show(now[id][0], now[id][1], false)
+			changed = true
+	if changed:
+		_redraw_stumps()
+
+
+func cleared(key: String, i: int) -> bool:
+	return _cleared.has("%s|%d" % [key, i])
 
 
 ## All the stumps of all the felled trees, one batch: as wide as their trees' trunks.
@@ -330,6 +389,8 @@ func _redraw_stumps() -> void:
 	var at: Array = []
 	for key in _hidden:
 		for i in _hidden[key]:
+			if _cleared.has("%s|%d" % [key, i]):
+				continue   # under a building: no stump through the floor
 			var t := tree(key, i)
 			var s := clampf(float(t[5]) * 2.6 / wide, 0.3, 3.0)
 			var yaw := float(hash(key) % 628 + int(i) * 37) * 0.01

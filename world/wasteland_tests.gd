@@ -19492,3 +19492,65 @@ func debug_formhits() -> void:
 	print("FORMHITS tried=%d missed=%s" % [n, ",".join(missed) if missed.size() > 0 else "none"])
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit()
+
+
+## Built ground (0.45): no deadwood, stone or tree stands under a base, nothing rises on its floors, and what was
+## under it comes back when it is taken down.
+func debug_builtground() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var me: Vector3 = player.global_position
+	var nd: Dictionary = {}
+	var bd := INF
+	for n in nodes:
+		var np: Vector3 = n.pos if n.pos is Vector3 else Vector3(n.pos.x, 0, n.pos.y)
+		if n.kind == "tree" and int(n.charges) > 0 and is_instance_valid(n.node) and n.node.visible and np.distance_to(me) < bd:
+			bd = np.distance_to(me)
+			nd = n
+	var tk := ""
+	var ti := -1
+	var td := INF
+	for key in woodcut.stands:
+		var trees: Array = woodcut.stands[key].trees
+		for i in trees.size():
+			var d: float = (trees[i][3] as Vector3).distance_to(me)
+			if d < td and not woodcut.felled(key, i):
+				td = d
+				tk = key
+				ti = i
+	var made: Array = []
+	var g := WBuilder.GRID
+	for at in [nd.pos, woodcut.tree(tk, ti)[3]]:
+		var ci := floori(at.x / g)
+		var cj := floori(at.z / g)
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				var c := Vector3((ci + dx + 0.5) * g, 0, (cj + dz + 0.5) * g)
+				c.y = terrain.height_at(c.x, c.z)
+				var pid: int = piece_next
+				builder._w_piece(pid, "floor", c, 0.0, 300.0, "camp")
+				made.append(pid)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var node_gone: bool = not nd.node.visible and nd.body.collision_layer == 0
+	var tree_gone: bool = woodcut.cleared(tk, ti)
+	# Ask for walkers on the floor itself, as a raid would: each must rise past the floor's edge
+	var c0: Vector3 = nd.pos
+	var rose := 0
+	var on_floor := 0
+	for k in 8:
+		var roster: Array = forms_at(c0)
+		var e = _spawn_one(roster[k % roster.size()], c0, 0.0, 3.0, true)
+		if e:
+			rose += 1
+			if built_over(e.global_position):
+				on_floor += 1
+			e.queue_free()
+	for pid in made:
+		builder._w_piece_gone(pid)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var back: bool = nd.node.visible and not woodcut.cleared(tk, ti)
+	print("BUILTGROUND node_gone=%s tree_gone=%s rose=%d on_floor=%d back=%s" % [node_gone, tree_gone, rose, on_floor, back])
+	get_tree().quit()

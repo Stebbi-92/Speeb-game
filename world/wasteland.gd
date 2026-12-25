@@ -3386,6 +3386,51 @@ func reach_band(p: Vector3) -> int:
 
 const TORCH_SAFE := 15.0
 
+## Built ground (0.45): the squares a pilgrim's building stands on, and the square about each. Nothing is put down
+## there: no walker rises on a floor or in a yard (those that would are moved out past the edge), and the deadwood,
+## stone and trees under a base are gone from it while it stands, to come back if it is taken down.
+var built_ver := 0          ## counted up by the builder each time a piece is put up or taken down
+var _built := {}
+var _built_ver_seen := -1
+var _settle_due := false
+
+func built_cells() -> Dictionary:
+	if _built_ver_seen != built_ver:
+		_built_ver_seen = built_ver
+		_built.clear()
+		for pid in pieces:
+			var p: Vector3 = pieces[pid].pos
+			var c := Vector2i(floori(p.x / WBuilder.GRID), floori(p.z / WBuilder.GRID))
+			for dx in [-1, 0, 1]:
+				for dz in [-1, 0, 1]:
+					_built[c + Vector2i(dx, dz)] = true
+	return _built
+
+
+func built_over(p: Vector3) -> bool:
+	return built_cells().has(Vector2i(floori(p.x / WBuilder.GRID), floori(p.z / WBuilder.GRID)))
+
+
+## A piece went up or came down: once the frame is done, clear (or give back) the ground under the building.
+func ground_changed() -> void:
+	built_ver += 1
+	if not _settle_due:
+		_settle_due = true
+		call_deferred("_ground_settle")
+
+
+func _ground_settle() -> void:
+	_settle_due = false
+	for nd in nodes:
+		var np: Vector3 = nd.pos if nd.pos is Vector3 else Vector3(nd.pos.x, 0, nd.pos.y)
+		var under := built_over(np)
+		if under != bool(nd.get("under", false)):
+			nd.under = under
+			if is_instance_valid(nd.node):
+				_w_node(int(nd.id), int(nd.charges), int(nd.back))
+	if woodcut:
+		woodcut.settle_ground()
+
 ## The campfire or torch whose ground this is, or -1. A campfire is what makes a camp.
 func base_at(p: Vector3, extra := 0.0, fires_only := false) -> int:
 	for pid in pieces:
@@ -7908,6 +7953,9 @@ func _w_node(id: int, charges: int, back: int) -> void:
 		nd.node.scale = Vector3.ONE * (0.6 + 0.4 * charges / float(NODE_KINDS[nd.kind].charges))
 	elif charges > 0:
 		nd.node.scale = Vector3.ONE
+	if nd.get("under", false):
+		nd.node.visible = false   # under a pilgrim's building: not there while it stands (see built_over)
+		nd.body.collision_layer = 0
 
 
 ## A blow at a standing tree of the woods (see WFell): the host takes it, everyone sees it.
@@ -9287,6 +9335,18 @@ func _spawn_one(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := 
 		var gy := terrain.height_at(x, z)
 		if terrain.is_water(x, z, 0.3):
 			continue   # nothing rises out of the open sea (save what lives in it)
+		# Never on a pilgrim's floor or in their yard: what would rise there rises past the building's edge
+		var out := 0
+		while built_over(Vector3(x, 0, z)) and out < 12:
+			x += cos(a) * WBuilder.GRID
+			z += sin(a) * WBuilder.GRID
+			out += 1
+		if out >= 12:
+			continue
+		if out > 0:
+			gy = terrain.height_at(x, z)
+			if terrain.is_water(x, z, 0.3):
+				continue
 		var p := Vector3(x, gy + (randf_range(7.0, 9.0) if kind == "saucer" else (0.6 if kind == "spider" else randf_range(1.2, 2.2))), z)
 		if safe_at(p) and not anywhere:
 			continue

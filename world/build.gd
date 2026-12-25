@@ -752,6 +752,7 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "ca
 	n.rotation.y = yaw
 	w.pieces[pid] = {"kind": k, "pos": p, "yaw": yaw, "hp": hp, "node": n, "key": key_of(k, p, yaw), "open": false, "name": "", "crop": "", "sown": 0.0, "style": sty}
 	w.piece_next = maxi(w.piece_next, pid + 1)
+	w.ground_changed()   # nothing grows or rises under it (see Wasteland.built_over)
 	if k == "floor":
 		_stilts(n, p)
 	for b in n.find_children("*", "StaticBody3D", true, false):
@@ -810,6 +811,7 @@ func _w_piece_gone(pid: int) -> void:
 	w.sfx("crumble", -4, pc.pos)
 	pc.node.queue_free()
 	w.pieces.erase(pid)
+	w.ground_changed()
 
 
 func _rq_door(pid: int) -> void:
