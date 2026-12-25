@@ -165,7 +165,7 @@ const MODELS := {
 		{"idle": "Arm_Boar|Idle_1", "walk": "Arm_Boar|Walk_F_IP", "trot": "Arm_Boar|Trot_F_IP", "run": "Arm_Boar|Run_F_IP"}, "fur"],
 	# The far beasts wear bodies already here, resized and recoated (CC-BY 4.0, see CREDITS.md). The last entry:
 	# {coat: [the fur's base, dark and tip], horse_coat: [material, colour] (its hair's lie kept), hide: nodes not
-	# drawn (the Nykur's tack), die: its own fall, cut: the panther's long take cut into clips, steps: legs by Stepper}
+	# drawn (the Nykur's tack), die: its own fall, steps: legs by Stepper}
 	"musk_goat": ["res://assets/models/beasts/goat_gerardo.glb", 1.45, "tall"],
 	"red_ibex": ["res://assets/models/beasts/goat_gerardo.glb", 1.35, "tall"],
 	"saiga": ["res://assets/models/beasts/goat_gerardo.glb", 1.0, "tall"],
@@ -174,16 +174,10 @@ const MODELS := {
 		{"coat": [Color(0.86, 0.87, 0.9), Color(0.62, 0.64, 0.68), Color(0.98, 0.98, 1.0)]}],
 	"steppe_wolf": ["res://assets/models/foes/magma_hound/magma_hound.glb", 1.55, "long", 0.0, {"idle": "Idle", "walk": "Walk", "trot": "Walk", "run": "Walk"}, "",
 		{"coat": [Color(0.4, 0.38, 0.34), Color(0.18, 0.17, 0.16), Color(0.66, 0.62, 0.55)]}],
-	"rime_lynx": ["res://assets/models/foes/panther/panther.glb", 1.6, "long", 0.0, {}, "",
-		{"coat": [Color(0.74, 0.76, 0.8), Color(0.42, 0.44, 0.48), Color(0.95, 0.96, 0.98)], "cut": true, "steps": true}],
-	"dune_cat": ["res://assets/models/foes/panther/panther.glb", 1.3, "long", 0.0, {}, "",
-		{"coat": [Color(0.74, 0.56, 0.36), Color(0.45, 0.3, 0.18), Color(0.9, 0.78, 0.58)], "cut": true, "steps": true}],
 	"wild_horse": ["res://assets/models/foes/nykur/horse_henry.glb", 1.6, "tall", 0.0,
 		{"idle": "Skeleton|1 Ilde", "walk": "Skeleton|Walk", "trot": "Skeleton|Gallop", "run": "Skeleton|Gallop"}, "",
 		{"hide": ["Object_12", "Object_115"], "horse_coat": ["Horse", Color(0.55, 0.4, 0.26)], "die": "Skeleton|Death"}],
 	"pale_hare": ["res://assets/models/beasts/rabbit_rigged.glb", 0.62, "long"],
-	"lens_stalker": ["res://assets/models/foes/panther/panther.glb", 1.5, "long", 0.0, {}, "",
-		{"coat": [Color(0.78, 0.84, 0.88), Color(0.44, 0.5, 0.56), Color(0.96, 0.98, 1.0)], "cut": true, "steps": true}],
 	"shelter_goat": ["res://assets/models/beasts/goat_gerardo.glb", 1.3, "tall"],
 	"shelter_dog": ["res://assets/models/foes/magma_hound/magma_hound.glb", 1.3, "long", 0.0, {"idle": "Idle", "walk": "Walk", "trot": "Walk", "run": "Walk"}, "",
 		{"coat": [Color(0.46, 0.38, 0.3), Color(0.2, 0.17, 0.14), Color(0.72, 0.64, 0.52)]}],
@@ -264,6 +258,10 @@ var _bob := 0.0
 var _skel: Skeleton3D
 var _stepper: Stepper   ## the legs of a body whose clip has no walk (the goat's turns its head), stepping to its pace
 const STEPS := ["goat", "kid"]
+## The beasts drawn in code (SculptBeast), by kind: [form, its size at the kind's BASE size]
+const FORMS := {"rime_lynx": "klynx", "dune_cat": "kdune", "lens_stalker": "klens"}
+var _form: SculptForm
+var _bite_t := 0.0
 
 
 ## A real body where there is one: sized, set on its feet, a little greyed by the waste, its gait by its pace.
@@ -328,14 +326,6 @@ func _build_real() -> bool:
 				t.albedo_color = t.albedo_color * Color(1, 1, 1).lerp(Color(spec.color).lightened(0.35), 0.35)
 				mm.set_surface_override_material(si, t)
 	var aps := m.find_children("*", "AnimationPlayer", true, false)
-	if not aps.is_empty() and opt.get("cut", false):
-		# The panther came with one long take: cut into standing and walking, as the lesser forms cut it
-		var ap0: AnimationPlayer = aps[0]
-		if _pan_lib == null and ap0.has_animation("Animation"):
-			_pan_lib = LesserSpeeb._cut_panther(ap0.get_animation("Animation"), "")
-		if _pan_lib != null:
-			ap0.remove_animation_library("")
-			ap0.add_animation_library("cut", _pan_lib)
 	_die_clip = str(opt.get("die", ""))
 	if not aps.is_empty():
 		_anim = aps[0]
@@ -343,7 +333,7 @@ func _build_real() -> bool:
 		for cn in _clips.values():
 			if _anim.has_animation(cn):
 				_anim.get_animation(cn).loop_mode = Animation.LOOP_LINEAR
-		var first: String = str(_clips.get("idle", "cut/idle" if _anim.has_animation("cut/idle") else (names[0] if not names.is_empty() else "")))
+		var first: String = str(_clips.get("idle", names[0] if not names.is_empty() else ""))
 		if first != "" and _anim.has_animation(first):
 			_anim.get_animation(first).loop_mode = Animation.LOOP_LINEAR
 			_anim.play(first)
@@ -364,11 +354,10 @@ func _build_real() -> bool:
 
 static var _fur: ShaderMaterial
 static var _coats := {}             ## kind -> its own coat (see _coat_mat)
-static var _pan_lib: AnimationLibrary
 var _die_clip := ""                 ## a body with its own fall (the horse's)
 
 
-## A coat drawn over a body whose own picture is not a beast's (the hound's lava, the panther's black):
+## A coat drawn over a body whose own picture is not a beast's (the hound's lava):
 ## the boar's coat, in this kind's colours [base, dark, tip].
 static func _coat_mat(k: String, cols: Array) -> ShaderMaterial:
 	if not _coats.has(k):
@@ -422,6 +411,16 @@ func _build() -> void:
 	var dark := _mat(Color(spec.color).darkened(0.5))
 	_body = Node3D.new()
 	add_child(_body)
+	if FORMS.has(kind) and SculptForm.ready_for(FORMS[kind]):
+		# drawn in code: its own bones, skin and coat; its feet find the ground
+		_form = SculptForm.new()
+		_body.add_child(_form)
+		_form.setup(FORMS[kind], s / float(BASE[kind]))
+		_form.ground_at = func(x: float, z: float) -> float:
+			var tr = w.get("terrain") if w else null
+			var gy: float = float(tr.height_at(x, z)) if tr != null and tr.has_method("height_at") else global_position.y
+			return gy if absf(gy - global_position.y) < 20.0 else global_position.y
+		return
 	if _build_real():
 		return
 	match kind:
@@ -537,6 +536,8 @@ func _flash() -> void:
 func die() -> void:
 	_alive = false
 	collision_layer = 0
+	if _form:
+		_form.dead = true   # it holds its last pose as it rolls over, drawn as itself near or far
 	# A body made with its own fall (the tusker's, to one side or the other) plays it; the rest stop where they
 	# were, buckle and roll onto their side, a last kick, and lie still to be butchered
 	var side := 1.0 if randf() < 0.5 else -1.0
@@ -630,6 +631,11 @@ func _physics_tick(delta: float) -> void:
 		moving = _think(delta)
 	# Legs stride with the pace
 	_step += delta * clampf(moving, 0.0, 10.0) * 2.2
+	if _form:
+		_bite_t -= delta
+		_form.pace = moving
+		_form.strike = clampf(1.0 - _bite_t / 0.6, 0.0, 0.999) if _bite_t > 0.0 else -1.0
+		_form.tick(delta)
 	if _anim and not _clips.is_empty():
 		# Its own gaits: standing, walking, trotting and running, each at the pace it was made for
 		var g: String = _clips.idle if moving < 0.3 else (_clips.walk if moving < 2.5 else (_clips.trot if moving < 5.5 else _clips.run))
@@ -681,6 +687,7 @@ func _think(delta: float) -> float:
 			want = to.normalized() * speed * 1.2
 			if d < 1.6 * spec.size + 0.4 and _bite_cd <= 0.0:
 				_bite_cd = 1.4
+				_bite_t = 0.6
 				w.hurt_target(p, float(spec.bite), global_position)
 		elif float(spec.flee) > 0.0 and (d < (float(spec.wary) if spec.has("wary") and _low(p) else float(spec.flee)) or _flee > 0.0):
 			want = -to.normalized() * speed

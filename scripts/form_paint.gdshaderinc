@@ -11,6 +11,11 @@ uniform float heat = 0.0;   // how much of the fire shows through its cracks (a 
 uniform float grain = 1.0;  // how fine the paint is laid against the form's own size (small forms paint finer)
 uniform vec3 cloth = vec3(1.0);
 uniform float dye_from = 0.0;    // (people) below this the cloth is undyed: the trousers under a coat  // the dye in a person's cloth (the Unlit Gunman's rust, the Blade's ochre)
+uniform vec3 fur_dark : source_color = vec3(0.3, 0.27, 0.24);   // (beasts) the fur's dark: its back, its markings
+uniform vec3 fur_pale : source_color = vec3(0.85, 0.82, 0.76);   // and its pale: the belly, the throat, the tips
+uniform float fur_spots = 0.0;   // how marked it is: spots (a lynx's faint ones), from none to bold
+uniform float fur_rings = 0.0;   // rings on its tail (a dune cat's), so many a metre of tail
+uniform float fur_tail = -99.0;  // where its tail begins (behind this, in its own length)
 uniform vec3 hide = vec3(1.0);   // the hide's colour against the Ash Plains' charred grey (a Dune Lurker's is red sand)
 varying vec3 v_rest;
 varying vec3 v_rest_n;
@@ -20,12 +25,13 @@ varying float v_mat;
 varying vec4 v_oh0;
 varying vec4 v_oh1;
 varying vec4 v_oh2;
+varying vec4 v_oh3;
 
 vec4 oh_of(float m, int base) {
 	int i = int(m + 0.5) - base;
 	return vec4(float(i == 0), float(i == 1), float(i == 2), float(i == 3));
 }
-#define SET_MAT(m) v_mat = m; v_oh0 = oh_of(m, 0); v_oh1 = oh_of(m, 4); v_oh2 = oh_of(m, 8);
+#define SET_MAT(m) v_mat = m; v_oh0 = oh_of(m, 0); v_oh1 = oh_of(m, 4); v_oh2 = oh_of(m, 8); v_oh3 = oh_of(m, 12);
 varying float v_occ;
 
 float h3(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -51,10 +57,11 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
  float occ = r_o;
  float top = clamp(n.y*0.5+0.5, 0.0, 1.0);
  // the two materials that meet here, and a ragged, torn edge between them, never the mesh's own
- float w[12] = float[12](v_oh0.x, v_oh0.y, v_oh0.z, v_oh0.w, v_oh1.x, v_oh1.y, v_oh1.z, v_oh1.w, v_oh2.x, v_oh2.y, v_oh2.z, v_oh2.w);
+ float w[16] = float[16](v_oh0.x, v_oh0.y, v_oh0.z, v_oh0.w, v_oh1.x, v_oh1.y, v_oh1.z, v_oh1.w, v_oh2.x, v_oh2.y, v_oh2.z, v_oh2.w,
+  v_oh3.x, v_oh3.y, v_oh3.z, v_oh3.w);
  int b1 = 0; int b2 = 1;
  if (w[1] > w[0]) { b1 = 1; b2 = 0; }
- for (int i = 2; i < 12; i++) { if (w[i] > w[b1]) { b2 = b1; b1 = i; } else if (w[i] > w[b2]) { b2 = i; } }
+ for (int i = 2; i < 16; i++) { if (w[i] > w[b1]) { b2 = b1; b1 = i; } else if (w[i] > w[b2]) { b2 = i; } }
  float tb = w[b2] / max(w[b1] + w[b2], 1e-4);
  float m = float(b1);
  if (tb > 0.002 && tb + (fbm(p*24.0) - 0.5)*1.1 + (vn(p*95.0) - 0.5)*0.4 > 0.5) { m = float(b2); }
@@ -156,6 +163,34 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   flatC = vec3(0.86,0.82,0.74);
   pAlb = mix(vec3(0.9,0.86,0.76), vec3(0.35,0.3,0.24), smoothstep(0.3,1.0,fbm(p*20.0)));
   pRough = 0.35;
+ } else if (m > 11.5) {    // fur: laid in locks that lie back along the body and down its flanks, dark on the back, pale beneath
+  flatC = hide;
+  // the way the hair lies: back along the body, and down, across the surface
+  vec3 flow = normalize(vec3(0.0, -0.55, -1.0));
+  vec3 t = flow - n*dot(flow, n); t = length(t) > 1e-3 ? normalize(t) : normalize(cross(n, vec3(1.0, 0.0, 0.0)));
+  vec3 bt = cross(n, t);
+  float u = dot(p, t), v = dot(p, bt);
+  float lockn = vn(vec3(u*28.0, v*95.0, dot(p, n)*28.0) + fbm(p*9.0)*1.1);   // locks
+  float strand = vn(vec3(u*70.0, v*600.0, 0.0) + fbm(p*20.0)*0.6);           // single hairs
+  float strand2 = vn(vec3(u*120.0, v*1100.0, 3.0));
+  float under = smoothstep(-0.35, 0.45, n.y);
+  vec3 c = mix(fur_pale, hide, under);                      // pale beneath, its own colour on the flanks
+  float back = smoothstep(0.55, 0.95, n.y) * (0.6 + 0.4*fbm(p*3.0));
+  c = mix(c, fur_dark, back*0.55);                          // darker along the spine
+  c = mix(c, fur_dark, smoothstep(0.55, 0.85, fbm(p*2.2 + 9.0))*0.25);   // and in broad patches
+  // spots, each a ragged ring or a blot (fur_spots), fading toward the belly
+  vec2 ws = worley(p*vec3(13.0, 16.0, 10.0) + fbm(p*8.0)*0.6);
+  float spot = (1.0 - smoothstep(0.18, 0.34, ws.x)) * fur_spots * smoothstep(-0.2, 0.3, n.y) * f30;
+  c = mix(c, fur_dark*0.7, spot);
+  // rings on the tail (behind the body, low): fur_rings across its length
+  float ring = smoothstep(0.55, 0.7, sin(r_p.z*fur_rings*6.2832)*0.5 + 0.5) * step(0.5, fur_rings) * step(r_p.z, fur_tail);
+  c = mix(c, fur_dark*0.6, ring);
+  float tipl = smoothstep(0.55, 0.9, strand);
+  c *= 0.84 + 0.3*lockn*f80 + (1.0 - f80)*0.15;   // the locks' light and shade (an even tone, far off)
+  c = mix(c, fur_pale, tipl*0.28*f200);                     // light hair tips
+  c *= 1.0 - smoothstep(0.6, 0.95, 1.0 - strand2)*0.25*f200;  // dark between the hairs
+  pAlb = c; pRough = 0.88 - tipl*0.1;
+  pH = lockn*0.7*b30 + strand*0.35*b200 - (1.0 - lockn)*0.2*b30;
  } else if (m > 10.5) {    // skin: weathered, pale from the hood, grey with ash in its lines
   flatC = vec3(0.6,0.48,0.4);
   float nn = fbm(p*9.0);
@@ -221,7 +256,7 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
  }
  if (m < 1.5 || (m > 5.5 && m < 8.5) || m > 8.5) {
   pAlb *= mix(0.68, 1.12, top);                        // light from above, dark below
-  float dust = smoothstep(m > 8.5 ? 0.7 : 0.28, 0.0, r_p.y) * (0.6 + 0.4*fbm(p*8.0));
+  float dust = smoothstep(m > 11.5 ? 0.16 : (m > 8.5 ? 0.7 : 0.28), 0.0, r_p.y) * (0.6 + 0.4*fbm(p*8.0));
   pAlb = mix(pAlb, vec3(0.56,0.51,0.45), dust*0.75);    // ash dust on feet and shins
   pRough = mix(pRough, 0.95, dust);
  }

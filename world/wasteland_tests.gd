@@ -3635,6 +3635,56 @@ func debug_beastshot() -> void:
 		get_tree().quit()
 
 
+## Testing aid: the beasts drawn in code (WBeast.FORMS): each is built with a form, one hunts in to bite with
+## its feet on the ground, and one slain holds its pose as it rolls (BEASTFORM, BEASTBITE, BEASTDEAD).
+func debug_sculptbeast() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_beast_t = 9999.0
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var f := -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var side := f.cross(Vector3.UP)
+	var made := []
+	var i := 0
+	for k in WBeast.FORMS:
+		var q := player.global_position + f * 11.0 + side * (i - 1) * 3.0
+		q.y = terrain.height_at(q.x, q.z) + 0.3
+		made.append(_w_beast(960 + i, k, q))
+		i += 1
+	await get_tree().create_timer(0.5).timeout
+	var built := made.filter(func(b): return is_instance_valid(b) and b._form != null and b._form.mesh.mesh != null).size()
+	# one comes in: its feet stay on the ground as it goes, and it strikes when it bites
+	var b0: WBeast = made[0]
+	var worst := 0.0
+	var gaits := {}
+	var struck := false
+	var hp0 := player.health
+	for t in 200:
+		await get_tree().physics_frame
+		if not is_instance_valid(b0):
+			break
+		var sf: SculptForm = b0._form
+		gaits[sf.gait] = true
+		struck = struck or sf.gait == "strike"
+		if sf.far or sf.gait == "strike" or not b0.is_on_floor():
+			continue
+		for tt in sf.toes:
+			if tt[1]:
+				var wp: Vector3 = sf.global_transform * (tt[0] as Vector3)
+				worst = maxf(worst, absf(wp.y - terrain.height_at(wp.x, wp.z)))
+	print("BEASTFORM built=%d/%d gaits=%s ground=%.3f" % [built, made.size(), ",".join(gaits.keys()), worst])
+	print("BEASTBITE struck=%s bitten=%s" % [struck, player.health < hp0])
+	var b1: WBeast = made[1]
+	b1.take(99999.0, 0)
+	await get_tree().create_timer(1.0).timeout
+	print("BEASTDEAD dead=%s shown=%s" % [is_instance_valid(b1) and b1._form.dead, is_instance_valid(b1) and b1._form.visible])
+	get_tree().quit()
+
+
 ## Picture aid: forms (FOES=a,b,c) standing still side-on, then head-on, their hit shapes drawn over them.
 func debug_hitshot() -> void:
 	while not ready_world:

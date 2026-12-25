@@ -73,7 +73,6 @@ static func prefetch_all() -> void:
 		paths[str(sc[0])] = true
 		if sc.size() > 5 and (sc[5] as Dictionary).has("moves"):
 			paths[str(sc[5].moves)] = true
-	paths[LesserSpeeb.PANTHER] = true
 	for p in paths:
 		if not _kept.has(p) and ResourceLoader.exists(p) and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_request(p)
