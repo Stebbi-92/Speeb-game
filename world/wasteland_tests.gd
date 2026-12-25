@@ -18359,6 +18359,14 @@ func debug_townlights() -> void:
 			else:
 				lit += 1
 		states[h] = [lit, dim, dark]
+	var panes := 0
+	var panes_lit := 0
+	clock = 19.2
+	town_build.lights_tick()
+	for e in town_build._lamps:
+		if e[6] != null and is_instance_valid(e[6]):
+			panes += 1
+			panes_lit += 1 if (e[6] as MeshInstance3D).material_override == WTownBuild._glass_lit else 0
 	var n: int = town_build._lamps.size()
 	var day_dim: bool = states[12.0][1] == n
 	var dusk_lit: bool = states[19.2][0] > n * 0.6
@@ -18380,8 +18388,8 @@ func debug_townlights() -> void:
 	for sm in town_build._smokes:
 		var sm_m := (sm[0] as GPUParticles3D).material_override as StandardMaterial3D
 		soft = soft and sm_m != null and sm_m.albedo_texture != null and sm_m.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
-	print("TOWNLIGHTS lamps=%s day_dim=%s dusk_lit=%s late_dark=%s faded=%s smokes_many=%s noon=%s afternoon_home=%d soft=%s" % [
-		n > 10, day_dim, dusk_lit, late_dark, faded, smokes > 3, noon > smokes / 2, afternoon, soft])
+	print("TOWNLIGHTS lamps=%s day_dim=%s dusk_lit=%s late_dark=%s faded=%s smokes_many=%s noon=%s afternoon_home=%d soft=%s windows=%s" % [
+		n > 10, day_dim, dusk_lit, late_dark, faded, smokes > 3, noon > smokes / 2, afternoon, soft, panes > 5 and panes_lit == panes])
 	get_tree().quit()
 
 
@@ -18411,4 +18419,35 @@ func debug_kitstream() -> void:
 		await get_tree().create_timer(0.25).timeout
 	set_process(true)
 	print("KITSTREAM far_off=%s hesk_on=%s fewer=%s back=%s white=%s" % [far_off, hesk_on, held < all, back, wall.albedo_color == Color.WHITE])
+	get_tree().quit()
+
+
+## Testing aid: trade signs hang behind the named people with a trade, away from the town's middle, on
+## open ground (not in a house), with a solid post.
+func debug_tradesigns() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var tob: Dictionary = people.get("tobin", {})
+	var c := gpos(WPlaces.spos("cinderwick"))
+	var near_tobin := false
+	var behind := false
+	for sg in town_people.signs:
+		var n := sg as Node3D
+		if not is_instance_valid(n) or tob.is_empty():
+			continue
+		if n.global_position.distance_to(tob.pos) < 2.5:
+			near_tobin = true
+			var a := Vector2(n.global_position.x - c.x, n.global_position.z - c.z).length()
+			var b := Vector2(tob.pos.x - c.x, tob.pos.z - c.z).length()
+			behind = a > b
+	var clear := true
+	for b in town_build._town_plan("cinderwick"):
+		if not b.kind in ["house", "inn"]:
+			continue
+		var bp := c + Vector3(b.off.x, 0, b.off.y)
+		for sg in town_people.signs:
+			var n := sg as Node3D
+			if is_instance_valid(n) and n.global_position.distance_to(c) < 60.0 and Vector2(n.global_position.x - bp.x, n.global_position.z - bp.z).length() < float(b.fr) * 0.6:
+				clear = false
+	print("TRADESIGNS some=%s tobin=%s behind=%s clear=%s" % [town_people.signs.size() >= 3, near_tobin, behind, clear])
 	get_tree().quit()
