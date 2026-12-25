@@ -337,9 +337,13 @@ static func outskirts(w) -> int:
 			# Not across a gate road
 			if minf(absf(wrapf(a - PI * 0.5, -PI, PI)), absf(wrapf(a + PI * 0.5, -PI, PI))) < 0.55:
 				continue
+			# A town with its own kit raises its farmsteads from it, as its houses are (WTownKit): no bought
+			# shell, and the same walls, roofs and windows as the town behind them
+			var kit := WTownKit.use(k)
+			var fw := 2 + rr.randi() % 2
 			var pack: String = packs[rr.randi() % packs.size()]
 			var i := rr.randi() % maxi(1, kinds(pack).size())
-			var fr := reach(pack, i)
+			var fr := reach(pack, i) if not kit else Vector2(fw, 2).length() * WBuilder.GRID * 0.5 + 0.6
 			if fr <= 0.0:
 				continue
 			var off: Vector2 = Vector2(cos(a), sin(a)) * (w.town_build.town_wall_r(k, a) + fr + rr.randf_range(4.0, 12.0))
@@ -358,11 +362,17 @@ static func outskirts(w) -> int:
 			var face := atan2(-off.x, -off.y) + rr.randf_range(-0.4, 0.4)
 			# Set on the lowest ground under its walls, so no corner hangs in the air; where the land falls
 			# too far across it, its high side (and its door) would be sunk deep, so it is put elsewhere
-			var under := ground_under(w, pack, i, g, face)
-			if under.y - under.x > MAX_FALL:
-				continue
-			taken.append([off, fr])
-			put(holder, pack, i, Vector3(off.x, under.x - c.y - 0.15, off.y), face, 1.0, TINT.get(land, Color(1, 1, 1)))
+			if kit:
+				if not _flat_enough(w, g, fr):
+					continue
+				taken.append([off, fr])
+				farmstead(w, k, c, off, face, fw)
+			else:
+				var under := ground_under(w, pack, i, g, face)
+				if under.y - under.x > MAX_FALL:
+					continue
+				taken.append([off, fr])
+				put(holder, pack, i, Vector3(off.x, under.x - c.y - 0.15, off.y), face, 1.0, TINT.get(land, Color(1, 1, 1)))
 			# What a farm leaves about its door
 			for j in 2:
 				var po: Vector2 = off + Vector2(cos(a + 0.6 * (j * 2 - 1)), sin(a + 0.6 * (j * 2 - 1))) * -(fr + 1.5)
@@ -371,6 +381,32 @@ static func outskirts(w) -> int:
 			placed += 1
 	w.set_meta("shells_out", placed)
 	return placed
+
+
+static var farmsteads := {}   ## (for the checks) farmsteads raised from a town's kit, by town
+static var farm_at: Array = []  ## ...and each one's [town, middle, facing yaw], for pictures
+
+
+## A farmstead outside a kit town's wall: one of the town's own houses (WTownBuild._town_house), facing the
+## town. It is no home of the town's, so the town's count of its homes is put back.
+static func farmstead(w, k: String, c: Vector3, off: Vector2, face: float, fw: int) -> void:
+	var was := int(WTownKit.count.get(k, 0))
+	w.town_build._town_house(k, c, {"kind": "house", "w": fw, "d": 2, "off": off, "yaw": face})
+	WTownKit.count[k] = was
+	farmsteads[k] = int(farmsteads.get(k, 0)) + 1
+	farm_at.append([k, c + Vector3(off.x, 0, off.y), face])
+
+
+## Whether the land under a farmstead's footing falls no more than a shell's would.
+static func _flat_enough(w, g: Vector2, r: float) -> bool:
+	var lo := INF
+	var hi := -INF
+	for a in 8:
+		var q: Vector2 = g + Vector2(cos(a * TAU / 8.0), sin(a * TAU / 8.0)) * r
+		var h: float = w.terrain.height_at(q.x, q.y)
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
+	return hi - lo <= MAX_FALL
 
 
 ## Barns left standing alone in the open waste, a landmark seen from afar, with what was left about them.
