@@ -1120,6 +1120,89 @@ static func data(k: String) -> Dictionary:
 	return d
 
 
+## Where shots land on a form: a capsule about each bone's soft parts (the trunk, the head, the upper arms), in
+## the form's own space at size 1 with the ground at 0, as [radius, from, to], the largest first. Legs, tails
+## and what it carries are left out (thin, and they would catch on the ground and the walls), and every shape is
+## kept clear of the ground by `clear`.
+static var _hits := {}
+
+
+static func hits(k: String, clear := .12, most := 10) -> Array:
+	if _hits.has(k):
+		return _hits[k]
+	var d := data(k)
+	var skip := {}
+	for l in d.get("legs", []):
+		for n in l.chain:
+			skip[n] = true
+	var groups := {}
+	for c in d.caps:
+		var b: String = c[0]
+		if skip.has(b) or b.begins_with("tail") or b == "gun" or c[6]:
+			continue
+		if not groups.has(b):
+			groups[b] = []
+		groups[b].append(c)
+	var out := []
+	for b in groups:
+		var cs: Array = groups[b]
+		# its long axis: the two ends of its parts furthest apart
+		var pts := []
+		for c in cs:
+			pts.append(c[1])
+			pts.append(c[2])
+		var A: Vector3 = pts[0]
+		var E: Vector3 = pts[0]
+		var best := -1.0
+		for i in pts.size():
+			for j in range(i + 1, pts.size()):
+				var dd: float = (pts[i] as Vector3).distance_squared_to(pts[j])
+				if dd > best:
+					best = dd
+					A = pts[i]
+					E = pts[j]
+		# its radius: as far as any part stands from that axis, less a little (a shot grazing fur is no hit)
+		var r := 0.0
+		for c in cs:
+			for q in [[c[1], c[3]], [c[2], c[4]]]:
+				var p: Vector3 = q[0]
+				var t := clampf((p - A).dot(E - A) / maxf((E - A).length_squared(), 1e-6), 0.0, 1.0)
+				r = maxf(r, p.distance_to(A.lerp(E, t)) + float(q[1]) * .9)
+		if r < .04:
+			continue
+		r = minf(r, maxf(.06, (maxf(A.y, E.y) + r - clear) * .5))
+		A.y = maxf(A.y, clear + r)
+		E.y = maxf(E.y, clear + r)
+		out.append([r, A, E, r * r * (A.distance_to(E) + r)])
+	out.sort_custom(func(x, y): return x[3] > y[3])
+	out.resize(mini(out.size(), most))
+	for o in out:
+		o.resize(3)
+	_hits[k] = out
+	return out
+
+
+## Gives body (the foe's or the beast's own) a shape about each of form's soft parts (hits), where the form stands.
+static func fit_hits(body: Node3D, f: SculptForm) -> void:
+	if not body.is_inside_tree() or f == null or not f.is_inside_tree():
+		return
+	var rel := body.global_transform.affine_inverse() * f.global_transform
+	var k := rel.basis.get_scale().x
+	for h in hits(f.kind):
+		var a: Vector3 = rel * (h[1] as Vector3)
+		var b: Vector3 = rel * (h[2] as Vector3)
+		var cs := CollisionShape3D.new()
+		cs.name = "Hit"
+		var c := CapsuleShape3D.new()
+		c.radius = float(h[0]) * k
+		c.height = maxf(a.distance_to(b) + 2.0 * c.radius, 2.0 * c.radius + 0.01)
+		cs.shape = c
+		var up := (b - a).normalized() if a.distance_to(b) > 0.001 else Vector3.UP
+		var side := up.cross(Vector3.RIGHT) if absf(up.dot(Vector3.RIGHT)) < 0.9 else up.cross(Vector3.FORWARD)
+		cs.transform = Transform3D(Basis(side.cross(up).normalized(), up, side.normalized()).orthonormalized(), (a + b) * 0.5)
+		body.add_child(cs)
+
+
 ## Poses the bones for a phase of a gait: loc (local) and glob (in the form's own space), as Transform3D arrays.
 ## fix (near forms only): (leg, toe, down, how far through its swing) -> where the toe is really to go, so a
 ## foot that is down holds its place in the world while the form turns, and every foot finds the ground.
