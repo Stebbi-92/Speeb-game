@@ -3651,7 +3651,7 @@ func debug_sculptbeast() -> void:
 	var made := []
 	var i := 0
 	for k in WBeast.FORMS:
-		var q := player.global_position + f * 11.0 + side * (0.0 if i == 0 else (i - 3.5) * 2.5)   # (the first ahead, in view: posed)
+		var q := player.global_position + f * 11.0 + side * (0.0 if i == 0 else (i - 6.5) * 2.2)   # (the first ahead, in view: posed)
 		q.y = terrain.height_at(q.x, q.z) + 0.3
 		made.append(_w_beast(960 + i, k, q))
 		i += 1
