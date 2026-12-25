@@ -19013,7 +19013,7 @@ func debug_sculptform() -> void:
 		gaits[sf.gait] = true
 		# (not while it is up on another of its pack, or on a rock: its feet are measured against the ground)
 		var stand := e0.global_position.y - float(e0.spec.radius) - terrain.height_at(e0.global_position.x, e0.global_position.z)
-		if f < 30 or sf.far or sf.gait == "strike" or not e0.is_on_floor() or absf(stand) > 0.25:
+		if f < 30 or sf.far or sf.gait == "strike" or not e0.is_on_floor() or absf(stand) > 0.25 or e0._buried > 0.0:
 			down_was.clear()
 			continue
 		for li in sf.toes.size():

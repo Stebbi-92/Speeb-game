@@ -19,6 +19,7 @@ static func skin_material(k: String) -> ShaderMaterial:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://scripts/form_skin.gdshader")
 		m.set_shader_parameter("warn", SculptForm.data(k).warn)
+		m.set_shader_parameter("hide", SculptForm.data(k).get("hide", Color(1, 1, 1)))
 		_skin_mats[k] = m
 	return _skin_mats[k]
 
@@ -51,6 +52,7 @@ func _ready() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://scripts/form_crowd.gdshader")
 	m.set_shader_parameter("warn", d.warn)
+	m.set_shader_parameter("hide", d.get("hide", Color(1, 1, 1)))
 	m.set_shader_parameter("moves", ImageTexture.create_from_image(mv.image))
 	m.set_shader_parameter("vw", int(mv.w))
 	m.set_shader_parameter("rows", int(mv.rows))

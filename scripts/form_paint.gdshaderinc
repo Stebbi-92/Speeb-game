@@ -3,9 +3,11 @@
 // material, its value break-up, its wear; with shading baked into the hollows (CUSTOM1.w) and dust low down.
 // Fine patterns fade as they shrink below a pixel, and the bump fades sooner, so far forms stay clean.
 // Kept in step with the preview page (Code-drawn forms for Brelm).
-// mat: 0 ash hide, 1 bone, 2 tar, 3 eye (the land's warning hue), 4 rope, 5 wood, 6 iron, 7 claws and teeth
+// mat: 0 ash hide (tinted by the kind's hide), 1 bone, 2 tar, 3 eye (the land's warning hue), 4 rope, 5 wood, 6 iron,
+// 7 claws and teeth, 8 gold leaf
 
 uniform vec3 warn : source_color = vec3(0.88, 0.46, 0.18);
+uniform vec3 hide = vec3(1.0);   // the hide's colour against the Ash Plains' charred grey (a Dune Lurker's is red sand)
 varying vec3 v_rest;
 varying vec3 v_rest_n;
 varying float v_mat;
@@ -62,6 +64,7 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   float r = 1.0 - abs(2.0*vn(p*11.0 + fbm(p*3.0)*1.6) - 1.0);
   float crack = smoothstep(0.935, 0.985, r) * smoothstep(-0.1, 0.6, n.y);
   float rim = smoothstep(0.88, 0.935, r)*(1.0-crack) * smoothstep(-0.1, 0.6, n.y);
+  c *= hide;
   c = mix(c, vec3(0.07,0.03,0.02), crack);
   c = mix(c, vec3(0.42,0.2,0.1), rim*0.5);         // scorched edges round each crack
   float flick = 0.75 + 0.25*vn(vec3(p.xz*9.0, TIME*1.5));
@@ -130,14 +133,26 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   flatC = vec3(0.86,0.82,0.74);
   pAlb = mix(vec3(0.9,0.86,0.76), vec3(0.35,0.3,0.24), smoothstep(0.3,1.0,fbm(p*20.0)));
   pRough = 0.35;
+ } else if (m < 8.5) {     // gold leaf, laid in squares over black lacquer, worn through where it was touched
+  flatC = vec3(0.83,0.64,0.28);
+  vec2 sq = abs(fract(p.xy*vec2(38.0, 38.0) + vec2(fbm(p*6.0))*0.3) - 0.5);
+  float seam = smoothstep(0.44, 0.5, max(sq.x, sq.y))*f80;           // the edges of each leaf
+  float worn = smoothstep(0.55, 0.72, fbm(p*7.0 + 3.0) + (vn(p*60.0) - 0.5)*0.25*f80);
+  float tone = fbm(p*16.0);
+  vec3 gold = mix(vec3(0.72,0.52,0.2), vec3(0.98,0.8,0.42), tone);
+  gold *= 1.0 - seam*0.25;
+  pAlb = mix(gold, vec3(0.06,0.05,0.045), worn);
+  pMetal = 0.95*(1.0 - worn);
+  pRough = mix(0.22 + tone*0.15 + seam*0.2, 0.6, worn);
+  pH = -worn*0.6*b30 + seam*0.25*b80 + tone*0.15*b80;
  }
- if (m < 1.5 || (m > 5.5 && m < 7.5)) {
+ if (m < 1.5 || (m > 5.5 && m < 8.5)) {
   pAlb *= mix(0.68, 1.12, top);                        // light from above, dark below
   float dust = smoothstep(0.28, 0.0, r_p.y) * (0.6 + 0.4*fbm(p*8.0));
   pAlb = mix(pAlb, vec3(0.56,0.51,0.45), dust*0.75);    // ash dust on feet and shins
   pRough = mix(pRough, 0.95, dust);
  }
- if (m != 3.0 && m < 7.5) {
+ if (m != 3.0 && m < 8.5) {
   pAlb *= mix(0.45, 1.0, occ);
   pAlb = mix(pAlb, vec3(0.5,0.46,0.4), (1.0-occ)*0.35*step(m, 1.5));   // ash caked in the hollows
   pRough = mix(pRough, 0.95, (1.0-occ)*0.5);
