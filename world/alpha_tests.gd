@@ -685,6 +685,49 @@ func alpha_ears() -> void:
 	_check("ringing_off_stops_it", rang and stopped, "rang=%s stopped=%s paused=%s proc=%s" % [rang, stopped, w.get_tree().paused, ears.can_process()])
 	_check("ringing_off_never_rings", ears.ring <= 0.0 and not ears._tone.playing, "ring=%.1f" % ears.ring)
 	Game.ear_ringing = true
+	# What is worn shapes the lines as the real thing does: muffs take the highs off far more than the lows; the
+	# electronic pair hears the world through a narrow, raised band that each shot cuts out for a moment
+	ears.ring = 0.0
+	ears.dose = 0.0
+	var fx := func(bus: String, cls: String):
+		var bi := AudioServer.get_bus_index(bus)
+		for j in AudioServer.get_bus_effect_count(bi):
+			var e := AudioServer.get_bus_effect(bi, j)
+			if e.resource_name == "ears" and e.get_class() == cls:
+				return [e, AudioServer.is_bus_effect_enabled(bi, j)]
+		return [null, false]
+	a.wear["ears"] = "earmuffs"
+	await _frames(3)
+	var q: Array = fx.call("World", "AudioEffectEQ10")
+	var lo_cut: float = q[0].get_band_gain_db(2) if q[0] else 0.0
+	var hi_cut: float = q[0].get_band_gain_db(8) if q[0] else 0.0
+	_check("muffs_cut_highs_more", q[1] and hi_cut < -15.0 and lo_cut > -12.0 and hi_cut < lo_cut - 8.0, "125 Hz %.1f, 8 kHz %.1f" % [lo_cut, hi_cut])
+	_check("muffs_no_mic", not fx.call("World", "AudioEffectHighPassFilter")[1])
+	a.wear["ears"] = "electronic_earmuffs"
+	await _frames(3)
+	var hp: Array = fx.call("World", "AudioEffectHighPassFilter")
+	var lp: Array = fx.call("World", "AudioEffectLowPassFilter")
+	var am: Array = fx.call("Voices", "AudioEffectAmplify")
+	_check("mic_band", hp[1] and lp[1] and is_equal_approx(hp[0].cutoff_hz, 150.0) and is_equal_approx(lp[0].cutoff_hz, 6000.0) and not fx.call("World", "AudioEffectEQ10")[1])
+	_check("mic_gain", am[1] and am[0].volume_db > 3.0)
+	_check("shot_through_cups", fx.call("Guns", "AudioEffectEQ10")[1] and not fx.call("Guns", "AudioEffectHighPassFilter")[1])
+	# A shot shuts the microphones down at once (a far one does not), and they come back up a moment later
+	WEars.shot(w, "carbine", false, w.player.global_position + Vector3(400, 0, 0))
+	var far_left: bool = ears.duck == 0.0
+	WEars.shot(w, "pistol", false, null)
+	await _frames(2)
+	var cut_db: float = am[0].volume_db
+	_check("shot_cuts_mic", far_left and ears.duck > 0.8 and cut_db < -12.0, "duck=%.2f amp=%.1f dB" % [ears.duck, cut_db])
+	await w.get_tree().create_timer(0.6).timeout
+	_check("mic_comes_back", ears.duck == 0.0 and am[0].volume_db > 3.0, "duck=%.2f amp=%.1f dB" % [ears.duck, am[0].volume_db])
+	_check("mic_hiss", ears._hiss_p != null and ears._hiss_p.playing)
+	a.wear.erase("ears")
+	await _frames(3)
+	var clear := true
+	for bus in WEars.BUSES:
+		for cls in ["AudioEffectEQ10", "AudioEffectHighPassFilter", "AudioEffectLowPassFilter", "AudioEffectAmplify"]:
+			clear = clear and not fx.call(bus, cls)[1]
+	_check("bare_ears_clear", clear and not ears._hiss_p.playing)
 	_check("trader_sells_cotton_plugs", Items.STOCK.trader.has("cotton_plugs") and not Items.STOCK.trader.has("earplugs"))
 	_done()
 

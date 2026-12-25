@@ -463,7 +463,7 @@ func _picture(item: String, info: Dictionary, c: Color) -> void:
 				_box(0.74, 0.18, 0.04, 0.64, Color(0.86, 0.82, 0.7))
 				_ring(0.52, 0.45, 0.12, Color(0.9, 0.78, 0.4, 0.8), 0.03)
 			elif WArms.WEAR.has(item):
-				_wear(WArms.WEAR[item].slot, c)
+				_wear(WArms.WEAR[item].slot, c, item)
 			else:
 				_dot(0.5, 0.5, 0.28, c)
 
@@ -481,9 +481,11 @@ func _flask(c: Color, glow: bool) -> void:
 		_dot(0.5, 0.7, 0.08, Color(1, 1, 0.9))
 
 
-func _wear(slot: String, c: Color) -> void:
+func _wear(slot: String, c: Color, item := "") -> void:
 	var cl := Color(0.55, 0.48, 0.4)
 	match slot:
+		"ears":
+			_ears(item)
 		"head":
 			draw_arc(P(0.5, 0.62), 0.3 * _s, PI, TAU, 18, cl, 0.18 * _s, true)
 			_box(0.12, 0.62, 0.76, 0.08, cl.darkened(0.2))
@@ -511,6 +513,46 @@ func _wear(slot: String, c: Color) -> void:
 			_box(0.36, 0.14, 0.28, 0.07, cl.darkened(0.4))
 		"hands":
 			_poly([[0.3, 0.85], [0.3, 0.4], [0.38, 0.22], [0.46, 0.4], [0.5, 0.18], [0.58, 0.4], [0.64, 0.24], [0.7, 0.42], [0.82, 0.5], [0.72, 0.85]], cl)
+
+
+## Hearing protection, each as it is: tufts of cotton, a corded pair of rolled plugs, padded muffs on an iron
+## band, and the electronic pair (olive cups, a microphone on each, a gain knob and its small green light).
+func _ears(item: String) -> void:
+	match item:
+		"cotton_plugs":
+			for x in [0.3, 0.7]:
+				var cw := Color(0.94, 0.93, 0.9)
+				_dot(x, 0.52, 0.15, cw.darkened(0.12))
+				_dot(x - 0.06, 0.46, 0.1, cw)
+				_dot(x + 0.07, 0.48, 0.09, cw)
+				_dot(x, 0.6, 0.09, cw.darkened(0.05))
+				_dot(x + 0.03, 0.4, 0.06, Color(1, 1, 1))
+		"earplugs":
+			# Two rolled plugs, wax-yellow, joined by a cord
+			var wax := Color(0.86, 0.68, 0.3)
+			draw_arc(P(0.5, 0.42), 0.26 * _s, 0.15 * PI, 0.85 * PI, 16, Color(0.35, 0.3, 0.25), maxf(1.0, 0.03 * _s), true)
+			for x in [0.26, 0.74]:
+				_poly([[x - 0.09, 0.42], [x + 0.09, 0.42], [x + 0.07, 0.8], [x - 0.07, 0.8]], wax)
+				_dot(x, 0.42, 0.09, wax.lightened(0.15))
+				_dot(x, 0.8, 0.07, wax.darkened(0.15))
+				_ln([x - 0.07, 0.56], [x + 0.07, 0.56], wax.darkened(0.25), 0.025)
+				_ln([x - 0.07, 0.68], [x + 0.07, 0.68], wax.darkened(0.25), 0.025)
+		"earmuffs", "electronic_earmuffs":
+			var e := item == "electronic_earmuffs"
+			var band := Color(0.42, 0.43, 0.46) if not e else Color(0.18, 0.18, 0.17)
+			var cup := Color(0.5, 0.36, 0.24) if not e else Color(0.36, 0.42, 0.28)
+			var pad := Color(0.22, 0.16, 0.12)
+			draw_arc(P(0.5, 0.55), 0.34 * _s, PI * 1.02, TAU * 0.99, 22, band, maxf(1.0, 0.07 * _s), true)
+			for sx in [-1, 1]:
+				var x: float = 0.5 + sx * 0.32
+				_box(x - 0.13, 0.42, 0.26, 0.4, pad)
+				_box(x - 0.11 + sx * 0.03, 0.4, 0.22, 0.42, cup)
+				_box(x - 0.11 + sx * 0.03, 0.4, 0.22, 0.05, cup.lightened(0.2))
+				if e:
+					_dot(x + sx * 0.03, 0.5, 0.045, Color(0.08, 0.08, 0.08))   # the microphone
+			if e:
+				_dot(0.82 + 0.03, 0.72, 0.05, Color(0.12, 0.12, 0.12))   # the gain knob
+				_dot(0.18 - 0.03, 0.72, 0.03, Color(0.4, 1.0, 0.45))     # its light
 
 
 func _gun(g: String) -> void:
