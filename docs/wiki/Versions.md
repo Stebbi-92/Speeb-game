@@ -2,6 +2,16 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.44.0 (what walks in the dark)
+
+- **Foes drawn in code:** every foe has a sculpted, painted body and its own gait; far foes are drawn as one crowd.
+- **Voices:** fuller cries, shrieks, screams and hurt cries; last cries for every foe.
+- **Darker nights:** foes out past any light show no name or mark until close or lit.
+- **Towns at work:** merchants at their tables, keepers at stalls and inns, smiths at the anvil, townsfolk about their day.
+- **Towns:** farmsteads in each town's own way; windows clear up close.
+- **Loading screens:** views from the game, verses, Brelm's pages, 55 hints and music.
+- **Raids:** lighter posing and sounds, sounds and guns read ahead.
+
 ## 0.43.0 (fire and ore)
 
 - **Smelting:** red and ice ore from the ground, charcoal from deadwood, and a Furnace to smelt them into iron. The Quiet Kiln's forge serves anyone.
