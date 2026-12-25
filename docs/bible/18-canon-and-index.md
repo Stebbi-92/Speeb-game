@@ -82,6 +82,7 @@ Who is where, and whether they are in the game today. New names from this expans
 | Hornring | Yeva, Doran | — | Temur |
 | Lens Camp | Wenna Lisle, Teodor, Corra Hale | — | — |
 | Hatch Post | Brann Hatch, Mira | — | — |
+| Wendel's Shed (the salt flats) | — | — | Wendel Brand, dead; Ottilie's brother, maker of the Lamp-Horse (approved 25 December) |
 | The near isles | Solveig, Ketil, Gaffer Brine, Nell Brine, Brother Osk | — | — |
 | The road and sea | Hob, Ronja Greywake | Fenwick, Ivar, Mother Ruth, the Hollow Man, Edda Mor, Sander | The 24 written bands’ leaders and members (the road ledger) |
 
@@ -107,6 +108,8 @@ The overhaul plan says Stefan approves canon before a phase builds on it. These 
 **Approved on 24 December.** Stefan approved the townsfolk voices library: 330 new general lines in the Voices and barks tab (sections 9 to 16), the new Town voices tab (2,688 lines for every town, its named people and its roll folk), the new tag groups (season, day, prompt, the longer list of hours and the new trade roles) and the line-picking rules (Voices and barks, section 17). They are canon, and the code can build on them.
 
 **Spoken voices (24 December).** Stefan chose to voice the townsfolk with VoxCPM2, so people in Brelm now speak aloud instead of in a wordless murmur. The rule changed in Voices and barks (section 1) and Tab 1. Each speaker’s voice entry is in the Town voices tab, and the crowd voices are in Voices and barks, section 19. The game keeps its murmur until the voices ship.
+
+**The Lamp-Horse (25 December).** Stefan approved the lamp-oil motorcycle: Wendel Brand, Ottilie Brand's younger brother and a Wright who stayed on land, his shed on the salt flats, four fires as the point it opens, and the name the Lamp-Horse (the ledger calls it the Iron Horse). The entry is in the Gameplay bible, after the road of beacons. Phase 2 can build on it.
 
 ## 6. Rules for anyone writing next
 
