@@ -18925,7 +18925,24 @@ func debug_cries() -> void:
 			silent.append(LesserSpeeb.TELL_SOUND[k][0])
 	var fam := Level.takes_of("growl").size() >= 3 and Level.takes_of("shriek").size() >= 4 and Level.takes_of("critter").size() >= 6
 	var takes := ["spider_hiss", "spit", "hiss", "critter_1", "critter_2", "unseen_scream"].all(func(n): return Level.takes_of(n).size() >= 3)
-	print("CRIES heard=%s family=%s takes=%s %s" % [silent.is_empty(), fam, takes, silent])
+	# The remade voices (tools/make_mob_voices.py): every hurt cry has takes; the Howler's scream rings about as
+	# long as its act (1.4 s, before its room's tail); a struck stalker yelps, a struck Unlit only breathes out.
+	for k in LesserSpeeb.PAIN_CRY:
+		if Level.takes_of(LesserSpeeb.PAIN_CRY[k]).is_empty():
+			silent.append(LesserSpeeb.PAIN_CRY[k])
+	var voices := ["howl", "death_shriek", "pain_beast", "pain_brute", "pain_human", "unlit_death", "hollow_death", "roar", "troll", "screech"].all(
+		func(n): return Level.takes_of(n).size() >= 3)
+	var howl_s: float = Level.takes_of("howl")[0].get_length()
+	var at: Vector3 = player.global_position + Vector3(0, 0.5, -8)
+	var e := spawn_at("rusher", at)
+	await get_tree().physics_frame
+	var was := LesserSpeeb.pains_heard
+	for i in 6:   # several blows at once: no more than one yelp
+		e.hurt(5.0, Vector3(0, 0, -1))
+	var yelps := LesserSpeeb.pains_heard - was
+	e.die(false)
+	print("CRIES heard=%s family=%s takes=%s voices=%s howl=%s yelps=%d %s" % [silent.is_empty(), fam, takes, voices,
+		howl_s > 1.6 and howl_s < 2.8, yelps, silent])
 	get_tree().quit()
 
 

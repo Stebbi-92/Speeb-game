@@ -677,8 +677,11 @@ func _box_scream(vol: float) -> void:
 	level.sfx("shriek_%d" % (randi() % 4), vol, global_position, randf_range(1.9, 2.4))
 
 
-func _cry(sound: String, vol := 0.0) -> void:
-	var pitch: float = clampf(1.0 / spec.size, 0.6, 1.7) * randf_range(0.85, 1.15)
+## Voices that were a person's: pitched by little, whatever the body's size, so they stay a person's.
+const HUMAN_CRIES := ["unlit_death", "pain_human", "hollow_death"]
+
+func _cry(sound: String, vol := 0.0, human := false) -> void:
+	var pitch: float = (clampf(1.0 / spec.size, 0.6, 1.7) if not human else 1.0) * randf_range(0.85, 1.15) * (1.0 if not human else 0.97)
 	level.sfx(sound, vol, global_position, pitch)
 
 
@@ -1350,7 +1353,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 
 ## The howler's cry: it hurts what hears it close, and the forms near it come on faster a while.
 func _howl(p: Node3D) -> void:
-	level.sfx("roar", 2, global_position, 1.35)
+	level.sfx("howl", 2, global_position, randf_range(0.96, 1.04))   # its scream rings about 1.4 s, the act's length
 	_sculpt_act(1.4)   # its head thrown forward, the jaw dropped
 	head.set_flash(1.0)
 	var d := global_position.distance_to(p.global_position)
@@ -2536,6 +2539,37 @@ static var dust_shown := 0   ## (for the tests)
 
 
 ## A blow rocks the body away from where it came from: harder for a hard blow, little for the great ones.
+## The sound of a blow going home, by what the form is: a beast yelps, a heavy one grunts from its chest, one of
+## the Unlit lets out a stifled breath (they never shout). The hollow, the swarms and the things of light and
+## iron have no voice to hurt. At most one every 0.6 to 1.1 s, and not every blow, so a burst of fire doesn't
+## make a chorus.
+const PAIN_CRY := {"rusher": "pain_beast", "howler": "pain_beast", "lurker": "pain_beast", "elite": "pain_beast",
+	"spitter": "pain_beast", "serpent": "pain_beast", "lampeater": "pain_beast", "idol": "pain_brute",
+	"brute": "pain_brute", "colossus": "pain_brute", "warden": "pain_brute", "stranger": "pain_brute",
+	"unlit_brute": "pain_human",
+	"unlit_gun": "pain_human", "unlit_blade": "pain_human", "unlit_mark": "pain_human", "unlit_flame": "pain_human"}
+var _pain_at := 0   ## when it may cry out again (ms)
+static var pains_heard := 0   ## (for the check)
+
+func _pain(amount: float) -> void:
+	var c: String = PAIN_CRY.get(kind, "")
+	if c == "" or amount < 3.0 or boss != "" or Time.get_ticks_msec() < _pain_at or randf() > 0.75:
+		return
+	_pain_at = Time.get_ticks_msec() + randi_range(600, 1100)
+	pains_heard += 1
+	_cry(c, -3.0 if c != "pain_human" else -1.0, c in HUMAN_CRIES)
+
+
+## The breath behind a blow or a grab: the Unlit's stifled, the Hollowed's a groan, the rest a growl.
+func _effort(vol: float) -> void:
+	if kind.begins_with("unlit"):
+		_cry("pain_human", vol, true)
+	elif kind in ["hollow", "drowned", "colossus"]:
+		_cry("troll", vol)
+	else:
+		_cry("growl_%d" % (randi() % 3), vol)
+
+
 func flinch(amount: float, from_dir: Vector3) -> void:
 	if kind in ["saucer"] or from_dir.length() < 0.01:
 		return
@@ -2587,6 +2621,8 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		# The blow is sent to the host, who alone decides whether the form is undone
 		Net.hit(net_id, raw, from_dir, harm_kind, harm_head, harm_pierce, harm_heavy)
 		_flash = 1.0 if full else 0.3
+		if full and not plated:
+			_pain(raw)
 		return full and not plated
 	if not full:
 		amount *= 0.12
@@ -2612,6 +2648,8 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		_alarm(by.global_position if by else global_position)
 	hp -= amount
 	_flash = 1.0 if full else 0.3
+	if full and hp > 0.0:
+		_pain(amount)   # (a killing blow has its last cry instead)
 	if kind == "rusher":
 		_stalk_go = true   # struck, it stops circling
 	if kind == "howler" and not _howl_fled and hp > 0.0 and hp < max_hp * 0.5:
@@ -2620,7 +2658,7 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		_howl_flee_t = 4.0
 		_howl_cd = 0.0
 		level.noise(global_position, 45.0)
-		level.sfx("roar", 4, global_position, 1.5)
+		level.sfx("howl", 5, global_position, 1.12)
 	# Heavy forms barely give ground unless the blow is a heavy one; they slow under fire instead
 	var heavy_blow := amount >= 60.0 or harm_kind == "blast" or harm_arm == "hand_cannon"   # the hand cannon staggers even the heavy
 	var steady := kind in ["idol", "brute", "elite"]
@@ -2956,15 +2994,16 @@ static func _blot_tex() -> Texture2D:
 	return _blot
 
 
-## Each kind's last sound as it falls, from the creature sounds the game already has, so a fight can be
-## followed by ear: a rusher shrieks, a brute groans like a troll, the hollow whisper out. Kinds not here
-## (bursting, burning out, falling from the sky) end in their own way.
-const LAST_CRY := {"rusher": "shriek", "howler": "shriek", "spitter": "hiss", "serpent": "hiss",
+## Each kind's last sound as it falls, so a fight can be followed by ear: a rusher's shriek breaks and falls
+## away, a brute groans, the Unlit cry out low and choked (they never shout), the Hollowed let out the pilgrim's
+## long moan, the hollow keepers whisper out. Kinds not here (bursting, burning out, falling from the sky) end
+## in their own way. (The voices: tools/make_mob_voices.py.)
+const LAST_CRY := {"rusher": "death_shriek", "howler": "death_shriek", "spitter": "hiss", "serpent": "hiss",
 	"spider": "spider_hiss", "swarm": "critter", "mite": "critter", "lurker": "screech", "elite": "roar",
-	"brute": "troll", "unlit_brute": "troll", "colossus": "troll", "lampeater": "growl", "unseen": "unseen_scream",
-	"unlit_gun": "growl", "unlit_blade": "growl", "unlit_mark": "growl", "unlit_flame": "growl", "saltrifle": "growl",
+	"brute": "troll", "unlit_brute": "unlit_death", "colossus": "troll", "lampeater": "growl", "unseen": "unseen_scream",
+	"unlit_gun": "unlit_death", "unlit_blade": "unlit_death", "unlit_mark": "unlit_death", "unlit_flame": "unlit_death", "saltrifle": "growl",
 	"knight": "troll", "warden": "troll", "stranger": "growl",
-	"hollow": "whispers", "saltbone": "whispers", "drowned": "whispers", "deacon": "whispers", "vigil": "whispers"}
+	"hollow": "hollow_death", "saltbone": "whispers", "drowned": "hollow_death", "deacon": "whispers", "vigil": "whispers"}
 ## The last cries heard, by sound (for the check).
 static var last_cries := {}
 
@@ -3013,7 +3052,7 @@ func _last_cry() -> void:
 	if c == "":
 		return
 	last_cries[c] = int(last_cries.get(c, 0)) + 1
-	_cry(c, -5.0 if c != "whispers" else -2.0)
+	_cry(c, -5.0 if c != "whispers" else -2.0, c in HUMAN_CRIES)
 
 
 func die(slain: bool) -> void:
@@ -4270,8 +4309,6 @@ func _alarm(at: Vector3, call := true) -> void:
 	_last_known = at
 	_lost_t = 0.0
 	_show_mark("!")
-	if kind.begins_with("unlit"):
-		_cry("growl_%d" % (randi() % 3), -4)
 	if call:
 		for e in level.enemies:
 			if is_instance_valid(e) and e != self and e.get("_fb") != null and e.global_position.distance_to(global_position) < 22.0:
@@ -4640,10 +4677,10 @@ func _begin_move(m: String, k: float, dir: Vector3, reach := 0.0) -> void:
 		"lunge":
 			var lane := 8.0
 			level.shared("_w_warn", [global_position + dir * lane * 0.5, lane * 0.5, _wind_total, 1, atan2(dir.x, dir.z), spec.radius + 0.8])
-			_cry("growl_%d" % (randi() % 3), -2)
+			_effort(-2)
 		"grab":
 			_fb.act("holding-both", 1.0)
-			_cry("troll" if kind in ["hollow", "drowned", "colossus"] else "growl_%d" % (randi() % 3), -2)
+			_effort(-2)
 			_flash = 1.0
 		_:
 			_fb.act("attack-melee-right", 0.55 / maxf(_wind_total, 0.2))

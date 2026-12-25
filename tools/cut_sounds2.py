@@ -17,6 +17,8 @@ IMP = "kenney-Impact-Sounds/Audio/"
 RPG = "kenney-RPG-Audio/Audio/"
 UI = "kenney-Interface-Sounds/Audio/"
 
+# The forms' voices (growl_*, shriek_*, roar, screech) are now made by tools/make_mob_voices.py, so they are kept here
+# only as a record and skipped (MADE_ELSEWHERE): running this again would put the older, shorter cuts back.
 # name: ([source files], most seconds per take, loudness to match: the old file, or a level in dB)
 SOUNDS = {
 	# Creatures
@@ -59,7 +61,10 @@ def loudest(x):
 	return 20 * np.log10(np.sqrt((x[:n * w].reshape(n, w) ** 2).mean(1)).max() + 1e-9)
 
 
+MADE_ELSEWHERE = {"roar", "screech", "growl_0", "growl_1", "growl_2", "shriek_0", "shriek_1", "shriek_2", "shriek_3"}
 for name, (srcs, length, match) in SOUNDS.items():
+	if name in MADE_ELSEWHERE:
+		continue
 	old = os.path.join(OUT, match)
 	target = loudest(decode(old)) if isinstance(match, str) else float(match)
 	for i, src in enumerate(srcs):
