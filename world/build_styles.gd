@@ -60,7 +60,10 @@ static func learned(w, s: String) -> bool:
 	var town: String = STYLES[s].town
 	if w.flags.has("ways_" + town):
 		return true
-	return w.get("town_roads") != null and w.town_roads.safety_of(town) >= LEARN_AT
+	if w.get("town_roads") != null and w.town_roads.safety_of(town) >= LEARN_AT:
+		w.flags["ways_" + town] = true   # (kept from now on, though the roads grow worse: a save from before the flag)
+		return true
+	return false
 
 
 ## The ways this world has learned, in the build menu's order.

@@ -75,7 +75,7 @@ func _build_settlement(k: String) -> void:
 	fire.position = c + Vector3(0, 0.2, 0)
 	w.add_child(fire)
 	w.settle_nodes[k] = {"center": c, "fire": fire, "light": fl}
-	_smoke(c + Vector3(0, 1.0, 0))
+	_smoke(c + Vector3(0, 1.0, 0), true)   # (the hearth burns all day: the town's mark across the waste)
 	var lbl := w.label3d(s.name, c + Vector3(0, 6.5, 0), 1.2, Color(0.95, 0.85, 0.65), 0.0, true)
 	lbl.visibility_range_end = 70.0
 	# Its people
@@ -87,7 +87,7 @@ func _build_settlement(k: String) -> void:
 
 
 ## A column of smoke over a hearth, seen from far across the waste.
-func _smoke(at: Vector3) -> void:
+func _smoke(at: Vector3, always := false) -> void:
 	var p := CPUParticles3D.new()
 	p.amount = 40
 	p.lifetime = 22.0
@@ -128,6 +128,8 @@ func _smoke(at: Vector3) -> void:
 	gp.position = at
 	w.add_child(gp)
 	var works: bool = at.y - float(w.terrain.height_at(at.x, at.z)) > 9.0 if w.get("terrain") else false
+	if always:   # a hearth or a spring: never turned off by the hour
+		return
 	_smokes.append([gp, works, randf_range(-0.4, 0.4)])
 	gp.emitting = smoke_on(float(w.clock), works, 0.0)
 
@@ -716,7 +718,7 @@ func _window_panes(n: Node3D) -> MeshInstance3D:
 		var hy := Vector3(0, sz.y * 0.5, 0)
 		var q := [o - hx - hy, o + hx - hy, o + hx + hy, o - hx + hy]
 		st.set_normal(out)
-		for i in [0, 1, 2, 0, 2, 3]:
+		for i in [0, 2, 1, 0, 3, 2]:   # (front faces wind clockwise seen from outside, as WCityBlock._quad)
 			st.add_vertex(q[i])
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()

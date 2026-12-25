@@ -1199,7 +1199,7 @@ static func _spring_hall(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.
 	WTownKit.fb_box(fb, Vector3(2.0 * pw, 0.3, 2.0 * pd), Vector3(px, 0.15, 0))
 	if w._town_smokes < 3:
 		w._town_smokes += 1
-		w._smoke(n.position + Vector3(px, 0.5, 0).rotated(Vector3.UP, n.rotation.y))
+		w._smoke(n.position + Vector3(px, 0.5, 0).rotated(Vector3.UP, n.rotation.y), true)   # (a spring steams all day)
 	var sl := OmniLight3D.new()
 	sl.light_color = Color(1.0, 0.8, 0.55)
 	sl.light_energy = 1.0

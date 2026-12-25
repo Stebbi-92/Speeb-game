@@ -8,7 +8,7 @@ class Stub:
 	var _town_smokes := 3
 	func _ground_under(_n: Node3D, _local: Vector3) -> float:
 		return -0.25
-	func _smoke(_at: Vector3) -> void:
+	func _smoke(_at: Vector3, _always := false) -> void:
 		pass
 	## (the town's own furniture, as WTownBuild._furnish makes it)
 	func _furnish(n: Node3D, kind: String, pos: Vector3, yaw: float) -> StaticBody3D:
