@@ -48,7 +48,7 @@ Ammunition is made at a workbench (see [[Making]]). Each gun throws spent cases 
 - **Bullet drop.** Past about 25 metres a round falls. Shot and pistol rounds fall most, rifle rounds least. Rockets fall too.
 - **Hold your breath.** Behind a scope, hold Sprint (Shift) to steady it for a few seconds.
 - **Practice.** Each gun and the blade get better the more you hit with them, through ten ranks. A hit counts 1 and a kill 5; misses teach nothing, and practice never fades. With a gun you do not know, the kick is harder, loading is slower, a held burst climbs more, the first shot after a pause may flinch, and single-shot guns cannot be fired as fast. You start out knowing the shotgun and the pistol a little. Mastery is slow: a gun's first technique comes in an hour or two of use, the second after about ten hours, and Legend after about thirty.
-- **The hand, kind by kind.** Apart from each gun, your hand grows with each kind of gun: pistols, shotguns, rifles, automatics, heavy guns, and rockets and flame. A new hand's shots wander wide; hits with any gun of a kind steady every gun of that kind, and a quarter of all other shooting carries over. The Gun-work skills (press **K**) add one skill for each kind.
+- **The hand, kind by kind.** Apart from each gun, your hand grows with each kind of gun, through twenty ranks: pistols, shotguns, rifles, automatics, heavy guns, and rockets and flame. Every fifth rank gives that kind's guns a small gift (quicker loading, quicker to the eye, less kick, then a harder hit). A new hand's shots wander wide; hits with any gun of a kind steady every gun of that kind, and a quarter of all other shooting carries over. The Gun-work skills (press **K**) add one skill for each kind.
 
 ### Techniques
 

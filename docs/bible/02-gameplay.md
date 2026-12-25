@@ -272,6 +272,16 @@ The armoury is the camp piece where guns, blades and gun parts are made. It can 
 
 Far arms and far parts keep their own needs (a book, far materials) on top of the armoury. A locked row in the menu says which beacon opens it.
 
+### Ways of building
+
+A town teaches the fellowship its way of building the first time the roads about it are Safe, and the way is kept however the roads go after (Stefan, 25 December; in game since PR 108). A camp builds in rough timber; each of the 16 kit towns adds its own look, made from its town kit's walls, roofs and trim.
+
+- **What takes a look:** floors, walls, windows, doorways, doors, flat and pitched roofs, gable ends, low walls, railings and posts. X while building picks the look; E on a built piece gives it the chosen look for a quarter of its makings.
+- **A look is only a look.** Strength still comes from building up (timber to ice iron); a styled wall shows its step as a plinth along its foot.
+- **New frame pieces:** pitched roof (two back to back make a gabled roof), gable end, low wall, railing, post, and the iron fence in Defence.
+- **Fittings:** candle stand, Pawprint Stone (Speeb's pawprint in gold, makes a place snug), hanging lantern, chimney (smokes while a fire burns below), bell frame (rings at night when foes come within 40 paces), gargoyle, fountain and awning.
+- **Fittings learned from towns:** Cinderwick's chimney, the Lantern Well's hanging lantern, Mourner's Rest's bell frame, Gallowmere's gargoyle and Shadewell's awning come with that town's way. The rest open with the fires.
+
 ### Smelting (0.43)
 
 Iron that comes out of the ground must be smelted before it can be worked. Worked iron that people left behind does not.
@@ -530,7 +540,7 @@ What the last five releases put in the game, read from the release notes and the
 - **Rule 8, “failure still pays”, now has a cost beside it.** A fall in 0.42 hurts for a day, but it still pays: the wound teaches what killed you, the grave is a goal with a guard, and the healer and the inn are reasons to go to town. The guardrail: a fall must never cost the road (keys, tale items and named finds are never lost), only time, condition and comfort.
 - **Towns are the answer to the night.** Since 0.41, distance from a town is what makes a night dangerous. That gives the living-town work (section 15) its job in play: a town is where the night cannot reach, so its life is what the player is fighting to get back to.
 - **Mastery is a slow arc on the fastest loop.** The act (seconds) now carries a 100-hour arc of its own, gun by gun. A rusty gun after a fall touches that arc for a day and never takes it away.
-- **Each kind of gun has its own hand (0.43).** Until 0.43 one gun skill grew from every gun at once and was full within a few evenings, and a gun reached Legend in three or four hours of use. Now the hand is split by kind: pistols, shotguns, rifles, automatics (the SMG and machine gun), heavy guns (the belt gun and minigun), and rockets and flame. Shooting a kind steadies every gun of that kind, and a quarter of all other shooting carries over. A gun's first move (Seasoned) comes in the first hour or two with it, its second (Veteran) near hour 10, and Legend after about 30 hours with that one gun. The fifth skill tree, **Gun-work**, has one skill for each kind (Sidearm, Scattergun, Marksman, Steady Bursts, Strong Back, Sapper), so points follow the guns a pilgrim carries. Saves from before 0.43 keep every gun's rank and its moves.
+- **Each kind of gun has its own hand (0.43).** Until 0.43 one gun skill grew from every gun at once and was full within a few evenings, and a gun reached Legend in three or four hours of use. Now the hand is split by kind: pistols, shotguns, rifles, automatics (the SMG and machine gun), heavy guns (the belt gun and minigun), and rockets and flame. Shooting a kind steadies every gun of that kind, and a quarter of all other shooting carries over. Each kind climbs through twenty ranks (from Unsteady to Unerring): the tenth comes after about 16 hours with that kind and the twentieth after about 85, and every fifth rank brings a small gift (loading 5% quicker at 5, coming up to the eye 8% quicker at 10, 6% less kick at 15 and 5% harder blows at 20). A gun's first move (Seasoned) comes in the first hour or two with it, its second (Veteran) near hour 10, and Legend after about 30 hours with that one gun. The fifth skill tree, **Gun-work**, has one skill for each kind (Sidearm, Scattergun, Marksman, Steady Bursts, Strong Back, Sapper), so points follow the guns a pilgrim carries. Saves from before 0.43 keep every gun's rank and its moves; each kind's rank is counted again on the twenty-rank climb from the practice already had, so an old save can read a lower rank than it did.
 
 ## 15. The living world (rules for the overhaul)
 

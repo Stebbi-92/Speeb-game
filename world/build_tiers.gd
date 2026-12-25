@@ -8,16 +8,17 @@ class_name WBuildTiers
 ##   fires: the most beacons that have ever burned in this world (Wasteland.most_lit)
 ##   great: how many great ones have fallen in this world (any land; their lair flags)
 ##   flag:  a world flag, such as a book read
+##   town:  a town whose way of building the fellowship has learned (its roads made Safe, WBuildStyles)
 
 const RUNGS := [
 	{"name": "Cast out", "need": {}, "hour": 0,
-		"pieces": ["campfire", "torch", "bedroll", "chest", "bench", "armoury", "floor", "wall", "doorway", "door", "roof", "spikes", "furnace"]},
+		"pieces": ["campfire", "torch", "bedroll", "chest", "bench", "armoury", "floor", "wall", "doorway", "door", "roof", "spikes", "slope", "gable", "half_wall", "furnace"]},
 	{"name": "Restraint", "need": {"fires": 1}, "hour": 1,
-		"pieces": ["cookpot", "tent", "barrel", "window", "stairs", "stonewall", "table", "chair", "rug"]},
+		"pieces": ["cookpot", "tent", "barrel", "window", "stairs", "stonewall", "table", "chair", "rug", "railing", "pillar", "candles", "paw_stone"]},
 	{"name": "Humility", "need": {"fires": 2}, "hour": 5,
-		"pieces": ["bed", "shelf", "lamp", "floorlamp", "stove", "palisade", "brazier", "strongbox", "watchtower"]},
+		"pieces": ["bed", "shelf", "lamp", "floorlamp", "stove", "palisade", "brazier", "strongbox", "watchtower", "iron_fence"]},
 	{"name": "Bounty", "need": {"fires": 3}, "hour": 12,
-		"pieces": ["planter", "rack", "coop", "featherbed", "anvil", "banner", "barricade", "keepsake_shelf"]},
+		"pieces": ["planter", "rack", "coop", "featherbed", "anvil", "banner", "barricade", "keepsake_shelf", "fountain"]},
 	{"name": "The Swift Cast", "need": {"fires": 4}, "hour": 22,
 		"pieces": ["portal", "lamppost"]},
 	{"name": "A great one's trophy", "need": {"great": 1}, "hour": 8,
@@ -30,6 +31,12 @@ const RUNGS := [
 		"pieces": ["lens_lamp", "dome_barricade"]},
 	{"name": "The Long-Hearth", "need": {"fires": 8}, "hour": 92,
 		"pieces": ["far_hearth", "pelt_bed"]},
+	# The towns' fittings: each comes with the town's way of building, once its roads are Safe (WBuildStyles)
+	{"name": "Cinderwick's way", "need": {"town": "cinderwick"}, "hour": 3, "pieces": ["chimney"]},
+	{"name": "The Lantern Well's way", "need": {"town": "lanternwell"}, "hour": 6, "pieces": ["lantern"]},
+	{"name": "Mourner's Rest's way", "need": {"town": "mourners"}, "hour": 12, "pieces": ["bell"]},
+	{"name": "Gallowmere's way", "need": {"town": "gallowmere"}, "hour": 16, "pieces": ["gargoyle"]},
+	{"name": "Shadewell's way", "need": {"town": "shadewell"}, "hour": 70, "pieces": ["awning"]},
 ]
 
 ## Building walls, windows, doorways and floors up: [name, health x, cost, need]. Each step wants the
@@ -71,6 +78,8 @@ static func met(w, need: Dictionary) -> bool:
 		return false
 	if need.has("flag") and not w.flags.has(str(need.flag)):
 		return false
+	if need.has("town") and not WBuildStyles.learned(w, str(need.town)):
+		return false
 	return true
 
 
@@ -84,6 +93,8 @@ static func need_text(need: Dictionary) -> String:
 		parts.append("Fell a great one" if g == 1 else "Fell %d great ones" % g)
 	if need.has("flag"):
 		parts.append("Read %s" % Items.iname(str(need.flag)))
+	if need.has("town"):
+		parts.append("Make the roads about %s safe" % WBuildStyles.town_name(str(need.town)))
 	return " and ".join(parts) if not parts.is_empty() else ""
 
 

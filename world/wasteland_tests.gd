@@ -985,6 +985,190 @@ func debug_slotdrag() -> void:
 	get_tree().quit()
 
 
+## Testing aid: ways of building (WBuildStyles). A new world builds only in the camp's timber; Safe roads about
+## Cinderwick teach its way and open its chimney; pieces are built in a look, given another, built up keeping
+## it, and come back through a save in it; the new frame pieces and fittings stand; every look of every piece
+## makes a mesh; a pitched roof counts as a roof for a snug camp.
+func debug_buildstyles() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	flags["most_lit"] = 4
+	inv.from_data([])
+	give([["wood", 200], ["stone", 160], ["scrap", 40], ["oil", 10], ["cloth", 20], ["bone", 6], ["red_iron", 4], ["obsidian", 4], ["salt_crystal", 2]])
+	var fresh: bool = WBuildStyles.known(self) == ["camp"] and not WBuildTiers.open(self, "chimney")
+	town_roads._w_safety("cinderwick", 60 - town_roads.safety_of("cinderwick"), "")
+	var learned: bool = "cinderwick" in WBuildStyles.known(self) and flags.has("ways_cinderwick") and WBuildTiers.open(self, "chimney")
+	town_roads.safety["cinderwick"] = 10   # the way is kept when the roads slip back
+	var kept: bool = WBuildStyles.learned(self, "cinderwick")
+	var f: Vector3 = -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var c0: Vector3 = player.global_position + f * 14.0
+	var ci := floori(c0.x / WBuilder.GRID)
+	var cj := floori(c0.z / WBuilder.GRID)
+	var g := WBuilder.GRID
+	var gy: float = terrain.height_at((ci + 0.5) * g, (cj + 0.5) * g)
+	var newest := func(k: String) -> int:
+		var best := -1
+		for pid in pieces:
+			if pieces[pid].kind == k:
+				best = maxi(best, int(pid))
+		return best
+	# A little house in Cinderwick's way: a floor, three walls and a doorway, a pitched roof and a gable end
+	builder._rq_build(1, "floor", Vector3((ci + 0.5) * g, gy, (cj + 0.5) * g), 0.0, 1.0, null, "cinderwick")
+	await get_tree().create_timer(0.2).timeout
+	var fl: int = newest.call("floor")
+	var base: float = pieces[fl].pos.y
+	builder._rq_build(1, "wall", Vector3((ci + 0.5) * g, base, cj * g), 0.0, 1.0, null, "cinderwick")
+	builder._rq_build(1, "doorway", Vector3((ci + 0.5) * g, base, (cj + 1) * g), 0.0, 1.0, null, "cinderwick")
+	builder._rq_build(1, "window", Vector3(ci * g, base, (cj + 0.5) * g), PI * 0.5, 1.0, null, "cinderwick")
+	builder._rq_build(1, "wall", Vector3((ci + 1) * g, base, (cj + 0.5) * g), PI * 0.5, 1.0, null, "camp")
+	builder._rq_build(1, "slope", Vector3((ci + 0.5) * g, base + 3.0, (cj + 0.5) * g), 0.0, 1.0, null, "cinderwick")
+	builder._rq_build(1, "gable", Vector3(ci * g, base + 3.0, (cj + 0.5) * g), PI * 0.5, 1.0, null, "cinderwick")
+	builder._rq_build(1, "campfire", Vector3((ci + 0.5) * g, base + 0.15, (cj + 0.5) * g), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	var styled := 0
+	for k in ["floor", "wall", "doorway", "window", "slope", "gable"]:
+		var pid: int = newest.call(k)
+		if pid >= 0 and str(pieces[pid].get("style", "")) == "cinderwick" or (k == "wall" and pid >= 0):
+			var mis: Array = pieces[pid].node.find_children("*", "MeshInstance3D", true, false)
+			if not mis.is_empty() and (mis[0] as MeshInstance3D).mesh != null and (mis[0] as MeshInstance3D).mesh.get_surface_count() >= 1:
+				styled += 1
+	var fire: int = newest.call("campfire")
+	_w_fuel(fire, world_hours() + 10.0)
+	_snug.clear()
+	var snug: bool = snug_fire(fire)
+	# Give the camp wall Cinderwick's look, for a quarter of its makings; then build it up, keeping the look
+	var cw: int = -1
+	for pid in pieces:
+		if pieces[pid].kind == "wall" and str(pieces[pid].get("style", "")) == "camp":
+			cw = pid
+	builder.style = "cinderwick"
+	var wood0: int = inv.count("wood")
+	var tip: bool = builder._restyles(cw)
+	var restyled: bool = builder.restyle_pid(cw, "cinderwick")
+	await get_tree().create_timer(0.2).timeout
+	restyled = restyled and str(pieces[cw].style) == "cinderwick" and wood0 - inv.count("wood") == int(WBuildStyles.restyle_cost("wall").wood)
+	var barred: bool = not builder.restyle_pid(cw, "kiln")   # not learned
+	var up: bool = builder.upgrade_pid(cw)
+	await get_tree().create_timer(0.2).timeout
+	up = up and int(pieces[cw].get("tier", 0)) == 1 and str(pieces[cw].style) == "cinderwick"
+	# The new pieces and fittings, built where a pilgrim would set them
+	var side: Vector3 = f.cross(Vector3.UP)
+	var made := []
+	var news := ["half_wall", "railing", "pillar", "iron_fence", "candles", "paw_stone", "lantern", "chimney", "bell", "gargoyle", "fountain", "awning"]
+	for i in news.size():
+		var p: Vector3 = player.global_position + f * 30.0 + side * (i - 6) * 4.0
+		p.y = terrain.height_at(p.x, p.z)
+		var k: String = news[i]
+		if k in WBuilder.EDGE_KINDS:
+			p = Vector3((floori(p.x / g) + 0.5) * g, p.y, roundf(p.z / g) * g)
+		elif k == "pillar":
+			p = Vector3(roundf(p.x / g) * g, p.y, roundf(p.z / g) * g)
+		var before: int = pieces.size()
+		builder._rq_build(1, k, p, 0.0)
+		await get_tree().create_timer(0.1).timeout
+		if pieces.size() == before + 1:
+			made.append(k)
+	# Through a save: every piece comes back in its look and step
+	var d: Dictionary = world_data()
+	var before_s := {}
+	for pid in pieces:
+		before_s[pid] = [pieces[pid].kind, str(pieces[pid].get("style", "camp")), int(pieces[pid].get("tier", 0))]
+	for pid in pieces.keys():
+		builder._w_piece_gone(pid)
+	await get_tree().create_timer(0.3).timeout
+	for pid in d.pieces:
+		var p: Array = d.pieces[pid]
+		builder._w_piece(int(pid), p[0], p[1], p[2], p[3], str(p[5].get("style", "camp")))
+		if int(p[5].get("tier", 0)) > 0:
+			builder._w_tier(int(pid), int(p[5].tier), float(p[3]))
+	var saved := pieces.size() == before_s.size()
+	for pid in before_s:
+		saved = saved and pieces.has(pid) and [pieces[pid].kind, str(pieces[pid].get("style", "camp")), int(pieces[pid].get("tier", 0))] == before_s[pid]
+	# Every look of every piece that takes one makes a mesh
+	var meshes := 0
+	var want := 0
+	for st in WBuildStyles.ORDER:
+		for k in WBuildStyles.KINDS:
+			if not WBuildStyles.drawn_here(k, st):
+				continue
+			want += 1
+			var am := WBuildStyles.mesh(self, st, k, 1, true, _m.stone)
+			if am != null and am.get_surface_count() >= 1:
+				meshes += 1
+	print("BUILDSTYLES fresh=%s learned=%s kept=%s styled=%d/6 snug=%s tip=%s restyled=%s barred=%s up=%s made=%d/%d %s saved=%s meshes=%d/%d" % [
+		fresh, learned, kept, styled, snug, tip, restyled, barred, up, made.size(), news.size(), made, saved, meshes, want])
+	get_tree().quit()
+
+
+## Testing aid for screenshots (call=debug_view_styles): a small house in each of six ways of building, in a row
+## before you, gabled, with the fittings beside them. Saves user://shot_0.png (the row) and shot_1.png (close).
+func debug_view_styles(first := 0) -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	clock = 10.0
+	flags["most_lit"] = 4
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	var looks: Array = WBuildStyles.ORDER.slice(first, first + 6)
+	var f: Vector3 = -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized() if absf(f.z) < absf(f.x) else Vector3(0, 0, signf(f.z))
+	f = Vector3(signf(f.x), 0, 0) if absf(f.x) > absf(f.z) else Vector3(0, 0, signf(f.z))
+	var g := WBuilder.GRID
+	var o: Vector3 = player.global_position + f * 18.0
+	var oi := floori(o.x / g)
+	var oj := floori(o.z / g)
+	var gy: float = terrain.height_at(o.x, o.z)
+	for n in looks.size():
+		var st: String = looks[n]
+		var ci := oi + (n - 3) * 4
+		var cj := oj
+		var y := ceilf(gy * 4.0) / 4.0 + 0.5
+		for dj in 2:
+			builder._rq_build(1, "floor", Vector3((ci + 0.5) * g, y, (cj + dj + 0.5) * g), 0.0, 1.0, null, st)
+		await get_tree().create_timer(0.1).timeout
+		var b := y
+		builder._rq_build(1, "doorway", Vector3((ci + 0.5) * g, b, cj * g), 0.0, 1.0, null, st)
+		builder._rq_build(1, "wall", Vector3((ci + 0.5) * g, b, (cj + 2) * g), 0.0, 1.0, null, st)
+		for dj in 2:
+			builder._rq_build(1, "window" if dj == 0 else "wall", Vector3(ci * g, b, (cj + dj + 0.5) * g), PI * 0.5, 1.0, null, st)
+			builder._rq_build(1, "wall" if dj == 0 else "window", Vector3((ci + 1) * g, b, (cj + dj + 0.5) * g), PI * 0.5, 1.0, null, st)
+		await get_tree().create_timer(0.1).timeout
+		builder._rq_build(1, "slope", Vector3((ci + 0.5) * g, b + 3.0, (cj + 0.5) * g), 0.0, 1.0, null, st)
+		builder._rq_build(1, "slope", Vector3((ci + 0.5) * g, b + 3.0, (cj + 1.5) * g), PI, 1.0, null, st)
+		for x in [ci, ci + 1]:
+			builder._rq_build(1, "gable", Vector3(x * g, b + 3.0, (cj + 0.5) * g), -PI * 0.5, 1.0, null, st)
+			builder._rq_build(1, "gable", Vector3(x * g, b + 3.0, (cj + 1.5) * g), PI * 0.5, 1.0, null, st)
+		builder._rq_build(1, "door", Vector3((ci + 0.5) * g, b, cj * g), 0.0, 1.0, null, st)
+		builder._rq_build(1, "half_wall", Vector3((ci + 0.5) * g, b, (cj - 1) * g), 0.0, 1.0, null, st)
+		builder._rq_build(1, "pillar", Vector3(ci * g, b, (cj - 1) * g), 0.0, 1.0, null, st)
+		await get_tree().create_timer(0.1).timeout
+	# the fittings in a row before the houses
+	var fits := ["candles", "paw_stone", "lantern", "chimney", "bell", "gargoyle", "fountain", "awning", "iron_fence"]
+	for i in fits.size():
+		var p := Vector3((oi + (i - 4) * 2.5) * g, 0, (oj - 3) * g)
+		p.y = terrain.height_at(p.x, p.z)
+		builder._rq_build(1, fits[i], p, PI)
+	await get_tree().create_timer(10.0).timeout
+	var c := Vector3((oi + 0.5) * g, gy + 2.0, (oj + 1) * g)
+	var eye: Vector3 = c - Vector3(0, 0, 1) * 34.0 + Vector3(-8.0, 0, 0)
+	eye.y = terrain.height_at(eye.x, eye.z) + 0.2
+	player.place(eye, atan2(-(c - eye).x, -(c - eye).z))
+	player.pitch = -0.08
+	await builder._snap(0)
+	var c2 := Vector3((oi - 3 * 4 + 0.5) * g, gy + 2.0, (oj + 1) * g)
+	var eye2: Vector3 = c2 + Vector3(-9.0, 0, -11.0)
+	eye2.y = terrain.height_at(eye2.x, eye2.z) + 0.2
+	player.place(eye2, atan2(-(c2 - eye2).x, -(c2 - eye2).z))
+	player.pitch = -0.05
+	await builder._snap(1)
+	get_tree().quit()
+
+
 ## Testing aid: while building, the pack key opens the pieces at the group of the piece in hand.
 func debug_buildmenu() -> void:
 	while not ready_world:
@@ -2234,7 +2418,12 @@ func debug_gunskill() -> void:
 	var bonus: float = WSkills.shot_spread(lv1)
 	print("GUNSKILL start=%d top=%d wider=%s steadier=%s blade_free=%s top_mult=%.2f text=%s" % [lv0, lv1, s0 > s1 * 1.3, a0 > a1 * 1.25,
 			not ArmsDB.GUNS.has("blade"), bonus, WSkills.shot_text(lv0, kind)])
-	print("GUNSKILL kinds=%d all_kinded=%s carried=%s apart=%s gun=%s kind=%s" % [WSkills.KINDS.size(), all_kinded, carried, apart, g, kind])
+	# Every fifth rank's gift (0.44): at the top, all four are had, and the gun in hand shows them
+	var kg: Dictionary = skills.kind_gifts(g)
+	var gifts: bool = WSkills.KIND_GIFTS.size() == 4 and kg.reload < 1.0 and kg.aim > 1.0 and kg.kick < 1.0 and kg.dmg > 1.0 \
+		and skills.kind_gifts("blade").dmg == 1.0
+	print("GUNSKILL kinds=%d all_kinded=%s carried=%s apart=%s gifts=%s names=%s gun=%s kind=%s" % [WSkills.KINDS.size(), all_kinded, carried, apart, gifts,
+		WSkills.SHOT_RANKS.size() == WSkills.SHOT_MAX + 1, g, kind])
 	get_tree().quit()
 
 
@@ -2276,9 +2465,13 @@ func debug_pacing() -> void:
 	var m3: float = WSkills.use_need(3) / per_h
 	var m6: float = WSkills.use_need(6) / per_h
 	var m9: float = WSkills.use_need(WSkills.USE_MAX) / per_h
+	# A kind (0.44): twenty ranks, the first within the first hour, the top a climb of most of the road
+	var k1: float = WSkills.shot_need(1) / per_h
+	var k10: float = WSkills.shot_need(10) / per_h
 	var k9: float = WSkills.shot_need(WSkills.SHOT_MAX) / per_h
-	var m_ok: bool = m3 > 0.5 and m3 < 3.0 and m6 > 6.0 and m6 < 16.0 and m9 > 20.0 and m9 < 60.0 and k9 > m9
-	bits.append("mastery seasoned=%.1fh veteran=%.1fh legend=%.1fh kind_top=%.1fh ok=%s" % [m3, m6, m9, k9, m_ok])
+	var m_ok: bool = m3 > 0.5 and m3 < 3.0 and m6 > 6.0 and m6 < 16.0 and m9 > 20.0 and m9 < 60.0 and WSkills.SHOT_MAX == 20 \
+		and k1 < 0.5 and k10 > 10.0 and k10 < 25.0 and k9 > 70.0 and k9 < 120.0 and k9 > 2.0 * m9
+	bits.append("mastery seasoned=%.1fh veteran=%.1fh legend=%.1fh kind_10=%.1fh kind_top=%.1fh ok=%s" % [m3, m6, m9, k10, k9, m_ok])
 	all = all and m_ok
 	# A save from before 0.43 keeps each gun's rank (and so its moves), and its level, which may now rise past 42
 	var old := WSkills.new()
@@ -2289,7 +2482,14 @@ func debug_pacing() -> void:
 	kept = kept and again.use == old.use
 	old.gain(WSkills.need(42))
 	kept = kept and old.level == 43 and old.points == 1
-	bits.append("old_save kept=%s" % kept)
+	# A save from 0.43, when a kind had nine ranks: ranked on the twenty from the practice it has (Stefan: the old
+	# points are a smaller part of the longer climb), and its guns' own ranks untouched
+	var o43 := WSkills.new()
+	var pts43: int = int(round(20.0 * pow(6, 2.9))) + 5   # rank 6 of 9 under 0.43's curve
+	o43.from_data({"level": 20, "pace": 2, "use": {"shotgun": pts43}})
+	var steady: bool = o43.shot_level("shotguns") == 8 and o43.use.shotgun == pts43
+	kept = kept and steady
+	bits.append("old_save kept=%s kinds_rescaled=%s" % [kept, steady])
 	all = all and kept
 	# Gun-work: each skill works only with its own kind
 	var gw := WSkills.new()
@@ -2599,6 +2799,9 @@ func debug_skillshot() -> void:
 	award("beacon", 6.0)
 	for id in ["hardy", "hardy", "steady_hand", "scattergun", "sidearm"]:
 		skills.learn(id)
+	if OS.get_environment("SHOT_SCALE") != "":   # one of the menu sizes, by its place in Game.UI_SCALES
+		Game.ui_scale = clampi(int(OS.get_environment("SHOT_SCALE")), 0, Game.UI_SCALES.size() - 1)
+		Game.apply_display()
 	ui.open_skills()
 	if OS.get_environment("SHOT_OUT") != "":   # a picture of the page, with all five trees (0.43)
 		await get_tree().create_timer(2.0).timeout
@@ -18419,6 +18622,62 @@ func debug_kitstream() -> void:
 		await get_tree().create_timer(0.25).timeout
 	set_process(true)
 	print("KITSTREAM far_off=%s hesk_on=%s fewer=%s back=%s white=%s" % [far_off, hesk_on, held < all, back, wall.albedo_color == Color.WHITE])
+	get_tree().quit()
+
+
+## Testing aid (call=debug_skillfit): the skills page at every menu size. All five trees sit inside the frame
+## and the frame on a 16:9 screen; every word of a skill lies within its card, every line is as tall and as wide
+## as its words need (nothing cut or clipped), and the words of one card never run into the next.
+func debug_skillfit() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	award("beacon", 6.0)
+	for id in ["hardy", "hardy", "steady_hand", "scattergun", "sidearm"]:
+		skills.learn(id)
+	var all_ok := true
+	for sc in Game.UI_SCALES.size():
+		Game.ui_scale = sc
+		Game.apply_display()
+		ui.close_all()
+		ui.open_skills()
+		for i in 4:
+			await get_tree().process_frame
+		var vr := get_viewport().get_visible_rect()
+		var vp := Rect2(Vector2.ZERO, Vector2(vr.size.x, vr.size.x * 9.0 / 16.0))
+		var fr: Rect2 = ui._frame.get_global_rect()
+		var fits := fr.size.x <= vp.size.x + 1.0 and fr.size.y <= vp.size.y + 1.0
+		var cut := 0
+		var spill := 0
+		var trees := 0
+		var cards := 0
+		var body: Rect2 = ui._body.get_global_rect()
+		for c in ui._frame.find_children("*", "Control", true, false):
+			if c.has_meta("tree"):
+				trees += 1
+				var tr: Rect2 = (c as Control).get_global_rect()
+				if tr.position.x < body.position.x - 1.0 or tr.end.x > body.end.x + 1.0:
+					spill += 1
+					print("SKILLFIT tree out %s %s in %s" % [c.get_meta("tree"), tr, body])
+			if not c.has_meta("skill"):
+				continue
+			cards += 1
+			var hr: Rect2 = (c as Control).get_global_rect()
+			for l in (c as Node).find_children("*", "Label", true, false):
+				var lr: Rect2 = (l as Label).get_global_rect()
+				var need: Vector2 = (l as Label).get_minimum_size()
+				var wraps: bool = (l as Label).autowrap_mode != TextServer.AUTOWRAP_OFF
+				var short := need.y > lr.size.y + 1.0 or (not wraps and need.x > lr.size.x + 1.0)
+				var outside := not hr.grow(1.0).encloses(lr)
+				if short or outside:
+					cut += 1
+					print("SKILLFIT cut %s \"%s\" %s need %s in %s" % [c.get_meta("skill"), (l as Label).text, lr, need, hr])
+		var ok := fits and cut == 0 and spill == 0 and trees == WSkills.TREES.size() and cards > 20
+		all_ok = all_ok and ok
+		print("SKILLFIT scale=%s fits=%s trees=%d cards=%d cut=%d spill=%d ok=%s" % [Game.UI_SCALES[sc], fits, trees, cards, cut, spill, ok])
+	ui.close_all()
+	Game.ui_scale = 1
+	Game.apply_display()
+	print("SKILLFIT all=%s" % all_ok)
 	get_tree().quit()
 
 

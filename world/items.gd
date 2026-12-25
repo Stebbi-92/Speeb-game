@@ -434,11 +434,29 @@ const PIECES := {
 	"dome_barricade": {"name": "Dome-steel Barricade", "group": "Defence", "cost": {"dome_steel": 3, "scrap": 6, "stone": 4}, "hp": 2000.0, "text": "Curved plate cut from a dome, on a floor's edge. Nearly twice as tough as an iron-bound barricade, and its edges cut what presses on it."},
 	"far_hearth": {"name": "Long-Hearth", "group": "Home", "cost": {"stone": 16, "ice_iron": 3, "steppe_horn": 1, "wood": 6}, "hp": 900.0, "ward": 30.0, "text": "A Frostmark long-fire of ice iron and stone, banked to burn for ever. Cook at it; it never wants wood, wards 30 paces, and a base with one is snugger by two."},
 	"pelt_bed": {"name": "Pelt Bed", "group": "Home", "cost": {"wood": 6, "white_pelt": 2, "wolf_pelt": 1, "steppe_horn": 1}, "hp": 220.0, "text": "A rider's bed of horn and far pelts. Sleep here: you wake here if you fall, and rested twenty minutes longer."},
+	# More of the frame (WBuildStyles draws them, in the camp's timber or a town's way)
+	"slope": {"name": "Pitched Roof", "group": "Frame", "cost": {"wood": 5}, "hp": 300.0, "text": "Sits on the walls and slopes up across its square; [R] turns it. Set two back to back for a gabled roof, and close each end with gable ends."},
+	"gable": {"name": "Gable End", "group": "Frame", "cost": {"wood": 4}, "hp": 300.0, "text": "Stands on a wall's top and closes the side of a pitched roof. [R] turns which end is high."},
+	"half_wall": {"name": "Low Wall", "group": "Frame", "cost": {"wood": 3}, "hp": 220.0, "text": "A wall to the waist, on a floor's edge, for a porch or a yard. You can shoot over it."},
+	"railing": {"name": "Railing", "group": "Frame", "cost": {"wood": 2}, "hp": 120.0, "text": "Posts and rails on a floor's edge, so nobody walks off a high floor."},
+	"pillar": {"name": "Post", "group": "Frame", "cost": {"wood": 3}, "hp": 260.0, "text": "A squared post on a corner of the grid, to hold up a porch roof."},
+	# Fittings: what makes a house look lived in, some of them learned from the towns
+	"candles": {"name": "Candle Stand", "group": "Fittings", "cost": {"scrap": 1, "oil": 1}, "hp": 40.0, "text": "Candles on an iron stand. A small light for a quiet room."},
+	"paw_stone": {"name": "Pawprint Stone", "group": "Fittings", "cost": {"stone": 6, "bone": 1}, "hp": 400.0, "text": "A smooth pale stone with Speeb's pawprint painted on it in gold. Makes a place snug."},
+	"lantern": {"name": "Hanging Lantern", "group": "Fittings", "cost": {"scrap": 2, "oil": 1}, "hp": 80.0, "text": "A lantern on an iron bracket, as the Lantern Well hangs them by its doors. A warm light that never wants wood."},
+	"chimney": {"name": "Chimney", "group": "Fittings", "cost": {"stone": 10, "wood": 2}, "hp": 400.0, "text": "A stone stack in Cinderwick's way, for a roof or a floor's corner. Smoke rises from it while a fire or a stove burns within ten paces."},
+	"bell": {"name": "Bell Frame", "group": "Fittings", "cost": {"wood": 6, "scrap": 4, "red_iron": 1}, "hp": 250.0, "text": "A bell on a timber frame, as at Mourner's Rest. At night it rings when foes come within 40 paces of it, and you hear it within 150."},
+	"gargoyle": {"name": "Gargoyle", "group": "Fittings", "cost": {"stone": 8, "obsidian": 1}, "hp": 300.0, "text": "A stone watcher for a roof's edge, carved in Gallowmere's dark way."},
+	"fountain": {"name": "Fountain", "group": "Fittings", "cost": {"stone": 14, "scrap": 2}, "hp": 600.0, "text": "Water in a round stone basin. Makes a place snug."},
+	"awning": {"name": "Awning", "group": "Fittings", "cost": {"cloth": 4, "wood": 3}, "hp": 150.0, "text": "Striped cloth on two poles, as over Shadewell's doors. What stands under it keeps out of the rain and the sun."},
+	"iron_fence": {"name": "Iron Fence", "group": "Defence", "cost": {"scrap": 4, "stone": 2}, "hp": 500.0, "text": "Iron railings on a stone kerb, on a floor's edge. You can see and shoot through it."},
 }
 const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "bench", "armoury", "anvil", "furnace", "planter", "rack", "coop", "featherbed", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall",
 	"floor", "wall", "window", "doorway", "door", "roof", "stairs", "stonewall", "spikes", "palisade", "barricade", "watchtower",
-	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "keepsake_shelf", "banner", "lens_lamp", "dome_barricade", "far_hearth", "pelt_bed"]
-const GROUPS := ["Camp", "Frame", "Home", "Defence"]
+	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "keepsake_shelf", "banner", "lens_lamp", "dome_barricade", "far_hearth", "pelt_bed",
+	"slope", "gable", "half_wall", "railing", "pillar", "iron_fence",
+	"candles", "paw_stone", "lantern", "chimney", "bell", "gargoyle", "fountain", "awning"]
+const GROUPS := ["Camp", "Frame", "Home", "Fittings", "Defence"]
 
 ## The kit model that shows a thing: in the world (a quest's find, laid on its crate) and as its picture
 ## in the pack (see tools/icons.gd). [kit, model, tint]: a tint paints it the item's own colour.

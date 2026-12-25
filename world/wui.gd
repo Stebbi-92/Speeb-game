@@ -297,13 +297,14 @@ func _draw_skills() -> void:
 	top.add_child(_title("Skills"))
 	var lv := VBoxContainer.new()
 	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lv.custom_minimum_size.x = 280
 	lv.add_theme_constant_override("separation", 4)
-	lv.add_child(_label(("Level %d    %d of %d toward the next" % [s.level, s.xp, WSkills.need(s.level)]) if s.level < WSkills.MAX_LEVEL else "Level %d    Renown %d    %d of %d toward the next" % [s.level, s.renown, s.renown_xp, WSkills.RENOWN_STEP], 17, PALE))
+	lv.add_child(_flow(("Level %d    %d of %d toward the next" % [s.level, s.xp, WSkills.need(s.level)]) if s.level < WSkills.MAX_LEVEL else "Level %d    Renown %d    %d of %d toward the next" % [s.level, s.renown, s.renown_xp, WSkills.RENOWN_STEP], 17, PALE))
 	if s.level < WSkills.MAX_LEVEL and (s.renown > 0 or s.renown_xp > 0):
 		# Made in the far lands before the last level: half of what is earned there
-		lv.add_child(_label("Renown %d    %d of %d toward the next%s" % [s.renown, s.renown_xp, WSkills.RENOWN_STEP, "    " + s.title() if s.title() != "" else ""], 14, DIM))
+		lv.add_child(_flow("Renown %d    %d of %d toward the next%s" % [s.renown, s.renown_xp, WSkills.RENOWN_STEP, "    " + s.title() if s.title() != "" else ""], 14, DIM))
 	elif s.title() != "":
-		lv.add_child(_label("Called %s in the far towns" % s.title(), 14, DIM))
+		lv.add_child(_flow("Called %s in the far towns" % s.title(), 14, DIM))
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 6)
@@ -342,17 +343,19 @@ func _draw_skills() -> void:
 		_body.add_child(rr)
 	if s.points == 0:
 		_body.add_child(_label("Experience comes from kills, making, building and finding things, and from the beacons you light.", 15, DIM))
-	# Five trees side by side since 0.43 (Gun-work joined): the cards share the frame's width, and the page scrolls
-	# should a narrow card's lines wrap taller than the frame
+	# Five trees side by side since 0.43 (Gun-work joined): the cards share the frame's width, less room for the
+	# scroll bar, and the page scrolls should a narrow card's lines wrap taller than the frame. Every line wraps
+	# within its card and each card is as tall as its words, so nothing is cut short or runs over its neighbour.
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.add_child(sc)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(row)
-	var card_w := int(floor((1068.0 - 12.0 * (WSkills.TREES.size() - 1)) / WSkills.TREES.size()))
-	_skill_w = card_w - 26
+	var n := WSkills.TREES.size()
+	var card_w := int(floor((1068.0 - 16.0 - 12.0 * (n - 1)) / n))
 	for t in WSkills.TREES:
 		var tr: Dictionary = WSkills.TREES[t]
 		var card := PanelContainer.new()
@@ -364,38 +367,46 @@ func _draw_skills() -> void:
 		cs.set_content_margin_all(12)
 		card.add_theme_stylebox_override("panel", cs)
 		card.custom_minimum_size.x = card_w
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.set_meta("tree", t)
 		row.add_child(card)
 		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 5)
+		col.add_theme_constant_override("separation", 6)
 		card.add_child(col)
 		var hd := HBoxContainer.new()
-		hd.add_child(_label(tr.name, 22, GOLD))
-		var sp := _label("%d" % s.spent_in(t), 18, DIM)
-		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var nm := _label(tr.name, UiKit.BODY, GOLD)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hd.add_child(nm)
+		var sp := _label("%d" % s.spent_in(t), UiKit.LABEL, DIM)
+		sp.tooltip_text = "Points spent here"
+		sp.mouse_filter = Control.MOUSE_FILTER_PASS
 		hd.add_child(sp)
 		col.add_child(hd)
-		var tl := _label(tr.text, 12, DIM)
-		tl.clip_text = true
-		tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		tl.custom_minimum_size.x = card_w - 28
-		tl.tooltip_text = tr.text
-		col.add_child(tl)
+		col.add_child(_flow(tr.text, UiKit.SMALL, DIM))
 		for id in tr.skills:
 			col.add_child(_skill_card(id))
 
 
-var _skill_w := 232   ## how wide a skill's card is drawn, set by how many trees share the page
+## A label that wraps at word ends within whatever width its container gives it.
+func _flow(t: String, size: int, c: Color) -> Label:
+	var l := _wrap(t, size, c, 40)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
 
 
-func _skill_card(id: String) -> Button:
+## One skill: a button the size of its words. The button sits behind and draws the frame; the words lie over it in
+## a margin, so the card grows with however many lines its name, its text and what it waits on wrap onto.
+func _skill_card(id: String) -> Control:
 	var s: WSkills = w.skills
 	var sk: Dictionary = WSkills.SKILLS[id]
 	var r := s.rank(id)
 	var why := s.blocked(id)
 	var can := why == ""
+	var holder := MarginContainer.new()
+	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	holder.custom_minimum_size.y = 64
+	holder.set_meta("skill", id)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(_skill_w, 72)
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can else Control.CURSOR_ARROW
 	b.tooltip_text = sk.text + ("" if can else "\n" + why)
@@ -410,37 +421,35 @@ func _skill_card(id: String) -> Button:
 	b.add_theme_stylebox_override("hover", hs)
 	b.add_theme_stylebox_override("pressed", hs)
 	b.add_theme_stylebox_override("focus", hs)
+	b.pressed.connect(func(): _learn(id))
+	holder.add_child(b)
+	var pad := MarginContainer.new()
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_theme_constant_override("margin_left", 10)
+	pad.add_theme_constant_override("margin_right", 8)
+	pad.add_theme_constant_override("margin_top", 6)
+	pad.add_theme_constant_override("margin_bottom", 8)
+	holder.add_child(pad)
 	var v := VBoxContainer.new()
-	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	v.offset_left = 10
-	v.offset_right = -8
-	v.offset_top = 6
-	v.add_theme_constant_override("separation", 1)
+	v.add_theme_constant_override("separation", 2)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_child(v)
+	# The name wraps beside its rank pips, which keep their place at the top right
 	var h := HBoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(_label(sk.name, 17, PALE if (can or r > 0) else DIM))
+	h.add_theme_constant_override("separation", 6)
+	h.add_child(_flow(sk.name, UiKit.LABEL, PALE if (can or r > 0) else DIM))
 	var pips := ""
 	for i in int(sk.ranks):
 		pips += "●" if i < r else "○"
-	var pl := _label(pips, 14, GOLD if r > 0 else DIM)
-	pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var pl := _label(pips, UiKit.SMALL, GOLD if r > 0 else DIM)
+	pl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	h.add_child(pl)
 	v.add_child(h)
-	var tx := _label(sk.text, 12, Color(PALE, 0.8) if (can or r > 0) else Color(DIM, 0.8))
-	tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tx.custom_minimum_size.x = _skill_w - 22
-	v.add_child(tx)
-	var shows_why := not can and not why in [WSkills.MASTERED, WSkills.NO_POINTS]
-	if shows_why:
-		v.add_child(_label(why, 12, Color(0.85, 0.5, 0.4, 0.85)))
-	# Tall enough for its lines: a narrow card wraps the text onto more of them (about 6.6 px a letter at this size)
-	var lines := ceili(float(str(sk.text).length()) * 6.6 / maxf(60.0, _skill_w - 22.0))
-	b.custom_minimum_size.y = maxf(72.0, 30.0 + 18.0 * lines + (17.0 if shows_why else 0.0) + 8.0)
-	b.add_child(v)
-	b.pressed.connect(func(): _learn(id))
-	return b
+	v.add_child(_flow(sk.text, UiKit.SMALL, Color(PALE, 0.8) if (can or r > 0) else Color(DIM, 0.8)))
+	if not can and not why in [WSkills.MASTERED, WSkills.NO_POINTS]:
+		v.add_child(_flow(why, UiKit.SMALL, Color(0.85, 0.5, 0.4, 0.85)))
+	return holder
 
 
 func _learn(id: String) -> void:
@@ -664,6 +673,9 @@ func _input(e: InputEvent) -> void:
 		accept_event()
 	elif e.is_action_pressed("reload") and w.builder.active and _panel == null:
 		w.builder.turn()
+		accept_event()
+	elif e.is_action_pressed("swap_gun") and w.builder.active and _panel == null:
+		w.builder.next_style()
 		accept_event()
 	elif _panel_name in ["talk", "meet"] and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9 \
 			and is_instance_valid(_talk_keys) and _talk_keys.is_inside_tree():
@@ -1044,8 +1056,11 @@ func set_build_bar(k: String, sel: int) -> void:
 	var pc: Dictionary = Items.PIECES[k]
 	var prev: String = Items.PIECES[Items.PIECE_ORDER[w.builder.step(sel, -1)]].name
 	var next: String = Items.PIECES[Items.PIECE_ORDER[w.builder.step(sel, 1)]].name
-	_build_title.text = "%s" % pc.name
-	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a wall or floor: build it up to stone, then iron[/color][/center]" % [cost_bb(w.skills.cost(pc.cost)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact")]
+	var look := ""
+	if WBuildStyles.takes(k):
+		look = "    [%s] the look: %s" % [Game.key_text("swap_gun"), WBuildStyles.name_of(w.builder.style_for(k))]
+	_build_title.text = "%s" % pc.name if not WBuildStyles.takes(k) or w.builder.style_for(k) == "camp" else "%s, %s" % [pc.name, WBuildStyles.name_of(w.builder.style_for(k))]
+	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a wall or floor: build it up to stone, then iron%s[/color][/center]" % [cost_bb(w.skills.cost(pc.cost)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), look]
 
 
 # ------------------------------------------------------------------ the pack, and making things
@@ -2394,7 +2409,12 @@ func _shot_line(g: String) -> Control:
 	(row.get_child(0) as Label).custom_minimum_size.x = 140
 	(row.get_child(1) as ProgressBar).value = w.skills.shot_progress(kind)
 	(row.get_child(2) as Label).text = WSkills.shot_text(lv, kind)
-	row.tooltip_text = "Hitting with any gun of this kind steadies your hand for all of them, and a little for every other kind."
+	var tip := "Hitting with any gun of this kind steadies your hand for all of them, and a little for every other kind."
+	if kind != "":
+		# Every fifth rank's gift (0.44), marked once it is had
+		for gf in WSkills.KIND_GIFTS:
+			tip += "\n%s %s (rank %d): %s" % ["✓" if lv >= int(gf[0]) else "·", gf[1], int(gf[0]), gf[2]]
+	row.tooltip_text = tip
 	return row
 
 
@@ -5729,8 +5749,57 @@ func _draw_build_guide() -> void:
 		side.add_child(_wrap("Not yet: %s." % WBuildTiers.why(w, chosen), 16, LOCKED_C, 220))
 	_stat(side, "Strength", str(int(pcs.hp)), clampf(float(pcs.hp) / 900.0, 0.05, 1.0))
 	side.add_child(_cost_line(w.skills.cost(pcs.cost)))
+	if WBuildStyles.takes(chosen):
+		side.add_child(_style_box(chosen))
 	if chosen in WBuilder.UPGRADES:
 		side.add_child(_upgrade_box(chosen))
+
+
+## Under a frame piece in the build guide: the look it will be built in, with the ways learned to step through
+## (each town's way is learned when its roads are Safe), and what the rest wait on.
+func _style_box(k: String) -> Control:
+	var box := RichTip.new()
+	box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.mouse_default_cursor_shape = Control.CURSOR_HELP
+	box.tooltip_text = "Ways of building"
+	var known: Array = WBuildStyles.known(w)
+	var lines: Array = []
+	for st in WBuildStyles.ORDER:
+		var why := WBuildStyles.why(w, st)
+		if why == "":
+			lines.append("[color=#dccca8]%s[/color]  %s" % [WBuildStyles.name_of(st), WBuildStyles.STYLES[st].text])
+		else:
+			lines.append("[color=#8d877b]%s: %s[/color]" % [WBuildStyles.name_of(st), why])
+	box.bb = "\n".join(lines) + "\n[color=#9e988c][%s] while building changes the look. [%s] on a built piece gives it the look chosen, for a quarter of its makings.[/color]" % [Game.key_text("swap_gun"), Game.key_text("interact")]
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(v)
+	var head := _label("The look  (?)", UiKit.LABEL, GOLD)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(head)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var cur: String = w.builder.style_for(k)
+	var go := func(d: int):
+		w.builder.next_style(d)
+		_redraw()
+	var lb := _btn("‹", func(): go.call(-1), UiKit.BODY, PALE)
+	lb.disabled = known.size() <= 1
+	row.add_child(lb)
+	var nm := _label(WBuildStyles.name_of(cur), UiKit.LABEL, PALE)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(nm)
+	var rb := _btn("›", func(): go.call(1), UiKit.BODY, PALE)
+	rb.disabled = known.size() <= 1
+	row.add_child(rb)
+	v.add_child(row)
+	var t := _wrap("%d of %d ways learned. A town teaches its way when its roads are Safe." % [known.size(), WBuildStyles.ORDER.size()], UiKit.SMALL, DIM, 220)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(t)
+	return box
 
 
 ## The pieces the build guide lists: those of the chosen group, or with something typed, every piece
@@ -5832,6 +5901,19 @@ func set_upgrade_tip(k: String, t: int) -> void:
 	_up_sig = bb
 	_up_tip.text = "[center]%s[/center]" % bb if bb != "" else ""
 	_up_tip.visible = bb != ""
+
+
+## The tip under the crosshair when [E] on the aimed piece would give it the look chosen.
+func set_restyle_tip(k: String, st: String) -> void:
+	if _up_tip == null:
+		return
+	var bb := "[color=#dccca8]Build it in the %s way[/color]\nCosts  %s      [color=#9e988c][%s] give it the look[/color]" % [
+		WBuildStyles.name_of(st), cost_bb(w.skills.cost(WBuildStyles.restyle_cost(k))), Game.key_text("interact")]
+	if bb == _up_sig:
+		return
+	_up_sig = bb
+	_up_tip.text = "[center]%s[/center]" % bb
+	_up_tip.visible = true
 
 
 ## A tip that can be coloured: BBCode, shown in the tooltip's own frame.
