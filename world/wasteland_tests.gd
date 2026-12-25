@@ -3651,7 +3651,7 @@ func debug_sculptbeast() -> void:
 	var made := []
 	var i := 0
 	for k in WBeast.FORMS:
-		var q := player.global_position + f * 11.0 + side * (i - 1) * 3.0
+		var q := player.global_position + f * 11.0 + side * (0.0 if i == 0 else (i - 3.5) * 2.5)   # (the first ahead, in view: posed)
 		q.y = terrain.height_at(q.x, q.z) + 0.3
 		made.append(_w_beast(960 + i, k, q))
 		i += 1
@@ -3662,6 +3662,7 @@ func debug_sculptbeast() -> void:
 	var worst := 0.0
 	var gaits := {}
 	var struck := false
+	var samples := 0
 	var hp0 := player.health
 	for t in 200:
 		await get_tree().physics_frame
@@ -3672,11 +3673,12 @@ func debug_sculptbeast() -> void:
 		struck = struck or sf.gait == "strike"
 		if sf.far or sf.gait == "strike" or not b0.is_on_floor():
 			continue
+		samples += 1
 		for tt in sf.toes:
 			if tt[1]:
 				var wp: Vector3 = sf.global_transform * (tt[0] as Vector3)
 				worst = maxf(worst, absf(wp.y - terrain.height_at(wp.x, wp.z)))
-	print("BEASTFORM built=%d/%d gaits=%s ground=%.3f" % [built, made.size(), ",".join(gaits.keys()), worst])
+	print("BEASTFORM built=%d/%d gaits=%s ground=%.3f samples=%d" % [built, made.size(), ",".join(gaits.keys()), worst, samples])
 	print("BEASTBITE struck=%s bitten=%s" % [struck, player.health < hp0])
 	var b1: WBeast = made[1]
 	b1.take(99999.0, 0)

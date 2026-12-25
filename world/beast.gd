@@ -164,23 +164,18 @@ const MODELS := {
 	"tusker": ["res://assets/models/beasts/boar_male.glb", 1.7, "long", 0.733,
 		{"idle": "Arm_Boar|Idle_1", "walk": "Arm_Boar|Walk_F_IP", "trot": "Arm_Boar|Trot_F_IP", "run": "Arm_Boar|Run_F_IP"}, "fur"],
 	# The far beasts wear bodies already here, resized and recoated (CC-BY 4.0, see CREDITS.md). The last entry:
-	# {coat: [the fur's base, dark and tip], horse_coat: [material, colour] (its hair's lie kept), hide: nodes not
+	# {horse_coat: [material, colour] (its hair's lie kept), hide: nodes not
 	# drawn (the Nykur's tack), die: its own fall, steps: legs by Stepper}
 	"musk_goat": ["res://assets/models/beasts/goat_gerardo.glb", 1.45, "tall"],
 	"red_ibex": ["res://assets/models/beasts/goat_gerardo.glb", 1.35, "tall"],
 	"saiga": ["res://assets/models/beasts/goat_gerardo.glb", 1.0, "tall"],
 	"sand_hare": ["res://assets/models/beasts/rabbit_rigged.glb", 0.62, "long"],
-	"white_fox": ["res://assets/models/foes/magma_hound/magma_hound.glb", 0.95, "long", 0.0, {"idle": "Idle", "walk": "Walk", "trot": "Walk", "run": "Walk"}, "",
-		{"coat": [Color(0.86, 0.87, 0.9), Color(0.62, 0.64, 0.68), Color(0.98, 0.98, 1.0)]}],
-	"steppe_wolf": ["res://assets/models/foes/magma_hound/magma_hound.glb", 1.55, "long", 0.0, {"idle": "Idle", "walk": "Walk", "trot": "Walk", "run": "Walk"}, "",
-		{"coat": [Color(0.4, 0.38, 0.34), Color(0.18, 0.17, 0.16), Color(0.66, 0.62, 0.55)]}],
 	"wild_horse": ["res://assets/models/foes/nykur/horse_henry.glb", 1.6, "tall", 0.0,
 		{"idle": "Skeleton|1 Ilde", "walk": "Skeleton|Walk", "trot": "Skeleton|Gallop", "run": "Skeleton|Gallop"}, "",
 		{"hide": ["Object_12", "Object_115"], "horse_coat": ["Horse", Color(0.55, 0.4, 0.26)], "die": "Skeleton|Death"}],
 	"pale_hare": ["res://assets/models/beasts/rabbit_rigged.glb", 0.62, "long"],
 	"shelter_goat": ["res://assets/models/beasts/goat_gerardo.glb", 1.3, "tall"],
-	"shelter_dog": ["res://assets/models/foes/magma_hound/magma_hound.glb", 1.3, "long", 0.0, {"idle": "Idle", "walk": "Walk", "trot": "Walk", "run": "Walk"}, "",
-		{"coat": [Color(0.46, 0.38, 0.3), Color(0.2, 0.17, 0.14), Color(0.72, 0.64, 0.52)]}],
+
 }
 ## [file, size, measured "long" or "tall", turn to face ahead, clips {idle, walk, trot, run}, a coat made for it]
 static var _bounds := {}
@@ -259,7 +254,8 @@ var _skel: Skeleton3D
 var _stepper: Stepper   ## the legs of a body whose clip has no walk (the goat's turns its head), stepping to its pace
 const STEPS := ["goat", "kid"]
 ## The beasts drawn in code (SculptBeast), by kind: [form, its size at the kind's BASE size]
-const FORMS := {"rime_lynx": "klynx", "dune_cat": "kdune", "lens_stalker": "klens"}
+const FORMS := {"rime_lynx": "klynx", "dune_cat": "kdune", "lens_stalker": "klens", "white_fox": "kfox", "steppe_wolf": "kwolf",
+	"shelter_dog": "kdog"}
 var _form: SculptForm
 var _bite_t := 0.0
 
@@ -311,9 +307,6 @@ func _build_real() -> bool:
 			if spec_m.size() > 5 and spec_m[5] == "fur":
 				mm.set_surface_override_material(si, _fur_mat())
 				continue
-			if opt.has("coat"):
-				mm.set_surface_override_material(si, _coat_mat(kind, opt.coat))
-				continue
 			if opt.has("horse_coat") and sm is StandardMaterial3D and sm.resource_name == str(opt.horse_coat[0]):
 				# A coat of its own colour in place of the model's markings, keeping the hair's lie
 				var hc := (sm as StandardMaterial3D).duplicate() as StandardMaterial3D
@@ -353,20 +346,7 @@ func _build_real() -> bool:
 
 
 static var _fur: ShaderMaterial
-static var _coats := {}             ## kind -> its own coat (see _coat_mat)
 var _die_clip := ""                 ## a body with its own fall (the horse's)
-
-
-## A coat drawn over a body whose own picture is not a beast's (the hound's lava):
-## the boar's coat, in this kind's colours [base, dark, tip].
-static func _coat_mat(k: String, cols: Array) -> ShaderMaterial:
-	if not _coats.has(k):
-		var cm := _fur_mat().duplicate() as ShaderMaterial
-		cm.set_shader_parameter("base", cols[0])
-		cm.set_shader_parameter("dark", cols[1])
-		cm.set_shader_parameter("tip", cols[2])
-		_coats[k] = cm
-	return _coats[k]
 
 
 static var _glass: StandardMaterial3D

@@ -1062,7 +1062,7 @@ static func data(k: String) -> Dictionary:
 		"choir": d = choir()
 		"mote": d = mote()
 		"ewisp": d = wisp()
-		"klynx", "kdune", "klens": d = SculptBeast.cat(k)
+		"klynx", "kdune", "klens", "kfox", "kwolf", "kdog": d = SculptBeast.cat(k)
 		"mite": d = mite()
 		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil", "utunnel", "ucoat": d = SculptFolk.unlit(k)
 		"hhollow", "hdrowned", "hcolossus": d = SculptFolk.dead(k)
@@ -1146,7 +1146,7 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 		"choir": feet = choir_pose(ph_, g, rot, add)
 		"mote": feet = mote_pose(ph_, g, rot, add)
 		"ewisp": feet = wisp_pose(ph_, g, rot, add)
-		"klynx", "kdune", "klens": feet = SculptBeast.cat_pose(d, ph_, g, rot, add)
+		"klynx", "kdune", "klens", "kfox", "kwolf", "kdog": feet = SculptBeast.cat_pose(d, ph_, g, rot, add)
 		"mite": feet = mite_pose(ph_, g, rot, add)
 		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil", "utunnel", "ucoat": feet = SculptFolk.unlit_pose(d, ph_, g, rot, add, hands)
 		"hhollow", "hdrowned", "hcolossus": feet = SculptFolk.dead_pose(d, ph_, g, rot, add, hands)
@@ -1492,7 +1492,7 @@ static func rope_mesh() -> ArrayMesh:
 	return _rope
 
 
-const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame", "hhollow", "hdrowned", "hcolossus", "sbones", "srifle", "udeacon", "uwarden", "uknight", "ewisp", "uvigil", "utunnel", "ucoat", "klynx", "kdune", "klens"]
+const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame", "hhollow", "hdrowned", "hcolossus", "sbones", "srifle", "udeacon", "uwarden", "uknight", "ewisp", "uvigil", "utunnel", "ucoat", "klynx", "kdune", "klens", "kfox", "kwolf", "kdog"]
 
 ## Under the opening fade: each kind's skins and baked moves loaded, and its near skin, crowd and load drawn
 ## once before the eye, so the first one met does not stall the frame while its paint compiles (the raid bench

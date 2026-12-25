@@ -23,6 +23,16 @@ const CATS := {
 	"klens": {"S": Vector3(.46, .5, .56), "girth": 1.05, "limb": 1.0, "ears": "back", "tail": 1.0, "ruff": false, "paws": 1.05, "eyes": 4,
 		"hide": Color(.76, .8, .83), "dark": Color(.42, .47, .52), "pale": Color(.95, .97, .98), "spots": .15, "rings": 0.0,
 		"eye": Color("a8d8ff")},
+	# the dogs, on the cats' bones: a long muzzle, ears up, a brush of a tail
+	"kfox": {"S": Vector3(.3, .32, .34), "girth": 1.1, "limb": .85, "ears": "fox", "tail": 1.0, "ruff": false, "paws": .9, "eyes": 2,
+		"head": "dog", "brush": 1.5, "hide": Color(.9, .9, .92), "dark": Color(.66, .68, .72), "pale": Color(.98, .98, 1.0),
+		"spots": 0.0, "rings": 0.0, "eye": Color("e0b050")},
+	"kwolf": {"S": Vector3(.5, .52, .5), "girth": 1.15, "limb": 1.0, "ears": "wolf", "tail": .95, "ruff": true, "paws": 1.05, "eyes": 2,
+		"head": "dog", "brush": 1.2, "hide": Color(.5, .48, .44), "dark": Color(.22, .21, .2), "pale": Color(.78, .74, .66),
+		"spots": 0.0, "rings": 0.0, "eye": Color("d8b040")},
+	"kdog": {"S": Vector3(.42, .42, .42), "girth": 1.1, "limb": .95, "ears": "dog", "tail": .85, "ruff": false, "paws": 1.0, "eyes": 2,
+		"head": "dog", "brush": 1.0, "hide": Color(.5, .4, .3), "dark": Color(.22, .17, .13), "pale": Color(.76, .66, .52),
+		"spots": .25, "rings": 0.0, "eye": Color("c89040")},
 }
 
 
@@ -60,19 +70,35 @@ static func cat(k: String) -> Dictionary:
 	cap.call("neck", Vector3(0, .98, .5), Vector3(0, 1.08, .78), .17 * G, .14 * G)
 	if k == "klens":
 		cap.call("neck", Vector3(0, 1.06, .74), Vector3(0, 1.12, .86), .13, .12)
-	hcap.call("head", Vector3(0, 1.17, .88), Vector3(0, 1.16, .97), .16, .15)   # the cranium
-	hcap.call("head", Vector3(0, 1.09, 1.03), Vector3(0, 1.07, 1.12), .1, .085)   # the muzzle, short
-	for s in [-1.0, 1.0]:
-		hcap.call("head", Vector3(s * .045, 1.06, 1.1), Vector3(s * .05, 1.05, 1.13), .055, .05)   # the whisker pads
-		hcap.call("head", Vector3(s * .1, 1.08, .95), Vector3(s * .12, 1.06, .99), .08, .07)   # the cheeks
-	hcap.call("head", Vector3(0, 1.135, 1.17), Vector3(0, 1.125, 1.18), .022, .02, 10, true)   # the nose, leather
-	hcap.call("jaw", Vector3(0, 1.0, .93), Vector3(0, 1.0, 1.1), .08, .06)
-	hcap.call("jaw", Vector3(0, 1.025, 1.0), Vector3(0, 1.025, 1.0), .05, .05, 2, true)   # the mouth's dark
-	for s in [-1.0, 1.0]:
-		hcap.call("head", Vector3(s * .035, 1.05, 1.15), Vector3(s * .035, .99, 1.15), .014, .004, 7, true)   # fangs
-		hcap.call("jaw", Vector3(s * .03, 1.0, 1.1), Vector3(s * .03, 1.04, 1.1), .011, .003, 7, true)
+	var dog: bool = L.get("head", "cat") == "dog"
+	if not dog:
+		hcap.call("head", Vector3(0, 1.17, .88), Vector3(0, 1.16, .97), .16, .15)   # the cranium
+		hcap.call("head", Vector3(0, 1.09, 1.03), Vector3(0, 1.07, 1.12), .1, .085)   # the muzzle, short
+		for s in [-1.0, 1.0]:
+			hcap.call("head", Vector3(s * .045, 1.06, 1.1), Vector3(s * .05, 1.05, 1.13), .055, .05)   # the whisker pads
+			hcap.call("head", Vector3(s * .1, 1.08, .95), Vector3(s * .12, 1.06, .99), .08, .07)   # the cheeks
+		hcap.call("head", Vector3(0, 1.135, 1.17), Vector3(0, 1.125, 1.18), .022, .02, 10, true)   # the nose, leather
+		hcap.call("jaw", Vector3(0, 1.0, .93), Vector3(0, 1.0, 1.1), .08, .06)
+		hcap.call("jaw", Vector3(0, 1.025, 1.0), Vector3(0, 1.025, 1.0), .05, .05, 2, true)   # the mouth's dark
+		for s in [-1.0, 1.0]:
+			hcap.call("head", Vector3(s * .035, 1.05, 1.15), Vector3(s * .035, .99, 1.15), .014, .004, 7, true)   # fangs
+			hcap.call("jaw", Vector3(s * .03, 1.0, 1.1), Vector3(s * .03, 1.04, 1.1), .011, .003, 7, true)
+	else:
+		# a dog's skull: a flat brow, a long muzzle tapering to a wet nose, the jaw long under it
+		hcap.call("head", Vector3(0, 1.17, .86), Vector3(0, 1.17, .95), .15, .14)
+		hcap.call("head", Vector3(0, 1.13, 1.0), Vector3(0, 1.07, 1.26), .095, .055)   # the muzzle
+		hcap.call("head", Vector3(0, 1.165, 1.0), Vector3(0, 1.12, 1.12), .06, .04)   # the stop, up to the brow
+		for s in [-1.0, 1.0]:
+			hcap.call("head", Vector3(s * .1, 1.12, .93), Vector3(s * .09, 1.08, 1.02), .075, .055)   # the cheeks
+		hcap.call("head", Vector3(0, 1.09, 1.29), Vector3(0, 1.085, 1.3), .03, .028, 10, true)   # the nose
+		hcap.call("jaw", Vector3(0, 1.0, .93), Vector3(0, .99, 1.22), .075, .042)
+		hcap.call("jaw", Vector3(0, 1.025, 1.05), Vector3(0, 1.02, 1.18), .04, .03, 2, true)   # the mouth's dark
+		for s in [-1.0, 1.0]:
+			hcap.call("head", Vector3(s * .035, 1.04, 1.22), Vector3(s * .035, .99, 1.22), .013, .004, 7, true)   # fangs
+			hcap.call("jaw", Vector3(s * .03, .99, 1.18), Vector3(s * .03, 1.03, 1.18), .011, .003, 7, true)
+			hcap.call("jaw", Vector3(s * .045, 1.015, 1.1), Vector3(s * .02, 1.01, 1.24), .006, .006, 10, true)   # the lips' dark line
 	# the eyes: almond-shaped under a brow of fur, the iris filling them (its own hue, eye), a slit of a pupil
-	var eyes: Array = [[Vector3(.074, 1.2, 1.088), .032]]
+	var eyes: Array = [[Vector3(.074, 1.2, 1.088), .032]] if L.get("head", "cat") != "dog" else [[Vector3(.075, 1.205, 1.07), .028]]
 	if L.eyes == 4:
 		eyes = [[Vector3(.078, 1.195, 1.07), .042], [Vector3(.045, 1.265, 1.035), .02]]   # lenses, and two lesser above
 	for e in eyes:
@@ -96,6 +122,15 @@ static func cat(k: String) -> Dictionary:
 			"big":
 				hcap.call("head", Vector3(s * .1, 1.25, .86), Vector3(s * .2, 1.55, .82), .1, .016)
 				hcap.call("head", Vector3(s * .1, 1.26, .885), Vector3(s * .18, 1.5, .85), .07, .012, 11, true)
+			"fox":
+				hcap.call("head", Vector3(s * .085, 1.27, .86), Vector3(s * .15, 1.5, .86), .085, .012)   # tall, pointed
+				hcap.call("head", Vector3(s * .085, 1.28, .885), Vector3(s * .14, 1.46, .88), .055, .01, 11, true)
+			"wolf":
+				hcap.call("head", Vector3(s * .085, 1.27, .84), Vector3(s * .13, 1.44, .82), .07, .012)
+				hcap.call("head", Vector3(s * .085, 1.28, .865), Vector3(s * .125, 1.41, .845), .045, .01, 11, true)
+			"dog":
+				hcap.call("head", Vector3(s * .09, 1.27, .86), Vector3(s * .13, 1.36, .88), .06, .045)   # up at the root,
+				hcap.call("head", Vector3(s * .13, 1.36, .88), Vector3(s * .15, 1.29, .97), .045, .012)   # and tipped over
 			_:
 				hcap.call("head", Vector3(s * .09, 1.26, .84), Vector3(s * .14, 1.36, .7), .055, .01)   # laid back
 	if L.ruff:
@@ -106,7 +141,12 @@ static func cat(k: String) -> Dictionary:
 	# the tail
 	var tl: float = L.tail
 	cap.call("tail1", Vector3(0, .9, -.68), Vector3(0, .9 - .2 * tl, -.72 - .4 * tl), .08 * LB, .07 * LB)
-	if tl > .5:
+	var br: float = L.get("brush", 0.0)
+	if br > 0.0:
+		# a brush: thick with fur from root to tip, hanging
+		cap.call("tail2", Vector3(0, .9 - .2 * tl, -.72 - .4 * tl), Vector3(0, .9 - .4 * tl, -.72 - .8 * tl), .09 * br, .1 * br)
+		cap.call("tail3", Vector3(0, .9 - .4 * tl, -.72 - .8 * tl), Vector3(0, .85 - .5 * tl, -.72 - 1.15 * tl), .1 * br, .03)
+	elif tl > .5:
 		cap.call("tail2", Vector3(0, .9 - .2 * tl, -.72 - .4 * tl), Vector3(0, .9 - .4 * tl, -.72 - .8 * tl), .065, .055)
 		cap.call("tail3", Vector3(0, .9 - .4 * tl, -.72 - .8 * tl), Vector3(0, .85 - .5 * tl, -.72 - 1.15 * tl), .055, .04)
 	else:
@@ -138,10 +178,10 @@ static func cat(k: String) -> Dictionary:
 	var cell := .022 * minf(S.x, S.y) / .5
 	return {"key": k, "warn": L.eye, "hide": L.hide, "fur": {"dark": L.dark, "pale": L.pale, "spots": L.spots, "rings": L.rings, "tail_z": -.74 * S.z},
 		"grain": .5 / S.y, "cell": cell, "k": cell * 1.9, "sigma": cell * 1.35, "bones": B, "caps": C, "legs": legs,
-		"tall": 1.3 * S.y, "run_at": 2.4,
+		"tall": 1.3 * S.y, "run_at": 4.8 * S.y,
 		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.5, "duty": .6, "off": [0, .5, .25, .75]},
-			"walk": {"v": 1.2, "f": 1.0, "duty": .64, "off": [0, .25, .5, .75]},
-			"run": {"v": 6.0, "f": 2.4, "duty": .36, "off": [0, .1, .55, .65]},
+			"walk": {"v": 2.4 * S.y, "f": 1.0, "duty": .64, "off": [0, .25, .5, .75]},   # (strides as long as it is tall)
+			"run": {"v": 12.0 * S.y, "f": 2.4, "duty": .36, "off": [0, .1, .55, .65]},
 			"strike": {"v": 0.0, "f": 1.0, "duty": 1.0, "off": [0, 0, 0, 0]}}}
 
 
