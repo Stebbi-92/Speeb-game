@@ -163,8 +163,18 @@ func _ready() -> void:
 	load_save()
 	report = ErrorReport.new()
 	add_child(report)
+	get_tree().node_added.connect(_still_particles)
 	if not OS.get_cmdline_user_args().size() > 0:
 		apply_display.call_deferred()
+
+
+## Particles that are switched off must draw nothing. Until a CPUParticles3D first runs, the engine draws its
+## whole buffer though nothing has been written there: on a real card that is whatever was left in its memory,
+## seen as giant flat sheets and rings of yellow, blue, red and cyan across the sky. (The engine shows them
+## again by itself when they start. Setting `amount` on one at rest brings the fault back: do not do it.)
+func _still_particles(n: Node) -> void:
+	if n is CPUParticles3D and not n.emitting:
+		RenderingServer.multimesh_set_visible_instances(n.get_base(), 0)
 
 
 func _json(path: String) -> Variant:

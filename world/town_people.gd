@@ -22,6 +22,94 @@ func place_named(k: String, c: Vector3) -> void:
 		var p := c + Vector3(pd.off.x, 0, pd.off.y)
 		p.y = w.terrain.height_at(p.x, p.z)
 		_person(pid, p, w.yaw_to(p, c))
+		if TRADE_SIGNS.has(str(pd.get("role", ""))):
+			signs.append(trade_sign(k, str(pd.role), p, w.yaw_to(p, c)))
+
+
+## What hangs over a trade (art bible, Places: signs are painted pictures, no words): a hammer for the smith,
+## a bowl for the healer, a sack for the trader, a jar for the oilwright, two crossed guns for the
+## quartermaster. Drawn in code, like the folk.
+const TRADE_SIGNS := ["smith", "healer", "trader", "oilwright", "quartermaster"]
+static var _sign_mats := {}
+var signs: Array = []   ## the trade signs hung (for the tests)
+
+
+func _sign_mat(c: Color, rough := 0.85, metal := 0.0) -> StandardMaterial3D:
+	var key := str(c) + str(metal)
+	if not _sign_mats.has(key):
+		_sign_mats[key] = w.mat(c, rough, 0.3, 0.4, metal)
+	return _sign_mats[key]
+
+
+## A post behind the person, an arm, and a board on two chains with the trade's picture on both faces.
+func trade_sign(k: String, role: String, p: Vector3, yaw: float) -> Node3D:
+	var n := Node3D.new()
+	w.add_child(n)
+	var back := Vector3(0, 0, 1).rotated(Vector3.UP, yaw)   # (yaw turns -Z to the town's middle)
+	var side := back.cross(Vector3.UP)
+	var at := p + back * 1.5 + side * 1.1
+	at.y = w.terrain.height_at(at.x, at.z)
+	n.position = at
+	n.rotation.y = yaw + PI * 0.5   # the board edge-on to the person, its faces to either side
+	var wood := _sign_mat(Color(0.22, 0.15, 0.1))
+	var iron := _sign_mat(Color(0.18, 0.17, 0.16), 0.5, 0.6)
+	var board := _sign_mat(Color(0.62, 0.22, 0.15) if k == "cinderwick" else Color(0.36, 0.27, 0.18))
+	var ink := _sign_mat(Color(0.9, 0.86, 0.74), 0.8)
+	var top := 2.9
+	n.add_child(_bx(Vector3(0, top * 0.5 - 0.1, 0), Vector3(0.14, top + 0.2, 0.14), wood))
+	n.add_child(_bx(Vector3(0, top - 0.12, 0.55), Vector3(0.1, 0.1, 1.2), wood))
+	var brace := _bx(Vector3(0, top - 0.42, 0.18), Vector3(0.07, 0.07, 0.6), wood)
+	brace.rotation.x = PI * 0.25
+	n.add_child(brace)
+	for cz in [0.35, 0.85]:
+		n.add_child(_bx(Vector3(0, top - 0.32, cz), Vector3(0.02, 0.3, 0.02), iron))
+	var cy := top - 0.82
+	n.add_child(_bx(Vector3(0, cy, 0.6), Vector3(0.05, 0.62, 0.8), board))
+	for f in [-1.0, 1.0]:
+		var x: float = f * 0.03
+		var o := Vector3(x, cy, 0.6)
+		match role:
+			"smith":
+				var h := _bx(o + Vector3(0, -0.04, 0), Vector3(0.012, 0.4, 0.05), ink)
+				h.rotation.x = 0.6
+				n.add_child(h)
+				var hd := _bx(o + Vector3(0, 0.12, 0.1), Vector3(0.014, 0.12, 0.24), ink)
+				hd.rotation.x = 0.6
+				n.add_child(hd)
+			"healer":
+				n.add_child(_bx(o + Vector3(0, -0.06, 0), Vector3(0.012, 0.12, 0.36), ink))
+				n.add_child(_bx(o + Vector3(0, -0.14, 0), Vector3(0.012, 0.06, 0.22), ink))
+				n.add_child(_bx(o + Vector3(0, 0.08, 0.05), Vector3(0.012, 0.16, 0.03), ink))   # the steam
+			"trader":
+				n.add_child(_bx(o + Vector3(0, -0.06, 0), Vector3(0.012, 0.3, 0.3), ink))
+				n.add_child(_bx(o + Vector3(0, 0.13, 0), Vector3(0.012, 0.08, 0.12), ink))
+			"oilwright":
+				n.add_child(_bx(o + Vector3(0, -0.06, 0), Vector3(0.012, 0.3, 0.22), ink))
+				n.add_child(_bx(o + Vector3(0, 0.14, 0), Vector3(0.012, 0.1, 0.1), ink))
+			"quartermaster":
+				for r in [0.7, -0.7]:
+					var g := _bx(o, Vector3(0.012, 0.05, 0.5), ink)
+					g.rotation.x = r
+					n.add_child(g)
+	var sb := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(0.2, top, 0.2)
+	cs.shape = bs
+	cs.position.y = top * 0.5
+	sb.add_child(cs)
+	n.add_child(sb)
+	return n
+
+
+func _bx(pos: Vector3, size: Vector3, m: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = m
+	mi.position = pos
+	return mi
 
 
 ## The folk who live in a town, about their day: three at a far town or a shore town, five at the rest.
