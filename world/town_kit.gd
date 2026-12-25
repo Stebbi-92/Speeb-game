@@ -306,7 +306,7 @@ class Mesher:
 ## A salt-block house over the plan's W by D (the door in the middle of the front, at door_x), on its floor
 ## at the node's origin. Adds the mesh to n and the walls' boxes to fb. Returns the roof's height over
 ## (x, z) above the walls' top, as WTownBuild._town_roof does, for what must clear it.
-static func cinder_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator, boil: bool) -> Callable:
+static func cinder_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator, boil: bool, store := false) -> Callable:
 	var m := Mesher.new()
 	# Each house a little its own: a shade of the salt, and a little more or less sun on it
 	var tint := Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.08)).lerp(Color(1.0, 0.97, 0.92), rr.randf_range(0.0, 0.6))
@@ -319,17 +319,17 @@ static func cinder_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D:
 	var cells := int(round(W / 3.0))
 	var door_i := int((door_x + W * 0.5) / 3.0)
 	for i in cells:
-		if i != door_i and rr.randf() < 0.75:
+		if i != door_i and rr.randf() < 0.75 and not store:   # (the salt store: no window, one door)
 			front.append([T * 0.5 + (i + 0.5) * 3.0 - WIN_W * 0.5, WIN_LO, WIN_W, WIN_HI - WIN_LO, "window"])
 	var back: Array = []
 	for i in cells:
-		if rr.randf() < 0.35 and not boil:   # (the boiling house's firebox stands along its back wall)
+		if rr.randf() < 0.35 and not boil and not store:   # (the boiling house's firebox stands along its back wall)
 			back.append([T * 0.5 + (i + 0.5) * 3.0 - WIN_W * 0.5, WIN_LO, WIN_W, WIN_HI - WIN_LO, "window"])
 	var dcells := int(round(D / 3.0))
 	var sides := [[], []]
 	for s in 2:
 		for j in dcells:
-			if rr.randf() < 0.4:
+			if rr.randf() < 0.4 and not store:
 				sides[s].append([(j + 0.5) * 3.0 - WIN_W * 0.5, WIN_LO, WIN_W, WIN_HI - WIN_LO, "window"])
 	# The walls: front and back run the whole width over the corners; the sides between them, with gables
 	_wall(m, fb, Vector3(-xo, 0, D * 0.5), Vector3.RIGHT, Vector3.BACK, 2.0 * xo, 0.0, front, 0.0)
@@ -359,11 +359,14 @@ static func cinder_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D:
 	for s in [-1.0, 1.0]:
 		m.cbox(Transform3D(Basis(), Vector3(dx + s * (DOOR_W * 0.5 + 0.045), DOOR_H * 0.5, fz)), Vector3(0.12, DOOR_H, T + 0.04), 0.02, "beam2", rr.randf())
 	m.cbox(Transform3D(Basis(), Vector3(dx, 0.03, fz + 0.06)), Vector3(DOOR_W + 0.3, 0.08, T + 0.2), 0.02, "quoin", rr.randf())
-	var hinge := Vector3(dx - DOOR_W * 0.5 + 0.02, 0, fz - T * 0.5 - 0.03)
-	var leaf := Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.15), hinge) * Transform3D(Basis(), Vector3(0.5, 1.0, 0))
-	m.cbox(leaf, Vector3(1.0, 2.0, 0.06), 0.01, "door", rr.randf() * 0.3)
-	# its latch, a ring of iron at hand height
-	m.cbox(leaf * Transform3D(Basis(), Vector3(0.38, 0.05, 0.05)), Vector3(0.06, 0.12, 0.04), 0.01, "iron")
+	if store:
+		_iron_door(m, fb, Vector3(dx, 0, fz), rr)
+	else:
+		var hinge := Vector3(dx - DOOR_W * 0.5 + 0.02, 0, fz - T * 0.5 - 0.03)
+		var leaf := Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.15), hinge) * Transform3D(Basis(), Vector3(0.5, 1.0, 0))
+		m.cbox(leaf, Vector3(1.0, 2.0, 0.06), 0.01, "door", rr.randf() * 0.3)
+		# its latch, a ring of iron at hand height
+		m.cbox(leaf * Transform3D(Basis(), Vector3(0.38, 0.05, 0.05)), Vector3(0.06, 0.12, 0.04), 0.01, "iron")
 	# Windows: a timber lintel, a salt sill, a frame, and two weathered shutters folded back against the wall
 	for spec in [[front, Vector3(-xo, 0, fz), Vector3.RIGHT, Vector3.BACK], [back, Vector3(xo, 0, -fz), Vector3.LEFT, Vector3.FORWARD],
 			[sides[0], Vector3(W * 0.5, 0, fz - T * 0.5), Vector3.FORWARD, Vector3.RIGHT], [sides[1], Vector3(-W * 0.5, 0, -fz + T * 0.5), Vector3.BACK, Vector3.LEFT]]:
@@ -418,7 +421,7 @@ static func cinder_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D:
 	# A chimney of salt blocks for some, through the roof behind the ridge, sooted at its mouth
 	if boil:
 		_boil_chimney(w, m, n, fb, zo, rr)
-	elif rr.randf() < 0.45:
+	elif rr.randf() < 0.45 and not store:
 		var cx := rr.randf_range(-W * 0.3, W * 0.3)
 		var cz := -D * 0.25
 		var foot := H - 0.1
@@ -442,6 +445,23 @@ static func cinder_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D:
 	built.append(mi)
 	count[k] = int(count.get(k, 0)) + 1
 	return roof_h
+
+
+## The salt store's one iron door (art bible, Town kits; Maud holds its key): shut in its frame, black iron
+## plates riveted over oak, three straps across, a great lock and a hasp. It is not opened but at the Blink.
+static func _iron_door(m: Mesher, fb: StaticBody3D, c: Vector3, rr: RandomNumberGenerator) -> void:
+	var col := m.col
+	m.col = Color(0.42, 0.4, 0.4)
+	m.cbox(Transform3D(Basis(), c + Vector3(0, DOOR_H * 0.5, 0.02)), Vector3(DOOR_W, DOOR_H, 0.1), 0.01, "iron", rr.randf())
+	m.col = Color(0.3, 0.29, 0.29)
+	for y in [0.35, 1.0, 1.65]:
+		m.cbox(Transform3D(Basis(), c + Vector3(0, y, 0.085)), Vector3(DOOR_W - 0.06, 0.1, 0.03), 0.01, "iron", rr.randf())
+		for x in [-0.4, -0.2, 0.0, 0.2, 0.4]:
+			m.cbox(Transform3D(Basis(), c + Vector3(x, y, 0.105)), Vector3(0.035, 0.035, 0.02), 0.01, "iron")
+	m.cbox(Transform3D(Basis(), c + Vector3(0.36, 1.12, 0.12)), Vector3(0.2, 0.26, 0.08), 0.02, "iron", rr.randf())   # the lock
+	m.cbox(Transform3D(Basis(), c + Vector3(0.36, 1.03, 0.165)), Vector3(0.03, 0.07, 0.01), 0.0, "beam")             # its keyhole
+	m.col = col
+	fb_box(fb, Vector3(DOOR_W, DOOR_H, 0.2), c + Vector3(0, DOOR_H * 0.5, 0))
 
 
 ## The boiling house's chimney: Cinderwick's skyline. A tapering stack of salt blocks thirteen metres high
@@ -698,10 +718,10 @@ static func house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float,
 	return rh
 
 
-## Whether a town's inn is built from its kit: the one-storey towns' and the tents' (Saint Hesk's has its own;
-## Cinderwick's keeps the old inn until its art is settled).
+## Whether a town's inn is built from its kit: the one-storey towns', the tents' and Cinderwick's (Saint Hesk's
+## has its own).
 static func inn_kit(k: String) -> bool:
-	return PLAIN.has(k) or ROUND.has(k)
+	return PLAIN.has(k) or ROUND.has(k) or k == "cinderwick"
 
 
 static var _sign_m: StandardMaterial3D

@@ -327,7 +327,8 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 		var zc := jet * f * 0.5
 		var low := f == 0 and stony
 		var col: Color = (stone_t if low else plaster_t) if _kit else (stone if low else plaster)
-		blk.box(_at(X, 0, y0 + STOREY * 0.5, zc), Vector3(fw, STOREY, d), col, false, false, true, sp if low else lp)
+		# (a jettied storey keeps its underside: from the street one looks up at it)
+		blk.box(_at(X, 0, y0 + STOREY * 0.5, zc), Vector3(fw, STOREY, d), col, false, false, not (f > 0 and jet > 0.0), sp if low else lp)
 		var front := zc + d * 0.5
 		if _kit and f > 0:
 			# the string course between the storeys, dressed stone in the walls' own picture, round the front

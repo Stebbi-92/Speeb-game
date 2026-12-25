@@ -17,6 +17,7 @@ extends RefCounted
 ## The Hanging Town: the mirror-fire on its crag of red rock, a stair cut up to it, a rope bridge to the lookout.
 ## Shadewell: the dark stone cistern under its mesa of rock, turquoise awnings over the rim.
 ## Hornring: the herd-mother's great felt tent in its ring of stakes, a bell frame before its door.
+## Cinderwick: the salt store, salt-block walls with no window and one iron door, shut.
 ## Lens Camp: the lens workshop at the foot of a dead glass tower, its grinding wheel under a canvas lean-to.
 ## Stillwater: two riverboats lashed together on a deck of stilts, a lamp on every prow and lamp posts round it.
 
@@ -34,6 +35,7 @@ const MARKS := {
 	"stillwater": 8.0,
 	"hornring": 7.2,
 	"lenscamp": 6.5,
+	"cinderwick": 4.4,
 }
 
 const T := WTownKit.T
@@ -110,6 +112,8 @@ static func build(w, k: String, n: Node3D, fb: StaticBody3D, rr: RandomNumberGen
 			_great_tent(w, k, n, fb, m, rr)
 		"lenscamp":
 			_glass_tower(w, k, n, fb, m, rr)
+		"cinderwick":
+			_salt_store(w, k, n, fb, m, rr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m.commit(WTownKit.mats(k))
 	mi.name = "Mark"
@@ -1626,6 +1630,24 @@ static func hull(n: Node3D, m: WTownKit.Mesher, c: Vector3, L: float, B: float, 
 			_beam(m, c + (a[j] as Vector3) + Vector3(0, 0.03, 0), c + (b[j] as Vector3) + Vector3(0, 0.03, 0), 0.08, "beam", rr)
 
 
+## A boat's deck laid inside the hull (see hull()): planks across from side to side, each section as wide as
+## the hull is there at `y` over the keel, scaled in by `inset`, from bow to stern.
+static func hull_deck(m: WTownKit.Mesher, c: Vector3, L: float, B: float, y: float, inset: float, rr: RandomNumberGenerator) -> void:
+	var S := 16
+	for i in S:
+		var t0 := -1.0 + 2.0 * i / S
+		var t1 := -1.0 + 2.0 * (i + 1) / S
+		var h0 := B * 0.5 * (1.0 - pow(absf(t0), 2.4)) * inset
+		var h1 := B * 0.5 * (1.0 - pow(absf(t1), 2.4)) * inset
+		var x0 := t0 * L * 0.5
+		var x1 := t1 * L * 0.5
+		var p := [c + Vector3(x0, y, h0), c + Vector3(x1, y, h1), c + Vector3(x1, y, -h1), c + Vector3(x0, y, -h0)]
+		var ub: Array = WTownKit.TRIM["boards_b"]
+		var v0: float = float(ub[0]) / WTownKit.TRIM_PX
+		var v1: float = float(ub[0] + ub[1] - 1) / WTownKit.TRIM_PX
+		m.quad("trim", p, [Vector2(x0 / 2.0, v0), Vector2(x1 / 2.0, v0), Vector2(x1 / 2.0, v1), Vector2(x0 / 2.0, v1)], Vector3.UP)
+
+
 ## The lashed boats: a deck of planks on stilts a man's height over the ground, a ramp up to it from the town,
 ## lamp posts at its corners. On it two riverboats are lashed side by side: the near one a home, a cabin of
 ## planks on its deck under an upturned hull of its own, a door onto the walk and a bunk, table and lamp within;
@@ -1686,14 +1708,14 @@ static func _lashed_boats(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit
 	var keel := dy + 0.02
 	hull(n, m, Vector3(0, keel, hz), 9.0, 2.9, bd, 0.6, rr)
 	var deck := keel + bd - 0.18
-	m.cbox(Transform3D(Basis(), Vector3(0, deck - 0.04, hz)), Vector3(6.6, 0.08, 2.5), 0.01, "boards_b", rr.randf())
-	WTownKit.fb_box(fb, Vector3(6.8, deck - dy, 2.6), Vector3(0, (deck + dy) * 0.5, hz))
+	hull_deck(m, Vector3(0, keel, hz), 9.0, 2.9, deck - keel, 0.93, rr)
+	WTownKit.fb_box(fb, Vector3(6.4, deck - dy, 2.2), Vector3(0, (deck + dy) * 0.5, hz))
 	# a step up from the walk onto it
-	m.cbox(Transform3D(Basis(), Vector3(1.6, (deck + dy) * 0.5 - 0.15, hz + 1.65)), Vector3(1.2, deck - dy - 0.3, 0.45), 0.02, "boards_b", rr.randf())
-	WTownKit.fb_box(fb, Vector3(1.2, deck - dy - 0.3, 0.45), Vector3(1.6, (deck + dy) * 0.5 - 0.15, hz + 1.65))
+	m.cbox(Transform3D(Basis(), Vector3(1.6, (deck + dy) * 0.5 - 0.15, hz + 1.85)), Vector3(1.2, deck - dy - 0.3, 0.45), 0.02, "boards_b", rr.randf())
+	WTownKit.fb_box(fb, Vector3(1.2, deck - dy - 0.3, 0.45), Vector3(1.6, (deck + dy) * 0.5 - 0.15, hz + 1.85))
 	# its cabin: plank walls, a door toward the walk, a window aft, a hull roof
-	var cx0 := -2.6
-	var cx1 := 1.1
+	var cx0 := -2.0
+	var cx1 := 1.5
 	var cw := 0.95
 	var ch := 2.15
 	var T := WTownKit.T
@@ -1729,7 +1751,7 @@ static func _lashed_boats(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit
 	# the working boat, lashed on the far side: nets, creels, barrels, oars
 	var wz := -2.4
 	hull(n, m, Vector3(0.4, keel, wz), 7.4, 2.2, 0.9, 0.55, rr)
-	m.cbox(Transform3D(Basis(), Vector3(0.4, keel + 0.7, wz)), Vector3(5.2, 0.06, 1.8), 0.01, "boards_b", rr.randf())
+	hull_deck(m, Vector3(0.4, keel, wz), 7.4, 2.2, 0.7, 0.88, rr)
 	WTownKit.fb_box(fb, Vector3(5.6, 0.8, 2.0), Vector3(0.4, keel + 0.35, wz))
 	for i in 3:
 		m.cbox(Transform3D(Basis(Vector3.UP, rr.randf()), Vector3(-1.4 + i * 0.9, keel + 0.92, wz + rr.randf_range(-0.4, 0.4))), Vector3(0.45, 0.4, 0.45), 0.08, "boards_b", rr.randf())
@@ -2031,3 +2053,30 @@ static func _glass_tower(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.
 	mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(mmi)
+
+
+# ------------------------------------------------------------------ Cinderwick
+
+## The salt store (art bible: "the salt store with one iron door"; the first elder ruled by holding its only key,
+## and Maud holds it now). A house of the town's salt blocks under its crusted roof, but blind: no window, no
+## chimney, and its one door iron and shut, opened only at the Blink to count the salt aloud. A step of salt
+## before the door, and the year's sacks waiting along the wall for the store to open.
+static func _salt_store(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.Mesher, rr: RandomNumberGenerator) -> void:
+	var W := 6.6
+	var D := 4.8
+	WTownKit.cinder_house(w, k, n, fb, W, D, 0.0, rr, false, true)
+	WTownKit.count[k] = int(WTownKit.count.get(k, 1)) - 1   # (the store is no home: the town's count is of its homes and inn)
+	var zo := D * 0.5 + WTownKit.T * 0.5
+	var g := minf(float(w._ground_under(n, Vector3(0, 0, zo + 0.5))), 0.0) - 0.15
+	m.cbox(Transform3D(Basis(), Vector3(0, (0.02 + g) * 0.5, zo + 0.45)), Vector3(1.8, 0.02 - g, 0.7), 0.03, "quoin", rr.randf())
+	WTownKit.fb_box(fb, Vector3(1.8, 0.02 - g, 0.7), Vector3(0, (0.02 + g) * 0.5, zo + 0.45))
+	# sacks of salt along the wall to the right of the door, stacked two high
+	m.col = Color(0.92, 0.88, 0.8)
+	for i in 5:
+		var x := 1.2 + i * 0.5
+		var lay := 2 if i < 3 else 1
+		for j in lay:
+			m.cbox(Transform3D(Basis(Vector3.UP, rr.randf_range(-0.2, 0.2)) * Basis(Vector3.BACK, rr.randf_range(-0.08, 0.08)),
+				Vector3(x + j * 0.15, 0.17 + j * 0.3, zo + 0.32)), Vector3(0.48, 0.34, 0.4), 0.14, "cloth", rr.randf())
+	m.col = Color.WHITE
+	WTownKit.fb_box(fb, Vector3(2.6, 0.6, 0.45), Vector3(2.2, 0.3, zo + 0.32))

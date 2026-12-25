@@ -17514,7 +17514,7 @@ func debug_townkitshot() -> void:
 	for b in town_build._town_plan(k):
 		if WTownKit.is_boil(town_build, k, b):
 			bh = b
-		if b.kind == "house":
+		if b.kind in ["house", "inn"]:   # (the inn from the kit too)
 			houses += 1
 	var at := c + Vector3(bh.off.x, 0, bh.off.y)
 	at.y = terrain.height_at(at.x, at.z)
