@@ -18375,7 +18375,40 @@ func debug_townlights() -> void:
 	var afternoon := 0
 	for sm in town_build._smokes:
 		afternoon += 1 if (sm[0] as GPUParticles3D).emitting and not bool(sm[1]) else 0
-	print("TOWNLIGHTS lamps=%s day_dim=%s dusk_lit=%s late_dark=%s faded=%s smokes_many=%s noon=%s afternoon_home=%d" % [
-		n > 10, day_dim, dusk_lit, late_dark, faded, smokes > 3, noon > smokes / 2, afternoon])
+	# Each plume drawn with the soft, see-through puff (not the bare white card the GPU conversion leaves)
+	var soft := not town_build._smokes.is_empty()
+	for sm in town_build._smokes:
+		var sm_m := (sm[0] as GPUParticles3D).material_override as StandardMaterial3D
+		soft = soft and sm_m != null and sm_m.albedo_texture != null and sm_m.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+	print("TOWNLIGHTS lamps=%s day_dim=%s dusk_lit=%s late_dark=%s faded=%s smokes_many=%s noon=%s afternoon_home=%d soft=%s" % [
+		n > 10, day_dim, dusk_lit, late_dark, faded, smokes > 3, noon > smokes / 2, afternoon, soft])
 	get_tree().quit()
 
+
+## The town kits' pictures held only near their towns: far off, Cinderwick's let go (its mean colour worn), Saint
+## Hesk's kept where the player stands by it; back at Cinderwick, its pictures come back from the loader's threads.
+func debug_kitstream() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	set_process(false)   # (the waste's own once-a-second stream would undo the spots tried here)
+	var cw := WPlaces.spos("cinderwick")
+	var hk := WPlaces.spos("hesk")
+	var all := WTownKit._mats.size()
+	WTownKit.stream(hk)
+	var wall: ORMMaterial3D = WTownKit.mats("cinderwick").wall
+	var far_off := wall.albedo_texture == null and wall.albedo_color.is_equal_approx(WTownKit.MEAN.cinderwick.wall)
+	var hesk_on: bool = WTownKit.mats("hesk").stone.albedo_texture != null
+	var held := 0
+	for k in WTownKit._mats:
+		if WTownKit._tex_on.get(k, false):
+			held += 1
+	var back := false
+	for i in 40:
+		WTownKit.stream(cw)
+		if wall.albedo_texture != null:
+			back = true
+			break
+		await get_tree().create_timer(0.25).timeout
+	set_process(true)
+	print("KITSTREAM far_off=%s hesk_on=%s fewer=%s back=%s white=%s" % [far_off, hesk_on, held < all, back, wall.albedo_color == Color.WHITE])
+	get_tree().quit()
