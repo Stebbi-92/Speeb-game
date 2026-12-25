@@ -443,6 +443,8 @@ func debug_newbodies() -> void:
 			tall = maxf(tall, ab.end.y)
 		var ap: AnimationPlayer = e._fb.anim if e._fb else e._scan_anim
 		var moving: bool = ap != null and ap.is_playing() and ap.current_animation != ""
+		if e._fb and e._fb.form:
+			moving = e._fb.form.posed > 0   # drawn in code: posed by its own gaits
 		var weapons := 0
 		for mi in root.find_children("*", "MeshInstance3D", true, false):
 			if (mi as MeshInstance3D).mesh and "Weapons" in (mi as MeshInstance3D).mesh.resource_name:

@@ -311,3 +311,223 @@ static func unlit_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, ad
 		hands.append([0, Vector3(-.24, .9, .05), Vector3(-1, 0, -.5), false])
 	add["@gun"] = gun
 	return []
+
+
+# ---------------------------------------------------------------- the Hollowed
+
+## The Hollowed and their kin (bible, Foes: "Pilgrims the night took. Slow, and never alone ... still walking the
+## road"), drawn in code:
+##   hhollow   The Hollowed: a withered pilgrim, stooped, its hood fallen back, its robe rotted to rags, a satchel
+##             and a pilgrim's lantern, long unlit, at its belt; it reaches for what it walks toward
+##   hdrowned  Tar-Drowned: the marsh folk who would not leave, risen still dripping, tar to the chest and reeds
+##             wound round them; it reaches low, for the legs ("never your face")
+##   hcolossus Hollow Colossus: a pilgrim band grown into one walker, three metres of fused bodies and rags, faces
+##             in its body all looking the same way, and withered arms that were other people's
+## Their skin is the forms' ash hide, grey and dead; their eyes the land's warning hue.
+const DEAD := {
+	"hhollow": {"girth": 1.0, "warn": Color("e0762e"), "hide": Color(1.35, 1.35, 1.25), "cloth": Color(1.35, 1.3, 1.18), "size": 1.0},
+	"hdrowned": {"girth": 1.05, "warn": Color("8fcb3a"), "hide": Color(.9, .95, .85), "cloth": Color(.5, .48, .42), "size": 1.0},
+	"hcolossus": {"girth": 1.5, "warn": Color("9a5cc8"), "hide": Color(1.2, 1.2, 1.1), "cloth": Color(1.25, 1.2, 1.1), "size": 1.62},
+}
+
+
+static func dead(k: String) -> Dictionary:
+	var L0: Dictionary = DEAD[k]
+	var W: float = L0.girth
+	var tar := k == "hdrowned"
+	var big := k == "hcolossus"
+	var B := [["body", "", Vector3(0, .96, 0)], ["pelvis", "body", Vector3(0, .96, 0)], ["spine", "pelvis", Vector3(0, 1.14, .0)],
+		["chest", "spine", Vector3(0, 1.32, .04)], ["neck", "chest", Vector3(0, 1.48, .08)], ["head", "neck", Vector3(0, 1.56, .12)],
+		["jaw", "head", Vector3(0, 1.52, .16)]]
+	var C := []
+	var S := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 9, rigid := false) -> void:
+		C.append([b, a * Vector3(W, 1, W), e * Vector3(W, 1, W), r1 * W, r2 * W, m, rigid])
+	var robe := 2 if tar else 9   # the drowned's robe is tar from the chest down
+	# the trunk: wasted under the robe, the ribs showing where it is torn
+	for s in [-1.0, 1.0]:
+		cap.call("pelvis", Vector3(s * .045, .93, 0), Vector3(s * .05, 1.1, .0), .095, .09, robe)
+		cap.call("spine", Vector3(s * .05, 1.1, .0), Vector3(s * .055, 1.26, .03), .09, .1, robe if not tar else 9)
+		cap.call("chest", Vector3(s * .055, 1.25, .03), Vector3(s * .06, 1.38, .05), .1, .09, 9)
+		for i in 3:   # ribs through a tear on the left
+			if s < 0:
+				cap.call("chest", Vector3(-.03, 1.33 - i * .045, .12), Vector3(-.12, 1.31 - i * .045, .07), .016, .014, 1)
+	cap.call("chest", Vector3(-.15, 1.4, .03), Vector3(.15, 1.4, .03), .055, .055, 0)   # bony shoulders, bare
+	cap.call("pelvis", Vector3(0, .95, 0), Vector3(0, .99, 0), .125, .125, 4)   # a rope for a belt
+	# the robe's rags, uneven, hanging to the shins
+	for s in [-1.0, 1.0]:
+		var Lr := "L" if s < 0 else "R"
+		for i in 3:
+			var ang := -0.35 + i * 0.9
+			var hem := .4 + .14 * fposmod(i * .37 + s * .21, 1.0)
+			var top := Vector3(s * (.035 + .08 * sin(ang + .35)), .92, .09 * cos(ang + .35) - .02)
+			var bot := Vector3(s * (.05 + .13 * sin(ang + .35)), hem, .13 * cos(ang + .35) - .01)
+			cap.call("thigh" + Lr if i < 2 else "pelvis", top, bot, .045, .03, robe)
+		for i in 2:
+			cap.call("pelvis", Vector3(s * (.03 + .06 * i), .92, -.07), Vector3(s * (.04 + .1 * i), .34 + .08 * i, -.14), .05, .032, robe)
+	# the hood fallen back, bunched on the shoulders
+	cap.call("chest", Vector3(-.1, 1.44, -.06), Vector3(.1, 1.44, -.06), .07, .07, 9)
+	cap.call("chest", Vector3(0, 1.45, -.1), Vector3(0, 1.36, -.16), .07, .03, 9)
+	# the head: withered, the skin drawn tight on the skull, the jaw hanging
+	cap.call("neck", Vector3(0, 1.43, .05), Vector3(0, 1.54, .11), .045, .04, 0)
+	cap.call("head", Vector3(0, 1.6, .1), Vector3(0, 1.6, .14), .085, .08, 0)
+	cap.call("head", Vector3(0, 1.575, .18), Vector3(0, 1.545, .2), .05, .04, 0)
+	cap.call("jaw", Vector3(0, 1.515, .15), Vector3(0, 1.48, .2), .04, .03, 0)
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .036, 1.595, .2), Vector3(s * .036, 1.595, .2), .026, .026, 2, true)   # sunken
+		cap.call("head", Vector3(s * .036, 1.595, .214), Vector3(s * .036, 1.595, .214), .011, .011, 3, true)   # a dull light in each
+		cap.call("head", Vector3(s * .06, 1.565, .17), Vector3(s * .05, 1.55, .19), .02, .016, 1)   # cheekbones through
+		for t in 3:
+			var tx: float = s * (.01 + t * .014)
+			cap.call("jaw", Vector3(tx, 1.495, .205 - t * .008), Vector3(tx, 1.478, .208 - t * .008), .007, .004, 7, true)
+	if not tar:
+		cap.call("head", Vector3(0, 1.66, .08), Vector3(0, 1.62, .0), .03, .02, 1)   # a few strands... the crown bare
+	# the legs: bare and wasted, feet wrapped in rags
+	var legs := []
+	var arms := []
+	for s in [-1.0, 1.0]:
+		var Lr := "L" if s < 0 else "R"
+		var hip := Vector3(s * .09, .92, 0)
+		var knee := Vector3(s * .1, .5, .05)
+		var ankle := Vector3(s * .1, .09, -.02)
+		var toe := Vector3(s * .1, .02, .15)
+		B.append(["thigh" + Lr, "pelvis", hip * Vector3(W, 1, W)])
+		B.append(["shin" + Lr, "thigh" + Lr, knee * Vector3(W, 1, W)])
+		B.append(["foot" + Lr, "shin" + Lr, ankle * Vector3(W, 1, W)])
+		cap.call("thigh" + Lr, hip, knee, .06, .045, 0)
+		cap.call("shin" + Lr, knee, knee, .048, .048, 1)
+		cap.call("shin" + Lr, knee, ankle, .04, .034, 0 if not tar else 2)
+		cap.call("shin" + Lr, Vector3(s * .1, .2, -.01), Vector3(s * .1, .09, -.02), .045, .045, 9 if not tar else 2)   # rag wrappings
+		cap.call("foot" + Lr, Vector3(s * .1, .06, -.03), Vector3(s * .1, .04, .13), .045, .038, 9 if not tar else 2)
+		legs.append({"chain": ["thigh" + Lr, "shin" + Lr, "foot" + Lr], "home": Vector2(toe.x * W, toe.z * W - .03),
+			"up": (ankle - toe) * Vector3(W, 1, W), "pole": Vector3(0, 0, 1), "lift": .07 if s < 0 else .12, "end": toe * Vector3(W, 1, W)})
+		# the arms: long and thin, the sleeves rotted to the elbow, the hands bony with long fingers
+		var sh := Vector3(s * .18, 1.4, .03)
+		var el := Vector3(s * .22, 1.1, .0)
+		var wr := Vector3(s * .24, .82, .03)
+		var tip := Vector3(s * .25, .68, .07)
+		B.append(["arm" + Lr, "chest", sh * Vector3(W, 1, W)])
+		B.append(["fore" + Lr, "arm" + Lr, el * Vector3(W, 1, W)])
+		B.append(["hand" + Lr, "fore" + Lr, wr * Vector3(W, 1, W)])
+		cap.call("arm" + Lr, sh, el, .05, .042, 9)
+		cap.call("fore" + Lr, el, el, .036, .036, 1)
+		cap.call("fore" + Lr, el, wr, .032, .026, 0 if not tar else 2)
+		var palm := wr.lerp(tip, .4)
+		cap.call("hand" + Lr, wr, palm, .028, .026, 0)
+		for d in [-1.5, -.5, .5, 1.5]:
+			var f0 := palm + Vector3(d * .012 * s, 0, 0)
+			var f1 := tip + Vector3(d * .016 * s, -.01, .015)
+			cap.call("hand" + Lr, f0, f1, .009, .006, 0)
+			cap.call("hand" + Lr, f1, f1 + (f1 - f0).normalized() * .025, .006, .002, 7, true)
+		arms.append({"chain": ["arm" + Lr, "fore" + Lr, "hand" + Lr], "end": tip * Vector3(W, 1, W)})
+	if tar:
+		# tar to the chest, dripping; reeds wound round
+		for i in 7:
+			var x := -.12 + i * .04
+			cap.call("pelvis", Vector3(x, 1.12, .1 - absf(x) * .3), Vector3(x * 1.1, .98 - fposmod(i * .41, 1.0) * .2, .12 - absf(x) * .3), .02, .012, 2)
+		for i in 5:
+			var a := Vector3(-.13 + i * .06, 1.25 - i * .07, .11)
+			cap.call("chest" if i < 2 else "pelvis", a, a + Vector3(.05, -.12, .02), .006, .004, 4, true)
+		cap.call("head", Vector3(-.06, 1.66, .1), Vector3(.1, 1.62, -.02), .01, .008, 4, true)
+	else:
+		# the satchel, and the lantern that will not light again
+		cap.call("pelvis", Vector3(.14, .9, -.04), Vector3(.15, .82, -.03), .06, .055, 10)
+		cap.call("pelvis", Vector3(-.13, .93, .06), Vector3(-.13, .9, .06), .008, .008, 6, true)
+		S.append(["pelvis", Vector3(-.13 * W, .89, .06 * W), Vector3(-.13 * W, .79, .06 * W), Vector3(1, 0, 0), .05, .05, .85, 6])
+		C.append(["pelvis", Vector3(-.13 * W, .84, .06 * W), Vector3(-.13 * W, .84, .06 * W), .02, .02, 1, true])   # its glass, gone cloudy
+	if big:
+		# the colossus: the others it grew from. Faces in its body, all looking ahead
+		for f in [[Vector3(.07, 1.3, .13), .055], [Vector3(-.08, 1.15, .11), .05], [Vector3(.06, 1.02, .11), .045], [Vector3(-.12, 1.38, .1), .04], [Vector3(.14, 1.18, .07), .04]]:
+			var c: Vector3 = f[0]
+			var r: float = f[1]
+			var bn := "chest" if c.y > 1.2 else ("spine" if c.y > 1.08 else "pelvis")
+			cap.call(bn, c, c + Vector3(0, 0, .02), r, r * .9, 0)
+			for s in [-1.0, 1.0]:
+				cap.call(bn, c + Vector3(s * r * .4, r * .15, r * .95), c + Vector3(s * r * .4, r * .15, r * .95), r * .28, r * .28, 2, true)
+				cap.call(bn, c + Vector3(s * r * .4, r * .15, r * 1.12), c + Vector3(s * r * .4, r * .15, r * 1.12), r * .11, r * .11, 3, true)
+			cap.call(bn, c + Vector3(0, -r * .45, r * .9), c + Vector3(0, -r * .5, r * .9), r * .22, r * .18, 2, true)   # mouths open
+		# withered arms that were others', growing from its back and sides
+		for x in [[-1.0, "xarmL"], [1.0, "xarmR"]]:
+			var s: float = x[0]
+			B.append([x[1], "chest", Vector3(s * .12, 1.32, -.1) * Vector3(W, 1, W)])
+			cap.call(x[1], Vector3(s * .12, 1.32, -.1), Vector3(s * .3, 1.12, -.12), .035, .028, 0)
+			cap.call(x[1], Vector3(s * .3, 1.12, -.12), Vector3(s * .36, .92, -.05), .028, .022, 0)
+			for d in [-1.0, 0.0, 1.0]:
+				cap.call(x[1], Vector3(s * .36, .92, -.05), Vector3(s * (.37 + d * .01), .84, -.03 + d * .015), .008, .005, 0)
+		# rags of many robes bound round it
+		for i in 4:
+			cap.call("chest" if i < 2 else "spine", Vector3(-.16, 1.4 - i * .09, .08), Vector3(.16, 1.33 - i * .09, .1), .025, .025, 9)
+	var size: float = L0.size
+	return {"key": k, "folk": true, "dead": true, "warn": L0.warn, "hide": L0.hide, "cloth": L0.cloth, "dye_from": 0.0, "size": size,
+		"cell": .016 if not big else .02, "k": .03, "sigma": .025, "bones": B, "caps": C, "slabs": S, "legs": legs, "arms": arms,
+		"muzzle": Vector3.ZERO, "tall": 1.66, "heat": 0.0, "weapon": "",
+		"run_at": 2.2, "gaits": {"stand": {"v": 0.0, "f": 1.0 / 4.0, "duty": .6, "off": [0, .5]},
+			"walk": {"v": 1.1, "f": .7, "duty": .66, "off": [0, .55]},
+			"run": {"v": 2.8, "f": 1.1, "duty": .45, "off": [0, .55]},
+			"strike": {"v": 0.0, "f": 1.0, "duty": 1.0, "off": [0, 0]}}}
+
+
+## The Hollowed shamble: stooped, lurching onto the leg that does not drag, arms out before them.
+static func dead_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, add: Dictionary, hands: Array) -> Array:
+	var a := ph_ * TAU
+	var sw := sin(a)
+	var W: float = DEAD[d.key].girth
+	var low: bool = d.key == "hdrowned"
+	var big: bool = d.key == "hcolossus"
+	var reach := 0.0   # how far its arms are out before it
+	match g:
+		"stand":
+			add["body"] = Vector3(0, -.03, 0)
+			rot["spine"] = Vector3(.25, .05 * sin(a), 0)
+			rot["chest"] = Vector3(.08, 0, .05)
+			rot["neck"] = Vector3(-.2, 0, .15 * sin(a * .5))
+			rot["head"] = Vector3(.1, .2 * sin(a), .25)   # its head lolls
+			rot["jaw"] = Vector3(.25, 0, 0)
+			reach = .15
+		"walk":
+			add["body"] = Vector3(0, -.03 * cos(a * 2.0) - .05, 0)
+			rot["body"] = Vector3(0, .06 * sw, .09 * sw)   # it lurches
+			rot["spine"] = Vector3(.3, 0, -.05 * sw)
+			rot["chest"] = Vector3(.06, -.06 * sw, .04)
+			rot["neck"] = Vector3(-.25, 0, 0)
+			rot["head"] = Vector3(.05, .08 * sw, .2)
+			rot["jaw"] = Vector3(.3 + .1 * sin(a * 2.0), 0, 0)
+			reach = .8
+		"run":
+			add["body"] = Vector3(0, -.05 * cos(a * 2.0) - .08, 0)
+			rot["body"] = Vector3(0, .08 * sw, .12 * sw)
+			rot["spine"] = Vector3(.45, 0, -.06 * sw)
+			rot["neck"] = Vector3(-.4, 0, 0)
+			rot["head"] = Vector3(-.05, .1 * sw, .1)
+			rot["jaw"] = Vector3(.45, 0, 0)
+			reach = 1.0
+		"strike":
+			# it falls on what is before it, both hands out to seize (the drowned's go low, for the legs)
+			var up := _sm(0, .4, ph_) * (1.0 - _sm(.55, .7, ph_))
+			var grab := _sm(.4, .6, ph_) * (1.0 - _sm(.8, 1.0, ph_))
+			add["body"] = Vector3(0, -.05 - .1 * grab, 0)
+			rot["spine"] = Vector3(.25 - .15 * up + (.7 if low else .35) * grab, 0, 0)
+			rot["neck"] = Vector3(-.2 - .2 * grab, 0, 0)
+			rot["jaw"] = Vector3(.3 + .35 * grab, 0, 0)
+			var hy := (1.15 + .45 * up - (.65 if low else .2) * grab) * (1.0 if not big else 1.0)
+			var hz := .25 + .05 * up + .45 * grab
+			if big:
+				hy = 1.1 + .7 * up - .5 * grab   # the colossus brings both fists down
+			hands.append([0, Vector3(-.16 * W, hy, hz), Vector3(-1, -.3, -.5)])
+			hands.append([1, Vector3(.16 * W, hy, hz), Vector3(1, -.3, -.5)])
+	if big:
+		rot["xarmL"] = Vector3(.3 * sin(a + 1.0), 0, -.2 + .15 * sin(a * 1.3))
+		rot["xarmR"] = Vector3(.3 * sin(a + 2.5), 0, .2 - .15 * sin(a * 1.1))
+	if hands.is_empty():
+		for s in [-1.0, 1.0]:
+			var arm := 0 if s < 0 else 1
+			var sway := .06 * sin(a + (0.0 if s < 0 else PI))
+			var y := lerpf(.86, 1.22 if not low else 1.0, reach) + sway * .5
+			var z := lerpf(.08, .5, reach) + sway
+			hands.append([arm, Vector3(s * lerpf(.24, .17, reach) * W, y, z * W), Vector3(s, -.4, -.4)])
+	return []
+
+
+static func _sm(a_: float, b: float, x: float) -> float:
+	var t := clampf((x - a_) / (b - a_), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)

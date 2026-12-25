@@ -15,6 +15,17 @@ uniform vec3 hide = vec3(1.0);   // the hide's colour against the Ash Plains' ch
 varying vec3 v_rest;
 varying vec3 v_rest_n;
 varying float v_mat;
+// each material as its own weight, so where two meet the paint passes from one to the other and never through
+// the materials numbered between them (hide to cloth went by way of bone, tar and a glowing eye)
+varying vec4 v_oh0;
+varying vec4 v_oh1;
+varying vec4 v_oh2;
+
+vec4 oh_of(float m, int base) {
+	int i = int(m + 0.5) - base;
+	return vec4(float(i == 0), float(i == 1), float(i == 2), float(i == 3));
+}
+#define SET_MAT(m) v_mat = m; v_oh0 = oh_of(m, 0); v_oh1 = oh_of(m, 4); v_oh2 = oh_of(m, 8);
 varying float v_occ;
 
 float h3(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -39,7 +50,14 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
  float b30 = (1.0 - smoothstep(0.06, 0.16, px*(30.0))), b80 = (1.0 - smoothstep(0.06, 0.16, px*(80.0))), b200 = (1.0 - smoothstep(0.06, 0.16, px*(200.0))), b11 = (1.0 - smoothstep(0.06, 0.16, px*(11.0)));
  float occ = r_o;
  float top = clamp(n.y*0.5+0.5, 0.0, 1.0);
- float m = floor(r_m + 0.5 + (r_m > 0.01 && r_m < 1.99 && fract(r_m) > 0.001 ? (fbm(p*24.0) - 0.5)*1.1 + (vn(p*95.0) - 0.5)*0.4 : 0.0));   // a ragged, torn edge, never the mesh's own
+ // the two materials that meet here, and a ragged, torn edge between them, never the mesh's own
+ float w[12] = float[12](v_oh0.x, v_oh0.y, v_oh0.z, v_oh0.w, v_oh1.x, v_oh1.y, v_oh1.z, v_oh1.w, v_oh2.x, v_oh2.y, v_oh2.z, v_oh2.w);
+ int b1 = 0; int b2 = 1;
+ if (w[1] > w[0]) { b1 = 1; b2 = 0; }
+ for (int i = 2; i < 12; i++) { if (w[i] > w[b1]) { b2 = b1; b1 = i; } else if (w[i] > w[b2]) { b2 = i; } }
+ float tb = w[b2] / max(w[b1] + w[b2], 1e-4);
+ float m = float(b1);
+ if (tb > 0.002 && tb + (fbm(p*24.0) - 0.5)*1.1 + (vn(p*95.0) - 0.5)*0.4 > 0.5) { m = float(b2); }
  pEm = vec3(0); pMetal = 0.0; pH = 0.0;
  vec3 flatC;
  if (m < 0.5) {            // ash hide
@@ -218,6 +236,6 @@ void paint_fragment(inout vec3 albedo, inout float roughness, inout float metall
 	vec3 a; vec3 e; float r; float m; float h;
 	paint(v_rest, v_rest_n, v_mat, v_occ, a, e, r, m, h);
 	// (darker than the preview page's: Godot's sky light and filmic curve lift a pale albedo further)
-	albedo = a * (abs(v_mat - 3.0) < 0.5 ? 1.0 : 0.7); roughness = r; metallic = m; emission = e;
+	albedo = a * (v_oh0.w > 0.5 ? 1.0 : 0.7); roughness = r; metallic = m; emission = e;
 	normal = my_bump(vertex, normal, vec2(dFdx(h), dFdy(h)) * 2.8, front ? 1.0 : -1.0);
 }

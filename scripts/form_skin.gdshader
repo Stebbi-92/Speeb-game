@@ -3,7 +3,7 @@ shader_type spatial;
 #include "res://scripts/form_paint.gdshaderinc"
 
 void vertex() {
-	v_rest = CUSTOM0.xyz; v_mat = CUSTOM0.w;
+	v_rest = CUSTOM0.xyz; SET_MAT(CUSTOM0.w)
 	v_rest_n = CUSTOM1.xyz; v_occ = CUSTOM1.w;
 }
 
