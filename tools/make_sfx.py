@@ -841,6 +841,111 @@ def step():
     return fade(heel / np.max(np.abs(heel)) + 0.2 * toe + 0.3 * grit / (np.max(np.abs(grit)) + 1e-9), 0.001, 0.03)
 
 
+# ================================================================= footfalls on the grounds that had no recorded steps
+
+def _heel(n, x, f=80.0, k=38.0, lpf=320):
+    """The body's weight coming down: a soft low thump with a little give."""
+    return lp(noise(n), lpf) * np.exp(-x * k) * 1.4 + 0.5 * K.sine(np.full(n, f * K.rng.uniform(0.9, 1.1))) * np.exp(-x * (k + 6))
+
+
+def step_ash():
+    """A boot in deep ash: a muffled heel sinking in, the dry hush of the powder giving way, a puff, a few cinders."""
+    L = 0.42; x = T(L); n = len(x)
+    heel = _heel(n, x, 70.0, 30.0, 260)
+    a = K.rng.uniform(0.012, 0.03)
+    hush = bp(pink(n), 500, 3500) * env([(0, 0), (a, 1.0), (0.09, 0.55), (0.26, 0.12), (L, 0)], n)
+    puff = hp(noise(n), 2500) * env([(0, 0), (0.05, 0.0), (0.09, 0.25), (0.3, 0)], n)
+    cinders = K.crackle(n, 55, 0.0004, 2500, 7000) * env([(0, 0), (0.03, 1), (0.2, 0.2), (L, 0)], n)
+    y = heel / (np.max(np.abs(heel)) + 1e-9) + 0.55 * hush / (np.max(np.abs(hush)) + 1e-9) + 0.12 * puff + 0.18 * cinders / (np.max(np.abs(cinders)) + 1e-9)
+    return width(fade(y, 0.002, 0.06), 0.35)
+
+
+def step_mud():
+    """A boot in the marsh mud: the heel slaps and sinks, the mud squelches round it, and lets go with a suck and a pop."""
+    L = 0.55; x = T(L); n = len(x)
+    heel = _heel(n, x, 95.0, 45.0, 420)
+    # The squelch: wet noise through a throat-like band that closes as the foot sinks
+    sq = noise(n) * env([(0, 0), (0.008, 1), (0.12, 0.5), (0.22, 0.1), (L, 0)], n)
+    lo = K.rng.uniform(380, 520)
+    sq = K.formants_moving(sq, [([(0, 1400), (0.18, lo)], [(0, 500)], [(0, 1.0)]), ([(0, 2600), (0.18, 1500)], [(0, 700)], [(0, 0.6)])], tilt=-3.0)
+    # The pull: a suck as the boot comes free, gliding up, and the bubbles that follow it
+    at = K.rng.uniform(0.26, 0.33)
+    m = N(0.12); u = np.arange(m) / SR
+    suck = bp(noise(m), 300, 2200) * np.sin(np.pi * np.clip(u / 0.12, 0, 1)) ** 2
+    suck = K.formants_moving(suck, [([(0, 600), (0.12, 1500)], [(0, 400)], [(0, 1.0)])], tilt=-2.0)
+    pull = np.zeros(n); place(pull, suck, N(at))
+    pops = np.zeros(n)
+    for i in range(int(K.rng.integers(2, 5))):
+        b = K.bubble(0.05, K.rng.uniform(350, 900), rise=1.4, decay=70)
+        place(pops, b * K.rng.uniform(0.4, 1.0), N(at + 0.05 + i * K.rng.uniform(0.02, 0.05)))
+    y = heel / (np.max(np.abs(heel)) + 1e-9) + 0.6 * sq / (np.max(np.abs(sq)) + 1e-9) + 0.45 * pull / (np.max(np.abs(pull)) + 1e-9) + 0.35 * pops / (np.max(np.abs(pops)) + 1e-9)
+    return width(fade(y, 0.001, 0.06), 0.4)
+
+
+def step_wade():
+    """A step through shallow water: the shin parts it with a rush, the foot comes down under it, drops fall after."""
+    L = 0.7; x = T(L); n = len(x)
+    rush = noise(n) * env([(0, 0), (0.02, 1), (0.1, 0.6), (0.3, 0.12), (L, 0)], n)
+    rush = K.formants_moving(rush, [([(0, 900), (0.25, 2600)], [(0, 900)], [(0, 1.0)]), ([(0, 3200), (0.25, 5200)], [(0, 1800)], [(0, 0.6)])], tilt=-2.5, floor=0.08)
+    body = lp(noise(n), 260) * np.exp(-np.maximum(x - 0.04, 0) * 25) * (x > 0.04)
+    plop = np.zeros(n)
+    for i in range(int(K.rng.integers(6, 12))):
+        b = K.bubble(K.rng.uniform(0.03, 0.07), K.rng.uniform(500, 1800), rise=K.rng.uniform(1.2, 2.2), decay=K.rng.uniform(50, 110))
+        place(plop, b * K.rng.uniform(0.3, 1.0), N(K.rng.uniform(0.02, 0.2)))
+    drops = np.zeros(n)
+    for i in range(int(K.rng.integers(4, 9))):
+        b = K.bubble(0.04, K.rng.uniform(1200, 3000), rise=1.8, decay=90)
+        place(drops, b * K.rng.uniform(0.15, 0.5), N(K.rng.uniform(0.2, 0.6)))
+    y = 0.8 * rush / (np.max(np.abs(rush)) + 1e-9) + 0.5 * body / (np.max(np.abs(body)) + 1e-9) + 0.55 * plop / (np.max(np.abs(plop)) + 1e-9) + 0.25 * drops / (np.max(np.abs(drops)) + 1e-9)
+    return width(fade(y, 0.002, 0.08), 0.6)
+
+
+def gear():
+    """What the pilgrim carries, moving with each step: coat and straps rubbing, and now and then a buckle's tick."""
+    L = 0.3; x = T(L); n = len(x)
+    a = K.rng.uniform(0.02, 0.05)
+    rub = bp(pink(n), K.rng.uniform(900, 1400), K.rng.uniform(4500, 7000)) * env([(0, 0), (a, 1), (a + 0.06, 0.5), (0.22, 0.1), (L, 0)], n)
+    rub *= np.maximum(K.wobble(n, K.rng.uniform(25, 45), 0.5), 0.0)
+    y = rub / (np.max(np.abs(rub)) + 1e-9)
+    if K.rng.uniform() < 0.5:
+        tick = K.metal(K.rng.uniform(2400, 3600), 0.08, decay=0.05, bright=0.8)
+        place(y, 0.25 * tick / (np.max(np.abs(tick)) + 1e-9), N(a + K.rng.uniform(0.0, 0.04)))
+    return width(fade(y, 0.002, 0.05), 0.5)
+
+
+for _i in range(1, 7):
+    for _nm, _fn in (("step_ash", step_ash), ("step_mud", step_mud), ("step_wade", step_wade)):
+        SOUNDS["%s_%d" % (_nm, _i)] = (_fn, True)
+for _i in range(1, 9):
+    SOUNDS["gear_%d" % _i] = (gear, True)
+LEVEL.update({"step_ash_%d" % i: -24.0 for i in range(1, 7)})
+LEVEL.update({"step_mud_%d" % i: -23.0 for i in range(1, 7)})
+LEVEL.update({"step_wade_%d" % i: -22.0 for i in range(1, 7)})
+LEVEL.update({"gear_%d" % i: -36.0 for i in range(1, 9)})
+ONE_SHOT_OGG |= {k for k in SOUNDS if k.startswith(("step_", "gear_"))}
+
+
+def foe_step():
+    """A beast of the waste putting a foot down: the pad's soft weight, its claws clicking on the ground, a little grit."""
+    L = 0.3; x = T(L); n = len(x)
+    pad = _heel(n, x, K.rng.uniform(60, 90), 50.0, 300)
+    y = pad / (np.max(np.abs(pad)) + 1e-9)
+    for c in range(int(K.rng.integers(2, 4))):   # the claws land a moment apart
+        m = N(0.012); u = np.arange(m) / SR
+        fc = K.rng.uniform(2200, 4200)
+        click = filt(noise(m), lambda f: peak(f, fc, 1200) + 0.4 * peak(f, fc * 0.45, 500)) * np.exp(-u * 600)
+        place(y, 0.35 * click / (np.max(np.abs(click)) + 1e-9), N(0.006 + c * K.rng.uniform(0.008, 0.02)))
+    grit = K.crackle(n, 80, 0.0005, 2000, 7000) * np.exp(-x * 20)
+    y = y + 0.15 * grit / (np.max(np.abs(grit)) + 1e-9)
+    return width(fade(y, 0.001, 0.04), 0.3)
+
+
+for _i in range(1, 7):
+    SOUNDS["foe_step_%d" % _i] = (foe_step, True)
+LEVEL.update({"foe_step_%d" % i: -24.0 for i in range(1, 7)})
+ONE_SHOT_OGG |= {k for k in SOUNDS if k.startswith("foe_step")}
+
+
 # ================================================================= run
 
 def main():

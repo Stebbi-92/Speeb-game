@@ -73,6 +73,7 @@ var _drop_was := 0.0
 var _bob_t := 0.0
 var _step_t := 0.0
 var _step: AudioStreamPlayer
+var _gear: AudioStreamPlayer   ## the coat, straps and buckles moving with each step (gear_*.ogg)
 var _was_floor := true
 
 
@@ -106,6 +107,9 @@ func _ready() -> void:
 	_step.volume_db = -14
 	_step.bus = "World"
 	add_child(_step)
+	_gear = AudioStreamPlayer.new()
+	_gear.bus = "World"
+	add_child(_gear)
 	floor_snap_length = 0.3
 	collision_mask = 1 | 2
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -209,8 +213,15 @@ func _unhandled_input(e: InputEvent) -> void:
 				cb.call()
 
 
-## A footstep that sounds like the ground under it: boards, stone, gravel, sand, grass or salt crust.
+## A footstep that sounds like the ground under it: boards, stone, gravel, sand, grass, salt crust, ash, marsh
+## mud or shallow water; and under it, quietly, what the pilgrim carries moving with the step.
 func _footfall(hard: bool) -> void:
+	var gear := Level.takes_of("gear")
+	if not gear.is_empty():
+		_gear.stream = gear[randi() % gear.size()]
+		_gear.pitch_scale = randf_range(0.9, 1.12)
+		_gear.volume_db = (-13.0 if hard else -16.0) + randf_range(-2.0, 1.0) - 9.0 * crouch_k
+		_gear.play()
 	var takes := Level.takes_of("step_" + _ground())
 	if takes.is_empty():
 		_step.pitch_scale = randf_range(0.85, 1.1)
@@ -227,6 +238,8 @@ func _footfall(hard: bool) -> void:
 
 
 func _ground() -> String:
+	if water_y > -1.0e8 and global_position.y < water_y and not swimming:
+		return "wade"
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
 		if c.get_normal().y < 0.6:
@@ -243,8 +256,12 @@ func _ground() -> String:
 		var b: String = tr.biome_name(global_position.x, global_position.z)
 		if b == "salt":
 			return "snow"   # the crust of the flats crunches like snow
-		if b in ["forest", "marsh"]:
+		if b == "forest":
 			return "grass"
+		if b == "marsh":
+			return "mud"
+		if b == "ash":
+			return "ash"
 		if b == "basalt":
 			return "gravel"
 	return "sand"
