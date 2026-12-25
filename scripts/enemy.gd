@@ -1311,7 +1311,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 	if _tail:
 		_tail.rotation.x = -0.6 + sin(_t * 2.2) * 0.25
 		_tail.rotation.y = sin(_t * 1.7) * 0.4
-	_pan_tick(pace)
+	_cat_tick(pace)
 	if _body_node:
 		_body_node.position.y = _lift - _buried * 1.6 * spec.size
 		_body_node.visible = _buried < 0.95
@@ -1959,7 +1959,9 @@ func _build_cat() -> void:
 		if kind == "brute" and spec.get("trait", "") != "stampede":
 			_make_load.call_deferred()   # the hauler's load behind it
 	else:
-		torso = _panther_body(s, coat)
+		push_warning("LesserSpeeb: no drawn body baked for %s" % kind)   # (tools/make_forms.gd)
+		torso = Node3D.new()
+		_body_node.add_child(torso)
 	# Cracks of ember along the spine: the mark of a lesser form
 	for i in (0 if _sculpt else 4):
 		var c := MeshInstance3D.new()
@@ -2021,49 +2023,7 @@ func _build_cat() -> void:
 		_buried = 0.0
 
 
-## The body of a lesser cat ("black panther" by kenchoo, CC-BY 4.0), in the coat of its face: its own head
-## shrinks away inside the lesser's, which rides on its neck. The one long take it came with is cut into
-## standing, walking and stalking.
-const PANTHER := "res://assets/models/foes/panther/panther.glb"
-const PANTHER_HEAD := "Bip001 Head_23"
-const PANTHER_CUTS := {"idle": [0.2, 5.5], "walk": [7.4, 8.933], "stalk": [12.467, 13.267]}
-const PANTHER_K := 1.53       ## its size to the lesser's: back at about a quarter of the size over the middle
-const PANTHER_WALK := 1.3     ## how fast its walk goes over the ground, at size 1
-static var _panther_cuts: AnimationLibrary
-var _pan_skel: Skeleton3D
-var _pan_anim: AnimationPlayer
-var _pan_head := -1
-var _pan_gait := ""
-var _pan_step: Stepper
 var _back_step := false   ## backing away from its foe, still facing it: its walk plays backward
-
-
-static func _cut_panther(an: Animation, head_path: String) -> AnimationLibrary:
-	var lib := AnimationLibrary.new()
-	for cut in PANTHER_CUTS:
-		var r: Array = PANTHER_CUTS[cut]
-		var out := Animation.new()
-		out.length = float(r[1]) - float(r[0])
-		out.loop_mode = Animation.LOOP_LINEAR
-		for t in an.get_track_count():
-			var ty := an.track_get_type(t)
-			if ty == Animation.TYPE_SCALE_3D and str(an.track_get_path(t)) == head_path:
-				continue
-			if ty not in [Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D, Animation.TYPE_SCALE_3D]:
-				continue
-			var nt := out.add_track(ty)
-			out.track_set_path(nt, an.track_get_path(t))
-			var step := 1.0 / 30.0
-			var x := 0.0
-			while x <= out.length + 0.0001:
-				var at := float(r[0]) + x
-				match ty:
-					Animation.TYPE_POSITION_3D: out.position_track_insert_key(nt, x, an.position_track_interpolate(t, at))
-					Animation.TYPE_ROTATION_3D: out.rotation_track_insert_key(nt, x, an.rotation_track_interpolate(t, at))
-					Animation.TYPE_SCALE_3D: out.scale_track_insert_key(nt, x, an.scale_track_interpolate(t, at))
-				x += step
-		lib.add_animation(cut, out)
-	return lib
 
 
 const WINGED := ["spitter", "swarm", "mite"]
@@ -2077,45 +2037,6 @@ func _build_flyer(k: String) -> void:
 	add_child(_body_node)
 	head.reparent(_body_node, false)
 	_sculpt_body(float(spec.size), k, 0.0)
-
-
-func _panther_body(s: float, coat: Color) -> Node3D:
-	var m: Node3D = (FoeBody.kept(PANTHER) as PackedScene).instantiate()
-	m.scale = Vector3.ONE * PANTHER_K * s
-	m.position = Vector3(0, -0.74 * s, -0.05 * s)
-	_body_node.add_child(m)
-	_pan_skel = m.find_children("*", "Skeleton3D", true, false)[0]
-	_pan_anim = m.find_children("*", "AnimationPlayer", true, false)[0]
-	_pan_head = _pan_skel.find_bone(PANTHER_HEAD)
-	if _panther_cuts == null:
-		var hp := "%s:%s" % [str(_pan_anim.get_node(_pan_anim.root_node).get_path_to(_pan_skel)), PANTHER_HEAD]
-		_panther_cuts = _cut_panther(_pan_anim.get_animation("Animation"), hp)
-	_pan_anim.remove_animation_library("")   # the long take (and its head's scale) gives way to the cuts
-	_pan_anim.add_animation_library("cut", _panther_cuts)
-	_pan_skel.set_bone_pose_scale(_pan_head, Vector3.ONE * 0.05)
-	for mi in m.find_children("*", "MeshInstance3D", true, false):
-		var mm: MeshInstance3D = mi
-		mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		var sm: Material = mm.mesh.surface_get_material(0) if mm.mesh else null
-		if sm is StandardMaterial3D:
-			var tinted := (sm as StandardMaterial3D).duplicate() as StandardMaterial3D
-			tinted.albedo_color = Color(1, 1, 1).lerp(coat.lightened(0.2), 0.6) * 1.8
-			tinted.rim_enabled = true
-			tinted.rim = 0.25
-			tinted.rim_tint = 0.0
-			mm.material_override = tinted
-	# Its take has no walk in it: its legs step by a Stepper, timed to its pace, over its idle
-	_pan_step = Stepper.new()
-	_pan_skel.add_child(_pan_step)
-	_pan_step.face = self
-	if not _pan_step.find_legs():
-		_pan_step.queue_free()
-		_pan_step = null
-	_pan_gait = ""
-	_pan_play("idle")
-	_pan_anim.seek(randf() * 1.0, true)
-	_pan_tick(0.0)
-	return m
 
 
 ## The Ash Stalker drawn wholly in code (SculptForm): bones, one sculpted skin, and its feet set on the ground
@@ -2229,34 +2150,10 @@ func _haul_tick() -> void:
 		_rope.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.from_scale(Vector3(k, d.length(), k)), front)
 
 
-func _pan_play(g: String) -> void:
-	if g != _pan_gait:
-		_pan_gait = g
-		_pan_anim.play("cut/" + g, 0.3)
-
-
-## Its gait by its pace (stalking when the lurker creeps or anything comes low), and the lesser's head on its neck.
-func _pan_tick(pace: float) -> void:
+## A lesser cat drawn in code: its gait by its pace, and its head where the form's is.
+func _cat_tick(pace: float) -> void:
 	if _sculpt:
 		_sculpt_tick(pace)
-		return
-	if _pan_anim == null:
-		return
-	var s: float = spec.size
-	if _pan_step:
-		_pan_step.pace = pace
-		_pan_play("idle")
-		_pan_anim.speed_scale = 1.0
-	elif pace > 0.3:
-		_pan_play("stalk" if kind == "lurker" or _buried > 0.05 else "walk")
-		_pan_anim.speed_scale = clampf(pace / (PANTHER_WALK * s), 0.6, 3.2)
-	else:
-		_pan_play("idle")
-		_pan_anim.speed_scale = 1.0
-	var at: Vector3 = (_pan_skel.global_transform * _pan_skel.get_bone_global_pose(_pan_head)).origin
-	if _pan_step:
-		at.y -= _pan_step.sink   # (the bones are read here as the clip left them: the Stepper's sink is not in them)
-	head.position = _body_node.to_local(at) + Vector3(0, 0.06, 0.1) * s
 
 
 ## The ember sack: a head swollen with fire, glowing through its skin.
@@ -3235,7 +3132,7 @@ func _fall_way() -> String:
 	return "crumple" if _flinch.x >= 0.0 else "back"
 
 
-## The skeleton of its body, if it has one a fall can be made by (not the lesser forms' panthers).
+## The skeleton of its body, if it has one a fall can be made by.
 func _bones() -> Skeleton3D:
 	var top: Node = _scan if _scan else (_fb if _fb and not _fb._float else null)
 	if top == null:
@@ -3251,10 +3148,6 @@ func _topple(way := "crumple", bones := false) -> void:
 		_fb.anim.speed_scale = 0.0   # the walk stops where it was: the body goes slack
 	if _scan_anim:
 		_scan_anim.speed_scale = 0.0
-	if _pan_anim:
-		_pan_anim.speed_scale = 0.0
-	if _pan_step:
-		_pan_step.active = false
 	if _fb and _fb.form:
 		_fb.form.dead = true
 		_fb.form.far = false
@@ -3587,8 +3480,8 @@ func _puppet_tick(delta: float) -> void:
 	head.rotation.x = lerpf(head.rotation.x, _net_head.y, minf(1.0, delta * 12.0))
 	_flash = maxf(0.0, _flash - delta * 5.0)
 	_show_flash()
-	if _pan_anim or _sculpt:
-		_pan_tick(Vector2(_net_v.x, _net_v.z).length())
+	if _sculpt:
+		_cat_tick(Vector2(_net_v.x, _net_v.z).length())
 	if _scan:
 		_air_t = _air_t + delta if absf(_net_v.y) > 1.0 else 0.0
 		_scan_tick(Vector2(_net_v.x, _net_v.z).length())

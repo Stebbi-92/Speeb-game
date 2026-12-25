@@ -92,7 +92,6 @@ Per subfolder:
 | assets/models/foes/magma_hound | 5 | 10.9 MB |
 | assets/models/foes/monster_spider | 4 | 5.5 MB |
 | assets/models/foes/nykur | 9 | 26.9 MB |
-| assets/models/foes/panther | 7 | 10.6 MB |
 | assets/models/foes/sack | 4 | 6.7 MB |
 | assets/models/foes/sandworm | 4 | 7.0 MB |
 | assets/models/foes/skins | 15 | 0.3 MB |
@@ -265,7 +264,6 @@ Licence column for Sketchfab rows: each .glb's embedded Sketchfab metadata says 
 | models/foes/box_cat | Box Cat | mellting | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/weaver | Ash Weaver | "Animated Spider", Shadocks | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/monster_spider (+ harrow_moves.res) | Harrow | aziz | CC-BY 4.0 | OK-CC-BY | |
-| models/foes/panther | lesser forms' bodies | kenchoo | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/magma_hound | Cinder Matron | Yury Misiyuk | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/sandworm | Sand Choir | credited to "sixonetwo", https://skfb.ly/oSS7t | CC-BY 4.0 | OK-CC-BY | FIX CREDIT: embedded author "EFX" (sketchfab.com/evan4129), source https://sketchfab.com/3d-models/dune-sandworm-rigged-animated-505ddeac40d14e8b9f93293cff7d6134 |
 | models/foes/golem | Basalt Idol | Phons | CC-BY 4.0 | OK-CC-BY | |

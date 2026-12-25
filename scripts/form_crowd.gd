@@ -24,8 +24,21 @@ static func skin_material(k: String) -> ShaderMaterial:
 		m.set_shader_parameter("heat", float(SculptForm.data(k).get("heat", 0.0)))
 		m.set_shader_parameter("cloth", SculptForm.data(k).get("cloth", Color(1, 1, 1)))
 		m.set_shader_parameter("dye_from", float(SculptForm.data(k).get("dye_from", 0.0)))
+		_fur(m, SculptForm.data(k))
 		_skin_mats[k] = m
 	return _skin_mats[k]
+
+
+## A beast's coat (its fur's dark and pale, its spots and its tail's rings), where it has one.
+static func _fur(m: ShaderMaterial, d: Dictionary) -> void:
+	if not d.has("fur"):
+		return
+	var f: Dictionary = d.fur
+	m.set_shader_parameter("fur_dark", f.get("dark", Color(.3, .27, .24)))
+	m.set_shader_parameter("fur_pale", f.get("pale", Color(.85, .82, .76)))
+	m.set_shader_parameter("fur_spots", float(f.get("spots", 0.0)))
+	m.set_shader_parameter("fur_rings", float(f.get("rings", 0.0)))
+	m.set_shader_parameter("fur_tail", float(f.get("tail_z", -99.0)))
 
 
 ## A far form of kind k stands at xf, phase ph (0..1) through gait g (an index into SculptForm.GAITS).
@@ -61,6 +74,7 @@ func _ready() -> void:
 	m.set_shader_parameter("heat", float(d.get("heat", 0.0)))
 	m.set_shader_parameter("cloth", d.get("cloth", Color(1, 1, 1)))
 	m.set_shader_parameter("dye_from", float(d.get("dye_from", 0.0)))
+	_fur(m, d)
 	m.set_shader_parameter("moves", ImageTexture.create_from_image(mv.image))
 	m.set_shader_parameter("vw", int(mv.w))
 	m.set_shader_parameter("rows", int(mv.rows))

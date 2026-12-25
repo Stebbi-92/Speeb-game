@@ -14,7 +14,6 @@ extends Node
 ##                        Saint Hesk's: two townhouses and the inn walked in at the door, up the stair and round
 ##                        the upper floor, then the inner ring street of terraces (secs, default 240);
 ##                        townart=0 builds the towns the old way, for a before-and-after
-##   forms=old            (any bench) the Ash Stalker in its old panther body, for a before-and-after with its body drawn in code
 ##   bench=storm          the route at night in a storm (weather=, default ashstorm; secs, default 300)
 ##   bench=raid           a fellowship's great raid: the host and its guests at a camp off Cinderwick on the
 ##                        seventh night, the three waves and their leads (guests=, default 1; secs, default 330)
@@ -93,8 +92,6 @@ static func from_args(args: PackedStringArray, root: Node) -> void:
 	w.opts = opts
 	if opts.has("townart"):
 		Game.town_art = str(opts.townart) != "0"   # (before the world is raised; not saved)
-	if opts.has("forms"):
-		SculptForm.on = str(opts.forms) != "old"   # forms=old: the Ash Stalker's old panther body, for a before-and-after
 	w.soak_min = float(opts.get("soak_min", 30.0))
 	on = true
 	_inst = w

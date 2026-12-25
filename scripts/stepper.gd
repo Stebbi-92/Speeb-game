@@ -1,6 +1,6 @@
 class_name Stepper
 extends SkeletonModifier3D
-## Four legs that step, for a body whose clips came with no walk of its own (the lesser forms' panther, the
+## Four legs that step, for a body whose clips came with no walk of its own (the
 ## goat): on top of whatever its clip is doing (a breath, a turn of the head), each foot is set on a mark and
 ## the leg reaches it (hip, knee and wrist or hock turning about the body's left, the shoulder blade swinging
 ## with a fore leg). While down a foot's mark goes back under the body exactly as fast as the body goes on, so
