@@ -13,7 +13,7 @@ extends Node
 ##
 ## Split updates (tools/split_pack.py): a release also carries a small code pack and the game's data cut
 ## into parts (arms, foes, world models, textures, sound), each named for its sources, with a list of them
-## (Brelm-<OS>-godot4.6-rtc1-parts.json). An update fetches the code pack and only the parts it has not
+## (Brelm-<OS>-godot4.6-rtc1-parts2.json). An update fetches the code pack and only the parts it has not
 ## got: kept in user://update/parts/, or still inside the installed game when that holds the same part.
 ## A code pack has res://.code_pack in it; starting from one, the parts it names are loaded at once, in
 ## _init, before any other script or asset is read.
@@ -335,9 +335,16 @@ func _on_latest(result: int, code: int, _h: PackedStringArray, body: PackedByteA
 	checked.emit()
 
 
+## The list's name carries PARTS_LIST. Raised from "parts" to "parts2" when the clean-up that took an
+## update's parts mid-download was mended (_tidy_parts): a release no longer carries a list under the old
+## name, so a game from before the mend never fetches parts and takes the whole pack instead, which its
+## clean-up cannot touch. Raise it again whenever the games out there must stop fetching parts.
+const PARTS_LIST := "parts2"
+
+
 static func manifest_name() -> String:
 	var v := Engine.get_version_info()
-	return "Brelm-%s-godot%d.%d-%s-parts.json" % [os_name(), v.major, v.minor, LIBS]
+	return "Brelm-%s-godot%d.%d-%s-%s.json" % [os_name(), v.major, v.minor, LIBS, PARTS_LIST]
 
 
 func _on_manifest(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
@@ -835,21 +842,25 @@ func mark_booted() -> void:
 
 
 ## Takes away fetched parts that neither this version nor the one waiting needs.
+## Never while a fetch runs: the parts it has already fetched are no longer in _queue, and the list that
+## names them (NEXT_PARTS) is written only once the last file is in. This runs half a minute after start
+## and on every return to the title, so in 0.43 and 0.44 it took the parts of any update that was still
+## downloading then, and the restart found them gone and fell back to the installed game.
 func _tidy_parts() -> void:
-	if not DirAccess.dir_exists_absolute(PARTS_DIR):
+	if busy or not DirAccess.dir_exists_absolute(PARTS_DIR):
 		return
 	var keep := {}
 	for p in my_plan().get("parts", []):
 		keep[str(p.get("name", ""))] = true
+	for p in _next_plan.get("parts", []):
+		if p is Dictionary:
+			keep[str(p.get("name", ""))] = true
 	if FileAccess.file_exists(NEXT_PARTS) and FileAccess.file_exists(NEXT):
 		var nx = JSON.parse_string(_read(NEXT_PARTS))
 		if nx is Dictionary:
 			for p in nx.get("parts", []):
 				if p is Dictionary:
 					keep[str(p.get("name", ""))] = true
-	if busy:
-		for it in _queue:
-			keep[str(it.dest).get_file()] = true
 	for f in DirAccess.get_files_at(PARTS_DIR):
 		var n := f.trim_suffix(FIX).trim_suffix(".part")
 		if not keep.has(n):
