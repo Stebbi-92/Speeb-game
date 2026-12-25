@@ -157,6 +157,12 @@ func _ready() -> void:
 		views["far"] = [Vector3(30, 16, 40), Vector3(0, 5, 0)]
 		views["steps"] = [Vector3(-2.0, 1.5, -0.5), Vector3(0.5, 1.2, -4.2)]
 		views["head"] = [Vector3(-1.5, 4.9, -1.0), Vector3(2.4, 3.0, -4.0)]
+	var cam_env := OS.get_environment("CAM").split(",", false)   # CAM=ex,ey,ez,ax,ay,az: a view of one's own, "cam"
+	if cam_env.size() == 6:
+		views["cam"] = [Vector3(float(cam_env[0]), float(cam_env[1]), float(cam_env[2])), Vector3(float(cam_env[3]), float(cam_env[4]), float(cam_env[5]))]
+	var cam2 := OS.get_environment("CAM2").split(",", false)
+	if cam2.size() == 6:
+		views["cam2"] = [Vector3(float(cam2[0]), float(cam2[1]), float(cam2[2])), Vector3(float(cam2[3]), float(cam2[4]), float(cam2[5]))]
 	var only := OS.get_environment("VIEWS").split(",", false)
 	for v in views:
 		if not only.is_empty() and not v in only:

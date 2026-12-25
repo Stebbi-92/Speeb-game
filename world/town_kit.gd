@@ -55,6 +55,7 @@ static var _boil := {}
 static var built: Array = []   ## the houses built from a kit, for the checks
 static var count := {}         ## ...and how many of each town's
 static var homes: Array = []   ## each kit house as built: {k, at (its floor's middle), yaw, W, D, door_x, stair (Hesk's: 1 or -1, else 0), inn, boil}
+static var wins: Array = []    ## the windows the walls drawn since it was last emptied cut: [centre on the outer face, size, facing yaw]
 
 
 ## Whether a town's houses are built from its own kit (and the setting lets them be).
@@ -499,6 +500,9 @@ static func _wall(m: Mesher, fb: StaticBody3D, start: Vector3, along: Vector3, o
 	xs.sort()
 	ys.sort()
 	var at := func(px: float, py: float, side: float) -> Vector3: return start + along * px + Vector3(0, py, 0) + out * (side * T * 0.5)
+	for o in opens:
+		if o[4] == "window":
+			wins.append([at.call(float(o[0]) + float(o[2]) * 0.5, float(o[1]) + float(o[3]) * 0.5, 1.0), Vector2(float(o[2]), float(o[3])), atan2(out.x, out.z)])
 	var soot := func(px: float, py: float) -> Color:
 		var c := m.col
 		for o in opens:
@@ -589,6 +593,7 @@ static func two_storey(k: String) -> bool:
 ## Returns the roof's height over (x, z) above the walls' top, for what must clear it.
 static func house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator, b: Dictionary) -> Callable:
 	var rh: Callable
+	wins = []
 	if k == "hesk":
 		rh = hesk_house(w, k, n, fb, W, D, door_x, rr, b.kind == "inn")
 	elif PLAIN.has(k):
@@ -597,6 +602,8 @@ static func house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float,
 		rh = felt_house(w, k, n, fb, W, D, door_x, rr)
 	else:
 		rh = cinder_house(w, k, n, fb, W, D, door_x, rr, is_boil(w, k, b))
+	# its windows, for the town to glaze and light (WTownBuild): [centre on the wall's outer face, size, facing yaw]
+	n.set_meta("windows", wins.duplicate())
 	homes.append({"k": k, "at": n.position, "yaw": n.rotation.y, "W": W, "D": D, "door_x": door_x,
 		"stair": float(n.get_meta("hesk_stair", 0.0)), "inn": b.kind == "inn", "boil": k == "cinderwick" and is_boil(w, k, b)})
 	return rh
@@ -1139,7 +1146,7 @@ const PLAIN := {
 ## the node's origin, under a ceiling the town lays: walls of the kit's wall picture with soot over the
 ## openings, the corners, the door and its frame (the door open into the room), windows with shutters, a
 ## pitched roof, a chimney for some. Returns the roof's height over (x, z) above the walls' top.
-static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator) -> Callable:
+static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator, hall := false) -> Callable:
 	var sty: Dictionary = PLAIN[k]
 	var m := Mesher.new(STYLE[k].parts, float(STYLE[k].vh))
 	var tint := Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.1))
@@ -1333,7 +1340,7 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 		for i in nt:
 			m.cbox(Transform3D(Basis(Vector3.BACK, rr.randf_range(-0.15, 0.15)), Vector3(tx, 1.88 - i * 0.18, oz - 0.01)), Vector3(0.07, 0.11, 0.012), 0.004, "boards_a", rr.randf())
 	# A chimney of the kit's stone for some, through the roof behind the ridge, sooted at its mouth
-	if rr.randf() < float(sty.chimney):
+	if rr.randf() < float(sty.chimney) and not hall:   # (a hall open to its rafters has no ceiling to stand one on)
 		m.col = tint
 		var cx := rr.randf_range(-W * 0.3, W * 0.3)
 		var cz := -D * 0.25
@@ -1420,7 +1427,7 @@ static func _hull_roof(m: Mesher, xo: float, zo: float, base: float, pitch: floa
 
 ## A rough mass of the kit's roof rock: a box whose corners are pushed about, so no face is flat, its picture
 ## laid on in the world's metres (beds level across every face).
-static func _rock(m: Mesher, xf: Transform3D, size: Vector3, rr: RandomNumberGenerator) -> void:
+static func _rock(m: Mesher, xf: Transform3D, size: Vector3, rr: RandomNumberGenerator, part := "roof") -> void:
 	var h := size * 0.5
 	var c := {}
 	for sx in [-1, 1]:
@@ -1443,7 +1450,7 @@ static func _rock(m: Mesher, xf: Transform3D, size: Vector3, rr: RandomNumberGen
 			ps.append(p)
 			var t := Vector3(-n.z, 0, n.x)
 			uvs.append(Vector2(p.x, p.z) / 4.0 if t.length_squared() < 0.01 else Vector2(p.dot(t.normalized()), -p.y) / 4.0)
-		m.quad("roof", ps, uvs, n)
+		m.quad(part, ps, uvs, n)
 
 
 # ------------------------------------------------------------------ round felt tents (Hornring)
