@@ -731,6 +731,7 @@ func _physics_process(delta: float) -> void:
 		_lod_n = 0
 		_lod_dt = 0.0
 		_physics_tick(dt)
+		_strides(dt)
 		if _fb:
 			# Posed as often as it thinks; out of sight, a few times a second is enough
 			var every := _think_every()
@@ -742,6 +743,42 @@ func _physics_process(delta: float) -> void:
 	if WPerf.on:
 		_lap_mark("rest")
 		WPerf.took_over("foe:" + kind, t0)
+
+
+var _stride := 0.0          ## ground covered since its last footfall (m)
+static var _steps_frame := -1   ## the frame the footfalls below were counted in...
+static var _steps_heard := 0    ## ...and how many were played in it (a pack running in is a few, not forty)
+static var steps_played := {}   ## (for the checks) footfalls played, by sound
+
+
+## Its feet heard as it goes, when it is near enough to hear: a soft pad and claws for most, the heavy tread
+## of the great ones. A spider's feet are its skitter, a drifting thing has none.
+func _strides(dt: float) -> void:
+	if not _alive or motion_mode != CharacterBody3D.MOTION_MODE_GROUNDED or kind == "spider" or (not is_on_floor() and absf(velocity.y) > 1.5):   # (a gait's small bounds still land)
+		return
+	var sp := Vector2(velocity.x, velocity.z).length()
+	if sp < 0.6:
+		return
+	_stride += sp * dt
+	var size := float(spec.get("size", 1.0))
+	var stride_len := 0.55 + 0.75 * size
+	if _stride < stride_len:
+		return
+	_stride = fmod(_stride, stride_len)
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or cam.global_position.distance_squared_to(global_position) > 26.0 * 26.0:
+		return
+	var f := Engine.get_physics_frames()
+	if f != _steps_frame:
+		_steps_frame = f
+		_steps_heard = 0
+	if _steps_heard >= 3:
+		return
+	_steps_heard += 1
+	var heavy := size >= 1.7 or boss != ""
+	steps_played["heavy_step" if heavy else "foe_step"] = int(steps_played.get("heavy_step" if heavy else "foe_step", 0)) + 1
+	level.sfx("heavy_step" if heavy else "foe_step", (-4.0 if heavy else -8.0) + 3.0 * clampf(size - 1.0, -0.6, 1.0) + (2.0 if sp > 5.0 else 0.0),
+		global_position, clampf(1.0 / sqrt(size), 0.7, 1.4) * randf_range(0.92, 1.08))
 
 
 ## Between its full steps: on as it was going, held to the ground (as _physics_tick moves it).

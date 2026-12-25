@@ -18451,3 +18451,86 @@ func debug_tradesigns() -> void:
 				clear = false
 	print("TRADESIGNS some=%s tobin=%s behind=%s clear=%s" % [town_people.signs.size() >= 3, near_tobin, behind, clear])
 	get_tree().quit()
+
+
+## Footfalls: every ground the pilgrim can stand on has takes (ash, marsh mud and shallow water among them), the
+## ground under the feet is read as such, and each step also moves the gear the pilgrim carries.
+func debug_footfalls() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var takes := true
+	for g in ["sand", "grass", "gravel", "snow", "stone", "wood", "ash", "mud", "wade"]:
+		takes = takes and not Level.takes_of("step_" + g).is_empty()
+	var gear := Level.takes_of("gear").size()
+	# Find a spot of ash and one of marsh, and stand on each
+	var found := {}
+	for i in 4000:
+		var p := Vector2(randf_range(-2500, 2500), randf_range(-2500, 2500))
+		var b: String = terrain.biome_name(p.x, p.y)
+		if b in ["ash", "marsh"] and not found.has(b) and terrain.weights(p.x, p.y)[terrain.BIOMES.find(b)] > 0.8:
+			found[b] = p
+		if found.size() == 2:
+			break
+	var read := {}
+	for b in found:
+		var p: Vector2 = found[b]
+		player.place(gpos(p) + Vector3(0, 0.1, 0), 0.0)
+		for i in 20:
+			await get_tree().physics_frame
+		read[b] = player._ground()
+	player.water_y = player.global_position.y + 0.4
+	var wading: String = player._ground()
+	player.water_y = -INF
+	player._footfall(false)
+	var gear_on: bool = player._gear.playing and player._gear.stream != null
+	print("FOOTFALLS takes=%s gear=%d ash=%s marsh=%s wade=%s gear_on=%s" % [takes, gear, read.get("ash", "?"), read.get("marsh", "?"), wading, gear_on])
+	get_tree().quit()
+
+
+## Foes' feet: a beast running in on the open ground is heard stepping (soft pads and claws), and a great one
+## treads heavily; a pack's footfalls are held to a few a frame.
+func debug_foesteps() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	LesserSpeeb.steps_played = {}
+	var at := player.global_position
+	var a := spawn_at("rusher", at + Vector3(8, 0, 0))
+	var b := spawn_at("cinder_hauler", at + Vector3(-8, 0, 3))
+	for e in [a, b]:
+		e.set_physics_process(false)   # (its own mind left out: its feet are walked here)
+	for i in 30:
+		await get_tree().physics_frame
+	for e in [a, b]:
+		e.global_position = gpos(Vector2(e.global_position.x, e.global_position.z)) + Vector3(0, 0.05, 0)
+		e.velocity = Vector3(0, -1, 0)
+		e.move_and_slide()
+	for i in 12:
+		for e in [a, b]:
+			e.velocity = Vector3(4.0, 0.0, 0.0)
+			e._strides(0.25)
+		await get_tree().physics_frame
+	var soft := int(LesserSpeeb.steps_played.get("foe_step", 0))
+	var heavy := int(LesserSpeeb.steps_played.get("heavy_step", 0))
+	# A pack in one frame: no more than three footfalls
+	LesserSpeeb.steps_played = {}
+	var pack: Array = []
+	for i in 8:
+		var e := spawn_at("rusher", at + Vector3(6, 0, -6 + i * 1.5))
+		e.set_physics_process(false)
+		pack.append(e)
+	await get_tree().physics_frame
+	for e in pack:
+		e.global_position = gpos(Vector2(e.global_position.x, e.global_position.z)) + Vector3(0, 0.05, 0)
+		e.velocity = Vector3(0, -1, 0)
+		e.move_and_slide()
+	await get_tree().physics_frame
+	for e in pack:
+		e._stride = 5.0
+		e.velocity = Vector3(4.0, 0.0, 0.0)
+		e._strides(0.1)
+	var one_frame := int(LesserSpeeb.steps_played.get("foe_step", 0))
+	print("FOESTEPS soft=%s heavy=%s capped=%s" % [soft > 3, heavy > 1, one_frame == 3])
+	for e in pack + [a, b]:
+		if is_instance_valid(e):
+			e.queue_free()
+	get_tree().quit()
