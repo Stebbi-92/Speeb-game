@@ -19309,6 +19309,22 @@ func debug_daybook() -> void:
 		acts[f.fig.act if f.fig.act != "" else ("walking" if f.fig.stride > 0.3 else "idle")] = true
 		if f.book == "innkeeper":
 			keeper_in = f.global_position.distance_to(f.post.stand) < 0.6 and f.fig.act in ["serve", "stir"]
+	# What is in their hands: the act's own tool, and nothing that belongs to something else
+	var tools_ok := true
+	var tools_seen := {}
+	for f in here:
+		var fg: Figure = f.fig
+		if f._hidden or fg.act == "" or fg.stride > 0.3:
+			continue
+		var want: String = Figure.ACT_TOOLS.get(fg.act, "")
+		if is_instance_valid(fg._held_node) and fg._held_node.visible and want != "keep":
+			tools_ok = false
+		if want != "" and want != "keep":
+			if not (fg._props.has(want) and fg._props[want].visible):
+				tools_ok = false
+			tools_seen[want] = true
+	var tob_fig: Figure = people.tobin.fig
+	print("DAYBOOK hands ok=%s tools=%s tobin=%s" % [tools_ok, ",".join(tools_seen.keys()), tob_fig.act])
 	# After dusk: the stalls are shut, their keepers at the inn or gone home
 	clock = weather.dusk() + 1.0
 	night = true

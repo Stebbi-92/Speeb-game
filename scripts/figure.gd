@@ -227,6 +227,9 @@ func rebuild() -> void:
 	_knees.clear()
 	_ankles.clear()
 	_arms.clear()
+	_held_node = null
+	_props.clear()
+	_prop_act = ""
 	var L := look
 	var w: float = [0.88, 1.0, 1.14][L.build]
 	_seed = float(posmod(hash(str(L)), 997)) / 997.0
@@ -572,6 +575,54 @@ func _hold_item(L: Dictionary) -> void:
 		var it := WIsleLife.put(hand_r, held[0], held[1], Vector3(0, -0.04, 0.02), 0.0, k, false, Vector3.ZERO, null, 80.0)
 		var bb := WIsleLife.bounds(held[0] + "/" + held[1], it)
 		it.position -= Vector3(bb.get_center().x, bb.end.y, bb.get_center().z) * k - Vector3(0, 0.06, 0)
+		_held_node = it
+
+
+var _held_node: Node3D   ## what the look carries in the hand (put away while they work at something else)
+var _props := {}         ## the tools of their acts, made the first time each is wanted: act -> Node3D
+var _prop_act := ""      ## the act whose tool is in the hand now
+var _glanced := false    ## turned a little on its own, glancing about at a standing act
+
+## What each act has in the hand (WDayBook.ACTS): its own tool, drawn here, or "keep" for what the look carries
+## (a load to carry, a lantern to watch by), or nothing. Whatever else they carry is put away while they work.
+const ACT_TOOLS := {"hammer": "hammer", "sweep": "broom", "stir": "ladle", "serve": "rag", "drink": "cup",
+	"dig": "pick", "carry": "keep", "watch": "keep", "talk": "keep"}
+
+
+## The hand made ready for an act: the look's own thing shown or put away, and the act's tool taken up.
+func _ready_hand(a: String) -> void:
+	_prop_act = a
+	var tool: String = ACT_TOOLS.get(a, "") if a != "" else "keep"
+	if is_instance_valid(_held_node):
+		_held_node.visible = tool == "keep"
+	for k in _props:
+		if is_instance_valid(_props[k]):
+			_props[k].visible = k == tool
+	if tool in ["", "keep"] or hand_r == null or _props.has(tool):
+		return
+	var t := Node3D.new()
+	hand_r.add_child(t)
+	_props[tool] = t
+	var wood := _mat(Color(0.42, 0.3, 0.19), 0.0, 0.8, K_LEATHER)
+	var iron := _mat(Color(0.2, 0.2, 0.21), 0.7, 0.45, K_METAL)
+	# (the hand's frame: the arm hangs along -Y; +Z is forward of the hand)
+	match tool:
+		"hammer":
+			_box(t, Vector3(0.035, 0.035, 0.34), Vector3(0, -0.02, 0.13), wood)
+			_box(t, Vector3(0.06, 0.13, 0.07), Vector3(0, -0.02, 0.3), iron)
+		"pick":
+			_box(t, Vector3(0.035, 0.035, 0.6), Vector3(0, -0.02, 0.22), wood)
+			_box(t, Vector3(0.04, 0.42, 0.05), Vector3(0, -0.02, 0.5), iron)
+		"broom":
+			_box(t, Vector3(0.035, 1.15, 0.035), Vector3(0, -0.3, 0.06), wood)
+			_box(t, Vector3(0.2, 0.22, 0.08), Vector3(0, -0.95, 0.06), _mat(Color(0.62, 0.52, 0.3), 0.0, 1.0, K_FELT))
+		"ladle":
+			_box(t, Vector3(0.03, 0.03, 0.38), Vector3(0, -0.03, 0.15), wood)
+			_cyl(t, 0.06, 0.06, Vector3(0, -0.07, 0.34), wood, Vector3.ZERO)
+		"rag":
+			_box(t, Vector3(0.14, 0.02, 0.12), Vector3(0, -0.07, 0.03), _mat(Color(0.78, 0.74, 0.64), 0.0, 1.0, K_CLOTH))
+		"cup":
+			_cyl(t, 0.045, 0.1, Vector3(0, -0.04, 0.06), _mat(Color(0.5, 0.36, 0.24), 0.0, 0.8, K_PLAIN), Vector3.ZERO)
 
 
 func _process(delta: float) -> void:
@@ -633,9 +684,22 @@ func _process(delta: float) -> void:
 		if (sh as Node3D).scale != Vector3.ONE:
 			(sh as Node3D).scale = Vector3.ONE
 	# At their work (WDayBook.ACTS): the arms play the act while they stand, and give it up to walk or talk
-	if act != "" and stride < 0.3 and talk_t <= 0.0:
+	var doing := act if stride < 0.3 and talk_t <= 0.0 else ""
+	if doing != _prop_act:
+		_ready_hand(doing)
+	if doing == "" and _glanced:
+		# (turned back square to their owner; a figure turned by its owner, as on the character page, is left be)
+		rotation.y = lerp_angle(rotation.y, 0.0, minf(1.0, delta * 4.0))
+		_glanced = absf(rotation.y) > 0.001
+		if not _glanced:
+			rotation.y = 0.0
+	if doing != "":
 		act_t += delta
 		var a := WDayBook.arms(act, act_t, _seed * 7.0)
+		var gl := WDayBook.glance(act, act_t, _seed)
+		if gl != 0.0 or _glanced:
+			rotation.y = lerp_angle(rotation.y, gl, minf(1.0, delta * 3.0))
+			_glanced = true
 		if not a.is_empty():
 			var kk := minf(1.0, delta * 8.0)
 			for i in 2:
