@@ -244,7 +244,6 @@ Licence column for Sketchfab rows: each .glb's embedded Sketchfab metadata says 
 | models/arms/rpg | rocket launcher | credited to "Shivansh Singh", https://skfb.ly/osVyW | CC-BY 4.0 | OK-CC-BY | FIX CREDIT: embedded author "DoobiDooba", source https://sketchfab.com/3d-models/rpg-2719592d101143c6addbaa4a584a0fcb |
 | models/arms/sawedoff | Hand Cannon | Berk Gedik | CC-BY 4.0 | OK-CC-BY | |
 | models/beasts/rabbit_rigged.glb | hares | FourthGreen | CC-BY 4.0 | OK-CC-BY | |
-| models/beasts/goat_gerardo.glb | goats | GerardoA400 | CC-BY 4.0 | OK-CC-BY | Library/plan mention a different goat (sambasivarao); the game uses Gerardo's, which is credited |
 | models/beasts/boar_male.glb | Ash Tusker | "Wild Boar - Male", Dakta.Grower.Nzl | CC-BY 4.0 | OK-CC-BY | |
 | models/boats/raft.glb | raft | Le Moustick | CC-BY 4.0 | OK-CC-BY | |
 | models/buildings/abandoned_barn.glb | barn | Arsen Ismailov | CC-BY 4.0 | OK-CC-BY | |

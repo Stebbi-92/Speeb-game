@@ -157,8 +157,6 @@ func _box(size: Vector3, pos: Vector3, m: Material, parent: Node3D = null) -> Me
 ## Real bodies (CC-BY 4.0, see CREDITS.md): [file, size in metres, measured "long" or "tall"], at the kind's own size.
 const MODELS := {
 	"hare": ["res://assets/models/beasts/rabbit_rigged.glb", 0.62, "long"],
-	"goat": ["res://assets/models/beasts/goat_gerardo.glb", 1.3, "tall"],
-	"kid": ["res://assets/models/beasts/goat_gerardo.glb", 1.3, "tall"],
 	# (the boar was made facing 42 degrees off its own axes, by its hooves and its head: turned a quarter, it went
 	# sideways, half crabwise)
 	"tusker": ["res://assets/models/beasts/boar_male.glb", 1.7, "long", 0.733,
@@ -166,16 +164,11 @@ const MODELS := {
 	# The far beasts wear bodies already here, resized and recoated (CC-BY 4.0, see CREDITS.md). The last entry:
 	# {horse_coat: [material, colour] (its hair's lie kept), hide: nodes not
 	# drawn (the Nykur's tack), die: its own fall, steps: legs by Stepper}
-	"musk_goat": ["res://assets/models/beasts/goat_gerardo.glb", 1.45, "tall"],
-	"red_ibex": ["res://assets/models/beasts/goat_gerardo.glb", 1.35, "tall"],
-	"saiga": ["res://assets/models/beasts/goat_gerardo.glb", 1.0, "tall"],
 	"sand_hare": ["res://assets/models/beasts/rabbit_rigged.glb", 0.62, "long"],
 	"wild_horse": ["res://assets/models/foes/nykur/horse_henry.glb", 1.6, "tall", 0.0,
 		{"idle": "Skeleton|1 Ilde", "walk": "Skeleton|Walk", "trot": "Skeleton|Gallop", "run": "Skeleton|Gallop"}, "",
 		{"hide": ["Object_12", "Object_115"], "horse_coat": ["Horse", Color(0.55, 0.4, 0.26)], "die": "Skeleton|Death"}],
 	"pale_hare": ["res://assets/models/beasts/rabbit_rigged.glb", 0.62, "long"],
-	"shelter_goat": ["res://assets/models/beasts/goat_gerardo.glb", 1.3, "tall"],
-
 }
 ## [file, size, measured "long" or "tall", turn to face ahead, clips {idle, walk, trot, run}, a coat made for it]
 static var _bounds := {}
@@ -251,11 +244,11 @@ var _clips := {}    ## the body's own gaits by name, when it has more than one
 var _gait := ""
 var _bob := 0.0
 var _skel: Skeleton3D
-var _stepper: Stepper   ## the legs of a body whose clip has no walk (the goat's turns its head), stepping to its pace
-const STEPS := ["goat", "kid"]
+var _stepper: Stepper   ## the legs of a body whose clip has no walk, stepping to its pace (opt "steps")
 ## The beasts drawn in code (SculptBeast), by kind: [form, its size at the kind's BASE size]
 const FORMS := {"rime_lynx": "klynx", "dune_cat": "kdune", "lens_stalker": "klens", "white_fox": "kfox", "steppe_wolf": "kwolf",
-	"shelter_dog": "kdog"}
+	"shelter_dog": "kdog", "goat": "kgoat", "kid": "kkid", "musk_goat": "kmusk", "red_ibex": "kibex", "saiga": "ksaiga",
+	"shelter_goat": "kshgoat"}
 var _form: SculptForm
 var _bite_t := 0.0
 
@@ -335,7 +328,7 @@ func _build_real() -> bool:
 	var sks := m.find_children("*", "Skeleton3D", true, false)
 	if not sks.is_empty():
 		_skel = sks[0]
-		if kind in STEPS or str(spec.get("like", "")) in STEPS or opt.get("steps", false):
+		if opt.get("steps", false):
 			_stepper = Stepper.new()
 			_skel.add_child(_stepper)
 			_stepper.face = self   # it faces +Z, as the beast does (its turn is none)
