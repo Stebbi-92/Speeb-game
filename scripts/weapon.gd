@@ -1268,11 +1268,16 @@ const BURST := 3
 
 ## The fire mode the gun in hand is set to ("" if it has no selector).
 func fire_mode() -> String:
-	var ms: Array = FIRE_MODES.get(gun(), [])
+	return fire_mode_of(gun())
+
+
+## The fire mode a gun's selector was left at ("" if it has no selector).
+static func fire_mode_of(g: String) -> String:
+	var ms: Array = FIRE_MODES.get(g, [])
 	if ms.is_empty():
 		return ""
 	var fm = Game.arms_now().get("fmode", {})
-	var m := str(fm.get(gun(), ms[0])) if fm is Dictionary else str(ms[0])
+	var m := str(fm.get(g, ms[0])) if fm is Dictionary else str(ms[0])
 	return m if m in ms else str(ms[0])
 
 
@@ -1289,7 +1294,7 @@ func switch_fire_mode() -> void:
 	_burst_left = 0
 	player.get_parent().sfx("shell", -16, null, 1.7)
 	if Game.main and Game.main.hud:
-		Game.main.hud.notify("%s: %s" % [spec().name, FIRE_MODE_NAMES[nxt]])
+		Game.main.hud.notify_now("%s: %s" % [spec().name, FIRE_MODE_NAMES[nxt]])
 	_ui()
 
 
@@ -3602,10 +3607,12 @@ func _rig_gun(g: String, n: Node3D) -> float:
 			bones[rg[3][b]] = i
 	n.set_meta("rig", sk)
 	n.set_meta("rig_bones", bones)
-	# The selector set to fire on its own (full auto), as the arm is made
+	# The selector at the setting it was left at, as the arm is made
 	if bones.has("selector"):
 		var i: int = bones.selector
-		sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, RIG_SELECTOR.get(g, 0.0)))
+		var turn := _selector_turn(g, fire_mode_of(g))
+		n.set_meta("rig_selector", turn)
+		sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, turn))
 	return float(RIG_TOP.get(g, 0.1))
 
 
@@ -3836,8 +3843,16 @@ func _held_hands() -> Dictionary:
 	return out
 
 
-## How far each rigged gun's selector turns from where the model has it, to sit at full auto.
-const RIG_SELECTOR := {"smg": 3.85}
+## How far each rigged gun's selector turns from where the model has it (safe), to sit at each setting.
+## The MP5's lever points at the pictograms: the long row of rounds (full auto), the three (burst), the one.
+const RIG_SELECTOR := {"smg": {"auto": 3.85, "burst": 4.65, "semi": 5.45}}
+const RIG_SELECTOR_SPEED := 14.0   ## how fast a thumb flicks the lever round, radians a second
+
+
+## How far a rigged gun's selector is turned to sit at a setting.
+static func _selector_turn(g: String, mode: String) -> float:
+	var at: Dictionary = RIG_SELECTOR.get(g, {})
+	return float(at.get(mode, at.get("auto", 0.0)))
 ## The top of each rigged gun, where its sights sit.
 const RIG_TOP := {"smg": 0.12}
 
@@ -3868,6 +3883,13 @@ func _rig_sync() -> void:
 	if bones.has("handle"):
 		var i: int = bones.handle
 		sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, _handle_up * RIG_HANDLE_TURN))
+	# The selector follows the fire mode, flicked round to it
+	if bones.has("selector"):
+		var i: int = bones.selector
+		var want := _selector_turn(gun(), fire_mode())
+		var turn := move_toward(float(_model.get_meta("rig_selector", want)), want, RIG_SELECTOR_SPEED * get_process_delta_time())
+		_model.set_meta("rig_selector", turn)
+		sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, turn))
 
 
 ## How far the cocking handle turns up into its notch.

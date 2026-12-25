@@ -285,7 +285,8 @@ func _town_plan(k: String) -> Array:
 	elif style == "terrace":
 		want += 1
 	var tries := 0
-	while tries < 600 and out.size() < want + 1:
+	var put := out.size()   # (the inn, and the signature building: neither takes a house's place)
+	while tries < 600 and out.size() < want + put:
 		tries += 1
 		var cw: int = [2, 2, 2, 3][rr.randi() % 4]
 		var d: int = [2, 2, 3][rr.randi() % 3]
