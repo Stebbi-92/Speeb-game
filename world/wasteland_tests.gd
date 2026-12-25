@@ -19284,11 +19284,11 @@ func debug_daybookshots() -> void:
 	var shots: Array = []   # [name, the spot looked at, the way the camera looks from]
 	var tob: Node3D = people.tobin.node
 	shots.append(["tobin", tob.global_position, tob.global_basis.z])
-	shots.append(["tobin_back", tob.global_position, -tob.global_basis.z])
-	shots.append(["margery", people.margery.node.global_position, people.margery.node.global_basis.z])
+	var seen := {}
 	for f in day_book.keepers:
-		if f.town == "cinderwick":
-			shots.append([f.book + "_" + str(shots.size()), f.post.stand, Vector3(sin(float(f.post.face)), 0, cos(float(f.post.face)))])
+		if f.town == "cinderwick" and not seen.has(f.book):
+			seen[f.book] = true
+			shots.append([f.book, f.post.stand, Vector3(sin(float(f.post.face)), 0, cos(float(f.post.face)))])
 	var hk := town_build.city_key()
 	var mk: Vector2 = WCity.SQUARES["market"][0]
 	shots.append(["hesk_market", gpos(WPlaces.spos(hk) + mk), Vector3(0.3, 0, 1).normalized()])
@@ -19299,7 +19299,7 @@ func debug_daybookshots() -> void:
 		var fwd: Vector3 = s[2]
 		fwd.y = 0.0
 		fwd = fwd.normalized()
-		var far := 9.0 if str(s[0]) in ["hesk_market", "cinder_fire"] else 3.2
+		var far := 9.0 if str(s[0]) in ["hesk_market", "cinder_fire"] else (2.2 if str(s[0]) == "innkeeper" else 3.2)
 		player.global_position = p + fwd * 6.0 + Vector3(0, 0.5, 0)
 		await get_tree().create_timer(4.0).timeout
 		player.global_position = p + fwd * far * 3.0 + Vector3(0, 30, 0)
