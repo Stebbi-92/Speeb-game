@@ -4968,17 +4968,22 @@ func debug_tells() -> void:
 	var gap := -1.0
 	var hp0 := player.health
 	var moved := false
+	# Timed in game time (physics steps), not by the wall clock: a slow headless machine drops frames, and the
+	# wall clock then read the 0.7 s gather as 0.9 s and failed the check with nothing wrong in the game
+	var step := 1.0 / float(Engine.physics_ticks_per_second)
 	for i in 600:
 		await get_tree().physics_frame
 		if not is_instance_valid(b):
 			break
+		if t0 >= 0.0:
+			t0 += step
 		if t0 < 0.0 and b._pounce > 0.0:
-			t0 = Time.get_ticks_msec() / 1000.0
+			t0 = 0.0
 		if t0 >= 0.0 and not moved:
 			moved = true
 			player.place(at + Vector3(9, 1.0, 0), 0.0)   # out of its lane while it gathers
 		if t0 >= 0.0 and b._charge > 0.0:
-			gap = Time.get_ticks_msec() / 1000.0 - t0
+			gap = t0
 			break
 	for i in 120:
 		await get_tree().physics_frame
@@ -5030,10 +5035,12 @@ func debug_tells() -> void:
 		await get_tree().physics_frame
 		if not is_instance_valid(r):
 			break
+		if rt0 >= 0.0:
+			rt0 += step
 		if rt0 < 0.0 and r._pounce > 0.0:
-			rt0 = Time.get_ticks_msec() / 1000.0
+			rt0 = 0.0
 		if rt0 >= 0.0 and r._pounce <= 0.0 and r.velocity.y > 3.0:
-			rgap = Time.get_ticks_msec() / 1000.0 - rt0
+			rgap = rt0
 			break
 	if is_instance_valid(r):
 		r.queue_free()
@@ -5047,10 +5054,12 @@ func debug_tells() -> void:
 		await get_tree().physics_frame
 		if not is_instance_valid(sp):
 			break
+		if st0 >= 0.0:
+			st0 += step
 		if st0 < 0.0 and sp._spit_wind > 0.0:
-			st0 = Time.get_ticks_msec() / 1000.0
+			st0 = 0.0
 		if st0 >= 0.0 and sp._spit_wind <= 0.0:
-			sgap = Time.get_ticks_msec() / 1000.0 - st0
+			sgap = st0
 			break
 	print("TELLS charge=%.2f lane=%s spared=%s struck=%s leap=%.2f spit=%.2f gathered=%d" % [gap, lane, spared, struck, rgap, sgap, LesserSpeeb.spits_gathered - g0])
 	get_tree().quit()
