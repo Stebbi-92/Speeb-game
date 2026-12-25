@@ -1593,12 +1593,13 @@ func alpha_techniques() -> void:
 		take.call(g, lv)
 		var plain := float(wpn.spec_of(g)[key])
 		var b: Dictionary = sk.use_bonus(g)
+		var kg: Dictionary = sk.kind_gifts(g)   # the kind's own small gifts, every fifth of its twenty ranks
 		if key == "kick":
-			plain *= float(b.kick) * float(sk.kick_mult())
+			plain *= float(b.kick) * float(sk.kick_mult()) * float(kg.kick)
 		elif key == "reload_t":
-			plain *= float(b.reload)
+			plain *= float(b.reload) * float(kg.reload)
 		elif key == "aim":
-			plain *= float(b.aim)
+			plain *= float(b.aim) * float(kg.aim)
 		return float(wpn.spec()[key]) / plain
 	# The same question asked of the hand with and without technique n: the share it makes
 	var share := func(g: String, n: int, ask: Callable) -> float:

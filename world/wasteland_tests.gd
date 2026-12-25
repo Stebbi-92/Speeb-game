@@ -2234,7 +2234,12 @@ func debug_gunskill() -> void:
 	var bonus: float = WSkills.shot_spread(lv1)
 	print("GUNSKILL start=%d top=%d wider=%s steadier=%s blade_free=%s top_mult=%.2f text=%s" % [lv0, lv1, s0 > s1 * 1.3, a0 > a1 * 1.25,
 			not ArmsDB.GUNS.has("blade"), bonus, WSkills.shot_text(lv0, kind)])
-	print("GUNSKILL kinds=%d all_kinded=%s carried=%s apart=%s gun=%s kind=%s" % [WSkills.KINDS.size(), all_kinded, carried, apart, g, kind])
+	# Every fifth rank's gift (0.44): at the top, all four are had, and the gun in hand shows them
+	var kg: Dictionary = skills.kind_gifts(g)
+	var gifts: bool = WSkills.KIND_GIFTS.size() == 4 and kg.reload < 1.0 and kg.aim > 1.0 and kg.kick < 1.0 and kg.dmg > 1.0 \
+		and skills.kind_gifts("blade").dmg == 1.0
+	print("GUNSKILL kinds=%d all_kinded=%s carried=%s apart=%s gifts=%s names=%s gun=%s kind=%s" % [WSkills.KINDS.size(), all_kinded, carried, apart, gifts,
+		WSkills.SHOT_RANKS.size() == WSkills.SHOT_MAX + 1, g, kind])
 	get_tree().quit()
 
 
@@ -2276,9 +2281,13 @@ func debug_pacing() -> void:
 	var m3: float = WSkills.use_need(3) / per_h
 	var m6: float = WSkills.use_need(6) / per_h
 	var m9: float = WSkills.use_need(WSkills.USE_MAX) / per_h
+	# A kind (0.44): twenty ranks, the first within the first hour, the top a climb of most of the road
+	var k1: float = WSkills.shot_need(1) / per_h
+	var k10: float = WSkills.shot_need(10) / per_h
 	var k9: float = WSkills.shot_need(WSkills.SHOT_MAX) / per_h
-	var m_ok: bool = m3 > 0.5 and m3 < 3.0 and m6 > 6.0 and m6 < 16.0 and m9 > 20.0 and m9 < 60.0 and k9 > m9
-	bits.append("mastery seasoned=%.1fh veteran=%.1fh legend=%.1fh kind_top=%.1fh ok=%s" % [m3, m6, m9, k9, m_ok])
+	var m_ok: bool = m3 > 0.5 and m3 < 3.0 and m6 > 6.0 and m6 < 16.0 and m9 > 20.0 and m9 < 60.0 and WSkills.SHOT_MAX == 20 \
+		and k1 < 0.5 and k10 > 10.0 and k10 < 25.0 and k9 > 70.0 and k9 < 120.0 and k9 > 2.0 * m9
+	bits.append("mastery seasoned=%.1fh veteran=%.1fh legend=%.1fh kind_10=%.1fh kind_top=%.1fh ok=%s" % [m3, m6, m9, k10, k9, m_ok])
 	all = all and m_ok
 	# A save from before 0.43 keeps each gun's rank (and so its moves), and its level, which may now rise past 42
 	var old := WSkills.new()
@@ -2289,7 +2298,14 @@ func debug_pacing() -> void:
 	kept = kept and again.use == old.use
 	old.gain(WSkills.need(42))
 	kept = kept and old.level == 43 and old.points == 1
-	bits.append("old_save kept=%s" % kept)
+	# A save from 0.43, when a kind had nine ranks: ranked on the twenty from the practice it has (Stefan: the old
+	# points are a smaller part of the longer climb), and its guns' own ranks untouched
+	var o43 := WSkills.new()
+	var pts43: int = int(round(20.0 * pow(6, 2.9))) + 5   # rank 6 of 9 under 0.43's curve
+	o43.from_data({"level": 20, "pace": 2, "use": {"shotgun": pts43}})
+	var steady: bool = o43.shot_level("shotguns") == 8 and o43.use.shotgun == pts43
+	kept = kept and steady
+	bits.append("old_save kept=%s kinds_rescaled=%s" % [kept, steady])
 	all = all and kept
 	# Gun-work: each skill works only with its own kind
 	var gw := WSkills.new()
@@ -2599,6 +2615,9 @@ func debug_skillshot() -> void:
 	award("beacon", 6.0)
 	for id in ["hardy", "hardy", "steady_hand", "scattergun", "sidearm"]:
 		skills.learn(id)
+	if OS.get_environment("SHOT_SCALE") != "":   # one of the menu sizes, by its place in Game.UI_SCALES
+		Game.ui_scale = clampi(int(OS.get_environment("SHOT_SCALE")), 0, Game.UI_SCALES.size() - 1)
+		Game.apply_display()
 	ui.open_skills()
 	if OS.get_environment("SHOT_OUT") != "":   # a picture of the page, with all five trees (0.43)
 		await get_tree().create_timer(2.0).timeout
@@ -18411,4 +18430,60 @@ func debug_kitstream() -> void:
 		await get_tree().create_timer(0.25).timeout
 	set_process(true)
 	print("KITSTREAM far_off=%s hesk_on=%s fewer=%s back=%s white=%s" % [far_off, hesk_on, held < all, back, wall.albedo_color == Color.WHITE])
+	get_tree().quit()
+
+
+## Testing aid (call=debug_skillfit): the skills page at every menu size. All five trees sit inside the frame
+## and the frame on a 16:9 screen; every word of a skill lies within its card, every line is as tall and as wide
+## as its words need (nothing cut or clipped), and the words of one card never run into the next.
+func debug_skillfit() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	award("beacon", 6.0)
+	for id in ["hardy", "hardy", "steady_hand", "scattergun", "sidearm"]:
+		skills.learn(id)
+	var all_ok := true
+	for sc in Game.UI_SCALES.size():
+		Game.ui_scale = sc
+		Game.apply_display()
+		ui.close_all()
+		ui.open_skills()
+		for i in 4:
+			await get_tree().process_frame
+		var vr := get_viewport().get_visible_rect()
+		var vp := Rect2(Vector2.ZERO, Vector2(vr.size.x, vr.size.x * 9.0 / 16.0))
+		var fr: Rect2 = ui._frame.get_global_rect()
+		var fits := fr.size.x <= vp.size.x + 1.0 and fr.size.y <= vp.size.y + 1.0
+		var cut := 0
+		var spill := 0
+		var trees := 0
+		var cards := 0
+		var body: Rect2 = ui._body.get_global_rect()
+		for c in ui._frame.find_children("*", "Control", true, false):
+			if c.has_meta("tree"):
+				trees += 1
+				var tr: Rect2 = (c as Control).get_global_rect()
+				if tr.position.x < body.position.x - 1.0 or tr.end.x > body.end.x + 1.0:
+					spill += 1
+					print("SKILLFIT tree out %s %s in %s" % [c.get_meta("tree"), tr, body])
+			if not c.has_meta("skill"):
+				continue
+			cards += 1
+			var hr: Rect2 = (c as Control).get_global_rect()
+			for l in (c as Node).find_children("*", "Label", true, false):
+				var lr: Rect2 = (l as Label).get_global_rect()
+				var need: Vector2 = (l as Label).get_minimum_size()
+				var wraps: bool = (l as Label).autowrap_mode != TextServer.AUTOWRAP_OFF
+				var short := need.y > lr.size.y + 1.0 or (not wraps and need.x > lr.size.x + 1.0)
+				var outside := not hr.grow(1.0).encloses(lr)
+				if short or outside:
+					cut += 1
+					print("SKILLFIT cut %s \"%s\" %s need %s in %s" % [c.get_meta("skill"), (l as Label).text, lr, need, hr])
+		var ok := fits and cut == 0 and spill == 0 and trees == WSkills.TREES.size() and cards > 20
+		all_ok = all_ok and ok
+		print("SKILLFIT scale=%s fits=%s trees=%d cards=%d cut=%d spill=%d ok=%s" % [Game.UI_SCALES[sc], fits, trees, cards, cut, spill, ok])
+	ui.close_all()
+	Game.ui_scale = 1
+	Game.apply_display()
+	print("SKILLFIT all=%s" % all_ok)
 	get_tree().quit()

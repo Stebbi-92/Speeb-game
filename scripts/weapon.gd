@@ -209,10 +209,11 @@ func spec() -> Dictionary:
 		if sk:
 			var b: Dictionary = sk.use_bonus(g)
 			var gw: Dictionary = sk.gunwork(g)   # the Gun-work skill for this kind of gun (0.43)
-			sp.dmg = float(sp.dmg) * b.dmg * gw.dmg
-			sp.kick = float(sp.kick) * b.kick * float(sk.kick_mult()) * _shaking() * gw.kick
-			sp.reload_t = float(sp.reload_t) * b.reload * gw.reload
-			sp.aim = float(sp.aim) * b.aim * gw.aim
+			var kg: Dictionary = sk.kind_gifts(g)   # every fifth rank with its kind (0.44)
+			sp.dmg = float(sp.dmg) * b.dmg * gw.dmg * kg.dmg
+			sp.kick = float(sp.kick) * b.kick * float(sk.kick_mult()) * _shaking() * gw.kick * kg.kick
+			sp.reload_t = float(sp.reload_t) * b.reload * gw.reload * kg.reload
+			sp.aim = float(sp.aim) * b.aim * gw.aim * kg.aim
 			sp.spread = float(sp.spread) * b.spread * WSkills.shot_spread(sk.shot_level(g)) * gw.spread
 			# Mastery (0.40): a green hand cannot recover between shots as fast as the gun can fire; a held
 			# burst climbs faster in green hands; and the first shot after a pause flinches
@@ -321,6 +322,10 @@ func _practise(id: String, hits: Dictionary) -> void:
 	if shot_lv > shot_was:
 		_spec_cache.clear()
 		Game.main.hud.notify("%s: %s. %s" % [WSkills.KINDS[kind].name, WSkills.SHOT_RANKS[shot_lv], WSkills.shot_text(shot_lv, kind)])
+		for r in range(shot_was + 1, shot_lv + 1):
+			var gf: Array = WSkills.kind_gift_at(r)
+			if not gf.is_empty():
+				Game.main.hud.notify("Learnt: %s. %s %s." % [gf[1], WSkills.KINDS[kind].name, gf[2]])
 		if not ranked:
 			player.get_parent().sfx("choir", -10, null, 1.3)
 	if ranked:

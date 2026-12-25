@@ -417,6 +417,8 @@ func use_bonus(id: String) -> Dictionary:
 ## The hand with each kind of gun (0.43; before, one gun skill grew from every gun at once and was full within a few
 ## evenings). A new hand's shots wander wide and the sights sway; shooting a kind steadies it for every gun of that
 ## kind, and a quarter of all other shooting carries over (CARRY), since a steady hand is a steady hand.
+## Twenty ranks since 0.44 (nine before), on a longer climb: each rank steadies the shots and sights a little, and
+## every fifth rank gives that kind a small lasting gift (KIND_GIFTS), between the guns' own moves at 3, 6 and 9.
 ## Every gun is of one kind; the blade has its own practice.
 const KINDS := {
 	"pistols": {"name": "Pistols", "guns": ["pistol", "pistol9", "revolver"]},
@@ -427,8 +429,17 @@ const KINDS := {
 	"launchers": {"name": "Rockets and flame", "guns": ["rocket", "flamer"]},
 }
 const CARRY := 0.25
-const SHOT_RANKS := ["Unsteady", "Raw", "Learning", "Fair", "Steady", "Sure", "Keen", "Sharp", "Deadeye", "Unerring"]
-const SHOT_MAX := 9
+const SHOT_RANKS := ["Unsteady", "Raw", "Shaky", "Learning", "Fair", "Settling", "Steady", "Firm", "Sure", "Calm",
+	"Keen", "Trained", "Sharp", "Honed", "Exact", "True", "Deadeye", "Cold-eyed", "Peerless", "Flawless", "Unerring"]
+const SHOT_MAX := 20
+## What every fifth rank with a kind gives every gun of that kind, for good: [rank, name, what it does, the figure
+## it changes, by how much]. Small on purpose: the guns' own moves are the big steps.
+const KIND_GIFTS := [
+	[5, "Sure loader", "loads 5% quicker", "reload", 0.95],
+	[10, "Quick to the eye", "comes up to the eye 8% quicker", "aim", 1.08],
+	[15, "Soft shoulder", "kicks 6% less", "kick", 0.94],
+	[20, "Last finger", "strikes 5% harder", "dmg", 1.05],
+]
 const SHOT_WIDE := 1.45  ## how much wider shots wander at the start than at the top rank
 const SHOT_SWAY := 1.4  ## how much more the sights sway at the start
 
@@ -441,10 +452,15 @@ static func kind_of(gun: String) -> String:
 	return ""
 
 
-## Practice to reach a rank with a kind: a little slower than one gun, since a kind's guns all feed it. The first
-## ranks come within the first hour or two of using it; Unerring after some 35 hours with that kind.
+## Practice to reach a rank with a kind (0.44: twenty ranks, a longer climb). At about 300 points an hour (the gun
+## mostly carried and a quarter of the rest), the first ranks come within the first hour, rank 5 after about 3 hours,
+## rank 10 near 16, rank 15 near 42 and Unerring after some 80 hours with that kind: the whole road, not half of it.
 static func shot_need(lv: int) -> int:
-	return int(round(20.0 * pow(lv, 2.9)))
+	return int(round(20.0 * pow(lv, 2.38)))
+
+## A save from before 0.44 is ranked on this curve from the practice it has, as Stefan asked: its points are now a
+## smaller share of a longer climb, so a hand may read lower than it did (a rank of 6 of 9 at about 3,600 points is
+## now 8 of 20). Nothing is stored for a kind, so there is nothing to move.
 
 
 ## Points toward a kind: its own guns' practice, and a quarter of every other gun's.
@@ -496,6 +512,27 @@ func shot_kinds() -> Array:
 			out.append(k)
 	out.sort_custom(func(a, b): return shot_points(a) > shot_points(b))
 	return out
+
+
+## What the fifth-rank gifts give a gun (1 is unchanged): reload time, aim speed, kick and harm.
+func kind_gifts(gun: String) -> Dictionary:
+	var out := {"reload": 1.0, "aim": 1.0, "kick": 1.0, "dmg": 1.0}
+	var kind := kind_of(gun)
+	if kind == "":
+		return out
+	var lv := shot_level(kind)
+	for gf in KIND_GIFTS:
+		if lv >= int(gf[0]):
+			out[gf[3]] = float(out[gf[3]]) * float(gf[4])
+	return out
+
+
+## The gift a kind's rank brings, or [] (every fifth rank has one).
+static func kind_gift_at(lv: int) -> Array:
+	for gf in KIND_GIFTS:
+		if int(gf[0]) == lv:
+			return gf
+	return []
 
 
 ## How much wider than a master's the shots wander at this rank (1 at the top).
