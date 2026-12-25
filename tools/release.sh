@@ -59,8 +59,13 @@ for OS in Windows macOS Linux; do
     printf '%s\n' "${KEEP[@]}" | grep -qx "$(basename "$F")" || UPLOAD+=("$F")
   done
 done
+# The release's notes are the newest entry of NEWS.txt only (NEWS.txt keeps every version's)
+if [ -z "$NOTES" ]; then
+  NOTES=dist/notes.txt
+  awk '/^Brelm alpha / { n++ } n == 1' NEWS.txt > "$NOTES"
+fi
 gh release create "$TAG" --repo $REPO --target "${GITHUB_SHA:-main}" --prerelease --title "Brelm alpha $NUM" \
-  --notes-file "${NOTES:-NEWS.txt}" \
+  --notes-file "$NOTES" \
   dist/Brelm-Setup.exe dist/Brelm-Windows.zip dist/Brelm-macOS.zip dist/Brelm-Linux.zip \
   "dist/Brelm-Windows-$ENGINE.pck" "dist/Brelm-macOS-$ENGINE.pck" "dist/Brelm-Linux-$ENGINE.pck" \
   "${UPLOAD[@]}"

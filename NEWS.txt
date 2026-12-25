@@ -1,13 +1,11 @@
 Brelm alpha 0.44.0: what walks in the dark
 
-- Every foe is now drawn in code, with its own body, painted hide and gait: the Ash Stalker, Bone Hauler, Tar Crawler, the Tunnel Unlit, the Man in the Coat, Howler, Dune Lurker, Ash Lion, Gilt Idol, Bile Choir, Cinder Mote, Mite, the five Unlit, the Hollowed, the Tar-Drowned, the Hollow Colossus, the Salt-Bones, the Salt Rifleman, the Pale Deacon, the Gravewarden, the Ashen Knight, the Lost Vigil and the Ember Wisp. Far foes are drawn together as a crowd, so a pack costs less.
-- New voices for every foe: fuller cries, shrieks, screams and hurt cries, the Howler's ringing scream, and last cries of their own. Foes that died without a sound now make one.
-- Darker nights. Moon and sky are dimmer and the night haze swallows shapes far off. Out past any light, a foe shows no name or mark until it is close, near a lantern or fire, or lit by a flare or the censer.
-- Towns at work: merchants stand behind their tables, keepers mind every stall and inn, smiths work the anvil, and townsfolk carry water, sweep, browse the stalls and drink in the inn yard, then go indoors at night.
-- Farmsteads outside each town are built in that town's own way. Town windows clear as you come close, so you can see into the rooms and out from inside.
-- New loading screens: views from the game, a verse from the Order's books, Brelm's own page for each trial's land, 55 hints and quiet music.
-- Smoother raids: far and unseen bodies are posed less often, fewer faint sounds start at once, and sounds and guns are read ahead, so drawing a gun no longer stutters.
-- UI: the Journal, the Beacon Road, brewing and the Keepsake Shelf are clearer.
+- Every foe is drawn in code, with its own body, hide and gait.
+- New voices for every foe, and a last cry for each.
+- Darker nights: past any light, foes show no name or mark until close.
+- Towns at work: merchants at their tables, keepers in stalls and inns, folk about their day.
+- New loading screens with views, verses, hints and music.
+- Smoother raids, and no stutter when you draw a gun.
 - Your saves carry over.
 
 Brelm alpha 0.43.0: fire and ore

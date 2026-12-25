@@ -15,3 +15,10 @@ The `debug_*` functions that `tools/test.sh` calls (`call=debug_x`) are in `worl
 (`WastelandTests extends Wasteland`; `levels/wasteland.gd` extends it). Add new ones there, not in
 `world/wasteland.gd`. If a branch from before the split added one to wasteland.gd, merge main, keep the hook,
 then run `python3 tools/split_tests.py` to move it.
+
+## Release notes are short
+
+A release's notes on GitHub are the newest entry of `NEWS.txt` (`tools/release.sh` cuts it out). Keep each entry
+to a title line and about six one-line bullets of what a player will notice, then "Your saves carry over." Detail
+goes in `docs/wiki/Versions.md` and the PRs, not in NEWS.txt.
+
