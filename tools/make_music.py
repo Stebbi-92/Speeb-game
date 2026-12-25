@@ -252,12 +252,48 @@ def loading():
     write("loading", x, loop=True)
 
 
+def wall():
+    """The night at the wall: a town under attack. Its alarm bell tolls over war drums and a low minor ground,
+    a string beating eighths like a quick heart. 0.55 s a beat, 64 beats (35.2 s), and it loops."""
+    beat = 0.55
+    L = beat * 64
+    x = np.zeros(int(SR * L))
+    x += held("A1", L) * 1.1
+    # A minor, F, G, E: each chord four bars, the E pulling back to A
+    chords = [["A2", "E3", "C4"], ["F2", "C3", "A3"], ["G2", "D3", "B3"], ["E2", "B2", "G#3"]]
+    roots = ["A3", "F3", "G3", "E3"]
+    fifths = ["E4", "C4", "D4", "B3"]
+    for i, c in enumerate(chords):
+        place_wrap(x, pad(c, beat * 17, 0.6, 1.2, 0.55) * 0.85, i * beat * 16)
+        for j in range(32):
+            nt = roots[i] if j % 4 != 2 else fifths[i]
+            place_wrap(x, pluck(nt, 0.6, 0.99) * (0.32 if j % 2 == 0 else 0.2), i * beat * 16 + j * beat / 2)
+    # The drums: hard on one, a pair before three, a roll into each new chord
+    for i in range(64):
+        b = i % 16
+        if i % 4 == 0:
+            place_wrap(x, drum(1.0, 55) * 1.0, i * beat)
+        if i % 4 == 2:
+            place_wrap(x, drum(0.8, 80) * 0.55, i * beat)
+            place_wrap(x, drum(0.6, 80) * 0.4, i * beat + beat / 2)
+        if b in (14, 15):
+            for k in range(4):
+                place_wrap(x, drum(0.4, 95) * (0.3 + 0.08 * k), i * beat + k * beat / 4)
+    # The town's alarm bell: two strokes at the head of every second bar, the second a little weaker
+    for i in range(0, 64, 8):
+        place_wrap(x, bell("A4", 4.0) * 1.1, i * beat)
+        place_wrap(x, bell("A4", 4.0) * 0.8, i * beat + beat)
+    write("wall", x, loop=True)
+
+
 if __name__ == "__main__":
-    # Only the swell and the loading piece are still made here; the rest are CC0 recordings (see CREDITS.md).
-    # --all makes every piece.
-    # The loading screen's piece is made here too: --loading makes it alone.
+    # Only the swell, the loading piece and the wall's piece are still made here; the rest are CC0 recordings
+    # (see CREDITS.md). --all makes every piece.
+    # The loading screen's piece is made here too: --loading makes it alone; --wall the night at the wall's.
     if "--loading" in sys.argv:
         loading()
+    elif "--wall" in sys.argv:
+        wall()
     else:
-        for f in ((dawn, night, seventh, swell, town, sea, great, loading) if "--all" in sys.argv else (swell,)):
+        for f in ((dawn, night, seventh, swell, town, sea, great, loading, wall) if "--all" in sys.argv else (swell,)):
             f()

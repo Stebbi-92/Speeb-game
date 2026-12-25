@@ -8,8 +8,9 @@ extends RefCounted
 ##   - caravans: at first light one goes out from a town with safe roads to its neighbour along the old road.
 ##     Walk with it; past halfway it is set upon, and it stops until its foes are down; those with it when it
 ##     comes in are paid;
-##   - the night at the wall: when its roads are dangerous, on the great night, and now and then besides, the
-##     night comes to a town's wall while one of the fellowship is inside; those who hold it are thought better of;
+##   - the night at the wall: on the great night, on some nights when its roads are dangerous, and now and then
+##     besides, never two close together, the night comes to a town's wall while one of the fellowship is inside.
+##     The bell rings and the wall's music starts a little before they come; those who hold it are thought better of;
 ##   - a town grows with its standing: a stable by the gate for your cat (FRIEND), and the warden's lamps along
 ##     its wall (WARDEN), which carry its watch further out.
 ## The needs and the caravan's road are drawn from the day and the world's seed, so every machine knows them
@@ -40,7 +41,10 @@ const CARAVAN_AMBUSH := 0.5    ## how far along the road it is set upon
 
 const WALL_EVERY := 100.0      ## seconds between the night's comings at a wall
 const WALL_MAX := 4            ## at most this many in a night, at one town
-const WALL_PLAIN := 0.12       ## the chance, on a plain night from the third, that the night comes to a wall anyway
+const WALL_DANGER := 0.35      ## the chance, on a night its roads are Dangerous, that the night comes to its wall (0.44.1)
+const WALL_PLAIN := 0.06       ## the chance, on a plain night from the third, that the night comes to a wall anyway
+const WALL_REST := 3           ## after the night comes to a wall, it comes to none for this many nights (the great night aside)
+const WALL_WARN := 30.0        ## the bell rings and the banner goes up this long before the first of them reach the gate
 const WALL_PER_REP := 5        ## a standing for each this many put down at the wall, up to WALL_REP_MAX
 const WALL_REP_MAX := 3
 
@@ -140,7 +144,7 @@ func archive() -> String:
 func captain(k: String) -> String:
 	if w.night:
 		return "\"It is already night. Get on the wall or get under a roof.\""
-	var will: bool = w.town_roads.safety_of(k) < WTownRoads.SAFETY_PLEA
+	var will: bool = wall_night(k)
 	return ("\"Tonight? The roads are bad enough that something will try the gates. If you are inside, be on the wall when the bell goes. The city remembers who was.\"" if will
 		else "\"Most nights the wall is quiet. Not all. When our bell rings after dark, come up. The city remembers who was there.\"")
 
@@ -521,9 +525,12 @@ func on_shared(op: String, args: Array) -> void:
 					w.hud.notify("You left the pit. The crowd boos, and Sule keeps the purse.")
 		"wall":
 			wall_at[str(args[0])] = w.nights
-			if not Net.dedicated and w.player and w.settlement_at(w.player.global_position, w.TOWN_SAFE + 40.0) == str(args[0]):
-				w.hud.notify(str(args[1]))
-				w.sfx("bell", -6, null, 0.55)
+			_wall_told(str(args[0]))
+		"wall_quiet":
+			var kq := str(args[0])
+			wall_at.erase(kq)
+			if not Net.dedicated and w.player and w.settlement_at(w.player.global_position, w.TOWN_SAFE + 40.0) == kq:
+				w.hud.notify("The bell stops. %s's wall is quiet again." % WPlaces.SETTLEMENTS[kq].name)
 		"wall_held":
 			if not Net.dedicated and Net.my_name() in (args[2] as Array):
 				var k2 := str(args[0])
@@ -670,13 +677,45 @@ var _wall := {}   ## town -> {"t": seconds to the next coming, "n": comings toni
 var _wall_night := -1
 
 
-## Whether the night comes to this town's wall tonight: its roads dangerous, the great night, or now and then.
+## Whether the night comes to this town's wall tonight: always on the great night; otherwise not within WALL_REST
+## nights of the last time it came to any wall, and then by a roll of the night, likelier where the roads are
+## Dangerous. (Until 0.44.1 Dangerous roads brought it every night, and roads left alone go Dangerous within a
+## week, so most nights spent in a town ended at its gate.) The roll is drawn from the world's seed and the night,
+## so the captain can say by day what the night will bring.
 func wall_night(k: String) -> bool:
-	if w.town_roads.safety_of(k) < WTownRoads.SAFETY_PLEA or not w.great.is_empty():
+	if not w.great.is_empty() or (Wasteland.great_night(w.nights + 1) and not w.flags.get("ending", "") in ["writer", "unlit"]):
 		return true
+	if w.nights - int(w.flags.get("wall_last", -100)) <= WALL_REST:
+		return false
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("wall:%s:%s:%d" % [w.world_seed, k, w.nights])
-	return w.nights >= 3 and r.randf() < WALL_PLAIN
+	var odds := WALL_DANGER if w.town_roads.safety_of(k) < WTownRoads.SAFETY_PLEA else (WALL_PLAIN if w.nights >= 3 else 0.0)
+	return r.randf() < odds
+
+
+## Every machine: the night has come to a town's wall. Those in it, or near, see the banner and hear the bell; the
+## wall's music plays while they are there (WMusic).
+func _wall_told(k: String) -> void:
+	if Net.dedicated or w.player == null or not WPlaces.SETTLEMENTS.has(k):
+		return
+	var nm: String = WPlaces.SETTLEMENTS[k].name
+	var p: Vector3 = w.player.global_position
+	if w.settlement_at(p, w.TOWN_SAFE + 40.0) == k:
+		w.hud.alert_banner("%s is under attack" % nm, "The bell on the wall is ringing: the night is coming to the gates. Get up on the wall and hold them.")
+		w.sfx("bell", -4, null, 0.55)
+		for i in 3:
+			w.get_tree().create_timer(1.1 * (i + 1), false).timeout.connect(func(): w.sfx("bell", -6, null, 0.55))
+	elif p.distance_to(w.gpos(WPlaces.spos(k))) < float(WPlaces.SETTLEMENTS[k].radius) + 400.0:
+		w.hud.notify("Far off, %s's bell is ringing over and over. The night has come to its wall." % nm)
+		w.sfx("bell", -18, null, 0.55)
+
+
+## Whether one standing here is in, or by, a town the night has come to tonight (for the wall's music).
+func wall_here(p: Vector3) -> bool:
+	if not w.night or wall_at.is_empty():
+		return false
+	var k: String = w.settlement_at(p, w.TOWN_SAFE + 40.0)
+	return k != "" and int(wall_at.get(k, -1)) == w.nights
 
 
 ## The host, each second of the night.
@@ -694,7 +733,10 @@ func host_wall(delta: float) -> void:
 			if not wall_night(k):
 				_wall[k] = {"off": true}
 				continue
-			_wall[k] = {"t": 20.0, "n": 0, "foes": [], "down": 0, "by": {}}
+			# The bell first, and the banner; the first of them reach the gate a little after
+			_wall[k] = {"t": WALL_WARN, "n": 0, "foes": [], "down": 0, "by": {}}
+			w.flags["wall_last"] = w.nights
+			w.shared("_w_town", ["wall", [k]])
 		var s: Dictionary = _wall[k]
 		if s.get("off", false):
 			continue
@@ -715,6 +757,10 @@ func host_wall(delta: float) -> void:
 			s.t = WALL_EVERY
 			s.n = int(s.n) + 1
 			_wall_wave(k, s)
+		elif int(s.n) >= WALL_MAX and live.is_empty() and not s.get("quiet", false):
+			# The last of them put down: the bell stops, the music with it, and the town keeps its watch again
+			s["quiet"] = true
+			w.shared("_w_town", ["wall_quiet", [k]])
 
 
 func _wall_wave(k: String, s: Dictionary) -> void:
@@ -733,8 +779,6 @@ func _wall_wave(k: String, s: Dictionary) -> void:
 				e.seek(gate, 90.0)
 			w._night_grit(e)
 			s.foes.append(e)
-	if int(s.n) == 1:
-		w.shared("_w_town", ["wall", [k, "The bell on the wall is ringing: the night is coming to %s's gate. Hold it." % WPlaces.SETTLEMENTS[k].name]])
 
 
 ## The host, at dawn: those who were inside a town the night came to are thought better of, by what was put down.

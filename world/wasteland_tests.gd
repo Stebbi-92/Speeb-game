@@ -7993,6 +7993,13 @@ func debug_music() -> void:
 	player.global_position = gpos(WPlaces.spos("cinderwick")) + Vector3(0, 1, 0)
 	await get_tree().create_timer(0.2).timeout
 	var in_town := music.want()
+	# A town the night has come to: its own piece, until the bell stops
+	night = true
+	towns.wall_at["cinderwick"] = nights
+	var wall_m := music.want()
+	towns.on_shared("wall_quiet", ["cinderwick"])
+	var wall_after := music.want()
+	night = n0
 	var e := spawn_at("rusher", player.global_position + Vector3(6, 0.5, 0))
 	e.boss = "test"
 	var great := music.want()
@@ -8000,7 +8007,7 @@ func debug_music() -> void:
 	e.die(false)
 	music.beacon_swell()
 	await get_tree().create_timer(1.5).timeout
-	print("MUSIC all=%s bus=%s night=%s town=%s great=%s swell=%s old_loop=%s raid=%s" % [all, bus, at_night, in_town, great, music.now == "swell", _music == null, raid_m])
+	print("MUSIC all=%s bus=%s night=%s town=%s great=%s swell=%s old_loop=%s raid=%s wall=%s after=%s" % [all, bus, at_night, in_town, great, music.now == "swell", _music == null, raid_m, wall_m, wall_after])
 	get_tree().quit()
 
 

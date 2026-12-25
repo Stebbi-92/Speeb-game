@@ -2047,7 +2047,21 @@ func alpha_towns() -> void:
 	w.night = true
 	w.clock = 22.0
 	w.nights = 4
+	# Dangerous roads make it likely, not certain (0.44.1): some night soon it comes, and then it rests
+	w.flags.erase("wall_last")
+	var comes := 0
+	for n in range(4, 34):
+		w.nights = n
+		if not Wasteland.great_night(n + 1) and t.wall_night(k):
+			comes += 1
+	_check("wall_dangerous_some", comes >= 3 and comes <= 22, "%d of 30" % comes)
+	w.nights = 4
+	while not t.wall_night(k) or Wasteland.great_night(w.nights + 1):
+		w.nights += 1
 	_check("wall_night", t.wall_night(k))
+	w.flags["wall_last"] = w.nights - 1
+	_check("wall_rests", not t.wall_night(k))
+	w.flags.erase("wall_last")
 	# The night come to the wall: out of doors one can be hunted there and can shoot back; a town at peace keeps its watch
 	var by_wall: Vector3 = tc + Vector3(3, 1.0, 3)
 	_check("town_at_peace", w.sheltered(by_wall) and w.on_safe(by_wall))
@@ -2057,7 +2071,10 @@ func alpha_towns() -> void:
 	_check("wall_guns_live", not w.on_safe(by_wall))
 	by.die(false)
 	t.wall_at.clear()
-	for i in 25:
+	t.host_wall(1.0)
+	await _frames(3)
+	_check("wall_told_first", t.wall_here(by_wall) and int((t._wall.get(k, {}) as Dictionary).get("n", -1)) == 0 and w.music.want() == "wall")
+	for i in int(WTowns.WALL_WARN) + 5:
 		t.host_wall(1.0)
 	var s: Dictionary = t._wall.get(k, {})
 	_check("wall_came", int(s.get("n", 0)) >= 1 and not (s.get("foes", []) as Array).is_empty(), str(s.get("n", 0)))
