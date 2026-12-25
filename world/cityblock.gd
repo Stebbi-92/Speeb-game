@@ -177,17 +177,43 @@ func gable(xf: Transform3D, w: float, d: float, h: float, col: Color, wall_col: 
 		# Both sides of the slopes, so a roof seen from beneath (from an upper window, or a low jetty) is not missing
 		_quad(_st, f0, r0, r1, f1, -nf, Color(col.r * 0.5, col.g * 0.5, col.b * 0.5))
 		_quad(_st, b1, r1, r0, b0, -nb, Color(col.r * 0.5, col.g * 0.5, col.b * 0.5))
-	# The gables, inset a hand so the roof's edge shows past them
+	# The roof's edges given a depth: a board down from the eaves and the verges, so from the street the slope
+	# reads as a roof with thickness and not a sheet whose underside one looks into
+	var T := 0.16
+	var dn := -xf.basis.y.normalized() * T
+	var edge_c := Color(col.r * 0.4, col.g * 0.4, col.b * 0.4)
+	var es := _part(roof_part) if roof_part != "" else _st
+	var nx := xf.basis.x.normalized()
+	var nz := xf.basis.z.normalized()
+	for e in [[f0, f1, nz], [b1, b0, -nz], [r0, f0, -nx], [b0, r0, -nx], [f1, r1, nx], [r1, b1, nx]]:
+		var a: Vector3 = e[0]
+		var b: Vector3 = e[1]
+		var en: Vector3 = e[2]
+		var L := a.distance_to(b) / TEX_M
+		var u1 := [Vector2(0, 0.06), Vector2(0, 0), Vector2(L, 0), Vector2(L, 0.06)] if roof_part != "" else []
+		var u2 := [Vector2(L, 0.06), Vector2(L, 0), Vector2(0, 0), Vector2(0, 0.06)] if roof_part != "" else []
+		_quad(es, a + dn, a, b, b + dn, en, edge_c, u1)
+		_quad(es, b + dn, b, a, a + dn, -en, edge_c, u2)
+	# The gables, inset a hand so the roof's edge shows past them, and reaching up under the slopes all along
+	# (a five-sided end: the wall's width at the foot, then up the roof's underside to the ridge), so no slit
+	# is left between the gable and the roof
 	var gi := 0.25
-	var g0a: Vector3 = p.call(-hw + gi, 0.0, hd - gi * 1.2)
-	var g0b: Vector3 = p.call(-hw + gi, 0.0, -hd + gi * 1.2)
-	var g0t: Vector3 = p.call(-hw + gi, h - gi, 0.0)
-	var g1a: Vector3 = p.call(hw - gi, 0.0, hd - gi * 1.2)
-	var g1b: Vector3 = p.call(hw - gi, 0.0, -hd + gi * 1.2)
-	var g1t: Vector3 = p.call(hw - gi, h - gi, 0.0)
+	var gz := hd - gi * 1.2
+	var gy := h * (1.0 - gz / hd) - T * 0.6
+	var ends: Array = []
+	for gx in [-hw + gi, hw - gi]:
+		var a: Vector3 = p.call(gx, 0.0, gz)
+		var at: Vector3 = p.call(gx, gy, gz)
+		var tp: Vector3 = p.call(gx, h - T * 0.6, 0.0)
+		var bt: Vector3 = p.call(gx, gy, -gz)
+		var b: Vector3 = p.call(gx, 0.0, -gz)
+		if gx < 0.0:
+			ends.append_array([[b, tp, a], [b, bt, tp], [a, tp, at]])
+		else:
+			ends.append_array([[a, tp, b], [a, at, tp], [b, tp, bt]])
 	if wall_part != "":
 		var ws := _part(wall_part)
-		for t in [[g0b, g0t, g0a], [g1a, g1t, g1b]]:
+		for t in ends:
 			var n: Vector3 = (t[2] - t[0]).cross(t[1] - t[0]).normalized()
 			ws.set_color(wall_col)
 			ws.set_normal(n)
@@ -195,8 +221,8 @@ func gable(xf: Transform3D, w: float, d: float, h: float, col: Color, wall_col: 
 				ws.set_uv(_wall_uv(v, n))
 				ws.add_vertex(v)
 	else:
-		_tri(_st, g0b, g0t, g0a, Color(wall_col.r * 0.9, wall_col.g * 0.9, wall_col.b * 0.9))
-		_tri(_st, g1a, g1t, g1b, Color(wall_col.r * 0.9, wall_col.g * 0.9, wall_col.b * 0.9))
+		for t in ends:
+			_tri(_st, t[0], t[1], t[2], Color(wall_col.r * 0.9, wall_col.g * 0.9, wall_col.b * 0.9))
 
 
 ## Whether anything was added.
