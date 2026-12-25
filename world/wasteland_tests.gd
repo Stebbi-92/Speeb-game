@@ -1955,7 +1955,11 @@ func debug_scanfoes() -> void:
 			continue
 		e.set_physics_process(false)
 		await get_tree().create_timer(0.6).timeout
-		if not is_instance_valid(e):
+		if is_instance_valid(e) and e.kind in ["serpent", "lampeater"]:
+			# The sea looks once a second (Wasteland's foe-sea tick), so wait it out: at 0.6 s alone the serpent
+			# was gone or not by chance, and the check failed whenever the look fell late
+			await get_tree().create_timer(1.2).timeout
+		if not is_instance_valid(e) or not e.is_alive():
 			out.append(k + "=gone")   # (a sea serpent set down on land sinks back at the sea's next look)
 			continue
 		var body_ok: bool = e._scan != null and e._scan.get_child_count() > 0
