@@ -259,7 +259,7 @@ check fell       debug_fell     "FELL big land=[a-z]+ blows=1[0-2] aimed=true pr
 check doorwalk   debug_doorwalk "DOORWALK tried=8 inside=[7-8]"
 check townkit  debug_townkitshot "TOWNKIT houses=9 kit_houses=9 drawn=true boil=true hesk=true lantern=true kiln=true mourners=true gallowmere=true emberhollow=true lastlight=true hearthholm=true rimefold=true shadewell=true saltreach=true lenscamp=true hornring=true hanging=true stillwater=true"
 check heskstair  debug_heskstair "HESKSTAIR true/true/true true/true/true true/true/true true/true/true"
-check townplans debug_townplans "TOWNPLANS towns=17 styles=7 shells=(3[0-9]|[4-7][0-9]) barns=[5-7] kinds=24"
+check townplans debug_townplans "TOWNPLANS towns=17 styles=7 shells=(3[0-9]|[4-7][0-9]) barns=[5-7] kinds=24 farms=(3[0-9]|[4-7][0-9]) hesk_farms=true"
 check events    debug_events   "EVENTS started=1 kind=[a-z]+ shown=true ended=true gave=true made=14"
 check ownloot   debug_ownloot  "OWNLOOT alone=1 made=3 hidden=true seen=true kept=true"
 check damaged  debug_damaged  "DAMAGED tmp_first=true unread=true moved=true kept=true"

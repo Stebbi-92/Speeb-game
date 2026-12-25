@@ -4003,6 +4003,42 @@ func debug_propshot() -> void:
 	get_tree().quit()
 
 
+## Picture aid: the farmsteads outside the towns named in TOWNS (default Cinderwick and Saint Hesk's), at noon,
+## one picture each from in front of its door, saved as SHOT_OUT_<town>.png.
+func debug_farmshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var towns: Array = Array(OS.get_environment("TOWNS").split(" ", false)) if OS.get_environment("TOWNS") != "" else ["cinderwick", town_build.city_key()]
+	for k in towns:
+		var f = null
+		for fa in WShells.farm_at:
+			if fa[0] == k:
+				f = fa
+				break
+		if f == null:
+			print("FARMSHOT none at ", k)
+			continue
+		var at: Vector3 = f[1]
+		var front := Vector3(sin(f[2]), 0, cos(f[2]))
+		var eye: Vector3 = at + front * 13.0 + front.cross(Vector3.UP) * 6.0
+		eye.y = terrain.height_at(eye.x, eye.z) + 2.2
+		player.place(eye, 0.0)
+		player.input_locked = true
+		WTownKit.stream(Vector2(at.x, at.z))
+		for i in 40:
+			await get_tree().process_frame
+		var cam := get_viewport().get_camera_3d()
+		cam.global_position = eye
+		cam.look_at(at + Vector3(0, 2.0, 0))
+		for i in 6:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [OS.get_environment("SHOT_OUT"), k])
+		print("FARMSHOT ", k)
+	get_tree().quit()
+
+
 ## Testing aid: every town's plan and wall, for drawing; and that each keeps its houses and is unlike the others.
 func debug_townplans() -> void:
 	while not ready_world:
@@ -4028,7 +4064,9 @@ func debug_townplans() -> void:
 	var kinds := 0
 	for pk in WShells.PACKS:
 		kinds += WShells.kinds(pk).size()
-	print("TOWNPLANS towns=%d styles=%d shells=%d barns=%d kinds=%d" % [WPlaces.SETTLEMENTS.size(), shapes.size(), outs, barns, kinds])
+	var farms: int = WShells.farmsteads.values().reduce(func(a, b): return a + b, 0)
+	print("TOWNPLANS towns=%d styles=%d shells=%d barns=%d kinds=%d farms=%d hesk_farms=%s" % [WPlaces.SETTLEMENTS.size(), shapes.size(), outs, barns, kinds, farms,
+		str(int(WShells.farmsteads.get(town_build.city_key(), 0)) > 0 or int(WShells.farmsteads.get("hesk", 0)) > 0)])
 	get_tree().quit()
 
 
