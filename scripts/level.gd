@@ -2055,15 +2055,40 @@ static func _own_takes(name: String) -> Array:
 	var out: Array = []
 	var i := 1
 	while ResourceLoader.exists("res://assets/audio/%s_%d.ogg" % [name, i]):
-		out.append(load("res://assets/audio/%s_%d.ogg" % [name, i]))
+		out.append(_snd("res://assets/audio/%s_%d.ogg" % [name, i]))
 		i += 1
 	if out.is_empty():
 		var path := "res://assets/audio/%s.wav" % name
 		if not ResourceLoader.exists(path):
 			path = "res://assets/audio/%s.ogg" % name
 		if ResourceLoader.exists(path):
-			out.append(load(path))
+			out.append(_snd(path))
 	return out
+
+
+## A sound file: taken from the background read when it was read ahead (prefetch_sounds), else read now.
+static func _snd(path: String) -> Resource:
+	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		var r = ResourceLoader.load_threaded_get(path)
+		if r != null:
+			return r
+	return load(path)
+
+
+## Every sound read on background threads once the world stands (some 40 MB, kept packed as they are on disk):
+## the first growl, bite or shot of each kind was read from disk on the frame it was heard, and in a raid the
+## first of each cost a frame (0.44).
+static func prefetch_sounds() -> void:
+	var d := DirAccess.open("res://assets/audio")
+	if d == null:
+		return
+	for f in d.get_files():
+		f = f.trim_suffix(".import").trim_suffix(".remap")
+		if not (f.ends_with(".ogg") or f.ends_with(".wav")):
+			continue
+		var path := "res://assets/audio/" + f
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(path)
 
 
 var hush := false   ## while true no sound is made (the shader warm-up under the opening fade)
@@ -2072,6 +2097,15 @@ var hush := false   ## while true no sound is made (the shader warm-up under the
 func sfx(name: String, vol_db := 0.0, pos = null, pitch := 1.0) -> void:
 	if hush:
 		return
+	if WPerf.on:
+		var t0 := Time.get_ticks_usec()
+		_sfx(name, vol_db, pos, pitch)
+		WPerf.add("sfx", Time.get_ticks_usec() - t0)
+		return
+	_sfx(name, vol_db, pos, pitch)
+
+
+func _sfx(name: String, vol_db: float, pos, pitch: float) -> void:
 	vol_db += float(MIX.get(name, 0.0))
 	# Heard from far off, a shot has its own recording: the crack gone, the roll of it left
 	if pos != null and get_viewport().get_camera_3d() and get_viewport().get_camera_3d().global_position.distance_to(pos) > 45.0 \
@@ -2116,6 +2150,16 @@ func sfx(name: String, vol_db := 0.0, pos = null, pitch := 1.0) -> void:
 		if off >= reach.y:
 			return
 		vol_db -= 30.0 * smoothstep(reach.x, reach.y, off)
+		# Starting a sound costs about half a millisecond (its Ogg playback is set up each time): a pack's cries,
+		# bites and steps all on one frame were a stall. A few begin each frame; past them only the near and loud
+		# do (0.44)
+		var fr := Engine.get_process_frames()
+		if fr != _starts_frame:
+			_starts_frame = fr
+			_starts = 0
+		_starts += 1
+		if _starts > STARTS_A_FRAME and (off > 12.0 or vol_db < -8.0) and _carry(name) <= 0.0:
+			return
 		# No more than MAX_VOICES at once: a new sound takes the place of the faintest, or is not heard
 		var loud := _heard_db(vol_db, pos)
 		_voices = _voices.filter(func(v): return is_instance_valid(v) and v.playing)
@@ -2224,6 +2268,9 @@ func set_room(on: bool) -> void:
 
 
 const MAX_VOICES := 32   ## sounds in the world playing at once
+const STARTS_A_FRAME := 4   ## world sounds begun in one frame before the far and faint ones wait their turn
+static var _starts_frame := -1
+static var _starts := 0
 var _voices: Array = []
 
 

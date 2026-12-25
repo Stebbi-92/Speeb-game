@@ -1693,6 +1693,8 @@ func _arms_rows(cat: String, a: Dictionary, bench: bool, home: bool) -> Array:
 					rows.append([g, sp.name, _arm_opens_text(g), Color(DIM, 0.5), {}, "", Callable(), false])
 				else:
 					var c: Dictionary = _acost(WArms.MAKE[g])
+					if at_armoury() and w.stock_has_all(c):
+						Arms.prefetch(g)   # one that may be made here is read ahead, so taking it up does not stall (0.44)
 					rows.append([g, sp.name, "Not made" if at_armoury() else "Not made: make it at an armoury", Color(DIM, 0.7), c, "Make", func(): _arms_pay(WArms.MAKE[g], func(): a.owned.append(g); WArms.carry(a, g, _free_place(g))), at_armoury() and w.stock_has_all(c)])
 		"blades", "thrown", "kits":
 			var k: Array = []

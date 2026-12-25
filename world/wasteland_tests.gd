@@ -2214,12 +2214,20 @@ func debug_voices() -> void:
 		await get_tree().create_timer(1.0).timeout
 	var cam := get_viewport().get_camera_3d()
 	var at: Vector3 = cam.global_position if cam else player.global_position
+	# A few far ones begin each frame (STARTS_A_FRAME), so ten on one frame start only that many (0.44)
+	await get_tree().process_frame
+	var was := _voices.size()
+	for i in 10:
+		sfx("horror_deep", -20, at + Vector3(100, 0, 0))
+	var frame_cap: bool = _voices.size() - was == STARTS_A_FRAME
 	for i in 60:
+		if i % STARTS_A_FRAME == 0:
+			await get_tree().process_frame
 		sfx("horror_deep", -20, at + Vector3(100, 0, 0))
 	var faint: int = _voices.filter(func(v): return is_instance_valid(v) and not v.is_queued_for_deletion()).size()
 	sfx("horror_deep", 0, at + Vector3(2, 0, 0))
 	var near_in: bool = _voices.any(func(v): return is_instance_valid(v) and v.volume_db == 0.0)
-	print("VOICES capped=%s n=%d near_in=%s" % [faint <= MAX_VOICES, faint, near_in])
+	print("VOICES capped=%s n=%d near_in=%s frame_cap=%s" % [faint <= MAX_VOICES, faint, near_in, frame_cap])
 	get_tree().quit()
 
 
