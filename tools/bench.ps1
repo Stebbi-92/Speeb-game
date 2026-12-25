@@ -5,6 +5,7 @@
 # By hand, from PowerShell in the game folder:
 #   powershell -ExecutionPolicy Bypass -File tools\bench.ps1 [-Mode suite|towns|townab|hesk|storm|raid|route|soak|arms|foes]
 #       [-Res 1920x1080] [-Root D:\BrelmBench] [-Engine 4.3] [-Windowed] [-NoGuest]
+#       [-Forms old]   (any scene: the Ash Stalker in its old panther body, for a before-and-after)
 #   suite  Saint Hesk's Crossing at noon, then a night ash storm on the road, then a co-op great raid
 #   hesk   a walk through Saint Hesk's market and both ring streets at noon (240 s)
 #   towns  the new town buildings inside and out: Cinderwick's boiling house and a home, Saint Hesk's inn and two
@@ -27,6 +28,7 @@ param(
     [string]$Res = "1920x1080",
     [string]$Engine = "",
     [string]$Weather = "",
+    [string]$Forms = "",
     [int]$Seed = 1111,
     [int]$Secs = 0,
     [int]$SoakMin = 30,
@@ -95,6 +97,7 @@ function Invoke-Bench([string]$m) {
     $opts = @("seed=$Seed", "bench=$bm", "perf=`"$csv`"", "secs=$Secs", "soak_min=$SoakMin", "res=$Res") + $extra
     if ($Windowed) { $opts += "windowed=1" }
     if ($Weather -ne "") { $opts += "weather=$Weather" }
+    if ($Forms -ne "") { $opts += "forms=$Forms" }
     if ($m -eq "raid" -and $NoGuest) { $opts += "guests=0" }
     $gargs = @("--path", "`"$Game`"", "--") + $start + $opts
     Write-Host ""

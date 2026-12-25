@@ -806,9 +806,11 @@ func _physics_tick(delta: float) -> void:
 	FoeTraits.look(self, delta)
 	if WPerf.on: _lap_mark("look")
 	if puppet:
+		_tick_dt = delta
 		_puppet_tick(delta)
 		return
 	delta *= level.enemy_time
+	_tick_dt = delta
 	_t += delta
 	seen_t -= delta
 	smoke_t -= delta
@@ -2097,6 +2099,7 @@ func _panther_body(s: float, coat: Color) -> Node3D:
 ## by its own stepping. Its own cat's skull carries its face, so the lesser's head is hidden but still rides
 ## its head (where a head-shot lands).
 var _sculpt: SculptForm
+var _tick_dt := 0.0   ## the time this think covered (summed when far, slowed with the foes' time), for its legs
 const SCULPT_K := 1.12    ## its size to the lesser's
 
 
@@ -2117,7 +2120,7 @@ func _sculpt_body(s: float) -> Node3D:
 func _sculpt_tick(pace: float) -> void:
 	_sculpt.pace = pace
 	_sculpt.strike = (1.0 - _pounce / maxf(_pounce_total, 0.01)) * 0.42 if _pounce > 0.0 else -1.0
-	_sculpt.tick(get_physics_process_delta_time())
+	_sculpt.tick(_tick_dt)
 	if not _sculpt.far:
 		head.position = _body_node.to_local(_sculpt.head_at())
 
@@ -3105,6 +3108,10 @@ func _topple(way := "crumple", bones := false) -> void:
 		_pan_anim.speed_scale = 0.0
 	if _pan_step:
 		_pan_step.active = false
+	if _sculpt:
+		_sculpt.dead = true   # the legs go slack where they were, and it falls as itself, never handed to the crowd
+		_sculpt.far = false
+		_sculpt.visible = true
 	var side := 1.0 if way != "back" else -1.0
 	var roll := clampf(_flinch.y * 2.0, -0.5, 0.5)
 	var axis := "rotation:x"

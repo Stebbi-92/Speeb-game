@@ -25,7 +25,7 @@ static func skin_material(k: String) -> ShaderMaterial:
 
 ## A far form of kind k stands at xf, phase ph (0..1) through gait g (an index into SculptForm.GAITS).
 static func add(k: String, xf: Transform3D, ph: float, g: int) -> void:
-	var c: FormCrowd = _crowds.get(k)
+	var c = _crowds.get(k)   # untyped: after a scene change it may hold a freed crowd, which a typed var refuses
 	if c == null or not is_instance_valid(c):
 		var d := SculptForm.data(k)
 		if not d.has("moves") or not d.has("mesh_low"):
@@ -68,6 +68,11 @@ func _add(xf: Transform3D, ph: float, g: int) -> void:
 
 
 ## Every form hands itself in during its own _process; this runs after them all, draws them, and starts over.
+func _exit_tree() -> void:
+	if _crowds.get(kind) == self:
+		_crowds.erase(kind)
+
+
 func _process(_delta: float) -> void:
 	var n := _xf.size()
 	if multimesh.instance_count < n or multimesh.instance_count > n * 2 + 16:

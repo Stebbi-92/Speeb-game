@@ -20,6 +20,7 @@ var gait := "stand"
 var ph := 0.0                ## its gait's phase, 0..1
 var pace := 0.0              ## metres a second, from its owner
 var strike := -1.0           ## 0..1 through a pounce, or -1
+var dead := false            ## fallen: it holds its last pose and is drawn as itself, near or far
 var far := false
 var skel: Skeleton3D
 var mesh: MeshInstance3D
@@ -322,6 +323,10 @@ func setup(k: String, size: float) -> SculptForm:
 
 ## Its gait by its pace (or a pounce), posed near; hidden and handed to the crowd far.
 func tick(delta: float) -> void:
+	if dead:
+		far = false
+		visible = true
+		return
 	# its pace as it really goes over the ground, whatever its owner says (it may be shoved, or slide)
 	if is_inside_tree() and delta > 0.0:
 		var at := global_position
@@ -400,7 +405,7 @@ func _ground(toe: Vector3) -> float:
 
 ## Far, it hands itself to its kind's crowd each frame (the crowd draws after every form has).
 func _process(_delta: float) -> void:
-	if far and is_visible_in_tree() == false and get_parent() and get_parent().is_visible_in_tree():
+	if far and not dead and is_visible_in_tree() == false and get_parent() and get_parent().is_visible_in_tree():
 		FormCrowd.add(kind, global_transform, fposmod(ph + _off, 1.0) if gait != "strike" else 0.0, GAITS.find(gait if gait != "strike" else "stand"))
 
 
