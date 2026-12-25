@@ -261,7 +261,6 @@ Licence column for Sketchfab rows: each .glb's embedded Sketchfab metadata says 
 | models/mounts/saddle.glb | saddle | YaredGmGm | CC-BY 4.0 | OK-CC-BY | |
 | models/items/cigarettes | cigarettes | "Cigarette packs", Noah | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/box_cat | Box Cat | mellting | CC-BY 4.0 | OK-CC-BY | |
-| models/foes/weaver | Ash Weaver | "Animated Spider", Shadocks | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/monster_spider (+ harrow_moves.res) | Harrow | aziz | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/magma_hound | Cinder Matron | Yury Misiyuk | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/sandworm | Sand Choir | credited to "sixonetwo", https://skfb.ly/oSS7t | CC-BY 4.0 | OK-CC-BY | FIX CREDIT: embedded author "EFX" (sketchfab.com/evan4129), source https://sketchfab.com/3d-models/dune-sandworm-rigged-animated-505ddeac40d14e8b9f93293cff7d6134 |

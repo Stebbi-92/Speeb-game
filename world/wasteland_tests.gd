@@ -429,7 +429,7 @@ func debug_newbodies() -> void:
 	f = f.normalized()
 	var out: Array = []
 	var i := 0
-	for k in ["hollow", "saltbone", "saltrifle", "deacon", "ash_weaver"]:
+	for k in ["hollow", "saltbone", "saltrifle", "deacon"]:
 		var at: Vector3 = player.global_position + f * 14.0 + f.cross(Vector3.UP) * (i - 2) * 4.0
 		at.y = terrain.height_at(at.x, at.z) + 1.0
 		i += 1
@@ -19468,7 +19468,7 @@ func debug_formhits() -> void:
 	_debug_open()
 	await get_tree().create_timer(0.5).timeout
 	var kinds := ["rusher", "brute", "howler", "lurker", "elite", "idol", "spider", "unlit_gun", "unlit_brute", "deacon", "warden",
-		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit"]
+		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit", "ash_weaver"]
 	var missed := []
 	var n := 0
 	for k in kinds:
