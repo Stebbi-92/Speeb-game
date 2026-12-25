@@ -1859,9 +1859,13 @@ func _build_cat() -> void:
 	head.reparent(_body_node, false)
 	head.position = Vector3(0, 0.15 * s, 0.55 * s)
 	head.scale = Vector3.ONE * 0.72
-	var torso := _panther_body(s, coat)
+	var torso: Node3D
+	if kind == "rusher" and SculptForm.ready_for("stalker"):
+		torso = _sculpt_body(s)   # drawn in code: its own charred hide, with its own ember cracks
+	else:
+		torso = _panther_body(s, coat)
 	# Cracks of ember along the spine: the mark of a lesser form
-	for i in 4:
+	for i in (0 if _sculpt else 4):
 		var c := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(0.05, 0.03, 0.16) * s
@@ -2052,6 +2056,35 @@ func _panther_body(s: float, coat: Color) -> Node3D:
 	return m
 
 
+## The Ash Stalker drawn wholly in code (SculptForm): bones, one sculpted skin, and its feet set on the ground
+## by its own stepping. Its own cat's skull carries its face, so the lesser's head is hidden but still rides
+## its head (where a head-shot lands).
+var _sculpt: SculptForm
+const SCULPT_K := 1.12    ## its size to the lesser's
+
+
+func _sculpt_body(s: float) -> Node3D:
+	_sculpt = SculptForm.new()
+	_body_node.add_child(_sculpt)
+	_sculpt.setup("stalker", SCULPT_K * s)
+	_sculpt.position = Vector3(0, -0.74 * s, 0)
+	_sculpt.ground_at = func(x: float, z: float) -> float:
+		var tr = level.get("terrain")
+		var feet := global_position.y - float(spec.radius)
+		var gy: float = float(tr.height_at(x, z)) if tr != null and tr.has_method("height_at") else feet
+		return gy if absf(gy - feet) < 20.0 else feet
+	head.visible = false
+	return _sculpt
+
+
+func _sculpt_tick(pace: float) -> void:
+	_sculpt.pace = pace
+	_sculpt.strike = (1.0 - _pounce / maxf(_pounce_total, 0.01)) * 0.42 if _pounce > 0.0 else -1.0
+	_sculpt.tick(get_physics_process_delta_time())
+	if not _sculpt.far:
+		head.position = _body_node.to_local(_sculpt.head_at())
+
+
 func _pan_play(g: String) -> void:
 	if g != _pan_gait:
 		_pan_gait = g
@@ -2060,6 +2093,9 @@ func _pan_play(g: String) -> void:
 
 ## Its gait by its pace (stalking when the lurker creeps or anything comes low), and the lesser's head on its neck.
 func _pan_tick(pace: float) -> void:
+	if _sculpt:
+		_sculpt_tick(pace)
+		return
 	if _pan_anim == null:
 		return
 	var s: float = spec.size
@@ -3354,7 +3390,7 @@ func _puppet_tick(delta: float) -> void:
 	head.rotation.x = lerpf(head.rotation.x, _net_head.y, minf(1.0, delta * 12.0))
 	_flash = maxf(0.0, _flash - delta * 5.0)
 	_show_flash()
-	if _pan_anim:
+	if _pan_anim or _sculpt:
 		_pan_tick(Vector2(_net_v.x, _net_v.z).length())
 	if _scan:
 		_air_t = _air_t + delta if absf(_net_v.y) > 1.0 else 0.0

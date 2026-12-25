@@ -1,0 +1,81 @@
+class_name FormCrowd
+extends MultiMeshInstance3D
+## The far forms of one kind, all drawn at once: each frame every SculptForm too far to pose hands in where it
+## stands and how far through its stride it is, and this draws them all with one MultiMesh, the skin bending
+## by moves baked into a texture (tools/make_forms.gd). One draw for the whole kind, however many there are.
+
+static var _crowds := {}
+static var _skin_mats := {}
+static var drawn := 0          ## (testing aid) how many the crowds drew last frame
+
+var kind := ""
+var _xf: Array[Transform3D] = []
+var _cd: PackedColorArray = []
+
+
+## The painted material for a kind's near skin.
+static func skin_material(k: String) -> ShaderMaterial:
+	if not _skin_mats.has(k):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://scripts/form_skin.gdshader")
+		m.set_shader_parameter("warn", SculptForm.data(k).warn)
+		_skin_mats[k] = m
+	return _skin_mats[k]
+
+
+## A far form of kind k stands at xf, phase ph (0..1) through gait g (an index into SculptForm.GAITS).
+static func add(k: String, xf: Transform3D, ph: float, g: int) -> void:
+	var c: FormCrowd = _crowds.get(k)
+	if c == null or not is_instance_valid(c):
+		var d := SculptForm.data(k)
+		if not d.has("moves") or not d.has("mesh_low"):
+			return
+		var tree := Engine.get_main_loop() as SceneTree
+		if tree == null or tree.current_scene == null:
+			return
+		c = FormCrowd.new()
+		c.kind = k
+		c.name = "FormCrowd_" + k
+		tree.current_scene.add_child(c)
+		_crowds[k] = c
+	c._add(xf, ph, g)
+
+
+func _ready() -> void:
+	var d := SculptForm.data(kind)
+	var mv: FormMoves = d.moves
+	multimesh = MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_custom_data = true
+	multimesh.mesh = d.mesh_low
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/form_crowd.gdshader")
+	m.set_shader_parameter("warn", d.warn)
+	m.set_shader_parameter("moves", ImageTexture.create_from_image(mv.image))
+	m.set_shader_parameter("vw", int(mv.w))
+	m.set_shader_parameter("rows", int(mv.rows))
+	m.set_shader_parameter("frames", int(mv.frames))
+	material_override = m
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# its bounds: anywhere a form may be, so it is never culled whole
+	custom_aabb = AABB(Vector3(-4000, -500, -4000), Vector3(8000, 1000, 8000))
+	process_priority = 1000   # after every form has handed itself in
+
+
+func _add(xf: Transform3D, ph: float, g: int) -> void:
+	_xf.append(xf)
+	_cd.append(Color(ph, float(g), 0, 0))
+
+
+## Every form hands itself in during its own _process; this runs after them all, draws them, and starts over.
+func _process(_delta: float) -> void:
+	var n := _xf.size()
+	if multimesh.instance_count < n or multimesh.instance_count > n * 2 + 16:
+		multimesh.instance_count = n + 8
+	multimesh.visible_instance_count = n
+	for i in n:
+		multimesh.set_instance_transform(i, _xf[i])
+		multimesh.set_instance_custom_data(i, _cd[i])
+	drawn = n
+	_xf.clear()
+	_cd.clear()

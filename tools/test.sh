@@ -53,6 +53,7 @@ check practice   debug_practice "PRACTICE level [0-9] -> [1-9] dmg [0-9.]+ -> [0
 check great     debug_greatones "GREAT boss_ash ring=[1-9][0-9]* lane=[1-9][0-9]* fire=0 spent=true wroth false->true spent_harm=160" "GREAT boss_dunes ring=0 lane=0 fire=[1-9][0-9]* spent=false wroth false->true"
 check patterns  debug_patterns "PATTERNS quake=3 .*line=[1-9][0-9]* .*ambush=1 moved"
 check boxcat    debug_boxcat   "BOXCAT made=6 name=Box Cat boxed=true closed=true hp=[0-9]+ tall=(0\.[6-9]|1\.[0-3])"
+check sculptform debug_sculptform "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*walk[a-z,]* drift=0\.0[0-2][0-9] slips=[0-3]/[0-9]+ ground=0\.0[0-4][0-9]"
 check packtabs  "debug_benchtabs tab=pack click=Wear busy" "BENCHBLOCKERS n=0" "BENCHTABS .*tab=wear open=pack"
 check rugwalk   debug_rugwalk  "RUGWALK crossed=true"
 check blood     debug_blood    "BLOOD on=1 off=0"

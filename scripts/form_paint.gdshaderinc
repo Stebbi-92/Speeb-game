@@ -1,0 +1,153 @@
+// The paint of a form drawn in code (SculptForm): ash hide, bone, tar and the rest, from where each point sits
+// on the form at rest (so the pattern rides with the skin as it bends). The art bible's three layers: the
+// material, its value break-up, its wear; with shading baked into the hollows (CUSTOM1.w) and dust low down.
+// Fine patterns fade as they shrink below a pixel, and the bump fades sooner, so far forms stay clean.
+// Kept in step with the preview page (Code-drawn forms for Brelm).
+// mat: 0 ash hide, 1 bone, 2 tar, 3 eye (the land's warning hue), 4 rope, 5 wood, 6 iron, 7 claws and teeth
+
+uniform vec3 warn : source_color = vec3(0.88, 0.46, 0.18);
+varying vec3 v_rest;
+varying vec3 v_rest_n;
+varying float v_mat;
+varying float v_occ;
+
+float h3(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x);vec3 f=fract(x);f=f*f*(3.0-2.0*f);
+return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+vec2 worley(vec3 p){ vec3 i=floor(p), f=fract(p); float d1=8.0, d2=8.0;
+ for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) for(int z=-1;z<=1;z++){ vec3 g=vec3(float(x),float(y),float(z));
+  vec3 c=i+g; vec3 o=vec3(h3(c),h3(c+17.13),h3(c+31.71)); vec3 r=g+o-f; float d=dot(r,r);
+  if(d<d1){d2=d1;d1=d;} else if(d<d2){d2=d;} }
+ return sqrt(vec2(d1,d2)); }
+float fbm(vec3 p){float a=0.5,s=0.0;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=0.5;}return s;}
+vec3 my_bump(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDir){
+ vec3 vSigmaX=normalize(dFdx(surf_pos)); vec3 vSigmaY=normalize(dFdy(surf_pos)); vec3 vN=surf_norm;
+ vec3 R1=cross(vSigmaY,vN); vec3 R2=cross(vN,vSigmaX); float fDet=dot(vSigmaX,R1)*faceDir;
+ vec3 vGrad=sign(fDet)*(dHdxy.x*R1+dHdxy.y*R2); return normalize(abs(fDet)*surf_norm-vGrad);}
+
+void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm, out float pRough, out float pMetal, out float pH){
+ vec3 p = r_p; vec3 n = normalize(r_n);  float px = length(fwidth(p)) + 1e-5;           // how big a pixel is here: fine patterns fade as they shrink
+  float f30 = (1.0 - smoothstep(0.2, 0.5, px*(30.0))), f80 = (1.0 - smoothstep(0.2, 0.5, px*(80.0))), f200 = (1.0 - smoothstep(0.2, 0.5, px*(200.0)));
+ // the bump needs coarser fading than the colour, or the slope breaks into blocks of pixels
+ float b30 = (1.0 - smoothstep(0.06, 0.16, px*(30.0))), b80 = (1.0 - smoothstep(0.06, 0.16, px*(80.0))), b200 = (1.0 - smoothstep(0.06, 0.16, px*(200.0))), b11 = (1.0 - smoothstep(0.06, 0.16, px*(11.0)));
+ float occ = r_o;
+ float top = clamp(n.y*0.5+0.5, 0.0, 1.0);
+ float m = floor(r_m + 0.5 + (r_m > 0.01 && r_m < 1.99 && fract(r_m) > 0.001 ? (fbm(p*24.0) - 0.5)*0.7 : 0.0));
+ pEm = vec3(0); pMetal = 0.0; pH = 0.0;
+ vec3 flatC;
+ if (m < 0.5) {            // ash hide
+  flatC = vec3(0.24,0.21,0.19);
+  float nn = fbm(p*6.0);
+  float br = vn(p*14.0 + fbm(p*3.0)*2.5);
+  br = mix(br, floor(br*4.0)/4.0, 0.6);           // dabs of paint, not smooth noise
+  vec3 c = mix(vec3(0.15,0.13,0.12), vec3(0.30,0.26,0.23), nn);
+  c = mix(c, vec3(0.38,0.29,0.22), smoothstep(0.55,0.8,fbm(p*2.3+5.0))*0.8);
+  c *= 0.85 + 0.3*br;
+  // charred, cracked hide: plates parted by creases, finer creases inside them, ash crust on the plates
+  vec3 wp = p*26.0 + vec3(fbm(p*5.0), fbm(p*5.0+3.1), fbm(p*5.0+7.3))*1.4;
+  vec2 w1 = worley(wp);
+  float crease = (1.0 - smoothstep(0.0, 0.09, w1.y - w1.x))*f30;
+  float dome = (1.0 - smoothstep(0.0, 0.9, w1.x))*f30;
+  vec2 w2 = worley(p*75.0 + fbm(p*12.0)*1.2);
+  float crease2 = (1.0 - smoothstep(0.0, 0.07, w2.y - w2.x))*f80;
+  float crust = smoothstep(0.38, 0.7, fbm(p*9.0 + 2.0)) * smoothstep(-0.2, 0.7, n.y);
+  float pore = smoothstep(0.8, 0.92, vn(p*220.0))*f200;
+  c *= 0.82 + 0.36*vn(wp*0.7);   // each plate its own tone
+  c = mix(c, vec3(0.55,0.5,0.44), crust*(0.4 + 0.6*dome)*0.6);
+  c *= 1.0 - crease*0.5 - crease2*0.22 - pore*0.2;
+  float flake = crust*dome;
+  float fleck = step(0.94, vn(p*70.0))*f80;
+  c = mix(c, vec3(0.6,0.56,0.5), fleck*0.6);
+  float r = 1.0 - abs(2.0*vn(p*11.0 + fbm(p*3.0)*1.6) - 1.0);
+  float crack = smoothstep(0.935, 0.985, r) * smoothstep(-0.1, 0.6, n.y);
+  float rim = smoothstep(0.88, 0.935, r)*(1.0-crack) * smoothstep(-0.1, 0.6, n.y);
+  c = mix(c, vec3(0.07,0.03,0.02), crack);
+  c = mix(c, vec3(0.42,0.2,0.1), rim*0.5);         // scorched edges round each crack
+  float flick = 0.75 + 0.25*vn(vec3(p.xz*9.0, TIME*1.5));
+  pEm = warn * crack * (1.4 + 0.8*sin(TIME*2.3 + p.z*7.0 + p.x*5.0)) * flick + warn*rim*0.12;
+  pH = br*0.25 + dome*0.6*b30 - crease*0.9*b30 - crease2*0.35*b80 + flake*0.3*b30 - pore*0.3*b200 - crack*1.4*b11;
+  pRough = 0.92 - nn*0.12 - flake*0.1;
+  pAlb = c;
+ } else if (m < 1.5) {     // bone
+  flatC = vec3(0.78,0.73,0.62);
+  float nn = fbm(p*5.0);
+  vec3 c = mix(vec3(0.8,0.76,0.66), vec3(0.56,0.48,0.34), smoothstep(0.3, 0.75, nn));
+  c = mix(c, vec3(0.74,0.62,0.4), smoothstep(0.45,0.75,fbm(p*7.0+5.0))*0.45);   // yellowed
+  c = mix(c, vec3(0.36,0.29,0.21), smoothstep(0.5,0.8,fbm(p*3.0+2.0))*0.6);
+  float lines = sin(dot(p, vec3(13.0,55.0,21.0)) + fbm(p*4.0)*7.0)*0.5+0.5;
+  float fine = sin(dot(p, vec3(40.0,170.0,60.0)) + fbm(p*9.0)*5.0)*0.5+0.5;
+  c *= 1.0 - lines*0.14*f80 - fine*0.1*f200;
+  vec2 wp = worley(p*48.0);
+  float pit = (1.0 - smoothstep(0.0, 0.28, wp.x)) * smoothstep(0.45, 0.65, fbm(p*6.0+4.0)) * f80;   // porous where worn
+  float pore = smoothstep(0.7, 0.85, vn(p*180.0))*f200;
+  vec2 wc = worley(p*7.0 + fbm(p*4.0)*0.8);
+  float hair = (1.0 - smoothstep(0.0, 0.025, wc.y - wc.x)) * smoothstep(0.55, 0.7, fbm(p*3.0+9.0)) * f80;   // a few hairline cracks
+  c *= 1.0 - pit*0.45 - pore*0.2 - hair*0.6;
+  float stain = smoothstep(0.62, 0.9, fbm(p*14.0+7.0))*f30;
+  c = mix(c, vec3(0.32,0.26,0.2), stain*0.35);
+  pH = -pit*0.9*b30 - pore*0.3*b200 - hair*0.8*b80 + fbm(p*20.0)*0.3*b30 + lines*0.15*b80 + fine*0.08*b200;
+  pRough = 0.5 + nn*0.25 + pit*0.2 + pore*0.1;
+  pAlb = c;
+ } else if (m < 2.5) {     // tar, wet
+  flatC = vec3(0.06,0.05,0.04);
+  float nn = fbm(p*4.0);
+  vec3 c = mix(vec3(0.025,0.02,0.016), vec3(0.11,0.075,0.05), nn);
+  float drip = vn(vec3(p.x*22.0, p.y*2.5 + TIME*0.15, p.z*22.0));
+  float runs = vn(vec3(p.x*70.0, p.y*6.0 + TIME*0.25, p.z*70.0))*f80;   // thin runs sliding down
+  float bub = smoothstep(0.78, 0.9, vn(p*18.0 + 3.0));
+  float bubs = smoothstep(0.8, 0.88, vn(p*60.0 + 9.0))*f80;
+  float ripple = sin(dot(p, vec3(0.0, 120.0, 0.0)) + fbm(p*10.0)*8.0 + TIME*0.6)*0.5+0.5;
+  vec2 wt = worley(p*30.0 + fbm(p*6.0)*1.5);
+  float skin = (1.0 - smoothstep(0.0, 0.12, wt.y - wt.x))*f80;   // a dull wrinkled skin where it has setp
+  float setp = smoothstep(0.45, 0.65, fbm(p*3.0 + 11.0));
+  c *= 1.0 - skin*setp*0.5;
+  pH = fbm(p*12.0)*0.4 + drip*0.5 + runs*0.4*b80 + bub*0.8*b30 + bubs*0.5*b80 + ripple*0.15*b80 + skin*0.4*setp*b80;
+  pRough = mix(0.05, 0.3, fbm(p*5.0 + 3.0)) + bub*0.1 + setp*0.35 + skin*setp*0.2;
+  c += vec3(0.05,0.07,0.02)*smoothstep(0.6,0.9,fbm(p*3.0+8.0));   // an oily green sheen in the pools
+  c = mix(c, vec3(0.16,0.11,0.07), setp*0.4);
+  pAlb = c;
+ } else if (m < 3.5) {     // eye: the land's warning hue
+  flatC = warn; pAlb = warn*0.6; pEm = warn*3.2; pRough = 0.2;
+ } else if (m < 4.5) {     // rope
+  flatC = vec3(0.50,0.42,0.31);
+  float tw = sin((p.x+p.y+p.z)*140.0)*0.5+0.5;
+  pAlb = vec3(0.50,0.42,0.31)*(0.75+0.35*tw*f80)*(0.85+0.3*fbm(p*9.0));
+  pH = tw*f80; pRough = 0.95;
+ } else if (m < 5.5) {     // wood
+  flatC = vec3(0.42,0.30,0.19);
+  float g = sin((p.x*1.7 + fbm(p*vec3(3.0,7.0,0.7))*1.4)*31.4)*0.5+0.5;
+  vec3 c = mix(vec3(0.30,0.20,0.12), vec3(0.52,0.38,0.24), g);
+  c *= 0.8 + 0.35*fbm(p*2.0);
+  c = mix(c, vec3(0.62,0.58,0.5), smoothstep(0.62,0.8,fbm(p*4.0+1.0))*0.35);   // ash ground in
+  pAlb = c; pH = g*0.6*f30; pRough = 0.85;
+ } else if (m < 6.5) {     // iron
+  flatC = vec3(0.24,0.23,0.22);
+  float rust = smoothstep(0.45,0.75,fbm(p*6.0));
+  pAlb = mix(vec3(0.22,0.21,0.2), vec3(0.45,0.22,0.1), rust);
+  pMetal = 0.7*(1.0-rust); pRough = mix(0.45, 0.9, rust); pH = rust*fbm(p*40.0)*f30;
+ } else if (m < 7.5) {     // claws and teeth
+  flatC = vec3(0.86,0.82,0.74);
+  pAlb = mix(vec3(0.9,0.86,0.76), vec3(0.35,0.3,0.24), smoothstep(0.3,1.0,fbm(p*20.0)));
+  pRough = 0.35;
+ }
+ if (m < 1.5 || (m > 5.5 && m < 7.5)) {
+  pAlb *= mix(0.68, 1.12, top);                        // light from above, dark below
+  float dust = smoothstep(0.28, 0.0, r_p.y) * (0.6 + 0.4*fbm(p*8.0));
+  pAlb = mix(pAlb, vec3(0.56,0.51,0.45), dust*0.75);    // ash dust on feet and shins
+  pRough = mix(pRough, 0.95, dust);
+ }
+ if (m != 3.0 && m < 7.5) {
+  pAlb *= mix(0.45, 1.0, occ);
+  pAlb = mix(pAlb, vec3(0.5,0.46,0.4), (1.0-occ)*0.35*step(m, 1.5));   // ash caked in the hollows
+  pRough = mix(pRough, 0.95, (1.0-occ)*0.5);
+ }
+}
+
+void paint_fragment(inout vec3 albedo, inout float roughness, inout float metallic, inout vec3 emission, inout vec3 normal, vec3 vertex, bool front) {
+	vec3 a; vec3 e; float r; float m; float h;
+	paint(v_rest, v_rest_n, v_mat, v_occ, a, e, r, m, h);
+	// (darker than the preview page's: Godot's sky light and filmic curve lift a pale albedo further)
+	albedo = a * (abs(v_mat - 3.0) < 0.5 ? 1.0 : 0.7); roughness = r; metallic = m; emission = e;
+	normal = my_bump(vertex, normal, vec2(dFdx(h), dFdy(h)) * 2.8, front ? 1.0 : -1.0);
+}
