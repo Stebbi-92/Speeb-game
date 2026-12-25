@@ -19133,6 +19133,11 @@ func debug_sculptform() -> void:
 		for i in 4:
 			await get_tree().process_frame
 	var fell: bool = slain != null and is_instance_valid(slain) and _form_of(slain).dead and _form_of(slain).visible
+	if slain != null and is_instance_valid(slain) and slain._fb and slain._fb._float:
+		# (a ghost or a coal burns out instead: it rises, thins and is gone)
+		await get_tree().create_timer(1.5).timeout
+		await get_tree().process_frame
+		fell = not is_instance_valid(slain)
 	print("SCULPTFALL fell=%s crowd=%d->%d" % [fell, crowd_was, FormCrowd.drawn])
 	get_tree().quit()
 

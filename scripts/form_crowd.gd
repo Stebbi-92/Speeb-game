@@ -17,7 +17,7 @@ var _cd: PackedColorArray = []
 static func skin_material(k: String) -> ShaderMaterial:
 	if not _skin_mats.has(k):
 		var m := ShaderMaterial.new()
-		m.shader = preload("res://scripts/form_skin.gdshader")
+		m.shader = preload("res://scripts/form_skin_ghost.gdshader") if SculptForm.data(k).get("ghost", false) else preload("res://scripts/form_skin.gdshader")
 		m.set_shader_parameter("warn", SculptForm.data(k).warn)
 		m.set_shader_parameter("hide", SculptForm.data(k).get("hide", Color(1, 1, 1)))
 		m.set_shader_parameter("grain", float(SculptForm.data(k).get("grain", 1.0)))
@@ -54,7 +54,7 @@ func _ready() -> void:
 	multimesh.use_custom_data = true
 	multimesh.mesh = d.mesh_low
 	var m := ShaderMaterial.new()
-	m.shader = preload("res://scripts/form_crowd.gdshader")
+	m.shader = preload("res://scripts/form_crowd_ghost.gdshader") if d.get("ghost", false) else preload("res://scripts/form_crowd.gdshader")
 	m.set_shader_parameter("warn", d.warn)
 	m.set_shader_parameter("hide", d.get("hide", Color(1, 1, 1)))
 	m.set_shader_parameter("grain", float(d.get("grain", 1.0)))
@@ -66,7 +66,7 @@ func _ready() -> void:
 	m.set_shader_parameter("rows", int(mv.rows))
 	m.set_shader_parameter("frames", int(mv.frames))
 	material_override = m
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if d.get("ghost", false) else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	# its bounds: anywhere a form may be, so it is never culled whole
 	custom_aabb = AABB(Vector3(-4000, -500, -4000), Vector3(8000, 1000, 8000))
 	process_priority = 1000   # after every form has handed itself in
