@@ -740,6 +740,7 @@ func _process_ticks(delta: float) -> void:
 			if towns:
 				towns.grow_tick()
 			town_build.lights_tick()
+			WTownKit.stream(Vector2(player.global_position.x, player.global_position.z))
 			_gates_tick(1.0)
 			town_roads._militia_tick(1.0)
 			births.tick(1.0)
