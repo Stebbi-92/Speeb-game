@@ -109,7 +109,7 @@ func _ready() -> void:
 	add_child(_shade)
 	_frame = PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.065, 0.06, 0.97)
+	sb.bg_color = Color(0.07, 0.065, 0.06, 1.0)   # (whole: a banner behind showed through at 0.97)
 	sb.set_corner_radius_all(10)   # the edge is the kit's ornament, drawn over it (UiKit.ornament)
 	sb.shadow_color = Color(0, 0, 0, 0.55)
 	sb.shadow_size = 28
@@ -702,6 +702,15 @@ var _panel_name := ""
 const SMALL := ["boons", "rest", "planter", "coop", "portal", "travel", "cat", "shrine", "brand", "child"]
 
 
+## Keeps the open screen in the middle of the window, whatever size its words made it.
+func _centre_frame() -> void:
+	if not _frame.visible:
+		return
+	_frame.reset_size()
+	var sz := _frame.size
+	_pin(_frame, 0.5, 0.5, Rect2((-sz * 0.5).floor(), sz))
+
+
 func _open(name: String) -> void:
 	if name != _panel_name:
 		if name == "journal":
@@ -713,9 +722,13 @@ func _open(name: String) -> void:
 	if not get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.connect(_on_node_added)   # every word on a screen keeps to the type scale
 	# The small screens sit in a smaller frame
-	var sz := Vector2(640, 440) if name in SMALL else Vector2(1120, 700)
+	# (as tall as their words: no empty half-frame under a short screen). The pack is as wide as its widest
+	# tab, so switching tabs never moves the frame
+	var sz := Vector2(640, 0) if name in SMALL else (Vector2(1240, 700) if name == "pack" else Vector2(1120, 0 if name in ["trade", "brew"] else 700))
 	_frame.custom_minimum_size = sz
-	_pin(_frame, 0.5, 0.5, Rect2(-sz.x * 0.5, -sz.y * 0.5, sz.x, sz.y))
+	_pin(_frame, 0.5, 0.5, Rect2(-sz.x * 0.5, -maxf(sz.y, 300.0) * 0.5, sz.x, sz.y))
+	_frame.reset_size()
+	_centre_frame.call_deferred()
 	_frame.visible = true
 	_shade.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -773,6 +786,7 @@ func _redraw() -> void:
 	_redraw_now()
 	if not keep.is_empty():
 		_restore_scrolls.call_deferred(keep)
+	_centre_frame.call_deferred()
 
 
 ## The art bible's five type sizes on every screen: a word added to the open screen is set to the
@@ -1363,6 +1377,7 @@ func _action(t: String, cb: Callable, key := "", c := PALE) -> Button:
 		sb.border_color = Color(c, 0.9 if st == "hover" else 0.35)
 		sb.border_width_left = 3
 		sb.content_margin_left = 14
+		sb.content_margin_right = 14   # (a short button's last letters no longer touch its edge)
 		sb.content_margin_top = 6
 		sb.content_margin_bottom = 6
 		b.add_theme_stylebox_override(st, sb)
@@ -4592,7 +4607,6 @@ func _draw_trade() -> void:
 			b.tooltip_text = tr.refusal(k)
 			row.add_child(b)
 		_body.add_child(row)
-	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 # ------------------------------------------------------------------ brewing by the fire
@@ -4655,7 +4669,6 @@ func _draw_brew() -> void:
 		now.append("%s, %d min" % [WAlchemy.EFFECTS[e].name, int(ceil(float(al.active[e]) / 60.0))])
 	if not now.is_empty():
 		_body.add_child(_label("Working now: " + ",  ".join(now), 17, GOLD))
-	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 # ------------------------------------------------------------------ the hidden playtest menu
@@ -4766,7 +4779,6 @@ func _draw_travel() -> void:
 		_body.add_child(_action(b.name, func(): _travel(i)))
 	if w.flags.has("ruth_met") and not w.flags.has("unlit_pact"):
 		_body.add_child(_action("Put this fire out, as Ruth asked", func(): w.endings.put_out_near(); close_all(), "", Color(0.75, 0.7, 0.85)))
-	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 func _travel(i: int) -> void:
@@ -4849,7 +4861,6 @@ func _draw_rest() -> void:
 		_body.add_child(_fuel_row(_rest_pid))
 		if not w.burning(_rest_pid):
 			_body.add_child(_wrap("Add wood before you rest.", 20, PALE))
-			_body.add_child(_action("Close", close_all, "Esc", DIM))
 			return
 		_body.add_child(_action("Brew draughts", func(): open_brew()))
 		w.spirits.rekindle()
@@ -4878,7 +4889,6 @@ func _draw_rest() -> void:
 	else:
 		_body.add_child(_wrap("It is day. A short sleep will leave you rested.", 20, PALE))
 		_body.add_child(_action("Sleep a while", func(): close_all(); w.nap(), "", GOLD))
-	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 ## Whose bed this is, and giving it: to yourself, to another of the fellowship, or to no one.
@@ -4972,7 +4982,6 @@ func _draw_planter() -> void:
 		return
 	if pc.kind == "rack":
 		_draw_rack(pc)
-		_body.add_child(_action("Close", close_all, "Esc", DIM))
 		return
 	if pc.crop == "":
 		_body.add_child(_wrap("The soil is turned and waiting. What will you plant?", 20, PALE))
@@ -4995,7 +5004,6 @@ func _draw_planter() -> void:
 		else:
 			_body.add_child(_wrap("%s, ready to lift." % grows, 20, PALE))
 			_body.add_child(_action("Harvest", func(): w.shared("_rq_harvest", [Net.me(), _pid]), "", GOLD))
-	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 func _draw_rack(pc: Dictionary) -> void:
@@ -5055,7 +5063,6 @@ func _draw_brand() -> void:
 	var bl: Array = w.smoke_stats.get("blend", [])
 	if bl.size() != 2:
 		_body.add_child(_wrap("You have no blend yet. Hang two kinds of leaf together on a curing rack, two of each, and leave them a day.", 18, DIM))
-		_body.add_child(_action("Close", close_all, "Esc", DIM))
 		return
 	_body.add_child(_wrap("%s and %s, cured together." % [Items.iname(bl[0]), Items.iname(bl[1])], 19, PALE))
 	var ways: Array = sw.blend_spec(bl).traits.map(func(t): return WSmokeWays.TRAIT_WORDS.get(t, t))
@@ -5083,7 +5090,6 @@ func _draw_brand() -> void:
 		_body.add_child(_wrap("Sold in: " + ", ".join(names), 17, GOLD))
 	else:
 		_body.add_child(_wrap("No trader stocks it yet. Sell or give %d in a town and its trader will." % WSmokeWays.SOLD_TO_STOCK, 16, DIM))
-	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 # ------------------------------------------------------------------ the coop
@@ -5174,7 +5180,6 @@ func _draw_coop() -> void:
 			grid.add_child(cb)
 			grid.add_child(_action("Butcher", func(): w.shared("_rq_coop", [me, _pid, "butcher", bid]), "", DIM))
 		_body.add_child(grid)
-	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 # ------------------------------------------------------------------ the trophy shrine
@@ -5291,7 +5296,6 @@ func _draw_hall() -> void:
 	if w.afterward:
 		# The hall's own keepsake shelf (WAfter): the named finds, laid where the fellowship can see them
 		_body.add_child(_action("The keepsake shelf  (%d of %d laid)" % [w.afterward.laid_count(), WAfter.named_finds().size()], func(): open_shelf(), "", GOLD))
-	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 # ------------------------------------------------------------------ the keepsake shelf (WAfter)
@@ -5353,7 +5357,6 @@ func _draw_shelf() -> void:
 		list.add_child(row)
 	var told := WAfter.LINES.keys().filter(func(f): return w.flags.has("told_" + str(f))).size()
 	_body.add_child(_wrap("In Brynja's verse: %d of %d delve finds. Show her one, and keep it: she only wants the line." % [told, WAfter.LINES.size()], 15, DIM, 1000))
-	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 func _draw_shrine() -> void:
@@ -5386,7 +5389,6 @@ func _draw_shrine() -> void:
 		_body.add_child(_wrap("The shrine is bare. Bring the trophy of a great one, and lay it here.", 18, DIM))
 	else:
 		_body.add_child(_wrap("One power at a time. Each lasts half an hour.", 16, DIM))
-	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 # ------------------------------------------------------------------ your cat
@@ -5483,7 +5485,6 @@ func _draw_child() -> void:
 	_close_and_rule(top)
 	if c.is_empty() or str(c.name) != "":
 		_body.add_child(_wrap("The child has a name: %s." % str(c.get("name", "")), 19, PALE))
-		_body.add_child(_action("Close", close_all, "Esc", DIM))
 		return
 	var tn: String = w.births.name_of(str(c.town))
 	_body.add_child(_wrap("A child is born in %s. Its people ask you to give it a name. The first name given is the one it keeps." % tn, 19, PALE))
@@ -5562,7 +5563,6 @@ func _draw_portal() -> void:
 		for n in names:
 			parts.append("%s%s" % [n, "" if names[n] > 1 else " (alone)"])
 		_body.add_child(_wrap("Named waystones: " + ", ".join(parts), 16, DIM))
-	_body.add_child(_action("Close", close_all, "Esc", DIM))
 
 
 # ------------------------------------------------------------------ searching the lists

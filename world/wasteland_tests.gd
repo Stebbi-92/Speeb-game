@@ -18534,3 +18534,32 @@ func debug_foesteps() -> void:
 		if is_instance_valid(e):
 			e.queue_free()
 	get_tree().quit()
+
+
+## Testing aid (with a window, SHOT_OUT set to a folder): pictures of the screens of the UI pass, with the
+## world's 3D switched off so a software renderer draws them quickly: the pack's tabs, the journal's pages,
+## the map, the trade and the small screens.
+func debug_uishots() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var out := OS.get_environment("SHOT_OUT")
+	for it in [["wood", 34], ["stone", 20], ["roast", 3], ["bandage", 4], ["salts", 1], ["shells", 40], ["herb", 9], ["cloth", 7],
+			["coin", 5], ["hatchet", 1], ["tuber_seed", 6], ["scrap", 12], ["salt", 60], ["bone", 4]]:
+		inv.add(it[0], it[1])
+	get_viewport().disable_3d = true
+	var shots := [["pack", func(): ui.open_inventory("pack"); ui._sel = 2; ui._redraw()],
+		["wear", func(): ui.open_inventory("wear")], ["craft", func(): ui.open_inventory("craft")],
+		["journal", func(): ui._jtab = "tasks"; ui.open_journal()], ["character", func(): ui._jtab = "character"; ui.open_journal()],
+		["map", func(): ui.open_map()], ["trade", func(): ui.open_trade()], ["travel", func(): ui.open_travel()],
+		["brew", func(): ui.open_brew()], ["shelf", func(): ui.open_shelf()]]
+	for s in shots:
+		ui.close_all()
+		await get_tree().process_frame
+		s[1].call()
+		for i in 4:
+			await get_tree().process_frame
+		var img: Image = get_viewport().get_texture().get_image()
+		img.convert(Image.FORMAT_RGB8)
+		img.save_jpg("%s/ui_%s.jpg" % [out, s[0]], 0.85)
+		print("UISHOT ", s[0])
+	get_tree().quit()
