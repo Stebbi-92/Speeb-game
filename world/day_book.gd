@@ -262,9 +262,13 @@ static func arms(act: String, t: float, phase := 0.0) -> Array:
 	var u := t + phase
 	match act:
 		"tend":
-			# Hands down on the counter, and every few seconds the far hand sets something straight
-			var shift := maxf(0.0, sin(u * 0.9)) * maxf(0.0, sin(u * 0.23))
-			return [Vector3(-0.7, 0, 0.18), Vector3(-0.75 - shift * 0.5, 0, -0.18 + shift * 0.25)]
+			# Hands resting on the near edge of the counter; every few seconds one hand reaches over the wares to
+			# set something straight (the far hand, then a while later the near one), and back
+			var c7 := fmod(u, 7.0) / 7.0
+			var far_r := smoothstep(0.5, 0.6, c7) * (1.0 - smoothstep(0.78, 0.88, c7))
+			var near_r := smoothstep(0.1, 0.18, c7) * (1.0 - smoothstep(0.28, 0.36, c7)) * 0.7
+			var slide := sin(u * 1.7) * 0.25
+			return [Vector3(-0.5 - near_r * 0.5, 0, 0.15 + near_r * 0.15), Vector3(-0.5 - far_r * 0.55, 0, -0.15 - far_r * (0.1 + slide))]
 		"serve":
 			var r := maxf(0.0, sin(u * 0.35))   # a while wiping, a while still
 			return [Vector3(-0.65, 0, 0.15), Vector3(-0.85 + sin(u * 3.2) * 0.18 * r, 0, -0.1 + cos(u * 3.2) * 0.22 * r)]
@@ -305,6 +309,15 @@ static func arms(act: String, t: float, phase := 0.0) -> Array:
 		"pray":
 			return [Vector3(-1.0, 0, 0.55), Vector3(-1.0, 0, -0.55)]
 	return []
+
+
+## How far they turn their head and shoulders now and then at a standing act (an innkeeper looking over the room,
+## a merchant watching who passes), in radians; 0 for an act that keeps the eyes on the work.
+static func glance(act: String, t: float, phase := 0.0) -> float:
+	if not act in ["tend", "serve", "watch", "drink", "talk", "warm"]:
+		return 0.0
+	var u := t * 0.21 + phase * 3.0
+	return (sin(u) + sin(u * 2.3) * 0.4) * 0.22
 
 
 ## How far the body leans forward over its work for an act, in radians.

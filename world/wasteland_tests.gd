@@ -7993,6 +7993,13 @@ func debug_music() -> void:
 	player.global_position = gpos(WPlaces.spos("cinderwick")) + Vector3(0, 1, 0)
 	await get_tree().create_timer(0.2).timeout
 	var in_town := music.want()
+	# A town the night has come to: its own piece, until the bell stops
+	night = true
+	towns.wall_at["cinderwick"] = nights
+	var wall_m := music.want()
+	towns.on_shared("wall_quiet", ["cinderwick"])
+	var wall_after := music.want()
+	night = n0
 	var e := spawn_at("rusher", player.global_position + Vector3(6, 0.5, 0))
 	e.boss = "test"
 	var great := music.want()
@@ -8000,7 +8007,7 @@ func debug_music() -> void:
 	e.die(false)
 	music.beacon_swell()
 	await get_tree().create_timer(1.5).timeout
-	print("MUSIC all=%s bus=%s night=%s town=%s great=%s swell=%s old_loop=%s raid=%s" % [all, bus, at_night, in_town, great, music.now == "swell", _music == null, raid_m])
+	print("MUSIC all=%s bus=%s night=%s town=%s great=%s swell=%s old_loop=%s raid=%s wall=%s after=%s" % [all, bus, at_night, in_town, great, music.now == "swell", _music == null, raid_m, wall_m, wall_after])
 	get_tree().quit()
 
 
@@ -19366,6 +19373,22 @@ func debug_daybook() -> void:
 		acts[f.fig.act if f.fig.act != "" else ("walking" if f.fig.stride > 0.3 else "idle")] = true
 		if f.book == "innkeeper":
 			keeper_in = f.global_position.distance_to(f.post.stand) < 0.6 and f.fig.act in ["serve", "stir"]
+	# What is in their hands: the act's own tool, and nothing that belongs to something else
+	var tools_ok := true
+	var tools_seen := {}
+	for f in here:
+		var fg: Figure = f.fig
+		if f._hidden or fg.act == "" or fg.stride > 0.3:
+			continue
+		var want: String = Figure.ACT_TOOLS.get(fg.act, "")
+		if is_instance_valid(fg._held_node) and fg._held_node.visible and want != "keep":
+			tools_ok = false
+		if want != "" and want != "keep":
+			if not (fg._props.has(want) and fg._props[want].visible):
+				tools_ok = false
+			tools_seen[want] = true
+	var tob_fig: Figure = people.tobin.fig
+	print("DAYBOOK hands ok=%s tools=%s tobin=%s" % [tools_ok, ",".join(tools_seen.keys()), tob_fig.act])
 	# After dusk: the stalls are shut, their keepers at the inn or gone home
 	clock = weather.dusk() + 1.0
 	night = true
@@ -19415,11 +19438,11 @@ func debug_daybookshots() -> void:
 	var shots: Array = []   # [name, the spot looked at, the way the camera looks from]
 	var tob: Node3D = people.tobin.node
 	shots.append(["tobin", tob.global_position, tob.global_basis.z])
-	shots.append(["tobin_back", tob.global_position, -tob.global_basis.z])
-	shots.append(["margery", people.margery.node.global_position, people.margery.node.global_basis.z])
+	var seen := {}
 	for f in day_book.keepers:
-		if f.town == "cinderwick":
-			shots.append([f.book + "_" + str(shots.size()), f.post.stand, Vector3(sin(float(f.post.face)), 0, cos(float(f.post.face)))])
+		if f.town == "cinderwick" and not seen.has(f.book):
+			seen[f.book] = true
+			shots.append([f.book, f.post.stand, Vector3(sin(float(f.post.face)), 0, cos(float(f.post.face)))])
 	var hk := town_build.city_key()
 	var mk: Vector2 = WCity.SQUARES["market"][0]
 	shots.append(["hesk_market", gpos(WPlaces.spos(hk) + mk), Vector3(0.3, 0, 1).normalized()])
@@ -19430,7 +19453,7 @@ func debug_daybookshots() -> void:
 		var fwd: Vector3 = s[2]
 		fwd.y = 0.0
 		fwd = fwd.normalized()
-		var far := 9.0 if str(s[0]) in ["hesk_market", "cinder_fire"] else 3.2
+		var far := 9.0 if str(s[0]) in ["hesk_market", "cinder_fire"] else (2.2 if str(s[0]) == "innkeeper" else 3.2)
 		player.global_position = p + fwd * 6.0 + Vector3(0, 0.5, 0)
 		await get_tree().create_timer(4.0).timeout
 		player.global_position = p + fwd * far * 3.0 + Vector3(0, 30, 0)
@@ -19489,3 +19512,44 @@ func debug_darknight() -> void:
 	var flare: bool = not e.in_dark()
 	print("DARKNIGHT moon=%.3f ambient=%.3f dark=%s mark_hid=%s lamp=%s flare=%s" % [sun.light_energy, env.ambient_light_energy, dark, mark_hid, lamp_ok, flare])
 	get_tree().quit()
+
+
+## Testing aid: every foe drawn in code is struck where it is drawn: a ray at its chest and one at its head (from
+## its drawn shape's bounds) meet the foe, not only the round at its feet (FORMHITS).
+func debug_formhits() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	var kinds := ["rusher", "brute", "howler", "lurker", "elite", "idol", "spider", "unlit_gun", "unlit_brute", "deacon", "warden",
+		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit"]
+	var missed := []
+	var n := 0
+	for k in kinds:
+		var e = _spawn_near(k, player.global_position + Vector3(0, 0, -12), 1.0, 0.5, true)
+		if e == null:
+			missed.append(k + ":none")
+			continue
+		e.set_physics_process(false)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var f: SculptForm = _form_of(e)
+		if f == null:
+			missed.append(k + ":noform")
+			e.queue_free()
+			continue
+		var bb: AABB = f.global_transform * f.mesh.get_aabb()
+		var c := bb.get_center()
+		for at in [Vector3(c.x, bb.position.y + bb.size.y * 0.55, c.z), Vector3(c.x, bb.position.y + bb.size.y * 0.85, c.z)]:
+			var from: Vector3 = at + (player.global_position - at).normalized() * 6.0
+			from.y = at.y
+			var q := PhysicsRayQueryParameters3D.create(from, at + (at - from).normalized() * 0.5, 2)
+			var hit := get_world_3d().direct_space_state.intersect_ray(q)
+			n += 1
+			if hit.is_empty() or hit.collider != e:
+				missed.append("%s@%.1f" % [k, at.y - bb.position.y])
+		e.queue_free()
+		await get_tree().physics_frame
+	print("FORMHITS tried=%d missed=%s" % [n, ",".join(missed) if missed.size() > 0 else "none"])
+	if DisplayServer.get_name() == "headless":
+		get_tree().quit()

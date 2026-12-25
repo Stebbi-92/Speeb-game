@@ -41,7 +41,7 @@ func trade_table(k: String, pid: String, p: Vector3, front: Vector3) -> Node3D:
 	w.add_child(n)
 	front.y = 0.0
 	var fwd := front.normalized() if front.length() > 0.1 else Vector3(0, 0, 1)
-	var at := p + fwd * 0.85
+	var at := p + fwd * 0.58   # (its near edge a hand's reach before them: their hands rest on it)
 	at.y = w.terrain.height_at(at.x, at.z)
 	n.position = at
 	n.rotation.y = atan2(fwd.x, fwd.z)   # its +Z toward the buyers, as a stall's (and as a Figure faces)

@@ -393,6 +393,8 @@ func _build() -> void:
 			var tr = w.get("terrain") if w else null
 			var gy: float = float(tr.height_at(x, z)) if tr != null and tr.has_method("height_at") else global_position.y
 			return gy if absf(gy - global_position.y) < 20.0 else global_position.y
+		if not HITS.has(_hk()):
+			SculptForm.fit_hits(self, _form)   # shots land on its head and trunk, not only the post through its middle
 		return
 	if _build_real():
 		return
