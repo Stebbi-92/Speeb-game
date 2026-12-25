@@ -46,7 +46,7 @@ The further you are from a town's wall at night, the worse the night. Within abo
 - **A coffer.** Ask a town's elder or trader to keep one (10 salt, once, for the whole fellowship). What you leave there is safe from the night.
 - **What the town needs.** Each town's trader names three goods a week, two of them from other lands, and pays over the odds for them, with standing.
 - **Caravans.** At first light a cart goes out from a town whose roads are Safe to its neighbour along the old road. Walk with it. Past halfway it is set upon and stops until its foes are down. Those with it when it comes in are paid 12 coin and standing.
-- **The night at the wall.** When a town's roads are Dangerous, on the great seventh night, and now and then from the third night, the night comes to the wall of a town one of you is in. The bell rings; hold the gate. At dawn the town thinks better of all of you who were inside.
+- **The night at the wall.** On the great seventh night, on about one night in three when a town's roads are Dangerous, and now and then from the third night, the night comes to the wall of a town one of you is in. After it has come, no wall sees it again for three nights. Half a minute before the first of them reach the gate, the bell rings, a banner says the town is under attack and the wall's music starts; hold the gate until the bell stops. At dawn the town thinks better of all of you who were inside.
 - **A town grows.** A Friend of a town (standing 5) finds a stable by its south gate: its elder will feed, rest and mend your cat. A Warden (12) sees lamps put up along its wall, which carry its watch 20 paces further out.
 - After dusk the townsfolk draw in about the hearth.
 

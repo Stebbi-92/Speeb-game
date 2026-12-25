@@ -1,17 +1,17 @@
 class_name WMusic
 extends Node
 ## The waste's one music director. It picks a piece for the moment, crossfades into it, and keeps
-## quiet for a while between the gentle pieces, so the music is felt more than heard. Fights, great ones
-## and the seventh night loop for as long as they last. A beacon catching swells over all of it.
+## quiet for a while between the gentle pieces, so the music is felt more than heard. Fights, great ones,
+## the seventh night and a town under attack loop for as long as they last. A beacon catching swells over all of it.
 ## Every piece is a file in assets/music; one that is missing is skipped.
 
 const FADE := 3.0          ## seconds to cross from one piece to the next
 const REST := [60.0, 150.0]   ## quiet between gentle pieces
-const LOOPS := ["fight", "great", "seventh", "vigil", "raid"]
+const LOOPS := ["fight", "great", "seventh", "vigil", "raid", "wall"]
 ## slot: [file, loudness in dB]
 const PIECES := {
 	"swell": ["swell", -4.0], "great": ["boss", -5.0], "vigil": ["vigil", -3.0], "seventh": ["battle", -5.0], "fight": ["skirmish", -6.0],
-	"raid": ["raid", -5.0],
+	"raid": ["raid", -5.0], "wall": ["wall", -7.0],
 	"sea": ["sea", -8.0], "town": ["town", -20.0], "night": ["night", -8.0], "dawn": ["dawn", -6.0],
 }
 
@@ -92,6 +92,9 @@ func want() -> String:
 			return "vigil"
 	if w.night and Wasteland.great_night(w.nights):
 		return "seventh"
+	# A town the night has come to: its bell and drums, from the bell until the last of them is down (WTowns)
+	if w.towns and w.towns.wall_here(p):
+		return "wall"
 	# A camp raided in the night: its own piece, near the fire, until the raid has been beaten or dawn
 	if w.night and w.raid_t > 0.0 and w.raid_at.distance_to(p) < 120.0:
 		if fight > 0:
