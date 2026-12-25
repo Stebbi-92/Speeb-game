@@ -767,8 +767,8 @@ func _candle() -> void:
 
 # ------------------------------------------------------------------ its life
 
-## The city's folk: walking the ring streets (never through a house), crowding the market, a few children, and
-## hawkers crying their wares as you pass.
+## The city's folk: walking the ring streets (never through a house), crowding the market's stalls to buy, and a
+## few children. The stalls' keepers and their cries are WDayBook's.
 func _folk() -> void:
 	var rr := RandomNumberGenerator.new()
 	rr.seed = hash(k) + 5151
@@ -797,8 +797,9 @@ func _folk() -> void:
 		var hp := mk + Vector2(rr.randf_range(-5, 5), rr.randf_range(-3, 3))
 		var at := Vector3(c.x + hp.x, _ground(hp), c.z + hp.y)
 		var f := WTownsfolk.new().setup(w, Vector3(c.x + mk.x, at.y, c.z + mk.y), 4.0, hash(k) + 8000 + j * 131)
-		if j < 3:
-			f.calls = [CALLS[(j * 3) % CALLS.size()], CALLS[(j * 3 + 1) % CALLS.size()], CALLS[(j * 3 + 2) % CALLS.size()]]
+		# (the hawkers cry from behind their stalls now: WDayBook.settle; these come to buy)
+		f.book = "buyer"
+		f.town_c = c
 		add_child(f)
 		f.global_position = at
 	# A few by the chapel, the pit and the inn

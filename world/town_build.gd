@@ -519,6 +519,7 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 	var outside := n.position + Vector3(door_x, 0, D * 0.5 + ramp_len).rotated(Vector3.UP, b.yaw)
 	var lip := n.position.y - w.terrain.height_at(outside.x, outside.z)
 	town_doors.append([outside, n.position + Vector3(door_x, 0.2, D * 0.5 - G * 0.6).rotated(Vector3.UP, b.yaw)])
+	w.day_book.note_door(k, outside, town_doors[-1][1])
 	if lip > 0.12:
 		var run := sqrt(ramp_len * ramp_len + lip * lip)
 		var tilt := atan2(lip, ramp_len)
@@ -905,6 +906,9 @@ func _town_extra(k: String, c: Vector3, b: Dictionary) -> void:
 			WDress.kp(n, "castle", "tree-log", _on_ground(n, Vector3(1.8, 0, 1.0)), 0.2, 2.4)
 			WDress.kp(n, "castle", "tree-log", _on_ground(n, Vector3(1.8, 0.6, 1.0)), -0.1, 2.4)
 			WDress.kp(n, "pirate", "cannon-ball", _on_ground(n, Vector3(-1.2, 0, -0.4)), 0.0, 0.5)
+			if n.is_inside_tree():
+				w.day_book.note(k, "smithies", n.to_global(Vector3(0.4, 0, -0.25)), n.global_rotation.y,
+					[n.to_global(Vector3(-0.8, 0, 2.8)), n.to_global(Vector3(-0.9, 0, 0.6))])
 		"well":
 			var ring := MeshInstance3D.new()
 			var cm := CylinderMesh.new()
@@ -922,6 +926,8 @@ func _town_extra(k: String, c: Vector3, b: Dictionary) -> void:
 				_stand(n, fb, Vector2(0.15, 0.15), Vector2(side * 0.9, 0), 2.46, w._m.darkwood)
 			w.builder._part(n, null, Vector3(1.65, 0.14, 0.14), Vector3(0, 2.15, 0), w._m.darkwood, false)
 			w.builder._part(n, null, Vector3(2.4, 0.08, 1.6), Vector3(0, 2.5, 0), w._m.thatch, false)
+			if n.is_inside_tree():
+				w.day_book.note(k, "wells", n.global_position, 0.0)
 		"stall":
 			var cloths := [Color(0.5, 0.18, 0.12), Color(0.55, 0.45, 0.2), Color(0.25, 0.32, 0.36), Color(0.4, 0.38, 0.3)]
 			var cm := w.mat(cloths[rr.randi() % cloths.size()], 1.0, 0.3, 1.0)
@@ -933,6 +939,11 @@ func _town_extra(k: String, c: Vector3, b: Dictionary) -> void:
 			_stand(n, fb, Vector2(2.4, 0.9), Vector2(0, 0.3), 0.9, w._m.wood)
 			WDress.wares(n, k, Vector3(0, 0.9, 0.3), rr)
 			WDress.kp(n, "town", "stall-stool", _on_ground(n, Vector3(0.6, 0, -0.5)), rr.randf(), 2.4)
+			# Its keeper stands behind the counter, facing those who come (its +Z: toward the fire or the street)
+			if n.is_inside_tree():
+				w.day_book.note(k, "stalls", n.to_global(Vector3(-0.35, 0, -0.6)), n.global_rotation.y,
+					[n.to_global(Vector3(0, 0, 1.6)), n.to_global(Vector3(1.95, 0, 0.6)), n.to_global(Vector3(1.95, 0, -0.6))],
+					{"front": n.to_global(Vector3(0, 0, 1.4))})
 		"tower":
 			for p in [Vector2(-1.1, -1.1), Vector2(1.1, -1.1), Vector2(-1.1, 1.1), Vector2(1.1, 1.1)]:
 				_stand(n, fb, Vector2(0.24, 0.24), p, 6.4, w._m.darkwood)
@@ -1063,6 +1074,8 @@ func _inn_inside(k: String, n: Node3D, W: float, D: float) -> void:
 	WDress.kp(n, "food", "barrel", Vector3(W * 0.5 - 0.45, 0, -1.6), 0.0, 1.2, true, Vector3.ZERO, 60.0)
 	WDress.kp(n, "food", "barrel", Vector3(W * 0.5 - 0.45, 0, -0.7), 0.4, 1.2, true, Vector3.ZERO, 60.0)
 	w.personal_interactable(counter, "Buy a hot meal (6 salt)", func(): w.town_people.inn_meal())
+	# Where its keeper stands, behind the counter, and where a drinker stands among the tables (WDayBook)
+	_note_inn(k, n, Vector3(W * 0.5 - 0.55, 0, 0.45), Vector3(-0.75, 0, 0.9), -PI * 0.5)
 	var talk := _furnish(n, "table", Vector3(-2.3, 0, 0.9), 0.0)
 	w.personal_interactable(talk, "Listen to the talk", func(): w.town_people.inn_talk(k))
 	for x in [-W * 0.5 + 1.0, -W * 0.5 + 3.2]:
@@ -1089,12 +1102,24 @@ func _tent_inn_inside(k: String, n: Node3D, W: float, D: float, ir: RandomNumber
 	WDress.kp(n, "food", "barrel", Vector3(2.5, 0, -1.9), 0.0, 1.2, true, Vector3.ZERO, 60.0)
 	WDress.kp(n, "food", "barrel", Vector3(1.7, 0, -2.3), 0.4, 1.2, true, Vector3.ZERO, 60.0)
 	w.personal_interactable(counter, "Buy a hot meal (6 salt)", func(): w.town_people.inn_meal())
+	_note_inn(k, n, Vector3(3.6, 0, -0.5), Vector3(-0.4, 0, 1.7), PI)
 	var talk := _furnish(n, "table", Vector3(-2.2, 0, 1.0), 0.0)
 	w.personal_interactable(talk, "Listen to the talk", func(): w.town_people.inn_talk(k))
 	for bp in [Vector3(-2.9, 0, -0.4), Vector3(-0.7, 0, -2.0)]:
 		var bed := _furnish(n, "bed", bp, PI * 0.5)
 		w.personal_interactable(bed, "Rent a bed (4 salt)", func(): w.town_people.inn_bed(k))
 		inn_beds.append(n.to_global(bp) if n.is_inside_tree() else n.position)
+
+
+## An inn's places for the day books: its keeper's spot behind the counter (facing the room), a spot among
+## the tables, and the way in through its door (the last door noted, which is the inn's own).
+func _note_inn(k: String, n: Node3D, keep: Vector3, seat: Vector3, seat_yaw: float) -> void:
+	if not n.is_inside_tree() or town_doors.is_empty():
+		return
+	var door: Array = town_doors[-1]
+	var yaw := n.global_rotation.y
+	w.day_book.note(k, "inns", n.to_global(keep), yaw - PI * 0.5, [door[0], door[1]],
+		{"seat": n.to_global(seat), "seat_face": yaw + seat_yaw, "seat_side": n.global_basis * Vector3(0, 0, 1)})
 
 
 # ------------------------------------------------------------------ the city (0.41)

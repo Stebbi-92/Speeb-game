@@ -19158,3 +19158,142 @@ func debug_sculptshot() -> void:
 	get_viewport().get_texture().get_image().save_png(out + "_crowd.png")
 	print("SCULPTSHOT crowd=%d" % FormCrowd.drawn)
 	get_tree().quit()
+
+
+## Test: the day books at work (WDayBook). Every inn has its keeper behind the counter, every stall its keeper
+## behind it, the merchants stand behind tables of their wares, Margery serves inside the Lamplit Inn, the folk
+## are at the hour's work, the stalls are empty after dusk, and the cost of a busy town's day is small.
+func debug_daybook() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 10.0
+	night = false
+	var db: WDayBook = day_book
+	var inns := 0
+	var kept_inns := 0
+	var stalls := 0
+	var kept_stalls := 0
+	for k in db.spots:
+		for inn in db.spots[k].inns:
+			inns += 1
+			kept_inns += int(inn.taken)
+		for st in db.spots[k].stalls:
+			stalls += 1
+			kept_stalls += int(st.taken)
+	# Margery behind the Lamplit Inn's counter, not in its yard
+	var hk := town_build.city_key()
+	var lamplit: Dictionary = db.spots[hk].inns.reduce(func(a, b): return b if a.is_empty() or (b.stand as Vector3).distance_to(db.spots[hk].c) > (a.stand as Vector3).distance_to(db.spots[hk].c) else a, {})
+	var marg_in: bool = (people.margery.node as Node3D).global_position.distance_to(lamplit.stand) < 0.3
+	# The merchants' tables: one before each who sells, between them and the town
+	var sellers := 0
+	for pid in people:
+		var pd: Dictionary = WPlaces.PEOPLE[pid]
+		if WDayBook.TABLE_ROLES.has(str(pd.get("role", ""))) and not WDayBook.NO_TABLE.has(pid) and not WDayBook.INNKEEPERS.has(pid):
+			sellers += 1
+	var tables_n := town_people.tables.size()
+	# Facing their buyers: the named merchant's front (+Z) toward their table
+	var facing := 0
+	for t in town_people.tables:
+		var best = null
+		for pid in people:
+			if (people[pid].node as Node3D).global_position.distance_to(t.global_position) < 1.0:
+				best = people[pid].node
+		if best != null:
+			var to: Vector3 = (t.global_position - best.global_position)
+			to.y = 0.0
+			facing += int((best as Node3D).global_basis.z.normalized().dot(to.normalized()) > 0.7)
+	# Cinderwick at ten in the morning: who is at what
+	var k := "cinderwick"
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	var here: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f.town == k and f.book != "")
+	for f in here:
+		f._book_t = 0.0
+	await get_tree().create_timer(14.0).timeout
+	var busy := 0
+	var acts := {}
+	var keeper_in := false
+	for f in here:
+		if f._hidden:
+			continue
+		if f.fig.act != "" or f.fig.stride > 0.3:
+			busy += 1
+		acts[f.fig.act if f.fig.act != "" else ("walking" if f.fig.stride > 0.3 else "idle")] = true
+		if f.book == "innkeeper":
+			keeper_in = f.global_position.distance_to(f.post.stand) < 0.6 and f.fig.act in ["serve", "stir"]
+	# After dusk: the stalls are shut, their keepers at the inn or gone home
+	clock = weather.dusk() + 1.0
+	night = true
+	for f in here:
+		f._book_t = 0.0
+	await get_tree().create_timer(3.0).timeout
+	var stall_empty := true
+	for f in here:
+		if f.book == "stallkeeper" and not f._hidden and f.global_position.distance_to(f.post.stand) < 0.6:
+			stall_empty = false
+	# Asleep: at two in the morning all are indoors, unseen (walked home from the inn and the fire)
+	clock = 2.0
+	for f in here:
+		f._book_t = 0.0
+	await get_tree().create_timer(45.0).timeout
+	var asleep := here.filter(func(f): return f._hidden).size()
+	# The cost: the hour's plan for every keeper and walker in the waste, a hundred times
+	var all: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f.book != "")
+	var t0 := Time.get_ticks_usec()
+	for i in 100:
+		for f in all:
+			db.block(f.book, float(i % 24), "clear")
+	var per_us := float(Time.get_ticks_usec() - t0) / (100.0 * maxf(1.0, all.size()))
+	var rain: Array = db.block("stallkeeper", 10.0, "rain")
+	print("DAYBOOK inns=%d kept=%d stalls=%d kept=%d margery_in=%s" % [inns, kept_inns, stalls, kept_stalls, marg_in])
+	print("DAYBOOK tables=%d sellers=%d facing=%d" % [tables_n, sellers, facing])
+	print("DAYBOOK cinderwick folk=%d busy=%d acts=%s keeper_in=%s" % [here.size(), busy, ",".join(acts.keys()), keeper_in])
+	print("DAYBOOK dusk stalls_empty=%s night asleep=%d/%d rain=%s" % [stall_empty, asleep, here.size(), rain])
+	var hesk_keepers: int = db.keepers.filter(func(f): return f.town == hk).size()
+	print("DAYBOOK cost block_us=%.2f folk=%d keepers=%d hesk_keepers=%d fps=%d" % [per_us, all.size(), db.keepers.size(), hesk_keepers, Engine.get_frames_per_second()])
+	get_tree().quit()
+
+
+## Pictures of the day books at work (needs a renderer): a merchant at their table, an innkeeper at the counter,
+## stall keepers, Margery, the folk at their acts. Saved as user://daybook_<n>.png.
+func debug_daybookshots() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 10.5
+	night = false
+	if hud.has_method("hide"):
+		hud.hide()
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.fov = 55.0
+	cam.current = true
+	var shots: Array = []   # [name, the spot looked at, the way the camera looks from]
+	var tob: Node3D = people.tobin.node
+	shots.append(["tobin", tob.global_position, tob.global_basis.z])
+	shots.append(["tobin_back", tob.global_position, -tob.global_basis.z])
+	shots.append(["margery", people.margery.node.global_position, people.margery.node.global_basis.z])
+	for f in day_book.keepers:
+		if f.town == "cinderwick":
+			shots.append([f.book + "_" + str(shots.size()), f.post.stand, Vector3(sin(float(f.post.face)), 0, cos(float(f.post.face)))])
+	var hk := town_build.city_key()
+	var mk: Vector2 = WCity.SQUARES["market"][0]
+	shots.append(["hesk_market", gpos(WPlaces.spos(hk) + mk), Vector3(0.3, 0, 1).normalized()])
+	shots.append(["cinder_fire", gpos(WPlaces.spos("cinderwick")), Vector3(0.6, 0, 0.8).normalized()])
+	var i := 0
+	for s in shots:
+		var p: Vector3 = s[1]
+		var fwd: Vector3 = s[2]
+		fwd.y = 0.0
+		fwd = fwd.normalized()
+		var far := 9.0 if str(s[0]) in ["hesk_market", "cinder_fire"] else 3.2
+		player.global_position = p + fwd * 6.0 + Vector3(0, 0.5, 0)
+		await get_tree().create_timer(4.0).timeout
+		player.global_position = p + fwd * far * 3.0 + Vector3(0, 30, 0)
+		cam.global_position = p + fwd * far + Vector3(0, 1.7 + far * 0.15, 0)
+		cam.look_at(p + Vector3(0, 0.9, 0), Vector3.UP)
+		await get_tree().create_timer(1.0).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("user://daybook_%d.png" % i)
+		print("DAYBOOKSHOT %d %s" % [i, s[0]])
+		i += 1
+	get_tree().quit()

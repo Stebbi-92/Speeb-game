@@ -241,3 +241,50 @@ The far towns keep their own days. Standing starts lower; the people warm as the
 - **Children are never in danger.** At the first shot or raid they go indoors, and the game never lets a fight reach them (the Pim rule, for every child).
 - **Days are computed, never simulated.** Where a person is comes from the seed, the town and the clock. Co-op shares only what players change: someone killed, hurt, moved or befriended.
 - **A tale finds its person.** If a tale needs someone, the journal says where they are now and where they will be next.
+
+## 12. Posts and acts
+
+Every building that is worked has someone at its post, and everyone in view is doing a named act. Added by Stefan's leave on 25 December 2026; the code is `world/day_book.gd`.
+
+**Posts.** Who stands where a town's work is done.
+
+| Place | Who works it | Where they stand | Hours |
+| --- | --- | --- | --- |
+| An inn's counter | Its innkeeper: Margery at the Lamplit Inn, a roll innkeeper at every other inn | Behind the counter, facing the room | 3:00 to 1:00. Out only for the inn's own tasks: water from the well an hour after dawn, and the inn's lamp in the yard at dusk |
+| A market stall | Its stall-keeper | Behind the counter, facing the street or the fire | 7:00 to dusk; the inn at midday. Rain does not shut a stall: the awning keeps it |
+| A named merchant's table | Every named person who sells (trader, oilwright, quartermaster, healer) | Behind a trestle of their wares, just before them | All day, so a tale always finds them |
+| The smithy | A roll smith, where the town has no named smith | At the anvil, between it and the forge | 7:00 to 18:00; the inn in the evening |
+
+Some named sellers keep no table: Odile walks the stalls, Ronja has her ferry, Hob his pack, Brynja her songs, Kestrel her cat, Lena her jetty, and the isles' keepers their isles. The Crossing's hawkers cry their wares from behind their own stalls, not loose among the buyers.
+
+**Trades added to section 1.**
+
+| Trade | Wake | Work | Evening | Sleep | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Innkeeper | 3:00 | The counter: the pot at 3:00 and 14:00, serving between | Serves until the last drinker | 1:00 | Never loiters in the yard |
+| Water-carrier and washer | 5:00 | Draws at the well, carries, washes at the well from 9:00 | The fire | 21:00 | Back to the well at 16:00 |
+| Sweeper | 6:00 | The streets, with a broom | The fire | 21:00 |  |
+| Buyer | 6:00 | The stalls, 8:00 to 10:00 and 13:00 to 15:00 | The inn | 22:00 | Turns a stall's wares over before buying |
+
+**Acts.** Each act is a name the game and every body that plays it share. Standing about with nothing to do is not an act.
+
+| Act | What is seen | Who |
+| --- | --- | --- |
+| tend | Hands on the counter, now and then setting the wares straight | Merchants, stall-keepers |
+| serve | Wiping the counter in slow rounds, then still | Innkeepers |
+| stir | Stirring a pot, one arm going round | Innkeepers, cooks |
+| hammer | The hammer raised slowly and brought down fast, once a second | Smiths |
+| sweep | Both hands low on a broom, swinging side to side | Sweepers |
+| draw | Hand over hand on the well rope | Water-carriers, innkeepers at dawn |
+| scrub | Bent to the tub, both hands working | Washers |
+| dig | Both arms bringing a pick down | Diggers |
+| carry | A load held before them in both arms | Porters, the pot to the pans |
+| warm | Both hands held out to the fire | Anyone at the fire after dusk |
+| browse | One hand reaching to the wares, then back | Buyers |
+| drink | A cup raised to the mouth now and then | The inn and its yard |
+| watch | Hands behind the back, looking out | The watch, wardens, the innkeeper at dusk |
+| pray | Hands together before the chest | Healers in the evening, chapel, graves |
+| sit | Sat on the ground, arms on the knees | Children at lessons by the fire |
+| talk | Standing, turned to whoever they talk with | The fire at midday, the elder's court |
+
+**What the game does with them now.** The folk of every town walk to their place by the hour and do its act there: doors in and out of the inn, home and out of sight from bedtime to waking. Far from a pilgrim they are simply where the hour puts them. Named people keep their spot all day and change their act by the hour; they will walk their full day once the journal can say where each one is.

@@ -67,6 +67,8 @@ var grip_at := GRIP   ## where the near hand holds the gun now held (set from th
 var fore_at := FORE   ## and where the far hand goes on it
 var hand_r: Node3D         ## where a held thing goes
 var talk_t := 0.0          ## seconds left of moving the mouth, while words are spoken
+var act := ""              ## what they are doing where they stand (an id of WDayBook.ACTS), or "" for nothing
+var act_t := 0.0           ## how long they have been at it
 var head_node: Node3D      ## the head: where a voice comes from (WVoices)
 var _mouth: MeshInstance3D
 var _talk_ph := 0.0
@@ -630,6 +632,15 @@ func _process(delta: float) -> void:
 	for sh in _arms:
 		if (sh as Node3D).scale != Vector3.ONE:
 			(sh as Node3D).scale = Vector3.ONE
+	# At their work (WDayBook.ACTS): the arms play the act while they stand, and give it up to walk or talk
+	if act != "" and stride < 0.3 and talk_t <= 0.0:
+		act_t += delta
+		var a := WDayBook.arms(act, act_t, _seed * 7.0)
+		if not a.is_empty():
+			var kk := minf(1.0, delta * 8.0)
+			for i in 2:
+				_arms[i].rotation = (_arms[i].rotation as Vector3).lerp(a[i], kk)
+			return
 	var fwd := -1.15 if arms_forward else 0.0
 	_arms[0].rotation.x = fwd * 0.85 - s * (0.2 if arms_forward else 0.6)
 	_arms[1].rotation.x = fwd + s * (0.15 if arms_forward else 0.6)

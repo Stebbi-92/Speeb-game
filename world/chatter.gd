@@ -115,7 +115,7 @@ func pick_line(f) -> String:
 
 
 func _free(f) -> bool:
-	return is_instance_valid(f) and not f.crowd.is_empty() and f.calls.is_empty() and f.talking_to == null \
+	return is_instance_valid(f) and f.visible and not f.at_work and not f.crowd.is_empty() and f.calls.is_empty() and f.talking_to == null \
 		and f.fig.talk_t <= 0.0 and not f.on_talk.is_valid() and f.lines.is_empty()
 
 

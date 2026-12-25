@@ -46,6 +46,7 @@ var festivals: WFestivals  ## a town's festival on the first day of each season
 var towns: WTowns          ## what a town is for: its smith, healer, coffer, needs, caravans and wall (0.41)
 var town_build := WTownBuild.new(self)     ## how a settlement is built: its wall, gates, houses and inn
 var town_people := WTownPeople.new(self)   ## its named people, the folk who walk it, and the inn's meal, talk and bed
+var day_book := WDayBook.new(self)         ## where each townsperson is and what they do at this hour (Phase 2)
 var city: WCity               ## the city's terraces, streets and life (see WCity)
 var town_roads := WTownRoads.new(self)     ## the roads about each town: their safety, the standing they earn, pleas, gates, militia
 var kraken: WKraken      ## the whirlpool out past the Sunk Fen
@@ -736,6 +737,7 @@ func _process_ticks(delta: float) -> void:
 			towns.local_tick(delta)
 			if city:
 				city.tick(delta)
+		day_book.tick(delta)
 		_gate_t -= delta
 		if _gate_t <= 0.0:
 			_gate_t = 1.0
