@@ -149,12 +149,15 @@ func _skills() -> void:
 			elif int(s.tier) > 0:
 				at = "%d in %s" % [int(s.tier), tree.name]
 			t += "| **%s** | %d | %s | %s |\n" % [s.name, int(s.ranks), at, s.text]
-	t += "\n## The hand, kind by kind\n\nEach kind of gun has its own hand, from %s to %s. A new hand's shots wander wide and the sights sway; hits and kills with any gun of a kind steady it for all of them, and a quarter of all other shooting carries over. Each gun also has its own mastery, from %s to %s, with a move learnt at %s, %s and %s.\n\n| Kind | Guns |\n|---|---|\n" % [WSkills.SHOT_RANKS[0], WSkills.SHOT_RANKS[WSkills.SHOT_MAX], WSkills.USE_RANKS[0], WSkills.USE_RANKS[WSkills.USE_MAX], WSkills.USE_RANKS[3], WSkills.USE_RANKS[6], WSkills.USE_RANKS[9]]
+	t += "\n## The hand, kind by kind\n\nEach kind of gun has its own hand, through %d ranks from %s to %s: the first within the first hour, the last after most of the road with that kind. A new hand's shots wander wide and the sights sway; hits and kills with any gun of a kind steady it for all of them, and a quarter of all other shooting carries over. Each gun also has its own mastery, from %s to %s, with a move learnt at %s, %s and %s.\n\n| Kind | Guns |\n|---|---|\n" % [WSkills.SHOT_MAX, WSkills.SHOT_RANKS[0], WSkills.SHOT_RANKS[WSkills.SHOT_MAX], WSkills.USE_RANKS[0], WSkills.USE_RANKS[WSkills.USE_MAX], WSkills.USE_RANKS[3], WSkills.USE_RANKS[6], WSkills.USE_RANKS[9]]
 	for k in WSkills.KINDS:
 		var names: Array = []
 		for g in WSkills.KINDS[k].guns:
 			names.append(str(ArmsDB.GUNS[g].name))
 		t += "| %s | %s |\n" % [WSkills.KINDS[k].name, ", ".join(names)]
+	t += "\nEvery fifth rank with a kind gives every gun of that kind a small gift, for good:\n\n| Rank | Gift | Does |\n|---|---|---|\n"
+	for gf in WSkills.KIND_GIFTS:
+		t += "| %d (%s) | %s | The gun %s. |\n" % [int(gf[0]), WSkills.SHOT_RANKS[int(gf[0])], gf[1], gf[2]]
 	t += "\n## Experience\n\n| Deed | Experience |\n|---|---|\n"
 	var deeds := {"kill": "Undo a form", "kill_elite": "Undo a great beast", "kill_boss": "Undo a great one", "assist": "Help undo a form",
 		"gather": "Gather", "make": "Make something", "build": "Build a piece", "step": "A step of a task", "step_main": "A step of the main story",

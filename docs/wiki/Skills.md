@@ -71,7 +71,7 @@ _Each kind of gun asks its own hand._
 
 ## The hand, kind by kind
 
-Each kind of gun has its own hand, from Unsteady to Unerring. A new hand's shots wander wide and the sights sway; hits and kills with any gun of a kind steady it for all of them, and a quarter of all other shooting carries over. Each gun also has its own mastery, from Green to Legend, with a move learnt at Seasoned, Veteran and Legend.
+Each kind of gun has its own hand, through 20 ranks from Unsteady to Unerring: the first within the first hour, the last after most of the road with that kind. A new hand's shots wander wide and the sights sway; hits and kills with any gun of a kind steady it for all of them, and a quarter of all other shooting carries over. Each gun also has its own mastery, from Green to Legend, with a move learnt at Seasoned, Veteran and Legend.
 
 | Kind | Guns |
 |---|---|
@@ -81,6 +81,15 @@ Each kind of gun has its own hand, from Unsteady to Unerring. A new hand's shots
 | Automatics | SMG, Machine Gun |
 | Heavy guns | Belt Gun, Minigun |
 | Rockets and flame | Rocket Launcher, Flamethrower |
+
+Every fifth rank with a kind gives every gun of that kind a small gift, for good:
+
+| Rank | Gift | Does |
+|---|---|---|
+| 5 (Settling) | Sure loader | The gun loads 5% quicker. |
+| 10 (Keen) | Quick to the eye | The gun comes up to the eye 8% quicker. |
+| 15 (True) | Soft shoulder | The gun kicks 6% less. |
+| 20 (Unerring) | Last finger | The gun strikes 5% harder. |
 
 ## Experience
 
