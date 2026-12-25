@@ -29,13 +29,6 @@ const LOOKS := {
 ## [file, height in metres at the figure's base scale, that base scale, clips {way: clip}, head bone,
 ##  hand bone, chest bone, turn, and (for a body whose bones cannot be measured before it stands) its bounds]. Each kind keeps its own skin's colour as a tint, and its own size.
 const MODELS := {
-	"character-keeper.glb": ["folk/knight.glb", 2.0, 3.1, {"idle": "ReadyUp", "walk": "Walk", "sprint": "Walk"}, "Head_M_04", "Wrist_R_015", "Chest_M_03", 0.0],
-	"character-vampire.glb": ["folk/lich_guigodead.glb", 2.0, 3.2, {"idle": "Lich_Esqueleto|Lich_Parado_Voando", "walk": "Lich_Esqueleto|Lich_Parado_Voando",
-		"sprint": "Lich_Esqueleto|Lich_Parado_Voando", "attack-melee-right": "Lich_Esqueleto|Lich_Ataque_Perto",
-		"holding-both-shoot": "Lich_Esqueleto|Lich_Ataque_Distancia"}, "Cabeca_05", "Mao.R_022", "Peito_03", 0.0,
-		# its floor is where its robe's hem hangs as it hovers (its staff's foot reaches lower, into the ground)
-		AABB(Vector3(-57.3, 20.3, -57.7), Vector3(106.5, 251.1, 114.3))],
-	"character-ghost.glb": ["folk/ghost.glb", 1.9, 3.0, {}, "", "", "", 0.0],
 }
 ## Kin with a body of their own in place of their kind's: [file, height, base scale, clips, head bone, hand bone,
 ## chest bone, turn, bounds or null, moves library (clips baked onto a model that came with none), and (for a rig
@@ -137,7 +130,8 @@ var _act_len := 0.0       ## how long its one-off (a swing, a shot) runs, for th
 ## The kinds drawn in code, and their forms (scripts/sculpt_folk.gd); kin with a model of their own keep it
 const FORMS := {"unlit_gun": "ugun", "unlit_blade": "ublade", "unlit_brute": "ubrute", "unlit_mark": "umark", "unlit_flame": "uflame",
 	"hollow": "hhollow", "drowned": "hdrowned", "colossus": "hcolossus",
-	"saltbone": "sbones", "saltrifle": "srifle"}
+	"saltbone": "sbones", "saltrifle": "srifle", "deacon": "udeacon", "warden": "uwarden", "knight": "uknight",
+	"vigil": "uvigil", "wisp": "ewisp"}
 var _anim_dt := 0.0
 var _anim_n := 0
 
@@ -206,53 +200,19 @@ static func _make_form(k: String) -> FoeBody:
 	hb.material_override = clear
 	hb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var ha := BoneAttachment3D.new()
-	ha.bone_name = "head"
+	ha.bone_name = "head" if f.skel.find_bone("head") >= 0 else f.skel.get_bone_name(0)   # (a coal is all head)
 	f.skel.add_child(ha)
 	ha.add_child(hb)
 	hb.position = Vector3(0, 0.0, 0.03)
 	b.head_node = hb
 	var d: Dictionary = SculptForm.data(k)
+	b._float = d.get("float", false)   # it drifts, and burns out when it dies
 	if d.get("weapon", "") == "flame":
-		# the firebrand's blade burns along its length
-		var fa := BoneAttachment3D.new()
-		fa.bone_name = "gun"
-		f.skel.add_child(fa)
-		var fire := CPUParticles3D.new()
-		fire.amount = 28
-		fire.lifetime = 0.45
-		fire.local_coords = false
-		fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		fire.emission_box_extents = Vector3(0.02, 0.01, 0.36)
-		fire.position = Vector3(0, 0.02, 0.48)
-		fire.direction = Vector3(0, 1, 0)
-		fire.spread = 15.0
-		fire.gravity = Vector3(0, 1.6, 0)
-		fire.initial_velocity_min = 0.1
-		fire.initial_velocity_max = 0.35
-		fire.scale_amount_min = 0.5
-		fire.scale_amount_max = 1.0
-		var sc := Curve.new()
-		sc.add_point(Vector2(0, 0.6))
-		sc.add_point(Vector2(0.3, 1.0))
-		sc.add_point(Vector2(1, 0.0))
-		fire.scale_amount_curve = sc
-		var gr := Gradient.new()
-		gr.set_color(0, Color(1.0, 0.85, 0.45, 1.0))
-		gr.set_color(1, Color(0.9, 0.25, 0.05, 0.0))
-		fire.color_ramp = gr
-		var qm := QuadMesh.new()
-		qm.size = Vector2(0.07, 0.1)
-		var fm := StandardMaterial3D.new()
-		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		fm.vertex_color_use_as_albedo = true
-		fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		qm.material = fm
-		fire.mesh = qm
-		fire.visibility_range_end = 40.0
-		fa.add_child(fire)
-	if d.muzzle != Vector3.ZERO:
+		_fire(f, "gun", Vector3(0, 0.02, 0.48), Vector3(0.02, 0.01, 0.36), 28)   # the firebrand's blade burns along its length
+	if d.has("fire"):
+		var fd: Array = d.fire
+		_fire(f, "body", fd[0] - (f._d.rest_g[0] as Vector3), fd[1], int(fd[2]))
+	if d.get("muzzle", Vector3.ZERO) != Vector3.ZERO:
 		var ga := BoneAttachment3D.new()
 		ga.bone_name = "gun"
 		f.skel.add_child(ga)
@@ -260,6 +220,48 @@ static func _make_form(k: String) -> FoeBody:
 		ga.add_child(b.muzzle)
 		b.muzzle.position = d.muzzle
 	return b
+
+
+## Flames on a form's bone: at pos (bone-local), from a box of half-size ext, so many at once.
+static func _fire(f: SculptForm, bone: String, pos: Vector3, ext: Vector3, amount: int) -> void:
+	var fa := BoneAttachment3D.new()
+	fa.bone_name = bone
+	f.skel.add_child(fa)
+	var fire := CPUParticles3D.new()
+	fire.amount = amount
+	fire.lifetime = 0.45
+	fire.local_coords = false
+	fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	fire.emission_box_extents = ext
+	fire.position = pos
+	fire.direction = Vector3(0, 1, 0)
+	fire.spread = 15.0
+	fire.gravity = Vector3(0, 1.6, 0)
+	fire.initial_velocity_min = 0.1
+	fire.initial_velocity_max = 0.35
+	fire.scale_amount_min = 0.5
+	fire.scale_amount_max = 1.0
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.6))
+	sc.add_point(Vector2(0.3, 1.0))
+	sc.add_point(Vector2(1, 0.0))
+	fire.scale_amount_curve = sc
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1.0, 0.85, 0.45, 1.0))
+	gr.set_color(1, Color(0.9, 0.25, 0.05, 0.0))
+	fire.color_ramp = gr
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.07, 0.1)
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fm.vertex_color_use_as_albedo = true
+	fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	qm.material = fm
+	fire.mesh = qm
+	fire.visibility_range_end = 40.0
+	fa.add_child(fire)
 
 
 ## The colour a Kenney skin was painted, to tint the real body the same way.

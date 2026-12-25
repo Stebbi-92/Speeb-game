@@ -891,6 +891,62 @@ static func mote_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -
 	return []
 
 
+## Ember Wisp (bible, Foes: "A live coal with a will. The motes' elder ... it dims just before it strikes"): a
+## coal the size of a head, cracked through with fire, flames licking up from it, a split for a mouth, and three
+## lesser cinders that wheel about it like moths. Drawn with heat; the fire itself is particles (FoeBody).
+static func wisp() -> Dictionary:
+	var B := [["body", "", Vector3(0, .45, 0)], ["jaw", "body", Vector3(0, .41, .1)], ["crown", "body", Vector3(0, .55, 0)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	var o := Vector3(0, .45, 0)
+	cap.call("body", o + Vector3(0, .01, .02), o + Vector3(0, -.01, -.05), .13, .11)   # the coal
+	for k in 11:   # its facets: lumps of cinder, the coal broken and burnt unevenly
+		var a := k * 2.39996
+		var y := 1.0 - 2.0 * (k + .5) / 11.0
+		var r := sqrt(1.0 - y * y)
+		var dir := Vector3(cos(a) * r, y * .85, sin(a) * r).normalized()
+		cap.call("body", o + dir * .09, o + dir * .13, .055 - .01 * (k % 3), .03)
+	cap.call("body", o + Vector3(0, -.08, -.08), o + Vector3(0, -.16, -.2), .06, .01)   # ash falling from it, a tail
+	cap.call("jaw", o + Vector3(-.06, -.03, .115), o + Vector3(.06, -.03, .115), .022, .022, 3, true)   # the split mouth, all fire
+	for s in [-1.0, 1.0]:
+		cap.call("body", o + Vector3(s * .05, .04, .12), o + Vector3(s * .05, .04, .12), .02, .02, 3, true)   # two hotter spots, its eyes
+	for k in 6:   # the flames' roots, glowing, that lick up from the top
+		var a := k * TAU / 6.0
+		var r := Vector3(cos(a) * .06, 0, sin(a) * .06)
+		cap.call("crown", o + Vector3(0, .1, 0) + r, o + Vector3(0, .14 + .02 * (k % 2), 0) + r * 1.2, .022, .006, 3, true)
+	for i in 3:   # the lesser cinders
+		B.append(["o%d" % i, "body", o])
+		var at := o + Vector3(.26, .0, 0)
+		cap.call("o%d" % i, at, at + Vector3(0, 0, -.03), .028, .018)
+		cap.call("o%d" % i, at + Vector3(0, 0, .02), at + Vector3(0, 0, .02), .012, .012, 3, true)
+	return {"key": "ewisp", "warn": Color("ff7a2a"), "grain": 2.0, "heat": .55, "cell": .008, "k": .02, "sigma": .012, "bones": B, "caps": C, "legs": [],
+		"float": true, "fire": [Vector3(0, .5, 0), Vector3(.08, .05, .08), 40], "tall": .7,
+		"run_at": 4.0, "gaits": {"stand": {"v": 0.0, "f": .7, "duty": 1.0, "off": []},
+			"walk": {"v": 2.5, "f": 1.0, "duty": 1.0, "off": []},
+			"run": {"v": 6.0, "f": 1.4, "duty": 1.0, "off": []},
+			"strike": {"v": 0.0, "f": 1.0, "duty": 1.0, "off": []}}}
+
+
+static func wisp_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	# it bobs and turns slowly; before it strikes it draws in on itself (it dims), then throws itself forward
+	var draw := 0.0
+	var lunge := 0.0
+	if g == "strike":
+		draw = _sm(0, .4, ph_) * (1.0 - _sm(.45, .55, ph_))
+		lunge = _sm(.45, .6, ph_) * (1.0 - _sm(.7, 1.0, ph_))
+	add["body"] = Vector3(.02 * sin(a * 2.0), .04 * sin(a) - .05 * draw, .45 * lunge - .08 * draw)
+	rot["body"] = Vector3(.2 * lunge - .15 * draw + (.25 if g == "run" else 0.0), .3 * sin(a), .1 * sin(a * 2.0))
+	rot["jaw"] = Vector3(.2 + .15 * sin(a * 3.0) + .7 * lunge, 0, 0)
+	rot["crown"] = Vector3(.15 * sin(a * 2.0), a, 0)
+	add["crown"] = Vector3(0, -.06 * draw, 0)
+	for i in 3:
+		var t := a * (1.0 + .35 * i) + i * 2.1
+		rot["o%d" % i] = Vector3(.5 * sin(t * .7 + i), t * (1.0 if i != 1 else -1.0), .3 * cos(t * .5))
+	return []
+
+
 ## Mite: nothing; the Watching Discs' fear, given legs, let down to bite and dying with its disc. A small,
 ## round, pale biting thing: a shell of old bone, a head that is mostly mouth, too many small eyes in the Salt
 ## Flats' warning hue, six legs that paddle at the air as it drops, and two buzzing scraps of wing.
@@ -1004,8 +1060,9 @@ static func data(k: String) -> Dictionary:
 		"idol": d = idol()
 		"choir": d = choir()
 		"mote": d = mote()
+		"ewisp": d = wisp()
 		"mite": d = mite()
-		"ugun", "ublade", "ubrute", "umark", "uflame": d = SculptFolk.unlit(k)
+		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil": d = SculptFolk.unlit(k)
 		"hhollow", "hdrowned", "hcolossus": d = SculptFolk.dead(k)
 		"sbones", "srifle": d = SculptFolk.bones(k)
 		_: d = stalker()
@@ -1084,8 +1141,9 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 		"idol": feet = idol_pose(ph_, g, rot, add, hands)
 		"choir": feet = choir_pose(ph_, g, rot, add)
 		"mote": feet = mote_pose(ph_, g, rot, add)
+		"ewisp": feet = wisp_pose(ph_, g, rot, add)
 		"mite": feet = mite_pose(ph_, g, rot, add)
-		"ugun", "ublade", "ubrute", "umark", "uflame": feet = SculptFolk.unlit_pose(d, ph_, g, rot, add, hands)
+		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil": feet = SculptFolk.unlit_pose(d, ph_, g, rot, add, hands)
 		"hhollow", "hdrowned", "hcolossus": feet = SculptFolk.dead_pose(d, ph_, g, rot, add, hands)
 		"sbones", "srifle": feet = SculptFolk.bones_pose(d, ph_, g, rot, add, hands)
 		_: feet = stalker_pose(ph_, g, rot, add)
@@ -1428,7 +1486,7 @@ static func rope_mesh() -> ArrayMesh:
 	return _rope
 
 
-const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame", "hhollow", "hdrowned", "hcolossus", "sbones", "srifle"]
+const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame", "hhollow", "hdrowned", "hcolossus", "sbones", "srifle", "udeacon", "uwarden", "uknight", "ewisp", "uvigil"]
 
 ## Under the opening fade: each kind's skins and baked moves loaded, and its near skin, crowd and load drawn
 ## once before the eye, so the first one met does not stall the frame while its paint compiles (the raid bench

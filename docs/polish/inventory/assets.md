@@ -274,9 +274,6 @@ Licence column for Sketchfab rows: each .glb's embedded Sketchfab metadata says 
 | models/foes/criatura | Long Watcher | Mardukblake | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/widow | Tar Mother | Andrey (Андрей) | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/folk/zombie_mud.glb | the Hollowed etc. | credited "ANIMATION ZOMBIE" by "MUD", https://skfb.ly/pNsAw | CC-BY 4.0 | OK-CC-BY | FIX CREDIT: embedded author "RINONO" (sketchfab.com/Jguyfioy), source https://sketchfab.com/3d-models/animation-zombie-0d0b5b62fd8e48b9bd31f3769d2877e7 |
-| models/foes/folk/knight.glb (+ knight_moves.res) | Gravewarden etc. | Black Knight Walking, HreshkoIvan | CC-BY 4.0 | OK-CC-BY | |
-| models/foes/folk/lich_guigodead.glb | Pale Deacon | Lich, guigodead | CC-BY 4.0 | OK-CC-BY | Library's pending list had a different Lich (Spinnee); game uses guigodead's, credited |
-| models/foes/folk/ghost.glb | Lost Vigil etc. | Cloth Ghost, ANDRE | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/folk/skelet_warrior.glb (+ skelet_rifle_moves.res) | Salt-Bones | Skelet_warrior, EvgeshQa | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/folk/soldier.glb (+ soldier_moves.res) | the Unlit | Low Poly Soldier -Free, manoeldarochadeoliveira | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/horror_monster (+ gaunt_moves.res) | the Gaunt | Horror Monster, GerardoA400 | CC-BY 4.0 | OK-CC-BY | |

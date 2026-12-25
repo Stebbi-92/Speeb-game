@@ -577,7 +577,7 @@ func _ready() -> void:
 		_fb = FoeBody.make(kind, variant)
 		_fb.position.y = -float(spec.radius)
 		add_child(_fb)
-		if _fb.form:
+		if _fb.form and not _fb._float:
 			_fb.form.ground_at = _ground_fn()   # drawn in code: its feet find the ground
 		if kind == "stranger" and _fb.muzzle:
 			_fb.muzzle.get_parent().visible = false   # his shotgun stays under his coat until he draws
