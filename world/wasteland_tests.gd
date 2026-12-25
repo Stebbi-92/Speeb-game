@@ -19032,9 +19032,11 @@ func debug_sculptform() -> void:
 		var e = _spawn_near(foe, player.global_position + Vector3(0, 0, -70), 1.0, 6.0, true)
 		if e:
 			far.append(e)
-	var built := near.all(func(e): return e._sculpt != null and e._sculpt.mesh.mesh != null and e._sculpt.mesh.skin != null)
+	var built := near.all(func(e): return _form_of(e) != null and _form_of(e).mesh.mesh != null and _form_of(e).mesh.skin != null)
 	# Watch one walk in: each foot that stays down stays put in the world, and is on the ground
 	var e0: LesserSpeeb = near[0]
+	if e0._fb:
+		e0.mind = "hunt"   # (the Unlit keep calm until they see you; this one comes on)
 	var drift := 0.0
 	var worst_h := 0.0
 	var down_was := {}
@@ -19046,9 +19048,9 @@ func debug_sculptform() -> void:
 	var posed_was := -1
 	for f in 150:
 		await get_tree().physics_frame
-		if not is_instance_valid(e0) or e0._sculpt == null:
+		if not is_instance_valid(e0) or _form_of(e0) == null:
 			break
-		var sf: SculptForm = e0._sculpt
+		var sf: SculptForm = _form_of(e0)
 		gaits[sf.gait] = true
 		if sf.posed == posed_was:
 			continue   # (not posed this frame: off screen, or its other frame further off)
@@ -19076,8 +19078,8 @@ func debug_sculptform() -> void:
 	moved = start.distance_to(e0.global_position) if is_instance_valid(e0) else 0.0
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var far_hidden := far.filter(func(e): return is_instance_valid(e) and e._sculpt and e._sculpt.far and not e._sculpt.visible).size()
-	var head_ok := is_instance_valid(e0) and not e0.head.visible and e0.head.global_position.distance_to(e0._sculpt.head_at()) < 0.3
+	var far_hidden := far.filter(func(e): return is_instance_valid(e) and _form_of(e) and _form_of(e).far and not _form_of(e).visible).size()
+	var head_ok := is_instance_valid(e0) and not e0.head.visible and (e0._fb.head_node if e0._fb else e0.head).global_position.distance_to(_form_of(e0).head_at()) < 0.3
 	var loads := near.filter(func(e): return is_instance_valid(e) and e._load != null and e._load.visible).size()
 	var rope_ok := near.all(func(e): return not is_instance_valid(e) or e._rope == null or not e._rope.visible or e._rope.global_position.distance_to(e._load.global_transform * Vector3(0, 0.15, 0.9)) < 0.05)
 	print("SCULPTLOAD loads=%d rope=%s" % [loads, rope_ok])
@@ -19085,15 +19087,24 @@ func debug_sculptform() -> void:
 		far_hidden, FormCrowd.drawn, head_ok, moved, ",".join(gaits.keys()), drift, slips, held, worst_h])
 	# A far one slain falls as itself (still, shown), and the crowd lets it go
 	var crowd_was := FormCrowd.drawn
-	var slain = far.filter(func(e): return is_instance_valid(e) and e._sculpt and e._sculpt.far)[0] if far_hidden > 0 else null
+	var slain = far.filter(func(e): return is_instance_valid(e) and _form_of(e) and _form_of(e).far)[0] if far_hidden > 0 else null
 	if slain:
 		slain.die(true)
 		for i in 4:
 			await get_tree().process_frame
-	var fell: bool = slain != null and is_instance_valid(slain) and slain._sculpt.dead and slain._sculpt.visible
+	var fell: bool = slain != null and is_instance_valid(slain) and _form_of(slain).dead and _form_of(slain).visible
 	print("SCULPTFALL fell=%s crowd=%d->%d" % [fell, crowd_was, FormCrowd.drawn])
 	get_tree().quit()
 
+
+
+## (testing aid) the form drawn in code that a foe walks in: its own, or its FoeBody's (the Unlit).
+func _form_of(e) -> SculptForm:
+	if not is_instance_valid(e):
+		return null
+	if e._sculpt:
+		return e._sculpt
+	return e._fb.form if e._fb else null
 
 ## Testing aid: the Ash Stalker drawn in code, seen near (posed here) and then the same pack drawn by its crowd
 ## (near_m let down so the crowd takes them), saved to SHOT_OUT_near.png and SHOT_OUT_crowd.png.

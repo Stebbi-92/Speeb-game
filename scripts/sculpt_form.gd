@@ -23,6 +23,7 @@ var strike := -1.0           ## 0..1 through a pounce, or -1
 var dead := false            ## fallen: it holds its last pose and is drawn as itself, near or far
 var posed := 0               ## (testing aid) how many times it has been posed
 var _turn := 0
+var aiming := false          ## (people) its weapon raised to fire, standing
 var climb := false           ## on a wall: its feet go where its gait puts them, with no ground to find
 var far := false
 var skel: Skeleton3D
@@ -1004,6 +1005,7 @@ static func data(k: String) -> Dictionary:
 		"choir": d = choir()
 		"mote": d = mote()
 		"mite": d = mite()
+		"ugun", "ublade", "ubrute", "umark", "uflame": d = SculptFolk.unlit(k)
 		_: d = stalker()
 	var names := []
 	var parent := []
@@ -1081,6 +1083,7 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 		"choir": feet = choir_pose(ph_, g, rot, add)
 		"mote": feet = mote_pose(ph_, g, rot, add)
 		"mite": feet = mite_pose(ph_, g, rot, add)
+		"ugun", "ublade", "ubrute", "umark", "uflame": feet = SculptFolk.unlit_pose(d, ph_, g, rot, add, hands)
 		_: feet = stalker_pose(ph_, g, rot, add)
 	for i in n:
 		var nm: String = names[i]
@@ -1089,6 +1092,12 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 			t.basis = Basis.from_euler(rot[nm], EULER_ORDER_XYZ)
 		loc[i] = t
 		glob[i] = (glob[parent[i]] * t) if parent[i] >= 0 else t
+	if add.has("@gun"):
+		# what it holds, where the pose put it in its own space (its parts were made about its rest place)
+		var gi: int = names.find("gun")
+		var want: Transform3D = add["@gun"]
+		glob[gi] = Transform3D(want.basis, want.origin)
+		loc[gi] = glob[parent[gi]].affine_inverse() * glob[gi]
 	var gt: Dictionary = d.gaits[g]
 	var S: float = float(gt.v) * float(gt.duty) / float(gt.f)
 	var li := 0
@@ -1124,7 +1133,10 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 		li += 1
 	for h in hands:
 		var arm: Dictionary = d.arms[h[0]]
-		_reach(d, arm.idx, h[1], h[2], Vector3.INF, loc, glob)
+		var to: Vector3 = h[1]
+		if h.size() > 3 and h[3]:
+			to = glob[names.find("gun")] * to   # a grip on what it holds
+		_reach(d, arm.idx, to, h[2], Vector3.INF, loc, glob)
 
 
 ## A chain of three bones reaches: the first two set the ankle where it is asked (the knee bowed toward pole),
@@ -1212,6 +1224,8 @@ func tick(delta: float) -> void:
 	var g := "stand"
 	if strike >= 0.0:
 		g = "strike"
+	elif aiming and pace <= 0.4 and _d.gaits.has("aim"):
+		g = "aim"
 	elif pace > float(_d.get("run_at", 2.4)):
 		g = "run"
 	elif pace > 0.25:
@@ -1287,12 +1301,14 @@ func _ground(toe: Vector3) -> float:
 ## Far, it hands itself to its kind's crowd each frame (the crowd draws after every form has).
 func _process(_delta: float) -> void:
 	if far and not dead and is_visible_in_tree() == false and get_parent() and get_parent().is_visible_in_tree():
-		FormCrowd.add(kind, global_transform, fposmod(ph + _off, 1.0) if gait != "strike" else 0.0, GAITS.find(gait if gait != "strike" else "stand"))
+		FormCrowd.add(kind, global_transform, fposmod(ph + _off, 1.0) if gait in GAITS else 0.0, maxi(0, GAITS.find(gait)))
 
 
 ## Where its head is, in the world (for its owner's head-shots and its face).
 func head_at() -> Vector3:
 	var i: int = _d.names.find("head")
+	if i < 0:
+		i = 0   # (a form with no head, the Cinder Mote: its body)
 	if _glob.size() <= i:
 		return global_position
 	return global_transform * (_glob[i] as Transform3D) * Vector3(0, .02, .1)
@@ -1408,7 +1424,7 @@ static func rope_mesh() -> ArrayMesh:
 	return _rope
 
 
-const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite"]
+const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame"]
 
 ## Under the opening fade: each kind's skins and baked moves loaded, and its near skin, crowd and load drawn
 ## once before the eye, so the first one met does not stall the frame while its paint compiles (the raid bench
