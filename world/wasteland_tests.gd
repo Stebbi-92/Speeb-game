@@ -18926,7 +18926,10 @@ func debug_uishots() -> void:
 		["wear", func(): ui.open_inventory("wear")], ["craft", func(): ui.open_inventory("craft")],
 		["journal", func(): ui._jtab = "tasks"; ui.open_journal()], ["character", func(): ui._jtab = "character"; ui.open_journal()],
 		["map", func(): ui.open_map()], ["trade", func(): ui.open_trade()], ["travel", func(): ui.open_travel()],
-		["brew", func(): ui.open_brew()], ["shelf", func(): ui.open_shelf()]]
+		["brew", func(): ui.open_brew()], ["shelf", func(): ui.open_shelf()],
+		["boons", func(): skills.boon_offer = WSkills.BOONS.keys().slice(0, 3); ui.open_boons("The Ash Beacon")],
+		["rest", func(): ui.ask_rest("bed")], ["brand", func(): ui.open_brand()],
+		["cat", func(): if cat != null: ui.open_cat()]]
 	var only := OS.get_environment("SHOT_ONLY").split(" ", false)
 	for s in shots:
 		if not only.is_empty() and not s[0] in only:
