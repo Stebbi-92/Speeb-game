@@ -443,10 +443,14 @@ func debug_newbodies() -> void:
 			tall = maxf(tall, ab.end.y)
 		var ap: AnimationPlayer = e._fb.anim if e._fb else e._scan_anim
 		var moving: bool = ap != null and ap.is_playing() and ap.current_animation != ""
+		if e._fb and e._fb.form:
+			moving = e._fb.form.posed > 0   # drawn in code: posed by its own gaits
 		var weapons := 0
 		for mi in root.find_children("*", "MeshInstance3D", true, false):
 			if (mi as MeshInstance3D).mesh and "Weapons" in (mi as MeshInstance3D).mesh.resource_name:
 				weapons += 1
+		if e._fb and e._fb.form and str(e._fb.form._d.get("weapon", "")) in ["pick", "sword"]:
+			weapons += 1   # drawn in code, holding its own
 		out.append("%s=%s,%s%s" % [k, "moves" if moving else "still", "ok" if tall > e.global_position.y else "flat", ",own_arms" if weapons > 0 else ""])
 		e.queue_free()
 	var b := _w_beast(990001, "tusker", player.global_position + f * 10.0)
@@ -19167,4 +19171,53 @@ func debug_sculptshot() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out + "_crowd.png")
 	print("SCULPTSHOT crowd=%d" % FormCrowd.drawn)
+	get_tree().quit()
+
+
+## Darker nights (0.44): moon and sky give almost nothing, and out past any light a foe shows no name or mark;
+## a lit lantern, a flare or standing close still shows it.
+func debug_darknight() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	var away: Vector3 = player.global_position + Vector3(260.0, 0.0, 180.0)
+	for i in 12:
+		if settlement_at(away, 0.0) == "" and not near_fire(away, 40.0):
+			break
+		away += Vector3(90.0, 0.0, -40.0)
+	away.y = terrain.height_at(away.x, away.z) + 1.0
+	player.global_position = away
+	clock = 23.0
+	night = true
+	_apply_time(true)
+	await get_tree().create_timer(0.5).timeout
+	var f := -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var at: Vector3 = away + f * 9.0
+	at.y = terrain.height_at(at.x, at.z) + 1.0
+	var e := spawn_at("rusher", at)
+	if e == null:
+		print("DARKNIGHT none")
+		return
+	e.set_physics_process(false)
+	await get_tree().create_timer(0.3).timeout
+	for i in 72:
+		e._bar_tick(1.0 / 60.0)
+		await get_tree().physics_frame
+	var dark: bool = e.in_dark() and e._dark and e._name_l.modulate.a < 0.05
+	e._show_mark("!")
+	var mark_hid: bool = e._mark == null or not e._mark.visible
+	var rl = player.get("relics")
+	var lamp_ok := true
+	if rl != null:
+		rl.lantern_lit = true
+		for i in 72:
+			e._bar_tick(1.0 / 60.0)
+			await get_tree().physics_frame
+		lamp_ok = not e.in_dark() and e._name_l.modulate.a > 0.3
+		rl.lantern_lit = false
+	e.reveal(3.0)
+	var flare: bool = not e.in_dark()
+	print("DARKNIGHT moon=%.3f ambient=%.3f dark=%s mark_hid=%s lamp=%s flare=%s" % [sun.light_energy, env.ambient_light_energy, dark, mark_hid, lamp_ok, flare])
 	get_tree().quit()

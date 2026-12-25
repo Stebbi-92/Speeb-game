@@ -10,7 +10,7 @@ uniform int rows = 1;
 uniform int frames = 20;
 
 void vertex() {
-	v_rest = CUSTOM0.xyz; v_mat = CUSTOM0.w;
+	v_rest = CUSTOM0.xyz; SET_MAT(CUSTOM0.w)
 	v_rest_n = CUSTOM1.xyz; v_occ = CUSTOM1.w;
 	float fr = fract(INSTANCE_CUSTOM.r) * float(frames);
 	int f0 = int(floor(fr));

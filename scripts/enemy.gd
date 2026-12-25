@@ -3691,9 +3691,43 @@ func _bar_empty() -> void:
 			lab.visible = false)
 
 
+## Out in the night, past any light, a foe is only a shape: no name over it and no mark (0.44).
+## Worked out twice a second; a flare or the censer still shows it.
+var _dark := false
+var _dark_t := 0.0
+
+
+func _dark_tick(delta: float) -> void:
+	_dark_t -= delta
+	if _dark_t > 0.0:
+		return
+	_dark_t = 0.5 + randf() * 0.1
+	_dark = in_dark()
+
+
+## Whether it stands unlit in the night: not by a fire or in a town, not in the pilgrim's lantern, not close.
+func in_dark() -> bool:
+	if not Game.wasteland or not bool(level.get("night")) or seen_t > 0.0 or level.player == null:
+		return false
+	var d := global_position.distance_to(level.player.global_position)
+	if d < DARK_SEEN:
+		return false
+	var rl = level.player.get("relics")
+	if rl != null and bool(rl.get("lantern_lit")) and d < LANTERN_SEEN:
+		return false
+	return not (level.has_method("near_fire") and level.near_fire(global_position, 10.0))
+
+
+const DARK_SEEN := 3.5      ## this close even the dark shows it
+const LANTERN_SEEN := 13.0  ## as far as a lit lantern throws its light
+
+
 func _bar_tick(delta: float) -> void:
+	_dark_tick(delta)
+	if _mark and _mark.visible and _dark:
+		_mark.visible = false
 	if _name_l:
-		var near: bool = _alive and level.player != null and (seen_t > 0.0 or global_position.distance_to(level.player.global_position) < 10.0)
+		var near: bool = _alive and level.player != null and (seen_t > 0.0 or (not _dark and global_position.distance_to(level.player.global_position) < 10.0))
 		var a := maxf(clampf(_bar_t, 0.0, 1.0) if _alive else 0.0, 0.85 if near else 0.0) * (1.0 - _buried)
 		var na := move_toward(_name_l.modulate.a, a, delta * 3.0)
 		if na != _name_l.modulate.a:   # (each change is sent to the renderer: none when nothing changes)
@@ -4400,7 +4434,7 @@ func _show_mark(t: String) -> void:
 		add_child(_mark)
 	_mark.text = t
 	_mark.modulate = Color(1, 0.35, 0.2) if t == "!" else Color(1, 0.85, 0.4)
-	_mark.visible = true
+	_mark.visible = not _dark
 	_mark_t = 2.5
 
 
