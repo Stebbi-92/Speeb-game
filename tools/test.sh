@@ -33,6 +33,7 @@ check chatter  debug_chatter  "CHATTER same=true town=true child=true hawker=tru
 check uirule    debug_uirule   "UIRULE all=true off_sizes=0"
 check armsbench debug_armsbench "ARMSBENCH slots=[6-8] fit_named=true tried_only=true zoom_shown=true fitted=true off_named=true off=true most=[2-9] pictures=([0-9]+)/\\1" "ARMSBENCH clipped=0 \\[\\] armoury none=false near=true buildable=true open=\\[true, true, true, true, false, false, false\\]"
 check townsound  debug_townsound "TOWNSOUND village town=-1?[0-9] city=-(5[0-9]|60) crowd town=-(5[0-9]|60) city=-1?[0-9]" "TOWNSOUND smiths=[1-9][0-9]* forge day=true night=false"
+check caravanwalk debug_caravanwalk "CARAVANWALK went=[1-9][0-9.]* spin=[0-9.]+ rolled=true walk=[1-9][0-9.]* stride=(0\.9|1\.0)[0-9]* feet=0\.0[0-4][0-9] wheels=0\.[01][0-9]{2}"
 check elderword debug_elderword "ELDERWORD who=maud,hesk_marro,corvin,ileana asked=true not_tobin=true low=true wall=true high=true roads=([1-9])/\\1 safe=true camp=true do_camp=true some=true shore=true loose=0" "ELDERWORD menu folded=true inside=true"
 check take_all   debug_takeall  "TAKEALL asked=3 hide=3 meat=2 bone=6 satchel_gone=true" "TAKEALL full asked=1 still_there=true" "TIDY wood=12"
 check combat     debug_combat   "COMBAT wind frames=[1-9]" "COMBAT dodged hp ([0-9]+) -> \\1$" "COMBAT staggered=true wind_cancelled=true" "head ray hits=true body ray hits=false"
