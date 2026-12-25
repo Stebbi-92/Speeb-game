@@ -540,9 +540,13 @@ func restyle_pid(pid: int, s: String) -> bool:
 func _rq_style(by: int, pid: int, s: String, paid = null) -> void:
 	if not Net.authority():
 		return
-	if not w.pieces.has(pid) or not WBuildStyles.STYLES.has(s) or not WBuildStyles.takes(w.pieces[pid].kind):
+	if not w.pieces.has(pid) or not WBuildStyles.STYLES.has(s) or not WBuildStyles.takes(w.pieces[pid].kind) \
+			or str(w.pieces[pid].get("style", "camp")) == s:
+		# Turned down (torn down meanwhile, or already in that look): what was paid goes back
 		if w.pieces.has(pid):
 			Net.call_peer(by, "_w_give", [_refund(WBuildStyles.restyle_cost(w.pieces[pid].kind), paid)])
+		elif paid is Dictionary:
+			Net.call_peer(by, "_w_give", [_refund(paid, paid)])
 		return
 	w.shared("_w_style", [pid, s])
 

@@ -1,3 +1,17 @@
+Brelm alpha 0.43.0: fire and ore
+
+- Smelting. Iron dug from the ground is now ore: the Rust Dunes' scrap heaps give red ore and the Frostmark's stone gives ice ore. Build a Furnace (Camp, open from the first rung), burn deadwood in it to charcoal, and smelt the ore into iron. The Quiet Kiln's forge works as a furnace for anyone, smiths get one more iron from each smelt, and smith traders sell charcoal. Scrap iron is still ready to use, and the iron you already carry stays iron.
+- Ways of building. When a town's roads are Safe, its builders show you their way: floors, walls, windows, doors and roofs in that town's own look (X while building to change it, E on a built piece to restyle it for a quarter of its makings). New pieces: pitched roofs, gable ends, low walls, railings, posts and an iron fence, and a new Fittings group: candle stand, pawprint stone, hanging lantern, a chimney that smokes over a fire, a bell frame that rings when foes come near at night, a gargoyle, a fountain and an awning.
+- Gun skill by kind now climbs twenty ranks, with a small gift every fifth rank: quicker loading, quicker to the eye, less kick, harder blows. Your saves are ranked again on the new curve. The skills page no longer cuts off its words.
+- The Ash Stalker has a new body, drawn wholly in code: its feet hold the ground as it turns, and its charred hide is cracked with embers. Far stalkers are drawn together, so a pack costs less.
+- Towns: nine more towns have their signature buildings, Cinderwick has its inn, its salt store, trade signs and lamps that follow the hour, windows light up at night, and the city's roofs are closed. Town pictures are only held near their towns, which saves about 700 MB of video memory.
+- Footsteps in deep ash, marsh mud and shallow water, the creak of your gear as you walk, and foes heard walking close by.
+- Hearing protection sounds like the real thing and has icons. The MP5's selector lever follows its fire mode.
+- Caravans walk on the ground: the carters step and the wheels turn.
+- A UI pass: one Close on each screen, padded buttons, and a pack frame that holds still.
+- Fixed: rings and flat colours in the sky; in co-op, graves are no longer walked up and the fallen take nothing; a fall loses the air support earned; Stillwater's boats.
+- Your saves carry over.
+
 Brelm alpha 0.42.0: towns of their own
 
 - A fall now costs something. You wake at 40% health with what you fell with, carrying a wound for a day or so (cracked ribs, shaky hands or a cracked skull) that a healer treats for 12 salt. The gun in your hand goes rusty for a day, and the dark remembers: the next night's dread comes faster. Your Character page in the Journal shows your body, your growth and the road so far.

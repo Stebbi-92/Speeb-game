@@ -18608,7 +18608,13 @@ func debug_kitstream() -> void:
 	WTownKit.stream(hk)
 	var wall: ORMMaterial3D = WTownKit.mats("cinderwick").wall
 	var far_off := wall.albedo_texture == null and wall.albedo_color.is_equal_approx(WTownKit.MEAN.cinderwick.wall)
-	var hesk_on: bool = WTownKit.mats("hesk").stone.albedo_texture != null
+	var hesk_on := false
+	for i in 40:   # (read on the loader's threads: a kit far from where the world began comes on a moment later)
+		if WTownKit.mats("hesk").stone.albedo_texture != null:
+			hesk_on = true
+			break
+		await get_tree().create_timer(0.25).timeout
+		WTownKit.stream(hk)
 	var held := 0
 	for k in WTownKit._mats:
 		if WTownKit._tex_on.get(k, false):

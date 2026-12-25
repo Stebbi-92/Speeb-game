@@ -238,3 +238,11 @@ result: **236 pass, 9 fail**.
 - `Game._still_particles` hides every resting `CPUParticles3D` as it enters the tree, the marsh lights keep one `amount`, and `weather_fleck.gdshader` bounds size, colour and thickness. `tools/sky_check.sh` crosses the lands with junk in the buffers and fails if anything shows.
 - Rule: never set `amount` on a `CPUParticles3D` at rest. `GPUParticles3D` is safe (checked).
 - The junk was put there by hand; what Stefan's card holds in that memory cannot be seen from here.
+
+## 21. Release 0.43.0-alpha (25 December 2026)
+
+- The work since 0.42 (PRs 103 to 120): smelting, ways of building, twenty gun ranks, the code-drawn Ash Stalker, town buildings and their streamed pictures, footsteps, hearing protection, caravans, the UI pass.
+- Reviewed before the release. Fixed: town window glass was wound to face the room and so culled from the street; the hearth's smoke column and a spring's steam had been cut to meal times; furnace recipes were hidden with a cookpot or stove near; a turned-down restyle kept what was paid; a way of building on an older save could be lost when the roads grew worse. The Ash Stalker's three (far legs' time, its crowd after a restart, its fall) went in with PR 120.
+- Not fixed, minor: Cinderwick's salt sacks use the trim sheet's "cloth" strip, which that town's sheet paints as its eave.
+- Checks: 45 picked for what changed (the whole suite takes about five hours, longer than the machine stays up). All pass but `newarms`, which fails the same way at 0.42.0 (its blade numbers are stale), and `foes`, which passed on a second run. `kitstream` now waits for the loader's threads before it looks.
+- The raid was not benched with the new stalker against `forms=old`: Stefan chose to release without it.

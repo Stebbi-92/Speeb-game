@@ -2,6 +2,16 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.43.0 (fire and ore)
+
+- **Smelting:** red and ice ore from the ground, charcoal from deadwood, and a Furnace to smelt them into iron. The Quiet Kiln's forge serves anyone.
+- **Ways of building:** a town with Safe roads teaches its look for floors, walls, windows, doors and roofs. Pitched roofs, gable ends, low walls, railings, posts, an iron fence and a Fittings group.
+- **Skills:** twenty ranks for each kind of gun, with a gift every fifth rank. A skills page that never clips.
+- **The Ash Stalker** drawn in code: a sculpted, painted body near, a baked crowd far off.
+- **Towns:** signature buildings for nine more towns, Cinderwick's inn, salt store, signs and lamps, lit windows at night, about 700 MB less video memory.
+- **Sound:** footsteps in ash, mud and water, gear as you walk, foes' feet; hearing protection that sounds real.
+- **Also:** caravans walk on the ground, the MP5's selector follows its mode, a UI pass, co-op grave fixes.
+
 ## 0.42.0 (towns of their own)
 
 - **Death matters:** waking at 40% health, wounds a healer treats, a rusty gun for a day, and the dark's memory. A Character page in the Journal.

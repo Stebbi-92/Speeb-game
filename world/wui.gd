@@ -2968,8 +2968,8 @@ static func _group_name(g: String) -> String:
 	return g
 
 
-static func station_shows(r: Dictionary, bench: bool, at_pot: bool) -> bool:
-	return bench or not at_pot or r.get("fire", false)
+static func station_shows(r: Dictionary, bench: bool, at_pot: bool, furnace := false) -> bool:
+	return bench or not at_pot or r.get("fire", false) or (furnace and r.get("furnace", false))
 
 
 func _draw_craft() -> void:
@@ -3013,7 +3013,7 @@ func _draw_craft() -> void:
 		var r: Dictionary = Items.RECIPES[i]
 		if r.has("needs") and not w.flags.has(r.needs):
 			continue
-		if not station_shows(r, bench, pot >= 0):
+		if not station_shows(r, bench, pot >= 0, furnace):
 			continue
 		var here: bool = made_here(r, bench, fire, furnace) and w.trades.can_make(r)
 		var ok: bool = here and w.stock_has_all(w.trades.recipe_cost(r))
