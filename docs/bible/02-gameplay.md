@@ -284,7 +284,7 @@ A town teaches the fellowship its way of building the first time the roads about
 
 ### Smelting (0.43)
 
-Iron that comes out of the ground must be smelted before it can be worked. Worked iron that people left behind does not.
+Iron that comes out of the ground must be smelted before it can be worked. Worked iron that people left behind does not (Stefan, 25 December; in game since PR 114).
 
 - **What is smelted:** red iron and ice iron. The scrap heaps of the Rust Dunes now give **red ore**, and the Frostmark's ground gives **ice ore**. Chests, caravans, traders, wanted notices, tales and land steps still give the worked iron, so a pilgrim who finds it ready never has to smelt.
 - **What is not:** scrap iron. It is iron from before the fall and is already worked ("better than anything dug since"), so the first hours run as before. Dome steel and the other far stuff are not smelted either.
