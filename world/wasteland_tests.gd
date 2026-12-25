@@ -19451,3 +19451,44 @@ func debug_darknight() -> void:
 	var flare: bool = not e.in_dark()
 	print("DARKNIGHT moon=%.3f ambient=%.3f dark=%s mark_hid=%s lamp=%s flare=%s" % [sun.light_energy, env.ambient_light_energy, dark, mark_hid, lamp_ok, flare])
 	get_tree().quit()
+
+
+## Testing aid: every foe drawn in code is struck where it is drawn: a ray at its chest and one at its head (from
+## its drawn shape's bounds) meet the foe, not only the round at its feet (FORMHITS).
+func debug_formhits() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	var kinds := ["rusher", "brute", "howler", "lurker", "elite", "idol", "spider", "unlit_gun", "unlit_brute", "deacon", "warden",
+		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit"]
+	var missed := []
+	var n := 0
+	for k in kinds:
+		var e = _spawn_near(k, player.global_position + Vector3(0, 0, -12), 1.0, 0.5, true)
+		if e == null:
+			missed.append(k + ":none")
+			continue
+		e.set_physics_process(false)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var f: SculptForm = _form_of(e)
+		if f == null:
+			missed.append(k + ":noform")
+			e.queue_free()
+			continue
+		var bb: AABB = f.global_transform * f.mesh.get_aabb()
+		var c := bb.get_center()
+		for at in [Vector3(c.x, bb.position.y + bb.size.y * 0.55, c.z), Vector3(c.x, bb.position.y + bb.size.y * 0.85, c.z)]:
+			var from: Vector3 = at + (player.global_position - at).normalized() * 6.0
+			from.y = at.y
+			var q := PhysicsRayQueryParameters3D.create(from, at + (at - from).normalized() * 0.5, 2)
+			var hit := get_world_3d().direct_space_state.intersect_ray(q)
+			n += 1
+			if hit.is_empty() or hit.collider != e:
+				missed.append("%s@%.1f" % [k, at.y - bb.position.y])
+		e.queue_free()
+		await get_tree().physics_frame
+	print("FORMHITS tried=%d missed=%s" % [n, ",".join(missed) if missed.size() > 0 else "none"])
+	if DisplayServer.get_name() == "headless":
+		get_tree().quit()

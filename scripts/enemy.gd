@@ -579,6 +579,8 @@ func _ready() -> void:
 		add_child(_fb)
 		if _fb.form and not _fb._float:
 			_fb.form.ground_at = _ground_fn()   # drawn in code: its feet find the ground
+		if _fb.form and not _scan:
+			_fit_form_hits(_fb.form)
 		if kind == "stranger" and _fb.form:
 			_fb.form.stowed = true   # his shotgun stays under his coat until he draws
 		elif kind == "stranger" and _fb.muzzle:
@@ -2066,7 +2068,14 @@ func _sculpt_body(s: float, k := "stalker", floor_y := -0.74) -> Node3D:
 	_sculpt.position = Vector3(0, floor_y * s, 0)
 	_sculpt.ground_at = _ground_fn()
 	head.visible = false
+	_fit_form_hits(_sculpt)
 	return _sculpt
+
+
+## Shots land where a drawn form is, not only on the round at its feet that it walks on: a capsule about each of
+## its soft parts (SculptForm.hits), set where the form stands.
+func _fit_form_hits(f: SculptForm) -> void:
+	SculptForm.fit_hits(self, f)
 
 
 ## (x, z) -> the ground's height there, for a form's feet (where it stands, if the land is far off or missing).
