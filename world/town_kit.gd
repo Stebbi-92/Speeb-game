@@ -70,16 +70,105 @@ static func mats(k: String) -> Dictionary:
 	var out := {}
 	for part in STYLE[k].parts:
 		var m := ORMMaterial3D.new()
-		m.albedo_texture = load(TEX % [k, part, "albedo"])
 		m.normal_enabled = true
-		m.normal_texture = load(TEX % [k, part, "normal"])
 		m.normal_scale = 1.0
-		m.orm_texture = load(TEX % [k, part, "orm"])
 		m.vertex_color_use_as_albedo = true
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_dress(m, k, part, [load(TEX % [k, part, "albedo"]), load(TEX % [k, part, "normal"]), load(TEX % [k, part, "orm"])])
 		out[part] = m
 	_mats[k] = out
+	_tex_on[k] = true
 	return out
+
+
+## Each kit picture's mean colour (from its albedo PNG), worn while the pictures are let go (see stream)
+const MEAN := {
+	"cinderwick": {"roof": Color(0.78, 0.76, 0.71), "trim": Color(0.48, 0.35, 0.29), "wall": Color(0.62, 0.60, 0.54)},
+	"emberhollow": {"roof": Color(0.33, 0.27, 0.23), "trim": Color(0.29, 0.23, 0.18), "wall": Color(0.14, 0.13, 0.13)},
+	"gallowmere": {"roof": Color(0.16, 0.16, 0.17), "trim": Color(0.19, 0.18, 0.16), "wall": Color(0.22, 0.21, 0.20)},
+	"hanging": {"front": Color(0.71, 0.73, 0.69), "roof": Color(0.56, 0.29, 0.18), "trim": Color(0.42, 0.54, 0.49), "wall": Color(0.60, 0.33, 0.21)},
+	"hearthholm": {"roof": Color(0.33, 0.35, 0.21), "trim": Color(0.47, 0.37, 0.20), "wall": Color(0.31, 0.26, 0.20)},
+	"hesk": {"lime": Color(0.81, 0.76, 0.67), "roof": Color(0.24, 0.26, 0.28), "stone": Color(0.45, 0.44, 0.40), "trim": Color(0.29, 0.27, 0.29)},
+	"hornring": {"roof": Color(0.56, 0.53, 0.47), "trim": Color(0.50, 0.27, 0.20), "wall": Color(0.60, 0.53, 0.44)},
+	"kiln": {"roof": Color(0.50, 0.25, 0.16), "trim": Color(0.38, 0.31, 0.24), "wall": Color(0.42, 0.28, 0.23)},
+	"lanternwell": {"roof": Color(0.22, 0.17, 0.14), "trim": Color(0.38, 0.31, 0.20), "wall": Color(0.18, 0.16, 0.14)},
+	"lastlight": {"roof": Color(0.41, 0.43, 0.45), "trim": Color(0.53, 0.50, 0.43), "wall": Color(0.48, 0.45, 0.40)},
+	"lenscamp": {"roof": Color(0.48, 0.45, 0.39), "trim": Color(0.38, 0.35, 0.36), "wall": Color(0.55, 0.52, 0.45)},
+	"mourners": {"roof": Color(0.39, 0.35, 0.29), "trim": Color(0.33, 0.31, 0.29), "wall": Color(0.77, 0.76, 0.73)},
+	"rimefold": {"roof": Color(0.38, 0.38, 0.25), "trim": Color(0.19, 0.22, 0.30), "wall": Color(0.22, 0.18, 0.15)},
+	"saltreach": {"roof": Color(0.67, 0.64, 0.57), "trim": Color(0.45, 0.49, 0.44), "wall": Color(0.58, 0.53, 0.47)},
+	"shadewell": {"roof": Color(0.65, 0.56, 0.44), "trim": Color(0.46, 0.42, 0.35), "wall": Color(0.64, 0.54, 0.42)},
+	"shop": {"cloth": Color(0.76, 0.74, 0.69), "goods": Color(0.49, 0.41, 0.31)},
+	"stillwater": {"roof": Color(0.27, 0.23, 0.20), "trim": Color(0.47, 0.39, 0.30), "wall": Color(0.42, 0.37, 0.30)},
+}
+const TEX_NEAR := 450.0   ## a kit's pictures are held while the player is this near its town (m)...
+const TEX_FAR := 600.0    ## ...and let go past this, the material wearing the pictures' mean colour
+static var _tex_on := {}       ## kit -> whether its pictures are on its materials
+static var _tex_wait := {}     ## kit -> its pictures' paths, asked of the loader's threads, not yet all in
+
+
+## A kit material's pictures put on ([albedo, normal, orm]), or taken off (empty) for the mean colour.
+static func _dress(m: ORMMaterial3D, k: String, part: String, tex: Array) -> void:
+	if tex.is_empty():
+		m.albedo_texture = null
+		m.normal_texture = null
+		m.orm_texture = null
+		m.albedo_color = MEAN.get(k, {}).get(part, Color(0.6, 0.6, 0.6))
+	else:
+		m.albedo_texture = tex[0]
+		m.normal_texture = tex[1]
+		m.orm_texture = tex[2]
+		m.albedo_color = Color.WHITE
+
+
+## Once a second, from the waste: the kits of towns far from the player (at,  the player's x and z) let go of
+## their pictures, so only the near towns' sit in video memory (each kit is about 60 MB of it), and a kit
+## whose town comes near takes them up again, read on the loader's threads so nothing stalls. The shops'
+## kit is held while any kit town is near.
+static func stream(at: Vector2) -> void:
+	var any_near := false
+	var want := {}
+	for k in _mats:
+		if k == "shop":
+			continue
+		var d := at.distance_to(WPlaces.spos(k))
+		var on: bool = _tex_on.get(k, false) or _tex_wait.has(k)
+		want[k] = d < (TEX_FAR if on else TEX_NEAR)
+		any_near = any_near or d < TEX_FAR
+	if _mats.has("shop"):
+		want["shop"] = any_near
+	for k in want:
+		var on: bool = _tex_on.get(k, false)
+		if want[k] and not on:
+			_take_up(k)
+		elif not want[k] and (on or _tex_wait.has(k)):
+			_tex_wait.erase(k)
+			for part in _mats[k]:
+				_dress(_mats[k][part], k, part, [])
+			_tex_on[k] = false
+
+
+## Asks for a kit's pictures on the loader's threads, and puts them on once all are in.
+static func _take_up(k: String) -> void:
+	if not _tex_wait.has(k):
+		var paths: Array = []
+		for part in _mats[k]:
+			for kind in ["albedo", "normal", "orm"]:
+				var p: String = TEX % [k, part, kind]
+				ResourceLoader.load_threaded_request(p)
+				paths.append(p)
+		_tex_wait[k] = paths
+		return
+	for p in _tex_wait[k]:
+		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+	for part in _mats[k]:
+		var tex: Array = []
+		for kind in ["albedo", "normal", "orm"]:
+			tex.append(ResourceLoader.load_threaded_get(TEX % [k, part, kind]))
+		_dress(_mats[k][part], k, part, tex)
+	_tex_wait.erase(k)
+	_tex_on[k] = true
 
 
 ## Which of a town's houses is the boiling house, under the chimney: the biggest house (the first of them).

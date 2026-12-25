@@ -123,6 +123,7 @@ func _smoke(at: Vector3) -> void:
 	# times only: see smoke_on. A works chimney stands far above its foot.
 	var gp := GPUParticles3D.new()
 	gp.convert_from_particles(p)
+	gp.material_override = m   # (the conversion leaves the soft, see-through puff behind: square white cards)
 	p.free()
 	gp.position = at
 	w.add_child(gp)
