@@ -443,10 +443,14 @@ func debug_newbodies() -> void:
 			tall = maxf(tall, ab.end.y)
 		var ap: AnimationPlayer = e._fb.anim if e._fb else e._scan_anim
 		var moving: bool = ap != null and ap.is_playing() and ap.current_animation != ""
+		if e._fb and e._fb.form:
+			moving = e._fb.form.posed > 0   # drawn in code: posed by its own gaits
 		var weapons := 0
 		for mi in root.find_children("*", "MeshInstance3D", true, false):
 			if (mi as MeshInstance3D).mesh and "Weapons" in (mi as MeshInstance3D).mesh.resource_name:
 				weapons += 1
+		if e._fb and e._fb.form and str(e._fb.form._d.get("weapon", "")) in ["pick", "sword"]:
+			weapons += 1   # drawn in code, holding its own
 		out.append("%s=%s,%s%s" % [k, "moves" if moving else "still", "ok" if tall > e.global_position.y else "flat", ",own_arms" if weapons > 0 else ""])
 		e.queue_free()
 	var b := _w_beast(990001, "tusker", player.global_position + f * 10.0)
@@ -623,17 +627,20 @@ func debug_colours() -> void:
 func debug_vistas() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
+	# [kind, which, hour, offset from it, height of the eye] (refreshed 25 December: the newer towns, beacons and hours)
 	var spots := [
-		["town", "cinderwick", 7.2, Vector2(38, 26), 2.0],
-		["town", "hesk", 17.6, Vector2(-44, 30), 2.5],
-		["beacon", "0", 22.5, Vector2(26, 22), 1.5],
-		["ruin", "stone_field", 9.5, Vector2(30, -18), 1.8],
-		["ruin", "order_tower", 16.4, Vector2(-36, -40), 1.6],
-		["town", "kiln", 19.2, Vector2(40, -30), 2.0],
-		["ruin", "sealed_vault", 6.4, Vector2(-30, 28), 1.8],
-		["town", "mourners", 13.0, Vector2(46, 18), 3.0],
-		["far", "1", 15.5, Vector2(160, 120), 3.0],
-		["far", "0", 22.5, Vector2(150, 110), 3.0],
+		["town", "cinderwick", 6.6, Vector2(46, 34), 3.0],
+		["town", "hesk", 18.9, Vector2(-70, 52), 4.0],
+		["beacon", "0", 21.8, Vector2(30, 26), 1.6],
+		["town", "lanternwell", 19.6, Vector2(44, -36), 2.5],
+		["ruin", "stone_field", 6.2, Vector2(34, -22), 1.8],
+		["town", "gallowmere", 16.8, Vector2(-48, 40), 3.0],
+		["ruin", "order_tower", 18.4, Vector2(-40, -46), 1.8],
+		["town", "kiln", 8.4, Vector2(44, -34), 2.4],
+		["town", "mourners", 20.4, Vector2(50, 22), 3.0],
+		["ruin", "sealed_vault", 17.6, Vector2(-34, 30), 1.8],
+		["beacon", "1", 22.4, Vector2(-30, 24), 1.6],
+		["far", "2", 7.4, Vector2(170, -120), 4.0],
 	]
 	hud.visible = false
 	player.weapon.visible = false
@@ -660,14 +667,21 @@ func debug_vistas() -> void:
 					lit.append(int(sp[1]))
 					_light_beacon(int(sp[1]), true)
 		var at: Vector2 = c + sp[3]
+		weather.kind = "clear"
+		weather.k = 0.0
 		clock = sp[2]
 		night = clock > 20.5 or clock < 5.0
 		_apply_time(true)
 		player.place(Vector3(at.x, terrain.height_at(at.x, at.y) + sp[4], at.y), 0.0)
 		player.face(Vector3(c.x, terrain.height_at(c.x, c.y) + (40.0 if sp[0] == "far" else 3.0), c.y))
 		await get_tree().create_timer(6.0).timeout
+		clock = sp[2]
+		_apply_time(true)
+		await get_tree().process_frame
+		await get_tree().process_frame
 		if DisplayServer.get_name() != "headless":
 			get_viewport().get_texture().get_image().save_png("user://vista_%d.png" % i)
+		print("VISTA %d %s %s at %.1f" % [i, sp[0], sp[1], sp[2]])
 	print("VISTAS done")
 	get_tree().quit()
 
@@ -19296,4 +19310,51 @@ func debug_daybookshots() -> void:
 		get_viewport().get_texture().get_image().save_png("user://daybook_%d.png" % i)
 		print("DAYBOOKSHOT %d %s" % [i, s[0]])
 		i += 1
+
+## Darker nights (0.44): moon and sky give almost nothing, and out past any light a foe shows no name or mark;
+## a lit lantern, a flare or standing close still shows it.
+func debug_darknight() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	var away: Vector3 = player.global_position + Vector3(260.0, 0.0, 180.0)
+	for i in 12:
+		if settlement_at(away, 0.0) == "" and not near_fire(away, 40.0):
+			break
+		away += Vector3(90.0, 0.0, -40.0)
+	away.y = terrain.height_at(away.x, away.z) + 1.0
+	player.global_position = away
+	clock = 23.0
+	night = true
+	_apply_time(true)
+	await get_tree().create_timer(0.5).timeout
+	var f := -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var at: Vector3 = away + f * 9.0
+	at.y = terrain.height_at(at.x, at.z) + 1.0
+	var e := spawn_at("rusher", at)
+	if e == null:
+		print("DARKNIGHT none")
+		return
+	e.set_physics_process(false)
+	await get_tree().create_timer(0.3).timeout
+	for i in 72:
+		e._bar_tick(1.0 / 60.0)
+		await get_tree().physics_frame
+	var dark: bool = e.in_dark() and e._dark and e._name_l.modulate.a < 0.05
+	e._show_mark("!")
+	var mark_hid: bool = e._mark == null or not e._mark.visible
+	var rl = player.get("relics")
+	var lamp_ok := true
+	if rl != null:
+		rl.lantern_lit = true
+		for i in 72:
+			e._bar_tick(1.0 / 60.0)
+			await get_tree().physics_frame
+		lamp_ok = not e.in_dark() and e._name_l.modulate.a > 0.3
+		rl.lantern_lit = false
+	e.reveal(3.0)
+	var flare: bool = not e.in_dark()
+	print("DARKNIGHT moon=%.3f ambient=%.3f dark=%s mark_hid=%s lamp=%s flare=%s" % [sun.light_energy, env.ambient_light_energy, dark, mark_hid, lamp_ok, flare])
 	get_tree().quit()

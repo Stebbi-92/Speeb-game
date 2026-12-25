@@ -1006,6 +1006,8 @@ static func data(k: String) -> Dictionary:
 		"mote": d = mote()
 		"mite": d = mite()
 		"ugun", "ublade", "ubrute", "umark", "uflame": d = SculptFolk.unlit(k)
+		"hhollow", "hdrowned", "hcolossus": d = SculptFolk.dead(k)
+		"sbones", "srifle": d = SculptFolk.bones(k)
 		_: d = stalker()
 	var names := []
 	var parent := []
@@ -1084,6 +1086,8 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 		"mote": feet = mote_pose(ph_, g, rot, add)
 		"mite": feet = mite_pose(ph_, g, rot, add)
 		"ugun", "ublade", "ubrute", "umark", "uflame": feet = SculptFolk.unlit_pose(d, ph_, g, rot, add, hands)
+		"hhollow", "hdrowned", "hcolossus": feet = SculptFolk.dead_pose(d, ph_, g, rot, add, hands)
+		"sbones", "srifle": feet = SculptFolk.bones_pose(d, ph_, g, rot, add, hands)
 		_: feet = stalker_pose(ph_, g, rot, add)
 	for i in n:
 		var nm: String = names[i]
@@ -1424,7 +1428,7 @@ static func rope_mesh() -> ArrayMesh:
 	return _rope
 
 
-const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame"]
+const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame", "hhollow", "hdrowned", "hcolossus", "sbones", "srifle"]
 
 ## Under the opening fade: each kind's skins and baked moves loaded, and its near skin, crowd and load drawn
 ## once before the eye, so the first one met does not stall the frame while its paint compiles (the raid bench

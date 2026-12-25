@@ -29,8 +29,6 @@ const LOOKS := {
 ## [file, height in metres at the figure's base scale, that base scale, clips {way: clip}, head bone,
 ##  hand bone, chest bone, turn, and (for a body whose bones cannot be measured before it stands) its bounds]. Each kind keeps its own skin's colour as a tint, and its own size.
 const MODELS := {
-	"character-zombie.glb": ["folk/zombie_mud.glb", 1.85, 3.3, {"idle": "idle01", "walk": "walk01", "sprint": "run", "attack-melee-right": "attack01",
-		"holding-both": "caution", "die": "death"}, "head_014_16", "hand_R_010_39", "chest_017_14", 0.0],
 	"character-keeper.glb": ["folk/knight.glb", 2.0, 3.1, {"idle": "ReadyUp", "walk": "Walk", "sprint": "Walk"}, "Head_M_04", "Wrist_R_015", "Chest_M_03", 0.0],
 	"character-vampire.glb": ["folk/lich_guigodead.glb", 2.0, 3.2, {"idle": "Lich_Esqueleto|Lich_Parado_Voando", "walk": "Lich_Esqueleto|Lich_Parado_Voando",
 		"sprint": "Lich_Esqueleto|Lich_Parado_Voando", "attack-melee-right": "Lich_Esqueleto|Lich_Ataque_Perto",
@@ -38,9 +36,6 @@ const MODELS := {
 		# its floor is where its robe's hem hangs as it hovers (its staff's foot reaches lower, into the ground)
 		AABB(Vector3(-57.3, 20.3, -57.7), Vector3(106.5, 251.1, 114.3))],
 	"character-ghost.glb": ["folk/ghost.glb", 1.9, 3.0, {}, "", "", "", 0.0],
-	"character-skeleton.glb": ["folk/skelet_warrior.glb", 1.8, 3.2, {"idle": "rig|Idel", "walk": "rig|Walck", "sprint": "rig|Run",
-		"attack-melee-right": "rig|Attack_1", "die": "rig|Dead"}, "head_0111", "DEF-hand.R_0245", "chest_019", 0.0,
-		AABB(Vector3(-0.26, 0.0, -0.3), Vector3(0.52, 1.65, 0.72))],
 }
 ## Kin with a body of their own in place of their kind's: [file, height, base scale, clips, head bone, hand bone,
 ## chest bone, turn, bounds or null, moves library (clips baked onto a model that came with none), and (for a rig
@@ -57,14 +52,6 @@ const VARIANT_MODELS := {
 	"stranger": ["stranger/man_in_coat.glb", 1.85, 0.68, {"idle": "moves/Idle", "walk": "moves/Walk", "sprint": "moves/Run",
 		"holding-both": "moves/Aim", "holding-both-shoot": "moves/Aim"}, "mixamorig_Head_06", "mixamorig_RightHand_035", "mixamorig_Spine2_04", 0.0, null,
 		"res://assets/models/foes/stranger/stranger_moves.res", PI],
-	# The Salt Rifleman: the skeleton warrior (as the saltbone), its rifle raised to the shoulder and held at the
-	# ready by Nerd Survivor's aim and rifle stance baked onto its bones (tools/make_saltrifle_moves.sh); it walks
-	# and runs by its own clips, the rifle carried level, a metre long and not near two. (The saltbone keeps its
-	# sword's clips.)
-	"saltrifle": ["folk/skelet_warrior.glb", 1.8, 3.2, {"idle": "moves/Idle", "walk": "rig|Walck", "sprint": "rig|Run",
-		"attack-melee-right": "rig|Attack_1", "die": "rig|Dead", "holding-both": "moves/Aim", "holding-both-shoot": "moves/Aim"},
-		"head_0111", "DEF-hand.R_0245", "chest_019", 0.0, AABB(Vector3(-0.26, 0.0, -0.3), Vector3(0.52, 1.65, 0.72)),
-		"res://assets/models/foes/folk/skelet_rifle_moves.res", PI, 0.6],
 }
 const DROP := ["holster", "hand_knife", "Flamberge"]   ## parts left off: a stray holster, and blades our own arms replace
 static var _bounds := {}
@@ -148,13 +135,15 @@ var anim_every := 1
 var form: SculptForm      ## a body drawn in code (the Unlit), in place of a model: posed by its own gaits
 var _act_len := 0.0       ## how long its one-off (a swing, a shot) runs, for the form's strike
 ## The kinds drawn in code, and their forms (scripts/sculpt_folk.gd); kin with a model of their own keep it
-const FORMS := {"unlit_gun": "ugun", "unlit_blade": "ublade", "unlit_brute": "ubrute", "unlit_mark": "umark", "unlit_flame": "uflame"}
+const FORMS := {"unlit_gun": "ugun", "unlit_blade": "ublade", "unlit_brute": "ubrute", "unlit_mark": "umark", "unlit_flame": "uflame",
+	"hollow": "hhollow", "drowned": "hdrowned", "colossus": "hcolossus",
+	"saltbone": "sbones", "saltrifle": "srifle"}
 var _anim_dt := 0.0
 var _anim_n := 0
 
 
 static func make(kind: String, variant := "") -> FoeBody:
-	if FORMS.has(kind) and not VARIANT_MODELS.has(variant) and SculptForm.ready_for(FORMS[kind]):
+	if FORMS.has(kind) and (not VARIANT_MODELS.has(variant) or variant == kind) and SculptForm.ready_for(FORMS[kind]):
 		return _make_form(FORMS[kind])
 	var look: Array = LOOKS[kind]
 	# A kin's own body, or a kind's (the man in the coat has one of his own)
@@ -204,7 +193,7 @@ static func _make_form(k: String) -> FoeBody:
 	var b := FoeBody.new()
 	var f := SculptForm.new()
 	b.add_child(f)
-	f.setup(k, 1.0)
+	f.setup(k, float(SculptForm.data(k).get("size", 1.0)))
 	b.form = f
 	b.skel = f.skel
 	var hb := MeshInstance3D.new()
@@ -223,7 +212,7 @@ static func _make_form(k: String) -> FoeBody:
 	hb.position = Vector3(0, 0.0, 0.03)
 	b.head_node = hb
 	var d: Dictionary = SculptForm.data(k)
-	if d.weapon == "flame":
+	if d.get("weapon", "") == "flame":
 		# the firebrand's blade burns along its length
 		var fa := BoneAttachment3D.new()
 		fa.bone_name = "gun"
@@ -712,6 +701,8 @@ func _own_anim() -> void:
 func _process(delta: float) -> void:
 	_once = maxf(0.0, _once - delta)
 	if form:
+		if not is_visible_in_tree():
+			return   # (a kin with a scanned body of its own keeps this one hidden: not posed)
 		form.strike = clampf(1.0 - _once / _act_len, 0.0, 0.999) if _once > 0.0 and _act_len > 0.0 else -1.0
 		form.tick(delta)
 		return
