@@ -18375,8 +18375,13 @@ func debug_townlights() -> void:
 	var afternoon := 0
 	for sm in town_build._smokes:
 		afternoon += 1 if (sm[0] as GPUParticles3D).emitting and not bool(sm[1]) else 0
-	print("TOWNLIGHTS lamps=%s day_dim=%s dusk_lit=%s late_dark=%s faded=%s smokes_many=%s noon=%s afternoon_home=%d" % [
-		n > 10, day_dim, dusk_lit, late_dark, faded, smokes > 3, noon > smokes / 2, afternoon])
+	# Each plume drawn with the soft, see-through puff (not the bare white card the GPU conversion leaves)
+	var soft := not town_build._smokes.is_empty()
+	for sm in town_build._smokes:
+		var sm_m := (sm[0] as GPUParticles3D).material_override as StandardMaterial3D
+		soft = soft and sm_m != null and sm_m.albedo_texture != null and sm_m.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+	print("TOWNLIGHTS lamps=%s day_dim=%s dusk_lit=%s late_dark=%s faded=%s smokes_many=%s noon=%s afternoon_home=%d soft=%s" % [
+		n > 10, day_dim, dusk_lit, late_dark, faded, smokes > 3, noon > smokes / 2, afternoon, soft])
 	get_tree().quit()
 
 
