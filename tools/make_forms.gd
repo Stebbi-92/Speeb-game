@@ -371,7 +371,7 @@ func _bake(d: Dictionary, lo: ArrayMesh) -> Resource:
 	skin.resize(nb)
 	for gi in G.size():
 		for f in frames:
-			SculptForm.pose_into(d, f / float(frames), G[gi], loc, glob)
+			SculptForm.pose_into(d, f / float(frames), G[gi], loc, glob, null, Callable(), Vector2(0, 1), d.get("stow_far", false) and G[gi] != "aim")
 			for b in nb:
 				skin[b] = (glob[b] as Transform3D) * Transform3D(Basis.IDENTITY, -(d.rest_g[b] as Vector3))
 			for v in n:

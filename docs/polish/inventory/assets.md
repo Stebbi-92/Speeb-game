@@ -84,7 +84,6 @@ Per subfolder:
 | assets/models/foes/box_cat | 2 | 0.2 MB |
 | assets/models/foes/criatura | 5 | 6.8 MB |
 | assets/models/foes/draugr | 11 | 15.0 MB |
-| assets/models/foes/dweller | 6 | 10.0 MB |
 | assets/models/foes/folk | 36 | 31.0 MB |
 | assets/models/foes/golem | 2 | 2.4 MB |
 | assets/models/foes/horror_monster | 6 | 8.0 MB |
@@ -97,7 +96,6 @@ Per subfolder:
 | assets/models/foes/sack | 4 | 6.7 MB |
 | assets/models/foes/sandworm | 4 | 7.0 MB |
 | assets/models/foes/skins | 15 | 0.3 MB |
-| assets/models/foes/stranger | 17 | 13.0 MB |
 | assets/models/foes/unseen | 14 | 20.7 MB |
 | assets/models/foes/weaver | 2 | 5.1 MB |
 | assets/models/foes/widow | 16 | 5.6 MB |
@@ -278,8 +276,6 @@ Licence column for Sketchfab rows: each .glb's embedded Sketchfab metadata says 
 | models/foes/folk/soldier.glb (+ soldier_moves.res) | the Unlit | Low Poly Soldier -Free, manoeldarochadeoliveira | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/horror_monster (+ gaunt_moves.res) | the Gaunt | Horror Monster, GerardoA400 | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/draugr (+ draugr_moves.res) | Draugr | Cursed Undead Soldier Rig, DM-913 | CC-BY 4.0 | OK-CC-BY | |
-| models/foes/dweller (+ dweller_moves.res) | Tunnel Unlit | Dune Dweller Rig, DM-913 | CC-BY 4.0 | OK-CC-BY | |
-| models/foes/stranger (+ stranger_moves.res) | man in the coat | Man In Coat, Saitam | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/*_moves.res (animations) | baked walks/runs | Nerd Survivor, HighPolyDensity | CC-BY 4.0 | OK-CC-BY | animation only |
 | models/foes/unseen | the Unseen | The Human Deer, ceeleste | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/bat | wings | Bat animated character, GoldGryphon | CC-BY 4.0 | OK-CC-BY | |

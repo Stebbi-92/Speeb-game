@@ -25,6 +25,11 @@ const LOOK := {
 	# not the Unlit: the Order's own, gone wrong (bible, Foes)
 	"udeacon": [Color(.88, .86, .8), "", .95, {"hem": .06, "emblem": false, "belt": false, "head": "deacon", "warn": Color("9a5cc8")}],
 	"uwarden": [Color(.5, .47, .44), "spade", 1.1, {"hem": .3, "emblem": false, "head": "hat", "size": 1.3, "warn": Color("9a5cc8")}],
+	# the Unlit of the Undernet, who went down to hide from the light: wound in strips to the eyes, the eyes behind
+	# smoked glass (bible, Deep lore: "they cannot bear to be looked at from the front")
+	"utunnel": [Color(.4, .33, .25), "rifle", .95, {"head": "wraps", "emblem": false}],
+	# the man in the coat: a long coat that is never warm, a broad hat, a smoke, a sawn-off shotgun under the coat
+	"ucoat": [Color(.3, .28, .27), "shotgun", 1.0, {"hem": .3, "emblem": false, "head": "coat", "warn": Color("ffb070"), "stow_far": true}],
 	"uvigil": [Color(.7, .74, .78), "lantern", .95, {"hem": .1, "emblem": false, "belt": false, "warn": Color(.62, .8, 1.0), "ghost": true, "float": true}],
 	"uknight": [Color(.55, .2, .16), "great", 1.22, {"hem": .5, "emblem": false, "head": "helm", "plate": true, "size": 1.2, "warn": Color("e2402a"), "heat": .6}],
 }
@@ -78,7 +83,7 @@ static func unlit(k: String) -> Dictionary:
 		cap.call("chest", Vector3(0, 1.42, -.06), Vector3(0, 1.1, -.13), .13, .15)
 		cap.call("pelvis", Vector3(0, 1.0, -.1), Vector3(0, .42, -.16), .14, .16)
 	var hd: String = O.get("head", "hood")
-	if hd == "hood":
+	if hd in ["hood", "wraps"]:
 		# the neck in a scarf, the head deep in its hood, turned down
 		cap.call("neck", Vector3(0, 1.48, 0), Vector3(0, 1.56, .02), .07, .066)
 		cap.call("head", Vector3(0, 1.64, .0), Vector3(0, 1.68, -.03), .098, .095)   # the hood's crown
@@ -89,11 +94,53 @@ static func unlit(k: String) -> Dictionary:
 			cap.call("neck", Vector3(s * .07, 1.6, .0), Vector3(s * .13, 1.45, -.02), .055, .06)   # falling to the shoulders
 			cap.call("chest", Vector3(s * .04, 1.5, -.02), Vector3(s * .17, 1.42, -.03), .075, .06)   # the mantle on the shoulders
 		cap.call("chest", Vector3(0, 1.5, -.08), Vector3(0, 1.3, -.13), .09, .07)   # and down the back
-		cap.call("head", Vector3(0, 1.6, .055), Vector3(0, 1.6, .055), .085, .085, 11, true)   # the face, deep in the hood
-		cap.call("head", Vector3(0, 1.565, .1), Vector3(0, 1.575, .085), .05, .05, 9, true)   # a scarf over its mouth
+		if hd == "hood":
+			cap.call("head", Vector3(0, 1.6, .055), Vector3(0, 1.6, .055), .085, .085, 11, true)   # the face, deep in the hood
+			cap.call("head", Vector3(0, 1.565, .1), Vector3(0, 1.575, .085), .05, .05, 9, true)   # a scarf over its mouth
+			for s in [-1.0, 1.0]:
+				cap.call("head", Vector3(s * .036, 1.616, .133), Vector3(s * .016, 1.613, .138), .006, .006, 2, true)   # eyes shut
+			cap.call("head", Vector3(0, 1.596, .137), Vector3(0, 1.582, .142), .012, .01, 11, true)   # the nose
+		else:
+			# the face wound round in strips of old cloth, each a little askew, and goggles of smoked glass
+			var fc := Vector3(0, 1.6, .05)
+			cap.call("head", fc, fc, .086, .086, 10, true)
+			for i in 5:
+				var dy := -.06 + i * .027
+				var R := sqrt(maxf(.086 * .086 - dy * dy, .0)) + .006
+				var prev := Vector3.INF
+				for j in 7:
+					var th := -1.3 + j * 2.6 / 6.0
+					var p := fc + Vector3(sin(th) * R, dy + .007 * sin(i * 2.3 + th), cos(th) * R)
+					if prev != Vector3.INF and not (i == 3 and abs(th) < .7):   # (a gap left for the eyes)
+						cap.call("head", prev, p, .011, .011, 4, true)
+					prev = p
+			for s in [-1.0, 1.0]:
+				cap.call("head", Vector3(s * .034, 1.621, .124), Vector3(s * .034, 1.621, .138), .019, .018, 6, true)   # a goggle's rim
+				cap.call("head", Vector3(s * .034, 1.621, .148), Vector3(s * .034, 1.621, .149), .013, .013, 3, true)   # its glass, a dull glow
+			cap.call("head", Vector3(-.012, 1.623, .136), Vector3(.012, 1.623, .136), .005, .005, 6, true)   # the bridge
+			cap.call("head", Vector3(-.075, 1.625, .09), Vector3(-.09, 1.63, .0), .008, .008, 10, true)   # the strap
+			cap.call("head", Vector3(.075, 1.625, .09), Vector3(.09, 1.63, .0), .008, .008, 10, true)
+			cap.call("pelvis", Vector3(-.1, .95, .12), Vector3(-.14, .7, .08), .012, .01, 4, true)   # a loose end of the wrappings
+	elif hd == "coat":
+		# the turned-up collar, a lean face, unshaven, a smoke in the corner of the mouth and a broad hat low
+		cap.call("neck", Vector3(0, 1.48, 0), Vector3(0, 1.56, .02), .055, .05, 11)
+		cap.call("head", Vector3(0, 1.61, .03), Vector3(0, 1.66, .01), .08, .082, 11)   # the head
+		cap.call("head", Vector3(0, 1.55, .05), Vector3(0, 1.57, .07), .055, .045, 11)   # the jaw, long
 		for s in [-1.0, 1.0]:
-			cap.call("head", Vector3(s * .036, 1.616, .133), Vector3(s * .016, 1.613, .138), .006, .006, 2, true)   # eyes shut
-		cap.call("head", Vector3(0, 1.596, .137), Vector3(0, 1.582, .142), .012, .01, 11, true)   # the nose
+			cap.call("head", Vector3(s * .03, 1.625, .098), Vector3(s * .03, 1.625, .098), .011, .009, 2, true)
+			cap.call("head", Vector3(s * .03, 1.625, .106), Vector3(s * .03, 1.625, .106), .004, .004, 3, true)   # a glint
+			cap.call("head", Vector3(s * .045, 1.643, .1), Vector3(s * .015, 1.648, .104), .006, .006, 2, true)   # the brows, drawn down
+			# the collar, turned up to the ears
+			cap.call("chest", Vector3(s * .07, 1.45, .05), Vector3(s * .085, 1.6, .03), .025, .035, 9)
+			cap.call("chest", Vector3(s * .06, 1.45, -.05), Vector3(s * .07, 1.62, -.06), .03, .04, 9)
+		cap.call("head", Vector3(0, 1.607, .104), Vector3(0, 1.59, .113), .01, .008, 11, true)   # the nose
+		cap.call("head", Vector3(-.02, 1.567, .1), Vector3(.01, 1.566, .104), .005, .005, 2, true)   # the mouth, set
+		cap.call("head", Vector3(.022, 1.566, .1), Vector3(.045, 1.558, .13), .003, .003, 1, true)   # the smoke
+		cap.call("head", Vector3(.045, 1.558, .13), Vector3(.047, 1.557, .133), .0035, .0035, 3, true)   # its ember
+		_brim(S, Vector3(0, 1.7, .02), .2, 0.0)
+		cap.call("head", Vector3(0, 1.7, .015), Vector3(0, 1.76, .01), .09, .078, 10, true)   # the crown
+		cap.call("head", Vector3(0, 1.772, .01), Vector3(0, 1.772, .01), .072, .06, 10, true)   # pinched
+		cap.call("head", Vector3(0, 1.712, .015), Vector3(0, 1.716, .015), .093, .093, 4, true)   # the band
 	elif hd == "deacon":
 		# the confessor's cowl, close and pale, the face long and grey, the lips thin
 		cap.call("neck", Vector3(0, 1.48, 0), Vector3(0, 1.56, .02), .06, .055)
@@ -114,7 +161,7 @@ static func unlit(k: String) -> Dictionary:
 		cap.call("head", Vector3(0, 1.58, .08), Vector3(0, 1.57, .1), .065, .06, 9)   # the scarf
 		for s in [-1.0, 1.0]:
 			cap.call("head", Vector3(s * .03, 1.64, .115), Vector3(s * .03, 1.64, .115), .012, .012, 3, true)
-		S.append(["head", Vector3(0, 1.7 * 1.0, .03), Vector3(0, 1.72, .03), Vector3(1, 0, 0), .44, .44, 1.0, 10])   # the brim
+		_brim(S, Vector3(0, 1.71, .03), .22, 0.0)
 		cap.call("head", Vector3(0, 1.72, .03), Vector3(0, 1.82, .02), .085, .075, 10, true)   # the crown
 	else:
 		# a great helm, its visor a slit, ash glowing through it
@@ -225,7 +272,7 @@ static func unlit(k: String) -> Dictionary:
 	var muzzle := _arm(wb, cap, slab)
 	var tall := 1.78
 	return {"key": k, "folk": true, "weapon": wb, "warn": O.get("warn", Color("e0762e") if wb != "long" else Color("fff0b0")), "cloth": look[0],
-		"size": O.get("size", 1.0), "ghost": O.get("ghost", false), "float": O.get("float", false),
+		"size": O.get("size", 1.0), "ghost": O.get("ghost", false), "float": O.get("float", false), "stow_far": O.get("stow_far", false), "head_up": hd == "coat",
 		"cell": .016, "k": .03, "sigma": .025, "bones": B, "caps": C, "slabs": S, "legs": legs, "arms": arms,
 		"muzzle": muzzle, "dye_from": hem - .06 if O.get("emblem", true) else 0.0, "tall": tall * (1.2 if wb == "maul" else 1.0), "heat": O.get("heat", 0.0),
 		"run_at": 2.6, "gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.5, "duty": .6, "off": [0, .5]},
@@ -233,6 +280,16 @@ static func unlit(k: String) -> Dictionary:
 			"run": {"v": 4.6, "f": 1.4, "duty": .38, "off": [0, .5]},
 			"aim": {"v": 0.0, "f": 1.0 / 4.0, "duty": .6, "off": [0, .5]},
 			"strike": {"v": 0.0, "f": 1.0, "duty": 1.0, "off": [0, 0]}}}
+
+
+## A hat's brim, round (twelve-sided): six flat boards crossed at c on the head, radius r, each tipped down
+## at the front by droop (worn low over the eyes).
+static func _brim(S: Array, c: Vector3, r: float, droop: float) -> void:
+	for i in 6:
+		var a := i * PI / 6.0
+		var dir := Vector3(sin(a), 0, cos(a))
+		var dip := Vector3(0, droop * cos(a), 0)
+		S.append(["head", c - dir * r + dip, c + dir * r - dip, Vector3(cos(a), 0, -sin(a)), r * .54, .01, 1.0, 10])
 
 
 ## What a person holds, made about its grip at G on the gun bone: +z the way it points. Returns where its muzzle is.
@@ -254,6 +311,15 @@ static func _arm(wb: String, cap: Callable, slab: Callable) -> Vector3:
 				cap.call("gun", G + Vector3(0, .055, .205), G + Vector3(0, .055, .21), .016, .016, 3, true)   # its lens: the glint
 				for z in [.02, .14]:
 					cap.call("gun", G + Vector3(0, .015, z), G + Vector3(0, .05, z), .008, .008, 6, true)
+		"shotgun":
+			# sawn off, both barrels: a stock cut down to a grip, worn smooth, and two short barrels side by side
+			slab.call("gun", G + Vector3(0, -.05, -.2), G + Vector3(0, .0, -.03), Vector3(1, 0, 0), .034, .07, .7, 5)   # the cut-down stock
+			slab.call("gun", G + Vector3(0, .0, -.04), G + Vector3(0, .005, .08), Vector3(1, 0, 0), .04, .05, 1.0, 6)   # the action
+			slab.call("gun", G + Vector3(0, -.02, .08), G + Vector3(0, -.015, .24), Vector3(1, 0, 0), .036, .03, .9, 5)   # the fore-end
+			for x in [-.0105, .0105]:
+				cap.call("gun", G + Vector3(x, .012, .06), G + Vector3(x, .012, .38), .011, .011, 6, true)
+			cap.call("gun", G + Vector3(0, -.015, -.005), G + Vector3(0, -.03, .0), .006, .006, 6, true)   # the triggers' guard
+			muzzle = Vector3(0, .012, .39)
 		"sword", "flame":
 			slab.call("gun", G + Vector3(0, 0, -.12), G + Vector3(0, 0, .04), Vector3(1, 0, 0), .03, .03, 1.0, 10)   # the grip, wrapped
 			cap.call("gun", G + Vector3(0, 0, -.14), G + Vector3(0, 0, -.14), .022, .022, 6, true)   # the pommel
@@ -336,7 +402,8 @@ static func unlit_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, ad
 	var a := ph_ * TAU
 	var wb: String = d.weapon
 	var W: float = 1.28 if wb == "maul" else 1.0
-	var two := wb in ["rifle", "long", "maul", "spade", "great"]
+	var stow: bool = add.get("@stow", false) and wb == "shotgun"   # (the man in the coat, his gun not drawn)
+	var two := wb in ["rifle", "long", "maul", "spade", "great", "shotgun"] and not stow
 	var sw := sin(a)
 	match g:
 		"stand", "aim":
@@ -357,8 +424,36 @@ static func unlit_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, ad
 			rot["head"] = Vector3(.18, .06 * sw, 0)
 		"strike":
 			rot["head"] = Vector3(.25, 0, 0)
+	if d.get("head_up", false):
+		rot["head"] = Vector3(.06 if g != "run" else .02, (rot.get("head", Vector3.ZERO) as Vector3).y, 0)   # he looks at you
 	var gun := Transform3D()
-	match wb:
+	match ("stow" if stow else wb):
+		"stow":
+			# the gun hangs under the coat, down his back; a hand in a pocket, the other bringing the smoke to his mouth
+			gun = _at(Vector3(0, 1.18, -.04), Vector3(PI * .5, 0, 0))
+			match g:
+				"walk", "run":
+					var k := 1.0 if g == "walk" else 1.7
+					hands.append([0, Vector3(-.18, .96, .08), Vector3(-1, 0, -.5), false])
+					hands.append([1, Vector3(.23, .92, .04 - .12 * sw * k), Vector3(1, 0, -.5), false])
+				_:
+					var puff := _sm(.1, .25, ph_) * (1.0 - _sm(.45, .6, ph_))
+					hands.append([0, Vector3(-.18, .96, .08), Vector3(-1, 0, -.5), false])
+					hands.append([1, Vector3(.18, .96, .08).lerp(Vector3(.07, 1.55, .17), puff), Vector3(1, -.4, -.4), false])
+					rot["head"] = (rot.get("head", Vector3.ZERO) as Vector3) + Vector3(-.12 * puff, 0, 0)
+		"shotgun":
+			match g:
+				"aim", "strike":
+					var kick := (sin(minf(ph_ / .2, 1.0) * PI) if g == "strike" else 0.0)
+					gun = _at(Vector3(.12, 1.3 + .04 * kick, .3 - .06 * kick), Vector3(-.4 * kick, -.05, 0))   # from the hip-high shoulder, as close men shoot
+					rot["spine"] = Vector3(.06, .25, 0)
+					rot["chest"] = Vector3(0, -.18, 0)
+				"run":
+					gun = _at(Vector3(.05, 1.15, .22), Vector3(-.4, -1.1, .3))
+				_:
+					gun = _at(Vector3(.14, 1.04, .26), Vector3(.5, -.3, 0))
+			hands.append([1, Vector3(0, -.035, 0), Vector3(1, -.6, -.4), true])
+			hands.append([0, Vector3(0, -.03, .17), Vector3(-1, -.8, 0), true])
 		"rifle", "long":
 			match g:
 				"aim", "strike":

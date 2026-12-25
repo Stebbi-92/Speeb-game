@@ -1,7 +1,7 @@
 extends SceneTree
-## Bakes walk, run, idle and aiming clips for the man in the coat (Saitam's rig; its own clip is not used)
-## from Nerd Survivor's animations. Made from bake_dweller_moves.gd, with the Harrow's bone map (both are
-## the same kind of rig). CLIPS=Name=Source clip,... picks what is baked.
+## Bakes walk, run, idle and aiming clips onto a scanned body (TGT) from Nerd Survivor's animations (it first
+## baked them for the man in the coat's old rig), with the Harrow's bone map. CLIPS=Name=Source clip,... picks
+## what is baked.
 ## Only the source's bones are read; its mesh is never used. Run:
 ##   godot --headless --path . -s tools/bake_draugr_moves.gd   (env SRC=<nerd_survivor.glb>, OUT=res://...res)
 ## How: each limb bone of the draugr is turned so it points where the donor's matching bone points (in a
@@ -9,11 +9,10 @@ extends SceneTree
 ## world rotation away from its rest; the draugr's hands and feet are IK targets (not children of its arms
 ## and legs), so they are carried to the end of the baked forearm and shin.
 
-const TGT_COAT := "res://assets/models/foes/stranger/man_in_coat.glb"
 ## TGT=<scene> bakes for another Mixamo-named body (PREFIX: its bones' prefix, "mixamorig_" by default). With
 ## ONLY_MAPPED=1 only the bones the donor moves get tracks, and the rest (a face's many bones, fingers) keep
 ## their own rest under them
-var TGT := OS.get_environment("TGT") if OS.get_environment("TGT") != "" else TGT_COAT
+var TGT := OS.get_environment("TGT")   ## the body to bake onto (required)
 var R := OS.get_environment("PREFIX").strip_edges() if OS.has_environment("PREFIX") else "mixamorig_"
 var only_mapped := OS.get_environment("ONLY_MAPPED") != ""
 ## USE_REST=1: the body's rest is the pose it is drawn in (its binds are in other units and turned about), so
@@ -88,6 +87,10 @@ func sb(n: String) -> int:
 
 
 func _initialize() -> void:
+	if TGT == "" or OS.get_environment("OUT") == "":
+		print("BAKE needs TGT=<body.glb> and OUT=<moves.res> (see tools/make_scan_moves.sh)")
+		quit(1)
+		return
 	for kv in OS.get_environment("ALIAS").split(",", false):
 		ALIAS[kv.get_slice("=", 0)] = kv.get_slice("=", 1)
 	troot = (load(TGT) as PackedScene).instantiate()
@@ -202,7 +205,7 @@ func _initialize() -> void:
 				a.track_set_path(t2, NodePath("%s:%s" % [base, tsk.get_bone_name(b)]))
 				a.rotation_track_insert_key(t2, 0.0, loc.basis.get_rotation_quaternion())
 			lib.add_animation(nm, a)
-	var out := OS.get_environment("OUT") if OS.get_environment("OUT") != "" else "res://assets/models/foes/stranger/stranger_moves.res"
+	var out := OS.get_environment("OUT")
 	print("SAVE ", ResourceSaver.save(lib, out, ResourceSaver.FLAG_COMPRESS))
 	quit()
 
