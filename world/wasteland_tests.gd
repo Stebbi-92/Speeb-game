@@ -18638,8 +18638,13 @@ func debug_townlights() -> void:
 	for sm in town_build._smokes:
 		var sm_m := (sm[0] as GPUParticles3D).material_override as StandardMaterial3D
 		soft = soft and sm_m != null and sm_m.albedo_texture != null and sm_m.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
-	print("TOWNLIGHTS lamps=%s day_dim=%s dusk_lit=%s late_dark=%s faded=%s smokes_many=%s noon=%s afternoon_home=%d soft=%s windows=%s" % [
-		n > 10, day_dim, dusk_lit, late_dark, faded, smokes > 3, noon > smokes / 2, afternoon, soft, panes > 5 and panes_lit == panes])
+	# The glass clear up close and seen from both sides
+	var clear := true
+	for g in [WTownBuild._glass_lit, WTownBuild._glass_dark]:
+		clear = clear and g != null and g.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA \
+			and g.distance_fade_min_distance > 1.0 and g.distance_fade_max_distance > g.distance_fade_min_distance and g.cull_mode == BaseMaterial3D.CULL_DISABLED
+	print("TOWNLIGHTS lamps=%s day_dim=%s dusk_lit=%s late_dark=%s faded=%s smokes_many=%s noon=%s afternoon_home=%d soft=%s windows=%s clear=%s" % [
+		n > 10, day_dim, dusk_lit, late_dark, faded, smokes > 3, noon > smokes / 2, afternoon, soft, panes > 5 and panes_lit == panes, clear])
 	get_tree().quit()
 
 

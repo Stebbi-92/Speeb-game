@@ -682,6 +682,8 @@ func _keep_lamp(lamp: OmniLight3D, inn: bool, rr: RandomNumberGenerator, panes: 
 	_lamps.append([lamp, lamp.light_energy, dusk, bed, wake, -1, panes])
 
 
+const GLASS_CLEAR := 2.5   ## nearer than this a window's glass is clear (m)...
+const GLASS_FULL := 7.0    ## ...and from here on it is whole: dark by day, lamplit at night
 static var _glass_lit: StandardMaterial3D
 static var _glass_dark: StandardMaterial3D
 
@@ -706,6 +708,13 @@ func _window_panes(n: Node3D) -> MeshInstance3D:
 		_glass_dark.albedo_color = Color(0.1, 0.1, 0.11)
 		_glass_dark.roughness = 0.12
 		_glass_dark.metallic_specular = 0.8
+		# Clear up close: from a few steps off the glass fades out, so a pilgrim at a window sees into the
+		# room, and one inside sees out (both faces drawn). Far off it stays dark glass, or lamplight.
+		for g in [_glass_lit, _glass_dark]:
+			g.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+			g.distance_fade_min_distance = GLASS_CLEAR
+			g.distance_fade_max_distance = GLASS_FULL
+			g.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for wv in wins:
