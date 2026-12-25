@@ -1,0 +1,312 @@
+class_name WDayBook
+extends RefCounted
+## The day books at work (bible: Day books; overhaul Phase 2, first slice): where a townsperson is and what
+## they are doing at this hour, worked out from their trade, the clock and the weather, never simulated, so
+## every co-op machine agrees without being told. Each town's places are noted as it is built (its inns and
+## their counters, its stalls, its smithy, its well, its doors), and each town is given the people its
+## buildings need: an innkeeper behind every inn's counter, a keeper behind each stall, a smith at the forge.
+## The merchants among the named people stand behind tables of their wares.
+##
+## The acts (ACTS) are named ids, played today by Figure (arms only) and kept here so the rigged bodies to
+## come can play the same names.
+
+var w
+
+## What a person may be doing where they stand. Every act is an id; the pose is today's Figure's arms (the near
+## arm, then the far one with the hand that holds), as Euler angles, moved through a cycle of `beat` seconds.
+## "sit" also sets Figure.sit. A rigged body plays the same ids its own way.
+const ACTS := {
+	"tend": "hands on the counter, now and then setting the wares straight (a merchant at their table)",
+	"serve": "wiping the counter in slow rounds, then still (an innkeeper)",
+	"stir": "stirring a pot, one arm going round (a cook, an innkeeper at the stove)",
+	"hammer": "the hammer raised and brought down, steady (a smith)",
+	"sweep": "both hands low on a broom, swinging from side to side (a sweeper)",
+	"draw": "hand over hand on the well rope (drawing water)",
+	"scrub": "bent to the tub, both hands working (washing)",
+	"dig": "both arms bringing a pick down (a digger)",
+	"carry": "a load held before them in both arms (a porter, the pot to the pans)",
+	"warm": "both hands held out to the fire",
+	"browse": "one hand reaching to the wares, then back (a buyer at a stall)",
+	"drink": "a cup raised to the mouth now and then (the evening, the inn yard)",
+	"watch": "hands behind the back, looking out (the watch, the grieving)",
+	"pray": "hands together before the chest (chapel, graves)",
+	"sit": "sat on the ground, arms on the knees",
+	"talk": "standing, turned to whoever they talk with",
+}
+
+## Each trade's day (bible: Day books, "Trades shift the blocks"): from an hour, a place and an act, until the
+## next hour. Places: work (their trade's post), fire (the town's hearth), inn (inside, at the tables), yard
+## (before the inn's door), well, home (indoors: unseen), about (the streets, as the folk always walked them).
+## "dawn" and "dusk" are the season's, read from the weather.
+const TRADES := {
+	"innkeeper": [[3.0, "work", "stir"], [7.0, "work", "serve"], ["dawn+1", "well", "draw"], ["dawn+1.4", "work", "serve"],
+		[14.0, "work", "stir"], [15.0, "work", "serve"], ["dusk", "yard", "watch"], ["dusk+0.3", "work", "serve"], [1.0, "home", ""]],
+	"stallkeeper": [[6.0, "about", ""], [7.0, "work", "tend"], [12.0, "inn", "drink"], [13.0, "work", "tend"], ["dusk", "inn", "drink"], [22.0, "home", ""]],
+	"smith": [[6.0, "about", ""], [7.0, "work", "hammer"], [12.0, "well", "drink"], [13.0, "work", "hammer"], [18.0, "inn", "drink"], [22.0, "home", ""]],
+	"water": [[5.0, "well", "draw"], [7.0, "about", "carry"], [9.0, "well", "scrub"], [12.0, "fire", "talk"], [13.0, "about", ""], [16.0, "well", "draw"], ["dusk", "fire", "warm"], [21.0, "home", ""]],
+	"sweeper": [[6.0, "about", "sweep"], [12.0, "fire", "talk"], [13.0, "about", "sweep"], ["dusk", "fire", "warm"], [21.0, "home", ""]],
+	"elder": [[6.0, "fire", "talk"], [12.0, "fire", "warm"], [13.0, "about", ""], ["dusk", "fire", "warm"], [22.0, "home", ""]],
+	"drinker": [[9.0, "about", ""], [12.0, "yard", "drink"], [14.0, "about", ""], ["dusk", "yard", "drink"], [1.0, "home", ""]],
+	"child": [[6.0, "fire", "sit"], [10.0, "about", ""], [12.0, "home", ""], [13.0, "about", ""], ["dusk", "home", ""]],
+	"buyer": [[6.0, "about", ""], [8.0, "stall", "browse"], [10.0, "about", ""], [13.0, "stall", "browse"], [15.0, "about", ""], ["dusk", "inn", "drink"], [22.0, "home", ""]],
+}
+
+## The roles the folk of a town take, in turn (WTownPeople.place_folk): the first is the first walker's.
+const FOLK_ROLES := ["water", "buyer", "sweeper", "elder", "drinker"]
+
+## The named people who sell (Items.STOCK's roles) and so stand behind a table of their wares; and those who
+## sell elsewhere than at a table of their own (a reeve walks the stalls, a ferry is a boat, a pedlar a pack).
+const TABLE_ROLES := ["trader", "oilwright", "quartermaster", "healer"]
+const NO_TABLE := ["odile", "ronja", "hob", "kestrel", "ketil", "nell", "solveig", "gaffer", "osk", "ash_lena", "brynja"]
+## The named people who keep an inn, and so stand at its counter, not in its yard.
+const INNKEEPERS := ["margery"]
+## What the named people do at their post, by their role: by day, and in the evening.
+const NAMED_ACTS := {"trader": ["tend", "talk"], "oilwright": ["tend", "talk"], "quartermaster": ["tend", "talk"],
+	"healer": ["tend", "pray"], "smith": ["hammer", "talk"], "elder": ["talk", "warm"], "gravekeeper": ["watch", "pray"],
+	"warden": ["watch", "watch"], "scout": ["watch", "watch"], "archivist": ["tend", "tend"], "captain": ["watch", "watch"]}
+
+var spots := {}   ## each town's places as built: k -> {c, inns, stalls, smithies, wells, doors}
+var keepers: Array = []   ## the folk given a post (for the tests)
+var _named_t := 0.0
+
+
+func _init(world) -> void:
+	w = world
+
+
+func _town(k: String) -> Dictionary:
+	if not spots.has(k):
+		spots[k] = {"c": Vector3.ZERO, "inns": [], "stalls": [], "smithies": [], "wells": [], "doors": []}
+	return spots[k]
+
+
+## Noted as a town is built (WTownBuild): a place, with where its worker stands and faces, and the way in.
+## stand: where they stand; face: the yaw they face there; way: the points to walk through to it, from outside.
+## more: what else the place keeps (a stall's front, an inn's seat among its tables).
+func note(k: String, kind: String, stand: Vector3, face: float, way: Array = [], more := {}) -> void:
+	if k == "":
+		return
+	var d := {"stand": stand, "face": face, "way": way, "taken": false}
+	d.merge(more)
+	_town(k)[kind].append(d)
+
+
+func note_door(k: String, out: Vector3, inside: Vector3) -> void:
+	if k != "":
+		_town(k).doors.append([out, inside])
+
+
+# ------------------------------------------------------------------ the hours
+
+## The hour named in a day book ("dawn+1", "dusk", 14.0) as a clock hour.
+func hour_of(h) -> float:
+	if h is String:
+		var s: String = h
+		var base: float = w.weather.dawn() if s.begins_with("dawn") else w.weather.dusk()
+		var plus := s.find("+")
+		return base + (float(s.substr(plus + 1)) if plus >= 0 else 0.0)
+	return float(h)
+
+
+## Where a trade is, and doing what, at hour h: [place, act]. The weather changes it: in rain or an ash storm
+## the outdoor work stops and folk go in (bible: What changes a day); the inn's work goes on.
+func block(trade: String, h: float, kind := "clear") -> Array:
+	var day: Array = TRADES.get(trade, [])
+	if day.is_empty():
+		return ["about", ""]
+	var best: Array = day[-1]
+	var best_h := -INF
+	var last: Array = day[0]
+	var last_h := -INF
+	for b in day:
+		var bh := hour_of(b[0])
+		if bh <= h and bh > best_h:
+			best_h = bh
+			best = b
+		if bh > last_h:
+			last_h = bh
+			last = b
+	if best_h == -INF:
+		best = last   # before the first hour of the day: still the last block of the night before
+	var out := [str(best[1]), str(best[2])]
+	if kind in ["rain", "ashstorm"] and out[0] in ["about", "fire", "well", "stall", "yard"]:
+		out = ["inn", "drink"] if trade in ["drinker", "stallkeeper", "smith", "buyer"] else ["home", ""]
+	return out
+
+
+# ------------------------------------------------------------------ a town's people
+
+## Once a town is built: the innkeepers behind their counters, the stalls' keepers, the smith, and the named
+## innkeepers moved in behind the counter (Margery kept the yard). Called from WTownPeople.place_folk.
+func settle(k: String, c: Vector3) -> void:
+	var t := _town(k)
+	t.c = c
+	var s: Dictionary = WPlaces.SETTLEMENTS[k]
+	var n := 0
+	# A named innkeeper takes the first inn's counter; every other inn gets a keeper of its own
+	var named_inn := ""
+	for pid in INNKEEPERS:
+		if WPlaces.PEOPLE.has(pid) and str(WPlaces.PEOPLE[pid].at) == k:
+			named_inn = pid
+	var inns: Array = t.inns.duplicate()
+	# (the city's own inn is the far one: the Lamplit Inn, out in its quarter)
+	inns.sort_custom(func(a, b): return (a.stand as Vector3).distance_to(c) > (b.stand as Vector3).distance_to(c))
+	for inn in inns:
+		if named_inn != "":
+			_post_named(named_inn, inn)
+			inn.taken = true
+			named_inn = ""
+			continue
+		_keeper(k, "innkeeper", inn, n)
+		n += 1
+	# The stalls: a keeper behind each, while the market is open (a city's market has hawkers too)
+	var j := 0
+	for st in t.stalls:
+		var cries: Array = []
+		if s.get("city", false) and j < 4:
+			# The market's hawkers cry their wares from behind their own stalls, not loose among the buyers
+			var cl: Array = WCity.CALLS
+			cries = [cl[(j * 3) % cl.size()], cl[(j * 3 + 1) % cl.size()], cl[(j * 3 + 2) % cl.size()]]
+		_keeper(k, "stallkeeper", st, n, cries)
+		n += 1
+		j += 1
+	# A smith at the forge, where the town has no named smith of its own
+	var smiths := WPlaces.PEOPLE.values().filter(func(p): return str(p.at) == k and str(p.get("role", "")) == "smith" and not p.get("city", false))
+	if smiths.is_empty() or s.get("city", false):
+		for sm in t.smithies:
+			_keeper(k, "smith", sm, n)
+			n += 1
+
+
+## A townsperson given a post and a day of their trade.
+func _keeper(k: String, trade: String, post: Dictionary, i: int, cries: Array = []) -> WTownsfolk:
+	var c: Vector3 = _town(k).c
+	var f := WTownsfolk.new().setup(w, c, 6.0, hash([k, trade, i]))
+	f.book = trade
+	f.calls = cries
+	f.post = post
+	post.taken = true
+	f.town_c = c
+	w.add_child(f)
+	f.global_position = post.stand
+	f.rotation.y = float(post.face)
+	keepers.append(f)
+	return f
+
+
+## A named innkeeper, moved from the yard to stand behind the counter (Margery serves; she does not loiter).
+func _post_named(pid: String, inn: Dictionary) -> void:
+	var e: Dictionary = w.people.get(pid, {})
+	if e.is_empty() or not is_instance_valid(e.node):
+		return
+	var n: Node3D = e.node
+	var p: Vector3 = inn.stand
+	n.global_position = p
+	n.rotation.y = float(inn.face)
+	e.pos = p
+	e.yaw = float(inn.face)
+	if is_instance_valid(e.get("label")):
+		(e.label as Node3D).global_position = p + Vector3(0, 2.25, 0)
+
+
+## A place of the kind nearest p in town k ({} when the town has none).
+func nearest(k: String, kind: String, p: Vector3) -> Dictionary:
+	var best := {}
+	var bd := INF
+	for q in _town(k).get(kind, []):
+		var d := (q.stand as Vector3).distance_to(p)
+		if d < bd:
+			bd = d
+			best = q
+	return best
+
+
+## The door nearest p in town k, as [outside, inside], or [] if none is known.
+func door_near(k: String, p: Vector3) -> Array:
+	var best: Array = []
+	var bd := INF
+	for d in _town(k).doors:
+		var dd := (d[0] as Vector3).distance_to(p)
+		if dd < bd:
+			bd = dd
+			best = d
+	return best
+
+
+## The named people's acts, by the hour, for those near a pilgrim (twice a second, not every frame).
+func tick(delta: float) -> void:
+	_named_t -= delta
+	if _named_t > 0.0 or w.player == null:
+		return
+	_named_t = 0.5
+	var pp: Vector3 = w.player.global_position
+	var h := float(w.clock)
+	var evening: bool = h >= w.weather.dusk() or h < w.weather.dawn()
+	for pid in w.people:
+		var e: Dictionary = w.people[pid]
+		if not is_instance_valid(e.get("fig")) or (e.pos as Vector3).distance_to(pp) > 60.0:
+			continue
+		var role := str(WPlaces.PEOPLE.get(pid, {}).get("role", ""))
+		var acts: Array = NAMED_ACTS.get(role, ["talk", "talk"])
+		if INNKEEPERS.has(pid):
+			acts = ["serve", "serve"]
+		var fig: Figure = e.fig
+		fig.act = str(acts[1] if evening else acts[0])
+
+
+# ------------------------------------------------------------------ the poses, on today's Figure
+
+## The arms for an act at time t (seconds): [near arm, far arm] as Euler angles, or [] to leave them be.
+## phase is the person's own offset, so no two at one fire move as one. lean is how far the body tips forward.
+static func arms(act: String, t: float, phase := 0.0) -> Array:
+	var u := t + phase
+	match act:
+		"tend":
+			# Hands down on the counter, and every few seconds the far hand sets something straight
+			var shift := maxf(0.0, sin(u * 0.9)) * maxf(0.0, sin(u * 0.23))
+			return [Vector3(-0.7, 0, 0.18), Vector3(-0.75 - shift * 0.5, 0, -0.18 + shift * 0.25)]
+		"serve":
+			var r := maxf(0.0, sin(u * 0.35))   # a while wiping, a while still
+			return [Vector3(-0.65, 0, 0.15), Vector3(-0.85 + sin(u * 3.2) * 0.18 * r, 0, -0.1 + cos(u * 3.2) * 0.22 * r)]
+		"stir":
+			return [Vector3(-0.5, 0, 0.12), Vector3(-0.95 + sin(u * 2.6) * 0.15, 0, -0.15 + cos(u * 2.6) * 0.2)]
+		"hammer":
+			# Raised slowly, brought down fast: one stroke a second
+			var s := fmod(u, 1.1) / 1.1
+			var up := smoothstep(0.0, 0.7, s) if s < 0.7 else 1.0 - smoothstep(0.7, 0.82, s)
+			return [Vector3(-0.85, 0, 0.2), Vector3(-0.6 - up * 1.9, 0, -0.08)]
+		"sweep":
+			var sw := sin(u * 2.2) * 0.35
+			return [Vector3(-0.55, 0, 0.25 + sw), Vector3(-0.7, 0, -0.25 + sw)]
+		"draw":
+			var hh := sin(u * 2.4)
+			return [Vector3(-1.4 - hh * 0.55, 0, 0.12), Vector3(-1.4 + hh * 0.55, 0, -0.12)]
+		"scrub":
+			var sc := sin(u * 4.0) * 0.18
+			return [Vector3(-0.95 + sc, 0, 0.2), Vector3(-0.95 - sc, 0, -0.2)]
+		"dig":
+			var d := fmod(u, 1.6) / 1.6
+			var lift := smoothstep(0.0, 0.6, d) if d < 0.6 else 1.0 - smoothstep(0.6, 0.75, d)
+			return [Vector3(-0.5 - lift * 2.0, 0, 0.3), Vector3(-0.4 - lift * 2.1, 0, -0.3)]
+		"carry":
+			return [Vector3(-1.15, 0, 0.35), Vector3(-1.15, 0, -0.35)]
+		"warm":
+			var wv := sin(u * 0.7) * 0.06
+			return [Vector3(-1.2 + wv, 0, 0.18), Vector3(-1.2 - wv, 0, -0.18)]
+		"browse":
+			var reach := maxf(0.0, sin(u * 0.6))
+			return [Vector3(-0.1, 0, -0.05), Vector3(-0.3 - reach * 0.9, 0, -0.1)]
+		"drink":
+			# The cup held at the waist, raised to the mouth now and then
+			var sip := smoothstep(0.75, 0.95, maxf(0.0, sin(u * 0.45)))
+			return [Vector3(-0.05, 0, -0.05), Vector3(-0.8 - sip * 1.6, 0, -0.35 - sip * 0.25)]
+		"watch":
+			return [Vector3(0.35, 0, 0.12), Vector3(0.35, 0, -0.12)]
+		"pray":
+			return [Vector3(-1.0, 0, 0.55), Vector3(-1.0, 0, -0.55)]
+	return []
+
+
+## How far the body leans forward over its work for an act, in radians.
+static func lean(act: String) -> float:
+	return {"scrub": 0.35, "sweep": 0.15, "draw": 0.1, "dig": 0.25, "tend": 0.12, "serve": 0.1, "stir": 0.1, "browse": 0.12, "pray": 0.12}.get(act, 0.0)

@@ -163,12 +163,19 @@ class End extends Node:
 		process_priority = 100000
 		process_physics_priority = 100000
 	func _process(_d: float) -> void:
-		p._proc_us += Time.get_ticks_usec() - p._proc_from
+		p._proc_end = Time.get_ticks_usec()
+		p._proc_us += p._proc_end - p._proc_from
+		_flushed.call_deferred()
+	## Called once the calls put off this frame have run before it (the skeletons posed among them)
+	func _flushed() -> void:
+		p._defer_us = Time.get_ticks_usec() - p._proc_end
 	func _physics_process(_d: float) -> void:
 		p._phys_us += Time.get_ticks_usec() - p._phys_from
 
 var _proc_from := 0
+var _proc_end := 0   ## when the last process phase ended: from there to the next is drawing, skeletons, deferred calls
 var _proc_us := 0
+var _defer_us := 0   ## of that: the deferred calls, the skeletons' posing among them
 var _phys_from := 0
 var _phys_us := 0
 
@@ -216,7 +223,10 @@ func _process(_delta: float) -> void:
 	if _driving:
 		_all_ft.append(ft)
 		_drive_s += ft / 1000.0
-		for k in [["(all physics)", _phys_us_was], ["(all process)", _proc_us_was]]:
+		# What the engine did outside the scripts' two phases: the deferred calls, the skeletons posed, the
+		# frame's drawing on the CPU, the physics server's own step (0.44)
+		var between := maxi(0, now - _proc_end - _phys_us_was) if _proc_end > 0 else 0
+		for k in [["(all physics)", _phys_us_was], ["(all process)", _proc_us_was], ["(engine between)", between], ["(engine deferred)", mini(_defer_us, between)]]:
 			_cost_us[k[0]] = int(_cost_us.get(k[0], 0)) + int(k[1])
 			_cost_n[k[0]] = int(_cost_n.get(k[0], 0)) + 1
 	if _vp_rid.is_valid():

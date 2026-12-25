@@ -2593,6 +2593,11 @@ func _warm_guns() -> void:
 		return
 	for g in guns:
 		prefetch(g)
+	# Every gun owned but not carried is read ahead too (only read, not made): taken up at the rack later, it
+	# is made from what is already in memory (some 20 ms) and not read from disk then (150-385 ms, 0.44)
+	for g in Game.arms_now().get("owned", []):
+		if ArmsDB.GUNS.has(str(g)):
+			prefetch(str(g))
 	for g in guns.duplicate():
 		await get_tree().process_frame
 		if gen != _warm_gen or not is_inside_tree():

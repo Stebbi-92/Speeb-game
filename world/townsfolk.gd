@@ -44,6 +44,20 @@ var _skip: Array = []    ## what their own rays pass through: their own body
 var _probe_t := 0.0     ## until the next look ahead (WSteer)
 var _push := Vector3.ZERO   ## a step apart from those too near, looked at with the look ahead
 var _cell := Vector2i(1 << 30, 0)
+var book := ""          ## their trade's day (WDayBook.TRADES), or "" to walk about as the folk always have
+var post := {}          ## their own place of work (WDayBook.note): where they stand and face, and the way in
+var town_c := Vector3.ZERO   ## the town's middle, for the fire and the way round
+var at_work := false    ## standing at their place, about their act (not free to stop and chat)
+var place := ""         ## where their day has them now (WDayBook.block)
+var _act := ""
+var _book_t := 0.0      ## until they look at the clock again
+var _way: Array = []    ## the points still to walk to reach it
+var _probe_way: Array = []   ## whether each of those legs is looked along (not inside a house or through a door)
+var _back: Array = []   ## the way back out of where they are (an inn, a house)
+var _goal := {}         ## the spot their day has them at: {stand, face}
+var _hidden := false    ## indoors, unseen (asleep, or in from the rain)
+var _stuck := 0.0
+var _leg_t := 0.0       ## how long they have been on this leg of the way
 
 ## Who walks where, by cells of CELL metres, so each finds those near it without searching the scene (WSteer.apart).
 const CELL := 16.0
@@ -118,7 +132,11 @@ func _ready() -> void:
 	body.add_child(cs)
 	add_child(body)
 	w.personal_interactable(body, "Talk", _chat)
-	_pick()
+	if book != "":
+		town_c = home if town_c == Vector3.ZERO else town_c
+		_book_t = 0.0
+	else:
+		_pick()
 
 
 func _exit_tree() -> void:
@@ -326,6 +344,8 @@ func _process(delta: float) -> void:
 		_hawk(delta)
 	if _greet_day != int(w.get("day")) and global_position.distance_to(w.player.global_position) < 5.0 and is_friend():
 		_greet()
+	if book != "" and _day(delta):
+		return
 	if _wait > 0.0:
 		_wait -= delta
 		fig.stride = move_toward(fig.stride, 0.0, delta * 4.0)
@@ -391,3 +411,256 @@ func _hawk(delta: float) -> void:
 	_bubble = _make_bubble(line)
 	_voice.say(line, clampf(line.length() / 55.0, 0.5, 2.0))
 	fig.talk_t = 2.5
+
+
+# ------------------------------------------------------------------ their day (WDayBook)
+
+## Their day, when they have one: the clock read every few seconds, then walked to where it puts them, and
+## the act played there. Returns false when the day has them walking about as the folk always have.
+func _day(delta: float) -> bool:
+	_book_t -= delta
+	if _book_t <= 0.0:
+		_book_t = _rng.randf_range(2.0, 3.0)
+		_replan()
+	if _hidden:
+		return true
+	if not _way.is_empty():
+		_walk_way(delta)
+		return true
+	if place == "about":
+		fig.act = _act if _wait > 0.0 else ""
+		return false
+	# There: face the way the place wants, and be at it
+	fig.stride = move_toward(fig.stride, 0.0, delta * 4.0)
+	if _wait > 0.0:
+		_wait -= delta   # (turned to someone who spoke to them)
+		return true
+	if not _goal.is_empty():
+		rotation.y = lerp_angle(rotation.y, float(_goal.face), minf(1.0, delta * 4.0))
+	fig.act = _act
+	_sit_to(1.0 if _act == "sit" else 0.0, delta)
+	return true
+
+
+func _sit_to(v: float, delta: float) -> void:
+	if fig.sit == v:
+		return
+	fig.sit = move_toward(fig.sit, v, delta * 1.5)
+	fig.position.y = -Figure.SIT_DROP * smoothstep(0.0, 1.0, fig.sit) * size
+
+
+## Where the clock has them now, and the way there. Far from any pilgrim they are simply there (bible: far folk
+## have no body until someone comes near), so a town come upon is already at the hour's work.
+func _replan() -> void:
+	var b: Array = w.day_book.block(book, float(w.clock), str(w.weather.kind) if w.get("weather") else "clear")
+	var nplace: String = b[0]
+	_act = b[1]
+	if nplace == place and (not _way.is_empty() or not _goal.is_empty() or nplace == "about" or _hidden):
+		return
+	place = nplace
+	var goal := _spot_for(nplace)
+	var far: bool = w.player == null or global_position.distance_to(w.player.global_position) > 40.0
+	at_work = nplace in ["work", "well", "stall"]
+	if goal.is_empty():
+		# Walking about: out of wherever they were first, then as the folk always have
+		_goal = {}
+		_set_way(_back.duplicate(), [], far)
+		_back = []
+		_unhide()
+		if far and is_inside_tree():
+			global_position = home
+		_wait = 0.0
+		_pick()
+		return
+	_goal = goal
+	var inway0: Array = goal.get("way", [])
+	if _back.is_empty() and global_position.distance_to(goal.stand) < 0.6:
+		# Already there (put at their post as the town was raised)
+		_way.clear()
+		_probe_way.clear()
+		for i in range(inway0.size() - 1, -1, -1):
+			_back.append(inway0[i])
+		_arrive()
+		return
+	var pts: Array = []
+	var probe: Array = []
+	for p in _back:   # out of the house or inn they are in
+		pts.append(p)
+		probe.append(false)
+	var inway: Array = goal.get("way", [])
+	# Round by the town's middle when the way to the place is not clear
+	var first: Vector3 = inway[0] if not inway.is_empty() else goal.stand
+	var from: Vector3 = pts[-1] if not pts.is_empty() else global_position
+	if is_inside_tree() and first.distance_to(from) > 3.0 and not WSteer.way_clear(w, from, first, _skip):
+		var hub := town_c + (first - town_c).normalized() * 5.0
+		hub.y = w.terrain.height_at(hub.x, hub.z)
+		pts.append(hub)
+		probe.append(true)
+	for i in inway.size():
+		pts.append(inway[i])
+		probe.append(i == 0)   # (the first leg is outside; the rest are through the door and within)
+	pts.append(goal.stand)
+	probe.append(inway.is_empty())
+	_back = []
+	for i in range(inway.size() - 1, -1, -1):
+		_back.append(inway[i])
+	_set_way(pts, probe, far)
+	if not far:
+		_unhide()
+
+
+func _set_way(pts: Array, probe: Array, far: bool) -> void:
+	_way = pts
+	_probe_way = probe
+	while _probe_way.size() < _way.size():
+		_probe_way.append(true)
+	_stuck = 0.0
+	_leg_t = 0.0
+	fig.act = ""
+	if far and not _way.is_empty():
+		global_position = _way[-1]
+		_way.clear()
+		_probe_way.clear()
+		_arrive()
+
+
+## The spot for a place in their day: {stand, face, way}, or {} to walk about.
+func _spot_for(p: String) -> Dictionary:
+	var db = w.day_book
+	var k := town
+	match p:
+		"work":
+			return post
+		"well":
+			var wl: Dictionary = db.nearest(k, "wells", global_position)
+			if wl.is_empty():
+				return _fire_spot()
+			var a := float(hash(who) % 628) / 100.0
+			var at: Vector3 = (wl.stand as Vector3) + Vector3(cos(a), 0, sin(a)) * 1.55
+			at.y = w.terrain.height_at(at.x, at.z)
+			return {"stand": at, "face": atan2((wl.stand as Vector3).x - at.x, (wl.stand as Vector3).z - at.z)}
+		"stall":
+			var sts: Array = db.spots.get(k, {}).get("stalls", [])
+			if sts.is_empty():
+				return {}
+			var st: Dictionary = sts[posmod(hash(who) + int(w.clock), sts.size())]
+			var fr: Vector3 = st.front
+			var side := float((hash(who) % 3) - 1) * 0.7
+			var fwd := Vector3(sin(float(st.face)), 0, cos(float(st.face)))
+			var at2 := fr + fwd.cross(Vector3.UP) * side
+			at2.y = w.terrain.height_at(at2.x, at2.z)
+			return {"stand": at2, "face": float(st.face) + PI}
+		"inn", "yard":
+			var inn: Dictionary = db.nearest(k, "inns", global_position)
+			if inn.is_empty():
+				return _fire_spot()
+			if p == "yard":
+				var out: Vector3 = (inn.way as Array)[0]
+				var a2 := float(hash(who) % 628) / 100.0
+				var yd := out + Vector3(cos(a2), 0, sin(a2)) * 1.4
+				yd.y = w.terrain.height_at(yd.x, yd.z)
+				return {"stand": yd, "face": a2 + PI * 0.5}
+			var seat: Vector3 = inn.seat
+			var j := float(hash(who) % 5 - 2) * 0.35
+			return {"stand": seat + Vector3(0, 0, 0).lerp((inn.seat_side as Vector3), j), "face": float(inn.seat_face),
+				"way": (inn.way as Array).slice(0, 2)}
+		"fire":
+			return _fire_spot()
+		"home":
+			var d: Array = db.door_near(k, home + Vector3(cos(float(hash(who) % 628) / 100.0), 0, sin(float(hash(who) % 628) / 100.0)) * 12.0)
+			if d.is_empty():
+				return _fire_spot()
+			return {"stand": d[1], "face": 0.0, "way": [d[0]], "home": true}
+	return {}
+
+
+func _fire_spot() -> Dictionary:
+	var a := float(hash(who + "fire") % 628) / 100.0
+	var at := town_c + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(3.0, 4.2)
+	at.y = w.terrain.height_at(at.x, at.z)
+	return {"stand": at, "face": atan2(town_c.x - at.x, town_c.z - at.z)}
+
+
+## Along the way, a leg at a time; looked along outside (round what stands there), not through a doorway.
+func _walk_way(delta: float) -> void:
+	var tgt: Vector3 = _way[0]
+	var to := tgt - global_position
+	to.y = 0.0
+	# (a point on the way is reached near enough; the last, where they stand, closely)
+	if to.length() < (0.35 if _way.size() == 1 else 0.8):
+		_way.pop_front()
+		_probe_way.pop_front()
+		_stuck = 0.0
+		_leg_t = 0.0
+		if _way.is_empty():
+			_arrive()
+		return
+	var dir := to.normalized()
+	_leg_t += delta
+	if bool(_probe_way[0]) and (to.length() <= 2.5 or _leg_t > 12.0):
+		# Near a door its ramp and sill are no wall; and a leg walked round and round too long is walked straight
+		_probe_way[0] = false
+	_probe_t -= delta
+	if bool(_probe_way[0]) and _probe_t <= 0.0:
+		_probe_t = WSteer.PROBE_EVERY * _rng.randf_range(0.8, 1.2)
+		_enter_cell()
+		_push = WSteer.apart(global_position, _near_spots())
+		if not WSteer.ahead_clear(w, global_position, to, _skip):
+			var d2 := WSteer.detour(w, global_position, to, _skip)
+			if d2 == Vector3.ZERO:
+				_stuck += WSteer.PROBE_EVERY
+			else:
+				_push = d2 - dir
+	if _stuck > 0.0:
+		_stuck += delta
+		fig.stride = move_toward(fig.stride, 0.0, delta * 4.0)
+		if _stuck > 3.0:
+			# Shut in (someone in the way, a cart in the lane): unseen, they find another way; seen, they step on
+			# along this leg as it lies (the look ahead is a knee-high ray, and a floor's edge or a step stops it)
+			if w.player == null or global_position.distance_to(w.player.global_position) > 18.0:
+				global_position = tgt
+			else:
+				_probe_way[0] = false
+			_stuck = 0.0
+		return
+	if not bool(_probe_way[0]):
+		_push = Vector3.ZERO   # (through a doorway, and within: straight on)
+	var push := _push
+	if push.dot(dir) < 0.0:
+		push -= dir * push.dot(dir)   # a step aside from someone, never one back the way they came
+	var step := (dir + push * 1.2).limit_length(1.0) * minf(_speed * delta, to.length())   # (never past the point, at a slow frame)
+	global_position += step
+	global_position.y = _ground_y(global_position)
+	rotation.y = lerp_angle(rotation.y, atan2(step.x, step.z), minf(1.0, delta * 6.0))
+	fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
+	fig.walk += delta * _speed * 5.5
+	_sit_to(0.0, delta)
+
+
+func _arrive() -> void:
+	if _goal.get("home", false):
+		_hide()
+		return
+	if not _goal.is_empty():
+		global_position.y = _ground_y(global_position)
+
+
+## Indoors and unseen; out again when the day calls them.
+func _hide() -> void:
+	_hidden = true
+	visible = false
+	fig.act = ""
+	if is_instance_valid(_body):
+		_body.collision_layer = 0
+	_back = []   # (they come out of their own door: it is where they went in)
+	if not _goal.is_empty() and _goal.has("way"):
+		_back = [_goal.way[0]]
+
+
+func _unhide() -> void:
+	if not _hidden:
+		return
+	_hidden = false
+	visible = true
+	if is_instance_valid(_body):
+		_body.collision_layer = 1 | 16
