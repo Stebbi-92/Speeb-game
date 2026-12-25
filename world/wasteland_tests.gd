@@ -18412,3 +18412,43 @@ func debug_kitstream() -> void:
 	set_process(true)
 	print("KITSTREAM far_off=%s hesk_on=%s fewer=%s back=%s white=%s" % [far_off, hesk_on, held < all, back, wall.albedo_color == Color.WHITE])
 	get_tree().quit()
+
+
+## Testing aid (call=debug_caravanwalk): the day's caravan seen on its road. Its wheels turn as far as it goes,
+## its carters walk with their feet on the ground beside it, and the cart sits on the ground under its wheels.
+func debug_caravanwalk() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	for tk in WPlaces.SETTLEMENTS:
+		town_roads.safety[tk] = 100
+	night = false
+	var c := towns.caravan_today()
+	if c.is_empty():
+		print("CARAVANWALK none")
+		get_tree().quit()
+		return
+	var h: float = float(c.len) * 0.3 / WTowns.CARAVAN_SPEED / DAY_SECONDS * 24.0
+	clock = float(c.out) + h
+	var at := towns.caravan_pos(c, towns.caravan_along(c))
+	player.place(at + Vector3(6, 1.0, 0), 0.0)
+	await get_tree().create_timer(2.0).timeout
+	var a0 := towns.caravan_along(c)
+	var spin0: float = (towns._wheels[0] as Node3D).rotation.x
+	var walk0: float = (towns._carters[0] as Figure).walk
+	await get_tree().create_timer(3.0).timeout
+	var a1 := towns.caravan_along(c)
+	var spin: float = (towns._wheels[0] as Node3D).rotation.x - spin0
+	var walk: float = (towns._carters[0] as Figure).walk - walk0
+	var stride: float = (towns._carters[0] as Figure).stride
+	# The wheels roll the road's distance: turned (in radians) by what it went over the wheel's radius
+	var rolled := absf(spin * WTowns.WHEEL_R - (a1 - a0)) < 0.5
+	var feet := 0.0
+	for f in towns._carters:
+		var gp: Vector3 = (f as Node3D).global_position
+		feet = maxf(feet, absf(gp.y - terrain.height_at(gp.x, gp.z)))
+	var wheels := 0.0
+	for wh in towns._wheels:
+		var wp: Vector3 = (wh as Node3D).global_position
+		wheels = maxf(wheels, absf(wp.y - WTowns.WHEEL_R - terrain.height_at(wp.x, wp.z)))
+	print("CARAVANWALK went=%.1f spin=%.2f rolled=%s walk=%.2f stride=%.2f feet=%.3f wheels=%.3f" % [a1 - a0, spin, rolled, walk, stride, feet, wheels])
+	get_tree().quit()
