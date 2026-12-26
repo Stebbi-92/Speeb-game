@@ -120,7 +120,7 @@ var _act_len := 0.0       ## how long its one-off (a swing, a shot) runs, for th
 const FORMS := {"unlit_gun": "ugun", "unlit_blade": "ublade", "unlit_brute": "ubrute", "unlit_mark": "umark", "unlit_flame": "uflame",
 	"hollow": "hhollow", "drowned": "hdrowned", "colossus": "hcolossus",
 	"saltbone": "sbones", "saltrifle": "srifle", "deacon": "udeacon", "warden": "uwarden", "knight": "uknight",
-	"vigil": "uvigil", "wisp": "ewisp", "stranger": "ucoat"}
+	"vigil": "uvigil", "wisp": "ewisp", "stranger": "ucoat", "draugr": "ddraugr"}
 ## Kin drawn in code with a form of their own
 const VARIANT_FORMS := {"tunnel_unlit": "utunnel"}
 var _anim_dt := 0.0
