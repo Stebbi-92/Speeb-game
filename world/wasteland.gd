@@ -3997,6 +3997,7 @@ func _light_spec(spec: Dictionary, left := -1.0) -> void:
 			player.set("on_break", false)
 			shared("_w_cig", [Net.me(), false]))
 		smoking.stubbed.connect(func(at: Vector3): smokeways.drop_stub(at, smoking.spec))
+		smoking.drew.connect(smokeways.nic.on_draw)
 	smoking.light(player, spec, left)
 	smokeways.on_lit()
 	shared("_w_cig", [Net.me(), true])
@@ -4356,6 +4357,9 @@ func smoke_journal() -> String:
 	var leaves: Array = WSmokeWays.LEAVES.keys().filter(func(l): return (sm.get("kinds", []) as Array).has(WSmokeWays.LEAVES[l]))
 	if not leaves.is_empty():
 		t += " Leaves smoked: %d of %d." % [leaves.size(), WSmokeWays.LEAVES.size()]
+	var habit_line: String = smokeways.nic.journal_line()
+	if habit_line != "":
+		t += " " + habit_line
 	if (sm.get("blend", []) as Array).size() == 2:
 		var bk: String = smokeways.my_key()
 		var towns: int = (smokeways.brands.get(bk, {}).get("towns", {}) as Dictionary).size()

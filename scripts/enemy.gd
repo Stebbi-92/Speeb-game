@@ -158,11 +158,6 @@ func matter() -> String:
 ## Scanned bodies (CC-BY 4.0, see CREDITS): [model, height in metres, animation, pace the walk is made for (0: it stands),
 ## where the head is (up and forward, as parts of the height)]. The form keeps its base's ways; only the body is new.
 const SCANS := {
-	# Its own "Walk" staggers in place; it walks, runs and stands on clips baked from Nerd Survivor
-	# (tools/make_scan_moves.sh)
-	"gaunt": ["res://assets/models/foes/horror_monster/horror_monster.glb", 2.3, "moves/Walk", 1.1, Vector2(0.88, 0.05),
-		{"own_head": true, "moves": "res://assets/models/foes/horror_monster/gaunt_moves.res", "idle": "moves/Idle", "run": ["moves/Run", 3.0],
-		"lift": 0.048}],   # its stored bounds reach under its feet: set up to them (measured)
 	# The great ones' own bodies (CC-BY 4.0, see CREDITS.md), each with its own head (the Speeb heads once worn
 	# on their necks read as stuck on):
 	# [file, height at size 1, walking clip, walking pace, head (height, forward) as parts of its height,
@@ -232,18 +227,6 @@ const SCANS := {
 		"hits": [["capsule", 0.33, Vector3(-0.33, 0.68, -0.3), Vector3(-0.33, 0.68, 1.0)], ["capsule", 0.14, Vector3(-0.38, 0.95, 1.0), Vector3(-0.43, 1.22, 1.3)],
 			["sphere", 0.15, Vector3(-0.45, 1.28, 1.4)], ["box", Vector3(1.2, 0.9, 1.1), Vector3(-0.35, 1.45, 0.25)],
 			["box", Vector3(0.7, 0.3, 1.2), Vector3(-0.33, 0.27, 0.45)], ["capsule", 0.12, Vector3(-0.2, 0.26, -0.45), Vector3(0.3, 0.22, -2.1)]]}],
-	# The Draugr: "Cursed Undead Soldier Rig" by DM-913, sword in hand. It came with only its slash; it walks, runs
-	# and stands by Nerd Survivor's (HighPolyDensity), baked onto its own bones (moves: tools/bake_draugr_moves.gd).
-	# Its rest is a low crouch, so 1.12 of height there stands 2 m tall as it walks. Set over its middle (shift,
-	# in parts of its height: its rest is measured with the sword held out); its head shot is sized to its own head
-	# (weak_k). Struck on its body, head (reaching forward for its run), left arm, sword arm and hilt, and legs
-	"draugr": ["res://assets/models/foes/draugr/draugr_cursedsoldier.glb", 1.12, "moves/Walk", 0.9, Vector2(1.21, 0.0),
-		{"own_head": true, "bone": "Head_47", "idle": "moves/Idle", "run": ["moves/Run", 2.3], "moves": "res://assets/models/foes/draugr/draugr_moves.res",
-		"strike": ["Slash", 0.95], "bone_bounds": true, "shift": Vector3(-0.14, 0, 0.128), "tint": Color(0.62, 0.72, 0.8),
-		"head_off": Vector3(0, 0.045, 0.013), "weak_k": 0.34,
-		"hits": [["capsule", 0.21, Vector3(0, 1.08, -0.05), Vector3(0, 1.52, 0.04)], ["capsule", 0.15, Vector3(0, 1.9, 0.0), Vector3(0, 1.87, 0.2)],
-			["box", Vector3(0.22, 0.8, 0.5), Vector3(0.31, 1.2, -0.02)], ["box", Vector3(0.46, 0.9, 0.7), Vector3(-0.43, 1.15, 0.05)],
-			["box", Vector3(0.4, 0.83, 0.8), Vector3(0.02, 0.535, 0.03)]]}],
 }
 static var _scan_bounds := {}
 
@@ -321,6 +304,9 @@ const KINDS := {
 ## The kind of harm now being dealt. Set by whatever deals it, just before it does.
 static var harm_kind := ""
 static var harm_head := false    ## the blow is a head shot: it goes over any plate
+## Every form has a quarter more health since rounds keep their real energy at range (0.45): gunfire at
+## middle range hits harder than it did. Blades, blasts and fire are a quarter harder too, so only guns change.
+const HP_K := 1.25
 static var harm_pierce := 1.0    ## the load's bite on plate: above 1 goes through, below 1 is stopped more
 static var harm_heavy := false   ## the blow is a heavy, wound-up one: it breaks a foe's footing twice as fast
 static var harm_arm := ""        ## the arm the blow came from, where it matters (the far arms)
@@ -504,7 +490,7 @@ func setup(c: String, k: String, lvl: Level) -> LesserSpeeb:
 		spec = KINDS[k].duplicate(true)
 		for key in VARIANTS[variant]:
 			spec[key] = VARIANTS[variant][key]
-	hp = spec.hp * Game.difficulty_scale("hp")
+	hp = spec.hp * Game.difficulty_scale("hp") * HP_K
 	if boss != "":
 		hp *= WCrowd.boss(lvl) if Game.wasteland else 1.0 + 0.6 * maxi(0, lvl.targets().size() - 1)
 	max_hp = hp
@@ -581,7 +567,7 @@ func _ready() -> void:
 			_fb.muzzle.get_parent().visible = false
 		head.visible = false
 		if _scan:
-			# A scanned body of its own (the draugr): the kind's body still keeps its ways, unseen
+			# A scanned body of its own: the kind's body still keeps its ways, unseen
 			_fb.visible = false
 		else:
 			head.position.y = float(spec.head_y)
@@ -625,7 +611,7 @@ func _ready() -> void:
 		level.sfx("great_roar", 6, global_position, 0.9)
 		level.sfx("horror_deep", 0, global_position, 0.8)
 	elif kind == "elite":
-		level.sfx("roar", 2, global_position, 0.9)
+		level.sfx(_voiced("roar"), 2, global_position, 0.9)
 	elif kind == "saucer":
 		var hum := AudioStreamPlayer3D.new()
 		var st = load("res://assets/audio/saucer_hum.ogg").duplicate()
@@ -681,8 +667,89 @@ func _box_scream(vol: float) -> void:
 const HUMAN_CRIES := ["unlit_death", "pain_human", "hollow_death"]
 
 func _cry(sound: String, vol := 0.0, human := false) -> void:
+	sound = _voiced(sound)
+	if sound == "":
+		return   # this one has no voice for it
 	var pitch: float = (clampf(1.0 / spec.size, 0.6, 1.7) if not human else 1.0) * randf_range(0.85, 1.15) * (1.0 if not human else 0.97)
+	if VOICE.has(_voice_key()):
+		pitch = clampf(pitch, 0.8, 1.25)   # its own voice was made at its own size: only a little of the body's pitch
 	level.sfx(sound, vol, global_position, pitch)
+
+
+## The far forms and the sea's things in voices of their own (tools/make_mob_voices.py; 2026-12-26). Each had
+## borrowed its base form's cries: a Nykur shrieked like an Ash Stalker, the Grey Wyrm was silent until it
+## hissed as it died. "swap" turns a base form's cry into its own ("" silences it); "last" is its last cry;
+## "idle" is a sound it makes on its own while a pilgrim is near: [sound, dB, least s, most s, reach m];
+## "rise" is the Gaunt standing up out of the ash; "gather" replaces the three hummed notes before fire.
+## Keyed by variant first, then kind (so the Weed Eel and Bell-Wound are not heard as the Grey Wyrm).
+const VOICE := {
+	"gaunt": {"swap": {"growl": "gaunt_shriek", "shriek": "gaunt_shriek", "screech": "gaunt_shriek", "pain_beast": "gaunt_shriek"},
+		"last": "gaunt_death", "idle": ["gaunt_click", -2.0, 2.5, 5.0, 14.0], "rise": "gaunt_rise"},
+	"draugr": {"swap": {"growl": "draugr_moan", "troll": "draugr_moan"}, "last": "draugr_death",
+		"idle": ["draugr_moan", -2.0, 6.0, 11.0, 24.0]},
+	"nykur": {"swap": {"growl": "nykur_snort", "shriek": "nykur_scream", "death_shriek": "nykur_death", "pain_beast": "nykur_snort"},
+		"last": "nykur_death", "idle": ["nykur_snort", -3.0, 4.0, 8.0, 18.0]},
+	"kulshedra": {"swap": {"roar": "kulshedra_roar", "growl": "kulshedra_hiss", "pain_beast": "", "saucer_hum": "kulshedra_hiss"},
+		"last": "kulshedra_death", "gather": "kulshedra_hiss"},
+	"bloater": {"swap": {"growl": "sack_moan"}, "idle": ["sack_slosh", 0.0, 1.2, 2.4, 12.0], "moan": "sack_moan"},
+	"weed_eel": {"swap": {"growl": "eel_hiss", "hiss": "eel_hiss", "pain_beast": "eel_hiss"}, "last": "eel_hiss",
+		"idle": ["eel_hiss", -3.0, 3.0, 6.0, 14.0]},
+	"bellwound": {"swap": {"growl": "bellwound_toll", "hiss": "bellwound_death", "pain_beast": ""}, "last": "bellwound_death",
+		"idle": ["bellwound_toll", 4.0, 9.0, 15.0, 90.0]},
+	"serpent": {"swap": {"growl": "wyrm_chorus", "hiss": "wyrm_death", "pain_beast": ""}, "last": "wyrm_death",
+		"idle": ["wyrm_chorus", 0.0, 7.0, 13.0, 50.0]},
+	"lampeater": {"swap": {"growl": "lampeater_bellow", "pain_beast": ""}, "last": "lampeater_bellow",
+		"idle": ["lampeater_bellow", 4.0, 9.0, 16.0, 80.0]},
+}
+static var voices_heard := {}   ## (for the check) its own sounds heard, by sound
+
+func _voice_key() -> String:
+	return variant if VOICE.has(variant) else kind
+
+
+## A cry in this one's own voice, if it has one for it (a family's member, growl_1, counts as growl).
+func _voiced(sound: String) -> String:
+	var v: Dictionary = VOICE.get(_voice_key(), {})
+	if v.is_empty():
+		return sound
+	var root := sound
+	if root.length() > 2 and root.substr(root.length() - 2, 1) == "_" and root.right(1).is_valid_int():
+		root = root.substr(0, root.length() - 2)
+	var out: String = v.get("swap", {}).get(root, sound)
+	if out != sound and out != "":
+		voices_heard[out] = int(voices_heard.get(out, 0)) + 1
+	return out
+
+
+var _idle_cd := -1.0
+var _was_buried := 0.0
+
+## Its own sounds made unasked, near a pilgrim (each machine its own), and the Gaunt's rising.
+func _voice_tick(delta: float, dist: float) -> void:
+	var v: Dictionary = VOICE.get(_voice_key(), {})
+	if v.is_empty():
+		return
+	if v.has("rise"):
+		if _was_buried > 0.5 and _buried <= 0.5 and dist < 30.0:
+			_cry_own(str(v.rise), 2.0)
+		_was_buried = _buried
+	if not v.has("idle"):
+		return
+	var idle: Array = v.idle
+	if _idle_cd < 0.0:
+		_idle_cd = randf_range(0.5, float(idle[3]))   # not all at once when a band appears
+	_idle_cd -= delta
+	if _idle_cd <= 0.0:
+		_idle_cd = randf_range(float(idle[2]), float(idle[3]))
+		if dist < float(idle[4]) and _buried < 0.5:
+			# the Ember Sack's moan now and then among its sloshing: the oil-taster still in it
+			var snd: String = str(v.moan) if v.has("moan") and randf() < 0.3 else str(idle[0])
+			_cry_own(snd, float(idle[1]))
+
+
+func _cry_own(sound: String, vol: float) -> void:
+	voices_heard[sound] = int(voices_heard.get(sound, 0)) + 1
+	level.sfx(sound, vol, global_position, randf_range(0.92, 1.08))
 
 
 
@@ -972,6 +1039,7 @@ func _physics_tick(delta: float) -> void:
 		return
 	_attack_cd -= delta
 	_cry_cd -= delta
+	_voice_tick(delta, dist)
 	if kind == "unseen":
 		_unseen_noise(delta, dist)
 	# The forms scream as they close on him; a Box Cat screams high and loud the whole way in
@@ -987,7 +1055,7 @@ func _physics_tick(delta: float) -> void:
 				_cry("chitter", -4)
 				_cry_cd = randf_range(1.5, 3.5)
 			"elite":
-				level.sfx("roar", 0, global_position, randf_range(0.85, 1.05))
+				level.sfx(_voiced("roar"), 0, global_position, randf_range(0.85, 1.05))
 				_cry_cd = randf_range(7.0, 11.0)
 			"spitter":
 				_cry("growl_%d" % (randi() % 3), -2)
@@ -1960,9 +2028,10 @@ func _build_cat() -> void:
 	head.position = Vector3(0, 0.15 * s, 0.55 * s)
 	head.scale = Vector3.ONE * 0.72
 	var torso: Node3D
-	var drawn: String = SCULPT_OF.get(kind, "")
+	var drawn: String = VARIANT_SCULPT.get(variant, SCULPT_OF.get(kind, ""))
 	if drawn != "" and SculptForm.ready_for(drawn):
-		torso = _sculpt_body(s, drawn)   # drawn in code (SculptForm): its own body, hide and paint
+		# drawn in code (SculptForm): its own body, hide and paint
+		torso = _sculpt_body(s, drawn)
 		if kind == "brute" and spec.get("trait", "") != "stampede":
 			_make_load.call_deferred()   # the hauler's load behind it
 	else:
@@ -2052,8 +2121,10 @@ func _build_flyer(k: String) -> void:
 var _sculpt: SculptForm
 var _tick_dt := 0.0   ## the time this think covered (summed when far, slowed with the foes' time), for its legs
 const SCULPT_K := {"stalker": 1.12, "hauler": 0.82, "crawler": 1.15, "howler": 1.0, "lurker": 1.12, "lion": 0.78, "idol": 0.95,
-	"choir": 1.25, "mote": 1.6, "mite": 1.5, "aweaver": .8, "gharrow": 1.0, "uunseen": .85}    ## each form's size to the lesser's
+	"choir": 1.25, "mote": 1.6, "mite": 1.5, "aweaver": .8, "gharrow": 1.0, "uunseen": .85, "ggaunt": 1.0}    ## each form's size to the lesser's
 ## The cat-bodied kinds drawn in code, and their forms (the crawler is built in _build_spider)
+## Kin with a form of their own in place of their kind's (the Gaunt, a lurker in its ways)
+const VARIANT_SCULPT := {"gaunt": "ggaunt"}
 const SCULPT_OF := {"rusher": "stalker", "brute": "hauler", "howler": "howler", "lurker": "lurker", "elite": "lion", "idol": "idol"}
 var _act_t := 0.0       ## a form's own act playing out (a howler's scream, a lion's breath, an idol's hand to its face): seconds left
 var _act_total := 1.0
@@ -2546,6 +2617,8 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 	if boss == "" and harm_arm == "war_pick":
 		_stagger = maxf(_stagger, 0.6)   # ice iron: a lesser form freezes where it stands, a moment
 	var raw := amount   # what a puppet sends on: the host weighs weakness, plate and guard itself
+	if not harm_kind in ["bullet", "shot"]:
+		amount *= HP_K   # the quarter more health is met only by gunfire: blades, blasts and fire bite as before
 	if harm_kind != "" and boss == "":
 		# A blunt blow is a blade's to a form that has no word on blunt harm
 		var hk := harm_kind
@@ -2676,10 +2749,14 @@ func _gather_spit(p: Node3D, fan: bool) -> void:
 	elif kind == "spitter":
 		_sculpt_act(t / 0.7)   # the choir hums its three notes, then spits
 	_flash = maxf(_flash, 0.6)
-	for n in 3:   # three notes, rising
-		get_tree().create_timer(t * n / 3.0, false).timeout.connect(func():
-			if is_instance_valid(self) and _alive:
-				level.sfx("saucer_hum", -6 + n, global_position, 1.3 + 0.18 * n))
+	var own_gather: String = VOICE.get(_voice_key(), {}).get("gather", "")
+	if own_gather != "":
+		_cry_own(own_gather, 0.0)   # the Kulshedra draws her fire in through her teeth
+	else:
+		for n in 3:   # three notes, rising
+			get_tree().create_timer(t * n / 3.0, false).timeout.connect(func():
+				if is_instance_valid(self) and _alive:
+					level.sfx("saucer_hum", -6 + n, global_position, 1.3 + 0.18 * n))
 	get_tree().create_timer(t, false).timeout.connect(func():
 		_spit_wind = 0.0
 		if not is_instance_valid(self) or not _alive or _stagger > 0.0 or not is_instance_valid(p) or hidden:
@@ -2880,6 +2957,97 @@ func bleed(from_dir: Vector3, amount: float) -> void:
 			_splat(hit.position, hit.normal, d, c, clampf(0.6 + amount * 0.03, 0.6, 1.6) * maxf(1.0, r * 1.3))
 
 
+static var exit_sprays := 0   ## (for the tests)
+static var _spray_ms: Array[int] = []   ## when the last sprays were made, so a held minigun does not flood the frame
+const SPRAY_FAST := 300.0   ## a round leaving the body faster than this (m/s) throws a spray out of the exit wound
+const SPRAY_MAX := 10       ## at most this many sprays a second
+
+## A round has come out of this body at `at`, going along d at speed v: if it left fast, it throws a jet of
+## blood out of the exit wound, a cone of drops and mist along its line, and a stain on what stands behind.
+func exit_spray(at: Vector3, d: Vector3, v: float) -> void:
+	if Net.dedicated or not is_inside_tree() or v < SPRAY_FAST or kind == "saucer":
+		return
+	var now := Time.get_ticks_msec()
+	while not _spray_ms.is_empty() and now - _spray_ms[0] > 1000:
+		_spray_ms.pop_front()
+	if _spray_ms.size() >= SPRAY_MAX:
+		return
+	_spray_ms.append(now)
+	exit_sprays += 1
+	d = d.normalized()
+	if not Game.blood:
+		level.puff(at, d)
+		return
+	var c: Color = BLOOD.get(kind, Color(0.3, 0.015, 0.01))
+	var k := clampf((v - SPRAY_FAST) / 500.0, 0.0, 1.0)   # 300 m/s: a short jet; a rifle's 800: a long one
+	var jet := CPUParticles3D.new()
+	jet.one_shot = true
+	jet.emitting = false
+	jet.amount = int(lerpf(14.0, 34.0, k))
+	jet.lifetime = 0.8
+	jet.explosiveness = 0.95
+	jet.direction = d
+	jet.spread = lerpf(16.0, 8.0, k)
+	jet.initial_velocity_min = lerpf(3.0, 7.0, k)
+	jet.initial_velocity_max = lerpf(7.0, 16.0, k)
+	jet.damping_min = 1.0
+	jet.damping_max = 3.0
+	jet.gravity = Vector3(0, -9.8, 0)
+	jet.scale_amount_min = 0.4
+	jet.scale_amount_max = 1.4
+	jet.color = c
+	var q := QuadMesh.new()
+	q.size = Vector2(0.04, 0.04)
+	q.material = _blood_mat("drop")
+	jet.mesh = q
+	jet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mist := CPUParticles3D.new()
+	mist.one_shot = true
+	mist.emitting = false
+	mist.amount = 8
+	mist.lifetime = 0.6
+	mist.explosiveness = 1.0
+	mist.direction = d
+	mist.spread = 12.0
+	mist.initial_velocity_min = lerpf(2.0, 4.0, k)
+	mist.initial_velocity_max = lerpf(4.0, 9.0, k)
+	mist.damping_min = 6.0
+	mist.damping_max = 9.0
+	mist.gravity = Vector3(0, -0.6, 0)
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.3))
+	grow.add_point(Vector2(1, 2.0))
+	mist.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(c, 0.7))
+	fade.set_color(1, Color(c, 0.0))
+	mist.color_ramp = fade
+	var mq := QuadMesh.new()
+	mq.size = Vector2(0.3, 0.3)
+	mq.material = _blood_mat("mist")
+	mist.mesh = mq
+	mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for fx in [jet, mist]:
+		level.add_child(fx)
+		fx.global_position = at
+		fx.emitting = true
+		get_tree().create_timer(1.2, false).timeout.connect(fx.queue_free)
+	# Thrown onto what stands behind, within reach of the jet: a long stain running the way the round went
+	var space := get_world_3d().direct_space_state
+	var reach := lerpf(2.5, 6.0, k)
+	var q2 := PhysicsRayQueryParameters3D.create(at, at + d * reach, 1)
+	var wall := space.intersect_ray(q2)
+	if not wall.is_empty():
+		var n: Vector3 = wall.normal
+		var way: Vector3 = d if absf(n.y) > 0.6 else Vector3.UP.slide(n).normalized() * 0.3 - Vector3.UP
+		_splat(wall.position, n, way, c, lerpf(0.8, 1.6, k))
+	else:
+		var g := at + d * reach * 0.6
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(g + Vector3(0, 2, 0), g - Vector3(0, 6, 0), 1))
+		if not hit.is_empty():
+			_splat(hit.position, hit.normal, d, c, lerpf(0.8, 1.5, k))
+
+
 ## A stain laid on a surface (normal n), its throw running along `way`; it dries and fades after a while.
 func _splat(pos: Vector3, n: Vector3, way: Vector3, c: Color, size: float) -> void:
 	var dec := Decal.new()
@@ -3005,6 +3173,11 @@ func _last_cry() -> void:
 	if _last_word():
 		return
 	var c: String = LAST_CRY.get(kind, "")
+	var own: String = VOICE.get(_voice_key(), {}).get("last", "")
+	if own != "":
+		last_cries[own] = int(last_cries.get(own, 0)) + 1
+		_cry_own(own, -3.0)
+		return
 	if c == "":
 		return
 	last_cries[c] = int(last_cries.get(c, 0)) + 1
@@ -3466,7 +3639,9 @@ func net_apply(st: Array) -> void:
 	if st.size() > 10:
 		if st[9] and _wind <= 0.0 and kind in TELL_SOUND:
 			# A friend's machine hears the tell too (the host gathers it; the sound is each machine's own)
-			level.sfx(str(TELL_SOUND[kind][0]), float(TELL_SOUND[kind][1]), global_position, float(TELL_SOUND[kind][2]))
+			var tell := _voiced(str(TELL_SOUND[kind][0]))
+			if tell != "":
+				level.sfx(tell, float(TELL_SOUND[kind][1]), global_position, float(TELL_SOUND[kind][2]) if tell == str(TELL_SOUND[kind][0]) else 1.0)
 		_wind = 0.3 if st[9] else 0.0
 		_stagger = 0.3 if st[10] else 0.0
 	if st.size() > 12 and str(st[12]) != "" and champion == "":
@@ -3530,6 +3705,8 @@ func _puppet_tick(delta: float) -> void:
 			leg.pivot.rotation.x = maxf(0.0, cos(ph)) * amp * -0.6
 	_cry_cd -= delta
 	var dist := global_position.distance_to(level.player.global_position)
+	if not level.combat_frozen:
+		_voice_tick(delta, dist)
 	if _cry_cd <= 0.0 and dist < 16.0 and not level.combat_frozen and kind != "unseen":
 		_cry_cd = randf_range(3.5, 7.0)
 		match kind:
@@ -3538,7 +3715,7 @@ func _puppet_tick(delta: float) -> void:
 			"mite":
 				_cry("chitter", -4)
 			"elite":
-				level.sfx("roar", 0, global_position, randf_range(0.85, 1.05))
+				level.sfx(_voiced("roar"), 0, global_position, randf_range(0.85, 1.05))
 			"spitter":
 				_cry("growl_%d" % (randi() % 3), -2)
 			"spider":
