@@ -1471,6 +1471,72 @@ func debug_snapclient() -> void:
 
 
 ## Testing aid (host): once a newcomer's world has come, a gunman fires a few rounds close beside them.
+## Testing aid (host): the Long Day games at Cinderwick today, for a guest to run. Once the guest's run is in,
+## dusk pays the prize. (The guest's half is debug_festguest.)
+func debug_festhost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	print("FESTHOST up")
+	while Net.players.size() < 2:
+		await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(4.0).timeout
+	var d: int = WWeather.SEASON_DAYS * 2 + 1   # (a turn of the season: the games are set on it, whatever its own festival)
+	shared("_w_dawn", [d])
+	await get_tree().create_timer(1.0).timeout
+	festivals.cur = {"day": d, "town": "cinderwick", "kind": 1, "done": [], "runs": {}, "paid": false, "over": false, "lanterns": 0}
+	festivals.sync()
+	print("FESTHOST ready day=%d" % d)
+	for t in 150:
+		await get_tree().create_timer(1.0).timeout
+		if (festivals.cur.runs as Dictionary).size() >= 1:
+			var unpaid: bool = not bool(festivals.cur.paid)
+			festivals.close()
+			print("FESTHOST ran=%s unpaid_before_dusk=%s paid=%s" % [(festivals.cur.runs as Dictionary).keys(), unpaid, bool(festivals.cur.paid)])
+			await get_tree().create_timer(15.0).timeout
+			break
+	get_tree().quit()
+
+
+## Testing aid (guest): at the host's games, the keeper is at the fire; the guest asks, runs the four posts and
+## comes back, and is given the standing and the prize.
+func debug_festguest() -> void:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 150000 and not (ready_world and festivals.active() and str(festivals.cur.get("town", "")) == "cinderwick"):
+		await get_tree().create_timer(0.5).timeout
+	if not festivals.active():
+		print("FESTGUEST ready=%s active=false" % ready_world)
+		get_tree().quit()
+		return
+	dev.god = true
+	player.place(gpos(WPlaces.spos("cinderwick")) + Vector3(0, 0.5, 14), 0.0)
+	festivals._scene_t = 0.0
+	festivals.local_tick(0.6)
+	var gp: String = WFestivals.giver("cinderwick")
+	var kp: Vector3 = people[gp].pos
+	var at_fire: bool = festivals._scene != null and Vector2(kp.x, kp.z).distance_to(WPlaces.spos("cinderwick")) < 6.0
+	var opts: Array = festivals.talk_options(gp)
+	var asked: bool = opts.size() == 1 and str(opts[0][0]) == "I will run the posts."
+	var rep0 := int(rep.get("cinderwick", 0))
+	var r0: int = inv.count("fittings_rare") + inv.count("fittings_fine")
+	if asked:
+		opts[0][1].call()
+		for p in festivals.posts():
+			player.place((p as Vector3) + Vector3(0, 0.5, 0), 0.0)
+			festivals.local_tick(9.0)
+		player.place(festivals.centre() + Vector3(2, 0.5, 2), 0.0)
+		festivals.local_tick(9.0)
+	var kept := false
+	var prize := false
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 40000 and not (kept and prize):
+		await get_tree().create_timer(0.5).timeout
+		kept = festivals.did(bed_name()) and int(rep.get("cinderwick", 0)) == rep0 + 1
+		prize = inv.count("fittings_rare") + inv.count("fittings_fine") == r0 + 1
+	print("FESTGUEST ready=true keeper=%s at_fire=%s asked=%s kept=%s prize=%s" % [gp, at_fire, asked, kept, prize])
+	get_tree().quit()
+
+
 func debug_foegunhost() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
@@ -11494,7 +11560,7 @@ func debug_festivals() -> void:
 	_w_dawn(day)
 	festivals.host_tick(1.0)
 	var not_yet: bool = festivals.cur.is_empty()
-	var ok := {"announced": true, "valid": true, "whatnow": true, "marked": true, "scene": true, "folk": true, "cleared": true, "rotation": true, "paid": true, "once": true, "card": true}
+	var ok := {"announced": true, "valid": true, "whatnow": true, "marked": true, "scene": true, "folk": true, "cleared": true, "rotation": true, "paid": true, "once": true, "card": true, "keeper": true}
 	var rewards := {}
 	for turn in 4:
 		var eve: int = WWeather.SEASON_DAYS * (turn + 1)
@@ -11542,6 +11608,18 @@ func debug_festivals() -> void:
 		ok.folk = ok.folk and sc != null and sc.get_children().filter(func(n): return n is WTownsfolk).size() == 4
 		strip.call()
 		var gp: String = WFestivals.giver(host)
+		var kp0: Vector3 = festivals._moved.get("pos", people[gp].pos)
+		# The keeper stands by the fire for the day, and the gathered folk send one to them by name
+		var kp: Vector3 = people[gp].pos
+		ok.keeper = ok.keeper and Vector2(kp.x, kp.z).distance_to(WPlaces.spos(host)) < 6.0 and festivals.goal(player.global_position).at == kp
+		var fk: Array = sc.get_children().filter(func(n): return n is WTownsfolk) if sc != null else []
+		ok.keeper = ok.keeper and not fk.is_empty() and (fk[0] as WTownsfolk).on_talk.is_valid() and str((fk[0] as WTownsfolk).on_talk.call()).contains(str(WPlaces.PEOPLE[gp].name))
+		# The day's one thing is pinned at the top of the keeper's talk, never folded away
+		if kind == 1:
+			ui.open_dialogue(gp)
+			await get_tree().process_frame
+			ok.keeper = ok.keeper and ui.talk_lines().any(func(l): return str(l[0]) == "I will run the posts.")
+			ui.close_all()
 		var rep0 := int(rep.get(host, 0))
 		var reps0 := {}
 		for k in keep:
@@ -11601,9 +11679,44 @@ func debug_festivals() -> void:
 		festivals.local_tick(0.6)
 		await get_tree().process_frame
 		var gone: bool = festivals._scene == null and bool(festivals.cur.over) and not festivals.active()
+		gone = gone and people[gp].pos == kp0 and festivals._moved.is_empty()
 		if kind == 2:
 			gone = gone and get_children().filter(func(n): return n is CPUParticles3D).size() > parts0
 		ok.cleared = ok.cleared and gone
+	# Every town: its keeper comes to the fire on the day, offers the games there, and goes back at dusk
+	var save_fest: Dictionary = festivals.to_data()
+	var towns_ok: Array = []
+	var towns_bad: Array = []
+	day = WWeather.SEASON_DAYS * 6 + 1
+	clock = 12.0
+	_w_dawn(day)
+	for k in WPlaces.SETTLEMENTS:
+		var gp: String = WFestivals.giver(k)
+		if gp == "" or not people.has(gp):
+			towns_bad.append(k + ":none")
+			continue
+		var home: Vector3 = people[gp].pos
+		festivals.cur = {"day": day, "town": k, "kind": 1, "done": [], "runs": {}, "paid": false, "over": false, "lanterns": 0}
+		player.place(gpos(WPlaces.spos(k)) + Vector3(0, 0.5, 14), 0.0)
+		festivals._scene_t = 0.0
+		festivals.local_tick(0.6)
+		var kp: Vector3 = people[gp].pos
+		var near: bool = Vector2(kp.x, kp.z).distance_to(WPlaces.spos(k)) < 6.0
+		var offers: bool = festivals.talk_options(gp).any(func(o): return str(o[0]) == "I will run the posts.")
+		festivals.cur.over = true
+		festivals._scene_t = 0.0
+		festivals.local_tick(0.6)
+		var back: bool = people[gp].pos == home
+		if near and offers and back:
+			towns_ok.append(k)
+		else:
+			towns_bad.append("%s:near=%s,offers=%s,back=%s" % [k, near, offers, back])
+	festivals.from_data(save_fest)
+	clock = weather.dusk() + 0.2
+	_w_nightfall(day)
+	ok.towns = towns_bad.is_empty()
+	print("FESTIVALS towns ok=%d/%d bad=%s" % [towns_ok.size(), WPlaces.SETTLEMENTS.size(), towns_bad])
+	day = WWeather.SEASON_DAYS * 4 + 1
 	# The record and the journal
 	var kept_n: int = festivals.kept_count()
 	var record: bool = festivals.record(hosts[0]).begins_with("Kept here: ") and festivals.panel_lines(hosts[0]).any(func(l): return str(l[0]).begins_with("Kept here: "))
@@ -11642,6 +11755,7 @@ func debug_festivals() -> void:
 	print("FESTIVALS %s" % " ".join(bits))
 	print("FESTIVALS not_yet=%s announced=%s valid=%s rotation=%s hosts=%s whatnow=%s marked=%s scene=%s folk=%s cleared=%s" % [not_yet, ok.announced, ok.valid, ok.rotation, ",".join(hosts), ok.whatnow, ok.marked, ok.scene, ok.folk, ok.cleared])
 	print("FESTIVALS paid=%s once=%s card=%s kept_n=%d record=%s journal=%s kept=%s old=%s fallback=%s" % [ok.paid, ok.once, ok.card, kept_n, record, journal, kept, old, fallback])
+	print("FESTIVALS keeper=%s towns=%s" % [ok.keeper, ok.towns])
 	print("FESTIVALS all=%s" % all_ok)
 	get_tree().quit()
 
@@ -19562,8 +19676,7 @@ func debug_formhits() -> void:
 
 
 ## Testing aid: words over people's heads. A line heard in a recorded voice is not written over the speaker
-## unless "Words over people's heads" is on (off by default); a murmured line always is. A hawker's cry
-## in a recorded voice (a stand-in clip, tools/voices/fake_clips.py, if one is there) leaves no bubble.
+## unless "Words over people's heads" is on (off by default); a murmured line always is.
 func debug_speechtext() -> void:
 	while not ready_world:
 		await get_tree().create_timer(0.5).timeout
@@ -19580,4 +19693,80 @@ func debug_speechtext() -> void:
 	v.free()
 	Game.speech_text = was
 	print("SPEECHTEXT default_off=%s heard_hidden=%s heard_shown=%s murmur_shown=%s" % [Game.speech_text == false, heard_hidden, heard_shown, murmur_shown])
+	get_tree().quit()
+
+
+## Old gear (0.43): broken down at a workbench for half its makings (smelted iron back as scrap), melted down at
+## a furnace (the iron back as it went in), and anything but an errand thrown away for good, on a second click.
+func debug_recycle() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	ui.debug_bench = false
+	# What breaks down, and what does not
+	var kinds_ok: bool = not Items.makings("pick").is_empty() and not Items.makings("iron_helm").is_empty() \
+		and Items.makings("stew").is_empty() and Items.makings("bar_iron").is_empty() and Items.makings("red_ore").is_empty()
+	# Half the makings, rounded down: never more than went in
+	var fair := true
+	for id in ["pick", "hatchet", "prybar", "hood", "iron_helm", "salt_plate", "clockwork", "lighter"]:
+		var m := Items.makings(id)
+		if m.is_empty():
+			continue
+		var put := 0
+		for k in m.cost:
+			put += int(m.cost[k])
+		for fz in [false, true]:
+			var back := 0
+			for b in Items.break_yield(id, 1, fz):
+				back += int(b[1])
+			if back <= 0 or back > put:
+				fair = false
+	var bench_pick: Array = Items.break_yield("pick", 1, false)    # wood 4, bar iron 2 -> 2 wood, 1 scrap
+	var furn_pick: Array = Items.break_yield("pick", 1, true)      # -> 2 wood, 1 bar iron
+	var bench_ok: bool = bench_pick == [["wood", 2], ["scrap", 1]]
+	var furn_ok: bool = furn_pick == [["wood", 2], ["bar_iron", 1]]
+	# Away from a bench and a furnace: the pack says where, and breaking does nothing
+	for i in inv.slots.size():
+		inv.slots[i] = null
+	inv.add("pick", 1)
+	inv.add("iron_helm", 1)
+	inv.add("scrap", 5)
+	ui.open_inventory("pack")
+	await get_tree().create_timer(0.3).timeout
+	var at := func(id: String) -> int:
+		for i in inv.slots.size():
+			if inv.slots[i] != null and inv.slots[i].id == id:
+				return i
+		return -1
+	ui._break_down(at.call("pick"), 1)
+	var away_ok: bool = inv.count("pick") == 1 and inv.count("wood") == 0
+	# At the playtest bench (a bench and a furnace both): the pick melts down, its iron back as bar iron
+	ui.debug_bench = true
+	var wood0 := inv.count("wood")
+	var bar0 := inv.count("bar_iron")
+	ui._break_down(at.call("pick"), 1)
+	var broke: bool = inv.count("pick") == 0 and inv.count("wood") == wood0 + 2 and inv.count("bar_iron") == bar0 + 1
+	# The pack screen offers it, and throwing away waits for the second click
+	ui._sel = at.call("iron_helm")
+	ui._redraw_now()
+	var offered := false
+	var toss_btn: Button = null
+	for b in ui._panel.find_children("*", "Button", true, false):
+		if str(b.text).begins_with("Melt down") or str(b.text).begins_with("Break down"):
+			offered = true
+		if str(b.text) == "Throw away":
+			toss_btn = b
+	var helm_i: int = at.call("iron_helm")
+	var tossed := false
+	if toss_btn != null:
+		toss_btn.pressed.emit()
+		await get_tree().create_timer(0.1).timeout
+		var still: bool = inv.count("iron_helm") == 1
+		ui._toss(helm_i, 1)
+		tossed = still and inv.count("iron_helm") == 0
+	# Errands cannot be thrown away
+	inv.add("ketil_letter", 1)
+	ui._toss(at.call("ketil_letter"), 1)
+	var errand_kept: bool = inv.count("ketil_letter") == 1
+	print("RECYCLE kinds=%s fair=%s bench=%s furnace=%s away=%s broke=%s offered=%s tossed=%s errand=%s" % [kinds_ok, fair, bench_ok, furn_ok, away_ok, broke, offered, tossed, errand_kept])
+	ui.debug_bench = false
 	get_tree().quit()

@@ -585,6 +585,53 @@ static func stack_of(id: String) -> int:
 	return int(info(id).stack)
 
 
+## Breaking things down (0.43): made gear taken apart at a workbench or a furnace gives back half of
+## what it was made from, rounded down. Smelted iron comes back as it went in only at a furnace, where
+## it is melted down; at a bench each piece of it comes back as one scrap.
+const BREAK_KINDS := ["tool", "wear", "part", "boat"]
+const BREAK_IDS := ["lighter", "lighter_bone", "cig_case", "clockwork"]
+const SMELTED := ["bar_iron", "red_iron", "ice_iron", "tempered"]
+
+
+## What one of a thing was made from, as {"cost": {...}, "n": how many one making gives}, or {} when it
+## was never made (found, bought, or not taken apart).
+static func makings(id: String) -> Dictionary:
+	var kind: String = str(info(id).get("kind", ""))
+	if not (kind in BREAK_KINDS or id in BREAK_IDS):
+		return {}
+	if WArms.WEAR.has(id):
+		return {"cost": WArms.WEAR[id].cost, "n": 1}
+	for r in RECIPES:
+		if r.id == id:
+			return {"cost": r.cost, "n": int(r.n)}
+	return {}
+
+
+## What breaking down q of a thing gives: an [id, n] list. At a furnace smelted iron melts back down;
+## elsewhere it comes back as scrap. Always something, so a thing is never broken for nothing.
+static func break_yield(id: String, q: int, furnace: bool) -> Array:
+	var m := makings(id)
+	if m.is_empty() or q <= 0:
+		return []
+	var got := {}
+	var most := ""
+	for k in m.cost:
+		var c: int = int(m.cost[k])
+		if most == "" or c > int(m.cost[most]):
+			most = k
+		var back: int = c * q / (2 * maxi(1, int(m.n)))
+		if back <= 0:
+			continue
+		var to: String = k if furnace or not k in SMELTED else "scrap"
+		got[to] = int(got.get(to, 0)) + back
+	if got.is_empty():
+		got[most if furnace or not most in SMELTED else "scrap"] = 1
+	var out: Array = []
+	for k in got:
+		out.append([k, got[k]])
+	return out
+
+
 static func cost_text(cost: Dictionary) -> String:
 	var parts: Array = []
 	for k in cost:
