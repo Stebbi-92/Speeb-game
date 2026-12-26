@@ -171,14 +171,14 @@ health (the player's own), through `Arms.blast_harm`:
 - **For the anatomy work.** `Arms.overpressure_kpa(kind, d)` gives the peak kPa. Each body a real burst harms carries
   meta `blast_kpa` while `deal` runs, so `hurt()` can turn it into lung, gut and eardrum wounds.
 
-Mean harm in the open (the player's own grenade hurts them 0.3x of this, as before):
+Rough mean harm in the open (fragment counts capped at the mean, not drawn) (the player's own grenade hurts them 0.3x of this, as before):
 
 | Distance | Frag before | Frag now (wave) | Rocket before | Rocket now (wave) |
 |---|---|---|---|---|
-| 1 m | 137 | 300 (45) | 148 | 298 (96) |
-| 2 m | 125 | 245 (9) | 131 | 213 (24) |
-| 3 m | 112 | 229 (3) | 113 | 157 (10) |
-| 5 m | 68 | 95 (0) | 49 | 50 (3) |
+| 1 m | 137 | 298 (45) | 148 | 298 (96) |
+| 2 m | 125 | 250 (9) | 131 | 213 (24) |
+| 3 m | 112 | 232 (3) | 113 | 157 (10) |
+| 5 m | 68 | 92 (0) | 49 | 50 (3) |
 | 7 m | 22 | 43 (0) | 13 | 21 (0) |
 | 10 m | 11 | 18 (0) | 6 | 8 (0) |
 | 15 m | 5 | 6 (0) | 3 | 3 (0) |
