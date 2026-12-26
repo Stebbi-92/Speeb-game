@@ -408,33 +408,55 @@ func to_data() -> Dictionary:
 		"fed_to": fed_to, "home": home, "born": born}
 
 
-var _paw_t := 0.0
 var _paw_n := 0
+var _paw_clip := ""       ## the clip whose feet were last looked at, and how far through it (0..1) it was then
+var _paw_ph := 0.0
+var _paw_at := Vector3.ZERO   ## (testing aid) where the last paw came down, and its bone
+var _paw_bone := -1
 ## How loud its paws are, over the walk/trot/gallop levels below. The sound is placed at the cat, and
 ## so close to the rider it is heard at full strength (+3 dB past its level), where the player's own
 ## steps are a flat -12..-15: this sets the paws under the rider's own feet and the guns (was 0, too loud).
 ## How far they carry is in Level._reach ("step_": fading from 15 m, gone by 35 m).
 const PAW_DB := -10.0
 
-## Its paws on the ground: soft and heavy, quicker at a trot, and at the gallop the four come close
-## together, a beat to each bound. Heard by all, and by the rider most.
-func _paws(delta: float, g: String) -> void:
-	if g == "Cat_Idle" or not is_inside_tree():
-		_paw_t = 0.0
+## Its paws on the ground: each heard as that paw of the body shown comes down (read from its clip, see Footfall),
+## so they keep time with the legs at every gait and pace. Heard by all, and by the rider most; a friend's cat
+## under them steps by its own clip here, and so is heard in time too.
+func _paws(_delta: float, g: String) -> void:
+	if g == "Cat_Idle" or not is_inside_tree() or _anim.current_animation == "":
+		_paw_clip = ""
 		return
-	_paw_t += _speed * delta
-	var stride := 1.0 if g == "Cat_Walk" else (1.5 if g == "Cat_Trot" else 0.9)
-	if g == "Cat_Gallop_Run" and _paw_n % 4 == 3:
-		stride = 2.6   # the leap between bounds
-	if _paw_t < stride:
+	var clip := _anim.current_animation
+	var an := _anim.get_animation(clip)
+	var ph := fposmod(_anim.current_animation_position / maxf(an.length, 1e-4), 1.0)
+	if clip != _paw_clip:
+		_paw_clip = clip   # (a new gait: its feet are counted from here)
+		_paw_ph = ph
 		return
-	_paw_t = 0.0
+	for f in Footfall.crossed(Footfall.plants(_skel, _anim, clip), _paw_ph, ph):
+		_paw_bone = f[0]
+		paw_down(f[1], (_skel.global_transform * _skel.get_bone_global_pose(f[0])).origin)
+	_paw_ph = ph
+
+
+## One paw set down (hind or fore), heard where it lands. A body that steps its own legs (one drawn in code)
+## calls this as each foot meets the ground instead of the clip being read.
+func paw_down(hind := false, at := Vector3.INF) -> void:
+	# (a friend's cat has no world of its own given it: it is heard through the level it stands in)
+	var lv = w if w != null else (Game.main.level if Game.main else null)
+	if not is_inside_tree() or lv == null:
+		return
 	_paw_n += 1
+	_paw_at = global_position if at == Vector3.INF else at
+	var mine := ridden and not puppet   # under you: heard most
 	var ground := "sand"
-	if ridden and w.player and w.player.has_method("_ground"):
-		ground = w.player._ground()
-	var loud := -15.0 if g == "Cat_Walk" else (-12.0 if g == "Cat_Trot" else -9.0)
-	if ridden:
+	if mine and lv.player and lv.player.has_method("_ground"):
+		ground = lv.player._ground()
+	# (each paw is its own sound now, four to a stride where there was one to a metre: a little softer each)
+	var loud := -17.0 if _gait == "Cat_Walk" else (-14.0 if _gait == "Cat_Trot" else -10.0)
+	if mine:
 		loud += 2.0
+	if not hind:
+		loud -= 1.5   # the fore paws come down lighter than the hind, which push
 	loud += PAW_DB
-	w.sfx("step_" + ground, loud, global_position, randf_range(0.66, 0.76))
+	lv.sfx("step_" + ground, loud, _paw_at, randf_range(0.66, 0.72) if hind else randf_range(0.7, 0.76))

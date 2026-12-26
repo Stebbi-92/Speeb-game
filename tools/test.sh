@@ -98,7 +98,7 @@ check saddle    debug_saddle   "SADDLE riding=true blocked=true down=true target
 check knightwalk debug_knightwalk "KNIGHTWALK knight=(0\.[5-9]|1\.[0-9])[0-9] warden=(0\.[5-9]|1\.[0-9])[0-9]"
 check slidesight debug_slidesight "SLIDESIGHT on_slide=[2-9][0-9]* bare_slide=[0-9]+ rides=true"
 check townsafe debug_townsafe "TOWNSAFE low=true held=true out=true raised=true"
-check paws     debug_paws     "PAWS ridden=true walk=[4-9] gallop=(1[5-9]|2[0-9])"
+check paws     debug_paws     "PAWS all=true" "PAWS .*own:Walk.*own:Trot.*own:Gallop_Run.*friend:Gallop_Run"
 check barter   debug_barter   "BARTER asked=true traded=true once=true coat=true"
 check rollown  debug_rollown  "ROLLOWN grew=true recipes=\\[true, true\\] made=7 seed=true"
 check smokekey  debug_smokekey 'SMOKEKEY key=O tap=true wheel=true ids=\["out", "signal", "ring", "roll:cigarettes"\] out=true rolled=true offers=true took=true once=true none=true waits=true/true' 'SMOKEKEY centred=true sizes=\["2560x1440", "1920x1080", "2133x1200", "1422x800"\]'
