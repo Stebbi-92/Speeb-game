@@ -2953,7 +2953,7 @@ func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 		var quiet := parts.size() > 2
 		if g.mode == "flame":
 			# Their flamethrower roars where they stand for as long as it keeps coming
-			Arms.flame_jet(self, a + b * 0.9 - Vector3(0, 0.25, 0), b, true)
+			Arms.flame_jet(self, a + b * 0.9 - Vector3(0, 0.25, 0), b, true)   # one breath in three is sent: each spans three
 			if av and is_instance_valid(av):
 				var fs: AudioStreamPlayer3D = av.get_node_or_null("FlameRoar")
 				if fs == null:
@@ -2962,7 +2962,7 @@ func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 					fs.stream = Arms.flame_loop()
 					fs.unit_size = 10
 					fs.max_distance = 70.0
-					fs.volume_db = Arms.FLAME_DB + 3.0
+					fs.volume_db = Arms.FLAME_DB
 					fs.bus = Game.bus_of("flame")
 					av.add_child(fs)
 				if not fs.playing:

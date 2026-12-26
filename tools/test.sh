@@ -296,7 +296,7 @@ check builtground debug_builtground "BUILTGROUND node_gone=true tree_gone=true r
 check storeys    debug_storeys  "STOREYS stacked=true capped=true walls=12/12 roofed=true balcony=true upper=[0-9]+ footed=0 snug=true saved=true moved=true held=true"
 check buildstyles debug_buildstyles "BUILDSTYLES fresh=true learned=true kept=true styled=6/6 snug=true tip=true restyled=true barred=true up=true made=12/12 .* saved=true meshes=([0-9]+)/\\1"
 check slotdrag   debug_slotdrag "SLOTDRAG clicked=true dragged=true"
-check flamer     debug_flamer   "FLAMER roaring=true quiet_after=true particles=true"
+check flamer     debug_flamer   "FLAMER roaring=true quiet_after=true particles=true" "FLAMER lit=true dark_after=true dark_swapped=true"
 check firetouch  debug_firetouch "FIRETOUCH beside_ok=true hurt=true burning=true still=true out=true pool=true"
 check firepool   debug_firepool "FIREPOOL burst=0\.[0-9]+ on_ground=true reach=4\.[0-9] burning=true harmed=true gave_way=true live=0 left=2 foe_cool=true"
 check coast      debug_coast    "COAST gen=4 bays=[1-9] wet=\[\] shore_varies=true"
