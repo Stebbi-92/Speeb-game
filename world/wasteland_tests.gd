@@ -3991,7 +3991,7 @@ func debug_wings() -> void:
 			break
 		var gp: Vector3 = e.global_position
 		var h: float = gp.y - terrain.height_at(gp.x, gp.z)
-		var clip: String = e._scan_anim.current_animation if e._scan_anim else "-"
+		var clip: String = e._scan_anim.current_animation if e._scan_anim else ("Fly" if e._sculpt and e._sculpt.gait == "glide" else "-")   # (drawn: her glide)
 		var d := Vector2(gp.x - player.global_position.x, gp.z - player.global_position.z).length()
 		took = took or e._wing > 0.0
 		high = maxf(high, h)
@@ -19930,7 +19930,7 @@ func debug_formhits() -> void:
 	_debug_open()
 	await get_tree().create_timer(0.5).timeout
 	var kinds := ["rusher", "brute", "howler", "lurker", "elite", "idol", "spider", "unlit_gun", "unlit_brute", "deacon", "warden",
-		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit", "ash_weaver", "harrow", "unseen", "gaunt", "draugr", "nykur"]
+		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit", "ash_weaver", "harrow", "unseen", "gaunt", "draugr", "nykur", "kulshedra"]
 	var missed := []
 	var n := 0
 	for k in kinds:
