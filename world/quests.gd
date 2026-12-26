@@ -886,7 +886,10 @@ func keep_why(crate_id: String) -> String:
 ## (Host, each second) the Salt Keep's keeper rises when someone comes near; the Basalt Keep's fire draws the
 ## dark up the hill by night while someone keeps it.
 func keep_tick() -> void:
-	if not Net.authority() or w == null or not w.ready_world or not quests.has("main"):
+	if not Net.authority() or w == null or not w.ready_world:
+		return
+	watch_tick()
+	if not quests.has("main"):
 		return
 	var q: Dictionary = quests.main
 	if q.state != "active" or step_of(q).get("t", "") != "books":
@@ -910,6 +913,68 @@ func keep_tick() -> void:
 				if w.night and _pilgrim_near(k.pos, HOLD_R):
 					_keep_t[land] = 4.0
 					_hold_wave(k)
+
+
+# ------------------------------------------------------------------ a town's wall kept by night (a "watch" with "at")
+# A town's own ground is safe by night (its watch, and further with the warden's lamps up), so the night's walkers
+# are never sent there, and at Saint Hesk's Crossing that ground reaches past the whole of what a watch counted:
+# "The Wall of Hesk" could not be kept at all (review, part 5). The town's watch step now brings its own: while a
+# pilgrim stands the wall by night, a few of the land's forms come in at a time from just past the safe ground,
+# and every form put down out to WATCH_PAST beyond it counts.
+
+const WATCH_PAST := 40.0     ## paces past a town's safe ground (watch and lamps) that still count for its wall
+const WATCH_EVERY := 12.0    ## seconds between those that come at the wall while a pilgrim stands it
+const WATCH_AT_ONCE := 5     ## the most of them up at once
+var _watch_t := {}           ## (host) town -> seconds until the next come
+
+## How far from a town's centre its wall's kills count (and a pilgrim stands it): past its safe ground.
+static func watch_reach(k: String) -> float:
+	var s: Dictionary = WPlaces.SETTLEMENTS.get(k, {})
+	return float(s.get("radius", 30.0)) + Wasteland.TOWN_SAFE + WTowns.LAMPS_REACH + WATCH_PAST
+
+
+## (Host, each second) For every town watch under way by night with a pilgrim at the wall: two of the land's
+## forms come in from the dark beyond the safe ground, on the side that pilgrim stands, now and then.
+func watch_tick() -> void:
+	if not w.night:
+		return
+	var towns := {}
+	for q in active():
+		var s := step_of(q)
+		if s.get("t", "") == "watch" and s.has("at") and not s.has("ruin") and WPlaces.SETTLEMENTS.has(str(s.at)):
+			towns[str(s.at)] = true
+	for k in towns:
+		_watch_t[k] = float(_watch_t.get(k, 0.0)) - 1.0
+		if float(_watch_t[k]) > 0.0:
+			continue
+		var c: Vector3 = w.gpos(WPlaces.spos(k))
+		var reach := watch_reach(k)
+		var who = null
+		for t in w.targets():
+			if Vector2(t.global_position.x, t.global_position.z).distance_to(Vector2(c.x, c.z)) < reach:
+				who = t
+				break
+		if who == null:
+			continue
+		_watch_t[k] = WATCH_EVERY
+		var up: int = w.enemies.filter(func(e): return is_instance_valid(e) and e.is_alive() and e.has_meta("wall") and str(e.get_meta("wall")) == k).size()
+		if up >= WATCH_AT_ONCE:
+			continue
+		var dir := Vector2(who.global_position.x - c.x, who.global_position.z - c.z)
+		dir = (dir.normalized() if dir.length() > 1.0 else Vector2.RIGHT).rotated(randf_range(-0.6, 0.6))
+		var out := float(WPlaces.SETTLEMENTS[k].radius) + Wasteland.TOWN_SAFE + WTowns.LAMPS_REACH + 10.0
+		var at2 := Vector2(c.x, c.z) + dir * out
+		var at := Vector3(at2.x, w.terrain.height_at(at2.x, at2.y), at2.y)
+		var roster: Array = w.forms_at(at).filter(func(f): return not f in ["saucer", "unseen", "elite", "box_cat", "harrow", "stranger"] and not LesserSpeeb.BOSSES.has(f))
+		if roster.is_empty():
+			continue
+		for i in mini(2, WATCH_AT_ONCE - up):
+			var e = w._spawn_near(str(roster[randi() % roster.size()]), at, 2.0, 10.0, true)
+			if e:
+				e.set_meta("raid", true)
+				e.set_meta("wall", k)
+				if e.has_method("seek"):
+					e.seek(who.global_position, 60.0)
 
 
 func _pilgrim_near(at: Vector3, r: float) -> bool:
@@ -1371,7 +1436,7 @@ func on_event(kind: String, data: Dictionary) -> void:
 						_progress(q.id, 1, int(s.n))
 				elif s.t == "watch" and w.night:
 					var wc = target_of(q)
-					if wc != null and Vector2(p.x, p.z).distance_to(Vector2(wc.x, wc.z)) < (50.0 if s.has("ruin") else 90.0):
+					if wc != null and Vector2(p.x, p.z).distance_to(Vector2(wc.x, wc.z)) < (50.0 if s.has("ruin") else watch_reach(str(s.get("at", "")))):
 						_progress(q.id, 1, int(s.n))
 		"move":
 			var p: Vector3 = data.pos
@@ -2106,7 +2171,16 @@ func _ruin_near(home: Vector2, rmin: float, rmax: float, rr: RandomNumberGenerat
 		if d > rmin and d < rmax and not WPlaces.NAMED_RUINS.has(r.id) and not r.has("rare"):
 			c.append(r)
 	if c.is_empty():
-		return w.ruins[rr.randi() % w.ruins.size()]
+		# None in the ring: the nearest fit one past it (it used to be any ruin in the world, named or rare, so a far
+		# camp's errand could point across the sea; review, part 5)
+		var best: Dictionary = {}
+		var bd := INF
+		for r in w.ruins:
+			var d := home.distance_to(Vector2(r.pos.x, r.pos.z))
+			if d > rmin * 0.5 and d < bd and not WPlaces.NAMED_RUINS.has(r.id) and not r.has("rare"):
+				bd = d
+				best = r
+		return best if not best.is_empty() else w.ruins[rr.randi() % w.ruins.size()]
 	return c[rr.randi() % c.size()]
 
 

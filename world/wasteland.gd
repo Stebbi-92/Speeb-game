@@ -1751,6 +1751,7 @@ func _beacon_touched(i: int) -> void:
 		return
 	var paid: Array = _pay_key(key)
 	if ember_by == Net.me():
+		_paid_out(i, paid)
 		shared("_rq_ember_kindle", [Net.me(), i, paid])
 		return
 	if inv.count("beacon_oil") <= 0:
@@ -1758,6 +1759,7 @@ func _beacon_touched(i: int) -> void:
 		hud.say("The bowl is cold and dry. It wants beacon oil, rendered in the old measure.", 4.5)
 		return
 	inv.take("beacon_oil", 1)
+	_paid_out(i, [["beacon_oil", 1]] + paid)
 	shared("_rq_kindle", [Net.me(), i, skills.vigil_mult(), paid])
 
 
@@ -1780,6 +1782,30 @@ const FRONT_VIGIL := 240.0   ## a vigil with a second front lasts at least this 
 const FRONT_CAP := 480.0     ## and a front is held after this long whatever is left of it
 var fronts := {}             ## host: vigil (beacon) -> {at, t, want, came, fought}
 var vigil_paid := {}         ## host: vigil (beacon) -> {by, items}: given back if the flame gutters
+## (each pilgrim) beacon -> {items, at, on}: the oil and key this pilgrim poured into a vigil still burning. A vigil
+## is not kept in a save, so a game closed (or a host gone) before it ends would lose them for good, and a key
+## (a heart, the Fleet Log, a trophy) may not come again: the pack is written with them still in it (review, part 5).
+var _my_paid := {}
+
+
+func _paid_out(i: int, items: Array) -> void:
+	_my_paid[i] = {"items": items.duplicate(true), "at": Time.get_ticks_msec(), "on": false}
+
+
+## The pack as it is kept: what is poured into a vigil still burning counts as still carried.
+func _pack_kept() -> Array:
+	var back: Array = []
+	for i in _my_paid:
+		if bool(_my_paid[i].on) and vigils.has(i):
+			back.append_array(_my_paid[i].items)
+	if back.is_empty():
+		return inv.to_data()
+	var pk := Inventory.new(inv.general_size())
+	pk.from_data(inv.to_data())
+	for it in back:
+		pk.add(str(it[0]), int(it[1]))
+	return pk.to_data()
+
 
 ## Host: which pilgrim a target is (the host's own player, or a friend's avatar).
 func pid_of(t: Node3D) -> int:
@@ -1868,6 +1894,11 @@ func _w_front(at: Vector3) -> void:
 ## The oil is poured and the flame taken; now the night comes for it, and the flame must be kept.
 func _w_vigil(i: int, t: float) -> void:
 	vigils[i] = t
+	if _my_paid.has(i):
+		if Time.get_ticks_msec() - int(_my_paid[i].at) < 15000:
+			_my_paid[i].on = true   # my oil and key are in this vigil
+		else:
+			_my_paid.erase(i)   # an old ask the host turned down (and gave back): this vigil is someone else's
 	var b: Dictionary = beacon_nodes[i]
 	b.flame.visible = true
 	b.flame.scale = Vector3.ONE * 0.3
@@ -1885,6 +1916,7 @@ func _w_vigil(i: int, t: float) -> void:
 ## who: the pilgrims the host credits (near the bowl as it caught, or fought at its front); null for the old reckoning.
 func _w_vigil_end(i: int, ok: bool, who = null) -> void:
 	vigils.erase(i)
+	_my_paid.erase(i)   # burned in, or given back by the host
 	if i == 8:
 		finale.end()
 	if ok:
@@ -11097,7 +11129,7 @@ func apply_world(d: Dictionary) -> void:
 
 func char_data() -> Dictionary:
 	return {
-		"v": SAVE_FORMAT, "made_by": game_version(), "inv": inv.to_data(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
+		"v": SAVE_FORMAT, "made_by": game_version(), "inv": _pack_kept(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had, "paid": steps_paid,
 		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved,

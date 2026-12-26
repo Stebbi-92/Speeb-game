@@ -21777,3 +21777,86 @@ func debug_newsounds() -> void:
 	print("NEWSOUNDS %s" % " ".join(counts))
 	print("NEWSOUNDS engine_loop=%s whistled=%s" % [looped, whistled])
 	get_tree().quit()
+
+
+## Testing aid (review part 5): a town's wall kept by night brings its own foes and counts out past its safe
+## ground (Hesk's reaches past the old 90 m); oil and a key poured into a burning vigil are still in the kept pack,
+## and not once it ends; a fight event whose foes could not rise is won by coming to it; a fellowship's standing
+## from a convoy is added wherever its pilgrim stands.
+func debug_review5() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	player.max_health = 100000.0
+	player.health = 100000.0
+	# The wall of Hesk by night
+	var k := "hesk"
+	var giver := WFestivals.giver(k)
+	var q := {"id": "qwall", "title": "The Wall of Hesk", "giver": giver, "at": k, "state": "active", "stage": 0, "have": 0, "kind": "watch",
+		"steps": [{"t": "watch", "at": k, "n": 3, "text": "x"}, {"t": "talk", "who": giver, "text": "y", "ask": "a", "say": "b"}], "reward": {}}
+	quests.quests[q.id] = q
+	clock = 23.0
+	night = true
+	var c: Vector3 = gpos(WPlaces.spos(k))
+	var stand: float = float(WPlaces.SETTLEMENTS[k].radius) + 20.0
+	var at := c + Vector3(stand, 0, 0)
+	player.place(Vector3(at.x, terrain.height_at(at.x, at.z) + 1.0, at.z), 0.0)
+	var old_reach := 90.0
+	var safe_stand: bool = safe_at(player.global_position)
+	var came := 0
+	for i in 40:
+		await get_tree().create_timer(0.5).timeout
+		quests.keep_tick()
+		came = enemies.filter(func(e): return is_instance_valid(e) and e.is_alive() and str(e.get_meta("wall", "")) == k).size()
+		if came > 0:
+			break
+	var far_kill := c + Vector3(stand + 25.0, 0, 0)
+	for i in 3:
+		quests.on_event("kill", {"pos": far_kill, "kind": "rusher"})
+	var counted := int(q.have)
+	quests.on_event("dawn", {})
+	await get_tree().create_timer(0.3).timeout
+	var held: bool = int(q.stage) == 1
+	quests.quests.erase(q.id)
+	for e in enemies.duplicate():
+		if is_instance_valid(e) and e.has_meta("wall"):
+			e.die(false)
+	clock = 12.0
+	night = false
+	# The pack kept while a vigil burns
+	var bi := 1
+	_paid_out(bi, [["beacon_oil", 1], ["fleet_log", 1]])
+	_w_vigil(bi, 90.0)
+	var kept_in: bool = _kept_has("fleet_log")
+	_w_vigil_end(bi, false)
+	var gone_after: bool = not _kept_has("fleet_log")
+	_my_paid[2] = {"items": [["fleet_log", 1]], "at": Time.get_ticks_msec() - 60000, "on": false}
+	_w_vigil(2, 90.0)
+	var stale_dropped: bool = not _kept_has("fleet_log") and not _my_paid.has(2)
+	vigils.erase(2)
+	for i in beacon_nodes.size():
+		_beacon_prompt(i)
+	# An event with no foes, won by coming to it
+	var ep := player.global_position + Vector3(10, 0, 0)
+	shared("_w_event_start", [9901, "swarm", ep])
+	events.active[9901].foes = []
+	events.host_tick(0.5)
+	var won_empty: bool = not events.active.has(9901)
+	# A convoy's standing, with the pilgrim far from it
+	var towns: Array = convoy_towns(ep)
+	var rep_ok := true
+	if not towns.is_empty():
+		var before := int(rep.get(str(towns[0]), 0))
+		shared("_w_event_start", [9902, "convoy", ep])
+		player.place(ep + Vector3(400, 30, 0), 0.0)
+		shared("_w_event_end", [9902, true, -1])
+		rep_ok = int(rep.get(str(towns[0]), 0)) == before + 1
+	print("REVIEW5 hesk_safe_stand=%s past_old=%s came=%s counted=%d held=%s kept_in=%s gone_after=%s stale=%s empty_won=%s convoy_rep=%s" % [
+		safe_stand, stand + 25.0 > old_reach, came > 0, counted, held, kept_in, gone_after, stale_dropped, won_empty, rep_ok])
+	get_tree().quit()
+
+
+func _kept_has(id: String) -> bool:
+	for s in _pack_kept():
+		if s != null and str(s[0]) == id:
+			return true
+	return false
