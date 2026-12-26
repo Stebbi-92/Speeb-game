@@ -2202,11 +2202,24 @@ func _recoil(s: Dictionary, kick: float, steady: float, heft: float) -> void:
 		var counter := Marksman.at(Marksman.COUNTER, r)
 		if fire_mode() == "burst":
 			counter = 1.0 - (1.0 - counter) * 0.85   # a burst is braced for before it starts
-		up *= lerpf(1.0, 0.45, later) * (1.0 - counter) * float(s.get("burst_k", 1.0)) * _held_climb()
+		# Only a practised hand gets the gun to settle into the shoulder after the first rounds; a green one never does
+		up *= lerpf(1.0, lerpf(0.95, 0.45, float(r) / 20.0), later) * (1.0 - counter) * float(s.get("burst_k", 1.0)) * _held_climb()
 		side *= lerpf(0.6, 1.2, later) * lerpf(1.6, 1.0, float(r) / 20.0)   # a loose grip lets it wander off sideways
 		_climb = minf(_climb + 0.1, CLIMB_MAX)
+		# ...and the gun bucks about in the hands, round by round, where no hand on a mouse can follow it: a walk of
+		# its own that the shots go with. A green hand's burst ends a metre or more off at 100 m; a master's
+		# stays on a man (Marksman.buck)
+		if not no_flinch:
+			var bk := float(kt[0]) * view * hold * Marksman.buck(r) * (0.7 if fire_mode() == "burst" else 1.0)
+			var walk := Vector2(randfn(0.0, bk * 0.8), randfn(0.0, bk * 0.6) + bk * 0.3) * 0.001
+			player.yaw += walk.x
+			player.pitch = minf(player.pitch + walk.y, 1.45)
+			_rec += walk * 0.5   # the hand brings half of it back; the rest you must drag back yourself
 	var pat := kick_pattern(g)
 	side *= float(pat[n % pat.size()]) * (0.5 if g == "pistol9" and _tech(3) else 1.0)
+	# No two kicks are alike in green hands: up to 40% more or less, shot by shot
+	if not no_flinch:
+		up *= 1.0 + randf_range(-0.4, 0.4) * (1.0 - float(r) / 20.0)
 	# A green grip on a handgun: the wrist gives (limp-wristing) and the gun kicks off line a little each shot
 	if c == "hand" and not no_flinch:
 		side += randf_range(-1.0, 1.0) * float(kt[1]) * view * hold * 0.8 * (1.0 - float(r) / 20.0)

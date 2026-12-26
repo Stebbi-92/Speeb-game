@@ -90,7 +90,15 @@ static func grip(rank: int, c: String) -> float:
 
 
 static func scatter(rank: int) -> float:
-	return lerpf(2.0, 0.6, float(clampi(rank, 0, 20)) / 20.0)
+	return lerpf(3.0, 0.6, float(clampi(rank, 0, 20)) / 20.0)
+
+
+## On full auto the gun bucks about in the hands round by round, a random walk the shots go with, as a share of
+## the gun's kick: 0.8 of it for a hand that has never fired, 0.1 at the top. A green hand cannot hold an
+## automatic on a man past a few metres; the Army found most soldiers' automatic fire from the shoulder wasted
+## beyond about 50 m, which is why its rifles fire bursts of three.
+static func buck(rank: int) -> float:
+	return lerpf(0.8, 0.1, float(clampi(rank, 0, 20)) / 20.0)
 
 
 ## Nerves: S = 1 + L * k(rank). L is 0 calm, 0.5 with foes about, 1 with one close, 1.5 hurt just now. (A real

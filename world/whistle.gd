@@ -3,6 +3,9 @@ extends RefCounted
 ## A two-fingered whistle, made in code (0.40): a short rising note, a breath, then a long one that climbs and
 ## falls away, the way one calls an animal home. A little breath under it, and a waver in the pitch, so it is
 ## a person whistling and not a tone.
+## The whistle (0.46) is now heard from three takes made with more detail (tools/make_sfx.py, whistle_1..3: the
+## breath rung through the lips, louder as it climbs, the hills answering); the code-made one below is kept for
+## a build without them.
 
 const RATE := 22050
 static var _stream: AudioStreamWAV
@@ -59,7 +62,8 @@ static func stream() -> AudioStreamWAV:
 ## Played from the pilgrim's own mouth, on the world bus.
 static func play(at: Node, vol_db := -6.0) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
-	p.stream = stream()
+	var takes: Array = Level.takes_of("whistle")
+	p.stream = takes[randi() % takes.size()] if not takes.is_empty() else stream()
 	p.volume_db = vol_db
 	p.pitch_scale = randf_range(0.96, 1.04)
 	p.bus = "World" if AudioServer.get_bus_index("World") >= 0 else "Master"
