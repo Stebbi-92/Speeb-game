@@ -21,6 +21,9 @@ var ph := 0.0                ## its gait's phase, 0..1
 var pace := 0.0              ## metres a second, from its owner
 var strike := -1.0           ## 0..1 through a pounce, or -1
 var dead := false            ## fallen: it holds its last pose and is drawn as itself, near or far
+var limp := false            ## its bones are Limp's for now (knocked out, or falling): not posed here, nor the crowd's
+var wound := Vector4.ZERO    ## how it carries its wounds: leg, back, arm, weak, each 0..1 (WoundPose)
+var wound_side := 1.0        ## the hurt side: -1 its left, 1 its right
 var posed := 0               ## (testing aid) how many times it has been posed
 var _turn := 0
 var aiming := false          ## (people) its weapon raised to fire, standing
@@ -1524,7 +1527,7 @@ func setup(k: String, size: float) -> SculptForm:
 
 ## Its gait by its pace (or a pounce), posed near; hidden and handed to the crowd far.
 func tick(delta: float) -> void:
-	if dead:
+	if dead or limp:
 		far = false
 		visible = true
 		return
@@ -1559,6 +1562,8 @@ func tick(delta: float) -> void:
 	var f: float = gt.f
 	if float(gt.v) > 0.0:
 		f *= clampf(pace / (float(gt.v) * scale.x), 0.45, 2.2)
+	if wound.x > 0.0:
+		f *= WoundPose.beat(self)
 	ph = fposmod(ph + delta * f, 1.0)
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var dist := cam.global_position.distance_to(global_position) if cam else 0.0
@@ -1588,6 +1593,8 @@ func tick(delta: float) -> void:
 		for l in _d.legs:
 			_feet.append([null, null])
 	pose_into(_d, strike if gait == "strike" else fposmod(ph + _off, 1.0), gait, _loc, _glob, toes, _fix, _way if gait != "stand" else Vector2(0, 1), stowed)
+	if wound != Vector4.ZERO:
+		WoundPose.pose(self)
 	for i in _loc.size():
 		skel.set_bone_pose_position(i, _loc[i].origin)
 		skel.set_bone_pose_rotation(i, Quaternion((_loc[i] as Transform3D).basis))
@@ -1601,6 +1608,8 @@ func _fix(li: int, toe: Vector3, down: bool, q: float) -> Vector3:
 		_feet[li] = [null, null]
 		return toe
 	var st: Array = _feet[li]
+	if wound != Vector4.ZERO:
+		toe = WoundPose.step(self, li, toe)
 	if down:
 		# (the ground is looked up once a foot a pose: where it is held, not where the stride would have put it)
 		var own: Vector3 = global_transform.affine_inverse() * (st[0] as Vector3) if st[0] != null else toe
