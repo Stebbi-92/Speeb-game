@@ -1465,6 +1465,72 @@ func debug_snapclient() -> void:
 
 
 ## Testing aid (host): once a newcomer's world has come, a gunman fires a few rounds close beside them.
+## Testing aid (host): the Long Day games at Cinderwick today, for a guest to run. Once the guest's run is in,
+## dusk pays the prize. (The guest's half is debug_festguest.)
+func debug_festhost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	print("FESTHOST up")
+	while Net.players.size() < 2:
+		await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(4.0).timeout
+	var d: int = WWeather.SEASON_DAYS * 2 + 1   # (a turn of the season: the games are set on it, whatever its own festival)
+	shared("_w_dawn", [d])
+	await get_tree().create_timer(1.0).timeout
+	festivals.cur = {"day": d, "town": "cinderwick", "kind": 1, "done": [], "runs": {}, "paid": false, "over": false, "lanterns": 0}
+	festivals.sync()
+	print("FESTHOST ready day=%d" % d)
+	for t in 150:
+		await get_tree().create_timer(1.0).timeout
+		if (festivals.cur.runs as Dictionary).size() >= 1:
+			var unpaid: bool = not bool(festivals.cur.paid)
+			festivals.close()
+			print("FESTHOST ran=%s unpaid_before_dusk=%s paid=%s" % [(festivals.cur.runs as Dictionary).keys(), unpaid, bool(festivals.cur.paid)])
+			await get_tree().create_timer(15.0).timeout
+			break
+	get_tree().quit()
+
+
+## Testing aid (guest): at the host's games, the keeper is at the fire; the guest asks, runs the four posts and
+## comes back, and is given the standing and the prize.
+func debug_festguest() -> void:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 150000 and not (ready_world and festivals.active() and str(festivals.cur.get("town", "")) == "cinderwick"):
+		await get_tree().create_timer(0.5).timeout
+	if not festivals.active():
+		print("FESTGUEST ready=%s active=false" % ready_world)
+		get_tree().quit()
+		return
+	dev.god = true
+	player.place(gpos(WPlaces.spos("cinderwick")) + Vector3(0, 0.5, 14), 0.0)
+	festivals._scene_t = 0.0
+	festivals.local_tick(0.6)
+	var gp: String = WFestivals.giver("cinderwick")
+	var kp: Vector3 = people[gp].pos
+	var at_fire: bool = festivals._scene != null and Vector2(kp.x, kp.z).distance_to(WPlaces.spos("cinderwick")) < 6.0
+	var opts: Array = festivals.talk_options(gp)
+	var asked: bool = opts.size() == 1 and str(opts[0][0]) == "I will run the posts."
+	var rep0 := int(rep.get("cinderwick", 0))
+	var r0: int = inv.count("fittings_rare") + inv.count("fittings_fine")
+	if asked:
+		opts[0][1].call()
+		for p in festivals.posts():
+			player.place((p as Vector3) + Vector3(0, 0.5, 0), 0.0)
+			festivals.local_tick(9.0)
+		player.place(festivals.centre() + Vector3(2, 0.5, 2), 0.0)
+		festivals.local_tick(9.0)
+	var kept := false
+	var prize := false
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 40000 and not (kept and prize):
+		await get_tree().create_timer(0.5).timeout
+		kept = festivals.did(bed_name()) and int(rep.get("cinderwick", 0)) == rep0 + 1
+		prize = inv.count("fittings_rare") + inv.count("fittings_fine") == r0 + 1
+	print("FESTGUEST ready=true keeper=%s at_fire=%s asked=%s kept=%s prize=%s" % [gp, at_fire, asked, kept, prize])
+	get_tree().quit()
+
+
 func debug_foegunhost() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
