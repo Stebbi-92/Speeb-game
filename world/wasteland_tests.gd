@@ -4860,7 +4860,7 @@ func debug_crowdnear() -> void:
 	WCrowd.fake_at = [at, at + Vector3(6, 0, 0), far, far + Vector3(4, 0, 0), far + Vector3(0, 0, 5), far + Vector3(3, 0, 3)]
 	var all6: int = WCrowd.count(self)
 	var e = spawn_at("rusher", at + Vector3(25, 1, 0))
-	var got: float = e.max_hp / (float(LesserSpeeb.KINDS.rusher.hp) * Game.difficulty_scale("hp"))
+	var got: float = e.max_hp / (float(LesserSpeeb.KINDS.rusher.hp) * Game.difficulty_scale("hp") * LesserSpeeb.HP_K)   # (every form a quarter more since 0.45)
 	var land: float = TIER_HP[tier_at(at + Vector3(25, 1, 0)) - 1] * vow_mult(at + Vector3(25, 1, 0), 1.3)
 	var two: bool = is_equal_approx(got / land, WCrowd.hp_near(self, at)) and is_equal_approx(WCrowd.hp_near(self, at), 1.0 + WCrowd.PER_HP)
 	e.die(false)
