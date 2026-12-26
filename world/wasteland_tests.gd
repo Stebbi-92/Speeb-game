@@ -796,8 +796,21 @@ func debug_flamer() -> void:
 		await get_tree().process_frame
 	var roaring: bool = wpn._flame_snd != null and wpn._flame_snd.playing and (wpn._flame_snd.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD
 	var parts := find_children("*", "CPUParticles3D", false, false).size() - smoke0
+	var lit := wpn._flash.light_energy > 1.0
 	await get_tree().create_timer(0.4).timeout
-	print("FLAMER roaring=%s quiet_after=%s particles=%s" % [roaring, not wpn._flame_snd.playing, parts >= 8])   # twelve jets and their smoke, less any other fire that burns out meanwhile
+	var dark_after := wpn._flash.light_energy == 0.0
+	var quiet_after := not wpn._flame_snd.playing
+	# Fired, then another gun drawn with the trigger still held: the roar and its glow do not come along
+	for k in 6:
+		wpn._cool = 0.0
+		wpn._try_fire()
+		await get_tree().process_frame
+	wpn.draw_gun(1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var dark_swapped := wpn._flash.light_energy == 0.0 and not wpn._flame_snd.playing
+	print("FLAMER roaring=%s quiet_after=%s particles=%s" % [roaring, quiet_after, parts >= 8])   # twelve jets and their smoke, less any other fire that burns out meanwhile
+	print("FLAMER lit=%s dark_after=%s dark_swapped=%s swapped=%s" % [lit, dark_after, dark_swapped, wpn.gun() != "flamer"])
 	get_tree().quit()
 
 
