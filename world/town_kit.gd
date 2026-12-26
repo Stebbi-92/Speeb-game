@@ -1296,8 +1296,9 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 		for cz in [-1.0, 1.0]:
 			if sty.corner == "posts":
 				m.cbox(Transform3D(Basis(), Vector3(cx * (xo - 0.06), H * 0.5 + 0.02, cz * (zo - 0.06))), Vector3(T * 0.5 + 0.14, H + 0.04, T * 0.5 + 0.14), 0.02, sty.corner_strip, rr.randf())
-			elif sty.corner == "none":
-				# the front and back walls' ends, closed in the wall's own picture, bonded round the corner
+			if sty.corner in ["none", "posts"]:
+				# the front and back walls' ends, closed in the wall's own picture, bonded round the corner (behind a
+				# post too: the post is thinner than the walls, and the open end left a slit of the room beside it)
 				var zi: float = cz * (D * 0.5 - T * 0.5)
 				var ze: float = cz * (D * 0.5 + T * 0.5)
 				var x: float = cx * xo

@@ -305,15 +305,26 @@ A town teaches the fellowship its way of building the first time the roads about
 
 ### Smelting (0.43)
 
-Iron that comes out of the ground must be smelted before it can be worked. Worked iron that people left behind does not (Stefan, 25 December; in game since PR 114).
+Iron that comes out of the ground must be smelted before it can be worked, and what is forged is forged from smelted iron. Worked salvage that people left behind is used as it is (Stefan, 25 December; in game since PR 114, timed smelting and bar iron since the follow-up).
 
-- **What is smelted:** red iron and ice iron. The scrap heaps of the Rust Dunes now give **red ore**, and the Frostmark's ground gives **ice ore**. Chests, caravans, traders, wanted notices, tales and land steps still give the worked iron, so a pilgrim who finds it ready never has to smelt.
-- **What is not:** scrap iron. It is iron from before the fall and is already worked ("better than anything dug since"), so the first hours run as before. Dome steel and the other far stuff are not smelted either.
-- **Charcoal:** deadwood burned down slow in a furnace. 3 deadwood make 2 charcoal. Smiths sell it too.
-- **The furnace:** a camp piece (12 stone, 4 deadwood, 450 health), open from the first rung so nobody is locked out. It burns charcoal and smelts: 1 red ore and 1 charcoal make 1 red iron; 1 ice ore and 2 charcoal make 1 ice iron. The Quiet Kiln's forge serves as a furnace for anyone, and Old Hal's first measure says so.
-- **The smith:** each smelt gives a smith one more iron.
+- **What is smelted:** red ore into red iron, ice ore into ice iron, and scrap into **bar iron**. The scrap heaps of the Rust Dunes give red ore, and the Frostmark's ground gives ice ore. Chests, caravans, traders, wanted notices, tales and land steps still give worked red and ice iron.
+- **Forged from bar iron:** blades (knife, machete, sword, sledge, glaive, battle axe, war-pick), plate and helms (iron helm, salt-crust plate, obsidian plate), iron barding, tool heads (pick, hatchet, pry bar), and heavy ironwork (anvil, iron stove, brazier, strongbox, bell frame, iron fence, iron walls). Tempered steel is folded at a furnace from bar iron, red iron and charcoal.
+- **Kept on scrap:** things put together from salvage: guns and gun parts, ammunition, grenades, gadgets, fittings, lamps, scrap plate ("iron from before the fall, hammered to fit") and the small iron in doors, pots and boots. So the first hours run as before.
+- **Charcoal:** deadwood burned down slow in a furnace. 3 deadwood make 2 charcoal. Smiths sell charcoal and bar iron.
+- **The furnace:** a camp piece (12 stone, 4 deadwood, 450 health), open from the first rung. It has its own screen: what it smelts down the left, and for the one chosen, the makings, the furnace drawn burning, and what comes out.
+- **Smelting takes time.** The makings are paid when the fire is lit, and the pieces come out one by one: charcoal about 100 seconds a batch, red iron and bar iron about 50, ice iron about 75, tempered steel about 100. The work stays in the furnace, goes on while the pilgrim is away or asleep, is kept in the save, and anyone may take out what is done. Raking it out early gives back the makings not yet smelted. A furnace glows while it works.
+- **Chests:** a furnace, a workbench or a cooking station draws on the chests within 12 paces of it, campfire or none, as a lit campfire draws on its base's chests.
+- **The smith:** each smelt of iron gives a smith one more (not charcoal or tempered steel).
 - **Cargo:** ore is cargo, like red iron, and does not pass a waystone.
-- **Older saves:** red iron and ice iron already carried or stored stay as they are and spend as before.
+- **Older saves:** iron, steel and arms already carried or stored stay as they are and spend as before.
+
+### Old gear: breaking down and throwing away (0.43)
+
+Old or unused things need not be carried forever (Stefan, 25 December).
+
+- **Breaking down:** made gear (tools, clothing, gun fittings, boats, lighters, cigarette cases and clockwork) can be taken apart at a workbench for half of what it was made from, rounded down, and never nothing. Food, medicine, smokes, materials and found things do not break down: they are sold or thrown away.
+- **Melting down:** at a furnace the same gear melts down, and its bar iron, red iron, ice iron and tempered steel come back as they went in. At a workbench each piece of smelted iron comes back as one scrap.
+- **Throwing away:** anything in the pack but an errand can be thrown away for good. The pack asks for a second click first. Dropping still leaves a satchel on the ground.
 
 ### Great ones and the trophy hall
 

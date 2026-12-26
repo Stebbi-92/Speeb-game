@@ -693,6 +693,9 @@ func _input(e: InputEvent) -> void:
 	elif not get_viewport().gui_get_focus_owner() is LineEdit and _panel_name == "pack" and _tab == "craft" and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and _rsel >= 0 and _rhere:
 		_make(Items.RECIPES[_rsel])
 		accept_event()
+	elif _panel_name == "furnace" and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		_smelt(1)
+		accept_event()
 	if w.builder.active and _panel == null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if e.is_action_pressed("fire"):
 			w.builder.place()
@@ -865,6 +868,8 @@ func _redraw_now() -> void:
 			_draw_dev()
 		"brew":
 			_draw_brew()
+		"furnace":
+			_draw_furnace()
 		"trade":
 			_draw_trade()
 		"planter":
@@ -908,6 +913,7 @@ func _process(_delta: float) -> void:
 			_clock.text += "\n" + wl
 	_compass.w = w
 	_compass.queue_redraw()
+	_furnace_tick(_delta)
 	_keys.visible = _panel == null and not w.builder.active
 	_refresh_keys()
 	stack_left()
@@ -1290,6 +1296,22 @@ func _draw_pack() -> void:
 	side.add_child(_action("Drop one", func(): _drop(_sel, 1)))
 	if n > 1:
 		side.add_child(_action("Drop all %d" % n, func(): _drop(_sel, n)))
+	# Old gear: broken down at a workbench or a furnace for half its makings, or thrown away for good
+	if not Items.makings(s.id).is_empty():
+		var furnace := at_furnace()
+		if furnace or at_bench():
+			var back := Items.break_yield(s.id, 1, furnace)
+			side.add_child(_action("%s  (%s)" % ["Melt down" if furnace else "Break down", _yield_text(back)], func(): _break_down(_sel, 1), "", GOLD))
+			if n > 1:
+				side.add_child(_action("%s all %d" % ["Melt down" if furnace else "Break down", n], func(): _break_down(_sel, n), "", GOLD))
+		else:
+			side.add_child(_wrap("At a workbench it can be broken down for half its makings, and at a furnace its iron melts back down.", 15, DIM, 330))
+	if info.kind != "quest":
+		var sel := _sel
+		if _toss_armed == sel:
+			side.add_child(_action("Throw it away for good?  Click again" if n == 1 else "Throw all %d away for good?  Click again" % n, func(): _toss(sel, n), "", Color(0.9, 0.45, 0.35)))
+		else:
+			side.add_child(_action("Throw away" if n == 1 else "Throw all %d away" % n, func(): _toss_armed = sel; _redraw(), "", DIM))
 	for id in _near_players():
 		side.add_child(_action("Give to %s" % Net.name_of(id), func(): _give_to(id, _sel, n), "", GOLD))
 		if n > 1:
@@ -1489,6 +1511,55 @@ func _drop(i: int, n: int) -> void:
 	w._drop_ms = Time.get_ticks_msec()
 	w.shared("_rq_satchel", [Net.me(), w.player.global_position + fwd * 1.2, [it], false])
 	w.hud.notify("Dropped %d %s." % [it[1], Items.iname(it[0])])
+
+
+var _toss_armed := -1   ## the pack place whose "Throw away" was clicked once, waiting for the second click
+
+
+## Breaks down n of what lies in pack place i, for half its makings (see Items.break_yield).
+func _break_down(i: int, n: int) -> void:
+	var s = w.inv.slots[i] if i >= 0 and i < w.inv.slots.size() else null
+	if s == null or Items.makings(s.id).is_empty():
+		return
+	var furnace := at_furnace()
+	if not furnace and not at_bench():
+		w.sfx("deny", -8)
+		return
+	var it = _take_from(i, n)
+	if it == null:
+		return
+	var back := Items.break_yield(it[0], it[1], furnace)
+	w.sfx("carve", -6)
+	w.hud.notify("%s %d %s." % ["Melted down" if furnace else "Broke down", it[1], Items.iname(it[0])])
+	w.give(back)
+	w.char_save_soon()
+	broken_down += int(it[1])
+	_redraw()
+
+
+var broken_down := 0   ## (for the tests)
+
+
+func _yield_text(back: Array) -> String:
+	var parts: Array = []
+	for b in back:
+		parts.append("%d %s" % [b[1], Items.iname(b[0])])
+	return ", ".join(parts)
+
+
+## Throws away n of what lies in pack place i, for good.
+func _toss(i: int, n: int) -> void:
+	_toss_armed = -1
+	var s = w.inv.slots[i] if i >= 0 and i < w.inv.slots.size() else null
+	if s == null or Items.info(s.id).kind == "quest":
+		return
+	var it = _take_from(i, n)
+	if it == null:
+		return
+	w.sfx("drop", -8)
+	w.hud.notify("Threw away %d %s." % [it[1], Items.iname(it[0])])
+	w.char_save_soon()
+	_redraw()
 
 
 func _give_to(id: int, i: int, n: int) -> void:
@@ -2447,9 +2518,9 @@ func _shot_line(g: String) -> Control:
 
 
 ## Standing at an armoury, where guns, blades and gun parts are made.
-## By a furnace, or at the Quiet Kiln, whose forge smelts for anyone: where ore is smelted and charcoal burned.
+## By a furnace: where ore is smelted and charcoal burned, over time, on the furnace's own screen.
 func at_furnace() -> bool:
-	return debug_bench or w.builder.at_station(w.player.global_position, ["furnace"]) or w.settlement_at(w.player.global_position) == "kiln"
+	return debug_bench or w.furnace_at(w.player.global_position) >= 0
 
 
 ## Whether a recipe can be made where the pilgrim stands: at a bench, a lit cooking station, a furnace, or by hand.
@@ -2931,6 +3002,7 @@ func _slot_dropped(d: Dictionary, g: GridContainer, bag: Inventory, to: int) -> 
 
 
 func _pack_click(i: int, right: bool) -> void:
+	_toss_armed = -1
 	var s = w.inv.slots[i]
 	if s == null:
 		_sel = -1
@@ -2997,6 +3069,8 @@ func _draw_craft() -> void:
 	top.add_child(_pill("Workbench", bench))
 	top.add_child(_pill("Cooking station", fire))
 	top.add_child(_pill("Furnace", furnace))
+	if furnace:
+		top.add_child(_chip("Open the furnace", false, func(): open_furnace()))
 	if chests > 0:
 		top.add_child(_pill("%d chest%s in reach" % [chests, "" if chests == 1 else "s"], true))
 	if w.trades.trade == "":
@@ -3028,7 +3102,7 @@ func _draw_craft() -> void:
 			continue
 		if not station_shows(r, bench, pot >= 0, furnace):
 			continue
-		var here: bool = made_here(r, bench, fire, furnace) and w.trades.can_make(r)
+		var here: bool = made_here(r, bench, fire, false) and w.trades.can_make(r)
 		var ok: bool = here and w.stock_has_all(w.trades.recipe_cost(r))
 		var grp := _make_group(r)
 		if ok:
@@ -3094,6 +3168,11 @@ func _draw_craft() -> void:
 		side.add_child(_wrap("Only a %s can make this. Ask a friend who keeps that trade." % w.trades.tname(rr.trade).to_lower(), 17, NO_C, 220))
 		return
 	if not chosen[1]:
+		if rr.get("furnace", false):
+			side.add_child(_wrap("Smelted at a furnace, and it takes time. Work the furnace to begin.", 17, NO_C, 220))
+			if furnace:
+				side.add_child(_secondary("Open the furnace", func(): open_furnace()))
+			return
 		side.add_child(_wrap("Made at a %s." % made_at(rr).to_lower(), 17, NO_C, 220))
 		return
 	var most := 99
@@ -3571,8 +3650,10 @@ func talk_menu() -> Dictionary:
 		m.pinned.append([o[0], said.call(o[1]), GOLD])
 	var offers: int = w.quests.offers_from(_talking).size()
 	m.work.append(["Have you any work for me?" + ("  (%d)" % offers if offers > 0 else ""), func(): _offers(), PALE])
-	for o in w.wanted.talk_options(at) + w.festivals.talk_options(_talking):
+	for o in w.wanted.talk_options(at):
 		m.work.append([o[0], said.call(o[1]), GOLD])
+	for o in w.festivals.talk_options(_talking):
+		m.pinned.append([o[0], said.call(o[1]), GOLD])   # (the day's one thing: never folded away)
 	for o in (w.towns.talk_options(_talking) if w.towns else []):
 		var g: String = o[2] if o.size() > 2 else "services"
 		m[g].append([o[0], said.call(o[1]), GOLD])
@@ -4731,6 +4812,254 @@ func _draw_brew() -> void:
 		now.append("%s, %d min" % [WAlchemy.EFFECTS[e].name, int(ceil(float(al.active[e]) / 60.0))])
 	if not now.is_empty():
 		_body.add_child(_label("Working now: " + ",  ".join(now), 17, GOLD))
+
+
+# ------------------------------------------------------------------ the furnace
+
+## The furnace's own screen: what it can smelt down the left; for the one chosen, what goes in (from the pack
+## and the chests about), the furnace itself, and what comes out. Smelting takes time: the makings go in, the
+## furnace burns, and the pieces come out one by one, to be taken out here (Wasteland.smelt_job).
+var _fsel := ""          ## the furnace recipe chosen (its id)
+var _fpid := -1          ## the furnace this screen was opened at
+var _fart: WFurnaceArt   ## the drawn furnace
+var furnace_smelts := 0  ## jobs begun on this screen (a testing aid)
+var _furnace_flare := -10.0   ## when a piece last came out, so the drawn furnace roars through a redraw
+var _fdone_seen := -1    ## pieces done when last drawn: the screen redraws as each comes out
+var _ftick := 0.0
+
+## The furnace's recipes, in the order of the work: charcoal first, then iron, then steel.
+static func furnace_recipes() -> Array:
+	var out: Array = []
+	for r in Items.RECIPES:
+		if r.get("furnace", false):
+			out.append(r)
+	return out
+
+
+## Real time for world hours, as a pilgrim would say it: "2 min", "40 s".
+static func real_time(hours: float) -> String:
+	var secs := int(ceil(hours * Wasteland.DAY_SECONDS / 24.0))
+	if secs >= 90:
+		return "%d min" % int(round(secs / 60.0))
+	return "%d s" % maxi(1, secs)
+
+
+func open_furnace() -> void:
+	_fpid = w.furnace_at(w.player.global_position)
+	if _fsel == "":
+		_fsel = "charcoal"
+	var j: Dictionary = w.smelt_job(_fpid)
+	if not j.is_empty():
+		_fsel = str(j.id)
+	_fdone_seen = -1
+	_open("furnace")
+
+
+func furnace_changed(pid: int) -> void:
+	if _panel_name == "furnace" and pid == _fpid:
+		_redraw()
+
+
+## While the furnace screen is open and the furnace works, it is redrawn now and then (the time left), and
+## at once when a piece comes out.
+func _furnace_tick(dt: float) -> void:
+	if _panel_name != "furnace" or _fpid < 0 or w.smelt_job(_fpid).is_empty():
+		return
+	_ftick -= dt
+	var done: int = w.smelt_done(_fpid)
+	if done != _fdone_seen or _ftick <= 0.0:
+		if _fdone_seen >= 0 and done > _fdone_seen:
+			_furnace_flare = Time.get_ticks_msec() / 1000.0
+			w.sfx("hit_metal", -14, null, 0.75)
+		_fdone_seen = done
+		_ftick = 1.0
+		_redraw()
+
+
+func _furnace_recipe() -> Dictionary:
+	for r in furnace_recipes():
+		if str(r.id) == _fsel:
+			return r
+	return furnace_recipes()[0]
+
+
+## How many times over the pilgrim can smelt this here, with what is carried and in the chests about.
+func _smelt_most(r: Dictionary) -> int:
+	if not w.trades.can_make(r):
+		return 0
+	var cost: Dictionary = w.trades.recipe_cost(r)
+	var most := 999
+	for k in cost:
+		most = mini(most, w.stock_count(k) / maxi(1, int(cost[k])))
+	return most
+
+
+## Put the makings for this many in, and light it: they are paid now, and the pieces come out over time.
+func _smelt(times: int) -> void:
+	var r := _furnace_recipe()
+	if _fpid < 0 or not w.pieces.has(_fpid) or not w.smelt_job(_fpid).is_empty() or _smelt_most(r) < 1:
+		w.sfx("deny", -8)
+		return
+	times = mini(times, _smelt_most(r))
+	var cost: Dictionary = w.trades.recipe_cost(r)
+	var all := {}
+	for k in cost:
+		all[k] = int(cost[k]) * times
+	if not w.stock_pay(all):
+		w.sfx("deny", -8)
+		return
+	var per: int = int(r.n) + w.skills.make_bonus(str(r.id)) + w.trades.bonus(r)
+	furnace_smelts += 1
+	_fdone_seen = 0
+	w.sfx("carve", -8)
+	w.shared("_rq_smelt", [Net.me(), _fpid, str(r.id), times, per])
+
+
+func _flow_item(id: String, big: int, line: String, ok: bool) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 4)
+	var g := _icon(id, big)
+	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(g)
+	var nm := _label(Items.iname(id), UiKit.LABEL, PALE)
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(nm)
+	var c := _label(line, UiKit.LABEL, OK_C if ok else NO_C)
+	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(c)
+	return v
+
+
+func _flow_arrow() -> Label:
+	var a := _label("→", UiKit.HEAD, Color(GOLD, 0.8))
+	a.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return a
+
+
+## A bar of how far the work has come.
+func _progress_bar(frac: float, wd: float) -> Control:
+	var back := PanelContainer.new()
+	back.custom_minimum_size = Vector2(wd, 14)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.06)
+	sb.set_corner_radius_all(7)
+	back.add_theme_stylebox_override("panel", sb)
+	var fill := Panel.new()
+	var fb := StyleBoxFlat.new()
+	fb.bg_color = Color(1.0, 0.6, 0.25, 0.85)
+	fb.set_corner_radius_all(7)
+	fill.add_theme_stylebox_override("panel", fb)
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	fill.custom_minimum_size = Vector2(maxf(0.0, wd * clampf(frac, 0.0, 1.0)), 14)
+	back.add_child(fill)
+	return back
+
+
+func _draw_furnace() -> void:
+	_clear()
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	top.add_child(_title("Furnace"))
+	if _fpid < 0 or not w.pieces.has(_fpid):
+		_fpid = w.furnace_at(w.player.global_position)
+	var here: bool = _fpid >= 0 and w.pieces.has(_fpid) and w.furnace_at(w.player.global_position) == _fpid
+	var chests: int = w.base_chests().size()
+	top.add_child(_pill("At the furnace" if here else "Stand at a furnace to smelt", here))
+	if chests > 0:
+		top.add_child(_pill("%d chest%s in reach" % [chests, "" if chests == 1 else "s"], true))
+	_body.add_child(top)
+	_close_and_rule(top)
+	_body.add_child(_wrap("Burn deadwood down to charcoal, then smelt with it: ore into iron, scrap into bar iron for forging, bar iron and red iron into tempered steel. The makings go in from your pack and the chests about, and the work goes on while you are away. Old iron gear melts back down here: choose it in your pack.", UiKit.BODY, DIM, 1060))
+	var job: Dictionary = w.smelt_job(_fpid) if here else {}
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 22)
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(split)
+	# Down the left: what the furnace can do, each with how many times over it can be done now
+	var rail := VBoxContainer.new()
+	rail.add_theme_constant_override("separation", 4)
+	rail.custom_minimum_size.x = 250
+	split.add_child(rail)
+	rail.add_child(_label("What it smelts", UiKit.SMALL, DIM))
+	for rr in furnace_recipes():
+		var id := str(rr.id)
+		rail.add_child(_rail_btn(Items.iname(id), _smelt_most(rr) if here and job.is_empty() else 0, id == _fsel, func(): _fsel = id; _redraw()))
+	if not job.is_empty():
+		_fsel = str(job.id)
+	var r := _furnace_recipe()
+	var cost: Dictionary = w.trades.recipe_cost(r)
+	var n: int = int(r.n) + w.skills.make_bonus(str(r.id)) + w.trades.bonus(r)
+	var most := _smelt_most(r)
+	var hrs := float(r.get("hours", 0.5))
+	var main := VBoxContainer.new()
+	main.add_theme_constant_override("separation", 14)
+	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_child(main)
+	# The flow: what goes in, the furnace, what comes out
+	var flow := HBoxContainer.new()
+	flow.alignment = BoxContainer.ALIGNMENT_CENTER
+	flow.add_theme_constant_override("separation", 18)
+	main.add_child(flow)
+	var ins := VBoxContainer.new()
+	ins.alignment = BoxContainer.ALIGNMENT_CENTER
+	ins.add_theme_constant_override("separation", 12)
+	for k in cost:
+		var have: int = w.stock_count(k)
+		ins.add_child(_flow_item(k, 56, "%d / %d" % [mini(have, 9999), int(cost[k])] if job.is_empty() else "in the fire", have >= int(cost[k]) or not job.is_empty()))
+	flow.add_child(ins)
+	flow.add_child(_flow_arrow())
+	_fart = WFurnaceArt.new()
+	_fart.custom_minimum_size = Vector2(240, 240)
+	_fart.lit = not job.is_empty() and w.smelt_left(_fpid) > 0.0
+	_fart.flared_at = _furnace_flare
+	_fart.out_colour = Items.info(str(r.id)).color
+	flow.add_child(_fart)
+	flow.add_child(_flow_arrow())
+	var done: int = w.smelt_done(_fpid) if not job.is_empty() else 0
+	var out_line := ("%d ready" % (done * int(job.per))) if not job.is_empty() else ("× %d  (you have %d)" % [n, w.stock_count(str(r.id))])
+	flow.add_child(_flow_item(str(r.id), 72, out_line, job.is_empty() or done > 0))
+	main.add_child(_wrap(Items.info(str(r.id)).text, UiKit.LABEL, Color(PALE, 0.85), 760))
+	if not job.is_empty():
+		# At work: how far it has come, and what may be done meanwhile
+		var times := int(job.times)
+		var left: float = w.smelt_left(_fpid)
+		var into: float = clampf((w.world_hours() - float(job.start)) / (float(job.hours) * times), 0.0, 1.0)
+		main.add_child(_label(("%s: %d of %d done, about %s to go." % ["Burning" if str(job.id) == "charcoal" else "Smelting", done, times, real_time(left)]) if left > 0.0 else "Done: %d of %d. Take it out." % [done, times], UiKit.LABEL, GOLD))
+		main.add_child(_progress_bar(into, 760))
+		var fill := Control.new()
+		fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		main.add_child(fill)
+		var go := HBoxContainer.new()
+		go.add_theme_constant_override("separation", 10)
+		go.alignment = BoxContainer.ALIGNMENT_END
+		go.add_child(_secondary("Rake it out (the rest comes back)", func(): w.shared("_rq_smelt_stop", [Net.me(), _fpid]), here))
+		go.add_child(_primary("Take out %d" % (done * int(job.per)) if done > 0 else "Nothing ready yet", func():
+			_furnace_flare = Time.get_ticks_msec() / 1000.0
+			w.shared("_rq_smelt_take", [Net.me(), _fpid]), here and done > 0))
+		main.add_child(go)
+		return
+	main.add_child(_label("Each takes about %s in the fire." % real_time(hrs), UiKit.LABEL, DIM))
+	if w.trades.bonus(r) > 0:
+		main.add_child(_label("A smith's hands: one more each smelt.", UiKit.LABEL, OK_C))
+	if r.has("trade") and not w.trades.can_make(r):
+		main.add_child(_wrap("Only a %s can make this. Ask a friend who keeps that trade." % w.trades.tname(r.trade).to_lower(), UiKit.LABEL, NO_C, 760))
+	elif w.trades.dear(r):
+		main.add_child(_wrap("Not of your trade: it costs three times over.", UiKit.LABEL, GOLD, 760))
+	if str(r.id) != "charcoal" and cost.has("charcoal") and w.stock_count("charcoal") < int(cost.charcoal):
+		main.add_child(_label("Not enough charcoal. Burn deadwood for it first.", UiKit.LABEL, NO_C))
+	var fill2 := Control.new()
+	fill2.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main.add_child(fill2)
+	var go2 := HBoxContainer.new()
+	go2.add_theme_constant_override("separation", 10)
+	go2.alignment = BoxContainer.ALIGNMENT_END
+	var verb := "Burn" if str(r.id) == "charcoal" else "Smelt"
+	go2.add_child(_secondary("%s 5" % verb, func(): _smelt(5), here and most >= 5))
+	go2.add_child(_secondary("%s all (%d, %s)" % [verb, most, real_time(hrs * most)] if most >= 2 else "%s all" % verb, func(): _smelt(most), here and most >= 2))
+	go2.add_child(_primary("%s   [Enter]" % verb, func(): _smelt(1), here and most >= 1))
+	main.add_child(go2)
 
 
 # ------------------------------------------------------------------ the hidden playtest menu

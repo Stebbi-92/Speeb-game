@@ -158,9 +158,6 @@ func matter() -> String:
 ## Scanned bodies (CC-BY 4.0, see CREDITS): [model, height in metres, animation, pace the walk is made for (0: it stands),
 ## where the head is (up and forward, as parts of the height)]. The form keeps its base's ways; only the body is new.
 const SCANS := {
-	"ash_weaver": ["res://assets/models/foes/weaver/animated_spider.glb", 1.1, "Armature|walk", 3.0, Vector2(0.85, 0.55),
-		{"own_head": true, "idle": "Armature|idle", "bone_bounds": true, "die": "Armature|die",
-		"lift": 0.043}],   # its walk and stance hold its legs lower than its rest does: set up to its feet (measured)
 	# Its man's body walks on clips baked from Nerd Survivor (tools/bake_harrow_moves.gd); the legs on its back
 	# keep their own stirring
 	"harrow": ["res://assets/models/foes/monster_spider/monster_spider.glb", 2.2, "moves/Walk", 1.0, Vector2(0.9, 0.0),
@@ -1063,6 +1060,13 @@ func _coil_tick() -> void:
 
 ## Eight legs about a dark abdomen, the head carried low in front.
 func _build_spider() -> void:
+	if variant == "ash_weaver" and SculptForm.ready_for("aweaver"):
+		# Drawn in code: high on eight stilt legs, ash-furred, walking in a wave (SculptGreat)
+		_body_node = Node3D.new()
+		add_child(_body_node)
+		head.reparent(_body_node, false)
+		_sculpt_body(float(spec.size), "aweaver", -float(spec.radius) / float(spec.size))
+		return
 	if SculptForm.ready_for("crawler"):
 		# Drawn in code: wet tar, eight legs with small fingers, six eyes in the marsh's warning hue
 		_body_node = Node3D.new()
@@ -2047,7 +2051,7 @@ func _build_flyer(k: String) -> void:
 var _sculpt: SculptForm
 var _tick_dt := 0.0   ## the time this think covered (summed when far, slowed with the foes' time), for its legs
 const SCULPT_K := {"stalker": 1.12, "hauler": 0.82, "crawler": 1.15, "howler": 1.0, "lurker": 1.12, "lion": 0.78, "idol": 0.95,
-	"choir": 1.25, "mote": 1.6, "mite": 1.5}    ## each form's size to the lesser's
+	"choir": 1.25, "mote": 1.6, "mite": 1.5, "aweaver": .8}    ## each form's size to the lesser's
 ## The cat-bodied kinds drawn in code, and their forms (the crawler is built in _build_spider)
 const SCULPT_OF := {"rusher": "stalker", "brute": "hauler", "howler": "howler", "lurker": "lurker", "elite": "lion", "idol": "idol"}
 var _act_t := 0.0       ## a form's own act playing out (a howler's scream, a lion's breath, an idol's hand to its face): seconds left

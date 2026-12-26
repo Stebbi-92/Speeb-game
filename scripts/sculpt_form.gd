@@ -1063,6 +1063,7 @@ static func data(k: String) -> Dictionary:
 		"mote": d = mote()
 		"ewisp": d = wisp()
 		_ when SculptBeast.CATS.has(k): d = SculptBeast.cat(k)
+		_ when SculptGreat.has(k): d = SculptGreat.data(k)
 		"mite": d = mite()
 		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil", "utunnel", "ucoat": d = SculptFolk.unlit(k)
 		"hhollow", "hdrowned", "hcolossus": d = SculptFolk.dead(k)
@@ -1230,6 +1231,7 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 		"mote": feet = mote_pose(ph_, g, rot, add)
 		"ewisp": feet = wisp_pose(ph_, g, rot, add)
 		_ when SculptBeast.CATS.has(d.key): feet = SculptBeast.cat_pose(d, ph_, g, rot, add)
+		_ when SculptGreat.has(d.key): feet = SculptGreat.pose(d, ph_, g, rot, add, hands)
 		"mite": feet = mite_pose(ph_, g, rot, add)
 		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil", "utunnel", "ucoat": feet = SculptFolk.unlit_pose(d, ph_, g, rot, add, hands)
 		"hhollow", "hdrowned", "hcolossus": feet = SculptFolk.dead_pose(d, ph_, g, rot, add, hands)
@@ -1575,7 +1577,7 @@ static func rope_mesh() -> ArrayMesh:
 	return _rope
 
 
-const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame", "hhollow", "hdrowned", "hcolossus", "sbones", "srifle", "udeacon", "uwarden", "uknight", "ewisp", "uvigil", "utunnel", "ucoat", "klynx", "kdune", "klens", "kfox", "kwolf", "kdog", "kgoat", "kkid", "kmusk", "kibex", "ksaiga", "kshgoat"]
+const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame", "hhollow", "hdrowned", "hcolossus", "sbones", "srifle", "udeacon", "uwarden", "uknight", "ewisp", "uvigil", "utunnel", "ucoat", "klynx", "kdune", "klens", "kfox", "kwolf", "kdog", "kgoat", "kkid", "kmusk", "kibex", "ksaiga", "kshgoat", "aweaver"]
 
 ## Under the opening fade: each kind's skins and baked moves loaded, and its near skin, crowd and load drawn
 ## once before the eye, so the first one met does not stall the frame while its paint compiles (the raid bench

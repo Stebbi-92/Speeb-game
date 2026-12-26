@@ -71,7 +71,6 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["Free weapon accessories"](https://skfb.ly/pCR77) | Rotten Design | Sights, scopes, suppressors, muzzles, grips and rails |
 | ["Free Ammo Set Ver.2 ULTRA"](https://skfb.ly/pIyTC) | Rotten Design | Rounds, spent cases and shotgun shells |
 | ["Box Cat"](https://skfb.ly/o9JHT) | mellting | The Box Cat |
-| ["Animated Spider"](https://skfb.ly/opX7T) | Shadocks | The Ash Weaver (`assets/models/foes/weaver`) |
 | ["monster spider"](https://skfb.ly/oZSFq) | aziz | The Harrow |
 | ["Sphynx Cat – Rigged & Animated (10 Anims)"](https://skfb.ly/pOMpF) | [Animal Animator](https://animalanimator.com) ([the sphynx cat reference](https://animalanimator.com/the-ultimate-sphinx-cat-reference-for-animal-animators/)) | The riding cat (`assets/models/mounts`), made big enough to ride, with a Speeb's head |
 | ["Saddle"](https://skfb.ly/oR6Az) | YaredGmGm | The riding cat's saddle (`assets/models/mounts`) |
@@ -140,7 +139,7 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 - The shotguns' shots (`assets/audio/shotgun_*.ogg`, `autoshotgun_*.ogg`) are the Free Firearm Sound Library's recordings (CC0) with a sub thump, a crack, a ring from Kenney's Impact Sounds (CC0) and an outdoor echo laid under them in code; both by `tools/make_shotgun_audio.py`. The pump's rack after each shot (`pump_rack_*.ogg`) is cut from the recorded reload takes (`pump_1.ogg`, `pump_2.ogg`) by `tools/cut_pump_rack.sh`, and the hit tick (`tick_*.ogg`) is Kenney's Interface Sounds clicks (CC0).
 - The Gunship's sounds are made in code by `tools/make_gunship_audio.py`: its rotor loop (`rotor_gunship.wav`), its missile and its blast entirely, and its cannon (`gunship_cannon_*.ogg`) on the Free Firearm Sound Library's AK-47 recording (CC0), deepened.
 - The beacon vigil's music, "Under A Choking Sky" (`assets/music/vigil.ogg`), the fights' music out in the waste, "Bitter Ground" (`assets/music/skirmish.ogg`), the great ones' music, "Siege of the Colossus" (`assets/music/boss.ogg`), and the music of a camp raided at night, "Steel Heartbeat" (`assets/music/raid.ogg`), were made by Steve for Brelm with Google Gemini, an AI music tool.
-- The beacon's swell (`assets/music/swell.ogg`) is made in code (`tools/make_music.py`). The fight loop of the trials (`assets/audio/combat.ogg`) and the prologue's music (`assets/audio/prologue.mp3`) were also made for Brelm, not taken from a pack.
+- The beacon's swell (`assets/music/swell.ogg`) and the music of a town under attack (`assets/music/wall.ogg`) are made in code (`tools/make_music.py`). The fight loop of the trials (`assets/audio/combat.ogg`) and the prologue's music (`assets/audio/prologue.mp3`) were also made for Brelm, not taken from a pack.
 
 ## Engine
 

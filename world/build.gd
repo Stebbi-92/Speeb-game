@@ -1011,7 +1011,7 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "ca
 		"cookpot":
 			w.personal_interactable(body, "Cook", func(): w.ui.open_inventory("craft"))
 		"furnace":
-			w.personal_interactable(body, "Work the furnace", func(): w.ui.open_inventory("craft"))
+			w.personal_interactable(body, "Work the furnace", func(): w.ui.open_furnace())
 		"torch":
 			w.personal_interactable(body, "Add wood to the torch", func(): w.add_wood(pid))
 		"planter":
@@ -1396,10 +1396,11 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 			if not is_ghost:
 				var gl := OmniLight3D.new()
 				gl.light_color = Color(1.0, 0.55, 0.25)
-				gl.light_energy = 1.2
+				gl.light_energy = 0.35
 				gl.omni_range = 5.0
 				gl.position = Vector3(0, 0.9, 1.2)
 				n.add_child(gl)
+				n.set_meta("glow", gl)
 		"brazier":
 			# Coals in an iron basket on a stone plinth: no wood wanted, and a ward like a torch's
 			_part(n, body, Vector3(0.9, 1.0, 0.9), Vector3(0, 0.5, 0), m.stone, is_ghost)
@@ -1946,7 +1947,7 @@ func debug_tiers() -> void:
 				best = maxi(best, int(pid))
 		return best
 	# Barred: an anvil on a new world, with all its makings carried, is refused and nothing is taken
-	w.give([["scrap", 40], ["red_iron", 20], ["stone", 120], ["wood", 120], ["oil", 6], ["cloth", 20], ["tar", 6], ["salt_crystal", 4], ["obsidian", 8]])
+	w.give([["scrap", 40], ["bar_iron", 30], ["red_iron", 20], ["stone", 120], ["wood", 120], ["oil", 6], ["cloth", 20], ["tar", 6], ["salt_crystal", 4], ["obsidian", 8]])
 	var scrap0: int = w.inv.count("scrap")
 	var refused: bool = not await try.call("anvil", spot.call(0)) and w.inv.count("scrap") == scrap0
 	# Open: a chest is built and paid for
