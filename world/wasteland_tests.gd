@@ -23291,6 +23291,7 @@ func debug_anatomy() -> void:
 	for i in 1200:
 		if is_instance_valid(c) and c.is_alive():
 			c._wounds_tick(0.1)
+	print("ANAT says n=%d words=%s" % [c.said_wounds.size() if is_instance_valid(c) else -1, is_instance_valid(c) and is_instance_valid(c._words)])
 	print("ANAT limb alive=%s hp=%.2f slow=%.2f artery=%s blood=%.2f" % [is_instance_valid(c) and c.is_alive(), c.hp / c.max_hp if is_instance_valid(c) else 0.0, slow, bled, c.body.blood if is_instance_valid(c) else 0.0])
 	# the lower spine, and the lungs
 	var d: LesserSpeeb = await make.call("unlit_gun")
@@ -23302,6 +23303,27 @@ func debug_anatomy() -> void:
 	var lft: Vector3 = s[0].left
 	_anat_shot(f, Anatomy._place(s[0], Vector3(.3, .82, -.0)), -lft, 5.0, 0.9)
 	print("ANAT lungs n=%d" % f.body.lungs)
+	# an RPG that struck before its fuze armed: the trunk, and a shin
+	for where in ["trunk", "shin"]:
+		var du: LesserSpeeb = await make.call("unlit_gun")
+		s = side.call(du)
+		var pt: Vector3 = Anatomy._place(s[0], Vector3(0, .5, .1)) if where == "trunk" else (s[0].limbs[0].at[1] as Vector3).lerp(s[0].limbs[0].at[2], 0.5)
+		LesserSpeeb.harm_ways = {du: [[pt - (s[1] as Vector3) * 0.15, s[1], 0.6, 1.0]]}
+		Arms.deal({du: 60.0}, s[1], "dud")
+		LesserSpeeb.harm_ways = {}
+		var dt := 0.0
+		while dt < 60.0 and is_instance_valid(du) and du.is_alive():
+			du._wounds_tick(0.1)
+			dt += 0.1
+		print("ANAT dud %s dead_in=%.0f" % [where, dt])
+	# the range is told of each blow
+	var told := []
+	Anatomy.on_wound = func(who, rep): told.append([who, rep])
+	var rw: LesserSpeeb = await make.call("unlit_gun")
+	s = side.call(rw)
+	_anat_shot(rw, Anatomy._place(s[0], Vector3(.1, .7, .05)), s[1], 5.0)
+	Anatomy.on_wound = Callable()
+	print("ANAT told n=%d heart=%s bleeds=%s once=%s" % [told.size(), told.size() > 0 and "heart" in told[0][1].ways[0].organs, told.size() > 0 and told[0][1].bleeds > 0.03, rw.body.met.is_empty()])
 	# hollow points stop short of what lies deep in a big body; piercing rounds reach it
 	var n := {}
 	for p in [0.5, 1.0, 2.0]:

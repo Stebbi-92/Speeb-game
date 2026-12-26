@@ -35,6 +35,13 @@ const ORGANS := {
 	"flesh": {"bleed": 0.0012, "clot": 35.0, "tone": "dark"},
 }
 
+## Told of every blow to a body that has wounds, on the machine that decides them (the host's): call(who, report), who a
+## LesserSpeeb or a WBeast. The report (Body.report) holds "ways", one for each round or shard that went in: "organs" by
+## name, "limb" (-1: none), "bone", "artery", "head", "deep" (m) and "harm"; what the blow tore of the trunk ("torn", and
+## "trunk", the share left); and the body after it: "bleeds" (share of its blood a second), "blood" and "air" (0 to 1),
+## "limbs" (each hurt one, 0 to 1), "back" (its legs gone), "out_t" (seconds stunned), "nerve", "dead". For the range.
+static var on_wound := Callable()
+
 ## The body of a person, which most forms still have. Each organ: [name, from, to, radius], in lengths of the trunk
 ## (hips to neck): x to its left, y from the hips (0) to the neck (1), z toward its belly.
 const HUMAN := [
@@ -314,6 +321,7 @@ static func leg_ray(foes: Array, from: Vector3, to: Vector3, but: Array) -> Dict
 # ---------------------------------------------------------------- one body's wounds
 
 class Body:
+	var met := []   ## the ways of the blow being dealt (report)
 	var plan: Dictionary
 	var blood := 1.0
 	var air := 1.0
@@ -351,6 +359,14 @@ class Body:
 						break
 				bleeds.resize(11)
 			tone = str(bleeds.reduce(func(a, b): return b if b[0] > a[0] else a)[2])
+
+	## What the last blow did (Anatomy.on_wound), and forgets the ways it told of.
+	func report(kind: String, harm: float, torn: float, trunk: float) -> Dictionary:
+		var out := {"kind": kind, "harm": harm, "torn": torn, "trunk": maxf(trunk, 0.0), "ways": met, "bleeds": rate(),
+			"tone": tone, "blood": blood, "air": air, "back": back, "limbs": limbs.duplicate(), "out_t": out_t, "faint": faint,
+			"nerve": nerve, "dead": dead or trunk <= 0.0}
+		met = []
+		return out
 
 	func rate() -> float:
 		var r := 0.0

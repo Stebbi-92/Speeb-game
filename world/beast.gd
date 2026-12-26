@@ -509,7 +509,10 @@ func take(amount: float, by: int, ways: Array = [], pierce := 1.0) -> void:
 	if not _alive:
 		return
 	_hunter = by
-	hp -= _inside(ways, amount, pierce)
+	var torn := _inside(ways, amount, pierce)
+	hp -= torn
+	if body and Anatomy.on_wound.is_valid():
+		Anatomy.on_wound.call(self, body.report(LesserSpeeb.harm_kind, amount, torn, hp / maxf(float(spec.hp), 1.0)))
 	if body and body.dead:
 		hp = 0.0
 		cns_drop = body.nerve
@@ -546,6 +549,9 @@ func _inside(ways: Array, amount: float, pierce: float) -> float:
 		if kind == "tusker" and pierce < 0.8:
 			deep *= 0.35   # the shield of gristle over its shoulders turns a soft round
 		var p := Anatomy.path(fr, body.plan, wy[0], wy[1], deep, (0.016 if open else 0.006) * clampf(float(spec.size), 0.4, 1.0), clampf(float(spec.size), 0.3, 2.0))
+		p.deep = deep
+		p.harm = part
+		body.met.append(p)
 		if not body.take(p, part / maxf(float(spec.hp), 1.0), 2.0 if open else 1.0, _is_leg):
 			left += part
 		if _shots <= 2 and p.organs.any(func(o): return o in ["heart", "lung", "brain", "upper cord", "vessel"]):

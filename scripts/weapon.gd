@@ -5443,11 +5443,10 @@ class Rocket extends Node3D:
 		var lvl = get_parent()
 		var foe = SculptForm.foe_of(r.collider)
 		if foe and is_instance_valid(foe) and foe.has_method("hurt"):
-			# What struck, for the body's own wounds to read in hurt(): its mass (kg) and speed (m/s)
-			foe.set_meta("dud_hit", {"kg": float(fly.get("kg", 2.2)), "v": vel.length()})
+			# Its way through the body, for the body's own wounds to read in hurt()
+			LesserSpeeb.harm_ways = {foe: [[r.position, vel.normalized(), clampf(vel.length() / 120.0, 0.1, 1.0) * 0.6, 1.0]]}
 			Arms.deal({foe: DUD_HARM * dmg / 170.0}, vel.normalized(), "dud")
-			if is_instance_valid(foe):
-				foe.remove_meta("dud_hit")
+			LesserSpeeb.harm_ways = {}
 		if lvl and lvl.has_method("sfx"):
 			lvl.sfx("tick", -2, r.position, 0.6)
 		if lvl and lvl.has_method("puff"):

@@ -2651,7 +2651,7 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 	if kind == "lurker" and _buried > 0.5:
 		amount *= 0.2
 	var ways: Array = harm_ways.get(self, [])
-	if harm_kind == "blast" or harm_kind == "dud":
+	if harm_kind == "blast":
 		_blasted()
 	var full := true
 	if kind == "idol":
@@ -2745,6 +2745,8 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		if poise <= 0.0:
 			_break_poise(from_dir, steady and not heavy_blow)
 	hp_frac = hp / max_hp
+	if boss == "" and body and Anatomy.on_wound.is_valid():
+		Anatomy.on_wound.call(self, body.report(harm_kind, amount, torn, hp / max_hp))
 	if hp <= 0.0:
 		die(true)
 	return full
@@ -2778,7 +2780,10 @@ func _inside(ways: Array, amount: float, open: bool) -> float:
 		var part: float = amount * float(w[3]) / maxf(all, 0.001)
 		var wide := 0.006
 		var bleeds := 1.0
-		if harm_pierce < 0.8 and randf() < 0.65:   # a hollow point opens two times in three
+		if harm_kind == "dud":   # two kilos of rocket at its speed: it crushes a way through, as wide as itself
+			wide = 0.045
+			bleeds = 3.0
+		elif harm_pierce < 0.8 and randf() < 0.65:   # a hollow point opens two times in three
 			wide = 0.016
 			bleeds = 2.0
 		elif harm_pierce >= 1.5:
@@ -2787,8 +2792,19 @@ func _inside(ways: Array, amount: float, open: bool) -> float:
 		if body.plan.has("eye") and float(w[2]) > 0.2 and Geometry3D.get_closest_point_to_segment_uncapped(global_position, w[0], (w[0] as Vector3) + (w[1] as Vector3)).distance_to(global_position) < float(body.plan.eye):
 			body.dead = true
 		var p := Anatomy.path(fr, body.plan, w[0], w[1], float(w[2]), wide, tough)
+		if harm_kind == "dud" and int(p.limb) >= 0:
+			bleeds = 1.0
+		p.deep = float(w[2])
+		p.harm = part
+		body.met.append(p)
 		if not body.take(p, part / maxf(max_hp, 1.0), bleeds, _is_leg):
 			left += part
+		if harm_kind == "dud":
+			if int(p.limb) >= 0:
+				body.limbs[int(p.limb)] = 1.0   # the limb is broken, and no use to it
+			elif not p.head:
+				body.open("vessel")
+				body.out_t = maxf(body.out_t, 0.0 if body.hardy else 6.0)
 		if "sac" in p.organs:
 			left += max_hp * 0.35   # its own bile burns it
 	_carry_wounds()
@@ -2801,8 +2817,7 @@ func _is_leg(i: int) -> bool:
 	return i < _limbs.size() and bool(_limbs[i])
 
 
-## A burst's push and its fragments, or a dud rocket, struck home (Arms.blast, Arms.deal: "blast_kpa",
-## "blast_frags", "dud_hit").
+## A burst's push and its fragments, struck home (Arms.blast: "blast_kpa", "blast_frags").
 func _blasted() -> void:
 	if puppet or body == null or boss != "":
 		return
@@ -2820,9 +2835,6 @@ func _blasted() -> void:
 			body.open("gut")
 		else:
 			body.open("flesh")
-	if has_meta("dud_hit"):
-		body.open("liver", 2.0)
-		body.out_t = maxf(body.out_t, 3.0)
 
 
 ## How it carries its wounds and how fast it goes, reckoned again when they change.
@@ -2844,6 +2856,7 @@ func _wounds_tick(delta: float) -> bool:
 		_wound_t = 0.5
 		_carry_wounds()
 	_leak(delta, body.rate(), body.tone, _fainted)
+	_speak_wounds(delta, _carry, body.rate())
 	var down := body.faint or body.out_t > 0.0
 	if body.faint:
 		_down_t += delta
@@ -2882,6 +2895,57 @@ func _leak(delta: float, rate: float, tone: String, lying: bool) -> void:
 		return
 	_drip = clampf(0.0012 / rate, 0.1, 1.6) * randf_range(0.7, 1.3)
 	Stain.drip(level, global_position + Vector3(randf_range(-0.15, 0.15), 0.1, randf_range(-0.15, 0.15)), c, clampf(0.06 + rate * 7.0, 0.07, 0.3))
+
+
+var _speak_t := -1.0
+var _words: Label3D
+var said_wounds := []   ## what it has said of its wounds (for the check)
+
+## An Unlit who is hurt says so, in the wounded lines of its voice: first where it is hurt, then that it bleeds, or
+## asks, or is going. Murmured, with the words over its head, until the lines are recorded (WVoices).
+func _speak_wounds(delta: float, c: Array, rate: float) -> void:
+	if not kind.begins_with("unlit") or Net.dedicated or level.player == null:
+		return
+	if _speak_t < 0.0:
+		_speak_t = randf_range(0.8, 2.0)
+	_speak_t -= delta
+	if _speak_t > 0.0 or _fainted or global_position.distance_squared_to(level.player.global_position) > 900.0:
+		return
+	_speak_t = randf_range(7.0, 13.0)
+	var what := "bleed" if rate > 0.004 else "plea"
+	if float(c[3]) > 0.6:
+		what = "fading"
+	elif said_wounds.is_empty():
+		if float(c[0]) > 0.3:
+			what = "leg"
+		elif float(c[2]) > 0.3:
+			what = "arm"
+		elif rate > 0.0:
+			what = "chest"
+	elif randf() < 0.4:
+		what = "plea"
+	var vid := "road.unlit_%d" % (1 + absi(str(name).hash()) % 2)
+	var line := WVoices.wounded_line(vid, what)
+	if line == "":
+		return
+	said_wounds.append(line)
+	var v := WVoices.on(self, vid, vid)
+	v.say(line, clampf(line.length() / 40.0, 0.7, 2.6))
+	if is_instance_valid(_words):
+		_words.queue_free()
+	if WVoices.text_over_head(v):
+		_words = Label3D.new()
+		_words.text = line
+		_words.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_words.font_size = 40
+		_words.pixel_size = 0.005
+		_words.modulate = Color(1.0, 0.95, 0.8)
+		_words.outline_size = 8
+		_words.width = 900
+		_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		add_child(_words)
+		_words.global_position = (head.global_position if head and is_instance_valid(head) else global_position + Vector3.UP * 1.6) + Vector3.UP * 0.45
+		get_tree().create_timer(clampf(line.length() / 12.0, 3.0, 6.0), false).timeout.connect(_words.queue_free)
 
 
 ## A hole where each round went in.
@@ -4084,6 +4148,7 @@ func _puppet_tick(delta: float) -> void:
 	head.rotation.x = lerpf(head.rotation.x, _net_head.y, minf(1.0, delta * 12.0))
 	if _told.size() == 7:
 		_leak(delta, float(_told[5]), str(_told[6]), _fainted)
+		_speak_wounds(delta, _told, float(_told[5]))
 		if _fainted:
 			return
 	_flash = maxf(0.0, _flash - delta * 5.0)
