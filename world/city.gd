@@ -98,7 +98,7 @@ static func plan(key: String) -> Array:
 			var face := -side * u
 			var b := {"c": u * (fr + side * dp * 0.5), "yaw": atan2(face.x, face.y), "fw": fw, "dp": dp, "row": ri,
 				"a": a, "seed": rr.randi()}
-			if not plot_clear(b):
+			if not plot_clear(b) or not clear_of_towers(b, key):
 				s += 1.0
 				run = 0
 				continue
@@ -140,6 +140,25 @@ static func plot_clear(b: Dictionary) -> bool:
 	for sk in SQUARES:
 		if dist_to(b, SQUARES[sk][0]) < float(SQUARES[sk][1]):
 			return false
+	return true
+
+
+## Whether a house stands clear of the towers in the city wall behind the lane (twelve about it, and the two
+## at each great gate: WTownBuild._build_city), a hand's room between: the wall lane's backs ran into them.
+static func clear_of_towers(b: Dictionary, key: String) -> bool:
+	if int(b.row) != ROWS.size() - 1:
+		return true   # (only the lane's row backs onto the wall)
+	var R: float = WPlaces.SETTLEMENTS[key].radius if WPlaces.SETTLEMENTS.has(key) else 0.0
+	if R <= 0.0:
+		return true
+	for i in 12:
+		var a := i * TAU / 12.0 + TAU / 24.0
+		if dist_to(b, Vector2(cos(a), sin(a)) * R) < 2.4 + 0.3:
+			return false
+	for g in [-1.0, 1.0]:
+		for sx in [-1.0, 1.0]:
+			if dist_to(b, Vector2(sx * (WTownBuild.CITY_GATE_W * 0.5 + 1.6), g * R)) < 1.6 + 0.3:
+				return false
 	return true
 
 
@@ -231,7 +250,7 @@ func build() -> void:
 	for blk in blocks:
 		if not (blk as WCityBlock).is_empty():
 			(blk as WCityBlock).commit(self, _m, _gm, 0.0, _kit_mats())
-	walls.commit(self, _m, _gm, 0.0, _kit_mats())
+	walls.commit(self, _m, _gm, 0.0, _kit_mats()).set_meta("joined", true)   # (the citadel's wall, its towers stand in it)
 	_folk()
 
 
@@ -613,7 +632,7 @@ func _citadel(blk: WCityBlock) -> void:
 		var a := PI * 0.25 + i * PI * 0.5
 		var p := Vector2(cos(a), sin(a)) * CITADEL
 		var tp := Vector3(c.x + p.x, _ground(p), c.z + p.y)
-		w.cyl(tp + Vector3(0, (CITADEL_H + 3.0) * 0.5 - 0.5, 0), 2.4, CITADEL_H + 4.0, w.mat(stone, 1.0, 0.3, 0.4), true, 2.3, 12)
+		w.cyl(tp + Vector3(0, (CITADEL_H + 3.0) * 0.5 - 0.5, 0), 2.4, CITADEL_H + 4.0, w.mat(stone, 1.0, 0.3, 0.4), true, 2.3, 12).set_meta("joined", true)   # (built into the wall)
 		w.cyl(tp + Vector3(0, CITADEL_H + 4.2, 0), 2.8, 2.6, w.mat(ROOF[2], 1.0, 0.2), false, 0.15, 12)
 
 

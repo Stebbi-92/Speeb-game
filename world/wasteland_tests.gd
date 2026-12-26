@@ -21184,3 +21184,356 @@ func debug_marksman() -> void:
 	print("MARKSMAN kicked=%s came_back=%s left=%s flinch_green=%d flinch_master=%d sway=%s moved=%s" % [back[0][0] > 0.01,
 		back[0][1] < back[0][0] * 0.6 and back[20][1] < back[20][0] * 0.2, back[0][1] > back[20][1], fl[0], fl[20], raw > pro * 8.0, moved > 1.0])
 	get_tree().quit()
+
+
+## Testing aid: what in each town (and the city) cuts into what else. Each settlement is built again, unbatched, and
+## every solid shape of it is tested against the other solid things put up with it (shrunk a few centimetres, so
+## things that only touch are not counted); and the loose things with no body of their own (a stool, wares, a
+## washing line) by their drawn box. Prints the count for each town and the worst of them. TOWNS=a,b for some.
+func debug_townclip() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var only: Array = Array(OS.get_environment("TOWNS").split(",", false))
+	var total := 0
+	var loose_total := 0
+	var worst := {}
+	for k in WPlaces.SETTLEMENTS:
+		if not only.is_empty() and not only.has(k):
+			continue
+		var s0 := get_child_count()
+		town_build._build_settlement(k)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var roots: Array = []
+		for i in range(s0, get_child_count()):
+			roots.append(get_child(i))
+		_clip_tags = {}
+		var c := gpos(WPlaces.spos(k))
+		var plan := town_build._town_plan(k)
+		for r in roots:
+			if not r is Node3D:
+				continue
+			var off := Vector2((r as Node3D).global_position.x - c.x, (r as Node3D).global_position.z - c.z)
+			var tag := "%s@(%.0f,%.0f)" % [str(r.get_class()), off.x, off.y]
+			for b in plan:
+				if (b.off as Vector2).distance_to(off) < 0.5:
+					tag = "%s@(%.0f,%.0f)" % [b.kind, off.x, off.y]
+			_clip_tags[r] = tag
+		var res: Array = clip_audit(roots)
+		total += res[0].size()
+		loose_total += res[1].size()
+		print("TOWNCLIP %s solid=%d loose=%d" % [k, res[0].size(), res[1].size()])
+		for e in (res[0] + res[1]).slice(0, int(OS.get_environment("SHOW")) if OS.get_environment("SHOW") != "" else 12):
+			print("TOWNCLIP   ", e)
+		worst[k] = res[0].size() + res[1].size()
+	print("TOWNCLIP all solid=%d loose=%d" % [total, loose_total])
+	get_tree().quit()
+
+
+## Which solid things under roots cut into one another, and which loose things cut into a solid one:
+## [[descriptions of solid pairs], [descriptions of loose ones]]. Things are told apart by their bodies.
+func clip_audit(roots: Array) -> Array:
+	var bodies: Array = []
+	for r in roots:
+		for b in (r as Node).find_children("*", "CollisionObject3D", true, false) + ([r] if r is CollisionObject3D else []):
+			# (the folk who walk the town are asked about as they walk: debug_folkclip)
+			if (b as CollisionObject3D).collision_layer & 1 and not b is Area3D and not (b.get_parent() is WTownsfolk):
+				bodies.append(b)
+	var mine := {}
+	for b in bodies:
+		mine[(b as CollisionObject3D).get_rid()] = b
+	var space := get_world_3d().direct_space_state
+	var seen := {}
+	var solid: Array = []
+	for b in bodies:
+		for cs in (b as Node).get_children():
+			if not cs is CollisionShape3D or (cs as CollisionShape3D).disabled:
+				continue
+			var sh := _shrunk((cs as CollisionShape3D).shape, 0.06)
+			if sh == null or (sh is BoxShape3D and (sh as BoxShape3D).size[(sh as BoxShape3D).size.min_axis_index()] < 0.03):
+				continue   # (a rug's sheet lies under what stands on it)
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = sh
+			q.transform = (cs as CollisionShape3D).global_transform
+			q.collision_mask = 1
+			q.exclude = [(b as CollisionObject3D).get_rid()]
+			for hit in space.intersect_shape(q, 16):
+				var o = mine.get(hit.rid)
+				if o == null or o == b:
+					continue
+				if _clip_joined(b, o):
+					continue
+				var key := [mini(b.get_instance_id(), o.get_instance_id()), maxi(b.get_instance_id(), o.get_instance_id())]
+				if seen.has(key):
+					continue
+				seen[key] = true
+				# how deep: the furthest apart of the pairs of points where the two meet
+				var q2 := PhysicsShapeQueryParameters3D.new()
+				q2.shape = (cs as CollisionShape3D).shape
+				q2.transform = q.transform
+				q2.collision_mask = 1
+				q2.exclude = [(b as CollisionObject3D).get_rid()]
+				var depth := 0.0
+				var pts: Array = space.collide_shape(q2, 32)
+				var dp := Vector3.ZERO
+				for i in range(0, pts.size() - 1, 2):
+					if ((pts[i + 1] as Vector3) - (pts[i] as Vector3)).length() > depth:
+						depth = ((pts[i + 1] as Vector3) - (pts[i] as Vector3)).length()
+						dp = (pts[i] as Vector3)
+				solid.append("%.2fm %s  x  %s  at %s" % [depth, _clip_name(b), _clip_name(o), str(dp.snapped(Vector3.ONE * 0.1))])
+	# The loose things: a node whose meshes have no body anywhere above or below them
+	var loose: Array = []
+	for r in roots:
+		for mi in (r as Node).find_children("*", "MeshInstance3D", true, false):
+			var top: Node = mi
+			# the prop as placed (WIsleLife.put): the scene's root, a child of what it was put on
+			while top.get_parent() and not roots.has(top.get_parent()) and top.get_parent().scene_file_path == "" and top.scene_file_path == "":
+				top = top.get_parent()
+			if top.scene_file_path == "" or top.has_meta("_clip_seen"):
+				continue
+			top.set_meta("_clip_seen", true)
+			if not top.find_children("*", "CollisionObject3D", true, false).is_empty():
+				continue
+			var bb := _local_box(top as Node3D)
+			if bb.size.length() < 0.15:
+				continue
+			var bs := BoxShape3D.new()
+			bs.size = (bb.size * (top as Node3D).global_basis.get_scale() * 0.8).max(Vector3.ONE * 0.02)
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = bs
+			var gx := (top as Node3D).global_transform
+			q.transform = Transform3D(gx.basis.orthonormalized(), gx * bb.get_center())
+			q.collision_mask = 1
+			for hit in space.intersect_shape(q, 4):
+				var o = mine.get(hit.rid)
+				if o == null:
+					continue
+				loose.append("%s (loose)  in  %s  at %s" % [_clip_name(top), _clip_name(o), str(q.transform.origin.snapped(Vector3.ONE * 0.1))])
+				break
+	return [solid, loose]
+
+
+## Whether two bodies are meant to run into one another: the frame of one building (its floor slab, its kit walls
+## meeting at the corners and standing in the slab), or the pieces of one wall built to close its seams ("joined":
+## the city wall's stretches and its towers).
+func _clip_joined(a: Node, b: Node) -> bool:
+	if _clip_meta(a, "joined") and _clip_meta(b, "joined"):
+		return true
+	for x in [a, b]:
+		for cs in (x as Node).get_children():
+			if cs is CollisionShape3D and (cs as CollisionShape3D).shape is BoxShape3D and ((cs as CollisionShape3D).shape as BoxShape3D).size.y < 0.05:
+				return true   # (a rug: what stands on it stands in its sheet)
+	if _clip_root(a) == _clip_root(b):
+		for pr in [[a, b], [b, a]]:
+			if _clip_frame(pr[0]) and not _clip_frame(pr[1]) and pr[0].get_parent() == _clip_root(a):
+				# the house's floor and what stands on it, inside its walls
+				var root := _clip_root(a) as Node3D
+				var lp: Vector3 = root.global_transform.affine_inverse() * (pr[1] as Node3D).global_position
+				var foot := _clip_floor(pr[0])
+				if foot != Vector2.ZERO and absf(lp.x) < foot.x * 0.5 - 0.1 and absf(lp.z) < foot.y * 0.5 - 0.1:
+					return true
+	return _clip_root(a) == _clip_root(b) and _clip_frame(a) and _clip_frame(b)
+
+
+## The plinth a house stands on (its own body's widest box, flat and under its floor), as its width and depth.
+func _clip_floor(fb: Node) -> Vector2:
+	var best := Vector2.ZERO
+	for cs in fb.get_children():
+		if cs is CollisionShape3D and (cs as CollisionShape3D).shape is BoxShape3D and (cs as CollisionShape3D).position.y < 0.0:
+			var sz := ((cs as CollisionShape3D).shape as BoxShape3D).size
+			if sz.x * sz.z > best.x * best.y:
+				best = Vector2(sz.x, sz.z)
+	return best
+
+
+func _clip_frame(b: Node) -> bool:
+	var p := b.get_parent()
+	if p != null and p.get_parent() == self:
+		return true   # (the house's own body: its floor, ramp, porch posts and chimney)
+	return _clip_meta(b, "footed")
+
+
+func _clip_meta(n: Node, m: String) -> bool:
+	for i in 3:
+		if n == null or n == self:
+			return false
+		if n.has_meta(m):
+			return true
+		n = n.get_parent()
+	return false
+
+
+func _clip_root(n: Node) -> Node:
+	while n != null and n.get_parent() != self:
+		n = n.get_parent()
+	return n
+
+
+## A shape a little smaller all round (so a touch is not a cut), or null for one that cannot be asked about.
+func _shrunk(s: Shape3D, by: float) -> Shape3D:
+	if s is BoxShape3D:
+		var b := BoxShape3D.new()
+		b.size = ((s as BoxShape3D).size - Vector3.ONE * by * 2.0).max(Vector3.ONE * 0.01)
+		return b
+	if s is CapsuleShape3D:
+		var c := CapsuleShape3D.new()
+		c.radius = maxf(0.01, (s as CapsuleShape3D).radius - by)
+		c.height = maxf(c.radius * 2.0, (s as CapsuleShape3D).height - by * 2.0)
+		return c
+	if s is CylinderShape3D:
+		var y := CylinderShape3D.new()
+		y.radius = maxf(0.01, (s as CylinderShape3D).radius - by)
+		y.height = maxf(0.02, (s as CylinderShape3D).height - by * 2.0)
+		return y
+	if s is SphereShape3D:
+		var p := SphereShape3D.new()
+		p.radius = maxf(0.01, (s as SphereShape3D).radius - by)
+		return p
+	return null   # (a building's drawn faces: the others are asked against it)
+
+
+func _local_box(n: Node3D) -> AABB:
+	var bb := AABB()
+	var first := true
+	var inv := n.global_transform.affine_inverse()
+	for mi in n.find_children("*", "MeshInstance3D", true, false) + ([n] if n is MeshInstance3D else []):
+		var m := (mi as MeshInstance3D).mesh
+		if m == null:
+			continue
+		var xf: Transform3D = inv * (mi as Node3D).global_transform
+		var a: AABB = xf * m.get_aabb()
+		bb = a if first else bb.merge(a)
+		first = false
+	return bb
+
+
+## What a thing is, for the clip list: the placed thing it is part of (a plan's kind where it is one), and the
+## model or node it is within that.
+var _clip_tags := {}
+
+
+func _clip_name(n: Node) -> String:
+	var q: Node = n
+	var model := ""
+	while q != null and q.get_parent() != self:
+		if model == "" and q.scene_file_path != "":
+			model = q.scene_file_path.get_file().get_basename()
+		q = q.get_parent()
+	var tag: String = _clip_tags.get(q, str(q.name) if q else "?")
+	if model == "" and n is CollisionObject3D:
+		for cs in n.get_children():
+			if cs is CollisionShape3D and (cs as CollisionShape3D).shape:
+				var sh: Shape3D = (cs as CollisionShape3D).shape
+				model = sh.get_class().replace("Shape3D", "") + (str((sh as BoxShape3D).size.snapped(Vector3.ONE * 0.01)) if sh is BoxShape3D else "")
+				break
+	var lp := Vector3.ZERO
+	if q is Node3D and n is Node3D:
+		lp = (q as Node3D).global_transform.affine_inverse() * (n as Node3D).global_position
+	if OS.get_environment("WHERE") != "":
+		var chain := str(n.name)
+		var up: Node = n.get_parent()
+		while up != null and up != q:
+			chain = str(up.name) + "/" + chain
+			up = up.get_parent()
+		model += " " + chain
+	return "%s[%s (%.1f,%.1f,%.1f)]" % [tag, model, lp.x, lp.y, lp.z]
+
+
+## Testing aid: whether the townsfolk (and the city's crowd, near and far) walk into what stands in a town or
+## into one another. Stands a pilgrim at each town's fire by day and watches its folk for a while: each frame,
+## who stands inside something solid (a knee-to-head shape at their place, not the floor they stand on), and
+## which two stand closer than 0.45 m. Prints a count for each town of person-frames and of people.
+## TOWNS=a,b for some (default: cinderwick, kiln, the city); FRAMES=n (default 900).
+func debug_folkclip() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var want: Array = Array(OS.get_environment("TOWNS").split(",", false))
+	if want.is_empty():
+		want = ["cinderwick", "kiln", town_build.city_key()]
+	var frames := int(OS.get_environment("FRAMES")) if OS.get_environment("FRAMES") != "" else 900
+	weather.kind = "clear"
+	var all_in := 0
+	var all_close := 0
+	for k in want:
+		clock = 10.0
+		var c := gpos(WPlaces.spos(k))
+		var stand := c + Vector3(0, 0, 4.0)
+		stand.y = terrain.height_at(stand.x, stand.z) + 0.5
+		player.place(stand, 0.0)
+		for i in 240:
+			await get_tree().process_frame
+		var space := get_world_3d().direct_space_state
+		var probe := CapsuleShape3D.new()
+		probe.radius = 0.2
+		probe.height = 1.1
+		var in_frames := 0
+		var close_frames := 0
+		var in_who := {}
+		var close_who := {}
+		var mid_in := 0
+		var eg: Array = []
+		var t0 := Time.get_ticks_msec()
+		for fr in frames:
+			await get_tree().physics_frame
+			if OS.get_environment("WHO") != "" and fr % 60 == 0:
+				for f in get_tree().get_nodes_in_group("townsfolk"):
+					if (f as WTownsfolk).who in OS.get_environment("WHO").split(","):
+						var tf := f as WTownsfolk
+						print("WHO %s to=%s place=%s pos=%s way=%s probe=%s stuck=%.1f wait=%.1f leg=%.1f routed=%s known=%s open=%s proc=%s" % [tf.who, str((tf._to - c).snapped(Vector3.ONE * 0.1)), tf.place, str((tf.global_position - c).snapped(Vector3.ONE * 0.1)),
+							str(tf._way.map(func(q): return (q - c).snapped(Vector3.ONE * 0.1))), str(tf._probe_way), tf._stuck, tf._wait, tf._leg_t, tf._leg_routed,
+							WWalkGrid.known(tf._grid, tf.global_position) if not tf._grid.is_empty() else false, WWalkGrid.open_at(tf._grid, tf.global_position) if not tf._grid.is_empty() else true, tf.is_processing()])
+			# Who is here: the townsfolk drawn near, the named, and the city's crowd from afar
+			var folk: Array = []
+			var skip: Array = [player.get_rid()]
+			for f in get_tree().get_nodes_in_group("townsfolk"):
+				var tf := f as WTownsfolk
+				if tf == null or not tf.is_visible_in_tree() or tf._hidden or tf.global_position.distance_to(stand) > 60.0:
+					continue
+				folk.append([tf.who + "(" + tf.place + ("" if tf._way.is_empty() else ",walking") + ")", tf.global_position, true])
+				if is_instance_valid(tf._body):
+					skip.append(tf._body.get_rid())
+			for pid in people:
+				var pn = people[pid].get("node")
+				if pn is Node3D and is_instance_valid(pn) and (pn as Node3D).is_visible_in_tree() and (pn as Node3D).global_position.distance_to(stand) < 60.0:
+					folk.append([pid, (pn as Node3D).global_position, false])
+					var bd = (pn as Node).get_meta("body", null)
+					if bd is CollisionObject3D:
+						skip.append((bd as CollisionObject3D).get_rid())
+			if k == town_build.city_key() and city != null and city.crowd != null:
+				for p in city.crowd.roll:
+					if p.node == null and p.mi != null and (p.mi as Node3D).visible and (p.mi as Node3D).global_position.distance_to(stand) < 150.0:
+						folk.append(["crowd%d" % int(p.i), (p.mi as Node3D).global_position, false])
+			for e in folk:
+				var at: Vector3 = e[1]
+				var q := PhysicsShapeQueryParameters3D.new()
+				q.shape = probe
+				q.transform = Transform3D(Basis(), at + Vector3(0, 0.35 + 0.55 + 0.2, 0))
+				q.collision_mask = 1
+				q.exclude = skip
+				var hits := space.intersect_shape(q, 1)
+				if not hits.is_empty():
+					in_frames += 1
+					in_who[e[0]] = true
+					if str(e[0]).begins_with("crowd"):
+						mid_in += 1
+					if eg.size() < 14 and not eg.any(func(x): return x[0] == e[0]):
+						var col: Object = hits[0].collider
+						eg.append([e[0], "%s in %s at %s" % [str(e[0]), _clip_name(col as Node) if col is Node else "?", str((at - c).snapped(Vector3.ONE * 0.1))]])
+			for i in folk.size():
+				for j in range(i + 1, folk.size()):
+					var a: Vector3 = folk[i][1]
+					var b: Vector3 = folk[j][1]
+					if absf(a.y - b.y) < 1.0 and Vector2(a.x - b.x, a.z - b.z).length() < 0.45:
+						close_frames += 1
+						var pk := str(folk[i][0]) + "+" + str(folk[j][0])
+						if not close_who.has(pk) and close_who.size() < 6:
+							eg.append([pk, "close: %s at %s" % [pk, str((a - c).snapped(Vector3.ONE * 0.1))]])
+						close_who[pk] = true
+		print("FOLKCLIP %s frames=%d secs=%.0f in_solid=%d people=%d (crowd_far=%d) close=%d pairs=%d" % [k, frames,
+			(Time.get_ticks_msec() - t0) / 1000.0, in_frames, in_who.size(), mid_in, close_frames, close_who.size()])
+		for e in eg:
+			print("FOLKCLIP   ", e[1])
+		all_in += in_frames
+		all_close += close_frames
+	print("FOLKCLIP all in_solid=%d close=%d tiles=%d tile_ms=%.1f" % [all_in, all_close, WWalkGrid.built_tiles, WWalkGrid.last_tile_us / 1000.0])
+	get_tree().quit()

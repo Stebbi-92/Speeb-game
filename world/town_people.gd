@@ -41,7 +41,7 @@ func trade_table(k: String, pid: String, p: Vector3, front: Vector3) -> Node3D:
 	w.add_child(n)
 	front.y = 0.0
 	var fwd := front.normalized() if front.length() > 0.1 else Vector3(0, 0, 1)
-	var at := p + fwd * 0.58   # (its near edge a hand's reach before them: their hands rest on it)
+	var at := p + fwd * 0.72   # (its near edge a hand's reach before them, their hands on it, clear of their body)
 	at.y = w.terrain.height_at(at.x, at.z)
 	n.position = at
 	n.rotation.y = atan2(fwd.x, fwd.z)   # its +Z toward the buyers, as a stall's (and as a Figure faces)
@@ -240,6 +240,7 @@ func _person(pid: String, p: Vector3, yaw: float) -> void:
 	f.add_child(dressed)
 	var body: StaticBody3D = f.get_meta("body")
 	body.collision_layer = 1 | 16
+	body.set_meta("person", true)   # (one who moves about: not built into the town's walk grid, WWalkGrid)
 	w.personal_interactable(body, "Speak with %s" % pd.name, func(): w.ui.open_dialogue(pid))
 	var lbl := w.label3d("%s\n%s" % [pd.name, pd.title], p + Vector3(0, 2.25, 0), 0.32, Color(0.92, 0.88, 0.78), 0.0, true)
 	lbl.visibility_range_end = 18.0

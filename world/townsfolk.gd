@@ -59,6 +59,11 @@ var _goal := {}         ## the spot their day has them at: {stand, face}
 var _hidden := false    ## indoors, unseen (asleep, or in from the rain)
 var _stuck := 0.0
 var _leg_t := 0.0       ## how long they have been on this leg of the way
+var _leg_routed := false   ## this leg of the way has been found round what stands in the town (WWalkGrid)
+var _grid_legs := 0     ## how many of the first points of the way are the grid's turns, put before the leg's end
+var _grid := {}         ## their town's walk grid (WWalkGrid), or {} outside a settlement
+var _apart_t := 0.0     ## until they next look whether someone stands too near where they stand
+var _shuffle := Vector3.ZERO   ## a little way still to step aside, standing
 var house := {}         ## their own front door, where the town knows it ({stand, face}): home is in there (WCityCrowd)
 var crowd_i := -1       ## their place in the city's crowd (WCityCrowd), while drawn near; -1 for anyone else
 var hours := Vector2(-1, -1)   ## the hours they are out of doors at all (WCityCrowd.out_hours), or (-1, -1): their trade's
@@ -129,6 +134,8 @@ func _ready() -> void:
 	body.collision_layer = 1 | 16
 	_body = body
 	_skip = [body.get_rid()]
+	if town != "" and WPlaces.SETTLEMENTS.has(town) and w.has_method("gpos"):
+		_grid = WWalkGrid.of(w, town)
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.35 * size
@@ -319,9 +326,23 @@ func _make_bubble(line: String) -> Label3D:
 func _pick() -> void:
 	# A place to go only if the way there is clear and it is open ground; else they stand a moment and choose again
 	_probe_t = 0.0   # (and the first step of the new way is looked at before it is taken)
+	if not _grid.is_empty() and WWalkGrid.known(_grid, global_position) and not WWalkGrid.open_at(_grid, global_position):
+		# Standing in something (put down here before the town's grid knew the ground): out of it first
+		var out := WWalkGrid.nearest_open(_grid, global_position, 2.5)
+		if out != Vector3.INF:
+			_to = out + (out - global_position).normalized() * 0.3   # (a step past the edge)
+			_to.y = w.terrain.height_at(_to.x, _to.z)
+			_wait = 0.0
+			return
 	for k in 4:
 		_pick_once()
-		if not is_inside_tree() or WSteer.way_clear(w, global_position, _to, _skip):
+		if not is_inside_tree():
+			return
+		if not _grid.is_empty() and WWalkGrid.known(_grid, global_position) and WWalkGrid.known(_grid, _to):
+			# (the town's grid knows: a lookup, no rays)
+			if WWalkGrid.line_open(_grid, global_position, _to):
+				return
+		elif WSteer.way_clear(w, global_position, _to, _skip):
 			return
 	_to = global_position
 	_wait = _rng.randf_range(1.5, 4.0)
@@ -344,6 +365,7 @@ func _pick_once() -> void:
 
 
 func _process(delta: float) -> void:
+	WWalkGrid.pump(w)   # (once a frame, whoever asks first: the town's grid about a pilgrim)
 	# Only those near enough to be seen go about their day
 	if w.player == null or global_position.distance_to(w.player.global_position) > 90.0:
 		return
@@ -378,11 +400,18 @@ func _live(delta: float) -> void:
 		_probe_t = WSteer.PROBE_EVERY * _rng.randf_range(0.8, 1.2)
 		_enter_cell()
 		_push = WSteer.apart(global_position, _near_spots())
-		if not WSteer.ahead_clear(w, global_position, to, _skip):
+		# Where the town's grid knows the way is open, a look ahead now and then is enough (for what was put down
+		# since); and one stepping out of something they were put down in is not stopped by it
+		var gridded := not _grid.is_empty() and WWalkGrid.known(_grid, global_position) and WWalkGrid.known(_grid, _to)
+		if gridded:
+			_probe_t *= 3.0
+		var escaping := gridded and not WWalkGrid.open_at(_grid, global_position)
+		if not escaping and not WSteer.ahead_clear(w, global_position, to, _skip):
 			_wait = _rng.randf_range(0.6, 1.6)
 			_pick()
 			return
 	var step := (to.normalized() + _push * 1.5).limit_length(1.0) * _speed * delta
+	step = _keep_open(step, to.normalized() * _speed * delta)
 	global_position += step
 	global_position.y = _ground_y(global_position)
 	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1.0, delta * 6.0))
@@ -405,7 +434,11 @@ func _ground_y(p: Vector3) -> float:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, feet + FLOOR_UP, p.z), Vector3(p.x, g - 0.5, p.z), 1)
 	q.exclude = _skip   # (not their own body, now that it is solid)
 	var r := space.intersect_ray(q)
-	if not r.is_empty() and r.position.y > g and r.position.y > feet + STEP_UP and not (r.collider as Object).has_meta("floor"):
+	# (through a doorway and within, a house's own floor is walked onto however high its edge: its plinth has no
+	# "floor" mark, its body being the walls' too)
+	var indoors := not _way.is_empty() and not _probe_way.is_empty() and not bool(_probe_way[0])
+	if not r.is_empty() and r.position.y > g and r.position.y > feet + STEP_UP and not (r.collider as Object).has_meta("floor") \
+			and not (indoors and (r.normal as Vector3).y > 0.8):
 		# Too high a step, and no floor: look again from a step's height, under it
 		q.from = Vector3(p.x, feet + STEP_UP, p.z)
 		r = space.intersect_ray(q)
@@ -454,9 +487,41 @@ func _day(delta: float) -> bool:
 		return true
 	if not _goal.is_empty():
 		rotation.y = lerp_angle(rotation.y, float(_goal.face), minf(1.0, delta * 4.0))
+	_stand_apart(delta)
 	fig.act = _act
 	_sit_to(1.0 if _act == "sit" else 0.0, delta)
 	return true
+
+
+## Standing where their day has them, and someone else stands there too (a crowd at a stall, the ring at the
+## fire): a short step aside, now and then looked at, never into what stands there. Not seated.
+func _stand_apart(delta: float) -> void:
+	if _act == "sit" or fig.sit > 0.01 or place == "work":
+		return   # (seated, or at their own post: a keeper behind the counter stays behind it)
+	_apart_t -= delta
+	if _apart_t <= 0.0:
+		_apart_t = _rng.randf_range(0.5, 0.8)
+		if not _grid.is_empty() and not _goal.get("indoors", false) and not _goal.get("home", false) \
+				and WWalkGrid.known(_grid, global_position) and not WWalkGrid.open_at(_grid, global_position):
+			# Standing in something (their place was chosen before the town's grid knew the ground here): off it
+			var to := WWalkGrid.nearest_open(_grid, global_position, 2.0)
+			if to != Vector3.INF:
+				_shuffle = Vector3(to.x - global_position.x, 0, to.z - global_position.z)
+				_apart_t = 3.0
+				return
+		_enter_cell()
+		var push := WSteer.apart(global_position, _near_spots(), 0.62)
+		if push.length() > 0.05:
+			_shuffle = push.normalized() * clampf(push.length(), 0.15, 0.4)
+	if _shuffle.length() < 0.01:
+		return
+	var step := _shuffle.limit_length(delta * 0.7)
+	_shuffle -= step
+	if not _grid.is_empty() and WWalkGrid.open_at(_grid, global_position) and not WWalkGrid.open_at(_grid, global_position + step.normalized() * minf(0.3, _shuffle.length() + step.length())):
+		_shuffle = Vector3.ZERO
+		return
+	global_position += step
+	global_position.y = _ground_y(global_position)
 
 
 func _sit_to(v: float, delta: float) -> void:
@@ -530,6 +595,8 @@ func _replan() -> void:
 func _set_way(pts: Array, probe: Array, far: bool) -> void:
 	_way = pts
 	_probe_way = probe
+	_leg_routed = false
+	_grid_legs = 0
 	while _probe_way.size() < _way.size():
 		_probe_way.append(true)
 	_stuck = 0.0
@@ -553,6 +620,31 @@ func _spot_for(p: String) -> Dictionary:
 ## ({stand} before it: they go in there at "home"); home: where they live about, to find a door near.
 static func spot_of(w, k: String, who: String, p: String, from: Vector3, post: Dictionary, town_c: Vector3,
 		house := {}, home := Vector3.ZERO) -> Dictionary:
+	var sp := _spot_of(w, k, who, p, from, post, town_c, house, home)
+	return sp if p == "work" else open_spot(w, k, sp)   # (a post is stood at as its trade has it)
+
+
+## A spot out of doors moved off what stands there, to the nearest open ground (WWalkGrid), where the town's grid
+## knows the ground: a well's ring, a cart by the road, a house's plinth, a lamp's post. Indoors, a door and a
+## place of work are as they are (a post is stood at as its trade has it).
+static func open_spot(w, k: String, spot: Dictionary) -> Dictionary:
+	if spot.is_empty() or spot.get("indoors", false) or spot.get("home", false) or not spot.has("stand") or k == "" or not WPlaces.SETTLEMENTS.has(k):
+		return spot
+	var g := WWalkGrid.of(w, k)
+	var at: Vector3 = spot.stand
+	if not WWalkGrid.known(g, at) or WWalkGrid.open_at(g, at):
+		return spot
+	var to := WWalkGrid.nearest_open(g, at, 2.5)
+	if to == Vector3.INF:
+		return spot
+	var out := spot.duplicate()
+	to.y = w.terrain.height_at(to.x, to.z)
+	out.stand = to
+	return out
+
+
+static func _spot_of(w, k: String, who: String, p: String, from: Vector3, post: Dictionary, town_c: Vector3,
+		house := {}, home := Vector3.ZERO) -> Dictionary:
 	var db = w.day_book
 	match p:
 		"work":
@@ -562,7 +654,7 @@ static func spot_of(w, k: String, who: String, p: String, from: Vector3, post: D
 			if wl.is_empty():
 				return fire_spot(w, who, town_c)
 			var a := float(hash(who) % 628) / 100.0
-			var at: Vector3 = (wl.stand as Vector3) + Vector3(cos(a), 0, sin(a)) * 1.55
+			var at: Vector3 = (wl.stand as Vector3) + Vector3(cos(a), 0, sin(a)) * 1.85   # (the well's ring and its frame are 2 m across)
 			at.y = w.terrain.height_at(at.x, at.z)
 			return {"stand": at, "face": atan2((wl.stand as Vector3).x - at.x, (wl.stand as Vector3).z - at.z)}
 		"stall":
@@ -571,9 +663,11 @@ static func spot_of(w, k: String, who: String, p: String, from: Vector3, post: D
 				return {}
 			var st: Dictionary = sts[posmod(hash(who) + int(w.clock), sts.size())]
 			var fr: Vector3 = st.front
-			var side := float((hash(who) % 3) - 1) * 0.7
+			# five places along its front, and a row behind them, so a crowd at a stall stands side by side
+			var slot := posmod(hash(who + "stall"), 10)
+			var side := float(slot % 5 - 2) * 0.65
 			var fwd := Vector3(sin(float(st.face)), 0, cos(float(st.face)))
-			var at2 := fr + fwd.cross(Vector3.UP) * side
+			var at2 := fr + fwd.cross(Vector3.UP) * side + fwd * (0.7 if slot >= 5 else 0.0)
 			at2.y = w.terrain.height_at(at2.x, at2.z)
 			return {"stand": at2, "face": float(st.face) + PI}
 		"inn", "yard":
@@ -582,12 +676,14 @@ static func spot_of(w, k: String, who: String, p: String, from: Vector3, post: D
 				return fire_spot(w, who, town_c)
 			if p == "yard":
 				var out: Vector3 = (inn.way as Array)[0]
-				var a2 := float(hash(who) % 628) / 100.0
+				# out before the door, not back toward the house it stands before
+				var away := Vector3(out.x - (inn.stand as Vector3).x, 0, out.z - (inn.stand as Vector3).z).normalized()
+				var a2 := atan2(away.z, away.x) + (float(posmod(hash(who), 1000)) / 1000.0 - 0.5) * 2.6
 				var yd := out + Vector3(cos(a2), 0, sin(a2)) * 1.4
 				yd.y = w.terrain.height_at(yd.x, yd.z)
 				return {"stand": yd, "face": a2 + PI * 0.5}
 			var seat: Vector3 = inn.seat
-			var j := float(hash(who) % 5 - 2) * 0.35
+			var j := float(hash(who) % 5 - 2) * 0.6   # (a body's width apart along the tables)
 			return {"stand": seat + Vector3(0, 0, 0).lerp((inn.seat_side as Vector3), j), "face": float(inn.seat_face),
 				"way": (inn.way as Array).slice(0, 2), "indoors": true}
 		"fire":
@@ -621,9 +717,24 @@ func _walk_way(delta: float) -> void:
 		_probe_way.pop_front()
 		_stuck = 0.0
 		_leg_t = 0.0
+		# (the grid's turns and the end they lead to are found already; the next leg after them is not)
+		_leg_routed = _grid_legs > 0
+		_grid_legs = maxi(0, _grid_legs - 1)
 		if _way.is_empty():
 			_arrive()
 		return
+	if not _leg_routed and bool(_probe_way[0]) and not _grid.is_empty() and WWalkGrid.known(_grid, global_position) and WWalkGrid.known(_grid, tgt):
+		# An outdoor leg, begun (or the grid has come to know the ground on it since): the way round what stands
+		# between, from the town's grid; and where they are to stand at its end is open ground, not a cart's bed
+		_leg_routed = true
+		if _way.size() == 1 and not WWalkGrid.open_at(_grid, tgt):
+			var to2 := WWalkGrid.nearest_open(_grid, tgt, 2.5)
+			if to2 != Vector3.INF:
+				to2.y = w.terrain.height_at(to2.x, to2.z)
+				_way[0] = to2
+				tgt = to2
+		if _route_leg(tgt):
+			return
 	var dir := to.normalized()
 	_leg_t += delta
 	if bool(_probe_way[0]) and (to.length() <= 2.5 or _leg_t > 12.0):
@@ -631,10 +742,10 @@ func _walk_way(delta: float) -> void:
 		_probe_way[0] = false
 	_probe_t -= delta
 	if bool(_probe_way[0]) and _probe_t <= 0.0:
-		_probe_t = WSteer.PROBE_EVERY * _rng.randf_range(0.8, 1.2)
+		_probe_t = WSteer.PROBE_EVERY * _rng.randf_range(0.8, 1.2) * (3.0 if _leg_routed else 1.0)   # (the grid's way: looked along less)
 		_enter_cell()
 		_push = WSteer.apart(global_position, _near_spots())
-		if not WSteer.ahead_clear(w, global_position, to, _skip):
+		if not (_leg_routed and not WWalkGrid.open_at(_grid, global_position)) and not WSteer.ahead_clear(w, global_position, to, _skip):
 			var d2 := WSteer.detour(w, global_position, to, _skip)
 			if d2 == Vector3.ZERO:
 				_stuck += WSteer.PROBE_EVERY
@@ -648,7 +759,7 @@ func _walk_way(delta: float) -> void:
 			# along this leg as it lies (the look ahead is a knee-high ray, and a floor's edge or a step stops it)
 			if w.player == null or global_position.distance_to(w.player.global_position) > 18.0:
 				global_position = tgt
-			else:
+			elif not _route_leg(tgt, true):
 				_probe_way[0] = false
 			_stuck = 0.0
 		return
@@ -658,12 +769,51 @@ func _walk_way(delta: float) -> void:
 	if push.dot(dir) < 0.0:
 		push -= dir * push.dot(dir)   # a step aside from someone, never one back the way they came
 	var step := (dir + push * 1.2).limit_length(1.0) * minf(_speed * delta, to.length())   # (never past the point, at a slow frame)
+	if bool(_probe_way[0]) or _leg_routed:
+		step = _keep_open(step, dir * minf(_speed * delta, to.length()))
 	global_position += step
 	global_position.y = _ground_y(global_position)
 	rotation.y = lerp_angle(rotation.y, atan2(step.x, step.z), minf(1.0, delta * 6.0))
 	fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
 	fig.walk += delta * _speed * 5.5
 	_sit_to(0.0, delta)
+
+
+## The leg to tgt walked round what stands in the town (WWalkGrid): its turns put before it on the way, each an
+## outdoor leg of its own. False where the grid does not know the ground there, or the straight way is open
+## (nothing to add), or no way round is found. `again`: found anew from here (they were shut in on it).
+func _route_leg(tgt: Vector3, again := false) -> bool:
+	if _grid.is_empty():
+		return false
+	var pts: Array = WWalkGrid.way(_grid, global_position, tgt)
+	if pts.size() < 2:
+		return false
+	pts.pop_back()   # (tgt is on the way already)
+	for i in range(pts.size() - 1, -1, -1):
+		_way.push_front(pts[i])
+		_probe_way.push_front(true)
+	_grid_legs = pts.size()
+	_leg_routed = true
+	_leg_t = 0.0
+	if again:
+		_stuck = 0.0
+	return true
+
+
+## A step as it is to be taken, kept off what stands in the town: a step aside (from someone too near) that
+## would take them into something is taken straight on instead (the way itself is the grid's, or looked along).
+func _keep_open(step: Vector3, straight: Vector3) -> Vector3:
+	if _grid.is_empty() or step.length() < 0.0001:
+		return step
+	var here := global_position
+	if not WWalkGrid.open_at(_grid, here):
+		return step   # (already on a shut cell: a doorway, a ramp; walked as it lies)
+	var ahead := here + step.normalized() * maxf(step.length(), 0.3)
+	if WWalkGrid.open_at(_grid, ahead):
+		return step
+	if straight.length() > 0.0001 and WWalkGrid.open_at(_grid, here + straight.normalized() * maxf(straight.length(), 0.3)):
+		return straight
+	return step
 
 
 func _arrive() -> void:
