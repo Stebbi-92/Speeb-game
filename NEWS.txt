@@ -1,3 +1,13 @@
+Brelm alpha 0.48.0: flesh and blood
+
+- In-game updates work again. A copy on 0.47 or older fetches the whole game once, then only what changed.
+- Foes and beasts have organs: each hit does what it would, a head shot drops them limp, and blood stains where it falls.
+- Your own wounds bleed and break, and are treated from kit or pack, faster by a friend. "Simple wounds" in Options.
+- A shooting range on the main menu, with steel and wood out to 1000 m and any gun to try.
+- Saint Hesk's has new walls and gates, iron lanterns light the roads, and the world loads faster.
+- Hearing tires bit by bit, and the flamethrower shows its stream and roars.
+- Your saves carry over.
+
 Brelm alpha 0.47.0: blasts
 
 - Rockets fly as an RPG-7's do, with a back-blast, and frag grenades and mines throw fragments that cover stops.

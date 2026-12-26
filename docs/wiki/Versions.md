@@ -2,8 +2,9 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
-## Next version
+## 0.48.0 (flesh and blood)
 
+- **Updates:** in-game updates work again on Godot 4.6. The game is installed as it updates (the program, `Brelm.pck` beside it, the parts in `parts/`); a copy on 0.42 to 0.47 takes the whole game once to come onto it.
 - **Hearing:** loud guns tire your ears bit by bit instead of ringing them after a few shots: the highs go dull first, and ringing waits for a lull. Balanced, Gentle or Full realism in Options, and the tone can be turned off alone.
 - **Wounds, not health numbers, for foes and beasts:** a brain, spine, heart, lung, throat, liver, gut or leg hit each does what it would. Shots to an arm or a leg that miss the artery cripple and never kill. Hurt foes limp, weaken, faint, bleed out or fight on. No health bars but the great ones'. An unburst rocket crushes instead of bursting.
 - **Hunting:** beasts have the same organs. A clean kill gives the most meat and hide, a gut shot spoils meat, and a wounded beast runs and leaves a trail.
@@ -11,6 +12,10 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **Your own wounds:** bleeds, breaks, chest and head wounds, treated with one key from kit or pack, by you or faster by a friend. "Simple wounds" in Options leaves them out.
 - **Townsfolk in raids:** some may be hurt. They call out, and helping them earns standing. People of the story never die.
 - **Voices:** hurt townsfolk and Unlit say where it hurts, murmured with the words over their heads until recorded.
+- **Shooting range** (main menu): steel and wood targets from 25 to 1000 m, any gun and part, any ear protection, foes set out to shoot, a drop card and a hit log.
+- **Saint Hesk's and the world:** the wall, towers and gates from the city's own kit, iron lanterns and braziers, coals in beacon bowls, the fallen star and the nests rebuilt; night gates knocked at from up close; small lamps fade past 250 m; the world loads faster.
+- **The flamethrower:** a visible stream of fuel that stops at walls, a glow that goes out, and a roar you can hear.
+- **Reviewed:** co-op allow-list and listing checks, address bans over the link, a world from a newer Brelm refused rather than replaced, deleting a world takes its pilgrims, quest and economy fixes, a lighter map and HUD, map by keyboard and pad.
 
 ## 0.47.0 (blasts)
 
