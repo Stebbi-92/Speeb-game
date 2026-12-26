@@ -171,7 +171,7 @@ health (the player's own), through `Arms.blast_harm`:
 - **For the anatomy work.** `Arms.overpressure_kpa(kind, d)` gives the peak kPa. Each body a real burst harms carries
   meta `blast_kpa` while `deal` runs, so `hurt()` can turn it into lung, gut and eardrum wounds.
 
-Rough mean harm in the open (fragment counts capped at the mean, not drawn) (the player's own grenade hurts them 0.3x of this, as before):
+Rough mean harm in the open (fragment counts capped at the mean, not drawn) (the thrower takes the same):
 
 | Distance | Frag before | Frag now (wave) | Rocket before | Rocket now (wave) |
 |---|---|---|---|---|
@@ -190,4 +190,4 @@ now die to a grenade at 3 m. Brutes, knights and bosses still take more than one
 The blasts check now expects 110 to 200 harm at 4 m in the open (was 55 to 130) and a jet of 340 (was 221); it
 passes. Mine, gunship and shell bursts are unchanged.
 
-Not done, for Stefan: the thrower's own share is still 0.3x. Real would be 1.0x.
+The thrower takes the full harm of their own frag or rocket (was 0.3x), at Stefan's yes. Other bursts still spare the thrower to 0.3x.

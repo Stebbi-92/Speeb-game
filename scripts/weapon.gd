@@ -2806,7 +2806,9 @@ static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: No
 		var d: float = (thrower.global_position + Vector3(0, 0.6, 0)).distance_to(at)
 		if d < maxf(radius * 0.8, float(BURSTS.get(kind, BURSTS[""]).reach)):
 			var down: float = thrower.crouch_k if thrower is Player else 0.0
-			var h := 0.3 * burst_harm(kind, dmg, radius * 0.8, d, open_to(space, at, thrower, down))
+			# A real burst (BURSTS with "kg") is as hard on its own thrower as on anyone; the rest are spared to 0.3
+			var own := 1.0 if BURSTS.get(kind, BURSTS[""]).has("kg") else 0.3
+			var h := own * burst_harm(kind, dmg, radius * 0.8, d, open_to(space, at, thrower, down))
 			if h > 0.0:
 				lvl.damage_player(h, at)
 	blast_fx(lvl, at, radius, kind)
