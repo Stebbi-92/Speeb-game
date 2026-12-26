@@ -1,8 +1,11 @@
 extends Node
 ## Global state for the pilgrimage: progress, the Book of Emojis, settings and input.
 
-const LEVELS := ["prologue", "cliffs", "ruins", "wastes", "heights", "fields", "caves", "hollow", "stone", "lake", "epilogue", "tenth", "wasteland"]
+const LEVELS := ["prologue", "cliffs", "ruins", "wastes", "heights", "fields", "caves", "hollow", "stone", "lake", "epilogue", "tenth", "wasteland", "range"]
 const WASTELAND := 12
+const RANGE := 13   ## the shooting range, for trying arms (levels/range.gd)
+## The names of the lands past the ten trials, from 10 on
+const MORE_NAMES := ["The Forgotten Cave", "The Tenth Trial", "The Ashen Waste", "The Shooting Range"]
 const NINE := ["speebbang", "emospeeb", "speebchef", "speebyeet", "glitchspeeb", "speebsnek", "floofspeeb", "runespeeb", "chillspeeb"]
 const NAMES := {
 	"speebbang": "Speebbang", "emospeeb": "Emospeeb", "speebchef": "Speebchef", "speebyeet": "Speebyeet",
@@ -570,7 +573,10 @@ func gain_pxp(n: int) -> void:
 
 
 func unlocked(t: Dictionary, id: String) -> bool:
-	return t.has(id) and int(t[id].unlock) <= plevel
+	return t.has(id) and (all_arms or int(t[id].unlock) <= plevel)
+
+
+var all_arms := false   ## at the shooting range every arm and part may be chosen, earned or not
 
 
 ## Puts anything not yet earned (or no longer known) back to the defaults.

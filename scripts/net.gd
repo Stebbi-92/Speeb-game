@@ -581,6 +581,9 @@ func _look(l: Dictionary) -> void:
 func unlimited_ammo() -> bool:
 	if Game.wasteland and Game.wrules.has("ammo"):
 		return int(Game.wrules.ammo) == 1
+	var lv = Game.main.level if Game.main else null
+	if lv != null and is_instance_valid(lv) and lv.get("free_ammo") == true:
+		return true   # the shooting range
 	return host_unlimited if online and not multiplayer.is_server() else Game.unlimited_ammo
 
 

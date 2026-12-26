@@ -53,6 +53,14 @@ const CUT_HOLD := 0.06     ## held shut this long after the shot ...
 const CUT_BACK := 0.3      ## ... then back up over this long
 
 
+## Whether the ears are kept here: in the waste, and at the shooting range (which sets `ears_kept`).
+static func kept() -> bool:
+	if Game.wasteland:
+		return true
+	var lv = Game.main.level if Game.main else null
+	return lv != null and is_instance_valid(lv) and lv.get("ears_kept") == true
+
+
 ## The ears of the level's pilgrim, made on first need.
 static func of(lvl: Node) -> WEars:
 	var e := lvl.get_node_or_null("Ears") as WEars
@@ -67,7 +75,7 @@ static func of(lvl: Node) -> WEars:
 ## A shot was heard: gun g, suppressed or not, from `at` (null: one's own). l_ear: its peak dB SPL at the ear before
 ## anything worn, where the code-made shots have worked it out; else it comes from the same table here.
 static func shot(lvl: Node, g: String, quiet: bool, at, l_ear := -1.0) -> void:
-	if not Game.wasteland or lvl == null or not is_instance_valid(lvl):
+	if not kept() or lvl == null or not is_instance_valid(lvl):
 		return
 	var e := of(lvl)
 	e.cut_out(quiet, at)
@@ -197,7 +205,7 @@ static func _carried_hint() -> String:
 
 ## What is worn in the Ears slot does there: {} for bare ears.
 static func worn() -> Dictionary:
-	if not Game.wasteland:
+	if not kept():
 		return {}
 	return WArms.worn(Game.arms_now()).get("ears", {})
 
