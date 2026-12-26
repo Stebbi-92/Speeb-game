@@ -12614,7 +12614,7 @@ const WARMS_SLOT := {"frost": "cloak", "sun": "neck", "steppe": "hands"}
 
 func _recipe_shown(id: String) -> bool:
 	for r in Items.RECIPES:
-		if r.id == id and (not r.has("needs") or flags.has(r.needs)):
+		if r.id == id and (not r.has("needs") or flags.has(r.needs)) and (not r.has("fires") or has_verb(int(r.fires))):
 			return true
 	return false
 

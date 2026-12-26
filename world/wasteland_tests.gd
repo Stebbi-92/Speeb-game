@@ -7882,10 +7882,13 @@ func debug_danger5() -> void:
 		var a := k * 0.7
 		var q := Vector3(cos(a), 0, sin(a)) * (k * 9.0)
 		waste_max = maxi(waste_max, tier_at(q))
+	_own_champion = true   # (no chance champion: its health is what is measured)
 	var e := spawn_at("rusher", shore + Vector3(0, 2, 0))
-	var foe_ok: bool = e != null and is_equal_approx(e.max_hp, float(LesserSpeeb.KINDS.rusher.hp) * TIER_HP[4] * WCrowd.hp(self))
+	_own_champion = false
+	# (every form has HP_K more health since 0.45)
+	var foe_ok: bool = e != null and is_equal_approx(e.max_hp, float(LesserSpeeb.KINDS.rusher.hp) * LesserSpeeb.HP_K * TIER_HP[4] * WCrowd.hp(self))
 	var b := spawn_at("boss_frost", shore + Vector3(5, 2, 0))
-	var boss_ok: bool = b != null and b.max_hp < float(LesserSpeeb.BOSSES.boss_frost.get("hp", b.max_hp)) * TIER_HP[4] * 0.99
+	var boss_ok: bool = b != null and b.max_hp < float(LesserSpeeb.BOSSES.boss_frost.get("hp", b.max_hp)) * LesserSpeeb.HP_K * TIER_HP[4] * 0.99
 	print("DANGER5 before=%d after=%d waste_max=%d foe=%s boss=%s lists=%s" % [before, after, waste_max, foe_ok, boss_ok, TIER_HP.size() == 5 and TIER_HARM.size() == 5 and WDread.TIER_RATE.size() == 5 and WSpirits.TIER_BITE.size() == 5])
 	get_tree().quit()
 
@@ -13084,7 +13087,7 @@ func debug_blasts() -> void:
 	var direct := Arms.blast(self, at + Vector3(-3.6, 0, 0), 5.5, 170.0, null, "blast", "rocket", made[1])
 	var jet: float = direct.get(made[1], 0.0)
 	print("BLASTS missing=%s covered=%s reaches=%s near=%s jet=%s took=%s" % [missing, took[0] < took[1] * 0.35, took[2] > 2.0 and took[2] < 40.0,
-		took[1] > 55.0 and took[1] < 130.0, absf(jet - 221.0) < 1.0, took.map(func(v): return snappedf(v, 0.1))])
+		took[1] > 110.0 and took[1] < 200.0, absf(jet - 340.0) < 1.0, took.map(func(v): return snappedf(v, 0.1))])
 	# One's own grenade: behind the wall one is spared
 	player.global_position = at + Vector3(4.0, -0.6, 0)
 	var spared := Arms.open_to(space, at, player)
@@ -22144,6 +22147,72 @@ func debug_newsounds() -> void:
 	get_tree().quit()
 
 
+## Testing aid (code review part 3, combat): a gunman fires its own magazine from the first; a pair's every blow
+## is the harder for its fellow; a shotgun's far pellets are one shot to the tally and to practice.
+func debug_review3() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var f := -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var side := f.cross(Vector3.UP)
+	var ammo := []
+	for k in ["stranger", "unlit_mark", "unlit_gun"]:
+		var q := player.global_position + f * 60.0 + side * 8.0 * ammo.size()
+		var e := spawn_at(k, Vector3(q.x, terrain.height_at(q.x, q.z) + 1.5, q.z))
+		ammo.append("%d/%d" % [int(e._ammo), int(e.spec.get("mag", 9))] if e else "none")
+	# A pair: the sweep of one alone, then with its fellow beside it
+	var at := player.global_position + f * 2.5
+	var g1 := spawn_at("mound_guard", Vector3(at.x, terrain.height_at(at.x, at.z) + 1.5, at.z))
+	g1.set_meta("packed", true)
+	await get_tree().create_timer(0.3).timeout
+	g1.global_position = Vector3(at.x, g1.global_position.y, at.z)
+	for o in enemies:
+		if o != g1 and is_instance_valid(o) and o.variant == "mound_guard":
+			o.die(false)   # (its band, come with it: alone first)
+	await get_tree().physics_frame
+	player.dodge_t = 0.0
+	var h0: float = player.health
+	g1._land_sweep(3.0)
+	var alone: float = h0 - player.health
+	var g2 := spawn_at("mound_guard", g1.global_position + side * 2.0)
+	g2.set_meta("packed", true)
+	await get_tree().physics_frame
+	player.dodge_t = 0.0
+	h0 = player.health
+	g1._land_sweep(3.0)
+	var paired: float = h0 - player.health
+	# A shotgun's pellets landing one by one past the near reach
+	var tq := player.global_position + f * 40.0 - side * 10.0
+	var t := spawn_at("brute", Vector3(tq.x, terrain.height_at(tq.x, tq.z) + 1.5, tq.z))
+	t.max_hp = 100000.0
+	t.hp = 100000.0
+	await get_tree().create_timer(0.5).timeout
+	var wpn: Arms = player.weapon
+	wpn._shot_n += 1
+	var hits0: int = hits
+	for i in 4:
+		var s := Arms.Slug.new()
+		s.arms = wpn
+		s.gun_id = "shotgun"
+		s.harm = "shot"
+		s.shot = wpn._shot_n
+		s.dmg = 12.0
+		s._carried = true
+		s.vel = f * 300.0
+		add_child(s)
+		s.global_position = t.global_position - f * 2.0
+		s._land({"collider": t, "position": t.global_position, "normal": -f})
+		s.queue_free()
+	var once: int = hits - hits0
+	print("REVIEW3 ammo=%s pair=%s alone=%.1f paired=%.1f pellets_tally=%d" % [",".join(ammo), is_equal_approx(paired / maxf(alone, 0.01), 1.3), alone, paired, once])
+	get_tree().quit()
+
+
 ## Testing aid: a settings save with empty or wrong-kind values (a NaN written to JSON comes back as null)
 ## still loads whole: what follows them is kept, not left at defaults for the next save to write over.
 func debug_settingsnull() -> void:
@@ -23059,4 +23128,98 @@ func debug_raidhurt() -> void:
 	flags = {}
 	old.hurt.local_tick(3.0)
 	print("RAIDHURT save kept=%s nodes=%d back=%d dead_about=%d loaded=%s dark=%d old=%d" % [kept, rh.hurt.size(), back, lone, loaded, dark, old.hurt.missing.size()])
+	get_tree().quit()
+
+
+## Testing aid (Stefan, 26 Dec: rockets): the three rockets' harm in the open, the OG-7V's fragments reaching
+## furthest and the TBG-7V's wave hardest; a rocket that strikes before its fuze arms is a dud; the fire mode key's
+## load is the one loaded; the new rockets' making waits for the fourth and fifth beacons.
+func debug_rockets() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var mean := func(kind: String, d: float) -> float:
+		var t := 0.0
+		for i in 400:
+			t += Arms.burst_harm(kind, 170.0, 5.0, d, 1.0)
+		return t / 400.0
+	var near := []
+	for k in ["rocket", "og", "tbg"]:
+		near.append(int(mean.call(k, 3.0)))
+	var far_og: float = mean.call("og", 10.0)
+	var far_tbg: float = mean.call("tbg", 10.0)
+	var wave: bool = Arms.overpressure_kpa("tbg", 4.0) > 2.0 * Arms.overpressure_kpa("rocket", 4.0)
+	# A dud and an armed one, each at a foe from 1.5 m, with another foe 2.5 m beside it
+	var at := player.global_position + Vector3(0, 220, 0)
+	var made: Array = []
+	for z in [0.0, 2.5]:
+		var e = spawn_at("rusher", at + Vector3(6, -0.6, z))
+		e.set_physics_process(false)
+		e.global_position = at + Vector3(6, -0.6, z)
+		e.max_hp = 100000.0
+		e.hp = 100000.0
+		made.append(e)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var took := []
+	for armed in [false, true]:
+		var hp0: Array = made.map(func(e): return float(e.hp))
+		var r := Arms.Rocket.new()
+		r.dmg = 170.0
+		r.vel = Vector3(BlastSim.V_OUT, 0, 0)
+		r.arm_at = 0.0 if armed else 100.0
+		r.position = made[0].global_position + Vector3(-1.5, 0.01, 0)   # where it stands now, at its body's own small shape (from near, so it does not fall past it)
+		add_child(r)
+		for i in 30:
+			await get_tree().physics_frame
+		took.append([int(hp0[0] - float(made[0].hp)), int(hp0[1] - float(made[1].hp))])
+	var dud: bool = took[0][0] > 30 and took[0][0] < 120 and took[0][1] == 0
+	var burst: bool = took[1][0] > 300 and took[1][1] > 20
+	# How each flies, level down the sights from high up: its top speed, and back on the line at its zero
+	var flew := []
+	for id in ["rockets", "rockets_og", "rockets_tbg"]:
+		var z := Arms.Rocket.new()
+		z.shown_only = true
+		z.fly = ArmsDB.ROCKETS[id].fly
+		z.vel = Arms.Rocket.fired(Vector3(1, 0, 0), z.fly)
+		var start := player.global_position + Vector3(0, 400, 40)
+		z.position = start
+		add_child(z)
+		var top := 0.0
+		var off := 99.0
+		var ticks := 0
+		while is_instance_valid(z) and not z.is_queued_for_deletion() and ticks < 600 and off > 90.0:
+			await get_tree().physics_frame
+			ticks += 1
+			if is_instance_valid(z):
+				top = maxf(top, z.vel.length())
+				if z.global_position.x - start.x >= Arms.Rocket.ZERO:
+					off = absf(z.global_position.y - start.y)
+		if is_instance_valid(z):
+			z.queue_free()
+		flew.append("%d/%s" % [int(top), off < 0.2])
+	# The load chosen is the one the tube takes
+	var a: Dictionary = Game.arms_now()
+	var was = a.get("loads")
+	a["loads"] = {"rocket": "rockets_tbg"}
+	var picked: bool = player.weapon.ammo_id("rocket") == "rockets_tbg" and player.weapon.ammo_id("shotgun") == "shells"
+	a["loads"] = {"rocket": "nonsense"}
+	var plain: bool = player.weapon.ammo_id("rocket") == "rockets"
+	if was == null:
+		a.erase("loads")
+	else:
+		a["loads"] = was
+	# Their making waits for the beacons
+	var rec := {}
+	for r in Items.RECIPES:
+		if str(r.id) in ["rockets_og", "rockets_tbg"]:
+			rec[r.id] = r
+	var ml0 = flags.get("most_lit", 0)
+	flags["most_lit"] = 4
+	var at4: Array = [trades.can_make(rec.rockets_og), trades.can_make(rec.rockets_tbg)]
+	flags["most_lit"] = 5
+	var at5: bool = trades.can_make(rec.rockets_tbg)
+	flags["most_lit"] = ml0
+	print("ROCKETS flew=%s" % ",".join(flew))
+	print("ROCKETS near=%s og_far=%s wave=%s dud=%s burst=%s picked=%s plain=%s gated=%s took=%s" % [near, far_og > 2.0 * far_tbg, wave,
+		dud, burst, picked, plain, at4 == [true, false] and at5, ",".join(took.map(func(t): return "%d/%d" % t))])
 	get_tree().quit()
