@@ -61,6 +61,8 @@ const OPEN_MULT := 3
 
 ## A recipe this pilgrim's hands can make: one without a trade, of their own, or an open trade good.
 func can_make(r: Dictionary) -> bool:
+	if r.has("fires") and not w.has_verb(int(r.fires)):
+		return false   # it waits for that beacon
 	return not r.has("trade") or str(r.trade) == trade or str(r.id) in OPEN
 
 

@@ -543,7 +543,7 @@ func _ready() -> void:
 		else:
 			head.position.y = float(spec.head_y)
 		_flank = randf_range(-PI, PI)
-		_ammo = 9
+		_ammo = int(spec.get("mag", 9))   # its own magazine from the first: the man in the coat's two shells, a marksman's five
 		if Game.wasteland and boss == "":
 			mind = "calm"
 			_home = global_position
@@ -2847,11 +2847,14 @@ func _champion_die() -> void:
 	var lvl = level
 	var k: String = variant if variant != "" else kind
 	var at := global_position
+	var raid := has_meta("raid")
 	lvl.get_tree().create_timer(0.2, false).timeout.connect(func():
 		for i in 2:
 			var o = lvl.spawn_at(k, at + Vector3(randf_range(-2, 2), 0.3, randf_range(-2, 2)))
 			if o:
 				o.set_meta("shard", true)
+				if raid:
+					o.set_meta("raid", true)
 				o.max_hp *= 0.5
 				o.hp = o.max_hp)
 
@@ -4869,7 +4872,7 @@ func _land_sweep(reach: float) -> void:
 	for t in level.targets():
 		var off: Vector3 = t.global_position - global_position
 		if Vector2(off.x, off.z).length() < reach + 1.5 and absf(off.y) < 3.0:
-			level.hurt_target(t, spec.bite * 0.8, global_position)
+			level.hurt_target(t, spec.bite * 0.8 * FoeTraits.bite_mult(self), global_position)   # (a pair's bonus in every blow)
 
 
 ## Across the gap in a rush along the lane it showed: a hard blow at the end of it.
@@ -4890,7 +4893,7 @@ func _land_lunge(p: Node3D, dir: Vector3, reach: float) -> void:
 				_parried(dir, p)
 			else:
 				level.sfx("chop", -2, global_position)
-				level.hurt_target(p, spec.bite * 1.3, global_position))
+				level.hurt_target(p, spec.bite * 1.3 * FoeTraits.bite_mult(self), global_position))
 
 
 ## Close in, both arms: held fast a moment (the legs locked), and hurt less than a blow.
@@ -4904,7 +4907,7 @@ func _land_grab(p: Node3D, dist: float, dir: Vector3, reach: float) -> void:
 	if p == level.player and level.player.dodge_t > 0.0:
 		return
 	level.sfx("bite", -2, global_position, 0.8)
-	level.hurt_target(p, spec.bite * 0.6, global_position)
+	level.hurt_target(p, spec.bite * 0.6 * FoeTraits.bite_mult(self), global_position)
 	if not level.sheltered(p.global_position):
 		FoeTraits._afflict_target(self, p, "held", 1.2)
 

@@ -150,7 +150,9 @@ func rise(b: String):
 	var c := spot(b)
 	if c == Vector2.INF:
 		return null
+	w._own_champion = true   # a herald is made for its shore already: never one of the land's chance champions as well
 	var e = w.spawn_at(b, w.gpos(c) + Vector3(0, 0.8, 0))
+	w._own_champion = false
 	if e == null:
 		return null
 	w.crowd_great(e)

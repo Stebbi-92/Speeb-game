@@ -485,7 +485,9 @@ func rise(k: String) -> LesserSpeeb:
 		return null
 	var pos: Vector3 = where(c)
 	pos.y = w.terrain.height_at(pos.x, pos.z) + 1.4
+	w._own_champion = true   # the town's named one has the way its notice gave it, not the land's chance one
 	var e: LesserSpeeb = w.spawn_at(str(c.form), pos)
+	w._own_champion = false
 	if e == null:
 		return null
 	if e.champion == "":
