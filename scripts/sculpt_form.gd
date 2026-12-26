@@ -25,6 +25,10 @@ var posed := 0               ## (testing aid) how many times it has been posed
 var _turn := 0
 var aiming := false          ## (people) its weapon raised to fire, standing
 var stowed := false          ## (people) its weapon put away (the man in the coat, his gun under his coat)
+var _hit_shapes := []        ## [shape, bone, from, to] in its own rest space: where shots land, following the pose
+var _hit_body: Node3D
+var held := false            ## held where it stands, posed no further (the Unseen, watched)
+var _jerk_t := 0.0           ## (a form that moves a frame at a time, its data's "jerk" a second: the Harrow) time to its next
 var climb := false           ## on a wall: its feet go where its gait puts them, with no ground to find
 var far := false
 var skel: Skeleton3D
@@ -1174,11 +1178,11 @@ static func hits(k: String, clear := .12, most := 10) -> Array:
 		r = minf(r, maxf(.06, (maxf(A.y, E.y) + r - clear) * .5))
 		A.y = maxf(A.y, clear + r)
 		E.y = maxf(E.y, clear + r)
-		out.append([r, A, E, r * r * (A.distance_to(E) + r)])
+		out.append([r, A, E, r * r * (A.distance_to(E) + r) + (99.0 if b in ["head", "jaw"] else 0.0), b])   # (the head always)
 	out.sort_custom(func(x, y): return x[3] > y[3])
 	out.resize(mini(out.size(), most))
 	for o in out:
-		o.resize(3)
+		o.remove_at(3)   # [radius, from, to, its bone]
 	_hits[k] = out
 	return out
 
@@ -1202,6 +1206,28 @@ static func fit_hits(body: Node3D, f: SculptForm) -> void:
 		var side := up.cross(Vector3.RIGHT) if absf(up.dot(Vector3.RIGHT)) < 0.9 else up.cross(Vector3.FORWARD)
 		cs.transform = Transform3D(Basis(side.cross(up).normalized(), up, side.normalized()).orthonormalized(), (a + b) * 0.5)
 		body.add_child(cs)
+		f._hit_shapes.append([cs, f._d.names.find(h[3]), h[1], h[2]])
+	f._hit_body = body
+	if f._glob.size() == f._d.names.size():
+		f._follow_hits()   # (to the pose it has now)
+
+
+## The shapes follow the bones they were made about, as it is posed (a howler's head is struck where it is).
+func _follow_hits() -> void:
+	if _hit_shapes.is_empty() or not is_instance_valid(_hit_body):
+		return
+	var rel := _hit_body.global_transform.affine_inverse() * global_transform
+	for hs in _hit_shapes:
+		var bi: int = hs[1]
+		if bi < 0 or not is_instance_valid(hs[0]):
+			continue
+		var g: Transform3D = _glob[bi]
+		var rg: Vector3 = _d.rest_g[bi]
+		var a: Vector3 = rel * (g * ((hs[2] as Vector3) - rg))
+		var b: Vector3 = rel * (g * ((hs[3] as Vector3) - rg))
+		var up := (b - a).normalized() if a.distance_to(b) > 0.001 else Vector3.UP
+		var side := up.cross(Vector3.RIGHT) if absf(up.dot(Vector3.RIGHT)) < 0.9 else up.cross(Vector3.FORWARD)
+		(hs[0] as CollisionShape3D).transform = Transform3D(Basis(side.cross(up).normalized(), up, side.normalized()).orthonormalized(), (a + b) * 0.5)
 
 
 ## Poses the bones for a phase of a gait: loc (local) and glob (in the form's own space), as Transform3D arrays.
@@ -1373,6 +1399,8 @@ func tick(delta: float) -> void:
 				var lm := global_transform.basis.inverse() * mv
 				_way = _way.lerp(Vector2(lm.x, lm.z).normalized(), minf(1.0, delta * 10.0)).normalized()
 		_was_at = at
+	if held:
+		return
 	var g := "stand"
 	if strike >= 0.0:
 		g = "strike"
@@ -1404,6 +1432,12 @@ func tick(delta: float) -> void:
 	var every := 1 if dist <= near_m * .5 else (2 if dist <= near_m * .75 else 3)
 	if _turn % every != 0:
 		return
+	if _d.has("jerk"):
+		_jerk_t -= delta * every
+		if _jerk_t > 0.0:
+			return
+		_jerk_t += 1.0 / float(_d.jerk) * randf_range(.6, 1.6)   # (unevenly, as a thing filmed by hand)
+		_jerk_t = maxf(_jerk_t, 0.0)
 	posed += 1
 	toes.clear()
 	if _feet.size() != _d.legs.size():
@@ -1414,6 +1448,7 @@ func tick(delta: float) -> void:
 	for i in _loc.size():
 		skel.set_bone_pose_position(i, _loc[i].origin)
 		skel.set_bone_pose_rotation(i, _loc[i].basis.get_rotation_quaternion())
+	_follow_hits()
 
 
 ## A foot held where it was set while it is down (let go if the body has gone too far from it), carried
@@ -1577,7 +1612,7 @@ static func rope_mesh() -> ArrayMesh:
 	return _rope
 
 
-const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame", "hhollow", "hdrowned", "hcolossus", "sbones", "srifle", "udeacon", "uwarden", "uknight", "ewisp", "uvigil", "utunnel", "ucoat", "klynx", "kdune", "klens", "kfox", "kwolf", "kdog", "kgoat", "kkid", "kmusk", "kibex", "ksaiga", "kshgoat", "aweaver"]
+const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame", "hhollow", "hdrowned", "hcolossus", "sbones", "srifle", "udeacon", "uwarden", "uknight", "ewisp", "uvigil", "utunnel", "ucoat", "klynx", "kdune", "klens", "kfox", "kwolf", "kdog", "kgoat", "kkid", "kmusk", "kibex", "ksaiga", "kshgoat", "aweaver", "gharrow", "uunseen", "ggaunt"]
 
 ## Under the opening fade: each kind's skins and baked moves loaded, and its near skin, crowd and load drawn
 ## once before the eye, so the first one met does not stall the frame while its paint compiles (the raid bench

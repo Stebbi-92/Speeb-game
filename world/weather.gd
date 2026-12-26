@@ -256,7 +256,9 @@ func _harm(at: Vector3, under: bool) -> void:
 	if why == "":
 		return
 	var pl = w.player
-	pl.health = maxf(1.0, pl.health - (2.5 if kind == "ashstorm" else 3.0))
+	# Drink makes the frost feel warmer and bite harder (WAlchemy.cold_mult)
+	var cold: float = w.alchemy.cold_mult() if kind == "frost" and w.get("alchemy") != null else 1.0
+	pl.health = maxf(1.0, pl.health - (2.5 if kind == "ashstorm" else 3.0 * cold))
 	w.hud.set_health(pl.health / pl.max_health, true)
 	if kind == "frost":
 		pl.stamina = maxf(0.0, pl.stamina - 15.0)

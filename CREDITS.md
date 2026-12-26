@@ -71,7 +71,6 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["Free weapon accessories"](https://skfb.ly/pCR77) | Rotten Design | Sights, scopes, suppressors, muzzles, grips and rails |
 | ["Free Ammo Set Ver.2 ULTRA"](https://skfb.ly/pIyTC) | Rotten Design | Rounds, spent cases and shotgun shells |
 | ["Box Cat"](https://skfb.ly/o9JHT) | mellting | The Box Cat |
-| ["monster spider"](https://skfb.ly/oZSFq) | aziz | The Harrow |
 | ["Sphynx Cat – Rigged & Animated (10 Anims)"](https://skfb.ly/pOMpF) | [Animal Animator](https://animalanimator.com) ([the sphynx cat reference](https://animalanimator.com/the-ultimate-sphinx-cat-reference-for-animal-animators/)) | The riding cat (`assets/models/mounts`), made big enough to ride, with a Speeb's head |
 | ["Saddle"](https://skfb.ly/oR6Az) | YaredGmGm | The riding cat's saddle (`assets/models/mounts`) |
 | ["Low Poly Apache Gunship"](https://skfb.ly/6uKJq) | Duane's Mind | The Gunship (`assets/models/air`) |
@@ -92,7 +91,6 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["European Dragon"](https://sketchfab.com/3d-models/european-dragon-82f393a2e6c048ad80c171ce3b3a7b87) | Nonexistent 101 | Kulshedra, the she-dragon (`assets/models/foes/kulshedra`) |
 | ["Horse"](https://sketchfab.com/3d-models/horse-a6f860e43e364619bccb174a1ac7d0c9) | henrysteve973 | The Nykur, unsaddled and grey (`assets/models/foes/nykur`); the Wild Horse of the Pale Steppe, unsaddled and dun |
 | ["Emerald Leviathan - Stylized Animated Model"](https://sketchfab.com/3d-models/emerald-leviathan-stylized-animated-model-1edc6281744846eca9924ce3dd2d19b5) | Meleagors | The Grey Wyrm, Weed Eel, Lamp-Eater, Bell-Wound and Old Mossback, coloured to each (`assets/models/foes/leviathan`) |
-| ["The Human Deer"](https://sketchfab.com/3d-models/the-human-deer-7644694337404bb18eb68e6b637740a1) | ceeleste | The Unseen (`assets/models/foes/unseen`) |
 | ["Living Flesh Blob - Free Organic Horror Asset"](https://sketchfab.com/3d-models/living-flesh-blob-free-organic-horror-asset-6357bbc094d54cf5ba150ef2951b3750) | Yury Misiyuk | The Ember Sack (`assets/models/foes/sack`) |
 | ["Gargoyle (8.5K Tris)"](https://sketchfab.com/3d-models/gargoyle-85k-tris-6ee63765c42642928c61510dac7b3df4) | adamvfc | Stone watchers at broken towers and shrines |
 | ["City Ruins Environment"](https://sketchfab.com/3d-models/city-ruins-environment-0d32be87779243749417ec783fb3ef60) | falk lochmann | Rubble heaps beside the broken towers (`assets/models/ruins`) |
@@ -102,9 +100,8 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["Asset medieval log building"](https://skfb.ly/onOB7) | KIFIR | Log houses outside the towns' walls |
 | ["Western Bar - Mobile Game-Ready"](https://skfb.ly/6VCwp) | Ali haghshenas | A roadhouse outside the dune towns |
 | ["Western House - Mobile Game ready"](https://skfb.ly/6R7QG) | Ali haghshenas | Frame houses outside the dune and salt towns |
-| ["Horror Monster"](https://skfb.ly/oCoKK) | GerardoA400 | The Gaunt |
 | ["Cursed Undead Soldier Rig"](https://sketchfab.com/3d-models/cursed-undead-soldier-rig-b2e39de76b834d978adee5716aec814d) | DM-913 | The Draugr (`assets/models/foes/draugr`) |
-| ["Nerd Survivor"](https://sketchfab.com/3d-models/nerd-survivor-8820dc9256a84aed8598eef5b67afad9) | HighPolyDensity | Walks, runs and stances for the Draugr, the Harrow, the Gaunt and the Unseen (its animations only, baked onto their bones: `draugr_moves.res`, `harrow_moves.res`, `gaunt_moves.res`, `unseen_moves.res`) |
+| ["Nerd Survivor"](https://sketchfab.com/3d-models/nerd-survivor-8820dc9256a84aed8598eef5b67afad9) | HighPolyDensity | Walks, runs and stances for the Draugr (its animations only, baked onto its bones: `draugr_moves.res`) |
 | ["Minigun animated"](https://skfb.ly/o8Qqo) | DJMaesen | The minigun |
 | ["RPG"](https://skfb.ly/osVyW) | Shivansh Singh | The rocket launcher |
 | ["Flamethrower Low Poly"](https://skfb.ly/orCTI) | Shaz | The flamethrower |

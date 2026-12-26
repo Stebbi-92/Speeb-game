@@ -106,6 +106,12 @@ func _ready() -> void:
 	finished.connect(_next)
 
 
+## Whether a line is written over the speaker's head: always when it was not heard in a recorded voice (the
+## murmur says nothing), and for a recorded line only with "Words over people's heads" on (off by default).
+static func text_over_head(v: WVoices) -> bool:
+	return v == null or not v.spoken or Game.get("speech_text") == true
+
+
 ## Says a line. Returns how long it will take, in seconds, so the mouth can move for as long.
 func say(text: String, murmur_secs := 0.0) -> float:
 	_queue.clear()

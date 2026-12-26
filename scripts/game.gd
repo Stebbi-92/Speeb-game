@@ -68,6 +68,7 @@ var colour := 1.0       ## how strong the colours are, 0.5 to 1.5 (1 is the worl
 var voice_lines := true
 var spoken_voices := true   ## the people speak aloud in their recorded voices; off, the old murmur (WVoices)
 var subtitles := false   ## spoken lines are also written out on screen
+var speech_text := false   ## a line spoken in a recorded voice is also written over the speaker's head (WVoices.text_over_head)
 var ear_ringing := true   ## in the waste, loud guns make the ears ring (WEars); off, they never ring
 var toggles := {"run": false, "soft": false, "aim": false}   ## press once to start, again to stop (not hold)
 var _toggled := {}
@@ -193,7 +194,7 @@ const CONTROLS := [
 	["reload", "Reload, or turn a piece", [KEY_R]], ["swap_gun", "Change gun", [KEY_X]],
 	["holster", "Holster: put away what is in hand, or take it up again", [KEY_QUOTELEFT]],
 	["fire_mode", "Fire mode: full auto, burst or single shot", [-3]], ["lean", "Lean: hold, and step left or right round a corner", [KEY_ALT]],
-	["melee", "Melee", [KEY_Z]], ["grenade", "Grenade", [KEY_G]], ["gadget", "Gadget", [KEY_T]], ["streak", "Call a kill streak", [KEY_H]],
+	["melee", "Melee", [KEY_Z]], ["grenade", "Grenade, or move a built piece", [KEY_G]], ["gadget", "Gadget", [KEY_T]], ["streak", "Call a kill streak", [KEY_H]],
 	["dash", "Dodge (the waste), Swift Cast", [KEY_Q]], ["riftwalk", "Riftwalk", [KEY_V]], ["whistle", "Whistle for your cat (the waste)", [KEY_N]],
 	["revive", "Use smelling salts on a fallen friend", [KEY_Y]], ["quick_heal", "Use your best healing (the waste)", [KEY_F]],
 	["slot_1", "Relic 1 (arms)", [KEY_1]], ["slot_2", "Relic 2", [KEY_2]], ["slot_3", "Relic 3", [KEY_3]],
@@ -652,7 +653,7 @@ func tier_of(gun: String) -> int:
 func save() -> void:
 	write_safe(SAVE_PATH, JSON.stringify({"reached": reached, "found": found.keys(), "sensitivity": sensitivity, "aim_sens": aim_sens, "volume": volume, "bus_vol": bus_vol, "difficulty": Net._own_difficulty if Net._own_difficulty >= 0 else difficulty, "judgments": judgments, "relics": relics.keys(), "milk": milk,
 			"display_mode": display_mode, "resolution": resolution, "vsync": vsync, "fps_cap": fps_cap, "aa": aa,
-			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "spoken_voices": spoken_voices, "subtitles": subtitles, "ear_ringing": ear_ringing, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
+			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "spoken_voices": spoken_voices, "subtitles": subtitles, "speech_text": speech_text, "ear_ringing": ear_ringing, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
 			"quality": maxi(quality - 1, 0), "gfx": quality, "town_art": town_art, "render_scale": render_scale, "ui_scale": ui_scale, "gilded": gilded, "revealed": revealed.keys(), "stats": stats,
 			"leaves": leaves.keys(), "shades": shades_heard.keys(),
 			"player_name": player_name, "lobby_url": lobby_url, "autosave_min": autosave_min, "binds": binds, "pad_binds": pad_binds,
@@ -715,6 +716,7 @@ func load_save() -> void:
 		voice_lines = bool(d.get("voice_lines", voice_lines))
 		spoken_voices = bool(d.get("spoken_voices", spoken_voices))
 		subtitles = bool(d.get("subtitles", subtitles))
+		speech_text = bool(d.get("speech_text", speech_text))
 		ear_ringing = bool(d.get("ear_ringing", ear_ringing))
 		colorblind = bool(d.get("colorblind", colorblind))
 		reports = clampi(int(d.get("reports", reports)), 0, 2)

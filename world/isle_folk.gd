@@ -416,14 +416,16 @@ func _walk_on(pid: String, n: Node3D) -> void:
 	walking_on[pid] = n
 	if w.player != null and n.global_position.distance_to(w.player.global_position) < 30.0:
 		w.hud.notify("%s: \"%s\"" % [str(WPlaces.PEOPLE[pid].name), line])
-		var b: Label3D = w.label3d(line, Vector3.ZERO, 0.25, Color(1.0, 0.95, 0.8), 0.0, true)
-		b.reparent(n, false)
-		b.position = Vector3(0, 2.45, 0)
-		n.set_meta("bubble", b)
 		var fig = n.get_meta("fig", null)
 		if fig is Figure:
 			fig.talk_t = 2.5
-		WVoices.on(n, WVoices.of_person(pid), pid).say(line)   # in his own voice, where it is recorded
+		var v := WVoices.on(n, WVoices.of_person(pid), pid)
+		v.say(line)   # in his own voice, where it is recorded
+		if WVoices.text_over_head(v):
+			var b: Label3D = w.label3d(line, Vector3.ZERO, 0.25, Color(1.0, 0.95, 0.8), 0.0, true)
+			b.reparent(n, false)
+			b.position = Vector3(0, 2.45, 0)
+			n.set_meta("bubble", b)
 		var me: Vector3 = w.player.global_position - n.global_position
 		n.rotation.y = atan2(me.x, me.z)
 

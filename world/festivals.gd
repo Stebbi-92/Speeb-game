@@ -65,6 +65,7 @@ var _scene_t := 0.0
 var _run := {}            ## (each pilgrim) a run under way: {t, post, posts: [Vector3], fire: Vector3}
 var _fed := -1            ## (each pilgrim) the day the Hearth Feast fed this pilgrim
 var _lit_here := 0        ## (each pilgrim) lanterns seen go up at the fire today
+var _moved := {}          ## (each pilgrim) the keeper brought to the fire: {pid, pos, yaw}, so they go back at dusk
 
 
 func _init(world) -> void:
@@ -666,15 +667,28 @@ func dress() -> Node3D:
 	# A word over the fire, so one coming in knows whom to ask
 	var gp := giver(k)
 	var lbl := Label3D.new()
-	lbl.text = "%s\nSpeak with %s" % [FESTS[kind].card, WPlaces.PEOPLE[gp].name if gp != "" else "the town"]
+	lbl.text = "%s\nSpeak with %s, by the fire" % [FESTS[kind].card, WPlaces.PEOPLE[gp].name if gp != "" else "the town"]
 	lbl.font_size = 64
 	lbl.pixel_size = 0.008
 	lbl.modulate = Color(1.0, 0.86, 0.55)
 	lbl.outline_size = 8
 	lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	lbl.position = c + Vector3(0, 5.2, 0)
-	lbl.visibility_range_end = 45.0
+	lbl.visibility_range_end = 90.0
 	n.add_child(lbl)
+	# The keeper comes to the fire for the day, from their stall, forge or counter, marked over their head
+	if gp != "" and keeper_to_fire():
+		var kl := Label3D.new()
+		kl.text = "Keeps %s" % FESTS[kind].the
+		kl.font_size = 48
+		kl.pixel_size = 0.006
+		kl.modulate = Color(1.0, 0.82, 0.4)
+		kl.outline_size = 8
+		kl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		kl.no_depth_test = true
+		kl.position = keeper_pos() + Vector3(0, 2.75, 0)
+		kl.visibility_range_end = 60.0
+		n.add_child(kl)
 	if kind == 1:
 		var ps := posts()
 		for i in ps.size():
@@ -691,6 +705,7 @@ func dress() -> Node3D:
 	# The town's folk gathered round it
 	for i in 4:
 		var f := WTownsfolk.new().setup(w, c, ring - 2.0, hash([k, "fest", i]))
+		f.on_talk = folk_line
 		n.add_child(f)
 		var a := i * TAU / 4.0 + 0.7
 		var fp := c + Vector3(cos(a), 0, sin(a)) * (ring - 2.5)
@@ -698,6 +713,83 @@ func dress() -> Node3D:
 		f.global_position = fp
 	_lit_here = 0
 	return n
+
+
+## Where the keeper stands at the fire: beside it, between the gathered folk, on the side one comes in from.
+func keeper_spot() -> Vector3:
+	var c := centre()
+	var a := PI * 0.5 + TAU / 8.0
+	var p := c + Vector3(cos(a), 0, sin(a)) * 4.0
+	p.y = w.terrain.height_at(p.x, p.z) if w.terrain else c.y
+	return p
+
+
+## Where the festival's keeper is now (at the fire on the day), or the fire if they are not to be found.
+func keeper_pos() -> Vector3:
+	var e: Dictionary = w.people.get(giver(str(cur.town)), {}) if not cur.is_empty() else {}
+	return e.pos if not e.is_empty() else centre()
+
+
+## (each pilgrim) The keeper leaves their stall, forge or counter and stands by the fire, turned to the town,
+## while the festival is dressed. True if they stand there now.
+func keeper_to_fire() -> bool:
+	var pid := giver(str(cur.town))
+	var e: Dictionary = w.people.get(pid, {})
+	if e.is_empty() or not is_instance_valid(e.get("node")):
+		return false
+	if _moved.get("pid", "") == pid:
+		return true
+	keeper_home()
+	var c := centre()
+	var p := keeper_spot()
+	_moved = {"pid": pid, "pos": e.pos, "yaw": float(e.yaw)}
+	_place_person(pid, p, w.yaw_to(p, c))
+	return true
+
+
+## (each pilgrim) The keeper goes back to their own place.
+func keeper_home() -> void:
+	if _moved.is_empty():
+		return
+	var pid := str(_moved.pid)
+	if w.people.has(pid) and is_instance_valid(w.people[pid].get("node")):
+		_place_person(pid, _moved.pos, float(_moved.yaw))
+	_moved = {}
+
+
+func _place_person(pid: String, p: Vector3, yaw: float) -> void:
+	var e: Dictionary = w.people[pid]
+	var n: Node3D = e.node
+	n.global_position = p
+	n.rotation.y = yaw
+	e.pos = p
+	e.yaw = yaw
+	if is_instance_valid(e.get("label")):
+		(e.label as Node3D).global_position = p + Vector3(0, 2.25, 0)
+	# (a smith's forge stays at the forge: its sound is still while they are away)
+	for ch in n.get_children():
+		if ch is AudioStreamPlayer3D:
+			(ch as AudioStreamPlayer3D).stream_paused = _moved.get("pid", "") == pid and p != _moved.get("pos")
+
+
+## What the gathered folk say: who keeps it, and where they stand.
+func folk_line() -> String:
+	if not active():
+		return "A good day. Not many of those."
+	var gp := giver(str(cur.town))
+	var who: String = str(WPlaces.PEOPLE[gp].name) if gp != "" else "the elder"
+	if did(_me_name()):
+		return "You did your part. Stay by the fire a while."
+	match int(cur.kind):
+		1:
+			return "%s keeps the games. There, by the fire. Ask, and the glass is turned for you." % who
+		0:
+			return "%s keeps the Naming Day. Bring two of seed or food, and speak with them, there by the fire." % who
+		2:
+			return "%s has the lanterns. There, by the fire. Light one for yours." % who
+		3:
+			return "%s keeps the feast. Bring three hot dishes, and speak with them, there by the fire." % who
+	return "Speak with %s, by the fire." % who
 
 
 func _multi(n: Node3D, mesh: Mesh, tfs: Array, m: Material, colors: Array = []) -> MultiMeshInstance3D:
@@ -721,6 +813,7 @@ func _multi(n: Node3D, mesh: Mesh, tfs: Array, m: Material, colors: Array = []) 
 
 ## Taken down (at dusk, or when one walks away). On Lantern Night, at dusk, the lanterns all go up first.
 func undress(lanterns := false) -> void:
+	keeper_home()
 	if _scene != null and is_instance_valid(_scene):
 		if lanterns:
 			_lanterns(centre(), 14 + 6 * int(cur.get("lanterns", 0)), 40.0)
@@ -782,7 +875,9 @@ func goal(_me: Vector3) -> Dictionary:
 		var t = run_target()
 		if t != null:
 			return {"kind": "near", "title": card_of(int(cur.kind), k), "text": "Run! The next post, then back to the fire.", "at": t}
-		return {"kind": "near", "title": card_of(int(cur.kind), k), "text": "Today, until dusk. " + str(FESTS[int(cur.kind)].what), "at": centre()}
+		var gp := giver(k)
+		var who := ("Speak with %s at the fire. " % WPlaces.PEOPLE[gp].name) if gp != "" else ""
+		return {"kind": "near", "title": card_of(int(cur.kind), k), "text": "Today, until dusk. " + who + str(FESTS[int(cur.kind)].what), "at": keeper_pos()}
 	if tomorrow():
 		return {"kind": "near", "title": card_of(int(cur.kind), k), "text": "Tomorrow, dawn to dusk. " + str(FESTS[int(cur.kind)].what), "at": centre()}
 	return {}

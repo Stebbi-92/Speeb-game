@@ -677,6 +677,9 @@ func _input(e: InputEvent) -> void:
 	elif e.is_action_pressed("swap_gun") and w.builder.active and _panel == null:
 		w.builder.next_style()
 		accept_event()
+	elif e.is_action_pressed("grenade") and w.builder.active and _panel == null:
+		w.builder.move_key()
+		accept_event()
 	elif _panel_name in ["talk", "meet"] and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9 \
 			and is_instance_valid(_talk_keys) and _talk_keys.is_inside_tree():
 		# Number keys choose what to say
@@ -1074,13 +1077,21 @@ func set_build_bar(k: String, sel: int) -> void:
 		_build_hint.text = ""
 		return
 	var pc: Dictionary = Items.PIECES[k]
+	if w.builder.moving >= 0:
+		_build_title.text = "Moving: %s" % pc.name
+		_build_hint.text = "[center][color=#8d877b][%s] set it down here    [%s] turn it    [%s] or [%s] put it back where it was[/color][/center]" % [Game.key_text("fire"), Game.key_text("reload"), Game.key_text("grenade"), Game.key_text("aim")]
+		return
+	if w.builder.pick_to_move:
+		_build_title.text = "Move a piece"
+		_build_hint.text = "[center][color=#8d877b]Aim at a piece you have built and press [%s] to take it up.    [%s] never mind[/color][/center]" % [Game.key_text("fire"), Game.key_text("aim")]
+		return
 	var prev: String = Items.PIECES[Items.PIECE_ORDER[w.builder.step(sel, -1)]].name
 	var next: String = Items.PIECES[Items.PIECE_ORDER[w.builder.step(sel, 1)]].name
 	var look := ""
 	if WBuildStyles.takes(k):
 		look = "    [%s] the look: %s" % [Game.key_text("swap_gun"), WBuildStyles.name_of(w.builder.style_for(k))]
 	_build_title.text = "%s" % pc.name if not WBuildStyles.takes(k) or w.builder.style_for(k) == "camp" else "%s, %s" % [pc.name, WBuildStyles.name_of(w.builder.style_for(k))]
-	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a wall or floor: build it up to stone, then iron%s[/color][/center]" % [cost_bb(w.skills.cost(pc.cost)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), look]
+	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a wall or floor: build it up to stone, then iron    [%s] move a piece%s[/color][/center]" % [cost_bb(w.skills.cost(pc.cost)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), Game.key_text("grenade"), look]
 
 
 # ------------------------------------------------------------------ the pack, and making things
@@ -1285,6 +1296,22 @@ func _draw_pack() -> void:
 	side.add_child(_action("Drop one", func(): _drop(_sel, 1)))
 	if n > 1:
 		side.add_child(_action("Drop all %d" % n, func(): _drop(_sel, n)))
+	# Old gear: broken down at a workbench or a furnace for half its makings, or thrown away for good
+	if not Items.makings(s.id).is_empty():
+		var furnace := at_furnace()
+		if furnace or at_bench():
+			var back := Items.break_yield(s.id, 1, furnace)
+			side.add_child(_action("%s  (%s)" % ["Melt down" if furnace else "Break down", _yield_text(back)], func(): _break_down(_sel, 1), "", GOLD))
+			if n > 1:
+				side.add_child(_action("%s all %d" % ["Melt down" if furnace else "Break down", n], func(): _break_down(_sel, n), "", GOLD))
+		else:
+			side.add_child(_wrap("At a workbench it can be broken down for half its makings, and at a furnace its iron melts back down.", 15, DIM, 330))
+	if info.kind != "quest":
+		var sel := _sel
+		if _toss_armed == sel:
+			side.add_child(_action("Throw it away for good?  Click again" if n == 1 else "Throw all %d away for good?  Click again" % n, func(): _toss(sel, n), "", Color(0.9, 0.45, 0.35)))
+		else:
+			side.add_child(_action("Throw away" if n == 1 else "Throw all %d away" % n, func(): _toss_armed = sel; _redraw(), "", DIM))
 	for id in _near_players():
 		side.add_child(_action("Give to %s" % Net.name_of(id), func(): _give_to(id, _sel, n), "", GOLD))
 		if n > 1:
@@ -1484,6 +1511,55 @@ func _drop(i: int, n: int) -> void:
 	w._drop_ms = Time.get_ticks_msec()
 	w.shared("_rq_satchel", [Net.me(), w.player.global_position + fwd * 1.2, [it], false])
 	w.hud.notify("Dropped %d %s." % [it[1], Items.iname(it[0])])
+
+
+var _toss_armed := -1   ## the pack place whose "Throw away" was clicked once, waiting for the second click
+
+
+## Breaks down n of what lies in pack place i, for half its makings (see Items.break_yield).
+func _break_down(i: int, n: int) -> void:
+	var s = w.inv.slots[i] if i >= 0 and i < w.inv.slots.size() else null
+	if s == null or Items.makings(s.id).is_empty():
+		return
+	var furnace := at_furnace()
+	if not furnace and not at_bench():
+		w.sfx("deny", -8)
+		return
+	var it = _take_from(i, n)
+	if it == null:
+		return
+	var back := Items.break_yield(it[0], it[1], furnace)
+	w.sfx("carve", -6)
+	w.hud.notify("%s %d %s." % ["Melted down" if furnace else "Broke down", it[1], Items.iname(it[0])])
+	w.give(back)
+	w.char_save_soon()
+	broken_down += int(it[1])
+	_redraw()
+
+
+var broken_down := 0   ## (for the tests)
+
+
+func _yield_text(back: Array) -> String:
+	var parts: Array = []
+	for b in back:
+		parts.append("%d %s" % [b[1], Items.iname(b[0])])
+	return ", ".join(parts)
+
+
+## Throws away n of what lies in pack place i, for good.
+func _toss(i: int, n: int) -> void:
+	_toss_armed = -1
+	var s = w.inv.slots[i] if i >= 0 and i < w.inv.slots.size() else null
+	if s == null or Items.info(s.id).kind == "quest":
+		return
+	var it = _take_from(i, n)
+	if it == null:
+		return
+	w.sfx("drop", -8)
+	w.hud.notify("Threw away %d %s." % [it[1], Items.iname(it[0])])
+	w.char_save_soon()
+	_redraw()
 
 
 func _give_to(id: int, i: int, n: int) -> void:
@@ -2016,11 +2092,12 @@ func _gun_measures(g: String, parts: Array) -> Array:
 		zoom = maxf(zoom, float(sp.get("zoom", zoom)))
 	elif sight == "" and sp.has("iron_zoom"):
 		zoom = float(sp.iron_zoom)
-	var dmg := float(sp.dmg) * WArms.tier_mult(int(w.arms.tier.get(g, 0))) * (0.92 if quiet else 1.0)
+	var dmg := float(sp.dmg) * WArms.tier_mult(int(w.arms.tier.get(g, 0)))   # (a can no longer costs force: Calibres.CAN_SPEED)
 	var pel := int(sp.pellets)
 	var aimed := maxf(float(sp.spread), 0.006) * float(sg.spread)
 	var acc := clampf(1.0 - aimed / 0.03, 0.0, 1.0) * 100.0
 	var holds := Arms.mag_with(g, parts, md)
+	var mv := Calibres.speed(g, parts)   # the round's real speed from this barrel (rockets and flame: none)
 	var out: Array = [
 		["Harm", dmg * pel, "%d%s" % [int(round(dmg)), " × %d" % pel if pel > 1 else ""], dmg * pel / 150.0, true],
 		["Shots a second", 1.0 / float(sp.rate), "%.1f" % (1.0 / float(sp.rate)), (1.0 / float(sp.rate)) / 12.0, true],
@@ -2034,6 +2111,8 @@ func _gun_measures(g: String, parts: Array) -> Array:
 		["Through plate", float(sp.pierce), "×%.2f" % float(sp.pierce), float(sp.pierce) / 2.5, true],
 		["Head shots", float(sp.crit), "×%.2f" % float(sp.crit), float(sp.crit) / 1.5, true],
 	]
+	if Calibres.has(g):
+		out.insert(3, ["Muzzle speed", mv, "%d m/s" % int(round(mv)), mv / 900.0, true])
 	return out
 
 
@@ -2926,6 +3005,7 @@ func _slot_dropped(d: Dictionary, g: GridContainer, bag: Inventory, to: int) -> 
 
 
 func _pack_click(i: int, right: bool) -> void:
+	_toss_armed = -1
 	var s = w.inv.slots[i]
 	if s == null:
 		_sel = -1
@@ -3573,8 +3653,10 @@ func talk_menu() -> Dictionary:
 		m.pinned.append([o[0], said.call(o[1]), GOLD])
 	var offers: int = w.quests.offers_from(_talking).size()
 	m.work.append(["Have you any work for me?" + ("  (%d)" % offers if offers > 0 else ""), func(): _offers(), PALE])
-	for o in w.wanted.talk_options(at) + w.festivals.talk_options(_talking):
+	for o in w.wanted.talk_options(at):
 		m.work.append([o[0], said.call(o[1]), GOLD])
+	for o in w.festivals.talk_options(_talking):
+		m.pinned.append([o[0], said.call(o[1]), GOLD])   # (the day's one thing: never folded away)
 	for o in (w.towns.talk_options(_talking) if w.towns else []):
 		var g: String = o[2] if o.size() > 2 else "services"
 		m[g].append([o[0], said.call(o[1]), GOLD])
@@ -4317,6 +4399,10 @@ func _char_body(col: VBoxContainer) -> void:
 	if w.alchemy:
 		for e in w.alchemy.active:
 			on.append([WAlchemy.EFFECTS[e].name, "%dm" % ceili(float(w.alchemy.active[e]) / 60.0), PALE])
+		if w.alchemy.stage() != "":
+			on.append([w.alchemy.stage(), "", HURT if w.alchemy.drunk >= WAlchemy.SMASHED else PALE])
+		elif w.alchemy.hangover > 0.0:
+			on.append(["Hungover", "%dm" % ceili(w.alchemy.hangover / 60.0), DIM])
 	if w.power != "" and w.power_left > 0.0:
 		on.append([str(Items.POWERS.get(w.power, {}).get("name", w.power)), "%dm" % ceili(w.power_left / 60.0), GOLD])
 	_char_falls(col)
@@ -4669,10 +4755,12 @@ func _draw_trade() -> void:
 # ------------------------------------------------------------------ brewing by the fire
 
 var _brew_pick: Array = []
+var brew_tab := "draughts"   ## "draughts" (the six virtues) or "ale"
 
 
-func open_brew() -> void:
+func open_brew(tab := "draughts") -> void:
 	_brew_pick = []
+	brew_tab = tab
 	_open("brew")
 
 
@@ -4681,8 +4769,14 @@ func _draw_brew() -> void:
 	var al: WAlchemy = w.alchemy
 	var top := HBoxContainer.new()
 	top.add_child(_title("Brewing"))
+	for t in [["draughts", "Draughts"], ["ale", "Ale"]]:
+		var tid: String = t[0]
+		top.add_child(_action(t[1], func(): brew_tab = tid; _redraw(), "", GOLD if brew_tab == tid else PALE))
 	_body.add_child(top)
 	_close_and_rule(top)
+	if brew_tab == "ale":
+		_draw_ales(al)
+		return
 	_body.add_child(_wrap("Each of these holds two virtues. Taste one to learn the first. Brew two that share a virtue, with %d salt, and the draught carries it." % int(WAlchemy.BASE.salt), 18, DIM, 900))
 	var g := GridContainer.new()
 	g.columns = 5
@@ -4733,6 +4827,36 @@ func _draw_brew() -> void:
 		now.append("%s, %d min" % [WAlchemy.EFFECTS[e].name, int(ceil(float(al.active[e]) / 60.0))])
 	if not now.is_empty():
 		_body.add_child(_label("Working now: " + ",  ".join(now), 17, GOLD))
+
+
+## Ale, at the same fire: grain malted over the coals, ash-bloom for the bitter. Each brew gives a few bottles.
+func _draw_ales(al: WAlchemy) -> void:
+	_body.add_child(_wrap("Grain malted over the coals and boiled with something bitter. Drink it from the pack. A little warms you and steadies the nerve; too much, and the world sways.", 17, DIM, 900))
+	var g := GridContainer.new()
+	g.columns = 4
+	g.add_theme_constant_override("h_separation", 18)
+	g.add_theme_constant_override("v_separation", 6)
+	for hd in ["", "What goes in", "You have", ""]:
+		g.add_child(_label(hd, UiKit.SMALL, DIM))
+	for id in WAlchemy.ALES:
+		var ok := al.can_brew_ale(id)
+		var a: Dictionary = WAlchemy.ALES[id]
+		g.add_child(_label("%s  (%d)" % [Items.iname(id), int(a.n)], 19, PALE if ok else DIM))
+		var ct := _label(Items.cost_text(a.cost), 17, PALE if ok else DIM)
+		ct.custom_minimum_size.x = 380
+		g.add_child(ct)
+		var have: int = w.inv.count(id)
+		g.add_child(_label(str(have) if have > 0 else "none", 17, PALE if have > 0 else DIM))
+		var aid: String = id
+		var b := _action("Brew", func(): al.brew_ale(aid); _redraw())
+		b.disabled = not ok
+		g.add_child(b)
+	_body.add_child(g)
+	var st := al.stage()
+	if st != "":
+		_body.add_child(_label("You are %s." % st.to_lower(), 17, GOLD))
+	elif al.hangover > 0.0:
+		_body.add_child(_label("Hungover, %d min more." % ceili(al.hangover / 60.0), 17, GOLD))
 
 
 # ------------------------------------------------------------------ the furnace
@@ -4892,7 +5016,7 @@ func _draw_furnace() -> void:
 		top.add_child(_pill("%d chest%s in reach" % [chests, "" if chests == 1 else "s"], true))
 	_body.add_child(top)
 	_close_and_rule(top)
-	_body.add_child(_wrap("Burn deadwood down to charcoal, then smelt with it: ore into iron, scrap into bar iron for forging, bar iron and red iron into tempered steel. The makings go in from your pack and the chests about, and the work goes on while you are away.", UiKit.BODY, DIM, 1060))
+	_body.add_child(_wrap("Burn deadwood down to charcoal, then smelt with it: ore into iron, scrap into bar iron for forging, bar iron and red iron into tempered steel. The makings go in from your pack and the chests about, and the work goes on while you are away. Old iron gear melts back down here: choose it in your pack.", UiKit.BODY, DIM, 1060))
 	var job: Dictionary = w.smelt_job(_fpid) if here else {}
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 22)
@@ -6034,6 +6158,21 @@ func _draw_build_guide() -> void:
 		side.add_child(_style_box(chosen))
 	if chosen in WBuilder.UPGRADES:
 		side.add_child(_upgrade_box(chosen))
+	side.add_child(_move_button())
+
+
+## Under the build guide's side: Move, to take up a piece already built and set it down elsewhere, for nothing.
+func _move_button() -> Control:
+	var b := _btn("Move a piece", func():
+		close_all()
+		if not w.builder.active:
+			w.builder.toggle()
+			w.player.set_armed(false)
+		w.builder.cancel_move()
+		w.builder.pick_to_move = true
+		w.builder._hint(), UiKit.LABEL, PALE)
+	b.tooltip_text = "Take up a piece you have built and set it down somewhere else, for nothing. A chest keeps what is in it. While building, [%s] on a piece does the same." % Game.key_text("grenade")
+	return b
 
 
 ## Under a frame piece in the build guide: the look it will be built in, with the ways learned to step through

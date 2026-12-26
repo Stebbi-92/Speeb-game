@@ -158,16 +158,6 @@ func matter() -> String:
 ## Scanned bodies (CC-BY 4.0, see CREDITS): [model, height in metres, animation, pace the walk is made for (0: it stands),
 ## where the head is (up and forward, as parts of the height)]. The form keeps its base's ways; only the body is new.
 const SCANS := {
-	# Its man's body walks on clips baked from Nerd Survivor (tools/bake_harrow_moves.gd); the legs on its back
-	# keep their own stirring
-	"harrow": ["res://assets/models/foes/monster_spider/monster_spider.glb", 2.2, "moves/Walk", 1.0, Vector2(0.9, 0.0),
-		{"moves": "res://assets/models/foes/monster_spider/harrow_moves.res", "idle": "moves/Idle", "run": ["moves/Run", 2.8],
-		"feet": ["mixamorig_LeftFoot_106", "mixamorig_LeftToeBase_105", "mixamorig_RightFoot_111", "mixamorig_RightToeBase_110"]}],   # (its rig's many foot controls are no feet)
-	# Its own "Walk" staggers in place; it walks, runs and stands on clips baked from Nerd Survivor
-	# (tools/make_scan_moves.sh)
-	"gaunt": ["res://assets/models/foes/horror_monster/horror_monster.glb", 2.3, "moves/Walk", 1.1, Vector2(0.88, 0.05),
-		{"own_head": true, "moves": "res://assets/models/foes/horror_monster/gaunt_moves.res", "idle": "moves/Idle", "run": ["moves/Run", 3.0],
-		"lift": 0.048}],   # its stored bounds reach under its feet: set up to them (measured)
 	# The great ones' own bodies (CC-BY 4.0, see CREDITS.md), each with its own head (the Speeb heads once worn
 	# on their necks read as stuck on):
 	# [file, height at size 1, walking clip, walking pace, head (height, forward) as parts of its height,
@@ -225,14 +215,6 @@ const SCANS := {
 		{"own_head": true, "bone_bounds": true, "by_long": true, "lift": -1.5, "hits_k": true,
 		"hits": [["capsule", 0.45, Vector3(0, 1.95, -1.4), Vector3(0, 1.95, 1.6)], ["sphere", 0.4, Vector3(0, 1.85, 1.75)],
 			["box", Vector3(0.4, 2.4, 0.9), Vector3(0, 3.3, 0.95)]], "tint": Color(0.5, 0.38, 0.55)}],
-	# The Unseen: "The Human Deer" by ceeleste, crouched and reaching; struck along its bent back, head, legs and arms.
-	# Its own clip (a sway) is its stillness when watched; its legs walk and run on clips baked from Nerd Survivor,
-	# the rest of it swaying on (tools/make_scan_moves.sh)
-	"unseen": ["res://assets/models/foes/unseen/unseen_humandeer.glb", 2.0, "moves/Walk", 1.0, Vector2(0.88, 0.46),
-		{"own_head": true, "bone": "C_Head_J", "bone_bounds": true, "turn": PI,
-		"moves": "res://assets/models/foes/unseen/unseen_moves.res", "idle": "Take 001", "run": ["moves/Run", 3.8],
-		"hits": [["capsule", 0.3, Vector3(0, 1.55, -0.15), Vector3(0, 2.0, 0.9)], ["sphere", 0.28, Vector3(0, 2.3, 1.2)],
-			["box", Vector3(0.6, 1.3, 0.5), Vector3(0, 0.8, -0.2)], ["box", Vector3(0.9, 1.5, 0.4), Vector3(0, 1.1, 1.1)]]}],
 	# The Ember Sack: "Living Flesh Blob" by Yury Misiyuk, fire showing through it
 	"bloater": ["res://assets/models/foes/sack/sack_livingblob.glb", 1.1, "Armature|ArmatureAction", 0.0, Vector2(0.7, 0.0),
 		{"own_head": true, "bone_bounds": true, "tint": Color(1.0, 0.62, 0.45), "hits_k": true,
@@ -549,6 +531,16 @@ func _ready() -> void:
 		head.set_gild(1.0)
 	if kind == "unseen":
 		_build_unseen()
+		var uf: String = "gharrow" if variant == "harrow" else "uunseen"
+		if _sk == "" and SculptForm.ready_for(uf):
+			# Drawn in code (SculptGreat): its own body in place of the bent light, which gives way
+			for c in get_children():
+				if c is MeshInstance3D:
+					(c as MeshInstance3D).visible = false
+			_body_node = Node3D.new()
+			add_child(_body_node)
+			head.reparent(_body_node, false)
+			_sculpt_body(float(spec.size), uf, -float(spec.radius) / float(spec.size))
 	if _sk != "":
 		_build_scan(cs)
 	elif kind == "spider":
@@ -934,7 +926,7 @@ func _physics_tick(delta: float) -> void:
 			want.x = -off.x / off.length() * speed
 			want.z = -off.z / off.length() * speed
 	# A form in a body of its own walks on the ground: it does not hover at your height as the old heads did
-	var walker: bool = _scan != null and not spec.get("wings", false) and str(spec.get("role", "")) != "float" \
+	var walker: bool = (_scan != null or (kind == "unseen" and _sculpt != null)) and not spec.get("wings", false) and str(spec.get("role", "")) != "float" \
 			and not kind in ["serpent", "lampeater", "saucer", "spitter"]
 	if kind == "unseen":
 		_shade_tick(delta, dist)
@@ -1892,6 +1884,10 @@ func _scan_walk_tick(delta: float, dir: Vector3) -> void:
 	var face := atan2(velocity.x, velocity.z) if v.length() > 0.5 else (atan2(dir.x, dir.z) if Vector2(dir.x, dir.z).length() > 0.05 and not _watched else rotation.y)
 	rotation.y = lerp_angle(rotation.y, face, minf(1.0, delta * 8.0))
 	head.rotation.y = wrapf(atan2(dir.x, dir.z) - rotation.y, -PI, PI)
+	if _sculpt:
+		_sculpt.held = kind == "unseen" and _watched and _pounce <= 0.0   # seen, it is held as it stood
+		_sculpt_tick(v.length())
+		return
 	_scan_tick(v.length())
 
 
@@ -1959,9 +1955,10 @@ func _build_cat() -> void:
 	head.position = Vector3(0, 0.15 * s, 0.55 * s)
 	head.scale = Vector3.ONE * 0.72
 	var torso: Node3D
-	var drawn: String = SCULPT_OF.get(kind, "")
+	var drawn: String = VARIANT_SCULPT.get(variant, SCULPT_OF.get(kind, ""))
 	if drawn != "" and SculptForm.ready_for(drawn):
-		torso = _sculpt_body(s, drawn)   # drawn in code (SculptForm): its own body, hide and paint
+		# drawn in code (SculptForm): its own body, hide and paint
+		torso = _sculpt_body(s, drawn)
 		if kind == "brute" and spec.get("trait", "") != "stampede":
 			_make_load.call_deferred()   # the hauler's load behind it
 	else:
@@ -2051,8 +2048,10 @@ func _build_flyer(k: String) -> void:
 var _sculpt: SculptForm
 var _tick_dt := 0.0   ## the time this think covered (summed when far, slowed with the foes' time), for its legs
 const SCULPT_K := {"stalker": 1.12, "hauler": 0.82, "crawler": 1.15, "howler": 1.0, "lurker": 1.12, "lion": 0.78, "idol": 0.95,
-	"choir": 1.25, "mote": 1.6, "mite": 1.5, "aweaver": .8}    ## each form's size to the lesser's
+	"choir": 1.25, "mote": 1.6, "mite": 1.5, "aweaver": .8, "gharrow": 1.0, "uunseen": .85, "ggaunt": 1.0}    ## each form's size to the lesser's
 ## The cat-bodied kinds drawn in code, and their forms (the crawler is built in _build_spider)
+## Kin with a form of their own in place of their kind's (the Gaunt, a lurker in its ways)
+const VARIANT_SCULPT := {"gaunt": "ggaunt"}
 const SCULPT_OF := {"rusher": "stalker", "brute": "hauler", "howler": "howler", "lurker": "lurker", "elite": "lion", "idol": "idol"}
 var _act_t := 0.0       ## a form's own act playing out (a howler's scream, a lion's breath, an idol's hand to its face): seconds left
 var _act_total := 1.0
@@ -3588,6 +3587,8 @@ func _shade_tick(delta: float, dist: float) -> void:
 	_seen = lerpf(_seen, want, minf(1.0, delta * 3.0))
 	_shimmer.set_shader_parameter("seen", _seen)
 	_shimmer.set_shader_parameter("flash", _flash)
+	if _sculpt and _sculpt.mesh:
+		_sculpt.mesh.set_instance_shader_parameter("seen", _seen)   # (a ghost's skin: plain as it is seen)
 	# It sways where it stands, as if listening
 	rotation.z = sin(_t * 0.7) * 0.04
 

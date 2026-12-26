@@ -279,11 +279,12 @@ func hold(at: Vector3, secs: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), 0.25)
 
 
-## Says a line to whoever is near, from their head; a bubble over them if subtitles are on. Returns its length.
+## Says a line to whoever is near, from their head; a bubble over them with "Words over people's heads" on.
+## Returns its length.
 func speak(line: String) -> float:
 	var secs := _voice.say(line, clampf(line.length() / 55.0, 0.5, 2.2))
 	fig.talk_t = maxf(secs, 1.2) if _voice.spoken else clampf(line.length() / 15.0, 1.2, 3.5)
-	if Game.get("subtitles"):
+	if Game.get("speech_text") == true:   # talk between two of them: never written over them unless asked for
 		if is_instance_valid(_bubble):
 			_bubble.queue_free()
 		_bubble = _make_bubble(line)
@@ -408,8 +409,9 @@ func _hawk(delta: float) -> void:
 	var line: String = calls[_rng.randi() % calls.size()]
 	if is_instance_valid(_bubble):
 		_bubble.queue_free()
-	_bubble = _make_bubble(line)
 	_voice.say(line, clampf(line.length() / 55.0, 0.5, 2.0))
+	if WVoices.text_over_head(_voice):   # a hawker's cry heard in their voice needs no words over them
+		_bubble = _make_bubble(line)
 	fig.talk_t = 2.5
 
 

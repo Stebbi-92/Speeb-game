@@ -161,6 +161,32 @@ func _hut(p: Vector3, yaw: float, rr: RandomNumberGenerator) -> void:
 
 const INN_NAMES := ["The Banked Ember", "The Last Lamp", "The Dry Cup", "The Crooked Kettle", "The Bone and Bowl",
 	"The Sleeping Cat", "The White Hearth", "The Salt Cellar", "The Long Night"]
+## Each town's inn by its own name (the names above fell to the towns by their hash, and several towns shared
+## one). Saint Hesk's quarters' inn is the bible's Lamplit Inn (Margery's); its inner ward's is the Gate Bell.
+const INN_OF := {"cinderwick": "The Dry Cup", "lanternwell": "The Sleeping Cat", "hesk": "The Gate Bell",
+	"kiln": "The Salt Cellar", "mourners": "The Mourner's Cup", "gallowmere": "The Long Night",
+	"saltreach": "The Crooked Kettle", "emberhollow": "The Banked Ember", "lastlight": "The Steady Flame",
+	"hearthholm": "The Warm Stone", "rimefold": "The Ice Kettle", "lenscamp": "The Clear Glass",
+	"hatchpost": "The Patched Dome", "shadewell": "The Bone and Bowl", "hanging": "The High Ledge",
+	"stillwater": "The White Hearth", "hornring": "The Horn Cup"}
+
+
+var _signs_hung := {}   ## how many businesses of each sign each town has named (WTownKit.sign_name)
+
+
+## The next business with sign pic in town k: its name, none repeated before the list runs out.
+func next_sign_name(k: String, pic: String) -> String:
+	var key := k + "/" + pic
+	var i: int = _signs_hung.get(key, 0)
+	_signs_hung[key] = i + 1
+	return WTownKit.sign_name(k, pic, i)
+
+
+## The inn's name: its town's, or the Lamplit Inn for the city's quarters' inn (the one far out from the fire).
+func inn_name(k: String, b: Dictionary) -> String:
+	if k == "hesk" and (b.off as Vector2).length() > 50.0:
+		return "The Lamplit Inn"
+	return INN_OF.get(k, INN_NAMES[absi(hash(k)) % INN_NAMES.size()])
 
 
 const INN_MEALS := ["stew", "broth", "tea", "pie", "roast"]
@@ -617,8 +643,9 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 	n.add_child(lamp)
 	_keep_lamp(lamp, inn, rr, _window_panes(n))
 	if inn:
-		if kit and WTownKit.inn_kit(k):
-			n.set_meta("inn_sign", WTownKit.inn_sign(self, k, n, fb, W, D, door_x, rr))
+		n.set_meta("inn_name", inn_name(k, b))
+		if kit and (WTownKit.inn_kit(k) or WTownKit.two_storey(k)):
+			n.set_meta("inn_sign", WTownKit.inn_sign(self, k, n, fb, W, D, door_x, rr, str(n.get_meta("inn_name"))))
 		_inn_inside(k, n, W, D)
 	elif kit and WTownKit.inside(self, k, n, fb, W, D, rr, b):
 		pass
@@ -906,6 +933,9 @@ func _town_extra(k: String, c: Vector3, b: Dictionary) -> void:
 			WDress.kp(n, "castle", "tree-log", _on_ground(n, Vector3(1.8, 0, 1.0)), 0.2, 2.4)
 			WDress.kp(n, "castle", "tree-log", _on_ground(n, Vector3(1.8, 0.6, 1.0)), -0.1, 2.4)
 			WDress.kp(n, "pirate", "cannon-ball", _on_ground(n, Vector3(-1.2, 0, -0.4)), 0.0, 0.5)
+			# its sign on a post of its own at the shed's front corner, the board over the way in
+			var sp := Vector3(-2.75, 0, 2.3)
+			WTownKit.hang_sign(n, fb, sp, minf(0.0, float(_ground_under(n, sp))) - 0.15, Vector3.RIGHT, "smith", next_sign_name(k, "smith"), 0.75, 3.25)
 			if n.is_inside_tree():
 				w.day_book.note(k, "smithies", n.to_global(Vector3(0.4, 0, -0.25)), n.global_rotation.y,
 					[n.to_global(Vector3(-0.8, 0, 2.8)), n.to_global(Vector3(-0.9, 0, 0.6))])
@@ -939,6 +969,14 @@ func _town_extra(k: String, c: Vector3, b: Dictionary) -> void:
 			_stand(n, fb, Vector2(2.4, 0.9), Vector2(0, 0.3), 0.9, w._m.wood)
 			WDress.wares(n, k, Vector3(0, 0.9, 0.3), rr)
 			WDress.kp(n, "town", "stall-stool", _on_ground(n, Vector3(0.6, 0, -0.5)), rr.randf(), 2.4)
+			# a little painted board hung on two cords from the awning's front edge, over its counter
+			var pic := "oil" if k in ["kiln", "lanternwell"] and rr.randf() < 0.6 else ("bread" if rr.randf() < 0.35 else "goods")
+			var cz := 1.05
+			var cy := 2.35 + cz * tan(0.12) - 0.05
+			for cx in [-0.28, 0.28]:
+				var cord := w.builder._part(n, null, Vector3(0.015, 0.18, 0.015), Vector3(cx, cy - 0.09, cz), w._m.darkwood, false)
+				cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			WTownKit.sign_board(n, Vector3(0, cy - 0.18 - 0.45 * 0.5, cz), 0.0, pic, next_sign_name(k, pic), 0.5)
 			# Its keeper stands behind the counter, facing those who come (its +Z: toward the fire or the street)
 			if n.is_inside_tree():
 				w.day_book.note(k, "stalls", n.to_global(Vector3(-0.35, 0, -0.5)), n.global_rotation.y,
@@ -1042,20 +1080,16 @@ func _furnish(n: Node3D, kind: String, pos: Vector3, yaw: float) -> StaticBody3D
 
 ## The inn's room: tables and chairs before the door, a counter at one end, and beds at the back.
 func _inn_inside(k: String, n: Node3D, W: float, D: float) -> void:
-	var name: String = INN_NAMES[absi(hash(k)) % INN_NAMES.size()]
-	var sign_l := w.label3d(name, Vector3.ZERO, 0.7, Color(0.95, 0.82, 0.55))
-	sign_l.reparent(n, false)
 	# Saint Hesk's inn (its town's kit) keeps its rooms to rent upstairs
 	var up := WTownKit.HK_FLOOR if n.has_meta("hesk_stair") else 0.0
-	sign_l.position = Vector3(0, 3.45 if up > 0.0 else 3.5, D * 0.5 + 0.17 + (0.03 if up > 0.0 else 0.0))   # on the wall, between the porch roof and the upper windows
-	sign_l.rotation = Vector3.ZERO
-	if n.has_meta("inn_sign"):
-		# a kit inn's name is painted on the band at the foot of its hanging sign
-		sign_l.position = n.get_meta("inn_sign")
-		sign_l.pixel_size = 0.105 / 96.0
-		sign_l.width = 1100.0
-		sign_l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	sign_l.visibility_range_end = 60.0
+	if not n.has_meta("inn_sign"):
+		# (a kit inn's name is painted on its hanging sign; any other's is put up on the wall over its porch)
+		var name: String = n.get_meta("inn_name", INN_NAMES[absi(hash(k)) % INN_NAMES.size()])
+		var sign_l := w.label3d(name, Vector3.ZERO, 0.7, Color(0.95, 0.82, 0.55))
+		sign_l.reparent(n, false)
+		sign_l.position = Vector3(0, 3.45 if up > 0.0 else 3.5, D * 0.5 + 0.17 + (0.03 if up > 0.0 else 0.0))   # on the wall, between the porch roof and the upper windows
+		sign_l.rotation = Vector3.ZERO
+		sign_l.visibility_range_end = 60.0
 	var ir := RandomNumberGenerator.new()
 	ir.seed = hash(k + "inn")
 	if WTownKit.ROUND.has(k) and n.has_meta("inn_sign"):

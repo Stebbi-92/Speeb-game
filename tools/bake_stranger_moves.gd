@@ -88,7 +88,7 @@ func sb(n: String) -> int:
 
 func _initialize() -> void:
 	if TGT == "" or OS.get_environment("OUT") == "":
-		print("BAKE needs TGT=<body.glb> and OUT=<moves.res> (see tools/make_scan_moves.sh)")
+		print("BAKE needs TGT=<body.glb> and OUT=<moves.res>")
 		quit(1)
 		return
 	for kv in OS.get_environment("ALIAS").split(",", false):

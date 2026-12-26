@@ -244,6 +244,12 @@ func debug_updtest() -> void:
 		print("UPDTEST on %s code_pack=%s parts=%s missing=%d" % [Updater.current, Updater.on_code_pack, from, Updater.parts_missing.size()])
 		print("UPDTEST leftovers=%s" % DirAccess.dir_exists_absolute(Updater.INSTALL_DIR))
 		print("UPDTEST folk %s" % ("ok" if people.has("maud") and people.maud.fig != null else "missing"))
+		# tools/update_test.sh's voices case: recorded lines (fake.v<k>, "line <n>") came in the voice parts
+		var heard := 0
+		for k in 20:
+			if WVoices.clip("fake.v%d" % (k * 3), "line %d" % (k * 2)) != null:
+				heard += 1
+		print("UPDTEST voices %d/20" % heard)
 		get_tree().quit()
 		return
 	Updater.check()
@@ -1465,6 +1471,72 @@ func debug_snapclient() -> void:
 
 
 ## Testing aid (host): once a newcomer's world has come, a gunman fires a few rounds close beside them.
+## Testing aid (host): the Long Day games at Cinderwick today, for a guest to run. Once the guest's run is in,
+## dusk pays the prize. (The guest's half is debug_festguest.)
+func debug_festhost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	print("FESTHOST up")
+	while Net.players.size() < 2:
+		await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(4.0).timeout
+	var d: int = WWeather.SEASON_DAYS * 2 + 1   # (a turn of the season: the games are set on it, whatever its own festival)
+	shared("_w_dawn", [d])
+	await get_tree().create_timer(1.0).timeout
+	festivals.cur = {"day": d, "town": "cinderwick", "kind": 1, "done": [], "runs": {}, "paid": false, "over": false, "lanterns": 0}
+	festivals.sync()
+	print("FESTHOST ready day=%d" % d)
+	for t in 150:
+		await get_tree().create_timer(1.0).timeout
+		if (festivals.cur.runs as Dictionary).size() >= 1:
+			var unpaid: bool = not bool(festivals.cur.paid)
+			festivals.close()
+			print("FESTHOST ran=%s unpaid_before_dusk=%s paid=%s" % [(festivals.cur.runs as Dictionary).keys(), unpaid, bool(festivals.cur.paid)])
+			await get_tree().create_timer(15.0).timeout
+			break
+	get_tree().quit()
+
+
+## Testing aid (guest): at the host's games, the keeper is at the fire; the guest asks, runs the four posts and
+## comes back, and is given the standing and the prize.
+func debug_festguest() -> void:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 150000 and not (ready_world and festivals.active() and str(festivals.cur.get("town", "")) == "cinderwick"):
+		await get_tree().create_timer(0.5).timeout
+	if not festivals.active():
+		print("FESTGUEST ready=%s active=false" % ready_world)
+		get_tree().quit()
+		return
+	dev.god = true
+	player.place(gpos(WPlaces.spos("cinderwick")) + Vector3(0, 0.5, 14), 0.0)
+	festivals._scene_t = 0.0
+	festivals.local_tick(0.6)
+	var gp: String = WFestivals.giver("cinderwick")
+	var kp: Vector3 = people[gp].pos
+	var at_fire: bool = festivals._scene != null and Vector2(kp.x, kp.z).distance_to(WPlaces.spos("cinderwick")) < 6.0
+	var opts: Array = festivals.talk_options(gp)
+	var asked: bool = opts.size() == 1 and str(opts[0][0]) == "I will run the posts."
+	var rep0 := int(rep.get("cinderwick", 0))
+	var r0: int = inv.count("fittings_rare") + inv.count("fittings_fine")
+	if asked:
+		opts[0][1].call()
+		for p in festivals.posts():
+			player.place((p as Vector3) + Vector3(0, 0.5, 0), 0.0)
+			festivals.local_tick(9.0)
+		player.place(festivals.centre() + Vector3(2, 0.5, 2), 0.0)
+		festivals.local_tick(9.0)
+	var kept := false
+	var prize := false
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 40000 and not (kept and prize):
+		await get_tree().create_timer(0.5).timeout
+		kept = festivals.did(bed_name()) and int(rep.get("cinderwick", 0)) == rep0 + 1
+		prize = inv.count("fittings_rare") + inv.count("fittings_fine") == r0 + 1
+	print("FESTGUEST ready=true keeper=%s at_fire=%s asked=%s kept=%s prize=%s" % [gp, at_fire, asked, kept, prize])
+	get_tree().quit()
+
+
 func debug_foegunhost() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
@@ -5723,6 +5795,107 @@ func debug_slug() -> void:
 	get_tree().quit()
 
 
+## Test: rounds fly as the real ones do (Calibres): their speed from the barrel, their drop and slowing in the
+## air against the solver's figures, a glance off stone at a shallow angle and none at a steep one, and a rifle
+## round through one foe and into the one behind it, while a pistol round does not get through a breaker.
+func debug_ballistics() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	player.place(spawn_pos, spawn_yaw)
+	await get_tree().physics_frame
+	var out := []
+	var mg := Calibres.speed("machine_gun")
+	var sawn := Calibres.speed("machine_gun", ["sawn_barrel"])
+	var can := Calibres.speed("machine_gun", ["suppressor"])
+	out.append("speed=%d sawn=%d can=%d" % [int(mg), int(sawn), int(can)])
+	var f300: Array = Calibres.flight("sniper", Calibres.speed("sniper"), 300.0)
+	var f9: Array = Calibres.flight("pistol", Calibres.speed("pistol"), 100.0)
+	out.append("drop300=%.2f v300=%d drop9=%.2f" % [float(f300[0]), int(f300[2]), float(f9[0])])
+	# A live round fired level high in the air: where it is after a quarter of a second, against the solver
+	var b := Arms.Slug.new()
+	b.gun_id = "sniper"
+	b.dir = Vector3(1, 0, 0)
+	b.speed = Calibres.speed("sniper")
+	b.grav = Arms.GRAVITY
+	b.left = 10000.0
+	b._carried = true
+	var start: Vector3 = player.global_position + Vector3(0, 400, 0)
+	b.origin = start
+	add_child(b)
+	b.global_position = start
+	var ticks := Engine.physics_ticks_per_second / 4
+	for i in ticks:
+		await get_tree().physics_frame
+	var flown: float = b.global_position.x - start.x
+	var fell: float = start.y - b.global_position.y
+	var want: Array = Calibres.flight("sniper", Calibres.speed("sniper"), flown)
+	b.queue_free()
+	out.append("live=%s" % [absf(fell - float(want[0])) < 0.02 + 0.1 * float(want[0]) and absf(float(want[1]) - 0.25) < 0.03])
+	var shallow := Calibres.glance("stone", Vector3(1, -0.05, 0).normalized(), Vector3.UP, 800.0, 0.0)
+	var steep := Calibres.glance("stone", Vector3(1, -0.6, 0).normalized(), Vector3.UP, 800.0, 0.0)
+	out.append("glance=%s steep=%s up=%s" % [shallow != Vector3.ZERO, steep == Vector3.ZERO, shallow.y > 0.0 and shallow.y < 0.05])
+	# Two foes in a line, high in the air: a rifle round through the first and into the second
+	var fw := -player.global_transform.basis.z
+	fw.y = 0.0
+	fw = fw.normalized()
+	var base: Vector3 = player.global_position + fw * 30.0 + Vector3(0, 60, 0)
+	var foes := []
+	for k in 2:
+		var e := spawn_at("hollow", base + fw * (2.5 * k))
+		e.set_meta("raid", true)
+		e.hp = 5000.0
+		e.set_physics_process(false)
+		foes.append(e)
+	var brute := spawn_at("unlit_brute", base + fw * 12.0 + Vector3(0, 30, 0))
+	brute.set_meta("raid", true)
+	brute.hp = 50000.0
+	brute.set_physics_process(false)
+	await get_tree().create_timer(1.0).timeout
+	var o: Vector3 = (foes[0] as Node3D).global_position + Vector3(0, 0.8, 0) - fw * 40.0
+	var through0: int = Arms.passed_through
+	var h := [foes[0].hp, foes[1].hp]
+	_shoot_test("sniper", o, fw)
+	for i in 30:
+		await get_tree().physics_frame
+	out.append("first=%s second=%s through=%d" % [foes[0].hp < h[0], foes[1].hp < h[1], Arms.passed_through - through0])
+	# A pistol round strikes the breaker; a buckshot pellet (about 0.4 m of flesh) stays in its trunk
+	var bo: Vector3 = brute.global_position + Vector3(0, 1.0, 0) - fw * 40.0
+	var hb: float = brute.hp
+	_shoot_test("pistol", bo, fw)
+	for i in 30:
+		await get_tree().physics_frame
+	var space := get_world_3d().direct_space_state
+	var rq := PhysicsRayQueryParameters3D.create(bo, bo + fw * 60.0, 2)
+	var rh := space.intersect_ray(rq)
+	var thick: float = float(Arms.through_body(space, rh.position, fw, 5.0, rh.collider).get("thick", -1.0)) if not rh.is_empty() else -1.0
+	var pellet: bool = not rh.is_empty() and Arms.through_body(space, rh.position, fw, Calibres.flesh_m("shotgun", Calibres.speed("shotgun")), rh.collider).is_empty()
+	out.append("brute_hit=%s pellet_kept=%s trunk=%.2f" % [brute.hp < hb, pellet, thick])
+	print("BALLISTICS " + " ".join(out))
+	get_tree().quit()
+
+
+## A round of this gun fired from `o` along `d`, as a shot past the near reach is (no head start counted).
+func _shoot_test(g: String, o: Vector3, d: Vector3) -> void:
+	var b := Arms.Slug.new()
+	b.arms = player.weapon
+	b.gun_id = g
+	b.origin = o
+	b.dir = d
+	b.speed = Calibres.speed(g)
+	b.vel = d * b.speed
+	b.grav = Arms.GRAVITY
+	b.left = 200.0
+	b.dmg = 20.0
+	b.flesh = Calibres.flesh_m(g, b.speed)
+	b.shooter = player
+	b._carried = true
+	add_child(b)
+	b.global_position = o
+
+
 ## Testing aid: the pack screen fits, whatever is chosen and however big the pack, so its tabs stay in reach.
 func debug_packfit() -> void:
 	while not ready_world:
@@ -8545,6 +8718,67 @@ func debug_brew() -> void:
 	var panel_ok: bool = ui._panel_name == "brew"
 	ui.close_all()
 	print("BREW first=%s again=%s third=%s sour=%s got=%s have=%d learned=%s keener=%s ward=%s fireproof=%s kept=%s panel=%s" % [first, again, third, sour == "", got, have, learned, dm1 > dm0 * 1.1, warded < bare * 0.85, fireproof, alchemy.knows("tar", "keen") and alchemy.on("keen"), panel_ok])
+	get_tree().quit()
+
+
+## Testing aid: ale brewed at a fire, drunk from the pack; the blood takes it in slowly and burns it off; the stages
+## sway the view and the aim, numb a blow, ease the dread; too much and one stumbles, is sick, passes out; a hangover
+## after; and it all keeps with the character.
+func debug_ale() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_room(14)
+	inv.add("grain", 30)
+	inv.add("herb", 6)
+	inv.add("tuber", 4)
+	inv.add("salt", 10)
+	inv.add("heartwood", 2)
+	var brewed := 0
+	for id in WAlchemy.ALES:
+		if alchemy.brew_ale(id):
+			brewed += 1
+	var bottles: int = inv.count("ale_bloom") + inv.count("ale_dark") + inv.count("ale_shore") + inv.count("ale_heartwood")
+	inv.take("grain", inv.count("grain"))
+	var cant: bool = not alchemy.can_brew_ale("ale_bloom") and not alchemy.brew_ale("ale_bloom")
+	alchemy.drink("ale_bloom")
+	var slow: bool = alchemy.drunk < 0.02 and alchemy.belly > 0.1   # in the belly first
+	alchemy.tick(30.0)
+	var tipsy: String = alchemy.stage()
+	var kick0: float = alchemy.kick_mult()
+	var h0 := alchemy.harm_mult()
+	alchemy.belly += 0.4
+	for i in 60:
+		alchemy.tick(1.0)
+	var drunk_st: String = alchemy.stage()
+	var swayed: bool = player.drunk > 0.1 and alchemy.kick_mult() > kick0 + 0.1
+	var numb: bool = alchemy.harm_mult() < h0
+	var dm: float = alchemy.dread_mult()
+	alchemy.drunk = 0.8
+	alchemy._stumble_t = 0.0
+	alchemy._sick_t = 0.0
+	var s0: int = alchemy.stumbles + alchemy.sicks
+	for i in 40:
+		alchemy.tick(0.5)
+	var rough: bool = alchemy.stumbles + alchemy.sicks > s0
+	alchemy.drunk = 1.05
+	alchemy.tick(0.1)
+	var out: bool = player.input_locked
+	for i in 20:
+		alchemy.tick(0.5)
+	var woke: bool = not player.input_locked and alchemy.drunk < 1.0
+	var kept: Dictionary = char_data().brews
+	alchemy.from_data(JSON.parse_string(JSON.stringify(kept)))
+	var kept_ok: bool = absf(alchemy.drunk - float(kept.drunk)) < 0.001
+	alchemy.belly = 0.0
+	for i in 130:
+		alchemy.tick(5.0)
+	var hung: bool = alchemy.hangover > 0.0 and alchemy.drunk == 0.0
+	var sober: bool = player.drunk == 0.0
+	ui.open_brew("ale")
+	await get_tree().process_frame
+	var panel_ok: bool = ui._panel_name == "brew"
+	ui.close_all()
+	print("ALE brewed=%d bottles=%d cant=%s slow=%s tipsy=%s drunk=%s swayed=%s numb=%s dread=%.2f rough=%s out=%s woke=%s kept=%s hung=%s sober=%s panel=%s" % [brewed, bottles, cant, slow, tipsy, drunk_st, swayed, numb, dm, rough, out, woke, kept_ok, hung, sober, panel_ok])
 	get_tree().quit()
 
 
@@ -11488,7 +11722,7 @@ func debug_festivals() -> void:
 	_w_dawn(day)
 	festivals.host_tick(1.0)
 	var not_yet: bool = festivals.cur.is_empty()
-	var ok := {"announced": true, "valid": true, "whatnow": true, "marked": true, "scene": true, "folk": true, "cleared": true, "rotation": true, "paid": true, "once": true, "card": true}
+	var ok := {"announced": true, "valid": true, "whatnow": true, "marked": true, "scene": true, "folk": true, "cleared": true, "rotation": true, "paid": true, "once": true, "card": true, "keeper": true}
 	var rewards := {}
 	for turn in 4:
 		var eve: int = WWeather.SEASON_DAYS * (turn + 1)
@@ -11536,6 +11770,18 @@ func debug_festivals() -> void:
 		ok.folk = ok.folk and sc != null and sc.get_children().filter(func(n): return n is WTownsfolk).size() == 4
 		strip.call()
 		var gp: String = WFestivals.giver(host)
+		var kp0: Vector3 = festivals._moved.get("pos", people[gp].pos)
+		# The keeper stands by the fire for the day, and the gathered folk send one to them by name
+		var kp: Vector3 = people[gp].pos
+		ok.keeper = ok.keeper and Vector2(kp.x, kp.z).distance_to(WPlaces.spos(host)) < 6.0 and festivals.goal(player.global_position).at == kp
+		var fk: Array = sc.get_children().filter(func(n): return n is WTownsfolk) if sc != null else []
+		ok.keeper = ok.keeper and not fk.is_empty() and (fk[0] as WTownsfolk).on_talk.is_valid() and str((fk[0] as WTownsfolk).on_talk.call()).contains(str(WPlaces.PEOPLE[gp].name))
+		# The day's one thing is pinned at the top of the keeper's talk, never folded away
+		if kind == 1:
+			ui.open_dialogue(gp)
+			await get_tree().process_frame
+			ok.keeper = ok.keeper and ui.talk_lines().any(func(l): return str(l[0]) == "I will run the posts.")
+			ui.close_all()
 		var rep0 := int(rep.get(host, 0))
 		var reps0 := {}
 		for k in keep:
@@ -11595,9 +11841,44 @@ func debug_festivals() -> void:
 		festivals.local_tick(0.6)
 		await get_tree().process_frame
 		var gone: bool = festivals._scene == null and bool(festivals.cur.over) and not festivals.active()
+		gone = gone and people[gp].pos == kp0 and festivals._moved.is_empty()
 		if kind == 2:
 			gone = gone and get_children().filter(func(n): return n is CPUParticles3D).size() > parts0
 		ok.cleared = ok.cleared and gone
+	# Every town: its keeper comes to the fire on the day, offers the games there, and goes back at dusk
+	var save_fest: Dictionary = festivals.to_data()
+	var towns_ok: Array = []
+	var towns_bad: Array = []
+	day = WWeather.SEASON_DAYS * 6 + 1
+	clock = 12.0
+	_w_dawn(day)
+	for k in WPlaces.SETTLEMENTS:
+		var gp: String = WFestivals.giver(k)
+		if gp == "" or not people.has(gp):
+			towns_bad.append(k + ":none")
+			continue
+		var home: Vector3 = people[gp].pos
+		festivals.cur = {"day": day, "town": k, "kind": 1, "done": [], "runs": {}, "paid": false, "over": false, "lanterns": 0}
+		player.place(gpos(WPlaces.spos(k)) + Vector3(0, 0.5, 14), 0.0)
+		festivals._scene_t = 0.0
+		festivals.local_tick(0.6)
+		var kp: Vector3 = people[gp].pos
+		var near: bool = Vector2(kp.x, kp.z).distance_to(WPlaces.spos(k)) < 6.0
+		var offers: bool = festivals.talk_options(gp).any(func(o): return str(o[0]) == "I will run the posts.")
+		festivals.cur.over = true
+		festivals._scene_t = 0.0
+		festivals.local_tick(0.6)
+		var back: bool = people[gp].pos == home
+		if near and offers and back:
+			towns_ok.append(k)
+		else:
+			towns_bad.append("%s:near=%s,offers=%s,back=%s" % [k, near, offers, back])
+	festivals.from_data(save_fest)
+	clock = weather.dusk() + 0.2
+	_w_nightfall(day)
+	ok.towns = towns_bad.is_empty()
+	print("FESTIVALS towns ok=%d/%d bad=%s" % [towns_ok.size(), WPlaces.SETTLEMENTS.size(), towns_bad])
+	day = WWeather.SEASON_DAYS * 4 + 1
 	# The record and the journal
 	var kept_n: int = festivals.kept_count()
 	var record: bool = festivals.record(hosts[0]).begins_with("Kept here: ") and festivals.panel_lines(hosts[0]).any(func(l): return str(l[0]).begins_with("Kept here: "))
@@ -11636,6 +11917,7 @@ func debug_festivals() -> void:
 	print("FESTIVALS %s" % " ".join(bits))
 	print("FESTIVALS not_yet=%s announced=%s valid=%s rotation=%s hosts=%s whatnow=%s marked=%s scene=%s folk=%s cleared=%s" % [not_yet, ok.announced, ok.valid, ok.rotation, ",".join(hosts), ok.whatnow, ok.marked, ok.scene, ok.folk, ok.cleared])
 	print("FESTIVALS paid=%s once=%s card=%s kept_n=%d record=%s journal=%s kept=%s old=%s fallback=%s" % [ok.paid, ok.once, ok.card, kept_n, record, journal, kept, old, fallback])
+	print("FESTIVALS keeper=%s towns=%s" % [ok.keeper, ok.towns])
 	print("FESTIVALS all=%s" % all_ok)
 	get_tree().quit()
 
@@ -12313,8 +12595,8 @@ func debug_bulletdrop() -> void:
 		var b := Arms.Slug.new()
 		b.gun_id = g
 		b.dir = Vector3(1, 0, 0)
-		b.speed = float(Arms.MUZZLE[g])
-		b.grav = Arms.GRAVITY * float(Arms.CALIBER[g][1])
+		b.speed = Calibres.speed(g)
+		b.grav = Arms.GRAVITY
 		b.left = 10000.0
 		var start: Vector3 = player.global_position + Vector3(0, 400, 0)
 		b.origin = start
@@ -13093,27 +13375,87 @@ func debug_greattown() -> void:
 	get_tree().quit()
 
 
-## Testing aid: a ridden cat's paws are heard, more often the faster it goes.
+## Testing aid: a cat's paws are heard as its paws come down, at every gait and pace: your own cat, and a friend's
+## (as co-op draws it under them, with no world of its own). Each paw heard is at the ground (lift: how far up its
+## swing that foot of the body shown was then, 0 at the ground, worst of all heard), and as many are heard as the clip sets down.
 func debug_paws() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	clock = 12.0
-	inv.add("raw_meat", 3)
-	var c := WCat.new().setup(self, "floofspeeb", true)
-	add_child(c)
-	c.global_position = gpos(Vector2(player.global_position.x + 3.0, player.global_position.z))
-	for i in 4:
-		cat_used(c)
-	var counts := []
-	for sp in [2.0, 9.0]:
-		c._paw_n = 0
-		var t := 0.0
-		while t < 3.0:
-			c._speed = sp
-			c._paws(0.05, "Cat_Walk" if sp < 3.0 else "Cat_Gallop_Run")
-			t += 0.05
-		counts.append(c._paw_n)
-	print("PAWS ridden=%s walk=%d gallop=%d" % [player.mount == c, counts[0], counts[1]])
+	var out := []
+	# (time slowed, so each frame here is as short as a frame in play: the headless run draws few a second)
+	Engine.time_scale = 0.4
+	for who in ["own", "friend"]:
+		var holder := Node3D.new()
+		add_child(holder)
+		var c := WCat.new().setup(self if who == "own" else null, "floofspeeb", false)
+		c.barding = "bone_barding"
+		c.ridden = true
+		c.puppet = true   # moved by hand here, as a friend's is by their news
+		holder.add_child(c)
+		var at := player.global_position + Vector3(6.0, 0, 6.0)
+		holder.global_position = gpos(Vector2(at.x, at.z))
+		await get_tree().process_frame
+		var walk := Stride.of(c._skel, c._anim, "Cat_Walk")
+		var trot := Stride.of(c._skel, c._anim, "Cat_Trot")
+		for pace in [walk * 0.9, trot * 1.2, trot * 2.4]:
+			var ft := Footfall.feet(c._skel)
+			var lo := {}
+			var hi := {}
+			var heard := []   ## [foot, its height then]
+			var n0 := c._paw_n
+			var loops := 0.0
+			var clip := ""
+			var t := 0.0
+			var frames := 0
+			var flips := 0
+			c._last = c.global_position   # (from where it stands, not from where it was put down)
+			c._speed = pace
+			while t < 2.5:
+				await get_tree().process_frame
+				frames += 1
+				var dt := get_process_delta_time()
+				t += dt
+				var fwd := Vector3(sin(holder.rotation.y), 0, cos(holder.rotation.y))
+				var p: Vector3 = holder.global_position + fwd * pace * dt
+				holder.global_position = gpos(Vector2(p.x, p.z))
+				if t < 1.0:
+					continue   # into the gait (it changes over a quarter second), then measured
+				if c._anim.current_animation != clip:
+					if clip != "":
+						flips += 1
+					clip = c._anim.current_animation
+					loops = 0.0
+					n0 = c._paw_n
+					heard.clear()
+				loops += dt * c._anim.speed_scale / c._anim.get_animation(clip).length
+				var hs := {}
+				for l in ft:
+					var h := 1e9
+					for b in l[1]:
+						h = minf(h, c._skel.get_bone_global_pose(b).origin.y)   # over the body's own ground
+					hs[l[0]] = h
+					lo[l[0]] = minf(lo.get(l[0], 1e9), h)
+					hi[l[0]] = maxf(hi.get(l[0], -1e9), h)
+				if c._paw_n > n0:
+					heard.append([c._paw_bone, hs[c._paw_bone]])
+					n0 = c._paw_n
+			var worst := 0.0
+			for e in heard:
+				worst = maxf(worst, (float(e[1]) - lo[e[0]]) / maxf(hi[e[0]] - lo[e[0]], 1e-3))
+			var want := loops * Footfall.plants(c._skel, c._anim, clip).size()
+			out.append(("flips=%d " % flips) + "%s:%s:%.1f dt=%.3f legs=%d falls=%d heard=%d want=%.1f lift=%.2f" % [who, clip.trim_prefix("Cat_"), pace, t / frames, ft.size(),
+				Footfall.plants(c._skel, c._anim, clip).size(), heard.size(), want, worst])
+		holder.queue_free()
+	var ok := true
+	for o in out:
+		var heard := int(o.get_slice("heard=", 1).get_slice(" ", 0))
+		var want := float(o.get_slice("want=", 1).get_slice(" ", 0))
+		var lift := float(o.get_slice("lift=", 1))
+		ok = ok and heard > 0 and absf(heard - want) <= maxf(2.0, want * 0.15) and lift < 0.2 and o.contains("legs=4 falls=4")
+	Engine.time_scale = 1.0
+	print("PAWS " + " | ".join(out))
+	print("PAWS all=%s" % ok)
 	get_tree().quit()
 
 
@@ -19205,10 +19547,13 @@ func debug_sculptform() -> void:
 	if foe == "stranger":
 		for e in near + far:
 			e._talk = 3   # (the man in the coat, already drawn: by day he would only walk off)
+	if foe in ["unseen", "harrow"]:
+		player.yaw += PI   # (it comes only when you look away)
+		player.rotation.y = player.yaw
 	var built := near.all(func(e): return _form_of(e) != null and _form_of(e).mesh.mesh != null and _form_of(e).mesh.skin != null)
 	# Watch one walk in: each foot that stays down stays put in the world, and is on the ground
 	var e0: LesserSpeeb = near[0]
-	if e0._fb:
+	if e0._fb or foe in ["unseen", "harrow"]:
 		e0.mind = "hunt"   # (the Unlit keep calm until they see you; this one comes on)
 	var drift := 0.0
 	var worst_h := 0.0
@@ -19522,7 +19867,7 @@ func debug_formhits() -> void:
 	_debug_open()
 	await get_tree().create_timer(0.5).timeout
 	var kinds := ["rusher", "brute", "howler", "lurker", "elite", "idol", "spider", "unlit_gun", "unlit_brute", "deacon", "warden",
-		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit", "ash_weaver"]
+		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit", "ash_weaver", "harrow", "unseen", "gaunt"]
 	var missed := []
 	var n := 0
 	for k in kinds:
@@ -19540,16 +19885,312 @@ func debug_formhits() -> void:
 			continue
 		var bb: AABB = f.global_transform * f.mesh.get_aabb()
 		var c := bb.get_center()
-		for at in [Vector3(c.x, bb.position.y + bb.size.y * 0.55, c.z), Vector3(c.x, bb.position.y + bb.size.y * 0.85, c.z)]:
+		f.tick(1.0 / 60.0)   # (posed where it stands, in the world, as the next frame of play would)
+		var hd: Vector3 = f.head_at()   # (its head, and its trunk: its mesh's bounds are its rest pose's, not its own)
+		var tr := hd
+		for bn in ["chest", "spine", "body"]:
+			var bi := f.skel.find_bone(bn)
+			if bi >= 0:
+				tr = f.skel.global_transform * f.skel.get_bone_global_pose(bi).origin
+				break
+		for at in [tr, hd]:
 			var from: Vector3 = at + (player.global_position - at).normalized() * 6.0
 			from.y = at.y
 			var q := PhysicsRayQueryParameters3D.create(from, at + (at - from).normalized() * 0.5, 2)
 			var hit := get_world_3d().direct_space_state.intersect_ray(q)
 			n += 1
 			if hit.is_empty() or hit.collider != e:
-				missed.append("%s@%.1f" % [k, at.y - bb.position.y])
+				missed.append("%s@%.1f" % [k, hd.y - at.y])
 		e.queue_free()
 		await get_tree().physics_frame
 	print("FORMHITS tried=%d missed=%s" % [n, ",".join(missed) if missed.size() > 0 else "none"])
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit()
+
+
+## Testing aid: words over people's heads. A line heard in a recorded voice is not written over the speaker
+## unless "Words over people's heads" is on (off by default); a murmured line always is.
+func debug_speechtext() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	var was: bool = Game.speech_text
+	var v := WVoices.new()
+	v.spoken = true
+	Game.speech_text = false
+	var heard_hidden := not WVoices.text_over_head(v)
+	Game.speech_text = true
+	var heard_shown := WVoices.text_over_head(v)
+	Game.speech_text = false
+	v.spoken = false
+	var murmur_shown := WVoices.text_over_head(v) and WVoices.text_over_head(null)
+	v.free()
+	Game.speech_text = was
+	print("SPEECHTEXT default_off=%s heard_hidden=%s heard_shown=%s murmur_shown=%s" % [Game.speech_text == false, heard_hidden, heard_shown, murmur_shown])
+	get_tree().quit()
+
+
+## Old gear (0.43): broken down at a workbench for half its makings (smelted iron back as scrap), melted down at
+## a furnace (the iron back as it went in), and anything but an errand thrown away for good, on a second click.
+func debug_recycle() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	ui.debug_bench = false
+	# What breaks down, and what does not
+	var kinds_ok: bool = not Items.makings("pick").is_empty() and not Items.makings("iron_helm").is_empty() \
+		and Items.makings("stew").is_empty() and Items.makings("bar_iron").is_empty() and Items.makings("red_ore").is_empty()
+	# Half the makings, rounded down: never more than went in
+	var fair := true
+	for id in ["pick", "hatchet", "prybar", "hood", "iron_helm", "salt_plate", "clockwork", "lighter"]:
+		var m := Items.makings(id)
+		if m.is_empty():
+			continue
+		var put := 0
+		for k in m.cost:
+			put += int(m.cost[k])
+		for fz in [false, true]:
+			var back := 0
+			for b in Items.break_yield(id, 1, fz):
+				back += int(b[1])
+			if back <= 0 or back > put:
+				fair = false
+	var bench_pick: Array = Items.break_yield("pick", 1, false)    # wood 4, bar iron 2 -> 2 wood, 1 scrap
+	var furn_pick: Array = Items.break_yield("pick", 1, true)      # -> 2 wood, 1 bar iron
+	var bench_ok: bool = bench_pick == [["wood", 2], ["scrap", 1]]
+	var furn_ok: bool = furn_pick == [["wood", 2], ["bar_iron", 1]]
+	# Away from a bench and a furnace: the pack says where, and breaking does nothing
+	for i in inv.slots.size():
+		inv.slots[i] = null
+	inv.add("pick", 1)
+	inv.add("iron_helm", 1)
+	inv.add("scrap", 5)
+	ui.open_inventory("pack")
+	await get_tree().create_timer(0.3).timeout
+	var at := func(id: String) -> int:
+		for i in inv.slots.size():
+			if inv.slots[i] != null and inv.slots[i].id == id:
+				return i
+		return -1
+	ui._break_down(at.call("pick"), 1)
+	var away_ok: bool = inv.count("pick") == 1 and inv.count("wood") == 0
+	# At the playtest bench (a bench and a furnace both): the pick melts down, its iron back as bar iron
+	ui.debug_bench = true
+	var wood0 := inv.count("wood")
+	var bar0 := inv.count("bar_iron")
+	ui._break_down(at.call("pick"), 1)
+	var broke: bool = inv.count("pick") == 0 and inv.count("wood") == wood0 + 2 and inv.count("bar_iron") == bar0 + 1
+	# The pack screen offers it, and throwing away waits for the second click
+	ui._sel = at.call("iron_helm")
+	ui._redraw_now()
+	var offered := false
+	var toss_btn: Button = null
+	for b in ui._panel.find_children("*", "Button", true, false):
+		if str(b.text).begins_with("Melt down") or str(b.text).begins_with("Break down"):
+			offered = true
+		if str(b.text) == "Throw away":
+			toss_btn = b
+	var helm_i: int = at.call("iron_helm")
+	var tossed := false
+	if toss_btn != null:
+		toss_btn.pressed.emit()
+		await get_tree().create_timer(0.1).timeout
+		var still: bool = inv.count("iron_helm") == 1
+		ui._toss(helm_i, 1)
+		tossed = still and inv.count("iron_helm") == 0
+	# Errands cannot be thrown away
+	inv.add("ketil_letter", 1)
+	ui._toss(at.call("ketil_letter"), 1)
+	var errand_kept: bool = inv.count("ketil_letter") == 1
+	print("RECYCLE kinds=%s fair=%s bench=%s furnace=%s away=%s broke=%s offered=%s tossed=%s errand=%s" % [kinds_ok, fair, bench_ok, furn_ok, away_ok, broke, offered, tossed, errand_kept])
+	ui.debug_bench = false
+
+
+## Built ground (0.45): no deadwood, stone or tree stands under a base, nothing rises on its floors, and what was
+## under it comes back when it is taken down.
+func debug_builtground() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var me: Vector3 = player.global_position
+	var nd: Dictionary = {}
+	var bd := INF
+	for n in nodes:
+		var np: Vector3 = n.pos if n.pos is Vector3 else Vector3(n.pos.x, 0, n.pos.y)
+		if n.kind == "tree" and int(n.charges) > 0 and is_instance_valid(n.node) and n.node.visible and np.distance_to(me) < bd:
+			bd = np.distance_to(me)
+			nd = n
+	var tk := ""
+	var ti := -1
+	var td := INF
+	for key in woodcut.stands:
+		var trees: Array = woodcut.stands[key].trees
+		for i in trees.size():
+			var d: float = (trees[i][3] as Vector3).distance_to(me)
+			if d < td and not woodcut.felled(key, i):
+				td = d
+				tk = key
+				ti = i
+	var made: Array = []
+	var g := WBuilder.GRID
+	for at in [nd.pos, woodcut.tree(tk, ti)[3]]:
+		var ci := floori(at.x / g)
+		var cj := floori(at.z / g)
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				var c := Vector3((ci + dx + 0.5) * g, 0, (cj + dz + 0.5) * g)
+				c.y = terrain.height_at(c.x, c.z)
+				var pid: int = piece_next
+				builder._w_piece(pid, "floor", c, 0.0, 300.0, "camp")
+				made.append(pid)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var node_gone: bool = not nd.node.visible and nd.body.collision_layer == 0
+	var tree_gone: bool = woodcut.cleared(tk, ti)
+	# Ask for walkers on the floor itself, as a raid would: each must rise past the floor's edge
+	var c0: Vector3 = nd.pos
+	var rose := 0
+	var on_floor := 0
+	for k in 8:
+		var roster: Array = forms_at(c0)
+		var e = _spawn_one(roster[k % roster.size()], c0, 0.0, 3.0, true)
+		if e:
+			rose += 1
+			if built_over(e.global_position):
+				on_floor += 1
+			e.queue_free()
+	for pid in made:
+		builder._w_piece_gone(pid)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var back: bool = nd.node.visible and not woodcut.cleared(tk, ti)
+	print("BUILTGROUND node_gone=%s tree_gone=%s rose=%d on_floor=%d back=%s" % [node_gone, tree_gone, rose, on_floor, back])
+	get_tree().quit()
+
+
+## Storeys (0.45): a house three storeys high on one square, with a balcony and a porch roof, built as a pilgrim
+## would aim; what is drawn for it (for its cost in draw calls); and through a save. Then a piece moved.
+func debug_storeys() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	flags["most_lit"] = 4
+	var g := WBuilder.GRID
+	var b: WBuilder = builder
+	var f: Vector3 = -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var c0: Vector3 = player.global_position + f * 14.0
+	var ci := floori(c0.x / g)
+	var cj := floori(c0.z / g)
+	var base: float = b._cell_base(ci, cj)
+	var mid := func(i: int, j: int, y: float) -> Vector3: return Vector3((i + 0.5) * g, y, (j + 0.5) * g)
+	var n0: int = pieces.size()
+	# Three floors, each a storey over the last, as the aim on each finds it
+	var heights: Array = []
+	for s in 3:
+		var y: float = b._deck_height("floor", ci, cj, base, base + s * 3.0 + 0.2)
+		heights.append(y)
+		b._rq_build(1, "floor", mid.call(ci, cj, y), 0.0)
+		await get_tree().process_frame
+	var stacked: bool = heights == [base, base + 3.0, base + 6.0] and b._floor_tops(ci, cj).size() == 3
+	var capped: bool = b._deck_height("floor", ci, cj, base, base + 9.0) == INF   # three is the most
+	# Walls about each storey: the aim on that storey's floor picks it
+	var edges := [[Vector3((ci + 0.5) * g, 0, cj * g), 0.0], [Vector3((ci + 0.5) * g, 0, (cj + 1) * g), 0.0],
+		[Vector3(ci * g, 0, (cj + 0.5) * g), PI * 0.5], [Vector3((ci + 1) * g, 0, (cj + 0.5) * g), PI * 0.5]]
+	var walls := 0
+	for s in 3:
+		for e in edges:
+			var at: float = b._edge_base(e[0], base + s * 3.0 + 1.0)
+			var before: int = pieces.size()
+			b._rq_build(1, "doorway" if s == 0 and e == edges[0] else ("window" if s > 0 and e == edges[1] else "wall"), Vector3(e[0].x, at, e[0].z), e[1])
+			await get_tree().process_frame
+			if pieces.size() == before + 1 and absf(at - (base + s * 3.0)) < 0.01:
+				walls += 1
+	# A pitched roof over the top storey: the deck aimed at a storey already held is passed over
+	var ry: float = b._deck_height("slope", ci, cj, base, base + 3.0)
+	b._rq_build(1, "slope", mid.call(ci, cj, base + 9.0), 0.0)
+	await get_tree().process_frame
+	var roofed: bool = ry == base + 9.0 and b._occupied("roof:%d:%d" % [ci, cj], base + 9.0)
+	# A balcony one square out from the second storey, with a railing, and a porch roof over the door
+	var by: float = b._deck_height("floor", ci + 1, cj, b._cell_base(ci + 1, cj), base + 3.2)
+	b._rq_build(1, "floor", mid.call(ci + 1, cj, by), 0.0)
+	b._rq_build(1, "railing", Vector3((ci + 2) * g, by, (cj + 0.5) * g), PI * 0.5)
+	var py: float = b._deck_height("roof", ci, cj - 1, b._cell_base(ci, cj - 1), base + 3.0)
+	b._rq_build(1, "roof", mid.call(ci, cj - 1, py), 0.0)
+	await get_tree().process_frame
+	var balcony: bool = absf(by - (base + 3.0)) < 0.01 and absf(py - (base + 3.0)) < 0.01
+	# The upper storeys stand on what is under them: no footings, no posts
+	var footed := 0
+	var upper_ok := 0
+	for pid in pieces:
+		var pc: Dictionary = pieces[pid]
+		if pc.kind in ["floor", "wall", "window", "doorway"] and float(pc.pos.y) > base + 2.0 and floori(pc.pos.x / g) <= ci:   # (the balcony stands on posts)
+			upper_ok += 1
+			if pc.node.get_meta("footed", true):
+				footed += 1
+	# A fire on the ground floor, the floor above for its roof, is snug
+	b._rq_build(1, "campfire", mid.call(ci, cj, base + 0.15), 0.0)
+	await get_tree().process_frame
+	var fire := -1
+	for pid in pieces:
+		if pieces[pid].kind == "campfire":
+			fire = pid
+	_w_fuel(fire, world_hours() + 10.0)
+	_snug.clear()
+	var snug: bool = snug_fire(fire)
+	# What it costs to draw: each mesh surface is a draw call (before shadows)
+	var draws := 0
+	var meshes := 0
+	for pid in pieces:
+		for mi in pieces[pid].node.find_children("*", "MeshInstance3D", true, false):
+			if (mi as MeshInstance3D).mesh and (mi as MeshInstance3D).is_visible_in_tree():
+				meshes += 1
+				draws += (mi as MeshInstance3D).mesh.get_surface_count()
+	var built: int = pieces.size() - n0
+	# Through a save
+	var d: Dictionary = world_data()
+	var before_s := {}
+	for pid in pieces:
+		before_s[pid] = [pieces[pid].kind, snappedf(float(pieces[pid].pos.y), 0.01), pieces[pid].key]
+	for pid in pieces.keys():
+		b._w_piece_gone(pid)
+	await get_tree().process_frame
+	for pid in d.pieces:
+		var p: Array = d.pieces[pid]
+		b._w_piece(int(pid), p[0], p[1], p[2], p[3], str(p[5].get("style", "camp")))
+	var saved := pieces.size() == before_s.size()
+	for pid in before_s:
+		saved = saved and pieces.has(pid) and [pieces[pid].kind, snappedf(float(pieces[pid].pos.y), 0.01), pieces[pid].key] == before_s[pid]
+	# Move: take up the railing and set it on the balcony's far side; a chest moved keeps what is in it
+	var rail := -1
+	for pid in pieces:
+		if pieces[pid].kind == "railing":
+			rail = pid
+	b._rq_build(1, "chest", mid.call(ci + 3, cj + 3, terrain.height_at((ci + 3.5) * g, (cj + 3.5) * g)), 0.0)
+	await get_tree().process_frame
+	var chest := -1
+	for pid in pieces:
+		if pieces[pid].kind == "chest":
+			chest = pid
+	containers["p%d" % chest] = [["wood", 7]]
+	b._rq_move(1, rail, Vector3((ci + 1.5) * g, by, (cj + 1) * g), 0.0)
+	var to: Vector3 = mid.call(ci + 5, cj + 3, terrain.height_at((ci + 5.5) * g, (cj + 3.5) * g))
+	b._rq_move(1, chest, to, 1.0)
+	await get_tree().process_frame
+	var moved: bool = pieces[rail].pos.distance_to(Vector3((ci + 1.5) * g, by, (cj + 1) * g)) < 0.01 and pieces[rail].key == b.key_of("railing", pieces[rail].pos, 0.0) \
+		and pieces[chest].pos.distance_to(to) < 0.01 and pieces[chest].node.global_position.distance_to(to) < 0.01 and containers.has("p%d" % chest)
+	# and not onto a place already held: a wall onto the storey's other wall
+	var w0 := -1
+	var w1 := -1
+	for pid in pieces:
+		if pieces[pid].kind == "wall" and absf(float(pieces[pid].pos.y) - base) < 0.01:
+			if w0 < 0:
+				w0 = pid
+			elif w1 < 0:
+				w1 = pid
+	var keep: Vector3 = pieces[w0].pos
+	b._rq_move(1, w0, pieces[w1].pos, float(pieces[w1].yaw))
+	await get_tree().process_frame
+	var held: bool = pieces[w0].pos == keep
+	print("STOREYS stacked=%s capped=%s walls=%d/12 roofed=%s balcony=%s upper=%d footed=%d snug=%s saved=%s moved=%s held=%s" % [stacked, capped, walls, roofed, balcony, upper_ok, footed, snug, saved, moved, held])
+	print("STOREYS draw: %d pieces, %d meshes, %d surfaces" % [built, meshes, draws])
+	get_tree().quit()
