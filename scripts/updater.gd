@@ -315,9 +315,20 @@ func _on_latest(result: int, code: int, _h: PackedStringArray, body: PackedByteA
 # ------------------------------------------------------------------ signed releases
 
 ## The public half of the key Brelm's releases are signed with (tools/make_release_key.gd makes the pair;
-## the private half is kept only as the BRELM_SIGN_KEY secret of the Release workflow). While this is
-## empty, updates are checked as before, by the SHA-256 the release list gives.
-const RELEASE_KEY := ""
+## the private half is kept only as the BRELM_SIGN_KEY secret of the Release workflow). Every game from the release
+## that first carried it takes only updates whose signed list holds. Never change it lightly: games that know
+## this key refuse a release signed with any other.
+const RELEASE_KEY := """-----BEGIN PUBLIC KEY-----
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAymm16qwG8ZYhHF/A9HtI
+P3WcsvTkqgtw4S2ZQ2AX7O5x/kfWSgJVjiG88lv4TcqeADFhNbOKLwFicRVxuEFI
+lSjGKrcCD7YJX7mIYTYHp5iI16lRdg2VNBar98weOsJz5oE8OJ059YdafaevNNl+
+xl0h1fJAU73ElIysEd6bz3HgDL92UwirUuVEHt2zqyMecp3+p+AmrwqFkLtslt8x
+A9N/xRsLmzsAscfjR9nwtGxGd2M7ghyoh3vumXg2Ci87Vpr4OIubUyiY3u0ljPRt
+k2TWHWCmQv1yrn/AV0wyh7Leg9Gv69vHBgRH6keiVyuweTEppoF5uNU6DLoXD9r3
+aLJbYUjkXJAIvzRNPinvlmBrNMCQTb5lMugO/EmHK050+MzyDltm4i4Dq+QB1hkU
+jFo4MEiDW3rO7dC5uhSyXZpADAv9yyB4riBM9nZw9gANUlGE6iDhNWHEoqSMEx73
++kbfQzrHCRuJCSKpJyi8jKzjmi9keVSBcV8lQ/atTuzxAgMBAAE=
+-----END PUBLIC KEY-----"""
 ## The signed list of a release's files, {"tag", "files": {name: sha256}}, and its signature (RSA, SHA-256)
 const SIGNED_LIST := "Brelm-signed.json"
 const SIGNED_SIG := "Brelm-signed.json.sig"
