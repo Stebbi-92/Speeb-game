@@ -433,9 +433,9 @@ static func _place_pending() -> void:
 		return
 	var still: Array = []
 	for d in _pending:
-		var par: Node3D = d.parent
-		if not is_instance_valid(par):
+		if not is_instance_valid(d.parent):
 			continue
+		var par: Node3D = d.parent
 		if not par.is_inside_tree():
 			still.append(d)
 			continue
