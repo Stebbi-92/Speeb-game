@@ -861,3 +861,103 @@ func _cyl(p: Node3D, r: float, h: float, pos: Vector3, m: Material, rot := Vecto
 	mi.rotation = rot
 	p.add_child(mi)
 	return mi
+
+
+# ------------------------------------------------------------------ the figure baked, for a crowd seen from afar
+
+## The body of this look as one mesh, for the middle of a crowd (WCityCrowd, 40 to 150 m): the same pieces, the
+## same colours and the same proportions as the figure itself, with rounder pieces drawn more coarsely and the
+## smallest (eyes, brows, buttons, the mouth) left off, as they are lost at that range anyway. What the look
+## carries in the hand is left off too. Each vertex keeps which part it moves with (UV.x: 0 the body and head,
+## 1 and 2 the legs, 3 and 4 the arms), what it is made of (UV.y, a K_* kind) and, as the figure's own mesh, its
+## height at rest and its land's dust (UV2), so scripts/folk_far.gdshader can swing the limbs and dust the hems.
+static var _baked := {}
+
+
+static func baked(l) -> ArrayMesh:
+	var L := clean(l)
+	L.held = 0
+	var key := str(L)
+	if _baked.has(key):
+		return _baked[key]
+	var f := Figure.new()
+	f.look = L
+	no_join = true
+	f.rebuild()
+	no_join = false
+	var bones := {f: 0, f.head_node: 0}
+	for i in f._legs.size():
+		bones[f._legs[i]] = 1 + i
+	for i in f._arms.size():
+		bones[f._arms[i]] = 3 + i
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for c in f.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		if not (mi.mesh is PrimitiveMesh) or not (mi.material_override is StandardMaterial3D) or mi == f._mouth:
+			continue
+		var pm := mi.mesh as PrimitiveMesh
+		var ab := pm.get_aabb()
+		if ab.size[ab.get_longest_axis_index()] < 0.035:
+			continue   # an eye, a brow, a button: nothing at forty metres
+		# The part it moves with, and where it stands on the figure at rest
+		var bone := 0
+		var q: Node = mi.get_parent()
+		while q != null and q != f and not bones.has(q):
+			q = q.get_parent()
+		if bones.has(q):
+			bone = int(bones[q])
+		var to_fig := Transform3D()
+		var p: Node = mi
+		while p != f and p is Node3D:
+			to_fig = (p as Node3D).transform * to_fig
+			p = p.get_parent()
+		var low := pm
+		if pm is SphereMesh:
+			low = pm.duplicate()
+			(low as SphereMesh).radial_segments = 8
+			(low as SphereMesh).rings = 4
+		elif pm is CylinderMesh:
+			low = pm.duplicate()
+			(low as CylinderMesh).radial_segments = 8
+		var a: Array = low.get_mesh_arrays()
+		var m := mi.material_override as StandardMaterial3D
+		var col: Color = m.albedo_color
+		if m.emission_enabled:
+			col = m.emission   # a lamp at the belt still glows a little, as a bright patch
+		var kind := float(m.get_meta("kind", K_METAL if m.metallic > 0.0 else K_PLAIN))
+		var nb: Basis = to_fig.basis.inverse().transposed()
+		var base := verts.size()
+		var vv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		for i in vv.size():
+			var v: Vector3 = to_fig * vv[i]
+			verts.append(v)
+			norms.append((nb * nn[i]).normalized())
+			cols.append(col)
+			uvs.append(Vector2(bone, kind))
+			uv2s.append(Vector2(v.y, float(L.get("dust", 0))))
+		var ii = a[Mesh.ARRAY_INDEX]
+		if ii == null or (ii as PackedInt32Array).is_empty():
+			for i in vv.size():
+				idx.append(base + i)
+		else:
+			for i in (ii as PackedInt32Array):
+				idx.append(base + i)
+	f.free()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_TEX_UV2] = uv2s
+	arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_baked[key] = am
+	return am

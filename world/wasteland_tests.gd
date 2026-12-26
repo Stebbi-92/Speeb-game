@@ -20467,6 +20467,142 @@ func debug_storeys() -> void:
 	get_tree().quit()
 
 
+## Test: Saint Hesk's crowd (overhaul Phase 2, folk in three tiers; bible: Day books, Saint Hesk's Crossing).
+## The drawn roll is out of doors by the bible's hours (many by day, few at night); in the market at mid-morning
+## the near ones are full townspeople within 48 m and the rest a crowd drawn from afar, none beyond 150 m; the
+## near figure stands where the crowd's did, and has the same look; the crowd's own work a frame stays small for
+## each person; and all of it sleeps when no pilgrim is by the city.
+func debug_heskcrowd() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var k := town_build.city_key()
+	var cr: WCityCrowd = city.crowd
+	var c := gpos(WPlaces.spos(k))
+	var hours := [3.0, 6.5, 10.0, 12.5, 15.0, 19.0, 20.5, 0.0]
+	var by_h: Array = hours.map(func(h): return cr.out_at(h))
+	weather.kind = "clear"
+	clock = 10.0
+	player.place(gpos(WPlaces.spos(k) + Vector2(70, 6)) + Vector3(0, 0.5, 0), 0.0)
+	for i in 300:
+		await get_tree().process_frame
+	var pp: Vector3 = player.global_position
+	var near_bad := 0
+	var far_shown := 0
+	var in_view := 0
+	var agree := 0
+	var agree_of := 0
+	var same_look := true
+	for p in cr.roll:
+		var d: float = (p.pos as Vector3).distance_to(pp)
+		if p.node != null:
+			in_view += 1
+			if d > WCityCrowd.NEAR_OUT + 2.0:
+				near_bad += 1
+			var f: WTownsfolk = p.node
+			if f.fig and str(f.fig.look) != str(Figure.clean(Figure.townsman(str(p.who).hash(), k))):
+				same_look = false
+			if p.state == "at" and not f._goal.is_empty():
+				agree_of += 1
+				if (f._goal.stand as Vector3).distance_to((p.spot as Dictionary).stand) < 0.6:
+					agree += 1
+		elif p.mi != null and (p.mi as Node3D).visible:
+			in_view += 1
+			if d > WCityCrowd.MID + 5.0:
+				far_shown += 1
+	var near_day := cr.near_n
+	var mid_day := cr.mid_n
+	# The crowd's own work, over a while: µs a frame for each person it draws from afar
+	var us := 0
+	var per := 0
+	for i in 120:
+		await get_tree().process_frame
+		us += cr.cost_us
+		per += cr.mid_n + cr.near_n
+	var per_us := float(us) / maxf(float(per), 1.0)
+	# A promotion's cost: a person made near, timed
+	var lone := {}
+	for p in cr.roll:
+		if p.node == null and p.state != "hidden":
+			lone = p
+			break
+	var t0 := Time.get_ticks_usec()
+	cr._promote(lone)
+	var promote_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	cr._demote(lone)
+	var t1 := Time.get_ticks_usec()
+	Figure._baked.clear()
+	Figure.baked(Figure.townsman(12345, k))
+	var bake_ms := (Time.get_ticks_usec() - t1) / 1000.0
+	# The evening: fewer about
+	clock = 20.5
+	for i in 200:
+		await get_tree().process_frame
+	var eve := 0
+	for p in cr.roll:
+		if (p.node != null and (p.node as Node3D).visible) or (p.mi != null and (p.mi as Node3D).visible):
+			eve += 1
+	# Away from the city: all of it put away
+	player.place(gpos(WPlaces.spos(k) + Vector2(0, 600)) + Vector3(0, 0.5, 0), 0.0)
+	for i in 10:
+		await get_tree().process_frame
+	var left := 0
+	for p in cr.roll:
+		if (p.node != null) or (p.mi != null and (p.mi as Node3D).visible):
+			left += 1
+	print("HESKCROWD roll=%d byhour=%s day=%d near=%d mid=%d near_bad=%d far_shown=%d agree=%d/%d same_look=%s" % [
+		cr.roll.size(), str(by_h), in_view, near_day, mid_day, near_bad, far_shown, agree, agree_of, same_look])
+	print("HESKCROWD cost per_us=%.1f promote_ms=%.1f bake_ms=%.1f baked=%d evening=%d asleep=%s left=%d" % [
+		per_us, promote_ms, bake_ms, cr.baked_n, eve, cr.asleep, left])
+	get_tree().quit()
+
+
+## Testing aid: pictures of Saint Hesk's crowd (SHOT_OUT=<path prefix>): a townsperson's full figure beside the
+## same look baked for the crowd from afar (folk_far.gdshader), and the market and a ring street at mid-morning.
+func debug_heskcrowdshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var k := town_build.city_key()
+	var c := gpos(WPlaces.spos(k))
+	weather.kind = "clear"
+	clock = 10.0
+	var out := OS.get_environment("SHOT_OUT")
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.far = 3000.0
+	cam.fov = 50.0
+	# Side by side, on open ground outside the city: near figures (left) and the same looks baked (right)
+	var at := gpos(WPlaces.spos(k) + Vector2(0, 160))
+	player.place(at + Vector3(0, 0.5, -30), 0.0)
+	for i in 3:
+		var look := Figure.townsman(("folk%d" % (hash(k) + 20000 + i * 131)).hash(), k)
+		var f := Figure.new().setup(look)
+		f.arms_forward = false
+		add_child(f)
+		f.global_position = at + Vector3(-2.6 + i * 0.8, 0, 0)
+		var mi := MeshInstance3D.new()
+		mi.mesh = Figure.baked(look)
+		mi.material_override = WCityCrowd.far_material()
+		add_child(mi)
+		mi.global_position = at + Vector3(0.6 + i * 0.8, 0, 0)
+	cam.global_position = at + Vector3(0, 1.3, 4.2)
+	cam.look_at(at + Vector3(0, 0.95, 0), Vector3.UP)
+	cam.current = true
+	await get_tree().create_timer(4.0).timeout
+	get_viewport().get_texture().get_image().save_png("%s_side.png" % out)
+	# The market and a ring street, with the crowd about
+	var views := [[Vector2(58, 4), Vector2(76, -2), 1.7], [Vector2(70, -14), Vector2(70, 10), 1.7],
+		[Vector2.from_angle(0.5) * 82.0, Vector2.from_angle(0.9) * 82.0, 1.7], [Vector2(150, 40), Vector2(40, 0), 40.0]]
+	for i in views.size():
+		var v: Array = views[i]
+		player.place(gpos(WPlaces.spos(k) + v[0]) + Vector3(0, 0.5, 0), 0.0)
+		cam.global_position = gpos(WPlaces.spos(k) + v[0]) + Vector3(0, v[2], 0)
+		cam.look_at(gpos(WPlaces.spos(k) + v[1]) + Vector3(0, 1.4, 0), Vector3.UP)
+		cam.fov = 70.0
+		await get_tree().create_timer(6.0).timeout
+		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [out, i])
+		print("HESKSHOT %d near=%d mid=%d" % [i, city.crowd.near_n, city.crowd.mid_n])
+
+
 ## Testing aid (call=debug_landshots): the Ash Plains, the Rust Dunes and the Dead Forest seen from the eye at
 ## noon and at dusk, saved to /tmp/claude-0/land_<land>_<hour>.png (each land its own world, Phase 2).
 func debug_landshots() -> void:
