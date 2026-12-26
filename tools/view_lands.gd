@@ -75,6 +75,7 @@ var cam: Camera3D
 var env: Environment
 var sky_m: ProceduralSkyMaterial
 var lands: WLands
+var growth: WGrowth
 
 
 func _ready() -> void:
@@ -121,6 +122,8 @@ func _ready() -> void:
 	lands = WLands.new().setup(w)
 	if not old:
 		add_child(lands)
+		growth = WGrowth.new().setup(w)
+		add_child(growth)
 	var spots := _spots(t)
 	var mat := Wasteland.ground_mat()
 	for bn in ["ash", "dunes", "forest"]:
@@ -134,7 +137,9 @@ func _ready() -> void:
 		var y := t.height_at(p.x, p.y)
 		w.player.global_position = Vector3(p.x, y, p.y)
 		if bn == "forest":
-			_trees(t, p, holder)
+			_trees(t, p, holder, old)
+		if growth != null:
+			growth.relay(w.player.global_position)
 		for hr in [12.0, 17.4]:
 			w.clock = hr
 			cam.global_position = Vector3(p.x, y + 1.7, p.y)
@@ -216,18 +221,20 @@ func _ground(t: WTerrain, p: Vector2, mat: Material, holder: Node3D) -> void:
 
 
 ## The forest's own dead trees about p, in clumps as WTrees.woods lays them.
-func _trees(t: WTerrain, p: Vector2, holder: Node3D) -> void:
+## OLD: the thinner stands of before, every kind mixed in each tile.
+func _trees(t: WTerrain, p: Vector2, holder: Node3D, old: bool) -> void:
 	var rr := RandomNumberGenerator.new()
 	rr.seed = 7731
 	var feet: Array = []
-	for c in 9:
+	for c in (9 if old else 20):
 		var cc := p + Vector2(rr.randf_range(-90, 90), rr.randf_range(-90, 90))
-		for i in rr.randi_range(8, 16):
-			var q := cc + Vector2(rr.randf_range(-1, 1), rr.randf_range(-1, 1)) * 30.0
+		for i in (rr.randi_range(8, 16) if old else rr.randi_range(WTrees.STAND_MIN, WTrees.STAND_MAX)):
+			var q := cc + (Vector2(rr.randf_range(-1, 1), rr.randf_range(-1, 1)) * 30.0 if old else
+				Vector2(rr.randf_range(-1, 1), rr.randf_range(-1, 1)).limit_length(1.0) * 36.0 * sqrt(rr.randf()))
 			if q.distance_to(p) < 4.0:
 				continue
 			feet.append(Vector3(q.x, t.height_at(q.x, q.y), q.y))
-	var n := WTrees.plant(w, feet, rr)
+	var n := WTrees.plant(w, feet, rr, WTrees.MIX, 0.75, 1.15, 0 if old else WTrees.TILE_KINDS)
 	n.reparent(holder)
 
 
