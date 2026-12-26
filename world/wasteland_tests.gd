@@ -5296,14 +5296,18 @@ func debug_recoil() -> void:
 	skills.use[wpn.gun()] = WSkills.use_need(5)
 	wpn._spec_cache.clear()
 	var runs: Array = []
+	Arms.no_flinch = true   # the kick itself, not the hand's flinch (0.45)
 	for run in 2:
 		player.yaw = 0.0
 		player.pitch = 0.0
+		wpn._rec = Vector2.ZERO
+		wpn._string = 0
 		var ys: Array = []
 		for i in 4:
 			wpn._cool = 0.0
+			var y0: float = player.yaw
 			wpn._try_fire()
-			ys.append(snappedf(player.yaw, 0.0001))
+			ys.append(snappedf(player.yaw - y0, 0.0001))   # each shot's own pull to the side: the gun's fixed pattern
 			await get_tree().create_timer(0.05).timeout
 		var top: float = player.pitch
 		await get_tree().create_timer(1.2).timeout
@@ -5311,6 +5315,7 @@ func debug_recoil() -> void:
 	var hip: float = wpn.shot_spread()
 	wpn._aim = 1.0
 	var ads: float = wpn.shot_spread()
+	Arms.no_flinch = false
 	print("RECOIL same=%s lifted=%.3f settled=%.3f hip=%.4f ads=%.4f" % [runs[0][0] == runs[1][0], runs[0][1], runs[0][2], hip, ads])
 	get_tree().quit()
 
@@ -5318,6 +5323,80 @@ func debug_recoil() -> void:
 ## Testing aid (polish pass, 4.2-4.3): the heavy guns hold the world still a frame or two when a round lands in
 ## a body, the light ones never; a held burst's climb stops growing (the minigun's whole belt), and each
 ## automatic climbs by its own kick.
+## The code-made gunshots (Game.sim_shots, GunSim): every gun's takes are there and play at a sane level for its
+## parts and place; a supersonic round cracks past the listener before its shot arrives, a subsonic one does not;
+## the ears' dose follows the level at the eardrum (bare rifle shots ring them in a few, foam plugs never, a
+## rifle through electronic muffs barely); loud shots duck the world.
+func debug_simshots() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	Game.sim_shots = true
+	Game.apply_volume()
+	var missing: Array = []
+	var vols := {}
+	for g in GunSim.GUNS:
+		for t in ["", "_brake", "_supp", "_room", "_near", "_far"]:
+			if takes_of("gs_" + g + t).is_empty():
+				missing.append(g + t)
+		var bare: Array = Arms.sim_own(g, [], false, false)
+		var brake: Array = Arms.sim_own(g, ["muzzle_brake"], false, false)
+		var can: Array = Arms.sim_own(g, ["suppressor"], true, false)
+		var inside: Array = Arms.sim_own(g, ["long_barrel"], false, true)
+		vols[g] = [snappedf(bare[1], 0.1), snappedf(brake[1], 0.1), snappedf(can[1], 0.1), str(inside[0]).ends_with("_room")]
+	for c in ["a", "b", "c"]:
+		if takes_of("gs_crack_" + c).is_empty():
+			missing.append("crack_" + c)
+	var sane := vols.values().all(func(v): return absf(v[0]) < 0.01 and v[1] > -1.0 and v[1] < 12.0 and v[2] > -12.0 and v[2] < 4.0 and v[3])
+	# Heard off: louder near than far, and a 1 km shot still there
+	var cam := get_viewport().get_camera_3d()
+	var here := cam.global_position
+	var near_l := GunSim.at("sniper", 15.0)
+	var far_l := GunSim.at("sniper", 1000.0)
+	# A crack: a Mosin round passing 2 m off at 200 m comes before its shot; a 9 mm from 200 m does not crack
+	var is_crack := func(n): return n is AudioStreamPlayer3D and (n as AudioStreamPlayer3D).stream and \
+			(n as AudioStreamPlayer3D).stream.resource_path.contains("gs_crack")
+	var cracked := 0
+	sim_crack("sniper", here + Vector3(0, 0, 200), Vector3(0, 0, -1), here + Vector3(2, 0, 0))
+	for k in 30:
+		await get_tree().create_timer(0.05).timeout
+		cracked = maxi(cracked, get_children().filter(is_crack).size())
+	var cracked2 := 0
+	sim_crack("pistol", here + Vector3(0, 0, 200), Vector3(0, 0, -1), here + Vector3(2, 0, 0))
+	for k in 30:
+		await get_tree().create_timer(0.05).timeout
+		cracked2 = maxi(cracked2, get_children().filter(is_crack).size())
+	# The ears: three bare Mosin shots ring them; with foam plugs or electronic muffs thirty do not
+	var ears := WEars.of(self)
+	Game.ear_ringing = true
+	var rings := {}
+	for id in ["", "earplugs", "electronic_earmuffs"]:
+		ears.dose = 0.0
+		ears.ring = 0.0
+		var wear: Dictionary = Game.arms_now().get("wear", {})
+		if id == "":
+			wear.erase("ears")
+		else:
+			wear["ears"] = id
+		Game.arms_now()["wear"] = wear
+		var n := 0
+		for k in 30:
+			WEars.shot(self, "sniper", false, null, GunSim.GUNS.sniper.ear)
+			n += 1
+			if ears.ring > 0.0:
+				break
+		rings[id if id != "" else "bare"] = n if ears.ring > 0.0 else 0
+	Game.arms_now().get("wear", {}).erase("ears")
+	ears.dose = 0.0
+	ears.ring = 0.0
+	Game.duck_world(12.0)
+	var ducked := Game._duck_db
+	await get_tree().create_timer(1.5).timeout
+	print("SIMSHOTS missing=%s sane=%s vols=%s" % [missing, sane, vols])
+	print("SIMSHOTS fall near=%.0f far=%.0f carries=%s crack=%s subsonic_quiet=%s" % [near_l, far_l, far_l > 80.0 and near_l > far_l + 30.0, cracked >= 1, cracked2 == 0])
+	print("SIMSHOTS ears bare=%d foam=%d emuffs=%d ducked=%.0f back=%.1f" % [rings.bare, rings.earplugs, rings.electronic_earmuffs, ducked, Game._duck_db])
+	get_tree().quit()
+
+
 func debug_gunfeel() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
@@ -5465,9 +5544,11 @@ func debug_sway() -> void:
 	var wpn = player.weapon
 	var g: String = wpn.gun()
 	skills.use[g] = 0
+	wpn._spec_cache.clear()   # (the hand's rank is held with the gun's figures, 0.45)
 	var raw: float = wpn.sway_amp(false)
 	var sc: float = wpn.sway_amp(true)
 	skills.use[g] = skills.use_need(WSkills.USE_MAX)
+	wpn._spec_cache.clear()
 	var pro: float = wpn.sway_amp(false)
 	wpn.debug_aim = true
 	player.yaw = 0.0
@@ -20787,4 +20868,158 @@ func debug_lamphorse() -> void:
 		flags.erase("book_ironhorse")
 	print("LAMPHORSE shed=%s shut=%s finds=%s taught=%s down=%s order=%s whole=%s drawn=%s dry=%s filled=%s speeds=%s rides=%s fast=%s burned=%s heard=%s engine=%s stopped=%s kept=%s back=%s" % [
 		shed_planned, shut, finds, taught, down, order, whole, drawn, dry, filled, speeds, rides, fast, burned, heard, engine, stopped, kept, back])
+	get_tree().quit()
+
+
+## Testing aid (0.45, Marksman): real hands. The hand's error runs about twelve times from never fired to Olympic,
+## a handgun's about 2.3 times a long gun's; down the sights a Sure hand's Machine Gun hits a man at 100 m far more
+## often than its Pistol; kneeling and a rest steady it, walking and running spoil it; a foe close sets the nerves
+## going (a green hand's more than a practised one's); the kick comes back off the sights, more of it in a
+## practised hand; a green hand flinches now and then and a master almost never; and the sights sway down them.
+func debug_marksman() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var hold := func(g: String, lv: int):
+		if not g in arms.owned:
+			arms.owned.append(g)
+		arms[ArmsDB.GUNS[g].slot] = g
+		rearm()
+		await get_tree().process_frame
+		var w = player.weapon
+		w._switch = 0.0
+		w.draw_named(g)
+		w._switch = 0.0
+		await get_tree().process_frame
+		skills.use = {g: WSkills.shot_need(lv)}
+		w._spec_cache.clear()
+		w._aim = 1.0
+		w._aim_t = 3.0
+		w._string = 0
+		w._since_beat = 0.5
+		w.nerves = 0.0
+		w.heart = 70.0
+		w.braced = 0.0
+		player.cur_speed = 0.0
+		player.crouch_k = 0.0
+		return w
+	# The whole of the hand down the sights (the cone and the sway together), in mrad
+	var total := func(w) -> float:
+		var c: float = w.shot_cone()
+		var a: float = w.sway_amp(false)
+		return sqrt(c * c + a * a) * 1000.0
+	var ladder: float = Marksman.LONG[0] / Marksman.LONG[20]
+	var hands: float = Marksman.HAND[10] / Marksman.LONG[10]
+	var w = await hold.call("machine_gun", 8)
+	await get_tree().create_timer(0.2).timeout
+	w = await hold.call("machine_gun", 8)
+	var mg: float = total.call(w)
+	var mg_hit := Marksman.hit_chance(mg, 100.0)
+	# Kneeling, a rest, walking, running
+	player.crouch_k = 1.0
+	var kneel: float = total.call(w)
+	player.crouch_k = 0.0
+	w.braced = 1.0
+	var rest: float = total.call(w)
+	w.braced = 0.0
+	player.cur_speed = float(player.walk_speed)
+	var walk: float = total.call(w)
+	player.cur_speed = float(player.run_speed)
+	var run: float = total.call(w)
+	player.cur_speed = 0.0
+	# From the hip: a cone of its own, far wider than down the sights
+	w._aim = 0.0
+	var hip: float = w.shot_cone() * 1000.0
+	w._aim = 1.0
+	# The nerves: a foe close, green and practised
+	var green_calm: float = w.shot_cone()
+	w = await hold.call("machine_gun", 0)
+	var g_calm: float = w.shot_cone()
+	w.nerves = 1.0
+	var g_scared: float = w.shot_cone() / g_calm
+	w = await hold.call("machine_gun", 18)
+	var p_calm: float = w.shot_cone()
+	w.nerves = 1.0
+	var p_scared: float = w.shot_cone() / p_calm
+	w.nerves = 0.0
+	var e := spawn_at("rusher", player.global_position + Vector3(0, 0.5, -8))
+	e.set_physics_process(false)
+	w._nerve_t = 0.0
+	await get_tree().create_timer(0.5).timeout
+	var felt: float = player.weapon.nerves
+	e.die(false)
+	# The Pistol at the same rank
+	w = await hold.call("pistol", 8)
+	var ps: float = total.call(w)
+	var ps_hit := Marksman.hit_chance(ps, 100.0)
+	var ps_near := Marksman.hit_chance(ps, 7.0)
+	# A shot does not spoil itself; the next, too soon, pays; and the sights come back, more so for a practised hand
+	Arms.no_flinch = true
+	var back := {}
+	for lv in [0, 20]:
+		w = await hold.call("pistol", lv)
+		w._aim = 0.0
+		await get_tree().create_timer(0.2).timeout
+		w._rec = Vector2.ZERO
+		w.shells = 10
+		w._cool = 0.0
+		player.pitch = 0.0
+		w._try_fire()
+		var up: float = player.pitch
+		await get_tree().create_timer(1.5).timeout
+		back[lv] = [up, player.pitch]
+	Arms.no_flinch = false
+	# Flinches: a green hand's and a master's over many shots (the chance alone, not a fired round)
+	var fl := {}
+	for lv in [0, 20]:
+		w = await hold.call("revolver", lv)
+		Arms.flinches = 0
+		for i in 400:
+			w._hand_error(lv)
+		fl[lv] = Arms.flinches
+	# The sights sway down them, the green hand's far more
+	w = await hold.call("pistol", 0)
+	var raw: float = w.sway_amp(false)
+	w.debug_aim = true
+	await get_tree().create_timer(0.6).timeout
+	var ys: Array = []
+	for i in 8:
+		await get_tree().create_timer(0.15).timeout
+		ys.append(player.pitch)
+	w.debug_aim = false
+	var moved: float = (float(ys.max()) - float(ys.min())) * 1000.0
+	w = await hold.call("pistol", 20)
+	var pro: float = w.sway_amp(false)
+	# Fire modes and technique: ten rounds down the string, full auto scatters more than burst, single not at all,
+	# and a green hand far more than a practised one; kneeling helps a practised hand more; a practised grip kicks less
+	var scat := {}
+	for lv in [0, 20]:
+		for fm in ["auto", "burst", "semi"]:
+			w = await hold.call("machine_gun", lv)
+			arms["fmode"] = {"machine_gun": fm}
+			var c0: float = w.shot_cone()
+			w._string = 10
+			scat["%s%d" % [fm, lv]] = w.shot_cone() / c0
+			if w.gun() != "machine_gun" or w.rank() != lv:
+				print("MARKSMAN wrong gun ", w.gun(), " ", w.rank())
+	arms["fmode"] = {}
+	var kn := {}
+	var gk := {}
+	for lv in [0, 20]:
+		w = await hold.call("machine_gun", lv)
+		var stand: float = w.pos_k("long")
+		player.crouch_k = 1.0
+		kn[lv] = w.pos_k("long") / stand
+		player.crouch_k = 0.0
+		gk[lv] = Marksman.grip(lv, "hand")
+	print("MARKSMAN auto=%.2f/%.2f burst=%.2f semi=%.2f kneel_green=%.2f kneel_pro=%.2f grip=%.2f/%.2f" % [scat.auto0, scat.auto20,
+		scat.burst0, scat.semi0, kn[0], kn[20], gk[0], gk[20]])
+	print("MARKSMAN ladder=%.1f hands=%.2f mg=%.2f pistol=%.2f mg100=%d pistol100=%d pistol7=%d" % [ladder, hands, mg, ps,
+		int(mg_hit * 100.0), int(ps_hit * 100.0), int(ps_near * 100.0)])
+	print("MARKSMAN kneel=%s rest=%s walk=%s run=%s hip=%s green_scared=%.2f pro_scared=%.2f felt=%.1f" % [kneel < mg * 0.85, rest < kneel,
+		walk > mg * 2.0, run > walk * 1.5, hip > green_calm * 1000.0 * 5.0, g_scared, p_scared, felt])
+	print("MARKSMAN kicked=%s came_back=%s left=%s flinch_green=%d flinch_master=%d sway=%s moved=%s" % [back[0][0] > 0.01,
+		back[0][1] < back[0][0] * 0.6 and back[20][1] < back[20][0] * 0.2, back[0][1] > back[20][1], fl[0], fl[20], raw > pro * 8.0, moved > 1.0])
 	get_tree().quit()

@@ -2576,6 +2576,7 @@ func _page_sound() -> void:
 	_toggle("People speak aloud (off: the old murmur)", Game.spoken_voices, func(on): Game.spoken_voices = on; Game.save())
 	_section("Hearing")
 	_toggle("Ears ring after loud guns", Game.ear_ringing, func(on): Game.ear_ringing = on; Game.save())
+	_toggle("Code-made gunshots (playtest)", Game.sim_shots, func(on): Game.sim_shots = on; Game.apply_volume(); Game.set_room_ring(false); Game.save())
 
 
 func _page_access() -> void:
