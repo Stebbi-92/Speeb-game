@@ -387,6 +387,7 @@ func say_run() -> String:
 	if not active() or int(cur.kind) != 1:
 		return ""
 	_run = {"t": 0.0, "post": 0, "posts": posts(), "fire": centre()}
+	w.shared("_rq_fest_start", [Net.me(), int(cur.day)])   # the host's glass is turned too: it times the run
 	w.hud.notify("The glass is turned. Touch the four posts round the wall, then back to the fire. The mark is %d seconds." % mark_secs())
 	return "Four posts with rags on them, outside the wall: by the south gate, then east, the north gate, west. Touch each one, then back to the fire.\n\nUnder %d seconds and you are in the running. The glass is turned. Go!" % mark_secs()
 
@@ -419,6 +420,15 @@ func say_feast() -> String:
 
 ## (host) A pilgrim has done the festival's one thing: it is counted, and everyone told. Not now (it is over, or
 ## they did it already): what they brought goes back to them.
+## (Host) When each runner's run began, by the host's clock: {peer: msec}.
+var _starts := {}
+
+## (Host) A runner turned the glass: the host starts its own count for them.
+func start_run(by: int, d: int) -> void:
+	if not cur.is_empty() and int(cur.day) == d and int(cur.kind) == 1 and not bool(cur.over):
+		_starts[by] = Time.get_ticks_msec()
+
+
 func do(by: int, d: int, kind: int, brought: Array, secs := 0.0) -> void:
 	var nm: String = w.bed_name(by)
 	if cur.is_empty() or int(cur.day) != d or int(cur.kind) != kind or bool(cur.over) or int(w.day) != d or nm in (cur.done as Array):
@@ -433,6 +443,14 @@ func do(by: int, d: int, kind: int, brought: Array, secs := 0.0) -> void:
 		if not str(cur.town) in extra.towns:
 			extra.towns.append(str(cur.town))
 	if kind == 1:
+		# Timed by the host's own glass, from the word the run began to the word it ended, not by the runner's
+		# say: a changed copy cannot send a winning time. (The word's way there and back roughly cancels out.)
+		var t0 = _starts.get(by)
+		_starts.erase(by)
+		if t0 == null:
+			(cur.done as Array).erase(nm)
+			return   # no start was heard (a run begun before a rejoin): not counted, and may be run again
+		secs = snappedf(float(Time.get_ticks_msec() - int(t0)) / 1000.0, 0.1)
 		cur.runs[nm] = [secs, by]
 		extra.secs = secs
 	sync()

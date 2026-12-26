@@ -128,13 +128,15 @@ func _ready() -> void:
 ## data: [position, yaw, pitch, downed, health, relic in hand, armed, lantern lit, gun, its fittings,
 ## their cat, smoking, crouched, their kit, what is left of their smoke, sat for a smoke break, their wounds]
 func pose(data: Array) -> void:
-	if data.size() < 8:
+	# (Sent by another machine: words of the wrong kind, or not finite, are not taken)
+	if data.size() < 8 or not (data[0] is Vector3 and (data[0] as Vector3).is_finite()) or not _num(data[1]) or not _num(data[2]) \
+			or not data[3] is bool or not _num(data[4]) or not (data[5] is String or data[5] is StringName) or not data[6] is bool:
 		return
 	_to = data[0]
-	_yaw = data[1]
-	_pitch = data[2]
+	_yaw = float(data[1])
+	_pitch = float(data[2])
 	downed = data[3]
-	hp = data[4]
+	hp = float(data[4])
 	crouched = data.size() > 12 and bool(data[12]) and not downed
 	sitting = data.size() > 15 and bool(data[15]) and not downed
 	hurts = data[16].slice(0, 8) if data.size() > 16 and data[16] is Array else []
@@ -354,3 +356,8 @@ func _exit_tree() -> void:
 		_cat.queue_free()
 	if _kit and is_instance_valid(_kit):
 		_kit.queue_free()
+
+
+## Whether a word sent by another machine is a finite number.
+static func _num(v) -> bool:
+	return (v is float and is_finite(v)) or v is int
