@@ -2429,7 +2429,8 @@ func _try_fire() -> void:
 	var cam := player.cam
 	var origin := cam.global_position
 	var fwd := -cam.global_transform.basis.z
-	Net.fx("gun:%s%s" % [gun(), ":s" if quiet else ""], origin, fwd)
+	if s.mode != "rocket":
+		Net.fx("gun:%s%s" % [gun(), ":s" if quiet else ""], origin, fwd)   # (a rocket is sent below, as it leaves)
 	WEars.shot(lvl, gun(), quiet, null, float(sim[2]) if not sim.is_empty() else -1.0)
 	lvl.shots += 1
 	_wear_shot(gun())
@@ -2454,6 +2455,8 @@ func _try_fire() -> void:
 		r.arm_at = randf_range(float(rk.arm[0]), float(rk.arm[1]))
 		r.fly = rk.get("fly", ArmsDB.ROCKETS.rockets.fly)
 		r.vel = Rocket.fired(fwd, r.fly)
+		# The fellowship sees it go the way it went, and fly as this rocket flies: "gun:rocket:<its pack id>"
+		Net.fx("gun:%s:%s" % [gun(), loaded_id()], origin, fwd)
 		# Down the sights it leaves along the sight line; from the hip, from the tube on the shoulder
 		var side := cam.global_transform.basis.x * 0.15 * (1.0 - _aim)
 		r.position = origin + fwd * 0.9 + side - cam.global_transform.basis.y * lerpf(0.1, 0.05, _aim)

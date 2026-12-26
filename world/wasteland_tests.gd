@@ -22278,6 +22278,18 @@ func debug_rockets() -> void:
 		if is_instance_valid(z):
 			z.queue_free()
 		flew.append("%d/%s" % [int(top), off < 0.2])
+	# Another pilgrim's rocket flies, for all who see it, as the rocket it is
+	var seen := []
+	for kd in ["gun:rocket:rockets_tbg", "gun:rocket:rockets_og", "gun:rocket"]:
+		net_fx(2, kd, player.global_position + Vector3(0, 300, 0), Vector3(1, 0, 0))
+		var last = null
+		for c in get_children():
+			if c is Arms.Rocket and c.shown_only and not c.is_queued_for_deletion():
+				last = c
+		seen.append(str(last.kind) + "@" + str(int(last.vel.length())) if last else "none")
+		if last:
+			last.queue_free()
+	print("ROCKETS seen=%s" % ",".join(seen))
 	# The load chosen is the one the tube takes
 	var a: Dictionary = Game.arms_now()
 	var was = a.get("loads")

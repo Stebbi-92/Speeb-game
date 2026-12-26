@@ -230,8 +230,16 @@ zeroed at 100 m for each, as the PGO-7 has a mark for each round:
 
 The OG-7V's and TBG-7V's figures come from vmz.bg's data for the OG-7V and the TB-7V, the Bulgarian twin of the
 TBG-7V. Drag and the TBG-7V's motor push were fitted to those flat-path ranges (`tools/` has no script for this; the
-fit was a one-off). Other players still see every rocket fly as a PG-7VL, because the shot message carries only the
-gun. Not modelled: the TBG-7V's greater power in rooms.
+fit was a one-off). A rocket's shot is sent to the fellowship as it leaves, after its aim is spread, as
+`gun:rocket:<pack id>`, so every player sees it fly the path it flies. Not modelled: the TBG-7V's greater power in
+rooms.
+
+**Two alpha tests that failed on main (from the saves review), both test faults:**
+- `prowl` `runs_out`: the test put a howler 8 m inside the watch's edge, but the night's sweep in `Wasteland`
+  takes any foe deeper in than `TOWN_SAFE - 6`, so it was gone at once. It now stands 4 m in, where the prowl code
+  is the thing that moves it, and it runs out.
+- `reach` `dusk_mark`: the night waves the test raises killed its pilgrim, and no town is marked for one who has
+  fallen (`_pfail`). The test now keeps its pilgrim standing.
 
 **Names.** The launcher is now the RPG-7. Only it and its rockets carry real designations.
 
