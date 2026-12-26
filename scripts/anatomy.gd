@@ -41,6 +41,11 @@ const ORGANS := {
 const REEL := {"neck": 2.5, "vessel": 4.0}
 const APNOEA := 0.03   ## the breath it loses a second with its upper spine cut: nothing works its chest
 
+## The most one round tears of a living trunk, of all it can take: what kills at once is what it meets, never its size.
+const TORN_ONE := 0.3
+## A round this hard (its harm, of the whole body's) to the belly knocks one down senseless for some seconds.
+const SHOCK := 0.45
+
 ## Told of every blow to a body that has wounds, on the machine that decides them (the host's): call(who, report), who a
 ## LesserSpeeb or a WBeast. The report (Body.report) holds "ways", one for each round or shard that went in: "organs" by
 ## name, "limb" (-1: none), "bone", "artery", "head", "deep" (m) and "harm"; what the blow tore of the trunk ("torn", and
@@ -488,6 +493,8 @@ class Body:
 					if plan.get("cord", false):
 						dead = true
 					elif not hardy:
+						if not back:
+							out_t = maxf(out_t, randf_range(1.6, 2.4))   # its legs go from under it: it drops, then hauls itself on
 						back = true
 				"heart":
 					if plan.get("ember", false):
@@ -511,7 +518,14 @@ class Body:
 					open("gut", wide_k)
 				_:
 					open(o, wide_k)
+		if share >= Anatomy.SHOCK and not hardy and plan.get("brain", false) and p.organs.any(func(o): return o in ["gut", "liver", "kidney"]):
+			out_t = maxf(out_t, randf_range(2.5, 5.0) * clampf(share, 0.6, 1.6))
 		return false
+
+	## What a round tears of its trunk, of all it can take (share: its harm, likewise). One with no organs to stop,
+	## or too great for that, is worn down by all of it.
+	func torn(share: float) -> float:
+		return share if hardy or not plan.get("brain", false) or float(plan.get("blood", 1.0)) <= 0.0 else minf(share, Anatomy.TORN_ONE)
 
 	## Time passes. running: a wound will not clot while it runs.
 	func tick(delta: float, running: bool) -> void:

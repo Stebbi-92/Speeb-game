@@ -22805,6 +22805,52 @@ func debug_limpmore() -> void:
 		var stays: bool = f.skel.get_bone_global_pose(f._d.names.find("head")).is_finite() and absf(e.rotation.x) < 0.01
 		print("FAINT %s down=%s hits=%s up=%s same=%s stays=%s %.2f %.2f %.2f %.3f" % [k, down < stood * 0.35, hits_low, up > stood * 0.85, off < 0.02, stays, stood, down, up, off])
 		e.queue_free()
+	# Whatever slays it, and in whatever state, a body drops limp and lies; never stands and sinks
+	var stands := []
+	for k in ["unlit_gun", "unlit_blade", "hollow", "saltbone", "rusher", "howler", "elite", "spider"]:
+		for how in (["trunk", "rising", "spine"] if k == "unlit_gun" else ["trunk"]):
+			var e := _fall_foe(k, spots.flat[1])
+			for i in 4:
+				await get_tree().physics_frame
+			var f := _form_of(e)
+			if f == null:
+				print("LIMPDEATH %s has no form" % k)
+				continue
+			var hi := func() -> float:   # (as it is drawn)
+				var h: Vector3 = f.skel.global_transform * f.skel.get_bone_global_pose(f._d.names.find("head")).origin
+				return h.y - terrain.height_at(h.x, h.z)
+			e.plate = 0.0
+			var tall: float = hi.call()
+			var fr := Anatomy.frame_of(e)
+			if how != "trunk":
+				_anat_shot(e, Anatomy._place(fr, Vector3(0, .1, -.14)), -(fr.front as Vector3), 1.0)
+				var steps := []
+				var low := INF
+				for i in 300:   # (five seconds: down, still, and up on its arms)
+					await get_tree().physics_frame
+					if not is_instance_valid(e) or not e.is_alive():
+						break
+					low = minf(low, hi.call())
+					steps.append(hi.call())
+					if how == "rising" and e._limp and not e._fainted:
+						break
+				if how == "spine":
+					var worst := 0.0
+					for i in range(1, steps.size()):
+						worst = maxf(worst, absf(steps[i] - steps[i - 1]))
+					print("LIMPSPINE down=%s up=%s crawls=%s worst_step=%.2f %.2f %.2f %.2f" % [low < tall * 0.35, steps[-1] > low + 0.1, steps[-1] < tall * 0.8, worst, tall, low, steps[-1]])
+			LesserSpeeb.harm_kind = "bullet"
+			e.hurt(99999.0, Vector3(0, 0, 1))
+			LesserSpeeb.harm_kind = ""
+			await get_tree().create_timer(1.8).timeout
+			var lay: float = hi.call() if is_instance_valid(e) else 0.0
+			var limp: bool = is_instance_valid(e) and is_instance_valid(e._limp)
+			# (a spider's head is a hand off the ground as it walks: it need only be limp)
+			if not limp or (lay > tall * 0.4 and tall > 0.6):
+				stands.append("%s/%s %.2f of %.2f limp=%s" % [k, how, lay, tall, limp])
+			if is_instance_valid(e):
+				e.queue_free()
+	print("LIMPDEATHS stands=%s" % [stands])
 	# How the wounded carry themselves: nothing, for one unhurt; for the rest, no bone lost and the shape told
 	for k in ["unlit_gun", "rusher", "spider"]:
 		var e := _fall_foe(k, spots.flat[1])
@@ -22812,6 +22858,8 @@ func debug_limpmore() -> void:
 		var f := _form_of(e)
 		for w in [[0, 0, 0, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1], [0, 0, 0, 0]]:
 			e.wound_pose(w[0], w[1], w[2], w[3])
+			if e._wound_tw:
+				e._wound_tw.custom_step(1.0)
 			f.gait = "walk"
 			var low := INF
 			var fine := true
@@ -23696,6 +23744,17 @@ func debug_anatomy() -> void:
 		_anat_shot(hb, Anatomy._place(s[0], Vector3(.1, .7, .05)), s[1], 5.0)
 		found += int(hb.body.hearts > 0)
 	print("ANAT hearts=%d of 8" % found)
+	# the belly, with a rifle that harms more than the whole body has: down senseless and bleeding, and not dead of it
+	for k in ["unlit_gun", "hollow", "rusher"]:
+		var gb: LesserSpeeb = await make.call(k)
+		s = side.call(gb)
+		_anat_shot(gb, Anatomy._place(s[0], Vector3(.07, .16, .06)), s[1], gb.max_hp * 1.5, 1.0)
+		var lived := gb.is_alive()
+		for i in 5:
+			if gb.is_alive():
+				gb._wounds_tick(0.1)
+		print("ANATGUT %s lives=%s senseless=%s bleeds=%s met=%s hp=%.2f" % [k, lived, gb._fainted, gb.body.rate() > 0.0, gb.body.tainted, gb.hp / gb.max_hp])
+		gb.free()
 	# a limb, twenty times over: the bone, and never the artery
 	var c: LesserSpeeb = await make.call("unlit_gun")
 	s = side.call(c)

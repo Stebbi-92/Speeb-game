@@ -553,7 +553,8 @@ func _inside(ways: Array, amount: float, pierce: float) -> float:
 		p.harm = part
 		body.met.append(p)
 		if not body.take(p, part / maxf(float(spec.hp), 1.0), 2.0 if open else 1.0, _is_leg) and not p.head and not p.neck:
-			left += part
+			var whole := maxf(float(spec.hp), 1.0)
+			left += part if float(spec.size) < 0.4 else body.torn(part / whole) * whole   # (a hare is torn apart by any)
 		if _shots <= 2 and p.organs.any(func(o): return o in ["heart", "lung", "brain", "upper cord", "vessel"]):
 			clean = true
 	_tell()
@@ -645,7 +646,7 @@ func die() -> void:
 	collision_layer = 0
 	if _form:
 		_form.dead = true   # it holds its last pose as it rolls over, drawn as itself near or far
-	if cns_drop and not Net.dedicated:
+	if not Net.dedicated and (cns_drop or _form or _skel):
 		_drop_limp()
 		return
 	# A body made with its own fall (the tusker's, to one side or the other) plays it; the rest stop where they
@@ -678,7 +679,7 @@ func die() -> void:
 	tw.tween_callback(queue_free)
 
 
-## Its nerves have stopped: it goes down as it stands, by its joints, at gravity's pace. One with no bones, or one
+## Slain: it goes down as it stands, by its joints, at gravity's pace. One with no bones, or one
 ## of too many falling, or far off, rolls onto its side in the time gravity takes.
 func _drop_limp() -> void:
 	if _flash_tw:

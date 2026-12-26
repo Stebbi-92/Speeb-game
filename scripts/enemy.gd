@@ -275,6 +275,7 @@ var _run_on := 0.0          ## the Ash Stalker's legs, going on without it: seco
 var _run_v := Vector3.ZERO
 var _scan_walked := 0.0
 var _grow_tw: Tween
+var _wound_tw: Tween
 ## What is inside it, and its wounds (Anatomy). Only the host reckons them; a puppet is told how it stands
 ## (_told: how it carries itself, whether it is down, how fast it bleeds and what colour).
 var body: Anatomy.Body
@@ -2802,7 +2803,7 @@ func _inside(ways: Array, amount: float, open: bool) -> float:
 			# What strikes the head or the neck tears no trunk: it kills by the brain and the blood, or not at all. A
 			# body without a brain to stop, or too great to be felled by one wound, is worn down by it as before
 			if not ((p.head or p.neck) and body.plan.get("brain", false) and not body.hardy):
-				left += part
+				left += part if harm_kind == "dud" else body.torn(part / maxf(max_hp, 1.0)) * max_hp
 		if harm_kind == "dud":
 			if int(p.limb) >= 0:
 				body.limbs[int(p.limb)] = 1.0   # the limb is broken, and no use to it
@@ -2845,6 +2846,8 @@ func _blasted() -> void:
 func _carry_wounds() -> void:
 	var c: Array = body.pose(_is_leg)
 	_pace_k = body.pace(c, _is_leg)
+	if body.faint or body.out_t > 0.0:
+		return   # (down, or going down: it takes up its new carriage as it gets up)
 	if c != _carry:
 		_carry = c
 		wound_pose(c[0], c[1], c[2], c[3])
@@ -2872,6 +2875,8 @@ func _wounds_tick(delta: float) -> bool:
 		die(true)
 		return true
 	if down != _fainted:
+		if not down:
+			_carry_wounds()
 		faint_pose(down)
 		if down:
 			_wind = 0.0
@@ -3490,8 +3495,8 @@ func die(slain: bool) -> void:
 			level.team_kill(self)
 	died.emit()
 	var way := _fall_way()
-	if slain and (cns_drop or _limp) and _go_limp():
-		return
+	if slain and (boss == "" or cns_drop or _limp) and _go_limp():
+		return   # (every slain body with bones goes limp; the great ones keep their own falls)
 	# A body made with its own fall plays it (a head shot or a heavy blow throws it back by its bones instead),
 	# lies a while, and sinks into the ash
 	var own_die := ""
@@ -3650,17 +3655,20 @@ func _go_slack() -> void:
 
 # ---------------------------------------------------------------- gone limp (Limp; bible, Gameplay 16)
 
-## Its nerves have stopped: it drops where it stands, under gravity, with no clip and no wait. False when it has a
+## Slain, or its nerves stopped: it drops where it stands, under gravity, with no clip and no wait. False when it has a
 ## way of its own to go (one that floats burns out, a disc or a mote falls from the sky).
 func _go_limp() -> bool:
-	if _limp:
+	if _limp and _fainted:
 		# struck dead where it lay knocked out: it only lies there
 		_go_slack()
 		_sink_away(2.6)
 		return true
+	if is_instance_valid(_limp):
+		_limp.queue_free()   # (struck dead as it was getting up: down it goes again)
+	_limp = null
 	if kind in ["saucer", "wisp", "swarm", "mite", "serpent", "lampeater"] or _buried > 0.5 or (_fb and _fb._float) or Net.dedicated:
 		return false
-	if kind == "rusher" and variant == "" and _sculpt and boss == "" and _run_on <= 0.0:
+	if cns_drop and kind == "rusher" and variant == "" and _sculpt and boss == "" and _run_on <= 0.0:
 		# (bible, Foes: "the runner's legs carry it two or three strides after the head is gone")
 		var v := Vector3(velocity.x, 0, velocity.z)
 		if puppet:
@@ -3722,9 +3730,13 @@ func _start_limp(knocked: bool) -> bool:
 	# the blow's way, as the body leans from it: a bullet moves a body very little
 	var push := global_basis * Vector3(-_flinch.y, 0, _flinch.x) * 1.5
 	push.y = 0.0
+	var most := 0.6
+	if harm_kind == "blast":
+		push *= 4.0
+		most = 2.4
 	var v := velocity if not puppet else _net_v
 	var g := _limp_ground()
-	_limp = Limp.start(s, {"form": f, "ground": g, "push": push.limit_length(0.6), "vel": v, "force": knocked})
+	_limp = Limp.start(s, {"form": f, "ground": g, "push": push.limit_length(most), "vel": v, "force": knocked})
 	if _limp == null:
 		return false
 	_limp.stood = stood
@@ -3819,6 +3831,7 @@ func faint_pose(on: bool) -> void:
 				_limp = null)
 		if f:
 			f.limp = false
+			f.posed = 0   # (posed at once, seen or not: it gets up into how it is now, not how it stood)
 		l.rise(1.0)
 
 
@@ -3831,7 +3844,13 @@ func wound_pose(leg: float, back: float, arm: float, weak: float) -> void:
 	_wound = w
 	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else null)
 	if f:
-		f.wound = w
+		if is_inside_tree() and not _fainted:
+			if _wound_tw:
+				_wound_tw.kill()
+			_wound_tw = create_tween()
+			_wound_tw.tween_property(f, "wound", w, 0.35)   # (it sinks into it: a body does not snap)
+		else:
+			f.wound = w
 		f.wound_side = -1.0 if net_id % 2 == 0 else 1.0   # (the same side on every machine)
 	elif _scan:
 		if not has_meta("scan_stood"):

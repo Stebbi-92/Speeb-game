@@ -634,12 +634,13 @@ Stefan approved these rules on 26 December. The numbers are starting points to t
 ### Foes
 
 - **Three systems in every body:** nerves, circulation and breath (the forms’ own are in the Foes tab). A brain hit drops a body at once, dead. A heart hit leaves 10 to 15 seconds of full action. Lungs take a minute or two, a liver a few minutes, a gut far longer. A leg hit cripples.
-- **The brain is a place, not the whole head.** It fills the skull from the brow up. A hit below it, in the face, the jaw or the throat, does not kill at once. The great arteries of the neck and along the spine disable: the foe reels, clutching the wound, is down within seconds and bleeds to death. The upper spine drops it where it stands, alive for a short while and able to do nothing. The lower spine takes its legs.
+- **The brain is a place, not the whole head.** It fills the skull from the brow up. A hit below it, in the face, the jaw or the throat, does not kill at once. The great arteries of the neck and along the spine disable: the foe reels, clutching the wound, is down within seconds and bleeds to death. The upper spine drops it where it stands, alive for a short while and able to do nothing. The lower spine takes its legs: it drops limp, lies a moment, then hauls itself on by its arms.
+- **A shot to the belly does not kill at once,** whatever the rifle. A hard round drops the foe senseless for some seconds, and it may come round, bleeding and weakening. It dies later, unless the round also met the spine's great artery or the liver, which is sooner.
 - **Wounds kill, not a health number.** Shots to an arm or a leg that miss the artery cripple a foe, however many they are, and never slay it. Harm to the trunk tears it until it gives out. The great ones keep their health. A rocket that strikes before its fuze arms does not burst: it crushes what it hits, which is death through the head or trunk and a broken limb elsewhere, which may bleed out.
 - **No health bars on foes,** except the great ones, whose large bar stays at the top of the screen. Posture, blood, breath and voice show the rest: hurt, bleeding, failing, down, dead.
 - **Rounds have their purpose.** Hollow points for flesh, piercing rounds for plate, bone and deep organs, ball for everything. Both special loads can be had from the second fire on. (Hollow points already from the first.)
 - **Hunting.** A clean kill gives the best meat and hide. A gut shot taints the meat. A wounded beast runs, and leaves a trail to follow.
-- **A body struck in the brain falls as weight falls:** limp, at once, with no last blow. Other deaths buckle, stagger or lie down.
+- **The dead fall as weight falls:** every slain body goes limp and drops by its own joints, and lies before it is gone. Struck in the brain, it does so at once, with no last blow. The great ones keep their own falls.
 - **Blood stains what it lands on:** ground, walls and things, from where a round goes in and where it comes out. Tar and bile lie in the ground too, never on top of it as a plate.
 
 ### The pilgrim

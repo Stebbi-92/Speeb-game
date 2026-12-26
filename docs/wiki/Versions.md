@@ -5,6 +5,8 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 ## Next version
 
 - **The brain is a place in the head:** it fills the skull from the brow up, and only a hit there kills at once. The face, jaw and throat below it do not. The great arteries of the neck and spine leave a foe reeling, down within seconds and bleeding to death. The upper spine drops it alive and helpless.
+- **Falls:** every slain foe goes limp and lies before it is gone, where some stood and sank into the ground. A foe shot in the lower spine drops limp, lies a moment, then hauls itself on by its arms, and no longer snaps to the ground.
+- **Gut shots** no longer kill at once, whatever the rifle: the foe drops senseless for some seconds and may come round, bleeding.
 
 ## 0.48.0 (flesh and blood)
 
