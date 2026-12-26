@@ -103,6 +103,7 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(_on_server_gone)
 	_http_list = HTTPRequest.new()
 	_http_list.timeout = 6.0
+	_http_list.body_size_limit = 2 * 1024 * 1024
 	_http_list.request_completed.connect(_on_list)
 	add_child(_http_list)
 	_http_post = HTTPRequest.new()
@@ -110,6 +111,7 @@ func _ready() -> void:
 	add_child(_http_post)
 	_http_code = HTTPRequest.new()
 	_http_code.timeout = 8.0
+	_http_code.body_size_limit = 65536
 	_http_code.request_completed.connect(_on_code)
 	add_child(_http_code)
 	tunnel = Tunnel.new()
@@ -1133,6 +1135,59 @@ func _detail() -> String:
 	return ""
 
 
+## A fellowship's listing as the local network or the internet list told it, made safe to show and to join:
+## only the fields the game knows, each of its kind, short, and in range. {} if it names no port. (A listing
+## is anyone's words: one answering the local network's call, or a changed list, could send any shape.)
+const MAX_LISTED := 500     ## the most fellowships kept from the internet list
+const MAX_LAN := 64         ## and from the local network
+const MAX_LAN_PACKET := 4096
+static func clean_listing(d) -> Dictionary:
+	if not (d is Dictionary):
+		return {}
+	var port := int(d.get("port", 0)) if (d.get("port") is int or d.get("port") is float) else 0
+	if port < 1 or port > 65535:
+		return {}
+	var out := {"port": port}
+	for k in ["name", "proto", "version", "detail", "ip", "ip4", "source", "uid"]:
+		if d.has(k):
+			out[k] = _plain(d[k], 60 if k == "detail" else 40)
+	for k in ["players", "max", "level", "lit", "ping"]:
+		if d.get(k) is int or d.get(k) is float:
+			out[k] = clampi(int(d[k]), -1, 1000000)
+	if out.has("players"):
+		out.players = clampi(int(out.players), 0, MAX_PLAYERS)
+	if out.has("max"):
+		out.max = clampi(int(out.max), 1, MAX_PLAYERS)
+	for k in ["private", "locked", "relay", "same"]:
+		if d.has(k):
+			out[k] = d[k] is bool and d[k]
+	if d.has("code"):
+		var c := ""
+		for ch in _plain(d.code, 12).to_upper():
+			if (ch >= "A" and ch <= "Z") or (ch >= "0" and ch <= "9"):
+				c += ch
+		out["code"] = c   # as the lobby keeps it: letters and digits only
+	if d.get("lan") is Array:
+		var lan := []
+		for a in d.lan:
+			if lan.size() < 4 and a is String and a.length() <= 45:
+				lan.append(_plain(a, 45))
+		out["lan"] = lan
+	return out
+
+
+## Text from the wire, for a label: a String only, no control marks, at most n letters.
+static func _plain(v, n: int) -> String:
+	if not (v is String):
+		return ""
+	var out := ""
+	for c in (v as String).left(n * 2):
+		var u := c.unicode_at(0)
+		if u >= 32 and u != 127 and not (u >= 0x80 and u < 0xA0) and not u in [0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069]:
+			out += c
+	return out.left(n)
+
+
 ## Is this text a join code rather than an address?
 static func is_code(t: String) -> bool:
 	t = t.strip_edges().to_upper()
@@ -1157,8 +1212,8 @@ func join_code_lookup(code: String) -> void:
 
 
 func _on_code(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	var data = JSON.parse_string(body.get_string_from_utf8()) if result == HTTPRequest.RESULT_SUCCESS else null
-	if code != 200 or not (data is Dictionary) or not data.has("ip"):
+	var data = clean_listing(JSON.parse_string(body.get_string_from_utf8())) if result == HTTPRequest.RESULT_SUCCESS and body.size() < 65536 else {}
+	if code != 200 or data.is_empty() or not data.has("ip"):
 		last_error = "No fellowship answers to that code. It may have ended, or the host is not online." if code == 404 else "The internet list did not answer."
 		_log(last_error)
 		return
@@ -1204,13 +1259,16 @@ func refresh_servers() -> void:
 
 
 func _on_list(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-		return
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200 or body.size() > 2 * 1024 * 1024:
+		return   # (500 fellowships are far less than 2 MB: a bigger answer is not the list)
 	var data = JSON.parse_string(body.get_string_from_utf8())
 	if not (data is Dictionary) or not (data.get("servers") is Array):
 		return
-	for s in data.servers:
-		if not (s is Dictionary) or not s.has("ip") or not s.has("port"):
+	for raw in data.servers:
+		if servers.size() >= MAX_LISTED + MAX_LAN:
+			break
+		var s := clean_listing(raw)
+		if s.is_empty() or not s.has("ip"):
 			continue
 		s["ip"] = best_address(s)
 		var key := "%s:%d" % [s.ip, int(s.port)]
@@ -1706,10 +1764,13 @@ func _process(delta: float) -> void:
 				_disc.put_packet(JSON.stringify(_info()).to_utf8_buffer())
 	if _probe:
 		while _probe.get_available_packet_count() > 0:
-			var raw := _probe.get_packet().get_string_from_utf8()
+			var pkt := _probe.get_packet()
 			var ip := _probe.get_packet_ip()
-			var data = JSON.parse_string(raw)
-			if data is Dictionary and data.has("port"):
+			var data := clean_listing(JSON.parse_string(pkt.get_string_from_utf8())) if pkt.size() <= MAX_LAN_PACKET else {}
+			var lan_n := 0
+			for k in servers:
+				lan_n += 1 if servers[k].get("source") == "LAN" else 0
+			if not data.is_empty() and lan_n < MAX_LAN:
 				var key := "%s:%d" % [ip, int(data.port)]
 				# The same host answers both the broadcast and the loopback probe; show it once
 				var dup := false

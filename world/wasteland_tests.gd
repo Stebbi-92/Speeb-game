@@ -233,6 +233,29 @@ func debug_facetalk() -> void:
 
 ## Testing aid for updates (tools/update_test.sh): on version WANT, says what it runs on and ends; on any
 ## other, looks for the newest release, fetches it and restarts onto it.
+## Testing aid: fellowship listings of every wrong shape (from the local network or a changed internet list)
+## are made safe before the title shows them; the network's word filter and joiner gate hold.
+func debug_listings() -> void:
+	var bad := [null, 5, "x", [], {}, {"port": "24600"}, {"port": 0}, {"port": 70000}, {"port": 24600.0, "name": ["a"]},
+		{"port": 24600, "name": "A\nB[b]" + "x".repeat(5000), "players": 1e12, "max": -4, "lan": ["10.0.0.1", 5, "x".repeat(99), "a", "b", "c"],
+		"code": "abcdef", "locked": "yes", "extra": {"deep": [1, 2, 3]}}]
+	var kept := 0
+	var shapes_ok := true
+	for d in bad:
+		var c := Net.clean_listing(d)
+		if c.is_empty():
+			continue
+		kept += 1
+		shapes_ok = shapes_ok and c.port is int and str(c.get("name", "")).length() <= 40 and not "\n" in str(c.get("name", "")) \
+			and int(c.get("players", 0)) <= Net.MAX_PLAYERS and int(c.get("max", 1)) >= 1 and (c.get("lan", []) as Array).size() <= 4 \
+			and not c.has("extra") and (not c.has("locked") or c.locked is bool) and str(c.get("code", "")) == "ABCDEF"
+	var gate: bool = not ("_w_dawn" in Net.JOINER_W) and "_w_slain" in Net.JOINER_W and Net.JOINER_FLAGS.any(func(p): return "heap_x".begins_with(p)) \
+		and not Net.JOINER_FLAGS.any(func(p): return "ending".begins_with(p))
+	var local: bool = Net.is_local_address("192.168.1.4") and Net.is_local_address("::ffff:10.1.2.3") and not Net.is_local_address("8.8.8.8") and not Net.is_local_address("172.32.0.1")
+	print("LISTINGS kept=%d shapes_ok=%s gate=%s local=%s name=%s" % [kept, shapes_ok, gate, local, Net.clean_name("Bad\nName[b]\u202e")])
+	get_tree().quit()
+
+
 func debug_updtest() -> void:
 	while not ready_world:
 		await get_tree().create_timer(0.5).timeout
