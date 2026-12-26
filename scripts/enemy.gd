@@ -2792,7 +2792,7 @@ func _inside(ways: Array, amount: float, open: bool) -> float:
 		if body.plan.has("eye") and float(w[2]) > 0.2 and Geometry3D.get_closest_point_to_segment_uncapped(global_position, w[0], (w[0] as Vector3) + (w[1] as Vector3)).distance_to(global_position) < float(body.plan.eye):
 			body.dead = true
 		var p := Anatomy.path(fr, body.plan, w[0], w[1], float(w[2]), wide, tough)
-		if harm_kind == "dud" and int(p.limb) >= 0:
+		if harm_kind == "dud" and int(p.limb) >= 0 and not p.through:
 			bleeds = 1.0
 		p.deep = float(w[2])
 		p.harm = part
@@ -2802,7 +2802,7 @@ func _inside(ways: Array, amount: float, open: bool) -> float:
 		if harm_kind == "dud":
 			if int(p.limb) >= 0:
 				body.limbs[int(p.limb)] = 1.0   # the limb is broken, and no use to it
-			elif not p.head:
+			if (int(p.limb) < 0 or p.through) and not p.head:
 				body.open("vessel")
 				body.out_t = maxf(body.out_t, 0.0 if body.hardy else 6.0)
 		if "sac" in p.organs:

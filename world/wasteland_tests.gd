@@ -23466,6 +23466,16 @@ func debug_anatomy() -> void:
 		if fell < 0.0 and b._fainted:
 			fell = t
 	print("ANAT heart acts=%s down=%.1f dead=%.1f" % [alive_at_once, fell, t])
+	# however it holds its arms: one across the chest does not stop the round
+	var found := 0
+	for i in 8:
+		var hb: LesserSpeeb = await make.call(["unlit_gun", "unlit_blade"][i % 2])
+		for j in 1 + i * 5:
+			await get_tree().physics_frame
+		s = side.call(hb)
+		_anat_shot(hb, Anatomy._place(s[0], Vector3(.1, .7, .05)), s[1], 5.0)
+		found += int(hb.body.hearts > 0)
+	print("ANAT hearts=%d of 8" % found)
 	# a limb, twenty times over: the bone, and never the artery
 	var c: LesserSpeeb = await make.call("unlit_gun")
 	s = side.call(c)

@@ -219,7 +219,7 @@ static func near(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> Array:
 ## place in the frame's limbs or -1, "bone": bool, "artery": bool, "head": bool}. wide: the half width of what it
 ## tears (metres). tough: how thick a skull is against a person's.
 static func path(fr: Dictionary, plan: Dictionary, at: Vector3, dir: Vector3, deep: float, wide: float, tough := 1.0) -> Dictionary:
-	var out := {"organs": [], "limb": -1, "bone": false, "artery": false, "head": false}
+	var out := {"organs": [], "limb": -1, "bone": false, "artery": false, "head": false, "through": false}
 	var long := float(fr.long)
 	var to := at + dir * maxf(deep, 0.02)
 	var hit := func(n: String) -> void:
@@ -272,7 +272,10 @@ static func path(fr: Dictionary, plan: Dictionary, at: Vector3, dir: Vector3, de
 				out.artery = j < 2 and near(at, to, a + inner, b + inner)[0] < r * 0.17 + wide
 	if out.limb >= 0:
 		limbs_hit += 1
-		return out
+		# An arm held before the chest is no shield: a round with the depth for it goes on into the trunk behind
+		out.through = deep > 0.3 * long and trunk[0] < 0.2 * long
+		if not out.through:
+			return out
 	# the trunk's organs
 	for o in HUMAN:
 		if plan.has("only") and not o[0] in plan.only:
@@ -393,7 +396,8 @@ class Body:
 				_leg_n = limbs.values().filter(func(v): return v >= Anatomy.LIMB_LAMED).size()
 				if _leg_n >= legs:
 					dead = true
-			return true
+			if not p.through:
+				return true
 		open("flesh", wide_k)
 		for o in p.organs:
 			match o:
