@@ -489,7 +489,12 @@ func _eye(delta: float, lift: float) -> void:
 ## How much steadier the aim is: crouched and still, a quarter less sway and spread; a smoke takes a
 ## little more off.
 func steady() -> float:
-	return (1.0 - 0.25 * crouch_k * clampf(1.0 - cur_speed / 0.6, 0.0, 1.0)) * (1.0 - minf(0.3, 0.15 * calm_power) * calm_k()) * (1.0 + nic_shake)
+	return (1.0 - 0.25 * crouch_k * clampf(1.0 - cur_speed / 0.6, 0.0, 1.0)) * hands()
+
+
+## The hands alone, today (the gun's hold, Marksman): a smoke steadies them; too much smoke or a craving shakes them.
+func hands() -> float:
+	return (1.0 - minf(0.3, 0.15 * calm_power) * calm_k()) * (1.0 + nic_shake)
 
 
 var calm_power := 1.0   ## how strong the leaf smoked: ember-leaf steadies more
