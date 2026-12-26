@@ -252,7 +252,9 @@ func debug_listings() -> void:
 	var gate: bool = not ("_w_dawn" in Net.JOINER_W) and "_w_slain" in Net.JOINER_W and Net.JOINER_FLAGS.any(func(p): return "heap_x".begins_with(p)) \
 		and not Net.JOINER_FLAGS.any(func(p): return "ending".begins_with(p))
 	var local: bool = Net.is_local_address("192.168.1.4") and Net.is_local_address("::ffff:10.1.2.3") and not Net.is_local_address("8.8.8.8") and not Net.is_local_address("172.32.0.1")
-	print("LISTINGS kept=%d shapes_ok=%s gate=%s local=%s name=%s" % [kept, shapes_ok, gate, local, Net.clean_name("Bad\nName[b]\u202e")])
+	# the game's own release key (Updater.RELEASE_KEY) reads as a key, so updates can be checked against it
+	var key: bool = Updater.RELEASE_KEY != "" and Updater.signer() != null
+	print("LISTINGS kept=%d shapes_ok=%s gate=%s local=%s release_key=%s name=%s" % [kept, shapes_ok, gate, local, key, Net.clean_name("Bad\nName[b]\u202e")])
 	get_tree().quit()
 
 
