@@ -83,10 +83,8 @@ Per subfolder:
 | assets/models/foes/bat | 3 | 0.5 MB |
 | assets/models/foes/box_cat | 2 | 0.2 MB |
 | assets/models/foes/criatura | 5 | 6.8 MB |
-| assets/models/foes/draugr | 11 | 15.0 MB |
 | assets/models/foes/folk | 36 | 31.0 MB |
 | assets/models/foes/golem | 2 | 2.4 MB |
-| assets/models/foes/horror_monster | 6 | 8.0 MB |
 | assets/models/foes/kulshedra | 7 | 11.2 MB |
 | assets/models/foes/leviathan | 4 | 12.0 MB |
 | assets/models/foes/magma_hound | 5 | 10.9 MB |
@@ -198,7 +196,7 @@ Note: NEWS.txt line 257 still says the score is "free (CC0) tracks for dawn, nig
 | audio/mag_grab_1-2.ogg | grabbing a magazine | no tool makes it, no credit names it (used in scripts/weapon.gd) | none | UNCLEAR | Possibly Kenney RPG Audio or the reload packs; ask Steve |
 | audio/swing_*, chop_*, parry_*, draw_*, hit_flesh_*, hit_metal_*, fall_*, fall_heavy_*, great_roar_*, troll_*, heavy_step_*, step_sand_*, step_gravel_*, step_wood_*, step_stone_*, amb_desert_night, amb_town, amb_cave, amb_sea, amb_surf, amb_rain, amb_storm, amb_forest, amb_birds, amb_crickets, amb_lake, amb_river | blades, hits, falls, roars, footsteps, ambiences | Fantasy Ambient Sound Effects Pack, kmontesdev, https://kmontesdev.itch.io/fantasy-ambient-sound-effects-pack-cc0 (cut_sounds.py) | CC0 | OK-CC0 | No ES_ (Epidemic Sound) file is referenced by any tool (checked). But the Battle/, Footsteps/, dragon/ and ambience source files are NOT in the library copy (only Hits, MAGIC, SWORD, monsters zips): confirm they came from the same CC0 pack |
 | audio/bite_*, roar_*, growl_*_N, shriek_*_N, screech_1, critter_0_*, crumble_* (.ogg) and growl_0-2/shriek_0-3/critter_0/roar/screech .wav refs | creature voices | Fantasy Ambient pack "monsters_creatures_sfx_1_wav" (cut_sounds2.py) | CC0 | OK-CC0 | The "0014_monster_*" files sit in the library's fantasy-ambient-cc0 folder; worth confirming that zip is part of the CC0 pack |
-| audio/growl_*_N, shriek_*_N, roar_N, troll_N, screech_N, howl_N, death_shriek_N, pain_beast_N, pain_brute_N, pain_human_N, unlit_death_N, hollow_death_N (.ogg) | the forms' voices (remade 2026-12-25) | Fantasy Ambient pack's Human_amb (screams) and Horse folders, made over by tools/make_mob_voices.py | CC0 | OK-CC0 | Stefan confirmed 2026-12-25 that Human_amb.zip and Horse.zip are from the CC0 kmontesdev pack (same as Battle/). Replaces the monsters_creatures cuts for these names; bite_*, critter_0_*, crumble_* still from it |
+| audio/gaunt_*, draugr_*, nykur_*, kulshedra_*, sack_*, eel_hiss_*, wyrm_*, lampeater_bellow_*, bellwound_* (.ogg), and growl_*_N, shriek_*_N, roar_N, troll_N, screech_N, howl_N, death_shriek_N, pain_beast_N, pain_brute_N, pain_human_N, unlit_death_N, hollow_death_N (.ogg) | the forms' voices (remade 2026-12-25) | Fantasy Ambient pack's Human_amb (screams) and Horse folders, made over by tools/make_mob_voices.py | CC0 | OK-CC0 | Stefan confirmed 2026-12-25 that Human_amb.zip and Horse.zip are from the CC0 kmontesdev pack (same as Battle/). Replaces the monsters_creatures cuts for these names; bite_*, critter_0_*, crumble_* still from it |
 | audio/thud_*, hurt_* (.ogg), bell.ogg, step_grass_*, step_snow_* | impacts, bell, footsteps | Kenney Impact Sounds (cut_sounds2.py, make_bell.py) | CC0 | OK-CC0 | step_grass/snow have no cutting script; CREDITS attributes them to Impact Sounds |
 | audio/whoosh_*, pump_rack_*, shell_*, step_1-5, page_*, cloth_* | foley | Kenney RPG Audio + Fantasy Ambient MAGIC (cut_sounds2.py, make_shotgun_audio.py) | CC0 | OK-CC0 | page/cloth have no script; credited to RPG Audio |
 | audio/deny_*, ui_click_1-3, ui_focus, ui_press | UI | Kenney Interface Sounds | CC0 | OK-CC0 | ui_* have no script; credited ("menu clicks") |
@@ -267,9 +265,6 @@ Licence column for Sketchfab rows: each .glb's embedded Sketchfab metadata says 
 | models/foes/folk/zombie_mud.glb | the Hollowed etc. | credited "ANIMATION ZOMBIE" by "MUD", https://skfb.ly/pNsAw | CC-BY 4.0 | OK-CC-BY | FIX CREDIT: embedded author "RINONO" (sketchfab.com/Jguyfioy), source https://sketchfab.com/3d-models/animation-zombie-0d0b5b62fd8e48b9bd31f3769d2877e7 |
 | models/foes/folk/skelet_warrior.glb (+ skelet_rifle_moves.res) | Salt-Bones | Skelet_warrior, EvgeshQa | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/folk/soldier.glb (+ soldier_moves.res) | the Unlit | Low Poly Soldier -Free, manoeldarochadeoliveira | CC-BY 4.0 | OK-CC-BY | |
-| models/foes/horror_monster (+ gaunt_moves.res) | the Gaunt | Horror Monster, GerardoA400 | CC-BY 4.0 | OK-CC-BY | |
-| models/foes/draugr (+ draugr_moves.res) | Draugr | Cursed Undead Soldier Rig, DM-913 | CC-BY 4.0 | OK-CC-BY | |
-| models/foes/*_moves.res (animations) | baked walks/runs | Nerd Survivor, HighPolyDensity | CC-BY 4.0 | OK-CC-BY | animation only |
 | models/foes/bat | wings | Bat animated character, GoldGryphon | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/kulshedra | she-dragon | European Dragon, Nonexistent 101 | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/nykur | Nykur, Wild Horse | Horse, henrysteve973 | CC-BY 4.0 | OK-CC-BY | |

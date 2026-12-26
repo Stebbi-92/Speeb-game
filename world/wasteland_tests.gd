@@ -5762,13 +5762,14 @@ func debug_slug() -> void:
 	f.y = 0.0
 	f = f.normalized()
 	var at: Vector3 = player.global_position + f * 120.0
-	at.y = terrain.height_at(at.x, at.z) + 1.5
+	# High in the air, the form and the shot both, so no dune, tree or rock of this world stands between
+	# (a world with something tall about 40 m short of the form failed this check now and then)
+	at.y = terrain.height_at(at.x, at.z) + 60.0
 	var e := spawn_at("hollow", at)
 	e.set_meta("raid", true)
 	e.hp = 5000.0
 	e.set_physics_process(false)
 	await get_tree().create_timer(1.0).timeout
-	# From up in the air, so no dune stands between
 	var o: Vector3 = e.global_position + Vector3(0, 0.8, 0) - f * 90.0 + Vector3(0, 4.0, 0)
 	var aim: Vector3 = (e.global_position + Vector3(0, 0.8, 0) - o).normalized()
 	var b := Arms.Slug.new()
@@ -5856,11 +5857,26 @@ func debug_ballistics() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var o: Vector3 = (foes[0] as Node3D).global_position + Vector3(0, 0.8, 0) - fw * 40.0
 	var through0: int = Arms.passed_through
+	var sprays0: int = LesserSpeeb.exit_sprays
 	var h := [foes[0].hp, foes[1].hp]
 	_shoot_test("sniper", o, fw)
 	for i in 30:
 		await get_tree().physics_frame
-	out.append("first=%s second=%s through=%d" % [foes[0].hp < h[0], foes[1].hp < h[1], Arms.passed_through - through0])
+	out.append("first=%s second=%s through=%d spray=%s" % [foes[0].hp < h[0], foes[1].hp < h[1], Arms.passed_through - through0, LesserSpeeb.exit_sprays > sprays0])
+	# Harm follows the energy left (a 9 mm keeps about four fifths of it at 50 m); the quarter more health is met by
+	# gunfire alone: a blade's blow is a quarter harder, a round's is as it was
+	var p50: Array = Calibres.flight("pistol", Calibres.speed("pistol"), 50.0)
+	out.append("e50=%.2f" % Calibres.energy_k("pistol", float(p50[2])))
+	var hb0: float = foes[1].hp
+	LesserSpeeb.harm_kind = "blade"
+	foes[1].hurt(10.0, fw)
+	var by_blade: float = hb0 - foes[1].hp
+	LesserSpeeb.harm_kind = "bullet"
+	hb0 = foes[1].hp
+	foes[1].hurt(10.0, fw)
+	var by_round: float = hb0 - foes[1].hp
+	LesserSpeeb.harm_kind = ""
+	out.append("blade=%.1f round=%.1f" % [by_blade, by_round])
 	# A pistol round strikes the breaker; a buckshot pellet (about 0.4 m of flesh) stays in its trunk
 	var bo: Vector3 = brute.global_position + Vector3(0, 1.0, 0) - fw * 40.0
 	var hb: float = brute.hp
@@ -19406,6 +19422,53 @@ func debug_footfalls() -> void:
 
 ## Foes' feet: a beast running in on the open ground is heard stepping (soft pads and claws), and a great one
 ## treads heavily; a pack's footfalls are held to a few a frame.
+## Testing aid: the far forms and the sea's things speak in their own voices (LesserSpeeb.VOICE): every sound
+## they name has takes, a borrowed cry is turned into its own, each falls with its own last cry, and the idle
+## sounds come on their own near a pilgrim.
+func debug_farvoices() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var missing: Array = []
+	for k in LesserSpeeb.VOICE:
+		var v: Dictionary = LesserSpeeb.VOICE[k]
+		var names: Array = v.get("swap", {}).values()
+		for key in ["last", "rise", "gather", "moan"]:
+			if v.has(key):
+				names.append(v[key])
+		if v.has("idle"):
+			names.append(v.idle[0])
+		for n in names:
+			if n != "" and Level.takes_of(n).size() < 2 and not missing.has(n):
+				missing.append(n)
+	var at: Vector3 = player.global_position + Vector3(0, 0.5, -8)
+	var nyk := spawn_at("nykur", at)
+	await get_tree().physics_frame
+	var swapped: bool = nyk._voiced("shriek_2") == "nykur_scream" and nyk._voiced("bite") == "bite"
+	var plain := spawn_at("rusher", at + Vector3(3, 0, 0))
+	await get_tree().physics_frame
+	swapped = swapped and plain._voiced("shriek_2") == "shriek_2"
+	var wyrm_silent_pain: bool = spawn_at("serpent", at + Vector3(-3, 0, 0))._voiced("pain_beast") == ""
+	LesserSpeeb.voices_heard.clear()
+	var foes := []
+	for k in ["gaunt", "draugr", "bloater", "weed_eel", "lampeater"]:
+		foes.append(spawn_at(k, at + Vector3(randf_range(-4, 4), 0, randf_range(-2, 2))))
+	for i in 600:   # ten seconds near a pilgrim
+		await get_tree().physics_frame
+	var idle := ["gaunt_click", "draugr_moan", "sack_slosh", "eel_hiss", "lampeater_bellow"].filter(func(n): return LesserSpeeb.voices_heard.has(n) or (n == "sack_slosh" and LesserSpeeb.voices_heard.has("sack_moan")))
+	LesserSpeeb.last_cries.clear()
+	for k in ["gaunt", "draugr", "nykur", "kulshedra", "serpent"]:   # (the Bell-Wound keeps to its drowned tower)
+		var e := spawn_at(k, at + Vector3(0, 0, 4))
+		await get_tree().physics_frame
+		e.die(true)
+	var lasts: Array = LesserSpeeb.last_cries.keys()
+	lasts.sort()
+	for e in foes:
+		if is_instance_valid(e):
+			e.die(false)
+	print("FARVOICES takes=%s swapped=%s wyrm_pain=%s idle=%d/5 last=%s %s" % [missing.is_empty(), swapped, wyrm_silent_pain, idle.size(), ",".join(lasts), missing])
+	get_tree().quit()
+
+
 ## Testing aid: every foe's cries are heard. Each last cry and tell names a sound that has takes (a family name
 ## like "growl" plays its members); the foes' code-made voices come in several takes.
 func debug_cries() -> void:
@@ -19867,7 +19930,7 @@ func debug_formhits() -> void:
 	_debug_open()
 	await get_tree().create_timer(0.5).timeout
 	var kinds := ["rusher", "brute", "howler", "lurker", "elite", "idol", "spider", "unlit_gun", "unlit_brute", "deacon", "warden",
-		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit", "ash_weaver", "harrow", "unseen"]
+		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit", "ash_weaver", "harrow", "unseen", "gaunt", "draugr"]
 	var missed := []
 	var n := 0
 	for k in kinds:
@@ -20330,4 +20393,159 @@ func debug_heskcrowdshot() -> void:
 		await get_tree().create_timer(6.0).timeout
 		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [out, i])
 		print("HESKSHOT %d near=%d mid=%d" % [i, city.crowd.near_n, city.crowd.mid_n])
+
+
+## Testing aid: the cigarette's own physics and what it does to you. The coal flares under a draw and dulls
+## after; the ash sags toward the ground as it grows and falls as a piece that lands and crumbles; a flicked
+## end flies forward, strikes and comes to rest on the ground, and its stub is laid there; rain dims the coal
+## before it puts it out. Nicotine: a draw reaches the blood some seconds later with a head rush (strong with
+## no habit, faint with one); one after another sickens someone new to it (shakier hands, the head swims);
+## days of smoking build a habit that fades without, and with a habit a long while without one brings a craving;
+## a habit coughs less; it is kept.
+func debug_cigphys() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	weather.kind = "clear"
+	weather.k = 0.0
+	weather.left = 99999.0   # it holds, so no shower puts the cigarette out midway
+	inv.add("cigarettes", 6)
+	inv.add("lighter", 1)
+	smoke("cigarettes")
+	await get_tree().create_timer(0.5).timeout
+	var c: WSmoke = smoking
+	var nic: WNicotine = smokeways.nic
+	c._draw_t = 99.0
+	await get_tree().create_timer(1.5).timeout
+	var heat0 := c._heat
+	# A draw: the coal flares, the blood rises after it, with a rush
+	var b0 := nic.blood
+	c.drew.disconnect(nic.on_draw)   # (no cough to cut this draw short)
+	c._draw_t = 0.0
+	await get_tree().process_frame
+	c._puff = 1.0
+	nic.lungs += WNicotine.PER_DRAW
+	await get_tree().create_timer(1.1).timeout
+	c._draw_t = 99.0
+	c.drew.connect(nic.on_draw)
+	var heat1 := c._heat
+	var col_hot: Color = c._ember_mat.emission
+	var rush := 0.0   # its peak, as the habit's is taken below
+	for i in 50:
+		await get_tree().create_timer(0.1).timeout
+		rush = maxf(rush, nic.rush)
+	var rose := nic.blood > b0 + 0.3
+	await get_tree().create_timer(4.0).timeout
+	var dulled := c._heat < heat1 * 0.6
+	var flare := heat1 > 0.5 and heat0 < 0.2 and col_hot.g > WSmoke.COAL_IDLE.g + 0.15
+	# The ash sags toward the ground (in the cigarette's own space, its end bends down off the line)
+	c._ash_k = 0.9
+	c._ash_hold = 1.0
+	c._place_tip()
+	var ash_dir: Vector3 = (c._ash.global_transform.basis.y).normalized()
+	var line: Vector3 = -c._cig.global_transform.basis.z.normalized()
+	var sags := ash_dir.dot(Vector3.DOWN) > line.dot(Vector3.DOWN) + 0.05
+	var char_behind: bool = c._char.position.z > c.tip_local().z
+	# It falls: a piece of ash drops and is gone once it lands
+	c._shed_ash()
+	await get_tree().process_frame
+	var piece: Node = null
+	for ch in get_children():
+		if ch is WSmoke.Flown and (ch as WSmoke.Flown).what == "ash":
+			piece = ch
+	var ash_flies := piece != null and c._ash_k == 0.0
+	await get_tree().create_timer(4.0).timeout
+	var ash_gone := ash_flies and not is_instance_valid(piece)   # landed and crumbled
+	# Flicked: it flies off before you, strikes, and its stub lies on the ground where it rests
+	var got: Array = []   # (a lambda cannot set a local of this function)
+	var grab := func(at: Vector3): got.append(at)
+	c.stubbed.connect(grab)
+	var me: Vector3 = player.global_position
+	c.put_out("pinch")
+	c.stubbed.disconnect(grab)
+	var stub_at: Vector3 = got[0] if not got.is_empty() else Vector3.INF
+	var gy: float = terrain.height_at(stub_at.x, stub_at.z) if stub_at != Vector3.INF else -999.0
+	var flew: float = Vector2(stub_at.x - me.x, stub_at.z - me.z).length() if stub_at != Vector3.INF else 0.0
+	var on_ground := absf(stub_at.y - gy) < 0.08
+	var butt_out := false
+	for ch in get_children():
+		if ch is WSmoke.Flown and (ch as WSmoke.Flown).what == "butt":
+			butt_out = true
+	# Rain on the coal dims it before it puts it out
+	smoke("cigarettes")
+	await get_tree().create_timer(0.3).timeout
+	c._draw_t = 99.0
+	var dry_e: float = c._ember_mat.emission_energy_multiplier
+	weather.kind = "rain"
+	weather.k = 1.0
+	weather.sheltered = false
+	await get_tree().create_timer(3.0).timeout
+	var wet_e: float = c._ember_mat.emission_energy_multiplier
+	await get_tree().create_timer(2.0).timeout
+	var rained_out := not c.lit
+	weather.kind = "clear"
+	weather.k = 0.0
+	# Nicotine, someone new to it: three back to back sickens them
+	nic.blood = 0.0
+	nic.habit = 0.0
+	nic.sick = 0.0
+	var s_calm: float = player.steady()
+	for i in 34:
+		nic.lungs += WNicotine.PER_DRAW
+		await get_tree().create_timer(0.25).timeout
+	await get_tree().create_timer(14.0).timeout
+	var sick_k := nic.sick
+	var shakier: bool = player.steady() > s_calm * 1.02 and player.nic_sway.length() > 0.0
+	# A habit: days of it build one, days without let it fade
+	nic.sick = 0.0
+	nic.blood = 15.0
+	nic.habit = 0.0
+	nic._last_h = world_hours() - 0.0
+	var h0 := world_hours()
+	for d in 5:
+		for hr in 16:
+			nic._last_h = world_hours() - 1.0
+			nic.blood = 15.0
+			await get_tree().process_frame
+	var built := nic.habit
+	# With a habit, a draw barely goes to the head, and the sickness comes much later
+	var rush_habit := 0.0
+	nic.blood = 2.0
+	nic.lungs = 0.0
+	nic.rush = 0.0
+	nic.lungs += WNicotine.PER_DRAW
+	for i in 40:
+		await get_tree().create_timer(0.1).timeout
+		rush_habit = maxf(rush_habit, nic.rush)
+	var bears_more := nic.sick_at() > WNicotine.SICK_AT * 2.0
+	# And without one lit, a craving, felt in the hands
+	nic.blood = 0.5
+	nic.lungs = 0.0
+	nic.crave = 0.0
+	for i in 20:
+		await get_tree().create_timer(0.5).timeout
+	var craves := nic.crave > 0.05 and player.nic_shake > 0.0
+	# With drink in you, the craving comes sooner and harder
+	var crave_sober := nic.crave
+	alchemy.drunk = 0.75   # well in drink (kept up: it wears off as it goes)
+	nic.crave = 0.0
+	var drink_read := false
+	for i in 20:
+		alchemy.drunk = 0.75
+		await get_tree().create_timer(0.5).timeout
+		drink_read = drink_read or nic.drunk() > 0.2
+	var drink_craves := drink_read and nic.crave > crave_sober
+	alchemy.drunk = 0.0
+	# Kept
+	var kept: Dictionary = smokeways.to_data()
+	var k_habit := built
+	smokeways.from_data(kept)
+	var kept_ok := absf(nic.habit - k_habit) < 0.01
+	# Days without: it fades
+	nic.blood = 0.0
+	for d in 4:
+		nic._last_h = world_hours() - 24.0
+		await get_tree().process_frame
+	var faded := nic.habit < built * 0.6
+	print("CIGPHYS flare=%s dulled=%s sags=%s char=%s ash_flies=%s ash_gone=%s flew=%.2f on_ground=%s butt=%s damp=%s out=%s" % [flare, dulled, sags, char_behind, ash_flies, ash_gone, flew, on_ground, butt_out, wet_e < dry_e * 0.7, rained_out])
+	print("CIGPHYS nic rose=%s rush=%.2f sick=%.2f shakier=%s habit=%.2f rush_habit=%.2f faint=%s bears=%s craves=%s drink=%s kept=%s faded=%s" % [rose, rush, sick_k, shakier, built, rush_habit, rush_habit < rush * 0.5, bears_more, craves, drink_craves, kept_ok, faded])
 	get_tree().quit()

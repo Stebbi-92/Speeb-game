@@ -100,9 +100,6 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["Asset medieval log building"](https://skfb.ly/onOB7) | KIFIR | Log houses outside the towns' walls |
 | ["Western Bar - Mobile Game-Ready"](https://skfb.ly/6VCwp) | Ali haghshenas | A roadhouse outside the dune towns |
 | ["Western House - Mobile Game ready"](https://skfb.ly/6R7QG) | Ali haghshenas | Frame houses outside the dune and salt towns |
-| ["Horror Monster"](https://skfb.ly/oCoKK) | GerardoA400 | The Gaunt |
-| ["Cursed Undead Soldier Rig"](https://sketchfab.com/3d-models/cursed-undead-soldier-rig-b2e39de76b834d978adee5716aec814d) | DM-913 | The Draugr (`assets/models/foes/draugr`) |
-| ["Nerd Survivor"](https://sketchfab.com/3d-models/nerd-survivor-8820dc9256a84aed8598eef5b67afad9) | HighPolyDensity | Walks, runs and stances for the Draugr and the Gaunt (its animations only, baked onto their bones: `draugr_moves.res`, `gaunt_moves.res`) |
 | ["Minigun animated"](https://skfb.ly/o8Qqo) | DJMaesen | The minigun |
 | ["RPG"](https://skfb.ly/osVyW) | Shivansh Singh | The rocket launcher |
 | ["Flamethrower Low Poly"](https://skfb.ly/orCTI) | Shaz | The flamethrower |
@@ -131,7 +128,7 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 
 ## Made for the game
 
-- The forms' voices (growls, roars, groans, shrieks, the Howler's ringing scream, dying cries, hurt cries) are made by `tools/make_mob_voices.py` from the Fantasy Ambient pack's recorded screams (`Human_amb`) and horses (`Horse`), pitched, layered with a code-made throat, ringed, given grit and a room, until they are no longer a person or a horse (Dec 2026).
+- The forms' voices (growls, roars, groans, shrieks, the Howler's ringing scream, dying cries, hurt cries; and the far forms' and the sea's own: the Gaunt, Draugr, Nykur, Kulshedra, Ember Sack, Weed Eel, Grey Wyrm, Lamp-Eater and Bell-Wound) are made by `tools/make_mob_voices.py` from the Fantasy Ambient pack's recorded screams (`Human_amb`) and horses (`Horse`), pitched, layered with a code-made throat, ringed, given grit and a room, until they are no longer a person or a horse (Dec 2026).
 - Still made in code, for want of a fitting recording in the packs, by `tools/make_sfx.py` (rebuilt with more detail in Dec 2026: voices with breath and moving vowels, struck metal and glass, water drops, rooms): the cave, ruin, hollow and glitch beds, the drone, the heartbeat and the trials' drum loop, steam hiss, the strange sounds of relics, lanterns, the censer, the grapple, the choir and the unseen, the Watching Disc's hum and beam, the spider's and Mites' cries, and a few small clicks. The whistle and the townsfolk's murmur are made in the game as they are heard (`world/whistle.gd`, `world/babble.gd`).
 - The beacon bell (`assets/audio/bell.ogg`) is a recorded bell strike from Kenney's Impact Sounds (CC0), deepened and given a hall tail by `tools/make_bell.py`.
 - The shotguns' shots (`assets/audio/shotgun_*.ogg`, `autoshotgun_*.ogg`) are the Free Firearm Sound Library's recordings (CC0) with a sub thump, a crack, a ring from Kenney's Impact Sounds (CC0) and an outdoor echo laid under them in code; both by `tools/make_shotgun_audio.py`. The pump's rack after each shot (`pump_rack_*.ogg`) is cut from the recorded reload takes (`pump_1.ogg`, `pump_2.ogg`) by `tools/cut_pump_rack.sh`, and the hit tick (`tick_*.ogg`) is Kenney's Interface Sounds clicks (CC0).

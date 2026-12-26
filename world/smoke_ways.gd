@@ -11,6 +11,7 @@ extends Node
 ## - The man in the coat keeps count of the smokes you gave him.
 
 var w
+var nic: WNicotine   ## what the smoke does to you: nicotine, the rush, the cough, the habit
 
 # ------------------------------------------------------------------ leaves
 
@@ -78,6 +79,8 @@ func setup(world) -> WSmokeWays:
 	w = world
 	name = "SmokeWays"
 	_new_day()
+	nic = WNicotine.new().setup(world)
+	add_child(nic)
 	return self
 
 
@@ -745,14 +748,16 @@ func to_data() -> Dictionary:
 	var st: Array = []
 	for s in stubs:
 		st.append([s[0], s[1], s[2], s[3]])
-	return {"brands": brands, "stubs": st}
+	return {"brands": brands, "stubs": st, "nicotine": nic.to_data()}
 
 
 func from_data(d) -> void:
 	brands = {}
 	stubs = []
 	if not d is Dictionary:
+		nic.from_data({})
 		return
+	nic.from_data(d.get("nicotine", {}))
 	var bd = d.get("brands", {})
 	if bd is Dictionary:
 		for key in bd:
