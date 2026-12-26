@@ -5129,8 +5129,8 @@ func debug_rescue() -> void:
 			near += 1
 	e.die(false)
 	var side := fwd.cross(Vector3.UP).normalized()
-	var hunt := spawn_at("rusher", pp + side * 270.0 + Vector3(0, 2, 0))
-	var calm := spawn_at("rusher", pp - side * 270.0 + Vector3(0, 2, 0))
+	var hunt := spawn_at("rusher", pp + side * 120.0 + Vector3(0, 2, 0))
+	var calm := spawn_at("rusher", pp - side * 120.0 + Vector3(0, 2, 0))
 	hunt.mind = "hunt"
 	calm.mind = "calm"
 	var lost := [hunt.lost_at(), calm.lost_at()]

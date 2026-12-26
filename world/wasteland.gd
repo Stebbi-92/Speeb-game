@@ -2003,7 +2003,7 @@ func second_front(vigil_at: Vector3, force := false, vi := -1):
 		get_tree().create_timer(randf_range(8.0, 40.0), false).timeout.connect(func():
 			if is_instance_valid(self):
 				f.came = int(f.came) + 1
-				var e = _spawn_near(roster[randi() % roster.size()], c, rise_at("raid").x, rise_at("raid").y, true, true)
+				var e = _spawn_near(roster[randi() % roster.size()], c, BASE_SAFE - 12.0, BASE_SAFE + 6.0, true, true)
 				if e:
 					e.set_meta("raid", true)
 					e.set_meta("night_raid", true))
@@ -2868,7 +2868,7 @@ func _bowl_tick(delta: float) -> void:
 			var n := WCrowd.scale_near(self, sb.pos, 3 + mini(int(nights / 8.0), 2), 90.0)
 			for k in n:
 				_vigil_foe(roster[randi() % roster.size()], sb.pos)
-			shared("_w_vigil_wave", [sb.pos + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * rise_at("vigil").x])
+			shared("_w_vigil_wave", [sb.pos + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 70.0])
 		if near and left <= WBowls.WARDEN_AT and not _bowl_warden.has(land):
 			_bowl_warden[land] = _bowl_warden_rise(land, sb.pos)
 			_bowl_breath[land] = WBowls.BREATH_EVERY
@@ -6351,7 +6351,7 @@ func _maybe_raid() -> void:
 	for k in n:
 		get_tree().create_timer(randf_range(2.0, 20.0), false).timeout.connect(func():
 			if is_instance_valid(self) and night:
-				var e = _spawn_near(roster[randi() % roster.size()], c, rise_at("raid").x, rise_at("raid").y, true, true)
+				var e = _spawn_near(roster[randi() % roster.size()], c, BASE_SAFE - 12.0, BASE_SAFE + 6.0, true, true)
 				if e:
 					e.set_meta("raid", true)
 					e.set_meta("night_raid", true))
@@ -6509,7 +6509,7 @@ func _great_raid() -> void:
 				var band: Array = GREAT_HOSTS[host].band
 				if wave == 2:
 					for lead in GREAT_HOSTS[host].leads:
-						var le = _spawn_near(lead, c, rise_at("raid").x, rise_at("raid").y, true, true)
+						var le = _spawn_near(lead, c, 40.0, 55.0, true, true)
 						if le:
 							le.set_meta("raid", true)
 							le.set_meta("night_raid", true)
@@ -6519,7 +6519,7 @@ func _great_raid() -> void:
 					get_tree().create_timer(randf_range(0.0, 25.0), false).timeout.connect(func():
 						if is_instance_valid(self) and night:
 							var kind: String = "elite" if randf() < 0.06 + wave * 0.04 else (band[randi() % band.size()] if randf() < 0.5 else roster[randi() % roster.size()])
-							var e = _spawn_near(kind, c, rise_at("raid").x, rise_at("raid").y, true, true)
+							var e = _spawn_near(kind, c, 38.0, 55.0, true, true)
 							if e:
 								e.set_meta("raid", true)
 								e.set_meta("night_raid", true)
@@ -6643,11 +6643,11 @@ var _vigil_side := 0.0   ## the bearing the next vigil wave comes from
 var _vigil_waves := {}   ## host: vigil (beacon) -> waves sent so far (see WVigils)
 
 
-## One of a vigil wave: far off (RISE) on the wave's side, never close to a keeper, and made to run in.
+## One of a vigil wave: 60 to 85 m off on the wave's side, never close to a keeper, and made to run in.
 func _vigil_foe(kind: String, bowl: Vector3) -> void:
 	for attempt in 8:
 		var a := _vigil_side + randf_range(-0.45, 0.45)
-		var c := bowl + Vector3(cos(a), 0, sin(a)) * randf_range(rise_at("vigil").x, rise_at("vigil").y)
+		var c := bowl + Vector3(cos(a), 0, sin(a)) * randf_range(60.0, 85.0)
 		var close := false
 		for t in targets():
 			if t.global_position.distance_to(c) < 45.0:
@@ -6664,7 +6664,7 @@ func _vigil_foe(kind: String, bowl: Vector3) -> void:
 ## A vigil wave is on its way: a horn from its side, so the keepers turn to meet it.
 func _w_vigil_wave(from: Vector3) -> void:
 	sfx("great_roar", 2, from, 0.8)
-	if player and player.global_position.distance_to(from) < 220.0:
+	if player and player.global_position.distance_to(from) < 160.0:
 		player.shake(0.12)
 
 
@@ -6705,7 +6705,7 @@ func _vigil_tick(delta: float) -> void:
 			if WVigils.lion(self, i, wn):
 				_vigil_foe("elite", b.pos)
 			if n > 0:
-				shared("_w_vigil_wave", [b.pos + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * rise_at("vigil").x])
+				shared("_w_vigil_wave", [b.pos + Vector3(cos(_vigil_side), 0, sin(_vigil_side)) * 70.0])
 		if i == 8 and not finale.holds():
 			vigils[i] = minf(vigils[i], 0.0)   # the Voice Below has fallen: the ninth flame holds now
 		if vigils[i] <= 0.0:
@@ -9474,11 +9474,11 @@ func _night_wave(k := 1.0) -> Array:
 		if (tier == 1 and nights >= 1 and randf() < (0.8 if screaming else 0.08 + 0.02 * mini(nights, 6))) or (screaming and randf() < 0.3):
 			var base := (randi_range(6, 9) + mini(nights, 5)) if screaming else (randi_range(3, 4) + mini(nights, 4))
 			var pack := mini(int(base * WCrowd.share(self, t.global_position) * float(WRules.pace()[0])), WCrowd.ALIVE_CAP - alive_count())
-			var from: Vector3 = t.global_position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * randf_range(rise_at("wave").x, rise_at("wave").y)
+			var from: Vector3 = t.global_position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 40.0
 			for i in pack:
 				var bc = _spawn_near("box_cat", from, 2.0, 8.0)
 				if bc and bc.has_method("seek"):
-					bc.seek(t.global_position, 80.0)
+					bc.seek(t.global_position, 60.0)
 				if bc:
 					made.append(bc)
 			if pack > 0:
@@ -9492,7 +9492,7 @@ func _night_wave(k := 1.0) -> Array:
 				band[randi() % band.size()] = hard[randi() % hard.size()]
 			picks.append_array(band)
 		picks.resize(n)
-		var side := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * randf_range(rise_at("wave").x, rise_at("wave").y)
+		var side := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 38.0
 		for i in n:
 			var pick: String = picks[i]
 			if i > 0 and i % 4 == 0:
@@ -9500,7 +9500,7 @@ func _night_wave(k := 1.0) -> Array:
 			var e = _spawn_near(pick, t.global_position + side, 2.0, 10.0)
 			# The night's walkers come looking for the living; they need not see you yet
 			if e and e.has_method("seek"):
-				e.seek(t.global_position, 75.0)
+				e.seek(t.global_position, 40.0)
 			if e:
 				_night_grit(e)
 				made.append(e)
@@ -9694,16 +9694,6 @@ func _day_watch() -> void:
 					ruin_events.roll(r, tr, gentle_at(r.pos))
 
 
-## How far off each fight begins, by day and by night, in metres from the pilgrim (a vigil's from the bowl). Far enough
-## to be seen coming, to choose a shot, and for a wound to work before they are on you; nearer in the dark, which is to
-## stay frightening. No more rise than before: only further off.
-const RISE := {"wave": [Vector2(80, 120), Vector2(80, 120)], "roam": [Vector2(120, 200), Vector2(60, 90)],
-	"vigil": [Vector2(120, 180), Vector2(90, 130)], "raid": [Vector2(100, 140), Vector2(80, 110)]}
-
-func rise_at(what: String) -> Vector2:
-	return RISE[what][1 if night else 0]
-
-
 ## A stray by day, or a pair: what that land breeds, come upon one of the fellowship in the open.
 func _roam() -> void:
 	if alive_count() >= 2:
@@ -9716,7 +9706,7 @@ func _roam() -> void:
 			continue
 		var roster: Array = forms_at(p)
 		for i in (2 if randf() < 0.4 else 1):
-			_spawn_near(roster[randi() % roster.size()], p, rise_at("roam").x, rise_at("roam").y)
+			_spawn_near(roster[randi() % roster.size()], p, 40.0, 60.0)
 		return
 
 
