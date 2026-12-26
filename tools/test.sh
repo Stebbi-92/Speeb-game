@@ -151,7 +151,7 @@ check fixes     debug_fixes    "FIXES map_ready=true map_open_fast=true slept=tr
 check newfoes   debug_newfoes  "NEWFOES made=8 hit=8 burning=true slowed=true hurts=true slow_speed=true"
 check questfoes debug_questfoes "QUESTFOES cleared=true"
 check questmarks debug_questmarks "QUESTMARKS shown=true kept=true gone=true reload=true"
-check review5   debug_review5  "REVIEW5 hesk_safe_stand=true past_old=true came=true counted=3 held=true kept_in=true gone_after=true stale=true empty_won=true convoy_rep=true"
+check review5   debug_review5  "REVIEW5 hesk_safe_stand=true past_old=true came=true counted=3 held=true kept_in=true gone_after=true stale=true empty_won=true convoy_rep=true" "REVIEW5B droppable=true gives_once=true near_miss=true bell_first_quiet=true bell_rang=true bowl_oil_kept=true"
 check ending    debug_ending   "ENDING sealed=[1-9][0-9]* offered=true barred=true stair=true down=true crossed=true dark=true held=true killed=1[2-9] leaf7=true nowriter=true ending=keeper done=true" "ENDING up=true vote=writer,keeper,pilgrim"
 check deep      debug_deep     "DEEP dark_safe=true rose=true sailed=true crate=true aboard=true crew=[3-9] stood=true gone=true eater_gone=true"
 check fleet     debug_fleet    "FLEET all=true"

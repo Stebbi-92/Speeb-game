@@ -38,7 +38,7 @@ The late road (0.39, d["heralds"], the tales star1-3, keeper_<land> and lay1): a
 Still Star (the lens blank won from a lens works and lens-glass panes, then from the eighth fire ice iron for the lamp's
 cage once the Frostmark is known, and its first night held), from the seventh fire the Mouth's three heralds walk the Far
 Shores round their bowls and are put down when the road brings the fellowship to their shore, Brynja asks for their
-name-plates at Hearthholm and goes south to Gallowmere to hang them, and with all three she stands on the lip at the ninth
+name-plates at Hearthholm (handed in there) and with all three goes south to Gallowmere to hang them, and with all three she stands on the lip at the ninth
 (the Lay of the Ninth).
 
 The ninth part (0.40, d["shrines"][i]["trial"], the main step "shores", d["lights"]["houses"][i]["twist"]): the three
@@ -2110,8 +2110,8 @@ class Bot:
 
     def brynja(self, trip=False):
         """Brynja the skald (world/quests.gd keeper_<land>, lay1): from the seventh fire she asks at Hearthholm for the
-        keepers' names and goes south to Gallowmere (world/heralds.gd); each plate is hung on her post there; with all
-        three she tells the Lay of the Ninth. trip: go to her for it (before the ninth), hunting what heralds are left."""
+        keepers' names; each plate is handed in to her there, and with all three she goes south to Gallowmere
+        (world/heralds.gd) and tells the Lay of the Ninth. trip: go to her for it (before the ninth), hunting what heralds are left."""
         tales = self.folk().get("tales", {})
         walk = (self.d.get("heralds") or {}).get("walk") or {}
         if self.pace == "rush" or not walk or not all(tales.get(k, {}).get("ready") for k in KEEPER_TALES):
@@ -2126,7 +2126,7 @@ class Bot:
                 return
             take = self.rng.random() < KEEPER_TAKEN
             if take:
-                self.go(self.person("brynja"), "brynja")   # (at Hearthholm still: she goes south once it is taken up)
+                self.go(self.person("brynja"), "brynja")   # (at Hearthholm: she goes south once all three plates are in)
                 self.spend(TALK)
                 self.note("talk", "Brynja the skald asked for the names of the ninth's three keepers", goal=True)
             self.keepers_taken = take
@@ -2145,6 +2145,7 @@ class Bot:
             self.tales_done.add(title)
             self.note("tale", "Saw a tale through: %s (the name-plate hung on Brynja's post)" % title, milestone=True)
         if len(self.heralds_down) == len(walk) and not self.lay and tales.get("lay1", {}).get("ready"):
+            self.go(self.person("brynja"), "brynja")   # (south now, at Gallowmere's gate)
             self.spend(TALK)
             self.lay = True
             self.note("talk", "Brynja made the Lay of the Ninth, and will stand on the lip", milestone=True)
@@ -2199,8 +2200,10 @@ class Bot:
             self.note("tale", "Saw a tale through: %s" % title, milestone=True)
 
     def person(self, who):
-        if who == "brynja" and self.keepers_taken and (self.d.get("heralds") or {}).get("south") and 8 not in self.lit:
-            return self.d["heralds"]["south"]   # (0.39) gone south to Gallowmere with the keepers' names
+        walk = (self.d.get("heralds") or {}).get("walk") or {}
+        if who == "brynja" and self.keepers_taken and walk and len(self.heralds_down) == len(walk) and not self.plates \
+                and (self.d.get("heralds") or {}).get("south") and 8 not in self.lit:
+            return self.d["heralds"]["south"]   # (0.47) gone south to Gallowmere once all three plates are home
         wf = self.d.get("wayfarer") or {}
         if who == wf.get("who") and wf.get("stops"):
             return wf["stops"][min(self.hob_stop, len(wf["stops"]) - 1)]

@@ -10,7 +10,8 @@ extends RefCounted
 ## the Spine with it. A rider kept close to its lead mare cuts her out; then Tarkhan stands to fight, and his horn
 ## calls the herd and the grass against the fellowship. Put down, he lets the flame go home to the bowl.
 ## The host decides; every machine keeps a copy (runs) to show the dust wall, the herd and the prompts. Nothing here
-## is saved: a trial cut short by a save is begun again (its oil comes back to the one who poured).
+## is saved: a trial cut short by a save is begun again (its oil is kept in the pack of the one who poured, as a
+## beacon vigil's is: Wasteland._pack_kept).
 
 var w
 var runs := {}          ## land -> {kind, by, t, ...} (every machine; the host's is the one that counts)

@@ -24,6 +24,7 @@ How bad: **crash**, **stuck** (a step that cannot finish), **loss** (something t
 | `roadbot.sh`, 2 worlds | numbers below | unchanged (it models the road, not this code) |
 | Chapter levels 0 to 11, 900 frames each | 0 script errors | 0 script errors |
 | New `debug_review5` | (new) | pass |
+| After the card choices (fixes 7 to 13): ending, tales, fartales, hometales, late7, endings, review5; quest bot; co-op quest bot | | all pass; quest bot 68 played, 0 stuck, 0 desync; QBOTCOOP ok |
 
 On this 4-core box a fresh world takes 100 to 150 s to load, so `tools/test.sh`'s 150 s limit cut several checks
 off before they printed. They were re-run with a 420 s limit. The limit was not changed in the repository.
@@ -40,6 +41,10 @@ At normal pace the bot does the sea, the isles and about 39 Wanted hunts between
 79 h). Its "thin" hours cluster there too (47 to 75 h). This is a time model, so these are estimates. See
 recommendation R3.
 
+After fixes 7 to 13 (1 world, normal pace): 6th fire at 71 h, 7th 81, 8th 100, 9th 144; the page at 146 h. The
+bot now walks to Brynja at Hearthholm for each plate. It does not model the Kraken note, so the nudge's effect
+on a player is not in these numbers.
+
 ## Fixed in this PR
 
 | # | Where | How bad | What was wrong | What changed |
@@ -50,39 +55,23 @@ recommendation R3.
 | 4 | `events.gd` `end` (events.gd:732-752) | **co-op** | A convoy saved or a crew walked home added standing only on machines whose pilgrim stood within 120 m. Standing is the fellowship's and is saved in the host's world, so a friend's rescue with the host far away never reached the saved standing, and machines disagreed. | Every machine adds the standing. Only the "families come out" line is still for those near. |
 | 5 | `quests.gd` `_ruin_near` (quests.gd:2167) | **rough** | When no ruin lay in an errand's ring (most far camps), the errand picked any ruin in the world, named or rare, so a hunt or nest could point across the sea. | It picks the nearest fit ruin past the ring. |
 | 6 | `endings.gd` `put_out_near` (endings.gd:60) | **wrong** | After an ending, the travel screen still offered "Put this fire out, as Ruth asked". Doing it put a beacon out and set the pact for an ending already chosen. | Refused once an ending is chosen. |
+| 7 | `quests.gd` `can_drop`, `rq_drop`, `KEEP_HELD`, `step_done` (quests.gd:1766, 2230-2250) | **stuck** | Only errands could be let go. A tale that stuck held one of the 6 side-quest slots for good. | A told tale can be let go and goes back to its teller's offers, to be taken up from the start. The main road and the round and ferry tales stay held. A tale's gifts come only the first time a step is done (flag `tale_gave_<story>`), so letting go and taking up again gives nothing twice. Your choice on the card. |
+| 8 | `quests.gd` herald tales, `heralds.gd` `south()` (heralds.gd:207), `tools/roadbot.py` | **rough** | keeper_frost, keeper_sun and keeper_steppe were given at Hearthholm and handed in at Gallowmere, across the sea: 14 to 20 km of walking each in the bot. | Each plate is handed in to Brynja at Hearthholm. She hangs them on her post and goes south to Gallowmere only when all three are home. The Lay of the Ninth is as before. Your choice on the card. |
+| 9 | `quests.gd` `_bell_nudge` (quests.gd:1493) | **rough** | The road from the 5th to the 6th fire ran 35 to 45 h at normal pace, with nothing pointing at the Kraken-Bell. | While the main road waits on the deep oil and the fellowship holds no bell ichor or deep oil, every second dawn a note says the bell is heard off the coast. The first dawn of that stretch is quiet. Your choice on the card. |
+| 10 | `quests.gd` `_turn_in`, `turn_items`, `rq_turn`; `wasteland.gd` `_rq_qturn` (quests.gd:2550-2610) | **loss** (co-op) | A hand-in took the things from the pack before the host agreed. Two pilgrims handing in the same step together, or a step that moved on a moment before, lost the second one's things. | The host gives the things back when it refuses a hand-in for a step that moved on within the last 10 s, once per pilgrim and step, with a note. The items given back are worked out on the host, not taken from the request. |
+| 11 | `wasteland.gd` `_my_bowl`, `_pack_kept` (wasteland.gd:1789-1815) | **loss** | `trials.gd` said a shrine-bowl's oil comes back if a trial or bowl vigil is cut short, but a save mid-trial lost it. | The same record as fix 2: the oil stays in the saved pack while the bowl vigil or trial is under way. |
+| 12 | Bible: Canon and index, Gameplay | **wrong** | The register listed Mother Ruth as bible only, and the Gameplay bible said Brynja hangs the plates at Gallowmere. | Mother Ruth moved to "in the game" (the road and sea row). The plates line now says they go to Brynja at Hearthholm. Both changed in the Doc and in `docs/bible/`. |
+| 13 | `wanted.gd` FIRST (wanted.gd:49), `quests.gd` LOST | **wrong** | Outlaw and lost-folk names clashed with canon people: Iska, Pell, Ebb (Ebbe), Dagna and Dagny, Fenn (Fen), Edda (Edda Mor). | New names, none used in the bible or the code: outlaws Skarn, Rusk, Scathe, Nettle, Crake; lost folk Dermot, Elspeth, Frida. Outlaws already named in a save keep their names. Your choice on the card. |
 
-`debug_review5` (in `world/wasteland_tests.gd`, check `review5` in `tools/test.sh`) covers 1 to 4.
+`debug_review5` (in `world/wasteland_tests.gd`, check `review5` in `tools/test.sh`) covers 1 to 4 and 7 to 11 (the REVIEW5B line). `debug_late7` checks Brynja staying at Hearthholm while a plate is out, and going south once all three are home.
 
 ## Recommendations for Stefan (not changed)
 
-These change how the game plays, or need canon, so they are left for you.
+R1, R2, R3, R4, R5, R6 and R7 of the first draft are done above (fixes 7 to 13), as you chose on the cards.
 
-- **R1. Let a told tale be let go too.** Only errands can be dropped (`quests.gd:2197`), and at most 6 side
-  quests are held (`MAX_ACTIVE`). If a tale ever sticks, it holds a slot for good. Proposal: a tale let go goes
-  back to its teller's offers and can be taken up again from the start. The main road stays.
-- **R2. Herald tales hand in where they are given.** keeper_frost, keeper_sun and keeper_steppe are the worst
-  walking in the bot (14 to 20 km, 96 to 98% walking): given at Hearthholm, handed in at Gallowmere across the
-  sea. Already an open question in the polish log, waiting on the merge decision.
-- **R3. The road from the 5th to the 6th fire is long at normal pace.** 35 to 45 hours, against the bible's
-  targets (6th by 62 h). The bot fills it with the sea, the isles and Wanted hunts. Options: a nudge toward the
-  Kraken-Bell after the turn (the 6th fire's key), or lift the 6th to 9th targets in the Gameplay bible to match
-  the content. Rush pace finishes the whole road in about 22 hours, so the gating does not hold back a player
-  who goes straight for it. That may be what you want.
-- **R4. Names that are already taken.** The bible's rule is "do not invent a name that is taken".
-  - Wanted outlaws (`world/wanted.gd:49`): "Iska" (Iska of Saint Hesk's Crossing), "Pell" (Pell of Ember Hollow,
-    Brother Pell; the bot hunted "Pell the Cold Forge for Ember Hollow"), "Ebb" (Ebbe the Bell-Keeper), "Dagna"
-    (Dagny), "Fenn" (Fen of Last Light).
-  - Lost folk of "find" errands (`quests.gd:718`): "Dagny" (canon, Saint Hesk's Crossing) and "Edda" (Edda Mor).
-  - Swapping in new names is new canon, so it waits for you. Two lists of fresh names would do.
-- **R5. Two players handing in at once.** `_turn_in` (`quests.gd:2509`) takes the thing from the pack before
-  the host agrees. If two pilgrims hand in the same step together, or the step moved on a moment before, the
-  second one's things are lost. Rare. A fix: the host gives the things back when it refuses. It is a small change
-  to the request and needs a co-op test, so it is left for part 1's request rework.
-- **R6. A shrine-bowl's oil in a trial or bowl vigil cut short by a save is lost.** `trials.gd:12` says it comes
-  back, but nothing does it. It is one lamp oil. The same record as fix 2 would cover it.
-- **R7. The bible's register is behind the game.** Canon and index, sections 3 and 4, list Mother Ruth as
-  "bible only", but she is in the game (`world/endings.gd`). The next bible pass can move her.
-
+- **R3, what is left. The 6th to 9th fire targets.** The Kraken nudge shortens the wait but does not add
+  content. If normal pace still runs past the Gameplay bible's targets (6th by 62 h), the targets could be
+  lifted to match. The road bot numbers after this PR are under Tests.
 ## For other parts
 
 - **Part 1 (network):** `_rq_qadvance` (`wasteland.gd:11584`) moves any quest on by a step for any peer, with no

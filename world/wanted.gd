@@ -46,8 +46,8 @@ const WALK_OFF := Vector2(22.0, 34.0)    ## a walking one stands this far off th
 const WALK_APART := Vector2(150.0, 700.0) ## and the two ruins are this far apart
 
 ## Names, and what the waste calls them by the land they walk.
-const FIRST := ["Orrin", "Sull", "Maddoc", "Vesk", "Grell", "Odda", "Harl", "Teg", "Brisk", "Mother Kell", "Old Ruck", "Fenn",
-	"Yarrow", "Corse", "Dagna", "Holt", "Iska", "Morrow", "Pell", "Wace", "Gaunt", "Thole", "Ebb", "Sarra"]
+const FIRST := ["Orrin", "Sull", "Maddoc", "Vesk", "Grell", "Odda", "Harl", "Teg", "Brisk", "Mother Kell", "Old Ruck", "Crake",
+	"Yarrow", "Corse", "Nettle", "Holt", "Skarn", "Morrow", "Rusk", "Wace", "Gaunt", "Thole", "Scathe", "Sarra"]
 const EPITHETS := {
 	"ash": ["Cinder-Eyed", "Ash-Mouth", "Soot-Handed", "Last Ember", "Grey Walker"],
 	"dunes": ["Rust-Tooth", "Red Wind", "Dune-Crawler", "Sand-Drinker", "Scour"],

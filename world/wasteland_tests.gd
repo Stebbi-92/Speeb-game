@@ -17129,7 +17129,8 @@ func debug_late7() -> void:
 		var kt = quests.target_of(kq)
 		heralds._t = 0.0
 		heralds.local_tick(0.1)
-		var south: bool = heralds._south and Vector2(people.brynja.pos.x, people.brynja.pos.z).distance_to(WPlaces.spos(WHeralds.SOUTH)) < 60.0
+		# (Stefan, 26 December) the plates are handed in where the tale was given: she stays at Hearthholm until all three
+		var south: bool = not heralds._south and Vector2(people.brynja.pos.x, people.brynja.pos.z).distance_to(WPlaces.spos("hearthholm")) < 60.0
 		var aims: bool = kt is Vector3 and Vector2(kt.x, kt.z).distance_to(heralds.spot(b)) < 1.0
 		var pp := player.global_position
 		player.place(gpos(heralds.spot(b)) + Vector3(20, 2, 0), 0.0)
@@ -17154,7 +17155,7 @@ func debug_late7() -> void:
 		inv.add("plate_ebbe", 1)
 		var asks: bool = quests.talk_options("brynja").any(func(o): return "Ebbe" in str(o[0]))
 		var talk_south = quests.target_of({"steps": kq.steps, "stage": 1})
-		south = south and talk_south is Vector3 and Vector2(talk_south.x, talk_south.z).distance_to(WPlaces.spos(WHeralds.SOUTH)) < 60.0
+		south = south and talk_south is Vector3 and Vector2(talk_south.x, talk_south.z).distance_to(WPlaces.spos("hearthholm")) < 60.0
 		player.place(pp, 0.0)
 		quests.quests.erase("story_keeper_frost")
 		inv.take("plate_ebbe", inv.count("plate_ebbe") - plate0)
@@ -17169,6 +17170,7 @@ func debug_late7() -> void:
 		heralds._t = 0.0
 		heralds.local_tick(0.1)
 		var post: bool = is_instance_valid(heralds._post)
+		south = south and heralds._south and Vector2(people.brynja.pos.x, people.brynja.pos.z).distance_to(WPlaces.spos(WHeralds.SOUTH)) < 60.0
 		var three: int = finale.most_smothers() if finale else -1
 		flags[WHeralds.LIP_FLAG] = true
 		var four: int = finale.most_smothers() if finale else -1
@@ -22143,6 +22145,60 @@ func debug_review5() -> void:
 		player.place(ep + Vector3(400, 30, 0), 0.0)
 		shared("_w_event_end", [9902, true, -1])
 		rep_ok = int(rep.get(str(towns[0]), 0)) == before + 1
+	# Stefan's calls (26 December): a told tale can be let go and gives its steps once; a near-miss hand-in comes
+	# back; the Kraken-Bell is heard while the road waits on Deep Oil; a bowl's oil is kept in the pack
+	var tq := {"id": "story_t5", "story": "t5", "title": "T5", "giver": "maud", "at": "cinderwick", "state": "active", "stage": 0, "have": 0, "reward": {},
+		"steps": [{"t": "reach", "at": "cinderwick", "text": "a", "give": [["coin", 3]]}, {"t": "reach", "at": "lanternwell", "text": "b"}]}
+	var droppable: bool = WQuests.can_drop(tq) and not WQuests.can_drop({"story": "round1", "state": "active"}) and not WQuests.can_drop({"main": true, "state": "active"})
+	quests.quests[tq.id] = tq
+	var c0 := inv.count("coin")
+	quests.step_done("story_t5", 0)
+	var c1 := inv.count("coin")
+	tq.stage = 0
+	quests.step_done("story_t5", 0)   # (taken up again after it was let go)
+	var once: bool = c1 == c0 + 3 and inv.count("coin") == c1
+	quests.quests.erase("story_t5")
+	flags.erase("tale_gave_t5")
+	var gq := {"id": "qgive", "title": "G", "giver": "maud", "at": "cinderwick", "state": "active", "stage": 0, "have": 0, "reward": {},
+		"steps": [{"t": "gather", "item": "wood", "n": 5, "who": "maud", "text": "a"}, {"t": "reach", "at": "lanternwell", "text": "b"}]}
+	quests.quests[gq.id] = gq
+	var w0 := inv.count("wood")
+	quests.rq_turn(Net.me(), "qgive", 0)
+	quests.rq_turn(Net.me(), "qgive", 0)   # a friend's, a moment late
+	quests.rq_turn(Net.me(), "qgive", 0)   # and again: given back once only
+	await get_tree().create_timer(0.2).timeout
+	var near_miss: bool = int(gq.stage) == 1 and inv.count("wood") == w0 + 5
+	quests.quests.erase("qgive")
+	var ms0 := int(quests.quests.main.stage)
+	var bell_at := -1
+	for mk in WQuests.MAIN.size():
+		if str(WQuests.MAIN[mk].get("key", "")) == "deep_oil":
+			bell_at = mk
+	quests.quests.main.stage = bell_at
+	flags.erase("bell_heard_day")
+	var d0 := day
+	quests._bell_nudge()
+	var first_quiet: bool = int(flags.get("bell_heard_day", -1)) == day
+	day = d0 + WQuests.BELL_EVERY
+	quests._bell_nudge()
+	var rang: bool = int(flags.get("bell_heard_day", -1)) == day
+	day = d0
+	quests.quests.main.stage = ms0
+	flags.erase("bell_heard_day")
+	var oil0 := 0
+	for sl in _pack_kept():
+		if sl != null and str(sl[0]) == "oil":
+			oil0 += int(sl[1])
+	_my_bowl["frost"] = {"at": Time.get_ticks_msec(), "on": false}
+	bowl_vigils["frost"] = 10.0
+	_bowl_paid_on("frost")
+	var oil1 := 0
+	for sl in _pack_kept():
+		if sl != null and str(sl[0]) == "oil":
+			oil1 += int(sl[1])
+	bowl_vigils.erase("frost")
+	_my_bowl.erase("frost")
+	print("REVIEW5B droppable=%s gives_once=%s near_miss=%s bell_first_quiet=%s bell_rang=%s bowl_oil_kept=%s" % [droppable, once, near_miss, first_quiet, rang, oil1 == oil0 + 1])
 	print("REVIEW5 hesk_safe_stand=%s past_old=%s came=%s counted=%d held=%s kept_in=%s gone_after=%s stale=%s empty_won=%s convoy_rep=%s" % [
 		safe_stand, stand + 25.0 > old_reach, came > 0, counted, held, kept_in, gone_after, stale_dropped, won_empty, rep_ok])
 	get_tree().quit()

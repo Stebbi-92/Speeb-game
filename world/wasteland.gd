@@ -1786,6 +1786,16 @@ var vigil_paid := {}         ## host: vigil (beacon) -> {by, items}: given back 
 ## is not kept in a save, so a game closed (or a host gone) before it ends would lose them for good, and a key
 ## (a heart, the Fleet Log, a trophy) may not come again: the pack is written with them still in it (review, part 5).
 var _my_paid := {}
+var _my_bowl := {}   ## (each pilgrim) land -> {at, on}: the lamp oil poured into a shrine-bowl's vigil or trial under way
+
+
+## A bowl's vigil or trial has begun: if this pilgrim's oil went in a moment ago, it is in this one.
+func _bowl_paid_on(land: String) -> void:
+	if _my_bowl.has(land):
+		if Time.get_ticks_msec() - int(_my_bowl[land].at) < 15000:
+			_my_bowl[land].on = true
+		else:
+			_my_bowl.erase(land)
 
 
 func _paid_out(i: int, items: Array) -> void:
@@ -1798,6 +1808,9 @@ func _pack_kept() -> Array:
 	for i in _my_paid:
 		if bool(_my_paid[i].on) and vigils.has(i):
 			back.append_array(_my_paid[i].items)
+	for land in _my_bowl:
+		if bool(_my_bowl[land].on) and (bowl_vigils.has(land) or (trials and trials.active(land))):
+			back.append(["oil", 1])
 	if back.is_empty():
 		return inv.to_data()
 	var pk := Inventory.new(inv.general_size())
@@ -2685,6 +2698,7 @@ func _shrine_bowl_used(sb: Dictionary) -> void:
 		return
 	if not fed:
 		inv.take("oil", 1)
+		_my_bowl[land] = {"at": Time.get_ticks_msec(), "on": false}
 	shared("_rq_bowl_kindle", [Net.me(), land])
 
 
@@ -2708,6 +2722,7 @@ func _rq_bowl_kindle(by: int, land: String) -> void:
 
 func _w_bowl_vigil(land: String, t: float) -> void:
 	bowl_vigils[land] = t
+	_bowl_paid_on(land)
 	var sb := shrine_bowl(land)
 	if sb.is_empty():
 		return
@@ -2868,6 +2883,7 @@ func _w_bowl_warden(land: String, wname: String) -> void:
 
 func _w_bowl_end(land: String, ok: bool, who = null) -> void:
 	bowl_vigils.erase(land)
+	_my_bowl.erase(land)
 	var sb := shrine_bowl(land)
 	var bd := WBowls.of(land)
 	var bowl := str(sb.get("bowl", bd.get("name", "The shrine-bowl")))
@@ -2906,6 +2922,10 @@ func _w_bowl_end(land: String, ok: bool, who = null) -> void:
 func _w_trial(land: String, what: String, args: Array) -> void:
 	if trials:
 		trials.on_w(land, what, args)
+	if what == "begin":
+		_bowl_paid_on(land)
+	elif what == "end":
+		_my_bowl.erase(land)
 
 
 ## Where a bowl's trial wants the fellowship now: the shade or the herd while one is under way, else the bowl.
@@ -11633,6 +11653,11 @@ func _w_qdrop(qid: String, who: String, title: String) -> void:
 
 func _rq_qadvance(qid: String, stage: int) -> void:
 	quests.advance(qid, stage)
+
+
+## A thing handed in for a step (WQuests._turn_in): the host moves it on, or gives a near miss back.
+func _rq_qturn(by: int, qid: String, stage: int) -> void:
+	quests.rq_turn(by, qid, stage)
 
 
 ## A deed done at home (a crop cooked, a waystone walked through): the host counts it for the home tales' steps.
