@@ -3573,8 +3573,10 @@ func talk_menu() -> Dictionary:
 		m.pinned.append([o[0], said.call(o[1]), GOLD])
 	var offers: int = w.quests.offers_from(_talking).size()
 	m.work.append(["Have you any work for me?" + ("  (%d)" % offers if offers > 0 else ""), func(): _offers(), PALE])
-	for o in w.wanted.talk_options(at) + w.festivals.talk_options(_talking):
+	for o in w.wanted.talk_options(at):
 		m.work.append([o[0], said.call(o[1]), GOLD])
+	for o in w.festivals.talk_options(_talking):
+		m.pinned.append([o[0], said.call(o[1]), GOLD])   # (the day's one thing: never folded away)
 	for o in (w.towns.talk_options(_talking) if w.towns else []):
 		var g: String = o[2] if o.size() > 2 else "services"
 		m[g].append([o[0], said.call(o[1]), GOLD])
