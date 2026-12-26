@@ -23752,3 +23752,175 @@ func debug_deleteworld() -> void:
 		DirAccess.remove_absolute("user://wasteland/" + f)
 	print("DELETEWORLD gone=%s other_kept=%s" % [gone, other_kept])
 	get_tree().quit()
+
+
+## Picture aid for a PC with a graphics card (tools/bench.ps1 -Mode check): one world, and pictures of what the
+## cloud could only draw without a card, each with the frame rate as it was taken. SHOT_OUT is the pictures'
+## path and name start (default user://pccheck). Prints PCCHECK lines, then PCCHECK done.
+## Brain shots (the limp fall, mid-fall and at rest, with the blood they leave), tar and bile on the ground,
+## Saint Hesk's wall and gates by day and from the air, its gate barred at night with the knock prompt, the
+## fallen star and a nest, by day and by night.
+func debug_pccheck() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var out := OS.get_environment("SHOT_OUT")
+	if out == "":
+		out = "user://pccheck"
+	var t_all := Time.get_ticks_msec()
+	print("PCCHECK world ready after %.0f s" % (t_all / 1000.0))
+	await _debug_home()
+	shared("_w_weather", ["clear", 1.0e6, 0.7])
+	Game.blood = true
+	var hour := [12.0]
+	var hold := func(s: float) -> void:
+		var t := 0.0
+		while t < s:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			clock = hour[0]
+			player.health = player.max_health
+	# One picture, and the frames of the second before it
+	var snap := func(name: String) -> void:
+		var f0 := Engine.get_process_frames()
+		var t0 := Time.get_ticks_usec()
+		await hold.call(1.0)
+		var fps := (Engine.get_process_frames() - f0) / ((Time.get_ticks_usec() - t0) / 1.0e6)
+		if DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+		var p := "%s_%s.png" % [out, name]
+		var img := get_viewport().get_texture().get_image()
+		if img:
+			img.save_png(p)
+		print("PCCHECK shot %s fps=%.0f file=%s" % [name, fps, ProjectSettings.globalize_path(p)])
+	var stand := func(at: Vector3, look: Vector3) -> void:
+		player.place(Vector3(at.x, terrain.height_at(at.x, at.z) + 0.2, at.z), 0.0)
+		for i in 3:
+			await get_tree().physics_frame
+		_debug_aim(look)
+	player.set_physics_process(false)
+	combat_frozen = true
+	for e in enemies.duplicate():
+		if is_instance_valid(e):
+			e.queue_free()
+
+	# 1. Brain shots: four kinds dropped limp, mid-fall and at rest, and the blood where the rounds went
+	var spot: Vector3 = _fall_spots().flat[1]
+	var me := spot + Vector3(0, 0, 7.0)
+	await stand.call(me, spot + Vector3(0, 0.6, 0))
+	var foes := []
+	var kinds := ["unlit_gun", "unlit_blade", "hollow", "rusher"]
+	for i in kinds.size():
+		var e := _fall_foe(kinds[i], spot + Vector3((i - 1.5) * 2.2, 0, 0))
+		if e:
+			foes.append(e)
+	await hold.call(3.0)   # (risen from the ground, their glow gone)
+	for e in foes:
+		e.plate = 0.0
+		e.velocity = Vector3.ZERO
+		var fr := Anatomy.frame_of(e)
+		_anat_shot(e, fr.head, ((fr.head as Vector3) - player.cam.global_position).normalized())
+	print("PCCHECK brain dead=%d of %d limp=%d" % [foes.filter(func(e): return is_instance_valid(e) and not e.is_alive()).size(), foes.size(), Limp.live])
+	await get_tree().create_timer(0.15).timeout
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+	var fall_img := get_viewport().get_texture().get_image()
+	if fall_img:
+		fall_img.save_png("%s_1_brain_falling.png" % out)
+	print("PCCHECK shot 1_brain_falling fps=%d" % Engine.get_frames_per_second())
+	await hold.call(3.0)
+	await snap.call("2_brain_rest")
+	await stand.call(spot + Vector3(2.5, 0, 2.5), spot + Vector3(0, 0.1, 0))
+	await snap.call("3_blood_close")
+	var st := Stain.counts(self)
+	print("PCCHECK blood stains=%s" % str(st))
+	for e in foes:
+		if is_instance_valid(e):
+			e.queue_free()
+
+	# 2. Tar and bile on the ground, near by
+	var gr := spot + Vector3(10, 0, 0)
+	await stand.call(gr + Vector3(0, 0, 4.5), gr)
+	var b := LesserSpeeb.Bolt.new()
+	b.level = self
+	b.look = "tar"
+	b.velocity = Vector3(0, -12, 0)
+	add_child(b)
+	b.global_position = gr + Vector3(-1.2, 1.5, 0)
+	var pool := LesserSpeeb.BilePool.new()
+	pool.level = self
+	add_child(pool)
+	pool.global_position = gr + Vector3(1.4, 0.3, 0)
+	await hold.call(1.5)
+	await snap.call("4_tar_and_bile")
+
+	# 3. The fallen star and a nest, by day and by night
+	var sp := spot + Vector3(-14, 0, -6)
+	var star := Node3D.new()
+	add_child(star)
+	star.global_position = Vector3(sp.x, terrain.height_at(sp.x, sp.z), sp.z)
+	var srr := RandomNumberGenerator.new()
+	srr.seed = 60
+	star.add_child(WFireKit.star(srr, _m.darkstone))
+	var sl := OmniLight3D.new()
+	sl.light_color = Color(0.6, 0.85, 1.0)
+	sl.light_energy = 2.0
+	sl.omni_range = 14.0
+	sl.position = Vector3(0, 1.5, 0)
+	star.add_child(sl)
+	var np := sp + Vector3(7, 0, 0)
+	make_nest("pccheck_nest", Vector3(np.x, terrain.height_at(np.x, np.z), np.z))
+	await stand.call(sp + Vector3(3.5, 0, 9.0), sp + Vector3(3.5, 0.5, 0))
+	await hold.call(1.0)
+	await snap.call("5_star_nest_day")
+	print("PCCHECK star in_view=%s nest in_view=%s" % [not player.cam.is_position_behind(star.global_position), not player.cam.is_position_behind(np)])
+	hour[0] = 22.5
+	await hold.call(2.0)
+	await snap.call("6_star_nest_night")
+
+	# 4. Saint Hesk's wall and gates, by day, from the road and from the air
+	hour[0] = 11.0
+	var k := town_build.city_key()
+	var c := gpos(WPlaces.spos(k))
+	var g: Dictionary = town_roads.gates[k][0]
+	for x in town_roads.gates[k]:
+		if x.get("outer", false):
+			g = x
+	var kn: Node3D = g.knock
+	var yaw: float = kn.rotation.y
+	var outw := Vector3(sin(yaw), 0, cos(yaw))
+	var gp: Vector3 = kn.global_position
+	await stand.call(gp + outw * 28.0, gp + Vector3(0, 3.0, 0))
+	await hold.call(3.0)   # the city's near pieces raised
+	await snap.call("7_hesk_gate_day")
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.far = 3000.0
+	cam.fov = 70.0
+	cam.global_position = c + Vector3(150, 120, 170)
+	cam.look_at(c + Vector3(0, 0, 10), Vector3.UP)
+	cam.current = true
+	await hold.call(2.0)
+	await snap.call("8_hesk_from_the_air")
+	cam.current = false
+	player.cam.current = true
+	cam.queue_free()
+
+	# 5. The gate barred at night, the knock prompt seen from close
+	hour[0] = 23.0
+	clock = 23.0
+	night = true
+	town_roads._gate_open_t.clear()
+	var keep: Dictionary = town_roads.safety.duplicate()
+	for t in town_roads.gates:
+		town_roads.safety[t] = 0
+	_gates_tick(0.0)
+	await stand.call(gp + outw * 1.5, gp)
+	_debug_aim(Vector3(gp.x, player.cam.global_position.y - 0.2, gp.z))
+	player.set_physics_process(true)   # (its look ray finds the knock and sets the prompt)
+	await hold.call(1.5)
+	await snap.call("9_hesk_gate_knock_night")
+	var hp: Label = Game.main.hud.prompt
+	print("PCCHECK knock prompt=\"%s\" shown=%s" % [hp.text, hp.is_visible_in_tree()])
+	town_roads.safety = keep
+	print("PCCHECK done in %.0f s" % ((Time.get_ticks_msec() - t_all) / 1000.0))
+	get_tree().quit()
