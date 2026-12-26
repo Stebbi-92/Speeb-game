@@ -88,18 +88,20 @@ static func unlit(k: String) -> Dictionary:
 		cap.call("neck", Vector3(0, 1.48, 0), Vector3(0, 1.56, .02), .07, .066)
 		cap.call("head", Vector3(0, 1.64, .0), Vector3(0, 1.68, -.03), .098, .095)   # the hood's crown
 		cap.call("head", Vector3(0, 1.7, -.07), Vector3(0, 1.62, -.18), .06, .015)   # its tip, hanging behind
-		cap.call("head", Vector3(0, 1.72, .04), Vector3(0, 1.69, .15), .065, .03)   # pulled forward over the brow, to a peak
+		cap.call("head", Vector3(0, 1.72, .04), Vector3(0, 1.685, .19), .068, .034)   # pulled well forward over the brow, to a peak
 		for s in [-1.0, 1.0]:
-			cap.call("head", Vector3(s * .08, 1.68, .07), Vector3(s * .075, 1.55, .085), .03, .03)   # its edge, close round the face
+			cap.call("head", Vector3(s * .08, 1.69, .1), Vector3(s * .078, 1.54, .1), .032, .03)   # its edge, close round the face and deep
 			cap.call("neck", Vector3(s * .07, 1.6, .0), Vector3(s * .13, 1.45, -.02), .055, .06)   # falling to the shoulders
 			cap.call("chest", Vector3(s * .04, 1.5, -.02), Vector3(s * .17, 1.42, -.03), .075, .06)   # the mantle on the shoulders
 		cap.call("chest", Vector3(0, 1.5, -.08), Vector3(0, 1.3, -.13), .09, .07)   # and down the back
 		if hd == "hood":
-			cap.call("head", Vector3(0, 1.6, .055), Vector3(0, 1.6, .055), .085, .085, 11, true)   # the face, deep in the hood
-			cap.call("head", Vector3(0, 1.565, .1), Vector3(0, 1.575, .085), .05, .05, 9, true)   # a scarf over its mouth
+			cap.call("head", Vector3(0, 1.6, .04), Vector3(0, 1.6, .04), .085, .085, 11, true)   # the face, deep in the hood
+			cap.call("head", Vector3(0, 1.565, .085), Vector3(0, 1.575, .07), .05, .05, 9, true)   # a scarf over its mouth
+			cap.call("head", Vector3(-.035, 1.627, .107), Vector3(.035, 1.627, .107), .015, .015, 11, true)   # a heavy brow
 			for s in [-1.0, 1.0]:
-				cap.call("head", Vector3(s * .036, 1.616, .133), Vector3(s * .016, 1.613, .138), .006, .006, 2, true)   # eyes shut
-			cap.call("head", Vector3(0, 1.596, .137), Vector3(0, 1.582, .142), .012, .01, 11, true)   # the nose
+				cap.call("head", Vector3(s * .036, 1.613, .114), Vector3(s * .014, 1.61, .119), .009, .008, 2, true)   # the eyes sunk and shut
+				cap.call("head", Vector3(s * .05, 1.594, .098), Vector3(s * .05, 1.594, .098), .018, .018, 11, true)   # a cheekbone, the face gone thin
+			cap.call("head", Vector3(0, 1.596, .122), Vector3(0, 1.58, .128), .012, .01, 11, true)   # the nose
 		else:
 			# the face wound round in strips of old cloth, each a little askew, and goggles of smoked glass
 			var fc := Vector3(0, 1.6, .05)

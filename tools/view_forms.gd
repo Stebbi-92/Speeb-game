@@ -112,7 +112,8 @@ func _process(delta: float) -> bool:
 		var fy := float(OS.get_environment("FACE_Y")) if OS.has_environment("FACE_Y") else 0.6   # a height to look at, over H
 		var fd := float(OS.get_environment("FACE_D")) if OS.has_environment("FACE_D") else 1.0   # and how near
 		var fz := float(OS.get_environment("FACE_Z")) if OS.has_environment("FACE_Z") else 0.0   # and how far forward
-		cam.look_at_from_position(f0.global_position + Vector3(0.35 * fd, fy + 0.02, 0.75 * fd + fz) * H, f0.global_position + Vector3(0, fy, fz) * H)
+		var fu := float(OS.get_environment("FACE_UP")) if OS.has_environment("FACE_UP") else 0.0   # and how far above it
+		cam.look_at_from_position(f0.global_position + Vector3(0.35 * fd, fy + 0.02 + fu, 0.75 * fd + fz) * H, f0.global_position + Vector3(0, fy, fz) * H)
 		step = 3
 	elif t > 3.0 and step == 3:
 		root.get_texture().get_image().save_png(out + "_face.png")

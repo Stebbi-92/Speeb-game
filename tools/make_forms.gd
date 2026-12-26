@@ -192,12 +192,17 @@ func _skin(d: Dictionary, s: float) -> ArrayMesh:
 			if w > 1e-3:
 				wb[soft[ci][0]] = float(wb.get(soft[ci][0], 0.0)) + w
 		_weights(wb, bones, weights)
-	# the rigid bits, whole on their bones
+	# the rigid bits, whole on their bones: the small ones (teeth, nails, fingers) in fewer facets, and left off
+	# the far skin, where they would be less than a pixel
+	var far := s > float(d.cell) * 1.5
 	for c in _caps:
 		if not c[6]:
 			continue
+		var small := maxf(c[3], c[4]) < .016
+		if far and maxf(c[3], c[4]) < .011:
+			continue
 		var base := pos.size()
-		var g := _part(c)
+		var g := _part(c, 5 if far and small else (6 if small or far else 8), 3 if small or far else 6)
 		for i in g[0].size():
 			pos.append(g[0][i])
 			nrm.append(g[1][i])
@@ -277,7 +282,7 @@ func _weights(wb: Dictionary, bones: PackedInt32Array, weights: PackedFloat32Arr
 
 
 ## A rounded cone as a small closed mesh: [points, normals, indices].
-func _part(c: Array, seg := 8) -> Array:
+func _part(c: Array, seg := 8, rings := 6) -> Array:
 	var a: Vector3 = c[1]
 	var e: Vector3 = c[2]
 	var r1: float = c[3]
@@ -286,11 +291,11 @@ func _part(c: Array, seg := 8) -> Array:
 	var up := (e - a).normalized() if L > 1e-6 else Vector3.UP
 	var basis := Basis(Quaternion(Vector3.UP, up))
 	var prof := []   # [radius, height, normal angle]
-	for i in 6:
-		var t := -PI / 2 + i / 5.0 * PI / 2
+	for i in rings:
+		var t := -PI / 2 + i / float(rings - 1) * PI / 2
 		prof.append([maxf(1e-4, r1 * cos(t)), r1 * sin(t), t])
-	for i in 6:
-		var t := i / 5.0 * PI / 2
+	for i in rings:
+		var t := i / float(rings - 1) * PI / 2
 		prof.append([maxf(1e-4, r2 * cos(t)), L + r2 * sin(t), t])
 	var P := PackedVector3Array()
 	var N := PackedVector3Array()
