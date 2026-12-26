@@ -137,6 +137,10 @@ const DB := {
 	"brew_ward": {"name": "Draught of Warding", "kind": "brew", "stack": 10, "value": 15, "color": Color(0.55, 0.6, 0.7), "text": "Brewed at a fire. Drink it: a quarter less harm for a few minutes."},
 	"brew_keen": {"name": "Draught of Keenness", "kind": "brew", "stack": 10, "value": 15, "color": Color(0.85, 0.45, 0.2), "text": "Brewed at a fire. Drink it: harder blows and shots for a few minutes."},
 	"brew_fireskin": {"name": "Draught of Fireskin", "kind": "brew", "stack": 10, "value": 15, "color": Color(0.9, 0.55, 0.3), "text": "Brewed at a fire. Drink it: fire does not take you for a few minutes."},
+	"ale_bloom": {"name": "Bloom Ale", "kind": "brew", "stack": 10, "value": 6, "color": Color(0.86, 0.66, 0.28), "text": "Grain malted over the coals, made bitter with ash-bloom. Pale and sharp. One takes the edge off; a few more, and the ground leans."},
+	"ale_dark": {"name": "Tuber Dark", "kind": "brew", "stack": 10, "value": 7, "color": Color(0.3, 0.18, 0.1), "text": "Black, thick and sweetish, from grain and roasted tuber. Nearly a meal, and a little stronger than it tastes."},
+	"ale_shore": {"name": "Shore Ale", "kind": "brew", "stack": 10, "value": 6, "color": Color(0.82, 0.78, 0.55), "text": "Thin, sour and salted, the way the shore folk drink it after hauling. It puts some wind back in you."},
+	"ale_heartwood": {"name": "Heartwood Ale", "kind": "brew", "stack": 10, "value": 14, "color": Color(0.55, 0.28, 0.12), "text": "Strong brown ale steeped on heartwood. Tastes of smoke and a long winter. Two of these, and you will not walk home."},
 	"rockets": {"name": "Rocket", "kind": "ammo", "stack": 10, "value": 12, "color": Color(0.35, 0.4, 0.28), "text": "A finned warhead. For the rocket launcher."},
 	# Grenades (0.43) are carried and spent like rounds: none come back on their own, and a fall leaves them in the grave
 	"frag": {"name": "Frag Grenade", "kind": "ammo", "stack": 6, "value": 14, "color": Color(0.35, 0.4, 0.3), "text": "Salt-powder in an iron can, on a stick. Thrown with G. Bursts after a moment."},
@@ -498,10 +502,10 @@ const POWERS := {
 
 ## Loot tables: [item, weight, min, max]
 const LOOT := {
-	"caravan": [["tuber_seed", 2, 2, 5], ["herb_seed", 1, 1, 3], ["rounds", 3, 8, 20], ["rifle", 2, 15, 40], ["scrap", 5, 2, 5], ["cloth", 4, 2, 4], ["salt", 4, 6, 18], ["shells", 4, 6, 14], ["meat", 2, 1, 2], ["oil", 1, 1, 1], ["coin", 2, 1, 4], ["bandage", 2, 1, 2], ["cigarettes", 2, 4, 20], ["ash_leaf_seed", 2, 2, 4], ["papers", 2, 6, 16], ["fittings_fine", 1, 1, 1], ["salt_leaf", 2, 2, 5], ["matches", 2, 4, 12], ["grain", 2, 3, 8], ["grain_seed", 1, 2, 4]],
+	"caravan": [["tuber_seed", 2, 2, 5], ["herb_seed", 1, 1, 3], ["rounds", 3, 8, 20], ["rifle", 2, 15, 40], ["scrap", 5, 2, 5], ["cloth", 4, 2, 4], ["salt", 4, 6, 18], ["shells", 4, 6, 14], ["meat", 2, 1, 2], ["oil", 1, 1, 1], ["coin", 2, 1, 4], ["bandage", 2, 1, 2], ["cigarettes", 2, 4, 20], ["ash_leaf_seed", 2, 2, 4], ["papers", 2, 6, 16], ["fittings_fine", 1, 1, 1], ["salt_leaf", 2, 2, 5], ["matches", 2, 4, 12], ["grain", 2, 3, 8], ["grain_seed", 1, 2, 4], ["ale_shore", 2, 1, 3], ["ale_heartwood", 1, 1, 1]],
 	"shrine": [["coin", 4, 1, 5], ["icon", 2, 1, 1], ["herb", 3, 2, 4], ["bell", 1, 1, 1], ["cloth", 2, 1, 3], ["salve", 1, 1, 1]],
 	"order": [["rifle", 2, 20, 50], ["rounds", 2, 10, 24], ["ledger", 3, 1, 1], ["coin", 4, 2, 6], ["scrap", 3, 2, 4], ["icon", 1, 1, 1], ["shells", 3, 8, 16], ["oil", 1, 1, 2], ["bandage", 2, 1, 3], ["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1], ["ember_leaf", 1, 1, 3], ["lighter", 1, 1, 1], ["matches", 2, 4, 10], ["frag", 1, 1, 2]],
-	"camp": [["tuber_seed", 2, 2, 4], ["rounds", 3, 6, 16], ["meat", 3, 1, 3], ["cloth", 3, 1, 3], ["wood", 2, 3, 8], ["shells", 4, 4, 12], ["bandage", 3, 1, 2], ["cigarettes", 2, 2, 10], ["papers", 2, 3, 10], ["salt", 3, 4, 12], ["bone", 2, 2, 5], ["fittings_fine", 1, 1, 1], ["matches", 3, 3, 10], ["cig_case", 1, 1, 1], ["incendiary", 1, 1, 2]],
+	"camp": [["tuber_seed", 2, 2, 4], ["rounds", 3, 6, 16], ["meat", 3, 1, 3], ["cloth", 3, 1, 3], ["wood", 2, 3, 8], ["shells", 4, 4, 12], ["bandage", 3, 1, 2], ["cigarettes", 2, 2, 10], ["papers", 2, 3, 10], ["salt", 3, 4, 12], ["bone", 2, 2, 5], ["fittings_fine", 1, 1, 1], ["matches", 3, 3, 10], ["cig_case", 1, 1, 1], ["incendiary", 1, 1, 2], ["ale_bloom", 2, 1, 3], ["ale_dark", 1, 1, 2]],
 	"vault": [["rockets", 1, 1, 2], ["rifle", 3, 30, 60], ["coin", 4, 4, 10], ["bell", 2, 1, 2], ["icon", 2, 1, 2], ["salve", 2, 1, 2], ["ledger", 2, 1, 2], ["oil", 2, 1, 2], ["shells", 3, 12, 24], ["milk", 1, 1, 1], ["fittings_rare", 2, 1, 1], ["fittings_storied", 1, 1, 1], ["ember_leaf", 2, 2, 4], ["lighter", 1, 1, 1], ["frag", 2, 1, 3]],
 	"kurgan": [["hide", 3, 2, 4], ["bone", 3, 2, 5], ["coin", 3, 3, 8], ["bell", 2, 1, 2], ["cloth", 2, 1, 3], ["fittings_rare", 2, 1, 1], ["fittings_storied", 1, 1, 1], ["icon", 1, 1, 1]],
 	# The far lands' own tables, for every far ruin's chests (their own stuff, far-tier ammunition and mending, the
@@ -530,11 +534,11 @@ const ISLE_BOOKS := {"hrafn": "book_saga", "fen": "book_hymnal", "kala": "book_k
 
 ## What each trader keeps for sale, beyond what reputation opens.
 const STOCK := {
-	"trader": ["shells", "rounds", "cotton_plugs", "tuber_seed", "tuber", "bandage", "meat", "cloth", "scrap", "oil", "cigarettes", "ash_leaf_seed", "papers", "salt_leaf", "grain_seed", "crate_hen", "crate_rooster"],
+	"trader": ["shells", "rounds", "cotton_plugs", "tuber_seed", "tuber", "bandage", "meat", "cloth", "scrap", "oil", "cigarettes", "ash_leaf_seed", "papers", "salt_leaf", "grain_seed", "crate_hen", "crate_rooster", "ale_bloom", "ale_shore"],
 	"oilwright": ["oil", "herb", "beacon_oil", "incendiary"],
 	"smith": ["pick", "hatchet", "prybar", "ash_radio", "scrap", "charcoal", "bar_iron", "shells", "rounds", "rifle", "rockets", "frag", "fittings_fine", "lighter_steel"],
 	"healer": ["bandage", "salve", "salts", "herb", "herb_seed", "milk"],
-	"quartermaster": ["shells", "rounds", "rifle", "meat", "cloth", "bandage", "scrap", "cigarettes", "cig_case", "frag"],
+	"quartermaster": ["shells", "rounds", "rifle", "meat", "cloth", "bandage", "scrap", "cigarettes", "cig_case", "frag", "ale_dark"],
 }
 
 
