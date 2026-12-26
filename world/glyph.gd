@@ -271,11 +271,12 @@ func _picture(item: String, info: Dictionary, c: Color) -> void:
 				var top := 0.36 if item == "rounds" else 0.18
 				_box(x - 0.07, top + 0.1, 0.14, 0.82 - top - 0.1, Color(0.78, 0.62, 0.32))
 				_poly([[x - 0.07, top + 0.1], [x + 0.07, top + 0.1], [x, top - 0.02]], Color(0.65, 0.45, 0.3))
-		"rockets":
-			_poly([[0.5, 0.08], [0.62, 0.3], [0.62, 0.75], [0.38, 0.75], [0.38, 0.3]], Color(0.45, 0.48, 0.38))
+		"rockets", "rockets_og", "rockets_tbg":
+			var head := Color(0.45, 0.48, 0.38) if item == "rockets" else (Color(0.4, 0.42, 0.4) if item == "rockets_og" else Color(0.55, 0.48, 0.3))
+			_poly([[0.5, 0.08], [0.62, 0.3], [0.62, 0.75], [0.38, 0.75], [0.38, 0.3]] if item != "rockets_tbg" else [[0.5, 0.06], [0.68, 0.24], [0.68, 0.75], [0.32, 0.75], [0.32, 0.24]], head)
 			_poly([[0.38, 0.62], [0.24, 0.85], [0.38, 0.78]], Color(0.3, 0.3, 0.28))
 			_poly([[0.62, 0.62], [0.76, 0.85], [0.62, 0.78]], Color(0.3, 0.3, 0.28))
-			_box(0.38, 0.32, 0.24, 0.06, Color(0.75, 0.2, 0.15))
+			_box(0.38, 0.32, 0.24, 0.06, Color(0.75, 0.2, 0.15) if item == "rockets" else (Color(0.85, 0.8, 0.7) if item == "rockets_og" else Color(0.9, 0.55, 0.1)))
 		"pick":
 			_ln([0.3, 0.88], [0.62, 0.3], wood, 0.09)
 			draw_arc(P(0.58, 0.45), 0.36 * _s, -PI * 0.95, -PI * 0.12, 16, steel, 0.09 * _s, true)

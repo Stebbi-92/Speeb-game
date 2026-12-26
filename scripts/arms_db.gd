@@ -71,6 +71,17 @@ const MELEE := {
 		"harm": "blunt", "text": "A spike of Frostmark iron on a horn haft. It goes through any plate."},
 }
 
+## The rockets an RPG-style tube takes (the pack's item id: what it is). kind: its burst (Arms.BURSTS); radius: how
+## far its wave is looked for; arm: the fuze arms somewhere between these metres of flight (the PG-7 family's
+## piezo fuze arms at 2.5 to 18 m), and till then it strikes only as a 2 kg dud. fires: the beacon that opens its
+## making. LOADS: each gun's loads, its plain one first; the fire mode key turns from one to the next.
+const ROCKETS := {
+	"rockets": {"kind": "rocket", "radius": 5.5, "arm": [2.5, 18.0]},
+	"rockets_og": {"kind": "og", "radius": 4.0, "arm": [2.5, 18.0], "fires": 4},
+	"rockets_tbg": {"kind": "tbg", "radius": 8.0, "arm": [2.5, 18.0], "fires": 5},
+}
+const LOADS := {"rocket": ["rockets", "rockets_og", "rockets_tbg"]}
+
 const GRENADES := {
 	"frag": {"name": "Frag Grenade", "dmg": 150.0, "radius": 6.0, "fuse": 2.2, "carry": 2, "unlock": 1, "text": "Thrown with G. Bursts after a moment."},
 	"incendiary": {"name": "Fire Grenade", "dmg": 14.0, "radius": 5.0, "fuse": 1.4, "burn": 7.0, "carry": 2, "unlock": 7, "text": "Leaves the ground burning a while. Enemies will not cross it unharmed."},

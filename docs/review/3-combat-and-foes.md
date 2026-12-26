@@ -191,3 +191,36 @@ The blasts check now expects 110 to 200 harm at 4 m in the open (was 55 to 130) 
 passes. Mine, gunship and shell bursts are unchanged.
 
 The thrower takes the full harm of their own frag or rocket (was 0.3x), at Stefan's yes. Other bursts still spare the thrower to 0.3x.
+
+## Rocket arming and two new rockets (Stefan's ask, 26 Dec)
+
+- **Arming.** A PG-7-family piezo fuze arms somewhere between 2.5 and 18 m of flight. Each rocket draws its own
+  arming point in that range (`ArmsDB.ROCKETS[..].arm`, `Rocket.arm_at`). A rocket that strikes before arming does
+  not burst. It hits as a 2.2 kg dud, for 60 harm at base (`Rocket.DUD_HARM`, scaled like the burst), and is spent.
+- **The plain rocket is now the PG-7VL** (item `rockets`, so saves carry over): 0.73 kg OKFOL (x1.6, 2.1 kg on the
+  ground). Its jet still applies only to this one.
+- **OG-7V** (`rockets_og`, burst `og`): 210 g A-IX-1 in a notched steel sleeve. Its wave is small and its
+  fragments are heavy and fly far (230 meet a body at 1 m, 22 harm each, 45 m fade, up to 16). Made at a bench once
+  the fourth beacon is lit.
+- **TBG-7V** (`rockets_tbg`, burst `tbg`): 1.9 kg fuel-air mix plus its booster, about 3.8 kg TNT (6.8 on the
+  ground). Its wave lasts much longer, so the lung curve's half-dead point is 250 kPa (700 for the rest), and its
+  fireball burns up to 60 harm out to 6 m. Made at a bench once the fifth beacon is lit.
+- **Choosing.** On the rocket launcher, the fire mode key turns to the next rocket in the pack. The one in the tube
+  goes back as what it was, and the new one is loaded as a reload. The choice is kept in the arms (`loads`), like
+  fire modes.
+
+Mean harm in the open (base dmg 170; the thrower takes the same):
+
+| Distance | PG-7VL | OG-7V | TBG-7V |
+|---|---|---|---|
+| 1 m | 299 | 392 | 270 |
+| 3 m | 158 | 312 | 163 |
+| 5 m | 50 | 162 | 48 |
+| 7 m | 21 | 76 | 14 |
+| 10 m | 8 | 32 | 3 |
+
+Not modelled: the TBG-7V's greater power in rooms and its heavier, slower flight. All three fly as the PG-7VL does.
+New check: `rockets` (debug_rockets).
+
+For other parts: the beacon gate for recipes (`"fires"`) is in `WTrades.can_make`, the craft list in `wui.gd` and
+`Wasteland._recipe_shown`.

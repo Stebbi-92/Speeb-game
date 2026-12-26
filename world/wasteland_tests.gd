@@ -22207,3 +22207,73 @@ func debug_packcatload() -> void:
 	var size_kept: bool = inv.general_size() == n
 	print("PACKCATLOAD size=%d kept_size=%s last_kept=%s scrap=%d cat_back=%s" % [n, size_kept, kept, inv.count("scrap"), placed])
 	get_tree().quit()
+
+
+## Testing aid (Stefan, 26 Dec: rockets): the three rockets' harm in the open, the OG-7V's fragments reaching
+## furthest and the TBG-7V's wave hardest; a rocket that strikes before its fuze arms is a dud; the fire mode key's
+## load is the one loaded; the new rockets' making waits for the fourth and fifth beacons.
+func debug_rockets() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var mean := func(kind: String, d: float) -> float:
+		var t := 0.0
+		for i in 400:
+			t += Arms.burst_harm(kind, 170.0, 5.0, d, 1.0)
+		return t / 400.0
+	var near := []
+	for k in ["rocket", "og", "tbg"]:
+		near.append(int(mean.call(k, 3.0)))
+	var far_og: float = mean.call("og", 10.0)
+	var far_tbg: float = mean.call("tbg", 10.0)
+	var wave: bool = Arms.overpressure_kpa("tbg", 4.0) > 2.0 * Arms.overpressure_kpa("rocket", 4.0)
+	# A dud and an armed one, each at a foe 6 m off, with another foe 2.5 m beside it
+	var at := player.global_position + Vector3(0, 220, 0)
+	var made: Array = []
+	for z in [0.0, 2.5]:
+		var e = spawn_at("rusher", at + Vector3(6, -0.6, z))
+		e.set_physics_process(false)
+		e.global_position = at + Vector3(6, -0.6, z)
+		e.max_hp = 100000.0
+		e.hp = 100000.0
+		made.append(e)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var took := []
+	for armed in [false, true]:
+		var hp0: Array = made.map(func(e): return float(e.hp))
+		var r := Arms.Rocket.new()
+		r.dmg = 170.0
+		r.vel = Vector3(BlastSim.V_OUT, 0, 0)
+		r.arm_at = 0.0 if armed else 100.0
+		r.position = made[0].global_position + Vector3(-6, 0, 0)   # where it stands now, at its body's own shape
+		add_child(r)
+		for i in 30:
+			await get_tree().physics_frame
+		took.append([int(hp0[0] - float(made[0].hp)), int(hp0[1] - float(made[1].hp))])
+	var dud: bool = took[0][0] > 30 and took[0][0] < 120 and took[0][1] == 0
+	var burst: bool = took[1][0] > 300 and took[1][1] > 20
+	# The load chosen is the one the tube takes
+	var a: Dictionary = Game.arms_now()
+	var was = a.get("loads")
+	a["loads"] = {"rocket": "rockets_tbg"}
+	var picked: bool = player.weapon.ammo_id("rocket") == "rockets_tbg" and player.weapon.ammo_id("shotgun") == "shells"
+	a["loads"] = {"rocket": "nonsense"}
+	var plain: bool = player.weapon.ammo_id("rocket") == "rockets"
+	if was == null:
+		a.erase("loads")
+	else:
+		a["loads"] = was
+	# Their making waits for the beacons
+	var rec := {}
+	for r in Items.RECIPES:
+		if str(r.id) in ["rockets_og", "rockets_tbg"]:
+			rec[r.id] = r
+	var ml0 = flags.get("most_lit", 0)
+	flags["most_lit"] = 4
+	var at4: Array = [trades.can_make(rec.rockets_og), trades.can_make(rec.rockets_tbg)]
+	flags["most_lit"] = 5
+	var at5: bool = trades.can_make(rec.rockets_tbg)
+	flags["most_lit"] = ml0
+	print("ROCKETS near=%s og_far=%s wave=%s dud=%s burst=%s picked=%s plain=%s gated=%s took=%s" % [near, far_og > 2.0 * far_tbg, wave,
+		dud, burst, picked, plain, at4 == [true, false] and at5, ",".join(took.map(func(t): return "%d/%d" % t))])
+	get_tree().quit()

@@ -55,11 +55,11 @@ var shells: int:
 var reserve: int:
 	get:
 		if pack:
-			return pack.count(Items.AMMO[gun()])
+			return pack.count(ammo_id())
 		return int(_st[gun()].reserve)
 	set(v):
 		if pack:
-			var id: String = Items.AMMO[gun()]
+			var id: String = ammo_id()
 			var have := pack.count(id)
 			if v < have:
 				pack.take(id, have - v)
@@ -68,6 +68,24 @@ var reserve: int:
 			return
 		_st[gun()].reserve = v
 var pack: Inventory            ## in the waste, rounds are carried in the pack, each kind to its own guns
+
+
+## The pack's item id of the rounds a gun is set to load (its chosen load, ArmsDB.LOADS, or its plain rounds).
+func ammo_id(g := "") -> String:
+	if g == "":
+		g = gun()
+	var ls: Array = ArmsDB.LOADS.get(g, [])
+	var lo = Game.arms_now().get("loads", {})
+	var id := str(lo.get(g, "")) if lo is Dictionary else ""
+	return id if id in ls else str(Items.AMMO.get(g, ""))
+
+
+## What is in a gun's tube or magazine now, by its pack id (a gun with loads keeps it; others, their plain rounds).
+func loaded_id(g := "") -> String:
+	if g == "":
+		g = gun()
+	var id := str(_st.get(g, {}).get("loaded", ""))
+	return id if id in ArmsDB.LOADS.get(g, []) else str(Items.AMMO.get(g, ""))
 
 var _cool := 0.0
 var _reloading := false
@@ -469,6 +487,8 @@ func set_ammo_state(d) -> void:
 		for g in st:
 			if ArmsDB.GUNS.has(g) and st[g] is Dictionary:
 				_st[g] = {"mag": clampi(int(st[g].get("mag", 0)), 0, Arms.mag_of(g) + (1 if g in CHAMBERED else 0)), "reserve": maxi(0, int(st[g].get("reserve", 0)))}
+				if str(st[g].get("loaded", "")) in ArmsDB.LOADS.get(g, []):
+					_st[g].loaded = str(st[g].loaded)
 	if not pack:
 		grenades = clampi(int(d.get("gren", grenades)), 0, int(ArmsDB.GRENADES[grenade].carry))
 	elif not d.get("gren_items", false):
@@ -1305,6 +1325,8 @@ func _reload_step() -> void:
 			lvl.sfx("pump", -4)
 	else:
 		var n := mini(capacity() + (1 if _rl_tac else 0) - shells, reserve)
+		if ArmsDB.LOADS.has(gun()):
+			_st[gun()].loaded = ammo_id()
 		shells += n
 		if not Net.unlimited_ammo():
 			reserve -= n
@@ -1407,6 +1429,36 @@ func fire_mode() -> String:
 	return fire_mode_of(gun())
 
 
+## Turns a gun with loads (ArmsDB.LOADS) to the next one the pack holds. What is in the tube now goes back into
+## the pack and the new load goes in, as a reload.
+func switch_load() -> void:
+	var ls: Array = ArmsDB.LOADS.get(gun(), [])
+	if ls.size() < 2 or blade_out or _reloading:
+		return
+	var at := ls.find(ammo_id())
+	var nxt := ""
+	for i in range(1, ls.size()):
+		var id := str(ls[(at + i) % ls.size()])
+		if not pack or pack.count(id) > 0 or Net.unlimited_ammo():
+			nxt = id
+			break
+	if nxt == "" or nxt == ammo_id():
+		if Game.main and Game.main.hud:
+			Game.main.hud.notify_now("No other rockets in the pack.")
+		return
+	var a: Dictionary = Game.arms_now()
+	if not a.get("loads") is Dictionary:
+		a["loads"] = {}
+	a.loads[gun()] = nxt
+	player.get_parent().sfx("shell", -16, null, 1.4)
+	if Game.main and Game.main.hud:
+		Game.main.hud.notify_now("%s: %s" % [spec().name, Items.iname(nxt)])
+	if shells > 0 and loaded_id() != nxt:
+		unload()
+		reload_tap()
+	_ui()
+
+
 ## The fire mode a gun's selector was left at ("" if it has no selector).
 static func fire_mode_of(g: String) -> String:
 	var ms: Array = FIRE_MODES.get(g, [])
@@ -1419,6 +1471,9 @@ static func fire_mode_of(g: String) -> String:
 
 ## Turns the selector to the next setting.
 func switch_fire_mode() -> void:
+	if ArmsDB.LOADS.has(gun()):
+		switch_load()
+		return
 	var ms: Array = FIRE_MODES.get(gun(), [])
 	if ms.size() < 2 or blade_out:
 		return
@@ -1569,7 +1624,10 @@ func unload() -> void:
 	var n := shells
 	shells = 0
 	if not Net.unlimited_ammo():
-		reserve += n
+		if pack and ArmsDB.LOADS.has(gun()):
+			pack.add(loaded_id(), n)   # back as what it was, whatever load is chosen now
+		else:
+			reserve += n
 	set_jammed(false)
 	player.get_parent().sfx("mag_grab", -10, null, 0.95)
 	if Game.main and Game.main.hud:
@@ -2390,7 +2448,10 @@ func _try_fire() -> void:
 		var r := Rocket.new()
 		r.owner_player = player
 		r.dmg = float(s.dmg) * damage_mult * tier_mult()
-		r.radius = float(s.radius)
+		var rk: Dictionary = ArmsDB.ROCKETS.get(loaded_id(), ArmsDB.ROCKETS.rockets)
+		r.kind = str(rk.kind)
+		r.radius = float(rk.radius)
+		r.arm_at = randf_range(float(rk.arm[0]), float(rk.arm[1]))
 		r.vel = Rocket.fired(fwd)
 		# Down the sights it leaves along the sight line; from the hip, from the tube on the shoulder
 		var side := cam.global_transform.basis.x * 0.15 * (1.0 - _aim)
@@ -2663,16 +2724,23 @@ static func deal(hits: Dictionary, dir: Vector3, harm := "", crits := {}) -> voi
 ## made with, so work and blessings still scale it; hit, one fragment's harm 1 m off, which drag wears down over
 ## fade metres (twice as fast in harm as in speed). frag: an M67's 185 g of Composition B (x1.35 TNT) in a steel
 ## body; it kills in the open within 3 m, most at 5 m, and wounds out to 15. rocket: an RPG-style shaped charge,
-## some 0.73 kg of RDX mix (x1.5), with little of a fragment body; its jet is JET_K on what it strikes.
+## a PG-7VL's 0.73 kg of OKFOL (HMX, x1.6), with little of a fragment body; its jet is JET_K on what it strikes.
+## og: an OG-7V's 210 g of A-IX-1 (x1.5) in a notched steel sleeve: heavy fragments, thrown far. tbg: a TBG-7V's
+## 1.9 kg of fuel-air mix and its booster, some 3.8 kg of TNT in all; its wave lasts many times longer, so it kills
+## at far less (l50, kPa, half dead), and its fireball burns heat harm out to fire metres.
 const BURSTS := {
 	"": {"push": 1.0, "frags": 0.0, "each": 0.0, "most": 0, "reach": 0.0, "sound": ""},
 	"frag": {"push": 0.5, "frags": 156.0, "each": 0.047, "most": 14, "reach": 22.0, "sound": "frag",
 		"kg": 0.45, "base": 150.0, "hit": 19.0, "fade": 40.0},
 	"rocket": {"push": 0.56, "frags": 90.0, "each": 0.041, "most": 12, "reach": 16.0, "sound": "rocket",
-		"kg": 1.98, "base": 170.0, "hit": 18.0, "fade": 30.0},
+		"kg": 2.1, "base": 170.0, "hit": 18.0, "fade": 30.0},
 	"mine": {"push": 0.7, "frags": 60.0, "each": 0.05, "most": 7, "reach": 13.0, "sound": "frag"},
 	"hellfire": {"push": 0.7, "frags": 260.0, "each": 0.04, "most": 9, "reach": 26.0, "sound": "hellfire"},
 	"he30": {"push": 0.6, "frags": 16.0, "each": 0.1, "most": 5, "reach": 6.0, "sound": "he30"},
+	"og": {"push": 0.5, "frags": 230.0, "each": 0.05, "most": 16, "reach": 30.0, "sound": "rocket",
+		"kg": 0.57, "base": 170.0, "hit": 22.0, "fade": 45.0},
+	"tbg": {"push": 0.8, "frags": 40.0, "each": 0.03, "most": 8, "reach": 12.0, "sound": "rocket",
+		"kg": 6.8, "base": 170.0, "hit": 15.0, "fade": 30.0, "l50": 250.0, "fire": 6.0, "heat": 60.0},
 }
 const JET_K := 2.0        ## a rocket's warhead on the very thing it strikes: its jet, over the burst's own harm (340 at base)
 const ROUND_COVER := 0.35 ## the share of a blast that comes round cover (it bends; the fragments do not)
@@ -2741,16 +2809,18 @@ static func kpa_at(kg: float, d: float) -> float:
 ## What a wave of kPa does to a body, on the 100-health scale. Lungs and gut: these bursts last well under a
 ## millisecond, so it takes far more than a long blast does (Bass, Rafaels and Salzar 2008, short durations): one
 ## in ten hurt badly near 250 kPa, half dead at 700. Eardrums: they begin to tear at 35 kPa and mostly have by 100.
-static func pressure_harm(kpa: float) -> float:
+static func pressure_harm(kpa: float, l50 := 700.0) -> float:
 	if kpa < 35.0:
 		return 0.0
-	return 100.0 / (1.0 + exp(-(log(kpa) - log(700.0)) / 0.42)) + minf(8.0, 2.0 + 6.0 * (kpa - 35.0) / 65.0)
+	return 100.0 / (1.0 + exp(-(log(kpa) - log(l50)) / 0.42)) + minf(8.0, 2.0 + 6.0 * (kpa - 35.0) / 65.0)
 
 
 ## A real burst's harm (BURSTS with "kg") at d metres to a body `open` to it, times k: its wave, which bends round
 ## cover and is half as hard behind it, and its fragments, as many as chance has meet it, each worn by the air.
 static func blast_harm(b: Dictionary, k: float, d: float, open: float) -> float:
-	var harm := pressure_harm(kpa_at(float(b.kg), d)) * lerpf(0.5, 1.0, open)
+	var harm := pressure_harm(kpa_at(float(b.kg), d), float(b.get("l50", 700.0))) * lerpf(0.5, 1.0, open)
+	if d < float(b.get("fire", 0.0)):
+		harm += float(b.heat) * (1.0 - d / float(b.fire)) * lerpf(0.3, 1.0, open)   # the fireball, which curls round cover a little
 	if d < float(b.reach) and open > 0.0:
 		var mean := float(b.frags) * open / maxf(d * d, 1.0)
 		var n := int(b.most)
@@ -2788,7 +2858,7 @@ static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: No
 			if c is Player or not (c is Node and c.has_method("hurt")) or hits.has(c):
 				continue
 			var d: float = (c.global_position + Vector3(0, 0.6, 0)).distance_to(at)
-			if c == struck:
+			if c == struck and kind == "rocket":
 				hits[c] = dmg * JET_K
 				if BURSTS.get(kind, BURSTS[""]).has("kg"):
 					c.set_meta("blast_kpa", overpressure_kpa(kind, 0.3))
@@ -5118,11 +5188,14 @@ static func back_blast(lvl: Node, at: Vector3, fwd: Vector3) -> void:
 class Rocket extends Node3D:
 	const ZERO := 100.0
 	const FALL := 9.81
+	const DUD_HARM := 60.0   ## 2.2 kg at 120 m/s or so, on a body, unburst
 	const STEPS := 4         ## flight is reckoned this finely within a step
 	static var _up := -1.0   ## how far up the sights throw it (the slope that brings it back to the line at ZERO)
 	var vel := Vector3.ZERO
 	var dmg := 0.0
 	var radius := 5.0
+	var kind := "rocket"     ## its burst (BURSTS): rocket (PG-7VL), og (OG-7V) or tbg (TBG-7V)
+	var arm_at := 0.0        ## metres of flight before its fuze is armed: short of that it strikes as a dud
 	var owner_player: Node = null
 	var shown_only := false
 	var flown := 0.0
@@ -5237,14 +5310,29 @@ class Rocket extends Node3D:
 		if not r.is_empty() or _t >= BlastSim.LIFE_S:
 			# (a little short of what it met, so the burst is on this side of it)
 			var at: Vector3 = r.position - vel.normalized() * 0.2 if not r.is_empty() else to
+			if not shown_only and not r.is_empty() and flown < arm_at:
+				_dud(r)
+				queue_free()
+				return
 			if not shown_only:
-				var hits := Arms.blast(get_parent(), at, radius, dmg, owner_player, "blast", "rocket", SculptForm.foe_of(r.collider) if not r.is_empty() else null)
+				var hits := Arms.blast(get_parent(), at, radius, dmg, owner_player, "blast", kind, SculptForm.foe_of(r.collider) if not r.is_empty() else null)
 				if owner_player is Player and is_instance_valid(owner_player) and owner_player.weapon:
 					owner_player.weapon._practise("rocket", hits)
 			queue_free()
 			return
 		global_position = to
 		_nose()
+
+	## Struck before its fuze armed: no burst, only a 2 kg body at its speed, which breaks what it hits and is spent.
+	func _dud(r: Dictionary) -> void:
+		var lvl = get_parent()
+		var foe = SculptForm.foe_of(r.collider)
+		if foe and is_instance_valid(foe) and foe.has_method("hurt"):
+			Arms.deal({foe: DUD_HARM * dmg / 170.0}, vel.normalized(), "blunt")
+		if lvl and lvl.has_method("sfx"):
+			lvl.sfx("tick", -2, r.position, 0.6)
+		if lvl and lvl.has_method("puff"):
+			lvl.puff(r.position, r.normal)
 
 	func _ignite(at: Vector3) -> void:
 		_trail.emitting = true
