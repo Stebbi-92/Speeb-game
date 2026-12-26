@@ -1246,11 +1246,11 @@ func _draw_pack() -> void:
 	lv.add_theme_constant_override("separation", 8)
 	lv.add_child(_slot_grid(w.inv, func(i, right): _pack_click(i, right), 6, _sel, _kinds_of(_filter), 86))
 	if w.inv.pouch > 0:
-		# The pouch: two places for smokes, two for matches and lighters
+		# The pouch: two places for smokes, two for matches and lighters, one for hearing protection
 		var ph := HBoxContainer.new()
 		ph.add_theme_constant_override("separation", 10)
 		ph.add_child(_label("Pouch", 16, DIM))
-		var hint := _label("smokes, matches and lighters", 14, DIM)
+		var hint := _label("smokes, matches and lighters, and earpro", 14, DIM)
 		hint.modulate.a = 0.7
 		ph.add_child(hint)
 		lv.add_child(ph)

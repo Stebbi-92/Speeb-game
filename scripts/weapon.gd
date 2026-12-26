@@ -300,9 +300,16 @@ func _impact_sounds(hits: Dictionary) -> void:
 		n += 1
 		# Each thing struck sounds of what it is made of: flesh, iron, glass, bone, a ghost's cold air, a shell
 		var mt: String = t.matter() if t.has_method("matter") else "flesh"
+		heard_matter[mt] = int(heard_matter.get(mt, 0)) + 1
+		var lvl0 = player.get_parent()
+		if Game.sim_shots and mt != "ghost" and ArmsDB.GUNS.has(gun()) and lvl0.has_method("sim_hit"):
+			# the round as it lands there: its speed after the flight (Calibres)
+			var dist: float = player.global_position.distance_to(t.global_position)
+			var fl: Array = Calibres.flight(gun(), Calibres.speed(gun(), Game.mounts_of(gun())), dist)
+			lvl0.sim_hit(mt, gun(), float(fl[2]) if fl.size() > 2 else 400.0, t.global_position + Vector3(0, 0.8, 0))
+			continue
 		var snd: Array = LesserSpeeb.MATTER.get(mt, ["hit_flesh", 1.0])
 		player.get_parent().sfx(snd[0], IMPACT_DB_METAL if mt == "metal" else IMPACT_DB, t.global_position + Vector3(0, 0.8, 0), float(snd[1]))
-		heard_matter[mt] = int(heard_matter.get(mt, 0)) + 1
 
 
 ## Practice with the weapon in hand from what a blow or a shot did.
@@ -2430,6 +2437,10 @@ func _try_fire() -> void:
 				var mat := Calibres.mat_of(target)
 				var off := Calibres.glance(mat, dir, r.normal, v)
 				lvl.puff(r.position, r.normal)
+				if Game.sim_shots:
+					lvl.sim_hit(mat, gun(), v, r.position)
+					if off != Vector3.ZERO:
+						lvl.sim_rico(v, r.position)
 				if off != Vector3.ZERO:
 					glanced += 1
 					var keep := randf_range(Calibres.GLANCE_KEEP.x, Calibres.GLANCE_KEEP.y)
@@ -5129,11 +5140,15 @@ class Slug extends Node3D:
 		if not (target and target.has_method("hurt")) or (glanced and not foe):
 			if lvl.has_method("puff"):
 				lvl.puff(r.position, r.normal)
+			if Game.sim_shots and lvl.has_method("sim_hit") and not (target and target.has_method("hurt")):
+				lvl.sim_hit(Calibres.mat_of(target), gun_id, v, r.position)
 			if target and target.has_method("hurt"):
 				return   # a glancing round spent on a friend: it does them no harm
 			if not glanced:
 				var off := Calibres.glance(Calibres.mat_of(target), dir, r.normal, v)
 				if off != Vector3.ZERO:
+					if Game.sim_shots and lvl.has_method("sim_rico"):
+						lvl.sim_rico(v, r.position)
 					Arms.glanced += 1
 					var keep := randf_range(Calibres.GLANCE_KEEP.x, Calibres.GLANCE_KEEP.y)
 					var g := _onward(r.position + r.normal * 0.02, off, off * v * keep, 1.0)   # (its speed carries the loss)

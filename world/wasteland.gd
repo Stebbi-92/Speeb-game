@@ -11325,6 +11325,7 @@ func _load_character() -> void:
 	inv.add("rounds", 24)
 	inv.add("frag", 2)   # (0.43) the two a pilgrim always had, now carried: none come back on their own
 	inv.add("milk", 1)
+	inv.add("cotton_plugs", 1)   # (0.45) twisted from the shirt's hem: in the pouch's earpro place, put in with the ears key
 	drop_in_kit()
 	player.weapon.equip_loadout()
 	player.weapon.shells = player.weapon.capacity()

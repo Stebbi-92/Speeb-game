@@ -1,12 +1,12 @@
 class_name Inventory
 extends RefCounted
 ## A pack of so many slots. Each slot holds one kind of thing, up to its stack.
-## The pilgrim's own pack also has a pouch at its end (see make_pouch): two places kept for smokes and
-## two for matches and lighters. They take only those, and those go there first.
+## The pilgrim's own pack also has a pouch at its end (see make_pouch): two places kept for smokes, two
+## for matches and lighters, and one for hearing protection. They take only those, and those go there first.
 
 signal changed
 
-const POUCH := ["smoke", "smoke", "light", "light"]
+const POUCH := ["smoke", "smoke", "light", "light", "ears"]
 
 var slots: Array = []
 var pouch := 0   ## how many places at the end are the pouch's
@@ -17,12 +17,12 @@ func _init(n := 24) -> void:
 	slots.fill(null)
 
 
-## Gives this pack its pouch (once).
+## Gives this pack its pouch (once), or the places it gained since (the earpro place, 0.45).
 func make_pouch() -> void:
-	if pouch == 0:
-		pouch = POUCH.size()
-		for i in pouch:
+	if pouch < POUCH.size():
+		for i in POUCH.size() - pouch:
 			slots.append(null)
+		pouch = POUCH.size()
 		changed.emit()
 
 
@@ -37,8 +37,10 @@ func place_kind(i: int) -> String:
 	return POUCH[p] if pouch > 0 and p >= 0 and p < POUCH.size() else ""
 
 
-## Which pouch place a thing belongs in: "smoke", "light", or "".
+## Which pouch place a thing belongs in: "smoke", "light", "ears", or "".
 static func pouch_kind_of(id: String) -> String:
+	if WArms.WEAR.has(id) and WArms.WEAR[id].slot == "ears":
+		return "ears"
 	var info: Dictionary = Items.info(id)
 	if info.get("kind", "") == "smoke":
 		return "smoke"

@@ -129,10 +129,21 @@ func _ring_check() -> void:
 	if dose >= RING_AT and Game.ear_ringing:
 		var t := minf(RING_MAX, RING_MIN + (dose - RING_AT) * RING_PER)
 		if ring <= 0.0 and Game.main and Game.main.hud:
-			Game.main.hud.notify("Your ears ring.")
+			Game.main.hud.notify("Your ears ring." + _carried_hint())
 		if t > ring:
 			ring = t
 			ring_len = t   # a fresh ringing, or one made worse: it starts over from its loudest
+
+
+## When the ears are bare but hearing protection is carried (a new pilgrim's cotton, in the pouch): what to press.
+static func _carried_hint() -> String:
+	var w = Game.wasteland
+	if w == null or not is_instance_valid(w) or w.get("arms") == null or str(w.arms.get("wear", {}).get("ears", "")) != "":
+		return ""
+	var id := WArms.ears_pick(w.arms, func(i): return w.inv.count(i))
+	if id == "":
+		return ""
+	return " Press %s to put in your %s." % [Game.key_text("ears"), WArms.WEAR[id].name]
 
 
 ## What is worn in the Ears slot does there: {} for bare ears.
