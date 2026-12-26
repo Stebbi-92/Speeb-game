@@ -95,7 +95,7 @@ def code_file(os_name):
 	return "Brelm-%s-%s-%s-code.pck" % (os_name, ENGINE, LIBS)
 
 
-PARTS_LIST = "parts2"   # keep in step with Updater.PARTS_LIST (why it was raised is told there)
+PARTS_LIST = "parts3"   # keep in step with Updater.PARTS_LIST (why it was raised is told there)
 
 
 def manifest_file(os_name):

@@ -796,8 +796,21 @@ func debug_flamer() -> void:
 		await get_tree().process_frame
 	var roaring: bool = wpn._flame_snd != null and wpn._flame_snd.playing and (wpn._flame_snd.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD
 	var parts := find_children("*", "CPUParticles3D", false, false).size() - smoke0
+	var lit := wpn._flash.light_energy > 1.0
 	await get_tree().create_timer(0.4).timeout
-	print("FLAMER roaring=%s quiet_after=%s particles=%s" % [roaring, not wpn._flame_snd.playing, parts >= 8])   # twelve jets and their smoke, less any other fire that burns out meanwhile
+	var dark_after := wpn._flash.light_energy == 0.0
+	var quiet_after := not wpn._flame_snd.playing
+	# Fired, then another gun drawn with the trigger still held: the roar and its glow do not come along
+	for k in 6:
+		wpn._cool = 0.0
+		wpn._try_fire()
+		await get_tree().process_frame
+	wpn.draw_gun(1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var dark_swapped := wpn._flash.light_energy == 0.0 and not wpn._flame_snd.playing
+	print("FLAMER roaring=%s quiet_after=%s particles=%s" % [roaring, quiet_after, parts >= 8])   # twelve jets and their smoke, less any other fire that burns out meanwhile
+	print("FLAMER lit=%s dark_after=%s dark_swapped=%s swapped=%s" % [lit, dark_after, dark_swapped, wpn.gun() != "flamer"])
 	get_tree().quit()
 
 
@@ -1569,11 +1582,11 @@ func debug_foegunhost() -> void:
 func debug_foegunclient() -> void:
 	var most := 0.0
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 120000 and most < 0.5:
+	while Time.get_ticks_msec() - t0 < 120000 and most < 0.05:
 		await get_tree().process_frame
 		if ready_world:
 			most = maxf(most, WEars.of(self).dose)
-	print("FOEGUNCLIENT ready=%s heard=%s dose=%.2f" % [ready_world, most >= 0.5, most])
+	print("FOEGUNCLIENT ready=%s heard=%s dose=%.2f" % [ready_world, most >= 0.05, most])
 	get_tree().quit()
 
 
@@ -5506,9 +5519,10 @@ func debug_simshots() -> void:
 	for k in 30:
 		await get_tree().create_timer(0.05).timeout
 		cracked2 = maxi(cracked2, get_children().filter(is_crack).size())
-	# The ears: three bare Mosin shots ring them; with foam plugs or electronic muffs thirty do not
+	# The ears: a dozen or so bare Mosin shots ring them; with foam plugs or electronic muffs thirty do not
 	var ears := WEars.of(self)
 	Game.ear_ringing = true
+	Game.hearing = 0
 	var rings := {}
 	for id in ["", "earplugs", "electronic_earmuffs"]:
 		ears.dose = 0.0
@@ -5521,6 +5535,7 @@ func debug_simshots() -> void:
 		Game.arms_now()["wear"] = wear
 		var n := 0
 		for k in 30:
+			ears.clock += 1.0
 			WEars.shot(self, "sniper", false, null, GunSim.GUNS.sniper.ear)
 			n += 1
 			if ears.ring > 0.0:
@@ -13069,6 +13084,7 @@ func debug_blasts() -> void:
 	var bared := Arms.open_to(space, at, player)
 	var ears := WEars.of(self)
 	Game.ear_ringing = true
+	Game.hearing = 0
 	var rings := {}
 	for id in ["", "earplugs"]:
 		var wear: Dictionary = Game.arms_now().get("wear", {})
@@ -13078,8 +13094,8 @@ func debug_blasts() -> void:
 			wear["ears"] = id
 		Game.arms_now()["wear"] = wear
 		for what in [["blast_frag", BlastSim.at("frag", 10.0), at], ["rocket", BlastSim.LAUNCH_OWN, null]]:
-			ears.dose = 0.0
-			ears.ring = 0.0
+			ears.clear()
+			ears.clock += 10.0
 			WEars.shot(self, what[0], false, what[2], what[1])
 			rings["%s%s" % [what[0], "_foam" if id != "" else ""]] = ears.ring > 0.0
 	Game.arms_now().get("wear", {}).erase("ears")
@@ -22276,4 +22292,23 @@ func debug_packcatload() -> void:
 	var placed: bool = cat != null
 	var size_kept: bool = inv.general_size() == n
 	print("PACKCATLOAD size=%d kept_size=%s last_kept=%s scrap=%d cat_back=%s" % [n, size_kept, kept, inv.count("scrap"), placed])
+	get_tree().quit()
+
+
+## Testing aid: deleting a world from the title takes the pilgrims kept in it along, and no other world's.
+func debug_deleteworld() -> void:
+	await get_tree().create_timer(1.0).timeout
+	DirAccess.make_dir_recursive_absolute("user://wasteland")
+	Game.write_safe(world_path("zz_del"), var_to_str({"v": SAVE_FORMAT, "uid": "555"}))
+	for f in ["char_555.dat", "char_555.dat.bak", "char_5550.dat"]:
+		Game.write_safe("user://wasteland/" + f, var_to_str({"v": SAVE_FORMAT}))
+	var title: Node = load("res://scripts/title.gd").new()
+	title._delete_world("zz_del")
+	title.free()
+	var gone: bool = not FileAccess.file_exists(world_path("zz_del")) and not FileAccess.file_exists("user://wasteland/char_555.dat") \
+			and not FileAccess.file_exists("user://wasteland/char_555.dat.bak")
+	var other_kept := FileAccess.file_exists("user://wasteland/char_5550.dat")
+	for f in ["char_5550.dat", "char_5550.dat.bak", "char_555.dat.tmp", "char_5550.dat.tmp"]:
+		DirAccess.remove_absolute("user://wasteland/" + f)
+	print("DELETEWORLD gone=%s other_kept=%s" % [gone, other_kept])
 	get_tree().quit()

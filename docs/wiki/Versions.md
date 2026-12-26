@@ -2,6 +2,10 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## Next version
+
+- **Hearing:** loud guns tire your ears bit by bit instead of ringing them after a few shots: the highs go dull first, and ringing waits for a lull. Balanced, Gentle or Full realism in Options, and the tone can be turned off alone.
+
 ## 0.47.0 (blasts)
 
 - **Blasts:** the rocket launcher, frag grenade, mines and gunship have code-made sound. Fragments fly past the blast and cover stops them; rockets fly as an RPG-7's do, with a back-blast.
