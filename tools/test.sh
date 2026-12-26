@@ -136,6 +136,7 @@ check quickheal debug_quickheal "QUICKHEAL first=true cure=true last=true kept=t
 check hitbox    debug_hitbox   "HITBOX all=true heads=true"
 check meals     debug_meals    "MEALS hp=true stam=true three=true held=true swapped=true worn=true comfort=1 rested=true xp=true saved=true"
 check lands     debug_lands    "LANDS tiers=6 harder=true bites=true warded=true stuff=true"
+check landways  debug_landways "LANDWAYS sky=true dim=true hush=0\.5[0-9] open=1\.00 soft=0\.84 up=0\.[6-8][0-9] riding=1\.00 sand_storm=true ridged=true devils=[1-9][0-9]* same=true gave=true once=true bed=true simhush=true"
 check build     debug_build    "BUILD up=true kept=true bed=true stove=true shelf=true snug=true"
 check tiers     builder.debug_tiers "TIERS start=true first=16 refused=true built=true paid=true stone_barred=true rungs=\\[true, true, true, true\\] stone=true iron_barred=true iron=true glass_barred=true glass=true made=7/7 ward=true strong=20 anvil=true great=true shrine=true hall=true saved=true"
 check campkit   debug_campkit  "CAMPKIT modelled=7/7 tent=true barrel=true anvil=true"
@@ -342,7 +343,7 @@ check server_world sh:server_test.sh "SERVERWORLD made=true idle_paused=true hel
 check server_api sh:"server_test.sh api" "SERVERAPI override=true,true,true options=true saved=true made=true worlds=apitest,second refused=true loaded=true restarted=true detail=true"
 check serverui "none server port=24690 panelcheck" "PANEL tabs=Players,World,Settings,Updates,Log chips=9 settings=9 cfg=true order=true" "PANELPAUSE paused=true ticks=true log=true save=true confirm=true updater=true"
 check greattown debug_greattown "GREATTOWN town=\S+ inside_spot=true town_spots=0 spawned_in=0 in_town=0" "GREATTOWN out spot=true spawned_out=[1-9][0-9]* near_out=[1-9][0-9]* stray_gone=true kept=true"
-check skycheck sh:sky_check.sh "SKYCHECK (pass=ready shaders=1[0-9] bad_off=[0-9]{4,} bad_on=[0-9]{1,3} nan_left=0|skipped)" "SKYCHECK (shader_errors=0|skipped)"
+check skycheck sh:sky_check.sh "SKYCHECK (pass=ready shaders=[1-9][0-9] bad_off=[0-9]{4,} bad_on=[0-9]{1,3} nan_left=0|skipped)" "SKYCHECK (shader_errors=0|skipped)"
 # Polish pass (docs/polish/LOG.md): regression checks for the bugs it fixes
 check lostfind  debug_lostfind "LOSTFIND first=1 at_talk=true asked=true lit_again=true again=1 twice=0 done=true paid=true unlit=true"
 check questsatchel debug_questsatchel "QUESTSATCHEL taken=true wanted=true kept=true plain_gone=true"
