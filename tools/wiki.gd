@@ -77,7 +77,8 @@ func _making() -> void:
 
 func _building() -> void:
 	var t := "# Building\n\n" + NOTE
-	t += "Press **B** to build. Scroll to choose a piece, left click to place it, **R** to turn it, right click to take a built piece down (you get most of it back). A campfire makes a base: chests within it are used when you make or build there.\n"
+	t += "Press **B** to build. Scroll to choose a piece, left click to place it, **R** to turn it, right click to take a built piece down (you get most of it back). A campfire makes a base: chests within it are used when you make or build there.\n\n"
+	t += "Floors, walls and roofs stack up to three storeys: aim at the floor you stand on and the piece goes on that storey. A floor may reach one square out from an upper storey as a balcony, and a roof may reach over a square beside a floor as a porch. Press **G** on a built piece (or **Move a piece** in the build menu) to take it up and set it down elsewhere for nothing; a chest keeps what is in it. Nothing rises on a base's floors or in its yard, and deadwood, stone and trees under a building are gone while it stands.\n"
 	t += _build_rungs()
 	for g in Items.GROUPS:
 		t += "\n## %s\n\n| Piece | Cost | Strength | Notes |\n|---|---|---|---|\n" % g

@@ -26,11 +26,11 @@ const UPGRADES := ["wall", "window", "doorway", "floor"]
 const ACTS := {"armoury": "bench", "bed": "bedroll", "stove": "cookpot", "shelf": "chest", "floorlamp": "lamp", "tent": "bedroll", "barrel": "chest", "anvil": "bench",
 	"strongbox": "chest", "brazier": "lamp", "lamppost": "lamp", "banner": "table", "featherbed": "bedroll",
 	"lens_lamp": "lamp", "far_hearth": "cookpot", "pelt_bed": "bedroll",
-	"slope": "roof", "gable": "wall", "half_wall": "wall", "lantern": "lamp", "candles": "lamp", "paw_stone": "table", "fountain": "table"}
+	"slope": "roof", "gable": "wall", "half_wall": "wall", "lantern": "lamp", "candles": "lamp", "paw_stone": "table", "fountain": "table", "gate": "door"}
 ## The pieces that stand on a floor's edge, as walls do (one to an edge)
-const EDGE_KINDS := ["wall", "stonewall", "doorway", "window", "palisade", "barricade", "dome_barricade", "half_wall", "railing", "iron_fence"]
+const EDGE_KINDS := ["wall", "stonewall", "doorway", "window", "palisade", "barricade", "dome_barricade", "half_wall", "railing", "iron_fence", "gate"]
 ## The pieces _fitting draws
-const FITTINGS := ["candles", "lantern", "chimney", "bell", "gargoyle", "fountain", "paw_stone", "awning", "iron_fence"]
+const FITTINGS := ["candles", "lantern", "chimney", "bell", "gargoyle", "fountain", "paw_stone", "awning", "iron_fence", "gate"]
 ## A bell frame rings when foes come this near it at night, for anyone this near the bell
 const BELL_REACH := 40.0
 const BELL_HEAR := 150.0
@@ -58,6 +58,11 @@ var _bad_m: StandardMaterial3D
 var _hp_send := {}
 var style := "camp"   ## the look new pieces are built in (WBuildStyles), chosen while building
 var _bell_t := {}     ## bell piece -> seconds until it may ring again
+## Moving (0.45): a built piece taken up to be set down elsewhere, for nothing. [G] while building takes up the
+## piece in sight (or puts it back); the build guide's Move button readies the next click to take one up.
+var moving := -1          ## the piece carried, or -1
+var pick_to_move := false ## the next click takes up the piece aimed at
+var _ignore := -1         ## the piece left out of where-things-stand while it is carried
 
 
 func _ready() -> void:
@@ -70,11 +75,51 @@ func _ready() -> void:
 
 
 func kind() -> String:
+	if moving >= 0 and w.pieces.has(moving):
+		return w.pieces[moving].kind
 	return Items.PIECE_ORDER[sel]
+
+
+## [G] while building: take up the piece in sight to move it, or, carrying one, put it back where it was.
+func move_key() -> void:
+	if moving >= 0:
+		cancel_move()
+		return
+	var pid := aimed()
+	if pid < 0:
+		w.hud.notify("Aim at a piece you have built to move it.")
+		w.sfx("deny", -10)
+		return
+	take_up(pid)
+
+
+func take_up(pid: int) -> void:
+	if not w.pieces.has(pid):
+		return
+	pick_to_move = false
+	moving = pid
+	_ignore = pid
+	rot = 0
+	var pc: Dictionary = w.pieces[pid]
+	if is_instance_valid(pc.node):
+		pc.node.visible = false
+	w.sfx("carve", -12, pc.pos, 1.3)
+	_hint()
+
+
+func cancel_move() -> void:
+	if moving >= 0 and w.pieces.has(moving) and is_instance_valid(w.pieces[moving].node):
+		w.pieces[moving].node.visible = true
+	moving = -1
+	_ignore = -1
+	pick_to_move = false
+	_hint()
 
 
 func toggle() -> void:
 	active = not active
+	if not active:
+		cancel_move()
 	if not active and ghost:
 		ghost.queue_free()
 		ghost = null
@@ -139,12 +184,15 @@ func _process(_delta: float) -> void:
 		w.ui.set_upgrade_tip(w.pieces[ap].kind, int(w.pieces[ap].get("tier", 0)))
 	else:
 		w.ui.set_upgrade_tip("", 0)
+	if moving >= 0 and not w.pieces.has(moving):
+		cancel_move()   # it was broken or taken down while carried
 	var k := kind()
-	var gk := k + "|" + style_for(k)
+	var sty: String = str(w.pieces[moving].get("style", "camp")) if moving >= 0 else style_for(k)
+	var gk := k + "|" + sty
 	if ghost_kind != gk:
 		if ghost:
 			ghost.queue_free()
-		ghost = _make(k, true, 0, true, style_for(k))
+		ghost = _make(k, true, 0, true, sty)
 		add_child(ghost)
 		ghost_kind = gk
 	_plan = _placement(k)
@@ -153,7 +201,7 @@ func _process(_delta: float) -> void:
 		return
 	ghost.global_position = _plan.pos
 	ghost.rotation.y = _plan.yaw
-	var ok: bool = _plan.ok and w.stock_has_all(w.skills.cost(Items.PIECES[k].cost))
+	var ok: bool = _plan.ok and (moving >= 0 or w.stock_has_all(w.skills.cost(Items.PIECES[k].cost)))
 	for mi in ghost.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = _ok_m if ok else _bad_m
 
@@ -254,11 +302,15 @@ func _placement(k: String) -> Dictionary:
 			var base := _cell_base(ci, cj)
 			if base == INF:
 				return {}
-			out.pos = Vector3(cell_c.x, base + (0.0 if k == "floor" else 3.0), cell_c.z)
+			# Which storey: of the heights this square may take, the one nearest where the aim fell (STOREYS)
+			var y := _deck_height(k, ci, cj, base, at.y)
+			out.pos = Vector3(cell_c.x, y if y != INF else base + (0.0 if k == "floor" else STOREY), cell_c.z)
+			if y == INF:
+				out.ok = false
 			# a pitched roof rises away from the pilgrim, then as [R] turns it
 			out.yaw = snappedf(w.player.yaw + PI, PI * 0.5) + rot * PI * 0.5 if k == "slope" else 0.0
-			out.key = "%s:%d:%d" % ["floor" if k == "floor" else "roof", ci, cj]
-			if k == "floor" and _floor_top(ci, cj) == INF:
+			out.key = key_of(k, out.pos, out.yaw)
+			if k == "floor" and _floor_top(ci, cj) == INF and absf(out.pos.y - base) < 0.01:
 				var hs: Array = []
 				for c in [[0, 0], [1, 0], [0, 1], [1, 1]]:
 					hs.append(w.terrain.height_at((ci + c[0]) * GRID, (cj + c[1]) * GRID))
@@ -281,15 +333,16 @@ func _placement(k: String) -> Dictionary:
 			var gi := roundi(at.x / GRID)
 			var gj := roundi(at.z / GRID)
 			var c := Vector3(gi * GRID, 0, gj * GRID)
-			var base := -INF
+			# on the ground or on any floor at this corner, the one nearest the aim
+			var hs: Array = []
 			for d in [Vector3(0.75, 0, 0.75), Vector3(-0.75, 0, 0.75), Vector3(0.75, 0, -0.75), Vector3(-0.75, 0, -0.75)]:
-				var f := _floor_top(floori((c.x + d.x) / GRID), floori((c.z + d.z) / GRID))
-				if f != INF:
-					base = maxf(base, f)
-			out.pos = Vector3(c.x, base if base > -INF else w.terrain.height_at(c.x, c.z), c.z)
+				hs.append_array(_floor_tops(floori((c.x + d.x) / GRID), floori((c.z + d.z) / GRID)))
+			if hs.is_empty() or hs.min() > w.terrain.height_at(c.x, c.z) + 1.5:
+				hs.append(w.terrain.height_at(c.x, c.z))
+			out.pos = Vector3(c.x, _nearest(hs, at.y), c.z)
 			out.yaw = 0.0
-			out.key = "post:%d:%d" % [gi, gj]
-		"wall", "stonewall", "doorway", "window", "palisade", "barricade", "dome_barricade", "half_wall", "railing", "iron_fence":
+			out.key = key_of(k, out.pos, 0.0)
+		"wall", "stonewall", "doorway", "window", "palisade", "barricade", "dome_barricade", "half_wall", "railing", "iron_fence", "gate":
 			var lx := at.x - cell_c.x
 			var lz := at.z - cell_c.z
 			var e := Vector3.ZERO
@@ -302,10 +355,10 @@ func _placement(k: String) -> Dictionary:
 			else:
 				e = cell_c + Vector3(0, 0, signf(lz) * GRID * 0.5)
 				ek = "h:%d:%d" % [ci, cj + (1 if lz > 0 else 0)]
-			var base := _edge_base(e)
+			var base := _edge_base(e, at.y)
 			out.pos = Vector3(e.x, base, e.z)
 			out.yaw = yaw
-			out.key = "edge:" + ek
+			out.key = key_of(k, out.pos, yaw)
 		"door":
 			var pid := _piece_from(hit)
 			if pid < 0 or w.pieces[pid].kind != "doorway":
@@ -330,7 +383,7 @@ func _placement(k: String) -> Dictionary:
 				out.pos = Vector3(snappedf(at.x, 0.5), base, snappedf(at.z, 0.5))
 				out.yaw = w.player.yaw + rot * PI * 0.5
 				out.key = "free:%d:%d:%s" % [roundi(at.x * 2.0), roundi(at.z * 2.0), k]
-	if out.key != "" and _occupied(out.key):
+	if out.key != "" and _occupied(out.key, out.pos.y):
 		out.ok = false
 	if w.player.global_position.distance_to(out.pos) > REACH + 2.0:
 		out.ok = false
@@ -349,10 +402,11 @@ func _placement(k: String) -> Dictionary:
 func _stair_to_floor(hit: Dictionary, at: Vector3, out: Dictionary) -> bool:
 	var on := _piece_from(hit)
 	var fc := Vector2i(floori(at.x / GRID), floori(at.z / GRID))
+	var top := _floor_top(fc.x, fc.y)
 	if on >= 0 and w.pieces[on].kind == "floor":
 		var fp: Vector3 = w.pieces[on].pos
 		fc = Vector2i(floori(fp.x / GRID), floori(fp.z / GRID))
-	var top := _floor_top(fc.x, fc.y)
+		top = fp.y   # the floor aimed at, whatever storey it is on
 	if top == INF:
 		return false
 	var me: Vector3 = w.player.global_position
@@ -374,6 +428,40 @@ func _stair_to_floor(hit: Dictionary, at: Vector3, out: Dictionary) -> bool:
 const FLOOR_WALK := 0.15   ## a floor's walking face, over its piece's height (the top of its box)
 const STAIR_RISE := 3.0    ## how high a flight goes
 const STAIR_RUN := 3.6     ## and how far it runs, foot to top
+
+
+## Whether a piece stands on an upper storey (0.45): a floor over another floor of its square, or a wall over a
+## floor or a wall a storey down. It has no footing below its line and no posts down to the ground.
+func upper(k: String, p: Vector3, yaw: float) -> bool:
+	if k == "floor":
+		for f in _floor_tops(floori(p.x / GRID), floori(p.z / GRID)):
+			if float(f) < p.y - 1.0:
+				return true
+		return false
+	if not (k in EDGE_KINDS or k == "gable"):
+		return false
+	var side := Vector3(sin(yaw), 0, cos(yaw)) * 0.75   # across the wall's line
+	for q in [p + side, p - side]:
+		for f in _floor_tops(floori(q.x / GRID), floori(q.z / GRID)):
+			if float(f) < p.y - 1.0:
+				return true
+	for pid in w.pieces:
+		var pc: Dictionary = w.pieces[pid]
+		if pc.kind in EDGE_KINDS and Vector2(pc.pos.x - p.x, pc.pos.z - p.z).length() < 0.2 and float(pc.pos.y) < p.y - 1.0:
+			return true
+	return false
+
+
+## Something went up under pieces already standing (a ground floor under a balcony, a wall under one): those over
+## it are made again, without their footings and posts.
+func _settle_above(p: Vector3, yaw: float, k: String) -> void:
+	for pid in w.pieces.keys():
+		var pc: Dictionary = w.pieces[pid]
+		if float(pc.pos.y) < p.y + 1.0 or not is_instance_valid(pc.node):
+			continue
+		var near: bool = Vector2(pc.pos.x - p.x, pc.pos.z - p.z).length() < GRID * 0.9
+		if near and pc.kind in ["floor", "wall", "window", "doorway", "stonewall", "half_wall", "railing", "iron_fence", "palisade", "gable"] and upper(pc.kind, pc.pos, pc.yaw) and pc.node.get_meta("footed", true):
+			_rebuild(pid)
 
 
 ## A floor held level above falling ground stands on posts down to it.
@@ -417,30 +505,98 @@ func _slope(ci: int, cj: int) -> float:
 	return hs.max() - hs.min()
 
 
+## The lowest floor of a square (its ground storey), or INF if it has none.
 func _floor_top(ci: int, cj: int) -> float:
+	var tops := _floor_tops(ci, cj)
+	return float(tops[0]) if not tops.is_empty() else INF
+
+
+## Every floor of a square, lowest first: one to a storey.
+func _floor_tops(ci: int, cj: int) -> Array:
+	var key := "floor:%d:%d" % [ci, cj]
+	var out: Array = []
 	for pid in w.pieces:
 		var pc: Dictionary = w.pieces[pid]
-		if pc.key == "floor:%d:%d" % [ci, cj]:
-			return pc.pos.y
-	return INF
+		if pc.key == key and pid != _ignore:
+			out.append(float(pc.pos.y))
+	out.sort()
+	return out
 
 
-## A wall stands on the floor beside it if there is one, otherwise on the ground.
-func _edge_base(e: Vector3) -> float:
-	var best := -INF
+## Of these heights, the one nearest y (the lower on a near tie), or INF if there are none.
+static func _nearest(hs: Array, y: float) -> float:
+	var best := INF
+	for h in hs:
+		if best == INF or absf(float(h) - y) < absf(best - y) - 0.01:
+			best = float(h)
+	return best
+
+
+## Storeys (0.45): floors, walls and roofs stack a storey apart, up to STOREYS floors to a square. Where a floor,
+## roof or pitched roof may go in a square, the one nearest the aim of: the ground (base) for a first floor; a
+## storey over each floor of the square; level with an upper floor beside it, one square out, for a balcony; and
+## for a roof, a storey over the square's floors or over a floor beside it (a porch roof, on posts). A storey a
+## floor or a roof holds already is passed over. INF if none is free.
+const STOREY := 3.0
+const STOREYS := 3
+
+func _deck_height(k: String, ci: int, cj: int, base: float, aim: float) -> float:
+	var tops := _floor_tops(ci, cj)
+	var hs: Array = []
+	if k == "floor":
+		if tops.is_empty():
+			hs.append(base)
+		if tops.size() < STOREYS:
+			for f in tops:
+				hs.append(float(f) + STOREY)
+			for d in [[1, 0], [-1, 0], [0, 1], [0, -1]]:
+				var nb := _floor_tops(ci + d[0], cj + d[1])
+				for i in range(1, nb.size()):
+					hs.append(float(nb[i]))   # an upper floor beside it, held by the floor under it: a balcony
+	else:
+		if tops.is_empty():
+			hs.append(base + STOREY)
+		for f in tops:
+			hs.append(float(f) + STOREY)
+		for d in [[1, 0], [-1, 0], [0, 1], [0, -1]]:
+			for f in _floor_tops(ci + d[0], cj + d[1]):
+				hs.append(float(f) + STOREY)
+	var free: Array = []
+	for h in hs:
+		if not _occupied("floor:%d:%d" % [ci, cj], float(h)) and not free.has(h):
+			free.append(h)
+	return _nearest(free, aim)
+
+
+## A wall stands on a floor beside it, or on the ground, or on the wall under it. Given the aim, the one of those
+## nearest it, so a pilgrim on an upper floor builds that storey's walls; without, the highest floor beside it.
+func _edge_base(e: Vector3, aim := -INF) -> float:
+	var hs: Array = []
 	for off in [Vector3(0.75, 0, 0), Vector3(-0.75, 0, 0), Vector3(0, 0, 0.75), Vector3(0, 0, -0.75)]:
 		var p: Vector3 = e + off
-		var f := _floor_top(floori(p.x / GRID), floori(p.z / GRID))
-		if f != INF:
-			best = maxf(best, f)
-	if best > -INF:
-		return best
-	return w.terrain.height_at(e.x, e.z)
-
-
-func _occupied(key: String) -> bool:
+		hs.append_array(_floor_tops(floori(p.x / GRID), floori(p.z / GRID)))
+	if aim == -INF:
+		return float(hs.max()) if not hs.is_empty() else w.terrain.height_at(e.x, e.z)
+	if hs.is_empty():
+		hs.append(w.terrain.height_at(e.x, e.z))
 	for pid in w.pieces:
-		if w.pieces[pid].key == key:
+		var pc: Dictionary = w.pieces[pid]
+		if pid != _ignore and pc.kind in ["wall", "window", "doorway", "stonewall"] and Vector2(pc.pos.x - e.x, pc.pos.z - e.z).length() < 0.2:
+			var top := float(pc.pos.y) + STOREY   # on top of the wall below
+			if not hs.any(func(h): return absf(float(h) - top) < 0.5):
+				hs.append(top)
+	return _nearest(hs, aim)
+
+
+## Whether this place is held. A key names a square, an edge or a spot; storeys (0.45) stack a storey apart, so
+## a piece holds its key only near its own height, and a floor and a roof hold one square's storey alike.
+func _occupied(key: String, y := INF) -> bool:
+	var deck := key.begins_with("floor:") or key.begins_with("roof:")
+	var sq := key.substr(key.find(":")) if deck else ""
+	for pid in w.pieces:
+		var pc: Dictionary = w.pieces[pid]
+		var same: bool = pid != _ignore and (pc.key == key or (deck and (pc.key == "floor" + sq or pc.key == "roof" + sq)))
+		if same and (y == INF or absf(float(pc.pos.y) - y) < STOREY - 0.5):
 			return true
 	return false
 
@@ -455,6 +611,24 @@ func _piece_from(hit: Dictionary) -> int:
 
 
 func place() -> void:
+	if pick_to_move and moving < 0:
+		move_key()
+		return
+	if moving >= 0:
+		if _plan.is_empty() or not _plan.ok:
+			w.sfx("deny", -10)
+			return
+		w.shared("_rq_move", [Net.me(), moving, _plan.pos, _plan.yaw])
+		w.sfx("carve", -4, _plan.pos)
+		var pid := moving
+		moving = -1
+		_ignore = -1
+		# shown again where it now stands once the host says so; if the host says no, where it was
+		get_tree().create_timer(1.5, false).timeout.connect(func():
+			if w.pieces.has(pid) and is_instance_valid(w.pieces[pid].node) and moving != pid:
+				w.pieces[pid].node.visible = true)
+		_hint()
+		return
 	if _plan.is_empty() or not _plan.ok:
 		w.sfx("deny", -10)
 		return
@@ -485,6 +659,9 @@ func place() -> void:
 
 
 func dismantle() -> void:
+	if moving >= 0 or pick_to_move:
+		cancel_move()
+		return
 	var cam: Camera3D = w.player.cam
 	var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position - cam.global_transform.basis.z * REACH, 1 | 16)
 	q.exclude = [w.player.get_rid()]
@@ -611,22 +788,23 @@ func _w_tier(pid: int, t: int, hp: float) -> void:
 func _rebuild(pid: int) -> void:
 	var pc: Dictionary = w.pieces[pid]
 	var old: Node3D = pc.node
-	var n := _make(pc.kind, false, int(pc.get("tier", 0)), true, str(pc.get("style", "camp")))
+	var up := upper(pc.kind, pc.pos, pc.yaw)
+	var n := _make(pc.kind, false, int(pc.get("tier", 0)), not up, str(pc.get("style", "camp")))
 	add_child(n)
 	n.global_position = pc.pos
 	n.rotation.y = pc.yaw
 	pc.node = n
-	if pc.kind == "floor":
+	if pc.kind == "floor" and not up:
 		_stilts(n, pc.pos)
 	for b in n.find_children("*", "StaticBody3D", true, false):
 		b.set_meta("piece", pid)
-	if pc.kind == "door":
+	if acts(pc.kind) == "door":
 		var body: StaticBody3D = n.get_meta("body")
-		w.personal_interactable(body, "Open the door", func(): w.shared("_rq_door", [pid]))
+		w.personal_interactable(body, "Open the " + _door_word(pc.kind), func(): w.shared("_rq_door", [pid]))
 		if pc.get("open", false):
 			(n.get_meta("hinge") as Node3D).rotation.y = 1.7
 			body.collision_layer = 16
-			body.set_meta("prompt", "Close the door")
+			body.set_meta("prompt", "Close the " + _door_word(pc.kind))
 	old.queue_free()
 
 
@@ -666,7 +844,7 @@ func _rq_build(by: int, k: String, p: Vector3, yaw: float, hm := 1.0, paid = nul
 	if not Net.authority():
 		return
 	var key := key_of(k, p, yaw)
-	if _occupied(key) or key == "door:?" or not Items.PIECES.has(k):
+	if _occupied(key, p.y) or key == "door:?" or not Items.PIECES.has(k):
 		if Items.PIECES.has(k):
 			Net.call_peer(by, "_w_give", [_refund(Items.PIECES[k].cost, paid)])
 		return
@@ -699,6 +877,57 @@ func _cost_items(k: String, frac: float) -> Array:
 		if n > 0:
 			out.append([it, n])
 	return out
+
+
+## Moving a piece (0.45): the host sees the place is free (the piece itself left out), and everyone moves it. A
+## doorway takes its door with it. Nothing is paid and nothing is lost: a chest keeps what is in it.
+func _rq_move(by: int, pid: int, p: Vector3, yaw: float) -> void:
+	if not Net.authority() or not w.pieces.has(pid):
+		return
+	var k: String = w.pieces[pid].kind
+	var key := key_of(k, p, yaw)
+	_ignore = pid
+	var taken := _occupied(key, p.y) or key == "door:?"
+	_ignore = moving if by == Net.me() else -1
+	if taken or w.settlement_at(p, 6.0) != "":
+		Net.call_peer(by, "_w_move_denied", [pid])
+		return
+	w.shared("_w_move", [pid, p, yaw])
+	for other in w.pieces.keys():
+		if w.pieces[other].key == "door:%d" % pid:
+			var dp: Dictionary = w.pieces[other]
+			var rel: Vector3 = (dp.pos - w.pieces[pid].pos).rotated(Vector3.UP, yaw - float(w.pieces[pid].yaw))
+			w.shared("_w_move", [other, p + rel, float(dp.yaw) + yaw - float(w.pieces[pid].yaw)])
+
+
+func _w_move(pid: int, p: Vector3, yaw: float) -> void:
+	if not w.pieces.has(pid):
+		return
+	var pc: Dictionary = w.pieces[pid]
+	var was: Vector3 = pc.pos
+	pc.pos = p
+	pc.yaw = yaw
+	pc.key = key_of(pc.kind, p, yaw)
+	if pc.kind in ["floor", "wall", "window", "doorway", "stonewall", "half_wall", "railing", "palisade", "gable", "door", "gate", "iron_fence", "roof", "slope", "pillar"]:
+		_rebuild(pid)   # its footing and posts are made again for where it now stands
+	elif is_instance_valid(pc.node):
+		pc.node.global_position = p
+		pc.node.rotation.y = yaw
+		pc.node.visible = true
+	if acts(pc.kind) == "bedroll" and w.bedroll is Vector3 and (w.bedroll as Vector3).distance_to(was) < 0.5:
+		w.bedroll = p
+	w.ground_changed()
+	if pc.kind in ["floor", "wall", "window", "doorway", "stonewall"]:
+		_settle_above(p, yaw, pc.kind)
+	if moving == pid:
+		moving = -1
+
+
+func _w_move_denied(pid: int) -> void:
+	if w.pieces.has(pid) and is_instance_valid(w.pieces[pid].node):
+		w.pieces[pid].node.visible = true
+	w.hud.notify("That place is taken.")
+	w.sfx("deny", -10)
 
 
 func _rq_unbuild(by: int, pid: int) -> void:
@@ -746,20 +975,24 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "ca
 		return
 	if not WBuildStyles.STYLES.has(sty) or not WBuildStyles.takes(k):
 		sty = "camp"
-	var n := _make(k, false, 0, true, sty)
+	var up := upper(k, p, yaw)
+	var n := _make(k, false, 0, not up, sty)
 	add_child(n)
 	n.global_position = p
 	n.rotation.y = yaw
 	w.pieces[pid] = {"kind": k, "pos": p, "yaw": yaw, "hp": hp, "node": n, "key": key_of(k, p, yaw), "open": false, "name": "", "crop": "", "sown": 0.0, "style": sty}
 	w.piece_next = maxi(w.piece_next, pid + 1)
-	if k == "floor":
+	w.ground_changed()   # nothing grows or rises under it (see Wasteland.built_over)
+	if k == "floor" and not up:
 		_stilts(n, p)
+	if k in ["floor", "wall", "window", "doorway", "stonewall"]:
+		_settle_above(p, yaw, k)
 	for b in n.find_children("*", "StaticBody3D", true, false):
 		b.set_meta("piece", pid)
 	var body: StaticBody3D = n.get_meta("body")
 	match acts(k):
 		"door":
-			w.personal_interactable(body, "Open the door", func(): w.shared("_rq_door", [pid]))
+			w.personal_interactable(body, "Open the " + _door_word(k), func(): w.shared("_rq_door", [pid]))
 		"chest":
 			w.personal_interactable(body, "Open the shelf" if k == "shelf" else "Open the chest", func(): w.shared("_rq_open", [Net.me(), "p%d" % pid]))
 			# Held: put away every stack of a kind it already holds, without opening it
@@ -810,6 +1043,11 @@ func _w_piece_gone(pid: int) -> void:
 	w.sfx("crumble", -4, pc.pos)
 	pc.node.queue_free()
 	w.pieces.erase(pid)
+	w.ground_changed()
+
+
+static func _door_word(k: String) -> String:
+	return "gate" if k == "gate" else "door"
 
 
 func _rq_door(pid: int) -> void:
@@ -826,7 +1064,7 @@ func _w_door(pid: int, open: bool) -> void:
 	create_tween().tween_property(hinge, "rotation:y", 1.7 if open else 0.0, 0.4).set_trans(Tween.TRANS_SINE)
 	var body: StaticBody3D = pc.node.get_meta("body")
 	body.collision_layer = 16 if open else (1 | 16)
-	body.set_meta("prompt", "Close the door" if open else "Open the door")
+	body.set_meta("prompt", ("Close the " if open else "Open the ") + _door_word(pc.kind))
 	w.sfx("carve", -10, pc.pos, 0.7)
 
 
@@ -856,6 +1094,12 @@ func near_kind(p, k: String, r: float) -> bool:
 
 ## footing: walls carry a footing below their line, for the ground; an upper storey's walls stand on a floor and have none.
 func _make(k: String, is_ghost: bool, tier := 0, footing := true, sty := "camp") -> Node3D:
+	var made := _make_piece(k, is_ghost, tier, footing, sty)
+	made.set_meta("footed", footing)
+	return made
+
+
+func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "camp") -> Node3D:
 	var n := Node3D.new()
 	var body := StaticBody3D.new()
 	body.collision_layer = 0 if is_ghost else (1 | 16)
@@ -1404,6 +1648,24 @@ func _fitting(n: Node3D, body: StaticBody3D, k: String, is_ghost: bool) -> void:
 				if strip:
 					strip.rotation.x = -0.32
 			_part(n, body, Vector3(2.7, 0.06, 1.5), Vector3(0, 2.55, 0.5), null, is_ghost)
+		"gate":
+			# A yard gate: two posts on the edge and a braced timber leaf between, swinging on the left post
+			for x in [-1.42, 1.42]:
+				_part(n, null, Vector3(0.16, 1.7, 0.16), Vector3(x, 0.85, 0), m.darkwood, is_ghost)
+			var hinge := Node3D.new()
+			hinge.position = Vector3(-1.32, 0, 0)
+			n.add_child(hinge)
+			n.set_meta("hinge", hinge)
+			body.reparent(hinge, false)
+			_part(hinge, body, Vector3(2.62, 1.3, 0.1), Vector3(1.31, 0.75, 0), null, is_ghost)
+			for i in 7:
+				_part(hinge, null, Vector3(0.3, 1.25, 0.06), Vector3(0.2 + i * 0.37, 0.72, 0), m.wood, is_ghost)
+			for y in [0.3, 1.2]:
+				_part(hinge, null, Vector3(2.62, 0.1, 0.08), Vector3(1.31, y, 0.05), m.darkwood, is_ghost)
+			var brace := _part(hinge, null, Vector3(2.7, 0.09, 0.07), Vector3(1.31, 0.75, 0.06), m.darkwood, is_ghost)
+			if brace:
+				brace.rotation.z = 0.33
+			_part(hinge, null, Vector3(0.12, 0.12, 0.14), Vector3(2.45, 0.75, 0.1), _bound(2), is_ghost)
 		"iron_fence":
 			_part(n, body, Vector3(GRID, 0.3, 0.4), Vector3(0, 0.0, 0), m.stone, is_ghost)
 			_part(n, body, Vector3(GRID, 1.6, 0.12), Vector3(0, 0.95, 0), null, is_ghost)

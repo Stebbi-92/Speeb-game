@@ -990,6 +990,14 @@ func _piece(k: String) -> void:
 			_box(0.42, 0.18, 0.16, 0.7, wood.darkened(0.1))
 			_box(0.36, 0.14, 0.28, 0.06, wood.darkened(0.35))
 			_box(0.36, 0.84, 0.28, 0.06, wood.darkened(0.35))
+		"gate":
+			_box(0.1, 0.2, 0.08, 0.66, wood.darkened(0.35))
+			_box(0.82, 0.2, 0.08, 0.66, wood.darkened(0.35))
+			for i in 5:
+				_box(0.2 + i * 0.12, 0.3, 0.1, 0.5, wood)
+			_box(0.18, 0.34, 0.64, 0.05, wood.darkened(0.3))
+			_box(0.18, 0.72, 0.64, 0.05, wood.darkened(0.3))
+			_ln([0.2, 0.36], [0.8, 0.72], wood.darkened(0.3), 0.04)
 		"iron_fence":
 			_box(0.08, 0.8, 0.84, 0.08, stone)
 			for i in 6:
