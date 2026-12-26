@@ -212,14 +212,6 @@ const SCANS := {
 	"bloater": ["res://assets/models/foes/sack/sack_livingblob.glb", 1.1, "Armature|ArmatureAction", 0.0, Vector2(0.7, 0.0),
 		{"own_head": true, "bone_bounds": true, "tint": Color(1.0, 0.62, 0.45), "hits_k": true,
 		"hits": [["sphere", 0.52, Vector3(0, 0.56, 0)]]}],
-	# Kulshedra, the she-dragon: "European Dragon" by Nonexistent 101, wings folded as she walks. Struck along her
-	# body, neck, head, folded wings, legs and tail (measured at size 1, scaled to hers in _add_hits)
-	"kulshedra": ["res://assets/models/foes/kulshedra/dragon_european.glb", 1.9, "Walk", 2.4, Vector2(0.65, 0.75),
-		{"own_head": true, "bone": "DEF-head", "idle": "Idle Stand", "run": ["Run", 6.5], "air": "Fly", "head_k": 0.42, "tint": Color(0.85, 0.6, 0.5),
-		"bone_bounds": true, "hits_k": true, "lift": -0.015,   # her rest's lowest point is not her feet: set down to them
-		"hits": [["capsule", 0.33, Vector3(-0.33, 0.68, -0.3), Vector3(-0.33, 0.68, 1.0)], ["capsule", 0.14, Vector3(-0.38, 0.95, 1.0), Vector3(-0.43, 1.22, 1.3)],
-			["sphere", 0.15, Vector3(-0.45, 1.28, 1.4)], ["box", Vector3(1.2, 0.9, 1.1), Vector3(-0.35, 1.45, 0.25)],
-			["box", Vector3(0.7, 0.3, 1.2), Vector3(-0.33, 0.27, 0.45)], ["capsule", 0.12, Vector3(-0.2, 0.26, -0.45), Vector3(0.3, 0.22, -2.1)]]}],
 }
 static var _scan_bounds := {}
 
@@ -2029,10 +2021,10 @@ func _build_flyer(k: String) -> void:
 var _sculpt: SculptForm
 var _tick_dt := 0.0   ## the time this think covered (summed when far, slowed with the foes' time), for its legs
 const SCULPT_K := {"stalker": 1.12, "hauler": 0.82, "crawler": 1.15, "howler": 1.0, "lurker": 1.12, "lion": 0.78, "idol": 0.95,
-	"choir": 1.25, "mote": 1.6, "mite": 1.5, "aweaver": .8, "gharrow": 1.0, "uunseen": .85, "ggaunt": 1.0, "hnykur": .68}    ## each form's size to the lesser's
+	"choir": 1.25, "mote": 1.6, "mite": 1.5, "aweaver": .8, "gharrow": 1.0, "uunseen": .85, "ggaunt": 1.0, "hnykur": .68, "kkulsh": .8}    ## each form's size to the lesser's
 ## The cat-bodied kinds drawn in code, and their forms (the crawler is built in _build_spider)
 ## Kin with a form of their own in place of their kind's (the Gaunt, a lurker in its ways; the Nykur, a rusher)
-const VARIANT_SCULPT := {"gaunt": "ggaunt", "nykur": "hnykur"}
+const VARIANT_SCULPT := {"gaunt": "ggaunt", "nykur": "hnykur", "kulshedra": "kkulsh"}
 const SCULPT_OF := {"rusher": "stalker", "brute": "hauler", "howler": "howler", "lurker": "lurker", "elite": "lion", "idol": "idol"}
 var _act_t := 0.0       ## a form's own act playing out (a howler's scream, a lion's breath, an idol's hand to its face): seconds left
 var _act_total := 1.0
@@ -2077,6 +2069,7 @@ func _sculpt_tick(pace: float) -> void:
 	if _act_t > 0.0 and _pounce <= 0.0:
 		_act_t -= _tick_dt
 		_sculpt.strike = clampf(1.0 - _act_t / _act_total, 0.0, 0.999) if _act_t > 0.0 else -1.0
+	_sculpt.aloft = spec.get("wings", false) and _air_t > 0.35   # (the Kulshedra's glide)
 	if kind == "spider":
 		# Up a wall it climbs face first, its legs on the wall before it
 		var up := is_on_wall() and velocity.y > 1.0 and not is_on_floor()
