@@ -781,48 +781,15 @@ func _candle() -> void:
 
 # ------------------------------------------------------------------ its life
 
-## The city's folk: walking the ring streets (never through a house), crowding the market's stalls to buy, and a
-## few children. The stalls' keepers and their cries are WDayBook's.
+## The city's folk: the drawn roll of its terraces (WCityCrowd), about their trades' days on the ring streets, at
+## the stalls, the well, the fire and the inn, full figures near a pilgrim and a cheaper crowd beyond. The
+## stalls' keepers and their cries are WDayBook's.
+var crowd: WCityCrowd
+
+
 func _folk() -> void:
-	var rr := RandomNumberGenerator.new()
-	rr.seed = hash(k) + 5151
-	var n := 0
-	for ri in RINGS.size():
-		var rs: float = RINGS[ri]
-		var pts: Array = []
-		var m := int(TAU * rs / 6.0)
-		for i in m:
-			var a := i * TAU / m
-			var p := Vector2(cos(a), sin(a)) * rs
-			pts.append(Vector3(c.x + p.x, _ground(p), c.z + p.y))
-		for j in 9:
-			var f := WTownsfolk.new().setup(w, c, 1.0, hash(k) + 7000 + n * 131)
-			f.route = pts
-			f.route_i = (j * m / 9 + rr.randi_range(0, 3)) % m
-			f.route_slack = RING_HALF - 1.0
-			if rr.randf() < 0.18:
-				f.size = 0.72
-			add_child(f)
-			f.global_position = pts[f.route_i]
-			n += 1
-	# The market: buyers about the stalls, and hawkers among them
-	var mk: Vector2 = SQUARES["market"][0]
-	for j in 7:
-		var hp := mk + Vector2(rr.randf_range(-5, 5), rr.randf_range(-3, 3))
-		var at := Vector3(c.x + hp.x, _ground(hp), c.z + hp.y)
-		var f := WTownsfolk.new().setup(w, Vector3(c.x + mk.x, at.y, c.z + mk.y), 4.0, hash(k) + 8000 + j * 131)
-		# (the hawkers cry from behind their stalls now: WDayBook.settle; these come to buy)
-		f.book = "buyer"
-		f.town_c = c
-		add_child(f)
-		f.global_position = at
-	# A few by the chapel, the pit and the inn
-	for sk in ["chapel", "pit", "inn", "archive"]:
-		var sc: Vector2 = SQUARES[sk][0]
-		var at := Vector3(c.x + sc.x, _ground(sc), c.z + sc.y)
-		var f := WTownsfolk.new().setup(w, at + Vector3(-sc.normalized().x, 0, -sc.normalized().y) * 6.0, 2.5, hash(k) + 9000 + hash(sk) % 1000)
-		add_child(f)
-		f.global_position = f.home
+	crowd = WCityCrowd.new().setup(w, self)
+	add_child(crowd)
 
 
 ## Hens loose about the market, scattering when someone walks through them.
@@ -840,6 +807,8 @@ func _hens() -> void:
 func tick(delta: float) -> void:
 	if w.player == null:
 		return
+	if crowd:
+		crowd.tick(delta)
 	if _birds.is_empty() and w.flock:
 		_hens()
 	# The windows lit from dusk; by day only a dull glass
