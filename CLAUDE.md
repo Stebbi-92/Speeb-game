@@ -22,3 +22,6 @@ A release's notes on GitHub are the newest entry of `NEWS.txt` (`tools/release.s
 to a title line and about six one-line bullets of what a player will notice, then "Your saves carry over." Detail
 goes in `docs/wiki/Versions.md` and the PRs, not in NEWS.txt.
 
+When cutting a release, after raising the version and committing, run `bash tools/release.sh fixture` and commit
+the new `tools/fixtures/saves/v<version>/`: it is that version's save for `tools/oldsave_test.sh`.
+

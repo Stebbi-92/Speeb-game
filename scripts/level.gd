@@ -579,6 +579,7 @@ func kill_line() -> void:
 	if _voice == null:
 		_voice = AudioStreamPlayer.new()
 		_voice.volume_db = -3
+		_voice.bus = "Voices"   # Brelm's own lines answer the voices slider like everyone else's
 		add_child(_voice)
 	var i := randi() % 20
 	while i in _recent_lines:
@@ -2351,6 +2352,7 @@ func reveal(code: String, pos: Vector3, size := 3.0, descend := true, then := Ca
 	e.bob = 0.06
 	var voice := AudioStreamPlayer.new()
 	voice.stream = load("res://assets/audio/voice/%s.mp3" % code)
+	voice.bus = "Voices"
 	add_child(voice)
 	voice.play()
 	hud.show_reveal(code)

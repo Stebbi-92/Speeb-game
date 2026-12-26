@@ -22154,3 +22154,22 @@ func debug_packcatload() -> void:
 	var size_kept: bool = inv.general_size() == n
 	print("PACKCATLOAD size=%d kept_size=%s last_kept=%s scrap=%d cat_back=%s" % [n, size_kept, kept, inv.count("scrap"), placed])
 	get_tree().quit()
+
+
+## Testing aid: deleting a world from the title takes the pilgrims kept in it along, and no other world's.
+func debug_deleteworld() -> void:
+	await get_tree().create_timer(1.0).timeout
+	DirAccess.make_dir_recursive_absolute("user://wasteland")
+	Game.write_safe(world_path("zz_del"), var_to_str({"v": SAVE_FORMAT, "uid": "555"}))
+	for f in ["char_555.dat", "char_555.dat.bak", "char_5550.dat"]:
+		Game.write_safe("user://wasteland/" + f, var_to_str({"v": SAVE_FORMAT}))
+	var title: Node = load("res://scripts/title.gd").new()
+	title._delete_world("zz_del")
+	title.free()
+	var gone: bool = not FileAccess.file_exists(world_path("zz_del")) and not FileAccess.file_exists("user://wasteland/char_555.dat") \
+			and not FileAccess.file_exists("user://wasteland/char_555.dat.bak")
+	var other_kept := FileAccess.file_exists("user://wasteland/char_5550.dat")
+	for f in ["char_5550.dat", "char_5550.dat.bak", "char_555.dat.tmp", "char_5550.dat.tmp"]:
+		DirAccess.remove_absolute("user://wasteland/" + f)
+	print("DELETEWORLD gone=%s other_kept=%s" % [gone, other_kept])
+	get_tree().quit()
