@@ -21,9 +21,11 @@ func _build_settlement(k: String) -> void:
 	rr.seed = hash(k)
 	# A palisade of stakes, broken by two gates
 	var n := int(TAU * r / 0.9)
+	# (no stake where the gate's posts stand: a post 0.3 across at 0.14 from the gate's middle, a stake 0.22)
+	var post_gap := 0.14 + (0.3 + 0.22 + 0.05) / r
 	for i in n:
 		var a := TAU * i / n
-		if absf(wrapf(a - PI * 0.5, -PI, PI)) < 0.12 or absf(wrapf(a + PI * 0.5, -PI, PI)) < 0.12:
+		if absf(wrapf(a - PI * 0.5, -PI, PI)) < post_gap or absf(wrapf(a + PI * 0.5, -PI, PI)) < post_gap:
 			continue
 		var wr := town_wall_r(k, a)
 		var p := c + Vector3(cos(a) * wr, 0, sin(a) * wr)
@@ -636,7 +638,7 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 		# on the land beside the house, not at its floor's height (where it falls away, at its lowest under the thing)
 		at2.y = minf(minf(_ground_under(n, at2 + Vector3(0.4, 0, 0)), _ground_under(n, at2 - Vector3(0.4, 0, 0))),
 			minf(_ground_under(n, at2 + Vector3(0, 0, 0.4)), _ground_under(n, at2 - Vector3(0, 0, 0.4))))
-		WDress.yard(n, k, at2, rr)
+		_yard_room(n, WDress.yard(n, k, at2, rr))
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color(1.0, 0.72, 0.42) if rr.randf() < 0.7 else Color(1.0, 0.82, 0.6)
 	lamp.light_energy = 1.4 if inn else 0.9
@@ -666,8 +668,10 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 			_furnish(n, "rug", Vector3(0.3, 0.02, 0.6), rr.randf() * 0.3)
 		if rr.randf() < 0.4:
 			var sv := Vector3(flip * (W * 0.5 - 0.6), 0, D * 0.5 - 1.6 if D > 6.5 else 0.6)
-			_furnish(n, "stove", sv, -PI * 0.5 * flip)
-			WDress.kp(n, "food", "pot-stew" if rr.randf() < 0.6 else "frying-pan", sv + Vector3(0, 0.99, 0), rr.randf() * TAU, 0.8, false, Vector3.ZERO, 60.0)
+			var stove := _furnish(n, "stove", sv, -PI * 0.5 * flip)
+			var pot := "pot-stew" if rr.randf() < 0.6 else "frying-pan"
+			if stove != null:   # (on it, wherever there was room for it)
+				WDress.kp(n, "food", pot, (stove.get_parent() as Node3D).position + Vector3(0, 0.99, 0), rr.randf() * TAU, 0.8, false, Vector3.ZERO, 60.0)
 		if rr.randf() < 0.35:
 			_furnish(n, "floorlamp", Vector3(flip * (W * 0.5 - 0.5), 0, -D * 0.5 + 2.6), 0.0)
 		if Game.town_art:
@@ -1092,7 +1096,210 @@ func _furnish(n: Node3D, kind: String, pos: Vector3, yaw: float) -> StaticBody3D
 	f.position = pos
 	f.rotation.y = yaw
 	n.add_child(f)
-	return f.get_meta("body")
+	var body: StaticBody3D = f.get_meta("body")
+	if kind != "rug" and not _make_room(n, f, body, kind in ["table", "bed"]):
+		n.remove_child(f)
+		f.queue_free()
+		return null
+	return body
+
+
+## What is left out in a house's yard keeps clear of the house (its plinth, its porch, a chimney breast) and of
+## what else stands in the yard: moved out from the wall and along it until it is, or left out.
+func _yard_room(n: Node3D, it: Node3D) -> void:
+	if it == null:
+		return
+	var body: StaticBody3D = null
+	for b in it.find_children("*", "StaticBody3D", true, false):
+		body = b
+		break
+	if body == null:
+		return   # (nothing solid: a lantern on the ground, a bucket)
+	if not n.has_meta("_yard"):
+		var fr: Array = []
+		for fb in n.get_children():
+			if fb is StaticBody3D:
+				for ft in _foot_of(n, fb as StaticBody3D, true, true):
+					fr.append([ft])
+				break
+		n.set_meta("_yard", fr)
+	var laid: Array = n.get_meta("_yard")
+	var start := it.position
+	var out := Vector3(signf(start.x) if start.x != 0.0 else 1.0, 0, 0)
+	for t in [Vector3.ZERO, out * 0.25, out * 0.5, Vector3(0, 0, 0.6), Vector3(0, 0, -0.6), out * 0.5 + Vector3(0, 0, 1.2), out * 0.5 + Vector3(0, 0, -1.2), out * 0.9]:
+		it.position = start + t
+		it.position.y = minf(start.y, _ground_under(n, it.position))
+		var mine := _foot_of(n, body)
+		var clash := false
+		for o in laid:
+			if _feet_cut(mine, o):
+				clash = true
+				break
+		# (nor into what the next house has left out in its yard, nor what stands about the town)
+		var flat := feet_out(n, mine)
+		if not clash and not ground_free(flat):
+			clash = true
+		if not clash:
+			laid.append(mine)
+			ground_taken.append(flat)
+			return
+	n.remove_child(it)
+	it.queue_free()
+
+
+## What has been set down out of doors in the towns, outside the plan (a house's yard things, what stands about
+## the town): footprints in the world's own space ([outline, low, high] lists), so the next thing put down keeps
+## clear of them. Filled as the towns are built; nothing reads it after.
+var ground_taken: Array = []
+
+
+## Footprints in a node's own space, as they lie in the world's.
+static func feet_out(n: Node3D, feet: Array) -> Array:
+	var out: Array = []
+	var xf := n.global_transform if n.is_inside_tree() else n.transform
+	for f in feet:
+		var pl := PackedVector2Array()
+		for p in (f[0] as PackedVector2Array):
+			var v: Vector3 = xf * Vector3(p.x, 0, p.y)
+			pl.append(Vector2(v.x, v.z))
+		out.append([pl, float(f[1]) + xf.origin.y, float(f[2]) + xf.origin.y])
+	return out
+
+
+## Whether world-space footprints are clear of all that is set down already (the near ones only are looked at).
+func ground_free(feet: Array) -> bool:
+	if feet.is_empty():
+		return true
+	var mid: Vector2 = (feet[0][0] as PackedVector2Array)[0]
+	for o in ground_taken:
+		if not (o as Array).is_empty() and ((o[0][0] as PackedVector2Array)[0] as Vector2).distance_to(mid) < 12.0 and _feet_cut(feet, o):
+			return false
+	return true
+
+
+## The footprints of what a solid prop stands on (its bodies' boxes), in the world's own space.
+func prop_feet(it: Node3D) -> Array:
+	var out: Array = []
+	for b in it.find_children("*", "StaticBody3D", true, false):
+		out.append_array(feet_out(w, _foot_of(w, b as StaticBody3D)))
+	return out
+
+
+## Each piece of a room keeps clear of the others and of what the house itself stands inside it (its walls, a
+## stair, a chimney breast): where a piece set down would cut into one, it is slid along its wall a little at a
+## time, then out from it, and if no place near is clear it is left out (a room with one stool fewer, not a stool
+## in the bed). A table or a bed stands where it was put (what is laid on it, and the inn's beds, are put by it).
+## Returns false when the piece is to be left out.
+const ROOM_SLIDES := [0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1.0, -1.0, 1.3, -1.3]
+
+func _make_room(n: Node3D, f: Node3D, body: StaticBody3D, anchor: bool) -> bool:
+	if body == null:
+		return true
+	if not n.has_meta("_laid"):
+		n.set_meta("_laid", _house_frame(n))
+	var laid: Array = n.get_meta("_laid")
+	var start := f.position
+	var tries: Array = [Vector3.ZERO]
+	if not anchor:
+		var along := f.basis.x
+		var outw := f.basis.z
+		for d in ROOM_SLIDES:
+			tries.append(along * d)
+		for d in [0.2, 0.4]:
+			for a in [0.0, 0.25, -0.25, 0.5, -0.5]:
+				tries.append(outw * d + along * a)
+	for t in tries:
+		f.position = start + t
+		var mine := _foot_of(n, body)
+		var clash := false
+		for o in laid:
+			if _feet_cut(mine, o):
+				clash = true
+				break
+		if not clash:
+			laid.append(mine)
+			return true
+	f.position = start
+	if anchor:
+		laid.append(_foot_of(n, body))
+		return true
+	return false
+
+
+## What a house stands inside its rooms, as footprints: its own body's boxes (its kit walls, a stair, a chimney
+## breast) other than the floor it all stands on.
+func _house_frame(n: Node3D) -> Array:
+	var out: Array = []
+	for fb in n.get_children():
+		if not fb is StaticBody3D:
+			continue
+		for ft in _foot_of(n, fb as StaticBody3D, true):
+			out.append([ft])
+		break   # (the house's own body is its first)
+	return out
+
+
+## The footprints of a body's boxes in the house's own space: [[outline (PackedVector2Array), low, high], ...],
+## each a few centimetres in from the box (a piece set against a wall touches it). Where `split`, each box is its
+## own entry; else the whole is one list.
+func _foot_of(n: Node3D, b: StaticBody3D, split := false, with_floor := false) -> Array:
+	var out: Array = []
+	var inv := n.global_transform.affine_inverse() if n.is_inside_tree() else Transform3D.IDENTITY
+	for cs in b.get_children():
+		if not cs is CollisionShape3D or not ((cs as CollisionShape3D).shape is BoxShape3D or (cs as CollisionShape3D).shape is CylinderShape3D):
+			continue
+		var xf: Transform3D
+		if n.is_inside_tree():
+			xf = inv * (cs as CollisionShape3D).global_transform
+		else:
+			xf = Transform3D.IDENTITY
+			var q: Node3D = cs
+			while q != null and q != n:
+				xf = q.transform * xf
+				q = q.get_parent() as Node3D
+		var sh: Shape3D = (cs as CollisionShape3D).shape
+		var corners: Array = []
+		if sh is BoxShape3D:
+			var h := (sh as BoxShape3D).size * 0.5 - Vector3.ONE * 0.03
+			if h.x <= 0.0 or h.y <= 0.0 or h.z <= 0.0:
+				continue
+			for c in 8:
+				corners.append(Vector3(h.x * (1 if c & 1 else -1), h.y * (1 if c & 2 else -1), h.z * (1 if c & 4 else -1)))
+		else:
+			# a round thing (a tent's wall, a post) as eight sides about it
+			var r := (sh as CylinderShape3D).radius - 0.03
+			var hh := (sh as CylinderShape3D).height * 0.5 - 0.03
+			for c in 16:
+				var a := TAU * (c % 8) / 8.0
+				corners.append(Vector3(cos(a) * r, hh if c >= 8 else -hh, sin(a) * r))
+		var pts := PackedVector2Array()
+		var lo := INF
+		var hi := -INF
+		for c3 in corners:
+			var v: Vector3 = xf * (c3 as Vector3)
+			pts.append(Vector2(v.x, v.z))
+			lo = minf(lo, v.y)
+			hi = maxf(hi, v.y)
+		if split and hi < 0.08 and not with_floor:
+			continue   # (the floor, and the plinth under it)
+		out.append([Geometry2D.convex_hull(pts), lo, hi])
+	return out
+
+
+## Whether two pieces' footprints cut into one another (both lists of [outline, low, high]).
+static func _feet_cut(a: Array, b: Array) -> bool:
+	for x in a:
+		for y in b:
+			if minf(float(x[2]), float(y[2])) - maxf(float(x[1]), float(y[1])) < 0.03:
+				continue
+			for cut in Geometry2D.intersect_polygons(x[0], y[0]):
+				var area := 0.0
+				var pl: PackedVector2Array = cut
+				for i in pl.size():
+					area += pl[i].cross(pl[(i + 1) % pl.size()])
+				if absf(area) * 0.5 > 0.004:
+					return true
+	return false
 
 
 ## The inn's room: tables and chairs before the door, a counter at one end, and beds at the back.
@@ -1112,22 +1319,26 @@ func _inn_inside(k: String, n: Node3D, W: float, D: float) -> void:
 	if WTownKit.ROUND.has(k) and n.has_meta("inn_sign"):
 		_tent_inn_inside(k, n, W, D, ir)
 		return
+	var talk: StaticBody3D = null   # (the first table is where the talk of the road is had)
 	for x in [-2.3, 0.8]:
-		_furnish(n, "table", Vector3(x, 0, 0.9), 0.0)
+		var tb := _furnish(n, "table", Vector3(x, 0, 0.9), 0.0)
+		if talk == null:
+			talk = tb
 		WDress.table_top(n, Vector3(x, 0.76, 0.9), 0.0, ir)
 		_furnish(n, "chair", Vector3(x - 0.2, 0, 0.1), PI)
 		_furnish(n, "chair", Vector3(x + 0.6, 0, 1.8), 0.0)
 	_furnish(n, "stove", Vector3(W * 0.5 - 0.7, 0, 1.6), -PI * 0.5)
 	_furnish(n, "rug", Vector3(-0.8, 0.02, -0.6), 0.0)
 	# The counter: hot meals and the talk of the road
-	var counter := _furnish(n, "table", Vector3(W * 0.5 - 1.2, 0, -0.2), PI * 0.5)
-	WDress.table_top(n, Vector3(W * 0.5 - 1.2, 0.76, -0.2), PI * 0.5, ir, 1)
-	WDress.kp(n, "food", "barrel", Vector3(W * 0.5 - 0.45, 0, -1.6), 0.0, 1.2, true, Vector3.ZERO, 60.0)
-	WDress.kp(n, "food", "barrel", Vector3(W * 0.5 - 0.45, 0, -0.7), 0.4, 1.2, true, Vector3.ZERO, 60.0)
+	# (room behind it for its keeper, between it and the wall)
+	var counter := _furnish(n, "table", Vector3(W * 0.5 - 1.4, 0, -0.2), PI * 0.5)
+	WDress.table_top(n, Vector3(W * 0.5 - 1.4, 0.76, -0.2), PI * 0.5, ir, 1)
+	# (its barrels behind its far end, against the wall, clear of the counter and of one another)
+	WDress.kp(n, "food", "barrel", Vector3(W * 0.5 - 0.45, 0, -2.2), 0.0, 1.2, true, Vector3.ZERO, 60.0)
+	WDress.kp(n, "food", "barrel", Vector3(W * 0.5 - 0.45, 0, -1.35), 0.4, 1.2, true, Vector3.ZERO, 60.0)
 	w.personal_interactable(counter, "Buy a hot meal (6 salt)", func(): w.town_people.inn_meal())
 	# Where its keeper stands, behind the counter, and where a drinker stands among the tables (WDayBook)
-	_note_inn(k, n, Vector3(W * 0.5 - 0.55, 0, 0.45), Vector3(-0.75, 0, 0.9), -PI * 0.5)
-	var talk := _furnish(n, "table", Vector3(-2.3, 0, 0.9), 0.0)
+	_note_inn(k, n, Vector3(W * 0.5 - 0.5, 0, 0.45), Vector3(-0.75, 0, 0.9), -PI * 0.5)
 	w.personal_interactable(talk, "Listen to the talk", func(): w.town_people.inn_talk(k))
 	for x in [-W * 0.5 + 1.0, -W * 0.5 + 3.2]:
 		var bed := _furnish(n, "bed", Vector3(x, up, -D * 0.5 + 1.2), 0.0)
@@ -1144,17 +1355,19 @@ func _inn_inside(k: String, n: Node3D, W: float, D: float) -> void:
 func _tent_inn_inside(k: String, n: Node3D, W: float, D: float, ir: RandomNumberGenerator) -> void:
 	_furnish(n, "stove", Vector3(0.0, 0, -0.2), 0.0)
 	_furnish(n, "rug", Vector3(-0.4, 0.02, 0.5), 0.2)
+	var talk: StaticBody3D = null   # (the first table is where the talk of the road is had)
 	for t in [Vector2(-2.2, 1.0), Vector2(1.6, 1.3)]:
-		_furnish(n, "table", Vector3(t.x, 0, t.y), 0.0)
+		var tb := _furnish(n, "table", Vector3(t.x, 0, t.y), 0.0)
+		if talk == null:
+			talk = tb
 		WDress.table_top(n, Vector3(t.x, 0.76, t.y), 0.0, ir)
-		_furnish(n, "chair", Vector3(t.x - 0.2, 0, t.y - 0.8), PI)
+		_furnish(n, "chair", Vector3(t.x - 0.2, 0, t.y + 0.8), 0.0)   # (on the door's side: the beds lie behind)
 	var counter := _furnish(n, "table", Vector3(3.0, 0, -0.5), PI * 0.5)
 	WDress.table_top(n, Vector3(3.0, 0.76, -0.5), PI * 0.5, ir, 1)
-	WDress.kp(n, "food", "barrel", Vector3(2.5, 0, -1.9), 0.0, 1.2, true, Vector3.ZERO, 60.0)
-	WDress.kp(n, "food", "barrel", Vector3(1.7, 0, -2.3), 0.4, 1.2, true, Vector3.ZERO, 60.0)
+	WDress.kp(n, "food", "barrel", Vector3(2.6, 0, -1.9), 0.0, 1.2, true, Vector3.ZERO, 60.0)
+	WDress.kp(n, "food", "barrel", Vector3(1.6, 0, -2.45), 0.4, 1.2, true, Vector3.ZERO, 60.0)
 	w.personal_interactable(counter, "Buy a hot meal (6 salt)", func(): w.town_people.inn_meal())
 	_note_inn(k, n, Vector3(3.6, 0, -0.5), Vector3(-0.4, 0, 1.7), PI)
-	var talk := _furnish(n, "table", Vector3(-2.2, 0, 1.0), 0.0)
 	w.personal_interactable(talk, "Listen to the talk", func(): w.town_people.inn_talk(k))
 	for bp in [Vector3(-2.9, 0, -0.4), Vector3(-0.7, 0, -2.0)]:
 		var bed := _furnish(n, "bed", bp, PI * 0.5)
@@ -1264,6 +1477,7 @@ func _build_city(k: String, c: Vector3) -> void:
 		var lo := minf(w.terrain.height_at(p.x, p.z), w.terrain.height_at(p.x + sin(a) * 2.0, p.z - cos(a) * 2.0))
 		var blk := w.box(Vector3(p.x, lo + CITY_WALL_H * 0.5 - 0.8, p.z), Vector3(1.4, CITY_WALL_H + 1.6, seg + 0.15), stone, true)
 		blk.rotation.y = -a
+		blk.set_meta("joined", true)   # (each stretch runs a little into the next and into its towers: no seam shows)
 		# Its battlements
 		for s2 in [-1.0, 1.0]:
 			var mp: Vector3 = p + Vector3(cos(a), 0, sin(a)) * 0.45 + Vector3(-sin(a), 0, cos(a)) * s2 * seg * 0.25
@@ -1273,7 +1487,7 @@ func _build_city(k: String, c: Vector3) -> void:
 		var a := i * TAU / 12.0 + TAU / 24.0
 		var p := c + Vector3(cos(a) * R, 0, sin(a) * R)
 		p.y = w.terrain.height_at(p.x, p.z)
-		w.cyl(p + Vector3(0, CITY_WALL_H * 0.75, 0), 2.4, CITY_WALL_H * 1.5 + 1.0, stone, true, 2.2, 10)
+		w.cyl(p + Vector3(0, CITY_WALL_H * 0.75, 0), 2.4, CITY_WALL_H * 1.5 + 1.0, stone, true, 2.2, 10).set_meta("joined", true)
 		w.cyl(p + Vector3(0, CITY_WALL_H * 1.5 + 2.2, 0), 2.8, 2.6, w.mat(Color(0.34, 0.32, 0.33), 1.0, 0.2), false, 0.15, 10)
 	# The great gates: oak leaves, open by day, shut at the dusk bell
 	var leaves: Array = w.town_roads.gates.get(k, [])
@@ -1293,12 +1507,13 @@ func _build_city(k: String, c: Vector3) -> void:
 		leaves.append({"leaf": leaf, "body": lb, "knock": knock, "outer": true})
 		for side in [-1.0, 1.0]:
 			var tp := gp + Vector3(side * (CITY_GATE_W * 0.5 + 1.6), 0, 0)
-			w.cyl(tp + Vector3(0, CITY_WALL_H * 0.8, 0), 1.6, CITY_WALL_H * 1.6, stone, true, 1.4, 8)
+			w.cyl(tp + Vector3(0, CITY_WALL_H * 0.8, 0), 1.6, CITY_WALL_H * 1.6, stone, true, 1.4, 8).set_meta("joined", true)
 			w.sphere(tp + Vector3(0, CITY_WALL_H * 1.6 + 0.3, 0), 0.3, w._m.ember)
 			w.omni(tp + Vector3(0, CITY_WALL_H * 1.6, 0), Color(1.0, 0.65, 0.35), 1.6, 16.0)
 		# The arch over the gate, high enough for a cart and its load
 		var arch := w.box(gp + Vector3(0, CITY_WALL_H + 0.6, 0), Vector3(CITY_GATE_W + 1.2, 2.0, 1.8), stone, true)
 		arch.rotation.y = -ga + PI * 0.5
+		arch.set_meta("joined", true)   # (its ends in the gate's towers)
 	w.town_roads.gates[k] = leaves
 	# The quarters: what is entered or used
 	for b in _city_plan(k):

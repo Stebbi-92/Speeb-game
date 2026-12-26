@@ -1245,8 +1245,10 @@ static func hesk_inside(w, n: Node3D, W: float, D: float, rr: RandomNumberGenera
 	if rr.randf() < 0.6:
 		w._furnish(n, "chair", Vector3(tx + s * 0.9, 0, tz), -PI * 0.5 * s)
 	var sv := Vector3(s * (W * 0.5 - 0.6), 0, zf + 0.5)   # under the stair's head, out of the door's way
-	w._furnish(n, "stove", sv, -PI * 0.5 * s)
-	WDress.kp(n, "food", "pot-stew" if rr.randf() < 0.6 else "frying-pan", sv + Vector3(0, 0.99, 0), rr.randf() * TAU, 0.8, false, Vector3.ZERO, 60.0)
+	var stove: StaticBody3D = w._furnish(n, "stove", sv, -PI * 0.5 * s)
+	var pot := "pot-stew" if rr.randf() < 0.6 else "frying-pan"
+	if stove != null:   # (on it, wherever there was room for it)
+		WDress.kp(n, "food", pot, (stove.get_parent() as Node3D).position + Vector3(0, 0.99, 0), rr.randf() * TAU, 0.8, false, Vector3.ZERO, 60.0)
 	if D > 7.0:
 		w._furnish(n, "shelf", Vector3(-s * (W * 0.5 - 0.6), 0, zf + 0.9), PI * 0.5 * -s)
 	if rr.randf() < 0.7:

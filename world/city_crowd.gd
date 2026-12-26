@@ -341,6 +341,8 @@ func tick(delta: float) -> void:
 				near_n += 1
 				continue
 		_show(p, d < MID)
+	if _frame % 2 == 0:
+		_apart()
 	cost_us = Time.get_ticks_usec() - t0
 	if WPerf.on:
 		WPerf.took_over("crowd", t0, 99.0)
@@ -431,7 +433,7 @@ func _route(a: Vector3, b: Vector3) -> PackedVector3Array:
 	var r2 := _street_r(rb)
 	if pa.distance_to(pb) < 12.0:
 		out.append(pb)
-		return _world(out)
+		return _round(_world(out))
 	if r1 == r2 and r1 > 0.0:
 		out.append(Vector2(cos(aa), sin(aa)) * r1)
 		_arc(out, r1, aa, ab)
@@ -455,7 +457,27 @@ func _route(a: Vector3, b: Vector3) -> PackedVector3Array:
 		if r2 > 0.0:
 			_arc(out, r2, best, ab)
 	out.append(pb)
-	return _world(out)
+	return _round(_world(out))
+
+
+## A way round what stands across it, where the city's walk grid knows the ground (WWalkGrid): a stall, a cart,
+## a well in a square, the inner ward's market about the hearth. Elsewhere the streets themselves are the way.
+func _round(path: PackedVector3Array) -> PackedVector3Array:
+	if not WPlaces.SETTLEMENTS.has(k) or path.size() < 2:
+		return path
+	var g := WWalkGrid.of(w, k)
+	var out := PackedVector3Array([path[0]])
+	for i in range(1, path.size()):
+		var a := out[out.size() - 1]
+		var b := path[i]
+		if WWalkGrid.known(g, a) and WWalkGrid.known(g, b) and not WWalkGrid.line_open(g, a, b):
+			for q in WWalkGrid.way(g, a, b):
+				out.append(q)
+			if out[out.size() - 1] != b:
+				out.append(b)
+		else:
+			out.append(b)
+	return out
 
 
 ## The street a point (that far from the middle) is on or opens onto: a ring street, the lane, or 0 for the
@@ -597,7 +619,12 @@ func _show(p: Dictionary, seen: bool) -> void:
 		baked_n += 1
 	mi.visible = true
 	mid_n += 1
-	mi.global_transform = Transform3D(Basis(Vector3.UP, float(p.yaw)).scaled(Vector3.ONE * float(p.size)), p.pos)
+	var at: Vector3 = p.pos
+	var sep: Vector3 = p.get("sep", Vector3.ZERO)
+	if sep != Vector3.ZERO:
+		at += sep
+		at.y = w.terrain.height_at(at.x, at.z)
+	mi.global_transform = Transform3D(Basis(Vector3.UP, float(p.yaw)).scaled(Vector3.ONE * float(p.size)), at)
 	var act: String = p.act if p.state == "at" else ""
 	var pose := Vector4(1.0 if p.moving else 0.0, 1.0 if act == "sit" else 0.0, float(p.speed) * 5.5, float(p.phase))
 	if pose != p.get("pose"):
@@ -605,6 +632,65 @@ func _show(p: Dictionary, seen: bool) -> void:
 		mi.set_instance_shader_parameter("pose", pose)
 		var ar: Array = ARM.get(act, [0.0, 0.0, 0.0, 1.0])
 		mi.set_instance_shader_parameter("arm", Vector4(ar[0], ar[1], ar[2], ar[3]))
+
+
+## Those of the crowd seen from afar keep a body's width from one another: where two days bring two to one spot
+## (a stall's front, the ring at the fire) or two walk the same line of a street, each is drawn a little aside
+## (`sep`, eased in and out, never onto shut ground: WWalkGrid), while where they are by the clock is unchanged.
+## Every other frame, by cells of a metre, so it costs a few lookups a person.
+const APART := 0.62
+
+func _apart() -> void:
+	var cells := {}
+	var shown: Array = []
+	for p in roll:
+		if p.state == "hidden" or p.node != null or p.mi == null or not (p.mi as Node3D).visible:
+			continue
+		var at: Vector3 = (p.pos as Vector3) + (p.get("sep", Vector3.ZERO) as Vector3)
+		var key := Vector2i(floori(at.x), floori(at.z))
+		if not cells.has(key):
+			cells[key] = []
+		cells[key].append([p, at])
+		shown.append(p)
+	# and the townspeople drawn near (the crowd's, the written residents, the folk), who stand where they stand
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		var fp: Vector3 = (f as Node3D).global_position
+		if (f as Node3D).visible and absf(fp.x - c.x) < MID and absf(fp.z - c.z) < MID:
+			var key := Vector2i(floori(fp.x), floori(fp.z))
+			if not cells.has(key):
+				cells[key] = []
+			cells[key].append([f, fp])
+	var g: Dictionary = WWalkGrid.of(w, k) if WPlaces.SETTLEMENTS.has(k) else {}
+	for p in shown:
+		var at: Vector3 = (p.pos as Vector3) + (p.get("sep", Vector3.ZERO) as Vector3)
+		var key := Vector2i(floori(at.x), floori(at.z))
+		var push := Vector3.ZERO
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				for oe in cells.get(key + Vector2i(dx, dz), []):
+					if oe[0] is Dictionary and is_same(oe[0], p):
+						continue
+					var op: Vector3 = oe[1]
+					var v := Vector3(at.x - op.x, 0, at.z - op.z)
+					var l := v.length()
+					if l < APART:
+						if l < 0.01:
+							# (on the very same spot: apart by who they are, the same way on every machine)
+							v = Vector3(1, 0, 0).rotated(Vector3.UP, float(posmod(int(p.seed), 628)) / 100.0)
+							l = 0.01
+						push += v / l * (APART - l)
+		var base: Vector3 = p.pos
+		var want := ((p.get("sep", Vector3.ZERO) as Vector3) + push * 0.8).limit_length(0.9)
+		at = base
+		if not g.is_empty() and WWalkGrid.known(g, at) and not WWalkGrid.open_at(g, at):
+			# (their day has them where something stands, chosen before the grid knew the ground: drawn beside it)
+			var to := WWalkGrid.nearest_open(g, at, 2.5)
+			want = Vector3(to.x - at.x, 0, to.z - at.z) if to != Vector3.INF else Vector3.ZERO
+		elif want != Vector3.ZERO and not g.is_empty() and not WWalkGrid.open_at(g, at + want):
+			want = Vector3.ZERO
+		elif push == Vector3.ZERO:
+			want *= 0.9   # (no one near: back toward where the day has them)
+		p.sep = (p.get("sep", Vector3.ZERO) as Vector3).lerp(want, 0.35)
 
 
 # ------------------------------------------------------------------ near: a full townsperson
@@ -631,7 +717,7 @@ func _promote(p: Dictionary) -> void:
 		f._greet_day = int(mem.greet)
 		f._asked = bool(mem.asked)
 	city.add_child(f)
-	f.global_position = p.pos
+	f.global_position = (p.pos as Vector3) + (p.get("sep", Vector3.ZERO) as Vector3)
 	f.rotation.y = float(p.yaw)
 	p.node = f
 	if p.mi != null:

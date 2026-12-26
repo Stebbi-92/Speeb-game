@@ -785,7 +785,9 @@ static func town(w, k: String, c: Vector3, r: float, plan: Array, folk: Array) -
 				continue
 			taken.append(off)
 			tents += 1
+			var kids0 := n.get_child_count()
 			tent(w, n, Vector3(off.x, w.terrain.height_at(c.x + off.x, c.z + off.y) - c.y, off.y), atan2(-off.x, -off.y), rr)
+			_set_down(w, n, kids0)
 	if k == "cinderwick":
 		# What the town makes, out where it is made (art bible, Places): salt pans drying in the sun, heaps of
 		# salt raked out of them, the sacks it goes away in
@@ -799,7 +801,9 @@ static func town(w, k: String, c: Vector3, r: float, plan: Array, folk: Array) -
 				continue
 			taken.append(off)
 			pans += 1
+			var kids0 := n.get_child_count()
 			brine_pan(w, n, Vector3(off.x, w.terrain.height_at(c.x + off.x, c.z + off.y) - c.y, off.y), atan2(-off.x, -off.y), rr)
+			_set_down(w, n, kids0)
 	# Washing hung out between two posts: a town without it looks like a set (art bible, Places)
 	var lines := 0
 	for t in 80:
@@ -833,7 +837,18 @@ static func town(w, k: String, c: Vector3, r: float, plan: Array, folk: Array) -
 			put += 1
 			var at := Vector3(off.x, w.terrain.height_at(c.x + off.x, c.z + off.y) - c.y, off.y)
 			var face := atan2(-off.x, -off.y)
-			kp(n, it[0], it[1], at, face + rr.randf_range(-0.4, 0.4), it[2], it[3])
+			var put_it := kp(n, it[0], it[1], at, face + rr.randf_range(-0.4, 0.4), it[2], it[3])
+			if it[3]:
+				# as it is drawn (a cart is longer than the round reach it was given), clear of what is set down
+				var ft: Array = w.town_build.prop_feet(put_it)
+				if not w.town_build.ground_free(ft):
+					n.remove_child(put_it)
+					put_it.queue_free()
+					taken.pop_back()
+					put -= 1
+					continue
+				if not ft.is_empty():
+					w.town_build.ground_taken.append(ft)
 			if it[1] in ["lantern", "lightpost-single", "fire-basket"]:
 				var l := OmniLight3D.new()
 				l.light_color = Color(1.0, 0.66, 0.36)
@@ -860,14 +875,24 @@ static func town(w, k: String, c: Vector3, r: float, plan: Array, folk: Array) -
 			kp(n, "town", banner, p + Vector3(0, 0, -g * 0.35), PI * 0.5, 2.6)
 
 
+## What was just put up about a town (the children of n from i0 on) taken as ground no later thing is set into.
+static func _set_down(w, n: Node3D, i0: int) -> void:
+	for i in range(i0, n.get_child_count()):
+		var ch := n.get_child(i)
+		if ch is Node3D:
+			var ft: Array = w.town_build.prop_feet(ch)
+			if not ft.is_empty():
+				w.town_build.ground_taken.append(ft)
+
+
 ## What a house keeps in its yard, from its town's own things.
-static func yard(n: Node3D, k: String, at: Vector3, rr: RandomNumberGenerator) -> void:
+static func yard(n: Node3D, k: String, at: Vector3, rr: RandomNumberGenerator) -> Node3D:
 	var look: Dictionary = TOWN_LOOK.get(k, TOWN_LOOK.cinderwick)
 	var list: Array = look.wall + [["scan", "barrel_03", 1.05, true], ["scan", "old_military_crate", 1.3, true]]
 	var it: Array = list[rr.randi() % list.size()]
 	if it[1] in ["cart", "cart-high", "boat-row-small", "wall-half", "stairs-stone", "lightpost-single", "rocks-large"]:
 		it = ["scan", "barrel_03", 1.05, true]
-	kp(n, it[0], it[1], at, rr.randf() * TAU, it[2], it[3])
+	return kp(n, it[0], it[1], at, rr.randf() * TAU, it[2], it[3])
 
 
 ## A meal or a day's work on a table top (y is the top), different on each.
