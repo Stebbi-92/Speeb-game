@@ -358,6 +358,9 @@ func _last_world() -> String:
 
 
 func _play_world(slot: String, seed_text := "") -> void:
+	if Wasteland.world_newer(slot):   # left as it is till this Brelm is updated (the waste would refuse it too)
+		_hint_text(Wasteland.describe(slot))
+		return
 	Game.world_slot = slot
 	Game.new_world_seed = 0
 	var t := seed_text.strip_edges()
@@ -438,7 +441,8 @@ func _world_card(slot: String) -> Control:
 		row.add_child(seed_e)
 		row.add_child(_btn("Settings", func(): hud.show_rules(rules[0], true, func(r): rules[0] = r, true), 18))
 	else:
-		row.add_child(_btn("Walk", func(): _play_world(slot), 20))
+		if not Wasteland.world_newer(slot):   # (a newer Brelm's world: only kept, exported or deleted here)
+			row.add_child(_btn("Walk", func(): _play_world(slot), 20))
 		row.add_child(_btn("Export", func(): _export_world(slot), 18))
 		row.add_child(_btn("Delete", func():
 			hud.ask("Delete %s for good?" % Wasteland.world_name(slot), "Delete", func(): _delete_world(slot); _show_waste()), 18))
@@ -472,6 +476,13 @@ func _export_world(slot: String) -> void:
 
 
 func _delete_world(slot: String) -> void:
+	# The pilgrims kept in it go too (Stefan, 26 December 2026): nothing could reach them once the world was gone
+	var d = Game.read_var_safe(Wasteland.world_path(slot))
+	var uid: String = str(d.get("uid", "")) if d is Dictionary else ""
+	if uid != "":
+		for f in DirAccess.get_files_at("user://wasteland"):
+			if f.begins_with("char_%s." % uid):
+				DirAccess.remove_absolute("user://wasteland/" + f)
 	Wasteland.set_world_name(slot, "")
 	for ext in ["", ".bak", ".tmp", ".damaged", ".bak.damaged", ".tmp.damaged"]:
 		DirAccess.remove_absolute(Wasteland.world_path(slot) + ext)
@@ -550,7 +561,7 @@ func _vname() -> String:
 
 
 func _update_pressed() -> void:
-	if Updater.staged != "" or Updater.reinstall_ready != "":
+	if Updater.staged != "" or Updater.reinstall_ready != "" or Updater.mended:
 		Updater.restart()
 	elif Updater.can_reinstall:
 		_upd_btn.disabled = true
@@ -567,12 +578,15 @@ func _update_pressed() -> void:
 func _update_progress(done: int, total: int) -> void:
 	if is_instance_valid(_upd_text):
 		_upd_text.text = "Fetching... %d%%" % int(100.0 * done / maxi(total, 1))
+		_upd_text.visible = true   # missing game files fetched again show here too (Updater.mend_missing)
 
 
 func _update_done(ok: bool, message: String) -> void:
 	if not is_instance_valid(_upd_text):
 		return
 	_upd_text.text = message
+	_upd_text.visible = true
+	_upd_btn.visible = true
 	_upd_btn.disabled = false
 	if ok:
 		_upd_btn.text = "Restart now"
