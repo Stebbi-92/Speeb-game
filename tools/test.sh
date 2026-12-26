@@ -290,6 +290,7 @@ check damaged  debug_damaged  "DAMAGED tmp_first=true unread=true moved=true kep
 check arbitrage debug_arbitrage "ARBITRAGE none=true"
 check recipes   sh:recipe_check.sh "RECIPECHECK ok=true"
 check smelt     debug_smelt    "SMELT open_first=true recipes=true ore=true away=true where=Furnace built=true near=true charcoal=2 one=true smith=true spends=true kiln=true" "SMELT ui chest=true panel=true short=true started=true early=true ready=true took=true busy=true bar=true stop=true rows=5"
+check recycle   debug_recycle  "RECYCLE kinds=true fair=true bench=true furnace=true away=true broke=true offered=true tossed=true errand=true"
 check toasts    debug_toasts   "TOASTS merged=true all_seen=true"
 check satchelage debug_satchelage "SATCHELAGE made=5 saved_day=true old_gone=true grave=true near=true fresh=true"
 check dropin    debug_dropin   "DROPIN plain=0 four=4 tier=2 revolver=true mg=true machete=true shells=48"

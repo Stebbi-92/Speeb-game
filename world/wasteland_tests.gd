@@ -19553,3 +19553,79 @@ func debug_formhits() -> void:
 	print("FORMHITS tried=%d missed=%s" % [n, ",".join(missed) if missed.size() > 0 else "none"])
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit()
+
+
+## Old gear (0.43): broken down at a workbench for half its makings (smelted iron back as scrap), melted down at
+## a furnace (the iron back as it went in), and anything but an errand thrown away for good, on a second click.
+func debug_recycle() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	ui.debug_bench = false
+	# What breaks down, and what does not
+	var kinds_ok: bool = not Items.makings("pick").is_empty() and not Items.makings("iron_helm").is_empty() \
+		and Items.makings("stew").is_empty() and Items.makings("bar_iron").is_empty() and Items.makings("red_ore").is_empty()
+	# Half the makings, rounded down: never more than went in
+	var fair := true
+	for id in ["pick", "hatchet", "prybar", "hood", "iron_helm", "salt_plate", "clockwork", "lighter"]:
+		var m := Items.makings(id)
+		if m.is_empty():
+			continue
+		var put := 0
+		for k in m.cost:
+			put += int(m.cost[k])
+		for fz in [false, true]:
+			var back := 0
+			for b in Items.break_yield(id, 1, fz):
+				back += int(b[1])
+			if back <= 0 or back > put:
+				fair = false
+	var bench_pick: Array = Items.break_yield("pick", 1, false)    # wood 4, bar iron 2 -> 2 wood, 1 scrap
+	var furn_pick: Array = Items.break_yield("pick", 1, true)      # -> 2 wood, 1 bar iron
+	var bench_ok: bool = bench_pick == [["wood", 2], ["scrap", 1]]
+	var furn_ok: bool = furn_pick == [["wood", 2], ["bar_iron", 1]]
+	# Away from a bench and a furnace: the pack says where, and breaking does nothing
+	for i in inv.slots.size():
+		inv.slots[i] = null
+	inv.add("pick", 1)
+	inv.add("iron_helm", 1)
+	inv.add("scrap", 5)
+	ui.open_inventory("pack")
+	await get_tree().create_timer(0.3).timeout
+	var at := func(id: String) -> int:
+		for i in inv.slots.size():
+			if inv.slots[i] != null and inv.slots[i].id == id:
+				return i
+		return -1
+	ui._break_down(at.call("pick"), 1)
+	var away_ok: bool = inv.count("pick") == 1 and inv.count("wood") == 0
+	# At the playtest bench (a bench and a furnace both): the pick melts down, its iron back as bar iron
+	ui.debug_bench = true
+	var wood0 := inv.count("wood")
+	var bar0 := inv.count("bar_iron")
+	ui._break_down(at.call("pick"), 1)
+	var broke: bool = inv.count("pick") == 0 and inv.count("wood") == wood0 + 2 and inv.count("bar_iron") == bar0 + 1
+	# The pack screen offers it, and throwing away waits for the second click
+	ui._sel = at.call("iron_helm")
+	ui._redraw_now()
+	var offered := false
+	var toss_btn: Button = null
+	for b in ui._panel.find_children("*", "Button", true, false):
+		if str(b.text).begins_with("Melt down") or str(b.text).begins_with("Break down"):
+			offered = true
+		if str(b.text) == "Throw away":
+			toss_btn = b
+	var helm_i: int = at.call("iron_helm")
+	var tossed := false
+	if toss_btn != null:
+		toss_btn.pressed.emit()
+		await get_tree().create_timer(0.1).timeout
+		var still: bool = inv.count("iron_helm") == 1
+		ui._toss(helm_i, 1)
+		tossed = still and inv.count("iron_helm") == 0
+	# Errands cannot be thrown away
+	inv.add("ketil_letter", 1)
+	ui._toss(at.call("ketil_letter"), 1)
+	var errand_kept: bool = inv.count("ketil_letter") == 1
+	print("RECYCLE kinds=%s fair=%s bench=%s furnace=%s away=%s broke=%s offered=%s tossed=%s errand=%s" % [kinds_ok, fair, bench_ok, furn_ok, away_ok, broke, offered, tossed, errand_kept])
+	ui.debug_bench = false
+	get_tree().quit()

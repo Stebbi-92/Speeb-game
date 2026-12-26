@@ -316,6 +316,14 @@ Iron that comes out of the ground must be smelted before it can be worked, and w
 - **Cargo:** ore is cargo, like red iron, and does not pass a waystone.
 - **Older saves:** iron, steel and arms already carried or stored stay as they are and spend as before.
 
+### Old gear: breaking down and throwing away (0.43)
+
+Old or unused things need not be carried forever (Stefan, 25 December).
+
+- **Breaking down:** made gear (tools, clothing, gun fittings, boats, lighters, cigarette cases and clockwork) can be taken apart at a workbench for half of what it was made from, rounded down, and never nothing. Food, medicine, smokes, materials and found things do not break down: they are sold or thrown away.
+- **Melting down:** at a furnace the same gear melts down, and its bar iron, red iron, ice iron and tempered steel come back as they went in. At a workbench each piece of smelted iron comes back as one scrap.
+- **Throwing away:** anything in the pack but an errand can be thrown away for good. The pack asks for a second click first. Dropping still leaves a satchel on the ground.
+
 ### Great ones and the trophy hall
 
 In Monster Hunter, every hunt changes your kit. In Brelm, every great one now leaves something lasting as well as its trophy:
