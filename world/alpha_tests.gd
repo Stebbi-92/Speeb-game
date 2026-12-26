@@ -665,7 +665,9 @@ func alpha_ears() -> void:
 		gm.spec = gm.spec.duplicate()
 		gm.spec["pellets"] = 6
 		gm._shoot_at(w.player, 3.0)
-	_check("foe_firearm_counts", gm != null and ears.dose > 0.5, "dose=%.2f" % ears.dose)
+	# (with the code-made shots the dose is the level at the ear: one 12-gauge shot 3 m off, about 150 dB, is a
+	# small part of what rings them)
+	_check("foe_firearm_counts", gm != null and ears.dose > (0.1 if Game.sim_shots else 0.5), "dose=%.2f" % ears.dose)
 	if gm:
 		gm.die(false)
 	# With ringing turned off in Settings the same shots never ring, and a ringing already begun stops
