@@ -25,12 +25,13 @@ LEVEL = {
     "beam": -8.8, "censer": -18.0, "chitter": -16.5, "critter_1": -8.9, "critter_2": -8.0, "drink": -8.8,
     "grapple": -14.5, "lantern": -17.0, "relic": -13.5, "skitter": -19.0, "spider_hiss": -13.1,
     "unseen_breath": -14.0, "unseen_call": -8.8, "unseen_click": -20.0, "unseen_scream": -8.2,
-    "step": -20.2, "shell": -26.0,
+    "step": -20.2, "shell": -26.0, "horse_engine": -12.6, "whistle_1": -8.0, "whistle_2": -8.0, "whistle_3": -8.0,
 }
 # (a few very quiet ones are lifted by 2-6 dB: they were hard to hear at all; the audit's "quiet ones" note)
 
 SOUNDS = {}   # name -> (function, ogg?)
-ONE_SHOT_OGG = {"choir", "unseen_call", "unseen_breath", "unseen_click", "unseen_scream", "horror_deep"}   # the rest of the oggs are loops
+LOOP_WAV = {"horse_engine"}   # loops kept as .wav: the game sets their pitch every frame, and their import loops them
+ONE_SHOT_OGG = {"whistle_1", "whistle_2", "whistle_3", "choir", "unseen_call", "unseen_breath", "unseen_click", "unseen_scream", "horror_deep"}   # the rest of the oggs are loops
 
 
 def sound(name, ogg=False):
@@ -841,6 +842,94 @@ def shell():
     return width(fade(out, 0.0005, 0.05), 0.3, 0.0004)
 
 
+@sound("horse_engine")
+def horse_engine():
+    """The Lamp-Horse's engine (loop): Wendel's one big cylinder burning lamp oil, slow and uneven. Each firing is a
+    thump down the exhaust (a pressure pulse ringing the pipe), with the valves ticking, the chain and tappets
+    rattling, and the intake sucking between. The game raises its pitch with speed (world/lamp_horse.gd), so the
+    loop is the engine at a fast idle: 9 firings a second."""
+    D = 2.0; n = N(D)
+    out = np.zeros(n)
+    rate = 9.0
+    count = int(rate * D)
+    pipe = lambda f: (0.25 + peak(f, 95, 40, 1.4) + peak(f, 190, 60, 1.0) + peak(f, 290, 70, 0.6) + peak(f, 410, 90, 0.35)
+                      + peak(f, 1150, 400, 0.12)) / np.sqrt(1 + (f / 2200) ** 4)
+    for k in range(count):
+        t0 = k / rate + K.rng.normal(0, 0.004)   # a slow engine never fires quite on time
+        weak = k in (5, 13)                       # an oil engine stumbles now and then
+        a = K.rng.uniform(0.85, 1.1) * (0.45 if weak else 1.0)
+        L = 0.11; x = T(L); m = len(x)
+        # the blast: a sharp rise of pressure, a low ringing fall
+        p = brown(m) * np.exp(-x * 45) * 0.6 + noise(m) * np.exp(-x * 120) * 0.35
+        p += np.sin(2 * np.pi * K.rng.uniform(52, 60) * x) * np.exp(-x * 30) * 1.2
+        p *= np.minimum(1, x / 0.0015)
+        place_wrap(out, p * a, N(t0))
+        # the valves: two small iron ticks in each cycle, the second after the blast
+        for dt, g in ((0.035, 0.05), (0.07, 0.035)):
+            tk = K.metal(K.rng.uniform(2300, 2700), 0.05, ratios=(1, 2.4, 4.1), decay=0.03, bright=0.5)
+            place_wrap(out, tk * g, N(t0 + dt))
+    # the chain and tappets: a dry rattle that swells with each stroke
+    x = T(D)
+    stroke = 0.5 + 0.5 * np.cos(2 * np.pi * rate * x) ** 2
+    rattle = K.crackle(n, 260, 0.0004, 1800, 6000) * stroke * 0.05
+    # the intake: a breathy suck between firings
+    suck = bp(noise(n), 300, 1600) * (0.5 + 0.5 * np.sin(2 * np.pi * rate * x + 2.2)) ** 3 * 0.05
+    body = filt(out, pipe)
+    y = body / np.std(body) + rattle / (np.std(rattle) + 1e-9) * 0.16 + suck / (np.std(suck) + 1e-9) * 0.1
+    y = sat(y * 0.6, 1.6)                      # the pipe's metal driven a little hard
+    y = hp(y, 35)
+    return width(y, 0.25, circular=True)
+
+
+def whistle(notes, echo=0.32):
+    """A two-fingered whistle (the pilgrim calling the cat home): the air through the lips is the sound, a narrow,
+    breathy tone that follows the pitch, louder as it climbs (a whistler blows harder for the high notes), with a
+    hiss of the air that misses, a waver in the pitch, a scoop up into each note, and the hills sending it back.
+    notes: [(start Hz, end Hz, seconds, rest after), ...]."""
+    parts = []
+    for f0, f1, d, rest in notes:
+        n = N(d); x = np.arange(n) / n
+        glide = f0 + (f1 - f0) * x * x * (3 - 2 * x)
+        hz = glide * (1 - 0.035 * np.exp(-x * d * 40))                       # the scoop up
+        hz *= (1 + 0.007 * np.sin(2 * np.pi * K.rng.uniform(9, 12) * x * d)) * K.wobble(n, 3.0, 0.008)
+        e = np.minimum(1, x * d / 0.05) * np.minimum(1, (1 - x) * d / 0.09)
+        e *= (hz / 2400) ** 1.2                                                # harder blown, higher and louder
+        e *= K.wobble(n, 6.0, 0.12)                                            # the breath is never even
+        tone = K.sine(hz) + 0.04 * K.sine(hz * 2) + 0.01 * K.sine(hz * 3)
+        # the air rung through the lips' resonance: noise narrowed round the note (a moving band)
+        breath_tone = K.stft_filt(noise(n), lambda t, f: peak(f, np.interp(t, np.arange(n) / SR, hz), 70), win=1024, hop=128)
+        breath_tone /= np.std(breath_tone) + 1e-9
+        hiss = bp(noise(n), 3000, 9000) * 0.03
+        a0 = np.minimum(1, x * d / 0.015) * np.minimum(1, (1 - x) * d / 0.04)
+        parts.append((tone * 0.75 + breath_tone * 0.35) * e + hiss * a0)
+        parts.append(np.zeros(N(rest)))
+    y = np.concatenate(parts)
+    y = np.concatenate([y, np.zeros(N(1.2))])
+    # out in the open: the far slopes answer once or twice, darker
+    out = y.copy()
+    for k, (dly, g) in enumerate([(echo, 0.22), (echo * 1.9, 0.1)]):
+        out = place(out, lp(y, 3500 - 1000 * k) * g, N(dly))
+    return K.room(out, rt60=0.9, size=1.0, wet=0.08, damp=0.8)
+
+
+@sound("whistle_1", ogg=True)
+def whistle_1():
+    """Short up, then the long call that climbs and falls away."""
+    return whistle([(1900, 2500, 0.16, 0.07), (2200, 2900, 0.12, 0.0), (2900, 1750, 0.38, 0.0)])
+
+
+@sound("whistle_2", ogg=True)
+def whistle_2():
+    """Two calls rising, the second higher."""
+    return whistle([(1800, 2600, 0.22, 0.12), (2000, 3000, 0.3, 0.0)], 0.36)
+
+
+@sound("whistle_3", ogg=True)
+def whistle_3():
+    """One long sweep up and down, the way one whistles across a field."""
+    return whistle([(1700, 3000, 0.28, 0.0), (3000, 1900, 0.42, 0.0)], 0.28)
+
+
 @sound("step")
 def step():
     """A footfall on packed earth (only heard where the ground has no recorded steps): heel, then the toe's grit."""
@@ -979,7 +1068,7 @@ def main():
             continue
         K.seed(abs(hash(name)) % 2 ** 31 if False else sum(map(ord, name)) * 131)
         x = K.to_stereo(fn())
-        loop = ogg and name not in ONE_SHOT_OGG
+        loop = (ogg and name not in ONE_SHOT_OGG) or name in LOOP_WAV
         if loop:
             x = hp(x, 22)   # nothing below hearing: no DC, no wasted headroom (circular, so the seam holds)
         else:

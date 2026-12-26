@@ -21184,3 +21184,22 @@ func debug_marksman() -> void:
 	print("MARKSMAN kicked=%s came_back=%s left=%s flinch_green=%d flinch_master=%d sway=%s moved=%s" % [back[0][0] > 0.01,
 		back[0][1] < back[0][0] * 0.6 and back[20][1] < back[20][0] * 0.2, back[0][1] > back[20][1], fl[0], fl[20], raw > pro * 8.0, moved > 1.0])
 	get_tree().quit()
+
+
+## The sounds that replaced code-made ones or filled silences (0.46): the doors' takes, the tossed pack item, the
+## whistle's takes (and that it still plays), and the Lamp-Horse's engine as a seamless forward loop.
+func debug_newsounds() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var counts := []
+	for n in ["door_open", "door_close", "door_iron_open", "door_iron_close", "door_locked", "door_knock", "drop", "whistle"]:
+		counts.append("%s=%d" % [n, Level.takes_of(n).size()])
+	var eng = Level.takes_of("horse_engine")
+	var looped: bool = eng.size() == 1 and eng[0] is AudioStreamWAV and (eng[0] as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD
+	var p: AudioStreamPlayer = WWhistle.play(self)
+	var whistled: bool = p != null and p.playing and p.stream is AudioStreamOggVorbis
+	sfx("door_open", 0.0, player.global_position + Vector3(2, 0, 0))
+	sfx("drop", -8)
+	print("NEWSOUNDS %s" % " ".join(counts))
+	print("NEWSOUNDS engine_loop=%s whistled=%s" % [looped, whistled])
+	get_tree().quit()
