@@ -66,7 +66,13 @@ beside these files (run.bat uses it if it's there). The model (about 5 GB) downl
 Each zip holds `voice/<voice id>/<clip id>.ogg` and `voice/index_stage<N>.json` (the clip list and which voice
 each talk-window person has). They go into `assets/voice/`. Every spoken line plays from an `AudioStreamPlayer3D`
 on the speaker's head, never as flat sound, so turning or moving changes it. A line with no recording falls back
-to the murmur.
+to the murmur. A line heard in a recorded voice is not written over the speaker's head unless the player turns
+on "Words over people's heads" (Settings, Reading; off by default). A murmured line still is.
+
+In a release the clips travel in update parts of their own (`voice0`–`voice7` in `tools/split_pack.py`,
+shared out by voice id), not in the code pack: a player fetches them once, and new lines for a few people
+later change only the parts those people are in. `CASES=voices bash tools/update_test.sh` tests an update
+with them (`python3 tools/voices/fake_clips.py` makes stand-ins of stage 1's size; `clean` takes them out).
 
 ## The test pack
 

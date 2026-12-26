@@ -12,7 +12,7 @@ extends Node
 ## to the release page for the full download instead.
 ##
 ## Split updates (tools/split_pack.py): a release also carries a small code pack and the game's data cut
-## into parts (arms, foes, world models, textures, sound), each named for its sources, with a list of them
+## into parts (arms, foes, world models, textures, sound, voices), each named for its sources, with a list of them
 ## (Brelm-<OS>-godot4.6-rtc1-parts2.json). An update fetches the code pack and only the parts it has not
 ## got: kept in user://update/parts/, or still inside the installed game when that holds the same part.
 ## A code pack has res://.code_pack in it; starting from one, the parts it names are loaded at once, in

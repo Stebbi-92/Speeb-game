@@ -3,7 +3,7 @@
 A Godot pack (.pck) holds every file of the game. Most of its 550 MB is models, textures and sound,
 which few releases change. This cuts a full pack into
   - a code pack: scripts, scenes, project settings and everything not in a part (a few tens of MB), and
-  - one pack per part (arms, foes, world models, textures, sound), each named for what went into it.
+  - one pack per part (arms, foes, world models, textures, sound, and the recorded voices in eight), each named for what went into it.
 
 A part's name carries a hash of its source files in git (and of what turns them into game data: the
 Godot version, the platform and the import settings), so a part whose sources did not change keeps its
@@ -32,12 +32,30 @@ PARTS = [
 	("textures", ["assets/textures/"]),
 	("sound", ["assets/audio/", "assets/music/"]),
 ]
+# The people's recorded voices (assets/voice/<voice id>/<clip>.ogg, tools/voices) go in parts of their own,
+# shared out by voice id, so new lines for a few people change one part and not the whole of them (stage 2
+# alone is over a gigabyte). Their lists (people.json, crowd.json) stay in the code pack with the scripts.
+VOICE_PARTS = 8
+PARTS += [("voice%d" % i, []) for i in range(VOICE_PARTS)]
 MARKER = "res://.code_pack"
+
+
+def voice_part(rel):
+	"""voice0..voice7 for a recorded clip's path (assets/voice/<id>/...), else None."""
+	if not rel.startswith("assets/voice/"):
+		return None
+	bits = rel.split("/")
+	if len(bits) < 4:
+		return None   # a list beside the folders, not a clip
+	return "voice%d" % (int(hashlib.md5(bits[2].encode()).hexdigest(), 16) % VOICE_PARTS)
 
 
 def part_of(src):
 	"""The part a source path (res://...) belongs in, or None for the code pack."""
 	rel = src[len("res://"):] if src.startswith("res://") else src
+	v = voice_part(rel)
+	if v:
+		return v
 	for name, prefixes in PARTS:
 		if any(rel.startswith(p) for p in prefixes):
 			return name

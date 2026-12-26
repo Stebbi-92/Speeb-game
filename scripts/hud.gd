@@ -2581,6 +2581,7 @@ func _page_sound() -> void:
 func _page_access() -> void:
 	_section("Reading")
 	_toggle("Subtitles for spoken lines", Game.subtitles, func(on): Game.subtitles = on; Game.save())
+	_toggle("Words over people's heads, even when spoken aloud", Game.speech_text, func(on): Game.speech_text = on; Game.save())
 	_choice("Menu and text size", ["90%", "100%", "110%", "120%"], Game.ui_scale, func(i): Game.ui_scale = i; _apply_display())
 	_toggle("Colour-blind friendly map colours", Game.colorblind, func(on): Game.colorblind = on; Game.save())
 	_section("Holding keys")

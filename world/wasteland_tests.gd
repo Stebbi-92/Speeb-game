@@ -244,6 +244,12 @@ func debug_updtest() -> void:
 		print("UPDTEST on %s code_pack=%s parts=%s missing=%d" % [Updater.current, Updater.on_code_pack, from, Updater.parts_missing.size()])
 		print("UPDTEST leftovers=%s" % DirAccess.dir_exists_absolute(Updater.INSTALL_DIR))
 		print("UPDTEST folk %s" % ("ok" if people.has("maud") and people.maud.fig != null else "missing"))
+		# tools/update_test.sh's voices case: recorded lines (fake.v<k>, "line <n>") came in the voice parts
+		var heard := 0
+		for k in 20:
+			if WVoices.clip("fake.v%d" % (k * 3), "line %d" % (k * 2)) != null:
+				heard += 1
+		print("UPDTEST voices %d/20" % heard)
 		get_tree().quit()
 		return
 	Updater.check()
@@ -19667,6 +19673,27 @@ func debug_formhits() -> void:
 	print("FORMHITS tried=%d missed=%s" % [n, ",".join(missed) if missed.size() > 0 else "none"])
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit()
+
+
+## Testing aid: words over people's heads. A line heard in a recorded voice is not written over the speaker
+## unless "Words over people's heads" is on (off by default); a murmured line always is.
+func debug_speechtext() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	var was: bool = Game.speech_text
+	var v := WVoices.new()
+	v.spoken = true
+	Game.speech_text = false
+	var heard_hidden := not WVoices.text_over_head(v)
+	Game.speech_text = true
+	var heard_shown := WVoices.text_over_head(v)
+	Game.speech_text = false
+	v.spoken = false
+	var murmur_shown := WVoices.text_over_head(v) and WVoices.text_over_head(null)
+	v.free()
+	Game.speech_text = was
+	print("SPEECHTEXT default_off=%s heard_hidden=%s heard_shown=%s murmur_shown=%s" % [Game.speech_text == false, heard_hidden, heard_shown, murmur_shown])
+	get_tree().quit()
 
 
 ## Old gear (0.43): broken down at a workbench for half its makings (smelted iron back as scrap), melted down at
