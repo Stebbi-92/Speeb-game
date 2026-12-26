@@ -2,21 +2,23 @@ extends Node
 ## Keeps Brelm current without reinstalling.
 ##
 ## On start it asks the lobby worker (or GitHub directly, if the worker is silent) for the newest release.
-## A release carries the game's data as one pack per platform, named for the engine it was built with:
-##   Brelm-Windows-godot4.6-rtc1.pck, Brelm-macOS-godot4.6-rtc1.pck
-## ("rtc1": the builds that carry the WebRTC plugin, a library beside the game that a pack cannot bring;
-## a build from before it finds no pack of its name, and is pointed to the full download.)
-## The player chooses to fetch it; it is kept in user://update/ and the game restarts onto it with
-## --main-pack. The installed files are never touched, so a failed download can never break the game.
-## If the engine changed between releases there is no pack for this build, and the player is pointed
-## to the release page for the full download instead.
 ##
-## Split updates (tools/split_pack.py): a release also carries a small code pack and the game's data cut
-## into parts (arms, foes, world models, textures, sound, voices), each named for its sources, with a list of them
-## (Brelm-<OS>-godot4.6-rtc1-parts2.json). An update fetches the code pack and only the parts it has not
-## got: kept in user://update/parts/, or still inside the installed game when that holds the same part.
-## A code pack has res://.code_pack in it; starting from one, the parts it names are loaded at once, in
-## _init, before any other script or asset is read.
+## The installed game (Windows, Linux) is the program with its data beside it, never inside it:
+##   Brelm.exe (or Brelm.x86_64), Brelm.pck (the code pack) and parts/ (the game's data in parts)
+## A code pack has res://.code_pack in it, and scripts, scenes and settings; the parts (arms, foes, world
+## models, textures, sound, voices, tools/split_pack.py) hold the rest, each named for its sources. On
+## starting, the parts the code pack names (res://parts.json) are loaded at once, in _init, before any
+## other script or asset is read: from user://update/parts/ if an update fetched one, else from parts/.
+##
+## An update reads the release's list of parts (Brelm-<OS>-godot4.6-rtc1-parts3.json) and fetches the
+## code pack and only the parts not already here, into user://update/. On restart a little script waits
+## for the game to close, puts the code pack in place of Brelm.pck beside the program, and starts it.
+## Godot 4.6's release builds refuse --main-pack ("compiled without support for path overrides"), so the
+## pack the program starts from must be the one beside it; until 0.48 the updater restarted with
+## --main-pack, and every such update quit at once and was marked failed.
+## A release that this build cannot take part by part (a new engine or plugin, or a list it cannot read)
+## is fetched whole as the release's zip and put over the installed game the same way. macOS (an app may
+## not be rewritten from inside) is pointed to the release page.
 
 signal checked
 signal progress(done: int, total: int)
@@ -28,22 +30,20 @@ const REPO := "Stebbi-92/Speeb-game"
 ## What the installed build carries beside its pack (see the top). Raised when a plugin's library changes.
 const LIBS := "rtc1"
 const DIR := "user://update/"
+## Left by updaters before 0.48 (a pack started with --main-pack, its version, the restart tried onto it
+## and the one that came up, the parts inside the installed program): cleared on start
 const PACK := DIR + "Brelm.pck"
 const VERSION_FILE := DIR + "version.txt"
-## A pack fetched while the game may be running on Brelm.pck. Godot reads a pack afresh for each file,
-## so Brelm.pck must never change under a running game: the new one waits here and is moved into place
-## only in the moment before this process restarts and ends.
-const NEXT := DIR + "Brelm.next.pck"
-const NEXT_VERSION := DIR + "next.txt"
-## A pack is tried once: STARTED names the version a restart went onto, BOOTED the one that then reached
-## the title screen. A start that finds STARTED without its BOOTED skips that pack, so a broken update
-## can never lock the game in a loop of crashing starts.
 const STARTED := DIR + "started.txt"
 const BOOTED := DIR + "booted.txt"
-const FAILED := DIR + "failed.txt"
-## Split updates: the parts fetched, and which parts the installed game holds inside itself
-const PARTS_DIR := DIR + "parts/"
 const INSTALL := DIR + "install.json"
+## A fetched code pack waits here until the game closes, when it is put in place of the one beside the
+## program (a pack must never change under a running game: Godot reads it afresh for each file)
+const NEXT := DIR + "Brelm.next.pck"
+const NEXT_VERSION := DIR + "next.txt"
+const FAILED := DIR + "failed.txt"
+## Split updates: the parts fetched (the ones as installed are in parts/ beside the program)
+const PARTS_DIR := DIR + "parts/"
 ## The list of parts for the version waiting (kept so a clean-up never takes what it needs)
 const NEXT_PARTS := DIR + "next-parts.json"
 ## ...and for the version running, with each part's hash, for "Check game files"
@@ -56,7 +56,7 @@ const INSTALL_ZIP := DIR + "install.zip"
 const INSTALL_DIR := DIR + "install/"
 const INSTALL_VERSION := DIR + "install-version.txt"
 
-var failed := ""          ## a version whose pack would not start here; not offered as a patch again
+var failed := ""          ## a version that was not put in place here; not offered again
 
 var current := ""
 var latest := {}          ## {version, name, notes, page, news, pack_url, pack_size}
@@ -65,7 +65,7 @@ var can_reinstall := false   ## ...with no pack for this build (a new engine or 
                              ## game can be fetched and put over this one (Windows, Linux, a folder we may write)
 var reinstall_ready := ""    ## the version unpacked in user://update/install, to be put in place on restart
 var can_patch := false    ## ...and it has a pack this build can run
-var staged := ""          ## version waiting in user://update, if any
+var staged := ""          ## the version whose code pack waits in user://update, if any
 var busy := false
 
 var _http: HTTPRequest
@@ -81,6 +81,7 @@ var _repairing := false      ## the fetch is "Check game files", not an update
 var on_code_pack := false    ## this run started from a code pack, with its parts loaded beside it
 var parts_missing := PackedStringArray()   ## parts a code pack named that were nowhere to be found
 var parts_from := {}         ## part name -> where it was loaded from (a file, or "install")
+var mended := false          ## missing parts were fetched again: a restart takes them in
 
 
 func _init() -> void:
@@ -88,48 +89,38 @@ func _init() -> void:
 
 
 ## A code pack carries no models, textures or sound: load the parts it names, before anything is read.
-## The installed game is loaded first and without replacing files, for the parts it still holds; fetched
-## parts go over it.
+## Each from user://update/parts/ (fetched by an update, or mended) if it is there, else from parts/
+## beside the program (as it was installed).
 func _load_parts() -> void:
 	if not FileAccess.file_exists("res://.code_pack"):
 		return
 	on_code_pack = true
-	var mine := my_plan()
-	var inst := _install_record()
-	var from_install := false
-	for p in mine.get("parts", []):
+	var inst := install_parts_dir()
+	for p in my_plan().get("parts", []):
 		var n := str(p.get("name", ""))
 		if FileAccess.file_exists(PARTS_DIR + n + FIX):
 			DirAccess.remove_absolute(PARTS_DIR + n)
 			DirAccess.rename_absolute(PARTS_DIR + n + FIX, PARTS_DIR + n)
-		if not FileAccess.file_exists(PARTS_DIR + n) and n in inst.get("parts", []):
-			from_install = true
-	if from_install and not _load_install():
-		from_install = false
-	for p in mine.get("parts", []):
-		var n := str(p.get("name", ""))
 		if FileAccess.file_exists(PARTS_DIR + n) and ProjectSettings.load_resource_pack(ProjectSettings.globalize_path(PARTS_DIR + n), true):
 			parts_from[n] = PARTS_DIR + n
-		elif from_install and n in inst.get("parts", []):
+		elif FileAccess.file_exists(inst.path_join(n)) and ProjectSettings.load_resource_pack(inst.path_join(n), true):
 			parts_from[n] = "install"
 		else:
 			parts_missing.append(n)
 
 
-## Loads the installed game's own pack beside the code pack, adding only what the code pack lacks.
-func _load_install() -> bool:
-	for c in install_pack_paths():
-		if FileAccess.file_exists(c) and ProjectSettings.load_resource_pack(c, false):
-			return true
-	return false
-
-
-## Where the installed game keeps its pack: inside the program (Windows, Linux), beside it, or in a Mac app.
-static func install_pack_paths() -> PackedStringArray:
+## The pack the program starts from: beside it, named for it (Brelm.exe -> Brelm.pck). On macOS, in the app.
+static func install_pack_path() -> String:
 	var exe := OS.get_executable_path()
-	var d := exe.get_base_dir()
-	var base := exe.get_file().get_basename()
-	return PackedStringArray([exe, d.path_join(base + ".pck"), d.path_join("Brelm.pck"), d.path_join("../Resources/Brelm.pck").simplify_path(), d.path_join("../Resources/" + base + ".pck").simplify_path()])
+	var base := exe.get_file().get_basename() + ".pck"
+	if os_name() == "macOS":
+		return exe.get_base_dir().path_join("../Resources/" + base).simplify_path()
+	return exe.get_base_dir().path_join(base)
+
+
+## The parts as the game was installed: parts/ beside the program.
+static func install_parts_dir() -> String:
+	return OS.get_executable_path().get_base_dir().path_join("parts")
 
 
 ## This platform's parts, from res://parts.json (in every pack since split updates came in).
@@ -144,18 +135,17 @@ static func os_name() -> String:
 	return "macOS" if OS.get_name() == "macOS" else "Windows" if OS.get_name() == "Windows" else OS.get_name()
 
 
-func _install_record() -> Dictionary:
-	if not FileAccess.file_exists(INSTALL):
-		return {}
-	var d = JSON.parse_string(FileAccess.get_file_as_string(INSTALL))
-	return d if d is Dictionary else {}
+## Whether an update may be put in place part by part here: the game runs from a code pack beside the
+## program, in a folder it may write to.
+static func can_swap() -> bool:
+	return FileAccess.file_exists("res://.code_pack") and FileAccess.file_exists(install_pack_path()) and install_dir_writable()
 
 
 func _enter_tree() -> void:
 	current = str(ProjectSettings.get_setting("application/config/version", "0.0.0"))
 	failed = _read(FAILED) if FileAccess.file_exists(FAILED) else ""
 	if FileAccess.file_exists(DIR + "installing.txt"):
-		# A whole new game was put in place before this start: the copy it came from is no longer needed
+		# A new version was put in place before this start (its code pack, or the whole game)
 		var want := _read(DIR + "installing.txt")
 		DirAccess.remove_absolute(DIR + "installing.txt")
 		if compare(current, want) < 0:
@@ -163,69 +153,33 @@ func _enter_tree() -> void:
 			failed = want
 			DirAccess.make_dir_recursive_absolute(DIR)
 			_write(FAILED, want)
+			_clear_next()
 		_clear_install()
 	reinstall_ready = _read_or(INSTALL_VERSION) if DirAccess.dir_exists_absolute(INSTALL_DIR) else ""
 	if reinstall_ready != "" and compare(reinstall_ready, current) <= 0:
 		_clear_install()
 		reinstall_ready = ""
+	# What updaters before 0.48 left: a pack for --main-pack, its version, a record of the installed parts
+	# and the restart it tried. Only once this game starts from the pack beside it (in a debug build a test
+	# may still start one with --main-pack)
+	if FileAccess.file_exists(install_pack_path()):
+		for f in [PACK, VERSION_FILE, INSTALL, STARTED, BOOTED]:
+			if FileAccess.file_exists(f):
+				DirAccess.remove_absolute(f)
 	if on_code_pack and not parts_missing.is_empty():
-		# The update's data is not all here: never run half a game. Back onto the installed one.
+		# Some of the game's data is not here (taken away by hand, or never put in place): fetch it again
+		# (mend_missing, once the updater is up), and say so
 		push_warning("Updater: parts missing for %s: %s" % [current, ", ".join(parts_missing)])
-		failed = current
-		DirAccess.make_dir_recursive_absolute(DIR)
-		_write(FAILED, current)
-		DirAccess.remove_absolute(STARTED)
-		_clear_next()
-		_clear()
-		_relaunch(true, false)
-		return
-	if not on_code_pack and not (FileAccess.file_exists(PACK) and _read_or(VERSION_FILE) == current):
-		# Running the installed game: note which parts it holds, so an update need not fetch them again
-		var mine := my_plan()
-		var names := []
-		for p in mine.get("parts", []):
-			names.append(str(p.get("name", "")))
-		if names.is_empty():
-			DirAccess.remove_absolute(INSTALL)
-		elif _install_record().get("version", "") != current or _install_record().get("parts", []) != names:
-			DirAccess.make_dir_recursive_absolute(DIR)
-			_write(INSTALL, JSON.stringify({"version": current, "parts": names}))
-	var tried := _read(STARTED) if FileAccess.file_exists(STARTED) else ""
-	var booted := _read(BOOTED) if FileAccess.file_exists(BOOTED) else ""
-	if tried != "" and tried != current and tried != booted:
-		# The last restart went onto a pack that never reached the title: leave it, run the installed game
-		failed = tried
-		_write(FAILED, tried)
-		DirAccess.remove_absolute(STARTED)
-		_clear_next()
-		_clear()
-		return
 	var held := "noupdate" in OS.get_cmdline_user_args() or (OS.has_feature("editor") and "updtest" not in OS.get_cmdline_user_args())
 	var nxt := _read(NEXT_VERSION) if FileAccess.file_exists(NEXT) else ""
-	var live := _read(VERSION_FILE) if FileAccess.file_exists(PACK) else ""
-	if nxt != "" and compare(nxt, current) > 0 and (live == "" or compare(nxt, live) > 0):
+	if nxt != "" and compare(nxt, current) > 0 and nxt != failed and can_swap():
 		# Fetched last time but never restarted onto: put it in place now, before anything else loads
 		staged = nxt
 		if not held:
-			_swap_and_go()
+			_apply_and_go()
 		return
 	if nxt != "":
 		_clear_next()
-	if live == "":
-		return
-	staged = live
-	var c := compare(staged, current)
-	if c <= 0:
-		# Never clear a pack of this very version: we may be running on it. Godot keeps --main-pack out of
-		# get_cmdline_args(), so that cannot tell us, and deleting the pack under a running game leaves
-		# a blank white window. Only an older pack (a newer full install) is cleared.
-		if c < 0:
-			_clear()
-		staged = ""
-		return
-	if held:
-		return
-	_relaunch(false)
 
 
 func _ready() -> void:
@@ -243,7 +197,9 @@ func _ready() -> void:
 	_man.request_completed.connect(_on_manifest)
 	add_child(_man)
 	# A dedicated server looks when its own settings say (scripts/server_admin.gd)
-	if DisplayServer.get_name() != "headless" and not OS.has_feature("editor") and "server" not in OS.get_cmdline_user_args():
+	if not parts_missing.is_empty():
+		mend_missing.call_deferred()
+	elif DisplayServer.get_name() != "headless" and not OS.has_feature("editor") and "server" not in OS.get_cmdline_user_args():
 		check.call_deferred()
 
 
@@ -299,7 +255,7 @@ func _on_latest(result: int, code: int, _h: PackedStringArray, body: PackedByteA
 		check_failed.emit("The release list gave an answer this version cannot read.")
 		return
 	var assets: Dictionary = data.get("assets", {}) if data.get("assets") is Dictionary else {}
-	var pack: Dictionary = assets.get(pack_name(), {}) if assets.get(pack_name()) is Dictionary else {}
+	var pack := {}   # (a whole pack to start with --main-pack: no longer, see the top)
 	latest = {"version": str(data.get("version", "")), "name": str(data.get("name", "")),
 		"notes": str(data.get("notes", "")), "page": str(data.get("page", "")), "news": str(data.get("news", "")),
 		"pack_url": str(pack.get("url", "")), "pack_size": int(pack.get("size", 0)), "pack_sha": _sha_of(pack.get("digest", ""))}
@@ -343,10 +299,6 @@ func _on_latest(result: int, code: int, _h: PackedStringArray, body: PackedByteA
 			can_reinstall = false
 			checked.emit()
 			return
-		latest.pack_sha = str(_signed.get(pack_name(), ""))
-		if latest.pack_sha == "":
-			latest.pack_url = ""
-			can_patch = false
 		if can_reinstall:
 			latest.zip_sha = str(_signed.get(zip_name(), ""))
 			can_reinstall = latest.zip_sha != ""
@@ -434,11 +386,11 @@ static func _sha_bytes(b: PackedByteArray) -> String:
 	return h.finish().hex_encode()
 
 
-## The list's name carries PARTS_LIST. Raised from "parts" to "parts2" when the clean-up that took an
-## update's parts mid-download was mended (_tidy_parts): a release no longer carries a list under the old
-## name, so a game from before the mend never fetches parts and takes the whole pack instead, which its
-## clean-up cannot touch. Raise it again whenever the games out there must stop fetching parts.
-const PARTS_LIST := "parts2"
+## The list's name carries PARTS_LIST, raised whenever the games out there must stop fetching parts:
+## "parts2" when the clean-up that took an update's parts mid-download was mended (_tidy_parts), and
+## "parts3" when updates stopped restarting with --main-pack (see the top). A release carries no list
+## under an older name, so a game from before takes the whole game's zip instead.
+const PARTS_LIST := "parts3"
 
 
 static func manifest_name() -> String:
@@ -451,8 +403,8 @@ func _on_manifest(result: int, code: int, _h: PackedStringArray, body: PackedByt
 	if result == HTTPRequest.RESULT_SUCCESS and code == 200:
 		m = JSON.parse_string(body.get_string_from_utf8())
 	if signer() != null and _sha_bytes(body) != str(_signed.get(manifest_name(), "-")):
-		m = null   # the list of parts is not the signed one: take the whole pack (which is) instead
-	var q := plan_fetch(m, _assets, _install_record(), PARTS_DIR, "v" + str(latest.get("version", ""))) if m is Dictionary else []
+		m = null   # the list of parts is not the signed one: take nothing from it
+	var q := plan_fetch(m, _assets, install_parts_dir(), PARTS_DIR, "v" + str(latest.get("version", ""))) if m is Dictionary and can_swap() else []
 	if not q.is_empty():
 		_queue = q
 		_next_plan = m
@@ -462,14 +414,14 @@ func _on_manifest(result: int, code: int, _h: PackedStringArray, body: PackedByt
 		latest.pack_size = total     # what the update costs: the code pack and the changed parts only
 		can_patch = true
 		can_reinstall = false
-	checked.emit()   # else the whole pack, as before
+	checked.emit()   # else the whole game (its zip), if it can be put in place here
 
 
-## What a split update must fetch: its code pack, and each part not already in parts_dir (of the right
-## size) nor held by the installed game. Empty if the list cannot be used (then the whole pack is taken).
+## What a split update must fetch: its code pack, and each part not already in parts_dir nor in inst_dir
+## (the parts as installed), of the right size. Empty if the list cannot be used (then the whole game).
 ## tag: the release the code pack must come from (its scripts are this version's own); parts may come from
 ## any release of the game, as one left unchanged is not published again.
-static func plan_fetch(m: Dictionary, assets: Dictionary, inst: Dictionary, parts_dir: String, tag := "") -> Array:
+static func plan_fetch(m: Dictionary, assets: Dictionary, inst_dir: String, parts_dir: String, tag := "") -> Array:
 	var q := []
 	var code = m.get("code")
 	if not (code is Dictionary) or str(m.get("libs", "")) != LIBS:
@@ -484,17 +436,20 @@ static func plan_fetch(m: Dictionary, assets: Dictionary, inst: Dictionary, part
 		var n := str(p.get("name", ""))
 		if n == "" or not _plain_name(n):
 			return []
-		var have := FileAccess.file_exists(parts_dir + n)
-		if have:
-			var f := FileAccess.open(parts_dir + n, FileAccess.READ)
-			have = f != null and f.get_length() == int(p.get("size", -1))
-		if have or n in inst.get("parts", []):
+		if _has_part(parts_dir.path_join(n), int(p.get("size", -1))) or _has_part(inst_dir.path_join(n), int(p.get("size", -1))):
 			continue
 		var u := _asset_url(p, assets)
 		if u == "":
 			return []
 		q.append({"url": u, "dest": parts_dir + n, "size": int(p.get("size", 0)), "sha": str(p.get("sha256", ""))})
 	return q
+
+
+static func _has_part(path: String, size: int) -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	var f := FileAccess.open(path, FileAccess.READ)
+	return f != null and f.get_length() == size
 
 
 ## A file of the list: from this release's own files, or (a part left as it was) from an earlier
@@ -564,7 +519,8 @@ static func file_sha256(path: String) -> String:
 	return ctx.finish().hex_encode()
 
 
-## The release asset this build can run.
+## The whole pack this build could start from with --main-pack: no longer fetched (see the top), and no
+## longer published, so an updater from before 0.48 takes the whole game's zip instead.
 static func pack_name() -> String:
 	var os := "macOS" if OS.get_name() == "macOS" else "Windows" if OS.get_name() == "Windows" else OS.get_name()
 	var v := Engine.get_version_info()
@@ -626,6 +582,36 @@ func _checked_parts(bad: Array) -> void:
 	_repairing = true
 	busy = true
 	files_checked.emit(false, "%d of the game's files were damaged. Fetching them again..." % bad.size())
+	_fetch_next()
+
+
+## Fetches again the parts this version names that were nowhere to be found (parts_missing): from where
+## the list of this version's parts says (live-parts.json, kept since its update), else from this
+## version's own release. They go to user://update/parts/; finished follows, then a restart takes them in.
+func mend_missing() -> void:
+	if busy or parts_missing.is_empty():
+		return
+	var live = JSON.parse_string(_read_or(LIVE_PARTS)) if FileAccess.file_exists(LIVE_PARTS) else null
+	var known := {}
+	if live is Dictionary:
+		for p in live.get("parts", []):
+			if p is Dictionary:
+				known[str(p.get("name", ""))] = p
+	_queue = []
+	for n in parts_missing:
+		var p: Dictionary = known.get(n, {"name": n})
+		var u := str(p.get("url", ""))
+		if not release_file(u):
+			u = pack_home() + "v%s/%s" % [current, n]
+		_queue.append({"url": u, "dest": PARTS_DIR + n, "size": int(p.get("size", 0)), "sha": str(p.get("sha256", ""))})
+	DirAccess.make_dir_recursive_absolute(PARTS_DIR)
+	_q_total = 0
+	for it in _queue:
+		_q_total += int(it.size)
+	_q_done = 0
+	_repairing = true
+	busy = true
+	files_checked.emit(false, "%d of the game's files are missing. Fetching them again..." % _queue.size())
 	_fetch_next()
 
 
@@ -693,19 +679,49 @@ func _unpack_install() -> bool:
 	return ok and FileAccess.file_exists(root.path_join(OS.get_executable_path().get_file()))
 
 
-## Starts the little script that waits for this game to close, copies the new one over it and starts
-## it, then ends this game. False if it could not be started.
+## Starts the little script that waits for this game to close, copies the whole new game over it and
+## starts it, then ends this game. False if it could not be started.
 func _run_install() -> bool:
 	var src := ProjectSettings.globalize_path(INSTALL_DIR).trim_suffix("/")
+	var dst := OS.get_executable_path().get_base_dir()
+	return _put_in_place(
+		["xcopy \"%s\\*\" \"%s\\\" /E /Y /Q /R >nul" % [src.replace("/", "\\"), dst.replace("/", "\\")]],
+		["cp -rf %s/. %s/" % [_sh(src), _sh(dst)], "chmod +x %s; chmod +x %s/*.sh 2>/dev/null" % [_sh(OS.get_executable_path()), _sh(dst)]],
+		reinstall_ready)
+
+
+## Starts the little script that puts the fetched code pack in place of the one beside the program once
+## this game has closed, and starts it, then ends this game. False if it could not be started (then
+## nothing has changed).
+func _apply_and_go() -> bool:
+	var v := _read(NEXT_VERSION)
+	var src := ProjectSettings.globalize_path(NEXT)
+	var dst := install_pack_path()
+	var ok := _put_in_place(
+		["copy /Y \"%s\" \"%s\" >nul && del \"%s\"" % [src.replace("/", "\\"), dst.replace("/", "\\"), src.replace("/", "\\")]],
+		["cp -f %s %s && rm -f %s" % [_sh(src), _sh(dst), _sh(src)]],
+		v)
+	if not ok:
+		push_warning("Updater: could not start putting %s in place." % v)
+		return false
+	DirAccess.remove_absolute(NEXT_VERSION)
+	DirAccess.remove_absolute(LIVE_PARTS)
+	if FileAccess.file_exists(NEXT_PARTS):
+		DirAccess.rename_absolute(NEXT_PARTS, LIVE_PARTS)
+	return true
+
+
+## The script both of the above use: wait for this game to end (a minute at most), run the copy lines,
+## start the program again. installing.txt names the version it should come up as (checked on start).
+func _put_in_place(win_copy: Array, sh_copy: Array, want: String) -> bool:
 	var exe := OS.get_executable_path()
-	var dst := exe.get_base_dir()
 	var pid := str(OS.get_process_id())
-	var args := restart_args(false)
+	var args := restart_args()
 	var script := ProjectSettings.globalize_path(DIR)
 	var started := 0
 	if os_name() == "Windows":
 		script = script.path_join("put-in-place.bat")
-		_write(script, "\r\n".join(PackedStringArray([
+		var lines := PackedStringArray([
 			"@echo off",
 			"rem Brelm's updater: puts the new version in place once the game has closed, then starts it.",
 			"set n=0",
@@ -715,26 +731,29 @@ func _run_install() -> bool:
 			"if %n% GEQ 60 goto copy",
 			"timeout /t 1 /nobreak >nul",
 			"goto wait",
-			":copy",
-			"xcopy \"%s\\*\" \"%s\\\" /E /Y /Q /R >nul" % [src.replace("/", "\\"), dst.replace("/", "\\")],
-			"start \"\" \"%s\" %s" % [exe.replace("/", "\\"), " ".join(Array(args).map(func(a): return "\"%s\"" % str(a).replace("\"", "")))],
-			""])))
+			":copy"])
+		lines.append_array(PackedStringArray(win_copy))
+		lines.append("start \"\" \"%s\" %s" % [exe.replace("/", "\\"), " ".join(Array(args).map(func(a): return "\"%s\"" % str(a).replace("\"", "")))])
+		lines.append("")
+		_write(script, "\r\n".join(lines))
 		started = OS.create_process("cmd.exe", ["/c", script.replace("/", "\\")])
 	else:
 		script = script.path_join("put-in-place.sh")
-		_write(script, "\n".join(PackedStringArray([
+		var lines := PackedStringArray([
 			"#!/bin/sh",
 			"# Brelm's updater: puts the new version in place once the game has closed, then starts it.",
 			"n=0",
-			"while kill -0 %s 2>/dev/null && [ $n -lt 60 ]; do sleep 1; n=$((n+1)); done" % pid,
-			"cp -rf %s/. %s/" % [_sh(src), _sh(dst)],
-			"chmod +x %s; chmod +x %s/*.sh 2>/dev/null" % [_sh(exe), _sh(dst)],
-			"exec %s %s" % [_sh(exe), " ".join(Array(args).map(func(a): return _sh(str(a))))],
-			""])))
+			"while kill -0 %s 2>/dev/null && [ $n -lt 60 ]; do sleep 1; n=$((n+1)); done" % pid])
+		lines.append_array(PackedStringArray(sh_copy))
+		lines.append("exec %s %s" % [_sh(exe), " ".join(Array(args).map(func(a): return _sh(str(a))))])
+		lines.append("")
+		_write(script, "\n".join(lines))
 		started = OS.create_process("/bin/sh", [script])
 	if started <= 0:
 		return false
-	_write(DIR + "installing.txt", reinstall_ready)
+	_write(DIR + "installing.txt", want)
+	# A planned stop, not a crash: take down the "still running" flag (scripts/report.gd) first, or the
+	# new start finds it and offers to send a crash report for the update
 	if FileAccess.file_exists("user://running"):
 		DirAccess.remove_absolute("user://running")
 	get_tree().quit()
@@ -770,8 +789,7 @@ func download() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	DirAccess.make_dir_recursive_absolute(PARTS_DIR)
 	if _queue.is_empty():
-		_queue = [{"url": latest.pack_url, "dest": NEXT, "size": int(latest.pack_size), "sha": str(latest.get("pack_sha", ""))}]
-		_next_plan = {}
+		return
 	_q_total = 0
 	for it in _queue:
 		_q_total += int(it.size)
@@ -844,6 +862,7 @@ func _on_download(result: int, code: int, _h: PackedStringArray, _body: PackedBy
 		return
 	if _repairing:
 		_repairing = false
+		mended = true
 		finished.emit(true, "Game files mended. Restart to use them.")
 		return
 	if _next_plan.is_empty():
@@ -874,73 +893,48 @@ func _looks_like_pack(path: String) -> bool:
 	return magic == 0x43504447    # "GDPC"
 
 
-## Saves, then starts the game again on the staged pack.
+## Saves, then puts the fetched version in place and starts it (or starts again on mended files).
 func restart() -> void:
+	if mended and staged == "" and reinstall_ready == "":
+		if Game.has_method("save"):
+			Game.save()
+		relaunch()
+		return
 	if reinstall_ready != "" and staged == "":
 		if Game.has_method("save"):
 			Game.save()
 		if not _run_install():
 			finished.emit(false, "The new version could not be put in place. Download it from the release page.")
 		return
-	if staged == "":
+	if staged == "" or not FileAccess.file_exists(NEXT):
 		return
 	if Game.has_method("save"):
 		Game.save()
-	if FileAccess.file_exists(NEXT):
-		_swap_and_go()
-	else:
-		_relaunch(false)
-
-
-## Moves the fetched pack into place and restarts onto it. From the swap on, this process must load
-## nothing more from Brelm.pck, so it ends at once instead of quitting gracefully.
-func _swap_and_go() -> void:
-	var v := _read(NEXT_VERSION)
-	DirAccess.remove_absolute(PACK)
-	if DirAccess.rename_absolute(NEXT, PACK) != OK:
-		push_warning("Updater: could not put the new version in place.")
-		return
-	_write(VERSION_FILE, v)
-	DirAccess.remove_absolute(NEXT_VERSION)
-	DirAccess.remove_absolute(LIVE_PARTS)
-	if FileAccess.file_exists(NEXT_PARTS):
-		DirAccess.rename_absolute(NEXT_PARTS, LIVE_PARTS)
-	_relaunch(true)
+	if not _apply_and_go():
+		finished.emit(false, "The new version could not be put in place. Download it from the release page.")
 
 
 ## Starts this program again and ends this one: on the fetched version if one waits, else as it runs now.
 ## For the dedicated server's Restart. False if the new start could not be made.
 func relaunch() -> bool:
-	if staged != "" and FileAccess.file_exists(NEXT):
-		_swap_and_go()   # ends this process, unless the new version could not be put in place
-	return _relaunch(false, FileAccess.file_exists(PACK))
-
-
-func _relaunch(hard: bool, on_pack := true) -> bool:
-	var to := _read(VERSION_FILE) if FileAccess.file_exists(VERSION_FILE) else ""
-	if to != "" and to != _read_or(BOOTED):
-		_write(STARTED, to)   # cleared, or found unanswered, on the next start
-	var args := restart_args(on_pack)
-	# This is a planned stop, not a crash: take down the "still running" flag (scripts/report.gd) first,
-	# or the new start finds it and offers to send a crash report for the update
+	if staged != "" and FileAccess.file_exists(NEXT) and _apply_and_go():
+		return true
+	var args := restart_args()
 	if FileAccess.file_exists("user://running"):
 		DirAccess.remove_absolute("user://running")
 	if OS.create_process(OS.get_executable_path(), args) > 0:
-		if hard:
-			OS.kill(OS.get_process_id())
 		get_tree().quit.call_deferred()
 		return true
-	else:
-		var f := FileAccess.open("user://running", FileAccess.WRITE)   # still running after all
-		if f:
-			f.store_string(str(ProjectSettings.get_setting("application/config/version", "")))
-		push_warning("Updater: could not restart onto the new version; running the installed one.")
-		return false
+	var f := FileAccess.open("user://running", FileAccess.WRITE)   # still running after all
+	if f:
+		f.store_string(current)
+	push_warning("Updater: could not start again.")
+	return false
 
 
-## What this game was started with, for starting it again (on the fetched pack if on_pack).
-static func restart_args(on_pack: bool) -> PackedStringArray:
-	var args := PackedStringArray(["--main-pack", ProjectSettings.globalize_path(PACK)] if on_pack else [])
+## What this game was started with, for starting it again.
+static func restart_args() -> PackedStringArray:
+	var args := PackedStringArray()
 	if DisplayServer.get_name() == "headless":    # a dedicated server keeps running without a window
 		args.append("--headless")
 	# Godot hides its own options from get_cmdline_args(), so carry the renderer over by hand
@@ -966,11 +960,8 @@ func _write(path: String, text: String) -> void:
 		f.close()
 
 
-## The game came up on this version: the pack it runs on (if any) is good.
+## The game came up on this version.
 func mark_booted() -> void:
-	if FileAccess.file_exists(STARTED) and _read(STARTED) == current:
-		_write(BOOTED, current)
-		DirAccess.remove_absolute(STARTED)
 	_tidy_parts()
 	if failed != "" and compare(current, failed) >= 0:
 		failed = ""
@@ -1005,11 +996,6 @@ func _tidy_parts() -> void:
 
 func _read_or(path: String) -> String:
 	return _read(path) if FileAccess.file_exists(path) else ""
-
-
-func _clear() -> void:
-	DirAccess.remove_absolute(PACK)
-	DirAccess.remove_absolute(VERSION_FILE)
 
 
 func _clear_next() -> void:

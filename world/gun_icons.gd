@@ -122,7 +122,8 @@ func _frame(model: Node3D) -> void:
 
 
 func _finish() -> void:
-	var img: Image = get_texture().get_image() if get_texture() else null
+	# (headless runs draw nothing: asking the dummy renderer for the picture only prints an engine error)
+	var img: Image = get_texture().get_image() if get_texture() and DisplayServer.get_name() != "headless" else null
 	if img == null or img.is_empty():
 		img = Image.create(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)   # nothing drawn (no screen): a blank, kept all the same
 	else:

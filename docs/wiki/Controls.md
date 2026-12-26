@@ -116,7 +116,8 @@ Press **Reload** with a full gun to look it over in your hands.
 - **Hold or press to switch:** Sprint, Crouch and Aim (with Guard) can each be set to work while held, or to switch on with one press and off with the next. A switched-on sprint ends when you stop walking.
 - **Menu and text size:** 90%, 100%, 110% or 120%.
 - **Subtitles for spoken lines:** what Brelm says over the fallen is written out at the bottom of the screen.
-- **Ears ring after loud guns** (Sound): turn it off and loud guns never make your ears ring or dull the world. Ear protection you wear still works as before.
+- **Loud guns and blasts** (Sound): ringing and dull hearing, dull hearing with no tone (kinder if you have tinnitus yourself), or neither. Ear protection you wear still works as before.
+- **How your hearing tires** (Sound): **Balanced** (the default; clears in 20 to 90 seconds), **Gentle** (only blasts, muzzle brakes and shooting indoors ring your ears) or **Full realism** (3 to 6 minutes to clear).
 - **Hearing protection key** (Period, or Ear protection on the controller's quick wheel): takes off the plugs or muffs you wear, or puts back on the ones you wore last (else the best in your pack). While you wear any, the line over the health bar names them first.
 - **Colour-blind friendly map colours:** road safety on the map goes from orange (Dangerous) through yellow and blue to light blue (Peaceful), instead of red to green.
 - **Graphics quality:** Low (shorter shadows, no glow, for slower machines), Standard or High. **Render scale** draws the world at 100% down to 50% and sharpens it back up.

@@ -20,6 +20,10 @@ def text_info(name):
     zi.compress_type = zipfile.ZIP_DEFLATED; return zi
 with zipfile.ZipFile(os.path.join(out, "Brelm-Windows.zip"), "w", zipfile.ZIP_DEFLATED) as z:
     z.write("build/Brelm.exe", "Brelm.exe")
+    # The game's data beside the program: the code pack and its parts (tools/release.sh, scripts/updater.gd)
+    z.write("build/Brelm.pck", "Brelm.pck")
+    for part in sorted(glob.glob("build/parts/*.pck")):
+        z.write(part, "parts/" + os.path.basename(part))
     z.write("build/Brelm (compatibility mode).bat", "Brelm (compatibility mode).bat")
     z.write("build/Brelm Server.bat", "Brelm Server.bat")
     for lib in sorted(glob.glob("build/*.dll")):   # the WebRTC plugin, for co-op through any router
@@ -53,6 +57,9 @@ def exe_info(name):
     zi = text_info(name); zi.external_attr = 0o100755 << 16; return zi
 with zipfile.ZipFile(os.path.join(out, "Brelm-Linux.zip"), "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr(exe_info("Brelm.x86_64"), open("build-linux/Brelm.x86_64", "rb").read())
+    z.write("build-linux/Brelm.pck", "Brelm.pck")
+    for part in sorted(glob.glob("build-linux/parts/*.pck")):
+        z.write(part, "parts/" + os.path.basename(part))
     for lib in sorted(glob.glob("build-linux/*.so")):
         z.writestr(exe_info(os.path.basename(lib)), open(lib, "rb").read())
     z.writestr(exe_info("Brelm Server.sh"), open("build-linux/Brelm Server.sh").read())

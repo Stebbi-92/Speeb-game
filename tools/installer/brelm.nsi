@@ -59,6 +59,13 @@ Section "Brelm (required)" SecGame
   SectionIn RO
   SetOutPath "$INSTDIR"
   File "${SRC}\Brelm.exe"
+  ; The game's data beside the program: its code pack, and the rest in parts (scripts/updater.gd). The
+  ; parts of an earlier version go, so the folder holds only this one's.
+  File "${SRC}\Brelm.pck"
+  RMDir /r "$INSTDIR\parts"
+  SetOutPath "$INSTDIR\parts"
+  File "${SRC}\parts\*.pck"
+  SetOutPath "$INSTDIR"
   File "${SRC}\Brelm (compatibility mode).bat"
   File "${SRC}\Brelm Server.bat"
   File "${SRC}\*.dll"
@@ -91,6 +98,9 @@ Section "Brelm (required)" SecGame
   ; A fresh install supersedes any update the game fetched for itself
   Delete "${SAVES}\update\Brelm.pck"
   Delete "${SAVES}\update\version.txt"
+  Delete "${SAVES}\update\Brelm.next.pck"
+  Delete "${SAVES}\update\next.txt"
+  RMDir /r "${SAVES}\update\parts"
 SectionEnd
 
 Section "Desktop shortcut" SecDesktop
@@ -100,6 +110,8 @@ SectionEnd
 Section "un.Brelm" SecUnGame
   SectionIn RO
   Delete "$INSTDIR\Brelm.exe"
+  Delete "$INSTDIR\Brelm.pck"
+  RMDir /r "$INSTDIR\parts"
   Delete "$INSTDIR\Brelm (compatibility mode).bat"
   Delete "$INSTDIR\Brelm Server.bat"
   Delete "$INSTDIR\libwebrtc_native.*.dll"
