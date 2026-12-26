@@ -31,6 +31,8 @@ var boat_next := 1
 var inv := _pack()
 var cat: WCat = null      ## this survivor's own riding cat, once one is tamed
 var _cat_saved := {}      ## the cat as saved, until the world is ready to place it
+var horse: WHorse = null  ## this pilgrim's Lamp-Horse, once its frame is set down (0.45)
+var _horse_saved := {}    ## the Lamp-Horse as saved, until the world is ready to place it
 var kit: WCat = null      ## your cat's kit (or, once you ride the grown kit, your other cat)
 var _kit_saved := {}
 var _stray: WCat = null   ## a stray near a town that could be won over
@@ -5871,7 +5873,7 @@ func waystone_why(a: int, b: int) -> String:
 ## Why this pilgrim may not step through now, or "".
 func waystone_carry_why() -> String:
 	if player.mount != null:
-		return "Get down first: a cat will not pass a waystone."
+		return "Get down first: %s will not pass a waystone." % ("the Lamp-Horse" if player.mount is WHorse else "a cat")
 	if ember_by == Net.me():
 		return "An ember will not pass a waystone. Carry it by road."
 	for slot in inv.slots:
@@ -6764,6 +6766,19 @@ func _rq_open(by: int, id: String) -> void:
 			containers[id] = rb.to_data()
 			shared("_w_flag", ["rarefind_" + id.trim_suffix("_0")])
 			Net.call_peer(by, "_w_rare_find", [rfind])
+		# Wendel's strongbox (WHorse): crusted shut with salt until four fires burn, then his ledger and engine block
+		if WRares.of(id.trim_suffix("_0")).get("shed", false) and id.ends_with("_0") and containers.has(id) and not flags.has("rarefind_" + id.trim_suffix("_0")):
+			var shed := WHorse.shed_finds(self, id)
+			if shed.is_empty():
+				Net.call_peer(by, "_w_note", [WRares.SHED_SHUT])
+			else:
+				var hb := Inventory.new(14)
+				hb.from_data(containers[id])
+				for f in shed:
+					hb.add(str(f), 1)
+				containers[id] = hb.to_data()
+				shared("_w_flag", ["rarefind_" + id.trim_suffix("_0")])
+				Net.call_peer(by, "_w_rare_find", [str(shed[0])])
 		# A sea rare place kept by a guard (WOpenSea): its named find, once the guard is down, the first time
 		var osfind: String = open_sea.chest_find(id) if open_sea else ""
 		if osfind != "" and containers.has(id):
@@ -7875,7 +7890,7 @@ func _gather(id: int) -> void:
 	if nd.charges <= 0:
 		return
 	if player.mount:
-		hud.notify("Get down from your cat to gather.")
+		hud.notify("Get down from %s to gather." % mount_name())
 		return
 	shared("_rq_gather", [Net.me(), id])
 	var last: bool = int(nd.charges) <= 1
@@ -9850,7 +9865,7 @@ func boat_used(b: WBoat) -> void:
 		_leave_boat(b)
 		return
 	if player.mount:
-		hud.notify("Get down from your cat first.")
+		hud.notify("Get down from %s first." % mount_name())
 		return
 	if player.vessel != null:
 		return
@@ -10052,6 +10067,9 @@ func _cat_tick(delta: float) -> void:
 	if cat == null and not _cat_saved.is_empty():
 		cat = _cat_from(_cat_saved, 4.0)
 		_cat_saved = {}
+	if horse == null and not _horse_saved.is_empty():
+		_horse_from(_horse_saved)
+		_horse_saved = {}
 	if kit == null and not _kit_saved.is_empty():
 		kit = _cat_from(_kit_saved, 6.0)
 		_kit_saved = {}
@@ -10252,15 +10270,50 @@ func ride() -> void:
 	sfx("carve", -12, null, 0.8)
 
 
+## Up onto the Lamp-Horse (WHorse), as onto a cat.
+func ride_horse() -> void:
+	if horse == null or player.mount or player.vessel != null:
+		return
+	player.global_position = horse.global_position + Vector3(0, 0.3, 0)
+	player.yaw = horse.rotation.y - PI
+	player.mount = horse
+	horse.ridden = true
+	horse._last = horse.global_position
+	horse._refresh()
+	sfx("carve", -10, null, 0.6)
+
+
+## Down from whatever is ridden, the cat or the Lamp-Horse.
 func dismount() -> void:
-	if cat == null or player.mount == null:
+	var m = player.mount
+	if m == null:
 		return
 	player.mount = null
-	cat.ridden = false
+	m.ridden = false
 	var side := player.global_transform.basis.x * 1.4
-	cat.global_position = gpos(Vector2(player.global_position.x, player.global_position.z))
+	m.global_position = gpos(Vector2(player.global_position.x, player.global_position.z))
 	player.global_position += side
-	cat._refresh()
+	m._refresh()
+
+
+## What the pilgrim rides, as a message names it: "your cat" or "the Lamp-Horse".
+func mount_name() -> String:
+	return "the Lamp-Horse" if player.mount is WHorse else "your cat"
+
+
+func _horse_from(s: Dictionary) -> void:
+	var h: WHorse = WHorse.new().setup(self)
+	h.from_data(s)
+	if h.parts.is_empty():
+		h.free()
+		return
+	horse = h
+	add_child(h)
+	var pos = s.get("pos", [])
+	var at := Vector2(player.global_position.x + 3.0, player.global_position.z) if not (pos is Array and pos.size() == 2) else Vector2(float(pos[0]), float(pos[1]))
+	h.global_position = gpos(at)
+	h._last = h.global_position
+	h._refresh()
 
 
 func _on_interact_pressed() -> void:
@@ -10309,7 +10362,7 @@ func damage_player(amount: float, from: Vector3) -> void:
 	if not lethal and player.vessel != null and is_instance_valid(player.vessel) and amount >= 10.0:
 		hurt_boat(player.vessel, amount * 0.6)
 	# Riding, the cat takes half of the blow; hurt out, it throws its rider and runs off a while
-	if player.mount and cat and not lethal:
+	if player.mount == cat and cat and not lethal:
 		if cat.take(amount * 0.5):
 			dismount()
 			hud.notify("%s throws you and will not carry you for %d seconds. Meat would soothe it." % [cat.cat_name, int(WCat.REST_HURT)])
@@ -11040,7 +11093,7 @@ func char_data() -> Dictionary:
 		"v": SAVE_FORMAT, "made_by": game_version(), "inv": inv.to_data(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had, "paid": steps_paid,
-		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved,
+		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved,
 		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(),
 	}
 
@@ -11059,6 +11112,11 @@ func apply_char(d: Dictionary) -> void:
 	arms = WArms.clean(d.get("warms"))
 	_cat_saved = d.get("cat", {}) if d.get("cat") is Dictionary else {}
 	_kit_saved = d.get("kit", {}) if d.get("kit") is Dictionary else {}   # (older saves: none)
+	_horse_saved = d.get("horse", {}) if d.get("horse") is Dictionary else {}   # (older saves: none)
+	if horse:
+		dismount()
+		horse.queue_free()
+		horse = null
 	if cat:
 		dismount()
 		cat.queue_free()

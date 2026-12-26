@@ -4,3 +4,4 @@
 /build-linux/
 /dist/
 /parts.json
+__pycache__/

@@ -30,6 +30,7 @@ var _hit_body: Node3D
 var held := false            ## held where it stands, posed no further (the Unseen, watched)
 var _jerk_t := 0.0           ## (a form that moves a frame at a time, its data's "jerk" a second: the Harrow) time to its next
 var climb := false           ## on a wall: its feet go where its gait puts them, with no ground to find
+var aloft := false           ## in the air (a winged one gliding): its glide, where it has one, its feet finding no ground
 var far := false
 var skel: Skeleton3D
 var mesh: MeshInstance3D
@@ -1404,6 +1405,8 @@ func tick(delta: float) -> void:
 	var g := "stand"
 	if strike >= 0.0:
 		g = "strike"
+	elif aloft and _d.gaits.has("glide"):
+		g = "glide"
 	elif aiming and pace <= 0.4 and _d.gaits.has("aim"):
 		g = "aim"
 	elif pace > float(_d.get("run_at", 2.4)):
@@ -1454,7 +1457,7 @@ func tick(delta: float) -> void:
 ## A foot held where it was set while it is down (let go if the body has gone too far from it), carried
 ## from where it lifted to its new mark while it swings, and set on the ground under it either way.
 func _fix(li: int, toe: Vector3, down: bool, q: float) -> Vector3:
-	if not is_inside_tree() or climb:
+	if not is_inside_tree() or climb or aloft:
 		_feet[li] = [null, null]
 		return toe
 	var st: Array = _feet[li]
@@ -1612,7 +1615,7 @@ static func rope_mesh() -> ArrayMesh:
 	return _rope
 
 
-const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame", "hhollow", "hdrowned", "hcolossus", "sbones", "srifle", "udeacon", "uwarden", "uknight", "ewisp", "uvigil", "utunnel", "ucoat", "klynx", "kdune", "klens", "kfox", "kwolf", "kdog", "kgoat", "kkid", "kmusk", "kibex", "ksaiga", "kshgoat", "aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr"]
+const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame", "hhollow", "hdrowned", "hcolossus", "sbones", "srifle", "udeacon", "uwarden", "uknight", "ewisp", "uvigil", "utunnel", "ucoat", "klynx", "kdune", "klens", "kfox", "kwolf", "kdog", "kgoat", "kkid", "kmusk", "kibex", "ksaiga", "kshgoat", "aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh", "esack", "swyrm", "seel", "slamp", "sbell"]
 
 ## Under the opening fade: each kind's skins and baked moves loaded, and its near skin, crowd and load drawn
 ## once before the eye, so the first one met does not stall the frame while its paint compiles (the raid bench

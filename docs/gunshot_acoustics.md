@@ -39,6 +39,46 @@ Music is not heard through the ears. Plugs and muffs dull it at 30 % depth so it
 
 A Godot compressor keyed by the Guns line (a sidechain) was tried for the cutout first. Recorded with the movie writer, it set in about 220 ms after the shot and released far more slowly than it was set to. So the cutout is driven from the shot events instead, which react within one frame.
 
+## Code-made shots (playtest)
+
+With "Code-made gunshots (playtest)" on in Settings (`Game.sim_shots`, on by default on this branch), shots are
+not the recordings but takes made by an acoustic model, `tools/gunsynth.py`. They are baked into
+`assets/audio/gs_*.ogg` by `tools/bake_gunsynth.py`, which also writes their level table, `scripts/gun_sim.gd`
+(GunSim). Run the bake again after changing the model. The listening page from the previews has every clip.
+
+The model, in short:
+- **Muzzle blast:** a Friedlander wave at the measured level (`/mnt/project-files/arms/calibres.json`, the same
+  table as `scripts/calibres.gd`). Exit pressure scales with barrel length, and the blast is directional (10-16 dB
+  from side to rear). Each muzzle device does what it measurably does: brake, compensator, flash hider, suppressor
+  (with first-round pop and a revolver's gap).
+- **At the shooter:** the gas jet, the scatter off hands, arms and gun (small scatterers, so no low boost), a
+  damped thud through the gun, and the action's parts by modal synthesis.
+- **Propagation:** ISO 9613-1 air absorption. Ground reflection uses Delany-Bazley impedance with the spherical
+  ground wave, made partly incoherent by the wind's eddies. Weather refracts the sound, with an upwind shadow
+  zone. Ridges use Maekawa, walls use the mass law with leaks, and rooms use image sources with a three-band tail.
+  Far levels are fitted to measured ranges (a pistol falls to 65 dB(A) at about 1 km ahead, a shotgun at about
+  2 km; Paakkonen 2008).
+- **The bullet's crack:** a Whitham N-wave from the round's size and its speed where its Mach cone leaves the line
+  (`Calibres.flight`), so it cracks only while it is supersonic.
+- **The ear stage:** a 160 dB shot cannot be played, so the take is shaped as the ear weighs it. The spike is held
+  near the body, and the shot's own dense first 10-30 ms is played as one block, then it falls away. The acoustic
+  reflex takes the lows of what follows past 130 dB. Level maps as heard = 145 + 0.85 (L - 145), so a louder round
+  plays plainly louder.
+
+In the game:
+- **One's own shot:** its take for what is fitted (`Arms.sim_own`). A brake or a can has its own takes. A
+  compensator, flash hider, heavy can or barrel moves the level as the model gives. Under a roof the shot rings in
+  a ruin's room (about 0.9 s), so the Guns line's reverb is off.
+- **Someone else's shot** (`Level.sim_shot`): played at the model's level for that distance (GunSim.at), louder
+  ahead of the muzzle and quieter behind it. It arrives after distance / 343 m/s, with a 15 m or 300 m take. A
+  supersonic round that passes within 60 m cracks first (`Level.sim_crack`). Foes' rounds pass a step or two off.
+- **The mix:** everything but the guns sits 15 dB under them (Game.SIM_WORLD_DB). After a shot over 130 dB at the
+  ear the world ducks up to 20 dB, holds 0.12 s and comes back (Game.duck_world).
+- **The ears:** the dose follows the level at the eardrum, by the equal-energy rule: 1.5 per shot at 160 dB, twice
+  that per 3 dB more. Under each Ears piece it uses impulse figures. Muffs give under 10 dB below 400 Hz against a
+  shot, and a long gun's stock lifts the right cup's seal, so a rifle through electronic muffs still reaches about
+  145 dB (Murphy et al., shooting glasses and earmuff attenuation with firearm impulses).
+
 ## Sources
 
 - CDC/NIOSH, The reduction of gunshot noise and auditory risk through the use of firearm suppressors and low-velocity ammunition: https://stacks.cdc.gov/view/cdc/211059 (also https://pubmed.ncbi.nlm.nih.gov/29299940/)
@@ -50,4 +90,7 @@ A Godot compressor keyed by the Guns line (a sidechain) was tried for the cutout
 - AFTE, Physics and mathematical analysis of gunshot sounds: https://afte.org/?p=34489
 - 3M E-A-R Classic earplugs, technical data (octave band attenuation): https://multimedia.3m.com/mws/media/1734107O/passive-hearing-core-surge-classic-earplugs-tds-en-lr-uknb-pdf.pdf
 - 3M Peltor Optime III earmuffs, technical data: https://multimedia.3m.com/mws/media/2237254O/3m-anz-2022-tech-data-sheet-3m-peltor-optime-iii-series-earmuffs.pdf
+- Paakkonen, environmental noise of shooting ranges, 65 dB LAImax distances: https://www.researchgate.net/figure/Dispersion-of-noise-generated-by-guns-Curves-depict-the-maximum-sound-level-of-65-dB_fig1_5323900
+- Murphy et al., the effect of shooting glasses on earmuff attenuation with firearm impulses: https://canadianaudiologist.ca/?p=14063
+- Murphy et al., spectral analysis of hearing protector impulsive insertion loss: https://pmc.ncbi.nlm.nih.gov/articles/PMC5419028/
 - Shooting Illustrated, The science behind electronic hearing protection (82 dB cutoff, clipping and compression): https://www.shootingillustrated.com/articles/2021/2/7/the-science-behind-electronic-hearing-protection

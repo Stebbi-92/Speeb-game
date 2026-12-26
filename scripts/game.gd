@@ -70,6 +70,7 @@ var spoken_voices := true   ## the people speak aloud in their recorded voices; 
 var subtitles := false   ## spoken lines are also written out on screen
 var speech_text := false   ## a line spoken in a recorded voice is also written over the speaker's head (WVoices.text_over_head)
 var ear_ringing := true   ## in the waste, loud guns make the ears ring (WEars); off, they never ring
+var sim_shots := true     ## the code-made gunshots (GunSim, tools/gunsynth.py) in place of the recordings (a playtest)
 var toggles := {"run": false, "soft": false, "aim": false}   ## press once to start, again to stop (not hold)
 var _toggled := {}
 var reports := 0   ## error reports: 0 ask, 1 always send, 2 never
@@ -653,7 +654,7 @@ func tier_of(gun: String) -> int:
 func save() -> void:
 	write_safe(SAVE_PATH, JSON.stringify({"reached": reached, "found": found.keys(), "sensitivity": sensitivity, "aim_sens": aim_sens, "volume": volume, "bus_vol": bus_vol, "difficulty": Net._own_difficulty if Net._own_difficulty >= 0 else difficulty, "judgments": judgments, "relics": relics.keys(), "milk": milk,
 			"display_mode": display_mode, "resolution": resolution, "vsync": vsync, "fps_cap": fps_cap, "aa": aa,
-			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "spoken_voices": spoken_voices, "subtitles": subtitles, "speech_text": speech_text, "ear_ringing": ear_ringing, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
+			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "spoken_voices": spoken_voices, "subtitles": subtitles, "speech_text": speech_text, "ear_ringing": ear_ringing, "sim_shots": sim_shots, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
 			"quality": maxi(quality - 1, 0), "gfx": quality, "town_art": town_art, "render_scale": render_scale, "ui_scale": ui_scale, "gilded": gilded, "revealed": revealed.keys(), "stats": stats,
 			"leaves": leaves.keys(), "shades": shades_heard.keys(),
 			"player_name": player_name, "lobby_url": lobby_url, "autosave_min": autosave_min, "binds": binds, "pad_binds": pad_binds,
@@ -718,6 +719,7 @@ func load_save() -> void:
 		subtitles = bool(d.get("subtitles", subtitles))
 		speech_text = bool(d.get("speech_text", speech_text))
 		ear_ringing = bool(d.get("ear_ringing", ear_ringing))
+		sim_shots = bool(d.get("sim_shots", sim_shots))
 		colorblind = bool(d.get("colorblind", colorblind))
 		reports = clampi(int(d.get("reports", reports)), 0, 2)
 		var tg = d.get("toggles", {})
@@ -863,8 +865,16 @@ func _unhandled_input(e: InputEvent) -> void:
 const GUN_LIFT_DB := 3.0
 
 
+## With the code-made shots (sim_shots) a gun is as loud against the world as it really is: a bare shot at the
+## shooter's ear is some 160 dB, a town's bustle 60-70. The shots are played at their own level (GunSim) and
+## everything else sits this far under them, and is ducked a moment more after a loud shot (duck_world).
+const SIM_WORLD_DB := 15.0
+
+
 func apply_volume() -> void:
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.001)) + GUN_LIFT_DB)
+	var lift := 0.0 if sim_shots else GUN_LIFT_DB
+	var drop := SIM_WORLD_DB if sim_shots else GUN_LIFT_DB
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.001)) + lift)
 	if AudioServer.get_bus_effect_count(0) == 0:
 		# A last guard on everything heard together
 		var guard := AudioEffectHardLimiter.new()
@@ -906,12 +916,47 @@ func apply_volume() -> void:
 				rv.hipass = 0.1
 				AudioServer.add_bus_effect(i, rv, 0)
 				AudioServer.set_bus_effect_enabled(i, 0, false)
-		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(float(bus_vol[k]), 0.001)) - (0.0 if k == "Guns" else GUN_LIFT_DB))
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(float(bus_vol[k]), 0.001)) - (0.0 if k == "Guns" else drop)
+			- (0.0 if k in ["Guns", "Interface"] else _duck_db))
 
 
-## The guns' room ring (the reverb on their line), on while the listener is indoors.
+## After a loud shot the world goes under it for a moment: the ear's own reflex and the shot's masking, as a
+## film or a game with a wide range does it (HDR audio). db: how far down (from the level at the ear: none under
+## 130 dB, up to 20); held 0.12 s, then back over `back` seconds.
+var _duck_db := 0.0
+var _duck_hold := 0.0
+var _duck_back := 0.5
+
+
+func duck_world(db: float, back := 0.5) -> void:
+	if not sim_shots or db <= _duck_db:
+		return
+	_duck_db = minf(db, 20.0)
+	_duck_hold = 0.12
+	_duck_back = maxf(back, 0.2)
+	apply_volume()
+
+
+func _process(delta: float) -> void:
+	if _duck_db <= 0.0:
+		return
+	if _duck_hold > 0.0:
+		_duck_hold -= delta
+		return
+	_duck_db = maxf(0.0, _duck_db - 20.0 * delta / _duck_back)
+	apply_volume()
+
+
+## The guns' room ring (the reverb on their line), on while the listener is indoors. The code-made shots carry
+## their own room (their _room takes), so with them only the voices' ring is put on.
 static func set_room_ring(on: bool) -> void:
 	for b in ["Guns", "Voices"]:
+		if b == "Guns" and Game.sim_shots:
+			var gi := AudioServer.get_bus_index(b)
+			for k in AudioServer.get_bus_effect_count(gi):
+				if AudioServer.get_bus_effect(gi, k) is AudioEffectReverb:
+					AudioServer.set_bus_effect_enabled(gi, k, false)
+			continue
 		var i := AudioServer.get_bus_index(b)
 		if i < 0:
 			continue
@@ -922,7 +967,7 @@ static func set_room_ring(on: bool) -> void:
 
 ## Which line of the mixer a sound plays on, by its name.
 static func bus_of(sound: String) -> String:
-	for g in ["shotgun", "autoshotgun", "smg", "mg", "rifle", "sniper", "pistol", "revolver", "minigun", "rocket", "supp", "pump", "shell", "mag_", "brrt", "jet", "flyby", "flame", "rotor", "gunship", "boom", "bomb", "hit_", "swing", "chop", "parry", "draw", "tick"]:
+	for g in ["gs_", "shotgun", "autoshotgun", "smg", "mg", "rifle", "sniper", "pistol", "revolver", "minigun", "rocket", "supp", "pump", "shell", "mag_", "brrt", "jet", "flyby", "flame", "rotor", "gunship", "boom", "bomb", "hit_", "swing", "chop", "parry", "draw", "tick"]:
 		if sound.begins_with(g):
 			return "Guns"
 	for c in ["growl", "shriek", "roar", "great_roar", "troll", "bite", "spit", "hiss", "screech", "chitter", "skitter", "critter", "spider", "unseen", "saucer", "fall", "heavy_step", "foe_step", "dissolve", "whispers"]:
