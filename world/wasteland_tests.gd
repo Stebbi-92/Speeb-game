@@ -22229,7 +22229,7 @@ func debug_rockets() -> void:
 	var far_og: float = mean.call("og", 10.0)
 	var far_tbg: float = mean.call("tbg", 10.0)
 	var wave: bool = Arms.overpressure_kpa("tbg", 4.0) > 2.0 * Arms.overpressure_kpa("rocket", 4.0)
-	# A dud and an armed one, each at a foe 6 m off, with another foe 2.5 m beside it
+	# A dud and an armed one, each at a foe from 1.5 m, with another foe 2.5 m beside it
 	var at := player.global_position + Vector3(0, 220, 0)
 	var made: Array = []
 	for z in [0.0, 2.5]:
@@ -22248,7 +22248,7 @@ func debug_rockets() -> void:
 		r.dmg = 170.0
 		r.vel = Vector3(BlastSim.V_OUT, 0, 0)
 		r.arm_at = 0.0 if armed else 100.0
-		r.position = made[0].global_position + Vector3(-6, 0, 0)   # where it stands now, at its body's own shape
+		r.position = made[0].global_position + Vector3(-1.5, 0.01, 0)   # where it stands now, at its body's own small shape (from near, so it does not fall past it)
 		add_child(r)
 		for i in 30:
 			await get_tree().physics_frame
