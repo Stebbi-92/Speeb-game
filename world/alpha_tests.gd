@@ -1536,7 +1536,7 @@ func alpha_handling() -> void:
 		wpn._cool = 0.0
 		wpn._reloading = false
 		wpn._aim = 1.0
-		wpn._bloom = 0.0
+		wpn._rec = Vector2.ZERO
 		wpn._try_fire()
 		harm.append(was - float(foe.hp))
 		foe.queue_free()
@@ -1639,9 +1639,8 @@ func alpha_techniques() -> void:
 		wpn._switch = 0.0
 		wpn._string = 0
 		wpn._climb = 0.0
-		wpn._bloom = 0.0
+		wpn._rec = Vector2.ZERO
 		wpn._kick = 0.0
-		wpn._pull = 0.0
 		wpn._cool = 0.0
 		wpn._quiet = 1.0
 		wpn._aim = 0.0
@@ -1683,9 +1682,11 @@ func alpha_techniques() -> void:
 	take.call("flamer", 3)
 	near.call("flamer_wider", acos(float(wpn.spec().cone)) / acos(0.88), 1.15)
 	near.call("smg_hip", share.call("smg", 1, func(): return wpn.shot_spread()), 0.8)
-	near.call("smg_run", share.call("smg", 2, func():
+	# Run and gun (0.45): moving spoils the SMG's aim no more than a walk would (Marksman: a run is up to six times)
+	var run_k: float = share.call("smg", 2, func():
 		w.player.cur_speed = 5.0
-		return wpn.shot_spread()), 1.0 / 1.4)
+		return wpn.shot_spread())
+	_check("smg_run", run_k < 0.7, "%.3f" % run_k)
 	near.call("smg_mag_dump", share.call("smg", 3, func(): return wpn._held_climb()), 0.3)
 	take.call("smg", 9)
 	wpn._string = 10

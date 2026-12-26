@@ -96,10 +96,8 @@ var _switch := 0.0
 var _tuck := 0.0   ## 0..1: how far the gun is drawn back from a wall or anything else right ahead
 var _aim := 0.0
 var _climb := 0.0
-var _bloom := 0.0     ## how far shots wander from firing in a string (mostly from the hip)
 var _string := 0      ## shots in the current string, for the gun's kick pattern
 static var _jet_m: StandardMaterial3D
-var _pull := 0.0      ## how far the kick has lifted the view; most comes back when you stop
 var spread_now := 0.0 ## the spread a shot would have right now, for the crosshair
 var _heal_left := 0.0
 var _sway := Vector2.ZERO
@@ -216,7 +214,7 @@ func spec() -> Dictionary:
 			sp.kick = float(sp.kick) * b.kick * float(sk.kick_mult()) * _shaking() * gw.kick * kg.kick
 			sp.reload_t = float(sp.reload_t) * b.reload * gw.reload * kg.reload
 			sp.aim = float(sp.aim) * b.aim * gw.aim * kg.aim
-			sp.spread = float(sp.spread) * b.spread * WSkills.shot_spread(sk.shot_level(g)) * gw.spread
+			sp.spread = float(sp.spread) * b.spread * gw.spread   # (the hand's rank is in Marksman, by kind: shot_cone)
 			# Mastery (0.40): a green hand cannot recover between shots as fast as the gun can fire; a held
 			# burst climbs faster in green hands; and the first shot after a pause flinches
 			if str(sp.mode) in ["semi", "pump", "bolt"]:
@@ -225,6 +223,7 @@ func spec() -> Dictionary:
 			sp["burst_k"] = float(b.get("burst", 1.0))
 			sp["flinch"] = float(b.get("flinch", 1.0))
 			sp["tech"] = sk.techs(g)
+			sp["rank"] = sk.shot_level(g)   # the hand with this kind of gun (Marksman)
 			_learnt(sp, g, int(sp.tech))
 		_spec_cache[g] = sp
 	return _spec_cache[g]
@@ -720,30 +719,143 @@ static func throw_case(lvl: Node, g: String, at: Vector3, b: Basis, carried := V
 				lvl.sfx("shell", -22 if hull else -24, rb.global_position, randf_range(0.95, 1.08) if hull else randf_range(1.2, 1.4)))
 
 
-## How far a shot may wander right now: wide from the hip and wider as shots pile up, tight down the sights.
-## since: seconds since the shot before, given by the shot itself (which has already set _quiet back to 0).
+## How far a shot may wander right now (radians, one standard deviation each way; 0.45, Marksman): the gun's own
+## spread and the hand's trigger, by how it is held, the nerves and the rank with this kind of gun. Down the sights
+## the rest of the hand is the sway, which moves the sights themselves (_scope_drift); from the hip nothing is
+## aimed, and the hand's whole error is in the cone. since: seconds since the shot before (unused since 0.45; the
+## kick still on the sights, _rec, is what spoils a shot taken too soon).
 func shot_spread(since := -1.0) -> float:
+	return shot_cone()
+
+
+## The share of the hand's error the body leaves (Marksman P): kneeling, rested, a grip-pod's legs, leaning, walking.
+func pos_k(c: String) -> float:
+	var still := clampf(1.0 - player.cur_speed / 0.6, 0.0, 1.0)
+	var p := lerpf(1.0, float(Marksman.KNEEL[c]), player.crouch_k * still)
+	p = lerpf(p, minf(p, float((Marksman.PODDED if fitted("bipod") else Marksman.RESTED)[c])), braced)
+	if absf(float(player.get("lean") if player.get("lean") != null else 0.0)) > 0.3:
+		p *= Marksman.LEANING
+	var v := player.cur_speed
+	if v > 0.4:
+		var walk := maxf(0.5, float(player.walk_speed))
+		var mv := lerpf(1.0, Marksman.WALKING, clampf(v / walk, 0.0, 1.0))
+		if v > walk:
+			mv = lerpf(Marksman.WALKING, Marksman.RUNNING, clampf((v - walk) / maxf(0.5, float(player.run_speed) - walk), 0.0, 1.0))
+		if gun() == "smg" and _tech(2):
+			mv = minf(mv, 1.4)   # run and gun: walking does not spoil the SMG's aim
+		p *= mv
+	return p
+
+
+## How much the nerves add (Marksman S): a green hand's error near trebles with a foe on top of them.
+func nerve_k() -> float:
+	return 1.0 + nerves * Marksman.nerves_k(rank())
+
+
+## What the gun's parts and the Gun-work skill make of its spread (1 as made).
+func parts_k() -> float:
+	var base := float(ArmsDB.GUNS.get(gun(), {}).get("spread", 0.0))
+	return float(spec().spread) / base if base > 0.0 else 1.0
+
+
+## The hands themselves, today: a smoke steadies them; too much smoke, a craving, a fall's shaking or drink shakes them.
+func hands_k() -> float:
+	return (float(player.hands()) if player.has_method("hands") else 1.0) * _shaking()
+
+
+func shot_cone() -> float:
+	var g := gun()
 	var s := spec()
-	var spread := float(s.spread)
-	# From the hip a gun wanders; down the sights it holds true
-	var hip := 1.3 if s.mode == "pump" else (2.6 if s.mode == "bolt" else 1.9)
-	var smg := gun() == "smg"
-	spread = maxf(spread, 0.006) * lerpf(hip, float(ArmsDB.SIGHTS.get(mount(), ArmsDB.SIGHTS[""]).spread), _aim)
-	if smg and _tech(1):
-		spread *= lerpf(0.8, 1.0, _aim)
-	if ArmsDB.part_look(mount()) in ["red_dot", "reflex", "holo"]:
-		spread *= 0.85
-	if fitted("foregrip"):
-		spread *= 0.85
-	if player.cur_speed > 3.0 and not (smg and _tech(2)):
-		spread *= 1.4
-	if s.mode in ["auto", "spin"]:
-		spread *= 1.0 + _climb * 0.6
-	spread *= 1.0 + _bloom * (1.0 - 0.8 * _aim / maxf(1.0, heft_now()))   # down the sight a heavy gun still wanders
-	spread *= player.steady()   # crouched and still, the gun holds a little truer
-	if (_quiet if since < 0.0 else since) > 0.6:
-		spread *= float(s.get("flinch", 1.0))   # the first shot after a pause: a green hand braces for the bang
-	return spread
+	var c := Marksman.cls(g)
+	var r := rank()
+	var p := pos_k(c)
+	var nv := nerve_k()
+	var hands := hands_k()
+	var mech := float(Marksman.MECH.get(ArmsDB.look(g), 0.5))
+	# The trigger and the last instant: position helps it only by half; pressed while the aim is still being swung
+	# (the mouse moving fast) it is jerked, more so in green hands
+	var trig := Marksman.trigger_sigma(g, r) * (1.0 + p) * 0.5 * nv * hands
+	trig *= 1.0 + clampf(_mouse_rate / 2500.0, 0.0, 1.0) * lerpf(1.0, 0.4, float(r) / 20.0)
+	# A shot let go just after a heartbeat takes the beat's jolt with it
+	var beat := 0.3 * Marksman.sway_sigma(g, r) * p * hands if _since_beat > 0.1 and _since_beat < 0.3 else 0.0
+	var ads := sqrt(mech * mech + trig * trig + beat * beat)
+	var hip := Marksman.hip_sigma(g, r) * float(Marksman.HANDLE.get(ArmsDB.look(g), 1.0)) * lerpf(1.0, p, 0.4) * hands * sqrt(nv)
+	if g == "smg" and _tech(1):
+		hip *= 0.8
+	var sig := lerpf(hip, ads, smoothstep(0.0, 1.0, _aim))
+	if s.mode in ["auto", "spin"] and _string > 1:
+		# A held burst: beyond the climb the hand cannot hold, the shots scatter, and that levels off in a few rounds
+		var b := 1.5 * (1.0 - 0.6 * float(r) / 20.0)
+		sig *= 1.0 + b * (1.0 - exp(-float(_string - 1) / 3.0))
+	return sig * parts_k() * 0.001
+
+
+# ------------------------------------------------------------------ the hand (0.45, Marksman)
+
+const TRIAL_RANK := 12   ## out of the waste (the trials) there are no skills: a trained hand
+var _rec := Vector2.ZERO      ## the kick still on the sights (yaw, pitch), coming back as the hand recovers
+var nerves := 0.0             ## Marksman's L: 0 calm, 0.5 foes about, 1 one close, 1.5 hurt just now
+var _nerve_t := 0.0
+var _hurt_t := 99.0
+var _hp_was := -1.0
+var heart := 70.0             ## beats a minute: running and fear raise it, and each beat jolts the hold
+var _beat := 0.0
+var _since_beat := 1.0
+var _aim_t := 0.0             ## how long the sights have been on the eye: the hold settles, then tires
+var _breath_t := 0.0          ## through the breath, 4.5 s a cycle, the last 2.5 s the natural pause
+var _mouse_px := 0.0
+var _mouse_rate := 0.0        ## how fast the aim is being swung (px/s)
+var _flinch_v := 0.0          ## the flinch seen on the gun: 1 as the shot goes, then gone
+var _flinch_note := -999.0
+static var flinches := 0      ## (for the tests)
+static var no_flinch := false ## (for the tests: a check that measures the kick itself)
+
+
+## The rank of the hand with the gun in hand's kind (WSkills.SHOT_RANKS, 0 to 20), less one if it is rusty.
+func rank() -> int:
+	return int(spec().get("rank", TRIAL_RANK))
+
+
+## What frightens the hand (Marksman's nerves): a foe near, closer, a blow just taken.
+func _nerve_tick(delta: float) -> void:
+	if _hp_was >= 0.0 and float(player.health) < _hp_was - 0.5:
+		_hurt_t = 0.0
+	_hp_was = float(player.health)
+	_hurt_t += delta
+	_nerve_t -= delta
+	if _nerve_t > 0.0:
+		return
+	_nerve_t = 0.3
+	var lvl = player.get_parent()
+	var near := 999.0
+	var foes = lvl.get("enemies") if lvl != null else null
+	if foes is Array:
+		var me := player.global_position
+		for e in foes:
+			if is_instance_valid(e) and e is Node3D and (not e.has_method("is_alive") or e.is_alive()):
+				near = minf(near, me.distance_to(e.global_position))
+	var want := 0.0
+	if near < 50.0:
+		want = 0.5
+	if near < 15.0:
+		want = 1.0
+	if _hurt_t < 3.0:
+		want += 0.5
+	nerves = clampf(want, 0.0, 1.5)
+
+
+## The heart: it races with running and fear and slows at rest; and the beat itself.
+func _heart_tick(delta: float) -> void:
+	var st := 1.0
+	if player.get("stamina") != null and float(player.stamina_max) > 0.0:
+		st = clampf(float(player.stamina) / float(player.stamina_max), 0.0, 1.0)
+	var want := 70.0 + 80.0 * (1.0 - st) + 25.0 * nerves + (20.0 if player.cur_speed > float(player.walk_speed) + 0.2 else 0.0)
+	heart = move_toward(heart, want, delta * (14.0 if want > heart else 4.0))
+	_beat += delta * heart / 60.0
+	_since_beat += delta
+	if _beat >= 1.0:
+		_beat -= 1.0
+		_since_beat = 0.0
 
 
 ## How much more a heavy gun bucks than its kick alone (0.40): a belt gun or a minigun fired from the shoulder
@@ -796,17 +908,18 @@ func _process(delta: float) -> void:
 	var roll := 2.0 if enabled and gun() == "revolver" and _tech(2) else 1.0
 	_kick = move_toward(_kick, 0.0, delta * 4.0 * settle * roll)
 	_climb = move_toward(_climb, 0.0, delta * 1.5 * settle * (2.0 if _quiet > 0.12 and enabled and gun() == "machine_gun" and _tech(1) else 1.0))
-	_bloom = move_toward(_bloom, 0.0, delta * (2.2 + 2.0 * _aim) * settle)
-	spread_now = shot_spread() if enabled and not blade_out and spec().mode != "rocket" else 0.0
+	spread_now = 2.0 * shot_cone() if enabled and not blade_out and spec().mode != "rocket" else 0.0
 	if Game.main and Game.main.hud:
 		var glass := _aim > 0.85 and float(ArmsDB.SIGHTS.get(mount(), ArmsDB.SIGHTS[""]).zoom) >= 2.4
 		Game.main.hud.set_spread(0.0 if glass else spread_now)
 	if _quiet > 0.32:
 		_string = 0
-	if _quiet > 0.1 and _pull > 0.0:
-		var back := minf(_pull, delta * maxf(0.4, _pull * 5.0) * roll)
-		player.pitch -= back * 0.6
-		_pull -= back
+	_recover(delta, settle * roll)
+	_nerve_tick(delta)
+	_heart_tick(delta)
+	_mouse_rate = lerpf(_mouse_rate, _mouse_px / maxf(delta, 0.001), 1.0 - exp(-delta * 12.0))
+	_mouse_px = 0.0
+	_flinch_v = move_toward(_flinch_v, 0.0, delta * 5.0)
 	_quiet += delta
 	_recharge(delta)
 	_heal(delta)
@@ -871,7 +984,8 @@ func _process(delta: float) -> void:
 	_tuck = move_toward(_tuck, _wall_tuck(), delta * 5.0)
 	var tk := smoothstep(0.0, 1.0, _tuck)
 	_holder.position = Vector3(_sway.x - tk * 0.05, bob - _kick * 0.04 + _sway.y - _switch * 0.5 - tk * 0.04, _kick * 0.12 * (1.0 - _aim * 0.6) + tk * 0.3) + aim_off
-	_holder.rotation.x = _kick * 0.35 * (1.0 - _aim * 0.7) - _switch * 1.4 + tk * 0.75
+	_holder.rotation.x = _kick * 0.35 * (1.0 - _aim * 0.7) - _switch * 1.4 + tk * 0.75 - _flinch_v * 0.07   # a flinch dips the muzzle
+	_holder.position.y -= _flinch_v * 0.012
 	_holder.rotation.y = tk * 0.35
 	if _low > 0.0:   # low ready: the muzzle tipped down and in, the stock still at the shoulder
 		var lk := smoothstep(0.0, 1.0, _low)
@@ -1646,29 +1760,52 @@ func look_scale() -> float:
 
 
 var scoped_now := false   ## looking through a scope (Hasten then holds the breath instead)
-var _breath := 1.0     ## held breath behind a scope: steadies the drift, then runs out
-var _gasp := 0.0       ## out of breath: the drift grows until it is drawn back
+var _breath := 1.0     ## the held breath left (1 full): held down the sights it stills the rise and fall, then runs out
+var _gasp := 0.0       ## out of breath: the hold shakes until it is drawn back
 var _drift_t := 0.0
 var _drift := Vector2.ZERO
 
 
-## Down the sights the aim sways with the breath; more behind a scope, more with a heavy gun, more when
-## moving or winded, and less the more this survivor has used this gun. Behind a scope, hold Hasten to
-## stop breathing and steady it. The sway moves the view itself, so it really is where the shot goes.
+## Down the sights the hand is seen (0.45, Marksman): the sights wander by the rank with this kind of gun, the
+## body's hold, the nerves and the heart. Five parts, as trainers that trace the muzzle show it: a slow drift, a
+## figure-of-eight loop, the rise and fall of the breath (with its natural pause), a jolt at each heartbeat and a
+## fine tremor. The hold is wide as the gun comes up and settles in a second or two (a practised hand keeps
+## settling for some seconds more; a green one never does), then tires after eight seconds with a handgun or
+## eleven with a long gun. Hold Hasten, standing still, to hold the breath: the rise and fall stops and the hold
+## steadies a little, for 3 s with a green hand up to 10 at the top. The sway moves the view itself, so it really
+## is where the shot goes.
 func _scope_drift(delta: float, scoped: bool, aiming := false) -> void:
-	var holding := scoped and Input.is_action_pressed("run") and _gasp <= 0.0 and _breath > 0.0
+	var on := scoped or aiming
+	var r := rank()
+	var c := Marksman.cls(gun())
+	var limit := Marksman.at(Marksman.BREATH, r) * (1.5 if gun() == "sniper" and _tech(2) else 1.0)
+	var holding := on and Input.is_action_pressed("run") and player.cur_speed < 0.6 and _gasp <= 0.0 and _breath > 0.0
 	if holding:
-		_breath = maxf(0.0, _breath - delta / (6.0 if gun() == "sniper" and _tech(2) else 4.0))
+		_breath = maxf(0.0, _breath - delta / limit)
 		if _breath <= 0.0:
 			_gasp = 2.0
+			heart = minf(180.0, heart + 15.0)
 	else:
 		_breath = minf(1.0, _breath + delta / 3.0)
 		_gasp = maxf(0.0, _gasp - delta)
-	var amp := 0.0
-	if scoped or aiming:
-		amp = 0.0 if holding else sway_amp(scoped) * (1.0 if _gasp <= 0.0 else 3.0)
+	_aim_t = _aim_t + delta if on else 0.0
 	_drift_t += delta
-	var want := Vector2(sin(_drift_t * 1.1) * 1.0, sin(_drift_t * 2.2) * 0.6) * amp
+	if not holding:
+		_breath_t += delta * heart / 70.0   # a racing heart breathes faster too
+	var want := Vector2.ZERO
+	if on:
+		var amp := sway_amp(scoped) * _settle(r, c) * (1.0 if _gasp <= 0.0 else 2.0)
+		var t := _drift_t
+		var f := 0.7 if c == "long" else 1.5
+		var drift := Vector2(sin(t * 1.9) * 0.6 + sin(t * 3.1 + 1.0) * 0.4, sin(t * 1.3 + 2.0) * 0.6 + sin(t * 2.7) * 0.4) * 0.55
+		var eight := Vector2(sin(TAU * f * t), 0.5 * sin(2.0 * TAU * f * t + 0.6)) * 0.6
+		var tremor := Vector2(sin(t * 57.0), sin(t * 63.0 + 1.0)) * 0.12 * (1.5 - float(r) / 20.0)
+		var pulse := Vector2(0.15, 1.0) * 0.3 * exp(-_since_beat / 0.12) * heart / 70.0
+		want = (drift + eight + tremor + pulse) * amp * (0.75 if holding else 1.0)
+		# The breath: two seconds of rise and fall, then the natural pause, where the shot belongs
+		var ph := fmod(_breath_t, 4.5)
+		if ph < 2.0 and not holding:
+			want.y += (1.0 - cos(TAU * ph / 2.0)) * 0.5 * lerpf(1.0, 0.4, float(r) / 20.0) * amp
 	var step := want - _drift
 	_drift = want
 	player.yaw += step.x
@@ -1676,35 +1813,61 @@ func _scope_drift(delta: float, scoped: bool, aiming := false) -> void:
 	Game.main.hud.set_scope(scoped, _breath)
 
 
-## How far the aim sways down the sights (radians): by the gun's weight, the glass, the legs and the lungs,
-## and the hand that has used this gun: each rank of practice takes some off, nine ranks near halve it.
+## The hold as the sights come up, settle and tire: 1.8 times at first, down to 1 within a second or two (to 0.8
+## between 2 and 6 s for a practised hand, rank 10 and up), then a third worse each second past the limit.
+func _settle(r: int, c: String) -> float:
+	var k := 1.0 + 0.8 * exp(-_aim_t / 0.8)
+	if r >= 10:
+		k *= lerpf(1.0, 0.8, smoothstep(2.0, 6.0, _aim_t) * float(r - 10) / 10.0)
+	var tire := 8.0 if c == "hand" else 11.0
+	if _aim_t > tire:
+		k *= minf(2.5, 1.0 + 0.3 * (_aim_t - tire))
+	return k
+
+
+## How far the sights sway (radians, about one standard deviation each way): the hand's sway at this rank with
+## this kind of gun, by the body's hold, the nerves, the hands today, the sight (a glass steadies the eye, a dot a
+## little), the gun's own practice, and the heart (a practised hand barely minds a racing one).
 func sway_amp(scoped: bool) -> float:
-	var g := ArmsDB.look(gun())
-	var s := spec()
-	var amp := 0.0016 if scoped else 0.0007
-	if g in ["minigun", "rocket"] or s.mode == "bolt":
-		amp *= 1.35
-	elif s.mode == "pistol" or g in ["pistol", "pistol9", "revolver"]:
-		amp *= 0.8
-	if fitted("foregrip"):
-		amp *= 0.85
-	if player.velocity.length() > 1.0:
-		amp *= 2.2
-	if player.get("stamina") != null and float(player.stamina) < float(player.stamina_max) * 0.25:
-		amp *= 1.6
+	var g := gun()
+	var r := rank()
+	var c := Marksman.cls(g)
+	var amp := Marksman.sway_sigma(g, r) * pos_k(c) * nerve_k() * hands_k() * parts_k()
+	var sg: Dictionary = ArmsDB.SIGHTS.get(mount(), ArmsDB.SIGHTS[""])
+	var glass := 0.7 if scoped else lerpf(0.7, 1.0, clampf((float(sg.spread) - 0.15) / 0.45, 0.0, 1.0))
+	amp *= glass
 	var sk = _skills()
 	if sk:
-		amp *= (1.0 - 0.055 * sk.hand_level(g)) * WSkills.shot_sway(sk.shot_level(g))
-	amp *= _shaking()
-	if gun() == "rocket" and _tech(2):
+		amp *= 1.0 - 0.03 * sk.hand_level(g)
+	if g == "rocket" and _tech(2):
 		amp *= 0.6
-	amp *= player.steady()
-	amp *= lerpf(1.0, 0.3 if fitted("bipod") else 0.6, braced)
-	return amp
+	amp *= 1.0 + maxf(0.0, heart - 70.0) / 85.0 * lerpf(1.0, 0.1, float(r) / 20.0)
+	return amp * 0.001
 
 
 func sway(rel: Vector2) -> void:
 	_sway += Vector2(-rel.x, rel.y) * 0.00012 * (1.0 - _aim * 0.7)
+	_mouse_px += rel.length()
+
+
+## The kick comes back off the sights as the hand recovers: in about a third of the rank's split time (1.5 s for
+## a green hand down to 0.18 at the top), slower for a gun that bucks hard. Not all of it: a green hand brings back
+## 60% and leaves the rest for you to pull down; a master brings back 95%.
+func _recover(delta: float, settle: float) -> void:
+	if _rec == Vector2.ZERO:
+		return
+	var r := rank()
+	var kt: Array = Marksman.KICK.get(ArmsDB.look(gun()), [20.0, 4.0, 1.0]) if enabled else [0.0, 0.0, 1.0]
+	var tau := maxf(0.03, Marksman.at(Marksman.RECOVER, r) / 3.0 * float(kt[2]) / maxf(0.5, settle))
+	if enabled and gun() == "machine_gun" and _tech(1) and _quiet > 0.12:
+		tau *= 0.5   # short bursts: the climb settles twice as fast between them
+	var back := _rec * (1.0 - exp(-delta / tau))
+	var share := lerpf(0.6, 0.95, float(r) / 20.0)
+	player.yaw -= back.x * share
+	player.pitch -= back.y * share
+	_rec -= back
+	if _rec.length() < 0.00002:
+		_rec = Vector2.ZERO
 
 
 # ------------------------------------------------------------------ firing
@@ -1978,6 +2141,71 @@ func _both_tick(delta: float, holding: bool) -> void:
 		_try_fire()
 
 
+## What a shot does to the sights (0.45, Marksman.KICK): each gun's real kick, up and to the side in its own fixed
+## pattern, so the pull can be learned and held against. The muzzle rises only after the round has left, so a
+## shot is never spoilt by its own kick: it is the next one, fired before the hand has brought the sights back
+## (_recover), that pays. kick: the gun's kick as practice, parts, a fall or drink have made it (against the gun as
+## made); steady: a foregrip, crouching, a rest; heft: a heavy gun from the shoulder. A held burst kicks hardest
+## over its first rounds and then sways, and the practised hand leans against it (Marksman.COUNTER).
+func _recoil(s: Dictionary, kick: float, steady: float, heft: float) -> void:
+	var g := gun()
+	var r := rank()
+	var c := Marksman.cls(g)
+	var kt: Array = Marksman.KICK.get(ArmsDB.look(g), [20.0, 4.0, 1.0])
+	var made := maxf(0.01, float(ArmsDB.GUNS[g].kick))
+	var view := float(Marksman.VIEW_SHARE[c]) * lerpf(1.3, 1.0, _aim)   # from the hip the gun is not held to the eye
+	var hold := (1.0 - 0.3 * float(r) / 20.0) * steady * (kick / made)
+	hold *= sqrt(heft)   # a heavy gun from the shoulder bucks more; what tames it (its parts, bracing it low) tames this
+	var n := _string
+	var up := float(kt[0]) * view * hold
+	var side := float(kt[1]) * view * hold
+	if s.mode in ["auto", "spin"]:
+		var later := smoothstep(3.0, 8.0, float(n))
+		up *= lerpf(1.0, 0.45, later) * (1.0 - Marksman.at(Marksman.COUNTER, r)) * float(s.get("burst_k", 1.0)) * _held_climb()
+		side *= lerpf(0.6, 1.2, later)
+		_climb = minf(_climb + 0.1, CLIMB_MAX)
+	var pat := kick_pattern(g)
+	side *= float(pat[n % pat.size()]) * (0.5 if g == "pistol9" and _tech(3) else 1.0)
+	var add := Vector2(side, up) * 0.001
+	var was := player.pitch
+	player.pitch = minf(player.pitch + add.y, 1.45)
+	add.y = player.pitch - was
+	player.yaw += add.x
+	_rec += add
+
+
+## The trigger and the flinch, shot by shot (0.45): where the hand sends this shot off the sights. A green hand
+## jerks the trigger and pulls the shot low and to the left (for a right hand); and now and then the body braces
+## for the bang and shoves the muzzle down as it breaks (Marksman.FLINCH), the more for a loud, hard gun and the
+## less behind ear muffs. A flinch is seen: the muzzle dips and the sights with it. Returns (left, up) radians.
+func _hand_error(r: int) -> Vector2:
+	var g := gun()
+	var c := Marksman.cls(g)
+	var e := Vector2.ZERO
+	var jerk := Marksman.trigger_sigma(g, r) * 0.001 * (1.0 - float(r) / 20.0) * 0.5
+	e += Vector2(0.35, -0.5) * jerk * smoothstep(0.0, 1.0, _aim)
+	# (the gun's own practice, 0.40, a little: a new gun is braced for more than a known one)
+	var chance := Marksman.at(Marksman.FLINCH, r) * sqrt(float(spec().get("flinch", 1.0))) * float(Marksman.LOUD.get(ArmsDB.look(g), 1.0))
+	chance = minf(chance, 0.5)
+	if not WEars.worn().is_empty():
+		chance *= 0.8
+	if not no_flinch and randf() < chance:
+		var mag := (randf_range(8.0, 15.0) if c == "hand" else randf_range(3.0, 5.0)) * 0.001
+		var fl := Vector2(randf_range(0.2, 0.5), -1.0).normalized() * mag
+		e += fl
+		flinches += 1
+		_flinch_v = 1.0
+		# The sights go with it, and come back as the kick does
+		player.yaw += fl.x * 0.6
+		player.pitch += fl.y * 0.6
+		_rec += fl * 0.6
+		var now := Time.get_ticks_msec() / 1000.0
+		if r < 6 and now - _flinch_note > 120.0 and Game.main and Game.main.hud:
+			_flinch_note = now
+			Game.main.hud.notify("Flinched: you braced for the bang and the shot went low. Practice steadies it.")
+	return e
+
+
 func _try_fire() -> void:
 	var s := spec()
 	if _cool > 0.0 or hands_full or _clearing:
@@ -2021,24 +2249,12 @@ func _try_fire() -> void:
 		steady *= 1.0 - 0.25 * player.crouch_k   # a heavy gun is held best braced low
 	_kick = minf(1.0, _kick + kick * (0.35 if s.mode in ["auto", "spin"] else 1.0) * sqrt(heft))
 	player.shake(0.18 * kick * (1.0 - 0.5 * _aim) * steady * heft)
-	var climb := 0.045 * kick * (1.0 - 0.5 * _aim) * steady
-	if s.mode in ["auto", "spin"]:
-		# A held burst climbs, each gun by its own kick, and the climb stops growing once it is at its worst
-		# (it grew without end before: the minigun reached about 68 degrees a second; polish pass, 4.3)
-		_climb = minf(_climb + 0.1, CLIMB_MAX)
-		climb = (0.008 + 0.006 * _climb) * steady * clampf(kick / AUTO_KICK, 0.5, 1.5) * heft * float(s.get("burst_k", 1.0)) * _held_climb()
-	var was := player.pitch
-	player.pitch = minf(player.pitch + climb, 1.45)
-	_pull = minf(_pull + player.pitch - was, 0.4 * sqrt(heft))
-	# Each gun pulls sideways in its own fixed way, so the pull can be learned and held against
-	var pat := kick_pattern(gun())
-	player.yaw += float(pat[_string % pat.size()]) * (0.5 if gun() == "pistol9" and _tech(3) else 1.0) * kick * 0.011 * (1.0 - 0.45 * _aim) * steady * heft
+	_recoil(s, kick, steady, heft)
 	# ...and a heavy one also bucks where it will, more than any pattern can be held against
 	if heft > 1.0:
 		player.yaw += randf_range(-1.0, 1.0) * 0.006 * (heft - 1.0) * (1.0 - 0.3 * _aim) * steady
 		player.pitch = minf(player.pitch + randf_range(0.0, 1.0) * 0.004 * (heft - 1.0) * steady, 1.45)
 	_string += 1
-	_bloom = minf(1.6 * sqrt(heft), _bloom + kick * (0.12 if s.mode in ["auto", "spin"] else 0.45) * heft)
 	var lvl = player.get_parent()
 	var quiet := fitted("suppressor") or Game.mounts_of(gun()).any(func(m): return bool(ArmsDB.ATTACHMENTS.get(m, {}).get("quiet", false)))
 	if s.mode != "flame":
@@ -2089,6 +2305,11 @@ func _try_fire() -> void:
 		get_tree().create_timer(cd * _work_k(s), false).timeout.connect(_eject)
 	elif cd == 0.0:
 		_eject()
+	# Where the hand sends it (0.45): the cone of gun, trigger and nerves, and the hand's own jerk and flinch
+	var cb := cam.global_transform.basis
+	var cone := shot_cone()
+	var miss := Vector2(randfn(0.0, cone), randfn(0.0, cone)) + _hand_error(rank())
+	fwd = fwd.rotated(cb.x, miss.y).rotated(cb.y, miss.x).normalized()
 	if s.mode == "rocket":
 		var r := Rocket.new()
 		r.owner_player = player
@@ -2101,8 +2322,8 @@ func _try_fire() -> void:
 		r.global_position = origin + fwd * 0.9 + side - cam.global_transform.basis.y * lerpf(0.1, 0.05, _aim)
 		return
 	var space := get_world_3d().direct_space_state
-	var spread := 0.0
-	spread = shot_spread(since)
+	# Buckshot opens round where the hand sent it (Marksman.PELLETS: a plain bore's pattern)
+	var spread := float(Marksman.PELLETS.get(ArmsDB.look(gun()), 0.0)) * 0.001 * parts_k() if int(s.pellets) > 1 else 0.0
 	var hits := {}
 	var crits := {}
 	# (A can on the muzzle no longer costs force: it gives the round a touch more speed, Calibres.CAN_SPEED)
@@ -2111,8 +2332,7 @@ func _try_fire() -> void:
 	for i in int(s.pellets):
 		var dir := fwd
 		if spread > 0.0:
-			dir = dir.rotated(cam.global_transform.basis.x, randf_range(-spread, spread) * 0.7)
-			dir = dir.rotated(cam.global_transform.basis.y, randf_range(-spread, spread))
+			dir = dir.rotated(cb.x, randfn(0.0, spread)).rotated(cb.y, randfn(0.0, spread)).normalized()
 		# Close in, a shot lands at once; further out it flies, and a moving foe must be led. On the way it may go
 		# through one piece of timber, glance off what it meets at a shallow angle, and go through bodies
 		# while it has the force (Calibres: real rounds through pine and through flesh).

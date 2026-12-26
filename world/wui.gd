@@ -2094,8 +2094,11 @@ func _gun_measures(g: String, parts: Array) -> Array:
 		zoom = float(sp.iron_zoom)
 	var dmg := float(sp.dmg) * WArms.tier_mult(int(w.arms.tier.get(g, 0)))   # (a can no longer costs force: Calibres.CAN_SPEED)
 	var pel := int(sp.pellets)
-	var aimed := maxf(float(sp.spread), 0.006) * float(sg.spread)
-	var acc := clampf(1.0 - aimed / 0.03, 0.0, 1.0) * 100.0
+	# The gun's own accuracy from a vice (Marksman.MECH: a bolt rifle's third of a minute to a machine pistol's
+	# twenty), with its parts; the hand's share is shown on the Character page
+	var base_sp := float(ArmsDB.GUNS[g].spread)
+	var mech := float(Marksman.MECH.get(ArmsDB.look(g), 0.5)) * (float(sp.spread) / base_sp if base_sp > 0.0 else 1.0)
+	var acc := clampf(1.0 - mech / 2.0, 0.0, 1.0) * 100.0
 	var holds := Arms.mag_with(g, parts, md)
 	var mv := Calibres.speed(g, parts)   # the round's real speed from this barrel (rockets and flame: none)
 	if Calibres.has(g):

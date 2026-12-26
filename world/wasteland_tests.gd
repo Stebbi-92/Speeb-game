@@ -5296,14 +5296,18 @@ func debug_recoil() -> void:
 	skills.use[wpn.gun()] = WSkills.use_need(5)
 	wpn._spec_cache.clear()
 	var runs: Array = []
+	Arms.no_flinch = true   # the kick itself, not the hand's flinch (0.45)
 	for run in 2:
 		player.yaw = 0.0
 		player.pitch = 0.0
+		wpn._rec = Vector2.ZERO
+		wpn._string = 0
 		var ys: Array = []
 		for i in 4:
 			wpn._cool = 0.0
+			var y0: float = player.yaw
 			wpn._try_fire()
-			ys.append(snappedf(player.yaw, 0.0001))
+			ys.append(snappedf(player.yaw - y0, 0.0001))   # each shot's own pull to the side: the gun's fixed pattern
 			await get_tree().create_timer(0.05).timeout
 		var top: float = player.pitch
 		await get_tree().create_timer(1.2).timeout
@@ -5311,6 +5315,7 @@ func debug_recoil() -> void:
 	var hip: float = wpn.shot_spread()
 	wpn._aim = 1.0
 	var ads: float = wpn.shot_spread()
+	Arms.no_flinch = false
 	print("RECOIL same=%s lifted=%.3f settled=%.3f hip=%.4f ads=%.4f" % [runs[0][0] == runs[1][0], runs[0][1], runs[0][2], hip, ads])
 	get_tree().quit()
 
@@ -5465,9 +5470,11 @@ func debug_sway() -> void:
 	var wpn = player.weapon
 	var g: String = wpn.gun()
 	skills.use[g] = 0
+	wpn._spec_cache.clear()   # (the hand's rank is held with the gun's figures, 0.45)
 	var raw: float = wpn.sway_amp(false)
 	var sc: float = wpn.sway_amp(true)
 	skills.use[g] = skills.use_need(WSkills.USE_MAX)
+	wpn._spec_cache.clear()
 	var pro: float = wpn.sway_amp(false)
 	wpn.debug_aim = true
 	player.yaw = 0.0
@@ -20412,4 +20419,130 @@ func debug_cigphys() -> void:
 	var faded := nic.habit < built * 0.6
 	print("CIGPHYS flare=%s dulled=%s sags=%s char=%s ash_flies=%s ash_gone=%s flew=%.2f on_ground=%s butt=%s damp=%s out=%s" % [flare, dulled, sags, char_behind, ash_flies, ash_gone, flew, on_ground, butt_out, wet_e < dry_e * 0.7, rained_out])
 	print("CIGPHYS nic rose=%s rush=%.2f sick=%.2f shakier=%s habit=%.2f rush_habit=%.2f faint=%s bears=%s craves=%s drink=%s kept=%s faded=%s" % [rose, rush, sick_k, shakier, built, rush_habit, rush_habit < rush * 0.5, bears_more, craves, drink_craves, kept_ok, faded])
+	get_tree().quit()
+
+
+## Testing aid (0.45, Marksman): real hands. The hand's error runs about twelve times from never fired to Olympic,
+## a handgun's about 2.3 times a long gun's; down the sights a Sure hand's Machine Gun hits a man at 100 m far more
+## often than its Pistol; kneeling and a rest steady it, walking and running spoil it; a foe close sets the nerves
+## going (a green hand's more than a practised one's); the kick comes back off the sights, more of it in a
+## practised hand; a green hand flinches now and then and a master almost never; and the sights sway down them.
+func debug_marksman() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var hold := func(g: String, lv: int):
+		if not g in arms.owned:
+			arms.owned.append(g)
+		arms[ArmsDB.GUNS[g].slot] = g
+		rearm()
+		var w = player.weapon
+		w.draw_named(g)
+		skills.use = {g: WSkills.shot_need(lv)}
+		w._spec_cache.clear()
+		w._aim = 1.0
+		w._aim_t = 3.0
+		w._string = 0
+		w._since_beat = 0.5
+		w.nerves = 0.0
+		w.heart = 70.0
+		w.braced = 0.0
+		player.cur_speed = 0.0
+		player.crouch_k = 0.0
+		return w
+	# The whole of the hand down the sights (the cone and the sway together), in mrad
+	var total := func(w) -> float:
+		var c: float = w.shot_cone()
+		var a: float = w.sway_amp(false)
+		return sqrt(c * c + a * a) * 1000.0
+	var ladder: float = Marksman.LONG[0] / Marksman.LONG[20]
+	var hands: float = Marksman.HAND[10] / Marksman.LONG[10]
+	var w = hold.call("machine_gun", 8)
+	await get_tree().create_timer(0.2).timeout
+	w = hold.call("machine_gun", 8)
+	var mg: float = total.call(w)
+	var mg_hit := Marksman.hit_chance(mg, 100.0)
+	# Kneeling, a rest, walking, running
+	player.crouch_k = 1.0
+	var kneel: float = total.call(w)
+	player.crouch_k = 0.0
+	w.braced = 1.0
+	var rest: float = total.call(w)
+	w.braced = 0.0
+	player.cur_speed = float(player.walk_speed)
+	var walk: float = total.call(w)
+	player.cur_speed = float(player.run_speed)
+	var run: float = total.call(w)
+	player.cur_speed = 0.0
+	# From the hip: a cone of its own, far wider than down the sights
+	w._aim = 0.0
+	var hip: float = w.shot_cone() * 1000.0
+	w._aim = 1.0
+	# The nerves: a foe close, green and practised
+	var green_calm: float = w.shot_cone()
+	w = hold.call("machine_gun", 0)
+	var g_calm: float = w.shot_cone()
+	w.nerves = 1.0
+	var g_scared: float = w.shot_cone() / g_calm
+	w = hold.call("machine_gun", 18)
+	var p_calm: float = w.shot_cone()
+	w.nerves = 1.0
+	var p_scared: float = w.shot_cone() / p_calm
+	w.nerves = 0.0
+	var e := spawn_at("rusher", player.global_position + Vector3(0, 0.5, -8))
+	e.set_physics_process(false)
+	w._nerve_t = 0.0
+	await get_tree().create_timer(0.5).timeout
+	var felt: float = player.weapon.nerves
+	e.die(false)
+	# The Pistol at the same rank
+	w = hold.call("pistol", 8)
+	var ps: float = total.call(w)
+	var ps_hit := Marksman.hit_chance(ps, 100.0)
+	var ps_near := Marksman.hit_chance(ps, 7.0)
+	# A shot does not spoil itself; the next, too soon, pays; and the sights come back, more so for a practised hand
+	Arms.no_flinch = true
+	var back := {}
+	for lv in [0, 20]:
+		w = hold.call("pistol", lv)
+		w._aim = 0.0
+		await get_tree().create_timer(0.2).timeout
+		w._rec = Vector2.ZERO
+		w.shells = 10
+		w._cool = 0.0
+		player.pitch = 0.0
+		w._try_fire()
+		var up: float = player.pitch
+		await get_tree().create_timer(1.5).timeout
+		back[lv] = [up, player.pitch]
+	Arms.no_flinch = false
+	# Flinches: a green hand's and a master's over many shots (the chance alone, not a fired round)
+	var fl := {}
+	for lv in [0, 20]:
+		w = hold.call("revolver", lv)
+		Arms.flinches = 0
+		for i in 400:
+			w._hand_error(lv)
+		fl[lv] = Arms.flinches
+	# The sights sway down them, the green hand's far more
+	w = hold.call("pistol", 0)
+	var raw: float = w.sway_amp(false)
+	w.debug_aim = true
+	await get_tree().create_timer(0.6).timeout
+	var ys: Array = []
+	for i in 8:
+		await get_tree().create_timer(0.15).timeout
+		ys.append(player.pitch)
+	w.debug_aim = false
+	var moved: float = (float(ys.max()) - float(ys.min())) * 1000.0
+	w = hold.call("pistol", 20)
+	var pro: float = w.sway_amp(false)
+	print("MARKSMAN ladder=%.1f hands=%.2f mg=%.2f pistol=%.2f mg100=%d pistol100=%d pistol7=%d" % [ladder, hands, mg, ps,
+		int(mg_hit * 100.0), int(ps_hit * 100.0), int(ps_near * 100.0)])
+	print("MARKSMAN kneel=%s rest=%s walk=%s run=%s hip=%s green_scared=%.2f pro_scared=%.2f felt=%.1f" % [kneel < mg * 0.85, rest < kneel,
+		walk > mg * 2.0, run > walk * 1.5, hip > green_calm * 1000.0 * 5.0, g_scared, p_scared, felt])
+	print("MARKSMAN kicked=%s came_back=%s left=%s flinch_green=%d flinch_master=%d sway=%s moved=%s" % [back[0][0] > 0.01,
+		back[0][1] < back[0][0] * 0.6 and back[20][1] < back[20][0] * 0.2, back[0][1] > back[20][1], fl[0], fl[20], raw > pro * 8.0, moved > 1.0])
 	get_tree().quit()
