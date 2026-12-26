@@ -105,4 +105,4 @@ Run on this branch, headless, Godot 4.6.3:
   link: pass
 - Lobby by hand (`wrangler dev`): a second address announcing a held code gets 409, the owner can announce again,
   the 31st code lookup in a minute gets 429, `/turn` answers.
-- `tools/update_test.sh`: see the PR.
+- `tools/update_test.sh`: code, textures and whole (zip) cases: UPDATE ok for each (exit 0)
