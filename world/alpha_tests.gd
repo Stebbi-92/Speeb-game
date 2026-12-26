@@ -948,19 +948,12 @@ func alpha_foes() -> void:
 			break
 	_check("box_cat_screams", bc != null and LesserSpeeb.box_screams > sc0, "screams=%d" % (LesserSpeeb.box_screams - sc0))
 	clear.call()
-	# Slain, its bar runs out and goes, and does not stand over the body showing what it had
+	# Struck, it shows no health bar: its body tells how it is
 	var bf: LesserSpeeb = w._spawn_one("howler", pl.global_position, 14.0, 15.0, true)
 	if bf:
 		bf.hurt(bf.max_hp * 0.3, Vector3(1, 0, 0))
 		await _frames(3)
-		var shown: bool = bf._bar != null and bf._bar.visible
-		var bar: MeshInstance3D = bf._bar
-		bf.hurt(bf.max_hp, Vector3(1, 0, 0))
-		var zero: bool = bar != null and float(bar.get_instance_shader_parameter("frac")) == 0.0
-		await get_tree().create_timer(0.5).timeout
-		_check("bar_runs_out_on_death", shown and zero and (not is_instance_valid(bar) or not bar.visible))
-	else:
-		_check("bar_runs_out_on_death", false, "no foe")
+	_check("no_foe_bar", bf != null and bf._bar == null)
 	clear.call()
 	_check("tougher", float(LesserSpeeb.KINDS.rusher.hp) >= 90.0 and not LesserSpeeb.KINDS.rusher.weak.has("shot"))
 	_done()
