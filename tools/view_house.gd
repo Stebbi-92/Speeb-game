@@ -181,16 +181,7 @@ func _ready() -> void:
 
 ## An inn's sign and room as the town lays them (WTownBuild._inn_inside, without its people).
 func _inn(w, kit: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator) -> void:
-	var at := WTownKit.inn_sign(w, kit, n, fb, W, D, door_x, rr)
-	var l := Label3D.new()
-	l.text = "The Crooked Kettle"
-	l.font = load("res://assets/fonts/Marcellus-Regular.ttf")
-	l.font_size = 96
-	l.pixel_size = 0.105 / 96.0
-	l.modulate = Color(0.95, 0.82, 0.55)
-	l.shaded = false
-	l.position = at
-	n.add_child(l)
+	WTownKit.inn_sign(w, kit, n, fb, W, D, door_x, rr, "The Crooked Kettle")
 	if WTownKit.ROUND.has(kit):
 		w._furnish(n, "stove", Vector3(0.0, 0, -0.2), 0.0)
 		w._furnish(n, "rug", Vector3(-0.4, 0.02, 0.5), 0.2)

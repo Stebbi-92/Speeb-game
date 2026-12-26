@@ -25,7 +25,7 @@ func place_named(k: String, c: Vector3) -> void:
 		var face := w.yaw_to(p, c) + PI
 		_person(pid, p, face)
 		if TRADE_SIGNS.has(str(pd.get("role", ""))):
-			signs.append(trade_sign(k, str(pd.role), p, face))
+			signs.append(trade_sign(k, str(pd.role), p, face, trade_name(pid)))
 		if WDayBook.TABLE_ROLES.has(str(pd.get("role", ""))) and not WDayBook.NO_TABLE.has(pid) and not WDayBook.INNKEEPERS.has(pid):
 			tables.append(trade_table(k, pid, p, (w.people[pid].node as Node3D).global_basis.z))
 
@@ -71,10 +71,27 @@ func trade_table(k: String, pid: String, p: Vector3, front: Vector3) -> Node3D:
 	return n
 
 
-## What hangs over a trade (art bible, Places: signs are painted pictures, no words): a hammer for the smith,
-## a bowl for the healer, a sack for the trader, a jar for the oilwright, two crossed guns for the
-## quartermaster. Drawn in code, like the folk.
+## What hangs over a trade (art bible, Places: signs are painted pictures): a hammer for the smith, a bowl for
+## the healer, a sack and scales for the trader, a jar for the oilwright, two crossed guns for the
+## quartermaster, painted as the inns' are (WTownKit.sign_board), and the business's name under the picture.
 const TRADE_SIGNS := ["smith", "healer", "trader", "oilwright", "quartermaster"]
+const TRADE_NOUN := {"smith": "Forge", "healer": "Remedies", "trader": "Goods", "oilwright": "Oils", "quartermaster": "Arms"}
+
+
+## Where the trade's own word would not fit what they do (invented for the signs: Stefan to see them).
+const TRADE_NAME_OF := {"tobin": "Tobin's Salt", "brannoch": "Brannoch's Salt", "pell": "Pell's Lamp Oil",
+	"iska": "Iska's Guns", "orla": "Orla's Caravan Stores", "fen": "Fen's Provisions", "orm": "Orm's Stores",
+	"wenna": "Wenna's Lenses", "teodor": "Teodor's Lenses", "brann": "Hatch's Salvage", "mira": "Mira's Dome Works",
+	"marah": "Marah's Water", "ennis": "Ennis's Stores", "kestrel": "Kestrel's Stores", "corra": "Corra's Remedies",
+	"sabri": "Sabri's Stores", "gaffer": "Brine's Salvage"}
+
+
+## A named trader's business, by their name: "Old Hal's Forge", "Sister Agna's Remedies".
+static func trade_name(pid: String) -> String:
+	if TRADE_NAME_OF.has(pid):
+		return TRADE_NAME_OF[pid]
+	var pd: Dictionary = WPlaces.PEOPLE[pid]
+	return "%s's %s" % [str(pd.name), TRADE_NOUN.get(str(pd.get("role", "")), "Goods")]
 static var _sign_mats := {}
 var signs: Array = []   ## the trade signs hung (for the tests)
 
@@ -87,7 +104,7 @@ func _sign_mat(c: Color, rough := 0.85, metal := 0.0) -> StandardMaterial3D:
 
 
 ## A post behind the person, an arm, and a board on two chains with the trade's picture on both faces.
-func trade_sign(k: String, role: String, p: Vector3, yaw: float) -> Node3D:
+func trade_sign(k: String, role: String, p: Vector3, yaw: float, name := "") -> Node3D:
 	var n := Node3D.new()
 	w.add_child(n)
 	var back := Vector3(0, 0, -1).rotated(Vector3.UP, yaw)   # (yaw turns the Figure's front, +Z, to the town's middle)
@@ -98,8 +115,6 @@ func trade_sign(k: String, role: String, p: Vector3, yaw: float) -> Node3D:
 	n.rotation.y = yaw + PI * 0.5   # the board edge-on to the person, its faces to either side
 	var wood := _sign_mat(Color(0.22, 0.15, 0.1))
 	var iron := _sign_mat(Color(0.18, 0.17, 0.16), 0.5, 0.6)
-	var board := _sign_mat(Color(0.62, 0.22, 0.15) if k == "cinderwick" else Color(0.36, 0.27, 0.18))
-	var ink := _sign_mat(Color(0.9, 0.86, 0.74), 0.8)
 	var top := 2.9
 	n.add_child(_bx(Vector3(0, top * 0.5 - 0.1, 0), Vector3(0.14, top + 0.2, 0.14), wood))
 	n.add_child(_bx(Vector3(0, top - 0.12, 0.55), Vector3(0.1, 0.1, 1.2), wood))
@@ -109,33 +124,7 @@ func trade_sign(k: String, role: String, p: Vector3, yaw: float) -> Node3D:
 	for cz in [0.35, 0.85]:
 		n.add_child(_bx(Vector3(0, top - 0.32, cz), Vector3(0.02, 0.3, 0.02), iron))
 	var cy := top - 0.82
-	n.add_child(_bx(Vector3(0, cy, 0.6), Vector3(0.05, 0.62, 0.8), board))
-	for f in [-1.0, 1.0]:
-		var x: float = f * 0.03
-		var o := Vector3(x, cy, 0.6)
-		match role:
-			"smith":
-				var h := _bx(o + Vector3(0, -0.04, 0), Vector3(0.012, 0.4, 0.05), ink)
-				h.rotation.x = 0.6
-				n.add_child(h)
-				var hd := _bx(o + Vector3(0, 0.12, 0.1), Vector3(0.014, 0.12, 0.24), ink)
-				hd.rotation.x = 0.6
-				n.add_child(hd)
-			"healer":
-				n.add_child(_bx(o + Vector3(0, -0.06, 0), Vector3(0.012, 0.12, 0.36), ink))
-				n.add_child(_bx(o + Vector3(0, -0.14, 0), Vector3(0.012, 0.06, 0.22), ink))
-				n.add_child(_bx(o + Vector3(0, 0.08, 0.05), Vector3(0.012, 0.16, 0.03), ink))   # the steam
-			"trader":
-				n.add_child(_bx(o + Vector3(0, -0.06, 0), Vector3(0.012, 0.3, 0.3), ink))
-				n.add_child(_bx(o + Vector3(0, 0.13, 0), Vector3(0.012, 0.08, 0.12), ink))
-			"oilwright":
-				n.add_child(_bx(o + Vector3(0, -0.06, 0), Vector3(0.012, 0.3, 0.22), ink))
-				n.add_child(_bx(o + Vector3(0, 0.14, 0), Vector3(0.012, 0.1, 0.1), ink))
-			"quartermaster":
-				for r in [0.7, -0.7]:
-					var g := _bx(o, Vector3(0.012, 0.05, 0.5), ink)
-					g.rotation.x = r
-					n.add_child(g)
+	WTownKit.sign_board(n, Vector3(0, cy, 0.6), PI * 0.5, WTownKit.SIGN_OF_ROLE.get(role, "goods"), name, 0.7)
 	var sb := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
