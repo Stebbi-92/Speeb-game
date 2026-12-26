@@ -21641,7 +21641,7 @@ func debug_folkclip() -> void:
 	var want: Array = Array(OS.get_environment("TOWNS").split(",", false))
 	if want.is_empty():
 		want = ["cinderwick", "kiln", town_build.city_key()]
-	var frames := int(OS.get_environment("FRAMES")) if OS.get_environment("FRAMES") != "" else 900
+	var frames := int(OS.get_environment("FRAMES")) if OS.get_environment("FRAMES") != "" else 720
 	weather.kind = "clear"
 	var all_in := 0
 	var all_close := 0
