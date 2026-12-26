@@ -660,7 +660,7 @@ func _think(delta: float) -> float:
 			if d < 1.6 * spec.size + 0.4 and _bite_cd <= 0.0:
 				_bite_cd = 1.4
 				_bite_t = 0.6
-				w.hurt_target(p, float(spec.bite), global_position)
+				w.hurt_target(p, float(spec.bite), global_position, "bite")
 		elif float(spec.flee) > 0.0 and (d < (float(spec.wary) if spec.has("wary") and _low(p) else float(spec.flee)) or _flee > 0.0):
 			want = -to.normalized() * speed
 			if _flee <= 0.0:

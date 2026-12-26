@@ -76,7 +76,8 @@ func local_tick(delta: float) -> void:
 ## The edges of sight darken and lose their colour as fear grows.
 func _show() -> void:
 	var k := clampf((level - 30.0) / 70.0, 0.0, 1.0)
-	if k <= 0.0:
+	var grey: float = w.wounds.grey if w.wounds else 0.0   # blood lost greys the sight too (WWounds)
+	if k <= 0.0 and grey <= 0.0:
 		if _fx:
 			_fx = false
 			w.hud.set_fx("vignette", 0.0)
@@ -84,7 +85,7 @@ func _show() -> void:
 		return
 	_fx = true
 	w.hud.set_fx("vignette", 0.85 * k)
-	w.hud.set_fx("desat", 0.45 * k)
+	w.hud.set_fx("desat", maxf(0.45 * k, grey))
 
 
 ## The host: a stranger thing for the frightened one, if not too many are about already.

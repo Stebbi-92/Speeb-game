@@ -193,6 +193,7 @@ func heal() -> void:
 	w.player.stamina = 100.0
 	w.food = 100.0
 	w.rest = 100.0
+	w.wounds.clear()
 	w.spirits.rekindle()
 
 
