@@ -398,8 +398,8 @@ OUTDOORS = {
 }
 
 
-def three_band_tail(n, rt, rng, onset_s, hz=(400, 3000)):
-	"""A diffuse tail: noise whose lows, mids and highs die at their own RT60."""
+def three_band_tail(n, rt, rng, onset_s, hz=(400, 3000), weights=(1.0, 1.0, 1.0)):
+	"""A diffuse tail: noise whose lows, mids and highs die at their own RT60 (each band at its weight)."""
 	t = np.arange(n) / SR
 	out = np.zeros(n)
 	for k, r in enumerate(rt):
@@ -410,7 +410,7 @@ def three_band_tail(n, rt, rng, onset_s, hz=(400, 3000)):
 			x = hp(lp(x, hz[1]), hz[0])[:n]
 		else:
 			x = hp(x, hz[1])[:n]
-		out += x
+		out += x * weights[k]
 	ramp = np.clip((t - onset_s) / 0.02, 0, 1)
 	return out * ramp
 
@@ -499,6 +499,7 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 	info["blast_1m_db"] = round(L1, 1)
 	out = np.zeros(n)
 	out2 = np.zeros((2, n))   # the same, as the two ears hear it
+	crack2 = np.zeros((2, n))   # the bullet's crack alone (within out2 too)
 	times = shots or [0.05]
 	# Where things are, as the listener's head is turned: the shooter looks down the bore; anyone else faces
 	# the shooter. Degrees, positive to the right.
@@ -578,7 +579,10 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 			sc = lp(sc, 3500, 1)
 			sc *= 10 ** (od.get("scatter_db", -40) / 20) / max(np.max(np.abs(sc)), 1e-9) * 4.0 / (r + 4.0)
 			place(env, conv(w[:int(SR * 0.03)], sc), 0.0)
-			tail = three_band_tail(tail_n, (od["tail_rt"], od["tail_rt"] * 0.8, od["tail_rt"] * 0.5), rng_s, 0.01)
+			# what the land scatters back is the blast's own colour, its energy in the mids (trunks, leaves,
+			# rocks and scrub scatter the long waves least)
+			tail = three_band_tail(tail_n, (od["tail_rt"], od["tail_rt"] * 0.8, od["tail_rt"] * 0.5), rng_s, 0.01,
+				weights=(0.3, 1.0, 0.8))
 			tail = lp(tail, od["tail_hz"])[:tail_n]
 			tail *= p1 * 10 ** (od["tail_db"] / 20) / max(np.max(np.abs(tail)), 1e-9) * 30.0 / (r + 30.0)
 			place(env, tail, 0.012)
@@ -619,11 +623,16 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 					hroom[0] += 0.0
 					y = conv(y, hroom * 0.7)[:len(y)]
 		if shooter:
-			nf = near_field(row, w / r, rng_s)
-			place(out, nf, t0)
-			place2(out2, pan(nf, 0.0), t0)
+			# each ear gets its own scatter off the hands, arms, chest and gun (they are 17 cm apart, and a few
+			# centimetres decorrelate a dense scatter above a few hundred Hz), so the shot fills the head
+			nfL = near_field(row, w / r, rng_s)
+			nfR = near_field(row, w / r, rng_s)
+			place(out, 0.5 * (nfL + nfR), t0)
+			place2(out2, np.stack([nfL, nfR]), t0)
 		place(out, y, t0)
-		place2(out2, spatial(y, az_src, rng_s), t0)
+		# at the shooter only the first millisecond is the blast's front; what follows is the jet's turbulence,
+		# the ground and the near scatter, from all round and different at each ear
+		place2(out2, spatial(y, az_src, rng_s, direct_ms=1.5 if shooter else 6.0), t0)
 
 		# The bullet's crack, for a listener it can reach: emitted where the Mach cone meets them
 		if not shooter and gun in SOUND:
@@ -642,7 +651,9 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 				# it comes from where the cone left the bullet's line: off to the side the line passes
 				lateral = -np.sign(ear[1] if abs(ear[1]) > 1e-6 else 1.0)
 				az_c = float(np.degrees(np.arctan2(lateral * max(abs(ear[1]), 0.5), max(ear[0] - x_e, 0.1))))
-				place2(out2, spatial(cw, az_c, rng_s, direct_ms=2.0), t0 + t_arr)
+				c2 = spatial(cw, az_c, rng_s, direct_ms=2.0)
+				place2(out2, c2, t0 + t_arr)
+				place2(crack2, c2, t0 + t_arr)
 		# The action, heard by the shooter right by the cheek (and faintly by anyone near)
 		if row["action"]:
 			edb = max(e for _, _, e in row["action"])
@@ -661,6 +672,7 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 	if ambient is not None:
 		info["ambient"] = True
 	info["_stereo"] = out2
+	info["_crack2"] = crack2
 	return out, info, row
 
 
@@ -732,20 +744,24 @@ def near_field(row, w_ear, rng):
 	handgun = row["ear_back"] is None
 	n = int(SR * 0.06)
 	h = np.zeros(n)
-	span = 0.005 if handgun else 0.004
+	# from the hands and gun at once to the chest, the arms' length off, and the ground and legs below: paths
+	# up to about 3 m longer than the direct one, so 9 ms for a pistol held out, 6 ms for a long gun shouldered
+	span = 0.009 if handgun else 0.006
 	for i in range(90):
-		t = 0.0002 + span * rng.random() ** 1.6
+		t = 0.0002 + span * rng.random() ** 1.2
 		h[int(t * SR)] += rng.uniform(0.2, 1.0) * rng.choice([1, 1, 1, -1])
-	h = lp(h, 2800 if handgun else 2400, 1)
+	# a hand or an arm is small against a long wave: it scatters the lows hardly at all (Rayleigh), so the
+	# scatter is a band, not a boost of the lows (which ninety in-phase taps would otherwise sum into)
+	h = hp(lp(h, 2800 if handgun else 2400, 1), 450, 2)
 	h *= (0.9 if handgun else 0.7) / np.sqrt(np.sum(h ** 2)) * 0.5
 	refl = conv(w_ear, h)[:n]
 	# The jolt: the recoil impulse (a few ms) through damped flesh and bone, a soft low thud
 	t = np.arange(n) / SR
 	peak = float(np.max(np.abs(w_ear)))
-	thud = lp(hp(noise(n, rng), 50), 500 if handgun else 380, 2)
+	thud = lp(hp(noise(n, rng), 70, 2), 500 if handgun else 380, 2)
 	thud *= (1 - np.exp(-t / 0.0008)) * np.exp(-t / (0.005 if handgun else 0.007))
 
-	thud *= peak * 0.12 * (row["charge"] ** 0.3) / max(np.max(np.abs(thud)), 1e-9)
+	thud *= peak * 0.04 * (row["charge"] ** 0.3) / max(np.max(np.abs(thud)), 1e-9)
 	return refl + thud
 
 
@@ -803,19 +819,19 @@ def crack_for(row, ear, rng):
 	place(buf, lp(buf[:int(SR * 0.006)].copy(), 6000, 1) * 0.6, d_ref)
 	# and the land throws it back: the snap rings off rocks, scrub and the ground around for a few tens of ms,
 	# then a soft tail (relative to the crack itself)
-	sc = np.zeros(int(SR * 0.12))
-	for k in range(60):
-		ts = rng.uniform(0.002, 0.03) if k < 36 else rng.uniform(0.03, 0.11)
-		sc[int(ts * SR)] += rng.uniform(0.3, 1.0) * (0.002 / ts) ** 0.5 * rng.choice([1, 1, -1])
+	sc = np.zeros(int(SR * 0.05))
+	for k in range(30):
+		ts = rng.uniform(0.002, 0.012) if k < 20 else rng.uniform(0.012, 0.045)
+		sc[int(ts * SR)] += rng.uniform(0.3, 1.0) * (0.002 / ts) ** 1.0 * rng.choice([1, 1, -1])
 	sc = lp(sc, 5000, 1)
-	sc *= 0.16 / max(np.max(np.abs(sc)), 1e-9)
+	sc *= 0.07 / max(np.max(np.abs(sc)), 1e-9)
 	n2 = int(SR * 0.6)
 	out = np.zeros(n2)
 	out[:len(buf)] += buf
 	place(out, conv(buf[:int(SR * 0.008)], sc), 0.0)
 	tl = int(SR * 0.5)
-	tail = lp(noise(tl, rng), 2500, 2) * np.exp(-np.arange(tl) / (SR * 0.12)) * (1 - np.exp(-np.arange(tl) / (SR * 0.01)))
-	tail *= dp * 0.025 / max(np.max(np.abs(tail)), 1e-9)
+	tail = lp(noise(tl, rng), 2500, 2) * np.exp(-np.arange(tl) / (SR * 0.06)) * (1 - np.exp(-np.arange(tl) / (SR * 0.01)))
+	tail *= dp * 0.005 / max(np.max(np.abs(tail)), 1e-9)
 	place(out, tail, 0.004)
 	return out, t_arr - 0.001, dp, T, x_e, M
 
@@ -912,30 +928,74 @@ def limiter(x, ceiling=0.891, look_ms=1.5, release_ms=60.0):
 	return np.clip(y, -1, 1), float(20 * np.log10(np.min(g)))
 
 
-def ear_compress(p, depth_db=24.0, ratio=3.5, attack_ms=0.1, release_ms=150.0, look_ms=0.25, keep=0.7, pivot_db=145.0):
+def ear_compress(p, depth_db=22.0, ratio=8.0, keep=0.7, pivot_db=145.0, hold_db=20.0, crack=None):
 	"""How loud a shot is to the ear, not how much pressure it carries. The cochlea grows compressively at high
 	levels (the basilar membrane gives roughly 0.2-0.3 dB per dB above about 40-60 dB, Ruggero et al. 1997), and
-	loudness is summed over tens of milliseconds (temporal integration), so to the ear a gunshot is its first
-	tens of milliseconds of jet, reflections and ringing as much as its sub-millisecond spike. No speaker can play
-	160 dB, so this plays a shot as the ear weighs it:
+	loudness is summed over tens of milliseconds (temporal integration), so to the ear a gunshot is the dense
+	first milliseconds of blast, jet, ground bounce and reflections, not its sub-millisecond spike. No speaker can
+	play 160 dB, so this plays a shot as the ear weighs it:
 
-	  - its shape: everything within depth_db of the shot's own peak is brought together by ratio (3.5:1, the
-	    cochlea's compression), fast enough to take the spike, and let go slowly (150 ms, about the ear's
-	    integration time), so the shot's dense first milliseconds come up but its tail is not lifted with
-	    them: the shot keeps its own decay, and with it its punch;
+	  - the spike is held to within about 9 dB of the body that follows it;
+	  - the body: for as long as the shot stays within hold_db of its loudest millisecond (its own dense part:
+	    longer for a bigger charge, a brake or a room), everything within depth_db of its peak is brought
+	    together by ratio and let go fast, so that part plays as one solid hit. This is the plateau a close
+	    recording of a real shot has, and why it sounds punchy;
+	  - then the let-go slows to 150 ms (the ear's integration time), so the tail is not lifted after it: the
+	    hit ends in a cliff, as it does to the ear;
 	  - its level: the shot's peak then lands at pivot + keep x (peak - pivot), so a louder round stays louder,
-	    by 70 % of its dB (a 10 dB louder round still sounds plainly louder, not ten times the pressure).
+	    by 70 % of its dB.
 
-	Works on pascals (mono or two ears, linked)."""
+	A bullet's crack (crack, same shape as p) is a separate sound that is a fraction of a millisecond long: it
+	is not squeezed with the blast (that would spread it into a hiss) but laid on top at its own level, mapped
+	the same way. Works on pascals (mono or two ears, linked)."""
 	x = np.atleast_2d(p).astype(float)
+	if crack is not None:
+		x = x - np.atleast_2d(crack)
 	Lp = spl(x)
-	# First the spike: a few tenths of a millisecond carry almost none of the loudness (the ear sums energy
-	# over tens of ms), so it is held to within 12 dB of what follows, letting go within 1.5 ms
-	x = _comp(x, Lp - 12.0, 6.0, 0.03, 1.5, 0.15)
-	y = _comp(x, Lp - depth_db, ratio, attack_ms, release_ms, look_ms)
+	n = x.shape[1]
+	k = int(SR * 0.001)
+	e1 = np.sqrt(np.convolve(np.mean(x ** 2, 0), np.ones(k) / k, "same") * 2.0)
+	L1 = 20 * np.log10(np.maximum(e1, 1e-9) / PREF)
+	top = float(np.max(L1))
+	i_top = int(np.argmax(L1))
+	w = L1[i_top:i_top + int(SR * 0.06)]
+	above = np.flatnonzero(w > top - hold_db)
+	i_end = i_top + (int(above[-1]) if len(above) else 0)
+	i_end = int(np.clip(i_end, i_top + int(SR * 0.004), min(i_top + int(SR * 0.035), n - 1)))
+	rel = np.full(n, 150.0)
+	rel[:i_end] = 1.5
+	m = min(int(SR * 0.004), n - i_end)
+	rel[i_end:i_end + m] = np.linspace(1.5, 150.0, m)
+	# peaks, with a half a millisecond's lookahead
+	lvl = np.max(np.abs(x), 0)
+	la = int(SR * 0.0005)
+	lvl = np.maximum(np.r_[lvl[la:], np.zeros(la)], lvl)
+	x = x * _gain(lvl, Lp - 9.0, 8.0, 0.03, 1.5)
+	lvl = np.max(np.abs(x), 0)
+	lvl = np.maximum(np.r_[lvl[la:], np.zeros(la)], lvl)
+	y = x * _gain(lvl, Lp - depth_db, ratio, 0.03, rel)
 	target = pivot_db + keep * (Lp - pivot_db)
 	y *= 10 ** ((target - spl(y)) / 20)
+	if crack is not None and np.any(crack):
+		c = np.atleast_2d(crack).astype(float)
+		Lc = spl(c)
+		y = y + c * 10 ** ((pivot_db + keep * (Lc - pivot_db) - Lc) / 20)
 	return y if np.ndim(p) == 2 else y[0]
+
+
+def _gain(env_in, thresh_db, ratio, attack_ms, release_ms):
+	"""A compressor's gain from a level (pascals), with a release that may change over time (ms, per sample)."""
+	n = len(env_in)
+	a_a = np.exp(-1.0 / (SR * attack_ms / 1000))
+	a_r = np.exp(-1.0 / (SR * np.broadcast_to(release_ms, (n,)) / 1000))
+	env = np.empty(n)
+	e = 0.0
+	for i in range(n):
+		v = env_in[i]
+		e = v + (e - v) * (a_a if v > e else a_r[i])
+		env[i] = e
+	L = 20 * np.log10(np.maximum(env, 1e-9) / PREF)
+	return 10 ** (-(1 - 1 / ratio) * np.maximum(0.0, L - thresh_db) / 20)
 
 
 def _comp(x, thresh_db, ratio, attack_ms, release_ms, look_ms):

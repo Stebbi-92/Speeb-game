@@ -29,7 +29,8 @@ def emit(name, group, title, p, info, gain_db=0.0, note="", mode="ear", post=Non
 	if st is None:
 		st = np.stack([p, p])
 	if mode == "ear":
-		x = G.ear_compress(st) * 10 ** (gain_db / 20)
+		cr = info.get("_crack2") if np.ndim(p) == 1 else None
+		x = G.ear_compress(st, crack=cr if cr is not None and np.any(cr) else None) * 10 ** (gain_db / 20)
 		fs = G.FS_EAR
 	else:
 		x = st * 10 ** (gain_db / 20)
