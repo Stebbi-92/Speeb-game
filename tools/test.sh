@@ -381,7 +381,7 @@ check simshots debug_simshots "SIMSHOTS missing=\\[\\] sane=true" "SIMSHOTS fall
 check gunfeel  debug_gunfeel "GUNFEEL sniper=1/0\\.034 revolver=1/0\\.025 mg=0 smg=0 kill=0\\.051 capped=true mg_round=0\\.0[0-9]+ mini_round=0\\.0[0-9]+ heavier=true"
 check crowdnear debug_crowdnear "CROWDNEAR all=6 two=true event=14/24 turns=a,b,c compass=true,true"
 check owed      debug_owed "OWED fresh=true paid=14 band=1 once=true kept=true"
-check rescue    debug_rescue "RESCUE behind=(9|10) near=(9|10) lost=140,90 kept=true gone=true"
+check rescue    debug_rescue "RESCUE behind=(9|10) near=(9|10) lost=300,250 kept=true gone=true"
 check salvage   debug_salvage "SALVAGE told=true shown=true crate=true scrap=true once=true gone=true"
 check unstickrules debug_unstickrules "UNSTICKRULES first=true again=true fight=true flame=true"
 check joinfight sh:joinfight_test.sh "JOINFIGHT ok"
