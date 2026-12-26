@@ -672,93 +672,123 @@ func load_save() -> void:
 		apply_volume()
 		return
 	if d is Dictionary:
-		autosave_min = clampi(int(d.get("autosave_min", autosave_min)), 0, 10)
-		pxp = maxi(0, int(d.get("pxp", 0)))
-		unlimited_ammo = bool(d.get("unlimited_ammo", false))
+		autosave_min = clampi(as_int(d.get("autosave_min"), autosave_min), 0, 10)
+		pxp = maxi(0, as_int(d.get("pxp"), 0))
+		unlimited_ammo = as_bool(d.get("unlimited_ammo"), false)
 		look = Figure.clean(d.get("look", {}))
-		forms_style = clampi(int(d.get("forms_style", 0)), 0, 1)
-		plevel = clampi(int(d.get("plevel", 1)), 1, ArmsDB.MAX_LEVEL)
+		forms_style = clampi(as_int(d.get("forms_style"), 0), 0, 1)
+		plevel = clampi(as_int(d.get("plevel"), 1), 1, ArmsDB.MAX_LEVEL)
 		var lo = d.get("loadout", {})
 		if lo is Dictionary:
 			for k in ArmsDB.DEFAULT:
 				if lo.has(k) and typeof(lo[k]) == typeof(ArmsDB.DEFAULT[k]):
 					loadout[k] = lo[k]
 		_fix_loadout()
-		reached = int(d.get("reached", 0))
-		for c in d.get("found", []):
+		reached = as_int(d.get("reached"), 0)
+		for c in as_list(d.get("found")):
 			found[c] = true
-		sensitivity = clampf(float(d.get("sensitivity", sensitivity)), 0.0005, 0.006)
-		aim_sens = clampf(float(d.get("aim_sens", aim_sens)), 0.2, 2.0)
-		volume = clampf(float(d.get("volume", volume)), 0.0, 1.0)
+		sensitivity = clampf(as_float(d.get("sensitivity"), sensitivity), 0.0005, 0.006)
+		aim_sens = clampf(as_float(d.get("aim_sens"), aim_sens), 0.2, 2.0)
+		volume = clampf(as_float(d.get("volume"), volume), 0.0, 1.0)
 		var bv = d.get("bus_vol", {})
 		if bv is Dictionary:
 			for k in BUSES:
-				bus_vol[k] = clampf(float(bv.get(k, bus_vol[k])), 0.0, 1.0)
-		difficulty = clampi(int(d.get("difficulty", difficulty)), 0, 2)
+				bus_vol[k] = clampf(as_float(bv.get(k), bus_vol[k]), 0.0, 1.0)
+		difficulty = clampi(as_int(d.get("difficulty"), difficulty), 0, 2)
 		judgments = d.get("judgments", {}) if d.get("judgments", {}) is Dictionary else {}
-		for r in d.get("relics", []):
+		for r in as_list(d.get("relics")):
 			relics[r] = true
-		milk = int(d.get("milk", milk))
-		display_mode = int(d.get("display_mode", display_mode))
-		resolution = clampi(int(d.get("resolution", resolution)), 0, RESOLUTIONS.size() - 1)
-		vsync = bool(d.get("vsync", vsync))
-		fps_cap = clampi(int(d.get("fps_cap", fps_cap)), 0, FPS_CAPS.size() - 1)
-		aa = clampi(int(d.get("aa", aa)), 0, 2)
-		fov = clampf(float(d.get("fov", fov)), 60.0, 100.0)
-		blood = bool(d.get("blood", blood))
-		embers_on = bool(d.get("embers", embers_on))
-		head_bob = bool(d.get("head_bob", head_bob))
-		ammo_counter = bool(d.get("ammo_counter", ammo_counter))
-		auto_loot = bool(d.get("auto_loot", auto_loot))
-		invert_y = bool(d.get("invert_y", invert_y))
-		pad_invert = bool(d.get("pad_invert", invert_y))   # before, one switch turned both over
-		pad_look = clampf(float(d.get("pad_look", pad_look)), 1.0, 6.0)
-		brightness = clampf(float(d.get("brightness", brightness)), 0.7, 1.4)
-		colour = clampf(float(d.get("colour", colour)), 0.5, 1.5)
-		voice_lines = bool(d.get("voice_lines", voice_lines))
-		spoken_voices = bool(d.get("spoken_voices", spoken_voices))
-		subtitles = bool(d.get("subtitles", subtitles))
-		speech_text = bool(d.get("speech_text", speech_text))
-		ear_ringing = bool(d.get("ear_ringing", ear_ringing))
-		sim_shots = bool(d.get("sim_shots", sim_shots))
+		milk = as_int(d.get("milk"), milk)
+		display_mode = as_int(d.get("display_mode"), display_mode)
+		resolution = clampi(as_int(d.get("resolution"), resolution), 0, RESOLUTIONS.size() - 1)
+		vsync = as_bool(d.get("vsync"), vsync)
+		fps_cap = clampi(as_int(d.get("fps_cap"), fps_cap), 0, FPS_CAPS.size() - 1)
+		aa = clampi(as_int(d.get("aa"), aa), 0, 2)
+		fov = clampf(as_float(d.get("fov"), fov), 60.0, 100.0)
+		blood = as_bool(d.get("blood"), blood)
+		embers_on = as_bool(d.get("embers"), embers_on)
+		head_bob = as_bool(d.get("head_bob"), head_bob)
+		ammo_counter = as_bool(d.get("ammo_counter"), ammo_counter)
+		auto_loot = as_bool(d.get("auto_loot"), auto_loot)
+		invert_y = as_bool(d.get("invert_y"), invert_y)
+		pad_invert = as_bool(d.get("pad_invert"), invert_y)   # before, one switch turned both over
+		pad_look = clampf(as_float(d.get("pad_look"), pad_look), 1.0, 6.0)
+		brightness = clampf(as_float(d.get("brightness"), brightness), 0.7, 1.4)
+		colour = clampf(as_float(d.get("colour"), colour), 0.5, 1.5)
+		voice_lines = as_bool(d.get("voice_lines"), voice_lines)
+		spoken_voices = as_bool(d.get("spoken_voices"), spoken_voices)
+		subtitles = as_bool(d.get("subtitles"), subtitles)
+		speech_text = as_bool(d.get("speech_text"), speech_text)
+		ear_ringing = as_bool(d.get("ear_ringing"), ear_ringing)
+		sim_shots = as_bool(d.get("sim_shots"), sim_shots)
 		audio_profile = AudioProfiles.find(str(d.get("audio_profile", "ears")))
-		colorblind = bool(d.get("colorblind", colorblind))
-		reports = clampi(int(d.get("reports", reports)), 0, 2)
+		colorblind = as_bool(d.get("colorblind"), colorblind)
+		reports = clampi(as_int(d.get("reports"), reports), 0, 2)
 		var tg = d.get("toggles", {})
 		if tg is Dictionary:
 			for k in toggles:
-				toggles[k] = bool(tg.get(k, false))
-		guide = bool(d.get("guide", guide))
-		quality = clampi(int(d.get("gfx", int(d.get("quality", 0)) + 1)), 0, 2)
-		town_art = bool(d.get("town_art", town_art))
-		render_scale = clampi(int(d.get("render_scale", render_scale)), 0, RENDER_SCALES.size() - 1)
-		ui_scale = clampi(int(d.get("ui_scale", ui_scale)), 0, UI_SCALES.size() - 1)
-		gilded = bool(d.get("gilded", gilded))
+				toggles[k] = as_bool(tg.get(k), false)
+		guide = as_bool(d.get("guide"), guide)
+		quality = clampi(as_int(d.get("gfx"), as_int(d.get("quality"), 0) + 1), 0, 2)
+		town_art = as_bool(d.get("town_art"), town_art)
+		render_scale = clampi(as_int(d.get("render_scale"), render_scale), 0, RENDER_SCALES.size() - 1)
+		ui_scale = clampi(as_int(d.get("ui_scale"), ui_scale), 0, UI_SCALES.size() - 1)
+		gilded = as_bool(d.get("gilded"), gilded)
 		player_name = str(d.get("player_name", player_name)).left(20)
 		lobby_url = str(d.get("lobby_url", lobby_url))
 		if d.get("binds") is Dictionary:
 			binds.clear()
 			for a in d.binds:
 				if d.binds[a] is Array:
-					binds[str(a)] = d.binds[a].map(func(k): return int(k))
+					binds[str(a)] = d.binds[a].filter(func(k): return k is float or k is int).map(func(k): return int(k))
 			_setup_input()
 		if d.get("pad_binds") is Dictionary:
 			pad_binds.clear()
 			for a in d.pad_binds:
 				if d.pad_binds[a] is Array:
-					pad_binds[str(a)] = d.pad_binds[a].map(func(k): return [int(k[0]), float(k[1])] if k is Array else int(k))
+					pad_binds[str(a)] = d.pad_binds[a].filter(func(k): return k is float or k is int or (k is Array and k.size() >= 2 and (k[0] is float or k[0] is int))) \
+							.map(func(k): return [int(k[0]), as_float(k[1], 0.0)] if k is Array else int(k))
 			_setup_input()
-		for r in d.get("revealed", []):
+		for r in as_list(d.get("revealed")):
 			revealed[r] = true
-		for r in d.get("leaves", []):
+		for r in as_list(d.get("leaves")):
 			leaves[r] = true
-		for r in d.get("shades", []):
+		for r in as_list(d.get("shades")):
 			shades_heard[r] = true
 		var st = d.get("stats", {})
 		if st is Dictionary:
 			for k in st:
-				stats[k] = int(st[k])
+				stats[k] = as_int(st[k], 0)
 	apply_volume()
+
+
+## A number, a switch or a list read from a save, or the given default when what is there is missing or of
+## another kind. A NaN written to JSON comes back as null, and int(null) is a script error that would stop
+## load_save halfway, leaving the rest at defaults for the next save to write over.
+static func as_int(v, default: int) -> int:
+	if v is int:
+		return v
+	if v is float and is_finite(v):
+		return int(v)
+	return default
+
+
+static func as_float(v, default: float) -> float:
+	if (v is float or v is int) and is_finite(float(v)):
+		return float(v)
+	return default
+
+
+static func as_bool(v, default: bool) -> bool:
+	if v is bool:
+		return v
+	if v is int or v is float:
+		return v != 0
+	return default
+
+
+static func as_list(v) -> Array:
+	return v if v is Array else []
 
 
 ## Window mode, resolution, frame pacing and anti-aliasing. In fullscreen the chosen resolution

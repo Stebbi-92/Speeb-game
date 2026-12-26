@@ -313,6 +313,8 @@ check townplans debug_townplans "TOWNPLANS towns=17 styles=7 shells=(3[0-9]|[4-7
 check events    debug_events   "EVENTS started=1 kind=[a-z]+ shown=true ended=true gave=true made=14"
 check ownloot   debug_ownloot  "OWNLOOT alone=1 made=3 hidden=true seen=true kept=true"
 check damaged  debug_damaged  "DAMAGED tmp_first=true unread=true moved=true kept=true"
+check settingsnull debug_settingsnull "SETTINGSNULL later=true kept=true json_nan_null=true"
+check packcatload debug_packcatload "PACKCATLOAD size=3[2-9] kept_size=true last_kept=true scrap=7 cat_back=true"
 check arbitrage debug_arbitrage "ARBITRAGE none=true"
 check recipes   sh:recipe_check.sh "RECIPECHECK ok=true"
 check smelt     debug_smelt    "SMELT open_first=true recipes=true ore=true away=true where=Furnace built=true near=true charcoal=2 one=true smith=true spends=true kiln=true" "SMELT ui chest=true panel=true short=true started=true early=true ready=true took=true busy=true bar=true stop=true rows=5"
