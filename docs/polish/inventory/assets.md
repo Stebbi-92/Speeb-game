@@ -90,12 +90,10 @@ Per subfolder:
 | assets/models/foes/kulshedra | 7 | 11.2 MB |
 | assets/models/foes/leviathan | 4 | 12.0 MB |
 | assets/models/foes/magma_hound | 5 | 10.9 MB |
-| assets/models/foes/monster_spider | 4 | 5.5 MB |
 | assets/models/foes/nykur | 9 | 26.9 MB |
 | assets/models/foes/sack | 4 | 6.7 MB |
 | assets/models/foes/sandworm | 4 | 7.0 MB |
 | assets/models/foes/skins | 15 | 0.3 MB |
-| assets/models/foes/unseen | 14 | 20.7 MB |
 | assets/models/foes/weaver | 2 | 5.1 MB |
 | assets/models/foes/widow | 16 | 5.6 MB |
 | assets/models/hands | 5 | 5.6 MB |
@@ -261,7 +259,6 @@ Licence column for Sketchfab rows: each .glb's embedded Sketchfab metadata says 
 | models/mounts/saddle.glb | saddle | YaredGmGm | CC-BY 4.0 | OK-CC-BY | |
 | models/items/cigarettes | cigarettes | "Cigarette packs", Noah | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/box_cat | Box Cat | mellting | CC-BY 4.0 | OK-CC-BY | |
-| models/foes/monster_spider (+ harrow_moves.res) | Harrow | aziz | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/magma_hound | Cinder Matron | Yury Misiyuk | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/sandworm | Sand Choir | credited to "sixonetwo", https://skfb.ly/oSS7t | CC-BY 4.0 | OK-CC-BY | FIX CREDIT: embedded author "EFX" (sketchfab.com/evan4129), source https://sketchfab.com/3d-models/dune-sandworm-rigged-animated-505ddeac40d14e8b9f93293cff7d6134 |
 | models/foes/golem | Basalt Idol | Phons | CC-BY 4.0 | OK-CC-BY | |
@@ -273,7 +270,6 @@ Licence column for Sketchfab rows: each .glb's embedded Sketchfab metadata says 
 | models/foes/horror_monster (+ gaunt_moves.res) | the Gaunt | Horror Monster, GerardoA400 | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/draugr (+ draugr_moves.res) | Draugr | Cursed Undead Soldier Rig, DM-913 | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/*_moves.res (animations) | baked walks/runs | Nerd Survivor, HighPolyDensity | CC-BY 4.0 | OK-CC-BY | animation only |
-| models/foes/unseen | the Unseen | The Human Deer, ceeleste | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/bat | wings | Bat animated character, GoldGryphon | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/kulshedra | she-dragon | European Dragon, Nonexistent 101 | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/nykur | Nykur, Wild Horse | Horse, henrysteve973 | CC-BY 4.0 | OK-CC-BY | |
