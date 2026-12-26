@@ -202,14 +202,20 @@ func build() -> void:
 		slot = Game.world_slot
 		DirAccess.make_dir_recursive_absolute("user://wasteland")
 		var d = Game.read_var_safe(world_path(slot))
-		if d is Dictionary and save_unfit(d) != "":
-			# Made by a newer Brelm, or older than this one still reads: kept aside whole, never written over
+		if d is Dictionary and save_newer(d):
+			# Made by a newer Brelm: not opened at all, and left just where it is (Stefan, 26 December 2026).
+			# Moving it aside and starting afresh in its place lost the world from sight once the player updated.
+			_refuse = save_unfit(d)
+			_owns_world = false
+			d = null
+		elif d is Dictionary and save_unfit(d) != "":
+			# Older than this one still reads: kept aside whole, never written over
 			_unfit = save_unfit(d)
 			Game.set_aside_damaged(world_path(slot), "v%d" % int(d.get("v", 1)))
 			d = null
 		if d is Dictionary:
 			_pending = d
-		elif d == null and _unfit == "" and Game.set_aside_damaged(world_path(slot)):
+		elif d == null and _unfit == "" and _refuse == "" and Game.set_aside_damaged(world_path(slot)):
 			_damaged = true
 		var sd := int(_pending.get("seed", 0)) if not _pending.is_empty() else Game.new_world_seed
 		if sd == 0:
@@ -221,6 +227,8 @@ func build() -> void:
 	else:
 		spawn_pos = Vector3(0, 400, 0)
 		snap_wait = true   # the host's world is still to come
+	if _refuse != "":
+		_refuse_open()
 	_wind_snd = ambient("wind", -60)   # follows the weather and where you stand (_place_sounds), never a steady drone
 	_beds = {"night": ambient("amb_desert_night", -60), "town": ambient("amb_town", -60), "cave": ambient("amb_cave", -60),
 		"forest": ambient("amb_forest", -60), "birds": ambient("amb_birds", -60), "crickets": ambient("amb_crickets", -60),
@@ -232,6 +240,7 @@ var world_seed := 0
 var _pending := {}
 var _damaged := false   ## a save was there but could not be read, and was kept aside
 var _unfit := ""        ## a save was there in a format this Brelm does not read (see SAVE_FORMAT), and was kept aside
+var _refuse := ""       ## a save made by a newer Brelm: left as it is, nothing at all is written, and the player is sent back
 
 ## The save files' format. Raise it by one whenever what is saved changes shape in a way an older Brelm would
 ## misread, and say so in the release notes. SAVE_OLDEST is the oldest format still read: raising it drops older
@@ -251,6 +260,29 @@ static func save_unfit(d: Dictionary) -> String:
 	if v < SAVE_OLDEST:
 		return "This save is from an older Brelm%s that this version no longer reads." % (" (%s)" % by if by != "" else "")
 	return ""
+
+
+## Whether a save was made by a newer Brelm than this one.
+static func save_newer(d: Dictionary) -> bool:
+	return int(d.get("v", 1)) > SAVE_FORMAT
+
+
+## Whether the world in this slot was saved by a newer Brelm (the title then offers no way in).
+static func world_newer(s: String) -> bool:
+	var d = Game.read_var_safe(world_path(s))
+	return d is Dictionary and save_newer(d)
+
+
+## A save from a newer Brelm was found: go back, saying why, and write nothing on the way out.
+func _refuse_open() -> void:
+	WPlaylog.note("Refused: " + _refuse)
+	print("REFUSED " + _refuse)
+	if Net.dedicated:
+		Net._log(_refuse + " Update the server to run it.")
+		printerr(_refuse)
+		get_tree().quit(1)
+		return
+	Game.main._on_session_ended.call_deferred(_refuse + " It was left as it is.")
 
 
 static func game_version() -> String:
@@ -8478,7 +8510,7 @@ func char_save_soon() -> void:
 
 func save_char_now() -> void:
 	_char_soon = -1.0
-	if world_uid == "" or not is_instance_valid(player) or Net.dedicated or _pfail:
+	if world_uid == "" or not is_instance_valid(player) or Net.dedicated or _pfail or _refuse != "":
 		return
 	_save_wait()
 	DirAccess.make_dir_recursive_absolute("user://wasteland")
@@ -10485,7 +10517,7 @@ func _perish(message: String) -> void:
 	if not drop.is_empty():
 		shared("_rq_satchel", [Net.me(), player.global_position, drop, true])
 		# Kept at once, empty-handed, so leaving the game before waking cannot keep both the pack and the satchel
-		if not Net.dedicated and world_uid != "":
+		if not Net.dedicated and world_uid != "" and _refuse == "":
 			var cd := char_data().duplicate(true)
 			cd["pos"] = respawn_point()
 			cd["hp"] = player.max_health * WFalls.WAKE_HP   # as one wakes (below): leaving during the fall must not heal
@@ -11299,6 +11331,10 @@ func _load_character() -> void:
 		while world_uid == "" and is_inside_tree():
 			await get_tree().process_frame
 	var d = Game.read_var_safe(_char_path())
+	if d is Dictionary and save_newer(d):
+		_refuse = save_unfit(d)
+		_refuse_open()
+		return
 	if d is Dictionary and save_unfit(d) != "":
 		_unfit = save_unfit(d)
 		Game.set_aside_damaged(_char_path(), "v%d" % int(d.get("v", 1)))
@@ -11380,7 +11416,7 @@ func drop_in_kit() -> int:
 ## and closing save at once, after any save still being written has finished.
 func save_all(background := false) -> void:
 	# This also runs from _exit_tree, after the player has already left the tree; its data is still good
-	if world_uid == "" or not is_instance_valid(player):
+	if world_uid == "" or not is_instance_valid(player) or _refuse != "":
 		return
 	if WPerf.on:
 		WPerf.mark("save")
@@ -11446,7 +11482,9 @@ func autosave_soon(delay := 3.0) -> void:
 
 func _notification(what: int) -> void:
 	match what:
-		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_CRASH:
+		# (Not on NOTIFICATION_CRASH, Stefan 26 December 2026: a world caught mid-change in a crash is not one to
+		# keep, and waiting there for a save on its thread could hang the dying game. The last autosave stands.)
+		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED:
 			if ready_world and not Net.server_stopping:
 				save_all()
 		NOTIFICATION_APPLICATION_FOCUS_OUT:

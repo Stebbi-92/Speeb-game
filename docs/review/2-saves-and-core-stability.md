@@ -47,28 +47,30 @@ These were read closely and tested, and need no change:
 | 8 | `world/wasteland.gd` `apply_char` | wrong | The pilgrim's figures (`_apply_skills`) were worked out on load before the held shrine power was read. With the Eye power held, gun damage after a load was missing the Eye's +20% until something else changed the figures. | Fixed: `_apply_skills` runs again once the power is known. |
 | 9 | `tools/fixtures/saves/` | wrong | There were no save fixtures after 0.41. `save_fixtures.sh` says to run it after each release, but 0.42 to 0.46 were never added, so `oldsave_test.sh` did not check five releases of saves. | Fixed: fixtures made from the 0.42.0 to 0.46.0 tags with the existing script and added (results in the PR). |
 
-## Recommendations for Stefan
+## Recommendations, decided by Stefan on 26 December 2026 and done in the PR
 
-These change what the player sees or how the game behaves, so they are not in the PR.
+- **R1. A world saved by a newer Brelm is refused, not replaced.** (`world/wasteland.gd` `_refuse_open`.) Before,
+  the newer save was moved to `world_1.dat.v5` and a fresh world began in its slot, so after updating again the
+  player found the fresh world, not theirs. Now the slot cannot be walked from the title (`world_newer`), and if
+  the waste is opened anyway (a server, a host) it goes back with the "made by a newer Brelm" line and writes
+  nothing: no world, no pilgrim, nothing moved aside. A pilgrim saved by a newer Brelm is refused the same way.
+  Older-than-readable saves are still kept aside as before. New test `newersave` (`tools/newer_test.sh`).
+- **R2. No save from the crash notification.** (`world/wasteland.gd` `_notification`.) A crash keeps the last
+  autosave and the pack saves made on every trade and fall; no half-changed world is written, and the dying game
+  cannot hang waiting for a save on its thread.
+- **R3. Deleting a world deletes its pilgrims.** (`scripts/title.gd` `_delete_world`.) The world's
+  `char_<uid>.dat` files (and their `.bak`, `.tmp`) go with it; another world's are left alone even when one uid
+  begins with the other. New test `deleteworld`.
+- **R4. Every release makes its own save fixture.** `bash tools/release.sh fixture`, run once the version is
+  raised and committed, makes `tools/fixtures/saves/v<version>/` from that commit; a release build warns when it is
+  missing; `CLAUDE.md` says to run it when cutting a release. (`save_fixtures.sh` takes `NAME=` for a commit that
+  has no tag yet.)
 
-- **R1. Opening a world saved by a newer Brelm starts a new world in its slot.** (`world/wasteland.gd:204`.)
-  The newer save is moved to `world_1.dat.v5` and a fresh world begins and is saved as `world_1.dat`. After
-  updating again, the player finds the fresh world, not theirs. Their world is only in a file the game never
-  opens again. This could happen after a rollback, or on a machine with two installs. Recommendation: refuse to
-  open that slot with the "made by a newer Brelm" line, and begin nothing. Or, when a newer Brelm finds a
-  `.vN` file of its own format beside a younger world, offer to put it back.
-- **R2. Saving from the crash notification.** (`world/wasteland.gd:11442`.) `NOTIFICATION_CRASH` runs
-  `save_all()` from inside the engine's crash handler. The file cannot be damaged (`write_safe`), but the
-  world being written may be half-changed. If a background save is running, `_save_wait` waits on a worker
-  thread inside the crash handler, which can hang the dying game instead of letting it close. Recommendation:
-  drop `NOTIFICATION_CRASH` from that list and keep the last autosave (at most `autosave_min` old, plus the
-  pack saves on every trade and fall).
-- **R3. Deleting a world leaves its pilgrims behind.** (`scripts/title.gd:474` `_delete_world`, part 6's
-  file.) The world's `char_<uid>.dat` files (about 0.5 MB each) stay in `user://wasteland/` for good, and
-  nothing can reach them. Recommendation: read the world's `uid` first and delete `char_<uid>*.dat` with it,
-  since the prompt already says "for good".
-- **R4. Make the save fixtures part of cutting a release.** Add `bash tools/save_fixtures.sh <new tag>` to
-  `tools/release.sh` (or its checklist), so finding 9 cannot happen again.
+## Also fixed, from part 6
+
+| # | Where | How bad | What was wrong | Done |
+|---|---|---|---|---|
+| 10 | `scripts/main.gd` `_ready`, `scripts/level.gd` `kill_line`, `reveal` | wrong | The prologue's music played on the Master bus, and Brelm's own kill lines and the revealed forms' voices on Master too, so only the main volume reached them: the Music and Voices sliders did nothing to them. | Fixed: the prologue music is on "Music", the lines and voices on "Voices". |
 
 ## For other parts
 

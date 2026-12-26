@@ -10,6 +10,8 @@
 #   dist/split/<OS>/                 the same data cut into a code pack and parts (tools/split_pack.py),
 #                                    with their list: an update fetches only the parts that changed
 # Then, to publish (needs gh signed in):  tools/release.sh publish
+# When cutting a release, once the version is raised and committed:  tools/release.sh fixture
+#   makes this version's old-save fixture (tools/fixtures/saves/v<version>, for tools/oldsave_test.sh): commit it
 set -e
 cd "$(dirname "$0")/.."
 G=${GODOT:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}
@@ -17,6 +19,17 @@ VERSION=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
 NUM=${VERSION%%-*}
 ENGINE=godot4.6-rtc1   # keep in step with Updater.LIBS
 mkdir -p build build-mac build-linux dist
+
+# Every release keeps a save of its own for the old-save test, so later versions are checked against it
+# (Stefan, 26 December 2026: 0.42 to 0.46 had gone without one)
+if [ "$1" = "fixture" ]; then
+  [ -d "tools/fixtures/saves/v$VERSION" ] && { echo "tools/fixtures/saves/v$VERSION is already made"; exit 0; }
+  GODOT=$G NAME="v$VERSION" bash tools/save_fixtures.sh HEAD
+  [ -f "tools/fixtures/saves/v$VERSION/expect.txt" ] || { echo "the fixture was not made" >&2; exit 1; }
+  echo "Made tools/fixtures/saves/v$VERSION: commit it with the release."
+  exit 0
+fi
+[ -d "tools/fixtures/saves/v$VERSION" ] || echo "WARNING: no old-save fixture for v$VERSION yet (tools/release.sh fixture, then commit it)" >&2
 
 if [ "$1" != "publish" ]; then
   # A fresh checkout has no import cache; make it before exporting
