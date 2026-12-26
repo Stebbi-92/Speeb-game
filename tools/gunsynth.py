@@ -367,6 +367,27 @@ def weather_db(f, r, kind, hs=1.5, hr=1.6):
 	return np.zeros_like(f)
 
 
+def turb_coherence(f, r, mu2=8.0e-7, L=1.1):
+	"""How coherent the ground-bounced sound still is with the direct sound after r metres of turbulent air.
+	Eddies (mean-square refractive index fluctuation mu2, outer scale L) jitter the phase between the two paths,
+	so far off, and the higher the note, the less they cancel: the deep ground dip of a still, flat model fills
+	in, as measurements of shots at 0.5-2 km show (Daigle et al. 1983; Attenborough, Li and Horoshenkov ch. 6).
+	mu2 = 3e-7 (weak, an ordinary day) puts the model on the measured ranges at which shots fall to 65 dB LAImax
+	(Paakkonen 2008: a pistol about 1 km ahead, a shotgun about 2 km ahead and 1.4 km to the side; here 67, 65
+	and 65 dB(A))."""
+	k = 2 * np.pi * np.asarray(f, float) / C
+	return np.exp(-0.5 * np.sqrt(np.pi) * mu2 * k * k * r * L)
+
+
+def ground_path(f, R, r):
+	"""The direct sound plus its ground bounce R (complex, with its delay), the bounce only partly coherent
+	(turbulence): the coherent sum keeps its phase, the incoherent share adds energy without cancelling."""
+	Cf = turb_coherence(f, r)
+	H = 1 + Cf * R
+	mag = np.sqrt(np.abs(H) ** 2 + (1 - Cf ** 2) * np.abs(R) ** 2)
+	return mag * np.exp(1j * np.angle(H))
+
+
 def maekawa(f, delta):
 	"""A barrier's dB loss for path difference delta (m)."""
 	N = 2 * delta * f / C
@@ -381,6 +402,8 @@ def wall_tl(f, kg_m2, leak):
 
 
 # ------------------------------------------------------------------ places
+
+ECHO_TRIM_DB = -4.0  # the echoes' level against the side blast (set so a pistol's stay as they were)
 
 ROOMS = {
 	# size (m), reflection (pressure) of its surfaces, RT60 low / mid / high (s)
@@ -511,6 +534,7 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 	floor = "concrete" if is_room_kind(place_kind) else (ground or OUTDOORS.get(place_kind, {}).get("ground", "grass"))
 
 	is_room = place_kind in ROOMS
+	L_side = blast_at(row, device, 90.0, np.random.default_rng(0))[1]
 	for si, t0 in enumerate(times):
 		rng_s = np.random.default_rng(seed * 100 + si)
 		w, _ = blast_at(row, device, phi, rng_s, first_round and si == 0)
@@ -555,7 +579,7 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 			# real ground is rough: high frequencies come back scattered, not as one mirror
 			R *= np.exp(-(f / 6000.0) ** 2 * 0.5) if rd > 5 else 1.0
 			Y = np.fft.rfft(yy, N)
-			y = np.fft.irfft(Y * (1 + R), N)[:len(yy)]
+			y = np.fft.irfft(Y * ground_path(f, R, rd), N)[:len(yy)]
 			# A far shot's blast lengthens and is smeared by the moving air
 			if rd > 150:
 				sm = int(SR * 0.0004 * np.sqrt(rd / 150))
@@ -566,12 +590,19 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 			p1 = pa(L1)
 			tail_n = int(SR * (od["tail_rt"] + 0.5))
 			env = np.zeros(int(SR * dur))
-			for (te, edb, ehz) in od["echoes"]:
-				# a hillside or tree line throws it back spread out over a few tens of ms, its highs gone
+			for k_e, (te, edb, ehz) in enumerate(od["echoes"]):
+				# a hillside or tree line throws it back spread out over a few tens of ms, its highs gone. What
+				# reaches the land is the blast in that direction, not toward this listener: the first, the
+				# land downrange, gets the blast ahead of the muzzle (a long gun throws it forward more than a
+				# pistol, so its echo rolls back louder and, its blast being lower, deeper); the rest come off
+				# the land around. edb is set against the side blast.
+				ang = 15.0 if k_e == 0 else float(rng_s.uniform(40.0, 140.0))
+				we, Le = blast_at(row, device, ang, rng_s)
+				we = we * 10 ** ((Le - L_side) / 20) / max(np.max(np.abs(we)), 1e-9) * pa(L_side)
 				sl = int(SR * rng_s.uniform(0.04, 0.12))
 				scat = noise(sl, rng_s) * np.exp(-np.arange(sl) / (sl / 3.0))
 				scat /= np.sqrt(np.sum(scat ** 2))
-				ew = lp(conv(w[:int(SR * 0.03)], scat), ehz, 2) * 10 ** (edb / 20) * (C * te) / (r + C * te)
+				ew = lp(conv(we[:int(SR * 0.03)], scat), ehz, 2) * 10 ** ((edb + ECHO_TRIM_DB) / 20) * (C * te) / (r + C * te)
 				place(env, ew, te)
 			# Rocks, scrub, a ruin or a vehicle within some tens of metres: a scatter of early returns over the
 			# first 60 ms (no ground is ever truly empty)
@@ -595,7 +626,7 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 				Ne = _nfft(len(env))
 				fe = np.fft.rfftfreq(Ne, 1 / SR)
 				Qe = ground_q(fe, sin_psi, sigma, rr)
-				He = 1 + Qe * (rdir / rr) * np.exp(-2j * np.pi * fe * delay) * np.exp(-(fe / 6000.0) ** 2 * 0.5)
+				He = ground_path(fe, Qe * (rdir / rr) * np.exp(-2j * np.pi * fe * delay) * np.exp(-(fe / 6000.0) ** 2 * 0.5), rd)
 				He *= 10 ** (-air_absorption(fe) * rd / 20)
 				env = np.fft.irfft(np.fft.rfft(env, Ne) * He, Ne)[:len(env)]
 			y2 = np.zeros(max(len(y), int(SR * dur)))
@@ -847,8 +878,10 @@ ATT_HZ = np.array([125, 250, 500, 1000, 2000, 4000, 8000], float)
 PROTECTION = {
 	"cotton":   {"name": "Cotton Plugs", "att": [3, 4, 5, 7, 10, 13, 15]},
 	"foam":     {"name": "Earplugs (foam)", "att": [24, 26, 30, 30, 34, 43, 42]},
-	"muffs":    {"name": "Earmuffs", "att": [18, 23, 35, 41, 35, 42, 40]},
-	"electronic": {"name": "Electronic Earmuffs", "att": [13, 16, 23, 29, 32, 36, 37],
+	# (muffs against a gunshot, not steady noise: under 400 Hz a cup gives under 10 dB on an impulse, its
+	# volume and seal yielding to the shock; Murphy et al., Canadian Audiologist, firearm impulse IIL)
+	"muffs":    {"name": "Earmuffs", "att": [9, 14, 30, 38, 35, 42, 40]},
+	"electronic": {"name": "Electronic Earmuffs", "att": [8, 11, 21, 28, 32, 36, 37],
 		"mic": {"lo": 150.0, "hi": 6000.0, "gain_db": 4.0, "ceiling_db": 82.0, "attack_s": 0.0005, "release_s": 0.08}},
 	"double":   {"name": "Foam plugs under muffs", "att": "foam+muffs"},
 }
@@ -867,14 +900,28 @@ def att_of(prot):
 	return np.array(a, float)
 
 
-def through_protection(x, prot):
+## A muff's seal broken by a rifle's stock under the cheek (or by glasses' arms): with a leak, a muff's impulse
+## attenuation falls from about 27-30 dB to 13-15 dB, all of it in the mids and highs (Murphy et al., the
+## effect of shooting glasses on earmuff attenuation with firearm impulses). The cap, band by band.
+LEAK_CAP = [8, 10, 12, 13, 14, 15, 15]
+
+
+def through_protection(x, prot, leak=None):
 	"""What the eardrum gets through passive protection (a linear filter: foam and cups stay linear at gunshot
-	levels)."""
+	levels). leak: for two ears, the index of the ear whose muff the stock's cheek weld lifts (1, the right, for
+	a right-handed shooter with a long gun)."""
 	if prot is None:
 		return x
 	if np.ndim(x) == 2:
-		return np.stack([through_protection(c, prot) for c in x])
+		return np.stack([through_protection(c, prot, leak="this" if leak == k else None) for k, c in enumerate(x)])
 	a = att_of(prot)
+	if leak == "this" and "uffs" in prot["name"]:
+		if prot["att"] == "foam+muffs":
+			f = np.array(PROTECTION["foam"]["att"], float)
+			m = np.minimum(np.array(PROTECTION["muffs"]["att"], float), LEAK_CAP)
+			a = np.minimum(np.maximum(f, m) + 0.5 * np.minimum(f, m), BONE_LIMIT)
+		else:
+			a = np.minimum(a, LEAK_CAP)
 	return minphase_filter(x, lambda f: 10 ** (-np.interp(np.log2(np.maximum(f, 20)), np.log2(ATT_HZ), a) * np.where(f < 125, 0.8 + 0.2 * f / 125, 1) / 20), 0.02)[:len(x)]
 
 
@@ -932,7 +979,7 @@ def limiter(x, ceiling=0.891, look_ms=1.5, release_ms=60.0):
 	return np.clip(y, -1, 1), float(20 * np.log10(np.min(g)))
 
 
-def ear_compress(p, depth_db=22.0, ratio=8.0, keep=0.7, pivot_db=145.0, hold_db=20.0, crack=None):
+def ear_compress(p, depth_db=22.0, ratio=8.0, keep=0.85, pivot_db=145.0, hold_db=20.0, crack=None):
 	"""How loud a shot is to the ear, not how much pressure it carries. The cochlea grows compressively at high
 	levels (the basilar membrane gives roughly 0.2-0.3 dB per dB above about 40-60 dB, Ruggero et al. 1997), and
 	loudness is summed over tens of milliseconds (temporal integration), so to the ear a gunshot is the dense
@@ -948,7 +995,7 @@ def ear_compress(p, depth_db=22.0, ratio=8.0, keep=0.7, pivot_db=145.0, hold_db=
 	    hit ends in a cliff, as it does to the ear;
 	  - the acoustic reflex takes the lows of what follows down, after about 30 ms (below);
 	  - its level: the shot's peak then lands at pivot + keep x (peak - pivot), so a louder round stays louder,
-	    by 70 % of its dB.
+	    by 85 % of its dB (a bigger round plainly louder, as it is).
 
 	A bullet's crack (crack, same shape as p) is a separate sound that is a fraction of a millisecond long: it
 	is not squeezed with the blast (that would spread it into a hiss) but laid on top at its own level, mapped
@@ -1038,7 +1085,7 @@ def _comp(x, thresh_db, ratio, attack_ms, release_ms, look_ms):
 
 ## Full scale for each way of listening: pressure as it is (only the limiter between), or as the ear hears it
 FS_TRUE = 160.0
-FS_EAR = 150.0
+FS_EAR = 153.0
 
 
 def virtual_bass(x, cut=150.0, amount=1.0):

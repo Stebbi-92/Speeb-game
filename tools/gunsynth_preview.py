@@ -154,7 +154,9 @@ def with_ears(gun, place, prot_key, dur=4.0, ring=False):
 	if prot is None:
 		ear_shot, ear_amb = shot, a
 	else:
-		ear_shot, ear_amb = G.through_protection(shot, prot), G.through_protection(a, prot)
+		# a long gun's stock under the right cheek lifts the right muff's seal
+		lk = 1 if row["ear_back"] is not None else None
+		ear_shot, ear_amb = G.through_protection(shot, prot, lk), G.through_protection(a, prot, lk)
 	heard = G.ear_compress(ear_shot)
 	world = ear_amb * lift
 	if prot is not None and "mic" in prot:
@@ -278,7 +280,7 @@ def scene(name, title, beds_spec, gun, game_file, game_db, times, place="open", 
 	st = info["_stereo"][:, :n]
 	pr = G.PROTECTION.get(prot) if prot else None
 	if pr:
-		st = G.through_protection(st, pr)
+		st = G.through_protection(st, pr, 1 if row["ear_back"] is not None else None)
 	ear_db = G.spl(st)
 	shot = G.ear_compress(st)
 	shot, _ = G.to_digital(shot, G.FS_EAR)
