@@ -270,7 +270,7 @@ func start_level(i: int, from_net := false) -> void:
 	get_tree().paused = false
 	Net.loading()
 	if Net.dedicated:
-		Net._log("The fellowship walks %s." % (Game.LEVEL_NAMES[i] if i < Game.LEVEL_NAMES.size() else ["The Forgotten Cave", "The Tenth Trial", "The Ashen Waste"][i - 10]))
+		Net._log("The fellowship walks %s." % (Game.LEVEL_NAMES[i] if i < Game.LEVEL_NAMES.size() else Game.MORE_NAMES[i - 10]))
 	elif OS.get_cmdline_user_args().size() > 0:
 		print("land %d begins (fellowship: %s)" % [i, Net.online])
 	Game.level_index = i
@@ -281,9 +281,9 @@ func start_level(i: int, from_net := false) -> void:
 		await hud.fade_to(1.0, 1.2)
 	hud.clear_all()
 	_state = "game"
-	var lname: String = Game.LEVEL_NAMES[i] if i < Game.LEVEL_NAMES.size() else ["The Forgotten Cave", "The Tenth Trial", "The Ashen Waste"][i - 10]
+	var lname: String = Game.LEVEL_NAMES[i] if i < Game.LEVEL_NAMES.size() else Game.MORE_NAMES[i - 10]
 	if not Net.dedicated and DisplayServer.get_name() != "headless":
-		await hud.show_loading(lname, "The waste is raised" if i == 12 else "The land is raised")
+		await hud.show_loading(lname, "The waste is raised" if i == 12 else ("The targets are set out" if i == Game.RANGE else "The land is raised"))
 	var script: GDScript = load("res://levels/%s.gd" % Game.LEVELS[i])
 	await _swap(script.new())
 	while is_instance_valid(level) and level.get("raising"):

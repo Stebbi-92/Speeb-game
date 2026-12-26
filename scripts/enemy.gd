@@ -139,6 +139,7 @@ const VARIANTS := {
 ## What a form is made of, by the sound a hit makes on it: [sound, pitch]. Flesh when not named.
 const MATTER := {
 	"metal": ["hit_metal", 1.0], "glass": ["hit_metal", 1.7], "bone": ["chop", 1.45], "ghost": ["whoosh", 1.6], "shell": ["hit_flesh", 1.3],
+	"iron": ["hit_metal", 0.8], "wood": ["chop", 0.8],   ## the shooting range's steel and wood
 }
 const MATTER_OF := {
 	"idol": "metal", "saucer": "metal", "knight": "metal", "iron_idol": "metal", "mound_guard": "metal",

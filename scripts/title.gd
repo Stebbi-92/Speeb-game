@@ -200,6 +200,7 @@ func _build_menu() -> void:
 	_menu.add_child(_said(_btn("The Ashen Waste", _show_waste), "The open world. Start a new world or go back to one of your three."))
 	_menu.add_child(_said(_btn("Walk Together", _show_together), "Play with friends: host a game, join with a code, or find one."))
 	_menu.add_child(_said(_btn("The Trials", func(): _open_sub(_trials)), "The nine story trials, one after another."))
+	_menu.add_child(_said(_btn("Shooting Range", func(): Game.main.start_level(Game.RANGE)), "Try any gun on steel and wood out to 1000 metres, and on foes you set out."))
 	_menu.add_child(_said(_btn("Appearance", _open_look), "Choose how you look: face, colours and clothes."))
 	_menu.add_child(_said(_btn("Settings", func(): hud.show_options()), "Controls, sound, graphics and more."))
 	_menu.add_child(_said(_btn("Leave", func(): hud.ask("Leave the game?", "Leave", func(): get_tree().quit())), "Close the game."))

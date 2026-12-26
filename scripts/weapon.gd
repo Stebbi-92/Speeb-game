@@ -152,6 +152,9 @@ static var jams := 0       ## (for the tests)
 static var pierced := 0    ## shots that went through cover (for the tests)
 static var glanced := 0    ## shots that glanced off what they struck (for the tests)
 static var passed_through := 0   ## shots that went through a body and out of its back (for the tests)
+## The round that struck last, as it struck: where, how fast, how far it flew, from which gun, and when (msec).
+## The shooting range reads it to tell what each hit did (levels/range.gd).
+static var hit_info := {}
 var _torch_lens: MeshInstance3D  ## where it shines from on the gun in hand (null: this gun has none)
 
 
@@ -246,6 +249,11 @@ func spec() -> Dictionary:
 			sp["tech"] = sk.techs(g)
 			sp["rank"] = sk.shot_level(g)   # the hand with this kind of gun (Marksman)
 			_learnt(sp, g, int(sp.tech))
+		# At the shooting range a round flies until the air or the ground stops it (its targets stand to 1000 m)
+		var lv = player.get_parent() if is_instance_valid(player) else null
+		var reach = lv.get("reach") if lv != null else null
+		if reach is float and reach > float(sp.range) and not str(sp.mode) in ["flame", "rocket"]:
+			sp.range = reach
 		_spec_cache[g] = sp
 	return _spec_cache[g]
 
@@ -2593,6 +2601,9 @@ func _try_fire() -> void:
 				at = thr.out
 				continue
 			var dist := origin.distance_to(r.position)
+			hit_info = {"at": r.position, "v": v, "dist": dist, "gun": gun(), "frame": Engine.get_process_frames()}
+			if target.has_method("struck"):
+				target.struck(r.position, dir, v)
 			var fall := 1.0
 			if Calibres.has(gun()):
 				# Its harm follows the energy it still has: what the air took on the way (cover and bodies passed
@@ -2748,10 +2759,14 @@ static func deal(hits: Dictionary, dir: Vector3, harm := "", crits := {}) -> voi
 	LesserSpeeb.harm_kind = harm
 	var marked := 0
 	var crit := false
+	var told = lv if lv and lv.has_method("range_hit") else null   # the shooting range, which tells what each did
 	for t in hits:
 		if is_instance_valid(t) and t.has_method("hurt"):
 			LesserSpeeb.harm_head = crits.has(t)
+			var hp0 = t.get("hp")
 			var full: bool = t.hurt(hits[t], dir)
+			if told:
+				told.range_hit(t, float(hits[t]), full, crits.has(t), hp0, harm)
 			LesserSpeeb.harm_head = false
 			LesserSpeeb.harm_kind = harm
 			if full and crits.has(t):
@@ -5614,6 +5629,9 @@ class Slug extends Node3D:
 		elif falloff > 0.0:
 			fall = clampf(1.4 - origin.distance_to(r.position) / falloff, 0.35, 1.0)
 		var d := dmg * fall
+		Arms.hit_info = {"at": r.position, "v": v, "dist": origin.distance_to(r.position), "gun": gun_id, "frame": Engine.get_process_frames()}
+		if target.has_method("struck"):
+			target.struck(r.position, dir, v)
 		var crits := {}
 		if target.has_method("weak_point"):
 			var wp: Array = target.weak_point()
