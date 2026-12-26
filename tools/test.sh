@@ -350,7 +350,7 @@ check gunskill debug_gunskill "GUNSKILL start=0 top=20 wider=true steadier=true 
 check pacing   debug_pacing   "PACING all=true"
 check stranger debug_stranger "STRANGER spoke=true warned=true drew=true gun=true fired=true"
 check review3  debug_review3  "REVIEW3 ammo=2/2,5/5,9/9 pair=true alone=[0-9.]+ paired=[0-9.]+ pellets_tally=1"
-check rockets  debug_rockets  "ROCKETS near=\\[1[3-8][0-9], (2[6-9][0-9]|3[0-4][0-9]), 1[3-9][0-9]\\] og_far=true wave=true dud=true burst=true picked=true plain=true gated=true"
+check rockets  debug_rockets  "ROCKETS flew=2[6-9][0-9]/true,15[0-2]/true,1[3-6][0-9]/true" "ROCKETS near=\\[1[3-8][0-9], (2[6-9][0-9]|3[0-4][0-9]), 1[3-9][0-9]\\] og_far=true wave=true dud=true burst=true picked=true plain=true gated=true"
 check link        sh:link_test.sh "LINKTEST listed=true joined=true fellback=false LINKRATE link=true"
 check server_world sh:server_test.sh "SERVERWORLD made=true idle_paused=true held=true joined=true ran=true saved=true repaused=true banned=true"
 check server_api sh:"server_test.sh api" "SERVERAPI override=true,true,true options=true saved=true made=true worlds=apitest,second refused=true loaded=true restarted=true detail=true"

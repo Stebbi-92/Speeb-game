@@ -219,7 +219,25 @@ Mean harm in the open (base dmg 170; the thrower takes the same):
 | 7 m | 21 | 76 | 14 |
 | 10 m | 8 | 32 | 3 |
 
-Not modelled: the TBG-7V's greater power in rooms and its heavier, slower flight. All three fly as the PG-7VL does.
+**Flight (Stefan, 18:28).** Each rocket flies by its own figures (`ArmsDB.ROCKETS[..].fly`), and the sights are
+zeroed at 100 m for each, as the PGO-7 has a mark for each round:
+
+| Rocket | Mass in flight | Off the tube | Motor | Top speed | Flat path reaches | Bursts by itself |
+|---|---|---|---|---|---|---|
+| PG-7VL | 2.2 kg | 117 m/s | lights at 11 m, 0.5 s | about 294 m/s | about 330 m | after 4.5 s |
+| OG-7V | 1.35 kg | 152 m/s | none | 152 m/s | about 170 m | no |
+| TBG-7V | 4.0 kg | 67 m/s | lights at 11 m, 0.5 s | about 150 m/s | about 165 m | no |
+
+The OG-7V's and TBG-7V's figures come from vmz.bg's data for the OG-7V and the TB-7V, the Bulgarian twin of the
+TBG-7V. Drag and the TBG-7V's motor push were fitted to those flat-path ranges (`tools/` has no script for this; the
+fit was a one-off). Other players still see every rocket fly as a PG-7VL, because the shot message carries only the
+gun. Not modelled: the TBG-7V's greater power in rooms.
+
+**Names.** The launcher is now the RPG-7. Only it and its rockets carry real designations.
+
+**For the wound model** (agreed with the anatomy thread): each body a real burst harms carries `blast_kpa` and
+`blast_frags` (`{n, each}`) while `deal` runs, and both are cleared after it. A dud strikes with harm kind `"dud"`
+and a `dud_hit` meta (`{kg, v}`), also cleared after.
 New check: `rockets` (debug_rockets).
 
 For other parts: the beacon gate for recipes (`"fires"`) is in `WTrades.can_make`, the craft list in `wui.gd` and

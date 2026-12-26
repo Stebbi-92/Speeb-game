@@ -2452,7 +2452,8 @@ func _try_fire() -> void:
 		r.kind = str(rk.kind)
 		r.radius = float(rk.radius)
 		r.arm_at = randf_range(float(rk.arm[0]), float(rk.arm[1]))
-		r.vel = Rocket.fired(fwd)
+		r.fly = rk.get("fly", ArmsDB.ROCKETS.rockets.fly)
+		r.vel = Rocket.fired(fwd, r.fly)
 		# Down the sights it leaves along the sight line; from the hip, from the tube on the shoulder
 		var side := cam.global_transform.basis.x * 0.15 * (1.0 - _aim)
 		r.position = origin + fwd * 0.9 + side - cam.global_transform.basis.y * lerpf(0.1, 0.05, _aim)
@@ -2817,7 +2818,9 @@ static func pressure_harm(kpa: float, l50 := 700.0) -> float:
 
 ## A real burst's harm (BURSTS with "kg") at d metres to a body `open` to it, times k: its wave, which bends round
 ## cover and is half as hard behind it, and its fragments, as many as chance has meet it, each worn by the air.
+static var frags_last := {"n": 0, "each": 0.0}   ## the fragments that met the last body blast_harm reckoned
 static func blast_harm(b: Dictionary, k: float, d: float, open: float) -> float:
+	frags_last = {"n": 0, "each": 0.0}
 	var harm := pressure_harm(kpa_at(float(b.kg), d), float(b.get("l50", 700.0))) * lerpf(0.5, 1.0, open)
 	if d < float(b.get("fire", 0.0)):
 		harm += float(b.heat) * (1.0 - d / float(b.fire)) * lerpf(0.3, 1.0, open)   # the fireball, which curls round cover a little
@@ -2833,7 +2836,9 @@ static func blast_harm(b: Dictionary, k: float, d: float, open: float) -> float:
 				n += 1
 				p *= mean / n
 				c += p
-		harm += n * float(b.hit) * exp(-2.0 * d / float(b.fade))
+		var each := float(b.hit) * exp(-2.0 * d / float(b.fade))
+		harm += n * each
+		frags_last = {"n": n, "each": each * k}
 	return harm * k
 
 
@@ -2867,11 +2872,15 @@ static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: No
 			if h > 0.0:
 				hits[c] = h
 				if BURSTS.get(kind, BURSTS[""]).has("kg"):
-					c.set_meta("blast_kpa", overpressure_kpa(kind, d))   # for the body's own wounds to read, in hurt()
+					# For the body's own wounds to read, in hurt(): the wave's peak, and each fragment that met it
+					c.set_meta("blast_kpa", overpressure_kpa(kind, d))
+					c.set_meta("blast_frags", frags_last.duplicate())
 	deal(hits, Vector3.UP, harm)
 	for c in hits:
-		if is_instance_valid(c) and c.has_meta("blast_kpa"):
-			c.remove_meta("blast_kpa")
+		if is_instance_valid(c):
+			for m in ["blast_kpa", "blast_frags"]:
+				if c.has_meta(m):
+					c.remove_meta(m)
 	if thrower and is_instance_valid(thrower) and lvl.has_method("damage_player"):
 		var d: float = (thrower.global_position + Vector3(0, 0.6, 0)).distance_to(at)
 		if d < maxf(radius * 0.8, float(BURSTS.get(kind, BURSTS[""]).reach)):
@@ -5190,12 +5199,13 @@ class Rocket extends Node3D:
 	const FALL := 9.81
 	const DUD_HARM := 60.0   ## 2.2 kg at 120 m/s or so, on a body, unburst
 	const STEPS := 4         ## flight is reckoned this finely within a step
-	static var _up := -1.0   ## how far up the sights throw it (the slope that brings it back to the line at ZERO)
+	static var _ups := {}    ## how far up the sights throw each kind (the slope that brings it back to the line at ZERO)
 	var vel := Vector3.ZERO
 	var dmg := 0.0
 	var radius := 5.0
 	var kind := "rocket"     ## its burst (BURSTS): rocket (PG-7VL), og (OG-7V) or tbg (TBG-7V)
 	var arm_at := 0.0        ## metres of flight before its fuze is armed: short of that it strikes as a dud
+	var fly: Dictionary = ArmsDB.ROCKETS.rockets.fly   ## how it flies (ArmsDB.ROCKETS)
 	var owner_player: Node = null
 	var shown_only := false
 	var flown := 0.0
@@ -5204,33 +5214,40 @@ class Rocket extends Node3D:
 	var _light: OmniLight3D
 	var _trail: CPUParticles3D
 
-	## Its speed and the way it goes as it leaves a tube pointed along fwd.
-	static func fired(fwd: Vector3) -> Vector3:
-		if _up < 0.0:
+	## Its speed and the way it goes as it leaves a tube pointed along fwd. f: how it flies (the PG-7VL's if none).
+	## The sights are set for each rocket's own ZERO, as the PGO-7's marks are for each round.
+	static func fired(fwd: Vector3, f: Dictionary = {}) -> Vector3:
+		if f.is_empty():
+			f = ArmsDB.ROCKETS.rockets.fly
+		var out := float(f.out)
+		var key := "%s" % [f]
+		if not _ups.has(key):
 			# Flown once level, to see how far it falls by ZERO
-			var v := Vector2(BlastSim.V_OUT, 0.0)
+			var v := Vector2(out, 0.0)
 			var p := Vector2.ZERO
 			var lit := -1.0
 			var t := 0.0
-			while p.x < ZERO:
-				if lit < 0.0 and p.x >= BlastSim.LIGHT_M:
+			while p.x < ZERO and t < 10.0:
+				if lit < 0.0 and float(f.burn) > 0.0 and p.x >= float(f.light):
 					lit = t
-				v += (v.normalized() * pull(v.length(), lit >= 0.0 and t - lit < BlastSim.BURN_S) + Vector2(0, -FALL)) * 0.002
+				v += (v.normalized() * pull(v.length(), lit >= 0.0 and t - lit < float(f.burn), f) + Vector2(0, -FALL)) * 0.002
 				p += v * 0.002
 				t += 0.002
-			_up = -p.y / ZERO
+			_ups[key] = -p.y / ZERO
 		var side := fwd.cross(Vector3.UP)
 		if side.length() < 0.05:
-			return fwd * BlastSim.V_OUT
-		return fwd.rotated(side.normalized(), atan(_up)) * BlastSim.V_OUT
+			return fwd * out
+		return fwd.rotated(side.normalized(), atan(float(_ups[key]))) * out
 
 	## The push along its way at a speed: the motor's while it burns, less the air's.
-	static func pull(speed: float, burning: bool) -> float:
-		return (BlastSim.BURN_ACC if burning else 0.0) - BlastSim.DRAG * speed * speed
+	static func pull(speed: float, burning: bool, f: Dictionary = {}) -> float:
+		if f.is_empty():
+			f = ArmsDB.ROCKETS.rockets.fly
+		return (float(f.acc) if burning else 0.0) - float(f.drag) * speed * speed
 
 	## 1 while the motor burns (FlightVoice asks).
 	func power() -> float:
-		return 1.0 if _lit >= 0.0 and _t - _lit < BlastSim.BURN_S else 0.0
+		return 1.0 if _lit >= 0.0 and _t - _lit < float(fly.burn) else 0.0
 
 	func _ready() -> void:
 		var body := MeshInstance3D.new()
@@ -5293,10 +5310,10 @@ class Rocket extends Node3D:
 		var to := from
 		var dt := delta / STEPS
 		for i in STEPS:
-			if _lit < 0.0 and flown >= BlastSim.LIGHT_M:
+			if _lit < 0.0 and float(fly.burn) > 0.0 and flown >= float(fly.light):
 				_lit = _t
 				_ignite(to)
-			vel += (vel.normalized() * pull(vel.length(), power() > 0.0) + Vector3.DOWN * FALL) * dt
+			vel += (vel.normalized() * pull(vel.length(), power() > 0.0, fly) + Vector3.DOWN * FALL) * dt
 			to += vel * dt
 			flown += vel.length() * dt
 			_t += dt
@@ -5307,7 +5324,7 @@ class Rocket extends Node3D:
 		if owner_player and is_instance_valid(owner_player) and owner_player is CollisionObject3D:
 			q.exclude = [owner_player.get_rid()]
 		var r := get_world_3d().direct_space_state.intersect_ray(q)
-		if not r.is_empty() or _t >= BlastSim.LIFE_S:
+		if not r.is_empty() or (float(fly.life) > 0.0 and _t >= float(fly.life)) or _t >= 30.0:
 			# (a little short of what it met, so the burst is on this side of it)
 			var at: Vector3 = r.position - vel.normalized() * 0.2 if not r.is_empty() else to
 			if not shown_only and not r.is_empty() and flown < arm_at:
@@ -5328,7 +5345,11 @@ class Rocket extends Node3D:
 		var lvl = get_parent()
 		var foe = SculptForm.foe_of(r.collider)
 		if foe and is_instance_valid(foe) and foe.has_method("hurt"):
-			Arms.deal({foe: DUD_HARM * dmg / 170.0}, vel.normalized(), "blunt")
+			# What struck, for the body's own wounds to read in hurt(): its mass (kg) and speed (m/s)
+			foe.set_meta("dud_hit", {"kg": float(fly.get("kg", 2.2)), "v": vel.length()})
+			Arms.deal({foe: DUD_HARM * dmg / 170.0}, vel.normalized(), "dud")
+			if is_instance_valid(foe):
+				foe.remove_meta("dud_hit")
 		if lvl and lvl.has_method("sfx"):
 			lvl.sfx("tick", -2, r.position, 0.6)
 		if lvl and lvl.has_method("puff"):

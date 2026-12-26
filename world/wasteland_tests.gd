@@ -22255,6 +22255,29 @@ func debug_rockets() -> void:
 		took.append([int(hp0[0] - float(made[0].hp)), int(hp0[1] - float(made[1].hp))])
 	var dud: bool = took[0][0] > 30 and took[0][0] < 120 and took[0][1] == 0
 	var burst: bool = took[1][0] > 300 and took[1][1] > 20
+	# How each flies, level down the sights from high up: its top speed, and back on the line at its zero
+	var flew := []
+	for id in ["rockets", "rockets_og", "rockets_tbg"]:
+		var z := Arms.Rocket.new()
+		z.shown_only = true
+		z.fly = ArmsDB.ROCKETS[id].fly
+		z.vel = Arms.Rocket.fired(Vector3(1, 0, 0), z.fly)
+		var start := player.global_position + Vector3(0, 400, 40)
+		z.position = start
+		add_child(z)
+		var top := 0.0
+		var off := 99.0
+		var ticks := 0
+		while is_instance_valid(z) and not z.is_queued_for_deletion() and ticks < 600 and off > 90.0:
+			await get_tree().physics_frame
+			ticks += 1
+			if is_instance_valid(z):
+				top = maxf(top, z.vel.length())
+				if z.global_position.x - start.x >= Arms.Rocket.ZERO:
+					off = absf(z.global_position.y - start.y)
+		if is_instance_valid(z):
+			z.queue_free()
+		flew.append("%d/%s" % [int(top), off < 0.2])
 	# The load chosen is the one the tube takes
 	var a: Dictionary = Game.arms_now()
 	var was = a.get("loads")
@@ -22277,6 +22300,7 @@ func debug_rockets() -> void:
 	flags["most_lit"] = 5
 	var at5: bool = trades.can_make(rec.rockets_tbg)
 	flags["most_lit"] = ml0
+	print("ROCKETS flew=%s" % ",".join(flew))
 	print("ROCKETS near=%s og_far=%s wave=%s dud=%s burst=%s picked=%s plain=%s gated=%s took=%s" % [near, far_og > 2.0 * far_tbg, wave,
 		dud, burst, picked, plain, at4 == [true, false] and at5, ",".join(took.map(func(t): return "%d/%d" % t))])
 	get_tree().quit()
