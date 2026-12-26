@@ -11,7 +11,6 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **Head shots** drop a body limp, at the speed of a fall. **Blood** stains the ground, walls and things; tar and bile lie in the ground.
 - **Your own wounds:** bleeds, breaks, chest and head wounds, treated with one key from kit or pack, by you or faster by a friend. "Simple wounds" in Options leaves them out.
 - **Townsfolk in raids:** some may be hurt. They call out, and helping them earns standing. People of the story never die.
-- **Fights from farther off:** night walkers rise 80 to 120 m away, roaming forms 120 to 200 m by day (60 to 90 m by night), beacon waves 90 to 180 m from the bowl and raids 80 to 140 m. Forms see a standing pilgrim at 60 m by day, gunmen at 120 m, and hunt further before they give up.
 - **Voices:** hurt townsfolk and Unlit say where it hurts, murmured with the words over their heads until recorded.
 
 ## 0.47.0 (blasts)
