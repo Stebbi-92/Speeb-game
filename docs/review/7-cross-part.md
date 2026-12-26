@@ -20,9 +20,9 @@ lists what is left for Stefan.
 | 2 → 3, 5 | `reach` alpha test fails on main | **Fixed here** (E), a test fault. `prowl` passes on main now. |
 | 5 → 3 | `debug_wanted` flaky (a Cinderwick champion in the marsh) | **Fixed here** (F). |
 | 5 → 6 | `gun_icons.gd:125` "Parameter t is null" in headless runs | Not seen in any run on this main (it went with the icon work in PR 208). Nothing to do. |
-| 4 → 1 | `_rq_unbuild` (and build, move, restyle) take any piece for any peer, with no check of reach or whose base it is | Left for Stefan (R1). |
-| 4 → 1 | `stock_pay` on a joiner makes the thing before the host takes the goods | Left for Stefan (R1). |
-| 6 → foes | First spawn of each foe kind costs 25 to 38 ms | Left for Stefan (R3). |
+| 4 → 1 | `_rq_unbuild` (and build, move, restyle) take any piece for any peer, with no check of reach or whose base it is | Done here, reach only, as Stefan chose (R1). |
+| 4 → 1 | `stock_pay` on a joiner makes the thing before the host takes the goods | Still open: a rare race between two pilgrims at one chest, harmless among friends. |
+| 6 → foes | First spawn of each foe kind costs 25 to 38 ms | Done here (R3). |
 | 3 → 2 | A dodge turns aside bile, steam and fire underfoot | Already part 3's R7, Stefan's call. |
 
 ## Fixed here
@@ -36,20 +36,29 @@ lists what is left for Stefan.
 | E | `world/alpha_tests.gd` `alpha_reach` | test | The test's pilgrim stood in the campfire it had just built and burned to death during the snug sleep (`fire_pool.scorch`), so the last check found them fallen and no dusk mark. Not a game bug: a sleeping pilgrim is only in a fire if they lay down in it. | The pilgrim is kept from harm after the broken-sleep checks, which are the only ones that look at rest. |
 | F | `world/wanted.gd` `_walk_spots` | wrong | A walking named one's spots were drawn near ruins of the town's land, but the step off the ruin was checked loosely, so a ruin by a land's edge could put the named one in the next land (the notice said the ash plains, the foe stood in the marsh). | The step is checked strictly, as a standing one's is. Notices already posted are saved and do not move. |
 
-## Recommendations for Stefan
+## Stefan's choices, 26 December, done here
 
-- **R1. Co-op building trusts the asker.** A joiner may build, move, restyle or take down any piece anywhere, in
-  anyone's base, from any distance, and the host does it. Among friends this is fine. On a public server it lets one
-  pilgrim pull down everyone's camp. A reach check (the asker within about 8 m of the piece) is small; an owner
-  check (only the one who built it, or their fellowship) changes how shared bases work. Part 1's R1 and R3 (the
-  allow-list for `_rq_` calls and host-checked loot) are the same question for the rest of the game.
-- **R2. Festival times are the joiner's word.** `_rq_fest_do` takes the run's seconds as sent, so a changed copy
-  wins every race. A host-side clock from the start signal would close it.
-- **R3. Warm up each foe kind while the world loads.** Spawning one of each kind out of sight during the load would
-  take the 25 to 38 ms first-spawn hitches off the road (part 6's frames over 50 ms are all these). It adds about a
-  second to the load.
-- Still open from the parts: combat R1 to R7, crafting R1 to R4, network R4 to R6 and the quest road's 6th to
-  9th fire targets. Each part's file has the numbers.
+- **R1, reach check only.** The host builds, moves, restyles, raises or takes down a piece at a joiner's word only
+  when that joiner stands within 14 m of it (`WBuilder.within_ask`, `ASK_REACH`: the 9 m build reach, with room for a
+  piece's size, a storey or two up and a pose a moment old). A move must be in reach at both ends. What was paid
+  comes back when it is refused. The host's own asks, and play alone, are not checked. Anyone may still change any
+  piece close by, so shared bases work as before.
+- **R2, the host times the race.** Turning the glass sends `_rq_fest_start`; the host starts its own clock for that
+  runner, and the finish is timed from it (`WFestivals.start_run`, `do`). The runner's own time is no longer used.
+  A finish with no start heard (a rejoin mid-run) is not counted, and the runner may run again.
+- **R3, foes warmed at load.** `warm_foes` makes each kind of foe once, far overhead, silent and known to no one
+  else: the kinds of the land the pilgrim wakes in while the world opens, then one more kind every 3 s while no foe
+  stands within 90 m, until all 71 are made. Measured here (`debug_spawncost`, the spawn call alone): a cold first
+  spawn's worst 27 ms (median 3.6 ms), a warmed one's worst 5.7 ms (median 2.3 ms). The load is not made longer:
+  the first kinds are made over the first frames under the opening fade, the rest in quiet moments. Each of those
+  costs this machine about one 25 ms frame, at a time when nothing is fighting.
+- While checking it: a form freed within 0.4 s of being made left a timer whose lambda logged "Lambda capture was
+  freed" (`enemy.gd` `_ready`). It is a bound call now, which is simply dropped.
+
+## Still open
+
+Combat R1 to R7, crafting R1 to R4, network R4 to R6, and the quest road's 6th to 9th fire targets. Each part's
+file has the numbers.
 
 ## Tests
 
@@ -63,4 +72,9 @@ Headless, Godot 4.6.3, on this branch:
 | `coop_test.sh`: snapshot, kick, foe gunfire | A, C (a joiner takes the host's world and sees the host's pose) | pass |
 | `bgsave`, `settingsnull`, `deleteworld`, `newersave`, `oldsaves` | B (every save and settings write goes through `write_safe`) | pass |
 
-D has no check of its own: the thief test (`debug_combat` family) gives back into an empty pack, where nothing changes.
+| `build`, `tiers`, `buildstyles`, `econfix` | R1 (the host's own asks pass as before) | pass |
+| `festivals`, `fest_coop.sh` | R2 (the guest's run is timed by the host and counted, and the prize paid) | pass |
+| `spawncost` (new) | R3 | pass: cold worst 27,303 µs, warmed worst 5,721 µs |
+| `coop_test.sh` again after R1 to R3 | | pass |
+
+No check drives a joiner's building over the network, so R1's refusal is checked by reading only. D has no check of its own: the thief test (`debug_combat` family) gives back into an empty pack, where nothing changes.

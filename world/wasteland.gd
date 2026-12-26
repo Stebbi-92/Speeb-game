@@ -751,6 +751,7 @@ func _process(delta: float) -> void:
 
 func _process_ticks(delta: float) -> void:
 	_auto_take(delta)
+	_warm_tick(delta)
 	if _stars and player:
 		_stars.global_position = player.global_position
 	if terrain and player and not Net.dedicated and not _steps:
@@ -1449,6 +1450,60 @@ func _warm_up(force := false) -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	hush = false
+
+
+## The kinds of foe drawn once already on this machine. The first of each kind costs 25 to 40 ms to make, and
+## the frame after it more (its body built, its pictures read); later ones cost a tenth of that. So each kind is
+## made once out of sight: the land's own while the world opens, the rest one at a time while nothing is near.
+var _warmed := {}
+var _warm_t := 8.0
+var _warming := 0
+const WARM_EVERY := 3.0     ## seconds between two kinds made in the quiet
+const WARM_CLEAR := 90.0    ## no live foe this near the pilgrim, or the warming waits
+
+## Makes each of `kinds` once, far overhead and silent, a frame each, then lets it go. Never a foe of the
+## fellowship: it is no one's but this machine's, and nothing counts it.
+func warm_foes(kinds: Array) -> void:
+	for k in kinds:
+		k = str(k)
+		if _warmed.has(k) or not (LesserSpeeb.KINDS.has(k) or LesserSpeeb.VARIANTS.has(k)) or k in ["saucer", "unseen", "box_cat"]:
+			continue
+		_warmed[k] = true
+		if not is_instance_valid(player):
+			return
+		var codes: Array = Game.lesser.keys()
+		var e := LesserSpeeb.new().setup(codes[randi() % codes.size()], k, self)
+		e.puppet = true
+		e.position = player.global_position + Vector3(0, 400.0, 0)
+		_warming += 1
+		hush = true
+		add_child(e)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_warming -= 1
+		if _warming == 0:
+			hush = false
+		if is_instance_valid(e):
+			e.queue_free()
+
+
+## (Each frame) In a quiet moment, one more kind not yet made.
+func _warm_tick(delta: float) -> void:
+	if Net.dedicated or not ready_world or not is_instance_valid(player):
+		return
+	_warm_t -= delta
+	if _warm_t > 0.0:
+		return
+	_warm_t = WARM_EVERY
+	var me := player.global_position
+	for e in enemies:
+		if is_instance_valid(e) and e.is_alive() and e.global_position.distance_to(me) < WARM_CLEAR:
+			return
+	for k in LesserSpeeb.KINDS.keys() + LesserSpeeb.VARIANTS.keys():
+		if not _warmed.has(k) and not k in ["saucer", "unseen", "box_cat"]:
+			warm_foes([k])
+			return
+	_warm_t = INF   # every kind is made: nothing more to do
 
 
 ## A few deep bays where the sea comes into the land, each well clear of every place laid out.
@@ -12066,6 +12121,8 @@ func _world_ready() -> void:
 		WBeast.prefetch_all()
 		Level.prefetch_sounds()
 	_warm_up()
+	if not Net.dedicated:
+		warm_foes(forms_at(player.global_position))   # the land's own, a frame each, under the opening fade
 	reveal_lit()
 	for i in lit:
 		flags["clean_%d" % i] = true
@@ -13219,6 +13276,11 @@ func _w_fest_kept(by: int, k: String, kind: int, extra: Dictionary) -> void:
 
 func _w_fest_won(best: String, secs: float, fit: String) -> void:
 	festivals.on_won(best, secs, fit)
+
+
+func _rq_fest_start(by: int, d: int) -> void:
+	if Net.authority():
+		festivals.start_run(by, d)
 
 
 func _rq_fest_do(by: int, d: int, kind: int, brought: Array, secs := 0.0) -> void:
