@@ -16,6 +16,8 @@ uniform vec3 fur_pale : source_color = vec3(0.85, 0.82, 0.76);   // and its pale
 uniform float fur_spots = 0.0;   // how marked it is: spots (a lynx's faint ones), from none to bold
 uniform float fur_rings = 0.0;   // rings on its tail (a dune cat's), so many a metre of tail
 uniform float fur_tail = -99.0;  // where its tail begins (behind this, in its own length)
+uniform vec3 flesh = vec3(1.0);   // the skin's tint (a drowned child's hands, grey with the tar)
+uniform float pupil = 0.0;   // (forms) a slit of a pupil in each glowing eye, turned always to whoever looks at it
 uniform vec3 hide = vec3(1.0);   // the hide's colour against the Ash Plains' charred grey (a Dune Lurker's is red sand)
 varying vec3 v_rest;
 varying vec3 v_rest_n;
@@ -64,7 +66,11 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
  for (int i = 2; i < 16; i++) { if (w[i] > w[b1]) { b2 = b1; b1 = i; } else if (w[i] > w[b2]) { b2 = i; } }
  float tb = w[b2] / max(w[b1] + w[b2], 1e-4);
  float m = float(b1);
- if (tb > 0.002 && tb + (fbm(p*24.0) - 0.5)*1.1 + (vn(p*95.0) - 0.5)*0.4 > 0.5) { m = float(b2); }
+ // (smooth, warped noise: the high, blocky noise made the edge a staircase of pixels)
+ float edge_t = tb + (fbm(p*9.0 + fbm(p*4.0)*1.5) - 0.5)*1.25 + (fbm(p*38.0) - 0.5)*0.3*f80;
+ if (tb > 0.002 && edge_t > 0.5) { m = float(b2); }
+ // a rim where two meet: the one lifted over the other, its edge caught with grime
+ float seam_e = tb > 0.002 ? (1.0 - smoothstep(0.0, 0.06, abs(edge_t - 0.5))) * f30 : 0.0;
  pEm = vec3(0); pMetal = 0.0; pH = 0.0;
  vec3 flatC;
  if (m < 0.5) {            // ash hide
@@ -76,9 +82,14 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   c = mix(c, vec3(0.38,0.29,0.22), smoothstep(0.55,0.8,fbm(p*2.3+5.0))*0.8);
   c *= 0.85 + 0.3*br;
   // charred, cracked hide: plates parted by creases, finer creases inside them, ash crust on the plates
-  vec3 wp = p*26.0 + vec3(fbm(p*5.0), fbm(p*5.0+3.1), fbm(p*5.0+7.3))*1.4;
+  vec3 wp = p*vec3(22.0, 30.0, 22.0) + vec3(fbm(p*5.0), fbm(p*5.0+3.1), fbm(p*5.0+7.3))*2.2;
   vec2 w1 = worley(wp);
-  float crease = (1.0 - smoothstep(0.0, 0.09, w1.y - w1.x))*f30;
+  // the plates crack apart only in places, broad bare stretches between (an even tiling read as a pattern)
+  float plated = smoothstep(0.42, 0.66, fbm(p*2.6 + 17.0));
+  float crease = (1.0 - smoothstep(0.0, 0.05 + 0.08*vn(p*9.0), w1.y - w1.x))*f30*mix(0.08, 1.0, plated);
+  // folds of loose skin across the limbs, the hide gathered and creased where it bends
+  float fold = 1.0 - abs(2.0*vn(vec3(p.x*9.0, p.y*48.0, p.z*9.0) + fbm(p*3.0)*1.8) - 1.0);
+  float folds = smoothstep(0.78, 0.97, fold)*(1.0 - plated*0.7)*f80;
   float dome = (1.0 - smoothstep(0.0, 0.9, w1.x))*f30;
   vec2 w2 = worley(p*75.0 + fbm(p*12.0)*1.2);
   float crease2 = (1.0 - smoothstep(0.0, 0.07, w2.y - w2.x))*f80;
@@ -86,7 +97,7 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   float pore = smoothstep(0.8, 0.92, vn(p*220.0))*f200;
   c *= 0.82 + 0.36*vn(wp*0.7);   // each plate its own tone
   c = mix(c, vec3(0.55,0.5,0.44), crust*(0.4 + 0.6*dome)*0.6);
-  c *= 1.0 - crease*0.5 - crease2*0.22 - pore*0.2;
+  c *= 1.0 - crease*0.55 - crease2*0.22*plated - pore*0.2 - folds*0.35;
   float flake = crust*dome;
   float fleck = step(0.94, vn(p*70.0))*f80;
   c = mix(c, vec3(0.6,0.56,0.5), fleck*0.6);
@@ -94,12 +105,15 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   float up = mix(smoothstep(-0.1, 0.6, n.y), 1.0, heat);
   float crack = smoothstep(0.935 - heat*0.2, 0.985 - heat*0.12, r) * up;
   float rim = smoothstep(0.88 - heat*0.25, 0.935 - heat*0.2, r)*(1.0-crack) * up;
+  // and a little of it along the plates' own creases, in hot patches
+  float hot = smoothstep(0.55 - heat*0.3, 0.7 - heat*0.25, fbm(p*3.4 + 41.0)) * up;
+  rim = max(rim, (1.0 - smoothstep(0.0, 0.05 + heat*0.04, w1.y - w1.x)) * hot * f30 * (1.0 - crack));
   c *= hide;
   c = mix(c, vec3(0.07,0.03,0.02), crack);
   c = mix(c, vec3(0.42,0.2,0.1), rim*0.5);         // scorched edges round each crack
   float flick = 0.75 + 0.25*vn(vec3(p.xz*9.0, TIME*1.5));
   pEm = warn * crack * (1.4 + 0.8*sin(TIME*2.3 + p.z*7.0 + p.x*5.0)) * flick * (1.0 + heat) + warn*rim*(0.12 + heat*0.5);
-  pH = br*0.25 + dome*0.6*b30 - crease*0.9*b30 - crease2*0.35*b80 + flake*0.3*b30 - pore*0.3*b200 - crack*1.4*b11;
+  pH = br*0.25 + dome*0.6*b30*plated - crease*0.9*b30 - crease2*0.35*b80*plated + flake*0.3*b30 - pore*0.3*b200 - crack*1.4*b11 - folds*0.6*b80;
   pRough = 0.92 - nn*0.12 - flake*0.1;
   pAlb = c;
  } else if (m < 1.5) {     // bone
@@ -198,7 +212,7 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   c = mix(c, vec3(0.62,0.4,0.36), smoothstep(0.55,0.8,fbm(p*5.0+2.0))*0.3);
   float pore = smoothstep(0.75, 0.9, vn(p*260.0))*f200;
   c *= 1.0 - pore*0.12;
-  pAlb = c; pRough = 0.7 - nn*0.15; pH = pore*-0.2*b200 + nn*0.2*b30;
+  pAlb = c*flesh; pRough = 0.7 - nn*0.15; pH = pore*-0.2*b200 + nn*0.2*b30;
  } else if (m > 9.5) {     // leather: dark, oiled once and long since cracked, scuffed pale where it bends
   flatC = vec3(0.2,0.14,0.1);
   float nn = fbm(p*6.0);
@@ -260,6 +274,7 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   pAlb = mix(pAlb, vec3(0.56,0.51,0.45), dust*0.75);    // ash dust on feet and shins
   pRough = mix(pRough, 0.95, dust);
  }
+ pAlb *= 1.0 - seam_e*0.45; pH += seam_e*0.35;
  if (m != 3.0 && (m < 8.5 || m > 8.5)) {
   pAlb *= mix(0.45, 1.0, occ);
   pAlb = mix(pAlb, vec3(0.5,0.46,0.4), (1.0-occ)*0.35*step(m, 1.5));   // ash caked in the hollows
@@ -272,5 +287,17 @@ void paint_fragment(inout vec3 albedo, inout float roughness, inout float metall
 	paint(v_rest, v_rest_n, v_mat, v_occ, a, e, r, m, h);
 	// (darker than the preview page's: Godot's sky light and filmic curve lift a pale albedo further)
 	albedo = a * (v_oh0.w > 0.5 ? 1.0 : 0.7); roughness = r; metallic = m; emission = e;
+	if (v_oh0.w > 0.5) {
+		// an eye: wet and deep, hottest where it looks straight back, dim and dark-rimmed at its edge, and (a form's)
+		// split by a black slit that turns to follow the one who looks at it
+		vec3 nv = normalize(normal); vec3 vv = normalize(-vertex);
+		float ndv = clamp(dot(nv, vv), 0.0, 1.0);
+		vec3 q = nv - vv*ndv;
+		float slit = (1.0 - smoothstep(0.07, 0.16, abs(q.x))) * smoothstep(0.35, 0.7, ndv) * pupil;
+		float ring = (1.0 - smoothstep(0.16, 0.3, abs(q.x))) * smoothstep(0.35, 0.7, ndv) * pupil * (1.0 - slit);
+		emission *= (0.25 + 1.5*pow(ndv, 2.5) + ring*1.2) * (1.0 - slit*0.96);
+		albedo *= mix(0.25, 1.0, smoothstep(0.1, 0.5, ndv)) * (1.0 - slit*0.95);
+		roughness = 0.08;
+	}
 	normal = my_bump(vertex, normal, vec2(dFdx(h), dFdy(h)) * 2.8, front ? 1.0 : -1.0);
 }

@@ -7393,7 +7393,13 @@ func debug_inn() -> void:
 	var walls := false
 	var space := get_world_3d().direct_space_state
 	var G := WBuilder.GRID
-	# A house's open door lets a ray through and its wall does not (any house whose front is clear)
+	# A house's open door lets a ray through and its wall does not (any house whose front is clear): the doors
+	# opened first (WTownDoors)
+	WTownDoors._place_pending()
+	for d in WTownDoors.all:
+		if d.locked == "" and not d.knock and (d.at as Vector3).distance_to(c) < 150.0:
+			doors.set_open(str(d.id), true)
+	await get_tree().create_timer(1.2).timeout
 	for hb in plan:
 		if hb.kind != "house" or walls:
 			continue
@@ -12517,11 +12523,11 @@ func debug_doorwalk() -> void:
 	var me: Vector3 = player.global_position
 	if OS.get_environment("DOOR_TOWN") != "":
 		me = gpos(WPlaces.spos(OS.get_environment("DOOR_TOWN")))   # (the doors of another town: DOOR_TOWN=hesk)
-	var doors := town_build.town_doors.duplicate()
-	doors.sort_custom(func(a, b): return (a[0] as Vector3).distance_to(me) < (b[0] as Vector3).distance_to(me))
+	var tdoors := town_build.town_doors.duplicate()
+	tdoors.sort_custom(func(a, b): return (a[0] as Vector3).distance_to(me) < (b[0] as Vector3).distance_to(me))
 	var tried := 0
 	var inside := 0
-	for d in doors.slice(0, 8):
+	for d in tdoors.slice(0, 8):
 		var from: Vector3 = d[0]
 		var to: Vector3 = d[1]
 		player.place(Vector3(from.x, terrain.height_at(from.x, from.z) + 1.0, from.z), 0.0)
@@ -12529,6 +12535,11 @@ func debug_doorwalk() -> void:
 		player.yaw = atan2(-dir.x, -dir.z)
 		player.rotation.y = player.yaw
 		await get_tree().create_timer(0.4).timeout
+		# (its door is shut: opened first, as a pilgrim would)
+		var dr: Dictionary = WTownDoors.near((from + to) * 0.5, 2.5)
+		if not dr.is_empty() and not WTownDoors.is_open(dr):
+			doors.use(dr)
+			await get_tree().create_timer(0.9).timeout
 		Input.action_press("move_forward")
 		var t := 0.0
 		var ok := false
@@ -12544,6 +12555,112 @@ func debug_doorwalk() -> void:
 		if ok:
 			inside += 1
 	print("DOORWALK tried=%d inside=%d" % [tried, inside])
+	get_tree().quit()
+
+
+## Testing aid: the towns' doors (WTownDoors). How many hang, of which kinds; a shut one stops a pilgrim's ray and
+## an opened one lets it through, and shuts again; a townsperson going through opens it and it shuts behind them;
+## none stand open at night or in rain; some stand open on a fair afternoon, and the inns' do.
+func debug_towndoors() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(0.5).timeout
+	WTownDoors._place_pending()
+	var kinds := {}
+	for d in WTownDoors.all:
+		var kk: String = "knock" if d.knock else ("locked" if d.locked != "" else str(d.kind))
+		kinds[kk] = int(kinds.get(kk, 0)) + 1
+	var me: Vector3 = player.global_position
+	var best := {}
+	var bd := INF
+	for d in WTownDoors.all:
+		if d.knock or d.locked != "" or d.day_open or d.hinges.size() > 1:
+			continue
+		var dd := (d.at as Vector3).distance_to(me)
+		if dd < bd:
+			bd = dd
+			best = d
+	var d: Dictionary = best
+	clock = 21.5
+	night = true
+	var at: Vector3 = d.at
+	var out: Vector3 = d.out
+	player.place(at + out * 3.0 + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.6).timeout
+	var space := get_world_3d().direct_space_state
+	var ray := func() -> bool:
+		var q := PhysicsRayQueryParameters3D.create(at + out * 1.5 + Vector3(0, 1.0, 0), at - out * 1.5 + Vector3(0, 1.0, 0))
+		q.collision_mask = 1
+		return not space.intersect_ray(q).is_empty()
+	var shut_blocks: bool = ray.call()
+	doors.use(d)
+	await get_tree().create_timer(1.0).timeout
+	var opened := WTownDoors.is_open(d)
+	var open_clear: bool = not ray.call()
+	var prompt := str((d.body as Node).get_meta("prompt"))
+	doors.use(d)
+	player.place(at + out * 4.0 + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.4).timeout
+	var reshut: bool = not WTownDoors.is_open(d) and ray.call()
+	# A townsperson goes in at it
+	var folk: WTownsfolk = null
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f is WTownsfolk and not f._hidden and f.visible:
+			folk = f
+			break
+	var folk_open := false
+	var folk_shut := false
+	if folk:
+		folk.set_process(false)
+		folk._enter_cell()
+		folk.global_position = at + out * 1.5
+		folk._enter_cell()
+		folk._way = [at - out * 1.8]
+		folk._probe_way = [false]
+		for i in 10:
+			await get_tree().create_timer(0.1).timeout
+			if WTownDoors.is_open(d):
+				folk_open = true
+				break
+		folk.global_position = at - out * 2.5
+		folk._way = []
+		folk._enter_cell()
+		await get_tree().create_timer(2.6).timeout
+		folk_shut = not WTownDoors.is_open(d)
+		folk.set_process(true)
+	# By the hour and the weather
+	var open_at := func(h: float, wk: String) -> Array:
+		clock = h
+		night = h < weather.dawn() or h >= weather.dusk()
+		weather.kind = wk
+		weather.k = 1.0
+		var n := 0
+		var inns := 0
+		var homes := 0
+		for dd in WTownDoors.all:
+			if dd.knock or dd.locked != "":
+				continue
+			homes += 1
+			if doors.ambient(dd):
+				n += 1
+				if dd.day_open:
+					inns += 1
+		return [n, homes, inns]
+	var noon: Array = open_at.call(14.0, "clear")
+	var morning: Array = open_at.call(weather.dawn() + 1.5, "clear")
+	var later: Array = open_at.call(16.0, "clear")
+	var rain: Array = open_at.call(14.0, "rain")
+	var late: Array = open_at.call(23.0, "clear")
+	var changed := 0
+	night = false
+	for dd in WTownDoors.all:
+		clock = 10.0
+		var a0: bool = doors.ambient(dd)
+		clock = 13.0
+		if a0 != doors.ambient(dd):
+			changed += 1
+	print("TOWNDOORS kinds=%s near=%.0f shut_blocks=%s opened=%s clear=%s prompt=%s reshut=%s folk_open=%s folk_shut=%s" % [kinds, bd, shut_blocks, opened, open_clear, prompt, reshut, folk_open, folk_shut])
+	print("TOWNDOORS noon=%d/%d inns=%d morning=%d later=%d rain=%d night=%d changed=%d" % [noon[0], noon[1], noon[2], morning[0], later[0], rain[0], late[0], changed])
 	get_tree().quit()
 
 
@@ -21175,6 +21292,40 @@ func debug_marksman() -> void:
 		kn[lv] = w.pos_k("long") / stand
 		player.crouch_k = 0.0
 		gk[lv] = Marksman.grip(lv, "hand")
+	# A full-auto string of 15 from the shoulder, standing, with no hand on the mouse: run once with the kick's
+	# randomness off (what a perfect pull-down could cancel) and once with it on. What is left between them, with
+	# the cone, is the miss no mouse can take back, in mrad: a green hand's is wide, a master's small
+	var wild := {}
+	for lv in [0, 20]:
+		var paths := []
+		for steady_run in [true, false]:
+			w = await hold.call("machine_gun", lv)
+			arms["fmode"] = {"machine_gun": "auto"}
+			w._aim = 1.0
+			w.shells = 99
+			w._rec = Vector2.ZERO
+			Arms.no_flinch = steady_run
+			seed(7)
+			player.yaw = 0.0
+			player.pitch = 0.0
+			var pts := []
+			for k in 15:
+				var cone: float = w.shot_cone() if k > 0 else 0.0
+				pts.append([player.yaw, player.pitch, cone])
+				w._cool = 0.0
+				w._try_fire()
+				w._recover(0.095, 1.0)
+			paths.append(pts)
+		Arms.no_flinch = false
+		var sum := 0.0
+		for k in 15:
+			var dy: float = paths[1][k][0] - paths[0][k][0]
+			var dp: float = paths[1][k][1] - paths[0][k][1]
+			var cn: float = paths[1][k][2]
+			sum += dy * dy + dp * dp + 2.0 * cn * cn
+		wild[lv] = sqrt(sum / 15.0) * 1000.0
+	arms["fmode"] = {}
+	print("MARKSMAN wild_green=%.1f wild_master=%.1f green_100yd=%d%%" % [wild[0], wild[20], int(100.0 * Marksman.hit_chance(wild[0] / sqrt(2.0), 91.0, 0.15))])
 	print("MARKSMAN auto=%.2f/%.2f burst=%.2f semi=%.2f kneel_green=%.2f kneel_pro=%.2f grip=%.2f/%.2f" % [scat.auto0, scat.auto20,
 		scat.burst0, scat.semi0, kn[0], kn[20], gk[0], gk[20]])
 	print("MARKSMAN ladder=%.1f hands=%.2f mg=%.2f pistol=%.2f mg100=%d pistol100=%d pistol7=%d" % [ladder, hands, mg, ps,
@@ -21536,4 +21687,59 @@ func debug_folkclip() -> void:
 		all_in += in_frames
 		all_close += close_frames
 	print("FOLKCLIP all in_solid=%d close=%d tiles=%d tile_ms=%.1f" % [all_in, all_close, WWalkGrid.built_tiles, WWalkGrid.last_tile_us / 1000.0])
+	get_tree().quit()
+
+
+## The thicker forest: the undergrowth lies thick in the trees and thin on the plain, and each tile of
+## woods keeps to a few kinds of tree (a batch, so a draw, each) however many trees it holds.
+func debug_growth() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var spot := _land_spots()
+	var n := {}
+	for bn in ["forest", "ash"]:
+		player.place(spot[bn] + Vector3(0, 0.3, 0), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		growth.relay(player.global_position)
+		n[bn] = growth.multimesh.visible_instance_count
+	var again := growth.cell(Vector2i(3, -7)) == growth.cell(Vector2i(3, -7))
+	var tiles := 0
+	var most := 0
+	var trees := 0
+	var batches := 0
+	for c in get_children():
+		if not (c is Node3D) or c.get_child_count() < 2 or not (c.get_child(0) is StaticBody3D) or not (c.get_child(1) is MultiMeshInstance3D):
+			continue
+		var g: Vector3 = c.global_position
+		if terrain.biome_name(g.x, g.z) != "forest":
+			continue
+		var kinds := 0
+		for m in c.get_children():
+			if m is MultiMeshInstance3D:
+				kinds += 1
+				batches += 1
+				trees += m.multimesh.instance_count
+		tiles += 1
+		most = maxi(most, kinds)
+	print("GROWTH forest=%d ash=%d thick=%s same=%s tiles=%d kinds=%d trees=%d batches=%d capped=%s" % [n.forest, n.ash,
+		n.forest > 1500 and n.forest > n.ash * 4, again, tiles, most, trees, batches, most <= WTrees.TILE_KINDS])
+	get_tree().quit()
+
+
+## The sounds that replaced code-made ones or filled silences (0.46): the doors' takes, the tossed pack item, the
+## whistle's takes (and that it still plays), and the Lamp-Horse's engine as a seamless forward loop.
+func debug_newsounds() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var counts := []
+	for n in ["door_open", "door_close", "door_iron_open", "door_iron_close", "door_locked", "door_knock", "drop", "whistle"]:
+		counts.append("%s=%d" % [n, Level.takes_of(n).size()])
+	var eng = Level.takes_of("horse_engine")
+	var looped: bool = eng.size() == 1 and eng[0] is AudioStreamWAV and (eng[0] as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD
+	var p: AudioStreamPlayer = WWhistle.play(self)
+	var whistled: bool = p != null and p.playing and p.stream is AudioStreamOggVorbis
+	sfx("door_open", 0.0, player.global_position + Vector3(2, 0, 0))
+	sfx("drop", -8)
+	print("NEWSOUNDS %s" % " ".join(counts))
+	print("NEWSOUNDS engine_loop=%s whistled=%s" % [looped, whistled])
 	get_tree().quit()

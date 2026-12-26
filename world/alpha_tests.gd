@@ -1725,7 +1725,9 @@ func alpha_techniques() -> void:
 		wpn._string = 0
 		wpn.shells = 10
 		var y0: float = w.player.yaw
+		Arms.no_flinch = true   # the gun's fixed pattern, not the buck in green hands (0.45)
 		wpn._try_fire()
+		Arms.no_flinch = false
 		return w.player.yaw - y0), 0.5)
 	near.call("rocket_steady", share.call("rocket", 2, func(): return wpn.sway_amp(false)), 0.6)
 	near.call("sniper_breath", share.call("sniper", 2, func():
@@ -2328,6 +2330,12 @@ func alpha_city() -> void:
 ## knee height up, so steps and doorsills are walked over), and which of those can be reached from the south gate.
 func _city_walk(c: Vector3, R: float) -> Dictionary:
 	await _frames(5)
+	# (its doors opened, as a pilgrim opens them: WTownDoors)
+	WTownDoors._place_pending()
+	for d in WTownDoors.all:
+		if is_instance_valid(d.parent) and d.locked == "" and not d.knock and (d.at as Vector3).distance_to(c) < R + 20.0:
+			w.doors.set_open(str(d.id), true)
+	await w.get_tree().create_timer(1.5).timeout
 	var space := w.get_world_3d().direct_space_state
 	var shape := CylinderShape3D.new()
 	shape.radius = 0.36

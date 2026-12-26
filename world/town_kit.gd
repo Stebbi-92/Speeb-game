@@ -192,6 +192,7 @@ class Mesher:
 	var used := {}   ## the surfaces given any triangle (an empty one is left out of the mesh)
 	var col := Color.WHITE   ## the colour every vertex is given, unless one is passed (soot, a house's own tint)
 	var vh := 5.0            ## metres of wall in its picture, up the wall
+	var leaves: Array = []   ## the doors' leaves, hung on their hinges where the mesh is put (WTownDoors.hang_kit)
 
 	func _init(parts: Array = ["wall", "roof", "trim"], wall_m := 5.0) -> void:
 		vh = wall_m
@@ -218,6 +219,11 @@ class Mesher:
 			s.set_uv(v[1])
 			s.set_color(v[2])
 			s.add_vertex(v[0])
+
+	## A door's leaf: not drawn into the mesh but hung on its own hinge, so it opens (WTownDoors). hinge: where it
+	## hangs, the leaf running along +x from it, its outer face +z, shut; open_a: how far it swings in.
+	func leaf(hinge: Transform3D, size: Vector3, uoff := 0.0, latch := true, open_a := PI * 0.5 - 0.15) -> void:
+		leaves.append({"xf": hinge, "size": size, "uoff": uoff, "latch": latch, "open_a": open_a, "col": col})
 
 	func quad(part: String, p: Array, uv: Array, out: Vector3, cols := []) -> void:
 		var c: Array = cols if cols.size() == 4 else [col, col, col, col]
@@ -362,11 +368,8 @@ static func cinder_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D:
 	if store:
 		_iron_door(m, fb, Vector3(dx, 0, fz), rr)
 	else:
-		var hinge := Vector3(dx - DOOR_W * 0.5 + 0.02, 0, fz - T * 0.5 - 0.03)
-		var leaf := Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.15), hinge) * Transform3D(Basis(), Vector3(0.5, 1.0, 0))
-		m.cbox(leaf, Vector3(1.0, 2.0, 0.06), 0.01, "door", rr.randf() * 0.3)
-		# its latch, a ring of iron at hand height
-		m.cbox(leaf * Transform3D(Basis(), Vector3(0.38, 0.05, 0.05)), Vector3(0.06, 0.12, 0.04), 0.01, "iron")
+		# (the leaf hangs on its own hinge, shut, and opens: WTownDoors)
+		m.leaf(Transform3D(Basis(), Vector3(dx - DOOR_W * 0.5 + 0.02, 0, fz - T * 0.5 - 0.03)), Vector3(1.0, 2.0, 0.06), rr.randf() * 0.3)
 	# Windows: a timber lintel, a salt sill, a frame, and two weathered shutters folded back against the wall
 	for spec in [[front, Vector3(-xo, 0, fz), Vector3.RIGHT, Vector3.BACK], [back, Vector3(xo, 0, -fz), Vector3.LEFT, Vector3.FORWARD],
 			[sides[0], Vector3(W * 0.5, 0, fz - T * 0.5), Vector3.FORWARD, Vector3.RIGHT], [sides[1], Vector3(-W * 0.5, 0, -fz + T * 0.5), Vector3.BACK, Vector3.LEFT]]:
@@ -442,6 +445,7 @@ static func cinder_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D:
 	mi.mesh = m.commit(mats(k))
 	mi.name = "Kit"
 	n.add_child(mi)
+	WTownDoors.hang_kit(n, m, k)
 	built.append(mi)
 	count[k] = int(count.get(k, 0)) + 1
 	return roof_h
@@ -462,6 +466,10 @@ static func _iron_door(m: Mesher, fb: StaticBody3D, c: Vector3, rr: RandomNumber
 	m.cbox(Transform3D(Basis(), c + Vector3(0.36, 1.03, 0.165)), Vector3(0.03, 0.07, 0.01), 0.0, "beam")             # its keyhole
 	m.col = col
 	fb_box(fb, Vector3(DOOR_W, DOOR_H, 0.2), c + Vector3(0, DOOR_H * 0.5, 0))
+	# (shut, but a real door: tried, it rattles on its lock)
+	if fb.get_parent() is Node3D:
+		WTownDoors.hang(fb.get_parent(), Transform3D(Basis(), c + Vector3(-DOOR_W * 0.5, 0, 0.13)), DOOR_W, DOOR_H, null,
+			{"kind": "iron", "word": "iron door", "locked": "Locked, and the lock is heavy. Maud keeps the key."})
 
 
 ## The boiling house's chimney: Cinderwick's skyline. A tapering stack of salt blocks thirteen metres high
@@ -1004,10 +1012,8 @@ static func hesk_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: f
 		m.cbox(Transform3D(Basis(), Vector3(door_x + sx * (DOOR_W * 0.5 + 0.1), DOOR_H * 0.5, fz + 0.02)), Vector3(0.2, DOOR_H, T + 0.08), 0.02, "quoin2", rr.randf())
 	m.cbox(Transform3D(Basis(), Vector3(door_x, 0.03, fz + 0.08)), Vector3(DOOR_W + 0.5, 0.08, T + 0.25), 0.02, "quoin", rr.randf())
 	m.col = Color.WHITE
-	var hinge := Vector3(door_x - DOOR_W * 0.5 + 0.02, 0, fz - T * 0.5 - 0.03)
-	var leaf := Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.15), hinge) * Transform3D(Basis(), Vector3(0.5, 1.0, 0))
-	m.cbox(leaf, Vector3(1.0, 2.0, 0.06), 0.01, "door", rr.randf() * 0.3)
-	m.cbox(leaf * Transform3D(Basis(), Vector3(0.38, 0.05, 0.05)), Vector3(0.06, 0.12, 0.04), 0.01, "iron")
+	# (the leaf hangs on its own hinge, shut, and opens: WTownDoors)
+	m.leaf(Transform3D(Basis(), Vector3(door_x - DOOR_W * 0.5 + 0.02, 0, fz - T * 0.5 - 0.03)), Vector3(1.0, 2.0, 0.06), rr.randf() * 0.3)
 	# The windows, stone below, limewash above: a stone lintel and sill, an oak frame, indigo shutters
 	var walls := [
 		[g_front, Vector3(-xo, 0, fz), Vector3.RIGHT, Vector3.BACK],
@@ -1068,6 +1074,7 @@ static func hesk_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: f
 	mi.mesh = m.commit(mats(k))
 	mi.name = "Kit"
 	n.add_child(mi)
+	WTownDoors.hang_kit(n, m, k)
 	built.append(mi)
 	count[k] = int(count.get(k, 0)) + 1
 	# The upper room's own light
@@ -1444,10 +1451,8 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 	for sx in [-1.0, 1.0]:
 		m.cbox(Transform3D(Basis(), Vector3(door_x + sx * (DOOR_W * 0.5 + 0.045), DOOR_H * 0.5, fz)), Vector3(0.12, DOOR_H, T + 0.04), 0.02, sty.door_post, rr.randf())
 	m.cbox(Transform3D(Basis(), Vector3(door_x, 0.03, fz + 0.06)), Vector3(DOOR_W + 0.3, 0.08, T + 0.2), 0.02, sty.threshold, rr.randf())
-	var hinge := Vector3(door_x - DOOR_W * 0.5 + 0.02, 0, fz - T * 0.5 - 0.03)
-	var leaf := Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.15), hinge) * Transform3D(Basis(), Vector3(0.5, 1.0, 0))
-	m.cbox(leaf, Vector3(1.0, 2.0, 0.06), 0.01, "door", rr.randf() * 0.3)
-	m.cbox(leaf * Transform3D(Basis(), Vector3(0.38, 0.05, 0.05)), Vector3(0.06, 0.12, 0.04), 0.01, "iron")
+	# (the leaf hangs on its own hinge, shut, and opens: WTownDoors)
+	m.leaf(Transform3D(Basis(), Vector3(door_x - DOOR_W * 0.5 + 0.02, 0, fz - T * 0.5 - 0.03)), Vector3(1.0, 2.0, 0.06), rr.randf() * 0.3)
 	# Windows: lintel, sill, frame, and the shutters folded back flat to the wall
 	for spec in [[front, Vector3(-xo, 0, fz), Vector3.RIGHT, Vector3.BACK], [back, Vector3(xo, 0, -fz), Vector3.LEFT, Vector3.FORWARD],
 			[sides[0], Vector3(W * 0.5, 0, fz - T * 0.5), Vector3.FORWARD, Vector3.RIGHT], [sides[1], Vector3(-W * 0.5, 0, -fz + T * 0.5), Vector3.BACK, Vector3.LEFT]]:
@@ -1591,6 +1596,7 @@ static func plain_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: 
 	mi.mesh = m.commit(mats(k))
 	mi.name = "Kit"
 	n.add_child(mi)
+	WTownDoors.hang_kit(n, m, k)
 	built.append(mi)
 	count[k] = int(count.get(k, 0)) + 1
 	return roof_h
@@ -1800,13 +1806,12 @@ static func felt_house(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: f
 		m.cbox(Transform3D(Basis(), dc + Vector3(sx * (DOOR_W * 0.5 + 0.06), DOOR_H * 0.5, 0)), Vector3(0.12, DOOR_H, 0.2), 0.02, "boards_a", rr.randf())
 		fb_box(fb, Vector3(0.12, DOOR_H, 0.2), dc + Vector3(sx * (DOOR_W * 0.5 + 0.06), DOOR_H * 0.5, 0))
 	m.cbox(Transform3D(Basis(), dc + Vector3(0, DOOR_H + 0.26, 0.12)), Vector3(DOOR_W + 0.2, 0.2, 0.2), 0.08, "cloth", rr.randf())
-	var hinge := dc + Vector3(-DOOR_W * 0.5 + 0.02, 0, -0.12)
-	var leaf := Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.15), hinge) * Transform3D(Basis(), Vector3(0.5, 1.0, 0))
-	m.cbox(leaf, Vector3(1.0, 2.0, 0.05), 0.01, "door", rr.randf() * 0.3)
+	m.leaf(Transform3D(Basis(), dc + Vector3(-DOOR_W * 0.5 + 0.02, 0, -0.12)), Vector3(1.0, 2.0, 0.05), rr.randf() * 0.3)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m.commit(mats(k))
 	mi.name = "Kit"
 	n.add_child(mi)
+	WTownDoors.hang_kit(n, m, k)
 	built.append(mi)
 	count[k] = int(count.get(k, 0)) + 1
 	return func(_x: float, _z: float) -> float: return 0.0

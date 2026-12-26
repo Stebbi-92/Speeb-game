@@ -320,7 +320,7 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 		jet = 0.0
 		shutters = kr.randf() < 0.8
 		shut = HK_SHUT.lightened(kr.randf_range(0.0, 0.12))
-		door_c = HK_SHUT.darkened(kr.randf_range(0.0, 0.2))
+		door_c = HK_SHUT.darkened(float(int(kr.randf_range(0.0, 0.2) * 20.0)) / 20.0)   # (four shades: a leaf's mesh is shared)
 		stone_t = Color(1, 1, 1).darkened(kr.randf_range(0.0, 0.12))
 		plaster_t = WTownKit.HK_LIME[kr.randi() % WTownKit.HK_LIME.size()]
 		roof = Color(1, 1, 1).darkened(kr.randf_range(0.0, 0.12))
@@ -369,7 +369,10 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 		for i in nwin:
 			var x := -fw * 0.5 + (i + 0.5) * fw / nwin
 			if f == 0 and i == door_i:
-				blk.box(_at(X, x, PLINTH + 1.08, front + 0.04), Vector3(1.05, 2.15, 0.08), door_c)
+				_door(blk, X * Transform3D(Basis(), Vector3(x, PLINTH, front)), door_c)
+				# (their people go in and come out here: WCityCrowd)
+				var stand := X * Vector3(x, 0, front + 0.6)
+				b["door2"] = Vector2(stand.x - c.x, stand.z - c.z)
 				blk.box(_at(X, x, PLINTH + 2.24, front + 0.06), Vector3(1.4, 0.18, 0.12), stone.lightened(0.15))
 				blk.box(_at(X, x, PLINTH * 0.5, front + 0.3), Vector3(1.3, PLINTH, 0.6), stone)
 				if rr.randf() < 0.3:
@@ -398,7 +401,7 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 				var z := zc - d * 0.5 + (i + 0.5) * d / n
 				var sxf: float = sx
 				if f == 0 and i == n - 1:
-					blk.box(_at(X, sxf * (fw * 0.5 + 0.04), PLINTH + 1.08, z), Vector3(0.08, 2.15, 1.05), door_c)
+					_door(blk, X * Transform3D(Basis(Vector3.UP, sxf * PI * 0.5), Vector3(sxf * fw * 0.5, PLINTH, z)), door_c)
 					continue
 				blk.box(_at(X, sxf * (fw * 0.5 + 0.03), y0 + 1.65, z), Vector3(0.06, 1.15, 0.8), GLASS, false, rr.randf() < 0.2)
 				blk.box(_at(X, sxf * (fw * 0.5 + 0.06), y0 + 1.03, z), Vector3(0.14, 0.08, 0.98), stone.lightened(0.2))
@@ -432,6 +435,36 @@ func _shell(blk: WCityBlock, b: Dictionary) -> void:
 		var ch := roof_h + 0.9
 		blk.box(_at(X, cx, eaves + ch * 0.5, cz), Vector3(0.62, ch, 0.62), stone.darkened(0.15))
 		blk.box(_at(X, cx, eaves + ch + 0.06, cz), Vector3(0.78, 0.12, 0.78), stone.darkened(0.3))
+
+
+## A closed home's door (art bible, Building rule 5: in Saint Hesk's some homes stay shut), on the wall at F (its foot's
+## middle on the wall's face, +z out): the dark of the hall behind drawn on the wall, and the leaf before it on its
+## own hinge (WTownDoors), which swings in over that dark when the household goes in or comes out. A pilgrim may
+## knock. The leaves are one mesh for each shade of door, shared.
+var _leaf_meshes := {}
+
+
+func _door(blk: WCityBlock, F: Transform3D, col: Color) -> void:
+	blk.box(F * Transform3D(Basis(), Vector3(0, 1.06, 0.01)), Vector3(1.0, 2.12, 0.02), Color(0.035, 0.03, 0.028))
+	var key := col.to_html()
+	if not _leaf_meshes.has(key):
+		var lb := WCityBlock.new()
+		lb.box(Transform3D(Basis(), Vector3(0.525, 1.075, 0.035)), Vector3(1.05, 2.15, 0.07), col)
+		for y in [0.4, 1.1, 1.8]:
+			lb.box(Transform3D(Basis(), Vector3(0.525, y, 0.08)), Vector3(0.97, 0.1, 0.03), col.darkened(0.25))
+		lb.box(Transform3D(Basis(), Vector3(0.9, 1.05, 0.1)), Vector3(0.07, 0.12, 0.04), Color(0.2, 0.2, 0.22))
+		lb.box(Transform3D(Basis(), Vector3(0.525, 1.55, 0.1)), Vector3(0.16, 0.2, 0.02), Color(0.62, 0.5, 0.26))   # the brass knocker
+		var tmp := Node3D.new()
+		lb.commit(tmp, _m, _gm)
+		var found: Array = tmp.find_children("*", "MeshInstance3D", true, false)
+		_leaf_meshes[key] = (found[0] as MeshInstance3D).mesh if not found.is_empty() else null
+		tmp.free()
+	var mi := MeshInstance3D.new()
+	mi.mesh = _leaf_meshes[key]
+	mi.material_override = _m
+	mi.visibility_range_end = 70.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	WTownDoors.hang(self, F * Transform3D(Basis(), Vector3(-0.525, 0, 0.03)), 1.05, 2.15, mi, {"kind": "city", "knock": true})
 
 
 func _crate(blk: WCityBlock, X: Transform3D, x: float, front: float, rr: RandomNumberGenerator) -> void:
@@ -753,6 +786,7 @@ func _chapel(blk: WCityBlock) -> void:
 	for sx in [-1.0, 1.0]:
 		blk.box(_at(X, sx * (dw * 0.5 + side_w * 0.5), H * 0.5, (L - t) * 0.5), Vector3(side_w, H, t), stone, true)
 	blk.box(_at(X, 0, 3.4 + (H - 3.4) * 0.5, (L - t) * 0.5), Vector3(dw, H - 3.4, t), stone, true)
+	_chapel_doors(X * Transform3D(Basis(), Vector3(0, 0.1, (L - t) * 0.5)), dw)
 	blk.box(_at(X, 0, 5.0, L * 0.5 + 0.02), Vector3(1.1, 1.1, 0.05), GLASS, false, true)
 	blk.gable(_at(X, 0, H, 0, Vector3(0, PI * 0.5, 0)), L + 0.6, W + 0.8, 4.6, ROOF[2], stone)
 	blk.box(_at(X, 0, H - 0.1, 0), Vector3(W - t * 2.0, 0.2, L - t * 2.0), TIMBER)   # the ceiling, seen from within
@@ -783,6 +817,26 @@ func _chapel(blk: WCityBlock) -> void:
 	inl.distance_fade_begin = 50.0
 	inl.distance_fade_length = 15.0
 	w.interact_area(X * Vector3(0, 1.0, -L * 0.5 + 2.6), 1.6, "Light a candle (%d coin)" % CANDLE_COST, _candle, 0.0, false)
+
+
+## The chapel's two doors of oak, iron-strapped, on their hinges in the middle of the wall (WTownDoors): each swings
+## in toward the benches. They stand open through the fair day.
+func _chapel_doors(F: Transform3D, dw: float) -> void:
+	var half := dw * 0.5
+	var leaves: Array = []
+	for sx in [1.0, -1.0]:
+		var lb := WCityBlock.new()
+		lb.box(Transform3D(Basis(), Vector3(sx * half * 0.5, 1.64, 0)), Vector3(half - 0.02, 3.28, 0.12), TIMBER)
+		for y in [0.5, 1.6, 2.7]:
+			for sz in [1.0, -1.0]:
+				lb.box(Transform3D(Basis(), Vector3(sx * half * 0.5, y, sz * 0.075)), Vector3(half - 0.1, 0.09, 0.03), Color(0.16, 0.16, 0.17))
+		lb.box(Transform3D(Basis(), Vector3(sx * (half - 0.14), 1.2, 0.09)), Vector3(0.1, 0.16, 0.05), Color(0.16, 0.16, 0.17))
+		var root := Node3D.new()
+		lb.commit(root, _m, _gm)
+		leaves.append(root)
+	var d := WTownDoors.hang(self, F * Transform3D(Basis(), Vector3(-half, 0, 0)), half, 3.28, leaves[0],
+		{"word": "chapel doors", "pair": [F * Transform3D(Basis(), Vector3(half, 0, 0)), leaves[1]], "open_a": PI * 0.5 - 0.3})
+	d.day_open = true   # (open to all who come, through the fair day)
 
 
 func _candle() -> void:

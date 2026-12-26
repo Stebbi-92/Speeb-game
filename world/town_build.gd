@@ -578,6 +578,8 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 		for i in int(b.w):
 			var x := -W * 0.5 + (i + 0.5) * G
 			_town_wall(n, "doorway" if i == door_i else ("window" if rr.randf() < 0.6 else "wall"), Vector3(x, 0, D * 0.5), 0.0, tier)
+			if i == door_i:
+				_town_door(n, Vector3(x, 0, D * 0.5))
 			_town_wall(n, "window" if rr.randf() < 0.4 else "wall", Vector3(x, 0, -D * 0.5), PI, tier)
 		for j in int(b.d):
 			var z := -D * 0.5 + (j + 0.5) * G
@@ -649,6 +651,7 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 		if kit and (WTownKit.inn_kit(k) or WTownKit.two_storey(k)):
 			n.set_meta("inn_sign", WTownKit.inn_sign(self, k, n, fb, W, D, door_x, rr, str(n.get_meta("inn_name"))))
 		_inn_inside(k, n, W, D)
+		WTownDoors.mark_inn(n)
 	elif kit and WTownKit.inside(self, k, n, fb, W, D, rr, b):
 		pass
 	else:
@@ -674,6 +677,20 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 		if Game.town_art:
 			_furnish_more(n, W, D, flip, door_x)
 	w._fade_far(n, 260.0)
+
+
+## The door in a plain house's doorway (the kit doorway's opening, 1.2 by 2.25): a timber leaf on its hinge, shut,
+## that opens (WTownDoors), with its iron latch.
+func _town_door(n: Node3D, at: Vector3) -> void:
+	var leaf := Node3D.new()
+	var slab := w.builder._part(leaf, null, Vector3(1.16, 2.21, 0.1), Vector3(0.58, 1.115, 0), w._m.darkwood, false)
+	for y in [0.45, 1.75]:
+		w.builder._part(leaf, null, Vector3(1.08, 0.12, 0.04), Vector3(0.58, y, 0.07), w._m.darkwood, false)
+	for sz in [1.0, -1.0]:
+		w.builder._part(leaf, null, Vector3(0.08, 0.1, 0.06), Vector3(1.02, 1.05, sz * 0.08), w._m.iron, false)
+	if slab == null:
+		return
+	WTownDoors.hang(n, Transform3D(Basis(), at + Vector3(-0.59, 0, 0)), 1.18, 2.23, leaf)
 
 
 ## With the new town buildings, a home keeps a little more, and not the same in each: a stand by the bed, a
