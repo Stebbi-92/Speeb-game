@@ -19867,7 +19867,7 @@ func debug_formhits() -> void:
 	_debug_open()
 	await get_tree().create_timer(0.5).timeout
 	var kinds := ["rusher", "brute", "howler", "lurker", "elite", "idol", "spider", "unlit_gun", "unlit_brute", "deacon", "warden",
-		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit", "ash_weaver", "harrow", "unseen"]
+		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit", "ash_weaver", "harrow", "unseen", "gaunt"]
 	var missed := []
 	var n := 0
 	for k in kinds:
