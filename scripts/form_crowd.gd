@@ -6,7 +6,7 @@ extends MultiMeshInstance3D
 
 static var _crowds := {}
 static var _skin_mats := {}
-static var drawn := 0          ## (testing aid) how many the crowds drew last frame
+static var drawn := {}         ## (testing aid) how many each kind's crowd drew last frame, by kind
 
 var kind := ""
 var _xf: Array[Transform3D] = []
@@ -116,6 +116,6 @@ func _process(_delta: float) -> void:
 	for i in n:
 		multimesh.set_instance_transform(i, _xf[i])
 		multimesh.set_instance_custom_data(i, _cd[i])
-	drawn = n
+	drawn[kind] = n
 	_xf.clear()
 	_cd.clear()

@@ -20284,10 +20284,12 @@ func debug_sculptform() -> void:
 	var loads := near.filter(func(e): return is_instance_valid(e) and e._load != null and e._load.visible).size()
 	var rope_ok := near.all(func(e): return not is_instance_valid(e) or e._rope == null or not e._rope.visible or e._rope.global_position.distance_to(e._load.global_transform * Vector3(0, 0.15, 0.9)) < 0.05)
 	print("SCULPTLOAD loads=%d rope=%s" % [loads, rope_ok])
+	var its: Array = far.filter(func(e): return is_instance_valid(e) and _form_of(e) != null).map(func(e): return _form_of(e).kind)
+	var crowd_of := func() -> int: return int(FormCrowd.drawn.get(its[0], 0)) if not its.is_empty() else 0
 	print("SCULPTFORM built=%s near=%d far=%d far_hidden=%d crowd=%d head=%s moved=%.1f gaits=%s drift=%.3f slips=%d/%d ground=%.3f" % [built, near.size(), far.size(),
-		far_hidden, FormCrowd.drawn, head_ok, moved, ",".join(gaits.keys()), drift, slips, held, worst_h])
+		far_hidden, crowd_of.call(), head_ok, moved, ",".join(gaits.keys()), drift, slips, held, worst_h])
 	# A far one slain falls as itself (still, shown), and the crowd lets it go
-	var crowd_was := FormCrowd.drawn
+	var crowd_was: int = crowd_of.call()
 	var slain = far.filter(func(e): return is_instance_valid(e) and _form_of(e) and _form_of(e).far)[0] if far_hidden > 0 else null
 	if slain:
 		slain.die(true)
@@ -20299,7 +20301,7 @@ func debug_sculptform() -> void:
 		await get_tree().create_timer(1.5).timeout
 		await get_tree().process_frame
 		fell = not is_instance_valid(slain)
-	print("SCULPTFALL fell=%s crowd=%d->%d" % [fell, crowd_was, FormCrowd.drawn])
+	print("SCULPTFALL fell=%s crowd=%d->%d" % [fell, crowd_was, crowd_of.call()])
 	get_tree().quit()
 
 
@@ -20336,7 +20338,7 @@ func debug_sculptshot() -> void:
 	await get_tree().create_timer(0.4).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out + "_crowd.png")
-	print("SCULPTSHOT crowd=%d" % FormCrowd.drawn)
+	print("SCULPTSHOT crowd=%s" % FormCrowd.drawn)
 	get_tree().quit()
 
 
@@ -24095,4 +24097,40 @@ func debug_spawncost() -> void:
 	warm.sort_custom(func(a, b): return a[1] > b[1])
 	var med := func(a: Array) -> int: return int(a[a.size() / 2][1]) if not a.is_empty() else 0
 	print("SPAWNCOST cold_worst=%d cold_median=%d warmed_worst=%d warmed_median=%d n=%d/%d at_load=%d" % [cold[0][1], med.call(cold), warm[0][1], med.call(warm), cold.size(), warm.size(), _warmed.size() - warm.size()])
+	get_tree().quit()
+
+
+## Testing aid (check foethrift): when the machine draws so slowly that each frame holds several physics steps, a foe is
+## posed once for the frame and no more, and still comes on as fast as it should.
+func debug_foethrift() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	var es := []
+	for i in 6:
+		var a := TAU * i / 6.0
+		es.append(spawn_at("rusher", player.global_position + Vector3(cos(a), 0.05, sin(a)) * 22.0))
+	await get_tree().create_timer(1.0).timeout
+	for e in es:
+		e._stalk_go = true
+	var runs := []
+	for slow in [false, true]:
+		var poses: int = es.reduce(func(s, e): return s + _form_of(e).posed, 0)
+		var from := es.map(func(e): return e.global_position)
+		var f0 := Engine.get_process_frames()
+		var p0 := Engine.get_physics_frames()
+		while Engine.get_physics_frames() - p0 < 60:
+			await get_tree().process_frame
+			player.health = 1e9
+			if slow:
+				OS.delay_msec(65)
+		var frames := Engine.get_process_frames() - f0
+		var went := 0.0
+		for i in es.size():
+			went += es[i].global_position.distance_to(from[i]) / es.size()
+		runs.append({"steps": 60.0 / frames, "poses": float(es.reduce(func(s, e): return s + _form_of(e).posed, 0) - poses) / es.size() / frames, "went": went})
+		for i in es.size():   # (back where they set out, so both runs are over the same ground)
+			es[i].global_position = from[i] + Vector3.UP * 0.05
+			es[i].velocity = Vector3.ZERO
+	print("FOETHRIFT steps=%s poses_once=%s keeps_pace=%s %s" % [runs[1].steps > 2.5, runs[1].poses <= 1.05, absf(runs[1].went - runs[0].went) < 0.35 * runs[0].went, runs])
 	get_tree().quit()
