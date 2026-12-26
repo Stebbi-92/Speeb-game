@@ -62,6 +62,9 @@ optional.
   files the list names (the parts list too, whose parts carry their own SHA-256). An unsigned or wrongly signed
   release is shown but never fetched. `tools/make_release_key.gd` makes the key pair. Until the key is put in, the
   game works as before, and a release made with the key in the game but no secret stops with an error.
+  **Turned on 26 December 2026:** Stefan made the key pair (with openssl), set `BRELM_SIGN_KEY`, and the public
+  half is in `Updater.RELEASE_KEY`. `check listings` checks the game reads it, and every `update_test.sh` case
+  now runs with its release signed (a test key stands in for the game's, through `BRELM_RELEASE_KEY`).
 - **R4, bans over the link.** The meeting place passes the address it saw for each pilgrim to the host
   (`m.ip`), the tunnel keeps it with the link, and `Net._address_of` gives it for a peer that came in that way. A
   server ban by address now holds for them too.
