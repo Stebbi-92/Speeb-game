@@ -234,7 +234,7 @@ if ($reportOnly) {
     }
     if ($Mode -eq "check") {
         $pictures += Invoke-Pictures "tour" @("level=12", "seed=$Seed", "call=debug_pccheck") 8
-        $pictures += Invoke-Pictures "range" @("level=13", "call=debug_look", "shots=8,14") 3
+        $pictures += Invoke-Pictures "range" @("level=13", "call=debug_look", "shots=16,22") 3
     }
     foreach ($m in $modes) { $results += Invoke-Bench $m }
 }
