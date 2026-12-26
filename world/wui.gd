@@ -3850,13 +3850,17 @@ func _offers() -> void:
 	_body.add_child(_action("Back", func(): _talk(pd.greet), "", DIM))
 
 
+## The most standing (and friends' good word) ever takes off a trader's price.
+const DISCOUNT_MOST := 0.3
+
+
 func _discount(at: String) -> float:
 	# Townsfolk you gave a smoke put in a word: a little off, two friends at most counted
 	var friends := 0
 	for f in w.flags:
 		if str(f).begins_with("smokefriend:%s:" % at):
 			friends += 1
-	return minf(0.3, int(w.rep.get(at, 0)) / 3 * 0.1 + 0.05 * mini(friends, 2))
+	return minf(DISCOUNT_MOST, int(w.rep.get(at, 0)) / 3 * 0.1 + 0.05 * mini(friends, 2))
 
 
 ## Ammunition is priced by the lot (see _lot), to match what it does: a shell, eight pellets, is worth
@@ -3879,38 +3883,95 @@ func sell_price(id: String) -> int:
 	if info.kind == "quest" or id == "salt":
 		return 0
 	if AMMO_PRICE.has(id):
-		return maxi(1, int(AMMO_PRICE[id][1] * w.skills.sell_mult()))
+		return mini(maxi(1, int(AMMO_PRICE[id][1] * w.skills.sell_mult())), _made_cap(id))
 	# Cigarettes are the waste's small coin: traders take them nearer their worth than most things
 	var v := maxi(1, int(info.value * (1.0 if info.kind == "trinket" else (0.8 if info.kind == "smoke" else 0.6)) * w.skills.sell_mult()))
 	return mini(v, _made_cap(id))
 
 
-## Never more than it costs to make from goods bought at the cheapest a trader will ever sell them (full
-## standing, a feast day), so buying, making and selling back is never a well of salt.
+## Never as much as the least this pilgrim could ever have one (or one lot of ammunition) for (see _cheapest),
+## so buying, making and selling back is never a well of salt.
 func _made_cap(id: String) -> int:
-	var cap := 1 << 30
-	var best: float = (1.0 - 0.3) * w.skills.buy_mult() * Wasteland.FEAST_PRICE
-	var sold := {}
-	for role in Items.STOCK:
-		for k in Items.STOCK[role] + WTownRoads.SAFE_STOCK.get(role, []):
-			sold[k] = true
-	if sold.has(id):   # never fetches what the cheapest trader asks for it
-		cap = maxi(1, ceili(Items.info(id).value * 2.0 * best) - 1)
+	var c: float = float(_cheapest().get(id, INF)) * float(_lot(id))
+	if c == INF and sold_anywhere(id):   # (a pilgrim's own brand, made in play)
+		c = floor_price(id)
+	if c == INF:
+		return 1 << 30
+	return maxi(1, ceili(c) - 1)
+
+
+## The least a trader ever asks this pilgrim for one (or one lot of ammunition): full standing on a feast day,
+## and a fifth less again at a far town to a friend of the far towns. Dangerous roads only ever ask more.
+func floor_price(id: String) -> float:
+	var k: float = (1.0 - DISCOUNT_MOST) * w.skills.buy_mult() * Wasteland.FEAST_PRICE * (WTownRoads.FAR_FRIEND if w.skills.has_reward("far_friend") else 1.0)
+	return (float(AMMO_PRICE[id][0]) if AMMO_PRICE.has(id) else float(Items.info(id).value) * 2.0) * k
+
+
+## Whether some trader somewhere may sell it: every role's stock, what a Safe town adds, a far town's gun-book,
+## and the pilgrims' own brands of cigarettes.
+static var _sold := {}
+static func sold_anywhere(id: String) -> bool:
+	if _sold.is_empty():
+		for role in Items.STOCK:
+			for k in Items.STOCK[role] + WTownRoads.SAFE_STOCK.get(role, []):
+				_sold[k] = true
+		for shore in WArms.FAR_PARTS:
+			_sold["book_fit_" + str(shore)] = true
+	return _sold.has(id) or id.begins_with("brand:")
+
+
+## Every way this pilgrim makes things of other things, as [id, how many, cost]: the bench, fire and furnace
+## recipes as their Thrift and trade price them and their skills and trade add to them, draughts and ales.
+func makings_all() -> Array:
+	var out: Array = []
 	for r in Items.RECIPES:
-		if r.id != id:
-			continue
-		var cost := 0.0
-		var bought := true
-		for k in r.cost:
-			if k == "salt":
-				cost += float(r.cost[k])
-			elif sold.has(k) and not AMMO_PRICE.has(k):
-				cost += Items.info(k).value * 2.0 * best * float(r.cost[k])
-			else:
-				bought = false
-		if bought:
-			cap = mini(cap, maxi(1, int(cost / float(r.n))))
-	return cap
+		if w.trades.can_make(r):
+			out.append([str(r.id), int(r.n) + w.skills.make_bonus(str(r.id)) + w.trades.bonus(r), w.trades.recipe_cost(r)])
+	if w.alchemy:
+		var ings: Array = WAlchemy.INGREDIENTS.keys()
+		for i in ings.size():
+			for j in range(i + 1, ings.size()):
+				for e in WAlchemy.shared(ings[i], ings[j]):
+					out.append(["brew_" + e, w.alchemy.brew_yield(), {ings[i]: 1, ings[j]: 1, "salt": int(WAlchemy.BASE.salt)}])
+		for id in WAlchemy.ALES:
+			out.append([id, w.alchemy.ale_yield(id), WAlchemy.ALES[id].cost])
+	return out
+
+
+var _cheap := {}
+var _cheap_key := ""
+
+## The least salt one of each thing could ever cost this pilgrim (INF if absent): bought at floor_price, or made
+## from things had that cheaply, however many makings deep. Worked out again when their trade or skills change.
+func _cheapest() -> Dictionary:
+	var key := "%s|%s|%s" % [w.trades.trade, str(w.skills.ranks), str(w.skills.rewards)]
+	if key == _cheap_key:
+		return _cheap
+	var best := {"salt": 1.0}
+	for id in Items.DB:
+		if sold_anywhere(id):
+			best[id] = floor_price(id) / float(_lot(id))
+	var makes := makings_all()
+	for pass_i in 8:   # a making of a making settles in a few passes
+		var moved := false
+		for m in makes:
+			var c := 0.0
+			for k in m[2]:
+				if not best.has(k):
+					c = INF
+					break
+				c += float(best[k]) * float(m[2][k])
+			if c == INF or int(m[1]) < 1:
+				continue
+			var each: float = c / float(m[1])
+			if each < float(best.get(m[0], INF)) - 0.0001:
+				best[m[0]] = each
+				moved = true
+		if not moved:
+			break
+	_cheap = best
+	_cheap_key = key
+	return best
 
 
 var _tsel := ""      ## the chosen thing in trade
@@ -4966,7 +5027,7 @@ func _smelt(times: int) -> void:
 	furnace_smelts += 1
 	_fdone_seen = 0
 	w.sfx("carve", -8)
-	w.shared("_rq_smelt", [Net.me(), _fpid, str(r.id), times, per])
+	w.shared("_rq_smelt", [Net.me(), _fpid, str(r.id), times, per, cost])
 
 
 func _flow_item(id: String, big: int, line: String, ok: bool) -> VBoxContainer:

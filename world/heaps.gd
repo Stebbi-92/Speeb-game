@@ -126,10 +126,14 @@ func on_open(by: int, crate_id: String) -> void:
 	var hd: Dictionary = HEAPS[key]
 	var bag := Inventory.new(14)
 	bag.from_data(w.containers[crate_id])
-	bag.add(str(hd.item), int(hd.n))
-	for it in hd.extra:
-		bag.add(str(it[0]), int(it[1]))
+	var over: Array = []   # a chest stuffed full: what will not go in goes to the opener, never lost
+	for it in [[str(hd.item), int(hd.n)]] + hd.extra:
+		var left: int = bag.add(str(it[0]), int(it[1]))
+		if left > 0:
+			over.append([str(it[0]), left])
 	w.containers[crate_id] = bag.to_data()
+	if not over.is_empty():
+		Net.call_peer(by, "_w_give", [over])
 	w.shared("_w_flag", ["heap_" + key])
 	Net.call_peer(by, "_w_heap_found", [key])
 
@@ -154,8 +158,10 @@ func salvage_open(by: int, crate_id: String) -> void:
 		return
 	var bag := Inventory.new(14)
 	bag.from_data(w.containers[crate_id])
-	bag.add("scrap", randi_range(SALVAGE[0], SALVAGE[1]))
+	var left: int = bag.add("scrap", randi_range(SALVAGE[0], SALVAGE[1]))
 	w.containers[crate_id] = bag.to_data()
+	if left > 0:
+		Net.call_peer(by, "_w_give", [[["scrap", left]]])
 	salvage_found += 1
 	w.shared("_w_flag", ["salvage_" + rid])
 	Net.call_peer(by, "_w_note", ["The squatter's salvage: scrap, sorted and bundled, as they said."])
