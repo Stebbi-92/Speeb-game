@@ -102,7 +102,8 @@ func _refresh() -> void:
 		_lamp.spot_angle = 28.0
 		_lamp.light_energy = 0.0
 		_lamp.shadow_enabled = false
-		_lamp.position = Vector3(0, 1.08, 1.02)
+		_lamp.position = Vector3(0, 1.02, 1.0)
+		_lamp.rotation = Vector3(-0.12, PI, 0)   # (a spot shines down its -z: turned to the front)
 		add_child(_lamp)
 	_label.text = _label_text()
 	_label.visible = not ridden
@@ -380,11 +381,14 @@ static func draw_frame(w, n: Node3D, on: Array) -> void:
 	if "seat" in on:
 		var seat: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.3, 0.1, 0.55), hide, false)
 		WDress._own(n, seat)
-		seat.position = Vector3(0, 0.95, -0.2)
+		seat.position = Vector3(0, 0.84, -0.2)
+		var post: MeshInstance3D = w.cyl(Vector3.ZERO, 0.03, 0.14, dark, false, 0.03, 8)
+		WDress._own(n, post)
+		post.position = Vector3(0, 0.74, -0.2)
 		for s in [-1, 1]:
 			var bag: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.16, 0.32, 0.4), hide, false)
 			WDress._own(n, bag)
-			bag.position = Vector3(s * 0.26, 0.72, -0.6)
+			bag.position = Vector3(s * 0.27, 0.66, -0.62)
 			var flap: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.17, 0.08, 0.38), tar, false)
 			WDress._own(bag, flap)
 			flap.position.y = 0.13
