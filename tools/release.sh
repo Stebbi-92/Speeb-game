@@ -69,8 +69,23 @@ if [ -z "$NOTES" ]; then
   NOTES=dist/notes.txt
   awk '/^Brelm alpha / { n++ } n == 1' NEWS.txt > "$NOTES"
 fi
+# The signed list: every file of this release by its SHA-256, signed with the release key (the private half,
+# the Release workflow's BRELM_SIGN_KEY secret). A game that knows the key takes nothing it does not name.
+FILES=(dist/Brelm-Setup.exe dist/Brelm-Windows.zip dist/Brelm-macOS.zip dist/Brelm-Linux.zip \
+  "dist/Brelm-Windows-$ENGINE.pck" "dist/Brelm-macOS-$ENGINE.pck" "dist/Brelm-Linux-$ENGINE.pck" "${UPLOAD[@]}")
+SIGNED=()
+if [ -n "$BRELM_SIGN_KEY" ]; then
+  python3 tools/sign_release.py "$TAG" dist/Brelm-signed.json "${FILES[@]}"
+  KEYF=$(mktemp); printf '%s\n' "$BRELM_SIGN_KEY" > "$KEYF"
+  openssl dgst -sha256 -sign "$KEYF" -out dist/Brelm-signed.json.sig dist/Brelm-signed.json
+  rm -f "$KEYF"
+  SIGNED=(dist/Brelm-signed.json dist/Brelm-signed.json.sig)
+elif grep -q 'BEGIN PUBLIC KEY' scripts/updater.gd; then
+  echo "The game checks signed releases, but BRELM_SIGN_KEY is not set: games out there would refuse this update." >&2
+  exit 1
+fi
 gh release create "$TAG" --repo $REPO --target "${GITHUB_SHA:-main}" --prerelease --title "Brelm alpha $NUM" \
   --notes-file "$NOTES" \
   dist/Brelm-Setup.exe dist/Brelm-Windows.zip dist/Brelm-macOS.zip dist/Brelm-Linux.zip \
   "dist/Brelm-Windows-$ENGINE.pck" "dist/Brelm-macOS-$ENGINE.pck" "dist/Brelm-Linux-$ENGINE.pck" \
-  "${UPLOAD[@]}"
+  "${UPLOAD[@]}" "${SIGNED[@]}"

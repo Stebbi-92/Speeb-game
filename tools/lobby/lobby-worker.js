@@ -216,8 +216,11 @@ export class Meet {
     } else if (role === "join") {
       if (this.state.getWebSockets("join").length >= MEET_MAX_JOINERS) return json({ error: "busy" }, 429);
       const id = 2 + Math.floor(Math.random() * 0x3fff_fff0);
+      // The pilgrim's address goes with its words to the host, so a server's ban holds for one who comes in
+      // over a link (its game sees them only as this machine). The host sees it as it would on a direct join.
+      const ip = clean(request.headers.get("cf-connecting-ip"), 64);
       this.state.acceptWebSocket(server, ["join", "j" + id]);
-      server.serializeAttachment({ id });
+      server.serializeAttachment({ id, ip });
       server.send(JSON.stringify({ t: "id", id, host: this.state.getWebSockets("host").length > 0 }));
     } else {
       return json({ error: "not found" }, 404);
@@ -242,6 +245,7 @@ export class Meet {
     } else {
       const at = ws.deserializeAttachment() || {};
       m.from = at.id;
+      m.ip = at.ip || "";
       for (const h of this.state.getWebSockets("host")) h.send(JSON.stringify(m));
     }
   }

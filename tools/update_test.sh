@@ -30,7 +30,11 @@ SRV=$!
 mkdir -p "$T/srv"
 trap 'restore; kill $SRV 2>/dev/null' EXIT
 fail=0
-for CASE in ${CASES:-code textures whole}; do
+# Release keys for the signed cases: A signs the release, B is a stranger's
+KEYS="$T/keys"; mkdir -p "$KEYS"
+openssl genrsa -out "$KEYS/a.pem" 2048 2>/dev/null && openssl rsa -in "$KEYS/a.pem" -pubout -out "$KEYS/a.pub" 2>/dev/null
+openssl genrsa -out "$KEYS/b.pem" 2048 2>/dev/null
+for CASE in ${CASES:-code textures whole signed forged}; do
 	D="$T/srv/releases/download/v$NEW"
 	rm -rf "$T/srv/releases"; mkdir -p "$D"
 	CHANGED=$([ $CASE = textures ] && echo textures,sound || echo "")
@@ -41,6 +45,11 @@ for CASE in ${CASES:-code textures whole}; do
 		(cd "$T/zipsrc" && python3 -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED); [z.write(n) for n in ('Brelm','Brelm.pck')]" "$D/Brelm-Linux.zip")
 	else
 		SPLIT_TEST_CHANGED=$CHANGED python3 tools/split_pack.py split "$T/full-b.pck" Linux "$D" > /dev/null
+	fi
+	if [ $CASE = signed ] || [ $CASE = forged ]; then
+		# signed: the list is signed with the key the game knows; forged: with another, so nothing is taken
+		python3 tools/sign_release.py "v$NEW" "$D/Brelm-signed.json" "$D"/* > /dev/null
+		openssl dgst -sha256 -sign "$KEYS/$([ $CASE = signed ] && echo a || echo b).pem" -out "$D/Brelm-signed.json.sig" "$D/Brelm-signed.json"
 	fi
 	python3 - "$T/srv" "$NEW" "$PORT" <<'P'
 import json, os, sys, hashlib
@@ -54,6 +63,7 @@ json.dump([{"tag_name": "v" + new, "name": "Test " + new, "body": "", "html_url"
 P
 	DATA=$(mktemp -d)
 	export XDG_DATA_HOME=$DATA WANT=$NEW BRELM_RELEASES="http://127.0.0.1:$PORT/releases.json" BRELM_PACK_HOME="http://127.0.0.1:$PORT/releases/download/"
+	if [ $CASE = signed ] || [ $CASE = forged ]; then export BRELM_RELEASE_KEY="$KEYS/a.pub"; else unset BRELM_RELEASE_KEY; fi
 	# First the installed game alone, as a player would have started it before (it notes its parts),
 	# then the update: the second start is the new version, started by the first
 	(cd "$T" && timeout 300 "$T/inst/Brelm" --headless -- level=12 call=debug_folk > "$T/$CASE-0.log" 2>&1)
@@ -73,11 +83,21 @@ P
 	else
 		want=$(grep "UPDTEST on" "$T/$CASE-1.log" | grep '"textures": "fetched"' | grep '"sound": "fetched"' | grep "missing=0")
 	fi
+	if [ $CASE = forged ]; then
+		# a list signed by another key: the update is seen but never fetched, and the old version runs on
+		if grep -q "UPDTEST from .* latest=$NEW can_patch=false whole=false" "$T/$CASE-1.log" && ! grep -q "UPDTEST on $NEW" "$T/$CASE-1.log"; then
+			echo "UPDATE $CASE ok"
+		else
+			echo "UPDATE $CASE FAIL (logs in $T)"; fail=1
+		fi
+		continue
+	fi
+	[ $CASE = signed ] && want=$(grep "UPDTEST on" "$T/$CASE-1.log" | grep -c fetched | grep -x 0)
 	if grep -q "UPDTEST on $NEW" "$T/$CASE-1.log" && [ -n "$want" ] && grep -q "UPDTEST folk ok" "$T/$CASE-1.log"; then
 		echo "UPDATE $CASE ok"
 	else
 		echo "UPDATE $CASE FAIL (logs in $T)"; fail=1
 	fi
-	unset XDG_DATA_HOME WANT BRELM_RELEASES BRELM_PACK_HOME
+	unset XDG_DATA_HOME WANT BRELM_RELEASES BRELM_PACK_HOME BRELM_RELEASE_KEY
 done
 exit $fail

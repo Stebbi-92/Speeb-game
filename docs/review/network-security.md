@@ -44,7 +44,30 @@ join it, a download to the player's computer, and anyone on the internet to the 
 The worker changes take effect when the worker is deployed again. They need no new secrets; `REPORTS_KEY` is
 optional.
 
-## Recommendations for Stefan
+## Follow-ups done (Stefan chose R1, R2, R4 and R6; R3 and R5 went to the masterpiece roadmap)
+
+- **R1, the allow-list.** `_call_req` now passes a joiner's `_w_*` word only if it is in `JOINER_W` (57 methods: a
+  pilgrim's own deeds the others must see, such as kills, boats steered, smokes, marks, books, friends, a guard raised,
+  and the foe words a joiner's fight can raise). Any other `_w_*` method, and any new one, is the host's alone. The
+  list came from every call site of every method: a call is the host's if its function returns unless it is the
+  authority, sits in an `if Net.authority()` block, or is only ever called from such places, or its name says host.
+  64 more methods were found to be the host's and are listed in `HOST_ONLY`. `_w_flag` from a joiner must start with
+  one of `JOINER_FLAGS` (things found, given, met), so a joiner cannot set the ending, a vow, a rite or a token.
+  `_rq_qadvance` no longer moves on a step the host counts itself (kill, nest, kindle, count, trial, choose, books).
+  `BRELM_NETREFUSED=<file>` (or the `netrefused` argument) has the host write down every joiner word it refuses,
+  which is how the co-op tests were checked for anything refused that should not be.
+- **R2, signed releases.** `tools/release.sh publish` writes `Brelm-signed.json` (every file of the release by its
+  SHA-256, `tools/sign_release.py`) and signs it with `openssl` and the `BRELM_SIGN_KEY` secret. Once
+  `Updater.RELEASE_KEY` holds the public key, the game fetches the list and its signature, checks it, and takes only
+  files the list names (the parts list too, whose parts carry their own SHA-256). An unsigned or wrongly signed
+  release is shown but never fetched. `tools/make_release_key.gd` makes the key pair. Until the key is put in, the
+  game works as before, and a release made with the key in the game but no secret stops with an error.
+- **R4, bans over the link.** The meeting place passes the address it saw for each pilgrim to the host
+  (`m.ip`), the tunnel keeps it with the link, and `Net._address_of` gives it for a peer that came in that way. A
+  server ban by address now holds for them too.
+- **R6.** `docs/wiki/Playing-Together.md` says that Discord's Join carries the word.
+
+## Recommendations for Stefan (as first written)
 
 These change how co-op works, or the release process, so they are not code changes here.
 

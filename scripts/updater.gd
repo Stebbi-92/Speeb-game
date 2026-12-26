@@ -331,6 +331,25 @@ func _on_latest(result: int, code: int, _h: PackedStringArray, body: PackedByteA
 	_queue = []
 	_q_total = 0
 	_next_plan = {}
+	_signed = {}
+	if available and signer() != null and (can_patch or can_reinstall or assets.has(manifest_name())):
+		# This game knows the key its releases are signed with: nothing is fetched that the signed list
+		# does not name, by its SHA-256
+		_signed = await _fetch_signed(assets, tag)
+		if _signed.is_empty():
+			push_warning("Updater: release %s carries no good signature; it is not fetched." % tag)
+			latest.unsigned = true
+			can_patch = false
+			can_reinstall = false
+			checked.emit()
+			return
+		latest.pack_sha = str(_signed.get(pack_name(), ""))
+		if latest.pack_sha == "":
+			latest.pack_url = ""
+			can_patch = false
+		if can_reinstall:
+			latest.zip_sha = str(_signed.get(zip_name(), ""))
+			can_reinstall = latest.zip_sha != ""
 	# A split release: read its list of parts, to fetch only what is not here
 	var man: Dictionary = assets.get(manifest_name(), {}) if assets.get(manifest_name()) is Dictionary else {}
 	var mu := str(man.get("url", ""))
@@ -339,6 +358,80 @@ func _on_latest(result: int, code: int, _h: PackedStringArray, body: PackedByteA
 		if _man.request(mu, ["User-Agent: Brelm-updater"]) == OK:
 			return
 	checked.emit()
+
+
+# ------------------------------------------------------------------ signed releases
+
+## The public half of the key Brelm's releases are signed with (tools/make_release_key.gd makes the pair;
+## the private half is kept only as the BRELM_SIGN_KEY secret of the Release workflow). While this is
+## empty, updates are checked as before, by the SHA-256 the release list gives.
+const RELEASE_KEY := ""
+## The signed list of a release's files, {"tag", "files": {name: sha256}}, and its signature (RSA, SHA-256)
+const SIGNED_LIST := "Brelm-signed.json"
+const SIGNED_SIG := "Brelm-signed.json.sig"
+
+var _signed := {}           ## the newest release's files by name -> SHA-256, from its signed list
+var _sig_http: HTTPRequest
+
+
+## The key a release must be signed with, or null when this game has none. (A debug build may be given
+## another for the tests: BRELM_RELEASE_KEY, the path of a public key.)
+static func signer() -> CryptoKey:
+	var pem := RELEASE_KEY
+	if OS.is_debug_build() and OS.get_environment("BRELM_RELEASE_KEY") != "":
+		pem = FileAccess.get_file_as_string(OS.get_environment("BRELM_RELEASE_KEY"))
+	if pem.strip_edges() == "":
+		return null
+	var k := CryptoKey.new()
+	return k if k.load_from_string(pem, true) == OK else null
+
+
+## Whether this text was signed by the key's private half.
+static func signed_by(text: PackedByteArray, sig: PackedByteArray, key: CryptoKey) -> bool:
+	if key == null or sig.is_empty():
+		return false
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	h.update(text)
+	return Crypto.new().verify(HashingContext.HASH_SHA256, h.finish(), sig, key)
+
+
+## Fetches the release's signed list and its signature, and gives the files it names if the signature
+## holds and the list is this release's own; else {}.
+func _fetch_signed(assets: Dictionary, tag: String) -> Dictionary:
+	var lu := str(assets.get(SIGNED_LIST, {}).get("url", "")) if assets.get(SIGNED_LIST) is Dictionary else ""
+	var su := str(assets.get(SIGNED_SIG, {}).get("url", "")) if assets.get(SIGNED_SIG) is Dictionary else ""
+	if not release_file(lu, tag) or not release_file(su, tag):
+		return {}
+	var text := await _get_bytes(lu)
+	var sig := await _get_bytes(su)
+	if not signed_by(text, sig, signer()):
+		return {}
+	var d = JSON.parse_string(text.get_string_from_utf8())
+	if not (d is Dictionary) or str(d.get("tag", "")) != tag or not (d.get("files") is Dictionary):
+		return {}
+	var out := {}
+	for n in d.files:
+		out[str(n)] = str(d.files[n]).to_lower()
+	return out
+
+
+func _get_bytes(u: String) -> PackedByteArray:
+	if _sig_http == null:
+		_sig_http = HTTPRequest.new()
+		_sig_http.timeout = 20.0
+		add_child(_sig_http)
+	if _sig_http.request(u, ["User-Agent: Brelm-updater"]) != OK:
+		return PackedByteArray()
+	var r: Array = await _sig_http.request_completed
+	return r[3] if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200 else PackedByteArray()
+
+
+static func _sha_bytes(b: PackedByteArray) -> String:
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	h.update(b)
+	return h.finish().hex_encode()
 
 
 ## The list's name carries PARTS_LIST. Raised from "parts" to "parts2" when the clean-up that took an
@@ -357,6 +450,8 @@ func _on_manifest(result: int, code: int, _h: PackedStringArray, body: PackedByt
 	var m = null
 	if result == HTTPRequest.RESULT_SUCCESS and code == 200:
 		m = JSON.parse_string(body.get_string_from_utf8())
+	if signer() != null and _sha_bytes(body) != str(_signed.get(manifest_name(), "-")):
+		m = null   # the list of parts is not the signed one: take the whole pack (which is) instead
 	var q := plan_fetch(m, _assets, _install_record(), PARTS_DIR, "v" + str(latest.get("version", ""))) if m is Dictionary else []
 	if not q.is_empty():
 		_queue = q
@@ -720,6 +815,8 @@ func _on_download(result: int, code: int, _h: PackedStringArray, _body: PackedBy
 		ok = false
 	if ok and str(it.get("sha", "")) != "" and file_sha256(part) != str(it.sha):
 		ok = false   # not the file that was published
+	if ok and signer() != null and str(it.get("sha", "")) == "":
+		ok = false   # this game takes only files whose SHA-256 a signed list gave
 	if not ok or not (_looks_like_zip(part) if it.get("zip", false) else _looks_like_pack(part)):
 		busy = false
 		DirAccess.remove_absolute(part)
