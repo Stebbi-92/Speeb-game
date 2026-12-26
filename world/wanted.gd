@@ -278,7 +278,7 @@ func _walk_spots(k: String, land: String, shore: String, min_tier: int, keep: bo
 			continue
 		for t in 8:
 			var p := rp + Vector2.from_angle(r.randf() * TAU) * r.randf_range(WALK_OFF.x, WALK_OFF.y)
-			if _fits(p, k, land, shore, false, min_tier):
+			if _fits(p, k, land, shore, true, min_tier):   # (strict: a step off a ruin by the land's edge must not cross it)
 				spots.append([p, str(ru.name)])
 				break
 	if spots.size() < 2:

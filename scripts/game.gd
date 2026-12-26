@@ -506,6 +506,13 @@ func lesser_count() -> int:
 ## Writes a save so that a crash or power cut mid-write can never ruin it: the text goes to a
 ## .tmp file first, the old save is kept as .bak, and only then is the new one moved into place.
 static func write_safe(path: String, text: String) -> bool:
+	# Only ever inside Brelm's own data folder: a name that came from elsewhere (a pilgrim's uid, a world's
+	# name) can never reach a file outside it
+	var home := ProjectSettings.globalize_path("user://")
+	var full := ProjectSettings.globalize_path(path).simplify_path()
+	if ".." in path.replace("\\", "/").split("/") or not (full + "/").begins_with(home.simplify_path() + "/"):
+		push_error("write_safe: refused a path outside the data folder: " + path)
+		return false
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:

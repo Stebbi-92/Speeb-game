@@ -1938,6 +1938,9 @@ func alpha_reach() -> void:
 	_check("broken_hours", absf(w.clock - 24.0) < 0.05 or absf(w.clock) < 0.05, "clock=%.2f" % w.clock)
 	_check("broken_rest_partial", w.rest > 10.0 and w.rest <= w.OPEN_REST, "rest=%.0f" % w.rest)
 	_check("broken_wakes_foes", w.alive_count() > before, "%d -> %d" % [before, w.alive_count()])
+	# The foes that sleep just woke are real, and the pilgrim lies down again by the snug fire below: kept from
+	# falling to them there, or the pilgrim is down (and given no dusk mark) for the rest of the test
+	w.dev.god = true
 	for e in w.enemies:
 		if is_instance_valid(e):
 			e.die(false)
