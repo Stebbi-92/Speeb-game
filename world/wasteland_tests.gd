@@ -12806,15 +12806,161 @@ func debug_rocketdrop() -> void:
 		await get_tree().create_timer(1.0).timeout
 	var r := Arms.Rocket.new()
 	r.shown_only = true
-	r.vel = Vector3(38, 0, 0)
-	add_child(r)
+	r.vel = Vector3(BlastSim.V_OUT, 0, 0)
 	var start := player.global_position + Vector3(0, 300, 0)
-	r.global_position = start
+	r.position = start
+	add_child(r)
+	var top := 0.0
 	for i in Engine.physics_ticks_per_second:   # one second of its flight, however slow the machine
 		await get_tree().physics_frame
+		top = maxf(top, r.vel.length())
 	var fell: float = start.y - r.global_position.y if is_instance_valid(r) else -1.0
 	var nose: float = (-r.global_transform.basis.z).y if is_instance_valid(r) else 0.0
-	print("ROCKETDROP fell=%.2f nose_down=%s" % [fell, nose < -0.02])
+	var gone: float = r.flown
+	print("ROCKETDROP fell=%.2f nose_down=%s fast=%s far=%s" % [fell, nose < -0.02, top > 285.0 and top < 300.0, gone > 205.0 and gone < 245.0])
+	r.queue_free()
+	# Fired level down the sights: on the line again at its zero, and it bursts by itself after four and a half seconds
+	var z := Arms.Rocket.new()
+	z.shown_only = true
+	z.vel = Arms.Rocket.fired(Vector3(1, 0, 0))
+	z.position = start
+	add_child(z)
+	var off := 99.0
+	var ticks := 0
+	while is_instance_valid(z) and not z.is_queued_for_deletion() and ticks < 1000:
+		await get_tree().physics_frame
+		ticks += 1
+		if is_instance_valid(z) and off > 90.0 and z.global_position.x - start.x >= Arms.Rocket.ZERO:
+			off = absf(z.global_position.y - start.y)
+	print("ROCKETDROP zeroed=%s ends=%s" % [off < 0.15, absf(ticks / float(Engine.physics_ticks_per_second) - BlastSim.LIFE_S) < 0.1])
+	get_tree().quit()
+
+
+## Test (the audio profiles): by default the chain stands idle; each of the others lays its own on the world's lines
+## and not on the menus or the music, and the choice is kept by name.
+func debug_audioprofile() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var was := Game.audio_profile
+	Game.audio_profile = 0
+	Game.sim_shots = true
+	Game.apply_volume()
+	var f := AudioServer.get_bus_index("Field")
+	var on := func() -> int: return range(AudioServer.get_bus_effect_count(f)).filter(func(k): return AudioServer.is_bus_effect_enabled(f, k)).size()
+	var idle: bool = AudioServer.get_bus_effect_count(f) == 7 and on.call() == 0
+	var lines := Game.BUSES.all(func(b):
+		var i := AudioServer.get_bus_index(b)
+		return i > f and AudioServer.get_bus_send(i) == ("Field" if b in Game.FIELD else "Master"))
+	var laid := 0
+	var kept := 0
+	for i in range(1, AudioProfiles.LIST.size()):
+		var p: Dictionary = AudioProfiles.LIST[i]
+		Game.audio_profile = i
+		Game.apply_volume()
+		var want := ["lo", "eq", "hi", "clip", "fast", "slow", "out"].filter(func(k): return p.has(k)).size()
+		if on.call() == want and want >= 3 and p.get("eq", []).size() == 10:
+			laid += 1
+		Game.save()
+		Game.audio_profile = 0
+		Game.load_save()
+		if Game.audio_profile == i:
+			kept += 1
+	Game.audio_profile = 0
+	Game.apply_volume()
+	var back: bool = on.call() == 0
+	Game.audio_profile = was
+	Game.save()
+	print("AUDIOPROFILE idle=%s lines=%s back=%s laid=%d kept=%d of=%d" % [idle, lines, back, laid, kept, AudioProfiles.LIST.size() - 1])
+	get_tree().quit()
+
+
+## Test (the blasts of a grenade, a rocket and the gunship): every take is there; a wall stops a grenade's fragments
+## and most of its blast, in the open it reaches past its old six metres; the thrower behind the same wall is spared;
+## a rocket harms what it strikes most; a burst is quieter far off and through foam plugs does not ring the ears,
+## bare and near it does; the helicopter is heard, later than it is seen.
+func debug_blasts() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	Game.sim_shots = true
+	combat_frozen = true
+	var missing: Array = []
+	for t in BlastSim.REF:
+		if takes_of(t).is_empty():
+			missing.append(t)
+	for t in BlastSim.LOOPS:
+		if takes_of("gs_loop_" + t).is_empty():
+			missing.append(t)
+	var at := player.global_position + Vector3(0, 200, 0)
+	var space := get_world_3d().direct_space_state
+	var wall := StaticBody3D.new()
+	wall.collision_layer = 1
+	wall.set_meta("hard", true)
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.4, 6, 6)
+	cs.shape = bx
+	wall.add_child(cs)
+	add_child(wall)
+	wall.global_position = at + Vector3(2, 0, 0)
+	var made: Array = []
+	for x in [4.0, -4.0, -10.0]:   # behind the wall, as far in the open, and past the blast
+		var e = spawn_at("rusher", at + Vector3(x, -0.6, 0))
+		e.set_physics_process(false)
+		e.global_position = at + Vector3(x, -0.6, 0)
+		e.max_hp = 100000.0
+		e.hp = 100000.0
+		made.append(e)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var took := [0.0, 0.0, 0.0]
+	for k in 12:
+		var hits := Arms.blast(self, at, 6.0, 150.0, null, "blast", "frag")
+		for i in 3:
+			took[i] += float(hits.get(made[i], 0.0)) / 12.0
+	var direct := Arms.blast(self, at + Vector3(-3.6, 0, 0), 5.5, 170.0, null, "blast", "rocket", made[1])
+	var jet: float = direct.get(made[1], 0.0)
+	print("BLASTS missing=%s covered=%s reaches=%s near=%s jet=%s took=%s" % [missing, took[0] < took[1] * 0.35, took[2] > 2.0 and took[2] < 40.0,
+		took[1] > 55.0 and took[1] < 130.0, absf(jet - 221.0) < 1.0, took.map(func(v): return snappedf(v, 0.1))])
+	# One's own grenade: behind the wall one is spared
+	player.global_position = at + Vector3(4.0, -0.6, 0)
+	var spared := Arms.open_to(space, at, player)
+	player.global_position = at + Vector3(-4.0, -0.6, 0)
+	var bared := Arms.open_to(space, at, player)
+	var ears := WEars.of(self)
+	Game.ear_ringing = true
+	var rings := {}
+	for id in ["", "earplugs"]:
+		var wear: Dictionary = Game.arms_now().get("wear", {})
+		if id == "":
+			wear.erase("ears")
+		else:
+			wear["ears"] = id
+		Game.arms_now()["wear"] = wear
+		for what in [["blast_frag", BlastSim.at("frag", 10.0), at], ["rocket", BlastSim.LAUNCH_OWN, null]]:
+			ears.dose = 0.0
+			ears.ring = 0.0
+			WEars.shot(self, what[0], false, what[2], what[1])
+			rings["%s%s" % [what[0], "_foam" if id != "" else ""]] = ears.ring > 0.0
+	Game.arms_now().get("wear", {}).erase("ears")
+	var kept := ears.dose
+	ears.dose = 0.0
+	ears.ring = 0.0
+	print("BLASTS spared=%s ring=%s foam=%s kept=%s falls=%s" % [spared < 0.1 and bared > 0.9, rings.blast_frag and rings.rocket,
+		rings.blast_frag_foam or rings.rocket_foam, kept <= WEars.DOSE_MAX, BlastSim.at("frag", 10.0) > BlastSim.at("frag", 1000.0) + 40.0])
+	# The helicopter's voice: nothing till its sound has come (343 m: a second), then heard, and gone after it is
+	var h := Node3D.new()
+	add_child(h)
+	var cam := get_viewport().get_camera_3d()
+	h.global_position = cam.global_position + Vector3(0, 60, -340)
+	h.look_at(cam.global_position, Vector3.UP)
+	var v := FlightVoice.helicopter(self, h)
+	await get_tree().create_timer(0.5).timeout
+	var early := v.heard_db
+	await get_tree().create_timer(1.2).timeout
+	var later := v.heard_db
+	h.queue_free()
+	await get_tree().create_timer(2.0).timeout
+	print("BLASTS late=%s heard=%s ends=%s level=%.0f" % [early <= -79.0, later > -50.0, not is_instance_valid(v), later])
 	get_tree().quit()
 
 
