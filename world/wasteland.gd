@@ -11055,7 +11055,9 @@ func _boats_data() -> Dictionary:
 
 
 func apply_world(d: Dictionary) -> void:
-	world_uid = str(d.get("uid", world_uid))
+	# The uid names this pilgrim's character file (char_<uid>.dat), and a joiner is given it by the host:
+	# letters, digits, - and _ only, so no world sent over the wire can point that file anywhere else
+	world_uid = Net.clean_world_name(str(d.get("uid", world_uid))) if str(d.get("uid", world_uid)) != "" else ""
 	day = int(d.get("day", 1))
 	clock = float(d.get("clock", 7.0))
 	nights = int(d.get("nights", 0))

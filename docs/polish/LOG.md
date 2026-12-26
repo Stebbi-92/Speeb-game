@@ -265,3 +265,9 @@ result: **236 pass, 9 fail**.
 - PRs 184 to 194, held at Stefan's word until the raid fix (194), the town clipping (191) and the bullet impacts (192) were in.
 - Checks on main: oldsaves, update, figjoin, dropin, hostleave, joinfight, festcoop, combat, foes, greatraid (alone), sculptform, crowd, crowdnear, simshots, heskcrowd, doorwalk, towndoors, townclip, folkclip, pouch, lands: all pass.
 - Not benched on Stefan's PC before the release: the raid after PR 194.
+
+## 25. Release 0.47.0-alpha (26 December 2026)
+
+- PRs 196 to 199: rockets, grenades, mines and the gunship with code-made blasts, seven audio profiles, cheaper posing of drawn foes (197) and far townsfolk (198).
+- Checks on main: oldsaves, update, figjoin, dropin, hostleave, joinfight, festcoop, greatraid, sculptform, crowd, drawcount, rocketdrop, blasts, audioprofile, ballistics, simshots, combat: all pass. combat failed once (no wind-up in its first 40 frames) beside the updater check and passed twice alone.
+- Not tried before the release: the gunship and blasts in a playing window or over the network.

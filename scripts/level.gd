@@ -2836,6 +2836,83 @@ func sim_rico(v: float, at: Vector3) -> void:
 		_sim_play("gs_rico", vol, at, d / Calibres.SOUND)
 
 
+## A code-made burst (BlastSim: a grenade, a rocket's warhead, a 30 mm shell, a Hellfire), as loud as its charge
+## makes it at the listener, when its sound gets there: near, further off and far away are takes of their own (the
+## land rolls a far one back), in the room one stands in it rings, through a wall only its lows come, and what
+## stands between bends it over, some 6 dB down. It counts for the ears (WEars) as it arrives.
+func sim_blast(kind: String, at: Vector3) -> float:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or not BlastSim.FALL.has(kind):
+		return -1.0
+	var to := cam.global_position
+	var d := maxf(at.distance_to(to), 0.7)
+	var l := BlastSim.at(kind, d)
+	var in_at := enclosed(at)
+	var in_ear := enclosed(to)
+	var hk := _hush(at, to)
+	l += 20.0 * log(hk) / log(10.0)
+	var where := "near" if d < 25.0 else ("mid" if d < 145.0 else "far")
+	if hk < 0.9 and where == "near":
+		where = "mid"
+	if in_at != in_ear:
+		l -= float(BlastSim.WALL.get(kind, 20.0))
+		where = "wall"
+	elif in_at and d < 30.0 and BlastSim.REF.has("gs_blast_%s_room" % kind):
+		where = "room"
+		l += 4.0
+	elif d < 150.0:
+		var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.3, 0), to, 1)
+		if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			l -= 6.0
+			if where == "near":
+				where = "mid"
+	_sim_arrive("gs_blast_%s_%s" % [kind, where], l, at, d / Calibres.SOUND, "blast_" + kind)
+	return l
+
+
+## The RPG's launch, or one round of the gunship's cannon, heard from where it was fired (dir: the way the cannon
+## points, louder ahead).
+func sim_fired(what: String, at: Vector3, dir := Vector3.ZERO) -> float:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return -1.0
+	var to := cam.global_position
+	var d := maxf(at.distance_to(to), 0.7)
+	var l := BlastSim.at("launch" if what == "rocket" else what, d)
+	if dir != Vector3.ZERO:
+		l += 6.0 * dir.normalized().dot((to - at) / d)
+	var hk := _hush(at, to)
+	l += 20.0 * log(hk) / log(10.0)
+	var walled := enclosed(at) != enclosed(to)
+	if walled:
+		l -= WALL_DB
+	_sim_arrive("gs_%s_%s" % [what, "near" if d < 90.0 and not walled and hk >= 0.9 else "far"], l, at, d / Calibres.SOUND, what)
+	return l
+
+
+## How much of a shot the lands between keep (1 all of it; the Dead Forest, less).
+func _hush(at: Vector3, to: Vector3) -> float:
+	var lands_n = get("lands")
+	return clampf(minf(lands_n.hush_at(at), lands_n.hush_at(to)), 0.1, 1.0) if lands_n != null else 1.0
+
+
+## Plays a take as it arrives, and lets it tell on the world's sound and on the ears then.
+func _sim_arrive(take: String, l: float, at: Vector3, after: float, ears: String) -> void:
+	var vol := BlastSim.vol(take, l)
+	if vol > -70.0:
+		_sim_play(take, vol, at, after)
+	if l < 130.0:
+		return
+	var felt := func():
+		if is_inside_tree():
+			Game.duck_world(clampf((l - 130.0) * 0.6, 0.0, 20.0), 0.5)
+			WEars.shot(self, ears, false, at, l)
+	if after > 0.02:
+		get_tree().create_timer(after, false).timeout.connect(felt)
+	else:
+		felt.call()
+
+
 ## Plays a code-made take where it was made, `after` seconds from now, at a level already worked out for the
 ## listener (no distance falloff of the engine's own).
 func _sim_play(take: String, vol: float, at: Vector3, after: float) -> void:
@@ -2895,6 +2972,8 @@ func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 			return
 		if Game.sim_shots and GunSim.GUNS.has(parts[1]):
 			WEars.shot(self, parts[1], quiet, a, sim_shot(parts[1], quiet, a, b))
+		elif Game.sim_shots and g.mode == "rocket":
+			sim_fired("rocket", a)
 		else:
 			sfx(Arms.supp_sound(parts[1]) if quiet else str(g.sound), Arms.shot_db(parts[1], quiet) + Arms.REMOTE_DB, a, Arms.shot_pitch(parts[1]))
 			WEars.shot(self, parts[1], quiet, a)
@@ -2903,9 +2982,10 @@ func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 		if g.mode == "rocket":
 			var r := Arms.Rocket.new()
 			r.shown_only = true
-			r.vel = b * float(g.speed)
+			r.vel = Arms.Rocket.fired(b)
+			r.position = a + b * 0.9
 			add_child(r)
-			r.global_position = a + b * 0.9
+			Arms.back_blast(self, a, b)
 			return
 		# Their spent case flies out of the side of the gun, for everyone to see
 		var cd := Arms.case_delay(parts[1])
@@ -2953,7 +3033,7 @@ func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 			if not r.is_empty():
 				puff(r.position, r.normal)
 		"blast":
-			Arms.blast_fx(self, a, b.x)
+			Arms.blast_fx(self, a, b.x, str(Arms.BURSTS.keys()[clampi(int(b.y), 0, Arms.BURSTS.size() - 1)]))
 		"pray":
 			sfx("choir", -2, a)
 			if player.relics:
@@ -3182,12 +3262,13 @@ func net_foe_died(id: int, slain: bool, killer: int) -> void:
 		e.die(slain)
 
 
-func net_hit(by: int, id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false) -> void:
+func net_hit(by: int, id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false, arm := "") -> void:
 	var e = foes.get(id)
 	if e == null or not is_instance_valid(e) or not e.is_alive():
 		return
 	e.last_hitter = by
-	var was := [LesserSpeeb.harm_kind, LesserSpeeb.harm_head, LesserSpeeb.harm_pierce, LesserSpeeb.harm_heavy]
+	var was := [LesserSpeeb.harm_kind, LesserSpeeb.harm_head, LesserSpeeb.harm_pierce, LesserSpeeb.harm_heavy, LesserSpeeb.harm_arm]
+	LesserSpeeb.harm_arm = arm
 	LesserSpeeb.harm_heavy = heavy
 	LesserSpeeb.harm_kind = kind
 	LesserSpeeb.harm_head = head
@@ -3197,6 +3278,7 @@ func net_hit(by: int, id: int, amount: float, dir: Vector3, kind := "", head := 
 	LesserSpeeb.harm_head = was[1]
 	LesserSpeeb.harm_pierce = was[2]
 	LesserSpeeb.harm_heavy = was[3]
+	LesserSpeeb.harm_arm = was[4]
 	if e.is_alive():
 		e.last_hitter = Net.me()
 

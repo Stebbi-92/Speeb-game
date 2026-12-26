@@ -1354,7 +1354,18 @@ func _follow_hits(dist := 0.0) -> void:
 			continue
 		var g: Transform3D = _glob[bi]
 		var rg: Vector3 = _d.rest_g[bi]
-		(hs[0] as Node3D).transform = _hit_place(rel * (g * ((hs[2] as Vector3) - rg)), rel * (g * ((hs[3] as Vector3) - rg)))
+		var a: Vector3 = rel * (g * ((hs[2] as Vector3) - rg))
+		var b: Vector3 = rel * (g * ((hs[3] as Vector3) - rg))
+		# (moving a body is the dear part: a part that has stirred less than a centimetre stays where it is, unless
+		# something else has moved or shrunk it since: the Unseen's parts, small while it is not yet there)
+		var hn := hs[0] as Node3D
+		if hs.size() > 6 and a.distance_squared_to(hs[4]) < 1e-4 and b.distance_squared_to(hs[5]) < 1e-4 and hn.transform == hs[6]:
+			continue
+		hs.resize(7)
+		hs[4] = a
+		hs[5] = b
+		hn.transform = _hit_place(a, b)
+		hs[6] = hn.transform
 
 
 ## Poses the bones for a phase of a gait: loc (local) and glob (in the form's own space), as Transform3D arrays.
@@ -1390,13 +1401,15 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 		"hhollow", "hdrowned", "hcolossus": feet = SculptFolk.dead_pose(d, ph_, g, rot, add, hands)
 		"sbones", "srifle": feet = SculptFolk.bones_pose(d, ph_, g, rot, add, hands)
 		_: feet = stalker_pose(ph_, g, rot, add)
+	var rest_l: Array = d.rest_l
 	for i in n:
 		var nm: String = names[i]
-		var t := Transform3D(Basis.IDENTITY, d.rest_l[i] + add.get(nm, Vector3.ZERO))
+		var t := Transform3D(Basis.IDENTITY, (rest_l[i] + add[nm]) if add.has(nm) else rest_l[i])
 		if rot.has(nm):
 			t.basis = Basis.from_euler(rot[nm], EULER_ORDER_XYZ)
 		loc[i] = t
-		glob[i] = (glob[parent[i]] * t) if parent[i] >= 0 else t
+		var pi_: int = parent[i]
+		glob[i] = (glob[pi_] * t) if pi_ >= 0 else t
 	if add.has("@gun"):
 		# what it holds, where the pose put it in its own space (its parts were made about its rest place)
 		var gi: int = names.find("gun")
@@ -1465,7 +1478,7 @@ static func _reach(d: Dictionary, idx: Array, target: Vector3, pole: Vector3, to
 
 static func _aim(d: Dictionary, i: int, dir: Vector3, loc: Array, glob: Array) -> void:
 	var pi_: int = d.parent[i]
-	var pq: Quaternion = glob[pi_].basis.get_rotation_quaternion() if pi_ >= 0 else Quaternion.IDENTITY
+	var pq: Quaternion = Quaternion((glob[pi_] as Transform3D).basis) if pi_ >= 0 else Quaternion.IDENTITY   # (pure rotations: no need to orthonormalise)
 	var q := Quaternion(d.axis[i] as Vector3, dir.normalized())
 	loc[i].basis = Basis(pq.inverse() * q)
 	glob[i] = (glob[pi_] * loc[i]) if pi_ >= 0 else loc[i]
@@ -1526,7 +1539,7 @@ func tick(delta: float) -> void:
 				var lm := global_transform.basis.inverse() * mv
 				_way = _way.lerp(Vector2(lm.x, lm.z).normalized(), minf(1.0, delta * 10.0)).normalized()
 		_was_at = at
-	if held:
+	if held and posed > 0:   # (held: posed no further, though it is posed once, so it never stands at its rest)
 		return
 	var g := "stand"
 	if strike >= 0.0:
@@ -1553,15 +1566,16 @@ func tick(delta: float) -> void:
 	visible = not far
 	if far:
 		return
-	# Posing is the dear part (the raid bench, 25 December): out of sight it is not posed at all, past half the
-	# near distance only every other time, and past three quarters of it every third
+	# Posing is the dear part (the raid bench, 25 and 26 December): out of sight it is not posed at all; near,
+	# every time within a quarter of the near distance (8 m), then every other time, every third past half of it,
+	# and every fourth past three quarters
 	_turn += 1
-	if cam and dist > 4.0 * scale.x and not cam.is_position_in_frustum(global_position + Vector3(0, scale.x * .6, 0)):
+	if posed > 0 and cam and dist > 4.0 * scale.x and not cam.is_position_in_frustum(global_position + Vector3(0, scale.x * .6, 0)):
 		return
-	var every := 1 if dist <= near_m * .5 else (2 if dist <= near_m * .75 else 3)
-	if _turn % every != 0:
+	var every := 1 if dist <= near_m * .25 else (2 if dist <= near_m * .5 else (3 if dist <= near_m * .75 else 4))
+	if posed > 0 and _turn % every != 0:
 		return
-	if _d.has("jerk"):
+	if _d.has("jerk") and posed > 0:
 		_jerk_t -= delta * every
 		if _jerk_t > 0.0:
 			return
@@ -1576,7 +1590,7 @@ func tick(delta: float) -> void:
 	pose_into(_d, strike if gait == "strike" else fposmod(ph + _off, 1.0), gait, _loc, _glob, toes, _fix, _way if gait != "stand" else Vector2(0, 1), stowed)
 	for i in _loc.size():
 		skel.set_bone_pose_position(i, _loc[i].origin)
-		skel.set_bone_pose_rotation(i, _loc[i].basis.get_rotation_quaternion())
+		skel.set_bone_pose_rotation(i, Quaternion((_loc[i] as Transform3D).basis))
 	_follow_hits(dist)
 
 
@@ -1587,17 +1601,16 @@ func _fix(li: int, toe: Vector3, down: bool, q: float) -> Vector3:
 		_feet[li] = [null, null]
 		return toe
 	var st: Array = _feet[li]
-	var at := toe + Vector3(0, _ground(toe), 0)
 	if down:
-		if st[0] == null:
-			st[0] = global_transform * at
-		var own: Vector3 = global_transform.affine_inverse() * (st[0] as Vector3)
-		if Vector2(own.x - toe.x, own.z - toe.z).length() > 0.22:
-			st[0] = global_transform * at   # stretched too far: set down again under it
-			own = at
-		own.y = toe.y + _ground(own)   # the ground where it is held, not where the stride would have put it
+		# (the ground is looked up once a foot a pose: where it is held, not where the stride would have put it)
+		var own: Vector3 = global_transform.affine_inverse() * (st[0] as Vector3) if st[0] != null else toe
+		if st[0] == null or Vector2(own.x - toe.x, own.z - toe.z).length() > 0.22:
+			own = toe   # set down (again, if stretched too far) under it
+		own.y = toe.y + _ground(own)
+		st[0] = global_transform * own
 		st[1] = own
 		return own
+	var at := toe + Vector3(0, _ground(toe), 0)
 	st[0] = null
 	if st[1] == null:
 		return at

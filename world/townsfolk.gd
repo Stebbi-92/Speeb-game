@@ -28,6 +28,18 @@ var _asked := false     ## has asked, and waits to see
 var _smoked_day := -1   ## the day they were given one: they ask once a day at most
 var _greet_day := -1    ## the day they last greeted a friend
 var size := 1.0         ## a child stands smaller (see WBirths)
+
+## Seen from further than FAR_IN, a townsperson is drawn as their baked body (Figure.baked, its limbs swung by
+## folk_far.gdshader, as WCityCrowd's middle crowd): one draw in place of the figure's eight to fourteen. Nearer
+## than FAR_OUT the full figure is back (a little nearer, so no one flickers). The day, the walk and the body go on
+## the same either way; only the drawing changes.
+const FAR_IN := 30.0
+const FAR_OUT := 26.0
+var _far := false
+var _far_mi: MeshInstance3D
+var _far_t := 0.0
+var _far_pose := Vector4(-1, -1, -1, -1)
+static var far_off := false   ## testing aid: always the full figure
 var bundle := false     ## carries a newborn in a bundle
 var route: Array = []   ## a street to walk (a loop of points), never cutting through what stands beside it (0.41)
 var route_i := 0
@@ -366,6 +378,7 @@ func _pick_once() -> void:
 
 func _process(delta: float) -> void:
 	WWalkGrid.pump(w)   # (once a frame, whoever asks first: the town's grid about a pilgrim)
+	_far_look(delta)
 	# Only those near enough to be seen go about their day
 	if w.player == null or global_position.distance_to(w.player.global_position) > 90.0:
 		return
@@ -375,6 +388,47 @@ func _process(delta: float) -> void:
 		WPerf.took_over("townsfolk", t0, 99.0)
 		return
 	_live(delta)
+
+
+## Drawn near or far, by how far the eye is (see FAR_IN), looked at a few times a second; while far, the baked
+## body is told how they stand (walking, sat, at what) when that changes.
+func _far_look(delta: float) -> void:
+	_far_t -= delta
+	if _far_t <= 0.0:
+		_far_t = _rng.randf_range(0.2, 0.3)
+		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+		var eye: Vector3 = cam.global_position if cam != null else (w.player.global_position if w.player != null else global_position)
+		var d := global_position.distance_to(eye)
+		var want := not far_off and fig != null and (d > (FAR_OUT if _far else FAR_IN))
+		if want != _far:
+			_set_far(want)
+	if _far:
+		var act := fig.act if fig.stride < 0.3 else ""
+		var pose := Vector4(1.0 if fig.stride > 0.3 else 0.0, fig.sit, _speed * 5.5, fmod(fig.walk, TAU))
+		# (the stride's phase is the shader's own once they walk: only a change of how they stand is sent)
+		if not is_equal_approx(pose.x, _far_pose.x) or not is_equal_approx(pose.y, _far_pose.y) or pose.z != _far_pose.z:
+			_far_pose = pose
+			_far_mi.set_instance_shader_parameter("pose", pose)
+			var ar: Array = WCityCrowd.ARM.get(act, [0.0, 0.0, 0.0, 1.0])
+			_far_mi.set_instance_shader_parameter("arm", Vector4(ar[0], ar[1], ar[2], ar[3]))
+
+
+func _set_far(on: bool) -> void:
+	if on and _far_mi == null:
+		var look: Dictionary = Figure.townsman(who.hash(), w.settlement_at(home) if w.has_method("settlement_at") else "")
+		look.merge(look_fix, true)
+		_far_mi = MeshInstance3D.new()
+		_far_mi.name = "Far"
+		_far_mi.mesh = Figure.baked(look)
+		_far_mi.material_override = WCityCrowd.far_material()
+		_far_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_far_mi.scale = Vector3.ONE * size
+		add_child(_far_mi)
+	_far = on
+	_far_pose = Vector4(-1, -1, -1, -1)
+	fig.visible = not on
+	if _far_mi != null:
+		_far_mi.visible = on
 
 
 func _live(delta: float) -> void:
@@ -711,8 +765,14 @@ func _walk_way(delta: float) -> void:
 	var tgt: Vector3 = _way[0]
 	var to := tgt - global_position
 	to.y = 0.0
-	# (a point on the way is reached near enough; the last, where they stand, closely)
-	if to.length() < (0.35 if _way.size() == 1 else 0.8):
+	# (a point on the way is reached near enough; the last, where they stand, closely, and so is
+	# one before a doorway, so they turn in on the door's line and not across the wall's corner)
+	var near := 0.8
+	if _way.size() == 1:
+		near = 0.35
+	elif _probe_way.size() > 1 and not bool(_probe_way[1]):
+		near = 0.3
+	if to.length() < near:
 		_way.pop_front()
 		_probe_way.pop_front()
 		_stuck = 0.0
