@@ -5086,6 +5086,7 @@ func _wake_rested() -> void:
 	elif c >= 8 and town_people.night_in_inn:
 		mins = int(mins * 1.5)   # a whole night in an inn's bed: the best rest there is (0.41)
 	town_people.night_in_inn = false
+	WEars.of(self).clear()   # a night of quiet mends the ears
 	rested = mins * 60.0
 	hud.notify("Rested (comfort %d of 8): more experience and breath for %d minutes." % [c, mins])
 
@@ -10491,6 +10492,7 @@ func _check_wipe() -> void:
 func _perish(message: String) -> void:
 	if _pfail:
 		return
+	WEars.of(self).clear()
 	dismount()
 	if player.vessel != null and is_instance_valid(player.vessel):
 		_leave_boat(player.vessel)   # or the boat would carry them on, and they would wake aboard it

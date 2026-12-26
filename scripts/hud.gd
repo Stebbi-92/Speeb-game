@@ -1241,7 +1241,7 @@ const TIPS := [
 	"Change fire mode for full auto, a burst or a single shot.",
 	"Heavy bullets drop less over a long shot.",
 	"A shotgun is loaded one shell at a time.",
-	"Loud guns ring your ears. Earplugs or muffs keep them clear.",
+	"Loud guns tire your ears, blasts most. Earplugs or muffs keep them clear.",
 	"A suppressed gun draws enemies only from close by.",
 	# Falling
 	"A fall costs. You wake hurt, with a wound that takes a day and more to knit.",
@@ -2579,7 +2579,11 @@ func _page_sound() -> void:
 	_toggle("Brelm speaks over the fallen", Game.voice_lines, func(on): Game.voice_lines = on; Game.save())
 	_toggle("People speak aloud (off: the old murmur)", Game.spoken_voices, func(on): Game.spoken_voices = on; Game.save())
 	_section("Hearing")
-	_toggle("Ears ring after loud guns", Game.ear_ringing, func(on): Game.ear_ringing = on; Game.save())
+	_choice("Loud guns and blasts", ["Ringing and dull hearing", "Dull hearing only, no tone", "Neither"], (0 if Game.ear_tone else 1) if Game.ear_ringing else 2,
+		func(i): Game.ear_ringing = i < 2; Game.ear_tone = i != 1; Game.save())
+	_choice("How your hearing tires", WEars.MODES.map(func(m): return m.name), Game.hearing, func(i): Game.hearing = i; Game.save())
+	for m in WEars.MODES:
+		_note_line("%s: %s" % [str(m.name).replace(" (default)", ""), m.text])
 	_toggle("Code-made gunshots (playtest)", Game.sim_shots, func(on): Game.sim_shots = on; Game.apply_volume(); Game.set_room_ring(false); Game.save())
 
 

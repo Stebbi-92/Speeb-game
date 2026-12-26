@@ -18,7 +18,22 @@ absolute levels.
 
 ## Hearing
 
-The ears are worked out in `world/ears.gd` (WEars). Loud guns give each pilgrim's ears a dose, and past a point they ring for a while.
+The ears are worked out in `world/ears.gd` (WEars). Every loud shot or burst tires each pilgrim's ears by the level that reaches the eardrum.
+
+**What was measured, and what the game does with it:**
+
+| Measured | In the game |
+|---|---|
+| Onset varies widely. 25 of 40 soldiers had tinnitus after 20 unprotected Kalashnikov rounds; in Finnish conscripts 41% of injuries came from a single shot or blast, 92% within 2 m of the gun | A bare 160 dB shot gives a dose of 1 (3 dB more is twice that) and the ears ring at 18: about 21 shots of the 9 mm, 19 of the HK416, 10 of the .454, 4 of a braked HK416. A frag at 10 m or one's own rocket does it at once |
+| One, two or three rounds a trigger pull did about the same harm | Within a quarter of a second only the loudest round counts |
+| An unexpected shot is about 7 times worse than one's own (AHAAH, warned and unwarned) | A blast always counts 7 times, and another's shot does if nothing loud came in the second before |
+| The loss is mostly 10 to 20 dB, typically about 6 kHz | Only the highs go dull (WEars.DULL), bit by bit: 10 dB as the ringing starts, 22 dB at the worst |
+| It lasts hours, and the average loss was largest an hour after | "Full realism" runs on the waste's clock, where an hour is 100 seconds. "Balanced" and "Gentle" are quicker |
+
+- **The ringing** waits for 4 seconds without a loud sound, as gunfire would cover it, unless one great bang brought it on.
+- **Settings (WEars.MODES):** Balanced clears in 20 to 90 seconds. In Gentle only blasts, muzzle brakes and shots indoors ring bare ears, and it clears in 8 to 30. Full realism takes 3 to 6 minutes and deepens for the first 100 seconds. A second setting turns off the tone alone, for players who have tinnitus, or all of it.
+- **Tuning, not measurement:** the dose that rings, the doubling indoors, the doubling for one's own launcher, the recovery times and the 4 seconds. The studies vary too widely to give one figure.
+- A night's sleep, a healer or a fall clears the ears.
 
 What is worn in the Ears slot shapes everything heard, much as the real thing does. Each piece carries its attenuation at 125 Hz to 8 kHz (`att` in `world/warms.gd`), and the game applies half of it in dB (WEars.DEPTH). Game sound is already squeezed into a narrow range, so the full depth would leave the world silent. The shape stays as measured.
 
@@ -74,8 +89,8 @@ In the game:
   supersonic round that passes within 60 m cracks first (`Level.sim_crack`). Foes' rounds pass a step or two off.
 - **The mix:** everything but the guns sits 15 dB under them (Game.SIM_WORLD_DB). After a shot over 130 dB at the
   ear the world ducks up to 20 dB, holds 0.12 s and comes back (Game.duck_world).
-- **The ears:** the dose follows the level at the eardrum, by the equal-energy rule: 1.5 per shot at 160 dB, twice
-  that per 3 dB more. Under each Ears piece it uses impulse figures. Muffs give under 10 dB below 400 Hz against a
+- **The ears:** the dose follows the level at the eardrum, by the equal-energy rule: 1 per shot at 160 dB, twice
+  that per 3 dB more (see Hearing). Under each Ears piece it uses impulse figures. Muffs give under 10 dB below 400 Hz against a
   shot, and a long gun's stock lifts the right cup's seal, so a rifle through electronic muffs still reaches about
   145 dB (Murphy et al., shooting glasses and earmuff attenuation with firearm impulses).
 
@@ -158,6 +173,12 @@ The profile changes only the sound, never what a shot does to the pilgrim's ears
 - Richards, Energy input, vibrational level and machinery noise (acceleration and ringing noise): https://www.ioa.org.uk/system/files/publications/EJ%20RICHARDS%20ENERGY%20INPUT%20VIBRATIONAL%20LEVEL%20AND%20MACHINERY%20NOISE%20SOME%20SIMPLE%20RELATIONSHIPS.pdf
 - Why ricocheted bullets whistle (a recorded ricochet's tones): https://sky-lights.org/2021/08/23/qa-why-ricocheted-bullets-whistle/
 - Shooting Illustrated, The science behind electronic hearing protection (82 dB cutoff, clipping and compression): https://www.shootingillustrated.com/articles/2021/2/7/the-science-behind-electronic-hearing-protection
+- Rezaee et al. 2012, tinnitus after 20 rounds in training: https://pmc.ncbi.nlm.nih.gov/articles/PMC3989570
+- Acute acoustic trauma in Finnish conscripts, shots and distances: https://pubmed.ncbi.nlm.nih.gov/9187006/
+- Acute acoustic trauma after assault rifle noise, Finnish Defence Forces: https://pmc.ncbi.nlm.nih.gov/articles/PMC9961644/
+- Garinther and Kryter 1965, Auditory and acoustical evaluation of several shoulder-rifles: https://apps.dtic.mil/sti/tr/pdf/AD0615934.pdf
+- US Army Research Laboratory, weapon noise analysed with AHAAH (warned and unwarned ears): https://arl.devcom.army.mil/wp-content/uploads/sites/3/2022/09/Weapon_noise_AHAAH.pdf
+- Cabanis, Dancer et al. 1992, temporary threshold shift after rifle noise, largest an hour after: https://stacks.cdc.gov/view/cdc/243237
 - Maher and Shaw, Gunshot recordings from a digital voice recorder (AES, 2014)
 - Kinney and Graham, Explosive Shocks in Air (1985), the blast wave by scaled distance
 - US Army CHPPM 2009 helicopter levels, as cited in the Joint Base Lewis-McChord scoping document

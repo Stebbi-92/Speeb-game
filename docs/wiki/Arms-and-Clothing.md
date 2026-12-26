@@ -85,7 +85,7 @@ Until you learn **Stay on glass**, working the Sniper Rifle's bolt takes your ey
 
 ### Hearing
 
-Very loud guns (not the small ones) make your ears ring for a while when fired quickly or close by, and foes' guns do too. Wear something over your ears: **Cotton Plugs** (1 Cloth, a little help), **Earplugs** (1 Cloth, 1 Lamp Oil, the world goes dull), **Earmuffs** (4 Scrap Iron, 2 Hide, 2 Cloth), or **Electronic Earmuffs**, which keep the world clear.
+Every loud shot tires your ears. The high sounds go dull bit by bit, and after enough of it your ears ring once the shooting stops. A blast close by rings them at once. Muzzle brakes and shooting indoors are much worse, a suppressor far better, and a short burst counts as one shot. Quiet, a healer or a night's sleep clears it. **Options, Sound** sets how fast your hearing tires, or turns off the tone or all of it. Wear something over your ears: **Cotton Plugs** (1 Cloth, a little help), **Earplugs** (1 Cloth, 1 Lamp Oil, the world goes dull), **Earmuffs** (4 Scrap Iron, 2 Hide, 2 Cloth), or **Electronic Earmuffs**, which keep the world clear.
 
 ### Sights
 
