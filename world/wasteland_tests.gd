@@ -20348,7 +20348,9 @@ func debug_cigphys() -> void:
 	var rained_out := not c.lit
 	weather.kind = "clear"
 	weather.k = 0.0
-	# Nicotine, someone new to it: three back to back sickens them
+	# Nicotine, someone new to it: three back to back sickens them. What follows only waits on the clock,
+	# so it runs at triple speed (the check must finish well inside the runner's 150 s)
+	Engine.time_scale = 3.0
 	nic.blood = 0.0
 	nic.habit = 0.0
 	nic.sick = 0.0
@@ -20410,6 +20412,7 @@ func debug_cigphys() -> void:
 		nic._last_h = world_hours() - 24.0
 		await get_tree().process_frame
 	var faded := nic.habit < built * 0.6
+	Engine.time_scale = 1.0
 	print("CIGPHYS flare=%s dulled=%s sags=%s char=%s ash_flies=%s ash_gone=%s flew=%.2f on_ground=%s butt=%s damp=%s out=%s" % [flare, dulled, sags, char_behind, ash_flies, ash_gone, flew, on_ground, butt_out, wet_e < dry_e * 0.7, rained_out])
 	print("CIGPHYS nic rose=%s rush=%.2f sick=%.2f shakier=%s habit=%.2f rush_habit=%.2f faint=%s bears=%s craves=%s drink=%s kept=%s faded=%s" % [rose, rush, sick_k, shakier, built, rush_habit, rush_habit < rush * 0.5, bears_more, craves, drink_craves, kept_ok, faded])
 	get_tree().quit()
