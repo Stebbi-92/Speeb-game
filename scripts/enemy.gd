@@ -757,12 +757,37 @@ var _lod_dt := 0.0    ## and the time they held
 ## A foe far from every pilgrim thinks every second or third physics step, and only coasts on (moves as it
 ## last chose, and falls) between: its choices do not change much at that distance, and a raid's sixty cost
 ## a third as much. Near ones, great ones, and any charging, struck or flinching think every step.
+## With many about, those past a few strides think every other step, and when the machine takes more than one physics step
+## to a drawn frame, each thinks and is posed once for the frame that is drawn: what lies between is never seen, and it
+## fed on itself (a raid's slow frame asked for four or five steps, each as dear as the first).
 func _think_every() -> int:
 	if puppet or boss != "" or _charge_t > 0.0 or _stagger > 0.0 or _flash > 0.0 or _flinch != Vector2.ZERO:
 		return 1
 	if _near_d < 30.0:
-		return 1
+		return 2 if _near_d > CROWD_NEAR and level.foes.size() > CROWD and _grounded() else 1
 	return 2 if _near_d < 60.0 else 3
+
+
+const CROWD := 16          ## foes about, past which...
+const CROWD_NEAR := 10.0   ## (m) ...those further off than this think every other step
+const MOST_HELD := 5       ## steps it may coast through for want of a drawn frame
+var _thought_in := -1      ## the drawn frame it last took a full step in
+var _posed_in := -1        ## and was last posed in
+var _steps_held := 1       ## how many physics steps this full one stands for
+
+
+## Whether it only coasts through this physics step.
+func _coasts() -> bool:
+	if not _alive or level.player == null or puppet:
+		return false
+	if _lod_n < _think_every():
+		return true
+	return boss == "" and _charge_t <= 0.0 and _lod_n < MOST_HELD and _thought_in == Engine.get_process_frames() and _grounded()
+
+
+## Not in a leap or a fall, which each full step reckons by its own time.
+func _grounded() -> bool:
+	return is_on_floor() or motion_mode != CharacterBody3D.MOTION_MODE_GROUNDED
 
 
 var _lap := 0   ## (bench only) when the part of its step being timed began
@@ -791,10 +816,12 @@ func _physics_process(delta: float) -> void:
 	_lap = t0
 	_lod_n += 1
 	_lod_dt += delta
-	if _alive and level.player != null and _lod_n < _think_every():
+	if _coasts():
 		_coast(delta)
 	else:
 		var dt := _lod_dt
+		_steps_held = _lod_n
+		_thought_in = Engine.get_process_frames()
 		_lod_n = 0
 		_lod_dt = 0.0
 		_physics_tick(dt)
@@ -2179,7 +2206,12 @@ func _sculpt_tick(pace: float) -> void:
 		var up := is_on_wall() and velocity.y > 1.0 and not is_on_floor()
 		_sculpt.climb = up
 		_sculpt.rotation.x = lerpf(_sculpt.rotation.x, -1.15 if up else 0.0, minf(1.0, _tick_dt * 8.0))
+	_sculpt.stride_of = _steps_held
+	_sculpt.unseen_yet = Engine.get_process_frames() == _posed_in
+	var was := _sculpt.posed
 	_sculpt.tick(_tick_dt)
+	if _sculpt.posed != was:
+		_posed_in = Engine.get_process_frames()
 	if not _sculpt.far:
 		head.position = _body_node.to_local(_sculpt.head_at())
 	if _load:
