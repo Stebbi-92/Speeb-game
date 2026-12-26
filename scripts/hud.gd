@@ -1095,7 +1095,7 @@ func set_fx(param: String, value: float) -> void:
 
 
 func reset_fx() -> void:
-	for p in ["vignette", "glitch", "desat", "dark", "flash", "blur", "hurt"]:
+	for p in ["vignette", "glitch", "desat", "dark", "flash", "blur", "hurt", "drunk"]:
 		set_fx(p, 0.0)
 	set_fx("vignette", 0.0)
 

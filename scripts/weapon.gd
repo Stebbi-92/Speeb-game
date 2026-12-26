@@ -279,7 +279,8 @@ func _skills():
 func _shaking() -> float:
 	var lvl = player.get_parent() if is_instance_valid(player) else null
 	var f = lvl.get("scars") if lvl != null else null
-	return float(f.kick_mult()) if f is WFalls else 1.0
+	var al = lvl.get("alchemy") if lvl != null else null   # and drink in the blood (WAlchemy.kick_mult)
+	return (float(f.kick_mult()) if f is WFalls else 1.0) * (float(al.kick_mult()) if al is WAlchemy else 1.0)
 
 
 ## Shots heard striking home: a wet thud in flesh, a ring off the gilded faces.

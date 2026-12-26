@@ -4396,6 +4396,10 @@ func _char_body(col: VBoxContainer) -> void:
 	if w.alchemy:
 		for e in w.alchemy.active:
 			on.append([WAlchemy.EFFECTS[e].name, "%dm" % ceili(float(w.alchemy.active[e]) / 60.0), PALE])
+		if w.alchemy.stage() != "":
+			on.append([w.alchemy.stage(), "", HURT if w.alchemy.drunk >= WAlchemy.SMASHED else PALE])
+		elif w.alchemy.hangover > 0.0:
+			on.append(["Hungover", "%dm" % ceili(w.alchemy.hangover / 60.0), DIM])
 	if w.power != "" and w.power_left > 0.0:
 		on.append([str(Items.POWERS.get(w.power, {}).get("name", w.power)), "%dm" % ceili(w.power_left / 60.0), GOLD])
 	_char_falls(col)
@@ -4748,10 +4752,12 @@ func _draw_trade() -> void:
 # ------------------------------------------------------------------ brewing by the fire
 
 var _brew_pick: Array = []
+var brew_tab := "draughts"   ## "draughts" (the six virtues) or "ale"
 
 
-func open_brew() -> void:
+func open_brew(tab := "draughts") -> void:
 	_brew_pick = []
+	brew_tab = tab
 	_open("brew")
 
 
@@ -4760,8 +4766,14 @@ func _draw_brew() -> void:
 	var al: WAlchemy = w.alchemy
 	var top := HBoxContainer.new()
 	top.add_child(_title("Brewing"))
+	for t in [["draughts", "Draughts"], ["ale", "Ale"]]:
+		var tid: String = t[0]
+		top.add_child(_action(t[1], func(): brew_tab = tid; _redraw(), "", GOLD if brew_tab == tid else PALE))
 	_body.add_child(top)
 	_close_and_rule(top)
+	if brew_tab == "ale":
+		_draw_ales(al)
+		return
 	_body.add_child(_wrap("Each of these holds two virtues. Taste one to learn the first. Brew two that share a virtue, with %d salt, and the draught carries it." % int(WAlchemy.BASE.salt), 18, DIM, 900))
 	var g := GridContainer.new()
 	g.columns = 5
@@ -4812,6 +4824,36 @@ func _draw_brew() -> void:
 		now.append("%s, %d min" % [WAlchemy.EFFECTS[e].name, int(ceil(float(al.active[e]) / 60.0))])
 	if not now.is_empty():
 		_body.add_child(_label("Working now: " + ",  ".join(now), 17, GOLD))
+
+
+## Ale, at the same fire: grain malted over the coals, ash-bloom for the bitter. Each brew gives a few bottles.
+func _draw_ales(al: WAlchemy) -> void:
+	_body.add_child(_wrap("Grain malted over the coals and boiled with something bitter. Drink it from the pack. A little warms you and steadies the nerve; too much, and the world sways.", 17, DIM, 900))
+	var g := GridContainer.new()
+	g.columns = 4
+	g.add_theme_constant_override("h_separation", 18)
+	g.add_theme_constant_override("v_separation", 6)
+	for hd in ["", "What goes in", "You have", ""]:
+		g.add_child(_label(hd, UiKit.SMALL, DIM))
+	for id in WAlchemy.ALES:
+		var ok := al.can_brew_ale(id)
+		var a: Dictionary = WAlchemy.ALES[id]
+		g.add_child(_label("%s  (%d)" % [Items.iname(id), int(a.n)], 19, PALE if ok else DIM))
+		var ct := _label(Items.cost_text(a.cost), 17, PALE if ok else DIM)
+		ct.custom_minimum_size.x = 380
+		g.add_child(ct)
+		var have: int = w.inv.count(id)
+		g.add_child(_label(str(have) if have > 0 else "none", 17, PALE if have > 0 else DIM))
+		var aid: String = id
+		var b := _action("Brew", func(): al.brew_ale(aid); _redraw())
+		b.disabled = not ok
+		g.add_child(b)
+	_body.add_child(g)
+	var st := al.stage()
+	if st != "":
+		_body.add_child(_label("You are %s." % st.to_lower(), 17, GOLD))
+	elif al.hangover > 0.0:
+		_body.add_child(_label("Hungover, %d min more." % ceili(al.hangover / 60.0), 17, GOLD))
 
 
 # ------------------------------------------------------------------ the furnace

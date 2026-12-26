@@ -8620,6 +8620,67 @@ func debug_brew() -> void:
 	get_tree().quit()
 
 
+## Testing aid: ale brewed at a fire, drunk from the pack; the blood takes it in slowly and burns it off; the stages
+## sway the view and the aim, numb a blow, ease the dread; too much and one stumbles, is sick, passes out; a hangover
+## after; and it all keeps with the character.
+func debug_ale() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_room(14)
+	inv.add("grain", 30)
+	inv.add("herb", 6)
+	inv.add("tuber", 4)
+	inv.add("salt", 10)
+	inv.add("heartwood", 2)
+	var brewed := 0
+	for id in WAlchemy.ALES:
+		if alchemy.brew_ale(id):
+			brewed += 1
+	var bottles: int = inv.count("ale_bloom") + inv.count("ale_dark") + inv.count("ale_shore") + inv.count("ale_heartwood")
+	inv.take("grain", inv.count("grain"))
+	var cant: bool = not alchemy.can_brew_ale("ale_bloom") and not alchemy.brew_ale("ale_bloom")
+	alchemy.drink("ale_bloom")
+	var slow: bool = alchemy.drunk < 0.02 and alchemy.belly > 0.1   # in the belly first
+	alchemy.tick(30.0)
+	var tipsy: String = alchemy.stage()
+	var kick0: float = alchemy.kick_mult()
+	var h0 := alchemy.harm_mult()
+	alchemy.belly += 0.4
+	for i in 60:
+		alchemy.tick(1.0)
+	var drunk_st: String = alchemy.stage()
+	var swayed: bool = player.drunk > 0.1 and alchemy.kick_mult() > kick0 + 0.1
+	var numb: bool = alchemy.harm_mult() < h0
+	var dm: float = alchemy.dread_mult()
+	alchemy.drunk = 0.8
+	alchemy._stumble_t = 0.0
+	alchemy._sick_t = 0.0
+	var s0: int = alchemy.stumbles + alchemy.sicks
+	for i in 40:
+		alchemy.tick(0.5)
+	var rough: bool = alchemy.stumbles + alchemy.sicks > s0
+	alchemy.drunk = 1.05
+	alchemy.tick(0.1)
+	var out: bool = player.input_locked
+	for i in 20:
+		alchemy.tick(0.5)
+	var woke: bool = not player.input_locked and alchemy.drunk < 1.0
+	var kept: Dictionary = char_data().brews
+	alchemy.from_data(JSON.parse_string(JSON.stringify(kept)))
+	var kept_ok: bool = absf(alchemy.drunk - float(kept.drunk)) < 0.001
+	alchemy.belly = 0.0
+	for i in 130:
+		alchemy.tick(5.0)
+	var hung: bool = alchemy.hangover > 0.0 and alchemy.drunk == 0.0
+	var sober: bool = player.drunk == 0.0
+	ui.open_brew("ale")
+	await get_tree().process_frame
+	var panel_ok: bool = ui._panel_name == "brew"
+	ui.close_all()
+	print("ALE brewed=%d bottles=%d cant=%s slow=%s tipsy=%s drunk=%s swayed=%s numb=%s dread=%.2f rough=%s out=%s woke=%s kept=%s hung=%s sober=%s panel=%s" % [brewed, bottles, cant, slow, tipsy, drunk_st, swayed, numb, dm, rough, out, woke, kept_ok, hung, sober, panel_ok])
+	get_tree().quit()
+
+
 ## Testing aid: dread rises in the open dark, slower by lantern, falls by a fire, and draws things.
 func debug_dread() -> void:
 	while not ready_world:
