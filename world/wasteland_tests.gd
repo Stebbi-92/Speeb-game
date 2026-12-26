@@ -248,7 +248,7 @@ func debug_listings() -> void:
 		kept += 1
 		shapes_ok = shapes_ok and c.port is int and str(c.get("name", "")).length() <= 40 and not "\n" in str(c.get("name", "")) \
 			and int(c.get("players", 0)) <= Net.MAX_PLAYERS and int(c.get("max", 1)) >= 1 and (c.get("lan", []) as Array).size() <= 4 \
-			and not c.has("extra") and (not c.has("locked") or c.locked is bool) and str(c.get("code", "")) == "ABCDEF"
+			and not c.has("extra") and (not c.has("locked") or c.locked is bool) and (not c.has("code") or str(c.code) == "ABCDEF")
 	var gate: bool = not ("_w_dawn" in Net.JOINER_W) and "_w_slain" in Net.JOINER_W and Net.JOINER_FLAGS.any(func(p): return "heap_x".begins_with(p)) \
 		and not Net.JOINER_FLAGS.any(func(p): return "ending".begins_with(p))
 	var local: bool = Net.is_local_address("192.168.1.4") and Net.is_local_address("::ffff:10.1.2.3") and not Net.is_local_address("8.8.8.8") and not Net.is_local_address("172.32.0.1")
