@@ -23865,15 +23865,14 @@ func debug_pccheck() -> void:
 		var fr := Anatomy.frame_of(e)
 		_anat_shot(e, fr.head, ((fr.head as Vector3) - player.cam.global_position).normalized())
 	print("PCCHECK brain dead=%d of %d limp=%d" % [foes.filter(func(e): return is_instance_valid(e) and not e.is_alive()).size(), foes.size(), Limp.live])
-	await get_tree().create_timer(0.15).timeout
+	await get_tree().create_timer(0.35).timeout   # (on the way down)
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 	var fall_img := get_viewport().get_texture().get_image()
 	if fall_img:
 		fall_img.save_png("%s_1_brain_falling.png" % out)
 	print("PCCHECK shot 1_brain_falling fps=%d" % Engine.get_frames_per_second())
-	await hold.call(3.0)
-	await snap.call("2_brain_rest")
+	await snap.call("2_brain_rest")   # (about a second and a half after: lying there, before they sink into the ash)
 	await stand.call(spot + Vector3(2.5, 0, 2.5), spot + Vector3(0, 0.1, 0))
 	await snap.call("3_blood_close")
 	var st := Stain.counts(self)
