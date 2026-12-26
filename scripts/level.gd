@@ -2147,6 +2147,14 @@ func _sfx(name: String, vol_db: float, pos, pitch: float) -> void:
 			walled = true
 			vol_db -= WALL_DB
 			reach *= 0.5
+		# The Dead Forest swallows a shot (WLands.hush_at): it carries as far for the ear as for the foes that hear
+		# it (Wasteland.noise), about 6 dB down deep in the trees
+		var lands_n = get("lands")
+		if cam and lands_n != null and _carry(name) > 0.0 and _carry(name) < 60.0:
+			var hk: float = minf(lands_n.hush_at(pos), lands_n.hush_at(cam.global_position))
+			if hk < 0.999:
+				vol_db += 20.0 * log(hk) / log(10.0)
+				reach *= hk
 		if off >= reach.y:
 			return
 		vol_db -= 30.0 * smoothstep(reach.x, reach.y, off)
@@ -2223,7 +2231,8 @@ static func _reach(name: String) -> Vector2:
 		if name.begins_with("sniper"):
 			return Vector2(550.0, 1200.0)
 		return Vector2(400.0, 900.0)   # shotguns, the revolver, the rocket
-	for n in ["great_roar", "horror", "roar", "bell", "unseen_scream", "crumble", "fall_heavy"]:
+	for n in ["great_roar", "horror", "roar", "bell", "unseen_scream", "crumble", "fall_heavy", "kulshedra_roar", "kulshedra_death",
+			"wyrm_", "lampeater_", "draugr_moan", "draugr_death"]:
 		if name.begins_with(n):
 			return Vector2(60.0, 130.0)
 	if name.begins_with("step_"):
@@ -2509,7 +2518,7 @@ func _ghost_tick() -> void:
 
 ## Your cat as friends see it: under you while you ride ("face|barding"), or where it waits ("face|barding|@|x|y|z|turn").
 func _cat_pose() -> String:
-	if player.mount:
+	if player.mount is WCat:
 		return "%s|%s" % [player.mount.face, player.mount.barding]
 	var c = get("cat")
 	if c != null and is_instance_valid(c) and c.is_inside_tree():
@@ -2727,7 +2736,15 @@ func sim_shot(g: String, quiet: bool, from: Vector3, dir := Vector3.ZERO) -> flo
 	var walled := enclosed(from) != enclosed(to)
 	if walled:
 		l -= WALL_DB
-	var take := "gs_%s_%s" % [g, "near" if d < 80.0 and not walled else "far"]
+	# The Dead Forest swallows a shot (WLands.hush_at), for the ear as for the foes (Wasteland.noise): a radius
+	# scaled by h is 20 log10 h dB under spherical spreading, about -6 dB deep in the trees, and dull
+	var hk := 1.0
+	var lands_n = get("lands")
+	if lands_n != null:
+		hk = minf(lands_n.hush_at(from), lands_n.hush_at(to))
+		if hk < 0.999:
+			l += 20.0 * log(hk) / log(10.0)
+	var take := "gs_%s_%s" % [g, "near" if d < 80.0 and not walled and hk >= 0.9 else "far"]
 	var vol := GunSim.vol(take, l)
 	if vol < -70.0:
 		return -1.0

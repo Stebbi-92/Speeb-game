@@ -46,6 +46,13 @@ def upto(x, d, r=0.08):
 	return fade(x[:N(d)], 0.0, min(r, d / 3))
 
 
+def straight(fn, x, pad=0.08):
+	"""Runs a filter as if it were not circular: sfxkit's filters work round the buffer (for loops), so a
+	cry's first strike leaked onto its last sample as a click. Padded with silence, then the front pad cut."""
+	p = N(pad)
+	return fn(np.concatenate([np.zeros(p), x, np.zeros(p)]))[p:]
+
+
 def bend(x, points):
 	"""Plays x at a speed that changes over the take: points [(fraction of the output, speed)]. Pitch and
 	throat move together, as a bigger or smaller mouth would."""
@@ -78,6 +85,7 @@ def mix(*parts):
 	n = max(N(s) + len(x) for x, g, s in parts)
 	out = np.zeros(n)
 	for x, g, s in parts:
+		x = fade(x, 0.002, min(0.02, len(x) / SR / 4))   # no part starts or stops with a click
 		out[N(s):N(s) + len(x)] += g * x / (np.sqrt(np.mean(x ** 2)) + 1e-9)
 	return out
 
@@ -92,9 +100,10 @@ def env_shape(n, a, r):
 def finish(x, rt60, wet, drive=1.6, lo=60, hi=9000, size=0.4, w=0.25):
 	"""Grit, a band to sit in, a room, and a stereo spread."""
 	x = sat(x / (np.max(np.abs(x)) + 1e-9), drive)
-	x = lp(hp(x, lo), hi)
-	# the dry voice a touch apart in the two ears (w), the room's own tails apart in both
-	dry = K.width(x, w)
+	x = straight(lambda y: lp(hp(y, lo), hi), x)
+	# the dry voice in the middle (the game places it), the room's own tails apart in the two ears. (A delayed
+	# copy for width combed the sound when the two sides were summed, so w is no longer used.)
+	dry = K.to_stereo(x)
 	tail = room(x, rt60=rt60, size=size, wet=1.0, damp=0.7)
 	tail = tail * wet
 	tail[:len(dry)] += dry * (1 - wet)
@@ -333,6 +342,361 @@ FAMILIES = {
 	"unlit_death": (unlit_death, ["unlit_death"], 4, -14.0),
 	"hollow_death": (hollow_death, ["hollow_death"], 3, -13.0),
 }
+
+
+# ================================================================= the far forms and the sea's things (2026-12-26)
+# Each of these had borrowed its base form's voice (a Nykur shrieked like an Ash Stalker, the Grey Wyrm only
+# hissed as it died). Now each has its own, made to frighten: scripts/enemy.gd VOICE says which plays when.
+
+def bubbles(d, rate, lo=300, hi=1400):
+	"""Water: bubbles rising at random, rate per second."""
+	n = N(d)
+	out = np.zeros(n)
+	for _ in range(K.rng.poisson(rate * d)):
+		b = K.bubble(K.rng.uniform(0.02, 0.08), K.rng.uniform(lo, hi), rise=K.rng.uniform(0.5, 1.5), decay=K.rng.uniform(30, 80))
+		at = int(K.rng.integers(0, max(1, n - len(b))))
+		out[at:at + len(b)] += b * K.rng.uniform(0.2, 1.0)
+	return out
+
+
+def cracks(d, count, lo=1200, hi=5000, dry=0.004):
+	"""Joints and knuckles: dry snaps with a bony ring, unevenly spaced (it feels its way)."""
+	n = N(d)
+	out = np.zeros(n)
+	t = 0.02
+	for _ in range(count):
+		m = N(0.05)
+		u = np.arange(m) / SR
+		f = K.rng.uniform(lo, hi)
+		snap = filt(noise(m), lambda fr: peak(fr, f, f * 0.4) + 0.3) * np.exp(-u / dry)
+		bone = K.modes(0.05, [(f * 0.31, 0.6, 0.04), (f * 0.57, 0.4, 0.03)])
+		c = snap / (np.max(np.abs(snap)) + 1e-9) + 0.5 * bone / (np.max(np.abs(bone)) + 1e-9)
+		i = N(t)
+		if i + m >= n:
+			break
+		out[i:i + m] += c * K.rng.uniform(0.4, 1.0)
+		t += K.rng.uniform(0.04, 0.22) if K.rng.random() < 0.7 else K.rng.uniform(0.005, 0.02)   # some in a quick double
+	return out
+
+
+def underwater(x, cut=1400):
+	"""Heard through water: the highs gone, a slow waver in the pitch of it."""
+	n = len(x)
+	x = np.concatenate([x, np.zeros(N(0.1))])   # room for the waver to run late without cutting the end off
+	w = K.wobble(n, 0.7, 0.004)
+	pos = np.clip(np.cumsum(w), 0, len(x) - 1)
+	return straight(lambda y: lp(y, cut, order=4), np.interp(pos, np.arange(len(x)), x))
+
+
+def gaunt_click(i):
+	"""The Gaunt feeling its way on its knuckles: dry cracks one limb at a time, and its thin wheeze."""
+	g = jitter_take(i + 500)
+	d = g.uniform(1.1, 1.5)
+	c = cracks(d, int(g.integers(6, 10)))
+	n = len(c)
+	wz = bp(noise(n), 1500, 5000) * (0.5 + 0.5 * np.sin(2 * np.pi * g.uniform(1.2, 2.0) * np.arange(n) / SR)) ** 3
+	x = mix((c, 1.0, 0), (wz, 0.12, 0))
+	return finish(x, 0.5, 0.15, drive=1.3, lo=300)
+
+
+def gaunt_rise(i):
+	"""The Gaunt standing up out of the ash: its joints crack open, and it draws in a scream (a scream played
+	backwards, swelling to its height and stopping dead)."""
+	g = jitter_take(i + 520)
+	v = cut(*pick(F_LONG + M_SHORT, i, 1))
+	v = upto(v, g.uniform(0.9, 1.2))[::-1].copy()
+	v = bend(fade(v, 0.15, 0.004), [(0, 0.85), (1, 1.0)])
+	n = len(v)
+	c = cracks(0.5, 5, 800, 3000, 0.003)
+	x = mix((c, 0.7, 0), (v, 1.0, 0.25))
+	x = ring(x, g.uniform(50, 80), 0.3)
+	return finish(x, 0.9, 0.2, drive=2.2, lo=150)
+
+
+def gaunt_shriek(i):
+	"""The Gaunt at its full height, raking down: a thin, rasping shriek through a throat too long."""
+	g = jitter_take(i + 540)
+	v = cut(*pick(F_SHORT + F_LONG, i, 2))
+	v = upto(v, g.uniform(0.55, 0.8))
+	sp = g.uniform(1.25, 1.4)
+	v = bend(v, [(0, sp * 1.1), (0.3, sp), (1, sp * 0.7)])
+	dly = int(SR / g.uniform(180, 260))
+	y = v.copy()
+	y[dly:] += 0.7 * v[:-dly]   # a hollow pipe of a throat
+	x = ring(y, g.uniform(130, 170), 0.45)
+	return finish(x * env_shape(len(x), 0.004, 0.2), 0.6, 0.15, drive=3.5, lo=350)
+
+
+def gaunt_death(i):
+	"""The Gaunt falling: a breath drawn backwards, then the long body folding, joint by joint."""
+	g = jitter_take(i + 560)
+	v = cut(*pick(M_SHORT + F_LONG, i, 1))
+	v = upto(v, g.uniform(0.6, 0.8))[::-1].copy()
+	v = bend(fade(v, 0.1, 0.01), [(0, 1.1), (1, 0.75)])
+	c = cracks(0.9, 9, 600, 2500, 0.005)
+	x = mix((v, 1.0, 0), (c, 0.8, len(v) / SR * 0.85))
+	return finish(x, 0.9, 0.2, drive=2.0, lo=150)
+
+
+def draugr_moan(i):
+	"""The Draugr, a dead man of the north who would not lie in his mound: a moan from far down in a cold chest,
+	a throat-singer's whistle riding over it, in the room of a barrow."""
+	g = jitter_take(i + 600)
+	v = cut(*pick(M_LONG, i, 1), r=0.2)
+	v = upto(v, g.uniform(0.6, 0.75))
+	sp = g.uniform(0.3, 0.36)
+	v = bend(v, [(0, sp * 0.95), (0.5, sp), (1, sp * 0.85)])
+	d = len(v) / SR
+	f0a = g.uniform(32, 40)
+	th = throat(d, f0a, f0a * 0.85, [(0, "o"), (0.5, "u"), (1, "o")], scale=0.48, rough=0.9, tilt=-7)
+	# the overtone: one narrow band of the buzz, wandering slowly (a dead man's throat-singing)
+	src = K.glottal(np.full(len(v), f0a) * K.wobble(len(v), 3, 0.02), rough=0.3, breath=0.05)
+	fc = [(0, g.uniform(700, 900)), (d * 0.5, g.uniform(1100, 1400)), (d, g.uniform(800, 1000))]
+	whistle = K.stft_filt(src, lambda t, f: peak(f, track(fc, t), 40))
+	x = mix((v, 1.0, 0), (th, 0.8, 0), (whistle, 0.25, 0))
+	x = x * env_shape(len(x), 0.25, 0.6)
+	return finish(x, 2.4, 0.3, drive=1.8, lo=28, hi=4000, size=0.7, w=0.35)
+
+
+def draugr_death(i):
+	"""The Draugr going back into the ground: the moan let all the way down, and his bones settling."""
+	g = jitter_take(i + 620)
+	v = cut(*pick(M_LONG, i, 2), r=0.2)
+	v = upto(v, g.uniform(0.7, 0.9))
+	v = bend(v, [(0, 0.34), (0.6, 0.3), (1, 0.2)])
+	d = len(v) / SR
+	th = throat(d, 36, 22, [(0, "o"), (1, "m")], scale=0.45, rough=0.95, tilt=-8)
+	rat = K.crackle(N(0.8), 40, 0.002, 400, 3000)
+	x = mix((v, 1.0, 0), (th, 0.9, 0), (rat, 0.3, d * 0.7))
+	x = x * env_shape(len(x), 0.05, 1.0)
+	return finish(x, 2.6, 0.32, drive=1.8, lo=25, hi=3500, size=0.7, w=0.35)
+
+
+def nykur_scream(i):
+	"""The Nykur, the grey horse with backward hooves: a horse's scream with a woman's in it, ringing wrong,
+	and water in its throat."""
+	g = jitter_take(i + 640)
+	hz = cut(*pick(HORSE_HI, i))
+	hz = upto(hz, g.uniform(1.0, 1.3))
+	hz = bend(hz, [(0, 0.82), (0.5, 0.88), (1, 0.7)])
+	v = cut(*pick(F_LONG, i, 1))
+	v = bend(upto(v, len(hz) / SR * 0.9), [(0, 0.95), (1, 0.8)])
+	wet = bubbles(len(hz) / SR, 25, 200, 900)
+	x = mix((hz, 1.0, 0), (v, 0.55, 0.04), (wet, 0.2, 0))
+	x = ring(x, g.uniform(45, 70), 0.3)
+	return finish(x * env_shape(len(x), 0.01, 0.3), 1.0, 0.2, drive=2.4, lo=120)
+
+
+def nykur_snort(i):
+	"""The Nykur by the water: a wet snort, a low nicker, and the bubbling of something long drowned."""
+	g = jitter_take(i + 660)
+	sn = cut(HO + "Horse Snort 1.wav", 0.0, 0.52)
+	sn = bend(sn, [(0, g.uniform(0.7, 0.85)), (1, 0.7)])
+	d = len(sn) / SR + 0.3
+	th = throat(d, g.uniform(70, 90), 55, [(0, "o"), (1, "u")], scale=0.6, rough=0.8)
+	wet = bubbles(d, 45, 150, 700)
+	x = mix((sn, 1.0, 0), (th, 0.35, 0.15), (wet, 0.45, 0.05))
+	return finish(x * env_shape(len(x), 0.005, 0.25), 0.7, 0.15, drive=2.0, lo=60, hi=6000)
+
+
+def nykur_death(i):
+	"""The Nykur falling: its scream drowning as it goes down."""
+	g = jitter_take(i + 680)
+	hz = cut(*pick(HORSE_HI, i, 1))
+	hz = upto(hz, g.uniform(1.0, 1.25))
+	hz = bend(hz, [(0, 0.8), (0.4, 0.75), (1, 0.42)])
+	n = len(hz)
+	k = np.linspace(0, 1, n)
+	drown = lp(hz, 5000) * (1 - k) + underwater(hz, 900)[:n] * k
+	wet = bubbles(n / SR + 0.4, 50, 120, 600)
+	x = mix((drown, 1.0, 0), (wet, 0.5, n / SR * 0.5))
+	return finish(x * env_shape(len(x), 0.01, 0.5), 1.0, 0.2, drive=2.0, lo=80)
+
+
+def kulshedra_roar(i):
+	"""The Kulshedra, the she-dragon of the south: a woman's scream dropped into a dragon's chest, fire
+	crackling in her throat, a roar that fills a valley."""
+	g = jitter_take(i + 700)
+	v = cut(*pick(F_LONG, i), r=0.15)
+	v = upto(v, g.uniform(1.0, 1.3))
+	sp = g.uniform(0.5, 0.58)
+	v = bend(v, [(0, sp * 0.85), (0.2, sp * 1.05), (0.8, sp), (1, sp * 0.8)])
+	m = cut(*pick(M_LONG, i, 1), r=0.15)
+	m = bend(upto(m, len(v) / SR * 0.5), [(0, 0.48), (1, 0.42)])
+	d = len(v) / SR
+	th = throat(d, g.uniform(42, 52), 34, [(0, "a"), (0.4, "o"), (1, "a")], scale=0.5, rough=0.85)
+	fire = K.crackle(len(v), 90, 0.001, 900, 7000) + 0.4 * lp(noise(len(v)), 600)
+	x = mix((v, 1.0, 0), (m, 0.6, 0), (th, 0.6, 0), (fire, 0.25, 0))
+	x = filt(x, lambda f: 1 + 1.0 * peak(f, 110, 110) + 0.4 * peak(f, 2200, 1200))
+	return finish(x * env_shape(len(x), 0.08, 0.5), 1.8, 0.25, drive=2.6, lo=30, hi=7500, size=0.9, w=0.4)
+
+
+def kulshedra_hiss(i):
+	"""The Kulshedra gathering her fire: a long breath drawn in through the teeth, embers waking in it."""
+	g = jitter_take(i + 720)
+	d = g.uniform(0.65, 0.8)
+	n = N(d)
+	t = np.arange(n) / SR
+	swell = (t / d) ** 2
+	air = K.stft_filt(noise(n), lambda tt, f: peak(f, 1500 + 3500 * tt / d, 1800) + 0.1)
+	fire = K.crackle(n, 60 + 200 * g.random(), 0.0008, 1200, 8000) * swell
+	th = throat(d, 30, 40, [(0, "u"), (1, "a")], scale=0.5, rough=0.9)
+	x = mix((air * swell, 1.0, 0), (fire, 0.5, 0), (th * swell, 0.3, 0))
+	return finish(fade(x, 0.02, 0.03), 0.6, 0.15, drive=1.6, lo=60)
+
+
+def kulshedra_death(i):
+	"""The Kulshedra falling: her roar breaking down into a groan, the fire going out of it."""
+	g = jitter_take(i + 740)
+	v = cut(*pick(F_LONG, i, 2), r=0.2)
+	v = upto(v, g.uniform(1.1, 1.4))
+	v = bend(v, [(0, 0.55), (0.3, 0.52), (1, 0.3)])
+	n = len(v)
+	th = throat(n / SR, 45, 25, [(0, "a"), (1, "u")], scale=0.5, rough=0.9)
+	fire = K.crackle(n, 80, 0.001, 900, 6000) * np.linspace(1, 0, n) ** 2
+	x = mix((v, 1.0, 0), (th, 0.7, 0), (fire, 0.3, 0))
+	return finish(x * env_shape(len(x), 0.05, 0.8), 2.0, 0.28, drive=2.2, lo=30, hi=6000, size=0.9, w=0.4)
+
+
+def sack_slosh(i):
+	"""The Ember Sack (bible: "It sloshes"): poisoned oil heaving in a skin bag, and something bubbling in it."""
+	g = jitter_take(i + 760)
+	d = g.uniform(0.7, 1.0)
+	n = N(d)
+	t = np.arange(n) / SR
+	heave = np.clip(np.sin(np.pi * t / d * g.uniform(1.5, 2.5)), 0, 1) ** 2
+	slop = lp(noise(n), 700) * heave
+	wet = bubbles(d, 60, 120, 500)
+	x = mix((slop, 1.0, 0), (wet, 0.7, 0))
+	return finish(x, 0.4, 0.12, drive=1.5, lo=60, hi=3000)
+
+
+def sack_moan(i):
+	"""Inside the Ember Sack, the oil-taster it was: a moan muffled by the skin and the oil, choking on bubbles."""
+	g = jitter_take(i + 780)
+	v = cut(*pick(M_SHORT + M_LONG, i, 2), r=0.15)
+	v = upto(v, g.uniform(0.7, 1.0))
+	v = bend(v, [(0, 0.82), (1, 0.7)])
+	n = len(v)
+	choke = 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * g.uniform(5, 8) * np.arange(n) / SR))
+	v = lp(v, 650, order=4) * choke
+	wet = bubbles(n / SR, 40, 150, 500)
+	x = mix((v, 1.0, 0), (wet, 0.4, 0))
+	return finish(x * env_shape(n, 0.06, 0.4), 0.5, 0.12, drive=1.6, lo=70, hi=2500)
+
+
+def eel_hiss(i):
+	"""The Weed Eel coming up under a swimmer: a wet hiss through kelp, little clicks of its jaw."""
+	g = jitter_take(i + 800)
+	d = g.uniform(0.7, 0.9)
+	n = N(d)
+	h = bp(noise(n), 2000, 7000) * env_shape(n, 0.03, 0.4)
+	c = cracks(d, 6, 2500, 6000, 0.002)
+	wet = bubbles(d, 35, 300, 1200)
+	x = mix((h, 1.0, 0), (c, 0.4, 0), (wet, 0.5, 0))
+	return finish(x, 0.4, 0.12, drive=1.8, lo=200)
+
+
+def _drowned_crowd(g, i, d, fall):
+	"""Five drowned voices moaning together under the water; fall is how far their pitch sinks over the take."""
+	parts = []
+	for k in range(5):
+		v = cut(*pick(M_LONG + F_LONG, i + k, k), r=0.3)
+		sp = g.uniform(0.42, 0.62)
+		v = upto(bend(v, [(0, sp), (0.5, sp * 1.03 * (1 - fall * 0.5)), (1, sp * 0.85 * (1 - fall))]), d * g.uniform(0.7, 1.0), 0.5)
+		v = v * env_shape(len(v), g.uniform(0.3, 0.8), 0.6)
+		parts.append((v, g.uniform(0.5, 1.0), g.uniform(0, 0.5)))
+	return underwater(mix(*parts), 1300)
+
+
+def wyrm_chorus(i):
+	"""The Grey Wyrm rising beside a boat: the many drowned it was made of, moaning together under the water
+	(bible: it is a crowd, never said outright; so this is heard, not told)."""
+	g = jitter_take(i + 820)
+	d = g.uniform(2.0, 2.5)
+	x = _drowned_crowd(g, i, d, 0.0)
+	x = mix((x, 1.0, 0), (bubbles(d + 0.5, 20, 100, 400), 0.2, 0))
+	return finish(x, 2.2, 0.35, drive=1.5, lo=40, hi=2500, size=1.0, w=0.5)
+
+
+def wyrm_death(i):
+	"""The Grey Wyrm going down: the crowd's moan sinking, and the sea closing over it."""
+	g = jitter_take(i + 840)
+	d = g.uniform(2.0, 2.4)
+	x = _drowned_crowd(g, i + 2, d, 0.4)
+	x = mix((x, 1.0, 0), (bubbles(d, 70, 80, 400), 0.6, d * 0.4))
+	return finish(x * env_shape(len(x), 0.02, 1.0), 2.2, 0.3, drive=1.3, lo=40, hi=2500, size=1.0, w=0.5)
+
+
+def lampeater_bellow(i):
+	"""The Lamp-Eater, a huge pale thing rising under a lit boat: a bellow so low it is felt in the hull, a
+	throat the size of a house, in the dark of the open sea."""
+	g = jitter_take(i + 860)
+	v = cut(*pick(M_LONG, i, 1), r=0.3)
+	v = upto(v, g.uniform(0.75, 0.95))
+	sp = g.uniform(0.22, 0.27)
+	v = bend(v, [(0, sp * 0.9), (0.3, sp), (1, sp * 0.8)])
+	d = len(v) / SR
+	th = throat(d, g.uniform(24, 30), 18, [(0, "o"), (0.5, "a"), (1, "u")], scale=0.35, rough=0.9, tilt=-9)
+	n = len(v)
+	sub = K.sine(np.linspace(g.uniform(38, 44), 28, n)) * env_shape(n, 0.4, 1.0)
+	x = mix((v, 1.0, 0), (th, 0.9, 0), (sub, 0.6, 0))
+	x = underwater(x, 900)
+	x = x * env_shape(len(x), 0.3, 1.0)
+	return finish(x, 3.5, 0.35, drive=2.0, lo=20, hi=1800, size=1.0, w=0.4)
+
+
+def bellwound_toll(i):
+	"""The Bell-Wound: the drowned great bell struck under the water, and the fen-folk it called, screaming in
+	the sound of it as it rings."""
+	g = jitter_take(i + 880)
+	f0 = g.uniform(88, 110)
+	bell = K.metal(f0, 4.0, ratios=(0.5, 1, 1.19, 1.5, 2.0, 2.5, 3.0), decay=3.5, bright=0.75, spread=0.003)
+	bell = underwater(bell, 1800)
+	parts = [(bell, 1.0, 0)]
+	for k in range(3):
+		v = cut(*pick(F_LONG + M_LONG, i + k, k + 1), r=0.3)
+		v = upto(bend(v, [(0, 0.7), (1, 0.55)]), g.uniform(1.6, 2.4), 0.6)
+		v = underwater(v * env_shape(len(v), g.uniform(0.5, 1.0), 0.8), 1500)
+		parts.append((v, g.uniform(0.25, 0.4), g.uniform(0.3, 0.9)))
+	x = mix(*parts)
+	return finish(x, 3.5, 0.35, drive=1.4, lo=40, hi=4000, size=1.0, w=0.5)
+
+
+def bellwound_death(i):
+	"""The Bell-Wound falling: the bell cracks, its voices break off, and the deep takes the rest."""
+	g = jitter_take(i + 900)
+	f0 = g.uniform(80, 95)
+	bell = K.metal(f0, 3.0, ratios=(0.5, 1, 1.13, 1.43, 2.11, 2.73), decay=1.6, bright=0.8, spread=0.012)   # cracked: wrong partials, beating
+	v = cut(*pick(F_LONG, i, 2), r=0.2)
+	v = upto(bend(v, [(0, 0.6), (1, 0.3)]), 2.0, 0.8)
+	wet = bubbles(3.0, 50, 70, 350)
+	x = mix((underwater(bell, 2000), 1.0, 0), (underwater(v, 1300), 0.5, 0.1), (wet, 0.4, 0.6))
+	return finish(x * env_shape(len(x), 0.005, 1.5), 3.5, 0.35, drive=1.5, lo=35, hi=3500, size=1.0, w=0.5)
+
+
+FAMILIES.update({
+	"gaunt_click": (gaunt_click, ["gaunt_click"], 3, -17.0),
+	"gaunt_rise": (gaunt_rise, ["gaunt_rise"], 3, -10.0),
+	"gaunt_shriek": (gaunt_shriek, ["gaunt_shriek"], 4, -11.0),
+	"gaunt_death": (gaunt_death, ["gaunt_death"], 3, -12.0),
+	"draugr_moan": (draugr_moan, ["draugr_moan"], 4, -11.5),
+	"draugr_death": (draugr_death, ["draugr_death"], 3, -11.0),
+	"nykur_scream": (nykur_scream, ["nykur_scream"], 4, -10.5),
+	"nykur_snort": (nykur_snort, ["nykur_snort"], 3, -13.0),
+	"nykur_death": (nykur_death, ["nykur_death"], 3, -11.0),
+	"kulshedra_roar": (kulshedra_roar, ["kulshedra_roar"], 4, -8.5),
+	"kulshedra_hiss": (kulshedra_hiss, ["kulshedra_hiss"], 3, -12.0),
+	"kulshedra_death": (kulshedra_death, ["kulshedra_death"], 3, -9.5),
+	"sack_slosh": (sack_slosh, ["sack_slosh"], 4, -16.0),
+	"sack_moan": (sack_moan, ["sack_moan"], 3, -14.0),
+	"eel_hiss": (eel_hiss, ["eel_hiss"], 3, -13.0),
+	"wyrm_chorus": (wyrm_chorus, ["wyrm_chorus"], 3, -10.0),
+	"wyrm_death": (wyrm_death, ["wyrm_death"], 3, -10.0),
+	"lampeater_bellow": (lampeater_bellow, ["lampeater_bellow"], 3, -8.0),
+	"bellwound_toll": (bellwound_toll, ["bellwound_toll"], 3, -8.0),
+	"bellwound_death": (bellwound_death, ["bellwound_death"], 2, -8.0),
+})
 
 
 def main():

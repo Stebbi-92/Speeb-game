@@ -254,3 +254,8 @@ result: **236 pass, 9 fail**.
 - Checks: about 25 picked for what changed, among them oldsaves, update, the co-op joins, greatraid, sculptform, crowd and nights. Results are in the PR.
 - Not measured before the release: the day books' cost and the raid after PR 139 and 142 on Stefan's PC. The last bench: the slowest 1% at 31 fps alone, 46 fps with a co-op guest.
 - Known on main: `kin` expects 37 kin and more have been added; `newarms` has stale blade numbers.
+
+## 23. Release 0.45.0-alpha (26 December 2026)
+
+- The work since 0.44 (PRs 143 to 182), with stage 1 of the recorded voices in their own update parts (PR 157).
+- Checks on main with PRs 175 and 176: oldsaves, update (with the voice parts), figjoin, dropin, hostleave, joinfight, festcoop, alpha ears, daybook, residents, speechtext, voices, festivals, ale, storeys, smelt, lamphorse, simshots, sculptform, crowd, crowdnear, greatraid, greattown, heskcrowd, heskstair, lands, landways, townkit: all pass (daybook passed alone, with a longer time limit).

@@ -1,3 +1,13 @@
+Brelm alpha 0.45.0: voices on the road
+
+- Townsfolk speak in their own recorded voices, and every town's people live a day of their own.
+- Shooting follows real shooters and real rounds: drop, drag, cover, ricochet and flinch, and gunshots made anew.
+- The Lamp-Horse: after the fourth fire, find Wendel's shed and build his lamp-oil motorcycle part by part.
+- Build up to three storeys, move what you have built, brew ale, and break down old gear.
+- More foes drawn in code, among them the sea's things, the horses and the Kulshedra, with scary voices of their own.
+- The Ash Plains, Rust Dunes and Dead Forest each look like a world of their own, and Saint Hesk's is crowded.
+- Your saves carry over.
+
 Brelm alpha 0.44.0: what walks in the dark
 
 - Every foe is drawn in code, with its own body, hide and gait.

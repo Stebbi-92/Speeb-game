@@ -118,6 +118,7 @@ static func build(w, k: String, n: Node3D, fb: StaticBody3D, rr: RandomNumberGen
 	mi.mesh = m.commit(WTownKit.mats(k))
 	mi.name = "Mark"
 	n.add_child(mi)
+	WTownDoors.hang_kit(n, m, k)
 	n.set_meta("windows", WTownKit.wins.duplicate())   # (as a kit house's: for the town to glaze and light)
 	WTownKit.built.append(mi)
 
@@ -201,7 +202,7 @@ static func cone(m: WTownKit.Mesher, N: int, r0: float, y0: float, r1: float, y1
 			m.quad(part, p, uv, -out)
 
 
-## A door in a wall: frame, threshold and the leaf standing open inward, in the wall's own frame (bs: along,
+## A door in a wall: frame, threshold and the leaf on its hinge (WTownDoors), in the wall's own frame (bs: along,
 ## up, out; c: the foot of the opening's middle on the wall's line). sty: the town's PLAIN style.
 static func door(m: WTownKit.Mesher, sty: Dictionary, bs: Basis, c: Vector3, rr: RandomNumberGenerator) -> void:
 	var xf := Transform3D(bs, c)
@@ -209,10 +210,8 @@ static func door(m: WTownKit.Mesher, sty: Dictionary, bs: Basis, c: Vector3, rr:
 	for sx in [-1.0, 1.0]:
 		m.cbox(xf * Transform3D(Basis(), Vector3(sx * (DOOR_W * 0.5 + 0.045), DOOR_H * 0.5, 0)), Vector3(0.12, DOOR_H, T + 0.04), 0.02, sty.door_post, rr.randf())
 	m.cbox(xf * Transform3D(Basis(), Vector3(0, 0.03, 0.06)), Vector3(DOOR_W + 0.3, 0.08, T + 0.2), 0.02, sty.threshold, rr.randf())
-	var hinge := Vector3(-DOOR_W * 0.5 + 0.02, 0, -T * 0.5 - 0.03)
-	var leaf := xf * Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.15), hinge) * Transform3D(Basis(), Vector3(0.5, 1.0, 0))
-	m.cbox(leaf, Vector3(1.0, 2.0, 0.06), 0.01, "door", rr.randf() * 0.3)
-	m.cbox(leaf * Transform3D(Basis(), Vector3(0.38, 0.05, 0.05)), Vector3(0.06, 0.12, 0.04), 0.01, "iron")
+	# (the leaf hangs on its own hinge, shut, and opens: WTownDoors)
+	m.leaf(xf * Transform3D(Basis(), Vector3(-DOOR_W * 0.5 + 0.02, 0, -T * 0.5 - 0.03)), Vector3(1.0, 2.0, 0.06), rr.randf() * 0.3)
 
 
 ## A window's lintel, sill, frame and shutters folded back, as the town's houses have them.
@@ -785,9 +784,7 @@ static func _dark_chapel(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.
 	m.cbox(Transform3D(Basis(), Vector3(cx, DOOR_H + 0.35, fz)), Vector3(DOOR_W + 0.7, 0.24, T + 0.08), 0.03, "beam", rr.randf())
 	for sx in [-1.0, 1.0]:
 		m.cbox(Transform3D(Basis(), Vector3(cx + sx * (DOOR_W * 0.5 + 0.2), (DOOR_H + 0.25) * 0.5, fz)), Vector3(0.14, DOOR_H + 0.25, T + 0.06), 0.02, "beam2", rr.randf())
-	var hinge := Vector3(cx - DOOR_W * 0.5 - 0.13, 0, fz - T * 0.5 - 0.03)
-	var leaf := Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.2), hinge) * Transform3D(Basis(), Vector3(0.6, 1.1, 0))
-	m.cbox(leaf, Vector3(1.2, 2.2, 0.07), 0.01, "door", rr.randf() * 0.3)
+	m.leaf(Transform3D(Basis(), Vector3(cx - DOOR_W * 0.5 - 0.13, 0, fz - T * 0.5 - 0.03)), Vector3(1.2, 2.2, 0.07), rr.randf() * 0.3, true, PI * 0.5 - 0.2)
 	m.cbox(Transform3D(Basis(), Vector3(cx, 0.03, fz + 0.08)), Vector3(DOOR_W + 0.6, 0.1, T + 0.3), 0.02, "quoin", rr.randf())
 	for spec in [[Vector3(cx + hw, 0, hd - T * 0.5), Vector3.FORWARD, Vector3.RIGHT], [Vector3(cx - hw, 0, -hd + T * 0.5), Vector3.BACK, Vector3.LEFT]]:
 		var al: Vector3 = spec[1]
@@ -1728,8 +1725,7 @@ static func _lashed_boats(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit
 	m.cbox(Transform3D(Basis(), dc + Vector3(0, 2.02, 0)), Vector3(1.2, 0.16, T + 0.06), 0.02, sty.door_lintel, rr.randf())
 	for sx in [-1.0, 1.0]:
 		m.cbox(Transform3D(Basis(), dc + Vector3(sx * 0.475, 0.975, 0)), Vector3(0.1, 1.95, T + 0.04), 0.02, "beam", rr.randf())
-	var leaf := Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.2), dc + Vector3(-0.42, 0, -T * 0.5 - 0.03)) * Transform3D(Basis(), Vector3(0.4, 0.95, 0))
-	m.cbox(leaf, Vector3(0.8, 1.9, 0.05), 0.01, "door", rr.randf() * 0.3)
+	m.leaf(Transform3D(Basis(), dc + Vector3(-0.42, 0, -T * 0.5 - 0.03)), Vector3(0.8, 1.9, 0.05), rr.randf() * 0.3, false, PI * 0.5 - 0.2)
 	# the cabin's roof: an upturned hull of its own, and its gables closed in planks
 	var rtop := deck + ch + 0.9
 	gable(m, Vector3((cx0 + cx1) * 0.5, 0, hz), LW * 0.5 + 0.35, cw + 0.35, deck + ch - 0.1, rtop, "beam", rr)

@@ -146,13 +146,18 @@ func _bx(pos: Vector3, size: Vector3, m: Material) -> MeshInstance3D:
 	return mi
 
 
-## The folk who live in a town, about their day: three at a far town or a shore town, five at the rest.
+## The folk who live in a town, about their day: its written residents (WDayBook.settle), and three nameless folk
+## at a far town or a shore town, five at the rest (two where the written already walk).
 ## c: the town's middle; r: its inner ward (Wasteland.ward_r).
 func place_folk(k: String, c: Vector3, r: float) -> void:
 	var s: Dictionary = WPlaces.SETTLEMENTS[k]
 	# First the people the town's buildings need, at their posts: an innkeeper, the stalls' keepers, a smith
 	w.day_book.settle(k, c)
-	for i in (3 if s.get("far", false) or s.has("shore") else 5):
+	# Where the town's written residents walk (WResidents), two of the nameless folk are enough to fill the gaps
+	var many := 3 if s.get("far", false) or s.has("shore") else 5
+	if w.day_book.residents_in(k) >= 5:
+		many = 2
+	for i in many:
 		var f := WTownsfolk.new().setup(w, c, r * 0.6, hash(k) + i * 101)
 		# Each with a day of their own: drawing water, buying at the stalls, sweeping, the fire, the inn yard
 		f.book = WDayBook.FOLK_ROLES[i % WDayBook.FOLK_ROLES.size()]

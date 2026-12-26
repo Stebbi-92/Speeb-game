@@ -203,6 +203,8 @@ func _process(delta: float) -> void:
 	# Dimmed with the daylight, so flakes do not glare white in the dark
 	var lit: float = clampf(float(w.sun.light_energy) / 1.45, 0.12, 1.0) if w.get("sun") else 1.0
 	var ac := Color(0.45, 0.4, 0.36, 0.7) if kind == "ashstorm" else Color(0.92, 0.94, 0.96, 0.8)
+	if kind == "ashstorm" and sand():
+		ac = Color(0.7, 0.42, 0.24, 0.75)   # in the Rust Dunes the storm is red sand
 	_ash.process_material.color = Color(ac.r * lit, ac.g * lit, ac.b * lit, ac.a)
 	_rain.process_material.color = Color(0.7 * lit, 0.75 * lit, 0.8 * lit, 0.5)
 	_ash.process_material.initial_velocity_min = 2.0 if kind == "ashstorm" else 1.0
@@ -228,8 +230,12 @@ func apply_env(env: Environment, night_k: float) -> void:
 		return
 	var spec: Dictionary = KINDS[kind]
 	var kk := k * (1.0 - 0.65 * inside)
+	# The dead trees break a storm's wind: under them it is half the haze (WLands)
+	var lands = w.get("lands")
+	if kind in ["ashstorm", "gale"] and lands != null and lands.land == "forest":
+		kk *= lerpf(1.0, 0.5, lands.forest_k)
 	env.fog_density = lerpf(env.fog_density, maxf(env.fog_density, float(spec.fog)), kk)
-	var tint := Color(0.42, 0.36, 0.3) if kind == "ashstorm" else (Color(0.62, 0.66, 0.7) if kind in ["frost", "rain", "gale"] else env.fog_light_color)
+	var tint := (Color(0.55, 0.33, 0.2) if sand() else Color(0.42, 0.36, 0.3)) if kind == "ashstorm" else (Color(0.62, 0.66, 0.7) if kind in ["frost", "rain", "gale"] else env.fog_light_color)
 	env.fog_light_color = env.fog_light_color.lerp(tint.lerp(Color(0.01, 0.01, 0.014), night_k), kk * 0.7)
 	env.ambient_light_energy *= lerpf(1.0, 0.7 if kind == "ashstorm" else 0.85, kk)
 
@@ -242,7 +248,7 @@ func hardship(at: Vector3) -> String:
 	match kind:
 		"ashstorm":
 			if not wn.covered and not w.power_is("ember"):
-				return "The ash chokes you.  Cover your face, or get under a roof."
+				return ("The sand" if sand() else "The ash") + " chokes you.  Cover your face, or get under a roof."
 		"frost":
 			if w.night and float(wn.warm) < (1.0 if w.power_k("ember") > 0.0 else 2.0) and not w.near_fire(at) and not w.power_is("ember"):
 				return "The frost bites.  Dress warm, or keep near a fire."
@@ -268,9 +274,15 @@ func _harm(at: Vector3, under: bool) -> void:
 func label(with_season := true) -> String:
 	var t := str(season().name) if with_season else ""
 	if kind != "clear" and k > 0.3:
-		var wk := str(KINDS[kind].name)
+		var wk := "Sand storm" if kind == "ashstorm" and sand() else str(KINDS[kind].name)
 		t = wk if t == "" else t + ",  " + wk.to_lower()
 	return t
+
+
+## Whether the storm here is of red sand: an ash storm, seen in the Rust Dunes (WLands).
+func sand() -> bool:
+	var lands = w.get("lands")
+	return lands != null and lands.land == "dunes"
 
 
 ## Whether there is a roof (or anything solid) over this spot: a hut keeps the weather off.

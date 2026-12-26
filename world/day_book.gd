@@ -49,7 +49,26 @@ const TRADES := {
 	"drinker": [[9.0, "about", ""], [12.0, "yard", "drink"], [14.0, "about", ""], ["dusk", "yard", "drink"], [1.0, "home", ""]],
 	"child": [[6.0, "fire", "sit"], [10.0, "about", ""], [12.0, "home", ""], [13.0, "about", ""], ["dusk", "home", ""]],
 	"buyer": [[6.0, "about", ""], [8.0, "stall", "browse"], [10.0, "about", ""], [13.0, "stall", "browse"], [15.0, "about", ""], ["dusk", "inn", "drink"], [22.0, "home", ""]],
+	# The written residents' trades (bible: the day books' rolls; WResidents.trade_of). Three more places: gate (just
+	# inside a gate, looking out), edge (outside the wall by a gate: the pans, the pits, the graves, the herds, the
+	# carts), craft (at the side of the gate road within: the pans and vats, the wheel, the rope).
+	"digger": [[4.0, "edge", "dig"], [12.0, "edge", "sit"], [13.0, "edge", "dig"], ["dusk-1", "fire", "warm"], [21.0, "home", ""]],
+	"watch": [[6.0, "gate", "watch"], [12.0, "fire", "talk"], [13.0, "gate", "watch"], ["dusk", "home", ""]],
+	"nightwatch": [[7.0, "home", ""], [14.0, "about", ""], [16.0, "inn", "drink"], ["dusk", "gate", "watch"]],
+	"nightcraft": [[7.0, "home", ""], [14.0, "about", ""], ["dusk", "craft", "stir"]],
+	"drawer": [[5.0, "well", "draw"], [12.0, "fire", "talk"], [13.0, "well", "draw"], ["dusk", "inn", "drink"], [22.0, "home", ""]],
+	"boiler": [[4.0, "craft", "stir"], [12.0, "fire", "talk"], [13.0, "craft", "stir"], ["dusk", "fire", "warm"], [21.0, "home", ""]],
+	"stoker": [[5.0, "craft", "carry"], [12.0, "fire", "talk"], [13.0, "craft", "carry"], ["dusk", "fire", "warm"], [21.0, "home", ""]],
+	"maker": [[7.0, "craft", "tend"], [12.0, "yard", "talk"], [13.0, "craft", "tend"], ["dusk", "fire", "warm"], [22.0, "home", ""]],
+	"carter": [[4.0, "edge", "carry"], [9.0, "about", "carry"], [12.0, "inn", "drink"], [13.0, "edge", "carry"], ["dusk", "inn", "drink"], [22.0, "home", ""]],
+	"cook": [[3.0, "fire", "stir"], [9.0, "about", "carry"], [11.0, "fire", "stir"], [14.0, "about", ""], [17.0, "fire", "stir"], ["dusk", "yard", "talk"], [21.0, "home", ""]],
+	"mourner": [[5.0, "edge", "pray"], [12.0, "fire", "talk"], [13.0, "edge", "dig"], ["dusk-1", "fire", "pray"], ["dusk+1", "fire", "warm"], [22.0, "home", ""]],
+	"forager": [[5.0, "edge", "browse"], [12.0, "edge", "sit"], [13.0, "edge", "carry"], ["dusk-1", "fire", "warm"], [21.0, "home", ""]],
+	"lamp": [[6.0, "about", ""], [12.0, "fire", "talk"], [13.0, "about", ""], ["dusk", "gate", "warm"], ["dusk+1", "fire", "warm"], [23.0, "home", ""]],
 }
+
+## The trades whose post is the gate: they stand to it in rain and ash (the watch doubles in a storm).
+const GATE_KEEPS := ["watch", "nightwatch", "lamp"]
 
 ## The roles the folk of a town take, in turn (WTownPeople.place_folk): the first is the first walker's.
 const FOLK_ROLES := ["water", "buyer", "sweeper", "elder", "drinker"]
@@ -61,12 +80,15 @@ const NO_TABLE := ["odile", "ronja", "hob", "kestrel", "ketil", "nell", "solveig
 ## The named people who keep an inn, and so stand at its counter, not in its yard.
 const INNKEEPERS := ["margery"]
 ## What the named people do at their post, by their role: by day, and in the evening.
+## When a resident's post is taken: the day they keep instead.
+const NO_POST := {"inns": "cook", "stalls": "buyer", "smithies": "maker"}
 const NAMED_ACTS := {"trader": ["tend", "talk"], "oilwright": ["tend", "talk"], "quartermaster": ["tend", "talk"],
 	"healer": ["tend", "pray"], "smith": ["hammer", "talk"], "elder": ["talk", "warm"], "gravekeeper": ["watch", "pray"],
 	"warden": ["watch", "watch"], "scout": ["watch", "watch"], "archivist": ["tend", "tend"], "captain": ["watch", "watch"]}
 
 var spots := {}   ## each town's places as built: k -> {c, inns, stalls, smithies, wells, doors}
 var keepers: Array = []   ## the folk given a post (for the tests)
+var residents: Array = []   ## the written residents put in their towns (WResidents)
 var _named_t := 0.0
 
 
@@ -104,7 +126,8 @@ func hour_of(h) -> float:
 		var s: String = h
 		var base: float = w.weather.dawn() if s.begins_with("dawn") else w.weather.dusk()
 		var plus := s.find("+")
-		return base + (float(s.substr(plus + 1)) if plus >= 0 else 0.0)
+		var less := s.find("-")
+		return base + (float(s.substr(plus + 1)) if plus >= 0 else (-float(s.substr(less + 1)) if less >= 0 else 0.0))
 	return float(h)
 
 
@@ -129,20 +152,33 @@ func block(trade: String, h: float, kind := "clear") -> Array:
 	if best_h == -INF:
 		best = last   # before the first hour of the day: still the last block of the night before
 	var out := [str(best[1]), str(best[2])]
-	if kind in ["rain", "ashstorm"] and out[0] in ["about", "fire", "well", "stall", "yard"]:
-		out = ["inn", "drink"] if trade in ["drinker", "stallkeeper", "smith", "buyer"] else ["home", ""]
+	if kind in ["rain", "ashstorm"] and out[0] in ["about", "fire", "well", "stall", "yard", "edge", "craft", "gate"] \
+			and not (out[0] == "gate" and trade in GATE_KEEPS):
+		out = ["inn", "drink"] if trade in ["drinker", "stallkeeper", "smith", "buyer", "carter", "digger", "forager"] else ["home", ""]
 	return out
 
 
 # ------------------------------------------------------------------ a town's people
 
 ## Once a town is built: the innkeepers behind their counters, the stalls' keepers, the smith, and the named
-## innkeepers moved in behind the counter (Margery kept the yard). Called from WTownPeople.place_folk.
+## innkeepers moved in behind the counter (Margery kept the yard); then the town's written residents (WResidents)
+## at their trades' days. A resident whose trade has a post (Joss at Cinderwick's inn, Hugh at its forge) takes it
+## in place of a nameless keeper. Called from WTownPeople.place_folk. (Saint Hesk's people are WCity's.)
 func settle(k: String, c: Vector3) -> void:
 	var t := _town(k)
 	t.c = c
 	var s: Dictionary = WPlaces.SETTLEMENTS[k]
 	var n := 0
+	# The written residents, by the post their trade wants (or none)
+	var want := {"inns": [], "stalls": [], "smithies": []}
+	var loose: Array = []
+	if not s.get("city", false):
+		for r in WResidents.for_town(k):
+			var tr: Array = WResidents.trade_of(r)
+			if tr[1] != "":
+				want[tr[1]].append(r)
+			else:
+				loose.append([r, tr[0]])
 	# A named innkeeper takes the first inn's counter; every other inn gets a keeper of its own
 	var named_inn := ""
 	for pid in INNKEEPERS:
@@ -157,7 +193,7 @@ func settle(k: String, c: Vector3) -> void:
 			inn.taken = true
 			named_inn = ""
 			continue
-		_keeper(k, "innkeeper", inn, n)
+		_keeper(k, "innkeeper", inn, n, [], want.inns.pop_front() if not want.inns.is_empty() else {})
 		n += 1
 	# The stalls: a keeper behind each, while the market is open (a city's market has hawkers too)
 	var j := 0
@@ -167,21 +203,38 @@ func settle(k: String, c: Vector3) -> void:
 			# The market's hawkers cry their wares from behind their own stalls, not loose among the buyers
 			var cl: Array = WCity.CALLS
 			cries = [cl[(j * 3) % cl.size()], cl[(j * 3 + 1) % cl.size()], cl[(j * 3 + 2) % cl.size()]]
-		_keeper(k, "stallkeeper", st, n, cries)
+		_keeper(k, "stallkeeper", st, n, cries, want.stalls.pop_front() if not want.stalls.is_empty() else {})
 		n += 1
 		j += 1
-	# A smith at the forge, where the town has no named smith of its own
+	# A smith at the forge, where the town has no named smith of its own (a written smith works it either way)
 	var smiths := WPlaces.PEOPLE.values().filter(func(p): return str(p.at) == k and str(p.get("role", "")) == "smith" and not p.get("city", false))
-	if smiths.is_empty() or s.get("city", false):
-		for sm in t.smithies:
+	for sm in t.smithies:
+		if not want.smithies.is_empty():
+			_keeper(k, "smith", sm, n, [], want.smithies.pop_front())
+			n += 1
+		elif smiths.is_empty() or s.get("city", false):
 			_keeper(k, "smith", sm, n)
 			n += 1
+	# Those whose post was taken keep a day near it; then everyone else, about their trade's day
+	for kind in want:
+		for r in want[kind]:
+			loose.append([r, NO_POST[kind]])
+	for rl in loose:
+		_resident(k, rl[0], rl[1], n)
+		n += 1
 
 
-## A townsperson given a post and a day of their trade.
-func _keeper(k: String, trade: String, post: Dictionary, i: int, cries: Array = []) -> WTownsfolk:
+## The written residents put in town k so far (for WTownPeople, which brings fewer nameless folk where there are some).
+func residents_in(k: String) -> int:
+	return residents.filter(func(f): return is_instance_valid(f) and str(f.get_meta("town_key", "")) == k).size()
+
+
+## A townsperson given a post and a day of their trade; one of the written (r) where one works it.
+func _keeper(k: String, trade: String, post: Dictionary, i: int, cries: Array = [], r := {}) -> WTownsfolk:
 	var c: Vector3 = _town(k).c
 	var f := WTownsfolk.new().setup(w, c, 6.0, hash([k, trade, i]))
+	if not r.is_empty():
+		WResidents.dress(f, r)
 	f.book = trade
 	f.calls = cries
 	f.post = post
@@ -191,6 +244,27 @@ func _keeper(k: String, trade: String, post: Dictionary, i: int, cries: Array = 
 	f.global_position = post.stand
 	f.rotation.y = float(post.face)
 	keepers.append(f)
+	if not r.is_empty():
+		f.set_meta("town_key", k)
+		residents.append(f)
+	return f
+
+
+## One of the written residents with no post: in town, about their trade's day from the first look at the clock.
+func _resident(k: String, r: Dictionary, trade: String, i: int) -> WTownsfolk:
+	var c: Vector3 = _town(k).c
+	var rr: float = w.ward_r(k) if w.has_method("ward_r") else 20.0
+	var f := WTownsfolk.new().setup(w, c, rr * 0.6, hash([k, str(r.id)]))
+	WResidents.dress(f, r)
+	f.book = trade
+	f.town_c = c
+	w.add_child(f)
+	var a := float(posmod(str(r.id).hash(), 628)) / 100.0
+	var at := c + Vector3(cos(a), 0, sin(a)) * rr * (0.2 + 0.15 * float(i % 3))
+	at.y = w.terrain.height_at(at.x, at.z)
+	f.global_position = at
+	f.set_meta("town_key", k)
+	residents.append(f)
 	return f
 
 
@@ -219,6 +293,47 @@ func nearest(k: String, kind: String, p: Vector3) -> Dictionary:
 			bd = d
 			best = q
 	return best
+
+
+## A spot for the places the written residents' days add (WTownsfolk._spot_for asks here for any place it does not
+## know): {stand, face, way}, or {} to walk about. Each person keeps their own spot (drawn from who), so the watch
+## stand on both sides of a gate and the diggers spread along the pans. The gates are north and south of the
+## middle at the ward's edge (WTownBuild); the gate road between them is kept clear of houses.
+## gate: just inside a gate, looking out. edge: outside the wall by a gate (the pans, the pits, the graves, the herds),
+## reached through it. craft: at the side of the gate road within (the pans and vats, the wheel, the rope).
+func place_spot(k: String, p: String, who: String) -> Dictionary:
+	if k == "" or not WPlaces.SETTLEMENTS.has(k) or not p in ["gate", "edge", "craft"]:
+		return {}
+	var c: Vector3 = _town(k).c
+	var r: float = w.ward_r(k)
+	var h := absi(who.hash())
+	var g := 1.0 if h % 2 == 0 else -1.0   # which gate: south (+Z) or north
+	var side := 1.0 if (h / 2) % 2 == 0 else -1.0
+	var u := float((h / 4) % 1000) / 1000.0
+	match p:
+		"gate":
+			var at := c + Vector3(side * (1.2 + u * 0.8), 0, g * (r - 2.2 - u))
+			at.y = w.terrain.height_at(at.x, at.z)
+			return {"stand": at, "face": 0.0 if g > 0.0 else PI}
+		"craft":
+			var at := c + Vector3(side * (1.3 + u * 0.6), 0, g * r * (0.5 + 0.3 * float((h / 7) % 5) / 4.0))
+			at.y = w.terrain.height_at(at.x, at.z)
+			return {"stand": at, "face": -side * PI * 0.5}
+		"edge":
+			# Outside, off the road to one side; by the other gate where this one looks onto the sea
+			for tries in 2:
+				var gg := g if tries == 0 else -g
+				var at := c + Vector3(side * (3.0 + u * 6.0), 0, gg * (r + 4.0 + float((h / 7) % 6)))
+				at.y = w.terrain.height_at(at.x, at.z)
+				if at.y < WIsles.SEA_Y + 1.5:
+					continue
+				var inside := c + Vector3(0, 0, gg * (r - 3.0))
+				var outside := c + Vector3(0, 0, gg * (r + 3.0))
+				inside.y = w.terrain.height_at(inside.x, inside.z)
+				outside.y = w.terrain.height_at(outside.x, outside.z)
+				return {"stand": at, "face": atan2(-side, 0.0) + float((h / 11) % 5 - 2) * 0.4, "way": [inside, outside]}
+			return place_spot(k, "craft", who)
+	return {}
 
 
 ## The door nearest p in town k, as [outside, inside], or [] if none is known.

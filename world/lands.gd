@@ -1,0 +1,477 @@
+class_name WLands
+extends Node3D
+## Each land its own world (overhaul Phase 2, Stefan, 25 December: "the player should be in a completely
+## different environment when he enters another biome"). WAir gives each land its haze; this gives it its sky
+## and light (the art bible's palette by land), its signature sight, the character of its wind, and the one way
+## it changes how it is played. The lands a new player meets before the third beacon come first:
+##   The Ash Plains: clear blue sky over warm grey ash; ash devils walk the plain on fair days, and one stepped
+##     into drops what the wind carried.
+##   The Rust Dunes: a pale hard sky and a white sun; sand smokes off the crests in the wind; the sand is soft off
+##     the roads, slowest uphill, so a pilgrim keeps to the roads or rides; an ash storm here is a sand storm.
+##   The Dead Forest: a hazy teal sky and a dim green sun; light falls in shafts between the trees; the trees
+##     swallow sound, so a shot here wakes foes half as far off, and the wind is hushed.
+## The other lands take their sky and light from the bible's table already; their sights and ways follow in the
+## Phase 3 and 4 updates.
+## Frame cost: everything that searches the land runs twice a second; each frame only eases a few numbers, moves
+## at most three ash devils and turns at most fourteen flat cards.
+
+## The day sky and light of each land: overhead, the horizon, the sun's colour, its strength, the sky's light on
+## the ground, and the exposure (the Salt Flats set down, as the bible asks). Dawn, dusk and night lay over this.
+## The overhead colours keep the 0.41 sky's depth: each is the bible's sky hue scaled as the Ash Plains' is.
+const SKY := {
+	"ash": {"top": Color(0.27, 0.44, 0.72), "hor": Color(0.8, 0.7, 0.57), "sun": Color(1.0, 0.86, 0.68), "sun_k": 1.0, "amb": 1.0, "exp": 1.0},
+	"dunes": {"top": Color(0.34, 0.5, 0.76), "hor": Color(0.9, 0.7, 0.52), "sun": Color(1.0, 0.94, 0.82), "sun_k": 1.12, "amb": 1.06, "exp": 0.96},
+	"forest": {"top": Color(0.31, 0.45, 0.55), "hor": Color(0.56, 0.64, 0.58), "sun": Color(0.93, 0.93, 0.74), "sun_k": 0.8, "amb": 0.72, "exp": 1.05},
+	"salt": {"top": Color(0.16, 0.3, 0.68), "hor": Color(0.86, 0.88, 0.9), "sun": Color(1.0, 0.97, 0.9), "sun_k": 1.05, "amb": 1.1, "exp": 0.72},
+	"marsh": {"top": Color(0.44, 0.44, 0.36), "hor": Color(0.64, 0.62, 0.5), "sun": Color(0.95, 0.9, 0.66), "sun_k": 0.8, "amb": 0.9, "exp": 1.0},
+	"basalt": {"top": Color(0.3, 0.35, 0.66), "hor": Color(0.58, 0.52, 0.6), "sun": Color(1.0, 0.84, 0.66), "sun_k": 1.0, "amb": 0.9, "exp": 1.0},
+}
+## How the wind sounds in each land: [loudness, pitch]. Open and hissing on the dunes, hushed under the trees.
+const WIND := {"ash": [1.0, 1.0], "dunes": [1.35, 1.06], "forest": [0.45, 0.82], "salt": [1.1, 1.0], "marsh": [0.8, 0.92], "basalt": [1.2, 0.96]}
+## The land's way, told once when a pilgrim first comes into it (after the land's own words, see Wasteland).
+const WAY := {
+	"ash": "On fair days ash devils walk the plain. Step into one, and the wind drops what it carried.",
+	"dunes": "Off the roads the sand is soft and slow, worst uphill. Keep to the roads, or ride.",
+	"forest": "The trees swallow sound. A shot here carries half as far.",
+}
+const HUSH := 0.5          ## how far a loud thing carries in the Dead Forest, against the open
+const SOFT := 0.84         ## a walker's pace off the road in the Rust Dunes, on the flat
+const SOFT_UP := 0.62      ## and straight up a dune's face
+const DEVIL_CELL := 260.0  ## the plain is cut in squares; each may raise an ash devil in each turn of the wind
+const DEVIL_TURN := 100.0  ## seconds of the day's clock in each turn
+const DEVIL_MAX := 3
+const DEVIL_R := 3.2       ## a pilgrim this near a devil's foot is in it
+const SHAFTS := 14
+const PLUMES := 6
+
+var w
+var land := ""                ## the land underfoot ("" in a hall, at sea or on a far shore)
+var top := Color(0.27, 0.44, 0.72)
+var hor := Color(0.8, 0.7, 0.57)
+var sun_col := Color(1.0, 0.86, 0.68)
+var sun_k := 1.0
+var amb := 1.0
+var expo := 1.0
+var wind_k := 1.0
+var wind_pitch := 1.0
+var soft := 1.0               ## the dunes' drag on a walker's pace just now (1 = none)
+var forest_k := 0.0           ## how far into the Dead Forest the pilgrim stands, 0 to 1
+var dunes_k := 0.0
+var ash_k := 0.0
+var devils: Array = []        ## the ash devils near: {id, a (start), d (way), v (speed), t0, life}
+var _want := {}
+var _t := 0.0
+var _devil_mesh: Array = []   ## MeshInstance3D, one for each devil shown
+var _devil_mat: ShaderMaterial
+var _shafts: MultiMeshInstance3D
+var _shaft_at := Vector3.INF  ## where the shafts were last laid about
+var _shaft_a := PackedFloat32Array()
+var _plumes: MultiMeshInstance3D
+var _plume_at := Vector3.INF
+var _plume_a := PackedFloat32Array()
+var _plume_want := 0.0
+var _met := {}                ## devils this pilgrim has stood in (each gives once)
+
+
+func setup(world) -> WLands:
+	w = world
+	return self
+
+
+func _ready() -> void:
+	_want = SKY.ash.duplicate()
+	if Net.dedicated:
+		return
+	var noise := NoiseTexture2D.new()
+	noise.width = 128
+	noise.height = 128
+	noise.seamless = true
+	var fn := FastNoiseLite.new()
+	fn.frequency = 0.035
+	fn.fractal_octaves = 3
+	noise.noise = fn
+	_devil_mat = ShaderMaterial.new()
+	_devil_mat.shader = load("res://world/ash_devil.gdshader")
+	_devil_mat.set_shader_parameter("noise", noise)
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 6.0
+	cyl.bottom_radius = 1.2
+	cyl.height = 30.0
+	cyl.radial_segments = 14
+	cyl.rings = 6
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	for i in DEVIL_MAX:
+		var mi := MeshInstance3D.new()
+		mi.mesh = cyl
+		mi.material_override = _devil_mat.duplicate()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visible = false
+		add_child(mi)
+		_devil_mesh.append(mi)
+	_shafts = _cards(SHAFTS, Color(1.0, 0.95, 0.78), 0.0, 0.0, 0.2, noise)
+	(_shafts.material_override as ShaderMaterial).set_shader_parameter("sky_fade", 1.0)
+	_shaft_a.resize(SHAFTS)
+	_shaft_a.fill(0.0)
+	_plumes = _cards(PLUMES, Color(0.84, 0.6, 0.42), 0.9, 1.0, 0.45, noise)
+	_plume_a.resize(PLUMES)
+	_plume_a.fill(0.0)
+
+
+## A set of flat cards that turn about their own length to face the eye (world/land_veil.gdshader).
+func _cards(n: int, c: Color, scroll: float, grain: float, thick: float, noise: Texture2D) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = QuadMesh.new()
+	mm.instance_count = n
+	for i in n:
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(0.001, 0.001, 0.001)), Vector3(0, -1000, 0)))
+		mm.set_instance_color(i, Color(1, 1, 1, 0))
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://world/land_veil.gdshader")
+	mat.set_shader_parameter("tint", c)
+	mat.set_shader_parameter("scroll", scroll)
+	mat.set_shader_parameter("grain", grain)
+	mat.set_shader_parameter("thick", thick)
+	mat.set_shader_parameter("noise", noise)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The cards are laid about the pilgrim: never let the engine cull them by a box drawn before they moved
+	mi.custom_aabb = AABB(Vector3(-4000, -500, -4000), Vector3(8000, 1500, 8000))
+	mi.visible = false
+	add_child(mi)
+	return mi
+
+
+## Seconds of the day's clock since the world began: the same on every machine, so a friend sees the same devils.
+func clock_s() -> float:
+	return (float(w.day) * 24.0 + float(w.clock)) * float(Wasteland.DAY_SECONDS) / 24.0
+
+
+func _process(delta: float) -> void:
+	if w == null or w.player == null or w.terrain == null:
+		return
+	var p: Vector3 = w.player.global_position
+	_t -= delta
+	if _t <= 0.0:
+		_t = 0.5
+		_survey(p)
+	var e := minf(1.0, delta * 0.6)
+	top = top.lerp(_want.top, e)
+	hor = hor.lerp(_want.hor, e)
+	sun_col = sun_col.lerp(_want.sun, e)
+	sun_k = lerpf(sun_k, float(_want.sun_k), e)
+	amb = lerpf(amb, float(_want.amb), e)
+	expo = lerpf(expo, float(_want.exp), e)
+	wind_k = lerpf(wind_k, float(_want.wind[0]), e)
+	wind_pitch = lerpf(wind_pitch, float(_want.wind[1]), e)
+	if Net.dedicated:
+		return
+	_devils_tick(p, delta)
+	_shafts_tick(delta)
+	_plumes_tick(delta)
+
+
+## Twice a second: which land holds sway here, and the sky, light and wind it wants; the dunes' drag; the devils near.
+func _survey(p: Vector3) -> void:
+	var under: bool = w.hall != null and w.hall.inside(p)
+	var bn: String = "" if under else str(w.land_at(p))
+	land = bn if SKY.has(bn) else ""
+	var wts: PackedFloat32Array = w.terrain.weights(p.x, p.z)
+	var want := {"top": Color(0, 0, 0), "hor": Color(0, 0, 0), "sun": Color(0, 0, 0), "sun_k": 0.0, "amb": 0.0, "exp": 0.0, "wind": [0.0, 0.0]}
+	if land == "":
+		want = SKY.ash.duplicate()
+		want.wind = [1.0 if not under else 0.2, 1.0]
+		forest_k = 0.0
+		dunes_k = 0.0
+		ash_k = 0.0
+	else:
+		for i in 6:
+			var b: String = WTerrain.BIOMES[i]
+			var s: Dictionary = SKY[b]
+			var k := wts[i]
+			want.top += s.top * k
+			want.hor += s.hor * k
+			want.sun += s.sun * k
+			want.sun_k += float(s.sun_k) * k
+			want.amb += float(s.amb) * k
+			want.exp += float(s.exp) * k
+			want.wind[0] += float(WIND[b][0]) * k
+			want.wind[1] += float(WIND[b][1]) * k
+		forest_k = wts[3]
+		dunes_k = wts[1]
+		ash_k = wts[0]
+	# A town's walls and roofs keep the wind off whatever the land
+	if w.settlement_at(p, 0.0) != "":
+		want.wind[0] = minf(float(want.wind[0]), 1.0)
+		forest_k *= 0.5
+	_want = want
+	soft = _soft_here(p)
+	w.player.land_slow = soft
+	_devils_near(p)
+	if not Net.dedicated:
+		_lay_shafts(p)
+		_lay_plumes(p)
+
+
+# ------------------------------------------------------------------ the dunes: soft sand
+
+## A walker's pace off the road in the Rust Dunes: soft sand drags, and a dune's face drags hardest going up.
+## Roads, towns, camps, a cat's broad paws and home's gentle ground are spared.
+func _soft_here(p: Vector3) -> float:
+	var pl = w.player
+	if land != "dunes" or pl.mount != null or pl.vessel != null or w.gentle_at(p) or w.settlement_at(p, 4.0) != "" or w.base_at(p, 0.0) >= 0:
+		return 1.0
+	var road: float = w.terrain.road_at(p.x, p.z)
+	if road > 0.5:
+		return 1.0
+	var k := SOFT
+	var v := Vector2(pl.velocity.x, pl.velocity.z)
+	if v.length() > 0.5:
+		var n: Vector3 = w.terrain.normal_at(p.x, p.z)
+		# How steeply the way goes up: the ground's slope along the step, 0 on the flat or downhill
+		var up := clampf(-(n.x * v.x + n.z * v.y) / v.length() / maxf(n.y, 0.2) / 0.45, 0.0, 1.0)
+		k = lerpf(SOFT, SOFT_UP, up)
+	return lerpf(k, 1.0, road * 2.0)
+
+
+# ------------------------------------------------------------------ the forest: hushed
+
+## How far a loud thing carries from here, against the open: the Dead Forest swallows sound.
+func hush_at(at: Vector3) -> float:
+	if w.terrain == null:
+		return 1.0
+	var wts: PackedFloat32Array = w.terrain.weights(at.x, at.z)
+	return lerpf(1.0, HUSH, smoothstep(0.4, 0.85, wts[3]))
+
+
+# ------------------------------------------------------------------ the plains: ash devils
+
+## Whether the hour and the weather raise ash devils at all: fair days only, from mid-morning to late afternoon.
+func devil_weather() -> bool:
+	var hr := float(w.clock)
+	if hr < float(w.weather.dawn()) + 3.0 or hr > float(w.weather.dusk()) - 3.0:
+		return false
+	return w.weather.kind in ["clear", "gale"] or float(w.weather.k) < 0.3
+
+
+## The devils near p, worked out from the world and the clock alone: each square of the plain may raise one in each
+## turn of the wind. The same on every machine.
+func _devils_near(p: Vector3) -> void:
+	devils.clear()
+	if not devil_weather():
+		return
+	var now := clock_s()
+	var turn := int(floor(now / DEVIL_TURN))
+	var ci := int(floor(p.x / DEVIL_CELL))
+	var cj := int(floor(p.z / DEVIL_CELL))
+	var found: Array = []
+	for t in [turn - 1, turn]:
+		for j in range(cj - 2, cj + 3):
+			for i in range(ci - 2, ci + 3):
+				var d := devil_of(i, j, t, now)
+				if not d.is_empty():
+					found.append(d)
+	found.sort_custom(func(a, b): return _devil_pos(a, now).distance_squared_to(Vector2(p.x, p.z)) < _devil_pos(b, now).distance_squared_to(Vector2(p.x, p.z)))
+	devils = found.slice(0, DEVIL_MAX)
+
+
+## The devil a square raises in a turn, if any and if it walks now: {} otherwise.
+func devil_of(i: int, j: int, t: int, now: float) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([int(w.world_seed), i, j, t, "devil"])
+	if r.randf() > 0.32:
+		return {}
+	var t0 := t * DEVIL_TURN + r.randf() * DEVIL_TURN * 0.4
+	var life := r.randf_range(45.0, 75.0)
+	if now < t0 or now > t0 + life:
+		return {}
+	var a := Vector2((i + r.randf()) * DEVIL_CELL, (j + r.randf()) * DEVIL_CELL)
+	var ang := r.randf() * TAU
+	var d := {"id": "%d_%d_%d" % [i, j, t], "a": a, "d": Vector2(cos(ang), sin(ang)), "v": r.randf_range(2.5, 5.0), "t0": t0, "life": life}
+	# Only where the plain is open: well inside the Ash Plains, on dry level ground, clear of towns and camps
+	var at := _devil_pos(d, now)
+	var wts: PackedFloat32Array = w.terrain.weights(at.x, at.y)
+	if wts[0] < 0.7 or w.terrain.is_water(at.x, at.y, 2.0) or w.terrain.road_at(at.x, at.y) > 0.3:
+		return {}
+	var g := Vector3(at.x, 0, at.y)
+	if w.settlement_at(g, 40.0) != "" or w.base_at(g, 20.0) >= 0:
+		return {}
+	return d
+
+
+func _devil_pos(d: Dictionary, now: float) -> Vector2:
+	return d.a + d.d * float(d.v) * (now - float(d.t0))
+
+
+## How strong a devil stands at a moment: it rises, walks, and falls apart.
+func _devil_k(d: Dictionary, now: float) -> float:
+	var age := now - float(d.t0)
+	return clampf(age / 8.0, 0.0, 1.0) * clampf((float(d.life) - age) / 8.0, 0.0, 1.0)
+
+
+func _devils_tick(p: Vector3, _delta: float) -> void:
+	var now := clock_s()
+	var lit: float = clampf(float(w.sun.light_energy) / 1.45, 0.15, 1.0) if w.get("sun") else 1.0
+	for k in DEVIL_MAX:
+		var mi: MeshInstance3D = _devil_mesh[k]
+		if k >= devils.size():
+			mi.visible = false
+			continue
+		var d: Dictionary = devils[k]
+		var at := _devil_pos(d, now)
+		var s := _devil_k(d, now)
+		mi.visible = s > 0.01
+		if not mi.visible:
+			continue
+		mi.global_position = Vector3(at.x, w.terrain.height_at(at.x, at.y) + 14.0, at.y)
+		if s > 0.5 and Vector2(p.x, p.z).distance_to(at) < 120.0 and not w.flags.has("devil_told_" + str(Net.me())):
+			w.flags["devil_told_" + str(Net.me())] = true
+			w.hud.notify("An ash devil walks the plain. " + str(WAY.ash).get_slice(". ", 1))
+		var m: ShaderMaterial = mi.material_override
+		m.set_shader_parameter("strength", s)
+		m.set_shader_parameter("lit", lit)
+		m.set_shader_parameter("spin", 0.7 + float(d.v) * 0.12)
+		# Stood in: the ash stings, and the wind drops what it carried (once for each devil)
+		if s > 0.4 and Vector2(p.x, p.z).distance_to(at) < DEVIL_R and not _met.has(d.id) and not w.downed:
+			_met[d.id] = true
+			_caught(d)
+
+
+## A pilgrim caught in an ash devil: a sting of ash, a stagger of breath, and a little of what the wind had picked up.
+func _caught(d: Dictionary) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([str(d.id), Net.me()])
+	var roll := r.randf()
+	var got: Array = [["scrap", r.randi_range(1, 2)]] if roll < 0.55 else ([["coin", r.randi_range(1, 3)]] if roll < 0.8 else [["matches", 1]])
+	w.give(got)
+	w.player.stamina = maxf(0.0, w.player.stamina - 12.0)
+	w.player.shake(0.15)
+	w.sfx("whoosh", -6)
+	w.hud.notify("The ash devil whirls about you, and drops what it carried: %s." % _named(got))
+	if _met.size() > 200:
+		_met.clear()
+
+
+static func _named(got: Array) -> String:
+	var it: Array = got[0]
+	return "%d %s" % [int(it[1]), Items.iname(str(it[0])).to_lower()] if int(it[1]) > 1 else Items.iname(str(it[0])).to_lower()
+
+
+# ------------------------------------------------------------------ the forest: shafts of light
+
+## Lays the shafts of light about the pilgrim in the Dead Forest: re-laid as one walks on, the far ones first.
+func _lay_shafts(p: Vector3) -> void:
+	var on := forest_k > 0.5 and land == "forest"
+	_shafts.visible = on or _shaft_a[0] > 0.01
+	if not on:
+		return
+	if _shaft_at != Vector3.INF and Vector2(p.x, p.z).distance_to(Vector2(_shaft_at.x, _shaft_at.z)) < 14.0:
+		return
+	_shaft_at = p
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([int(p.x / 14.0), int(p.z / 14.0), "shafts"])
+	var mm := _shafts.multimesh
+	# The way the light comes from: down from the sun, leaning as it leans
+	var to_sun: Vector3 = w.sun.global_transform.basis.z if w.get("sun") else Vector3.UP
+	if to_sun.y < 0.25:
+		to_sun = (to_sun + Vector3(0, 0.25 - to_sun.y, 0)).normalized()
+	for i in SHAFTS:
+		var ang := r.randf() * TAU
+		var dist := r.randf_range(5.0, 24.0)
+		var at := Vector3(p.x + cos(ang) * dist, 0, p.z + sin(ang) * dist)
+		at.y = w.terrain.height_at(at.x, at.z)
+		var length := r.randf_range(7.0, 12.0)
+		var width := r.randf_range(0.4, 1.2)
+		var mid := at + to_sun * length * 0.5
+		var b := Basis(Vector3.RIGHT * width, to_sun * length, Vector3.FORWARD)
+		mm.set_instance_transform(i, Transform3D(b, mid))
+		_shaft_a[i] = 0.0   # each new shaft fades in where it now falls
+
+
+func _shafts_tick(delta: float) -> void:
+	if not _shafts.visible:
+		return
+	# Strongest at midday on a fair day; gone at night, in rain and storm, and indoors
+	var day: float = clampf(float(w.sun.light_energy) / 1.45, 0.0, 1.0) if w.get("sun") else 0.0
+	var fair: float = 1.0 - float(w.weather.k) * (0.0 if w.weather.kind == "clear" else 0.9)
+	# A low sun lays its light along the ground, not down through the trees: the shafts are a high sun's
+	var high: float = smoothstep(0.45, 0.75, (w.sun.global_transform.basis.z as Vector3).y) if w.get("sun") else 0.0
+	var want := smoothstep(0.5, 0.9, forest_k) * day * high * fair * (1.0 - float(w.weather.inside)) * (1.0 if land == "forest" else 0.0)
+	var mm := _shafts.multimesh
+	for i in SHAFTS:
+		_shaft_a[i] = move_toward(_shaft_a[i], want * (0.55 + 0.45 * float((i * 7) % 5) / 4.0), delta * 0.35)
+		mm.set_instance_color(i, Color(1, 1, 1, _shaft_a[i]))
+	if _shaft_a[0] <= 0.0 and want <= 0.0:
+		_shafts.visible = false
+
+
+# ------------------------------------------------------------------ the dunes: sand off the crests
+
+## Finds the crests up-wind and about the pilgrim in the Rust Dunes, and lays a plume of blown sand on each.
+func _lay_plumes(p: Vector3) -> void:
+	var wind: float = w.sea.wind if w.get("sea") and w.sea else 0.5
+	_plume_want = smoothstep(0.25, 0.7, dunes_k) * smoothstep(0.3, 0.8, wind) * (1.0 if land == "dunes" else 0.0)
+	_plumes.visible = _plume_want > 0.01 or _plume_a[0] > 0.01
+	if _plume_want <= 0.01:
+		return
+	if _plume_at != Vector3.INF and Vector2(p.x, p.z).distance_to(Vector2(_plume_at.x, _plume_at.z)) < 30.0:
+		return
+	_plume_at = p
+	var wa: float = w.sea.wind_ang if w.get("sea") and w.sea else 0.0
+	var way := Vector3(cos(wa), 0, sin(wa))
+	var mm := _plumes.multimesh
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([int(p.x / 30.0), int(p.z / 30.0), "plumes"])
+	var n := 0
+	for tries in 40:
+		if n >= PLUMES:
+			break
+		var ang := r.randf() * TAU
+		var dist := r.randf_range(25.0, 110.0)
+		var x := p.x + cos(ang) * dist
+		var z := p.z + sin(ang) * dist
+		var y: float = w.terrain.height_at(x, z)
+		# A crest: higher than the ground a few paces up-wind and down-wind of it
+		if y < w.terrain.height_at(x - way.x * 9.0, z - way.z * 9.0) + 0.8 or y < w.terrain.height_at(x + way.x * 9.0, z + way.z * 9.0) + 0.4:
+			continue
+		if w.terrain.biome_name(x, z) != "dunes":
+			continue
+		var length := r.randf_range(12.0, 22.0)
+		var height := r.randf_range(2.0, 3.6)
+		# Laid along the wind, a little above the crest, lifting as it goes
+		var along := (way + Vector3(0, 0.12, 0)).normalized()
+		var b := Basis(Vector3.UP * height, along * length, way.cross(Vector3.UP))
+		mm.set_instance_transform(n, Transform3D(b, Vector3(x, y + height * 0.4, z) + along * length * 0.45))
+		_plume_a[n] = 0.0
+		n += 1
+	for i in range(n, PLUMES):
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(0.001, 0.001, 0.001)), Vector3(0, -1000, 0)))
+		_plume_a[i] = 0.0
+
+
+func _plumes_tick(delta: float) -> void:
+	if not _plumes.visible:
+		return
+	var day: float = clampf(float(w.sun.light_energy) / 1.45, 0.25, 1.0) if w.get("sun") else 1.0
+	var mm := _plumes.multimesh
+	for i in PLUMES:
+		_plume_a[i] = move_toward(_plume_a[i], _plume_want * (0.6 + 0.4 * float((i * 3) % 4) / 3.0), delta * 0.3)
+		mm.set_instance_color(i, Color(day, day, day, _plume_a[i]))
+	if _plume_a[0] <= 0.0 and _plume_want <= 0.0:
+		_plumes.visible = false
+
+
+# ------------------------------------------------------------------ laid over the hour
+
+## The land's day sky and light, before dawn, dusk and night are laid over them (Wasteland._apply_time).
+func sky_day() -> Array:
+	return [top, hor]
+
+
+## The exposure for the land and the hour: the land's own by day, plain by night.
+func exposure(day_k: float) -> float:
+	return lerpf(1.0, expo, day_k)

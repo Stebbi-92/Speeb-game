@@ -440,8 +440,8 @@ const KIND_GIFTS := [
 	[15, "Soft shoulder", "kicks 6% less", "kick", 0.94],
 	[20, "Last finger", "strikes 5% harder", "dmg", 1.05],
 ]
-const SHOT_WIDE := 1.45  ## how much wider shots wander at the start than at the top rank
-const SHOT_SWAY := 1.4  ## how much more the sights sway at the start
+## (0.45) How far the hand wanders at each rank is real now, in Marksman: about twelve times as far for a hand that
+## has never fired as for an Olympic one, with long guns and handguns apart.
 
 
 ## The kind a gun is, or "" (the blade, a thrown thing).
@@ -536,19 +536,20 @@ static func kind_gift_at(lv: int) -> Array:
 
 
 ## How much wider than a master's the shots wander at this rank (1 at the top).
-static func shot_spread(lv: int) -> float:
-	return lerpf(SHOT_WIDE, 1.0, float(lv) / SHOT_MAX)
+static func shot_spread(lv: int, kind := "") -> float:
+	var t: Array = Marksman.HAND if kind == "pistols" else Marksman.LONG
+	return Marksman.at(t, lv) / Marksman.at(t, SHOT_MAX)
 
 
-static func shot_sway(lv: int) -> float:
-	return lerpf(SHOT_SWAY, 1.0, float(lv) / SHOT_MAX)
+static func shot_sway(lv: int, kind := "") -> float:
+	return shot_spread(lv, kind)
 
 
 static func shot_text(lv: int, kind := "") -> String:
 	var nm: String = str(KINDS[kind].name).to_lower() if KINDS.has(kind) else "guns"
 	if lv >= SHOT_MAX:
 		return "With %s, your shots go where you aim." % nm
-	return "With %s, shots wander %d%% more than they will. Shoot them to steady your hand." % [nm, int(round((shot_spread(lv) - 1.0) * 100.0))]
+	return "With %s, your hand wanders %s times as far as it will. Shoot them to steady it." % [nm, String.num(snappedf(shot_spread(lv, kind), 0.1))]
 
 
 ## What the Gun-work skills give the gun named (1 is unchanged): harm, kick, reload time, spread and aim speed.

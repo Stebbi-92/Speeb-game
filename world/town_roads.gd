@@ -478,7 +478,7 @@ func _militia_shoot(delta: float) -> void:
 				var was := [LesserSpeeb.harm_kind, LesserSpeeb.harm_head]
 				LesserSpeeb.harm_kind = "bullet"
 				LesserSpeeb.harm_head = false
-				e.hurt(MILITIA_SHOT, (e.global_position - mp).normalized())
+				e.hurt(MILITIA_SHOT * LesserSpeeb.HP_K, (e.global_position - mp).normalized())
 				LesserSpeeb.harm_kind = was[0]
 				LesserSpeeb.harm_head = was[1]
 				w.sfx("pistol9", Arms.shot_db("pistol9") + Arms.FOE_DB, mp)   # the watch's 9 mm

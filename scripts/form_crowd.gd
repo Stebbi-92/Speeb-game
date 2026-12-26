@@ -24,9 +24,18 @@ static func skin_material(k: String) -> ShaderMaterial:
 		m.set_shader_parameter("heat", float(SculptForm.data(k).get("heat", 0.0)))
 		m.set_shader_parameter("cloth", SculptForm.data(k).get("cloth", Color(1, 1, 1)))
 		m.set_shader_parameter("dye_from", float(SculptForm.data(k).get("dye_from", 0.0)))
+		m.set_shader_parameter("pupil", _slit(SculptForm.data(k)))
+		m.set_shader_parameter("flesh", SculptForm.data(k).get("flesh", Color(1, 1, 1)))
 		_fur(m, SculptForm.data(k))
 		_skin_mats[k] = m
 	return _skin_mats[k]
+
+
+## Whether its eyes have a form's slit of a pupil: every form's do, but not a living person's (an Unlit's smoked
+## goggles), nor a beast's, nor a thing made of fire (its data's "pupil" says otherwise).
+static func _slit(d: Dictionary) -> float:
+	var living: bool = (d.get("folk", false) and not d.get("dead", false)) or d.has("fur")
+	return float(d.get("pupil", 0.0 if living else 1.0))
 
 
 ## A beast's coat (its fur's dark and pale, its spots and its tail's rings), where it has one.
@@ -74,6 +83,8 @@ func _ready() -> void:
 	m.set_shader_parameter("heat", float(d.get("heat", 0.0)))
 	m.set_shader_parameter("cloth", d.get("cloth", Color(1, 1, 1)))
 	m.set_shader_parameter("dye_from", float(d.get("dye_from", 0.0)))
+	m.set_shader_parameter("pupil", _slit(d))
+	m.set_shader_parameter("flesh", d.get("flesh", Color(1, 1, 1)))
 	_fur(m, d)
 	m.set_shader_parameter("moves", ImageTexture.create_from_image(mv.image))
 	m.set_shader_parameter("vw", int(mv.w))

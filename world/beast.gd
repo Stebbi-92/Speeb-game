@@ -165,9 +165,6 @@ const MODELS := {
 	# {horse_coat: [material, colour] (its hair's lie kept), hide: nodes not
 	# drawn (the Nykur's tack), die: its own fall, steps: legs by Stepper}
 	"sand_hare": ["res://assets/models/beasts/rabbit_rigged.glb", 0.62, "long"],
-	"wild_horse": ["res://assets/models/foes/nykur/horse_henry.glb", 1.6, "tall", 0.0,
-		{"idle": "Skeleton|1 Ilde", "walk": "Skeleton|Walk", "trot": "Skeleton|Gallop", "run": "Skeleton|Gallop"}, "",
-		{"hide": ["Object_12", "Object_115"], "horse_coat": ["Horse", Color(0.55, 0.4, 0.26)], "die": "Skeleton|Death"}],
 	"pale_hare": ["res://assets/models/beasts/rabbit_rigged.glb", 0.62, "long"],
 }
 ## [file, size, measured "long" or "tall", turn to face ahead, clips {idle, walk, trot, run}, a coat made for it]
@@ -182,7 +179,7 @@ static func prefetch_all() -> void:
 		if not _kept.has(p) and ResourceLoader.exists(p) and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_request(p)
 const BASE := {"hare": 0.45, "goat": 0.9, "kid": 0.9, "tusker": 1.0, "musk_goat": 1.0, "red_ibex": 0.95, "saiga": 0.7,
-	"sand_hare": 0.45, "white_fox": 0.5, "steppe_wolf": 0.85, "rime_lynx": 0.85, "dune_cat": 0.7, "wild_horse": 1.0,
+	"sand_hare": 0.45, "white_fox": 0.5, "steppe_wolf": 0.85, "rime_lynx": 0.85, "dune_cat": 0.7, "wild_horse": 1.15,
 	"pale_hare": 0.45, "lens_stalker": 0.8, "shelter_goat": 0.9, "shelter_dog": 0.7}   ## the kind's size its body's metres are measured at
 ## Where shots land on a real body, measured from its skinned rest pose (tools/probe_beastfit.gd), in metres at
 ## the kind's base size, head ahead (+Z): ["capsule", radius, length, centre] lies along the body;
@@ -248,7 +245,7 @@ var _stepper: Stepper   ## the legs of a body whose clip has no walk, stepping t
 ## The beasts drawn in code (SculptBeast), by kind: [form, its size at the kind's BASE size]
 const FORMS := {"rime_lynx": "klynx", "dune_cat": "kdune", "lens_stalker": "klens", "white_fox": "kfox", "steppe_wolf": "kwolf",
 	"shelter_dog": "kdog", "goat": "kgoat", "kid": "kkid", "musk_goat": "kmusk", "red_ibex": "kibex", "saiga": "ksaiga",
-	"shelter_goat": "kshgoat"}
+	"shelter_goat": "kshgoat", "wild_horse": "hwild"}
 var _form: SculptForm
 var _bite_t := 0.0
 

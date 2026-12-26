@@ -308,6 +308,14 @@ func _row() -> void:
 	if _driving:
 		_scene["foes_peak"] = maxi(int(_scene.get("foes_peak", 0)), foes)
 		_scene["folk_near_peak"] = maxi(int(_scene.get("folk_near_peak", 0)), folk)
+		# Saint Hesk's crowd (WCityCrowd): how many it drew (full figures and from afar), at most and on average
+		var cr = w.city.crowd if w and w.get("city") and w.city.get("crowd") else null
+		if cr and not cr.asleep:
+			var seen: int = cr.near_n + cr.mid_n
+			_scene["crowd_peak"] = maxi(int(_scene.get("crowd_peak", 0)), seen)
+			_scene["crowd_near_peak"] = maxi(int(_scene.get("crowd_near_peak", 0)), cr.near_n)
+			_scene["crowd_rows"] = int(_scene.get("crowd_rows", 0)) + 1
+			_scene["crowd_sum"] = int(_scene.get("crowd_sum", 0)) + seen
 		_scene["draw_calls_peak"] = maxi(int(_scene.get("draw_calls_peak", 0)), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 	_csv.flush()
 	_sec_ft.clear()

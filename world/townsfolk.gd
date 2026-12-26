@@ -38,6 +38,7 @@ var _bubble: Label3D
 var town := ""          ## the settlement they live in
 var crowd := {}         ## their crowd voice of that town (WChatter), {} outside a town that has them
 var talking_to = null   ## the townsperson they are talking with (WChatter), or null
+var look_fix := {}      ## what their look must be, over the townsman's draw (WResidents: no beard on a woman)
 var voice_id := ""      ## a voice of their own (set before they are added), in place of a crowd voice: the found (WLost)
 var _body: StaticBody3D
 var _skip: Array = []    ## what their own rays pass through: their own body
@@ -58,6 +59,9 @@ var _goal := {}         ## the spot their day has them at: {stand, face}
 var _hidden := false    ## indoors, unseen (asleep, or in from the rain)
 var _stuck := 0.0
 var _leg_t := 0.0       ## how long they have been on this leg of the way
+var house := {}         ## their own front door, where the town knows it ({stand, face}): home is in there (WCityCrowd)
+var crowd_i := -1       ## their place in the city's crowd (WCityCrowd), while drawn near; -1 for anyone else
+var hours := Vector2(-1, -1)   ## the hours they are out of doors at all (WCityCrowd.out_hours), or (-1, -1): their trade's
 
 ## Who walks where, by cells of CELL metres, so each finds those near it without searching the scene (WSteer.apart).
 const CELL := 16.0
@@ -86,7 +90,9 @@ func setup(lvl, at: Vector3, r: float, seed: int) -> WTownsfolk:
 
 
 func _ready() -> void:
-	fig = Figure.new().setup(Figure.townsman(who.hash(), w.settlement_at(home) if w.has_method("settlement_at") else ""))
+	var drawn: Dictionary = Figure.townsman(who.hash(), w.settlement_at(home) if w.has_method("settlement_at") else "")
+	drawn.merge(look_fix, true)
+	fig = Figure.new().setup(drawn)
 	fig.arms_forward = bundle
 	fig.scale = Vector3.ONE * size
 	add_child(fig)
@@ -110,7 +116,7 @@ func _ready() -> void:
 	# A voice of their own town's crowd, for life: a child's for a child, a trader's for a hawker
 	town = w.settlement_at(home) if w.has_method("settlement_at") else ""
 	var look: Dictionary = Figure.townsman(who.hash(), town)
-	if voice_id == "":
+	if voice_id == "" and crowd.is_empty():   # (one of the written residents comes with their own: WResidents)
 		crowd = WChatter.voice_for(town, who.hash(), size < 1.0, not calls.is_empty(), int(look.get("face", 0)) in [2, 3])
 	_voice = WVoices.on(fig, voice_id if voice_id != "" else str(crowd.get("id", "")), who)
 	if not crowd.is_empty():
@@ -182,7 +188,7 @@ func _chat() -> void:
 		return
 	var pool: Array = lines if not lines.is_empty() else LINES
 	if lines.is_empty() and not crowd.is_empty():
-		var own := WChatter.lines_now(crowd, float(w.get("clock") if w.get("clock") != null else 12.0))
+		var own := WChatter.lines_now(crowd, float(w.get("clock") if w.get("clock") != null else 12.0), WResidents.moods(w, town))
 		if not own.is_empty():
 			pool = own   # what their voice was recorded saying
 	var line: String = on_talk.call() if on_talk.is_valid() else pool[_rng.randi() % pool.size()]
@@ -341,6 +347,15 @@ func _process(delta: float) -> void:
 	# Only those near enough to be seen go about their day
 	if w.player == null or global_position.distance_to(w.player.global_position) > 90.0:
 		return
+	if WPerf.on:
+		var t0 := Time.get_ticks_usec()
+		_live(delta)
+		WPerf.took_over("townsfolk", t0, 99.0)
+		return
+	_live(delta)
+
+
+func _live(delta: float) -> void:
 	if not calls.is_empty():
 		_hawk(delta)
 	if _greet_day != int(w.get("day")) and global_position.distance_to(w.player.global_position) < 5.0 and is_friend():
@@ -454,7 +469,8 @@ func _sit_to(v: float, delta: float) -> void:
 ## Where the clock has them now, and the way there. Far from any pilgrim they are simply there (bible: far folk
 ## have no body until someone comes near), so a town come upon is already at the hour's work.
 func _replan() -> void:
-	var b: Array = w.day_book.block(book, float(w.clock), str(w.weather.kind) if w.get("weather") else "clear")
+	var kind: String = str(w.weather.kind) if w.get("weather") else "clear"
+	var b: Array = w.day_book.block(book, float(w.clock), kind) if hours.x < 0.0 else WCityCrowd.block_of(w, book, float(w.clock), kind, hours)
 	var nplace: String = b[0]
 	_act = b[1]
 	if nplace == place and (not _way.is_empty() or not _goal.is_empty() or nplace == "about" or _hidden):
@@ -528,15 +544,23 @@ func _set_way(pts: Array, probe: Array, far: bool) -> void:
 
 ## The spot for a place in their day: {stand, face, way}, or {} to walk about.
 func _spot_for(p: String) -> Dictionary:
+	return spot_of(w, town, who, p, global_position, post, town_c, house, home)
+
+
+## The spot for place p in the day of townsperson `who` of town k, standing now at `from`: {stand, face, way}, or
+## {} to walk about. The same for the near figure and for the crowd far off (WCityCrowd), so both stand where the
+## other would. post: their place of work, if they have one; house: their own front door, if the town knows it
+## ({stand} before it: they go in there at "home"); home: where they live about, to find a door near.
+static func spot_of(w, k: String, who: String, p: String, from: Vector3, post: Dictionary, town_c: Vector3,
+		house := {}, home := Vector3.ZERO) -> Dictionary:
 	var db = w.day_book
-	var k := town
 	match p:
 		"work":
 			return post
 		"well":
-			var wl: Dictionary = db.nearest(k, "wells", global_position)
+			var wl: Dictionary = db.nearest(k, "wells", from)
 			if wl.is_empty():
-				return _fire_spot()
+				return fire_spot(w, who, town_c)
 			var a := float(hash(who) % 628) / 100.0
 			var at: Vector3 = (wl.stand as Vector3) + Vector3(cos(a), 0, sin(a)) * 1.55
 			at.y = w.terrain.height_at(at.x, at.z)
@@ -553,9 +577,9 @@ func _spot_for(p: String) -> Dictionary:
 			at2.y = w.terrain.height_at(at2.x, at2.z)
 			return {"stand": at2, "face": float(st.face) + PI}
 		"inn", "yard":
-			var inn: Dictionary = db.nearest(k, "inns", global_position)
+			var inn: Dictionary = db.nearest(k, "inns", from)
 			if inn.is_empty():
-				return _fire_spot()
+				return fire_spot(w, who, town_c)
 			if p == "yard":
 				var out: Vector3 = (inn.way as Array)[0]
 				var a2 := float(hash(who) % 628) / 100.0
@@ -565,20 +589,23 @@ func _spot_for(p: String) -> Dictionary:
 			var seat: Vector3 = inn.seat
 			var j := float(hash(who) % 5 - 2) * 0.35
 			return {"stand": seat + Vector3(0, 0, 0).lerp((inn.seat_side as Vector3), j), "face": float(inn.seat_face),
-				"way": (inn.way as Array).slice(0, 2)}
+				"way": (inn.way as Array).slice(0, 2), "indoors": true}
 		"fire":
-			return _fire_spot()
+			return fire_spot(w, who, town_c)
 		"home":
+			if not house.is_empty():
+				return {"stand": house.stand, "face": float(house.get("face", 0.0)), "home": true}
 			var d: Array = db.door_near(k, home + Vector3(cos(float(hash(who) % 628) / 100.0), 0, sin(float(hash(who) % 628) / 100.0)) * 12.0)
 			if d.is_empty():
-				return _fire_spot()
+				return fire_spot(w, who, town_c)
 			return {"stand": d[1], "face": 0.0, "way": [d[0]], "home": true}
-	return {}
+	return db.place_spot(k, p, who)   # the places the written residents' days add (gate, edge, craft)
 
 
-func _fire_spot() -> Dictionary:
+## Where they stand about the town's fire: their own place in the ring round it, facing in.
+static func fire_spot(w, who: String, town_c: Vector3) -> Dictionary:
 	var a := float(hash(who + "fire") % 628) / 100.0
-	var at := town_c + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(3.0, 4.2)
+	var at := town_c + Vector3(cos(a), 0, sin(a)) * (3.0 + float(posmod(hash(who + "ring"), 120)) / 100.0)
 	at.y = w.terrain.height_at(at.x, at.z)
 	return {"stand": at, "face": atan2(town_c.x - at.x, town_c.z - at.z)}
 

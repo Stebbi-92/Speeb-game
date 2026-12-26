@@ -2,6 +2,8 @@ shader_type canvas_item;
 // Full-screen veil: vignette, the Riftwalker's glitch, the drowsy dimming and the white of revelation.
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform float vignette = 0.0;
+uniform float rush = 0.0;    // a head rush from a smoke: the edges dim and grey, a slow pulse
+uniform float queasy = 0.0;  // one smoke too many: pale and a little green
 uniform float glitch = 0.0;
 uniform float desat = 0.0;
 uniform float dark = 0.0;
@@ -47,6 +49,12 @@ void fragment() {
 	}
 	float l = dot(col, vec3(0.299, 0.587, 0.114));
 	col = mix(col, vec3(l), desat);
+	if (rush > 0.0 || queasy > 0.0) {
+		float edge = smoothstep(0.2, 0.8, length(SCREEN_UV - 0.5));
+		float pulse = 0.85 + 0.15 * sin(TIME * 2.2);
+		col = mix(col, vec3(l) * 0.55, rush * edge * 0.55 * pulse);
+		col = mix(col, col * vec3(0.92, 1.03, 0.9) + vec3(0.04, 0.05, 0.03), queasy * 0.6);
+	}
 	vec2 d = SCREEN_UV - 0.5;
 	float v = 1.0 - smoothstep(0.25, 0.85, length(d) * (1.0 + vignette));
 	col *= mix(1.0, v, clamp(vignette, 0.0, 1.0));

@@ -192,7 +192,9 @@ static func _pick(rr: RandomNumberGenerator, mix: Dictionary) -> Array:
 
 ## Trees at the given feet (world places), under one holder: drawn in a batch for each kind, each
 ## trunk an upright cylinder you cannot walk through. Each gets its own turn, size and lean.
-static func plant(w, feet: Array, rr: RandomNumberGenerator, mix := MIX, size_lo := 0.75, size_hi := 1.15) -> Node3D:
+## With cap, the batch keeps to that many kinds of tree: each kind is a batch of its own (two or three draw
+## calls, shadows twice more), so a tile of a few kinds draws far cheaper than one of every kind.
+static func plant(w, feet: Array, rr: RandomNumberGenerator, mix := MIX, size_lo := 0.75, size_hi := 1.15, cap := 0) -> Node3D:
 	var holder := Node3D.new()
 	holder.name = "Trees"
 	w.add_child(holder)
@@ -209,8 +211,13 @@ static func plant(w, feet: Array, rr: RandomNumberGenerator, mix := MIX, size_lo
 	body.collision_layer = 1
 	body.collision_mask = 0
 	holder.add_child(body)
+	var only: Array = []
+	for i in cap:
+		var pk := _pick(rr, mix)
+		if not pk.is_empty() and not only.has(pk):
+			only.append(pk)
 	for f in feet:
-		var pick := _pick(rr, mix)
+		var pick: Array = only[rr.randi() % only.size()] if not only.is_empty() else _pick(rr, mix)
 		if pick.is_empty():
 			continue
 		var k: Array = kinds(pick[0])[pick[1]]
@@ -255,6 +262,11 @@ static func plant(w, feet: Array, rr: RandomNumberGenerator, mix := MIX, size_lo
 
 ## The living woods: stands of trees across the forest land, in clumps with glades between, in tiles
 ## small enough that the far ones are left out. Kept off places, roads and water.
+const STANDS := 150      ## stands of trees across the Dead Forest (at K 1; 70 before Phase 2's thicker woods)
+const STAND_MIN := 14
+const STAND_MAX := 26
+const TILE_KINDS := 4    ## kinds of tree in each 160 m tile of woods (each kind a batch of its own)
+
 static func woods(w) -> void:
 	var rr := RandomNumberGenerator.new()
 	rr.seed = w.world_seed + 7731
@@ -263,15 +275,15 @@ static func woods(w) -> void:
 	var tiles := {}
 	var stands := 0
 	var tries := 0
-	while stands < int(70 * WPlaces.K * WPlaces.K) and tries < 4000:
+	while stands < int(STANDS * WPlaces.K * WPlaces.K) and tries < 8000:
 		tries += 1
 		var c := Vector2(rr.randf_range(-half, half), rr.randf_range(-half, half))
 		if w.terrain.biome_name(c.x, c.y) != "forest" or w.terrain.is_water(c.x, c.y, 0.5):
 			continue
 		stands += 1
-		# A clump: a dozen or so trees within thirty metres
-		for i in rr.randi_range(8, 16):
-			var q := c + Vector2(rr.randf_range(-1, 1), rr.randf_range(-1, 1)) * 30.0
+		# A stand: a score or so of trees within some thirty-five metres, thickest at its heart
+		for i in rr.randi_range(STAND_MIN, STAND_MAX):
+			var q := c + Vector2(rr.randf_range(-1, 1), rr.randf_range(-1, 1)).limit_length(1.0) * 36.0 * sqrt(rr.randf())
 			if w.terrain.biome_name(q.x, q.y) != "forest" or w.terrain.is_water(q.x, q.y, 0.5):
 				continue
 			if w.in_city(q, 12.0) or not w._clear_of_places(q, 40.0, 14.0):
@@ -283,4 +295,4 @@ static func woods(w) -> void:
 				tiles[key] = []
 			tiles[key].append(Vector3(q.x, w.terrain.height_at(q.x, q.y), q.y))
 	for key in tiles:
-		plant(w, tiles[key], rr)
+		plant(w, tiles[key], rr, MIX, 0.75, 1.15, TILE_KINDS)

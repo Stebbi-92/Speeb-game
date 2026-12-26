@@ -1288,8 +1288,8 @@ func _draw_pack() -> void:
 	side.add_child(_gap(6))
 	if info.kind == "spirit":
 		side.add_child(_wrap("Cold. Rest by a fire to kindle it." if w.spirits.is_spent(s.id) else "Ready to call.", 16, DIM))
-	if info.kind in ["food", "medicine", "boat", "book", "brew", "spirit", "smoke"]:
-		side.add_child(_action({"food": "Eat", "boat": "Launch", "book": "Read", "brew": "Drink", "spirit": "Call", "smoke": "Light one"}.get(info.kind, "Use"), func(): _use_item(_sel), "Right click"))
+	if info.kind in ["food", "medicine", "boat", "book", "brew", "spirit", "smoke"] or s.id == "horse_frame":
+		side.add_child(_action({"food": "Eat", "boat": "Launch", "book": "Read", "brew": "Drink", "spirit": "Call", "smoke": "Light one", "horse": "Set down"}.get(info.kind, "Use"), func(): _use_item(_sel), "Right click"))
 	if info.kind == "wear":
 		var sid: String = s.id
 		side.add_child(_action("Wear", func(): _wear(sid); _sel = -1; _redraw(), "Right click"))
@@ -1320,7 +1320,7 @@ func _draw_pack() -> void:
 
 const FILTERS := [["all", "All"], ["food", "Food and aid"], ["material", "Materials"], ["gear", "Gear and ammo"], ["keep", "Keepsakes"]]
 const KIND_NAMES := {"material": "Material", "food": "Food", "medicine": "Medicine", "aid": "Aid", "smoke": "Smokes", "seed": "Seed", "tool": "Tool",
-	"ammo": "Ammunition", "wear": "Clothing", "part": "Gun fittings", "trinket": "Trinket", "trophy": "Trophy", "quest": "Errand", "boat": "Boat", "book": "Lost book", "brew": "Draught", "spirit": "Spirit relic"}
+	"ammo": "Ammunition", "wear": "Clothing", "part": "Gun fittings", "trinket": "Trinket", "trophy": "Trophy", "quest": "Errand", "boat": "Boat", "book": "Lost book", "brew": "Draught", "spirit": "Spirit relic", "horse": "Lamp-Horse part"}
 var _filter := "all"
 
 
@@ -1331,7 +1331,7 @@ func _kinds_of(f: String) -> Array:
 		"material":
 			return ["material"]
 		"gear":
-			return ["tool", "ammo", "wear", "part"]
+			return ["tool", "ammo", "wear", "part", "horse"]
 		"keep":
 			return ["trinket", "trophy", "quest"]
 	return []
@@ -1480,6 +1480,10 @@ func _use_item(i: int) -> void:
 		return
 	elif kind == "smoke":
 		done = w.smoke(s.id)
+	elif kind == "horse":
+		if WHorse.set_down(w, s.id):
+			close_all()
+		return
 	else:
 		done = w.eat(s.id)
 	if done:
@@ -2094,10 +2098,15 @@ func _gun_measures(g: String, parts: Array) -> Array:
 		zoom = float(sp.iron_zoom)
 	var dmg := float(sp.dmg) * WArms.tier_mult(int(w.arms.tier.get(g, 0)))   # (a can no longer costs force: Calibres.CAN_SPEED)
 	var pel := int(sp.pellets)
-	var aimed := maxf(float(sp.spread), 0.006) * float(sg.spread)
-	var acc := clampf(1.0 - aimed / 0.03, 0.0, 1.0) * 100.0
+	# The gun's own accuracy from a vice (Marksman.MECH: a bolt rifle's third of a minute to a machine pistol's
+	# twenty), with its parts; the hand's share is shown on the Character page
+	var base_sp := float(ArmsDB.GUNS[g].spread)
+	var mech := float(Marksman.MECH.get(ArmsDB.look(g), 0.5)) * (float(sp.spread) / base_sp if base_sp > 0.0 else 1.0)
+	var acc := clampf(1.0 - mech / 2.0, 0.0, 1.0) * 100.0
 	var holds := Arms.mag_with(g, parts, md)
 	var mv := Calibres.speed(g, parts)   # the round's real speed from this barrel (rockets and flame: none)
+	if Calibres.has(g):
+		dmg *= Calibres.energy_k(g, mv)   # a longer barrel's faster round hits harder, a sawn one's softer
 	var out: Array = [
 		["Harm", dmg * pel, "%d%s" % [int(round(dmg)), " × %d" % pel if pel > 1 else ""], dmg * pel / 150.0, true],
 		["Shots a second", 1.0 / float(sp.rate), "%.1f" % (1.0 / float(sp.rate)), (1.0 / float(sp.rate)) / 12.0, true],

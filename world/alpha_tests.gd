@@ -1542,7 +1542,7 @@ func alpha_handling() -> void:
 		wpn._cool = 0.0
 		wpn._reloading = false
 		wpn._aim = 1.0
-		wpn._bloom = 0.0
+		wpn._rec = Vector2.ZERO
 		wpn._try_fire()
 		harm.append(was - float(foe.hp))
 		foe.queue_free()
@@ -1645,9 +1645,8 @@ func alpha_techniques() -> void:
 		wpn._switch = 0.0
 		wpn._string = 0
 		wpn._climb = 0.0
-		wpn._bloom = 0.0
+		wpn._rec = Vector2.ZERO
 		wpn._kick = 0.0
-		wpn._pull = 0.0
 		wpn._cool = 0.0
 		wpn._quiet = 1.0
 		wpn._aim = 0.0
@@ -1689,9 +1688,11 @@ func alpha_techniques() -> void:
 	take.call("flamer", 3)
 	near.call("flamer_wider", acos(float(wpn.spec().cone)) / acos(0.88), 1.15)
 	near.call("smg_hip", share.call("smg", 1, func(): return wpn.shot_spread()), 0.8)
-	near.call("smg_run", share.call("smg", 2, func():
+	# Run and gun (0.45): moving spoils the SMG's aim no more than a walk would (Marksman: a run is up to six times)
+	var run_k: float = share.call("smg", 2, func():
 		w.player.cur_speed = 5.0
-		return wpn.shot_spread()), 1.0 / 1.4)
+		return wpn.shot_spread())
+	_check("smg_run", run_k < 0.7, "%.3f" % run_k)
 	near.call("smg_mag_dump", share.call("smg", 3, func(): return wpn._held_climb()), 0.3)
 	take.call("smg", 9)
 	wpn._string = 10
@@ -1728,7 +1729,9 @@ func alpha_techniques() -> void:
 		wpn._string = 0
 		wpn.shells = 10
 		var y0: float = w.player.yaw
+		Arms.no_flinch = true   # the gun's fixed pattern, not the buck in green hands (0.45)
 		wpn._try_fire()
+		Arms.no_flinch = false
 		return w.player.yaw - y0), 0.5)
 	near.call("rocket_steady", share.call("rocket", 2, func(): return wpn.sway_amp(false)), 0.6)
 	near.call("sniper_breath", share.call("sniper", 2, func():
@@ -2331,6 +2334,12 @@ func alpha_city() -> void:
 ## knee height up, so steps and doorsills are walked over), and which of those can be reached from the south gate.
 func _city_walk(c: Vector3, R: float) -> Dictionary:
 	await _frames(5)
+	# (its doors opened, as a pilgrim opens them: WTownDoors)
+	WTownDoors._place_pending()
+	for d in WTownDoors.all:
+		if is_instance_valid(d.parent) and d.locked == "" and not d.knock and (d.at as Vector3).distance_to(c) < R + 20.0:
+			w.doors.set_open(str(d.id), true)
+	await w.get_tree().create_timer(1.5).timeout
 	var space := w.get_world_3d().direct_space_state
 	var shape := CylinderShape3D.new()
 	shape.radius = 0.36

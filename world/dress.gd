@@ -132,7 +132,7 @@ const LAND_COVER := {
 	"ash": [["scan", "dead_quiver_trunk", 220, 1.8, 3.2], ["scan", "dead_quiver_branch_01", 200, 2.2, 3.6], ["scan", "rock_07", 160, 3.0, 7.0], ["scan", "namaqualand_boulder_05", 80, 1.5, 3.5]],
 	"dunes": [["scan", "moon_rock_02", 140, 3.0, 8.0], ["scan", "rock_07", 100, 2.5, 6.0], ["pirate", "patch-sand", 0, 1.0, 1.0], ["scan", "namaqualand_boulder_05", 60, 1.5, 4.0]],
 	"salt": [["scan", "rock_07", 240, 4.0, 12.0], ["scan", "moon_rock_02", 200, 5.0, 11.0]],
-	"forest": [["scan", "dead_quiver_trunk", 600, 2.2, 3.8], ["scan", "dead_quiver_branch_01", 220, 2.5, 4.0], ["scan", "dead_tree_trunk_02", 120, 0.7, 1.1], ["scan", "tree_stump_01", 90, 0.9, 1.4], ["scan", "root_cluster_01", 40, 0.7, 1.2]],
+	"forest": [["scan", "dead_quiver_trunk", 1100, 2.2, 3.8], ["scan", "dead_quiver_branch_01", 520, 2.5, 4.0], ["scan", "dead_tree_trunk_02", 260, 0.7, 1.1], ["scan", "tree_stump_01", 220, 0.9, 1.4], ["scan", "root_cluster_01", 120, 0.7, 1.2], ["scan", "dry_branches_medium_01", 300, 1.2, 2.0]],
 	"basalt": [["scan", "moon_rock_02", 280, 8.0, 16.0], ["scan", "rock_07", 240, 6.0, 12.0], ["scan", "namaqualand_boulder_02", 120, 2.0, 5.0]],
 	"marsh": [["grave", "pine-fall-crooked", 0, 1.0, 1.0], ["scan", "dead_quiver_trunk", 220, 1.4, 2.6], ["scan", "dead_tree_trunk_02", 120, 0.6, 1.0], ["grave", "gravestone-broken", 60, 2.0, 2.6], ["scan", "root_cluster_01", 50, 0.7, 1.1]],
 }
@@ -368,7 +368,7 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 			# A low grey pillbox with a gun slit to the sea, sandbags at its door
 			WRares.pillbox(w, n, rr)
 		"longship", "lawrock", "mirrortower", "barge", "kingcairn", "stoneherd", "glassgarden", "commanddome", \
-				"lampgrave", "caravanserai", "hollowoak", "saltchoir", "causeway", "glassforge":
+				"lampgrave", "caravanserai", "hollowoak", "saltchoir", "causeway", "glassforge", "wendelshed":
 			# The rare places, one of each in the far lands and the home lands (see WRares)
 			WRares.dress(w, kind, n, rr)
 		"kurgan":

@@ -14,12 +14,19 @@ const BIOME_NAMES := {"ash": "The Ash Plains", "dunes": "The Rust Dunes", "salt"
 const BIOME_COLORS := {
 	# Each land its own colour, not six shades of the same dust: warm grey ash, rust-red dunes, salt with a
 	# blush of pink, moss under the dead trees, black stone with a red heart, tar with a green skin
-	"ash": Color(0.46, 0.42, 0.4), "dunes": Color(0.72, 0.38, 0.18), "salt": Color(0.9, 0.84, 0.86),
-	"forest": Color(0.3, 0.3, 0.17), "basalt": Color(0.21, 0.16, 0.17), "marsh": Color(0.14, 0.17, 0.11),
+	# (the first three are the art bible's ruling hues, Phase 2: warm grey-brown ash #8A7F72, red-orange sand
+	# #C2693A, grey-green bark-litter #5E6A5A)
+	"ash": Color(0.52, 0.48, 0.43), "dunes": Color(0.74, 0.4, 0.21), "salt": Color(0.9, 0.84, 0.86),
+	"forest": Color(0.22, 0.26, 0.17), "basalt": Color(0.21, 0.16, 0.17), "marsh": Color(0.14, 0.17, 0.11),
 }
 
 var h := PackedFloat32Array()
 var _bcols: Array = BIOMES.map(func(b): return BIOME_COLORS[b])   ## the lands' colours in order (safe to read from the map's thread)
+## Each land's ground is never one swatch (art bible, the value break-up): two related hues drift through its ruling
+## one in broad patches. The ash has burnt black patches and pale drifts; the dunes are dark in their troughs and
+## bright ochre on their crests; the forest floor has moss and brown litter. [land's index, low, high, strength]
+const DRIFT := [[0, Color(0.3, 0.27, 0.25), Color(0.66, 0.62, 0.56), 0.7], [1, Color(0.5, 0.24, 0.13), Color(0.86, 0.56, 0.31), 0.75],
+	[3, Color(0.2, 0.31, 0.11), Color(0.33, 0.25, 0.17), 0.7]]
 var road := PackedFloat32Array()   ## how much of a worn road lies on each point of the grid, 0 to 1
 var shade := PackedFloat32Array()
 var flats: Array = []
@@ -608,6 +615,17 @@ func _vcolor(x: float, z: float, y: float, n: Vector3, w := PackedFloat32Array()
 	var c := Color(0, 0, 0)
 	for i in 6:
 		c += _bcols[i] * w[i]
+	var pn := _d.get_noise_2d(x * 0.3 + 911.0, z * 0.3)   # broad patches, about 150 m across
+	for dr in DRIFT:
+		var k: float = w[int(dr[0])] * float(dr[3])
+		if k < 0.02:
+			continue
+		var t := pn
+		if int(dr[0]) == 1:
+			# The dunes by their own shape: the crest of each ridge bright, the trough between dark
+			var u := x / WPlaces.K
+			t = absf(sin(u * 0.045 + _d.get_noise_2d(u, z / WPlaces.K) * 2.5)) * 2.0 - 1.0
+		c = c.lerp(dr[1] if t < 0.0 else dr[2], k * smoothstep(0.15, 0.85, absf(t)))
 	var rock := Color(0.24, 0.22, 0.21)
 	c = c.lerp(rock, smoothstep(0.86, 0.68, n.y) * 0.8)
 	c = c.lerp(rock.darkened(0.2), smoothstep(60.0, 110.0, y))

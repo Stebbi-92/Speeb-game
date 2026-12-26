@@ -2,6 +2,16 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.45.0 (voices on the road)
+
+- **Voices:** stage 1 of the townsfolk's recorded voices (2,587 lines), in update parts of their own; words over heads off for spoken lines (Settings, Reading).
+- **Towns:** day books for every town's residents; Saint Hesk's crowds; painted inn and shop signs; town attacks rarer and announced.
+- **Shooting:** real hands (accuracy, sway, recoil, flinch by experience), real flight for every round, harm at range, code-made gunshots.
+- **The Lamp-Horse:** Wendel's lamp-oil motorcycle, built from five parts after the fourth fire.
+- **Building and making:** up to three storeys, moving built pieces, timed smelting and bar iron, ale and drunkenness, cigarettes, breaking down old gear.
+- **Foes:** more drawn in code (goats, Harrow, Unseen, Gaunt, Draugr, horses, Kulshedra, Ember Sack, the sea's foes), hit shapes fitted to them, a quarter more foe health.
+- **Lands:** the Ash Plains, Rust Dunes and Dead Forest each their own world.
+
 ## 0.44.0 (what walks in the dark)
 
 - **Foes drawn in code:** every foe has a sculpted, painted body and its own gait; far foes are drawn as one crowd.

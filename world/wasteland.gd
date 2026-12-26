@@ -26,10 +26,14 @@ var boats := {}          ## boat id -> WBoat, on the Grey Sea
 var life: WIsleLife   ## landings, wrecks and what lives on the isles
 var weather: WWeather
 var air: WAir   ## each land's own haze, and what drifts in it
+var lands: WLands   ## each land's own sky, light, wind, sights and way (overhaul Phase 2)
+var growth: WGrowth   ## what grows low on each land, laid about the pilgrim (ferns and bracken in the forest)
 var boat_next := 1
 var inv := _pack()
 var cat: WCat = null      ## this survivor's own riding cat, once one is tamed
 var _cat_saved := {}      ## the cat as saved, until the world is ready to place it
+var horse: WHorse = null  ## this pilgrim's Lamp-Horse, once its frame is set down (0.45)
+var _horse_saved := {}    ## the Lamp-Horse as saved, until the world is ready to place it
 var kit: WCat = null      ## your cat's kit (or, once you ride the grown kit, your other cat)
 var _kit_saved := {}
 var _stray: WCat = null   ## a stray near a town that could be won over
@@ -45,6 +49,7 @@ var wanted: WWanted      ## the towns' wanted notices: named champions with a pr
 var festivals: WFestivals  ## a town's festival on the first day of each season
 var towns: WTowns          ## what a town is for: its smith, healer, coffer, needs, caravans and wall (0.41)
 var town_build := WTownBuild.new(self)     ## how a settlement is built: its wall, gates, houses and inn
+var doors: WTownDoors                      ## the towns' and the city's doors, which open (WTownDoors)
 var town_people := WTownPeople.new(self)   ## its named people, the folk who walk it, and the inn's meal, talk and bed
 var day_book := WDayBook.new(self)         ## where each townsperson is and what they do at this hour (Phase 2)
 var city: WCity               ## the city's terraces, streets and life (see WCity)
@@ -156,6 +161,7 @@ func build() -> void:
 	weather = WWeather.new().setup(self)
 	add_child(weather)
 	air = WAir.new().setup(self)
+	lands = WLands.new().setup(self)
 	dev = WDev.new(self)
 	alchemy = WAlchemy.new(self)
 	dread = WDread.new(self)
@@ -179,9 +185,15 @@ func build() -> void:
 	scars = WFalls.new(self)
 	endings = WEndings.new(self)
 	add_child(air)
+	add_child(lands)
+	if not Net.dedicated:
+		growth = WGrowth.new().setup(self)
+		add_child(growth)
 	builder = WBuilder.new()
 	builder.w = self
 	add_child(builder)
+	doors = WTownDoors.new().setup(self)
+	add_child(doors)
 	quests = WQuests.new()
 	quests.w = self
 	add_child(quests)
@@ -213,7 +225,7 @@ func build() -> void:
 	_beds = {"night": ambient("amb_desert_night", -60), "town": ambient("amb_town", -60), "cave": ambient("amb_cave", -60),
 		"forest": ambient("amb_forest", -60), "birds": ambient("amb_birds", -60), "crickets": ambient("amb_crickets", -60),
 		"lake": ambient("amb_lake", -60), "river": ambient("amb_river", -60),
-		"village": ambient("amb_village", -60), "crowd": ambient("amb_crowd", -60)}
+		"village": ambient("amb_village", -60), "crowd": ambient("amb_crowd", -60), "sand": ambient("amb_sand", -60)}
 
 
 var world_seed := 0
@@ -820,7 +832,9 @@ func _place_sounds() -> void:
 		"birds": (0.8 if isle in ["hrafn", "kala"] else 0.0) * day_k * open,
 		"crickets": (0.9 if wet or land == "forest" or isle == "kala" else 0.0) * (1.0 - day_k) * open,
 		"lake": (0.8 if wet else 0.0) * open,
-		"river": (0.7 if isle == "cog" else 0.0) * open}
+		"river": (0.7 if isle == "cog" else 0.0) * open,
+		# The Rust Dunes' own: sand hissing over sand, as hard as the wind blows (WLands)
+		"sand": (smoothstep(0.3, 0.8, lands.dunes_k) if lands and lands.land == "dunes" and isle == "" else 0.0) * open * (0.35 + 0.65 * clampf(float(sea.wind) if sea else 0.5, 0.0, 1.0))}
 	set_room(enclosed(p))
 	# The wind rises and falls in gusts, as hard as the weather blows here, and is sheltered by a town's walls
 	if is_instance_valid(_wind_snd):
@@ -829,7 +843,9 @@ func _place_sounds() -> void:
 			_gust_t = randf_range(2.5, 6.0)
 			_gust_to = randf_range(0.45, 1.0)
 		_gust = lerpf(_gust, _gust_to, 0.25)
-		var wk := (0.12 + 0.88 * _wind_here()) * _gust * (1.0 - town * 0.6)
+		var wk: float = (0.12 + 0.88 * _wind_here()) * _gust * (1.0 - town * 0.6) * (lands.wind_k if lands else 1.0)
+		# Each land's wind its own (WLands): open and hissing on the dunes, low and hushed under the dead trees
+		_wind_snd.pitch_scale = lands.wind_pitch if lands else 1.0
 		create_tween().tween_property(_wind_snd, "volume_db", maxf(linear_to_db(maxf(wk, 0.001)) - 10.0, -60.0), 0.5)
 	for k in _beds:
 		var pl: AudioStreamPlayer = _beds[k]
@@ -3762,6 +3778,11 @@ func _in_rain() -> bool:
 	return weather != null and weather.kind == "rain" and float(weather.k) > 0.5 and not weather.sheltered
 
 
+## A loud thing happened: the Dead Forest swallows sound, so there it carries only so far (WLands.hush_at).
+func noise(at: Vector3, radius: float) -> void:
+	super(at, radius * (lands.hush_at(at) if lands else 1.0))
+
+
 ## How hard the wind blows where you stand, 0..1.
 func _wind_here() -> float:
 	if weather == null:
@@ -3997,6 +4018,7 @@ func _light_spec(spec: Dictionary, left := -1.0) -> void:
 			player.set("on_break", false)
 			shared("_w_cig", [Net.me(), false]))
 		smoking.stubbed.connect(func(at: Vector3): smokeways.drop_stub(at, smoking.spec))
+		smoking.drew.connect(smokeways.nic.on_draw)
 	smoking.light(player, spec, left)
 	smokeways.on_lit()
 	shared("_w_cig", [Net.me(), true])
@@ -4356,6 +4378,9 @@ func smoke_journal() -> String:
 	var leaves: Array = WSmokeWays.LEAVES.keys().filter(func(l): return (sm.get("kinds", []) as Array).has(WSmokeWays.LEAVES[l]))
 	if not leaves.is_empty():
 		t += " Leaves smoked: %d of %d." % [leaves.size(), WSmokeWays.LEAVES.size()]
+	var habit_line: String = smokeways.nic.journal_line()
+	if habit_line != "":
+		t += " " + habit_line
 	if (sm.get("blend", []) as Array).size() == 2:
 		var bk: String = smokeways.my_key()
 		var towns: int = (smokeways.brands.get(bk, {}).get("towns", {}) as Dictionary).size()
@@ -5855,7 +5880,7 @@ func waystone_why(a: int, b: int) -> String:
 ## Why this pilgrim may not step through now, or "".
 func waystone_carry_why() -> String:
 	if player.mount != null:
-		return "Get down first: a cat will not pass a waystone."
+		return "Get down first: %s will not pass a waystone." % ("the Lamp-Horse" if player.mount is WHorse else "a cat")
 	if ember_by == Net.me():
 		return "An ember will not pass a waystone. Carry it by road."
 	for slot in inv.slots:
@@ -6748,6 +6773,19 @@ func _rq_open(by: int, id: String) -> void:
 			containers[id] = rb.to_data()
 			shared("_w_flag", ["rarefind_" + id.trim_suffix("_0")])
 			Net.call_peer(by, "_w_rare_find", [rfind])
+		# Wendel's strongbox (WHorse): crusted shut with salt until four fires burn, then his ledger and engine block
+		if WRares.of(id.trim_suffix("_0")).get("shed", false) and id.ends_with("_0") and containers.has(id) and not flags.has("rarefind_" + id.trim_suffix("_0")):
+			var shed := WHorse.shed_finds(self, id)
+			if shed.is_empty():
+				Net.call_peer(by, "_w_note", [WRares.SHED_SHUT])
+			else:
+				var hb := Inventory.new(14)
+				hb.from_data(containers[id])
+				for f in shed:
+					hb.add(str(f), 1)
+				containers[id] = hb.to_data()
+				shared("_w_flag", ["rarefind_" + id.trim_suffix("_0")])
+				Net.call_peer(by, "_w_rare_find", [str(shed[0])])
 		# A sea rare place kept by a guard (WOpenSea): its named find, once the guard is down, the first time
 		var osfind: String = open_sea.chest_find(id) if open_sea else ""
 		if osfind != "" and containers.has(id):
@@ -7859,7 +7897,7 @@ func _gather(id: int) -> void:
 	if nd.charges <= 0:
 		return
 	if player.mount:
-		hud.notify("Get down from your cat to gather.")
+		hud.notify("Get down from %s to gather." % mount_name())
 		return
 	shared("_rq_gather", [Net.me(), id])
 	var last: bool = int(nd.charges) <= 1
@@ -9075,8 +9113,10 @@ func _apply_time(force: bool) -> void:
 	var dusk_k := clampf(1.0 - absf(sin(sun_ang)) * 4.0, 0.0, 1.0) * clampf(day_k * 2.0, 0.0, 1.0)
 	if day_k > 0.01:
 		sun.rotation = Vector3(-maxf(sin(sun_ang), 0.08) * PI * 0.45 - 0.05, 0.6, 0)
-		sun.light_color = Color(1.0, 0.86, 0.68).lerp(Color(1.0, 0.55, 0.3), dusk_k)
-		sun.light_energy = 1.45 * day_k
+		# Each land its own sun (WLands): white and hard on the dunes, dim and green under the dead trees
+		var sun_c: Color = lands.sun_col if lands else Color(1.0, 0.86, 0.68)
+		sun.light_color = sun_c.lerp(Color(1.0, 0.55, 0.3), dusk_k)
+		sun.light_energy = 1.45 * day_k * (lerpf(1.0, lands.sun_k, 1.0 - dusk_k) if lands else 1.0)
 	else:
 		sun.rotation = Vector3(-0.9, 2.2, 0)
 		sun.light_color = Color(0.5, 0.56, 0.75)
@@ -9085,12 +9125,16 @@ func _apply_time(force: bool) -> void:
 	# A blue sky by day, rose and violet overhead as the sun goes, a fiery horizon at dusk, and a short blue
 	# hour between the last light and the dark; once night is full the sky is as black as it ever was
 	var blue_k := clampf(night_k * (1.0 - night_k) * 4.0, 0.0, 1.0)
-	_sun_mat.sky_top_color = DAY_TOP.lerp(DUSK_TOP, dusk_k * 0.7).lerp(BLUE_HOUR_TOP, blue_k * 0.8).lerp(Color(0.002, 0.0025, 0.006), night_k * night_k)
-	_sun_mat.sky_horizon_color = DAY_HORIZON.lerp(DUSK_HORIZON, dusk_k * 0.9).lerp(BLUE_HOUR_HORIZON, blue_k * 0.7).lerp(Color(0.005, 0.006, 0.01), night_k * night_k)
+	# The day's sky is the land's own (WLands, from the art bible's palette); dusk, the blue hour and night lie over it
+	var day_top: Color = lands.top if lands else DAY_TOP
+	var day_hor: Color = lands.hor if lands else DAY_HORIZON
+	_sun_mat.sky_top_color = day_top.lerp(DUSK_TOP, dusk_k * 0.7).lerp(BLUE_HOUR_TOP, blue_k * 0.8).lerp(Color(0.002, 0.0025, 0.006), night_k * night_k)
+	_sun_mat.sky_horizon_color = day_hor.lerp(DUSK_HORIZON, dusk_k * 0.9).lerp(BLUE_HOUR_HORIZON, blue_k * 0.7).lerp(Color(0.005, 0.006, 0.01), night_k * night_k)
 	_sun_mat.ground_horizon_color = _sun_mat.sky_horizon_color
 	env.fog_light_color = Color(0.62, 0.55, 0.46).lerp(Color(0.003, 0.004, 0.006), night_k)
 	env.fog_density = lerpf(0.0035, 0.016, night_k)   # black haze by night: the far dark swallows shapes
-	env.ambient_light_energy = lerpf(0.7, NIGHT_AMBIENT, night_k)
+	env.ambient_light_energy = lerpf(0.7 * (lands.amb if lands else 1.0), NIGHT_AMBIENT, night_k)
+	env.tonemap_exposure = lands.exposure(day_k) if lands else 1.0
 	if air:
 		air.apply_env(env, day_k)
 	weather.apply_env(env, night_k)
@@ -9828,7 +9872,7 @@ func boat_used(b: WBoat) -> void:
 		_leave_boat(b)
 		return
 	if player.mount:
-		hud.notify("Get down from your cat first.")
+		hud.notify("Get down from %s first." % mount_name())
 		return
 	if player.vessel != null:
 		return
@@ -10030,6 +10074,9 @@ func _cat_tick(delta: float) -> void:
 	if cat == null and not _cat_saved.is_empty():
 		cat = _cat_from(_cat_saved, 4.0)
 		_cat_saved = {}
+	if horse == null and not _horse_saved.is_empty():
+		_horse_from(_horse_saved)
+		_horse_saved = {}
 	if kit == null and not _kit_saved.is_empty():
 		kit = _cat_from(_kit_saved, 6.0)
 		_kit_saved = {}
@@ -10230,15 +10277,50 @@ func ride() -> void:
 	sfx("carve", -12, null, 0.8)
 
 
+## Up onto the Lamp-Horse (WHorse), as onto a cat.
+func ride_horse() -> void:
+	if horse == null or player.mount or player.vessel != null:
+		return
+	player.global_position = horse.global_position + Vector3(0, 0.3, 0)
+	player.yaw = horse.rotation.y - PI
+	player.mount = horse
+	horse.ridden = true
+	horse._last = horse.global_position
+	horse._refresh()
+	sfx("carve", -10, null, 0.6)
+
+
+## Down from whatever is ridden, the cat or the Lamp-Horse.
 func dismount() -> void:
-	if cat == null or player.mount == null:
+	var m = player.mount
+	if m == null:
 		return
 	player.mount = null
-	cat.ridden = false
+	m.ridden = false
 	var side := player.global_transform.basis.x * 1.4
-	cat.global_position = gpos(Vector2(player.global_position.x, player.global_position.z))
+	m.global_position = gpos(Vector2(player.global_position.x, player.global_position.z))
 	player.global_position += side
-	cat._refresh()
+	m._refresh()
+
+
+## What the pilgrim rides, as a message names it: "your cat" or "the Lamp-Horse".
+func mount_name() -> String:
+	return "the Lamp-Horse" if player.mount is WHorse else "your cat"
+
+
+func _horse_from(s: Dictionary) -> void:
+	var h: WHorse = WHorse.new().setup(self)
+	h.from_data(s)
+	if h.parts.is_empty():
+		h.free()
+		return
+	horse = h
+	add_child(h)
+	var pos = s.get("pos", [])
+	var at := Vector2(player.global_position.x + 3.0, player.global_position.z) if not (pos is Array and pos.size() == 2) else Vector2(float(pos[0]), float(pos[1]))
+	h.global_position = gpos(at)
+	h._last = h.global_position
+	h._refresh()
 
 
 func _on_interact_pressed() -> void:
@@ -10287,7 +10369,7 @@ func damage_player(amount: float, from: Vector3) -> void:
 	if not lethal and player.vessel != null and is_instance_valid(player.vessel) and amount >= 10.0:
 		hurt_boat(player.vessel, amount * 0.6)
 	# Riding, the cat takes half of the blow; hurt out, it throws its rider and runs off a while
-	if player.mount and cat and not lethal:
+	if player.mount == cat and cat and not lethal:
 		if cat.take(amount * 0.5):
 			dismount()
 			hud.notify("%s throws you and will not carry you for %d seconds. Meat would soothe it." % [cat.cat_name, int(WCat.REST_HURT)])
@@ -10675,7 +10757,9 @@ func _visit_check() -> void:
 						hud.say(str(WBowls.of(str(il.key)).shore_word), 8.0)
 				hud.notify("%s (danger %d of %d)\n%s%s" % [il.name, tier_at(player.global_position), tiers_known(), WIsles.THEMES[il.key].text, land_warning(bn) if LAND_WARD.has(bn) else ""])
 			else:
-				hud.notify("%s (danger %d of %d)\n%s%s" % [WTerrain.BIOME_NAMES.get(bn, region), tier_at(player.global_position), tiers_known(), BIOME_TEXT.get(bn, ""), "" if gentle_at(player.global_position) else land_warning(bn)])
+				# The first time in a land, its way too (WLands.WAY): how it changes the walking, the fighting, the finding
+				var way: String = ("\n" + str(WLands.WAY[bn])) if WLands.WAY.has(bn) and not seen_biomes.has(bn) and bn != "ash" else ""
+				hud.notify("%s (danger %d of %d)\n%s%s%s" % [WTerrain.BIOME_NAMES.get(bn, region), tier_at(player.global_position), tiers_known(), BIOME_TEXT.get(bn, ""), way, "" if gentle_at(player.global_position) else land_warning(bn)])
 		_region = region
 	if bn != _biome:
 		_biome = bn
@@ -11016,7 +11100,7 @@ func char_data() -> Dictionary:
 		"v": SAVE_FORMAT, "made_by": game_version(), "inv": inv.to_data(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had, "paid": steps_paid,
-		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved,
+		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved,
 		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(),
 	}
 
@@ -11035,6 +11119,11 @@ func apply_char(d: Dictionary) -> void:
 	arms = WArms.clean(d.get("warms"))
 	_cat_saved = d.get("cat", {}) if d.get("cat") is Dictionary else {}
 	_kit_saved = d.get("kit", {}) if d.get("kit") is Dictionary else {}   # (older saves: none)
+	_horse_saved = d.get("horse", {}) if d.get("horse") is Dictionary else {}   # (older saves: none)
+	if horse:
+		dismount()
+		horse.queue_free()
+		horse = null
 	if cat:
 		dismount()
 		cat.queue_free()
@@ -11398,6 +11487,15 @@ func _w_piece_gone(pid: int) -> void:
 
 func _rq_door(pid: int) -> void:
 	builder._rq_door(pid)
+
+
+## A town's or the city's door (WTownDoors), opened or shut by a pilgrim's hand: asked of the host, then shared.
+func _rq_tdoor(id: String) -> void:
+	doors.rq(id)
+
+
+func _w_tdoor(id: String, open: bool) -> void:
+	doors.set_open(id, open)
 
 
 func _rq_tier(by: int, pid: int, t: int, paid = null, hm := 1.0) -> void:
