@@ -88,6 +88,7 @@ var _seen = null          ## the wounded one looked at: a Companion, or a node o
 var _fall_v := 0.0
 var _snd := 0.0
 var _simple := false
+var _reach_out := false   ## the key was pressed with nobody wounded in view
 
 
 func _init(world) -> void:
@@ -525,6 +526,11 @@ func _treat_tick(delta: float) -> void:
 	var held: bool = Input.is_action_pressed("treat") and not p.input_locked and not w.get_tree().paused
 	if doing.is_empty():
 		if Input.is_action_just_pressed("treat") and held:
+			_seen = _wounded_ahead()   # as the eye is now, not as it was at the last look
+			_reach_out = _seen == null
+			begin()
+		elif held and _reach_out and is_instance_valid(_seen):
+			_reach_out = false   # the key held already as the eye came to rest on them
 			begin()
 		if doing.is_empty():
 			if is_instance_valid(_seen) and p.target == null and not p.input_locked:
