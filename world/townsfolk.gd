@@ -38,6 +38,7 @@ var _bubble: Label3D
 var town := ""          ## the settlement they live in
 var crowd := {}         ## their crowd voice of that town (WChatter), {} outside a town that has them
 var talking_to = null   ## the townsperson they are talking with (WChatter), or null
+var look_fix := {}      ## what their look must be, over the townsman's draw (WResidents: no beard on a woman)
 var voice_id := ""      ## a voice of their own (set before they are added), in place of a crowd voice: the found (WLost)
 var _body: StaticBody3D
 var _skip: Array = []    ## what their own rays pass through: their own body
@@ -86,7 +87,9 @@ func setup(lvl, at: Vector3, r: float, seed: int) -> WTownsfolk:
 
 
 func _ready() -> void:
-	fig = Figure.new().setup(Figure.townsman(who.hash(), w.settlement_at(home) if w.has_method("settlement_at") else ""))
+	var drawn: Dictionary = Figure.townsman(who.hash(), w.settlement_at(home) if w.has_method("settlement_at") else "")
+	drawn.merge(look_fix, true)
+	fig = Figure.new().setup(drawn)
 	fig.arms_forward = bundle
 	fig.scale = Vector3.ONE * size
 	add_child(fig)
@@ -110,7 +113,7 @@ func _ready() -> void:
 	# A voice of their own town's crowd, for life: a child's for a child, a trader's for a hawker
 	town = w.settlement_at(home) if w.has_method("settlement_at") else ""
 	var look: Dictionary = Figure.townsman(who.hash(), town)
-	if voice_id == "":
+	if voice_id == "" and crowd.is_empty():   # (one of the written residents comes with their own: WResidents)
 		crowd = WChatter.voice_for(town, who.hash(), size < 1.0, not calls.is_empty(), int(look.get("face", 0)) in [2, 3])
 	_voice = WVoices.on(fig, voice_id if voice_id != "" else str(crowd.get("id", "")), who)
 	if not crowd.is_empty():
@@ -182,7 +185,7 @@ func _chat() -> void:
 		return
 	var pool: Array = lines if not lines.is_empty() else LINES
 	if lines.is_empty() and not crowd.is_empty():
-		var own := WChatter.lines_now(crowd, float(w.get("clock") if w.get("clock") != null else 12.0))
+		var own := WChatter.lines_now(crowd, float(w.get("clock") if w.get("clock") != null else 12.0), WResidents.moods(w, town))
 		if not own.is_empty():
 			pool = own   # what their voice was recorded saying
 	var line: String = on_talk.call() if on_talk.is_valid() else pool[_rng.randi() % pool.size()]
@@ -573,7 +576,7 @@ func _spot_for(p: String) -> Dictionary:
 			if d.is_empty():
 				return _fire_spot()
 			return {"stand": d[1], "face": 0.0, "way": [d[0]], "home": true}
-	return {}
+	return db.place_spot(k, p, who)   # the places the written residents' days add (gate, edge, craft)
 
 
 func _fire_spot() -> Dictionary:

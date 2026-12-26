@@ -524,6 +524,73 @@ def write_crowd(voices, out_lines):
     print(f"townsfolk: {sum(len(t) for t in towns.values())} crowd voices in {len(towns)} towns, {n} chatter lines")
 
 
+# A roll line's tag, as the game reads it: an hour (as crowd.json), a weather, or how the pilgrim stands
+ROLL_WEATHER = {"rain": "rain", "snow": "snow", "ash": "ash", "heat": "heat", "fog": "fog", "storm": "storm"}
+ROLL_STANDING = {"stranger", "known", "trusted", "kin", "cast-out"}
+ROLL_WHEN = {**CHAT_WHEN, "midday": "day", "evening": "dusk"}
+
+
+def roll_when(tags):
+    """What a roll line waits for: "" (any time), an hour, a weather or a standing; None for a line kept for a day,
+    a feast or news (the game cannot tell those yet). A stage note ("to his mule", "coughs") is no condition."""
+    when = ""
+    for t in tags:
+        h = re.match(r"^(\d{1,2}):\d\d$", t)
+        if t in ROLL_WHEN or h:
+            w = ROLL_WHEN.get(t) or ("morning" if 5 <= int(h.group(1)) < 11 else "day" if 11 <= int(h.group(1)) < 18
+                                     else "dusk" if 18 <= int(h.group(1)) < 21 else "night")
+        elif t.lower() in ROLL_WEATHER:
+            w = ROLL_WEATHER[t.lower()]
+        elif t in ROLL_STANDING:
+            w = t
+        elif t.startswith("to ") or t in ROLL_NOTES:
+            continue
+        else:
+            return None
+        if when and w != when:
+            return None
+        when = w
+    return when
+
+
+ROLL_NOTES = {"coughs", "sweeping", "laughs", "sighs", "quietly", "softly", "singing", "sings", "whispers", "stopped",
+              "smiles", "shouts", "calls", "grins", "sharp", "tired", "flat", "dry"}
+
+
+def roll_trade(title: str) -> str:
+    """The title as the day book reads it for a trade: "Cook; keeps the inn" -> "cook; keeps the inn"."""
+    return title.strip().lower().replace("’", "'")
+
+
+def write_roll(voices, out_lines):
+    """assets/voice/roll.json: each town's written residents who have no talk window (the day books' roll folk, and
+    the far towns' people), for the game to put in their town with their own voice, name, trade and lines (WResidents).
+    Built from the manifest's own rows, so every line is word for word the one recorded."""
+    by_voice = {}
+    for l in out_lines:
+        v = voices.get(l["voice"])
+        if not v or v["kind"] not in ("named", "roll") or "pid" in v:
+            continue
+        when = roll_when(l["tags"])
+        if when is not None:
+            by_voice.setdefault(l["voice"], []).append([l["text"], when])
+    towns = {}
+    for v in sorted(voices.values(), key=lambda v: v["id"]):
+        if v["id"] not in by_voice:
+            continue
+        m = re.match(r"\s*(\d+)-year-old (man|woman|boy|girl)", v["description"])
+        age, who = (int(m.group(1)), m.group(2)) if m else (35, "")
+        title = v.get("title", "")
+        child = who in ("boy", "girl") or age < 15 or bool(re.search(r"\bchild(ren)?\b", title.lower()))
+        towns.setdefault(v["town"], []).append({
+            "id": v["id"], "name": v["name"], "trade": roll_trade(title), "sex": "m" if who in ("man", "boy") else ("f" if who else ""),
+            "age": age, "child": child, "lines": by_voice[v["id"]]})
+    path = ROOT / "assets/voice/roll.json"
+    path.write_text(json.dumps(towns, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    n = sum(len(x["lines"]) for t in towns.values() for x in t)
+    print(f"residents: {sum(len(t) for t in towns.values())} written residents in {len(towns)} towns, {n} lines")
+
+
 def main() -> int:
     facts = read_facts()
     voices, lines = read_town_voices(facts)
@@ -664,6 +731,7 @@ def main() -> int:
     people_json.parent.mkdir(parents=True, exist_ok=True)
     people_json.write_text(json.dumps(pid_voice, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     write_crowd(voices, out_lines)
+    write_roll(voices, out_lines)
     print(f"quest dialogue: {nq} lines (with every compass word for a direction)")
     print(f"wrote {OUT.relative_to(ROOT)}")
     return 0
