@@ -1996,6 +1996,10 @@ static func shot_db(g: String, quiet := false) -> float:
 ## follow what is on the gun: a brake or a can has its own takes, a compensator, flash hider, heavy can or barrel
 ## moves the level as the model gives (GunSim.GUNS), and under a roof the shot rings in a ruin's room.
 static func sim_own(g: String, parts: Array, quiet: bool, indoors: bool) -> Array:
+	if g == "rocket":
+		var rt := "gs_rocket_room" if indoors else "gs_rocket"
+		var rl := BlastSim.LAUNCH_OWN + (1.5 if indoors else 0.0)
+		return [rt, BlastSim.vol(rt, rl), rl]
 	var row: Dictionary = GunSim.GUNS.get(g, {})
 	if row.is_empty():
 		return []
@@ -2335,7 +2339,7 @@ func _try_fire() -> void:
 		player.shake(0.05)   # a 12-gauge's boom is felt as much as heard
 	# Foes about hear it: a suppressed shot carries a short way, a bare one far across the waste
 	if lvl.has_method("noise"):
-		var heard := 140.0 if gun() in ["sniper", "revolver"] else 110.0
+		var heard := 140.0 if gun() in ["sniper", "revolver", "rocket"] else 110.0
 		if quiet:
 			heard = 45.0 if supp_sound(gun()) == "supp_rifle" else 15.0   # a rifle's bullet still cracks
 		if lvl.has_method("enclosed") and lvl.enclosed(player.global_position):
@@ -2387,11 +2391,12 @@ func _try_fire() -> void:
 		r.owner_player = player
 		r.dmg = float(s.dmg) * damage_mult * tier_mult()
 		r.radius = float(s.radius)
-		r.vel = fwd * float(s.speed)
-		lvl.add_child(r)
+		r.vel = Rocket.fired(fwd)
 		# Down the sights it leaves along the sight line; from the hip, from the tube on the shoulder
 		var side := cam.global_transform.basis.x * 0.15 * (1.0 - _aim)
-		r.global_position = origin + fwd * 0.9 + side - cam.global_transform.basis.y * lerpf(0.1, 0.05, _aim)
+		r.position = origin + fwd * 0.9 + side - cam.global_transform.basis.y * lerpf(0.1, 0.05, _aim)
+		lvl.add_child(r)
+		back_blast(lvl, origin, fwd)
 		return
 	var space := get_world_3d().direct_space_state
 	# Buckshot opens round where the hand sent it (Marksman.PELLETS: a plain bore's pattern)
@@ -2648,35 +2653,115 @@ static func deal(hits: Dictionary, dir: Vector3, harm := "", crits := {}) -> voi
 			Game.main.level.sfx("tick", -4, null, 1.9)
 
 
-## Harms everything near a point, less at the edge. The thrower is hurt too if they stand in it.
-static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: Node = null, harm := "blast") -> Dictionary:
+## What a burst throws, by its kind (tools/blastsynth.py; docs/gunshot_acoustics.md). push: the share of its force
+## that is the blast itself, felt inside its radius; frags: how many fragments meet a standing body 1 m off (they
+## thin out as the square of the distance: a real M67 wounds half of those standing in the open 15 m off); each: one
+## fragment's harm, as a share of the burst's; most: the most that one body takes; reach: how far they are reckoned.
+## sound: its code-made sound (BlastSim), "" for the recorded one. The order is sent to the fellowship: add at the end.
+const BURSTS := {
+	"": {"push": 1.0, "frags": 0.0, "each": 0.0, "most": 0, "reach": 0.0, "sound": ""},
+	"frag": {"push": 0.5, "frags": 156.0, "each": 0.047, "most": 9, "reach": 22.0, "sound": "frag"},
+	"rocket": {"push": 0.56, "frags": 90.0, "each": 0.041, "most": 8, "reach": 16.0, "sound": "rocket"},
+	"mine": {"push": 0.7, "frags": 60.0, "each": 0.05, "most": 7, "reach": 13.0, "sound": "frag"},
+	"hellfire": {"push": 0.7, "frags": 260.0, "each": 0.04, "most": 9, "reach": 26.0, "sound": "hellfire"},
+	"he30": {"push": 0.6, "frags": 16.0, "each": 0.1, "most": 5, "reach": 6.0, "sound": "he30"},
+}
+const JET_K := 1.3        ## a rocket's warhead on the very thing it strikes: its jet, over the burst's own harm
+const ROUND_COVER := 0.35 ## the share of a blast that comes round cover (it bends; the fragments do not)
+
+
+## How much of a body stands open to a burst at `from`, 0 to 1: its legs, its chest and its head are each looked for,
+## and thin timber (some 5 cm) stops half the fragments. crouched: a pilgrim down low.
+static func open_to(space: PhysicsDirectSpaceState3D, from: Vector3, body: Node3D, crouched := 0.0) -> float:
+	var tall := 1.0
+	var sp = body.get("spec")
+	if sp is Dictionary:
+		tall = clampf(float(sp.get("size", 1.0)), 0.4, 4.0)
+	var open := 0.0
+	for h in [0.25, 0.8, 1.4]:
+		var to: Vector3 = body.global_position + Vector3(0, float(h) * tall * lerpf(1.0, 0.6, crouched), 0)
+		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+		if body is CollisionObject3D:
+			q.exclude = [(body as CollisionObject3D).get_rid()]
+		var r := space.intersect_ray(q)
+		if r.is_empty():
+			open += 1.0
+		elif not through(space, r.position, (to - from).normalized(), 0.05).is_empty():
+			open += 0.5
+	return open / 3.0
+
+
+## What a burst of dmg does to a body d metres off that stands `open` to it: the blast, some of it round cover, and
+## the fragments that meet it (as many as chance has it).
+static func burst_harm(kind: String, dmg: float, radius: float, d: float, open: float) -> float:
+	var b: Dictionary = BURSTS.get(kind, BURSTS[""])
+	var harm := 0.0
+	if d < radius:
+		harm = dmg * float(b.push) * clampf(1.15 - d / radius, 0.25, 1.0) * lerpf(ROUND_COVER, 1.0, open)
+	if d < float(b.reach) and open > 0.0:
+		var mean := float(b.frags) * open / maxf(d * d, 1.0)
+		var n := int(b.most)
+		if mean < n * 2.0:
+			# (Poisson: how many of a random spray meet it)
+			n = 0
+			var p := exp(-mean)
+			var u := randf()
+			var c := p
+			while u > c and n < int(b.most):
+				n += 1
+				p *= mean / n
+				c += p
+		harm += n * dmg * float(b.each)
+	return harm
+
+
+## Harms everything near a point: the blast inside its radius, less at the edge and behind cover, and its fragments
+## beyond it, which cover stops (BURSTS). The thrower is hurt too if they stand in it. struck: what a rocket met.
+static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: Node = null, harm := "blast", kind := "", struck: Object = null) -> Dictionary:
 	if lvl.has_method("noise"):
-		lvl.noise(at, 130.0)
+		lvl.noise(at, 130.0 if kind == "" else 160.0)
 	var space: PhysicsDirectSpaceState3D = lvl.get_world_3d().direct_space_state
-	var q := PhysicsShapeQueryParameters3D.new()
-	var sh := SphereShape3D.new()
-	sh.radius = radius
-	q.shape = sh
-	q.transform = Transform3D(Basis(), at)
-	q.collision_mask = 1 | 2
 	var hits := {}
-	for r in space.intersect_shape(q, 64):
-		var c = r.collider
-		if c is Player or not (c is Node and c.has_method("hurt")) or hits.has(c):
+	for reach in [radius, float(BURSTS.get(kind, BURSTS[""]).reach)]:
+		if reach <= 0.0:
 			continue
-		var d: float = (c.global_position + Vector3(0, 0.6, 0)).distance_to(at)
-		hits[c] = dmg * clampf(1.15 - d / radius, 0.25, 1.0)
+		var q := PhysicsShapeQueryParameters3D.new()
+		var sh := SphereShape3D.new()
+		sh.radius = reach
+		q.shape = sh
+		q.transform = Transform3D(Basis(), at)
+		q.collision_mask = 1 | 2 if reach == radius else 2   # past the blast only forms are looked for: the world there is wide
+		for r in space.intersect_shape(q, 64):
+			var c = r.collider
+			if c is Player or not (c is Node and c.has_method("hurt")) or hits.has(c):
+				continue
+			var d: float = (c.global_position + Vector3(0, 0.6, 0)).distance_to(at)
+			if c == struck:
+				hits[c] = dmg * JET_K
+				continue
+			var h := burst_harm(kind, dmg, radius, d, open_to(space, at, c))
+			if h > 0.0:
+				hits[c] = h
 	deal(hits, Vector3.UP, harm)
-	if thrower and is_instance_valid(thrower) and thrower.global_position.distance_to(at) < radius * 0.8 and lvl.has_method("damage_player"):
-		lvl.damage_player(dmg * 0.3 * clampf(1.0 - thrower.global_position.distance_to(at) / radius, 0.2, 1.0), at)
-	blast_fx(lvl, at, radius)
-	Net.fx("blast", at, Vector3(radius, 0, 0))
+	if thrower and is_instance_valid(thrower) and lvl.has_method("damage_player"):
+		var d: float = (thrower.global_position + Vector3(0, 0.6, 0)).distance_to(at)
+		if d < maxf(radius * 0.8, float(BURSTS.get(kind, BURSTS[""]).reach)):
+			var down: float = thrower.crouch_k if thrower is Player else 0.0
+			var h := 0.3 * burst_harm(kind, dmg, radius * 0.8, d, open_to(space, at, thrower, down))
+			if h > 0.0:
+				lvl.damage_player(h, at)
+	blast_fx(lvl, at, radius, kind)
+	Net.fx("blast", at, Vector3(radius, BURSTS.keys().find(kind), 0))
 	return hits
 
 
 ## What a burst looks and sounds like, for everyone.
-static func blast_fx(lvl: Node, at: Vector3, radius: float) -> void:
-	lvl.sfx("boom", 0, at, randf_range(0.9, 1.1))
+static func blast_fx(lvl: Node, at: Vector3, radius: float, kind := "") -> void:
+	var snd := str(BURSTS.get(kind, BURSTS[""]).sound)
+	if Game.sim_shots and snd != "" and lvl.has_method("sim_blast"):
+		lvl.sim_blast(snd, at)
+	else:
+		lvl.sfx("boom", 0, at, randf_range(0.9, 1.1))
 	var root := Node3D.new()
 	lvl.add_child(root)
 	root.global_position = at
@@ -2893,15 +2978,16 @@ func throw_grenade() -> void:
 	var b := Thrown.make(player.get_parent(), "grenade" if grenade == "frag" else "fire", at, vel)
 	b.thrower = player
 	b.fuse = float(g.fuse)
+	var kind := grenade   # what was thrown: the hand may hold another kind by the time it bursts
 	b.on_burst = func(p: Vector3):
-		if grenade == "incendiary":
+		if kind == "incendiary":
 			# Where it truly broke is told to the others, so their fire burns where the harm is
 			var lv = player.get_parent()
 			var hit := FirePool.settle(lv, p)
 			Thrown.burn(lv, hit, float(g.radius), float(g.dmg) * damage_mult, float(g.burn), true)
 			Net.fx("firepool", hit, Vector3(float(g.radius), float(g.burn), 0))
 		else:
-			Arms.blast(player.get_parent(), p, float(g.radius), float(g.dmg) * damage_mult, player)
+			Arms.blast(player.get_parent(), p + Vector3(0, 0.12, 0), float(g.radius), float(g.dmg) * damage_mult, player, "blast", "frag")
 	Net.fx("throw:%s" % ("grenade" if grenade == "frag" else "fire"), at, vel)
 	player.get_parent().sfx("swing", -10, null, 1.4)
 
@@ -2932,7 +3018,7 @@ func use_gadget() -> void:
 			b.thrower = player
 			b.fuse = 600.0
 			b.armed_after = 1.5
-			b.on_burst = func(at: Vector3): Arms.blast(lvl, at, 4.5, 140.0 * damage_mult, null)
+			b.on_burst = func(at: Vector3): Arms.blast(lvl, at + Vector3(0, 0.12, 0), 4.5, 140.0 * damage_mult, null, "blast", "mine")
 			Net.fx("throw:mine", p + Vector3(0, 0.5, 0), Vector3.ZERO)
 	charges -= 1
 	_ui()
@@ -4928,16 +5014,89 @@ func _build_melee(id: String) -> Node3D:
 
 # ================================================================== things that fly
 
-## A rocket: falls slowly as it flies (aim a little high far off), and bursts on whatever it meets.
+## The booster's gas thrown out behind the launcher: a grey cloud and the dust it lifts.
+static func back_blast(lvl: Node, at: Vector3, fwd: Vector3) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.amount = 26
+	p.lifetime = 1.6
+	p.direction = -fwd
+	p.spread = 16.0
+	p.initial_velocity_min = 4.0
+	p.initial_velocity_max = 15.0
+	p.damping_min = 9.0
+	p.damping_max = 14.0
+	p.gravity = Vector3(0, 0.5, 0)
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.8
+	var pm := SphereMesh.new()
+	pm.radius = 0.25
+	pm.height = 0.5
+	pm.radial_segments = 10
+	pm.rings = 5
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.62, 0.62, 0.64, 0.4)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.material = m
+	p.mesh = pm
+	p.position = at - fwd * 0.9
+	lvl.add_child(p)
+	p.emitting = true
+	lvl.get_tree().create_timer(2.0, false).timeout.connect(p.queue_free)
+
+
+## A rocket, as an RPG-7's flies (BlastSim, docs/gunshot_acoustics.md): the booster throws it out at 117 m/s, its
+## motor lights 11 m on and takes it to some 294 m/s in half a second, then it coasts, slowing, and falls as anything
+## does. It bursts on what it meets, or by itself after four and a half seconds, some 900 m out. The sights are set
+## for ZERO metres: nearer it lands a hand's breadth high, further low.
 ## Only the shooter's rocket does harm; the copies the fellowship sees are only shown.
 class Rocket extends Node3D:
-	const DROP := 1.8   ## how fast it falls, m/s each second: about 1.5 m low at 50 m, 6 m at 100 m
+	const ZERO := 100.0
+	const FALL := 9.81
+	const STEPS := 4         ## flight is reckoned this finely within a step
+	static var _up := -1.0   ## how far up the sights throw it (the slope that brings it back to the line at ZERO)
 	var vel := Vector3.ZERO
 	var dmg := 0.0
 	var radius := 5.0
 	var owner_player: Node = null
 	var shown_only := false
-	var _life := 8.0
+	var flown := 0.0
+	var _t := 0.0
+	var _lit := -1.0         ## when the motor lit
+	var _light: OmniLight3D
+	var _trail: CPUParticles3D
+
+	## Its speed and the way it goes as it leaves a tube pointed along fwd.
+	static func fired(fwd: Vector3) -> Vector3:
+		if _up < 0.0:
+			# Flown once level, to see how far it falls by ZERO
+			var v := Vector2(BlastSim.V_OUT, 0.0)
+			var p := Vector2.ZERO
+			var lit := -1.0
+			var t := 0.0
+			while p.x < ZERO:
+				if lit < 0.0 and p.x >= BlastSim.LIGHT_M:
+					lit = t
+				v += (v.normalized() * pull(v.length(), lit >= 0.0 and t - lit < BlastSim.BURN_S) + Vector2(0, -FALL)) * 0.002
+				p += v * 0.002
+				t += 0.002
+			_up = -p.y / ZERO
+		var side := fwd.cross(Vector3.UP)
+		if side.length() < 0.05:
+			return fwd * BlastSim.V_OUT
+		return fwd.rotated(side.normalized(), atan(_up)) * BlastSim.V_OUT
+
+	## The push along its way at a speed: the motor's while it burns, less the air's.
+	static func pull(speed: float, burning: bool) -> float:
+		return (BlastSim.BURN_ACC if burning else 0.0) - BlastSim.DRAG * speed * speed
+
+	## 1 while the motor burns (FlightVoice asks).
+	func power() -> float:
+		return 1.0 if _lit >= 0.0 and _t - _lit < BlastSim.BURN_S else 0.0
 
 	func _ready() -> void:
 		var body := MeshInstance3D.new()
@@ -4953,25 +5112,33 @@ class Rocket extends Node3D:
 		add_child(body)
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.6, 0.3)
-		l.light_energy = 2.5
-		l.omni_range = 5.0
+		l.light_energy = 0.0   # (till the motor lights)
+		l.omni_range = 12.0
 		l.position = Vector3(0, 0, 0.25)
 		add_child(l)
+		_light = l
 		var trail := CPUParticles3D.new()
-		trail.amount = 60
-		trail.lifetime = 1.2
+		_trail = trail
+		trail.emitting = false
+		trail.amount = 320
+		trail.lifetime = 1.4
+		# At 300 m/s it goes 5 m between two pictures: the smoke is laid along all of that, not in lumps
+		trail.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		trail.emission_box_extents = Vector3(0.05, 0.05, 2.5)
 		trail.local_coords = false
-		trail.position = Vector3(0, 0, 0.2)
+		trail.position = Vector3(0, 0, 2.7)
 		trail.direction = Vector3(0, 0, 1)
-		trail.spread = 8.0
+		trail.spread = 25.0
 		trail.initial_velocity_min = 0.5
 		trail.initial_velocity_max = 1.0
 		trail.gravity = Vector3(0, 0.6, 0)
-		trail.scale_amount_min = 0.5
-		trail.scale_amount_max = 1.2
+		trail.scale_amount_min = 0.8
+		trail.scale_amount_max = 2.0
 		var pm := SphereMesh.new()
 		pm.radius = 0.12
 		pm.height = 0.24
+		pm.radial_segments = 8
+		pm.rings = 4
 		var sm := StandardMaterial3D.new()
 		sm.albedo_color = Color(0.55, 0.52, 0.48, 0.5)
 		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -4979,29 +5146,54 @@ class Rocket extends Node3D:
 		pm.material = sm
 		trail.mesh = pm
 		add_child(trail)
+		_nose()
+		if Game.sim_shots:
+			FlightVoice.rocket(get_parent(), self)
+
+	func _nose() -> void:
 		if vel.length() > 0.01:
 			look_at(global_position + vel, Vector3.UP if absf(vel.normalized().y) < 0.99 else Vector3.RIGHT)
 
 	func _physics_process(delta: float) -> void:
-		_life -= delta
 		var from := global_position
-		var to := from + vel * delta
+		var to := from
+		var dt := delta / STEPS
+		for i in STEPS:
+			if _lit < 0.0 and flown >= BlastSim.LIGHT_M:
+				_lit = _t
+				_ignite(to)
+			vel += (vel.normalized() * pull(vel.length(), power() > 0.0) + Vector3.DOWN * FALL) * dt
+			to += vel * dt
+			flown += vel.length() * dt
+			_t += dt
+		if _lit >= 0.0 and power() <= 0.0 and _trail.emitting:
+			_trail.emitting = false   # burnt out: on it goes, dark
+			_light.light_energy = 0.0
 		var q := PhysicsRayQueryParameters3D.create(from, to, 1 | 2)
 		if owner_player and is_instance_valid(owner_player) and owner_player is CollisionObject3D:
 			q.exclude = [owner_player.get_rid()]
 		var r := get_world_3d().direct_space_state.intersect_ray(q)
-		if not r.is_empty() or _life <= 0.0:
-			var at: Vector3 = r.position if not r.is_empty() else to
+		if not r.is_empty() or _t >= BlastSim.LIFE_S:
+			# (a little short of what it met, so the burst is on this side of it)
+			var at: Vector3 = r.position - vel.normalized() * 0.2 if not r.is_empty() else to
 			if not shown_only:
-				var hits := Arms.blast(get_parent(), at, radius, dmg, owner_player)
+				var hits := Arms.blast(get_parent(), at, radius, dmg, owner_player, "blast", "rocket", SculptForm.foe_of(r.collider) if not r.is_empty() else null)
 				if owner_player is Player and is_instance_valid(owner_player) and owner_player.weapon:
 					owner_player.weapon._practise("rocket", hits)
 			queue_free()
 			return
 		global_position = to
-		vel.y -= DROP * delta
-		if vel.length() > 0.01:
-			look_at(global_position + vel, Vector3.UP if absf(vel.normalized().y) < 0.99 else Vector3.RIGHT)
+		_nose()
+
+	func _ignite(at: Vector3) -> void:
+		_trail.emitting = true
+		_light.light_energy = 5.0
+		var lvl = get_parent()
+		if Game.sim_shots and lvl.has_method("_sim_play"):
+			var cam := get_viewport().get_camera_3d()
+			if cam:
+				var d := maxf(cam.global_position.distance_to(at), 1.0)
+				lvl._sim_play("gs_rocket_light", BlastSim.vol("gs_rocket_light", 158.0 - 20.0 * log(d) / log(10.0)), at, d / Calibres.SOUND)
 
 
 ## A round in flight: beyond close range a shot is not instant. It flies straight at its gun's speed,

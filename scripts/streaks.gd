@@ -109,7 +109,11 @@ static func _gunship(lvl: Node, at: Vector3, real: bool) -> void:
 	var r := 26.0
 	h.global_position = center + Vector3(-300, 80, 0)
 	# Its rotor: a heavy, beating loop, heard from far off as it comes and loud overhead
-	var rotor := _engine(h, "rotor_gunship", 4.0, 1.0, true)
+	var rotor: AudioStreamPlayer3D = null
+	if Game.sim_shots and not Level.takes_of("gs_loop_heli_slap").is_empty():
+		FlightVoice.helicopter(lvl, h)
+	else:
+		rotor = _engine(h, "rotor_gunship", 4.0, 1.0, true)
 	if rotor:
 		rotor.unit_size = 40.0
 		rotor.max_distance = 900.0
@@ -139,6 +143,7 @@ static func _gunship(lvl: Node, at: Vector3, real: bool) -> void:
 			p = orbit + Vector3(300, 60, 0) * smoothstep(0.0, 1.0, (t - arrive - hold) / 5.0)
 		h.global_position = p
 		var vel := (p - prev) / dt
+		h.set_meta("vel", vel)
 		prev = p
 		# The pitch of its coming and going (Doppler), smoothed so the stepped flight does not warble it
 		var cam := lvl.get_viewport().get_camera_3d() if lvl.get_viewport() else null
@@ -168,24 +173,114 @@ static func _gunship(lvl: Node, at: Vector3, real: bool) -> void:
 			continue
 		var tgt: Vector3 = best.global_position + Vector3(0, 0.6, 0)
 		if fire_t <= 0.0:
-			fire_t = 0.22
-			_tracer(lvl, p - Vector3(0, 1.5, 0), tgt)
-			lvl.sfx("gunship_cannon", 6, p)   # two heavy rounds a take: a chain gun's chug
-			if real:
-				Arms.deal({best: 26.0}, (tgt - p).normalized())
+			fire_t = BURST_EVERY
+			_burst(lvl, h, best, real)
 		if missile_t <= 0.0:
+			# A Hellfire is not sent in on a form beside the one who called: the cannon sees to it
+			var pl = lvl.get("player")
+			if pl != null and is_instance_valid(pl) and (pl as Node3D).global_position.distance_to(tgt) < DANGER_CLOSE:
+				continue
 			missile_t = 5.0
-			lvl.sfx("gunship_missile", 6, p)
-			await _wait(lvl, 0.6)
-			if is_instance_valid(lvl):
-				if real:
-					Arms.blast(lvl, tgt, 5.0, 160.0, lvl.get("player"))
-				else:
-					Arms.blast_fx(lvl, tgt, 5.0)
-				lvl.sfx("gunship_blast", 8, tgt, randf_range(0.95, 1.05))
-				_shake(lvl, tgt, 0.4, 80.0)
+			_hellfire(lvl, p + Vector3(0, -1.0, 0), tgt, real)
 	if is_instance_valid(h):
 		h.queue_free()
+
+
+## The M230: ten rounds in a burst, 625 a minute, each a 30 mm shell that bursts where it lands (21.5 g of explosive).
+const BURST_N := 10
+const BURST_EVERY := 2.0
+const SHELL_HARM := 24.0      ## to what it strikes; with ten rounds each two seconds, the harm the old steady fire did
+const SHELL_BURST := 14.0     ## and its burst, to what stands by
+const SHELL_V := 805.0
+const DANGER_CLOSE := 12.0
+
+
+static func _burst(lvl: Node, h: Node3D, foe: Node3D, real: bool) -> void:
+	for k in BURST_N:
+		if not is_instance_valid(lvl) or not is_instance_valid(h):
+			return
+		if not is_instance_valid(foe) or not foe.is_alive():
+			return
+		var from := h.global_position - Vector3(0, 1.5, 0)
+		var tgt: Vector3 = foe.global_position + Vector3(0, 0.6, 0)
+		# Most strike it; the rest fall about it
+		var wide := k % 3 == 2
+		if wide:
+			tgt = _ground(lvl, tgt + Vector3(randf_range(-1.6, 1.6), 0, randf_range(-1.6, 1.6))) + Vector3(0, 0.1, 0)
+		_tracer(lvl, from, tgt)
+		var dir := (tgt - from).normalized()
+		if Game.sim_shots:
+			lvl.sim_fired("m230", from, dir)
+		elif k % 2 == 0:
+			lvl.sfx("gunship_cannon", 6, from)   # two heavy rounds a take: a chain gun's chug
+		if real:
+			Arms.deal({foe: SHELL_HARM}, dir)
+		_shell(lvl, tgt, from.distance_to(tgt) / SHELL_V, foe if real else null, real)
+		await _wait(lvl, BlastSim.RATE_S)
+
+
+## One shell landing: its small burst, and its splinters to whatever stands by.
+static func _shell(lvl: Node, p: Vector3, after: float, struck: Object, real: bool) -> void:
+	await _wait(lvl, after)
+	if not is_instance_valid(lvl):
+		return
+	_impact(lvl, p, not Game.sim_shots)
+	if Game.sim_shots:
+		lvl.sim_blast("he30", p)
+	_shake(lvl, p, 0.1, 25.0)
+	if not real:
+		return
+	var hits := {}
+	var space: PhysicsDirectSpaceState3D = lvl.get_world_3d().direct_space_state
+	for e in lvl.get("enemies") if lvl.get("enemies") != null else []:
+		if is_instance_valid(e) and e != struck and e.is_alive():
+			var d: float = (e.global_position + Vector3(0, 0.6, 0)).distance_to(p)
+			if d < 4.0:
+				var harm := Arms.burst_harm("he30", SHELL_BURST, 3.0, d, Arms.open_to(space, p, e))
+				if harm > 0.0:
+					hits[e] = harm
+	Arms.deal(hits, Vector3.UP, "blast")
+
+
+## A Hellfire off its rail: it gathers speed (some 18 g) all the way to the mark, its smoke behind it.
+static func _hellfire(lvl: Node, from: Vector3, tgt: Vector3, real: bool) -> void:
+	var m := Node3D.new()
+	_cyl(m, 0.09, 1.6, Vector3.ZERO, _mat(Color(0.25, 0.27, 0.2)))
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.7, 0.4)
+	glow.light_energy = 5.0
+	glow.omni_range = 14.0
+	glow.position = Vector3(0, 0, 1.0)
+	m.add_child(glow)
+	lvl.add_child(m)
+	m.global_position = from
+	var way := tgt - from
+	var dir := way.normalized()
+	m.look_at(tgt, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
+	m.set_meta("vel", Vector3.ZERO)
+	if Game.sim_shots:
+		FlightVoice.missile(lvl, m)
+	else:
+		lvl.sfx("gunship_missile", 6, from)
+	var t := 0.0
+	var gone := 0.0
+	while gone < way.length():
+		await lvl.get_tree().physics_frame
+		if not is_instance_valid(lvl) or not is_instance_valid(m):
+			return
+		t += lvl.get_physics_process_delta_time()
+		gone = minf(0.5 * BlastSim.HF_ACC * t * t, way.length())
+		m.global_position = from + dir * gone
+		m.set_meta("vel", dir * BlastSim.HF_ACC * t)
+		lvl.puff(m.global_position - dir * 0.9, -dir)
+	m.queue_free()
+	if real:
+		Arms.blast(lvl, tgt, 5.0, 160.0, lvl.get("player"), "blast", "hellfire")
+	else:
+		Arms.blast_fx(lvl, tgt, 5.0, "hellfire")
+	if not Game.sim_shots:
+		lvl.sfx("gunship_blast", 8, tgt, randf_range(0.95, 1.05))
+	_shake(lvl, tgt, 0.4, 80.0)
 
 
 static func _fly(lvl: Node, n: Node3D, v: Vector3, secs: float, pull_up := false) -> void:
@@ -243,7 +338,7 @@ static func _shake(lvl: Node, p: Vector3, strength: float, reach: float) -> void
 		pl.shake(strength * k * k)
 
 
-static func _impact(lvl: Node, p: Vector3) -> void:
+static func _impact(lvl: Node, p: Vector3, thud := true) -> void:
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.6
@@ -261,7 +356,8 @@ static func _impact(lvl: Node, p: Vector3) -> void:
 	tw.tween_property(mi, "scale", Vector3(2.2, 3.5, 2.2), 0.6)
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.9)
 	tw.chain().tween_callback(mi.queue_free)
-	lvl.sfx("thud", 2, p, randf_range(0.7, 1.0))
+	if thud:
+		lvl.sfx("thud", 2, p, randf_range(0.7, 1.0))
 
 
 static func _tracer(lvl: Node, a: Vector3, b: Vector3) -> void:
