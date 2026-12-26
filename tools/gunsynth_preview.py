@@ -114,6 +114,21 @@ p, info, row = G.render("smg", device="suppressor", listener=(40, 2), dur=2.4, s
 emit("far_smg_supp_40", "distance", "MP5 suppressed, 40 m downrange (its 9 mm still cracks)", p, info, gain_db=10,
 	note="Played 10 dB louder than true")
 
+# 5b. Distance over terrain: the same HK416 heard 360 m away, well off the bullet's line (blast only), over
+# different ground (off to the side, so no crack), past a ridge, and in different weather; and the Mosin a kilometre off
+TER = [("flat", "over flat grass, still air", {}), ("sand", "over sand", {"ground": "sand"}), ("snow", "over fresh snow", {"ground": "snow"}),
+	("water", "across a lake", {"ground": "water"}), ("rock", "over bare rock", {"ground": "rock"}),
+	("ridge8", "behind a ridge 8 m above the line of sight, halfway", {"ridge": (8.0, 180.0)}),
+	("ridge25", "behind a hill 25 m above the line of sight, near you", {"ridge": (25.0, 300.0)}),
+	("down", "with the wind behind the sound (downwind)", {"weather": "downwind"}), ("up", "against the wind (upwind)", {"weather": "upwind"}),
+	("night", "on a still night (temperature inversion)", {"weather": "night"})]
+for key, lab, kw in TER:
+	p, info, row = G.render("machine_gun", listener=(0, 360), place_kind="open", dur=3.6, seed=14, **kw)
+	emit("terrain_mg_" + key, "terrain", "HK416 360 m off to the side, " + lab, p, info, gain_db=18, note="Played 18 dB louder than true, as every clip in this group")
+for key, lab, kw in [("flat", "still air", {}), ("down", "downwind", {"weather": "downwind"}), ("up", "upwind", {"weather": "upwind"}), ("night", "a still night", {"weather": "night"})]:
+	p, info, row = G.render("sniper", listener=(1000, 60), place_kind="open", dur=5.0, seed=15, **kw)
+	emit("terrain_sniper_" + key, "terrain", "Mosin 1 km away, 60 m off its line, " + lab, p, info, gain_db=26, note="Played 26 dB louder than true")
+
 # 6. Behind cover: a rock, a wooden wall, a stone house
 for obs, lab in [(None, "in the open"), (("rock", 0.25), "behind a rock taller than you"),
 		(("wall", 25.0, 0.01, "wood_room"), "inside a wooden house"), (("wall", 300.0, 0.002, "wood_room"), "inside a stone house, shutters closed")]:
@@ -200,3 +215,92 @@ for g in ["shotgun", "sniper", "machine_gun"]:
 
 json.dump(clips, open(os.path.join(OUT, "clips.json"), "w"), indent=1)
 print(len(clips), "clips")
+
+
+# 10. In the game's mix: the shots against the game's own beds, music and creatures at their in-game levels.
+# "Now": today's recordings and levels (SHOT_DB, the Guns limiter at -0.5). "New": the made shots at the top of the
+# range, every other line 8 dB lower than today, and the ears ducking the world after each loud shot.
+OTHER_DROP_DB = 12.0
+
+
+def bed(file, db, n, offset=0.0):
+	x = G.load(os.path.join(AUDIO, file))
+	if x.size == 0:
+		return np.zeros((2, n))
+	x = np.resize(np.roll(x, int(offset * G.SR)), n)
+	y = np.roll(x, int(G.SR * 0.7))
+	return np.stack([x, y]) * 10 ** (db / 20)
+
+
+def duck_curve(n, shots_at, ear_db):
+	"""The ears after a loud shot: the acoustic reflex and a brief threshold shift turn the world down by more
+	the louder the shot was at the ear (nothing under about 130 dB), back over a second or two."""
+	g_db = np.zeros(n)
+	t = np.arange(n) / G.SR
+	for t0, L in zip(shots_at, ear_db):
+		d = float(np.clip((L - 130.0) * 0.6, 0.0, 20.0))
+		if d <= 0:
+			continue
+		rel = 0.4 + d / 20.0 * 2.0
+		k = np.where(t < t0, 0.0, np.where(t < t0 + 0.12, 1.0, np.exp(-(t - t0 - 0.12) / (rel / 3.0))))
+		g_db = np.minimum(g_db, -d * k)
+	return 10 ** (g_db / 20)
+
+
+def master(x):
+	y, _ = G.limiter(x, 10 ** (-0.3 / 20), 1.5, 80.0)
+	return y
+
+
+def scene(name, title, beds_spec, gun, game_file, game_db, times, place="open", prot=None, creature=None, dur=6.0, note=""):
+	n = int(G.SR * dur)
+	world_now = sum(bed(f, d, n, o) for f, d, o in beds_spec)
+	if creature:
+		cr = G.load(os.path.join(AUDIO, creature[0])) * 10 ** (creature[1] / 20)
+		i = int(creature[2] * G.SR)
+		m = min(len(cr), n - i)
+		world_now = world_now.copy()
+		world_now[:, i:i + m] += cr[:m]
+	# today
+	shot_now = np.zeros((2, n))
+	g = G.load(os.path.join(AUDIO, game_file + ".ogg"))
+	for t0 in times:
+		i = int(t0 * G.SR)
+		m = min(len(g), n - i)
+		shot_now[:, i:i + m] += g[:m] * 10 ** (game_db / 20)
+	shot_now, _ = G.limiter(shot_now, 10 ** (-0.5 / 20), 1.0, 60.0)
+	now = master(shot_now + world_now * 10 ** (-3.0 / 20))   # the other lines sit GUN_LIFT_DB (3) under
+	G.save(now, os.path.join(OUT, name + "_now.mp3"))
+	clips.append({"file": name + "_now.mp3", "group": "mix", "title": title + ": the game today", "info": {}, "gain_db": 0, "note": "Today's recordings and levels", "game": True})
+	# new
+	_, info, row = G.render(gun, place_kind=place, dur=dur, shots=list(times), seed=21)
+	st = info["_stereo"][:, :n]
+	pr = G.PROTECTION.get(prot) if prot else None
+	if pr:
+		st = G.through_protection(st, pr)
+	ear_db = G.spl(st)
+	shot = G.ear_compress(st)
+	shot, _ = G.to_digital(shot, G.FS_EAR)
+	world = world_now * 10 ** ((-3.0 - OTHER_DROP_DB) / 20)
+	if pr:
+		# the world through the protection, at the game's half depth (its quiet sounds would vanish at full)
+		a = G.att_of(pr) * 0.5
+		world = np.stack([G.minphase_filter(c, lambda f: 10 ** (-np.interp(np.log2(np.maximum(f, 20)), np.log2(G.ATT_HZ), a) / 20), 0.02)[:n] for c in world])
+	world = world * duck_curve(n, times, [ear_db] * len(times))
+	new = master(shot + world)
+	G.save(new, os.path.join(OUT, name + "_new.mp3"))
+	clips.append({"file": name + "_new.mp3", "group": "mix", "title": title + ": made shots, new levels" + (" (" + pr["name"] + ")" if pr else ""),
+		"info": {"peak_db": round(ear_db, 1)}, "gain_db": 0, "note": note or "Every other line 8 dB under today, and ducked by the ears after each loud shot"})
+	print(name)
+
+
+town = [("amb_town.ogg", -9, 0), ("amb_crowd.ogg", -9, 3), ("../music/battle.ogg", -11, 20)]
+scene("mix_town_pistol", "Town square, G17 twice", town, "pistol", "pistol45_1", -0.5, [1.5, 3.2])
+scene("mix_town_pistol_plugs", "Town square, G17 twice", town, "pistol", "pistol45_1", -0.5, [1.5, 3.2], prot="foam")
+forest = [("amb_forest.ogg", -14, 0), ("amb_birds.ogg", -14, 5), ("wind.ogg", -13, 0)]
+scene("mix_forest_mg", "Forest, HK416 three shots", forest, "machine_gun", "rifle_1", 8.0, [1.5, 1.75, 2.0], place="forest")
+scene("mix_forest_mg_emuffs", "Forest, HK416 three shots", forest, "machine_gun", "rifle_1", 8.0, [1.5, 1.75, 2.0], place="forest", prot="electronic")
+fight = [("wind.ogg", -13, 0), ("../music/battle.ogg", -11, 40)]
+scene("mix_fight_sniper", "A fight: a growl close by, then the Mosin", fight, "sniper", "sniper_1", 8.5, [2.2], creature=("growl_0_1.ogg", -6, 0.8))
+json.dump(clips, open(os.path.join(OUT, "clips.json"), "w"), indent=1)
+print(len(clips), "clips with the mix")

@@ -235,7 +235,7 @@ def blast_at(row, device, phi_deg, rng, first_round=False):
 	# eddies (tens of cm across, moving at hundreds of m/s) roar at a few hundred Hz to a couple of kHz. A
 	# brake splits it into side jets that take longer to empty; a can holds it and lets it out slowly.
 	ports = dv.get("ports", 0.0)
-	jet_t = 0.0016 * row["charge"] ** 0.4 * (g["p_exit_psi"] / float(g["p_exit_ref_psi"])) ** 0.35 * (1 + 0.9 * ports) * (1.8 if can else 1)
+	jet_t = 0.0013 * row["charge"] ** 0.4 * (g["p_exit_psi"] / float(g["p_exit_ref_psi"])) ** 0.35 * (1 + 0.9 * ports) * (1.8 if can else 1)
 	nj = int(SR * (jet_t * 7 + 0.003))
 	tj = np.arange(nj) / SR
 	raw = noise(nj, rng)
@@ -301,16 +301,70 @@ def air_absorption(f, T=288.15, hr=50.0, p=101.325):
 		0.01275 * np.exp(-2239.1 / T) / (frO + f2 / frO) + 0.1068 * np.exp(-3352.0 / T) / (frN + f2 / frN)))
 
 
-def ground_q(f, sin_psi, sigma):
-	"""Reflection off the ground: Delany-Bazley impedance (flow resistivity sigma, kPa s/m2), plane wave, softened
-	toward the ground wave."""
-	X = np.maximum(f, 10.0) / (sigma * 1000.0)
-	Z = 1 + 9.08 * X ** -0.75 - 1j * 11.9 * X ** -0.73
-	R = (sin_psi - 1 / Z) / (sin_psi + 1 / Z)
-	return R + (1 - R) * 0.35
+def _wofz(z):
+	"""The Faddeeva function w(z) = exp(-z^2) erfc(-iz), by Weideman's rational approximation (1994, N = 32)."""
+	z = np.asarray(z, complex)
+	out = np.empty_like(z)
+	neg = z.imag < 0
+	zz = np.where(neg, -z, z)
+	N = 32
+	M = 2 * N
+	k = np.arange(-M + 1, M)
+	L = np.sqrt(N / np.sqrt(2))
+	t = L * np.tan(k * np.pi / M / 2)
+	f = np.r_[0.0, np.exp(-t * t) * (L * L + t * t)]
+	a = np.real(np.fft.fft(np.fft.fftshift(f))) / (2 * M)
+	a = a[1:N + 1][::-1]
+	Z = (L + 1j * zz) / (L - 1j * zz)
+	pz = np.polyval(a, Z)
+	w = 2 * pz / (L - 1j * zz) ** 2 + (1 / np.sqrt(np.pi)) / (L - 1j * zz)
+	out = np.where(neg, 2 * np.exp(-z * z) - w, w)
+	return out
 
 
-GROUNDS = {"grass": 200.0, "sand": 400.0, "forest": 60.0, "concrete": 20000.0, "snow": 20.0}
+def ground_q(f, sin_psi, sigma, r2=None):
+	"""The ground's spherical-wave reflection coefficient Q = Rp + (1 - Rp) F(w): Delany-Bazley impedance from
+	the flow resistivity sigma (kPa s/m2; grass about 200, snow 20, sand 400, water and rock hard), the plane-wave
+	coefficient Rp, and the ground wave F(w) of the numerical distance w (Attenborough, Li and Horoshenkov, ch. 2).
+	It is the ground wave that makes the dip far over grass or snow, where a plane-wave sum would not."""
+	f = np.maximum(np.asarray(f, float), 10.0)
+	X = f / sigma   # (the form with sigma in kPa s/m2)
+	# (worked in the exp(-iwt) convention the ground-wave formula is written in, then conjugated to the
+	# exp(+iwt) one the rest of this file filters with)
+	Z = 1 + 9.08 * X ** -0.75 + 1j * 11.9 * X ** -0.73
+	beta = 1 / Z
+	Rp = (sin_psi - beta) / (sin_psi + beta)
+	if r2 is None:
+		return np.conj(Rp)
+	k = 2 * np.pi * f / C
+	w = np.sqrt(0.5j * k * r2) * (sin_psi + beta)
+	F = 1 + 1j * np.sqrt(np.pi) * w * _wofz(w)
+	return np.conj(Rp + (1 - Rp) * F)
+
+
+GROUNDS = {"grass": 200.0, "sand": 400.0, "forest": 60.0, "concrete": 20000.0, "snow": 20.0, "water": 2.0e6, "rock": 5000.0}
+
+
+def weather_db(f, r, kind, hs=1.5, hr=1.6):
+	"""What the wind and temperature do over the ground, in dB (positive louder), by distance and frequency.
+	Sound speed rising with height (downwind, or a night inversion) bends sound back down: the ground dip fills
+	and far shots carry, a few dB more. Sound speed falling with height (upwind, or a hot day) bends it up, and
+	past a shadow distance the listener is in a shadow zone the sound reaches only by diffraction and scattering:
+	tens of dB less, most at the highs (Embleton 1996; Attenborough, Li and Horoshenkov, Predicting Outdoor Sound).
+	Shadow distance r_s = sqrt(2 Rc) (sqrt(hs) + sqrt(hr)), Rc = c / (dc/dz), dc/dz about 0.1 /s for a moderate wind."""
+	f = np.asarray(f, float)
+	if kind in ("downwind", "night"):
+		gain = 4.0 if kind == "downwind" else 6.0
+		ramp = np.clip((r - 50.0) / 250.0, 0.0, 1.0)
+		return gain * ramp * (0.6 + 0.4 * np.exp(-((np.log2(np.maximum(f, 1)) - np.log2(500)) ** 2) / 2))
+	if kind == "upwind":
+		rc = C / 0.1
+		rs = np.sqrt(2 * rc) * (np.sqrt(hs) + np.sqrt(hr))
+		if r <= rs:
+			return np.zeros_like(f)
+		depth = np.minimum(28.0, 9.0 * (r / rs - 1.0) ** 0.6 * (np.maximum(f, 50) / 500.0) ** 0.33 + 5.0)
+		return -depth
+	return np.zeros_like(f)
 
 
 def maekawa(f, delta):
@@ -408,10 +462,15 @@ def room_ir(room, src, bore, ear, dir_fn, rng, dur=None, order=9):
 # ------------------------------------------------------------------ putting a shot at an ear
 
 def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0.0), facing_deg=0.0,
-		obstacle=None, protect=None, ambient=None, seed=1, dur=2.4, first_round=False, shots=None, _cal=False):
+		obstacle=None, protect=None, ambient=None, seed=1, dur=2.4, first_round=False, shots=None, _cal=False,
+		ground=None, ridge=None, weather="neutral", heights=(1.5, 1.6)):
 	"""One shot (or a string: shots = list of start times) heard by a listener.
 
 	listener: (x, y) in metres from the muzzle, x down the bore, y to the side. (-ear_m, 0) is the shooter.
+	ground: the ground between (a GROUNDS key), else the place's own.
+	ridge: (height above the line of sight, m; distance from the shooter, m): a hill or ridge in the way.
+	weather: "neutral", "downwind", "upwind" or "night" (a temperature inversion): see weather_db.
+	heights: the muzzle's and the far listener's heights above the ground (m).
 	place_kind: an OUTDOORS key or a ROOMS key.
 	obstacle: None, ("rock", path difference m), ("wall", kg/m2, leak fraction, room inside).
 	protect: None or a dict from PROTECTION.
@@ -444,7 +503,7 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 	# Where things are, as the listener's head is turned: the shooter looks down the bore; anyone else faces
 	# the shooter. Degrees, positive to the right.
 	az_src = 3.0 if shooter else 0.0
-	ground = "concrete" if is_room_kind(place_kind) else OUTDOORS.get(place_kind, {}).get("ground", "grass")
+	floor = "concrete" if is_room_kind(place_kind) else (ground or OUTDOORS.get(place_kind, {}).get("ground", "grass"))
 
 	is_room = place_kind in ROOMS
 	for si, t0 in enumerate(times):
@@ -471,29 +530,34 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 			y = conv(w_side, h)
 		else:
 			od = OUTDOORS[place_kind]
-			sigma = GROUNDS[od["ground"]]
-			hs, hr = 1.5, (1.6 if not shooter else 1.62)
+			sigma = GROUNDS[ground or od["ground"]]
+			hs, hr = (1.5, 1.62) if shooter else heights
 			rd = max(r, 0.1)
 			rr = np.hypot(rd, hs + hr)
 			rdir = np.hypot(rd, hr - hs)
 			sin_psi = (hs + hr) / rr
 			delay = (rr - rdir) / C
-			# Spreading, the air, and the ground's reflection, as one filter on the blast
+			# Spreading and the air on the direct path (minimum phase, causal), then the ground's reflection as the
+			# complex reflection coefficient of that ground (its dip where the two paths cancel), a little later
 			fdist = rdir
-			y = minphase_filter(w, lambda f: (1 / fdist) * 10 ** (-air_absorption(f) * fdist / 20), 0.02)
-			wr = minphase_filter(w, lambda f: (1 / rr) * 10 ** (-air_absorption(f) * rr / 20) * np.abs(ground_q(f, sin_psi, sigma)), 0.02)
-			# soft ground turns the reflection over (a phase flip) above a few hundred Hz
-			q_sign = np.sign(np.real(ground_q(np.array([1000.0]), sin_psi, sigma)))[0]
+			y = minphase_filter(w, lambda f: (1 / fdist) * 10 ** (-air_absorption(f) * fdist / 20), 0.05)
 			yy = np.zeros(len(y) + int(SR * 0.05))
-			yy[:len(y)] += y
-			place(yy, wr, delay, q_sign)
-			y = yy
+			yy[:len(y)] = y
+			N = _nfft(len(yy))
+			f = np.fft.rfftfreq(N, 1 / SR)
+			Q = ground_q(f, sin_psi, sigma, rr)
+			R = Q * (rdir / rr) * 10 ** (-air_absorption(f) * (rr - rdir) / 20) * np.exp(-2j * np.pi * f * delay)
+			# real ground is rough: high frequencies come back scattered, not as one mirror
+			R *= np.exp(-(f / 6000.0) ** 2 * 0.5) if rd > 5 else 1.0
+			Y = np.fft.rfft(yy, N)
+			y = np.fft.irfft(Y * (1 + R), N)[:len(yy)]
 			# A far shot's blast lengthens and is smeared by the moving air
 			if rd > 150:
 				sm = int(SR * 0.0004 * np.sqrt(rd / 150))
 				k = np.hanning(2 * sm + 1)
 				y = np.convolve(y, k / k.sum(), mode="same")
-			# The land throws it back: echoes, and a soft tail (relative to the blast 1 m off)
+			# The land throws it back: echoes, and a soft tail (relative to the blast 1 m off). Their paths are as
+			# long as the direct one give or take the land's own size, so far off they fall with distance as it does
 			p1 = pa(L1)
 			tail_n = int(SR * (od["tail_rt"] + 0.5))
 			env = np.zeros(int(SR * dur))
@@ -502,25 +566,43 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 				sl = int(SR * rng_s.uniform(0.04, 0.12))
 				scat = noise(sl, rng_s) * np.exp(-np.arange(sl) / (sl / 3.0))
 				scat /= np.sqrt(np.sum(scat ** 2))
-				ew = lp(conv(w[:int(SR * 0.03)], scat), ehz, 2) * 10 ** (edb / 20) / max(r / 50, 1) ** 0.3
+				ew = lp(conv(w[:int(SR * 0.03)], scat), ehz, 2) * 10 ** (edb / 20) * (C * te) / (r + C * te)
 				place(env, ew, te)
 			# Rocks, scrub, a ruin or a vehicle within some tens of metres: a scatter of early returns over the
 			# first 60 ms (no ground is ever truly empty)
 			sc_n = int(SR * 0.09)
 			sc = np.zeros(sc_n)
 			for k_ in range(48):
-				ts = rng_s.uniform(0.006, 0.035) if k_ < 30 else rng_s.uniform(0.035, 0.085)
-				sc[int(ts * SR)] += rng_s.uniform(0.3, 1.0) * (0.006 / ts) ** 0.5 * rng_s.choice([1, 1, -1])
+				ts = rng_s.uniform(0.005, 0.028) if k_ < 30 else rng_s.uniform(0.028, 0.085)
+				sc[int(ts * SR)] += rng_s.uniform(0.3, 1.0) * (0.006 / ts) ** 0.8 * rng_s.choice([1, 1, -1])
 			sc = lp(sc, 3500, 1)
-			sc *= 10 ** (od.get("scatter_db", -40) / 20) / max(np.max(np.abs(sc)), 1e-9) / max(r / 20, 1) ** 0.5
+			sc *= 10 ** (od.get("scatter_db", -40) / 20) / max(np.max(np.abs(sc)), 1e-9) * 4.0 / (r + 4.0)
 			place(env, conv(w[:int(SR * 0.03)], sc), 0.0)
 			tail = three_band_tail(tail_n, (od["tail_rt"], od["tail_rt"] * 0.8, od["tail_rt"] * 0.5), rng_s, 0.01)
 			tail = lp(tail, od["tail_hz"])[:tail_n]
-			tail *= p1 * 10 ** (od["tail_db"] / 20) / max(np.max(np.abs(tail)), 1e-9) / max(r / 30, 1) ** 0.6
+			tail *= p1 * 10 ** (od["tail_db"] / 20) / max(np.max(np.abs(tail)), 1e-9) * 30.0 / (r + 30.0)
 			place(env, tail, 0.012)
+			if rd > 20:
+				# far off, the land's returns come in low over the same ground and air as the blast itself
+				Ne = _nfft(len(env))
+				fe = np.fft.rfftfreq(Ne, 1 / SR)
+				Qe = ground_q(fe, sin_psi, sigma, rr)
+				He = 1 + Qe * (rdir / rr) * np.exp(-2j * np.pi * fe * delay) * np.exp(-(fe / 6000.0) ** 2 * 0.5)
+				He *= 10 ** (-air_absorption(fe) * rd / 20)
+				env = np.fft.irfft(np.fft.rfft(env, Ne) * He, Ne)[:len(env)]
 			y2 = np.zeros(max(len(y), int(SR * dur)))
 			y2[:len(y)] += y
 			y2[:len(env)] += env
+			# What lies between, and the weather over it
+			if ridge is not None:
+				H, d1 = ridge
+				d1 = float(np.clip(d1, 1.0, rd - 1.0))
+				dl = np.hypot(d1, H) + np.hypot(rd - d1, H) - rd
+				y2 = minphase_filter(y2, lambda f: 10 ** (-maekawa(f, dl) / 20), 0.02)[:len(y2)]
+				info["ridge_db_1k"] = round(float(maekawa(np.array([1000.0]), dl)[0]), 1)
+			if weather != "neutral":
+				y2 = minphase_filter(y2, lambda f: 10 ** (weather_db(f, rd, weather, hs, hr) / 20), 0.02)[:len(y2)]
+				info["weather_db_500"] = round(float(weather_db(np.array([500.0]), rd, weather, hs, hr)[0]), 1)
 			# shift: the blast arrives after travelling
 			y = np.concatenate([np.zeros(int(rd / C * SR)), y2])[:len(y2)]
 		# An obstacle between: a rock bends the sound over (Maekawa), a wall takes it by its mass and gaps
@@ -564,7 +646,7 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 		# The action, heard by the shooter right by the cheek (and faintly by anyone near)
 		if row["action"]:
 			edb = max(e for _, _, e in row["action"])
-			mech, fall = gunmech.mechanism(gun, rng_s, ground)
+			mech, fall = gunmech.mechanism(gun, rng_s, floor)
 			a = mech * pa(edb) * (row["ear_now_m"] / max(r, row["ear_now_m"]))
 			if is_room:
 				a = a + conv(a, np.r_[np.zeros(int(SR * 0.004)), 0.4, np.zeros(int(SR * 0.009)), 0.3])[:len(a)]
@@ -572,7 +654,7 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 			place(out, a, ta)
 			place2(out2, pan(a, 50.0 if shooter else az_src), ta)
 			if fall is not None and shooter:
-				b = fall * pa(78.0 if ground in ("concrete", "stone") else 62.0)
+				b = fall * pa(78.0 if floor in ("concrete", "stone", "rock") else 62.0)
 				place(out, b, t0)
 				place2(out2, pan(b, 30.0), t0)
 	info["peak_db"] = round(spl(out), 1)
@@ -641,29 +723,30 @@ def place2(buf, x2, at_s):
 
 def near_field(row, w_ear, rng):
 	"""What the shooter alone hears on top of the blast: its reflections off their own hands, arms, chest, face
-	and the gun within the first few milliseconds (soft surfaces, so the highs go), and the shot's jolt carried
-	through the gun into the hand, shoulder and cheekbone (bone conduction): a short low thump of the gun's
-	body and the skull."""
+	and the gun within the first few milliseconds, and the shot's jolt carried through the gun into the hand,
+	shoulder and cheekbone (bone conduction).
+
+	Bodies are many small curved surfaces, not a few mirrors, so the reflections come as a dense, soft scatter
+	(a few discrete taps would comb-filter the shot into a tube's colour). The jolt is a broadband thud, the
+	gun-hand-skull system being heavily damped, not a set of ringing tones."""
 	handgun = row["ear_back"] is None
 	n = int(SR * 0.06)
 	h = np.zeros(n)
-	# Reflectors: a side arm's hands sit right at the muzzle and the arms run back to the chest; a long gun's
-	# support hand is under the barrel, the cheek is on the stock, the shoulder behind
-	k = 14 if handgun else 10
-	for i in range(k):
-		t = rng.uniform(0.0003, 0.0045 if handgun else 0.0035) if i < k - 3 else rng.uniform(0.004, 0.009)
-		h[int(t * SR)] += rng.uniform(0.18, 0.42) * (1.0 if i < k - 3 else 0.6)
-	h = lp(h, 2600 if handgun else 2200, 1)
+	span = 0.005 if handgun else 0.004
+	for i in range(90):
+		t = 0.0002 + span * rng.random() ** 1.6
+		h[int(t * SR)] += rng.uniform(0.2, 1.0) * rng.choice([1, 1, 1, -1])
+	h = lp(h, 2800 if handgun else 2400, 1)
+	h *= (0.9 if handgun else 0.7) / np.sqrt(np.sum(h ** 2)) * 0.5
 	refl = conv(w_ear, h)[:n]
-	# The jolt through the bones: a few damped modes of the gun-and-hand (or stock-and-cheek) and the skull
+	# The jolt: the recoil impulse (a few ms) through damped flesh and bone, a soft low thud
 	t = np.arange(n) / SR
 	peak = float(np.max(np.abs(w_ear)))
-	modes = [(260, 0.018, 1.0), (420, 0.012, 0.7), (680, 0.008, 0.45), (1100, 0.005, 0.25)] if handgun else \
-		[(140, 0.024, 1.0), (260, 0.016, 0.8), (430, 0.011, 0.5), (900, 0.006, 0.25)]
-	jolt = sum(a * np.sin(2 * np.pi * f * rng.uniform(0.95, 1.05) * t) * np.exp(-t / d) for f, d, a in modes)
-	jolt *= (1 - np.exp(-t / 0.0005))
-	jolt *= peak * 0.14 * (row["charge"] ** 0.3) / max(np.max(np.abs(jolt)), 1e-9)
-	return refl + jolt
+	thud = lp(hp(noise(n, rng), 50), 500 if handgun else 380, 2)
+	thud *= (1 - np.exp(-t / 0.0008)) * np.exp(-t / (0.005 if handgun else 0.007))
+
+	thud *= peak * 0.12 * (row["charge"] ** 0.3) / max(np.max(np.abs(thud)), 1e-9)
+	return refl + thud
 
 
 _CAL = {}
@@ -713,9 +796,28 @@ def crack_for(row, ear, rng):
 			place(buf, wk * 0.8, 0.001 + rng.uniform(0, 0.0025))
 	else:
 		place(buf, w, 0.001)
-	# the ground's bounce of the crack a moment later, and a little ring of it off the land
-	place(buf, -0.5 * w if not pel else -0.3 * buf[:len(w) * 3].copy(), 0.001 + 2 * 1.5 * 1.6 / (C * R) if R > 0 else 0.004)
-	return buf, t_arr - 0.001, dp, T, x_e, M
+	# The ground's bounce of the crack: a shock reflects off the ground in phase (pressure doubles on hard
+	# ground; grass takes some, and the highs), from about the bullet's height and the listener's
+	h_b, h_l = 1.5, 1.6
+	d_ref = (np.hypot(R, h_b + h_l) - np.hypot(R, h_l - h_b)) / C
+	place(buf, lp(buf[:int(SR * 0.006)].copy(), 6000, 1) * 0.6, d_ref)
+	# and the land throws it back: the snap rings off rocks, scrub and the ground around for a few tens of ms,
+	# then a soft tail (relative to the crack itself)
+	sc = np.zeros(int(SR * 0.12))
+	for k in range(60):
+		ts = rng.uniform(0.002, 0.03) if k < 36 else rng.uniform(0.03, 0.11)
+		sc[int(ts * SR)] += rng.uniform(0.3, 1.0) * (0.002 / ts) ** 0.5 * rng.choice([1, 1, -1])
+	sc = lp(sc, 5000, 1)
+	sc *= 0.16 / max(np.max(np.abs(sc)), 1e-9)
+	n2 = int(SR * 0.6)
+	out = np.zeros(n2)
+	out[:len(buf)] += buf
+	place(out, conv(buf[:int(SR * 0.008)], sc), 0.0)
+	tl = int(SR * 0.5)
+	tail = lp(noise(tl, rng), 2500, 2) * np.exp(-np.arange(tl) / (SR * 0.12)) * (1 - np.exp(-np.arange(tl) / (SR * 0.01)))
+	tail *= dp * 0.025 / max(np.max(np.abs(tail)), 1e-9)
+	place(out, tail, 0.004)
+	return out, t_arr - 0.001, dp, T, x_e, M
 
 
 # ------------------------------------------------------------------ the ears
@@ -810,7 +912,7 @@ def limiter(x, ceiling=0.891, look_ms=1.5, release_ms=60.0):
 	return np.clip(y, -1, 1), float(20 * np.log10(np.min(g)))
 
 
-def ear_compress(p, depth_db=24.0, ratio=3.5, attack_ms=0.1, release_ms=25.0, look_ms=0.25, keep=0.7, pivot_db=145.0):
+def ear_compress(p, depth_db=24.0, ratio=3.5, attack_ms=0.1, release_ms=150.0, look_ms=0.25, keep=0.7, pivot_db=145.0):
 	"""How loud a shot is to the ear, not how much pressure it carries. The cochlea grows compressively at high
 	levels (the basilar membrane gives roughly 0.2-0.3 dB per dB above about 40-60 dB, Ruggero et al. 1997), and
 	loudness is summed over tens of milliseconds (temporal integration), so to the ear a gunshot is its first
@@ -818,7 +920,9 @@ def ear_compress(p, depth_db=24.0, ratio=3.5, attack_ms=0.1, release_ms=25.0, lo
 	160 dB, so this plays a shot as the ear weighs it:
 
 	  - its shape: everything within depth_db of the shot's own peak is brought together by ratio (3.5:1, the
-	    cochlea's compression), fast enough to take the spike, letting go within the ear's integration time;
+	    cochlea's compression), fast enough to take the spike, and let go slowly (150 ms, about the ear's
+	    integration time), so the shot's dense first milliseconds come up but its tail is not lifted with
+	    them: the shot keeps its own decay, and with it its punch;
 	  - its level: the shot's peak then lands at pivot + keep x (peak - pivot), so a louder round stays louder,
 	    by 70 % of its dB (a 10 dB louder round still sounds plainly louder, not ten times the pressure).
 
@@ -856,7 +960,7 @@ def _comp(x, thresh_db, ratio, attack_ms, release_ms, look_ms):
 
 ## Full scale for each way of listening: pressure as it is (only the limiter between), or as the ear hears it
 FS_TRUE = 160.0
-FS_EAR = 156.0
+FS_EAR = 150.0
 
 
 def virtual_bass(x, cut=150.0, amount=1.0):
@@ -879,7 +983,7 @@ def to_digital(p, fs_db=160.0, ceiling=0.891):
 	proportions), and a lookahead limiter takes any peak over the ceiling (-1 dBFS) down smoothly instead of
 	clipping it. Returns (samples, dB the limiter took at most)."""
 	x = np.atleast_2d(p) / pa(fs_db)
-	return limiter(x, ceiling)
+	return limiter(x, ceiling, 1.5, 100.0)   # (a slow release holds the tail down with the peak)
 
 
 def save(x, path, fmt="mp3"):
