@@ -2636,7 +2636,7 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		bleed(from_dir, amount)
 	if puppet:
 		# The blow is sent to the host, who alone decides whether the form is undone
-		Net.hit(net_id, raw, from_dir, harm_kind, harm_head, harm_pierce, harm_heavy)
+		Net.hit(net_id, raw, from_dir, harm_kind, harm_head, harm_pierce, harm_heavy, harm_arm)
 		_flash = 1.0 if full else 0.3
 		if full and not plated:
 			_pain(raw)
