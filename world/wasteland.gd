@@ -1556,6 +1556,27 @@ func _fade_far(n: Node, dist: float) -> void:
 		_fade_far(c, dist)
 
 
+## The small lamps (reach under 12 m) that were made with no fade go out past LAMP_FADE m, so the GPU does not light
+## and shade every house lamp and camp fire in view at any distance; a town still glows from well off (Stefan's call,
+## 26 December: 250 m). Lamps that already fade, and the big lights (beacons, lighthouses), are left as they are.
+const LAMP_FADE := 250.0
+
+static func fade_far_lamps(root: Node) -> int:
+	var n := 0
+	for l in root.find_children("*", "Light3D", true, false):
+		if l is DirectionalLight3D or (l as Light3D).distance_fade_enabled:
+			continue
+		var reach: float = l.omni_range if l is OmniLight3D else (l.spot_range if l is SpotLight3D else 99.0)
+		if reach >= 12.0:
+			continue
+		var fl := l as Light3D
+		fl.distance_fade_enabled = true
+		fl.distance_fade_begin = LAMP_FADE
+		fl.distance_fade_length = 30.0
+		n += 1
+	return n
+
+
 ## A point in the far reaches: beyond the old rim, inside the new one.
 static func far_point(r: RandomNumberGenerator, inner := 1010.0, outer := 1860.0) -> Vector2:
 	while true:
@@ -1676,9 +1697,11 @@ func _build_beacon(i: int) -> void:
 	var bowl := cyl(Vector3.ZERO, 1.9, 0.9, _m.iron, true, 1.0, 14)
 	bowl.reparent(n, false)
 	bowl.position = Vector3(0, 11.2, 0)
-	var coals := sphere(Vector3.ZERO, 1.2, _m.cold, false, 0.35)
-	coals.reparent(n, false)
-	coals.position = Vector3(0, 11.7, 0)
+	var crr := RandomNumberGenerator.new()
+	crr.seed = i * 977 + 13
+	var coals := WFireKit.coal_bed(1.6, crr, false)   # (a heap of dead coals in the bowl, under the fire to come)
+	coals.position = Vector3(0, 11.5, 0)
+	n.add_child(coals)
 	# The beacon's fire burns white, as the old oil did
 	var flame := WFire.make(4.8, true, false, Color(1.0, 0.78, 0.42))
 	flame.position = Vector3(0, 11.4, 0)
@@ -11961,17 +11984,10 @@ func make_nest(qid: String, p: Vector3) -> Node3D:
 	cs.shape = sh
 	cs.position.y = 1.2
 	n.add_child(cs)
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 1.7
-	sm.height = 2.6
-	mi.mesh = sm
-	var m := mat(Color(0.28, 0.06, 0.07), 0.4, 0.6, 1.5)
-	m.emission_enabled = true
-	m.emission = Color(0.6, 0.05, 0.03)
-	m.emission_energy_multiplier = 0.6
-	mi.material_override = m
-	mi.position.y = 1.2
+	# A grown mound of husk, veined with red light (WNestLook), where a red ball once stood
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash(qid)
+	var mi := WNestLook.build(n, rr)
 	n._mesh = mi
 	n.add_child(mi)
 	var l := OmniLight3D.new()
@@ -12033,6 +12049,8 @@ func _world_ready() -> void:
 		WPerf.stage("world ready")
 	WEars.of(self)   # what is worn over the ears dulls the world from the start, not from the first shot
 	_clear_crates_soon()
+	if not Net.dedicated:
+		fade_far_lamps(self)
 	if not Net.dedicated:
 		# Wandering foes' and beasts' models read in the background now, not on the frame the first one appears
 		FoeBody.prefetch_all()
@@ -12995,6 +13013,10 @@ func _gates_tick(delta: float) -> void:
 				g.body.collision_layer = 1 if closed else 0
 			if is_instance_valid(g.knock):
 				g.knock.set_meta("prompt", "Knock at the gate" if closed else "")
+				g.knock.collision_layer = 1 if closed else 0
+			var open = g.get("open")
+			if open is Node3D and is_instance_valid(open):
+				open.visible = not closed
 
 
 ## Whether this pilgrim knocks from inside a wall of this radius: a gate shut for the night still lets one out.

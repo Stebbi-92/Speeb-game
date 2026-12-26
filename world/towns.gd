@@ -371,7 +371,26 @@ func needs_talk(k: String) -> String:
 # ------------------------------------------------------------------ caravans
 
 ## Today's caravan, or {}: from a town with safe roads to a neighbour on the old road. {from, to, pts, len, out}
+var _cv_frame := -1
+var _cv_day := -1
+var _cv_safe := 0   ## the towns' safety it was worked out with: a road is taken only from a town safe enough
+var _cv: Dictionary = {}
+
+## Asked several times a frame (the cart, the compass twice, the talk): worked out once a frame. The road copied and
+## measured each time was most of what the compass cost.
 func caravan_today() -> Dictionary:
+	var f := Engine.get_process_frames()
+	var sh: int = w.town_roads.safety.hash() if w.town_roads else 0
+	if f == _cv_frame and _cv_day == int(w.day) and _cv_safe == sh:
+		return _cv
+	_cv = _caravan_today()
+	_cv_frame = f
+	_cv_day = int(w.day)
+	_cv_safe = sh
+	return _cv
+
+
+func _caravan_today() -> Dictionary:
 	if WPlaces.roads.is_empty():
 		return {}
 	var r := RandomNumberGenerator.new()
@@ -906,12 +925,18 @@ func _put_lamps(k: String) -> Node3D:
 		pole.material_override = iron
 		pole.position = p + Vector3(0, 1.7, 0)
 		n.add_child(pole)
-		var lamp := MeshInstance3D.new()
-		var lm := BoxMesh.new()
-		lm.size = Vector3(0.35, 0.45, 0.35)
-		lamp.mesh = lm
-		lamp.material_override = glass
-		lamp.position = p + Vector3(0, 3.5, 0)
+		# An arm from the pole's head, and an iron lantern hung from it (once a glowing box on the pole)
+		var out := Vector3(-cos(a), 0, -sin(a))   # toward the town
+		var arm := MeshInstance3D.new()
+		var am := BoxMesh.new()
+		am.size = Vector3(0.05, 0.05, 0.55)
+		arm.mesh = am
+		arm.material_override = iron
+		arm.position = p + Vector3(0, 3.32, 0) + out * 0.26
+		arm.rotation.y = atan2(out.x, out.z)
+		n.add_child(arm)
+		var lamp := WFireKit.lantern(glass, 1.1)
+		lamp.position = p + Vector3(0, 2.72, 0) + out * 0.5
 		n.add_child(lamp)
 		if i % 2 == 0:
 			var li := OmniLight3D.new()

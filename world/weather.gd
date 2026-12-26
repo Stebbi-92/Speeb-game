@@ -165,10 +165,19 @@ func still_k() -> float:
 	return day_k * lull
 
 
+var _winds := {}   ## day -> its wind, worked out once (asked twice a frame)
+
 func _day_wind(d: int) -> float:
+	var key := Vector2i(int(w.world_seed), d)
+	if _winds.has(key):
+		return _winds[key]
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([int(w.world_seed), d, "wind"])
-	return [0.2, 0.6, 1.0, 1.0, 1.3][r.randi() % 5]
+	var v: float = [0.2, 0.6, 1.0, 1.0, 1.3][r.randi() % 5]
+	if _winds.size() > 8:
+		_winds.clear()
+	_winds[key] = v
+	return v
 
 
 ## The push on smoke from the wind: a near straight column on a still day, laid over in a gale.

@@ -906,11 +906,19 @@ class Marks extends Control:
 	var crit := false
 	var arcs: Array = []
 
+	var _drawn := false   ## something was drawn last frame (so one more, empty, clears it)
+
 	func _process(d: float) -> void:
+		if hit <= 0.0 and arcs.is_empty():
+			if _drawn:
+				_drawn = false
+				queue_redraw()
+			return   # nothing to show: no new array and no redraw every frame
 		hit = maxf(0.0, hit - d * 4.0)
 		for a in arcs:
 			a[1] -= d * 0.9
 		arcs = arcs.filter(func(a): return a[1] > 0.0)
+		_drawn = true
 		queue_redraw()
 
 	func _draw() -> void:
@@ -995,7 +1003,9 @@ func set_fellowship(rows: Array) -> void:
 		l.text = r[0] + ("  (fallen)" if r[2] else "")
 		l.add_theme_color_override("font_color", (r[3] as Color).lightened(0.25) if not r[2] else Color(0.95, 0.4, 0.3))
 		b.value = r[1]
-		b.add_theme_stylebox_override("fill", _flat(r[3]))
+		if b.get_meta("fill", Color.TRANSPARENT) != r[3]:   # four times a second: a new box only when the colour changes
+			b.set_meta("fill", r[3])
+			b.add_theme_stylebox_override("fill", _flat(r[3]))
 	_place_right()
 
 
@@ -1056,10 +1066,20 @@ func _set_finish(i: int) -> void:
 		lvl.player.weapon.refinish()
 
 
+## Called every physics tick: the fill is changed only when winded turns, from two kept boxes (a new box and a new
+## theme override each tick made the bar lay itself out again every frame).
+var _stam_fill: Array = []
+var _stam_winded := -1
+
 func set_stamina(v: float, show: bool, winded := false) -> void:
 	stamina_bar.visible = show and v < 0.999
 	stamina_bar.value = v
-	stamina_bar.add_theme_stylebox_override("fill", _flat(Color(0.8, 0.35, 0.25) if winded else Color(0.86, 0.80, 0.55)))
+	if _stam_fill.is_empty():
+		_stam_fill = [_flat(Color(0.86, 0.80, 0.55)), _flat(Color(0.8, 0.35, 0.25))]
+	var wi := 1 if winded else 0
+	if wi != _stam_winded:
+		_stam_winded = wi
+		stamina_bar.add_theme_stylebox_override("fill", _stam_fill[wi])
 
 
 var blessing_label: Label
@@ -1080,10 +1100,12 @@ func set_blessings(p) -> void:
 	if Game.blessed("speebyeet"):
 		parts.append("Cast [%s] " % Game.key_text("dash") + ("ready" if p.dash_cd <= 0.0 else "%.0f" % ceil(p.dash_cd)))
 	if Game.blessed("glitchspeeb"):
-		parts.append("Riftwalk [V] " + ("ready" if p.rift_cd <= 0.0 else "%.0f" % ceil(p.rift_cd)))
+		parts.append("Riftwalk [%s] " % Game.key_text("riftwalk") + ("ready" if p.rift_cd <= 0.0 else "%.0f" % ceil(p.rift_cd)))
 	if Game.blessed("runespeeb"):
 		parts.append("Ward " + ("held" if p.ward_ready else "returning"))
-	blessing_label.text = "    ·    ".join(parts)
+	var bt := "    ·    ".join(parts)
+	if blessing_label.text != bt:
+		blessing_label.text = bt
 
 
 func hurt_flash() -> void:
@@ -1924,8 +1946,8 @@ func _build_codex() -> void:
 	codex_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	codex_list.add_theme_constant_override("separation", 10)
 	sc.add_child(codex_list)
-	var close := button("Close  [Tab]", func(): toggle_codex(), 22)
-	outer.add_child(close)
+	_codex_close = button("Close  [Tab]", func(): toggle_codex(), 22)
+	outer.add_child(_codex_close)
 
 
 func _codex_row(code: String, title: String, text: String, known: bool) -> Control:
@@ -1955,9 +1977,12 @@ func _codex_row(code: String, title: String, text: String, known: bool) -> Contr
 	return h
 
 
+var _codex_close: Button
+
 func toggle_codex() -> void:
 	var show := not codex_panel.visible
 	if show:
+		_codex_close.text = "Close  [%s]" % Game.key_text("codex")   # as bound now, not always Tab
 		for c in codex_list.get_children():
 			c.queue_free()
 		var sec := _label("The Nine Meowifestations", 28, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
@@ -2510,8 +2535,8 @@ func _page_display() -> void:
 	_choice("Anti-aliasing", Game.AA_MODES, Game.aa, func(i): Game.aa = i; _apply_display())
 	_choice("Render scale", ["100%", "85%", "70%", "50%"], Game.render_scale, func(i): Game.render_scale = i; _apply_display())
 	_note_line("Below 100% the world is drawn smaller and sharpened back up: faster, a little softer.")
-	_slider("Brightness", 0.7, 1.4, 0.05, Game.brightness, func(x): Game.brightness = x; Game.save(); _requality(), "%d%%", 100.0)
-	_slider("Colour", 0.5, 1.5, 0.05, Game.colour, func(x): Game.colour = x; Game.save(); _requality(), "%d%%", 100.0)
+	_slider("Brightness", 0.7, 1.4, 0.05, Game.brightness, func(x): Game.brightness = x; _save_soon(); _requality(), "%d%%", 100.0)
+	_slider("Colour", 0.5, 1.5, 0.05, Game.colour, func(x): Game.colour = x; _save_soon(); _requality(), "%d%%", 100.0)
 	_slider("Field of view", 60.0, 100.0, 1.0, Game.fov, _set_fov, "%d")
 
 
@@ -2522,11 +2547,12 @@ func _requality() -> void:
 
 func _page_controls() -> void:
 	_section("Mouse")
-	_slider("Mouse sensitivity", 0.0005, 0.006, 0.0001, Game.sensitivity, func(x): Game.sensitivity = x; Game.save(), "")
-	_slider("Aiming and scope sensitivity", 0.2, 2.0, 0.05, Game.aim_sens, func(x): Game.aim_sens = x; Game.save(), "%d%%", 100.0)
+	_slider("Mouse sensitivity", 0.0005, 0.006, 0.0001, Game.sensitivity, func(x): Game.sensitivity = x; _save_soon(), "", 1.0,
+		func(x): return "%d" % roundi(1.0 + (x - 0.0005) / 0.0055 * 19.0))   # shown 1 to 20 (Stefan, 26 December), kept as before
+	_slider("Aiming and scope sensitivity", 0.2, 2.0, 0.05, Game.aim_sens, func(x): Game.aim_sens = x; _save_soon(), "%d%%", 100.0)
 	_toggle("Invert mouse up and down", Game.invert_y, func(on): Game.invert_y = on; Game.save())
 	_section("Controller")
-	_slider("Look speed", 1.0, 6.0, 0.1, Game.pad_look, func(x): Game.pad_look = x; Game.save(), "%.1f")
+	_slider("Look speed", 1.0, 6.0, 0.1, Game.pad_look, func(x): Game.pad_look = x; _save_soon(), "%.1f")
 	_toggle("Invert stick up and down", Game.pad_invert, func(on): Game.pad_invert = on; Game.save())
 	_section("Keys")
 	_note_line("Choose a key to change it, then press the new key or mouse button. Esc leaves it as it was.")
@@ -2567,10 +2593,10 @@ func _page_controls() -> void:
 
 func _page_sound() -> void:
 	_section("Volume")
-	_slider("Everything", 0.0, 1.0, 0.01, Game.volume, func(x): Game.volume = x; Game.apply_volume(); Game.save(), "%d%%", 100.0)
+	_slider("Everything", 0.0, 1.0, 0.01, Game.volume, func(x): Game.volume = x; Game.apply_volume(); _save_soon(), "%d%%", 100.0)
 	for k in [["Guns", "Guns and blows"], ["Creatures", "Creatures"], ["World", "The world (wind, towns, footsteps)"], ["Voices", "People's voices"], ["Interface", "Menus and bells"], ["Music", "Music"]]:
 		var bus: String = k[0]
-		_slider(k[1], 0.0, 1.0, 0.01, float(Game.bus_vol[bus]), func(x): Game.bus_vol[bus] = x; Game.apply_volume(); Game.save(), "%d%%", 100.0)
+		_slider(k[1], 0.0, 1.0, 0.01, float(Game.bus_vol[bus]), func(x): Game.bus_vol[bus] = x; Game.apply_volume(); _save_soon(), "%d%%", 100.0)
 	_section("What you hear it through")
 	_choice("Audio profile", AudioProfiles.LIST.map(func(p): return p.name), Game.audio_profile, func(i): Game.audio_profile = i; Game.apply_volume(); Game.save())
 	for p in AudioProfiles.LIST:
@@ -2655,9 +2681,9 @@ func _page_game() -> void:
 
 func _page_together() -> void:
 	_section("You")
-	_line("Your name when playing together", Game.player_name, "Pilgrim", func(t): Game.player_name = t.strip_edges().left(20); Game.save())
+	_line("Your name when playing together", Game.player_name, "Pilgrim", func(t): Game.player_name = t.strip_edges().left(20); _save_soon())
 	_section("Advanced")
-	_line("Internet list address", Game.lobby_url, Net.DEFAULT_LOBBY if Net.DEFAULT_LOBBY != "" else "https://... (optional)", func(t): Game.lobby_url = t.strip_edges(); Game.save())
+	_line("Internet list address", Game.lobby_url, Net.DEFAULT_LOBBY if Net.DEFAULT_LOBBY != "" else "https://... (optional)", func(t): Game.lobby_url = t.strip_edges(); _save_soon())
 	_note_line("Leave this empty to use the game's own list.")
 
 
@@ -2694,18 +2720,38 @@ func _display_change(change: Callable) -> void:
 
 func _set_fov(x: float) -> void:
 	Game.fov = x
-	Game.save()
+	_save_soon()
 	if Game.main.level and Game.main.level.get("player"):
 		Game.main.level.player.cam.fov = x
 
 
 func hide_options() -> void:
 	options_panel.visible = false
+	if _save_due:
+		_save_due = false
+		Game.save()   # what a slider or a name field left waiting is written now
 	_rebinding = []
 	_rebinding_pad = ""
 	if Game.main.in_game() and (get_tree().paused or _from_pause):
 		pause_panel.visible = true
 	_from_pause = false
+
+
+## A slider dragged or a name typed: the settings are written once it rests, not at every step of the drag or every
+## letter (each write is a file written, read back and renamed twice). Closing the settings writes at once.
+var _save_due := false
+var _save_waiting := false
+
+func _save_soon() -> void:
+	_save_due = true
+	if _save_waiting:
+		return
+	_save_waiting = true
+	await get_tree().create_timer(0.5, true, false, true).timeout
+	_save_waiting = false
+	if _save_due:
+		_save_due = false
+		Game.save()
 
 
 func _apply_display() -> void:
@@ -2757,7 +2803,7 @@ func _toggle(text: String, on: bool, cb: Callable) -> void:
 	_row(text).add_child(c)
 
 
-func _slider(text: String, lo: float, hi: float, step: float, value: float, cb: Callable, fmt := "", mul := 1.0) -> void:
+func _slider(text: String, lo: float, hi: float, step: float, value: float, cb: Callable, fmt := "", mul := 1.0, shown_as := Callable()) -> void:
 	var h := _row(text)
 	var s := HSlider.new()
 	s.min_value = lo
@@ -2780,7 +2826,7 @@ func _slider(text: String, lo: float, hi: float, step: float, value: float, cb: 
 	var v := _label("", 18, DIM, HORIZONTAL_ALIGNMENT_LEFT)
 	h.add_child(v)
 	var show := func(x):
-		v.text = fmt % (x * mul) if fmt != "" else ""
+		v.text = str(shown_as.call(x)) if shown_as.is_valid() else (fmt % (x * mul) if fmt != "" else "")
 	show.call(value)
 	s.value_changed.connect(func(x):
 		show.call(x)
@@ -2862,6 +2908,7 @@ func revelation(title: String, text: String) -> void:
 		var p := AudioStreamPlayer.new()
 		p.stream = load("res://assets/audio/relic.wav")
 		p.volume_db = -4
+		p.bus = "Interface"   # on the Menus and bells slider, not straight to the master
 		add_child(p)
 		p.play()
 		p.finished.connect(p.queue_free)
@@ -2933,6 +2980,7 @@ func show_results(title: String, rows: Array, grade: String) -> void:
 		var p := AudioStreamPlayer.new()
 		p.stream = load("res://assets/audio/shell.wav")
 		p.volume_db = -12
+		p.bus = "Interface"
 		add_child(p)
 		p.play()
 		p.finished.connect(p.queue_free)
@@ -2945,6 +2993,7 @@ func show_results(title: String, rows: Array, grade: String) -> void:
 	var bell := AudioStreamPlayer.new()
 	bell.stream = load("res://assets/audio/bell.ogg")
 	bell.volume_db = -6
+	bell.bus = "Interface"
 	add_child(bell)
 	bell.play()
 	var waited := 0.0

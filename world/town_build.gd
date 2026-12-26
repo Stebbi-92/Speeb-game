@@ -47,7 +47,7 @@ func _build_settlement(k: String) -> void:
 			lb.collision_layer = 0
 		var gi := leaves.size()
 		var ka := k
-		var knock: Area3D = w.interact_area(gp + Vector3(cos(ga), 0, sin(ga)) * 1.8 + Vector3(0, 1.0, 0), 2.2, "", func(): w._knock(ka, gi), 0.0, false)
+		var knock := _gate_knock(gp + Vector3(0, 1.8, 0), -ga + PI * 0.5, Vector3(gw, 3.6, 1.0), func(): w._knock(ka, gi))
 		leaves.append({"leaf": leaf, "body": lb, "knock": knock})
 	w.town_roads.gates[k] = leaves
 	# Gate posts with lanterns
@@ -57,8 +57,10 @@ func _build_settlement(k: String) -> void:
 			var p := c + Vector3(cos(a) * r, 0, sin(a) * r)
 			p.y = w.terrain.height_at(p.x, p.z)
 			w.cyl(p + Vector3(0, 2.4, 0), 0.3, 5.2, w._m.darkwood, true, -1.0, 8)
-			w.sphere(p + Vector3(0, 4.9, 0), 0.18, w._m.ember)
-			w.omni(p + Vector3(0, 4.6, 0), Color(1.0, 0.65, 0.35), 1.2, 9.0)
+			var lan := WFireKit.lantern(null, 1.3)   # (an iron lantern on the post's head, a small flame in it)
+			lan.position = p + Vector3(0, 5.0, 0)
+			w.add_child(lan)
+			w.omni(p + Vector3(0, 5.3, 0), Color(1.0, 0.65, 0.35), 1.2, 9.0)
 	# Houses you can walk into about the edge, an inn, and a fire at the heart
 	for b in _town_plan(k):
 		_town_house(k, c, b)
@@ -1462,9 +1464,34 @@ func _city_paths(k: String) -> void:
 		w.terrain.add_road(ring, 5.4 if rs != WCity.LANE else 3.4)
 
 
+## What a gate is knocked at: a thin box over its shut leaves, both faces (a sphere before the gate could be walked
+## into, and the look that finds what can be used does not see a shape from inside it, so the prompt went as one
+## came close). Off while the gate stands open (WWasteland._gates_tick), so it hides nothing behind it.
+func _gate_knock(at: Vector3, yaw: float, size: Vector3, cb: Callable) -> Area3D:
+	var a := Area3D.new()
+	a.position = at
+	a.rotation.y = yaw
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	a.add_child(cs)
+	w.add_child(a)
+	w.make_interactable(a, "", cb, 0.0, false)
+	a.collision_layer = 0
+	return a
+
+
 func _build_city(k: String, c: Vector3) -> void:
 	var R: float = WPlaces.SETTLEMENTS[k].radius
 	var stone := w.mat(Color(0.46, 0.42, 0.38), 1.0, 0.3, 0.4)
+	# Drawn from the city's own kit (WCityWall) where the kits are on: the plain shapes below then only stand solid
+	var kit := WTownKit.use("hesk")
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash(k + ":wall")
+	var sectors: Array = []
+	for i in 12:
+		sectors.append(WCityWall.mesher() if kit else null)
 	# The stone wall, broken only by the two great gates, north and south, with a tower every thirty degrees
 	var seg := 4.2
 	var n := int(TAU * R / seg)
@@ -1478,6 +1505,11 @@ func _build_city(k: String, c: Vector3) -> void:
 		var blk := w.box(Vector3(p.x, lo + CITY_WALL_H * 0.5 - 0.8, p.z), Vector3(1.4, CITY_WALL_H + 1.6, seg + 0.15), stone, true)
 		blk.rotation.y = -a
 		blk.set_meta("joined", true)   # (each stretch runs a little into the next and into its towers: no seam shows)
+		if kit:
+			blk.visible = false
+			var sm: WTownKit.Mesher = sectors[int(a / (TAU / 12.0)) % 12]
+			WCityWall.stretch(sm, Transform3D(Basis(Vector3.UP, -a), p - c), seg + 0.15, lo - 0.8 - c.y, lo + CITY_WALL_H + 0.8 - c.y, 1.4, i, rr)
+			continue
 		# Its battlements
 		for s2 in [-1.0, 1.0]:
 			var mp: Vector3 = p + Vector3(cos(a), 0, sin(a)) * 0.45 + Vector3(-sin(a), 0, cos(a)) * s2 * seg * 0.25
@@ -1487,8 +1519,16 @@ func _build_city(k: String, c: Vector3) -> void:
 		var a := i * TAU / 12.0 + TAU / 24.0
 		var p := c + Vector3(cos(a) * R, 0, sin(a) * R)
 		p.y = w.terrain.height_at(p.x, p.z)
-		w.cyl(p + Vector3(0, CITY_WALL_H * 0.75, 0), 2.4, CITY_WALL_H * 1.5 + 1.0, stone, true, 2.2, 10).set_meta("joined", true)
+		var tw := w.cyl(p + Vector3(0, CITY_WALL_H * 0.75, 0), 2.4, CITY_WALL_H * 1.5 + 1.0, stone, true, 2.2, 10)
+		tw.set_meta("joined", true)
+		if kit:
+			tw.visible = false
+			WCityWall.tower(sectors[i], Vector3(p.x - c.x, 0, p.z - c.z), 2.4, 2.2, p.y - c.y - 0.5, p.y - c.y + CITY_WALL_H * 1.5 + 0.5, 12, rr)
+			continue
 		w.cyl(p + Vector3(0, CITY_WALL_H * 1.5 + 2.2, 0), 2.8, 2.6, w.mat(Color(0.34, 0.32, 0.33), 1.0, 0.2), false, 0.15, 10)
+	if kit:
+		for i in 12:
+			WCityWall.place(w, sectors[i], c, "CityWall%d" % i)
 	# The great gates: oak leaves, open by day, shut at the dusk bell
 	var leaves: Array = w.town_roads.gates.get(k, [])
 	for g in [-1.0, 1.0]:
@@ -1503,17 +1543,41 @@ func _build_city(k: String, c: Vector3) -> void:
 			lb.collision_layer = 0
 		var gi := leaves.size()
 		var ka := k
-		var knock: Area3D = w.interact_area(gp + Vector3(cos(ga), 0, sin(ga)) * 2.2 + Vector3(0, 1.0, 0), 2.6, "", func(): w._knock(ka, gi), 0.0, false)
-		leaves.append({"leaf": leaf, "body": lb, "knock": knock, "outer": true})
+		var knock := _gate_knock(gp + Vector3(0, 2.6, 0), -ga + PI * 0.5, Vector3(CITY_GATE_W + 0.6, 5.2, 1.0), func(): w._knock(ka, gi))
+		var gate := {"leaf": leaf, "body": lb, "knock": knock, "outer": true}
+		var gm: WTownKit.Mesher = WCityWall.mesher() if kit else null
+		if kit:
+			# The leaves as they shut (drawn into the shut leaf's own mesh), and as they stand open by day
+			var lm := WCityWall.mesher()
+			WCityWall.shut_pair(lm, CITY_GATE_W + 0.6, rr)
+			leaf.mesh = lm.commit(WTownKit.mats("hesk"))
+			leaf.material_override = null
+			leaf.set_meta("keep_apart", true)
+			var om := WCityWall.mesher()
+			WCityWall.open_pair(om, (CITY_GATE_W + 0.6) * 0.5, CITY_GATE_W * 0.5 - 0.2, -0.3, rr)
+			var open := WCityWall.place(w, om, gp + Vector3(0, 2.6, 0), "CityGateOpen")
+			open.rotation.y = -ga + PI * 0.5
+			gate["open"] = open
+		leaves.append(gate)
 		for side in [-1.0, 1.0]:
 			var tp := gp + Vector3(side * (CITY_GATE_W * 0.5 + 1.6), 0, 0)
-			w.cyl(tp + Vector3(0, CITY_WALL_H * 0.8, 0), 1.6, CITY_WALL_H * 1.6, stone, true, 1.4, 8).set_meta("joined", true)
-			w.sphere(tp + Vector3(0, CITY_WALL_H * 1.6 + 0.3, 0), 0.3, w._m.ember)
-			w.omni(tp + Vector3(0, CITY_WALL_H * 1.6, 0), Color(1.0, 0.65, 0.35), 1.6, 16.0)
+			var gt := w.cyl(tp + Vector3(0, CITY_WALL_H * 0.8, 0), 1.6, CITY_WALL_H * 1.6, stone, true, 1.4, 8)
+			gt.set_meta("joined", true)
+			if kit:
+				gt.visible = false
+				WCityWall.tower(gm, tp - gp, 1.6, 1.4, -0.3, CITY_WALL_H * 1.6, 10, rr, false)
+			var bz := WFireKit.brazier(rr, 0.8)   # (a brazier burning on the tower's head, for the watch)
+			bz.position = tp + Vector3(0, CITY_WALL_H * 1.6, 0)
+			w.add_child(bz)
+			w.omni(tp + Vector3(0, CITY_WALL_H * 1.6 + 1.4, 0), Color(1.0, 0.65, 0.35), 1.6, 16.0)
 		# The arch over the gate, high enough for a cart and its load
 		var arch := w.box(gp + Vector3(0, CITY_WALL_H + 0.6, 0), Vector3(CITY_GATE_W + 1.2, 2.0, 1.8), stone, true)
 		arch.rotation.y = -ga + PI * 0.5
 		arch.set_meta("joined", true)   # (its ends in the gate's towers)
+		if kit:
+			arch.visible = false
+			WCityWall.arch(gm, Transform3D(Basis(Vector3.UP, -ga + PI * 0.5), Vector3.ZERO), CITY_GATE_W, CITY_GATE_W + 1.2, CITY_WALL_H - 0.4, 1.8, rr)
+			WCityWall.place(w, gm, gp, "CityGate")
 	w.town_roads.gates[k] = leaves
 	# The quarters: what is entered or used
 	for b in _city_plan(k):

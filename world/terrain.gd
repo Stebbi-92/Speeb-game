@@ -462,24 +462,47 @@ func isle_ground(il: Dictionary, m: Material) -> Material:
 
 
 func make_isles(m: Material) -> void:
+	# The height grids are worked out on the worker threads, a band of rows each (_isle_raw only reads the noise and
+	# the isle's own numbers), and put together here: the same grids, in about a third of the time on four cores.
+	var bands: Array = []   # [isle, first row, rows]
 	for il in isles:
-		var rad: float = il.r
-		var reach := rad * 1.2
+		var reach: float = float(il.r) * 1.2
 		var ce: float = il.get("cell", WIsles.CELL)
 		var n := int(ceil(reach * 2.0 / ce)) + 1
-		var o: Vector2 = il.c - Vector2(reach, reach)
-		var hh := PackedFloat32Array()
-		hh.resize(n * n)
-		for j in n:
-			for i in n:
-				hh[j * n + i] = _isle_raw(il, o.x + i * ce, o.y + j * ce)
-		il.o = o
+		il.o = il.c - Vector2(reach, reach)
 		il.n = n
+		var per := maxi(16, n / 8)
+		for j0 in range(0, n, per):
+			bands.append([il, j0, mini(per, n - j0)])
+	var out: Array = []
+	out.resize(bands.size())
+	var task := WorkerThreadPool.add_group_task(func(b: int) -> void: out[b] = _isle_band(bands[b][0], bands[b][1], bands[b][2]), bands.size(), -1, true, "isle heights")
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	for il in isles:
+		il.h = PackedFloat32Array()
+	for b in bands.size():
+		var il: Dictionary = bands[b][0]
+		var hh: PackedFloat32Array = il.h
+		hh.append_array(out[b])
 		il.h = hh
 	if m == null:
 		return
-	for il in isles:
-		_build_isle(il, isle_ground(il, m))
+	# The ground's arrays, a chunk each, on the worker threads too; the meshes are made here, in the same order
+	var cks: Array = []   # [which isle, ci, cj]
+	for ii in isles.size():
+		for cj in range(0, int(isles[ii].n) - 1, ISLE_CHUNK):
+			for ci in range(0, int(isles[ii].n) - 1, ISLE_CHUNK):
+				cks.append([ii, ci, cj])
+	var arrs: Array = []
+	arrs.resize(cks.size())
+	task = WorkerThreadPool.add_group_task(func(b: int) -> void: arrs[b] = _isle_chunk(isles[cks[b][0]], cks[b][1], cks[b][2]), cks.size(), -1, true, "isle ground")
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	for ii in isles.size():
+		var mine: Array = []
+		for b in cks.size():
+			if cks[b][0] == ii:
+				mine.append(arrs[b])
+		_build_isle(isles[ii], isle_ground(isles[ii], m), mine)
 	# The sea bed, out past every isle, so nothing falls for ever
 	var floor_b := StaticBody3D.new()
 	floor_b.collision_layer = 1
@@ -501,6 +524,19 @@ func _isle_weights(il: Dictionary, y: float) -> PackedFloat32Array:
 	w[1] += 1.0 - up
 	w[base] += up
 	return w
+
+
+## Rows j0 .. j0 + rows - 1 of an isle's height grid (on a worker thread, for make_isles).
+func _isle_band(il: Dictionary, j0: int, rows: int) -> PackedFloat32Array:
+	var n: int = il.n
+	var o: Vector2 = il.o
+	var ce: float = il.get("cell", WIsles.CELL)
+	var hh := PackedFloat32Array()
+	hh.resize(rows * n)
+	for j in rows:
+		for i in n:
+			hh[j * n + i] = _isle_raw(il, o.x + i * ce, o.y + (j0 + j) * ce)
+	return hh
 
 
 ## The lands at a point, as the ground shader reads them: two sets of four, each 0..255.
@@ -531,57 +567,68 @@ func _isle_color(il: Dictionary, x: float, z: float, y: float, n: Vector3) -> Co
 	return Color(c.r + speck, c.g + speck, c.b + speck)
 
 
-func _build_isle(il: Dictionary, m: Material) -> void:
+## One 64-cell chunk of an isle's ground, as mesh arrays (pure: on a worker thread, for make_isles).
+func _isle_chunk(il: Dictionary, ci: int, cj: int) -> Array:
 	var n: int = il.n
 	var o: Vector2 = il.o
 	var hh: PackedFloat32Array = il.h
 	var ce: float = il.get("cell", WIsles.CELL)
-	var size := 64   # chunks of 64 cells keep each mesh small enough to cull
-	for cj in range(0, n - 1, size):
-		for ci in range(0, n - 1, size):
-			var verts := PackedVector3Array()
-			var norms := PackedVector3Array()
-			var cols := PackedColorArray()
-			var c0 := PackedByteArray()
-			var c1 := PackedByteArray()
-			var idx := PackedInt32Array()
-			var wi := mini(size, n - 1 - ci) + 1
-			var wj := mini(size, n - 1 - cj) + 1
-			for j in wj:
-				for i in wi:
-					var gi := ci + i
-					var gj := cj + j
-					var x := o.x + gi * ce
-					var z := o.y + gj * ce
-					var y := hh[gj * n + gi]
-					var l := hh[gj * n + maxi(gi - 1, 0)]
-					var r := hh[gj * n + mini(gi + 1, n - 1)]
-					var u := hh[maxi(gj - 1, 0) * n + gi]
-					var d := hh[mini(gj + 1, n - 1) * n + gi]
-					var nn := Vector3(l - r, 2.0 * ce, u - d).normalized()
-					verts.append(Vector3(x, y, z))
-					norms.append(nn)
-					cols.append(_isle_color(il, x, z, y, nn))
-					_land_bytes(c0, c1, _isle_weights(il, y), 0.0)
-			for j in wj - 1:
-				for i in wi - 1:
-					var a := j * wi + i
-					idx.append_array([a, a + 1, a + wi, a + 1, a + wi + 1, a + wi])
-			var arr := []
-			arr.resize(Mesh.ARRAY_MAX)
-			arr[Mesh.ARRAY_VERTEX] = verts
-			arr[Mesh.ARRAY_NORMAL] = norms
-			arr[Mesh.ARRAY_COLOR] = cols
-			arr[Mesh.ARRAY_INDEX] = idx
-			arr[Mesh.ARRAY_CUSTOM0] = c0
-			arr[Mesh.ARRAY_CUSTOM1] = c1
-			var am := ArrayMesh.new()
-			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, LAND_FORMAT)
-			var mi := MeshInstance3D.new()
-			mi.mesh = am
-			mi.material_override = m
-			mi.visibility_range_end = 2200.0 if ce <= WIsles.CELL else 4200.0   # a Far Shore's heights are seen from far out
-			add_child(mi)
+	var size := ISLE_CHUNK
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var c0 := PackedByteArray()
+	var c1 := PackedByteArray()
+	var idx := PackedInt32Array()
+	var wi := mini(size, n - 1 - ci) + 1
+	var wj := mini(size, n - 1 - cj) + 1
+	for j in wj:
+		for i in wi:
+			var gi := ci + i
+			var gj := cj + j
+			var x := o.x + gi * ce
+			var z := o.y + gj * ce
+			var y := hh[gj * n + gi]
+			var l := hh[gj * n + maxi(gi - 1, 0)]
+			var r := hh[gj * n + mini(gi + 1, n - 1)]
+			var u := hh[maxi(gj - 1, 0) * n + gi]
+			var d := hh[mini(gj + 1, n - 1) * n + gi]
+			var nn := Vector3(l - r, 2.0 * ce, u - d).normalized()
+			verts.append(Vector3(x, y, z))
+			norms.append(nn)
+			cols.append(_isle_color(il, x, z, y, nn))
+			_land_bytes(c0, c1, _isle_weights(il, y), 0.0)
+	for j in wj - 1:
+		for i in wi - 1:
+			var a := j * wi + i
+			idx.append_array([a, a + 1, a + wi, a + 1, a + wi + 1, a + wi])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idx
+	arr[Mesh.ARRAY_CUSTOM0] = c0
+	arr[Mesh.ARRAY_CUSTOM1] = c1
+	return arr
+
+
+const ISLE_CHUNK := 64   ## chunks of 64 cells keep each mesh small enough to cull
+
+## An isle's ground from its chunks' arrays (worked out by _isle_chunk), and the shape to stand on.
+func _build_isle(il: Dictionary, m: Material, chunks: Array) -> void:
+	var n: int = il.n
+	var o: Vector2 = il.o
+	var hh: PackedFloat32Array = il.h
+	var ce: float = il.get("cell", WIsles.CELL)
+	for arr in chunks:
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, LAND_FORMAT)
+		var mi := MeshInstance3D.new()
+		mi.mesh = am
+		mi.material_override = m
+		mi.visibility_range_end = 2200.0 if ce <= WIsles.CELL else 4200.0   # a Far Shore's heights are seen from far out
+		add_child(mi)
 	var sb := StaticBody3D.new()
 	sb.collision_layer = 1
 	sb.set_meta("ground", true)

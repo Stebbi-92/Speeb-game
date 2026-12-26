@@ -19874,6 +19874,7 @@ func debug_caravanwalk() -> void:
 		var wp: Vector3 = (wh as Node3D).global_position
 		wheels = maxf(wheels, absf(wp.y - WTowns.WHEEL_R - terrain.height_at(wp.x, wp.z)))
 	print("CARAVANWALK went=%.1f spin=%.2f rolled=%s walk=%.2f stride=%.2f feet=%.3f wheels=%.3f" % [a1 - a0, spin, rolled, walk, stride, feet, wheels])
+	get_tree().quit()   # (it waited out the suite's 150 s limit every run)
 
 ## Smelting (0.43): the dunes' scrap gives red ore, not red iron; a furnace (open from the first rung) burns
 ## deadwood to charcoal and smelts ore with it; nothing is smelted away from a furnace; the Kiln's forge serves
@@ -22173,6 +22174,105 @@ func debug_newsounds() -> void:
 	get_tree().quit()
 
 
+## Testing aid (call=debug_lightcount): every light in the raised world, how many never fade with distance, and how
+## many stand lit within the camera's reach from the middle of Cinderwick and of Saint Hesk's at dusk. Forward+
+## draws at most the clustered-element limit (512 by default) of lights and decals in view; past it, lights drop out.
+func debug_lightcount() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 20.0
+	town_build.lights_tick()
+	var all_l: Array = find_children("*", "Light3D", true, false)
+	var omni := 0
+	var unfaded := 0
+	var by: Dictionary = {}
+	for l in all_l:
+		if l is DirectionalLight3D:
+			continue
+		omni += 1
+		if not (l as Light3D).distance_fade_enabled:
+			unfaded += 1
+			var key := str(l.get_parent().name).left(18)
+			by[key] = int(by.get(key, 0)) + 1
+	var top: Array = by.keys()
+	top.sort_custom(func(a, b): return by[a] > by[b])
+	var tops: Array = []
+	for k in top.slice(0, 8):
+		tops.append("%s=%d" % [k, by[k]])
+	var near_of := func(at: Vector3, reach: float) -> Array:
+		var lit := 0
+		var lit_unfaded := 0
+		for l in all_l:
+			if l is DirectionalLight3D or not (l as Light3D).is_visible_in_tree():
+				continue
+			var d := (l as Node3D).global_position.distance_to(at)
+			var fl := l as Light3D
+			var shown: bool = d < reach and (not fl.distance_fade_enabled or d < fl.distance_fade_begin + fl.distance_fade_length)
+			if shown:
+				lit += 1
+				if not fl.distance_fade_enabled:
+					lit_unfaded += 1
+		return [lit, lit_unfaded]
+	var cw: Array = near_of.call(gpos(WPlaces.spos("cinderwick")), 700.0)
+	var hk := town_build.city_key()
+	var hs: Array = near_of.call(gpos(WPlaces.spos(hk)), 700.0) if hk != "" else [0, 0]
+	print("LIGHTCOUNT lights=%d unfaded=%d cinderwick_lit=%d (unfaded %d) city_lit=%d (unfaded %d) top=%s" % [omni, unfaded, cw[0], cw[1], hs[0], hs[1], ", ".join(tops)])
+	get_tree().quit()
+
+
+## Testing aid (call=debug_uicost): what the HUD's per-frame work costs (µs a call): the day's caravan worked out,
+## the waste's strip along the top, the stamina bar, and painting the map's fog. Prints UICOST.
+func debug_uicost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(2.0).timeout
+	var t0 := Time.get_ticks_usec()
+	for i in 200:
+		towns._caravan_today()
+	var cv := (Time.get_ticks_usec() - t0) / 200.0
+	t0 = Time.get_ticks_usec()
+	for i in 200:
+		towns.caravan_today()
+	var cv_kept := (Time.get_ticks_usec() - t0) / 200.0
+	t0 = Time.get_ticks_usec()
+	for i in 200:
+		ui._process(0.016)
+	var strip := (Time.get_ticks_usec() - t0) / 200.0
+	t0 = Time.get_ticks_usec()
+	for i in 200:
+		hud.set_stamina(0.5, true, i % 2 == 0)
+	var stam := (Time.get_ticks_usec() - t0) / 200.0
+	ui.open_map()
+	await get_tree().process_frame
+	t0 = Time.get_ticks_usec()
+	for i in 10:
+		ui.map_dirty = true
+		ui._update_fog()
+	var fog := (Time.get_ticks_usec() - t0) / 10.0
+	ui.close_all()
+	print("UICOST caravan_us=%.1f kept_us=%.1f strip_us=%.1f stamina_us=%.1f fog_us=%.1f" % [cv, cv_kept, strip, stam, fog])
+	get_tree().quit()
+
+
+
+## Testing aid (call=debug_mapfogpic, with a real renderer): the map open over walked and unwalked land, saved as
+## a picture (SHOT_OUT, default /tmp/mapfog.png), to see the fog drawn by its shader.
+func debug_mapfogpic() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_reveal_around(player.global_position, 600.0)
+	ui.open_map()
+	for i in 20:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var out := OS.get_environment("SHOT_OUT")
+	if out == "":
+		out = "/tmp/mapfog.png"
+	get_viewport().get_texture().get_image().save_png(out)
+	print("MAPFOGPIC saved=%s" % out)
+	get_tree().quit()
+
+
 ## Testing aid (code review part 3, combat): a gunman fires its own magazine from the first; a pair's every blow
 ## is the harder for its fellow; a shotgun's far pellets are one shot to the tally and to practice.
 func debug_review3() -> void:
@@ -22441,6 +22541,81 @@ func debug_packcatload() -> void:
 	var placed: bool = cat != null
 	var size_kept: bool = inv.general_size() == n
 	print("PACKCATLOAD size=%d kept_size=%s last_kept=%s scrap=%d cat_back=%s" % [n, size_kept, kept, inv.count("scrap"), placed])
+	get_tree().quit()
+
+
+## Testing aid: the night gates are knocked at from close by as from further off, outside and in (the prompt went
+## when one walked into the old sphere), and stand open by day with nothing in the way; the city's are kit-built.
+func debug_gateknock() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 23.0
+	night = true
+	town_roads._gate_open_t.clear()
+	var keep := town_roads.safety.duplicate()
+	for k in town_roads.gates:
+		town_roads.safety[k] = 0   # every town's gate barred tonight (the city's great gates shut at dusk anyway)
+	_gates_tick(0.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var space := get_world_3d().direct_space_state
+	var look := func(from: Vector3, to: Vector3) -> String:
+		var q := PhysicsRayQueryParameters3D.create(from, from + (to - from).normalized() * 3.0, 1 | 16)
+		q.collide_with_areas = true
+		var hit := space.intersect_ray(q)
+		return str((hit.collider as Node).get_meta("prompt", "")) if hit and hit.collider is Node else ""
+	var res := {}
+	var outer := func(k: String) -> Dictionary:
+		for g in town_roads.gates[k]:
+			if g.get("outer", false):
+				return g
+		return town_roads.gates[k][0]
+	for k in ["hesk", "cinderwick"]:
+		var g: Dictionary = outer.call(k)
+		var a: Node3D = g.knock
+		var yaw: float = a.rotation.y
+		var out := Vector3(sin(yaw), 0, cos(yaw))   # the gate frame's +z: outward
+		var c: Vector3 = a.global_position
+		var seen := 0
+		var tried := 0
+		for side in [1.0, -1.0]:
+			for d in [0.75, 1.5, 2.5]:
+				var eye: Vector3 = c + out * float(side) * float(d)
+				eye.y = terrain.height_at(eye.x, eye.z) + 1.6
+				tried += 1
+				if look.call(eye, Vector3(c.x, eye.y - 0.2, c.z)) == "Knock at the gate":
+					seen += 1
+		res[k] = "%d/%d" % [seen, tried]
+	var city: Dictionary = outer.call("hesk")
+	var kit_leaf: bool = (city.leaf as MeshInstance3D).material_override == null
+	var shut_hidden: bool = city.has("open") and not (city.open as Node3D).visible
+	clock = 12.0
+	night = false
+	town_roads.safety = keep
+	_gates_tick(0.0)
+	await get_tree().physics_frame
+	var day_open: bool = city.has("open") and (city.open as Node3D).visible and (city.knock as Area3D).collision_layer == 0
+	print("GATEKNOCK city=%s town=%s kit=%s shut_hidden=%s day_open=%s walls=%d" % [res.hesk, res.cinderwick, kit_leaf, shut_hidden, day_open, find_children("CityWall*", "MeshInstance3D", false, false).size()])
+	get_tree().quit()
+
+
+## Testing aid: a nest is a grown mound now (not a ball), still solid, still hurt, still bursts.
+func debug_nestlook() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var p := player.global_position + Vector3(12, 0, 0)
+	var n = make_nest("test_nest", p)
+	await get_tree().process_frame
+	var body: MeshInstance3D = n._mesh
+	var parts := body.get_child_count()
+	var ball := body.mesh is SphereMesh
+	var hit: bool = n.hurt(10.0, Vector3.FORWARD)
+	var swelled: bool = body.scale.x > 1.1
+	var roots := 0
+	for c in n.get_children():
+		if c is MeshInstance3D and c != body:
+			roots += 1
+	print("NESTLOOK ball=%s parts=%d roots=%d hit=%s swelled=%s solid=%s" % [ball, parts, roots, hit, swelled, n.collision_layer == 2])
 	get_tree().quit()
 
 
