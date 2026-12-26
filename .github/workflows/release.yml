@@ -30,6 +30,8 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          # The private half of the release key (tools/make_release_key.gd): signs the list of the release's files
+          BRELM_SIGN_KEY: ${{ secrets.BRELM_SIGN_KEY }}
         run: bash tools/release.sh publish
       - name: Refresh the wiki
         # The wiki lives in docs/wiki and is kept by hand; it is pushed as it stands. (tools/wiki.gd, which

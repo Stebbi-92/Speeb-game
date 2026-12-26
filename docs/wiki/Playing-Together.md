@@ -12,6 +12,8 @@ Give your game a name and choose **who can find it**:
 
 You can also set a word that joiners must give. Once hosting, the gathering place shows a six-letter **join code** to give to friends.
 
+On Windows with Discord running, your Discord friends see a **Join** button on your status. That button carries the join code and the word together, so anyone you let see it can come in without being told the word. If the word must stay with a few people, hide your game activity in Discord's settings while you host.
+
 ## Joining
 
 Type the join code (or an address and port) and press **Join**, or pick a game from the **Fellowships** list. Each one shows where it walks, how full it is, its day and how many fires are lit, and whether it is closed. Search it, hide full or closed games, and sort by players, name or nearness. A closed game wants its word in the field above before you join.

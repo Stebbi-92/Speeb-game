@@ -57,6 +57,7 @@ func _ready() -> void:
 	add_child(hud)
 	music = AudioStreamPlayer.new()
 	music.volume_db = -8
+	music.bus = "Music"   # the prologue's music answers the Music slider (it played on Master, past every slider but the main one)
 	add_child(music)
 	_click = AudioStreamPlayer.new()
 	_click.bus = "Interface"

@@ -38,6 +38,8 @@ const CREW_LAST := 900.0
 const MIRROR_NEAR := 30.0
 ## Horse thieves run round a ring like Old Tarkhan's herd (WBowls HERD_*): ride close for a few seconds to stop them.
 const THIEF_RING := 80.0
+## A fight whose foes could not rise at all (the waste already full) is won by a pilgrim coming this near it.
+const EMPTY_NEAR := 25.0
 
 ## What is said as an event starts, by kind and by land ("waste" for the home lands, "any" for anywhere).
 const SAYS := {
@@ -159,8 +161,12 @@ func host_tick(delta: float) -> void:
 					w.shared("_w_safety", [tn, -WTownRoads.SAFETY_FLED, ""])
 				_dig_in(e.pos)
 			continue
-		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers", "lightsout", "hatches", "herd", "dustwall", "thieves"] and e.has("foes") and e.foes.size() > 0:
-			if _alive(e) == 0:
+		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers", "lightsout", "hatches", "herd", "dustwall", "thieves"] and e.has("foes"):
+			if e.foes.size() > 0 and _alive(e) == 0:
+				w.shared("_w_event_end", [id, true, -1])
+				continue
+			# None of its foes could rise (the waste was full): it is won by coming to it, not lost to the clock
+			if e.foes.is_empty() and (e.kind != "thieves" or e.get("caught", false)) and w.targets().any(func(t): return (t as Node3D).global_position.distance_to(e.pos) < EMPTY_NEAR):
 				w.shared("_w_event_end", [id, true, -1])
 				continue
 		match str(e.kind):
@@ -721,20 +727,25 @@ func end(id: int, won: bool, by: int) -> void:
 		if a != null and is_instance_valid(a):
 			a.queue_free()
 		e.node.queue_free()
+	# (Standing is the fellowship's, kept in the host's world: every machine adds it, wherever its pilgrim stands.
+	# It used to be added only where the pilgrim was near, so the host's saved standing missed a friend's rescue.)
+	var here: bool = not Net.dedicated and w.player != null and w.player.global_position.distance_to(e.pos) < 120.0
 	if won and e.kind == "convoy" and by != -2:
 		# Saved: both towns are glad of it
 		for tn in w.convoy_towns(e.pos):
 			w.town_roads._w_safety(tn, WTownRoads.SAFETY_BAND, "")
-			if w.player and w.player.global_position.distance_to(e.pos) < 120.0 and not Net.dedicated:
-				var rb := int(w.rep.get(tn, 0))
-				w.rep[tn] = rb + 1
+			var rb := int(w.rep.get(tn, 0))
+			w.rep[tn] = rb + 1
+			if not Net.dedicated:
 				w.town_roads._honour_check(tn, rb)
-	if won and e.kind == "crew" and w.player and not Net.dedicated and w.player.global_position.distance_to(e.pos) < 120.0:
+	if won and e.kind == "crew":
 		# Brought home: Rimefold thinks better of whoever walked them in
 		var rb := int(w.rep.get(CREW_TOWN, 0))
 		w.rep[CREW_TOWN] = rb + 1
-		w.town_roads._honour_check(CREW_TOWN, rb)
-		w.hud.notify("The crew's families come out to meet them at the gate.")
+		if not Net.dedicated:
+			w.town_roads._honour_check(CREW_TOWN, rb)
+		if here:
+			w.hud.notify("The crew's families come out to meet them at the gate.")
 	if won and e.kind == "camp":
 		# A raid camp broken: the nearest town's roads are much safer, and its folk know who did it
 		var tn: String = w.town_roads.town_near(e.pos, WTownRoads.SAFETY_REACH + 300.0)

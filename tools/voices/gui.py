@@ -34,6 +34,7 @@ PY = os.environ.get("BRELM_PY") or sys.executable
 JOBS = {   # what the page can start: the renderer's own commands
     "go": ["go"], "go-no-review": ["go", "--no-review"], "samples": ["samples"], "samples-again": ["samples", "again"],
     "ab": ["ab"], "retry-failed": ["retry-failed"], "recheck": ["recheck"],
+    **{f"focus-{k}": ["go", "--focus", k] for k in rv.FOCUS},   # a group of lines ahead of the rest
 }
 
 
@@ -220,6 +221,19 @@ class App:
                     "outside": s["live"]["alive"] and not self.job.running()}
         s["log"] = self.job.tail()
         s["review_waiting"] = sum(x["designed"] for x in s["stages"] if x["stage"] == s["stage_now"])
+        # Each focus group: how far its lines are, and what holds them (voices to design or to pick)
+        s["focus"] = []
+        for k, (about, pick) in rv.FOCUS.items():
+            ls = [l for l in r.lines if pick(l)]
+            if not ls:
+                continue
+            states = {}
+            for vid in {l["voice"] for l in ls}:
+                st = r.voice_state(r.voices[vid]) if vid in r.voices else "waiting"
+                states[st] = states.get(st, 0) + 1
+            s["focus"].append({"key": k, "about": about, "lines": len(ls), "done": sum(1 for l in ls if r._done(l)),
+                               "voices": states})
+        s["review_waiting"] = max(s["review_waiting"], sum(f["voices"].get("designed", 0) for f in s["focus"]))
         return s
 
     def voices(self, stage: int) -> list:

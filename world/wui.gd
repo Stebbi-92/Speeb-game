@@ -3122,7 +3122,7 @@ func _draw_craft() -> void:
 	var ready_in := {}
 	for i in Items.RECIPES.size():
 		var r: Dictionary = Items.RECIPES[i]
-		if r.has("needs") and not w.flags.has(r.needs):
+		if (r.has("needs") and not w.flags.has(r.needs)) or (r.has("fires") and not w.has_verb(int(r.fires))):
 			continue
 		if not station_shows(r, bench, pot >= 0, furnace):
 			continue

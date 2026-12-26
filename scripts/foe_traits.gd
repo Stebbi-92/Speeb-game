@@ -227,11 +227,14 @@ static func on_die(e, slain: bool) -> void:
 			var lvl = e.level
 			var v: String = e.variant
 			var at: Vector3 = e.global_position
+			var raid: bool = e.has_meta("raid")
 			lvl.get_tree().create_timer(0.2, false).timeout.connect(func():
 				for i in 2:
 					var o = lvl.spawn_at(v, at + Vector3(randf_range(-2, 2), 0.3, randf_range(-2, 2)))
 					if o:
 						o.set_meta("shard", true)
+						if raid:
+							o.set_meta("raid", true)   # a raid's husk breaks into the raid's shards, as its band came with it
 						o.max_hp *= 0.4
 						o.hp = o.max_hp
 						var shrink: Tween = o.create_tween()

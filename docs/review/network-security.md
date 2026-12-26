@@ -44,7 +44,38 @@ join it, a download to the player's computer, and anyone on the internet to the 
 The worker changes take effect when the worker is deployed again. They need no new secrets; `REPORTS_KEY` is
 optional.
 
-## Recommendations for Stefan
+## Follow-ups done (Stefan chose R1, R2, R4 and R6; R3 and R5 went to the masterpiece roadmap)
+
+- **R1, the allow-list.** `_call_req` now passes a joiner's `_w_*` word only if it is in `JOINER_W` (57 methods: a
+  pilgrim's own deeds the others must see, such as kills, boats steered, smokes, marks, books, friends, a guard raised,
+  and the foe words a joiner's fight can raise). Any other `_w_*` method, and any new one, is the host's alone. The
+  list came from every call site of every method: a call is the host's if its function returns unless it is the
+  authority, sits in an `if Net.authority()` block, or is only ever called from such places, or its name says host.
+  64 more methods were found to be the host's and are listed in `HOST_ONLY`. `_w_flag` from a joiner must start with
+  one of `JOINER_FLAGS` (things found, given, met), so a joiner cannot set the ending, a vow, a rite or a token.
+  `_rq_qadvance` no longer moves on a step the host counts itself (kill, nest, kindle, count, trial, choose, books).
+  `BRELM_NETREFUSED=<file>` (or the `netrefused` argument) has the host write down every joiner word it refuses,
+  which is how the co-op tests were checked for anything refused that should not be.
+- **R2, signed releases.** `tools/release.sh publish` writes `Brelm-signed.json` (every file of the release by its
+  SHA-256, `tools/sign_release.py`) and signs it with `openssl` and the `BRELM_SIGN_KEY` secret. Once
+  `Updater.RELEASE_KEY` holds the public key, the game fetches the list and its signature, checks it, and takes only
+  files the list names (the parts list too, whose parts carry their own SHA-256). An unsigned or wrongly signed
+  release is shown but never fetched. `tools/make_release_key.gd` makes the key pair. Until the key is put in, the
+  game works as before, and a release made with the key in the game but no secret stops with an error.
+- **R4, bans over the link.** The meeting place passes the address it saw for each pilgrim to the host
+  (`m.ip`), the tunnel keeps it with the link, and `Net._address_of` gives it for a peer that came in that way. A
+  server ban by address now holds for them too.
+- **R6.** `docs/wiki/Playing-Together.md` says that Discord's Join carries the word.
+- **For part 6, fellowship listings.** Every listing from the network (the lobby's list, a code lookup, a LAN
+  answer) goes through `Net.clean_listing` before the title sees it: a real port, plain short text, clamped
+  numbers, true booleans, a code of letters and digits, at most four LAN addresses, and nothing else. The lobby's
+  list is read only up to 2 MB and 500 servers, a code lookup up to 64 KB, a LAN packet up to 4 KB and 64 answers.
+  `debug_listings` (`check listings`) feeds it bad shapes.
+- **The signed list after the updater rework (PR 210).** Updates no longer carry whole packs, so the signed list
+  covers the zips, the code pack, the parts and the parts list (`-parts3.json`). A parts list whose SHA-256 is not
+  the signed one is not used, and every fetched file must carry a SHA-256.
+
+## Recommendations for Stefan (as first written)
 
 These change how co-op works, or the release process, so they are not code changes here.
 
@@ -106,3 +137,14 @@ Run on this branch, headless, Godot 4.6.3:
 - Lobby by hand (`wrangler dev`): a second address announcing a held code gets 409, the owner can announce again,
   the 31st code lookup in a minute gets 429, `/turn` answers.
 - `tools/update_test.sh`: code, textures and whole (zip) cases: UPDATE ok for each (exit 0)
+
+After the follow-ups (merged with PR 210), on this branch:
+
+- `tools/update_test.sh` with `CASES="code signed forged"`: UPDATE ok for each. signed: a list signed with the
+  key the game is given, the update goes through. forged: the same list signed by another key, the update is
+  seen, nothing is fetched and the old version runs on.
+- `check listings`: LISTINGS kept=2 shapes_ok=true gate=true local=true: pass
+- `tools/coop_test.sh`, `tools/link_test.sh`, `tools/joinfight_test.sh`: pass. Earlier on the branch also
+  `fest_coop.sh`, `qbot_coop.sh` (68 played, none stuck), `soak_test.sh` (one bot: this machine has no memory
+  for two) and both server tests passed. With `BRELM_NETREFUSED` set, the host refused no joiner word in any of
+  them.

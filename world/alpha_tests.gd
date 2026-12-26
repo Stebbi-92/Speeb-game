@@ -625,34 +625,46 @@ func alpha_ears() -> void:
 	var ears := WEars.of(w)
 	var a: Dictionary = Game.arms_now()
 	a.wear.erase("ears")
-	for i in 20:
+	# One pull a second: the ears' own clock is set on, so a test need not wait
+	var pulls := func(n: int, quiet: bool, from = null):
+		for i in n:
+			ears.clock += 1.0
+			WEars.shot(w, "carbine", quiet, from)
+	var was_mode := Game.hearing
+	Game.hearing = 0
+	Game.ear_tone = true
+	for i in 12:
+		ears.clock += 1.0
 		WEars.shot(w, "pistol", false, null)
-	await _frames(2)
-	_check("pistol_never_rings", ears.ring <= 0.0, "dose=%.2f" % ears.dose)
-	ears.dose = 0.0
-	for i in 6:
-		WEars.shot(w, "carbine", true, null)
-	_check("suppressed_never_rings", ears.ring <= 0.0)
-	for i in 6:
-		WEars.shot(w, "carbine", false, w.player.global_position + Vector3(40, 0, 0))
+	_check("a_pistol_magazine_does_not_ring", ears.ring <= 0.0 and ears.dulling() > 2.0, "dose=%.2f" % ears.dose)
+	ears.clear()
+	pulls.call(30, true)
+	_check("suppressed_never_rings", ears.ring <= 0.0 and ears.dose < 1.0, "dose=%.2f" % ears.dose)
+	ears.clear()
+	pulls.call(6, false, w.player.global_position + Vector3(40, 0, 0))
 	_check("far_shot_does_not_count", ears.dose == 0.0, "dose=%.2f" % ears.dose)
-	for i in 5:
+	for i in 3:
 		WEars.shot(w, "carbine", false, null)
+	_check("a_burst_counts_as_one", ears.dose > 1.0 and ears.dose < 1.5, "dose=%.2f" % ears.dose)
+	pulls.call(8, false)
+	_check("a_few_do_not_ring", ears.ring <= 0.0, "dose=%.2f" % ears.dose)
+	pulls.call(12, false)
+	await _frames(2)
+	_check("waits_for_a_lull", ears.ring > 0.0 and (ears._tone == null or not ears._tone.playing))
+	ears.clock += WEars.LULL
 	await _frames(5)
 	var gi := AudioServer.get_bus_index("Guns")
 	var lp_on := false
 	for j in AudioServer.get_bus_effect_count(gi):
 		var fx := AudioServer.get_bus_effect(gi, j)
-		if fx is AudioEffectLowPassFilter and fx.resource_name == "ears" and AudioServer.is_bus_effect_enabled(gi, j):
+		if fx is AudioEffectEQ10 and fx.get_band_gain_db(8) < -8.0 and fx.get_band_gain_db(2) > -1.0 and fx.resource_name == "ears" and AudioServer.is_bus_effect_enabled(gi, j):
 			lp_on = true
 	_check("carbine_rings_bare_ears", ears.ring > 5.0 and ears.ringing() > 0.8, "ring=%.1f s" % ears.ring)
 	_check("ringing_dulls_the_guns", lp_on)
 	_check("tone_plays", ears._tone != null and ears._tone.playing)
-	ears.ring = 0.0
-	ears.dose = 0.0
+	ears.clear()
 	a.wear["ears"] = "earplugs"
-	for i in 5:
-		WEars.shot(w, "carbine", false, null)
+	pulls.call(60, false)
 	await _frames(5)
 	_check("earplugs_stop_it", ears.ring <= 0.0, "dose=%.2f" % ears.dose)
 	_check("earplugs_shown", WArms.worn(a).ears.get("protect", 0.0) == 0.9)
@@ -667,15 +679,15 @@ func alpha_ears() -> void:
 		gm._shoot_at(w.player, 3.0)
 	# (with the code-made shots the dose is the level at the ear: one 12-gauge shot 3 m off, about 150 dB, is a
 	# small part of what rings them)
-	_check("foe_firearm_counts", gm != null and ears.dose > (0.1 if Game.sim_shots else 0.5), "dose=%.2f" % ears.dose)
+	_check("foe_firearm_counts", gm != null and ears.dose > 0.05, "dose=%.2f" % ears.dose)
 	if gm:
 		gm.die(false)
 	# With ringing turned off in Settings the same shots never ring, and a ringing already begun stops
 	ears.dose = 0.0
 	ears.ring = 0.0
-	for i in 5:
-		WEars.shot(w, "carbine", false, null)
-	await _frames(2)
+	pulls.call(25, false)
+	ears.clock += WEars.LULL
+	await _frames(3)
 	var rang: bool = ears.ring > 0.0
 	Game.ear_ringing = false
 	# (WEars lets the ringing go in its _process: wait for drawn frames, not physics steps, which can run
@@ -683,14 +695,45 @@ func alpha_ears() -> void:
 	for i in 3:
 		await w.get_tree().process_frame
 	var stopped: bool = ears.ring <= 0.0 and not ears._tone.playing
-	ears.dose = 0.0
-	for i in 5:
-		WEars.shot(w, "carbine", false, null)
+	pulls.call(25, false)
 	for i in 3:
 		await w.get_tree().process_frame
 	_check("ringing_off_stops_it", rang and stopped, "rang=%s stopped=%s paused=%s proc=%s" % [rang, stopped, w.get_tree().paused, ears.can_process()])
 	_check("ringing_off_never_rings", ears.ring <= 0.0 and not ears._tone.playing, "ring=%.1f" % ears.ring)
 	Game.ear_ringing = true
+	# With the tone off the ears only go dull
+	Game.ear_tone = false
+	pulls.call(25, false)
+	ears.clock += WEars.LULL
+	await _frames(3)
+	_check("dull_without_a_tone", ears.ring > 0.0 and ears.dulling() > 8.0 and not ears._tone.playing)
+	Game.ear_tone = true
+	# Gentle: a carbine in the open never rings, a braked one does; full realism takes minutes to clear
+	ears.clear()
+	Game.hearing = 1
+	pulls.call(60, false)
+	var gentle_open: bool = ears.ring <= 0.0 and ears.dulling() > 2.0
+	for i in 8:
+		ears.clock += 1.0
+		WEars.shot(w, "carbine", false, null, float(GunSim.GUNS.carbine.brake))
+	_check("gentle", gentle_open and ears.ring > 0.0, "open=%s ring=%.0f" % [gentle_open, ears.ring])
+	ears.clear()
+	Game.hearing = 2
+	pulls.call(20, false)
+	_check("full_realism_takes_minutes", ears.ring >= 170.0 and ears.ring < 360.0, "ring=%.0f" % ears.ring)
+	var at_first: float = ears.dulling()
+	ears.clock += 90.0
+	_check("full_realism_deepens", ears.dulling() > at_first + 1.0)
+	# Balanced clears: its ringing runs out, and next to nothing of the dulling is left
+	ears.clear()
+	Game.hearing = 0
+	pulls.call(20, false)
+	ears.clock += WEars.LULL
+	var span: float = ears.ring
+	for i in int(span * 10.0) + 5:
+		ears._process(0.1)
+	_check("balanced_clears", span >= 20.0 and span < 40.0 and ears.ring <= 0.0 and ears.dulling() < 1.5, "span=%.0f left=%.1f" % [span, ears.dulling()])
+	Game.hearing = was_mode
 	# What is worn shapes the lines as the real thing does: muffs take the highs off far more than the lows; the
 	# electronic pair hears the world through a narrow, raised band that each shot cuts out for a moment
 	ears.ring = 0.0
@@ -1864,6 +1907,10 @@ func alpha_reach() -> void:
 	_check("bare_ward_small", w.base_at(far + Vector3(25, 0, 0)) < 0)
 	_check("bare_not_sheltered", not w.sheltered_at(far))
 	_check("bare_chests_whole", w.base_at(far + Vector3(30, 0, 0), 0.0, true) == fire)
+	# (What the night sends hunts the pilgrim through what follows: they must not fall, or the dusk check finds
+	# them failed, and no town is marked for one who has fallen)
+	w.player.max_health = 100000.0
+	w.player.health = 100000.0
 	# The night comes to a bare fire
 	w.nights = 3
 	w.clock = 22.0
@@ -2162,8 +2209,9 @@ func alpha_prowl() -> void:
 		_check("prowls_" + kind, alive and f._prowl and float(d.went) > 8.0, "went=%.1f" % float(d.went))
 		_check("keeps_out_" + kind, float(d.least) > R - 3.0, "least=%.1f R=%.1f" % [float(d.least), R])
 	_check("harms_none", w.player.health >= hp0, "%.1f -> %.1f" % [hp0, w.player.health])
-	# One within the watch runs out of it
-	var inside: LesserSpeeb = w._spawn_one("howler", w.gpos(c2 + Vector2(0, -1) * (R - 8.0)) + Vector3(0, 1.0, 0), 0.5, 1.5, true)
+	# One within the watch runs out of it. (Deeper in than TOWN_SAFE - 6 the night's sweep takes it at once, as it
+	# takes any foe that rises in a town: Wasteland, "none of the night's raiders may stand within a town's watch".)
+	var inside: LesserSpeeb = w._spawn_one("howler", w.gpos(c2 + Vector2(0, -1) * (R - 4.0)) + Vector3(0, 1.0, 0), 0.5, 1.5, true)
 	var got_out := false
 	for i in 600:
 		await get_tree().physics_frame

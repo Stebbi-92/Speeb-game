@@ -69,6 +69,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
     <p class="dim" style="margin:.4em 0 0">Start carries on from where it stopped. Pause and Stop take effect after the clip it is on, and nothing recorded is lost. It works the same if you started it from run_renderer.bat. It restarts itself after a crash or a hang, and keeps the PC awake while it works.</p>
   </div>
   <div id="stages"></div>
+  <div id="focus"></div>
   <div class="card">
     <h2>New lines</h2>
     <p class="dim">When the game gets new lines or people, Claude updates the list of lines on GitHub. This brings it in from your speeb-game copy (set on the Upload tab); nothing there changes. It works while recording: new voices come to the Approve tab, new lines are recorded, lines whose words changed are recorded again, and recordings of lines that went away are left out of the pack.</p>
@@ -274,6 +275,17 @@ async function refresh() {
       s.new && s.stage === S.stage_now ? el("div", {class: "warn", text: `Designing ${s.new} new voice(s) first: the line count starts moving once that's done (a few minutes each). Pick them on the Approve tab.`}) : null,
       el("div", {class: "dim", text: `Voices: ${s.approved} approved, ${s.designed} waiting for you, ${s.new} to design, ${s.waiting} waiting for voice facts.`}),
       s.check || s.failed || s.older ? el("div", {class: "warn", text: [s.check && `${s.check} to listen to`, s.failed && `${s.failed} set aside after crashes`, s.older && `${s.older} made with older settings, to record again`].filter(Boolean).join(" · ")}) : null));
+  }
+  const fb = $("#focus"); fb.textContent = "";
+  for (const f of S.focus || []) {
+    const pct = f.lines ? Math.floor(100 * f.done / f.lines) : 0, v = f.voices, running = j.running && j.name === "focus-" + f.key;
+    fb.append(el("div", {class: "card"},
+      el("h2", {text: f.about}, el("span", {class: "tag", text: f.done >= f.lines ? "all recorded" : running ? "recording these first" : "can go first"})),
+      el("div", {class: "bar"}, el("i", {style: `width:${pct}%`})),
+      el("div", {text: `${f.done.toLocaleString()} of ${f.lines.toLocaleString()} lines (${pct}%)`}),
+      el("div", {class: "dim", text: `Their voices: ${v.approved || 0} approved, ${v.designed || 0} waiting for you on Approve, ${v.new || 0} to design` + (v.waiting ? `, ${v.waiting} waiting for voice facts` : "") + "."}),
+      el("p", {class: "dim", style: "margin:.4em 0", text: "Records only these, before the rest of the stage: it designs just the voices that speak them, waits for your picks, and stops when they're done. Start then carries on with everything else."}),
+      el("button", {class: "b go", text: "Record these first", disabled: busy || f.done >= f.lines ? "" : null, onclick: () => act("start", {job: "focus-" + f.key})})));
   }
   const log = $("#log"), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
   log.textContent = S.log || "Nothing yet.";

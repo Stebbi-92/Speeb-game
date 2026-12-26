@@ -55,11 +55,11 @@ var shells: int:
 var reserve: int:
 	get:
 		if pack:
-			return pack.count(Items.AMMO[gun()])
+			return pack.count(ammo_id())
 		return int(_st[gun()].reserve)
 	set(v):
 		if pack:
-			var id: String = Items.AMMO[gun()]
+			var id: String = ammo_id()
 			var have := pack.count(id)
 			if v < have:
 				pack.take(id, have - v)
@@ -68,6 +68,24 @@ var reserve: int:
 			return
 		_st[gun()].reserve = v
 var pack: Inventory            ## in the waste, rounds are carried in the pack, each kind to its own guns
+
+
+## The pack's item id of the rounds a gun is set to load (its chosen load, ArmsDB.LOADS, or its plain rounds).
+func ammo_id(g := "") -> String:
+	if g == "":
+		g = gun()
+	var ls: Array = ArmsDB.LOADS.get(g, [])
+	var lo = Game.arms_now().get("loads", {})
+	var id := str(lo.get(g, "")) if lo is Dictionary else ""
+	return id if id in ls else str(Items.AMMO.get(g, ""))
+
+
+## What is in a gun's tube or magazine now, by its pack id (a gun with loads keeps it; others, their plain rounds).
+func loaded_id(g := "") -> String:
+	if g == "":
+		g = gun()
+	var id := str(_st.get(g, {}).get("loaded", ""))
+	return id if id in ArmsDB.LOADS.get(g, []) else str(Items.AMMO.get(g, ""))
 
 var _cool := 0.0
 var _reloading := false
@@ -98,6 +116,7 @@ var _aim := 0.0
 var _climb := 0.0
 var _string := 0      ## shots in the current string, for the gun's kick pattern
 static var _jet_m: StandardMaterial3D
+static var _rod_m: StandardMaterial3D
 var spread_now := 0.0 ## the spread a shot would have right now, for the crosshair
 var _heal_left := 0.0
 var _sway := Vector2.ZERO
@@ -127,6 +146,8 @@ var _r_held := -1.0        ## how long reload has been held (-1: not held)
 var _r_stage := 0          ## what the hold has done: 1 the rounds felt for, 2 the gun unloaded
 var _peek := 0.0           ## the ammo counter shown a while, when it is set to show only on a check
 var _rl_tac := false       ## the reload under way began with a round still in the chamber
+var _shot_n := 0           ## shots fired, to know the pellets of one shot when they land apart (Slug.shot)
+var _practised_n := -1     ## the last shot whose landing was counted toward practice and the hit tally
 static var jams := 0       ## (for the tests)
 static var pierced := 0    ## shots that went through cover (for the tests)
 static var glanced := 0    ## shots that glanced off what they struck (for the tests)
@@ -467,6 +488,8 @@ func set_ammo_state(d) -> void:
 		for g in st:
 			if ArmsDB.GUNS.has(g) and st[g] is Dictionary:
 				_st[g] = {"mag": clampi(int(st[g].get("mag", 0)), 0, Arms.mag_of(g) + (1 if g in CHAMBERED else 0)), "reserve": maxi(0, int(st[g].get("reserve", 0)))}
+				if str(st[g].get("loaded", "")) in ArmsDB.LOADS.get(g, []):
+					_st[g].loaded = str(st[g].loaded)
 	if not pack:
 		grenades = clampi(int(d.get("gren", grenades)), 0, int(ArmsDB.GRENADES[grenade].carry))
 	elif not d.get("gren_items", false):
@@ -910,9 +933,9 @@ func _process(delta: float) -> void:
 	_cool = maxf(0.0, _cool - delta)
 	if _flame_hold > 0.0:
 		_flame_hold -= delta
-		if _flame_hold <= 0.0 and _flame_snd and _flame_snd.playing:
-			_flame_snd.stop()
-			player.get_parent().sfx("whoosh", -14, null, 0.8)   # the last of it, cut off
+		# Let go, or another arm taken up: the roar stops and its glow goes out with it
+		if _flame_hold <= 0.0 or blade_out or not enabled or spec().mode != "flame":
+			_flame_out()
 	_melee_cool = maxf(0.0, _melee_cool - delta)
 	_switch = maxf(0.0, _switch - delta)
 	_torch_tick(delta)
@@ -1303,6 +1326,8 @@ func _reload_step() -> void:
 			lvl.sfx("pump", -4)
 	else:
 		var n := mini(capacity() + (1 if _rl_tac else 0) - shells, reserve)
+		if ArmsDB.LOADS.has(gun()):
+			_st[gun()].loaded = ammo_id()
 		shells += n
 		if not Net.unlimited_ammo():
 			reserve -= n
@@ -1405,6 +1430,36 @@ func fire_mode() -> String:
 	return fire_mode_of(gun())
 
 
+## Turns a gun with loads (ArmsDB.LOADS) to the next one the pack holds. What is in the tube now goes back into
+## the pack and the new load goes in, as a reload.
+func switch_load() -> void:
+	var ls: Array = ArmsDB.LOADS.get(gun(), [])
+	if ls.size() < 2 or blade_out or _reloading:
+		return
+	var at := ls.find(ammo_id())
+	var nxt := ""
+	for i in range(1, ls.size()):
+		var id := str(ls[(at + i) % ls.size()])
+		if not pack or pack.count(id) > 0 or Net.unlimited_ammo():
+			nxt = id
+			break
+	if nxt == "" or nxt == ammo_id():
+		if Game.main and Game.main.hud:
+			Game.main.hud.notify_now("No other rockets in the pack.")
+		return
+	var a: Dictionary = Game.arms_now()
+	if not a.get("loads") is Dictionary:
+		a["loads"] = {}
+	a.loads[gun()] = nxt
+	player.get_parent().sfx("shell", -16, null, 1.4)
+	if Game.main and Game.main.hud:
+		Game.main.hud.notify_now("%s: %s" % [spec().name, Items.iname(nxt)])
+	if shells > 0 and loaded_id() != nxt:
+		unload()
+		reload_tap()
+	_ui()
+
+
 ## The fire mode a gun's selector was left at ("" if it has no selector).
 static func fire_mode_of(g: String) -> String:
 	var ms: Array = FIRE_MODES.get(g, [])
@@ -1417,6 +1472,9 @@ static func fire_mode_of(g: String) -> String:
 
 ## Turns the selector to the next setting.
 func switch_fire_mode() -> void:
+	if ArmsDB.LOADS.has(gun()):
+		switch_load()
+		return
 	var ms: Array = FIRE_MODES.get(gun(), [])
 	if ms.size() < 2 or blade_out:
 		return
@@ -1567,7 +1625,10 @@ func unload() -> void:
 	var n := shells
 	shells = 0
 	if not Net.unlimited_ammo():
-		reserve += n
+		if pack and ArmsDB.LOADS.has(gun()):
+			pack.add(loaded_id(), n)   # back as what it was, whatever load is chosen now
+		else:
+			reserve += n
 	set_jammed(false)
 	player.get_parent().sfx("mag_grab", -10, null, 0.95)
 	if Game.main and Game.main.hud:
@@ -1609,6 +1670,7 @@ func _loose(s: Dictionary, origin: Vector3, dir: Vector3, from: Vector3, left: f
 	b.passed = passed.duplicate()
 	b.harm = "shot" if int(s.pellets) > 1 else "bullet"
 	b.shooter = player
+	b.shot = _shot_n
 	if v >= 0.0:
 		b._carried = true   # already in flight from the near reach (out of cover or a body): no head start
 		b.vel = dir * v
@@ -1656,6 +1718,7 @@ func _glance_on(s: Dictionary, origin: Vector3, off: Vector3, from: Vector3, lef
 	b.passed = passed.duplicate()
 	b.harm = "shot" if int(s.pellets) > 1 else "bullet"
 	b.shooter = player
+	b.shot = _shot_n
 	b.glanced = true
 	b._carried = true
 	player.get_parent().add_child(b)
@@ -1891,7 +1954,17 @@ func _flame(s: Dictionary, lvl) -> void:
 	var origin := cam.global_position
 	var fwd := -cam.global_transform.basis.z
 	var tip: Vector3 = _model.to_global(_model.get_meta("tip")) if _model else origin + fwd
-	Arms.flame_jet(lvl, tip, fwd, _string % 3 == 0, float(s.range) / float(ArmsDB.GUNS.flamer.range))
+	var far := float(s.range) / float(ArmsDB.GUNS.flamer.range)
+	var reach := float(s.range)
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(origin, origin + fwd * reach, 1)
+	q.exclude = [player.get_rid()]
+	var wall := space.intersect_ray(q)
+	if not wall.is_empty():
+		reach = origin.distance_to(wall.position) + 0.8
+	# The stream of lit fuel from the nozzle, thrown along where the eye looks and spent against what it meets
+	Arms.flame_jet(lvl, tip, (origin + fwd * minf(reach, 8.0) - tip).normalized(), _string % 3 == 0, far,
+			minf(reach, float(s.range)) if not wall.is_empty() else -1.0, float(s.rate))
 	# The roar of it, held while the trigger is; and the gun's mouth lit orange
 	if _flame_snd == null:
 		_flame_snd = AudioStreamPlayer.new()
@@ -1901,19 +1974,13 @@ func _flame(s: Dictionary, lvl) -> void:
 		add_child(_flame_snd)
 	if not _flame_snd.playing:
 		_flame_snd.play()
+		lvl.sfx("whoosh", -5, null, 0.7)   # the fuel catching as it first comes
 	_flame_hold = 0.16
 	if _flash:
 		_flash.light_color = Color(1.0, 0.55, 0.2)
 		_flash.light_energy = randf_range(2.2, 3.4)
 	if _string % 3 == 0:
 		Net.fx("gun:flamer", origin, fwd)
-	var reach := float(s.range)
-	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(origin, origin + fwd * reach, 1)
-	q.exclude = [player.get_rid()]
-	var wall := space.intersect_ray(q)
-	if not wall.is_empty():
-		reach = origin.distance_to(wall.position) + 0.8
 	var hits := {}
 	var dmg := float(s.dmg) * damage_mult * tier_mult()
 	for e in lvl.get("enemies") if lvl.get("enemies") != null else []:
@@ -1935,12 +2002,22 @@ func _flame(s: Dictionary, lvl) -> void:
 
 var _flame_snd: AudioStreamPlayer
 var _flame_hold := 0.0
+
+
+## The flamethrower stops: its roar cut off, and the orange glow at its mouth put out.
+func _flame_out() -> void:
+	_flame_hold = 0.0
+	if _flame_snd and _flame_snd.playing:
+		_flame_snd.stop()
+		player.get_parent().sfx("whoosh", -12, null, 0.8)   # the last of it, cut off
+	if _flash and not _flash_mesh.visible:
+		_flash.light_energy = 0.0
 ## How loud one's own shot is played: the recordings are sharp cracks, quiet beside a growl, so they go in hot
 ## (the Guns line has a limiter). The flamer's roar never stops while held, so it sits well under them.
 const CLIMB_MAX := 1.2    ## how far a held burst's climb builds (shots' worth / 10)
 const AUTO_KICK := 0.22   ## the Machine Gun's kick: the automatics climb by their kick against it
 const GUN_DB := 9.0
-const FLAME_DB := -15.0
+const FLAME_DB := -4.0
 ## Each gun as loud as its round: real loudness (peak dB SPL at the shooter) mapped into the game at
 ## 0.4 dB a dB about the pump shotgun, so a 9 mm sits about 1.5 dB under it and the Mosin about 3 dB over
 ## (as heard through the Guns limiter). The automatics sit 1 dB (the minigun 2) under their round, or a
@@ -2076,23 +2153,28 @@ static func flame_smoke(lvl: Node, at: Vector3, dir: Vector3) -> void:
 	g.set_color(g.get_point_count() - 1, Color(0.3, 0.28, 0.26, 0.0))
 	p.color_ramp = g
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = false
+	p.top_level = true
+	p.position = at + dir * 5.0   # (placed before it is let in, as the jet is)
 	lvl.add_child(p)
-	p.global_position = at + dir * 5.0
 	p.emitting = true
 	lvl.get_tree().create_timer(2.2, false).timeout.connect(p.queue_free)
 
 
-## A tongue of fire, seen by everyone: thrown from `at` along `dir`.
-static func flame_jet(lvl: Node, at: Vector3, dir: Vector3, smoke := false, far := 1.0) -> void:
+## A tongue of fire, seen by everyone: thrown from `at` along `dir`. Each is one breath (`span` seconds) of a
+## stream of lit fuel: a thin bright rod at the nozzle that sags as it flies and blooms into flame further out,
+## breaths laid end to end so a held trigger throws an unbroken stream. Against a wall `stop` metres off it is
+## spent there and spreads; with none it flies its reach (`far`, a share of the flamethrower's).
+static func flame_jet(lvl: Node, at: Vector3, dir: Vector3, smoke := false, far := 1.0, stop := -1.0, span := 0.21) -> void:
 	if Net.dedicated or lvl == null:
 		return
 	var p := CPUParticles3D.new()
 	p.one_shot = true
-	p.explosiveness = 0.85
-	p.amount = 12
-	p.lifetime = 0.55
+	p.lifetime = 0.7
+	p.explosiveness = clampf(1.0 - span / p.lifetime, 0.0, 0.95)   # all of it let out over the breath
+	p.amount = clampi(int(span * 450.0), 16, 120)
 	var q := QuadMesh.new()
-	q.size = Vector2(0.5, 0.5)
+	q.size = Vector2(0.6, 0.6)
 	p.mesh = q
 	if _jet_m == null:
 		_jet_m = StandardMaterial3D.new()
@@ -2100,31 +2182,73 @@ static func flame_jet(lvl: Node, at: Vector3, dir: Vector3, smoke := false, far 
 		_jet_m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		_jet_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_jet_m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		_jet_m.billboard_keep_scale = true   # (else each drop is drawn its full size, and the scale curve is lost)
 		_jet_m.vertex_color_use_as_albedo = true
 		_jet_m.albedo_texture = Relics._soft_dot()
 	p.material_override = _jet_m
 	p.local_coords = false
 	p.direction = dir
-	p.spread = 7.0
-	p.initial_velocity_min = 16.0 * far
-	p.initial_velocity_max = 21.0 * far
-	p.damping_min = 14.0
-	p.damping_max = 20.0
-	p.gravity = Vector3(0, 2.5, 0)
+	p.spread = 2.5
+	var v := 20.0 * far
+	p.initial_velocity_min = v * 0.95
+	p.initial_velocity_max = v * 1.05
+	# Slowed so it comes to rest where it is spent: at the wall it struck, or at the end of its reach
+	var rest := stop if stop > 0.5 else 10.0 * far
+	var d := clampf(v * v / (2.0 * maxf(rest, 0.5)), 4.0, 400.0)
+	p.damping_min = d * 0.9
+	p.damping_max = d * 1.1
+	p.gravity = Vector3(0, -3.0, 0)   # the fuel sags a little as it flies
+	p.angle_max = 180.0
+	p.angular_velocity_min = -90.0
+	p.angular_velocity_max = 90.0
+	p.scale_amount_min = 0.75
+	p.scale_amount_max = 1.25
 	var c := Curve.new()
-	c.add_point(Vector2(0, 0.25))
-	c.add_point(Vector2(1, 2.6))
+	c.max_value = 4.0
+	c.add_point(Vector2(0.0, 0.15))
+	c.add_point(Vector2(0.12, 0.35))
+	c.add_point(Vector2(0.4, 1.8))
+	c.add_point(Vector2(1.0, 3.6))
 	p.scale_amount_curve = c
 	var g := Gradient.new()
-	g.set_color(0, Color(1.0, 0.92, 0.6, 1.0))
-	g.add_point(0.35, Color(1.0, 0.5, 0.12, 0.9))
-	g.set_color(g.get_point_count() - 1, Color(0.35, 0.08, 0.02, 0.0))
+	g.set_color(0, Color(1.0, 0.9, 0.6, 0.5))   # (a breath's first drops lie on one another at the nozzle)
+	g.add_point(0.12, Color(1.0, 0.78, 0.32, 0.85))
+	g.add_point(0.45, Color(1.0, 0.5, 0.12, 0.9))
+	g.add_point(0.8, Color(0.85, 0.25, 0.05, 0.55))
+	g.set_color(g.get_point_count() - 1, Color(0.3, 0.07, 0.02, 0.0))
 	p.color_ramp = g
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Placed before it is let into the world: else its first drops are let out where the world's middle is
+	p.emitting = false
+	p.top_level = true
+	p.position = at
 	lvl.add_child(p)
-	p.global_position = at
 	p.emitting = true
-	lvl.get_tree().create_timer(0.9, false).timeout.connect(p.queue_free)
+	lvl.get_tree().create_timer(p.lifetime + span + 0.2, false).timeout.connect(p.queue_free)
+	# The rod of fuel itself, fresh out of the nozzle: held for the breath, so breath after breath it is unbroken
+	var rod := MeshInstance3D.new()
+	var len := clampf(rest * 0.3, 0.4, 2.6)
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.012
+	cm.bottom_radius = 0.045
+	cm.height = len
+	cm.radial_segments = 6
+	cm.rings = 1
+	rod.mesh = cm
+	if _rod_m == null:
+		_rod_m = StandardMaterial3D.new()
+		_rod_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_rod_m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_rod_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_rod_m.albedo_color = Color(1.0, 0.68, 0.28, 0.6)
+	rod.material_override = _rod_m
+	rod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rod.top_level = true
+	var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.98 else Vector3.RIGHT
+	var side := dir.cross(up).normalized()
+	rod.transform = Transform3D(Basis(side, -dir, side.cross(-dir)).orthonormalized(), at + dir * len * 0.5)   # its narrow end at the nozzle
+	lvl.add_child(rod)
+	lvl.get_tree().create_timer(span + 0.03, false).timeout.connect(rod.queue_free)
 	if smoke:
 		flame_smoke(lvl, at, dir)
 
@@ -2367,7 +2491,8 @@ func _try_fire() -> void:
 	var cam := player.cam
 	var origin := cam.global_position
 	var fwd := -cam.global_transform.basis.z
-	Net.fx("gun:%s%s" % [gun(), ":s" if quiet else ""], origin, fwd)
+	if s.mode != "rocket":
+		Net.fx("gun:%s%s" % [gun(), ":s" if quiet else ""], origin, fwd)   # (a rocket is sent below, as it leaves)
 	WEars.shot(lvl, gun(), quiet, null, float(sim[2]) if not sim.is_empty() else -1.0)
 	lvl.shots += 1
 	_wear_shot(gun())
@@ -2386,8 +2511,14 @@ func _try_fire() -> void:
 		var r := Rocket.new()
 		r.owner_player = player
 		r.dmg = float(s.dmg) * damage_mult * tier_mult()
-		r.radius = float(s.radius)
-		r.vel = Rocket.fired(fwd)
+		var rk: Dictionary = ArmsDB.ROCKETS.get(loaded_id(), ArmsDB.ROCKETS.rockets)
+		r.kind = str(rk.kind)
+		r.radius = float(rk.radius)
+		r.arm_at = randf_range(float(rk.arm[0]), float(rk.arm[1]))
+		r.fly = rk.get("fly", ArmsDB.ROCKETS.rockets.fly)
+		r.vel = Rocket.fired(fwd, r.fly)
+		# The fellowship sees it go the way it went, and fly as this rocket flies: "gun:rocket:<its pack id>"
+		Net.fx("gun:%s:%s" % [gun(), loaded_id()], origin, fwd)
 		# Down the sights it leaves along the sight line; from the hip, from the tube on the shoulder
 		var side := cam.global_transform.basis.x * 0.15 * (1.0 - _aim)
 		r.position = origin + fwd * 0.9 + side - cam.global_transform.basis.y * lerpf(0.1, 0.05, _aim)
@@ -2402,6 +2533,7 @@ func _try_fire() -> void:
 	# (A can on the muzzle no longer costs force: it gives the round a touch more speed, Calibres.CAN_SPEED)
 	var dmg_m := damage_mult * tier_mult() * (1.3 if Game.blessed("speebsnek") else 1.0) * station_mult()
 	var v0 := Calibres.speed(gun(), Game.mounts_of(gun()))
+	_shot_n += 1
 	for i in int(s.pellets):
 		var dir := fwd
 		if spread > 0.0:
@@ -2490,6 +2622,7 @@ func _try_fire() -> void:
 			passed.append(target)
 	if not hits.is_empty():
 		lvl.hits += 1
+		_practised_n = _shot_n   # (pellets of this shot that fly on and land later count no more: see Slug._land)
 	LesserSpeeb.harm_pierce = float(s.get("pierce", 1.0))
 	LesserSpeeb.harm_arm = gun()
 	Arms.deal(hits, fwd, "shot" if int(s.pellets) > 1 else "bullet", crits)
@@ -2652,15 +2785,30 @@ static func deal(hits: Dictionary, dir: Vector3, harm := "", crits := {}) -> voi
 ## thin out as the square of the distance: a real M67 wounds half of those standing in the open 15 m off); each: one
 ## fragment's harm, as a share of the burst's; most: the most that one body takes; reach: how far they are reckoned.
 ## sound: its code-made sound (BlastSim), "" for the recorded one. The order is sent to the fellowship: add at the end.
+## A burst with "kg" is reckoned as the real thing (blast_harm), on the scale of a man of 100 health: kg, its charge
+## as TNT, doubled near enough for lying on the ground (1.8: the ground throws the wave back up); base, the dmg it is
+## made with, so work and blessings still scale it; hit, one fragment's harm 1 m off, which drag wears down over
+## fade metres (twice as fast in harm as in speed). frag: an M67's 185 g of Composition B (x1.35 TNT) in a steel
+## body; it kills in the open within 3 m, most at 5 m, and wounds out to 15. rocket: an RPG-style shaped charge,
+## a PG-7VL's 0.73 kg of OKFOL (HMX, x1.6), with little of a fragment body; its jet is JET_K on what it strikes.
+## og: an OG-7V's 210 g of A-IX-1 (x1.5) in a notched steel sleeve: heavy fragments, thrown far. tbg: a TBG-7V's
+## 1.9 kg of fuel-air mix and its booster, some 3.8 kg of TNT in all; its wave lasts many times longer, so it kills
+## at far less (l50, kPa, half dead), and its fireball burns heat harm out to fire metres.
 const BURSTS := {
 	"": {"push": 1.0, "frags": 0.0, "each": 0.0, "most": 0, "reach": 0.0, "sound": ""},
-	"frag": {"push": 0.5, "frags": 156.0, "each": 0.047, "most": 9, "reach": 22.0, "sound": "frag"},
-	"rocket": {"push": 0.56, "frags": 90.0, "each": 0.041, "most": 8, "reach": 16.0, "sound": "rocket"},
+	"frag": {"push": 0.5, "frags": 156.0, "each": 0.047, "most": 14, "reach": 22.0, "sound": "frag",
+		"kg": 0.45, "base": 150.0, "hit": 19.0, "fade": 40.0},
+	"rocket": {"push": 0.56, "frags": 90.0, "each": 0.041, "most": 12, "reach": 16.0, "sound": "rocket",
+		"kg": 2.1, "base": 170.0, "hit": 18.0, "fade": 30.0},
 	"mine": {"push": 0.7, "frags": 60.0, "each": 0.05, "most": 7, "reach": 13.0, "sound": "frag"},
 	"hellfire": {"push": 0.7, "frags": 260.0, "each": 0.04, "most": 9, "reach": 26.0, "sound": "hellfire"},
 	"he30": {"push": 0.6, "frags": 16.0, "each": 0.1, "most": 5, "reach": 6.0, "sound": "he30"},
+	"og": {"push": 0.5, "frags": 230.0, "each": 0.05, "most": 16, "reach": 30.0, "sound": "rocket",
+		"kg": 0.57, "base": 170.0, "hit": 22.0, "fade": 45.0},
+	"tbg": {"push": 0.8, "frags": 40.0, "each": 0.03, "most": 8, "reach": 12.0, "sound": "rocket",
+		"kg": 6.8, "base": 170.0, "hit": 15.0, "fade": 30.0, "l50": 250.0, "fire": 6.0, "heat": 60.0},
 }
-const JET_K := 1.3        ## a rocket's warhead on the very thing it strikes: its jet, over the burst's own harm
+const JET_K := 2.0        ## a rocket's warhead on the very thing it strikes: its jet, over the burst's own harm (340 at base)
 const ROUND_COVER := 0.35 ## the share of a blast that comes round cover (it bends; the fragments do not)
 
 
@@ -2689,6 +2837,8 @@ static func open_to(space: PhysicsDirectSpaceState3D, from: Vector3, body: Node3
 ## the fragments that meet it (as many as chance has it).
 static func burst_harm(kind: String, dmg: float, radius: float, d: float, open: float) -> float:
 	var b: Dictionary = BURSTS.get(kind, BURSTS[""])
+	if b.has("kg"):
+		return blast_harm(b, dmg / float(b.base), d, open)
 	var harm := 0.0
 	if d < radius:
 		harm = dmg * float(b.push) * clampf(1.15 - d / radius, 0.25, 1.0) * lerpf(ROUND_COVER, 1.0, open)
@@ -2707,6 +2857,54 @@ static func burst_harm(kind: String, dmg: float, radius: float, d: float, open: 
 				c += p
 		harm += n * dmg * float(b.each)
 	return harm
+
+
+## Peak overpressure (kPa, over the air's own) d metres from a burst of `kind`: Kinney and Graham's fit for TNT in
+## free air, on the scaled distance d / kg^(1/3). 0 for a burst with no charge reckoned.
+static func overpressure_kpa(kind: String, d: float) -> float:
+	var b: Dictionary = BURSTS.get(kind, BURSTS[""])
+	return kpa_at(float(b.kg), d) if b.has("kg") else 0.0
+
+
+## Kinney and Graham's peak overpressure (kPa) d metres from kg of TNT.
+static func kpa_at(kg: float, d: float) -> float:
+	var z := maxf(d, 0.05) / pow(kg, 1.0 / 3.0)
+	return 101.3 * 808.0 * (1.0 + pow(z / 4.5, 2.0)) / sqrt((1.0 + pow(z / 0.048, 2.0)) * (1.0 + pow(z / 0.32, 2.0)) * (1.0 + pow(z / 1.35, 2.0)))
+
+
+## What a wave of kPa does to a body, on the 100-health scale. Lungs and gut: these bursts last well under a
+## millisecond, so it takes far more than a long blast does (Bass, Rafaels and Salzar 2008, short durations): one
+## in ten hurt badly near 250 kPa, half dead at 700. Eardrums: they begin to tear at 35 kPa and mostly have by 100.
+static func pressure_harm(kpa: float, l50 := 700.0) -> float:
+	if kpa < 35.0:
+		return 0.0
+	return 100.0 / (1.0 + exp(-(log(kpa) - log(l50)) / 0.42)) + minf(8.0, 2.0 + 6.0 * (kpa - 35.0) / 65.0)
+
+
+## A real burst's harm (BURSTS with "kg") at d metres to a body `open` to it, times k: its wave, which bends round
+## cover and is half as hard behind it, and its fragments, as many as chance has meet it, each worn by the air.
+static var frags_last := {"n": 0, "each": 0.0}   ## the fragments that met the last body blast_harm reckoned
+static func blast_harm(b: Dictionary, k: float, d: float, open: float) -> float:
+	frags_last = {"n": 0, "each": 0.0}
+	var harm := pressure_harm(kpa_at(float(b.kg), d), float(b.get("l50", 700.0))) * lerpf(0.5, 1.0, open)
+	if d < float(b.get("fire", 0.0)):
+		harm += float(b.heat) * (1.0 - d / float(b.fire)) * lerpf(0.3, 1.0, open)   # the fireball, which curls round cover a little
+	if d < float(b.reach) and open > 0.0:
+		var mean := float(b.frags) * open / maxf(d * d, 1.0)
+		var n := int(b.most)
+		if mean < n * 2.0:
+			n = 0
+			var p := exp(-mean)
+			var u := randf()
+			var c := p
+			while u > c and n < int(b.most):
+				n += 1
+				p *= mean / n
+				c += p
+		var each := float(b.hit) * exp(-2.0 * d / float(b.fade))
+		harm += n * each
+		frags_last = {"n": n, "each": each * k}
+	return harm * k
 
 
 ## Harms everything near a point: the blast inside its radius, less at the edge and behind cover, and its fragments
@@ -2730,18 +2928,31 @@ static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: No
 			if c is Player or not (c is Node and c.has_method("hurt")) or hits.has(c):
 				continue
 			var d: float = (c.global_position + Vector3(0, 0.6, 0)).distance_to(at)
-			if c == struck:
+			if c == struck and kind == "rocket":
 				hits[c] = dmg * JET_K
+				if BURSTS.get(kind, BURSTS[""]).has("kg"):
+					c.set_meta("blast_kpa", overpressure_kpa(kind, 0.3))
 				continue
 			var h := burst_harm(kind, dmg, radius, d, open_to(space, at, c))
 			if h > 0.0:
 				hits[c] = h
+				if BURSTS.get(kind, BURSTS[""]).has("kg"):
+					# For the body's own wounds to read, in hurt(): the wave's peak, and each fragment that met it
+					c.set_meta("blast_kpa", overpressure_kpa(kind, d))
+					c.set_meta("blast_frags", frags_last.duplicate())
 	deal(hits, Vector3.UP, harm)
+	for c in hits:
+		if is_instance_valid(c):
+			for m in ["blast_kpa", "blast_frags"]:
+				if c.has_meta(m):
+					c.remove_meta(m)
 	if thrower and is_instance_valid(thrower) and lvl.has_method("damage_player"):
 		var d: float = (thrower.global_position + Vector3(0, 0.6, 0)).distance_to(at)
 		if d < maxf(radius * 0.8, float(BURSTS.get(kind, BURSTS[""]).reach)):
 			var down: float = thrower.crouch_k if thrower is Player else 0.0
-			var h := 0.3 * burst_harm(kind, dmg, radius * 0.8, d, open_to(space, at, thrower, down))
+			# A real burst (BURSTS with "kg") is as hard on its own thrower as on anyone; the rest are spared to 0.3
+			var own := 1.0 if BURSTS.get(kind, BURSTS[""]).has("kg") else 0.3
+			var h := own * burst_harm(kind, dmg, radius * 0.8, d, open_to(space, at, thrower, down))
 			if h > 0.0:
 				lvl.damage_player(h, at)
 	blast_fx(lvl, at, radius, kind)
@@ -2887,6 +3098,12 @@ func _melee_hit(m: Dictionary, heavy := false, blade := true) -> void:
 			continue
 		var to: Vector3 = e.global_position + Vector3(0, 0.6, 0) - origin
 		if to.length() < float(m.reach) + 0.6 and fwd.dot(to.normalized()) > arc:
+			# ...but not through a wall, a door or the side of a cart: the blade must reach it
+			var wq := PhysicsRayQueryParameters3D.create(origin, origin + to, 1)
+			wq.exclude = [player.get_rid()]
+			var wr := get_world_3d().direct_space_state.intersect_ray(wq)
+			if not wr.is_empty() and SculptForm.foe_of(wr.collider) != e:
+				continue
 			hits[e] = float(m.dmg) * damage_mult * _back_bonus(m, e)
 	if not hits.is_empty():
 		lvl.sfx("chop", -1 if heavy else -4, null, randf_range(0.85, 1.1) * (0.8 if heavy else 1.0))
@@ -5045,11 +5262,15 @@ static func back_blast(lvl: Node, at: Vector3, fwd: Vector3) -> void:
 class Rocket extends Node3D:
 	const ZERO := 100.0
 	const FALL := 9.81
+	const DUD_HARM := 60.0   ## 2.2 kg at 120 m/s or so, on a body, unburst
 	const STEPS := 4         ## flight is reckoned this finely within a step
-	static var _up := -1.0   ## how far up the sights throw it (the slope that brings it back to the line at ZERO)
+	static var _ups := {}    ## how far up the sights throw each kind (the slope that brings it back to the line at ZERO)
 	var vel := Vector3.ZERO
 	var dmg := 0.0
 	var radius := 5.0
+	var kind := "rocket"     ## its burst (BURSTS): rocket (PG-7VL), og (OG-7V) or tbg (TBG-7V)
+	var arm_at := 0.0        ## metres of flight before its fuze is armed: short of that it strikes as a dud
+	var fly: Dictionary = ArmsDB.ROCKETS.rockets.fly   ## how it flies (ArmsDB.ROCKETS)
 	var owner_player: Node = null
 	var shown_only := false
 	var flown := 0.0
@@ -5058,33 +5279,40 @@ class Rocket extends Node3D:
 	var _light: OmniLight3D
 	var _trail: CPUParticles3D
 
-	## Its speed and the way it goes as it leaves a tube pointed along fwd.
-	static func fired(fwd: Vector3) -> Vector3:
-		if _up < 0.0:
+	## Its speed and the way it goes as it leaves a tube pointed along fwd. f: how it flies (the PG-7VL's if none).
+	## The sights are set for each rocket's own ZERO, as the PGO-7's marks are for each round.
+	static func fired(fwd: Vector3, f: Dictionary = {}) -> Vector3:
+		if f.is_empty():
+			f = ArmsDB.ROCKETS.rockets.fly
+		var out := float(f.out)
+		var key := "%s" % [f]
+		if not _ups.has(key):
 			# Flown once level, to see how far it falls by ZERO
-			var v := Vector2(BlastSim.V_OUT, 0.0)
+			var v := Vector2(out, 0.0)
 			var p := Vector2.ZERO
 			var lit := -1.0
 			var t := 0.0
-			while p.x < ZERO:
-				if lit < 0.0 and p.x >= BlastSim.LIGHT_M:
+			while p.x < ZERO and t < 10.0:
+				if lit < 0.0 and float(f.burn) > 0.0 and p.x >= float(f.light):
 					lit = t
-				v += (v.normalized() * pull(v.length(), lit >= 0.0 and t - lit < BlastSim.BURN_S) + Vector2(0, -FALL)) * 0.002
+				v += (v.normalized() * pull(v.length(), lit >= 0.0 and t - lit < float(f.burn), f) + Vector2(0, -FALL)) * 0.002
 				p += v * 0.002
 				t += 0.002
-			_up = -p.y / ZERO
+			_ups[key] = -p.y / ZERO
 		var side := fwd.cross(Vector3.UP)
 		if side.length() < 0.05:
-			return fwd * BlastSim.V_OUT
-		return fwd.rotated(side.normalized(), atan(_up)) * BlastSim.V_OUT
+			return fwd * out
+		return fwd.rotated(side.normalized(), atan(float(_ups[key]))) * out
 
 	## The push along its way at a speed: the motor's while it burns, less the air's.
-	static func pull(speed: float, burning: bool) -> float:
-		return (BlastSim.BURN_ACC if burning else 0.0) - BlastSim.DRAG * speed * speed
+	static func pull(speed: float, burning: bool, f: Dictionary = {}) -> float:
+		if f.is_empty():
+			f = ArmsDB.ROCKETS.rockets.fly
+		return (float(f.acc) if burning else 0.0) - float(f.drag) * speed * speed
 
 	## 1 while the motor burns (FlightVoice asks).
 	func power() -> float:
-		return 1.0 if _lit >= 0.0 and _t - _lit < BlastSim.BURN_S else 0.0
+		return 1.0 if _lit >= 0.0 and _t - _lit < float(fly.burn) else 0.0
 
 	func _ready() -> void:
 		var body := MeshInstance3D.new()
@@ -5147,10 +5375,10 @@ class Rocket extends Node3D:
 		var to := from
 		var dt := delta / STEPS
 		for i in STEPS:
-			if _lit < 0.0 and flown >= BlastSim.LIGHT_M:
+			if _lit < 0.0 and float(fly.burn) > 0.0 and flown >= float(fly.light):
 				_lit = _t
 				_ignite(to)
-			vel += (vel.normalized() * pull(vel.length(), power() > 0.0) + Vector3.DOWN * FALL) * dt
+			vel += (vel.normalized() * pull(vel.length(), power() > 0.0, fly) + Vector3.DOWN * FALL) * dt
 			to += vel * dt
 			flown += vel.length() * dt
 			_t += dt
@@ -5161,17 +5389,36 @@ class Rocket extends Node3D:
 		if owner_player and is_instance_valid(owner_player) and owner_player is CollisionObject3D:
 			q.exclude = [owner_player.get_rid()]
 		var r := get_world_3d().direct_space_state.intersect_ray(q)
-		if not r.is_empty() or _t >= BlastSim.LIFE_S:
+		if not r.is_empty() or (float(fly.life) > 0.0 and _t >= float(fly.life)) or _t >= 30.0:
 			# (a little short of what it met, so the burst is on this side of it)
 			var at: Vector3 = r.position - vel.normalized() * 0.2 if not r.is_empty() else to
+			if not shown_only and not r.is_empty() and flown < arm_at:
+				_dud(r)
+				queue_free()
+				return
 			if not shown_only:
-				var hits := Arms.blast(get_parent(), at, radius, dmg, owner_player, "blast", "rocket", SculptForm.foe_of(r.collider) if not r.is_empty() else null)
+				var hits := Arms.blast(get_parent(), at, radius, dmg, owner_player, "blast", kind, SculptForm.foe_of(r.collider) if not r.is_empty() else null)
 				if owner_player is Player and is_instance_valid(owner_player) and owner_player.weapon:
 					owner_player.weapon._practise("rocket", hits)
 			queue_free()
 			return
 		global_position = to
 		_nose()
+
+	## Struck before its fuze armed: no burst, only a 2 kg body at its speed, which breaks what it hits and is spent.
+	func _dud(r: Dictionary) -> void:
+		var lvl = get_parent()
+		var foe = SculptForm.foe_of(r.collider)
+		if foe and is_instance_valid(foe) and foe.has_method("hurt"):
+			# What struck, for the body's own wounds to read in hurt(): its mass (kg) and speed (m/s)
+			foe.set_meta("dud_hit", {"kg": float(fly.get("kg", 2.2)), "v": vel.length()})
+			Arms.deal({foe: DUD_HARM * dmg / 170.0}, vel.normalized(), "dud")
+			if is_instance_valid(foe):
+				foe.remove_meta("dud_hit")
+		if lvl and lvl.has_method("sfx"):
+			lvl.sfx("tick", -2, r.position, 0.6)
+		if lvl and lvl.has_method("puff"):
+			lvl.puff(r.position, r.normal)
 
 	func _ignite(at: Vector3) -> void:
 		_trail.emitting = true
@@ -5241,6 +5488,7 @@ class Slug extends Node3D:
 	var passed: Array = []   ## the bodies it has already gone through
 	var glanced := false     ## it has glanced off something: it will not again, and harms only foes
 	var harm := "bullet"
+	var shot := 0     ## which of its gun's shots it is (a shotgun's pellets each fly as a round of their own)
 	var grav := 0.0   ## the earth's pull on it (m/s each second); the shot's first NEAR metres are counted as flown
 	var lift := 0.0   ## how far the sights tip the barrel up (radians), so it meets the line at the gun's zero
 	var vel := Vector3.ZERO
@@ -5320,6 +5568,7 @@ class Slug extends Node3D:
 		on.passed = passed.duplicate()
 		on.glanced = glanced
 		on.harm = harm
+		on.shot = shot
 		on._carried = true
 		get_parent().add_child(on)
 		on.global_position = at
@@ -5372,14 +5621,24 @@ class Slug extends Node3D:
 				d *= Arms.HEAD_MULT * crit
 				crits[target] = true
 		var hits := {target: d}
-		if "hits" in lvl:
+		# A shotgun's pellets land one by one out here: the shot is one shot to the tally and to practice, as it is
+		# close in, not one for every pellet (only a pellet that slays counts again)
+		var own := arms != null and is_instance_valid(arms)
+		var first: bool = not own or harm != "shot" or int(arms.get("_practised_n")) != shot
+		if "hits" in lvl and first:
 			lvl.hits += 1
 		LesserSpeeb.harm_pierce = pierce
+		LesserSpeeb.harm_arm = gun_id   # (the hand cannon's stagger, as close in)
+		var was_alive: bool = target.has_method("is_alive") and target.is_alive()
 		Arms.deal(hits, dir, harm, crits)
 		LesserSpeeb.harm_pierce = 1.0
-		if arms and is_instance_valid(arms):
+		LesserSpeeb.harm_arm = ""
+		if own:
 			arms._impact_sounds(hits)
-			arms._practise(gun_id, hits)
+			if first or (was_alive and is_instance_valid(target) and not target.is_alive()):
+				if harm == "shot":
+					arms.set("_practised_n", shot)
+				arms._practise(gun_id, hits)
 		# Through the body and out of its back, with what force it has left, to strike what stands behind
 		if is_instance_valid(target):
 			var tb := Arms.through_body(get_world_3d().direct_space_state, r.position, dir, flesh, target)
