@@ -2510,7 +2510,7 @@ func _ghost_tick() -> void:
 
 ## Your cat as friends see it: under you while you ride ("face|barding"), or where it waits ("face|barding|@|x|y|z|turn").
 func _cat_pose() -> String:
-	if player.mount:
+	if player.mount is WCat:
 		return "%s|%s" % [player.mount.face, player.mount.barding]
 	var c = get("cat")
 	if c != null and is_instance_valid(c) and c.is_inside_tree():

@@ -20415,4 +20415,113 @@ func debug_cigphys() -> void:
 	Engine.time_scale = 1.0
 	print("CIGPHYS flare=%s dulled=%s sags=%s char=%s ash_flies=%s ash_gone=%s flew=%.2f on_ground=%s butt=%s damp=%s out=%s" % [flare, dulled, sags, char_behind, ash_flies, ash_gone, flew, on_ground, butt_out, wet_e < dry_e * 0.7, rained_out])
 	print("CIGPHYS nic rose=%s rush=%.2f sick=%.2f shakier=%s habit=%.2f rush_habit=%.2f faint=%s bears=%s craves=%s drink=%s kept=%s faded=%s" % [rose, rush, sick_k, shakier, built, rush_habit, rush_habit < rush * 0.5, bears_more, craves, drink_craves, kept_ok, faded])
+
+
+## Testing aid: the Lamp-Horse (WHorse). Wendel's Shed is planned on the salt; its strongbox is shut before four
+## fires and gives the ledger and the block after. The frame is set down, the parts go on in order, the tank takes
+## lamp oil, it carries its rider fast on hard ground and slowly on soft, burns oil by the ground it covers, foes
+## hear it, it stops dry, and it is kept in the save.
+func debug_lamphorse() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	var shed_planned := false
+	for r in ruins:
+		if r.id == "rare_shed":
+			shed_planned = r.land == "salt" and land_at(r.pos) == "salt"
+	var keep_most = flags.get("most_lit", null)
+	flags.erase("most_lit")
+	var shut: bool = WHorse.shed_finds(self, "rare_shed_0").is_empty() and WRares.chest_find("rare_shed_0") == ""
+	flags["most_lit"] = 4
+	var opened: Array = WHorse.shed_finds(self, "rare_shed_0")
+	var finds: bool = opened == ["book_ironhorse", "wendel_block"]
+	if keep_most == null:
+		flags.erase("most_lit")
+	else:
+		flags["most_lit"] = keep_most
+	# The ledger teaches the five parts
+	var had_book := flags.has("book_ironhorse")
+	flags["book_ironhorse"] = true
+	var taught := true
+	for p in WHorse.PART_ITEM.values():
+		taught = taught and _recipe_shown(p)
+	# Set down and fitted, in order
+	if horse != null:
+		horse.queue_free()
+		horse = null
+	inv.add("horse_frame", 1)
+	var down: bool = WHorse.set_down(self, "horse_frame") and horse != null and horse.parts == ["frame"]
+	var h: WHorse = horse
+	inv.add("horse_tank", 1)
+	h.used()   # the wheels come before the tank: nothing fits
+	var order: bool = h.parts == ["frame"]
+	inv.add("horse_wheel", 2)
+	inv.add("horse_engine", 1)
+	inv.add("horse_seat", 1)
+	h.used()
+	var whole: bool = h.complete() and h.parts == WHorse.PARTS and inv.count("horse_wheel") == 0
+	await get_tree().process_frame
+	var drawn: bool = h._wheels.size() == 2
+	# Dry, it will not go; filled, it rides
+	var dry: bool = h.fuel == 0.0 and h.pace(false, 0.1) == 0.0
+	var oil0: int = inv.count("oil")
+	inv.add("oil", 5)
+	h.fill()
+	var filled: bool = is_equal_approx(h.fuel, WHorse.TANK) and inv.count("oil") == oil0 + 2
+	# Hard ground against soft
+	var hard_at := Vector3.INF
+	var soft_at := Vector3.INF
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 77
+	for i in 4000:
+		var q := Vector3(rr.randf_range(-3000, 3000), 0, rr.randf_range(-3000, 3000))
+		if hard_at == Vector3.INF and terrain.road_at(q.x, q.z) > 0.5:
+			hard_at = q
+		if soft_at == Vector3.INF and land_at(q) in ["dunes", "marsh", "forest"] and terrain.road_at(q.x, q.z) < 0.1 and settlement_at(q, 0.0) == "":
+			soft_at = q
+		if hard_at != Vector3.INF and soft_at != Vector3.INF:
+			break
+	var speeds: bool = h.ground_k(hard_at) == WHorse.HARD and h.ground_k(soft_at) == WHorse.SOFT
+	# Ridden along: it burns by the ground covered, and foes hear it
+	ride_horse()
+	var rides: bool = player.mount == h and h.ridden
+	var fast: bool = h.pace(false, 0.1) > player.walk_speed * 1.05
+	var start: Vector3 = player.global_position
+	var f0 := h.fuel
+	var heard0 := h.heard_n
+	for k in 30:
+		var at := start + Vector3(k * 6.0, 0, 0)
+		at.y = terrain.height_at(at.x, at.z) + 0.2
+		player.global_position = at
+		player.velocity = Vector3(12.0, 0, 0)
+		await get_tree().process_frame
+		if player.mount == null:
+			break
+	await get_tree().create_timer(1.2).timeout
+	var burned: bool = h.fuel < f0 and h.fuel > f0 - 0.2
+	var heard: bool = h.heard_n > heard0
+	var engine: bool = h._engine.playing and h._engine.stream != null
+	# Run dry, it stops where it stands
+	h.fuel = 0.00001
+	player.global_position += Vector3(5, 0, 0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var stopped: bool = player.mount == null and not h.ridden and h.fuel == 0.0
+	# Kept in the save, and placed again
+	h.fuel = 1.5
+	var d: Dictionary = char_data()
+	var kept: bool = d.has("horse") and d.horse.parts == WHorse.PARTS and is_equal_approx(float(d.horse.fuel), 1.5)
+	horse.queue_free()
+	horse = null
+	await get_tree().process_frame
+	_horse_saved = d.horse
+	await get_tree().create_timer(0.3).timeout
+	var back: bool = horse != null and horse.complete() and is_equal_approx(horse.fuel, 1.5)
+	if horse:
+		horse.queue_free()
+		horse = null
+	if not had_book:
+		flags.erase("book_ironhorse")
+	print("LAMPHORSE shed=%s shut=%s finds=%s taught=%s down=%s order=%s whole=%s drawn=%s dry=%s filled=%s speeds=%s rides=%s fast=%s burned=%s heard=%s engine=%s stopped=%s kept=%s back=%s" % [
+		shed_planned, shut, finds, taught, down, order, whole, drawn, dry, filled, speeds, rides, fast, burned, heard, engine, stopped, kept, back])
 	get_tree().quit()
