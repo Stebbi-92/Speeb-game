@@ -19422,6 +19422,53 @@ func debug_footfalls() -> void:
 
 ## Foes' feet: a beast running in on the open ground is heard stepping (soft pads and claws), and a great one
 ## treads heavily; a pack's footfalls are held to a few a frame.
+## Testing aid: the far forms and the sea's things speak in their own voices (LesserSpeeb.VOICE): every sound
+## they name has takes, a borrowed cry is turned into its own, each falls with its own last cry, and the idle
+## sounds come on their own near a pilgrim.
+func debug_farvoices() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var missing: Array = []
+	for k in LesserSpeeb.VOICE:
+		var v: Dictionary = LesserSpeeb.VOICE[k]
+		var names: Array = v.get("swap", {}).values()
+		for key in ["last", "rise", "gather", "moan"]:
+			if v.has(key):
+				names.append(v[key])
+		if v.has("idle"):
+			names.append(v.idle[0])
+		for n in names:
+			if n != "" and Level.takes_of(n).size() < 2 and not missing.has(n):
+				missing.append(n)
+	var at: Vector3 = player.global_position + Vector3(0, 0.5, -8)
+	var nyk := spawn_at("nykur", at)
+	await get_tree().physics_frame
+	var swapped: bool = nyk._voiced("shriek_2") == "nykur_scream" and nyk._voiced("bite") == "bite"
+	var plain := spawn_at("rusher", at + Vector3(3, 0, 0))
+	await get_tree().physics_frame
+	swapped = swapped and plain._voiced("shriek_2") == "shriek_2"
+	var wyrm_silent_pain: bool = spawn_at("serpent", at + Vector3(-3, 0, 0))._voiced("pain_beast") == ""
+	LesserSpeeb.voices_heard.clear()
+	var foes := []
+	for k in ["gaunt", "draugr", "bloater", "weed_eel", "lampeater"]:
+		foes.append(spawn_at(k, at + Vector3(randf_range(-4, 4), 0, randf_range(-2, 2))))
+	for i in 600:   # ten seconds near a pilgrim
+		await get_tree().physics_frame
+	var idle := ["gaunt_click", "draugr_moan", "sack_slosh", "eel_hiss", "lampeater_bellow"].filter(func(n): return LesserSpeeb.voices_heard.has(n) or (n == "sack_slosh" and LesserSpeeb.voices_heard.has("sack_moan")))
+	LesserSpeeb.last_cries.clear()
+	for k in ["gaunt", "draugr", "nykur", "kulshedra", "serpent"]:   # (the Bell-Wound keeps to its drowned tower)
+		var e := spawn_at(k, at + Vector3(0, 0, 4))
+		await get_tree().physics_frame
+		e.die(true)
+	var lasts: Array = LesserSpeeb.last_cries.keys()
+	lasts.sort()
+	for e in foes:
+		if is_instance_valid(e):
+			e.die(false)
+	print("FARVOICES takes=%s swapped=%s wyrm_pain=%s idle=%d/5 last=%s %s" % [missing.is_empty(), swapped, wyrm_silent_pain, idle.size(), ",".join(lasts), missing])
+	get_tree().quit()
+
+
 ## Testing aid: every foe's cries are heard. Each last cry and tell names a sound that has takes (a family name
 ## like "growl" plays its members); the foes' code-made voices come in several takes.
 func debug_cries() -> void:

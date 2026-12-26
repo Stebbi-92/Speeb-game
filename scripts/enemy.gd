@@ -611,7 +611,7 @@ func _ready() -> void:
 		level.sfx("great_roar", 6, global_position, 0.9)
 		level.sfx("horror_deep", 0, global_position, 0.8)
 	elif kind == "elite":
-		level.sfx("roar", 2, global_position, 0.9)
+		level.sfx(_voiced("roar"), 2, global_position, 0.9)
 	elif kind == "saucer":
 		var hum := AudioStreamPlayer3D.new()
 		var st = load("res://assets/audio/saucer_hum.ogg").duplicate()
@@ -667,8 +667,89 @@ func _box_scream(vol: float) -> void:
 const HUMAN_CRIES := ["unlit_death", "pain_human", "hollow_death"]
 
 func _cry(sound: String, vol := 0.0, human := false) -> void:
+	sound = _voiced(sound)
+	if sound == "":
+		return   # this one has no voice for it
 	var pitch: float = (clampf(1.0 / spec.size, 0.6, 1.7) if not human else 1.0) * randf_range(0.85, 1.15) * (1.0 if not human else 0.97)
+	if VOICE.has(_voice_key()):
+		pitch = clampf(pitch, 0.8, 1.25)   # its own voice was made at its own size: only a little of the body's pitch
 	level.sfx(sound, vol, global_position, pitch)
+
+
+## The far forms and the sea's things in voices of their own (tools/make_mob_voices.py; 2026-12-26). Each had
+## borrowed its base form's cries: a Nykur shrieked like an Ash Stalker, the Grey Wyrm was silent until it
+## hissed as it died. "swap" turns a base form's cry into its own ("" silences it); "last" is its last cry;
+## "idle" is a sound it makes on its own while a pilgrim is near: [sound, dB, least s, most s, reach m];
+## "rise" is the Gaunt standing up out of the ash; "gather" replaces the three hummed notes before fire.
+## Keyed by variant first, then kind (so the Weed Eel and Bell-Wound are not heard as the Grey Wyrm).
+const VOICE := {
+	"gaunt": {"swap": {"growl": "gaunt_shriek", "shriek": "gaunt_shriek", "screech": "gaunt_shriek", "pain_beast": "gaunt_shriek"},
+		"last": "gaunt_death", "idle": ["gaunt_click", -2.0, 2.5, 5.0, 14.0], "rise": "gaunt_rise"},
+	"draugr": {"swap": {"growl": "draugr_moan", "troll": "draugr_moan"}, "last": "draugr_death",
+		"idle": ["draugr_moan", -2.0, 6.0, 11.0, 24.0]},
+	"nykur": {"swap": {"growl": "nykur_snort", "shriek": "nykur_scream", "death_shriek": "nykur_death", "pain_beast": "nykur_snort"},
+		"last": "nykur_death", "idle": ["nykur_snort", -3.0, 4.0, 8.0, 18.0]},
+	"kulshedra": {"swap": {"roar": "kulshedra_roar", "growl": "kulshedra_hiss", "pain_beast": "", "saucer_hum": "kulshedra_hiss"},
+		"last": "kulshedra_death", "gather": "kulshedra_hiss"},
+	"bloater": {"swap": {"growl": "sack_moan"}, "idle": ["sack_slosh", 0.0, 1.2, 2.4, 12.0], "moan": "sack_moan"},
+	"weed_eel": {"swap": {"growl": "eel_hiss", "hiss": "eel_hiss", "pain_beast": "eel_hiss"}, "last": "eel_hiss",
+		"idle": ["eel_hiss", -3.0, 3.0, 6.0, 14.0]},
+	"bellwound": {"swap": {"growl": "bellwound_toll", "hiss": "bellwound_death", "pain_beast": ""}, "last": "bellwound_death",
+		"idle": ["bellwound_toll", 4.0, 9.0, 15.0, 90.0]},
+	"serpent": {"swap": {"growl": "wyrm_chorus", "hiss": "wyrm_death", "pain_beast": ""}, "last": "wyrm_death",
+		"idle": ["wyrm_chorus", 0.0, 7.0, 13.0, 50.0]},
+	"lampeater": {"swap": {"growl": "lampeater_bellow", "pain_beast": ""}, "last": "lampeater_bellow",
+		"idle": ["lampeater_bellow", 4.0, 9.0, 16.0, 80.0]},
+}
+static var voices_heard := {}   ## (for the check) its own sounds heard, by sound
+
+func _voice_key() -> String:
+	return variant if VOICE.has(variant) else kind
+
+
+## A cry in this one's own voice, if it has one for it (a family's member, growl_1, counts as growl).
+func _voiced(sound: String) -> String:
+	var v: Dictionary = VOICE.get(_voice_key(), {})
+	if v.is_empty():
+		return sound
+	var root := sound
+	if root.length() > 2 and root.substr(root.length() - 2, 1) == "_" and root.right(1).is_valid_int():
+		root = root.substr(0, root.length() - 2)
+	var out: String = v.get("swap", {}).get(root, sound)
+	if out != sound and out != "":
+		voices_heard[out] = int(voices_heard.get(out, 0)) + 1
+	return out
+
+
+var _idle_cd := -1.0
+var _was_buried := 0.0
+
+## Its own sounds made unasked, near a pilgrim (each machine its own), and the Gaunt's rising.
+func _voice_tick(delta: float, dist: float) -> void:
+	var v: Dictionary = VOICE.get(_voice_key(), {})
+	if v.is_empty():
+		return
+	if v.has("rise"):
+		if _was_buried > 0.5 and _buried <= 0.5 and dist < 30.0:
+			_cry_own(str(v.rise), 2.0)
+		_was_buried = _buried
+	if not v.has("idle"):
+		return
+	var idle: Array = v.idle
+	if _idle_cd < 0.0:
+		_idle_cd = randf_range(0.5, float(idle[3]))   # not all at once when a band appears
+	_idle_cd -= delta
+	if _idle_cd <= 0.0:
+		_idle_cd = randf_range(float(idle[2]), float(idle[3]))
+		if dist < float(idle[4]) and _buried < 0.5:
+			# the Ember Sack's moan now and then among its sloshing: the oil-taster still in it
+			var snd: String = str(v.moan) if v.has("moan") and randf() < 0.3 else str(idle[0])
+			_cry_own(snd, float(idle[1]))
+
+
+func _cry_own(sound: String, vol: float) -> void:
+	voices_heard[sound] = int(voices_heard.get(sound, 0)) + 1
+	level.sfx(sound, vol, global_position, randf_range(0.92, 1.08))
 
 
 
@@ -958,6 +1039,7 @@ func _physics_tick(delta: float) -> void:
 		return
 	_attack_cd -= delta
 	_cry_cd -= delta
+	_voice_tick(delta, dist)
 	if kind == "unseen":
 		_unseen_noise(delta, dist)
 	# The forms scream as they close on him; a Box Cat screams high and loud the whole way in
@@ -973,7 +1055,7 @@ func _physics_tick(delta: float) -> void:
 				_cry("chitter", -4)
 				_cry_cd = randf_range(1.5, 3.5)
 			"elite":
-				level.sfx("roar", 0, global_position, randf_range(0.85, 1.05))
+				level.sfx(_voiced("roar"), 0, global_position, randf_range(0.85, 1.05))
 				_cry_cd = randf_range(7.0, 11.0)
 			"spitter":
 				_cry("growl_%d" % (randi() % 3), -2)
@@ -2667,10 +2749,14 @@ func _gather_spit(p: Node3D, fan: bool) -> void:
 	elif kind == "spitter":
 		_sculpt_act(t / 0.7)   # the choir hums its three notes, then spits
 	_flash = maxf(_flash, 0.6)
-	for n in 3:   # three notes, rising
-		get_tree().create_timer(t * n / 3.0, false).timeout.connect(func():
-			if is_instance_valid(self) and _alive:
-				level.sfx("saucer_hum", -6 + n, global_position, 1.3 + 0.18 * n))
+	var own_gather: String = VOICE.get(_voice_key(), {}).get("gather", "")
+	if own_gather != "":
+		_cry_own(own_gather, 0.0)   # the Kulshedra draws her fire in through her teeth
+	else:
+		for n in 3:   # three notes, rising
+			get_tree().create_timer(t * n / 3.0, false).timeout.connect(func():
+				if is_instance_valid(self) and _alive:
+					level.sfx("saucer_hum", -6 + n, global_position, 1.3 + 0.18 * n))
 	get_tree().create_timer(t, false).timeout.connect(func():
 		_spit_wind = 0.0
 		if not is_instance_valid(self) or not _alive or _stagger > 0.0 or not is_instance_valid(p) or hidden:
@@ -3087,6 +3173,11 @@ func _last_cry() -> void:
 	if _last_word():
 		return
 	var c: String = LAST_CRY.get(kind, "")
+	var own: String = VOICE.get(_voice_key(), {}).get("last", "")
+	if own != "":
+		last_cries[own] = int(last_cries.get(own, 0)) + 1
+		_cry_own(own, -3.0)
+		return
 	if c == "":
 		return
 	last_cries[c] = int(last_cries.get(c, 0)) + 1
@@ -3548,7 +3639,9 @@ func net_apply(st: Array) -> void:
 	if st.size() > 10:
 		if st[9] and _wind <= 0.0 and kind in TELL_SOUND:
 			# A friend's machine hears the tell too (the host gathers it; the sound is each machine's own)
-			level.sfx(str(TELL_SOUND[kind][0]), float(TELL_SOUND[kind][1]), global_position, float(TELL_SOUND[kind][2]))
+			var tell := _voiced(str(TELL_SOUND[kind][0]))
+			if tell != "":
+				level.sfx(tell, float(TELL_SOUND[kind][1]), global_position, float(TELL_SOUND[kind][2]) if tell == str(TELL_SOUND[kind][0]) else 1.0)
 		_wind = 0.3 if st[9] else 0.0
 		_stagger = 0.3 if st[10] else 0.0
 	if st.size() > 12 and str(st[12]) != "" and champion == "":
@@ -3612,6 +3705,8 @@ func _puppet_tick(delta: float) -> void:
 			leg.pivot.rotation.x = maxf(0.0, cos(ph)) * amp * -0.6
 	_cry_cd -= delta
 	var dist := global_position.distance_to(level.player.global_position)
+	if not level.combat_frozen:
+		_voice_tick(delta, dist)
 	if _cry_cd <= 0.0 and dist < 16.0 and not level.combat_frozen and kind != "unseen":
 		_cry_cd = randf_range(3.5, 7.0)
 		match kind:
@@ -3620,7 +3715,7 @@ func _puppet_tick(delta: float) -> void:
 			"mite":
 				_cry("chitter", -4)
 			"elite":
-				level.sfx("roar", 0, global_position, randf_range(0.85, 1.05))
+				level.sfx(_voiced("roar"), 0, global_position, randf_range(0.85, 1.05))
 			"spitter":
 				_cry("growl_%d" % (randi() % 3), -2)
 			"spider":
