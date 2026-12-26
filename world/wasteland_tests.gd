@@ -20450,7 +20450,13 @@ func debug_formhits() -> void:
 			continue
 		var bb: AABB = f.global_transform * f.mesh.get_aabb()
 		var c := bb.get_center()
-		f.tick(1.0 / 60.0)   # (posed where it stands, in the world, as the next frame of play would)
+		# (posed where it stands, in the world, as the next frames of play would: a form some way off is posed every
+		# other frame or so, and the Harrow only now and then, so it is stepped on until it has been)
+		var was_posed := f.posed
+		for _i in 240:
+			f.tick(1.0 / 60.0)
+			if f.posed != was_posed:
+				break
 		f.set_process(false)
 		await get_tree().physics_frame   # (its hit parts are moving bodies of their own: the world sees them moved
 		await get_tree().physics_frame   # once its next step is done)
@@ -21781,7 +21787,7 @@ func debug_folkclip() -> void:
 	var want: Array = Array(OS.get_environment("TOWNS").split(",", false))
 	if want.is_empty():
 		want = ["cinderwick", "kiln", town_build.city_key()]
-	var frames := int(OS.get_environment("FRAMES")) if OS.get_environment("FRAMES") != "" else 900
+	var frames := int(OS.get_environment("FRAMES")) if OS.get_environment("FRAMES") != "" else 720
 	weather.kind = "clear"
 	var all_in := 0
 	var all_close := 0
