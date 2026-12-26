@@ -1,41 +1,47 @@
 class_name WEars
 extends Node
-## The pilgrim's ears in the waste (docs/gunshot_acoustics.md, "Hearing"). Guns that are extremely loud in real
-## life (about 161 dB peak and up) give the ears a dose with each shot: one's own, or another pilgrim's close by.
-## Past a point the ears ring for a while, and the world comes through dulled until it fades. What is worn in the
-## Ears slot stops most of the dose, and shapes all else as the real thing does as long as it is worn (_mix).
+## The pilgrim's ears in the waste (docs/gunshot_acoustics.md, "Hearing"). Every loud shot or burst tires the ears by
+## the level that reaches the eardrum (`dose`). As it mounts the highs go dull, a little at first (dulling); past
+## RING_AT the ears ring too, but the ringing is only heard in a lull, or at once after one great bang. In quiet it all
+## clears. How soon and how long is the player's choice (Game.hearing, MODES); with Game.ear_tone off the ears are
+## dulled but no tone is played, and with Game.ear_ringing off neither happens. What is worn in the Ears slot stops
+## most of the dose, and shapes all else as the real thing does as long as it is worn (_mix).
 ## Each pilgrim's ears are their own: worked out here from the shots already heard, nothing is sent.
-## With "Ears ring after loud guns" off in Settings (Game.ear_ringing) the ears never ring; what is worn still works.
 
-## The dose one shot gives, by gun. Guns left out (pistols, SMGs, the flamer) are too quiet to count, as is
-## anything suppressed. The automatics give less a round: they fire so many.
-const DOSE := {
-	"rocket": 3.0,        # the back blast, about 180 dB
-	"sniper": 1.3,        # 7.62x54R, about 168.5
-	"carbine": 1.2,       # 7.62x51, about 167
-	"hand_cannon": 1.2,   # sawed-off 12 gauge, about 165.5
-	"revolver": 1.2,      # .454 Casull, about 165
-	"shotgun": 1.0,       # 12 gauge, about 161.5
-	"autoshotgun": 1.0,
-	"lmg": 0.35,          # 7.62x51 belt gun, about 167
-	"minigun": 0.35,
-	"machine_gun": 0.35,  # 5.56x45 short barrel, about 165.5
-}
-const RING_AT := 4.0       ## the dose at which the ears start to ring
-const DRAIN := 0.5         ## dose the ears shed each second
-const NEAR := 4.0          ## another's shot this close counts in full ...
-const FAR := 12.0          ## ... and not at all from this far
-const ROOM := 1.5          ## indoors the walls throw it back
-const RING_MIN := 6.0      ## seconds of ringing when it starts ...
-const RING_PER := 4.0      ## ... and more for each point of dose past RING_AT
-const RING_MAX := 40.0
+## The three ways it can go. ring: seconds until it has cleared, for ears only just ringing and for the worst (ten
+## times the dose); rest: how fast a dose too small to ring fades in quiet (seconds to a third); grow: seconds after
+## the last shot in which the dulling still deepens (measured on soldiers: worst an hour after, and an hour of the
+## waste's day is 100 s); few: only blasts, muzzle brakes and shots indoors can ring them.
+const MODES := [
+	{"name": "Balanced (default)", "ring": [20.0, 90.0], "rest": 8.0, "grow": 0.0, "few": false,
+		"text": "Bare ears ring after some twenty rifle shots, or one blast close by, and clear in 20 to 90 seconds."},
+	{"name": "Gentle", "ring": [8.0, 30.0], "rest": 3.0, "grow": 0.0, "few": true,
+		"text": "Only blasts, muzzle brakes and shooting indoors ring your ears. Other guns dull the highs for a few seconds."},
+	{"name": "Full realism", "ring": [180.0, 360.0], "rest": 40.0, "grow": 100.0, "few": false,
+		"text": "Rings as soon as Balanced, but takes 3 to 6 minutes to clear, and gets a little worse before it gets better."},
+]
+const RING_AT := 18.0      ## the dose at which the ears start to ring: 18 pulls of a bare 160 dB gun
+const DOSE_MAX := 180.0    ## as bad as it gets
+const PULL_S := 0.25       ## a burst tires the ears about as one shot does: within this long only the loudest counts
+const SURPRISE := 7.0      ## a shot not one's own, out of the quiet, or any blast: the ear has not braced for it
+const BRACED_S := 1.0      ## a loud sound this lately has the ear braced
+const ROOM := 2.0          ## under a roof the walls throw it back, and it lasts longer
+const LULL := 4.0          ## this long without a loud sound, and the ears begin to clear (and any ringing is heard)
+const LEFT := 0.08         ## the share of RING_AT left as the ringing ends
+const BRAKE_DB := 5.0      ## a gun this much louder at the ear than it is bare has a muzzle brake
 const BUSES := ["World", "Creatures", "Guns", "Voices", "Music"]
 const TAG := "ears"        ## the name of the effects this puts on the buses
 
 var level: Node
 var dose := 0.0
-var ring := 0.0            ## seconds of ringing left
+var ring := 0.0            ## seconds until the ringing has cleared
 var ring_len := 0.0        ## how long this ringing was at its longest (the fade is measured on it)
+var ring_dose := 0.0       ## the dose it began with
+var clock := 0.0           ## seconds these ears have been here (the tests set it on)
+var _loud_at := -100.0     ## when the last loud sound reached them ...
+var _pull_at := -100.0     ## ... when the last that counted did, and what it gave
+var _pull := 0.0
+var _swell := 0.0          ## the tone coming in, 0 to 1
 var _tone: AudioStreamPlayer
 var _hiss_p: AudioStreamPlayer
 var duck := 0.0            ## how far the electronic pair's microphones are shut down now, 1 fully, 0 not
@@ -58,39 +64,83 @@ static func of(lvl: Node) -> WEars:
 	return e
 
 
-## A shot was heard: gun g, suppressed or not, from `at` (null: one's own). l_ear: with the code-made shots
-## (Game.sim_shots), its peak dB SPL at the ear before anything worn (GunSim): the dose then follows the real level.
+## A shot was heard: gun g, suppressed or not, from `at` (null: one's own). l_ear: its peak dB SPL at the ear before
+## anything worn, where the code-made shots have worked it out; else it comes from the same table here.
 static func shot(lvl: Node, g: String, quiet: bool, at, l_ear := -1.0) -> void:
 	if not Game.wasteland or lvl == null or not is_instance_valid(lvl):
 		return
-	of(lvl).cut_out(quiet, at)
-	if Game.sim_shots and l_ear > 0.0:
-		of(lvl).heard_db(g, l_ear, at == null)
-		return
-	if quiet or not DOSE.has(g):
-		return
-	of(lvl).heard(float(DOSE[g]), at)
+	var e := of(lvl)
+	e.cut_out(quiet, at)
+	var l := l_ear if l_ear > 0.0 else e._level_of(g, quiet, at)
+	if l > 0.0:
+		e.heard_db(g, l, at == null)
 
 
-## The dose of one shot by the level that reaches the eardrum (the equal-energy rule: 3 dB more is twice the
-## dose): a bare 160 dB shot gives DOSE_AT_160, so a few unprotected rifle shots, or one .454 or a burst, ring the
-## ears; what is worn takes off what the model gives for that gun (GunSim.GUNS[g].prot: muffs against a shot
-## give little in the lows, and a long gun's stock under the cheek lifts the right cup, so a rifle through
-## electronic muffs still reaches some 145 dB); foam plugs bring it under any count. Under 130 dB nothing counts.
-const DOSE_AT_160 := 1.5
-const DOSE_MAX := 16.0     ## a rocket's launch (180 dB) or a burst beside one is far past the worst ringing: no more than this is kept, or the ears would not be themselves again for minutes
+## The peak dB SPL at the ear of gun g's shot (0: it is nothing to the ears), for when the recordings are played.
+func _level_of(g: String, quiet: bool, at) -> float:
+	var row: Dictionary = GunSim.GUNS.get(g, {})
+	if row.is_empty() and g != "rocket":
+		return 0.0
+	if at == null:
+		return BlastSim.LAUNCH_OWN if g == "rocket" else float(row.supp if quiet else row.ear)
+	var p = level.get("player")
+	if p == null or not is_instance_valid(p):
+		return 0.0
+	var d: float = (p as Node3D).global_position.distance_to(at)
+	if g == "rocket":
+		return BlastSim.at("launch", d)
+	return GunSim.at(g, d) - (float(row.ear) - float(row.supp) if quiet else 0.0)
 
 
+## The dose of one shot by the level that reaches the eardrum (the equal-energy rule: 3 dB more is twice the dose): a
+## bare 160 dB shot gives 1. What is worn takes off what the model gives for that gun (GunSim.GUNS[g].prot: muffs
+## against a shot give little in the lows, and a long gun's stock under the cheek lifts the right cup, so a rifle
+## through electronic muffs still reaches some 145 dB). Under 130 dB nothing counts.
 func heard_db(g: String, l: float, own: bool) -> void:
+	if not Game.ear_ringing:
+		return
+	var blast := BlastSim.PROT.has(g)
+	var indoors := bool(level.get("room"))
+	var brake: bool = own and GunSim.GUNS.has(g) and l >= float(GunSim.GUNS[g].ear) + BRAKE_DB
 	var id := str(Game.arms_now().get("wear", {}).get("ears", ""))
 	if id != "":
 		# another's shot comes at the cups from off the cheek: no stock lifting them (a handgun's figures)
-		var prot: Dictionary = BlastSim.PROT[g] if BlastSim.PROT.has(g) else (GunSim.GUNS.get(g if own else "pistol", GunSim.GUNS.pistol) as Dictionary).prot
+		var prot: Dictionary = BlastSim.PROT[g] if blast else (GunSim.GUNS.get(g if own else "pistol", GunSim.GUNS.pistol) as Dictionary).prot
 		l += float(prot.get(id, 0.0))
 	if l < 130.0:
 		return
-	dose = minf(dose + DOSE_AT_160 * pow(10.0, (l - 160.0) / 10.0), maxf(dose, DOSE_MAX))
-	_ring_check()
+	var braced := clock - _loud_at < BRACED_S
+	_loud_at = clock
+	var d := pow(10.0, (l - 160.0) / 10.0) * (ROOM if indoors else 1.0)
+	if own and blast:
+		d *= 2.0   # one's own launcher: braced for, but its jet roars on long after the bang
+	elif blast or (not own and not braced):
+		d *= SURPRISE
+	var add := d
+	if clock - _pull_at < PULL_S:
+		add = maxf(0.0, d - _pull)
+		_pull = maxf(_pull, d)
+	else:
+		_pull_at = clock
+		_pull = d
+	if mode().few and not (blast or brake or indoors):
+		dose = maxf(dose, minf(dose + add, RING_AT * 0.5))
+		return
+	dose = minf(dose + add, DOSE_MAX)
+	_ring_check(add)
+
+
+static func mode() -> Dictionary:
+	return MODES[clampi(Game.hearing, 0, MODES.size() - 1)]
+
+
+## The ears are themselves again (a healer's draught, a night's sleep).
+func clear() -> void:
+	dose = 0.0
+	ring = 0.0
+	ring_len = 0.0
+	ring_dose = 0.0
+	_swell = 0.0
 
 
 ## The electronic pair's microphones shut down at any shot loud enough at the ear (real ones clamp anything over
@@ -112,28 +162,26 @@ func cut_out(quiet: bool, at) -> void:
 		_duck_hold = CUT_HOLD
 
 
-func heard(weight: float, at) -> void:
-	var near := 1.0
-	if at != null:
-		var p = level.get("player")
-		if p == null or not is_instance_valid(p):
-			return
-		near = 1.0 - smoothstep(NEAR, FAR, (p as Node3D).global_position.distance_to(at))
-		if near <= 0.0:
-			return
-	var room := ROOM if bool(level.get("room")) else 1.0
-	dose += weight * near * room * (1.0 - float(worn().get("protect", 0.0)))
-	_ring_check()
+## Whether the ears ring now, and for how long. add: what the last sound gave; one great bang is heard to ring at
+## once, while ringing that a run of shots brought on waits for a lull.
+func _ring_check(add: float) -> void:
+	if dose < RING_AT:
+		return
+	var span: Array = mode().ring
+	ring_len = lerpf(float(span[0]), float(span[1]), clampf(log(dose / RING_AT) / log(10.0), 0.0, 1.0))
+	ring = ring_len
+	ring_dose = dose
+	if add >= RING_AT:
+		_begin_tone()
+		_swell = 1.0
 
 
-func _ring_check() -> void:
-	if dose >= RING_AT and Game.ear_ringing:
-		var t := minf(RING_MAX, RING_MIN + (dose - RING_AT) * RING_PER)
-		if ring <= 0.0 and Game.main and Game.main.hud:
-			Game.main.hud.notify("Your ears ring." + _carried_hint())
-		if t > ring:
-			ring = t
-			ring_len = t   # a fresh ringing, or one made worse: it starts over from its loudest
+func _begin_tone() -> void:
+	if _swell > 0.0:
+		return
+	_swell = 0.01
+	if Game.main and Game.main.hud:
+		Game.main.hud.notify(("Your ears ring." if Game.ear_tone else "Your hearing is dulled.") + _carried_hint())
 
 
 ## When the ears are bare but hearing protection is carried (a new pilgrim's cotton, in the pouch): what to press.
@@ -161,11 +209,41 @@ func ringing() -> float:
 	return clampf(ring / ring_len, 0.0, 1.0)
 
 
+## How many dB the highs are down now: it comes on bit by bit, 10 dB as the ears begin to ring, 22 at the worst
+## (what conscripts were measured to lose for a while, mostly 10 to 20 dB about 6 kHz).
+func dulling() -> float:
+	if not Game.ear_ringing:
+		return 0.0
+	var x := dose / RING_AT
+	var db := 10.0 * x if x < 1.0 else 10.0 + 12.0 * log(x) / log(10.0)
+	var grow: float = mode().grow
+	if grow > 0.0 and ring > 0.0:
+		db *= lerpf(0.75, 1.0, clampf((clock - _loud_at) / grow, 0.0, 1.0))   # it deepens for a while yet
+	return db
+
+
 func _process(delta: float) -> void:
-	dose = maxf(0.0, dose - DRAIN * delta)
-	ring = maxf(0.0, ring - delta) if Game.ear_ringing else 0.0   # turned off in Settings: any ringing stops now
+	clock += delta
+	if not Game.ear_ringing:   # turned off in Settings: it all stops now
+		clear()
+	var still := clock - _loud_at
+	if still >= LULL:
+		if ring > 0.0:
+			_begin_tone()
+			ring = maxf(0.0, ring - delta)
+			var grow: float = mode().grow
+			if still > grow:
+				# down to LEFT as the ringing ends (what is left after that goes as a small dose does)
+				dose *= exp(-delta * log(maxf(ring_dose / RING_AT, 1.0) / LEFT) / maxf(ring_len - maxf(grow - LULL, 0.0), 1.0))
+		else:
+			dose *= exp(-delta / float(mode().rest))
+			if dose < 0.05:
+				dose = 0.0
 	if ring <= 0.0:
 		ring_len = 0.0
+		_swell = 0.0
+	elif _swell > 0.0:
+		_swell = minf(1.0, _swell + delta / 2.5)
 	var k := ringing()
 	var w := worn()
 	if _duck_hold > 0.0:
@@ -174,27 +252,28 @@ func _process(delta: float) -> void:
 		duck = maxf(0.0, duck - delta / CUT_BACK)
 	if not w.has("mic"):
 		duck = 0.0
-	_mix(w, k)
+	_mix(w, dulling())
 	_hiss(w.has("mic"))
 	_ring_tone(k)
 
 
-## The buses as the ears hear them: what is worn, and the ringing over it.
+## The share of the dulling each of ATT_HZ takes: tired ears lose the highs, about 4 to 8 kHz most, and keep the lows.
+const DULL := [0.0, 0.0, 0.15, 0.35, 0.65, 1.0, 1.0]
+
+## The buses as the ears hear them: what is worn, and how dull the ears are over it (dull: dB off the highs).
 ## Passive protection (plugs and muffs) takes off each band as its makers measured it: little at the lows, most at
 ## the highs, so the world goes dull and boomy (ATT_HZ, the piece's "att"). The electronic pair hears the world
 ## through its own microphones instead: a narrow band (about 150 Hz to 6 kHz), brought up by its gain, and shut
 ## down for a moment by each shot (cut_out); the shot itself comes through the cups, as with plain muffs. Music is not heard through the ears, but plugs and muffs
 ## dull it a little so it sits with the rest.
-func _mix(w: Dictionary, k: float) -> void:
-	var ring_hz := lerpf(20000.0, 1200.0, k)
-	var ring_db := -10.0 * k
+func _mix(w: Dictionary, dull: float) -> void:
 	var mic: Dictionary = w.get("mic", {})
 	var att: Array = w.get("att", [])
 	for b in BUSES:
 		var eq: Array = []
 		var lo := 0.0
-		var hi := ring_hz
-		var db := ring_db
+		var hi := 20000.0
+		var db := -0.15 * dull if dull >= 0.2 else 0.0
 		if not att.is_empty():
 			var depth := DEPTH * (MUSIC_DEPTH if b == "Music" else 1.0)
 			if not mic.is_empty() and b in MIC_BUSES:
@@ -206,6 +285,11 @@ func _mix(w: Dictionary, k: float) -> void:
 				pass   # the microphones do not hear the music, and the cups do not shut it out
 			else:
 				eq = att.map(func(x): return -float(x) * depth)
+		if dull >= 0.2:
+			if eq.is_empty():
+				eq = ATT_HZ.map(func(_x): return 0.0)
+			for n in eq.size():
+				eq[n] -= dull * float(DULL[n]) * (0.5 if b == "Music" else 1.0)
 		set_bus(b, hi, db, eq, lo)
 
 
@@ -220,7 +304,7 @@ const MIC_BUSES := ["World", "Creatures", "Voices"]
 
 
 ## Puts the ears' effects on a bus, adding them the first time; each is off when it would do nothing.
-## hz: the low pass (ringing, or the microphones' top); db: the level; eq: the dB taken off at ATT_HZ;
+## hz: the low pass (the microphones' top); db: the level; eq: the dB taken off at ATT_HZ;
 ## lo: the high pass (the microphones' bottom, 0 for none).
 static func set_bus(bus: String, hz: float, db: float, eq: Array = [], lo := 0.0) -> void:
 	var i := AudioServer.get_bus_index(bus)
@@ -305,9 +389,10 @@ static func hiss() -> AudioStreamWAV:
 	return w
 
 
-## The ringing itself: a thin tone near 5 kHz that wavers a little, loudest as it starts, gone in the last third.
+## The ringing itself: a thin tone near 5 kHz that wavers a little, loudest as it starts, gone in the last third;
+## fainter for ears only just ringing than after a blast.
 func _ring_tone(k: float) -> void:
-	if k <= 0.0:
+	if k <= 0.0 or _swell <= 0.0 or not Game.ear_tone:
 		if _tone and _tone.playing:
 			_tone.stop()
 		return
@@ -316,8 +401,9 @@ func _ring_tone(k: float) -> void:
 		_tone.stream = tone()
 		_tone.bus = "Master"
 		add_child(_tone)
-	var v := smoothstep(0.0, 0.66, k)
-	_tone.volume_db = linear_to_db(maxf(v, 0.0001)) - 18.0
+	var v := smoothstep(0.0, 0.66, k) * _swell
+	var hard := clampf(log(maxf(ring_dose / RING_AT, 1.0)) / log(10.0), 0.0, 1.0)
+	_tone.volume_db = linear_to_db(maxf(v, 0.0001)) + lerpf(-28.0, -19.0, hard)
 	if not _tone.playing:
 		_tone.play()
 
