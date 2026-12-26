@@ -131,6 +131,8 @@ var _peek := 0.0           ## the ammo counter shown a while, when it is set to 
 var _rl_tac := false       ## the reload under way began with a round still in the chamber
 static var jams := 0       ## (for the tests)
 static var pierced := 0    ## shots that went through cover (for the tests)
+static var glanced := 0    ## shots that glanced off what they struck (for the tests)
+static var passed_through := 0   ## shots that went through a body and out of its back (for the tests)
 var _torch_lens: MeshInstance3D  ## where it shines from on the gun in hand (null: this gun has none)
 
 
@@ -1446,32 +1448,43 @@ func unload() -> void:
 	_ui()
 
 
-## How deep a piece of cover a round from this gun goes through: harder loads further, soft ones less.
-const PEN := {"pistol": 0.1, "pistol9": 0.08, "smg": 0.1, "revolver": 0.22, "hand_cannon": 0.05, "shotgun": 0.04, "autoshotgun": 0.04,
-	"machine_gun": 0.3, "carbine": 0.4, "lmg": 0.45, "minigun": 0.3, "sniper": 0.6}
-
-
+## How deep a piece of timber a round from this gun goes through as it leaves: as deep as the real round goes
+## into pine (Calibres), harder loads further, soft ones less.
 func pen_depth(g: String, s: Dictionary) -> float:
-	return float(PEN.get(g, PEN.get(ArmsDB.look(g), 0.0))) * clampf(0.5 + 0.5 * float(s.get("pierce", 1.0)), 0.5, 2.0)
+	return pen_at(g, s, Calibres.speed(g, Game.mounts_of(g)))
 
 
-## Sends a round on its way from `from`, with `left` metres still to go.
-func _loose(s: Dictionary, origin: Vector3, dir: Vector3, from: Vector3, left: float, dmg_m: float, pen: float) -> void:
+static func pen_at(g: String, s: Dictionary, v: float) -> float:
+	return Calibres.pine_m(g, v) * clampf(0.5 + 0.5 * float(s.get("pierce", 1.0)), 0.5, 2.0)
+
+
+## Sends a round on its way from `from`, with `left` metres still to go, at the speed it has there.
+## kept: the share of its force left (cover or bodies already passed); flesh: how much flesh it can still go
+## through; passed: the bodies it has been through, not to be struck again.
+func _loose(s: Dictionary, origin: Vector3, dir: Vector3, from: Vector3, left: float, dmg_m: float, pen: float,
+		v := -1.0, flesh := -1.0, passed: Array = []) -> void:
 	var b := Slug.new()
 	b.arms = self
 	b.gun_id = gun()
 	b.origin = origin
 	b.dir = dir
-	b.speed = float(MUZZLE.get(gun(), MUZZLE.get(ArmsDB.look(gun()), 340.0)))
-	b.grav = GRAVITY * float(CALIBER.get(ArmsDB.look(gun()), ["", 1.0])[1])
+	var v0 := Calibres.speed(gun(), Game.mounts_of(gun()))
+	b.speed = v0 if v < 0.0 else v
+	b.lift = Calibres.zero_lift(gun(), v0)
+	b.grav = GRAVITY
 	b.left = left
 	b.dmg = float(s.dmg) * dmg_m
 	b.falloff = float(s.falloff)
 	b.crit = float(s.crit)
 	b.pierce = float(s.get("pierce", 1.0))
 	b.pen = pen
+	b.flesh = Calibres.flesh_m(gun(), b.speed) if flesh < 0.0 else flesh
+	b.passed = passed.duplicate()
 	b.harm = "shot" if int(s.pellets) > 1 else "bullet"
 	b.shooter = player
+	if v >= 0.0:
+		b._carried = true   # already in flight from the near reach (out of cover or a body): no head start
+		b.vel = dir * v
 	player.get_parent().add_child(b)
 	b.global_position = from
 
@@ -1492,6 +1505,59 @@ static func through(space: PhysicsDirectSpaceState3D, at: Vector3, dir: Vector3,
 	if thick > depth:
 		return {}
 	return {"out": r.position + dir * 0.03, "k": 1.0 - 0.6 * thick / depth}
+
+
+## A round glancing off what it struck: on it goes along `off`, slower, and never glances again nor harms
+## anyone but a foe (a glance does not come back on the one who fired, nor on a friend).
+func _glance_on(s: Dictionary, origin: Vector3, off: Vector3, from: Vector3, left: float, dmg: float, v: float, passed: Array) -> void:
+	if left <= 1.0 or v < 60.0:
+		return
+	var b := Slug.new()
+	b.arms = self
+	b.gun_id = gun()
+	b.origin = origin
+	b.dir = off
+	b.speed = v
+	b.vel = off * v
+	b.grav = GRAVITY
+	b.left = minf(left, 120.0)
+	b.dmg = dmg
+	b.falloff = float(s.falloff)
+	b.crit = 1.0
+	b.pierce = float(s.get("pierce", 1.0)) * 0.7   # flattened by the blow
+	b.flesh = Calibres.flesh_m(gun(), v) * 0.6
+	b.passed = passed.duplicate()
+	b.harm = "shot" if int(s.pellets) > 1 else "bullet"
+	b.shooter = player
+	b.glanced = true
+	b._carried = true
+	player.get_parent().add_child(b)
+	b.global_position = from
+
+
+## Whether a round that struck a body at `at`, going along dir, comes out of its back within depth metres of
+## flesh. Returns {"out": where it leaves, "k": the share of its energy kept, "thick": how much it went
+## through}, or {} when it stays in. Only that body's own shapes count (its hit shapes, PR 149).
+static func through_body(space: PhysicsDirectSpaceState3D, at: Vector3, dir: Vector3, depth: float, body: Object) -> Dictionary:
+	if depth <= 0.0 or not (body is CollisionObject3D):
+		return {}
+	var co := body as CollisionObject3D
+	var ex: Array[RID] = []
+	for i in 4:
+		var q := PhysicsRayQueryParameters3D.create(at + dir * (depth + 0.02), at + dir * 0.005, maxi(co.collision_layer, 1))
+		q.hit_back_faces = false
+		q.hit_from_inside = false
+		q.exclude = ex
+		var r := space.intersect_ray(q)
+		if r.is_empty():
+			return {}   # its far side is beyond reach: the round stays in
+		if r.collider == body:
+			var thick := at.distance_to(r.position)
+			if thick > depth:
+				return {}
+			return {"out": r.position + dir * 0.03, "k": 1.0 - thick / depth, "thick": thick}
+		ex.append(r.rid)   # something else stands behind it: look past that
+	return {}
 
 
 ## Rested: the gun is shouldered, still, and there is a ledge, a rock or a crate top just under it.
@@ -2038,58 +2104,86 @@ func _try_fire() -> void:
 	spread = shot_spread(since)
 	var hits := {}
 	var crits := {}
-	var dmg_m := damage_mult * tier_mult() * (1.3 if Game.blessed("speebsnek") else 1.0) * (0.92 if quiet else 1.0) * station_mult()
+	# (A can on the muzzle no longer costs force: it gives the round a touch more speed, Calibres.CAN_SPEED)
+	var dmg_m := damage_mult * tier_mult() * (1.3 if Game.blessed("speebsnek") else 1.0) * station_mult()
+	var v0 := Calibres.speed(gun(), Game.mounts_of(gun()))
 	for i in int(s.pellets):
 		var dir := fwd
 		if spread > 0.0:
 			dir = dir.rotated(cam.global_transform.basis.x, randf_range(-spread, spread) * 0.7)
 			dir = dir.rotated(cam.global_transform.basis.y, randf_range(-spread, spread))
-		# Close in, a shot lands at once; further out it flies, and a moving foe must be led
+		# Close in, a shot lands at once; further out it flies, and a moving foe must be led. On the way it may go
+		# through one piece of timber, glance off what it meets at a shallow angle, and go through bodies
+		# while it has the force (Calibres: real rounds through pine and through flesh).
 		var near := minf(float(s.range), NEAR)
-		var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * near, 1 | 2)
-		q.exclude = [player.get_rid()]
-		q.collide_with_areas = false
-		var r := space.intersect_ray(q)
-		if r.is_empty():
-			if float(s.range) > near:
-				_loose(s, origin, dir, origin + dir * near, float(s.range) - near, dmg_m, pen_depth(gun(), s))
-			continue
-		var target = r.collider
-		var kept := 1.0
-		if not (target and target.has_method("hurt")):
-			# Struck cover: a round with force enough goes through thin wood or sheet, and on, weaker
-			var thr := Arms.through(space, r.position, dir, pen_depth(gun(), s))
-			if not thr.is_empty():
+		var at := origin
+		var kept := 1.0     # the share of its energy left
+		var pen := pen_depth(gun(), s)
+		var flesh := Calibres.flesh_m(gun(), v0)
+		var passed: Array = []
+		var ex: Array[RID] = [player.get_rid()]
+		for leg in 6:
+			var gone := origin.distance_to(at)
+			var v := (v0 - Calibres.drag(gun(), v0) * gone / maxf(v0, 1.0)) * sqrt(kept)
+			if gone >= near - 0.01:
+				# Past the near reach already (out of cover or a body at its edge): on it flies
+				if float(s.range) > gone:
+					_loose(s, origin, dir, at, float(s.range) - gone, dmg_m * kept, pen, v, flesh, passed)
+				break
+			var q := PhysicsRayQueryParameters3D.create(at, origin + dir * near, 1 | 2)
+			q.exclude = ex
+			q.collide_with_areas = false
+			var r := space.intersect_ray(q)
+			if r.is_empty():
+				if float(s.range) > near:
+					if leg == 0:
+						_loose(s, origin, dir, origin + dir * near, float(s.range) - near, dmg_m, pen)
+					else:
+						_loose(s, origin, dir, origin + dir * near, float(s.range) - near, dmg_m * kept, pen, v, flesh, passed)
+				break
+			var target = r.collider
+			if not (target and target.has_method("hurt")):
+				# Struck cover: at a shallow angle it may glance off; else a round with force enough goes
+				# through thin timber once, and on, weaker
+				var mat := Calibres.mat_of(target)
+				var off := Calibres.glance(mat, dir, r.normal, v)
 				lvl.puff(r.position, r.normal)
-				var q2 := PhysicsRayQueryParameters3D.create(thr.out, thr.out + dir * maxf(0.0, near - origin.distance_to(thr.out)), 1 | 2)
-				q2.exclude = [player.get_rid()]
-				var r2 := space.intersect_ray(q2)
+				if off != Vector3.ZERO:
+					glanced += 1
+					var keep := randf_range(Calibres.GLANCE_KEEP.x, Calibres.GLANCE_KEEP.y)
+					_glance_on(s, origin, off, r.position + r.normal * 0.02, float(s.range) - origin.distance_to(r.position), dmg_m * kept * keep * keep, v * keep, passed)
+					break
+				var thr := Arms.through(space, r.position, dir, pen)
+				if thr.is_empty():
+					break
 				pierced += 1
-				kept = float(thr.k)
-				if r2.is_empty():
-					# Nothing close behind it: on it flies, weaker
-					# (from the far face at the nearest: cover at the very edge of the near reach ends past it)
-					var on := maxf(near, origin.distance_to(thr.out))
-					if float(s.range) > on:
-						_loose(s, origin, dir, origin + dir * on, float(s.range) - on, dmg_m * kept, 0.0)
-					continue
-				r = r2
-				target = r2.collider
-		var dist := origin.distance_to(r.position)
-		var fall := 1.0
-		if float(s.falloff) > 0.0:
-			fall = clampf(1.4 - dist / float(s.falloff), 0.35, 1.0)
-		var dmg := float(s.dmg) * fall * dmg_m * kept
-		if target and target.has_method("weak_point"):
-			# A shot to the head does more, and is marked so
-			var wp: Array = target.weak_point()
-			if not wp.is_empty() and _ray_near(origin, dir, wp[0], wp[1]):
-				dmg *= HEAD_MULT * float(s.crit)
-				crits[target] = true
-		if target and target.has_method("hurt"):
+				kept *= float(thr.k)
+				flesh *= float(thr.k)
+				pen = 0.0
+				at = thr.out
+				continue
+			var dist := origin.distance_to(r.position)
+			var fall := 1.0
+			if float(s.falloff) > 0.0:
+				fall = clampf(1.4 - dist / float(s.falloff), 0.35, 1.0)
+			var dmg := float(s.dmg) * fall * dmg_m * kept
+			if target.has_method("weak_point"):
+				# A shot to the head does more, and is marked so
+				var wp: Array = target.weak_point()
+				if not wp.is_empty() and _ray_near(origin, dir, wp[0], wp[1]):
+					dmg *= HEAD_MULT * float(s.crit)
+					crits[target] = true
 			hits[target] = hits.get(target, 0.0) + dmg
-		else:
-			lvl.puff(r.position, r.normal)
+			# Through the body and out of its back, if it has the force, to strike what stands behind
+			var tb := Arms.through_body(space, r.position, dir, flesh, target)
+			if tb.is_empty():
+				break
+			passed_through += 1
+			flesh -= float(tb.thick)
+			kept *= float(tb.k)
+			at = tb.out
+			ex.append((target as CollisionObject3D).get_rid())
+			passed.append(target)
 	if not hits.is_empty():
 		lvl.hits += 1
 	LesserSpeeb.harm_pierce = float(s.get("pierce", 1.0))
@@ -2191,12 +2285,8 @@ func _make_flash() -> Node3D:
 	return root
 
 
-const MUZZLE := {"carbine": 640.0, "shotgun": 260.0, "autoshotgun": 260.0, "smg": 300.0, "pistol": 280.0, "pistol9": 270.0, "revolver": 320.0, "machine_gun": 380.0, "lmg": 400.0, "minigun": 360.0, "sniper": 520.0}
-## Each gun's round, and how hard it falls (times the earth's pull): light and blunt rounds lose height sooner,
-## long heavy ones hold their line. Past NEAR a round drops, more the slower and further it flies.
-const CALIBER := {"shotgun": ["12 gauge", 1.6], "autoshotgun": ["12 gauge", 1.6], "smg": ["9mm", 1.2], "pistol": ["9mm", 1.2], "pistol9": ["9mm", 1.2], "revolver": [".45 Long", 1.15],
-	"machine_gun": ["5.56", 1.0], "carbine": ["7.62", 1.0], "lmg": ["7.62", 0.9], "minigun": ["7.62", 0.9], "sniper": [".308", 0.8]}
-const GRAVITY := 9.8
+## Each gun's round, its speed, its drag and how far it goes into things are in Calibres (the real figures).
+const GRAVITY := Calibres.GRAVITY
 
 
 ## Whether a ray passes within r of a point (the head's middle).
@@ -4654,36 +4744,57 @@ class Slug extends Node3D:
 	var falloff := 0.0
 	var crit := 1.0
 	var pierce := 1.0
-	var pen := 0.0    ## how deep a piece of cover it can still go through (once)
+	var pen := 0.0    ## how deep a piece of timber it can still go through (once)
+	var flesh := 0.0  ## how deep into flesh it can still go: past that it stays in what it strikes
+	var passed: Array = []   ## the bodies it has already gone through
+	var glanced := false     ## it has glanced off something: it will not again, and harms only foes
 	var harm := "bullet"
-	var grav := 0.0   ## how fast it falls (m/s each second); the shot's first NEAR metres are counted as flown
+	var grav := 0.0   ## the earth's pull on it (m/s each second); the shot's first NEAR metres are counted as flown
+	var lift := 0.0   ## how far the sights tip the barrel up (radians), so it meets the line at the gun's zero
 	var vel := Vector3.ZERO
 
-	var _carried := false   ## already in flight (gone through cover): no head start to count
+	var _carried := false   ## already in flight (out of cover or a body, or glanced): no head start to count
 
 	func _ready() -> void:
 		if _carried:
+			if vel == Vector3.ZERO:
+				vel = dir * speed
 			look_at(global_position + dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
 			return
+		# The first NEAR metres were flown at once: count what the air and the earth did to it meanwhile, and the
+		# little the sights tipped it up
 		var t0 := Arms.NEAR / maxf(speed, 1.0)
-		vel = dir * speed + Vector3.DOWN * grav * t0
-		global_position += Vector3.DOWN * 0.5 * grav * t0 * t0
+		var v := maxf(speed - Calibres.drag(gun_id, speed) * t0, 1.0)
+		vel = dir * v + Vector3.UP * speed * sin(lift) + Vector3.DOWN * grav * t0
+		global_position += Vector3.UP * Arms.NEAR * sin(lift) + Vector3.DOWN * 0.5 * grav * t0 * t0
 		var streak := Arms.light_line(1.6, Color(1.0, 0.8, 0.5, 0.6))
 		streak.position = Vector3(0, 0, 0.8)
 		add_child(streak)
+		dir = vel.normalized()
 		look_at(global_position + dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
 
 	func _physics_process(delta: float) -> void:
-		if grav > 0.0:
-			vel.y -= grav * delta
-			dir = vel.normalized()
-			look_at(global_position + dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
-		var step := minf(vel.length() * delta, left)
+		# The air slows it (Calibres: the round's own drag) and the earth pulls it down
+		var was := vel
+		vel = Calibres.step(gun_id, vel, delta) if Calibres.has(gun_id) else vel + Vector3.DOWN * grav * delta
+		if grav <= 0.0:
+			vel.y = was.y   # (a round with no pull, as the tests send)
+		dir = vel.normalized()
+		look_at(global_position + dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
+		var step := minf((was + vel).length() * 0.5 * delta, left)
 		left -= step
 		var from := global_position
+		if vel.length() < 40.0:
+			queue_free()   # spent
+			return
 		var q := PhysicsRayQueryParameters3D.create(from, from + dir * step, 1 | 2)
+		var ex: Array[RID] = []
 		if shooter and is_instance_valid(shooter) and shooter is CollisionObject3D:
-			q.exclude = [shooter.get_rid()]
+			ex.append((shooter as CollisionObject3D).get_rid())
+		for p in passed:
+			if is_instance_valid(p) and p is CollisionObject3D:
+				ex.append((p as CollisionObject3D).get_rid())
+		q.exclude = ex
 		var r := get_world_3d().direct_space_state.intersect_ray(q)
 		if r.is_empty():
 			global_position = from + dir * step
@@ -4693,45 +4804,72 @@ class Slug extends Node3D:
 		_land(r)
 		queue_free()
 
+	## A copy of it, going on from `at` along `d` at velocity `v`
+	func _onward(at: Vector3, d: Vector3, v: Vector3, k: float) -> Slug:
+		var on := Slug.new()
+		on.arms = arms
+		on.shooter = shooter
+		on.gun_id = gun_id
+		on.origin = origin
+		on.dir = d
+		on.speed = v.length()
+		on.grav = grav
+		on.vel = v
+		on.left = left
+		on.dmg = dmg * k
+		on.falloff = falloff
+		on.crit = crit
+		on.pierce = pierce
+		on.pen = pen
+		on.flesh = flesh
+		on.passed = passed.duplicate()
+		on.glanced = glanced
+		on.harm = harm
+		on._carried = true
+		get_parent().add_child(on)
+		on.global_position = at
+		return on
+
 	func _land(r: Dictionary) -> void:
 		var target = r.collider
 		var lvl := get_parent()
+		var v := vel.length()
+		var foe: bool = target is LesserSpeeb
+		if not (target and target.has_method("hurt")) or (glanced and not foe):
+			if lvl.has_method("puff"):
+				lvl.puff(r.position, r.normal)
+			if target and target.has_method("hurt"):
+				return   # a glancing round spent on a friend: it does them no harm
+			if not glanced:
+				var off := Calibres.glance(Calibres.mat_of(target), dir, r.normal, v)
+				if off != Vector3.ZERO:
+					Arms.glanced += 1
+					var keep := randf_range(Calibres.GLANCE_KEEP.x, Calibres.GLANCE_KEEP.y)
+					var g := _onward(r.position + r.normal * 0.02, off, off * v * keep, keep * keep)
+					g.glanced = true
+					g.pen = 0.0
+					g.flesh *= 0.6 * keep * keep
+					g.left = minf(g.left, 120.0)
+					return
+			var thr := Arms.through(get_world_3d().direct_space_state, r.position, dir, pen)
+			if not thr.is_empty():
+				# Through: on it goes from the far side, weaker, and no further timber will it pass
+				Arms.pierced += 1
+				var k := float(thr.k)
+				var on := _onward(thr.out, dir, vel * sqrt(k), k)
+				on.pen = 0.0
+				on.flesh = flesh * k
+			return
 		var fall := 1.0
 		if falloff > 0.0:
 			fall = clampf(1.4 - origin.distance_to(r.position) / falloff, 0.35, 1.0)
 		var d := dmg * fall
 		var crits := {}
-		if target and target.has_method("weak_point"):
+		if target.has_method("weak_point"):
 			var wp: Array = target.weak_point()
 			if not wp.is_empty() and Arms._ray_near(global_position, dir, wp[0], wp[1] * 1.15):
 				d *= Arms.HEAD_MULT * crit
 				crits[target] = true
-		if not (target and target.has_method("hurt")):
-			if lvl.has_method("puff"):
-				lvl.puff(r.position, r.normal)
-			var thr := Arms.through(get_world_3d().direct_space_state, r.position, dir, pen)
-			if not thr.is_empty():
-				# Through: on it goes from the far side, weaker, and no further cover will it pass
-				Arms.pierced += 1
-				var on := Slug.new()
-				on.arms = arms
-				on.shooter = shooter
-				on.gun_id = gun_id
-				on.origin = origin
-				on.dir = dir
-				on.speed = vel.length()
-				on.grav = grav
-				on.vel = vel
-				on.left = left
-				on.dmg = dmg * float(thr.k)
-				on.falloff = falloff
-				on.crit = crit
-				on.pierce = pierce
-				on.harm = harm
-				on._carried = true
-				lvl.add_child(on)
-				on.global_position = thr.out
-			return
 		var hits := {target: d}
 		if "hits" in lvl:
 			lvl.hits += 1
@@ -4741,6 +4879,15 @@ class Slug extends Node3D:
 		if arms and is_instance_valid(arms):
 			arms._impact_sounds(hits)
 			arms._practise(gun_id, hits)
+		# Through the body and out of its back, with what force it has left, to strike what stands behind
+		if is_instance_valid(target):
+			var tb := Arms.through_body(get_world_3d().direct_space_state, r.position, dir, flesh, target)
+			if not tb.is_empty():
+				Arms.passed_through += 1
+				var k := float(tb.k)
+				var on := _onward(tb.out, dir, vel * sqrt(k), k)
+				on.flesh = flesh - float(tb.thick)
+				on.passed.append(target)
 
 
 ## A grenade, a flare or a mine: a small body that bounces and settles, and bursts when its time

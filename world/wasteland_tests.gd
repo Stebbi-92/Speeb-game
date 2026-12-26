@@ -5723,6 +5723,107 @@ func debug_slug() -> void:
 	get_tree().quit()
 
 
+## Test: rounds fly as the real ones do (Calibres): their speed from the barrel, their drop and slowing in the
+## air against the solver's figures, a glance off stone at a shallow angle and none at a steep one, and a rifle
+## round through one foe and into the one behind it, while a pistol round does not get through a breaker.
+func debug_ballistics() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	player.place(spawn_pos, spawn_yaw)
+	await get_tree().physics_frame
+	var out := []
+	var mg := Calibres.speed("machine_gun")
+	var sawn := Calibres.speed("machine_gun", ["sawn_barrel"])
+	var can := Calibres.speed("machine_gun", ["suppressor"])
+	out.append("speed=%d sawn=%d can=%d" % [int(mg), int(sawn), int(can)])
+	var f300: Array = Calibres.flight("sniper", Calibres.speed("sniper"), 300.0)
+	var f9: Array = Calibres.flight("pistol", Calibres.speed("pistol"), 100.0)
+	out.append("drop300=%.2f v300=%d drop9=%.2f" % [float(f300[0]), int(f300[2]), float(f9[0])])
+	# A live round fired level high in the air: where it is after a quarter of a second, against the solver
+	var b := Arms.Slug.new()
+	b.gun_id = "sniper"
+	b.dir = Vector3(1, 0, 0)
+	b.speed = Calibres.speed("sniper")
+	b.grav = Arms.GRAVITY
+	b.left = 10000.0
+	b._carried = true
+	var start: Vector3 = player.global_position + Vector3(0, 400, 0)
+	b.origin = start
+	add_child(b)
+	b.global_position = start
+	var ticks := Engine.physics_ticks_per_second / 4
+	for i in ticks:
+		await get_tree().physics_frame
+	var flown: float = b.global_position.x - start.x
+	var fell: float = start.y - b.global_position.y
+	var want: Array = Calibres.flight("sniper", Calibres.speed("sniper"), flown)
+	b.queue_free()
+	out.append("live=%s" % [absf(fell - float(want[0])) < 0.02 + 0.1 * float(want[0]) and absf(float(want[1]) - 0.25) < 0.03])
+	var shallow := Calibres.glance("stone", Vector3(1, -0.05, 0).normalized(), Vector3.UP, 800.0, 0.0)
+	var steep := Calibres.glance("stone", Vector3(1, -0.6, 0).normalized(), Vector3.UP, 800.0, 0.0)
+	out.append("glance=%s steep=%s up=%s" % [shallow != Vector3.ZERO, steep == Vector3.ZERO, shallow.y > 0.0 and shallow.y < 0.05])
+	# Two foes in a line, high in the air: a rifle round through the first and into the second
+	var fw := -player.global_transform.basis.z
+	fw.y = 0.0
+	fw = fw.normalized()
+	var base: Vector3 = player.global_position + fw * 30.0 + Vector3(0, 60, 0)
+	var foes := []
+	for k in 2:
+		var e := spawn_at("hollow", base + fw * (2.5 * k))
+		e.set_meta("raid", true)
+		e.hp = 5000.0
+		e.set_physics_process(false)
+		foes.append(e)
+	var brute := spawn_at("unlit_brute", base + fw * 12.0 + Vector3(0, 30, 0))
+	brute.set_meta("raid", true)
+	brute.hp = 50000.0
+	brute.set_physics_process(false)
+	await get_tree().create_timer(1.0).timeout
+	var o: Vector3 = (foes[0] as Node3D).global_position + Vector3(0, 0.8, 0) - fw * 40.0
+	var through0: int = Arms.passed_through
+	var h := [foes[0].hp, foes[1].hp]
+	_shoot_test("sniper", o, fw)
+	for i in 30:
+		await get_tree().physics_frame
+	out.append("first=%s second=%s through=%d" % [foes[0].hp < h[0], foes[1].hp < h[1], Arms.passed_through - through0])
+	# A pistol round strikes the breaker; a buckshot pellet (about 0.4 m of flesh) stays in its trunk
+	var bo: Vector3 = brute.global_position + Vector3(0, 1.0, 0) - fw * 40.0
+	var hb: float = brute.hp
+	_shoot_test("pistol", bo, fw)
+	for i in 30:
+		await get_tree().physics_frame
+	var space := get_world_3d().direct_space_state
+	var rq := PhysicsRayQueryParameters3D.create(bo, bo + fw * 60.0, 2)
+	var rh := space.intersect_ray(rq)
+	var thick: float = float(Arms.through_body(space, rh.position, fw, 5.0, rh.collider).get("thick", -1.0)) if not rh.is_empty() else -1.0
+	var pellet: bool = not rh.is_empty() and Arms.through_body(space, rh.position, fw, Calibres.flesh_m("shotgun", Calibres.speed("shotgun")), rh.collider).is_empty()
+	out.append("brute_hit=%s pellet_kept=%s trunk=%.2f" % [brute.hp < hb, pellet, thick])
+	print("BALLISTICS " + " ".join(out))
+	get_tree().quit()
+
+
+## A round of this gun fired from `o` along `d`, as a shot past the near reach is (no head start counted).
+func _shoot_test(g: String, o: Vector3, d: Vector3) -> void:
+	var b := Arms.Slug.new()
+	b.arms = player.weapon
+	b.gun_id = g
+	b.origin = o
+	b.dir = d
+	b.speed = Calibres.speed(g)
+	b.vel = d * b.speed
+	b.grav = Arms.GRAVITY
+	b.left = 200.0
+	b.dmg = 20.0
+	b.flesh = Calibres.flesh_m(g, b.speed)
+	b.shooter = player
+	b._carried = true
+	add_child(b)
+	b.global_position = o
+
+
 ## Testing aid: the pack screen fits, whatever is chosen and however big the pack, so its tabs stay in reach.
 func debug_packfit() -> void:
 	while not ready_world:
@@ -12361,8 +12462,8 @@ func debug_bulletdrop() -> void:
 		var b := Arms.Slug.new()
 		b.gun_id = g
 		b.dir = Vector3(1, 0, 0)
-		b.speed = float(Arms.MUZZLE[g])
-		b.grav = Arms.GRAVITY * float(Arms.CALIBER[g][1])
+		b.speed = Calibres.speed(g)
+		b.grav = Arms.GRAVITY
 		b.left = 10000.0
 		var start: Vector3 = player.global_position + Vector3(0, 400, 0)
 		b.origin = start
