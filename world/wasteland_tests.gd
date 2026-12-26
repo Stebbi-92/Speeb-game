@@ -1569,11 +1569,11 @@ func debug_foegunhost() -> void:
 func debug_foegunclient() -> void:
 	var most := 0.0
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 120000 and most < 0.5:
+	while Time.get_ticks_msec() - t0 < 120000 and most < 0.05:
 		await get_tree().process_frame
 		if ready_world:
 			most = maxf(most, WEars.of(self).dose)
-	print("FOEGUNCLIENT ready=%s heard=%s dose=%.2f" % [ready_world, most >= 0.5, most])
+	print("FOEGUNCLIENT ready=%s heard=%s dose=%.2f" % [ready_world, most >= 0.05, most])
 	get_tree().quit()
 
 
@@ -3080,6 +3080,147 @@ func debug_arbitrage() -> void:
 		if out > cost:
 			bad.append("make %s %.1f>%.1f" % [r.id, out, cost])
 	print("ARBITRAGE none=%s %s" % [bad.is_empty(), bad])
+	get_tree().quit()
+
+
+## Testing aid (review 4): no well of salt at the very best prices, in any trade, with every making skill. A
+## friend of the far towns with full standing and three ranks of Haggler, Thrift and Far Wright, at a far town on
+## its feast day: nothing bought sells back for more; no making from bought goods (bench, fire, furnace, draughts,
+## ale; with the trade's and the skills' extra) sells for more than its makings cost; nothing bought and broken
+## down sells for more than it cost. Prices here are the real ones the trade screen asks and pays.
+func debug_saltwell() -> void:
+	await get_tree().create_timer(1.0).timeout
+	skills.ranks["haggler"] = 3
+	skills.ranks["thrift"] = 3
+	skills.ranks["far_wright"] = 2
+	skills.ranks["tinker"] = 1
+	if not skills.has_reward("far_friend"):
+		skills.rewards.append("far_friend")
+	var at := ""
+	for d in range(2, 2000):
+		var ft := feast_town(d)
+		if ft != "" and town_roads.far_town(ft):
+			day = d
+			at = ft
+			break
+	rep[at] = 99
+	town_roads.safety[at] = 100
+	var lot := func(id: String) -> float: return float(ui._lot(id)) if ui.AMMO_PRICE.has(id) else 1.0
+	var bad: Array = []
+	var checked := 0
+	for tr in [""] + WTrades.TRADES.keys():
+		trades.trade = tr
+		var cost_of := {"salt": 1.0}   # salt for one, bought here today
+		for id in Items.DB:
+			if ui.sold_anywhere(id):
+				cost_of[id] = float(ui.buy_price(id, at)) / lot.call(id)
+		for id in cost_of:
+			if id != "salt" and float(ui.sell_price(id)) / lot.call(id) >= float(cost_of[id]):
+				bad.append("%s: sell %s back %.2f>=%.2f" % [tr, id, float(ui.sell_price(id)) / lot.call(id), cost_of[id]])
+			checked += 1
+		for m in ui.makings_all():
+			var c := 0.0
+			for k in m[2]:
+				if not cost_of.has(k):
+					c = INF
+					break
+				c += float(cost_of[k]) * float(m[2][k])
+			if c == INF:
+				continue
+			var got: float = float(ui.sell_price(m[0])) * floorf(float(m[1]) / lot.call(m[0]))   # (only whole lots sell)
+			checked += 1
+			if got > c + 0.001:
+				bad.append("%s: make %d %s %.1f>%.1f" % [tr, m[1], m[0], got, c])
+		for id in cost_of:
+			for furnace in [false, true]:
+				var back: Array = Items.break_yield(id, 100, furnace)
+				if back.is_empty():
+					continue
+				var got := 0.0
+				for b in back:
+					got += float(ui.sell_price(b[0])) / lot.call(b[0]) * float(b[1]) / 100.0
+				checked += 1
+				if got >= float(cost_of[id]):
+					bad.append("%s: break %s %.1f>=%.1f" % [tr, id, got, cost_of[id]])
+	print("SALTWELL none=%s town=%s checked=%d %s" % [bad.is_empty(), at, checked, bad])
+	get_tree().quit()
+
+
+## Testing aid (review 4): what the furnace, the takedown and the brewing pot give back. A furnace raked out gives
+## back what was paid (Thrift's price, not the recipe's), and holds a sender's "per piece" to the recipe; a doorway
+## taken down gives back its door's half too; a furnace taken down mid-work gives back its makings; a draught
+## brewed into a full pack is left on the ground; Wendel's engine block is never sold away.
+func debug_econfix() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_room(10)
+	skills.ranks["thrift"] = 3
+	trades.trade = ""
+	var p := player.global_position + Vector3(3, 0, 0)
+	builder._rq_build(1, "furnace", gpos(Vector2(p.x, p.z)), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var fp := furnace_at(player.global_position)
+	inv.take("wood", inv.count("wood"))
+	inv.add("wood", 30)
+	ui.open_furnace()
+	ui._fsel = "charcoal"
+	await get_tree().process_frame
+	ui._smelt(5)
+	var paid: int = 30 - inv.count("wood")
+	_rq_smelt_stop(1, fp)
+	var raked: int = inv.count("wood") - (30 - paid)
+	var thrift_ok: bool = paid == 5 * int(skills.cost({"wood": 3}).wood) and raked == paid
+	ui.close_all()
+	# A sender's word on how many come out of each is held to the recipe
+	_rq_smelt(1, fp, "charcoal", 1, 99, {"wood": 2})
+	var per_ok: bool = int(smelt_job(fp).get("per", 0)) <= 4
+	_rq_smelt_stop(1, fp)
+	# A furnace at work, taken down: its makings come back with half the furnace
+	inv.take("wood", inv.count("wood"))
+	inv.add("wood", 30)
+	ui.open_furnace()
+	ui._fsel = "charcoal"
+	await get_tree().process_frame
+	ui._smelt(3)
+	ui.close_all()
+	var w0 := inv.count("wood")
+	builder._rq_unbuild(1, fp)
+	var furnace_ok: bool = inv.count("wood") - w0 == 3 * int(skills.cost({"wood": 3}).wood) + int(Items.PIECES.furnace.cost.wood) / 2
+	# A doorway with its door, taken down: both halves come back
+	var dp := player.global_position + Vector3(-6, 0, 6)
+	var at := gpos(Vector2(dp.x, dp.z))
+	builder._rq_build(1, "doorway", at, 0.0)
+	await get_tree().create_timer(0.3).timeout
+	var dw := -1
+	for pid in pieces:
+		if pieces[pid].kind == "doorway" and pieces[pid].pos.distance_to(at) < 0.2:
+			dw = pid
+	if dw >= 0:
+		builder._rq_build(1, "door", pieces[dw].pos, 0.0)
+	await get_tree().create_timer(0.3).timeout
+	var w1 := inv.count("wood")
+	if dw >= 0:
+		builder._rq_unbuild(1, dw)
+	var door_ok: bool = dw >= 0 and inv.count("wood") - w1 == int(Items.PIECES.doorway.cost.wood) / 2 + int(Items.PIECES.door.cost.wood) / 2
+	# A draught brewed into a full pack
+	inv.add("herb", 3)
+	inv.add("tuber", 3)
+	inv.add("salt", 10)
+	var guard := 0
+	while inv.room_for("brew_breath", 1) and guard < 100:
+		inv.add("stone", Items.stack_of("stone"))
+		guard += 1
+	var s0: int = satchel_next
+	alchemy.brew("herb", "tuber")
+	await get_tree().create_timer(0.3).timeout
+	var on_ground := false
+	for sid in containers:
+		if str(sid).begins_with("s") and int(str(sid).substr(1)) >= s0:
+			for it in containers[sid]:
+				if it != null and str(it[0]) == "brew_breath":
+					on_ground = true
+	var brew_ok: bool = inv.count("brew_breath") == 0 and on_ground
+	print("ECONFIX thrift=%s per=%s furnace=%s door=%s brew=%s block=%d" % [thrift_ok, per_ok, furnace_ok, door_ok, brew_ok, ui.sell_price("wendel_block")])
 	get_tree().quit()
 
 
@@ -5365,9 +5506,10 @@ func debug_simshots() -> void:
 	for k in 30:
 		await get_tree().create_timer(0.05).timeout
 		cracked2 = maxi(cracked2, get_children().filter(is_crack).size())
-	# The ears: three bare Mosin shots ring them; with foam plugs or electronic muffs thirty do not
+	# The ears: a dozen or so bare Mosin shots ring them; with foam plugs or electronic muffs thirty do not
 	var ears := WEars.of(self)
 	Game.ear_ringing = true
+	Game.hearing = 0
 	var rings := {}
 	for id in ["", "earplugs", "electronic_earmuffs"]:
 		ears.dose = 0.0
@@ -5380,6 +5522,7 @@ func debug_simshots() -> void:
 		Game.arms_now()["wear"] = wear
 		var n := 0
 		for k in 30:
+			ears.clock += 1.0
 			WEars.shot(self, "sniper", false, null, GunSim.GUNS.sniper.ear)
 			n += 1
 			if ears.ring > 0.0:
@@ -12928,6 +13071,7 @@ func debug_blasts() -> void:
 	var bared := Arms.open_to(space, at, player)
 	var ears := WEars.of(self)
 	Game.ear_ringing = true
+	Game.hearing = 0
 	var rings := {}
 	for id in ["", "earplugs"]:
 		var wear: Dictionary = Game.arms_now().get("wear", {})
@@ -12937,8 +13081,8 @@ func debug_blasts() -> void:
 			wear["ears"] = id
 		Game.arms_now()["wear"] = wear
 		for what in [["blast_frag", BlastSim.at("frag", 10.0), at], ["rocket", BlastSim.LAUNCH_OWN, null]]:
-			ears.dose = 0.0
-			ears.ring = 0.0
+			ears.clear()
+			ears.clock += 10.0
 			WEars.shot(self, what[0], false, what[2], what[1])
 			rings["%s%s" % [what[0], "_foam" if id != "" else ""]] = ears.ring > 0.0
 	Game.arms_now().get("wear", {}).erase("ears")

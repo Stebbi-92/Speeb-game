@@ -3264,12 +3264,13 @@ func net_foe_died(id: int, slain: bool, killer: int) -> void:
 		e.die(slain)
 
 
-func net_hit(by: int, id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false) -> void:
+func net_hit(by: int, id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false, arm := "") -> void:
 	var e = foes.get(id)
 	if e == null or not is_instance_valid(e) or not e.is_alive():
 		return
 	e.last_hitter = by
-	var was := [LesserSpeeb.harm_kind, LesserSpeeb.harm_head, LesserSpeeb.harm_pierce, LesserSpeeb.harm_heavy]
+	var was := [LesserSpeeb.harm_kind, LesserSpeeb.harm_head, LesserSpeeb.harm_pierce, LesserSpeeb.harm_heavy, LesserSpeeb.harm_arm]
+	LesserSpeeb.harm_arm = arm
 	LesserSpeeb.harm_heavy = heavy
 	LesserSpeeb.harm_kind = kind
 	LesserSpeeb.harm_head = head
@@ -3279,6 +3280,7 @@ func net_hit(by: int, id: int, amount: float, dir: Vector3, kind := "", head := 
 	LesserSpeeb.harm_head = was[1]
 	LesserSpeeb.harm_pierce = was[2]
 	LesserSpeeb.harm_heavy = was[3]
+	LesserSpeeb.harm_arm = was[4]
 	if e.is_alive():
 		e.last_hitter = Net.me()
 

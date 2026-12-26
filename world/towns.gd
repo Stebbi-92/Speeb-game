@@ -277,8 +277,7 @@ func tend() -> String:
 		w.dread.level = 0.0
 	var ears = WEars.of(w)
 	if ears:
-		ears.ring = 0.0
-		ears.dose = 0.0
+		ears.clear()
 	return "She cleans what needs cleaning and binds the rest, then gives you something bitter to drink. \"Sleep tonight. Under a roof.\""
 
 

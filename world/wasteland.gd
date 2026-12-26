@@ -4067,7 +4067,7 @@ func rolled(k: String, hits: int) -> void:
 	if is_instance_valid(player):
 		player.input_locked = false
 	var id := k if hits >= 2 else "loose:" + k
-	inv.add(id, 1)
+	give([[id, 1]])   # (a full pack leaves it on the ground)
 	smoke_log("rolled")
 	if hits >= 3:
 		hud.notify("Neat and tight. It will burn even. A bench makes four from two.")
@@ -5118,6 +5118,7 @@ func _wake_rested() -> void:
 	elif c >= 8 and town_people.night_in_inn:
 		mins = int(mins * 1.5)   # a whole night in an inn's bed: the best rest there is (0.41)
 	town_people.night_in_inn = false
+	WEars.of(self).clear()   # a night of quiet mends the ears
 	rested = mins * 60.0
 	hud.notify("Rested (comfort %d of 8): more experience and breath for %d minutes." % [c, mins])
 
@@ -5371,7 +5372,9 @@ static func smelt_recipe(rid: String) -> Dictionary:
 	return {}
 
 
-## The work in a furnace: {id, times, per, hours, start}, or {} when it stands cold.
+## The work in a furnace: {id, times, per, hours, start, paid}, or {} when it stands cold. paid is what one
+## time's makings cost the one who lit it (their Thrift, their trade), in "k:n,k:n"; a job from before it was kept
+## gives back the makings at the recipe's own measure.
 func smelt_job(pid: int) -> Dictionary:
 	var pc: Dictionary = pieces.get(pid, {})
 	if pc.is_empty() or pc.kind != "furnace" or str(pc.get("crop", "")) == "":
@@ -5379,7 +5382,21 @@ func smelt_job(pid: int) -> Dictionary:
 	var parts := str(pc.crop).split("|")
 	if parts.size() < 4:
 		return {}
-	return {"id": parts[0], "times": int(parts[1]), "per": int(parts[2]), "hours": maxf(0.01, float(parts[3])), "start": float(pc.get("sown", 0.0))}
+	var paid := {}
+	if parts.size() >= 5:
+		for kv in parts[4].split(",", false):
+			var two := kv.split(":")
+			if two.size() == 2:
+				paid[two[0]] = int(two[1])
+	return {"id": parts[0], "times": int(parts[1]), "per": int(parts[2]), "hours": maxf(0.01, float(parts[3])), "start": float(pc.get("sown", 0.0)), "paid": paid}
+
+
+## A furnace job's words, as kept on the furnace (see smelt_job).
+static func _smelt_crop(rid: String, times: int, per: int, hours: float, paid: Dictionary) -> String:
+	var bits: Array = []
+	for k in paid:
+		bits.append("%s:%d" % [k, int(paid[k])])
+	return "%s|%d|%d|%s|%s" % [rid, times, per, str(hours), ",".join(bits)]
 
 
 ## How many of the job's pieces are done by now.
@@ -5412,23 +5429,41 @@ func furnace_at(p: Vector3, reach := 6.5) -> int:
 	return best
 
 
-## (host) Makings already paid go into a furnace; a furnace already at work gives them back.
-func _rq_smelt(by: int, pid: int, rid: String, times: int, per: int) -> void:
+## (host) Makings already paid go into a furnace; a furnace already at work gives them back. paid is what one
+## time's makings cost the smelter, kept so that raking the fire out gives back what went in and no more.
+func _rq_smelt(by: int, pid: int, rid: String, times: int, per: int, paid = null) -> void:
 	if not Net.authority():
 		return
 	var r := smelt_recipe(rid)
 	if r.is_empty() or times < 1:
 		return
+	times = mini(times, 999)
+	per = clampi(per, 1, int(r.n) + 2)   # the recipe, a skill's one more and a smith's one more, never a sender's say
+	var each := _smelt_paid(r, paid)
 	if not pieces.has(pid) or pieces[pid].kind != "furnace" or not smelt_job(pid).is_empty():
-		Net.call_peer(by, "_w_give", [_smelt_makings(r, times)])
+		Net.call_peer(by, "_w_give", [_smelt_makings(r, times, each)])
 		return
-	shared("_w_smelt", [pid, "%s|%d|%d|%s" % [rid, times, per, str(float(r.get("hours", 0.5)))], world_hours()])
+	shared("_w_smelt", [pid, _smelt_crop(rid, times, per, float(r.get("hours", 0.5)), each), world_hours()])
 
 
-func _smelt_makings(r: Dictionary, times: int) -> Array:
-	var out: Array = []
+## What one time's makings cost, as the smelter says, held to the recipe's own goods and to no more than an
+## untrained hand pays (WTrades.OPEN_MULT); the recipe's own measure when nothing is said.
+static func _smelt_paid(r: Dictionary, paid) -> Dictionary:
+	if not paid is Dictionary:
+		return r.cost.duplicate()
+	var out := {}
 	for k in r.cost:
-		out.append([k, int(r.cost[k]) * times])
+		out[k] = clampi(int((paid as Dictionary).get(k, 0)), 0, int(r.cost[k]) * WTrades.OPEN_MULT)
+	return out
+
+
+## The makings of a number of times, as [id, n]: what was paid for each time (else the recipe's measure).
+func _smelt_makings(r: Dictionary, times: int, each := {}) -> Array:
+	var out: Array = []
+	var c: Dictionary = each if not each.is_empty() else r.cost
+	for k in c:
+		if int(c[k]) * times > 0:
+			out.append([k, int(c[k]) * times])
 	return out
 
 
@@ -5445,7 +5480,7 @@ func _rq_smelt_take(by: int, pid: int) -> void:
 	if done >= int(j.times):
 		shared("_w_smelt", [pid, "", 0.0])
 	else:
-		shared("_w_smelt", [pid, "%s|%d|%d|%s" % [j.id, int(j.times) - done, int(j.per), str(float(j.hours))], float(j.start) + done * float(j.hours)])
+		shared("_w_smelt", [pid, _smelt_crop(str(j.id), int(j.times) - done, int(j.per), float(j.hours), j.paid if not j.paid.is_empty() else smelt_recipe(str(j.id)).get("cost", {})), float(j.start) + done * float(j.hours)])
 
 
 ## (host) The fire is raked out: what is done comes out, and the makings of the rest are given back.
@@ -5459,7 +5494,7 @@ func _rq_smelt_stop(by: int, pid: int) -> void:
 	var give: Array = []
 	if done > 0:
 		give.append([str(j.id), done * int(j.per)])
-	give.append_array(_smelt_makings(smelt_recipe(str(j.id)), int(j.times) - done))
+	give.append_array(_smelt_makings(smelt_recipe(str(j.id)), int(j.times) - done, j.paid))
 	Net.call_peer(by, "_w_give", [give])
 	shared("_w_smelt", [pid, "", 0.0])
 
@@ -6813,9 +6848,13 @@ func _rq_open(by: int, id: String) -> void:
 			else:
 				var hb := Inventory.new(14)
 				hb.from_data(containers[id])
+				var over: Array = []   # a strongbox stuffed full: what will not go in goes to the opener, never lost
 				for f in shed:
-					hb.add(str(f), 1)
+					if hb.add(str(f), 1) > 0:
+						over.append([str(f), 1])
 				containers[id] = hb.to_data()
+				if not over.is_empty():
+					Net.call_peer(by, "_w_give", [over])
 				shared("_w_flag", ["rarefind_" + id.trim_suffix("_0")])
 				Net.call_peer(by, "_w_rare_find", [str(shed[0])])
 		# A sea rare place kept by a guard (WOpenSea): its named find, once the guard is down, the first time
@@ -10485,6 +10524,7 @@ func _check_wipe() -> void:
 func _perish(message: String) -> void:
 	if _pfail:
 		return
+	WEars.of(self).clear()
 	dismount()
 	if player.vessel != null and is_instance_valid(player.vessel):
 		_leave_boat(player.vessel)   # or the boat would carry them on, and they would wake aboard it
@@ -11054,7 +11094,9 @@ func _boats_data() -> Dictionary:
 
 
 func apply_world(d: Dictionary) -> void:
-	world_uid = str(d.get("uid", world_uid))
+	# The uid names this pilgrim's character file (char_<uid>.dat), and a joiner is given it by the host:
+	# letters, digits, - and _ only, so no world sent over the wire can point that file anywhere else
+	world_uid = Net.clean_world_name(str(d.get("uid", world_uid))) if str(d.get("uid", world_uid)) != "" else ""
 	day = int(d.get("day", 1))
 	clock = float(d.get("clock", 7.0))
 	nights = int(d.get("nights", 0))

@@ -1,3 +1,11 @@
+Brelm alpha 0.47.0: blasts
+
+- Rockets fly as an RPG-7's do, with a back-blast, and frag grenades and mines throw fragments that cover stops.
+- The gunship sounds and fights like the real thing: rotor, cannon bursts and a missile that flies.
+- Seven audio profiles in Sound settings, from your own ears to film.
+- Raids and towns are lighter: drawn foes are posed for less, and far townsfolk cost little.
+- Your saves carry over.
+
 Brelm alpha 0.46.0: doors and gunsmoke
 
 - Raids run much smoother: a frame costs about half what it did.

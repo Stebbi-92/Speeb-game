@@ -373,7 +373,7 @@ func settled() -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _settled_peer() -> void:
-	if is_host():
+	if is_host() and players.has(multiplayer.get_remote_sender_id()):
 		_brisk(multiplayer.get_remote_sender_id())
 
 
@@ -398,6 +398,35 @@ func _on_server_gone() -> void:
 func _on_peer_connected(id: int) -> void:
 	if is_host():
 		_patient(id)
+		# One who comes in and never says hello holds a place and may still be heard: let them go in a while.
+		# (Long, as a host still raising its world hears nothing for many seconds.)
+		get_tree().create_timer(HELLO_WAIT).timeout.connect(func():
+			if is_host() and not players.has(id) and peer and peer.get_peer(id):
+				_log("A machine came in and never said who it was. It is let go.")
+				peer.disconnect_peer(id))
+
+
+## Seconds a machine that has come in may take to say hello before it is let go.
+const HELLO_WAIT := 60.0
+
+
+## Whether a word comes from one of the fellowship: the host, or a pilgrim it has let in. A machine that
+## has come in but not said hello (or was refused, or sent away) is heard by no one, here or anywhere
+## the host passes its words on to.
+func _fellow(id: int) -> bool:
+	return id == 1 or players.has(id)
+
+
+## A pilgrim's name made plain: no line breaks or other control marks (they would break the log and the
+## server's console), no BBCode brackets, trimmed and short.
+static func clean_name(n: String) -> String:
+	var out := ""
+	for c in n:
+		var u := c.unicode_at(0)
+		if u < 32 or u == 127 or (u >= 0x80 and u < 0xA0) or u in [0x200B, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069, 0xFEFF]:
+			continue
+		out += "(" if c == "[" else ")" if c == "]" else c
+	return out.strip_edges().left(20)
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -432,6 +461,8 @@ func _hello(pname: String, proto: String, version: String, word := "") -> void:
 	if not is_host():
 		return
 	var id := multiplayer.get_remote_sender_id()
+	if players.has(id):
+		return   # said once already: a second hello would take another place for the same pilgrim
 	var mine := str(ProjectSettings.get_setting("application/config/version", ""))
 	if proto != PROTOCOL or (version != mine and version != "" and mine != ""):
 		# Builds that differ disagree on items, foes and the world, even when the wire looks the same
@@ -452,7 +483,7 @@ func _hello(pname: String, proto: String, version: String, word := "") -> void:
 		_refused.rpc_id(id, "The fellowship is full." if slot >= MAX_PLAYERS else "This fellowship walks a trial, and the trials take four at most. Join when they are back in the waste or the gathering.")
 		get_tree().create_timer(0.5).timeout.connect(func(): if peer: peer.disconnect_peer(id))
 		return
-	pname = pname.strip_edges().left(20)
+	pname = clean_name(pname)
 	if pname == "":
 		pname = "Pilgrim"
 	if dedicated:
@@ -603,11 +634,13 @@ func begin(i: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _choose(i: int, difficulty: int) -> void:
-	if is_host() and multiplayer.get_remote_sender_id() == leader:
+	if is_host() and multiplayer.get_remote_sender_id() == leader and players.has(leader):
 		if persist:
 			return   # the server's world goes on; no one may begin another land in its place
+		if i < 0 or i >= Game.LEVELS.size():
+			return   # no such land
 		if dedicated:
-			Game.difficulty = difficulty
+			Game.difficulty = clampi(difficulty, 0, 2)
 		begin(i)
 
 
@@ -675,7 +708,7 @@ func event(id: int) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _event_req(s: int, id: int) -> void:
 	var lvl = _here(s)
-	if lvl and is_host() and lvl.net_event_allowed(id):
+	if lvl and is_host() and players.has(multiplayer.get_remote_sender_id()) and lvl.net_event_allowed(id):
 		_event.rpc(s, id)
 
 
@@ -705,9 +738,10 @@ func _call_req(s: int, method: String, args: Array) -> void:
 		return   # only the land's shared doings, never its inner workings
 	if method in HOST_ONLY:
 		return   # what only the host may say: the world itself, its rules, its ending, and gifts to one pilgrim
-	# A request names who asks ("by"): it is always the one who sent it, whatever it says
-	if args.size() > 0 and args[0] is int and _takes_by(_here(s), method):
-		args[0] = from
+	# A request names who asks ("by", wherever it stands): it is always the one who sent it, whatever it says
+	var at := _by_at(_here(s), method)
+	if at >= 0 and args.size() > at and args[at] is int:
+		args[at] = from
 	_call.rpc(s, method, args)
 
 
@@ -715,28 +749,49 @@ func _call_req(s: int, method: String, args: Array) -> void:
 const CALL_PREFIXES := ["_rq_", "_w_", "_drop", "_sworn", "_part_", "_final", "_broken"]
 ## Shared doings that only ever come from the host. A joiner asking for one (a changed or hostile copy of
 ## the game) is refused, so it cannot replace the world, change its rules, end it, or hand out goods.
-const HOST_ONLY := ["_w_flock", "_w_snapshot", "_w_snap_part", "_w_rules", "_w_ending", "_w_end_votes", "_w_give", "_w_gift", "_w_parried", "_w_brand_towns", "_w_births_all", "_w_child_born", "_w_child_named", "_w_wanted_all", "_w_wanted_news", "_w_wanted_paid", "_w_fest_all", "_w_fest_kept", "_w_fest_won", "_w_bowl_vigil", "_w_bowl_end", "_w_bowl_taken", "_w_bowl_warden", "_w_bowl_breath", "_w_trial", "_w_house_gutter", "_w_house_wreck", "_w_letter", "_w_ruin_event", "_w_ruin_event_end", "_w_plea", "_w_plea_kept", "_w_after", "_w_event_step"]
+const HOST_ONLY := ["_w_flock", "_w_snapshot", "_w_snap_part", "_w_rules", "_w_ending", "_w_end_votes", "_w_give", "_w_gift", "_w_parried", "_w_brand_towns", "_w_births_all", "_w_child_born", "_w_child_named", "_w_wanted_all", "_w_wanted_news", "_w_wanted_paid", "_w_fest_all", "_w_fest_kept", "_w_fest_won", "_w_bowl_vigil", "_w_bowl_end", "_w_bowl_taken", "_w_bowl_warden", "_w_bowl_breath", "_w_trial", "_w_house_gutter", "_w_house_wreck", "_w_letter", "_w_ruin_event", "_w_ruin_event_end", "_w_plea", "_w_plea_kept", "_w_after", "_w_event_step",
+	"_w_clock", "_w_nightfall", "_w_dawn", "_w_squads", "_w_vigil_end", "_w_vigil_wave", "_w_weather", "_w_wind", "_w_great", "_w_great_spoils", "_w_raid", "_w_node", "_w_rare_wake", "_w_lair_wake", "_w_beasts", "_w_beast_gone", "_w_settler", "_w_settler_paid", "_w_settler_favour", "_w_house", "_w_vault_done"]
+## (The second row: the world's own turning, which only the host's watch ever says: the clock, night and
+## dawn, the weather, raids and the great raid, vigils, beasts, nodes, settlers, lamp-houses, vaults. A
+## joiner saying dawn would end the night for all and hand out its gifts again, as often as it liked.)
+## Methods sent to one pilgrim alone (call_peer) that are not shared doings by their names.
+const CALL_ONE_EXTRA := ["_tree_take"]
 static var _by_cache := {}
 
 ## Whether a land's method takes the asker's id as its first word.
 func _takes_by(lvl, method: String) -> bool:
+	return _by_at(lvl, method) == 0
+
+
+## Where among a land's method's words the asker's id ("by") stands; -1 if it takes none.
+func _by_at(lvl, method: String) -> int:
 	if lvl == null:
-		return false
+		return -1
 	var key := "%s:%s" % [lvl.get_script().resource_path if lvl.get_script() else "", method]
 	if not _by_cache.has(key):
-		var yes := false
+		var at := -1
 		for m in lvl.get_method_list():
 			if m.name == method:
-				yes = not m.args.is_empty() and str(m.args[0].name) == "by"
+				for k in m.args.size():
+					if str(m.args[k].name) == "by":
+						at = k
+						break
 				break
-		_by_cache[key] = yes
+		_by_cache[key] = at
 	return _by_cache[key]
+
+
+## Whether a method of the land may be called from the wire at all: only its shared doings, by the start
+## of their names, and the few the host sends to one pilgrim alone. Never its inner workings (_ready,
+## its saving, its tests), whoever asks.
+static func _wire_method(method: String, one := false) -> bool:
+	return CALL_PREFIXES.any(func(p): return method.begins_with(p)) or (one and method in CALL_ONE_EXTRA)
 
 
 @rpc("authority", "call_local", "reliable")
 func _call(s: int, method: String, args: Array) -> void:
 	var lvl = _here(s)
-	if lvl and lvl.has_method(method) and not _held(lvl, method, args):
+	if lvl and _wire_method(method) and lvl.has_method(method) and not _held(lvl, method, args):
 		lvl.callv(method, args)
 
 
@@ -787,7 +842,7 @@ func call_peer(id: int, method: String, args: Array) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _call_one(s: int, method: String, args: Array) -> void:
 	var lvl = _here(s)
-	if lvl and method.begins_with("_") and lvl.has_method(method) and not _held(lvl, method, args):
+	if lvl and _wire_method(method, true) and lvl.has_method(method) and not _held(lvl, method, args):
 		lvl.callv(method, args)
 
 
@@ -801,7 +856,7 @@ func ask_checkpoint() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _ask_checkpoint(s: int) -> void:
 	var lvl = _here(s)
-	if lvl and is_host() and lvl.trial_time > 8.0:
+	if lvl and is_host() and players.has(multiplayer.get_remote_sender_id()) and lvl.trial_time > 8.0:
 		var pos: Vector3 = lvl.spawn_pos
 		if dedicated:
 			for id in lvl.avatars:
@@ -857,7 +912,7 @@ func fx(kind: String, a: Vector3, b: Vector3) -> void:
 @rpc("any_peer", "call_remote", "unreliable", 2)
 func _fx(s: int, kind: String, a: Vector3, b: Vector3) -> void:
 	var lvl = _here(s)
-	if lvl:
+	if lvl and _fellow(multiplayer.get_remote_sender_id()):
 		lvl.net_fx(multiplayer.get_remote_sender_id(), kind, a, b)
 
 
@@ -879,7 +934,7 @@ func downed(on: bool) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _downed(s: int, on: bool) -> void:
 	var lvl = _here(s)
-	if lvl:
+	if lvl and _fellow(multiplayer.get_remote_sender_id()):
 		lvl.net_downed(multiplayer.get_remote_sender_id(), on)
 
 
@@ -888,10 +943,11 @@ func revive(id: int, strength := 0.5) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _revive(s: int, by: int, strength := 0.5) -> void:
+func _revive(s: int, _by: int, strength := 0.5) -> void:
 	var lvl = _here(s)
-	if lvl:
-		lvl.net_revived(by, clampf(strength, 0.1, 1.0))
+	var from := multiplayer.get_remote_sender_id()
+	if lvl and _fellow(from):
+		lvl.net_revived(from, clampf(strength, 0.1, 1.0))   # the one who revives is the one who sent it, whatever "by" says
 
 
 func wipe() -> void:
@@ -935,17 +991,20 @@ func _foe_died(s: int, id: int, slain: bool, killer: int) -> void:
 		lvl.net_foe_died(id, slain, killer)
 
 
-func hit(id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false) -> void:
-	_hit.rpc_id(1, seq, id, amount, dir, kind, head, pierce, heavy)
+func hit(id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false, arm := "") -> void:
+	_hit.rpc_id(1, seq, id, amount, dir, kind, head, pierce, heavy, arm)
 
 
-## A pilgrim's blow on a form, with what kind of harm it was, so the host weighs plate, guard,
-## weakness and stagger just as it would for its own.
+## A pilgrim's blow on a form, with what kind of harm it was and the arm it came from, so the host weighs
+## plate, guard, weakness, stagger and the far arms' own marks (the war-pick's frost, the hand cannon's
+## stagger) just as it would for its own.
 @rpc("any_peer", "call_remote", "reliable")
-func _hit(s: int, id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false) -> void:
+func _hit(s: int, id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false, arm := "") -> void:
 	var lvl = _here(s)
 	if lvl and is_host() and players.has(multiplayer.get_remote_sender_id()):
-		lvl.net_hit(multiplayer.get_remote_sender_id(), id, clampf(amount, 0.0, 5000.0), dir, kind, head, clampf(pierce, 0.0, 3.0), heavy)
+		if not (ArmsDB.GUNS.has(arm) or ArmsDB.MELEE.has(arm)):
+			arm = ""   # only an arm of the game: anything else is no arm
+		lvl.net_hit(multiplayer.get_remote_sender_id(), id, clampf(amount, 0.0, 5000.0), dir, kind.left(16), head, clampf(pierce, 0.0, 3.0), heavy, arm)
 
 
 func bolt(from: Vector3, vel: Vector3, dmg: float, look := "") -> void:
@@ -989,7 +1048,7 @@ func eye_seen() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _eye_seen(s: int) -> void:
 	var lvl = _here(s)
-	if lvl:
+	if lvl and is_host() and players.has(multiplayer.get_remote_sender_id()):
 		lvl.eye_seen_by_any = true
 
 
@@ -1196,6 +1255,19 @@ func _close_port_upnp() -> void:
 	if _upnp:
 		_upnp.delete_port_mapping(port, "UDP")
 		_upnp = null
+
+
+## Whether an address is on a local network (or this machine): private IPv4 and IPv6 ranges, loopback, link-local.
+static func is_local_address(a: String) -> bool:
+	a = a.to_lower()
+	if a.begins_with("::ffff:"):
+		a = a.substr(7)
+	if a.count(".") == 3:
+		var o := a.split(".")
+		var x := int(o[0])
+		var y := int(o[1])
+		return x == 10 or x == 127 or (x == 192 and y == 168) or (x == 172 and y >= 16 and y <= 31) or (x == 169 and y == 254)
+	return a == "::1" or a.begins_with("fe80:") or a.begins_with("fc") or a.begins_with("fd")
 
 
 func local_addresses() -> Array:
@@ -1578,7 +1650,9 @@ func _process(delta: float) -> void:
 	if _disc:
 		while _disc.get_available_packet_count() > 0:
 			var pkt := _disc.get_packet().get_string_from_utf8()
-			if pkt == "BRELM?" and not private:
+			# Only the local network is answered: the answer is far bigger than the question, so answering
+			# the internet would let anyone aim this server's answers at someone else (a forged sender)
+			if pkt == "BRELM?" and not private and is_local_address(_disc.get_packet_ip()):
 				_disc.set_dest_address(_disc.get_packet_ip(), _disc.get_packet_port())
 				_disc.put_packet(JSON.stringify(_info()).to_utf8_buffer())
 	if _probe:
