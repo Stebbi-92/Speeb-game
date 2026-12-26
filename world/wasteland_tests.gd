@@ -721,6 +721,48 @@ func debug_flameshot() -> void:
 	get_tree().quit()
 
 
+## Testing aid (with a screen; run with --fixed-fps 60): pictures of the flamethrower's stream at dusk, as
+## seen down it and from the side, and of the dark after it is put away for another gun.
+func debug_flamestream() -> void:
+	# Not drawn while the world is made and waited on (no GPU particles here; --fixed-fps keeps waits in step)
+	RenderingServer.render_loop_enabled = false
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 21.0
+	_apply_time(true)
+	var wpn: Arms = player.weapon
+	arms.owned.append("flamer")
+	arms.primary = "flamer"
+	rearm()
+	await _debug_home()
+	wpn.draw_gun(0)
+	player.pitch = -0.08
+	await get_tree().create_timer(1.0).timeout
+	var out := []
+	for k in 14:
+		wpn._cool = 0.0
+		wpn._try_fire()
+		if k == 9:
+			RenderingServer.render_loop_enabled = true
+		await get_tree().process_frame
+		for j in 3:
+			await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("user://stream_fp.png")
+	out.append(ProjectSettings.globalize_path("user://stream_fp.png"))
+	RenderingServer.render_loop_enabled = false
+	wpn.draw_gun(1)
+	await get_tree().create_timer(1.5).timeout
+	RenderingServer.render_loop_enabled = true
+	for j in 5:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("user://stream_after.png")
+	out.append(ProjectSettings.globalize_path("user://stream_after.png"))
+	print("FLAMESTREAM %s light=%.2f" % [out, wpn._flash.light_energy])
+	get_tree().quit()
+
+
 ## Testing aid: the warm-up makes no sound, leaves nothing lit, and puts the muzzle flash away again.
 func debug_warmup() -> void:
 	while not ready_world:
@@ -796,8 +838,21 @@ func debug_flamer() -> void:
 		await get_tree().process_frame
 	var roaring: bool = wpn._flame_snd != null and wpn._flame_snd.playing and (wpn._flame_snd.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD
 	var parts := find_children("*", "CPUParticles3D", false, false).size() - smoke0
+	var lit := wpn._flash.light_energy > 1.0
 	await get_tree().create_timer(0.4).timeout
-	print("FLAMER roaring=%s quiet_after=%s particles=%s" % [roaring, not wpn._flame_snd.playing, parts >= 8])   # twelve jets and their smoke, less any other fire that burns out meanwhile
+	var dark_after := wpn._flash.light_energy == 0.0
+	var quiet_after := not wpn._flame_snd.playing
+	# Fired, then another gun drawn with the trigger still held: the roar and its glow do not come along
+	for k in 6:
+		wpn._cool = 0.0
+		wpn._try_fire()
+		await get_tree().process_frame
+	wpn.draw_gun(1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var dark_swapped := wpn._flash.light_energy == 0.0 and not wpn._flame_snd.playing
+	print("FLAMER roaring=%s quiet_after=%s particles=%s" % [roaring, quiet_after, parts >= 8])   # twelve jets and their smoke, less any other fire that burns out meanwhile
+	print("FLAMER lit=%s dark_after=%s dark_swapped=%s swapped=%s" % [lit, dark_after, dark_swapped, wpn.gun() != "flamer"])
 	get_tree().quit()
 
 
