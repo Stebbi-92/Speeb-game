@@ -1,8 +1,8 @@
 class_name Marksman
 extends RefCounted
 ## How true a shot goes (0.45): what the gun itself can do, what the hands can do, and how the body holds it. The
-## figures come from the research of 2026-12-26 (docs/wiki/Combat.md, "Hands and aim"; the full report is in the
-## project files as "Firearm accuracy and shooter skill"). Every angle here is in milliradians (1 mrad is 10 cm at
+## figures come from the research of 2026-12-26 (docs/firearm_accuracy.md; how it plays is in docs/wiki/Combat.md,
+## "Hands and aim"). Every angle here is in milliradians (1 mrad is 10 cm at
 ## 100 m) and is one standard deviation on each axis; Arms turns them into radians.
 ##
 ##   the cone   = sqrt( gun^2 + (trigger hand * the trigger * how it is held * nerves)^2 )
