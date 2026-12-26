@@ -86,7 +86,6 @@ Per subfolder:
 | assets/models/foes/draugr | 11 | 15.0 MB |
 | assets/models/foes/folk | 36 | 31.0 MB |
 | assets/models/foes/golem | 2 | 2.4 MB |
-| assets/models/foes/horror_monster | 6 | 8.0 MB |
 | assets/models/foes/kulshedra | 7 | 11.2 MB |
 | assets/models/foes/leviathan | 4 | 12.0 MB |
 | assets/models/foes/magma_hound | 5 | 10.9 MB |
@@ -267,7 +266,6 @@ Licence column for Sketchfab rows: each .glb's embedded Sketchfab metadata says 
 | models/foes/folk/zombie_mud.glb | the Hollowed etc. | credited "ANIMATION ZOMBIE" by "MUD", https://skfb.ly/pNsAw | CC-BY 4.0 | OK-CC-BY | FIX CREDIT: embedded author "RINONO" (sketchfab.com/Jguyfioy), source https://sketchfab.com/3d-models/animation-zombie-0d0b5b62fd8e48b9bd31f3769d2877e7 |
 | models/foes/folk/skelet_warrior.glb (+ skelet_rifle_moves.res) | Salt-Bones | Skelet_warrior, EvgeshQa | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/folk/soldier.glb (+ soldier_moves.res) | the Unlit | Low Poly Soldier -Free, manoeldarochadeoliveira | CC-BY 4.0 | OK-CC-BY | |
-| models/foes/horror_monster (+ gaunt_moves.res) | the Gaunt | Horror Monster, GerardoA400 | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/draugr (+ draugr_moves.res) | Draugr | Cursed Undead Soldier Rig, DM-913 | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/*_moves.res (animations) | baked walks/runs | Nerd Survivor, HighPolyDensity | CC-BY 4.0 | OK-CC-BY | animation only |
 | models/foes/bat | wings | Bat animated character, GoldGryphon | CC-BY 4.0 | OK-CC-BY | |

@@ -158,11 +158,6 @@ func matter() -> String:
 ## Scanned bodies (CC-BY 4.0, see CREDITS): [model, height in metres, animation, pace the walk is made for (0: it stands),
 ## where the head is (up and forward, as parts of the height)]. The form keeps its base's ways; only the body is new.
 const SCANS := {
-	# Its own "Walk" staggers in place; it walks, runs and stands on clips baked from Nerd Survivor
-	# (tools/make_scan_moves.sh)
-	"gaunt": ["res://assets/models/foes/horror_monster/horror_monster.glb", 2.3, "moves/Walk", 1.1, Vector2(0.88, 0.05),
-		{"own_head": true, "moves": "res://assets/models/foes/horror_monster/gaunt_moves.res", "idle": "moves/Idle", "run": ["moves/Run", 3.0],
-		"lift": 0.048}],   # its stored bounds reach under its feet: set up to them (measured)
 	# The great ones' own bodies (CC-BY 4.0, see CREDITS.md), each with its own head (the Speeb heads once worn
 	# on their necks read as stuck on):
 	# [file, height at size 1, walking clip, walking pace, head (height, forward) as parts of its height,
@@ -2042,9 +2037,10 @@ func _build_cat() -> void:
 	head.position = Vector3(0, 0.15 * s, 0.55 * s)
 	head.scale = Vector3.ONE * 0.72
 	var torso: Node3D
-	var drawn: String = SCULPT_OF.get(kind, "")
+	var drawn: String = VARIANT_SCULPT.get(variant, SCULPT_OF.get(kind, ""))
 	if drawn != "" and SculptForm.ready_for(drawn):
-		torso = _sculpt_body(s, drawn)   # drawn in code (SculptForm): its own body, hide and paint
+		# drawn in code (SculptForm): its own body, hide and paint
+		torso = _sculpt_body(s, drawn)
 		if kind == "brute" and spec.get("trait", "") != "stampede":
 			_make_load.call_deferred()   # the hauler's load behind it
 	else:
@@ -2134,8 +2130,10 @@ func _build_flyer(k: String) -> void:
 var _sculpt: SculptForm
 var _tick_dt := 0.0   ## the time this think covered (summed when far, slowed with the foes' time), for its legs
 const SCULPT_K := {"stalker": 1.12, "hauler": 0.82, "crawler": 1.15, "howler": 1.0, "lurker": 1.12, "lion": 0.78, "idol": 0.95,
-	"choir": 1.25, "mote": 1.6, "mite": 1.5, "aweaver": .8, "gharrow": 1.0, "uunseen": .85}    ## each form's size to the lesser's
+	"choir": 1.25, "mote": 1.6, "mite": 1.5, "aweaver": .8, "gharrow": 1.0, "uunseen": .85, "ggaunt": 1.0}    ## each form's size to the lesser's
 ## The cat-bodied kinds drawn in code, and their forms (the crawler is built in _build_spider)
+## Kin with a form of their own in place of their kind's (the Gaunt, a lurker in its ways)
+const VARIANT_SCULPT := {"gaunt": "ggaunt"}
 const SCULPT_OF := {"rusher": "stalker", "brute": "hauler", "howler": "howler", "lurker": "lurker", "elite": "lion", "idol": "idol"}
 var _act_t := 0.0       ## a form's own act playing out (a howler's scream, a lion's breath, an idol's hand to its face): seconds left
 var _act_total := 1.0
