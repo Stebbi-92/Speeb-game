@@ -190,13 +190,6 @@ const SCANS := {
 	# The Voice Below (the ninth vigil): the great worm's body again, black as the Mouth, risen out of it
 	"boss_mouth": ["res://assets/models/foes/sandworm/sandworm.glb", 6.0, "Sandworm|SandwormWiggle", 0.0, Vector2(0.95, 0.2),
 		{"own_head": true, "bone": "Bone.010_010", "idle": "Sandworm|SandwormIdle", "head_k": 0.7, "tint": Color(0.16, 0.15, 0.19), "bone_bounds": true, "by_long": true, "turn": PI / 2}],
-	# The Nykur: "Horse" by henrysteve973, unsaddled, a grey coat; struck along its body, neck and head
-	"nykur": ["res://assets/models/foes/nykur/horse_henry.glb", 1.35, "Skeleton|Walk", 1.8, Vector2(0.9, 0.6),
-		{"own_head": true, "bone": "BN_Head", "idle": "Skeleton|1 Ilde", "run": ["Skeleton|Gallop", 7.0], "bone_bounds": true, "die": "Skeleton|Death",
-		"hide": ["Object_12", "Object_115"], "coat": ["Horse", Color(0.5, 0.52, 0.54)], "tint": Color(0.7, 0.72, 0.74),
-		"hits": [["capsule", 0.33, Vector3(0, 1.25, -0.72), Vector3(0, 1.25, 0.44)], ["capsule", 0.17, Vector3(0, 1.4, 0.62), Vector3(0, 1.75, 1.0)],
-			["sphere", 0.2, Vector3(0, 1.78, 1.22)], ["box", Vector3(0.42, 0.78, 0.3), Vector3(0, 0.51, 0.48)],
-			["box", Vector3(0.42, 0.78, 0.42), Vector3(0, 0.51, -0.62)]]}],
 	# The sea's great ones: "Emerald Leviathan" by Meleagors, coloured to each kind, swimming with its crest out of the
 	# water. Measured by its length at size 1 (4 m), its body sunk 1.5 m so the crest rides above the swell
 	"serpent": ["res://assets/models/foes/leviathan/serpent_emerald.glb", 4.0, "Armature|ArmatureAction", 0.0, Vector2(0.4, 0.45),
@@ -2121,10 +2114,10 @@ func _build_flyer(k: String) -> void:
 var _sculpt: SculptForm
 var _tick_dt := 0.0   ## the time this think covered (summed when far, slowed with the foes' time), for its legs
 const SCULPT_K := {"stalker": 1.12, "hauler": 0.82, "crawler": 1.15, "howler": 1.0, "lurker": 1.12, "lion": 0.78, "idol": 0.95,
-	"choir": 1.25, "mote": 1.6, "mite": 1.5, "aweaver": .8, "gharrow": 1.0, "uunseen": .85, "ggaunt": 1.0}    ## each form's size to the lesser's
+	"choir": 1.25, "mote": 1.6, "mite": 1.5, "aweaver": .8, "gharrow": 1.0, "uunseen": .85, "ggaunt": 1.0, "hnykur": .68}    ## each form's size to the lesser's
 ## The cat-bodied kinds drawn in code, and their forms (the crawler is built in _build_spider)
-## Kin with a form of their own in place of their kind's (the Gaunt, a lurker in its ways)
-const VARIANT_SCULPT := {"gaunt": "ggaunt"}
+## Kin with a form of their own in place of their kind's (the Gaunt, a lurker in its ways; the Nykur, a rusher)
+const VARIANT_SCULPT := {"gaunt": "ggaunt", "nykur": "hnykur"}
 const SCULPT_OF := {"rusher": "stalker", "brute": "hauler", "howler": "howler", "lurker": "lurker", "elite": "lion", "idol": "idol"}
 var _act_t := 0.0       ## a form's own act playing out (a howler's scream, a lion's breath, an idol's hand to its face): seconds left
 var _act_total := 1.0

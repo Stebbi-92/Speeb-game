@@ -23,7 +23,9 @@ class_name SculptGreat
 ##   ddraugr  The Draugr: a barrow's warrior risen, broad and swollen in rusted mail, sword in hand, who heaves onto
 ##            his good leg and drags the broken one (see draugr()).
 
-const KEYS := ["aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr"]
+##   hnykur   The Nykur, and hwild, the wild horse: horses on bones of their own (see horse()).
+
+const KEYS := ["aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild"]
 
 
 static func has(k: String) -> bool:
@@ -37,6 +39,7 @@ static func data(k: String) -> Dictionary:
 		"uunseen": return unseen()
 		"ggaunt": return gaunt()
 		"ddraugr": return draugr()
+		"hnykur", "hwild": return horse(k)
 	return {}
 
 
@@ -47,6 +50,7 @@ static func pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, add: Dic
 		"uunseen": return unseen_pose(ph_, g, rot, add)
 		"ggaunt": return gaunt_pose(ph_, g, rot, add)
 		"ddraugr": return draugr_pose(ph_, g, rot, add, hands)
+		"hnykur", "hwild": return horse_pose(d, ph_, g, rot, add)
 	return []
 
 
@@ -736,3 +740,189 @@ static func draugr_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary,
 	hands.append([1, Vector3(0, 0, -.02), Vector3(1, -.5, -.4), true])
 	add["@gun"] = gun
 	return []
+
+
+## Horses, on bones of their own (not the cats'): a deep barrel, a long neck carried high, a long head angled
+## down to a soft muzzle, hocks behind and knees before, a mane and a tail of hair.
+##   hnykur  The Nykur (shipped: "A grey horse by the water, its hooves turned backward. Its bite drags at your
+##           legs"): dapple grey and soaked, black weed wound in its mane and tail and trailing from its jaw, the sea
+##           isles' pale green in its eyes. Its hooves are set on backwards, so every print it leaves walks away
+##           from where it went. It waits with its head low as if drinking, still as a horse carved in stone; then it
+##           comes at a gallop with its neck stretched out, and to strike it rears and comes down on you with its
+##           forehooves, and its long teeth go for your legs.
+##   hwild   The wild horse of the steppe: a bay, dark in the mane, legs and tail, its hooves the right way round.
+##           It grazes, nods its head as it walks and gallops away; cornered, it rears and strikes.
+const HORSES := {
+	"hnykur": {"hide": Color(.66, .68, .7), "dark": Color(.36, .38, .4), "pale": Color(.9, .91, .92), "spots": .55, "eye": Color("3fc4b0"),
+		"back": true, "weed": true, "size": 1.0},
+	"hwild": {"hide": Color(.56, .38, .24), "dark": Color(.16, .11, .08), "pale": Color(.72, .56, .4), "spots": 0.0, "eye": Color("1a120c"), "mane": Color(.3, .24, .2),
+		"back": false, "weed": false, "size": 1.0},
+}
+
+
+static func horse(k: String) -> Dictionary:
+	var L: Dictionary = HORSES[k]
+	var back: bool = L.back
+	var B := [["body", "", Vector3(0, 1.15, 0)], ["pelvis", "body", Vector3(0, 1.2, -.42)], ["spine", "body", Vector3(0, 1.2, .05)],
+		["chest", "spine", Vector3(0, 1.22, .42)], ["neck", "chest", Vector3(0, 1.32, .58)], ["head", "neck", Vector3(0, 1.72, .9)],
+		["jaw", "head", Vector3(0, 1.5, 1.02)], ["tail1", "pelvis", Vector3(0, 1.32, -.74)], ["tail2", "tail1", Vector3(0, 1.18, -.82)],
+		["tail3", "tail2", Vector3(0, .9, -.86)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 12, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	var hair := 2 if L.weed else 9   # the Nykur's mane is wet black weed; a bay's coarse black hair
+	# the barrel, the chest deep before it, the quarters round behind; the withers standing over the shoulders
+	cap.call("spine", Vector3(0, 1.14, -.2), Vector3(0, 1.13, .3), .33, .34)
+	cap.call("body", Vector3(0, 1.0, -.05), Vector3(0, 1.02, .25), .22, .24)   # the belly's round
+	cap.call("chest", Vector3(0, 1.12, .38), Vector3(0, 1.06, .56), .31, .25)
+	cap.call("chest", Vector3(0, 1.38, .26), Vector3(0, 1.43, .4), .1, .09)   # the withers
+	for s in [-1.0, 1.0]:
+		cap.call("pelvis", Vector3(s * .11, 1.2, -.32), Vector3(s * .12, 1.18, -.6), .25, .22)   # the quarters
+		cap.call("chest", Vector3(s * .14, 1.2, .5), Vector3(s * .16, .98, .5), .13, .11)   # the shoulder's muscle
+	cap.call("pelvis", Vector3(0, 1.32, -.4), Vector3(0, 1.3, -.66), .12, .11)   # the croup
+	# the neck: thick at its root, rising and arching to the poll; the crest along its top
+	cap.call("neck", Vector3(0, 1.28, .55), Vector3(0, 1.52, .74), .22, .15)
+	cap.call("neck", Vector3(0, 1.5, .73), Vector3(0, 1.7, .87), .15, .1)
+	cap.call("neck", Vector3(0, 1.48, .66), Vector3(0, 1.72, .84), .09, .07)   # the crest
+	# the head: a broad flat brow, the long face sloping to a soft muzzle, deep round cheeks, the nostrils wide
+	cap.call("head", Vector3(0, 1.74, .9), Vector3(0, 1.7, .96), .1, .1)   # the poll and brow
+	cap.call("head", Vector3(0, 1.7, .97), Vector3(0, 1.43, 1.18), .085, .06)   # the long face
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .05, 1.6, .94), Vector3(s * .045, 1.55, .99), .075, .06)   # the cheek, round
+		cap.call("head", Vector3(s * .085, 1.68, 1.0), Vector3(s * .085, 1.68, 1.0), .03, .03, 2, true)   # the eye in its socket
+		cap.call("head", Vector3(s * .098, 1.68, 1.012), Vector3(s * .098, 1.68, 1.012), .021, .021, 3, true)   # its light
+		cap.call("head", Vector3(s * .045, 1.8, .88), Vector3(s * .05, 1.9, .86), .03, .008)   # the ears, up and pointed
+		cap.call("head", Vector3(s * .035, 1.42, 1.22), Vector3(s * .035, 1.42, 1.22), .022, .022, 2, true)   # the nostrils
+	cap.call("head", Vector3(0, 1.43, 1.17), Vector3(0, 1.4, 1.2), .07, .065)   # the muzzle, soft
+	cap.call("jaw", Vector3(0, 1.48, 1.04), Vector3(0, 1.37, 1.15), .06, .05)   # the lower jaw and lip
+	if back:
+		for t in 5:   # long teeth, too many, bared at the side of the mouth
+			cap.call("jaw", Vector3(-.03 + t * .015, 1.39, 1.18 - absf(t - 2.0) * .015), Vector3(-.03 + t * .015, 1.415, 1.185 - absf(t - 2.0) * .015), .007, .004, 7, true)
+	# the mane: locks along the crest, falling to one side; the forelock between the ears
+	for i in 8:
+		var p := Vector3(0, 1.46, .64).lerp(Vector3(0, 1.74, .86), i / 7.0)
+		var ln := .14 + .08 * fposmod(i * .53, 1.0) + (.08 if L.weed else 0.0)
+		cap.call("neck", p + Vector3(0, .05, -.02), p + Vector3(.05, .03, -.04), .06, .05, hair)   # standing on the crest
+		cap.call("neck", p + Vector3(.04, .03, -.03), p + Vector3(.13, .03 - ln, -.06), .05, .018, hair)   # and falling to the right
+	cap.call("head", Vector3(0, 1.8, .9), Vector3(0, 1.66, 1.0), .03, .008, hair)
+	if L.weed:
+		for i in 3:   # weed trailing from its mouth, wet
+			cap.call("jaw", Vector3(.04 - i * .04, 1.4, 1.15), Vector3(.06 - i * .05, 1.22 - i * .04, 1.16), .012, .004, 2)
+		for i in 6:   # its ribs, showing through the wet coat
+			for sg in [-1.0, 1.0]:
+				var z := .3 - i * .1
+				cap.call("spine", Vector3(sg * .3, 1.22 - .02 * fposmod(i * .7, 1.0), z), Vector3(sg * .31, 1.0, z + .04), .032, .02)
+		for p in [Vector3(.2, 1.15, .1), Vector3(-.22, 1.0, -.25), Vector3(.18, 1.25, -.5)]:   # and clinging to its flanks
+			cap.call("spine" if p.z > -.3 else "pelvis", p, p + Vector3(signf(p.x) * .03, -.18, -.04), .018, .006, 2)
+	# the tail: a short dock, then the hair, long, to the hocks
+	cap.call("tail1", Vector3(0, 1.33, -.7), Vector3(0, 1.2, -.8), .06, .045)
+	for t in 5:
+		var x := (t - 2.0) * .02
+		cap.call("tail2", Vector3(x, 1.2, -.8), Vector3(x * 1.5, .92, -.85), .05, .045, hair)
+		cap.call("tail3", Vector3(x * 1.5, .92, -.85), Vector3(x * 2.5, .5 - .08 * fposmod(t * .6, 1.0), -.86), .045, .015, hair)
+	# the legs: long cannons, hocks behind, knees before; hooves (the Nykur's set on backwards)
+	var legs := []
+	var hz := -1.0 if back else 1.0   # which way the hoof's toe points
+	for s in [-1.0, 1.0]:
+		var Sd := "L" if s < 0 else "R"
+		var hip := Vector3(s * .15, 1.18, -.48)
+		var stifle := Vector3(s * .2, .86, -.3)
+		var hock := Vector3(s * .16, .52, -.62)
+		var htoe := Vector3(s * .16, .02, -.56 + hz * .06)
+		B.append(["thigh" + Sd, "pelvis", hip])
+		B.append(["shin" + Sd, "thigh" + Sd, stifle])
+		B.append(["meta" + Sd, "shin" + Sd, hock])
+		cap.call("thigh" + Sd, hip, stifle, .19, .13)
+		cap.call("shin" + Sd, stifle, hock, .12, .065)   # the gaskin, down to the hock
+		cap.call("shin" + Sd, hock + Vector3(0, .02, -.02), hock + Vector3(0, .02, -.02), .055, .055)   # the hock's point
+		var fet := Vector3(s * .16, .12, -.58)
+		cap.call("meta" + Sd, hock, fet, .052, .046)   # the cannon
+		cap.call("meta" + Sd, fet, fet, .048, .048)   # the fetlock
+		cap.call("meta" + Sd, fet, fet + Vector3(0, -.06, hz * .04), .038, .036)   # the pastern
+		cap.call("meta" + Sd, fet + Vector3(0, -.06, hz * .04), Vector3(fet.x, .012, fet.z + hz * .08), .055, .062, 10, true)   # the hoof
+		cap.call("meta" + Sd, fet + Vector3(0, .02, -hz * .03), fet + Vector3(0, -.06, -hz * .05), .04, .02, hair)   # feathers at the fetlock
+		legs.append({"chain": ["thigh" + Sd, "shin" + Sd, "meta" + Sd], "home": Vector2(htoe.x, htoe.z), "up": hock - htoe,
+			"pole": Vector3(0, 0, 1), "lift": .2, "end": htoe})
+		var sh := Vector3(s * .16, 1.22, .55)
+		var el := Vector3(s * .19, .88, .42)
+		var kn := Vector3(s * .16, .5, .5)
+		var ftoe := Vector3(s * .16, .02, .54 + hz * .06)
+		B.append(["arm" + Sd, "chest", sh])
+		B.append(["fore" + Sd, "arm" + Sd, el])
+		B.append(["hand" + Sd, "fore" + Sd, kn])
+		cap.call("arm" + Sd, sh, el, .14, .1)
+		cap.call("fore" + Sd, el, kn, .095, .058)   # the forearm
+		cap.call("fore" + Sd, kn, kn, .05, .05)   # the knee
+		var ff := Vector3(s * .16, .12, .5)
+		cap.call("hand" + Sd, kn, ff, .05, .044)
+		cap.call("hand" + Sd, ff, ff, .046, .046)
+		cap.call("hand" + Sd, ff, ff + Vector3(0, -.06, hz * .04), .036, .034)
+		cap.call("hand" + Sd, ff + Vector3(0, -.06, hz * .04), Vector3(ff.x, .012, ff.z + hz * .08), .055, .062, 10, true)
+		cap.call("hand" + Sd, ff + Vector3(0, .02, -hz * .03), ff + Vector3(0, -.06, -hz * .05), .04, .02, hair)
+		legs.append({"chain": ["arm" + Sd, "fore" + Sd, "hand" + Sd], "home": Vector2(ftoe.x, ftoe.z), "up": kn - ftoe,
+			"pole": Vector3(0, -.2, -1), "lift": .22, "end": ftoe})
+	return {"key": k, "graze": not back, "warn": L.eye, "hide": L.hide, "cloth": L.get("mane", Color(1, 1, 1)), "fur": {"dark": L.dark, "pale": L.pale, "spots": L.spots, "rings": 0.0, "tail_z": -.8},
+		"size": L.size, "grain": .9, "cell": .02, "k": .038, "sigma": .028, "bones": B, "caps": C, "legs": legs,
+		"tall": 1.9, "run_at": 3.6 if back else 4.5,
+		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 4.0, "duty": .6, "off": [0, .5, .25, .75]},
+			"walk": {"v": 1.7, "f": .85, "duty": .65, "off": [0, .25, .5, .75]},   # four beats: hind, fore, hind, fore
+			"run": {"v": 9.0, "f": 1.7, "duty": .38, "off": [0, .12, .5, .62]},   # the gallop
+			"strike": {"v": 0.0, "f": 1.0 / 1.2, "duty": 1.0, "off": [0, 0, 0, 0]}}}
+
+
+## The horse's head nods with each step and pumps at the gallop; the tail swings. The Nykur stands with its head
+## down as if drinking, and does not move; to strike it rears and comes down with its forehooves, teeth bared.
+static func horse_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	var sm := SculptForm._sm
+	var back: bool = d.key == "hnykur"
+	var feet := []
+	match g:
+		"stand" when back:
+			# head down to the water, still as a carving; only the water running off it, and its ears
+			add["chest"] = Vector3(0, .004 * sin(a * 2.0), 0)
+			rot["neck"] = Vector3(.95, 0, 0)
+			rot["head"] = Vector3(.25 + .03 * sin(a * 9.0) * sm.call(.6, .65, ph_) * (1.0 - sm.call(.65, .7, ph_)), 0, 0)
+			rot["jaw"] = Vector3(.05, 0, 0)
+		"stand" when d.get("graze", false):
+			var dn: float = sm.call(.05, .2, ph_) * (1.0 - sm.call(.55, .7, ph_))
+			add["chest"] = Vector3(0, .006 * sin(a * 2.0) - .03 * dn, 0)
+			rot["neck"] = Vector3(.15 + 1.05 * dn, .2 * sin(a) * (1.0 - dn), 0)
+			rot["head"] = Vector3(.3 * dn, .1 * sin(a + .6) * (1.0 - dn), 0)
+			rot["jaw"] = Vector3(.04 + .05 * sin(a * 12.0) * dn, 0, .04 * sin(a * 6.0) * dn)   # cropping the grass
+		"walk":
+			add["body"] = Vector3(0, -.015 * cos(a * 4.0) - .01, 0)
+			rot["body"] = Vector3(0, 0, .02 * sin(a))
+			rot["chest"] = Vector3(0, .05 * sin(a), 0)
+			rot["pelvis"] = Vector3(0, -.05 * sin(a), 0)
+			rot["neck"] = Vector3(.12 + .08 * sin(a * 2.0), .04 * sin(a), 0)   # the nod with each step
+			rot["head"] = Vector3(-.05 * sin(a * 2.0), 0, 0)
+		"run":
+			# the gallop: the back gathering and stretching, the neck pumping out and down with each stride
+			var fl := sin(a + .4)
+			add["body"] = Vector3(0, .06 * sin(a + 1.0) - .03, 0)
+			rot["spine"] = Vector3(.08 * fl, 0, 0)
+			rot["chest"] = Vector3(-.06 * fl, 0, 0)
+			rot["pelvis"] = Vector3(-.1 * fl, 0, 0)
+			rot["neck"] = Vector3((.5 if back else .35) + .18 * fl, 0, 0)   # (the Nykur's stretched out low before it)
+			rot["head"] = Vector3(-.2 - .1 * fl, 0, 0)
+			rot["jaw"] = Vector3(.25 if back else .03, 0, 0)
+		"strike":
+			# it rears, its forehooves striking the air, and comes down with them; the Nykur's teeth go for the legs
+			var up: float = sm.call(0.0, .35, ph_) * (1.0 - sm.call(.5, .65, ph_))
+			var bite: float = sm.call(.6, .72, ph_) * (1.0 - sm.call(.85, 1.0, ph_)) * (1.0 if back else 0.0)
+			rot["body"] = Vector3(-.75 * up + .12 * bite, 0, 0)
+			add["body"] = Vector3(0, .32 * up - .05 * bite, -.15 * up + .15 * bite)
+			rot["neck"] = Vector3(-.3 * up + .9 * bite, 0, 0)
+			rot["head"] = Vector3(.2 * up + .2 * bite, 0, 0)
+			rot["jaw"] = Vector3(.05 + .3 * up + .45 * bite, 0, 0)
+			var paw := sin(ph_ * TAU * 3.0)
+			var lf := up * (.75 + .12 * paw)
+			var lr := up * (.75 - .12 * paw)
+			feet = [[0, 0], [-.2 * up + .1 * paw * up, lf], [0, 0], [-.2 * up - .1 * paw * up, lr]]
+	var sway := .08 if g == "run" else (.35 if g == "stand" and not back else .15)
+	var lift := (.5 if g == "run" else (.15 if g == "walk" else 0.0))
+	for t in 3:
+		var tn: String = ["tail1", "tail2", "tail3"][t]
+		rot[tn] = Vector3(-lift * (1.0 if t == 0 else .3) + .04 * sin(a * 2.0 - t), sway * sin(a * (3.0 if g == "stand" else 1.0) - t * .9), 0)
+	return feet
