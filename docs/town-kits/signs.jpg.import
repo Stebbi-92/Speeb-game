@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cws5a2vwp7luj"
-path="res://.godot/imported/horror_monster_3.png-100f42c58a34656ba0c2b086a910d89e.ctex"
+uid="uid://cv1wkrbbqneut"
+path="res://.godot/imported/signs.jpg-b2aa883311cd61fff65f2b5a45190e59.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "ec3500e7383aa6cf375cd435ccca224a"
 }
 
 [deps]
 
-source_file="res://assets/models/foes/horror_monster/horror_monster_3.png"
-dest_files=["res://.godot/imported/horror_monster_3.png-100f42c58a34656ba0c2b086a910d89e.ctex"]
+source_file="res://docs/town-kits/signs.jpg"
+dest_files=["res://.godot/imported/signs.jpg-b2aa883311cd61fff65f2b5a45190e59.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

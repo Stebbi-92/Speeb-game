@@ -50,7 +50,7 @@ func _init() -> void:
 	var kind := OS.get_environment("KIND")
 	if kind == "":
 		kind = "stalker"
-	H = float({"hauler": 2.0, "crawler": 1.25, "howler": 1.8, "lurker": 1.1, "lion": 1.9, "idol": 1.8, "choir": .7, "mote": .25, "mite": .25, "ugun": 1.8, "ublade": 1.8, "ubrute": 2.1, "umark": 1.8, "uflame": 1.8, "hhollow": 1.7, "hdrowned": 1.7, "hcolossus": 2.8, "sbones": 1.75, "srifle": 1.75, "udeacon": 1.8, "uwarden": 2.3, "uknight": 2.2, "uvigil": 1.8, "ewisp": .8, "utunnel": 1.8, "ucoat": 1.8, "klynx": .9, "kdune": .7, "klens": .9, "kfox": .6, "kwolf": .95, "kdog": .8, "kgoat": 1.3, "kkid": 1.1, "kmusk": 1.3, "kibex": 1.5, "ksaiga": 1.0, "kshgoat": 1.2, "aweaver": 2.2, "gharrow": 2.4, "uunseen": 2.5}.get(kind, 1.0))
+	H = float({"hauler": 2.0, "crawler": 1.25, "howler": 1.8, "lurker": 1.1, "lion": 1.9, "idol": 1.8, "choir": .7, "mote": .25, "mite": .25, "ugun": 1.8, "ublade": 1.8, "ubrute": 2.1, "umark": 1.8, "uflame": 1.8, "hhollow": 1.7, "hdrowned": 1.7, "hcolossus": 2.8, "sbones": 1.75, "srifle": 1.75, "udeacon": 1.8, "uwarden": 2.3, "uknight": 2.2, "uvigil": 1.8, "ewisp": .8, "utunnel": 1.8, "ucoat": 1.8, "klynx": .9, "kdune": .7, "klens": .9, "kfox": .6, "kwolf": .95, "kdog": .8, "kgoat": 1.3, "kkid": 1.1, "kmusk": 1.3, "kibex": 1.5, "ksaiga": 1.0, "kshgoat": 1.2, "aweaver": 2.2, "gharrow": 2.4, "uunseen": 2.5, "ggaunt": 2.0}.get(kind, 1.0))
 	for i in 5:
 		var f := SculptForm.new()
 		w.add_child(f)

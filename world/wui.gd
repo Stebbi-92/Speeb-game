@@ -2102,6 +2102,8 @@ func _gun_measures(g: String, parts: Array) -> Array:
 	var acc := clampf(1.0 - aimed / 0.03, 0.0, 1.0) * 100.0
 	var holds := Arms.mag_with(g, parts, md)
 	var mv := Calibres.speed(g, parts)   # the round's real speed from this barrel (rockets and flame: none)
+	if Calibres.has(g):
+		dmg *= Calibres.energy_k(g, mv)   # a longer barrel's faster round hits harder, a sawn one's softer
 	var out: Array = [
 		["Harm", dmg * pel, "%d%s" % [int(round(dmg)), " × %d" % pel if pel > 1 else ""], dmg * pel / 150.0, true],
 		["Shots a second", 1.0 / float(sp.rate), "%.1f" % (1.0 / float(sp.rate)), (1.0 / float(sp.rate)) / 12.0, true],

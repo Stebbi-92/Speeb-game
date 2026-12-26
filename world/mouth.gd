@@ -216,7 +216,7 @@ func _gallow_shot() -> void:
 		return
 	var from: Vector3 = _folk_spots()[randi() % FOLK] + Vector3(0, 1.5, 0)
 	LesserSpeeb.harm_kind = "bullet"
-	best.hurt(SHOT_HARM * float(Wasteland.TIER_HP[w.tier_at(b) - 1]), (best.global_position - from).normalized())
+	best.hurt(LesserSpeeb.HP_K * SHOT_HARM * float(Wasteland.TIER_HP[w.tier_at(b) - 1]), (best.global_position - from).normalized())
 	LesserSpeeb.harm_kind = ""
 	w.shared("_w_gallow_shot", [from, best.global_position + Vector3(0, 1.0, 0)])
 
