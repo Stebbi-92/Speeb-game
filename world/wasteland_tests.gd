@@ -19205,10 +19205,13 @@ func debug_sculptform() -> void:
 	if foe == "stranger":
 		for e in near + far:
 			e._talk = 3   # (the man in the coat, already drawn: by day he would only walk off)
+	if foe in ["unseen", "harrow"]:
+		player.yaw += PI   # (it comes only when you look away)
+		player.rotation.y = player.yaw
 	var built := near.all(func(e): return _form_of(e) != null and _form_of(e).mesh.mesh != null and _form_of(e).mesh.skin != null)
 	# Watch one walk in: each foot that stays down stays put in the world, and is on the ground
 	var e0: LesserSpeeb = near[0]
-	if e0._fb:
+	if e0._fb or foe in ["unseen", "harrow"]:
 		e0.mind = "hunt"   # (the Unlit keep calm until they see you; this one comes on)
 	var drift := 0.0
 	var worst_h := 0.0
@@ -19522,7 +19525,7 @@ func debug_formhits() -> void:
 	_debug_open()
 	await get_tree().create_timer(0.5).timeout
 	var kinds := ["rusher", "brute", "howler", "lurker", "elite", "idol", "spider", "unlit_gun", "unlit_brute", "deacon", "warden",
-		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit", "ash_weaver"]
+		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit", "ash_weaver", "harrow", "unseen"]
 	var missed := []
 	var n := 0
 	for k in kinds:
@@ -19540,14 +19543,22 @@ func debug_formhits() -> void:
 			continue
 		var bb: AABB = f.global_transform * f.mesh.get_aabb()
 		var c := bb.get_center()
-		for at in [Vector3(c.x, bb.position.y + bb.size.y * 0.55, c.z), Vector3(c.x, bb.position.y + bb.size.y * 0.85, c.z)]:
+		f.tick(1.0 / 60.0)   # (posed where it stands, in the world, as the next frame of play would)
+		var hd: Vector3 = f.head_at()   # (its head, and its trunk: its mesh's bounds are its rest pose's, not its own)
+		var tr := hd
+		for bn in ["chest", "spine", "body"]:
+			var bi := f.skel.find_bone(bn)
+			if bi >= 0:
+				tr = f.skel.global_transform * f.skel.get_bone_global_pose(bi).origin
+				break
+		for at in [tr, hd]:
 			var from: Vector3 = at + (player.global_position - at).normalized() * 6.0
 			from.y = at.y
 			var q := PhysicsRayQueryParameters3D.create(from, at + (at - from).normalized() * 0.5, 2)
 			var hit := get_world_3d().direct_space_state.intersect_ray(q)
 			n += 1
 			if hit.is_empty() or hit.collider != e:
-				missed.append("%s@%.1f" % [k, at.y - bb.position.y])
+				missed.append("%s@%.1f" % [k, hd.y - at.y])
 		e.queue_free()
 		await get_tree().physics_frame
 	print("FORMHITS tried=%d missed=%s" % [n, ",".join(missed) if missed.size() > 0 else "none"])
