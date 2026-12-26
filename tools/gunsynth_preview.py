@@ -22,12 +22,27 @@ GAME_FILE = {"pistol": "pistol45_1", "pistol9": "pistol9_1", "smg": "smg_1", "re
 	"minigun": "minigun_1", "sniper": "sniper_1"}
 
 
-def emit(name, group, title, p, info, gain_db=0.0, note=""):
-	x = G.to_digital(p * 10 ** (gain_db / 20))
+def emit(name, group, title, p, info, gain_db=0.0, note="", mode="ear", post=None):
+	"""Writes a clip. mode "ear": as the ear hears it (G.ear_compress); "true": pressure as it is, only the
+	limiter between. gain_db lifts far clips after that, so they can be heard at all."""
+	st = info.get("_stereo") if np.ndim(p) == 1 else p
+	if st is None:
+		st = np.stack([p, p])
+	if mode == "ear":
+		x = G.ear_compress(st) * 10 ** (gain_db / 20)
+		fs = G.FS_EAR
+	else:
+		x = st * 10 ** (gain_db / 20)
+		fs = G.FS_TRUE
+	if post is not None:
+		x = post(x)
+	x, lim = G.to_digital(x, fs)
 	G.save(x, os.path.join(OUT, name + ".mp3"))
-	clean = {k: (float(v) if isinstance(v, (np.floating,)) else v) for k, v in info.items()}
+	clean = {k: (float(v) if isinstance(v, (np.floating,)) else v) for k, v in info.items() if not k.startswith("_")}
+	clean["limit_db"] = round(lim, 1)
+	clean["mode"] = mode
 	clips.append({"file": name + ".mp3", "group": group, "title": title, "info": clean, "gain_db": gain_db, "note": note})
-	print(name, clean.get("peak_db"))
+	print(name, clean.get("peak_db"), lim)
 
 
 def game(name, group, title, file, note):
@@ -45,6 +60,8 @@ def game(name, group, title, file, note):
 for g in NAMES:
 	p, info, row = G.render(g, place_kind="open", dur=2.2, seed=3)
 	emit("cal_" + g, "calibres", NAMES[g], p, info)
+	emit("true_" + g, "calibres", NAMES[g] + ": pressure as it is", p, info, mode="true",
+		note="No ear stage: the pressure on the same scale as every other clip, with only the limiter over the peak")
 	game("game_" + g, "calibres", NAMES[g] + ": the game's recording now", GAME_FILE[g], "Today's in-game shot, normalised")
 
 # 2. Barrel lengths: Sawn, stock, Long
@@ -111,34 +128,37 @@ amb_pa_rms = G.pa(52.0)   # a quiet morning, about 52 dB
 
 def with_ears(gun, place, prot_key, dur=4.0, ring=False):
 	n = int(G.SR * dur)
-	a = np.resize(amb, n)
+	a1 = np.resize(amb, n)
+	a = np.stack([a1, np.roll(a1, int(G.SR * 1.3))])
 	a = a / (np.sqrt(np.mean(a ** 2)) + 1e-12) * amb_pa_rms
-	shot, info, row = G.render(gun, place_kind=place, dur=dur, shots=[0.8], seed=10)
-	shot = shot[:n]
-	lift = 10 ** (66 / 20)   # the birds lifted 66 dB, to be heard beside a shot at all
+	_, info, row = G.render(gun, place_kind=place, dur=dur, shots=[0.8], seed=10)
+	shot = info["_stereo"][:, :n]
+	lift = 10 ** (52 / 20)   # the birds lifted, to be heard beside a shot at all
 	prot = G.PROTECTION.get(prot_key) if prot_key else None
 	if prot is None:
 		ear_shot, ear_amb = shot, a
 	else:
 		ear_shot, ear_amb = G.through_protection(shot, prot), G.through_protection(a, prot)
-	out = ear_shot + ear_amb * lift
+	heard = G.ear_compress(ear_shot)
+	world = ear_amb * lift
 	if prot is not None and "mic" in prot:
-		line, g = G.mic_path(shot + a, prot["mic"])
-		amb_line = G.hp(G.lp(a, prot["mic"]["hi"]), prot["mic"]["lo"]) * 10 ** (prot["mic"]["gain_db"] / 20) * g
-		shot_line = line - G.hp(G.lp(a, prot["mic"]["hi"]), prot["mic"]["lo"]) * 10 ** (prot["mic"]["gain_db"] / 20) * g
-		# the line's own hiss
+		mic = prot["mic"]
+		line, g = G.mic_path(shot + a, mic)
+		band = np.stack([G.hp(G.lp(c, mic["hi"]), mic["lo"]) for c in a]) * 10 ** (mic["gain_db"] / 20) * g
+		shot_line = line - band
 		rng = np.random.default_rng(2)
-		hiss = G.hp(G.lp(rng.standard_normal(n), 7000), 300) * G.pa(28) * g
-		out = ear_shot + shot_line + (amb_line + hiss) * lift
+		hiss = np.stack([G.hp(G.lp(rng.standard_normal(n), 7000), 300) for _ in range(2)]) * G.pa(28) * g
+		heard = G.ear_compress(ear_shot + shot_line)
+		world = (band + hiss) * lift
 	info["peak_db"] = round(G.spl(ear_shot), 1)
+	out = heard + world
 	if ring:
 		# bare ears after a shot this loud: dull and ringing for a while (as the game plays it)
 		t = np.arange(n) / G.SR
 		k = np.clip((t - 0.82) / 0.02, 0, 1) * np.exp(-np.maximum(t - 0.82, 0) / 6.0)
-		dull = G.lp(ear_amb, 1500) * lift
-		out = ear_shot + ear_amb * lift * (1 - k) + dull * k * 0.4
-		tone = np.sin(2 * np.pi * 5000 * t) * k * G.pa(155) * 10 ** (-46 / 20)
-		out = out + tone
+		dull = np.stack([G.lp(c, 1500) for c in ear_amb]) * lift
+		out = heard + world * (1 - k) + dull * k * 0.4
+		out = out + np.sin(2 * np.pi * 5000 * t) * k * G.pa(G.FS_EAR) * 10 ** (-40 / 20)
 	return out, info
 
 
@@ -147,9 +167,36 @@ for place in ["open", "wood_room"]:
 	for key, lab in [(None, "bare ears"), ("cotton", "Cotton Plugs"), ("foam", "Earplugs (foam, deep fit)"), ("muffs", "Earmuffs"),
 			("electronic", "Electronic Earmuffs"), ("double", "Earplugs under Earmuffs")]:
 		p, info = with_ears("machine_gun", place, key, ring=(key is None))
+		x, lim = G.to_digital(p, G.FS_EAR)
+		G.save(x, os.path.join(OUT, "ears_%s_%s.mp3" % (place, key or "bare")))
+		clips.append({"file": "ears_%s_%s.mp3" % (place, key or "bare"), "group": "ears", "title": "HK416 %s, %s" % (where, lab),
+			"info": {"peak_db": info["peak_db"]}, "gain_db": 0, "note": "The birds are lifted 52 dB so they can be heard at all; the shot is as the ear hears it" + (
+				". The ringing after is the game's own" if key is None else "")})
+		continue
 		emit("ears_%s_%s" % (place, key or "bare"), "ears", "HK416 %s, %s" % (where, lab), p, info,
 			note="The birds are lifted 66 dB so they can be heard at all; the shot is at its true level" + (
 				". The ringing after is the game's own" if key is None else ""))
+
+# 8. The mechanisms: each self-loader's cycle, suppressed so it can be heard, and alone
+import gunmech
+for g in ["pistol", "smg", "machine_gun", "carbine", "autoshotgun"]:
+	p, info, row = G.render(g, device="suppressor", place_kind="open", dur=1.6, seed=11)
+	emit("act_%s_supp" % g, "actions", NAMES[g] + ", suppressed: the action through the can's shot", p, info)
+	mech, _ = gunmech.mechanism(g, np.random.default_rng(12), "grass")
+	m = mech * G.pa(max(e for _, _, e in row["action"]))
+	m2 = G.pan(np.r_[np.zeros(int(G.SR * 0.05)), m, np.zeros(int(G.SR * 0.3))], 50.0)
+	emit("act_%s_alone" % g, "actions", NAMES[g] + ": the action alone, by the cheek", m2, {"peak_db": round(G.spl(m), 1)}, gain_db=12,
+		note="The mechanism with no shot, lifted 12 dB")
+p, info, row = G.render("machine_gun", device="suppressor", place_kind="concrete_room", dur=2.2, seed=13)
+emit("act_mg_concrete", "actions", "HK416 suppressed in a concrete room: the brass rings on the floor after", p, info)
+
+# 9. Small speakers: the low end a laptop or phone cannot play, given back as its harmonics
+for g in ["shotgun", "sniper", "machine_gun"]:
+	p, info, row = G.render(g, place_kind="open", dur=1.8, seed=3)
+	emit("spk_%s_cut" % g, "speakers", NAMES[g] + ": on small speakers (nothing under 150 Hz)", p, info,
+		post=lambda x: np.stack([G.hp(c, 150.0, 4) for c in x]))
+	emit("spk_%s_vb" % g, "speakers", NAMES[g] + ": small speakers, with the lows given back as harmonics", p, info,
+		post=lambda x: np.stack([G.hp(c, 150.0, 4) for c in G.virtual_bass(x)]))
 
 json.dump(clips, open(os.path.join(OUT, "clips.json"), "w"), indent=1)
 print(len(clips), "clips")
