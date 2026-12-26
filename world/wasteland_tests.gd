@@ -11488,7 +11488,7 @@ func debug_festivals() -> void:
 	_w_dawn(day)
 	festivals.host_tick(1.0)
 	var not_yet: bool = festivals.cur.is_empty()
-	var ok := {"announced": true, "valid": true, "whatnow": true, "marked": true, "scene": true, "folk": true, "cleared": true, "rotation": true, "paid": true, "once": true, "card": true}
+	var ok := {"announced": true, "valid": true, "whatnow": true, "marked": true, "scene": true, "folk": true, "cleared": true, "rotation": true, "paid": true, "once": true, "card": true, "keeper": true}
 	var rewards := {}
 	for turn in 4:
 		var eve: int = WWeather.SEASON_DAYS * (turn + 1)
@@ -11536,6 +11536,18 @@ func debug_festivals() -> void:
 		ok.folk = ok.folk and sc != null and sc.get_children().filter(func(n): return n is WTownsfolk).size() == 4
 		strip.call()
 		var gp: String = WFestivals.giver(host)
+		var kp0: Vector3 = festivals._moved.get("pos", people[gp].pos)
+		# The keeper stands by the fire for the day, and the gathered folk send one to them by name
+		var kp: Vector3 = people[gp].pos
+		ok.keeper = ok.keeper and Vector2(kp.x, kp.z).distance_to(WPlaces.spos(host)) < 6.0 and festivals.goal(player.global_position).at == kp
+		var fk: Array = sc.get_children().filter(func(n): return n is WTownsfolk) if sc != null else []
+		ok.keeper = ok.keeper and not fk.is_empty() and (fk[0] as WTownsfolk).on_talk.is_valid() and str((fk[0] as WTownsfolk).on_talk.call()).contains(str(WPlaces.PEOPLE[gp].name))
+		# The day's one thing is pinned at the top of the keeper's talk, never folded away
+		if kind == 1:
+			ui.open_dialogue(gp)
+			await get_tree().process_frame
+			ok.keeper = ok.keeper and ui.talk_lines().any(func(l): return str(l[0]) == "I will run the posts.")
+			ui.close_all()
 		var rep0 := int(rep.get(host, 0))
 		var reps0 := {}
 		for k in keep:
@@ -11595,9 +11607,44 @@ func debug_festivals() -> void:
 		festivals.local_tick(0.6)
 		await get_tree().process_frame
 		var gone: bool = festivals._scene == null and bool(festivals.cur.over) and not festivals.active()
+		gone = gone and people[gp].pos == kp0 and festivals._moved.is_empty()
 		if kind == 2:
 			gone = gone and get_children().filter(func(n): return n is CPUParticles3D).size() > parts0
 		ok.cleared = ok.cleared and gone
+	# Every town: its keeper comes to the fire on the day, offers the games there, and goes back at dusk
+	var save_fest: Dictionary = festivals.to_data()
+	var towns_ok: Array = []
+	var towns_bad: Array = []
+	day = WWeather.SEASON_DAYS * 6 + 1
+	clock = 12.0
+	_w_dawn(day)
+	for k in WPlaces.SETTLEMENTS:
+		var gp: String = WFestivals.giver(k)
+		if gp == "" or not people.has(gp):
+			towns_bad.append(k + ":none")
+			continue
+		var home: Vector3 = people[gp].pos
+		festivals.cur = {"day": day, "town": k, "kind": 1, "done": [], "runs": {}, "paid": false, "over": false, "lanterns": 0}
+		player.place(gpos(WPlaces.spos(k)) + Vector3(0, 0.5, 14), 0.0)
+		festivals._scene_t = 0.0
+		festivals.local_tick(0.6)
+		var kp: Vector3 = people[gp].pos
+		var near: bool = Vector2(kp.x, kp.z).distance_to(WPlaces.spos(k)) < 6.0
+		var offers: bool = festivals.talk_options(gp).any(func(o): return str(o[0]) == "I will run the posts.")
+		festivals.cur.over = true
+		festivals._scene_t = 0.0
+		festivals.local_tick(0.6)
+		var back: bool = people[gp].pos == home
+		if near and offers and back:
+			towns_ok.append(k)
+		else:
+			towns_bad.append("%s:near=%s,offers=%s,back=%s" % [k, near, offers, back])
+	festivals.from_data(save_fest)
+	clock = weather.dusk() + 0.2
+	_w_nightfall(day)
+	ok.towns = towns_bad.is_empty()
+	print("FESTIVALS towns ok=%d/%d bad=%s" % [towns_ok.size(), WPlaces.SETTLEMENTS.size(), towns_bad])
+	day = WWeather.SEASON_DAYS * 4 + 1
 	# The record and the journal
 	var kept_n: int = festivals.kept_count()
 	var record: bool = festivals.record(hosts[0]).begins_with("Kept here: ") and festivals.panel_lines(hosts[0]).any(func(l): return str(l[0]).begins_with("Kept here: "))
@@ -11636,6 +11683,7 @@ func debug_festivals() -> void:
 	print("FESTIVALS %s" % " ".join(bits))
 	print("FESTIVALS not_yet=%s announced=%s valid=%s rotation=%s hosts=%s whatnow=%s marked=%s scene=%s folk=%s cleared=%s" % [not_yet, ok.announced, ok.valid, ok.rotation, ",".join(hosts), ok.whatnow, ok.marked, ok.scene, ok.folk, ok.cleared])
 	print("FESTIVALS paid=%s once=%s card=%s kept_n=%d record=%s journal=%s kept=%s old=%s fallback=%s" % [ok.paid, ok.once, ok.card, kept_n, record, journal, kept, old, fallback])
+	print("FESTIVALS keeper=%s towns=%s" % [ok.keeper, ok.towns])
 	print("FESTIVALS all=%s" % all_ok)
 	get_tree().quit()
 
