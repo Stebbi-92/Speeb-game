@@ -1664,14 +1664,14 @@ static func through_body(space: PhysicsDirectSpaceState3D, at: Vector3, dir: Vec
 	var co := body as CollisionObject3D
 	var ex: Array[RID] = []
 	for i in 4:
-		var q := PhysicsRayQueryParameters3D.create(at + dir * (depth + 0.02), at + dir * 0.005, maxi(co.collision_layer, 1))
+		var q := PhysicsRayQueryParameters3D.create(at + dir * (depth + 0.02), at + dir * 0.005, maxi(co.collision_layer, 1) | SculptForm.HIT_LAYER)
 		q.hit_back_faces = false
 		q.hit_from_inside = false
 		q.exclude = ex
 		var r := space.intersect_ray(q)
 		if r.is_empty():
 			return {}   # its far side is beyond reach: the round stays in
-		if r.collider == body:
+		if SculptForm.foe_of(r.collider) == body:
 			var thick := at.distance_to(r.position)
 			if thick > depth:
 				return {}
@@ -2399,7 +2399,7 @@ func _try_fire() -> void:
 				if float(s.range) > gone:
 					_loose(s, origin, dir, at, float(s.range) - gone, dmg_m, pen, v, flesh, passed)   # (its speed carries what it lost)
 				break
-			var q := PhysicsRayQueryParameters3D.create(at, origin + dir * near, 1 | 2)
+			var q := PhysicsRayQueryParameters3D.create(at, origin + dir * near, 1 | 2 | SculptForm.HIT_LAYER)
 			q.exclude = ex
 			q.collide_with_areas = false
 			var r := space.intersect_ray(q)
@@ -2410,7 +2410,7 @@ func _try_fire() -> void:
 					else:
 						_loose(s, origin, dir, origin + dir * near, float(s.range) - near, dmg_m, pen, v, flesh, passed)
 				break
-			var target = r.collider
+			var target = SculptForm.foe_of(r.collider)   # (a drawn body's hit part is its foe)
 			if not (target and target.has_method("hurt")):
 				# Struck cover: at a shallow angle it may glance off; else a round with force enough goes
 				# through thin timber once, and on, weaker
@@ -2457,7 +2457,7 @@ func _try_fire() -> void:
 			flesh -= float(tb.thick)
 			kept *= float(tb.k)
 			at = tb.out
-			ex.append((target as CollisionObject3D).get_rid())
+			ex.append_array(SculptForm.rids_of(target))
 			passed.append(target)
 	if not hits.is_empty():
 		lvl.hits += 1
@@ -2765,11 +2765,12 @@ func _melee_hit(m: Dictionary, heavy := false, blade := true) -> void:
 	if sk:
 		m = m.duplicate()
 		m.dmg = float(m.dmg) * float(sk.use_bonus("blade").dmg)
-	var q := PhysicsRayQueryParameters3D.create(origin, origin + fwd * float(m.reach), 1 | 2)
+	var q := PhysicsRayQueryParameters3D.create(origin, origin + fwd * float(m.reach), 1 | 2 | SculptForm.HIT_LAYER)
 	q.exclude = [player.get_rid()]
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
-	if not r.is_empty() and r.collider is Node and r.collider.has_method("hurt"):
-		hits[r.collider] = float(m.dmg) * damage_mult * _back_bonus(m, r.collider)
+	var struck = SculptForm.foe_of(r.collider) if not r.is_empty() else null
+	if struck is Node and struck.has_method("hurt"):
+		hits[struck] = float(m.dmg) * damage_mult * _back_bonus(m, struck)
 	# A wide swing sweeps more of what stands before you
 	var arc := float(m.get("arc", 0.6)) - (0.1 if heavy else 0.0)
 	for e in lvl.get("enemies") if lvl.get("enemies") != null else []:
@@ -5065,13 +5066,13 @@ class Slug extends Node3D:
 		if vel.length() < 40.0:
 			queue_free()   # spent
 			return
-		var q := PhysicsRayQueryParameters3D.create(from, from + dir * step, 1 | 2)
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * step, 1 | 2 | SculptForm.HIT_LAYER)
 		var ex: Array[RID] = []
 		if shooter and is_instance_valid(shooter) and shooter is CollisionObject3D:
 			ex.append((shooter as CollisionObject3D).get_rid())
 		for p in passed:
 			if is_instance_valid(p) and p is CollisionObject3D:
-				ex.append((p as CollisionObject3D).get_rid())
+				ex.append_array(SculptForm.rids_of(p))
 		q.exclude = ex
 		var r := get_world_3d().direct_space_state.intersect_ray(q)
 		if r.is_empty():
@@ -5109,7 +5110,7 @@ class Slug extends Node3D:
 		return on
 
 	func _land(r: Dictionary) -> void:
-		var target = r.collider
+		var target = SculptForm.foe_of(r.collider)
 		var lvl := get_parent()
 		var v := vel.length()
 		var foe: bool = target is LesserSpeeb

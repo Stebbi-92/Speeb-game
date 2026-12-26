@@ -25,7 +25,8 @@ var posed := 0               ## (testing aid) how many times it has been posed
 var _turn := 0
 var aiming := false          ## (people) its weapon raised to fire, standing
 var stowed := false          ## (people) its weapon put away (the man in the coat, his gun under his coat)
-var _hit_shapes := []        ## [shape, bone, from, to] in its own rest space: where shots land, following the pose
+var _hit_turn := 0
+var _hit_shapes := []        ## [hit part (a body on HIT_LAYER), bone, from, to] in its own rest space: where shots land, following the pose
 var _hit_body: Node3D
 var held := false            ## held where it stands, posed no further (the Unseen, watched)
 var _jerk_t := 0.0           ## (a form that moves a frame at a time, its data's "jerk" a second: the Harrow) time to its next
@@ -1188,12 +1189,48 @@ static func hits(k: String, clear := .12, most := 10) -> Array:
 	return out
 
 
-## Gives body (the foe's or the beast's own) a shape about each of form's soft parts (hits), where the form stands.
+## Where shots land on drawn bodies (0.45.1): the soft parts' capsules are on a moving body of their own on this
+## layer, mask nothing, a child of the foe's (or the beast's) body. On the foe's own body they cost every move it
+## made (the mover casts every shape it has; the raid bench, 26 December: 54 ms a frame). One body for them all:
+## a body each cost as much again in moving them. Shots, slugs and blades look on this layer too, and take the
+## foe from its "foe" meta.
+const HIT_LAYER := 256
+const HIT_NEAR := 20.0
+
+
+## What a struck collider stands for: a drawn body's hit part is its foe (or beast); anything else is itself.
+static func foe_of(c: Object) -> Object:
+	if c != null and c.has_meta("foe"):
+		var f = c.get_meta("foe")
+		if is_instance_valid(f):
+			return f
+	return c
+
+
+## Every body a shot must pass over once it has gone through body: the body and its hit parts.
+static func rids_of(body: Object) -> Array[RID]:
+	var out: Array[RID] = []
+	if body is CollisionObject3D:
+		out.append((body as CollisionObject3D).get_rid())
+		for c in (body as Node).get_children():
+			if c is CollisionObject3D and c.has_meta("foe"):
+				out.append((c as CollisionObject3D).get_rid())
+	return out
+
+
+## Gives body (the foe's or the beast's own) a hit part about each of form's soft parts (hits), where the form stands.
 static func fit_hits(body: Node3D, f: SculptForm) -> void:
 	if not body.is_inside_tree() or f == null or not f.is_inside_tree():
 		return
 	var rel := body.global_transform.affine_inverse() * f.global_transform
 	var k := rel.basis.get_scale().x
+	var hb := AnimatableBody3D.new()   # (a body that moves: a static one is dear to move, 26 December)
+	hb.sync_to_physics = false
+	hb.name = "Hits"
+	hb.collision_layer = HIT_LAYER
+	hb.collision_mask = 0
+	hb.set_meta("foe", body)
+	body.add_child(hb)
 	for h in hits(f.kind):
 		var a: Vector3 = rel * (h[1] as Vector3)
 		var b: Vector3 = rel * (h[2] as Vector3)
@@ -1203,19 +1240,28 @@ static func fit_hits(body: Node3D, f: SculptForm) -> void:
 		c.radius = float(h[0]) * k
 		c.height = maxf(a.distance_to(b) + 2.0 * c.radius, 2.0 * c.radius + 0.01)
 		cs.shape = c
-		var up := (b - a).normalized() if a.distance_to(b) > 0.001 else Vector3.UP
-		var side := up.cross(Vector3.RIGHT) if absf(up.dot(Vector3.RIGHT)) < 0.9 else up.cross(Vector3.FORWARD)
-		cs.transform = Transform3D(Basis(side.cross(up).normalized(), up, side.normalized()).orthonormalized(), (a + b) * 0.5)
-		body.add_child(cs)
+		cs.transform = _hit_place(a, b)
+		hb.add_child(cs)
 		f._hit_shapes.append([cs, f._d.names.find(h[3]), h[1], h[2]])
 	f._hit_body = body
 	if f._glob.size() == f._d.names.size():
 		f._follow_hits()   # (to the pose it has now)
 
 
-## The shapes follow the bones they were made about, as it is posed (a howler's head is struck where it is).
-func _follow_hits() -> void:
+## A capsule's place between a and b (its length along its y), right-handed.
+static func _hit_place(a: Vector3, b: Vector3) -> Transform3D:
+	var up := (b - a).normalized() if a.distance_to(b) > 0.001 else Vector3.UP
+	var side := up.cross(Vector3.RIGHT) if absf(up.dot(Vector3.RIGHT)) < 0.9 else up.cross(Vector3.FORWARD)
+	return Transform3D(Basis(side.cross(up).normalized(), up, -side.normalized()).orthonormalized(), (a + b) * 0.5)
+
+
+## The hit parts follow the bones they were made about, as it is posed (a howler's head is struck where it is).
+## Each move of them rebuilds their body's shape: past 20 m, where an aim is coarser, every fourth pose.
+func _follow_hits(dist := 0.0) -> void:
 	if _hit_shapes.is_empty() or not is_instance_valid(_hit_body):
+		return
+	_hit_turn += 1
+	if dist > HIT_NEAR and _hit_turn % 4 != 0:
 		return
 	var rel := _hit_body.global_transform.affine_inverse() * global_transform
 	for hs in _hit_shapes:
@@ -1224,11 +1270,7 @@ func _follow_hits() -> void:
 			continue
 		var g: Transform3D = _glob[bi]
 		var rg: Vector3 = _d.rest_g[bi]
-		var a: Vector3 = rel * (g * ((hs[2] as Vector3) - rg))
-		var b: Vector3 = rel * (g * ((hs[3] as Vector3) - rg))
-		var up := (b - a).normalized() if a.distance_to(b) > 0.001 else Vector3.UP
-		var side := up.cross(Vector3.RIGHT) if absf(up.dot(Vector3.RIGHT)) < 0.9 else up.cross(Vector3.FORWARD)
-		(hs[0] as CollisionShape3D).transform = Transform3D(Basis(side.cross(up).normalized(), up, side.normalized()).orthonormalized(), (a + b) * 0.5)
+		(hs[0] as Node3D).transform = _hit_place(rel * (g * ((hs[2] as Vector3) - rg)), rel * (g * ((hs[3] as Vector3) - rg)))
 
 
 ## Poses the bones for a phase of a gait: loc (local) and glob (in the form's own space), as Transform3D arrays.
@@ -1451,7 +1493,7 @@ func tick(delta: float) -> void:
 	for i in _loc.size():
 		skel.set_bone_pose_position(i, _loc[i].origin)
 		skel.set_bone_pose_rotation(i, _loc[i].basis.get_rotation_quaternion())
-	_follow_hits()
+	_follow_hits(dist)
 
 
 ## A foot held where it was set while it is down (let go if the body has gone too far from it), carried
