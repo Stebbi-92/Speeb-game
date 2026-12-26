@@ -99,6 +99,16 @@ Hungry, not evil. Raiders are diggers who lost their pans, carters who lost thei
 - **Kinds of band.** *Tollers* hold a bridge or a pass and take a cut. *Wolf bands* follow caravans. *Diggers’ bands* raid the salt and the coal. *Strippers* take gold leaf and bronze from the Order’s ruins. *Squatter clans* hold a ruin and defend it. The road ledger names about twelve raider bands of these kinds.
 - **How they end.** Fed, paid, scared off, talked down, hanged by the Wardens, or taken in at a fire. A raider who settles at a pilgrim’s base is a good worker and a poor sleeper.
 
+### The Hearthless (approved 26 December)
+
+Folk who could not keep a town’s law: oath-breakers cast out at a Thing, deserters, and people who fled a debt or a rope. They live on the road between towns and never sleep inside a wall. Raider clans take a toll and move on; the Hearthless have nothing to bargain with, so they kill for what you carry.
+
+- **Where they are met.** One waits alone at a ford, a pass or a broken bridge. A few lie in wait at a road bend. A group camps at an unsafe landmark, such as a wreck or a dead caravanserai, and holds it until it is cleared. A band of four to eight roams across a land.
+- **Arms.** Mostly guns from before the fall, badly kept. One or two in a group carry a knife, a hatchet or a spear. They hang back, then rush in desperately once the shooters are down.
+- **Armour.** Patched vests of old-world weave and helmets taken from the dead. Pistol rounds barely get through, but their legs and faces are bare.
+- **Look.** As road raiders, but grey, with no band colour, and a town badge torn off.
+- **Not Bjarni’s outlaws.** Bjarni Unhearthed’s band (the road ledger) stays its own story: those outlaws have a way back, and the Hearthless do not.
+
 ### The Ninth’s men
 
 Folk of the Far Shores (and, after eight fires, of the waste) who took up a herald’s cold lamp. They carry oil away from the bowls and bring the forms against them. The shore towns price them highest of all.
