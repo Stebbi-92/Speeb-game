@@ -78,17 +78,18 @@ static func shot(lvl: Node, g: String, quiet: bool, at, l_ear := -1.0) -> void:
 ## give little in the lows, and a long gun's stock under the cheek lifts the right cup, so a rifle through
 ## electronic muffs still reaches some 145 dB); foam plugs bring it under any count. Under 130 dB nothing counts.
 const DOSE_AT_160 := 1.5
+const DOSE_MAX := 16.0     ## a rocket's launch (180 dB) or a burst beside one is far past the worst ringing: no more than this is kept, or the ears would not be themselves again for minutes
 
 
 func heard_db(g: String, l: float, own: bool) -> void:
 	var id := str(Game.arms_now().get("wear", {}).get("ears", ""))
 	if id != "":
 		# another's shot comes at the cups from off the cheek: no stock lifting them (a handgun's figures)
-		var prot: Dictionary = (GunSim.GUNS.get(g if own else "pistol", GunSim.GUNS.pistol) as Dictionary).prot
+		var prot: Dictionary = BlastSim.PROT[g] if BlastSim.PROT.has(g) else (GunSim.GUNS.get(g if own else "pistol", GunSim.GUNS.pistol) as Dictionary).prot
 		l += float(prot.get(id, 0.0))
 	if l < 130.0:
 		return
-	dose += DOSE_AT_160 * pow(10.0, (l - 160.0) / 10.0)
+	dose = minf(dose + DOSE_AT_160 * pow(10.0, (l - 160.0) / 10.0), maxf(dose, DOSE_MAX))
 	_ring_check()
 
 

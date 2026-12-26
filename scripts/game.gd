@@ -71,6 +71,7 @@ var subtitles := false   ## spoken lines are also written out on screen
 var speech_text := false   ## a line spoken in a recorded voice is also written over the speaker's head (WVoices.text_over_head)
 var ear_ringing := true   ## in the waste, loud guns make the ears ring (WEars); off, they never ring
 var sim_shots := true     ## the code-made gunshots (GunSim, tools/gunsynth.py) in place of the recordings (a playtest)
+var audio_profile := 0    ## what the world is heard through: one of AudioProfiles.LIST, 0 one's own ears
 var toggles := {"run": false, "soft": false, "aim": false}   ## press once to start, again to stop (not hold)
 var _toggled := {}
 var reports := 0   ## error reports: 0 ask, 1 always send, 2 never
@@ -654,7 +655,7 @@ func tier_of(gun: String) -> int:
 func save() -> void:
 	write_safe(SAVE_PATH, JSON.stringify({"reached": reached, "found": found.keys(), "sensitivity": sensitivity, "aim_sens": aim_sens, "volume": volume, "bus_vol": bus_vol, "difficulty": Net._own_difficulty if Net._own_difficulty >= 0 else difficulty, "judgments": judgments, "relics": relics.keys(), "milk": milk,
 			"display_mode": display_mode, "resolution": resolution, "vsync": vsync, "fps_cap": fps_cap, "aa": aa,
-			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "spoken_voices": spoken_voices, "subtitles": subtitles, "speech_text": speech_text, "ear_ringing": ear_ringing, "sim_shots": sim_shots, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
+			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "spoken_voices": spoken_voices, "subtitles": subtitles, "speech_text": speech_text, "ear_ringing": ear_ringing, "sim_shots": sim_shots, "audio_profile": AudioProfiles.at(audio_profile).id, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
 			"quality": maxi(quality - 1, 0), "gfx": quality, "town_art": town_art, "render_scale": render_scale, "ui_scale": ui_scale, "gilded": gilded, "revealed": revealed.keys(), "stats": stats,
 			"leaves": leaves.keys(), "shades": shades_heard.keys(),
 			"player_name": player_name, "lobby_url": lobby_url, "autosave_min": autosave_min, "binds": binds, "pad_binds": pad_binds,
@@ -720,6 +721,7 @@ func load_save() -> void:
 		speech_text = as_bool(d.get("speech_text"), speech_text)
 		ear_ringing = as_bool(d.get("ear_ringing"), ear_ringing)
 		sim_shots = as_bool(d.get("sim_shots"), sim_shots)
+		audio_profile = AudioProfiles.find(str(d.get("audio_profile", "ears")))
 		colorblind = as_bool(d.get("colorblind"), colorblind)
 		reports = clampi(as_int(d.get("reports"), reports), 0, 2)
 		var tg = d.get("toggles", {})
@@ -910,13 +912,15 @@ func apply_volume() -> void:
 		var guard := AudioEffectHardLimiter.new()
 		guard.ceiling_db = -0.3
 		AudioServer.add_bus_effect(0, guard)
+	var prof := AudioProfiles.at(audio_profile)
+	AudioProfiles.lay(prof)   # (before the lines, which lead into it)
 	for k in BUSES:
 		var i := AudioServer.get_bus_index(k)
 		if i < 0:
 			AudioServer.add_bus()
 			i = AudioServer.bus_count - 1
 			AudioServer.set_bus_name(i, k)
-			AudioServer.set_bus_send(i, "Master")
+			AudioServer.set_bus_send(i, "Field" if k in FIELD else "Master")
 			if k == "Voices":
 				# Speech under a roof rings a little too: a small room, on with the guns' (set_room_ring)
 				var vr := AudioEffectReverb.new()
@@ -947,7 +951,12 @@ func apply_volume() -> void:
 				AudioServer.add_bus_effect(i, rv, 0)
 				AudioServer.set_bus_effect_enabled(i, 0, false)
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(float(bus_vol[k]), 0.001)) - (0.0 if k == "Guns" else drop)
-			- (0.0 if k in ["Guns", "Interface"] else _duck_db))
+			- (0.0 if k in ["Guns", "Interface"] else _duck_db * float(prof.get("duck", 1.0)))
+			+ (float(prof.get("guns" if k == "Guns" else "world", 0.0)) if k in FIELD else 0.0))
+
+
+## The lines that go through the audio profile (AudioProfiles): all that is in the world, not the menus or the music.
+const FIELD := ["Guns", "Creatures", "World", "Voices"]
 
 
 ## After a loud shot the world goes under it for a moment: the ear's own reflex and the shot's masking, as a

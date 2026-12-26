@@ -104,6 +104,42 @@ from the previews has every clip.
     (with a duller take past about 20 m), drops 15 dB through a wall, and arrives after distance / 343 m/s.
   - Ghosts keep their own sound.
 
+## Code-made blasts, rockets and the gunship
+
+With the same toggle on, bursts and rockets come from `tools/blastsynth.py` and the gunship from
+`tools/helisynth.py`, baked by `tools/bake_blastsynth.py` into `assets/audio/gs_{blast,rocket,loop,m230}*.ogg` and
+`scripts/blast_sim.gd` (BlastSim). `tools/blastsynth_preview.py` makes the listening clips.
+
+- **A burst:** the Kinney-Graham blast wave by scaled distance, its echo off the ground, the ground thrown up and
+  falling back, and the fragments' own small cracks. The frag model gives 165 dB at 15 m; the US Army measured 164 for
+  the M26. Behind a wall the lows come round and the highs do not.
+- **What a burst does** (`Arms.blast`, BURSTS): the blast falls off within its radius, and about a third of it comes
+  round cover. Fragments go farther, fewer of them the farther off, and only to what stands open to the burst: legs,
+  chest and head are each looked for.
+- **The RPG-7:** out of the tube at 117 m/s, the motor lights at 11 m and burns half a second to about 294 m/s, then
+  it coasts, falls, and bursts by itself after 4.5 s. The launch reaches some 180 dB at the ear (from the M72's
+  measured 182), and the back-blast harms what stands behind.
+- **What flies** (`scripts/flight_voice.gd`, FlightVoice): the rocket, the Hellfire and the helicopter are heard from
+  where they were when the sound left them, with the pitch shift, loudness and direction that gives.
+- **The AH-64D:** the main rotor's four blades at 4.86 turns a second, the tail rotor's two scissored pairs, the
+  turbines and the wash, at the Army's measured levels (98 dB(A) at 100 ft to 70 at 2,000 ft).
+- **The M230:** 625 rounds a minute at 805 m/s, in bursts of ten. Each round is heard at the gun and where it bursts.
+- **Estimates, not measurements:** the RPG warhead's filling (400 g), the cannon's level to the side (169 dB at 1 m),
+  and the Hellfire's explosive (4 kg), push (180 m/s²) and motor level.
+
+## Audio profiles
+
+Options, Sound, Audio profile picks what the world is heard through (`scripts/audio_profiles.gd`). Everything in the
+world goes through one line, "Field"; the menus and the music do not. The default leaves that line idle.
+
+- **Action camera:** a small microphone overloaded: the band cut at 90 Hz and 15 kHz, the top of a shot cut flat, a
+  fast gain control and a slow one of about a second (Maher and Shaw measured that on a voice recorder; no figures for
+  a particular camera were found).
+- **Soft, Boomy, Loud, Crisp, Film:** tuned by measurement and by taste, not taken from a device.
+
+The profile changes only the sound, never what a shot does to the pilgrim's ears or what foes hear.
+`python3 tools/audio_profiles.py <out>` plays scenes through each profile in Godot itself and keeps the clips.
+
 ## Sources
 
 - CDC/NIOSH, The reduction of gunshot noise and auditory risk through the use of firearm suppressors and low-velocity ammunition: https://stacks.cdc.gov/view/cdc/211059 (also https://pubmed.ncbi.nlm.nih.gov/29299940/)
@@ -122,3 +158,8 @@ from the previews has every clip.
 - Richards, Energy input, vibrational level and machinery noise (acceleration and ringing noise): https://www.ioa.org.uk/system/files/publications/EJ%20RICHARDS%20ENERGY%20INPUT%20VIBRATIONAL%20LEVEL%20AND%20MACHINERY%20NOISE%20SOME%20SIMPLE%20RELATIONSHIPS.pdf
 - Why ricocheted bullets whistle (a recorded ricochet's tones): https://sky-lights.org/2021/08/23/qa-why-ricocheted-bullets-whistle/
 - Shooting Illustrated, The science behind electronic hearing protection (82 dB cutoff, clipping and compression): https://www.shootingillustrated.com/articles/2021/2/7/the-science-behind-electronic-hearing-protection
+- Maher and Shaw, Gunshot recordings from a digital voice recorder (AES, 2014)
+- Kinney and Graham, Explosive Shocks in Air (1985), the blast wave by scaled distance
+- US Army CHPPM 2009 helicopter levels, as cited in the Joint Base Lewis-McChord scoping document
+- Vibrationdata, April 2003, an Apache's recorded spectrum
+- Wikipedia, M230 chain gun, AGM-114 Hellfire and RPG-7 (rates, speeds and weights)
