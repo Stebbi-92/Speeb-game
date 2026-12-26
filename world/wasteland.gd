@@ -4989,9 +4989,11 @@ func afflict(what: String, secs: float) -> void:
 		"unrob":
 			if _robbed.is_empty():
 				return
+			var back := []
 			for id in _robbed:
-				inv.add(id, int(_robbed[id]))
+				back.append([id, int(_robbed[id])])
 			_robbed = {}
+			give(back)   # (what a full pack cannot hold is left on the ground, not lost)
 			hud.notify("You take back what the thief stole.")
 
 
@@ -11259,12 +11261,17 @@ func apply_world(d: Dictionary) -> void:
 	town_roads.deeds = d.get("deeds", {}) if d.get("deeds") is Dictionary else {}
 	town_roads.pleas = d.get("pleas", {}) if d.get("pleas") is Dictionary else {}   # older saves: none sent yet; the next dawn asks
 	town_roads.plea_day = d.get("plea_day", {}) if d.get("plea_day") is Dictionary else {}
+	# (A joiner takes this from the host: an entry of the wrong shape is passed over, not a crash)
 	for id in d.get("mined", {}):
-		var m: Array = d.mined[id]
+		var m = d.mined[id]
+		if not (m is Array and m.size() >= 2):
+			continue
 		_w_node(int(id), int(m[0]), int(m[1]))
 	woodcut.from_data(d.get("fell", {}))
 	for pid in d.get("pieces", {}):
-		var p: Array = d.pieces[pid]
+		var p = d.pieces[pid]
+		if not (p is Array and p.size() >= 5 and p[0] is String and p[1] is Vector3):
+			continue
 		builder._w_piece(int(pid), p[0], p[1], p[2], p[3], str(p[5].get("style", "camp")) if p.size() > 5 and p[5] is Dictionary else "camp")
 		if p[4]:
 			builder._w_door(int(pid), true)
@@ -11292,7 +11299,9 @@ func apply_world(d: Dictionary) -> void:
 	for id in d.get("crates", {}):
 		_w_crate_day(id, int(d.crates[id]))
 	for sid in d.get("satchels", {}):
-		var sd: Array = d.satchels[sid]
+		var sd = d.satchels[sid]
+		if not (sd is Array and sd.size() >= 2 and sd[0] is Vector3):
+			continue
 		_w_satchel(sid, sd[0], sd[1], str(sd[2]) if sd.size() > 2 else "", int(sd[3]) if sd.size() > 3 else int(d.get("day", 1)), bool(sd[4]) if sd.size() > 4 else false)
 	satchel_next = int(d.get("satchel_next", 1))
 	var wd = d.get("weather", [])
