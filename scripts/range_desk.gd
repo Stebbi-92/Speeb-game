@@ -41,25 +41,49 @@ func _input(e: InputEvent) -> void:
 func _rebuild() -> void:
 	for c in _body.get_children():
 		c.queue_free()
-	var t: Label = hud._label("Range desk", 44, hud.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	match page:
+		"arms":
+			_arms_page()
+		"history":
+			_history_page()
+		_:
+			_main_page()
+	var sp := Control.new()
+	sp.custom_minimum_size.y = 10
+	_body.add_child(sp)
+	var row := _row()
+	row.alignment = FlowContainer.ALIGNMENT_END
+	if page != "main":
+		row.add_child(_btn("Back to the desk", func(): page = "main"; _rebuild(), 22, hud.PALE))
+	var close := _btn("Close (Esc)", queue_free, 26, hud.GOLD)
+	row.add_child(close)
+	close.grab_focus.call_deferred()
+
+
+func _title(text: String) -> void:
+	var t: Label = hud._label(text, 44, hud.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	t.add_theme_font_override("font", hud.title_font)
 	_body.add_child(t)
-	_body.add_child(_note("Every gun and part is here to try, and none runs dry. Hits are told in the log at the top right."))
+
+
+func _main_page() -> void:
+	_title("Range desk")
+	_body.add_child(_note("Every gun, part, blade and throw is here to try, and none runs dry."))
 
 	_head("Arms")
 	var row := _row()
-	row.add_child(_btn("Choose arms and parts", func(): queue_free(); site._choose_arms(), 20, hud.PALE))
+	row.add_child(_btn("Arms and parts", func(): page = "arms"; _rebuild(), 20, hud.PALE))
+	row.add_child(_btn("Hit history (%d)" % site.history.size(), func(): page = "history"; _rebuild(), 20, hud.PALE))
 	_card()
 
 	_head("Hearing")
 	row = _row()
-	var on := str(Game.loadout.get("wear", {}).get("ears", ""))
+	var on := str(Game.arms_now().get("wear", {}).get("ears", ""))
 	row.add_child(_pick("Bare ears", on == "", func(): site.wear_ears(""); _rebuild()))
 	for id in WArms.WEAR:
 		if str(WArms.WEAR[id].get("slot", "")) == "ears":
 			var i: String = id
 			row.add_child(_pick(WArms.WEAR[id].name, on == id, func(): site.wear_ears(i); _rebuild()))
-
 	_head("Foes")
 	row = _row()
 	row.add_child(_note("Set out at"))
@@ -86,13 +110,152 @@ func _rebuild() -> void:
 		row.add_child(_btn("%d m" % d, func(): queue_free(); site.go_to_row(dd), 18, hud.PALE))
 	row.add_child(_btn("The firing line", func(): queue_free(); site.back_to_line(), 18, hud.PALE))
 
-	var sp := Control.new()
-	sp.custom_minimum_size.y = 10
-	_body.add_child(sp)
-	var close := _btn("Close (Esc)", queue_free, 26, hud.GOLD)
-	close.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_body.add_child(close)
-	close.grab_focus.call_deferred()
+
+
+# ---- The arms page: the bar's three guns, their parts, and the blade, throw and kit ----
+
+func _arms_page() -> void:
+	var a: Dictionary = Game.range_arms
+	_title("Arms")
+	_body.add_child(_note("Choose a place on the bar, then the gun for it and its parts. Keys 1, 2 and 3 take them up, 4 the blade."))
+	var row := _row()
+	for pl in PLACES:
+		var place: String = pl[0]
+		var g := str(a.get(place, ""))
+		var nm: String = ArmsDB.GUNS[g].name if ArmsDB.GUNS.has(g) else "none"
+		row.add_child(_pick("%s  %s: %s" % [pl[2], pl[1], nm], _place == place, func(): _place = place; _rebuild()))
+	# The guns that fit the chosen place
+	_head(_place_name())
+	row = _row()
+	var want := "secondary" if _place == "secondary" else "primary"
+	if _place == "primary2":
+		row.add_child(_pick("None", str(a.primary2) == "", func(): a.primary2 = ""; _changed()))
+	for g in ArmsDB.GUNS:
+		if str(ArmsDB.GUNS[g].slot) != want:
+			continue
+		var gun: String = g
+		row.add_child(_pick(ArmsDB.GUNS[g].name, str(a.get(_place, "")) == g, func(): _carry(gun)))
+	var held := str(a.get(_place, ""))
+	if not ArmsDB.GUNS.has(held):
+		return
+	_figures(held)
+	# Its parts, slot by slot
+	var by := {}
+	for m in WArms.mounts_for(held):
+		var sl := str(ArmsDB.ATTACHMENTS[m].slot)
+		if not by.has(sl):
+			by[sl] = []
+		by[sl].append(m)
+	var on: Array = a.mounts.get(held, [])
+	for sl in ArmsDB.SLOT_NAMES:
+		if not by.has(sl):
+			continue
+		row = _row()
+		var lab := _note(ArmsDB.SLOT_NAMES[sl])
+		lab.custom_minimum_size.x = 110
+		row.add_child(lab)
+		var slot: String = sl
+		var none := true
+		for m in by[sl]:
+			if m in on:
+				none = false
+		row.add_child(_pick("None", none, func(): _fit(held, slot, "")))
+		for m in by[sl]:
+			var part: String = m
+			var b := _pick(ArmsDB.ATTACHMENTS[m].name, m in on, func(): _fit(held, slot, part))
+			b.tooltip_text = str(ArmsDB.ATTACHMENTS[m].get("text", ""))
+			row.add_child(b)
+	_head("Blade, throw and kit")
+	for kk in [["melee", "Blade", ArmsDB.MELEE], ["grenade", "Throw", ArmsDB.GRENADES], ["gadget", "Kit", ArmsDB.GADGETS]]:
+		row = _row()
+		var lab := _note(kk[1])
+		lab.custom_minimum_size.x = 110
+		row.add_child(lab)
+		var key: String = kk[0]
+		for id in kk[2]:
+			var it: String = id
+			row.add_child(_pick(kk[2][id].name, str(a.get(key, "")) == id, func(): a[key] = it; _changed()))
+
+
+const PLACES := [["primary", "Long gun", "1"], ["primary2", "Second long gun", "2"], ["secondary", "Side arm", "3"]]
+var _place := "primary"
+var arms_changed := false   ## the arms were changed here: the range takes them up again when the desk closes
+var page := "main"
+
+
+func _place_name() -> String:
+	for pl in PLACES:
+		if pl[0] == _place:
+			return pl[1]
+	return ""
+
+
+func _carry(g: String) -> void:
+	WArms.carry(Game.range_arms, g, _place)   # (a long gun already in the other long place trades places)
+	_changed()
+
+
+## Fits part m to gun g in its slot (one to a slot), or with m "" takes off what is there.
+func _fit(g: String, slot: String, m: String) -> void:
+	var a: Dictionary = Game.range_arms
+	var on: Array = (a.mounts.get(g, []) as Array).filter(func(x): return str(ArmsDB.ATTACHMENTS[x].slot) != slot)
+	if m != "":
+		on.append(m)
+	if on.is_empty():
+		a.mounts.erase(g)
+	else:
+		a.mounts[g] = on
+	_changed()
+
+
+func _changed() -> void:
+	arms_changed = true
+	_rebuild()
+
+
+## What gun g does as it is fitted: its round, how fast it leaves, its harm, rate and magazine.
+func _figures(g: String) -> void:
+	var sp: Dictionary = Arms.spec_with(g, Game.gun_mods(g))
+	var bits: Array = []
+	var row := Calibres.row(g)
+	if row.has("round"):
+		bits.append(str(row.round))
+		bits.append("leaves at %d m/s" % int(Calibres.speed(g, Game.mounts_of(g))))
+	bits.append("harm %.0f%s" % [float(sp.dmg), (" x %d" % int(sp.pellets)) if int(sp.pellets) > 1 else ""])
+	if float(sp.rate) > 0.0:
+		bits.append("%d a minute" % int(60.0 / float(sp.rate)))
+	bits.append("%d in the magazine" % Arms.mag_of(g))
+	var md := WArms.mods_text(Game.gun_mods(g))
+	if md != "":
+		bits.append(md)
+	var l: Label = hud._label("   ·   ".join(bits), 16, hud.PALE, HORIZONTAL_ALIGNMENT_LEFT)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 1200
+	_body.add_child(l)
+	var tx := _note(str(ArmsDB.GUNS[g].get("text", "")))
+	tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tx.custom_minimum_size.x = 1200
+	_body.add_child(tx)
+
+
+# ---- The hit history ----
+
+func _history_page() -> void:
+	_title("Hit history")
+	var h: Array = site.history
+	var shots: int = site.shots
+	_body.add_child(_note("%d shots, %d struck something%s. Newest first; the last %d are kept." % [shots, site.hits_n,
+		(" (%d%%)" % int(round(100.0 * minf(site.hits_n, shots) / shots))) if shots > 0 else "", RangeLevel.HISTORY_N]))
+	var row := _row()
+	row.add_child(_btn("Clear the history", func(): site.clear_history(); _rebuild(), 18, hud.PALE))
+	if h.is_empty():
+		_body.add_child(_note("Nothing hit yet."))
+		return
+	for e in h:
+		var l: Label = hud._label(str(e.get("said", "")), 15, Color(0.85, 0.42, 0.36) if e.what == "foe" else hud.PALE, HORIZONTAL_ALIGNMENT_LEFT)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 1200
+		_body.add_child(l)
 
 
 ## The gun in hand's drop card: how far below the line of the sights it lands at each row.
