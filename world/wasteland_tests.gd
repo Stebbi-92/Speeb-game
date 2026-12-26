@@ -1569,11 +1569,11 @@ func debug_foegunhost() -> void:
 func debug_foegunclient() -> void:
 	var most := 0.0
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 120000 and most < 0.5:
+	while Time.get_ticks_msec() - t0 < 120000 and most < 0.05:
 		await get_tree().process_frame
 		if ready_world:
 			most = maxf(most, WEars.of(self).dose)
-	print("FOEGUNCLIENT ready=%s heard=%s dose=%.2f" % [ready_world, most >= 0.5, most])
+	print("FOEGUNCLIENT ready=%s heard=%s dose=%.2f" % [ready_world, most >= 0.05, most])
 	get_tree().quit()
 
 
@@ -5506,9 +5506,10 @@ func debug_simshots() -> void:
 	for k in 30:
 		await get_tree().create_timer(0.05).timeout
 		cracked2 = maxi(cracked2, get_children().filter(is_crack).size())
-	# The ears: three bare Mosin shots ring them; with foam plugs or electronic muffs thirty do not
+	# The ears: a dozen or so bare Mosin shots ring them; with foam plugs or electronic muffs thirty do not
 	var ears := WEars.of(self)
 	Game.ear_ringing = true
+	Game.hearing = 0
 	var rings := {}
 	for id in ["", "earplugs", "electronic_earmuffs"]:
 		ears.dose = 0.0
@@ -5521,6 +5522,7 @@ func debug_simshots() -> void:
 		Game.arms_now()["wear"] = wear
 		var n := 0
 		for k in 30:
+			ears.clock += 1.0
 			WEars.shot(self, "sniper", false, null, GunSim.GUNS.sniper.ear)
 			n += 1
 			if ears.ring > 0.0:
@@ -13072,6 +13074,7 @@ func debug_blasts() -> void:
 	var bared := Arms.open_to(space, at, player)
 	var ears := WEars.of(self)
 	Game.ear_ringing = true
+	Game.hearing = 0
 	var rings := {}
 	for id in ["", "earplugs"]:
 		var wear: Dictionary = Game.arms_now().get("wear", {})
@@ -13081,8 +13084,8 @@ func debug_blasts() -> void:
 			wear["ears"] = id
 		Game.arms_now()["wear"] = wear
 		for what in [["blast_frag", BlastSim.at("frag", 10.0), at], ["rocket", BlastSim.LAUNCH_OWN, null]]:
-			ears.dose = 0.0
-			ears.ring = 0.0
+			ears.clear()
+			ears.clock += 10.0
 			WEars.shot(self, what[0], false, what[2], what[1])
 			rings["%s%s" % [what[0], "_foam" if id != "" else ""]] = ears.ring > 0.0
 	Game.arms_now().get("wear", {}).erase("ears")

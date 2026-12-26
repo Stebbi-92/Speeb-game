@@ -69,7 +69,9 @@ var voice_lines := true
 var spoken_voices := true   ## the people speak aloud in their recorded voices; off, the old murmur (WVoices)
 var subtitles := false   ## spoken lines are also written out on screen
 var speech_text := false   ## a line spoken in a recorded voice is also written over the speaker's head (WVoices.text_over_head)
-var ear_ringing := true   ## in the waste, loud guns make the ears ring (WEars); off, they never ring
+var ear_ringing := true   ## in the waste, loud guns make the ears ring and go dull (WEars); off, they never do
+var ear_tone := true      ## the ringing is heard as a tone; off, the ears only go dull
+var hearing := 0          ## how the ears tire and mend: one of WEars.MODES
 var sim_shots := true     ## the code-made gunshots (GunSim, tools/gunsynth.py) in place of the recordings (a playtest)
 var audio_profile := 0    ## what the world is heard through: one of AudioProfiles.LIST, 0 one's own ears
 var toggles := {"run": false, "soft": false, "aim": false}   ## press once to start, again to stop (not hold)
@@ -655,7 +657,7 @@ func tier_of(gun: String) -> int:
 func save() -> void:
 	write_safe(SAVE_PATH, JSON.stringify({"reached": reached, "found": found.keys(), "sensitivity": sensitivity, "aim_sens": aim_sens, "volume": volume, "bus_vol": bus_vol, "difficulty": Net._own_difficulty if Net._own_difficulty >= 0 else difficulty, "judgments": judgments, "relics": relics.keys(), "milk": milk,
 			"display_mode": display_mode, "resolution": resolution, "vsync": vsync, "fps_cap": fps_cap, "aa": aa,
-			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "spoken_voices": spoken_voices, "subtitles": subtitles, "speech_text": speech_text, "ear_ringing": ear_ringing, "sim_shots": sim_shots, "audio_profile": AudioProfiles.at(audio_profile).id, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
+			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "spoken_voices": spoken_voices, "subtitles": subtitles, "speech_text": speech_text, "ear_ringing": ear_ringing, "ear_tone": ear_tone, "hearing": hearing, "sim_shots": sim_shots, "audio_profile": AudioProfiles.at(audio_profile).id, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
 			"quality": maxi(quality - 1, 0), "gfx": quality, "town_art": town_art, "render_scale": render_scale, "ui_scale": ui_scale, "gilded": gilded, "revealed": revealed.keys(), "stats": stats,
 			"leaves": leaves.keys(), "shades": shades_heard.keys(),
 			"player_name": player_name, "lobby_url": lobby_url, "autosave_min": autosave_min, "binds": binds, "pad_binds": pad_binds,
@@ -720,6 +722,8 @@ func load_save() -> void:
 		subtitles = as_bool(d.get("subtitles"), subtitles)
 		speech_text = as_bool(d.get("speech_text"), speech_text)
 		ear_ringing = as_bool(d.get("ear_ringing"), ear_ringing)
+		ear_tone = bool(d.get("ear_tone", ear_tone))
+		hearing = clampi(int(d.get("hearing", hearing)), 0, WEars.MODES.size() - 1)
 		sim_shots = as_bool(d.get("sim_shots"), sim_shots)
 		audio_profile = AudioProfiles.find(str(d.get("audio_profile", "ears")))
 		colorblind = as_bool(d.get("colorblind"), colorblind)
