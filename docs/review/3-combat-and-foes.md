@@ -10,7 +10,8 @@ Reviewed against `main` at 8e1bd85 (alpha 0.46.0 plus PR 197), 26 December 2026.
 (`docs/bible/02-gameplay.md`, "Guns and blades", "Danger tiers", "Far-forged", "Three far arms") were the yardstick.
 
 **Left alone, as the plan asks:** gun and impact sound code; and `throw_grenade`, `Arms.blast`, `Rocket` and the
-gunship, which the "Simulate realistic gunshots and impacts" thread is rewriting now (it took my grenade fix, below).
+gunship, which the "Simulate realistic gunshots and impacts" thread rewrote in PR 199 (it took my grenade fix, below).
+This branch has `main` with PR 199 merged in.
 
 Severity: **crash** (script error or softlock), **exploit** (a way to win or level that the game does not mean),
 **wrong** (does not do what its own text, the bible or the code's comments say), **rough** (works, but poorly).
@@ -19,7 +20,7 @@ Severity: **crash** (script error or softlock), **exploit** (a way to win or lev
 
 | # | Where | Severity | What | Done |
 |---|---|---|---|---|
-| 1 | `scripts/weapon.gd:2896` (`throw_grenade`) | crash | The burst callback reads the member `grenade` when the fuse runs out, not the kind thrown. Throw your last frag, throw again inside 2.2 s: the hand switches to the fire grenade, the frag in the air bursts as a fire pool and reads `g.burn`, which a frag has not got (script error). | Fixed on the sounds thread's branch (it is rewriting this function), at my request. |
+| 1 | `scripts/weapon.gd:2896` (`throw_grenade`) | crash | The burst callback reads the member `grenade` when the fuse runs out, not the kind thrown. Throw your last frag, throw again inside 2.2 s: the hand switches to the fire grenade, the frag in the air bursts as a fire pool and reads `g.burn`, which a frag has not got (script error). | Fixed in PR 199 (the sounds thread was rewriting this function), at my request: the kind is kept in a local when thrown. |
 | 2 | `scripts/net.gd:938`, `scripts/level.gd:3184`, `scripts/enemy.gd:2639` | wrong | A joiner's blow reaches the host without `harm_arm`, so in co-op the Ice-iron War-pick never freezes a lesser form and the Dome-steel Hand Cannon never staggers a heavy one or wears its footing faster. The bible promises both (02-gameplay, "Three far arms"). | Fixed in part 1's PR (network), which owns those files. |
 | 3 | `scripts/weapon.gd`, `Slug._land` | wrong | Past 25 m a shot is a flying `Slug`, and `_land` never set `harm_arm`. The hand cannon reaches 40 m, so from 25 to 40 m its stagger and poise wear were lost even playing alone. | Fixed: `_land` sets and clears `harm_arm` as the near shot does. |
 | 4 | `scripts/weapon.gd`, `Slug._land` | exploit | Past 25 m each of a shotgun's 8 pellets flies and lands as its own round, and each called `_practise` and `lvl.hits += 1`. A shotgun fired at 26 to 45 m trained Shotguns up to eight times faster than the same shot close in, and the hit tally counted pellets. | Fixed: the pellets of one shot carry a shot number; the first to land counts the shot once, and a pellet that slays counts again (as a close kill does). |
@@ -33,7 +34,7 @@ Severity: **crash** (script error or softlock), **exploit** (a way to win or lev
 | 12 | `scripts/foe_traits.gd:178` | rough | A Dust Choir heals every form within 12 m by a flat 4 health a second. At danger 3 to 5 foes have 2.2 to 3.6 times the health, so the choir that the bible says to "kill first" barely matters out there. | Recommendation R4. |
 | 13 | `scripts/enemy.gd:4869-4915` | rough | A heavy foe's sweep, lunge and grab do the harm but never `_afflict`: a Pale Deacon or Shtriga drinks only on its plain blow; a Firebrand's sweep does not set you burning. | Recommendation R6. |
 | 14 | `world/wasteland.gd:4857-4875` | rough | Every thief's takings go into one `_robbed` pool. A thief that escapes (unmade far off, or shut out of a town) keeps your rounds until any other thief is slain, which then gives back all of them. The pool is not saved. | Left: harmless, and slaying one thief still gives the rounds back. Noted for a later pass. |
-| 15 | `scripts/streaks.gd:96`, `175` | wrong | The Gun Run and the gunship's cannon deal harm of no kind (`deal(hits, dir)` with `harm` ""), so they skip a knight's or breaker's plate and every weakness and toughness. Streak harm is also flat (no work step, no land): a 220 airstrike bomb against a danger 5 Ash Lion's 1,440 health. | For the sounds thread (it is reworking the gunship). See R3. |
+| 15 | `scripts/streaks.gd:96`, `217` | wrong | The Gun Run and the gunship's 30 mm direct hits deal harm of no kind (`deal(hits, dir)` with `harm` ""), so they skip a knight's or breaker's plate and every weakness and toughness (the 30 mm burst since PR 199 is "blast", which is right). Streak harm is also flat (no work step, no land): a 220 airstrike bomb against a danger 5 Ash Lion's 1,440 health. | For the sounds thread (it is reworking the gunship). See R3. |
 | 16 | `scripts/hit_sim.gd:78` | rough | A far impact (past 21 m) subtracts `(d - FAR) * 0.01` dB, which is negative inside 150 m, so a hit at 30 m is played 1.2 dB louder than the model. | For the sounds thread (generated by `tools/bake_impacts.py`). |
 | 17 | `world/wasteland.gd:10336` | rough | A dodge turns aside any harm whose source is within 6 m, including a bile pool, steam and fire underfoot, not only blows and bites. | Recommendation R7 (part 2 owns this function). |
 | 18 | `scripts/companion.gd` | none | Read through: the friend's figure, gun, cats, smoke and the raise prompt. No combat bug. Its pose data come from the network (part 1). | Nothing to do. |
@@ -133,8 +134,19 @@ None of these are in the code. Each is a small change with its numbers, so any o
 
 ## Tests
 
-Before and after, on this machine (Godot 4.6.3 headless), the checks for this part: `combat blade recoil sway
-marksman gunparts foes armour hitbox newfoes newarms ballistics gunskill stranger gunfeel dread prowl firepool
-rocketdrop knightwalk formhits great danger5 farforged greatraid nights joinfight`, and the new `review3`
-(`debug_review3` in `world/wasteland_tests.gd`): a gunman's first magazine is its own, a pair's sweep is x1.3 with its
-partner near, and four far pellets of one shot count once. Results are in the pull request.
+Godot 4.6.3 headless, `tools/test.sh` with `ONLY=` set to this part's checks. Main (8e1bd85) and this branch side by side:
+
+| check | main | this branch | note |
+|---|---|---|---|
+| combat, blade, recoil, sway, marksman, gunparts, formhits, armour, hitbox, newfoes, farforged, greatraid, rocketdrop, ballistics, firepool, nights, prowl, gunskill, stranger, joinfight | pass | pass | |
+| foes | fail once | pass | "gunman shot=false" on main's run: the gunman's aim is timing-dependent; it passed on this branch |
+| great | fail | pass | stale since 0.45: expected the spent harm of 160, the game gives 200 (HP_K x1.25); expectation updated |
+| danger5 | fail | pass | stale since 0.45: health sums without HP_K, and the test foe could roll a champion; hook fixed |
+| newarms | fail | pass | stale since 0.45: blade harm 26/66/125/120 is now 42/107/203/195 (HP_K, and the Ash Stalker's blade weakness); expectation updated |
+| knightwalk | fail | fail | `knight=0.00 warden=0.00` on both: a heavy foe does not walk in that check's setup. Not from this part's changes; left for a follow-up |
+| dread | fail | fail | `lamp=8` against `[2-7]` on both: the town-reach factor of 0.41 moved the lantern's figure. Not from this part's changes |
+| gunfeel | fail | fail | `heavier=false` on both (main at a392fa9 too): the minigun's per-round shake is no longer above the machine gun's. Not from this part's changes |
+| review3 (new) | - | pass | `REVIEW3 ammo=2/2,5/5,9/9 pair=true alone=24.0 paired=31.2 pellets_tally=1` |
+
+After merging main with PR 199 (a392fa9): combat, blade, foes, rocketdrop, blasts, ballistics and review3 pass;
+gunfeel fails as it does on that main.
