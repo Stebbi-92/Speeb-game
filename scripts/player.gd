@@ -412,6 +412,9 @@ func _physics_tick(delta: float) -> void:
 	cam.h_offset = sin(tt * 37.0) * 0.06 * tr
 	cam.v_offset = sin(tt * 41.0 + 1.3) * 0.06 * tr
 	cam.rotation.z = sin(tt * 29.0 + 0.7) * 0.03 * tr - lean * LEAN_TILT * _lean_room
+	cam.rotation.z += nic_sway.x   # a head rush, or one smoke too many
+	cam.h_offset += nic_sway.y
+	cam.v_offset += nic_sway.z
 	_update_target(delta)
 
 
@@ -477,10 +480,12 @@ func _eye(delta: float, lift: float) -> void:
 ## How much steadier the aim is: crouched and still, a quarter less sway and spread; a smoke takes a
 ## little more off.
 func steady() -> float:
-	return (1.0 - 0.25 * crouch_k * clampf(1.0 - cur_speed / 0.6, 0.0, 1.0)) * (1.0 - minf(0.3, 0.15 * calm_power) * calm_k())
+	return (1.0 - 0.25 * crouch_k * clampf(1.0 - cur_speed / 0.6, 0.0, 1.0)) * (1.0 - minf(0.3, 0.15 * calm_power) * calm_k()) * (1.0 + nic_shake)
 
 
 var calm_power := 1.0   ## how strong the leaf smoked: ember-leaf steadies more
+var nic_shake := 0.0    ## too much smoke, or a craving: the hands shake this much more (see WNicotine)
+var nic_sway := Vector3.ZERO   ## and the head swims: the view's roll, sideways and up-down drift
 var fireside_k := 0.0   ## 1 while smoking by a fire: breath comes back quicker
 var on_break := false   ## sat down for a smoke: any move, jump, shot or aim gets you up
 var _break_k := 0.0

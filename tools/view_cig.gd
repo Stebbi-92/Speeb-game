@@ -1,5 +1,6 @@
 extends Node3D
-## Testing aid: the cigarette as you see it (whole, half burnt, a stub) and on a friend's head, and the
+## Testing aid: the cigarette as you see it (whole, half burnt, a stub), close by its lit end (smouldering,
+## drawn on, its smoke rising) and on a friend's head, and the
 ## belt's gun pictures before and after a part is fitted; saves pictures to SHOT_OUT.
 
 func _ready() -> void:
@@ -31,6 +32,38 @@ func _ready() -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, k[0]])
+	# Close by its lit end: smouldering, then flaring under a draw, its ash sagging; then from further back,
+	# its thread of smoke rising smooth and breaking into curls (smoke needs drawn frames to build up)
+	c.left = 0.6 * WSmoke.BURN
+	c._ash_k = 0.0
+	c._ash_hold = 9.0
+	var tip: Vector3 = c.tip_global()
+	var close := Camera3D.new()   # its own camera: the cigarette rides on the first
+	close.fov = 50
+	close.near = 0.005
+	add_child(close)
+	close.make_current()
+	close.global_position = tip + Vector3(-0.06, 0.012, 0.02)
+	close.look_at(tip)
+	for i in 30:
+		c._ash_k = 0.9
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s_close_idle.png" % out)
+	c._draw_t = 0.0
+	for i in 40:
+		c._ash_k = 0.9
+		await get_tree().process_frame
+	c._draw_t = 99.0
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s_close_draw.png" % out)
+	close.global_position = tip + Vector3(-0.6, 0.25, 0.0)
+	close.look_at(tip + Vector3(0, 0.25, 0))
+	for i in 150:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s_thread.png" % out)
+	cam.make_current()
 	# On a friend: a head, their eye, and the cigarette at their mouth, seen from beside them
 	var fig := Node3D.new()
 	fig.position = Vector3(0, 0, -3)
