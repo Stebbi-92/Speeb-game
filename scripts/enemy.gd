@@ -227,18 +227,6 @@ const SCANS := {
 		"hits": [["capsule", 0.33, Vector3(-0.33, 0.68, -0.3), Vector3(-0.33, 0.68, 1.0)], ["capsule", 0.14, Vector3(-0.38, 0.95, 1.0), Vector3(-0.43, 1.22, 1.3)],
 			["sphere", 0.15, Vector3(-0.45, 1.28, 1.4)], ["box", Vector3(1.2, 0.9, 1.1), Vector3(-0.35, 1.45, 0.25)],
 			["box", Vector3(0.7, 0.3, 1.2), Vector3(-0.33, 0.27, 0.45)], ["capsule", 0.12, Vector3(-0.2, 0.26, -0.45), Vector3(0.3, 0.22, -2.1)]]}],
-	# The Draugr: "Cursed Undead Soldier Rig" by DM-913, sword in hand. It came with only its slash; it walks, runs
-	# and stands by Nerd Survivor's (HighPolyDensity), baked onto its own bones (moves: tools/bake_draugr_moves.gd).
-	# Its rest is a low crouch, so 1.12 of height there stands 2 m tall as it walks. Set over its middle (shift,
-	# in parts of its height: its rest is measured with the sword held out); its head shot is sized to its own head
-	# (weak_k). Struck on its body, head (reaching forward for its run), left arm, sword arm and hilt, and legs
-	"draugr": ["res://assets/models/foes/draugr/draugr_cursedsoldier.glb", 1.12, "moves/Walk", 0.9, Vector2(1.21, 0.0),
-		{"own_head": true, "bone": "Head_47", "idle": "moves/Idle", "run": ["moves/Run", 2.3], "moves": "res://assets/models/foes/draugr/draugr_moves.res",
-		"strike": ["Slash", 0.95], "bone_bounds": true, "shift": Vector3(-0.14, 0, 0.128), "tint": Color(0.62, 0.72, 0.8),
-		"head_off": Vector3(0, 0.045, 0.013), "weak_k": 0.34,
-		"hits": [["capsule", 0.21, Vector3(0, 1.08, -0.05), Vector3(0, 1.52, 0.04)], ["capsule", 0.15, Vector3(0, 1.9, 0.0), Vector3(0, 1.87, 0.2)],
-			["box", Vector3(0.22, 0.8, 0.5), Vector3(0.31, 1.2, -0.02)], ["box", Vector3(0.46, 0.9, 0.7), Vector3(-0.43, 1.15, 0.05)],
-			["box", Vector3(0.4, 0.83, 0.8), Vector3(0.02, 0.535, 0.03)]]}],
 }
 static var _scan_bounds := {}
 
@@ -576,7 +564,7 @@ func _ready() -> void:
 			_fb.muzzle.get_parent().visible = false
 		head.visible = false
 		if _scan:
-			# A scanned body of its own (the draugr): the kind's body still keeps its ways, unseen
+			# A scanned body of its own: the kind's body still keeps its ways, unseen
 			_fb.visible = false
 		else:
 			head.position.y = float(spec.head_y)
