@@ -15,14 +15,18 @@ How bad: **crash**, **stuck** (a step that cannot finish), **loss** (something t
 
 ## Tests
 
-| Run | Before (main) | After (this branch) |
+| Run | Before (main @ cb4b11b) | After (this branch, main merged) |
 | --- | --- | --- |
-| `questbot_test.sh` | 68 played, 1 absent (way2), 0 stuck, 0 desync, budgets ok | see PR |
-| `qbot_coop.sh` | see PR | see PR |
-| `fest_coop.sh` | FAIL once, as a timeout: the run shared four cores with other Godots and the guest was still loading when the host's 280 s ran out. Re-run alone in the PR | see PR |
+| `questbot_test.sh` | 68 played, 1 absent (way2), 0 stuck, 0 desync, budgets ok | 68 played, 1 absent, 0 stuck, 0 desync, budgets ok |
+| `qbot_coop.sh` | not run on main | QBOTCOOP ok: 68 played, 0 stuck, 0 desync |
+| `fest_coop.sh` | timed out once while four Godots shared the box (load, not a failure of the check) | FESTCOOP ok |
+| 28 quest checks in `tools/test.sh` (questfoes, questmarks, review5, ending, endings, tales, fartales, keeps, early9, hometales, road4, isles2, coals, vigils, fouled, warded, keeping, wanted, wanted11, sea4, pace5, pace6, late7, late9, pace10, post9, festivals, events) | not run on main | all pass. `wanted` failed once (a Cinderwick champion placed in the marsh: `in_land=false`) and passed on a re-run, and on main. It depends on the world drawn |
 | `roadbot.sh`, 2 worlds | numbers below | unchanged (it models the road, not this code) |
 | Chapter levels 0 to 11, 900 frames each | 0 script errors | 0 script errors |
 | New `debug_review5` | (new) | pass |
+
+On this 4-core box a fresh world takes 100 to 150 s to load, so `tools/test.sh`'s 150 s limit cut several checks
+off before they printed. They were re-run with a 420 s limit. The limit was not changed in the repository.
 
 ### What the road bot says about the playthrough (2 fresh worlds)
 
@@ -86,6 +90,8 @@ These change how the game plays, or need canon, so they are left for you.
   shared call any peer can make. The festival run's time (`_rq_fest_do` secs) is the client's word.
 - **Part 2 (saves):** fix 2 changes `char_data` to save `_pack_kept()` in place of `inv.to_data()`. Please keep
   it if you touch `char_data`.
+- **Part 3 or whoever owns Wanted:** `debug_wanted` is flaky: now and then Cinderwick's champion is placed in
+  the marsh and `in_land` fails.
 - **Part 6 (assets):** `assets/audio/coins_1.ogg` and `coins_2.ogg` are missing; only their `.import` files are
   in the repository, so every headless run logs "Failed loading resource". This is near the in-flight sound
   work, so it is noted, not touched. `gun_icons.gd:125` logs "Parameter t is null" in every headless run.
