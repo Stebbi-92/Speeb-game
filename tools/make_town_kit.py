@@ -2415,11 +2415,10 @@ def shop_goods(out):
 
 # ------------------------------------------------------------------ signs
 
-def inn_sign(out):
-    """The inns' hanging sign (art bible: "a lamp for the inn"), 1.3 m by 0.9 m: a board of dark planks with a
-    painted gold edge, a lit lamp painted on it, its glow round the flame, and a dark band at the foot for the
-    inn's name. Painted with a brush's unevenness and worn at the edges, as a sign that has hung for years."""
-    rng = np.random.default_rng(301)
+def _sign_board(seed):
+    """A hanging sign's board, 1.3 m by 0.9 m: dark planks with a painted gold edge and a dark band at the foot for
+    the name. Returns what the pictures paint over: (colour, bare wood, height, edge distance, xx, yy, rng)."""
+    rng = np.random.default_rng(seed)
     h, w = 576, 832
     c, hh, _ = wood_strip(h, w, rng, hexc("#4A3A2C"), boards=144)
     col = c * 0.85
@@ -2427,16 +2426,46 @@ def inn_sign(out):
     xx = np.ones((h, 1)) * np.arange(w)[None, :]
     edge = np.minimum(np.minimum(xx, w - 1 - xx), np.minimum(yy, h - 1 - yy))
     gold = hexc("#C9A048")
-    border = (edge > 14) & (edge < 30)
     wob = noise(h, w, rng, 1.8) * 6
     border = (edge + wob > 16) & (edge + wob < 30)
     col = np.where(border[..., None], gold * (0.85 + 0.3 * noise(h, w, rng, 1.5)[..., None]), col)
+    return col, c, hh + border * 0.002, edge, xx, yy, rng
+
+
+def _sign_finish(out, name, col, c, hgt, edge, xx, yy, rng):
+    """The name band, then brushwork and wear: strokes across, the paint worn to the wood at the edges."""
+    h, w = col.shape[:2]
+    band = (yy > h - 150) & (yy < h - 40) & (xx > 40) & (xx < w - 40)
+    col = np.where(band[..., None], hexc("#2A221C") * (0.9 + 0.2 * noise(h, w, rng, 1.5)[..., None]), col)
+    col = col * (0.92 + 0.16 * brush(h, w, rng)[..., None])
+    worn = smooth(noise(h, w, rng, 1.7), 0.72, 0.86) * (1 - smooth(edge, 30, 90))
+    col = mix(col, c, worn[..., None] * 0.6)
+    save(out, name, col, normal_from(hgt, 1.2), cavity(hgt, 4), np.full((h, w), 0.75, np.float32))
+
+
+def _paint(col, mask, tone, rng, var=0.25):
+    """Paint tone where mask is, a little uneven, as by a brush."""
+    h, w = mask.shape
+    return np.where(mask[..., None], hexc(tone) * (1.0 - var * 0.5 + var * noise(h, w, rng, 1.6)[..., None]), col)
+
+
+def _rot(dx, dy, a):
+    ca, sa = np.cos(a), np.sin(a)
+    return dx * ca + dy * sa, -dx * sa + dy * ca
+
+
+def inn_sign(out):
+    """The inns' hanging sign (art bible: "a lamp for the inn"): a lit lamp painted on the board, its glow round
+    the flame. Painted with a brush's unevenness and worn at the edges, as a sign that has hung for years."""
+    col, c, hh, edge, xx, yy, rng = _sign_board(301)
+    w = col.shape[1]
     # the lamp, its middle at (w/2, 230)
     cx, cy = w / 2, 230
     dx, dy = xx - cx, yy - cy
     glow = np.exp(-(dx * dx + dy * dy) / (2 * 120.0 ** 2))
     col = mix(col, hexc("#E8A848"), glow[..., None] * 0.55)
     iron = hexc("#1E1C1A")
+    h = col.shape[0]
     body = (np.abs(dx) < 70 - (dy + 90) * 0.12) & (dy > -90) & (dy < 95)
     glass = (np.abs(dx) < 52 - (dy + 70) * 0.1) & (dy > -70) & (dy < 78)
     cap = (np.abs(dx) < 90 - (dy + 125) * 0.9) & (dy > -125) & (dy < -88)
@@ -2449,15 +2478,148 @@ def inn_sign(out):
     col = np.where(glass[..., None], mix(hexc("#D98A3A"), gl, np.clip(lit * 1.5 + 0.3, 0, 1)[..., None]), col)
     bars = glass & (np.abs(dx) < 4)
     col = np.where(bars[..., None], iron, col)
-    # the name band
-    band = (yy > h - 150) & (yy < h - 40) & (xx > 40) & (xx < w - 40)
-    col = np.where(band[..., None], hexc("#2A221C") * (0.9 + 0.2 * noise(h, w, rng, 1.5)[..., None]), col)
-    # brushwork and wear: strokes across, the paint worn to the wood at the edges
-    col = col * (0.92 + 0.16 * brush(h, w, rng)[..., None])
-    worn = smooth(noise(h, w, rng, 1.7), 0.72, 0.86) * (1 - smooth(edge, 30, 90))
-    col = mix(col, c, worn[..., None] * 0.6)
-    hgt = hh + border * 0.002
-    save(out, "inn", col, normal_from(hgt, 1.2), cavity(hgt, 4), np.full((h, w), 0.75, np.float32))
+    _sign_finish(out, "inn", col, c, hh, edge, xx, yy, rng)
+
+
+def smith_sign(out):
+    """The smith's: a hammer raised over an anvil, sparks from it (art bible: "a hammer for the smith")."""
+    col, c, hh, edge, xx, yy, rng = _sign_board(302)
+    cx, cy = col.shape[1] / 2, 250
+    dx, dy = xx - cx, yy - cy
+    # the anvil: a horn to the left, the face, the waist and the foot
+    face = (np.abs(dx + 10) < 120) & (dy > 40) & (dy < 75)
+    horn = (dx < -110) & (dx > -210) & (dy > 40) & (dy < 75 - (-110 - dx) * 0.3) & (dy > 40 + (-110 - dx) * 0.05)
+    waist = (np.abs(dx + 10) < 55 - (dy - 75) * -0.2) & (dy >= 75) & (dy < 140)
+    foot = (np.abs(dx + 10) < 105) & (dy >= 135) & (dy < 165)
+    col = _paint(col, face | horn | waist | foot, "#2A2A2E", rng)
+    col = _paint(col, (np.abs(dx + 10) < 118) & (dy > 40) & (dy < 50), "#8A8C90", rng)
+    # the hammer, tilted up, its head over the anvil's face
+    rx, ry = _rot(dx - 70, dy + 60, -0.55)
+    handle = (np.abs(ry) < 11) & (rx > -10) & (rx < 190)
+    head = (np.abs(rx + 5) < 34) & (np.abs(ry) < 58)
+    col = _paint(col, handle, "#8A5A32", rng)
+    col = _paint(col, head, "#3A3A40", rng)
+    # sparks
+    for k in range(14):
+        a = rng.uniform(-2.6, -0.5)
+        r = rng.uniform(70, 170)
+        sx, sy = cx - 40 + np.cos(a) * r, cy + 40 + np.sin(a) * r
+        col = _paint(col, (xx - sx) ** 2 + (yy - sy) ** 2 < rng.uniform(16, 49), "#F2B048", rng, 0.1)
+    _sign_finish(out, "smith", col, c, hh + (face | horn | waist | foot | head) * 0.002, edge, xx, yy, rng)
+
+
+def healer_sign(out):
+    """The healer's: a bowl with steam rising from it and a sprig of herb (art bible: "a bowl for the healer")."""
+    col, c, hh, edge, xx, yy, rng = _sign_board(303)
+    cx, cy = col.shape[1] / 2, 260
+    dx, dy = xx - cx, yy - cy
+    bowl = (dy > 0) & (dy < 110) & ((dx / 170.0) ** 2 + ((dy) / 110.0) ** 2 < 1.0)
+    rim = (np.abs(dy) < 12) & (np.abs(dx) < 178)
+    foot = (np.abs(dx) < 60) & (dy > 100) & (dy < 125)
+    col = _paint(col, bowl | foot, "#E8E0C8", rng)
+    col = _paint(col, rim, "#B0A890", rng)
+    col = _paint(col, bowl & (np.abs(dy - 45) < 8), "#3E7A5C", rng)
+    for k, ox in enumerate([-60, 0, 60]):
+        wave = ox + 18 * np.sin((dy + 20) / 22.0 + k)
+        steam = (np.abs(dx - wave) < 9) & (dy < -20) & (dy > -150 + k * 10)
+        col = mix(col, hexc("#F0EEE6"), steam * 0.75)
+    # the sprig: a stem and leaves to the right
+    rx, ry = _rot(dx - 175, dy + 40, 0.5)
+    stem = (np.abs(ry) < 5) & (rx > -90) & (rx < 60)
+    col = _paint(col, stem, "#4E6A2E", rng)
+    for t in (-60, -25, 10, 45):
+        for sgn in (-1, 1):
+            lx, ly = rx - t, ry - sgn * 22
+            col = _paint(col, (lx / 24.0) ** 2 + (ly / 12.0) ** 2 < 1.0, "#6E9A3E", rng)
+    _sign_finish(out, "healer", col, c, hh + (bowl | rim) * 0.002, edge, xx, yy, rng)
+
+
+def goods_sign(out):
+    """The trader's: a full sack tied at the neck, a pair of scales beside it."""
+    col, c, hh, edge, xx, yy, rng = _sign_board(304)
+    cx, cy = col.shape[1] / 2 - 80, 270
+    dx, dy = xx - cx, yy - cy
+    body = ((dx / 120.0) ** 2 + ((dy - 30) / 110.0) ** 2 < 1.0) & (dy > -60)
+    neck = (np.abs(dx) < 40 - (dy + 90) * -0.3) & (dy > -110) & (dy < -55)
+    tie = (np.abs(dy + 70) < 9) & (np.abs(dx) < 46)
+    mouth = ((dx / 60.0) ** 2 + ((dy + 112) / 18.0) ** 2 < 1.0)
+    col = _paint(col, body | neck | mouth, "#C8A46A", rng)
+    col = _paint(col, mouth & ((dx / 50.0) ** 2 + ((dy + 112) / 12.0) ** 2 < 1.0), "#EDE6D2", rng)
+    col = _paint(col, tie, "#7A3A22", rng)
+    # the scales, to the right
+    sx = xx - (col.shape[1] / 2 + 150)
+    sy = yy - 250
+    post = (np.abs(sx) < 7) & (sy > -120) & (sy < 120)
+    beam = (np.abs(sy + 110) < 7) & (np.abs(sx) < 110)
+    base = (np.abs(sx) < 60) & (sy > 112) & (sy < 130)
+    pans = np.zeros_like(post)
+    for px in (-100, 100):
+        pans |= (np.abs(sx - px) < 50) & (sy > -10) & (sy < 10 + 0 * sx) & ((sx - px) ** 2 / 2500.0 + (sy - 10) ** 2 / 400.0 < 1.0)
+        pans |= (np.abs((sx - px) - (sy + 110) * 0.4) < 3) & (sy > -110) & (sy < 0)
+        pans |= (np.abs((sx - px) + (sy + 110) * 0.4) < 3) & (sy > -110) & (sy < 0)
+    col = _paint(col, post | beam | base | pans, "#C9A048", rng)
+    _sign_finish(out, "goods", col, c, hh + (body | neck) * 0.002, edge, xx, yy, rng)
+
+
+def oil_sign(out):
+    """The oilwright's and potter's: a tall jar with a drop of oil falling from its lip."""
+    col, c, hh, edge, xx, yy, rng = _sign_board(305)
+    cx, cy = col.shape[1] / 2, 250
+    dx, dy = xx - cx, yy - cy
+    belly = ((dx / 110.0) ** 2 + ((dy - 30) / 120.0) ** 2 < 1.0)
+    neck = (np.abs(dx) < 42) & (dy > -140) & (dy < -70)
+    lip = (np.abs(dx) < 62) & (dy > -160) & (dy < -136)
+    col = _paint(col, belly | neck | lip, "#B5642E", rng)
+    col = _paint(col, belly & (np.abs(dy - 10) < 10), "#E8C060", rng)
+    col = _paint(col, belly & (np.abs(dy - 45) < 6), "#3A2A20", rng)
+    hl = belly & (((dx + 45) / 18.0) ** 2 + ((dy - 0) / 55.0) ** 2 < 1.0)
+    col = mix(col, hexc("#F0B880"), hl * 0.6)
+    # a drop of oil run down from the lip, a bead at its foot
+    drip = (np.abs(dx - 50) < 7) & (dy > -140) & (dy < -95)
+    bead = ((dx - 50) / 15.0) ** 2 + ((dy + 88) / 19.0) ** 2 < 1.0
+    drop = drip | bead
+    col = _paint(col, drop, "#E0A830", rng, 0.1)
+    _sign_finish(out, "oil", col, c, hh + (belly | neck | lip) * 0.002, edge, xx, yy, rng)
+
+
+def arms_sign(out):
+    """The quartermaster's and gunwright's: two long guns crossed over a powder horn."""
+    col, c, hh, edge, xx, yy, rng = _sign_board(306)
+    cx, cy = col.shape[1] / 2, 245
+    dx, dy = xx - cx, yy - cy
+    for m in (1.0, -1.0):
+        rx, ry = _rot(dx * m, dy, 0.55)   # (the second mirrored: the guns cross, stocks to either side)
+        barrel = (np.abs(ry + 4) < 8) & (rx > -40) & (rx < 230)
+        stock = (rx < -40) & (rx > -230) & (np.abs(ry - (rx + 40) * -0.12) < 16 + (-40 - rx) * 0.12)
+        col = _paint(col, barrel, "#3A3A40", rng)
+        col = _paint(col, stock, "#8A5A32", rng)
+        col = _paint(col, (np.abs(ry) < 14) & (rx > -60) & (rx < -30), "#C9A048", rng)
+    hx, hy = _rot(dx, dy - 95, 0.2)
+    horn = (np.abs(hy) < 30 - np.abs(hx) * 0.18) & (np.abs(hx) < 110)
+    col = _paint(col, horn, "#E2D6B4", rng)
+    col = _paint(col, horn & (np.abs(np.abs(hx) - 60) < 6), "#7A3A22", rng)
+    _sign_finish(out, "arms", col, c, hh + horn * 0.002, edge, xx, yy, rng)
+
+
+def bread_sign(out):
+    """The baker's and the food stall's: a round loaf scored across, a sheaf of wheat behind."""
+    col, c, hh, edge, xx, yy, rng = _sign_board(307)
+    cx, cy = col.shape[1] / 2, 265
+    dx, dy = xx - cx, yy - cy
+    for a in (-0.35, 0.0, 0.35):
+        rx, ry = _rot(dx, dy + 40, a)
+        col = _paint(col, (np.abs(rx) < 5) & (ry < 0) & (ry > -200), "#C8A040", rng)
+        col = _paint(col, ((rx / 16.0) ** 2 + ((ry + 205) / 40.0) ** 2 < 1.0), "#D8B050", rng)
+    loaf = ((dx / 170.0) ** 2 + ((dy - 20) / 90.0) ** 2 < 1.0) & (dy < 85)
+    col = _paint(col, loaf, "#B5702E", rng)
+    top = loaf & ((dx / 150.0) ** 2 + ((dy - 0) / 70.0) ** 2 < 1.0)
+    col = mix(col, hexc("#D8964A"), top * 0.6)
+    for ox in (-80, 0, 80):
+        col = _paint(col, loaf & (np.abs(dx - ox - (dy - 10) * 0.4) < 6) & (np.abs(dy - 5) < 45), "#F0D8A0", rng, 0.1)
+    _sign_finish(out, "bread", col, c, hh + loaf * 0.002, edge, xx, yy, rng)
+
+
+SIGNS = [inn_sign, smith_sign, healer_sign, goods_sign, oil_sign, arms_sign, bread_sign]
 
 
 TOWNS = {
@@ -2479,7 +2641,7 @@ TOWNS = {
     "stillwater": [still_wall, still_roof, still_trim],
     "rugs": [rugs],   # (into assets/textures/towns/rugs/: the rugs of every town's homes)
     "shop": [shop_cloth, shop_goods],
-    "signs": [inn_sign],   # (into assets/textures/towns/signs/: the inns' hanging sign)   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
+    "signs": SIGNS,   # (into assets/textures/towns/signs/: the inns' hanging sign)   # (into assets/textures/towns/shop/: the awnings and goods of every kit town's shops)
 }
 
 
