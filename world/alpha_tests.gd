@@ -1907,6 +1907,10 @@ func alpha_reach() -> void:
 	_check("bare_ward_small", w.base_at(far + Vector3(25, 0, 0)) < 0)
 	_check("bare_not_sheltered", not w.sheltered_at(far))
 	_check("bare_chests_whole", w.base_at(far + Vector3(30, 0, 0), 0.0, true) == fire)
+	# (What the night sends hunts the pilgrim through what follows: they must not fall, or the dusk check finds
+	# them failed, and no town is marked for one who has fallen)
+	w.player.max_health = 100000.0
+	w.player.health = 100000.0
 	# The night comes to a bare fire
 	w.nights = 3
 	w.clock = 22.0
@@ -2205,8 +2209,9 @@ func alpha_prowl() -> void:
 		_check("prowls_" + kind, alive and f._prowl and float(d.went) > 8.0, "went=%.1f" % float(d.went))
 		_check("keeps_out_" + kind, float(d.least) > R - 3.0, "least=%.1f R=%.1f" % [float(d.least), R])
 	_check("harms_none", w.player.health >= hp0, "%.1f -> %.1f" % [hp0, w.player.health])
-	# One within the watch runs out of it
-	var inside: LesserSpeeb = w._spawn_one("howler", w.gpos(c2 + Vector2(0, -1) * (R - 8.0)) + Vector3(0, 1.0, 0), 0.5, 1.5, true)
+	# One within the watch runs out of it. (Deeper in than TOWN_SAFE - 6 the night's sweep takes it at once, as it
+	# takes any foe that rises in a town: Wasteland, "none of the night's raiders may stand within a town's watch".)
+	var inside: LesserSpeeb = w._spawn_one("howler", w.gpos(c2 + Vector2(0, -1) * (R - 4.0)) + Vector3(0, 1.0, 0), 0.5, 1.5, true)
 	var got_out := false
 	for i in 600:
 		await get_tree().physics_frame

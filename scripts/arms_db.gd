@@ -28,7 +28,7 @@ const GUNS := {
 	"sniper": {"name": "Sniper Rifle", "slot": "primary", "mode": "bolt", "dmg": 135.0, "pellets": 1, "spread": 0.0, "range": 400.0,
 		"mag": 5, "rate": 1.25, "reload": "mag", "reload_t": 2.6, "sound": "sniper", "kick": 1.6, "falloff": 0.0, "unlock": 6, "zoom": 8.0, "iron_zoom": 2.0,
 		"mounts": ["scope", "suppressor", "ext_mag"], "text": "One heavy round, then the bolt. Aim to look down the glass."},
-	"rocket": {"name": "Rocket Launcher", "slot": "primary", "mode": "rocket", "dmg": 170.0, "radius": 5.5, "speed": 117.0, "pellets": 1,
+	"rocket": {"name": "RPG-7", "slot": "primary", "mode": "rocket", "dmg": 170.0, "radius": 5.5, "speed": 117.0, "pellets": 1,
 		"spread": 0.0, "range": 900.0, "mag": 1, "rate": 0.9, "reload": "mag", "reload_t": 2.4, "sound": "rocket", "kick": 1.4, "falloff": 0.0,
 		"unlock": 10, "mounts": ["scope"], "text": "Bursts where it strikes and takes everything near with it. Keep it far from your own feet."},
 	"minigun": {"name": "Minigun", "slot": "primary", "mode": "spin", "dmg": 10.0, "pellets": 1, "spread": 0.04, "range": 110.0,
@@ -70,6 +70,26 @@ const MELEE := {
 	"war_pick": {"name": "Ice-iron War-pick", "dmg": 150.0, "rate": 0.9, "reach": 3.0, "arc": 0.4, "pierce": 2.5, "unlock": 99, "far": true, "look": "sledge",
 		"harm": "blunt", "text": "A spike of Frostmark iron on a horn haft. It goes through any plate."},
 }
+
+## The rockets an RPG-style tube takes (the pack's item id: what it is). kind: its burst (Arms.BURSTS); radius: how
+## far its wave is looked for; arm: the fuze arms somewhere between these metres of flight (the PG-7 family's
+## piezo fuze arms at 2.5 to 18 m), and till then it strikes only as a 2 kg dud. fires: the beacon that opens its
+## making. LOADS: each gun's loads, its plain one first; the fire mode key turns from one to the next.
+## fly: how it flies (Arms.Rocket). kg: the warhead and motor that fly; out: m/s off the booster; light: metres on when its motor lights; burn: seconds it
+## burns; acc: the motor's push (m/s²); drag: the air's pull over v²; life: seconds till it bursts by itself (0: it
+## flies till it meets something). The PG-7VL's are BlastSim's. The OG-7V has no motor: its booster throws its 1.35 kg
+## 40 mm body at 152 m/s, and a flat path reaches 170 m (vmz.bg's figures). The TBG-7V's 4 kg leaves at 67 m/s and
+## the same motor takes it only to some 150 m/s; a flat path reaches 165 m (the figures of its Bulgarian twin, the
+## TB-7V). Neither is known to burst by itself.
+const ROCKETS := {
+	"rockets": {"kind": "rocket", "radius": 5.5, "arm": [2.5, 18.0],
+		"fly": {"kg": 2.2, "out": 117.0, "light": 11.0, "burn": 0.5, "acc": 391.3, "drag": 0.0008, "life": 4.5}},
+	"rockets_og": {"kind": "og", "radius": 4.0, "arm": [2.5, 18.0], "fires": 4,
+		"fly": {"kg": 1.35, "out": 152.0, "light": 0.0, "burn": 0.0, "acc": 0.0, "drag": 0.0012, "life": 0.0}},
+	"rockets_tbg": {"kind": "tbg", "radius": 8.0, "arm": [2.5, 18.0], "fires": 5,
+		"fly": {"kg": 4.0, "out": 67.0, "light": 11.0, "burn": 0.5, "acc": 170.0, "drag": 0.00056, "life": 0.0}},
+}
+const LOADS := {"rocket": ["rockets", "rockets_og", "rockets_tbg"]}
 
 const GRENADES := {
 	"frag": {"name": "Frag Grenade", "dmg": 150.0, "radius": 6.0, "fuse": 2.2, "carry": 2, "unlock": 1, "text": "Thrown with G. Bursts after a moment."},

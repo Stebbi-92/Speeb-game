@@ -7897,10 +7897,13 @@ func debug_danger5() -> void:
 		var a := k * 0.7
 		var q := Vector3(cos(a), 0, sin(a)) * (k * 9.0)
 		waste_max = maxi(waste_max, tier_at(q))
+	_own_champion = true   # (no chance champion: its health is what is measured)
 	var e := spawn_at("rusher", shore + Vector3(0, 2, 0))
-	var foe_ok: bool = e != null and is_equal_approx(e.max_hp, float(LesserSpeeb.KINDS.rusher.hp) * TIER_HP[4] * WCrowd.hp(self))
+	_own_champion = false
+	# (every form has HP_K more health since 0.45)
+	var foe_ok: bool = e != null and is_equal_approx(e.max_hp, float(LesserSpeeb.KINDS.rusher.hp) * LesserSpeeb.HP_K * TIER_HP[4] * WCrowd.hp(self))
 	var b := spawn_at("boss_frost", shore + Vector3(5, 2, 0))
-	var boss_ok: bool = b != null and b.max_hp < float(LesserSpeeb.BOSSES.boss_frost.get("hp", b.max_hp)) * TIER_HP[4] * 0.99
+	var boss_ok: bool = b != null and b.max_hp < float(LesserSpeeb.BOSSES.boss_frost.get("hp", b.max_hp)) * LesserSpeeb.HP_K * TIER_HP[4] * 0.99
 	print("DANGER5 before=%d after=%d waste_max=%d foe=%s boss=%s lists=%s" % [before, after, waste_max, foe_ok, boss_ok, TIER_HP.size() == 5 and TIER_HARM.size() == 5 and WDread.TIER_RATE.size() == 5 and WSpirits.TIER_BITE.size() == 5])
 	get_tree().quit()
 
@@ -13099,7 +13102,7 @@ func debug_blasts() -> void:
 	var direct := Arms.blast(self, at + Vector3(-3.6, 0, 0), 5.5, 170.0, null, "blast", "rocket", made[1])
 	var jet: float = direct.get(made[1], 0.0)
 	print("BLASTS missing=%s covered=%s reaches=%s near=%s jet=%s took=%s" % [missing, took[0] < took[1] * 0.35, took[2] > 2.0 and took[2] < 40.0,
-		took[1] > 55.0 and took[1] < 130.0, absf(jet - 221.0) < 1.0, took.map(func(v): return snappedf(v, 0.1))])
+		took[1] > 110.0 and took[1] < 200.0, absf(jet - 340.0) < 1.0, took.map(func(v): return snappedf(v, 0.1))])
 	# One's own grenade: behind the wall one is spared
 	player.global_position = at + Vector3(4.0, -0.6, 0)
 	var spared := Arms.open_to(space, at, player)
@@ -17168,7 +17171,8 @@ func debug_late7() -> void:
 		var kt = quests.target_of(kq)
 		heralds._t = 0.0
 		heralds.local_tick(0.1)
-		var south: bool = heralds._south and Vector2(people.brynja.pos.x, people.brynja.pos.z).distance_to(WPlaces.spos(WHeralds.SOUTH)) < 60.0
+		# (Stefan, 26 December) the plates are handed in where the tale was given: she stays at Hearthholm until all three
+		var south: bool = not heralds._south and Vector2(people.brynja.pos.x, people.brynja.pos.z).distance_to(WPlaces.spos("hearthholm")) < 60.0
 		var aims: bool = kt is Vector3 and Vector2(kt.x, kt.z).distance_to(heralds.spot(b)) < 1.0
 		var pp := player.global_position
 		player.place(gpos(heralds.spot(b)) + Vector3(20, 2, 0), 0.0)
@@ -17193,7 +17197,7 @@ func debug_late7() -> void:
 		inv.add("plate_ebbe", 1)
 		var asks: bool = quests.talk_options("brynja").any(func(o): return "Ebbe" in str(o[0]))
 		var talk_south = quests.target_of({"steps": kq.steps, "stage": 1})
-		south = south and talk_south is Vector3 and Vector2(talk_south.x, talk_south.z).distance_to(WPlaces.spos(WHeralds.SOUTH)) < 60.0
+		south = south and talk_south is Vector3 and Vector2(talk_south.x, talk_south.z).distance_to(WPlaces.spos("hearthholm")) < 60.0
 		player.place(pp, 0.0)
 		quests.quests.erase("story_keeper_frost")
 		inv.take("plate_ebbe", inv.count("plate_ebbe") - plate0)
@@ -17208,6 +17212,7 @@ func debug_late7() -> void:
 		heralds._t = 0.0
 		heralds.local_tick(0.1)
 		var post: bool = is_instance_valid(heralds._post)
+		south = south and heralds._south and Vector2(people.brynja.pos.x, people.brynja.pos.z).distance_to(WPlaces.spos(WHeralds.SOUTH)) < 60.0
 		var three: int = finale.most_smothers() if finale else -1
 		flags[WHeralds.LIP_FLAG] = true
 		var four: int = finale.most_smothers() if finale else -1
@@ -22111,6 +22116,209 @@ func debug_newsounds() -> void:
 	get_tree().quit()
 
 
+## Testing aid (code review part 3, combat): a gunman fires its own magazine from the first; a pair's every blow
+## is the harder for its fellow; a shotgun's far pellets are one shot to the tally and to practice.
+func debug_review3() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var f := -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var side := f.cross(Vector3.UP)
+	var ammo := []
+	for k in ["stranger", "unlit_mark", "unlit_gun"]:
+		var q := player.global_position + f * 60.0 + side * 8.0 * ammo.size()
+		var e := spawn_at(k, Vector3(q.x, terrain.height_at(q.x, q.z) + 1.5, q.z))
+		ammo.append("%d/%d" % [int(e._ammo), int(e.spec.get("mag", 9))] if e else "none")
+	# A pair: the sweep of one alone, then with its fellow beside it
+	var at := player.global_position + f * 2.5
+	var g1 := spawn_at("mound_guard", Vector3(at.x, terrain.height_at(at.x, at.z) + 1.5, at.z))
+	g1.set_meta("packed", true)
+	await get_tree().create_timer(0.3).timeout
+	g1.global_position = Vector3(at.x, g1.global_position.y, at.z)
+	for o in enemies:
+		if o != g1 and is_instance_valid(o) and o.variant == "mound_guard":
+			o.die(false)   # (its band, come with it: alone first)
+	await get_tree().physics_frame
+	player.dodge_t = 0.0
+	var h0: float = player.health
+	g1._land_sweep(3.0)
+	var alone: float = h0 - player.health
+	var g2 := spawn_at("mound_guard", g1.global_position + side * 2.0)
+	g2.set_meta("packed", true)
+	await get_tree().physics_frame
+	player.dodge_t = 0.0
+	h0 = player.health
+	g1._land_sweep(3.0)
+	var paired: float = h0 - player.health
+	# A shotgun's pellets landing one by one past the near reach
+	var tq := player.global_position + f * 40.0 - side * 10.0
+	var t := spawn_at("brute", Vector3(tq.x, terrain.height_at(tq.x, tq.z) + 1.5, tq.z))
+	t.max_hp = 100000.0
+	t.hp = 100000.0
+	await get_tree().create_timer(0.5).timeout
+	var wpn: Arms = player.weapon
+	wpn._shot_n += 1
+	var hits0: int = hits
+	for i in 4:
+		var s := Arms.Slug.new()
+		s.arms = wpn
+		s.gun_id = "shotgun"
+		s.harm = "shot"
+		s.shot = wpn._shot_n
+		s.dmg = 12.0
+		s._carried = true
+		s.vel = f * 300.0
+		add_child(s)
+		s.global_position = t.global_position - f * 2.0
+		s._land({"collider": t, "position": t.global_position, "normal": -f})
+		s.queue_free()
+	var once: int = hits - hits0
+	print("REVIEW3 ammo=%s pair=%s alone=%.1f paired=%.1f pellets_tally=%d" % [",".join(ammo), is_equal_approx(paired / maxf(alone, 0.01), 1.3), alone, paired, once])
+	get_tree().quit()
+
+
+## Testing aid (review part 5): a town's wall kept by night brings its own foes and counts out past its safe
+## ground (Hesk's reaches past the old 90 m); oil and a key poured into a burning vigil are still in the kept pack,
+## and not once it ends; a fight event whose foes could not rise is won by coming to it; a fellowship's standing
+## from a convoy is added wherever its pilgrim stands.
+func debug_review5() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	player.max_health = 100000.0
+	player.health = 100000.0
+	# The wall of Hesk by night
+	var k := "hesk"
+	var giver := WFestivals.giver(k)
+	var q := {"id": "qwall", "title": "The Wall of Hesk", "giver": giver, "at": k, "state": "active", "stage": 0, "have": 0, "kind": "watch",
+		"steps": [{"t": "watch", "at": k, "n": 3, "text": "x"}, {"t": "talk", "who": giver, "text": "y", "ask": "a", "say": "b"}], "reward": {}}
+	quests.quests[q.id] = q
+	clock = 23.0
+	night = true
+	var c: Vector3 = gpos(WPlaces.spos(k))
+	var stand: float = float(WPlaces.SETTLEMENTS[k].radius) + 20.0
+	var at := c + Vector3(stand, 0, 0)
+	player.place(Vector3(at.x, terrain.height_at(at.x, at.z) + 1.0, at.z), 0.0)
+	var old_reach := 90.0
+	var safe_stand: bool = safe_at(player.global_position)
+	var came := 0
+	for i in 40:
+		await get_tree().create_timer(0.5).timeout
+		quests.keep_tick()
+		came = enemies.filter(func(e): return is_instance_valid(e) and e.is_alive() and str(e.get_meta("wall", "")) == k).size()
+		if came > 0:
+			break
+	var far_kill := c + Vector3(stand + 25.0, 0, 0)
+	for i in 3:
+		quests.on_event("kill", {"pos": far_kill, "kind": "rusher"})
+	var counted := int(q.have)
+	quests.on_event("dawn", {})
+	await get_tree().create_timer(0.3).timeout
+	var held: bool = int(q.stage) == 1
+	quests.quests.erase(q.id)
+	for e in enemies.duplicate():
+		if is_instance_valid(e) and e.has_meta("wall"):
+			e.die(false)
+	clock = 12.0
+	night = false
+	# The pack kept while a vigil burns
+	var bi := 1
+	_paid_out(bi, [["beacon_oil", 1], ["fleet_log", 1]])
+	_w_vigil(bi, 90.0)
+	var kept_in: bool = _kept_has("fleet_log")
+	_w_vigil_end(bi, false)
+	var gone_after: bool = not _kept_has("fleet_log")
+	_my_paid[2] = {"items": [["fleet_log", 1]], "at": Time.get_ticks_msec() - 60000, "on": false}
+	_w_vigil(2, 90.0)
+	var stale_dropped: bool = not _kept_has("fleet_log") and not _my_paid.has(2)
+	vigils.erase(2)
+	for i in beacon_nodes.size():
+		_beacon_prompt(i)
+	# An event with no foes, won by coming to it
+	var ep := player.global_position + Vector3(10, 0, 0)
+	shared("_w_event_start", [9901, "swarm", ep])
+	events.active[9901].foes = []
+	events.host_tick(0.5)
+	var won_empty: bool = not events.active.has(9901)
+	# A convoy's standing, with the pilgrim far from it
+	var towns: Array = convoy_towns(ep)
+	var rep_ok := true
+	if not towns.is_empty():
+		var before := int(rep.get(str(towns[0]), 0))
+		shared("_w_event_start", [9902, "convoy", ep])
+		player.place(ep + Vector3(400, 30, 0), 0.0)
+		shared("_w_event_end", [9902, true, -1])
+		rep_ok = int(rep.get(str(towns[0]), 0)) == before + 1
+	# Stefan's calls (26 December): a told tale can be let go and gives its steps once; a near-miss hand-in comes
+	# back; the Kraken-Bell is heard while the road waits on Deep Oil; a bowl's oil is kept in the pack
+	var tq := {"id": "story_t5", "story": "t5", "title": "T5", "giver": "maud", "at": "cinderwick", "state": "active", "stage": 0, "have": 0, "reward": {},
+		"steps": [{"t": "reach", "at": "cinderwick", "text": "a", "give": [["coin", 3]]}, {"t": "reach", "at": "lanternwell", "text": "b"}]}
+	var droppable: bool = WQuests.can_drop(tq) and not WQuests.can_drop({"story": "round1", "state": "active"}) and not WQuests.can_drop({"main": true, "state": "active"})
+	quests.quests[tq.id] = tq
+	var c0 := inv.count("coin")
+	quests.step_done("story_t5", 0)
+	var c1 := inv.count("coin")
+	tq.stage = 0
+	quests.step_done("story_t5", 0)   # (taken up again after it was let go)
+	var once: bool = c1 == c0 + 3 and inv.count("coin") == c1
+	quests.quests.erase("story_t5")
+	flags.erase("tale_gave_t5")
+	var gq := {"id": "qgive", "title": "G", "giver": "maud", "at": "cinderwick", "state": "active", "stage": 0, "have": 0, "reward": {},
+		"steps": [{"t": "gather", "item": "wood", "n": 5, "who": "maud", "text": "a"}, {"t": "reach", "at": "lanternwell", "text": "b"}]}
+	quests.quests[gq.id] = gq
+	var w0 := inv.count("wood")
+	quests.rq_turn(Net.me(), "qgive", 0)
+	quests.rq_turn(Net.me(), "qgive", 0)   # a friend's, a moment late
+	quests.rq_turn(Net.me(), "qgive", 0)   # and again: given back once only
+	await get_tree().create_timer(0.2).timeout
+	var near_miss: bool = int(gq.stage) == 1 and inv.count("wood") == w0 + 5
+	quests.quests.erase("qgive")
+	var ms0 := int(quests.quests.main.stage)
+	var bell_at := -1
+	for mk in WQuests.MAIN.size():
+		if str(WQuests.MAIN[mk].get("key", "")) == "deep_oil":
+			bell_at = mk
+	quests.quests.main.stage = bell_at
+	flags.erase("bell_heard_day")
+	var d0 := day
+	quests._bell_nudge()
+	var first_quiet: bool = int(flags.get("bell_heard_day", -1)) == day
+	day = d0 + WQuests.BELL_EVERY
+	quests._bell_nudge()
+	var rang: bool = int(flags.get("bell_heard_day", -1)) == day
+	day = d0
+	quests.quests.main.stage = ms0
+	flags.erase("bell_heard_day")
+	var oil0 := 0
+	for sl in _pack_kept():
+		if sl != null and str(sl[0]) == "oil":
+			oil0 += int(sl[1])
+	_my_bowl["frost"] = {"at": Time.get_ticks_msec(), "on": false}
+	bowl_vigils["frost"] = 10.0
+	_bowl_paid_on("frost")
+	var oil1 := 0
+	for sl in _pack_kept():
+		if sl != null and str(sl[0]) == "oil":
+			oil1 += int(sl[1])
+	bowl_vigils.erase("frost")
+	_my_bowl.erase("frost")
+	print("REVIEW5B droppable=%s gives_once=%s near_miss=%s bell_first_quiet=%s bell_rang=%s bowl_oil_kept=%s" % [droppable, once, near_miss, first_quiet, rang, oil1 == oil0 + 1])
+	print("REVIEW5 hesk_safe_stand=%s past_old=%s came=%s counted=%d held=%s kept_in=%s gone_after=%s stale=%s empty_won=%s convoy_rep=%s" % [
+		safe_stand, stand + 25.0 > old_reach, came > 0, counted, held, kept_in, gone_after, stale_dropped, won_empty, rep_ok])
+	get_tree().quit()
+
+
+func _kept_has(id: String) -> bool:
+	for s in _pack_kept():
+		if s != null and str(s[0]) == id:
+			return true
+	return false
+
+
 ## Testing aid: a settings save with empty or wrong-kind values (a NaN written to JSON comes back as null)
 ## still loads whole: what follows them is kept, not left at defaults for the next save to write over.
 func debug_settingsnull() -> void:
@@ -22176,4 +22384,129 @@ func debug_packcatload() -> void:
 	var placed: bool = cat != null
 	var size_kept: bool = inv.general_size() == n
 	print("PACKCATLOAD size=%d kept_size=%s last_kept=%s scrap=%d cat_back=%s" % [n, size_kept, kept, inv.count("scrap"), placed])
+	get_tree().quit()
+
+
+## Testing aid (Stefan, 26 Dec: rockets): the three rockets' harm in the open, the OG-7V's fragments reaching
+## furthest and the TBG-7V's wave hardest; a rocket that strikes before its fuze arms is a dud; the fire mode key's
+## load is the one loaded; the new rockets' making waits for the fourth and fifth beacons.
+func debug_rockets() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var mean := func(kind: String, d: float) -> float:
+		var t := 0.0
+		for i in 400:
+			t += Arms.burst_harm(kind, 170.0, 5.0, d, 1.0)
+		return t / 400.0
+	var near := []
+	for k in ["rocket", "og", "tbg"]:
+		near.append(int(mean.call(k, 3.0)))
+	var far_og: float = mean.call("og", 10.0)
+	var far_tbg: float = mean.call("tbg", 10.0)
+	var wave: bool = Arms.overpressure_kpa("tbg", 4.0) > 2.0 * Arms.overpressure_kpa("rocket", 4.0)
+	# A dud and an armed one, each at a foe from 1.5 m, with another foe 2.5 m beside it
+	var at := player.global_position + Vector3(0, 220, 0)
+	var made: Array = []
+	for z in [0.0, 2.5]:
+		var e = spawn_at("rusher", at + Vector3(6, -0.6, z))
+		e.set_physics_process(false)
+		e.global_position = at + Vector3(6, -0.6, z)
+		e.max_hp = 100000.0
+		e.hp = 100000.0
+		made.append(e)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var took := []
+	for armed in [false, true]:
+		var hp0: Array = made.map(func(e): return float(e.hp))
+		var r := Arms.Rocket.new()
+		r.dmg = 170.0
+		r.vel = Vector3(BlastSim.V_OUT, 0, 0)
+		r.arm_at = 0.0 if armed else 100.0
+		r.position = made[0].global_position + Vector3(-1.5, 0.01, 0)   # where it stands now, at its body's own small shape (from near, so it does not fall past it)
+		add_child(r)
+		for i in 30:
+			await get_tree().physics_frame
+		took.append([int(hp0[0] - float(made[0].hp)), int(hp0[1] - float(made[1].hp))])
+	var dud: bool = took[0][0] > 30 and took[0][0] < 120 and took[0][1] == 0
+	var burst: bool = took[1][0] > 300 and took[1][1] > 20
+	# How each flies, level down the sights from high up: its top speed, and back on the line at its zero
+	var flew := []
+	for id in ["rockets", "rockets_og", "rockets_tbg"]:
+		var z := Arms.Rocket.new()
+		z.shown_only = true
+		z.fly = ArmsDB.ROCKETS[id].fly
+		z.vel = Arms.Rocket.fired(Vector3(1, 0, 0), z.fly)
+		var start := player.global_position + Vector3(0, 400, 40)
+		z.position = start
+		add_child(z)
+		var top := 0.0
+		var off := 99.0
+		var ticks := 0
+		while is_instance_valid(z) and not z.is_queued_for_deletion() and ticks < 600 and off > 90.0:
+			await get_tree().physics_frame
+			ticks += 1
+			if is_instance_valid(z):
+				top = maxf(top, z.vel.length())
+				if z.global_position.x - start.x >= Arms.Rocket.ZERO:
+					off = absf(z.global_position.y - start.y)
+		if is_instance_valid(z):
+			z.queue_free()
+		flew.append("%d/%s" % [int(top), off < 0.2])
+	# Another pilgrim's rocket flies, for all who see it, as the rocket it is
+	var seen := []
+	for kd in ["gun:rocket:rockets_tbg", "gun:rocket:rockets_og", "gun:rocket"]:
+		net_fx(2, kd, player.global_position + Vector3(0, 300, 0), Vector3(1, 0, 0))
+		var last = null
+		for c in get_children():
+			if c is Arms.Rocket and c.shown_only and not c.is_queued_for_deletion():
+				last = c
+		seen.append(str(last.kind) + "@" + str(int(last.vel.length())) if last else "none")
+		if last:
+			last.queue_free()
+	print("ROCKETS seen=%s" % ",".join(seen))
+	# The load chosen is the one the tube takes
+	var a: Dictionary = Game.arms_now()
+	var was = a.get("loads")
+	a["loads"] = {"rocket": "rockets_tbg"}
+	var picked: bool = player.weapon.ammo_id("rocket") == "rockets_tbg" and player.weapon.ammo_id("shotgun") == "shells"
+	a["loads"] = {"rocket": "nonsense"}
+	var plain: bool = player.weapon.ammo_id("rocket") == "rockets"
+	if was == null:
+		a.erase("loads")
+	else:
+		a["loads"] = was
+	# Their making waits for the beacons
+	var rec := {}
+	for r in Items.RECIPES:
+		if str(r.id) in ["rockets_og", "rockets_tbg"]:
+			rec[r.id] = r
+	var ml0 = flags.get("most_lit", 0)
+	flags["most_lit"] = 4
+	var at4: Array = [trades.can_make(rec.rockets_og), trades.can_make(rec.rockets_tbg)]
+	flags["most_lit"] = 5
+	var at5: bool = trades.can_make(rec.rockets_tbg)
+	flags["most_lit"] = ml0
+	print("ROCKETS flew=%s" % ",".join(flew))
+	print("ROCKETS near=%s og_far=%s wave=%s dud=%s burst=%s picked=%s plain=%s gated=%s took=%s" % [near, far_og > 2.0 * far_tbg, wave,
+		dud, burst, picked, plain, at4 == [true, false] and at5, ",".join(took.map(func(t): return "%d/%d" % t))])
+	get_tree().quit()
+
+
+## Testing aid: deleting a world from the title takes the pilgrims kept in it along, and no other world's.
+func debug_deleteworld() -> void:
+	await get_tree().create_timer(1.0).timeout
+	DirAccess.make_dir_recursive_absolute("user://wasteland")
+	Game.write_safe(world_path("zz_del"), var_to_str({"v": SAVE_FORMAT, "uid": "555"}))
+	for f in ["char_555.dat", "char_555.dat.bak", "char_5550.dat"]:
+		Game.write_safe("user://wasteland/" + f, var_to_str({"v": SAVE_FORMAT}))
+	var title: Node = load("res://scripts/title.gd").new()
+	title._delete_world("zz_del")
+	title.free()
+	var gone: bool = not FileAccess.file_exists(world_path("zz_del")) and not FileAccess.file_exists("user://wasteland/char_555.dat") \
+			and not FileAccess.file_exists("user://wasteland/char_555.dat.bak")
+	var other_kept := FileAccess.file_exists("user://wasteland/char_5550.dat")
+	for f in ["char_5550.dat", "char_5550.dat.bak", "char_555.dat.tmp", "char_5550.dat.tmp"]:
+		DirAccess.remove_absolute("user://wasteland/" + f)
+	print("DELETEWORLD gone=%s other_kept=%s" % [gone, other_kept])
 	get_tree().quit()

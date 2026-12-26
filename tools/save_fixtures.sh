@@ -2,7 +2,9 @@
 # Makes a save fixture from an older release, for tools/oldsave_test.sh: the tag is checked out
 # beside this one, given the fixture maker (tools/fixtures/makesave.gd.txt), and played: it fills a
 # world (buildings of every kind, beacons, pack, every arm) and keeps it, writing down what it holds.
-# Usage: bash tools/save_fixtures.sh v0.24.0-alpha [more tags...]   (run after each release)
+# Usage: bash tools/save_fixtures.sh v0.24.0-alpha [more tags...]
+#        NAME=v0.47.0-alpha bash tools/save_fixtures.sh HEAD   the commit being released, under its coming tag
+#        (tools/release.sh fixture does that one for the version in project.godot: run it when cutting a release)
 G=${GODOT:-${G:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}}
 cd "$(dirname "$0")/.."
 ROOT=$PWD
@@ -17,7 +19,7 @@ for T in "$@"; do
 		cat tools/fixtures/makesave.gd.txt >> "$WT/world/wasteland.gd"
 	fi
 	(cd "$WT" && timeout 2400 "$G" --headless --import > /dev/null 2>&1)
-	DATA=$(mktemp -d); OUT=$ROOT/tools/fixtures/saves/$T; mkdir -p "$OUT"
+	DATA=$(mktemp -d); OUT=$ROOT/tools/fixtures/saves/${NAME:-$T}; mkdir -p "$OUT"
 	(cd "$WT" && XDG_DATA_HOME=$DATA FIXTURE_OUT=$OUT/expect.txt timeout 400 "$G" --headless --path . -- level=12 call=debug_makesave 2>&1 | grep -E "MAKESAVE|SCRIPT ERROR")
 	U="$DATA/godot/app_userdata/Brelm- The Hermit of Nine Visions"
 	cp "$U"/brelm.save "$OUT/" 2>/dev/null

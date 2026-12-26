@@ -579,6 +579,7 @@ func kill_line() -> void:
 	if _voice == null:
 		_voice = AudioStreamPlayer.new()
 		_voice.volume_db = -3
+		_voice.bus = "Voices"   # Brelm's own lines answer the voices slider like everyone else's
 		add_child(_voice)
 	var i := randi() % 20
 	while i in _recent_lines:
@@ -2351,6 +2352,7 @@ func reveal(code: String, pos: Vector3, size := 3.0, descend := true, then := Ca
 	e.bob = 0.06
 	var voice := AudioStreamPlayer.new()
 	voice.stream = load("res://assets/audio/voice/%s.mp3" % code)
+	voice.bus = "Voices"
 	add_child(voice)
 	voice.play()
 	hud.show_reveal(code)
@@ -2948,7 +2950,7 @@ func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 		# Another pilgrim's shot: its sound, its flash, and where it struck
 		var parts := kind.split(":")
 		var g: Dictionary = ArmsDB.GUNS.get(parts[1], ArmsDB.GUNS.shotgun)
-		var quiet := parts.size() > 2
+		var quiet := parts.size() > 2 and parts[2] == "s"   # (a rocket's third part is which rocket it is)
 		if g.mode == "flame":
 			# Their flamethrower roars where they stand for as long as it keeps coming
 			Arms.flame_jet(self, a + b * 0.9 - Vector3(0, 0.25, 0), b, true)   # one breath in three is sent: each spans three
@@ -2982,7 +2984,10 @@ func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 		if g.mode == "rocket":
 			var r := Arms.Rocket.new()
 			r.shown_only = true
-			r.vel = Arms.Rocket.fired(b)
+			var rk: Dictionary = ArmsDB.ROCKETS.get(parts[2] if parts.size() > 2 else "rockets", ArmsDB.ROCKETS.rockets)
+			r.fly = rk.fly
+			r.kind = str(rk.kind)
+			r.vel = Arms.Rocket.fired(b, r.fly)
 			r.position = a + b * 0.9
 			add_child(r)
 			Arms.back_blast(self, a, b)

@@ -202,14 +202,20 @@ func build() -> void:
 		slot = Game.world_slot
 		DirAccess.make_dir_recursive_absolute("user://wasteland")
 		var d = Game.read_var_safe(world_path(slot))
-		if d is Dictionary and save_unfit(d) != "":
-			# Made by a newer Brelm, or older than this one still reads: kept aside whole, never written over
+		if d is Dictionary and save_newer(d):
+			# Made by a newer Brelm: not opened at all, and left just where it is (Stefan, 26 December 2026).
+			# Moving it aside and starting afresh in its place lost the world from sight once the player updated.
+			_refuse = save_unfit(d)
+			_owns_world = false
+			d = null
+		elif d is Dictionary and save_unfit(d) != "":
+			# Older than this one still reads: kept aside whole, never written over
 			_unfit = save_unfit(d)
 			Game.set_aside_damaged(world_path(slot), "v%d" % int(d.get("v", 1)))
 			d = null
 		if d is Dictionary:
 			_pending = d
-		elif d == null and _unfit == "" and Game.set_aside_damaged(world_path(slot)):
+		elif d == null and _unfit == "" and _refuse == "" and Game.set_aside_damaged(world_path(slot)):
 			_damaged = true
 		var sd := int(_pending.get("seed", 0)) if not _pending.is_empty() else Game.new_world_seed
 		if sd == 0:
@@ -221,6 +227,8 @@ func build() -> void:
 	else:
 		spawn_pos = Vector3(0, 400, 0)
 		snap_wait = true   # the host's world is still to come
+	if _refuse != "":
+		_refuse_open()
 	_wind_snd = ambient("wind", -60)   # follows the weather and where you stand (_place_sounds), never a steady drone
 	_beds = {"night": ambient("amb_desert_night", -60), "town": ambient("amb_town", -60), "cave": ambient("amb_cave", -60),
 		"forest": ambient("amb_forest", -60), "birds": ambient("amb_birds", -60), "crickets": ambient("amb_crickets", -60),
@@ -232,6 +240,7 @@ var world_seed := 0
 var _pending := {}
 var _damaged := false   ## a save was there but could not be read, and was kept aside
 var _unfit := ""        ## a save was there in a format this Brelm does not read (see SAVE_FORMAT), and was kept aside
+var _refuse := ""       ## a save made by a newer Brelm: left as it is, nothing at all is written, and the player is sent back
 
 ## The save files' format. Raise it by one whenever what is saved changes shape in a way an older Brelm would
 ## misread, and say so in the release notes. SAVE_OLDEST is the oldest format still read: raising it drops older
@@ -251,6 +260,29 @@ static func save_unfit(d: Dictionary) -> String:
 	if v < SAVE_OLDEST:
 		return "This save is from an older Brelm%s that this version no longer reads." % (" (%s)" % by if by != "" else "")
 	return ""
+
+
+## Whether a save was made by a newer Brelm than this one.
+static func save_newer(d: Dictionary) -> bool:
+	return int(d.get("v", 1)) > SAVE_FORMAT
+
+
+## Whether the world in this slot was saved by a newer Brelm (the title then offers no way in).
+static func world_newer(s: String) -> bool:
+	var d = Game.read_var_safe(world_path(s))
+	return d is Dictionary and save_newer(d)
+
+
+## A save from a newer Brelm was found: go back, saying why, and write nothing on the way out.
+func _refuse_open() -> void:
+	WPlaylog.note("Refused: " + _refuse)
+	print("REFUSED " + _refuse)
+	if Net.dedicated:
+		Net._log(_refuse + " Update the server to run it.")
+		printerr(_refuse)
+		get_tree().quit(1)
+		return
+	Game.main._on_session_ended.call_deferred(_refuse + " It was left as it is.")
 
 
 static func game_version() -> String:
@@ -1751,6 +1783,7 @@ func _beacon_touched(i: int) -> void:
 		return
 	var paid: Array = _pay_key(key)
 	if ember_by == Net.me():
+		_paid_out(i, paid)
 		shared("_rq_ember_kindle", [Net.me(), i, paid])
 		return
 	if inv.count("beacon_oil") <= 0:
@@ -1758,6 +1791,7 @@ func _beacon_touched(i: int) -> void:
 		hud.say("The bowl is cold and dry. It wants beacon oil, rendered in the old measure.", 4.5)
 		return
 	inv.take("beacon_oil", 1)
+	_paid_out(i, [["beacon_oil", 1]] + paid)
 	shared("_rq_kindle", [Net.me(), i, skills.vigil_mult(), paid])
 
 
@@ -1780,6 +1814,43 @@ const FRONT_VIGIL := 240.0   ## a vigil with a second front lasts at least this 
 const FRONT_CAP := 480.0     ## and a front is held after this long whatever is left of it
 var fronts := {}             ## host: vigil (beacon) -> {at, t, want, came, fought}
 var vigil_paid := {}         ## host: vigil (beacon) -> {by, items}: given back if the flame gutters
+## (each pilgrim) beacon -> {items, at, on}: the oil and key this pilgrim poured into a vigil still burning. A vigil
+## is not kept in a save, so a game closed (or a host gone) before it ends would lose them for good, and a key
+## (a heart, the Fleet Log, a trophy) may not come again: the pack is written with them still in it (review, part 5).
+var _my_paid := {}
+var _my_bowl := {}   ## (each pilgrim) land -> {at, on}: the lamp oil poured into a shrine-bowl's vigil or trial under way
+
+
+## A bowl's vigil or trial has begun: if this pilgrim's oil went in a moment ago, it is in this one.
+func _bowl_paid_on(land: String) -> void:
+	if _my_bowl.has(land):
+		if Time.get_ticks_msec() - int(_my_bowl[land].at) < 15000:
+			_my_bowl[land].on = true
+		else:
+			_my_bowl.erase(land)
+
+
+func _paid_out(i: int, items: Array) -> void:
+	_my_paid[i] = {"items": items.duplicate(true), "at": Time.get_ticks_msec(), "on": false}
+
+
+## The pack as it is kept: what is poured into a vigil still burning counts as still carried.
+func _pack_kept() -> Array:
+	var back: Array = []
+	for i in _my_paid:
+		if bool(_my_paid[i].on) and vigils.has(i):
+			back.append_array(_my_paid[i].items)
+	for land in _my_bowl:
+		if bool(_my_bowl[land].on) and (bowl_vigils.has(land) or (trials and trials.active(land))):
+			back.append(["oil", 1])
+	if back.is_empty():
+		return inv.to_data()
+	var pk := Inventory.new(inv.general_size())
+	pk.from_data(inv.to_data())
+	for it in back:
+		pk.add(str(it[0]), int(it[1]))
+	return pk.to_data()
+
 
 ## Host: which pilgrim a target is (the host's own player, or a friend's avatar).
 func pid_of(t: Node3D) -> int:
@@ -1868,6 +1939,11 @@ func _w_front(at: Vector3) -> void:
 ## The oil is poured and the flame taken; now the night comes for it, and the flame must be kept.
 func _w_vigil(i: int, t: float) -> void:
 	vigils[i] = t
+	if _my_paid.has(i):
+		if Time.get_ticks_msec() - int(_my_paid[i].at) < 15000:
+			_my_paid[i].on = true   # my oil and key are in this vigil
+		else:
+			_my_paid.erase(i)   # an old ask the host turned down (and gave back): this vigil is someone else's
 	var b: Dictionary = beacon_nodes[i]
 	b.flame.visible = true
 	b.flame.scale = Vector3.ONE * 0.3
@@ -1885,6 +1961,7 @@ func _w_vigil(i: int, t: float) -> void:
 ## who: the pilgrims the host credits (near the bowl as it caught, or fought at its front); null for the old reckoning.
 func _w_vigil_end(i: int, ok: bool, who = null) -> void:
 	vigils.erase(i)
+	_my_paid.erase(i)   # burned in, or given back by the host
 	if i == 8:
 		finale.end()
 	if ok:
@@ -2653,6 +2730,7 @@ func _shrine_bowl_used(sb: Dictionary) -> void:
 		return
 	if not fed:
 		inv.take("oil", 1)
+		_my_bowl[land] = {"at": Time.get_ticks_msec(), "on": false}
 	shared("_rq_bowl_kindle", [Net.me(), land])
 
 
@@ -2676,6 +2754,7 @@ func _rq_bowl_kindle(by: int, land: String) -> void:
 
 func _w_bowl_vigil(land: String, t: float) -> void:
 	bowl_vigils[land] = t
+	_bowl_paid_on(land)
 	var sb := shrine_bowl(land)
 	if sb.is_empty():
 		return
@@ -2836,6 +2915,7 @@ func _w_bowl_warden(land: String, wname: String) -> void:
 
 func _w_bowl_end(land: String, ok: bool, who = null) -> void:
 	bowl_vigils.erase(land)
+	_my_bowl.erase(land)
 	var sb := shrine_bowl(land)
 	var bd := WBowls.of(land)
 	var bowl := str(sb.get("bowl", bd.get("name", "The shrine-bowl")))
@@ -2874,6 +2954,10 @@ func _w_bowl_end(land: String, ok: bool, who = null) -> void:
 func _w_trial(land: String, what: String, args: Array) -> void:
 	if trials:
 		trials.on_w(land, what, args)
+	if what == "begin":
+		_bowl_paid_on(land)
+	elif what == "end":
+		_my_bowl.erase(land)
 
 
 ## Where a bowl's trial wants the fellowship now: the shade or the herd while one is under way, else the bowl.
@@ -8517,7 +8601,7 @@ func char_save_soon() -> void:
 
 func save_char_now() -> void:
 	_char_soon = -1.0
-	if world_uid == "" or not is_instance_valid(player) or Net.dedicated or _pfail:
+	if world_uid == "" or not is_instance_valid(player) or Net.dedicated or _pfail or _refuse != "":
 		return
 	_save_wait()
 	DirAccess.make_dir_recursive_absolute("user://wasteland")
@@ -10525,7 +10609,7 @@ func _perish(message: String) -> void:
 	if not drop.is_empty():
 		shared("_rq_satchel", [Net.me(), player.global_position, drop, true])
 		# Kept at once, empty-handed, so leaving the game before waking cannot keep both the pack and the satchel
-		if not Net.dedicated and world_uid != "":
+		if not Net.dedicated and world_uid != "" and _refuse == "":
 			var cd := char_data().duplicate(true)
 			cd["pos"] = respawn_point()
 			cd["hp"] = player.max_health * WFalls.WAKE_HP   # as one wakes (below): leaving during the fall must not heal
@@ -11144,7 +11228,7 @@ func apply_world(d: Dictionary) -> void:
 
 func char_data() -> Dictionary:
 	return {
-		"v": SAVE_FORMAT, "made_by": game_version(), "inv": inv.to_data(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
+		"v": SAVE_FORMAT, "made_by": game_version(), "inv": _pack_kept(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had, "paid": steps_paid,
 		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved,
@@ -11341,6 +11425,10 @@ func _load_character() -> void:
 		while world_uid == "" and is_inside_tree():
 			await get_tree().process_frame
 	var d = Game.read_var_safe(_char_path())
+	if d is Dictionary and save_newer(d):
+		_refuse = save_unfit(d)
+		_refuse_open()
+		return
 	if d is Dictionary and save_unfit(d) != "":
 		_unfit = save_unfit(d)
 		Game.set_aside_damaged(_char_path(), "v%d" % int(d.get("v", 1)))
@@ -11422,7 +11510,7 @@ func drop_in_kit() -> int:
 ## and closing save at once, after any save still being written has finished.
 func save_all(background := false) -> void:
 	# This also runs from _exit_tree, after the player has already left the tree; its data is still good
-	if world_uid == "" or not is_instance_valid(player):
+	if world_uid == "" or not is_instance_valid(player) or _refuse != "":
 		return
 	if WPerf.on:
 		WPerf.mark("save")
@@ -11488,7 +11576,9 @@ func autosave_soon(delay := 3.0) -> void:
 
 func _notification(what: int) -> void:
 	match what:
-		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_CRASH:
+		# (Not on NOTIFICATION_CRASH, Stefan 26 December 2026: a world caught mid-change in a crash is not one to
+		# keep, and waiting there for a save on its thread could hang the dying game. The last autosave stands.)
+		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED:
 			if ready_world and not Net.server_stopping:
 				save_all()
 		NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -11608,6 +11698,11 @@ func _rq_qadvance(qid: String, stage: int) -> void:
 	if quests.quests.has(qid) and str(quests.step_of(quests.quests[qid]).get("t", "")) in ["kill", "nest", "kindle", "trial", "choose", "books", "count"]:
 		return
 	quests.advance(qid, stage)
+
+
+## A thing handed in for a step (WQuests._turn_in): the host moves it on, or gives a near miss back.
+func _rq_qturn(by: int, qid: String, stage: int) -> void:
+	quests.rq_turn(by, qid, stage)
 
 
 ## A deed done at home (a crop cooked, a waystone walked through): the host counts it for the home tales' steps.
@@ -12548,7 +12643,7 @@ const WARMS_SLOT := {"frost": "cloak", "sun": "neck", "steppe": "hands"}
 
 func _recipe_shown(id: String) -> bool:
 	for r in Items.RECIPES:
-		if r.id == id and (not r.has("needs") or flags.has(r.needs)):
+		if r.id == id and (not r.has("needs") or flags.has(r.needs)) and (not r.has("fires") or has_verb(int(r.fires))):
 			return true
 	return false
 
