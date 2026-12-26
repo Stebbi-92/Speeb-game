@@ -428,6 +428,15 @@ func _crate(blk: WCityBlock, X: Transform3D, x: float, front: float, rr: RandomN
 
 
 ## A shop's front: the shutters let down as a counter, the goods on it, and a cloth awning over.
+var _shop_names := {}   ## how many of the city's shops have been named, by their sign's picture
+
+
+func _shop_name(pic: String) -> String:
+	var i: int = _shop_names.get(pic, 0)
+	_shop_names[pic] = i + 1
+	return WTownKit.sign_name("hesk_city", pic, i)
+
+
 func _shop(blk: WCityBlock, X: Transform3D, fw: float, front: float, door_i: int, nwin: int, rr: RandomNumberGenerator) -> void:
 	var door_x := -fw * 0.5 + (door_i + 0.5) * fw / nwin
 	var wd := fw - 1.8
@@ -437,6 +446,11 @@ func _shop(blk: WCityBlock, X: Transform3D, fw: float, front: float, door_i: int
 		x = (0.0 if door_x == 0.0 else -signf(door_x) * 0.5)
 	wd = maxf(wd, 1.6)
 	shops.append([X * Vector3(x, PLINTH, front), X.basis.z.normalized()])
+	# its painted sign hung out from the wall over the awning, under the windows above, at the shop's far end
+	# from the door, edge-on to the wall so it is read from along the street
+	var pic: String = ["goods", "bread", "oil", "healer", "goods", "bread"][rr.randi() % 6]
+	var end := x + (wd * 0.5 + 0.1) * (-1.0 if door_x > x else 1.0)
+	WTownKit.wall_sign(self, X * Vector3(end, PLINTH + STOREY + 0.72, front + 0.02), X.basis.z, pic, _shop_name(pic), 0.6)
 	if _kit:
 		_kit_shop(blk, X, front, x, wd, rr)
 		return

@@ -158,7 +158,7 @@ func _process(delta: float) -> void:
 	var lit: bool = w.smoking_lit()
 	var low := clampf(1.0 - blood / (6.0 + 20.0 * habit), 0.0, 1.0)
 	var want_crave := 0.0 if lit or habit < CRAVE_AT else clampf((habit - CRAVE_AT) / (1.0 - CRAVE_AT) * low * (1.0 + 0.8 * dr), 0.0, 1.0)
-	crave = move_toward(crave, want_crave, delta * (0.01 if want_crave > crave else 0.2))
+	crave = move_toward(crave, want_crave, delta * (0.02 * want_crave if want_crave > crave else 0.2))   # a strong want comes on faster
 	if crave > 0.5 and now - _crave_said_h > 6.0 and not w.cigs_held().is_empty():
 		_crave_said_h = now
 		w.hud.notify("You want a smoke. Your fingers find the pack.")

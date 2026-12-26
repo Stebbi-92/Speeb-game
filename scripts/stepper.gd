@@ -11,6 +11,8 @@ extends SkeletonModifier3D
 ## (Godot 4.3 puts the bones back as the clip left them once the skin is drawn: whatever reads a bone after the
 ## frame sees the clip, not the step. sink, and posed when keep is set, are for such readers.)
 
+signal foot_down(leg: int, hind: bool)   ## a foot meets the ground (for its footstep: see Footfall)
+
 var pace := 0.0
 var face: Node3D
 var back := false         ## the body faces -Z
@@ -225,7 +227,14 @@ func _process(delta: float) -> void:
 	_run = move_toward(_run, 1.0 if v > L * 4.5 else 0.0, delta * 2.0)
 	if v > 0.05:
 		_gait(L, sk.global_basis.get_scale().x)
+		var was := _ph
 		_ph = fmod(_ph + delta / _T, 1.0)
+		# A foot comes down as its own phase comes round to the start of its time on the ground
+		if _w > 0.5:
+			for i in _legs.size():
+				var off := _off(_legs[i])
+				if fmod(_ph + off, 1.0) < fmod(was + off, 1.0):
+					foot_down.emit(i, bool(_legs[i][3]))
 	sink = move_toward(sink, _sink_to * _w, delta * 0.5)
 
 
@@ -247,14 +256,7 @@ func _process_modification() -> void:
 		var hb := sk.get_bone_global_pose(hp).basis if hp >= 0 else Basis()
 		sk.set_bone_pose_position(_hub, sk.get_bone_pose_position(_hub) + hb.inverse() * (-fr.y * sink / m))
 	for l in _legs:
-		var hind: bool = l[3]
-		var left: bool = l[4]
-		var off := 0.0
-		if hind:
-			off = 0.0 if left else lerpf(0.5, 0.1, _run)
-		else:
-			off = lerpf(0.25, 0.5, _run) if left else lerpf(0.75, 0.6, _run)
-		var p := fmod(_ph + off, 1.0)
+		var p := fmod(_ph + _off(l), 1.0)
 		# Where the foot goes, ahead (x) and up (y) of where the clip has it, in metres: down, it goes back under
 		# the body as fast as the body goes on; up, it swings ahead again, lifted
 		var x := 0.0
@@ -278,6 +280,15 @@ func _process_modification() -> void:
 		var T := E + (fr.z * (under + x / m) + fr.y * (float(l[11]) - ey + y / m)) * _w
 		_reach(sk, fr, l, T)
 	_keep(sk)
+
+
+## How far on in the stride this leg is from the gait's own phase: a walk with the feet in turn, and toward a
+## bound the hind pair and the fore pair each nearly together.
+func _off(l: Array) -> float:
+	var left: bool = l[4]
+	if l[3]:
+		return 0.0 if left else lerpf(0.5, 0.1, _run)
+	return lerpf(0.25, 0.5, _run) if left else lerpf(0.75, 0.6, _run)
 
 
 ## Turns the leg's three joints about the body's left so its end is on T: the wrist (or hock) opens only when the

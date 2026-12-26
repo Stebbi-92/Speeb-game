@@ -5,9 +5,9 @@ Run: python3 tools/make_smoke_audio.py assets/audio
 
 - cig_draw: the paper and leaf crackling as the end flares under a draw (a fine, dry crackle that swells and
   dies with the draw), with the soft rush of breath through the filter under it. Heard from the mouth, so quiet.
-- cig_exhale_1..3: a long, slow breath out through rounded lips, the air broadband and soft, falling away.
-- cough_1..3: a smoker's cough: two to four bursts, each a closed throat let go (a hard glottal onset into a
-  rough, noisy push through the throat's resonances), the last one tailing into a wheeze.
+- cig_exhale_1..3: a long, slow breath out through rounded lips: dark, smooth air, swelling and falling away.
+- cough_1..3: a smoker's cough: two or three soft, throaty bursts (each opens over some 25 ms, never a click
+  or a crack), the last tailing into a wheeze.
 - cig_sizzle_1..2: a raindrop on the coal: a sharp hiss that dies in a few tenths of a second.
 """
 import sys, os
@@ -29,48 +29,54 @@ def draw():
 
 
 def exhale(seed):
+    """A slow breath out: soft, dark air with no grit. Brown and pink noise (no white), filtered smooth
+    through rounded lips (one broad, low peak), rolled off above 2.5 kHz, under a slow swell and fall."""
     K.seed(seed)
     d = K.rng.uniform(1.8, 2.6)
     n = N(d)
-    shape = env([(0, 0), (0.12, 1.0), (0.5, 0.8), (d * 0.75, 0.35), (d, 0)], n)
-    # rounded lips: a soft peak near 900 Hz over broadband breath, the peak sliding down as the lungs empty
-    src = noise(n)
-    x = K.stft_filt(src, lambda t, f: (0.25 + K.formant_gain(f, [(900 - 250 * np.minimum(1, t / d), 500, 1.0), (2600, 900, 0.3)]))
-                    / np.sqrt(1 + (f / 5000) ** 4))
-    x = hp(x, 120) * shape
-    return K.match(room(fade(x, 0.02, 0.3), rt60=0.3, size=0.15, wet=0.1), -28.0)
+    shape = env([(0, 0), (0.25, 0.85), (0.6, 1.0), (d * 0.7, 0.45), (d, 0)], n) ** 1.5
+    br, pk = K.brown(n), pink(n)
+    src = 0.6 * br / (np.std(br) + 1e-9) + 0.4 * pk / (np.std(pk) + 1e-9)
+    x = filt(src, lambda f: (0.35 + K.formant_gain(f, [(650, 700, 1.0)])) / (1 + (f / 2500) ** 4))
+    x = hp(x, 90) * shape
+    x = lp(x, 3000, order=4)   # once more, for a soft edge
+    return K.match(room(fade(x, 0.05, 0.4), rt60=0.3, size=0.15, wet=0.08), -30.0)
 
 
 def cough(seed):
+    """A smoker's cough, soft and throaty, not a bang: each burst opens over some 25 ms (no click), peaks
+    in a breathy, voiced "hhuh" through the throat's low resonances, and falls away over a quarter second;
+    everything above 3.5 kHz is rolled off. Two or three bursts, the last trailing into a wheeze."""
     K.seed(seed)
-    bursts = int(K.rng.integers(2, 5))
-    out = np.zeros(N(2.6))
-    at = 0.02
+    bursts = int(K.rng.integers(2, 4))
+    out = np.zeros(N(2.8))
+    at = 0.05
     for b in range(bursts):
         last = b == bursts - 1
-        dur = K.rng.uniform(0.16, 0.26) + (0.35 if last else 0.0)
+        dur = K.rng.uniform(0.32, 0.42) + (0.35 if last else 0.0)
         n = N(dur)
         tt = np.arange(n) / SR
-        # the throat let go: a click, then a rough noisy push, voiced a little (a grown voice's low buzz)
-        f0 = np.full(n, K.rng.uniform(105, 135)) * (1 - 0.25 * tt / dur)
-        voice = K.glottal(f0, jitter=0.05, shimmer=0.3, breath=0.9, tilt=-4.0, rough=0.5)
-        push = noise(n)
-        body = 0.6 * voice + push
-        body = filt(body, lambda f: K.formant_gain(f, [(520, 220, 1.0), (1300, 300, 0.7), (2500, 500, 0.35), (4200, 900, 0.12)], floor=0.04))
-        e = np.exp(-tt / (0.06 if not last else 0.11)) * (1 - np.exp(-tt / 0.004))
+        f0 = np.full(n, K.rng.uniform(110, 135)) * (1 - 0.2 * tt / dur)
+        voice = K.glottal(f0, jitter=0.03, shimmer=0.2, breath=0.6, tilt=-9.0, rough=0.25)
+        air = pink(n)
+        air /= np.std(air) + 1e-9
+        voice /= np.std(voice) + 1e-9
+        body = 0.7 * voice + 0.8 * air
+        body = filt(body, lambda f: K.formant_gain(f, [(480, 260, 1.0), (1100, 380, 0.55), (2300, 600, 0.18)], floor=0.03) / (1 + (f / 3500) ** 4))
+        # opens over ~25 ms, holds a moment, then falls away
+        e = (1 - np.exp(-tt / 0.025)) * np.exp(-np.maximum(0, tt - 0.04) / (0.12 if not last else 0.18))
+        body = body * e
         if last:   # the wheeze after: a thin whistle of air drawn back in
-            wz = bp(noise(n), 1800, 3400) * np.clip((tt - dur * 0.45) / (dur * 0.2), 0, 1) * np.exp(-np.maximum(0, tt - dur * 0.6) / 0.12) * 0.25
-            body = body * e + wz
-        else:
-            body = body * e
-        click = np.zeros(n)
-        click[:N(0.003)] = K.rng.standard_normal(N(0.003)) * 1.5
-        x = body + hp(click, 800)
+            wz = bp(pink(n), 1500, 2800)
+            wz = wz / (np.std(wz) + 1e-9) * np.clip((tt - dur * 0.5) / (dur * 0.2), 0, 1) * np.exp(-np.maximum(0, tt - dur * 0.65) / 0.12) * 0.08
+            body = body + wz
         i = N(at)
-        out[i:i + n] += x[:max(0, min(n, len(out) - i))]
-        at += dur * (0.55 if not last else 1.0) + K.rng.uniform(0.02, 0.09)
+        m = max(0, min(n, len(out) - i))
+        out[i:i + m] += body[:m] * (1.0 if b == 0 else K.rng.uniform(0.7, 0.9))
+        at += dur * 0.7 + K.rng.uniform(0.04, 0.1)
+    out = lp(out, 4000, order=4)
     out = K.trim(out, -55.0)
-    return K.match(room(fade(out, 0.002, 0.08), rt60=0.4, size=0.2, wet=0.12), -14.0)
+    return K.match(room(fade(out, 0.01, 0.1), rt60=0.4, size=0.2, wet=0.12), -20.0)
 
 
 def sizzle(seed):

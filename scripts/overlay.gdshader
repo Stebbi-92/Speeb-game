@@ -10,6 +10,7 @@ uniform float dark = 0.0;
 uniform float flash = 0.0;
 uniform float blur = 0.0;
 uniform float hurt = 0.0;
+uniform float drunk = 0.0;   // drink in the blood (WAlchemy): the world wavers and doubles
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -20,6 +21,12 @@ void fragment() {
 		float band = floor(uv.y * 24.0);
 		float r = hash(vec2(band, t));
 		if (r < glitch * 0.5) uv.x += (hash(vec2(t, band)) - 0.5) * 0.12 * glitch;
+	}
+	vec2 ghost = vec2(0.0);
+	if (drunk > 0.0) {
+		// A slow waver, and a second image that drifts off and comes back, as the eyes fail to agree
+		uv += vec2(sin(uv.y * 7.0 + TIME * 1.3), cos(uv.x * 6.0 + TIME * 1.1)) * 0.004 * drunk;
+		ghost = vec2(sin(TIME * 0.7), sin(TIME * 0.45 + 1.0) * 0.4) * 0.018 * drunk * (0.6 + 0.4 * sin(TIME * 0.23));
 	}
 	vec3 col;
 	if (glitch > 0.0) {
@@ -35,6 +42,10 @@ void fragment() {
 			acc += texture(screen_tex, uv + vec2(cos(a), sin(a)) * 0.006 * blur).rgb;
 		}
 		col = acc / 9.0;
+	}
+	if (drunk > 0.0) {
+		col = mix(col, texture(screen_tex, uv + ghost).rgb, 0.4 * min(1.0, drunk * 1.6));
+		col *= mix(vec3(1.0), vec3(1.05, 1.0, 0.9), drunk);   // a warm flush
 	}
 	float l = dot(col, vec3(0.299, 0.587, 0.114));
 	col = mix(col, vec3(l), desat);

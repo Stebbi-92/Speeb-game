@@ -6,6 +6,8 @@
 # whose textures and sound parts are new (those are fetched, the rest come from the installed game). The
 # clean-up of fetched parts is run all through the download, as a real one meets it half done.
 # Usage: bash tools/update_test.sh        (prints UPDATE ... ok / FAIL)
+#        CASES=voices bash tools/update_test.sh   needs recorded clips in assets/voice (stage 1's, or fakes:
+#        python3 tools/voices/fake_clips.py), and checks every voice part is fetched and its clips play
 G=${GODOT:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}
 cd "$(dirname "$0")/.."
 ROOT=$PWD
@@ -32,6 +34,7 @@ for CASE in ${CASES:-code textures whole}; do
 	D="$T/srv/releases/download/v$NEW"
 	rm -rf "$T/srv/releases"; mkdir -p "$D"
 	CHANGED=$([ $CASE = textures ] && echo textures,sound || echo "")
+	[ $CASE = voices ] && CHANGED=voice0,voice1,voice2,voice3,voice4,voice5,voice6,voice7
 	if [ $CASE = whole ]; then
 		# A release this build has no pack for (a new engine or plugin): only the whole game, zipped
 		rm -rf "$T/zipsrc"; mkdir -p "$T/zipsrc"; cp "$G" "$T/zipsrc/Brelm"; cp "$T/full-b.pck" "$T/zipsrc/Brelm.pck"
@@ -63,6 +66,10 @@ P
 		grep -q "UPDTEST leftovers=false" "$T/$CASE-1.log" || want=""
 	elif [ $CASE = code ]; then
 		want=$(grep "UPDTEST on" "$T/$CASE-1.log" | grep -c fetched | grep -x 0)   # every part from the installed game
+	elif [ $CASE = voices ]; then
+		# the recorded voices (stage 1 is about 135 MB): every voice part fetched, and the clips play from them
+		want=$(grep "UPDTEST on" "$T/$CASE-1.log" | grep '"voice0": "fetched"' | grep '"voice7": "fetched"' | grep "missing=0")
+		grep -q "UPDTEST voices 20/20" "$T/$CASE-1.log" || want=""
 	else
 		want=$(grep "UPDTEST on" "$T/$CASE-1.log" | grep '"textures": "fetched"' | grep '"sound": "fetched"' | grep "missing=0")
 	fi

@@ -677,6 +677,9 @@ func _input(e: InputEvent) -> void:
 	elif e.is_action_pressed("swap_gun") and w.builder.active and _panel == null:
 		w.builder.next_style()
 		accept_event()
+	elif e.is_action_pressed("grenade") and w.builder.active and _panel == null:
+		w.builder.move_key()
+		accept_event()
 	elif _panel_name in ["talk", "meet"] and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9 \
 			and is_instance_valid(_talk_keys) and _talk_keys.is_inside_tree():
 		# Number keys choose what to say
@@ -1074,13 +1077,21 @@ func set_build_bar(k: String, sel: int) -> void:
 		_build_hint.text = ""
 		return
 	var pc: Dictionary = Items.PIECES[k]
+	if w.builder.moving >= 0:
+		_build_title.text = "Moving: %s" % pc.name
+		_build_hint.text = "[center][color=#8d877b][%s] set it down here    [%s] turn it    [%s] or [%s] put it back where it was[/color][/center]" % [Game.key_text("fire"), Game.key_text("reload"), Game.key_text("grenade"), Game.key_text("aim")]
+		return
+	if w.builder.pick_to_move:
+		_build_title.text = "Move a piece"
+		_build_hint.text = "[center][color=#8d877b]Aim at a piece you have built and press [%s] to take it up.    [%s] never mind[/color][/center]" % [Game.key_text("fire"), Game.key_text("aim")]
+		return
 	var prev: String = Items.PIECES[Items.PIECE_ORDER[w.builder.step(sel, -1)]].name
 	var next: String = Items.PIECES[Items.PIECE_ORDER[w.builder.step(sel, 1)]].name
 	var look := ""
 	if WBuildStyles.takes(k):
 		look = "    [%s] the look: %s" % [Game.key_text("swap_gun"), WBuildStyles.name_of(w.builder.style_for(k))]
 	_build_title.text = "%s" % pc.name if not WBuildStyles.takes(k) or w.builder.style_for(k) == "camp" else "%s, %s" % [pc.name, WBuildStyles.name_of(w.builder.style_for(k))]
-	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a wall or floor: build it up to stone, then iron%s[/color][/center]" % [cost_bb(w.skills.cost(pc.cost)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), look]
+	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a wall or floor: build it up to stone, then iron    [%s] move a piece%s[/color][/center]" % [cost_bb(w.skills.cost(pc.cost)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), Game.key_text("grenade"), look]
 
 
 # ------------------------------------------------------------------ the pack, and making things
@@ -2081,11 +2092,12 @@ func _gun_measures(g: String, parts: Array) -> Array:
 		zoom = maxf(zoom, float(sp.get("zoom", zoom)))
 	elif sight == "" and sp.has("iron_zoom"):
 		zoom = float(sp.iron_zoom)
-	var dmg := float(sp.dmg) * WArms.tier_mult(int(w.arms.tier.get(g, 0))) * (0.92 if quiet else 1.0)
+	var dmg := float(sp.dmg) * WArms.tier_mult(int(w.arms.tier.get(g, 0)))   # (a can no longer costs force: Calibres.CAN_SPEED)
 	var pel := int(sp.pellets)
 	var aimed := maxf(float(sp.spread), 0.006) * float(sg.spread)
 	var acc := clampf(1.0 - aimed / 0.03, 0.0, 1.0) * 100.0
 	var holds := Arms.mag_with(g, parts, md)
+	var mv := Calibres.speed(g, parts)   # the round's real speed from this barrel (rockets and flame: none)
 	var out: Array = [
 		["Harm", dmg * pel, "%d%s" % [int(round(dmg)), " × %d" % pel if pel > 1 else ""], dmg * pel / 150.0, true],
 		["Shots a second", 1.0 / float(sp.rate), "%.1f" % (1.0 / float(sp.rate)), (1.0 / float(sp.rate)) / 12.0, true],
@@ -2099,6 +2111,8 @@ func _gun_measures(g: String, parts: Array) -> Array:
 		["Through plate", float(sp.pierce), "×%.2f" % float(sp.pierce), float(sp.pierce) / 2.5, true],
 		["Head shots", float(sp.crit), "×%.2f" % float(sp.crit), float(sp.crit) / 1.5, true],
 	]
+	if Calibres.has(g):
+		out.insert(3, ["Muzzle speed", mv, "%d m/s" % int(round(mv)), mv / 900.0, true])
 	return out
 
 
@@ -4385,6 +4399,10 @@ func _char_body(col: VBoxContainer) -> void:
 	if w.alchemy:
 		for e in w.alchemy.active:
 			on.append([WAlchemy.EFFECTS[e].name, "%dm" % ceili(float(w.alchemy.active[e]) / 60.0), PALE])
+		if w.alchemy.stage() != "":
+			on.append([w.alchemy.stage(), "", HURT if w.alchemy.drunk >= WAlchemy.SMASHED else PALE])
+		elif w.alchemy.hangover > 0.0:
+			on.append(["Hungover", "%dm" % ceili(w.alchemy.hangover / 60.0), DIM])
 	if w.power != "" and w.power_left > 0.0:
 		on.append([str(Items.POWERS.get(w.power, {}).get("name", w.power)), "%dm" % ceili(w.power_left / 60.0), GOLD])
 	_char_falls(col)
@@ -4737,10 +4755,12 @@ func _draw_trade() -> void:
 # ------------------------------------------------------------------ brewing by the fire
 
 var _brew_pick: Array = []
+var brew_tab := "draughts"   ## "draughts" (the six virtues) or "ale"
 
 
-func open_brew() -> void:
+func open_brew(tab := "draughts") -> void:
 	_brew_pick = []
+	brew_tab = tab
 	_open("brew")
 
 
@@ -4749,8 +4769,14 @@ func _draw_brew() -> void:
 	var al: WAlchemy = w.alchemy
 	var top := HBoxContainer.new()
 	top.add_child(_title("Brewing"))
+	for t in [["draughts", "Draughts"], ["ale", "Ale"]]:
+		var tid: String = t[0]
+		top.add_child(_action(t[1], func(): brew_tab = tid; _redraw(), "", GOLD if brew_tab == tid else PALE))
 	_body.add_child(top)
 	_close_and_rule(top)
+	if brew_tab == "ale":
+		_draw_ales(al)
+		return
 	_body.add_child(_wrap("Each of these holds two virtues. Taste one to learn the first. Brew two that share a virtue, with %d salt, and the draught carries it." % int(WAlchemy.BASE.salt), 18, DIM, 900))
 	var g := GridContainer.new()
 	g.columns = 5
@@ -4801,6 +4827,36 @@ func _draw_brew() -> void:
 		now.append("%s, %d min" % [WAlchemy.EFFECTS[e].name, int(ceil(float(al.active[e]) / 60.0))])
 	if not now.is_empty():
 		_body.add_child(_label("Working now: " + ",  ".join(now), 17, GOLD))
+
+
+## Ale, at the same fire: grain malted over the coals, ash-bloom for the bitter. Each brew gives a few bottles.
+func _draw_ales(al: WAlchemy) -> void:
+	_body.add_child(_wrap("Grain malted over the coals and boiled with something bitter. Drink it from the pack. A little warms you and steadies the nerve; too much, and the world sways.", 17, DIM, 900))
+	var g := GridContainer.new()
+	g.columns = 4
+	g.add_theme_constant_override("h_separation", 18)
+	g.add_theme_constant_override("v_separation", 6)
+	for hd in ["", "What goes in", "You have", ""]:
+		g.add_child(_label(hd, UiKit.SMALL, DIM))
+	for id in WAlchemy.ALES:
+		var ok := al.can_brew_ale(id)
+		var a: Dictionary = WAlchemy.ALES[id]
+		g.add_child(_label("%s  (%d)" % [Items.iname(id), int(a.n)], 19, PALE if ok else DIM))
+		var ct := _label(Items.cost_text(a.cost), 17, PALE if ok else DIM)
+		ct.custom_minimum_size.x = 380
+		g.add_child(ct)
+		var have: int = w.inv.count(id)
+		g.add_child(_label(str(have) if have > 0 else "none", 17, PALE if have > 0 else DIM))
+		var aid: String = id
+		var b := _action("Brew", func(): al.brew_ale(aid); _redraw())
+		b.disabled = not ok
+		g.add_child(b)
+	_body.add_child(g)
+	var st := al.stage()
+	if st != "":
+		_body.add_child(_label("You are %s." % st.to_lower(), 17, GOLD))
+	elif al.hangover > 0.0:
+		_body.add_child(_label("Hungover, %d min more." % ceili(al.hangover / 60.0), 17, GOLD))
 
 
 # ------------------------------------------------------------------ the furnace
@@ -6102,6 +6158,21 @@ func _draw_build_guide() -> void:
 		side.add_child(_style_box(chosen))
 	if chosen in WBuilder.UPGRADES:
 		side.add_child(_upgrade_box(chosen))
+	side.add_child(_move_button())
+
+
+## Under the build guide's side: Move, to take up a piece already built and set it down elsewhere, for nothing.
+func _move_button() -> Control:
+	var b := _btn("Move a piece", func():
+		close_all()
+		if not w.builder.active:
+			w.builder.toggle()
+			w.player.set_armed(false)
+		w.builder.cancel_move()
+		w.builder.pick_to_move = true
+		w.builder._hint(), UiKit.LABEL, PALE)
+	b.tooltip_text = "Take up a piece you have built and set it down somewhere else, for nothing. A chest keeps what is in it. While building, [%s] on a piece does the same." % Game.key_text("grenade")
+	return b
 
 
 ## Under a frame piece in the build guide: the look it will be built in, with the ways learned to step through

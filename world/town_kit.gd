@@ -724,13 +724,155 @@ static func inn_kit(k: String) -> bool:
 	return PLAIN.has(k) or ROUND.has(k) or k == "cinderwick"
 
 
-static var _sign_m: StandardMaterial3D
+static var _sign_ms := {}       ## the painted boards' materials, by picture
+static var _sign_edge: StandardMaterial3D
+static var _sign_font: Font
+
+## The hanging signs' pictures (art bible: "Every shop, inn and hall has a hanging sign with a painted picture"),
+## painted by tools/make_town_kit.py signs, and which trades hang which.
+const SIGN_PICS := ["inn", "smith", "healer", "goods", "oil", "arms", "bread"]
+const SIGN_OF_ROLE := {"smith": "smith", "healer": "healer", "trader": "goods", "oilwright": "oil", "quartermaster": "arms"}
+
+## A painted sign's board (as The Dry Cup's), its middle at c in n's space and its faces turned by yaw (at 0 they
+## face +z and -z): a plank edge, the picture painted on both faces, and the name on the band at its foot on both
+## faces. s scales it (1: 1.3 m by 0.9 m, an inn's).
+static func sign_board(n: Node3D, c: Vector3, yaw: float, pic: String, name: String, s := 1.0) -> void:
+	if not _sign_ms.has(pic):
+		var sm := StandardMaterial3D.new()
+		sm.albedo_texture = load("res://assets/textures/towns/signs/%s_albedo.png" % pic)
+		sm.normal_enabled = true
+		sm.normal_texture = load("res://assets/textures/towns/signs/%s_normal.png" % pic)
+		sm.roughness = 0.75
+		sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_sign_ms[pic] = sm
+	if _sign_edge == null:
+		_sign_edge = StandardMaterial3D.new()
+		_sign_edge.albedo_color = Color(0.2, 0.15, 0.11)
+		_sign_edge.roughness = 0.85
+		_sign_font = load("res://assets/fonts/Marcellus-Regular.ttf")
+	var b := Node3D.new()
+	b.name = "Sign"
+	b.position = c
+	b.rotation.y = yaw
+	n.add_child(b)
+	var edge := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.3, 0.9, 0.06) * s
+	edge.mesh = bm
+	edge.material_override = _sign_edge
+	b.add_child(edge)
+	for f in [1.0, -1.0]:
+		var face := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(1.3, 0.9) * s
+		face.mesh = qm
+		face.material_override = _sign_ms[pic]
+		face.position = Vector3(0, 0, f * 0.032 * s)
+		face.rotation.y = 0.0 if f > 0.0 else PI
+		face.visibility_range_end = 160.0
+		b.add_child(face)
+		if name == "":
+			continue
+		var l := Label3D.new()
+		l.text = name
+		l.font = _sign_font
+		l.font_size = 96
+		l.pixel_size = 0.105 / 96.0 * s
+		l.width = 1100.0
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.modulate = Color(0.95, 0.82, 0.55)
+		l.outline_size = 0
+		l.shaded = false
+		l.double_sided = false
+		l.position = Vector3(0, (-0.45 + 0.9 * (95.0 / 576.0)) * s, f * 0.036 * s)
+		l.rotation.y = 0.0 if f > 0.0 else PI
+		l.visibility_range_end = 60.0
+		b.add_child(l)
+
+
+## A sign hung on a bracket of its own: a post (from foot to top, in n's space at post), an arm reaching
+## `toward` (flat) with a brace under it, and the board hung from the arm's end on two chains. For a business
+## with no wall of its own to hang it from (a smithy's shed, a stall). s scales it all.
+static func hang_sign(n: Node3D, fb: StaticBody3D, post: Vector3, foot: float, toward: Vector3, pic: String, name: String, s := 1.0, top := 3.0) -> void:
+	if _sign_edge == null:
+		sign_board(Node3D.new(), Vector3.ZERO, 0.0, pic, "")   # (makes the shared materials)
+	var dir := Vector3(toward.x, 0, toward.z).normalized()
+	var yaw := atan2(-dir.z, dir.x)   # turns +x to dir: the board's faces to either side of the arm
+	var wood := _sign_edge
+	var box := func(c: Vector3, size: Vector3, rot := 0.0) -> void:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = size
+		mi.mesh = bm
+		mi.material_override = wood
+		mi.position = post + Basis(Vector3.UP, yaw) * c
+		mi.rotation = Vector3(0, yaw, rot)
+		n.add_child(mi)
+	var arm := 1.3 * s + 0.35
+	box.call(Vector3(0, (top + foot) * 0.5 - post.y, 0), Vector3(0.16, top - foot, 0.16))
+	box.call(Vector3(arm * 0.5, top - 0.15 - post.y, 0), Vector3(arm, 0.1, 0.1))
+	box.call(Vector3(0.22, top - 0.42 - post.y, 0), Vector3(0.07, 0.6, 0.07), -PI * 0.25)
+	var bx := 0.25 + 0.65 * s
+	for cx in [-0.5, 0.5]:
+		box.call(Vector3(bx + cx * s, top - 0.2 - 0.15 * s - post.y, 0), Vector3(0.02, 0.3 * s, 0.02))
+	sign_board(n, post + Basis(Vector3.UP, yaw) * Vector3(bx, top - 0.2 - 0.3 * s - 0.45 * s - post.y, 0), yaw, pic, name, s)
+	if fb != null:
+		fb_box(fb, Vector3(0.16, top - foot, 0.16), Vector3(post.x, (top + foot) * 0.5, post.z))
+
+
+## A sign hung out from a wall over a shop (as a city street's are): an iron bracket from the wall at `at` (in n's
+## space), reaching `out`, a brace under it, and the board hung from it on two chains, edge-on to the wall so
+## that it is read from along the street both ways.
+static func wall_sign(n: Node3D, at: Vector3, out: Vector3, pic: String, name: String, s := 0.6) -> void:
+	if _sign_edge == null:
+		sign_board(Node3D.new(), Vector3.ZERO, 0.0, pic, "")
+	var dir := Vector3(out.x, 0, out.z).normalized()
+	var yaw := atan2(-dir.z, dir.x)
+	var reach := 1.3 * s + 0.3
+	for e in [[Vector3(reach * 0.5, 0, 0), Vector3(reach, 0.06, 0.06), 0.0], [Vector3(0.2, -0.22, 0), Vector3(0.05, 0.5, 0.05), -PI * 0.25]]:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = e[1]
+		mi.mesh = bm
+		mi.material_override = _sign_edge
+		mi.position = at + Basis(Vector3.UP, yaw) * (e[0] as Vector3)
+		mi.rotation = Vector3(0, yaw, float(e[2]))
+		mi.visibility_range_end = 160.0
+		n.add_child(mi)
+	var bx := 0.2 + 0.65 * s
+	for cx in [-0.5, 0.5]:
+		var ch := MeshInstance3D.new()
+		var cm := BoxMesh.new()
+		cm.size = Vector3(0.02, 0.2, 0.02)
+		ch.mesh = cm
+		ch.material_override = _sign_edge
+		ch.position = at + Basis(Vector3.UP, yaw) * Vector3(bx + cx * s, -0.1, 0)
+		ch.visibility_range_end = 100.0
+		n.add_child(ch)
+	sign_board(n, at + Basis(Vector3.UP, yaw) * Vector3(bx, -0.2 - 0.45 * s, 0), yaw, pic, name, s)
+
+
+## The businesses' names where no one's name is over the door (invented for the signs: Stefan to see them). By
+## the picture their sign carries; a town or the city takes them in turn, so no two near ones match.
+const SIGN_NAMES := {
+	"smith": ["The Red Anvil", "Hammer and Tongs", "The Bellows", "The Iron Hand", "The Hot Coal", "The Ringing Anvil", "The Quench Tub", "The Spark and Tongs"],
+	"goods": ["The Full Sack", "Fair Weights", "Odds and Ends", "The Open Hand", "Salt and Sundries", "The Honest Scale", "Wick and Twine", "The Last Coin"],
+	"bread": ["The Warm Loaf", "Ash and Oven", "The Early Fire", "Crust and Crumb", "Morning Loaves", "The Bread Oven"],
+	"oil": ["The Clay Jar", "The Full Jar", "Glaze and Wick", "The Oil Cellar", "Pots and Lamps"],
+	"healer": ["The Green Sprig", "Bitterroot", "The Steaming Bowl", "Willow and Salve"],
+	"arms": ["Powder and Shot", "The Crossed Guns"],
+}
+
+## The i'th business with sign pic in town or city k: its name.
+static func sign_name(k: String, pic: String, i: int) -> String:
+	var list: Array = SIGN_NAMES.get(pic, SIGN_NAMES["goods"])
+	return list[(absi(hash(k + pic)) + i) % list.size()]
+
 
 ## The inn's hanging sign (art bible: every inn has a painted sign, "a lamp for the inn"): a post in the
 ## town's timber beside the door, a step out from the wall, an arm over toward the door and a painted board
-## hung from it on two chains, facing the street. Returns where the board's name band is (in n's space, on its
-## face), for the inn's name.
-static func inn_sign(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator) -> Vector3:
+## hung from it on two chains, facing the street, with the inn's name on it.
+static func inn_sign(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: float, door_x: float, rr: RandomNumberGenerator, name := "") -> Vector3:
 	var m := Mesher.new(STYLE[k].parts, float(STYLE[k].vh))
 	var side := 1.0 if door_x <= 0.0 else -1.0
 	var px := door_x + side * 2.3
@@ -753,34 +895,9 @@ static func inn_sign(w, k: String, n: Node3D, fb: StaticBody3D, W: float, D: flo
 	mi.mesh = m.commit(mats(k))
 	n.add_child(mi)
 	fb_box(fb, Vector3(0.18, top - foot, 0.18), Vector3(px, (top + foot) * 0.5, pz))
-	if _sign_m == null:
-		_sign_m = StandardMaterial3D.new()
-		_sign_m.albedo_texture = load("res://assets/textures/towns/signs/inn_albedo.png")
-		_sign_m.normal_enabled = true
-		_sign_m.normal_texture = load("res://assets/textures/towns/signs/inn_normal.png")
-		_sign_m.roughness = 0.75
-		_sign_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	# the board: a plank edge, and its picture painted on both faces
+	# the board: a plank edge, the lamp painted on both faces, and the inn's name
 	var cy := top - 0.6 - 0.45
-	var edge := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1.3, 0.9, 0.06)
-	edge.mesh = bm
-	var em := StandardMaterial3D.new()
-	em.albedo_color = Color(0.2, 0.15, 0.11)
-	em.roughness = 0.85
-	edge.material_override = em
-	edge.position = Vector3(bx, cy, pz)
-	n.add_child(edge)
-	for f in [1.0, -1.0]:
-		var face := MeshInstance3D.new()
-		var qm := QuadMesh.new()
-		qm.size = Vector2(1.3, 0.9)
-		face.mesh = qm
-		face.material_override = _sign_m
-		face.position = Vector3(bx, cy, pz + f * 0.032)
-		face.rotation.y = 0.0 if f > 0.0 else PI
-		n.add_child(face)
+	sign_board(n, Vector3(bx, cy, pz), 0.0, "inn", name)
 	return Vector3(bx, cy - 0.45 + 0.9 * (95.0 / 576.0), pz + 0.035)
 
 

@@ -349,6 +349,10 @@ func _physics_tick(delta: float) -> void:
 		# A cat's broad paws ride over the tar; it is only slowed a little
 		sp = minf(sp, speed_cap) if not mount else sp * 0.85
 	var dir := (transform.basis * Vector3(input.x, 0, input.y))
+	if drunk > 0.0 and mount == null and dir.length() > 0.1:
+		# Drunk, the feet will not go quite where they are sent: the way wanders off to one side and back
+		var tw := Time.get_ticks_msec() * 0.001
+		dir = dir.rotated(Vector3.UP, (sin(tw * 0.9) + 0.5 * sin(tw * 2.3 + 1.0)) * 0.45 * drunk)
 	if dir.length() > 1.0:
 		dir = dir.normalized()
 	var on_floor := is_on_floor()
@@ -415,6 +419,11 @@ func _physics_tick(delta: float) -> void:
 	cam.rotation.z += nic_sway.x   # a head rush, or one smoke too many
 	cam.h_offset += nic_sway.y
 	cam.v_offset += nic_sway.z
+	if drunk > 0.0:
+		# Drunk: the head will not hold level, and the eye drifts on a slow swell
+		cam.rotation.z += (sin(tt * 0.62) + 0.4 * sin(tt * 1.7 + 0.4)) * 0.07 * drunk
+		cam.h_offset += sin(tt * 0.5 + 2.0) * 0.07 * drunk
+		cam.v_offset += sin(tt * 0.8) * 0.03 * drunk
 	_update_target(delta)
 
 
@@ -487,6 +496,7 @@ var calm_power := 1.0   ## how strong the leaf smoked: ember-leaf steadies more
 var nic_shake := 0.0    ## too much smoke, or a craving: the hands shake this much more (see WNicotine)
 var nic_sway := Vector3.ZERO   ## and the head swims: the view's roll, sideways and up-down drift
 var fireside_k := 0.0   ## 1 while smoking by a fire: breath comes back quicker
+var drunk := 0.0        ## how drunk, 0..1 (WAlchemy.drunk_k): the view sways and the feet drift
 var on_break := false   ## sat down for a smoke: any move, jump, shot or aim gets you up
 var _break_k := 0.0
 var calm_until := 0   ## steady nerves (a smoke, or one shared) last until this tick (ms)
