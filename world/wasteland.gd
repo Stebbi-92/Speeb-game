@@ -1663,9 +1663,11 @@ func _build_beacon(i: int) -> void:
 	var bowl := cyl(Vector3.ZERO, 1.9, 0.9, _m.iron, true, 1.0, 14)
 	bowl.reparent(n, false)
 	bowl.position = Vector3(0, 11.2, 0)
-	var coals := sphere(Vector3.ZERO, 1.2, _m.cold, false, 0.35)
-	coals.reparent(n, false)
-	coals.position = Vector3(0, 11.7, 0)
+	var crr := RandomNumberGenerator.new()
+	crr.seed = i * 977 + 13
+	var coals := WFireKit.coal_bed(1.6, crr, false)   # (a heap of dead coals in the bowl, under the fire to come)
+	coals.position = Vector3(0, 11.5, 0)
+	n.add_child(coals)
 	# The beacon's fire burns white, as the old oil did
 	var flame := WFire.make(4.8, true, false, Color(1.0, 0.78, 0.42))
 	flame.position = Vector3(0, 11.4, 0)
@@ -11803,17 +11805,10 @@ func make_nest(qid: String, p: Vector3) -> Node3D:
 	cs.shape = sh
 	cs.position.y = 1.2
 	n.add_child(cs)
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 1.7
-	sm.height = 2.6
-	mi.mesh = sm
-	var m := mat(Color(0.28, 0.06, 0.07), 0.4, 0.6, 1.5)
-	m.emission_enabled = true
-	m.emission = Color(0.6, 0.05, 0.03)
-	m.emission_energy_multiplier = 0.6
-	mi.material_override = m
-	mi.position.y = 1.2
+	# A grown mound of husk, veined with red light (WNestLook), where a red ball once stood
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash(qid)
+	var mi := WNestLook.build(n, rr)
 	n._mesh = mi
 	n.add_child(mi)
 	var l := OmniLight3D.new()
@@ -12839,6 +12834,10 @@ func _gates_tick(delta: float) -> void:
 				g.body.collision_layer = 1 if closed else 0
 			if is_instance_valid(g.knock):
 				g.knock.set_meta("prompt", "Knock at the gate" if closed else "")
+				g.knock.collision_layer = 1 if closed else 0
+			var open = g.get("open")
+			if open is Node3D and is_instance_valid(open):
+				open.visible = not closed
 
 
 ## Whether this pilgrim knocks from inside a wall of this radius: a gate shut for the night still lets one out.

@@ -22238,3 +22238,78 @@ func debug_packcatload() -> void:
 	var size_kept: bool = inv.general_size() == n
 	print("PACKCATLOAD size=%d kept_size=%s last_kept=%s scrap=%d cat_back=%s" % [n, size_kept, kept, inv.count("scrap"), placed])
 	get_tree().quit()
+
+
+## Testing aid: the night gates are knocked at from close by as from further off, outside and in (the prompt went
+## when one walked into the old sphere), and stand open by day with nothing in the way; the city's are kit-built.
+func debug_gateknock() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 23.0
+	night = true
+	town_roads._gate_open_t.clear()
+	var keep := town_roads.safety.duplicate()
+	for k in town_roads.gates:
+		town_roads.safety[k] = 0   # every town's gate barred tonight (the city's great gates shut at dusk anyway)
+	_gates_tick(0.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var space := get_world_3d().direct_space_state
+	var look := func(from: Vector3, to: Vector3) -> String:
+		var q := PhysicsRayQueryParameters3D.create(from, from + (to - from).normalized() * 3.0, 1 | 16)
+		q.collide_with_areas = true
+		var hit := space.intersect_ray(q)
+		return str((hit.collider as Node).get_meta("prompt", "")) if hit and hit.collider is Node else ""
+	var res := {}
+	var outer := func(k: String) -> Dictionary:
+		for g in town_roads.gates[k]:
+			if g.get("outer", false):
+				return g
+		return town_roads.gates[k][0]
+	for k in ["hesk", "cinderwick"]:
+		var g: Dictionary = outer.call(k)
+		var a: Node3D = g.knock
+		var yaw: float = a.rotation.y
+		var out := Vector3(sin(yaw), 0, cos(yaw))   # the gate frame's +z: outward
+		var c: Vector3 = a.global_position
+		var seen := 0
+		var tried := 0
+		for side in [1.0, -1.0]:
+			for d in [0.75, 1.5, 2.5]:
+				var eye: Vector3 = c + out * float(side) * float(d)
+				eye.y = terrain.height_at(eye.x, eye.z) + 1.6
+				tried += 1
+				if look.call(eye, Vector3(c.x, eye.y - 0.2, c.z)) == "Knock at the gate":
+					seen += 1
+		res[k] = "%d/%d" % [seen, tried]
+	var city: Dictionary = outer.call("hesk")
+	var kit_leaf: bool = (city.leaf as MeshInstance3D).material_override == null
+	var shut_hidden: bool = city.has("open") and not (city.open as Node3D).visible
+	clock = 12.0
+	night = false
+	town_roads.safety = keep
+	_gates_tick(0.0)
+	await get_tree().physics_frame
+	var day_open: bool = city.has("open") and (city.open as Node3D).visible and (city.knock as Area3D).collision_layer == 0
+	print("GATEKNOCK city=%s town=%s kit=%s shut_hidden=%s day_open=%s walls=%d" % [res.hesk, res.cinderwick, kit_leaf, shut_hidden, day_open, find_children("CityWall*", "MeshInstance3D", false, false).size()])
+	get_tree().quit()
+
+
+## Testing aid: a nest is a grown mound now (not a ball), still solid, still hurt, still bursts.
+func debug_nestlook() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var p := player.global_position + Vector3(12, 0, 0)
+	var n = make_nest("test_nest", p)
+	await get_tree().process_frame
+	var body: MeshInstance3D = n._mesh
+	var parts := body.get_child_count()
+	var ball := body.mesh is SphereMesh
+	var hit: bool = n.hurt(10.0, Vector3.FORWARD)
+	var swelled: bool = body.scale.x > 1.1
+	var roots := 0
+	for c in n.get_children():
+		if c is MeshInstance3D and c != body:
+			roots += 1
+	print("NESTLOOK ball=%s parts=%d roots=%d hit=%s swelled=%s solid=%s" % [ball, parts, roots, hit, swelled, n.collision_layer == 2])
+	get_tree().quit()

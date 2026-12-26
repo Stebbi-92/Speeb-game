@@ -28,8 +28,8 @@ Line numbers are on `main` @ f5c0134.
 | 12 | `scripts/title.gd:929` `_pips`, `:1041` detail | exploit (local freeze), rough | A listed game's `max` drew one dot per place. The lobby worker clamps it to 8, but a LAN answer is taken as it comes (`net.gd:1586-1600`), so any machine on the network could answer with `"max": 100000000` and freeze the title screen making dots. Its `detail` line had no length limit and ran off the card. | **Fixed (display side).** Places kept to 1-16, players to 0..places, ping to 0-9999, detail to 60 characters on one line with an ellipsis, newlines out of names. The packet check itself is part 1's (below). |
 | 13 | `world/town_kit.gd:145` `stream` | rough (memory) | A kit's pictures asked of the loader's threads and then not wanted (the player turned away before they came in) were never taken, so the loader held them for the rest of the session, and the next visit's ask stacked on the old one. | **Fixed.** Dropped asks are taken once they are in, and let go. |
 | 14 | `world/wui.gd:4689` map | wrong (controller) | The map could only be moved and zoomed with a mouse. | **Fixed.** The walking keys and the left stick move it; + and - and the triggers zoom about its middle. The help line says so. Marking a spot still needs a right click (recommendation 3). |
-| 15 | `scripts/hud.gd:2525` mouse sensitivity | rough | The only slider that shows no number beside it. | Left: the raw value (0.0005-0.006) means nothing to a player. Recommendation 4. |
-| 16 | lights, world-wide | rough (GPU) | 685 omni and spot lights are made; 412 of them never fade with distance (`debug_lightcount`). At dusk 35 stand lit within 700 m of Cinderwick (26 unfaded) and 93 near Saint Hesk's (53 unfaded), under Forward+'s 512 clustered-element limit, so none drop out. The unfaded ones are still clustered and shaded at any distance in view. | Recommendation 1 (changes how towns look from afar at night). |
+| 15 | `scripts/hud.gd:2525` mouse sensitivity | rough | The only slider that shows no number beside it. | Fixed (Stefan's call, 26 December): shown as 1 to 20 beside the slider; the stored value is unchanged, so saved settings carry over. |
+| 16 | lights, world-wide | rough (GPU) | 685 omni and spot lights are made; 412 of them never fade with distance (`debug_lightcount`). At dusk 35 stand lit within 700 m of Cinderwick (26 unfaded) and 93 near Saint Hesk's (53 unfaded), under Forward+'s 512 clustered-element limit, so none drop out. The unfaded ones are still clustered and shaded at any distance in view. | Fixed (Stefan's call, 26 December: fade past 250 m). `WWasteland.fade_far_lamps` gives every light under 12 m reach that had no fade a fade from 250 m over 30 m; beacons, lighthouses and lamps that already faded are left. After: 672 lights, 59 unfaded. |
 | 17 | `world/terrain.gd` streaming, `world/sea.gd`, `world/town_doors.gd`, `world/town_roads.gd`, `world/towns.gd`, `world/city.gd` | none | Ground streaming still takes at most two worker jobs a frame and discards stale ones; doors reset their static tables on each world (`WTownDoors.setup`), their ids come from where they stand; weather, sea and lighthouse ticks are cheap or on timers. No bug found. | Nothing to do. |
 
 ## Frame time since the 0.36 audit
@@ -82,27 +82,70 @@ suite's 150 s limit every run: it quits now.
 After merging the newest main (parts 1, 2 and 4): uicost, hudfit, uirule, coast, tabsfit, guide, settingsnull and
 caravanwalk pass again.
 
-New hooks: `debug_uicost` (in the suite), `debug_lightcount` (the light census in finding 16), `debug_mapfogpic` (the
+Second round (lamp fade, map mark, sensitivity, load speed-ups, gates, wall, lanterns, star, nests): sea, farsea,
+isles2, isleground, coast, isleshot, townkit, townclip, heskstair, townplans, then gateknock, nestlook, events,
+towndoors, townsafe, gatewalk, greattown, doorwalk, kitstream, townlights, lights, uicost, hudfit and uirule: all
+pass (30 checks, 0 fail).
+
+New hooks: `debug_gateknock` and `debug_nestlook` (both in the suite), `debug_uicost` (in the suite), `debug_lightcount` (the light census in finding 16), `debug_mapfogpic` (the
 map open, saved as a picture, for a run with a real renderer).
 
 ## Recommendations for Stefan
 
-1. **Fade the far lamps.** 412 lights never fade with distance (house lamps inside the old towns, beacons, camp
-   fires and others). Giving the small ones (range under 12 m) a fade from about 120 m would cut the GPU's light
-   work at night in and near towns, but towns would stop twinkling from far off. Worth a look on a PC at dusk first.
-2. **Find the p99 and load-time growth, and measure on a PC.** Frame p99 is about twice the 0.36 figure and the world
-   takes 16-24 s longer to raise (mostly the wider world and the kit-built towns). A profile of a slow frame on a PC
-   would say whether it is engine work or ours. Every number here is CPU only. `tools/Brelm Town Benchmark.bat` and `tools/Brelm Benchmark.bat`
-   give GPU time, video memory and first-use shader stutter, which the cloud cannot.
-3. **Mark the map from a pad.** A spot can only be marked with a right click. A button (say Y) that marks the middle of
-   the map would make the map fully usable on a controller.
-4. **Show the mouse sensitivity as a number** (for example 1 to 20), so players can tell each other their setting.
+Stefan chose on 26 December: fade the far lamps past 250 m (finding 16, done), Y on a pad marks the map's middle
+(done: a small cross shows the middle while a pad is in use, and Y marks or clears it, as a right click does), show
+the mouse sensitivity as 1 to 20 (finding 15, done), and profile the load and the slow frames in the cloud (below).
+
+### The load and the slow frames, profiled
+
+Timed with temporary timers in one run (removed again; none of them are in this branch).
+
+| Stage | Before | After | What was done |
+|---|---|---|---|
+| Kit houses' bevelled boxes (`WTownKit.Mesher.cbox`, every town) | 2.48 s | 1.41 s | The box's 44 triangles are worked out once into a template, and each box only scales it. A check of 300 random boxes against the old code gave the same corners, normals, pictures and colours, all 300. The triangle writer also stopped making small arrays for each corner. All kit houses: 4.17 s to 2.87 s. |
+| Isles and Far Shores (`WTerrain.make_isles`) | 4.4 s (2.6 s heights, 1.8 s ground) | 2.8 s | The height grids and the ground's mesh arrays are worked out on the worker threads; the meshes and shapes are still made on the main thread, in the same order. The heights were checked cell by cell against the old serial loop: all 693,059 equal. |
+
+Still in the load, and left for now: the merge of each town's meshes (`_batch_since`, 1.9 s, another part's
+file), townsfolk (0.6 s), the city (0.6 s), and the tangents of the kit meshes (0.7 s, needed for their normal maps).
+Cinderwick (1.2 s) and Saint Hesk's (1.2 s) are the dearest towns.
+
+The worst frames on the 300 s ride are not this part's: every frame over 50 ms after the world is ready is a foe's
+first spawn of its kind (25-38 ms each for a rusher, spitter, idol, wisp, pyre sack, spider, vigil or warden) plus
+physics settling the new bodies (35-104 ms). See "For other parts". GPU time and first-use shader stutter still need a
+PC: `tools/Brelm Benchmark.bat` and `tools/Brelm Town Benchmark.bat` give them.
+
+### Asked for on 26 December
+
+- **City gate knock.** The night gates' knock prompt was a sphere 2.2 m in front of the gate (2.6 m across); the look
+  ray that finds what can be used never sees a shape it starts inside, so the prompt went as one walked up to the
+  gate. The towns' palisade gates had the same sphere. Now a thin box over the shut leaves, both faces, so the gate
+  is knocked at from up close and from inside too, and switched off while the gate stands open. New check
+  `gateknock`: 6 of 6 spots at the city's gate and at a town's, from 0.75, 1.5 and 2.5 m on each side.
+- **City wall and gates** (`world/city_wall.gd`, `WCityWall`). Drawn from Saint Hesk's own kit (its dressed stone,
+  slate and the trim sheet's quoins, boards and iron), only where the town kits are on: a battered plinth, a
+  string course, a breast wall with merlons, arrow slits and coping, a low wall on the walk's inner side, a buttress
+  every third stretch; towers with plinth, slits, corbels, a crenellated parapet and a slate cone. The gates have
+  dressed jambs, a shallow arch of voussoirs with a keystone, corbels and crenels over the arch, and plank leaves
+  behind three iron bands with studs, hinge pins, ring knockers and a wicket with the grille the watch speaks
+  through. By day the leaves stand swung in against the passage's sides (before, the gate was simply not there).
+  The solid shapes are the old ones, hidden, so nothing walks differently. Pictures in the thread.
+- **Glowing balls and boxes.** The ember balls on the towns' gate posts are iron lanterns with a small flame; the
+  glowing boxes on the towns' lamp poles hang as lanterns from an arm; the city's gate towers carry braziers (bowl,
+  legs, coals, fire); a beacon's bowl holds a heap of coals in place of a squashed ball (`world/fire_kit.gd`).
+- **Fallen star.** A scorched crater with its rim thrown up, cracks glowing out across its floor, and the star
+  itself, pale shards round a white heart that breathes, with motes rising. Solid as before.
+- **Nests** (the red balls a "burn it out" step sends you to, `world/nest_look.gd`). A lumpy mound of husk with red
+  veins that crawl with a pulse, sacs swelling on their own beat, a maw at its crown, spines of bone and roots
+  across the ground. Its solid sphere, life and spawning are unchanged; new check `nestlook`.
 
 ## For other parts
 
-- **Part 1 (network):** `scripts/net.gd:1586-1600` (1660-1675 on the newest main) takes LAN discovery answers as they come: name, max, players,
+- **Part 1 (network):** (done in PR 213: listings go through `Net.clean_listing`, checked by `listings`.) `scripts/net.gd:1586-1600` (1660-1675 on the newest main) takes LAN discovery answers as they come: name, max, players,
   level, version and detail are not checked or clamped (the lobby worker does clamp them, `tools/lobby/lobby-worker.js:130-139`).
   The title screen now clamps what it draws, but `Net.join_listed` still uses the raw values.
 - **Part 2 (core):** sounds with no bus, which the category sliders do not reach: the prologue music
   (`scripts/main.gd:58`, `219`, played on Master at -8 dB, so Music at 0 still plays it), Brelm's kill lines
   (`scripts/level.gd:580`) and the Meowifestation voices (`scripts/level.gd:2352`), which belong on Voices.
+- **Foes and spawning:** the first spawn of each kind of foe costs 25-38 ms (`spawn:<kind>` marks in the bench's
+  hitches file), and the frames with spawns also spend 35-104 ms in physics. Instancing each kind once while the world
+  loads (a warm-up spawn kept out of sight, or preloading their scenes and materials) would take those off the ride.

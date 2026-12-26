@@ -112,6 +112,8 @@ check saddle    debug_saddle   "SADDLE riding=true blocked=true down=true target
 check knightwalk debug_knightwalk "KNIGHTWALK knight=(0\.[5-9]|1\.[0-9])[0-9] warden=(0\.[5-9]|1\.[0-9])[0-9]"
 check slidesight debug_slidesight "SLIDESIGHT on_slide=[2-9][0-9]* bare_slide=[0-9]+ rides=true"
 check townsafe debug_townsafe "TOWNSAFE low=true held=true out=true raised=true"
+check gateknock debug_gateknock "GATEKNOCK city=6/6 town=6/6 kit=true shut_hidden=true day_open=true walls=12"
+check nestlook  debug_nestlook "NESTLOOK ball=false parts=(1[5-9]|2[0-9]) roots=(2[0-9]|3[0-9]) hit=true swelled=true solid=true"
 check paws     debug_paws     "PAWS all=true" "PAWS .*own:Walk.*own:Trot.*own:Gallop_Run.*friend:Gallop_Run"
 check barter   debug_barter   "BARTER asked=true traded=true once=true coat=true"
 check rollown  debug_rollown  "ROLLOWN grew=true recipes=\\[true, true\\] made=7 seed=true"

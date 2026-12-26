@@ -914,12 +914,18 @@ func _put_lamps(k: String) -> Node3D:
 		pole.material_override = iron
 		pole.position = p + Vector3(0, 1.7, 0)
 		n.add_child(pole)
-		var lamp := MeshInstance3D.new()
-		var lm := BoxMesh.new()
-		lm.size = Vector3(0.35, 0.45, 0.35)
-		lamp.mesh = lm
-		lamp.material_override = glass
-		lamp.position = p + Vector3(0, 3.5, 0)
+		# An arm from the pole's head, and an iron lantern hung from it (once a glowing box on the pole)
+		var out := Vector3(-cos(a), 0, -sin(a))   # toward the town
+		var arm := MeshInstance3D.new()
+		var am := BoxMesh.new()
+		am.size = Vector3(0.05, 0.05, 0.55)
+		arm.mesh = am
+		arm.material_override = iron
+		arm.position = p + Vector3(0, 3.32, 0) + out * 0.26
+		arm.rotation.y = atan2(out.x, out.z)
+		n.add_child(arm)
+		var lamp := WFireKit.lantern(glass, 1.1)
+		lamp.position = p + Vector3(0, 2.72, 0) + out * 0.5
 		n.add_child(lamp)
 		if i % 2 == 0:
 			var li := OmniLight3D.new()

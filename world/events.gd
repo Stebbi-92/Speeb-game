@@ -365,13 +365,10 @@ func start(id: int, kind: String, p: Vector3) -> void:
 			_part(n, w.box(Vector3.ZERO, Vector3(0.9, 0.7, 0.9), w._m.wood, true), Vector3(2.6, 0.35, 0.8), Vector3.ZERO)
 			_part(n, w.box(Vector3.ZERO, Vector3(0.8, 0.6, 0.8), w._m.cloth, true), Vector3(-2.4, 0.3, -1.1), Vector3(0, 0.4, 0))
 		"star":
-			_part(n, w.cyl(Vector3.ZERO, 4.0, 0.3, w._m.darkstone, false, 3.2, 14), Vector3(0, 0.0, 0), Vector3.ZERO)
-			var glow := StandardMaterial3D.new()
-			glow.albedo_color = Color(0.7, 0.9, 1.0)
-			glow.emission_enabled = true
-			glow.emission = Color(0.6, 0.85, 1.0)
-			glow.emission_energy_multiplier = 3.0
-			_part(n, w.sphere(Vector3.ZERO, 0.9, glow, true, 0.8), Vector3(0, 0.5, 0), Vector3.ZERO)
+			# Its crater, rim, glowing cracks and the star itself, shards about a white heart (WFireKit.star)
+			var srr := RandomNumberGenerator.new()
+			srr.seed = id * 53 + 7
+			n.add_child(WFireKit.star(srr, w._m.darkstone))
 			var l := OmniLight3D.new()
 			l.light_color = Color(0.6, 0.85, 1.0)
 			l.light_energy = 2.0
