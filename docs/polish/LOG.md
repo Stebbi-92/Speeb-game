@@ -259,3 +259,9 @@ result: **236 pass, 9 fail**.
 
 - The work since 0.44 (PRs 143 to 182), with stage 1 of the recorded voices in their own update parts (PR 157).
 - Checks on main with PRs 175 and 176: oldsaves, update (with the voice parts), figjoin, dropin, hostleave, joinfight, festcoop, alpha ears, daybook, residents, speechtext, voices, festivals, ale, storeys, smelt, lamphorse, simshots, sculptform, crowd, crowdnear, greatraid, greattown, heskcrowd, heskstair, lands, landways, townkit: all pass (daybook passed alone, with a longer time limit).
+
+## 24. Release 0.46.0-alpha (26 December 2026)
+
+- PRs 184 to 194, held at Stefan's word until the raid fix (194), the town clipping (191) and the bullet impacts (192) were in.
+- Checks on main: oldsaves, update, figjoin, dropin, hostleave, joinfight, festcoop, combat, foes, greatraid (alone), sculptform, crowd, crowdnear, simshots, heskcrowd, doorwalk, towndoors, townclip, folkclip, pouch, lands: all pass.
+- Not benched on Stefan's PC before the release: the raid after PR 194.
