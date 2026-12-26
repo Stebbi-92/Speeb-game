@@ -19773,6 +19773,7 @@ func debug_caravanwalk() -> void:
 		var wp: Vector3 = (wh as Node3D).global_position
 		wheels = maxf(wheels, absf(wp.y - WTowns.WHEEL_R - terrain.height_at(wp.x, wp.z)))
 	print("CARAVANWALK went=%.1f spin=%.2f rolled=%s walk=%.2f stride=%.2f feet=%.3f wheels=%.3f" % [a1 - a0, spin, rolled, walk, stride, feet, wheels])
+	get_tree().quit()   # (it waited out the suite's 150 s limit every run)
 
 ## Smelting (0.43): the dunes' scrap gives red ore, not red iron; a furnace (open from the first rung) burns
 ## deadwood to charcoal and smelts ore with it; nothing is smelted away from a furnace; the Kiln's forge serves

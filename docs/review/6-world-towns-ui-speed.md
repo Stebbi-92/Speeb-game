@@ -75,6 +75,13 @@ All runs headless, Godot 4.6.3. 38 checks for this part (the 30 the plan names f
 The fog shader was also drawn under a real Vulkan renderer (lavapipe) in a small scene: seen land shows through, the
 unknown is the fog colour, and the edge between them is soft, as the old picture was.
 
+`caravanwalk` failed once of four runs when run beside other games (a wheel 0.25 m off the ground where the cart
+happened to stand after a slow frame; the check allows 0.2) and passed alone; it also never quit, so it waited out the
+suite's 150 s limit every run: it quits now.
+
+After merging the newest main (parts 1, 2 and 4): uicost, hudfit, uirule, coast, tabsfit, guide, settingsnull and
+caravanwalk pass again.
+
 New hooks: `debug_uicost` (in the suite), `debug_lightcount` (the light census in finding 16), `debug_mapfogpic` (the
 map open, saved as a picture, for a run with a real renderer).
 
@@ -93,7 +100,7 @@ map open, saved as a picture, for a run with a real renderer).
 
 ## For other parts
 
-- **Part 1 (network):** `scripts/net.gd:1586-1600` takes LAN discovery answers as they come: name, max, players,
+- **Part 1 (network):** `scripts/net.gd:1586-1600` (1660-1675 on the newest main) takes LAN discovery answers as they come: name, max, players,
   level, version and detail are not checked or clamped (the lobby worker does clamp them, `tools/lobby/lobby-worker.js:130-139`).
   The title screen now clamps what it draws, but `Net.join_listed` still uses the raw values.
 - **Part 2 (core):** sounds with no bus, which the category sliders do not reach: the prologue music
