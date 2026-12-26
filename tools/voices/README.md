@@ -15,6 +15,9 @@ their own designed from their voice facts in the bible. Two programs do it:
   `Voice:` line under each speaker. Crowd voices read the town's shared lines and the barks their `Says:` line names.
 - `docs/bible/day-books/*.md`: the Voice facts tables (age, gender, body, temper, how they sound).
 - `docs/bible/13-voices-and-barks.md`: the shared barks, by role, hour, weather and so on.
+- `docs/bible/16-road-lines.md`, section 12, and `docs/bible/13-voices-and-barks.md`, section 20: the wounded. Six
+  bandits and two of the Unlit have voices of their own; each adult crowd voice reads three lines for each kind of
+  wound. Every one has a style note for pain and fear (`STYLE`, "wounded …" and "unlit …").
 - `world/quests.gd`: the quest dialogue, in stage 1. That is the beacon road's and the stories' answers
   (`say`, `last`) by the person in `who`, and each story's `pitch` by its giver. Long answers are recorded one
   paragraph per clip, the way the talk window shows them. The pilgrim's own `ask` lines are not voiced, and a

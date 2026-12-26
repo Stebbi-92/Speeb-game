@@ -7,6 +7,7 @@ Sources (all in this repo, read fresh every run):
   docs/bible/day-books/*.md       the Voice facts tables: age, gender, body, living, temper, "sets them apart"
   docs/bible/13-voices-and-barks.md  the shared barks by role, hour, weather and so on
   world/places.gd                 the talk window's lines (greet, about, rumours) of the named people
+  docs/bible/16-road-lines.md     the wounded (section 12): the bandits' and the Unlit's voices and what they cry
   world/quests.gd                 the quest dialogue: the beacon road and the stories
 
 Run it again whenever any of those change; the renderer only renders what is new or changed.
@@ -70,7 +71,31 @@ STYLE = {
     # The cries said on the moment (Voices and barks, 13. Reactions in town); not the "after" ones
     "A raid at the wall": "shouting urgently, out of breath", "A shot inside the walls": "shouting in alarm, frightened",
     "A pilgrim with a gun drawn in town": "sharp and wary",
+    # The wounded (Voices and barks 20, Road lines 12). Stefan, 26 December: spoken with anxiety and fear.
+    "wounded leg": "crying out in pain, panicking, voice shaking",
+    "wounded bleed": "terrified, frantic, voice trembling, breathing fast",
+    "wounded chest": "gasping for air, in pain, frightened, weak and breathless",
+    "wounded arm": "in sharp pain, panicking, breath hissing",
+    "wounded belly": "groaning in pain, frightened, strained and trembling",
+    "wounded head": "dazed, confused, frightened, voice unsteady",
+    "wounded plea": "desperate, pleading, frightened, close to tears",
+    "wounded treated": "anxious, in pain, breathing fast, voice shaking",
+    "wounded after": "shaken, trembling, anxious relief, out of breath",
+    "wounded fading": "very weak, frightened, faint and trembling, fading",
+    "wounded witness": "shouting in panic, horrified, frightened",
+    "unlit leg": "soft, almost a whisper, in pain, hiding fear",
+    "unlit bleed": "soft, almost a whisper, trembling, fear under calm words",
+    "unlit chest": "whispering, gasping, breathless, fear under calm words",
+    "unlit arm": "soft, almost a whisper, in pain, voice trembling",
+    "unlit belly": "soft, strained with pain, frightened",
+    "unlit head": "soft, dazed, uneasy, almost a whisper",
+    "unlit plea": "whispering, lonely, afraid, voice trembling",
+    "unlit after": "soft, shaken, uncertain, trembling",
+    "unlit fading": "fading whisper, frightened, very weak",
+    "unlit witness": "soft, anxious, almost a whisper",
 }
+WOUND_CHAPTER = "20. The wounded"
+WOUND_SHARE = 3   # how many lines of each kind of wound one townsperson's voice reads (of five to eight)
 CALM_AFTER = {"A raid at the wall", "A shot inside the walls"}   # "(after, …)" in these is said once it is over
 
 
@@ -283,6 +308,55 @@ def read_barks():
 
 
 # ---------------------------------------------------------------------------------------------- talk window
+def read_wounded():
+    """Road lines 12: the bandits' and the Unlit's voices, and what each says when hurt."""
+    voices, lines, on = {}, [], False
+    src = ROOT / "docs/bible/16-road-lines.md"
+    for n, ln in enumerate(src.read_text(encoding="utf-8").splitlines(), 1):
+        if ln.startswith("## "):
+            on = ln[3:].strip() == "12. The wounded"
+            continue
+        if not on:
+            continue
+        m = re.match(r"^- \*\*(Bandit|Unlit) (\d+)\.\*\* Voice: (.+)", ln)
+        if m:
+            vid = f"road.{m.group(1).lower()}_{m.group(2)}"
+            voices[vid] = {"id": vid, "town": "road", "name": f"{m.group(1)} {m.group(2)}", "title": "", "kind": "wounded",
+                           "facts": {}, "description": m.group(3).strip(), "says": [], "src": f"16:{n}"}
+            continue
+        p = parse_line(ln)
+        if p and p[0]:
+            who = "road.unlit_" if p[0][0].startswith("unlit") else "road.bandit_"
+            for vid in voices:
+                if vid.startswith(who):
+                    lines.append({"voice": vid, "text": p[1], "tags": p[0], "src": f"16:{n}"})
+    return voices, lines
+
+
+def wound_share(vid: str, lines: list[dict]) -> list[dict]:
+    """WOUND_SHARE lines of each kind for one voice: always the same ones, and not the same as its neighbour's."""
+    kinds: dict[str, list[dict]] = {}
+    for l in lines:
+        kinds.setdefault(l["tags"][0], []).append(l)
+    out = []
+    for ls in kinds.values():
+        out += sorted(ls, key=lambda l: clip_id(vid, l["text"]))[:WOUND_SHARE]
+    return out
+
+
+def write_wounded(voices, out_lines):
+    """assets/voice/wounded.json: for each voice, what it cries for each kind of wound (leg, bleed, chest, arm,
+    belly, head, plea, treated, after, fading, witness)."""
+    out = {}
+    for l in out_lines:
+        k = next((t.split(" ", 1)[1] for t in l["tags"] if re.match(r"^(wounded|unlit) [a-z]+$", t)), "")
+        if k:
+            out.setdefault(l["voice"], {}).setdefault(k, []).append(l["text"])
+    path = ROOT / "assets/voice/wounded.json"
+    path.write_text(json.dumps(out, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"the wounded: {sum(len(x) for v in out.values() for x in v.values())} lines in {len(out)} voices")
+
+
 def read_people():
     """world/places.gd PEOPLE: id, name, town and the talk window's lines. <dir:…> becomes each compass word."""
     s = (ROOT / "world/places.gd").read_text(encoding="utf-8")
@@ -641,6 +715,10 @@ def main() -> int:
         if pid in pid_voice:
             lines.append({"voice": pid_voice[pid], "text": text, "tags": ["walk-on"], "src": "isle_folk.gd"})
 
+    wv, wl = read_wounded()
+    voices.update(wv)
+    lines += wl
+
     for vid, desc in ROAD_VOICES.items():
         if vid in voices and not voices[vid]["description"]:
             voices[vid]["description"] = desc
@@ -651,6 +729,8 @@ def main() -> int:
 
     # Shared lines go to every crowd voice that says them: "Says: camp, role digger, any"
     barks = read_barks()
+    hurt = [l for l in barks if l["chapter"] == WOUND_CHAPTER]
+    barks = [l for l in barks if l["chapter"] != WOUND_CHAPTER]
     shared = [l for l in lines if "pool" in l]
     lines = [l for l in lines if "voice" in l]
     for v in voices.values():
@@ -659,6 +739,9 @@ def main() -> int:
         items = [i.strip().lower() for i in ",".join(v["says"]).split(",") if i.strip()]
         roles = {i[5:].strip() for i in items if i.startswith("role ")}
         pools = [i for i in items if not i.startswith("role ") and i != "any"]
+        if not re.match(r"\s*\d+-year-old (boy|girl)", v["description"]) and crowd_role(v) != "child":
+            for l in wound_share(v["id"], hurt):   # (children are never hurt)
+                lines.append({**{k: l[k] for k in ("text", "tags", "src")}, "voice": v["id"]})
         for l in shared:
             if l["pool"] == f"town:{v['town']}" and pools:
                 lines.append({**{k: l[k] for k in ("text", "tags", "src")}, "voice": v["id"]})
@@ -732,6 +815,7 @@ def main() -> int:
     people_json.write_text(json.dumps(pid_voice, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     write_crowd(voices, out_lines)
     write_roll(voices, out_lines)
+    write_wounded(voices, out_lines)
     print(f"quest dialogue: {nq} lines (with every compass word for a direction)")
     print(f"wrote {OUT.relative_to(ROOT)}")
     return 0

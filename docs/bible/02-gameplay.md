@@ -626,3 +626,28 @@ The overhaul plan adds four pillars to the four above: *one hand*, *every face h
 | Canon | The bible tab for a phase is written and approved by Stefan before code builds on it. |
 
 *“Speeb does not count the houses. Speeb counts the lamps that are lit in them.”* (Book of Speeb, Hearths 3:4)
+
+## 16. Wounds and anatomy (approved 26 December)
+
+Stefan approved these rules on 26 December. The numbers are starting points to tune in play. The full reasoning is in the evaluation, *Wound care and foe anatomy*.
+
+### Foes
+
+- **Three systems in every body:** nerves, circulation and breath (the forms’ own are in the Foes tab). A brain or upper spine hit drops a body at once. A heart hit leaves 10 to 15 seconds of full action. Lungs take a minute or two, a liver a few minutes, a gut far longer. A leg hit cripples.
+- **Anatomy only adds outcomes.** A shot that meets no organ harms as it always did. No foe takes longer to kill than before.
+- **No health bars on foes,** except the great ones, whose large bar stays at the top of the screen. Posture, blood, breath and voice show the rest: hurt, bleeding, failing, down, dead.
+- **Rounds have their purpose.** Hollow points for flesh, piercing rounds for plate, bone and deep organs, ball for everything. Both special loads can be had from the second fire on.
+- **Hunting.** A clean kill gives the best meat and hide. A gut shot taints the meat. A wounded beast runs, and leaves a trail to follow.
+
+### The pilgrim
+
+- **Five wounds:** a light bleed, a heavy bleed, a broken bone, a chest wound, a knock to the head. Light bleeds and knocks pass by themselves.
+- **One key treats the worst wound** with the right thing: a bandage, a tourniquet, *ash-moss* (packing for a wound in the body, a moss that grows in ash and stops blood), a splint, or a *wax patch* (a waxed cloth that seals a chest wound). A first aid kit holds them.
+- **A friend treats you faster** than you treat yourself.
+
+### Townsfolk
+
+- The player can never hurt a townsperson. A raid can.
+- People of the story, of a tale or of a live quest, and every named trader, healer and leader, go down but never die. Children are never hurt.
+- Helping a wounded townsperson earns standing with that town, up to three people a night. Nothing is lost for failing to reach someone.
+- They say what hurts and ask for help (Voices and barks, section 20; Road lines, section 12).

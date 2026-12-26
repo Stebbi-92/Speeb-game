@@ -1,0 +1,4969 @@
+{
+ "cinderwick.crowd.cinderwick_beggar_woman": {
+  "after": [
+   "I’ll not forget your face.",
+   "I can’t stop shaking. Is that normal?",
+   "There’s others. Go. I’ll manage."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "My arm. It won’t do what I tell it.",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "I want to lie down. Let me lie down.",
+   "It burns. Right through, it burns.",
+   "My belly. Don’t move me. Don’t."
+  ],
+  "bleed": [
+   "I can’t hold it shut. My hands keep slipping.",
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "It’s soaking through."
+  ],
+  "chest": [
+   "I can hear it... bubbling.",
+   "Sit me up. Please... sit me up.",
+   "Don’t let me... go to sleep."
+  ],
+  "fading": [
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "Stay a bit. You needn’t do anything.",
+   "Tell them I was at the wall. I didn’t run."
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Who are you? Are you one of them?",
+   "Everything’s going round. Hold on to me."
+  ],
+  "leg": [
+   "Don’t pull me. My leg. Don’t pull.",
+   "I can’t run. They’re coming and I can’t run.",
+   "My leg won’t hold me."
+  ],
+  "plea": [
+   "Somebody! I’m still alive! Somebody!",
+   "I don’t want to die at the gate.",
+   "I’ve children inside. Please."
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Is it bad? Your face says it’s bad.",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "She’s down! Someone fetch the healer!",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "cinderwick.crowd.cinderwick_carter_man": {
+  "after": [
+   "You stopped for me. I’ll tell them.",
+   "There’s others. Go. I’ll manage.",
+   "I can’t stop shaking. Is that normal?"
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "That’s my working hand. That’s my working hand!",
+   "My arm. It won’t do what I tell it."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "I want to lie down. Let me lie down.",
+   "Water. Can I have water? Can I?"
+  ],
+  "bleed": [
+   "I can’t hold it shut. My hands keep slipping.",
+   "There’s so much of it. Why is there so much?",
+   "I’m cold. Why am I cold?"
+  ],
+  "chest": [
+   "There’s no... air. There’s no air.",
+   "Don’t let me... go to sleep.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Stay a bit. You needn’t do anything.",
+   "Tell them I was at the wall. I didn’t run."
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "Everything’s going round. Hold on to me.",
+   "Is the bell still ringing? Or is that me?"
+  ],
+  "leg": [
+   "My leg won’t hold me.",
+   "I can’t get up. I tried.",
+   "I felt it go. I felt the bone go."
+  ],
+  "plea": [
+   "I don’t want to die at the gate.",
+   "Please. Don’t walk past.",
+   "Has anyone a bandage? Anyone?"
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Ah! No, go on. Go on!",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "Get them inside! Get them inside!",
+   "She’s down! Someone fetch the healer!",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "cinderwick.crowd.cinderwick_digger_man": {
+  "after": [
+   "I’ll walk. Give me a minute.",
+   "You stopped for me. I’ll tell them.",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "My arm. It won’t do what I tell it.",
+   "I can’t close my hand.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "Water. Can I have water? Can I?",
+   "How bad? No. Don’t say it.",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "I can’t hold it shut. My hands keep slipping.",
+   "Press here. Harder. Please."
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "Don’t let me... go to sleep.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "I’m frightened. I didn’t think I’d be frightened."
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Is the bell still ringing? Or is that me?",
+   "Everything’s going round. Hold on to me."
+  ],
+  "leg": [
+   "I felt it go. I felt the bone go.",
+   "I can’t run. They’re coming and I can’t run.",
+   "Is it still there? I can’t look. Tell me."
+  ],
+  "plea": [
+   "Please. Don’t walk past.",
+   "Over here! By the gate!",
+   "Pilgrim! Here! Down here!"
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "They’re close. Hurry. Please hurry.",
+   "Hold my hand a moment. Just till it’s tied."
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "He’s hurt! Help me lift him!",
+   "Get them inside! Get them inside!"
+  ]
+ },
+ "cinderwick.crowd.cinderwick_digger_woman": {
+  "after": [
+   "I’ll not forget your face.",
+   "I can’t stop shaking. Is that normal?",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "I can’t feel my fingers.",
+   "I can’t close my hand.",
+   "My arm. It won’t do what I tell it."
+  ],
+  "belly": [
+   "Water. Can I have water? Can I?",
+   "My belly. Don’t move me. Don’t.",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "I’m cold. Why am I cold?",
+   "Tie it. Tie it tight. I don’t care if it hurts."
+  ],
+  "chest": [
+   "I can hear it... bubbling.",
+   "Don’t let me... go to sleep.",
+   "Can’t breathe... right."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "Tell them I was at the wall. I didn’t run."
+  ],
+  "head": [
+   "Is the bell still ringing? Or is that me?",
+   "Where’s the gate? I was at the gate.",
+   "There’s blood in my eyes. I can’t see."
+  ],
+  "leg": [
+   "I can’t get up. I tried.",
+   "I felt it go. I felt the bone go.",
+   "My leg won’t hold me."
+  ],
+  "plea": [
+   "Somebody! I’m still alive! Somebody!",
+   "Over here! By the gate!",
+   "Has anyone a bandage? Anyone?"
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Hold my hand a moment. Just till it’s tied.",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "Get them inside! Get them inside!",
+   "I don’t know what to do. What do I do?"
+  ]
+ },
+ "cinderwick.crowd.cinderwick_drinker_man": {
+  "after": [
+   "There’s others. Go. I’ll manage.",
+   "I thought that was it. I really did.",
+   "I can’t stop shaking. Is that normal?"
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "I can’t feel my fingers.",
+   "My arm. It won’t do what I tell it."
+  ],
+  "belly": [
+   "It burns. Right through, it burns.",
+   "My belly. Don’t move me. Don’t.",
+   "Water. Can I have water? Can I?"
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "I can’t hold it shut. My hands keep slipping.",
+   "There’s so much of it. Why is there so much?"
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "Don’t let me... go to sleep.",
+   "It hurts... breathing in."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s got so dark. Did the fire go out?",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Who are you? Are you one of them?",
+   "Is the bell still ringing? Or is that me?"
+  ],
+  "leg": [
+   "My leg won’t hold me.",
+   "Don’t pull me. My leg. Don’t pull.",
+   "I can’t get up. I tried."
+  ],
+  "plea": [
+   "Has anyone a bandage? Anyone?",
+   "Over here! By the gate!",
+   "Pilgrim! Here! Down here!"
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "They’re close. Hurry. Please hurry.",
+   "Hold my hand a moment. Just till it’s tied."
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "I don’t know what to do. What do I do?",
+   "Get them inside! Get them inside!"
+  ]
+ },
+ "cinderwick.crowd.cinderwick_elder_man": {
+  "after": [
+   "There’s others. Go. I’ll manage.",
+   "I’ll walk. Give me a minute.",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "My arm. It won’t do what I tell it.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "I want to lie down. Let me lie down.",
+   "How bad? No. Don’t say it.",
+   "My belly. Don’t move me. Don’t."
+  ],
+  "bleed": [
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "I’m cold. Why am I cold?",
+   "I can’t hold it shut. My hands keep slipping."
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "It hurts... breathing in.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "Stay a bit. You needn’t do anything.",
+   "Tell them I was at the wall. I didn’t run.",
+   "I’m frightened. I didn’t think I’d be frightened."
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "There’s blood in my eyes. I can’t see.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "My leg won’t hold me.",
+   "Don’t pull me. My leg. Don’t pull.",
+   "I’ll crawl. Just show me which way."
+  ],
+  "plea": [
+   "Has anyone a bandage? Anyone?",
+   "Somebody! I’m still alive! Somebody!",
+   "Over here! By the gate!"
+  ],
+  "treated": [
+   "Is it bad? Your face says it’s bad.",
+   "Hold my hand a moment. Just till it’s tied.",
+   "Ah! No, go on. Go on!"
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "There’s blood all over the gate!",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "cinderwick.crowd.cinderwick_gravedigger_man": {
+  "after": [
+   "I can’t stop shaking. Is that normal?",
+   "I’ll walk. Give me a minute.",
+   "I’ll not forget your face."
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "My arm. It won’t do what I tell it.",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "I want to lie down. Let me lie down.",
+   "Water. Can I have water? Can I?",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "I’m cold. Why am I cold?",
+   "I can’t hold it shut. My hands keep slipping.",
+   "It’s not stopping. It’s not stopping!"
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "I can hear it... bubbling.",
+   "Don’t let me... go to sleep."
+  ],
+  "fading": [
+   "It’s got so dark. Did the fire go out?",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Tell them I was at the wall. I didn’t run."
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "Everything’s going round. Hold on to me.",
+   "Is the bell still ringing? Or is that me?"
+  ],
+  "leg": [
+   "I can’t get up. I tried.",
+   "I felt it go. I felt the bone go.",
+   "My leg won’t hold me."
+  ],
+  "plea": [
+   "Somebody! I’m still alive! Somebody!",
+   "Pilgrim! Here! Down here!",
+   "I’ve children inside. Please."
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Keep talking. I don’t care what about.",
+   "They’re close. Hurry. Please hurry."
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "He’s hurt! Help me lift him!",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "cinderwick.crowd.cinderwick_salt_boiler_woman": {
+  "after": [
+   "You stopped for me. I’ll tell them.",
+   "I can’t stop shaking. Is that normal?",
+   "I’ll walk. Give me a minute."
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "I can’t close my hand.",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "It burns. Right through, it burns.",
+   "My belly. Don’t move me. Don’t."
+  ],
+  "bleed": [
+   "Press here. Harder. Please.",
+   "It’s soaking through.",
+   "There’s so much of it. Why is there so much?"
+  ],
+  "chest": [
+   "There’s no... air. There’s no air.",
+   "It hurts... breathing in.",
+   "Can’t breathe... right."
+  ],
+  "fading": [
+   "Stay a bit. You needn’t do anything.",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Is the bell still ringing? Or is that me?",
+   "Where’s the gate? I was at the gate."
+  ],
+  "leg": [
+   "My leg won’t hold me.",
+   "Is it still there? I can’t look. Tell me.",
+   "I can’t get up. I tried."
+  ],
+  "plea": [
+   "Over here! By the gate!",
+   "Somebody! I’m still alive! Somebody!",
+   "I’ve children inside. Please."
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Ah! No, go on. Go on!",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "There’s blood all over the gate!",
+   "I don’t know what to do. What do I do?"
+  ]
+ },
+ "cinderwick.crowd.cinderwick_washer_woman": {
+  "after": [
+   "I thought that was it. I really did.",
+   "There’s others. Go. I’ll manage.",
+   "I’ll walk. Give me a minute."
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "That’s my working hand. That’s my working hand!",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "I want to lie down. Let me lie down.",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "I can’t hold it shut. My hands keep slipping.",
+   "Press here. Harder. Please.",
+   "It’s not stopping. It’s not stopping!"
+  ],
+  "chest": [
+   "I can hear it... bubbling.",
+   "Sit me up. Please... sit me up.",
+   "Can’t breathe... right."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s got so dark. Did the fire go out?",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "Everything’s going round. Hold on to me.",
+   "Where’s the gate? I was at the gate.",
+   "There’s blood in my eyes. I can’t see."
+  ],
+  "leg": [
+   "I’ll crawl. Just show me which way.",
+   "I can’t run. They’re coming and I can’t run.",
+   "Is it still there? I can’t look. Tell me."
+  ],
+  "plea": [
+   "Pilgrim! Here! Down here!",
+   "Over here! By the gate!",
+   "I don’t want to die at the gate."
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "Keep talking. I don’t care what about.",
+   "They’re close. Hurry. Please hurry."
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "There’s blood all over the gate!",
+   "I don’t know what to do. What do I do?"
+  ]
+ },
+ "cinderwick.crowd.cinderwick_watch_man": {
+  "after": [
+   "I thought that was it. I really did.",
+   "I can’t stop shaking. Is that normal?",
+   "I’ll not forget your face."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "My arm. It won’t do what I tell it.",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "I want to lie down. Let me lie down.",
+   "It burns. Right through, it burns.",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "There’s so much of it. Why is there so much?",
+   "I can’t hold it shut. My hands keep slipping."
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "Don’t let me... go to sleep.",
+   "There’s no... air. There’s no air."
+  ],
+  "fading": [
+   "It’s got so dark. Did the fire go out?",
+   "Tell them I was at the wall. I didn’t run.",
+   "I’m frightened. I didn’t think I’d be frightened."
+  ],
+  "head": [
+   "Is the bell still ringing? Or is that me?",
+   "Where’s the gate? I was at the gate.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "I’ll crawl. Just show me which way.",
+   "I felt it go. I felt the bone go.",
+   "My leg won’t hold me."
+  ],
+  "plea": [
+   "I don’t want to die at the gate.",
+   "Please. Don’t walk past.",
+   "Over here! By the gate!"
+  ],
+  "treated": [
+   "Keep talking. I don’t care what about.",
+   "Ah! No, go on. Go on!",
+   "They’re close. Hurry. Please hurry."
+  ],
+  "witness": [
+   "Get them inside! Get them inside!",
+   "Don’t you die. Don’t you dare die.",
+   "I don’t know what to do. What do I do?"
+  ]
+ },
+ "emberhollow.crowd.ember_hollow_smith_man": {
+  "after": [
+   "I’ll not forget your face.",
+   "I can’t stop shaking. Is that normal?",
+   "There’s others. Go. I’ll manage."
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "I want to lie down. Let me lie down.",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "There’s so much of it. Why is there so much?",
+   "It’s soaking through.",
+   "I’m cold. Why am I cold?"
+  ],
+  "chest": [
+   "Don’t let me... go to sleep.",
+   "It hurts... breathing in.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "There’s blood in my eyes. I can’t see.",
+   "Everything’s going round. Hold on to me."
+  ],
+  "leg": [
+   "Don’t pull me. My leg. Don’t pull.",
+   "My leg won’t hold me.",
+   "I felt it go. I felt the bone go."
+  ],
+  "plea": [
+   "Pilgrim! Here! Down here!",
+   "Has anyone a bandage? Anyone?",
+   "Somebody! I’m still alive! Somebody!"
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Ah! No, go on. Go on!",
+   "They’re close. Hurry. Please hurry."
+  ],
+  "witness": [
+   "Get them inside! Get them inside!",
+   "There’s blood all over the gate!",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "emberhollow.crowd.ember_hollow_stoker_woman": {
+  "after": [
+   "There’s others. Go. I’ll manage.",
+   "I’ll not forget your face.",
+   "I’ll walk. Give me a minute."
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "My arm. It won’t do what I tell it.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "My belly. Don’t move me. Don’t.",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "There’s so much of it. Why is there so much?",
+   "It’s not stopping. It’s not stopping!",
+   "Tie it. Tie it tight. I don’t care if it hurts."
+  ],
+  "chest": [
+   "I can hear it... bubbling.",
+   "Can’t breathe... right.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s got so dark. Did the fire go out?",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Who are you? Are you one of them?",
+   "Where’s the gate? I was at the gate."
+  ],
+  "leg": [
+   "Don’t pull me. My leg. Don’t pull.",
+   "Is it still there? I can’t look. Tell me.",
+   "I can’t run. They’re coming and I can’t run."
+  ],
+  "plea": [
+   "I’ve children inside. Please.",
+   "Pilgrim! Here! Down here!",
+   "Over here! By the gate!"
+  ],
+  "treated": [
+   "Keep talking. I don’t care what about.",
+   "Is it bad? Your face says it’s bad.",
+   "Hold my hand a moment. Just till it’s tied."
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "There’s blood all over the gate!",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "emberhollow.crowd.ember_hollow_trader_man": {
+  "after": [
+   "You stopped for me. I’ll tell them.",
+   "I’ll not forget your face.",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "I can’t feel my fingers.",
+   "That’s my working hand. That’s my working hand!",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "I want to lie down. Let me lie down.",
+   "How bad? No. Don’t say it.",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "Press here. Harder. Please.",
+   "There’s so much of it. Why is there so much?"
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "I can hear it... bubbling.",
+   "Can’t breathe... right."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "Stay a bit. You needn’t do anything.",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "Is the bell still ringing? Or is that me?",
+   "There’s blood in my eyes. I can’t see.",
+   "Everything’s going round. Hold on to me."
+  ],
+  "leg": [
+   "I can’t run. They’re coming and I can’t run.",
+   "Don’t pull me. My leg. Don’t pull.",
+   "I’ll crawl. Just show me which way."
+  ],
+  "plea": [
+   "Don’t leave me out here with them.",
+   "Over here! By the gate!",
+   "Pilgrim! Here! Down here!"
+  ],
+  "treated": [
+   "Is it bad? Your face says it’s bad.",
+   "They’re close. Hurry. Please hurry.",
+   "Ah! No, go on. Go on!"
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "She’s down! Someone fetch the healer!",
+   "I don’t know what to do. What do I do?"
+  ]
+ },
+ "gallowmere.crowd.gallowmere_carter_man": {
+  "after": [
+   "I’ll walk. Give me a minute.",
+   "I can’t stop shaking. Is that normal?",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "My arm. It won’t do what I tell it.",
+   "I can’t feel my fingers.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "Water. Can I have water? Can I?",
+   "How bad? No. Don’t say it.",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "Press here. Harder. Please.",
+   "I can’t hold it shut. My hands keep slipping."
+  ],
+  "chest": [
+   "There’s no... air. There’s no air.",
+   "Don’t let me... go to sleep.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s got so dark. Did the fire go out?",
+   "Tell them I was at the wall. I didn’t run."
+  ],
+  "head": [
+   "Is the bell still ringing? Or is that me?",
+   "There’s blood in my eyes. I can’t see.",
+   "Where’s the gate? I was at the gate."
+  ],
+  "leg": [
+   "My leg won’t hold me.",
+   "Is it still there? I can’t look. Tell me.",
+   "Don’t pull me. My leg. Don’t pull."
+  ],
+  "plea": [
+   "I’ve children inside. Please.",
+   "Don’t leave me out here with them.",
+   "Please. Don’t walk past."
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Ah! No, go on. Go on!",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "There’s blood all over the gate!",
+   "Don’t you die. Don’t you dare die."
+  ]
+ },
+ "gallowmere.crowd.gallowmere_clerk_man": {
+  "after": [
+   "I’ll not forget your face.",
+   "You stopped for me. I’ll tell them.",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "My arm. It won’t do what I tell it.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "Water. Can I have water? Can I?",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "There’s so much of it. Why is there so much?",
+   "It’s not stopping. It’s not stopping!",
+   "I’m cold. Why am I cold?"
+  ],
+  "chest": [
+   "It hurts... breathing in.",
+   "Can’t breathe... right.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "It’s got so dark. Did the fire go out?",
+   "Stay a bit. You needn’t do anything.",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "Is the bell still ringing? Or is that me?",
+   "There’s blood in my eyes. I can’t see."
+  ],
+  "leg": [
+   "I can’t run. They’re coming and I can’t run.",
+   "Is it still there? I can’t look. Tell me.",
+   "I felt it go. I felt the bone go."
+  ],
+  "plea": [
+   "Don’t leave me out here with them.",
+   "Has anyone a bandage? Anyone?",
+   "Over here! By the gate!"
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Ah! No, go on. Go on!",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "There’s blood all over the gate!",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "gallowmere.crowd.gallowmere_drinker_man": {
+  "after": [
+   "I’ll not forget your face.",
+   "I can’t stop shaking. Is that normal?",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "My arm. It won’t do what I tell it."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "Water. Can I have water? Can I?",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "I can’t hold it shut. My hands keep slipping.",
+   "Press here. Harder. Please.",
+   "It’s not stopping. It’s not stopping!"
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "Sit me up. Please... sit me up.",
+   "It hurts... breathing in."
+  ],
+  "fading": [
+   "Stay a bit. You needn’t do anything.",
+   "It’s got so dark. Did the fire go out?",
+   "I’m frightened. I didn’t think I’d be frightened."
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "Everything’s going round. Hold on to me.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "I can’t run. They’re coming and I can’t run.",
+   "Is it still there? I can’t look. Tell me.",
+   "My leg won’t hold me."
+  ],
+  "plea": [
+   "Has anyone a bandage? Anyone?",
+   "Don’t leave me out here with them.",
+   "Please. Don’t walk past."
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "Hold my hand a moment. Just till it’s tied.",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "There’s blood all over the gate!",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "gallowmere.crowd.gallowmere_elder_woman": {
+  "after": [
+   "I can’t stop shaking. Is that normal?",
+   "There’s others. Go. I’ll manage.",
+   "You stopped for me. I’ll tell them."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "That’s my working hand. That’s my working hand!",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "Water. Can I have water? Can I?",
+   "My belly. Don’t move me. Don’t.",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "Press here. Harder. Please."
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "Don’t let me... go to sleep.",
+   "There’s no... air. There’s no air."
+  ],
+  "fading": [
+   "Stay a bit. You needn’t do anything.",
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "I’m frightened. I didn’t think I’d be frightened."
+  ],
+  "head": [
+   "Everything’s going round. Hold on to me.",
+   "There’s blood in my eyes. I can’t see.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "Is it still there? I can’t look. Tell me.",
+   "I’ll crawl. Just show me which way.",
+   "Don’t pull me. My leg. Don’t pull."
+  ],
+  "plea": [
+   "Pilgrim! Here! Down here!",
+   "Don’t leave me out here with them.",
+   "Somebody! I’m still alive! Somebody!"
+  ],
+  "treated": [
+   "Keep talking. I don’t care what about.",
+   "Hold my hand a moment. Just till it’s tied.",
+   "Ah! No, go on. Go on!"
+  ],
+  "witness": [
+   "There’s blood all over the gate!",
+   "He’s hurt! Help me lift him!",
+   "I don’t know what to do. What do I do?"
+  ]
+ },
+ "gallowmere.crowd.gallowmere_mourner_woman": {
+  "after": [
+   "You stopped for me. I’ll tell them.",
+   "There’s others. Go. I’ll manage.",
+   "I’ll walk. Give me a minute."
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "My arm. It won’t do what I tell it.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "I want to lie down. Let me lie down.",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "It’s not stopping. It’s not stopping!",
+   "I’m cold. Why am I cold?"
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "It hurts... breathing in.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "Stay a bit. You needn’t do anything.",
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "Everything’s going round. Hold on to me.",
+   "Is the bell still ringing? Or is that me?"
+  ],
+  "leg": [
+   "I can’t get up. I tried.",
+   "Is it still there? I can’t look. Tell me.",
+   "I’ll crawl. Just show me which way."
+  ],
+  "plea": [
+   "Please. Don’t walk past.",
+   "Somebody! I’m still alive! Somebody!",
+   "Pilgrim! Here! Down here!"
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "Is it bad? Your face says it’s bad.",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "Get them inside! Get them inside!",
+   "She’s down! Someone fetch the healer!",
+   "There’s blood all over the gate!"
+  ]
+ },
+ "gallowmere.crowd.gallowmere_watch_man": {
+  "after": [
+   "I’ll not forget your face.",
+   "I can’t stop shaking. Is that normal?",
+   "You stopped for me. I’ll tell them."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "My arm. It won’t do what I tell it."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "How bad? No. Don’t say it.",
+   "Water. Can I have water? Can I?"
+  ],
+  "bleed": [
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "I can’t hold it shut. My hands keep slipping.",
+   "Press here. Harder. Please."
+  ],
+  "chest": [
+   "There’s no... air. There’s no air.",
+   "It hurts... breathing in.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "It’s got so dark. Did the fire go out?",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "Everything’s going round. Hold on to me.",
+   "Where’s the gate? I was at the gate.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "I’ll crawl. Just show me which way.",
+   "I felt it go. I felt the bone go.",
+   "I can’t run. They’re coming and I can’t run."
+  ],
+  "plea": [
+   "I’ve children inside. Please.",
+   "Somebody! I’m still alive! Somebody!",
+   "Over here! By the gate!"
+  ],
+  "treated": [
+   "Is it bad? Your face says it’s bad.",
+   "They’re close. Hurry. Please hurry.",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "She’s down! Someone fetch the healer!",
+   "There’s blood all over the gate!",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "gallowmere.crowd.gallowmere_watch_woman": {
+  "after": [
+   "I can’t stop shaking. Is that normal?",
+   "I’ll not forget your face.",
+   "I’ll walk. Give me a minute."
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "My arm. It won’t do what I tell it.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "I want to lie down. Let me lie down.",
+   "Water. Can I have water? Can I?"
+  ],
+  "bleed": [
+   "I can’t hold it shut. My hands keep slipping.",
+   "Press here. Harder. Please.",
+   "Tie it. Tie it tight. I don’t care if it hurts."
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "I can hear it... bubbling.",
+   "It hurts... breathing in."
+  ],
+  "fading": [
+   "Stay a bit. You needn’t do anything.",
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "Tell them I was at the wall. I didn’t run."
+  ],
+  "head": [
+   "Is the bell still ringing? Or is that me?",
+   "Where’s the gate? I was at the gate.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "I can’t get up. I tried.",
+   "I’ll crawl. Just show me which way.",
+   "My leg won’t hold me."
+  ],
+  "plea": [
+   "Has anyone a bandage? Anyone?",
+   "I don’t want to die at the gate.",
+   "Don’t leave me out here with them."
+  ],
+  "treated": [
+   "Is it bad? Your face says it’s bad.",
+   "They’re close. Hurry. Please hurry.",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "She’s down! Someone fetch the healer!",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "hanging.crowd.the_hanging_town_porter_man": {
+  "after": [
+   "I can’t stop shaking. Is that normal?",
+   "I’ll not forget your face.",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "I can’t close my hand.",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "It burns. Right through, it burns.",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "I’m cold. Why am I cold?",
+   "I can’t hold it shut. My hands keep slipping.",
+   "It’s soaking through."
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "There’s no... air. There’s no air.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Stay a bit. You needn’t do anything.",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Where’s the gate? I was at the gate.",
+   "Is the bell still ringing? Or is that me?"
+  ],
+  "leg": [
+   "I’ll crawl. Just show me which way.",
+   "My leg won’t hold me.",
+   "I can’t get up. I tried."
+  ],
+  "plea": [
+   "Pilgrim! Here! Down here!",
+   "Please. Don’t walk past.",
+   "Over here! By the gate!"
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "Keep talking. I don’t care what about.",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "There’s blood all over the gate!",
+   "Get them inside! Get them inside!",
+   "I don’t know what to do. What do I do?"
+  ]
+ },
+ "hanging.crowd.the_hanging_town_trader_woman": {
+  "after": [
+   "I can’t stop shaking. Is that normal?",
+   "I’ll not forget your face.",
+   "You stopped for me. I’ll tell them."
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "My arm. It won’t do what I tell it.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "Water. Can I have water? Can I?",
+   "I want to lie down. Let me lie down.",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "I’m cold. Why am I cold?",
+   "It’s not stopping. It’s not stopping!",
+   "Press here. Harder. Please."
+  ],
+  "chest": [
+   "I can hear it... bubbling.",
+   "Don’t let me... go to sleep.",
+   "There’s no... air. There’s no air."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "Stay a bit. You needn’t do anything.",
+   "I’m frightened. I didn’t think I’d be frightened."
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "Is the bell still ringing? Or is that me?",
+   "There’s blood in my eyes. I can’t see."
+  ],
+  "leg": [
+   "Don’t pull me. My leg. Don’t pull.",
+   "I can’t run. They’re coming and I can’t run.",
+   "Is it still there? I can’t look. Tell me."
+  ],
+  "plea": [
+   "Over here! By the gate!",
+   "Please. Don’t walk past.",
+   "I don’t want to die at the gate."
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Ah! No, go on. Go on!",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "She’s down! Someone fetch the healer!",
+   "There’s blood all over the gate!",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "hanging.crowd.the_hanging_town_watch_man": {
+  "after": [
+   "I can’t stop shaking. Is that normal?",
+   "You stopped for me. I’ll tell them.",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "I can’t feel my fingers.",
+   "My arm. It won’t do what I tell it.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "I want to lie down. Let me lie down.",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "It’s soaking through.",
+   "I can’t hold it shut. My hands keep slipping.",
+   "There’s so much of it. Why is there so much?"
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "I can hear it... bubbling.",
+   "There’s no... air. There’s no air."
+  ],
+  "fading": [
+   "It’s got so dark. Did the fire go out?",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Tell them I was at the wall. I didn’t run."
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Is the bell still ringing? Or is that me?",
+   "Where’s the gate? I was at the gate."
+  ],
+  "leg": [
+   "My leg won’t hold me.",
+   "I can’t run. They’re coming and I can’t run.",
+   "Is it still there? I can’t look. Tell me."
+  ],
+  "plea": [
+   "Don’t leave me out here with them.",
+   "I’ve children inside. Please.",
+   "Pilgrim! Here! Down here!"
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Keep talking. I don’t care what about.",
+   "They’re close. Hurry. Please hurry."
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "She’s down! Someone fetch the healer!",
+   "There’s blood all over the gate!"
+  ]
+ },
+ "hatchpost.crowd.hatch_post_smith_woman": {
+  "after": [
+   "I’ll not forget your face.",
+   "I’ll walk. Give me a minute.",
+   "You stopped for me. I’ll tell them."
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "I can’t close my hand.",
+   "That’s my working hand. That’s my working hand!"
+  ],
+  "belly": [
+   "Water. Can I have water? Can I?",
+   "How bad? No. Don’t say it.",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "It’s soaking through.",
+   "Press here. Harder. Please.",
+   "I’m cold. Why am I cold?"
+  ],
+  "chest": [
+   "I can hear it... bubbling.",
+   "Can’t breathe... right.",
+   "Don’t let me... go to sleep."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "Everything’s going round. Hold on to me.",
+   "Is the bell still ringing? Or is that me?",
+   "There’s blood in my eyes. I can’t see."
+  ],
+  "leg": [
+   "I’ll crawl. Just show me which way.",
+   "I can’t run. They’re coming and I can’t run.",
+   "Don’t pull me. My leg. Don’t pull."
+  ],
+  "plea": [
+   "Please. Don’t walk past.",
+   "Pilgrim! Here! Down here!",
+   "Has anyone a bandage? Anyone?"
+  ],
+  "treated": [
+   "Keep talking. I don’t care what about.",
+   "Is it bad? Your face says it’s bad.",
+   "Hold my hand a moment. Just till it’s tied."
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "There’s blood all over the gate!",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "hatchpost.crowd.hatch_post_trader_man": {
+  "after": [
+   "I can’t stop shaking. Is that normal?",
+   "I’ll not forget your face.",
+   "You stopped for me. I’ll tell them."
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "My arm. It won’t do what I tell it.",
+   "That’s my working hand. That’s my working hand!"
+  ],
+  "belly": [
+   "I want to lie down. Let me lie down.",
+   "My belly. Don’t move me. Don’t.",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "I’m cold. Why am I cold?",
+   "It’s not stopping. It’s not stopping!"
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "I can hear it... bubbling.",
+   "There’s no... air. There’s no air."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s got so dark. Did the fire go out?",
+   "Tell them I was at the wall. I didn’t run."
+  ],
+  "head": [
+   "Is the bell still ringing? Or is that me?",
+   "There’s blood in my eyes. I can’t see.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "I can’t run. They’re coming and I can’t run.",
+   "Don’t pull me. My leg. Don’t pull.",
+   "I can’t get up. I tried."
+  ],
+  "plea": [
+   "I don’t want to die at the gate.",
+   "Over here! By the gate!",
+   "I’ve children inside. Please."
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "Keep talking. I don’t care what about.",
+   "They’re close. Hurry. Please hurry."
+  ],
+  "witness": [
+   "She’s down! Someone fetch the healer!",
+   "I don’t know what to do. What do I do?",
+   "Don’t you die. Don’t you dare die."
+  ]
+ },
+ "hearthholm.crowd.hearthholm_elder_woman": {
+  "after": [
+   "I’ll walk. Give me a minute.",
+   "There’s others. Go. I’ll manage.",
+   "I’ll not forget your face."
+  ],
+  "arm": [
+   "I can’t feel my fingers.",
+   "My arm. It won’t do what I tell it.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "It burns. Right through, it burns.",
+   "My belly. Don’t move me. Don’t.",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "There’s so much of it. Why is there so much?",
+   "It’s not stopping. It’s not stopping!",
+   "Press here. Harder. Please."
+  ],
+  "chest": [
+   "Don’t let me... go to sleep.",
+   "It hurts... breathing in.",
+   "Can’t breathe... right."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "Is the bell still ringing? Or is that me?",
+   "Everything’s going round. Hold on to me."
+  ],
+  "leg": [
+   "I can’t run. They’re coming and I can’t run.",
+   "Is it still there? I can’t look. Tell me.",
+   "My leg won’t hold me."
+  ],
+  "plea": [
+   "Over here! By the gate!",
+   "Don’t leave me out here with them.",
+   "Pilgrim! Here! Down here!"
+  ],
+  "treated": [
+   "Is it bad? Your face says it’s bad.",
+   "Keep talking. I don’t care what about.",
+   "They’re close. Hurry. Please hurry."
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "There’s blood all over the gate!",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "hearthholm.crowd.hearthholm_herder_woman": {
+  "after": [
+   "I thought that was it. I really did.",
+   "You stopped for me. I’ll tell them.",
+   "I can’t stop shaking. Is that normal?"
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "My arm. It won’t do what I tell it.",
+   "That’s my working hand. That’s my working hand!"
+  ],
+  "belly": [
+   "It burns. Right through, it burns.",
+   "My belly. Don’t move me. Don’t.",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "There’s so much of it. Why is there so much?",
+   "Press here. Harder. Please.",
+   "Tie it. Tie it tight. I don’t care if it hurts."
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "Sit me up. Please... sit me up.",
+   "It hurts... breathing in."
+  ],
+  "fading": [
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "It’s got so dark. Did the fire go out?",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "Everything’s going round. Hold on to me.",
+   "Where’s the gate? I was at the gate.",
+   "Is the bell still ringing? Or is that me?"
+  ],
+  "leg": [
+   "Don’t pull me. My leg. Don’t pull.",
+   "I can’t get up. I tried.",
+   "My leg won’t hold me."
+  ],
+  "plea": [
+   "I’ve children inside. Please.",
+   "Has anyone a bandage? Anyone?",
+   "Somebody! I’m still alive! Somebody!"
+  ],
+  "treated": [
+   "Is it bad? Your face says it’s bad.",
+   "Ah! No, go on. Go on!",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "She’s down! Someone fetch the healer!",
+   "There’s blood all over the gate!",
+   "Don’t you die. Don’t you dare die."
+  ]
+ },
+ "hearthholm.crowd.hearthholm_smith_man": {
+  "after": [
+   "I’ll not forget your face.",
+   "I’ll walk. Give me a minute.",
+   "You stopped for me. I’ll tell them."
+  ],
+  "arm": [
+   "My arm. It won’t do what I tell it.",
+   "I can’t feel my fingers.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "Water. Can I have water? Can I?",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "I can’t hold it shut. My hands keep slipping.",
+   "Press here. Harder. Please."
+  ],
+  "chest": [
+   "There’s no... air. There’s no air.",
+   "Sit me up. Please... sit me up.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "There’s blood in my eyes. I can’t see.",
+   "Everything’s going round. Hold on to me."
+  ],
+  "leg": [
+   "I’ll crawl. Just show me which way.",
+   "I can’t get up. I tried.",
+   "Is it still there? I can’t look. Tell me."
+  ],
+  "plea": [
+   "Please. Don’t walk past.",
+   "Don’t leave me out here with them.",
+   "Pilgrim! Here! Down here!"
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "Hold my hand a moment. Just till it’s tied.",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "She’s down! Someone fetch the healer!",
+   "I don’t know what to do. What do I do?"
+  ]
+ },
+ "hesk.crowd.crossing_baker_woman": {
+  "after": [
+   "I thought that was it. I really did.",
+   "You stopped for me. I’ll tell them.",
+   "I’ll not forget your face."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "My arm. It won’t do what I tell it.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "I want to lie down. Let me lie down.",
+   "Water. Can I have water? Can I?"
+  ],
+  "bleed": [
+   "I’m cold. Why am I cold?",
+   "I can’t hold it shut. My hands keep slipping.",
+   "Press here. Harder. Please."
+  ],
+  "chest": [
+   "There’s no... air. There’s no air.",
+   "Can’t breathe... right.",
+   "It hurts... breathing in."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "There’s blood in my eyes. I can’t see.",
+   "Everything’s going round. Hold on to me."
+  ],
+  "leg": [
+   "I’ll crawl. Just show me which way.",
+   "Don’t pull me. My leg. Don’t pull.",
+   "I can’t get up. I tried."
+  ],
+  "plea": [
+   "Pilgrim! Here! Down here!",
+   "Over here! By the gate!",
+   "Somebody! I’m still alive! Somebody!"
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "Hold my hand a moment. Just till it’s tied.",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "She’s down! Someone fetch the healer!",
+   "I don’t know what to do. What do I do?"
+  ]
+ },
+ "hesk.crowd.crossing_beggar_man": {
+  "after": [
+   "You stopped for me. I’ll tell them.",
+   "There’s others. Go. I’ll manage.",
+   "I can’t stop shaking. Is that normal?"
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "My arm. It won’t do what I tell it.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "It burns. Right through, it burns.",
+   "Water. Can I have water? Can I?"
+  ],
+  "bleed": [
+   "There’s so much of it. Why is there so much?",
+   "I can’t hold it shut. My hands keep slipping.",
+   "Tie it. Tie it tight. I don’t care if it hurts."
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "Sit me up. Please... sit me up.",
+   "There’s no... air. There’s no air."
+  ],
+  "fading": [
+   "It’s got so dark. Did the fire go out?",
+   "Tell them I was at the wall. I didn’t run.",
+   "I’m frightened. I didn’t think I’d be frightened."
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "Who are you? Are you one of them?",
+   "Is the bell still ringing? Or is that me?"
+  ],
+  "leg": [
+   "I can’t get up. I tried.",
+   "I felt it go. I felt the bone go.",
+   "My leg won’t hold me."
+  ],
+  "plea": [
+   "Somebody! I’m still alive! Somebody!",
+   "Don’t leave me out here with them.",
+   "I don’t want to die at the gate."
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Ah! No, go on. Go on!",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "Get them inside! Get them inside!",
+   "Don’t you die. Don’t you dare die."
+  ]
+ },
+ "hesk.crowd.crossing_cast_out_man": {
+  "after": [
+   "I’ll not forget your face.",
+   "There’s others. Go. I’ll manage.",
+   "You stopped for me. I’ll tell them."
+  ],
+  "arm": [
+   "I can’t feel my fingers.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "My arm. It won’t do what I tell it."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "It burns. Right through, it burns.",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "I’m cold. Why am I cold?",
+   "It’s soaking through.",
+   "Press here. Harder. Please."
+  ],
+  "chest": [
+   "Don’t let me... go to sleep.",
+   "It hurts... breathing in.",
+   "There’s no... air. There’s no air."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Tell them I was at the wall. I didn’t run.",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "Is the bell still ringing? Or is that me?",
+   "Where’s the gate? I was at the gate.",
+   "Everything’s going round. Hold on to me."
+  ],
+  "leg": [
+   "I can’t run. They’re coming and I can’t run.",
+   "I’ll crawl. Just show me which way.",
+   "Don’t pull me. My leg. Don’t pull."
+  ],
+  "plea": [
+   "Somebody! I’m still alive! Somebody!",
+   "Please. Don’t walk past.",
+   "I’ve children inside. Please."
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "They’re close. Hurry. Please hurry.",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "Get them inside! Get them inside!",
+   "She’s down! Someone fetch the healer!",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "hesk.crowd.crossing_cast_out_woman": {
+  "after": [
+   "I can’t stop shaking. Is that normal?",
+   "I thought that was it. I really did.",
+   "I’ll not forget your face."
+  ],
+  "arm": [
+   "I can’t feel my fingers.",
+   "That’s my working hand. That’s my working hand!",
+   "My arm. It won’t do what I tell it."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "Water. Can I have water? Can I?",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "I’m cold. Why am I cold?",
+   "It’s soaking through.",
+   "I can’t hold it shut. My hands keep slipping."
+  ],
+  "chest": [
+   "Don’t let me... go to sleep.",
+   "It hurts... breathing in.",
+   "Can’t breathe... right."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "Is the bell still ringing? Or is that me?",
+   "Everything’s going round. Hold on to me.",
+   "There’s blood in my eyes. I can’t see."
+  ],
+  "leg": [
+   "I can’t run. They’re coming and I can’t run.",
+   "Don’t pull me. My leg. Don’t pull.",
+   "My leg won’t hold me."
+  ],
+  "plea": [
+   "Pilgrim! Here! Down here!",
+   "Over here! By the gate!",
+   "Don’t leave me out here with them."
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Keep talking. I don’t care what about.",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "There’s blood all over the gate!",
+   "He’s hurt! Help me lift him!",
+   "Get them inside! Get them inside!"
+  ]
+ },
+ "hesk.crowd.crossing_clerk_man": {
+  "after": [
+   "I’ll walk. Give me a minute.",
+   "There’s others. Go. I’ll manage.",
+   "I can’t stop shaking. Is that normal?"
+  ],
+  "arm": [
+   "My arm. It won’t do what I tell it.",
+   "I can’t feel my fingers.",
+   "That’s my working hand. That’s my working hand!"
+  ],
+  "belly": [
+   "Water. Can I have water? Can I?",
+   "How bad? No. Don’t say it.",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "There’s so much of it. Why is there so much?",
+   "It’s not stopping. It’s not stopping!"
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "It hurts... breathing in.",
+   "Don’t let me... go to sleep."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Where’s the gate? I was at the gate.",
+   "Is the bell still ringing? Or is that me?"
+  ],
+  "leg": [
+   "I felt it go. I felt the bone go.",
+   "I can’t get up. I tried.",
+   "Don’t pull me. My leg. Don’t pull."
+  ],
+  "plea": [
+   "I don’t want to die at the gate.",
+   "Don’t leave me out here with them.",
+   "I’ve children inside. Please."
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "Is it bad? Your face says it’s bad.",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "She’s down! Someone fetch the healer!",
+   "There’s blood all over the gate!"
+  ]
+ },
+ "hesk.crowd.crossing_drinker_woman": {
+  "after": [
+   "You stopped for me. I’ll tell them.",
+   "I can’t stop shaking. Is that normal?",
+   "There’s others. Go. I’ll manage."
+  ],
+  "arm": [
+   "My arm. It won’t do what I tell it.",
+   "I can’t close my hand.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "How bad? No. Don’t say it.",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "There’s so much of it. Why is there so much?",
+   "I can’t hold it shut. My hands keep slipping.",
+   "It’s not stopping. It’s not stopping!"
+  ],
+  "chest": [
+   "It hurts... breathing in.",
+   "Can’t breathe... right.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Stay a bit. You needn’t do anything.",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "Is the bell still ringing? Or is that me?",
+   "Where’s the gate? I was at the gate."
+  ],
+  "leg": [
+   "Is it still there? I can’t look. Tell me.",
+   "I felt it go. I felt the bone go.",
+   "I can’t get up. I tried."
+  ],
+  "plea": [
+   "Please. Don’t walk past.",
+   "I’ve children inside. Please.",
+   "I don’t want to die at the gate."
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "Hold my hand a moment. Just till it’s tied.",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "She’s down! Someone fetch the healer!",
+   "Get them inside! Get them inside!"
+  ]
+ },
+ "hesk.crowd.crossing_elder_woman": {
+  "after": [
+   "I’ll walk. Give me a minute.",
+   "You stopped for me. I’ll tell them.",
+   "I can’t stop shaking. Is that normal?"
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "My arm. It won’t do what I tell it.",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "It burns. Right through, it burns.",
+   "How bad? No. Don’t say it.",
+   "My belly. Don’t move me. Don’t."
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "I’m cold. Why am I cold?",
+   "Tie it. Tie it tight. I don’t care if it hurts."
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "It hurts... breathing in.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s got so dark. Did the fire go out?",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Where’s the gate? I was at the gate.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "I can’t get up. I tried.",
+   "I can’t run. They’re coming and I can’t run.",
+   "Is it still there? I can’t look. Tell me."
+  ],
+  "plea": [
+   "Pilgrim! Here! Down here!",
+   "Has anyone a bandage? Anyone?",
+   "Over here! By the gate!"
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Ah! No, go on. Go on!",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "She’s down! Someone fetch the healer!",
+   "He’s hurt! Help me lift him!",
+   "Don’t you die. Don’t you dare die."
+  ]
+ },
+ "hesk.crowd.crossing_porter_man": {
+  "after": [
+   "I’ll walk. Give me a minute.",
+   "I can’t stop shaking. Is that normal?",
+   "There’s others. Go. I’ll manage."
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "I can’t close my hand.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "It burns. Right through, it burns.",
+   "How bad? No. Don’t say it.",
+   "My belly. Don’t move me. Don’t."
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "I’m cold. Why am I cold?",
+   "Tie it. Tie it tight. I don’t care if it hurts."
+  ],
+  "chest": [
+   "There’s no... air. There’s no air.",
+   "I can hear it... bubbling.",
+   "It hurts... breathing in."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "Everything’s going round. Hold on to me.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "My leg won’t hold me.",
+   "I can’t run. They’re coming and I can’t run.",
+   "Don’t pull me. My leg. Don’t pull."
+  ],
+  "plea": [
+   "Pilgrim! Here! Down here!",
+   "Has anyone a bandage? Anyone?",
+   "Somebody! I’m still alive! Somebody!"
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Keep talking. I don’t care what about.",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "She’s down! Someone fetch the healer!",
+   "I don’t know what to do. What do I do?"
+  ]
+ },
+ "hesk.crowd.crossing_soldier_man": {
+  "after": [
+   "I thought that was it. I really did.",
+   "I’ll not forget your face.",
+   "I can’t stop shaking. Is that normal?"
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "My arm. It won’t do what I tell it.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "How bad? No. Don’t say it.",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "There’s so much of it. Why is there so much?",
+   "It’s not stopping. It’s not stopping!",
+   "I can’t hold it shut. My hands keep slipping."
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "There’s no... air. There’s no air.",
+   "Don’t let me... go to sleep."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Everything’s going round. Hold on to me.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "I can’t run. They’re coming and I can’t run.",
+   "My leg won’t hold me.",
+   "I can’t get up. I tried."
+  ],
+  "plea": [
+   "Pilgrim! Here! Down here!",
+   "Please. Don’t walk past.",
+   "I’ve children inside. Please."
+  ],
+  "treated": [
+   "Is it bad? Your face says it’s bad.",
+   "Ah! No, go on. Go on!",
+   "They’re close. Hurry. Please hurry."
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "She’s down! Someone fetch the healer!",
+   "Get them inside! Get them inside!"
+  ]
+ },
+ "hesk.crowd.crossing_trader_man": {
+  "after": [
+   "You stopped for me. I’ll tell them.",
+   "There’s others. Go. I’ll manage.",
+   "I’ll not forget your face."
+  ],
+  "arm": [
+   "My arm. It won’t do what I tell it.",
+   "I can’t feel my fingers.",
+   "That’s my working hand. That’s my working hand!"
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "Water. Can I have water? Can I?",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "Press here. Harder. Please.",
+   "There’s so much of it. Why is there so much?",
+   "I’m cold. Why am I cold?"
+  ],
+  "chest": [
+   "Don’t let me... go to sleep.",
+   "Sit me up. Please... sit me up.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "Stay a bit. You needn’t do anything.",
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "Tell them I was at the wall. I didn’t run."
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Where’s the gate? I was at the gate.",
+   "Everything’s going round. Hold on to me."
+  ],
+  "leg": [
+   "I felt it go. I felt the bone go.",
+   "Is it still there? I can’t look. Tell me.",
+   "Don’t pull me. My leg. Don’t pull."
+  ],
+  "plea": [
+   "I’ve children inside. Please.",
+   "Please. Don’t walk past.",
+   "Don’t leave me out here with them."
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Is it bad? Your face says it’s bad.",
+   "Ah! No, go on. Go on!"
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "There’s blood all over the gate!",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "hesk.crowd.crossing_trader_woman": {
+  "after": [
+   "I can’t stop shaking. Is that normal?",
+   "You stopped for me. I’ll tell them.",
+   "I’ll not forget your face."
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "My arm. It won’t do what I tell it.",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "I want to lie down. Let me lie down.",
+   "It burns. Right through, it burns.",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "I’m cold. Why am I cold?",
+   "It’s not stopping. It’s not stopping!",
+   "Press here. Harder. Please."
+  ],
+  "chest": [
+   "Don’t let me... go to sleep.",
+   "There’s no... air. There’s no air.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "Stay a bit. You needn’t do anything.",
+   "Tell them I was at the wall. I didn’t run.",
+   "I’m frightened. I didn’t think I’d be frightened."
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "There’s blood in my eyes. I can’t see.",
+   "Where’s the gate? I was at the gate."
+  ],
+  "leg": [
+   "Is it still there? I can’t look. Tell me.",
+   "I felt it go. I felt the bone go.",
+   "I’ll crawl. Just show me which way."
+  ],
+  "plea": [
+   "Please. Don’t walk past.",
+   "Somebody! I’m still alive! Somebody!",
+   "Has anyone a bandage? Anyone?"
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Ah! No, go on. Go on!",
+   "They’re close. Hurry. Please hurry."
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "I don’t know what to do. What do I do?",
+   "Get them inside! Get them inside!"
+  ]
+ },
+ "hesk.crowd.crossing_washer_woman": {
+  "after": [
+   "There’s others. Go. I’ll manage.",
+   "I’ll walk. Give me a minute.",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "My arm. It won’t do what I tell it.",
+   "I can’t feel my fingers.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "Water. Can I have water? Can I?",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "It’s soaking through.",
+   "It’s not stopping. It’s not stopping!",
+   "I’m cold. Why am I cold?"
+  ],
+  "chest": [
+   "There’s no... air. There’s no air.",
+   "It hurts... breathing in.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s got so dark. Did the fire go out?",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "Is the bell still ringing? Or is that me?",
+   "Where’s the gate? I was at the gate."
+  ],
+  "leg": [
+   "Is it still there? I can’t look. Tell me.",
+   "I can’t get up. I tried.",
+   "I felt it go. I felt the bone go."
+  ],
+  "plea": [
+   "I’ve children inside. Please.",
+   "Don’t leave me out here with them.",
+   "Pilgrim! Here! Down here!"
+  ],
+  "treated": [
+   "Keep talking. I don’t care what about.",
+   "They’re close. Hurry. Please hurry.",
+   "Ah! No, go on. Go on!"
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "She’s down! Someone fetch the healer!",
+   "Get them inside! Get them inside!"
+  ]
+ },
+ "hesk.crowd.crossing_watch_woman": {
+  "after": [
+   "You stopped for me. I’ll tell them.",
+   "I’ll not forget your face.",
+   "I’ll walk. Give me a minute."
+  ],
+  "arm": [
+   "My arm. It won’t do what I tell it.",
+   "I can’t close my hand.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "Water. Can I have water? Can I?",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "I can’t hold it shut. My hands keep slipping.",
+   "It’s not stopping. It’s not stopping!",
+   "Press here. Harder. Please."
+  ],
+  "chest": [
+   "I can hear it... bubbling.",
+   "There’s no... air. There’s no air.",
+   "Don’t let me... go to sleep."
+  ],
+  "fading": [
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "Everything’s going round. Hold on to me.",
+   "Where’s the gate? I was at the gate.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "I can’t get up. I tried.",
+   "I felt it go. I felt the bone go.",
+   "I can’t run. They’re coming and I can’t run."
+  ],
+  "plea": [
+   "Over here! By the gate!",
+   "Has anyone a bandage? Anyone?",
+   "Don’t leave me out here with them."
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Hold my hand a moment. Just till it’s tied.",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "Get them inside! Get them inside!",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "hornring.crowd.hornring_elder_woman": {
+  "after": [
+   "I’ll walk. Give me a minute.",
+   "I’ll not forget your face.",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "I can’t feel my fingers.",
+   "I can’t close my hand.",
+   "My arm. It won’t do what I tell it."
+  ],
+  "belly": [
+   "It burns. Right through, it burns.",
+   "Water. Can I have water? Can I?",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "I can’t hold it shut. My hands keep slipping.",
+   "There’s so much of it. Why is there so much?",
+   "Press here. Harder. Please."
+  ],
+  "chest": [
+   "I can hear it... bubbling.",
+   "It hurts... breathing in.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "Everything’s going round. Hold on to me.",
+   "There’s blood in my eyes. I can’t see."
+  ],
+  "leg": [
+   "Is it still there? I can’t look. Tell me.",
+   "I felt it go. I felt the bone go.",
+   "I’ll crawl. Just show me which way."
+  ],
+  "plea": [
+   "I don’t want to die at the gate.",
+   "Has anyone a bandage? Anyone?",
+   "Please. Don’t walk past."
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Keep talking. I don’t care what about.",
+   "Ah! No, go on. Go on!"
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "He’s hurt! Help me lift him!",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "hornring.crowd.hornring_soldier_man": {
+  "after": [
+   "I can’t stop shaking. Is that normal?",
+   "I thought that was it. I really did.",
+   "There’s others. Go. I’ll manage."
+  ],
+  "arm": [
+   "My arm. It won’t do what I tell it.",
+   "I can’t feel my fingers.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "It burns. Right through, it burns.",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "I’m cold. Why am I cold?",
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "There’s so much of it. Why is there so much?"
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "Don’t let me... go to sleep.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Stay a bit. You needn’t do anything.",
+   "Tell them I was at the wall. I didn’t run."
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Everything’s going round. Hold on to me.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "Is it still there? I can’t look. Tell me.",
+   "I can’t get up. I tried.",
+   "Don’t pull me. My leg. Don’t pull."
+  ],
+  "plea": [
+   "Please. Don’t walk past.",
+   "Has anyone a bandage? Anyone?",
+   "Somebody! I’m still alive! Somebody!"
+  ],
+  "treated": [
+   "Keep talking. I don’t care what about.",
+   "Hold my hand a moment. Just till it’s tied.",
+   "They’re close. Hurry. Please hurry."
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "She’s down! Someone fetch the healer!",
+   "There’s blood all over the gate!"
+  ]
+ },
+ "kiln.crowd.kiln_cook_woman": {
+  "after": [
+   "I’ll not forget your face.",
+   "There’s others. Go. I’ll manage.",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "My arm. It won’t do what I tell it.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "Water. Can I have water? Can I?",
+   "My belly. Don’t move me. Don’t."
+  ],
+  "bleed": [
+   "Press here. Harder. Please.",
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "There’s so much of it. Why is there so much?"
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "It hurts... breathing in.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Everything’s going round. Hold on to me.",
+   "Is the bell still ringing? Or is that me?"
+  ],
+  "leg": [
+   "I felt it go. I felt the bone go.",
+   "Don’t pull me. My leg. Don’t pull.",
+   "My leg won’t hold me."
+  ],
+  "plea": [
+   "Please. Don’t walk past.",
+   "Pilgrim! Here! Down here!",
+   "I don’t want to die at the gate."
+  ],
+  "treated": [
+   "Is it bad? Your face says it’s bad.",
+   "Hold my hand a moment. Just till it’s tied.",
+   "They’re close. Hurry. Please hurry."
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "There’s blood all over the gate!",
+   "Get them inside! Get them inside!"
+  ]
+ },
+ "kiln.crowd.kiln_elder_man": {
+  "after": [
+   "You stopped for me. I’ll tell them.",
+   "I’ll not forget your face.",
+   "I’ll walk. Give me a minute."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "I can’t feel my fingers.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "It burns. Right through, it burns.",
+   "How bad? No. Don’t say it.",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "Press here. Harder. Please.",
+   "It’s soaking through.",
+   "I’m cold. Why am I cold?"
+  ],
+  "chest": [
+   "There’s no... air. There’s no air.",
+   "Sit me up. Please... sit me up.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "Stay a bit. You needn’t do anything.",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "Is the bell still ringing? Or is that me?",
+   "Everything’s going round. Hold on to me.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "Is it still there? I can’t look. Tell me.",
+   "I felt it go. I felt the bone go.",
+   "Don’t pull me. My leg. Don’t pull."
+  ],
+  "plea": [
+   "Please. Don’t walk past.",
+   "Over here! By the gate!",
+   "I’ve children inside. Please."
+  ],
+  "treated": [
+   "Keep talking. I don’t care what about.",
+   "They’re close. Hurry. Please hurry.",
+   "Ah! No, go on. Go on!"
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "There’s blood all over the gate!",
+   "Get them inside! Get them inside!"
+  ]
+ },
+ "kiln.crowd.kiln_potter_man": {
+  "after": [
+   "I’ll not forget your face.",
+   "I thought that was it. I really did.",
+   "I can’t stop shaking. Is that normal?"
+  ],
+  "arm": [
+   "I can’t feel my fingers.",
+   "I can’t close my hand.",
+   "My arm. It won’t do what I tell it."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "Water. Can I have water? Can I?",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "Press here. Harder. Please.",
+   "It’s not stopping. It’s not stopping!",
+   "Tie it. Tie it tight. I don’t care if it hurts."
+  ],
+  "chest": [
+   "I can hear it... bubbling.",
+   "It hurts... breathing in.",
+   "Don’t let me... go to sleep."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Stay a bit. You needn’t do anything.",
+   "Tell them I was at the wall. I didn’t run."
+  ],
+  "head": [
+   "Everything’s going round. Hold on to me.",
+   "There’s blood in my eyes. I can’t see.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "I can’t run. They’re coming and I can’t run.",
+   "I’ll crawl. Just show me which way.",
+   "Don’t pull me. My leg. Don’t pull."
+  ],
+  "plea": [
+   "Has anyone a bandage? Anyone?",
+   "Somebody! I’m still alive! Somebody!",
+   "Over here! By the gate!"
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Ah! No, go on. Go on!",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "Get them inside! Get them inside!",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "kiln.crowd.kiln_potter_woman": {
+  "after": [
+   "I thought that was it. I really did.",
+   "I can’t stop shaking. Is that normal?",
+   "I’ll not forget your face."
+  ],
+  "arm": [
+   "My arm. It won’t do what I tell it.",
+   "That’s my working hand. That’s my working hand!",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "How bad? No. Don’t say it.",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "I can’t hold it shut. My hands keep slipping.",
+   "I’m cold. Why am I cold?",
+   "It’s soaking through."
+  ],
+  "chest": [
+   "Don’t let me... go to sleep.",
+   "I can hear it... bubbling.",
+   "There’s no... air. There’s no air."
+  ],
+  "fading": [
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "Stay a bit. You needn’t do anything.",
+   "I’m frightened. I didn’t think I’d be frightened."
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "There’s blood in my eyes. I can’t see.",
+   "Everything’s going round. Hold on to me."
+  ],
+  "leg": [
+   "I can’t get up. I tried.",
+   "Is it still there? I can’t look. Tell me.",
+   "I felt it go. I felt the bone go."
+  ],
+  "plea": [
+   "Don’t leave me out here with them.",
+   "Pilgrim! Here! Down here!",
+   "Over here! By the gate!"
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Keep talking. I don’t care what about.",
+   "Ah! No, go on. Go on!"
+  ],
+  "witness": [
+   "There’s blood all over the gate!",
+   "Don’t you die. Don’t you dare die.",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "kiln.crowd.kiln_smith_man": {
+  "after": [
+   "I thought that was it. I really did.",
+   "I can’t stop shaking. Is that normal?",
+   "There’s others. Go. I’ll manage."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "That’s my working hand. That’s my working hand!",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "I want to lie down. Let me lie down.",
+   "How bad? No. Don’t say it.",
+   "My belly. Don’t move me. Don’t."
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "Press here. Harder. Please.",
+   "There’s so much of it. Why is there so much?"
+  ],
+  "chest": [
+   "I can hear it... bubbling.",
+   "There’s no... air. There’s no air.",
+   "Don’t let me... go to sleep."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "Is the bell still ringing? Or is that me?",
+   "Everything’s going round. Hold on to me."
+  ],
+  "leg": [
+   "I’ll crawl. Just show me which way.",
+   "Is it still there? I can’t look. Tell me.",
+   "I can’t run. They’re coming and I can’t run."
+  ],
+  "plea": [
+   "Don’t leave me out here with them.",
+   "Please. Don’t walk past.",
+   "Pilgrim! Here! Down here!"
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Ah! No, go on. Go on!",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "Get them inside! Get them inside!",
+   "There’s blood all over the gate!"
+  ]
+ },
+ "kiln.crowd.kiln_stoker_woman": {
+  "after": [
+   "I can’t stop shaking. Is that normal?",
+   "There’s others. Go. I’ll manage.",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "I can’t close my hand.",
+   "That’s my working hand. That’s my working hand!"
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "It burns. Right through, it burns.",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "I’m cold. Why am I cold?",
+   "There’s so much of it. Why is there so much?",
+   "Press here. Harder. Please."
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "It hurts... breathing in.",
+   "Don’t let me... go to sleep."
+  ],
+  "fading": [
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "It’s got so dark. Did the fire go out?",
+   "I’m frightened. I didn’t think I’d be frightened."
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Everything’s going round. Hold on to me.",
+   "Where’s the gate? I was at the gate."
+  ],
+  "leg": [
+   "Don’t pull me. My leg. Don’t pull.",
+   "My leg won’t hold me.",
+   "I can’t get up. I tried."
+  ],
+  "plea": [
+   "Somebody! I’m still alive! Somebody!",
+   "Please. Don’t walk past.",
+   "I don’t want to die at the gate."
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Ah! No, go on. Go on!",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "Get them inside! Get them inside!",
+   "There’s blood all over the gate!"
+  ]
+ },
+ "kiln.crowd.kiln_watch_man": {
+  "after": [
+   "You stopped for me. I’ll tell them.",
+   "I can’t stop shaking. Is that normal?",
+   "I’ll not forget your face."
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "I can’t feel my fingers.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "How bad? No. Don’t say it.",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "It’s soaking through.",
+   "There’s so much of it. Why is there so much?"
+  ],
+  "chest": [
+   "It hurts... breathing in.",
+   "I can hear it... bubbling.",
+   "Can’t breathe... right."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Who are you? Are you one of them?",
+   "Everything’s going round. Hold on to me."
+  ],
+  "leg": [
+   "I can’t get up. I tried.",
+   "My leg won’t hold me.",
+   "I’ll crawl. Just show me which way."
+  ],
+  "plea": [
+   "I don’t want to die at the gate.",
+   "Over here! By the gate!",
+   "Has anyone a bandage? Anyone?"
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Ah! No, go on. Go on!",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "She’s down! Someone fetch the healer!",
+   "There’s blood all over the gate!",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "lanternwell.crowd.lantern_well_carter_man": {
+  "after": [
+   "I’ll not forget your face.",
+   "I thought that was it. I really did.",
+   "I can’t stop shaking. Is that normal?"
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "That’s my working hand. That’s my working hand!",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "I want to lie down. Let me lie down.",
+   "How bad? No. Don’t say it.",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "There’s so much of it. Why is there so much?",
+   "I can’t hold it shut. My hands keep slipping."
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "There’s no... air. There’s no air.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "Is the bell still ringing? Or is that me?",
+   "Everything’s going round. Hold on to me.",
+   "There’s blood in my eyes. I can’t see."
+  ],
+  "leg": [
+   "Don’t pull me. My leg. Don’t pull.",
+   "I felt it go. I felt the bone go.",
+   "I’ll crawl. Just show me which way."
+  ],
+  "plea": [
+   "Somebody! I’m still alive! Somebody!",
+   "Please. Don’t walk past.",
+   "I’ve children inside. Please."
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Keep talking. I don’t care what about.",
+   "Ah! No, go on. Go on!"
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "He’s hurt! Help me lift him!",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "lanternwell.crowd.lantern_well_cook_man": {
+  "after": [
+   "You stopped for me. I’ll tell them.",
+   "I’ll walk. Give me a minute.",
+   "I’ll not forget your face."
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "I can’t close my hand.",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "How bad? No. Don’t say it.",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "It’s soaking through.",
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "It’s not stopping. It’s not stopping!"
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "I can hear it... bubbling.",
+   "It hurts... breathing in."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Stay a bit. You needn’t do anything.",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "There’s blood in my eyes. I can’t see.",
+   "Everything’s going round. Hold on to me."
+  ],
+  "leg": [
+   "I’ll crawl. Just show me which way.",
+   "I can’t run. They’re coming and I can’t run.",
+   "I can’t get up. I tried."
+  ],
+  "plea": [
+   "Don’t leave me out here with them.",
+   "Has anyone a bandage? Anyone?",
+   "I’ve children inside. Please."
+  ],
+  "treated": [
+   "Keep talking. I don’t care what about.",
+   "They’re close. Hurry. Please hurry.",
+   "Ah! No, go on. Go on!"
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "I don’t know what to do. What do I do?",
+   "There’s blood all over the gate!"
+  ]
+ },
+ "lanternwell.crowd.lantern_well_elder_woman": {
+  "after": [
+   "I thought that was it. I really did.",
+   "I can’t stop shaking. Is that normal?",
+   "I’ll walk. Give me a minute."
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "I can’t close my hand.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "It burns. Right through, it burns.",
+   "Water. Can I have water? Can I?"
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "Press here. Harder. Please.",
+   "Tie it. Tie it tight. I don’t care if it hurts."
+  ],
+  "chest": [
+   "There’s no... air. There’s no air.",
+   "Don’t let me... go to sleep.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "Is the bell still ringing? Or is that me?",
+   "There’s blood in my eyes. I can’t see."
+  ],
+  "leg": [
+   "My leg won’t hold me.",
+   "I felt it go. I felt the bone go.",
+   "Is it still there? I can’t look. Tell me."
+  ],
+  "plea": [
+   "Somebody! I’m still alive! Somebody!",
+   "I’ve children inside. Please.",
+   "Pilgrim! Here! Down here!"
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "Keep talking. I don’t care what about.",
+   "Hold my hand a moment. Just till it’s tied."
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "I don’t know what to do. What do I do?",
+   "There’s blood all over the gate!"
+  ]
+ },
+ "lanternwell.crowd.lantern_well_healer_woman": {
+  "after": [
+   "I’ll not forget your face.",
+   "I can’t stop shaking. Is that normal?",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "That’s my working hand. That’s my working hand!",
+   "My arm. It won’t do what I tell it."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "I want to lie down. Let me lie down.",
+   "Water. Can I have water? Can I?"
+  ],
+  "bleed": [
+   "I’m cold. Why am I cold?",
+   "I can’t hold it shut. My hands keep slipping.",
+   "There’s so much of it. Why is there so much?"
+  ],
+  "chest": [
+   "Don’t let me... go to sleep.",
+   "There’s no... air. There’s no air.",
+   "It hurts... breathing in."
+  ],
+  "fading": [
+   "Stay a bit. You needn’t do anything.",
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "Everything’s going round. Hold on to me.",
+   "Is the bell still ringing? Or is that me?",
+   "There’s blood in my eyes. I can’t see."
+  ],
+  "leg": [
+   "I felt it go. I felt the bone go.",
+   "I can’t get up. I tried.",
+   "My leg won’t hold me."
+  ],
+  "plea": [
+   "I don’t want to die at the gate.",
+   "I’ve children inside. Please.",
+   "Pilgrim! Here! Down here!"
+  ],
+  "treated": [
+   "Keep talking. I don’t care what about.",
+   "Hold my hand a moment. Just till it’s tied.",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "There’s blood all over the gate!",
+   "She’s down! Someone fetch the healer!",
+   "I don’t know what to do. What do I do?"
+  ]
+ },
+ "lanternwell.crowd.lantern_well_oil_drawer_man": {
+  "after": [
+   "There’s others. Go. I’ll manage.",
+   "I’ll walk. Give me a minute.",
+   "You stopped for me. I’ll tell them."
+  ],
+  "arm": [
+   "My arm. It won’t do what I tell it.",
+   "That’s my working hand. That’s my working hand!",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "I want to lie down. Let me lie down.",
+   "How bad? No. Don’t say it.",
+   "Water. Can I have water? Can I?"
+  ],
+  "bleed": [
+   "I’m cold. Why am I cold?",
+   "It’s soaking through.",
+   "I can’t hold it shut. My hands keep slipping."
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "Don’t let me... go to sleep.",
+   "It hurts... breathing in."
+  ],
+  "fading": [
+   "Stay a bit. You needn’t do anything.",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Tell them I was at the wall. I didn’t run."
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "Everything’s going round. Hold on to me.",
+   "Where’s the gate? I was at the gate."
+  ],
+  "leg": [
+   "Is it still there? I can’t look. Tell me.",
+   "Don’t pull me. My leg. Don’t pull.",
+   "I can’t get up. I tried."
+  ],
+  "plea": [
+   "Somebody! I’m still alive! Somebody!",
+   "Pilgrim! Here! Down here!",
+   "I don’t want to die at the gate."
+  ],
+  "treated": [
+   "Is it bad? Your face says it’s bad.",
+   "Hold my hand a moment. Just till it’s tied.",
+   "They’re close. Hurry. Please hurry."
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "There’s blood all over the gate!",
+   "Don’t you die. Don’t you dare die."
+  ]
+ },
+ "lanternwell.crowd.lantern_well_oil_drawer_woman": {
+  "after": [
+   "There’s others. Go. I’ll manage.",
+   "I’ll walk. Give me a minute.",
+   "I can’t stop shaking. Is that normal?"
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "That’s my working hand. That’s my working hand!",
+   "My arm. It won’t do what I tell it."
+  ],
+  "belly": [
+   "It burns. Right through, it burns.",
+   "Water. Can I have water? Can I?",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "Press here. Harder. Please.",
+   "There’s so much of it. Why is there so much?",
+   "Tie it. Tie it tight. I don’t care if it hurts."
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "Don’t let me... go to sleep.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "Stay a bit. You needn’t do anything.",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "Is the bell still ringing? Or is that me?",
+   "Where’s the gate? I was at the gate."
+  ],
+  "leg": [
+   "I’ll crawl. Just show me which way.",
+   "I felt it go. I felt the bone go.",
+   "Is it still there? I can’t look. Tell me."
+  ],
+  "plea": [
+   "Don’t leave me out here with them.",
+   "Over here! By the gate!",
+   "I’ve children inside. Please."
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Ah! No, go on. Go on!",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "There’s blood all over the gate!",
+   "Get them inside! Get them inside!",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "lanternwell.crowd.lantern_well_watch_woman": {
+  "after": [
+   "I’ll not forget your face.",
+   "There’s others. Go. I’ll manage.",
+   "I’ll walk. Give me a minute."
+  ],
+  "arm": [
+   "I can’t feel my fingers.",
+   "My arm. It won’t do what I tell it.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "Water. Can I have water? Can I?",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "Press here. Harder. Please.",
+   "It’s not stopping. It’s not stopping!",
+   "I’m cold. Why am I cold?"
+  ],
+  "chest": [
+   "Don’t let me... go to sleep.",
+   "It hurts... breathing in.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "There’s blood in my eyes. I can’t see.",
+   "Is the bell still ringing? Or is that me?"
+  ],
+  "leg": [
+   "I can’t get up. I tried.",
+   "I felt it go. I felt the bone go.",
+   "My leg won’t hold me."
+  ],
+  "plea": [
+   "I don’t want to die at the gate.",
+   "I’ve children inside. Please.",
+   "Pilgrim! Here! Down here!"
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Hold my hand a moment. Just till it’s tied.",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "She’s down! Someone fetch the healer!",
+   "He’s hurt! Help me lift him!",
+   "Get them inside! Get them inside!"
+  ]
+ },
+ "lastlight.crowd.last_light_elder_man": {
+  "after": [
+   "I’ll not forget your face.",
+   "You stopped for me. I’ll tell them.",
+   "I’ll walk. Give me a minute."
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "My arm. It won’t do what I tell it.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "It burns. Right through, it burns.",
+   "My belly. Don’t move me. Don’t.",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "I can’t hold it shut. My hands keep slipping."
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "There’s no... air. There’s no air.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "Stay a bit. You needn’t do anything.",
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "There’s blood in my eyes. I can’t see.",
+   "Everything’s going round. Hold on to me."
+  ],
+  "leg": [
+   "I can’t run. They’re coming and I can’t run.",
+   "Is it still there? I can’t look. Tell me.",
+   "I felt it go. I felt the bone go."
+  ],
+  "plea": [
+   "Over here! By the gate!",
+   "I don’t want to die at the gate.",
+   "Has anyone a bandage? Anyone?"
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "They’re close. Hurry. Please hurry.",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "Get them inside! Get them inside!",
+   "She’s down! Someone fetch the healer!",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "lastlight.crowd.last_light_herder_man": {
+  "after": [
+   "There’s others. Go. I’ll manage.",
+   "I’ll not forget your face.",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "My arm. It won’t do what I tell it.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "It burns. Right through, it burns.",
+   "Water. Can I have water? Can I?",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "There’s so much of it. Why is there so much?",
+   "It’s soaking through.",
+   "I’m cold. Why am I cold?"
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "Don’t let me... go to sleep.",
+   "It hurts... breathing in."
+  ],
+  "fading": [
+   "It’s got so dark. Did the fire go out?",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Tell them I was at the wall. I didn’t run."
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Is the bell still ringing? Or is that me?",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "Is it still there? I can’t look. Tell me.",
+   "I can’t run. They’re coming and I can’t run.",
+   "I can’t get up. I tried."
+  ],
+  "plea": [
+   "Pilgrim! Here! Down here!",
+   "Please. Don’t walk past.",
+   "Over here! By the gate!"
+  ],
+  "treated": [
+   "Keep talking. I don’t care what about.",
+   "They’re close. Hurry. Please hurry.",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "Get them inside! Get them inside!",
+   "She’s down! Someone fetch the healer!",
+   "I don’t know what to do. What do I do?"
+  ]
+ },
+ "lastlight.crowd.last_light_watch_woman": {
+  "after": [
+   "There’s others. Go. I’ll manage.",
+   "I thought that was it. I really did.",
+   "I’ll not forget your face."
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "My arm. It won’t do what I tell it.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "Water. Can I have water? Can I?",
+   "It burns. Right through, it burns.",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "I can’t hold it shut. My hands keep slipping.",
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "It’s soaking through."
+  ],
+  "chest": [
+   "There’s no... air. There’s no air.",
+   "I can hear it... bubbling.",
+   "Can’t breathe... right."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s got so dark. Did the fire go out?",
+   "I’m frightened. I didn’t think I’d be frightened."
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Who are you? Are you one of them?",
+   "Is the bell still ringing? Or is that me?"
+  ],
+  "leg": [
+   "I felt it go. I felt the bone go.",
+   "I can’t run. They’re coming and I can’t run.",
+   "Don’t pull me. My leg. Don’t pull."
+  ],
+  "plea": [
+   "Has anyone a bandage? Anyone?",
+   "Over here! By the gate!",
+   "Please. Don’t walk past."
+  ],
+  "treated": [
+   "Keep talking. I don’t care what about.",
+   "Is it bad? Your face says it’s bad.",
+   "They’re close. Hurry. Please hurry."
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "She’s down! Someone fetch the healer!",
+   "Get them inside! Get them inside!"
+  ]
+ },
+ "lenscamp.crowd.lens_camp_fisher_man": {
+  "after": [
+   "I’ll walk. Give me a minute.",
+   "I’ll not forget your face.",
+   "You stopped for me. I’ll tell them."
+  ],
+  "arm": [
+   "I can’t feel my fingers.",
+   "My arm. It won’t do what I tell it.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "How bad? No. Don’t say it.",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "I’m cold. Why am I cold?",
+   "There’s so much of it. Why is there so much?"
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "It hurts... breathing in.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "It’s got so dark. Did the fire go out?",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "Tell them I was at the wall. I didn’t run."
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "Is the bell still ringing? Or is that me?",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "I felt it go. I felt the bone go.",
+   "My leg won’t hold me.",
+   "Is it still there? I can’t look. Tell me."
+  ],
+  "plea": [
+   "Over here! By the gate!",
+   "Please. Don’t walk past.",
+   "Has anyone a bandage? Anyone?"
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Ah! No, go on. Go on!",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "He’s hurt! Help me lift him!",
+   "There’s blood all over the gate!"
+  ]
+ },
+ "lenscamp.crowd.lens_camp_trader_woman": {
+  "after": [
+   "I’ll not forget your face.",
+   "I thought that was it. I really did.",
+   "You stopped for me. I’ll tell them."
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "My arm. It won’t do what I tell it.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "It burns. Right through, it burns.",
+   "I want to lie down. Let me lie down.",
+   "Water. Can I have water? Can I?"
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "I’m cold. Why am I cold?",
+   "Press here. Harder. Please."
+  ],
+  "chest": [
+   "Don’t let me... go to sleep.",
+   "I can hear it... bubbling.",
+   "It hurts... breathing in."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s got so dark. Did the fire go out?",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "Is the bell still ringing? Or is that me?",
+   "Where’s the gate? I was at the gate.",
+   "There’s blood in my eyes. I can’t see."
+  ],
+  "leg": [
+   "I’ll crawl. Just show me which way.",
+   "I can’t run. They’re coming and I can’t run.",
+   "Is it still there? I can’t look. Tell me."
+  ],
+  "plea": [
+   "Somebody! I’m still alive! Somebody!",
+   "Pilgrim! Here! Down here!",
+   "I’ve children inside. Please."
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Is it bad? Your face says it’s bad.",
+   "Hold my hand a moment. Just till it’s tied."
+  ],
+  "witness": [
+   "There’s blood all over the gate!",
+   "Get them inside! Get them inside!",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "mourners.crowd.mourners_rest_cook_woman": {
+  "after": [
+   "I’ll not forget your face.",
+   "I can’t stop shaking. Is that normal?",
+   "You stopped for me. I’ll tell them."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "My arm. It won’t do what I tell it.",
+   "That’s my working hand. That’s my working hand!"
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "It burns. Right through, it burns.",
+   "My belly. Don’t move me. Don’t."
+  ],
+  "bleed": [
+   "I’m cold. Why am I cold?",
+   "It’s soaking through.",
+   "I can’t hold it shut. My hands keep slipping."
+  ],
+  "chest": [
+   "Don’t let me... go to sleep.",
+   "It hurts... breathing in.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s got so dark. Did the fire go out?",
+   "Tell them I was at the wall. I didn’t run."
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Where’s the gate? I was at the gate.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "I felt it go. I felt the bone go.",
+   "Is it still there? I can’t look. Tell me.",
+   "Don’t pull me. My leg. Don’t pull."
+  ],
+  "plea": [
+   "Over here! By the gate!",
+   "Please. Don’t walk past.",
+   "Somebody! I’m still alive! Somebody!"
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "Is it bad? Your face says it’s bad.",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "There’s blood all over the gate!",
+   "He’s hurt! Help me lift him!",
+   "Don’t you die. Don’t you dare die."
+  ]
+ },
+ "mourners.crowd.mourners_rest_elder_man": {
+  "after": [
+   "I’ll walk. Give me a minute.",
+   "I can’t stop shaking. Is that normal?",
+   "I’ll not forget your face."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "I can’t feel my fingers.",
+   "That’s my working hand. That’s my working hand!"
+  ],
+  "belly": [
+   "It burns. Right through, it burns.",
+   "I want to lie down. Let me lie down.",
+   "Water. Can I have water? Can I?"
+  ],
+  "bleed": [
+   "Press here. Harder. Please.",
+   "It’s soaking through.",
+   "There’s so much of it. Why is there so much?"
+  ],
+  "chest": [
+   "There’s no... air. There’s no air.",
+   "I can hear it... bubbling.",
+   "Don’t let me... go to sleep."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s got so dark. Did the fire go out?",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "Everything’s going round. Hold on to me.",
+   "There’s blood in my eyes. I can’t see.",
+   "Is the bell still ringing? Or is that me?"
+  ],
+  "leg": [
+   "My leg won’t hold me.",
+   "I felt it go. I felt the bone go.",
+   "I’ll crawl. Just show me which way."
+  ],
+  "plea": [
+   "Pilgrim! Here! Down here!",
+   "Please. Don’t walk past.",
+   "Don’t leave me out here with them."
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Keep talking. I don’t care what about.",
+   "Ah! No, go on. Go on!"
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "Don’t you die. Don’t you dare die.",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "mourners.crowd.mourners_rest_gravedigger_man": {
+  "after": [
+   "I’ll not forget your face.",
+   "I’ll walk. Give me a minute.",
+   "I can’t stop shaking. Is that normal?"
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "That’s my working hand. That’s my working hand!",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "Water. Can I have water? Can I?",
+   "I want to lie down. Let me lie down.",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "I can’t hold it shut. My hands keep slipping.",
+   "There’s so much of it. Why is there so much?",
+   "I’m cold. Why am I cold?"
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "I can hear it... bubbling.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s got so dark. Did the fire go out?",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "Everything’s going round. Hold on to me.",
+   "Who are you? Are you one of them?",
+   "Where’s the gate? I was at the gate."
+  ],
+  "leg": [
+   "I can’t get up. I tried.",
+   "I can’t run. They’re coming and I can’t run.",
+   "I’ll crawl. Just show me which way."
+  ],
+  "plea": [
+   "I’ve children inside. Please.",
+   "I don’t want to die at the gate.",
+   "Has anyone a bandage? Anyone?"
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "They’re close. Hurry. Please hurry.",
+   "Hold my hand a moment. Just till it’s tied."
+  ],
+  "witness": [
+   "She’s down! Someone fetch the healer!",
+   "There’s blood all over the gate!",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "mourners.crowd.mourners_rest_gravedigger_woman": {
+  "after": [
+   "I thought that was it. I really did.",
+   "You stopped for me. I’ll tell them.",
+   "I’ll not forget your face."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "My belly. Don’t move me. Don’t.",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "I can’t hold it shut. My hands keep slipping.",
+   "Press here. Harder. Please.",
+   "It’s soaking through."
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "There’s no... air. There’s no air.",
+   "Can’t breathe... right."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "Everything’s going round. Hold on to me.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "Is it still there? I can’t look. Tell me.",
+   "My leg won’t hold me.",
+   "I’ll crawl. Just show me which way."
+  ],
+  "plea": [
+   "I’ve children inside. Please.",
+   "Somebody! I’m still alive! Somebody!",
+   "Over here! By the gate!"
+  ],
+  "treated": [
+   "Is it bad? Your face says it’s bad.",
+   "They’re close. Hurry. Please hurry.",
+   "Hold my hand a moment. Just till it’s tied."
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "He’s hurt! Help me lift him!",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "mourners.crowd.mourners_rest_mourner_man": {
+  "after": [
+   "You stopped for me. I’ll tell them.",
+   "There’s others. Go. I’ll manage.",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "That’s my working hand. That’s my working hand!",
+   "My arm. It won’t do what I tell it."
+  ],
+  "belly": [
+   "I want to lie down. Let me lie down.",
+   "It burns. Right through, it burns.",
+   "Water. Can I have water? Can I?"
+  ],
+  "bleed": [
+   "There’s so much of it. Why is there so much?",
+   "It’s soaking through.",
+   "Tie it. Tie it tight. I don’t care if it hurts."
+  ],
+  "chest": [
+   "Don’t let me... go to sleep.",
+   "There’s no... air. There’s no air.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "I’m frightened. I didn’t think I’d be frightened."
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "Where’s the gate? I was at the gate.",
+   "Is the bell still ringing? Or is that me?"
+  ],
+  "leg": [
+   "My leg won’t hold me.",
+   "Is it still there? I can’t look. Tell me.",
+   "Don’t pull me. My leg. Don’t pull."
+  ],
+  "plea": [
+   "I’ve children inside. Please.",
+   "Don’t leave me out here with them.",
+   "Somebody! I’m still alive! Somebody!"
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Keep talking. I don’t care what about.",
+   "Ah! No, go on. Go on!"
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "I don’t know what to do. What do I do?",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "mourners.crowd.mourners_rest_mourner_woman": {
+  "after": [
+   "I’ll walk. Give me a minute.",
+   "I thought that was it. I really did.",
+   "I’ll not forget your face."
+  ],
+  "arm": [
+   "My arm. It won’t do what I tell it.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "I want to lie down. Let me lie down.",
+   "It burns. Right through, it burns.",
+   "Water. Can I have water? Can I?"
+  ],
+  "bleed": [
+   "There’s so much of it. Why is there so much?",
+   "I’m cold. Why am I cold?",
+   "I can’t hold it shut. My hands keep slipping."
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "I can hear it... bubbling.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "Stay a bit. You needn’t do anything.",
+   "It’s got so dark. Did the fire go out?",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "Everything’s going round. Hold on to me.",
+   "There’s blood in my eyes. I can’t see.",
+   "Is the bell still ringing? Or is that me?"
+  ],
+  "leg": [
+   "I can’t get up. I tried.",
+   "I’ll crawl. Just show me which way.",
+   "I felt it go. I felt the bone go."
+  ],
+  "plea": [
+   "Please. Don’t walk past.",
+   "I don’t want to die at the gate.",
+   "Don’t leave me out here with them."
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "They’re close. Hurry. Please hurry.",
+   "Ah! No, go on. Go on!"
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "Get them inside! Get them inside!",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "rimefold.crowd.rimefold_fisher_man": {
+  "after": [
+   "There’s others. Go. I’ll manage.",
+   "I’ll walk. Give me a minute.",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "I can’t close my hand.",
+   "My arm. It won’t do what I tell it."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "Water. Can I have water? Can I?",
+   "I want to lie down. Let me lie down."
+  ],
+  "bleed": [
+   "It’s soaking through.",
+   "There’s so much of it. Why is there so much?",
+   "I can’t hold it shut. My hands keep slipping."
+  ],
+  "chest": [
+   "I can hear it... bubbling.",
+   "Sit me up. Please... sit me up.",
+   "There’s no... air. There’s no air."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "Everything’s going round. Hold on to me.",
+   "There’s blood in my eyes. I can’t see.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "I’ll crawl. Just show me which way.",
+   "I felt it go. I felt the bone go.",
+   "Is it still there? I can’t look. Tell me."
+  ],
+  "plea": [
+   "Please. Don’t walk past.",
+   "Somebody! I’m still alive! Somebody!",
+   "Over here! By the gate!"
+  ],
+  "treated": [
+   "Is it bad? Your face says it’s bad.",
+   "Keep talking. I don’t care what about.",
+   "Hold my hand a moment. Just till it’s tied."
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "There’s blood all over the gate!",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "rimefold.crowd.rimefold_watch_woman": {
+  "after": [
+   "I can’t stop shaking. Is that normal?",
+   "There’s others. Go. I’ll manage.",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "I can’t feel my fingers.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "I want to lie down. Let me lie down.",
+   "How bad? No. Don’t say it.",
+   "My belly. Don’t move me. Don’t."
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "There’s so much of it. Why is there so much?",
+   "I can’t hold it shut. My hands keep slipping."
+  ],
+  "chest": [
+   "It hurts... breathing in.",
+   "Sit me up. Please... sit me up.",
+   "There’s no... air. There’s no air."
+  ],
+  "fading": [
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "Is the bell still ringing? Or is that me?",
+   "Where’s the gate? I was at the gate."
+  ],
+  "leg": [
+   "My leg won’t hold me.",
+   "I can’t run. They’re coming and I can’t run.",
+   "I felt it go. I felt the bone go."
+  ],
+  "plea": [
+   "Please. Don’t walk past.",
+   "I’ve children inside. Please.",
+   "Over here! By the gate!"
+  ],
+  "treated": [
+   "Is it bad? Your face says it’s bad.",
+   "Hold my hand a moment. Just till it’s tied.",
+   "They’re close. Hurry. Please hurry."
+  ],
+  "witness": [
+   "She’s down! Someone fetch the healer!",
+   "Get them inside! Get them inside!",
+   "Don’t you die. Don’t you dare die."
+  ]
+ },
+ "road.bandit_1": {
+  "after": [
+   "Why’d you do that?",
+   "I’d not have done it for you.",
+   "You’re not going to shoot me? You’re not?",
+   "I can’t stop my hands. Look at them.",
+   "I’m going. I’m going. Don’t change your mind.",
+   "Nobody’s done that. Not since the gate."
+  ],
+  "arm": [
+   "My arm’s dead! Take the rifle!",
+   "I’ve dropped it! I can’t hold it!",
+   "My hand! Where’s my hand gone?",
+   "Shoulder’s broke. I can’t lift the gun.",
+   "Left hand, then. Come on. Come on!"
+  ],
+  "belly": [
+   "Gut. It’s in my gut.",
+   "Not the belly. Not like that. Please.",
+   "I’ve seen men go this way. It takes days.",
+   "Oh, it burns. It burns!",
+   "Don’t let me lie here all night."
+  ],
+  "bleed": [
+   "It won’t stop. Somebody tie it off!",
+   "That’s a lot of blood. That’s mine.",
+   "I’m leaking. Oh, hell, I’m leaking.",
+   "My boots are full of it.",
+   "Rag! Belt! Anything! Quick!",
+   "I’m going cold. I can feel it going.",
+   "It’s through my fingers. I can’t hold it!"
+  ],
+  "chest": [
+   "Can’t... get my breath.",
+   "Air. I need... air.",
+   "It’s in my lung. It’s... in my lung.",
+   "I’m drowning. I’m on dry land... and I’m drowning.",
+   "Can’t shout. Can’t... call them.",
+   "Get it off me. Get the vest... off me."
+  ],
+  "fading": [
+   "Go on, then. Everyone does.",
+   "Don’t go. Shoot me or stay. Don’t just go.",
+   "Is it night already?",
+   "They’ll come when it’s dark. You know what comes.",
+   "I don’t want to be one of them. Don’t let me be one."
+  ],
+  "head": [
+   "Who’s... which way’s the road?",
+   "I can’t hear. I can’t hear anything!",
+   "There’s two of you. Why’s there two of you?",
+   "My eye! I can’t see out of it!",
+   "Did I fall? Who’s shooting?"
+  ],
+  "leg": [
+   "My leg! I can’t stand on it!",
+   "Knee’s gone. Don’t leave me here.",
+   "I’m down! I’m down, I can’t get up!",
+   "Oh, that’s bone. That’s my bone.",
+   "Wait! Wait for me! I can’t run!",
+   "Give me your arm. Come back! Give me your arm!",
+   "Stay back! I can still shoot from here!"
+  ],
+  "plea": [
+   "You. You’ve a bandage. I can see it.",
+   "Enough. I’m done. Help me or don’t.",
+   "Don’t shoot! I’ve thrown it! I’ve thrown it down!",
+   "Please. I only wanted the food.",
+   "I’ll go. I’ll go, I’ll never come back. Just help me.",
+   "Not like this. Not on the road.",
+   "I had a town once. I had a door.",
+   "Take the pack. Take all of it. Just tie my leg.",
+   "I’m asking you. I’ve never asked anyone."
+  ],
+  "witness": [
+   "He’s hit! Get him behind something!",
+   "Where’d that come from? Where are they?",
+   "They got her! They got her!",
+   "Leave him! He’s gone! Leave him!",
+   "I’m not dying here. I’m not dying for this!",
+   "Get up. Get up! Please get up!"
+  ]
+ },
+ "road.bandit_2": {
+  "after": [
+   "Why’d you do that?",
+   "I’d not have done it for you.",
+   "You’re not going to shoot me? You’re not?",
+   "I can’t stop my hands. Look at them.",
+   "I’m going. I’m going. Don’t change your mind.",
+   "Nobody’s done that. Not since the gate."
+  ],
+  "arm": [
+   "My arm’s dead! Take the rifle!",
+   "I’ve dropped it! I can’t hold it!",
+   "My hand! Where’s my hand gone?",
+   "Shoulder’s broke. I can’t lift the gun.",
+   "Left hand, then. Come on. Come on!"
+  ],
+  "belly": [
+   "Gut. It’s in my gut.",
+   "Not the belly. Not like that. Please.",
+   "I’ve seen men go this way. It takes days.",
+   "Oh, it burns. It burns!",
+   "Don’t let me lie here all night."
+  ],
+  "bleed": [
+   "It won’t stop. Somebody tie it off!",
+   "That’s a lot of blood. That’s mine.",
+   "I’m leaking. Oh, hell, I’m leaking.",
+   "My boots are full of it.",
+   "Rag! Belt! Anything! Quick!",
+   "I’m going cold. I can feel it going.",
+   "It’s through my fingers. I can’t hold it!"
+  ],
+  "chest": [
+   "Can’t... get my breath.",
+   "Air. I need... air.",
+   "It’s in my lung. It’s... in my lung.",
+   "I’m drowning. I’m on dry land... and I’m drowning.",
+   "Can’t shout. Can’t... call them.",
+   "Get it off me. Get the vest... off me."
+  ],
+  "fading": [
+   "Go on, then. Everyone does.",
+   "Don’t go. Shoot me or stay. Don’t just go.",
+   "Is it night already?",
+   "They’ll come when it’s dark. You know what comes.",
+   "I don’t want to be one of them. Don’t let me be one."
+  ],
+  "head": [
+   "Who’s... which way’s the road?",
+   "I can’t hear. I can’t hear anything!",
+   "There’s two of you. Why’s there two of you?",
+   "My eye! I can’t see out of it!",
+   "Did I fall? Who’s shooting?"
+  ],
+  "leg": [
+   "My leg! I can’t stand on it!",
+   "Knee’s gone. Don’t leave me here.",
+   "I’m down! I’m down, I can’t get up!",
+   "Oh, that’s bone. That’s my bone.",
+   "Wait! Wait for me! I can’t run!",
+   "Give me your arm. Come back! Give me your arm!",
+   "Stay back! I can still shoot from here!"
+  ],
+  "plea": [
+   "You. You’ve a bandage. I can see it.",
+   "Enough. I’m done. Help me or don’t.",
+   "Don’t shoot! I’ve thrown it! I’ve thrown it down!",
+   "Please. I only wanted the food.",
+   "I’ll go. I’ll go, I’ll never come back. Just help me.",
+   "Not like this. Not on the road.",
+   "I had a town once. I had a door.",
+   "Take the pack. Take all of it. Just tie my leg.",
+   "I’m asking you. I’ve never asked anyone."
+  ],
+  "witness": [
+   "He’s hit! Get him behind something!",
+   "Where’d that come from? Where are they?",
+   "They got her! They got her!",
+   "Leave him! He’s gone! Leave him!",
+   "I’m not dying here. I’m not dying for this!",
+   "Get up. Get up! Please get up!"
+  ]
+ },
+ "road.bandit_3": {
+  "after": [
+   "Why’d you do that?",
+   "I’d not have done it for you.",
+   "You’re not going to shoot me? You’re not?",
+   "I can’t stop my hands. Look at them.",
+   "I’m going. I’m going. Don’t change your mind.",
+   "Nobody’s done that. Not since the gate."
+  ],
+  "arm": [
+   "My arm’s dead! Take the rifle!",
+   "I’ve dropped it! I can’t hold it!",
+   "My hand! Where’s my hand gone?",
+   "Shoulder’s broke. I can’t lift the gun.",
+   "Left hand, then. Come on. Come on!"
+  ],
+  "belly": [
+   "Gut. It’s in my gut.",
+   "Not the belly. Not like that. Please.",
+   "I’ve seen men go this way. It takes days.",
+   "Oh, it burns. It burns!",
+   "Don’t let me lie here all night."
+  ],
+  "bleed": [
+   "It won’t stop. Somebody tie it off!",
+   "That’s a lot of blood. That’s mine.",
+   "I’m leaking. Oh, hell, I’m leaking.",
+   "My boots are full of it.",
+   "Rag! Belt! Anything! Quick!",
+   "I’m going cold. I can feel it going.",
+   "It’s through my fingers. I can’t hold it!"
+  ],
+  "chest": [
+   "Can’t... get my breath.",
+   "Air. I need... air.",
+   "It’s in my lung. It’s... in my lung.",
+   "I’m drowning. I’m on dry land... and I’m drowning.",
+   "Can’t shout. Can’t... call them.",
+   "Get it off me. Get the vest... off me."
+  ],
+  "fading": [
+   "Go on, then. Everyone does.",
+   "Don’t go. Shoot me or stay. Don’t just go.",
+   "Is it night already?",
+   "They’ll come when it’s dark. You know what comes.",
+   "I don’t want to be one of them. Don’t let me be one."
+  ],
+  "head": [
+   "Who’s... which way’s the road?",
+   "I can’t hear. I can’t hear anything!",
+   "There’s two of you. Why’s there two of you?",
+   "My eye! I can’t see out of it!",
+   "Did I fall? Who’s shooting?"
+  ],
+  "leg": [
+   "My leg! I can’t stand on it!",
+   "Knee’s gone. Don’t leave me here.",
+   "I’m down! I’m down, I can’t get up!",
+   "Oh, that’s bone. That’s my bone.",
+   "Wait! Wait for me! I can’t run!",
+   "Give me your arm. Come back! Give me your arm!",
+   "Stay back! I can still shoot from here!"
+  ],
+  "plea": [
+   "You. You’ve a bandage. I can see it.",
+   "Enough. I’m done. Help me or don’t.",
+   "Don’t shoot! I’ve thrown it! I’ve thrown it down!",
+   "Please. I only wanted the food.",
+   "I’ll go. I’ll go, I’ll never come back. Just help me.",
+   "Not like this. Not on the road.",
+   "I had a town once. I had a door.",
+   "Take the pack. Take all of it. Just tie my leg.",
+   "I’m asking you. I’ve never asked anyone."
+  ],
+  "witness": [
+   "He’s hit! Get him behind something!",
+   "Where’d that come from? Where are they?",
+   "They got her! They got her!",
+   "Leave him! He’s gone! Leave him!",
+   "I’m not dying here. I’m not dying for this!",
+   "Get up. Get up! Please get up!"
+  ]
+ },
+ "road.bandit_4": {
+  "after": [
+   "Why’d you do that?",
+   "I’d not have done it for you.",
+   "You’re not going to shoot me? You’re not?",
+   "I can’t stop my hands. Look at them.",
+   "I’m going. I’m going. Don’t change your mind.",
+   "Nobody’s done that. Not since the gate."
+  ],
+  "arm": [
+   "My arm’s dead! Take the rifle!",
+   "I’ve dropped it! I can’t hold it!",
+   "My hand! Where’s my hand gone?",
+   "Shoulder’s broke. I can’t lift the gun.",
+   "Left hand, then. Come on. Come on!"
+  ],
+  "belly": [
+   "Gut. It’s in my gut.",
+   "Not the belly. Not like that. Please.",
+   "I’ve seen men go this way. It takes days.",
+   "Oh, it burns. It burns!",
+   "Don’t let me lie here all night."
+  ],
+  "bleed": [
+   "It won’t stop. Somebody tie it off!",
+   "That’s a lot of blood. That’s mine.",
+   "I’m leaking. Oh, hell, I’m leaking.",
+   "My boots are full of it.",
+   "Rag! Belt! Anything! Quick!",
+   "I’m going cold. I can feel it going.",
+   "It’s through my fingers. I can’t hold it!"
+  ],
+  "chest": [
+   "Can’t... get my breath.",
+   "Air. I need... air.",
+   "It’s in my lung. It’s... in my lung.",
+   "I’m drowning. I’m on dry land... and I’m drowning.",
+   "Can’t shout. Can’t... call them.",
+   "Get it off me. Get the vest... off me."
+  ],
+  "fading": [
+   "Go on, then. Everyone does.",
+   "Don’t go. Shoot me or stay. Don’t just go.",
+   "Is it night already?",
+   "They’ll come when it’s dark. You know what comes.",
+   "I don’t want to be one of them. Don’t let me be one."
+  ],
+  "head": [
+   "Who’s... which way’s the road?",
+   "I can’t hear. I can’t hear anything!",
+   "There’s two of you. Why’s there two of you?",
+   "My eye! I can’t see out of it!",
+   "Did I fall? Who’s shooting?"
+  ],
+  "leg": [
+   "My leg! I can’t stand on it!",
+   "Knee’s gone. Don’t leave me here.",
+   "I’m down! I’m down, I can’t get up!",
+   "Oh, that’s bone. That’s my bone.",
+   "Wait! Wait for me! I can’t run!",
+   "Give me your arm. Come back! Give me your arm!",
+   "Stay back! I can still shoot from here!"
+  ],
+  "plea": [
+   "You. You’ve a bandage. I can see it.",
+   "Enough. I’m done. Help me or don’t.",
+   "Don’t shoot! I’ve thrown it! I’ve thrown it down!",
+   "Please. I only wanted the food.",
+   "I’ll go. I’ll go, I’ll never come back. Just help me.",
+   "Not like this. Not on the road.",
+   "I had a town once. I had a door.",
+   "Take the pack. Take all of it. Just tie my leg.",
+   "I’m asking you. I’ve never asked anyone."
+  ],
+  "witness": [
+   "He’s hit! Get him behind something!",
+   "Where’d that come from? Where are they?",
+   "They got her! They got her!",
+   "Leave him! He’s gone! Leave him!",
+   "I’m not dying here. I’m not dying for this!",
+   "Get up. Get up! Please get up!"
+  ]
+ },
+ "road.bandit_5": {
+  "after": [
+   "Why’d you do that?",
+   "I’d not have done it for you.",
+   "You’re not going to shoot me? You’re not?",
+   "I can’t stop my hands. Look at them.",
+   "I’m going. I’m going. Don’t change your mind.",
+   "Nobody’s done that. Not since the gate."
+  ],
+  "arm": [
+   "My arm’s dead! Take the rifle!",
+   "I’ve dropped it! I can’t hold it!",
+   "My hand! Where’s my hand gone?",
+   "Shoulder’s broke. I can’t lift the gun.",
+   "Left hand, then. Come on. Come on!"
+  ],
+  "belly": [
+   "Gut. It’s in my gut.",
+   "Not the belly. Not like that. Please.",
+   "I’ve seen men go this way. It takes days.",
+   "Oh, it burns. It burns!",
+   "Don’t let me lie here all night."
+  ],
+  "bleed": [
+   "It won’t stop. Somebody tie it off!",
+   "That’s a lot of blood. That’s mine.",
+   "I’m leaking. Oh, hell, I’m leaking.",
+   "My boots are full of it.",
+   "Rag! Belt! Anything! Quick!",
+   "I’m going cold. I can feel it going.",
+   "It’s through my fingers. I can’t hold it!"
+  ],
+  "chest": [
+   "Can’t... get my breath.",
+   "Air. I need... air.",
+   "It’s in my lung. It’s... in my lung.",
+   "I’m drowning. I’m on dry land... and I’m drowning.",
+   "Can’t shout. Can’t... call them.",
+   "Get it off me. Get the vest... off me."
+  ],
+  "fading": [
+   "Go on, then. Everyone does.",
+   "Don’t go. Shoot me or stay. Don’t just go.",
+   "Is it night already?",
+   "They’ll come when it’s dark. You know what comes.",
+   "I don’t want to be one of them. Don’t let me be one."
+  ],
+  "head": [
+   "Who’s... which way’s the road?",
+   "I can’t hear. I can’t hear anything!",
+   "There’s two of you. Why’s there two of you?",
+   "My eye! I can’t see out of it!",
+   "Did I fall? Who’s shooting?"
+  ],
+  "leg": [
+   "My leg! I can’t stand on it!",
+   "Knee’s gone. Don’t leave me here.",
+   "I’m down! I’m down, I can’t get up!",
+   "Oh, that’s bone. That’s my bone.",
+   "Wait! Wait for me! I can’t run!",
+   "Give me your arm. Come back! Give me your arm!",
+   "Stay back! I can still shoot from here!"
+  ],
+  "plea": [
+   "You. You’ve a bandage. I can see it.",
+   "Enough. I’m done. Help me or don’t.",
+   "Don’t shoot! I’ve thrown it! I’ve thrown it down!",
+   "Please. I only wanted the food.",
+   "I’ll go. I’ll go, I’ll never come back. Just help me.",
+   "Not like this. Not on the road.",
+   "I had a town once. I had a door.",
+   "Take the pack. Take all of it. Just tie my leg.",
+   "I’m asking you. I’ve never asked anyone."
+  ],
+  "witness": [
+   "He’s hit! Get him behind something!",
+   "Where’d that come from? Where are they?",
+   "They got her! They got her!",
+   "Leave him! He’s gone! Leave him!",
+   "I’m not dying here. I’m not dying for this!",
+   "Get up. Get up! Please get up!"
+  ]
+ },
+ "road.bandit_6": {
+  "after": [
+   "Why’d you do that?",
+   "I’d not have done it for you.",
+   "You’re not going to shoot me? You’re not?",
+   "I can’t stop my hands. Look at them.",
+   "I’m going. I’m going. Don’t change your mind.",
+   "Nobody’s done that. Not since the gate."
+  ],
+  "arm": [
+   "My arm’s dead! Take the rifle!",
+   "I’ve dropped it! I can’t hold it!",
+   "My hand! Where’s my hand gone?",
+   "Shoulder’s broke. I can’t lift the gun.",
+   "Left hand, then. Come on. Come on!"
+  ],
+  "belly": [
+   "Gut. It’s in my gut.",
+   "Not the belly. Not like that. Please.",
+   "I’ve seen men go this way. It takes days.",
+   "Oh, it burns. It burns!",
+   "Don’t let me lie here all night."
+  ],
+  "bleed": [
+   "It won’t stop. Somebody tie it off!",
+   "That’s a lot of blood. That’s mine.",
+   "I’m leaking. Oh, hell, I’m leaking.",
+   "My boots are full of it.",
+   "Rag! Belt! Anything! Quick!",
+   "I’m going cold. I can feel it going.",
+   "It’s through my fingers. I can’t hold it!"
+  ],
+  "chest": [
+   "Can’t... get my breath.",
+   "Air. I need... air.",
+   "It’s in my lung. It’s... in my lung.",
+   "I’m drowning. I’m on dry land... and I’m drowning.",
+   "Can’t shout. Can’t... call them.",
+   "Get it off me. Get the vest... off me."
+  ],
+  "fading": [
+   "Go on, then. Everyone does.",
+   "Don’t go. Shoot me or stay. Don’t just go.",
+   "Is it night already?",
+   "They’ll come when it’s dark. You know what comes.",
+   "I don’t want to be one of them. Don’t let me be one."
+  ],
+  "head": [
+   "Who’s... which way’s the road?",
+   "I can’t hear. I can’t hear anything!",
+   "There’s two of you. Why’s there two of you?",
+   "My eye! I can’t see out of it!",
+   "Did I fall? Who’s shooting?"
+  ],
+  "leg": [
+   "My leg! I can’t stand on it!",
+   "Knee’s gone. Don’t leave me here.",
+   "I’m down! I’m down, I can’t get up!",
+   "Oh, that’s bone. That’s my bone.",
+   "Wait! Wait for me! I can’t run!",
+   "Give me your arm. Come back! Give me your arm!",
+   "Stay back! I can still shoot from here!"
+  ],
+  "plea": [
+   "You. You’ve a bandage. I can see it.",
+   "Enough. I’m done. Help me or don’t.",
+   "Don’t shoot! I’ve thrown it! I’ve thrown it down!",
+   "Please. I only wanted the food.",
+   "I’ll go. I’ll go, I’ll never come back. Just help me.",
+   "Not like this. Not on the road.",
+   "I had a town once. I had a door.",
+   "Take the pack. Take all of it. Just tie my leg.",
+   "I’m asking you. I’ve never asked anyone."
+  ],
+  "witness": [
+   "He’s hit! Get him behind something!",
+   "Where’d that come from? Where are they?",
+   "They got her! They got her!",
+   "Leave him! He’s gone! Leave him!",
+   "I’m not dying here. I’m not dying for this!",
+   "Get up. Get up! Please get up!"
+  ]
+ },
+ "road.unlit_1": {
+  "after": [
+   "You’ve only made it longer. But thank you.",
+   "That was kind. I don’t know what to do with it."
+  ],
+  "arm": [
+   "My hand has gone to sleep first. Lucky hand."
+  ],
+  "belly": [
+   "It hurts. I was told it wouldn’t."
+  ],
+  "bleed": [
+   "It’s all right. Let it run.",
+   "So warm. I’d forgotten."
+  ],
+  "chest": [
+   "Easier... each time. A smaller breath.",
+   "Hush. Hush now... that’s only me."
+  ],
+  "fading": [
+   "Is somebody watching? I think somebody’s watching.",
+   "Enough now. Enough."
+  ],
+  "head": [
+   "It’s dimmer. Is it finally dimmer?"
+  ],
+  "leg": [
+   "I seem to be... sitting down.",
+   "No matter. There was nowhere left to walk."
+  ],
+  "plea": [
+   "You needn’t help. Rest.",
+   "Would you... sit with me? Only until.",
+   "I thought I’d be ready. I’m not ready."
+  ],
+  "witness": [
+   "Go gently. We’ll be along.",
+   "Another one resting. Don’t look, love."
+  ]
+ },
+ "road.unlit_2": {
+  "after": [
+   "You’ve only made it longer. But thank you.",
+   "That was kind. I don’t know what to do with it."
+  ],
+  "arm": [
+   "My hand has gone to sleep first. Lucky hand."
+  ],
+  "belly": [
+   "It hurts. I was told it wouldn’t."
+  ],
+  "bleed": [
+   "It’s all right. Let it run.",
+   "So warm. I’d forgotten."
+  ],
+  "chest": [
+   "Easier... each time. A smaller breath.",
+   "Hush. Hush now... that’s only me."
+  ],
+  "fading": [
+   "Is somebody watching? I think somebody’s watching.",
+   "Enough now. Enough."
+  ],
+  "head": [
+   "It’s dimmer. Is it finally dimmer?"
+  ],
+  "leg": [
+   "I seem to be... sitting down.",
+   "No matter. There was nowhere left to walk."
+  ],
+  "plea": [
+   "You needn’t help. Rest.",
+   "Would you... sit with me? Only until.",
+   "I thought I’d be ready. I’m not ready."
+  ],
+  "witness": [
+   "Go gently. We’ll be along.",
+   "Another one resting. Don’t look, love."
+  ]
+ },
+ "saltreach.crowd.saltreach_digger_man": {
+  "after": [
+   "There’s others. Go. I’ll manage.",
+   "I’ll walk. Give me a minute.",
+   "I can’t stop shaking. Is that normal?"
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "My arm. It won’t do what I tell it.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "Water. Can I have water? Can I?",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "It’s not stopping. It’s not stopping!",
+   "Press here. Harder. Please.",
+   "I’m cold. Why am I cold?"
+  ],
+  "chest": [
+   "Don’t let me... go to sleep.",
+   "Can’t breathe... right.",
+   "It hurts... breathing in."
+  ],
+  "fading": [
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "Who are you? Are you one of them?",
+   "Is the bell still ringing? Or is that me?"
+  ],
+  "leg": [
+   "I’ll crawl. Just show me which way.",
+   "I felt it go. I felt the bone go.",
+   "Is it still there? I can’t look. Tell me."
+  ],
+  "plea": [
+   "Over here! By the gate!",
+   "I’ve children inside. Please.",
+   "Don’t leave me out here with them."
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Ah! No, go on. Go on!",
+   "Is it bad? Your face says it’s bad."
+  ],
+  "witness": [
+   "I don’t know what to do. What do I do?",
+   "Don’t you die. Don’t you dare die.",
+   "He’s hurt! Help me lift him!"
+  ]
+ },
+ "saltreach.crowd.saltreach_digger_woman": {
+  "after": [
+   "There’s others. Go. I’ll manage.",
+   "I’ll walk. Give me a minute.",
+   "You stopped for me. I’ll tell them."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "My arm. It won’t do what I tell it.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "My belly. Don’t move me. Don’t.",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "It’s soaking through.",
+   "There’s so much of it. Why is there so much?",
+   "Press here. Harder. Please."
+  ],
+  "chest": [
+   "There’s no... air. There’s no air.",
+   "It hurts... breathing in.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "There’s blood in my eyes. I can’t see.",
+   "Who are you? Are you one of them?",
+   "Where’s the gate? I was at the gate."
+  ],
+  "leg": [
+   "Don’t pull me. My leg. Don’t pull.",
+   "I felt it go. I felt the bone go.",
+   "Is it still there? I can’t look. Tell me."
+  ],
+  "plea": [
+   "Over here! By the gate!",
+   "Has anyone a bandage? Anyone?",
+   "Pilgrim! Here! Down here!"
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Keep talking. I don’t care what about.",
+   "Ah! No, go on. Go on!"
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "Get them inside! Get them inside!",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "saltreach.crowd.saltreach_watch_man": {
+  "after": [
+   "I thought that was it. I really did.",
+   "I’ll walk. Give me a minute.",
+   "You stopped for me. I’ll tell them."
+  ],
+  "arm": [
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "I can’t feel my fingers.",
+   "I can’t close my hand."
+  ],
+  "belly": [
+   "It burns. Right through, it burns.",
+   "My belly. Don’t move me. Don’t.",
+   "How bad? No. Don’t say it."
+  ],
+  "bleed": [
+   "Press here. Harder. Please.",
+   "There’s so much of it. Why is there so much?",
+   "It’s not stopping. It’s not stopping!"
+  ],
+  "chest": [
+   "Sit me up. Please... sit me up.",
+   "Can’t breathe... right.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s got so dark. Did the fire go out?",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "Who are you? Are you one of them?",
+   "There’s blood in my eyes. I can’t see."
+  ],
+  "leg": [
+   "Is it still there? I can’t look. Tell me.",
+   "I felt it go. I felt the bone go.",
+   "I can’t get up. I tried."
+  ],
+  "plea": [
+   "Please. Don’t walk past.",
+   "Pilgrim! Here! Down here!",
+   "Has anyone a bandage? Anyone?"
+  ],
+  "treated": [
+   "Hold my hand a moment. Just till it’s tied.",
+   "Ah! No, go on. Go on!",
+   "They’re close. Hurry. Please hurry."
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "Get them inside! Get them inside!",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "shadewell.crowd.shadewell_cook_woman": {
+  "after": [
+   "I’ll walk. Give me a minute.",
+   "You stopped for me. I’ll tell them.",
+   "I’ll not forget your face."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "My arm. It won’t do what I tell it.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick."
+  ],
+  "belly": [
+   "My belly. Don’t move me. Don’t.",
+   "I want to lie down. Let me lie down.",
+   "Water. Can I have water? Can I?"
+  ],
+  "bleed": [
+   "Press here. Harder. Please.",
+   "I can’t hold it shut. My hands keep slipping.",
+   "It’s not stopping. It’s not stopping!"
+  ],
+  "chest": [
+   "I can hear it... bubbling.",
+   "There’s no... air. There’s no air.",
+   "Sit me up. Please... sit me up."
+  ],
+  "fading": [
+   "Stay a bit. You needn’t do anything.",
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "Everything’s going round. Hold on to me.",
+   "There’s blood in my eyes. I can’t see."
+  ],
+  "leg": [
+   "I’ll crawl. Just show me which way.",
+   "I can’t run. They’re coming and I can’t run.",
+   "My leg won’t hold me."
+  ],
+  "plea": [
+   "Over here! By the gate!",
+   "Somebody! I’m still alive! Somebody!",
+   "Pilgrim! Here! Down here!"
+  ],
+  "treated": [
+   "They’re close. Hurry. Please hurry.",
+   "Is it bad? Your face says it’s bad.",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "There’s blood all over the gate!",
+   "Don’t you die. Don’t you dare die.",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "shadewell.crowd.shadewell_herder_man": {
+  "after": [
+   "I’ll walk. Give me a minute.",
+   "I can’t stop shaking. Is that normal?",
+   "I thought that was it. I really did."
+  ],
+  "arm": [
+   "That’s my working hand. That’s my working hand!",
+   "I can’t feel my fingers.",
+   "My arm. It won’t do what I tell it."
+  ],
+  "belly": [
+   "It burns. Right through, it burns.",
+   "I want to lie down. Let me lie down.",
+   "Water. Can I have water? Can I?"
+  ],
+  "bleed": [
+   "It’s soaking through.",
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "I’m cold. Why am I cold?"
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "Don’t let me... go to sleep.",
+   "I can hear it... bubbling."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s stopped hurting. That’s bad, isn’t it?",
+   "It’s got so dark. Did the fire go out?"
+  ],
+  "head": [
+   "Everything’s going round. Hold on to me.",
+   "Is the bell still ringing? Or is that me?",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "I felt it go. I felt the bone go.",
+   "My leg won’t hold me.",
+   "Is it still there? I can’t look. Tell me."
+  ],
+  "plea": [
+   "Over here! By the gate!",
+   "Please. Don’t walk past.",
+   "Somebody! I’m still alive! Somebody!"
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "Is it bad? Your face says it’s bad.",
+   "Hold my hand a moment. Just till it’s tied."
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "I don’t know what to do. What do I do?",
+   "She’s down! Someone fetch the healer!"
+  ]
+ },
+ "stillwater.crowd.stillwater_herder_man": {
+  "after": [
+   "I’ll not forget your face.",
+   "I thought that was it. I really did.",
+   "There’s others. Go. I’ll manage."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "Don’t touch it! Don’t... sorry. Do it. Quick.",
+   "I can’t feel my fingers."
+  ],
+  "belly": [
+   "I want to lie down. Let me lie down.",
+   "How bad? No. Don’t say it.",
+   "My belly. Don’t move me. Don’t."
+  ],
+  "bleed": [
+   "Press here. Harder. Please.",
+   "It’s not stopping. It’s not stopping!",
+   "I can’t hold it shut. My hands keep slipping."
+  ],
+  "chest": [
+   "I can hear it... bubbling.",
+   "Can’t breathe... right.",
+   "There’s no... air. There’s no air."
+  ],
+  "fading": [
+   "Stay a bit. You needn’t do anything.",
+   "I’m frightened. I didn’t think I’d be frightened.",
+   "It’s stopped hurting. That’s bad, isn’t it?"
+  ],
+  "head": [
+   "Who are you? Are you one of them?",
+   "There’s blood in my eyes. I can’t see.",
+   "Where’s the gate? I was at the gate."
+  ],
+  "leg": [
+   "I’ll crawl. Just show me which way.",
+   "Don’t pull me. My leg. Don’t pull.",
+   "My leg won’t hold me."
+  ],
+  "plea": [
+   "I don’t want to die at the gate.",
+   "I’ve children inside. Please.",
+   "Somebody! I’m still alive! Somebody!"
+  ],
+  "treated": [
+   "Ah! No, go on. Go on!",
+   "Hold my hand a moment. Just till it’s tied.",
+   "Keep talking. I don’t care what about."
+  ],
+  "witness": [
+   "Don’t you die. Don’t you dare die.",
+   "He’s hurt! Help me lift him!",
+   "There’s blood all over the gate!"
+  ]
+ },
+ "stillwater.crowd.stillwater_herder_woman": {
+  "after": [
+   "I’ll walk. Give me a minute.",
+   "I can’t stop shaking. Is that normal?",
+   "There’s others. Go. I’ll manage."
+  ],
+  "arm": [
+   "I can’t close my hand.",
+   "I can’t feel my fingers.",
+   "My arm. It won’t do what I tell it."
+  ],
+  "belly": [
+   "How bad? No. Don’t say it.",
+   "I want to lie down. Let me lie down.",
+   "It burns. Right through, it burns."
+  ],
+  "bleed": [
+   "Tie it. Tie it tight. I don’t care if it hurts.",
+   "It’s soaking through.",
+   "I’m cold. Why am I cold?"
+  ],
+  "chest": [
+   "Can’t breathe... right.",
+   "I can hear it... bubbling.",
+   "Don’t let me... go to sleep."
+  ],
+  "fading": [
+   "Tell them I was at the wall. I didn’t run.",
+   "It’s got so dark. Did the fire go out?",
+   "Stay a bit. You needn’t do anything."
+  ],
+  "head": [
+   "Where’s the gate? I was at the gate.",
+   "Everything’s going round. Hold on to me.",
+   "Who are you? Are you one of them?"
+  ],
+  "leg": [
+   "Is it still there? I can’t look. Tell me.",
+   "I can’t run. They’re coming and I can’t run.",
+   "I felt it go. I felt the bone go."
+  ],
+  "plea": [
+   "Please. Don’t walk past.",
+   "Has anyone a bandage? Anyone?",
+   "I’ve children inside. Please."
+  ],
+  "treated": [
+   "Keep talking. I don’t care what about.",
+   "They’re close. Hurry. Please hurry.",
+   "Hold my hand a moment. Just till it’s tied."
+  ],
+  "witness": [
+   "He’s hurt! Help me lift him!",
+   "I don’t know what to do. What do I do?",
+   "Get them inside! Get them inside!"
+  ]
+ }
+}
