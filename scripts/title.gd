@@ -550,7 +550,7 @@ func _vname() -> String:
 
 
 func _update_pressed() -> void:
-	if Updater.staged != "" or Updater.reinstall_ready != "":
+	if Updater.staged != "" or Updater.reinstall_ready != "" or Updater.mended:
 		Updater.restart()
 	elif Updater.can_reinstall:
 		_upd_btn.disabled = true
@@ -567,12 +567,15 @@ func _update_pressed() -> void:
 func _update_progress(done: int, total: int) -> void:
 	if is_instance_valid(_upd_text):
 		_upd_text.text = "Fetching... %d%%" % int(100.0 * done / maxi(total, 1))
+		_upd_text.visible = true   # missing game files fetched again show here too (Updater.mend_missing)
 
 
 func _update_done(ok: bool, message: String) -> void:
 	if not is_instance_valid(_upd_text):
 		return
 	_upd_text.text = message
+	_upd_text.visible = true
+	_upd_btn.visible = true
 	_upd_btn.disabled = false
 	if ok:
 		_upd_btn.text = "Restart now"

@@ -13,6 +13,9 @@ RUNNING
   Double-click Brelm.exe (Windows 10/11, 64-bit).
   If the screen stays black or the game will not start on an older graphics
   card, run "Brelm (compatibility mode).bat" instead.
+  Keep Brelm.pck and the parts folder beside the program: they are the game.
+  The game updates itself from the title screen; it needs to be in a folder
+  it may write to (your own folders, not Program Files).
 
 CONTROLS
   W A S D / arrows   walk

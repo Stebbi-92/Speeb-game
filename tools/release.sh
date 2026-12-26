@@ -4,11 +4,12 @@
 #   dist/Brelm-Windows.zip           Windows, unzip and play
 #   dist/Brelm-macOS.zip             macOS app
 #   dist/Brelm-Linux.zip             Linux and Steam Deck, unzip and play
-#   dist/Brelm-Windows-godot4.6-rtc1.pck  game data, fetched by the in-game updater
-#   dist/Brelm-macOS-godot4.6-rtc1.pck
-#   dist/Brelm-Linux-godot4.6-rtc1.pck
-#   dist/split/<OS>/                 the same data cut into a code pack and parts (tools/split_pack.py),
+#   dist/split/<OS>/                 the game's data cut into a code pack and parts (tools/split_pack.py),
 #                                    with their list: an update fetches only the parts that changed
+# On Windows and Linux the game is installed as it updates: the program, its code pack beside it as
+# Brelm.pck, and the parts in parts/ (scripts/updater.gd). No whole pack is published: an updater from
+# before 0.48 would start it with --main-pack, which Godot 4.6's release builds refuse; finding none, it
+# takes the whole zip instead, and so comes onto this layout.
 # Then, to publish (needs gh signed in):  tools/release.sh publish
 set -e
 cd "$(dirname "$0")/.."
@@ -36,6 +37,15 @@ if [ "$1" != "publish" ]; then
     python3 tools/split_pack.py split "dist/Brelm-$OS-$ENGINE.pck" "$OS" "dist/split/$OS"
   done
   rm -f parts.json
+  # Windows and Linux: the program with its code pack and parts beside it, as the updater keeps them
+  for B in "build Windows" "build-linux Linux"; do
+    set -- $B
+    rm -rf "$1/parts" && mkdir -p "$1/parts"
+    cp "dist/split/$2/Brelm-$2-$ENGINE-code.pck" "$1/Brelm.pck"
+    for F in dist/split/$2/*.pck; do
+      case "$F" in *-code.pck) ;; *) cp "$F" "$1/parts/";; esac
+    done
+  done
   python3 tools/package.py dist
   (cd tools/installer && makensis -V2 -DVERSION="$NUM" -DSRC="../../build" -DOUT="../../dist/Brelm-Setup.exe" brelm.nsi)
   ls -la dist
@@ -56,7 +66,7 @@ UPLOAD=()
 for OS in Windows macOS Linux; do
   M="dist/split/$OS/Brelm-$OS-$ENGINE-$LIST.json"
   OLD="dist/prev/Brelm-$OS-$ENGINE-$LIST.json"
-  [ -f "$OLD" ] || OLD="dist/prev/Brelm-$OS-$ENGINE-parts.json"
+  for L in parts2 parts; do [ -f "$OLD" ] || OLD="dist/prev/Brelm-$OS-$ENGINE-$L.json"; done
   mapfile -t KEEP < <(python3 tools/split_pack.py reuse "$M" "$OLD" "$PREV")
   UPLOAD+=("$M" "dist/split/$OS/Brelm-$OS-$ENGINE-code.pck")
   for F in dist/split/$OS/*.pck; do
@@ -72,5 +82,4 @@ fi
 gh release create "$TAG" --repo $REPO --target "${GITHUB_SHA:-main}" --prerelease --title "Brelm alpha $NUM" \
   --notes-file "$NOTES" \
   dist/Brelm-Setup.exe dist/Brelm-Windows.zip dist/Brelm-macOS.zip dist/Brelm-Linux.zip \
-  "dist/Brelm-Windows-$ENGINE.pck" "dist/Brelm-macOS-$ENGINE.pck" "dist/Brelm-Linux-$ENGINE.pck" \
   "${UPLOAD[@]}"
