@@ -55,7 +55,7 @@ When two sources disagree, the higher one stands and the lower one is corrected 
 | The year | The people’s year is four seasons; the Order’s long year is nine months of forty days and the Blink. In-game text never says a season is five days | Play time is compressed |
 | The Road Wardens | The Crossing’s patrols, raised two years ago by Captain Varro under the Order’s old Wardens’ charter, found by Brother Pell | The overhaul names “the Order’s patrols”; the Order itself is gone |
 | The plan’s example band | The overhaul plan’s “Salt Widows led by Ysolde Marr” is written as the Widows of the Gallows Road, led by Brenna Stook | Ysolde (the potter) and Marr (the Order’s founder) were taken |
-| Bible-only people | Dagny, Thessaly, Fenwick, Brother Quill, Mother Ruth, Ivar, the Hollow Man, Old Kolbeinn, Cook Marisol, Edda Mor, Sander and Sister Wend are canon but not yet in the game | They are named in the bible only |
+| Bible-only people | Dagny, Thessaly, Fenwick, Brother Quill, Ivar, the Hollow Man, Old Kolbeinn, Cook Marisol, Edda Mor, Sander and Sister Wend are canon but not yet in the game | They are named in the bible only |
 | Brelm’s last line | Journal 9.III ends mid-sentence: “There is nothing to do here and I am not”. It is the last thing he wrote | Settles Deep lore’s “he stopped” |
 | The Book of Speeb | The Church’s own eight chapters are its First Book, quoted never rewritten. The Order added Lanterns, Salt, The Road, Hearths, Ash and The Blink | The bible already quoted those books |
 
@@ -84,7 +84,7 @@ Who is where, and whether they are in the game today. New names from this expans
 | Hatch Post | Brann Hatch, Mira | — | — |
 | Wendel's Shed (the salt flats) | — | — | Wendel Brand, dead; Ottilie's brother, maker of the Lamp-Horse (approved 25 December) |
 | The near isles | Solveig, Ketil, Gaffer Brine, Nell Brine, Brother Osk | — | — |
-| The road and sea | Hob, Ronja Greywake | Fenwick, Ivar, Mother Ruth, the Hollow Man, Edda Mor, Sander | The 24 written bands’ leaders and members (the road ledger) |
+| The road and sea | Hob, Ronja Greywake, Mother Ruth (her ruin in the Dead Forest) | Fenwick, Ivar, the Hollow Man, Edda Mor, Sander | The 24 written bands’ leaders and members (the road ledger) |
 
 ## 5. Approved by Stefan (22 December)
 
