@@ -128,10 +128,20 @@ func brew(a: String, b: String) -> String:
 	var e: String = sh[0]
 	_learn(a, e)
 	_learn(b, e)
-	w.inv.add("brew_" + e, 2 if w.trades.is_("alchemist") else 1)
+	w.give([["brew_" + e, brew_yield()]])   # (a full pack leaves it on the ground, not in the air)
 	w.hud.notify("A draught of %s." % EFFECTS[e].name)
 	w.sfx("drink", -8, null, 0.8)
 	return e
+
+
+## Draughts a brew gives: two in an alchemist's hands.
+func brew_yield() -> int:
+	return 2 if w.trades.is_("alchemist") else 1
+
+
+## Bottles an ale's brew gives: one more in a cook's or an alchemist's hands.
+func ale_yield(id: String) -> int:
+	return int(ALES[id].n) + (1 if w.trades.is_("cook") or w.trades.is_("alchemist") else 0) if ALES.has(id) else 0
 
 
 func drink(id: String) -> bool:
@@ -165,8 +175,8 @@ func brew_ale(id: String) -> bool:
 		return false
 	for k in ALES[id].cost:
 		w.inv.take(k, int(ALES[id].cost[k]))
-	var n := int(ALES[id].n) + (1 if w.trades.is_("cook") or w.trades.is_("alchemist") else 0)
-	w.inv.add(id, n)
+	var n := ale_yield(id)
+	w.give([[id, n]])
 	w.hud.notify("%d bottles of %s." % [n, Items.iname(id)] if n > 1 else "A bottle of %s." % Items.iname(id))
 	w.sfx("drink", -10, null, 0.6)
 	return true
