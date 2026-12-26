@@ -300,6 +300,8 @@ A town teaches the fellowship its way of building the first time the roads about
 - **New frame pieces:** pitched roof (two back to back make a gabled roof), gable end, low wall, railing, post, and the iron fence in Defence.
 - **Fittings:** candle stand, Pawprint Stone (Speeb's pawprint in gold, makes a place snug), hanging lantern, chimney (smokes while a fire burns below), bell frame (rings at night when foes come within 40 paces), gargoyle, fountain and awning.
 - **Fittings learned from towns:** Cinderwick's chimney, the Lantern Well's hanging lantern, Mourner's Rest's bell frame, Gallowmere's gargoyle and Shadewell's awning come with that town's way. The rest open with the fires.
+- **Storeys:** floors, walls and roofs stack up to three storeys on a square. A floor may reach one square out from an upper storey as a balcony (on posts), and a roof may reach over a square beside a floor as a porch. The floor above a fire is its roof for snugness. The Yard Gate (first fire) opens a way through a yard's fence or palisade (Stefan, 25 December).
+- **Moving and built ground:** G while building, or Move a piece in the build menu, takes up a built piece and sets it down elsewhere for nothing; a chest keeps what is in it. Nothing rises on a base's floors or in its yard, and deadwood, stone and trees under a building are gone while it stands and come back if it is taken down.
 
 ### Smelting (0.43)
 

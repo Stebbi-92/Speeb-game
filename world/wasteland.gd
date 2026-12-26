@@ -3341,6 +3341,8 @@ func snug_fire(pid: int) -> bool:
 		var d: float = pc.pos.distance_to(at)
 		if d < SNUG_ROOF_R and WBuilder.acts(pc.kind) == "roof" or (pc.kind == "roof" and d < SNUG_ROOF_R):
 			roof = true
+		if pc.kind == "floor" and d < SNUG_ROOF_R and float(pc.pos.y) > at.y + 1.5:
+			roof = true   # the floor of the storey above is this one's roof (0.45)
 		if d < SNUG_WALL_R and (pc.kind in WALL_KINDS or WBuilder.acts(pc.kind) in WALL_KINDS):
 			walls += 1
 	var ok := roof and walls >= SNUG_WALLS
@@ -11253,6 +11255,20 @@ func _w_tier(pid: int, t: int, hp: float) -> void:
 
 func _rq_style(by: int, pid: int, s: String, paid = null) -> void:
 	builder._rq_style(by, pid, s, paid)
+
+
+func _rq_move(by: int, pid: int, p: Vector3, yaw: float) -> void:
+	builder._rq_move(by, pid, p, yaw)
+
+
+func _w_move(pid: int, p: Vector3, yaw: float) -> void:
+	builder._w_move(pid, p, yaw)
+	if ready_world:
+		autosave_soon(5.0)
+
+
+func _w_move_denied(pid: int) -> void:
+	builder._w_move_denied(pid)
 
 
 func _w_style(pid: int, s: String) -> void:

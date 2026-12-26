@@ -677,6 +677,9 @@ func _input(e: InputEvent) -> void:
 	elif e.is_action_pressed("swap_gun") and w.builder.active and _panel == null:
 		w.builder.next_style()
 		accept_event()
+	elif e.is_action_pressed("grenade") and w.builder.active and _panel == null:
+		w.builder.move_key()
+		accept_event()
 	elif _panel_name in ["talk", "meet"] and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9 \
 			and is_instance_valid(_talk_keys) and _talk_keys.is_inside_tree():
 		# Number keys choose what to say
@@ -1068,13 +1071,21 @@ func set_build_bar(k: String, sel: int) -> void:
 		_build_hint.text = ""
 		return
 	var pc: Dictionary = Items.PIECES[k]
+	if w.builder.moving >= 0:
+		_build_title.text = "Moving: %s" % pc.name
+		_build_hint.text = "[center][color=#8d877b][%s] set it down here    [%s] turn it    [%s] or [%s] put it back where it was[/color][/center]" % [Game.key_text("fire"), Game.key_text("reload"), Game.key_text("grenade"), Game.key_text("aim")]
+		return
+	if w.builder.pick_to_move:
+		_build_title.text = "Move a piece"
+		_build_hint.text = "[center][color=#8d877b]Aim at a piece you have built and press [%s] to take it up.    [%s] never mind[/color][/center]" % [Game.key_text("fire"), Game.key_text("aim")]
+		return
 	var prev: String = Items.PIECES[Items.PIECE_ORDER[w.builder.step(sel, -1)]].name
 	var next: String = Items.PIECES[Items.PIECE_ORDER[w.builder.step(sel, 1)]].name
 	var look := ""
 	if WBuildStyles.takes(k):
 		look = "    [%s] the look: %s" % [Game.key_text("swap_gun"), WBuildStyles.name_of(w.builder.style_for(k))]
 	_build_title.text = "%s" % pc.name if not WBuildStyles.takes(k) or w.builder.style_for(k) == "camp" else "%s, %s" % [pc.name, WBuildStyles.name_of(w.builder.style_for(k))]
-	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a wall or floor: build it up to stone, then iron%s[/color][/center]" % [cost_bb(w.skills.cost(pc.cost)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), look]
+	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a wall or floor: build it up to stone, then iron    [%s] move a piece%s[/color][/center]" % [cost_bb(w.skills.cost(pc.cost)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), Game.key_text("grenade"), look]
 
 
 # ------------------------------------------------------------------ the pack, and making things
@@ -5773,6 +5784,21 @@ func _draw_build_guide() -> void:
 		side.add_child(_style_box(chosen))
 	if chosen in WBuilder.UPGRADES:
 		side.add_child(_upgrade_box(chosen))
+	side.add_child(_move_button())
+
+
+## Under the build guide's side: Move, to take up a piece already built and set it down elsewhere, for nothing.
+func _move_button() -> Control:
+	var b := _btn("Move a piece", func():
+		close_all()
+		if not w.builder.active:
+			w.builder.toggle()
+			w.player.set_armed(false)
+		w.builder.cancel_move()
+		w.builder.pick_to_move = true
+		w.builder._hint(), UiKit.LABEL, PALE)
+	b.tooltip_text = "Take up a piece you have built and set it down somewhere else, for nothing. A chest keeps what is in it. While building, [%s] on a piece does the same." % Game.key_text("grenade")
+	return b
 
 
 ## Under a frame piece in the build guide: the look it will be built in, with the ways learned to step through

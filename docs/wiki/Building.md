@@ -4,6 +4,8 @@ _This page is made from the game's own data by `tools/wiki.gd`. Edit the game, n
 
 Press **B** to build. Scroll to choose a piece, left click to place it, **R** to turn it, right click to take a built piece down (you get most of it back). A campfire makes a base: chests within it are used when you make or build there.
 
+Floors, walls and roofs stack up to three storeys: aim at the floor you stand on and the piece goes on that storey. A floor may reach one square out from an upper storey as a balcony, and a roof may reach over a square beside a floor as a porch. Press **G** on a built piece (or **Move a piece** in the build menu) to take it up and set it down elsewhere for nothing; a chest keeps what is in it. Nothing rises on a base's floors or in its yard, and deadwood, stone and trees under a building are gone while it stands.
+
 While building, the pack key (**I**) opens the pieces to pick from. Rain and snow stop under a roof, and a sealed base keeps a storm's haze out.
 
 ## What opens when
@@ -15,7 +17,7 @@ New to a camp, planters, coops or waystones? A tale walks you through each, step
 | Opens with | Pieces |
 |---|---|
 | The start | Campfire, Torch, Bedroll, Storage Chest, Workbench, Floor, Timber Wall, Doorway, Door, Roof, Spike Barricade, Pitched Roof, Gable End, Low Wall |
-| Light the first fire | Cooking Station, Canvas Tent, Barrel, Window Wall, Stairs, Stone Wall, Table, Chair, Rug, Railing, Post, Candle Stand, Pawprint Stone |
+| Light the first fire | Cooking Station, Canvas Tent, Barrel, Window Wall, Stairs, Stone Wall, Table, Chair, Rug, Railing, Post, Candle Stand, Pawprint Stone, Yard Gate |
 | Light the second fire | Bed, Shelf, Oil Lamp, Standing Lamp, Iron Stove, Palisade, Iron Brazier, Strongbox, Watchtower, Iron Fence |
 | Light the third fire | Planter Box, Curing Rack, Coop, Feather Bedroll, Anvil, Fellowship Banner, Iron-bound Barricade, Keepsake Shelf, Fountain |
 | Light the fourth fire | Waystone, Tar Lamp-post |
@@ -147,6 +149,7 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Palisade** | 12 Deadwood | 650 | Sharpened logs on a floor's edge. Tougher than a wall. |
 | **Iron-bound Barricade** | 8 Deadwood, 3 Red Iron, 2 Scrap Iron | 1100 | Stakes bound in red iron, on a floor's edge. Tougher than a palisade, and it cuts what presses on it. |
 | **Watchtower** | 20 Deadwood, 6 Stone, 2 Scrap Iron | 700 | A lookout on stilts. Foes within 60 paces of it show through walls to anyone near its foot. |
+| **Yard Gate** | 5 Deadwood, 1 Scrap Iron | 260 | A braced timber gate on a floor's or the ground's edge, for a way through a yard's palisade or fence. It opens and shuts like a door. |
 | **Iron Fence** | 4 Scrap Iron, 2 Stone | 500 | Iron railings on a stone kerb, on a floor's edge. You can see and shoot through it. |
 | **Dome-steel Barricade** | 3 Dome Steel, 6 Scrap Iron, 4 Stone | 2000 | Curved dome plate on a floor's edge. Nearly twice an iron-bound barricade, and it cuts what presses on it. Seventh fire. |
 

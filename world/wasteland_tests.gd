@@ -19554,3 +19554,133 @@ func debug_builtground() -> void:
 	var back: bool = nd.node.visible and not woodcut.cleared(tk, ti)
 	print("BUILTGROUND node_gone=%s tree_gone=%s rose=%d on_floor=%d back=%s" % [node_gone, tree_gone, rose, on_floor, back])
 	get_tree().quit()
+
+
+## Storeys (0.45): a house three storeys high on one square, with a balcony and a porch roof, built as a pilgrim
+## would aim; what is drawn for it (for its cost in draw calls); and through a save. Then a piece moved.
+func debug_storeys() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	flags["most_lit"] = 4
+	var g := WBuilder.GRID
+	var b: WBuilder = builder
+	var f: Vector3 = -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var c0: Vector3 = player.global_position + f * 14.0
+	var ci := floori(c0.x / g)
+	var cj := floori(c0.z / g)
+	var base: float = b._cell_base(ci, cj)
+	var mid := func(i: int, j: int, y: float) -> Vector3: return Vector3((i + 0.5) * g, y, (j + 0.5) * g)
+	var n0: int = pieces.size()
+	# Three floors, each a storey over the last, as the aim on each finds it
+	var heights: Array = []
+	for s in 3:
+		var y: float = b._deck_height("floor", ci, cj, base, base + s * 3.0 + 0.2)
+		heights.append(y)
+		b._rq_build(1, "floor", mid.call(ci, cj, y), 0.0)
+		await get_tree().process_frame
+	var stacked: bool = heights == [base, base + 3.0, base + 6.0] and b._floor_tops(ci, cj).size() == 3
+	var capped: bool = b._deck_height("floor", ci, cj, base, base + 9.0) == INF   # three is the most
+	# Walls about each storey: the aim on that storey's floor picks it
+	var edges := [[Vector3((ci + 0.5) * g, 0, cj * g), 0.0], [Vector3((ci + 0.5) * g, 0, (cj + 1) * g), 0.0],
+		[Vector3(ci * g, 0, (cj + 0.5) * g), PI * 0.5], [Vector3((ci + 1) * g, 0, (cj + 0.5) * g), PI * 0.5]]
+	var walls := 0
+	for s in 3:
+		for e in edges:
+			var at: float = b._edge_base(e[0], base + s * 3.0 + 1.0)
+			var before: int = pieces.size()
+			b._rq_build(1, "doorway" if s == 0 and e == edges[0] else ("window" if s > 0 and e == edges[1] else "wall"), Vector3(e[0].x, at, e[0].z), e[1])
+			await get_tree().process_frame
+			if pieces.size() == before + 1 and absf(at - (base + s * 3.0)) < 0.01:
+				walls += 1
+	# A pitched roof over the top storey: the deck aimed at a storey already held is passed over
+	var ry: float = b._deck_height("slope", ci, cj, base, base + 3.0)
+	b._rq_build(1, "slope", mid.call(ci, cj, base + 9.0), 0.0)
+	await get_tree().process_frame
+	var roofed: bool = ry == base + 9.0 and b._occupied("roof:%d:%d" % [ci, cj], base + 9.0)
+	# A balcony one square out from the second storey, with a railing, and a porch roof over the door
+	var by: float = b._deck_height("floor", ci + 1, cj, b._cell_base(ci + 1, cj), base + 3.2)
+	b._rq_build(1, "floor", mid.call(ci + 1, cj, by), 0.0)
+	b._rq_build(1, "railing", Vector3((ci + 2) * g, by, (cj + 0.5) * g), PI * 0.5)
+	var py: float = b._deck_height("roof", ci, cj - 1, b._cell_base(ci, cj - 1), base + 3.0)
+	b._rq_build(1, "roof", mid.call(ci, cj - 1, py), 0.0)
+	await get_tree().process_frame
+	var balcony: bool = absf(by - (base + 3.0)) < 0.01 and absf(py - (base + 3.0)) < 0.01
+	# The upper storeys stand on what is under them: no footings, no posts
+	var footed := 0
+	var upper_ok := 0
+	for pid in pieces:
+		var pc: Dictionary = pieces[pid]
+		if pc.kind in ["floor", "wall", "window", "doorway"] and float(pc.pos.y) > base + 2.0 and floori(pc.pos.x / g) <= ci:   # (the balcony stands on posts)
+			upper_ok += 1
+			if pc.node.get_meta("footed", true):
+				footed += 1
+	# A fire on the ground floor, the floor above for its roof, is snug
+	b._rq_build(1, "campfire", mid.call(ci, cj, base + 0.15), 0.0)
+	await get_tree().process_frame
+	var fire := -1
+	for pid in pieces:
+		if pieces[pid].kind == "campfire":
+			fire = pid
+	_w_fuel(fire, world_hours() + 10.0)
+	_snug.clear()
+	var snug: bool = snug_fire(fire)
+	# What it costs to draw: each mesh surface is a draw call (before shadows)
+	var draws := 0
+	var meshes := 0
+	for pid in pieces:
+		for mi in pieces[pid].node.find_children("*", "MeshInstance3D", true, false):
+			if (mi as MeshInstance3D).mesh and (mi as MeshInstance3D).is_visible_in_tree():
+				meshes += 1
+				draws += (mi as MeshInstance3D).mesh.get_surface_count()
+	var built: int = pieces.size() - n0
+	# Through a save
+	var d: Dictionary = world_data()
+	var before_s := {}
+	for pid in pieces:
+		before_s[pid] = [pieces[pid].kind, snappedf(float(pieces[pid].pos.y), 0.01), pieces[pid].key]
+	for pid in pieces.keys():
+		b._w_piece_gone(pid)
+	await get_tree().process_frame
+	for pid in d.pieces:
+		var p: Array = d.pieces[pid]
+		b._w_piece(int(pid), p[0], p[1], p[2], p[3], str(p[5].get("style", "camp")))
+	var saved := pieces.size() == before_s.size()
+	for pid in before_s:
+		saved = saved and pieces.has(pid) and [pieces[pid].kind, snappedf(float(pieces[pid].pos.y), 0.01), pieces[pid].key] == before_s[pid]
+	# Move: take up the railing and set it on the balcony's far side; a chest moved keeps what is in it
+	var rail := -1
+	for pid in pieces:
+		if pieces[pid].kind == "railing":
+			rail = pid
+	b._rq_build(1, "chest", mid.call(ci + 3, cj + 3, terrain.height_at((ci + 3.5) * g, (cj + 3.5) * g)), 0.0)
+	await get_tree().process_frame
+	var chest := -1
+	for pid in pieces:
+		if pieces[pid].kind == "chest":
+			chest = pid
+	containers["p%d" % chest] = [["wood", 7]]
+	b._rq_move(1, rail, Vector3((ci + 1.5) * g, by, (cj + 1) * g), 0.0)
+	var to: Vector3 = mid.call(ci + 5, cj + 3, terrain.height_at((ci + 5.5) * g, (cj + 3.5) * g))
+	b._rq_move(1, chest, to, 1.0)
+	await get_tree().process_frame
+	var moved: bool = pieces[rail].pos.distance_to(Vector3((ci + 1.5) * g, by, (cj + 1) * g)) < 0.01 and pieces[rail].key == b.key_of("railing", pieces[rail].pos, 0.0) \
+		and pieces[chest].pos.distance_to(to) < 0.01 and pieces[chest].node.global_position.distance_to(to) < 0.01 and containers.has("p%d" % chest)
+	# and not onto a place already held: a wall onto the storey's other wall
+	var w0 := -1
+	var w1 := -1
+	for pid in pieces:
+		if pieces[pid].kind == "wall" and absf(float(pieces[pid].pos.y) - base) < 0.01:
+			if w0 < 0:
+				w0 = pid
+			elif w1 < 0:
+				w1 = pid
+	var keep: Vector3 = pieces[w0].pos
+	b._rq_move(1, w0, pieces[w1].pos, float(pieces[w1].yaw))
+	await get_tree().process_frame
+	var held: bool = pieces[w0].pos == keep
+	print("STOREYS stacked=%s capped=%s walls=%d/12 roofed=%s balcony=%s upper=%d footed=%d snug=%s saved=%s moved=%s held=%s" % [stacked, capped, walls, roofed, balcony, upper_ok, footed, snug, saved, moved, held])
+	print("STOREYS draw: %d pieces, %d meshes, %d surfaces" % [built, meshes, draws])
+	get_tree().quit()

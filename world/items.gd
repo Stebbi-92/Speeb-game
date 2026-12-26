@@ -449,12 +449,13 @@ const PIECES := {
 	"gargoyle": {"name": "Gargoyle", "group": "Fittings", "cost": {"stone": 8, "obsidian": 1}, "hp": 300.0, "text": "A stone watcher for a roof's edge, carved in Gallowmere's dark way."},
 	"fountain": {"name": "Fountain", "group": "Fittings", "cost": {"stone": 14, "scrap": 2}, "hp": 600.0, "text": "Water in a round stone basin. Makes a place snug."},
 	"awning": {"name": "Awning", "group": "Fittings", "cost": {"cloth": 4, "wood": 3}, "hp": 150.0, "text": "Striped cloth on two poles, as over Shadewell's doors. What stands under it keeps out of the rain and the sun."},
+	"gate": {"name": "Yard Gate", "group": "Defence", "cost": {"wood": 5, "scrap": 1}, "hp": 260.0, "text": "A braced timber gate on a floor's or the ground's edge, for a way through a yard's palisade or fence. It opens and shuts like a door."},
 	"iron_fence": {"name": "Iron Fence", "group": "Defence", "cost": {"scrap": 4, "stone": 2}, "hp": 500.0, "text": "Iron railings on a stone kerb, on a floor's edge. You can see and shoot through it."},
 }
 const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "bench", "armoury", "anvil", "furnace", "planter", "rack", "coop", "featherbed", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall",
 	"floor", "wall", "window", "doorway", "door", "roof", "stairs", "stonewall", "spikes", "palisade", "barricade", "watchtower",
 	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "keepsake_shelf", "banner", "lens_lamp", "dome_barricade", "far_hearth", "pelt_bed",
-	"slope", "gable", "half_wall", "railing", "pillar", "iron_fence",
+	"slope", "gable", "half_wall", "railing", "pillar", "iron_fence", "gate",
 	"candles", "paw_stone", "lantern", "chimney", "bell", "gargoyle", "fountain", "awning"]
 const GROUPS := ["Camp", "Frame", "Home", "Fittings", "Defence"]
 
