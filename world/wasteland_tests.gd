@@ -721,48 +721,6 @@ func debug_flameshot() -> void:
 	get_tree().quit()
 
 
-## Testing aid (with a screen; run with --fixed-fps 60): pictures of the flamethrower's stream at dusk, as
-## seen down it and from the side, and of the dark after it is put away for another gun.
-func debug_flamestream() -> void:
-	# Not drawn while the world is made and waited on (no GPU particles here; --fixed-fps keeps waits in step)
-	RenderingServer.render_loop_enabled = false
-	while not ready_world:
-		await get_tree().create_timer(1.0).timeout
-	clock = 21.0
-	_apply_time(true)
-	var wpn: Arms = player.weapon
-	arms.owned.append("flamer")
-	arms.primary = "flamer"
-	rearm()
-	await _debug_home()
-	wpn.draw_gun(0)
-	player.pitch = -0.08
-	await get_tree().create_timer(1.0).timeout
-	var out := []
-	for k in 14:
-		wpn._cool = 0.0
-		wpn._try_fire()
-		if k == 9:
-			RenderingServer.render_loop_enabled = true
-		await get_tree().process_frame
-		for j in 3:
-			await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("user://stream_fp.png")
-	out.append(ProjectSettings.globalize_path("user://stream_fp.png"))
-	RenderingServer.render_loop_enabled = false
-	wpn.draw_gun(1)
-	await get_tree().create_timer(1.5).timeout
-	RenderingServer.render_loop_enabled = true
-	for j in 5:
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("user://stream_after.png")
-	out.append(ProjectSettings.globalize_path("user://stream_after.png"))
-	print("FLAMESTREAM %s light=%.2f" % [out, wpn._flash.light_energy])
-	get_tree().quit()
-
-
 ## Testing aid: the warm-up makes no sound, leaves nothing lit, and puts the muzzle flash away again.
 func debug_warmup() -> void:
 	while not ready_world:
