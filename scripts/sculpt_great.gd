@@ -26,8 +26,9 @@ class_name SculptGreat
 ##   hnykur   The Nykur, and hwild, the wild horse: horses on bones of their own (see horse()).
 ##   kkulsh   The Kulshedra: six limbs, four splayed as a lizard's and two great wings; she weaves as she stalks
 ##            and glides in over open ground (see kulshedra()).
+##   esack    The Ember Sack: an oil-taster swollen to a bag of fire, on three stubby legs (see sack()).
 
-const KEYS := ["aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh"]
+const KEYS := ["aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh", "esack"]
 
 
 static func has(k: String) -> bool:
@@ -43,6 +44,7 @@ static func data(k: String) -> Dictionary:
 		"ddraugr": return draugr()
 		"hnykur", "hwild": return horse(k)
 		"kkulsh": return kulshedra()
+		"esack": return sack()
 	return {}
 
 
@@ -55,6 +57,7 @@ static func pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, add: Dic
 		"ddraugr": return draugr_pose(ph_, g, rot, add, hands)
 		"hnykur", "hwild": return horse_pose(d, ph_, g, rot, add)
 		"kkulsh": return kulsh_pose(ph_, g, rot, add)
+		"esack": return sack_pose(ph_, g, rot, add)
 	return []
 
 
@@ -1126,3 +1129,122 @@ static func kulsh_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) 
 	for t in 4:
 		rot[tw[t]] = Vector3((.12 if g == "glide" else .02) * (1.0 if t == 0 else .3), tk * sin(a - t * 1.1 - .8), 0)
 	return feet
+
+
+## The Ember Sack (bible: "A swollen bag of fire that bursts when it reaches you or dies ... The beacons'
+## oil-tasters, who drank a drop of every batch to prove it pure. They drank of the last batch, which was
+## poisoned ... Tell: it sloshes"): what was a man swollen to a bag of burning oil, the skin stretched thin and
+## split, the fire showing through every crack and through the thinnest places as through a lantern's horn. What
+## is left of him sits on top: a small head sunk into the swell, mouth slack and running with oil, and two
+## withered arms; the taster's cup still hangs on its cord at his throat, his apron stretched over the belly. It
+## goes on three stubby legs, one and then the next, rolling over each in turn, the oil sloshing after.
+static func sack() -> Dictionary:
+	var B := [["body", "", Vector3(0, .4, 0)], ["sack", "body", Vector3(0, .5, 0)], ["neck", "sack", Vector3(0, 1.05, .18)],
+		["head", "neck", Vector3(0, 1.13, .22)], ["jaw", "head", Vector3(0, 1.08, .28)]]
+	var C := []
+	var S := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	var slab := func(b: String, a: Vector3, e: Vector3, side: Vector3, w: float, t: float, taper: float, m: int) -> void:
+		S.append([b, a, e, side, w, t, taper, m])
+	# the swell: a great round belly, heavier at the bottom, lumped where the oil has pooled
+	cap.call("sack", Vector3(0, .58, 0), Vector3(0, .72, .02), .42, .38)
+	for p in [[Vector3(.2, .5, .15), .2], [Vector3(-.22, .55, -.1), .22], [Vector3(.05, .45, -.25), .2], [Vector3(-.12, .78, .2), .17], [Vector3(.18, .8, -.12), .16]]:
+		cap.call("sack", p[0], p[0], p[1], p[1])
+	# where the skin is thinnest, the fire shows through: patches of light under the hide
+	for p in [Vector3(.3, .62, .22), Vector3(-.36, .5, .05), Vector3(.1, .42, .36), Vector3(-.15, .74, -.3), Vector3(.33, .75, -.12), Vector3(-.05, .35, -.34)]:
+		cap.call("sack", p, p * 1.02, .07, .06, 3, true)
+	# the apron, stretched across the belly, its strings cutting in
+	for i in 5:   # (laid over the swell's front as cloth would lie)
+		var x := -.16 + i * .08
+		var zt := sqrt(maxf(0.0, .44 * .44 - x * x - .2 * .2)) - .04
+		var zb := sqrt(maxf(0.0, .46 * .46 - x * x * 1.1 - .12 * .12)) - .02
+		cap.call("sack", Vector3(x * .9, .86, zt), Vector3(x, .52 - .03 * fposmod(i * .7, 1.0), zb), .05, .045, 9)
+	cap.call("sack", Vector3(-.36, .86, .1), Vector3(.36, .86, .1), .016, .016, 4, true)
+	# what is left on top: shoulders sunk into the swell, a small head, the mouth running with oil
+	cap.call("sack", Vector3(-.18, .95, .05), Vector3(.18, .95, .05), .1, .1)
+	cap.call("neck", Vector3(0, 1.0, 0.16), Vector3(0, 1.1, 0.2), .07, .06)
+	cap.call("head", Vector3(0, 1.15, 0.21), Vector3(0, 1.17, 0.24), .1, .095)
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .032, 1.17, 0.322), Vector3(s * .032, 1.17, 0.322), .02, .02, 2, true)
+		cap.call("head", Vector3(s * .032, 1.17, 0.336), Vector3(s * .032, 1.17, 0.336), .011, .011, 3, true)   # the fire behind its eyes
+	cap.call("jaw", Vector3(0, 1.1, 0.27), Vector3(0, 1.07, 0.3), .045, .035)
+	cap.call("jaw", Vector3(0, 1.095, 0.322), Vector3(0, 1.09, 0.325), .022, .018, 3, true)   # its mouth, lit from within
+	for i in 3:   # oil running from it
+		var x := -.02 + i * .02
+		cap.call("jaw", Vector3(x, 1.07, 0.31), Vector3(x * 1.5, .9 - i * .04, .3 + i * .01), .012, .005, 2)
+	# the taster's cup on its cord
+	cap.call("neck", Vector3(-.06, 1.05, 0.24), Vector3(0, 0.93, 0.42), .006, .006, 4, true)
+	cap.call("neck", Vector3(.06, 1.05, 0.24), Vector3(0, 0.93, 0.42), .006, .006, 4, true)
+	cap.call("neck", Vector3(0, 0.92, 0.43), Vector3(0, 0.87, 0.44), .04, .03, 8, true)
+	# two withered arms, too small for the body now, hands curled before it
+	for s in [-1.0, 1.0]:
+		var Sd := "L" if s < 0 else "R"
+		var sh := Vector3(s * .26, .92, .08)
+		B.append(["arm" + Sd, "sack", sh])
+		cap.call("arm" + Sd, sh, sh + Vector3(s * .12, -.22, .12), .045, .035)
+		cap.call("arm" + Sd, sh + Vector3(s * .12, -.22, .12), sh + Vector3(s * .06, -.32, .3), .035, .025)
+		for t in 3:
+			var h := sh + Vector3(s * .06, -.32, .3)
+			cap.call("arm" + Sd, h, h + Vector3(s * (t - 1) * .015, -.04, .04), .01, .006, 0)
+	# three stubby legs: two before and one behind, thick and short, swollen at the knee, black at the feet
+	var legs := []
+	var off := []
+	var at3 := [Vector3(-.24, 0, .16), Vector3(.24, 0, .16), Vector3(0, 0, -.28)]
+	for li in 3:
+		var p: Vector3 = at3[li]
+		var Sd: String = ["L", "R", "B"][li]
+		var dirv := Vector3(p.x, 0, p.z).normalized()
+		var hip := Vector3(p.x * .55, .36, p.z * .55)
+		var knee := hip.lerp(p, .6) + Vector3(0, .02, 0) + dirv * .06
+		var ank := Vector3(p.x, .08, p.z)
+		var toe := Vector3(p.x, .02, p.z) + dirv * .07
+		B.append(["thigh" + Sd, "body", hip])
+		B.append(["shin" + Sd, "thigh" + Sd, knee])
+		B.append(["foot" + Sd, "shin" + Sd, ank])
+		cap.call("thigh" + Sd, hip, knee, .11, .09)
+		cap.call("shin" + Sd, knee, knee, .085, .085)
+		cap.call("shin" + Sd, knee, ank, .08, .06)
+		cap.call("foot" + Sd, ank, toe, .065, .05, 2)   # the feet black with oil
+		legs.append({"chain": ["thigh" + Sd, "shin" + Sd, "foot" + Sd], "home": Vector2(toe.x, toe.z), "up": ank - toe,
+			"pole": dirv + Vector3(0, .5, 0), "lift": .1, "end": toe})
+	var tri := [0.0, 1.0 / 3.0, 2.0 / 3.0]   # one leg and then the next
+	return {"key": "esack", "warn": Color("e0762e"), "hide": Color(1.6, 1.15, .85), "heat": .5, "cloth": Color(.7, .6, .5), "grain": 1.0,
+		"cell": .018, "k": .035, "sigma": .025, "bones": B, "caps": C, "slabs": S, "legs": legs, "tall": 1.2, "run_at": 9.0,
+		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.0, "duty": .7, "off": tri},
+			"walk": {"v": 1.0, "f": 1.1, "duty": .7, "off": tri},
+			"run": {"v": 2.4, "f": 1.6, "duty": .6, "off": tri},
+			"strike": {"v": 0.0, "f": 1.0, "duty": 1.0, "off": [0, 0, 0]}}}
+
+
+## It rolls over each leg in turn, and the oil in it sloshes after: the swell lags behind the body and swings on.
+static func sack_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	var sm := SculptForm._sm
+	match g:
+		"stand":
+			# a slow heave; now and then the oil turns over in it (the tell: it sloshes)
+			var slosh: float = sm.call(.55, .62, ph_) * (1.0 - sm.call(.62, .95, ph_))
+			add["body"] = Vector3(0, .008 * sin(a * 2.0), 0)
+			rot["sack"] = Vector3(.06 * slosh * sin(ph_ * 40.0), 0, .1 * slosh * sin(ph_ * 31.0))
+			add["sack"] = Vector3(0, .015 * sin(a * 2.0), 0)
+			rot["head"] = Vector3(.1, .3 * sin(a), .1)
+		"walk", "run":
+			var k := 1.0 if g == "walk" else 1.5
+			# three beats a stride: it rolls toward the leg that is down, and the swell swings on after
+			var r := Vector2(cos(a), sin(a))   # where its weight lies, going round the three feet
+			add["body"] = Vector3(0, -.02 * absf(sin(a * 1.5)) * k, 0)
+			rot["body"] = Vector3(.06 * r.x * k, 0, .08 * r.y * k)
+			rot["sack"] = Vector3(.1 * cos(a - 1.1) * k, .06 * sin(a) * k, .14 * sin(a - 1.1) * k)
+			add["sack"] = Vector3(0, .03 * sin(a * 3.0 - 1.0) * k, 0)
+			rot["head"] = Vector3(.15, -.15 * sin(a) * k, -.1 * sin(a) * k)
+		"strike":
+			# it swells up on its legs and leans into you
+			var up: float = sm.call(0.0, .5, ph_) * (1.0 - sm.call(.8, 1.0, ph_))
+			add["body"] = Vector3(0, .06 * up, .05 * up)
+			rot["sack"] = Vector3(.25 * up, 0, .05 * sin(ph_ * 50.0) * up)
+			rot["head"] = Vector3(-.3 * up, 0, 0)
+			rot["jaw"] = Vector3(.5 * up, 0, 0)
+	for s in ["L", "R"]:
+		rot["arm" + s] = Vector3(.1 * sin(a + (0.0 if s == "L" else 1.5)), 0, 0)
+	return []
