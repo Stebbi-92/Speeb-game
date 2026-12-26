@@ -20230,8 +20230,10 @@ func debug_cigphys() -> void:
 	c.drew.connect(nic.on_draw)
 	var heat1 := c._heat
 	var col_hot: Color = c._ember_mat.emission
-	await get_tree().create_timer(5.0).timeout
-	var rush := nic.rush
+	var rush := 0.0   # its peak, as the habit's is taken below
+	for i in 50:
+		await get_tree().create_timer(0.1).timeout
+		rush = maxf(rush, nic.rush)
 	var rose := nic.blood > b0 + 0.3
 	await get_tree().create_timer(4.0).timeout
 	var dulled := c._heat < heat1 * 0.6
