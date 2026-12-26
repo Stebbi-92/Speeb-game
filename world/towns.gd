@@ -83,6 +83,7 @@ func talk_options(pid: String) -> Array:
 		if cost > 0:
 			out.append(["See to my guns. (%d salt)" % cost, func(): return care(k)])
 	if role == "healer":
+		w.wounds.healer_met()
 		out.append(["Tend me. (%d salt)" % TEND_COST, func(): return tend()])
 		if w.scars and w.scars.wound_count() > 0:
 			out.append(["Treat my wounds: %s. (%d salt)" % [w.scars.describe(), w.scars.treat_cost()], func(): return w.scars.treat()])
@@ -272,6 +273,7 @@ func tend() -> String:
 	w.inv.take("salt", TEND_COST)
 	w.player.health = w.player.max_health
 	w.hud.set_health(1.0, true)
+	w.wounds.clear()   # what bleeds is closed and what is broken is set
 	w.rest = minf(100.0, w.rest + TEND_REST)
 	if w.dread:
 		w.dread.level = 0.0

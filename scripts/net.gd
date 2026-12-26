@@ -749,7 +749,7 @@ func _call_req(s: int, method: String, args: Array) -> void:
 const CALL_PREFIXES := ["_rq_", "_w_", "_drop", "_sworn", "_part_", "_final", "_broken"]
 ## Shared doings that only ever come from the host. A joiner asking for one (a changed or hostile copy of
 ## the game) is refused, so it cannot replace the world, change its rules, end it, or hand out goods.
-const HOST_ONLY := ["_w_flock", "_w_snapshot", "_w_snap_part", "_w_rules", "_w_ending", "_w_end_votes", "_w_give", "_w_gift", "_w_parried", "_w_brand_towns", "_w_births_all", "_w_child_born", "_w_child_named", "_w_wanted_all", "_w_wanted_news", "_w_wanted_paid", "_w_fest_all", "_w_fest_kept", "_w_fest_won", "_w_bowl_vigil", "_w_bowl_end", "_w_bowl_taken", "_w_bowl_warden", "_w_bowl_breath", "_w_trial", "_w_house_gutter", "_w_house_wreck", "_w_letter", "_w_ruin_event", "_w_ruin_event_end", "_w_plea", "_w_plea_kept", "_w_after", "_w_event_step",
+const HOST_ONLY := ["_w_treated", "_w_treat_ok", "_w_flock", "_w_snapshot", "_w_snap_part", "_w_rules", "_w_ending", "_w_end_votes", "_w_give", "_w_gift", "_w_parried", "_w_brand_towns", "_w_births_all", "_w_child_born", "_w_child_named", "_w_wanted_all", "_w_wanted_news", "_w_wanted_paid", "_w_fest_all", "_w_fest_kept", "_w_fest_won", "_w_bowl_vigil", "_w_bowl_end", "_w_bowl_taken", "_w_bowl_warden", "_w_bowl_breath", "_w_trial", "_w_house_gutter", "_w_house_wreck", "_w_letter", "_w_ruin_event", "_w_ruin_event_end", "_w_plea", "_w_plea_kept", "_w_after", "_w_event_step",
 	"_w_clock", "_w_nightfall", "_w_dawn", "_w_squads", "_w_vigil_end", "_w_vigil_wave", "_w_weather", "_w_wind", "_w_great", "_w_great_spoils", "_w_raid", "_w_node", "_w_rare_wake", "_w_lair_wake", "_w_beasts", "_w_beast_gone", "_w_settler", "_w_settler_paid", "_w_settler_favour", "_w_house", "_w_vault_done"]
 ## (The second row: the world's own turning, which only the host's watch ever says: the clock, night and
 ## dawn, the weather, raids and the great raid, vigils, beasts, nodes, settlers, lamp-houses, vaults. A
@@ -916,15 +916,15 @@ func _fx(s: int, kind: String, a: Vector3, b: Vector3) -> void:
 		lvl.net_fx(multiplayer.get_remote_sender_id(), kind, a, b)
 
 
-func hurt(id: int, amount: float, from: Vector3) -> void:
-	_hurt.rpc_id(id, seq, amount, from)
+func hurt(id: int, amount: float, from: Vector3, how := "") -> void:
+	_hurt.rpc_id(id, seq, amount, from, how)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _hurt(s: int, amount: float, from: Vector3) -> void:
+func _hurt(s: int, amount: float, from: Vector3, how := "") -> void:
 	var lvl = _here(s)
 	if lvl:
-		lvl.damage_player(amount, from)
+		lvl.damage_player(amount, from, how)
 
 
 func downed(on: bool) -> void:

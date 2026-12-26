@@ -1407,7 +1407,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 		if dist < reach:
 			_attack_cd = 1.4
 			level.sfx("bite", -2, global_position)
-			level.hurt_target(p, spec.bite * 1.8, global_position)
+			level.hurt_target(p, spec.bite * 1.8, global_position, "blunt")
 			if p == level.player:
 				level.player.velocity += dir * 14.0 + Vector3(0, 5, 0)
 			_charge = 0.0
@@ -1423,7 +1423,7 @@ func _howl(p: Node3D) -> void:
 	head.set_flash(1.0)
 	var d := global_position.distance_to(p.global_position)
 	if d < 14.0:
-		level.hurt_target(p, 10.0 * (1.0 - d / 16.0) + 4.0, global_position)
+		level.hurt_target(p, 10.0 * (1.0 - d / 16.0) + 4.0, global_position, "fire")   # (a scream leaves no wound)
 		if p == level.player:
 			level.player.shake(0.6)
 	for e in level.enemies:
@@ -3580,7 +3580,7 @@ func _burst_fire() -> void:
 	for t in level.targets():
 		var d: float = t.global_position.distance_to(at)
 		if d < 4.5:
-			level.hurt_target(t, 28.0 * (1.0 - d / 5.5), at)
+			level.hurt_target(t, 28.0 * (1.0 - d / 5.5), at, "blast")
 
 
 ## A form pressed against something built tears at it.
@@ -4280,7 +4280,7 @@ func _slam() -> void:
 		for t in level.targets():
 			var d: float = t.global_position.distance_to(at)
 			if d < r and absf(t.global_position.y - at.y) < 6.0:
-				level.hurt_target(t, lerpf(36.0, 12.0, d / r), at))
+				level.hurt_target(t, lerpf(36.0, 12.0, d / r), at, "blunt"))
 
 
 ## The Basalt Idol's worst: the ground breaks in three rings, one after another, each further out.
@@ -4305,7 +4305,7 @@ func _quake() -> void:
 			for t in level.targets():
 				var d: float = Vector2(t.global_position.x - at.x, t.global_position.z - at.z).length()
 				if d >= inner and d < outer and absf(t.global_position.y - at.y) < 6.0:
-					level.hurt_target(t, 28.0, at))
+					level.hurt_target(t, 28.0, at, "blunt"))
 	get_tree().create_timer(3.0, false).timeout.connect(func():
 		if _alive:
 			_spent = 1.4)
@@ -4337,7 +4337,7 @@ func _line(p: Node3D) -> void:
 			for t in level.targets():
 				var off: Vector3 = t.global_position - at
 				if Vector2(off.x, off.z).length() < 2.4 and absf(off.y) < 4.0:
-					level.hurt_target(t, 22.0, at))
+					level.hurt_target(t, 22.0, at, "blunt"))
 
 
 ## The Long Watcher is gone, and then it is behind you. A click, a scream, and it runs at you.
@@ -4396,7 +4396,7 @@ func _charge_tick(delta: float) -> void:
 		off.y = 0.0
 		if off.length() < spec.radius + 1.3:
 			_charge_hit[t] = true
-			level.hurt_target(t, float(spec.bite) * 0.9 + 10.0, global_position)
+			level.hurt_target(t, float(spec.bite) * 0.9 + 10.0, global_position, "blunt")
 	if _charge_t <= 0.0 or is_on_wall():
 		_charge_t = 0.0
 		_spent = 1.6
@@ -4426,7 +4426,7 @@ func _rain() -> void:
 			for t in level.targets():
 				var off: Vector3 = t.global_position - at
 				if Vector2(off.x, off.z).length() < 2.6 and absf(off.y) < 4.0:
-					level.hurt_target(t, 24.0, at))
+					level.hurt_target(t, 24.0, at, "blunt"))
 
 
 ## A spat bolt of burning light.
@@ -4535,7 +4535,7 @@ class Bolt extends Area3D:
 		if b is Player and (b as Player).dodge_t > 0.0:
 			return
 		if b is Player and not level.sheltered(b.global_position):
-			level.damage_player(damage * level.foe_harm(), global_position - velocity.normalized() * 2.0)
+			level.damage_player(damage * level.foe_harm(), global_position - velocity.normalized() * 2.0, "fire" if look in ["tar", "bile"] else "shot")
 			if look == "tar" and b == level.player:
 				(b as Player).tar_t = TAR_HOLD
 				if level.hud:
@@ -5057,7 +5057,7 @@ func _land_sweep(reach: float) -> void:
 	for t in level.targets():
 		var off: Vector3 = t.global_position - global_position
 		if Vector2(off.x, off.z).length() < reach + 1.5 and absf(off.y) < 3.0:
-			level.hurt_target(t, spec.bite * 0.8, global_position)
+			level.hurt_target(t, spec.bite * 0.8, global_position, "blunt")
 
 
 ## Across the gap in a rush along the lane it showed: a hard blow at the end of it.

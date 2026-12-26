@@ -284,7 +284,7 @@ static func _steam(e) -> void:
 	e.level.burst(e.global_position + Vector3(0, 1.0, 0), Color(0.9, 0.92, 0.95))
 	for t in e.level.targets():
 		if t.global_position.distance_to(e.global_position) < 4.5:
-			e.level.hurt_target(t, 18.0, e.global_position)
+			e.level.hurt_target(t, 18.0, e.global_position, "fire")
 			_afflict_target(e, t, "burn", 3.0)
 
 

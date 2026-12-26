@@ -56,6 +56,7 @@ var vsync := true
 var fps_cap := 4
 var aa := 1
 var fov := 72.0
+var simple_wounds := false   ## every wound of one's own is a bleed that a bandage closes (WWounds)
 var blood := true   ## foes bleed where they are struck
 var embers_on := true   ## in the waste, embers now and then drift toward the goal being followed
 var head_bob := true
@@ -201,6 +202,7 @@ const CONTROLS := [
 	["melee", "Melee", [KEY_Z]], ["grenade", "Grenade, or move a built piece", [KEY_G]], ["gadget", "Gadget", [KEY_T]], ["streak", "Call a kill streak", [KEY_H]],
 	["dash", "Dodge (the waste), Swift Cast", [KEY_Q]], ["riftwalk", "Riftwalk", [KEY_V]], ["whistle", "Whistle for your cat (the waste)", [KEY_N]],
 	["revive", "Use smelling salts on a fallen friend", [KEY_Y]], ["quick_heal", "Use your best healing (the waste)", [KEY_F]],
+	["treat", "Treat a wound: hold (the waste)", [KEY_COMMA, -8]],
 	["slot_1", "Relic 1 (arms)", [KEY_1]], ["slot_2", "Relic 2", [KEY_2]], ["slot_3", "Relic 3", [KEY_3]],
 	["slot_4", "Relic 4", [KEY_4]], ["slot_5", "Relic 5", [KEY_5]], ["slot_6", "Relic 6", [KEY_6]],
 	["slot_7", "Relic 7 (milk in the waste)", [KEY_7]], ["slot_8", "Claw (the waste)", [KEY_8]], ["slot_9", "Censer (the waste)", [KEY_9]],
@@ -310,6 +312,16 @@ static func key_name(code: int) -> String:
 	if code < 0:
 		return {-1: "Left mouse", -2: "Right mouse", -3: "Middle mouse", -8: "Mouse 4", -9: "Mouse 5"}.get(code, "Mouse %d" % -code)
 	return OS.get_keycode_string(code)
+
+
+## An action newer than the player's own key settings gives up a key they have already put to something else.
+func _yield_key(action: String) -> void:
+	if binds.has(action):
+		return
+	var own: Array = keys_of(action)
+	var left: Array = own.filter(func(k): return not binds.values().any(func(b): return k in b))
+	if left.size() < own.size():
+		binds[action] = left
 
 
 ## What to press, as words: "E", or "E or F".
@@ -657,7 +669,7 @@ func tier_of(gun: String) -> int:
 func save() -> void:
 	write_safe(SAVE_PATH, JSON.stringify({"reached": reached, "found": found.keys(), "sensitivity": sensitivity, "aim_sens": aim_sens, "volume": volume, "bus_vol": bus_vol, "difficulty": Net._own_difficulty if Net._own_difficulty >= 0 else difficulty, "judgments": judgments, "relics": relics.keys(), "milk": milk,
 			"display_mode": display_mode, "resolution": resolution, "vsync": vsync, "fps_cap": fps_cap, "aa": aa,
-			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "spoken_voices": spoken_voices, "subtitles": subtitles, "speech_text": speech_text, "ear_ringing": ear_ringing, "ear_tone": ear_tone, "hearing": hearing, "sim_shots": sim_shots, "audio_profile": AudioProfiles.at(audio_profile).id, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
+			"fov": fov, "blood": blood, "simple_wounds": simple_wounds, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "spoken_voices": spoken_voices, "subtitles": subtitles, "speech_text": speech_text, "ear_ringing": ear_ringing, "ear_tone": ear_tone, "hearing": hearing, "sim_shots": sim_shots, "audio_profile": AudioProfiles.at(audio_profile).id, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
 			"quality": maxi(quality - 1, 0), "gfx": quality, "town_art": town_art, "render_scale": render_scale, "ui_scale": ui_scale, "gilded": gilded, "revealed": revealed.keys(), "stats": stats,
 			"leaves": leaves.keys(), "shades": shades_heard.keys(),
 			"player_name": player_name, "lobby_url": lobby_url, "autosave_min": autosave_min, "binds": binds, "pad_binds": pad_binds,
@@ -708,6 +720,7 @@ func load_save() -> void:
 		aa = clampi(as_int(d.get("aa"), aa), 0, 2)
 		fov = clampf(as_float(d.get("fov"), fov), 60.0, 100.0)
 		blood = as_bool(d.get("blood"), blood)
+		simple_wounds = as_bool(d.get("simple_wounds"), simple_wounds)
 		embers_on = as_bool(d.get("embers"), embers_on)
 		head_bob = as_bool(d.get("head_bob"), head_bob)
 		ammo_counter = as_bool(d.get("ammo_counter"), ammo_counter)
@@ -745,6 +758,7 @@ func load_save() -> void:
 			for a in d.binds:
 				if d.binds[a] is Array:
 					binds[str(a)] = d.binds[a].filter(func(k): return k is float or k is int).map(func(k): return int(k))
+			_yield_key("treat")
 			_setup_input()
 		if d.get("pad_binds") is Dictionary:
 			pad_binds.clear()

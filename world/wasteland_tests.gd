@@ -13430,7 +13430,7 @@ func debug_uiscale() -> void:
 	var vp := Rect2(Vector2.ZERO, Vector2(vr.size.x, vr.size.x * 9.0 / 16.0))
 	var bigger: bool = vr.size.x < 1599.0
 	var fit := true
-	for tab in ["pack", "craft", "arms", "wear", "build"]:
+	for tab in ["pack", "body", "craft", "arms", "wear", "build"]:
 		ui.close_all()
 		ui.open_inventory(tab)
 		await get_tree().process_frame
@@ -18472,6 +18472,12 @@ func debug_uirule() -> void:
 	var screens := {
 		"pack": func(): ui.open_inventory("pack"),
 		"wear": func(): ui.open_inventory("wear"),
+		"body": func():
+			wounds.open = {"heavy:arm": 0.0, "break:leg": 0.0, "chest:trunk": 0.0, "knock:head": 60.0}
+			inv.add("first_aid_kit", 1)
+			for id in Inventory.KIT_ITEMS:
+				inv.add(id, 2)
+			ui.open_inventory("body"),
 		"craft": func(): ui.open_inventory("craft"),
 		"arms": func(): ui.open_inventory("arms"),
 		"build": func(): ui.open_inventory("build"),
@@ -22434,4 +22440,416 @@ func debug_limpmore() -> void:
 			got.append("%s=plain%s" % [b.kind, "" if absf(b.rotation.z) > 1.0 else "?"])
 		b.queue_free()
 	print("LIMPBEASTS " + " ".join(got))
+
+
+## The pilgrim's wounds (WWounds): what each hit leaves, what each wound does, that the right thing treats it and the
+## wrong one does not, that a blow breaks the care off with nothing used, that a small bleed clots and a deep one
+## kills, that it is all saved, that a friend can treat one (here the friend's part is played by a stand-in), and that
+## another's wound (the group "wounded") is treated with the same key.
+func debug_wounds() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	clock = 12.0
+	Engine.time_scale = 4.0   # the held cares take their time; this waits less for them
+	if ui:
+		ui.close_all()
+	player.input_locked = false
+	for id in Inventory.KIT_ITEMS:
+		inv.take(id, inv.count(id))
+	_debug_room(8)
+	var wo := wounds
+	wo.clear()
+	var p := player
+	var frames := func(n: int) -> void:
+		for i in n:
+			await get_tree().process_frame
+	# Holds the treat key until the care is done or gone, at most this many seconds
+	var hold := func(secs: float) -> void:
+		Input.action_press("treat")
+		await frames.call(3)
+		var t := 0.0
+		while t < secs and not wo.doing.is_empty():
+			await get_tree().process_frame
+			t += get_process_delta_time()
+		Input.action_release("treat")
+		await frames.call(3)
+	# What each hit leaves: by what struck and how hard. Small ones, fire and unnamed harm leave none
+	var table: bool = WWounds.wound_for("bite", 5.0, [0.0, 0.0, 0.0]) == "" and WWounds.wound_for("fire", 60.0, [0.0, 0.0, 0.0]) == "" \
+		and WWounds.wound_for("", 60.0, [0.0, 0.0, 0.0]) == "" and WWounds.wound_for("bite", 12.0, [0.0, 0.0, 0.0]) == "light:leg" \
+		and WWounds.wound_for("bite", 30.0, [0.0, 0.0, 0.9]) == "heavy:arm" and WWounds.wound_for("shot", 20.0, [0.0, 0.0, 0.5]) == "chest:trunk" \
+		and WWounds.wound_for("shot", 20.0, [0.0, 0.0, 0.0]) == "heavy:leg" and WWounds.wound_for("blunt", 30.0, [0.0, 0.0, 0.0]) == "break:leg" \
+		and WWounds.wound_for("blunt", 30.0, [0.0, 0.9, 0.0]) == "knock:head" and WWounds.wound_for("blast", 30.0, [0.0, 0.5, 0.0]) == "knock:head" \
+		and WWounds.wound_for("bite", 30.0, [0.99, 0.0, 0.0]) == ""
+	# A plain fight: forty bites of an Ash Stalker's weight over ten minutes, then in one rush of eight
+	wo.rng.seed = 5
+	var rush := 0.0
+	for n in 200:
+		wo.open.clear()
+		wo._grace = 0.0
+		for i in 8:
+			wo._grace = maxf(0.0, wo._grace - 3.0)
+			var n0 := wo.open.size()
+			wo.struck(15.0, "bite")
+			rush += wo.open.size() - n0
+	rush /= 200.0
+	wo.clear()
+	# What struck is told from the foe that stands there
+	var e = spawn_at("brute", p.global_position + Vector3(30, 1, 0))
+	var how: bool = WWounds.how_of(enemies, e.global_position) == "blunt" and WWounds.how_of(enemies, Vector3(9e3, 0, 0)) == "bite"
+	e.die(false)
+	# The land teaches one at a time
+	var nights0 := nights
+	nights = 0
+	var lit0: Array = lit.duplicate()
+	lit.clear()
+	var eased: bool = wo.ease_in("heavy:arm") == "light:arm" and wo.ease_in("break:leg") == "knock:head" and wo.ease_in("chest:trunk") == "light:trunk"
+	nights = 3
+	lit.append(0)
+	eased = eased and wo.ease_in("heavy:arm") == "heavy:arm" and wo.ease_in("break:leg") == "break:leg"
+	print("WOUNDS hits=%s how=%s eased=%s rush=%.2f few=%s" % [table, how, eased, rush, rush > 0.3 and rush < 2.5])
+
+	# A small bleed: a little health, no mending; it clots, and not at a sprint
+	p.max_health = 100.0
+	p.health = 60.0
+	wo.add("light:arm")
+	var t0: float = wo.open["light:arm"]
+	wo._wounds_tick(3.0)
+	var small: bool = absf(p.health - 59.0) < 0.05 and _regen_wait >= 2.0 and wo.open["light:arm"] < t0
+	p.cur_speed = 6.0
+	t0 = wo.open["light:arm"]
+	wo._wounds_tick(3.0)
+	var runs: bool = wo.open["light:arm"] == t0
+	p.cur_speed = 0.0
+	for i in 15:
+		wo._wounds_tick(3.0)
+	var clots: bool = wo.open.is_empty()
+	p.health = 1.0
+	wo.add("light:leg")
+	wo._wounds_tick(5.0)
+	var spares: bool = p.health == 1.0
+	wo.clear()
+	# The first deep bleed: two bandages and a line. It drains, greys the sight, races the heart and does not clot
+	p.health = 90.0
+	wo.taught = {}
+	wo.add("heavy:leg")
+	var gift: bool = inv.count("bandage") == 2 and wo.taught.has("heavy")
+	for i in 10:
+		wo._wounds_tick(1.0)
+	var deep: bool = absf(p.health - 70.0) < 0.1 and wo.open.has("heavy:leg") and p.weapon.heart >= 95.0 and wo.lost > 19.0
+	await frames.call(40)
+	deep = deep and wo.grey > 0.05
+	print("WOUNDS small=%s runs=%s clots=%s spares=%s gift=%s deep=%s" % [small, runs, clots, spares, gift, deep])
+
+	# The key: the wrong thing does nothing, the right one ties it off, and a bandage closes it
+	inv.take("bandage", 2)
+	inv.add("splint", 1)
+	p.health = 90.0
+	await hold.call(1.0)
+	var wrong: bool = wo.open.has("heavy:leg") and inv.count("splint") == 1 and wo.line().contains("ourniquet")
+	inv.add("tourniquet", 1)
+	inv.add("bandage", 2)
+	# A blow breaks it off, and nothing is used up
+	Input.action_press("treat")
+	await frames.call(4)
+	var began: bool = not wo.doing.is_empty() and wo.doing.item == "tourniquet" and p.run_speed < 3.4
+	p.health = 90.0
+	wo._grace = 99.0
+	damage_player(5.0, p.global_position + Vector3(0, 0, -3), "bite")
+	var broke: bool = began and wo.doing.is_empty() and inv.count("tourniquet") == 1 and wo.open.has("heavy:leg")
+	Input.action_release("treat")
+	await frames.call(3)
+	# Let go early: nothing used either
+	await hold.call(0.5)
+	broke = broke and inv.count("tourniquet") == 1 and wo.open.has("heavy:leg")
+	await hold.call(8.0)
+	var tied: bool = inv.count("tourniquet") == 0 and wo.open.has("light:leg") and not wo.open.has("heavy:leg")
+	p.health = 40.0
+	await hold.call(6.0)
+	var bound: bool = wo.open.is_empty() and inv.count("bandage") == 1 and p.health > 70.0
+	# A bandage is kept for the wound, not eaten up
+	wo.add("light:arm")
+	p.health = 40.0
+	quick_heal()
+	var saved_up: bool = inv.count("bandage") == 1 and best_heal() != "bandage"
+	wo.clear()
+	print("WOUNDS wrong=%s broke=%s tied=%s bound=%s kept=%s" % [wrong, broke, tied, bound, saved_up])
+
+	# A broken leg and arm, a chest wound, a knock
+	var stam: float = p.stamina_max
+	var rl: float = p.weapon.reload_mult
+	wo.add("break:leg")
+	await frames.call(2)
+	var leg: bool = not p.can_run and p.walk_speed < 3.4 * 0.8
+	await hold.call(8.0)
+	leg = leg and p.can_run and inv.count("splint") == 0 and float(wo.open["break:leg"]) > 0.0 and wo.wanting().is_empty()
+	clock = fmod(clock + WWounds.SPLINT_H + 0.5, 24.0)
+	await frames.call(3)
+	leg = leg and wo.open.is_empty()
+	wo.add("break:arm")
+	var arm: bool = scars.kick_mult() > 1.5 and p.weapon.reload_mult > rl * 1.3
+	wo.clear()
+	arm = arm and scars.kick_mult() < 1.01 and absf(p.weapon.reload_mult - rl) < 0.001
+	wo.add("chest:trunk")
+	await frames.call(3)
+	var chest: bool = absf(p.stamina_max - stam * 0.6) < 0.1 and p.weapon._breath < 0.1
+	inv.add("bandage", 1)
+	await hold.call(1.0)
+	chest = chest and wo.open.has("chest:trunk") and inv.count("bandage") == 2
+	inv.add("wax_patch", 1)
+	await hold.call(6.0)
+	chest = chest and wo.open.is_empty() and absf(p.stamina_max - stam) < 0.1
+	wo.add("knock:head")
+	var knock: bool = scars.blur_k() > 0.3 and wo.wanting().is_empty()
+	for i in 21:
+		wo._wounds_tick(3.0)
+	knock = knock and wo.open.is_empty() and scars.blur_k() == 0.0
+	wo.landed(20.0)
+	var fell: bool = wo.open.has("break:leg")
+	wo.clear()
+	inv.add("ash_moss", 1)
+	wo.add("heavy:trunk")
+	await hold.call(6.0)
+	var packed: bool = inv.count("ash_moss") == 0 and wo.open.has("light:trunk")
+	wo.clear()
+	print("WOUNDS leg=%s arm=%s chest=%s knock=%s fell=%s packed=%s" % [leg, arm, chest, knock, fell, packed])
+
+	# The kit: twelve things in one place, carried as any other, taken from last
+	inv.add("cloth", 1)
+	var used := func() -> int: return inv.slots.filter(func(s): return s != null).size()
+	inv.add("first_aid_kit", 1)
+	var kit_ok: bool = inv.count("bandage") == 2 and int(inv.kit.get("bandage", 0)) == 2
+	var s0: int = used.call()
+	for id in Inventory.KIT_ITEMS:
+		inv.add(id, 2)
+	kit_ok = kit_ok and used.call() == s0 and inv.kit_count() == 12 and inv.count("bandage") == 4
+	inv.add("splint", 3)
+	kit_ok = kit_ok and used.call() == s0 + 1 and inv.count("splint") == 5 and inv.take("splint", 4) == 4 and int(inv.kit.splint) == 1
+	# Kept with the character; an older save has neither, and loads
+	wo.add("heavy:arm")
+	wo.add("break:leg")
+	wo.open["break:leg"] = 3.0
+	var d: Dictionary = str_to_var(var_to_str(char_data()))
+	wo.clear()
+	inv.kit = {}
+	apply_char(d)
+	var kept: bool = wo.open.has("heavy:arm") and absf(float(wo.open["break:leg"]) - 3.0) < 0.1 and inv.kit_count() == 11 and wo.taught.has("heavy")
+	d.erase("wounds")
+	d.erase("aid_kit")
+	apply_char(d)
+	var old: bool = wo.open.is_empty() and inv.kit.is_empty() and p.can_run
+	print("WOUNDS kit=%s kept=%s old=%s" % [kit_ok, kept, old])
+
+	# Simple wounds: all of them bleeds, and one bandage closes any
+	Game.simple_wounds = true
+	inv.take("bandage", inv.count("bandage"))
+	inv.add("bandage", 2)
+	await frames.call(2)
+	wo.add("break:leg")
+	var simple_ok: bool = wo.open.keys() == ["light:leg"]
+	wo.add("heavy:arm")
+	await hold.call(6.0)
+	simple_ok = simple_ok and not wo.open.has("heavy:arm") and not wo.open.has("light:arm") and inv.count("bandage") == 3   # (two of them the first deep bleed's gift, an old save not having had it)
+	if not simple_ok:
+		print("WOUNDS simple open=%s bandages=%d doing=%s" % [wo.open, inv.count("bandage"), wo.doing])
+	Game.simple_wounds = false
+	wo.clear()
+	await frames.call(2)
+
+	# A friend: seen by their pose, treated in two thirds of the time. The host says no from too far, to the wrong
+	# thing, and to a wound they do not have
+	p.pitch = 0.0
+	var a := Companion.new().setup(77)
+	add_child(a)
+	avatars[77] = a
+	var ahead: Vector3 = p.global_position - p.global_transform.basis.z * 1.8
+	var pose := [ahead, 0.0, 0.0, false, 0.6, "", false, false, "shotgun", [], [], false, false, [], 0.0, false, ["heavy:arm", "light:leg"]]
+	a.pose(pose)
+	wo.open = {"heavy:arm": 0.0}   # (alone, what is sent to a friend comes back here: this pilgrim stands in for them)
+	inv.add("tourniquet", 1)
+	_rq_treat(1, 77, "heavy:arm", "splint")
+	_rq_treat(1, 77, "chest:trunk", "wax_patch")
+	a.global_position = ahead + Vector3(20, 0, 0)
+	_rq_treat(1, 77, "heavy:arm", "tourniquet")
+	var refused: bool = wo.open.has("heavy:arm") and inv.count("tourniquet") == 1
+	a.pose(pose)
+	a.global_position = ahead
+	await get_tree().create_timer(0.3).timeout
+	var seen: bool = wo._seen == a and wo._offer(a).contains("Tourniquet")
+	Input.action_press("treat")
+	await frames.call(4)
+	var quick: bool = not wo.doing.is_empty() and str(wo.doing.who) == "friend" and absf(float(wo.doing.get("secs", 0.0)) - 4.0 * 2.0 / 3.0) < 0.01
+	var tt := 0.0
+	while not wo.doing.is_empty() and tt < 6.0:
+		await get_tree().process_frame
+		tt += get_process_delta_time()
+	Input.action_release("treat")
+	var helped: bool = inv.count("tourniquet") == 0 and wo.open.has("light:arm") and a.hurts == ["light:leg"]
+	# Fallen and bleeding out: a friend stops it, and the count with it
+	pose[3] = true
+	pose[16] = ["out:trunk"]
+	a.pose(pose)
+	downed = true
+	var tells: bool = wo.codes() == ["out:trunk"]
+	inv.add("tourniquet", 1)
+	_rq_treat(1, 77, "out:trunk", "tourniquet")
+	var stops: bool = tells and wo.stanched and wo.codes().is_empty() and inv.count("tourniquet") == 0
+	downed = false
+	wo.clear()
+	avatars.erase(77)
+	a.queue_free()
+	print("WOUNDS simple=%s refused=%s seen=%s quick=%s helped=%s stops=%s" % [simple_ok, refused, seen, quick, helped, stops])
+
+	# Anyone else who is hurt (the group "wounded")
+	var gs := GDScript.new()
+	gs.source_code = "extends Node3D\nvar kind := \"belly\"\nvar by := 0\nfunc wound_kind() -> String:\n\treturn kind\nfunc treated(b: int) -> void:\n\tby = b\n\tkind = \"\"\n"
+	gs.reload()
+	var n: Node3D = gs.new()
+	add_child(n)
+	n.global_position = ahead
+	n.add_to_group("wounded")
+	inv.take("bandage", inv.count("bandage"))
+	await get_tree().create_timer(0.3).timeout
+	await hold.call(0.5)
+	var lacks: bool = n.by == 0 and wo._offer(n).contains("needs ash-moss or a bandage")
+	inv.add("ash_moss", 1)
+	await hold.call(5.0)
+	var other: bool = lacks and n.by == Net.me() and inv.count("ash_moss") == 0
+	var care: bool = true
+	for k in ["leg", "bleed", "chest", "arm", "belly", "head"]:
+		var ids := WWounds.care_for(k)
+		care = care and not ids.is_empty() and ids.all(func(id): return Items.DB.has(id) and WWounds.SECS.has(id))
+	n.queue_free()
+	# The body's page: every wound on it, and one chosen is treated by itself, hands free
+	wo.add("heavy:arm")
+	wo.add("light:leg")
+	inv.add("bandage", 1)
+	ui.open_inventory("body")
+	await frames.call(3)
+	var texts: Array = ui._body.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)
+	var page: bool = texts.has("Bleeding badly (arm)") and texts.has("Bleeding (leg)")
+	WBodyView._treat(ui, "light:leg")
+	for i in 400:
+		await get_tree().process_frame
+		if wo.doing.is_empty():
+			break
+	page = page and not ui.is_open() and not wo.open.has("light:leg") and wo.open.has("heavy:arm") and inv.count("bandage") == 0
+	print("WOUNDS other=%s care=%s page=%s" % [other, care, page])
+
+	# A deep bleed left alone kills, and one wakes without it
+	p.health = 3.0
+	for i in 600:
+		await get_tree().process_frame
+		if _pfail:
+			break
+	var dies: bool = _pfail
+	while _pfail:
+		await get_tree().process_frame
+	print("WOUNDS dies=%s woke=%s" % [dies, wo.open.is_empty() and p.health > 0.0 and scars.wound_count() == 1])
+	nights = nights0
+	lit.assign(lit0)
+	get_tree().quit()
+
+
+## Testing aid (host): stands by the first who joins, binds their arm with the treat key, stops their bleeding out once
+## they fall, and is then treated by them (tools/wound_coop.sh).
+func debug_woundhost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	clock = 12.0
+	inv.add("tourniquet", 2)
+	print("WOUNDHOST ready")
+	var a: Companion = null
+	for t in 1200:
+		await get_tree().create_timer(0.1).timeout
+		for id in avatars:
+			if is_instance_valid(avatars[id]) and avatars[id].visible and not avatars[id].hurts.is_empty():
+				a = avatars[id]
+		if a != null:
+			break
+	if a == null:
+		print("WOUNDHOST nobody")
+		get_tree().quit()
+		return
+	var by_them := func() -> void:
+		player.global_position = a.global_position + Vector3(0, 0.2, 1.6)
+		player.face(a.global_position + Vector3(0, 0.3 if a.downed else 1.1, 0))
+	var hold := func() -> void:
+		by_them.call()
+		await get_tree().create_timer(0.5).timeout
+		by_them.call()
+		Input.action_press("treat")
+		await get_tree().create_timer(5.0).timeout
+		Input.action_release("treat")
+		await get_tree().create_timer(0.5).timeout
+	var saw: bool = a.hurts.has("heavy:arm")
+	await hold.call()
+	print("WOUNDHOST saw=%s bound=%s left=%d" % [saw, not a.hurts.has("heavy:arm"), inv.count("tourniquet")])
+	for t in 300:
+		await get_tree().create_timer(0.1).timeout
+		if a.downed and a.hurts.has("out:trunk"):
+			break
+	await hold.call()
+	print("WOUNDHOST stopped=%s left=%d" % [a.downed and a.hurts.is_empty(), inv.count("tourniquet")])
+	Net.revive(a.peer_id, 0.5)
+	await get_tree().create_timer(1.0).timeout
+	dev.god = false
+	wounds.clear()
+	wounds.open = {"break:leg": 0.0}
+	for t in 300:
+		await get_tree().create_timer(0.1).timeout
+		if float(wounds.open.get("break:leg", 0.0)) > 0.0:
+			break
+	print("WOUNDHOST helped=%s" % (float(wounds.open.get("break:leg", 0.0)) > 0.0))
+	await get_tree().create_timer(3.0).timeout
+	get_tree().quit()
+
+
+## Testing aid (joiner): the other half of debug_woundhost.
+func debug_woundclient() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	combat_frozen = true
+	player.max_health = 100.0
+	player.health = 100.0
+	inv.add("splint", 1)
+	wounds.clear()
+	wounds.open = {"heavy:arm": 0.0}
+	for t in 400:
+		await get_tree().create_timer(0.1).timeout
+		player.health = 80.0
+		if wounds.open.has("light:arm"):
+			break
+	var bound: bool = wounds.open.has("light:arm")
+	_bleed_t = 60.0
+	_go_down()
+	for t in 400:
+		await get_tree().create_timer(0.1).timeout
+		if wounds.stanched:
+			break
+	var was := _bleed_t
+	await get_tree().create_timer(1.0).timeout
+	var stopped: bool = wounds.stanched and absf(_bleed_t - was) < 0.01
+	for t in 100:
+		await get_tree().create_timer(0.1).timeout
+		if not downed:
+			break
+	var up: bool = not downed
+	# And the other way: this one treats the host
+	var a = avatars.get(1)
+	for t in 100:
+		await get_tree().create_timer(0.1).timeout
+		if a != null and a.hurts.has("break:leg"):
+			break
+	player.global_position = a.global_position + Vector3(0, 0.2, 1.6)
+	player.face(a.global_position + Vector3(0, 1.1, 0))
+	await get_tree().create_timer(0.5).timeout
+	player.face(a.global_position + Vector3(0, 1.1, 0))
+	Input.action_press("treat")
+	await get_tree().create_timer(4.5).timeout
+	Input.action_release("treat")
+	await get_tree().create_timer(0.5).timeout
+	print("WOUNDCLIENT bound=%s stopped=%s up=%s helps=%s" % [bound, stopped, up, inv.count("splint") == 0 and not a.hurts.has("break:leg")])
 	get_tree().quit()

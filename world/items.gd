@@ -108,7 +108,12 @@ const DB := {
 	"egg_pie": {"name": "Egg Pie", "kind": "food", "stack": 10, "value": 14, "color": Color(0.85, 0.62, 0.3), "heal": 25.0, "food": 60.0, "meal": {"hp": 20, "stam": 10, "mins": 30}, "text": "Eggs, tuber and salt in a crust. A meal: more health and breath for a while."},
 	"feather": {"name": "Feather", "kind": "material", "stack": 40, "value": 1, "color": Color(0.9, 0.88, 0.82), "text": "Light and soft. Enough of them make a bed worth waking in."},
 	"cig_case": {"name": "Cigarette Case", "kind": "material", "stack": 1, "value": 10, "color": Color(0.6, 0.6, 0.62), "text": "Keeps your smokes dry: they light at once, rain or no."},
-	"bandage": {"name": "Bandage", "kind": "medicine", "stack": 10, "value": 5, "color": Color(0.85, 0.82, 0.75), "heal": 35.0, "text": "Clean cloth, boiled. Restores health."},
+	"bandage": {"name": "Bandage", "kind": "medicine", "stack": 10, "value": 5, "color": Color(0.85, 0.82, 0.75), "heal": 35.0, "text": "Clean cloth, boiled. Closes a small bleed and restores health."},
+	"tourniquet": {"name": "Tourniquet", "kind": "aid", "stack": 10, "value": 4, "color": Color(0.5, 0.36, 0.26), "text": "A strap and a stick to twist it. Stops a deep bleed in an arm or a leg."},
+	"ash_moss": {"name": "Ash-Moss", "kind": "aid", "stack": 10, "value": 4, "color": Color(0.46, 0.5, 0.42), "text": "It grows in ash, and it stops blood. Packed into a deep wound in the body."},
+	"splint": {"name": "Splint", "kind": "aid", "stack": 10, "value": 5, "color": Color(0.62, 0.48, 0.32), "text": "Two sticks and cloth. Holds a broken bone still until it knits."},
+	"wax_patch": {"name": "Wax Patch", "kind": "aid", "stack": 10, "value": 7, "color": Color(0.86, 0.74, 0.44), "text": "A waxed cloth. Laid over a chest wound, it keeps the air out so you can breathe."},
+	"first_aid_kit": {"name": "First Aid Kit", "kind": "aid", "stack": 1, "value": 24, "color": Color(0.66, 0.24, 0.2), "text": "Holds twelve small things for wounds, so they do not fill your pack. Carried, it fills by itself."},
 	"salts": {"name": "Smelling Salts", "kind": "aid", "stack": 5, "value": 12, "color": Color(0.88, 0.86, 0.8), "text": "Held under the nose of a fallen companion. Raises them faster, and stronger."},
 	"salve": {"name": "Ash-bloom Salve", "kind": "medicine", "stack": 5, "value": 14, "color": Color(0.6, 0.7, 0.55), "heal": 80.0, "text": "Closes what a bandage cannot. Restores much health."},
 	"shells": {"name": "Shotgun Shells", "kind": "ammo", "stack": 120, "value": 1, "color": Color(0.75, 0.2, 0.12), "text": "Paper and brass, packed with shot. For the pump shotgun."},
@@ -323,6 +328,10 @@ const RECIPES := [
 	{"id": "ice_iron", "n": 1, "cost": {"ice_ore": 1, "charcoal": 2}, "bench": false, "furnace": true, "hours": 0.75},
 	{"id": "bar_iron", "n": 2, "cost": {"scrap": 3, "charcoal": 1}, "bench": false, "furnace": true, "hours": 0.5},
 	{"id": "bandage", "n": 1, "cost": {"cloth": 2}, "bench": false},
+	{"id": "tourniquet", "n": 1, "cost": {"cloth": 1, "wood": 1}, "bench": false},
+	{"id": "splint", "n": 1, "cost": {"wood": 2, "cloth": 1}, "bench": false},
+	{"id": "wax_patch", "n": 1, "cost": {"cloth": 1, "oil": 1}, "bench": false},
+	{"id": "first_aid_kit", "n": 1, "cost": {"hide": 2, "cloth": 2, "scrap": 2}, "bench": false},
 	{"id": "tempered", "n": 1, "cost": {"bar_iron": 2, "red_iron": 1, "charcoal": 1}, "bench": false, "furnace": true, "hours": 1.0, "trade": "smith"},
 	{"id": "clockwork", "n": 1, "cost": {"scrap": 3, "oil": 1, "salt_crystal": 1}, "bench": true, "trade": "tinker"},
 	{"id": "feast", "n": 1, "cost": {"raw_meat": 2, "tuber": 2, "herb": 2, "salt": 3}, "bench": false, "fire": true, "trade": "cook"},
@@ -519,8 +528,8 @@ const POWERS := {
 const LOOT := {
 	"caravan": [["tuber_seed", 2, 2, 5], ["herb_seed", 1, 1, 3], ["rounds", 3, 8, 20], ["rifle", 2, 15, 40], ["scrap", 5, 2, 5], ["cloth", 4, 2, 4], ["salt", 4, 6, 18], ["shells", 4, 6, 14], ["meat", 2, 1, 2], ["oil", 1, 1, 1], ["coin", 2, 1, 4], ["bandage", 2, 1, 2], ["cigarettes", 2, 4, 20], ["ash_leaf_seed", 2, 2, 4], ["papers", 2, 6, 16], ["fittings_fine", 1, 1, 1], ["salt_leaf", 2, 2, 5], ["matches", 2, 4, 12], ["grain", 2, 3, 8], ["grain_seed", 1, 2, 4], ["ale_shore", 2, 1, 3], ["ale_heartwood", 1, 1, 1]],
 	"shrine": [["coin", 4, 1, 5], ["icon", 2, 1, 1], ["herb", 3, 2, 4], ["bell", 1, 1, 1], ["cloth", 2, 1, 3], ["salve", 1, 1, 1]],
-	"order": [["rifle", 2, 20, 50], ["rounds", 2, 10, 24], ["ledger", 3, 1, 1], ["coin", 4, 2, 6], ["scrap", 3, 2, 4], ["icon", 1, 1, 1], ["shells", 3, 8, 16], ["oil", 1, 1, 2], ["bandage", 2, 1, 3], ["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1], ["ember_leaf", 1, 1, 3], ["lighter", 1, 1, 1], ["matches", 2, 4, 10], ["frag", 1, 1, 2]],
-	"camp": [["tuber_seed", 2, 2, 4], ["rounds", 3, 6, 16], ["meat", 3, 1, 3], ["cloth", 3, 1, 3], ["wood", 2, 3, 8], ["shells", 4, 4, 12], ["bandage", 3, 1, 2], ["cigarettes", 2, 2, 10], ["papers", 2, 3, 10], ["salt", 3, 4, 12], ["bone", 2, 2, 5], ["fittings_fine", 1, 1, 1], ["matches", 3, 3, 10], ["cig_case", 1, 1, 1], ["incendiary", 1, 1, 2], ["ale_bloom", 2, 1, 3], ["ale_dark", 1, 1, 2]],
+	"order": [["rifle", 2, 20, 50], ["rounds", 2, 10, 24], ["ledger", 3, 1, 1], ["coin", 4, 2, 6], ["scrap", 3, 2, 4], ["icon", 1, 1, 1], ["shells", 3, 8, 16], ["oil", 1, 1, 2], ["bandage", 2, 1, 3], ["tourniquet", 1, 1, 2], ["fittings_fine", 2, 1, 2], ["fittings_rare", 1, 1, 1], ["ember_leaf", 1, 1, 3], ["lighter", 1, 1, 1], ["matches", 2, 4, 10], ["frag", 1, 1, 2]],
+	"camp": [["tuber_seed", 2, 2, 4], ["rounds", 3, 6, 16], ["meat", 3, 1, 3], ["cloth", 3, 1, 3], ["wood", 2, 3, 8], ["shells", 4, 4, 12], ["bandage", 3, 1, 2], ["ash_moss", 1, 1, 2], ["cigarettes", 2, 2, 10], ["papers", 2, 3, 10], ["salt", 3, 4, 12], ["bone", 2, 2, 5], ["fittings_fine", 1, 1, 1], ["matches", 3, 3, 10], ["cig_case", 1, 1, 1], ["incendiary", 1, 1, 2], ["ale_bloom", 2, 1, 3], ["ale_dark", 1, 1, 2]],
 	"vault": [["rockets", 1, 1, 2], ["rifle", 3, 30, 60], ["coin", 4, 4, 10], ["bell", 2, 1, 2], ["icon", 2, 1, 2], ["salve", 2, 1, 2], ["ledger", 2, 1, 2], ["oil", 2, 1, 2], ["shells", 3, 12, 24], ["milk", 1, 1, 1], ["fittings_rare", 2, 1, 1], ["fittings_storied", 1, 1, 1], ["ember_leaf", 2, 2, 4], ["lighter", 1, 1, 1], ["frag", 2, 1, 3]],
 	"kurgan": [["hide", 3, 2, 4], ["bone", 3, 2, 5], ["coin", 3, 3, 8], ["bell", 2, 1, 2], ["cloth", 2, 1, 3], ["fittings_rare", 2, 1, 1], ["fittings_storied", 1, 1, 1], ["icon", 1, 1, 1]],
 	# The far lands' own tables, for every far ruin's chests (their own stuff, far-tier ammunition and mending, the
@@ -552,8 +561,8 @@ const STOCK := {
 	"trader": ["shells", "rounds", "cotton_plugs", "tuber_seed", "tuber", "bandage", "meat", "cloth", "scrap", "oil", "cigarettes", "ash_leaf_seed", "papers", "salt_leaf", "grain_seed", "crate_hen", "crate_rooster", "ale_bloom", "ale_shore"],
 	"oilwright": ["oil", "herb", "beacon_oil", "incendiary"],
 	"smith": ["pick", "hatchet", "prybar", "ash_radio", "scrap", "charcoal", "bar_iron", "shells", "rounds", "rifle", "rockets", "frag", "fittings_fine", "lighter_steel"],
-	"healer": ["bandage", "salve", "salts", "herb", "herb_seed", "milk"],
-	"quartermaster": ["shells", "rounds", "rifle", "meat", "cloth", "bandage", "scrap", "cigarettes", "cig_case", "frag", "ale_dark"],
+	"healer": ["bandage", "tourniquet", "ash_moss", "splint", "wax_patch", "first_aid_kit", "salve", "salts", "herb", "herb_seed", "milk"],
+	"quartermaster": ["shells", "rounds", "rifle", "meat", "cloth", "bandage", "tourniquet", "first_aid_kit", "scrap", "cigarettes", "cig_case", "frag", "ale_dark"],
 }
 
 

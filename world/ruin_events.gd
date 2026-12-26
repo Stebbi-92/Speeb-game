@@ -311,7 +311,7 @@ func use(id: String) -> void:
 			var sprung := not WBeast._low(w.player)
 			if sprung:
 				w.sfx("boom", -4, e.at)
-				w.damage_player(12.0 + 6.0 * float(e.tier), e.at)
+				w.damage_player(12.0 + 6.0 * float(e.tier), e.at, "blast")
 				w.hud.say("The wire jerks, and the charge goes off in your face. What is left in the box is yours.", 4.5)
 			else:
 				w.hud.say("Low and slow, you ease the wire off its pin. The box is yours.", 4.0)
