@@ -66,6 +66,14 @@ optional.
   (`m.ip`), the tunnel keeps it with the link, and `Net._address_of` gives it for a peer that came in that way. A
   server ban by address now holds for them too.
 - **R6.** `docs/wiki/Playing-Together.md` says that Discord's Join carries the word.
+- **For part 6, fellowship listings.** Every listing from the network (the lobby's list, a code lookup, a LAN
+  answer) goes through `Net.clean_listing` before the title sees it: a real port, plain short text, clamped
+  numbers, true booleans, a code of letters and digits, at most four LAN addresses, and nothing else. The lobby's
+  list is read only up to 2 MB and 500 servers, a code lookup up to 64 KB, a LAN packet up to 4 KB and 64 answers.
+  `debug_listings` (`check listings`) feeds it bad shapes.
+- **The signed list after the updater rework (PR 210).** Updates no longer carry whole packs, so the signed list
+  covers the zips, the code pack, the parts and the parts list (`-parts3.json`). A parts list whose SHA-256 is not
+  the signed one is not used, and every fetched file must carry a SHA-256.
 
 ## Recommendations for Stefan (as first written)
 
@@ -129,3 +137,14 @@ Run on this branch, headless, Godot 4.6.3:
 - Lobby by hand (`wrangler dev`): a second address announcing a held code gets 409, the owner can announce again,
   the 31st code lookup in a minute gets 429, `/turn` answers.
 - `tools/update_test.sh`: code, textures and whole (zip) cases: UPDATE ok for each (exit 0)
+
+After the follow-ups (merged with PR 210), on this branch:
+
+- `tools/update_test.sh` with `CASES="code signed forged"`: UPDATE ok for each. signed: a list signed with the
+  key the game is given, the update goes through. forged: the same list signed by another key, the update is
+  seen, nothing is fetched and the old version runs on.
+- `check listings`: LISTINGS kept=2 shapes_ok=true gate=true local=true: pass
+- `tools/coop_test.sh`, `tools/link_test.sh`, `tools/joinfight_test.sh`: pass. Earlier on the branch also
+  `fest_coop.sh`, `qbot_coop.sh` (68 played, none stuck), `soak_test.sh` (one bot: this machine has no memory
+  for two) and both server tests passed. With `BRELM_NETREFUSED` set, the host refused no joiner word in any of
+  them.
