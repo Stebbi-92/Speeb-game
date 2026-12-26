@@ -190,24 +190,6 @@ const SCANS := {
 	# The Voice Below (the ninth vigil): the great worm's body again, black as the Mouth, risen out of it
 	"boss_mouth": ["res://assets/models/foes/sandworm/sandworm.glb", 6.0, "Sandworm|SandwormWiggle", 0.0, Vector2(0.95, 0.2),
 		{"own_head": true, "bone": "Bone.010_010", "idle": "Sandworm|SandwormIdle", "head_k": 0.7, "tint": Color(0.16, 0.15, 0.19), "bone_bounds": true, "by_long": true, "turn": PI / 2}],
-	# The sea's great ones: "Emerald Leviathan" by Meleagors, coloured to each kind, swimming with its crest out of the
-	# water. Measured by its length at size 1 (4 m), its body sunk 1.5 m so the crest rides above the swell
-	"serpent": ["res://assets/models/foes/leviathan/serpent_emerald.glb", 4.0, "Armature|ArmatureAction", 0.0, Vector2(0.4, 0.45),
-		{"own_head": true, "bone_bounds": true, "by_long": true, "lift": -1.5, "hits_k": true,
-		"hits": [["capsule", 0.45, Vector3(0, 1.95, -1.4), Vector3(0, 1.95, 1.6)], ["sphere", 0.4, Vector3(0, 1.85, 1.75)],
-			["box", Vector3(0.4, 2.4, 0.9), Vector3(0, 3.3, 0.95)]], "tint": Color(0.62, 0.66, 0.68)}],
-	"weed_eel": ["res://assets/models/foes/leviathan/serpent_emerald.glb", 4.0, "Armature|ArmatureAction", 0.0, Vector2(0.4, 0.45),
-		{"own_head": true, "bone_bounds": true, "by_long": true, "lift": -1.5, "hits_k": true,
-		"hits": [["capsule", 0.45, Vector3(0, 1.95, -1.4), Vector3(0, 1.95, 1.6)], ["sphere", 0.4, Vector3(0, 1.85, 1.75)],
-			["box", Vector3(0.4, 2.4, 0.9), Vector3(0, 3.3, 0.95)]], "tint": Color(0.55, 0.75, 0.42)}],
-	"lampeater": ["res://assets/models/foes/leviathan/serpent_emerald.glb", 4.0, "Armature|ArmatureAction", 0.0, Vector2(0.4, 0.45),
-		{"own_head": true, "bone_bounds": true, "by_long": true, "lift": -1.5, "hits_k": true,
-		"hits": [["capsule", 0.45, Vector3(0, 1.95, -1.4), Vector3(0, 1.95, 1.6)], ["sphere", 0.4, Vector3(0, 1.85, 1.75)],
-			["box", Vector3(0.4, 2.4, 0.9), Vector3(0, 3.3, 0.95)]], "tint": Color(0.95, 0.9, 0.78)}],
-	"bellwound": ["res://assets/models/foes/leviathan/serpent_emerald.glb", 4.0, "Armature|ArmatureAction", 0.0, Vector2(0.4, 0.45),
-		{"own_head": true, "bone_bounds": true, "by_long": true, "lift": -1.5, "hits_k": true,
-		"hits": [["capsule", 0.45, Vector3(0, 1.95, -1.4), Vector3(0, 1.95, 1.6)], ["sphere", 0.4, Vector3(0, 1.85, 1.75)],
-			["box", Vector3(0.4, 2.4, 0.9), Vector3(0, 3.3, 0.95)]], "tint": Color(0.5, 0.38, 0.55)}],
 }
 static var _scan_bounds := {}
 
@@ -526,13 +508,21 @@ func _ready() -> void:
 			_build_flyer(SCULPT_FLY[kind])   # (with forms=old, the bare drifting head of before)
 	if kind == "bloater":
 		_build_sack()
-	if _sk != "":
-		pass   # the sea's great ones have their own body now (see SCANS)
+	var sea_k: String = {"bellwound": "sbell", "weed_eel": "seel"}.get(variant, {"serpent": "swyrm", "lampeater": "slamp"}.get(kind, ""))
+	if sea_k != "" and _sk == "" and SculptForm.ready_for(sea_k):
+		# Drawn in code (SculptGreat): its back at the surface, humps and fins riding above the swell
+		_body_node = Node3D.new()
+		add_child(_body_node)
+		head.reparent(_body_node, false)
+		var ss := float(spec.size)
+		_sculpt_body(ss, sea_k, (0.15 * float(SCULPT_K[sea_k]) * ss - 0.4) / ss)
+	elif _sk != "":
+		pass
 	elif variant == "bellwound":
 		_build_serpent(Color(0.2, 0.16, 0.22), 2.6, 11)
 	elif kind == "serpent":
 		_build_serpent()
-	if kind == "lampeater" and _sk == "":
+	if kind == "lampeater" and _sk == "" and _sculpt == null:
 		_build_serpent(Color(0.78, 0.76, 0.7), 1.9, 7)
 	if spec.get("body", "") == "model":
 		_fb = FoeBody.make(kind, variant)
@@ -2102,7 +2092,7 @@ func _build_flyer(k: String) -> void:
 var _sculpt: SculptForm
 var _tick_dt := 0.0   ## the time this think covered (summed when far, slowed with the foes' time), for its legs
 const SCULPT_K := {"stalker": 1.12, "hauler": 0.82, "crawler": 1.15, "howler": 1.0, "lurker": 1.12, "lion": 0.78, "idol": 0.95,
-	"choir": 1.25, "mote": 1.6, "mite": 1.5, "aweaver": .8, "gharrow": 1.0, "uunseen": .85, "ggaunt": 1.0, "hnykur": .68, "kkulsh": .8, "esack": .95}    ## each form's size to the lesser's
+	"choir": 1.25, "mote": 1.6, "mite": 1.5, "aweaver": .8, "gharrow": 1.0, "uunseen": .85, "ggaunt": 1.0, "hnykur": .68, "kkulsh": .8, "esack": .95, "swyrm": .9, "seel": .9, "slamp": .9, "sbell": .9}    ## each form's size to the lesser's
 ## The cat-bodied kinds drawn in code, and their forms (the crawler is built in _build_spider)
 ## Kin with a form of their own in place of their kind's (the Gaunt, a lurker in its ways; the Nykur, a rusher)
 const VARIANT_SCULPT := {"gaunt": "ggaunt", "nykur": "hnykur", "kulshedra": "kkulsh"}
