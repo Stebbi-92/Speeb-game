@@ -8405,6 +8405,8 @@ func _stuck_tick(delta: float) -> void:
 ## Where this pilgrim may honestly be kept: never a spot under the ground.
 func safe_keep_pos() -> Vector3:
 	var p: Vector3 = player.global_position if player.is_inside_tree() else player.position
+	if not p.is_finite():   # a body thrown out of the world by the physics: never keep it there, or every load wakes in nowhere
+		return _safe_spots[-1] if not _safe_spots.is_empty() else respawn_point()
 	if terrain and p.y < terrain.height_at(p.x, p.z) - 3.0 and not (hall and hall.inside(p)) and not _safe_spots.is_empty():
 		return _safe_spots[-1]
 	return p
@@ -10074,6 +10076,7 @@ func _cat_tick(delta: float) -> void:
 	if cat == null and not _cat_saved.is_empty():
 		cat = _cat_from(_cat_saved, 4.0)
 		_cat_saved = {}
+		_apply_skills()   # a Pack-Cat's places count from now on
 	if horse == null and not _horse_saved.is_empty():
 		_horse_from(_horse_saved)
 		_horse_saved = {}
@@ -10485,7 +10488,9 @@ func _perish(message: String) -> void:
 		if not Net.dedicated and world_uid != "":
 			var cd := char_data().duplicate(true)
 			cd["pos"] = respawn_point()
-			cd["hp"] = player.max_health
+			cd["hp"] = player.max_health * WFalls.WAKE_HP   # as one wakes (below): leaving during the fall must not heal
+			cd["food"] = maxf(food, 10.0)
+			cd["rest"] = maxf(rest, 10.0)
 			_save_wait()
 			Game.write_safe(_char_path(), var_to_str(cd))
 	await hud.fade_to(1.0, 1.4)
@@ -11112,7 +11117,12 @@ func apply_char(d: Dictionary) -> void:
 	_apply_skills()
 	seen_biomes = d.get("biomes", {}) if d.get("biomes") is Dictionary else {}
 	inv.pouch_from(d.get("pouch", []) if d.get("pouch") is Array else [])
-	inv.from_data(d.get("inv", []))   # (an older save's smokes and lights settle into the pouch)
+	# A Pack-Cat's 8 places count only once the cat is here, and it is placed later than this: without room
+	# for them now, whatever was kept in them was cut off on every load. (The pack never shrinks in play either.)
+	var kept_inv = d.get("inv", [])
+	if kept_inv is Array:
+		inv.grow(mini(kept_inv.size(), skills.pack_size() + 8))
+	inv.from_data(kept_inv if kept_inv is Array else [])   # (an older save's smokes and lights settle into the pouch)
 	smoke_stats = d.get("smokes", {}) if d.get("smokes") is Dictionary else {}
 	smokeways._house_item()
 	smokeways.announce.call_deferred()
@@ -11160,6 +11170,7 @@ func apply_char(d: Dictionary) -> void:
 	scars.from_data(d.get("falls", {}))   # (older saves: no wounds)
 	power = str(d.get("power", ""))
 	power_left = float(d.get("power_left", 0.0))
+	_apply_skills()   # again, now the power held is known too (the Eye's damage was left out until the next change)
 	_meal_stats()
 	Game.warms = arms
 	player.weapon.equip_loadout()
@@ -11171,7 +11182,7 @@ func apply_char(d: Dictionary) -> void:
 	hud.set_health(player.health / player.max_health, true)
 	_armour_hud()
 	var p = d.get("pos")
-	if p is Vector3:
+	if p is Vector3 and p.is_finite():
 		player.place(_clear_of_city(p) + Vector3(0, 0.3, 0), float(d.get("yaw", 0.0)))
 	var rv = d.get("revealed", "")
 	if rv is String and rv != "":
@@ -11236,16 +11247,15 @@ static func set_world_name(s: String, n: String) -> void:
 	else:
 		all[s] = n
 	DirAccess.make_dir_recursive_absolute("user://wasteland")
-	var f := FileAccess.open(NAMES_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(all))
+	Game.write_safe(NAMES_PATH, JSON.stringify(all))   # crash-safe like the saves: a write cut off part way would lose every world's name
 
 
 static func _names() -> Dictionary:
-	if not FileAccess.file_exists(NAMES_PATH):
-		return {}
-	var d = JSON.parse_string(FileAccess.get_file_as_string(NAMES_PATH))
-	return d if d is Dictionary else {}
+	for t in Game.save_texts(NAMES_PATH):
+		var d = JSON.parse_string(t)
+		if d is Dictionary:
+			return d
+	return {}
 
 
 func _char_path() -> String:

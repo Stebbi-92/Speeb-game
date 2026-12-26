@@ -21777,3 +21777,61 @@ func debug_newsounds() -> void:
 	print("NEWSOUNDS %s" % " ".join(counts))
 	print("NEWSOUNDS engine_loop=%s whistled=%s" % [looped, whistled])
 	get_tree().quit()
+
+
+## Testing aid: a settings save with empty or wrong-kind values (a NaN written to JSON comes back as null)
+## still loads whole: what follows them is kept, not left at defaults for the next save to write over.
+func debug_settingsnull() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var keep := FileAccess.get_file_as_string(Game.SAVE_PATH)
+	var d = JSON.parse_string(keep) if keep != "" else null
+	if not d is Dictionary:
+		Game.save()
+		d = JSON.parse_string(FileAccess.get_file_as_string(Game.SAVE_PATH))
+	d["pxp"] = 4321
+	d["milk"] = null
+	d["sensitivity"] = null
+	d["blood"] = null
+	d["found"] = null
+	d["toggles"] = {"aim": null}
+	d["stats"] = {"kills": 77, "saucers": null, "odd": [1]}
+	d["binds"] = {"jump": [null, 32.0]}
+	d["pad_binds"] = {"jump": [[]]}
+	d["ui_scale"] = 2
+	d["player_name"] = "Nullwalker"
+	Game.write_safe(Game.SAVE_PATH, JSON.stringify(d))
+	Game.player_name = ""
+	Game.stats["kills"] = 0
+	Game.load_save()
+	var later: bool = Game.player_name == "Nullwalker" and Game.ui_scale == clampi(2, 0, Game.UI_SCALES.size() - 1)
+	var kept: bool = Game.pxp == 4321 and int(Game.stats.get("kills", 0)) == 77 and int(Game.stats.get("saucers", -1)) == 0
+	var json_nan: bool = JSON.parse_string(JSON.stringify({"x": NAN})).x == null   # why it matters
+	print("SETTINGSNULL later=%s kept=%s json_nan_null=%s" % [later, kept, json_nan])
+	if keep != "":
+		Game.write_safe(Game.SAVE_PATH, keep)
+	get_tree().quit()
+
+
+## Testing aid: what is kept in a Pack-Cat's 8 places is still there after the pilgrim is loaded again
+## (the cat is placed after the pack is filled, so those places were cut off on every load).
+func debug_packcatload() -> void:
+	await get_tree().create_timer(2.0).timeout
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	if cat == null:
+		cat = WCat.new().setup(self, WCat.FACES[0], false)
+		add_child(cat)
+	if not skills.boons.has("pack_cat"):
+		skills.boons.append("pack_cat")
+	_apply_skills()
+	var n := inv.general_size()
+	inv.slots[n - 1] = {"id": "scrap", "n": 7}
+	inv.slots[n - 9] = {"id": "cloth", "n": 3}
+	var d := char_data().duplicate(true)
+	apply_char(d)   # as a load does: the cat is let go and placed again later
+	await get_tree().process_frame
+	var last = inv.slots[inv.general_size() - 1] if inv.general_size() >= n else null
+	var kept: bool = last != null and last.id == "scrap" and int(last.n) == 7
+	var size_kept: bool = inv.general_size() == n
+	print("PACKCATLOAD size=%d kept_size=%s last_kept=%s scrap=%d" % [n, size_kept, kept, inv.count("scrap")])
+	get_tree().quit()
