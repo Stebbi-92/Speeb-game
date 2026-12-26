@@ -21301,3 +21301,58 @@ func debug_marksman() -> void:
 	print("MARKSMAN kicked=%s came_back=%s left=%s flinch_green=%d flinch_master=%d sway=%s moved=%s" % [back[0][0] > 0.01,
 		back[0][1] < back[0][0] * 0.6 and back[20][1] < back[20][0] * 0.2, back[0][1] > back[20][1], fl[0], fl[20], raw > pro * 8.0, moved > 1.0])
 	get_tree().quit()
+
+
+## The thicker forest: the undergrowth lies thick in the trees and thin on the plain, and each tile of
+## woods keeps to a few kinds of tree (a batch, so a draw, each) however many trees it holds.
+func debug_growth() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var spot := _land_spots()
+	var n := {}
+	for bn in ["forest", "ash"]:
+		player.place(spot[bn] + Vector3(0, 0.3, 0), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		growth.relay(player.global_position)
+		n[bn] = growth.multimesh.visible_instance_count
+	var again := growth.cell(Vector2i(3, -7)) == growth.cell(Vector2i(3, -7))
+	var tiles := 0
+	var most := 0
+	var trees := 0
+	var batches := 0
+	for c in get_children():
+		if not (c is Node3D) or c.get_child_count() < 2 or not (c.get_child(0) is StaticBody3D) or not (c.get_child(1) is MultiMeshInstance3D):
+			continue
+		var g: Vector3 = c.global_position
+		if terrain.biome_name(g.x, g.z) != "forest":
+			continue
+		var kinds := 0
+		for m in c.get_children():
+			if m is MultiMeshInstance3D:
+				kinds += 1
+				batches += 1
+				trees += m.multimesh.instance_count
+		tiles += 1
+		most = maxi(most, kinds)
+	print("GROWTH forest=%d ash=%d thick=%s same=%s tiles=%d kinds=%d trees=%d batches=%d capped=%s" % [n.forest, n.ash,
+		n.forest > 1500 and n.forest > n.ash * 4, again, tiles, most, trees, batches, most <= WTrees.TILE_KINDS])
+	get_tree().quit()
+
+
+## The sounds that replaced code-made ones or filled silences (0.46): the doors' takes, the tossed pack item, the
+## whistle's takes (and that it still plays), and the Lamp-Horse's engine as a seamless forward loop.
+func debug_newsounds() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var counts := []
+	for n in ["door_open", "door_close", "door_iron_open", "door_iron_close", "door_locked", "door_knock", "drop", "whistle"]:
+		counts.append("%s=%d" % [n, Level.takes_of(n).size()])
+	var eng = Level.takes_of("horse_engine")
+	var looped: bool = eng.size() == 1 and eng[0] is AudioStreamWAV and (eng[0] as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD
+	var p: AudioStreamPlayer = WWhistle.play(self)
+	var whistled: bool = p != null and p.playing and p.stream is AudioStreamOggVorbis
+	sfx("door_open", 0.0, player.global_position + Vector3(2, 0, 0))
+	sfx("drop", -8)
+	print("NEWSOUNDS %s" % " ".join(counts))
+	print("NEWSOUNDS engine_loop=%s whistled=%s" % [looped, whistled])
+	get_tree().quit()
