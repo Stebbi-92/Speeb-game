@@ -81,6 +81,15 @@ def load_settings(work: Path) -> dict:
 
 DEFAULTS = {name: globals()[name] for name, _ in EDITABLE.values()}
 
+# Jobs that record one group of lines ahead of the rest of their stage (go --focus NAME; a button on the
+# control page). Only the voices that speak those lines are designed, only those lines recorded, and the
+# job ends when they are done; nothing is packed. A plain go then carries on with everything else.
+FOCUS = {
+    "wounded": ("Wound and fear lines: hurt townsfolk, bandits and the Unlit",
+                lambda l: l["voice"].startswith("road.")
+                or any(str(t).split(" ")[0] in ("wounded", "unlit", "bandit") for t in l.get("tags", []))),
+}
+
 # Running for days (see README, "Long runs"):
 LINE_ERRORS = 3         # errors (not crashes) on one line before it is set aside as failed
 RELOAD_AFTER = 4        # lines in a row that error before the model is loaded afresh
@@ -369,6 +378,9 @@ class Renderer:
         self.forced_stage = args.stage
         self.auto_approve = args.no_review
         self.no_wait = getattr(args, "no_wait", False)
+        self.focus = getattr(args, "focus", "") or ""
+        if self.focus and self.focus not in FOCUS:
+            sys.exit(f"Unknown focus '{self.focus}' (there is: {', '.join(FOCUS)})")
 
     def load_descriptions(self):
         """The manifest's voices, with the descriptions changed on the control page (work/descriptions.json) in
@@ -535,10 +547,16 @@ class Renderer:
         ok = {v["id"] for v in self.voices.values() if self.voice_state(v) != "waiting"}   # a line can be a later stage's than its voice
         return any(l["voice"] in ok and not self._done(l) and not self._failed(l) for l in self.stage_lines(st))
 
+    def in_focus(self, l) -> bool:
+        return not self.focus or FOCUS[self.focus][1](l)
+
     def stage_lines(self, st):
-        return [l for l in self.lines if int(l["stage"]) == st]
+        return [l for l in self.lines if int(l["stage"]) == st and self.in_focus(l)]
 
     def stage_voices(self, st):
+        if self.focus:   # only the voices that speak the focus's lines, whatever stage they are
+            who = {l["voice"] for l in self.lines if int(l["stage"]) == st and self.in_focus(l)}
+            return [v for v in self.voices.values() if v["id"] in who]
         return [v for v in self.voices.values() if int(v["stage"]) == st]
 
     def voice_state(self, v):
@@ -1000,6 +1018,10 @@ class Renderer:
         cl, nc = self.check_list()
         if nc:
             print(f"{nc} clip(s) never matched their words perfectly; they are listed in {cl}.")
+        if self.focus:
+            print(f"\n{FOCUS[self.focus][0]}: {len(lines) - len(left)} of {len(lines)} recorded"
+                  + (f", {len(left)} held by voices not approved yet." if left else ". Done: Start carries on with the rest."))
+            return
         if left:
             blocked = {self.voice_state(self.voices[l['voice']]) for l in left}
             why = {"designed": "voices waiting for approval", "waiting": "voices still waiting for voice facts",
@@ -1028,6 +1050,7 @@ def main(argv=None):
     ap.add_argument("--stage", type=int, default=0)
     ap.add_argument("--device", default=None)
     ap.add_argument("--no-review", action="store_true", help="keep each voice's automatic pick without asking")
+    ap.add_argument("--focus", default="", help="record one group of lines first: " + ", ".join(FOCUS))
     ap.add_argument("--no-wait", action="store_true", help="end when only voices waiting for approval are left, instead of waiting for them")
     a = ap.parse_args(argv)
     # A crash in the GPU code kills the process without a word: write where it was to work/crash.log
