@@ -303,9 +303,15 @@ func _on_latest(result: int, code: int, _h: PackedStringArray, body: PackedByteA
 	latest = {"version": str(data.get("version", "")), "name": str(data.get("name", "")),
 		"notes": str(data.get("notes", "")), "page": str(data.get("page", "")), "news": str(data.get("news", "")),
 		"pack_url": str(pack.get("url", "")), "pack_size": int(pack.get("size", 0)), "pack_sha": _sha_of(pack.get("digest", ""))}
-	# A pack holds scripts: only one from this game's own releases is ever taken
-	if not str(latest.pack_url).begins_with(pack_home()):
+	# A pack holds scripts: only one from this game's own releases is ever taken, and only from the release
+	# that names this version (not an older pack offered under a newer number)
+	var tag := "v" + str(latest.version)
+	if not release_file(str(latest.pack_url), tag):
 		latest.pack_url = ""
+	# The page is opened by the system (OS.shell_open): only ever this game's page on GitHub, never a file
+	# or a share on the network that a changed answer could name
+	if not str(latest.page).begins_with(REPO_PAGE):
+		latest.page = REPO_PAGE + "releases" if latest.version != "" else ""
 	available = latest.version != "" and compare(latest.version, current) > 0
 	can_patch = available and latest.pack_url != "" and latest.version != failed   # a pack that would not start here is not offered again
 	if available and staged == latest.version:
@@ -316,7 +322,7 @@ func _on_latest(result: int, code: int, _h: PackedStringArray, body: PackedByteA
 		reinstall_ready = ""
 	var zip: Dictionary = assets.get(zip_name(), {}) if assets.get(zip_name()) is Dictionary else {}
 	can_reinstall = available and not can_patch and reinstall_ready != latest.version and latest.version != failed \
-		and str(zip.get("url", "")).begins_with(pack_home()) and install_dir_writable()
+		and release_file(str(zip.get("url", "")), tag) and install_dir_writable()
 	if can_reinstall:
 		latest.zip_url = str(zip.url)
 		latest.zip_size = int(zip.get("size", 0))
@@ -328,7 +334,7 @@ func _on_latest(result: int, code: int, _h: PackedStringArray, body: PackedByteA
 	# A split release: read its list of parts, to fetch only what is not here
 	var man: Dictionary = assets.get(manifest_name(), {}) if assets.get(manifest_name()) is Dictionary else {}
 	var mu := str(man.get("url", ""))
-	if available and latest.version != failed and staged != latest.version and mu.begins_with(pack_home()):
+	if available and latest.version != failed and staged != latest.version and release_file(mu, tag):
 		_man.cancel_request()
 		if _man.request(mu, ["User-Agent: Brelm-updater"]) == OK:
 			return
@@ -351,7 +357,7 @@ func _on_manifest(result: int, code: int, _h: PackedStringArray, body: PackedByt
 	var m = null
 	if result == HTTPRequest.RESULT_SUCCESS and code == 200:
 		m = JSON.parse_string(body.get_string_from_utf8())
-	var q := plan_fetch(m, _assets, _install_record(), PARTS_DIR) if m is Dictionary else []
+	var q := plan_fetch(m, _assets, _install_record(), PARTS_DIR, "v" + str(latest.get("version", ""))) if m is Dictionary else []
 	if not q.is_empty():
 		_queue = q
 		_next_plan = m
@@ -366,12 +372,14 @@ func _on_manifest(result: int, code: int, _h: PackedStringArray, body: PackedByt
 
 ## What a split update must fetch: its code pack, and each part not already in parts_dir (of the right
 ## size) nor held by the installed game. Empty if the list cannot be used (then the whole pack is taken).
-static func plan_fetch(m: Dictionary, assets: Dictionary, inst: Dictionary, parts_dir: String) -> Array:
+## tag: the release the code pack must come from (its scripts are this version's own); parts may come from
+## any release of the game, as one left unchanged is not published again.
+static func plan_fetch(m: Dictionary, assets: Dictionary, inst: Dictionary, parts_dir: String, tag := "") -> Array:
 	var q := []
 	var code = m.get("code")
 	if not (code is Dictionary) or str(m.get("libs", "")) != LIBS:
 		return []
-	var cu := _asset_url(code, assets)
+	var cu := _asset_url(code, assets, tag)
 	if cu == "":
 		return []
 	q.append({"url": cu, "dest": NEXT, "size": int(code.get("size", 0)), "sha": str(code.get("sha256", ""))})
@@ -379,7 +387,7 @@ static func plan_fetch(m: Dictionary, assets: Dictionary, inst: Dictionary, part
 		if not (p is Dictionary):
 			return []
 		var n := str(p.get("name", ""))
-		if n == "" or "/" in n or ".." in n:
+		if n == "" or not _plain_name(n):
 			return []
 		var have := FileAccess.file_exists(parts_dir + n)
 		if have:
@@ -396,17 +404,43 @@ static func plan_fetch(m: Dictionary, assets: Dictionary, inst: Dictionary, part
 
 ## A file of the list: from this release's own files, or (a part left as it was) from an earlier
 ## release of the game. Never from anywhere else.
-static func _asset_url(e: Dictionary, assets: Dictionary) -> String:
+static func _asset_url(e: Dictionary, assets: Dictionary, tag := "") -> String:
 	var n := str(e.get("name", ""))
 	var u := ""
 	if assets.get(n) is Dictionary:
 		u = str(assets[n].get("url", ""))
 	if u == "":
 		u = str(e.get("url", ""))
-	return u if u.begins_with(pack_home()) else ""
+	return u if release_file(u, tag) else ""
 
 
 const PACK_HOME := "https://github.com/" + REPO + "/releases/download/"
+## The game's own page on GitHub: the only place "Open release page" may take the player.
+const REPO_PAGE := "https://github.com/" + REPO + "/"
+
+
+## Whether a web address is a file of this game's own releases: PACK_HOME, then <tag>/<name>, each plain
+## (letters, digits, . _ - +), nothing more. A bare prefix test is not enough: "../" or an escaped one
+## after it could reach another repository's files on a server that tidies the path. tag: if given, the
+## release the file must belong to.
+static func release_file(u: String, tag := "") -> bool:
+	var home := pack_home()
+	if not u.begins_with(home):
+		return false
+	var bits := u.substr(home.length()).split("/")
+	if bits.size() != 2 or not _plain_name(bits[0]) or not _plain_name(bits[1]):
+		return false
+	return tag == "" or bits[0] == tag
+
+
+## A plain file or folder name: letters, digits, . _ - + only, and not . or .. alone.
+static func _plain_name(n: String) -> bool:
+	if n == "" or n == "." or n == ".." or n.begins_with(".."):
+		return false
+	for c in n:
+		if not ((c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9") or c in [".", "_", "-", "+"]):
+			return false
+	return true
 
 
 ## Where this game's own release files are; a test (a debug build only) may point it at a local server.
@@ -548,7 +582,7 @@ func _unpack_install() -> bool:
 	for name in z.get_files():
 		if name.ends_with("/"):
 			continue
-		if name.begins_with("/") or ".." in name.split("/") or ":" in name:
+		if name.begins_with("/") or ".." in name.replace("\\", "/").split("/") or ":" in name or "\\" in name:
 			ok = false
 			break
 		var out := root.path_join(name)
@@ -598,9 +632,9 @@ func _run_install() -> bool:
 			"# Brelm's updater: puts the new version in place once the game has closed, then starts it.",
 			"n=0",
 			"while kill -0 %s 2>/dev/null && [ $n -lt 60 ]; do sleep 1; n=$((n+1)); done" % pid,
-			"cp -rf '%s'/. '%s'/" % [src, dst],
-			"chmod +x '%s'; chmod +x '%s'/*.sh 2>/dev/null" % [exe, dst],
-			"exec '%s' %s" % [exe, " ".join(Array(args).map(func(a): return "'%s'" % str(a).replace("'", "'\\''")))],
+			"cp -rf %s/. %s/" % [_sh(src), _sh(dst)],
+			"chmod +x %s; chmod +x %s/*.sh 2>/dev/null" % [_sh(exe), _sh(dst)],
+			"exec %s %s" % [_sh(exe), " ".join(Array(args).map(func(a): return _sh(str(a))))],
 			""])))
 		started = OS.create_process("/bin/sh", [script])
 	if started <= 0:
@@ -610,6 +644,11 @@ func _run_install() -> bool:
 		DirAccess.remove_absolute("user://running")
 	get_tree().quit()
 	return true
+
+
+## A word for the shell, quoted so nothing in it (a space, a quote, a $) is read as the shell's own.
+static func _sh(t: String) -> String:
+	return "'%s'" % t.replace("'", "'\\''")
 
 
 func _clear_install() -> void:

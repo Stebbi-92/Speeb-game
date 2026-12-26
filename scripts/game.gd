@@ -71,6 +71,7 @@ var subtitles := false   ## spoken lines are also written out on screen
 var speech_text := false   ## a line spoken in a recorded voice is also written over the speaker's head (WVoices.text_over_head)
 var ear_ringing := true   ## in the waste, loud guns make the ears ring (WEars); off, they never ring
 var sim_shots := true     ## the code-made gunshots (GunSim, tools/gunsynth.py) in place of the recordings (a playtest)
+var audio_profile := 0    ## what the world is heard through: one of AudioProfiles.LIST, 0 one's own ears
 var toggles := {"run": false, "soft": false, "aim": false}   ## press once to start, again to stop (not hold)
 var _toggled := {}
 var reports := 0   ## error reports: 0 ask, 1 always send, 2 never
@@ -654,7 +655,7 @@ func tier_of(gun: String) -> int:
 func save() -> void:
 	write_safe(SAVE_PATH, JSON.stringify({"reached": reached, "found": found.keys(), "sensitivity": sensitivity, "aim_sens": aim_sens, "volume": volume, "bus_vol": bus_vol, "difficulty": Net._own_difficulty if Net._own_difficulty >= 0 else difficulty, "judgments": judgments, "relics": relics.keys(), "milk": milk,
 			"display_mode": display_mode, "resolution": resolution, "vsync": vsync, "fps_cap": fps_cap, "aa": aa,
-			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "spoken_voices": spoken_voices, "subtitles": subtitles, "speech_text": speech_text, "ear_ringing": ear_ringing, "sim_shots": sim_shots, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
+			"fov": fov, "blood": blood, "embers": embers_on, "head_bob": head_bob, "ammo_counter": ammo_counter, "auto_loot": auto_loot, "invert_y": invert_y, "pad_invert": pad_invert, "pad_look": pad_look, "brightness": brightness, "colour": colour, "voice_lines": voice_lines, "spoken_voices": spoken_voices, "subtitles": subtitles, "speech_text": speech_text, "ear_ringing": ear_ringing, "sim_shots": sim_shots, "audio_profile": AudioProfiles.at(audio_profile).id, "colorblind": colorblind, "reports": reports, "toggles": toggles, "guide": guide,
 			"quality": maxi(quality - 1, 0), "gfx": quality, "town_art": town_art, "render_scale": render_scale, "ui_scale": ui_scale, "gilded": gilded, "revealed": revealed.keys(), "stats": stats,
 			"leaves": leaves.keys(), "shades": shades_heard.keys(),
 			"player_name": player_name, "lobby_url": lobby_url, "autosave_min": autosave_min, "binds": binds, "pad_binds": pad_binds,
@@ -671,92 +672,123 @@ func load_save() -> void:
 		apply_volume()
 		return
 	if d is Dictionary:
-		autosave_min = clampi(int(d.get("autosave_min", autosave_min)), 0, 10)
-		pxp = maxi(0, int(d.get("pxp", 0)))
-		unlimited_ammo = bool(d.get("unlimited_ammo", false))
+		autosave_min = clampi(as_int(d.get("autosave_min"), autosave_min), 0, 10)
+		pxp = maxi(0, as_int(d.get("pxp"), 0))
+		unlimited_ammo = as_bool(d.get("unlimited_ammo"), false)
 		look = Figure.clean(d.get("look", {}))
-		forms_style = clampi(int(d.get("forms_style", 0)), 0, 1)
-		plevel = clampi(int(d.get("plevel", 1)), 1, ArmsDB.MAX_LEVEL)
+		forms_style = clampi(as_int(d.get("forms_style"), 0), 0, 1)
+		plevel = clampi(as_int(d.get("plevel"), 1), 1, ArmsDB.MAX_LEVEL)
 		var lo = d.get("loadout", {})
 		if lo is Dictionary:
 			for k in ArmsDB.DEFAULT:
 				if lo.has(k) and typeof(lo[k]) == typeof(ArmsDB.DEFAULT[k]):
 					loadout[k] = lo[k]
 		_fix_loadout()
-		reached = int(d.get("reached", 0))
-		for c in d.get("found", []):
+		reached = as_int(d.get("reached"), 0)
+		for c in as_list(d.get("found")):
 			found[c] = true
-		sensitivity = clampf(float(d.get("sensitivity", sensitivity)), 0.0005, 0.006)
-		aim_sens = clampf(float(d.get("aim_sens", aim_sens)), 0.2, 2.0)
-		volume = clampf(float(d.get("volume", volume)), 0.0, 1.0)
+		sensitivity = clampf(as_float(d.get("sensitivity"), sensitivity), 0.0005, 0.006)
+		aim_sens = clampf(as_float(d.get("aim_sens"), aim_sens), 0.2, 2.0)
+		volume = clampf(as_float(d.get("volume"), volume), 0.0, 1.0)
 		var bv = d.get("bus_vol", {})
 		if bv is Dictionary:
 			for k in BUSES:
-				bus_vol[k] = clampf(float(bv.get(k, bus_vol[k])), 0.0, 1.0)
-		difficulty = clampi(int(d.get("difficulty", difficulty)), 0, 2)
+				bus_vol[k] = clampf(as_float(bv.get(k), bus_vol[k]), 0.0, 1.0)
+		difficulty = clampi(as_int(d.get("difficulty"), difficulty), 0, 2)
 		judgments = d.get("judgments", {}) if d.get("judgments", {}) is Dictionary else {}
-		for r in d.get("relics", []):
+		for r in as_list(d.get("relics")):
 			relics[r] = true
-		milk = int(d.get("milk", milk))
-		display_mode = int(d.get("display_mode", display_mode))
-		resolution = clampi(int(d.get("resolution", resolution)), 0, RESOLUTIONS.size() - 1)
-		vsync = bool(d.get("vsync", vsync))
-		fps_cap = clampi(int(d.get("fps_cap", fps_cap)), 0, FPS_CAPS.size() - 1)
-		aa = clampi(int(d.get("aa", aa)), 0, 2)
-		fov = clampf(float(d.get("fov", fov)), 60.0, 100.0)
-		blood = bool(d.get("blood", blood))
-		embers_on = bool(d.get("embers", embers_on))
-		head_bob = bool(d.get("head_bob", head_bob))
-		ammo_counter = bool(d.get("ammo_counter", ammo_counter))
-		auto_loot = bool(d.get("auto_loot", auto_loot))
-		invert_y = bool(d.get("invert_y", invert_y))
-		pad_invert = bool(d.get("pad_invert", invert_y))   # before, one switch turned both over
-		pad_look = clampf(float(d.get("pad_look", pad_look)), 1.0, 6.0)
-		brightness = clampf(float(d.get("brightness", brightness)), 0.7, 1.4)
-		colour = clampf(float(d.get("colour", colour)), 0.5, 1.5)
-		voice_lines = bool(d.get("voice_lines", voice_lines))
-		spoken_voices = bool(d.get("spoken_voices", spoken_voices))
-		subtitles = bool(d.get("subtitles", subtitles))
-		speech_text = bool(d.get("speech_text", speech_text))
-		ear_ringing = bool(d.get("ear_ringing", ear_ringing))
-		sim_shots = bool(d.get("sim_shots", sim_shots))
-		colorblind = bool(d.get("colorblind", colorblind))
-		reports = clampi(int(d.get("reports", reports)), 0, 2)
+		milk = as_int(d.get("milk"), milk)
+		display_mode = as_int(d.get("display_mode"), display_mode)
+		resolution = clampi(as_int(d.get("resolution"), resolution), 0, RESOLUTIONS.size() - 1)
+		vsync = as_bool(d.get("vsync"), vsync)
+		fps_cap = clampi(as_int(d.get("fps_cap"), fps_cap), 0, FPS_CAPS.size() - 1)
+		aa = clampi(as_int(d.get("aa"), aa), 0, 2)
+		fov = clampf(as_float(d.get("fov"), fov), 60.0, 100.0)
+		blood = as_bool(d.get("blood"), blood)
+		embers_on = as_bool(d.get("embers"), embers_on)
+		head_bob = as_bool(d.get("head_bob"), head_bob)
+		ammo_counter = as_bool(d.get("ammo_counter"), ammo_counter)
+		auto_loot = as_bool(d.get("auto_loot"), auto_loot)
+		invert_y = as_bool(d.get("invert_y"), invert_y)
+		pad_invert = as_bool(d.get("pad_invert"), invert_y)   # before, one switch turned both over
+		pad_look = clampf(as_float(d.get("pad_look"), pad_look), 1.0, 6.0)
+		brightness = clampf(as_float(d.get("brightness"), brightness), 0.7, 1.4)
+		colour = clampf(as_float(d.get("colour"), colour), 0.5, 1.5)
+		voice_lines = as_bool(d.get("voice_lines"), voice_lines)
+		spoken_voices = as_bool(d.get("spoken_voices"), spoken_voices)
+		subtitles = as_bool(d.get("subtitles"), subtitles)
+		speech_text = as_bool(d.get("speech_text"), speech_text)
+		ear_ringing = as_bool(d.get("ear_ringing"), ear_ringing)
+		sim_shots = as_bool(d.get("sim_shots"), sim_shots)
+		audio_profile = AudioProfiles.find(str(d.get("audio_profile", "ears")))
+		colorblind = as_bool(d.get("colorblind"), colorblind)
+		reports = clampi(as_int(d.get("reports"), reports), 0, 2)
 		var tg = d.get("toggles", {})
 		if tg is Dictionary:
 			for k in toggles:
-				toggles[k] = bool(tg.get(k, false))
-		guide = bool(d.get("guide", guide))
-		quality = clampi(int(d.get("gfx", int(d.get("quality", 0)) + 1)), 0, 2)
-		town_art = bool(d.get("town_art", town_art))
-		render_scale = clampi(int(d.get("render_scale", render_scale)), 0, RENDER_SCALES.size() - 1)
-		ui_scale = clampi(int(d.get("ui_scale", ui_scale)), 0, UI_SCALES.size() - 1)
-		gilded = bool(d.get("gilded", gilded))
+				toggles[k] = as_bool(tg.get(k), false)
+		guide = as_bool(d.get("guide"), guide)
+		quality = clampi(as_int(d.get("gfx"), as_int(d.get("quality"), 0) + 1), 0, 2)
+		town_art = as_bool(d.get("town_art"), town_art)
+		render_scale = clampi(as_int(d.get("render_scale"), render_scale), 0, RENDER_SCALES.size() - 1)
+		ui_scale = clampi(as_int(d.get("ui_scale"), ui_scale), 0, UI_SCALES.size() - 1)
+		gilded = as_bool(d.get("gilded"), gilded)
 		player_name = str(d.get("player_name", player_name)).left(20)
 		lobby_url = str(d.get("lobby_url", lobby_url))
 		if d.get("binds") is Dictionary:
 			binds.clear()
 			for a in d.binds:
 				if d.binds[a] is Array:
-					binds[str(a)] = d.binds[a].map(func(k): return int(k))
+					binds[str(a)] = d.binds[a].filter(func(k): return k is float or k is int).map(func(k): return int(k))
 			_setup_input()
 		if d.get("pad_binds") is Dictionary:
 			pad_binds.clear()
 			for a in d.pad_binds:
 				if d.pad_binds[a] is Array:
-					pad_binds[str(a)] = d.pad_binds[a].map(func(k): return [int(k[0]), float(k[1])] if k is Array else int(k))
+					pad_binds[str(a)] = d.pad_binds[a].filter(func(k): return k is float or k is int or (k is Array and k.size() >= 2 and (k[0] is float or k[0] is int))) \
+							.map(func(k): return [int(k[0]), as_float(k[1], 0.0)] if k is Array else int(k))
 			_setup_input()
-		for r in d.get("revealed", []):
+		for r in as_list(d.get("revealed")):
 			revealed[r] = true
-		for r in d.get("leaves", []):
+		for r in as_list(d.get("leaves")):
 			leaves[r] = true
-		for r in d.get("shades", []):
+		for r in as_list(d.get("shades")):
 			shades_heard[r] = true
 		var st = d.get("stats", {})
 		if st is Dictionary:
 			for k in st:
-				stats[k] = int(st[k])
+				stats[k] = as_int(st[k], 0)
 	apply_volume()
+
+
+## A number, a switch or a list read from a save, or the given default when what is there is missing or of
+## another kind. A NaN written to JSON comes back as null, and int(null) is a script error that would stop
+## load_save halfway, leaving the rest at defaults for the next save to write over.
+static func as_int(v, default: int) -> int:
+	if v is int:
+		return v
+	if v is float and is_finite(v):
+		return int(v)
+	return default
+
+
+static func as_float(v, default: float) -> float:
+	if (v is float or v is int) and is_finite(float(v)):
+		return float(v)
+	return default
+
+
+static func as_bool(v, default: bool) -> bool:
+	if v is bool:
+		return v
+	if v is int or v is float:
+		return v != 0
+	return default
+
+
+static func as_list(v) -> Array:
+	return v if v is Array else []
 
 
 ## Window mode, resolution, frame pacing and anti-aliasing. In fullscreen the chosen resolution
@@ -880,13 +912,15 @@ func apply_volume() -> void:
 		var guard := AudioEffectHardLimiter.new()
 		guard.ceiling_db = -0.3
 		AudioServer.add_bus_effect(0, guard)
+	var prof := AudioProfiles.at(audio_profile)
+	AudioProfiles.lay(prof)   # (before the lines, which lead into it)
 	for k in BUSES:
 		var i := AudioServer.get_bus_index(k)
 		if i < 0:
 			AudioServer.add_bus()
 			i = AudioServer.bus_count - 1
 			AudioServer.set_bus_name(i, k)
-			AudioServer.set_bus_send(i, "Master")
+			AudioServer.set_bus_send(i, "Field" if k in FIELD else "Master")
 			if k == "Voices":
 				# Speech under a roof rings a little too: a small room, on with the guns' (set_room_ring)
 				var vr := AudioEffectReverb.new()
@@ -917,7 +951,12 @@ func apply_volume() -> void:
 				AudioServer.add_bus_effect(i, rv, 0)
 				AudioServer.set_bus_effect_enabled(i, 0, false)
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(float(bus_vol[k]), 0.001)) - (0.0 if k == "Guns" else drop)
-			- (0.0 if k in ["Guns", "Interface"] else _duck_db))
+			- (0.0 if k in ["Guns", "Interface"] else _duck_db * float(prof.get("duck", 1.0)))
+			+ (float(prof.get("guns" if k == "Guns" else "world", 0.0)) if k in FIELD else 0.0))
+
+
+## The lines that go through the audio profile (AudioProfiles): all that is in the world, not the menus or the music.
+const FIELD := ["Guns", "Creatures", "World", "Voices"]
 
 
 ## After a loud shot the world goes under it for a moment: the ear's own reflex and the shot's masking, as a

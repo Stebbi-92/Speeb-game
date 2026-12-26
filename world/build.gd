@@ -934,8 +934,17 @@ func _rq_unbuild(by: int, pid: int) -> void:
 	if not Net.authority() or not w.pieces.has(pid):
 		return
 	var k: String = w.pieces[pid].kind
+	var back := _cost_items(k, 0.5)
+	# A doorway's door comes down with it, and gives back its own half
+	for other in w.pieces.keys():
+		if w.pieces[other].key == "door:%d" % pid and Items.PIECES.has(w.pieces[other].kind):
+			back.append_array(_cost_items(w.pieces[other].kind, 0.5))
+	# A furnace at work: what is done comes out, and the makings of the rest go back, as when its fire is raked out
+	if k == "furnace":
+		back.append_array(_furnace_left(pid))
+		w.pieces[pid].crop = ""   # (given back here, so not left on the ground as well)
 	_gone(pid)
-	Net.call_peer(by, "_w_give", [_cost_items(k, 0.5)])
+	Net.call_peer(by, "_w_give", [back])
 
 
 func hit_piece(pid: int, dmg: float) -> void:
@@ -961,11 +970,27 @@ func _gone(pid: int) -> void:
 		if not items.is_empty():
 			w._rq_satchel(0, pc.pos + Vector3(0, 0.3, 0), items, false, "", true)   # a chest's goods are never blown away
 		w.shared("_w_satchel_gone", [cid])
+	# Nor is a furnace's work: what is done, and the makings of the rest, are left where it stood
+	var left := _furnace_left(pid) if pc.kind == "furnace" else []
+	if not left.is_empty():
+		w._rq_satchel(0, pc.pos + Vector3(0, 0.3, 0), left, false, "", true)
 	# A door goes with its doorway
 	for other in w.pieces.keys():
 		if w.pieces[other].key == "door:%d" % pid:
 			w.shared("_w_piece_gone", [other])
 	w.shared("_w_piece_gone", [pid])
+
+
+## A furnace's work in hand, as [id, n]: what is done, and the makings of the rest as they were paid.
+func _furnace_left(pid: int) -> Array:
+	var job: Dictionary = w.smelt_job(pid)
+	if job.is_empty():
+		return []
+	var done: int = w.smelt_done(pid)
+	var left: Array = w._smelt_makings(Wasteland.smelt_recipe(str(job.id)), int(job.times) - done, job.paid)
+	if done > 0:
+		left.append([str(job.id), done * int(job.per)])
+	return left
 
 
 # ------------------------------------------------------------------ what everyone sees

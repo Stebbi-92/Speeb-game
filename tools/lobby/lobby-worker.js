@@ -12,7 +12,13 @@
 //   GET  /turn      -> {iceServers: [...]}   (STUN, plus short-lived TURN relay logins when a TURN key is set)
 //   GET  /latest    -> {version, tag, name, notes, published, page, assets: {name: url}, news}
 //   POST /report    {version, platform, kind, text}   (an error report the player chose to send)
-//   GET  /reports   -> {reports: [{version, platform, kind, text, count, first, last}]}   (newest first)
+//   GET  /reports   -> {reports: [{version, platform, kind, text, count, first, last}]}   (newest first;
+//                      if the secret REPORTS_KEY is set, only with ?key=<it>)
+//
+// Limits on what one address may ask (kept in memory only): /code lookups (so no one can try every code
+// to find private fellowships), /turn (each answer is a day's TURN relay login, paid for by the lobby),
+// and announcing a code another fellowship already holds (so no one can take a code and send its
+// pilgrims elsewhere).
 //
 // Reports keep only what the game sends: the error text and the game version. No address is stored;
 // the sender's IP is used only in memory to stop one machine from flooding the list.
@@ -24,6 +30,23 @@
 const TTL_MS = 120_000;
 const MAX_SERVERS = 500;
 const MAX_PER_IP = 4;
+const CODE_LOOKUPS_PER_MIN = 30;
+const TURN_PER_HOUR = 30;
+const MAX_BODY = 16_000;
+
+// How often one address has asked for something lately, in memory only. True if it may ask again now.
+function allow(map, ip, max, windowMs) {
+  const now = Date.now();
+  const times = (map.get(ip) || []).filter((t) => now - t < windowMs);
+  if (times.length >= max) {
+    map.set(ip, times);
+    return false;
+  }
+  times.push(now);
+  map.set(ip, times);
+  if (map.size > 5000) map.clear();
+  return true;
+}
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -61,7 +84,10 @@ function clean(s, n) {
 export class Lobby {
   constructor(state, env) {
     this.state = state;
+    this.env = env;
     this.servers = new Map();
+    this.lookups = new Map(); // ip -> [times] of /code lookups, memory only
+    this.turns = new Map(); // ip -> [times] of /turn logins, memory only
     // The list is kept in storage too, so it survives the object being put to sleep between visits
     state.blockConcurrencyWhile(async () => {
       const saved = await state.storage.get("servers");
@@ -89,11 +115,17 @@ export class Lobby {
     for (const [k, s] of this.servers) if (s.expires < now) { this.servers.delete(k); dropped = true; }
     if (dropped) await this.save();
 
+    if (url.pathname === "/turn" && request.method === "GET") {
+      if (ip && !allow(this.turns, ip, TURN_PER_HOUR, 3_600_000))
+        return json({ iceServers: [{ urls: ["stun:stun.cloudflare.com:3478"] }], why: "too many relay logins from this address; try again later" });
+      return turn(this.env);
+    }
     if (url.pathname === "/list" && request.method === "GET") {
       const servers = [...this.servers.values()].filter((s) => !s.private).map((s) => this.view(s, ip));
       return json({ servers });
     }
     if (url.pathname.startsWith("/code/") && request.method === "GET") {
+      if (ip && !allow(this.lookups, ip, CODE_LOOKUPS_PER_MIN, 60_000)) return json({ error: "too many lookups; try again in a minute" }, 429);
       const code = clean(url.pathname.slice(6), 12).toUpperCase();
       for (const s of this.servers.values()) {
         if (code.length >= 4 && s.code === code) return json(this.view(s, ip));
@@ -118,6 +150,9 @@ export class Lobby {
       return json({ ok: true });
     }
     if (url.pathname === "/announce") {
+      const code = clean(body.code, 12).toUpperCase().replace(/[^A-Z0-9]/g, "");
+      // A code belongs to the fellowship that holds it: another address may not take it over
+      if (code) for (const [k, s] of this.servers) if (k !== key && s.code === code) return json({ error: "this code is taken" }, 409);
       if (!this.servers.has(key)) {
         let mine = 0;
         for (const s of this.servers.values()) if (s.ip === ip) mine++;
@@ -132,7 +167,7 @@ export class Lobby {
         level: Number(body.level) | 0,
         proto: clean(body.proto, 40),
         version: clean(body.version, 16),
-        code: clean(body.code, 12).toUpperCase().replace(/[^A-Z0-9]/g, ""),
+        code,
         private: !!body.private,
         locked: !!body.locked,
         relay: !!body.relay,
@@ -279,12 +314,14 @@ async function hash(s) {
 export class Reports {
   constructor(state, env) {
     this.state = state;
+    this.env = env;
     this.recent = new Map(); // ip -> [times], memory only
   }
 
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === "/reports" && request.method === "GET") {
+      if (this.env && this.env.REPORTS_KEY && url.searchParams.get("key") !== this.env.REPORTS_KEY) return json({ error: "not found" }, 404);
       const all = await this.state.storage.list({ prefix: "r:" });
       const out = [...all.values()].sort((a, b) => b.last - a.last);
       return json({ reports: out });
@@ -369,13 +406,13 @@ export default {
   async fetch(request, env, ctx) {
     if (new URL(request.url).pathname === "/latest" && request.method === "GET") return latest(request, env, ctx);
     const path0 = new URL(request.url).pathname;
-    if (path0 === "/turn" && request.method === "GET") return turn(env);
     if (path0.startsWith("/meet/")) {
       const code = clean(path0.split("/")[2], 12).toUpperCase().replace(/[^A-Z0-9]/g, "");
       if (code.length < 4) return json({ error: "bad code" }, 400);
       return env.MEET.get(env.MEET.idFromName(code)).fetch(request);
     }
     const ip = request.headers.get("cf-connecting-ip") || "";
+    if (request.method === "POST" && Number(request.headers.get("content-length") || 0) > MAX_BODY) return json({ error: "too big" }, 413);
     const headers = new Headers(request.headers);
     headers.set("x-brelm-ip", ip);
     const path = new URL(request.url).pathname;
@@ -384,7 +421,7 @@ export default {
     return stub.fetch(new Request(request.url, {
       method: request.method,
       headers,
-      body: request.method === "POST" ? await request.text() : undefined,
+      body: request.method === "POST" ? (await request.text()).slice(0, MAX_BODY) : undefined,
     }));
   },
 };
