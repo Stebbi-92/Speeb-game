@@ -78,4 +78,7 @@ These were read closely and tested, and need no change:
   `d.satchels[sid]` and `d.mined[id]` as arrays of a set length without checking, so a hostile or broken host
   can crash a joiner with a malformed world. A save on disk is the player's own, so this matters only for the
   network path.
-- **Part 6 (UI):** R3 is in `title.gd`.
+- **Part 6 (UI):** R3's change is in `title.gd`.
+- **Parts 3 and 5:** two alpha tests fail on plain `main` (cb4b11b and a392fa9 alike), not because of this part:
+  `reach` (`dusk_mark ok=false []`) and `prowl` (`runs_out ok=false r=55.9`, a foe that should flee the fire's
+  ring stays inside 64 m).
