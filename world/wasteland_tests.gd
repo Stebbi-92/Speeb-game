@@ -5318,6 +5318,80 @@ func debug_recoil() -> void:
 ## Testing aid (polish pass, 4.2-4.3): the heavy guns hold the world still a frame or two when a round lands in
 ## a body, the light ones never; a held burst's climb stops growing (the minigun's whole belt), and each
 ## automatic climbs by its own kick.
+## The code-made gunshots (Game.sim_shots, GunSim): every gun's takes are there and play at a sane level for its
+## parts and place; a supersonic round cracks past the listener before its shot arrives, a subsonic one does not;
+## the ears' dose follows the level at the eardrum (bare rifle shots ring them in a few, foam plugs never, a
+## rifle through electronic muffs barely); loud shots duck the world.
+func debug_simshots() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	Game.sim_shots = true
+	Game.apply_volume()
+	var missing: Array = []
+	var vols := {}
+	for g in GunSim.GUNS:
+		for t in ["", "_brake", "_supp", "_room", "_near", "_far"]:
+			if takes_of("gs_" + g + t).is_empty():
+				missing.append(g + t)
+		var bare: Array = Arms.sim_own(g, [], false, false)
+		var brake: Array = Arms.sim_own(g, ["muzzle_brake"], false, false)
+		var can: Array = Arms.sim_own(g, ["suppressor"], true, false)
+		var inside: Array = Arms.sim_own(g, ["long_barrel"], false, true)
+		vols[g] = [snappedf(bare[1], 0.1), snappedf(brake[1], 0.1), snappedf(can[1], 0.1), str(inside[0]).ends_with("_room")]
+	for c in ["a", "b", "c"]:
+		if takes_of("gs_crack_" + c).is_empty():
+			missing.append("crack_" + c)
+	var sane := vols.values().all(func(v): return absf(v[0]) < 0.01 and v[1] > -1.0 and v[1] < 12.0 and v[2] > -12.0 and v[2] < 4.0 and v[3])
+	# Heard off: louder near than far, and a 1 km shot still there
+	var cam := get_viewport().get_camera_3d()
+	var here := cam.global_position
+	var near_l := GunSim.at("sniper", 15.0)
+	var far_l := GunSim.at("sniper", 1000.0)
+	# A crack: a Mosin round passing 2 m off at 200 m comes before its shot; a 9 mm from 200 m does not crack
+	var is_crack := func(n): return n is AudioStreamPlayer3D and (n as AudioStreamPlayer3D).stream and \
+			(n as AudioStreamPlayer3D).stream.resource_path.contains("gs_crack")
+	var cracked := 0
+	sim_crack("sniper", here + Vector3(0, 0, 200), Vector3(0, 0, -1), here + Vector3(2, 0, 0))
+	for k in 30:
+		await get_tree().create_timer(0.05).timeout
+		cracked = maxi(cracked, get_children().filter(is_crack).size())
+	var cracked2 := 0
+	sim_crack("pistol", here + Vector3(0, 0, 200), Vector3(0, 0, -1), here + Vector3(2, 0, 0))
+	for k in 30:
+		await get_tree().create_timer(0.05).timeout
+		cracked2 = maxi(cracked2, get_children().filter(is_crack).size())
+	# The ears: three bare Mosin shots ring them; with foam plugs or electronic muffs thirty do not
+	var ears := WEars.of(self)
+	Game.ear_ringing = true
+	var rings := {}
+	for id in ["", "earplugs", "electronic_earmuffs"]:
+		ears.dose = 0.0
+		ears.ring = 0.0
+		var wear: Dictionary = Game.arms_now().get("wear", {})
+		if id == "":
+			wear.erase("ears")
+		else:
+			wear["ears"] = id
+		Game.arms_now()["wear"] = wear
+		var n := 0
+		for k in 30:
+			WEars.shot(self, "sniper", false, null, GunSim.GUNS.sniper.ear)
+			n += 1
+			if ears.ring > 0.0:
+				break
+		rings[id if id != "" else "bare"] = n if ears.ring > 0.0 else 0
+	Game.arms_now().get("wear", {}).erase("ears")
+	ears.dose = 0.0
+	ears.ring = 0.0
+	Game.duck_world(12.0)
+	var ducked := Game._duck_db
+	await get_tree().create_timer(1.5).timeout
+	print("SIMSHOTS missing=%s sane=%s vols=%s" % [missing, sane, vols])
+	print("SIMSHOTS fall near=%.0f far=%.0f carries=%s crack=%s subsonic_quiet=%s" % [near_l, far_l, far_l > 80.0 and near_l > far_l + 30.0, cracked >= 1, cracked2 == 0])
+	print("SIMSHOTS ears bare=%d foam=%d emuffs=%d ducked=%.0f back=%.1f" % [rings.bare, rings.earplugs, rings.electronic_earmuffs, ducked, Game._duck_db])
+	get_tree().quit()
+
+
 func debug_gunfeel() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout

@@ -490,7 +490,7 @@ def room_ir(room, src, bore, ear, dir_fn, rng, dur=None, order=9):
 
 def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0.0), facing_deg=0.0,
 		obstacle=None, protect=None, ambient=None, seed=1, dur=2.4, first_round=False, shots=None, _cal=False,
-		ground=None, ridge=None, weather="neutral", heights=(1.5, 1.6)):
+		ground=None, ridge=None, weather="neutral", heights=(1.5, 1.6), brass=True):
 	"""One shot (or a string: shots = list of start times) heard by a listener.
 
 	listener: (x, y) in metres from the muzzle, x down the bore, y to the side. (-ear_m, 0) is the shooter.
@@ -699,7 +699,7 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 			ta = t0 + (r / C if not shooter else 0)
 			place(out, a, ta)
 			place2(out2, pan(a, 50.0 if shooter else az_src), ta)
-			if fall is not None and shooter:
+			if fall is not None and shooter and brass:   # (the game plays its own, where the case lands)
 				b = fall * pa(78.0 if floor in ("concrete", "stone", "rock") else 62.0)
 				place(out, b, t0)
 				place2(out2, pan(b, 30.0), t0)

@@ -1813,6 +1813,38 @@ static func shot_db(g: String, quiet := false) -> float:
 	return float(SHOT_DB.get(g, GUN_DB))
 
 
+## The code-made shot (Game.sim_shots) one fires: [take, volume dB, peak dB SPL at one's own ear]. The take and level
+## follow what is on the gun: a brake or a can has its own takes, a compensator, flash hider, heavy can or barrel
+## moves the level as the model gives (GunSim.GUNS), and under a roof the shot rings in a ruin's room.
+static func sim_own(g: String, parts: Array, quiet: bool, indoors: bool) -> Array:
+	var row: Dictionary = GunSim.GUNS.get(g, {})
+	if row.is_empty():
+		return []
+	var look := func(p): return str(ArmsDB.ATTACHMENTS.get(p, {}).get("look", p))
+	var has := func(id: String) -> bool: return parts.any(func(p): return look.call(p) == id)
+	var take := "gs_" + g
+	var l := float(row.ear)
+	if quiet:
+		take += "_supp"
+		l = float(row.supp)
+		if has.call("heavy_suppressor"):
+			l = float(row.ear) + float(row.dev.heavy_suppressor)
+	elif has.call("muzzle_brake"):
+		take += "_brake"
+		l = float(row.brake)
+	else:
+		for d in ["compensator", "flash_hider"]:
+			if has.call(d):
+				l += float(row.dev[d])
+		if indoors:
+			take += "_room"
+			l += float(row.room) - float(row.ear)
+	for b in ["long_barrel", "sawn_barrel"]:
+		if has.call(b):
+			l += float(row.barrel[b])
+	return [take, GunSim.vol(take, l), l]
+
+
 static func shot_pitch(g: String) -> float:
 	return float(SHOT_PITCH.get(g, 1.0))
 static var _flame_loop: AudioStreamWAV
@@ -2041,7 +2073,11 @@ func _try_fire() -> void:
 	_bloom = minf(1.6 * sqrt(heft), _bloom + kick * (0.12 if s.mode in ["auto", "spin"] else 0.45) * heft)
 	var lvl = player.get_parent()
 	var quiet := fitted("suppressor") or Game.mounts_of(gun()).any(func(m): return bool(ArmsDB.ATTACHMENTS.get(m, {}).get("quiet", false)))
-	if s.mode != "flame":
+	var sim: Array = sim_own(gun(), Game.mounts_of(gun()), quiet, bool(lvl.get("room"))) if Game.sim_shots and s.mode != "flame" else []
+	if not sim.is_empty():
+		lvl.sfx(str(sim[0]), float(sim[1]), null)
+		Game.duck_world(clampf((float(sim[2]) - 130.0) * 0.6, 0.0, 20.0), 0.6)
+	elif s.mode != "flame":
 		lvl.sfx(supp_sound(gun()) if quiet else str(s.sound), shot_db(gun(), quiet) + (HEAVY_SUPP_DB if fitted("heavy_suppressor") else 0.0), null, shot_pitch(gun()))
 	if not quiet and str(s.sound) in ["shotgun", "autoshotgun"]:
 		player.shake(0.05)   # a 12-gauge's boom is felt as much as heard
@@ -2080,7 +2116,7 @@ func _try_fire() -> void:
 	var origin := cam.global_position
 	var fwd := -cam.global_transform.basis.z
 	Net.fx("gun:%s%s" % [gun(), ":s" if quiet else ""], origin, fwd)
-	WEars.shot(lvl, gun(), quiet, null)
+	WEars.shot(lvl, gun(), quiet, null, float(sim[2]) if not sim.is_empty() else -1.0)
 	lvl.shots += 1
 	_wear_shot(gun())
 	# The spent case flies out of the side (a pump or a bolt throws it when worked; a revolver keeps them)

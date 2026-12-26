@@ -58,14 +58,38 @@ static func of(lvl: Node) -> WEars:
 	return e
 
 
-## A shot was heard: gun g, suppressed or not, from `at` (null: one's own).
-static func shot(lvl: Node, g: String, quiet: bool, at) -> void:
+## A shot was heard: gun g, suppressed or not, from `at` (null: one's own). l_ear: with the code-made shots
+## (Game.sim_shots), its peak dB SPL at the ear before anything worn (GunSim): the dose then follows the real level.
+static func shot(lvl: Node, g: String, quiet: bool, at, l_ear := -1.0) -> void:
 	if not Game.wasteland or lvl == null or not is_instance_valid(lvl):
 		return
 	of(lvl).cut_out(quiet, at)
+	if Game.sim_shots and l_ear > 0.0:
+		of(lvl).heard_db(g, l_ear, at == null)
+		return
 	if quiet or not DOSE.has(g):
 		return
 	of(lvl).heard(float(DOSE[g]), at)
+
+
+## The dose of one shot by the level that reaches the eardrum (the equal-energy rule: 3 dB more is twice the
+## dose): a bare 160 dB shot gives DOSE_AT_160, so a few unprotected rifle shots, or one .454 or a burst, ring the
+## ears; what is worn takes off what the model gives for that gun (GunSim.GUNS[g].prot: muffs against a shot
+## give little in the lows, and a long gun's stock under the cheek lifts the right cup, so a rifle through
+## electronic muffs still reaches some 145 dB); foam plugs bring it under any count. Under 130 dB nothing counts.
+const DOSE_AT_160 := 1.5
+
+
+func heard_db(g: String, l: float, own: bool) -> void:
+	var id := str(Game.arms_now().get("wear", {}).get("ears", ""))
+	if id != "":
+		# another's shot comes at the cups from off the cheek: no stock lifting them (a handgun's figures)
+		var prot: Dictionary = (GunSim.GUNS.get(g if own else "pistol", GunSim.GUNS.pistol) as Dictionary).prot
+		l += float(prot.get(id, 0.0))
+	if l < 130.0:
+		return
+	dose += DOSE_AT_160 * pow(10.0, (l - 160.0) / 10.0)
+	_ring_check()
 
 
 ## The electronic pair's microphones shut down at any shot loud enough at the ear (real ones clamp anything over
@@ -98,6 +122,10 @@ func heard(weight: float, at) -> void:
 			return
 	var room := ROOM if bool(level.get("room")) else 1.0
 	dose += weight * near * room * (1.0 - float(worn().get("protect", 0.0)))
+	_ring_check()
+
+
+func _ring_check() -> void:
 	if dose >= RING_AT and Game.ear_ringing:
 		var t := minf(RING_MAX, RING_MIN + (dose - RING_AT) * RING_PER)
 		if ring <= 0.0 and Game.main and Game.main.hud:

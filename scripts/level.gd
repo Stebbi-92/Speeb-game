@@ -2686,10 +2686,120 @@ const FOE_GUNS := {"shotgun": ["shotgun", 0.95], "sniper": ["sniper", 1.0], "lmg
 func foe_shot(g: String, from: Vector3, tell := true) -> void:
 	if not FOE_GUNS.has(g):
 		return
-	sfx(FOE_GUNS[g][0], Arms.shot_db(g) + Arms.FOE_DB, from, FOE_GUNS[g][1])
-	WEars.shot(self, g, false, from)
+	if Game.sim_shots and GunSim.GUNS.has(g):
+		# a foe fires at the pilgrim: the round goes by a step or two off, close enough to crack
+		var cam := get_viewport().get_camera_3d()
+		var dir := Vector3.ZERO
+		if cam:
+			var to := cam.global_position - from
+			var side := to.cross(Vector3.UP).normalized()
+			if side == Vector3.ZERO:
+				side = Vector3.RIGHT
+			var miss := side * randf_range(-3.0, 3.0) + Vector3.UP * randf_range(-0.5, 1.5)
+			dir = (to + miss).normalized()
+		var l := sim_shot(g, false, from, dir)
+		WEars.shot(self, g, false, from, l)
+	else:
+		sfx(FOE_GUNS[g][0], Arms.shot_db(g) + Arms.FOE_DB, from, FOE_GUNS[g][1])
+		WEars.shot(self, g, false, from)
 	if tell:
 		Net.fx("foegun:" + g, from, Vector3.ZERO)
+
+
+## Someone else's shot with the code-made sounds (Game.sim_shots): heard where the listener is, as loud as the
+## model gives it there (GunSim.at: distance, ground, air and the wind's eddies), louder ahead of the muzzle and
+## quieter behind it, through a wall 15 dB less and dull. It arrives when sound would get there (343 m/s), and a
+## supersonic round that passes near cracks first (sim_crack). Returns the peak dB SPL at the listener's ear
+## (-1 when not heard), for the ears (WEars).
+func sim_shot(g: String, quiet: bool, from: Vector3, dir := Vector3.ZERO) -> float:
+	var cam := get_viewport().get_camera_3d()
+	var row: Dictionary = GunSim.GUNS.get(g, {})
+	if cam == null or row.is_empty():
+		return -1.0
+	var to := cam.global_position
+	var d := maxf(from.distance_to(to), 0.5)
+	var l := GunSim.at(g, d)
+	if quiet:
+		l += float(row.supp) - float(row.ear)
+	if dir != Vector3.ZERO:
+		# the blast is some 6 dB louder straight ahead of the muzzle than to its side, as much quieter behind
+		l += 6.0 * dir.normalized().dot((to - from) / d)
+	var walled := enclosed(from) != enclosed(to)
+	if walled:
+		l -= WALL_DB
+	var take := "gs_%s_%s" % [g, "near" if d < 80.0 and not walled else "far"]
+	var vol := GunSim.vol(take, l)
+	if vol < -70.0:
+		return -1.0
+	_sim_play(take, vol, from, d / Calibres.SOUND)
+	Game.duck_world(clampf((l - 130.0) * 0.6, 0.0, 20.0), 0.4 + minf(d, 400.0) / 200.0)
+	if dir != Vector3.ZERO and not walled:
+		sim_crack(g, from, dir.normalized(), to)
+	return l + (3.0 if room else 0.0)
+
+
+## A supersonic round passing the listener: its N-wave (Whitham's rule from the round's size and its speed where
+## its cone left it: Calibres.flight), sent from that point on its line, a moment before the shot itself.
+func sim_crack(g: String, from: Vector3, dir: Vector3, to: Vector3) -> void:
+	var cr := Calibres.row(g)
+	if cr.is_empty():
+		return
+	var rel := to - from
+	var x := rel.dot(dir)
+	var y := maxf((rel - dir * x).length(), 0.5)
+	if x < 2.0 or y > 60.0:
+		return
+	var v0 := Calibres.speed(g, [])
+	var x_e := x
+	var m := 0.0
+	for i in 5:
+		var v: float = float(Calibres.flight(g, v0, maxf(x_e, 0.0))[2])
+		m = v / Calibres.SOUND
+		if m <= 1.02:
+			return
+		x_e = x - y / sqrt(m * m - 1.0)
+	if x_e < 0.5:
+		return
+	var f: Array = Calibres.flight(g, v0, x_e)
+	m = float(f[2]) / Calibres.SOUND
+	if m <= 1.02:
+		return
+	var m2 := m * m - 1.0
+	var dd := float(cr.dia_mm) / 1000.0
+	var ll := float(cr.len_mm) / 1000.0
+	var dp := 0.53 * 101325.0 * pow(m2, 0.125) * dd / (pow(y, 0.75) * pow(ll, 0.25)) * sqrt(minf(1.0, (m - 1.0) / 0.15))
+	var t_us := 1.82e6 * m * pow(y, 0.25) * dd / (Calibres.SOUND * pow(m2, 0.375) * pow(ll, 0.25))
+	var take := "gs_crack_a" if t_us < 150.0 else ("gs_crack_b" if t_us < 225.0 else "gs_crack_c")
+	var l := 20.0 * log(dp / 2e-5) / log(10.0)
+	var arrive := float(f[1]) + y * m / sqrt(m2) / Calibres.SOUND
+	_sim_play(take, GunSim.vol(take, l), from + dir * x_e, arrive)
+	Game.duck_world(clampf((l - 130.0) * 0.4, 0.0, 10.0), 0.3)
+
+
+## Plays a code-made take where it was made, `after` seconds from now, at a level already worked out for the
+## listener (no distance falloff of the engine's own).
+func _sim_play(take: String, vol: float, at: Vector3, after: float) -> void:
+	var all := takes_of(take)
+	if all.is_empty():
+		return
+	var play := func():
+		if not is_inside_tree():
+			return
+		var p := AudioStreamPlayer3D.new()
+		p.stream = all[randi() % all.size()]
+		p.bus = "Guns"
+		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+		p.volume_db = vol + randf_range(-0.7, 0.3)
+		p.pitch_scale = randf_range(0.98, 1.02)
+		p.max_distance = 0.0
+		p.position = at
+		add_child(p)
+		p.play()
+		p.finished.connect(p.queue_free)
+	if after > 0.01:
+		get_tree().create_timer(after, false).timeout.connect(play)
+	else:
+		play.call()
 
 
 func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
@@ -2723,8 +2833,11 @@ func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 					if is_instance_valid(fs) and Time.get_ticks_msec() >= int(fs.get_meta("until", 0)):
 						fs.stop())
 			return
-		sfx(Arms.supp_sound(parts[1]) if quiet else str(g.sound), Arms.shot_db(parts[1], quiet) + Arms.REMOTE_DB, a, Arms.shot_pitch(parts[1]))
-		WEars.shot(self, parts[1], quiet, a)
+		if Game.sim_shots and GunSim.GUNS.has(parts[1]):
+			WEars.shot(self, parts[1], quiet, a, sim_shot(parts[1], quiet, a, b))
+		else:
+			sfx(Arms.supp_sound(parts[1]) if quiet else str(g.sound), Arms.shot_db(parts[1], quiet) + Arms.REMOTE_DB, a, Arms.shot_pitch(parts[1]))
+			WEars.shot(self, parts[1], quiet, a)
 		if av and is_instance_valid(av) and not quiet:
 			av.muzzle()
 		if g.mode == "rocket":
