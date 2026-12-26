@@ -266,6 +266,14 @@ func say(t: String) -> void:
 		w.hud.notify("%s: \"%s\"" % [nm, t])
 	if is_instance_valid(_bubble):
 		_bubble.queue_free()
+	var secs := clampf(t.length() / 15.0, 1.5, 4.0)
+	var v: WVoices = null
+	if not Net.dedicated:
+		v = WVoices.on(self, "lost." + sort, "lost_" + qid)   # from their own head, in the voice of their sort of lost
+		secs = maxf(secs, v.say(t))
+	fig.talk_t = secs
+	if not WVoices.text_over_head(v):
+		return   # heard in their own voice: the words are in the notice, not over their head
 	_bubble = Label3D.new()
 	_bubble.text = t
 	_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -278,11 +286,6 @@ func say(t: String) -> void:
 	_bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_bubble)
 	_bubble_t = clampf(t.length() / 12.0, 3.0, 7.0)
-	var secs := clampf(t.length() / 15.0, 1.5, 4.0)
-	if not Net.dedicated:
-		var v := WVoices.on(self, "lost." + sort, "lost_" + qid)   # from their own head, in the voice of their sort of lost
-		secs = maxf(secs, v.say(t))
-	fig.talk_t = secs
 
 
 func _process(delta: float) -> void:
