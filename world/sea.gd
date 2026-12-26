@@ -281,21 +281,13 @@ func _steam(amount: float) -> GPUParticles3D:
 	return ps
 
 
+var _spring_m: ShaderMaterial
+
+
 func _spring(p: Vector3) -> void:
-	var pool := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 4.0
-	cm.bottom_radius = 4.0
-	cm.height = 0.1
-	pool.mesh = cm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.45, 0.72, 0.75, 0.85)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 0.1
-	m.emission_enabled = true
-	m.emission = Color(0.2, 0.4, 0.42)
-	pool.material_override = m
-	_put(pool, p + Vector3(0, 0.12, 0))
+	if _spring_m == null:
+		_spring_m = WLiquid.spring_mat()
+	WLiquid.lay(self, w.terrain, [WLiquid.spot(Vector2(p.x, p.z), 4.3, p.x)], _spring_m, 900.0)
 	var fx := _steam(0.6)
 	add_child(fx)
 	fx.global_position = p

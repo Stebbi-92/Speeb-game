@@ -2610,6 +2610,7 @@ func _page_game() -> void:
 	var every := [0, 1, 2, 5, 10]
 	_choice("Autosave", ["Only at key moments", "Every minute", "Every 2 minutes", "Every 5 minutes", "Every 10 minutes"],
 		maxi(every.find(Game.autosave_min), 0), func(i): Game.autosave_min = every[i]; Game.save())
+	_toggle("Simple wounds: all of them bleeds, closed by a bandage", Game.simple_wounds, func(on): Game.simple_wounds = on; Game.save())
 	_section("The Trials")
 	if Net.online and not Net.is_host():
 		_note_line("Playing together, the host's difficulty holds for everyone.")

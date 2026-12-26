@@ -1025,3 +1025,105 @@ Added Dec 24 at Stefan’s ask: lines are spoken aloud (section 1), and each voi
 | The Unlit (hidden in towns) | Any adult, looks ordinary | Soft, kind, tired, almost a whisper; slower than everyone around them |
 
 **Drawing a crowd voice.** Take the town’s sound, then the role’s, then draw an age within the role’s band and a gender (about half and half, except where a day book says a trade is mostly one or the other). Add one small mark of its own: a cough, a lisp, a missing tooth, a deep or thin pitch, a fast or slow pace. That mark is what keeps two diggers of the same town apart.
+
+## 20. The wounded
+
+Tone approved by Stefan on 26 December, with more lines asked for. Said by townsfolk hurt in a raid, and by those who see it. Each names the wound, because no bar shows it. They are recorded with fear and pain in the voice, never read calmly. Children are never hurt and never read these. Each adult crowd voice reads some lines of every kind, so two people at the same gate rarely say the same thing.
+
+**Hit in the leg**
+
+- (wounded leg) “My leg won’t hold me.”
+- (wounded leg) “I can’t get up. I tried.”
+- (wounded leg) “Don’t pull me. My leg. Don’t pull.”
+- (wounded leg) “I felt it go. I felt the bone go.”
+- (wounded leg) “I can’t run. They’re coming and I can’t run.”
+- (wounded leg) “Is it still there? I can’t look. Tell me.”
+- (wounded leg) “I’ll crawl. Just show me which way.”
+
+**Bleeding badly**
+
+- (wounded bleed) “Press here. Harder. Please.”
+- (wounded bleed) “It’s soaking through.”
+- (wounded bleed) “There’s so much of it. Why is there so much?”
+- (wounded bleed) “I can’t hold it shut. My hands keep slipping.”
+- (wounded bleed) “I’m cold. Why am I cold?”
+- (wounded bleed) “It’s not stopping. It’s not stopping!”
+- (wounded bleed) “Tie it. Tie it tight. I don’t care if it hurts.”
+
+**Hit in the chest**
+
+- (wounded chest) “Can’t breathe... right.”
+- (wounded chest) “It hurts... breathing in.”
+- (wounded chest) “There’s no... air. There’s no air.”
+- (wounded chest) “Sit me up. Please... sit me up.”
+- (wounded chest) “I can hear it... bubbling.”
+- (wounded chest) “Don’t let me... go to sleep.”
+
+**Hit in the arm**
+
+- (wounded arm) “I can’t close my hand.”
+- (wounded arm) “My arm. It won’t do what I tell it.”
+- (wounded arm) “That’s my working hand. That’s my working hand!”
+- (wounded arm) “I can’t feel my fingers.”
+- (wounded arm) “Don’t touch it! Don’t... sorry. Do it. Quick.”
+
+**Hit in the belly**
+
+- (wounded belly) “My belly. Don’t move me. Don’t.”
+- (wounded belly) “It burns. Right through, it burns.”
+- (wounded belly) “How bad? No. Don’t say it.”
+- (wounded belly) “I want to lie down. Let me lie down.”
+- (wounded belly) “Water. Can I have water? Can I?”
+
+**Struck on the head**
+
+- (wounded head) “Is the bell still ringing? Or is that me?”
+- (wounded head) “Everything’s going round. Hold on to me.”
+- (wounded head) “There’s blood in my eyes. I can’t see.”
+- (wounded head) “Where’s the gate? I was at the gate.”
+- (wounded head) “Who are you? Are you one of them?”
+
+**Asking for help**
+
+- (wounded plea) “Over here! By the gate!”
+- (wounded plea) “Has anyone a bandage? Anyone?”
+- (wounded plea) “Please. Don’t walk past.”
+- (wounded plea) “I’ve children inside. Please.”
+- (wounded plea) “Pilgrim! Here! Down here!”
+- (wounded plea) “Don’t leave me out here with them.”
+- (wounded plea) “Somebody! I’m still alive! Somebody!”
+- (wounded plea) “I don’t want to die at the gate.”
+
+**Being treated**
+
+- (wounded treated) “Is it bad? Your face says it’s bad.”
+- (wounded treated) “Keep talking. I don’t care what about.”
+- (wounded treated) “They’re close. Hurry. Please hurry.”
+- (wounded treated) “Hold my hand a moment. Just till it’s tied.”
+- (wounded treated) “Ah! No, go on. Go on!”
+
+**Once treated**
+
+- (wounded after) “You stopped for me. I’ll tell them.”
+- (wounded after) “I’ll walk. Give me a minute.”
+- (wounded after) “I can’t stop shaking. Is that normal?”
+- (wounded after) “I thought that was it. I really did.”
+- (wounded after) “There’s others. Go. I’ll manage.”
+- (wounded after) “I’ll not forget your face.”
+
+**Left too long**
+
+- (wounded fading) “Stay a bit. You needn’t do anything.”
+- (wounded fading) “It’s stopped hurting. That’s bad, isn’t it?”
+- (wounded fading) “Tell them I was at the wall. I didn’t run.”
+- (wounded fading) “It’s got so dark. Did the fire go out?”
+- (wounded fading) “I’m frightened. I didn’t think I’d be frightened.”
+
+**Seeing another fall**
+
+- (wounded witness) “She’s down! Someone fetch the healer!”
+- (wounded witness) “He’s hurt! Help me lift him!”
+- (wounded witness) “There’s blood all over the gate!”
+- (wounded witness) “Don’t you die. Don’t you dare die.”
+- (wounded witness) “Get them inside! Get them inside!”
+- (wounded witness) “I don’t know what to do. What do I do?”

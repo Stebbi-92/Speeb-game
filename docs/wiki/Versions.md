@@ -5,6 +5,12 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 ## Next version
 
 - **Hearing:** loud guns tire your ears bit by bit instead of ringing them after a few shots: the highs go dull first, and ringing waits for a lull. Balanced, Gentle or Full realism in Options, and the tone can be turned off alone.
+- **Wounds, not health numbers, for foes and beasts:** a brain, spine, heart, lung, throat, liver, gut or leg hit each does what it would. Shots to an arm or a leg that miss the artery cripple and never kill. Hurt foes limp, weaken, faint, bleed out or fight on. No health bars but the great ones'. An unburst rocket crushes instead of bursting.
+- **Hunting:** beasts have the same organs. A clean kill gives the most meat and hide, a gut shot spoils meat, and a wounded beast runs and leaves a trail.
+- **Head shots** drop a body limp, at the speed of a fall. **Blood** stains the ground, walls and things; tar and bile lie in the ground.
+- **Your own wounds:** bleeds, breaks, chest and head wounds, treated with one key from kit or pack, by you or faster by a friend. "Simple wounds" in Options leaves them out.
+- **Townsfolk in raids:** some may be hurt. They call out, and helping them earns standing. People of the story never die.
+- **Voices:** hurt townsfolk and Unlit say where it hurts, murmured with the words over their heads until recorded.
 
 ## 0.47.0 (blasts)
 

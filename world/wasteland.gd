@@ -62,6 +62,7 @@ var smokeways: WSmokeWays   ## what smoke does beyond steadying the hands: leave
 var spirits: WSpirits    ## spirit-cat relics, and the one running with you
 var trades: WTrades      ## the pilgrim's trade: smith, cook, alchemist or tinker
 var scars: WFalls        ## what a fall leaves on the pilgrim (0.42): wounds, rust, the dark's memory
+var wounds: WWounds      ## the wounds of a fight: bleeds, breaks, a chest wound, a knock, and their care
 var endings: WEndings    ## Mother Ruth, and the leaves of Brelm's journal
 var dev_fast := 1.0      ## the stride, sped up from the playtest menu
 var skills := WSkills.new()
@@ -183,6 +184,7 @@ func build() -> void:
 	spirits = WSpirits.new(self)
 	trades = WTrades.new(self)
 	scars = WFalls.new(self)
+	wounds = WWounds.new(self)
 	endings = WEndings.new(self)
 	add_child(air)
 	add_child(lands)
@@ -3701,6 +3703,9 @@ func _needs_tick(delta: float) -> void:
 	alchemy.tick(delta)
 	_land_tick(delta)
 	_afflict_tick(delta)
+	wounds.tick(delta)
+	if _pfail or downed:
+		return   # bled out
 	if lit.size() != _lit_seen:
 		_lit_seen = lit.size()
 		_apply_skills()
@@ -3736,6 +3741,8 @@ func best_heal() -> String:
 		var info: Dictionary = Items.DB[id]
 		if str(info.get("kind", "")) != "medicine" or float(info.get("heal", 0.0)) <= 0.0 or inv.count(id) < 1:
 			continue
+		if id == "bandage" and wounds.wants_bandage():
+			continue   # kept for what it can close (WWounds)
 		var h := float(info.heal) + (1000.0 if id == "elixir" and (_burn > 0.0 or _slow > 0.0) else 0.0)
 		if h > most:
 			most = h
@@ -3745,7 +3752,9 @@ func best_heal() -> String:
 
 func quick_heal() -> void:
 	var id := best_heal()
-	if id == "":
+	if id == "" and inv.count("bandage") > 0 and wounds.wants_bandage():
+		eat("bandage")   # (it says how a bandage is used on a wound)
+	elif id == "":
 		hud.notify("You carry nothing that heals.")
 	elif eat(id):
 		hud.notify("%s used. %d left." % [Items.info(id).name, inv.count(id)])
@@ -4485,6 +4494,9 @@ func eat(id: String) -> bool:
 	var f := float(info.get("food", 0.0))
 	var h := float(info.get("heal", 0.0))
 	var meal: Dictionary = info.get("meal", {})
+	if id == "bandage" and wounds.wants_bandage():
+		hud.notify("Keep it for the wound. Hold [%s] to treat it." % WWounds.key())
+		return false
 	var as_meal := not meal.is_empty() and meal_room(id) >= 0
 	if not meal.is_empty() and not as_meal and food >= 99.0:
 		hud.notify("You are too full. Wait until a meal wears thin.")
@@ -4505,6 +4517,7 @@ func eat(id: String) -> bool:
 		_take_meal(id, meal)
 	elif not meal.is_empty():
 		hud.notify("No room for another meal. It only fills you.")
+	wounds.took(id)
 	food = minf(100.0, food + f)
 	player.health = clampf(player.health + h, 1.0, player.max_health)
 	hud.set_health(player.health / player.max_health, true)
@@ -5111,7 +5124,7 @@ func _meal_stats() -> void:
 	if absf(hp - _meal_hp) > 0.01:
 		_meal_hp = hp
 		_apply_skills()
-	player.stamina_max = player.STAMINA_MAX + meal_sum("stam")
+	player.stamina_max = (player.STAMINA_MAX + meal_sum("stam")) * wounds.stamina_mult()
 	player.stamina = minf(player.stamina, player.stamina_max)
 
 
@@ -5200,7 +5213,7 @@ func _beast_tick(delta: float) -> void:
 		for id in beasts:
 			var b: WBeast = beasts[id]
 			if is_instance_valid(b) and b.is_alive():
-				batch.append([id, b.kind, b.global_position, b.rotation.y])
+				batch.append([id, b.kind, b.global_position, b.rotation.y] + ([b._told] if not b._told.is_empty() else []))
 		shared("_w_beasts", [batch])
 	_beast_t -= delta
 	if _beast_t > 0.0:
@@ -5335,6 +5348,8 @@ func _w_beasts(batch: Array) -> void:
 	for e in batch:
 		var b := _w_beast(int(e[0]), str(e[1]), e[2])
 		b.net_set(e[2], float(e[3]))
+		if e.size() > 4 and e[4] is Array:
+			b.net_told(e[4])
 
 
 func _w_beast_gone(id: int) -> void:
@@ -5344,9 +5359,9 @@ func _w_beast_gone(id: int) -> void:
 		beasts.erase(id)
 
 
-func _rq_beast_hit(id: int, amount: float, by: int) -> void:
+func _rq_beast_hit(id: int, amount: float, by: int, ways := PackedFloat32Array(), pierce := 1.0) -> void:
 	if Net.authority() and beasts.has(id) and is_instance_valid(beasts[id]):
-		beasts[id].take(amount, by)
+		beasts[id].take(amount, by, LesserSpeeb.ways_from(beasts[id], ways), clampf(pierce, 0.0, 3.0))
 
 
 ## The host has a beast fall: everyone sees it drop, and what can be taken from it lies by the body.
@@ -5354,20 +5369,27 @@ func beast_died(b: WBeast, by: int) -> void:
 	var items: Array = []
 	for d in b.spec.drops:
 		var n := randi_range(int(d[1]), int(d[2]))
+		if b.clean and str(d[0]) in ["raw_meat", "hide"]:
+			n = int(d[2])   # a clean kill: all there is to have
+		if b.body and b.body.tainted and str(d[0]) == "raw_meat":
+			n = maxi(0, n - maxi(1, int(ceil(n * 0.5))))   # the gut was opened: half the meat is spoiled
 		if n > 0:
 			items.append([d[0], n])
 	if b.kind == "tusker" and settlers and settlers.favour_open("hunter"):
 		items.append(["tusk", 1])   # the hunter's favour (WQuests.FAVOURS)
-	shared("_w_beast_die", [b.id, b.global_position])
+	if LesserSpeeb.harm_head and LesserSpeeb.harm_kind in ["bullet", "shot"]:
+		b.cns_drop = true
+	shared("_w_beast_die", [b.id, b.global_position] + ([true] if b.cns_drop else []))
 	_rq_satchel(by, b.global_position + Vector3(0, 0.3, 0), items, false)
 
 
-func _w_beast_die(id: int, at: Vector3) -> void:
+func _w_beast_die(id: int, at: Vector3, limp := false) -> void:
 	if not beasts.has(id) or not is_instance_valid(beasts[id]):
 		return
 	var b: WBeast = beasts[id]
 	beasts.erase(id)
 	b.global_position = at
+	b.cns_drop = limp
 	b.die()
 	sfx("thud", -6, at)
 
@@ -6135,6 +6157,7 @@ func _w_sleep_through() -> void:
 	rest = 100.0 if sound else maxf(rest, OPEN_REST)
 	food = maxf(0.0, food - 15.0)
 	player.health = player.max_health
+	wounds.slept()
 	_wake_rested()
 	if not sound:
 		hud.notify("You slept light, out here past the towns' reach. A roof and walls, or a town's bed, would rest you better.")
@@ -7634,6 +7657,7 @@ func net_revived(by: int, strength := 0.5) -> void:
 	super.net_revived(by, strength)
 	if was and not downed:
 		scars.on_raised()   # (0.42) up again, but not whole
+		wounds.raised()
 
 
 func _w_satchel_gone(id: String) -> void:
@@ -8133,6 +8157,8 @@ func _rq_gather(by: int, id: int) -> void:
 			out.append(["salt", rr.randi_range(6, 12)])
 		"herb":
 			out.append(["herb", rr.randi_range(1, 3)])
+			if land_at(nd.pos if nd.pos is Vector3 else Vector3(nd.pos.x, 0, nd.pos.y)) in ["ash", "basalt"] and rr.randf() < 0.4:
+				out.append(["ash_moss", 1])   # it grows in ash
 		"ammo":
 			var item: String = AMMO_PILE_KINDS[id % AMMO_PILE_KINDS.size()]
 			out.append([item, rr.randi_range(8, 16) * (2 if item == "rifle" else 1)])
@@ -8291,7 +8317,8 @@ func _tree_take(key: String, i: int, out: Array) -> void:
 
 
 var _tar_pools := 0
-var _tar_at: Array = []   ## where each tar pool lies (read back by a check; a headless multimesh keeps none)
+var _tar_at: Array = []   ## where each tar pool lies (rares keep off them, and a check reads them)
+var _tar_ground := PackedVector3Array()   ## the points of the ground the tar is laid on (for the check)
 
 
 ## Small stones and dry scrub, for the look of the land only.
@@ -8310,18 +8337,7 @@ func _scatter_decor() -> void:
 	specs[1][0].bottom_radius = 0.04
 	specs[1][0].height = 1.0
 	specs[1][0].radial_segments = 3
-	var tar := StandardMaterial3D.new()
-	tar.albedo_color = Color(0.03, 0.025, 0.02)
-	tar.metallic = 0.6
-	tar.roughness = 0.08
-	var pools := MultiMesh.new()
-	pools.transform_format = MultiMesh.TRANSFORM_3D
-	var disc := CylinderMesh.new()
-	disc.top_radius = 1.0
-	disc.bottom_radius = 1.0
-	disc.height = 0.05
-	disc.radial_segments = 14
-	pools.mesh = disc
+	var tar: Array = []
 	# Tar lies only where the ground is near level, and lies along it: none left floating flat over a slope
 	var spots: Array = []
 	for i in 6000:
@@ -8352,18 +8368,13 @@ func _scatter_decor() -> void:
 		if gap > 0.3:
 			continue   # the ground bends under it: its rim would hang in the air or sink
 		spots.append(t)
+		tar.append(WLiquid.spot(Vector2(x, z), sc, turn, thin))
 		if spots.size() >= 900:
 			break
-	pools.instance_count = spots.size()
-	for i in spots.size():
-		pools.set_instance_transform(i, spots[i])
 	_tar_pools = spots.size()
 	_tar_at = spots
-	var pmi := MultiMeshInstance3D.new()
-	pmi.multimesh = pools
-	pmi.material_override = tar
-	pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(pmi)
+	_tar_ground = WLiquid.lay(self, terrain, tar, WLiquid.tar_mat())
+	Stain.of(self)   # the stains' pictures are made ready now, not at the first blow
 	for sp in specs:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -8469,11 +8480,12 @@ func _physics_ticks(delta: float) -> void:
 				elif pieces[pid].kind == "furnace":
 					_furnace_look(pid)
 	if downed and Net.online and not failing and not _pfail:
-		_bleed_t -= delta
+		if not wounds.stanched:   # (a friend can stop the bleeding: WWounds)
+			_bleed_t -= delta
 		# Holding jump gives up the wait and wakes at camp
 		_give_up_t = _give_up_t + delta if Input.is_action_pressed("jump") else 0.0
-		hud.set_banner("Unconscious   %d" % ceili(maxf(_bleed_t, 0.0)),
-			"A companion can raise you.   Hold [Space] to wake at camp" + (" (%d)" % ceili(1.5 - _give_up_t) if _give_up_t > 0.0 else ""))
+		hud.set_banner("Unconscious" if wounds.stanched else "Unconscious   %d" % ceili(maxf(_bleed_t, 0.0)),
+			("Your bleeding has stopped. " if wounds.stanched else "") + "A companion can raise you.   Hold [Space] to wake at camp" + (" (%d)" % ceili(1.5 - _give_up_t) if _give_up_t > 0.0 else ""))
 		if _bleed_t <= 0.0:
 			hud.set_banner("", "")
 			_perish("You bled out in the dust before anyone could raise you.")
@@ -9215,7 +9227,7 @@ func _apply_skills() -> void:
 	player.run_speed = 5.8 * skills.speed_mult()
 	player.weapon.reserve_max = skills.reserve_max()
 	player.weapon.damage_mult = skills.damage_mult() * (1.0 + 0.2 * power_k("eye")) * (alchemy.damage_mult() if alchemy else 1.0)
-	player.weapon.reload_mult = skills.reload_mult()
+	player.weapon.reload_mult = skills.reload_mult() * (wounds.reload_mult() if wounds else 1.0)
 	player.weapon._spec_cache.clear()   # Steady Hand's kick is in each gun's worked-out spec: learnt or unlearnt, work it out again
 	inv.grow(skills.pack_size())
 	if not Net.dedicated:
@@ -10455,7 +10467,8 @@ func _on_interact_pressed() -> void:
 		dismount()
 
 
-func damage_player(amount: float, from: Vector3) -> void:
+## how: what struck, for the wound it may leave (WWounds.wound_for); "" leaves none.
+func damage_player(amount: float, from: Vector3, how := "") -> void:
 	if failing or downed or _pfail or Net.dedicated or (dev and dev.god):
 		return
 	var lethal := amount >= 9000.0   # drowned or fallen: no armour, guard, mount or boat takes any of that
@@ -10534,13 +10547,68 @@ func damage_player(amount: float, from: Vector3) -> void:
 	push.y = 0
 	player.velocity += push.normalized() * 3.0
 	if player.health <= 0.0:
+		health_gone("You fell in the dust, and the forms went on without you.")
+	elif not lethal:
+		wounds.struck(amount, how)
+
+
+## The last of one's health is gone, to a blow or to a deep bleed: down, for a friend to raise, or fallen.
+func health_gone(message: String) -> void:
+	if player.health <= 0.0:
 		if Net.online and targets().size() > 0:
 			_bleed_t = scars.on_down()   # a second fall in one night bleeds out sooner (0.42)
 			_give_up_t = 0.0
 			dismount()
+			wounds.stop()
+			wounds.stanched = false
 			_go_down()
 		else:
-			_perish("You fell in the dust, and the forms went on without you.")
+			_perish(message)
+
+
+## What struck is worked out here, where the foe that struck stands for certain, and sent with the harm.
+func hurt_target(t: Node3D, amount: float, from: Vector3, how := "") -> void:
+	super.hurt_target(t, amount, from, how if how != "" else WWounds.how_of(enemies, from))
+
+
+func _wound_codes() -> Array:
+	return wounds.codes()
+
+
+## Someone has held the treat key over a wounded friend for its whole time. The host allows it only if both are here,
+## within reach, and the friend's own pose tells of that wound; then the friend's machine closes it and the helper's
+## item is spent.
+func _rq_treat(by: int, friend: int, code: String, item: String) -> void:
+	if not Net.authority():
+		return
+	var at := _where(by)
+	var to := _where(friend)
+	if by == friend or at == Vector3.INF or to == Vector3.INF or at.distance_to(to) > WWounds.REACH + 2.0:
+		return
+	var known: Array = wounds.codes() if friend == Net.me() else avatars[friend].hurts
+	if not code in known or not WWounds.care_of_code(code).any(func(c): return c[0] == item):
+		return
+	if friend != Net.me():
+		avatars[friend].hurts.erase(code)   # two who help at once: the second keeps their bandage
+	Net.call_peer(friend, "_w_treated", [by, code, item])
+	Net.call_peer(by, "_w_treat_ok", [item])
+
+
+## Where one of the fellowship stands, as this machine knows it (INF when it does not).
+func _where(id: int) -> Vector3:
+	if id == Net.me() and not Net.dedicated:
+		return player.global_position
+	var a = avatars.get(id)
+	return a.global_position if a != null and is_instance_valid(a) else Vector3.INF
+
+
+func _w_treated(by: int, code: String, item: String) -> void:
+	wounds.helped(by, code, item)
+
+
+func _w_treat_ok(item: String) -> void:
+	inv.take(item, 1)
+	sfx("cloth", -3, null, 0.8)
 
 
 ## How whole the worn plate is, shown as a thin bar over health (hidden when none is worn).
@@ -10598,8 +10666,13 @@ func _perish(message: String) -> void:
 		ui.close_all()
 	# What the fall leaves (0.42): a wound, knocked gear, a rusty hand, the dark's memory
 	var after: Array = scars.on_perish()
+	wounds.clear()
 	var drop: Array = []
 	var keep := WRules.get_rule("death") == 1
+	if not keep:
+		for id in inv.kit:
+			drop.append([id, int(inv.kit[id])])
+		inv.kit = {}
 	for i in inv.slots.size():
 		var s = inv.slots[i]
 		if not keep and s != null and Items.info(s.id).kind != "tool" and Items.info(s.id).kind != "quest":
@@ -10963,6 +11036,8 @@ func _rq_hello(by: int) -> void:
 ## beacons and the shrine-bowls, and the seventh night's raid on the camps (none of them are in the world's
 ## save, so the snapshot does not carry them). Polish pass, docs/polish/LOG.md.
 func _catch_up_fights(by: int) -> void:
+	if towns and not towns.hurt.hurt.is_empty():
+		Net.call_peer(by, "_w_town", ["hurt_all", [towns.hurt.now()]])   # the townsfolk hurt at a wall tonight
 	for i in vigils:
 		Net.call_peer(by, "_w_vigil", [int(i), float(vigils[i])])
 	for land in bowl_vigils:
@@ -11232,7 +11307,7 @@ func char_data() -> Dictionary:
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had, "paid": steps_paid,
 		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved,
-		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(),
+		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(), "wounds": wounds.to_data(), "aid_kit": inv.kit_data(),
 	}
 
 
@@ -11243,6 +11318,7 @@ func apply_char(d: Dictionary) -> void:
 	_apply_skills()
 	seen_biomes = d.get("biomes", {}) if d.get("biomes") is Dictionary else {}
 	inv.pouch_from(d.get("pouch", []) if d.get("pouch") is Array else [])
+	inv.kit_from(d.get("aid_kit"))   # (older saves: none)
 	# A Pack-Cat's 8 places count only once the cat is here, and it is placed later than this: without room
 	# for them now, whatever was kept in them was cut off on every load. (The pack never shrinks in play either.)
 	var kept_inv = d.get("inv", [])
@@ -11294,6 +11370,7 @@ func apply_char(d: Dictionary) -> void:
 	spirits.from_data(d.get("spirits", {}))
 	trades.from_data(d.get("trade", ""))
 	scars.from_data(d.get("falls", {}))   # (older saves: no wounds)
+	wounds.from_data(d.get("wounds"))   # (older saves: none open)
 	power = str(d.get("power", ""))
 	power_left = float(d.get("power_left", 0.0))
 	_apply_skills()   # again, now the power held is known too (the Eye's damage was left out until the next change)

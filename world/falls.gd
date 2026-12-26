@@ -86,12 +86,12 @@ func hp_loss() -> float:
 
 ## How much harder guns kick and sway in shaking hands (1 for steady ones).
 func kick_mult() -> float:
-	return 1.0 + float(WOUNDS.hands.kick) * _bad("hands")
+	return (1.0 + float(WOUNDS.hands.kick) * _bad("hands")) * (w.wounds.kick_mult() if w.wounds else 1.0)   # (and a broken arm)
 
 
 ## How far the sight swims with a cracked skull (0 for none): WSleepless shows it in its waves.
 func blur_k() -> float:
-	return minf(1.0, float(WOUNDS.skull.blur) * _bad("skull"))
+	return maxf(minf(1.0, float(WOUNDS.skull.blur) * _bad("skull")), w.wounds.blur_k() if w.wounds else 0.0)   # (or a knock, WWounds)
 
 
 ## How much faster the dread rises tonight, for one who fell last night.

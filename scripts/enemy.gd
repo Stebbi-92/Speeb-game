@@ -265,6 +265,28 @@ const KINDS := {
 	"saltrifle": {"name": "Salt Rifleman", "hp": 45.0, "size": 0.9, "speed": 4.4, "bite": 11.0, "radius": 0.4, "body": "model", "role": "gun", "head_y": 0.62,
 		"weak": {"blade": 1.6, "blast": 1.5, "shot": 1.3}, "tough": {"bullet": 0.6}, "text": "A soldier the salt kept, still holding its rifle. Bullets slip through; use shot."},
 }
+## Its nerves stopped (a brain or upper spine hit): it dies as it stands and drops limp at once (Limp). Whoever
+## strikes the killing blow sets it before die(); a puppet is told it with its death (Net.foe_died).
+var cns_drop := false
+var _limp: Limp             ## its body gone limp, knocked out or dead
+var _fainted := false       ## knocked out: down, and alive (faint_pose)
+var _wound := Vector4.ZERO  ## how it carries its wounds (wound_pose)
+var _run_on := 0.0          ## the Ash Stalker's legs, going on without it: seconds left
+var _run_v := Vector3.ZERO
+var _scan_walked := 0.0
+var _grow_tw: Tween
+## What is inside it, and its wounds (Anatomy). Only the host reckons them; a puppet is told how it stands
+## (_told: how it carries itself, whether it is down, how fast it bleeds and what colour).
+var body: Anatomy.Body
+var _told := []
+var _carry := [0.0, 0.0, 0.0, 0.0]   ## leg, back, arm, weak (wound_pose), as it is now
+var _pace_k := 1.0
+var _down_t := 0.0
+var _drip := 0.0
+var _pooled := false
+## The ways the shots now being dealt go through what they strike: foe or beast -> [[where in, which way, how deep in
+## flesh it can go, its share of the harm], ...]. Set beside harm_kind; a blow without one has no way to follow.
+static var harm_ways := {}
 ## The kind of harm now being dealt. Set by whatever deals it, just before it does.
 static var harm_kind := ""
 static var harm_head := false    ## the blow is a head shot: it goes over any plate
@@ -565,8 +587,8 @@ func _ready() -> void:
 		_grow_into_boss()
 		if boss == "boss_mouth":
 			WMouth.dress(self)
-	elif spec.hp >= 30.0:
-		_make_bar()
+	body = Anatomy.Body.new(kind)
+	body.hardy = float(spec.hp) >= Anatomy.HARDY or bool(body.plan.get("hardy", false))
 	if _fb:
 		_lift_tags()
 		# Its gear is fitted a moment later, so it is measured once more then
@@ -575,7 +597,8 @@ func _ready() -> void:
 		_tint(spec.tint)
 	_remember_head()
 	scale = Vector3.ONE * 0.01
-	create_tween().tween_property(self, "scale", Vector3.ONE, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_grow_tw = create_tween()
+	_grow_tw.tween_property(self, "scale", Vector3.ONE, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_strafe = 1.0 if randf() < 0.5 else -1.0
 	_attack_cd = randf_range(1.0, 2.5)
 	_cry_cd = randf_range(0.5, 2.0)
@@ -843,6 +866,8 @@ func _coast(delta: float) -> void:
 
 
 func _physics_tick(delta: float) -> void:
+	if not _alive and _run_on > 0.0:
+		_run_on_tick(delta)
 	if not _alive or level.player == null:
 		return
 	if _flinch != Vector2.ZERO:
@@ -860,6 +885,9 @@ func _physics_tick(delta: float) -> void:
 		return
 	delta *= level.enemy_time
 	_tick_dt = delta
+	if _wounds_tick(delta):
+		velocity = Vector3.ZERO
+		return
 	_t += delta
 	seen_t -= delta
 	smoke_t -= delta
@@ -924,7 +952,7 @@ func _physics_tick(delta: float) -> void:
 	if walks():
 		_spider_move(delta, p, dist, frozen)
 		return
-	var speed: float = spec.speed * Game.difficulty_scale("speed") * (0.55 if _shot_slow > 0.0 else 1.0) * _rush(dist)
+	var speed: float = spec.speed * Game.difficulty_scale("speed") * (0.55 if _shot_slow > 0.0 else 1.0) * _rush(dist) * _pace_k
 	if not frozen:
 		match "" if _prowl else kind:
 			"spitter":
@@ -1204,7 +1232,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 	flat.y = 0
 	var fd := flat.length()
 	var dir := flat / maxf(fd, 0.01)
-	var speed: float = spec.speed * Game.difficulty_scale("speed") * (0.65 if smoke_t > 0.0 else 1.0) * (0.55 if _shot_slow > 0.0 else 1.0) * _rush(fd)
+	var speed: float = spec.speed * Game.difficulty_scale("speed") * (0.65 if smoke_t > 0.0 else 1.0) * (0.55 if _shot_slow > 0.0 else 1.0) * _rush(fd) * _pace_k
 	_shot_slow = maxf(0.0, _shot_slow - delta)
 	var on_floor := is_on_floor()
 	var cat := kind != "spider"
@@ -1380,7 +1408,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 			_cry("skitter" if randf() < 0.5 else "critter_%d" % (randi() % 3), -2)
 	if kind == "howler":
 		_howl_cd -= delta
-		if _howl_cd <= 0.0 and dist < 18.0 and _can_see(p.global_position + Vector3(0, 1.3 - _low(p), 0)):
+		if _howl_cd <= 0.0 and not (body and body.silent) and dist < 18.0 and _can_see(p.global_position + Vector3(0, 1.3 - _low(p), 0)):
 			_howl_cd = randf_range(5.0, 7.0)
 			_howl(p)
 	if kind == "elite" and _attack_cd <= 0.0 and dist < 22.0 and dist > 4.0 and _can_see(p.global_position + Vector3(0, 1.3 - _low(p), 0)) and _spit_wind <= 0.0:
@@ -1395,7 +1423,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 		if dist < reach:
 			_attack_cd = 1.4
 			level.sfx("bite", -2, global_position)
-			level.hurt_target(p, spec.bite * 1.8, global_position)
+			level.hurt_target(p, spec.bite * 1.8, global_position, "blunt")
 			if p == level.player:
 				level.player.velocity += dir * 14.0 + Vector3(0, 5, 0)
 			_charge = 0.0
@@ -1411,7 +1439,7 @@ func _howl(p: Node3D) -> void:
 	head.set_flash(1.0)
 	var d := global_position.distance_to(p.global_position)
 	if d < 14.0:
-		level.hurt_target(p, 10.0 * (1.0 - d / 16.0) + 4.0, global_position)
+		level.hurt_target(p, 10.0 * (1.0 - d / 16.0) + 4.0, global_position, "fire")   # (a scream leaves no wound)
 		if p == level.player:
 			level.player.shake(0.6)
 	for e in level.enemies:
@@ -1938,6 +1966,9 @@ func _scan_walk_tick(delta: float, dir: Vector3) -> void:
 
 ## Its body walks with its pace (or stands, if it has a standing clip), and its Speeb's head rides its neck.
 func _scan_tick(pace: float) -> void:
+	if _wound != Vector4.ZERO and has_meta("scan_stood"):
+		_scan_walked += pace * _tick_dt
+		WoundPose.carry(_scan, get_meta("scan_stood"), _wound, -1.0 if net_id % 2 == 0 else 1.0, 1.5 * float(spec.get("size", 1.0)), _scan_walked)
 	if _scan_anim and Time.get_ticks_msec() < _scan_busy:
 		pass   # its swing plays through
 	elif _scan_anim:
@@ -2587,7 +2618,7 @@ func _effort(vol: float) -> void:
 
 
 func flinch(amount: float, from_dir: Vector3) -> void:
-	if kind in ["saucer"] or from_dir.length() < 0.01:
+	if kind in ["saucer"] or from_dir.length() < 0.01 or _limp:
 		return
 	var k := clampf(amount / (25.0 + max_hp * 0.12), 0.06, 0.32)
 	if boss != "" or kind in ["idol", "brute", "elite"]:
@@ -2611,6 +2642,8 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 	if harm_kind != "" and boss == "":
 		# A blunt blow is a blade's to a form that has no word on blunt harm
 		var hk := harm_kind
+		if hk == "dud":
+			hk = "blunt"
 		if hk == "blunt" and not spec.get("weak", {}).has("blunt") and not spec.get("tough", {}).has("blunt"):
 			hk = "blade"
 		amount *= float(spec.get("weak", {}).get(hk, 1.0)) * float(spec.get("tough", {}).get(hk, 1.0))
@@ -2618,6 +2651,9 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		set_meta("struck_t", 3.0)
 	if kind == "lurker" and _buried > 0.5:
 		amount *= 0.2
+	var ways: Array = harm_ways.get(self, [])
+	if harm_kind == "blast":
+		_blasted()
 	var full := true
 	if kind == "idol":
 		var facing := Vector3(sin(head.rotation.y), 0, cos(head.rotation.y))
@@ -2637,7 +2673,8 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		bleed(from_dir, amount)
 	if puppet:
 		# The blow is sent to the host, who alone decides whether the form is undone
-		Net.hit(net_id, raw, from_dir, harm_kind, harm_head, harm_pierce, harm_heavy, harm_arm)
+		Net.hit(net_id, raw, from_dir, harm_kind, harm_head, harm_pierce, harm_heavy, harm_arm, ways_to(self, ways))
+		_mark_wounds(ways, full and not plated)
 		_flash = 1.0 if full else 0.3
 		if full and not plated:
 			_pain(raw)
@@ -2664,7 +2701,13 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 	if mind != "hunt" and mind != "flee":
 		var by: Node3D = level.nearest_target(global_position)
 		_alarm(by.global_position if by else global_position)
-	hp -= amount
+	var torn := amount
+	if boss == "" and body:
+		torn = _inside(ways, amount, full and not plated)
+		_mark_wounds(ways, full and not plated)
+	hp -= torn
+	if boss == "" and body and body.dead:
+		hp = 0.0
 	_flash = 1.0 if full else 0.3
 	if full and hp > 0.0:
 		_pain(amount)   # (a killing blow has its last cry instead)
@@ -2703,11 +2746,246 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		if poise <= 0.0:
 			_break_poise(from_dir, steady and not heavy_blow)
 	hp_frac = hp / max_hp
-	if _bar and hp > 0.0:
-		_bar.set_instance_shader_parameter("frac", clampf(hp_frac, 0.0, 1.0))   # at once, not at its next step
+	if boss == "" and body and Anatomy.on_wound.is_valid():
+		Anatomy.on_wound.call(self, body.report(harm_kind, amount, torn, hp / max_hp))
 	if hp <= 0.0:
 		die(true)
 	return full
+
+
+# ---------------------------------------------------------------- its wounds (Anatomy)
+
+## What the shots' ways through it meet: its organs and limbs take their wounds, and what is left, the harm that tears
+## its trunk, is handed back. open: they went in (not turned by plate or gold).
+func _inside(ways: Array, amount: float, open: bool) -> float:
+	if body.plan.get("spark", false) and amount > 0.5:
+		body.dead = true   # a spark has no body: anything that strikes puts it out
+		return amount
+	if ways.is_empty() or not open:
+		if open and harm_kind in ["blade", "bullet", "shot"] and amount > 3.0:
+			body.open("flesh", clampf(amount / 25.0, 0.5, 3.0))
+			if harm_kind == "blade" and randf() < clampf(amount / 220.0, 0.0, 0.35):
+				body.open(["neck", "artery", "liver"][randi() % 3])   # a deep cut
+		return amount
+	var all := 0.0
+	for w in ways:
+		all += float(w[3])
+	var fr := Anatomy.frame_of(self)
+	body.legs = maxi(1, fr.limbs.filter(func(l): return l.leg).size())
+	_limbs = fr.limbs.map(func(l): return l.leg)
+	# A skull is thicker in a bigger body, and in one hardened over its kind
+	var sz := float(spec.get("size", 1.0))
+	var tough := maxf(1.0, sz * sz) * sqrt(maxf(1.0, max_hp / maxf(float(spec.hp) * HP_K, 1.0)))
+	var left := 0.0
+	for w in ways:
+		var part: float = amount * float(w[3]) / maxf(all, 0.001)
+		var wide := 0.006
+		var bleeds := 1.0
+		if harm_kind == "dud":   # two kilos of rocket at its speed: it crushes a way through, as wide as itself
+			wide = 0.045
+			bleeds = 3.0
+		elif harm_pierce < 0.8 and randf() < 0.65:   # a hollow point opens two times in three
+			wide = 0.016
+			bleeds = 2.0
+		elif harm_pierce >= 1.5:
+			wide = 0.004
+			bleeds = 0.7
+		if body.plan.has("eye") and float(w[2]) > 0.2 and Geometry3D.get_closest_point_to_segment_uncapped(global_position, w[0], (w[0] as Vector3) + (w[1] as Vector3)).distance_to(global_position) < float(body.plan.eye):
+			body.dead = true
+		var p := Anatomy.path(fr, body.plan, w[0], w[1], float(w[2]), wide, tough)
+		if harm_kind == "dud" and int(p.limb) >= 0 and not p.through:
+			bleeds = 1.0
+		p.deep = float(w[2])
+		p.harm = part
+		body.met.append(p)
+		if not body.take(p, part / maxf(max_hp, 1.0), bleeds, _is_leg):
+			left += part
+		if harm_kind == "dud":
+			if int(p.limb) >= 0:
+				body.limbs[int(p.limb)] = 1.0   # the limb is broken, and no use to it
+			if (int(p.limb) < 0 or p.through) and not p.head:
+				body.open("vessel")
+				body.out_t = maxf(body.out_t, 0.0 if body.hardy else 6.0)
+		if "sac" in p.organs:
+			left += max_hp * 0.35   # its own bile burns it
+	_carry_wounds()
+	return left
+
+
+var _limbs := []   ## of each of its limbs, whether it stands on it
+
+func _is_leg(i: int) -> bool:
+	return i < _limbs.size() and bool(_limbs[i])
+
+
+## A burst's push and its fragments, struck home (Arms.blast: "blast_kpa", "blast_frags").
+func _blasted() -> void:
+	if puppet or body == null or boss != "":
+		return
+	var kpa := float(get_meta("blast_kpa", 0.0))
+	if kpa > 100.0 and body.plan.get("breath", false):
+		body.lungs += 1 if kpa < 200.0 else 2   # the push bruises the lungs
+	if kpa > 80.0:
+		body.out_t = maxf(body.out_t, randf_range(1.0, 4.0) * clampf(kpa / 200.0, 0.5, 2.0) * (0.3 if body.hardy else 1.0))
+	var fr: Dictionary = get_meta("blast_frags", {})
+	for i in mini(int(fr.get("n", 0)), 9):
+		var at := randf()
+		if at < 0.12:
+			body.open(["lung", "liver", "neck", "artery"][randi() % 4])
+		elif at < 0.4:
+			body.open("gut")
+		else:
+			body.open("flesh")
+
+
+## How it carries its wounds and how fast it goes, reckoned again when they change.
+func _carry_wounds() -> void:
+	var c: Array = body.pose(_is_leg)
+	_pace_k = body.pace(c, _is_leg)
+	if c != _carry:
+		_carry = c
+		wound_pose(c[0], c[1], c[2], c[3])
+
+
+## Its wounds go on: it bleeds, its breath fails, it falls senseless and may come round. True while it is down.
+func _wounds_tick(delta: float) -> bool:
+	if body == null or boss != "" or not body.wounded():
+		return false
+	body.tick(delta, Vector2(velocity.x, velocity.z).length() > 2.0)
+	_wound_t -= delta
+	if _wound_t <= 0.0:
+		_wound_t = 0.5
+		_carry_wounds()
+	_leak(delta, body.rate(), body.tone, _fainted)
+	_speak_wounds(delta, _carry, body.rate())
+	var down := body.faint or body.out_t > 0.0
+	if body.faint:
+		_down_t += delta
+	if body.dead or _down_t > 20.0:
+		hp = 0.0
+		cns_drop = false
+		die(true)
+		return true
+	if down != _fainted:
+		faint_pose(down)
+		if down:
+			_wind = 0.0
+			_pounce = 0.0
+			_burst = 0
+			_aim = 0.0
+			_show_wind(-1.0)
+		else:
+			_stagger = maxf(_stagger, 1.2)
+	return down
+
+
+var _wound_t := 0.0
+
+## What runs from it: drops along its way, as many and as big as it bleeds, and a pool where it lies.
+func _leak(delta: float, rate: float, tone: String, lying: bool) -> void:
+	if rate <= 0.0 or Net.dedicated or level.player == null or global_position.distance_squared_to(level.player.global_position) > 3600.0:
+		return
+	var c := Anatomy.colour(BLOOD.get(kind, Color(0.27, 0.012, 0.01)), tone)
+	if lying:
+		if not _pooled:
+			_pooled = true
+			Stain.pool(level, global_position, c, clampf(0.6 + rate * 40.0, 0.6, 1.6) * float(spec.get("size", 1.0)), 14.0, 90.0)
+		return
+	_drip -= delta
+	if _drip > 0.0:
+		return
+	_drip = clampf(0.0012 / rate, 0.1, 1.6) * randf_range(0.7, 1.3)
+	Stain.drip(level, global_position + Vector3(randf_range(-0.15, 0.15), 0.1, randf_range(-0.15, 0.15)), c, clampf(0.06 + rate * 7.0, 0.07, 0.3))
+
+
+var _speak_t := -1.0
+var _words: Label3D
+var said_wounds := []   ## what it has said of its wounds (for the check)
+
+## An Unlit who is hurt says so, in the wounded lines of its voice: first where it is hurt, then that it bleeds, or
+## asks, or is going. Murmured, with the words over its head, until the lines are recorded (WVoices).
+func _speak_wounds(delta: float, c: Array, rate: float) -> void:
+	if not kind.begins_with("unlit") or Net.dedicated or level.player == null:
+		return
+	if _speak_t < 0.0:
+		_speak_t = randf_range(0.8, 2.0)
+	_speak_t -= delta
+	if _speak_t > 0.0 or _fainted or global_position.distance_squared_to(level.player.global_position) > 900.0:
+		return
+	_speak_t = randf_range(7.0, 13.0)
+	var what := "bleed" if rate > 0.004 else "plea"
+	if float(c[3]) > 0.6:
+		what = "fading"
+	elif said_wounds.is_empty():
+		if float(c[0]) > 0.3:
+			what = "leg"
+		elif float(c[2]) > 0.3:
+			what = "arm"
+		elif rate > 0.0:
+			what = "chest"
+	elif randf() < 0.4:
+		what = "plea"
+	var vid := "road.unlit_%d" % (1 + absi(str(name).hash()) % 2)
+	var line := WVoices.wounded_line(vid, what)
+	if line == "":
+		return
+	said_wounds.append(line)
+	var v := WVoices.on(self, vid, vid)
+	v.say(line, clampf(line.length() / 40.0, 0.7, 2.6))
+	if is_instance_valid(_words):
+		_words.queue_free()
+	if WVoices.text_over_head(v):
+		_words = Label3D.new()
+		_words.text = line
+		_words.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_words.font_size = 40
+		_words.pixel_size = 0.005
+		_words.modulate = Color(1.0, 0.95, 0.8)
+		_words.outline_size = 8
+		_words.width = 900
+		_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		add_child(_words)
+		_words.global_position = (head.global_position if head and is_instance_valid(head) else global_position + Vector3.UP * 1.6) + Vector3.UP * 0.45
+		get_tree().create_timer(clampf(line.length() / 12.0, 3.0, 6.0), false).timeout.connect(_words.queue_free)
+
+
+## A hole where each round went in.
+func _mark_wounds(ways: Array, open: bool) -> void:
+	if not open or Net.dedicated or not is_inside_tree():
+		return
+	var c: Color = BLOOD.get(kind, Color(0.27, 0.012, 0.01))
+	for w in ways.slice(0, 2):
+		Stain.wound(self, w[0], -(w[1] as Vector3), c, 0.45 if harm_pierce < 0.8 else 0.3)
+
+
+## The ways told from one machine to another: in the body's own space, for it may stand a little elsewhere there.
+static func ways_to(b: Node3D, ways: Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var inv := b.global_transform.affine_inverse()
+	for w in ways.slice(0, 12):
+		var at: Vector3 = inv * (w[0] as Vector3)
+		var d: Vector3 = (inv.basis * (w[1] as Vector3)).normalized()
+		out.append_array([at.x, at.y, at.z, d.x, d.y, d.z, float(w[2]), float(w[3])])
+	if b.has_meta("blast_kpa") or b.has_meta("blast_frags"):   # a burst's push and its fragments go as a way of no depth
+		out.append_array([float(b.get_meta("blast_kpa", 0.0)), float(b.get_meta("blast_frags", {}).get("n", 0)), 0, 0, 0, 0, -1, 0])
+	return out
+
+
+static func ways_from(b: Node3D, a: PackedFloat32Array) -> Array:
+	var out := []
+	for i in range(0, mini(a.size(), 96) - 7, 8):
+		var ok := true
+		for j in 8:
+			ok = ok and is_finite(a[i + j])
+		if not ok:
+			continue
+		if a[i + 6] < 0.0:
+			b.set_meta("blast_kpa", clampf(a[i], 0.0, 5000.0))
+			b.set_meta("blast_frags", {"n": clampi(int(a[i + 1]), 0, 9)})
+			continue
+		var at := Vector3(a[i], a[i + 1], a[i + 2]).limit_length(12.0)
+		out.append([b.global_transform * at, (b.global_basis * Vector3(a[i + 3], a[i + 4], a[i + 5])).normalized(), clampf(a[i + 6], 0.0, 3.0), clampf(a[i + 7], 0.0, 5000.0)])
+	return out
 
 
 ## How much its footing can take: a share of its health (more for the heavy), as the world's foe skill sets.
@@ -2730,6 +3008,8 @@ var _spit_wind := 0.0
 static var spits_gathered := 0   ## (for the tests)
 
 func _gather_spit(p: Node3D, fan: bool) -> void:
+	if body and body.silent:
+		return   # its throat is burst
 	var t := float(SPIT_WIND.get(kind, 0.5)) / sqrt(Game.difficulty_scale("speed")) * (WRules.windup() if Game.wasteland else 1.0)
 	_spit_wind = t
 	spits_gathered += 1
@@ -2770,6 +3050,8 @@ var _pounce_dir := Vector3.FORWARD
 static var pounces := {}   ## (for the tests) springs gathered, by kind
 
 func _begin_pounce(what: String, dir: Vector3) -> void:
+	if float(_carry[0]) > 0.0 or float(_carry[1]) > 0.0 or (body and body.yoke):
+		return   # (lamed, or its yoke broken: it cannot spring or charge)
 	_pounce_kind = what
 	if kind == "rusher":
 		_stalk_go = false   # sprung: it falls back to circling, and waits for the next opening
@@ -3040,25 +3322,9 @@ func exit_spray(at: Vector3, d: Vector3, v: float) -> void:
 			_splat(hit.position, hit.normal, d, c, lerpf(0.8, 1.5, k))
 
 
-## A stain laid on a surface (normal n), its throw running along `way`; it dries and fades after a while.
+## A stain laid on a surface (normal n), its throw running along `way`; it dries and fades after a while (Stain).
 func _splat(pos: Vector3, n: Vector3, way: Vector3, c: Color, size: float) -> void:
-	var dec := Decal.new()
-	dec.texture_albedo = _blood_tex("splat_%d" % (randi() % 4 + 1))
-	dec.modulate = Color(c, 0.95)
-	dec.size = Vector3(size, 0.6, size * 1.25)
-	dec.normal_fade = 0.6
-	dec.upper_fade = 0.3
-	dec.lower_fade = 0.3
-	dec.cull_mask = 1
-	level.add_child(dec)
-	# The decal projects down its -Y; its picture's "up" (the throw) is its -Z
-	var y := n.normalized()
-	var fwd := -way.slide(y).normalized() if way.slide(y).length() > 0.01 else y.cross(Vector3.RIGHT).normalized()
-	dec.global_transform = Transform3D(Basis(y.cross(fwd).normalized(), y, fwd), pos + y * 0.05)
-	var tw := dec.create_tween()
-	tw.tween_interval(40.0)
-	tw.tween_property(dec, "modulate", Color(c.darkened(0.4), 0.0), 8.0)
-	tw.tween_callback(dec.queue_free)
+	Stain.lay(level, pos, n, way, c, size)
 
 
 static var _blood_tx := {}
@@ -3180,6 +3446,9 @@ func die(slain: bool) -> void:
 	if not _alive:
 		return
 	_alive = false
+	if slain and not puppet and boss == "" and not cns_drop:
+		# Its brain or its upper spine stopped; or a round that struck the head took the last of it
+		cns_drop = (body != null and body.nerve) or (harm_head and harm_kind in ["bullet", "shot"])
 	_bar_empty()
 	if kind == "bloater" and slain and not puppet:
 		_burst_fire()
@@ -3204,7 +3473,7 @@ func die(slain: bool) -> void:
 	if Net.authority() and not puppet:
 		level.foes.erase(net_id)   # solo too: only a host's net tick swept the list, so solo kept every freed foe
 	if Net.is_host() and not puppet:
-		Net.foe_died(net_id, slain, last_hitter)
+		Net.foe_died(net_id, slain, last_hitter, cns_drop)
 	if slain:
 		level.burst(global_position, head.fur)
 		if mine:
@@ -3216,6 +3485,8 @@ func die(slain: bool) -> void:
 			level.team_kill(self)
 	died.emit()
 	var way := _fall_way()
+	if slain and (cns_drop or _limp) and _go_limp():
+		return
 	# A body made with its own fall plays it (a head shot or a heavy blow throws it back by its bones instead),
 	# lies a while, and sinks into the ash
 	var own_die := ""
@@ -3323,20 +3594,7 @@ func _bones() -> Skeleton3D:
 ## A slain form falls the way the last blow drove it, lies a moment, and sinks into the ash. A body with
 ## bones folds by them first (bones: the knees give a moment before it tips).
 func _topple(way := "crumple", bones := false) -> void:
-	if _fb and _fb.anim:
-		_fb.anim.speed_scale = 0.0   # the walk stops where it was: the body goes slack
-	if _scan_anim:
-		_scan_anim.speed_scale = 0.0
-	if _fb and _fb.form:
-		_fb.form.dead = true
-		_fb.form.far = false
-		_fb.form.visible = true
-	if _sculpt:
-		_sculpt.dead = true   # the legs go slack where they were, and it falls as itself, never handed to the crowd
-		_sculpt.far = false
-		_sculpt.visible = true
-	if _rope:
-		_rope.visible = false   # the rope falls from its hand; the load stays where it lies
+	_go_slack()
 	var side := 1.0 if way != "back" else -1.0
 	var roll := clampf(_flinch.y * 2.0, -0.5, 0.5)
 	var axis := "rotation:x"
@@ -3366,6 +3624,216 @@ func _topple(way := "crumple", bones := false) -> void:
 	tw.chain().tween_callback(queue_free)
 
 
+## Its body stops being moved: its clip and its gait stay where they were, it is drawn as itself and never handed
+## to the crowd, and what it dragged is let go.
+func _go_slack() -> void:
+	if _fb and _fb.anim:
+		_fb.anim.speed_scale = 0.0   # the walk stops where it was: the body goes slack
+	if _scan_anim:
+		_scan_anim.speed_scale = 0.0
+	if _fb and _fb.form:
+		_fb.form.dead = true
+		_fb.form.far = false
+		_fb.form.visible = true
+	if _sculpt:
+		_sculpt.dead = true   # the legs go slack where they were, and it falls as itself, never handed to the crowd
+		_sculpt.far = false
+		_sculpt.visible = true
+	if _rope:
+		_rope.visible = false   # the rope falls from its hand; the load stays where it lies
+
+
+# ---------------------------------------------------------------- gone limp (Limp; bible, Gameplay 16)
+
+## Its nerves have stopped: it drops where it stands, under gravity, with no clip and no wait. False when it has a
+## way of its own to go (one that floats burns out, a disc or a mote falls from the sky).
+func _go_limp() -> bool:
+	if _limp:
+		# struck dead where it lay knocked out: it only lies there
+		_go_slack()
+		_sink_away(2.6)
+		return true
+	if kind in ["saucer", "wisp", "swarm", "mite", "serpent", "lampeater"] or _buried > 0.5 or (_fb and _fb._float) or Net.dedicated:
+		return false
+	if kind == "rusher" and variant == "" and _sculpt and boss == "" and _run_on <= 0.0:
+		# (bible, Foes: "the runner's legs carry it two or three strides after the head is gone")
+		var v := Vector3(velocity.x, 0, velocity.z)
+		if puppet:
+			v = Vector3(_net_v.x, 0, _net_v.z)
+		if v.length() < 0.8:
+			v = Vector3(sin(rotation.y), 0, cos(rotation.y))
+		_run_v = v.normalized() * clampf(v.length(), 3.6, 6.5)
+		var gt: Dictionary = _sculpt._d.gaits["run"]
+		_run_on = clampf(2.5 / (float(gt.f) * clampf(_run_v.length() / (float(gt.v) * _sculpt.scale.x), 0.45, 2.2)), 0.4, 1.3)
+		return true
+	_drop_limp()
+	return true
+
+
+## The strides it takes with no head to take them: straight on, over the ground, until they are spent or something
+## stands in the way.
+func _run_on_tick(delta: float) -> void:
+	_run_on -= delta
+	var to := global_position + _run_v * delta
+	var gy: float = _limp_ground().call(to.x, to.z)
+	var stuck := absf(gy + float(spec.radius) - global_position.y) > 0.6
+	if not stuck and is_inside_tree():
+		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.25, 0), to + _run_v.normalized() * 0.6 + Vector3(0, 0.25, 0), 1)
+		stuck = not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	if not stuck:
+		global_position = Vector3(to.x, lerpf(global_position.y, gy + float(spec.radius), minf(1.0, delta * 12.0)), to.z)
+		if _sculpt:
+			_sculpt.pace = _run_v.length()
+			_sculpt.strike = -1.0
+			_sculpt.tick(delta)
+	if stuck or _run_on <= 0.0:
+		_run_on = 0.0
+		velocity = _run_v
+		_drop_limp()
+
+
+func _drop_limp() -> void:
+	_go_slack()
+	if _grow_tw:
+		_grow_tw.kill()
+		scale = Vector3.ONE
+	if not _start_limp(false):
+		_drop_plain()
+	_sink_away(3.4)
+
+
+## Its bones given to Limp. False when it has none, or too many are falling, or it is too far off to see.
+func _start_limp(knocked: bool) -> bool:
+	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else null)
+	var s: Skeleton3D = f.skel if f else _bones()
+	if s == null:
+		return false
+	if _scan_anim:
+		_scan_anim.pause()
+	var stood := []
+	if f == null:
+		for b in s.get_bone_count():
+			stood.append([s.get_bone_pose_position(b), s.get_bone_pose_rotation(b)])
+	# the blow's way, as the body leans from it: a bullet moves a body very little
+	var push := global_basis * Vector3(-_flinch.y, 0, _flinch.x) * 1.5
+	push.y = 0.0
+	var v := velocity if not puppet else _net_v
+	var g := _limp_ground()
+	_limp = Limp.start(s, {"form": f, "ground": g, "push": push.limit_length(0.6), "vel": v, "force": knocked})
+	if _limp == null:
+		return false
+	_limp.stood = stood
+	_limp.keep_hits = knocked
+	if knocked and _sculpt:
+		_limp.moved = func() -> void:
+			head.position = _body_node.to_local(_limp.head_at() if _limp else _sculpt.head_at())
+	# a wall close before it: it slides down that, and not through
+	var way := Vector3(push.x, 0, push.z).normalized() if push.length() > 0.05 else global_basis.z.normalized()
+	var tall := 1.5 * float(spec.get("size", 1.0))
+	var q := PhysicsRayQueryParameters3D.create(global_position, global_position + way * tall, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty() and absf((hit.normal as Vector3).y) < 0.4:
+		_limp.wall(hit.position, hit.normal)
+	return true
+
+
+## (x, z) -> what lies under it: the land, or a floor, a deck or a roof where it stands on one.
+func _limp_ground() -> Callable:
+	var tr = level.get("terrain")
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	var from := global_position.y + 0.2
+	var feet := global_position.y - float(spec.radius)
+	var hy := feet
+	if space:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(global_position.x, from, global_position.z), global_position + Vector3.DOWN * 60.0, 1))
+		if not hit.is_empty():
+			hy = (hit.position as Vector3).y
+	if tr != null and tr.has_method("height_at") and absf(float(tr.height_at(global_position.x, global_position.z)) - hy) < 0.3:
+		return tr.height_at
+	return func(x: float, z: float) -> float:
+		var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, from, z), Vector3(x, from - 60.0, z), 1)) if space else {}
+		return (h.position as Vector3).y if not h.is_empty() else hy
+
+
+## The plain fall, for a body with no bones to fall by, one of too many falling at once, or one far off: over it
+## goes at gravity's pace, to lie along the ground, with its knees given if it has any (Slump).
+func _drop_plain() -> void:
+	var g := _limp_ground()
+	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else null)
+	var r := float(spec.radius)
+	var crown := 1.3 * float(spec.get("size", 1.0))
+	if f:
+		crown = f.head_at().y - (global_position.y - r)
+	elif head and is_instance_valid(head):
+		crown = head.global_position.y - (global_position.y - r)
+	var side := -1.0 if _fall_way() == "back" else 1.0
+	var long: bool = f != null and f._d.legs.size() >= 4   # on all fours it goes over on its side
+	var s: Skeleton3D = f.skel if f else _bones()
+	var under: float = g.call(global_position.x, global_position.z)
+	var secs := sqrt(2.0 * maxf(crown, 0.15) / Limp.G) + sqrt(2.0 * maxf(global_position.y - r - under, 0.0) / Limp.G)
+	if s and not long:
+		Slump.start(s, "back" if side < 0.0 else "twist", net_id, secs)
+	# where its head comes down, so it lies along a slope and not over it
+	var over := global_basis * (Vector3(side, 0, 0) if long else Vector3(0, 0, side))
+	var tip := global_position + over.normalized() * crown * 0.8
+	var lean := atan2(float(g.call(tip.x, tip.z)) - under, crown * 0.8)
+	var thick := (0.2 if long else 0.13) * crown
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(self, "rotation:z" if long else "rotation:x", (-side if long else side) * (PI * 0.5 - lean), secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "position:y", position.y - (global_position.y - under) + thick, secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+## Knocked out (on), it goes down limp as a dead one does, alive; and later (off) gets up again over about a second.
+## The pose only: what it may do meanwhile is its owner's affair (it should not be moved or made to strike).
+func faint_pose(on: bool) -> void:
+	if on == _fainted or (on and not _alive):
+		return
+	_fainted = on
+	if Net.dedicated:
+		return
+	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else null)
+	if on:
+		if _limp and is_instance_valid(_limp):
+			_limp.queue_free()   # (knocked down again as it was getting up)
+			_limp = null
+		if f:
+			if f._loc.is_empty():
+				return
+			f.limp = true
+			f.far = false
+			f.visible = true
+		_flinch = Vector2.ZERO
+		rotation.x = 0.0
+		rotation.z = 0.0
+		if not _start_limp(true) and f:
+			f.limp = false
+	elif _limp and is_instance_valid(_limp):
+		var l := _limp
+		l.tree_exited.connect(func() -> void:
+			if _limp == l:
+				_limp = null)
+		if f:
+			f.limp = false
+		l.rise(1.0)
+
+
+## How it carries its wounds, each 0..1. leg: a limp, at 1 the leg dragged. back: its legs gone, it hauls itself on
+## its arms, low to the ground. arm: an arm hangs. weak: bent, its head down, swaying a little. The pose only.
+func wound_pose(leg: float, back: float, arm: float, weak: float) -> void:
+	var w := Vector4(clampf(leg, 0.0, 1.0), clampf(back, 0.0, 1.0), clampf(arm, 0.0, 1.0), clampf(weak, 0.0, 1.0))
+	if w == _wound:
+		return
+	_wound = w
+	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else null)
+	if f:
+		f.wound = w
+		f.wound_side = -1.0 if net_id % 2 == 0 else 1.0   # (the same side on every machine)
+	elif _scan:
+		if not has_meta("scan_stood"):
+			set_meta("scan_stood", _scan.transform)
+		WoundPose.carry(_scan, get_meta("scan_stood"), w, -1.0 if net_id % 2 == 0 else 1.0, 1.5 * float(spec.get("size", 1.0)), 0.0)
+
+
 ## A body that fell by its own clip lies a while, then sinks into the ash.
 func _sink_away(lie: float) -> void:
 	var tf := create_tween()
@@ -3382,7 +3850,7 @@ func _burst_fire() -> void:
 	for t in level.targets():
 		var d: float = t.global_position.distance_to(at)
 		if d < 4.5:
-			level.hurt_target(t, 28.0 * (1.0 - d / 5.5), at)
+			level.hurt_target(t, 28.0 * (1.0 - d / 5.5), at, "blast")
 
 
 ## A form pressed against something built tears at it.
@@ -3521,7 +3989,7 @@ func _bite_tick(delta: float, p: Node3D, dist: float, dir: Vector3, reach: float
 					_box_scream(4.0)
 				elif randf() < 0.5:
 					_cry("growl_%d" % (randi() % 3), 0)
-				level.hurt_target(p, dmg * FoeTraits.bite_mult(self), global_position)
+				level.hurt_target(p, dmg * FoeTraits.bite_mult(self) * _arm_k(), global_position)
 				_afflict(p)
 				FoeTraits.on_bite(self, p)
 				_knock = -dir * 5.0
@@ -3550,6 +4018,11 @@ func _perfect_guard(p: Node3D) -> bool:
 	var to := global_position - level.player.global_position
 	to.y = 0.0
 	return pf.dot(to.normalized()) > 0.3
+
+
+## A torn arm strikes weaker.
+func _arm_k() -> float:
+	return 1.0 - 0.5 * float(_carry[2])
 
 
 static var parries := 0   ## (for the tests)
@@ -3616,10 +4089,25 @@ func weak_point() -> Array:
 
 
 func net_state() -> Array:
-	return [net_id, boss if boss != "" else (variant if variant != "" else kind), code, global_position, rotation.y, head.rotation.y, head.rotation.x, _flash, hp / max_hp, _wind > 0.0 or _pounce > 0.0 or _spit_wind > 0.0, _stagger > 0.0, hidden, champion, str(get_meta("wanted_name", ""))]
+	return [net_id, boss if boss != "" else (variant if variant != "" else kind), code, global_position, rotation.y, head.rotation.y, head.rotation.x, _flash, hp / max_hp, _wind > 0.0 or _pounce > 0.0 or _spit_wind > 0.0, _stagger > 0.0, hidden, champion, str(get_meta("wanted_name", "")), _tell_wounds()]
+
+
+## [leg, back, arm, weak, down, how fast it bleeds, its tone], or [] when it has no wounds.
+func _tell_wounds() -> Array:
+	if body == null or boss != "" or not body.wounded():
+		return []
+	return _carry + [_fainted, snappedf(body.rate(), 0.0005), body.tone]
 
 
 func net_apply(st: Array) -> void:
+	if st.size() > 14 and st[14] is Array:
+		var was := _told
+		_told = st[14]
+		if _told != was and (_told.size() == 7 or was.size() == 7):
+			var c: Array = _told if _told.size() == 7 else [0.0, 0.0, 0.0, 0.0, false, 0.0, ""]
+			wound_pose(c[0], c[1], c[2], c[3])
+			if bool(c[4]) != _fainted:
+				faint_pose(bool(c[4]))
 	var to: Vector3 = st[3]
 	_net_v = (to - _net_to) * 15.0
 	_net_to = to
@@ -3659,6 +4147,11 @@ func _puppet_tick(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, _net_body_y, minf(1.0, delta * 12.0))
 	head.rotation.y = lerp_angle(head.rotation.y, _net_head.x, minf(1.0, delta * 12.0))
 	head.rotation.x = lerpf(head.rotation.x, _net_head.y, minf(1.0, delta * 12.0))
+	if _told.size() == 7:
+		_leak(delta, float(_told[5]), str(_told[6]), _fainted)
+		_speak_wounds(delta, _told, float(_told[5]))
+		if _fainted:
+			return
 	_flash = maxf(0.0, _flash - delta * 5.0)
 	_show_flash()
 	if _sculpt:
@@ -3849,9 +4342,9 @@ func _bar_tick(delta: float) -> void:
 		if na != _name_l.modulate.a:   # (each change is sent to the renderer: none when nothing changes)
 			_name_l.modulate.a = na
 			_name_l.outline_modulate.a = na * 0.8
+	_bar_t -= delta
 	if _bar == null:
 		return
-	_bar_t -= delta
 	var show := clampf(_bar_t, 0.0, 1.0) if _alive else 0.0
 	if _bar.visible != (show > 0.0):
 		_bar.visible = show > 0.0
@@ -4082,7 +4575,7 @@ func _slam() -> void:
 		for t in level.targets():
 			var d: float = t.global_position.distance_to(at)
 			if d < r and absf(t.global_position.y - at.y) < 6.0:
-				level.hurt_target(t, lerpf(36.0, 12.0, d / r), at))
+				level.hurt_target(t, lerpf(36.0, 12.0, d / r), at, "blunt"))
 
 
 ## The Basalt Idol's worst: the ground breaks in three rings, one after another, each further out.
@@ -4107,7 +4600,7 @@ func _quake() -> void:
 			for t in level.targets():
 				var d: float = Vector2(t.global_position.x - at.x, t.global_position.z - at.z).length()
 				if d >= inner and d < outer and absf(t.global_position.y - at.y) < 6.0:
-					level.hurt_target(t, 28.0, at))
+					level.hurt_target(t, 28.0, at, "blunt"))
 	get_tree().create_timer(3.0, false).timeout.connect(func():
 		if _alive:
 			_spent = 1.4)
@@ -4139,7 +4632,7 @@ func _line(p: Node3D) -> void:
 			for t in level.targets():
 				var off: Vector3 = t.global_position - at
 				if Vector2(off.x, off.z).length() < 2.4 and absf(off.y) < 4.0:
-					level.hurt_target(t, 22.0, at))
+					level.hurt_target(t, 22.0, at, "blunt"))
 
 
 ## The Long Watcher is gone, and then it is behind you. A click, a scream, and it runs at you.
@@ -4198,7 +4691,7 @@ func _charge_tick(delta: float) -> void:
 		off.y = 0.0
 		if off.length() < spec.radius + 1.3:
 			_charge_hit[t] = true
-			level.hurt_target(t, float(spec.bite) * 0.9 + 10.0, global_position)
+			level.hurt_target(t, float(spec.bite) * 0.9 + 10.0, global_position, "blunt")
 	if _charge_t <= 0.0 or is_on_wall():
 		_charge_t = 0.0
 		_spent = 1.6
@@ -4228,7 +4721,7 @@ func _rain() -> void:
 			for t in level.targets():
 				var off: Vector3 = t.global_position - at
 				if Vector2(off.x, off.z).length() < 2.6 and absf(off.y) < 4.0:
-					level.hurt_target(t, 24.0, at))
+					level.hurt_target(t, 24.0, at, "blunt"))
 
 
 ## A spat bolt of burning light.
@@ -4337,11 +4830,13 @@ class Bolt extends Area3D:
 		if b is Player and (b as Player).dodge_t > 0.0:
 			return
 		if b is Player and not level.sheltered(b.global_position):
-			level.damage_player(damage * level.foe_harm(), global_position - velocity.normalized() * 2.0)
+			level.damage_player(damage * level.foe_harm(), global_position - velocity.normalized() * 2.0, "fire" if look in ["tar", "bile"] else "shot")
 			if look == "tar" and b == level.player:
 				(b as Player).tar_t = TAR_HOLD
 				if level.hud:
 					level.hud.notify("Tar holds your feet.")
+		if look == "tar":
+			Stain.tar(level, global_position, velocity, 1.1)
 		if look == "bile":
 			# It burns a while where it lands
 			var pool := BilePool.new()
@@ -4357,31 +4852,15 @@ class BilePool extends Node3D:
 	const LAST := 5.0
 	const HARM := 4.0   ## each half second stood in it
 	var level: Level
-	var _t := 0.0
+	var _t := 0.0       ## its age (its look, BileSplash, goes by it)
 	var _tick := 0.0
-	var _mat: StandardMaterial3D
-
 	func _ready() -> void:
-		var mi := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = RADIUS
-		cm.bottom_radius = RADIUS
-		cm.height = 0.04
-		cm.radial_segments = 20
-		mi.mesh = cm
-		_mat = StandardMaterial3D.new()
-		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_mat.albedo_color = Color(0.6, 0.72, 0.1, 0.55)
-		mi.material_override = _mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
 		if level:
 			level.sfx("hiss", -8, global_position)
+			BileSplash.make.call_deferred(level, self, RADIUS, LAST)   # (once it has been put where it fell)
 
 	func _process(delta: float) -> void:
 		_t += delta * level.enemy_time
-		_mat.albedo_color.a = 0.55 * (1.0 - smoothstep(LAST * 0.7, LAST, _t))
 		if _t >= LAST:
 			queue_free()
 			return
@@ -4653,7 +5132,7 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 	flat.y = 0.0
 	var fd := flat.length()
 	var fdir := flat / maxf(fd, 0.01)
-	var speed: float = spec.speed * Game.difficulty_scale("speed") * (0.55 if _shot_slow > 0.0 else 1.0) * (0.6 if _guard else 1.0) * _rush(fd)
+	var speed: float = spec.speed * Game.difficulty_scale("speed") * (0.55 if _shot_slow > 0.0 else 1.0) * (0.6 if _guard else 1.0) * _rush(fd) * _pace_k
 	_shot_slow = maxf(0.0, _shot_slow - delta)
 	_flash = maxf(0.0, _flash - delta * 5.0)
 	_show_flash()   # (this way of moving let the flash fade unseen: the body-built foes never showed a hit)
@@ -4873,7 +5352,7 @@ func _land_sweep(reach: float) -> void:
 	for t in level.targets():
 		var off: Vector3 = t.global_position - global_position
 		if Vector2(off.x, off.z).length() < reach + 1.5 and absf(off.y) < 3.0:
-			level.hurt_target(t, spec.bite * 0.8 * FoeTraits.bite_mult(self), global_position)   # (a pair's bonus in every blow)
+			level.hurt_target(t, spec.bite * 0.8 * FoeTraits.bite_mult(self), global_position, "blunt")   # (a pair's bonus in every blow)
 
 
 ## Across the gap in a rush along the lane it showed: a hard blow at the end of it.
@@ -4917,6 +5396,8 @@ func _land_grab(p: Node3D, dist: float, dir: Vector3, reach: float) -> void:
 func _afflict(p: Node3D) -> void:
 	if spec.has("drain"):
 		hp = minf(max_hp, hp + float(spec.bite) * float(spec.drain))
+		if body:
+			body.mend(float(spec.bite) * float(spec.drain) / maxf(max_hp, 1.0))
 	if not level.has_method("afflict"):
 		return
 	for what in ["burn", "slow", "freeze", "root"]:
@@ -4927,6 +5408,8 @@ func _afflict(p: Node3D) -> void:
 ## A gunman: it draws a bead with a glint at the muzzle (the warning), then fires a short burst.
 ## Each shot may miss, more so at range and against a moving target. It reloads after nine.
 func _gun_tick(delta: float, p: Node3D, dist: float) -> void:
+	if float(_carry[2]) >= 0.9:
+		return   # its arm is gone: it cannot raise the gun
 	if _aim > 0.0:
 		_aim -= delta
 		if _aim <= 0.0:
@@ -4962,7 +5445,7 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 	# A real round, seen in flight: it goes where the gunman aimed, so moving, or stepping aside as it
 	# comes, is how it is beaten. A marksman's flies faster and truer.
 	var aimed := float(spec.get("aimed", 1.0))
-	var spread := (0.25 + dist * 0.006) * aimed
+	var spread := (0.25 + dist * 0.006) * aimed * (1.0 + 2.0 * float(_carry[2]) + float(_carry[3]))   # a hurt arm shakes
 	at += Vector3(randf_range(-spread, spread), randf_range(-spread * 0.6, spread * 0.6), randf_range(-spread, spread))
 	if Vector2(velocity.x, velocity.z).length() < 0.4:
 		_fb.act("holding-both-shoot")   # (on the move it fires from the hip, its legs still walking)
