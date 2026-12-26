@@ -1,3 +1,13 @@
+Brelm alpha 0.46.0: doors and gunsmoke
+
+- Raids run much smoother: a frame costs about half what it did.
+- Gunshots are made anew, bullets sound of what they strike, and new pilgrims carry cotton plugs.
+- Town and city doors open, shut and can be knocked on, and folk no longer walk through walls.
+- The Dead Forest is thicker, with undergrowth and more fallen wood.
+- Foes look worse: slit eyes, sinewed limbs, deeper hoods. Full auto is hard in green hands.
+- Saint Hesk's own people walk in its crowds, and the Lamp-Horse has a new engine.
+- Your saves carry over.
+
 Brelm alpha 0.45.0: voices on the road
 
 - Townsfolk speak in their own recorded voices, and every town's people live a day of their own.

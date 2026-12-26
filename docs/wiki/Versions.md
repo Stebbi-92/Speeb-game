@@ -2,6 +2,13 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## 0.46.0 (doors and gunsmoke)
+
+- **Raids:** drawn foes' hit shapes on a shot-only body; a raid frame about half its cost.
+- **Guns and sound:** code-made gunshots, bullet impacts by what they strike, cotton plugs for new pilgrims (a new earpro place in the pouch); full auto hard in green hands.
+- **Towns:** doors that open, shut and are knocked on; nothing cuts into anything, folk no longer walk through things; Saint Hesk's residents walk in its crowd.
+- **Lands and foes:** a thicker Dead Forest; foes honed (slit eyes, sinewed limbs, deeper hoods); a new Lamp-Horse engine.
+
 ## 0.45.0 (voices on the road)
 
 - **Voices:** stage 1 of the townsfolk's recorded voices (2,587 lines), in update parts of their own; words over heads off for spoken lines (Settings, Reading).
