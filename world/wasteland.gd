@@ -11769,6 +11769,11 @@ func _w_qdrop(qid: String, who: String, title: String) -> void:
 
 
 func _rq_qadvance(qid: String, stage: int) -> void:
+	# Asked by whoever saw the step done (a place reached, a thing held, a word said). A step the host counts
+	# itself (kills, nests, fires, trials, choices, day-books) moves on only by the host's own count, so no
+	# joiner can skip it by asking
+	if quests.quests.has(qid) and str(quests.step_of(quests.quests[qid]).get("t", "")) in ["kill", "nest", "kindle", "trial", "choose", "books", "count"]:
+		return
 	quests.advance(qid, stage)
 
 

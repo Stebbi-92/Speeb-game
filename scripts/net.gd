@@ -103,6 +103,7 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(_on_server_gone)
 	_http_list = HTTPRequest.new()
 	_http_list.timeout = 6.0
+	_http_list.body_size_limit = 2 * 1024 * 1024
 	_http_list.request_completed.connect(_on_list)
 	add_child(_http_list)
 	_http_post = HTTPRequest.new()
@@ -110,6 +111,7 @@ func _ready() -> void:
 	add_child(_http_post)
 	_http_code = HTTPRequest.new()
 	_http_code.timeout = 8.0
+	_http_code.body_size_limit = 65536
 	_http_code.request_completed.connect(_on_code)
 	add_child(_http_code)
 	tunnel = Tunnel.new()
@@ -736,8 +738,21 @@ func _call_req(s: int, method: String, args: Array) -> void:
 		return   # not yet one of the fellowship (it has not said hello, or was refused)
 	if not CALL_PREFIXES.any(func(p): return method.begins_with(p)):
 		return   # only the land's shared doings, never its inner workings
-	if method in HOST_ONLY:
+	if method.begins_with("_w_") and (method in HOST_ONLY or not method in JOINER_W):
+		if debug_refusals:
+			_refusal("%s from %d" % [method, from])
 		return   # what only the host may say: the world itself, its rules, its ending, and gifts to one pilgrim
+	if method == "_w_flag" and not (args.size() == 1 and args[0] is String and JOINER_FLAGS.any(func(p): return str(args[0]).begins_with(p))):
+		if debug_refusals:
+			_refusal("%s %s from %d" % [method, str(args), from])
+		return   # a joiner marks only what a pilgrim finds or is told; never the world's ending or its vows
+	if method == "_w_town" and args.size() > 0 and str(args[0]).begins_with("hurt"):
+		# Of the townsfolk hurt in a raid, a joiner says only that they treated one, and only in their own name
+		if not (str(args[0]) == "hurt_treat" and args.size() == 2 and args[1] is Array and (args[1] as Array).size() == 2):
+			if debug_refusals:
+				_refusal("%s %s from %d" % [method, str(args), from])
+			return
+		args[1][1] = from
 	# A request names who asks ("by", wherever it stands): it is always the one who sent it, whatever it says
 	var at := _by_at(_here(s), method)
 	if at >= 0 and args.size() > at and args[at] is int:
@@ -749,11 +764,51 @@ func _call_req(s: int, method: String, args: Array) -> void:
 const CALL_PREFIXES := ["_rq_", "_w_", "_drop", "_sworn", "_part_", "_final", "_broken"]
 ## Shared doings that only ever come from the host. A joiner asking for one (a changed or hostile copy of
 ## the game) is refused, so it cannot replace the world, change its rules, end it, or hand out goods.
-const HOST_ONLY := ["_w_treated", "_w_treat_ok", "_w_flock", "_w_snapshot", "_w_snap_part", "_w_rules", "_w_ending", "_w_end_votes", "_w_give", "_w_gift", "_w_parried", "_w_brand_towns", "_w_births_all", "_w_child_born", "_w_child_named", "_w_wanted_all", "_w_wanted_news", "_w_wanted_paid", "_w_fest_all", "_w_fest_kept", "_w_fest_won", "_w_bowl_vigil", "_w_bowl_end", "_w_bowl_taken", "_w_bowl_warden", "_w_bowl_breath", "_w_trial", "_w_house_gutter", "_w_house_wreck", "_w_letter", "_w_ruin_event", "_w_ruin_event_end", "_w_plea", "_w_plea_kept", "_w_after", "_w_event_step",
-	"_w_clock", "_w_nightfall", "_w_dawn", "_w_squads", "_w_vigil_end", "_w_vigil_wave", "_w_weather", "_w_wind", "_w_great", "_w_great_spoils", "_w_raid", "_w_node", "_w_rare_wake", "_w_lair_wake", "_w_beasts", "_w_beast_gone", "_w_settler", "_w_settler_paid", "_w_settler_favour", "_w_house", "_w_vault_done"]
+const HOST_ONLY := ["_w_flock", "_w_snapshot", "_w_snap_part", "_w_rules", "_w_ending", "_w_end_votes", "_w_give", "_w_gift", "_w_parried", "_w_brand_towns", "_w_births_all", "_w_child_born", "_w_child_named", "_w_wanted_all", "_w_wanted_news", "_w_wanted_paid", "_w_fest_all", "_w_fest_kept", "_w_fest_won", "_w_bowl_vigil", "_w_bowl_end", "_w_bowl_taken", "_w_bowl_warden", "_w_bowl_breath", "_w_trial", "_w_house_gutter", "_w_house_wreck", "_w_letter", "_w_ruin_event", "_w_ruin_event_end", "_w_plea", "_w_plea_kept", "_w_after", "_w_event_step",
+	"_w_clock", "_w_nightfall", "_w_dawn", "_w_squads", "_w_vigil_end", "_w_vigil_wave", "_w_weather", "_w_wind", "_w_great", "_w_great_spoils", "_w_raid", "_w_node", "_w_rare_wake", "_w_lair_wake", "_w_beasts", "_w_beast_gone", "_w_settler", "_w_settler_paid", "_w_settler_favour", "_w_house", "_w_vault_done",
+	"_w_afflict", "_w_beast", "_w_bed_owner", "_w_blend_done", "_w_boat", "_w_boat_gone", "_w_boat_hp", "_w_crate_day",
+	"_w_delve_find", "_w_door", "_w_ember", "_w_ember_end", "_w_fleet", "_w_fleet_find", "_w_fleet_gone", "_w_front",
+	"_w_fuel", "_w_gathered", "_w_grave_guard", "_w_hang", "_w_heap_found", "_w_house_hold", "_w_lair_stir", "_w_lure",
+	"_w_move", "_w_move_denied", "_w_near", "_w_nest_burst", "_w_offers", "_w_opened", "_w_piece", "_w_piece_hp",
+	"_w_plant", "_w_portal_name", "_w_qdrop", "_w_qstep", "_w_radio_quiet", "_w_rare_find", "_w_riders", "_w_rite",
+	"_w_roam_great", "_w_robbed", "_w_safety_all", "_w_satchel", "_w_scavenged", "_w_sea4", "_w_settler_gone",
+	"_w_sleep_broken", "_w_sleep_count", "_w_sleep_through", "_w_smelt", "_w_smelt_taken", "_w_spend_short", "_w_style",
+	"_w_taken", "_w_tale_felled", "_w_tdoor", "_w_tier", "_w_tracer", "_w_track", "_w_tree_cut", "_w_vault_gate",
+	"_w_vault_wind", "_w_vigil", "_w_treated", "_w_treat_ok"]
 ## (The second row: the world's own turning, which only the host's watch ever says: the clock, night and
 ## dawn, the weather, raids and the great raid, vigils, beasts, nodes, settlers, lamp-houses, vaults. A
-## joiner saying dawn would end the night for all and hand out its gifts again, as often as it liked.)
+## joiner saying dawn would end the night for all and hand out its gifts again, as often as it liked.
+## The rows after: every other _w_ method only the host's own code sends, found from their call sites.
+## With JOINER_W below, this list is kept as a record and for the tests; JOINER_W is the gate.)
+## The world's doings a joiner may say (everything else that begins _w_ is the host's alone, so a new one is
+## the host's until it is named here). Each is a pilgrim's own deed the others must see: a kill, a boat
+## steered, a smoke lit, a mark on the map, a book read, a friend made, a guard raised, a foe's word seen
+## by the one it fought. Sorted from every call site of each method (docs/review/network-security.md).
+const JOINER_W := [
+	"_w_beacon_out", "_w_bearer", "_w_beast_die", "_w_boat_lamp", "_w_boat_move", "_w_boat_sail", "_w_book",
+	"_w_boss_down", "_w_boss_last", "_w_boss_wroth", "_w_brand", "_w_cig", "_w_clear_marks", "_w_cont", "_w_event_end",
+	"_w_event_start", "_w_fell", "_w_flag", "_w_gallow_shot", "_w_glint", "_w_guard_up", "_w_kraken_down",
+	"_w_land_step", "_w_lean", "_w_lookout", "_w_mark", "_w_mouth_down", "_w_mouth_rise", "_w_note", "_w_note_ring",
+	"_w_pass", "_w_piece_gone", "_w_qbot_probe", "_w_quest", "_w_rally", "_w_renown", "_w_road_sign", "_w_safety",
+	"_w_satchel_gone", "_w_signal", "_w_slain", "_w_slam_fx", "_w_smoke_shared", "_w_smother", "_w_spirit",
+	"_w_squad_kill", "_w_stage", "_w_stranger_says", "_w_stub", "_w_tale_rise", "_w_tell", "_w_tended", "_w_town",
+	"_w_town_rep", "_w_trade_of", "_w_vault_build", "_w_warn"]
+## The world's marks (flags) a joiner may set, by the start of their names: things found, given, met or
+## learnt by one pilgrim. Never the ending, a vow, a rite or a great one's token, which the host sets.
+const JOINER_FLAGS := ["favour_found_", "shrine_", "found_", "delvefind_", "rarefind_", "seafind_", "felled_", "cove_letter",
+	"honour_gift_", "ruth_met", "heap_", "salvtip_", "salvage_", "smokefriend:", "need_"]
+var debug_refusals := "netrefused" in OS.get_cmdline_user_args() or OS.get_environment("BRELM_NETREFUSED") != ""   ## (for the tests: say each joiner's word refused)
+
+
+## (For the tests) A joiner's word the host refused: printed, and kept in the file BRELM_NETREFUSED names.
+func _refusal(t: String) -> void:
+	print("NETREFUSED " + t)
+	var path := OS.get_environment("BRELM_NETREFUSED")
+	if path != "":
+		var f := FileAccess.open(path, FileAccess.READ_WRITE) if FileAccess.file_exists(path) else FileAccess.open(path, FileAccess.WRITE)
+		if f:
+			f.seek_end()
+			f.store_line(t)
 ## Methods sent to one pilgrim alone (call_peer) that are not shared doings by their names.
 const CALL_ONE_EXTRA := ["_tree_take"]
 static var _by_cache := {}
@@ -1092,6 +1147,59 @@ func _detail() -> String:
 	return ""
 
 
+## A fellowship's listing as the local network or the internet list told it, made safe to show and to join:
+## only the fields the game knows, each of its kind, short, and in range. {} if it names no port. (A listing
+## is anyone's words: one answering the local network's call, or a changed list, could send any shape.)
+const MAX_LISTED := 500     ## the most fellowships kept from the internet list
+const MAX_LAN := 64         ## and from the local network
+const MAX_LAN_PACKET := 4096
+static func clean_listing(d) -> Dictionary:
+	if not (d is Dictionary):
+		return {}
+	var port := int(d.get("port", 0)) if (d.get("port") is int or d.get("port") is float) else 0
+	if port < 1 or port > 65535:
+		return {}
+	var out := {"port": port}
+	for k in ["name", "proto", "version", "detail", "ip", "ip4", "source", "uid"]:
+		if d.has(k):
+			out[k] = _plain(d[k], 60 if k == "detail" else 40)
+	for k in ["players", "max", "level", "lit", "ping"]:
+		if d.get(k) is int or d.get(k) is float:
+			out[k] = clampi(int(d[k]), -1, 1000000)
+	if out.has("players"):
+		out.players = clampi(int(out.players), 0, MAX_PLAYERS)
+	if out.has("max"):
+		out.max = clampi(int(out.max), 1, MAX_PLAYERS)
+	for k in ["private", "locked", "relay", "same"]:
+		if d.has(k):
+			out[k] = d[k] is bool and d[k]
+	if d.has("code"):
+		var c := ""
+		for ch in _plain(d.code, 12).to_upper():
+			if (ch >= "A" and ch <= "Z") or (ch >= "0" and ch <= "9"):
+				c += ch
+		out["code"] = c   # as the lobby keeps it: letters and digits only
+	if d.get("lan") is Array:
+		var lan := []
+		for a in d.lan:
+			if lan.size() < 4 and a is String and a.length() <= 45:
+				lan.append(_plain(a, 45))
+		out["lan"] = lan
+	return out
+
+
+## Text from the wire, for a label: a String only, no control marks, at most n letters.
+static func _plain(v, n: int) -> String:
+	if not (v is String):
+		return ""
+	var out := ""
+	for c in (v as String).left(n * 2):
+		var u := c.unicode_at(0)
+		if u >= 32 and u != 127 and not (u >= 0x80 and u < 0xA0) and not u in [0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069]:
+			out += c
+	return out.left(n)
+
+
 ## Is this text a join code rather than an address?
 static func is_code(t: String) -> bool:
 	t = t.strip_edges().to_upper()
@@ -1116,8 +1224,8 @@ func join_code_lookup(code: String) -> void:
 
 
 func _on_code(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	var data = JSON.parse_string(body.get_string_from_utf8()) if result == HTTPRequest.RESULT_SUCCESS else null
-	if code != 200 or not (data is Dictionary) or not data.has("ip"):
+	var data = clean_listing(JSON.parse_string(body.get_string_from_utf8())) if result == HTTPRequest.RESULT_SUCCESS and body.size() < 65536 else {}
+	if code != 200 or data.is_empty() or not data.has("ip"):
 		last_error = "No fellowship answers to that code. It may have ended, or the host is not online." if code == 404 else "The internet list did not answer."
 		_log(last_error)
 		return
@@ -1163,13 +1271,16 @@ func refresh_servers() -> void:
 
 
 func _on_list(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-		return
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200 or body.size() > 2 * 1024 * 1024:
+		return   # (500 fellowships are far less than 2 MB: a bigger answer is not the list)
 	var data = JSON.parse_string(body.get_string_from_utf8())
 	if not (data is Dictionary) or not (data.get("servers") is Array):
 		return
-	for s in data.servers:
-		if not (s is Dictionary) or not s.has("ip") or not s.has("port"):
+	for raw in data.servers:
+		if servers.size() >= MAX_LISTED + MAX_LAN:
+			break
+		var s := clean_listing(raw)
+		if s.is_empty() or not s.has("ip"):
 			continue
 		s["ip"] = best_address(s)
 		var key := "%s:%d" % [s.ip, int(s.port)]
@@ -1396,8 +1507,11 @@ func world_saved(ok: bool) -> void:
 func _address_of(id: int) -> String:
 	if peer and peer.get_peer(id):
 		var a := peer.get_peer(id).get_remote_address()
-		# One come in by a link shows as this machine: no address of theirs to keep (or ban)
-		return "" if a == "127.0.0.1" or a == "::1" else a
+		# One come in by a link shows as this machine: their address is the one the meeting place saw
+		if a == "127.0.0.1" or a == "::1":
+			var seen := tunnel.address_for_port(peer.get_peer(id).get_remote_port()) if tunnel else ""
+			return "" if seen in ["", "127.0.0.1", "::1"] else seen
+		return a
 	return ""
 
 
@@ -1662,10 +1776,13 @@ func _process(delta: float) -> void:
 				_disc.put_packet(JSON.stringify(_info()).to_utf8_buffer())
 	if _probe:
 		while _probe.get_available_packet_count() > 0:
-			var raw := _probe.get_packet().get_string_from_utf8()
+			var pkt := _probe.get_packet()
 			var ip := _probe.get_packet_ip()
-			var data = JSON.parse_string(raw)
-			if data is Dictionary and data.has("port"):
+			var data := clean_listing(JSON.parse_string(pkt.get_string_from_utf8())) if pkt.size() <= MAX_LAN_PACKET else {}
+			var lan_n := 0
+			for k in servers:
+				lan_n += 1 if servers[k].get("source") == "LAN" else 0
+			if not data.is_empty() and lan_n < MAX_LAN:
 				var key := "%s:%d" % [ip, int(data.port)]
 				# The same host answers both the broadcast and the loopback probe; show it once
 				var dup := false

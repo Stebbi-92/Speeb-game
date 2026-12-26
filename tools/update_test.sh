@@ -9,6 +9,8 @@
 #   whole     a release with no list of parts this build can use: the whole game's zip is put over it
 #   old       the installed game is the last release before this layout (OLD_TAG, a whole pack inside the
 #             program's folder and the updater of then): it must take the zip and come onto the layout
+#   signed    as code, with the release's files signed by a key the game is given (BRELM_RELEASE_KEY)
+#   forged    the same list signed by another key: the update is seen, nothing is fetched, the old runs on
 #   voices    needs recorded clips in assets/voice (stage 1's, or fakes: python3 tools/voices/fake_clips.py),
 #             and checks every voice part is fetched and its clips play
 # The program here is the editor's, a debug build, which would take --main-pack where a release build
@@ -22,7 +24,7 @@ ROOT=$PWD
 T=$(mktemp -d)
 PORT=${PORT:-8766}
 NEW=0.99.0-alpha
-CASES=${CASES:-code textures whole old}
+CASES=${CASES:-code textures whole old signed forged}
 cp project.godot "$T/project.godot.keep"
 cp scripts/updater.gd "$T/updater.gd.keep"
 restore() { cp "$T/project.godot.keep" "$ROOT/project.godot"; cp "$T/updater.gd.keep" "$ROOT/scripts/updater.gd"; rm -f "$ROOT/parts.json"; }
@@ -45,6 +47,10 @@ python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$T/srv" > /dev/null
 SRV=$!
 trap 'restore; kill $SRV 2>/dev/null' EXIT
 fail=0
+# Release keys for the signed cases: A signs the release (the game knows it), B is a stranger's
+KEYS="$T/keys"; mkdir -p "$KEYS"
+openssl genrsa -out "$KEYS/a.pem" 2048 2>/dev/null && openssl rsa -in "$KEYS/a.pem" -pubout -out "$KEYS/a.pub" 2>/dev/null
+openssl genrsa -out "$KEYS/b.pem" 2048 2>/dev/null
 for CASE in $CASES; do
 	D="$T/srv/releases/download/v$NEW"
 	rm -rf "$T/srv/releases"; mkdir -p "$D"
@@ -70,6 +76,11 @@ for CASE in $CASES; do
 		(cd "$T/zipsrc" && python3 -c "import zipfile,sys,os; z=zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_STORED); [z.write(n) for n in ['Brelm','Brelm.pck']+['parts/'+p for p in sorted(os.listdir('parts'))]]" "$D/Brelm-Linux.zip")
 		[ $CASE = whole ] && rm -f "$D/"*.json
 	fi
+	if [ $CASE = signed ] || [ $CASE = forged ]; then
+		# signed: the list is signed with the key the game knows; forged: with another, so nothing is taken
+		python3 tools/sign_release.py "v$NEW" "$D/Brelm-signed.json" "$D"/* > /dev/null
+		openssl dgst -sha256 -sign "$KEYS/$([ $CASE = signed ] && echo a || echo b).pem" -out "$D/Brelm-signed.json.sig" "$D/Brelm-signed.json"
+	fi
 	python3 - "$T/srv" "$NEW" "$PORT" <<'P'
 import json, os, sys, hashlib
 srv, new, port = sys.argv[1:4]
@@ -82,6 +93,7 @@ json.dump([{"tag_name": "v" + new, "name": "Test " + new, "body": "", "html_url"
 P
 	DATA=$(mktemp -d)
 	export XDG_DATA_HOME=$DATA WANT=$NEW BRELM_RELEASES="http://127.0.0.1:$PORT/releases.json" BRELM_PACK_HOME="http://127.0.0.1:$PORT/releases/download/"
+	if [ $CASE = signed ] || [ $CASE = forged ]; then export BRELM_RELEASE_KEY="$KEYS/a.pub"; else unset BRELM_RELEASE_KEY; fi
 	# First the installed game alone, as a player would have started it before, then the update: the
 	# second start is the new version, started by the little script once the first has closed
 	(cd "$T" && timeout 300 "$T/inst/Brelm" --headless -- level=12 call=debug_folk > "$T/$CASE-0.log" 2>&1)
@@ -93,10 +105,20 @@ P
 	nomain=true; grep -q -- "--main-pack" "$U/put-in-place.sh" 2>/dev/null && nomain=false
 	[ -f "$U/put-in-place.sh" ] || nomain=false
 	on=$(grep "UPDTEST on $NEW code_pack=true .*missing=0" "$T/$CASE-1.log")
+	if [ $CASE = forged ]; then
+		# a list signed by another key: the update is seen but never fetched, and the old version runs on
+		if grep -q "UPDTEST from .* latest=$NEW can_patch=false whole=false" "$T/$CASE-1.log" && ! grep -q "UPDTEST on $NEW" "$T/$CASE-1.log"; then
+			echo "UPDATE $CASE ok"
+		else
+			echo "UPDATE $CASE FAIL (logs in $T)"; fail=1
+		fi
+		unset XDG_DATA_HOME WANT BRELM_RELEASES BRELM_PACK_HOME BRELM_RELEASE_KEY
+		continue
+	fi
 	if [ $CASE = whole ] || [ $CASE = old ]; then
 		want=$([ -n "$on" ] && ! echo "$on" | grep -q fetched && echo yes)   # every part from the zip's parts/
 		grep -q "UPDTEST leftovers=false" "$T/$CASE-1.log" || want=""
-	elif [ $CASE = code ]; then
+	elif [ $CASE = code ] || [ $CASE = signed ]; then
 		want=$([ -n "$on" ] && ! echo "$on" | grep -q fetched && echo yes)   # every part from the installed game
 	elif [ $CASE = voices ]; then
 		# the recorded voices (stage 1 is about 135 MB): every voice part fetched, and the clips play from them
@@ -117,6 +139,6 @@ P
 	else
 		echo "UPDATE $CASE FAIL$rt (main-pack-free=$nomain; logs in $T)"; fail=1
 	fi
-	unset XDG_DATA_HOME WANT BRELM_RELEASES BRELM_PACK_HOME
+	unset XDG_DATA_HOME WANT BRELM_RELEASES BRELM_PACK_HOME BRELM_RELEASE_KEY
 done
 exit $fail
