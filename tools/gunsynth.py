@@ -384,9 +384,13 @@ def wall_tl(f, kg_m2, leak):
 
 ROOMS = {
 	# size (m), reflection (pressure) of its surfaces, RT60 low / mid / high (s)
-	"concrete_room": {"size": (4.0, 5.0, 2.8), "refl": 0.95, "rt": (2.3, 2.0, 1.3)},
+	# (RT60s for rooms as Brelm has them: broken windows, a doorway, rubble and dust, not sealed and bare;
+	# a sealed bare concrete box would ring for 3-5 s, a furnished one under half a second)
+	"concrete_room": {"size": (4.0, 5.0, 2.8), "refl": 0.90, "rt": (1.1, 0.9, 0.55)},
 	"wood_room":     {"size": (4.5, 5.5, 2.6), "refl": 0.80, "rt": (0.75, 0.55, 0.4)},
-	"stone_hall":    {"size": (14.0, 30.0, 8.0), "refl": 0.93, "rt": (4.5, 3.8, 2.2)},
+	# (a rough-walled hall or cave: the rock's roughness scatters and the openings let it out; 1.5-2.5 s, as
+	# measured in show caves and large ruined halls, not a cathedral's 4-5 s)
+	"stone_hall":    {"size": (14.0, 30.0, 8.0), "refl": 0.88, "rt": (2.0, 1.7, 1.0)},
 }
 OUTDOORS = {
 	# the far echoes: [(seconds, dB under the direct at 1 m-equivalent, lowpass Hz)], and the diffuse tail
@@ -942,6 +946,7 @@ def ear_compress(p, depth_db=22.0, ratio=8.0, keep=0.7, pivot_db=145.0, hold_db=
 	    recording of a real shot has, and why it sounds punchy;
 	  - then the let-go slows to 150 ms (the ear's integration time), so the tail is not lifted after it: the
 	    hit ends in a cliff, as it does to the ear;
+	  - the acoustic reflex takes the lows of what follows down, after about 30 ms (below);
 	  - its level: the shot's peak then lands at pivot + keep x (peak - pivot), so a louder round stays louder,
 	    by 70 % of its dB.
 
@@ -974,6 +979,19 @@ def ear_compress(p, depth_db=22.0, ratio=8.0, keep=0.7, pivot_db=145.0, hold_db=
 	lvl = np.max(np.abs(x), 0)
 	lvl = np.maximum(np.r_[lvl[la:], np.zeros(la)], lvl)
 	y = x * _gain(lvl, Lp - depth_db, ratio, 0.03, rel)
+	# The acoustic reflex: past about 130 dB the middle ear's muscles (stapedius) pull in some 25-35 ms after the
+	# shot and hold while the sound stays loud, taking up to 10-15 dB off what follows, most below 1-2 kHz
+	# (Moller 1974; Borg and Counter 1989). It is why the ring of a room after a close shot is heard quieter
+	# than the shot, not as a wash as loud as it.
+	depth = float(np.clip((Lp - 130.0) / 2.5, 0.0, 12.0))
+	if depth > 0:
+		t = (np.arange(n) - i_top) / SR
+		on = np.clip((t - 0.03) / 0.06, 0.0, 1.0)
+		off = np.exp(-np.maximum(t - 0.6, 0.0) / 0.5)
+		r = depth * on * off
+		lo = np.stack([lp(c, 1200, 2) for c in y])
+		hi = y - lo
+		y = lo * 10 ** (-r / 20) + hi * 10 ** (-r / 3 / 20)
 	target = pivot_db + keep * (Lp - pivot_db)
 	y *= 10 ** ((target - spl(y)) / 20)
 	if crack is not None and np.any(crack):
