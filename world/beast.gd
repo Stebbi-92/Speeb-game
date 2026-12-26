@@ -82,6 +82,11 @@ var _step := 0.0
 var _net_to := Vector3.ZERO
 var _net_yaw := 0.0
 var _label: Label3D
+var cns_drop := false     ## its nerves stopped (a brain or upper spine hit): it drops limp at once (Limp). Set before die()
+var _limp: Limp
+var _flash_tw: Tween
+var _wound := Vector4.ZERO   ## how it carries its wounds (wound_pose)
+var _walked := 0.0
 var mother: WBeast        ## (host) a kid's mother, whom it keeps beside
 
 
@@ -500,7 +505,10 @@ func take(amount: float, by: int) -> void:
 
 func _flash() -> void:
 	_label.modulate.a = 1.0
+	if _flash_tw:
+		_flash_tw.kill()
 	var tw := create_tween()
+	_flash_tw = tw
 	tw.tween_property(_body, "scale", Vector3(1.15, 0.85, 1.15), 0.06)
 	tw.tween_property(_body, "scale", Vector3.ONE, 0.12)
 
@@ -510,6 +518,9 @@ func die() -> void:
 	collision_layer = 0
 	if _form:
 		_form.dead = true   # it holds its last pose as it rolls over, drawn as itself near or far
+	if cns_drop and not Net.dedicated:
+		_drop_limp()
+		return
 	# A body made with its own fall (the tusker's, to one side or the other) plays it; the rest stop where they
 	# were, buckle and roll onto their side, a last kick, and lie still to be butchered
 	var side := 1.0 if randf() < 0.5 else -1.0
@@ -538,6 +549,52 @@ func die() -> void:
 	tw.tween_property(self, "rotation:z", side * PI / 2, 0.2).set_trans(Tween.TRANS_SINE)
 	tw.tween_interval(20.0)
 	tw.tween_callback(queue_free)
+
+
+## Its nerves have stopped: it goes down as it stands, by its joints, at gravity's pace. One with no bones, or one
+## of too many falling, or far off, rolls onto its side in the time gravity takes.
+func _drop_limp() -> void:
+	if _flash_tw:
+		_flash_tw.kill()
+		_body.scale = Vector3.ONE
+	if _anim:
+		_anim.pause()
+	if _stepper:
+		_stepper.active = false
+	var g := _ground_fn()
+	_limp = Limp.start(_form.skel if _form else _skel, {"form": _form, "ground": g, "vel": velocity if Net.authority() else (_net_to - global_position).limit_length(4.0)})
+	var tw := create_tween()
+	if _limp == null:
+		var tall := 0.9 * float(spec.size)
+		var secs := sqrt(2.0 * tall / Limp.G)
+		var side := 1.0 if id % 2 == 0 else -1.0
+		var over := global_position - global_basis.x * side * tall
+		var lean := atan2(float(g.call(over.x, over.z)) - float(g.call(global_position.x, global_position.z)), tall)
+		tw.tween_property(self, "rotation:z", side * (PI * 0.5 - lean), secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(self, "position:y", position.y + 0.14 * float(spec.size), secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_interval(20.0)
+	tw.tween_callback(queue_free)
+
+
+## (x, z) -> the land's height there, or the plane it stands on where the land is far off.
+func _ground_fn() -> Callable:
+	var tr = w.get("terrain") if w else null
+	var y := global_position.y
+	if tr != null and tr.has_method("height_at") and absf(float(tr.height_at(global_position.x, global_position.z)) - y) < 1.0:
+		return tr.height_at
+	return func(_x: float, _z: float) -> float: return y
+
+
+## How it carries its wounds, each 0..1: leg, a limp (1: the leg dragged); weak, its head low, swaying; back, its
+## hindquarters gone; arm, a foreleg's limp. The pose only.
+func wound_pose(leg: float, weak: float, back := 0.0, arm := 0.0) -> void:
+	_wound = Vector4(clampf(leg, 0.0, 1.0), clampf(back, 0.0, 1.0), clampf(arm, 0.0, 1.0), clampf(weak, 0.0, 1.0))
+	var side := -1.0 if id % 2 == 0 else 1.0
+	if _form:
+		_form.wound = _wound
+		_form.wound_side = side
+	elif _alive:
+		WoundPose.carry(_body, Transform3D.IDENTITY, _wound, side, float(spec.size), _walked)
 
 
 ## Where the host last saw it; others glide toward it.
@@ -629,6 +686,9 @@ func _physics_tick(delta: float) -> void:
 		_bob += delta * clampf(moving, 0.0, 10.0) * 3.0
 		_body.position.y = absf(sin(_bob)) * clampf(moving * 0.02, 0.0, 0.08)
 		_body.rotation.x = sin(_bob * 2.0) * clampf(moving * 0.01, 0.0, 0.05)
+	if _wound != Vector4.ZERO and _form == null:
+		_walked += moving * delta
+		WoundPose.carry(_body, Transform3D.IDENTITY, _wound, -1.0 if id % 2 == 0 else 1.0, float(spec.size), _walked)
 	for i in _legs.size():
 		var lg: MeshInstance3D = _legs[i]
 		lg.rotation.x = sin(_step + (PI if i % 2 == 0 else 0.0) + (PI * 0.5 if i >= 2 else 0.0)) * clampf(moving * 0.12, 0.0, 0.7)

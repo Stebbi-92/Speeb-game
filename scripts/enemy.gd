@@ -264,6 +264,16 @@ const KINDS := {
 	"saltrifle": {"name": "Salt Rifleman", "hp": 45.0, "size": 0.9, "speed": 4.4, "bite": 11.0, "radius": 0.4, "body": "model", "role": "gun", "head_y": 0.62,
 		"weak": {"blade": 1.6, "blast": 1.5, "shot": 1.3}, "tough": {"bullet": 0.6}, "text": "A soldier the salt kept, still holding its rifle. Bullets slip through; use shot."},
 }
+## Its nerves stopped (a brain or upper spine hit): it dies as it stands and drops limp at once (Limp). Whoever
+## strikes the killing blow sets it before die(); a puppet is told it with its death (Net.foe_died).
+var cns_drop := false
+var _limp: Limp             ## its body gone limp, knocked out or dead
+var _fainted := false       ## knocked out: down, and alive (faint_pose)
+var _wound := Vector4.ZERO  ## how it carries its wounds (wound_pose)
+var _run_on := 0.0          ## the Ash Stalker's legs, going on without it: seconds left
+var _run_v := Vector3.ZERO
+var _scan_walked := 0.0
+var _grow_tw: Tween
 ## The kind of harm now being dealt. Set by whatever deals it, just before it does.
 static var harm_kind := ""
 static var harm_head := false    ## the blow is a head shot: it goes over any plate
@@ -574,7 +584,8 @@ func _ready() -> void:
 		_tint(spec.tint)
 	_remember_head()
 	scale = Vector3.ONE * 0.01
-	create_tween().tween_property(self, "scale", Vector3.ONE, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_grow_tw = create_tween()
+	_grow_tw.tween_property(self, "scale", Vector3.ONE, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_strafe = 1.0 if randf() < 0.5 else -1.0
 	_attack_cd = randf_range(1.0, 2.5)
 	_cry_cd = randf_range(0.5, 2.0)
@@ -842,6 +853,8 @@ func _coast(delta: float) -> void:
 
 
 func _physics_tick(delta: float) -> void:
+	if not _alive and _run_on > 0.0:
+		_run_on_tick(delta)
 	if not _alive or level.player == null:
 		return
 	if _flinch != Vector2.ZERO:
@@ -1937,6 +1950,9 @@ func _scan_walk_tick(delta: float, dir: Vector3) -> void:
 
 ## Its body walks with its pace (or stands, if it has a standing clip), and its Speeb's head rides its neck.
 func _scan_tick(pace: float) -> void:
+	if _wound != Vector4.ZERO and has_meta("scan_stood"):
+		_scan_walked += pace * _tick_dt
+		WoundPose.carry(_scan, get_meta("scan_stood"), _wound, -1.0 if net_id % 2 == 0 else 1.0, 1.5 * float(spec.get("size", 1.0)), _scan_walked)
 	if _scan_anim and Time.get_ticks_msec() < _scan_busy:
 		pass   # its swing plays through
 	elif _scan_anim:
@@ -2586,7 +2602,7 @@ func _effort(vol: float) -> void:
 
 
 func flinch(amount: float, from_dir: Vector3) -> void:
-	if kind in ["saucer"] or from_dir.length() < 0.01:
+	if kind in ["saucer"] or from_dir.length() < 0.01 or _limp:
 		return
 	var k := clampf(amount / (25.0 + max_hp * 0.12), 0.06, 0.32)
 	if boss != "" or kind in ["idol", "brute", "elite"]:
@@ -3176,6 +3192,9 @@ func die(slain: bool) -> void:
 	if not _alive:
 		return
 	_alive = false
+	# STANDS IN until the anatomy sets it: a round through the head is a nerve death (the great ones aside)
+	if slain and not puppet and boss == "" and harm_head and harm_kind in ["bullet", "shot"]:
+		cns_drop = true
 	_bar_empty()
 	if kind == "bloater" and slain and not puppet:
 		_burst_fire()
@@ -3200,7 +3219,7 @@ func die(slain: bool) -> void:
 	if Net.authority() and not puppet:
 		level.foes.erase(net_id)   # solo too: only a host's net tick swept the list, so solo kept every freed foe
 	if Net.is_host() and not puppet:
-		Net.foe_died(net_id, slain, last_hitter)
+		Net.foe_died(net_id, slain, last_hitter, cns_drop)
 	if slain:
 		level.burst(global_position, head.fur)
 		if mine:
@@ -3212,6 +3231,8 @@ func die(slain: bool) -> void:
 			level.team_kill(self)
 	died.emit()
 	var way := _fall_way()
+	if slain and (cns_drop or _limp) and _go_limp():
+		return
 	# A body made with its own fall plays it (a head shot or a heavy blow throws it back by its bones instead),
 	# lies a while, and sinks into the ash
 	var own_die := ""
@@ -3319,20 +3340,7 @@ func _bones() -> Skeleton3D:
 ## A slain form falls the way the last blow drove it, lies a moment, and sinks into the ash. A body with
 ## bones folds by them first (bones: the knees give a moment before it tips).
 func _topple(way := "crumple", bones := false) -> void:
-	if _fb and _fb.anim:
-		_fb.anim.speed_scale = 0.0   # the walk stops where it was: the body goes slack
-	if _scan_anim:
-		_scan_anim.speed_scale = 0.0
-	if _fb and _fb.form:
-		_fb.form.dead = true
-		_fb.form.far = false
-		_fb.form.visible = true
-	if _sculpt:
-		_sculpt.dead = true   # the legs go slack where they were, and it falls as itself, never handed to the crowd
-		_sculpt.far = false
-		_sculpt.visible = true
-	if _rope:
-		_rope.visible = false   # the rope falls from its hand; the load stays where it lies
+	_go_slack()
 	var side := 1.0 if way != "back" else -1.0
 	var roll := clampf(_flinch.y * 2.0, -0.5, 0.5)
 	var axis := "rotation:x"
@@ -3360,6 +3368,216 @@ func _topple(way := "crumple", bones := false) -> void:
 	tw.chain().tween_interval(1.6)
 	tw.chain().tween_property(self, "position:y", position.y - 1.2 * float(spec.get("size", 1.0)), 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(queue_free)
+
+
+## Its body stops being moved: its clip and its gait stay where they were, it is drawn as itself and never handed
+## to the crowd, and what it dragged is let go.
+func _go_slack() -> void:
+	if _fb and _fb.anim:
+		_fb.anim.speed_scale = 0.0   # the walk stops where it was: the body goes slack
+	if _scan_anim:
+		_scan_anim.speed_scale = 0.0
+	if _fb and _fb.form:
+		_fb.form.dead = true
+		_fb.form.far = false
+		_fb.form.visible = true
+	if _sculpt:
+		_sculpt.dead = true   # the legs go slack where they were, and it falls as itself, never handed to the crowd
+		_sculpt.far = false
+		_sculpt.visible = true
+	if _rope:
+		_rope.visible = false   # the rope falls from its hand; the load stays where it lies
+
+
+# ---------------------------------------------------------------- gone limp (Limp; bible, Gameplay 16)
+
+## Its nerves have stopped: it drops where it stands, under gravity, with no clip and no wait. False when it has a
+## way of its own to go (one that floats burns out, a disc or a mote falls from the sky).
+func _go_limp() -> bool:
+	if _limp:
+		# struck dead where it lay knocked out: it only lies there
+		_go_slack()
+		_sink_away(2.6)
+		return true
+	if kind in ["saucer", "wisp", "swarm", "mite", "serpent", "lampeater"] or _buried > 0.5 or (_fb and _fb._float) or Net.dedicated:
+		return false
+	if kind == "rusher" and variant == "" and _sculpt and boss == "" and _run_on <= 0.0:
+		# (bible, Foes: "the runner's legs carry it two or three strides after the head is gone")
+		var v := Vector3(velocity.x, 0, velocity.z)
+		if puppet:
+			v = Vector3(_net_v.x, 0, _net_v.z)
+		if v.length() < 0.8:
+			v = Vector3(sin(rotation.y), 0, cos(rotation.y))
+		_run_v = v.normalized() * clampf(v.length(), 3.6, 6.5)
+		var gt: Dictionary = _sculpt._d.gaits["run"]
+		_run_on = clampf(2.5 / (float(gt.f) * clampf(_run_v.length() / (float(gt.v) * _sculpt.scale.x), 0.45, 2.2)), 0.4, 1.3)
+		return true
+	_drop_limp()
+	return true
+
+
+## The strides it takes with no head to take them: straight on, over the ground, until they are spent or something
+## stands in the way.
+func _run_on_tick(delta: float) -> void:
+	_run_on -= delta
+	var to := global_position + _run_v * delta
+	var gy: float = _limp_ground().call(to.x, to.z)
+	var stuck := absf(gy + float(spec.radius) - global_position.y) > 0.6
+	if not stuck and is_inside_tree():
+		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.25, 0), to + _run_v.normalized() * 0.6 + Vector3(0, 0.25, 0), 1)
+		stuck = not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	if not stuck:
+		global_position = Vector3(to.x, lerpf(global_position.y, gy + float(spec.radius), minf(1.0, delta * 12.0)), to.z)
+		if _sculpt:
+			_sculpt.pace = _run_v.length()
+			_sculpt.strike = -1.0
+			_sculpt.tick(delta)
+	if stuck or _run_on <= 0.0:
+		_run_on = 0.0
+		velocity = _run_v
+		_drop_limp()
+
+
+func _drop_limp() -> void:
+	_go_slack()
+	if _grow_tw:
+		_grow_tw.kill()
+		scale = Vector3.ONE
+	if not _start_limp(false):
+		_drop_plain()
+	_sink_away(3.4)
+
+
+## Its bones given to Limp. False when it has none, or too many are falling, or it is too far off to see.
+func _start_limp(knocked: bool) -> bool:
+	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else null)
+	var s: Skeleton3D = f.skel if f else _bones()
+	if s == null:
+		return false
+	if _scan_anim:
+		_scan_anim.pause()
+	var stood := []
+	if f == null:
+		for b in s.get_bone_count():
+			stood.append([s.get_bone_pose_position(b), s.get_bone_pose_rotation(b)])
+	# the blow's way, as the body leans from it: a bullet moves a body very little
+	var push := global_basis * Vector3(-_flinch.y, 0, _flinch.x) * 1.5
+	push.y = 0.0
+	var v := velocity if not puppet else _net_v
+	var g := _limp_ground()
+	_limp = Limp.start(s, {"form": f, "ground": g, "push": push.limit_length(0.6), "vel": v, "force": knocked})
+	if _limp == null:
+		return false
+	_limp.stood = stood
+	_limp.keep_hits = knocked
+	if knocked and _sculpt:
+		_limp.moved = func() -> void:
+			head.position = _body_node.to_local(_limp.head_at() if _limp else _sculpt.head_at())
+	# a wall close before it: it slides down that, and not through
+	var way := Vector3(push.x, 0, push.z).normalized() if push.length() > 0.05 else global_basis.z.normalized()
+	var tall := 1.5 * float(spec.get("size", 1.0))
+	var q := PhysicsRayQueryParameters3D.create(global_position, global_position + way * tall, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty() and absf((hit.normal as Vector3).y) < 0.4:
+		_limp.wall(hit.position, hit.normal)
+	return true
+
+
+## (x, z) -> what lies under it: the land, or a floor, a deck or a roof where it stands on one.
+func _limp_ground() -> Callable:
+	var tr = level.get("terrain")
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	var from := global_position.y + 0.2
+	var feet := global_position.y - float(spec.radius)
+	var hy := feet
+	if space:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(global_position.x, from, global_position.z), global_position + Vector3.DOWN * 60.0, 1))
+		if not hit.is_empty():
+			hy = (hit.position as Vector3).y
+	if tr != null and tr.has_method("height_at") and absf(float(tr.height_at(global_position.x, global_position.z)) - hy) < 0.3:
+		return tr.height_at
+	return func(x: float, z: float) -> float:
+		var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, from, z), Vector3(x, from - 60.0, z), 1)) if space else {}
+		return (h.position as Vector3).y if not h.is_empty() else hy
+
+
+## The plain fall, for a body with no bones to fall by, one of too many falling at once, or one far off: over it
+## goes at gravity's pace, to lie along the ground, with its knees given if it has any (Slump).
+func _drop_plain() -> void:
+	var g := _limp_ground()
+	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else null)
+	var r := float(spec.radius)
+	var crown := 1.3 * float(spec.get("size", 1.0))
+	if f:
+		crown = f.head_at().y - (global_position.y - r)
+	elif head and is_instance_valid(head):
+		crown = head.global_position.y - (global_position.y - r)
+	var side := -1.0 if _fall_way() == "back" else 1.0
+	var long: bool = f != null and f._d.legs.size() >= 4   # on all fours it goes over on its side
+	var s: Skeleton3D = f.skel if f else _bones()
+	var under: float = g.call(global_position.x, global_position.z)
+	var secs := sqrt(2.0 * maxf(crown, 0.15) / Limp.G) + sqrt(2.0 * maxf(global_position.y - r - under, 0.0) / Limp.G)
+	if s and not long:
+		Slump.start(s, "back" if side < 0.0 else "twist", net_id, secs)
+	# where its head comes down, so it lies along a slope and not over it
+	var over := global_basis * (Vector3(side, 0, 0) if long else Vector3(0, 0, side))
+	var tip := global_position + over.normalized() * crown * 0.8
+	var lean := atan2(float(g.call(tip.x, tip.z)) - under, crown * 0.8)
+	var thick := (0.2 if long else 0.13) * crown
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(self, "rotation:z" if long else "rotation:x", (-side if long else side) * (PI * 0.5 - lean), secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "position:y", position.y - (global_position.y - under) + thick, secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+## Knocked out (on), it goes down limp as a dead one does, alive; and later (off) gets up again over about a second.
+## The pose only: what it may do meanwhile is its owner's affair (it should not be moved or made to strike).
+func faint_pose(on: bool) -> void:
+	if on == _fainted or (on and not _alive):
+		return
+	_fainted = on
+	if Net.dedicated:
+		return
+	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else null)
+	if on:
+		if _limp and is_instance_valid(_limp):
+			_limp.queue_free()   # (knocked down again as it was getting up)
+			_limp = null
+		if f:
+			if f._loc.is_empty():
+				return
+			f.limp = true
+			f.far = false
+			f.visible = true
+		_flinch = Vector2.ZERO
+		rotation.x = 0.0
+		rotation.z = 0.0
+		if not _start_limp(true) and f:
+			f.limp = false
+	elif _limp and is_instance_valid(_limp):
+		var l := _limp
+		l.tree_exited.connect(func() -> void:
+			if _limp == l:
+				_limp = null)
+		if f:
+			f.limp = false
+		l.rise(1.0)
+
+
+## How it carries its wounds, each 0..1. leg: a limp, at 1 the leg dragged. back: its legs gone, it hauls itself on
+## its arms, low to the ground. arm: an arm hangs. weak: bent, its head down, swaying a little. The pose only.
+func wound_pose(leg: float, back: float, arm: float, weak: float) -> void:
+	var w := Vector4(clampf(leg, 0.0, 1.0), clampf(back, 0.0, 1.0), clampf(arm, 0.0, 1.0), clampf(weak, 0.0, 1.0))
+	if w == _wound:
+		return
+	_wound = w
+	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else null)
+	if f:
+		f.wound = w
+		f.wound_side = -1.0 if net_id % 2 == 0 else 1.0   # (the same side on every machine)
+	elif _scan:
+		if not has_meta("scan_stood"):
+			set_meta("scan_stood", _scan.transform)
+		WoundPose.carry(_scan, get_meta("scan_stood"), w, -1.0 if net_id % 2 == 0 else 1.0, 1.5 * float(spec.get("size", 1.0)), 0.0)
 
 
 ## A body that fell by its own clip lies a while, then sinks into the ash.

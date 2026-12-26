@@ -5274,16 +5274,19 @@ func beast_died(b: WBeast, by: int) -> void:
 			items.append([d[0], n])
 	if b.kind == "tusker" and settlers and settlers.favour_open("hunter"):
 		items.append(["tusk", 1])   # the hunter's favour (WQuests.FAVOURS)
-	shared("_w_beast_die", [b.id, b.global_position])
+	if LesserSpeeb.harm_head and LesserSpeeb.harm_kind in ["bullet", "shot"]:
+		b.cns_drop = true   # (stands in until the anatomy sets it)
+	shared("_w_beast_die", [b.id, b.global_position] + ([true] if b.cns_drop else []))
 	_rq_satchel(by, b.global_position + Vector3(0, 0.3, 0), items, false)
 
 
-func _w_beast_die(id: int, at: Vector3) -> void:
+func _w_beast_die(id: int, at: Vector3, limp := false) -> void:
 	if not beasts.has(id) or not is_instance_valid(beasts[id]):
 		return
 	var b: WBeast = beasts[id]
 	beasts.erase(id)
 	b.global_position = at
+	b.cns_drop = limp
 	b.die()
 	sfx("thud", -6, at)
 

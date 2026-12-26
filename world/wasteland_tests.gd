@@ -22153,4 +22153,243 @@ func debug_packcatload() -> void:
 	var placed: bool = cat != null
 	var size_kept: bool = inv.general_size() == n
 	print("PACKCATLOAD size=%d kept_size=%s last_kept=%s scrap=%d cat_back=%s" % [n, size_kept, kept, inv.count("scrap"), placed])
+
+
+## (testing aid) a foe of this kind set at this place, grown and standing, held from thinking.
+func _fall_foe(kind: String, at: Vector3) -> LesserSpeeb:
+	at.y = terrain.height_at(at.x, at.z)
+	var e: LesserSpeeb = spawn_at(kind, at + Vector3(0, 1.0, 0))
+	if e == null:
+		return null
+	e.global_position = Vector3(at.x, at.y + float(e.spec.radius), at.z)
+	if e._grow_tw:
+		e._grow_tw.kill()
+	e.scale = Vector3.ONE
+	return e
+
+
+## (testing aid) the flattest and the steepest bit of open land (short of a cliff) near the player: {flat, slope}, each
+## [how steep, where].
+func _fall_spots() -> Dictionary:
+	var me: Vector3 = player.global_position
+	# the flattest and the steepest bit of land (short of a cliff) within sight
+	var spots := {"flat": [INF, me], "slope": [0.0, me]}
+	for i in 220:
+		var a := i * 2.4
+		var p := me + Vector3(cos(a), 0, sin(a)) * (5.0 + i * 0.09)
+		var h: float = terrain.height_at(p.x, p.z)
+		var gx: float = absf(terrain.height_at(p.x + 1.0, p.z) - terrain.height_at(p.x - 1.0, p.z)) * 0.5
+		var gz: float = absf(terrain.height_at(p.x, p.z + 1.0) - terrain.height_at(p.x, p.z - 1.0)) * 0.5
+		var s := gx + gz
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, h - p.y + 6.0, 0), Vector3(p.x, h - 1.0, p.z), 1))
+		if hit.is_empty() or absf((hit.position as Vector3).y - h) > 0.08:
+			continue   # (something stands there)
+		if s < spots.flat[0]:
+			spots.flat = [s, p]
+		if s > spots.slope[0] and s < 0.6:
+			spots.slope = [s, p]
+	return spots
+
+
+## Testing aid: a nerve death (Limp). For each kind, on the flat and on a slope: how long its head (its trunk, of the
+## many-legged) takes to the ground against sqrt(2h/g), how it lies there, and what it costs. The upright and the
+## four-legged must be within 15% on the flat; a slope makes the way longer or shorter, by which way they fall.
+func debug_limp() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	combat_frozen = true
+	player.set_physics_process(false)
+	var spots := _fall_spots()
+	var kinds := ["unlit_gun", "unlit_blade", "hollow", "howler", "brute", "idol", "elite", "warden", "colossus", "bloater", "spider", "ash_weaver"]
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("foe="):
+			kinds = [a.substr(4)]
+	var bad := 0
+	var off := {"flat": 0.0, "slope": 0.0, "many": 0.0}
+	var lo := 0.0
+	var hi := -1.0
+	var us := 0.0
+	var n := 0
+	Limp.worst_us = 0
+	for at in range(0, kinds.size(), 3):
+		var batch := []
+		for j in range(at, mini(at + 3, kinds.size())):
+			for where in spots:
+				var e := _fall_foe(kinds[j], spots[where][1] + Vector3((j - at - 1) * 2.0, 0, 0))
+				if e:
+					batch.append([kinds[j], where, e])
+		for i in 5:
+			await get_tree().process_frame
+		for f in batch:
+			var e: LesserSpeeb = f[2]
+			e.velocity = Vector3.ZERO
+			e._buried = 0.0
+			if e._body_node:
+				e._body_node.position.y = e._lift
+				e._body_node.visible = true
+			e.hidden = false
+			e.visible = true
+			e.global_position.y = terrain.height_at(e.global_position.x, e.global_position.z) + float(e.spec.radius)
+			e.cns_drop = true
+			e.flinch(30.0, (e.global_position - player.global_position).normalized())
+			e.die(true)
+			if e._limp == null:
+				print("LIMPNONE %s %s" % [f[0], f[1]])
+				bad += 1
+		for f in batch:
+			var l: Limp = f[2]._limp
+			if l == null:
+				continue
+			while not l.resting:
+				await get_tree().process_frame
+			var m := l.measure()
+			var tm := l.timing()
+			var r: float = tm[0] / tm[1]
+			print("LIMPONE %s %s h=%.2f %.2fs of %.2fs (%.2f) rest=%.2fs low=%.3f %s trunk=%.3f us=%d" % [f[0], f[1], tm[2], tm[0], tm[1], r, l.t, m[0], l._low_at, m[1], l.used_us / maxi(l.frames, 1)])
+			if m[2]:
+				bad += 1
+			var sort: String = "many" if l._props else f[1]
+			off[sort] = maxf(off[sort], absf(r - 1.0))
+			lo = minf(lo, m[1])
+			hi = maxf(hi, m[1])
+			us += l.used_us / float(maxi(l.frames, 1))
+			n += 1
+		for f in batch:
+			f[2].queue_free()
+		await get_tree().process_frame
+	print("LIMP n=%d slope=%.2f in_time=%s flat_off=%.2f slope_off=%.2f many_off=%.2f rests=%s trunk=%.2f..%.2f bad=%d us=%d worst_us=%d" % [n, spots.slope[0], off.flat <= 0.15, off.flat, off.slope, off.many, lo > -0.25 and hi < 0.12, lo, hi, bad, us / maxi(n, 1), Limp.worst_us])
+	get_tree().quit()
+
+
+## Testing aid: what goes with the nerve death: the cap and the plain fall past it, the Ash Stalker's last strides,
+## one knocked out that gets up again, how the wounded carry themselves, and the beasts.
+func debug_limpmore() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	combat_frozen = true
+	player.set_physics_process(false)
+	var spots := _fall_spots()
+	# Ten at once: six by their joints, the rest by the plain fall, which lies on the ground as well
+	var many := []
+	for i in 10:
+		var p: Vector3 = spots.flat[1] + Vector3((i % 5 - 2) * 1.6, 0, (i / 5) * 2.0)
+		many.append(_fall_foe("hollow", p))
+	for i in 5:
+		await get_tree().process_frame
+	for e in many:
+		e.cns_drop = true
+		e.die(true)
+	var at_once := Limp.live
+	await get_tree().create_timer(1.2).timeout
+	var lies := 0
+	for e in many:
+		if e._limp == null:
+			var h: Vector3 = e._fb.form.skel.global_transform * e._fb.form.skel.get_bone_global_pose(e._fb.form._d.names.find("head")).origin
+			var hips: Vector3 = e._fb.form.skel.global_transform * e._fb.form.skel.get_bone_global_pose(1).origin
+			if h.y - terrain.height_at(h.x, h.z) < 0.4 and hips.y - terrain.height_at(hips.x, hips.z) < 0.4 and h.y - terrain.height_at(h.x, h.z) > -0.1:
+				lies += 1
+			else:
+				print("PLAIN head %.2f hips %.2f" % [h.y - terrain.height_at(h.x, h.z), hips.y - terrain.height_at(hips.x, hips.z)])
+	await get_tree().create_timer(1.0).timeout
+	print("LIMPCAP at_once=%d plain_lie=%d left=%d" % [at_once, lies, Limp.live])
+	for e in many:
+		e.queue_free()
+	# The Ash Stalker runs on two or three strides, then drops; a head shot is what does it
+	var st := _fall_foe("rusher", spots.flat[1])
+	for i in 5:
+		await get_tree().process_frame
+	st.velocity = Vector3(5.0, 0, 0)
+	var was: Vector3 = st.global_position
+	LesserSpeeb.harm_kind = "bullet"
+	LesserSpeeb.harm_head = true
+	st.hurt(9999.0, Vector3(1, 0, 0))
+	LesserSpeeb.harm_kind = ""
+	LesserSpeeb.harm_head = false
+	var ran := st._run_on
+	while st._run_on > 0.0:
+		await get_tree().physics_frame
+	var went := Vector2(st.global_position.x - was.x, st.global_position.z - was.z).length()
+	await get_tree().create_timer(2.4).timeout
+	print("LIMPRUN secs=%s went=%s dropped=%s %.2f %.2f" % [ran > 0.4 and ran < 1.3, went > 1.0 and went < 8.0, st._limp != null and st._limp.resting, ran, went])
+	st.queue_free()
+	# Knocked out: down, held there alive, struck where it lies, and up again to its own pose
+	for k in ["unlit_blade", "howler"]:
+		var e := _fall_foe(k, spots.flat[1])
+		for i in 20:
+			await get_tree().process_frame
+		var f := _form_of(e)
+		var stood := f.head_at().y - terrain.height_at(e.global_position.x, e.global_position.z)
+		e.faint_pose(true)
+		await get_tree().create_timer(2.2).timeout
+		var down := f.head_at().y - terrain.height_at(e.global_position.x, e.global_position.z)
+		var hits_low := true
+		for hs in f._hit_shapes:
+			if (hs[0] as Node3D).global_position.y - terrain.height_at((hs[0] as Node3D).global_position.x, (hs[0] as Node3D).global_position.z) > 0.7 * float(e.spec.size):
+				hits_low = false
+		e.faint_pose(false)
+		await get_tree().create_timer(1.4).timeout
+		var off := 0.0
+		for b in f._loc.size():
+			off = maxf(off, f.skel.get_bone_pose_position(b).distance_to((f._loc[b] as Transform3D).origin) + f.skel.get_bone_pose_rotation(b).angle_to((f._loc[b] as Transform3D).basis.get_rotation_quaternion()))
+		var up := f.head_at().y - terrain.height_at(e.global_position.x, e.global_position.z)
+		# down again, and slain where it lies: it stays there
+		e.faint_pose(true)
+		await get_tree().create_timer(2.2).timeout
+		e.die(true)
+		await get_tree().create_timer(0.8).timeout
+		var stays: bool = f.skel.get_bone_global_pose(f._d.names.find("head")).is_finite() and absf(e.rotation.x) < 0.01
+		print("FAINT %s down=%s hits=%s up=%s same=%s stays=%s %.2f %.2f %.2f %.3f" % [k, down < stood * 0.35, hits_low, up > stood * 0.85, off < 0.02, stays, stood, down, up, off])
+		e.queue_free()
+	# How the wounded carry themselves: nothing, for one unhurt; for the rest, no bone lost and the shape told
+	for k in ["unlit_gun", "rusher", "spider"]:
+		var e := _fall_foe(k, spots.flat[1])
+		var out := []
+		var f := _form_of(e)
+		for w in [[0, 0, 0, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1], [0, 0, 0, 0]]:
+			e.wound_pose(w[0], w[1], w[2], w[3])
+			f.gait = "walk"
+			var low := INF
+			var fine := true
+			for i in 12:
+				f.posed = 0
+				f.pace = 1.0
+				f.tick(0.08)
+				low = minf(low, f.head_at().y - f.global_position.y)
+				for g in f._glob:
+					fine = fine and (g as Transform3D).is_finite()
+			out.append("%.2f%s" % [low, "" if fine else "BAD"])
+		print("WOUNDPOSE %s lower=%s back=%s %s" % [k, float(out[2]) < float(out[0]), absf(float(out[5]) - float(out[0])) < 0.12, " ".join(out)])
+		e.queue_free()
+	# The beasts, with bones drawn in code, with an imported skeleton, and with none
+	var got := []
+	var herd := []
+	for k in ["goat", "wild_horse", "steppe_wolf", "tusker", "hare", "grey_crab"]:
+		var b := WBeast.new().setup(self, 990000 + herd.size(), k)
+		add_child(b)
+		var p: Vector3 = spots.flat[1] + Vector3((herd.size() - 2.5) * 1.5, 0, 0)
+		b.global_position = Vector3(p.x, terrain.height_at(p.x, p.z), p.z)
+		herd.append(b)
+	for i in 4:
+		await get_tree().process_frame
+	for b in herd:
+		b.wound_pose(0.8, 0.5)
+	for i in 4:
+		await get_tree().process_frame
+	for b in herd:
+		b.wound_pose(0.0, 0.0)
+		b.cns_drop = true
+		b.die()
+	await get_tree().create_timer(2.6).timeout
+	for b in herd:
+		if b._limp:
+			var m: Array = b._limp.measure()
+			var tm: Array = b._limp.timing()
+			got.append("%s=limp" % b.kind)
+			print("LIMPBEAST %s head=%.2f of %.2f low=%.3f trunk=%.3f points=%d bad=%s" % [b.kind, tm[0], tm[1], m[0], m[1], b._limp._P.size(), m[2]])
+		else:
+			got.append("%s=plain%s" % [b.kind, "" if absf(b.rotation.z) > 1.0 else "?"])
+		b.queue_free()
+	print("LIMPBEASTS " + " ".join(got))
 	get_tree().quit()

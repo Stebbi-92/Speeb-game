@@ -3253,12 +3253,13 @@ func net_foes(batch: Array) -> void:
 		e.net_apply(st)
 
 
-func net_foe_died(id: int, slain: bool, killer: int) -> void:
+func net_foe_died(id: int, slain: bool, killer: int, limp := false) -> void:
 	var e = foes.get(id)
 	foes.erase(id)
 	_gone[id] = true
 	if e and is_instance_valid(e):
 		e.credit = killer == Net.me()
+		e.cns_drop = limp
 		e.die(slain)
 
 

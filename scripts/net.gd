@@ -980,15 +980,20 @@ func _foes(s: int, batch: Array) -> void:
 		lvl.net_foes(batch)
 
 
-func foe_died(id: int, slain: bool, killer: int) -> void:
-	_foe_died.rpc(seq, id, slain, killer)
+## limp: its nerves stopped (LesserSpeeb.cns_drop), so it drops at once on every machine. Sent only when it is so:
+## any other death goes in the shape it always had.
+func foe_died(id: int, slain: bool, killer: int, limp := false) -> void:
+	if limp:
+		_foe_died.rpc(seq, id, slain, killer, true)
+	else:
+		_foe_died.rpc(seq, id, slain, killer)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _foe_died(s: int, id: int, slain: bool, killer: int) -> void:
+func _foe_died(s: int, id: int, slain: bool, killer: int, limp := false) -> void:
 	var lvl = _here(s)
 	if lvl:
-		lvl.net_foe_died(id, slain, killer)
+		lvl.net_foe_died(id, slain, killer, limp)
 
 
 func hit(id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false, arm := "") -> void:
