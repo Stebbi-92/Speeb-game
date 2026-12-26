@@ -80,6 +80,7 @@ static func hang(parent: Node3D, xf: Transform3D, wd: float, ht: float, leaf: No
 		(d.hinges[0][0] as Node3D).add_child(body)
 		body.collision_layer = 1 | 16
 	d.body = body
+	body.set_meta("door", true)   # (a doorway a pilgrim opens, not a wall: the walk checks pass through it)
 	body.set_meta("prompt", _prompt(d))
 	body.set_meta("on_interact", func(): _used(d))
 	all.append(d)
