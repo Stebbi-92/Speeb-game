@@ -2,6 +2,10 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## Next version
+
+- **The brain is a place in the head:** it fills the skull from the brow up, and only a hit there kills at once. The face, jaw and throat below it do not. The great arteries of the neck and spine leave a foe reeling, down within seconds and bleeding to death. The upper spine drops it alive and helpless.
+
 ## 0.48.0 (flesh and blood)
 
 - **Updates:** in-game updates work again on Godot 4.6. The game is installed as it updates (the program, `Brelm.pck` beside it, the parts in `parts/`); a copy on 0.42 to 0.47 takes the whole game once to come onto it.
