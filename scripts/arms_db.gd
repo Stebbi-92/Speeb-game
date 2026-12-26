@@ -104,8 +104,8 @@ const ATTACHMENTS := {
 	"slim_grip": {"name": "Slim Grip", "slot": "grip", "unlock": 99, "mods": {"kick": 0.85, "spread": 0.95}, "text": "A thin upright grip. Holds the gun down."},
 	# The waste's own parts, made at a workbench. "mods" multiply the gun: dmg, rate (time between
 	# shots), spread, range, reload (time), kick, aim (how fast it is raised), crit, mag.
-	"long_barrel": {"name": "Long Barrel", "slot": "barrel", "unlock": 99, "mods": {"range": 1.35, "dmg": 1.08, "spread": 0.85, "aim": 0.85}, "text": "Reaches further and hits a little harder. Slower to raise."},
-	"sawn_barrel": {"name": "Sawn Barrel", "slot": "barrel", "unlock": 99, "mods": {"aim": 1.3, "spread": 1.2, "range": 0.75, "dmg": 1.06}, "text": "Quick to raise, and wild. For close work."},
+	"long_barrel": {"name": "Long Barrel", "slot": "barrel", "unlock": 99, "mods": {"range": 1.35, "spread": 0.85, "aim": 0.85}, "text": "Reaches further, and its faster round hits a little harder. Slower to raise."},
+	"sawn_barrel": {"name": "Sawn Barrel", "slot": "barrel", "unlock": 99, "mods": {"aim": 1.3, "spread": 1.2, "range": 0.75}, "text": "Quick to raise, and wild; its slower round hits a little softer. For close work."},
 	"heavy_barrel": {"name": "Heavy Barrel", "slot": "barrel", "unlock": 99, "mods": {"kick": 0.7, "spread": 0.9, "aim": 0.9}, "text": "Thick walled. It barely climbs."},
 	"light_stock": {"name": "Light Stock", "slot": "stock", "unlock": 99, "mods": {"aim": 1.25, "kick": 1.1}, "text": "A frame of bent rod. Up to the eye in a blink."},
 	"padded_stock": {"name": "Padded Stock", "slot": "stock", "unlock": 99, "mods": {"kick": 0.75}, "text": "Hide over the butt. Softens the kick."},
@@ -121,7 +121,7 @@ const ATTACHMENTS := {
 	"whalebone_stock": {"name": "Whale-bone Stock", "slot": "stock", "unlock": 99, "far": "frost", "look": "heavy_stock", "tint": Color(0.92, 0.89, 0.8, 0.75), "grow": Vector3(1.1, 1.05, 1.12),
 		"mods": {"kick": 0.55, "spread": 0.88, "aim": 0.78}, "text": "A whale's jaw, shaped and pinned. Nothing climbs from it. It is heavy at the shoulder."},
 	"ice_iron_barrel": {"name": "Ice-iron Barrel", "slot": "barrel", "unlock": 99, "far": "frost", "look": "long_barrel", "tint": Color(0.62, 0.8, 0.95, 0.6), "grow": Vector3(1.1, 1.1, 1.0),
-		"mods": {"range": 1.3, "dmg": 1.12, "rate": 1.08, "aim": 0.88}, "text": "Frostmark iron, cold-drawn. It hits hard and far, and takes its time between shots."},
+		"mods": {"range": 1.3, "dmg": 1.03, "rate": 1.08, "aim": 0.88}, "text": "Frostmark iron, cold-drawn. It hits hard and far, and takes its time between shots."},
 	"sunglass_sight": {"name": "Sunglass Scope", "slot": "sight", "unlock": 99, "far": "sun", "look": "combat_scope", "tint": Color(1.0, 0.72, 0.3, 0.6), "glint": true,
 		"mods": {"aim": 0.9, "crit": 1.1}, "text": "Ground from fused sand. It brings the far ground very near. By day it throws the sun, and foes see you farther."},
 	"sun_receiver": {"name": "Sun-bronze Receiver", "slot": "receiver", "unlock": 99, "far": "sun", "look": "rapid_receiver", "tint": Color(0.85, 0.55, 0.25, 0.7),

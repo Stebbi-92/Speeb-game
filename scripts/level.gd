@@ -2223,7 +2223,8 @@ static func _reach(name: String) -> Vector2:
 		if name.begins_with("sniper"):
 			return Vector2(550.0, 1200.0)
 		return Vector2(400.0, 900.0)   # shotguns, the revolver, the rocket
-	for n in ["great_roar", "horror", "roar", "bell", "unseen_scream", "crumble", "fall_heavy"]:
+	for n in ["great_roar", "horror", "roar", "bell", "unseen_scream", "crumble", "fall_heavy", "kulshedra_roar", "kulshedra_death",
+			"wyrm_", "lampeater_", "draugr_moan", "draugr_death"]:
 		if name.begins_with(n):
 			return Vector2(60.0, 130.0)
 	if name.begins_with("step_"):

@@ -15,7 +15,15 @@ class_name SculptGreat
 ##            Seen, it is held still where it stands; unseen, it walks with long slow strides, arms trailing, its
 ##            head laid over on one shoulder. Far off it is only a bending of the air, plain when near or struck.
 
-const KEYS := ["aweaver", "gharrow", "uunseen"]
+##   ggaunt   The Gaunt (bible, Foes: "Thin as a rake and taller than a man. It waits under the ash and stands up at
+##            your feet"): four rake-thin limbs, twice a man's length, the body slung low between them like a
+##            stick insect's. It goes on its knuckles and its long feet, the joints standing above its back; to strike
+##            it stands up its whole height on its hind legs and rakes down with both hands.
+
+##   ddraugr  The Draugr: a barrow's warrior risen, broad and swollen in rusted mail, sword in hand, who heaves onto
+##            his good leg and drags the broken one (see draugr()).
+
+const KEYS := ["aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr"]
 
 
 static func has(k: String) -> bool:
@@ -27,6 +35,8 @@ static func data(k: String) -> Dictionary:
 		"aweaver": return weaver()
 		"gharrow": return harrow()
 		"uunseen": return unseen()
+		"ggaunt": return gaunt()
+		"ddraugr": return draugr()
 	return {}
 
 
@@ -35,6 +45,8 @@ static func pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, add: Dic
 		"aweaver": return weaver_pose(ph_, g, rot, add)
 		"gharrow": return harrow_pose(ph_, g, rot, add)
 		"uunseen": return unseen_pose(ph_, g, rot, add)
+		"ggaunt": return gaunt_pose(ph_, g, rot, add)
+		"ddraugr": return draugr_pose(ph_, g, rot, add, hands)
 	return []
 
 
@@ -402,4 +414,325 @@ static func unseen_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary)
 				rot["arm" + s] = Vector3(-1.5 * up, 0, (.4 if s == "R" else -.4) * (1.0 - close))
 				rot["fore" + s] = Vector3(-.3 * up - .5 * close, 0, 0)
 				rot["hand" + s] = Vector3(.8 * close, 0, 0)
+	return []
+
+
+static func gaunt() -> Dictionary:
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	var hip := Vector3(0, 1.05, -.35)
+	var sh := Vector3(0, 1.25, .45)
+	var B := [["body", "", hip], ["spine", "body", Vector3(0, 1.12, 0)], ["chest", "spine", sh], ["neck", "chest", Vector3(0, 1.22, .62)],
+		["head", "neck", Vector3(0, 1.08, .82)], ["jaw", "head", Vector3(0, 1.0, .9)]]
+	# the body: a pelvis, a rope of a waist, a narrow chest, every bone under the scoured skin
+	cap.call("body", hip + Vector3(0, .02, -.04), hip + Vector3(0, 0, .12), .1, .085)
+	for s in [-1.0, 1.0]:
+		cap.call("body", hip + Vector3(s * .09, .04, -.02), hip + Vector3(s * .11, .02, .06), .04, .03)
+	cap.call("spine", hip + Vector3(0, .02, .12), sh + Vector3(0, -.05, -.32), .065, .06)
+	for i in 9:   # the spine, standing in a ridge along the back
+		var p: Vector3 = (hip + Vector3(0, .09, 0)).lerp(sh + Vector3(0, .08, -.05), i / 8.0)
+		cap.call("spine" if i < 5 else "chest", p, p + Vector3(0, .03, 0), .024, .012)
+	cap.call("chest", sh + Vector3(0, -.03, -.22), sh + Vector3(0, -.02, .05), .11, .1)
+	for i in 5:   # ribs, hooping under
+		var z := sh.z - .22 + i * .055
+		for s in [-1.0, 1.0]:
+			cap.call("chest", Vector3(s * .04, sh.y + .07, z), Vector3(s * .11, sh.y - .08, z + .01), .014, .012)
+	# a long neck hung down before it, and a long narrow head: no eyes but slits of the dunes' hot yellow, and a
+	# jaw that hangs open on long teeth
+	cap.call("neck", sh + Vector3(0, .02, .08), Vector3(0, 1.12, .8), .045, .04)
+	cap.call("head", Vector3(0, 1.1, .78), Vector3(0, 1.0, 1.02), .07, .045)
+	cap.call("head", Vector3(0, 1.14, .8), Vector3(0, 1.12, .88), .065, .05)   # the skull's crown
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .045, 1.1, .9), Vector3(s * .035, 1.08, .96), .012, .008, 3, true)   # slit eyes
+		for t in 4:
+			var z := .93 + t * .025
+			cap.call("head", Vector3(s * .028, 1.0, z), Vector3(s * .026, .955, z + .005), .006, .002, 7, true)
+	cap.call("jaw", Vector3(0, .98, .86), Vector3(0, .92, 1.0), .04, .025)
+	# four rake-thin limbs, long as a man is tall: the hind legs folding up past its hips, the arms past its
+	# shoulders, so that every joint stands above its back
+	var legs := []
+	var off := []
+	for s in [-1.0, 1.0]:
+		var Sd := "L" if s < 0 else "R"
+		var h0 := hip + Vector3(s * .1, 0, 0)
+		var knee := Vector3(s * .42, 1.55, -.2)
+		var ank := Vector3(s * .48, .02, -.75)
+		B.append(["thigh" + Sd, "body", h0])
+		B.append(["shin" + Sd, "thigh" + Sd, knee])
+		B.append(["foot" + Sd, "shin" + Sd, ank])
+		cap.call("thigh" + Sd, h0, knee, .05, .03)
+		cap.call("shin" + Sd, knee, knee, .04, .04)   # the knee, a knot
+		cap.call("shin" + Sd, knee, ank, .03, .022)
+		cap.call("foot" + Sd, ank, ank + Vector3(0, -.01, .16), .025, .014)
+		for t in 3:
+			cap.call("foot" + Sd, ank + Vector3(s * (t - 1) * .02, -.01, .14), ank + Vector3(s * (t - 1) * .03, -.015, .22), .007, .003, 7, true)
+		legs.append({"chain": ["thigh" + Sd, "shin" + Sd, "foot" + Sd], "home": Vector2(ank.x, ank.z), "up": Vector3.ZERO,
+			"pole": Vector3(s * .3, 1, .2), "lift": .3, "end": ank, "nofoot": true})
+		var s0 := sh + Vector3(s * .12, 0, 0)
+		var el := Vector3(s * .45, 1.75, .75)
+		var wr := Vector3(s * .5, .03, 1.25)
+		B.append(["arm" + Sd, "chest", s0])
+		B.append(["fore" + Sd, "arm" + Sd, el])
+		B.append(["hand" + Sd, "fore" + Sd, wr])
+		cap.call("arm" + Sd, s0, s0, .05, .05)   # the shoulder, a knob
+		cap.call("arm" + Sd, s0, el, .045, .028)
+		cap.call("fore" + Sd, el, el, .035, .035)
+		cap.call("fore" + Sd, el, wr, .028, .02)
+		cap.call("hand" + Sd, wr, wr + Vector3(0, .0, .06), .028, .025)   # on its knuckles
+		for t in 4:   # long fingers curled under, their nails dragging
+			var fx := (t - 1.5) * .018
+			cap.call("hand" + Sd, wr + Vector3(s * fx, .0, .05), wr + Vector3(s * fx * 1.4, -.01, .16), .009, .005, 7, true)
+		legs.append({"chain": ["arm" + Sd, "fore" + Sd, "hand" + Sd], "home": Vector2(wr.x, wr.z), "up": Vector3.ZERO,
+			"pole": Vector3(s * .3, 1, -.2), "lift": .35, "end": wr, "nofoot": true})
+	# a slow walk: one limb at a time, as a thing feeling its way (hind, fore, other hind, other fore)
+	var walk_off := [0.0, .25, .5, .75]
+	var run_off := [0.0, .5, .5, 0.0]   # (and at the run, diagonal pairs)
+	return {"key": "ggaunt", "warn": Color("f2c230"), "hide": Color(1.55, 1.25, .95), "grain": .8, "cell": .016, "k": .03, "sigma": .02,
+		"bones": B, "caps": C, "legs": legs, "tall": 2.4, "run_at": 3.2,
+		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 4.0, "duty": .7, "off": walk_off},
+			"walk": {"v": 1.6, "f": .9, "duty": .75, "off": walk_off},
+			"run": {"v": 6.4, "f": 2.2, "duty": .45, "off": run_off},
+			"strike": {"v": 0.0, "f": 1.0 / 1.3, "duty": 1.0, "off": [0, 0, 0, 0]}}}
+
+
+static func gaunt_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	var sm := SculptForm._sm
+	var feet := []
+	rot["jaw"] = Vector3(.3 + .1 * sin(a * 2.0), 0, 0)
+	match g:
+		"stand":
+			add["body"] = Vector3(0, .02 * sin(a * 2.0), 0)
+			rot["neck"] = Vector3(.1, .4 * sin(a), 0)   # its head turning slowly, low
+			rot["head"] = Vector3(0, .2 * sin(a * 1.3), .2 * sin(a * .7))
+		"walk":
+			add["body"] = Vector3(0, .03 * cos(a * 4.0), 0)
+			rot["spine"] = Vector3(0, .08 * sin(a), 0)
+			rot["chest"] = Vector3(0, -.1 * sin(a), 0)
+			rot["neck"] = Vector3(.1, .15 * sin(a * 2.0), 0)
+		"run":
+			var fl := sin(a)
+			add["body"] = Vector3(0, .06 * sin(a * 2.0) - .1, 0)
+			rot["spine"] = Vector3(.1 * fl, 0, 0)
+			rot["chest"] = Vector3(-.08 * fl, 0, 0)
+			rot["neck"] = Vector3(-.1, 0, 0)
+			rot["jaw"] = Vector3(.5, 0, 0)
+		"strike":
+			# it stands up its whole height on its hind legs, arms over you, and rakes down with both hands
+			var up: float = sm.call(0.0, .35, ph_) * (1.0 - sm.call(.8, 1.0, ph_))
+			var rake: float = sm.call(.45, .6, ph_) * (1.0 - sm.call(.7, .95, ph_))
+			rot["body"] = Vector3(-1.05 * up + .35 * rake, 0, 0)
+			add["body"] = Vector3(0, .5 * up, -.1 * up + .3 * rake)
+			rot["neck"] = Vector3(.6 * up, 0, 0)
+			rot["head"] = Vector3(.3 * up, 0, 0)
+			rot["jaw"] = Vector3(.3 + .6 * up, 0, 0)
+			feet = [[0, 0], [.4 * up + .3 * rake, 2.0 * up - 1.6 * rake], [0, 0], [.4 * up + .3 * rake, 2.0 * up - 1.6 * rake]]
+	return feet
+
+
+## The Draugr (shipped: "A dead man of the north who would not lie in his mound. Heavy and slow. Burn him"): a
+## barrow's warrior risen, broad and swollen, his skin gone the grave's blue, his mail rusted to his chest and a
+## cloak of rotted wool with a fur collar on his shoulders. An iron helm with a nose-guard, a long matted beard
+## white with rime, and two pale sea-green lights for eyes (the Grey Sea isles' warning hue). His mound's gold is
+## still on him: rings on his arms, a brooch at his throat. A split round shield slung on his back, an old broad
+## sword in his right hand. His left leg was broken in the mound and never knit: he heaves his weight onto the
+## right and drags the left after it, the foot turned out and scraping. To strike he lifts the sword over his
+## head in both hands, holds it there, and brings it down like an axe on a log, then wrenches it free.
+static func draugr() -> Dictionary:
+	var W := 1.3   # his girth: broad, and swollen with it
+	var B := [["body", "", Vector3(0, .98, 0)], ["pelvis", "body", Vector3(0, .98, 0)], ["spine", "pelvis", Vector3(0, 1.16, -.01)],
+		["chest", "spine", Vector3(0, 1.36, 0)], ["neck", "chest", Vector3(0, 1.54, .02)], ["head", "neck", Vector3(0, 1.62, .05)],
+		["jaw", "head", Vector3(0, 1.57, .09)], ["gun", "chest", SculptFolk.GRIP]]
+	var C := []
+	var S := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	var tcap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:   # the trunk, broad
+		C.append([b, a * Vector3(W, 1, W), e * Vector3(W, 1, W), r1 * W, r2 * W, m, rigid])
+	var slab := func(b: String, a: Vector3, e: Vector3, side: Vector3, w: float, t: float, taper: float, m: int) -> void:
+		S.append([b, a, e, side, w, t, taper, m])
+	# the trunk: a swollen belly and a deep chest under the mail
+	tcap.call("pelvis", Vector3(-.05, .95, 0), Vector3(.05, .95, 0), .12, .12, 6)
+	tcap.call("spine", Vector3(0, 1.08, .02), Vector3(0, 1.2, .03), .135, .13, 6)   # the belly, bloated
+	tcap.call("chest", Vector3(-.04, 1.3, .0), Vector3(.04, 1.3, .0), .14, .14, 6)
+	tcap.call("chest", Vector3(-.15, 1.44, -.01), Vector3(.15, 1.44, -.01), .08, .08, 6)   # the shoulders, hunched up
+	# the mail's hem, uneven, rusted through in places; rings showing at the edge
+	for i in 9:
+		var ang := -PI + i * TAU / 9.0
+		var p := Vector3(sin(ang) * .13, .86 - .03 * fposmod(i * .37, 1.0), cos(ang) * .11)
+		tcap.call("pelvis", Vector3(p.x * .9, .95, p.z * .9), p, .045, .035, 6)
+	for i in 6:   # the rings of its links, standing proud across the chest and belly
+		for j in 3:
+			var x := -.1 + i * .04
+			tcap.call("chest" if j < 1 else "spine", Vector3(x, 1.34 - j * .1, .15 - absf(x) * .25), Vector3(x + .015, 1.34 - j * .1, .15 - absf(x) * .25), .008, .008, 6, true)
+	# where the mail has rotted away: blue skin and the ribs under it, on his left side
+	cap.call("chest", Vector3(-.17, 1.28, .08), Vector3(-.15, 1.18, .1), .05, .045, 0)
+	for i in 3:
+		cap.call("chest", Vector3(-.13, 1.3 - i * .04, .14), Vector3(-.2, 1.29 - i * .04, .09), .011, .01, 1)
+	# a belt of black leather, a gold buckle; a knife's empty sheath
+	tcap.call("pelvis", Vector3(0, .98, 0), Vector3(0, 1.02, 0), .14, .14, 10)
+	cap.call("pelvis", Vector3(0, 1.0, .19), Vector3(0, 1.0, .2), .03, .03, 8, true)
+	cap.call("pelvis", Vector3(-.17, .98, .08), Vector3(-.18, .8, .1), .025, .018, 10)
+	# the cloak: rotted wool from the shoulders to the calves behind, torn to strips; a fur collar over it
+	for i in 5:   # broad strips, hanging flat
+		var x := -.2 + i * .1
+		var hem := .3 + .2 * fposmod(i * .53, 1.0)
+		var top := Vector3(x, 1.47, -.16 - .04 * (1.0 - absf(x) * 3.0))
+		var bot := Vector3(x * 1.3, hem, -.26 - .05 * fposmod(i * .71, 1.0))
+		slab.call("chest", top, top.lerp(bot, .4), Vector3(1, 0, 0), .13, .02, .95, 9)
+		slab.call("spine" if i % 2 else "pelvis", top.lerp(bot, .38), bot, Vector3(1, 0, -.15 * signf(x)), .12, .016, .6 - .2 * fposmod(i * .37, 1.0), 9)
+	for i in 9:
+		var ang := -1.4 + i * .35
+		var p := Vector3(sin(ang) * .22, 1.52, cos(ang) * .1 - .03)
+		cap.call("chest", p, p + Vector3(0, .02, -.02), .06, .05, 9)   # a wool collar, bunched
+	cap.call("chest", Vector3(-.1, 1.47, .13), Vector3(-.1, 1.47, .14), .03, .03, 8, true)   # the brooch, gold
+	cap.call("chest", Vector3(-.1, 1.47, .15), Vector3(-.1, 1.47, .15), .012, .012, 3, true)   # a stone in it, lit as his eyes
+	# the shield slung on his back: round, split, its boss rusted, the rim's iron hanging loose
+	for i in 4:   # its boards, cut to the round
+		var x := -.1875 + i * .125
+		var hh := sqrt(maxf(.0, .25 * .25 - pow(absf(x) + .03, 2.0))) + .02
+		var lean := -.29 - .012 * fposmod(i * .7, 1.0)
+		slab.call("chest", Vector3(x, 1.32 - hh, lean), Vector3(x, 1.32 + hh * (.75 if i == 1 else 1.0), lean), Vector3(1, 0, 0), .118, .025, 1.0, 5)
+	cap.call("chest", Vector3(0, 1.32, -.32), Vector3(0, 1.32, -.34), .07, .05, 6, true)   # the boss
+	for i in 10:
+		if i == 3:
+			continue   # where the rim is gone
+		var a0 := i * TAU / 10.0
+		var a1 := (i + 1) * TAU / 10.0
+		cap.call("chest", Vector3(.25 * cos(a0), 1.32 + .25 * sin(a0), -.3), Vector3(.25 * cos(a1), 1.32 + .25 * sin(a1), -.3), .014, .014, 6, true)
+	cap.call("chest", Vector3(.05, 1.4, -.31), Vector3(-.08, 1.08, -.3), .008, .008, 2, true)   # the split, black
+	cap.call("chest", Vector3(.2, 1.5, -.12), Vector3(-.18, 1.1, -.26), .014, .014, 10)   # its strap across his back
+	# the neck, thick; the head: swollen, the helm down to the brows, a nose-guard, a beard of rime
+	cap.call("neck", Vector3(0, 1.48, .0), Vector3(0, 1.58, .04), .075, .07, 0)
+	cap.call("head", Vector3(0, 1.64, .05), Vector3(0, 1.64, .08), .1, .1, 0)
+	cap.call("head", Vector3(0, 1.69, .04), Vector3(0, 1.7, .06), .11, .105, 6, true)   # the helm, rusted
+	cap.call("head", Vector3(-.105, 1.665, .06), Vector3(.105, 1.665, .06), .022, .022, 6, true)   # its brow band
+	cap.call("head", Vector3(0, 1.68, .155), Vector3(0, 1.59, .17), .014, .01, 6, true)   # the nose-guard
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .04, 1.63, .14), Vector3(s * .04, 1.63, .14), .026, .026, 2, true)   # sockets, sunk
+		cap.call("head", Vector3(s * .04, 1.63, .156), Vector3(s * .04, 1.63, .156), .012, .012, 3, true)   # the lights in them
+		cap.call("head", Vector3(s * .075, 1.6, .11), Vector3(s * .06, 1.58, .13), .03, .026, 0)   # swollen cheeks
+		cap.call("head", Vector3(s * .095, 1.65, .02), Vector3(s * .1, 1.6, .0), .02, .015, 6, true)   # the helm's cheek-flaps
+	cap.call("jaw", Vector3(0, 1.56, .1), Vector3(0, 1.53, .14), .055, .045, 0)
+	cap.call("jaw", Vector3(0, 1.54, .13), Vector3(0, 1.45, .16), .05, .03, 1)   # the beard, matted, white with rime
+	for t in 7:   # and its strands, twisted to the chest
+		var x := -.045 + t * .015
+		var l := .15 + .12 * fposmod(t * .61, 1.0)
+		cap.call("jaw", Vector3(x, 1.5, .15), Vector3(x * 1.4, 1.5 - l, .18 + .02 * fposmod(t * .3, 1.0)), .013, .004, 1)
+	for t in 4:
+		cap.call("jaw", Vector3(-.03 + t * .02, 1.545, .165), Vector3(-.03 + t * .02, 1.53, .168), .005, .003, 7, true)   # broken teeth
+	# the legs: heavy, wrapped to the knee in rotted leather; the left one bent wrong and dragged
+	var legs := []
+	var arms := []
+	for s in [-1.0, 1.0]:
+		var L := "L" if s < 0 else "R"
+		var hip := Vector3(s * .12, .94, 0)
+		var knee := Vector3(s * .13, .5, .04)
+		var ankle := Vector3(s * .13, .1, -.02)
+		var toe := Vector3(s * (.13 + (.05 if s < 0 else 0.0)), .02, .16)   # (the left foot turned out)
+		B.append(["thigh" + L, "pelvis", hip])
+		B.append(["shin" + L, "thigh" + L, knee])
+		B.append(["foot" + L, "shin" + L, ankle])
+		cap.call("thigh" + L, hip, knee, .09, .07, 9)
+		cap.call("shin" + L, knee, knee, .065, .065, 0)
+		cap.call("shin" + L, knee, ankle, .065, .05, 10)
+		for i in 4:   # the wrappings, bound round
+			var y := .44 - i * .09
+			cap.call("shin" + L, Vector3(s * .13, y, .03), Vector3(s * .13, y - .03, .03), .07 - i * .004, .07 - i * .004, 4, true)
+		cap.call("foot" + L, ankle, ankle + Vector3(0, -.04, .06), .055, .05, 10)
+		cap.call("foot" + L, ankle + Vector3(0, -.05, .04), toe + Vector3(0, .01, 0), .05, .04, 10)
+		legs.append({"chain": ["thigh" + L, "shin" + L, "foot" + L], "home": Vector2(toe.x, toe.z - .03), "up": ankle - toe,
+			"pole": Vector3(s * .25 if s < 0 else 0.0, 0, 1), "lift": .02 if s < 0 else .16, "end": toe})
+		# the arms: thick as a man's thigh; gold rings above the elbow, the hands swollen and blue
+		var sh := Vector3(s * .25, 1.44, -.01)
+		var el := Vector3(s * .3, 1.12, -.04)
+		var wr := Vector3(s * .32, .84, 0)
+		var tip := Vector3(s * .325, .72, .03)
+		B.append(["arm" + L, "chest", sh])
+		B.append(["fore" + L, "arm" + L, el])
+		B.append(["hand" + L, "fore" + L, wr])
+		cap.call("arm" + L, sh, sh, .085, .085, 6)   # the mail over the shoulder
+		cap.call("arm" + L, sh, el, .07, .06, 6 if s > 0 else 0)   # (the left sleeve rotted away)
+		for i in 2:
+			var y := el.y + .08 + i * .045
+			cap.call("arm" + L, Vector3(el.x, y, el.z), Vector3(el.x, y + .02, el.z), .068, .068, 8, true)   # arm rings
+		cap.call("fore" + L, el, el, .058, .058, 0)
+		cap.call("fore" + L, el, wr, .055, .045, 0)
+		cap.call("fore" + L, el.lerp(wr, .5), wr, .052, .05, 10)   # a leather bracer
+		var palm := wr.lerp(tip, .4)
+		cap.call("hand" + L, wr, palm, .045, .042, 0)
+		for d in [-1.5, -.5, .5, 1.5]:
+			var f0 := palm + Vector3(d * .02 * s, 0, 0)
+			var f1 := tip + Vector3(d * .022 * s, -.01, .02)
+			cap.call("hand" + L, f0, f1, .016, .013, 0)
+			cap.call("hand" + L, f1, f1 + (f1 - f0).normalized() * .025, .011, .005, 7, true)   # black nails
+		arms.append({"chain": ["arm" + L, "fore" + L, "hand" + L], "end": tip})
+	# the sword: an old broad blade, notched, its grip bound in rotted leather (made about where it is held)
+	var G := SculptFolk.GRIP
+	slab.call("gun", G + Vector3(0, 0, -.13), G + Vector3(0, 0, .04), Vector3(1, 0, 0), .035, .035, 1.0, 10)   # the grip
+	cap.call("gun", G + Vector3(0, 0, -.16), G + Vector3(0, 0, -.14), .035, .03, 8, true)   # the pommel, gold gone dull
+	slab.call("gun", G + Vector3(-.11, 0, .05), G + Vector3(.11, 0, .05), Vector3(0, 0, 1), .035, .03, 1.0, 6)   # the cross
+	slab.call("gun", G + Vector3(0, 0, .07), G + Vector3(0, 0, .78), Vector3(1, 0, 0), .062, .012, .8, 6)   # the blade
+	slab.call("gun", G + Vector3(0, 0, .78), G + Vector3(0, 0, .86), Vector3(1, 0, 0), .05, .01, .2, 6)   # its point
+	cap.call("gun", G + Vector3(0, 0, .1), G + Vector3(0, 0, .66), .006, .004, 2, true)   # the fuller, black
+	for z in [.25, .45, .6]:
+		cap.call("gun", G + Vector3(.031, 0, z), G + Vector3(.038, 0, z + .03), .012, .012, 2, true)   # notches
+	return {"key": "ddraugr", "warn": Color("3fc4b0"), "hide": Color(1.9, 2.25, 2.6), "cloth": Color(.62, .66, .7), "dye_from": 0.0,
+		"size": 1.18, "grain": 1.2, "cell": .016, "k": .03, "sigma": .022, "bones": B, "caps": C, "slabs": S, "legs": legs, "arms": arms,
+		"muzzle": Vector3.ZERO, "weapon": "sword", "tall": 1.75, "heat": 0.0,
+		"run_at": 2.2, "gaits": {"stand": {"v": 0.0, "f": 1.0 / 4.0, "duty": .6, "off": [0, .5]},
+			"walk": {"v": 1.0, "f": .55, "duty": .7, "off": [0, .58]},
+			"run": {"v": 2.6, "f": .95, "duty": .55, "off": [0, .58]},
+			"strike": {"v": 0.0, "f": 1.0 / 1.4, "duty": 1.0, "off": [0, 0]}}}
+
+
+## He heaves onto his good right leg and drags the left after, the sword hanging from his fist, its point low.
+static func draugr_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary, hands: Array) -> Array:
+	var a := ph_ * TAU
+	var sm := SculptForm._sm
+	var at := SculptFolk._at
+	var sw := sin(a)
+	var gun := Transform3D()
+	match g:
+		"stand":
+			add["body"] = Vector3(0, -.03 + .01 * sin(a * 2.0), 0)
+			rot["body"] = Vector3(0, 0, -.05)   # his weight on the right
+			rot["spine"] = Vector3(.12, 0, .03)
+			rot["chest"] = Vector3(.05 + .02 * sin(a * 2.0), 0, 0)   # a slow heave, as if he still breathed
+			rot["neck"] = Vector3(-.1, 0, 0)
+			rot["head"] = Vector3(.15, .25 * sin(a), .06)
+			rot["jaw"] = Vector3(.12, 0, 0)
+			gun = at.call(Vector3(.32, .82, .12), Vector3(.9, .1, .05))   # hanging from his fist, the point down by his foot
+			hands.append([0, Vector3(-.33, .84, .03), Vector3(-1, 0, -.5), false])
+		"walk", "run":
+			var k := 1.0 if g == "walk" else 1.6
+			# the right leg takes him; the left comes after as a weight. He rises onto the right and sinks onto the left.
+			var heave := sin(a + .4)
+			add["body"] = Vector3(0, -.04 + .04 * heave * k - (.04 if g == "run" else 0.0), 0)
+			rot["body"] = Vector3(0, .1 * sw * k, -.09 * heave * k - .03)
+			rot["spine"] = Vector3(.18 + .08 * (k - 1.0), -.05 * sw, .05 * heave)
+			rot["chest"] = Vector3(.04, -.08 * sw * k, 0)
+			rot["neck"] = Vector3(-.2, 0, 0)
+			rot["head"] = Vector3(.1, .06 * sw, .05 * heave)
+			rot["jaw"] = Vector3(.15 + .05 * sin(a * 2.0), 0, 0)
+			gun = at.call(Vector3(.33, .86 + .03 * heave, .14 - .12 * sw * k), Vector3(.7 + .2 * sw * k, .1, 0))
+			hands.append([0, Vector3(-.33, .88, .05 + .16 * sw * k), Vector3(-1, 0, -.5), false])
+		"strike":
+			# up over his head in both hands, held there a breath, then down like an axe into a log; wrenched free
+			gun = SculptFolk._key([[0.0, Vector3(.32, .86, .14), Vector3(.7, .1, 0)], [.35, Vector3(.05, 1.95, -.05), Vector3(-2.4, 0, 0)],
+				[.5, Vector3(.05, 2.0, -.08), Vector3(-2.5, 0, 0)], [.62, Vector3(.03, 1.0, .55), Vector3(.75, 0, 0)],
+				[.8, Vector3(.03, .85, .55), Vector3(.95, 0, 0)], [1.0, Vector3(.32, .86, .14), Vector3(.7, .1, 0)]], ph_)
+			var up: float = sm.call(0.0, .35, ph_) * (1.0 - sm.call(.5, .62, ph_))
+			var down: float = sm.call(.5, .62, ph_) * (1.0 - sm.call(.8, 1.0, ph_))
+			var wrench: float = sm.call(.78, .88, ph_) * (1.0 - sm.call(.88, 1.0, ph_))
+			add["body"] = Vector3(0, .03 * up - .12 * down, .05 * down)
+			rot["spine"] = Vector3(.12 - .3 * up + .5 * down, .15 * wrench, 0)
+			rot["chest"] = Vector3(-.1 * up + .1 * down, 0, 0)
+			rot["neck"] = Vector3(-.15 * up - .2 * down, 0, 0)
+			rot["head"] = Vector3(.1 + .1 * up, 0, 0)
+			rot["jaw"] = Vector3(.15 + .35 * up, 0, 0)
+			hands.append([0, Vector3(0, 0, -.1), Vector3(-1, -.5, -.4), true])   # both hands on the grip
+	hands.append([1, Vector3(0, 0, -.02), Vector3(1, -.5, -.4), true])
+	add["@gun"] = gun
 	return []
