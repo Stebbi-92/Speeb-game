@@ -150,3 +150,44 @@ Godot 4.6.3 headless, `tools/test.sh` with `ONLY=` set to this part's checks. Ma
 
 After merging main with PR 199 (a392fa9): combat, blade, foes, rocketdrop, blasts, ballistics and review3 pass;
 gunfeel fails as it does on that main.
+
+## Grenade and rocket harm made realistic (Stefan's ask, 26 Dec)
+
+Stefan asked for frag grenade and rocket harm at realistic levels, overpressure included. `Arms.burst_harm` now
+reckons a burst with a `kg` entry in `BURSTS` (frag and rocket) as the real thing, on the scale of a man of 100
+health (the player's own), through `Arms.blast_harm`:
+
+- **Overpressure.** Peak overpressure comes from the charge as TNT (Kinney and Graham's fit), doubled by 1.8 for a
+  burst on the ground. Frag: an M67's 185 g of Composition B, x1.35, so 0.45 kg. Rocket: an RPG-style shaped charge
+  of about 0.73 kg RDX mix, x1.5, so 1.98 kg. `Arms.pressure_harm` turns kPa into harm. Lungs and gut follow the
+  short-duration curve (Bass, Rafaels and Salzar 2008), with about one in ten badly hurt near 250 kPa and half dead
+  at 700. Eardrums start to tear at 35 kPa and mostly have by 100. The wave bends round cover, so half of it still
+  reaches a body behind cover.
+- **Fragments.** The counts that meet a body are as before (156 at 1 m for a frag, thinning as 1/d²), with one
+  fragment now doing 19 harm (18 for a rocket) at 1 m. Drag wears that down over 40 m (30 m for the rocket's
+  heavier, slower pieces). The most fragments one body takes goes from 9 to 14 (8 to 12 for the rocket).
+- **Rocket jet.** What the rocket strikes takes 2.0x its dmg (was 1.3x), 340 at base.
+- **Work and blessings** still scale it: the harm is multiplied by dmg / base.
+- **For the anatomy work.** `Arms.overpressure_kpa(kind, d)` gives the peak kPa. Each body a real burst harms carries
+  meta `blast_kpa` while `deal` runs, so `hurt()` can turn it into lung, gut and eardrum wounds.
+
+Mean harm in the open (the player's own grenade hurts them 0.3x of this, as before):
+
+| Distance | Frag before | Frag now (wave) | Rocket before | Rocket now (wave) |
+|---|---|---|---|---|
+| 1 m | 137 | 300 (45) | 148 | 298 (96) |
+| 2 m | 125 | 245 (9) | 131 | 213 (24) |
+| 3 m | 112 | 229 (3) | 113 | 157 (10) |
+| 5 m | 68 | 95 (0) | 49 | 50 (3) |
+| 7 m | 22 | 43 (0) | 13 | 21 (0) |
+| 10 m | 11 | 18 (0) | 6 | 8 (0) |
+| 15 m | 5 | 6 (0) | 3 | 3 (0) |
+
+So a frag kills a man in the open within about 3 m and usually at 5 m, wounds out to 15 m, and its wave alone
+kills only within about 0.7 m. A rocket's wave kills within about 1.2 m. Human-sized foes (55 to 85 health, x1.25)
+now die to a grenade at 3 m. Brutes, knights and bosses still take more than one.
+
+The blasts check now expects 110 to 200 harm at 4 m in the open (was 55 to 130) and a jet of 340 (was 221); it
+passes. Mine, gunship and shell bursts are unchanged.
+
+Not done, for Stefan: the thrower's own share is still 0.3x. Real would be 1.0x.

@@ -2658,15 +2658,23 @@ static func deal(hits: Dictionary, dir: Vector3, harm := "", crits := {}) -> voi
 ## thin out as the square of the distance: a real M67 wounds half of those standing in the open 15 m off); each: one
 ## fragment's harm, as a share of the burst's; most: the most that one body takes; reach: how far they are reckoned.
 ## sound: its code-made sound (BlastSim), "" for the recorded one. The order is sent to the fellowship: add at the end.
+## A burst with "kg" is reckoned as the real thing (blast_harm), on the scale of a man of 100 health: kg, its charge
+## as TNT, doubled near enough for lying on the ground (1.8: the ground throws the wave back up); base, the dmg it is
+## made with, so work and blessings still scale it; hit, one fragment's harm 1 m off, which drag wears down over
+## fade metres (twice as fast in harm as in speed). frag: an M67's 185 g of Composition B (x1.35 TNT) in a steel
+## body; it kills in the open within 3 m, most at 5 m, and wounds out to 15. rocket: an RPG-style shaped charge,
+## some 0.73 kg of RDX mix (x1.5), with little of a fragment body; its jet is JET_K on what it strikes.
 const BURSTS := {
 	"": {"push": 1.0, "frags": 0.0, "each": 0.0, "most": 0, "reach": 0.0, "sound": ""},
-	"frag": {"push": 0.5, "frags": 156.0, "each": 0.047, "most": 9, "reach": 22.0, "sound": "frag"},
-	"rocket": {"push": 0.56, "frags": 90.0, "each": 0.041, "most": 8, "reach": 16.0, "sound": "rocket"},
+	"frag": {"push": 0.5, "frags": 156.0, "each": 0.047, "most": 14, "reach": 22.0, "sound": "frag",
+		"kg": 0.45, "base": 150.0, "hit": 19.0, "fade": 40.0},
+	"rocket": {"push": 0.56, "frags": 90.0, "each": 0.041, "most": 12, "reach": 16.0, "sound": "rocket",
+		"kg": 1.98, "base": 170.0, "hit": 18.0, "fade": 30.0},
 	"mine": {"push": 0.7, "frags": 60.0, "each": 0.05, "most": 7, "reach": 13.0, "sound": "frag"},
 	"hellfire": {"push": 0.7, "frags": 260.0, "each": 0.04, "most": 9, "reach": 26.0, "sound": "hellfire"},
 	"he30": {"push": 0.6, "frags": 16.0, "each": 0.1, "most": 5, "reach": 6.0, "sound": "he30"},
 }
-const JET_K := 1.3        ## a rocket's warhead on the very thing it strikes: its jet, over the burst's own harm
+const JET_K := 2.0        ## a rocket's warhead on the very thing it strikes: its jet, over the burst's own harm (340 at base)
 const ROUND_COVER := 0.35 ## the share of a blast that comes round cover (it bends; the fragments do not)
 
 
@@ -2695,6 +2703,8 @@ static func open_to(space: PhysicsDirectSpaceState3D, from: Vector3, body: Node3
 ## the fragments that meet it (as many as chance has it).
 static func burst_harm(kind: String, dmg: float, radius: float, d: float, open: float) -> float:
 	var b: Dictionary = BURSTS.get(kind, BURSTS[""])
+	if b.has("kg"):
+		return blast_harm(b, dmg / float(b.base), d, open)
 	var harm := 0.0
 	if d < radius:
 		harm = dmg * float(b.push) * clampf(1.15 - d / radius, 0.25, 1.0) * lerpf(ROUND_COVER, 1.0, open)
@@ -2713,6 +2723,48 @@ static func burst_harm(kind: String, dmg: float, radius: float, d: float, open: 
 				c += p
 		harm += n * dmg * float(b.each)
 	return harm
+
+
+## Peak overpressure (kPa, over the air's own) d metres from a burst of `kind`: Kinney and Graham's fit for TNT in
+## free air, on the scaled distance d / kg^(1/3). 0 for a burst with no charge reckoned.
+static func overpressure_kpa(kind: String, d: float) -> float:
+	var b: Dictionary = BURSTS.get(kind, BURSTS[""])
+	return kpa_at(float(b.kg), d) if b.has("kg") else 0.0
+
+
+## Kinney and Graham's peak overpressure (kPa) d metres from kg of TNT.
+static func kpa_at(kg: float, d: float) -> float:
+	var z := maxf(d, 0.05) / pow(kg, 1.0 / 3.0)
+	return 101.3 * 808.0 * (1.0 + pow(z / 4.5, 2.0)) / sqrt((1.0 + pow(z / 0.048, 2.0)) * (1.0 + pow(z / 0.32, 2.0)) * (1.0 + pow(z / 1.35, 2.0)))
+
+
+## What a wave of kPa does to a body, on the 100-health scale. Lungs and gut: these bursts last well under a
+## millisecond, so it takes far more than a long blast does (Bass, Rafaels and Salzar 2008, short durations): one
+## in ten hurt badly near 250 kPa, half dead at 700. Eardrums: they begin to tear at 35 kPa and mostly have by 100.
+static func pressure_harm(kpa: float) -> float:
+	if kpa < 35.0:
+		return 0.0
+	return 100.0 / (1.0 + exp(-(log(kpa) - log(700.0)) / 0.42)) + minf(8.0, 2.0 + 6.0 * (kpa - 35.0) / 65.0)
+
+
+## A real burst's harm (BURSTS with "kg") at d metres to a body `open` to it, times k: its wave, which bends round
+## cover and is half as hard behind it, and its fragments, as many as chance has meet it, each worn by the air.
+static func blast_harm(b: Dictionary, k: float, d: float, open: float) -> float:
+	var harm := pressure_harm(kpa_at(float(b.kg), d)) * lerpf(0.5, 1.0, open)
+	if d < float(b.reach) and open > 0.0:
+		var mean := float(b.frags) * open / maxf(d * d, 1.0)
+		var n := int(b.most)
+		if mean < n * 2.0:
+			n = 0
+			var p := exp(-mean)
+			var u := randf()
+			var c := p
+			while u > c and n < int(b.most):
+				n += 1
+				p *= mean / n
+				c += p
+		harm += n * float(b.hit) * exp(-2.0 * d / float(b.fade))
+	return harm * k
 
 
 ## Harms everything near a point: the blast inside its radius, less at the edge and behind cover, and its fragments
@@ -2738,11 +2790,18 @@ static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: No
 			var d: float = (c.global_position + Vector3(0, 0.6, 0)).distance_to(at)
 			if c == struck:
 				hits[c] = dmg * JET_K
+				if BURSTS.get(kind, BURSTS[""]).has("kg"):
+					c.set_meta("blast_kpa", overpressure_kpa(kind, 0.3))
 				continue
 			var h := burst_harm(kind, dmg, radius, d, open_to(space, at, c))
 			if h > 0.0:
 				hits[c] = h
+				if BURSTS.get(kind, BURSTS[""]).has("kg"):
+					c.set_meta("blast_kpa", overpressure_kpa(kind, d))   # for the body's own wounds to read, in hurt()
 	deal(hits, Vector3.UP, harm)
+	for c in hits:
+		if is_instance_valid(c) and c.has_meta("blast_kpa"):
+			c.remove_meta("blast_kpa")
 	if thrower and is_instance_valid(thrower) and lvl.has_method("damage_player"):
 		var d: float = (thrower.global_position + Vector3(0, 0.6, 0)).distance_to(at)
 		if d < maxf(radius * 0.8, float(BURSTS.get(kind, BURSTS[""]).reach)):

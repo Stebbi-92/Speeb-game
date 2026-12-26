@@ -13064,7 +13064,7 @@ func debug_blasts() -> void:
 	var direct := Arms.blast(self, at + Vector3(-3.6, 0, 0), 5.5, 170.0, null, "blast", "rocket", made[1])
 	var jet: float = direct.get(made[1], 0.0)
 	print("BLASTS missing=%s covered=%s reaches=%s near=%s jet=%s took=%s" % [missing, took[0] < took[1] * 0.35, took[2] > 2.0 and took[2] < 40.0,
-		took[1] > 55.0 and took[1] < 130.0, absf(jet - 221.0) < 1.0, took.map(func(v): return snappedf(v, 0.1))])
+		took[1] > 110.0 and took[1] < 200.0, absf(jet - 340.0) < 1.0, took.map(func(v): return snappedf(v, 0.1))])
 	# One's own grenade: behind the wall one is spared
 	player.global_position = at + Vector3(4.0, -0.6, 0)
 	var spared := Arms.open_to(space, at, player)
