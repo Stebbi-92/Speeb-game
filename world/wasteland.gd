@@ -10834,6 +10834,8 @@ func _rq_hello(by: int) -> void:
 ## beacons and the shrine-bowls, and the seventh night's raid on the camps (none of them are in the world's
 ## save, so the snapshot does not carry them). Polish pass, docs/polish/LOG.md.
 func _catch_up_fights(by: int) -> void:
+	if towns and not towns.hurt.hurt.is_empty():
+		Net.call_peer(by, "_w_town", ["hurt_all", [towns.hurt.now()]])   # the townsfolk hurt at a wall tonight
 	for i in vigils:
 		Net.call_peer(by, "_w_vigil", [int(i), float(vigils[i])])
 	for land in bowl_vigils:
