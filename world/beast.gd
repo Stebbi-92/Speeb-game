@@ -82,7 +82,7 @@ var _step := 0.0
 var _net_to := Vector3.ZERO
 var _net_yaw := 0.0
 var _label: Label3D
-var cns_drop := false     ## its nerves stopped (a brain or upper spine hit): it drops limp at once (Limp). Set before die()
+var cns_drop := false     ## its nerves stopped (a brain hit): it drops limp at once (Limp). Set before die()
 var _limp: Limp
 var _flash_tw: Tween
 var _wound := Vector4.ZERO   ## how it carries its wounds (wound_pose)
@@ -552,7 +552,7 @@ func _inside(ways: Array, amount: float, pierce: float) -> float:
 		p.deep = deep
 		p.harm = part
 		body.met.append(p)
-		if not body.take(p, part / maxf(float(spec.hp), 1.0), 2.0 if open else 1.0, _is_leg):
+		if not body.take(p, part / maxf(float(spec.hp), 1.0), 2.0 if open else 1.0, _is_leg) and not p.head and not p.neck:
 			left += part
 		if _shots <= 2 and p.organs.any(func(o): return o in ["heart", "lung", "brain", "upper cord", "vessel"]):
 			clean = true

@@ -265,7 +265,7 @@ const KINDS := {
 	"saltrifle": {"name": "Salt Rifleman", "hp": 45.0, "size": 0.9, "speed": 4.4, "bite": 11.0, "radius": 0.4, "body": "model", "role": "gun", "head_y": 0.62,
 		"weak": {"blade": 1.6, "blast": 1.5, "shot": 1.3}, "tough": {"bullet": 0.6}, "text": "A soldier the salt kept, still holding its rifle. Bullets slip through; use shot."},
 }
-## Its nerves stopped (a brain or upper spine hit): it dies as it stands and drops limp at once (Limp). Whoever
+## Its nerves stopped (a brain hit): it dies as it stands and drops limp at once (Limp). Whoever
 ## strikes the killing blow sets it before die(); a puppet is told it with its death (Net.foe_died).
 var cns_drop := false
 var _limp: Limp             ## its body gone limp, knocked out or dead
@@ -2799,7 +2799,10 @@ func _inside(ways: Array, amount: float, open: bool) -> float:
 		p.harm = part
 		body.met.append(p)
 		if not body.take(p, part / maxf(max_hp, 1.0), bleeds, _is_leg):
-			left += part
+			# What strikes the head or the neck tears no trunk: it kills by the brain and the blood, or not at all. A
+			# body without a brain to stop, or too great to be felled by one wound, is worn down by it as before
+			if not ((p.head or p.neck) and body.plan.get("brain", false) and not body.hardy):
+				left += part
 		if harm_kind == "dud":
 			if int(p.limb) >= 0:
 				body.limbs[int(p.limb)] = 1.0   # the limb is broken, and no use to it
@@ -2856,6 +2859,8 @@ func _wounds_tick(delta: float) -> bool:
 	if _wound_t <= 0.0:
 		_wound_t = 0.5
 		_carry_wounds()
+	if body.reel > 0.0 and not body.faint:
+		_stagger = maxf(_stagger, 0.25)   # it clutches at its throat, or doubles over, and does nothing else
 	_leak(delta, body.rate(), body.tone, _fainted)
 	_speak_wounds(delta, _carry, body.rate())
 	var down := body.faint or body.out_t > 0.0
@@ -3447,8 +3452,8 @@ func die(slain: bool) -> void:
 		return
 	_alive = false
 	if slain and not puppet and boss == "" and not cns_drop:
-		# Its brain or its upper spine stopped; or a round that struck the head took the last of it
-		cns_drop = (body != null and body.nerve) or (harm_head and harm_kind in ["bullet", "shot"])
+		# Its brain stopped; or, of one that has none or is too great for that, a round to the head took the last of it
+		cns_drop = (body != null and body.nerve) or (harm_head and harm_kind in ["bullet", "shot"] and (body == null or body.hardy or not body.plan.get("brain", false)))
 	_bar_empty()
 	if kind == "bloater" and slain and not puppet:
 		_burst_fire()

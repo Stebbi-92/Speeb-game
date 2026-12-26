@@ -1,6 +1,6 @@
 class_name Limp
 extends Node
-## A body gone limp (0.46, bible, Gameplay 16: a brain or upper spine hit drops a body at once): from the frame
+## A body gone limp (0.46, bible, Gameplay 16: a brain hit drops a body at once): from the frame
 ## the nerves stop, nothing holds it up, and it goes down under gravity as a string of joints. Each main bone is a
 ## point; points keep their distances (a trunk holds its shape, a knee folds one way only, a neck and an elbow so
 ## far), find the ground under them, and the bones are turned to follow. No physics bodies, no clips, no chance in

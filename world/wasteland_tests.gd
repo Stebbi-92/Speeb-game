@@ -23628,8 +23628,54 @@ func debug_anatomy() -> void:
 	# the brain
 	var a: LesserSpeeb = await make.call("unlit_gun")
 	var s: Array = side.call(a)
-	_anat_shot(a, s[0].head, s[1])
+	var bra := Anatomy.brain_of(s[0])
+	_anat_shot(a, bra[0], s[1])
 	print("ANAT brain dead=%s nerve=%s" % [not a.is_alive(), a.cns_drop])
+	# the brain fills the top of the skull; the face, the jaw and the throat under it do not kill at once, however
+	# hard the round. The upper spine drops it alive; the arteries of the neck leave it reeling, then down
+	for k in ["unlit_gun", "unlit_blade", "hollow", "drowned", "rusher", "howler", "elite", "goat", "tusker"]:
+		var line := ""
+		var beast: bool = k in ["goat", "tusker"]
+		for w in ["brain", "face", "throat", "upper cord"]:
+			var hb: Node3D
+			if beast:
+				hb = _w_beast(8000 + randi() % 900, k, at + Vector3(6, 0.1, 0))
+				for i in 3:
+					await get_tree().physics_frame
+			else:
+				hb = await make.call(k)
+			var fr := Anatomy.frame_of(hb)
+			var br := Anatomy.brain_of(fr)
+			var up: Vector3 = ((br[0] as Vector3) - (fr.head as Vector3)).normalized()
+			var lf: Vector3 = fr.left
+			var span: Vector3 = (fr.head as Vector3) - (fr.neck as Vector3)
+			var mid: Vector3 = (fr.neck as Vector3) + span * 0.3
+			var p: Vector3 = br[0]
+			var from: Vector3 = lf
+			match w:
+				"face": p = (fr.head as Vector3) - up * float(fr.head_r) * 0.8 + (fr.front as Vector3).slide(up).normalized() * float(fr.head_r) * 0.6
+				"throat":
+					p = mid + (fr.front as Vector3) * 0.015 * float(fr.long) + lf * 0.055 * float(fr.long)
+					from = (fr.front as Vector3).slide(span.normalized()).normalized()
+				"upper cord": p = mid - (fr.front as Vector3) * 0.06 * float(fr.long)
+			if beast:
+				LesserSpeeb.harm_ways = {hb: [[p + from * 0.35, -from, 1.0, 40.0]]}
+				hb.hurt(40.0, -from)
+				LesserSpeeb.harm_ways = {}
+			else:
+				_anat_shot(hb, p, -from, float(hb.max_hp) * 1.5, 1.0)
+			var lives: bool = is_instance_valid(hb) and hb.is_alive()
+			var t2 := 0.0
+			while t2 < 60.0 and is_instance_valid(hb) and hb.is_alive() and not hb.body.faint:
+				if beast:
+					hb._wounds_tick(0.1, 5.0)
+				else:
+					hb._wounds_tick(0.1)
+				t2 += 0.1
+			line += " %s=%s/%.1f" % [w.replace(" ", "_"), "alive" if lives else "dead", t2]
+			if is_instance_valid(hb):
+				hb.queue_free()
+		print("ANATHEAD %s%s" % [k, line])
 	# the heart: from the front, a body that stands
 	var b: LesserSpeeb = await make.call("unlit_gun")
 	s = side.call(b)

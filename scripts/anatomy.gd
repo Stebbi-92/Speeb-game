@@ -6,8 +6,9 @@ extends RefCounted
 ## and its breath (lungs, windpipe). Nothing here is a collider: organs are balls and rods in the body's own
 ## measure, reckoned with only when it is struck.
 ##
-## A foe dies when its brain or upper spine stops, when it has lost too much blood or breath, or when its trunk is
-## torn beyond use (hp: that is all hp still means). A wound in a limb tears only the limb: it cripples, and kills
+## A foe dies when its brain stops, when it has lost too much blood or breath, or when its trunk is
+## torn beyond use (hp: that is all hp still means). A severed upper spine, or a great artery of the neck or along the
+## spine, disables it: it lives a little, and can do nothing. A wound in a limb tears only the limb: it cripples, and kills
 ## only by the artery in it.
 
 const DOWN_BLOOD := 0.6     ## with less of its blood left than this it falls senseless
@@ -25,7 +26,7 @@ const HARDY := 500.0        ## a foe of this much and more (a herald, a keeper) 
 const ORGANS := {
 	"heart": {"bleed": 0.036, "tone": "bright"},          # 11 s of full action, then down
 	"vessel": {"bleed": 0.03, "tone": "bright"},
-	"neck": {"bleed": 0.016, "tone": "bright"},           # 25 s
+	"neck": {"bleed": 0.03, "tone": "bright"},            # the carotids: down in REEL seconds, dead in some 17
 	"artery": {"bleed": 0.013, "tone": "bright"},         # a limb's: 30 s
 	"lung": {"bleed": 0.0022, "air": 0.0085, "tone": "froth"},   # one: a minute and a half; both: 44 s
 	"windpipe": {"bleed": 0.001, "air": 0.026, "tone": "froth"},
@@ -35,11 +36,16 @@ const ORGANS := {
 	"flesh": {"bleed": 0.0012, "clot": 35.0, "tone": "dark"},
 }
 
+## How long one struck in a great artery stays on its feet, for want of blood to the brain: it clutches at the wound and
+## does nothing else, and then it is down for good.
+const REEL := {"neck": 2.5, "vessel": 4.0}
+const APNOEA := 0.03   ## the breath it loses a second with its upper spine cut: nothing works its chest
+
 ## Told of every blow to a body that has wounds, on the machine that decides them (the host's): call(who, report), who a
 ## LesserSpeeb or a WBeast. The report (Body.report) holds "ways", one for each round or shard that went in: "organs" by
 ## name, "limb" (-1: none), "bone", "artery", "head", "deep" (m) and "harm"; what the blow tore of the trunk ("torn", and
 ## "trunk", the share left); and the body after it: "bleeds" (share of its blood a second), "blood" and "air" (0 to 1),
-## "limbs" (each hurt one, 0 to 1), "back" (its legs gone), "out_t" (seconds stunned), "nerve", "dead". For the range.
+## "limbs" (each hurt one, 0 to 1), "back" (its legs gone), "out_t" (seconds stunned), "nerve" (its brain stopped), "cut" (its upper spine severed), "reel" (seconds until an artery fells it), "dead". For the range.
 static var on_wound := Callable()
 
 ## The body of a person, which most forms still have. Each organ: [name, from, to, radius], in lengths of the trunk
@@ -57,7 +63,12 @@ const HUMAN := [
 	["upper cord", Vector3(0, .72, -.13), Vector3(0, 1.0, -.08), .045],
 ]
 ## What runs between the neck and the head
-const THROAT := [["windpipe", .035, .05], ["neck", .03, .0], ["upper cord", .035, -.06]]   # [name, radius, toward the front]
+const THROAT := [["windpipe", .035, .055, .0], ["neck", .024, .015, .055], ["neck", .024, .015, -.055], ["upper cord", .035, -.06, .0]]   # [name, radius, toward the front, to its left]
+
+## The brain within the skull, in the skull's own radii: how far above its middle, and its own radius. A person's fills
+## the skull from the brow up; below it are the face, the jaw and the throat.
+const BRAIN_UP := 0.25
+const BRAIN_R := 0.7
 
 ## How each kind's inside differs from a person's.
 ##  brain    a hit there drops it at once      blood  how fast it bleeds, against the living (0: it does not)
@@ -116,10 +127,11 @@ static func frame_of(b: Node3D) -> Dictionary:
 	if fr.is_empty():
 		fr = _of_box(b)
 	if b.has_method("weak_point"):
+		# (where a shot counts as one to the head, which is wider than the skull: only a body with no drawn skull goes by it)
 		var wp: Array = b.weak_point()
-		if not wp.is_empty():
+		if not wp.is_empty() and not fr.has("skull"):
 			fr.head = wp[0]
-			fr.head_r = wp[1]
+			fr.head_r = minf(wp[1], 0.24 * float(fr.long))
 	return fr
 
 
@@ -158,7 +170,43 @@ static func _of_form(f: SculptForm) -> Dictionary:
 			limbs.append({"at": [at.call(idx[0]), at.call(idx[1]), at.call(idx[mini(2, n - 1)]), end], "r": 0.075 * k, "leg": set_of[1]})
 	var fwd: Vector3 = f.global_transform.basis.z.normalized()
 	var head: Vector3 = f.head_at()
-	return _frame(at.call(i_hips), at.call(i_neck) if i_neck >= 0 else head, head, fwd, limbs)
+	var fr := _frame(at.call(i_hips), at.call(i_neck) if i_neck >= 0 else head, head, fwd, limbs)
+	var sk := _skull(f._d)
+	if not sk.is_empty():
+		var t: Transform3D = f.global_transform * ((f._glob[i_head] as Transform3D) if posed else Transform3D(Basis.IDENTITY, f._d.rest_g[i_head]))
+		var o: Vector3 = f._d.rest_g[i_head]
+		fr.skull = [t * ((sk[0] as Vector3) - o), t * ((sk[1] as Vector3) - o)]
+		fr.head = fr.skull[0]
+		fr.head_r = float(sk[2]) * k
+		fr.head_up = t.basis.y.normalized()
+	return fr
+
+
+## The skull a form is drawn with, at rest: [its back, its front, radius], the biggest of its head's soft parts (hats,
+## masks and helms are rigid), or [] when it has no head.
+static func _skull(d: Dictionary) -> Array:
+	if d.has("skull"):
+		return d.skull
+	var best: Array = []
+	for soft in [true, false]:
+		for c in d.caps:
+			if c[0] == "head" and (not soft or not c[6]) and (best.is_empty() or maxf(c[3], c[4]) > maxf(best[3], best[4])):
+				best = c
+		if not best.is_empty():
+			break
+	d["skull"] = [] if best.is_empty() else [best[1], best[2], maxf(best[3], best[4])]
+	return d.skull
+
+
+## Where the brain is: [from, to, radius].
+static func brain_of(fr: Dictionary) -> Array:
+	var r := float(fr.head_r)
+	var a: Vector3 = fr.head
+	var b: Vector3 = a.lerp(fr.skull[1], 0.4) if fr.has("skull") else a
+	# with no drawn skull its head stands on its neck, or before it on a beast
+	var up: Vector3 = fr.head_up if fr.has("head_up") else (Vector3.UP if absf((fr.up as Vector3).y) < 0.5 else fr.up)
+	var off := up * BRAIN_UP * r
+	return [a + off, b + off, r * BRAIN_R]
 
 
 static func _of_rig(b: Node3D) -> Dictionary:
@@ -219,24 +267,32 @@ static func near(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> Array:
 ## place in the frame's limbs or -1, "bone": bool, "artery": bool, "head": bool}. wide: the half width of what it
 ## tears (metres). tough: how thick a skull is against a person's.
 static func path(fr: Dictionary, plan: Dictionary, at: Vector3, dir: Vector3, deep: float, wide: float, tough := 1.0) -> Dictionary:
-	var out := {"organs": [], "limb": -1, "bone": false, "artery": false, "head": false, "through": false}
+	var out := {"organs": [], "limb": -1, "bone": false, "artery": false, "head": false, "neck": false, "through": false}
 	var long := float(fr.long)
 	var to := at + dir * maxf(deep, 0.02)
 	var hit := func(n: String) -> void:
 		out.organs.append(n)
 		struck[n] = int(struck.get(n, 0)) + 1
-	# the head: past the skull is the brain
+	# the head: past the skull is the brain, high in it; under that the face, and a round goes on through it to the neck
 	var hr := float(fr.head_r)
-	var hd: Array = near(at, at + dir * (deep + 0.5), fr.head, fr.head)
-	if hd[0] < hr * 1.05:
+	var br := brain_of(fr)
+	var far := at + dir * (deep + 0.5)
+	if near(at, far, fr.head, fr.skull[1] if fr.has("skull") else fr.head)[0] < hr * 1.05:
 		out.head = true
-		if plan.get("brain", false):
+		if not plan.get("brain", false):
+			return out
+		var bd: Array = near(at, far, br[0], br[1])
+		if bd[0] < float(br[2]) + wide:
 			var need := 0.13 * tough + maxf(at.distance_to(fr.head) - hr * 1.4, 0.0) * 0.5
-			if hd[0] < hr * 0.85 and deep >= need:
-				hit.call("brain")
-				return out
+			hit.call("brain" if deep >= need else "skull")
+			return out
+		# past it: above or beside, it cracks the skull; below, it is the face
+		var q := Geometry3D.get_closest_points_between_segments(at, far, br[0], br[1])
+		var up: Vector3 = ((br[0] as Vector3) - (fr.head as Vector3)).normalized()
+		if ((q[0] as Vector3) - (q[1] as Vector3)).dot(up) > -0.5 * float(br[2]):
 			hit.call("skull")
-		return out
+			return out
+		hit.call("face")
 	# the throat, between the neck and the head
 	var th: Array = near(at, to, fr.neck, fr.head)
 	var tw := 0.13 * long
@@ -246,9 +302,13 @@ static func path(fr: Dictionary, plan: Dictionary, at: Vector3, dir: Vector3, de
 		for o in THROAT:
 			if (plan.has("only") and not o[0] in plan.only) or (o[0] == "windpipe" and not plan.get("breath", false)):
 				continue
-			var off: Vector3 = (fr.front as Vector3) * float(o[2]) * long
+			var off: Vector3 = ((fr.front as Vector3) * float(o[2]) + (fr.left as Vector3) * float(o[3])) * long
 			if near(at, to, fr.neck + off, (fr.head as Vector3) + off)[0] < float(o[1]) * long + wide:
-				hit.call(o[0])
+				if not o[0] in out.organs:
+					hit.call(o[0])
+		out.neck = true
+	if out.head:
+		return out
 	# a limb, when the line passes nearer to one than to the trunk
 	var trunk: Array = near(at, to, fr.hips, fr.neck)
 	var best := 1.0
@@ -343,6 +403,9 @@ class Body:
 	var nerve := false          ## it died by its nerves
 	var tainted := false        ## the gut was opened
 	var tone := "dark"          ## what runs now
+	var cut := false       ## its upper spine is severed: it lies where it fell, alive a while
+	var reel := 0.0        ## a great artery is open: seconds until it falls
+	var felled := false    ## and it has fallen, for good
 	var hardy := false
 	var _leg_n := 0
 
@@ -353,6 +416,8 @@ class Body:
 		var o: Dictionary = Anatomy.ORGANS[organ]
 		var rate := float(o.bleed) * float(plan.get("blood", 1.0)) * k * (0.3 if hardy else 1.0)
 		if rate > 0.0:
+			if Anatomy.REEL.has(organ) and k >= 0.5 and not hardy:
+				reel = minf(reel, Anatomy.REEL[organ]) if reel > 0.0 else float(Anatomy.REEL[organ])
 			bleeds.append([rate, float(o.get("clot", 0.0)), str(o.tone), in_limb])
 			if bleeds.size() > 12:   # many small ones are one
 				bleeds.sort_custom(func(a, b): return a[0] > b[0])
@@ -367,7 +432,7 @@ class Body:
 	func report(kind: String, harm: float, torn: float, trunk: float) -> Dictionary:
 		var out := {"kind": kind, "harm": harm, "torn": torn, "trunk": maxf(trunk, 0.0), "ways": met, "bleeds": rate(),
 			"tone": tone, "blood": blood, "air": air, "back": back, "limbs": limbs.duplicate(), "out_t": out_t, "faint": faint,
-			"nerve": nerve, "dead": dead or trunk <= 0.0}
+			"nerve": nerve, "cut": cut, "reel": reel, "dead": dead or trunk <= 0.0}
 		met = []
 		return out
 
@@ -401,6 +466,14 @@ class Body:
 		open("flesh", wide_k)
 		for o in p.organs:
 			match o:
+				"upper cord" when not plan.get("yoke", false) and not plan.get("cord", false):
+					if hardy:
+						out_t = maxf(out_t, 2.0)
+					else:
+						cut = true
+				"face":
+					silent = true
+					open("flesh", 2.0 * wide_k)
 				"brain", "upper cord":
 					if plan.get("yoke", false):
 						yoke = true
@@ -455,8 +528,14 @@ class Body:
 		if plan.get("breath", false) and (lungs > 0 or windpipe):
 			var going := float(Anatomy.ORGANS.lung.air) * minf(lungs, 2.0) + (float(Anatomy.ORGANS.windpipe.air) if windpipe else 0.0)
 			air = maxf(0.0, air - going * delta * (1.0 if running else 0.6) * (0.3 if hardy else 1.0))
+		if cut and plan.get("breath", false):
+			air = maxf(0.0, air - APNOEA * delta)
+		if reel > 0.0:
+			reel -= delta
+			if reel <= 0.0:
+				felled = true
 		out_t = maxf(0.0, out_t - delta)
-		faint = blood < Anatomy.DOWN_BLOOD or (plan.get("breath", false) and air < Anatomy.DOWN_AIR)
+		faint = cut or felled or blood < Anatomy.DOWN_BLOOD or (plan.get("breath", false) and air < Anatomy.DOWN_AIR)
 		if blood < Anatomy.DEAD_BLOOD or (plan.get("breath", false) and air <= 0.0):
 			dead = true
 
@@ -468,7 +547,7 @@ class Body:
 		air = minf(1.0, air + share)
 
 	func wounded() -> bool:
-		return not bleeds.is_empty() or not limbs.is_empty() or back or blood < 1.0 or air < 1.0 or out_t > 0.0
+		return not bleeds.is_empty() or not limbs.is_empty() or back or cut or felled or blood < 1.0 or air < 1.0 or out_t > 0.0
 
 	func _limb(leg: bool, is_leg: Callable) -> float:
 		var worst := 0.0
@@ -488,6 +567,8 @@ class Body:
 		var weak := clampf((Anatomy.WILD_BLOOD - blood) / (Anatomy.WILD_BLOOD - Anatomy.DOWN_BLOOD), 0.0, 1.0)
 		if plan.get("breath", false):
 			weak = maxf(weak, clampf((0.9 - air) / 0.6, 0.0, 1.0))
+		if reel > 0.0:
+			weak = 1.0
 		return [snappedf(clampf(lg / Anatomy.LIMB_GONE, 0.0, 1.0) if lg >= Anatomy.LIMB_LAMED else 0.0, 0.1),
 			1.0 if back or (legs <= 2 and bad >= 2) else 0.0,
 			snappedf(clampf(ar / Anatomy.LIMB_GONE, 0.0, 1.0) if ar >= Anatomy.LIMB_LAMED else 0.0, 0.1), snappedf(weak, 0.1)]

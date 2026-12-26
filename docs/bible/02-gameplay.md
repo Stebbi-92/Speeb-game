@@ -633,7 +633,8 @@ Stefan approved these rules on 26 December. The numbers are starting points to t
 
 ### Foes
 
-- **Three systems in every body:** nerves, circulation and breath (the forms’ own are in the Foes tab). A brain or upper spine hit drops a body at once. A heart hit leaves 10 to 15 seconds of full action. Lungs take a minute or two, a liver a few minutes, a gut far longer. A leg hit cripples.
+- **Three systems in every body:** nerves, circulation and breath (the forms’ own are in the Foes tab). A brain hit drops a body at once, dead. A heart hit leaves 10 to 15 seconds of full action. Lungs take a minute or two, a liver a few minutes, a gut far longer. A leg hit cripples.
+- **The brain is a place, not the whole head.** It fills the skull from the brow up. A hit below it, in the face, the jaw or the throat, does not kill at once. The great arteries of the neck and along the spine disable: the foe reels, clutching the wound, is down within seconds and bleeds to death. The upper spine drops it where it stands, alive for a short while and able to do nothing. The lower spine takes its legs.
 - **Wounds kill, not a health number.** Shots to an arm or a leg that miss the artery cripple a foe, however many they are, and never slay it. Harm to the trunk tears it until it gives out. The great ones keep their health. A rocket that strikes before its fuze arms does not burst: it crushes what it hits, which is death through the head or trunk and a broken limb elsewhere, which may bleed out.
 - **No health bars on foes,** except the great ones, whose large bar stays at the top of the screen. Posture, blood, breath and voice show the rest: hurt, bleeding, failing, down, dead.
 - **Rounds have their purpose.** Hollow points for flesh, piercing rounds for plate, bone and deep organs, ball for everything. Both special loads can be had from the second fire on. (Hollow points already from the first.)
