@@ -121,6 +121,7 @@ func treated(by: int) -> void:
 	if state != "hurt" or _asked:
 		return
 	_asked = true
+	get_tree().create_timer(5.0, false).timeout.connect(set.bind("_asked", false))   # (no word from the host: try again)
 	w.shared("_w_town", ["hurt_treat", [str(rec.id), by]])
 
 
