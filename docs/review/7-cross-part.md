@@ -59,7 +59,7 @@ Headless, Godot 4.6.3, on this branch:
 | --- | --- | --- |
 | `alpha_tests.sh` reach | E | pass (failed on main: `dusk_mark ok=false []`) |
 | `alpha_tests.sh` prowl | (part 2's note) | pass on main and here |
-| `wanted` (3 runs, fresh seeds), `wanted11` | F | pass |
+| `wanted` (2 runs, fresh seeds), `wanted11` | F | pass |
 | `coop_test.sh`: snapshot, kick, foe gunfire | A, C (a joiner takes the host's world and sees the host's pose) | pass |
 | `bgsave`, `settingsnull`, `deleteworld`, `newersave`, `oldsaves` | B (every save and settings write goes through `write_safe`) | pass |
 
