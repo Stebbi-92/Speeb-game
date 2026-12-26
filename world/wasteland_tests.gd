@@ -21783,3 +21783,102 @@ func debug_newsounds() -> void:
 	print("NEWSOUNDS %s" % " ".join(counts))
 	print("NEWSOUNDS engine_loop=%s whistled=%s" % [looped, whistled])
 	get_tree().quit()
+
+
+## Testing aid (call=debug_lightcount): every light in the raised world, how many never fade with distance, and how
+## many stand lit within the camera's reach from the middle of Cinderwick and of Saint Hesk's at dusk. Forward+
+## draws at most the clustered-element limit (512 by default) of lights and decals in view; past it, lights drop out.
+func debug_lightcount() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 20.0
+	town_build.lights_tick()
+	var all_l: Array = find_children("*", "Light3D", true, false)
+	var omni := 0
+	var unfaded := 0
+	var by: Dictionary = {}
+	for l in all_l:
+		if l is DirectionalLight3D:
+			continue
+		omni += 1
+		if not (l as Light3D).distance_fade_enabled:
+			unfaded += 1
+			var key := str(l.get_parent().name).left(18)
+			by[key] = int(by.get(key, 0)) + 1
+	var top: Array = by.keys()
+	top.sort_custom(func(a, b): return by[a] > by[b])
+	var tops: Array = []
+	for k in top.slice(0, 8):
+		tops.append("%s=%d" % [k, by[k]])
+	var near_of := func(at: Vector3, reach: float) -> Array:
+		var lit := 0
+		var lit_unfaded := 0
+		for l in all_l:
+			if l is DirectionalLight3D or not (l as Light3D).is_visible_in_tree():
+				continue
+			var d := (l as Node3D).global_position.distance_to(at)
+			var fl := l as Light3D
+			var shown: bool = d < reach and (not fl.distance_fade_enabled or d < fl.distance_fade_begin + fl.distance_fade_length)
+			if shown:
+				lit += 1
+				if not fl.distance_fade_enabled:
+					lit_unfaded += 1
+		return [lit, lit_unfaded]
+	var cw: Array = near_of.call(gpos(WPlaces.spos("cinderwick")), 700.0)
+	var hk := town_build.city_key()
+	var hs: Array = near_of.call(gpos(WPlaces.spos(hk)), 700.0) if hk != "" else [0, 0]
+	print("LIGHTCOUNT lights=%d unfaded=%d cinderwick_lit=%d (unfaded %d) city_lit=%d (unfaded %d) top=%s" % [omni, unfaded, cw[0], cw[1], hs[0], hs[1], ", ".join(tops)])
+	get_tree().quit()
+
+
+## Testing aid (call=debug_uicost): what the HUD's per-frame work costs (µs a call): the day's caravan worked out,
+## the waste's strip along the top, the stamina bar, and painting the map's fog. Prints UICOST.
+func debug_uicost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(2.0).timeout
+	var t0 := Time.get_ticks_usec()
+	for i in 200:
+		towns._caravan_today()
+	var cv := (Time.get_ticks_usec() - t0) / 200.0
+	t0 = Time.get_ticks_usec()
+	for i in 200:
+		towns.caravan_today()
+	var cv_kept := (Time.get_ticks_usec() - t0) / 200.0
+	t0 = Time.get_ticks_usec()
+	for i in 200:
+		ui._process(0.016)
+	var strip := (Time.get_ticks_usec() - t0) / 200.0
+	t0 = Time.get_ticks_usec()
+	for i in 200:
+		hud.set_stamina(0.5, true, i % 2 == 0)
+	var stam := (Time.get_ticks_usec() - t0) / 200.0
+	ui.open_map()
+	await get_tree().process_frame
+	t0 = Time.get_ticks_usec()
+	for i in 10:
+		ui.map_dirty = true
+		ui._update_fog()
+	var fog := (Time.get_ticks_usec() - t0) / 10.0
+	ui.close_all()
+	print("UICOST caravan_us=%.1f kept_us=%.1f strip_us=%.1f stamina_us=%.1f fog_us=%.1f" % [cv, cv_kept, strip, stam, fog])
+	get_tree().quit()
+
+
+
+## Testing aid (call=debug_mapfogpic, with a real renderer): the map open over walked and unwalked land, saved as
+## a picture (SHOT_OUT, default /tmp/mapfog.png), to see the fog drawn by its shader.
+func debug_mapfogpic() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_reveal_around(player.global_position, 600.0)
+	ui.open_map()
+	for i in 20:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var out := OS.get_environment("SHOT_OUT")
+	if out == "":
+		out = "/tmp/mapfog.png"
+	get_viewport().get_texture().get_image().save_png(out)
+	print("MAPFOGPIC saved=%s" % out)
+	get_tree().quit()

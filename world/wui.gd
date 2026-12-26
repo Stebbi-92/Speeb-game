@@ -906,11 +906,15 @@ func _process(_delta: float) -> void:
 	var h := int(w.clock)
 	var mn := int((w.clock - h) * 60.0)
 	var part := "Night" if w.night else ("Dawn" if w.clock < 7.0 else ("Dusk" if w.clock >= 18.0 else "Day"))
-	_clock.text = "Day %d   %02d:%02d   %s" % [w.day, h, mn, part]
+	# Set once a frame, not twice: set to the line without the weather and then with it, the text changed every
+	# frame and the label was shaped again every frame
+	var ct := "Day %d   %02d:%02d   %s" % [w.day, h, mn, part]
 	if w.weather:
 		var wl: String = w.weather.label(w.staged("seasons"))
 		if wl != "":
-			_clock.text += "\n" + wl
+			ct += "\n" + wl
+	if _clock.text != ct:
+		_clock.text = ct
 	_compass.w = w
 	_compass.queue_redraw()
 	_furnace_tick(_delta)
@@ -930,6 +934,7 @@ func _process(_delta: float) -> void:
 		_map_draw.queue_redraw()
 		if map_dirty:
 			_update_fog()
+		_map_keys(_delta)
 
 
 const LEFT_W := 420.0   ## the widest the rows at the lower left may be, so they stay clear of the belt
@@ -4569,7 +4574,7 @@ func _draw_map() -> void:
 		_map_task = 1024   # whatever is left is drawn at once below; the rows above stop
 		_map_tex = ImageTexture.create_from_image(_map_img if _map_img else w.terrain.map_image(1024))
 		_map_img = null
-		_fog_img = Image.create(Wasteland.REVEAL_N, Wasteland.REVEAL_N, false, Image.FORMAT_RGBA8)
+		_fog_img = Image.create(Wasteland.REVEAL_N, Wasteland.REVEAL_N, false, Image.FORMAT_L8)
 		_fog_tex = ImageTexture.create_from_image(_fog_img)
 		map_dirty = true
 	var hb := HBoxContainer.new()
@@ -4595,6 +4600,7 @@ func _draw_map() -> void:
 	fog.stretch_mode = TextureRect.STRETCH_SCALE
 	fog.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	fog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fog.material = _fog_mat()
 	_map_canvas.add_child(fog)
 	_map_fog = fog
 	_map_draw = MapDraw.new()
@@ -4634,7 +4640,7 @@ func _draw_map() -> void:
 	if Net.online:
 		side.add_child(_label("○   a friend not heard from lately, where last seen", 16, DIM))
 	side.add_child(_gap(6))
-	side.add_child(_wrap("Scroll to zoom, drag to move. Right click marks a spot for everyone, on the map and the compass. Right click a mark to take it away.", 16, PALE, 330))
+	side.add_child(_wrap("Scroll to zoom, drag to move. The walking keys move it too, and + and - zoom; on a pad, the left stick and the triggers. Right click marks a spot for everyone, on the map and the compass. Right click a mark to take it away.", 16, PALE, 330))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.add_child(_chip("Find me", false, func(): _map_center_on(w.player.global_position)))
@@ -4709,19 +4715,74 @@ func _map_input(e: InputEvent) -> void:
 		accept_event()
 
 
+## The map without a mouse: the walking keys or the left stick move it, the triggers or + and - zoom about its middle.
+func _map_keys(d: float) -> void:
+	if not is_instance_valid(_map_canvas) or get_viewport().gui_get_focus_owner() is LineEdit:
+		return
+	var mv := Input.get_vector("move_left", "move_right", "move_forward", "move_back", 0.2)
+	var z := Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) - Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT)
+	if Input.is_physical_key_pressed(KEY_EQUAL) or Input.is_physical_key_pressed(KEY_KP_ADD):
+		z += 1.0
+	if Input.is_physical_key_pressed(KEY_MINUS) or Input.is_physical_key_pressed(KEY_KP_SUBTRACT):
+		z -= 1.0
+	if absf(z) < 0.15:
+		z = 0.0
+	if mv == Vector2.ZERO and z == 0.0:
+		return
+	if z != 0.0:
+		var mid := Vector2(MAP_VIEW, MAP_VIEW) * 0.5
+		var before := (mid - _map_off) / _map_zoom
+		_map_zoom = clampf(_map_zoom * exp(z * d * 1.6), 1.0, 12.0)
+		_map_off = mid - before * _map_zoom
+	_map_off -= mv * d * 420.0
+	_map_layout()
+
+
 ## Land not yet seen: a dark ash ground with a faint grid over it, so it reads as unwalked, not as a fault
 const FOG := Color(0.075, 0.068, 0.06)
 
 
+## The fog is the walked-map itself (one byte a cell, 1 where seen), handed to the card as it is: a shader turns it
+## into the dark over the unknown. Painting it pixel by pixel was 435,600 calls (about 20 ms on the cloud CPU) each
+## time the map opened and every half second while it stood open on the move.
 func _update_fog() -> void:
 	if _fog_img == null:
 		return
 	map_dirty = false
 	var n: int = Wasteland.REVEAL_N
-	for j in n:
-		for i in n:
-			_fog_img.set_pixel(i, j, Color(FOG.r, FOG.g, FOG.b, 0.0 if w.revealed[j * n + i] != 0 else 1.0))
+	if w.revealed.size() != n * n:
+		return
+	_fog_img.set_data(n, n, false, Image.FORMAT_L8, w.revealed)
 	_fog_tex.update(_fog_img)
+
+
+static var _fog_shader: Shader
+
+func _fog_mat() -> ShaderMaterial:
+	if _fog_shader == null:
+		_fog_shader = Shader.new()
+		_fog_shader.code = """shader_type canvas_item;
+uniform vec3 fog_col;
+void fragment() {
+	// Seen cells hold 1 (of 255), too small a step for the texture filter to blend, so the four cells about the
+	// point are read and blended here: the edge between seen and unseen stays soft, as it was
+	ivec2 n = textureSize(TEXTURE, 0);
+	vec2 p = UV * vec2(n) - 0.5;
+	ivec2 i = ivec2(floor(p));
+	vec2 f = p - floor(p);
+	ivec2 hi = n - 1;
+	float a = step(0.002, texelFetch(TEXTURE, clamp(i, ivec2(0), hi), 0).r);
+	float b = step(0.002, texelFetch(TEXTURE, clamp(i + ivec2(1, 0), ivec2(0), hi), 0).r);
+	float c = step(0.002, texelFetch(TEXTURE, clamp(i + ivec2(0, 1), ivec2(0), hi), 0).r);
+	float d = step(0.002, texelFetch(TEXTURE, clamp(i + ivec2(1, 1), ivec2(0), hi), 0).r);
+	float seen = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+	COLOR = vec4(fog_col, 1.0 - seen);
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = _fog_shader
+	m.set_shader_parameter("fog_col", Vector3(FOG.r, FOG.g, FOG.b))
+	return m
 
 
 # ------------------------------------------------------------------ the beacon road, and rest

@@ -105,6 +105,7 @@ const TEX_NEAR := 450.0   ## a kit's pictures are held while the player is this 
 const TEX_FAR := 600.0    ## ...and let go past this, the material wearing the pictures' mean colour
 static var _tex_on := {}       ## kit -> whether its pictures are on its materials
 static var _tex_wait := {}     ## kit -> its pictures' paths, asked of the loader's threads, not yet all in
+static var _tex_dropped: Array = []   ## paths asked for and then not wanted (the player turned away): taken once in, and let go
 
 
 ## A kit material's pictures put on ([albedo, normal, orm]), or taken off (empty) for the mean colour.
@@ -126,6 +127,16 @@ static func _dress(m: ORMMaterial3D, k: String, part: String, tex: Array) -> voi
 ## whose town comes near takes them up again, read on the loader's threads so nothing stalls. The shops'
 ## kit is held while any kit town is near.
 static func stream(at: Vector2) -> void:
+	# A picture asked of the loader is held by it until it is taken: one turned away from before it came in was
+	# held for the rest of the session (and asked again on the next visit, the old ask still standing)
+	if not _tex_dropped.is_empty():
+		var still: Array = []
+		for p in _tex_dropped:
+			if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				still.append(p)
+			else:
+				ResourceLoader.load_threaded_get(p)
+		_tex_dropped = still
 	var any_near := false
 	var want := {}
 	for k in _mats:
@@ -142,6 +153,8 @@ static func stream(at: Vector2) -> void:
 		if want[k] and not on:
 			_take_up(k)
 		elif not want[k] and (on or _tex_wait.has(k)):
+			if _tex_wait.has(k):
+				_tex_dropped.append_array(_tex_wait[k])
 			_tex_wait.erase(k)
 			for part in _mats[k]:
 				_dress(_mats[k][part], k, part, [])

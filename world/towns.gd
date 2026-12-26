@@ -368,7 +368,26 @@ func needs_talk(k: String) -> String:
 # ------------------------------------------------------------------ caravans
 
 ## Today's caravan, or {}: from a town with safe roads to a neighbour on the old road. {from, to, pts, len, out}
+var _cv_frame := -1
+var _cv_day := -1
+var _cv_safe := 0   ## the towns' safety it was worked out with: a road is taken only from a town safe enough
+var _cv: Dictionary = {}
+
+## Asked several times a frame (the cart, the compass twice, the talk): worked out once a frame. The road copied and
+## measured each time was most of what the compass cost.
 func caravan_today() -> Dictionary:
+	var f := Engine.get_process_frames()
+	var sh: int = w.town_roads.safety.hash() if w.town_roads else 0
+	if f == _cv_frame and _cv_day == int(w.day) and _cv_safe == sh:
+		return _cv
+	_cv = _caravan_today()
+	_cv_frame = f
+	_cv_day = int(w.day)
+	_cv_safe = sh
+	return _cv
+
+
+func _caravan_today() -> Dictionary:
 	if WPlaces.roads.is_empty():
 		return {}
 	var r := RandomNumberGenerator.new()
