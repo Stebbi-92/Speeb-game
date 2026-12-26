@@ -22762,17 +22762,14 @@ func debug_limpmore() -> void:
 	print("LIMPCAP at_once=%d plain_lie=%d left=%d" % [at_once, lies, Limp.live])
 	for e in many:
 		e.queue_free()
-	# The Ash Stalker runs on two or three strides, then drops; a head shot is what does it
+	# The Ash Stalker runs on two or three strides, then drops; a shot to the brain is what does it
 	var st := _fall_foe("rusher", spots.flat[1])
 	for i in 5:
 		await get_tree().process_frame
 	st.velocity = Vector3(5.0, 0, 0)
 	var was: Vector3 = st.global_position
-	LesserSpeeb.harm_kind = "bullet"
-	LesserSpeeb.harm_head = true
-	st.hurt(9999.0, Vector3(1, 0, 0))
-	LesserSpeeb.harm_kind = ""
-	LesserSpeeb.harm_head = false
+	st.plate = 0.0
+	_anat_shot(st, Anatomy.brain_of(Anatomy.frame_of(st))[0], Anatomy.frame_of(st).left, 60.0)
 	var ran := st._run_on
 	while st._run_on > 0.0:
 		await get_tree().physics_frame
