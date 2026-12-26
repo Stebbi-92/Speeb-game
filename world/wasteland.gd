@@ -27,6 +27,7 @@ var life: WIsleLife   ## landings, wrecks and what lives on the isles
 var weather: WWeather
 var air: WAir   ## each land's own haze, and what drifts in it
 var lands: WLands   ## each land's own sky, light, wind, sights and way (overhaul Phase 2)
+var growth: WGrowth   ## what grows low on each land, laid about the pilgrim (ferns and bracken in the forest)
 var boat_next := 1
 var inv := _pack()
 var cat: WCat = null      ## this survivor's own riding cat, once one is tamed
@@ -184,6 +185,9 @@ func build() -> void:
 	endings = WEndings.new(self)
 	add_child(air)
 	add_child(lands)
+	if not Net.dedicated:
+		growth = WGrowth.new().setup(self)
+		add_child(growth)
 	builder = WBuilder.new()
 	builder.w = self
 	add_child(builder)
