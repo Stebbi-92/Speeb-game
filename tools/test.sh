@@ -134,7 +134,7 @@ check quickheal debug_quickheal "QUICKHEAL first=true cure=true last=true kept=t
 check hitbox    debug_hitbox   "HITBOX all=true heads=true"
 check meals     debug_meals    "MEALS hp=true stam=true three=true held=true swapped=true worn=true comfort=1 rested=true xp=true saved=true"
 check lands     debug_lands    "LANDS tiers=6 harder=true bites=true warded=true stuff=true"
-check landways  debug_landways "LANDWAYS sky=true dim=true hush=0\.5[0-9] open=1\.00 soft=0\.84 up=0\.[6-8][0-9] riding=1\.00 sand_storm=true ridged=true devils=[1-9][0-9]* same=true gave=true once=true bed=true"
+check landways  debug_landways "LANDWAYS sky=true dim=true hush=0\.5[0-9] open=1\.00 soft=0\.84 up=0\.[6-8][0-9] riding=1\.00 sand_storm=true ridged=true devils=[1-9][0-9]* same=true gave=true once=true bed=true simhush=true"
 check build     debug_build    "BUILD up=true kept=true bed=true stove=true shelf=true snug=true"
 check tiers     builder.debug_tiers "TIERS start=true first=16 refused=true built=true paid=true stone_barred=true rungs=\\[true, true, true, true\\] stone=true iron_barred=true iron=true glass_barred=true glass=true made=7/7 ward=true strong=20 anvil=true great=true shrine=true hall=true saved=true"
 check campkit   debug_campkit  "CAMPKIT modelled=7/7 tent=true barrel=true anvil=true"

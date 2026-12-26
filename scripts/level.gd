@@ -2736,7 +2736,15 @@ func sim_shot(g: String, quiet: bool, from: Vector3, dir := Vector3.ZERO) -> flo
 	var walled := enclosed(from) != enclosed(to)
 	if walled:
 		l -= WALL_DB
-	var take := "gs_%s_%s" % [g, "near" if d < 80.0 and not walled else "far"]
+	# The Dead Forest swallows a shot (WLands.hush_at), for the ear as for the foes (Wasteland.noise): a radius
+	# scaled by h is 20 log10 h dB under spherical spreading, about -6 dB deep in the trees, and dull
+	var hk := 1.0
+	var lands_n = get("lands")
+	if lands_n != null:
+		hk = minf(lands_n.hush_at(from), lands_n.hush_at(to))
+		if hk < 0.999:
+			l += 20.0 * log(hk) / log(10.0)
+	var take := "gs_%s_%s" % [g, "near" if d < 80.0 and not walled and hk >= 0.9 else "far"]
 	var vol := GunSim.vol(take, l)
 	if vol < -70.0:
 		return -1.0

@@ -20540,6 +20540,13 @@ func debug_landways() -> void:
 	var dim: bool = sun.light_energy < 1.45 * 0.9 and lands.wind_k < 0.6
 	var hush := lands.hush_at(player.global_position)
 	var open_hush := lands.hush_at(spot["ash"])
+	# A shot 40 m off sounds about 6 dB softer in the trees than on the open plain (sim_shot, the ear's side)
+	await get_tree().process_frame
+	var db_forest := sim_shot("pistol", false, gpos(Vector2(player.global_position.x + 40.0, player.global_position.z)))
+	player.place(spot["ash"] + Vector3(0, 0.3, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	var db_open := sim_shot("pistol", false, gpos(Vector2(player.global_position.x + 40.0, player.global_position.z)))
+	var sim_hush := db_open - db_forest > 4.0 and db_forest > 0.0
 	# Soft sand: off the road on foot, slowed; on a cat, not
 	player.place(spot["dunes"] + Vector3(0, 0.3, 0), 0.0)
 	await get_tree().create_timer(0.3).timeout
@@ -20606,7 +20613,7 @@ func debug_landways() -> void:
 		var had := inv.count("scrap") + inv.count("coin") + inv.count("matches")
 		lands._devils_tick(player.global_position, 0.1)
 		once = inv.count("scrap") + inv.count("coin") + inv.count("matches") == had
-	print("LANDWAYS sky=%s dim=%s hush=%.2f open=%.2f soft=%.2f up=%.2f riding=%.2f sand_storm=%s ridged=%s devils=%d same=%s gave=%s once=%s bed=%s" % [sky_ok, dim, hush, open_hush, slowed, up, riding, sand_storm, ridged, found.size(), same, gave, once, _beds.has("sand")])
+	print("LANDWAYS sky=%s dim=%s hush=%.2f open=%.2f soft=%.2f up=%.2f riding=%.2f sand_storm=%s ridged=%s devils=%d same=%s gave=%s once=%s bed=%s simhush=%s" % [sky_ok, dim, hush, open_hush, slowed, up, riding, sand_storm, ridged, found.size(), same, gave, once, _beds.has("sand"), sim_hush])
 
 ## Testing aid: the cigarette's own physics and what it does to you. The coal flares under a draw and dulls
 ## after; the ash sags toward the ground as it grows and falls as a piece that lands and crumbles; a flicked
