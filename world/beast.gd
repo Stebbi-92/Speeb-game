@@ -87,6 +87,16 @@ var _limp: Limp
 var _flash_tw: Tween
 var _wound := Vector4.ZERO   ## how it carries its wounds (wound_pose)
 var _walked := 0.0
+## Its wounds (Anatomy: a beast has the real animal's organs). The host reckons them and tells the rest (told).
+var body: Anatomy.Body
+var clean := false        ## a heart, a lung or its brain was struck, by the first shot or the second: the best meat and hide
+var _hit_k := 1.0
+var _shots := 0
+var _told := []           ## [leg, weak, back, arm, how fast it bleeds, its tone]
+var _pace_k := 1.0
+var _wound_t := 0.0
+var _drip := 0.0
+var _limbs := []
 var mother: WBeast        ## (host) a kid's mother, whom it keeps beside
 
 
@@ -220,6 +230,7 @@ func _hk() -> String:
 
 
 func _fit_hits(k: float) -> void:
+	_hit_k = k
 	for h in HITS[_hk()]:
 		var cs := CollisionShape3D.new()
 		match h[0]:
@@ -482,18 +493,26 @@ func is_alive() -> bool:
 func hurt(amount: float, dir: Vector3) -> bool:
 	if not _alive:
 		return false
+	var ways: Array = LesserSpeeb.harm_ways.get(self, [])
+	if not Net.dedicated:
+		for wy in ways.slice(0, 2):
+			Stain.wound(self, wy[0], -(wy[1] as Vector3), Color(0.27, 0.012, 0.01), 0.3)
 	if not Net.authority():
-		w.shared("_rq_beast_hit", [id, amount, Net.me()])
+		w.shared("_rq_beast_hit", [id, amount, Net.me(), LesserSpeeb.ways_to(self, ways), LesserSpeeb.harm_pierce])
 		_flash()
 		return true
-	take(amount, Net.me())
+	take(amount, Net.me(), ways, LesserSpeeb.harm_pierce)
 	return true
 
 
-func take(amount: float, by: int) -> void:
+func take(amount: float, by: int, ways: Array = [], pierce := 1.0) -> void:
 	if not _alive:
 		return
-	hp -= amount
+	_hunter = by
+	hp -= _inside(ways, amount, pierce)
+	if body and body.dead:
+		hp = 0.0
+		cns_drop = body.nerve
 	_flash()
 	if spec.has("bite"):
 		_rage = 8.0
@@ -501,6 +520,108 @@ func take(amount: float, by: int) -> void:
 		_flee = 8.0
 	if hp <= 0.0:
 		w.beast_died(self, by)
+
+
+var _hunter := 0   ## who struck it last: the kill is theirs, however far it runs
+
+
+## What the shots' ways through it meet (as LesserSpeeb._inside). What tears its trunk is handed back.
+func _inside(ways: Array, amount: float, pierce: float) -> float:
+	if ways.is_empty():
+		return amount
+	if body == null:
+		body = Anatomy.Body.new("")
+	_shots += 1
+	var fr := Anatomy.frame_of(self)
+	_limbs = fr.limbs.map(func(l): return l.leg)
+	body.legs = maxi(1, _limbs.count(true))
+	var all := 0.0
+	for wy in ways:
+		all += float(wy[3])
+	var left := 0.0
+	for wy in ways:
+		var part := amount * float(wy[3]) / maxf(all, 0.001)
+		var deep := float(wy[2])
+		var open: bool = pierce < 0.8 and randf() < 0.65
+		if kind == "tusker" and pierce < 0.8:
+			deep *= 0.35   # the shield of gristle over its shoulders turns a soft round
+		var p := Anatomy.path(fr, body.plan, wy[0], wy[1], deep, (0.016 if open else 0.006) * clampf(float(spec.size), 0.4, 1.0), clampf(float(spec.size), 0.3, 2.0))
+		if not body.take(p, part / maxf(float(spec.hp), 1.0), 2.0 if open else 1.0, _is_leg):
+			left += part
+		if _shots <= 2 and p.organs.any(func(o): return o in ["heart", "lung", "brain", "upper cord", "vessel"]):
+			clean = true
+	_tell()
+	return left
+
+
+func _is_leg(i: int) -> bool:
+	return i < _limbs.size() and bool(_limbs[i])
+
+
+## Where its parts are, when it has no drawn form to ask (Anatomy.frame_of): by its shot-shapes, the trunk first.
+func anat_frame() -> Dictionary:
+	var trunk := []
+	var head := Vector3.ZERO
+	for h in HITS.get(_hk(), []):
+		if h[0] == "capsule" and trunk.is_empty():
+			trunk = h
+		elif h[0] == "sphere" and head == Vector3.ZERO:
+			head = h[2]
+	var k := _hit_k
+	if trunk.is_empty():
+		trunk = ["capsule", 0.26, 1.1, Vector3(0, 0.66, 0)]
+		head = Vector3(0, 0.86, 0.74)
+		k = float(spec.size)
+	var half := maxf(float(trunk[2]) * 0.5 - float(trunk[1]) * 0.6, 0.05)
+	var c: Vector3 = trunk[3]
+	if head == Vector3.ZERO:
+		head = c + Vector3(0, float(trunk[1]) * 0.8, half + float(trunk[1]))
+	var t := global_transform * Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO)
+	var limbs := []
+	for z in [half * 0.9, -half * 0.9]:
+		for x in [-1.0, 1.0]:
+			var a: Vector3 = t * (c + Vector3(x * float(trunk[1]) * 0.55, -float(trunk[1]) * 0.5, z))
+			var foot := Vector3(a.x, global_position.y, a.z)
+			limbs.append({"at": [a, a.lerp(foot, 0.5), foot, foot], "r": float(trunk[1]) * 0.28 * k, "leg": true})
+	return Anatomy._frame(t * (c - Vector3(0, 0, half)), t * (c + Vector3(0, 0, half)), t * head, global_basis.z.normalized(), limbs)
+
+
+## How it carries its wounds, reckoned again when they change, and told to the rest (net_told).
+func _tell() -> void:
+	_wound_t = 0.5
+	var c: Array = body.pose(_is_leg)
+	_pace_k = body.pace(c, _is_leg)
+	net_told([c[0], c[3], c[1], c[2], snappedf(body.rate(), 0.0005), body.tone])
+
+
+func net_told(t: Array) -> void:
+	if t.size() < 6 or t == _told:
+		return
+	if _told.is_empty() or t.slice(0, 4) != _told.slice(0, 4):
+		wound_pose(float(t[0]), float(t[1]), float(t[2]), float(t[3]))
+	_told = t
+
+
+## Its wounds go on, and it leaves its trail. It runs while it can, and lies down where it can no more.
+func _wounds_tick(delta: float, moving: float) -> void:
+	if Net.authority() and body != null and body.wounded():
+		body.tick(delta, moving > 2.0)
+		_wound_t -= delta
+		if _wound_t <= 0.0:
+			_tell()
+		if body.dead or body.faint:
+			hp = 0.0
+			w.beast_died(self, _hunter)
+			return
+		if body.rate() > 0.002 and not spec.has("bite"):
+			_flee = maxf(_flee, 2.0)   # hurt within, it goes on running
+	if _told.is_empty() or float(_told[4]) <= 0.0 or Net.dedicated or w.player == null or global_position.distance_squared_to(w.player.global_position) > 14400.0:
+		return
+	_drip -= delta
+	if _drip <= 0.0:
+		var rate := float(_told[4])
+		_drip = clampf(0.0012 / rate, 0.1, 1.6) * randf_range(0.7, 1.3)
+		Stain.drip(w, global_position + Vector3(randf_range(-0.1, 0.1), 0.2, randf_range(-0.1, 0.1)), Anatomy.colour(Color(0.27, 0.012, 0.01), str(_told[5])), clampf(0.06 + rate * 7.0, 0.07, 0.3))
 
 
 func _flash() -> void:
@@ -658,6 +779,9 @@ func _physics_tick(delta: float) -> void:
 		moving = (global_position - before).length() / maxf(delta, 0.001)
 	else:
 		moving = _think(delta)
+	_wounds_tick(delta, moving)
+	if not _alive:
+		return
 	# Legs stride with the pace
 	_step += delta * clampf(moving, 0.0, 10.0) * 2.2
 	if _form:
@@ -709,7 +833,7 @@ func _think(delta: float) -> float:
 	_bite_cd -= delta
 	var p: Node3D = w.nearest_target(global_position)
 	var want := Vector3.ZERO
-	var speed: float = spec.speed
+	var speed: float = float(spec.speed) * _pace_k
 	if p:
 		var to := p.global_position - global_position
 		to.y = 0

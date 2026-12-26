@@ -3269,7 +3269,7 @@ func net_foe_died(id: int, slain: bool, killer: int, limp := false) -> void:
 		e.die(slain)
 
 
-func net_hit(by: int, id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false, arm := "") -> void:
+func net_hit(by: int, id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false, arm := "", ways := PackedFloat32Array()) -> void:
 	var e = foes.get(id)
 	if e == null or not is_instance_valid(e) or not e.is_alive():
 		return
@@ -3280,7 +3280,13 @@ func net_hit(by: int, id: int, amount: float, dir: Vector3, kind := "", head := 
 	LesserSpeeb.harm_kind = kind
 	LesserSpeeb.harm_head = head
 	LesserSpeeb.harm_pierce = pierce
+	LesserSpeeb.harm_ways = {e: LesserSpeeb.ways_from(e, ways)} if not ways.is_empty() else {}
 	e.hurt(amount, dir)
+	LesserSpeeb.harm_ways = {}
+	if is_instance_valid(e):
+		for m in ["blast_kpa", "blast_frags"]:
+			if e.has_meta(m):
+				e.remove_meta(m)
 	LesserSpeeb.harm_kind = was[0]
 	LesserSpeeb.harm_head = was[1]
 	LesserSpeeb.harm_pierce = was[2]

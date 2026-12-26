@@ -1,0 +1,508 @@
+class_name Anatomy
+extends RefCounted
+## What is inside a body, and what a wound does to it (bible, Foes "Anatomy" and Gameplay 16). A shot is a line
+## through a body: from where it went in to where it stopped or came out. What that line meets decides the rest.
+## Three systems carry a body: its nerves (brain, spine), its blood (heart, great vessels, liver, limb arteries)
+## and its breath (lungs, windpipe). Nothing here is a collider: organs are balls and rods in the body's own
+## measure, reckoned with only when it is struck.
+##
+## A foe dies when its brain or upper spine stops, when it has lost too much blood or breath, or when its trunk is
+## torn beyond use (hp: that is all hp still means). A wound in a limb tears only the limb: it cripples, and kills
+## only by the artery in it.
+
+const DOWN_BLOOD := 0.6     ## with less of its blood left than this it falls senseless
+const DEAD_BLOOD := 0.5
+const DOWN_AIR := 0.25
+const WEAK_BLOOD := 0.7     ## below this it slows, staggers and aims worse
+const WILD_BLOOD := 0.85    ## below this it breathes hard, and is quicker and more reckless
+const LIMB_FLOOR := 0.72    ## torn muscle in a limb, however often, bleeds a body no lower than this
+const LIMB_LAMED := 0.16    ## of a limb's worth of harm (shares of the whole body's): it limps
+const LIMB_GONE := 0.5      ## and it will bear nothing
+const HARDY := 500.0        ## a foe of this much and more (a herald, a keeper) is not felled by one wound
+
+## How fast each wound bleeds (the share of the body's blood a second), how long until it clots (0: never), the
+## breath it takes (a second), and the colour it runs: hunters tell the wound by it.
+const ORGANS := {
+	"heart": {"bleed": 0.036, "tone": "bright"},          # 11 s of full action, then down
+	"vessel": {"bleed": 0.03, "tone": "bright"},
+	"neck": {"bleed": 0.016, "tone": "bright"},           # 25 s
+	"artery": {"bleed": 0.013, "tone": "bright"},         # a limb's: 30 s
+	"lung": {"bleed": 0.0022, "air": 0.0085, "tone": "froth"},   # one: a minute and a half; both: 44 s
+	"windpipe": {"bleed": 0.001, "air": 0.026, "tone": "froth"},
+	"liver": {"bleed": 0.0033, "tone": "dark"},           # two minutes
+	"kidney": {"bleed": 0.003, "tone": "dark"},
+	"gut": {"bleed": 0.0006, "tone": "gut"},              # ten minutes and more
+	"flesh": {"bleed": 0.0012, "clot": 35.0, "tone": "dark"},
+}
+
+## The body of a person, which most forms still have. Each organ: [name, from, to, radius], in lengths of the trunk
+## (hips to neck): x to its left, y from the hips (0) to the neck (1), z toward its belly.
+const HUMAN := [
+	["heart", Vector3(.05, .66, .06), Vector3(.03, .76, .05), .085],
+	["vessel", Vector3(0, .2, -.06), Vector3(0, .72, -.05), .03],
+	["lung", Vector3(.2, .55, 0), Vector3(.13, .9, -.02), .12],
+	["lung", Vector3(-.2, .55, 0), Vector3(-.13, .9, -.02), .12],
+	["liver", Vector3(-.17, .42, .05), Vector3(.03, .46, .08), .1],
+	["kidney", Vector3(.15, .36, -.08), Vector3(.17, .46, -.05), .06],
+	["kidney", Vector3(-.15, .34, -.08), Vector3(-.15, .42, -.08), .055],
+	["gut", Vector3(0, .08, .05), Vector3(0, .3, .06), .15],
+	["cord", Vector3(0, .02, -.14), Vector3(0, .68, -.14), .045],      # the lower spine: the legs go
+	["upper cord", Vector3(0, .72, -.13), Vector3(0, 1.0, -.08), .045],
+]
+## What runs between the neck and the head
+const THROAT := [["windpipe", .035, .05], ["neck", .03, .0], ["upper cord", .035, -.06]]   # [name, radius, toward the front]
+
+## How each kind's inside differs from a person's.
+##  brain    a hit there drops it at once      blood  how fast it bleeds, against the living (0: it does not)
+##  breath   it breathes                       spark  no body: anything that hits puts it out
+##  only     the organs it has (all, if left out)      own    organs of its own, as in HUMAN, or at the throat
+##  hearts   how many must stop
+const PLANS := {
+	"": {"brain": true, "blood": 1.0, "breath": true},
+	"hollow": {"brain": true, "blood": 0.33, "breath": false},
+	"rusher": {"brain": true, "blood": 1.0, "breath": true, "lungs": 1.25},
+	"spitter": {"brain": true, "blood": 1.0, "breath": false, "throat": "sac"},
+	"swarm": {"spark": true}, "wisp": {"spark": true}, "mite": {"spark": true},
+	"elite": {"brain": true, "blood": 1.0, "breath": true, "throat": "gland"},
+	"saucer": {"brain": false, "blood": 0.0, "breath": false, "only": [], "eye": 0.42},
+	"spider": {"brain": false, "blood": 0.3, "breath": false, "only": [], "knots": true},
+	"unseen": {"brain": false, "blood": 0.1, "breath": false, "only": ["upper cord", "cord"], "cord": true},
+	"brute": {"brain": false, "blood": 0.0, "breath": false, "only": ["upper cord"], "yoke": true},
+	"howler": {"brain": true, "blood": 1.0, "breath": true, "throat": "bell"},
+	"bloater": {"brain": false, "blood": 0.0, "breath": false, "only": [], "spark": true},
+	"saltbone": {"brain": true, "blood": 0.0, "breath": false, "only": ["upper cord", "cord"]},
+	"saltrifle": {"brain": true, "blood": 0.0, "breath": false, "only": ["upper cord", "cord"]},
+	"vigil": {"brain": false, "blood": 0.0, "breath": false, "only": [], "limbless": true},
+	"drowned": {"brain": true, "blood": 0.4, "breath": false},
+	"colossus": {"brain": false, "blood": 1.0, "breath": true, "hearts": 4},
+	"knight": {"brain": false, "blood": 0.0, "breath": false, "only": ["heart"], "ember": true},
+	"serpent": {"brain": true, "blood": 0.25, "breath": true, "limbless": true},
+	"lampeater": {"brain": true, "blood": 0.15, "breath": true, "limbless": true},
+}
+## The Hollow Colossus's other hearts, beside the one where a person's is: deeper, and lower
+const MORE_HEARTS := [[Vector3(-.16, .6, .0), .08], [Vector3(.14, .4, -.03), .08], [Vector3(-.08, .24, .02), .08]]
+
+static var struck := {}     ## (for the tests) organs hit, by name
+static var limbs_hit := 0
+
+
+static func plan_of(kind: String) -> Dictionary:
+	return PLANS.get(kind, PLANS[""])
+
+
+# ---------------------------------------------------------------- where a body's parts are
+
+## Where a body's parts are now, in the world: hips, neck, head (its middle), up (hips to neck), left, front (its
+## belly's way), long (hips to neck), head_r, and limbs: [{at: [joint, joint, end], r, leg}].
+static func frame_of(b: Node3D) -> Dictionary:
+	var f: SculptForm = b.get("_sculpt") if b.get("_sculpt") else (b.get("_form") if b.get("_form") else null)
+	var fb = b.get("_fb")
+	if f == null and fb and fb.get("form"):
+		f = fb.form
+	var fr := {}
+	if f and is_instance_valid(f):
+		fr = _of_form(f)
+	elif b.has_method("anat_frame"):
+		fr = b.anat_frame()
+	elif b.has_method("_bones"):
+		fr = _of_rig(b)
+	if fr.is_empty():
+		fr = _of_box(b)
+	if b.has_method("weak_point"):
+		var wp: Array = b.weak_point()
+		if not wp.is_empty():
+			fr.head = wp[0]
+			fr.head_r = wp[1]
+	return fr
+
+
+static func _frame(hips: Vector3, neck: Vector3, head: Vector3, fwd: Vector3, limbs: Array) -> Dictionary:
+	var up := neck - hips
+	var long := maxf(up.length(), 0.05)
+	up /= long
+	# Its belly is before it when it stands, and under it when it goes on all fours
+	var front := fwd * absf(up.y) + Vector3.DOWN * (1.0 - absf(up.y))
+	front = front - up * front.dot(up)
+	front = front.normalized() if front.length() > 0.01 else fwd
+	return {"hips": hips, "neck": neck, "head": head, "head_r": 0.22 * long, "up": up, "front": front,
+		"left": up.cross(front).normalized(), "long": long, "limbs": limbs}
+
+
+static func _of_form(f: SculptForm) -> Dictionary:
+	var names: Array = f._d.names
+	var posed: bool = f._glob.size() == names.size()
+	var at := func(i: int) -> Vector3:
+		return f.global_transform * ((f._glob[i] as Transform3D).origin if posed else f._d.rest_g[i] as Vector3)
+	var i_head: int = names.find("head")
+	var i_neck: int = names.find("neck")
+	var i_hips: int = names.find("pelvis")
+	var many := names.find("abdomen") >= 0
+	if i_head < 0:
+		return {}
+	if i_hips < 0:
+		i_hips = names.find("abdomen") if many else 0
+	var limbs := []
+	var k := f.global_transform.basis.get_scale().x
+	for set_of in [[f._d.legs, true], [f._d.get("arms", []), false]]:
+		for l in set_of[0]:
+			var idx: Array = l.idx
+			var n := idx.size()
+			var end: Vector3 = f.global_transform * ((f._glob[idx[n - 1]] as Transform3D) * ((l.end as Vector3) - (f._d.rest_g[idx[n - 1]] as Vector3)) if posed else l.end as Vector3)
+			limbs.append({"at": [at.call(idx[0]), at.call(idx[1]), at.call(idx[mini(2, n - 1)]), end], "r": 0.075 * k, "leg": set_of[1]})
+	var fwd: Vector3 = f.global_transform.basis.z.normalized()
+	var head: Vector3 = f.head_at()
+	return _frame(at.call(i_hips), at.call(i_neck) if i_neck >= 0 else head, head, fwd, limbs)
+
+
+static func _of_rig(b: Node3D) -> Dictionary:
+	var s: Skeleton3D = b._bones()
+	if s == null or not is_instance_valid(s):
+		return {}
+	var r := Slump.roles_of(s)
+	if r.is_empty():
+		return {}
+	var at := func(k: String) -> Vector3: return (s.global_transform * s.get_bone_global_pose(int(r[k]))).origin
+	var hips: Vector3 = at.call("hips")
+	var head: Vector3 = at.call("head")
+	var neck := hips.lerp(head, 0.85)
+	var size := hips.distance_to(head)
+	var limbs := []
+	for sd in ["l", "r"]:
+		var hip: Vector3 = at.call("thigh_" + sd)
+		var knee: Vector3 = at.call("shin_" + sd)
+		var foot := knee + (knee - hip).normalized().lerp(Vector3.DOWN, 0.6).normalized() * hip.distance_to(knee)
+		limbs.append({"at": [hip, knee, foot, foot], "r": 0.13 * size, "leg": true})
+		if r.has("arm_" + sd) and r.has("fore_" + sd):
+			var sh: Vector3 = at.call("arm_" + sd)
+			var el: Vector3 = at.call("fore_" + sd)
+			var hand := el + (el - sh)
+			limbs.append({"at": [sh, el, hand, hand], "r": 0.1 * size, "leg": false})
+	return _frame(hips, neck, head, b.global_transform.basis.z.normalized(), limbs)
+
+
+## A body with no bones to go by: a person's proportions in the space it takes up.
+static func _of_box(b: Node3D) -> Dictionary:
+	var spec: Dictionary = b.spec
+	var size := float(spec.get("size", 1.0))
+	var feet := b.global_position - Vector3(0, float(spec.get("radius", 0.45)), 0)
+	var tall := 1.6 * size
+	var fwd := b.global_transform.basis.z.normalized()
+	var left := Vector3.UP.cross(fwd).normalized()
+	var limbs := []
+	for s in [-1.0, 1.0]:
+		var hip: Vector3 = feet + Vector3(0, 0.5 * tall, 0) + left * s * 0.06 * tall
+		var foot: Vector3 = feet + left * s * 0.07 * tall
+		limbs.append({"at": [hip, hip.lerp(foot, 0.5), foot, foot], "r": 0.05 * tall, "leg": true})
+	return _frame(feet + Vector3(0, 0.52 * tall, 0), feet + Vector3(0, 0.83 * tall, 0), feet + Vector3(0, 0.92 * tall, 0), fwd, limbs)
+
+
+# ---------------------------------------------------------------- a shot's way through
+
+static func _place(fr: Dictionary, p: Vector3) -> Vector3:
+	return (fr.hips as Vector3) + ((fr.left as Vector3) * p.x + (fr.up as Vector3) * p.y + (fr.front as Vector3) * p.z) * float(fr.long)
+
+
+## How near two lines come, and how far along the first: [distance, share].
+static func near(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> Array:
+	var q := Geometry3D.get_closest_points_between_segments(a, b, c, d)
+	return [q[0].distance_to(q[1]), a.distance_to(q[0]) / maxf(a.distance_to(b), 1e-5)]
+
+
+## What a shot meets on its way from `at` along `dir` for `deep` metres of flesh: {"organs": [names], "limb": its
+## place in the frame's limbs or -1, "bone": bool, "artery": bool, "head": bool}. wide: the half width of what it
+## tears (metres). tough: how thick a skull is against a person's.
+static func path(fr: Dictionary, plan: Dictionary, at: Vector3, dir: Vector3, deep: float, wide: float, tough := 1.0) -> Dictionary:
+	var out := {"organs": [], "limb": -1, "bone": false, "artery": false, "head": false}
+	var long := float(fr.long)
+	var to := at + dir * maxf(deep, 0.02)
+	var hit := func(n: String) -> void:
+		out.organs.append(n)
+		struck[n] = int(struck.get(n, 0)) + 1
+	# the head: past the skull is the brain
+	var hr := float(fr.head_r)
+	var hd: Array = near(at, at + dir * (deep + 0.5), fr.head, fr.head)
+	if hd[0] < hr * 1.05:
+		out.head = true
+		if plan.get("brain", false):
+			var need := 0.13 * tough + maxf(at.distance_to(fr.head) - hr * 1.4, 0.0) * 0.5
+			if hd[0] < hr * 0.85 and deep >= need:
+				hit.call("brain")
+				return out
+			hit.call("skull")
+		return out
+	# the throat, between the neck and the head
+	var th: Array = near(at, to, fr.neck, fr.head)
+	var tw := 0.13 * long
+	if th[0] < tw and (fr.neck as Vector3).distance_to(fr.head) > 0.02:
+		if plan.has("throat"):
+			hit.call(plan.throat)
+		for o in THROAT:
+			if (plan.has("only") and not o[0] in plan.only) or (o[0] == "windpipe" and not plan.get("breath", false)):
+				continue
+			var off: Vector3 = (fr.front as Vector3) * float(o[2]) * long
+			if near(at, to, fr.neck + off, (fr.head as Vector3) + off)[0] < float(o[1]) * long + wide:
+				hit.call(o[0])
+	# a limb, when the line passes nearer to one than to the trunk
+	var trunk: Array = near(at, to, fr.hips, fr.neck)
+	var best := 1.0
+	for i in fr.limbs.size():
+		var l: Dictionary = fr.limbs[i]
+		for j in 3:
+			var a: Vector3 = l.at[j]
+			var b: Vector3 = l.at[j + 1]
+			if a.distance_squared_to(b) < 1e-6:
+				continue
+			var nd: Array = near(at, to, a, b)
+			var r := float(l.r) * (1.0 if j == 0 else 0.75)
+			if nd[0] / (r * 1.25 + wide) < best and nd[0] / (r * 1.25) < trunk[0] / (0.24 * long):
+				best = nd[0] / (r * 1.25 + wide)
+				out.limb = i
+				out.bone = nd[0] < r * 0.24 + wide
+				# the artery runs down the inner side of the upper limb, and behind the joint
+				var way := (b - a).normalized()
+				var inner := (fr.hips as Vector3) - a if l.leg else (fr.neck as Vector3) - a
+				inner = (inner - way * inner.dot(way)).normalized() * r * 0.5
+				out.artery = j < 2 and near(at, to, a + inner, b + inner)[0] < r * 0.17 + wide
+	if out.limb >= 0:
+		limbs_hit += 1
+		return out
+	# the trunk's organs
+	for o in HUMAN:
+		if plan.has("only") and not o[0] in plan.only:
+			continue
+		if o[0] == "lung" and not plan.get("breath", false):
+			continue
+		var rad := float(o[3]) * (float(plan.get("lungs", 1.0)) if o[0] == "lung" else 1.0) * (1.6 if plan.get("yoke", false) or plan.get("cord", false) else 1.0)
+		if near(at, to, _place(fr, o[1]), _place(fr, o[2]))[0] < rad * long + wide:
+			hit.call(o[0])
+	if int(plan.get("hearts", 1)) > 1:
+		for o in MORE_HEARTS:
+			var p := _place(fr, o[0])
+			if near(at, to, p, p)[0] < float(o[1]) * long + wide:
+				hit.call("heart")
+	return out
+
+
+## A leg in a shot's way. Legs have no shapes of their own (SculptForm.hits), so a round passing close by a foe is
+## measured against them: {"collider", "position", "normal", "leg": true} of the nearest, as a ray's answer, or {}.
+static func leg_ray(foes: Array, from: Vector3, to: Vector3, but: Array) -> Dictionary:
+	var best := {}
+	var near_t := 2.0
+	for f in foes:
+		if not is_instance_valid(f) or f in but or not f.is_alive() or f.get("hidden") == true:
+			continue
+		var reach := 1.3 * float(f.spec.get("size", 1.0)) + 0.4
+		var c: Vector3 = f.global_position
+		if Geometry3D.get_closest_point_to_segment(c, from, to).distance_squared_to(c) > reach * reach:
+			continue
+		if plan_of(str(f.get("kind"))).get("limbless", false) or plan_of(str(f.get("kind"))).get("spark", false):
+			continue
+		for l in frame_of(f).limbs:
+			for j in 3:
+				var a: Vector3 = l.at[j]
+				var b: Vector3 = l.at[j + 1]
+				if a.distance_squared_to(b) < 1e-6:
+					continue
+				var nd := near(from, to, a, b)
+				if nd[0] < float(l.r) * (0.9 if j == 0 else 0.65) and nd[1] < near_t:
+					near_t = nd[1]
+					var p := from.lerp(to, nd[1])
+					best = {"collider": f, "position": p, "normal": (from - to).normalized(), "leg": true}
+	return best
+
+
+# ---------------------------------------------------------------- one body's wounds
+
+class Body:
+	var plan: Dictionary
+	var blood := 1.0
+	var air := 1.0
+	var bleeds: Array = []      ## [rate, seconds until it clots (0: never), tone, a limb's muscle only]
+	var lungs := 0
+	var windpipe := false
+	var hearts := 0
+	var limbs := {}             ## limb -> how much it is torn
+	var legs := 2               ## how many it stands on
+	var back := false           ## the lower spine: its legs are gone
+	var silent := false         ## the throat: no bile, no fire, no cry
+	var yoke := false
+	var out_t := 0.0            ## knocked out, for this long yet
+	var faint := false          ## down for want of blood or breath
+	var dead := false
+	var nerve := false          ## it died by its nerves
+	var tainted := false        ## the gut was opened
+	var tone := "dark"          ## what runs now
+	var hardy := false
+	var _leg_n := 0
+
+	func _init(kind: String) -> void:
+		plan = Anatomy.plan_of(kind)
+
+	func open(organ: String, k := 1.0, in_limb := false) -> void:
+		var o: Dictionary = Anatomy.ORGANS[organ]
+		var rate := float(o.bleed) * float(plan.get("blood", 1.0)) * k * (0.3 if hardy else 1.0)
+		if rate > 0.0:
+			bleeds.append([rate, float(o.get("clot", 0.0)), str(o.tone), in_limb])
+			if bleeds.size() > 12:   # many small ones are one
+				bleeds.sort_custom(func(a, b): return a[0] > b[0])
+				for i in range(10, -1, -1):
+					if bleeds[i][3] == bleeds[11][3] and bleeds[i][1] > 0.0:
+						bleeds[i][0] += bleeds[11][0]
+						break
+				bleeds.resize(11)
+			tone = str(bleeds.reduce(func(a, b): return b if b[0] > a[0] else a)[2])
+
+	func rate() -> float:
+		var r := 0.0
+		for b in bleeds:
+			r += b[0]
+		return r
+
+	## A shot's way (Anatomy.path) takes its toll. share: its harm, of the whole body's. wide_k: how much a load
+	## widens the wound. Returns true when only a limb was struck.
+	func take(p: Dictionary, share: float, wide_k: float, is_leg: Callable) -> bool:
+		if plan.get("spark", false):
+			dead = true
+			return false
+		if int(p.limb) >= 0:
+			var i := int(p.limb)
+			limbs[i] = float(limbs.get(i, 0.0)) + share * (2.2 if p.bone else 1.0)
+			if p.bone:
+				limbs[i] = maxf(limbs[i], Anatomy.LIMB_LAMED * (2.0 if share > 0.2 else 1.2))
+			if p.artery:
+				open("artery", wide_k)
+			else:
+				open("flesh", wide_k, true)
+			if plan.get("knots", false) and is_leg.call(i):
+				_leg_n = limbs.values().filter(func(v): return v >= Anatomy.LIMB_LAMED).size()
+				if _leg_n >= legs:
+					dead = true
+			return true
+		open("flesh", wide_k)
+		for o in p.organs:
+			match o:
+				"brain", "upper cord":
+					if plan.get("yoke", false):
+						yoke = true
+					elif hardy:
+						out_t = maxf(out_t, 2.0)
+					else:
+						dead = true
+						nerve = true
+				"skull":
+					out_t = maxf(out_t, 0.0 if hardy else randf_range(2.0, 6.0))
+				"cord":
+					if plan.get("cord", false):
+						dead = true
+					elif not hardy:
+						back = true
+				"heart":
+					if plan.get("ember", false):
+						dead = true
+					hearts += 1
+					if hearts >= int(plan.get("hearts", 1)):
+						open("heart")
+					else:
+						open("liver", wide_k)
+				"lung":
+					lungs += 1
+					open("lung", wide_k)
+				"windpipe":
+					windpipe = true
+					open("windpipe")
+				"sac", "gland", "bell":
+					silent = true
+					open("neck", 0.4)
+				"gut":
+					tainted = true
+					open("gut", wide_k)
+				_:
+					open(o, wide_k)
+		return false
+
+	## Time passes. running: a wound will not clot while it runs.
+	func tick(delta: float, running: bool) -> void:
+		var loss := 0.0
+		for i in range(bleeds.size() - 1, -1, -1):
+			var b: Array = bleeds[i]
+			if not b[3] or blood > Anatomy.LIMB_FLOOR:
+				loss += b[0]
+			if b[1] > 0.0:
+				b[1] -= delta * (0.4 if running else 1.0)
+				if b[1] <= 0.0:
+					bleeds.remove_at(i)
+		blood = maxf(0.0, blood - loss * delta)
+		if plan.get("breath", false) and (lungs > 0 or windpipe):
+			var going := float(Anatomy.ORGANS.lung.air) * minf(lungs, 2.0) + (float(Anatomy.ORGANS.windpipe.air) if windpipe else 0.0)
+			air = maxf(0.0, air - going * delta * (1.0 if running else 0.6) * (0.3 if hardy else 1.0))
+		out_t = maxf(0.0, out_t - delta)
+		faint = blood < Anatomy.DOWN_BLOOD or (plan.get("breath", false) and air < Anatomy.DOWN_AIR)
+		if blood < Anatomy.DEAD_BLOOD or (plan.get("breath", false) and air <= 0.0):
+			dead = true
+
+	## A foe that closes its wounds with what it takes (the Pale Deacon).
+	func mend(share: float) -> void:
+		if not bleeds.is_empty():
+			bleeds.pop_back()
+		blood = minf(1.0, blood + share * 0.4)
+		air = minf(1.0, air + share)
+
+	func wounded() -> bool:
+		return not bleeds.is_empty() or not limbs.is_empty() or back or blood < 1.0 or air < 1.0 or out_t > 0.0
+
+	func _limb(leg: bool, is_leg: Callable) -> float:
+		var worst := 0.0
+		for i in limbs:
+			if is_leg.call(i) == leg:
+				worst = maxf(worst, limbs[i])
+		return worst
+
+	## How a body carries it: [leg, back, arm, weak], each 0 to 1 (LesserSpeeb.wound_pose).
+	func pose(is_leg: Callable) -> Array:
+		var bad := 0
+		for i in limbs:
+			if is_leg.call(i) and limbs[i] >= Anatomy.LIMB_LAMED:
+				bad += 1
+		var lg := _limb(true, is_leg)
+		var ar := _limb(false, is_leg)
+		var weak := clampf((Anatomy.WILD_BLOOD - blood) / (Anatomy.WILD_BLOOD - Anatomy.DOWN_BLOOD), 0.0, 1.0)
+		if plan.get("breath", false):
+			weak = maxf(weak, clampf((0.9 - air) / 0.6, 0.0, 1.0))
+		return [snappedf(clampf(lg / Anatomy.LIMB_GONE, 0.0, 1.0) if lg >= Anatomy.LIMB_LAMED else 0.0, 0.1),
+			1.0 if back or (legs <= 2 and bad >= 2) else 0.0,
+			snappedf(clampf(ar / Anatomy.LIMB_GONE, 0.0, 1.0) if ar >= Anatomy.LIMB_LAMED else 0.0, 0.1), snappedf(weak, 0.1)]
+
+	## How fast it still goes, against a sound body.
+	func pace(ps: Array, is_leg: Callable) -> float:
+		if float(ps[1]) > 0.0:
+			return 0.22
+		var k := 1.0
+		if float(ps[0]) > 0.0:
+			if legs > 2:
+				var lost := 0.0
+				for i in limbs:
+					if is_leg.call(i):
+						lost += clampf(limbs[i] / Anatomy.LIMB_GONE, 0.0, 1.0)
+				k = maxf(0.25, 1.0 - lost / legs * 1.4)
+			else:
+				k = lerpf(0.65, 0.35, ps[0])
+		if blood < Anatomy.WEAK_BLOOD:
+			k *= 0.6
+		elif blood < Anatomy.WILD_BLOOD:
+			k *= 1.1
+		if plan.get("breath", false):
+			k *= lerpf(0.45, 1.0, clampf((air - 0.2) / 0.6, 0.0, 1.0))
+		return k
+
+
+# ---------------------------------------------------------------- what is seen
+
+## The colour of what runs, by the wound: base is what the kind bleeds (LesserSpeeb.BLOOD). Only red blood tells.
+static func colour(base: Color, tone: String) -> Color:
+	if base.r > 0.5 or base.g > base.r * 0.5:
+		return base   # ichor, embers, bile, tar
+	match tone:
+		"bright": return Color(0.5, 0.02, 0.015)
+		"froth": return Color(0.62, 0.16, 0.15)
+		"gut": return Color(0.2, 0.13, 0.03)
+	return Color(0.27, 0.012, 0.01)

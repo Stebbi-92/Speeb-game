@@ -23223,3 +23223,118 @@ func debug_rockets() -> void:
 	print("ROCKETS near=%s og_far=%s wave=%s dud=%s burst=%s picked=%s plain=%s gated=%s took=%s" % [near, far_og > 2.0 * far_tbg, wave,
 		dud, burst, picked, plain, at4 == [true, false] and at5, ",".join(took.map(func(t): return "%d/%d" % t))])
 	get_tree().quit()
+
+
+## (testing aid) one round into a foe held still, from `side` of it, at a point of its body, as the guns deal it.
+func _anat_shot(e: LesserSpeeb, at: Vector3, dir: Vector3, dmg := 20.0, deep := 0.65, pierce := 1.0) -> void:
+	LesserSpeeb.harm_pierce = pierce
+	LesserSpeeb.harm_ways = {e: [[at - dir * 0.35, dir, deep, dmg]]}
+	Arms.deal({e: dmg}, dir, "bullet", {})
+	LesserSpeeb.harm_ways = {}
+	LesserSpeeb.harm_pierce = 1.0
+
+
+## Testing aid: what is inside a foe (Anatomy). The brain drops it at once and limp; the heart leaves it some ten
+## seconds; both lungs fail it; the lower spine takes its legs; a limb struck again and again cripples it and never
+## kills it unless its artery is cut; no lesser foe has a bar, and a great one keeps its own.
+func debug_anatomy() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	combat_frozen = true
+	player.set_physics_process(false)
+	var at: Vector3 = _fall_spots().flat[1]
+	var make := func(k: String) -> LesserSpeeb:
+		var e := _fall_foe(k, at)
+		for i in 4:
+			await get_tree().physics_frame
+		e.plate = 0.0
+		e.velocity = Vector3.ZERO
+		return e
+	for k in ["unlit_gun", "hollow", "rusher", "elite", "brute", "colossus"]:
+		var e: LesserSpeeb = await make.call(k)
+		var fr := Anatomy.frame_of(e)
+		var legs: int = fr.limbs.filter(func(l): return l.leg).size()
+		print("ANATFRAME %s long=%.2f head=%.2f legs=%d limbs=%d up=%.2f bar=%s" % [k, fr.long, (fr.head as Vector3).distance_to(fr.neck), legs, fr.limbs.size(), (fr.up as Vector3).y, e._bar != null])
+		e.free()
+	var side := func(e: LesserSpeeb) -> Array:
+		var fr := Anatomy.frame_of(e)
+		return [fr, -(fr.front as Vector3)]
+	# the brain
+	var a: LesserSpeeb = await make.call("unlit_gun")
+	var s: Array = side.call(a)
+	_anat_shot(a, s[0].head, s[1])
+	print("ANAT brain dead=%s nerve=%s" % [not a.is_alive(), a.cns_drop])
+	# the heart: from the front, a body that stands
+	var b: LesserSpeeb = await make.call("unlit_gun")
+	s = side.call(b)
+	_anat_shot(b, Anatomy._place(s[0], Vector3(.1, .7, .05)), s[1], 5.0)
+	var alive_at_once := b.is_alive()
+	var t := 0.0
+	var fell := -1.0
+	while t < 40.0 and is_instance_valid(b) and b.is_alive():
+		b._wounds_tick(0.1)
+		t += 0.1
+		if fell < 0.0 and b._fainted:
+			fell = t
+	print("ANAT heart acts=%s down=%.1f dead=%.1f" % [alive_at_once, fell, t])
+	# a limb, twenty times over: the bone, and never the artery
+	var c: LesserSpeeb = await make.call("unlit_gun")
+	s = side.call(c)
+	var li: int = 0
+	var l: Dictionary = s[0].limbs[li]
+	var out: Vector3 = ((l.at[1] as Vector3) - (s[0].hips as Vector3)).slide(s[0].up).normalized()
+	for i in 20:
+		_anat_shot(c, (l.at[1] as Vector3).lerp(l.at[2], 0.5) + out * float(l.r) * 0.2, s[1], 20.0)
+	var bled := c.body.bleeds.any(func(x): return x[1] == 0.0)
+	var slow := c._pace_k
+	for i in 1200:
+		if is_instance_valid(c) and c.is_alive():
+			c._wounds_tick(0.1)
+	print("ANAT limb alive=%s hp=%.2f slow=%.2f artery=%s blood=%.2f" % [is_instance_valid(c) and c.is_alive(), c.hp / c.max_hp if is_instance_valid(c) else 0.0, slow, bled, c.body.blood if is_instance_valid(c) else 0.0])
+	# the lower spine, and the lungs
+	var d: LesserSpeeb = await make.call("unlit_gun")
+	s = side.call(d)
+	_anat_shot(d, Anatomy._place(s[0], Vector3(0, .1, -.14)), s[1], 5.0)
+	print("ANAT spine alive=%s back=%s pace=%.2f" % [d.is_alive(), d.body.back, d._pace_k])
+	var f: LesserSpeeb = await make.call("unlit_gun")
+	s = side.call(f)
+	var lft: Vector3 = s[0].left
+	_anat_shot(f, Anatomy._place(s[0], Vector3(.3, .82, -.0)), -lft, 5.0, 0.9)
+	print("ANAT lungs n=%d" % f.body.lungs)
+	# hollow points stop short of what lies deep in a big body; piercing rounds reach it
+	var n := {}
+	for p in [0.5, 1.0, 2.0]:
+		n[p] = Arms.load_depth(p)
+	print("ANAT loads hollow=%.1f ball=%.1f piercing=%.1f" % [n[0.5], n[1.0], n[2.0]])
+	# a leg in the way of a ray
+	var g: LesserSpeeb = await make.call("unlit_gun")
+	s = side.call(g)
+	var knee: Vector3 = s[0].limbs[0].at[1]
+	var way: Vector3 = s[1]
+	var lr := Anatomy.leg_ray([g], knee - way * 4.0, knee + way * 2.0, [])
+	var miss := Anatomy.leg_ray([g], knee - way * 4.0 + lft * 3.0, knee + way * 2.0 + lft * 3.0, [])
+	print("ANAT legray hit=%s miss=%s" % [not lr.is_empty(), miss.is_empty()])
+	var t0 := Time.get_ticks_usec()
+	for i in 200:
+		Anatomy.leg_ray([g], knee - way * 4.0, knee + way * 2.0, [])
+	print("ANAT us_leg=%d" % ((Time.get_ticks_usec() - t0) / 200))
+	# a hunted beast: a clean kill, a gut shot, and a wounded one that runs
+	for k in ["goat", "hare", "tusker", "wild_horse"]:
+		var bs: WBeast = _w_beast(9000 + randi() % 900, k, at + Vector3(6, 0.1, 0))
+		for i in 3:
+			await get_tree().physics_frame
+		var bf := Anatomy.frame_of(bs)
+		var lf: Vector3 = bf.left
+		LesserSpeeb.harm_ways = {bs: [[Anatomy._place(bf, Vector3(0, .7, .05)) + lf * 1.0, -lf, 1.9, 4.0]]}
+		bs.hurt(4.0, -lf)
+		LesserSpeeb.harm_ways = {}
+		var ran := 0.0
+		while is_instance_valid(bs) and bs.is_alive() and ran < 120.0:
+			bs._wounds_tick(0.1, 5.0)
+			ran += 0.1
+		print("ANATBEAST %s long=%.2f up=%.2f legs=%d clean=%s fell_after=%.0f bleeds=%s" % [k, bf.long, (bf.up as Vector3).y, bf.limbs.size(), bs.clean, ran, bs.body.bleeds.size()])
+	# told to a friend's machine and back
+	var w := LesserSpeeb.ways_from(g, LesserSpeeb.ways_to(g, [[knee, way, 0.6, 12.0]]))
+	print("ANAT wire same=%s" % [w.size() == 1 and (w[0][0] as Vector3).distance_to(knee) < 0.01 and (w[0][1] as Vector3).dot(way) > 0.999])
+	get_tree().quit()

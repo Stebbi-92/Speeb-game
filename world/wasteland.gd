@@ -5129,7 +5129,7 @@ func _beast_tick(delta: float) -> void:
 		for id in beasts:
 			var b: WBeast = beasts[id]
 			if is_instance_valid(b) and b.is_alive():
-				batch.append([id, b.kind, b.global_position, b.rotation.y])
+				batch.append([id, b.kind, b.global_position, b.rotation.y] + ([b._told] if not b._told.is_empty() else []))
 		shared("_w_beasts", [batch])
 	_beast_t -= delta
 	if _beast_t > 0.0:
@@ -5264,6 +5264,8 @@ func _w_beasts(batch: Array) -> void:
 	for e in batch:
 		var b := _w_beast(int(e[0]), str(e[1]), e[2])
 		b.net_set(e[2], float(e[3]))
+		if e.size() > 4 and e[4] is Array:
+			b.net_told(e[4])
 
 
 func _w_beast_gone(id: int) -> void:
@@ -5273,9 +5275,9 @@ func _w_beast_gone(id: int) -> void:
 		beasts.erase(id)
 
 
-func _rq_beast_hit(id: int, amount: float, by: int) -> void:
+func _rq_beast_hit(id: int, amount: float, by: int, ways := PackedFloat32Array(), pierce := 1.0) -> void:
 	if Net.authority() and beasts.has(id) and is_instance_valid(beasts[id]):
-		beasts[id].take(amount, by)
+		beasts[id].take(amount, by, LesserSpeeb.ways_from(beasts[id], ways), clampf(pierce, 0.0, 3.0))
 
 
 ## The host has a beast fall: everyone sees it drop, and what can be taken from it lies by the body.
@@ -5283,12 +5285,16 @@ func beast_died(b: WBeast, by: int) -> void:
 	var items: Array = []
 	for d in b.spec.drops:
 		var n := randi_range(int(d[1]), int(d[2]))
+		if b.clean and str(d[0]) in ["raw_meat", "hide"]:
+			n = int(d[2])   # a clean kill: all there is to have
+		if b.body and b.body.tainted and str(d[0]) == "raw_meat":
+			n = maxi(0, n - maxi(1, int(ceil(n * 0.5))))   # the gut was opened: half the meat is spoiled
 		if n > 0:
 			items.append([d[0], n])
 	if b.kind == "tusker" and settlers and settlers.favour_open("hunter"):
 		items.append(["tusk", 1])   # the hunter's favour (WQuests.FAVOURS)
 	if LesserSpeeb.harm_head and LesserSpeeb.harm_kind in ["bullet", "shot"]:
-		b.cns_drop = true   # (stands in until the anatomy sets it)
+		b.cns_drop = true
 	shared("_w_beast_die", [b.id, b.global_position] + ([true] if b.cns_drop else []))
 	_rq_satchel(by, b.global_position + Vector3(0, 0.3, 0), items, false)
 
