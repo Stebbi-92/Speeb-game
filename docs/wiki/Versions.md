@@ -2,12 +2,15 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## Next version
+
+- **The brain is a place in the head:** it fills the skull from the brow up, and only a hit there kills at once. The face, jaw and throat below it do not. The great arteries of the neck and spine leave a foe reeling, down within seconds and bleeding to death. The upper spine drops it alive and helpless.
+
 ## 0.48.0 (flesh and blood)
 
 - **Updates:** in-game updates work again on Godot 4.6. The game is installed as it updates (the program, `Brelm.pck` beside it, the parts in `parts/`); a copy on 0.42 to 0.47 takes the whole game once to come onto it.
 - **Hearing:** loud guns tire your ears bit by bit instead of ringing them after a few shots: the highs go dull first, and ringing waits for a lull. Balanced, Gentle or Full realism in Options, and the tone can be turned off alone.
 - **Wounds, not health numbers, for foes and beasts:** a brain, spine, heart, lung, throat, liver, gut or leg hit each does what it would. Shots to an arm or a leg that miss the artery cripple and never kill. Hurt foes limp, weaken, faint, bleed out or fight on. No health bars but the great ones'. An unburst rocket crushes instead of bursting.
-- **The brain is a place in the head:** it fills the skull from the brow up, and only a hit there kills at once. The face, jaw and throat below it do not. The great arteries of the neck and spine leave a foe reeling, down within seconds and bleeding to death. The upper spine drops it alive and helpless.
 - **Hunting:** beasts have the same organs. A clean kill gives the most meat and hide, a gut shot spoils meat, and a wounded beast runs and leaves a trail.
 - **Head shots** drop a body limp, at the speed of a fall. **Blood** stains the ground, walls and things; tar and bile lie in the ground.
 - **Your own wounds:** bleeds, breaks, chest and head wounds, treated with one key from kit or pack, by you or faster by a friend. "Simple wounds" in Options leaves them out.
