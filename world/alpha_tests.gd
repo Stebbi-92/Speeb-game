@@ -1725,7 +1725,9 @@ func alpha_techniques() -> void:
 		wpn._string = 0
 		wpn.shells = 10
 		var y0: float = w.player.yaw
+		Arms.no_flinch = true   # the gun's fixed pattern, not the buck in green hands (0.45)
 		wpn._try_fire()
+		Arms.no_flinch = false
 		return w.player.yaw - y0), 0.5)
 	near.call("rocket_steady", share.call("rocket", 2, func(): return wpn.sway_amp(false)), 0.6)
 	near.call("sniper_breath", share.call("sniper", 2, func():

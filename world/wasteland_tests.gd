@@ -21292,6 +21292,40 @@ func debug_marksman() -> void:
 		kn[lv] = w.pos_k("long") / stand
 		player.crouch_k = 0.0
 		gk[lv] = Marksman.grip(lv, "hand")
+	# A full-auto string of 15 from the shoulder, standing, with no hand on the mouse: run once with the kick's
+	# randomness off (what a perfect pull-down could cancel) and once with it on. What is left between them, with
+	# the cone, is the miss no mouse can take back, in mrad: a green hand's is wide, a master's small
+	var wild := {}
+	for lv in [0, 20]:
+		var paths := []
+		for steady_run in [true, false]:
+			w = await hold.call("machine_gun", lv)
+			arms["fmode"] = {"machine_gun": "auto"}
+			w._aim = 1.0
+			w.shells = 99
+			w._rec = Vector2.ZERO
+			Arms.no_flinch = steady_run
+			seed(7)
+			player.yaw = 0.0
+			player.pitch = 0.0
+			var pts := []
+			for k in 15:
+				var cone: float = w.shot_cone() if k > 0 else 0.0
+				pts.append([player.yaw, player.pitch, cone])
+				w._cool = 0.0
+				w._try_fire()
+				w._recover(0.095, 1.0)
+			paths.append(pts)
+		Arms.no_flinch = false
+		var sum := 0.0
+		for k in 15:
+			var dy: float = paths[1][k][0] - paths[0][k][0]
+			var dp: float = paths[1][k][1] - paths[0][k][1]
+			var cn: float = paths[1][k][2]
+			sum += dy * dy + dp * dp + 2.0 * cn * cn
+		wild[lv] = sqrt(sum / 15.0) * 1000.0
+	arms["fmode"] = {}
+	print("MARKSMAN wild_green=%.1f wild_master=%.1f green_100yd=%d%%" % [wild[0], wild[20], int(100.0 * Marksman.hit_chance(wild[0] / sqrt(2.0), 91.0, 0.15))])
 	print("MARKSMAN auto=%.2f/%.2f burst=%.2f semi=%.2f kneel_green=%.2f kneel_pro=%.2f grip=%.2f/%.2f" % [scat.auto0, scat.auto20,
 		scat.burst0, scat.semi0, kn[0], kn[20], gk[0], gk[20]])
 	print("MARKSMAN ladder=%.1f hands=%.2f mg=%.2f pistol=%.2f mg100=%d pistol100=%d pistol7=%d" % [ladder, hands, mg, ps,
