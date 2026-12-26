@@ -2571,6 +2571,10 @@ func _page_sound() -> void:
 	for k in [["Guns", "Guns and blows"], ["Creatures", "Creatures"], ["World", "The world (wind, towns, footsteps)"], ["Voices", "People's voices"], ["Interface", "Menus and bells"], ["Music", "Music"]]:
 		var bus: String = k[0]
 		_slider(k[1], 0.0, 1.0, 0.01, float(Game.bus_vol[bus]), func(x): Game.bus_vol[bus] = x; Game.apply_volume(); Game.save(), "%d%%", 100.0)
+	_section("What you hear it through")
+	_choice("Audio profile", AudioProfiles.LIST.map(func(p): return p.name), Game.audio_profile, func(i): Game.audio_profile = i; Game.apply_volume(); Game.save())
+	for p in AudioProfiles.LIST:
+		_note_line("%s: %s" % [str(p.name).replace(" (default)", ""), p.text])
 	_section("Voice")
 	_toggle("Brelm speaks over the fallen", Game.voice_lines, func(on): Game.voice_lines = on; Game.save())
 	_toggle("People speak aloud (off: the old murmur)", Game.spoken_voices, func(on): Game.spoken_voices = on; Game.save())
