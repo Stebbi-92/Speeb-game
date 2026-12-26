@@ -200,7 +200,7 @@ func _on_meet(m: Dictionary) -> void:
 		if id <= 0:
 			return
 		if t == "offer":
-			_host_offer(id, str(m.get("sdp", "")))
+			_host_offer(id, str(m.get("sdp", "")), str(m.get("ip", "")))
 		elif t == "cand" and _links.has(id):
 			_links[id].pc.add_ice_candidate(str(m.get("m", "")), int(m.get("i", 0)), str(m.get("n", "")))
 		elif t == "bye" and _links.has(id) and not _links[id].open:
@@ -239,7 +239,7 @@ func _new_pc(to: int) -> WebRTCPeerConnection:
 	return pc
 
 
-func _host_offer(id: int, sdp: String) -> void:
+func _host_offer(id: int, sdp: String, ip := "") -> void:
 	if _links.has(id) or _links.size() >= 16 or sdp == "":
 		return
 	var pc := _new_pc(id)
@@ -250,7 +250,7 @@ func _host_offer(id: int, sdp: String) -> void:
 		pc.close()
 		return
 	ch.write_mode = WebRTCDataChannel.WRITE_MODE_BINARY
-	_links[id] = {"pc": pc, "ch": ch, "udp": null, "t": 0.0, "open": false}
+	_links[id] = {"pc": pc, "ch": ch, "udp": null, "t": 0.0, "open": false, "ip": ip.left(64)}
 	pc.set_remote_description("offer", sdp)   # the answer is made at once, and sent by _new_pc
 	_say("A pilgrim is coming in by the meeting place.")
 
@@ -359,6 +359,16 @@ func _pump() -> void:
 			bytes_down += p.size()
 			if _dest_port != 0:
 				_udp.put_packet(p)
+
+
+## Host: the address the meeting place saw for the pilgrim whose link speaks to the host's ENet from this
+## port of this machine ("" if none is known). So a ban holds for one who comes in by a link.
+func address_for_port(p: int) -> String:
+	for id in _links:
+		var l: Dictionary = _links[id]
+		if l.udp != null and l.udp.get_local_port() == p:
+			return str(l.get("ip", ""))
+	return ""
 
 
 ## Testing aid: how many links a host holds open.
