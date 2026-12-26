@@ -6140,18 +6140,19 @@ func debug_ballistics() -> void:
 	var by_round: float = hb0 - foes[1].hp
 	LesserSpeeb.harm_kind = ""
 	out.append("blade=%.1f round=%.1f" % [by_blade, by_round])
-	# A pistol round strikes the breaker; a buckshot pellet (about 0.4 m of flesh) stays in its trunk
+	# A buckshot pellet (about 0.4 m of flesh) stays in the breaker's trunk; a pistol round strikes it (measured first,
+	# as it stands: struck, it bends about its wound)
 	var bo: Vector3 = brute.global_position + Vector3(0, 1.0, 0) - fw * 40.0
 	var hb: float = brute.hp
-	_shoot_test("pistol", bo, fw)
-	for i in 30:
-		await get_tree().physics_frame
 	var space := get_world_3d().direct_space_state
 	var rq := PhysicsRayQueryParameters3D.create(bo, bo + fw * 60.0, 2 | SculptForm.HIT_LAYER)
 	var rh := space.intersect_ray(rq)
 	var struck = SculptForm.foe_of(rh.collider) if not rh.is_empty() else null
 	var thick: float = float(Arms.through_body(space, rh.position, fw, 5.0, struck).get("thick", -1.0)) if not rh.is_empty() else -1.0
 	var pellet: bool = not rh.is_empty() and Arms.through_body(space, rh.position, fw, Calibres.flesh_m("shotgun", Calibres.speed("shotgun")), struck).is_empty()
+	_shoot_test("pistol", bo, fw)
+	for i in 30:
+		await get_tree().physics_frame
 	out.append("brute_hit=%s pellet_kept=%s trunk=%.2f" % [brute.hp < hb, pellet, thick])
 	print("BALLISTICS " + " ".join(out))
 	get_tree().quit()
