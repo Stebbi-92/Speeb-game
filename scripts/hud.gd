@@ -2547,7 +2547,8 @@ func _requality() -> void:
 
 func _page_controls() -> void:
 	_section("Mouse")
-	_slider("Mouse sensitivity", 0.0005, 0.006, 0.0001, Game.sensitivity, func(x): Game.sensitivity = x; _save_soon(), "")
+	_slider("Mouse sensitivity", 0.0005, 0.006, 0.0001, Game.sensitivity, func(x): Game.sensitivity = x; _save_soon(), "", 1.0,
+		func(x): return "%d" % roundi(1.0 + (x - 0.0005) / 0.0055 * 19.0))   # shown 1 to 20 (Stefan, 26 December), kept as before
 	_slider("Aiming and scope sensitivity", 0.2, 2.0, 0.05, Game.aim_sens, func(x): Game.aim_sens = x; _save_soon(), "%d%%", 100.0)
 	_toggle("Invert mouse up and down", Game.invert_y, func(on): Game.invert_y = on; Game.save())
 	_section("Controller")
@@ -2797,7 +2798,7 @@ func _toggle(text: String, on: bool, cb: Callable) -> void:
 	_row(text).add_child(c)
 
 
-func _slider(text: String, lo: float, hi: float, step: float, value: float, cb: Callable, fmt := "", mul := 1.0) -> void:
+func _slider(text: String, lo: float, hi: float, step: float, value: float, cb: Callable, fmt := "", mul := 1.0, shown_as := Callable()) -> void:
 	var h := _row(text)
 	var s := HSlider.new()
 	s.min_value = lo
@@ -2820,7 +2821,7 @@ func _slider(text: String, lo: float, hi: float, step: float, value: float, cb: 
 	var v := _label("", 18, DIM, HORIZONTAL_ALIGNMENT_LEFT)
 	h.add_child(v)
 	var show := func(x):
-		v.text = fmt % (x * mul) if fmt != "" else ""
+		v.text = str(shown_as.call(x)) if shown_as.is_valid() else (fmt % (x * mul) if fmt != "" else "")
 	show.call(value)
 	s.value_changed.connect(func(x):
 		show.call(x)

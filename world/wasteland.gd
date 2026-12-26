@@ -1522,6 +1522,27 @@ func _fade_far(n: Node, dist: float) -> void:
 		_fade_far(c, dist)
 
 
+## The small lamps (reach under 12 m) that were made with no fade go out past LAMP_FADE m, so the GPU does not light
+## and shade every house lamp and camp fire in view at any distance; a town still glows from well off (Stefan's call,
+## 26 December: 250 m). Lamps that already fade, and the big lights (beacons, lighthouses), are left as they are.
+const LAMP_FADE := 250.0
+
+static func fade_far_lamps(root: Node) -> int:
+	var n := 0
+	for l in root.find_children("*", "Light3D", true, false):
+		if l is DirectionalLight3D or (l as Light3D).distance_fade_enabled:
+			continue
+		var reach: float = l.omni_range if l is OmniLight3D else (l.spot_range if l is SpotLight3D else 99.0)
+		if reach >= 12.0:
+			continue
+		var fl := l as Light3D
+		fl.distance_fade_enabled = true
+		fl.distance_fade_begin = LAMP_FADE
+		fl.distance_fade_length = 30.0
+		n += 1
+	return n
+
+
 ## A point in the far reaches: beyond the old rim, inside the new one.
 static func far_point(r: RandomNumberGenerator, inner := 1010.0, outer := 1860.0) -> Vector2:
 	while true:
@@ -11854,6 +11875,8 @@ func _world_ready() -> void:
 		WPerf.stage("world ready")
 	WEars.of(self)   # what is worn over the ears dulls the world from the start, not from the first shot
 	_clear_crates_soon()
+	if not Net.dedicated:
+		fade_far_lamps(self)
 	if not Net.dedicated:
 		# Wandering foes' and beasts' models read in the background now, not on the frame the first one appears
 		FoeBody.prefetch_all()

@@ -584,7 +584,14 @@ func _input(e: InputEvent) -> void:
 	if not (e is InputEventKey or e is InputEventMouseButton or e is InputEventJoypadButton) or w.player == null:
 		return
 	if e is InputEventJoypadButton and _panel != null and e.pressed:
-		# With a screen open the pad moves through it; B closes it
+		# With a screen open the pad moves through it; B closes it; on the map, Y marks (or unmarks) its middle
+		if e.button_index == JOY_BUTTON_Y and _panel_name == "map" and is_instance_valid(_map_canvas):
+			var mid := Vector2(MAP_VIEW, MAP_VIEW) * 0.5
+			w.toggle_mark(_map_world(mid), 12.0 / (MAP_VIEW * _map_zoom) * WIsles.MAP_HALF * 2.0)
+			w.sfx("tick", -6)
+			_map_draw.queue_redraw()
+			accept_event()
+			return
 		if e.button_index == JOY_BUTTON_B:
 			if not talk_back():
 				close_all()
@@ -4701,7 +4708,7 @@ func _draw_map() -> void:
 	if Net.online:
 		side.add_child(_label("○   a friend not heard from lately, where last seen", 16, DIM))
 	side.add_child(_gap(6))
-	side.add_child(_wrap("Scroll to zoom, drag to move. The walking keys move it too, and + and - zoom; on a pad, the left stick and the triggers. Right click marks a spot for everyone, on the map and the compass. Right click a mark to take it away.", 16, PALE, 330))
+	side.add_child(_wrap("Scroll to zoom, drag to move. The walking keys move it too, and + and - zoom; on a pad, the left stick and the triggers. Right click marks a spot for everyone, on the map and the compass (Y on a pad marks the middle). Right click a mark, or Y over it, takes it away.", 16, PALE, 330))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.add_child(_chip("Find me", false, func(): _map_center_on(w.player.global_position)))
@@ -6684,6 +6691,14 @@ class MapFrame extends Control:
 		draw_line(a + Vector2(len, -5), a + Vector2(len, 5), Color(gold, 0.9), 2.0)
 		var t := ("%d km" % int(m / 1000.0)) if m >= 1000.0 else ("%d m" % int(m))
 		draw_string(font, a + Vector2(0, -8), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(gold, 0.95))
+		if Game.using_pad:
+			# Where Y marks: a small cross in the middle
+			var c := size * 0.5
+			for d in [Vector2(1, 0), Vector2(0, 1)]:
+				draw_line(c - d * 9.0, c - d * 3.0, Color(0, 0, 0, 0.6), 3.0)
+				draw_line(c + d * 3.0, c + d * 9.0, Color(0, 0, 0, 0.6), 3.0)
+				draw_line(c - d * 9.0, c - d * 3.0, Color(gold, 0.95), 1.5)
+				draw_line(c + d * 3.0, c + d * 9.0, Color(gold, 0.95), 1.5)
 
 
 class MapDraw extends Control:
