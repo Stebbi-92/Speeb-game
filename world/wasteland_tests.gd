@@ -13719,26 +13719,68 @@ func debug_worldname() -> void:
 	get_tree().quit()
 
 
-## Testing aid: tar pools lie along the ground they sit on: every edge within a hand of the ground.
+## Testing aid: tar pools lie along the ground they sit on: every edge within a hand of it, and every point the
+## tar is laid on is the ground itself (so are the points between: it is laid on the ground's own triangles).
 func debug_tarpools() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	var worst := 0.0
 	var bad := 0
-	if true:
-		if true:
-			for t: Transform3D in _tar_at:
-				var g := 0.0
-				for k in 8:
-					var a := TAU * k / 8.0
-					var p: Vector3 = t * Vector3(cos(a), 0, sin(a))
-					g = maxf(g, absf(p.y - terrain.height_at(p.x, p.z)))
-				if g > 0.35:
-					bad += 1
-					if bad < 4:
-						print("TARPOOLS off at ", t.origin, " gap ", snappedf(g, 0.01), " ground ", snappedf(terrain.height_at(t.origin.x, t.origin.z), 0.01))
-				worst = maxf(worst, g)
+	for t: Transform3D in _tar_at:
+		var g := 0.0
+		for k in 8:
+			var a := TAU * k / 8.0
+			var p: Vector3 = t * Vector3(cos(a), 0, sin(a))
+			g = maxf(g, absf(p.y - terrain.height_at(p.x, p.z)))
+		if g > 0.35:
+			bad += 1
+			if bad < 4:
+				print("TARPOOLS off at ", t.origin, " gap ", snappedf(g, 0.01), " ground ", snappedf(terrain.height_at(t.origin.x, t.origin.z), 0.01))
+		worst = maxf(worst, g)
+	var lifted := 0.0
+	for p in _tar_ground:
+		lifted = maxf(lifted, absf(p.y - terrain.height_at(p.x, p.z)))
 	print("TARPOOLS n=%d bad=%d worst_gap=%.2f ok=%s" % [_tar_pools, bad, worst, _tar_pools > 50 and bad == 0])
+	print("TARGROUND cells=%d lifted=%.2f ok=%s" % [_tar_ground.size() / 4, lifted, _tar_ground.size() / 4 >= _tar_pools and lifted < 0.01])
+	get_tree().quit()
+
+
+## Testing aid: a gob of bile burns whoever stands within its round, no further, for as long as it always did, and
+## its look lies there with it and dries up after; a gob of tar leaves its splash.
+func debug_bile() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	for e in enemies.duplicate():
+		if is_instance_valid(e):
+			e.queue_free()
+	player.set_physics_process(false)
+	var harms := []
+	for off in [0.0, LesserSpeeb.BilePool.RADIUS - 0.1, LesserSpeeb.BilePool.RADIUS + 0.1]:
+		player.health = player.max_health
+		var pool := LesserSpeeb.BilePool.new()
+		pool.level = self
+		add_child(pool)
+		pool.global_position = player.global_position + Vector3(off, 0.3, 0)
+		var n := 0
+		var had: float = player.health
+		var t0 := Time.get_ticks_msec()
+		while is_instance_valid(pool):
+			await get_tree().process_frame
+			if player.health < had - 1.0:
+				n += 1
+			player.health = player.max_health
+			had = player.health
+		harms.append([n, (Time.get_ticks_msec() - t0) / 1000.0])
+	var looks := get_children().filter(func(c): return c is BileSplash)
+	var laid0: int = Stain.counts(self).laid
+	var b := LesserSpeeb.Bolt.new()
+	b.level = self
+	b.look = "tar"
+	b.velocity = Vector3(0, -12, 0)
+	add_child(b)
+	b.global_position = player.global_position + Vector3(4, 1.5, 0)
+	await get_tree().create_timer(1.0).timeout
+	print("BILE inside=%d edge=%d outside=%d secs=%.1f looks=%d tar=%d" % [harms[0][0], harms[1][0], harms[2][0], harms[0][1], looks.size(), int(Stain.counts(self).laid) - laid0])
 	get_tree().quit()
 
 

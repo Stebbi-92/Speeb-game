@@ -3052,25 +3052,9 @@ func exit_spray(at: Vector3, d: Vector3, v: float) -> void:
 			_splat(hit.position, hit.normal, d, c, lerpf(0.8, 1.5, k))
 
 
-## A stain laid on a surface (normal n), its throw running along `way`; it dries and fades after a while.
+## A stain laid on a surface (normal n), its throw running along `way`; it dries and fades after a while (Stain).
 func _splat(pos: Vector3, n: Vector3, way: Vector3, c: Color, size: float) -> void:
-	var dec := Decal.new()
-	dec.texture_albedo = _blood_tex("splat_%d" % (randi() % 4 + 1))
-	dec.modulate = Color(c, 0.95)
-	dec.size = Vector3(size, 0.6, size * 1.25)
-	dec.normal_fade = 0.6
-	dec.upper_fade = 0.3
-	dec.lower_fade = 0.3
-	dec.cull_mask = 1
-	level.add_child(dec)
-	# The decal projects down its -Y; its picture's "up" (the throw) is its -Z
-	var y := n.normalized()
-	var fwd := -way.slide(y).normalized() if way.slide(y).length() > 0.01 else y.cross(Vector3.RIGHT).normalized()
-	dec.global_transform = Transform3D(Basis(y.cross(fwd).normalized(), y, fwd), pos + y * 0.05)
-	var tw := dec.create_tween()
-	tw.tween_interval(40.0)
-	tw.tween_property(dec, "modulate", Color(c.darkened(0.4), 0.0), 8.0)
-	tw.tween_callback(dec.queue_free)
+	Stain.lay(level, pos, n, way, c, size)
 
 
 static var _blood_tx := {}
@@ -4556,6 +4540,8 @@ class Bolt extends Area3D:
 				(b as Player).tar_t = TAR_HOLD
 				if level.hud:
 					level.hud.notify("Tar holds your feet.")
+		if look == "tar":
+			Stain.tar(level, global_position, velocity, 1.1)
 		if look == "bile":
 			# It burns a while where it lands
 			var pool := BilePool.new()
@@ -4571,31 +4557,15 @@ class BilePool extends Node3D:
 	const LAST := 5.0
 	const HARM := 4.0   ## each half second stood in it
 	var level: Level
-	var _t := 0.0
+	var _t := 0.0       ## its age (its look, BileSplash, goes by it)
 	var _tick := 0.0
-	var _mat: StandardMaterial3D
-
 	func _ready() -> void:
-		var mi := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = RADIUS
-		cm.bottom_radius = RADIUS
-		cm.height = 0.04
-		cm.radial_segments = 20
-		mi.mesh = cm
-		_mat = StandardMaterial3D.new()
-		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_mat.albedo_color = Color(0.6, 0.72, 0.1, 0.55)
-		mi.material_override = _mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
 		if level:
 			level.sfx("hiss", -8, global_position)
+			BileSplash.make.call_deferred(level, self, RADIUS, LAST)   # (once it has been put where it fell)
 
 	func _process(delta: float) -> void:
 		_t += delta * level.enemy_time
-		_mat.albedo_color.a = 0.55 * (1.0 - smoothstep(LAST * 0.7, LAST, _t))
 		if _t >= LAST:
 			queue_free()
 			return
