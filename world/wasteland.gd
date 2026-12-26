@@ -8168,7 +8168,8 @@ func _tree_take(key: String, i: int, out: Array) -> void:
 
 
 var _tar_pools := 0
-var _tar_at: Array = []   ## where each tar pool lies (read back by a check; a headless multimesh keeps none)
+var _tar_at: Array = []   ## where each tar pool lies (rares keep off them, and a check reads them)
+var _tar_ground := PackedVector3Array()   ## the points of the ground the tar is laid on (for the check)
 
 
 ## Small stones and dry scrub, for the look of the land only.
@@ -8187,18 +8188,7 @@ func _scatter_decor() -> void:
 	specs[1][0].bottom_radius = 0.04
 	specs[1][0].height = 1.0
 	specs[1][0].radial_segments = 3
-	var tar := StandardMaterial3D.new()
-	tar.albedo_color = Color(0.03, 0.025, 0.02)
-	tar.metallic = 0.6
-	tar.roughness = 0.08
-	var pools := MultiMesh.new()
-	pools.transform_format = MultiMesh.TRANSFORM_3D
-	var disc := CylinderMesh.new()
-	disc.top_radius = 1.0
-	disc.bottom_radius = 1.0
-	disc.height = 0.05
-	disc.radial_segments = 14
-	pools.mesh = disc
+	var tar: Array = []
 	# Tar lies only where the ground is near level, and lies along it: none left floating flat over a slope
 	var spots: Array = []
 	for i in 6000:
@@ -8229,18 +8219,13 @@ func _scatter_decor() -> void:
 		if gap > 0.3:
 			continue   # the ground bends under it: its rim would hang in the air or sink
 		spots.append(t)
+		tar.append(WLiquid.spot(Vector2(x, z), sc, turn, thin))
 		if spots.size() >= 900:
 			break
-	pools.instance_count = spots.size()
-	for i in spots.size():
-		pools.set_instance_transform(i, spots[i])
 	_tar_pools = spots.size()
 	_tar_at = spots
-	var pmi := MultiMeshInstance3D.new()
-	pmi.multimesh = pools
-	pmi.material_override = tar
-	pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(pmi)
+	_tar_ground = WLiquid.lay(self, terrain, tar, WLiquid.tar_mat())
+	Stain.of(self)   # the stains' pictures are made ready now, not at the first blow
 	for sp in specs:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
