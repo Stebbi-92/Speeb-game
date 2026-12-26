@@ -107,7 +107,7 @@ check rollown  debug_rollown  "ROLLOWN grew=true recipes=\\[true, true\\] made=7
 check smokekey  debug_smokekey 'SMOKEKEY key=O tap=true wheel=true ids=\["out", "signal", "ring", "roll:cigarettes"\] out=true rolled=true offers=true took=true once=true none=true waits=true/true' 'SMOKEKEY centred=true sizes=\["2560x1440", "1920x1080", "2133x1200", "1422x800"\]'
 check smokelife debug_smokelife "SMOKELIFE nolight=true slow=true strong=true src=fire offfire=true fireside=true sat=true up=true curing=true cured=4 friend=true coin=true journal=true"
 check smokeways debug_smokeways "SMOKEWAYS sign=true stub=true told=true roll=true tell=true leaf=true blend=true named=true stocked=true travelled=true bought=Shore Blend Cigarettes ring=true nine=true coat=true pass=true/true kept=true journal=true break=true/true act=true screen=true"
-check pouch    debug_pouch    "POUCH placed=true kept_out=true loaded=true settled=true grown=true"
+check pouch    debug_pouch    "POUCH placed=true kept_out=true loaded=true settled=true grown=true earpro=true cotton=true"
 check signal  debug_signal "SIGNAL offered=true not_unlit=true spent=true up=true shown=true red=true gone=true"
 check wind  debug_wind "WIND varies=true still=true brisk=true gale=true dir=true turned=true fire=true cig=true friend=true"
 check frostmark  debug_frostmark "FROSTMARK own=true stories=true chest=true chest_in=true warm=true fast=true dead=[1-9][0-9]* inside=[1-9][0-9]* rimefold=true vents=true"
@@ -340,7 +340,7 @@ check qdrop     debug_qdrop "QDROP errand=true can=true,false,false gone=true ke
 check tells     debug_tells "TELLS charge=0\\.(6|7|8)[0-9] lane=true spared=true struck=true leap=0\\.(2[5-9]|3[0-9]|4[0-5]) spit=0\\.(4[5-9]|5[0-9]|6[0-5]) gathered=1"
 check killvoice debug_killvoice "KILLVOICE gate=true fresh=true cries=death_shriek,troll,hollow_death"
 check struck   debug_struck "STRUCK hidden=true lit=true faded=true sparks=true tint=true dust=true"
-check simshots debug_simshots "SIMSHOTS missing=\\[\\] sane=true" "SIMSHOTS fall .* carries=true crack=true subsonic_quiet=true" "SIMSHOTS ears bare=[1-4] foam=0 emuffs=0 ducked=12 back=0\\.0"
+check simshots debug_simshots "SIMSHOTS missing=\\[\\] sane=true" "SIMSHOTS fall .* carries=true crack=true subsonic_quiet=true" "SIMSHOTS ears bare=[1-4] foam=0 emuffs=0 ducked=12 back=0\\.0" "SIMHITS missing=\\[\\] order=true far=true played=true"
 check gunfeel  debug_gunfeel "GUNFEEL sniper=1/0\\.034 revolver=1/0\\.025 mg=0 smg=0 kill=0\\.051 capped=true mg_round=0\\.0[0-9]+ mini_round=0\\.0[0-9]+ heavier=true"
 check crowdnear debug_crowdnear "CROWDNEAR all=6 two=true event=14/24 turns=a,b,c compass=true,true"
 check owed      debug_owed "OWED fresh=true paid=14 band=1 once=true kept=true"

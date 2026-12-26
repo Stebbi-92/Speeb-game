@@ -2776,6 +2776,49 @@ func sim_crack(g: String, from: Vector3, dir: Vector3, to: Vector3) -> void:
 	Game.duck_world(clampf((l - 130.0) * 0.4, 0.0, 10.0), 0.3)
 
 
+## A round striking something, heard as the model gives it (HitSim, tools/impactsynth.py): steel rings by its
+## modes, a body is pushed out by the bullet's cavity, earth and water are thrown and fall back, stone spalls,
+## wood splits. The round as it lands (its class and speed) sets how hard; the listener's distance, the air and
+## a wall between how loud. A shotgun's pellets strike as one (its takes are all nine).
+static var _last_hit_ms := {}
+const HIT_SURFACES := {"iron": "iron", "stone": "stone", "wood": "wood", "earth": "earth", "water": "water", "sand": "earth",
+	"flesh": "flesh", "metal": "armour", "glass": "glass", "bone": "bone", "shell": "shell"}
+
+
+func sim_hit(surface: String, g: String, v: float, at: Vector3) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or not HIT_SURFACES.has(surface):
+		return
+	var now := Time.get_ticks_msec()
+	if HitSim.klass(g) == "b" and now - int(_last_hit_ms.get(g, -1000)) < 40:
+		return
+	_last_hit_ms[g] = now
+	var to := cam.global_position
+	var d := maxf(at.distance_to(to), 0.5)
+	var h: Array = HitSim.at(HIT_SURFACES[surface], g, v, d)
+	if str(h[0]) == "":
+		return
+	var l := float(h[1])
+	if enclosed(at) != enclosed(to):
+		l -= WALL_DB
+	var vol := HitSim.vol(l)
+	if vol < -70.0:
+		return
+	_sim_play(str(h[0]), vol, at, d / Calibres.SOUND)
+
+
+## A round glancing off and tumbling away: its whine (louder as its speed cubed), heard from where it glanced.
+func sim_rico(v: float, at: Vector3) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or v < 120.0:
+		return
+	var d := maxf(at.distance_to(cam.global_position), 1.0)
+	var l := HitSim.RICO_L1 + 30.0 * log(v * 0.55 / 440.0) / log(10.0) - 20.0 * log(d) / log(10.0) - 0.01 * d
+	var vol := HitSim.vol(l)
+	if vol > -70.0:
+		_sim_play("gs_rico", vol, at, d / Calibres.SOUND)
+
+
 ## Plays a code-made take where it was made, `after` seconds from now, at a level already worked out for the
 ## listener (no distance falloff of the engine's own).
 func _sim_play(take: String, vol: float, at: Vector3, after: float) -> void:

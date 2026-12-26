@@ -678,12 +678,16 @@ func alpha_ears() -> void:
 	await _frames(2)
 	var rang: bool = ears.ring > 0.0
 	Game.ear_ringing = false
-	await _frames(3)
+	# (WEars lets the ringing go in its _process: wait for drawn frames, not physics steps, which can run
+	# several to a frame when the machine is slow)
+	for i in 3:
+		await w.get_tree().process_frame
 	var stopped: bool = ears.ring <= 0.0 and not ears._tone.playing
 	ears.dose = 0.0
 	for i in 5:
 		WEars.shot(w, "carbine", false, null)
-	await _frames(3)
+	for i in 3:
+		await w.get_tree().process_frame
 	_check("ringing_off_stops_it", rang and stopped, "rang=%s stopped=%s paused=%s proc=%s" % [rang, stopped, w.get_tree().paused, ears.can_process()])
 	_check("ringing_off_never_rings", ears.ring <= 0.0 and not ears._tone.playing, "ring=%.1f" % ears.ring)
 	Game.ear_ringing = true

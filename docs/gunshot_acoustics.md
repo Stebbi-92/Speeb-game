@@ -79,6 +79,31 @@ In the game:
   shot, and a long gun's stock lifts the right cup's seal, so a rifle through electronic muffs still reaches about
   145 dB (Murphy et al., shooting glasses and earmuff attenuation with firearm impulses).
 
+## Code-made impacts
+
+With the same toggle on, a round striking something is heard as `tools/impactsynth.py` makes it, baked by
+`tools/bake_impacts.py` into `assets/audio/gs_hit_*.ogg` and `scripts/hit_sim.gd` (HitSim). The listening page
+from the previews has every clip.
+
+- **The parts of a hit:**
+  - The stop: the round brought to rest in tens of microseconds, a sharp click (Richards' acceleration noise).
+  - The ring: a plate's modes (Leissa), struck by the round's momentum over its contact time, each radiating by
+    its radiation efficiency (Maidanik) and dying by its damping. A round that goes through gives up only what it
+    loses on the way.
+  - The push: a body is pushed out by the bullet's temporary cavity (about 2.5 ml per joule left in it, opening in
+    1-2 ms; Schyma 2019), a small pulsing source. In a chest the lungs take up most of it.
+  - Soil and water thrown: a third of a crater's soil is thrown out, then falls back as clods and grit. A splash
+    makes bubbles that ring at their Minnaert pitch.
+  - The break: stone spalls, glass shatters and wood splits, with the chips, shards or splinters falling after.
+- **Ricochets:** the round tumbles away and whines at twice its tumbling rate, with weaker tones from its
+  precession. The whine falls in pitch as the spin dies and grows louder as v cubed.
+- **In the game:**
+  - Surfaces: iron, stone, wood, earth and water for cover. A body's matter is flesh, armour, glass, bone or shell.
+  - Classes of round: a 9 mm, buckshot, a 5.56, or a full-power rifle round or magnum.
+  - Level: within its class, the level moves with the round's energy where it lands. It falls with distance
+    (with a duller take past about 20 m), drops 15 dB through a wall, and arrives after distance / 343 m/s.
+  - Ghosts keep their own sound.
+
 ## Sources
 
 - CDC/NIOSH, The reduction of gunshot noise and auditory risk through the use of firearm suppressors and low-velocity ammunition: https://stacks.cdc.gov/view/cdc/211059 (also https://pubmed.ncbi.nlm.nih.gov/29299940/)
@@ -93,4 +118,7 @@ In the game:
 - Paakkonen, environmental noise of shooting ranges, 65 dB LAImax distances: https://www.researchgate.net/figure/Dispersion-of-noise-generated-by-guns-Curves-depict-the-maximum-sound-level-of-65-dB_fig1_5323900
 - Murphy et al., the effect of shooting glasses on earmuff attenuation with firearm impulses: https://canadianaudiologist.ca/?p=14063
 - Murphy et al., spectral analysis of hearing protector impulsive insertion loss: https://pmc.ncbi.nlm.nih.gov/articles/PMC5419028/
+- Schyma et al. 2019, Ballistic gelatine: what we see and what we get (temporary cavity sizes and times): https://boris.unibe.ch/134834/1/Schyma2019_Article_BallisticGelatineWhatWeSeeAndW.pdf
+- Richards, Energy input, vibrational level and machinery noise (acceleration and ringing noise): https://www.ioa.org.uk/system/files/publications/EJ%20RICHARDS%20ENERGY%20INPUT%20VIBRATIONAL%20LEVEL%20AND%20MACHINERY%20NOISE%20SOME%20SIMPLE%20RELATIONSHIPS.pdf
+- Why ricocheted bullets whistle (a recorded ricochet's tones): https://sky-lights.org/2021/08/23/qa-why-ricocheted-bullets-whistle/
 - Shooting Illustrated, The science behind electronic hearing protection (82 dB cutoff, clipping and compression): https://www.shootingillustrated.com/articles/2021/2/7/the-science-behind-electronic-hearing-protection

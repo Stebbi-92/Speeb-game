@@ -5389,6 +5389,24 @@ func debug_simshots() -> void:
 	print("SIMSHOTS missing=%s sane=%s vols=%s" % [missing, sane, vols])
 	print("SIMSHOTS fall near=%.0f far=%.0f carries=%s crack=%s subsonic_quiet=%s" % [near_l, far_l, far_l > 80.0 and near_l > far_l + 30.0, cracked >= 1, cracked2 == 0])
 	print("SIMSHOTS ears bare=%d foam=%d emuffs=%d ducked=%.0f back=%.1f" % [rings.bare, rings.earplugs, rings.electronic_earmuffs, ducked, Game._duck_db])
+	# Impacts (0.45): every surface's takes are there; a rifle round hits a body harder than a 9 mm, steel rings
+	# louder than earth, a far hit is quieter and duller, and a hit nearby plays (after its distance's delay)
+	var hit_missing: Array = []
+	for key in HitSim.HITS:
+		if takes_of("gs_hit_" + key).is_empty() or takes_of("gs_hit_" + key + "_far").is_empty():
+			hit_missing.append(key)
+	if takes_of("gs_rico").is_empty():
+		hit_missing.append("rico")
+	var rifle_l: float = HitSim.at("flesh", "sniper", 800.0, 10.0)[1]
+	var pistol_l: float = HitSim.at("flesh", "pistol", 350.0, 10.0)[1]
+	var iron_l: float = HitSim.at("iron", "machine_gun", 800.0, 10.0)[1]
+	var earth_l: float = HitSim.at("earth", "machine_gun", 800.0, 10.0)[1]
+	var far_h: Array = HitSim.at("iron", "machine_gun", 800.0, 300.0)
+	var before := get_children().size()
+	sim_hit("stone", "machine_gun", 800.0, player.global_position + Vector3(4, 0, 0))
+	await get_tree().create_timer(0.1).timeout
+	var played := get_children().filter(func(c): return c is AudioStreamPlayer3D and c.stream != null and c.playing).size() > 0 and get_children().size() > before
+	print("SIMHITS missing=%s order=%s far=%s played=%s" % [hit_missing, rifle_l > pistol_l + 3.0 and iron_l > earth_l + 6.0, str(far_h[0]).ends_with("_far") and float(far_h[1]) < iron_l - 30.0, played])
 	get_tree().quit()
 
 
@@ -13869,6 +13887,8 @@ func debug_pouch() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	var gs := inv.general_size()
+	# A new pilgrim's cotton, in the earpro place
+	var cotton: bool = inv.slots[gs + 4] != null and inv.slots[gs + 4].id == "cotton_plugs"
 	for i in inv.slots.size():
 		inv.slots[i] = null
 	inv.add("cigarettes", 5)
@@ -13893,7 +13913,16 @@ func debug_pouch() -> void:
 	# Grown pack: the pouch stays at the end
 	inv.grow(gs + 4)
 	var grown: bool = inv.general_size() == gs + 4 and inv.slots[gs + 4] != null and inv.slots[gs + 4].id == "cig_ember"
-	print("POUCH placed=%s kept_out=%s loaded=%s settled=%s grown=%s" % [placed, kept_out, loaded, settled, grown])
+	# The earpro place (0.45): hearing protection goes there first, and the ears key puts it in and takes it out
+	inv.add("earmuffs", 1)
+	var ep: int = inv.general_size() + 4
+	var ears_in: bool = inv.slots[ep] != null and inv.slots[ep].id == "earmuffs" and inv.place_kind(ep) == "ears" and not inv.fits(ep, "wood")
+	arms.wear.erase("ears")
+	toggle_ears()
+	var worn_ok: bool = str(arms.wear.get("ears", "")) == "earmuffs" and inv.slots[ep] == null
+	toggle_ears()
+	var back_ok: bool = arms.wear.get("ears", "") == "" and inv.slots[ep] != null and inv.slots[ep].id == "earmuffs"
+	print("POUCH placed=%s kept_out=%s loaded=%s settled=%s grown=%s earpro=%s cotton=%s" % [placed, kept_out, loaded, settled, grown, ears_in and worn_ok and back_ok, cotton])
 	get_tree().quit()
 
 
