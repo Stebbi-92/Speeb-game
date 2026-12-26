@@ -3868,7 +3868,7 @@ func _grow_into_boss() -> void:
 	if g == 1.0:
 		return
 	for c in get_children():
-		if c is Node3D and not c is CollisionShape3D:
+		if c is Node3D and not c is CollisionShape3D and not c is CollisionObject3D:   # (nor its hit parts: they follow its pose)
 			c.scale *= g
 			c.position *= g
 

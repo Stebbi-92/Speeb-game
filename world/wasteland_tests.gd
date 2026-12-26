@@ -5983,10 +5983,11 @@ func debug_ballistics() -> void:
 	for i in 30:
 		await get_tree().physics_frame
 	var space := get_world_3d().direct_space_state
-	var rq := PhysicsRayQueryParameters3D.create(bo, bo + fw * 60.0, 2)
+	var rq := PhysicsRayQueryParameters3D.create(bo, bo + fw * 60.0, 2 | SculptForm.HIT_LAYER)
 	var rh := space.intersect_ray(rq)
-	var thick: float = float(Arms.through_body(space, rh.position, fw, 5.0, rh.collider).get("thick", -1.0)) if not rh.is_empty() else -1.0
-	var pellet: bool = not rh.is_empty() and Arms.through_body(space, rh.position, fw, Calibres.flesh_m("shotgun", Calibres.speed("shotgun")), rh.collider).is_empty()
+	var struck = SculptForm.foe_of(rh.collider) if not rh.is_empty() else null
+	var thick: float = float(Arms.through_body(space, rh.position, fw, 5.0, struck).get("thick", -1.0)) if not rh.is_empty() else -1.0
+	var pellet: bool = not rh.is_empty() and Arms.through_body(space, rh.position, fw, Calibres.flesh_m("shotgun", Calibres.speed("shotgun")), struck).is_empty()
 	out.append("brute_hit=%s pellet_kept=%s trunk=%.2f" % [brute.hp < hb, pellet, thick])
 	print("BALLISTICS " + " ".join(out))
 	get_tree().quit()
@@ -20292,6 +20293,7 @@ func debug_formhits() -> void:
 		if e == null:
 			missed.append(k + ":none")
 			continue
+		await get_tree().create_timer(0.85).timeout   # (it rises from nothing as it comes: its hit parts are its full size once it has)
 		e.set_physics_process(false)
 		await get_tree().physics_frame
 		await get_tree().physics_frame
@@ -20303,6 +20305,9 @@ func debug_formhits() -> void:
 		var bb: AABB = f.global_transform * f.mesh.get_aabb()
 		var c := bb.get_center()
 		f.tick(1.0 / 60.0)   # (posed where it stands, in the world, as the next frame of play would)
+		f.set_process(false)
+		await get_tree().physics_frame   # (its hit parts are moving bodies of their own: the world sees them moved
+		await get_tree().physics_frame   # once its next step is done)
 		var hd: Vector3 = f.head_at()   # (its head, and its trunk: its mesh's bounds are its rest pose's, not its own)
 		var tr := hd
 		for bn in ["chest", "spine", "body"]:
@@ -20313,10 +20318,10 @@ func debug_formhits() -> void:
 		for at in [tr, hd]:
 			var from: Vector3 = at + (player.global_position - at).normalized() * 6.0
 			from.y = at.y
-			var q := PhysicsRayQueryParameters3D.create(from, at + (at - from).normalized() * 0.5, 2)
+			var q := PhysicsRayQueryParameters3D.create(from, at + (at - from).normalized() * 0.5, 2 | SculptForm.HIT_LAYER)
 			var hit := get_world_3d().direct_space_state.intersect_ray(q)
 			n += 1
-			if hit.is_empty() or hit.collider != e:
+			if hit.is_empty() or SculptForm.foe_of(hit.collider) != e:
 				missed.append("%s@%.1f" % [k, hd.y - at.y])
 		e.queue_free()
 		await get_tree().physics_frame
