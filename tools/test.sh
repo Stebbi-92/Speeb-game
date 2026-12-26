@@ -99,6 +99,7 @@ check sculptcolossus "debug_sculptform foe=colossus" "SCULPTFORM built=true near
 check sculptdraugr "debug_sculptform foe=draugr" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-6][0-9]" "SCULPTFALL fell=true crowd=5->4"
 check packtabs  "debug_benchtabs tab=pack click=Wear busy" "BENCHBLOCKERS n=0" "BENCHTABS .*tab=wear open=pack"
 check rugwalk   debug_rugwalk  "RUGWALK crossed=true"
+check towndoors debug_towndoors "TOWNDOORS kinds=.*\"wood\": [1-9][0-9]+.*\"knock\": [1-9][0-9]+ .*shut_blocks=true opened=true clear=true prompt=Close the door reshut=true folk_open=true folk_shut=true" "TOWNDOORS noon=[1-9][0-9]*/[0-9]+ inns=[1-9][0-9]* morning=[1-9][0-9]* later=[1-9][0-9]* rain=0 night=0 changed=[1-9][0-9]*"
 check blood     debug_blood    "BLOOD on=1 off=0"
 check foes      debug_foes     "FOES gunman shot=true" "FOES parried=true guarded_harm=[0-9]\." "FOES dead_gone=true"
 check armour    debug_armour   "ARMOUR foe plate=120 body=[0-9]+ head=40 pierce=[0-9]+ broken=true" "ARMOUR worn left=[0-9]+ took=[0-9]+ mend=\{ \"scrap\": [0-9]+ \} whole=120 kept=7"

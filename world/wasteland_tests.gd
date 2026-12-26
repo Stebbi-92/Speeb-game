@@ -7393,7 +7393,13 @@ func debug_inn() -> void:
 	var walls := false
 	var space := get_world_3d().direct_space_state
 	var G := WBuilder.GRID
-	# A house's open door lets a ray through and its wall does not (any house whose front is clear)
+	# A house's open door lets a ray through and its wall does not (any house whose front is clear): the doors
+	# opened first (WTownDoors)
+	WTownDoors._place_pending()
+	for d in WTownDoors.all:
+		if d.locked == "" and not d.knock and (d.at as Vector3).distance_to(c) < 150.0:
+			doors.set_open(str(d.id), true)
+	await get_tree().create_timer(1.2).timeout
 	for hb in plan:
 		if hb.kind != "house" or walls:
 			continue
@@ -12517,11 +12523,11 @@ func debug_doorwalk() -> void:
 	var me: Vector3 = player.global_position
 	if OS.get_environment("DOOR_TOWN") != "":
 		me = gpos(WPlaces.spos(OS.get_environment("DOOR_TOWN")))   # (the doors of another town: DOOR_TOWN=hesk)
-	var doors := town_build.town_doors.duplicate()
-	doors.sort_custom(func(a, b): return (a[0] as Vector3).distance_to(me) < (b[0] as Vector3).distance_to(me))
+	var tdoors := town_build.town_doors.duplicate()
+	tdoors.sort_custom(func(a, b): return (a[0] as Vector3).distance_to(me) < (b[0] as Vector3).distance_to(me))
 	var tried := 0
 	var inside := 0
-	for d in doors.slice(0, 8):
+	for d in tdoors.slice(0, 8):
 		var from: Vector3 = d[0]
 		var to: Vector3 = d[1]
 		player.place(Vector3(from.x, terrain.height_at(from.x, from.z) + 1.0, from.z), 0.0)
@@ -12529,6 +12535,11 @@ func debug_doorwalk() -> void:
 		player.yaw = atan2(-dir.x, -dir.z)
 		player.rotation.y = player.yaw
 		await get_tree().create_timer(0.4).timeout
+		# (its door is shut: opened first, as a pilgrim would)
+		var dr: Dictionary = WTownDoors.near((from + to) * 0.5, 2.5)
+		if not dr.is_empty() and not WTownDoors.is_open(dr):
+			doors.use(dr)
+			await get_tree().create_timer(0.9).timeout
 		Input.action_press("move_forward")
 		var t := 0.0
 		var ok := false
@@ -12544,6 +12555,112 @@ func debug_doorwalk() -> void:
 		if ok:
 			inside += 1
 	print("DOORWALK tried=%d inside=%d" % [tried, inside])
+	get_tree().quit()
+
+
+## Testing aid: the towns' doors (WTownDoors). How many hang, of which kinds; a shut one stops a pilgrim's ray and
+## an opened one lets it through, and shuts again; a townsperson going through opens it and it shuts behind them;
+## none stand open at night or in rain; some stand open on a fair afternoon, and the inns' do.
+func debug_towndoors() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(0.5).timeout
+	WTownDoors._place_pending()
+	var kinds := {}
+	for d in WTownDoors.all:
+		var kk: String = "knock" if d.knock else ("locked" if d.locked != "" else str(d.kind))
+		kinds[kk] = int(kinds.get(kk, 0)) + 1
+	var me: Vector3 = player.global_position
+	var best := {}
+	var bd := INF
+	for d in WTownDoors.all:
+		if d.knock or d.locked != "" or d.day_open or d.hinges.size() > 1:
+			continue
+		var dd := (d.at as Vector3).distance_to(me)
+		if dd < bd:
+			bd = dd
+			best = d
+	var d: Dictionary = best
+	clock = 21.5
+	night = true
+	var at: Vector3 = d.at
+	var out: Vector3 = d.out
+	player.place(at + out * 3.0 + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.6).timeout
+	var space := get_world_3d().direct_space_state
+	var ray := func() -> bool:
+		var q := PhysicsRayQueryParameters3D.create(at + out * 1.5 + Vector3(0, 1.0, 0), at - out * 1.5 + Vector3(0, 1.0, 0))
+		q.collision_mask = 1
+		return not space.intersect_ray(q).is_empty()
+	var shut_blocks: bool = ray.call()
+	doors.use(d)
+	await get_tree().create_timer(1.0).timeout
+	var opened := WTownDoors.is_open(d)
+	var open_clear: bool = not ray.call()
+	var prompt := str((d.body as Node).get_meta("prompt"))
+	doors.use(d)
+	player.place(at + out * 4.0 + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.4).timeout
+	var reshut: bool = not WTownDoors.is_open(d) and ray.call()
+	# A townsperson goes in at it
+	var folk: WTownsfolk = null
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f is WTownsfolk and not f._hidden and f.visible:
+			folk = f
+			break
+	var folk_open := false
+	var folk_shut := false
+	if folk:
+		folk.set_process(false)
+		folk._enter_cell()
+		folk.global_position = at + out * 1.5
+		folk._enter_cell()
+		folk._way = [at - out * 1.8]
+		folk._probe_way = [false]
+		for i in 10:
+			await get_tree().create_timer(0.1).timeout
+			if WTownDoors.is_open(d):
+				folk_open = true
+				break
+		folk.global_position = at - out * 2.5
+		folk._way = []
+		folk._enter_cell()
+		await get_tree().create_timer(2.6).timeout
+		folk_shut = not WTownDoors.is_open(d)
+		folk.set_process(true)
+	# By the hour and the weather
+	var open_at := func(h: float, wk: String) -> Array:
+		clock = h
+		night = h < weather.dawn() or h >= weather.dusk()
+		weather.kind = wk
+		weather.k = 1.0
+		var n := 0
+		var inns := 0
+		var homes := 0
+		for dd in WTownDoors.all:
+			if dd.knock or dd.locked != "":
+				continue
+			homes += 1
+			if doors.ambient(dd):
+				n += 1
+				if dd.day_open:
+					inns += 1
+		return [n, homes, inns]
+	var noon: Array = open_at.call(14.0, "clear")
+	var morning: Array = open_at.call(weather.dawn() + 1.5, "clear")
+	var later: Array = open_at.call(16.0, "clear")
+	var rain: Array = open_at.call(14.0, "rain")
+	var late: Array = open_at.call(23.0, "clear")
+	var changed := 0
+	night = false
+	for dd in WTownDoors.all:
+		clock = 10.0
+		var a0: bool = doors.ambient(dd)
+		clock = 13.0
+		if a0 != doors.ambient(dd):
+			changed += 1
+	print("TOWNDOORS kinds=%s near=%.0f shut_blocks=%s opened=%s clear=%s prompt=%s reshut=%s folk_open=%s folk_shut=%s" % [kinds, bd, shut_blocks, opened, open_clear, prompt, reshut, folk_open, folk_shut])
+	print("TOWNDOORS noon=%d/%d inns=%d morning=%d later=%d rain=%d night=%d changed=%d" % [noon[0], noon[1], noon[2], morning[0], later[0], rain[0], late[0], changed])
 	get_tree().quit()
 
 

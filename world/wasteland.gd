@@ -49,6 +49,7 @@ var wanted: WWanted      ## the towns' wanted notices: named champions with a pr
 var festivals: WFestivals  ## a town's festival on the first day of each season
 var towns: WTowns          ## what a town is for: its smith, healer, coffer, needs, caravans and wall (0.41)
 var town_build := WTownBuild.new(self)     ## how a settlement is built: its wall, gates, houses and inn
+var doors: WTownDoors                      ## the towns' and the city's doors, which open (WTownDoors)
 var town_people := WTownPeople.new(self)   ## its named people, the folk who walk it, and the inn's meal, talk and bed
 var day_book := WDayBook.new(self)         ## where each townsperson is and what they do at this hour (Phase 2)
 var city: WCity               ## the city's terraces, streets and life (see WCity)
@@ -191,6 +192,8 @@ func build() -> void:
 	builder = WBuilder.new()
 	builder.w = self
 	add_child(builder)
+	doors = WTownDoors.new().setup(self)
+	add_child(doors)
 	quests = WQuests.new()
 	quests.w = self
 	add_child(quests)
@@ -11483,6 +11486,15 @@ func _w_piece_gone(pid: int) -> void:
 
 func _rq_door(pid: int) -> void:
 	builder._rq_door(pid)
+
+
+## A town's or the city's door (WTownDoors), opened or shut by a pilgrim's hand: asked of the host, then shared.
+func _rq_tdoor(id: String) -> void:
+	doors.rq(id)
+
+
+func _w_tdoor(id: String, open: bool) -> void:
+	doors.set_open(id, open)
 
 
 func _rq_tier(by: int, pid: int, t: int, paid = null, hm := 1.0) -> void:

@@ -158,7 +158,7 @@ func _person(n: int, b: Dictionary, row: int, rr: RandomNumberGenerator, r := {}
 		dummy.free()
 	# Their front door, a step out from the house's front, on the street
 	var fwd := Vector2(sin(float(b.yaw)), cos(float(b.yaw)))
-	var door2: Vector2 = (b.c as Vector2) + fwd * (float(b.dp) * 0.5 + 0.6)
+	var door2: Vector2 = b.get("door2", (b.c as Vector2) + fwd * (float(b.dp) * 0.5 + 0.6))   # (at the door the house has: WCity._shell)
 	var door := _at(door2)
 	var ring: float = [WCity.RINGS[0], WCity.RINGS[0], WCity.RINGS[1], WCity.RINGS[1], WCity.LANE][row]
 	var pr := RandomNumberGenerator.new()
@@ -375,6 +375,8 @@ func _replan(p: Dictionary, now: float, h: float, kind: String) -> void:
 	if spot.is_empty():
 		p.path = PackedVector3Array()
 		if not first and p.state in ["at", "hidden"] and p.node == null:
+			if p.state == "hidden" and w.get("doors"):
+				w.doors.pass_near(p.pos)   # (out of their door)
 			# Out of the door or off the square, back to their own street, and about it from there
 			var onto: Vector3 = _about_pos(p, now + 30.0, bool(w.get("night")))[0]
 			p.path = _route(p.pos, onto)
@@ -390,6 +392,8 @@ func _replan(p: Dictionary, now: float, h: float, kind: String) -> void:
 		var prev: Array = _block(p, fposmod(start_h - 0.02, 24.0), kind)
 		var ps := _spot(p, prev[0])
 		from = _about_pos(p, t_start, false)[0] if ps.is_empty() else _target(ps)
+	if not first and p.state == "hidden" and w.get("doors"):
+		w.doors.pass_near(p.pos)   # (out of their door, or the inn's)
 	p.path = _route(from, _target(spot))
 	p.lens = _lens(p.path)
 	p.t0 = t_start if first else now
@@ -561,6 +565,8 @@ func _arrived(p: Dictionary) -> void:
 	if spot.get("home", false) or not (spot.get("way", []) as Array).is_empty():
 		p.state = "hidden"   # in at their door, or at the inn's
 		p.pos = _target(spot)
+		if w.get("doors"):
+			w.doors.pass_near(p.pos)   # (the door opens for them, and shuts behind)
 		return
 	p.state = "at"
 	p.pos = spot.stand
