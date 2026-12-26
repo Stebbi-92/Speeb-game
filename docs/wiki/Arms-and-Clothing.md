@@ -24,7 +24,7 @@ You start with the Pump Shotgun and the Pistol.
 | **Machine Gun** | long gun | 30 | 60 Scrap Iron, 10 Deadwood, 4 Lamp Oil, 4 Red Iron, 1 Tempered Steel, 1 Clockwork | A steady stream that climbs. Fire in short bursts. |
 | **Belt Gun** | long gun | 100 | 75 Scrap Iron, 6 Deadwood, 8 Lamp Oil, 6 Red Iron, 2 Tempered Steel, 2 Clockwork | Heavy rounds, slow to load, slows you a little. |
 | **Sniper Rifle** | long gun | 5 | 50 Scrap Iron, 16 Deadwood, 6 Cloth, 4 Heartwood, 2 Clockwork | One heavy round, then the bolt. |
-| **Rocket Launcher** | long gun | 1 rocket | 80 Scrap Iron, 10 Lamp Oil, 20 Order Coin, 6 Salt Crystal, 3 Clockwork | Bursts where it strikes. Keep it far from your feet. Rockets fall over distance. |
+| **Rocket Launcher** | long gun | 1 rocket | 80 Scrap Iron, 10 Lamp Oil, 20 Order Coin, 6 Salt Crystal, 3 Clockwork | Bursts where it strikes, and hits what it strikes hardest. Keep it far from your feet, and nobody behind you: the back-blast burns. Loud enough to deafen without ear protection. |
 | **Minigun** | long gun | 200 | 90 Scrap Iron, 14 Lamp Oil, 30 Order Coin, 6 Obsidian, 3 Tempered Steel, 3 Clockwork | Must spin up before it fires. Slows you a lot. |
 | **Flamethrower** | long gun | 100 fuel | 55 Scrap Iron, 12 Lamp Oil, 8 Tar, 3 Salt Crystal, 2 Clockwork | Short reach. Burns all in front of it and leaves the ground alight. |
 | **Pistol** (with a light) | side arm | 12 | (you start with it) | Quick to draw and to load. |
@@ -116,7 +116,7 @@ Press the blade key to take it in hand. Tap fire to swing, hold and let go for a
 
 | Thing | Key | Cost | Notes |
 |---|---|---|---|
-| **Frag Grenade** | G | (you start with it) | Bursts after a moment. |
+| **Frag Grenade** | G | (you start with it) | Bursts after a moment. Its fragments fly far past the blast, and solid cover stops them. |
 | **Fire Grenade** | G | 2 Lamp Oil, 2 Cloth, 3 Scrap Iron | Breaks where it lands and leaves the ground burning a while. Foes in the fire burn. |
 | **Field Dressing** | T | (you start with it) | Restores forty health over a few seconds. |
 | **Flare** | T | 1 Lamp Oil, 2 Cloth, 2 Scrap Iron | A red light that burns long and shows what moves near it. |
