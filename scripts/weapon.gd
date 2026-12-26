@@ -2129,7 +2129,7 @@ func _try_fire() -> void:
 			if gone >= near - 0.01:
 				# Past the near reach already (out of cover or a body at its edge): on it flies
 				if float(s.range) > gone:
-					_loose(s, origin, dir, at, float(s.range) - gone, dmg_m * kept, pen, v, flesh, passed)
+					_loose(s, origin, dir, at, float(s.range) - gone, dmg_m, pen, v, flesh, passed)   # (its speed carries what it lost)
 				break
 			var q := PhysicsRayQueryParameters3D.create(at, origin + dir * near, 1 | 2)
 			q.exclude = ex
@@ -2140,7 +2140,7 @@ func _try_fire() -> void:
 					if leg == 0:
 						_loose(s, origin, dir, origin + dir * near, float(s.range) - near, dmg_m, pen)
 					else:
-						_loose(s, origin, dir, origin + dir * near, float(s.range) - near, dmg_m * kept, pen, v, flesh, passed)
+						_loose(s, origin, dir, origin + dir * near, float(s.range) - near, dmg_m, pen, v, flesh, passed)
 				break
 			var target = r.collider
 			if not (target and target.has_method("hurt")):
@@ -2152,7 +2152,7 @@ func _try_fire() -> void:
 				if off != Vector3.ZERO:
 					glanced += 1
 					var keep := randf_range(Calibres.GLANCE_KEEP.x, Calibres.GLANCE_KEEP.y)
-					_glance_on(s, origin, off, r.position + r.normal * 0.02, float(s.range) - origin.distance_to(r.position), dmg_m * kept * keep * keep, v * keep, passed)
+					_glance_on(s, origin, off, r.position + r.normal * 0.02, float(s.range) - origin.distance_to(r.position), dmg_m, v * keep, passed)
 					break
 				var thr := Arms.through(space, r.position, dir, pen)
 				if thr.is_empty():
@@ -2165,7 +2165,11 @@ func _try_fire() -> void:
 				continue
 			var dist := origin.distance_to(r.position)
 			var fall := 1.0
-			if float(s.falloff) > 0.0:
+			if Calibres.has(gun()):
+				# Its harm follows the energy it still has: what the air took on the way (cover and bodies passed
+				# are in kept), against the round as it leaves a stock barrel (a long barrel's faster round more)
+				fall = Calibres.energy_k(gun(), v0 - Calibres.drag(gun(), v0) * dist / maxf(v0, 1.0))
+			elif float(s.falloff) > 0.0:
 				fall = clampf(1.4 - dist / float(s.falloff), 0.35, 1.0)
 			var dmg := float(s.dmg) * fall * dmg_m * kept
 			if target.has_method("weak_point"):
@@ -2180,6 +2184,8 @@ func _try_fire() -> void:
 			if tb.is_empty():
 				break
 			passed_through += 1
+			if target.has_method("exit_spray"):
+				target.exit_spray(tb.out, dir, v * sqrt(float(tb.k)))   # out of the exit wound, if it left fast
 			flesh -= float(tb.thick)
 			kept *= float(tb.k)
 			at = tb.out
@@ -4777,9 +4783,12 @@ class Slug extends Node3D:
 	func _physics_process(delta: float) -> void:
 		# The air slows it (Calibres: the round's own drag) and the earth pulls it down
 		var was := vel
-		vel = Calibres.step(gun_id, vel, delta) if Calibres.has(gun_id) else vel + Vector3.DOWN * grav * delta
-		if grav <= 0.0:
-			vel.y = was.y   # (a round with no pull, as the tests send)
+		if Calibres.has(gun_id):
+			vel = Calibres.step(gun_id, vel, delta)
+			if grav <= 0.0:
+				vel.y += Calibres.GRAVITY * delta   # (a round with no pull, as the tests send: the air alone slows it)
+		else:
+			vel += Vector3.DOWN * grav * delta
 		dir = vel.normalized()
 		look_at(global_position + dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
 		var step := minf((was + vel).length() * 0.5 * delta, left)
@@ -4846,7 +4855,7 @@ class Slug extends Node3D:
 				if off != Vector3.ZERO:
 					Arms.glanced += 1
 					var keep := randf_range(Calibres.GLANCE_KEEP.x, Calibres.GLANCE_KEEP.y)
-					var g := _onward(r.position + r.normal * 0.02, off, off * v * keep, keep * keep)
+					var g := _onward(r.position + r.normal * 0.02, off, off * v * keep, 1.0)   # (its speed carries the loss)
 					g.glanced = true
 					g.pen = 0.0
 					g.flesh *= 0.6 * keep * keep
@@ -4857,12 +4866,14 @@ class Slug extends Node3D:
 				# Through: on it goes from the far side, weaker, and no further timber will it pass
 				Arms.pierced += 1
 				var k := float(thr.k)
-				var on := _onward(thr.out, dir, vel * sqrt(k), k)
+				var on := _onward(thr.out, dir, vel * sqrt(k), 1.0)
 				on.pen = 0.0
 				on.flesh = flesh * k
 			return
 		var fall := 1.0
-		if falloff > 0.0:
+		if Calibres.has(gun_id):
+			fall = Calibres.energy_k(gun_id, v)   # its harm follows the energy it still has (Calibres)
+		elif falloff > 0.0:
 			fall = clampf(1.4 - origin.distance_to(r.position) / falloff, 0.35, 1.0)
 		var d := dmg * fall
 		var crits := {}
@@ -4886,7 +4897,9 @@ class Slug extends Node3D:
 			if not tb.is_empty():
 				Arms.passed_through += 1
 				var k := float(tb.k)
-				var on := _onward(tb.out, dir, vel * sqrt(k), k)
+				if target.has_method("exit_spray"):
+					target.exit_spray(tb.out, dir, v * sqrt(k))   # out of the exit wound, if it left fast
+				var on := _onward(tb.out, dir, vel * sqrt(k), 1.0)
 				on.flesh = flesh - float(tb.thick)
 				on.passed.append(target)
 

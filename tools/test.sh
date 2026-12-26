@@ -260,7 +260,7 @@ check bestiary  debug_bestiary "BESTIARY page=true fire=true once=true kept=true
 check hostleave debug_hostleave "HOSTLEAVE took=[0-9]+ quick=true offline=true"
 check rocketdrop debug_rocketdrop "ROCKETDROP fell=0\.[6-9][0-9] nose_down=true"
 check bulletdrop debug_bulletdrop "BULLETDROP pistol=[0-9.]+ sniper=[0-9.]+ heavier_holds=true sights=true"
-check ballistics debug_ballistics "BALLISTICS speed=885 sawn=79[0-9] can=89[0-9] drop300=0\.[78][0-9] v300=5[6-9][0-9] drop9=0\.4[0-9] live=true glance=true steep=true up=true first=true second=true through=[1-9] brute_hit=true pellet_kept=true trunk=0\.[4-9][0-9]"
+check ballistics debug_ballistics "BALLISTICS speed=885 sawn=79[0-9] can=89[0-9] drop300=0\.[78][0-9] v300=5[6-9][0-9] drop9=0\.4[0-9] live=true glance=true steep=true up=true first=true second=true through=[1-9] spray=true e50=0\.[78][0-9] blade=12\.5 round=10\.0 brute_hit=true pellet_kept=true trunk=0\.[4-9][0-9]"
 check escapeall debug_escape_all "ESCAPEALL pack=true map=true build=true menu=true options=true closed=true"
 check gatewalk   debug_gatewalk "GATEWALK through=true solid=true"
 check radio      debug_radio    "RADIO called=1 warned=true"
