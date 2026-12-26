@@ -6049,13 +6049,13 @@ func debug_slug() -> void:
 	var h0: float = e.hp
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	var early: bool = e.hp < h0
+	var early: bool = e.hp < h0 or e.body.wounded()
 	# Counted in physics steps: 65 m at 280 m/s is about fourteen of them
 	var steps := 0
-	while e.hp >= h0 and steps < 120:
+	while e.hp >= h0 and not e.body.wounded() and steps < 120:
 		await get_tree().physics_frame
 		steps += 1
-	print("SLUG early=%s landed=%s flight_ms=%s" % [early, e.hp < h0, steps >= 8])
+	print("SLUG early=%s landed=%s flight_ms=%s" % [early, e.hp < h0 or e.body.wounded(), steps >= 8])
 	get_tree().quit()
 
 
@@ -6125,7 +6125,7 @@ func debug_ballistics() -> void:
 	_shoot_test("sniper", o, fw)
 	for i in 30:
 		await get_tree().physics_frame
-	out.append("first=%s second=%s through=%d spray=%s" % [foes[0].hp < h[0], foes[1].hp < h[1], Arms.passed_through - through0, LesserSpeeb.exit_sprays > sprays0])
+	out.append("first=%s second=%s through=%d spray=%s" % [foes[0].hp < h[0] or foes[0].body.wounded(), foes[1].hp < h[1] or foes[1].body.wounded(), Arms.passed_through - through0, LesserSpeeb.exit_sprays > sprays0])
 	# Harm follows the energy left (a 9 mm keeps about four fifths of it at 50 m); the quarter more health is met by
 	# gunfire alone: a blade's blow is a quarter harder, a round's is as it was
 	var p50: Array = Calibres.flight("pistol", Calibres.speed("pistol"), 50.0)
@@ -6153,7 +6153,7 @@ func debug_ballistics() -> void:
 	_shoot_test("pistol", bo, fw)
 	for i in 30:
 		await get_tree().physics_frame
-	out.append("brute_hit=%s pellet_kept=%s trunk=%.2f" % [brute.hp < hb, pellet, thick])
+	out.append("brute_hit=%s pellet_kept=%s trunk=%.2f" % [brute.hp < hb or brute.body.wounded(), pellet, thick])
 	print("BALLISTICS " + " ".join(out))
 	get_tree().quit()
 
