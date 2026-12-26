@@ -21,7 +21,7 @@ extends Node3D
 const SKY := {
 	"ash": {"top": Color(0.27, 0.44, 0.72), "hor": Color(0.8, 0.7, 0.57), "sun": Color(1.0, 0.86, 0.68), "sun_k": 1.0, "amb": 1.0, "exp": 1.0},
 	"dunes": {"top": Color(0.34, 0.5, 0.76), "hor": Color(0.9, 0.7, 0.52), "sun": Color(1.0, 0.94, 0.82), "sun_k": 1.12, "amb": 1.06, "exp": 0.96},
-	"forest": {"top": Color(0.31, 0.45, 0.55), "hor": Color(0.56, 0.64, 0.58), "sun": Color(0.93, 0.93, 0.74), "sun_k": 0.8, "amb": 0.82, "exp": 1.05},
+	"forest": {"top": Color(0.31, 0.45, 0.55), "hor": Color(0.56, 0.64, 0.58), "sun": Color(0.93, 0.93, 0.74), "sun_k": 0.8, "amb": 0.72, "exp": 1.05},
 	"salt": {"top": Color(0.16, 0.3, 0.68), "hor": Color(0.86, 0.88, 0.9), "sun": Color(1.0, 0.97, 0.9), "sun_k": 1.05, "amb": 1.1, "exp": 0.72},
 	"marsh": {"top": Color(0.44, 0.44, 0.36), "hor": Color(0.64, 0.62, 0.5), "sun": Color(0.95, 0.9, 0.66), "sun_k": 0.8, "amb": 0.9, "exp": 1.0},
 	"basalt": {"top": Color(0.3, 0.35, 0.66), "hor": Color(0.58, 0.52, 0.6), "sun": Color(1.0, 0.84, 0.66), "sun_k": 1.0, "amb": 0.9, "exp": 1.0},
@@ -94,9 +94,9 @@ func _ready() -> void:
 	_devil_mat.shader = load("res://world/ash_devil.gdshader")
 	_devil_mat.set_shader_parameter("noise", noise)
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 3.4
-	cyl.bottom_radius = 0.5
-	cyl.height = 24.0
+	cyl.top_radius = 6.0
+	cyl.bottom_radius = 1.2
+	cyl.height = 30.0
 	cyl.radial_segments = 14
 	cyl.rings = 6
 	cyl.cap_top = false
@@ -109,16 +109,17 @@ func _ready() -> void:
 		mi.visible = false
 		add_child(mi)
 		_devil_mesh.append(mi)
-	_shafts = _cards(SHAFTS, Color(1.0, 0.94, 0.72), 0.0, 0.0, noise)
+	_shafts = _cards(SHAFTS, Color(1.0, 0.95, 0.78), 0.0, 0.0, 0.2, noise)
+	(_shafts.material_override as ShaderMaterial).set_shader_parameter("sky_fade", 1.0)
 	_shaft_a.resize(SHAFTS)
 	_shaft_a.fill(0.0)
-	_plumes = _cards(PLUMES, Color(0.86, 0.58, 0.38), 0.9, 1.0, noise)
+	_plumes = _cards(PLUMES, Color(0.84, 0.6, 0.42), 0.9, 1.0, 0.45, noise)
 	_plume_a.resize(PLUMES)
 	_plume_a.fill(0.0)
 
 
 ## A set of flat cards that turn about their own length to face the eye (world/land_veil.gdshader).
-func _cards(n: int, c: Color, scroll: float, grain: float, noise: Texture2D) -> MultiMeshInstance3D:
+func _cards(n: int, c: Color, scroll: float, grain: float, thick: float, noise: Texture2D) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -132,6 +133,7 @@ func _cards(n: int, c: Color, scroll: float, grain: float, noise: Texture2D) -> 
 	mat.set_shader_parameter("tint", c)
 	mat.set_shader_parameter("scroll", scroll)
 	mat.set_shader_parameter("grain", grain)
+	mat.set_shader_parameter("thick", thick)
 	mat.set_shader_parameter("noise", noise)
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
@@ -325,7 +327,7 @@ func _devils_tick(p: Vector3, _delta: float) -> void:
 		mi.visible = s > 0.01
 		if not mi.visible:
 			continue
-		mi.global_position = Vector3(at.x, w.terrain.height_at(at.x, at.y) + 11.0, at.y)
+		mi.global_position = Vector3(at.x, w.terrain.height_at(at.x, at.y) + 14.0, at.y)
 		if s > 0.5 and Vector2(p.x, p.z).distance_to(at) < 120.0 and not w.flags.has("devil_told_" + str(Net.me())):
 			w.flags["devil_told_" + str(Net.me())] = true
 			w.hud.notify("An ash devil walks the plain. " + str(WAY.ash).get_slice(". ", 1))
@@ -379,11 +381,11 @@ func _lay_shafts(p: Vector3) -> void:
 		to_sun = (to_sun + Vector3(0, 0.25 - to_sun.y, 0)).normalized()
 	for i in SHAFTS:
 		var ang := r.randf() * TAU
-		var dist := r.randf_range(6.0, 34.0)
+		var dist := r.randf_range(5.0, 24.0)
 		var at := Vector3(p.x + cos(ang) * dist, 0, p.z + sin(ang) * dist)
 		at.y = w.terrain.height_at(at.x, at.z)
-		var length := r.randf_range(14.0, 22.0)
-		var width := r.randf_range(0.6, 1.8)
+		var length := r.randf_range(7.0, 12.0)
+		var width := r.randf_range(0.4, 1.2)
 		var mid := at + to_sun * length * 0.5
 		var b := Basis(Vector3.RIGHT * width, to_sun * length, Vector3.FORWARD)
 		mm.set_instance_transform(i, Transform3D(b, mid))
@@ -396,7 +398,9 @@ func _shafts_tick(delta: float) -> void:
 	# Strongest at midday on a fair day; gone at night, in rain and storm, and indoors
 	var day: float = clampf(float(w.sun.light_energy) / 1.45, 0.0, 1.0) if w.get("sun") else 0.0
 	var fair: float = 1.0 - float(w.weather.k) * (0.0 if w.weather.kind == "clear" else 0.9)
-	var want := smoothstep(0.5, 0.9, forest_k) * day * fair * (1.0 - float(w.weather.inside)) * (1.0 if land == "forest" else 0.0)
+	# A low sun lays its light along the ground, not down through the trees: the shafts are a high sun's
+	var high: float = smoothstep(0.45, 0.75, (w.sun.global_transform.basis.z as Vector3).y) if w.get("sun") else 0.0
+	var want := smoothstep(0.5, 0.9, forest_k) * day * high * fair * (1.0 - float(w.weather.inside)) * (1.0 if land == "forest" else 0.0)
 	var mm := _shafts.multimesh
 	for i in SHAFTS:
 		_shaft_a[i] = move_toward(_shaft_a[i], want * (0.55 + 0.45 * float((i * 7) % 5) / 4.0), delta * 0.35)
@@ -427,7 +431,7 @@ func _lay_plumes(p: Vector3) -> void:
 		if n >= PLUMES:
 			break
 		var ang := r.randf() * TAU
-		var dist := r.randf_range(35.0, 150.0)
+		var dist := r.randf_range(25.0, 110.0)
 		var x := p.x + cos(ang) * dist
 		var z := p.z + sin(ang) * dist
 		var y: float = w.terrain.height_at(x, z)

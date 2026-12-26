@@ -2147,6 +2147,14 @@ func _sfx(name: String, vol_db: float, pos, pitch: float) -> void:
 			walled = true
 			vol_db -= WALL_DB
 			reach *= 0.5
+		# The Dead Forest swallows a shot (WLands.hush_at): it carries as far for the ear as for the foes that hear
+		# it (Wasteland.noise), about 6 dB down deep in the trees
+		var lands_n = get("lands")
+		if cam and lands_n != null and _carry(name) > 0.0 and _carry(name) < 60.0:
+			var hk: float = minf(lands_n.hush_at(pos), lands_n.hush_at(cam.global_position))
+			if hk < 0.999:
+				vol_db += 20.0 * log(hk) / log(10.0)
+				reach *= hk
 		if off >= reach.y:
 			return
 		vol_db -= 30.0 * smoothstep(reach.x, reach.y, off)

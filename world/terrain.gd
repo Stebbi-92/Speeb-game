@@ -17,7 +17,7 @@ const BIOME_COLORS := {
 	# (the first three are the art bible's ruling hues, Phase 2: warm grey-brown ash #8A7F72, red-orange sand
 	# #C2693A, grey-green bark-litter #5E6A5A)
 	"ash": Color(0.52, 0.48, 0.43), "dunes": Color(0.74, 0.4, 0.21), "salt": Color(0.9, 0.84, 0.86),
-	"forest": Color(0.35, 0.39, 0.31), "basalt": Color(0.21, 0.16, 0.17), "marsh": Color(0.14, 0.17, 0.11),
+	"forest": Color(0.22, 0.26, 0.17), "basalt": Color(0.21, 0.16, 0.17), "marsh": Color(0.14, 0.17, 0.11),
 }
 
 var h := PackedFloat32Array()
@@ -25,8 +25,8 @@ var _bcols: Array = BIOMES.map(func(b): return BIOME_COLORS[b])   ## the lands' 
 ## Each land's ground is never one swatch (art bible, the value break-up): two related hues drift through its ruling
 ## one in broad patches. The ash has burnt black patches and pale drifts; the dunes are dark in their troughs and
 ## bright ochre on their crests; the forest floor has moss and brown litter. [land's index, low, high, strength]
-const DRIFT := [[0, Color(0.34, 0.31, 0.29), Color(0.66, 0.62, 0.56), 0.55], [1, Color(0.56, 0.27, 0.15), Color(0.86, 0.56, 0.31), 0.6],
-	[3, Color(0.27, 0.37, 0.16), Color(0.4, 0.32, 0.22), 0.6]]
+const DRIFT := [[0, Color(0.3, 0.27, 0.25), Color(0.66, 0.62, 0.56), 0.7], [1, Color(0.5, 0.24, 0.13), Color(0.86, 0.56, 0.31), 0.75],
+	[3, Color(0.2, 0.31, 0.11), Color(0.33, 0.25, 0.17), 0.7]]
 var road := PackedFloat32Array()   ## how much of a worn road lies on each point of the grid, 0 to 1
 var shade := PackedFloat32Array()
 var flats: Array = []
