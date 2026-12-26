@@ -7718,10 +7718,13 @@ func debug_danger5() -> void:
 		var a := k * 0.7
 		var q := Vector3(cos(a), 0, sin(a)) * (k * 9.0)
 		waste_max = maxi(waste_max, tier_at(q))
+	_own_champion = true   # (no chance champion: its health is what is measured)
 	var e := spawn_at("rusher", shore + Vector3(0, 2, 0))
-	var foe_ok: bool = e != null and is_equal_approx(e.max_hp, float(LesserSpeeb.KINDS.rusher.hp) * TIER_HP[4] * WCrowd.hp(self))
+	_own_champion = false
+	# (every form has HP_K more health since 0.45)
+	var foe_ok: bool = e != null and is_equal_approx(e.max_hp, float(LesserSpeeb.KINDS.rusher.hp) * LesserSpeeb.HP_K * TIER_HP[4] * WCrowd.hp(self))
 	var b := spawn_at("boss_frost", shore + Vector3(5, 2, 0))
-	var boss_ok: bool = b != null and b.max_hp < float(LesserSpeeb.BOSSES.boss_frost.get("hp", b.max_hp)) * TIER_HP[4] * 0.99
+	var boss_ok: bool = b != null and b.max_hp < float(LesserSpeeb.BOSSES.boss_frost.get("hp", b.max_hp)) * LesserSpeeb.HP_K * TIER_HP[4] * 0.99
 	print("DANGER5 before=%d after=%d waste_max=%d foe=%s boss=%s lists=%s" % [before, after, waste_max, foe_ok, boss_ok, TIER_HP.size() == 5 and TIER_HARM.size() == 5 and WDread.TIER_RATE.size() == 5 and WSpirits.TIER_BITE.size() == 5])
 	get_tree().quit()
 
