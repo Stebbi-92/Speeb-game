@@ -316,6 +316,9 @@ const KINDS := {
 ## The kind of harm now being dealt. Set by whatever deals it, just before it does.
 static var harm_kind := ""
 static var harm_head := false    ## the blow is a head shot: it goes over any plate
+## Every form has a quarter more health since rounds keep their real energy at range (0.45): gunfire at
+## middle range hits harder than it did. Blades, blasts and fire are a quarter harder too, so only guns change.
+const HP_K := 1.25
 static var harm_pierce := 1.0    ## the load's bite on plate: above 1 goes through, below 1 is stopped more
 static var harm_heavy := false   ## the blow is a heavy, wound-up one: it breaks a foe's footing twice as fast
 static var harm_arm := ""        ## the arm the blow came from, where it matters (the far arms)
@@ -499,7 +502,7 @@ func setup(c: String, k: String, lvl: Level) -> LesserSpeeb:
 		spec = KINDS[k].duplicate(true)
 		for key in VARIANTS[variant]:
 			spec[key] = VARIANTS[variant][key]
-	hp = spec.hp * Game.difficulty_scale("hp")
+	hp = spec.hp * Game.difficulty_scale("hp") * HP_K
 	if boss != "":
 		hp *= WCrowd.boss(lvl) if Game.wasteland else 1.0 + 0.6 * maxi(0, lvl.targets().size() - 1)
 	max_hp = hp
@@ -2544,6 +2547,8 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 	if boss == "" and harm_arm == "war_pick":
 		_stagger = maxf(_stagger, 0.6)   # ice iron: a lesser form freezes where it stands, a moment
 	var raw := amount   # what a puppet sends on: the host weighs weakness, plate and guard itself
+	if not harm_kind in ["bullet", "shot"]:
+		amount *= HP_K   # the quarter more health is met only by gunfire: blades, blasts and fire bite as before
 	if harm_kind != "" and boss == "":
 		# A blunt blow is a blade's to a form that has no word on blunt harm
 		var hk := harm_kind
@@ -2876,6 +2881,97 @@ func bleed(from_dir: Vector3, amount: float) -> void:
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(g + Vector3(0, 2, 0), g - Vector3(0, 6, 0), 1))
 		if not hit.is_empty():
 			_splat(hit.position, hit.normal, d, c, clampf(0.6 + amount * 0.03, 0.6, 1.6) * maxf(1.0, r * 1.3))
+
+
+static var exit_sprays := 0   ## (for the tests)
+static var _spray_ms: Array[int] = []   ## when the last sprays were made, so a held minigun does not flood the frame
+const SPRAY_FAST := 300.0   ## a round leaving the body faster than this (m/s) throws a spray out of the exit wound
+const SPRAY_MAX := 10       ## at most this many sprays a second
+
+## A round has come out of this body at `at`, going along d at speed v: if it left fast, it throws a jet of
+## blood out of the exit wound, a cone of drops and mist along its line, and a stain on what stands behind.
+func exit_spray(at: Vector3, d: Vector3, v: float) -> void:
+	if Net.dedicated or not is_inside_tree() or v < SPRAY_FAST or kind == "saucer":
+		return
+	var now := Time.get_ticks_msec()
+	while not _spray_ms.is_empty() and now - _spray_ms[0] > 1000:
+		_spray_ms.pop_front()
+	if _spray_ms.size() >= SPRAY_MAX:
+		return
+	_spray_ms.append(now)
+	exit_sprays += 1
+	d = d.normalized()
+	if not Game.blood:
+		level.puff(at, d)
+		return
+	var c: Color = BLOOD.get(kind, Color(0.3, 0.015, 0.01))
+	var k := clampf((v - SPRAY_FAST) / 500.0, 0.0, 1.0)   # 300 m/s: a short jet; a rifle's 800: a long one
+	var jet := CPUParticles3D.new()
+	jet.one_shot = true
+	jet.emitting = false
+	jet.amount = int(lerpf(14.0, 34.0, k))
+	jet.lifetime = 0.8
+	jet.explosiveness = 0.95
+	jet.direction = d
+	jet.spread = lerpf(16.0, 8.0, k)
+	jet.initial_velocity_min = lerpf(3.0, 7.0, k)
+	jet.initial_velocity_max = lerpf(7.0, 16.0, k)
+	jet.damping_min = 1.0
+	jet.damping_max = 3.0
+	jet.gravity = Vector3(0, -9.8, 0)
+	jet.scale_amount_min = 0.4
+	jet.scale_amount_max = 1.4
+	jet.color = c
+	var q := QuadMesh.new()
+	q.size = Vector2(0.04, 0.04)
+	q.material = _blood_mat("drop")
+	jet.mesh = q
+	jet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mist := CPUParticles3D.new()
+	mist.one_shot = true
+	mist.emitting = false
+	mist.amount = 8
+	mist.lifetime = 0.6
+	mist.explosiveness = 1.0
+	mist.direction = d
+	mist.spread = 12.0
+	mist.initial_velocity_min = lerpf(2.0, 4.0, k)
+	mist.initial_velocity_max = lerpf(4.0, 9.0, k)
+	mist.damping_min = 6.0
+	mist.damping_max = 9.0
+	mist.gravity = Vector3(0, -0.6, 0)
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.3))
+	grow.add_point(Vector2(1, 2.0))
+	mist.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(c, 0.7))
+	fade.set_color(1, Color(c, 0.0))
+	mist.color_ramp = fade
+	var mq := QuadMesh.new()
+	mq.size = Vector2(0.3, 0.3)
+	mq.material = _blood_mat("mist")
+	mist.mesh = mq
+	mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for fx in [jet, mist]:
+		level.add_child(fx)
+		fx.global_position = at
+		fx.emitting = true
+		get_tree().create_timer(1.2, false).timeout.connect(fx.queue_free)
+	# Thrown onto what stands behind, within reach of the jet: a long stain running the way the round went
+	var space := get_world_3d().direct_space_state
+	var reach := lerpf(2.5, 6.0, k)
+	var q2 := PhysicsRayQueryParameters3D.create(at, at + d * reach, 1)
+	var wall := space.intersect_ray(q2)
+	if not wall.is_empty():
+		var n: Vector3 = wall.normal
+		var way: Vector3 = d if absf(n.y) > 0.6 else Vector3.UP.slide(n).normalized() * 0.3 - Vector3.UP
+		_splat(wall.position, n, way, c, lerpf(0.8, 1.6, k))
+	else:
+		var g := at + d * reach * 0.6
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(g + Vector3(0, 2, 0), g - Vector3(0, 6, 0), 1))
+		if not hit.is_empty():
+			_splat(hit.position, hit.normal, d, c, lerpf(0.8, 1.5, k))
 
 
 ## A stain laid on a surface (normal n), its throw running along `way`; it dries and fades after a while.

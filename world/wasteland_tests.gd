@@ -5762,13 +5762,14 @@ func debug_slug() -> void:
 	f.y = 0.0
 	f = f.normalized()
 	var at: Vector3 = player.global_position + f * 120.0
-	at.y = terrain.height_at(at.x, at.z) + 1.5
+	# High in the air, the form and the shot both, so no dune, tree or rock of this world stands between
+	# (a world with something tall about 40 m short of the form failed this check now and then)
+	at.y = terrain.height_at(at.x, at.z) + 60.0
 	var e := spawn_at("hollow", at)
 	e.set_meta("raid", true)
 	e.hp = 5000.0
 	e.set_physics_process(false)
 	await get_tree().create_timer(1.0).timeout
-	# From up in the air, so no dune stands between
 	var o: Vector3 = e.global_position + Vector3(0, 0.8, 0) - f * 90.0 + Vector3(0, 4.0, 0)
 	var aim: Vector3 = (e.global_position + Vector3(0, 0.8, 0) - o).normalized()
 	var b := Arms.Slug.new()
@@ -5856,11 +5857,26 @@ func debug_ballistics() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var o: Vector3 = (foes[0] as Node3D).global_position + Vector3(0, 0.8, 0) - fw * 40.0
 	var through0: int = Arms.passed_through
+	var sprays0: int = LesserSpeeb.exit_sprays
 	var h := [foes[0].hp, foes[1].hp]
 	_shoot_test("sniper", o, fw)
 	for i in 30:
 		await get_tree().physics_frame
-	out.append("first=%s second=%s through=%d" % [foes[0].hp < h[0], foes[1].hp < h[1], Arms.passed_through - through0])
+	out.append("first=%s second=%s through=%d spray=%s" % [foes[0].hp < h[0], foes[1].hp < h[1], Arms.passed_through - through0, LesserSpeeb.exit_sprays > sprays0])
+	# Harm follows the energy left (a 9 mm keeps about four fifths of it at 50 m); the quarter more health is met by
+	# gunfire alone: a blade's blow is a quarter harder, a round's is as it was
+	var p50: Array = Calibres.flight("pistol", Calibres.speed("pistol"), 50.0)
+	out.append("e50=%.2f" % Calibres.energy_k("pistol", float(p50[2])))
+	var hb0: float = foes[1].hp
+	LesserSpeeb.harm_kind = "blade"
+	foes[1].hurt(10.0, fw)
+	var by_blade: float = hb0 - foes[1].hp
+	LesserSpeeb.harm_kind = "bullet"
+	hb0 = foes[1].hp
+	foes[1].hurt(10.0, fw)
+	var by_round: float = hb0 - foes[1].hp
+	LesserSpeeb.harm_kind = ""
+	out.append("blade=%.1f round=%.1f" % [by_blade, by_round])
 	# A pistol round strikes the breaker; a buckshot pellet (about 0.4 m of flesh) stays in its trunk
 	var bo: Vector3 = brute.global_position + Vector3(0, 1.0, 0) - fw * 40.0
 	var hb: float = brute.hp
