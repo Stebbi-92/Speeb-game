@@ -21980,10 +21980,20 @@ func debug_packcatload() -> void:
 	inv.slots[n - 1] = {"id": "scrap", "n": 7}
 	inv.slots[n - 9] = {"id": "cloth", "n": 3}
 	var d := char_data().duplicate(true)
-	apply_char(d)   # as a load does: the cat is let go and placed again later
-	await get_tree().process_frame
+	# As a load at the start does: no cat is here yet while the pack is filled (it is placed a moment later),
+	# and the pack is as small as a new pilgrim's
+	dismount()
+	cat.queue_free()
+	cat = null
+	inv.slots.resize(24 + inv.pouch)
+	for i in inv.slots.size():
+		inv.slots[i] = null
+	apply_char(d)
 	var last = inv.slots[inv.general_size() - 1] if inv.general_size() >= n else null
 	var kept: bool = last != null and last.id == "scrap" and int(last.n) == 7
+	for i in 20:
+		await get_tree().process_frame
+	var placed: bool = cat != null
 	var size_kept: bool = inv.general_size() == n
-	print("PACKCATLOAD size=%d kept_size=%s last_kept=%s scrap=%d" % [n, size_kept, kept, inv.count("scrap")])
+	print("PACKCATLOAD size=%d kept_size=%s last_kept=%s scrap=%d cat_back=%s" % [n, size_kept, kept, inv.count("scrap"), placed])
 	get_tree().quit()

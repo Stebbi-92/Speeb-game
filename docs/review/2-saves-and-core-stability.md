@@ -2,7 +2,7 @@
 
 Part 2 of the full code review (plan: the "Brelm full code review plan" Doc). Scope: `scripts/game.gd`,
 `main.gd`, `level.gd`, `player.gd`, the save code in `world/wasteland.gd`, `world/inventory.gd`, and the
-old-save tests. Reviewed at `main` @ cb4b11b (0.46.0).
+old-save tests. Reviewed at `main` @ cb4b11b (0.46.0), with `main` merged in again at a392fa9 (PRs 197 to 199).
 
 Severity: **crash** (script error or lost save), **exploit**, **wrong** (works, but not as meant), **rough**
 (clumsy, noisy or fragile, no harm yet).
@@ -42,7 +42,7 @@ These were read closely and tested, and need no change:
 | 3 | `world/wasteland.gd:10490` `_perish` | exploit (small) | On a fall, the pack is kept at once with full health. Waking gives 40% (`WFalls.WAKE_HP`) and at least 10 food and rest. Quitting during the five-second countdown and loading again woke you with full health. | Fixed: the early save keeps what waking gives: 40% health, food and rest at least 10. |
 | 4 | `world/wasteland.gd:8406` `safe_keep_pos`, `:11178` `apply_char` | crash (save stuck) | If the physics ever threw the body to a non-finite position, it was saved as it was, and every load put the pilgrim back in nowhere. | Fixed: a non-finite position is never kept (the last safe spot or the respawn point is kept instead), and one in an older save is not used on load. |
 | 5 | `world/gun_icons.gd:125` `_finish` | rough | Every headless run printed `Parameter "t" is null` twice: it asked the dummy renderer for a picture. This is noise in every test log, and it hides real errors. | Fixed: headless runs skip the read and use the blank picture they already got. |
-| 6 | `assets/audio/coins_1.ogg.import`, `coins_2.ogg.import` | rough | Two `.import` files were committed without their `.ogg` (PR 99). `prefetch_sounds` and `takes_of` find them, try to load them, and print six engine errors on every boot. Nothing plays "coins". | Not changed: `assets/` sound files are in flight for the gun-sound work. Recommend deleting both files once it lands (R4). |
+| 6 | `assets/audio/coins_1.ogg.import`, `coins_2.ogg.import` | rough | Two `.import` files were committed without their `.ogg` (PR 99). `prefetch_sounds` and `takes_of` find them, try to load them, and print six engine errors on every boot. Nothing plays "coins". | Fixed: both deleted. (The gun-sound work that `assets/` sounds were kept for landed in PR 199 first.) |
 | 7 | `world/wasteland.gd` `apply_char`, `world/skills.gd:653` `pack_size` | crash (items lost) | **A Pack-Cat pilgrim lost whatever was in the cat's 8 places on every load.** `pack_size()` counts those places only while `cat` is set. `apply_char` lets the cat go, and it is placed a moment later in `_cat_tick`, so when the pack is filled it has 24 + 4 × Deep Pockets places, and `Inventory.from_data` drops the rest. Placing the cat did not call `_apply_skills` either, so the places came back empty only at the next skill, meal or brew change. | Fixed: before filling the pack, `apply_char` grows it to the saved size (up to what Pack-Cat can give; the pack never shrinks in play either). Placing a saved cat now runs `_apply_skills`. New test `packcatload`. |
 | 8 | `world/wasteland.gd` `apply_char` | wrong | The pilgrim's figures (`_apply_skills`) were worked out on load before the held shrine power was read. With the Eye power held, gun damage after a load was missing the Eye's +20% until something else changed the figures. | Fixed: `_apply_skills` runs again once the power is known. |
 | 9 | `tools/fixtures/saves/` | wrong | There were no save fixtures after 0.41. `save_fixtures.sh` says to run it after each release, but 0.42 to 0.46 were never added, so `oldsave_test.sh` did not check five releases of saves. | Fixed: fixtures made from the 0.42.0 to 0.46.0 tags with the existing script and added (results in the PR). |
@@ -67,8 +67,7 @@ These change what the player sees or how the game behaves, so they are not in th
   file.) The world's `char_<uid>.dat` files (about 0.5 MB each) stay in `user://wasteland/` for good, and
   nothing can reach them. Recommendation: read the world's `uid` first and delete `char_<uid>*.dat` with it,
   since the prompt already says "for good".
-- **R4. Delete the two orphan `coins_*.ogg.import` files** once the gun-sound work has landed (finding 6).
-- **R5. Make the save fixtures part of cutting a release.** Add `bash tools/save_fixtures.sh <new tag>` to
+- **R4. Make the save fixtures part of cutting a release.** Add `bash tools/save_fixtures.sh <new tag>` to
   `tools/release.sh` (or its checklist), so finding 9 cannot happen again.
 
 ## For other parts
