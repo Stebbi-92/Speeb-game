@@ -60,6 +60,7 @@ var roll: Array = []        ## the drawn roll: one Dictionary a person (see _dra
 var near_n := 0             ## full townspeople drawn from the roll now
 var mid_n := 0              ## the roll drawn from afar now
 var baked_n := 0
+var written_n := 0          ## how many of the roll are the city's written residents (WResidents)
 var asleep := true
 var cost_us := 0            ## (testing aid) what the last tick took
 var _frame := 0
@@ -102,11 +103,27 @@ func _draw_roll() -> void:
 		plots[i] = plots[j]
 		plots[j] = t
 	var n := 0
+	# First the written residents (bible: the city's 121 written people; WResidents), each in a house of the row
+	# their trade belongs to; the drawn households fill the rest of the roll
+	var by_row := [[], [], [], [], []]
+	for b in plots:
+		by_row[clampi(int(b.row), 0, 4)].append(b)
+	var used := {}
+	for r in WResidents.for_town(k):
+		var row := resident_row(r)
+		var houses: Array = by_row[row]
+		if houses.is_empty():
+			continue
+		var b: Dictionary = houses[posmod(str(r.id).hash(), houses.size())]
+		used[b] = true
+		roll.append(_person(n, b, row, rr, r))
+		n += 1
+	written_n = n
 	for hi in plots.size():
 		if roll.size() >= ROLL:
 			break
-		if hi % 2 == 1 or rr.randf() < 0.125:
-			continue   # (every other house; and a dark one)
+		if hi % 2 == 1 or rr.randf() < 0.125 or used.has(plots[hi]):
+			continue   # (every other house; and a dark one; and none a written household already lives in)
 		var b: Dictionary = plots[hi]
 		var row := clampi(int(b.row), 0, ROW_TRADES.size() - 1)
 		var o := rr.randf()
@@ -118,12 +135,27 @@ func _draw_roll() -> void:
 			n += 1
 
 
-func _person(n: int, b: Dictionary, row: int, rr: RandomNumberGenerator) -> Dictionary:
-	var trade := _pick_trade(row, rr)
-	if trade != "child" and rr.randf() < 0.1:
+func _person(n: int, b: Dictionary, row: int, rr: RandomNumberGenerator, r := {}) -> Dictionary:
+	var trade := "" if not r.is_empty() else _pick_trade(row, rr)
+	if r.is_empty() and trade != "child" and rr.randf() < 0.1:
 		trade = "elder"
 	var seed := hash(k) + 20000 + n * 131
 	var who := "folk%d" % seed
+	var book := ""
+	var look_fix := {}
+	if not r.is_empty():
+		who = str(r.id)
+		trade = "child" if bool(r.get("child", false)) else str(r.get("trade", ""))
+		var tr: Array = WResidents.trade_of(r)
+		# (the city's inn, stalls and forge are kept by its keepers: a written innkeeper, seller or smith keeps
+		# the day a resident does whose post is taken)
+		book = str(WDayBook.NO_POST.get(tr[1], tr[0])) if tr[1] != "" else str(tr[0])
+		if not WDayBook.TRADES.has(book):
+			book = "buyer"
+		var dummy := WTownsfolk.new()
+		WResidents.dress(dummy, r)
+		look_fix = dummy.look_fix
+		dummy.free()
 	# Their front door, a step out from the house's front, on the street
 	var fwd := Vector2(sin(float(b.yaw)), cos(float(b.yaw)))
 	var door2: Vector2 = (b.c as Vector2) + fwd * (float(b.dp) * 0.5 + 0.6)
@@ -131,13 +163,37 @@ func _person(n: int, b: Dictionary, row: int, rr: RandomNumberGenerator) -> Dict
 	var ring: float = [WCity.RINGS[0], WCity.RINGS[0], WCity.RINGS[1], WCity.RINGS[1], WCity.LANE][row]
 	var pr := RandomNumberGenerator.new()
 	pr.seed = seed
-	return {"out": out_hours(trade, pr),"i": n, "seed": seed, "who": who, "row": row, "trade": trade, "book": _book_for(trade),
+	# Their own hours out of doors, as the drawn folk have; those whose trade is the night's keep its hours
+	var night_trade := book in ["nightwatch", "nightcraft", "drinker"]
+	return {"out": Vector2(-1, -1) if night_trade else out_hours(trade, pr), "res": r, "look_fix": look_fix,
+		"i": n, "seed": seed, "who": who, "row": row, "trade": trade, "book": _book_for(trade) if book == "" else book,
 		"size": 0.72 if trade == "child" else 1.0, "speed": pr.randf_range(1.0, 1.6) * (1.15 if trade == "child" else 1.0),
 		"ring": ring, "home_a": atan2(door2.y, door2.x), "slack": (WCity.LANE_HALF - 0.8) if row == 4 else (WCity.RING_HALF - 1.0),
 		"house": {"stand": door, "face": float(b.yaw) + PI}, "phase": pr.randf() * TAU, "seg": pr.randf_range(30.0, 45.0),
 		"mi": null, "node": null, "state": "", "place": "", "act": "", "spot": {}, "path": PackedVector3Array(),
 		"lens": PackedFloat32Array(), "t0": 0.0, "check": pr.randf() * 2.0, "off_a": 0.0, "off_l": 0.0,
 		"mem": {}, "d": INF, "pos": door, "yaw": 0.0, "moving": false, "pose": Vector4(-1, -1, -1, -1)}
+
+
+## The terrace row a written resident's household lives in, by their trade (bible: Day books, Saint Hesk's
+## Crossing, "Quarters and squares"): the Guild row for its clerks and factors, the shop row for those who sell,
+## the craft row for the makers, the carters' row for those who carry, the wall lane for the poorest.
+const ROW_WORDS := [
+	[0, ["guild", "factor", "clerk", "steward", "loans", "scales", "copyist", "archive", "bookbinder", "apothecary"]],
+	[1, ["seller", "merchant", "hawker", "shop", "baker", "inn", "pot-boy", "niece", "serves", "cook", "singer"]],
+	[2, ["gunwright", "smith", "maker", "dyer", "tailor", "seamstress", "cooper", "cobbler", "armour", "butcher", "surgeon"]],
+	[3, ["porter", "carter", "caravan", "washer", "ostler", "rider", "cats", "warden", "toll"]],
+	[4, ["beggar", "pit", "labourer", "cast-out", "night-soil", "newly", "bookmaker"]],
+]
+
+
+static func resident_row(r: Dictionary) -> int:
+	var t := str(r.get("trade", ""))
+	for rw in ROW_WORDS:
+		for word in rw[1]:
+			if t.contains(word):
+				return rw[0]
+	return posmod(str(r.get("id", "")).hash(), 5)
 
 
 func _pick_trade(row: int, rr: RandomNumberGenerator) -> String:
@@ -207,8 +263,9 @@ static func out_hours(trade: String, rr: RandomNumberGenerator) -> Vector2:
 static func block_of(w, book: String, h: float, kind: String, hours: Vector2) -> Array:
 	var up := hours.x
 	var down := hours.y
-	var in_day := h >= up and h < down
-	var past := down > 24.0 and h < down - 24.0
+	var own := up >= 0.0   # (the written residents keep their trade's own hours: (-1, -1))
+	var in_day := not own or (h >= up and h < down)
+	var past := own and down > 24.0 and h < down - 24.0
 	if not in_day and not past:
 		return ["home", "", down - 24.0 if h < up else down]
 	var out: Array = w.day_book.block(book, h, kind)
@@ -223,7 +280,7 @@ static func block_of(w, book: String, h: float, kind: String, hours: Vector2) ->
 	if best_h == -INF:
 		best_h = last_h - 24.0 if last_h > -INF else h   # still the night before's last block
 	# (they came out at their own hour, not their trade's)
-	var since := up if in_day else up - 24.0
+	var since := (up if in_day else up - 24.0) if own else -INF
 	out.append(maxf(best_h, since))
 	return out
 
@@ -522,7 +579,9 @@ func _show(p: Dictionary, seen: bool) -> void:
 			return
 		_baked_now += 1
 		mi = MeshInstance3D.new()
-		mi.mesh = Figure.baked(Figure.townsman(str(p.who).hash(), k))
+		var look := Figure.townsman(str(p.who).hash(), k)
+		look.merge(p.look_fix, true)
+		mi.mesh = Figure.baked(look)
 		mi.material_override = far_material()
 		mi.visibility_range_end = MID + 10.0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -548,6 +607,8 @@ func _show(p: Dictionary, seen: bool) -> void:
 func _promote(p: Dictionary) -> void:
 	_promoted += 1
 	var f := WTownsfolk.new().setup(w, c, 1.0, int(p.seed))
+	if not (p.res as Dictionary).is_empty():
+		WResidents.dress(f, p.res)   # their name, own voice and lines, a child's size, a face that fits
 	f.book = p.book
 	f.town_c = c
 	f.house = p.house

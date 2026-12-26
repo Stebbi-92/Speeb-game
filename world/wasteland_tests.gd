@@ -20492,6 +20492,7 @@ func debug_heskcrowd() -> void:
 	var agree := 0
 	var agree_of := 0
 	var same_look := true
+	var named_near := 0   # written residents drawn near, with their name and own voice
 	for p in cr.roll:
 		var d: float = (p.pos as Vector3).distance_to(pp)
 		if p.node != null:
@@ -20499,8 +20500,12 @@ func debug_heskcrowd() -> void:
 			if d > WCityCrowd.NEAR_OUT + 2.0:
 				near_bad += 1
 			var f: WTownsfolk = p.node
-			if f.fig and str(f.fig.look) != str(Figure.clean(Figure.townsman(str(p.who).hash(), k))):
+			var lk := Figure.townsman(str(p.who).hash(), k)
+			lk.merge(p.look_fix, true)
+			if f.fig and str(f.fig.look) != str(Figure.clean(lk)):
 				same_look = false
+			if not (p.res as Dictionary).is_empty() and f.who == str(p.res.id) and str(f.crowd.get("name", "")) == str(p.res.name):
+				named_near += 1
 			if p.state == "at" and not f._goal.is_empty():
 				agree_of += 1
 				if (f._goal.stand as Vector3).distance_to((p.spot as Dictionary).stand) < 0.6:
@@ -20551,6 +20556,7 @@ func debug_heskcrowd() -> void:
 			left += 1
 	print("HESKCROWD roll=%d byhour=%s day=%d near=%d mid=%d near_bad=%d far_shown=%d agree=%d/%d same_look=%s" % [
 		cr.roll.size(), str(by_h), in_view, near_day, mid_day, near_bad, far_shown, agree, agree_of, same_look])
+	print("HESKCROWD written=%d of=%d named_near=%d" % [cr.written_n, WResidents.for_town(k).size(), named_near])
 	print("HESKCROWD cost per_us=%.1f promote_ms=%.1f bake_ms=%.1f baked=%d evening=%d asleep=%s left=%d" % [
 		per_us, promote_ms, bake_ms, cr.baked_n, eve, cr.asleep, left])
 	get_tree().quit()
