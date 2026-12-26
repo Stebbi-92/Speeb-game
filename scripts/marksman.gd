@@ -52,9 +52,10 @@ const LOUD := {"revolver": 1.6, "hand_cannon": 1.6, "shotgun": 1.5, "autoshotgun
 ## What a shot does to the sights, in mrad: [up, to the side, how slowly a hand brings it back]. A .454 leaps
 ## five times higher than a 9mm, a 12-gauge kicks with 30 joules against an assault rifle's 6 or 7, and a stocked
 ## 9mm carbine barely moves. Raw muzzle figures; VIEW_SHARE is how much of it the eye behind the sights sees. (The
-## minigun's is a guess: no one fires a 7.62 rotary gun from the arms, so it is set to be a fight, as the bible has it.)
+## minigun's and the belt gun's are guesses: no one fires a rotary gun from the arms, and a belt gun's figure is for
+## its bipod; from the shoulder both are set to be a fight, as the bible has it.)
 const KICK := {"shotgun": [70.0, 10.0, 1.3], "autoshotgun": [55.0, 8.0, 1.0], "smg": [8.0, 3.0, 0.5],
-	"machine_gun": [12.0, 3.0, 0.6], "lmg": [14.0, 4.0, 0.8], "sniper": [45.0, 5.0, 1.2], "carbine": [25.0, 4.0, 0.8],
+	"machine_gun": [12.0, 3.0, 0.6], "lmg": [20.0, 5.0, 0.8], "sniper": [45.0, 5.0, 1.2], "carbine": [25.0, 4.0, 0.8],
 	"pistol": [90.0, 10.0, 1.0], "pistol9": [18.0, 8.0, 1.0], "revolver": [250.0, 20.0, 1.8], "hand_cannon": [160.0, 18.0, 1.6],
 	"minigun": [12.0, 4.0, 0.3], "rocket": [10.0, 4.0, 1.0], "flamer": [0.0, 0.0, 1.0]}
 const VIEW_SHARE := {"long": 0.6, "hand": 0.35}
@@ -73,6 +74,24 @@ const PODDED := {"long": 0.3, "hand": 0.45}
 const LEANING := 1.1
 const WALKING := 2.5
 const RUNNING := 6.0
+
+## Technique (0.45): what a practised hand does with the same gun and the same ground. The share of a steadier
+## position's help a hand gets (a green hand half, kneeling on the wrong knee and resting the barrel, not the
+## fore-end); how much of the kick the grip and stance soak (a green hand's loose grip and upright stance take
+## none; a practised one, thumbs forward or a stock pulled in and leaning into the gun, takes up to 40%, a
+## handgun's grip a little more since there it is everything); and how far a string of automatic fire scatters past
+## the climb (2 times at first for a green hand who fights the gun, 0.6 for a master).
+static func technique(rank: int) -> float:
+	return lerpf(0.5, 1.0, float(clampi(rank, 0, 20)) / 20.0)
+
+
+static func grip(rank: int, c: String) -> float:
+	return 1.0 - (0.45 if c == "hand" else 0.4) * float(clampi(rank, 0, 20)) / 20.0
+
+
+static func scatter(rank: int) -> float:
+	return lerpf(2.0, 0.6, float(clampi(rank, 0, 20)) / 20.0)
+
 
 ## Nerves: S = 1 + L * k(rank). L is 0 calm, 0.5 with foes about, 1 with one close, 1.5 hurt just now. (A real
 ## gunfight with rounds coming back is about 3; the forms of the waste are not shooting, so we stop at 1.5.)

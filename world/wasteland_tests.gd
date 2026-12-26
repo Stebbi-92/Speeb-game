@@ -20438,8 +20438,12 @@ func debug_marksman() -> void:
 			arms.owned.append(g)
 		arms[ArmsDB.GUNS[g].slot] = g
 		rearm()
+		await get_tree().process_frame
 		var w = player.weapon
+		w._switch = 0.0
 		w.draw_named(g)
+		w._switch = 0.0
+		await get_tree().process_frame
 		skills.use = {g: WSkills.shot_need(lv)}
 		w._spec_cache.clear()
 		w._aim = 1.0
@@ -20459,9 +20463,9 @@ func debug_marksman() -> void:
 		return sqrt(c * c + a * a) * 1000.0
 	var ladder: float = Marksman.LONG[0] / Marksman.LONG[20]
 	var hands: float = Marksman.HAND[10] / Marksman.LONG[10]
-	var w = hold.call("machine_gun", 8)
+	var w = await hold.call("machine_gun", 8)
 	await get_tree().create_timer(0.2).timeout
-	w = hold.call("machine_gun", 8)
+	w = await hold.call("machine_gun", 8)
 	var mg: float = total.call(w)
 	var mg_hit := Marksman.hit_chance(mg, 100.0)
 	# Kneeling, a rest, walking, running
@@ -20482,11 +20486,11 @@ func debug_marksman() -> void:
 	w._aim = 1.0
 	# The nerves: a foe close, green and practised
 	var green_calm: float = w.shot_cone()
-	w = hold.call("machine_gun", 0)
+	w = await hold.call("machine_gun", 0)
 	var g_calm: float = w.shot_cone()
 	w.nerves = 1.0
 	var g_scared: float = w.shot_cone() / g_calm
-	w = hold.call("machine_gun", 18)
+	w = await hold.call("machine_gun", 18)
 	var p_calm: float = w.shot_cone()
 	w.nerves = 1.0
 	var p_scared: float = w.shot_cone() / p_calm
@@ -20498,7 +20502,7 @@ func debug_marksman() -> void:
 	var felt: float = player.weapon.nerves
 	e.die(false)
 	# The Pistol at the same rank
-	w = hold.call("pistol", 8)
+	w = await hold.call("pistol", 8)
 	var ps: float = total.call(w)
 	var ps_hit := Marksman.hit_chance(ps, 100.0)
 	var ps_near := Marksman.hit_chance(ps, 7.0)
@@ -20506,7 +20510,7 @@ func debug_marksman() -> void:
 	Arms.no_flinch = true
 	var back := {}
 	for lv in [0, 20]:
-		w = hold.call("pistol", lv)
+		w = await hold.call("pistol", lv)
 		w._aim = 0.0
 		await get_tree().create_timer(0.2).timeout
 		w._rec = Vector2.ZERO
@@ -20521,13 +20525,13 @@ func debug_marksman() -> void:
 	# Flinches: a green hand's and a master's over many shots (the chance alone, not a fired round)
 	var fl := {}
 	for lv in [0, 20]:
-		w = hold.call("revolver", lv)
+		w = await hold.call("revolver", lv)
 		Arms.flinches = 0
 		for i in 400:
 			w._hand_error(lv)
 		fl[lv] = Arms.flinches
 	# The sights sway down them, the green hand's far more
-	w = hold.call("pistol", 0)
+	w = await hold.call("pistol", 0)
 	var raw: float = w.sway_amp(false)
 	w.debug_aim = true
 	await get_tree().create_timer(0.6).timeout
@@ -20537,8 +20541,32 @@ func debug_marksman() -> void:
 		ys.append(player.pitch)
 	w.debug_aim = false
 	var moved: float = (float(ys.max()) - float(ys.min())) * 1000.0
-	w = hold.call("pistol", 20)
+	w = await hold.call("pistol", 20)
 	var pro: float = w.sway_amp(false)
+	# Fire modes and technique: ten rounds down the string, full auto scatters more than burst, single not at all,
+	# and a green hand far more than a practised one; kneeling helps a practised hand more; a practised grip kicks less
+	var scat := {}
+	for lv in [0, 20]:
+		for fm in ["auto", "burst", "semi"]:
+			w = await hold.call("machine_gun", lv)
+			arms["fmode"] = {"machine_gun": fm}
+			var c0: float = w.shot_cone()
+			w._string = 10
+			scat["%s%d" % [fm, lv]] = w.shot_cone() / c0
+			if w.gun() != "machine_gun" or w.rank() != lv:
+				print("MARKSMAN wrong gun ", w.gun(), " ", w.rank())
+	arms["fmode"] = {}
+	var kn := {}
+	var gk := {}
+	for lv in [0, 20]:
+		w = await hold.call("machine_gun", lv)
+		var stand: float = w.pos_k("long")
+		player.crouch_k = 1.0
+		kn[lv] = w.pos_k("long") / stand
+		player.crouch_k = 0.0
+		gk[lv] = Marksman.grip(lv, "hand")
+	print("MARKSMAN auto=%.2f/%.2f burst=%.2f semi=%.2f kneel_green=%.2f kneel_pro=%.2f grip=%.2f/%.2f" % [scat.auto0, scat.auto20,
+		scat.burst0, scat.semi0, kn[0], kn[20], gk[0], gk[20]])
 	print("MARKSMAN ladder=%.1f hands=%.2f mg=%.2f pistol=%.2f mg100=%d pistol100=%d pistol7=%d" % [ladder, hands, mg, ps,
 		int(mg_hit * 100.0), int(ps_hit * 100.0), int(ps_near * 100.0)])
 	print("MARKSMAN kneel=%s rest=%s walk=%s run=%s hip=%s green_scared=%.2f pro_scared=%.2f felt=%.1f" % [kneel < mg * 0.85, rest < kneel,

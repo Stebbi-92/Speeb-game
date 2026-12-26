@@ -733,6 +733,8 @@ func pos_k(c: String) -> float:
 	var still := clampf(1.0 - player.cur_speed / 0.6, 0.0, 1.0)
 	var p := lerpf(1.0, float(Marksman.KNEEL[c]), player.crouch_k * still)
 	p = lerpf(p, minf(p, float((Marksman.PODDED if fitted("bipod") else Marksman.RESTED)[c])), braced)
+	# The hold is learnt: a green hand kneels or rests a gun badly and gets only half of what the position gives
+	p = 1.0 - (1.0 - p) * Marksman.technique(rank())
 	if absf(float(player.get("lean") if player.get("lean") != null else 0.0)) > 0.3:
 		p *= Marksman.LEANING
 	var v := player.cur_speed
@@ -741,6 +743,7 @@ func pos_k(c: String) -> float:
 		var mv := lerpf(1.0, Marksman.WALKING, clampf(v / walk, 0.0, 1.0))
 		if v > walk:
 			mv = lerpf(Marksman.WALKING, Marksman.RUNNING, clampf((v - walk) / maxf(0.5, float(player.run_speed) - walk), 0.0, 1.0))
+		mv = 1.0 + (mv - 1.0) * lerpf(1.4, 1.0, float(rank()) / 20.0)   # a practised hand rolls its steps and keeps the gun level
 		if gun() == "smg" and _tech(2):
 			mv = minf(mv, 1.4)   # run and gun: walking does not spoil the SMG's aim
 		p *= mv
@@ -783,9 +786,11 @@ func shot_cone() -> float:
 	if g == "smg" and _tech(1):
 		hip *= 0.8
 	var sig := lerpf(hip, ads, smoothstep(0.0, 1.0, _aim))
-	if s.mode in ["auto", "spin"] and _string > 1:
-		# A held burst: beyond the climb the hand cannot hold, the shots scatter, and that levels off in a few rounds
-		var b := 1.5 * (1.0 - 0.6 * float(r) / 20.0)
+	if s.mode in ["auto", "spin"] and fire_mode() != "semi" and _string > 1:
+		# A string of automatic fire: beyond the climb the hand cannot hold, the shots scatter, and that levels off
+		# in a few rounds. Far worse in green hands (they fight the gun, then let it ride); a short burst, braced for
+		# and let go, scatters less than the same rounds held on full auto
+		var b := Marksman.scatter(r) * (0.65 if fire_mode() == "burst" else 1.0)
 		sig *= 1.0 + b * (1.0 - exp(-float(_string - 1) / 3.0))
 	return sig * parts_k() * 0.001
 
@@ -2154,18 +2159,25 @@ func _recoil(s: Dictionary, kick: float, steady: float, heft: float) -> void:
 	var kt: Array = Marksman.KICK.get(ArmsDB.look(g), [20.0, 4.0, 1.0])
 	var made := maxf(0.01, float(ArmsDB.GUNS[g].kick))
 	var view := float(Marksman.VIEW_SHARE[c]) * lerpf(1.3, 1.0, _aim)   # from the hip the gun is not held to the eye
-	var hold := (1.0 - 0.3 * float(r) / 20.0) * steady * (kick / made)
+	var hold := Marksman.grip(r, c) * steady * (kick / made)
 	hold *= sqrt(heft)   # a heavy gun from the shoulder bucks more; what tames it (its parts, bracing it low) tames this
 	var n := _string
 	var up := float(kt[0]) * view * hold
 	var side := float(kt[1]) * view * hold
-	if s.mode in ["auto", "spin"]:
+	# On single, an automatic is fired as a rifle is: each shot its own, the sights brought back between
+	if s.mode in ["auto", "spin"] and fire_mode() != "semi":
 		var later := smoothstep(3.0, 8.0, float(n))
-		up *= lerpf(1.0, 0.45, later) * (1.0 - Marksman.at(Marksman.COUNTER, r)) * float(s.get("burst_k", 1.0)) * _held_climb()
-		side *= lerpf(0.6, 1.2, later)
+		var counter := Marksman.at(Marksman.COUNTER, r)
+		if fire_mode() == "burst":
+			counter = 1.0 - (1.0 - counter) * 0.85   # a burst is braced for before it starts
+		up *= lerpf(1.0, 0.45, later) * (1.0 - counter) * float(s.get("burst_k", 1.0)) * _held_climb()
+		side *= lerpf(0.6, 1.2, later) * lerpf(1.6, 1.0, float(r) / 20.0)   # a loose grip lets it wander off sideways
 		_climb = minf(_climb + 0.1, CLIMB_MAX)
 	var pat := kick_pattern(g)
 	side *= float(pat[n % pat.size()]) * (0.5 if g == "pistol9" and _tech(3) else 1.0)
+	# A green grip on a handgun: the wrist gives (limp-wristing) and the gun kicks off line a little each shot
+	if c == "hand" and not no_flinch:
+		side += randf_range(-1.0, 1.0) * float(kt[1]) * view * hold * 0.8 * (1.0 - float(r) / 20.0)
 	var add := Vector2(side, up) * 0.001
 	var was := player.pitch
 	player.pitch = minf(player.pitch + add.y, 1.45)
