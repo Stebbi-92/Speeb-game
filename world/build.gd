@@ -1108,6 +1108,8 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 	n.set_meta("body", body)
 	if k in ["stonewall", "iron_fence", "chimney", "paw_stone", "gargoyle", "fountain"] or tier > 0:
 		body.set_meta("hard", true)   # stone, iron and better stop every round; timber does not (Arms.through)
+		if k == "iron_fence":
+			body.set_meta("mat", "iron")   # (a round glances off iron at a steeper angle than off stone: Calibres)
 	if WBuildStyles.drawn_here(k, sty):
 		_styled(n, body, k, tier, is_ghost, footing, sty)
 		return n

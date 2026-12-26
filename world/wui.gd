@@ -2092,11 +2092,12 @@ func _gun_measures(g: String, parts: Array) -> Array:
 		zoom = maxf(zoom, float(sp.get("zoom", zoom)))
 	elif sight == "" and sp.has("iron_zoom"):
 		zoom = float(sp.iron_zoom)
-	var dmg := float(sp.dmg) * WArms.tier_mult(int(w.arms.tier.get(g, 0))) * (0.92 if quiet else 1.0)
+	var dmg := float(sp.dmg) * WArms.tier_mult(int(w.arms.tier.get(g, 0)))   # (a can no longer costs force: Calibres.CAN_SPEED)
 	var pel := int(sp.pellets)
 	var aimed := maxf(float(sp.spread), 0.006) * float(sg.spread)
 	var acc := clampf(1.0 - aimed / 0.03, 0.0, 1.0) * 100.0
 	var holds := Arms.mag_with(g, parts, md)
+	var mv := Calibres.speed(g, parts)   # the round's real speed from this barrel (rockets and flame: none)
 	var out: Array = [
 		["Harm", dmg * pel, "%d%s" % [int(round(dmg)), " × %d" % pel if pel > 1 else ""], dmg * pel / 150.0, true],
 		["Shots a second", 1.0 / float(sp.rate), "%.1f" % (1.0 / float(sp.rate)), (1.0 / float(sp.rate)) / 12.0, true],
@@ -2110,6 +2111,8 @@ func _gun_measures(g: String, parts: Array) -> Array:
 		["Through plate", float(sp.pierce), "×%.2f" % float(sp.pierce), float(sp.pierce) / 2.5, true],
 		["Head shots", float(sp.crit), "×%.2f" % float(sp.crit), float(sp.crit) / 1.5, true],
 	]
+	if Calibres.has(g):
+		out.insert(3, ["Muzzle speed", mv, "%d m/s" % int(round(mv)), mv / 900.0, true])
 	return out
 
 
