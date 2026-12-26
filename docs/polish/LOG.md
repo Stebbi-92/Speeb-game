@@ -271,3 +271,11 @@ result: **236 pass, 9 fail**.
 - PRs 196 to 199: rockets, grenades, mines and the gunship with code-made blasts, seven audio profiles, cheaper posing of drawn foes (197) and far townsfolk (198).
 - Checks on main: oldsaves, update, figjoin, dropin, hostleave, joinfight, festcoop, greatraid, sculptform, crowd, drawcount, rocketdrop, blasts, audioprofile, ballistics, simshots, combat: all pass. combat failed once (no wind-up in its first 40 frames) beside the updater check and passed twice alone.
 - Not tried before the release: the gunship and blasts in a playing window or over the network.
+
+## 26. Release 0.48.0-alpha (26 December 2026)
+
+- PRs 201 to 216: the updater on Godot 4.6 (210), foe and beast anatomy, wound care, limp falls, blood and hurt townsfolk (212), the shooting range (214), hearing that tires (206), the flamethrower (209), the six review parts and their follow-ups (201 to 205, 208, 211, 213, 215), and signed releases with Stefan's key (216).
+- Save fixtures made for 0.48.0 and for 0.47.0, which had gone without one.
+- Checks on the release branch: oldsaves (0.47 and 0.48 included), newersave, deleteworld, settingsnull, update, figjoin, dropin, hostleave, joinfight, festcoop, woundcoop, link, listings, coast, hudfit, uicost, greatraid, sculptform, crowd, range, anatomy, wounds, limp, blood, stain, bile, raidhurt, gateknock, nestlook, flamer, foes, simshots, ballistics, rocketdrop: all pass. wounds, limp and woundcoop failed once beside another runner and passed alone. combat fails (`wind frames=0`) as it does on main. After the key (216) and the cross-part review (215) were merged in: update, oldsaves and the co-op joins again.
+- Not benched on Stefan's PC before the release (Stefan's choice): the raid after the anatomy work.
+
