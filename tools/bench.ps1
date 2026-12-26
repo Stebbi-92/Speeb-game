@@ -18,6 +18,11 @@
 #   townab the towns walk twice, with the new town buildings and then with the old ones, for a before-and-after
 #          ("tools\Brelm Town Benchmark.bat" runs this)
 #   storm  the bench route at 23:00 in an ash storm, the night's forms coming on (300 s; -Weather rain for rain)
+#   check  the playtest check ("tools\Brelm Playtest Check.bat", about 10 minutes): a picture tour of one world
+#          (call=debug_pccheck: brain-shot falls, blood, tar and bile, the fallen star and a nest, Saint Hesk's wall
+#          and gates, the barred gate's knock prompt), pictures of the shooting range, then the co-op raid cut to
+#          240 s (all three waves; -Secs for another length, -NoRaid to leave it out). Writes one report and a zip
+#          of it and the pictures, to send back.
 #   -Report <folder>,<folder>...  write a report again from runs already made (no game is started)
 #   raid   a fellowship's great raid at a camp off Cinderwick: this window is the host, and a second, headless
 #          copy of the game on this PC joins as the guest (-NoGuest for the host alone) (330 s)
@@ -41,11 +46,13 @@ param(
     [string[]]$Report = @(),
     [int]$Port = 24690,
     [switch]$Windowed,
-    [switch]$NoGuest
+    [switch]$NoGuest,
+    [switch]$NoRaid
 )
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 $Report = @($Report | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() -ne "" } | ForEach-Object { $_.Trim() })   # (from a .bat: one comma-separated word)
+if ($Mode -eq "check" -and $Secs -le 0) { $Secs = 240 }   # the raid's three waves come at 1, 101 and 201 s
 if ($SoakMin -le 0) { $SoakMin = if ($Mode -eq "full") { 10 } else { 30 } }
 if ($Root -eq "") { $Root = if (Test-Path "D:\") { "D:\BrelmBench" } else { Join-Path $env:LOCALAPPDATA "BrelmBench" } }
 if ($Game -eq "") { $Game = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path }
@@ -166,7 +173,45 @@ function Invoke-Bench([string]$m) {
     return [pscustomobject]@{ mode = $m; ok = $true; out = $out; s = $s }
 }
 
+# The playtest check's pictures: a game started on one of the debug hooks, its log kept, given at most $mins minutes
+function Invoke-Pictures([string]$name, [string[]]$userArgs, [int]$mins) {
+    $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+    $out = Join-Path $Root "out\$name-$stamp"
+    New-Item -ItemType Directory -Force -Path $out | Out-Null
+    $env:APPDATA = $userHost
+    $env:SHOT_OUT = ($out -replace '\\', '/') + "/pc"
+    Get-ChildItem -Recurse -Filter "shot_*.png" $userHost -ErrorAction SilentlyContinue | Remove-Item -Force
+    $w, $h = $Res -split 'x'
+    $gargs = @("--path", "`"$Game`"", "--resolution", "${w}x${h}", "--") + $userArgs
+    Write-Host ""
+    Write-Host "== $name : starting (raising the world can take a minute or two) =="
+    $t0 = Get-Date
+    $p = Start-Process -FilePath $godot -ArgumentList $gargs -PassThru -NoNewWindow `
+        -RedirectStandardOutput "$out\game.log" -RedirectStandardError "$out\game.err.log"
+    while (-not $p.HasExited) {
+        Start-Sleep -Seconds 2
+        if (((Get-Date) - $t0).TotalMinutes -gt $mins) {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+            Write-Host "   stopped after $mins minutes"
+            break
+        }
+    }
+    $env:SHOT_OUT = ""
+    # shots= saves into the game's user folder: brought over beside the rest
+    Get-ChildItem -Recurse -Filter "shot_*.png" $userHost -ErrorAction SilentlyContinue | ForEach-Object { Move-Item $_.FullName (Join-Path $out "pc_$($_.Name)") -Force }
+    $log = @(Get-Content "$out\game.log" -ErrorAction SilentlyContinue) + @(Get-Content "$out\game.err.log" -ErrorAction SilentlyContinue)
+    $errs = @($log | Where-Object { $_ -match 'SCRIPT ERROR' })
+    $said = @($log | Where-Object { $_ -match '^(PCCHECK|shot \d)' })
+    $pics = @(Get-ChildItem -Filter "*.png" $out -ErrorAction SilentlyContinue)
+    foreach ($l in $said) { Write-Host "   $l" }
+    Write-Host ("   {0} pictures, {1} script errors, {2:N1} min" -f $pics.Count, $errs.Count, ((Get-Date) - $t0).TotalMinutes)
+    return [pscustomobject]@{ name = $name; out = $out; said = $said; errs = $errs; pics = $pics;
+        done = (($log -match 'PCCHECK done').Count -gt 0) -or ($name -eq "range" -and $pics.Count -gt 0) }
+}
+
 $results = @()
+$pictures = @()
 if ($reportOnly) {
     # Runs already made: each folder's name says its scene (towns-new-20261225-002707 is towns-new)
     foreach ($d in $Report) {
@@ -179,12 +224,17 @@ if ($reportOnly) {
 } else {
     $modes = if ($Mode -eq "suite") { @("hesk", "towns", "storm", "raid") }
         elseif ($Mode -eq "townab") { @("towns-new", "towns-old") }
+        elseif ($Mode -eq "check") { if ($NoRaid) { @() } else { @("raid") } }
         elseif ($Mode -eq "full") { @("towns-new", "towns-old", "hesk", "storm", "raid-alone", "raid-oldforms", "raid", "foes", "arms", "soak") }
         else { @($Mode) }
     if ($Mode -eq "full" -and $coldShaders) {
         # The first run on a PC compiles every shader as it goes: a short walk first, so the measured runs are warm
         $null = Invoke-Bench "warm"
         $coldShaders = $false
+    }
+    if ($Mode -eq "check") {
+        $pictures += Invoke-Pictures "tour" @("level=12", "seed=$Seed", "call=debug_pccheck") 8
+        $pictures += Invoke-Pictures "range" @("level=13", "call=debug_look", "shots=8,14") 3
     }
     foreach ($m in $modes) { $results += Invoke-Bench $m }
 }
@@ -288,7 +338,42 @@ $lines += "", "Budget: an average of 60 fps with the slowest 1% of frames at 45 
     "If the GPU's time is near the whole frame's, the card is the limit; if it is well under, the CPU (scripts, physics) is.", ""
 foreach ($r in $results) { $lines += "- $($r.mode): $($r.out)" }
 $lines += Get-RoadmapLines $results
+if ($Mode -eq "check") {
+    $raid = $results | Where-Object { $_.mode -eq "raid" } | Select-Object -First 1
+    $top = @("", "## Playtest check", "")
+    if ($raid -and $raid.ok) {
+        $v = if (($raid.s.fps_avg -ge 60) -and ($raid.s.fps_1pct_low -ge 45)) { "PASSES" } else { "DOES NOT PASS" }
+        $top += "- Co-op raid gate (60 fps average, 45 at the 1% low), $Secs s: $v with $($raid.s.fps_avg) average and $($raid.s.fps_1pct_low) at the 1% low, $($raid.s.hitches_over_50ms) hitches over 50 ms, $($raid.s.scene.foes_peak) foes at most."
+    } elseif ($raid) { $top += "- Co-op raid: did not finish, see $($raid.out)\game.log" }
+    else { $top += "- Co-op raid: left out (-NoRaid)" }
+    foreach ($pc in $pictures) {
+        $state = if ($pc.done) { "finished" } else { "DID NOT FINISH" }
+        $top += "- Pictures, $($pc.name): $state, $($pc.pics.Count) pictures, $($pc.errs.Count) script errors ($($pc.out))"
+        foreach ($l in $pc.said) { $top += "    - $l" }
+        foreach ($l in ($pc.errs | Select-Object -First 5)) { $top += "    - $l" }
+    }
+    $top += "", "Look at each picture for: bodies that fall limp and lie on the ground (not through it), blood where the rounds went in and out, black tar and yellow-green bile lying flat on the ground, the star's crater glowing at night, the nest a grown mound (not a ball), Saint Hesk's wall and gates built of stone with the gate open by day, and at night the gate shut with Knock at the gate on screen."
+    $at = [Array]::FindIndex([string[]]$lines, [Predicate[string]]{ param($x) $x -like "| Scene*" })
+    if ($at -lt 1) { $at = $lines.Count }
+    $lines = $lines[0..($at - 1)] + $top + @("") + $(if ($at -lt $lines.Count) { $lines[$at..($lines.Count - 1)] } else { @() })
+}
 $lines | Set-Content $rep
 Write-Host ""
 Write-Host "Report: $rep"
+if ($Mode -eq "check") {
+    # One zip to send back: the report, every picture, and the logs and summaries (the raid's CSVs too, they are small)
+    $zip = Join-Path $Root "out\playtest-check-$stamp.zip"
+    $stage = Join-Path $Root "out\playtest-check-$stamp"
+    New-Item -ItemType Directory -Force -Path $stage | Out-Null
+    Copy-Item $rep $stage
+    foreach ($pc in $pictures) { Copy-Item $pc.out (Join-Path $stage $pc.name) -Recurse }
+    foreach ($r in $results) { Copy-Item $r.out (Join-Path $stage $r.mode) -Recurse }
+    Compress-Archive -Path "$stage\*" -DestinationPath $zip -Force
+    Remove-Item $stage -Recurse -Force
+    Write-Host ""
+    Write-Host "Done. Drop this one file into the project thread: $zip"
+    Write-Host "(or paste the report's text: $rep)"
+    Start-Process explorer.exe "/select,`"$zip`"" -ErrorAction SilentlyContinue
+} else {
 Write-Host "Send the report and the out\ folders from this run (zipped) back to the project."
+}
