@@ -1285,6 +1285,22 @@ func _draw_pack() -> void:
 	side.add_child(_action("Drop one", func(): _drop(_sel, 1)))
 	if n > 1:
 		side.add_child(_action("Drop all %d" % n, func(): _drop(_sel, n)))
+	# Old gear: broken down at a workbench or a furnace for half its makings, or thrown away for good
+	if not Items.makings(s.id).is_empty():
+		var furnace := at_furnace()
+		if furnace or at_bench():
+			var back := Items.break_yield(s.id, 1, furnace)
+			side.add_child(_action("%s  (%s)" % ["Melt down" if furnace else "Break down", _yield_text(back)], func(): _break_down(_sel, 1), "", GOLD))
+			if n > 1:
+				side.add_child(_action("%s all %d" % ["Melt down" if furnace else "Break down", n], func(): _break_down(_sel, n), "", GOLD))
+		else:
+			side.add_child(_wrap("At a workbench it can be broken down for half its makings, and at a furnace its iron melts back down.", 15, DIM, 330))
+	if info.kind != "quest":
+		var sel := _sel
+		if _toss_armed == sel:
+			side.add_child(_action("Throw it away for good?  Click again" if n == 1 else "Throw all %d away for good?  Click again" % n, func(): _toss(sel, n), "", Color(0.9, 0.45, 0.35)))
+		else:
+			side.add_child(_action("Throw away" if n == 1 else "Throw all %d away" % n, func(): _toss_armed = sel; _redraw(), "", DIM))
 	for id in _near_players():
 		side.add_child(_action("Give to %s" % Net.name_of(id), func(): _give_to(id, _sel, n), "", GOLD))
 		if n > 1:
@@ -1484,6 +1500,55 @@ func _drop(i: int, n: int) -> void:
 	w._drop_ms = Time.get_ticks_msec()
 	w.shared("_rq_satchel", [Net.me(), w.player.global_position + fwd * 1.2, [it], false])
 	w.hud.notify("Dropped %d %s." % [it[1], Items.iname(it[0])])
+
+
+var _toss_armed := -1   ## the pack place whose "Throw away" was clicked once, waiting for the second click
+
+
+## Breaks down n of what lies in pack place i, for half its makings (see Items.break_yield).
+func _break_down(i: int, n: int) -> void:
+	var s = w.inv.slots[i] if i >= 0 and i < w.inv.slots.size() else null
+	if s == null or Items.makings(s.id).is_empty():
+		return
+	var furnace := at_furnace()
+	if not furnace and not at_bench():
+		w.sfx("deny", -8)
+		return
+	var it = _take_from(i, n)
+	if it == null:
+		return
+	var back := Items.break_yield(it[0], it[1], furnace)
+	w.sfx("carve", -6)
+	w.hud.notify("%s %d %s." % ["Melted down" if furnace else "Broke down", it[1], Items.iname(it[0])])
+	w.give(back)
+	w.char_save_soon()
+	broken_down += int(it[1])
+	_redraw()
+
+
+var broken_down := 0   ## (for the tests)
+
+
+func _yield_text(back: Array) -> String:
+	var parts: Array = []
+	for b in back:
+		parts.append("%d %s" % [b[1], Items.iname(b[0])])
+	return ", ".join(parts)
+
+
+## Throws away n of what lies in pack place i, for good.
+func _toss(i: int, n: int) -> void:
+	_toss_armed = -1
+	var s = w.inv.slots[i] if i >= 0 and i < w.inv.slots.size() else null
+	if s == null or Items.info(s.id).kind == "quest":
+		return
+	var it = _take_from(i, n)
+	if it == null:
+		return
+	w.sfx("drop", -8)
+	w.hud.notify("Threw away %d %s." % [it[1], Items.iname(it[0])])
+	w.char_save_soon()
+	_redraw()
 
 
 func _give_to(id: int, i: int, n: int) -> void:
@@ -2926,6 +2991,7 @@ func _slot_dropped(d: Dictionary, g: GridContainer, bag: Inventory, to: int) -> 
 
 
 func _pack_click(i: int, right: bool) -> void:
+	_toss_armed = -1
 	var s = w.inv.slots[i]
 	if s == null:
 		_sel = -1
@@ -4894,7 +4960,7 @@ func _draw_furnace() -> void:
 		top.add_child(_pill("%d chest%s in reach" % [chests, "" if chests == 1 else "s"], true))
 	_body.add_child(top)
 	_close_and_rule(top)
-	_body.add_child(_wrap("Burn deadwood down to charcoal, then smelt with it: ore into iron, scrap into bar iron for forging, bar iron and red iron into tempered steel. The makings go in from your pack and the chests about, and the work goes on while you are away.", UiKit.BODY, DIM, 1060))
+	_body.add_child(_wrap("Burn deadwood down to charcoal, then smelt with it: ore into iron, scrap into bar iron for forging, bar iron and red iron into tempered steel. The makings go in from your pack and the chests about, and the work goes on while you are away. Old iron gear melts back down here: choose it in your pack.", UiKit.BODY, DIM, 1060))
 	var job: Dictionary = w.smelt_job(_fpid) if here else {}
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 22)
