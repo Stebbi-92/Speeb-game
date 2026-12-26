@@ -92,6 +92,5 @@ These change how the game plays, or need canon, so they are left for you.
   it if you touch `char_data`.
 - **Part 3 or whoever owns Wanted:** `debug_wanted` is flaky: now and then Cinderwick's champion is placed in
   the marsh and `in_land` fails.
-- **Part 6 (assets):** `assets/audio/coins_1.ogg` and `coins_2.ogg` are missing; only their `.import` files are
-  in the repository, so every headless run logs "Failed loading resource". This is near the in-flight sound
-  work, so it is noted, not touched. `gun_icons.gd:125` logs "Parameter t is null" in every headless run.
+- **Part 6 (assets):** `gun_icons.gd:125` logs "Parameter t is null" in every headless run. (The missing
+  `coins_1.ogg` / `coins_2.ogg` imports noted earlier were removed on main in #204.)
