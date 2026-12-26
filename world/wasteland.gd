@@ -751,6 +751,7 @@ func _process(delta: float) -> void:
 
 func _process_ticks(delta: float) -> void:
 	_auto_take(delta)
+	_warm_tick(delta)
 	if _stars and player:
 		_stars.global_position = player.global_position
 	if terrain and player and not Net.dedicated and not _steps:
@@ -1451,6 +1452,60 @@ func _warm_up(force := false) -> void:
 	hush = false
 
 
+## The kinds of foe drawn once already on this machine. The first of each kind costs 25 to 40 ms to make, and
+## the frame after it more (its body built, its pictures read); later ones cost a tenth of that. So each kind is
+## made once out of sight: the land's own while the world opens, the rest one at a time while nothing is near.
+var _warmed := {}
+var _warm_t := 8.0
+var _warming := 0
+const WARM_EVERY := 3.0     ## seconds between two kinds made in the quiet
+const WARM_CLEAR := 90.0    ## no live foe this near the pilgrim, or the warming waits
+
+## Makes each of `kinds` once, far overhead and silent, a frame each, then lets it go. Never a foe of the
+## fellowship: it is no one's but this machine's, and nothing counts it.
+func warm_foes(kinds: Array) -> void:
+	for k in kinds:
+		k = str(k)
+		if _warmed.has(k) or not (LesserSpeeb.KINDS.has(k) or LesserSpeeb.VARIANTS.has(k)) or k in ["saucer", "unseen", "box_cat"]:
+			continue
+		_warmed[k] = true
+		if not is_instance_valid(player):
+			return
+		var codes: Array = Game.lesser.keys()
+		var e := LesserSpeeb.new().setup(codes[randi() % codes.size()], k, self)
+		e.puppet = true
+		e.position = player.global_position + Vector3(0, 400.0, 0)
+		_warming += 1
+		hush = true
+		add_child(e)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_warming -= 1
+		if _warming == 0:
+			hush = false
+		if is_instance_valid(e):
+			e.queue_free()
+
+
+## (Each frame) In a quiet moment, one more kind not yet made.
+func _warm_tick(delta: float) -> void:
+	if Net.dedicated or not ready_world or not is_instance_valid(player):
+		return
+	_warm_t -= delta
+	if _warm_t > 0.0:
+		return
+	_warm_t = WARM_EVERY
+	var me := player.global_position
+	for e in enemies:
+		if is_instance_valid(e) and e.is_alive() and e.global_position.distance_to(me) < WARM_CLEAR:
+			return
+	for k in LesserSpeeb.KINDS.keys() + LesserSpeeb.VARIANTS.keys():
+		if not _warmed.has(k) and not k in ["saucer", "unseen", "box_cat"]:
+			warm_foes([k])
+			return
+	_warm_t = INF   # every kind is made: nothing more to do
+
+
 ## A few deep bays where the sea comes into the land, each well clear of every place laid out.
 func _plan_bays(sd: int) -> void:
 	var r := RandomNumberGenerator.new()
@@ -1554,6 +1609,27 @@ func _fade_far(n: Node, dist: float) -> void:
 		n.visibility_range_end = dist
 	for c in n.get_children():
 		_fade_far(c, dist)
+
+
+## The small lamps (reach under 12 m) that were made with no fade go out past LAMP_FADE m, so the GPU does not light
+## and shade every house lamp and camp fire in view at any distance; a town still glows from well off (Stefan's call,
+## 26 December: 250 m). Lamps that already fade, and the big lights (beacons, lighthouses), are left as they are.
+const LAMP_FADE := 250.0
+
+static func fade_far_lamps(root: Node) -> int:
+	var n := 0
+	for l in root.find_children("*", "Light3D", true, false):
+		if l is DirectionalLight3D or (l as Light3D).distance_fade_enabled:
+			continue
+		var reach: float = l.omni_range if l is OmniLight3D else (l.spot_range if l is SpotLight3D else 99.0)
+		if reach >= 12.0:
+			continue
+		var fl := l as Light3D
+		fl.distance_fade_enabled = true
+		fl.distance_fade_begin = LAMP_FADE
+		fl.distance_fade_length = 30.0
+		n += 1
+	return n
 
 
 ## A point in the far reaches: beyond the old rim, inside the new one.
@@ -1676,9 +1752,11 @@ func _build_beacon(i: int) -> void:
 	var bowl := cyl(Vector3.ZERO, 1.9, 0.9, _m.iron, true, 1.0, 14)
 	bowl.reparent(n, false)
 	bowl.position = Vector3(0, 11.2, 0)
-	var coals := sphere(Vector3.ZERO, 1.2, _m.cold, false, 0.35)
-	coals.reparent(n, false)
-	coals.position = Vector3(0, 11.7, 0)
+	var crr := RandomNumberGenerator.new()
+	crr.seed = i * 977 + 13
+	var coals := WFireKit.coal_bed(1.6, crr, false)   # (a heap of dead coals in the bowl, under the fire to come)
+	coals.position = Vector3(0, 11.5, 0)
+	n.add_child(coals)
 	# The beacon's fire burns white, as the old oil did
 	var flame := WFire.make(4.8, true, false, Color(1.0, 0.78, 0.42))
 	flame.position = Vector3(0, 11.4, 0)
@@ -4966,9 +5044,11 @@ func afflict(what: String, secs: float) -> void:
 		"unrob":
 			if _robbed.is_empty():
 				return
+			var back := []
 			for id in _robbed:
-				inv.add(id, int(_robbed[id]))
+				back.append([id, int(_robbed[id])])
 			_robbed = {}
+			give(back)   # (what a full pack cannot hold is left on the ground, not lost)
 			hud.notify("You take back what the thief stole.")
 
 
@@ -11246,12 +11326,17 @@ func apply_world(d: Dictionary) -> void:
 	town_roads.deeds = d.get("deeds", {}) if d.get("deeds") is Dictionary else {}
 	town_roads.pleas = d.get("pleas", {}) if d.get("pleas") is Dictionary else {}   # older saves: none sent yet; the next dawn asks
 	town_roads.plea_day = d.get("plea_day", {}) if d.get("plea_day") is Dictionary else {}
+	# (A joiner takes this from the host: an entry of the wrong shape is passed over, not a crash)
 	for id in d.get("mined", {}):
-		var m: Array = d.mined[id]
+		var m = d.mined[id]
+		if not (m is Array and m.size() >= 2):
+			continue
 		_w_node(int(id), int(m[0]), int(m[1]))
 	woodcut.from_data(d.get("fell", {}))
 	for pid in d.get("pieces", {}):
-		var p: Array = d.pieces[pid]
+		var p = d.pieces[pid]
+		if not (p is Array and p.size() >= 5 and p[0] is String and p[1] is Vector3):
+			continue
 		builder._w_piece(int(pid), p[0], p[1], p[2], p[3], str(p[5].get("style", "camp")) if p.size() > 5 and p[5] is Dictionary else "camp")
 		if p[4]:
 			builder._w_door(int(pid), true)
@@ -11279,7 +11364,9 @@ func apply_world(d: Dictionary) -> void:
 	for id in d.get("crates", {}):
 		_w_crate_day(id, int(d.crates[id]))
 	for sid in d.get("satchels", {}):
-		var sd: Array = d.satchels[sid]
+		var sd = d.satchels[sid]
+		if not (sd is Array and sd.size() >= 2 and sd[0] is Vector3):
+			continue
 		_w_satchel(sid, sd[0], sd[1], str(sd[2]) if sd.size() > 2 else "", int(sd[3]) if sd.size() > 3 else int(d.get("day", 1)), bool(sd[4]) if sd.size() > 4 else false)
 	satchel_next = int(d.get("satchel_next", 1))
 	var wd = d.get("weather", [])
@@ -11971,17 +12058,10 @@ func make_nest(qid: String, p: Vector3) -> Node3D:
 	cs.shape = sh
 	cs.position.y = 1.2
 	n.add_child(cs)
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 1.7
-	sm.height = 2.6
-	mi.mesh = sm
-	var m := mat(Color(0.28, 0.06, 0.07), 0.4, 0.6, 1.5)
-	m.emission_enabled = true
-	m.emission = Color(0.6, 0.05, 0.03)
-	m.emission_energy_multiplier = 0.6
-	mi.material_override = m
-	mi.position.y = 1.2
+	# A grown mound of husk, veined with red light (WNestLook), where a red ball once stood
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash(qid)
+	var mi := WNestLook.build(n, rr)
 	n._mesh = mi
 	n.add_child(mi)
 	var l := OmniLight3D.new()
@@ -12044,11 +12124,15 @@ func _world_ready() -> void:
 	WEars.of(self)   # what is worn over the ears dulls the world from the start, not from the first shot
 	_clear_crates_soon()
 	if not Net.dedicated:
+		fade_far_lamps(self)
+	if not Net.dedicated:
 		# Wandering foes' and beasts' models read in the background now, not on the frame the first one appears
 		FoeBody.prefetch_all()
 		WBeast.prefetch_all()
 		Level.prefetch_sounds()
 	_warm_up()
+	if not Net.dedicated:
+		warm_foes(forms_at(player.global_position))   # the land's own, a frame each, under the opening fade
 	reveal_lit()
 	for i in lit:
 		flags["clean_%d" % i] = true
@@ -13005,6 +13089,10 @@ func _gates_tick(delta: float) -> void:
 				g.body.collision_layer = 1 if closed else 0
 			if is_instance_valid(g.knock):
 				g.knock.set_meta("prompt", "Knock at the gate" if closed else "")
+				g.knock.collision_layer = 1 if closed else 0
+			var open = g.get("open")
+			if open is Node3D and is_instance_valid(open):
+				open.visible = not closed
 
 
 ## Whether this pilgrim knocks from inside a wall of this radius: a gate shut for the night still lets one out.
@@ -13198,6 +13286,11 @@ func _w_fest_kept(by: int, k: String, kind: int, extra: Dictionary) -> void:
 
 func _w_fest_won(best: String, secs: float, fit: String) -> void:
 	festivals.on_won(best, secs, fit)
+
+
+func _rq_fest_start(by: int, d: int) -> void:
+	if Net.authority():
+		festivals.start_run(by, d)
 
 
 func _rq_fest_do(by: int, d: int, kind: int, brought: Array, secs := 0.0) -> void:

@@ -105,6 +105,7 @@ const TEX_NEAR := 450.0   ## a kit's pictures are held while the player is this 
 const TEX_FAR := 600.0    ## ...and let go past this, the material wearing the pictures' mean colour
 static var _tex_on := {}       ## kit -> whether its pictures are on its materials
 static var _tex_wait := {}     ## kit -> its pictures' paths, asked of the loader's threads, not yet all in
+static var _tex_dropped: Array = []   ## paths asked for and then not wanted (the player turned away): taken once in, and let go
 
 
 ## A kit material's pictures put on ([albedo, normal, orm]), or taken off (empty) for the mean colour.
@@ -126,6 +127,16 @@ static func _dress(m: ORMMaterial3D, k: String, part: String, tex: Array) -> voi
 ## whose town comes near takes them up again, read on the loader's threads so nothing stalls. The shops'
 ## kit is held while any kit town is near.
 static func stream(at: Vector2) -> void:
+	# A picture asked of the loader is held by it until it is taken: one turned away from before it came in was
+	# held for the rest of the session (and asked again on the next visit, the old ask still standing)
+	if not _tex_dropped.is_empty():
+		var still: Array = []
+		for p in _tex_dropped:
+			if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				still.append(p)
+			else:
+				ResourceLoader.load_threaded_get(p)
+		_tex_dropped = still
 	var any_near := false
 	var want := {}
 	for k in _mats:
@@ -142,6 +153,8 @@ static func stream(at: Vector2) -> void:
 		if want[k] and not on:
 			_take_up(k)
 		elif not want[k] and (on or _tex_wait.has(k)):
+			if _tex_wait.has(k):
+				_tex_dropped.append_array(_tex_wait[k])
 			_tex_wait.erase(k)
 			for part in _mats[k]:
 				_dress(_mats[k][part], k, part, [])
@@ -214,11 +227,20 @@ class Mesher:
 		nrm = nrm.normalized()
 		var s: SurfaceTool = st[part]
 		used[part] = true
-		for v in [[a, ua, ca], [c, uc, cc], [b, ub, cb]]:
-			s.set_normal(nrm)
-			s.set_uv(v[1])
-			s.set_color(v[2])
-			s.add_vertex(v[0])
+		# a, then c, then b (written out: the small arrays made for each of hundreds of thousands of corners were
+		# a good part of what raising the towns cost)
+		s.set_normal(nrm)
+		s.set_uv(ua)
+		s.set_color(ca)
+		s.add_vertex(a)
+		s.set_normal(nrm)
+		s.set_uv(uc)
+		s.set_color(cc)
+		s.add_vertex(c)
+		s.set_normal(nrm)
+		s.set_uv(ub)
+		s.set_color(cb)
+		s.add_vertex(b)
 
 	## A door's leaf: not drawn into the mesh but hung on its own hinge, so it opens (WTownDoors). hinge: where it
 	## hangs, the leaf running along +x from it, its outer face +z, shut; open_a: how far it swings in.
@@ -232,26 +254,29 @@ class Mesher:
 
 	## A box with its edges cut off (so every edge catches the light), placed by xf, painted from a trim strip:
 	## u runs along the box's longest side on each face, v spans the strip.
-	func cbox(xf: Transform3D, size: Vector3, c: float, strip: String, uoff := 0.0, part := "trim") -> void:
-		var h := size * 0.5
-		c = minf(c, minf(h.x, minf(h.y, h.z)) * 0.45)
-		var r: Array = TRIM[strip]
-		var tris: Array = []
-		var inset := h - Vector3(c, c, c)
-		# the six faces
+	## The bevelled box's 44 triangles, worked out once: each corner as [signs, which axes reach the full half-size].
+	static var _cb_tris: Array = []
+
+	static func _cb_template() -> Array:
+		if not _cb_tris.is_empty():
+			return _cb_tris
+		var out: Array = []
+		# the six faces: on axis a the full half-size, the other two inset
 		for a in 3:
 			for sg in [-1.0, 1.0]:
 				var ua := (a + 1) % 3
 				var va := (a + 2) % 3
 				var pts := []
 				for d in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-					var p := Vector3.ZERO
-					p[a] = sg * h[a]
-					p[ua] = d.x * inset[ua]
-					p[va] = d.y * inset[va]
-					pts.append(p)
-				tris.append([pts[0], pts[1], pts[2]])
-				tris.append([pts[0], pts[2], pts[3]])
+					var sv := Vector3.ZERO
+					var full := [false, false, false]
+					sv[a] = sg
+					full[a] = true
+					sv[ua] = d.x
+					sv[va] = d.y
+					pts.append([sv, full])
+				out.append([pts[0], pts[1], pts[2]])
+				out.append([pts[0], pts[2], pts[3]])
 		# the twelve cut edges
 		for a in 3:
 			var ua := (a + 1) % 3
@@ -260,40 +285,62 @@ class Mesher:
 				for sv in [-1.0, 1.0]:
 					var q := []
 					for sa in [-1.0, 1.0]:
-						var p1 := Vector3.ZERO
-						p1[a] = sa * inset[a]
-						p1[ua] = su * h[ua]
-						p1[va] = sv * inset[va]
-						var p2 := Vector3.ZERO
-						p2[a] = sa * inset[a]
-						p2[ua] = su * inset[ua]
-						p2[va] = sv * h[va]
-						q.append([p1, p2])
-					tris.append([q[0][0], q[1][0], q[1][1]])
-					tris.append([q[0][0], q[1][1], q[0][1]])
+						var s1 := Vector3.ZERO
+						s1[a] = sa
+						s1[ua] = su
+						s1[va] = sv
+						var f1 := [false, false, false]
+						f1[ua] = true
+						var f2 := [false, false, false]
+						f2[va] = true
+						q.append([[s1, f1], [s1, f2]])
+					out.append([q[0][0], q[1][0], q[1][1]])
+					out.append([q[0][0], q[1][1], q[0][1]])
 		# the eight cut corners
 		for sx in [-1.0, 1.0]:
 			for sy in [-1.0, 1.0]:
 				for sz in [-1.0, 1.0]:
-					tris.append([Vector3(sx * h.x, sy * inset.y, sz * inset.z), Vector3(sx * inset.x, sy * h.y, sz * inset.z), Vector3(sx * inset.x, sy * inset.y, sz * h.z)])
-		for t in tris:
-			var n: Vector3 = (t[1] - t[0]).cross(t[2] - t[0])
-			var mid: Vector3 = (t[0] + t[1] + t[2]) / 3.0
+					var sv := Vector3(sx, sy, sz)
+					out.append([[sv, [true, false, false]], [sv, [false, true, false]], [sv, [false, false, true]]])
+		_cb_tris = out
+		return out
+
+	## A box with its edges cut off (so every edge catches the light), placed by xf, painted from a trim strip:
+	## u runs along the box's longest side on each face, v spans the strip. Its corners come from the template above
+	## (the same 44 triangles the box was once worked out into each time, at under two thirds the cost).
+	func cbox(xf: Transform3D, size: Vector3, c: float, strip: String, uoff := 0.0, part := "trim") -> void:
+		var h := size * 0.5
+		c = minf(c, minf(h.x, minf(h.y, h.z)) * 0.45)
+		var r: Array = TRIM[strip]
+		var r0 := float(r[0])
+		var r1 := float(r[1]) - 1.0
+		var inset := h - Vector3(c, c, c)
+		for tt in _cb_template():
+			var t: Array = []
+			for cn in tt:
+				var sv: Vector3 = cn[0]
+				var full: Array = cn[1]
+				t.append(Vector3(sv.x * (h.x if full[0] else inset.x), sv.y * (h.y if full[1] else inset.y), sv.z * (h.z if full[2] else inset.z)))
+			var t0: Vector3 = t[0]
+			var t1: Vector3 = t[1]
+			var t2: Vector3 = t[2]
+			var n: Vector3 = (t1 - t0).cross(t2 - t0)
+			var mid: Vector3 = (t0 + t1 + t2) / 3.0
 			if n.dot(mid) < 0.0:
 				n = -n
-			# project on the face's plane: drop the axis the normal leans on most
 			var an := n.abs()
 			var drop := 0 if an.x >= an.y and an.x >= an.z else (1 if an.y >= an.z else 2)
-			var ax := [(drop + 1) % 3, (drop + 2) % 3]
-			# u along the longer of the other two sides
-			var u_ax: int = ax[0] if size[ax[0]] >= size[ax[1]] else ax[1]
-			var v_ax: int = ax[1] if u_ax == ax[0] else ax[0]
-			var uvs := []
-			for p in t:
-				var u: float = (p[u_ax] + h[u_ax]) * PX / TRIM_PX + uoff
-				var v: float = (float(r[0]) + clampf((p[v_ax] + h[v_ax]) / size[v_ax], 0.0, 1.0) * (float(r[1]) - 1.0)) / TRIM_PX
-				uvs.append(Vector2(u, v))
-			tri(part, xf * t[0], xf * t[1], xf * t[2], uvs[0], uvs[1], uvs[2], xf.basis * n)
+			var ax0 := (drop + 1) % 3
+			var ax1 := (drop + 2) % 3
+			var u_ax: int = ax0 if size[ax0] >= size[ax1] else ax1
+			var v_ax: int = ax1 if u_ax == ax0 else ax0
+			var hu: float = h[u_ax]
+			var hv: float = h[v_ax]
+			var sz_v: float = size[v_ax]
+			var uv0 := Vector2((t0[u_ax] + hu) * PX / TRIM_PX + uoff, (r0 + clampf((t0[v_ax] + hv) / sz_v, 0.0, 1.0) * r1) / TRIM_PX)
+			var uv1 := Vector2((t1[u_ax] + hu) * PX / TRIM_PX + uoff, (r0 + clampf((t1[v_ax] + hv) / sz_v, 0.0, 1.0) * r1) / TRIM_PX)
+			var uv2 := Vector2((t2[u_ax] + hu) * PX / TRIM_PX + uoff, (r0 + clampf((t2[v_ax] + hv) / sz_v, 0.0, 1.0) * r1) / TRIM_PX)
+			tri(part, xf * t0, xf * t1, xf * t2, uv0, uv1, uv2, xf.basis * n)
 
 	func commit(mats: Dictionary) -> ArrayMesh:
 		var am := ArrayMesh.new()

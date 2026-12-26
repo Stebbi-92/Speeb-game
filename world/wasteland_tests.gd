@@ -252,7 +252,9 @@ func debug_listings() -> void:
 	var gate: bool = not ("_w_dawn" in Net.JOINER_W) and "_w_slain" in Net.JOINER_W and Net.JOINER_FLAGS.any(func(p): return "heap_x".begins_with(p)) \
 		and not Net.JOINER_FLAGS.any(func(p): return "ending".begins_with(p))
 	var local: bool = Net.is_local_address("192.168.1.4") and Net.is_local_address("::ffff:10.1.2.3") and not Net.is_local_address("8.8.8.8") and not Net.is_local_address("172.32.0.1")
-	print("LISTINGS kept=%d shapes_ok=%s gate=%s local=%s name=%s" % [kept, shapes_ok, gate, local, Net.clean_name("Bad\nName[b]\u202e")])
+	# the game's own release key (Updater.RELEASE_KEY) reads as a key, so updates can be checked against it
+	var key: bool = Updater.RELEASE_KEY != "" and Updater.signer() != null
+	print("LISTINGS kept=%d shapes_ok=%s gate=%s local=%s release_key=%s name=%s" % [kept, shapes_ok, gate, local, key, Net.clean_name("Bad\nName[b]\u202e")])
 	get_tree().quit()
 
 
@@ -19874,6 +19876,7 @@ func debug_caravanwalk() -> void:
 		var wp: Vector3 = (wh as Node3D).global_position
 		wheels = maxf(wheels, absf(wp.y - WTowns.WHEEL_R - terrain.height_at(wp.x, wp.z)))
 	print("CARAVANWALK went=%.1f spin=%.2f rolled=%s walk=%.2f stride=%.2f feet=%.3f wheels=%.3f" % [a1 - a0, spin, rolled, walk, stride, feet, wheels])
+	get_tree().quit()   # (it waited out the suite's 150 s limit every run)
 
 ## Smelting (0.43): the dunes' scrap gives red ore, not red iron; a furnace (open from the first rung) burns
 ## deadwood to charcoal and smelts ore with it; nothing is smelted away from a furnace; the Kiln's forge serves
@@ -22173,6 +22176,105 @@ func debug_newsounds() -> void:
 	get_tree().quit()
 
 
+## Testing aid (call=debug_lightcount): every light in the raised world, how many never fade with distance, and how
+## many stand lit within the camera's reach from the middle of Cinderwick and of Saint Hesk's at dusk. Forward+
+## draws at most the clustered-element limit (512 by default) of lights and decals in view; past it, lights drop out.
+func debug_lightcount() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 20.0
+	town_build.lights_tick()
+	var all_l: Array = find_children("*", "Light3D", true, false)
+	var omni := 0
+	var unfaded := 0
+	var by: Dictionary = {}
+	for l in all_l:
+		if l is DirectionalLight3D:
+			continue
+		omni += 1
+		if not (l as Light3D).distance_fade_enabled:
+			unfaded += 1
+			var key := str(l.get_parent().name).left(18)
+			by[key] = int(by.get(key, 0)) + 1
+	var top: Array = by.keys()
+	top.sort_custom(func(a, b): return by[a] > by[b])
+	var tops: Array = []
+	for k in top.slice(0, 8):
+		tops.append("%s=%d" % [k, by[k]])
+	var near_of := func(at: Vector3, reach: float) -> Array:
+		var lit := 0
+		var lit_unfaded := 0
+		for l in all_l:
+			if l is DirectionalLight3D or not (l as Light3D).is_visible_in_tree():
+				continue
+			var d := (l as Node3D).global_position.distance_to(at)
+			var fl := l as Light3D
+			var shown: bool = d < reach and (not fl.distance_fade_enabled or d < fl.distance_fade_begin + fl.distance_fade_length)
+			if shown:
+				lit += 1
+				if not fl.distance_fade_enabled:
+					lit_unfaded += 1
+		return [lit, lit_unfaded]
+	var cw: Array = near_of.call(gpos(WPlaces.spos("cinderwick")), 700.0)
+	var hk := town_build.city_key()
+	var hs: Array = near_of.call(gpos(WPlaces.spos(hk)), 700.0) if hk != "" else [0, 0]
+	print("LIGHTCOUNT lights=%d unfaded=%d cinderwick_lit=%d (unfaded %d) city_lit=%d (unfaded %d) top=%s" % [omni, unfaded, cw[0], cw[1], hs[0], hs[1], ", ".join(tops)])
+	get_tree().quit()
+
+
+## Testing aid (call=debug_uicost): what the HUD's per-frame work costs (µs a call): the day's caravan worked out,
+## the waste's strip along the top, the stamina bar, and painting the map's fog. Prints UICOST.
+func debug_uicost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(2.0).timeout
+	var t0 := Time.get_ticks_usec()
+	for i in 200:
+		towns._caravan_today()
+	var cv := (Time.get_ticks_usec() - t0) / 200.0
+	t0 = Time.get_ticks_usec()
+	for i in 200:
+		towns.caravan_today()
+	var cv_kept := (Time.get_ticks_usec() - t0) / 200.0
+	t0 = Time.get_ticks_usec()
+	for i in 200:
+		ui._process(0.016)
+	var strip := (Time.get_ticks_usec() - t0) / 200.0
+	t0 = Time.get_ticks_usec()
+	for i in 200:
+		hud.set_stamina(0.5, true, i % 2 == 0)
+	var stam := (Time.get_ticks_usec() - t0) / 200.0
+	ui.open_map()
+	await get_tree().process_frame
+	t0 = Time.get_ticks_usec()
+	for i in 10:
+		ui.map_dirty = true
+		ui._update_fog()
+	var fog := (Time.get_ticks_usec() - t0) / 10.0
+	ui.close_all()
+	print("UICOST caravan_us=%.1f kept_us=%.1f strip_us=%.1f stamina_us=%.1f fog_us=%.1f" % [cv, cv_kept, strip, stam, fog])
+	get_tree().quit()
+
+
+
+## Testing aid (call=debug_mapfogpic, with a real renderer): the map open over walked and unwalked land, saved as
+## a picture (SHOT_OUT, default /tmp/mapfog.png), to see the fog drawn by its shader.
+func debug_mapfogpic() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_reveal_around(player.global_position, 600.0)
+	ui.open_map()
+	for i in 20:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var out := OS.get_environment("SHOT_OUT")
+	if out == "":
+		out = "/tmp/mapfog.png"
+	get_viewport().get_texture().get_image().save_png(out)
+	print("MAPFOGPIC saved=%s" % out)
+	get_tree().quit()
+
+
 ## Testing aid (code review part 3, combat): a gunman fires its own magazine from the first; a pair's every blow
 ## is the harder for its fellow; a shotgun's far pellets are one shot to the tally and to practice.
 func debug_review3() -> void:
@@ -22441,6 +22543,81 @@ func debug_packcatload() -> void:
 	var placed: bool = cat != null
 	var size_kept: bool = inv.general_size() == n
 	print("PACKCATLOAD size=%d kept_size=%s last_kept=%s scrap=%d cat_back=%s" % [n, size_kept, kept, inv.count("scrap"), placed])
+	get_tree().quit()
+
+
+## Testing aid: the night gates are knocked at from close by as from further off, outside and in (the prompt went
+## when one walked into the old sphere), and stand open by day with nothing in the way; the city's are kit-built.
+func debug_gateknock() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 23.0
+	night = true
+	town_roads._gate_open_t.clear()
+	var keep := town_roads.safety.duplicate()
+	for k in town_roads.gates:
+		town_roads.safety[k] = 0   # every town's gate barred tonight (the city's great gates shut at dusk anyway)
+	_gates_tick(0.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var space := get_world_3d().direct_space_state
+	var look := func(from: Vector3, to: Vector3) -> String:
+		var q := PhysicsRayQueryParameters3D.create(from, from + (to - from).normalized() * 3.0, 1 | 16)
+		q.collide_with_areas = true
+		var hit := space.intersect_ray(q)
+		return str((hit.collider as Node).get_meta("prompt", "")) if hit and hit.collider is Node else ""
+	var res := {}
+	var outer := func(k: String) -> Dictionary:
+		for g in town_roads.gates[k]:
+			if g.get("outer", false):
+				return g
+		return town_roads.gates[k][0]
+	for k in ["hesk", "cinderwick"]:
+		var g: Dictionary = outer.call(k)
+		var a: Node3D = g.knock
+		var yaw: float = a.rotation.y
+		var out := Vector3(sin(yaw), 0, cos(yaw))   # the gate frame's +z: outward
+		var c: Vector3 = a.global_position
+		var seen := 0
+		var tried := 0
+		for side in [1.0, -1.0]:
+			for d in [0.75, 1.5, 2.5]:
+				var eye: Vector3 = c + out * float(side) * float(d)
+				eye.y = terrain.height_at(eye.x, eye.z) + 1.6
+				tried += 1
+				if look.call(eye, Vector3(c.x, eye.y - 0.2, c.z)) == "Knock at the gate":
+					seen += 1
+		res[k] = "%d/%d" % [seen, tried]
+	var city: Dictionary = outer.call("hesk")
+	var kit_leaf: bool = (city.leaf as MeshInstance3D).material_override == null
+	var shut_hidden: bool = city.has("open") and not (city.open as Node3D).visible
+	clock = 12.0
+	night = false
+	town_roads.safety = keep
+	_gates_tick(0.0)
+	await get_tree().physics_frame
+	var day_open: bool = city.has("open") and (city.open as Node3D).visible and (city.knock as Area3D).collision_layer == 0
+	print("GATEKNOCK city=%s town=%s kit=%s shut_hidden=%s day_open=%s walls=%d" % [res.hesk, res.cinderwick, kit_leaf, shut_hidden, day_open, find_children("CityWall*", "MeshInstance3D", false, false).size()])
+	get_tree().quit()
+
+
+## Testing aid: a nest is a grown mound now (not a ball), still solid, still hurt, still bursts.
+func debug_nestlook() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var p := player.global_position + Vector3(12, 0, 0)
+	var n = make_nest("test_nest", p)
+	await get_tree().process_frame
+	var body: MeshInstance3D = n._mesh
+	var parts := body.get_child_count()
+	var ball := body.mesh is SphereMesh
+	var hit: bool = n.hurt(10.0, Vector3.FORWARD)
+	var swelled: bool = body.scale.x > 1.1
+	var roots := 0
+	for c in n.get_children():
+		if c is MeshInstance3D and c != body:
+			roots += 1
+	print("NESTLOOK ball=%s parts=%d roots=%d hit=%s swelled=%s solid=%s" % [ball, parts, roots, hit, swelled, n.collision_layer == 2])
 	get_tree().quit()
 
 
@@ -23576,4 +23753,209 @@ func debug_deleteworld() -> void:
 	for f in ["char_5550.dat", "char_5550.dat.bak", "char_555.dat.tmp", "char_5550.dat.tmp"]:
 		DirAccess.remove_absolute("user://wasteland/" + f)
 	print("DELETEWORLD gone=%s other_kept=%s" % [gone, other_kept])
+	get_tree().quit()
+
+
+## Picture aid for a PC with a graphics card (tools/bench.ps1 -Mode check): one world, and pictures of what the
+## cloud could only draw without a card, each with the frame rate as it was taken. SHOT_OUT is the pictures'
+## path and name start (default user://pccheck). Prints PCCHECK lines, then PCCHECK done.
+## Brain shots (the limp fall, mid-fall and at rest, with the blood they leave), tar and bile on the ground,
+## Saint Hesk's wall and gates by day and from the air, its gate barred at night with the knock prompt, the
+## fallen star and a nest, by day and by night.
+func debug_pccheck() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var out := OS.get_environment("SHOT_OUT")
+	if out == "":
+		out = "user://pccheck"
+	var t_all := Time.get_ticks_msec()
+	print("PCCHECK world ready after %.0f s" % (t_all / 1000.0))
+	await _debug_home()
+	shared("_w_weather", ["clear", 1.0e6, 0.7])
+	Game.blood = true
+	var hour := [12.0]
+	var hold := func(s: float) -> void:
+		var t := 0.0
+		while t < s:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			clock = hour[0]
+			player.health = player.max_health
+	# One picture, and the frames of the second before it
+	var snap := func(name: String) -> void:
+		var f0 := Engine.get_process_frames()
+		var t0 := Time.get_ticks_usec()
+		await hold.call(1.0)
+		var fps := (Engine.get_process_frames() - f0) / ((Time.get_ticks_usec() - t0) / 1.0e6)
+		if DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+		var p := "%s_%s.png" % [out, name]
+		var img := get_viewport().get_texture().get_image()
+		if img:
+			img.save_png(p)
+		print("PCCHECK shot %s fps=%.0f file=%s" % [name, fps, ProjectSettings.globalize_path(p)])
+	var stand := func(at: Vector3, look: Vector3) -> void:
+		player.place(Vector3(at.x, terrain.height_at(at.x, at.z) + 0.2, at.z), 0.0)
+		for i in 3:
+			await get_tree().physics_frame
+		_debug_aim(look)
+	player.set_physics_process(false)
+	combat_frozen = true
+	for e in enemies.duplicate():
+		if is_instance_valid(e):
+			e.queue_free()
+
+	# 1. Brain shots: four kinds dropped limp, mid-fall and at rest, and the blood where the rounds went
+	var spot: Vector3 = _fall_spots().flat[1]
+	var me := spot + Vector3(0, 0, 7.0)
+	await stand.call(me, spot + Vector3(0, 0.6, 0))
+	var foes := []
+	var kinds := ["unlit_gun", "unlit_blade", "hollow", "rusher"]
+	for i in kinds.size():
+		var e := _fall_foe(kinds[i], spot + Vector3((i - 1.5) * 2.2, 0, 0))
+		if e:
+			foes.append(e)
+	await hold.call(3.0)   # (risen from the ground, their glow gone)
+	for e in foes:
+		e.plate = 0.0
+		e.velocity = Vector3.ZERO
+		var fr := Anatomy.frame_of(e)
+		_anat_shot(e, fr.head, ((fr.head as Vector3) - player.cam.global_position).normalized())
+	print("PCCHECK brain dead=%d of %d limp=%d" % [foes.filter(func(e): return is_instance_valid(e) and not e.is_alive()).size(), foes.size(), Limp.live])
+	await get_tree().create_timer(0.15).timeout
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+	var fall_img := get_viewport().get_texture().get_image()
+	if fall_img:
+		fall_img.save_png("%s_1_brain_falling.png" % out)
+	print("PCCHECK shot 1_brain_falling fps=%d" % Engine.get_frames_per_second())
+	await hold.call(3.0)
+	await snap.call("2_brain_rest")
+	await stand.call(spot + Vector3(2.5, 0, 2.5), spot + Vector3(0, 0.1, 0))
+	await snap.call("3_blood_close")
+	var st := Stain.counts(self)
+	print("PCCHECK blood stains=%s" % str(st))
+	for e in foes:
+		if is_instance_valid(e):
+			e.queue_free()
+
+	# 2. Tar and bile on the ground, near by
+	var gr := spot + Vector3(10, 0, 0)
+	await stand.call(gr + Vector3(0, 0, 4.5), gr)
+	var b := LesserSpeeb.Bolt.new()
+	b.level = self
+	b.look = "tar"
+	b.velocity = Vector3(0, -12, 0)
+	add_child(b)
+	b.global_position = gr + Vector3(-1.2, 1.5, 0)
+	var pool := LesserSpeeb.BilePool.new()
+	pool.level = self
+	add_child(pool)
+	pool.global_position = gr + Vector3(1.4, 0.3, 0)
+	await hold.call(1.5)
+	await snap.call("4_tar_and_bile")
+
+	# 3. The fallen star and a nest, by day and by night
+	var sp := spot + Vector3(-14, 0, -6)
+	var star := Node3D.new()
+	add_child(star)
+	star.global_position = Vector3(sp.x, terrain.height_at(sp.x, sp.z), sp.z)
+	var srr := RandomNumberGenerator.new()
+	srr.seed = 60
+	star.add_child(WFireKit.star(srr, _m.darkstone))
+	var sl := OmniLight3D.new()
+	sl.light_color = Color(0.6, 0.85, 1.0)
+	sl.light_energy = 2.0
+	sl.omni_range = 14.0
+	sl.position = Vector3(0, 1.5, 0)
+	star.add_child(sl)
+	var np := sp + Vector3(7, 0, 0)
+	make_nest("pccheck_nest", Vector3(np.x, terrain.height_at(np.x, np.z), np.z))
+	await stand.call(sp + Vector3(3.5, 0, 9.0), sp + Vector3(3.5, 0.5, 0))
+	await hold.call(1.0)
+	await snap.call("5_star_nest_day")
+	print("PCCHECK star in_view=%s nest in_view=%s" % [not player.cam.is_position_behind(star.global_position), not player.cam.is_position_behind(np)])
+	hour[0] = 22.5
+	await hold.call(2.0)
+	await snap.call("6_star_nest_night")
+
+	# 4. Saint Hesk's wall and gates, by day, from the road and from the air
+	hour[0] = 11.0
+	var k := town_build.city_key()
+	var c := gpos(WPlaces.spos(k))
+	var g: Dictionary = town_roads.gates[k][0]
+	for x in town_roads.gates[k]:
+		if x.get("outer", false):
+			g = x
+	var kn: Node3D = g.knock
+	var yaw: float = kn.rotation.y
+	var outw := Vector3(sin(yaw), 0, cos(yaw))
+	var gp: Vector3 = kn.global_position
+	await stand.call(gp + outw * 28.0, gp + Vector3(0, 3.0, 0))
+	await hold.call(3.0)   # the city's near pieces raised
+	await snap.call("7_hesk_gate_day")
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.far = 3000.0
+	cam.fov = 70.0
+	cam.global_position = c + Vector3(150, 120, 170)
+	cam.look_at(c + Vector3(0, 0, 10), Vector3.UP)
+	cam.current = true
+	await hold.call(2.0)
+	await snap.call("8_hesk_from_the_air")
+	cam.current = false
+	player.cam.current = true
+	cam.queue_free()
+
+	# 5. The gate barred at night, the knock prompt seen from close
+	hour[0] = 23.0
+	clock = 23.0
+	night = true
+	town_roads._gate_open_t.clear()
+	var keep: Dictionary = town_roads.safety.duplicate()
+	for t in town_roads.gates:
+		town_roads.safety[t] = 0
+	_gates_tick(0.0)
+	await stand.call(gp + outw * 1.5, gp)
+	_debug_aim(Vector3(gp.x, player.cam.global_position.y - 0.2, gp.z))
+	player.set_physics_process(true)   # (its look ray finds the knock and sets the prompt)
+	await hold.call(1.5)
+	await snap.call("9_hesk_gate_knock_night")
+	var hp: Label = Game.main.hud.prompt
+	print("PCCHECK knock prompt=\"%s\" shown=%s" % [hp.text, hp.is_visible_in_tree()])
+	town_roads.safety = keep
+	print("PCCHECK done in %.0f s" % ((Time.get_ticks_msec() - t_all) / 1000.0))
+	get_tree().quit()
+
+
+## Testing aid and check: a foe's first spawn of its kind, made cold, against one whose kind was warmed first
+## (warm_foes). Prints SPAWNCOST cold_worst=.. warmed_worst=.. (microseconds, the spawn call).
+func debug_spawncost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_warm_t = INF   # (the quiet warming is held: this check chooses what is warmed)
+	await get_tree().create_timer(3.0).timeout
+	var at := player.global_position + Vector3(0, 400.0, 0)   # far overhead, out of every fight
+	var cold := []
+	var warm := []
+	var i := 0
+	for k in LesserSpeeb.KINDS.keys() + LesserSpeeb.VARIANTS.keys():
+		if k in ["saucer", "unseen", "box_cat"] or _warmed.has(k):
+			continue
+		i += 1
+		var warmed := i % 2 == 0
+		if warmed:
+			await warm_foes([k])
+			await get_tree().process_frame
+		var t0 := Time.get_ticks_usec()
+		var e := spawn_at(str(k), at)
+		(warm if warmed else cold).append([str(k), Time.get_ticks_usec() - t0])
+		await get_tree().process_frame
+		if is_instance_valid(e):
+			e.die(false)   # (the game takes the body away itself, in its own time)
+		await get_tree().process_frame
+	cold.sort_custom(func(a, b): return a[1] > b[1])
+	warm.sort_custom(func(a, b): return a[1] > b[1])
+	var med := func(a: Array) -> int: return int(a[a.size() / 2][1]) if not a.is_empty() else 0
+	print("SPAWNCOST cold_worst=%d cold_median=%d warmed_worst=%d warmed_median=%d n=%d/%d at_load=%d" % [cold[0][1], med.call(cold), warm[0][1], med.call(warm), cold.size(), warm.size(), _warmed.size() - warm.size()])
 	get_tree().quit()

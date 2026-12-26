@@ -578,7 +578,7 @@ func _ready() -> void:
 		if not _scan:
 			_fit_shape(cs)
 			# Once its arms and plate are on and it has found its stance, fitted again
-			get_tree().create_timer(0.4, false).timeout.connect(func(): if is_instance_valid(cs): _fit_shape(cs))
+			get_tree().create_timer(0.4, false).timeout.connect(_fit_shape.bind(cs))   # (bound, not a lambda: a form freed first is simply not called)
 	if kind != "unseen":
 		_make_name()
 	if kind == "saucer":

@@ -103,6 +103,7 @@ func _ready() -> void:
 	s.loop = true
 	drone.stream = s
 	drone.volume_db = -10
+	drone.bus = "Music"   # the title's sound follows the Music slider, as the tune under it does
 	drone.autoplay = true
 	add_child(drone)
 	# Quiet music under the drone, on the Music slider
@@ -942,6 +943,10 @@ func _tag(text: String, col: Color) -> Control:
 
 ## How full it is: one dot for each place, lit in the fellowship's colours.
 func _pips(have: int, most: int) -> Control:
+	# The numbers come from the list or from any machine on the network that answers: kept to what a fellowship
+	# can be, so a wrong or hostile answer cannot make thousands of dots or run off the card
+	most = clampi(most, 1, 16)
+	have = clampi(have, 0, most)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 3)
 	for i in most:
@@ -1040,7 +1045,7 @@ func _server_card(d: Dictionary, full: bool, other: bool) -> Control:
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 3)
 	left.custom_minimum_size.x = 320
-	var nm: Label = hud._label(str(d.get("name", "?")).left(34), 20, hud.PALE if not other else hud.DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	var nm: Label = hud._label(str(d.get("name", "?")).replace("\n", " ").left(34), 20, hud.PALE if not other else hud.DIM, HORIZONTAL_ALIGNMENT_LEFT)
 	nm.add_theme_font_override("font", hud.title_font)
 	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	nm.custom_minimum_size.x = 320
@@ -1053,9 +1058,12 @@ func _server_card(d: Dictionary, full: bool, other: bool) -> Control:
 		tags.add_child(_tag("Closed", Color(0.9, 0.65, 0.4)))
 	if other:
 		tags.add_child(_tag("Version %s" % d.get("version", "?"), Color(0.9, 0.45, 0.4)))
-	var det := str(d.get("detail", ""))
+	var det := str(d.get("detail", "")).strip_edges().replace("\n", " ").left(60)
 	if det != "":
 		var dl := _plain("  " + det, hud.DIM, 13)
+		dl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		dl.clip_text = true
+		dl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tags.add_child(dl)
 	left.add_child(tags)
 	row.add_child(left)
@@ -1098,7 +1106,7 @@ func _server_card(d: Dictionary, full: bool, other: bool) -> Control:
 	b.custom_minimum_size.x = 104
 	right.add_child(b)
 	if d.has("ping"):
-		var ms := int(d.ping)
+		var ms := clampi(int(d.ping), 0, 9999)
 		var pc := Color(0.55, 0.8, 0.5) if ms < 60 else (Color(0.9, 0.75, 0.4) if ms < 150 else Color(0.9, 0.45, 0.4))
 		var pl: Label = hud._label("%d ms" % ms, 13, pc, HORIZONTAL_ALIGNMENT_CENTER)
 		right.add_child(pl)
