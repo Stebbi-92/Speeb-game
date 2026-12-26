@@ -13274,27 +13274,87 @@ func debug_greattown() -> void:
 	get_tree().quit()
 
 
-## Testing aid: a ridden cat's paws are heard, more often the faster it goes.
+## Testing aid: a cat's paws are heard as its paws come down, at every gait and pace: your own cat, and a friend's
+## (as co-op draws it under them, with no world of its own). Each paw heard is at the ground (lift: how far up its
+## swing that foot of the body shown was then, 0 at the ground, worst of all heard), and as many are heard as the clip sets down.
 func debug_paws() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
 	clock = 12.0
-	inv.add("raw_meat", 3)
-	var c := WCat.new().setup(self, "floofspeeb", true)
-	add_child(c)
-	c.global_position = gpos(Vector2(player.global_position.x + 3.0, player.global_position.z))
-	for i in 4:
-		cat_used(c)
-	var counts := []
-	for sp in [2.0, 9.0]:
-		c._paw_n = 0
-		var t := 0.0
-		while t < 3.0:
-			c._speed = sp
-			c._paws(0.05, "Cat_Walk" if sp < 3.0 else "Cat_Gallop_Run")
-			t += 0.05
-		counts.append(c._paw_n)
-	print("PAWS ridden=%s walk=%d gallop=%d" % [player.mount == c, counts[0], counts[1]])
+	var out := []
+	# (time slowed, so each frame here is as short as a frame in play: the headless run draws few a second)
+	Engine.time_scale = 0.4
+	for who in ["own", "friend"]:
+		var holder := Node3D.new()
+		add_child(holder)
+		var c := WCat.new().setup(self if who == "own" else null, "floofspeeb", false)
+		c.barding = "bone_barding"
+		c.ridden = true
+		c.puppet = true   # moved by hand here, as a friend's is by their news
+		holder.add_child(c)
+		var at := player.global_position + Vector3(6.0, 0, 6.0)
+		holder.global_position = gpos(Vector2(at.x, at.z))
+		await get_tree().process_frame
+		var walk := Stride.of(c._skel, c._anim, "Cat_Walk")
+		var trot := Stride.of(c._skel, c._anim, "Cat_Trot")
+		for pace in [walk * 0.9, trot * 1.2, trot * 2.4]:
+			var ft := Footfall.feet(c._skel)
+			var lo := {}
+			var hi := {}
+			var heard := []   ## [foot, its height then]
+			var n0 := c._paw_n
+			var loops := 0.0
+			var clip := ""
+			var t := 0.0
+			var frames := 0
+			var flips := 0
+			c._last = c.global_position   # (from where it stands, not from where it was put down)
+			c._speed = pace
+			while t < 2.5:
+				await get_tree().process_frame
+				frames += 1
+				var dt := get_process_delta_time()
+				t += dt
+				var fwd := Vector3(sin(holder.rotation.y), 0, cos(holder.rotation.y))
+				var p: Vector3 = holder.global_position + fwd * pace * dt
+				holder.global_position = gpos(Vector2(p.x, p.z))
+				if t < 1.0:
+					continue   # into the gait (it changes over a quarter second), then measured
+				if c._anim.current_animation != clip:
+					if clip != "":
+						flips += 1
+					clip = c._anim.current_animation
+					loops = 0.0
+					n0 = c._paw_n
+					heard.clear()
+				loops += dt * c._anim.speed_scale / c._anim.get_animation(clip).length
+				var hs := {}
+				for l in ft:
+					var h := 1e9
+					for b in l[1]:
+						h = minf(h, c._skel.get_bone_global_pose(b).origin.y)   # over the body's own ground
+					hs[l[0]] = h
+					lo[l[0]] = minf(lo.get(l[0], 1e9), h)
+					hi[l[0]] = maxf(hi.get(l[0], -1e9), h)
+				if c._paw_n > n0:
+					heard.append([c._paw_bone, hs[c._paw_bone]])
+					n0 = c._paw_n
+			var worst := 0.0
+			for e in heard:
+				worst = maxf(worst, (float(e[1]) - lo[e[0]]) / maxf(hi[e[0]] - lo[e[0]], 1e-3))
+			var want := loops * Footfall.plants(c._skel, c._anim, clip).size()
+			out.append(("flips=%d " % flips) + "%s:%s:%.1f dt=%.3f legs=%d falls=%d heard=%d want=%.1f lift=%.2f" % [who, clip.trim_prefix("Cat_"), pace, t / frames, ft.size(),
+				Footfall.plants(c._skel, c._anim, clip).size(), heard.size(), want, worst])
+		holder.queue_free()
+	var ok := true
+	for o in out:
+		var heard := int(o.get_slice("heard=", 1).get_slice(" ", 0))
+		var want := float(o.get_slice("want=", 1).get_slice(" ", 0))
+		var lift := float(o.get_slice("lift=", 1))
+		ok = ok and heard > 0 and absf(heard - want) <= maxf(2.0, want * 0.15) and lift < 0.2 and o.contains("legs=4 falls=4")
+	Engine.time_scale = 1.0
+	print("PAWS " + " | ".join(out))
+	print("PAWS all=%s" % ok)
 	get_tree().quit()
 
 
