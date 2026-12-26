@@ -21,6 +21,7 @@ var vessel = null          ## the boat the pilgrim is aboard (the waste); it car
 var water_y := -INF        ## the sea's surface here when the ground is well under it (set by the land), else -INF
 var swimming := false
 var carry_slow := 1.0      ## a heavy gun in hand slows the step
+var land_slow := 1.0       ## the ground underfoot slows the step (the Rust Dunes' soft sand, WLands)
 var can_run := true
 var can_jump := true
 var gravity := 14.0
@@ -342,6 +343,8 @@ func _physics_tick(delta: float) -> void:
 	if Game.blessed("floofspeeb"):
 		sp *= 1.12
 	sp *= carry_slow
+	if mount == null:
+		sp *= land_slow
 	if tar_t > 0.0:
 		tar_t -= get_physics_process_delta_time()
 		sp *= 0.5 if not mount else 0.8

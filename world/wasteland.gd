@@ -26,6 +26,7 @@ var boats := {}          ## boat id -> WBoat, on the Grey Sea
 var life: WIsleLife   ## landings, wrecks and what lives on the isles
 var weather: WWeather
 var air: WAir   ## each land's own haze, and what drifts in it
+var lands: WLands   ## each land's own sky, light, wind, sights and way (overhaul Phase 2)
 var boat_next := 1
 var inv := _pack()
 var cat: WCat = null      ## this survivor's own riding cat, once one is tamed
@@ -156,6 +157,7 @@ func build() -> void:
 	weather = WWeather.new().setup(self)
 	add_child(weather)
 	air = WAir.new().setup(self)
+	lands = WLands.new().setup(self)
 	dev = WDev.new(self)
 	alchemy = WAlchemy.new(self)
 	dread = WDread.new(self)
@@ -179,6 +181,7 @@ func build() -> void:
 	scars = WFalls.new(self)
 	endings = WEndings.new(self)
 	add_child(air)
+	add_child(lands)
 	builder = WBuilder.new()
 	builder.w = self
 	add_child(builder)
@@ -213,7 +216,7 @@ func build() -> void:
 	_beds = {"night": ambient("amb_desert_night", -60), "town": ambient("amb_town", -60), "cave": ambient("amb_cave", -60),
 		"forest": ambient("amb_forest", -60), "birds": ambient("amb_birds", -60), "crickets": ambient("amb_crickets", -60),
 		"lake": ambient("amb_lake", -60), "river": ambient("amb_river", -60),
-		"village": ambient("amb_village", -60), "crowd": ambient("amb_crowd", -60)}
+		"village": ambient("amb_village", -60), "crowd": ambient("amb_crowd", -60), "sand": ambient("amb_sand", -60)}
 
 
 var world_seed := 0
@@ -820,7 +823,9 @@ func _place_sounds() -> void:
 		"birds": (0.8 if isle in ["hrafn", "kala"] else 0.0) * day_k * open,
 		"crickets": (0.9 if wet or land == "forest" or isle == "kala" else 0.0) * (1.0 - day_k) * open,
 		"lake": (0.8 if wet else 0.0) * open,
-		"river": (0.7 if isle == "cog" else 0.0) * open}
+		"river": (0.7 if isle == "cog" else 0.0) * open,
+		# The Rust Dunes' own: sand hissing over sand, as hard as the wind blows (WLands)
+		"sand": (smoothstep(0.3, 0.8, lands.dunes_k) if lands and lands.land == "dunes" and isle == "" else 0.0) * open * (0.35 + 0.65 * clampf(float(sea.wind) if sea else 0.5, 0.0, 1.0))}
 	set_room(enclosed(p))
 	# The wind rises and falls in gusts, as hard as the weather blows here, and is sheltered by a town's walls
 	if is_instance_valid(_wind_snd):
@@ -829,7 +834,9 @@ func _place_sounds() -> void:
 			_gust_t = randf_range(2.5, 6.0)
 			_gust_to = randf_range(0.45, 1.0)
 		_gust = lerpf(_gust, _gust_to, 0.25)
-		var wk := (0.12 + 0.88 * _wind_here()) * _gust * (1.0 - town * 0.6)
+		var wk: float = (0.12 + 0.88 * _wind_here()) * _gust * (1.0 - town * 0.6) * (lands.wind_k if lands else 1.0)
+		# Each land's wind its own (WLands): open and hissing on the dunes, low and hushed under the dead trees
+		_wind_snd.pitch_scale = lands.wind_pitch if lands else 1.0
 		create_tween().tween_property(_wind_snd, "volume_db", maxf(linear_to_db(maxf(wk, 0.001)) - 10.0, -60.0), 0.5)
 	for k in _beds:
 		var pl: AudioStreamPlayer = _beds[k]
@@ -3760,6 +3767,11 @@ func _near_lit_beacon(reach: float) -> bool:
 ## Out in the rain with no roof: a match is likelier to fail, and loose smokes are damp.
 func _in_rain() -> bool:
 	return weather != null and weather.kind == "rain" and float(weather.k) > 0.5 and not weather.sheltered
+
+
+## A loud thing happened: the Dead Forest swallows sound, so there it carries only so far (WLands.hush_at).
+func noise(at: Vector3, radius: float) -> void:
+	super(at, radius * (lands.hush_at(at) if lands else 1.0))
 
 
 ## How hard the wind blows where you stand, 0..1.
@@ -9075,8 +9087,10 @@ func _apply_time(force: bool) -> void:
 	var dusk_k := clampf(1.0 - absf(sin(sun_ang)) * 4.0, 0.0, 1.0) * clampf(day_k * 2.0, 0.0, 1.0)
 	if day_k > 0.01:
 		sun.rotation = Vector3(-maxf(sin(sun_ang), 0.08) * PI * 0.45 - 0.05, 0.6, 0)
-		sun.light_color = Color(1.0, 0.86, 0.68).lerp(Color(1.0, 0.55, 0.3), dusk_k)
-		sun.light_energy = 1.45 * day_k
+		# Each land its own sun (WLands): white and hard on the dunes, dim and green under the dead trees
+		var sun_c: Color = lands.sun_col if lands else Color(1.0, 0.86, 0.68)
+		sun.light_color = sun_c.lerp(Color(1.0, 0.55, 0.3), dusk_k)
+		sun.light_energy = 1.45 * day_k * (lerpf(1.0, lands.sun_k, 1.0 - dusk_k) if lands else 1.0)
 	else:
 		sun.rotation = Vector3(-0.9, 2.2, 0)
 		sun.light_color = Color(0.5, 0.56, 0.75)
@@ -9085,12 +9099,16 @@ func _apply_time(force: bool) -> void:
 	# A blue sky by day, rose and violet overhead as the sun goes, a fiery horizon at dusk, and a short blue
 	# hour between the last light and the dark; once night is full the sky is as black as it ever was
 	var blue_k := clampf(night_k * (1.0 - night_k) * 4.0, 0.0, 1.0)
-	_sun_mat.sky_top_color = DAY_TOP.lerp(DUSK_TOP, dusk_k * 0.7).lerp(BLUE_HOUR_TOP, blue_k * 0.8).lerp(Color(0.002, 0.0025, 0.006), night_k * night_k)
-	_sun_mat.sky_horizon_color = DAY_HORIZON.lerp(DUSK_HORIZON, dusk_k * 0.9).lerp(BLUE_HOUR_HORIZON, blue_k * 0.7).lerp(Color(0.005, 0.006, 0.01), night_k * night_k)
+	# The day's sky is the land's own (WLands, from the art bible's palette); dusk, the blue hour and night lie over it
+	var day_top: Color = lands.top if lands else DAY_TOP
+	var day_hor: Color = lands.hor if lands else DAY_HORIZON
+	_sun_mat.sky_top_color = day_top.lerp(DUSK_TOP, dusk_k * 0.7).lerp(BLUE_HOUR_TOP, blue_k * 0.8).lerp(Color(0.002, 0.0025, 0.006), night_k * night_k)
+	_sun_mat.sky_horizon_color = day_hor.lerp(DUSK_HORIZON, dusk_k * 0.9).lerp(BLUE_HOUR_HORIZON, blue_k * 0.7).lerp(Color(0.005, 0.006, 0.01), night_k * night_k)
 	_sun_mat.ground_horizon_color = _sun_mat.sky_horizon_color
 	env.fog_light_color = Color(0.62, 0.55, 0.46).lerp(Color(0.003, 0.004, 0.006), night_k)
 	env.fog_density = lerpf(0.0035, 0.016, night_k)   # black haze by night: the far dark swallows shapes
-	env.ambient_light_energy = lerpf(0.7, NIGHT_AMBIENT, night_k)
+	env.ambient_light_energy = lerpf(0.7 * (lands.amb if lands else 1.0), NIGHT_AMBIENT, night_k)
+	env.tonemap_exposure = lands.exposure(day_k) if lands else 1.0
 	if air:
 		air.apply_env(env, day_k)
 	weather.apply_env(env, night_k)
@@ -10675,7 +10693,9 @@ func _visit_check() -> void:
 						hud.say(str(WBowls.of(str(il.key)).shore_word), 8.0)
 				hud.notify("%s (danger %d of %d)\n%s%s" % [il.name, tier_at(player.global_position), tiers_known(), WIsles.THEMES[il.key].text, land_warning(bn) if LAND_WARD.has(bn) else ""])
 			else:
-				hud.notify("%s (danger %d of %d)\n%s%s" % [WTerrain.BIOME_NAMES.get(bn, region), tier_at(player.global_position), tiers_known(), BIOME_TEXT.get(bn, ""), "" if gentle_at(player.global_position) else land_warning(bn)])
+				# The first time in a land, its way too (WLands.WAY): how it changes the walking, the fighting, the finding
+				var way: String = ("\n" + str(WLands.WAY[bn])) if WLands.WAY.has(bn) and not seen_biomes.has(bn) and bn != "ash" else ""
+				hud.notify("%s (danger %d of %d)\n%s%s%s" % [WTerrain.BIOME_NAMES.get(bn, region), tier_at(player.global_position), tiers_known(), BIOME_TEXT.get(bn, ""), way, "" if gentle_at(player.global_position) else land_warning(bn)])
 		_region = region
 	if bn != _biome:
 		_biome = bn

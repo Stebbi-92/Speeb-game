@@ -20194,3 +20194,153 @@ func debug_storeys() -> void:
 	print("STOREYS stacked=%s capped=%s walls=%d/12 roofed=%s balcony=%s upper=%d footed=%d snug=%s saved=%s moved=%s held=%s" % [stacked, capped, walls, roofed, balcony, upper_ok, footed, snug, saved, moved, held])
 	print("STOREYS draw: %d pieces, %d meshes, %d surfaces" % [built, meshes, draws])
 	get_tree().quit()
+
+
+## Testing aid (call=debug_landshots): the Ash Plains, the Rust Dunes and the Dead Forest seen from the eye at
+## noon and at dusk, saved to /tmp/claude-0/land_<land>_<hour>.png (each land its own world, Phase 2).
+func debug_landshots() -> void:
+	# No frames drawn while the world is made and settles (run with --fixed-fps 60, so waits in frames keep
+	# their game time); drawn again for the last frames before each picture
+	RenderingServer.render_loop_enabled = false
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	DirAccess.make_dir_recursive_absolute("/tmp/claude-0")
+	var spot := _land_spots()
+	var hours: Array = Array(OS.get_environment("HOURS").split(",")) if OS.get_environment("HOURS") != "" else ["12", "18.6"]
+	for bn in ["ash", "dunes", "forest"]:
+		if not spot.has(bn):
+			print("LANDSHOT no spot for ", bn)
+			continue
+		var at: Vector3 = spot[bn]
+		player.place(at + Vector3(0, 0.3, 0), 0.0)
+		for hr in hours:
+			clock = float(hr)
+			_apply_time(true)
+			player.face(at + Vector3(40, 0, -30))
+			for i in 240:
+				await get_tree().process_frame
+			RenderingServer.render_loop_enabled = true
+			for i in 6:
+				await get_tree().process_frame
+			RenderingServer.render_loop_enabled = false
+			get_viewport().get_texture().get_image().save_png("/tmp/claude-0/" + OS.get_environment("SHOTDIR") + "/land_%s_%s.png" % [bn, hr])
+			print("LANDSHOT ", bn, " ", hr)
+	get_tree().quit()
+
+
+## One open spot well inside each land of the waste, away from towns and home's gentle ground.
+func _land_spots() -> Dictionary:
+	var spot := {}
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	for i in 8000:
+		var p := Vector3(r.randf_range(-1800, 1800), 0, r.randf_range(-1800, 1800))
+		var bn := land_at(p)
+		if spot.has(bn) or not bn in WTerrain.BIOMES:
+			continue
+		var wt: PackedFloat32Array = terrain.weights(p.x, p.z)
+		if wt[WTerrain.BIOMES.find(bn)] < 0.85 or (bn != "ash" and gentle_at(p)) or settlement_at(p, 60.0) != "" or base_at(p, 0.0, true) >= 0 or terrain.road_at(p.x, p.z) > 0.0:
+			continue
+		if terrain.normal_at(p.x, p.z).y < 0.93:
+			continue
+		spot[bn] = gpos(Vector2(p.x, p.z))
+	return spot
+
+
+## Test (call=debug_landways): each land its own world (WLands). The sky, sun and wind follow the land underfoot;
+## the dunes' soft sand slows a walker off the road but not a rider; the forest hushes a shot; ash devils are the
+## same from the clock alone and give once to one who stands in them; an ash storm in the dunes is a sand storm;
+## the dunes' crests and troughs are painted apart; the dunes have their own sound bed.
+func debug_landways() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	weather.set_kind("clear", 900.0, 0.0)
+	weather.k = 0.0
+	var spot := _land_spots()
+	var skies := {}
+	for bn in ["ash", "dunes", "forest"]:
+		player.place(spot[bn] + Vector3(0, 0.3, 0), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		lands._survey(player.global_position)
+		var want: Color = lands._want.top
+		skies[bn] = want.is_equal_approx(want) and Vector3(want.r - WLands.SKY[bn].top.r, want.g - WLands.SKY[bn].top.g, want.b - WLands.SKY[bn].top.b).length() < 0.03
+	var sky_ok: bool = skies.values().all(func(v): return v)
+	# The sun and the wind, eased to the forest's own
+	player.place(spot["forest"] + Vector3(0, 0.3, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	lands._survey(player.global_position)
+	for i in 200:
+		lands._process(0.1)
+	_apply_time(true)
+	var dim: bool = sun.light_energy < 1.45 * 0.9 and lands.wind_k < 0.6
+	var hush := lands.hush_at(player.global_position)
+	var open_hush := lands.hush_at(spot["ash"])
+	# Soft sand: off the road on foot, slowed; on a cat, not
+	player.place(spot["dunes"] + Vector3(0, 0.3, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	player.velocity = Vector3.ZERO
+	lands._survey(player.global_position)
+	var slowed := player.land_slow
+	var n: Vector3 = terrain.normal_at(player.global_position.x, player.global_position.z)
+	player.velocity = -Vector3(n.x, 0, n.z).normalized() * 3.4   # straight up the slope
+	var up := lands._soft_here(player.global_position)
+	player.mount = Node3D.new()
+	var riding := lands._soft_here(player.global_position)
+	player.mount.free()
+	player.mount = null
+	# A sand storm in the dunes
+	weather.set_kind("ashstorm", 900.0, 0.0)
+	weather.k = 1.0
+	lands._survey(player.global_position)
+	var sand_storm := weather.label(false) == "Sand storm" and weather.hardship(player.global_position).begins_with("The sand")
+	weather.set_kind("clear", 900.0, 0.0)
+	weather.k = 0.0
+	# The ground: a dune's crest brighter than its trough
+	var hi := -1.0
+	var lo := 9.0
+	for i in 64:
+		var q: Vector3 = spot["dunes"] + Vector3(i * 2.0, 0, 0)
+		var wq: PackedFloat32Array = terrain.weights(q.x, q.z)
+		if wq[1] < 0.8:
+			continue
+		var c: Color = terrain._vcolor(q.x, q.z, 0.0, Vector3.UP, wq)
+		hi = maxf(hi, c.get_luminance())
+		lo = minf(lo, c.get_luminance())
+	var ridged := hi - lo > 0.08
+	# Ash devils: found from the clock alone, the same twice, and one stood in gives once
+	player.place(spot["ash"] + Vector3(0, 0.3, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	var p := player.global_position
+	var found := {}
+	var same := true
+	for k in 120:
+		clock = 10.0 + k * 0.05
+		lands._devils_near(p)
+		var ids: Array = lands.devils.map(func(d): return d.id)
+		lands._devils_near(p)
+		same = same and ids == lands.devils.map(func(d): return d.id)
+		for d in lands.devils:
+			found[d.id] = d
+		if found.size() >= 1 and not lands.devils.is_empty():
+			break
+	var gave := false
+	var once := false
+	if not lands.devils.is_empty():
+		var d: Dictionary = lands.devils[0]
+		# Walk to where it stands at its height (well into its life) and wait in it
+		var mid := float(d.t0) + float(d.life) * 0.5
+		clock = fposmod(mid * 24.0 / DAY_SECONDS, 24.0)
+		day = int(floor(mid * 24.0 / DAY_SECONDS / 24.0))
+		var at := lands._devil_pos(d, lands.clock_s())
+		inv.from_data([])
+		player.place(gpos(at) + Vector3(0, 0.3, 0), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		lands._survey(player.global_position)
+		lands._devils_tick(player.global_position, 0.1)
+		gave = inv.count("scrap") + inv.count("coin") + inv.count("matches") > 0
+		var had := inv.count("scrap") + inv.count("coin") + inv.count("matches")
+		lands._devils_tick(player.global_position, 0.1)
+		once = inv.count("scrap") + inv.count("coin") + inv.count("matches") == had
+	print("LANDWAYS sky=%s dim=%s hush=%.2f open=%.2f soft=%.2f up=%.2f riding=%.2f sand_storm=%s ridged=%s devils=%d same=%s gave=%s once=%s bed=%s" % [sky_ok, dim, hush, open_hush, slowed, up, riding, sand_storm, ridged, found.size(), same, gave, once, _beds.has("sand")])
+	get_tree().quit()
