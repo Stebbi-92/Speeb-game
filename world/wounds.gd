@@ -48,6 +48,7 @@ const PLACES := {"head": "head", "trunk": "body", "arm": "arm", "leg": "leg"}
 
 ## What a held key does to each wound, best first: [the thing used, seconds, what the wound is after ("" closed)].
 ## A deep bleed is tied off or packed first and bandaged after. With neither, bandage over bandage holds it.
+const SOUND := {"bandage": "wound_bind", "tourniquet": "wound_strap", "ash_moss": "wound_pack", "splint": "wound_splint", "wax_patch": "wound_seal"}
 const CARE_LIMB := [["tourniquet", 4.0, "light"], ["bandage", 6.0, "light"]]
 const CARE_BODY := [["ash_moss", 4.0, "light"], ["bandage", 6.0, "light"]]
 const CARE := {
@@ -87,6 +88,7 @@ var _look_t := 0.0
 var _seen = null          ## the wounded one looked at: a Companion, or a node of the group "wounded"
 var _fall_v := 0.0
 var _snd := 0.0
+var _breath_t := 1.2   ## until one's own hurt breath is next heard
 var _simple := false
 var _reach_out := false   ## the key was pressed with nobody wounded in view
 
@@ -219,7 +221,7 @@ func add(k: String) -> bool:
 		open.erase("light:" + at)
 	open[k] = {"light": CLOT, "knock": KNOCK}.get(kind, 0.0)
 	if kind == "break":
-		w.sfx("crumble", -4, null, 1.5)
+		w.sfx("bone_break", 0)
 	_teach(kind)
 	_changed()
 	return true
@@ -399,6 +401,14 @@ func _wounds_tick(delta: float) -> void:
 		if p.health <= 0.0:
 			w.health_gone("You bled out in the dust. A bandage would have held it.")
 			return
+	# One's own breath, caught at the hurt: a deep bleed, a chest wound or a fresh break
+	if deep > 0.0 or has("chest") or broken("leg") >= 1.0 or broken("arm") >= 1.0:
+		_breath_t -= delta
+		if _breath_t <= 0.0:
+			_breath_t = rng.randf_range(4.5, 7.5) if deep > 0.0 or has("chest") else rng.randf_range(9.0, 14.0)
+			w.sfx("hurt_breath", -7)
+	else:
+		_breath_t = 1.2
 	# A leg's limp and a splinted one's; a chest wound leaves no breath to hold behind the sights
 	var leg := broken("leg")
 	if leg > 0.0:
@@ -557,8 +567,8 @@ func _treat_tick(delta: float) -> void:
 	doing.t = float(doing.t) + delta
 	_snd -= delta
 	if _snd <= 0.0:
-		_snd = 1.1
-		w.sfx("cloth", -10, null, rng.randf_range(0.9, 1.1))
+		_snd = 1.5
+		w.sfx(SOUND.get(str(doing.item), "wound_bind"), -5)
 	w.hud.set_prompt(doing.label, clampf(float(doing.t) / float(doing.secs), 0.01, 1.0))
 	if float(doing.t) >= float(doing.secs):
 		_finish()
@@ -671,13 +681,13 @@ func _finish() -> void:
 			if w.inv.take(d.item, 1) < 1:
 				return
 			close(d.key, d.item, d.after)
-			w.sfx("cloth", -3, null, 0.8)
+			w.sfx("wound_done", -3)
 		"friend":
 			w.shared("_rq_treat", [Net.me(), int(d.id), str(d.key), str(d.item)])
 		"node":
 			if w.inv.take(d.item, 1) < 1:
 				return
-			w.sfx("cloth", -3, null, 0.8)
+			w.sfx("wound_done", -3)
 			d.node.treated(Net.me())
 	w.inv.changed.emit()
 
@@ -729,7 +739,7 @@ func helped(by: int, code: String, item: String) -> void:
 	for c in care_of_code(code):
 		if c[0] == item and open.has(k):
 			close(k, item, str(c[2]))
-			w.sfx("cloth", -3, null, 0.8)
+			w.sfx("wound_done", -3)
 			w.hud.notify("%s has seen to your %s." % [who, PLACES[place_of(k)]])
 			return
 

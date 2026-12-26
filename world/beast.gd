@@ -97,6 +97,7 @@ var _pace_k := 1.0
 var _wound_t := 0.0
 var _drip := 0.0
 var _limbs := []
+var _wsnd: WoundSounds   ## what its wounds are heard to do
 var mother: WBeast        ## (host) a kid's mother, whom it keeps beside
 
 
@@ -552,6 +553,7 @@ func _inside(ways: Array, amount: float, pierce: float) -> float:
 		p.deep = deep
 		p.harm = part
 		body.met.append(p)
+		_wound_sounds().struck(p, wy[0])
 		if not body.take(p, part / maxf(float(spec.hp), 1.0), 2.0 if open else 1.0, _is_leg) and not p.head and not p.neck:
 			var whole := maxf(float(spec.hp), 1.0)
 			left += part if float(spec.size) < 0.4 else body.torn(part / whole) * whole   # (a hare is torn apart by any)
@@ -593,6 +595,17 @@ func anat_frame() -> Dictionary:
 	return Anatomy._frame(t * (c - Vector3(0, 0, half)), t * (c + Vector3(0, 0, half)), t * head, global_basis.z.normalized(), limbs)
 
 
+func _wound_sounds() -> WoundSounds:
+	if _wsnd == null:
+		_wsnd = WoundSounds.new(self, w, Anatomy.plan_of(""), float(spec.size), false)
+	return _wsnd
+
+
+## [leg, back, arm, weak, down, how fast it bleeds, its tone] of what it is told as, for WoundSounds.
+func _heard_as(t: Array) -> Array:
+	return [t[0], t[2], t[3], t[1], false, t[4], t[5]] if t.size() >= 6 else []
+
+
 ## How it carries its wounds, reckoned again when they change, and told to the rest (net_told).
 func _tell() -> void:
 	_wound_t = 0.5
@@ -606,6 +619,8 @@ func net_told(t: Array) -> void:
 		return
 	if _told.is_empty() or t.slice(0, 4) != _told.slice(0, 4):
 		wound_pose(float(t[0]), float(t[1]), float(t[2]), float(t[3]))
+	if not Net.authority():
+		_wound_sounds().told(_heard_as(_told), _heard_as(t))
 	_told = t
 
 
@@ -624,6 +639,7 @@ func _wounds_tick(delta: float, moving: float) -> void:
 			_flee = maxf(_flee, 2.0)   # hurt within, it goes on running
 	if _told.is_empty() or float(_told[4]) <= 0.0 or Net.dedicated or w.player == null or global_position.distance_squared_to(w.player.global_position) > 14400.0:
 		return
+	_wound_sounds().tick(delta, _heard_as(_told))
 	_drip -= delta
 	if _drip <= 0.0:
 		var rate := float(_told[4])
@@ -647,6 +663,9 @@ func die() -> void:
 	if _form:
 		_form.dead = true   # it holds its last pose as it rolls over, drawn as itself near or far
 	if not Net.dedicated and (cns_drop or _form or _skel):
+		if cns_drop and not Net.authority():
+			w.sfx("skull_hit", 0, global_position)
+		WoundSounds.drop(w, self, float(spec.size))
 		_drop_limp()
 		return
 	# A body made with its own fall (the tusker's, to one side or the other) plays it; the rest stop where they

@@ -22173,6 +22173,42 @@ func debug_newsounds() -> void:
 	sfx("drop", -8)
 	print("NEWSOUNDS %s" % " ".join(counts))
 	print("NEWSOUNDS engine_loop=%s whistled=%s" % [looped, whistled])
+	# A wounded body's sounds (WoundSounds): all of them there, and each heard when it should be
+	var none := ["wound_bind", "wound_strap", "wound_pack", "wound_splint", "wound_seal", "wound_done", "bone_break", "hurt_breath",
+		"skull_hit", "bone_snap", "limp_drop", "stifled_moan", "beast_labour", "great_labour", "artery_spurt", "sac_burst",
+		"throat_gurgle", "lung_choke", "agonal_gasp", "death_rattle"].filter(func(n): return Level.takes_of(n).is_empty())
+	WoundSounds.played = {}
+	var at := player.global_position + Vector3(4, 0, 0)
+	var e := _fall_foe("unlit_gun", at)
+	await get_tree().physics_frame
+	var way := {"organs": [], "bone": false, "artery": false}
+	var ws := e._wound_sounds()
+	ws.struck(way.merged({"organs": ["brain"]}, true), at)
+	ws.struck(way.merged({"bone": true}, true), at)
+	ws.struck(way.merged({"organs": ["sac"]}, true), at)
+	ws.tick(2.0, [0.0, 0.0, 0.0, 0.0, false, 0.002, "dark"])
+	ws.wait = 0.0
+	ws.tick(0.1, [0.0, 0.0, 0.0, 0.0, false, 0.002, "froth"])
+	ws.struck(way.merged({"organs": ["neck"]}, true), at)
+	ws.tick(9.0, [0.0, 0.0, 0.0, 1.0, false, 0.03, "bright"])
+	var gaps := []   # (a minute of dying: each gasp further from the last)
+	var since := 0.0
+	var n0 := 0
+	for i in 600:
+		ws.tick(0.1, [0.0, 0.0, 0.0, 1.0, true, 0.03, "bright"])
+		since += 0.1
+		if int(WoundSounds.played.get("agonal_gasp", 0)) > n0:
+			n0 += 1
+			gaps.append(snappedf(since, 0.1))
+			since = 0.0
+	e.die(true)
+	await get_tree().create_timer(1.2).timeout
+	var bw := WoundSounds.new(player, self, Anatomy.plan_of(""), 1.0, false)
+	bw.tick(1.0, [0.0, 0.0, 0.0, 0.8, false, 0.01, "dark"])
+	bw = WoundSounds.new(player, self, Anatomy.plan_of(""), 2.0, false)
+	bw.tick(1.0, [0.0, 0.0, 0.0, 0.8, false, 0.01, "dark"])
+	var want := ["skull_hit", "bone_snap", "sac_burst", "stifled_moan", "lung_choke", "artery_spurt", "throat_gurgle", "agonal_gasp", "death_rattle", "limp_drop", "beast_labour", "great_labour"]
+	print("WOUNDSOUNDS missing=%s unheard=%s slowing=%s gaps=%s" % [none, want.filter(func(n): return not WoundSounds.played.has(n)), gaps.size() >= 6 and gaps[-1] > gaps[1] * 1.5, gaps])
 	get_tree().quit()
 
 

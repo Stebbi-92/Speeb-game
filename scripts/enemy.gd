@@ -2799,6 +2799,7 @@ func _inside(ways: Array, amount: float, open: bool) -> float:
 		p.deep = float(w[2])
 		p.harm = part
 		body.met.append(p)
+		_wound_sounds().struck(p, w[0])
 		if not body.take(p, part / maxf(max_hp, 1.0), bleeds, _is_leg):
 			# What strikes the head or the neck tears no trunk: it kills by the brain and the blood, or not at all. A
 			# body without a brain to stop, or too great to be felled by one wound, is worn down by it as before
@@ -2814,6 +2815,15 @@ func _inside(ways: Array, amount: float, open: bool) -> float:
 			left += max_hp * 0.35   # its own bile burns it
 	_carry_wounds()
 	return left
+
+
+## What its wounds are heard to do (WoundSounds), from its first.
+var _wsnd: WoundSounds
+
+func _wound_sounds() -> WoundSounds:
+	if _wsnd == null:
+		_wsnd = WoundSounds.new(self, level, Anatomy.plan_of(kind), float(spec.get("size", 1.0)), kind.begins_with("unlit"))
+	return _wsnd
 
 
 var _limbs := []   ## of each of its limbs, whether it stands on it
@@ -2866,6 +2876,7 @@ func _wounds_tick(delta: float) -> bool:
 		_stagger = maxf(_stagger, 0.25)   # it clutches at its throat, or doubles over, and does nothing else
 	_leak(delta, body.rate(), body.tone, _fainted)
 	_speak_wounds(delta, _carry, body.rate())
+	_wound_sounds().tick(delta, _carry + [_fainted, body.rate(), body.tone], _speak_t > 5.0)
 	var down := body.faint or body.out_t > 0.0
 	if body.faint:
 		_down_t += delta
@@ -3477,8 +3488,14 @@ func die(slain: bool) -> void:
 	collision_layer = 0
 	level.sfx("dissolve", -4, global_position)
 	if slain:
-		level.sfx("fall_heavy" if spec.get("size", 1.0) >= 1.5 else "fall", -4, global_position)
-		_last_cry()
+		if spec.get("size", 1.0) >= 1.5:
+			level.sfx("fall_heavy", -4, global_position)
+		if puppet and cns_drop:
+			level.sfx("skull_hit", 0, global_position)   # (its own machine heard it as it was struck)
+		if _wsnd and _wsnd.down and _wsnd.human:
+			_wsnd.last()
+		elif body == null or not body.silent:   # (a throat laid open cries no more)
+			_last_cry()
 	var mine := credit if puppet else last_hitter == Net.me()
 	if Net.authority() and not puppet:
 		level.foes.erase(net_id)   # solo too: only a host's net tick swept the list, so solo kept every freed foe
@@ -3497,6 +3514,8 @@ func die(slain: bool) -> void:
 	var way := _fall_way()
 	if slain and (boss == "" or cns_drop or _limp) and _go_limp():
 		return   # (every slain body with bones goes limp; the great ones keep their own falls)
+	if slain and spec.get("size", 1.0) < 1.5:
+		level.sfx("fall", -4, global_position)
 	# A body made with its own fall plays it (a head shot or a heavy blow throws it back by its bones instead),
 	# lies a while, and sinks into the ash
 	var own_die := ""
@@ -3712,6 +3731,7 @@ func _drop_limp() -> void:
 		scale = Vector3.ONE
 	if not _start_limp(false):
 		_drop_plain()
+	WoundSounds.drop(level, self, float(spec.get("size", 1.0)))
 	_sink_away(3.4)
 
 
@@ -3824,6 +3844,7 @@ func faint_pose(on: bool) -> void:
 		rotation.z = 0.0
 		if not _start_limp(true) and f:
 			f.limp = false
+		WoundSounds.drop(level, self, float(spec.get("size", 1.0)))
 	elif _limp and is_instance_valid(_limp):
 		var l := _limp
 		l.tree_exited.connect(func() -> void:
@@ -4130,6 +4151,7 @@ func net_apply(st: Array) -> void:
 		if _told != was and (_told.size() == 7 or was.size() == 7):
 			var c: Array = _told if _told.size() == 7 else [0.0, 0.0, 0.0, 0.0, false, 0.0, ""]
 			wound_pose(c[0], c[1], c[2], c[3])
+			_wound_sounds().told(was, _told)
 			if bool(c[4]) != _fainted:
 				faint_pose(bool(c[4]))
 	var to: Vector3 = st[3]
@@ -4174,6 +4196,7 @@ func _puppet_tick(delta: float) -> void:
 	if _told.size() == 7:
 		_leak(delta, float(_told[5]), str(_told[6]), _fainted)
 		_speak_wounds(delta, _told, float(_told[5]))
+		_wound_sounds().tick(delta, _told, _speak_t > 5.0)
 		if _fainted:
 			return
 	_flash = maxf(0.0, _flash - delta * 5.0)
