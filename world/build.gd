@@ -714,10 +714,25 @@ func restyle_pid(pid: int, s: String) -> bool:
 	return true
 
 
+## How near a pilgrim must stand to a piece for the host to build, move, restyle, raise or take it down at their
+## word: the build reach, with room for a piece's own size, a storey or two up, and a pose a moment old.
+const ASK_REACH := 14.0
+
+## Whether the pilgrim who asks stands near enough to `p` (the host's own asks always are). A joiner far off,
+## or not yet seen, is refused, so no one can pull down another's camp from across the waste.
+func within_ask(by: int, p: Vector3) -> bool:
+	if by == Net.me() or not Net.online:
+		return true
+	var a = w.avatars.get(by)
+	if a == null or not is_instance_valid(a) or not bool(a.get("_has_pose")):
+		return false
+	return (a.get("_to") as Vector3).distance_to(p) <= ASK_REACH
+
+
 func _rq_style(by: int, pid: int, s: String, paid = null) -> void:
 	if not Net.authority():
 		return
-	if not w.pieces.has(pid) or not WBuildStyles.STYLES.has(s) or not WBuildStyles.takes(w.pieces[pid].kind) \
+	if not w.pieces.has(pid) or not within_ask(by, w.pieces[pid].pos) or not WBuildStyles.STYLES.has(s) or not WBuildStyles.takes(w.pieces[pid].kind) \
 			or str(w.pieces[pid].get("style", "camp")) == s:
 		# Turned down (torn down meanwhile, or already in that look): what was paid goes back
 		if w.pieces.has(pid):
@@ -767,7 +782,7 @@ func _rq_tier(by: int, pid: int, t: int, paid = null, hm := 1.0) -> void:
 	if not Net.authority():
 		return
 	var mats: Array = WBuildTiers.MATERIALS
-	if not w.pieces.has(pid) or int(w.pieces[pid].get("tier", 0)) != t - 1 or t >= mats.size():
+	if not w.pieces.has(pid) or not within_ask(by, w.pieces[pid].pos) or int(w.pieces[pid].get("tier", 0)) != t - 1 or t >= mats.size():
 		Net.call_peer(by, "_w_give", [_refund(mats[clampi(t, 1, mats.size() - 1)].cost, paid)])
 		return
 	var k: String = w.pieces[pid].kind
@@ -844,7 +859,7 @@ func _rq_build(by: int, k: String, p: Vector3, yaw: float, hm := 1.0, paid = nul
 	if not Net.authority():
 		return
 	var key := key_of(k, p, yaw)
-	if _occupied(key, p.y) or key == "door:?" or not Items.PIECES.has(k):
+	if _occupied(key, p.y) or key == "door:?" or not Items.PIECES.has(k) or not within_ask(by, p):
 		if Items.PIECES.has(k):
 			Net.call_peer(by, "_w_give", [_refund(Items.PIECES[k].cost, paid)])
 		return
@@ -887,7 +902,7 @@ func _rq_move(by: int, pid: int, p: Vector3, yaw: float) -> void:
 	var k: String = w.pieces[pid].kind
 	var key := key_of(k, p, yaw)
 	_ignore = pid
-	var taken := _occupied(key, p.y) or key == "door:?"
+	var taken := _occupied(key, p.y) or key == "door:?" or not within_ask(by, p) or not within_ask(by, w.pieces[pid].pos)
 	_ignore = moving if by == Net.me() else -1
 	if taken or w.settlement_at(p, 6.0) != "":
 		Net.call_peer(by, "_w_move_denied", [pid])
@@ -931,7 +946,7 @@ func _w_move_denied(pid: int) -> void:
 
 
 func _rq_unbuild(by: int, pid: int) -> void:
-	if not Net.authority() or not w.pieces.has(pid):
+	if not Net.authority() or not w.pieces.has(pid) or not within_ask(by, w.pieces[pid].pos):
 		return
 	var k: String = w.pieces[pid].kind
 	var back := _cost_items(k, 0.5)

@@ -23754,3 +23754,36 @@ func debug_deleteworld() -> void:
 		DirAccess.remove_absolute("user://wasteland/" + f)
 	print("DELETEWORLD gone=%s other_kept=%s" % [gone, other_kept])
 	get_tree().quit()
+
+
+## Testing aid and check: a foe's first spawn of its kind, made cold, against one whose kind was warmed first
+## (warm_foes). Prints SPAWNCOST cold_worst=.. warmed_worst=.. (microseconds, the spawn call).
+func debug_spawncost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_warm_t = INF   # (the quiet warming is held: this check chooses what is warmed)
+	await get_tree().create_timer(3.0).timeout
+	var at := player.global_position + Vector3(0, 400.0, 0)   # far overhead, out of every fight
+	var cold := []
+	var warm := []
+	var i := 0
+	for k in LesserSpeeb.KINDS.keys() + LesserSpeeb.VARIANTS.keys():
+		if k in ["saucer", "unseen", "box_cat"] or _warmed.has(k):
+			continue
+		i += 1
+		var warmed := i % 2 == 0
+		if warmed:
+			await warm_foes([k])
+			await get_tree().process_frame
+		var t0 := Time.get_ticks_usec()
+		var e := spawn_at(str(k), at)
+		(warm if warmed else cold).append([str(k), Time.get_ticks_usec() - t0])
+		await get_tree().process_frame
+		if is_instance_valid(e):
+			e.die(false)   # (the game takes the body away itself, in its own time)
+		await get_tree().process_frame
+	cold.sort_custom(func(a, b): return a[1] > b[1])
+	warm.sort_custom(func(a, b): return a[1] > b[1])
+	var med := func(a: Array) -> int: return int(a[a.size() / 2][1]) if not a.is_empty() else 0
+	print("SPAWNCOST cold_worst=%d cold_median=%d warmed_worst=%d warmed_median=%d n=%d/%d at_load=%d" % [cold[0][1], med.call(cold), warm[0][1], med.call(warm), cold.size(), warm.size(), _warmed.size() - warm.size()])
+	get_tree().quit()

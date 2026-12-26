@@ -277,6 +277,7 @@ check polish2   debug_polish2  "POLISH2 words=true pad=true reset=true turned=tr
 check gfx       debug_gfx      "GFX low=true back=true high=true scaled=true"
 check drawcount debug_drawcount "DRAW cinderwick instances=[1-5][0-9][0-9] "
 check uicost   debug_uicost   "UICOST caravan_us=[0-9.]+ kept_us=[0-9]{1,2}\\.[0-9] .* fog_us=[0-9]{1,3}\\.[0-9]"
+check spawncost debug_spawncost "SPAWNCOST cold_worst=[0-9]+ cold_median=[0-9]+ warmed_worst=([0-9]{1,4}|1[0-4][0-9]{3}) warmed_median=[0-9]+ n=[1-9][0-9]*/[1-9][0-9]* at_load=[1-9]"
 check folk      debug_folk     "FOLK hrafn=true kala=true named=4 drinks=true"
 check scanfoes  debug_scanfoes "SCANFOES ok=0/0"
 check falls     debug_falls    "FALLS bones=(9|1[0-9]) own=[0-9] left=0"
