@@ -98,6 +98,7 @@ Settings has six pages: **Display**, **Controls**, **Sound**, **Accessibility**,
 
 - **Display** also holds **Brightness** (70% to 140%). After changing the display mode or resolution, the game asks "Keep this display?" and goes back by itself after 15 seconds if you don't answer.
 - **Controls** has the mouse, the controller (**Look speed**, and **Invert stick up and down**, now apart from the mouse) and every key.
+- **Sound** has **Audio profile**, what you hear the world through: your own ears (the default), an action camera, soft, boomy, loud, crisp or film. It changes only the sound, not your hearing or what foes hear.
 - **Playing together** has your name, and the internet list address under **Advanced**.
 
 ### With a controller
