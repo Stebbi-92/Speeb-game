@@ -127,6 +127,8 @@ var _r_held := -1.0        ## how long reload has been held (-1: not held)
 var _r_stage := 0          ## what the hold has done: 1 the rounds felt for, 2 the gun unloaded
 var _peek := 0.0           ## the ammo counter shown a while, when it is set to show only on a check
 var _rl_tac := false       ## the reload under way began with a round still in the chamber
+var _shot_n := 0           ## shots fired, to know the pellets of one shot when they land apart (Slug.shot)
+var _practised_n := -1     ## the last shot whose landing was counted toward practice and the hit tally
 static var jams := 0       ## (for the tests)
 static var pierced := 0    ## shots that went through cover (for the tests)
 static var glanced := 0    ## shots that glanced off what they struck (for the tests)
@@ -1609,6 +1611,7 @@ func _loose(s: Dictionary, origin: Vector3, dir: Vector3, from: Vector3, left: f
 	b.passed = passed.duplicate()
 	b.harm = "shot" if int(s.pellets) > 1 else "bullet"
 	b.shooter = player
+	b.shot = _shot_n
 	if v >= 0.0:
 		b._carried = true   # already in flight from the near reach (out of cover or a body): no head start
 		b.vel = dir * v
@@ -1656,6 +1659,7 @@ func _glance_on(s: Dictionary, origin: Vector3, off: Vector3, from: Vector3, lef
 	b.passed = passed.duplicate()
 	b.harm = "shot" if int(s.pellets) > 1 else "bullet"
 	b.shooter = player
+	b.shot = _shot_n
 	b.glanced = true
 	b._carried = true
 	player.get_parent().add_child(b)
@@ -2397,6 +2401,7 @@ func _try_fire() -> void:
 	# (A can on the muzzle no longer costs force: it gives the round a touch more speed, Calibres.CAN_SPEED)
 	var dmg_m := damage_mult * tier_mult() * (1.3 if Game.blessed("speebsnek") else 1.0) * station_mult()
 	var v0 := Calibres.speed(gun(), Game.mounts_of(gun()))
+	_shot_n += 1
 	for i in int(s.pellets):
 		var dir := fwd
 		if spread > 0.0:
@@ -2485,6 +2490,7 @@ func _try_fire() -> void:
 			passed.append(target)
 	if not hits.is_empty():
 		lvl.hits += 1
+		_practised_n = _shot_n   # (pellets of this shot that fly on and land later count no more: see Slug._land)
 	LesserSpeeb.harm_pierce = float(s.get("pierce", 1.0))
 	LesserSpeeb.harm_arm = gun()
 	Arms.deal(hits, fwd, "shot" if int(s.pellets) > 1 else "bullet", crits)
@@ -2802,6 +2808,12 @@ func _melee_hit(m: Dictionary, heavy := false, blade := true) -> void:
 			continue
 		var to: Vector3 = e.global_position + Vector3(0, 0.6, 0) - origin
 		if to.length() < float(m.reach) + 0.6 and fwd.dot(to.normalized()) > arc:
+			# ...but not through a wall, a door or the side of a cart: the blade must reach it
+			var wq := PhysicsRayQueryParameters3D.create(origin, origin + to, 1)
+			wq.exclude = [player.get_rid()]
+			var wr := get_world_3d().direct_space_state.intersect_ray(wq)
+			if not wr.is_empty() and SculptForm.foe_of(wr.collider) != e:
+				continue
 			hits[e] = float(m.dmg) * damage_mult * _back_bonus(m, e)
 	if not hits.is_empty():
 		lvl.sfx("chop", -1 if heavy else -4, null, randf_range(0.85, 1.1) * (0.8 if heavy else 1.0))
@@ -5049,6 +5061,7 @@ class Slug extends Node3D:
 	var passed: Array = []   ## the bodies it has already gone through
 	var glanced := false     ## it has glanced off something: it will not again, and harms only foes
 	var harm := "bullet"
+	var shot := 0     ## which of its gun's shots it is (a shotgun's pellets each fly as a round of their own)
 	var grav := 0.0   ## the earth's pull on it (m/s each second); the shot's first NEAR metres are counted as flown
 	var lift := 0.0   ## how far the sights tip the barrel up (radians), so it meets the line at the gun's zero
 	var vel := Vector3.ZERO
@@ -5128,6 +5141,7 @@ class Slug extends Node3D:
 		on.passed = passed.duplicate()
 		on.glanced = glanced
 		on.harm = harm
+		on.shot = shot
 		on._carried = true
 		get_parent().add_child(on)
 		on.global_position = at
@@ -5180,14 +5194,24 @@ class Slug extends Node3D:
 				d *= Arms.HEAD_MULT * crit
 				crits[target] = true
 		var hits := {target: d}
-		if "hits" in lvl:
+		# A shotgun's pellets land one by one out here: the shot is one shot to the tally and to practice, as it is
+		# close in, not one for every pellet (only a pellet that slays counts again)
+		var own := arms != null and is_instance_valid(arms)
+		var first: bool = not own or harm != "shot" or int(arms.get("_practised_n")) != shot
+		if "hits" in lvl and first:
 			lvl.hits += 1
 		LesserSpeeb.harm_pierce = pierce
+		LesserSpeeb.harm_arm = gun_id   # (the hand cannon's stagger, as close in)
+		var was_alive: bool = target.has_method("is_alive") and target.is_alive()
 		Arms.deal(hits, dir, harm, crits)
 		LesserSpeeb.harm_pierce = 1.0
-		if arms and is_instance_valid(arms):
+		LesserSpeeb.harm_arm = ""
+		if own:
 			arms._impact_sounds(hits)
-			arms._practise(gun_id, hits)
+			if first or (was_alive and is_instance_valid(target) and not target.is_alive()):
+				if harm == "shot":
+					arms.set("_practised_n", shot)
+				arms._practise(gun_id, hits)
 		# Through the body and out of its back, with what force it has left, to strike what stands behind
 		if is_instance_valid(target):
 			var tb := Arms.through_body(get_world_3d().direct_space_state, r.position, dir, flesh, target)

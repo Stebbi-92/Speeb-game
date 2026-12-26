@@ -21783,3 +21783,69 @@ func debug_newsounds() -> void:
 	print("NEWSOUNDS %s" % " ".join(counts))
 	print("NEWSOUNDS engine_loop=%s whistled=%s" % [looped, whistled])
 	get_tree().quit()
+
+
+## Testing aid (code review part 3, combat): a gunman fires its own magazine from the first; a pair's every blow
+## is the harder for its fellow; a shotgun's far pellets are one shot to the tally and to practice.
+func debug_review3() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var f := -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var side := f.cross(Vector3.UP)
+	var ammo := []
+	for k in ["stranger", "unlit_mark", "unlit_gun"]:
+		var q := player.global_position + f * 60.0 + side * 8.0 * ammo.size()
+		var e := spawn_at(k, Vector3(q.x, terrain.height_at(q.x, q.z) + 1.5, q.z))
+		ammo.append("%d/%d" % [int(e._ammo), int(e.spec.get("mag", 9))] if e else "none")
+	# A pair: the sweep of one alone, then with its fellow beside it
+	var at := player.global_position + f * 2.5
+	var g1 := spawn_at("mound_guard", Vector3(at.x, terrain.height_at(at.x, at.z) + 1.5, at.z))
+	g1.set_meta("packed", true)
+	await get_tree().create_timer(0.3).timeout
+	g1.global_position = Vector3(at.x, g1.global_position.y, at.z)
+	for o in enemies:
+		if o != g1 and is_instance_valid(o) and o.variant == "mound_guard":
+			o.die(false)   # (its band, come with it: alone first)
+	await get_tree().physics_frame
+	player.dodge_t = 0.0
+	var h0: float = player.health
+	g1._land_sweep(3.0)
+	var alone: float = h0 - player.health
+	var g2 := spawn_at("mound_guard", g1.global_position + side * 2.0)
+	g2.set_meta("packed", true)
+	await get_tree().physics_frame
+	player.dodge_t = 0.0
+	h0 = player.health
+	g1._land_sweep(3.0)
+	var paired: float = h0 - player.health
+	# A shotgun's pellets landing one by one past the near reach
+	var tq := player.global_position + f * 40.0 - side * 10.0
+	var t := spawn_at("brute", Vector3(tq.x, terrain.height_at(tq.x, tq.z) + 1.5, tq.z))
+	t.max_hp = 100000.0
+	t.hp = 100000.0
+	await get_tree().create_timer(0.5).timeout
+	var wpn: Arms = player.weapon
+	wpn._shot_n += 1
+	var hits0: int = hits
+	for i in 4:
+		var s := Arms.Slug.new()
+		s.arms = wpn
+		s.gun_id = "shotgun"
+		s.harm = "shot"
+		s.shot = wpn._shot_n
+		s.dmg = 12.0
+		s._carried = true
+		s.vel = f * 300.0
+		add_child(s)
+		s.global_position = t.global_position - f * 2.0
+		s._land({"collider": t, "position": t.global_position, "normal": -f})
+		s.queue_free()
+	var once: int = hits - hits0
+	print("REVIEW3 ammo=%s pair=%s alone=%.1f paired=%.1f pellets_tally=%d" % [",".join(ammo), is_equal_approx(paired / maxf(alone, 0.01), 1.3), alone, paired, once])
+	get_tree().quit()

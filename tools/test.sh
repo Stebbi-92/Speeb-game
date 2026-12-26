@@ -343,6 +343,7 @@ check autoloot debug_autoloot "AUTOLOOT took=true stayed=true back=true off=true
 check gunskill debug_gunskill "GUNSKILL start=0 top=20 wider=true steadier=true blade_free=true top_mult=1.00" "GUNSKILL kinds=6 all_kinded=true carried=true apart=true gifts=true names=true"
 check pacing   debug_pacing   "PACING all=true"
 check stranger debug_stranger "STRANGER spoke=true warned=true drew=true gun=true fired=true"
+check review3  debug_review3  "REVIEW3 ammo=2/2,5/5,9/9 pair=true alone=[0-9.]+ paired=[0-9.]+ pellets_tally=1"
 check link        sh:link_test.sh "LINKTEST listed=true joined=true fellback=false LINKRATE link=true"
 check server_world sh:server_test.sh "SERVERWORLD made=true idle_paused=true held=true joined=true ran=true saved=true repaused=true banned=true"
 check server_api sh:"server_test.sh api" "SERVERAPI override=true,true,true options=true saved=true made=true worlds=apitest,second refused=true loaded=true restarted=true detail=true"
