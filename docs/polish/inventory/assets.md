@@ -87,7 +87,6 @@ Per subfolder:
 | assets/models/foes/golem | 2 | 2.4 MB |
 | assets/models/foes/leviathan | 4 | 12.0 MB |
 | assets/models/foes/magma_hound | 5 | 10.9 MB |
-| assets/models/foes/sack | 4 | 6.7 MB |
 | assets/models/foes/sandworm | 4 | 7.0 MB |
 | assets/models/foes/skins | 15 | 0.3 MB |
 | assets/models/foes/weaver | 2 | 5.1 MB |
@@ -265,7 +264,6 @@ Licence column for Sketchfab rows: each .glb's embedded Sketchfab metadata says 
 | models/foes/folk/soldier.glb (+ soldier_moves.res) | the Unlit | Low Poly Soldier -Free, manoeldarochadeoliveira | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/bat | wings | Bat animated character, GoldGryphon | CC-BY 4.0 | OK-CC-BY | |
 | models/foes/leviathan | Grey Wyrm etc. | Emerald Leviathan, Meleagors | CC-BY 4.0 | OK-CC-BY | |
-| models/foes/sack | Ember Sack | Living Flesh Blob, Yury Misiyuk | CC-BY 4.0 | OK-CC-BY | |
 
 ### Textures, icons, title, emoji
 
