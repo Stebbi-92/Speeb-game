@@ -1006,6 +1006,7 @@ const RUIN_KINDS := {
 	"saltchoir": {"name": "Salt choir", "loot": "order", "crates": 1},
 	"causeway": {"name": "Causeway of doors", "loot": "camp", "crates": 1},
 	"glassforge": {"name": "Glass forge", "loot": "order", "crates": 1},
+	"wendelshed": {"name": "Engine shed", "loot": "caravan", "crates": 1},   # Wendel's Shed (WRares, WHorse)
 }
 
 ## A handful of named ruins for the stories. The rest of the waste is scattered with nameless ones.

@@ -1,0 +1,9004 @@
+{
+ "cinderwick": [
+  {
+   "age": 50,
+   "child": false,
+   "id": "cinderwick.abram",
+   "lines": [
+    [
+     "Easy, girl. It’s only a pilgrim.",
+     ""
+    ],
+    [
+     "Salt-day tomorrow, old girl. Long road.",
+     ""
+    ],
+    [
+     "She says no. When she says no, she means it.",
+     ""
+    ],
+    [
+     "Back before dusk, girl. Always before dusk.",
+     ""
+    ],
+    [
+     "Your mother walked me home once. Out of the dust.",
+     ""
+    ],
+    [
+     "Kip’s at the Well again. For the oil. So he says.",
+     ""
+    ],
+    [
+     "Dusk soon. I’m in. Are you?",
+     "dusk"
+    ],
+    [
+     "Roads are fine by day. Never be out after.",
+     "trusted"
+    ],
+    [
+     "Up, girl. The salt won’t carry itself.",
+     ""
+    ],
+    [
+     "Pilgrim’s back. Say hello. No, don’t bite.",
+     ""
+    ],
+    [
+     "Wet road, slow road. We don’t mind.",
+     "rain"
+    ],
+    [
+     "No road today. Eat your oats.",
+     "ash"
+    ],
+    [
+     "Home, girl. Home before the dark.",
+     "dusk"
+    ],
+    [
+     "Twenty years, you and your mother. Good years.",
+     ""
+    ],
+    [
+     "She likes you. She doesn’t like anybody.",
+     ""
+    ],
+    [
+     "I drove for the Crossing once. A long time ago.",
+     ""
+    ],
+    [
+     "Need a ride? Crossing’s two days. Back by dusk each.",
+     "stranger"
+    ],
+    [
+     "If I’m ever late back, come looking. I won’t be.",
+     "trusted"
+    ],
+    [
+     "Loading. Hand me that sack. Gently.",
+     "morning"
+    ],
+    [
+     "I like the roads in daylight. Daylight’s honest.",
+     ""
+    ]
+   ],
+   "name": "Abram",
+   "sex": "m",
+   "trade": "carter"
+  },
+  {
+   "age": 6,
+   "child": true,
+   "id": "cinderwick.arlo",
+   "lines": [
+    [
+     "This is my cat. You can look. Not hold.",
+     ""
+    ],
+    [
+     "Did you make a cat? Everyone makes a cat.",
+     ""
+    ],
+    [
+     "Haf made my cat. Before I could walk.",
+     ""
+    ],
+    [
+     "I’m not scared of the mule. I’m just over here.",
+     ""
+    ]
+   ],
+   "name": "Arlo",
+   "sex": "m",
+   "trade": "child"
+  },
+  {
+   "age": 36,
+   "child": false,
+   "id": "cinderwick.bette",
+   "lines": [
+    [
+     "Thirty-one. Thirty-two. Don’t make me lose count.",
+     ""
+    ],
+    [
+     "Count it with me. I want a witness.",
+     ""
+    ],
+    [
+     "Home. Four mouths. Five, if Hobb counts.",
+     "dusk"
+    ],
+    [
+     "Not one child lost. Don’t say it out loud.",
+     ""
+    ]
+   ],
+   "name": "Bette",
+   "sex": "f",
+   "trade": "digger"
+  },
+  {
+   "age": 31,
+   "child": false,
+   "id": "cinderwick.brin",
+   "lines": [
+    [
+     "Can’t stop. Wall’s long.",
+     ""
+    ],
+    [
+     "Round again. There’s always more wall.",
+     ""
+    ],
+    [
+     "Wren calls me slow. She’s not wrong.",
+     ""
+    ],
+    [
+     "Don’t ask me about the wall at night.",
+     ""
+    ]
+   ],
+   "name": "Brin",
+   "sex": "m",
+   "trade": "day watch"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "cinderwick.clem",
+   "lines": [
+    [
+     "Lamps first. Then the wall. Then the dark.",
+     "dusk"
+    ],
+    [
+     "Oil can’s half full. So’s the night.",
+     ""
+    ],
+    [
+     "A lamp out is a door open.",
+     ""
+    ],
+    [
+     "Edric, wake up. Lamps.",
+     "dusk"
+    ]
+   ],
+   "name": "Clem",
+   "sex": "m",
+   "trade": "night watch"
+  },
+  {
+   "age": 44,
+   "child": false,
+   "id": "cinderwick.colm",
+   "lines": [
+    [
+     "One more. Sim comes for me at one. Always one.",
+     "night"
+    ],
+    [
+     "Sing with me. The words don’t matter.",
+     "night"
+    ],
+    [
+     "Ludo taught me the pans. Best teacher. Worst pupil.",
+     ""
+    ],
+    [
+     "Ask me anything. Not about the collapse.",
+     ""
+    ]
+   ],
+   "name": "Colm",
+   "sex": "m",
+   "trade": "digger and drinker"
+  },
+  {
+   "age": 29,
+   "child": false,
+   "id": "cinderwick.dace",
+   "lines": [
+    [
+     "Maud took me in two Salt Frosts ago. I dig. I’m glad.",
+     ""
+    ],
+    [
+     "I was a porter once. At the Crossing. Long ago.",
+     ""
+    ],
+    [
+     "Gate’s barred? Good. Good.",
+     "dusk"
+    ]
+   ],
+   "name": "Dace",
+   "sex": "m",
+   "trade": "digger"
+  },
+  {
+   "age": 11,
+   "child": true,
+   "id": "cinderwick.dory",
+   "lines": [
+    [
+     "Nim! Arlo! Not by the pans!",
+     ""
+    ],
+    [
+     "I’m in charge when Mum’s at the racks.",
+     ""
+    ],
+    [
+     "I’m going to be Wren when I’m big.",
+     ""
+    ],
+    [
+     "Dad says dig. I say wall.",
+     ""
+    ]
+   ],
+   "name": "Dory",
+   "sex": "f",
+   "trade": "child"
+  },
+  {
+   "age": 23,
+   "child": false,
+   "id": "cinderwick.edric",
+   "lines": [
+    [
+     "Two. All quiet.",
+     "night"
+    ],
+    [
+     "I call the hours so you know someone’s awake.",
+     ""
+    ],
+    [
+     "Was that well called? Wren says it wasn’t.",
+     ""
+    ]
+   ],
+   "name": "Edric",
+   "sex": "m",
+   "trade": "night watch"
+  },
+  {
+   "age": 46,
+   "child": false,
+   "id": "cinderwick.garth",
+   "lines": [
+    [
+     "Gate’s open. Mind the hinge.",
+     "morning"
+    ],
+    [
+     "Barring the gate. In or out. Pick one.",
+     "dusk"
+    ],
+    [
+     "Twenty years opening this gate. Hinge still sticks.",
+     ""
+    ],
+    [
+     "Jory would have oiled it. Jory would have.",
+     ""
+    ]
+   ],
+   "name": "Garth",
+   "sex": "m",
+   "trade": "head of the day watch"
+  },
+  {
+   "age": 30,
+   "child": false,
+   "id": "cinderwick.haf",
+   "lines": [
+    [
+     "Want a clay cat? I’ve made forty this week.",
+     ""
+    ],
+    [
+     "A cat for every child. There are more each year.",
+     ""
+    ],
+    [
+     "Brin, stand still a minute. No? Fine.",
+     ""
+    ]
+   ],
+   "name": "Haf",
+   "sex": "f",
+   "trade": "day watch"
+  },
+  {
+   "age": 38,
+   "child": false,
+   "id": "cinderwick.hobb",
+   "lines": [
+    [
+     "Two picks. One breaks, I keep going.",
+     ""
+    ],
+    [
+     "My boys’ll dig. Best diggers this camp’s seen.",
+     ""
+    ],
+    [
+     "Tobin? Good man. Gives fair weight.",
+     ""
+    ]
+   ],
+   "name": "Hobb",
+   "sex": "m",
+   "trade": "digger"
+  },
+  {
+   "age": 57,
+   "child": false,
+   "id": "cinderwick.hugh",
+   "lines": [
+    [
+     "Edge is good. My thumb says so.",
+     ""
+    ],
+    [
+     "Picks and shovels. Guns go to the Kiln.",
+     ""
+    ],
+    [
+     "Hal taught me. His first apprentice.",
+     ""
+    ],
+    [
+     "Oswin’s a good lad. Never fired that thing.",
+     ""
+    ]
+   ],
+   "name": "Hugh",
+   "sex": "m",
+   "trade": "pick-mender"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "cinderwick.jessa_coldpan",
+   "lines": [
+    [
+     "Mind the spit. The pans are wild today.",
+     "morning"
+    ],
+    [
+     "Since I was twelve. Stoke, stir, rake.",
+     "morning"
+    ],
+    [
+     "Rake it thin. Thin and white.",
+     "day"
+    ],
+    [
+     "Peg hums, I sing, Ludo tastes. That’s the boiling house.",
+     ""
+    ],
+    [
+     "I sing, they talk. It evens out.",
+     "dusk"
+    ],
+    [
+     "My mother sang this over the pans. Now I do.",
+     "dusk"
+    ],
+    [
+     "That house isn’t empty. It’s kept.",
+     ""
+    ],
+    [
+     "Chimney’s cold. I hate it cold.",
+     "ash"
+    ],
+    [
+     "Sit by the pans. Warmest seat in the camp.",
+     "trusted"
+    ],
+    [
+     "Fire’s lit before the sun. Every day since I was twelve.",
+     "morning"
+    ],
+    [
+     "Eat by the pans. It’s warm and nobody bothers you.",
+     "day"
+    ],
+    [
+     "Salt comes up like frost. Watch. There.",
+     "day"
+    ],
+    [
+     "Banking the fires. Gently. They sulk if you rush them.",
+     "dusk"
+    ],
+    [
+     "Coldpan. A boiler’s name. I chose it.",
+     ""
+    ],
+    [
+     "Ludo tastes it off his thumb. I’ve never beaten him.",
+     ""
+    ],
+    [
+     "Peg’s humming keeps the count. Without her we’d burn it.",
+     ""
+    ],
+    [
+     "Rain on the boiling house roof. I sing louder.",
+     "rain"
+    ],
+    [
+     "Don’t touch the pans. They bite.",
+     "stranger"
+    ],
+    [
+     "You’ve stood by the pans before. Stand closer.",
+     "known"
+    ],
+    [
+     "I’ll teach you my mother’s song. Not all of it.",
+     "kin"
+    ],
+    [
+     "Family is who stays. That’s what my mother said.",
+     ""
+    ],
+    [
+     "The pans cool at night. I stay till they do.",
+     "dusk"
+    ],
+    [
+     "Cold chimney, cold salt, cold me.",
+     "ash"
+    ]
+   ],
+   "name": "Jessa Coldpan",
+   "sex": "f",
+   "trade": "salt-boiler"
+  },
+  {
+   "age": 48,
+   "child": false,
+   "id": "cinderwick.joss",
+   "lines": [
+    [
+     "Up since three. A bowl’s a coin.",
+     ""
+    ],
+    [
+     "Out, Colm. Door’s shutting.",
+     "night"
+    ],
+    [
+     "Lute’s not driving a wagon. Not while I breathe.",
+     ""
+    ],
+    [
+     "Ovens on at three. You’re late for breakfast. Sit anyway.",
+     "morning"
+    ],
+    [
+     "Bread’s out. Stew’s on. Talk’s free.",
+     "morning"
+    ],
+    [
+     "Full yard. Sit where there’s room. There’s no room.",
+     "day"
+    ],
+    [
+     "Peeling. Hand me a knife, or move along.",
+     "day"
+    ],
+    [
+     "Supper. Wash your hands. The salt kind of wash.",
+     "dusk"
+    ],
+    [
+     "Banking the ovens. Go to bed, all of you.",
+     "night"
+    ],
+    [
+     "Lute’s father drove for Orla. I don’t talk about it.",
+     ""
+    ],
+    [
+     "I learned to cook at the Crossing. That’s all you get.",
+     ""
+    ],
+    [
+     "This ladle’s seen a raider. Once. He left.",
+     ""
+    ],
+    [
+     "Rain means everyone in the yard. Under the awning. All of you.",
+     "rain"
+    ],
+    [
+     "Shutters closed, ovens hot. We’ll eat well in the dark.",
+     "ash"
+    ],
+    [
+     "Bed’s a coin. Supper’s a coin. Both’s a bargain.",
+     "stranger"
+    ],
+    [
+     "Second bowl’s on me. Don’t tell Maud.",
+     "trusted"
+    ],
+    [
+     "You eat in the kitchen now. That’s family.",
+     "kin"
+    ],
+    [
+     "Lute wants to see the Crossing. One day. With me.",
+     ""
+    ]
+   ],
+   "name": "Joss",
+   "sex": "f",
+   "trade": "innkeeper and cook"
+  },
+  {
+   "age": 26,
+   "child": false,
+   "id": "cinderwick.kip",
+   "lines": [
+    [
+     "Where’s that mule? Here, girl!",
+     ""
+    ],
+    [
+     "Abram taught me the roads. All of them.",
+     ""
+    ]
+   ],
+   "name": "Kip",
+   "sex": "m",
+   "trade": "carter"
+  },
+  {
+   "age": 52,
+   "child": false,
+   "id": "cinderwick.ludo",
+   "lines": [
+    [
+     "Taste it. Good salt’s sweet after.",
+     ""
+    ],
+    [
+     "My nephews. One digs, one drinks. Both mine.",
+     ""
+    ],
+    [
+     "Marro offered me a place. I said no. Four words.",
+     ""
+    ],
+    [
+     "Jessa should’ve married. Don’t tell her I said.",
+     ""
+    ]
+   ],
+   "name": "Ludo",
+   "sex": "m",
+   "trade": "salt-boiler"
+  },
+  {
+   "age": 10,
+   "child": true,
+   "id": "cinderwick.lute",
+   "lines": [
+    [
+     "Hot pot! Out of the way! Hot pot!",
+     "day"
+    ],
+    [
+     "I’ve never spilled it. Not once.",
+     ""
+    ],
+    [
+     "Pot goes high so the ash can’t get in.",
+     ""
+    ],
+    [
+     "I’ll drive a wagon one day. Don’t tell Mum.",
+     ""
+    ]
+   ],
+   "name": "Lute",
+   "sex": "m",
+   "trade": "child"
+  },
+  {
+   "age": 8,
+   "child": true,
+   "id": "cinderwick.nim",
+   "lines": [
+    [
+     "I nearly caught the mule! Nearly!",
+     ""
+    ],
+    [
+     "Dory says I’m too small for the pans. I’m not.",
+     ""
+    ],
+    [
+     "The mule runs because she likes me.",
+     ""
+    ],
+    [
+     "I can count to a hundred. Marl taught me.",
+     ""
+    ]
+   ],
+   "name": "Nim",
+   "sex": "m",
+   "trade": "child"
+  },
+  {
+   "age": 70,
+   "child": false,
+   "id": "cinderwick.old_marl",
+   "lines": [
+    [
+     "Fourteen sacks. Fifteen. Sixteen.",
+     ""
+    ],
+    [
+     "Count with me. One, two. Good. Again.",
+     "morning"
+    ],
+    [
+     "Fifty years in the pans. Now I count them.",
+     ""
+    ]
+   ],
+   "name": "Old Marl",
+   "sex": "m",
+   "trade": "the camp's counter"
+  },
+  {
+   "age": 19,
+   "child": false,
+   "id": "cinderwick.oswin",
+   "lines": [
+    [
+     "Never fired it. Doesn’t mean I can’t.",
+     ""
+    ],
+    [
+     "North gate. Nothing comes in this way. Nearly nothing.",
+     ""
+    ],
+    [
+     "Hal made this rifle. Dad gave it me.",
+     ""
+    ],
+    [
+     "I want nights. With Wren.",
+     ""
+    ]
+   ],
+   "name": "Oswin",
+   "sex": "m",
+   "trade": "day watch"
+  },
+  {
+   "age": 35,
+   "child": false,
+   "id": "cinderwick.peg",
+   "lines": [
+    [
+     "Nine, ten, stir. Nine, ten, stir.",
+     ""
+    ],
+    [
+     "Dory! Back from the edge!",
+     ""
+    ],
+    [
+     "My uncle’s Brannoch. Yes. That loud one.",
+     ""
+    ],
+    [
+     "Garth guarded a cart once. I followed it home.",
+     ""
+    ]
+   ],
+   "name": "Peg",
+   "sex": "f",
+   "trade": "salt-boiler"
+  },
+  {
+   "age": 9,
+   "child": true,
+   "id": "cinderwick.pim",
+   "lines": [
+    [
+     "Tobin told a fib today. Only a small one.",
+     ""
+    ],
+    [
+     "Old Marl says count everything. I count fibs too.",
+     ""
+    ],
+    [
+     "You said you were fine. You’re not.",
+     ""
+    ],
+    [
+     "Where are we going? I’m coming.",
+     ""
+    ],
+    [
+     "Brin walks fast because he’s thinking.",
+     ""
+    ],
+    [
+     "When I’m big I’ll keep the key.",
+     ""
+    ],
+    [
+     "Maud’s calling. Don’t go anywhere without me.",
+     "dusk"
+    ],
+    [
+     "I’m going in. You should too.",
+     "night"
+    ],
+    [
+     "Old Marl’s lesson. I can count to a thousand. Nearly.",
+     "morning"
+    ],
+    [
+     "Joss gave me the crust. The crust is the best bit.",
+     "day"
+    ],
+    [
+     "Wren let me hold the oil rag. Just the rag.",
+     "day"
+    ],
+    [
+     "Garth opens the gate every morning. I wave. He waves.",
+     ""
+    ],
+    [
+     "Tobin does sums at night. I can see his lamp.",
+     ""
+    ],
+    [
+     "Maud stands at the west wall a long time. I wait.",
+     ""
+    ],
+    [
+     "Rain! Tobin’s running! Tobin never runs!",
+     "rain"
+    ],
+    [
+     "We’re all in the store. It smells of salt. It always does.",
+     "ash"
+    ],
+    [
+     "I don’t know you. I’ll know you by supper.",
+     "stranger"
+    ],
+    [
+     "You came back. I said you would. Nobody listened.",
+     "known"
+    ],
+    [
+     "I’ll tell you who’s fibbing. Not now. Later.",
+     "trusted"
+    ],
+    [
+     "You’re ours now. That means I can follow you.",
+     "kin"
+    ],
+    [
+     "When I grow up I’ll see a beacon lit. I’ve decided.",
+     ""
+    ]
+   ],
+   "name": "Pim",
+   "sex": "f",
+   "trade": ""
+  },
+  {
+   "age": 24,
+   "child": false,
+   "id": "cinderwick.quen",
+   "lines": [
+    [
+     "Sorry. The fire made me jump.",
+     ""
+    ],
+    [
+     "I came down the Kiln road.",
+     ""
+    ],
+    [
+     "Dace doesn’t ask me things. I like that.",
+     ""
+    ],
+    [
+     "I was cast-out too. It ends. It ended for me.",
+     "cast-out"
+    ]
+   ],
+   "name": "Quen",
+   "sex": "f",
+   "trade": "digger"
+  },
+  {
+   "age": 41,
+   "child": false,
+   "id": "cinderwick.sim",
+   "lines": [
+    [
+     "Seen my brother? Inn yard. Right.",
+     ""
+    ],
+    [
+     "Keep a hat on. The salt finds your face.",
+     ""
+    ],
+    [
+     "Dad’s hat. The salt keeps it stiff.",
+     ""
+    ],
+    [
+     "One o’clock. Come on, Colm. Home.",
+     "night"
+    ]
+   ],
+   "name": "Sim",
+   "sex": "m",
+   "trade": "digger"
+  },
+  {
+   "age": 33,
+   "child": false,
+   "id": "cinderwick.tansy",
+   "lines": [
+    [
+     "Dad’s meal. He forgets to eat if I don’t.",
+     "day"
+    ],
+    [
+     "Scarf up at the pans. The dust burns.",
+     ""
+    ],
+    [
+     "Bette and me. Side by side at the pans, every day.",
+     ""
+    ]
+   ],
+   "name": "Tansy",
+   "sex": "f",
+   "trade": "digger"
+  }
+ ],
+ "emberhollow": [
+  {
+   "age": 57,
+   "child": false,
+   "id": "emberhollow.agneta",
+   "lines": [
+    [
+     "Shift’s fed at six. Sit, sit.",
+     "morning"
+    ],
+    [
+     "Plates warmed on the crater stones. Nicest thing here.",
+     ""
+    ],
+    [
+     "I never ask how it went below. They tell me if they want.",
+     ""
+    ],
+    [
+     "Second shift. Eat. Sleep. Go down again.",
+     "dusk"
+    ]
+   ],
+   "name": "Agneta",
+   "sex": "f",
+   "trade": "keeps the inn"
+  },
+  {
+   "age": 22,
+   "child": false,
+   "id": "emberhollow.bryn",
+   "lines": [
+    [
+     "Ivar’s lamp. I carry it now.",
+     ""
+    ],
+    [
+     "Why did Ivar leave? Nobody says. I’ll find out.",
+     ""
+    ],
+    [
+     "Down with Pell. Every day.",
+     "morning"
+    ],
+    [
+     "Shaft mouth with Pell. We count them up.",
+     "dusk"
+    ]
+   ],
+   "name": "Bryn",
+   "sex": "f",
+   "trade": "lamp-trimmer"
+  },
+  {
+   "age": 31,
+   "child": false,
+   "id": "emberhollow.corliss",
+   "lines": [
+    [
+     "Lamp on my helmet. Bryn made it. Best thing I own.",
+     ""
+    ],
+    [
+     "One for every digger. That’s what I want.",
+     ""
+    ],
+    [
+     "Inn. Agneta’s plates are always warm.",
+     "dusk"
+    ],
+    [
+     "Talk to Bryn for me. More helmet lamps.",
+     "trusted"
+    ]
+   ],
+   "name": "Corliss",
+   "sex": "f",
+   "trade": "coal-digger"
+  },
+  {
+   "age": 33,
+   "child": false,
+   "id": "emberhollow.dacey",
+   "lines": [
+    [
+     "The glow’s on my face all night. I like it.",
+     "night"
+    ],
+    [
+     "Came from the Kiln road. The Hollow’s warmer.",
+     ""
+    ],
+    [
+     "Asleep. Come back at dusk.",
+     "morning"
+    ],
+    [
+     "Kiln way? Tell Old Hal Dacey says hello.",
+     "stranger"
+    ]
+   ],
+   "name": "Dacey",
+   "sex": "f",
+   "trade": "watch by night"
+  },
+  {
+   "age": 39,
+   "child": false,
+   "id": "emberhollow.fergal",
+   "lines": [
+    [
+     "I watch the smoke, not the road. The road doesn’t move.",
+     ""
+    ],
+    [
+     "When the smoke changes, the crater’s moving.",
+     ""
+    ],
+    [
+     "Rim path. Smoke’s steady today. Good.",
+     "morning"
+    ],
+    [
+     "Came by the road? Odd. Nobody watches that.",
+     "stranger"
+    ]
+   ],
+   "name": "Fergal",
+   "sex": "m",
+   "trade": "watch by day"
+  },
+  {
+   "age": 50,
+   "child": false,
+   "id": "emberhollow.hackett",
+   "lines": [
+    [
+     "Not the deep shaft. Any shaft but that.",
+     ""
+    ],
+    [
+     "I was down there with Ivar. The night the lamps went.",
+     ""
+    ],
+    [
+     "Inn. Ask me anything but that.",
+     "dusk"
+    ]
+   ],
+   "name": "Hackett",
+   "sex": "m",
+   "trade": "coal-digger"
+  },
+  {
+   "age": 35,
+   "child": false,
+   "id": "emberhollow.hild_ashby",
+   "lines": [
+    [
+     "Two shifts. His and mine. Somebody has to.",
+     ""
+    ],
+    [
+     "Shafts. Brenn has the little ones.",
+     "morning"
+    ],
+    [
+     "Bed early. The shift comes early.",
+     "dusk"
+    ],
+    [
+     "Three years. He went down when the lamps went out.",
+     ""
+    ],
+    [
+     "Pell went after him. Came up alone. He won’t say.",
+     ""
+    ],
+    [
+     "Brenn’s twelve and minding two. She’s better at it than me.",
+     ""
+    ],
+    [
+     "If you see Pell, tell him I said hello. He’ll know.",
+     "stranger"
+    ],
+    [
+     "Sit with the children a while? They like new faces.",
+     "trusted"
+    ]
+   ],
+   "name": "Hild Ashby",
+   "sex": "f",
+   "trade": "coal-digger"
+  },
+  {
+   "age": 28,
+   "child": false,
+   "id": "emberhollow.rorke",
+   "lines": [
+    [
+     "I swing when he nods. Not before. Never before.",
+     ""
+    ],
+    [
+     "Coal cart. Then the forge. Then sore arms.",
+     "morning"
+    ],
+    [
+     "Gorm’s promised me a race with Old Hal’s striker. One day.",
+     ""
+    ],
+    [
+     "The rim. My arms are still swinging.",
+     "dusk"
+    ]
+   ],
+   "name": "Rorke",
+   "sex": "m",
+   "trade": "gorm's striker"
+  },
+  {
+   "age": 44,
+   "child": false,
+   "id": "emberhollow.torr",
+   "lines": [
+    [
+     "Ha! It’s nothing. See? Laughing.",
+     ""
+    ],
+    [
+     "Gorm’s oldest friend. That means I listen the most.",
+     ""
+    ],
+    [
+     "The rim with Gorm. He talks, I cough.",
+     "dusk"
+    ],
+    [
+     "Don’t mind the cough. Mind the vents.",
+     "stranger"
+    ]
+   ],
+   "name": "Torr",
+   "sex": "m",
+   "trade": "coal-digger"
+  }
+ ],
+ "gallowmere": [
+  {
+   "age": 80,
+   "child": false,
+   "id": "gallowmere.abner",
+   "lines": [
+    [
+     "Every door, end to end. Still all here.",
+     ""
+    ],
+    [
+     "Touch the door, count the house. That’s how.",
+     ""
+    ],
+    [
+     "One less, last winter. I knew before anyone.",
+     ""
+    ],
+    [
+     "Good morning, door. Good morning, door.",
+     ""
+    ]
+   ],
+   "name": "Abner",
+   "sex": "m",
+   "trade": "the old"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "gallowmere.alard",
+   "lines": [
+    [
+     "No pipe on the wall. A light draws them.",
+     "night"
+    ],
+    [
+     "I smoke it cold. Tastes of nothing. Safe.",
+     ""
+    ],
+    [
+     "Up the tower. Lamps low.",
+     "dusk"
+    ],
+    [
+     "Quiet out there. I don’t like it either.",
+     "night"
+    ]
+   ],
+   "name": "Alard",
+   "sex": "m",
+   "trade": "warden"
+  },
+  {
+   "age": 18,
+   "child": false,
+   "id": "gallowmere.aldo_kross",
+   "lines": [
+    [
+     "We walk the roads. Someone has to.",
+     "dusk"
+    ],
+    [
+     "Drilling with Father’s wardens. He watches me.",
+     "day"
+    ],
+    [
+     "The white strip? So they know us on the road.",
+     ""
+    ],
+    [
+     "Just up. Nights are long.",
+     "day"
+    ],
+    [
+     "Home. All four of us. Count us.",
+     "morning"
+    ],
+    [
+     "Gallowmere owes the road. So we walk it.",
+     ""
+    ],
+    [
+     "Where are you going? We’ll walk with you a while.",
+     "stranger"
+    ],
+    [
+     "My father says I’m wasting myself. Maybe.",
+     ""
+    ],
+    [
+     "If you see a lamp on the road at night, it’s us.",
+     "trusted"
+    ]
+   ],
+   "name": "Aldo Kross",
+   "sex": "m",
+   "trade": "the penitents' leader"
+  },
+  {
+   "age": 18,
+   "child": false,
+   "id": "gallowmere.ban",
+   "lines": [
+    [
+     "Where are you going? Which road?",
+     ""
+    ],
+    [
+     "We could walk with you. If you want.",
+     ""
+    ],
+    [
+     "Hesper keeps the lamp. I keep the questions.",
+     ""
+    ],
+    [
+     "Long night. Good night, though.",
+     "morning"
+    ]
+   ],
+   "name": "Ban",
+   "sex": "m",
+   "trade": "the young"
+  },
+  {
+   "age": 55,
+   "child": false,
+   "id": "gallowmere.cuthbert",
+   "lines": [
+    [
+     "Tar by the pot. Not a drop spilled.",
+     ""
+    ],
+    [
+     "Tar stall’s open. Carters only.",
+     "day"
+    ],
+    [
+     "My father sealed things for the wardens. Never said what.",
+     ""
+    ],
+    [
+     "Nils, hum something else. Anything.",
+     ""
+    ]
+   ],
+   "name": "Cuthbert",
+   "sex": "m",
+   "trade": "tar-boiler"
+  },
+  {
+   "age": 33,
+   "child": false,
+   "id": "gallowmere.edwy",
+   "lines": [
+    [
+     "Buttons stay done. Heat or no heat.",
+     ""
+    ],
+    [
+     "I went to the Crossing once. Nobody hires Gallowmere.",
+     ""
+    ],
+    [
+     "Guarding the tar pits. Thrilling.",
+     "day"
+    ],
+    [
+     "I’d like to say I’m from somewhere else. Once.",
+     ""
+    ]
+   ],
+   "name": "Edwy",
+   "sex": "m",
+   "trade": "warden"
+  },
+  {
+   "age": 7,
+   "child": true,
+   "id": "gallowmere.elske",
+   "lines": [
+    [
+     "I’m always it. Always.",
+     ""
+    ],
+    [
+     "It gets to call. I like calling.",
+     ""
+    ],
+    [
+     "Come out, come out, wherever you are.",
+     ""
+    ],
+    [
+     "Why? I was only calling.",
+     ""
+    ]
+   ],
+   "name": "Elske",
+   "sex": "f",
+   "trade": "child"
+  },
+  {
+   "age": 36,
+   "child": false,
+   "id": "gallowmere.fitch",
+   "lines": [
+    [
+     "Where am I from? The road. Leave it there.",
+     ""
+    ],
+    [
+     "Collar up. Keeps the dust out. And the questions.",
+     ""
+    ],
+    [
+     "It’d be nice to be welcome somewhere.",
+     ""
+    ]
+   ],
+   "name": "Fitch",
+   "sex": "m",
+   "trade": "carter"
+  },
+  {
+   "age": 41,
+   "child": false,
+   "id": "gallowmere.gideon",
+   "lines": [
+    [
+     "Tar to the elbow. Scrubbed by dusk.",
+     ""
+    ],
+    [
+     "Tib doesn’t see me black. I make sure.",
+     ""
+    ],
+    [
+     "Pits are boiling. Stand upwind.",
+     "day"
+    ],
+    [
+     "Scrubbing. Then home to the boy.",
+     "dusk"
+    ]
+   ],
+   "name": "Gideon",
+   "sex": "m",
+   "trade": "tar-boiler"
+  },
+  {
+   "age": 52,
+   "child": false,
+   "id": "gallowmere.godric",
+   "lines": [
+    [
+     "The gate’s open. That’s all it is.",
+     ""
+    ],
+    [
+     "My brother fell at this gate. I stand on it.",
+     ""
+    ],
+    [
+     "Gate’s shutting. Quickly now.",
+     "dusk"
+    ],
+    [
+     "Alard snores. Don’t tell him I said.",
+     ""
+    ]
+   ],
+   "name": "Godric",
+   "sex": "m",
+   "trade": "warden"
+  },
+  {
+   "age": 19,
+   "child": false,
+   "id": "gallowmere.hesper",
+   "lines": [
+    [
+     "I carry the lamp at the back. So they can see.",
+     ""
+    ],
+    [
+     "Ban and me, we’ve only got each other.",
+     ""
+    ],
+    [
+     "Lamp’s full. We’re ready.",
+     "dusk"
+    ],
+    [
+     "Our parents went out one winter. Both.",
+     ""
+    ]
+   ],
+   "name": "Hesper",
+   "sex": "f",
+   "trade": "the young"
+  },
+  {
+   "age": 50,
+   "child": false,
+   "id": "gallowmere.hester",
+   "lines": [
+    [
+     "I sweep every step. Down to the door.",
+     ""
+    ],
+    [
+     "I don’t go down. Nobody goes down.",
+     ""
+    ],
+    [
+     "Trimming the stair lamps. It must never be dark.",
+     "day"
+    ],
+    [
+     "What’s below comes up where it’s dark. So it isn’t.",
+     ""
+    ],
+    [
+     "The chapel’s swept. Wipe your boots.",
+     "morning"
+    ],
+    [
+     "Waiting up for Corvin. He forgets the time.",
+     "night"
+    ],
+    [
+     "Locking up. Go home.",
+     "night"
+    ],
+    [
+     "My mother went down once. She didn’t talk after.",
+     ""
+    ],
+    [
+     "The chapel isn’t for visitors.",
+     "stranger"
+    ],
+    [
+     "Stair door’s barred. Good.",
+     "ash"
+    ],
+    [
+     "Sweeping. The chapel floor holds the cold.",
+     "morning"
+    ],
+    [
+     "Home for bread. Back before the light turns.",
+     "day"
+    ],
+    [
+     "Trimming the stair lamps. Every one. Never dark.",
+     "day"
+    ],
+    [
+     "The stair lamps are lit. Good. Good.",
+     "dusk"
+    ],
+    [
+     "I lock up after the Warden. However late.",
+     "night"
+    ],
+    [
+     "What’s below comes up where it’s dark. So it’s never dark.",
+     ""
+    ],
+    [
+     "I don’t go down. I never go down.",
+     ""
+    ],
+    [
+     "My mother went down once. She came back quiet.",
+     ""
+    ],
+    [
+     "Corvin works too late. I tell him. He nods.",
+     ""
+    ],
+    [
+     "Damp makes the wicks sulk. I trim twice.",
+     "rain"
+    ],
+    [
+     "Don’t go near the stair. There’s nothing for you there.",
+     "stranger"
+    ],
+    [
+     "You’re careful. I’ve seen. Stay careful.",
+     "known"
+    ],
+    [
+     "Help me with the lamps? Two hands are quicker.",
+     "trusted"
+    ],
+    [
+     "If I’m ever late with the lamps, light them for me.",
+     "kin"
+    ],
+    [
+     "A trimmed wick is a prayer. That’s what I think.",
+     ""
+    ]
+   ],
+   "name": "Hester",
+   "sex": "f",
+   "trade": "chapel-keeper"
+  },
+  {
+   "age": 37,
+   "child": false,
+   "id": "gallowmere.lorne",
+   "lines": [
+    [
+     "The lamp stays unlit. Don’t ask me why.",
+     ""
+    ],
+    [
+     "No light down the stair after dusk. That’s the rule.",
+     ""
+    ],
+    [
+     "My turn. Simeon, go home.",
+     "dusk"
+    ],
+    [
+     "Hush. Not so loud near the door.",
+     "night"
+    ]
+   ],
+   "name": "Lorne",
+   "sex": "m",
+   "trade": "stair-keeper"
+  },
+  {
+   "age": 44,
+   "child": false,
+   "id": "gallowmere.merrin",
+   "lines": [
+    [
+     "That tune has no words. It never had.",
+     ""
+    ],
+    [
+     "It had words once. We don’t sing them.",
+     ""
+    ],
+    [
+     "Up the tower. Hum me something, Alard.",
+     "dusk"
+    ],
+    [
+     "Married in the hall. No feast. Still married.",
+     ""
+    ]
+   ],
+   "name": "Merrin",
+   "sex": "f",
+   "trade": "warden"
+  },
+  {
+   "age": 39,
+   "child": false,
+   "id": "gallowmere.morwen",
+   "lines": [
+    [
+     "Rosa! In!",
+     ""
+    ],
+    [
+     "An hour before dusk. Every day. No arguing.",
+     ""
+    ],
+    [
+     "Teo goes out at night. Like his father did.",
+     ""
+    ],
+    [
+     "Tar keeps. That’s something.",
+     ""
+    ]
+   ],
+   "name": "Morwen",
+   "sex": "f",
+   "trade": "tar-boiler"
+  },
+  {
+   "age": 9,
+   "child": true,
+   "id": "gallowmere.nils",
+   "lines": [
+    [
+     "Left, two, three. Right, two, three.",
+     ""
+    ],
+    [
+     "I’m going to be a warden. Buttons and everything.",
+     ""
+    ],
+    [
+     "Dad pours tar. Never spills. Never.",
+     ""
+    ],
+    [
+     "Drill, drill, drill. Saul says again.",
+     ""
+    ]
+   ],
+   "name": "Nils",
+   "sex": "m",
+   "trade": "child"
+  },
+  {
+   "age": 77,
+   "child": false,
+   "id": "gallowmere.old_sefton",
+   "lines": [
+    [
+     "Not facing that way. I’ll sit this way.",
+     ""
+    ],
+    [
+     "I held a lamp once. For the wardens. Long ago.",
+     ""
+    ],
+    [
+     "Don’t ask me about that night.",
+     ""
+    ],
+    [
+     "The hall step is a good step. Faces the gate.",
+     ""
+    ]
+   ],
+   "name": "Old Sefton",
+   "sex": "m",
+   "trade": "the old"
+  },
+  {
+   "age": 78,
+   "child": false,
+   "id": "gallowmere.old_tamar",
+   "lines": [
+    [
+     "I say the fires’ names. Someone should.",
+     ""
+    ],
+    [
+     "The Beacon of the Oath. I saw it lit. I was small.",
+     ""
+    ],
+    [
+     "My father kept it. A good keeper.",
+     ""
+    ]
+   ],
+   "name": "Old Tamar",
+   "sex": "f",
+   "trade": "the old"
+  },
+  {
+   "age": 10,
+   "child": true,
+   "id": "gallowmere.rosa",
+   "lines": [
+    [
+     "Don’t look that way. Just don’t.",
+     ""
+    ],
+    [
+     "Mother calls you sweetly. That’s how you know to hide.",
+     ""
+    ],
+    [
+     "Teo walks me home. Then he goes out.",
+     ""
+    ],
+    [
+     "Mum calls me in first. Always first.",
+     ""
+    ],
+    [
+     "Tib’s rubbish at hiding. I’m best.",
+     "day"
+    ],
+    [
+     "Elske’s always it. She likes it.",
+     ""
+    ],
+    [
+     "Teo, come back by morning. Promise.",
+     "dusk"
+    ],
+    [
+     "The jetty’s where the water was. We play boats.",
+     ""
+    ],
+    [
+     "Sorry. We’ll play something else.",
+     ""
+    ],
+    [
+     "Are you from somewhere with water?",
+     "stranger"
+    ]
+   ],
+   "name": "Rosa",
+   "sex": "f",
+   "trade": "child"
+  },
+  {
+   "age": 50,
+   "child": false,
+   "id": "gallowmere.ruben",
+   "lines": [
+    [
+     "Mm. Done.",
+     ""
+    ],
+    [
+     "Old Order blades. Better steel than ours.",
+     ""
+    ],
+    [
+     "Quiet work. Noise carries after dark.",
+     ""
+    ],
+    [
+     "Mm. Bring it back if it breaks.",
+     ""
+    ]
+   ],
+   "name": "Ruben",
+   "sex": "m",
+   "trade": "smith"
+  },
+  {
+   "age": 48,
+   "child": false,
+   "id": "gallowmere.sabine",
+   "lines": [
+    [
+     "There’s a lamp in the window for the young ones.",
+     ""
+    ],
+    [
+     "Eat before you go. All of you. Sit.",
+     "dusk"
+    ],
+    [
+     "My boy went out at their age. Before there were Penitents.",
+     ""
+    ],
+    [
+     "Shutting at ten. The lamp stays.",
+     "night"
+    ]
+   ],
+   "name": "Sabine",
+   "sex": "f",
+   "trade": "innkeeper"
+  },
+  {
+   "age": 45,
+   "child": false,
+   "id": "gallowmere.saul_kross",
+   "lines": [
+    [
+     "Drill at dawn. Buttons to the throat.",
+     ""
+    ],
+    [
+     "My grandmother was a warden. A good one, they say.",
+     ""
+    ],
+    [
+     "Again. Again. The raid won’t wait for you to tire.",
+     "morning"
+    ],
+    [
+     "The tar pits. Somebody has to stand there.",
+     "day"
+    ],
+    [
+     "Aldo walks the roads. I wish he wouldn’t.",
+     ""
+    ],
+    [
+     "The boy’s gone out again. Of course he has.",
+     "dusk"
+    ],
+    [
+     "His mother went to the Crossing. Took another name.",
+     ""
+    ],
+    [
+     "Corvin knows what’s in the ledgers. I keep the drill.",
+     ""
+    ],
+    [
+     "If you meet Aldo out there, walk him home.",
+     "trusted"
+    ]
+   ],
+   "name": "Saul Kross",
+   "sex": "m",
+   "trade": "warden"
+  },
+  {
+   "age": 60,
+   "child": false,
+   "id": "gallowmere.simeon",
+   "lines": [
+    [
+     "Someone stands here always. Today it’s me.",
+     ""
+    ],
+    [
+     "Back to the door. Eyes out. That’s the post.",
+     ""
+    ],
+    [
+     "Nothing to see. Move along.",
+     ""
+    ],
+    [
+     "Corvin’s coming. Step aside.",
+     "day"
+    ]
+   ],
+   "name": "Simeon",
+   "sex": "m",
+   "trade": "stair-keeper"
+  },
+  {
+   "age": 17,
+   "child": false,
+   "id": "gallowmere.teo",
+   "lines": [
+    [
+     "I walk Rosa home first. Then the road.",
+     "dusk"
+    ],
+    [
+     "The roads at night. Someone has to walk them.",
+     ""
+    ],
+    [
+     "Back. Tell Mum I’m back.",
+     "morning"
+    ],
+    [
+     "Rosa worries. She shouldn’t.",
+     ""
+    ]
+   ],
+   "name": "Teo",
+   "sex": "m",
+   "trade": "the young"
+  },
+  {
+   "age": 8,
+   "child": true,
+   "id": "gallowmere.tib",
+   "lines": [
+    [
+     "Hide From Mother! You’re it!",
+     ""
+    ],
+    [
+     "I’m not allowed past the jetty.",
+     ""
+    ],
+    [
+     "Dad scrubs himself white every night. For me.",
+     ""
+    ],
+    [
+     "Rosa’s the best hider. I’m the best finder.",
+     ""
+    ],
+    [
+     "We’re not doing anything. Just playing.",
+     "day"
+    ],
+    [
+     "Why does everyone stop it? It’s only a game.",
+     ""
+    ],
+    [
+     "Don’t look at the stair. That’s the rule.",
+     ""
+    ],
+    [
+     "My mum went out a long time ago. I was four.",
+     ""
+    ],
+    [
+     "Want to play? You can be it.",
+     "trusted"
+    ]
+   ],
+   "name": "Tib",
+   "sex": "m",
+   "trade": "child"
+  },
+  {
+   "age": 74,
+   "child": false,
+   "id": "gallowmere.widow_ferrel",
+   "lines": [
+    [
+     "Black thread. It goes with everything here.",
+     ""
+    ],
+    [
+     "Wardens’ coats. Always a button off.",
+     ""
+    ],
+    [
+     "Sit on the step. I’ll mend while we talk.",
+     ""
+    ],
+    [
+     "Colour? We don’t wear colour here, dear.",
+     ""
+    ]
+   ],
+   "name": "Widow Ferrel",
+   "sex": "f",
+   "trade": "the old"
+  },
+  {
+   "age": 47,
+   "child": false,
+   "id": "gallowmere.wystan",
+   "lines": [
+    [
+     "Nothing on the road. I’ll look again.",
+     ""
+    ],
+    [
+     "Every quarter hour. The Gallows Road’s not safe.",
+     ""
+    ],
+    [
+     "We don’t chase. That’s the rule.",
+     ""
+    ],
+    [
+     "Elske, back from the gate.",
+     ""
+    ]
+   ],
+   "name": "Wystan",
+   "sex": "m",
+   "trade": "warden"
+  }
+ ],
+ "hanging": [
+  {
+   "age": 55,
+   "child": false,
+   "id": "hanging.hakim",
+   "lines": [
+    [
+     "Every knot, by hand. Every day.",
+     ""
+    ],
+    [
+     "A bridge is only as good as its worst knot.",
+     ""
+    ],
+    [
+     "Mending. Step around. Thank you.",
+     "morning"
+    ],
+    [
+     "Walk in the middle. Don’t look down. Do look ahead.",
+     "stranger"
+    ]
+   ],
+   "name": "Hakim",
+   "sex": "m",
+   "trade": "bridge-keepers"
+  },
+  {
+   "age": 31,
+   "child": false,
+   "id": "hanging.huda",
+   "lines": [
+    [
+     "Watching the rim for dust. Moonlight dust.",
+     "night"
+    ],
+    [
+     "A caravan’s dust looks different. You learn.",
+     ""
+    ],
+    [
+     "Asleep. Talk to Karim.",
+     "morning"
+    ],
+    [
+     "Up to the rim. The dust comes at dusk.",
+     "dusk"
+    ]
+   ],
+   "name": "Huda",
+   "sex": "f",
+   "trade": "the watch"
+  },
+  {
+   "age": 17,
+   "child": false,
+   "id": "hanging.idris",
+   "lines": [
+    [
+     "Never spilled a drop. Not one. Ever.",
+     ""
+    ],
+    [
+     "Water to the caravans! Down, up, down!",
+     "morning"
+    ],
+    [
+     "Sleeping. Running later.",
+     "day"
+    ],
+    [
+     "Aunt Asha’s Long Road. One day I ride it with her.",
+     ""
+    ],
+    [
+     "Running back up. Still full. See?",
+     "dusk"
+    ],
+    [
+     "Jalil walks the bridges without holding. I just run them.",
+     ""
+    ],
+    [
+     "Run in the shade, sleep in the sun. No. The other way.",
+     "heat"
+    ],
+    [
+     "Drink? Go on. I’ll fetch more.",
+     "stranger"
+    ],
+    [
+     "Tell Aunt Asha I’m ready. She listens to you.",
+     "trusted"
+    ],
+    [
+     "Rain! I don’t have to run today!",
+     "rain"
+    ]
+   ],
+   "name": "Idris",
+   "sex": "m",
+   "trade": "water-runner"
+  },
+  {
+   "age": 42,
+   "child": false,
+   "id": "hanging.karim",
+   "lines": [
+    [
+     "Hot hours. I’m the one awake. Hello.",
+     "day"
+    ],
+    [
+     "The only shade on the gate. It’s mine.",
+     ""
+    ],
+    [
+     "You walked in the hot hours? Fool. Drink.",
+     "stranger"
+    ],
+    [
+     "Sit in my shade. A little. Not too long.",
+     "trusted"
+    ]
+   ],
+   "name": "Karim",
+   "sex": "m",
+   "trade": "the watch"
+  },
+  {
+   "age": 29,
+   "child": false,
+   "id": "hanging.lamya",
+   "lines": [
+    [
+     "Barefoot is better. You feel the rope.",
+     ""
+    ],
+    [
+     "Lamps at both ends of every bridge. Mine.",
+     "dusk"
+    ],
+    [
+     "My father tests the knots. I trust them.",
+     ""
+    ],
+    [
+     "Take my lamp across. You know the way now.",
+     "trusted"
+    ]
+   ],
+   "name": "Lamya",
+   "sex": "f",
+   "trade": "bridge-keepers"
+  },
+  {
+   "age": 38,
+   "child": false,
+   "id": "hanging.samira",
+   "lines": [
+    [
+     "Five bowls at once. Watch. Don’t bump me.",
+     ""
+    ],
+    [
+     "Marisol only lets me taste. Nobody else.",
+     ""
+    ],
+    [
+     "Kitchen. One pot for forty. Busy.",
+     "morning"
+    ],
+    [
+     "Serving on the ledge. Sit. Wait. Eat.",
+     "dusk"
+    ]
+   ],
+   "name": "Samira",
+   "sex": "f",
+   "trade": "kitchen hand"
+  },
+  {
+   "age": 20,
+   "child": false,
+   "id": "hanging.zaid",
+   "lines": [
+    [
+     "Turning the mirror with Sabri.",
+     "morning"
+    ],
+    [
+     "I practise all day. On my leg. Tap, tap.",
+     ""
+    ],
+    [
+     "Carrying the cover up. Heavy. Worth it.",
+     "dusk"
+    ]
+   ],
+   "name": "Zaid",
+   "sex": "m",
+   "trade": "mirror helper"
+  }
+ ],
+ "hatchpost": [
+  {
+   "age": 9,
+   "child": true,
+   "id": "hatchpost.bix",
+   "lines": [
+    [
+     "Rivets! Big ones here, little ones there!",
+     ""
+    ],
+    [
+     "My helmet’s too big. I’ll grow.",
+     ""
+    ],
+    [
+     "Indoors at dark. Stanz says.",
+     "dusk"
+    ],
+    [
+     "You can sort with me. Big ones here.",
+     "trusted"
+    ]
+   ],
+   "name": "Bix",
+   "sex": "m",
+   "trade": "mira's son"
+  },
+  {
+   "age": 60,
+   "child": false,
+   "id": "hatchpost.lukas",
+   "lines": [
+    [
+     "Sand. Always sand. Out, sand.",
+     ""
+    ],
+    [
+     "The inn keeps its own fire. Apart from the hearth. Always has.",
+     ""
+    ],
+    [
+     "Serving. Sit, before the sand does.",
+     "dusk"
+    ],
+    [
+     "Shake your boots out at the door. Please.",
+     "stranger"
+    ]
+   ],
+   "name": "Lukas",
+   "sex": "m",
+   "trade": "keeps the inn"
+  },
+  {
+   "age": 35,
+   "child": false,
+   "id": "hatchpost.stanz",
+   "lines": [
+    [
+     "Knock, knock. Barred. Next.",
+     "dusk"
+    ],
+    [
+     "Walking the hatches. Every one. Twice.",
+     "night"
+    ],
+    [
+     "Asleep. Hatches are open. Go.",
+     "morning"
+    ],
+    [
+     "Inside by dusk, or outside till dawn. Your choice.",
+     "stranger"
+    ]
+   ],
+   "name": "Stanz",
+   "sex": "m",
+   "trade": "hatch-barrer"
+  }
+ ],
+ "hearthholm": [
+  {
+   "age": 28,
+   "child": false,
+   "id": "hearthholm.arnor",
+   "lines": [
+    [
+     "Good evening, Broad Hearth. There. Eat.",
+     ""
+    ],
+    [
+     "I speak to each fire by its name. They burn better.",
+     ""
+    ],
+    [
+     "Kolbeinn is teaching me the names. All of them.",
+     ""
+    ],
+    [
+     "The northern hearths. Then the hall.",
+     "dusk"
+    ]
+   ],
+   "name": "Arnor",
+   "sex": "m",
+   "trade": "fire-keeper"
+  },
+  {
+   "age": 24,
+   "child": false,
+   "id": "hearthholm.bersi",
+   "lines": [
+    [
+     "He says hello. He did. You missed it.",
+     ""
+    ],
+    [
+     "I brought him a knife that broke. Been here since.",
+     ""
+    ],
+    [
+     "Forge. I talk, he hammers.",
+     "morning"
+    ],
+    [
+     "He won’t talk to you. Talk to me.",
+     "stranger"
+    ]
+   ],
+   "name": "Bersi",
+   "sex": "m",
+   "trade": "smith's hand"
+  },
+  {
+   "age": 19,
+   "child": false,
+   "id": "hearthholm.eirik",
+   "lines": [
+    [
+     "Brynja sang the long song last night. Did you hear?",
+     ""
+    ],
+    [
+     "I want to be a skald. My voice says otherwise.",
+     ""
+    ],
+    [
+     "Hall. Listening. Always listening.",
+     "dusk"
+    ],
+    [
+     "Don’t tell Brynja I sang. Badly.",
+     "trusted"
+    ]
+   ],
+   "name": "Eirik",
+   "sex": "m",
+   "trade": "herder"
+  },
+  {
+   "age": 30,
+   "child": false,
+   "id": "hearthholm.siv",
+   "lines": [
+    [
+     "Mending nets. I mend while I walk. Saves time.",
+     ""
+    ],
+    [
+     "River with Thora.",
+     "morning"
+    ],
+    [
+     "Thora’s my partner on the river and in the boat.",
+     ""
+    ],
+    [
+     "Hold this end. No, that end.",
+     "stranger"
+    ]
+   ],
+   "name": "Siv",
+   "sex": "f",
+   "trade": "fisher"
+  },
+  {
+   "age": 45,
+   "child": false,
+   "id": "hearthholm.solrun",
+   "lines": [
+    [
+     "Coal-pot on a chain. No hearth waits for flame.",
+     ""
+    ],
+    [
+     "Four fires to feed. Out of my way, kindly.",
+     "dusk"
+    ],
+    [
+     "Kolbeinn has lost one name. I pray he finds it.",
+     ""
+    ],
+    [
+     "Snow nights, the fires eat. I feed them.",
+     "snow"
+    ]
+   ],
+   "name": "Solrun",
+   "sex": "f",
+   "trade": "fire-keeper"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "hearthholm.steinar",
+   "lines": [
+    [
+     "The hill pasture. Me and the herd. Most of the year.",
+     ""
+    ],
+    [
+     "Too many people. Back up the hill tomorrow.",
+     ""
+    ],
+    [
+     "Herd’s in the byre. I’m in the byre.",
+     "snow"
+    ]
+   ],
+   "name": "Steinar",
+   "sex": "m",
+   "trade": "herder"
+  },
+  {
+   "age": 38,
+   "child": false,
+   "id": "hearthholm.thora",
+   "lines": [
+    [
+     "Cold river, glacier water. The fish taste of ice.",
+     ""
+    ],
+    [
+     "River. Siv has the nets.",
+     "morning"
+    ],
+    [
+     "Smoking the catch. Stand downwind.",
+     "day"
+    ],
+    [
+     "I smoke for the Thing. Nobody goes hungry while the law is said.",
+     ""
+    ],
+    [
+     "My mother fished this river. Same bend. Same stone.",
+     ""
+    ],
+    [
+     "Brynja’s song got the fish wrong. I still like it.",
+     ""
+    ],
+    [
+     "River’s half ice. Fish are slow. So am I.",
+     "snow"
+    ],
+    [
+     "Hall fire. I smell of smoke. Everyone does.",
+     "dusk"
+    ],
+    [
+     "Smoked fish? It keeps a season. You look like you need it.",
+     "stranger"
+    ],
+    [
+     "Come out on the river at dawn. You’ll learn quiet.",
+     "trusted"
+    ]
+   ],
+   "name": "Thora",
+   "sex": "f",
+   "trade": "fisher"
+  }
+ ],
+ "hesk": [
+  {
+   "age": 9,
+   "child": true,
+   "id": "hesk.ada",
+   "lines": [
+    [
+     "I’m faster than Wynn. Ask Gussie. Ask anyone.",
+     ""
+    ],
+    [
+     "For Orla we run free. She gives us raisins.",
+     ""
+    ],
+    [
+     "Papa carries for Big Jansa. He’s the strongest.",
+     ""
+    ],
+    [
+     "Puddle race! Wynn’s losing!",
+     "rain"
+    ],
+    [
+     "You can have a short cut. A small one.",
+     "trusted"
+    ]
+   ],
+   "name": "Ada",
+   "sex": "f",
+   "trade": "porters' children"
+  },
+  {
+   "age": 55,
+   "child": false,
+   "id": "hesk.aggie",
+   "lines": [
+    [
+     "Blessings on your road. The light keep you.",
+     ""
+    ],
+    [
+     "Novice of the Order, once. A girl. A long time ago.",
+     ""
+    ],
+    [
+     "Brother Tull’s bread. The best of the day.",
+     "day"
+    ],
+    [
+     "Chapel step. Noddy’s my company. He talks to ghosts.",
+     "morning"
+    ]
+   ],
+   "name": "Aggie",
+   "sex": "f",
+   "trade": "beggar"
+  },
+  {
+   "age": 55,
+   "child": false,
+   "id": "hesk.aldric_saltash",
+   "lines": [
+    [
+     "Good day. Do keep walking.",
+     ""
+    ],
+    [
+     "The Guild house is busy. So am I.",
+     "morning"
+    ],
+    [
+     "The corner table is mine. You may stand.",
+     "day"
+    ],
+    [
+     "Marro runs the Guild very well. Everyone says so.",
+     ""
+    ],
+    [
+     "A city this size needs more than one pair of hands.",
+     ""
+    ],
+    [
+     "Hedda Vane. Bright girl. Always walking somewhere.",
+     "day"
+    ],
+    [
+     "My wife lends. I collect. We are a very complete family.",
+     ""
+    ],
+    [
+     "Pilgrim. How quaint. Is there something you need?",
+     "stranger"
+    ],
+    [
+     "You’re useful. I keep a list of the useful.",
+     "trusted"
+    ]
+   ],
+   "name": "Aldric Saltash",
+   "sex": "m",
+   "trade": "senior factor"
+  },
+  {
+   "age": 45,
+   "child": false,
+   "id": "hesk.amberley",
+   "lines": [
+    [
+     "Oldest ledgers in the waste. Ink on both hands for it.",
+     ""
+    ],
+    [
+     "I trained Hedda. She’s quick. Quicker than me.",
+     ""
+    ]
+   ],
+   "name": "Amberley",
+   "sex": "f",
+   "trade": "guild clerks"
+  },
+  {
+   "age": 52,
+   "child": false,
+   "id": "hesk.barnaby",
+   "lines": [
+    [
+     "Indigo! The Guild’s own blue! Best on the row!",
+     ""
+    ],
+    [
+     "Every sash in the Guild came off my bolt.",
+     ""
+    ],
+    [
+     "Inn. Cloth’s sold or it isn’t. Either way, ale.",
+     "dusk"
+    ]
+   ],
+   "name": "Barnaby",
+   "sex": "m",
+   "trade": "cloth merchant"
+  },
+  {
+   "age": 28,
+   "child": false,
+   "id": "hesk.barty",
+   "lines": [
+    [
+     "Dickon’s brother. Smaller back, bigger heart, he says.",
+     ""
+    ],
+    [
+     "Pit. I want to fight. They laugh.",
+     "day"
+    ],
+    [
+     "I couldn’t hit anyone. Not hard. Not really.",
+     ""
+    ],
+    [
+     "If you need a hand carrying, I’ll help free.",
+     "trusted"
+    ]
+   ],
+   "name": "Barty",
+   "sex": "m",
+   "trade": "porter"
+  },
+  {
+   "age": 45,
+   "child": false,
+   "id": "hesk.batt",
+   "lines": [
+    [
+     "Cart’s coming through. Stand aside.",
+     "night"
+    ],
+    [
+     "I walk every street after the gates shut. Nobody asks me anything.",
+     "night"
+    ],
+    [
+     "Nobody wants to talk to me by day. That’s fine.",
+     ""
+    ],
+    [
+     "Done. Bed. Don’t wake me.",
+     "morning"
+    ]
+   ],
+   "name": "Batt",
+   "sex": "m",
+   "trade": "night-soil man"
+  },
+  {
+   "age": 50,
+   "child": false,
+   "id": "hesk.beatrix_saltash",
+   "lines": [
+    [
+     "Cinderwick got its gate leaves from me. I’m proud of that.",
+     ""
+    ],
+    [
+     "Loans to the little towns. Not all of them, sadly.",
+     ""
+    ],
+    [
+     "Chapel. I pray for the towns I said no to.",
+     "dusk"
+    ],
+    [
+     "Fabian’s a good boy. Mostly. Spends like his father.",
+     ""
+    ]
+   ],
+   "name": "Beatrix Saltash",
+   "sex": "f",
+   "trade": "keeps the guild's loans"
+  },
+  {
+   "age": 50,
+   "child": false,
+   "id": "hesk.benna",
+   "lines": [
+    [
+     "Broth! Hot broth! Cheap for the Wall, dear for you!",
+     ""
+    ],
+    [
+     "My man served with Tolman. The Wall eats for less here.",
+     ""
+    ],
+    [
+     "You’ve earned the Wall price. Don’t tell anyone.",
+     "trusted"
+    ]
+   ],
+   "name": "Benna",
+   "sex": "f",
+   "trade": "broth hawker"
+  },
+  {
+   "age": 52,
+   "child": false,
+   "id": "hesk.bertil_crane",
+   "lines": [
+    [
+     "The Long Line rides when the roads say. Not before.",
+     ""
+    ],
+    [
+     "Inn with Ursel. She tells it faster. I tell it truer.",
+     "dusk"
+    ],
+    [
+     "Seen every lit town in the waste. Some twice.",
+     ""
+    ]
+   ],
+   "name": "Bertil Crane",
+   "sex": "m",
+   "trade": "caravan master"
+  },
+  {
+   "age": 45,
+   "child": false,
+   "id": "hesk.bess",
+   "lines": [
+    [
+     "Mag’s my mother. The steps will be mine. I’m not ready.",
+     ""
+    ],
+    [
+     "Washing. Mag’s watching my wringing.",
+     "morning"
+    ],
+    [
+     "Fifty years on those steps. I can’t think it.",
+     ""
+    ]
+   ],
+   "name": "Bess",
+   "sex": "f",
+   "trade": "washer"
+  },
+  {
+   "age": 46,
+   "child": false,
+   "id": "hesk.big_jansa",
+   "lines": [
+    [
+     "Hiring! Backs, not faces! Show me your back!",
+     "morning"
+    ],
+    [
+     "I hired a Cinderwick lad once. Good back. The Guild ran him off.",
+     ""
+    ],
+    [
+     "You’ve the shoulders. Come at first light.",
+     ""
+    ]
+   ],
+   "name": "Big Jansa",
+   "sex": "f",
+   "trade": "head of the porters"
+  },
+  {
+   "age": 33,
+   "child": false,
+   "id": "hesk.big_tolly",
+   "lines": [
+    [
+     "Big Tolly. Biggest in the pit.",
+     ""
+    ],
+    [
+     "Fighting tonight. Maybe I win. Maybe.",
+     "day"
+    ],
+    [
+     "Win or lose, the crowd shouts. That’s the pit.",
+     ""
+    ],
+    [
+     "Long night. Don’t ask how it went.",
+     "night"
+    ]
+   ],
+   "name": "Big Tolly",
+   "sex": "m",
+   "trade": "pit-fighter"
+  },
+  {
+   "age": 47,
+   "child": false,
+   "id": "hesk.brother_tull",
+   "lines": [
+    [
+     "I can’t sing the offices. So I speak them.",
+     ""
+    ],
+    [
+     "Chapel’s open. It’s always open.",
+     "morning"
+    ],
+    [
+     "Bread at the gate. Carry a basket if you’ve arms.",
+     "day"
+    ],
+    [
+     "Evening office. Come in. Nobody checks your boots.",
+     "dusk"
+    ],
+    [
+     "I wasn’t an Order man. I put the robe on anyway.",
+     ""
+    ],
+    [
+     "Nine years in Sule’s pit. Now I bury what I can.",
+     ""
+    ],
+    [
+     "Penny’s indoors at dark. Every night. I see to it.",
+     ""
+    ],
+    [
+     "I’ll speak for opening the gate till I’m hoarse.",
+     "cast-out"
+    ],
+    [
+     "If you find the ones outside, bring them to me.",
+     "trusted"
+    ]
+   ],
+   "name": "Brother Tull",
+   "sex": "m",
+   "trade": "chaplain"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "hesk.bryony",
+   "lines": [
+    [
+     "Kitchen’s hot, I’m busy. What do you want?",
+     ""
+    ],
+    [
+     "I was Joss’s under-cook. Never asked why she left. Won’t.",
+     ""
+    ],
+    [
+     "Stock’s on. Ferris, the onions!",
+     "morning"
+    ]
+   ],
+   "name": "Bryony",
+   "sex": "f",
+   "trade": "cook at the lamplit inn"
+  },
+  {
+   "age": 58,
+   "child": false,
+   "id": "hesk.casimir",
+   "lines": [
+    [
+     "The Factor sees no one before noon. Who are you? I’ve forgotten.",
+     ""
+    ],
+    [
+     "Forty years in this house. I’ve forgotten better visitors.",
+     ""
+    ],
+    [
+     "Kitchen. If you’re hungry, you’re in the wrong house.",
+     "day"
+    ],
+    [
+     "I’ll remember you. Don’t let it go to your head.",
+     "trusted"
+    ]
+   ],
+   "name": "Casimir",
+   "sex": "m",
+   "trade": "steward of the guild house"
+  },
+  {
+   "age": 30,
+   "child": false,
+   "id": "hesk.clary",
+   "lines": [
+    [
+     "Eleven nights at that gate. Tilly and me. Then the Rest spoke.",
+     ""
+    ],
+    [
+     "Sewing the Wall’s coats. Good work. Steady.",
+     "morning"
+    ],
+    [
+     "Tilly’s not afraid of the dark. I wish she were.",
+     ""
+    ],
+    [
+     "I take the bread out to the gate with Brother Tull.",
+     "day"
+    ],
+    [
+     "Chapel. I say thanks for Mourner’s Rest every night.",
+     "dusk"
+    ],
+    [
+     "Every night there’s someone outside. I count them.",
+     ""
+    ],
+    [
+     "I was where you are. Wait. Somebody will speak.",
+     "cast-out"
+    ],
+    [
+     "Do you know a little town that’ll speak for someone?",
+     "stranger"
+    ],
+    [
+     "If you can speak for one family, it’s worth all of it.",
+     "trusted"
+    ]
+   ],
+   "name": "Clary",
+   "sex": "f",
+   "trade": "seamstress, cast-out let in"
+  },
+  {
+   "age": 33,
+   "child": false,
+   "id": "hesk.clementine",
+   "lines": [
+    [
+     "Saltreach twice a season. Guild letters. My backside’s leather.",
+     ""
+    ],
+    [
+     "Brannoch shouts at me. I shout back. We get on.",
+     ""
+    ],
+    [
+     "Caravan yard. Saddling up. Clear off.",
+     "morning"
+    ],
+    [
+     "Rain on the road’s nothing. Ash on it is everything.",
+     "rain"
+    ]
+   ],
+   "name": "Clementine",
+   "sex": "f",
+   "trade": "the guild's rider"
+  },
+  {
+   "age": 63,
+   "child": false,
+   "id": "hesk.cornelius",
+   "lines": [
+    [
+     "Every true weight in the city came out of this shop.",
+     ""
+    ],
+    [
+     "Honora checks my weights. I check hers. We’re both right.",
+     ""
+    ],
+    [
+     "Reeve’s house. Weights to deliver. Heavy work.",
+     "day"
+    ],
+    [
+     "A short weight? Bring it. I’ll know.",
+     "stranger"
+    ]
+   ],
+   "name": "Cornelius",
+   "sex": "m",
+   "trade": "maker of scales and weights"
+  },
+  {
+   "age": 34,
+   "child": false,
+   "id": "hesk.corporal_fitz",
+   "lines": [
+    [
+     "Ride with the Captain twice a week. Never leave a rider.",
+     ""
+    ],
+    [
+     "Carried two men home. I’d carry a third.",
+     ""
+    ],
+    [
+     "If you’re hurt on the road, look for the grey coats.",
+     "trusted"
+    ]
+   ],
+   "name": "Corporal Fitz",
+   "sex": "m",
+   "trade": "road warden"
+  },
+  {
+   "age": 58,
+   "child": false,
+   "id": "hesk.corrigan",
+   "lines": [
+    [
+     "Name and coin. Both go in the book.",
+     ""
+    ],
+    [
+     "Bridge is open. Line up.",
+     "morning"
+    ],
+    [
+     "Every soul that walks the old roads crosses here. I write them all.",
+     ""
+    ],
+    [
+     "Raider’s axe took my knee. Varro gave me the bridge.",
+     ""
+    ],
+    [
+     "Bridge gate’s locked. Come back at first light.",
+     "dusk"
+    ],
+    [
+     "The ink runs. The names stay.",
+     "rain"
+    ],
+    [
+     "New name. Spell it. Slowly.",
+     "stranger"
+    ],
+    [
+     "I’ll write you down. That’s all I can do.",
+     "cast-out"
+    ],
+    [
+     "You again. Page’s getting full of you.",
+     "known"
+    ]
+   ],
+   "name": "Corrigan",
+   "sex": "m",
+   "trade": "toll-keeper"
+  },
+  {
+   "age": 20,
+   "child": false,
+   "id": "hesk.cosima",
+   "lines": [
+    [
+     "I’ll run this inn one day. I’m learning every corner.",
+     ""
+    ],
+    [
+     "Joss taught me the kitchen. Before she went to Cinderwick.",
+     ""
+    ],
+    [
+     "Full tables. Aunt Margery’s everywhere at once.",
+     "day"
+    ],
+    [
+     "Your bowl’s on me. Don’t tell my aunt.",
+     "trusted"
+    ]
+   ],
+   "name": "Cosima",
+   "sex": "f",
+   "trade": "margery's niece"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "hesk.crispin",
+   "lines": [
+    [
+     "Odds on anything. The pit, the weather, your boots.",
+     ""
+    ],
+    [
+     "Pit’s open. Bets in, coin down, mouths shut.",
+     "day"
+    ],
+    [
+     "I know what every factor’s son owes. Every one.",
+     ""
+    ],
+    [
+     "Last bout. Last bet. Then the counting.",
+     "night"
+    ],
+    [
+     "Fabian Saltash. Lovely lad. Pays late, always pays.",
+     ""
+    ],
+    [
+     "Big Tolly at two to one tonight. Do what you like with that.",
+     ""
+    ],
+    [
+     "First bet’s on me. You’ll pay for the second.",
+     "stranger"
+    ],
+    [
+     "Bet on Red Anneka. Don’t tell anyone I said.",
+     "trusted"
+    ],
+    [
+     "Rain doesn’t stop the pit. Doesn’t stop the betting.",
+     "rain"
+    ]
+   ],
+   "name": "Crispin",
+   "sex": "m",
+   "trade": "sule's bookmaker"
+  },
+  {
+   "age": 58,
+   "child": false,
+   "id": "hesk.cuddy",
+   "lines": [
+    [
+     "The great cats. I breed them. Dunmore spoils them.",
+     ""
+    ],
+    [
+     "Stable. Feeding. Watch your fingers.",
+     "morning"
+    ],
+    [
+     "That one’s a puller. That one’s a sulker. You can tell.",
+     ""
+    ],
+    [
+     "Don’t stroke her. She’ll take your hand. Lovingly.",
+     "stranger"
+    ]
+   ],
+   "name": "Cuddy",
+   "sex": "f",
+   "trade": "keeper of the caravan cats"
+  },
+  {
+   "age": 29,
+   "child": false,
+   "id": "hesk.delphine",
+   "lines": [
+    [
+     "Order script. It’s not hard. It just hates you a little.",
+     ""
+    ],
+    [
+     "Copying for Brother Pell. He reads slower than he copies.",
+     "morning"
+    ],
+    [
+     "Every name in the old ledgers, I’ve read. Every one.",
+     ""
+    ],
+    [
+     "Lamp late. The archive’s best when nobody else is in it.",
+     "night"
+    ],
+    [
+     "Some entries you read twice. Then you close the book.",
+     ""
+    ],
+    [
+     "Pell lets me read first. He says my eyes are younger.",
+     ""
+    ],
+    [
+     "Rain on the roof. Perfect for the old pages.",
+     "rain"
+    ],
+    [
+     "Looking for a name? Most people are.",
+     "stranger"
+    ],
+    [
+     "If you find Order papers on the road, bring them to me.",
+     "trusted"
+    ],
+    [
+     "Pell’s reading to the children again. I can hear him.",
+     "day"
+    ]
+   ],
+   "name": "Delphine",
+   "sex": "f",
+   "trade": "copyist at the archive"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "hesk.desmond",
+   "lines": [
+    [
+     "Ledgers, toll books, the archive’s old volumes. I bind them all.",
+     ""
+    ],
+    [
+     "I read every one before it’s bound. Wouldn’t you?",
+     ""
+    ],
+    [
+     "Archive. Pell has a pile of loose pages again.",
+     "day"
+    ],
+    [
+     "Damp’s bad for glue. Come back in heat.",
+     "rain"
+    ]
+   ],
+   "name": "Desmond",
+   "sex": "m",
+   "trade": "bookbinder"
+  },
+  {
+   "age": 39,
+   "child": false,
+   "id": "hesk.dickon",
+   "lines": [
+    [
+     "Best back in Jansa’s crew. Ask her.",
+     ""
+    ],
+    [
+     "Gate. Guild loads by day.",
+     "morning"
+    ],
+    [
+     "Wet sacks weigh double. Pay’s the same.",
+     "rain"
+    ]
+   ],
+   "name": "Dickon",
+   "sex": "m",
+   "trade": "porter"
+  },
+  {
+   "age": 52,
+   "child": false,
+   "id": "hesk.dobbin",
+   "lines": [
+    [
+     "Guild short hauls. The Kiln and back. Good road.",
+     ""
+    ],
+    [
+     "Far reaches? Never been. Never will. Proud of it.",
+     ""
+    ],
+    [
+     "Inn yard. Feet up. Cat fed.",
+     "day"
+    ],
+    [
+     "Going to the Kiln? Ride with me. I’ll talk the whole way.",
+     "stranger"
+    ]
+   ],
+   "name": "Dobbin",
+   "sex": "m",
+   "trade": "carter"
+  },
+  {
+   "age": 22,
+   "child": false,
+   "id": "hesk.doss",
+   "lines": [
+    [
+     "Carrying the scales for Hedda. For now.",
+     ""
+    ],
+    [
+     "One day it’ll be my desk. You’ll see.",
+     ""
+    ]
+   ],
+   "name": "Doss",
+   "sex": "m",
+   "trade": "guild clerks"
+  },
+  {
+   "age": 55,
+   "child": false,
+   "id": "hesk.dunmore",
+   "lines": [
+    [
+     "Mind the cats. They don’t like your smell yet.",
+     ""
+    ],
+    [
+     "Cuddy says I spoil them. Cuddy’s wrong.",
+     ""
+    ],
+    [
+     "Where are you from? Me? Here. Always here.",
+     "stranger"
+    ]
+   ],
+   "name": "Dunmore",
+   "sex": "m",
+   "trade": "ostler"
+  },
+  {
+   "age": 50,
+   "child": false,
+   "id": "hesk.dunny",
+   "lines": [
+    [
+     "Carried every stone of this wall. At least once.",
+     ""
+    ],
+    [
+     "Whatever Jansa won’t take, I’ll take.",
+     "morning"
+    ],
+    [
+     "Inn yard. Standing about. Looking useful.",
+     "day"
+    ],
+    [
+     "No work in the wet. Wet’s cheap, at least.",
+     "rain"
+    ]
+   ],
+   "name": "Dunny",
+   "sex": "m",
+   "trade": "day labourer"
+  },
+  {
+   "age": 66,
+   "child": false,
+   "id": "hesk.edmund",
+   "lines": [
+    [
+     "Every gun the Wall owns. Oiled. Counted. Twice.",
+     ""
+    ],
+    [
+     "That’s one of Old Hal’s. I can tell with my eyes shut.",
+     ""
+    ],
+    [
+     "Row, to see what Iska’s making. Always something.",
+     "day"
+    ]
+   ],
+   "name": "Edmund",
+   "sex": "m",
+   "trade": "keeper of the armoury"
+  },
+  {
+   "age": 22,
+   "child": false,
+   "id": "hesk.elspet",
+   "lines": [
+    [
+     "Lamp at the back of the patrol. One day I’ll ride the front.",
+     ""
+    ],
+    [
+     "Chapel. A Warden’s lamp should be blessed.",
+     "dusk"
+    ],
+    [
+     "The lamp’s on its pole so the towns know we’re coming.",
+     ""
+    ],
+    [
+     "Ride beside the lamp sometime. It’s a fine view.",
+     "trusted"
+    ]
+   ],
+   "name": "Elspet",
+   "sex": "f",
+   "trade": "road warden, the lamp-carrier"
+  },
+  {
+   "age": 45,
+   "child": false,
+   "id": "hesk.esme",
+   "lines": [
+    [
+     "Salves, draughts, a powder for the teeth. Step in.",
+     ""
+    ],
+    [
+     "Shop’s open. Mind the shelves. They’re older than me.",
+     "morning"
+    ],
+    [
+     "Sister Agna at the Well? Never met her. I hear things.",
+     ""
+    ],
+    [
+     "Green salve. Do you know it? No? Shame.",
+     ""
+    ],
+    [
+     "Something for a burn, a bruise, a broken heart.",
+     "day"
+    ],
+    [
+     "Chapel. Even an apothecary needs a little help.",
+     "dusk"
+    ],
+    [
+     "Damp gets in the powders. Buy now or buy wet.",
+     "rain"
+    ],
+    [
+     "Coming from the Well? Did you meet the sister there?",
+     "stranger"
+    ],
+    [
+     "Half price for you. Don’t tell the porters.",
+     "trusted"
+    ]
+   ],
+   "name": "Esme",
+   "sex": "f",
+   "trade": "apothecary"
+  },
+  {
+   "age": 50,
+   "child": false,
+   "id": "hesk.eustace",
+   "lines": [
+    [
+     "Sew ’em up, send ’em back. Drink after.",
+     ""
+    ],
+    [
+     "Trained under Tamsin at Saltreach. One season. She’s better.",
+     ""
+    ],
+    [
+     "Last bout. Last stitches. Then the bottle.",
+     "night"
+    ],
+    [
+     "Bleeding? Sit. Quick.",
+     "stranger"
+    ]
+   ],
+   "name": "Eustace",
+   "sex": "m",
+   "trade": "pit surgeon"
+  },
+  {
+   "age": 22,
+   "child": false,
+   "id": "hesk.fabian_saltash",
+   "lines": [
+    [
+     "Fabian Saltash. You’ll have heard of my father.",
+     ""
+    ],
+    [
+     "Pit, of course. Where else is there?",
+     "day"
+    ],
+    [
+     "A small wager. Fortune’s a lady. She’ll come round.",
+     ""
+    ],
+    [
+     "You look like you’ve coin. Lend us a little?",
+     "stranger"
+    ]
+   ],
+   "name": "Fabian Saltash",
+   "sex": "m",
+   "trade": "factor's son"
+  },
+  {
+   "age": 13,
+   "child": true,
+   "id": "hesk.ferris",
+   "lines": [
+    [
+     "I’ll get it. Kitto’s still running.",
+     ""
+    ],
+    [
+     "Last pots. Then bed. Then pots.",
+     "night"
+    ]
+   ],
+   "name": "Ferris",
+   "sex": "m",
+   "trade": "pot-boys"
+  },
+  {
+   "age": 29,
+   "child": false,
+   "id": "hesk.flora",
+   "lines": [
+    [
+     "Blue to the wrist. All year. It never washes off.",
+     ""
+    ],
+    [
+     "River steps. Rinsing. The river runs blue below me.",
+     "morning"
+    ],
+    [
+     "Red. I want to dye something red. For Cinderwick.",
+     ""
+    ],
+    [
+     "Bring me madder from the coast. I’ll pay twice.",
+     "trusted"
+    ]
+   ],
+   "name": "Flora",
+   "sex": "f",
+   "trade": "dyer"
+  },
+  {
+   "age": 38,
+   "child": false,
+   "id": "hesk.florian",
+   "lines": [
+    [
+     "Dice? A friendly game. I’ll go easy.",
+     ""
+    ],
+    [
+     "Inn yard. Every night. Exactly enough.",
+     "night"
+    ],
+    [
+     "Margery lets me play. I pay for my ale.",
+     ""
+    ],
+    [
+     "You’ve lucky hands. Want to test them?",
+     "stranger"
+    ]
+   ],
+   "name": "Florian",
+   "sex": "m",
+   "trade": "dice player"
+  },
+  {
+   "age": 27,
+   "child": false,
+   "id": "hesk.garnet",
+   "lines": [
+    [
+     "Shells! Sorted and dry! Spent, but clean!",
+     ""
+    ],
+    [
+     "Aunt Iska wanted me on the Row. I’d rather sort.",
+     ""
+    ],
+    [
+     "Wilf brings me the Row’s spoils. He’s sweet. Don’t tell him.",
+     ""
+    ],
+    [
+     "Shells under cover! Dry shells! Dry!",
+     "rain"
+    ]
+   ],
+   "name": "Garnet",
+   "sex": "f",
+   "trade": "shells hawker"
+  },
+  {
+   "age": 60,
+   "child": false,
+   "id": "hesk.gaspard",
+   "lines": [
+    [
+     "Blades and breastplates. I keep the Wall in one piece.",
+     ""
+    ],
+    [
+     "Three captains in thirty years. Varro’s the best.",
+     ""
+    ],
+    [
+     "That blade’s been ground wrong. Leave it.",
+     "stranger"
+    ]
+   ],
+   "name": "Gaspard",
+   "sex": "m",
+   "trade": "armourer for the wall"
+  },
+  {
+   "age": 45,
+   "child": false,
+   "id": "hesk.godwin",
+   "lines": [
+    [
+     "BOUT THE FIRST! Come and see!",
+     "day"
+    ],
+    [
+     "That voice? Only for the pit. The rest of the time I whisper.",
+     ""
+    ],
+    [
+     "Last bout. My throat’s done.",
+     "night"
+    ]
+   ],
+   "name": "Godwin",
+   "sex": "m",
+   "trade": "caller of the pit"
+  },
+  {
+   "age": 60,
+   "child": false,
+   "id": "hesk.gregor",
+   "lines": [
+    [
+     "Forty years of Guild bread. Every loaf the same.",
+     ""
+    ],
+    [
+     "Ovens at three. Pomfrey’s late again.",
+     "night"
+    ],
+    [
+     "Philippa’s bread? Lower-town bread. Too much crust.",
+     ""
+    ],
+    [
+     "Never once burnt a batch. Not in all my years.",
+     ""
+    ]
+   ],
+   "name": "Gregor",
+   "sex": "m",
+   "trade": "master of the citadel ovens"
+  },
+  {
+   "age": 27,
+   "child": false,
+   "id": "hesk.grub",
+   "lines": [
+    [
+     "Ten years sweeping the sand. Seen every bout.",
+     ""
+    ],
+    [
+     "Pit. Sand down, blood up. Same every day.",
+     "day"
+    ],
+    [
+     "Ask me any fight. I’ll tell you who won and how.",
+     ""
+    ]
+   ],
+   "name": "Grub",
+   "sex": "m",
+   "trade": "pit-hand"
+  },
+  {
+   "age": 10,
+   "child": true,
+   "id": "hesk.gussie",
+   "lines": [
+    [
+     "I’m faster than Ada. Nearly.",
+     ""
+    ],
+    [
+     "Race you to the gate! Ready? Go!",
+     ""
+    ],
+    [
+     "Indoors now. Bye!",
+     "dusk"
+    ],
+    [
+     "I’ll run your message. Faster than Wynn. Probably.",
+     "trusted"
+    ]
+   ],
+   "name": "Gussie",
+   "sex": "m",
+   "trade": "child"
+  },
+  {
+   "age": 50,
+   "child": false,
+   "id": "hesk.hector",
+   "lines": [
+    [
+     "Water casks for the caravans. They don’t leak.",
+     ""
+    ],
+    [
+     "Anton at the Well makes a fair barrel. Fair. Don’t tell him.",
+     ""
+    ],
+    [
+     "Inn. My casks are full of something there too.",
+     "dusk"
+    ],
+    [
+     "Heat shrinks the staves. Busy season.",
+     "heat"
+    ]
+   ],
+   "name": "Hector",
+   "sex": "m",
+   "trade": "cooper"
+  },
+  {
+   "age": 34,
+   "child": false,
+   "id": "hesk.hedda_vane",
+   "lines": [
+    [
+     "Guild row born. Ledgers in my blood.",
+     ""
+    ],
+    [
+     "Guild house. Amberley’s got me on the old books.",
+     "morning"
+    ],
+    [
+     "One day they’ll trust me with the real ledgers.",
+     ""
+    ],
+    [
+     "Errand for the Factor. He’s kinder than he looks.",
+     "day"
+    ],
+    [
+     "Imogen and I grew up three doors apart. She notices everything.",
+     ""
+    ],
+    [
+     "Inn with Imogen. Don’t tell Amberley I’m slow back.",
+     "day"
+    ],
+    [
+     "Doss wants my desk. He can carry the scales a while longer.",
+     ""
+    ],
+    [
+     "Guild business is at the Guild house. Not with me.",
+     "stranger"
+    ],
+    [
+     "If you need a clerk who can keep quiet, ask me.",
+     "trusted"
+    ]
+   ],
+   "name": "Hedda Vane",
+   "sex": "f",
+   "trade": "guild clerk"
+  },
+  {
+   "age": 61,
+   "child": false,
+   "id": "hesk.hodge",
+   "lines": [
+    [
+     "Three dogs and every cellar in the city clear.",
+     ""
+    ],
+    [
+     "I know every cellar. Every single one.",
+     ""
+    ],
+    [
+     "Inn’s back door. The best rats are there.",
+     "night"
+    ],
+    [
+     "Mind the dogs. They’re working.",
+     "stranger"
+    ]
+   ],
+   "name": "Hodge",
+   "sex": "m",
+   "trade": "rat-catcher"
+  },
+  {
+   "age": 39,
+   "child": false,
+   "id": "hesk.honora",
+   "lines": [
+    [
+     "True weights. Locked in the box. Want to see? You can’t.",
+     ""
+    ],
+    [
+     "Market with Odile. Every spoon gets weighed.",
+     "morning"
+    ],
+    [
+     "Cornelius casts them, I check them. He checks me back.",
+     ""
+    ],
+    [
+     "Odile’s place, one day. Fairly won. Not before.",
+     ""
+    ]
+   ],
+   "name": "Honora",
+   "sex": "f",
+   "trade": "the reeve's weigher"
+  },
+  {
+   "age": 47,
+   "child": false,
+   "id": "hesk.huw",
+   "lines": [
+    [
+     "I was at the ford the day they took Lantry’s cart.",
+     ""
+    ],
+    [
+     "I buy him a drink. Every time. It’s not enough.",
+     ""
+    ],
+    [
+     "Inn yard. Waiting on a load.",
+     "day"
+    ],
+    [
+     "Ford’s high. Nobody’s crossing today.",
+     "rain"
+    ]
+   ],
+   "name": "Huw",
+   "sex": "m",
+   "trade": "driver"
+  },
+  {
+   "age": 31,
+   "child": false,
+   "id": "hesk.hyacinth",
+   "lines": [
+    [
+     "Every evening but the Seventh. Come and listen.",
+     ""
+    ],
+    [
+     "Inn yard. I’m warming up. Don’t mind the croaking.",
+     "dusk"
+    ],
+    [
+     "I came in on a caravan from the Far Shores. Songs and all.",
+     ""
+    ],
+    [
+     "Nobody here knows my songs. That’s half why they listen.",
+     ""
+    ],
+    [
+     "One more song, and then the cats can have the yard.",
+     "night"
+    ],
+    [
+     "Sing at the Blink. That’s what I want. Once.",
+     ""
+    ],
+    [
+     "You’ve been far? Bring me a song. I’ll pay in songs.",
+     "stranger"
+    ],
+    [
+     "This one’s for you. Nobody else knows it.",
+     "trusted"
+    ]
+   ],
+   "name": "Hyacinth",
+   "sex": "f",
+   "trade": "singer at the lamplit inn"
+  },
+  {
+   "age": 30,
+   "child": false,
+   "id": "hesk.imogen",
+   "lines": [
+    [
+     "Hedda and I grew up on this row. I know her better than she does.",
+     ""
+    ],
+    [
+     "Inn with Hedda. She’s always running somewhere.",
+     "day"
+    ],
+    [
+     "I notice things. That’s a clerk’s whole job.",
+     ""
+    ],
+    [
+     "Guild row. If you’re not Guild, keep walking.",
+     "stranger"
+    ]
+   ],
+   "name": "Imogen",
+   "sex": "f",
+   "trade": "guild clerk"
+  },
+  {
+   "age": 47,
+   "child": false,
+   "id": "hesk.jasper",
+   "lines": [
+    [
+     "Orla’s wagons roll on my wheels. Every one.",
+     ""
+    ],
+    [
+     "Caravan yard. Spokes to check. Always spokes.",
+     "day"
+    ],
+    [
+     "Some wheels come home without their wagon. I keep those.",
+     ""
+    ]
+   ],
+   "name": "Jasper",
+   "sex": "m",
+   "trade": "wheelwright"
+  },
+  {
+   "age": 44,
+   "child": false,
+   "id": "hesk.jenks",
+   "lines": [
+    [
+     "Eighteen years on Orla’s wagons. Lost three. Not a fourth.",
+     ""
+    ],
+    [
+     "Loading. Check your shot. Then check it again.",
+     "morning"
+    ],
+    [
+     "Every raider band wears its colours. I know every one.",
+     ""
+    ],
+    [
+     "Inn. Drink with me or don’t. I’m drinking.",
+     "dusk"
+    ],
+    [
+     "Morris shoots better than me. He knows it. Everyone knows it.",
+     ""
+    ],
+    [
+     "One more season. Then I’ll stop. I said that last season.",
+     ""
+    ],
+    [
+     "Rain on the road’s good. Raiders hate getting wet.",
+     "rain"
+    ],
+    [
+     "Riding with Orla? Keep low. Keep quiet. Keep up.",
+     "stranger"
+    ],
+    [
+     "Ride with me next time. I’d sleep easier.",
+     "trusted"
+    ]
+   ],
+   "name": "Jenks",
+   "sex": "m",
+   "trade": "caravan guard, one of orla's nine"
+  },
+  {
+   "age": 25,
+   "child": false,
+   "id": "hesk.josh",
+   "lines": [
+    [
+     "The Kiln spoke for me. Hal did. I don’t know why.",
+     ""
+    ],
+    [
+     "Chapel. I owe a lot of thanks.",
+     "dusk"
+    ],
+    [
+     "Last season I was outside. This season I’m in. Funny.",
+     ""
+    ],
+    [
+     "I was where you are. It ends. It does.",
+     "cast-out"
+    ]
+   ],
+   "name": "Josh",
+   "sex": "m",
+   "trade": "day labourer, cast-out let in"
+  },
+  {
+   "age": 46,
+   "child": false,
+   "id": "hesk.kaspar",
+   "lines": [
+    [
+     "Guild coats and the Wall’s greys. Cut right, they last a life.",
+     ""
+    ],
+    [
+     "That coat on the hook? Made for a man who never came back for it.",
+     ""
+    ],
+    [
+     "Chapel. A tailor prays for steady hands.",
+     "dusk"
+    ],
+    [
+     "I’ll measure you. You’ll stand straighter after.",
+     "trusted"
+    ]
+   ],
+   "name": "Kaspar",
+   "sex": "m",
+   "trade": "tailor"
+  },
+  {
+   "age": 14,
+   "child": true,
+   "id": "hesk.kitto",
+   "lines": [
+    [
+     "Coming through! Mind!",
+     ""
+    ],
+    [
+     "Margery took us in the winter Mum went. She’s ours now.",
+     ""
+    ]
+   ],
+   "name": "Kitto",
+   "sex": "m",
+   "trade": "pot-boys"
+  },
+  {
+   "age": 81,
+   "child": false,
+   "id": "hesk.lady_ottoline_hesk",
+   "lines": [
+    [
+     "That’s the salt woman. That’s the rope man. I name them all.",
+     ""
+    ],
+    [
+     "Sit at my window. You’ll learn the city by noon.",
+     "morning"
+    ],
+    [
+     "The saint was named for us by mistake. Isn’t that lovely?",
+     ""
+    ],
+    [
+     "Eighty-one. I’ve outlived three factors and a great many fools.",
+     ""
+    ],
+    [
+     "There goes my great-nephew, buying. He walks like his father.",
+     "day"
+    ],
+    [
+     "The Hesks weren’t always salt people. Nobody asks what we were.",
+     ""
+    ],
+    [
+     "You’re nobody I know. Come closer. Now I know you.",
+     "stranger"
+    ],
+    [
+     "You’ve a good face for a secret. Remember I said so.",
+     "trusted"
+    ]
+   ],
+   "name": "Lady Ottoline Hesk",
+   "sex": "f",
+   "trade": "the last of the old hesks"
+  },
+  {
+   "age": 34,
+   "child": false,
+   "id": "hesk.lally",
+   "lines": [
+    [
+     "Patching fighters between bouts. Eustace stitches, I hold.",
+     ""
+    ],
+    [
+     "Pit. Anneka’s on tonight. She’ll win.",
+     "day"
+    ],
+    [
+     "Hold still. This bit stings. There.",
+     ""
+    ],
+    [
+     "Hurt? Sit there. I’ll get Eustace.",
+     "stranger"
+    ]
+   ],
+   "name": "Lally",
+   "sex": "f",
+   "trade": "pit-hand"
+  },
+  {
+   "age": 34,
+   "child": false,
+   "id": "hesk.lantry",
+   "lines": [
+    [
+     "Any carting work? Any at all? I mean it.",
+     ""
+    ],
+    [
+     "The Ford Lot took my cart at the river. Took all of it.",
+     ""
+    ],
+    [
+     "Huw buys me a drink. Every time. Good man.",
+     ""
+    ],
+    [
+     "Got a cart? Need a driver? I’m good. I was.",
+     "stranger"
+    ]
+   ],
+   "name": "Lantry",
+   "sex": "m",
+   "trade": "beggar"
+  },
+  {
+   "age": 26,
+   "child": false,
+   "id": "hesk.lavinia",
+   "lines": [
+    [
+     "Fighters’ wraps, gunwrights’ gloves. Hands are my trade.",
+     ""
+    ],
+    [
+     "Pit. Watching my wraps work.",
+     "day"
+    ],
+    [
+     "Osgar listens to guns all day. Not to me.",
+     ""
+    ]
+   ],
+   "name": "Lavinia",
+   "sex": "f",
+   "trade": "glove-maker"
+  },
+  {
+   "age": 77,
+   "child": false,
+   "id": "hesk.leopold",
+   "lines": [
+    [
+     "In my day salt fetched six a sack. Six.",
+     ""
+    ],
+    [
+     "Inn, by the fire. My seat. Always was.",
+     "dusk"
+    ],
+    [
+     "I ran the salt before Marro was walking. He knows it.",
+     ""
+    ],
+    [
+     "What’s salt fetching at Cinderwick? Tell me true.",
+     "stranger"
+    ]
+   ],
+   "name": "Leopold",
+   "sex": "m",
+   "trade": "old factor, retired"
+  },
+  {
+   "age": 26,
+   "child": false,
+   "id": "hesk.lisette",
+   "lines": [
+    [
+     "What’ll it be? I’ll remember. I always do.",
+     ""
+    ],
+    [
+     "Broth, bread, ale. Yours was ale last time.",
+     ""
+    ],
+    [
+     "Full tables. I’ll get to you.",
+     "day"
+    ],
+    [
+     "You tip like a Guild man. I’ll not forget.",
+     "trusted"
+    ]
+   ],
+   "name": "Lisette",
+   "sex": "f",
+   "trade": "serves at the inn"
+  },
+  {
+   "age": 24,
+   "child": false,
+   "id": "hesk.lucan",
+   "lines": [
+    [
+     "Orders from the Captain. Make way.",
+     ""
+    ],
+    [
+     "Wall walk with my uncle. He hates that I call him that.",
+     "dusk"
+    ],
+    [
+     "A red crest of my own. One day.",
+     ""
+    ],
+    [
+     "Pilgrims sign in at the bridge. Did you sign?",
+     "stranger"
+    ]
+   ],
+   "name": "Lucan",
+   "sex": "m",
+   "trade": "the captain's aide"
+  },
+  {
+   "age": 35,
+   "child": false,
+   "id": "hesk.magnus",
+   "lines": [
+    [
+     "I strike for Iska. Steady. Steady is the job.",
+     ""
+    ],
+    [
+     "Pit. Every night. My brother fought there.",
+     "night"
+    ],
+    [
+     "He didn’t come out. I still go. I don’t know why.",
+     ""
+    ],
+    [
+     "Mind the sparks. They’re not fussy who they land on.",
+     "stranger"
+    ]
+   ],
+   "name": "Magnus",
+   "sex": "m",
+   "trade": "smith's hand at the row"
+  },
+  {
+   "age": 39,
+   "child": false,
+   "id": "hesk.mags",
+   "lines": [
+    [
+     "Washing for the wall lane. They can’t pay Mag.",
+     ""
+    ],
+    [
+     "Mag sends me her overflow. Good woman.",
+     ""
+    ],
+    [
+     "River steps, the low end. Mine.",
+     "morning"
+    ],
+    [
+     "Rain’s free washing. Thank the sky.",
+     "rain"
+    ]
+   ],
+   "name": "Mags",
+   "sex": "f",
+   "trade": "washer"
+  },
+  {
+   "age": 51,
+   "child": false,
+   "id": "hesk.matilda",
+   "lines": [
+    [
+     "Officers’ kitchen. Not the inn. Out.",
+     ""
+    ],
+    [
+     "Tull’s bread for the gate. It comes out of my pantry.",
+     "day"
+    ],
+    [
+     "The Captain eats what the men eat. I make sure it’s good.",
+     ""
+    ],
+    [
+     "Chapel, then bed. My feet have marched further than the Wall.",
+     "dusk"
+    ]
+   ],
+   "name": "Matilda",
+   "sex": "f",
+   "trade": "cook of the citadel"
+  },
+  {
+   "age": 12,
+   "child": true,
+   "id": "hesk.mirabel",
+   "lines": [
+    [
+     "Light a candle? One for each pilgrim. I’ll light it.",
+     ""
+    ],
+    [
+     "Brother Tull took me in. Now I light the candles.",
+     ""
+    ],
+    [
+     "Indoors at dark. Penny too.",
+     "dusk"
+    ]
+   ],
+   "name": "Mirabel",
+   "sex": "f",
+   "trade": "candle-girl at the chapel"
+  },
+  {
+   "age": 36,
+   "child": false,
+   "id": "hesk.morris",
+   "lines": [
+    [
+     "Jenks and me. Eighteen years. He talks. I shoot.",
+     ""
+    ],
+    [
+     "Pit. Somebody’s always wrong about something.",
+     "day"
+    ],
+    [
+     "Best shot in Orla’s nine. Ask me again, I’ll say it louder.",
+     ""
+    ],
+    [
+     "Don’t touch my gun. Don’t touch my cat.",
+     "stranger"
+    ]
+   ],
+   "name": "Morris",
+   "sex": "m",
+   "trade": "caravan guard"
+  },
+  {
+   "age": 33,
+   "child": false,
+   "id": "hesk.nance",
+   "lines": [
+    [
+     "River steps. I sing louder than Mag. Ask anyone.",
+     ""
+    ],
+    [
+     "Washing with Mag and Bess. Mag scowls at my singing.",
+     "morning"
+    ],
+    [
+     "Inn’s back step. Gossip and soap, the best of the day.",
+     "dusk"
+    ],
+    [
+     "Everything’s wet. Sing anyway!",
+     "rain"
+    ]
+   ],
+   "name": "Nance",
+   "sex": "f",
+   "trade": "washer"
+  },
+  {
+   "age": 62,
+   "child": false,
+   "id": "hesk.neddie",
+   "lines": [
+    [
+     "Needles! Thread! A pin for luck, free!",
+     ""
+    ],
+    [
+     "There. A pin in your collar. You’re lucky now.",
+     ""
+    ],
+    [
+     "Wall coats I mend for nothing. Yours is a coin.",
+     ""
+    ],
+    [
+     "Mag and I have the back step. It’s ours.",
+     ""
+    ]
+   ],
+   "name": "Neddie",
+   "sex": "f",
+   "trade": "needles and thread"
+  },
+  {
+   "age": 38,
+   "child": false,
+   "id": "hesk.nerys",
+   "lines": [
+    [
+     "Iska makes the barrel. I make it fit a shoulder.",
+     ""
+    ],
+    [
+     "Bench. Wood dust. Breathe through your nose.",
+     "morning"
+    ],
+    [
+     "Every stock on the Row came through my hands.",
+     ""
+    ],
+    [
+     "Butts. A stock tells you if it’s right in one shot.",
+     "day"
+    ],
+    [
+     "One day a gun will carry my mark. Just mine.",
+     ""
+    ],
+    [
+     "Barrels come from everywhere. I don’t ask. I fit them.",
+     ""
+    ],
+    [
+     "Damp swells the wood. Bring it in dry.",
+     "rain"
+    ],
+    [
+     "Your stock’s too long for you. Who sold you that?",
+     "stranger"
+    ],
+    [
+     "I’ll cut you one to fit. You’ll never miss again.",
+     "trusted"
+    ],
+    [
+     "Nobody says I’m Iska’s equal. Iska knows.",
+     ""
+    ]
+   ],
+   "name": "Nerys",
+   "sex": "f",
+   "trade": "gunwright, stocks and furniture"
+  },
+  {
+   "age": 60,
+   "child": false,
+   "id": "hesk.ninefingers",
+   "lines": [
+    [
+     "Nine. See? Nine. Don’t forget it.",
+     ""
+    ],
+    [
+     "The Guild’s old law. A debt and a finger. Before Marro.",
+     ""
+    ],
+    [
+     "A coin for an old man? I’ve only nine to hold it.",
+     ""
+    ]
+   ],
+   "name": "Ninefingers",
+   "sex": "m",
+   "trade": "beggar"
+  },
+  {
+   "age": 70,
+   "child": false,
+   "id": "hesk.noddy",
+   "lines": [
+    [
+     "Served the Wall before it was stone. Wood, then. And mud.",
+     ""
+    ],
+    [
+     "Chapel step with Aggie. Best seat in the city.",
+     "morning"
+    ],
+    [
+     "Hullo, Sergeant Brack. He’s been dead fifty years. Nice man.",
+     ""
+    ],
+    [
+     "Corporal Ivo used to stand right there. Right there, see?",
+     ""
+    ],
+    [
+     "We buried the old flag under the third tower. Somebody did.",
+     ""
+    ],
+    [
+     "The lads are restless today. The dead ones.",
+     "day"
+    ],
+    [
+     "Sun’s going. They’ll be on the wall now. All of them.",
+     "dusk"
+    ],
+    [
+     "You’ve a soldier’s walk. Who were you with?",
+     "stranger"
+    ],
+    [
+     "I’ll tell you one of their stories. A true one, maybe.",
+     "trusted"
+    ]
+   ],
+   "name": "Noddy",
+   "sex": "m",
+   "trade": "old soldier"
+  },
+  {
+   "age": 49,
+   "child": false,
+   "id": "hesk.norbert",
+   "lines": [
+    [
+     "Everyone owes someone. I just keep the book.",
+     ""
+    ],
+    [
+     "At the gate. I watch who comes in. And who comes back.",
+     "morning"
+    ],
+    [
+     "Page nine. Page forty. I know where everyone stands.",
+     ""
+    ],
+    [
+     "The cast-out cross the street when they see me. Fair enough.",
+     ""
+    ],
+    [
+     "Collecting. Nobody’s ever glad to see me.",
+     "day"
+    ],
+    [
+     "A debt is a debt. The Guild doesn’t forget. Nor do I.",
+     ""
+    ],
+    [
+     "Rain keeps them indoors. Easier to find.",
+     "rain"
+    ],
+    [
+     "No debts with us yet. Keep it that way.",
+     "stranger"
+    ],
+    [
+     "You’ve no page. I like that in a person.",
+     "known"
+    ]
+   ],
+   "name": "Norbert",
+   "sex": "m",
+   "trade": "the guild's debt-collector"
+  },
+  {
+   "age": 41,
+   "child": false,
+   "id": "hesk.octavia",
+   "lines": [
+    [
+     "Candles for the chapel. One for every pilgrim. Light yours.",
+     ""
+    ],
+    [
+     "Every tenth candle to Brother Tull. Don’t tell my sister.",
+     ""
+    ],
+    [
+     "Chapel. I like to see them burn.",
+     "dusk"
+    ]
+   ],
+   "name": "Octavia",
+   "sex": "f",
+   "trade": "candle-maker"
+  },
+  {
+   "age": 71,
+   "child": false,
+   "id": "hesk.old_mag",
+   "lines": [
+    [
+     "Fifty years at the river steps. The water’s the same.",
+     ""
+    ],
+    [
+     "Steps are mine till noon. Bring your shirts or go.",
+     "morning"
+    ],
+    [
+     "I hear everything said over a wall. I say none of it.",
+     ""
+    ],
+    [
+     "Rain does half my work. The other half’s mine.",
+     "rain"
+    ],
+    [
+     "Bess will take the steps. She dreads it. She’ll be fine.",
+     ""
+    ],
+    [
+     "Back step with Neddie. Leave us be.",
+     "day"
+    ],
+    [
+     "The Guild’s linen tells you more than the Guild does.",
+     ""
+    ],
+    [
+     "That shirt wants a wash. So do you.",
+     "stranger"
+    ],
+    [
+     "Bring me your coat. I’ll not charge you.",
+     "trusted"
+    ]
+   ],
+   "name": "Old Mag",
+   "sex": "f",
+   "trade": "washerwoman"
+  },
+  {
+   "age": 30,
+   "child": false,
+   "id": "hesk.osgar",
+   "lines": [
+    [
+     "Hear that? Old Hal’s make. You can tell by the crack.",
+     ""
+    ],
+    [
+     "Iska’s Row will be mine one day. I’m still listening.",
+     ""
+    ]
+   ],
+   "name": "Osgar",
+   "sex": "m",
+   "trade": "gunwrights"
+  },
+  {
+   "age": 57,
+   "child": false,
+   "id": "hesk.oswald",
+   "lines": [
+    [
+     "You can tell a town by its soles. Yours say long road.",
+     ""
+    ],
+    [
+     "Porters half price. Their feet hold this city up.",
+     ""
+    ],
+    [
+     "Inn. My own boots are the worst in the city.",
+     "dusk"
+    ],
+    [
+     "Rain gets in every boot. Good for business.",
+     "rain"
+    ]
+   ],
+   "name": "Oswald",
+   "sex": "m",
+   "trade": "cobbler"
+  },
+  {
+   "age": 19,
+   "child": false,
+   "id": "hesk.ottie",
+   "lines": [
+    [
+     "Lead wagon. Orla trusts my eyes. They’re good eyes.",
+     ""
+    ],
+    [
+     "Abram of Cinderwick was Mum’s friend. He’s gone, I think.",
+     ""
+    ],
+    [
+     "Yard. Up before the cats. Every day.",
+     "morning"
+    ],
+    [
+     "Seen the far road? I want to see all of it.",
+     "stranger"
+    ]
+   ],
+   "name": "Ottie",
+   "sex": "f",
+   "trade": "orla's youngest driver"
+  },
+  {
+   "age": 12,
+   "child": true,
+   "id": "hesk.penny",
+   "lines": [
+    [
+     "My mum left me the copper on the string. It’s not for spending.",
+     ""
+    ],
+    [
+     "Brother Tull says indoors at dark. I always am.",
+     ""
+    ],
+    [
+     "Polly gives me stew. Always one free. Every day.",
+     "day"
+    ],
+    [
+     "Mirabel lights the candles. I help. She lets me.",
+     ""
+    ]
+   ],
+   "name": "Penny",
+   "sex": "f",
+   "trade": "beggar"
+  },
+  {
+   "age": 58,
+   "child": false,
+   "id": "hesk.percival",
+   "lines": [
+    [
+     "What’s it worth to you? Less to me.",
+     ""
+    ],
+    [
+     "Grille’s open. Push it through the slot.",
+     "morning"
+    ],
+    [
+     "Rings, guns, a beacon plaque. Everyone needs coin once.",
+     ""
+    ],
+    [
+     "I hold things. I never ask why they came.",
+     ""
+    ],
+    [
+     "Some never come back for what they left. I keep it anyway.",
+     ""
+    ],
+    [
+     "Quiet. Pledges come at dusk, when folk are ashamed.",
+     "day"
+    ],
+    [
+     "First pledge? Don’t cry. Everyone does.",
+     "stranger"
+    ],
+    [
+     "I’ll give you fair. Fairer than fair. Don’t spread it.",
+     "trusted"
+    ]
+   ],
+   "name": "Percival",
+   "sex": "m",
+   "trade": "pawnbroker"
+  },
+  {
+   "age": 42,
+   "child": false,
+   "id": "hesk.philippa",
+   "lines": [
+    [
+     "Lower-town bread. Real bread. Not citadel cake.",
+     ""
+    ],
+    [
+     "Gregor and I have argued twenty years. I’m winning.",
+     ""
+    ],
+    [
+     "First batch out. Smell that? That’s a real crust.",
+     "morning"
+    ]
+   ],
+   "name": "Philippa",
+   "sex": "f",
+   "trade": "baker"
+  },
+  {
+   "age": 41,
+   "child": false,
+   "id": "hesk.polly",
+   "lines": [
+    [
+     "Stew at the gate! A coin a bowl!",
+     ""
+    ],
+    [
+     "Noon pot’s out. Penny’s bowl first. Always.",
+     "day"
+    ],
+    [
+     "Dickon’s my husband. The best back. The worst manners.",
+     ""
+    ]
+   ],
+   "name": "Polly",
+   "sex": "f",
+   "trade": "sells the porters' dinners"
+  },
+  {
+   "age": 38,
+   "child": false,
+   "id": "hesk.pomfrey",
+   "lines": [
+    [
+     "Bread! Citadel bread! Guild loaves, what’s left!",
+     ""
+    ],
+    [
+     "First loaves to Margery. The rest to you.",
+     "morning"
+    ],
+    [
+     "Never dropped the tray. Once, in a dream. Woke up sweating.",
+     ""
+    ],
+    [
+     "Ovens at three. Bread doesn’t sleep. Nor do I.",
+     "night"
+    ]
+   ],
+   "name": "Pomfrey",
+   "sex": "m",
+   "trade": "bread hawker"
+  },
+  {
+   "age": 30,
+   "child": false,
+   "id": "hesk.rab",
+   "lines": [
+    [
+     "Third wagon’s mine. Orla’s caravan.",
+     ""
+    ],
+    [
+     "I write to a girl at the Well. Never met her. Not yet.",
+     ""
+    ],
+    [
+     "Loading. Every sack, every cask.",
+     "morning"
+    ],
+    [
+     "Inn. Anyone going to the Well? I’ve a letter.",
+     "dusk"
+    ]
+   ],
+   "name": "Rab",
+   "sex": "m",
+   "trade": "caravan hand"
+  },
+  {
+   "age": 29,
+   "child": false,
+   "id": "hesk.red_anneka",
+   "lines": [
+    [
+     "Red rag on my fist. For Cinderwick’s doors.",
+     ""
+    ],
+    [
+     "Maud spoke for me. Seven years. I’ll go back somebody.",
+     ""
+    ],
+    [
+     "Sule’s best tonight. I’ll have him.",
+     "day"
+    ],
+    [
+     "Bet on me. You’ll eat well.",
+     "trusted"
+    ]
+   ],
+   "name": "Red Anneka",
+   "sex": "f",
+   "trade": "pit-fighter"
+  },
+  {
+   "age": 27,
+   "child": false,
+   "id": "hesk.rolf",
+   "lines": [
+    [
+     "What town are you from? Then your name.",
+     ""
+    ],
+    [
+     "Inn. Fitz is buying, though he doesn’t know it.",
+     "dusk"
+    ],
+    [
+     "Town first. That’s how the Wardens ask.",
+     "stranger"
+    ]
+   ],
+   "name": "Rolf",
+   "sex": "m",
+   "trade": "road warden"
+  },
+  {
+   "age": 44,
+   "child": false,
+   "id": "hesk.rosalind",
+   "lines": [
+    [
+     "The Factor’s rooms are clean. His silences are his own.",
+     ""
+    ],
+    [
+     "Chapel. Somebody ought to pray for him.",
+     "dusk"
+    ],
+    [
+     "He eats too little and works too late. I say nothing.",
+     ""
+    ]
+   ],
+   "name": "Rosalind",
+   "sex": "f",
+   "trade": "housekeeper to marro"
+  },
+  {
+   "age": 44,
+   "child": false,
+   "id": "hesk.ruddock",
+   "lines": [
+    [
+     "Salt fish! Cinderwick salt, river fish!",
+     ""
+    ],
+    [
+     "Smells of the sea, they say. Never seen it. I will.",
+     ""
+    ],
+    [
+     "Ronja Greywake’s in? I’m asking her again. She’ll say yes one day.",
+     ""
+    ]
+   ],
+   "name": "Ruddock",
+   "sex": "m",
+   "trade": "salt fish hawker"
+  },
+  {
+   "age": 31,
+   "child": false,
+   "id": "hesk.rufus",
+   "lines": [
+    [
+     "I cut what Dagny brings. Don’t ask what it was.",
+     ""
+    ],
+    [
+     "Pit. Better than lying awake.",
+     "night"
+    ],
+    [
+     "Some things she brings in aren’t meat. I cut them anyway.",
+     ""
+    ],
+    [
+     "Meat’s fresh. Mostly.",
+     "stranger"
+    ]
+   ],
+   "name": "Rufus",
+   "sex": "m",
+   "trade": "dagny's butcher's man"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "hesk.sabina",
+   "lines": [
+    [
+     "Hides by the river. Stand upwind, thank you.",
+     ""
+    ],
+    [
+     "The smell keeps my neighbours polite. And far off.",
+     ""
+    ],
+    [
+     "River steps. Mag pretends not to notice me.",
+     "morning"
+    ],
+    [
+     "Heat makes it worse. Sorry. Not very.",
+     "heat"
+    ]
+   ],
+   "name": "Sabina",
+   "sex": "f",
+   "trade": "tanner"
+  },
+  {
+   "age": 31,
+   "child": false,
+   "id": "hesk.saffi",
+   "lines": [
+    [
+     "Lamp oil! Full jar! Hear it? Full!",
+     ""
+    ],
+    [
+     "I shake every jar. The Guild’s never are full.",
+     ""
+    ],
+    [
+     "Juna’s my sister. Lantern Well oil, the best there is.",
+     ""
+    ]
+   ],
+   "name": "Saffi",
+   "sex": "f",
+   "trade": "lamp-oil hawker"
+  },
+  {
+   "age": 41,
+   "child": false,
+   "id": "hesk.sergeant_maddox",
+   "lines": [
+    [
+     "Gate’s shut. Back at first light.",
+     "night"
+    ],
+    [
+     "The cells? Nobody you know. Go to bed.",
+     "night"
+    ],
+    [
+     "I bring the boy his supper myself. Somebody should.",
+     ""
+    ]
+   ],
+   "name": "Sergeant Maddox",
+   "sex": "m",
+   "trade": "night sergeant of the wall"
+  },
+  {
+   "age": 48,
+   "child": false,
+   "id": "hesk.sergeant_tolman",
+   "lines": [
+    [
+     "Twelve, thirteen, fourteen. All present. Move along.",
+     ""
+    ],
+    [
+     "Gate count. Don’t step between my men.",
+     "morning"
+    ],
+    [
+     "The Captain lost one on his watch once. Not on mine.",
+     ""
+    ]
+   ],
+   "name": "Sergeant Tolman",
+   "sex": "m",
+   "trade": "day sergeant of the wall"
+  },
+  {
+   "age": 62,
+   "child": false,
+   "id": "hesk.sylvester",
+   "lines": [
+    [
+     "A price is a promise. Every promise, I write down.",
+     ""
+    ],
+    [
+     "I read them back. Folk are always surprised by what they said.",
+     ""
+    ],
+    [
+     "Archive. Old contracts keep me honest.",
+     "day"
+    ],
+    [
+     "Your word’s good. I’d write it down anyway.",
+     "trusted"
+    ]
+   ],
+   "name": "Sylvester",
+   "sex": "m",
+   "trade": "keeper of contracts"
+  },
+  {
+   "age": 37,
+   "child": false,
+   "id": "hesk.tabitha",
+   "lines": [
+    [
+     "Cinderwick salt, by the spoon. Worth every grain.",
+     ""
+    ],
+    [
+     "Four times the Guild price. Twice the salt.",
+     ""
+    ],
+    [
+     "The Cinderwick salt man? I buy all he has. Never got his name.",
+     ""
+    ]
+   ],
+   "name": "Tabitha",
+   "sex": "f",
+   "trade": "salt and spice shop"
+  },
+  {
+   "age": 73,
+   "child": false,
+   "id": "hesk.thaddeus",
+   "lines": [
+    [
+     "I swept these floors when the Order kept them.",
+     ""
+    ],
+    [
+     "Some shelves were emptied the year the Order fell. I remember.",
+     ""
+    ],
+    [
+     "Chapel. An old man’s habit.",
+     "dusk"
+    ],
+    [
+     "Mind the dust. It’s older than you.",
+     "stranger"
+    ]
+   ],
+   "name": "Thaddeus",
+   "sex": "m",
+   "trade": "sexton of the archive"
+  },
+  {
+   "age": 47,
+   "child": false,
+   "id": "hesk.theodora",
+   "lines": [
+    [
+     "Salt, oil or shot. Bring it here and I’ll tell you what it is.",
+     ""
+    ],
+    [
+     "Assay room. Don’t touch the jars.",
+     "morning"
+    ],
+    [
+     "Acid never lies. People do. Salt doesn’t, mostly.",
+     ""
+    ],
+    [
+     "Ludo of Cinderwick grades salt with his tongue. Better than me.",
+     ""
+    ],
+    [
+     "I’ll meet him one day. My acid against his tongue.",
+     ""
+    ],
+    [
+     "That sack’s been wetted. You can see the line. Look.",
+     "day"
+    ],
+    [
+     "Home. I don’t go out. Things go off when I’m gone.",
+     "night"
+    ],
+    [
+     "You smell of the road. Salt and ash. Cinderwick way?",
+     "stranger"
+    ],
+    [
+     "I’ll test anything you bring. No charge. I’m curious.",
+     "trusted"
+    ]
+   ],
+   "name": "Theodora",
+   "sex": "f",
+   "trade": "the guild's assayer"
+  },
+  {
+   "age": 7,
+   "child": true,
+   "id": "hesk.tibby",
+   "lines": [
+    [
+     "Tuck! Throw me one!",
+     ""
+    ],
+    [
+     "I caught three. Three! Did you see?",
+     ""
+    ],
+    [
+     "Indoors. Tuck says so too.",
+     "dusk"
+    ],
+    [
+     "Do you juggle? Tuck does.",
+     "stranger"
+    ]
+   ],
+   "name": "Tibby",
+   "sex": "f",
+   "trade": "child"
+  },
+  {
+   "age": 8,
+   "child": true,
+   "id": "hesk.tilly",
+   "lines": [
+    [
+     "We waited at the gate eleven nights. I counted the stars.",
+     ""
+    ],
+    [
+     "I’m not scared of the dark. Mama is, for me.",
+     ""
+    ],
+    [
+     "Indoors now. Mama says.",
+     "dusk"
+    ],
+    [
+     "You can see my star. It’s the bright one.",
+     "trusted"
+    ]
+   ],
+   "name": "Tilly",
+   "sex": "f",
+   "trade": "clary's daughter"
+  },
+  {
+   "age": 23,
+   "child": false,
+   "id": "hesk.tobe",
+   "lines": [
+    [
+     "Every axle, every dawn. Greased.",
+     ""
+    ],
+    [
+     "Yard fire. Come warm your hands.",
+     "dusk"
+    ],
+    [
+     "Rain washes the grease. Twice the work.",
+     "rain"
+    ]
+   ],
+   "name": "Tobe",
+   "sex": "m",
+   "trade": "wheel-greaser"
+  },
+  {
+   "age": 44,
+   "child": false,
+   "id": "hesk.tobias",
+   "lines": [
+    [
+     "Rope, nails, wicks. Everything a house wants.",
+     ""
+    ],
+    [
+     "That rope? My own make. Very good rope.",
+     ""
+    ],
+    [
+     "Going on the road? You’ll want rope. Everyone wants rope.",
+     "stranger"
+    ]
+   ],
+   "name": "Tobias",
+   "sex": "m",
+   "trade": "dry goods shop"
+  },
+  {
+   "age": 15,
+   "child": true,
+   "id": "hesk.tuck",
+   "lines": [
+    [
+     "Hot tubers! Roast tubers! Watch this!",
+     ""
+    ],
+    [
+     "Five in the air! Six! Who’s watching? Good.",
+     ""
+    ],
+    [
+     "Sule won’t let me fight. One day he will.",
+     ""
+    ],
+    [
+     "Tibby caught all of them today. All of them!",
+     "dusk"
+    ]
+   ],
+   "name": "Tuck",
+   "sex": "m",
+   "trade": "roast tubers"
+  },
+  {
+   "age": 54,
+   "child": false,
+   "id": "hesk.ursula",
+   "lines": [
+    [
+     "Tallow, rope, lamp oil. For the road or the house.",
+     ""
+    ],
+    [
+     "Octavia’s my sister. We share a cat. Nothing else.",
+     ""
+    ],
+    [
+     "Chapel. Sitting across from Octavia. As always.",
+     "dusk"
+    ]
+   ],
+   "name": "Ursula",
+   "sex": "f",
+   "trade": "chandler"
+  },
+  {
+   "age": 44,
+   "child": false,
+   "id": "hesk.vincent",
+   "lines": [
+    [
+     "The only locksmith in the waste. Lock it or lose it.",
+     ""
+    ],
+    [
+     "Shop’s open. Ring twice. I’m in the back.",
+     "morning"
+    ],
+    [
+     "I made the Guild’s strongroom lock. It’s never been opened wrong.",
+     ""
+    ],
+    [
+     "The archive’s door too. Pell lost the key once. I didn’t laugh.",
+     ""
+    ],
+    [
+     "Home. Alone. Locks like quiet.",
+     "day"
+    ],
+    [
+     "Every lock has a key somewhere. That’s the trouble with locks.",
+     ""
+    ],
+    [
+     "Rust in the tumblers. I’ll be busy tomorrow.",
+     "rain"
+    ],
+    [
+     "Locked out? A coin and a reason.",
+     "stranger"
+    ],
+    [
+     "That’s a poor lock on your pack. Let me look.",
+     "known"
+    ],
+    [
+     "If you ever need a door opened. Honestly opened. Come to me.",
+     "trusted"
+    ]
+   ],
+   "name": "Vincent",
+   "sex": "m",
+   "trade": "locksmith"
+  },
+  {
+   "age": 34,
+   "child": false,
+   "id": "hesk.viola",
+   "lines": [
+    [
+     "Guild hats. Every one made here.",
+     ""
+    ],
+    [
+     "Never sold a hat to Gallowmere. They never ask. Odd folk.",
+     ""
+    ],
+    [
+     "Inn yard. Watching heads. Professional habit.",
+     "day"
+    ],
+    [
+     "Sun like this, you want a hat. I have hats.",
+     "heat"
+    ]
+   ],
+   "name": "Viola",
+   "sex": "f",
+   "trade": "hatter"
+  },
+  {
+   "age": 48,
+   "child": false,
+   "id": "hesk.wallace",
+   "lines": [
+    [
+     "Every street lamp in the city. Made here, mended here.",
+     ""
+    ],
+    [
+     "That one in the window? Order lamp. Never been lit.",
+     ""
+    ],
+    [
+     "Lamps going up. Count them. Every one’s mine.",
+     "dusk"
+    ]
+   ],
+   "name": "Wallace",
+   "sex": "m",
+   "trade": "lamp-maker"
+  },
+  {
+   "age": 52,
+   "child": false,
+   "id": "hesk.wenda",
+   "lines": [
+    [
+     "The city throws it out. I mend it. Sell it back.",
+     ""
+    ],
+    [
+     "Neddie’s pins? Mine are better. And cheaper.",
+     ""
+    ],
+    [
+     "Inn’s back step. Neddie’s there. I’m there.",
+     "dusk"
+    ],
+    [
+     "Torn coat? I’ll have that right by dusk.",
+     "stranger"
+    ]
+   ],
+   "name": "Wenda",
+   "sex": "f",
+   "trade": "mender"
+  },
+  {
+   "age": 24,
+   "child": false,
+   "id": "hesk.wilf",
+   "lines": [
+    [
+     "Grease behind the ear. Always handy.",
+     ""
+    ],
+    [
+     "Spent shells? Garnet gets them. Garnet gets everything.",
+     ""
+    ]
+   ],
+   "name": "Wilf",
+   "sex": "m",
+   "trade": "gunwrights"
+  },
+  {
+   "age": 36,
+   "child": false,
+   "id": "hesk.winifred",
+   "lines": [
+    [
+     "The Guild’s letters, in a perfect hand. Mine.",
+     ""
+    ],
+    [
+     "Archive. Brother Pell trades me old books.",
+     "day"
+    ],
+    [
+     "I hear the letters as I copy them. I forget them after.",
+     ""
+    ],
+    [
+     "Got news from the road? I’ve old books to trade.",
+     "trusted"
+    ]
+   ],
+   "name": "Winifred",
+   "sex": "f",
+   "trade": "guild scribe"
+  },
+  {
+   "age": 70,
+   "child": false,
+   "id": "hesk.wise_ursel",
+   "lines": [
+    [
+     "News! A coin a telling! True or not, I’ll say which!",
+     ""
+    ],
+    [
+     "Thirty years scouting for Orla. I’ve seen every road.",
+     ""
+    ],
+    [
+     "Don’t know that one. I’ll make it up. Pay half.",
+     ""
+    ],
+    [
+     "Inn with Bertil. He tells it slower but truer.",
+     "dusk"
+    ]
+   ],
+   "name": "Wise Ursel",
+   "sex": "f",
+   "trade": "news from the roads"
+  },
+  {
+   "age": 11,
+   "child": true,
+   "id": "hesk.wynn",
+   "lines": [
+    [
+     "Message? A coin and it’s anywhere by noon.",
+     ""
+    ],
+    [
+     "We know every short cut. Every one.",
+     ""
+    ],
+    [
+     "Tuck can juggle five. Five!",
+     ""
+    ],
+    [
+     "Indoors now. Mama says. Bye!",
+     "dusk"
+    ],
+    [
+     "You’re new. I can tell by your boots.",
+     "stranger"
+    ]
+   ],
+   "name": "Wynn",
+   "sex": "m",
+   "trade": "porters' children"
+  }
+ ],
+ "hornring": [
+  {
+   "age": 55,
+   "child": false,
+   "id": "hornring.altan",
+   "lines": [
+    [
+     "Beat with the bells. Thump, ring, thump.",
+     ""
+    ],
+    [
+     "Felt is patience. Beat it a thousand times.",
+     ""
+    ],
+    [
+     "Feel that. Good felt. No wind gets through.",
+     "stranger"
+    ],
+    [
+     "Fire. My arms still beating.",
+     "dusk"
+    ]
+   ],
+   "name": "Altan",
+   "sex": "m",
+   "trade": "felt-makers"
+  },
+  {
+   "age": 61,
+   "child": false,
+   "id": "hornring.dolgor",
+   "lines": [
+    [
+     "Salt in the tea. Always. Drink.",
+     ""
+    ],
+    [
+     "Tea first. Then food. Then tea.",
+     "morning"
+    ],
+    [
+     "Serving. Sit on the felt. Not the stool.",
+     "dusk"
+    ],
+    [
+     "Salty? It’s good for you. Drink.",
+     "stranger"
+    ]
+   ],
+   "name": "Dolgor",
+   "sex": "f",
+   "trade": "keeps the inn tent"
+  },
+  {
+   "age": 7,
+   "child": true,
+   "id": "hornring.mergen",
+   "lines": [
+    [
+     "I know every bell’s voice. Nearly.",
+     ""
+    ],
+    [
+     "Ring one with me? Quick, before Doran.",
+     "stranger"
+    ]
+   ],
+   "name": "Mergen",
+   "sex": "m",
+   "trade": "children"
+  },
+  {
+   "age": 30,
+   "child": false,
+   "id": "hornring.naran",
+   "lines": [
+    [
+     "Needle in my collar. Always ready.",
+     ""
+    ],
+    [
+     "A tent with a hole is a cold tent. I mend.",
+     ""
+    ],
+    [
+     "I’ll line your coat with felt. You’ll thank me.",
+     "trusted"
+    ]
+   ],
+   "name": "Naran",
+   "sex": "f",
+   "trade": "felt-makers"
+  },
+  {
+   "age": 28,
+   "child": false,
+   "id": "hornring.temur",
+   "lines": [
+    [
+     "Never lost a beast to the night. Not one.",
+     ""
+    ],
+    [
+     "Out with the herd. Far out.",
+     "morning"
+    ],
+    [
+     "Bringing them in. Count them with me.",
+     "dusk"
+    ],
+    [
+     "Mother’s rings are winters. Mine will be too.",
+     ""
+    ],
+    [
+     "The Stillwater riders. I want to ride with them.",
+     ""
+    ],
+    [
+     "Tuya rides behind me. When I let her. Mostly I let her.",
+     ""
+    ],
+    [
+     "Can you ride? A horse. A cat. Anything.",
+     "stranger"
+    ],
+    [
+     "Ride out with me. We’ll talk about cats.",
+     "trusted"
+    ]
+   ],
+   "name": "Temur",
+   "sex": "m",
+   "trade": "herder"
+  },
+  {
+   "age": 9,
+   "child": true,
+   "id": "hornring.tuya",
+   "lines": [
+    [
+     "Temur let me ride! Behind him! Fast!",
+     ""
+    ],
+    [
+     "Milking with Mama. I hold the pail.",
+     "morning"
+    ],
+    [
+     "Indoors at dark. The herd’s in. Me too.",
+     "dusk"
+    ]
+   ],
+   "name": "Tuya",
+   "sex": "f",
+   "trade": "children"
+  }
+ ],
+ "kiln": [
+  {
+   "age": 34,
+   "child": false,
+   "id": "kiln.arvid",
+   "lines": [
+    [
+     "I stayed. The others didn’t. That’s all.",
+     ""
+    ],
+    [
+     "Back to the curtain. Always. Don’t ask.",
+     ""
+    ],
+    [
+     "Hal’s hard. He’s right, mostly.",
+     ""
+    ],
+    [
+     "Sigge, the bellows. Slow and even.",
+     ""
+    ]
+   ],
+   "name": "Arvid",
+   "sex": "m",
+   "trade": "smith"
+  },
+  {
+   "age": 36,
+   "child": false,
+   "id": "kiln.asger",
+   "lines": [
+    [
+     "A hammer does fine. Never bursts.",
+     ""
+    ],
+    [
+     "One eye’s enough for the wall.",
+     ""
+    ],
+    [
+     "I struck for Hal once. Before.",
+     ""
+    ],
+    [
+     "Wall’s mine. Go in.",
+     "night"
+    ]
+   ],
+   "name": "Asger",
+   "sex": "m",
+   "trade": "night watch"
+  },
+  {
+   "age": 7,
+   "child": true,
+   "id": "kiln.bo",
+   "lines": [
+    [
+     "I made a cat. I put it on a shelf. Shh.",
+     ""
+    ],
+    [
+     "Runa lets them stay. She likes them.",
+     ""
+    ],
+    [
+     "Mum and Dad sleep all day. I’m with Liv.",
+     ""
+    ],
+    [
+     "This cat’s for you. It’s a bit squashed.",
+     ""
+    ]
+   ],
+   "name": "Bo",
+   "sex": "m",
+   "trade": "child"
+  },
+  {
+   "age": 27,
+   "child": false,
+   "id": "kiln.brisa",
+   "lines": [
+    [
+     "Good clay today. Grey and fat.",
+     "morning"
+    ],
+    [
+     "Why’s it called quiet? Nobody will tell me.",
+     ""
+    ],
+    [
+     "Clay up on the cart. Mind the ruts.",
+     "day"
+    ],
+    [
+     "Oddny and Leif dig beside me. Best crew there is.",
+     ""
+    ],
+    [
+     "The kiln mouth. I just sit. No songs.",
+     "dusk"
+    ],
+    [
+     "Pit’s flooding! Up, up!",
+     "rain"
+    ],
+    [
+     "Come to the pit tomorrow. I’ll sing you one.",
+     "trusted"
+    ]
+   ],
+   "name": "Brisa",
+   "sex": "f",
+   "trade": "clay-digger"
+  },
+  {
+   "age": 77,
+   "child": false,
+   "id": "kiln.cyril",
+   "lines": [
+    [
+     "Too much coal! Too little! You’re doing it wrong.",
+     ""
+    ],
+    [
+     "First winter, I stoked beside Hal. Still could.",
+     ""
+    ],
+    [
+     "Ottar, the wrist. Turn the wrist.",
+     ""
+    ],
+    [
+     "Pipe says you’re wrong. Pipe’s never wrong.",
+     ""
+    ]
+   ],
+   "name": "Cyril",
+   "sex": "m",
+   "trade": "once a stoker"
+  },
+  {
+   "age": 38,
+   "child": false,
+   "id": "kiln.gisla",
+   "lines": [
+    [
+     "Soot? That’s a night stoker’s face.",
+     ""
+    ],
+    [
+     "Better stoking beside Hamm than lying awake.",
+     ""
+    ],
+    [
+     "Bo’s with Liv all day. She’s good to him.",
+     ""
+    ],
+    [
+     "Bed. Don’t wake me.",
+     "morning"
+    ]
+   ],
+   "name": "Gisla",
+   "sex": "f",
+   "trade": "night stoker"
+  },
+  {
+   "age": 47,
+   "child": false,
+   "id": "kiln.grete",
+   "lines": [
+    [
+     "Pot’s always on. Bowl?",
+     ""
+    ],
+    [
+     "Stokers eat at all hours. So the pot never stops.",
+     ""
+    ],
+    [
+     "Lotta, count something else. Please.",
+     ""
+    ],
+    [
+     "Last bowls at ten.",
+     "night"
+    ]
+   ],
+   "name": "Grete",
+   "sex": "f",
+   "trade": "innkeeper"
+  },
+  {
+   "age": 44,
+   "child": false,
+   "id": "kiln.hamm",
+   "lines": [
+    [
+     "Shovel’s ready for Hal. Every dusk.",
+     "dusk"
+    ],
+    [
+     "Can’t sleep in the dark. So I stoke it.",
+     ""
+    ],
+    [
+     "Breakfast, then the night.",
+     "day"
+    ],
+    [
+     "Hot as noon in here. All night long.",
+     "night"
+    ]
+   ],
+   "name": "Hamm",
+   "sex": "m",
+   "trade": "night stoker"
+  },
+  {
+   "age": 24,
+   "child": false,
+   "id": "kiln.hanna",
+   "lines": [
+    [
+     "One of Hal’s rifles. Earned it at the butts.",
+     ""
+    ],
+    [
+     "I’d like the Row. Under Iska. One day.",
+     ""
+    ],
+    [
+     "North gate. Nothing gets past. Nothing has.",
+     ""
+    ],
+    [
+     "Leif? Pulling carts again? I hadn’t noticed.",
+     ""
+    ]
+   ],
+   "name": "Hanna",
+   "sex": "f",
+   "trade": "gate-keeper"
+  },
+  {
+   "age": 58,
+   "child": false,
+   "id": "kiln.holm",
+   "lines": [
+    [
+     "Let me tap that barrel. Hm. Hal’s work. Or a copy.",
+     ""
+    ],
+    [
+     "Iska and I learned together. She went to the Crossing.",
+     ""
+    ],
+    [
+     "South gate’s open. Iron-day folk, this way.",
+     "morning"
+    ],
+    [
+     "Iska writes. She says the city’s loud.",
+     ""
+    ]
+   ],
+   "name": "Holm",
+   "sex": "m",
+   "trade": "gate-keeper"
+  },
+  {
+   "age": 30,
+   "child": false,
+   "id": "kiln.kjell",
+   "lines": [
+    [
+     "Still going.",
+     "night"
+    ],
+    [
+     "Still going. Every hour, still going.",
+     "night"
+    ],
+    [
+     "Up the tower. Smoke’s fine.",
+     "dusk"
+    ],
+    [
+     "If the smoke stops, I’ll say. It won’t.",
+     ""
+    ]
+   ],
+   "name": "Kjell",
+   "sex": "m",
+   "trade": "night watch"
+  },
+  {
+   "age": 19,
+   "child": false,
+   "id": "kiln.leif",
+   "lines": [
+    [
+     "Pulled the cart alone. Again.",
+     ""
+    ],
+    [
+     "No help needed. Watch.",
+     ""
+    ],
+    [
+     "Did Hanna see that? She didn’t, did she.",
+     ""
+    ],
+    [
+     "The inn. Someone might be there.",
+     "dusk"
+    ]
+   ],
+   "name": "Leif",
+   "sex": "m",
+   "trade": "clay-digger"
+  },
+  {
+   "age": 41,
+   "child": false,
+   "id": "kiln.liv",
+   "lines": [
+    [
+     "Pots and jars. Good ones. Fair price.",
+     ""
+    ],
+    [
+     "Bo, Sigge, hands off the wheel.",
+     ""
+    ],
+    [
+     "A second wheel for Bo, when he’s big. That’s the plan.",
+     ""
+    ],
+    [
+     "Jar stall’s open. Look, don’t knock.",
+     "day"
+    ]
+   ],
+   "name": "Liv",
+   "sex": "f",
+   "trade": "potter"
+  },
+  {
+   "age": 8,
+   "child": true,
+   "id": "kiln.lotta",
+   "lines": [
+    [
+     "Three hundred and… I lost count again.",
+     ""
+    ],
+    [
+     "One, two, three… start again.",
+     ""
+    ],
+    [
+     "If I lose count I get to start over. That’s the fun.",
+     ""
+    ],
+    [
+     "Mum’s pot never stops. Never ever.",
+     ""
+    ]
+   ],
+   "name": "Lotta",
+   "sex": "f",
+   "trade": "child"
+  },
+  {
+   "age": 52,
+   "child": false,
+   "id": "kiln.marit",
+   "lines": [
+    [
+     "Glaze test, on my thumb. Good green.",
+     ""
+    ],
+    [
+     "The Kiln’s colour. I keep it.",
+     ""
+    ],
+    [
+     "Nessa’s quick. Very quick.",
+     ""
+    ],
+    [
+     "Lids on the glaze vats!",
+     "rain"
+    ]
+   ],
+   "name": "Marit",
+   "sex": "f",
+   "trade": "glazer"
+  },
+  {
+   "age": 30,
+   "child": false,
+   "id": "kiln.nessa",
+   "lines": [
+    [
+     "Green to the elbow. Glaze doesn’t come off.",
+     ""
+    ],
+    [
+     "Small kiln’s firing. Don’t open it.",
+     ""
+    ],
+    [
+     "I’m from the Hollow. Gorm’s girl. Still visiting, he says.",
+     ""
+    ],
+    [
+     "Marit’s green is the Kiln’s green. I want my own.",
+     ""
+    ],
+    [
+     "This one’s close. Not right. Close.",
+     "day"
+    ],
+    [
+     "Kiln mouth’s warm. Sit.",
+     "dusk"
+    ],
+    [
+     "Ten years here. Never went home. Don’t tell him.",
+     ""
+    ],
+    [
+     "Glaze runs in the wet. Move the rack!",
+     "rain"
+    ],
+    [
+     "Here. A green bead. My green.",
+     "trusted"
+    ]
+   ],
+   "name": "Nessa",
+   "sex": "f",
+   "trade": "glazer"
+  },
+  {
+   "age": 35,
+   "child": false,
+   "id": "kiln.oddny",
+   "lines": [
+    [
+     "Clay to the thigh. Good clay, though.",
+     ""
+    ],
+    [
+     "The pit slid once. Mind the edge.",
+     ""
+    ],
+    [
+     "Leif, slow down. The cart’s not a race.",
+     ""
+    ],
+    [
+     "Kiln mouth. Feet up. Finally.",
+     "dusk"
+    ]
+   ],
+   "name": "Oddny",
+   "sex": "f",
+   "trade": "clay-digger"
+  },
+  {
+   "age": 74,
+   "child": false,
+   "id": "kiln.old_runa",
+   "lines": [
+    [
+     "Careful. Every jar here is someone.",
+     ""
+    ],
+    [
+     "Which jar, which name, which week. It’s all in the ledger.",
+     ""
+    ],
+    [
+     "Bo’s little cats stay on the shelves. They’re company.",
+     ""
+    ],
+    [
+     "Stand with us while she reads. It helps.",
+     "dusk"
+    ]
+   ],
+   "name": "Old Runa",
+   "sex": "f",
+   "trade": "jar-keeper"
+  },
+  {
+   "age": 13,
+   "child": true,
+   "id": "kiln.ottar",
+   "lines": [
+    [
+     "One day I’ll feed it. Hal says maybe.",
+     ""
+    ],
+    [
+     "Coal. More coal. It’s always hungry.",
+     ""
+    ],
+    [
+     "Two buckets. Two more. Two more.",
+     "morning"
+    ],
+    [
+     "I sleep by the kiln. Warmest bed in the waste.",
+     ""
+    ],
+    [
+     "Cyril says I shovel wrong. I shovel fine.",
+     ""
+    ],
+    [
+     "Watching Hal. Watch how he does it.",
+     "dusk"
+    ],
+    [
+     "They found me at the door. The kiln kept me warm.",
+     ""
+    ],
+    [
+     "Eating with Hal. He doesn’t talk. I don’t mind.",
+     "day"
+    ]
+   ],
+   "name": "Ottar",
+   "sex": "m",
+   "trade": "kiln-boy"
+  },
+  {
+   "age": 10,
+   "child": true,
+   "id": "kiln.sigge",
+   "lines": [
+    [
+     "I pumped the bellows! Arvid let me!",
+     ""
+    ],
+    [
+     "Errands for the forge. Very important errands.",
+     ""
+    ],
+    [
+     "I’m going to be a smith. Like Hal. Grumpier.",
+     ""
+    ],
+    [
+     "Bo! Don’t touch the hot ones!",
+     ""
+    ]
+   ],
+   "name": "Sigge",
+   "sex": "m",
+   "trade": "child"
+  },
+  {
+   "age": 45,
+   "child": false,
+   "id": "kiln.torvald",
+   "lines": [
+    [
+     "Gorm sends his love. Well. He sends something.",
+     ""
+    ],
+    [
+     "My brother drives oil for the Well. Cleaner work.",
+     ""
+    ],
+    [
+     "Coal and charcoal. Fresh from the crater.",
+     "day"
+    ]
+   ],
+   "name": "Torvald",
+   "sex": "m",
+   "trade": "coal-carter"
+  },
+  {
+   "age": 23,
+   "child": false,
+   "id": "kiln.tove",
+   "lines": [
+    [
+     "Rag on the fingers. The wheel bites.",
+     ""
+    ],
+    [
+     "I opened my first firing too soon. Never again.",
+     ""
+    ],
+    [
+     "One day a jar of mine. On the shelves. Named.",
+     ""
+    ],
+    [
+     "Marit’s my aunt. Don’t mention the green.",
+     ""
+    ]
+   ],
+   "name": "Tove",
+   "sex": "f",
+   "trade": "potter"
+  },
+  {
+   "age": 50,
+   "child": false,
+   "id": "kiln.ulric",
+   "lines": [
+    [
+     "Burnt my apron through. Not my knee. Yet.",
+     ""
+    ],
+    [
+     "Thirty years on this mouth. It’s never thanked me.",
+     ""
+    ],
+    [
+     "Cyril trained me. He thinks he still does.",
+     ""
+    ],
+    [
+     "Turn’s over. Hamm’s up.",
+     "dusk"
+    ]
+   ],
+   "name": "Ulric",
+   "sex": "m",
+   "trade": "day stoker"
+  }
+ ],
+ "lanternwell": [
+  {
+   "age": 49,
+   "child": false,
+   "id": "lanternwell.anton",
+   "lines": [
+    [
+     "Barrels, barrels. The Well drinks barrels.",
+     ""
+    ],
+    [
+     "Rolling saves carrying. Try it.",
+     ""
+    ],
+    [
+     "My apprentice went off with the lamp-walkers. Good hands, wasted.",
+     ""
+    ],
+    [
+     "If you see Wim on the road, tell him the hoops need him.",
+     ""
+    ]
+   ],
+   "name": "Anton",
+   "sex": "m",
+   "trade": "cooper"
+  },
+  {
+   "age": 20,
+   "child": false,
+   "id": "lanternwell.aurel",
+   "lines": [
+    [
+     "Walking backwards is how rope gets made.",
+     ""
+    ],
+    [
+     "Rope and twine. Good lengths. Fair price.",
+     "day"
+    ],
+    [
+     "One day I’ll go down and see. Don’t tell Grandad.",
+     ""
+    ],
+    [
+     "Grandad says it breathes. I want to know what does.",
+     ""
+    ]
+   ],
+   "name": "Aurel",
+   "sex": "m",
+   "trade": "rope-man"
+  },
+  {
+   "age": 6,
+   "child": true,
+   "id": "lanternwell.benno",
+   "lines": [
+    [
+     "That’s eleven paces. I’m good at paces.",
+     ""
+    ],
+    [
+     "Benedek paces too. He doesn’t know I copy.",
+     ""
+    ],
+    [
+     "You’re six paces from the vat. Too close.",
+     ""
+    ],
+    [
+     "Put me down, Mila. I can walk.",
+     ""
+    ]
+   ],
+   "name": "Benno",
+   "sex": "m",
+   "trade": "child"
+  },
+  {
+   "age": 45,
+   "child": false,
+   "id": "lanternwell.brun",
+   "lines": [
+    [
+     "Shade your lamp. Like this. See?",
+     "night"
+    ],
+    [
+     "A bright lamp on the wall draws them. I’ve seen it.",
+     ""
+    ],
+    [
+     "Going up. Hand over your light.",
+     "dusk"
+    ],
+    [
+     "Quiet. Don’t make me shout.",
+     "night"
+    ]
+   ],
+   "name": "Brun",
+   "sex": "m",
+   "trade": "night watch"
+  },
+  {
+   "age": 34,
+   "child": false,
+   "id": "lanternwell.csaba",
+   "lines": [
+    [
+     "Nine derricks. Ten. Eleven. All there.",
+     "night"
+    ],
+    [
+     "Eleven derricks. Always eleven.",
+     ""
+    ],
+    [
+     "Trimming the covered lamps. Mind your fingers.",
+     "dusk"
+    ]
+   ],
+   "name": "Csaba",
+   "sex": "m",
+   "trade": "night watch"
+  },
+  {
+   "age": 8,
+   "child": true,
+   "id": "lanternwell.ferko",
+   "lines": [
+    [
+     "Holding my breath past the vats. Don’t talk.",
+     ""
+    ],
+    [
+     "Mum says it’s a joke. I hold it anyway.",
+     ""
+    ],
+    [
+     "Dad’s pole is the biggest in the Well.",
+     ""
+    ]
+   ],
+   "name": "Ferko",
+   "sex": "m",
+   "trade": "child"
+  },
+  {
+   "age": 50,
+   "child": false,
+   "id": "lanternwell.garran",
+   "lines": [
+    [
+     "Morning, for me. Breakfast at four in the afternoon.",
+     "day"
+    ],
+    [
+     "Night oil comes up cool and clear. That’s the rule.",
+     "night"
+    ],
+    [
+     "Haskel says forty. I say forty-one.",
+     ""
+    ],
+    [
+     "Winch is yours, Haskel. Mind her.",
+     "morning"
+    ]
+   ],
+   "name": "Garran",
+   "sex": "m",
+   "trade": "head of the night draw"
+  },
+  {
+   "age": 47,
+   "child": false,
+   "id": "lanternwell.haskel",
+   "lines": [
+    [
+     "Every bucket chalked. The door doesn’t lie.",
+     ""
+    ],
+    [
+     "My grandfather chalked that door for the Order.",
+     ""
+    ],
+    [
+     "Forty buckets today. Garran’ll say he did forty-one.",
+     ""
+    ],
+    [
+     "Well-house step. Best seat at noon.",
+     "day"
+    ]
+   ],
+   "name": "Haskel",
+   "sex": "m",
+   "trade": "head of the day draw"
+  },
+  {
+   "age": 29,
+   "child": false,
+   "id": "lanternwell.ilka",
+   "lines": [
+    [
+     "No guns near the vats. I carry a pole.",
+     ""
+    ],
+    [
+     "A pole’s enough. Hasn’t failed me yet.",
+     ""
+    ],
+    [
+     "Jakob was this big when I started raising him.",
+     ""
+    ]
+   ],
+   "name": "Ilka",
+   "sex": "f",
+   "trade": "day watch"
+  },
+  {
+   "age": 14,
+   "child": true,
+   "id": "lanternwell.imke",
+   "lines": [
+    [
+     "Never run near the vats. Never.",
+     ""
+    ],
+    [
+     "Skimming. The scum goes there, the oil stays.",
+     "morning"
+    ],
+    [
+     "Jars to the store. Walk, don’t run.",
+     "day"
+    ],
+    [
+     "Knucklebones? Everyone loses to me.",
+     "dusk"
+    ],
+    [
+     "Old Dov carved these knucklebones. Don’t lose one.",
+     ""
+    ],
+    [
+     "Mum’s arms are black to the shoulder. Don’t stare.",
+     ""
+    ],
+    [
+     "I’d like to learn rendering. From Benedek. Someday.",
+     ""
+    ],
+    [
+     "Lids! I’ve got this one!",
+     "rain"
+    ]
+   ],
+   "name": "Imke",
+   "sex": "f",
+   "trade": "vat-worker"
+  },
+  {
+   "age": 26,
+   "child": false,
+   "id": "lanternwell.jakob",
+   "lines": [
+    [
+     "How many barrels on that cart? Just asking.",
+     ""
+    ],
+    [
+     "Mara taught me to count barrels. Twice.",
+     ""
+    ],
+    [
+     "North gate. Carts out, carts in. I count them all.",
+     ""
+    ],
+    [
+     "My sister’s the pole. I’m the counting.",
+     ""
+    ]
+   ],
+   "name": "Jakob",
+   "sex": "m",
+   "trade": "day watch"
+  },
+  {
+   "age": 44,
+   "child": false,
+   "id": "lanternwell.juna",
+   "lines": [
+    [
+     "Wiped and full. That’s how a jar should be.",
+     ""
+    ],
+    [
+     "Oil stall’s open. Bring your jar.",
+     "day"
+    ],
+    [
+     "My sister sells oil at the Crossing. I send her the best.",
+     ""
+    ],
+    [
+     "Home. Two children and a husband with chalk on him.",
+     "dusk"
+    ]
+   ],
+   "name": "Juna",
+   "sex": "f",
+   "trade": "day drawer and oil-seller"
+  },
+  {
+   "age": 31,
+   "child": false,
+   "id": "lanternwell.konrad",
+   "lines": [
+    [
+     "Your axle’s dry. I can hear it from here.",
+     ""
+    ],
+    [
+     "Lost a cart to a dry axle once. Never again.",
+     ""
+    ],
+    [
+     "My brother hauls coal for the Kiln. Black as a pot.",
+     ""
+    ]
+   ],
+   "name": "Konrad",
+   "sex": "m",
+   "trade": "carter"
+  },
+  {
+   "age": 35,
+   "child": false,
+   "id": "lanternwell.laszlo",
+   "lines": [
+    [
+     "Don’t look down the well. I never do.",
+     ""
+    ],
+    [
+     "Hand over hand. Don’t think about the bottom.",
+     ""
+    ],
+    [
+     "The rope’s fine. The rope’s fine.",
+     "night"
+    ],
+    [
+     "Ask Dov about the well. Not me.",
+     ""
+    ]
+   ],
+   "name": "Laszlo",
+   "sex": "m",
+   "trade": "night drawer"
+  },
+  {
+   "age": 25,
+   "child": false,
+   "id": "lanternwell.liesl",
+   "lines": [
+    [
+     "Sister Agna says rest. Well, she would say it.",
+     ""
+    ],
+    [
+     "I talk for her. She lets me. I talk too much.",
+     ""
+    ],
+    [
+     "Waiting at the chapel door. She’ll come out.",
+     "dusk"
+    ]
+   ],
+   "name": "Liesl",
+   "sex": "f",
+   "trade": "healer's helper"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "lanternwell.mara_tull",
+   "lines": [
+    [
+     "Twelve barrels. Twelve. I’ll count again.",
+     ""
+    ],
+    [
+     "I drove for Orla. Now I drive for me.",
+     ""
+    ],
+    [
+     "Two carts one day. My own line. You’ll see.",
+     ""
+    ],
+    [
+     "I owe Orla a wheel. She’ll get it. One day.",
+     ""
+    ],
+    [
+     "Jakob counts my barrels too. I taught him.",
+     ""
+    ],
+    [
+     "Loading. One barrel. Two. One. Two. Again.",
+     "morning"
+    ],
+    [
+     "Yard fire. My feet are done.",
+     "dusk"
+    ],
+    [
+     "Two carts. My own line. One day.",
+     ""
+    ],
+    [
+     "I drove for Orla. I owe her a wheel. She knows.",
+     ""
+    ],
+    [
+     "Konrad’s quick. Too quick. He’ll learn.",
+     ""
+    ],
+    [
+     "Kind people on the road. Be careful of them.",
+     ""
+    ],
+    [
+     "Rain on the road. Slow and slippery. Still go.",
+     "rain"
+    ],
+    [
+     "No carts in ash. Not even mine.",
+     "ash"
+    ],
+    [
+     "Need a cart? I’m not cheap. I’m good.",
+     "stranger"
+    ],
+    [
+     "Ride along? Count the barrels for me.",
+     "known"
+    ],
+    [
+     "If anyone on the road offers to help, say no. Say I said so.",
+     "trusted"
+    ],
+    [
+     "Ride with me to the Crossing. I’ll show you the safe stones.",
+     "kin"
+    ],
+    [
+     "Count twice. Trust once. That’s the road.",
+     ""
+    ]
+   ],
+   "name": "Mara Tull",
+   "sex": "f",
+   "trade": "carter"
+  },
+  {
+   "age": 10,
+   "child": true,
+   "id": "lanternwell.mila",
+   "lines": [
+    [
+     "This is Benno. I carry him. He’s heavy.",
+     ""
+    ],
+    [
+     "Mum’s at the stall. I’m in charge.",
+     ""
+    ],
+    [
+     "Lessons at the chapel step. Liesl talks the whole time.",
+     ""
+    ],
+    [
+     "Benno, stop pacing. Benno.",
+     ""
+    ]
+   ],
+   "name": "Mila",
+   "sex": "f",
+   "trade": "child"
+  },
+  {
+   "age": 72,
+   "child": false,
+   "id": "lanternwell.old_dov",
+   "lines": [
+    [
+     "Hear that? The well’s breathing.",
+     ""
+    ],
+    [
+     "Rope’s spliced. It’ll hold a man. Maybe two.",
+     ""
+    ],
+    [
+     "A bad splice drops a bucket. A worse one drops a man.",
+     "morning"
+    ],
+    [
+     "I spliced for the Order as a boy. Same rope. More knots.",
+     ""
+    ],
+    [
+     "Sit with me. Listen. There. Hear it?",
+     "dusk"
+    ],
+    [
+     "Sometimes the rope goes slack. Then it pulls.",
+     "dusk"
+    ],
+    [
+     "Aurel walks backwards like his father did.",
+     ""
+    ],
+    [
+     "Aurel wants to go down. He won’t. Not while I’m here.",
+     ""
+    ],
+    [
+     "Testing the winch. Every day. Every day.",
+     "day"
+    ],
+    [
+     "The well’s quiet tonight. I don’t trust quiet.",
+     "night"
+    ],
+    [
+     "Splicing. A rope remembers every knot you give it.",
+     "morning"
+    ],
+    [
+     "Home for bread. Back to the rope.",
+     "day"
+    ],
+    [
+     "Testing the winch. Hear it groan? Good groan.",
+     "day"
+    ],
+    [
+     "Sitting by the well. Listening. It breathes, you know.",
+     "dusk"
+    ],
+    [
+     "Spliced this rope for the Order’s last draws. Still holds.",
+     ""
+    ],
+    [
+     "Imke’s knucklebones? I carved them. From a goat.",
+     ""
+    ],
+    [
+     "Aurel took the rope-walk. Good hands. His father’s hands.",
+     ""
+    ],
+    [
+     "Laszlo was at the winch that day. Don’t ask him about it.",
+     ""
+    ],
+    [
+     "Wet rope swells. Tighter. Better.",
+     "rain"
+    ],
+    [
+     "Don’t lean on the well. It doesn’t like it.",
+     "stranger"
+    ],
+    [
+     "You again. Sit. Listen to it with me.",
+     "known"
+    ],
+    [
+     "A knot for you. Bowline. Never slips.",
+     "trusted"
+    ],
+    [
+     "When I’m gone, sit here sometimes. It likes company.",
+     "kin"
+    ],
+    [
+     "Quiet tonight. Good. Quiet’s good.",
+     "night"
+    ],
+    [
+     "Seventy-two. My hands are older than the derricks.",
+     ""
+    ],
+    [
+     "A rope is a promise. Don’t make one you won’t keep.",
+     ""
+    ]
+   ],
+   "name": "Old Dov",
+   "sex": "m",
+   "trade": "rope-man"
+  },
+  {
+   "age": 33,
+   "child": false,
+   "id": "lanternwell.petra",
+   "lines": [
+    [
+     "Tie your sleeves near the winch. It takes them.",
+     ""
+    ],
+    [
+     "Twine, not cloth. Twine snaps. Cloth drags you in.",
+     ""
+    ],
+    [
+     "Anton makes the barrels. I fill them.",
+     ""
+    ],
+    [
+     "Zita! Out of the barrel!",
+     ""
+    ]
+   ],
+   "name": "Petra",
+   "sex": "f",
+   "trade": "day drawer"
+  },
+  {
+   "age": 42,
+   "child": false,
+   "id": "lanternwell.rudd",
+   "lines": [
+    [
+     "Stir slow. Fast makes foam. Foam burns.",
+     ""
+    ],
+    [
+     "Pole’s twice my height. Keeps me back from the heat.",
+     ""
+    ],
+    [
+     "Married Vash at the yard fire. Best night of my life.",
+     ""
+    ],
+    [
+     "Ferko! Breathe! It was a joke!",
+     ""
+    ]
+   ],
+   "name": "Rudd",
+   "sex": "m",
+   "trade": "vat-worker"
+  },
+  {
+   "age": 39,
+   "child": false,
+   "id": "lanternwell.selma",
+   "lines": [
+    [
+     "Black to the shoulder. It doesn’t wash out.",
+     ""
+    ],
+    [
+     "Imke’s not staying in the vats. Not if I can help it.",
+     ""
+    ],
+    [
+     "My cousin Bette digs at Cinderwick. Tell her I said hello.",
+     ""
+    ],
+    [
+     "The fire’s fine. Ten paces off. Fine.",
+     "dusk"
+    ]
+   ],
+   "name": "Selma",
+   "sex": "f",
+   "trade": "vat-worker"
+  },
+  {
+   "age": 28,
+   "child": false,
+   "id": "lanternwell.tibor",
+   "lines": [
+    [
+     "If you hear humming in the dark, it’s me.",
+     ""
+    ],
+    [
+     "Days would be nice. Sun on your face. Imagine.",
+     ""
+    ],
+    [
+     "Breakfast. Again. Always breakfast.",
+     "day"
+    ],
+    [
+     "Hm, hm. Still here. Hm.",
+     "night"
+    ]
+   ],
+   "name": "Tibor",
+   "sex": "m",
+   "trade": "night drawer"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "lanternwell.vash",
+   "lines": [
+    [
+     "One, two, round we go. Three, four, slow.",
+     ""
+    ],
+    [
+     "Sing to the stir and the oil turns even.",
+     ""
+    ],
+    [
+     "I told Ferko to hold his breath once. He still does.",
+     ""
+    ],
+    [
+     "Home. Rudd cooks. Badly.",
+     "dusk"
+    ]
+   ],
+   "name": "Vash",
+   "sex": "f",
+   "trade": "vat-worker"
+  },
+  {
+   "age": 56,
+   "child": false,
+   "id": "lanternwell.wilma",
+   "lines": [
+    [
+     "Night draw’s in for breakfast. Sit quiet.",
+     "morning"
+    ],
+    [
+     "A smoked chimney is a lazy house. So I polish.",
+     ""
+    ],
+    [
+     "Benedek eats here whether he likes it or not.",
+     ""
+    ],
+    [
+     "Last bowl at eleven. Then the door.",
+     "night"
+    ]
+   ],
+   "name": "Wilma",
+   "sex": "f",
+   "trade": "innkeeper"
+  },
+  {
+   "age": 9,
+   "child": true,
+   "id": "lanternwell.zita",
+   "lines": [
+    [
+     "You can’t see me. I’m a barrel.",
+     ""
+    ],
+    [
+     "I got rolled once. All the way to the yard.",
+     ""
+    ],
+    [
+     "This barrel’s mine. Dad made it.",
+     ""
+    ],
+    [
+     "Shh. Hiding.",
+     ""
+    ]
+   ],
+   "name": "Zita",
+   "sex": "f",
+   "trade": "child"
+  }
+ ],
+ "lastlight": [
+  {
+   "age": 36,
+   "child": false,
+   "id": "lastlight.bethan",
+   "lines": [
+    [
+     "Every hour. My light, then hers.",
+     "night"
+    ],
+    [
+     "Nobody else hears us talking. That’s the best of it.",
+     ""
+    ],
+    [
+     "Asleep. Shh.",
+     "morning"
+    ],
+    [
+     "Watch with me one night. Count the hours by the lamp.",
+     "trusted"
+    ]
+   ],
+   "name": "Bethan",
+   "sex": "f",
+   "trade": "watch by night"
+  },
+  {
+   "age": 15,
+   "child": true,
+   "id": "lastlight.gilly",
+   "lines": [
+    [
+     "Oil to the elbows. That’s how you know a lamp-girl.",
+     ""
+    ],
+    [
+     "Wicks. Then oil up the stair. Then wicks.",
+     "morning"
+    ],
+    [
+     "Up with Aud. She’s teaching me the lamp.",
+     "dusk"
+    ],
+    [
+     "I rode out from the Crossing at ten. I didn’t ride back.",
+     ""
+    ],
+    [
+     "Next keeper. Me. One day.",
+     ""
+    ],
+    [
+     "What if she says I’m ready? What then?",
+     ""
+    ],
+    [
+     "Crossing way? Is the wall lane still there?",
+     "stranger"
+    ],
+    [
+     "Come up the stair. Just once. Don’t touch the lamp.",
+     "trusted"
+    ]
+   ],
+   "name": "Gilly",
+   "sex": "f",
+   "trade": "lamp-girl"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "lastlight.isidore",
+   "lines": [
+    [
+     "Swept the steps. Again. Nothing else to do.",
+     ""
+    ],
+    [
+     "There’s usually nothing else. I like it.",
+     ""
+    ],
+    [
+     "Gate and wall. Quiet. Always quiet.",
+     "morning"
+    ],
+    [
+     "A visitor! I’ll sweep a step for you.",
+     "stranger"
+    ]
+   ],
+   "name": "Isidore",
+   "sex": "m",
+   "trade": "watch by day"
+  },
+  {
+   "age": 19,
+   "child": false,
+   "id": "lastlight.nedric",
+   "lines": [
+    [
+     "What’s past the rim? Have you been? Tell me.",
+     ""
+    ],
+    [
+     "Broken axle. Last year’s cart. I stayed.",
+     ""
+    ],
+    [
+     "Hunting. Or mending. Both, most days.",
+     "morning"
+    ],
+    [
+     "You’ve been further than me! Sit! Tell!",
+     "stranger"
+    ]
+   ],
+   "name": "Nedric",
+   "sex": "m",
+   "trade": "carter's boy"
+  },
+  {
+   "age": 70,
+   "child": false,
+   "id": "lastlight.old_pruett",
+   "lines": [
+    [
+     "There, pot. Nearly done. Patience.",
+     ""
+    ],
+    [
+     "The pot was on the boat too. We go back.",
+     ""
+    ],
+    [
+     "One meal at noon. One at dusk. That’s the tower.",
+     "day"
+    ],
+    [
+     "Eat. The pot says you look thin.",
+     "stranger"
+    ]
+   ],
+   "name": "Old Pruett",
+   "sex": "m",
+   "trade": "cook"
+  }
+ ],
+ "lenscamp": [
+  {
+   "age": 31,
+   "child": false,
+   "id": "lenscamp.aster",
+   "lines": [
+    [
+     "Ropes and a hammer. That’s a lens-seeker.",
+     ""
+    ],
+    [
+     "Came with Wenna from Cogwright. Long walk.",
+     ""
+    ],
+    [
+     "Glass underfoot. Watch your step.",
+     "stranger"
+    ],
+    [
+     "Help me sort? The broken pile is huge.",
+     "trusted"
+    ]
+   ],
+   "name": "Aster",
+   "sex": "m",
+   "trade": "lens-seekers"
+  },
+  {
+   "age": 17,
+   "child": false,
+   "id": "lenscamp.brigid",
+   "lines": [
+    [
+     "Glass dust in my hair. Always. It sparkles.",
+     ""
+    ],
+    [
+     "Teodor complains about me. That means he likes me.",
+     ""
+    ],
+    [
+     "Turning the wheel. Round and round.",
+     "morning"
+    ],
+    [
+     "Bed early. Wheel arms.",
+     "dusk"
+    ]
+   ],
+   "name": "Brigid",
+   "sex": "f",
+   "trade": "teodor's apprentice"
+  },
+  {
+   "age": 22,
+   "child": false,
+   "id": "lenscamp.lio",
+   "lines": [
+    [
+     "I’ve been to the top of the highest tower. Once.",
+     ""
+    ],
+    [
+     "I climb anything. Anything!",
+     ""
+    ],
+    [
+     "Lamp tent. My legs are done.",
+     "dusk"
+    ],
+    [
+     "Climb with me tomorrow. Not the high one.",
+     "trusted"
+    ]
+   ],
+   "name": "Lio",
+   "sex": "m",
+   "trade": "lens-seekers"
+  },
+  {
+   "age": 54,
+   "child": false,
+   "id": "lenscamp.marta",
+   "lines": [
+    [
+     "I cook by Wenna’s rejects. Best light in the camp.",
+     ""
+    ],
+    [
+     "Pot’s on. Sit under the lenses.",
+     "dusk"
+    ],
+    [
+     "Seven bowls. Always seven. Sometimes eight.",
+     ""
+    ],
+    [
+     "Eight! Sit. You’re eight tonight.",
+     "stranger"
+    ]
+   ],
+   "name": "Marta",
+   "sex": "f",
+   "trade": "cook; keeps the inn tent"
+  }
+ ],
+ "mourners": [
+  {
+   "age": 50,
+   "child": false,
+   "id": "mourners.absalom",
+   "lines": [
+    [
+     "Cold? Here. Take the shawl.",
+     ""
+    ],
+    [
+     "I counted for the Guild once. Now I sit.",
+     ""
+    ],
+    [
+     "The dead owe nothing. That’s a comfort.",
+     ""
+    ],
+    [
+     "Second turn. Bring your own shawl next time.",
+     "day"
+    ]
+   ],
+   "name": "Absalom",
+   "sex": "m",
+   "trade": "mourner"
+  },
+  {
+   "age": 44,
+   "child": false,
+   "id": "mourners.amos",
+   "lines": [
+    [
+     "One dug ahead. Always one.",
+     ""
+    ],
+    [
+     "Someone always comes. So it’s ready.",
+     ""
+    ],
+    [
+     "Ezra’s listening again. Let him.",
+     ""
+    ],
+    [
+     "At the graves with Ione. Just keeping her company.",
+     "dusk"
+    ]
+   ],
+   "name": "Amos",
+   "sex": "m",
+   "trade": "gravedigger"
+  },
+  {
+   "age": 58,
+   "child": false,
+   "id": "mourners.bartle",
+   "lines": [
+    [
+     "Lych-gate’s barring. Inside or out?",
+     "dusk"
+    ],
+    [
+     "A spade wants care. Like a blade.",
+     ""
+    ],
+    [
+     "I came here young. I stayed.",
+     ""
+    ],
+    [
+     "Wendel walks soft. Gets it from his mother.",
+     ""
+    ]
+   ],
+   "name": "Bartle",
+   "sex": "m",
+   "trade": "gravedigger"
+  },
+  {
+   "age": 61,
+   "child": false,
+   "id": "mourners.constance",
+   "lines": [
+    [
+     "Sit if you like. They like company.",
+     ""
+    ],
+    [
+     "A husband and four little ones. All in one winter.",
+     ""
+    ],
+    [
+     "My hands won’t be still. They never are.",
+     ""
+    ],
+    [
+     "Morning turn. The new graves, first.",
+     "morning"
+    ]
+   ],
+   "name": "Constance",
+   "sex": "f",
+   "trade": "mourner"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "mourners.davit",
+   "lines": [
+    [
+     "Hat off at every grave. It’s only right.",
+     ""
+    ],
+    [
+     "Stone and water. That’s my day.",
+     ""
+    ],
+    [
+     "Twice past the same grave, twice the hat.",
+     ""
+    ],
+    [
+     "Noll, mind the rows. Walk round.",
+     ""
+    ]
+   ],
+   "name": "Davit",
+   "sex": "m",
+   "trade": "refugee"
+  },
+  {
+   "age": 63,
+   "child": false,
+   "id": "mourners.dunstan",
+   "lines": [
+    [
+     "Noon. Exactly noon.",
+     ""
+    ],
+    [
+     "I rang for someone this morning. You’ll hear who.",
+     ""
+    ],
+    [
+     "The dead tell me when. I just pull the rope.",
+     ""
+    ],
+    [
+     "Six bells. Up, all of you.",
+     "morning"
+    ],
+    [
+     "My hands know this rope. They knew another, once.",
+     ""
+    ],
+    [
+     "Dusk bell, then bed. Don’t wake me unless it’s for a bell.",
+     "dusk"
+    ],
+    [
+     "Don’t ask where I’m from. I’m from here now.",
+     ""
+    ],
+    [
+     "When it’s your time, I’ll ring you well.",
+     "trusted"
+    ]
+   ],
+   "name": "Dunstan",
+   "sex": "m",
+   "trade": "bell-ringer"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "mourners.ezra",
+   "lines": [
+    [
+     "Shh. I’m listening to the ground.",
+     ""
+    ],
+    [
+     "Ione hears them. I’ll hear them too, one day.",
+     ""
+    ],
+    [
+     "Nothing yet. I’ll keep trying.",
+     ""
+    ],
+    [
+     "Amos digs ahead. I dig behind. It works.",
+     ""
+    ]
+   ],
+   "name": "Ezra",
+   "sex": "m",
+   "trade": "gravedigger"
+  },
+  {
+   "age": 38,
+   "child": false,
+   "id": "mourners.joan",
+   "lines": [
+    [
+     "I still look north. Old habit.",
+     ""
+    ],
+    [
+     "We came from the Gallows Road. Two winters back.",
+     ""
+    ],
+    [
+     "My sister’s out there somewhere. On that road.",
+     ""
+    ]
+   ],
+   "name": "Joan",
+   "sex": "f",
+   "trade": "refugee"
+  },
+  {
+   "age": 10,
+   "child": true,
+   "id": "mourners.linnet",
+   "lines": [
+    [
+     "Here lies… Tam. I can read!",
+     ""
+    ],
+    [
+     "I learned my letters off the markers.",
+     ""
+    ],
+    [
+     "This one says beloved. Lots of them say beloved.",
+     ""
+    ],
+    [
+     "Dad, how do you spell your name?",
+     ""
+    ]
+   ],
+   "name": "Linnet",
+   "sex": "f",
+   "trade": "child"
+  },
+  {
+   "age": 8,
+   "child": true,
+   "id": "mourners.little_moth",
+   "lines": [
+    [
+     "This one’s my friend. Nobody else visits her.",
+     ""
+    ],
+    [
+     "Ione says I walk like a ghost. Good.",
+     ""
+    ],
+    [
+     "That’s my mother’s grave. She has no name yet.",
+     ""
+    ],
+    [
+     "Orrin will cut her name when I find it.",
+     ""
+    ],
+    [
+     "Following Ione. Quietly. Very quietly.",
+     "morning"
+    ],
+    [
+     "Playing among the markers. They don’t mind.",
+     "day"
+    ],
+    [
+     "Noll brings pebbles for her. White ones.",
+     ""
+    ],
+    [
+     "Do you know a name? A woman’s name? Any name?",
+     ""
+    ],
+    [
+     "Goodnight, Mother. Back tomorrow.",
+     "dusk"
+    ]
+   ],
+   "name": "Little Moth",
+   "sex": "f",
+   "trade": ""
+  },
+  {
+   "age": 7,
+   "child": true,
+   "id": "mourners.noll",
+   "lines": [
+    [
+     "White pebbles for the graves. Want one?",
+     ""
+    ],
+    [
+     "These are for Moth’s mother. The whitest ones.",
+     ""
+    ],
+    [
+     "Moth’s my friend. She talks to graves. I bring rocks.",
+     ""
+    ],
+    [
+     "Found a really white one! Look!",
+     ""
+    ]
+   ],
+   "name": "Noll",
+   "sex": "m",
+   "trade": "child"
+  },
+  {
+   "age": 55,
+   "child": false,
+   "id": "mourners.obed",
+   "lines": [
+    [
+     "The lamp stays at my feet. Not in my hand.",
+     "night"
+    ],
+    [
+     "A lamp in the hand blinds you to the dark.",
+     ""
+    ],
+    [
+     "Night turn. They’re quiet. Mostly.",
+     "night"
+    ],
+    [
+     "All still here. Handing over.",
+     "morning"
+    ]
+   ],
+   "name": "Obed",
+   "sex": "m",
+   "trade": "mourner"
+  },
+  {
+   "age": 81,
+   "child": false,
+   "id": "mourners.old_bramwell",
+   "lines": [
+    [
+     "Give me your hand. There. Better.",
+     ""
+    ],
+    [
+     "Nobody should go alone. So I sit.",
+     ""
+    ],
+    [
+     "Nine years I’ve asked her. Ten, this Oath.",
+     ""
+    ]
+   ],
+   "name": "Old Bramwell",
+   "sex": "m",
+   "trade": "the old"
+  },
+  {
+   "age": 46,
+   "child": false,
+   "id": "mourners.orrin",
+   "lines": [
+    [
+     "M, A, R… sorry. I say them as I cut.",
+     ""
+    ],
+    [
+     "Three thousand stones. The stone hears the name first.",
+     ""
+    ],
+    [
+     "Moth’s stone is waiting. Blank. For when she knows.",
+     ""
+    ],
+    [
+     "Linnet, read me that one back. Good.",
+     ""
+    ]
+   ],
+   "name": "Orrin",
+   "sex": "m",
+   "trade": "stone-cutter"
+  },
+  {
+   "age": 35,
+   "child": false,
+   "id": "mourners.patience",
+   "lines": [
+    [
+     "Mm. Mm-mm. Oh. Hello.",
+     ""
+    ],
+    [
+     "I came for one season. That was eleven years ago.",
+     ""
+    ],
+    [
+     "The song had words once. I forget them.",
+     ""
+    ],
+    [
+     "Mm-mm. My brother liked this one.",
+     ""
+    ]
+   ],
+   "name": "Patience",
+   "sex": "f",
+   "trade": "mourner"
+  },
+  {
+   "age": 29,
+   "child": false,
+   "id": "mourners.silas",
+   "lines": [
+    [
+     "Tags, markers, candles. Bone-day’s busy.",
+     ""
+    ],
+    [
+     "Ysolde and I trade names each season. Jar and stone.",
+     ""
+    ],
+    [
+     "My grandmother keeps the jars at the Kiln.",
+     ""
+    ],
+    [
+     "The lists nearly match this time. Nearly.",
+     "dusk"
+    ]
+   ],
+   "name": "Silas",
+   "sex": "m",
+   "trade": "stone-cutter"
+  },
+  {
+   "age": 31,
+   "child": false,
+   "id": "mourners.thea",
+   "lines": [
+    [
+     "Twelve rows. Thirteen. It keeps me awake.",
+     "night"
+    ],
+    [
+     "I grew up in the Crossing’s wall lane. This is quieter.",
+     ""
+    ],
+    [
+     "Never lost count. Not once.",
+     ""
+    ],
+    [
+     "Fourteen. Fifteen. Shh.",
+     "night"
+    ]
+   ],
+   "name": "Thea",
+   "sex": "f",
+   "trade": "mourner"
+  },
+  {
+   "age": 27,
+   "child": false,
+   "id": "mourners.verity",
+   "lines": [
+    [
+     "I tell them the news. They like to know.",
+     ""
+    ],
+    [
+     "Salt’s up this week, Grandad! Can you believe it?",
+     ""
+    ],
+    [
+     "They laugh too, you know. In their way.",
+     ""
+    ]
+   ],
+   "name": "Verity",
+   "sex": "f",
+   "trade": "mourner"
+  },
+  {
+   "age": 20,
+   "child": false,
+   "id": "mourners.wendel",
+   "lines": [
+    [
+     "Walk soft between the rows. They sleep lightly.",
+     ""
+    ],
+    [
+     "Cart at the north gate. I’ll carry them in.",
+     "morning"
+    ],
+    [
+     "Gently. Always gently.",
+     ""
+    ],
+    [
+     "Dad never talks about before. I don’t ask.",
+     ""
+    ]
+   ],
+   "name": "Wendel",
+   "sex": "m",
+   "trade": "gravedigger"
+  },
+  {
+   "age": 66,
+   "child": false,
+   "id": "mourners.widow_carrow",
+   "lines": [
+    [
+     "Four husbands. All here. All behaving.",
+     ""
+    ],
+    [
+     "Eat. The dead don’t, so you must.",
+     ""
+    ],
+    [
+     "A digger, a carter, a soldier, a mourner. Their things are on the wall.",
+     ""
+    ],
+    [
+     "Long house is open. Bread’s on the table.",
+     "morning"
+    ],
+    [
+     "Mourners first. Then whoever’s left.",
+     "day"
+    ],
+    [
+     "Sitting with the new ones. Somebody has to.",
+     "day"
+    ],
+    [
+     "Bramwell will ask again on the Oath. I’ll say no again.",
+     ""
+    ],
+    [
+     "No fifth. Don’t even think it.",
+     ""
+    ],
+    [
+     "Moth, wash your hands. Graves are dirty, dear.",
+     ""
+    ]
+   ],
+   "name": "Widow Carrow",
+   "sex": "f",
+   "trade": "keeper of the long house"
+  }
+ ],
+ "rimefold": [
+  {
+   "age": 58,
+   "child": false,
+   "id": "rimefold.aslaug",
+   "lines": [
+    [
+     "Pot on the lava stones. Always warm. Always.",
+     ""
+    ],
+    [
+     "Crews eat first. Then you.",
+     "morning"
+    ],
+    [
+     "Orm counts the oil. I count the bowls.",
+     ""
+    ]
+   ],
+   "name": "Aslaug",
+   "sex": "f",
+   "trade": "keeps the hall kitchen"
+  },
+  {
+   "age": 30,
+   "child": false,
+   "id": "rimefold.eyvind",
+   "lines": [
+    [
+     "Burns and frostbite. Same hand. Eydis’s forge.",
+     ""
+    ],
+    [
+     "Ice iron bites. Ask my fingers.",
+     ""
+    ],
+    [
+     "Stand back from the quench. It spits.",
+     "stranger"
+    ],
+    [
+     "Hold the tongs. There. Now you’re a forge hand.",
+     "trusted"
+    ]
+   ],
+   "name": "Eyvind",
+   "sex": "m",
+   "trade": "forge hands"
+  },
+  {
+   "age": 37,
+   "child": false,
+   "id": "rimefold.gro",
+   "lines": [
+    [
+     "What was that? A sound. A horn, then.",
+     "night"
+    ],
+    [
+     "I blow at every sound. They forgive me.",
+     ""
+    ],
+    [
+     "Asleep. If you hear a horn, it isn’t me.",
+     "morning"
+    ],
+    [
+     "If I blow for you, it means come home.",
+     "trusted"
+    ]
+   ],
+   "name": "Gro",
+   "sex": "f",
+   "trade": "the watch"
+  },
+  {
+   "age": 10,
+   "child": true,
+   "id": "rimefold.signy",
+   "lines": [
+    [
+     "Warm stones in my mitts. Want one?",
+     ""
+    ],
+    [
+     "Gran says I’ll burn my hands. I won’t.",
+     ""
+    ],
+    [
+     "Indoors now. Gran’s calling.",
+     "dusk"
+    ],
+    [
+     "Snow! The stones steam in it. Look!",
+     "snow"
+    ]
+   ],
+   "name": "Signy",
+   "sex": "f",
+   "trade": "children"
+  },
+  {
+   "age": 8,
+   "child": true,
+   "id": "rimefold.sindri",
+   "lines": [
+    [
+     "One sled, two sleds, three!",
+     ""
+    ],
+    [
+     "All the sleds home! Every one!",
+     "dusk"
+    ],
+    [
+     "Have you got a sled? We’ve got lots.",
+     "stranger"
+    ],
+    [
+     "You can count with me tomorrow.",
+     "trusted"
+    ]
+   ],
+   "name": "Sindri",
+   "sex": "m",
+   "trade": "children"
+  },
+  {
+   "age": 22,
+   "child": false,
+   "id": "rimefold.svala",
+   "lines": [
+    [
+     "Hah, ho, hah, ho. The bellows like a song.",
+     ""
+    ],
+    [
+     "If I stop singing, the fire stops. Truly.",
+     ""
+    ],
+    [
+     "Hall. I’ll sing there too. Without the bellows.",
+     "dusk"
+    ],
+    [
+     "Snow outside, heat in here. Best place in Rimefold.",
+     "snow"
+    ]
+   ],
+   "name": "Svala",
+   "sex": "f",
+   "trade": "forge hands"
+  },
+  {
+   "age": 44,
+   "child": false,
+   "id": "rimefold.thrain",
+   "lines": [
+    [
+     "I watch the ice. The land doesn’t move.",
+     ""
+    ],
+    [
+     "When the ice shifts, I shout. Then you run.",
+     ""
+    ],
+    [
+     "Came over the ice? Good. It held.",
+     "stranger"
+    ],
+    [
+     "Snow hides cracks. Walk where I walk.",
+     "snow"
+    ]
+   ],
+   "name": "Thrain",
+   "sex": "m",
+   "trade": "the watch"
+  },
+  {
+   "age": 39,
+   "child": false,
+   "id": "rimefold.ulf",
+   "lines": [
+    [
+     "Frost! Raven! Pull! Pull!",
+     ""
+    ],
+    [
+     "Crews out. Ropes on. Dogs first.",
+     "morning"
+    ],
+    [
+     "I shout the dogs’ names. The dogs come back more often.",
+     ""
+    ],
+    [
+     "Home. Count the sleds. All of them? Good.",
+     "dusk"
+    ],
+    [
+     "Hauk, Bodvar, Grani. My crew. Don’t tell them I said it.",
+     ""
+    ],
+    [
+     "Good snow. Fast snow. The dogs love it.",
+     "snow"
+    ],
+    [
+     "Grani laughs at the cold. Bodvar says that stops.",
+     ""
+    ],
+    [
+     "Want to ride a sled? No. You don’t.",
+     "stranger"
+    ],
+    [
+     "Ride with us once. Hold on. Don’t talk.",
+     "trusted"
+    ]
+   ],
+   "name": "Ulf",
+   "sex": "m",
+   "trade": "sled-driver"
+  }
+ ],
+ "saltreach": [
+  {
+   "age": 55,
+   "child": false,
+   "id": "saltreach.big_hetty",
+   "lines": [
+    [
+     "POT! Up the ladders, all of you!",
+     "dusk"
+    ],
+    [
+     "One pot for everyone. Eat or don’t. It’s good.",
+     ""
+    ],
+    [
+     "Third tent was mine. Brannoch forgets that.",
+     ""
+    ],
+    [
+     "Pot’s on from four. Diggers eat first.",
+     "morning"
+    ]
+   ],
+   "name": "Big Hetty",
+   "sex": "f",
+   "trade": "cook; keeps the inn"
+  },
+  {
+   "age": 36,
+   "child": false,
+   "id": "saltreach.breda",
+   "lines": [
+    [
+     "No lamp. A light on the pans draws them. A horn’s enough.",
+     "night"
+    ],
+    [
+     "If I blow twice, run. Don’t ask.",
+     "night"
+    ],
+    [
+     "Sleeping. Go away. Kindly.",
+     "morning"
+    ],
+    [
+     "Put that lamp out. Out there, I mean it.",
+     "stranger"
+    ]
+   ],
+   "name": "Breda",
+   "sex": "f",
+   "trade": "watch by night"
+  },
+  {
+   "age": 29,
+   "child": false,
+   "id": "saltreach.brodie",
+   "lines": [
+    [
+     "See this leg? Fell in. Lived. Tamsin set it.",
+     ""
+    ],
+    [
+     "You can fall in and live! Look! Look at it!",
+     ""
+    ],
+    [
+     "Fire. Did I show you the leg?",
+     "dusk"
+    ],
+    [
+     "Have you seen my leg? You will.",
+     "stranger"
+    ]
+   ],
+   "name": "Brodie",
+   "sex": "m",
+   "trade": "deep-pan digger"
+  },
+  {
+   "age": 30,
+   "child": false,
+   "id": "saltreach.corla",
+   "lines": [
+    [
+     "First child born at Saltreach. Second tent. Mind your feet.",
+     ""
+    ],
+    [
+     "Rigging. Don’t touch a rope you don’t know.",
+     "morning"
+    ],
+    [
+     "A net over the deep pans. Then nobody falls. Ever.",
+     ""
+    ],
+    [
+     "Kenan whistles every pull. You learn to hear it in your sleep.",
+     ""
+    ],
+    [
+     "Hauling. That rope’s got a digger on the end. Stand back.",
+     "day"
+    ],
+    [
+     "Splicing by the fire. Ropes don’t rest.",
+     "dusk"
+    ],
+    [
+     "Rope burns on both hands. A rope-woman’s rings.",
+     ""
+    ],
+    [
+     "Can you tie a knot? A real one? Show me.",
+     "stranger"
+    ],
+    [
+     "Here. A Saltreach knot. It’ll hold anything.",
+     "trusted"
+    ]
+   ],
+   "name": "Corla",
+   "sex": "f",
+   "trade": "rope-woman"
+  },
+  {
+   "age": 33,
+   "child": false,
+   "id": "saltreach.dunk",
+   "lines": [
+    [
+     "See the rope at my waist? Never come off since.",
+     ""
+    ],
+    [
+     "Fell in once. Corla had me out. Rope’s for next time.",
+     ""
+    ],
+    [
+     "Down the ladder. Rope on. Rope checked.",
+     "morning"
+    ],
+    [
+     "Flood’s coming. Up I go. Rope first.",
+     "rain"
+    ]
+   ],
+   "name": "Dunk",
+   "sex": "m",
+   "trade": "deep-pan digger"
+  },
+  {
+   "age": 38,
+   "child": false,
+   "id": "saltreach.fargo",
+   "lines": [
+    [
+     "Eleven down. Count them with me.",
+     "morning"
+    ],
+    [
+     "Eleven up. Good. Good.",
+     "dusk"
+    ],
+    [
+     "I count out loud. One day the numbers didn’t match.",
+     ""
+    ],
+    [
+     "You I’ll count too. Don’t mind it.",
+     "stranger"
+    ]
+   ],
+   "name": "Fargo",
+   "sex": "m",
+   "trade": "watch by day"
+  },
+  {
+   "age": 24,
+   "child": false,
+   "id": "saltreach.jinny",
+   "lines": [
+    [
+     "Bottom first! Again! Brannoch, did you see?",
+     ""
+    ],
+    [
+     "I beat the men down every morning. He won’t say it.",
+     ""
+    ],
+    [
+     "Race you down. You’ll lose. Everyone loses.",
+     "morning"
+    ],
+    [
+     "Tell Brannoch I’m fastest. He’ll believe a pilgrim.",
+     "trusted"
+    ]
+   ],
+   "name": "Jinny",
+   "sex": "f",
+   "trade": "deep-pan digger"
+  },
+  {
+   "age": 26,
+   "child": false,
+   "id": "saltreach.kenan",
+   "lines": [
+    [
+     "Old Dov’s my grandfather. Aurel’s my cousin. I’m the far one.",
+     ""
+    ],
+    [
+     "Came out for Corla’s knots. Staying for the edge.",
+     ""
+    ],
+    [
+     "Fire. Somebody sing. Rafe, sing.",
+     "dusk"
+    ]
+   ],
+   "name": "Kenan",
+   "sex": "m",
+   "trade": "rope-man"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "saltreach.rafe",
+   "lines": [
+    [
+     "If you can hear me singing, I’m still down there.",
+     ""
+    ],
+    [
+     "Deep pans. Deeper today. Louder, then.",
+     "morning"
+    ],
+    [
+     "Fire. Still singing. Can’t stop now.",
+     "dusk"
+    ],
+    [
+     "Sing something. Go on. The pans like it.",
+     "stranger"
+    ]
+   ],
+   "name": "Rafe",
+   "sex": "m",
+   "trade": "deep-pan digger"
+  },
+  {
+   "age": 51,
+   "child": false,
+   "id": "saltreach.sallow",
+   "lines": [
+    [
+     "Walked out from Cinderwick with Brannoch. Long time back.",
+     ""
+    ],
+    [
+     "Salt in every line on my face. It doesn’t wash out.",
+     ""
+    ],
+    [
+     "Bed early. Old men dig slower and sleep longer.",
+     "dusk"
+    ],
+    [
+     "Cinderwick? I don’t go back. Nothing for me there.",
+     ""
+    ]
+   ],
+   "name": "Sallow",
+   "sex": "m",
+   "trade": "deep-pan digger"
+  },
+  {
+   "age": 9,
+   "child": true,
+   "id": "saltreach.tad",
+   "lines": [
+    [
+     "I carry the water! To the edge. Not further.",
+     ""
+    ],
+    [
+     "I want to dig the deep pans. Gran says no.",
+     ""
+    ],
+    [
+     "Indoors now. Gran’s banging the pot.",
+     "dusk"
+    ],
+    [
+     "When I’m big, I’ll race Jinny. And win.",
+     "trusted"
+    ]
+   ],
+   "name": "Tad",
+   "sex": "m",
+   "trade": "hetty's grandson"
+  }
+ ],
+ "shadewell": [
+  {
+   "age": 10,
+   "child": true,
+   "id": "shadewell.amin",
+   "lines": [
+    [
+     "One, two, three… splash! Very deep!",
+     ""
+    ],
+    [
+     "I count the echo. Seven! I counted seven!",
+     ""
+    ],
+    [
+     "Indoors now. Mama says.",
+     "dusk"
+    ]
+   ],
+   "name": "Amin",
+   "sex": "m",
+   "trade": "children"
+  },
+  {
+   "age": 38,
+   "child": false,
+   "id": "shadewell.bilal",
+   "lines": [
+    [
+     "Two jars on the yoke. To the carts and back.",
+     ""
+    ],
+    [
+     "Don’t bump me. A spilled jar is a day’s pay.",
+     ""
+    ],
+    [
+     "Heavy jars today. Heavy everything.",
+     "heat"
+    ],
+    [
+     "Home. My shoulders say thank you.",
+     "dusk"
+    ]
+   ],
+   "name": "Bilal",
+   "sex": "m",
+   "trade": "water-traders"
+  },
+  {
+   "age": 35,
+   "child": false,
+   "id": "shadewell.leyla",
+   "lines": [
+    [
+     "Lamp shaded toward the water. Always.",
+     "night"
+    ],
+    [
+     "Why toward the water? Habit. Just habit.",
+     ""
+    ],
+    [
+     "Asleep. Tariq’s on.",
+     "morning"
+    ],
+    [
+     "My watch now. Quiet, please.",
+     "dusk"
+    ]
+   ],
+   "name": "Leyla",
+   "sex": "f",
+   "trade": "cistern guards"
+  },
+  {
+   "age": 70,
+   "child": false,
+   "id": "shadewell.old_fatin",
+   "lines": [
+    [
+     "Three full cisterns, when I was a girl. Three.",
+     ""
+    ],
+    [
+     "Tea all night. Who needs sleep?",
+     "night"
+    ],
+    [
+     "Sit. Tea. You look like the road.",
+     "stranger"
+    ]
+   ],
+   "name": "Old Fatin",
+   "sex": "f",
+   "trade": "keeps the inn"
+  },
+  {
+   "age": 52,
+   "child": false,
+   "id": "shadewell.omar",
+   "lines": [
+    [
+     "Ha! Dust. Always dust.",
+     ""
+    ],
+    [
+     "Fifty years of dust. I laugh or I’d cry.",
+     ""
+    ],
+    [
+     "Dusty? You’ll get dustier.",
+     "stranger"
+    ]
+   ],
+   "name": "Omar",
+   "sex": "m",
+   "trade": "dust-sweepers"
+  },
+  {
+   "age": 33,
+   "child": false,
+   "id": "shadewell.rania",
+   "lines": [
+    [
+     "Every cup in the book. Every one.",
+     ""
+    ],
+    [
+     "The water book is our law. I keep the law.",
+     ""
+    ],
+    [
+     "Name? I write it next to your cup.",
+     "stranger"
+    ],
+    [
+     "You’re in the book. In the good column.",
+     "trusted"
+    ]
+   ],
+   "name": "Rania",
+   "sex": "f",
+   "trade": "water-traders"
+  },
+  {
+   "age": 27,
+   "child": false,
+   "id": "shadewell.safa",
+   "lines": [
+    [
+     "Scarf tied twice. Once isn’t enough here.",
+     ""
+    ],
+    [
+     "I sweep the steps Yusra climbs. Clean steps.",
+     ""
+    ],
+    [
+     "Fire. Dust in my teeth. Still smiling.",
+     "dusk"
+    ],
+    [
+     "Tie your scarf twice. Trust me.",
+     "trusted"
+    ]
+   ],
+   "name": "Safa",
+   "sex": "f",
+   "trade": "dust-sweepers"
+  },
+  {
+   "age": 8,
+   "child": true,
+   "id": "shadewell.sana",
+   "lines": [
+    [
+     "Dust. Always dust.",
+     ""
+    ],
+    [
+     "I’m Ennis. Look. Little broom.",
+     ""
+    ],
+    [
+     "Boots off before the steps. Please.",
+     "stranger"
+    ]
+   ],
+   "name": "Sana",
+   "sex": "f",
+   "trade": "children"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "shadewell.tariq",
+   "lines": [
+    [
+     "Hand on the lid. All day. Nobody touches it.",
+     ""
+    ],
+    [
+     "Water is the Reach’s gold. I guard gold.",
+     ""
+    ],
+    [
+     "Step back from the cistern. Thank you.",
+     "stranger"
+    ],
+    [
+     "You can come close. Not too close.",
+     "trusted"
+    ]
+   ],
+   "name": "Tariq",
+   "sex": "m",
+   "trade": "cistern guards"
+  },
+  {
+   "age": 24,
+   "child": false,
+   "id": "shadewell.yusra",
+   "lines": [
+    [
+     "Something falls in, I go down. That’s the job.",
+     ""
+    ],
+    [
+     "Going down. Hold the rope. Don’t let go.",
+     "morning"
+    ],
+    [
+     "Drying out in the sun. Wet hair in the desert.",
+     "day"
+    ],
+    [
+     "Cold down there. Cold and very quiet.",
+     ""
+    ],
+    [
+     "Safa sweeps the steps I climb. Lovely woman.",
+     ""
+    ],
+    [
+     "Down I go, up I come. That’s the whole job.",
+     ""
+    ],
+    [
+     "Best job in the Reach today. I get to be cold.",
+     "heat"
+    ],
+    [
+     "Dropped something? I’ll fetch it. For a price.",
+     "stranger"
+    ],
+    [
+     "If I don’t come up, tell Ennis. Not Marah.",
+     "trusted"
+    ],
+    [
+     "Hair’s dry. Back down tomorrow.",
+     "dusk"
+    ]
+   ],
+   "name": "Yusra",
+   "sex": "f",
+   "trade": "cistern-diver"
+  }
+ ],
+ "stillwater": [
+  {
+   "age": 30,
+   "child": false,
+   "id": "stillwater.bair",
+   "lines": [
+    [
+     "Fur on everything. Don’t mind it.",
+     ""
+    ],
+    [
+     "Feeding. Then grooming. Then feeding.",
+     "morning"
+    ],
+    [
+     "I sleep with them. They’re warm. They don’t talk.",
+     "night"
+    ],
+    [
+     "That one’s Sorrel. That one’s Mouse. She bites.",
+     ""
+    ],
+    [
+     "Mitya helps me. He’s too big for that kit. Don’t tell him.",
+     ""
+    ],
+    [
+     "I learned the cats from Kestrel’s father. Long ago.",
+     ""
+    ],
+    [
+     "Let her smell you. Slowly. Good.",
+     "stranger"
+    ],
+    [
+     "Here. Groom her. She chose you.",
+     "trusted"
+    ],
+    [
+     "Wet cats. Angry cats. Stay back.",
+     "rain"
+    ]
+   ],
+   "name": "Bair",
+   "sex": "m",
+   "trade": "cat-keeper"
+  },
+  {
+   "age": 77,
+   "child": false,
+   "id": "stillwater.old_lyuba",
+   "lines": [
+    [
+     "Long taper. Never a torch. Torches spit.",
+     ""
+    ],
+    [
+     "Post by post. Fifty years. Every dusk.",
+     "dusk"
+    ],
+    [
+     "Trimming. A lamp wants care after a night.",
+     "morning"
+    ]
+   ],
+   "name": "Old Lyuba",
+   "sex": "f",
+   "trade": "lamp-keeper"
+  },
+  {
+   "age": 49,
+   "child": false,
+   "id": "stillwater.raisa",
+   "lines": [
+    [
+     "Ha! Hold on, the boat rocks!",
+     ""
+    ],
+    [
+     "Meals and beds. The bed rocks. You’ll sleep better.",
+     ""
+    ],
+    [
+     "Serving. Sit down quick, before I laugh.",
+     "dusk"
+    ],
+    [
+     "First night on the water? You’ll dream of fish.",
+     "stranger"
+    ]
+   ],
+   "name": "Raisa",
+   "sex": "f",
+   "trade": "keeps the inn boat"
+  },
+  {
+   "age": 40,
+   "child": false,
+   "id": "stillwater.tasha",
+   "lines": [
+    [
+     "Tar under my nails. Every day of my life.",
+     ""
+    ],
+    [
+     "Hulls first. Then stilts. Then hulls.",
+     "morning"
+    ],
+    [
+     "Talking to the river. She answers in how the hulls sit.",
+     "dusk"
+    ],
+    [
+     "Vasil lights the lamps after his nets. Then he’s mine.",
+     ""
+    ],
+    [
+     "A hull sitting low means something’s wrong. Always.",
+     ""
+    ],
+    [
+     "Rain’s fine. Rain floats. Leaks don’t.",
+     "rain"
+    ],
+    [
+     "Stand in the middle of the boat. The middle.",
+     "stranger"
+    ],
+    [
+     "I’ll build you a little boat. You’ll never use it. Take it.",
+     "trusted"
+    ],
+    [
+     "Petro balances on the gunwale. One day he’ll swim.",
+     ""
+    ]
+   ],
+   "name": "Tasha",
+   "sex": "f",
+   "trade": "boat-wright"
+  }
+ ]
+}

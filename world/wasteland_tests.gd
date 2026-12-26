@@ -3991,7 +3991,7 @@ func debug_wings() -> void:
 			break
 		var gp: Vector3 = e.global_position
 		var h: float = gp.y - terrain.height_at(gp.x, gp.z)
-		var clip: String = e._scan_anim.current_animation if e._scan_anim else "-"
+		var clip: String = e._scan_anim.current_animation if e._scan_anim else ("Fly" if e._sculpt and e._sculpt.gait == "glide" else "-")   # (drawn: her glide)
 		var d := Vector2(gp.x - player.global_position.x, gp.z - player.global_position.z).length()
 		took = took or e._wing > 0.0
 		high = maxf(high, h)
@@ -18653,7 +18653,8 @@ func debug_chatter() -> void:
 	var pcm := PackedByteArray()
 	pcm.resize(22050)
 	tone.data = pcm
-	for f in folk:
+	# (and the town's written residents, who fall into talk with them in their own voices: WResidents)
+	for f in folk + day_book.residents.filter(func(r): return is_instance_valid(r) and r.town == "cinderwick"):
 		for l in f.crowd.lines:
 			WVoices.test_clips[WVoices.clip_id(f.crowd.id, l[0])] = tone
 	Game.spoken_voices = true
@@ -19791,9 +19792,11 @@ func debug_daybook() -> void:
 		var want: String = Figure.ACT_TOOLS.get(fg.act, "")
 		if is_instance_valid(fg._held_node) and fg._held_node.visible and want != "keep":
 			tools_ok = false
+			print("DAYBOOK held %s act=%s book=%s" % [f.who, fg.act, f.book])
 		if want != "" and want != "keep":
 			if not (fg._props.has(want) and fg._props[want].visible):
 				tools_ok = false
+				print("DAYBOOK no %s %s act=%s book=%s" % [want, f.who, fg.act, f.book])
 			tools_seen[want] = true
 	var tob_fig: Figure = people.tobin.fig
 	print("DAYBOOK hands ok=%s tools=%s tobin=%s" % [tools_ok, ",".join(tools_seen.keys()), tob_fig.act])
@@ -19812,7 +19815,14 @@ func debug_daybook() -> void:
 	for f in here:
 		f._book_t = 0.0
 	await get_tree().create_timer(45.0).timeout
-	var asleep := here.filter(func(f): return f._hidden).size()
+	# (all but the night's own trades: the night watch is on the gate, as its day book says)
+	var sleepers := here.filter(func(f): return str(db.block(f.book, 2.0)[0]) == "home")
+	# (a digger called home straight from the pans outside the wall at two may still be on the last of the way,
+	# not stuck: that counts; in play they come in an hour before dusk)
+	var asleep := sleepers.filter(func(f): return f._hidden or (f.place == "home" and not f._way.is_empty() and f._stuck < 1.0)).size()
+	for f in sleepers:
+		if not f._hidden:
+			print("DAYBOOK awake %s book=%s place=%s way=%d stuck=%.1f d=%.1f" % [f.who, f.book, f.place, f._way.size(), f._stuck, f.global_position.distance_to(c)])
 	# The cost: the hour's plan for every keeper and walker in the waste, a hundred times
 	var all: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f.book != "")
 	var t0 := Time.get_ticks_usec()
@@ -19824,9 +19834,126 @@ func debug_daybook() -> void:
 	print("DAYBOOK inns=%d kept=%d stalls=%d kept=%d margery_in=%s" % [inns, kept_inns, stalls, kept_stalls, marg_in])
 	print("DAYBOOK tables=%d sellers=%d facing=%d" % [tables_n, sellers, facing])
 	print("DAYBOOK cinderwick folk=%d busy=%d acts=%s keeper_in=%s" % [here.size(), busy, ",".join(acts.keys()), keeper_in])
-	print("DAYBOOK dusk stalls_empty=%s night asleep=%d/%d rain=%s" % [stall_empty, asleep, here.size(), rain])
+	print("DAYBOOK dusk stalls_empty=%s night asleep=%d/%d rain=%s" % [stall_empty, asleep, sleepers.size(), rain])
 	var hesk_keepers: int = db.keepers.filter(func(f): return f.town == hk).size()
 	print("DAYBOOK cost block_us=%.2f folk=%d keepers=%d hesk_keepers=%d fps=%d" % [per_us, all.size(), db.keepers.size(), hesk_keepers, Engine.get_frames_per_second()])
+	get_tree().quit()
+
+
+## Test: every town's written residents (WResidents, from assets/voice/roll.json) are in their town with their own
+## voice and lines, those with a post at it (Joss behind Cinderwick's counter, Hugh at its forge), the rest about
+## their trade's day: the diggers out past the wall at the pans, the watch at the gates, the boilers at their work by
+## the gate road; women without beards; lines that wait for the rain said in the rain; and the new places found in
+## every town.
+func debug_residents() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 10.0
+	night = false
+	var db: WDayBook = day_book
+	# Every town but the city: all of its written residents put in it, each in their own voice
+	var towns := 0
+	var placed := 0
+	var written := 0
+	var short: Array = []
+	var voiced := 0
+	for k in WPlaces.SETTLEMENTS:
+		if WPlaces.SETTLEMENTS[k].get("city", false):
+			continue
+		var want: int = WResidents.for_town(k).size()
+		var got: int = db.residents_in(k)
+		written += want
+		placed += got
+		if want > 0:
+			towns += 1
+		if got != want:
+			short.append("%s %d/%d" % [k, got, want])
+	for f in db.residents:
+		if is_instance_valid(f) and f._voice != null and f._voice.voice == str(f.crowd.get("id", "")) and not (f.crowd.lines as Array).is_empty():
+			voiced += 1
+		elif is_instance_valid(f):
+			print("RESIDENTS unvoiced %s %s" % [f.crowd.get("id", ""), f._voice.voice if f._voice != null else "-"])
+	var hk := town_build.city_key()
+	print("RESIDENTS towns=%d placed=%d written=%d short=%s voiced=%d hesk=%d" % [towns, placed, written, short, voiced, db.residents_in(hk)])
+	# The posts: Joss keeps Cinderwick's inn, Hugh its forge
+	var joss_inn := false
+	var hugh_forge := false
+	for f in db.keepers:
+		if str(f.crowd.get("id", "")) == "cinderwick.joss":
+			joss_inn = f.book == "innkeeper"
+		if str(f.crowd.get("id", "")) == "cinderwick.hugh":
+			hugh_forge = f.book == "smith"
+	# Bearded women: none
+	var beards := 0
+	for f in db.residents:
+		if is_instance_valid(f) and str(f.crowd.get("sex", "")) == "f" and int(f.fig.look.get("face", 0)) in [1, 2, 3]:
+			beards += 1
+	# Every place the new days name is found in every town (and the edge is never in the sea)
+	var missing: Array = []
+	var wet := 0
+	for k in db.spots:
+		if WPlaces.SETTLEMENTS[k].get("city", false):
+			continue
+		for pl in ["gate", "edge", "craft"]:
+			for who in ["a", "b", "c", "d"]:
+				var sp: Dictionary = db.place_spot(k, pl, k + who)
+				if sp.is_empty():
+					missing.append(k + ":" + pl)
+				elif (sp.stand as Vector3).y < WIsles.SEA_Y + 1.0:
+					wet += 1
+	# Every trade's day names a place for every hour, in fair weather and foul
+	var bad_days: Array = []
+	for tr in WDayBook.TRADES:
+		for hh in 24:
+			for kind in ["clear", "rain", "ashstorm"]:
+				var b: Array = db.block(tr, float(hh) + 0.5, kind)
+				if not str(b[0]) in ["work", "fire", "inn", "yard", "well", "home", "about", "stall", "gate", "edge", "craft"]:
+					bad_days.append(tr)
+	print("RESIDENTS joss_inn=%s hugh_forge=%s beards=%d missing=%s wet=%d bad_days=%s" % [joss_inn, hugh_forge, beards, missing, wet, bad_days])
+	# Lines that wait for the rain, said only when it rains; a stranger's line for one the town does not know
+	var joss: Dictionary = WResidents.for_town("cinderwick").filter(func(r): return str(r.id) == "cinderwick.joss")[0]
+	var dry: Array = WChatter.lines_now(joss, 10.0, [])
+	var wet_l: Array = WChatter.lines_now(joss, 10.0, ["rain"])
+	var rain_line := wet_l.size() > dry.size() and wet_l.any(func(t): return t.contains("Rain"))
+	weather.kind = "rain"
+	var moods_rain: Array = WResidents.moods(self, "cinderwick")
+	weather.kind = "clear"
+	print("RESIDENTS rain_line=%s moods=%s" % [rain_line, moods_rain])
+	# Cinderwick at ten in the morning: where its people are
+	var k := "cinderwick"
+	var c := gpos(WPlaces.spos(k))
+	var r: float = ward_r(k)
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	var here: Array = db.residents.filter(func(f): return is_instance_valid(f) and f.town == k)
+	for f in here:
+		f._book_t = 0.0
+	await get_tree().create_timer(50.0).timeout
+	var busy := 0
+	var seen := 0
+	var out_pans := 0
+	var at_gate := 0
+	var diggers := 0
+	for f in here:
+		if f._hidden:
+			continue
+		seen += 1
+		# (at work, on the way, or walking about and stopping as the folk do, or turned to talk)
+		if f.fig.act != "" or f.fig.stride > 0.3 or f.place == "about" or f._wait > 0.0 or f.talking_to != null:
+			busy += 1
+		else:
+			print("RESIDENTS idle %s book=%s place=%s way=%d wait=%.1f" % [f.crowd.get("id", ""), f.book, f.place, f._way.size(), f._wait])
+		var off: Vector3 = f.global_position - c
+		off.y = 0.0
+		if f.book == "digger":
+			diggers += 1
+			out_pans += int(off.length() > r + 1.0)
+			if off.length() <= r + 1.0:
+				print("RESIDENTS digger in %s at %.1f place=%s way=%d stuck=%.1f" % [f.crowd.get("id", ""), off.length(), f.place, f._way.size(), f._stuck])
+		if f.book == "watch" and absf(off.z) > r - 4.0 and absf(off.x) < 3.0:
+			at_gate += 1
+	print("RESIDENTS cinderwick here=%d seen=%d busy=%d diggers=%d out=%d watch_at_gate=%d" % [here.size(), seen, busy, diggers, out_pans, at_gate])
+	var all: int = get_tree().get_nodes_in_group("townsfolk").size()
+	print("RESIDENTS townsfolk=%d fps=%d" % [all, Engine.get_frames_per_second()])
 	get_tree().quit()
 
 
@@ -19930,7 +20057,7 @@ func debug_formhits() -> void:
 	_debug_open()
 	await get_tree().create_timer(0.5).timeout
 	var kinds := ["rusher", "brute", "howler", "lurker", "elite", "idol", "spider", "unlit_gun", "unlit_brute", "deacon", "warden",
-		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit", "ash_weaver", "harrow", "unseen", "gaunt", "draugr"]
+		"knight", "hollow", "colossus", "saltbone", "stranger", "tunnel_unlit", "ash_weaver", "harrow", "unseen", "gaunt", "draugr", "nykur", "kulshedra", "bloater"]   # (not the sea's: set down on land, they sink back at the sea's next look)
 	var missed := []
 	var n := 0
 	for k in kinds:
@@ -20484,7 +20611,9 @@ func debug_cigphys() -> void:
 	var rained_out := not c.lit
 	weather.kind = "clear"
 	weather.k = 0.0
-	# Nicotine, someone new to it: three back to back sickens them
+	# Nicotine, someone new to it: three back to back sickens them. What follows only waits on the clock,
+	# so it runs at triple speed (the check must finish well inside the runner's 150 s)
+	Engine.time_scale = 3.0
 	nic.blood = 0.0
 	nic.habit = 0.0
 	nic.sick = 0.0
@@ -20546,6 +20675,116 @@ func debug_cigphys() -> void:
 		nic._last_h = world_hours() - 24.0
 		await get_tree().process_frame
 	var faded := nic.habit < built * 0.6
+	Engine.time_scale = 1.0
 	print("CIGPHYS flare=%s dulled=%s sags=%s char=%s ash_flies=%s ash_gone=%s flew=%.2f on_ground=%s butt=%s damp=%s out=%s" % [flare, dulled, sags, char_behind, ash_flies, ash_gone, flew, on_ground, butt_out, wet_e < dry_e * 0.7, rained_out])
 	print("CIGPHYS nic rose=%s rush=%.2f sick=%.2f shakier=%s habit=%.2f rush_habit=%.2f faint=%s bears=%s craves=%s drink=%s kept=%s faded=%s" % [rose, rush, sick_k, shakier, built, rush_habit, rush_habit < rush * 0.5, bears_more, craves, drink_craves, kept_ok, faded])
+
+
+## Testing aid: the Lamp-Horse (WHorse). Wendel's Shed is planned on the salt; its strongbox is shut before four
+## fires and gives the ledger and the block after. The frame is set down, the parts go on in order, the tank takes
+## lamp oil, it carries its rider fast on hard ground and slowly on soft, burns oil by the ground it covers, foes
+## hear it, it stops dry, and it is kept in the save.
+func debug_lamphorse() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	var shed_planned := false
+	for r in ruins:
+		if r.id == "rare_shed":
+			shed_planned = r.land == "salt" and land_at(r.pos) == "salt"
+	var keep_most = flags.get("most_lit", null)
+	flags.erase("most_lit")
+	var shut: bool = WHorse.shed_finds(self, "rare_shed_0").is_empty() and WRares.chest_find("rare_shed_0") == ""
+	flags["most_lit"] = 4
+	var opened: Array = WHorse.shed_finds(self, "rare_shed_0")
+	var finds: bool = opened == ["book_ironhorse", "wendel_block"]
+	if keep_most == null:
+		flags.erase("most_lit")
+	else:
+		flags["most_lit"] = keep_most
+	# The ledger teaches the five parts
+	var had_book := flags.has("book_ironhorse")
+	flags["book_ironhorse"] = true
+	var taught := true
+	for p in WHorse.PART_ITEM.values():
+		taught = taught and _recipe_shown(p)
+	# Set down and fitted, in order
+	if horse != null:
+		horse.queue_free()
+		horse = null
+	inv.add("horse_frame", 1)
+	var down: bool = WHorse.set_down(self, "horse_frame") and horse != null and horse.parts == ["frame"]
+	var h: WHorse = horse
+	inv.add("horse_tank", 1)
+	h.used()   # the wheels come before the tank: nothing fits
+	var order: bool = h.parts == ["frame"]
+	inv.add("horse_wheel", 2)
+	inv.add("horse_engine", 1)
+	inv.add("horse_seat", 1)
+	h.used()
+	var whole: bool = h.complete() and h.parts == WHorse.PARTS and inv.count("horse_wheel") == 0
+	await get_tree().process_frame
+	var drawn: bool = h._wheels.size() == 2
+	# Dry, it will not go; filled, it rides
+	var dry: bool = h.fuel == 0.0 and h.pace(false, 0.1) == 0.0
+	var oil0: int = inv.count("oil")
+	inv.add("oil", 5)
+	h.fill()
+	var filled: bool = is_equal_approx(h.fuel, WHorse.TANK) and inv.count("oil") == oil0 + 2
+	# Hard ground against soft
+	var hard_at := Vector3.INF
+	var soft_at := Vector3.INF
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 77
+	for i in 4000:
+		var q := Vector3(rr.randf_range(-3000, 3000), 0, rr.randf_range(-3000, 3000))
+		if hard_at == Vector3.INF and terrain.road_at(q.x, q.z) > 0.5:
+			hard_at = q
+		if soft_at == Vector3.INF and land_at(q) in ["dunes", "marsh", "forest"] and terrain.road_at(q.x, q.z) < 0.1 and settlement_at(q, 0.0) == "":
+			soft_at = q
+		if hard_at != Vector3.INF and soft_at != Vector3.INF:
+			break
+	var speeds: bool = h.ground_k(hard_at) == WHorse.HARD and h.ground_k(soft_at) == WHorse.SOFT
+	# Ridden along: it burns by the ground covered, and foes hear it
+	ride_horse()
+	var rides: bool = player.mount == h and h.ridden
+	var fast: bool = h.pace(false, 0.1) > player.walk_speed * 1.05
+	var start: Vector3 = player.global_position
+	var f0 := h.fuel
+	var heard0 := h.heard_n
+	for k in 30:
+		var at := start + Vector3(k * 6.0, 0, 0)
+		at.y = terrain.height_at(at.x, at.z) + 0.2
+		player.global_position = at
+		player.velocity = Vector3(12.0, 0, 0)
+		await get_tree().process_frame
+		if player.mount == null:
+			break
+	await get_tree().create_timer(1.2).timeout
+	var burned: bool = h.fuel < f0 and h.fuel > f0 - 0.2
+	var heard: bool = h.heard_n > heard0
+	var engine: bool = h._engine.playing and h._engine.stream != null
+	# Run dry, it stops where it stands
+	h.fuel = 0.00001
+	player.global_position += Vector3(5, 0, 0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var stopped: bool = player.mount == null and not h.ridden and h.fuel == 0.0
+	# Kept in the save, and placed again
+	h.fuel = 1.5
+	var d: Dictionary = char_data()
+	var kept: bool = d.has("horse") and d.horse.parts == WHorse.PARTS and is_equal_approx(float(d.horse.fuel), 1.5)
+	horse.queue_free()
+	horse = null
+	await get_tree().process_frame
+	_horse_saved = d.horse
+	await get_tree().create_timer(0.3).timeout
+	var back: bool = horse != null and horse.complete() and is_equal_approx(horse.fuel, 1.5)
+	if horse:
+		horse.queue_free()
+		horse = null
+	if not had_book:
+		flags.erase("book_ironhorse")
+	print("LAMPHORSE shed=%s shut=%s finds=%s taught=%s down=%s order=%s whole=%s drawn=%s dry=%s filled=%s speeds=%s rides=%s fast=%s burned=%s heard=%s engine=%s stopped=%s kept=%s back=%s" % [
+		shed_planned, shut, finds, taught, down, order, whole, drawn, dry, filled, speeds, rides, fast, burned, heard, engine, stopped, kept, back])
 	get_tree().quit()

@@ -23,7 +23,13 @@ class_name SculptGreat
 ##   ddraugr  The Draugr: a barrow's warrior risen, broad and swollen in rusted mail, sword in hand, who heaves onto
 ##            his good leg and drags the broken one (see draugr()).
 
-const KEYS := ["aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr"]
+##   hnykur   The Nykur, and hwild, the wild horse: horses on bones of their own (see horse()).
+##   kkulsh   The Kulshedra: six limbs, four splayed as a lizard's and two great wings; she weaves as she stalks
+##            and glides in over open ground (see kulshedra()).
+##   esack    The Ember Sack: an oil-taster swollen to a bag of fire, on three stubby legs (see sack()).
+##   swyrm, seel, slamp, sbell  The sea's things, legless, each swimming its own way (see sea()).
+
+const KEYS := ["aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh", "esack", "swyrm", "seel", "slamp", "sbell"]
 
 
 static func has(k: String) -> bool:
@@ -37,6 +43,10 @@ static func data(k: String) -> Dictionary:
 		"uunseen": return unseen()
 		"ggaunt": return gaunt()
 		"ddraugr": return draugr()
+		"hnykur", "hwild": return horse(k)
+		"kkulsh": return kulshedra()
+		"esack": return sack()
+		"swyrm", "seel", "slamp", "sbell": return sea(k)
 	return {}
 
 
@@ -47,6 +57,10 @@ static func pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, add: Dic
 		"uunseen": return unseen_pose(ph_, g, rot, add)
 		"ggaunt": return gaunt_pose(ph_, g, rot, add)
 		"ddraugr": return draugr_pose(ph_, g, rot, add, hands)
+		"hnykur", "hwild": return horse_pose(d, ph_, g, rot, add)
+		"kkulsh": return kulsh_pose(ph_, g, rot, add)
+		"esack": return sack_pose(ph_, g, rot, add)
+		"swyrm", "seel", "slamp", "sbell": return sea_pose(d, ph_, g, rot, add)
 	return []
 
 
@@ -735,4 +749,733 @@ static func draugr_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary,
 			hands.append([0, Vector3(0, 0, -.1), Vector3(-1, -.5, -.4), true])   # both hands on the grip
 	hands.append([1, Vector3(0, 0, -.02), Vector3(1, -.5, -.4), true])
 	add["@gun"] = gun
+	return []
+
+
+## Horses, on bones of their own (not the cats'): a deep barrel, a long neck carried high, a long head angled
+## down to a soft muzzle, hocks behind and knees before, a mane and a tail of hair.
+##   hnykur  The Nykur (shipped: "A grey horse by the water, its hooves turned backward. Its bite drags at your
+##           legs"): dapple grey and soaked, black weed wound in its mane and tail and trailing from its jaw, the sea
+##           isles' pale green in its eyes. Its hooves are set on backwards, so every print it leaves walks away
+##           from where it went. It waits with its head low as if drinking, still as a horse carved in stone; then it
+##           comes at a gallop with its neck stretched out, and to strike it rears and comes down on you with its
+##           forehooves, and its long teeth go for your legs.
+##   hwild   The wild horse of the steppe: a bay, dark in the mane, legs and tail, its hooves the right way round.
+##           It grazes, nods its head as it walks and gallops away; cornered, it rears and strikes.
+const HORSES := {
+	"hnykur": {"hide": Color(.66, .68, .7), "dark": Color(.36, .38, .4), "pale": Color(.9, .91, .92), "spots": .55, "eye": Color("3fc4b0"),
+		"back": true, "weed": true, "size": 1.0},
+	"hwild": {"hide": Color(.56, .38, .24), "dark": Color(.16, .11, .08), "pale": Color(.72, .56, .4), "spots": 0.0, "eye": Color("1a120c"), "mane": Color(.3, .24, .2),
+		"back": false, "weed": false, "size": 1.0},
+}
+
+
+static func horse(k: String) -> Dictionary:
+	var L: Dictionary = HORSES[k]
+	var back: bool = L.back
+	var B := [["body", "", Vector3(0, 1.15, 0)], ["pelvis", "body", Vector3(0, 1.2, -.42)], ["spine", "body", Vector3(0, 1.2, .05)],
+		["chest", "spine", Vector3(0, 1.22, .42)], ["neck", "chest", Vector3(0, 1.32, .58)], ["head", "neck", Vector3(0, 1.72, .9)],
+		["jaw", "head", Vector3(0, 1.5, 1.02)], ["tail1", "pelvis", Vector3(0, 1.32, -.74)], ["tail2", "tail1", Vector3(0, 1.18, -.82)],
+		["tail3", "tail2", Vector3(0, .9, -.86)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 12, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	var hair := 2 if L.weed else 9   # the Nykur's mane is wet black weed; a bay's coarse black hair
+	# the barrel, the chest deep before it, the quarters round behind; the withers standing over the shoulders
+	cap.call("spine", Vector3(0, 1.14, -.2), Vector3(0, 1.13, .3), .33, .34)
+	cap.call("body", Vector3(0, 1.0, -.05), Vector3(0, 1.02, .25), .22, .24)   # the belly's round
+	cap.call("chest", Vector3(0, 1.12, .38), Vector3(0, 1.06, .56), .31, .25)
+	cap.call("chest", Vector3(0, 1.38, .26), Vector3(0, 1.43, .4), .1, .09)   # the withers
+	for s in [-1.0, 1.0]:
+		cap.call("pelvis", Vector3(s * .11, 1.2, -.32), Vector3(s * .12, 1.18, -.6), .25, .22)   # the quarters
+		cap.call("chest", Vector3(s * .14, 1.2, .5), Vector3(s * .16, .98, .5), .13, .11)   # the shoulder's muscle
+	cap.call("pelvis", Vector3(0, 1.32, -.4), Vector3(0, 1.3, -.66), .12, .11)   # the croup
+	# the neck: thick at its root, rising and arching to the poll; the crest along its top
+	cap.call("neck", Vector3(0, 1.28, .55), Vector3(0, 1.52, .74), .22, .15)
+	cap.call("neck", Vector3(0, 1.5, .73), Vector3(0, 1.7, .87), .15, .1)
+	cap.call("neck", Vector3(0, 1.48, .66), Vector3(0, 1.72, .84), .09, .07)   # the crest
+	# the head: a broad flat brow, the long face sloping to a soft muzzle, deep round cheeks, the nostrils wide
+	cap.call("head", Vector3(0, 1.74, .9), Vector3(0, 1.7, .96), .1, .1)   # the poll and brow
+	cap.call("head", Vector3(0, 1.7, .97), Vector3(0, 1.43, 1.18), .085, .06)   # the long face
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .05, 1.6, .94), Vector3(s * .045, 1.55, .99), .075, .06)   # the cheek, round
+		cap.call("head", Vector3(s * .085, 1.68, 1.0), Vector3(s * .085, 1.68, 1.0), .03, .03, 2, true)   # the eye in its socket
+		cap.call("head", Vector3(s * .098, 1.68, 1.012), Vector3(s * .098, 1.68, 1.012), .021, .021, 3, true)   # its light
+		cap.call("head", Vector3(s * .045, 1.8, .88), Vector3(s * .05, 1.9, .86), .03, .008)   # the ears, up and pointed
+		cap.call("head", Vector3(s * .035, 1.42, 1.22), Vector3(s * .035, 1.42, 1.22), .022, .022, 2, true)   # the nostrils
+	cap.call("head", Vector3(0, 1.43, 1.17), Vector3(0, 1.4, 1.2), .07, .065)   # the muzzle, soft
+	cap.call("jaw", Vector3(0, 1.48, 1.04), Vector3(0, 1.37, 1.15), .06, .05)   # the lower jaw and lip
+	if back:
+		for t in 5:   # long teeth, too many, bared at the side of the mouth
+			cap.call("jaw", Vector3(-.03 + t * .015, 1.39, 1.18 - absf(t - 2.0) * .015), Vector3(-.03 + t * .015, 1.415, 1.185 - absf(t - 2.0) * .015), .007, .004, 7, true)
+	# the mane: locks along the crest, falling to one side; the forelock between the ears
+	for i in 8:
+		var p := Vector3(0, 1.46, .64).lerp(Vector3(0, 1.74, .86), i / 7.0)
+		var ln := .14 + .08 * fposmod(i * .53, 1.0) + (.08 if L.weed else 0.0)
+		cap.call("neck", p + Vector3(0, .05, -.02), p + Vector3(.05, .03, -.04), .06, .05, hair)   # standing on the crest
+		cap.call("neck", p + Vector3(.04, .03, -.03), p + Vector3(.13, .03 - ln, -.06), .05, .018, hair)   # and falling to the right
+	cap.call("head", Vector3(0, 1.8, .9), Vector3(0, 1.66, 1.0), .03, .008, hair)
+	if L.weed:
+		for i in 3:   # weed trailing from its mouth, wet
+			cap.call("jaw", Vector3(.04 - i * .04, 1.4, 1.15), Vector3(.06 - i * .05, 1.22 - i * .04, 1.16), .012, .004, 2)
+		for i in 6:   # its ribs, showing through the wet coat
+			for sg in [-1.0, 1.0]:
+				var z := .3 - i * .1
+				cap.call("spine", Vector3(sg * .3, 1.22 - .02 * fposmod(i * .7, 1.0), z), Vector3(sg * .31, 1.0, z + .04), .032, .02)
+		for p in [Vector3(.2, 1.15, .1), Vector3(-.22, 1.0, -.25), Vector3(.18, 1.25, -.5)]:   # and clinging to its flanks
+			cap.call("spine" if p.z > -.3 else "pelvis", p, p + Vector3(signf(p.x) * .03, -.18, -.04), .018, .006, 2)
+	# the tail: a short dock, then the hair, long, to the hocks
+	cap.call("tail1", Vector3(0, 1.33, -.7), Vector3(0, 1.2, -.8), .06, .045)
+	for t in 5:
+		var x := (t - 2.0) * .02
+		cap.call("tail2", Vector3(x, 1.2, -.8), Vector3(x * 1.5, .92, -.85), .05, .045, hair)
+		cap.call("tail3", Vector3(x * 1.5, .92, -.85), Vector3(x * 2.5, .5 - .08 * fposmod(t * .6, 1.0), -.86), .045, .015, hair)
+	# the legs: long cannons, hocks behind, knees before; hooves (the Nykur's set on backwards)
+	var legs := []
+	var hz := -1.0 if back else 1.0   # which way the hoof's toe points
+	for s in [-1.0, 1.0]:
+		var Sd := "L" if s < 0 else "R"
+		var hip := Vector3(s * .15, 1.18, -.48)
+		var stifle := Vector3(s * .2, .86, -.3)
+		var hock := Vector3(s * .16, .52, -.62)
+		var htoe := Vector3(s * .16, .02, -.56 + hz * .06)
+		B.append(["thigh" + Sd, "pelvis", hip])
+		B.append(["shin" + Sd, "thigh" + Sd, stifle])
+		B.append(["meta" + Sd, "shin" + Sd, hock])
+		cap.call("thigh" + Sd, hip, stifle, .19, .13)
+		cap.call("shin" + Sd, stifle, hock, .12, .065)   # the gaskin, down to the hock
+		cap.call("shin" + Sd, hock + Vector3(0, .02, -.02), hock + Vector3(0, .02, -.02), .055, .055)   # the hock's point
+		var fet := Vector3(s * .16, .12, -.58)
+		cap.call("meta" + Sd, hock, fet, .052, .046)   # the cannon
+		cap.call("meta" + Sd, fet, fet, .048, .048)   # the fetlock
+		cap.call("meta" + Sd, fet, fet + Vector3(0, -.06, hz * .04), .038, .036)   # the pastern
+		cap.call("meta" + Sd, fet + Vector3(0, -.06, hz * .04), Vector3(fet.x, .012, fet.z + hz * .08), .055, .062, 10, true)   # the hoof
+		cap.call("meta" + Sd, fet + Vector3(0, .02, -hz * .03), fet + Vector3(0, -.06, -hz * .05), .04, .02, hair)   # feathers at the fetlock
+		legs.append({"chain": ["thigh" + Sd, "shin" + Sd, "meta" + Sd], "home": Vector2(htoe.x, htoe.z), "up": hock - htoe,
+			"pole": Vector3(0, 0, 1), "lift": .2, "end": htoe})
+		var sh := Vector3(s * .16, 1.22, .55)
+		var el := Vector3(s * .19, .88, .42)
+		var kn := Vector3(s * .16, .5, .5)
+		var ftoe := Vector3(s * .16, .02, .54 + hz * .06)
+		B.append(["arm" + Sd, "chest", sh])
+		B.append(["fore" + Sd, "arm" + Sd, el])
+		B.append(["hand" + Sd, "fore" + Sd, kn])
+		cap.call("arm" + Sd, sh, el, .14, .1)
+		cap.call("fore" + Sd, el, kn, .095, .058)   # the forearm
+		cap.call("fore" + Sd, kn, kn, .05, .05)   # the knee
+		var ff := Vector3(s * .16, .12, .5)
+		cap.call("hand" + Sd, kn, ff, .05, .044)
+		cap.call("hand" + Sd, ff, ff, .046, .046)
+		cap.call("hand" + Sd, ff, ff + Vector3(0, -.06, hz * .04), .036, .034)
+		cap.call("hand" + Sd, ff + Vector3(0, -.06, hz * .04), Vector3(ff.x, .012, ff.z + hz * .08), .055, .062, 10, true)
+		cap.call("hand" + Sd, ff + Vector3(0, .02, -hz * .03), ff + Vector3(0, -.06, -hz * .05), .04, .02, hair)
+		legs.append({"chain": ["arm" + Sd, "fore" + Sd, "hand" + Sd], "home": Vector2(ftoe.x, ftoe.z), "up": kn - ftoe,
+			"pole": Vector3(0, -.2, -1), "lift": .22, "end": ftoe})
+	return {"key": k, "graze": not back, "warn": L.eye, "hide": L.hide, "cloth": L.get("mane", Color(1, 1, 1)), "fur": {"dark": L.dark, "pale": L.pale, "spots": L.spots, "rings": 0.0, "tail_z": -.8},
+		"size": L.size, "grain": .9, "cell": .02, "k": .038, "sigma": .028, "bones": B, "caps": C, "legs": legs,
+		"tall": 1.9, "run_at": 3.6 if back else 4.5,
+		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 4.0, "duty": .6, "off": [0, .5, .25, .75]},
+			"walk": {"v": 1.7, "f": .85, "duty": .65, "off": [0, .25, .5, .75]},   # four beats: hind, fore, hind, fore
+			"run": {"v": 9.0, "f": 1.7, "duty": .38, "off": [0, .12, .5, .62]},   # the gallop
+			"strike": {"v": 0.0, "f": 1.0 / 1.2, "duty": 1.0, "off": [0, 0, 0, 0]}}}
+
+
+## The horse's head nods with each step and pumps at the gallop; the tail swings. The Nykur stands with its head
+## down as if drinking, and does not move; to strike it rears and comes down with its forehooves, teeth bared.
+static func horse_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	var sm := SculptForm._sm
+	var back: bool = d.key == "hnykur"
+	var feet := []
+	match g:
+		"stand" when back:
+			# head down to the water, still as a carving; only the water running off it, and its ears
+			add["chest"] = Vector3(0, .004 * sin(a * 2.0), 0)
+			rot["neck"] = Vector3(.95, 0, 0)
+			rot["head"] = Vector3(.25 + .03 * sin(a * 9.0) * sm.call(.6, .65, ph_) * (1.0 - sm.call(.65, .7, ph_)), 0, 0)
+			rot["jaw"] = Vector3(.05, 0, 0)
+		"stand" when d.get("graze", false):
+			var dn: float = sm.call(.05, .2, ph_) * (1.0 - sm.call(.55, .7, ph_))
+			add["chest"] = Vector3(0, .006 * sin(a * 2.0) - .03 * dn, 0)
+			rot["neck"] = Vector3(.15 + 1.05 * dn, .2 * sin(a) * (1.0 - dn), 0)
+			rot["head"] = Vector3(.3 * dn, .1 * sin(a + .6) * (1.0 - dn), 0)
+			rot["jaw"] = Vector3(.04 + .05 * sin(a * 12.0) * dn, 0, .04 * sin(a * 6.0) * dn)   # cropping the grass
+		"walk":
+			add["body"] = Vector3(0, -.015 * cos(a * 4.0) - .01, 0)
+			rot["body"] = Vector3(0, 0, .02 * sin(a))
+			rot["chest"] = Vector3(0, .05 * sin(a), 0)
+			rot["pelvis"] = Vector3(0, -.05 * sin(a), 0)
+			rot["neck"] = Vector3(.12 + .08 * sin(a * 2.0), .04 * sin(a), 0)   # the nod with each step
+			rot["head"] = Vector3(-.05 * sin(a * 2.0), 0, 0)
+		"run":
+			# the gallop: the back gathering and stretching, the neck pumping out and down with each stride
+			var fl := sin(a + .4)
+			add["body"] = Vector3(0, .06 * sin(a + 1.0) - .03, 0)
+			rot["spine"] = Vector3(.08 * fl, 0, 0)
+			rot["chest"] = Vector3(-.06 * fl, 0, 0)
+			rot["pelvis"] = Vector3(-.1 * fl, 0, 0)
+			rot["neck"] = Vector3((.5 if back else .35) + .18 * fl, 0, 0)   # (the Nykur's stretched out low before it)
+			rot["head"] = Vector3(-.2 - .1 * fl, 0, 0)
+			rot["jaw"] = Vector3(.25 if back else .03, 0, 0)
+		"strike":
+			# it rears, its forehooves striking the air, and comes down with them; the Nykur's teeth go for the legs
+			var up: float = sm.call(0.0, .35, ph_) * (1.0 - sm.call(.5, .65, ph_))
+			var bite: float = sm.call(.6, .72, ph_) * (1.0 - sm.call(.85, 1.0, ph_)) * (1.0 if back else 0.0)
+			rot["body"] = Vector3(-.75 * up + .12 * bite, 0, 0)
+			add["body"] = Vector3(0, .32 * up - .05 * bite, -.15 * up + .15 * bite)
+			rot["neck"] = Vector3(-.3 * up + .9 * bite, 0, 0)
+			rot["head"] = Vector3(.2 * up + .2 * bite, 0, 0)
+			rot["jaw"] = Vector3(.05 + .3 * up + .45 * bite, 0, 0)
+			var paw := sin(ph_ * TAU * 3.0)
+			var lf := up * (.75 + .12 * paw)
+			var lr := up * (.75 - .12 * paw)
+			feet = [[0, 0], [-.2 * up + .1 * paw * up, lf], [0, 0], [-.2 * up - .1 * paw * up, lr]]
+	var sway := .08 if g == "run" else (.35 if g == "stand" and not back else .15)
+	var lift := (.5 if g == "run" else (.15 if g == "walk" else 0.0))
+	for t in 3:
+		var tn: String = ["tail1", "tail2", "tail3"][t]
+		rot[tn] = Vector3(-lift * (1.0 if t == 0 else .3) + .04 * sin(a * 2.0 - t), sway * sin(a * (3.0 if g == "stand" else 1.0) - t * .9), 0)
+	return feet
+
+
+## The Kulshedra (shipped: "The she-dragon of the south. She breathes fire in a fan. Get behind stone"): six
+## limbs, four to walk on and two to fly. Long and low like a lizard, her legs splayed out to the sides, a neck as
+## long as her body, a tail longer, all of it plated in charred scale with the sea isles' green burning in the
+## seams. A coarse black mane of hair down her neck (the old tales make her hairy), horns swept back over it, a
+## long jaw of teeth, a ridge of plates down her spine, cream belly bands. Great leather wings folded down her
+## flanks. She stalks with her head low and level while her body swings side to side over her legs, the tail
+## swinging after; she crosses open ground in a long low glide, wings spread; to strike she draws her neck back
+## high, wings mantled over her, and sweeps her head across before her: the fire's fan.
+static func kulshedra() -> Dictionary:
+	var B := [["body", "", Vector3(0, .74, 0)], ["pelvis", "body", Vector3(0, .72, -.42)], ["spine", "body", Vector3(0, .76, .05)],
+		["chest", "spine", Vector3(0, .8, .42)], ["neck", "chest", Vector3(0, .86, .68)], ["neck2", "neck", Vector3(0, 1.0, .98)],
+		["head", "neck2", Vector3(0, 1.1, 1.3)], ["jaw", "head", Vector3(0, 1.06, 1.36)],
+		["tail1", "pelvis", Vector3(0, .7, -.72)], ["tail2", "tail1", Vector3(0, .6, -1.15)], ["tail3", "tail2", Vector3(0, .45, -1.6)],
+		["tail4", "tail3", Vector3(0, .3, -2.05)]]
+	var C := []
+	var S := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	var slab := func(b: String, a: Vector3, e: Vector3, side: Vector3, w: float, t: float, taper: float, m: int) -> void:
+		S.append([b, a, e, side, w, t, taper, m])
+	# the trunk: long, deep at the chest, the belly hung low between the legs
+	cap.call("spine", Vector3(0, .74, -.25), Vector3(0, .78, .3), .27, .29)
+	cap.call("chest", Vector3(0, .8, .3), Vector3(0, .82, .6), .27, .2)
+	cap.call("pelvis", Vector3(0, .72, -.25), Vector3(0, .7, -.65), .26, .17)
+	for s in [-1.0, 1.0]:
+		cap.call("chest", Vector3(s * .17, .8, .45), Vector3(s * .24, .72, .45), .14, .12)   # the shoulders' bulk
+		cap.call("pelvis", Vector3(s * .16, .74, -.45), Vector3(s * .22, .68, -.45), .15, .12)   # the haunches
+	for i in 9:   # the belly's bands, pale
+		var z := .55 - i * .13
+		cap.call("chest" if z > .3 else ("spine" if z > -.25 else "pelvis"), Vector3(-.12, .6 - absf(z) * .04, z), Vector3(.12, .6 - absf(z) * .04, z), .05, .05, 1)
+	# the ridge of plates down her back, tall over the shoulders and falling away down the tail
+	var ridge := [[Vector3(0, 1.04, .45), .16], [Vector3(0, 1.04, .28), .18], [Vector3(0, 1.03, .1), .17], [Vector3(0, 1.02, -.08), .16],
+		[Vector3(0, 1.0, -.26), .14], [Vector3(0, .97, -.44), .13], [Vector3(0, .92, -.6), .11]]
+	for r in ridge:
+		var p: Vector3 = r[0]
+		var h: float = r[1]
+		var bn := "chest" if p.z > .3 else ("spine" if p.z > -.25 else "pelvis")
+		slab.call(bn, p - Vector3(0, .1, 0), p + Vector3(0, h * .6, -.06), Vector3(0, 0, 1), .14, .025, .15, 1)
+	# the neck: long, rising in a curve, plated beneath; the mane, coarse black hair, down its top
+	cap.call("neck", Vector3(0, .84, .62), Vector3(0, .98, .98), .16, .12)
+	cap.call("neck2", Vector3(0, .98, .96), Vector3(0, 1.08, 1.28), .12, .1)
+	for i in 6:
+		var p := Vector3(0, .88, .66).lerp(Vector3(0, 1.08, 1.24), i / 5.0)
+		cap.call("neck" if i < 3 else "neck2", p + Vector3(0, -.12, .02), p + Vector3(0, -.12, .06), .06, .06, 1)   # throat plates
+		for s in [-1.0, 1.0]:
+			cap.call("neck" if i < 3 else "neck2", p + Vector3(s * .03, .1, 0), p + Vector3(s * .12, .02 - .05 * fposmod(i * .7, 1.0), -.12), .045, .012, 9)   # the mane
+	# the head: long and wedge-shaped, a heavy brow, horns swept back, nostrils smoking, a jaw of teeth
+	cap.call("head", Vector3(0, 1.12, 1.26), Vector3(0, 1.08, 1.56), .1, .06)
+	cap.call("head", Vector3(0, 1.16, 1.3), Vector3(0, 1.14, 1.4), .09, .07)   # the brow
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .06, 1.17, 1.38), Vector3(s * .06, 1.17, 1.38), .03, .03, 2, true)   # the eyes, deep set
+		cap.call("head", Vector3(s * .072, 1.17, 1.39), Vector3(s * .072, 1.17, 1.39), .018, .018, 3, true)
+		cap.call("head", Vector3(s * .06, 1.2, 1.32), Vector3(s * .16, 1.3, 1.08), .035, .01, 1)   # horns, swept back
+		cap.call("head", Vector3(s * .16, 1.3, 1.08), Vector3(s * .19, 1.26, .94), .012, .004, 1)
+		cap.call("head", Vector3(s * .08, 1.12, 1.3), Vector3(s * .14, 1.1, 1.18), .022, .006, 1)   # lesser horns at the jaw's hinge
+		cap.call("head", Vector3(s * .03, 1.1, 1.58), Vector3(s * .03, 1.1, 1.58), .016, .016, 3, true)   # nostrils, the fire in them
+		for t in 6:   # teeth, upper
+			var z := 1.34 + t * .04
+			cap.call("head", Vector3(s * (.055 - t * .005), 1.04, z), Vector3(s * (.055 - t * .005), 1.0, z + .005), .008, .002, 7, true)
+	cap.call("jaw", Vector3(0, 1.03, 1.32), Vector3(0, 1.0, 1.56), .07, .045)
+	for s in [-1.0, 1.0]:
+		for t in 5:
+			var z := 1.36 + t * .04
+			cap.call("jaw", Vector3(s * (.045 - t * .004), 1.03, z), Vector3(s * (.045 - t * .004), 1.07, z + .005), .007, .002, 7, true)
+	# the tail: long, tapering, spines along it, a spade at its end
+	cap.call("tail1", Vector3(0, .7, -.68), Vector3(0, .6, -1.15), .15, .11)
+	cap.call("tail2", Vector3(0, .6, -1.15), Vector3(0, .45, -1.6), .11, .075)
+	cap.call("tail3", Vector3(0, .45, -1.6), Vector3(0, .3, -2.05), .075, .045)
+	cap.call("tail4", Vector3(0, .3, -2.05), Vector3(0, .22, -2.4), .045, .02)
+	slab.call("tail4", Vector3(0, .24, -2.3), Vector3(0, .2, -2.6), Vector3(1, 0, 0), .2, .02, .1, 1)   # the spade
+	for i in 8:
+		var z := -.8 - i * .2
+		var y := .7 - (z + .8) * -.27 + .1
+		var tb := "tail1" if z > -1.15 else ("tail2" if z > -1.6 else "tail3")
+		slab.call(tb, Vector3(0, y - .06, z), Vector3(0, y + .07 - i * .006, z - .05), Vector3(0, 0, 1), .08 - i * .005, .02, .1, 1)
+	# four legs splayed to the sides as a lizard's, thick, scaled, ending in clawed feet
+	var legs := []
+	for s in [-1.0, 1.0]:
+		var Sd := "L" if s < 0 else "R"
+		for fr in [false, true]:
+			var nm: Array = ["arm" + Sd, "fore" + Sd, "hand" + Sd] if fr else ["thigh" + Sd, "shin" + Sd, "foot" + Sd]
+			var z0 := .45 if fr else -.45
+			var root := Vector3(s * .2, .74, z0)
+			var knee := Vector3(s * .62, .72, z0 + (-.1 if fr else .08))
+			var ank := Vector3(s * .66, .14, z0 + (.08 if fr else -.06))
+			var toe := Vector3(s * .68, .02, z0 + (.2 if fr else .08))
+			B.append([nm[0], "chest" if fr else "pelvis", root])
+			B.append([nm[1], nm[0], knee])
+			B.append([nm[2], nm[1], ank])
+			cap.call(nm[0], root, knee, .16 if not fr else .14, .1)
+			cap.call(nm[1], knee, knee, .09, .09)
+			cap.call(nm[1], knee, ank, .095, .065)
+			cap.call(nm[2], ank, ank + Vector3(0, -.06, .06), .07, .06)
+			for t in 4:   # the toes, splayed, each a hooked claw
+				var d := (t - 1.5) * .045
+				var tp := toe + Vector3(s * d, 0, .06 + .03 * (1.5 - absf(t - 1.5)))
+				cap.call(nm[2], ank + Vector3(s * d * .5, -.08, .07), tp, .03, .022)
+				cap.call(nm[2], tp, tp + Vector3(s * d * .3, -.01, .07), .02, .004, 7, true)
+			legs.append({"chain": nm, "home": Vector2(toe.x, toe.z), "up": ank - toe, "pole": Vector3(s, .6, 0), "lift": .18, "end": toe})
+		# the wings: from the top of the shoulders, three bones and a fan of fingers with leather between; laid
+		# out here spread (the glide), folded down her flanks by the pose
+		var w0 := Vector3(s * .16, 1.0, .38)
+		var w1 := Vector3(s * .7, 1.2, .3)
+		var w2 := Vector3(s * 1.35, 1.18, .05)
+		B.append(["wing1" + Sd, "chest", w0])
+		B.append(["wing2" + Sd, "wing1" + Sd, w1])
+		B.append(["wing3" + Sd, "wing2" + Sd, w2])
+		cap.call("wing1" + Sd, w0, w1, .07, .045)
+		cap.call("wing2" + Sd, w1, w2, .045, .03)
+		cap.call("wing2" + Sd, w1, w1, .05, .05)
+		cap.call("wing3" + Sd, w2, w2 + Vector3(s * .05, .06, .06), .025, .006, 7, true)   # the thumb's claw
+		var fingers := [Vector3(s * 2.1, 1.12, -.1), Vector3(s * 1.95, 1.08, -.5), Vector3(s * 1.6, 1.0, -.85), Vector3(s * 1.15, .94, -.95)]
+		for fi in fingers.size():
+			var tip: Vector3 = fingers[fi]
+			cap.call("wing3" + Sd, w2, tip, .025, .008)
+			if fi + 1 < fingers.size():
+				# the leather between this finger and the next: a sheet from the wrist out to them, as wide there
+				var nxt: Vector3 = fingers[fi + 1]
+				var trail := (tip + nxt) * .5 + Vector3(0, 0, .03 * (1.0 - fi))   # (its edge a little slack)
+				slab.call("wing3" + Sd, trail, w2, (nxt - tip).normalized(), tip.distance_to(nxt) * 1.04, .012, .03, 10)
+		# and from the arm, forearm and last finger back to her flank
+		var fl := Vector3(s * .62, .96, -.6)
+		slab.call("wing3" + Sd, (fingers[3] + fl) * .5, w2, (fl - fingers[3]).normalized(), fingers[3].distance_to(fl) * 1.02, .012, .03, 10)
+		slab.call("wing2" + Sd, w1.lerp(w2, .5), fl, (w2 - w1).normalized(), w1.distance_to(w2) * 1.02, .012, .3, 10)
+		slab.call("wing1" + Sd, w0.lerp(w1, .5), Vector3(s * .3, .94, -.42), (w1 - w0).normalized(), w0.distance_to(w1), .012, .3, 10)
+	return {"key": "kkulsh", "warn": Color("3fc4b0"), "hide": Color(1.05, .78, .62), "cloth": Color(.22, .2, .19), "grain": .7, "cell": .022, "k": .04, "sigma": .03,
+		"bones": B, "caps": C, "slabs": S, "legs": legs, "tall": 1.4, "run_at": 3.4,
+		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 4.5, "duty": .6, "off": [0, .5, .5, 0]},
+			"walk": {"v": 1.5, "f": .7, "duty": .66, "off": [0, .5, .5, 0]},   # diagonal pairs, as a lizard goes
+			"run": {"v": 4.5, "f": 1.25, "duty": .5, "off": [0, .5, .5, 0]},
+			"glide": {"v": 0.0, "f": .35, "duty": 1.0, "off": [0, 0, 0, 0]},
+			"strike": {"v": 0.0, "f": 1.0 / 1.4, "duty": 1.0, "off": [0, 0, 0, 0]}}}
+
+
+## Her body swings side to side over her legs as a lizard's does, the head held level and the tail swinging
+## after; the wings fold down her flanks. Aloft, they spread and the legs trail.
+static func kulsh_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	var sm := SculptForm._sm
+	var feet := []
+	var fold := 1.0   # the wings: 1 folded down her flanks, 0 spread
+	var lift := 0.0   # and raised over her
+	var sw := sin(a)
+	match g:
+		"stand":
+			add["body"] = Vector3(0, .01 * sin(a * 2.0), 0)
+			rot["neck"] = Vector3(.15, .3 * sin(a), 0)   # her head low, swaying as a snake's
+			rot["neck2"] = Vector3(-.1, .25 * sin(a - .7), 0)
+			rot["head"] = Vector3(-.05, .15 * sin(a - 1.4), 0)
+			rot["jaw"] = Vector3(.05 + .05 * sm.call(.4, .45, ph_) * (1.0 - sm.call(.5, .6, ph_)), 0, 0)
+			lift = .08 * sm.call(.7, .75, ph_) * (1.0 - sm.call(.8, .9, ph_))   # a twitch of the wings
+		"walk", "run":
+			var k := 1.0 if g == "walk" else 1.5
+			# the swing: the spine bends side to side, so the head keeps the way while the body weaves
+			rot["pelvis"] = Vector3(0, .22 * sw * k, 0)
+			rot["chest"] = Vector3(0, -.2 * sw * k, 0)
+			rot["spine"] = Vector3(0, 0, .04 * sw)
+			rot["neck"] = Vector3(.12, .18 * sw * k, 0)
+			rot["neck2"] = Vector3(-.05, .08 * sw * k, 0)
+			rot["head"] = Vector3(-.05, -.12 * sw * k, 0)
+			add["body"] = Vector3(0, -.02 * cos(a * 2.0) - (.04 if g == "run" else .0), 0)
+			rot["jaw"] = Vector3(.06 if g == "walk" else .2, 0, 0)
+		"glide":
+			fold = 0.0
+			lift = .1 * sin(a)
+			rot["body"] = Vector3(.1, 0, .06 * sin(a * .5))
+			rot["neck"] = Vector3(.2, 0, 0)
+			rot["neck2"] = Vector3(.1, 0, 0)
+			rot["head"] = Vector3(.1, 0, 0)
+			feet = [[-.25, .35], [-.35, .3], [-.25, .35], [-.35, .3]]   # the legs drawn up and back
+		"strike":
+			# the neck drawn back high, wings mantled over her; then the head sweeps across before her
+			var back: float = sm.call(0.0, .3, ph_) * (1.0 - sm.call(.35, .45, ph_))
+			var fan: float = sm.call(.35, .45, ph_) * (1.0 - sm.call(.85, 1.0, ph_))
+			var across: float = clampf((ph_ - .4) / .4, 0.0, 1.0)
+			fold = 1.0 - .7 * (back + fan)
+			lift = .5 * back + .35 * fan
+			add["body"] = Vector3(0, .05 * back - .04 * fan, -.08 * back + .05 * fan)
+			rot["body"] = Vector3(-.15 * back + .05 * fan, 0, 0)
+			rot["neck"] = Vector3(-.7 * back + .25 * fan, (-.6 + 1.2 * across) * fan, 0)
+			rot["neck2"] = Vector3(.4 * back - .1 * fan, (-.3 + .6 * across) * fan, 0)
+			rot["head"] = Vector3(.5 * back - .1 * fan, 0, 0)
+			rot["jaw"] = Vector3(.1 + .2 * back + .55 * fan, 0, 0)
+	for s in [-1.0, 1.0]:
+		var Sd := "L" if s < 0 else "R"
+		# folded: the arm swept back and down to her side, the forearm forward along it, the fingers back
+		rot["wing1" + Sd] = Vector3(0, s * 1.35 * fold, -s * (.3 * fold - .9 * lift))
+		rot["wing2" + Sd] = Vector3(0, -s * 2.65 * fold, 0)
+		rot["wing3" + Sd] = Vector3(0, s * 2.6 * fold, -s * .15 * fold)
+	var tw := ["tail1", "tail2", "tail3", "tail4"]
+	var tk := .05 if g == "glide" else (.25 if g in ["walk", "run"] else .12)
+	for t in 4:
+		rot[tw[t]] = Vector3((.12 if g == "glide" else .02) * (1.0 if t == 0 else .3), tk * sin(a - t * 1.1 - .8), 0)
+	return feet
+
+
+## The Ember Sack (bible: "A swollen bag of fire that bursts when it reaches you or dies ... The beacons'
+## oil-tasters, who drank a drop of every batch to prove it pure. They drank of the last batch, which was
+## poisoned ... Tell: it sloshes"): what was a man swollen to a bag of burning oil, the skin stretched thin and
+## split, the fire showing through every crack and through the thinnest places as through a lantern's horn. What
+## is left of him sits on top: a small head sunk into the swell, mouth slack and running with oil, and two
+## withered arms; the taster's cup still hangs on its cord at his throat, his apron stretched over the belly. It
+## goes on three stubby legs, one and then the next, rolling over each in turn, the oil sloshing after.
+static func sack() -> Dictionary:
+	var B := [["body", "", Vector3(0, .4, 0)], ["sack", "body", Vector3(0, .5, 0)], ["neck", "sack", Vector3(0, 1.05, .18)],
+		["head", "neck", Vector3(0, 1.13, .22)], ["jaw", "head", Vector3(0, 1.08, .28)]]
+	var C := []
+	var S := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	var slab := func(b: String, a: Vector3, e: Vector3, side: Vector3, w: float, t: float, taper: float, m: int) -> void:
+		S.append([b, a, e, side, w, t, taper, m])
+	# the swell: a great round belly, heavier at the bottom, lumped where the oil has pooled
+	cap.call("sack", Vector3(0, .58, 0), Vector3(0, .72, .02), .42, .38)
+	for p in [[Vector3(.2, .5, .15), .2], [Vector3(-.22, .55, -.1), .22], [Vector3(.05, .45, -.25), .2], [Vector3(-.12, .78, .2), .17], [Vector3(.18, .8, -.12), .16]]:
+		cap.call("sack", p[0], p[0], p[1], p[1])
+	# where the skin is thinnest, the fire shows through: patches of light under the hide
+	for p in [Vector3(.3, .62, .22), Vector3(-.36, .5, .05), Vector3(.1, .42, .36), Vector3(-.15, .74, -.3), Vector3(.33, .75, -.12), Vector3(-.05, .35, -.34)]:
+		cap.call("sack", p, p * 1.02, .07, .06, 3, true)
+	# the apron, stretched across the belly, its strings cutting in
+	for i in 5:   # (laid over the swell's front as cloth would lie)
+		var x := -.16 + i * .08
+		var zt := sqrt(maxf(0.0, .44 * .44 - x * x - .2 * .2)) - .04
+		var zb := sqrt(maxf(0.0, .46 * .46 - x * x * 1.1 - .12 * .12)) - .02
+		cap.call("sack", Vector3(x * .9, .86, zt), Vector3(x, .52 - .03 * fposmod(i * .7, 1.0), zb), .05, .045, 9)
+	cap.call("sack", Vector3(-.36, .86, .1), Vector3(.36, .86, .1), .016, .016, 4, true)
+	# what is left on top: shoulders sunk into the swell, a small head, the mouth running with oil
+	cap.call("sack", Vector3(-.18, .95, .05), Vector3(.18, .95, .05), .1, .1)
+	cap.call("neck", Vector3(0, 1.0, 0.16), Vector3(0, 1.1, 0.2), .07, .06)
+	cap.call("head", Vector3(0, 1.15, 0.21), Vector3(0, 1.17, 0.24), .1, .095)
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .032, 1.17, 0.322), Vector3(s * .032, 1.17, 0.322), .02, .02, 2, true)
+		cap.call("head", Vector3(s * .032, 1.17, 0.336), Vector3(s * .032, 1.17, 0.336), .011, .011, 3, true)   # the fire behind its eyes
+	cap.call("jaw", Vector3(0, 1.1, 0.27), Vector3(0, 1.07, 0.3), .045, .035)
+	cap.call("jaw", Vector3(0, 1.095, 0.322), Vector3(0, 1.09, 0.325), .022, .018, 3, true)   # its mouth, lit from within
+	for i in 3:   # oil running from it
+		var x := -.02 + i * .02
+		cap.call("jaw", Vector3(x, 1.07, 0.31), Vector3(x * 1.5, .9 - i * .04, .3 + i * .01), .012, .005, 2)
+	# the taster's cup on its cord
+	cap.call("neck", Vector3(-.06, 1.05, 0.24), Vector3(0, 0.93, 0.42), .006, .006, 4, true)
+	cap.call("neck", Vector3(.06, 1.05, 0.24), Vector3(0, 0.93, 0.42), .006, .006, 4, true)
+	cap.call("neck", Vector3(0, 0.92, 0.43), Vector3(0, 0.87, 0.44), .04, .03, 8, true)
+	# two withered arms, too small for the body now, hands curled before it
+	for s in [-1.0, 1.0]:
+		var Sd := "L" if s < 0 else "R"
+		var sh := Vector3(s * .26, .92, .08)
+		B.append(["arm" + Sd, "sack", sh])
+		cap.call("arm" + Sd, sh, sh + Vector3(s * .12, -.22, .12), .045, .035)
+		cap.call("arm" + Sd, sh + Vector3(s * .12, -.22, .12), sh + Vector3(s * .06, -.32, .3), .035, .025)
+		for t in 3:
+			var h := sh + Vector3(s * .06, -.32, .3)
+			cap.call("arm" + Sd, h, h + Vector3(s * (t - 1) * .015, -.04, .04), .01, .006, 0)
+	# three stubby legs: two before and one behind, thick and short, swollen at the knee, black at the feet
+	var legs := []
+	var off := []
+	var at3 := [Vector3(-.24, 0, .16), Vector3(.24, 0, .16), Vector3(0, 0, -.28)]
+	for li in 3:
+		var p: Vector3 = at3[li]
+		var Sd: String = ["L", "R", "B"][li]
+		var dirv := Vector3(p.x, 0, p.z).normalized()
+		var hip := Vector3(p.x * .55, .36, p.z * .55)
+		var knee := hip.lerp(p, .6) + Vector3(0, .02, 0) + dirv * .06
+		var ank := Vector3(p.x, .08, p.z)
+		var toe := Vector3(p.x, .02, p.z) + dirv * .07
+		B.append(["thigh" + Sd, "body", hip])
+		B.append(["shin" + Sd, "thigh" + Sd, knee])
+		B.append(["foot" + Sd, "shin" + Sd, ank])
+		cap.call("thigh" + Sd, hip, knee, .11, .09)
+		cap.call("shin" + Sd, knee, knee, .085, .085)
+		cap.call("shin" + Sd, knee, ank, .08, .06)
+		cap.call("foot" + Sd, ank, toe, .065, .05, 2)   # the feet black with oil
+		legs.append({"chain": ["thigh" + Sd, "shin" + Sd, "foot" + Sd], "home": Vector2(toe.x, toe.z), "up": ank - toe,
+			"pole": dirv + Vector3(0, .5, 0), "lift": .1, "end": toe})
+	var tri := [0.0, 1.0 / 3.0, 2.0 / 3.0]   # one leg and then the next
+	return {"key": "esack", "warn": Color("e0762e"), "hide": Color(1.6, 1.15, .85), "heat": .5, "cloth": Color(.7, .6, .5), "grain": 1.0,
+		"cell": .018, "k": .035, "sigma": .025, "bones": B, "caps": C, "slabs": S, "legs": legs, "tall": 1.2, "run_at": 9.0,
+		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.0, "duty": .7, "off": tri},
+			"walk": {"v": 1.0, "f": 1.1, "duty": .7, "off": tri},
+			"run": {"v": 2.4, "f": 1.6, "duty": .6, "off": tri},
+			"strike": {"v": 0.0, "f": 1.0, "duty": 1.0, "off": [0, 0, 0]}}}
+
+
+## It rolls over each leg in turn, and the oil in it sloshes after: the swell lags behind the body and swings on.
+static func sack_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	var sm := SculptForm._sm
+	match g:
+		"stand":
+			# a slow heave; now and then the oil turns over in it (the tell: it sloshes)
+			var slosh: float = sm.call(.55, .62, ph_) * (1.0 - sm.call(.62, .95, ph_))
+			add["body"] = Vector3(0, .008 * sin(a * 2.0), 0)
+			rot["sack"] = Vector3(.06 * slosh * sin(ph_ * 40.0), 0, .1 * slosh * sin(ph_ * 31.0))
+			add["sack"] = Vector3(0, .015 * sin(a * 2.0), 0)
+			rot["head"] = Vector3(.1, .3 * sin(a), .1)
+		"walk", "run":
+			var k := 1.0 if g == "walk" else 1.5
+			# three beats a stride: it rolls toward the leg that is down, and the swell swings on after
+			var r := Vector2(cos(a), sin(a))   # where its weight lies, going round the three feet
+			add["body"] = Vector3(0, -.02 * absf(sin(a * 1.5)) * k, 0)
+			rot["body"] = Vector3(.06 * r.x * k, 0, .08 * r.y * k)
+			rot["sack"] = Vector3(.1 * cos(a - 1.1) * k, .06 * sin(a) * k, .14 * sin(a - 1.1) * k)
+			add["sack"] = Vector3(0, .03 * sin(a * 3.0 - 1.0) * k, 0)
+			rot["head"] = Vector3(.15, -.15 * sin(a) * k, -.1 * sin(a) * k)
+		"strike":
+			# it swells up on its legs and leans into you
+			var up: float = sm.call(0.0, .5, ph_) * (1.0 - sm.call(.8, 1.0, ph_))
+			add["body"] = Vector3(0, .06 * up, .05 * up)
+			rot["sack"] = Vector3(.25 * up, 0, .05 * sin(ph_ * 50.0) * up)
+			rot["head"] = Vector3(-.3 * up, 0, 0)
+			rot["jaw"] = Vector3(.5 * up, 0, 0)
+	for s in ["L", "R"]:
+		rot["arm" + s] = Vector3(.1 * sin(a + (0.0 if s == "L" else 1.5)), 0, 0)
+	return []
+
+
+## The sea's things, long and legless, on one chain of bones from the jaw to the tail's end; their spine lies
+## just under the water (the form's floor), so the back and the humps ride above the swell. Each moves its own way:
+##   swyrm  The Grey Wyrm (bible, Isles: "rises beside them like a grey wall ... the Wyrm is what the Mouth made of
+##          the sea's drowned. It is the only form that was never a single soul. It is a crowd"): grey, finned, and
+##          in its flanks the half-sunk faces and reaching hands of the drowned it was made of. It swims in great
+##          humps that roll back along it; to strike it rears its front up out of the sea like a wall and falls.
+##   seel   The Weed Eel ("Long and thin, wound in kelp"): a thin green eel wound and trailing with kelp, a fin
+##          from head to tail; it lashes side to side, fast.
+##   slamp  The Lamp-Eater (bible: "a huge pale thing that rises under any boat carrying a lit lamp"): vast, pale
+##          and blind, lights along its flanks like a deep fish, a round mouth ringed with teeth and feelers, its
+##          gullet lit by what it has swallowed. It barely moves the water; to strike it rises straight up under
+##          you with its mouth opening.
+##   sbell  The Bell-Wound (bible: "something very large is wound around a sunken tower"): dark, barnacled, a rusted
+##          chain about it and old harpoons in it, a great wound in its side running with ichor (the Deep Oil). It
+##          lies in a coil that slowly turns; to strike it uncoils and lunges.
+const SEA := {
+	"swyrm": {"G": .9, "hide": Color(1.35, 1.42, 1.45), "warn": Color("3fc4b0"), "len": 1.0},
+	"seel": {"G": .42, "hide": Color(.95, 1.35, .85), "warn": Color("3fc4b0"), "len": 1.0, "cloth": Color(.42, .62, .3)},
+	"slamp": {"G": 1.15, "hide": Color(2.5, 2.4, 2.2), "warn": Color("3fc4b0"), "len": 1.0},
+	"sbell": {"G": 1.2, "hide": Color(1.25, 1.05, 1.35), "warn": Color("3fc4b0"), "len": 1.0},
+}
+const SEA_Z := [.1, -.25, -.6, -.95, -1.3, -1.65, -2.0, -2.35]   ## the back's joints, head to tail
+
+
+static func sea(k: String) -> Dictionary:
+	var L: Dictionary = SEA[k]
+	var G: float = L.G
+	var y0 := -.15
+	var B := [["body", "", Vector3(0, y0, .5)], ["neck", "body", Vector3(0, y0 + .03, 1.0)], ["head", "neck", Vector3(0, y0 + .2, 1.45)],
+		["jaw", "head", Vector3(0, y0 + .14, 1.55)]]
+	var prev := "body"
+	for i in SEA_Z.size():
+		B.append(["s%d" % i, prev, Vector3(0, y0, SEA_Z[i])])
+		prev = "s%d" % i
+	var C := []
+	var S := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	var slab := func(b: String, a: Vector3, e: Vector3, side: Vector3, w: float, t: float, taper: float, m: int) -> void:
+		S.append([b, a, e, side, w, t, taper, m])
+	var R := func(z: float) -> float:   # its girth along it: full behind the head, tapering to the tail
+		return G * .3 * clampf(1.0 - maxf(0.0, -z - .2) / 2.9, .12, 1.0) * (1.0 if z < 1.0 else .85)
+	# the back, joint to joint
+	cap.call("body", Vector3(0, y0, 1.0), Vector3(0, y0, .1), R.call(1.0), R.call(.1))
+	cap.call("neck", Vector3(0, y0 + .03, 1.0), Vector3(0, y0 + .15, 1.42), R.call(1.0), R.call(1.0) * .9)
+	for i in SEA_Z.size():
+		var z0: float = SEA_Z[i]
+		var z1: float = SEA_Z[i + 1] if i + 1 < SEA_Z.size() else -2.65
+		cap.call("s%d" % i, Vector3(0, y0, z0), Vector3(0, y0, z1), R.call(z0), R.call(z1) * (1.0 if i + 1 < SEA_Z.size() else .4))
+	var bn := func(z: float) -> String:   # the bone a place along it hangs from
+		if z > 1.0:
+			return "neck"
+		if z > .1:
+			return "body"
+		for i in SEA_Z.size():
+			if z > SEA_Z[i] - .35:
+				return "s%d" % i
+		return "s%d" % (SEA_Z.size() - 1)
+	match k:
+		"swyrm":
+			# a fin along its back, ragged; and in its flanks the drowned it was made of, faces up and hands reaching
+			for i in 14:
+				var z := .95 - i * .24
+				var r: float = R.call(z)
+				slab.call(bn.call(z), Vector3(0, y0 + r * .7, z), Vector3(0, y0 + r + .14 * G * (1.0 - i / 16.0), z - .1), Vector3(0, 0, 1), .2 * G, .02, .25, 10)
+			for f in [[.6, 1.0], [.15, -1.0], [-.35, 1.0], [-.75, -1.0], [-1.15, 1.0], [-1.55, -1.0]]:
+				var z: float = f[0]
+				var s: float = f[1]
+				var r: float = R.call(z)
+				var c := Vector3(s * r * .75, y0 + r * .62, z)
+				var fr := .12 * G
+				cap.call(bn.call(z), c, c + Vector3(s * .02, 0, 0), fr, fr * .9, 0)   # a face, pressed out of it
+				for e in [-1.0, 1.0]:
+					cap.call(bn.call(z), c + Vector3(s * fr * .95, fr * .2, e * fr * .4), c + Vector3(s * fr * .95, fr * .2, e * fr * .4), fr * .25, fr * .25, 2, true)
+					cap.call(bn.call(z), c + Vector3(s * fr * 1.12, fr * .2, e * fr * .4), c + Vector3(s * fr * 1.12, fr * .2, e * fr * .4), fr * .1, fr * .1, 3, true)
+				cap.call(bn.call(z), c + Vector3(s * fr * .95, -fr * .4, 0), c + Vector3(s * fr * .95, -fr * .45, 0), fr * .22, fr * .18, 2, true)   # its mouth open
+				var h := c + Vector3(0, -r * .2, -.16)   # and a hand beside it, reaching out of the hide
+				cap.call(bn.call(z), h, h + Vector3(s * .1, .06, -.02) * G, .035 * G, .03 * G, 0)
+				for t in 4:
+					cap.call(bn.call(z), h + Vector3(s * .1, .06, -.02) * G, h + Vector3(s * .16, .1 + (t - 1.5) * .02, -.02 + (t - 1.5) * .03) * G, .011 * G, .006 * G, 0)
+		"seel":
+			# a fin from head to tail; kelp wound about it, and trailing
+			for i in 18:
+				var z := 1.2 - i * .2
+				var r: float = R.call(z)
+				slab.call(bn.call(z), Vector3(0, y0 + r * .6, z), Vector3(0, y0 + r + .06, z - .1), Vector3(0, 0, 1), .19, .012, .8, 10)
+				slab.call(bn.call(z), Vector3(0, y0 - r * .6, z), Vector3(0, y0 - r - .04, z - .1), Vector3(0, 0, 1), .19, .012, .8, 10)
+			for i in 9:
+				var z := .9 - i * .36
+				var r: float = R.call(z) * 1.05
+				for q in 4:
+					var a0 := q * TAU / 4.0 + i * .9
+					var a1 := a0 + TAU / 4.0
+					cap.call(bn.call(z), Vector3(cos(a0) * r, y0 + sin(a0) * r, z + q * .03), Vector3(cos(a1) * r, y0 + sin(a1) * r, z + (q + 1) * .03), .018, .018, 9)
+				cap.call(bn.call(z), Vector3(r * .7, y0 - r * .5, z), Vector3(r * 1.4, y0 - r * 1.3, z - .3), .03, .008, 9)   # a strand trailing
+		"slamp":
+			# blind; lights down its flanks; the round mouth ringed with teeth and feelers; its gullet lit
+			for i in 11:
+				var z := .9 - i * .28
+				var r: float = R.call(z)
+				for s in [-1.0, 1.0]:
+					var p := Vector3(s * r * .9, y0 + r * .3, z)
+					cap.call(bn.call(z), p, p, .04 * G, .04 * G, 3, true)
+			var mc := Vector3(0, y0 + .21, 1.62)
+			cap.call("head", Vector3(0, y0 + .19, 1.3), mc - Vector3(0, 0, R.call(1.0) * 1.0), R.call(1.0) * .95, R.call(1.0) * 1.05)   # the head: all mouth
+			cap.call("head", mc - Vector3(0, 0, R.call(1.0) * .55), mc - Vector3(0, 0, R.call(1.0) * .55), R.call(1.0) * .62, R.call(1.0) * .62, 2, true)   # its pit, wet
+			cap.call("head", mc - Vector3(0, 0, R.call(1.0) * .3), mc - Vector3(0, 0, R.call(1.0) * .3), R.call(1.0) * .34, R.call(1.0) * .34, 3, true)   # the light down its throat
+			for ring in 3:
+				var rr: float = R.call(1.0) * (.85 - ring * .17)
+				for t in 14:
+					var a := t * TAU / 14.0 + ring * .2
+					var p := mc + Vector3(cos(a) * rr, sin(a) * rr, .03 - ring * .03)
+					cap.call("head" if sin(a) > -.2 else "jaw", p, p + (mc + Vector3(0, 0, -.1) - p).normalized() * .05 * G, .014 * G, .003, 7, true)
+			for t in 8:   # the feelers about it
+				var a := t * TAU / 8.0 + .2
+				var p: Vector3 = mc + Vector3(cos(a), sin(a), 0) * float(R.call(1.0)) * 1.05
+				cap.call("head" if sin(a) > -.2 else "jaw", p, p + Vector3(cos(a) * .2, sin(a) * .2 - .25, .2) * G, .02 * G, .004, 0)
+		"sbell":
+			# barnacles in crusts; a rusted chain wound about it; old harpoons in it; the wound in its side
+			for i in 22:
+				var z := 1.0 - i * .16
+				var r: float = R.call(z)
+				var a := i * 2.4
+				var p := Vector3(cos(a) * r * .95, y0 + absf(sin(a)) * r * .95, z)
+				cap.call(bn.call(z), p, p + (p - Vector3(0, y0, z)).normalized() * .03, .03 * G, .022 * G, 1, true)
+			for i in 26:   # the chain, a link at a time, wound round it
+				var z := .8 - i * .09
+				var r: float = R.call(z) * 1.06
+				var a := i * .7
+				var p := Vector3(cos(a) * r, y0 + sin(a) * r, z)
+				var q := Vector3(cos(a + .5) * r, y0 + sin(a + .5) * r, z - .09)
+				cap.call(bn.call(z), p, q, .02 * G, .02 * G, 6, true)
+			for h in [[.3, 1.0, .5], [-.5, -1.0, .7], [-1.1, 1.0, .9]]:
+				var z: float = h[0]
+				var s: float = h[1]
+				var r: float = R.call(z)
+				var p := Vector3(s * r * .7, y0 + r * .7, z)
+				var d := Vector3(s * .5, .8, -.3).normalized()
+				cap.call(bn.call(z), p - d * .1, p + d * .55 * G, .018 * G, .015 * G, 5, true)   # the shaft
+				cap.call(bn.call(z), p - d * .12, p - d * .05, .03 * G, .01, 6, true)
+			var wc := Vector3(-R.call(-.15) * .7, y0 + R.call(-.15) * .62, -.15)
+			cap.call(bn.call(-.15), wc, wc + Vector3(-.01, 0, -.25), .13 * G, .1 * G, 2, true)   # the wound, black and wet
+			cap.call(bn.call(-.15), wc + Vector3(-.03, 0, -.02), wc + Vector3(-.03, 0, -.2), .08 * G, .06 * G, 3, true)   # the ichor's light in it
+			for t in 3:
+				cap.call(bn.call(-.15), wc + Vector3(-.04, -.05, -.05 - t * .07), wc + Vector3(-.06, -.25 - t * .05, -.08 - t * .07), .02 * G, .006, 3, true)
+	if k != "slamp":
+		# the head: long, a heavy jaw; eyes small and pale
+		var hr: float = R.call(1.0)
+		cap.call("head", Vector3(0, y0 + .2, 1.4), Vector3(0, y0 + .18, 1.75), hr * .95, hr * .55)
+		cap.call("jaw", Vector3(0, y0 + .1, 1.45), Vector3(0, y0 + .08, 1.72), hr * .6, hr * .4)
+		for s in [-1.0, 1.0]:
+			cap.call("head", Vector3(s * hr * .62, y0 + .27, 1.55), Vector3(s * hr * .62, y0 + .27, 1.55), hr * .2, hr * .2, 2, true)
+			cap.call("head", Vector3(s * hr * .72, y0 + .27, 1.56), Vector3(s * hr * .72, y0 + .27, 1.56), hr * .11, hr * .11, 3, true)
+			for t in 6:
+				var z := 1.5 + t * .04
+				cap.call("head", Vector3(s * hr * (.5 - t * .04), y0 + .12, z), Vector3(s * hr * (.5 - t * .04), y0 + .07, z), .012 * G, .003, 7, true)
+	return {"key": k, "warn": L.warn, "hide": L.hide, "cloth": L.get("cloth", Color(1, 1, 1)), "grain": .6, "cell": .022 * maxf(G, .6),
+		"k": .04 * maxf(G, .6), "sigma": .03 * maxf(G, .6), "bones": B, "caps": C, "slabs": S, "legs": [], "tall": 1.0, "run_at": 3.0,
+		"gaits": {"stand": {"v": 0.0, "f": .25 if k != "seel" else .6, "duty": 1.0, "off": []},
+			"walk": {"v": 2.0, "f": .45 if k != "seel" else 1.3, "duty": 1.0, "off": []},
+			"run": {"v": 5.0, "f": .7 if k != "seel" else 2.0, "duty": 1.0, "off": []},
+			"strike": {"v": 0.0, "f": 1.0 / 1.5, "duty": 1.0, "off": []}}}
+
+
+## Each swims its own way: the Wyrm in humps rolling back along it, the eel lashing side to side, the Lamp-Eater
+## barely stirring, the Bell-Wound turning in its coil.
+static func sea_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	var sm := SculptForm._sm
+	var k: String = d.key
+	var n := SEA_Z.size()
+	var mv := 0.0 if g == "stand" else (1.0 if g == "walk" else 1.5)
+	var st := 0.0 if g != "strike" else 1.0
+	match k:
+		"swyrm":
+			for i in n:   # the humps: a wave going back along it, up and down
+				rot["s%d" % i] = Vector3((.2 + .14 * mv) * sin(a - i * .9), .04 * sin(a * .5 - i * .6), 0)
+			rot["neck"] = Vector3(-.15 - .1 * sin(a), .2 * sin(a * .5), 0)
+			rot["head"] = Vector3(.1 + .05 * sin(a + 1.0), .15 * sin(a * .5 + .5), 0)
+			rot["jaw"] = Vector3(.06 + .1 * mv, 0, 0)
+		"seel":
+			for i in n:   # it lashes side to side, more toward the tail
+				rot["s%d" % i] = Vector3(0, (.2 + .15 * mv) * sin(a - i * 1.0) * (.6 + i * .08), 0)
+			rot["body"] = Vector3(0, .1 * sin(a + .8), 0)
+			rot["neck"] = Vector3(-.1, -.15 * sin(a + .8), 0)
+			rot["jaw"] = Vector3(.1 + .1 * sin(a * 2.0), 0, 0)
+		"slamp":
+			for i in n:   # it barely stirs the water
+				rot["s%d" % i] = Vector3(.05 * sin(a - i * .5), .05 * (1.0 + mv) * sin(a * .7 - i * .5), 0)
+			rot["neck"] = Vector3(-.05 + .04 * sin(a), 0, 0)
+			rot["jaw"] = Vector3(.08 + .06 * sin(a * .5), 0, 0)
+		"sbell":
+			for i in n:   # wound in a coil that slowly turns
+				rot["s%d" % i] = Vector3(.04 * sin(a - i * .8), .62 + .06 * sin(a - i * .7) - .15 * mv, .03 * sin(a))
+			rot["body"] = Vector3(0, .2, 0)
+			rot["neck"] = Vector3(-.2, -.4 + .15 * sin(a), 0)
+			rot["head"] = Vector3(.1, -.2 * sin(a), 0)
+			rot["jaw"] = Vector3(.1, 0, 0)
+	if st > 0.0:
+		var up: float = sm.call(0.0, .4, ph_) * (1.0 - sm.call(.6, .8, ph_))
+		var fall: float = sm.call(.55, .75, ph_) * (1.0 - sm.call(.85, 1.0, ph_))
+		match k:
+			"swyrm":
+				# it rears its front up out of the sea like a wall, and falls on you
+				rot["body"] = Vector3(-1.0 * up + .3 * fall, 0, 0)
+				rot["s0"] = Vector3(.5 * up, 0, 0)
+				rot["s1"] = Vector3(.4 * up, 0, 0)
+				rot["neck"] = Vector3(.4 * up + .5 * fall, 0, 0)
+				rot["jaw"] = Vector3(.15 + .5 * up, 0, 0)
+			"slamp":
+				# it rises straight up under you, its mouth opening
+				add["body"] = Vector3(0, .5 * up, 0)
+				rot["body"] = Vector3(-1.2 * up, 0, 0)
+				rot["s0"] = Vector3(.6 * up, 0, 0)
+				rot["neck"] = Vector3(-.3 * up, 0, 0)
+				rot["jaw"] = Vector3(.6 * up, 0, 0)
+			_:
+				# it uncoils and lunges
+				rot["body"] = Vector3(-.4 * up, 0, 0)
+				rot["neck"] = Vector3(-.3 * up + .6 * fall, 0, 0)
+				rot["head"] = Vector3(.2 * fall, 0, 0)
+				rot["jaw"] = Vector3(.1 + .7 * up * (1.0 - fall), 0, 0)
+				for i in n:
+					var r: Vector3 = rot.get("s%d" % i, Vector3.ZERO)
+					rot["s%d" % i] = r * (1.0 - .7 * up)
 	return []

@@ -79,7 +79,14 @@ const RARES := {
 		"story": "An Order forge cut into the black stone, where they drew beacon-glass out of the heights' own heat. The forge is cold. The bellows still breathe on their own, very slowly.",
 		"hint": "Six marks in a ring, burned into the black stone, the last of the Round. The smoke-stain on the rock points to <rare>.",
 		"guard": ["idol", "wisp", "pyre_sack"], "wake": "The cold forge brightens from inside. Things climb out of the stone where the heat was."},
+	# Wendel's Shed (0.45): the Lamp-Horse's ruin story on the salt flats (docs/bible/02-gameplay.md). Not a station
+	# of the Round: planned by plan_shed, its strongbox gives up the ledger and the engine block at four fires
+	"rare_shed": {"land": "salt", "shed": true, "danger": 3, "kind": "wendelshed", "name": "Wendel's Shed", "find": "book_ironhorse",
+		"story": "A shed of salt blocks and ship's planks on the hard white flats, its door off. Inside stands a half-built iron horse: a frame, one wheel, and a heavy engine block bolted to a bench. Behind the shed is a cairn of salt blocks with a lamp on top, and the lamp is full."},
 }
+## Wendel's Shed: what its strongbox gives up once four fires burn (WHorse), and the word before that.
+const SHED_FIRES := 4
+const SHED_SHUT := "Wendel's strongbox is crusted shut with salt, hard as stone. The salt flats give nothing up until the fourth fire burns."
 
 ## The home lands, each with its rare place's ward: carried, the find keeps out its land's hardship as the ward does
 ## (the Lamplighter's Hook has none to keep out: every place first found teaches more with it, HOOK_XP).
@@ -88,13 +95,13 @@ const HOOK_XP := 1.5
 
 ## The kinds of place each makes (one each), for WPlaces.RUIN_KINDS and the dressing below.
 const KINDS := ["longship", "lawrock", "mirrortower", "barge", "kingcairn", "stoneherd", "glassgarden", "commanddome",
-	"lampgrave", "caravanserai", "hollowoak", "saltchoir", "causeway", "glassforge"]
+	"lampgrave", "caravanserai", "hollowoak", "saltchoir", "causeway", "glassforge", "wendelshed"]
 ## Where each one's chest stands, in its own frame; and where its rite is done.
 const CHEST := {"longship": Vector3(5.2, 0, -6.0), "lawrock": Vector3(0.0, 0, 3.6), "mirrortower": Vector3(2.6, 0, 1.6),
 	"barge": Vector3(3.4, 0, 2.0), "kingcairn": Vector3(0.0, 0, 5.4), "stoneherd": Vector3(0.0, 0, 9.4), "glassgarden": Vector3(0.0, 0, -3.4),
 	"commanddome": Vector3(0.0, 0, 1.0),
 	"lampgrave": Vector3(2.4, 0, 2.2), "caravanserai": Vector3(0.0, 0, 3.4), "hollowoak": Vector3(-2.6, 0, 2.4), "saltchoir": Vector3(0.0, 0, 6.2),
-	"causeway": Vector3(1.6, 0, -9.4), "glassforge": Vector3(2.8, 0, 2.4)}
+	"causeway": Vector3(1.6, 0, -9.4), "glassforge": Vector3(2.8, 0, 2.4), "wendelshed": Vector3(-1.6, 0, -1.2)}
 const RITE_AT := {"lawrock": Vector3(0.0, 1.2, 2.4), "mirrortower": Vector3(1.4, 0.0, 1.4), "stoneherd": Vector3(0.0, 0.0, 0.0), "glassgarden": Vector3(1.6, 0.0, -1.0),
 	"lampgrave": Vector3(0.0, 0.0, 1.6), "hollowoak": Vector3(0.0, 0.0, 1.9), "causeway": Vector3(0.0, 0.0, -7.6)}
 
@@ -117,6 +124,8 @@ static func chest_find(crate_id: String) -> String:
 	if not crate_id.ends_with("_0"):
 		return ""
 	var rd: Dictionary = of(crate_id.trim_suffix("_0"))
+	if rd.get("shed", false):
+		return ""   # (Wendel's strongbox: WHorse.shed_finds, once four fires burn)
 	return str(rd.find) if not rd.is_empty() and not rd.has("rite") else ""
 
 
@@ -225,6 +234,36 @@ static func plan_home(w) -> void:
 		var v: Vector2 = at
 		w.ruins.append({"id": id, "name": rd.name, "kind": rd.kind, "pos": Vector3(v.x, w.terrain.height_at(v.x, v.y), v.y), "guard_day": 0,
 			"land": rd.land, "rare": true, "home": true})
+		WPlaces.ruin_at[id] = v
+	plan_shed(w)
+
+
+## Wendel's Shed, on the salt flats by its own dice, where a home rare place would fit (after them, so older
+## worlds keep theirs). A world with no room on the salt goes without it.
+static func plan_shed(w) -> void:
+	var edge: float = WTerrain.N * WTerrain.CELL * 0.5 - 80.0
+	for id in RARES:
+		var rd: Dictionary = RARES[id]
+		if not rd.get("shed", false):
+			continue
+		var r := RandomNumberGenerator.new()
+		r.seed = int(w.world_seed) + 5353 + hash(id)
+		var at = null
+		for ps in HOME_PASSES:
+			for t in 1200:
+				var q := Vector2(r.randf_range(-edge, edge), r.randf_range(-edge, edge))
+				if ps[0] and maxf(absf(q.x), absf(q.y)) < HOME_INNER * WPlaces.K:
+					continue
+				if _home_fits(w, q, str(rd.land), int(rd.danger) if ps[1] else 3, float(ps[2]), float(ps[3])):
+					at = q
+					break
+			if at != null:
+				break
+		if at == null:
+			continue
+		var v: Vector2 = at
+		w.ruins.append({"id": id, "name": rd.name, "kind": rd.kind, "pos": Vector3(v.x, w.terrain.height_at(v.x, v.y), v.y), "guard_day": 0,
+			"land": rd.land, "rare": true})
 		WPlaces.ruin_at[id] = v
 
 
@@ -337,6 +376,8 @@ static func dress(w, kind: String, n: Node3D, rr: RandomNumberGenerator) -> void
 			_causeway(w, n, rr)
 		"glassforge":
 			_glass_forge(w, n, rr)
+		"wendelshed":
+			_wendel_shed(w, n, rr)
 
 
 static func _g(w, n: Node3D, off: Vector3) -> Vector3:
@@ -778,3 +819,52 @@ static func show_done(w, r: Dictionary) -> void:
 			at += Vector3(0, 0.6, 0)
 	w.add_child(l)
 	l.global_position = at
+
+
+## Wendel's Shed: salt-block walls and ship's planks, the door off, a bench with the half-built iron horse inside
+## (its frame, one wheel, the engine block), and behind it a cairn of salt blocks with a filled lamp on top.
+static func _wendel_shed(w, n: Node3D, rr: RandomNumberGenerator) -> void:
+	var salt: Material = w._m.salt
+	var plank: Material = w._m.darkwood
+	var iron: Material = w._m.iron
+	var floor_y := _g(w, n, Vector3.ZERO).y
+	# Walls of cut salt, three sides and the front half open where the door hung
+	for k in 5:
+		WDress._block(w, n, Vector3(-3.0 + k * 1.5, floor_y + 1.1, -3.0), Vector3(1.45, 2.2, 0.5), salt, true)
+	for side in [-1, 1]:
+		for k in 4:
+			WDress._block(w, n, Vector3(side * 3.4, floor_y + 1.1, -2.2 + k * 1.5), Vector3(0.5, 2.2, 1.45), salt, true)
+	for x in [-2.7, -1.2, 2.2]:
+		WDress._block(w, n, Vector3(x, floor_y + 1.1, 3.0), Vector3(1.4, 2.2, 0.5), salt, true)
+	# The plank roof, sagging, two planks fallen in
+	for k in 7:
+		WDress._block(w, n, Vector3(0, floor_y + 2.35 - (0.18 if k == 3 else 0.0), -2.7 + k * 0.95), Vector3(7.4, 0.12, 0.85), plank, false, Vector3(0.06 if k == 3 else 0.0, 0, 0.04))
+	WDress._block(w, n, Vector3(0.8, floor_y + 0.6, 1.4), Vector3(0.18, 0.12, 3.0), plank, false, Vector3(0.5, 0.3, 0))
+	# The door, off its hinges, on the salt outside
+	WDress._block(w, n, Vector3(0.6, floor_y + 0.06, 4.6), Vector3(1.2, 0.1, 2.1), plank, false, Vector3(0, 0.4, 0))
+	# The bench along the back wall, and the engine block bolted to it
+	WDress._block(w, n, Vector3(-1.2, floor_y + 0.45, -2.3), Vector3(3.2, 0.9, 0.9), plank, true)
+	WDress._block(w, n, Vector3(-1.4, floor_y + 1.12, -2.3), Vector3(0.7, 0.45, 0.55), iron, false)
+	for k in 4:
+		WDress._block(w, n, Vector3(-1.4, floor_y + 1.4 + k * 0.07, -2.3), Vector3(0.78, 0.03, 0.62), iron, false)
+	# The half-built frame on blocks, its one wheel on, the other rim leaning on the wall
+	var frame := Node3D.new()
+	WDress._own(n, frame)
+	frame.position = Vector3(1.0, floor_y, -0.2)
+	frame.rotation.y = 0.35
+	WHorse.draw_frame(w, frame, ["frame", "front"])
+	WDress._block(w, n, Vector3(1.3, floor_y + 0.2, 0.6), Vector3(0.4, 0.4, 0.4), salt, false)
+	var rim := Node3D.new()
+	WDress._own(n, rim)
+	rim.position = Vector3(2.85, floor_y + 0.58, 1.6)
+	rim.rotation = Vector3(0, 0, 0.25)
+	WHorse.draw_wheel(w, rim, 0.55)
+	# The cairn behind, salt blocks stacked, and its lamp on top: someone still fills it
+	for k in 9:
+		var row := 0 if k < 5 else (1 if k < 8 else 2)
+		var x := -1.0 + (k if row == 0 else (k - 5 if row == 1 else 0)) * 0.5 + row * 0.25
+		WDress._block(w, n, Vector3(x, floor_y + 0.22 + row * 0.42, -5.6), Vector3(0.46, 0.4, 0.9 - row * 0.2), salt, row == 0)
+	WDress.kp(n, "grave", "lantern-candle", Vector3(0.0, floor_y + 1.35, -5.6), 0.0, 1.1)
+	for k in 5:
+		var a := rr.randf() * TAU
+		WDress._block(w, n, _g(w, n, Vector3(cos(a), 0, sin(a)) * rr.randf_range(6.5, 9.0)) + Vector3(0, 0.1, 0), Vector3(rr.randf_range(0.8, 1.6), 0.2, rr.randf_range(0.8, 1.6)), salt, false, Vector3(0, rr.randf() * TAU, 0))
