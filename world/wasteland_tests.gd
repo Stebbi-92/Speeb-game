@@ -23066,6 +23066,11 @@ func debug_woundclient() -> void:
 	player.face(a.global_position + Vector3(0, 1.1, 0))
 	await get_tree().create_timer(0.5).timeout
 	player.face(a.global_position + Vector3(0, 1.1, 0))
+	for t in 20:
+		if wounds._seen == a:
+			break   # (its own arm is still hurt: with nobody in view the key would bind that)
+		player.face(a.global_position + Vector3(0, 1.1, 0))
+		await get_tree().create_timer(0.1).timeout
 	Input.action_press("treat")
 	await get_tree().create_timer(4.5).timeout
 	Input.action_release("treat")
