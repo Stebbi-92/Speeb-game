@@ -312,6 +312,7 @@ check roads     debug_roads    "ROADS stock=true plain=true dear=true shut=true 
 check tomb      debug_tomb     "TOMB door_open=true wall=true roof=true"
 check nights    debug_nights   "NIGHTS kinds=[5-7] early_plain=true same=true themed=true paid=true"
 check darknight debug_darknight "DARKNIGHT moon=0\.0(0[0-9]|10) ambient=0\.0(0[0-9]|10) dark=true mark_hid=true lamp=true flare=true"
+check lamphorse debug_lamphorse "LAMPHORSE shed=true shut=true finds=true taught=true down=true order=true whole=true drawn=true dry=true filled=true speeds=true rides=true fast=true burned=true heard=true engine=true stopped=true kept=true back=true"
 check glitchfix debug_glitchfix "GLITCHFIX trees=true stray=0 hound_own_head=true dots=true hip=false aimed=true tucked=true back=true"
 check hands debug_hands "HANDS guns=14 far=\[\] smg_rig=true locked=true home=true anim=true crane=true cig=true once=true burning=true seen=true"
 # Hands are not shown (FPHands.SHOWN off since 0.20; Steve chose to leave them hidden, 2026-12-01):

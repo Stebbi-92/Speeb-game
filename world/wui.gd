@@ -1288,8 +1288,8 @@ func _draw_pack() -> void:
 	side.add_child(_gap(6))
 	if info.kind == "spirit":
 		side.add_child(_wrap("Cold. Rest by a fire to kindle it." if w.spirits.is_spent(s.id) else "Ready to call.", 16, DIM))
-	if info.kind in ["food", "medicine", "boat", "book", "brew", "spirit", "smoke"]:
-		side.add_child(_action({"food": "Eat", "boat": "Launch", "book": "Read", "brew": "Drink", "spirit": "Call", "smoke": "Light one"}.get(info.kind, "Use"), func(): _use_item(_sel), "Right click"))
+	if info.kind in ["food", "medicine", "boat", "book", "brew", "spirit", "smoke"] or s.id == "horse_frame":
+		side.add_child(_action({"food": "Eat", "boat": "Launch", "book": "Read", "brew": "Drink", "spirit": "Call", "smoke": "Light one", "horse": "Set down"}.get(info.kind, "Use"), func(): _use_item(_sel), "Right click"))
 	if info.kind == "wear":
 		var sid: String = s.id
 		side.add_child(_action("Wear", func(): _wear(sid); _sel = -1; _redraw(), "Right click"))
@@ -1320,7 +1320,7 @@ func _draw_pack() -> void:
 
 const FILTERS := [["all", "All"], ["food", "Food and aid"], ["material", "Materials"], ["gear", "Gear and ammo"], ["keep", "Keepsakes"]]
 const KIND_NAMES := {"material": "Material", "food": "Food", "medicine": "Medicine", "aid": "Aid", "smoke": "Smokes", "seed": "Seed", "tool": "Tool",
-	"ammo": "Ammunition", "wear": "Clothing", "part": "Gun fittings", "trinket": "Trinket", "trophy": "Trophy", "quest": "Errand", "boat": "Boat", "book": "Lost book", "brew": "Draught", "spirit": "Spirit relic"}
+	"ammo": "Ammunition", "wear": "Clothing", "part": "Gun fittings", "trinket": "Trinket", "trophy": "Trophy", "quest": "Errand", "boat": "Boat", "book": "Lost book", "brew": "Draught", "spirit": "Spirit relic", "horse": "Lamp-Horse part"}
 var _filter := "all"
 
 
@@ -1331,7 +1331,7 @@ func _kinds_of(f: String) -> Array:
 		"material":
 			return ["material"]
 		"gear":
-			return ["tool", "ammo", "wear", "part"]
+			return ["tool", "ammo", "wear", "part", "horse"]
 		"keep":
 			return ["trinket", "trophy", "quest"]
 	return []
@@ -1480,6 +1480,10 @@ func _use_item(i: int) -> void:
 		return
 	elif kind == "smoke":
 		done = w.smoke(s.id)
+	elif kind == "horse":
+		if WHorse.set_down(w, s.id):
+			close_all()
+		return
 	else:
 		done = w.eat(s.id)
 	if done:

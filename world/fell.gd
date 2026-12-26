@@ -120,7 +120,7 @@ func chop(key: String, i: int) -> void:
 	if t.is_empty() or blows(key, i) <= 0:
 		return
 	if w.player.mount:
-		w.hud.notify("Get down from your cat to gather.")
+		w.hud.notify("Get down from %s to gather." % w.mount_name())
 		return
 	w.shared("_rq_chop_tree", [Net.me(), key, i])
 	var last := blows(key, i) <= 1
