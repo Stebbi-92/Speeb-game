@@ -583,6 +583,9 @@ func _look(l: Dictionary) -> void:
 func unlimited_ammo() -> bool:
 	if Game.wasteland and Game.wrules.has("ammo"):
 		return int(Game.wrules.ammo) == 1
+	var lv = Game.main.level if Game.main else null
+	if lv != null and is_instance_valid(lv) and lv.get("free_ammo") == true:
+		return true   # the shooting range
 	return host_unlimited if online and not multiplayer.is_server() else Game.unlimited_ammo
 
 
@@ -746,6 +749,13 @@ func _call_req(s: int, method: String, args: Array) -> void:
 		if debug_refusals:
 			_refusal("%s %s from %d" % [method, str(args), from])
 		return   # a joiner marks only what a pilgrim finds or is told; never the world's ending or its vows
+	if method == "_w_town" and args.size() > 0 and str(args[0]).begins_with("hurt"):
+		# Of the townsfolk hurt in a raid, a joiner says only that they treated one, and only in their own name
+		if not (str(args[0]) == "hurt_treat" and args.size() == 2 and args[1] is Array and (args[1] as Array).size() == 2):
+			if debug_refusals:
+				_refusal("%s %s from %d" % [method, str(args), from])
+			return
+		args[1][1] = from
 	# A request names who asks ("by", wherever it stands): it is always the one who sent it, whatever it says
 	var at := _by_at(_here(s), method)
 	if at >= 0 and args.size() > at and args[at] is int:
@@ -767,7 +777,7 @@ const HOST_ONLY := ["_w_flock", "_w_snapshot", "_w_snap_part", "_w_rules", "_w_e
 	"_w_roam_great", "_w_robbed", "_w_safety_all", "_w_satchel", "_w_scavenged", "_w_sea4", "_w_settler_gone",
 	"_w_sleep_broken", "_w_sleep_count", "_w_sleep_through", "_w_smelt", "_w_smelt_taken", "_w_spend_short", "_w_style",
 	"_w_taken", "_w_tale_felled", "_w_tdoor", "_w_tier", "_w_tracer", "_w_track", "_w_tree_cut", "_w_vault_gate",
-	"_w_vault_wind", "_w_vigil"]
+	"_w_vault_wind", "_w_vigil", "_w_treated", "_w_treat_ok"]
 ## (The second row: the world's own turning, which only the host's watch ever says: the clock, night and
 ## dawn, the weather, raids and the great raid, vigils, beasts, nodes, settlers, lamp-houses, vaults. A
 ## joiner saying dawn would end the night for all and hand out its gifts again, as often as it liked.
@@ -964,15 +974,15 @@ func _fx(s: int, kind: String, a: Vector3, b: Vector3) -> void:
 		lvl.net_fx(multiplayer.get_remote_sender_id(), kind, a, b)
 
 
-func hurt(id: int, amount: float, from: Vector3) -> void:
-	_hurt.rpc_id(id, seq, amount, from)
+func hurt(id: int, amount: float, from: Vector3, how := "") -> void:
+	_hurt.rpc_id(id, seq, amount, from, how)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _hurt(s: int, amount: float, from: Vector3) -> void:
+func _hurt(s: int, amount: float, from: Vector3, how := "") -> void:
 	var lvl = _here(s)
 	if lvl:
-		lvl.damage_player(amount, from)
+		lvl.damage_player(amount, from, how)
 
 
 func downed(on: bool) -> void:
@@ -1028,31 +1038,36 @@ func _foes(s: int, batch: Array) -> void:
 		lvl.net_foes(batch)
 
 
-func foe_died(id: int, slain: bool, killer: int) -> void:
-	_foe_died.rpc(seq, id, slain, killer)
+## limp: its nerves stopped (LesserSpeeb.cns_drop), so it drops at once on every machine. Sent only when it is so:
+## any other death goes in the shape it always had.
+func foe_died(id: int, slain: bool, killer: int, limp := false) -> void:
+	if limp:
+		_foe_died.rpc(seq, id, slain, killer, true)
+	else:
+		_foe_died.rpc(seq, id, slain, killer)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _foe_died(s: int, id: int, slain: bool, killer: int) -> void:
+func _foe_died(s: int, id: int, slain: bool, killer: int, limp := false) -> void:
 	var lvl = _here(s)
 	if lvl:
-		lvl.net_foe_died(id, slain, killer)
+		lvl.net_foe_died(id, slain, killer, limp)
 
 
-func hit(id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false, arm := "") -> void:
-	_hit.rpc_id(1, seq, id, amount, dir, kind, head, pierce, heavy, arm)
+func hit(id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false, arm := "", ways := PackedFloat32Array()) -> void:
+	_hit.rpc_id(1, seq, id, amount, dir, kind, head, pierce, heavy, arm, ways)
 
 
 ## A pilgrim's blow on a form, with what kind of harm it was and the arm it came from, so the host weighs
 ## plate, guard, weakness, stagger and the far arms' own marks (the war-pick's frost, the hand cannon's
 ## stagger) just as it would for its own.
 @rpc("any_peer", "call_remote", "reliable")
-func _hit(s: int, id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false, arm := "") -> void:
+func _hit(s: int, id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false, arm := "", ways := PackedFloat32Array()) -> void:
 	var lvl = _here(s)
 	if lvl and is_host() and players.has(multiplayer.get_remote_sender_id()):
 		if not (ArmsDB.GUNS.has(arm) or ArmsDB.MELEE.has(arm)):
 			arm = ""   # only an arm of the game: anything else is no arm
-		lvl.net_hit(multiplayer.get_remote_sender_id(), id, clampf(amount, 0.0, 5000.0), dir, kind.left(16), head, clampf(pierce, 0.0, 3.0), heavy, arm)
+		lvl.net_hit(multiplayer.get_remote_sender_id(), id, clampf(amount, 0.0, 5000.0), dir, kind.left(16), head, clampf(pierce, 0.0, 3.0), heavy, arm, ways)
 
 
 func bolt(from: Vector3, vel: Vector3, dmg: float, look := "") -> void:

@@ -5,6 +5,7 @@ extends Node3D
 
 var peer_id := 0
 var downed := false
+var hurts: Array = []     ## their open wounds, worst first, as their own pose says (WWounds.codes)
 var hp := 1.0
 var _to := Vector3.ZERO
 var _yaw := 0.0
@@ -125,7 +126,7 @@ func _ready() -> void:
 
 
 ## data: [position, yaw, pitch, downed, health, relic in hand, armed, lantern lit, gun, its fittings,
-## their cat, smoking, crouched, their kit, what is left of their smoke, sat for a smoke break]
+## their cat, smoking, crouched, their kit, what is left of their smoke, sat for a smoke break, their wounds]
 func pose(data: Array) -> void:
 	if data.size() < 8:
 		return
@@ -136,6 +137,7 @@ func pose(data: Array) -> void:
 	hp = data[4]
 	crouched = data.size() > 12 and bool(data[12]) and not downed
 	sitting = data.size() > 15 and bool(data[15]) and not downed
+	hurts = data[16].slice(0, 8) if data.size() > 16 and data[16] is Array else []
 	var armed: bool = data[6] and data[5] == "shotgun"
 	_gun.visible = armed
 	_fig.hold = armed
@@ -227,7 +229,9 @@ func pose(data: Array) -> void:
 	var want := "Raise %s" % Net.name_of(peer_id) if downed else ""
 	if str(_area.get_meta("prompt", "")) != want:
 		_area.set_meta("prompt", want)
-		_label.text = Net.name_of(peer_id) + ("\nfallen" if downed else "")
+	var word := "\nfallen" if downed else ("\nbleeding badly" if hurts.any(func(c): return str(c).contains("heavy")) else ("\nwounded" if not hurts.is_empty() else ""))
+	if _label.text != Net.name_of(peer_id) + word:
+		_label.text = Net.name_of(peer_id) + word
 
 
 ## Builds the gun they hold, the same shape the holder sees, turned to face the way they face.

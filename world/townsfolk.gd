@@ -377,6 +377,8 @@ func _pick_once() -> void:
 
 
 func _process(delta: float) -> void:
+	if away:
+		return
 	WWalkGrid.pump(w)   # (once a frame, whoever asks first: the town's grid about a pilgrim)
 	_far_look(delta)
 	# Only those near enough to be seen go about their day
@@ -515,6 +517,35 @@ func _hawk(delta: float) -> void:
 	if WVoices.text_over_head(_voice):   # a hawker's cry heard in their voice needs no words over them
 		_bubble = _make_bubble(line)
 	fig.talk_t = 2.5
+
+
+# ------------------------------------------------------------------ hurt in a raid, or dead of it (WWounded)
+
+var away := false   ## not about their day: hurt at the gate tonight (WWounded shows them there), or dead
+
+func go_away() -> void:
+	away = true
+	visible = false
+	_leave_cell()
+	_cell = Vector2i(1 << 30, 0)
+	if is_instance_valid(_body):
+		_body.collision_layer = 0
+
+
+## Back about their day, from where they were hurt.
+func come_back(at: Vector3) -> void:
+	away = false
+	_hidden = true
+	_unhide()
+	global_position = at
+	_way.clear()
+	_probe_way.clear()
+	_back = []
+	_goal = {}
+	place = ""
+	_book_t = 0.0
+	if book == "":
+		_pick()
 
 
 # ------------------------------------------------------------------ their day (WDayBook)

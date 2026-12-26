@@ -292,3 +292,34 @@ Not everything in the waste is unmade.
 - **Goats**: the hill goats of the basalt and forest. Milk, hide, and the knack of standing anywhere.
 - **Tuskers**: wild pigs grown big on ash-tubers. Dangerous when cornered.
 - **The cats**: Speeb's own kind, and never forms. A cat in the waste is a sign that a place is still seen. The riding cats choose their riders and cannot be broken. People say a cat will leave a person who is about to become Unlit.
+
+## Anatomy: what is inside them
+
+Approved by Stefan on 26 December. Every body has a nervous system, a circulation and a breath, or a reason it has none. The rule above still holds: the form keeps doing the last thing the person did, so it keeps that person’s body, changed by what it became.
+
+| Form | Nervous | Circulation (what it bleeds) | Breathing | Where to aim |
+| --- | --- | --- | --- | --- |
+| The Hollowed, Hollow Mourner | A human brain and spine | Old blood, thick and slow: a third of the living rate | Barely breathes | Head and spine. Body shots only wear them down |
+| Ash Stalker | Human. The runner’s legs carry it two or three strides after the head is gone | Ash in the veins. A heart hit lets it out in a grey plume | A runner’s great lungs | Lungs and legs. A crippled stalker still crawls toward the nearest beacon |
+| Bile Choir | Human | Yellow-green bile | A bile sac in the throat, where the voice was | The sac. Burst, it cannot spit, and the bile burns it |
+| Cinder Mote, Ember Wisp | None: a spark has no body | None | None | Anywhere. A hit puts it out |
+| Gilt Idol | Human, behind the gold face | Gold ichor | Human | The heart, from the side or behind |
+| Ash Lion | A hound’s brain and spine | Dark blood | A fire gland under the jaw feeds its breath | The throat. A hit there chokes the fan of fire |
+| Watching Disc | One eye at its centre, the star-watcher’s own | None | None | The eye. Its Mites die with it |
+| Tar Crawler | No one brain: a knot in every limb, as the children held on to each other | Tar, slow | None | The legs, one by one. Fire undoes it |
+| The Unseen | A pale cord down the back | Almost none, near black | None | The cord, and only while you look at it |
+| Bone Hauler | A spine that is a yoke of carters’ bones | None | None | The yoke. Broken, it cannot charge |
+| Howler | Human | Dark blood | A bell-ringer’s throat that is now the bell | The throat. It silences the cry |
+| Ember Sack | None | The oil it drank | None | The sack, far off |
+| Dune Lurker | A guide’s feet, which still feel the sand | Dark blood | Breathes sand | The lungs, when it rises |
+| Salt-Bones, Salt Rifleman | A skull and spine held together by salt | None: nothing to bleed | None | Skull and spine. Ball slips through the rest; piercing rounds break bone |
+| Lost Vigil | None: a light in a keeper’s shape | None | None | Nowhere. Light and fire, as ever |
+| Gravewarden | Human | Dark blood | Human | The heart, before it raises more |
+| Pale Deacon | Human | Dark blood. Every blow it lands closes its wounds | Human | Kill it fast. A slow bleed does nothing |
+| Tar-Drowned | Human | Tar | Drowned lungs: no breath to stop | The head, or the legs to break its walk |
+| Hollow Colossus | A brain for each pilgrim in it, all looking the same way | Three to six hearts | Many lungs | Every heart must stop. Piercing rounds reach the inner ones |
+| Ashen Knight | No body left | None: ash | None | The ember where the heart was, behind the plate |
+
+- **The great ones** keep their own rules, and the large bar across the top of the screen that shows how near they are to falling. Every other foe has no bar: its body shows how hurt it is.
+- **Beasts are not forms.** Hares, goats, tuskers, fowl, horses and the Far Shore herds and hunters have the real animal’s organs. A tusker has a shield of gristle over the shoulder that turns soft rounds. The cats are never hunted.
+- **The Unlit, the raiders and the Hearthless are living people** with the whole human body. What they wear decides what a shot meets.

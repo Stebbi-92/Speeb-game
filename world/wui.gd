@@ -175,6 +175,13 @@ func _ready() -> void:
 	_hazard.add_theme_constant_override("shadow_offset_x", 1)
 	_hazard.add_theme_constant_override("shadow_offset_y", 1)
 	add_child(_hazard)
+	_wound = _label("", 16, Color(0.98, 0.5, 0.4))
+	_wound.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pin(_wound, 0.0, 1.0, Rect2(36, -100, 420, 20))
+	_wound.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_wound.add_theme_constant_override("shadow_offset_x", 1)
+	_wound.add_theme_constant_override("shadow_offset_y", 1)
+	add_child(_wound)
 	_saved = _label("", 16, DIM)
 	_pin(_saved, 1.0, 1.0, Rect2(-330, -108, 300, 26))   # over the ammunition
 	_saved.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -199,6 +206,17 @@ func set_hazard(t: String) -> void:
 		return
 	_hazard.text = t
 	_hazard.modulate.a = 0.65 + 0.35 * absf(sin(Time.get_ticks_msec() * 0.003)) if t != "" else 1.0
+
+
+## The worst open wound and the key that treats it, over the bars (WWounds.line). A deep bleed pulses.
+var _wound: Label
+
+
+func set_wound(t: String, deep: bool) -> void:
+	if _wound == null:
+		return
+	_wound.text = t
+	_wound.modulate.a = 0.6 + 0.4 * absf(sin(Time.get_ticks_msec() * 0.004)) if deep else 1.0
 
 
 func set_boons(meals: Dictionary, rested: float, wounds: Array = []) -> void:
@@ -957,7 +975,9 @@ func stack_left() -> void:
 	var y := BARS_TOP
 	var lw := minf(LEFT_W, size.x * 0.5 - 330.0 - 36.0 - 16.0)   # the belt is 646 wide, low in the middle
 	lw = maxf(lw, 220.0)
-	for c in [_boons, _hazard, _keys, _xp_bar, _xp_text]:
+	# On a low screen what was eaten gives way to an open wound: both and the first-steps guide do not fit
+	_boons.visible = _wound.text == "" or size.y >= 800.0
+	for c in [_wound, _boons, _hazard, _keys, _xp_bar, _xp_text]:
 		var ctl: Control = c
 		var h := 0.0
 		if c is Label:
@@ -1120,7 +1140,7 @@ func _pack_header() -> void:
 	right.add_theme_constant_override("separation", 6)
 	right.add_child(WGlyph.make("salt", 22, false))
 	right.add_child(_label("%d" % w.inv.count("salt"), 18, PALE))
-	_header("Pack", [["pack", "Carried"], ["wear", "Wear"], ["craft", "Make"], ["arms", "Arms"], ["build", "Build"]], _tab,
+	_header("Pack", [["pack", "Carried"], ["body", "Body"], ["wear", "Wear"], ["craft", "Make"], ["arms", "Arms"], ["build", "Build"]], _tab,
 		func(t): _tab = t; _redraw(), right)
 
 
@@ -1229,6 +1249,9 @@ func _draw_pack() -> void:
 	if _tab == "wear":
 		_draw_wear()
 		return
+	if _tab == "body":
+		WBodyView.draw_page(self)
+		return
 	# Sort tools along the top, then the pack on the left and the chosen thing on the right
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 6)
@@ -1268,6 +1291,9 @@ func _draw_pack() -> void:
 		lv.add_child(ph)
 		var gs: int = w.inv.general_size()
 		lv.add_child(_slot_grid(w.inv, func(i, right): _pack_click(i, right), 6, _sel, _kinds_of(_filter), 86, gs, w.inv.slots.size()))
+	if w.inv.has_kit():
+		var inside: Array = w.inv.kit.keys().map(func(id): return "%d %s" % [w.inv.kit[id], Items.iname(id)])
+		lv.add_child(_wrap("First aid kit   %s" % (", ".join(inside) if not inside.is_empty() else "empty"), 15, DIM, 540))
 	left.add_child(lv)
 	split.add_child(left)
 	var side := _side_panel(split)
@@ -1361,6 +1387,9 @@ func _tidy(bag: Inventory) -> void:
 		var ka := order.find(Items.info(a).kind)
 		var kb := order.find(Items.info(b).kind)
 		return ka < kb if ka != kb else Items.iname(a) < Items.iname(b))
+	if Inventory.KIT in ids:
+		ids.erase(Inventory.KIT)
+		ids.push_front(Inventory.KIT)   # laid first, so what goes in it can
 	bag.slots.fill(null)
 	for id in ids:
 		bag.add(id, int(totals[id]))

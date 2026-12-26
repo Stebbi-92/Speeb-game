@@ -346,3 +346,134 @@ Approved by Stefan on Dec 24, 2026. A town's "Finding <name>" work sends the pil
 **What the pilgrim says** (the replies in the talk, in order): “{giver} sent me. From {town}.” · “Can you walk on it?” / “Let me bind it first.” · “It’s clear. Go home.” (hurt) · “They’re gone now.” · “Then go home. The way is clear.” (hiding) · “{town} lies {dir} of here.” · “Go home. Keep to the road.” (dust) · “{giver} is waiting too.” · “Come on. Go home.” (waiting).
 
 **Ketil at the old pier.** Brought across to the waste’s shore in “The Mainland”, he turns, says one thing, and walks on inland toward Cinderwick until he is out of sight: “The mainland. I’ll walk the rest myself.”
+
+## 12. The wounded
+
+Tone approved by Stefan on 26 December, with more lines asked for. Said by raiders and the Hearthless when a shot tells, and by the Unlit in their own way. Never by forms. They are recorded with fear and pain in the voice: these are frightened people, whatever they came for.
+
+### Voices
+
+- **Bandit 1.** Voice: 38-year-old man, road bandit. Low and rough, dust in the throat, a hard voice that cracks when he is afraid.
+- **Bandit 2.** Voice: 24-year-old man, road bandit. Quick, thin and nervous, still half a boy, pitch climbing when he panics.
+- **Bandit 3.** Voice: 52-year-old man, deserter. Gravelly and short of breath, a soldier’s flat vowels, an old cough.
+- **Bandit 4.** Voice: 31-year-old man, road bandit. Deep, slow and nasal from a broken nose, words thick in the mouth.
+- **Bandit 5.** Voice: 34-year-old woman, road bandit. Hoarse, sharp and fast, bitter on top and scared underneath.
+- **Bandit 6.** Voice: 45-year-old woman, oath-breaker. Husky, worn and low, slow to speak, a tremble she tries to hide.
+- **Unlit 1.** Voice: 40-year-old man, one of the Unlit. Soft, kind and tired, almost a whisper, slower than other people.
+- **Unlit 2.** Voice: 29-year-old woman, one of the Unlit. Very soft and gentle, breathy, calm words over a frightened breath.
+
+### Raiders and the Hearthless
+
+**Hit in the leg**
+
+- (wounded leg) “My leg! I can’t stand on it!”
+- (wounded leg) “Knee’s gone. Don’t leave me here.”
+- (wounded leg) “I’m down! I’m down, I can’t get up!”
+- (wounded leg) “Oh, that’s bone. That’s my bone.”
+- (wounded leg) “Wait! Wait for me! I can’t run!”
+- (wounded leg) “Give me your arm. Come back! Give me your arm!”
+- (wounded leg) “Stay back! I can still shoot from here!”
+
+**Bleeding badly**
+
+- (wounded bleed) “It won’t stop. Somebody tie it off!”
+- (wounded bleed) “That’s a lot of blood. That’s mine.”
+- (wounded bleed) “I’m leaking. Oh, hell, I’m leaking.”
+- (wounded bleed) “My boots are full of it.”
+- (wounded bleed) “Rag! Belt! Anything! Quick!”
+- (wounded bleed) “I’m going cold. I can feel it going.”
+- (wounded bleed) “It’s through my fingers. I can’t hold it!”
+
+**Hit in the chest**
+
+- (wounded chest) “Can’t... get my breath.”
+- (wounded chest) “Air. I need... air.”
+- (wounded chest) “It’s in my lung. It’s... in my lung.”
+- (wounded chest) “I’m drowning. I’m on dry land... and I’m drowning.”
+- (wounded chest) “Can’t shout. Can’t... call them.”
+- (wounded chest) “Get it off me. Get the vest... off me.”
+
+**Hit in the arm**
+
+- (wounded arm) “My arm’s dead! Take the rifle!”
+- (wounded arm) “I’ve dropped it! I can’t hold it!”
+- (wounded arm) “My hand! Where’s my hand gone?”
+- (wounded arm) “Shoulder’s broke. I can’t lift the gun.”
+- (wounded arm) “Left hand, then. Come on. Come on!”
+
+**Hit in the belly**
+
+- (wounded belly) “Gut. It’s in my gut.”
+- (wounded belly) “Not the belly. Not like that. Please.”
+- (wounded belly) “I’ve seen men go this way. It takes days.”
+- (wounded belly) “Oh, it burns. It burns!”
+- (wounded belly) “Don’t let me lie here all night.”
+
+**Struck on the head**
+
+- (wounded head) “Who’s... which way’s the road?”
+- (wounded head) “I can’t hear. I can’t hear anything!”
+- (wounded head) “There’s two of you. Why’s there two of you?”
+- (wounded head) “My eye! I can’t see out of it!”
+- (wounded head) “Did I fall? Who’s shooting?”
+
+**Giving up, and asking for help**
+
+- (wounded plea) “You. You’ve a bandage. I can see it.”
+- (wounded plea) “Enough. I’m done. Help me or don’t.”
+- (wounded plea) “Don’t shoot! I’ve thrown it! I’ve thrown it down!”
+- (wounded plea) “Please. I only wanted the food.”
+- (wounded plea) “I’ll go. I’ll go, I’ll never come back. Just help me.”
+- (wounded plea) “Not like this. Not on the road.”
+- (wounded plea) “I had a town once. I had a door.”
+- (wounded plea) “Take the pack. Take all of it. Just tie my leg.”
+- (wounded plea) “I’m asking you. I’ve never asked anyone.”
+
+**Once treated**
+
+- (wounded after) “Why’d you do that?”
+- (wounded after) “I’d not have done it for you.”
+- (wounded after) “You’re not going to shoot me? You’re not?”
+- (wounded after) “I can’t stop my hands. Look at them.”
+- (wounded after) “I’m going. I’m going. Don’t change your mind.”
+- (wounded after) “Nobody’s done that. Not since the gate.”
+
+**Left where they lie**
+
+- (wounded fading) “Go on, then. Everyone does.”
+- (wounded fading) “Don’t go. Shoot me or stay. Don’t just go.”
+- (wounded fading) “Is it night already?”
+- (wounded fading) “They’ll come when it’s dark. You know what comes.”
+- (wounded fading) “I don’t want to be one of them. Don’t let me be one.”
+
+**Seeing another fall**
+
+- (wounded witness) “He’s hit! Get him behind something!”
+- (wounded witness) “Where’d that come from? Where are they?”
+- (wounded witness) “They got her! They got her!”
+- (wounded witness) “Leave him! He’s gone! Leave him!”
+- (wounded witness) “I’m not dying here. I’m not dying for this!”
+- (wounded witness) “Get up. Get up! Please get up!”
+
+### The Unlit
+
+The Unlit never shout, even now. The fear is in the breath, under soft words.
+
+- (unlit leg) “I seem to be... sitting down.”
+- (unlit leg) “No matter. There was nowhere left to walk.”
+- (unlit bleed) “It’s all right. Let it run.”
+- (unlit bleed) “So warm. I’d forgotten.”
+- (unlit chest) “Easier... each time. A smaller breath.”
+- (unlit chest) “Hush. Hush now... that’s only me.”
+- (unlit arm) “My hand has gone to sleep first. Lucky hand.”
+- (unlit belly) “It hurts. I was told it wouldn’t.”
+- (unlit head) “It’s dimmer. Is it finally dimmer?”
+- (unlit plea) “You needn’t help. Rest.”
+- (unlit plea) “Would you... sit with me? Only until.”
+- (unlit plea) “I thought I’d be ready. I’m not ready.”
+- (unlit after) “You’ve only made it longer. But thank you.”
+- (unlit after) “That was kind. I don’t know what to do with it.”
+- (unlit fading) “Is somebody watching? I think somebody’s watching.”
+- (unlit fading) “Enough now. Enough.”
+- (unlit witness) “Go gently. We’ll be along.”
+- (unlit witness) “Another one resting. Don’t look, love.”

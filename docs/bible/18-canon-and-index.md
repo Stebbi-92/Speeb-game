@@ -111,6 +111,8 @@ The overhaul plan says Stefan approves canon before a phase builds on it. These 
 
 **The Lamp-Horse (25 December).** Stefan approved the lamp-oil motorcycle: Wendel Brand, Ottilie Brand's younger brother and a Wright who stayed on land, his shed on the salt flats, four fires as the point it opens, and the name the Lamp-Horse (the ledger calls it the Iron Horse). The entry is in the Gameplay bible, after the road of beacons. Phase 2 can build on it.
 
+**Wounds and anatomy (26 December).** Stefan approved the anatomies of the forms (Foes tab), the wound and anatomy rules (Gameplay bible, section 16), and the names *ash-moss* and *wax patch*. Foes lose their health bars, except the great ones. He approved the tone of the wounded’s lines and asked for more, spoken with anxiety and fear (Voices and barks, section 20; Road lines, section 12).
+
 ## 6. Rules for anyone writing next
 
 - **Reference the bible before creating anything.** Search this doc (or `docs/bible/` in the repository) for every name, place and date you use.

@@ -971,7 +971,7 @@ func _exit_tree() -> void:
 	Game.set_room_ring(false)   # the next place begins out of doors
 
 
-func damage_player(amount: float, from: Vector3) -> void:
+func damage_player(amount: float, from: Vector3, _how := "") -> void:
 	if failing or completed or not combat or downed or _pfail or Net.dedicated:
 		return
 	_struck_in_judgment = true
@@ -2489,14 +2489,15 @@ func foe_harm() -> float:
 	return 1.0
 
 
-func hurt_target(t: Node3D, amount: float, from: Vector3) -> void:
+## how: what struck, for the wound it may leave in the waste (WWounds.how_of); "" when nothing says.
+func hurt_target(t: Node3D, amount: float, from: Vector3, how := "") -> void:
 	if sheltered(t.global_position):
 		return
 	amount *= foe_harm()
 	if t == player:
-		damage_player(amount, from)
+		damage_player(amount, from, how)
 	elif t is Companion:
-		Net.hurt(t.peer_id, amount, from)
+		Net.hurt(t.peer_id, amount, from, how)
 
 
 ## The dedicated server's own pilgrim is a ghost: unseen, untouchable, walking with the fellowship.
@@ -2574,7 +2575,7 @@ func _net_tick(delta: float) -> void:
 			r.current() if r and player.armed and not r.holstered else "", player.armed and not (r and r.holstered), r.lantern_lit if r else false,
 			player.weapon.gun() if player.weapon else "shotgun",
 			Game.mounts_of(player.weapon.gun()) if player.weapon else [],
-			_cat_pose(), _smoking_now(), player.crouched, _kit_pose(), _smoke_left(), bool(player.get("on_break"))])
+			_cat_pose(), _smoking_now(), player.crouched, _kit_pose(), _smoke_left(), bool(player.get("on_break")), _wound_codes()])
 	if Net.is_host():
 		_foes_t -= delta
 		if _foes_t <= 0.0:
@@ -2639,6 +2640,11 @@ func _watch_roster() -> void:
 		if not now.has(id):
 			hud.feed("%s left" % _known[id], Color(0.7, 0.68, 0.64))
 	_known = now
+
+
+## The wounds one's friends are told of (the waste's own, WWounds.codes).
+func _wound_codes() -> Array:
+	return []
 
 
 ## Whether one has a cigarette lit just now (the waste's own; others see it at one's mouth).
@@ -3258,16 +3264,17 @@ func net_foes(batch: Array) -> void:
 		e.net_apply(st)
 
 
-func net_foe_died(id: int, slain: bool, killer: int) -> void:
+func net_foe_died(id: int, slain: bool, killer: int, limp := false) -> void:
 	var e = foes.get(id)
 	foes.erase(id)
 	_gone[id] = true
 	if e and is_instance_valid(e):
 		e.credit = killer == Net.me()
+		e.cns_drop = limp
 		e.die(slain)
 
 
-func net_hit(by: int, id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false, arm := "") -> void:
+func net_hit(by: int, id: int, amount: float, dir: Vector3, kind := "", head := false, pierce := 1.0, heavy := false, arm := "", ways := PackedFloat32Array()) -> void:
 	var e = foes.get(id)
 	if e == null or not is_instance_valid(e) or not e.is_alive():
 		return
@@ -3278,7 +3285,13 @@ func net_hit(by: int, id: int, amount: float, dir: Vector3, kind := "", head := 
 	LesserSpeeb.harm_kind = kind
 	LesserSpeeb.harm_head = head
 	LesserSpeeb.harm_pierce = pierce
+	LesserSpeeb.harm_ways = {e: LesserSpeeb.ways_from(e, ways)} if not ways.is_empty() else {}
 	e.hurt(amount, dir)
+	LesserSpeeb.harm_ways = {}
+	if is_instance_valid(e):
+		for m in ["blast_kpa", "blast_frags"]:
+			if e.has_meta(m):
+				e.remove_meta(m)
 	LesserSpeeb.harm_kind = was[0]
 	LesserSpeeb.harm_head = was[1]
 	LesserSpeeb.harm_pierce = was[2]

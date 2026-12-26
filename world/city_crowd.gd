@@ -309,7 +309,16 @@ func tick(delta: float) -> void:
 	var night := bool(w.get("night"))
 	near_n = 0
 	mid_n = 0
+	var lost: WWounded.Raid = w.towns.hurt if w.get("towns") else null
+	if lost != null and lost.missing.is_empty():
+		lost = null
 	for p in roll:
+		if lost != null and lost.is_missing(k, p.who):
+			# (hurt at the gate tonight, or dead of it: not about the city)
+			if p.node == null and p.mi != null:
+				(p.mi as Node3D).visible = false
+			if p.node == null:
+				continue
 		var d := (p.pos as Vector3).distance_to(pp)
 		p.d = d
 		# Their day: looked at every two seconds or so (each at their own moment, so not all in one frame)

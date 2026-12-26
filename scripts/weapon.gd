@@ -152,6 +152,9 @@ static var jams := 0       ## (for the tests)
 static var pierced := 0    ## shots that went through cover (for the tests)
 static var glanced := 0    ## shots that glanced off what they struck (for the tests)
 static var passed_through := 0   ## shots that went through a body and out of its back (for the tests)
+## The round that struck last, as it struck: where, how fast, how far it flew, from which gun, and when (msec).
+## The shooting range reads it to tell what each hit did (levels/range.gd).
+static var hit_info := {}
 var _torch_lens: MeshInstance3D  ## where it shines from on the gun in hand (null: this gun has none)
 
 
@@ -246,6 +249,11 @@ func spec() -> Dictionary:
 			sp["tech"] = sk.techs(g)
 			sp["rank"] = sk.shot_level(g)   # the hand with this kind of gun (Marksman)
 			_learnt(sp, g, int(sp.tech))
+		# At the shooting range a round flies until the air or the ground stops it (its targets stand to 1000 m)
+		var lv = player.get_parent() if is_instance_valid(player) else null
+		var reach = lv.get("reach") if lv != null else null
+		if reach is float and reach > float(sp.range) and not str(sp.mode) in ["flame", "rocket"]:
+			sp.range = reach
 		_spec_cache[g] = sp
 	return _spec_cache[g]
 
@@ -1666,7 +1674,7 @@ func _loose(s: Dictionary, origin: Vector3, dir: Vector3, from: Vector3, left: f
 	b.crit = float(s.crit)
 	b.pierce = float(s.get("pierce", 1.0))
 	b.pen = pen
-	b.flesh = Calibres.flesh_m(gun(), b.speed) if flesh < 0.0 else flesh
+	b.flesh = Calibres.flesh_m(gun(), b.speed) * load_depth(b.pierce) if flesh < 0.0 else flesh
 	b.passed = passed.duplicate()
 	b.harm = "shot" if int(s.pellets) > 1 else "bullet"
 	b.shooter = player
@@ -1723,6 +1731,35 @@ func _glance_on(s: Dictionary, origin: Vector3, off: Vector3, from: Vector3, lef
 	b._carried = true
 	player.get_parent().add_child(b)
 	b.global_position = from
+
+
+## How much deeper into flesh a load goes than a plain round: piercing rounds hold together, hollow points open.
+static func load_depth(pierce: float) -> float:
+	return 1.5 if pierce >= 1.5 else (0.6 if pierce < 0.8 else 1.0)
+
+
+## How deep a round goes, for one the real tables do not know (the far arms): a pistol's.
+static func _deep_enough(flesh: float) -> float:
+	return flesh if flesh > 0.0 else 0.45
+
+
+## The nearer of what a ray met and a leg in its way (Anatomy.leg_ray: legs have no shapes of their own).
+static func _or_leg(lvl: Node, r: Dictionary, from: Vector3, to: Vector3, but: Array) -> Dictionary:
+	if not "foes" in lvl:
+		return r
+	var among: Array = lvl.foes.values()
+	if "beasts" in lvl and lvl.beasts is Dictionary:
+		among.append_array(lvl.beasts.values())
+	var end: Vector3 = r.position if not r.is_empty() else to
+	var l := Anatomy.leg_ray(among, from, end, but)
+	return l if not l.is_empty() else r
+
+
+## Through a leg and on: there is little of it to stop a round.
+static func through_leg(r: Dictionary, dir: Vector3, flesh: float) -> Dictionary:
+	if flesh < 0.2:
+		return {}
+	return {"out": (r.position as Vector3) + dir * 0.15, "k": 1.0 - 0.12 / flesh, "thick": 0.12}
 
 
 ## Whether a round that struck a body at `at`, going along dir, comes out of its back within depth metres of
@@ -2534,6 +2571,8 @@ func _try_fire() -> void:
 	var dmg_m := damage_mult * tier_mult() * (1.3 if Game.blessed("speebsnek") else 1.0) * station_mult()
 	var v0 := Calibres.speed(gun(), Game.mounts_of(gun()))
 	_shot_n += 1
+	var ways := {}   # the way each round goes through each body (LesserSpeeb.harm_ways)
+	var deep_k := load_depth(float(s.get("pierce", 1.0)))
 	for i in int(s.pellets):
 		var dir := fwd
 		if spread > 0.0:
@@ -2545,7 +2584,7 @@ func _try_fire() -> void:
 		var at := origin
 		var kept := 1.0     # the share of its energy left
 		var pen := pen_depth(gun(), s)
-		var flesh := Calibres.flesh_m(gun(), v0)
+		var flesh := Calibres.flesh_m(gun(), v0) * deep_k
 		var passed: Array = []
 		var ex: Array[RID] = [player.get_rid()]
 		for leg in 6:
@@ -2559,7 +2598,7 @@ func _try_fire() -> void:
 			var q := PhysicsRayQueryParameters3D.create(at, origin + dir * near, 1 | 2 | SculptForm.HIT_LAYER)
 			q.exclude = ex
 			q.collide_with_areas = false
-			var r := space.intersect_ray(q)
+			var r := _or_leg(lvl, space.intersect_ray(q), at, origin + dir * near, passed)
 			if r.is_empty():
 				if float(s.range) > near:
 					if leg == 0:
@@ -2593,6 +2632,9 @@ func _try_fire() -> void:
 				at = thr.out
 				continue
 			var dist := origin.distance_to(r.position)
+			hit_info = {"at": r.position, "v": v, "dist": dist, "gun": gun(), "frame": Engine.get_process_frames()}
+			if target.has_method("struck"):
+				target.struck(r.position, dir, v)
 			var fall := 1.0
 			if Calibres.has(gun()):
 				# Its harm follows the energy it still has: what the air took on the way (cover and bodies passed
@@ -2608,8 +2650,11 @@ func _try_fire() -> void:
 					dmg *= HEAD_MULT * float(s.crit)
 					crits[target] = true
 			hits[target] = hits.get(target, 0.0) + dmg
+			if not ways.has(target):
+				ways[target] = []
+			ways[target].append([r.position, dir, _deep_enough(flesh), dmg])
 			# Through the body and out of its back, if it has the force, to strike what stands behind
-			var tb := Arms.through_body(space, r.position, dir, flesh, target)
+			var tb := Arms.through_leg(r, dir, flesh) if r.has("leg") else Arms.through_body(space, r.position, dir, flesh, target)
 			if tb.is_empty():
 				break
 			passed_through += 1
@@ -2625,7 +2670,9 @@ func _try_fire() -> void:
 		_practised_n = _shot_n   # (pellets of this shot that fly on and land later count no more: see Slug._land)
 	LesserSpeeb.harm_pierce = float(s.get("pierce", 1.0))
 	LesserSpeeb.harm_arm = gun()
+	LesserSpeeb.harm_ways = ways
 	Arms.deal(hits, fwd, "shot" if int(s.pellets) > 1 else "bullet", crits)
+	LesserSpeeb.harm_ways = {}
 	LesserSpeeb.harm_pierce = 1.0
 	LesserSpeeb.harm_arm = ""
 	_impact_sounds(hits)
@@ -2748,10 +2795,14 @@ static func deal(hits: Dictionary, dir: Vector3, harm := "", crits := {}) -> voi
 	LesserSpeeb.harm_kind = harm
 	var marked := 0
 	var crit := false
+	var told = lv if lv and lv.has_method("range_hit") else null   # the shooting range, which tells what each did
 	for t in hits:
 		if is_instance_valid(t) and t.has_method("hurt"):
 			LesserSpeeb.harm_head = crits.has(t)
+			var hp0 = t.get("hp")
 			var full: bool = t.hurt(hits[t], dir)
+			if told:
+				told.range_hit(t, float(hits[t]), full, crits.has(t), hp0, harm)
 			LesserSpeeb.harm_head = false
 			LesserSpeeb.harm_kind = harm
 			if full and crits.has(t):
@@ -5410,11 +5461,10 @@ class Rocket extends Node3D:
 		var lvl = get_parent()
 		var foe = SculptForm.foe_of(r.collider)
 		if foe and is_instance_valid(foe) and foe.has_method("hurt"):
-			# What struck, for the body's own wounds to read in hurt(): its mass (kg) and speed (m/s)
-			foe.set_meta("dud_hit", {"kg": float(fly.get("kg", 2.2)), "v": vel.length()})
+			# Its way through the body, for the body's own wounds to read in hurt()
+			LesserSpeeb.harm_ways = {foe: [[r.position, vel.normalized(), clampf(vel.length() / 120.0, 0.1, 1.0) * 0.6, 1.0]]}
 			Arms.deal({foe: DUD_HARM * dmg / 170.0}, vel.normalized(), "dud")
-			if is_instance_valid(foe):
-				foe.remove_meta("dud_hit")
+			LesserSpeeb.harm_ways = {}
 		if lvl and lvl.has_method("sfx"):
 			lvl.sfx("tick", -2, r.position, 0.6)
 		if lvl and lvl.has_method("puff"):
@@ -5538,7 +5588,7 @@ class Slug extends Node3D:
 			if is_instance_valid(p) and p is CollisionObject3D:
 				ex.append_array(SculptForm.rids_of(p))
 		q.exclude = ex
-		var r := get_world_3d().direct_space_state.intersect_ray(q)
+		var r := Arms._or_leg(get_parent(), get_world_3d().direct_space_state.intersect_ray(q), from, from + dir * step, passed)
 		if r.is_empty():
 			global_position = from + dir * step
 			if left <= 0.0:
@@ -5614,6 +5664,9 @@ class Slug extends Node3D:
 		elif falloff > 0.0:
 			fall = clampf(1.4 - origin.distance_to(r.position) / falloff, 0.35, 1.0)
 		var d := dmg * fall
+		Arms.hit_info = {"at": r.position, "v": v, "dist": origin.distance_to(r.position), "gun": gun_id, "frame": Engine.get_process_frames()}
+		if target.has_method("struck"):
+			target.struck(r.position, dir, v)
 		var crits := {}
 		if target.has_method("weak_point"):
 			var wp: Array = target.weak_point()
@@ -5630,7 +5683,9 @@ class Slug extends Node3D:
 		LesserSpeeb.harm_pierce = pierce
 		LesserSpeeb.harm_arm = gun_id   # (the hand cannon's stagger, as close in)
 		var was_alive: bool = target.has_method("is_alive") and target.is_alive()
+		LesserSpeeb.harm_ways = {target: [[r.position, dir, Arms._deep_enough(flesh), d]]}
 		Arms.deal(hits, dir, harm, crits)
+		LesserSpeeb.harm_ways = {}
 		LesserSpeeb.harm_pierce = 1.0
 		LesserSpeeb.harm_arm = ""
 		if own:
@@ -5641,7 +5696,7 @@ class Slug extends Node3D:
 				arms._practise(gun_id, hits)
 		# Through the body and out of its back, with what force it has left, to strike what stands behind
 		if is_instance_valid(target):
-			var tb := Arms.through_body(get_world_3d().direct_space_state, r.position, dir, flesh, target)
+			var tb := Arms.through_leg(r, dir, flesh) if r.has("leg") else Arms.through_body(get_world_3d().direct_space_state, r.position, dir, flesh, target)
 			if not tb.is_empty():
 				Arms.passed_through += 1
 				var k := float(tb.k)

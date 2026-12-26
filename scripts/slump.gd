@@ -13,6 +13,7 @@ const WAYS := ["crumple", "back", "twist"]
 var sk: Skeleton3D
 var way := "crumple"
 var dur := 0.75
+var grav := 0.0            ## how long gravity takes to bring it down (s): it goes at that pace, with no easing out
 var _roles := {}
 var _base := {}       ## bone -> its local pose when it died
 var _turns := []      ## [bone, axis in the body's frame, full angle]
@@ -75,7 +76,7 @@ static func roles_of(s: Skeleton3D) -> Dictionary:
 
 
 ## Starts the fall of this skeleton's body, or returns null when its bones cannot be told apart.
-static func start(s: Skeleton3D, how: String, seed: int) -> Slump:
+static func start(s: Skeleton3D, how: String, seed: int, in_s := 0.0) -> Slump:
 	var r := roles_of(s)
 	if r.is_empty():
 		return null
@@ -94,6 +95,9 @@ static func start(s: Skeleton3D, how: String, seed: int) -> Slump:
 	sl._roles = r
 	s.add_child(sl)
 	sl._begin(seed)
+	if in_s > 0.0:
+		sl.grav = in_s
+		sl.dur = in_s
 	return sl
 
 
@@ -206,6 +210,8 @@ func _process(delta: float) -> void:
 	# Fast at first, then settling, a little past and back (the body's weight)
 	var e := 1.0 - pow(1.0 - u, 3.0)
 	e += sin(u * PI) * 0.08
+	if grav > 0.0:
+		e = u * u
 	var want := {}
 	for t in _turns:
 		var b: int = t[0]
