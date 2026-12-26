@@ -579,6 +579,7 @@ func kill_line() -> void:
 	if _voice == null:
 		_voice = AudioStreamPlayer.new()
 		_voice.volume_db = -3
+		_voice.bus = "Voices"   # Brelm's own lines answer the voices slider like everyone else's
 		add_child(_voice)
 	var i := randi() % 20
 	while i in _recent_lines:
@@ -2351,6 +2352,7 @@ func reveal(code: String, pos: Vector3, size := 3.0, descend := true, then := Ca
 	e.bob = 0.06
 	var voice := AudioStreamPlayer.new()
 	voice.stream = load("res://assets/audio/voice/%s.mp3" % code)
+	voice.bus = "Voices"
 	add_child(voice)
 	voice.play()
 	hud.show_reveal(code)
@@ -2951,7 +2953,7 @@ func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 		var quiet := parts.size() > 2 and parts[2] == "s"   # (a rocket's third part is which rocket it is)
 		if g.mode == "flame":
 			# Their flamethrower roars where they stand for as long as it keeps coming
-			Arms.flame_jet(self, a + b * 0.9 - Vector3(0, 0.25, 0), b, true)
+			Arms.flame_jet(self, a + b * 0.9 - Vector3(0, 0.25, 0), b, true)   # one breath in three is sent: each spans three
 			if av and is_instance_valid(av):
 				var fs: AudioStreamPlayer3D = av.get_node_or_null("FlameRoar")
 				if fs == null:
@@ -2960,7 +2962,7 @@ func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 					fs.stream = Arms.flame_loop()
 					fs.unit_size = 10
 					fs.max_distance = 70.0
-					fs.volume_db = Arms.FLAME_DB + 3.0
+					fs.volume_db = Arms.FLAME_DB
 					fs.bus = Game.bus_of("flame")
 					av.add_child(fs)
 				if not fs.playing:

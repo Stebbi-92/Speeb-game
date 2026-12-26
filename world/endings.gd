@@ -58,8 +58,8 @@ func talk() -> String:
 
 ## Ruth asked for it: the nearest burning beacon is put out. Returns the beacon, or -1.
 func put_out_near() -> int:
-	if not w.flags.has("ruth_met") or w.flags.has("unlit_pact"):
-		return -1
+	if not w.flags.has("ruth_met") or w.flags.has("unlit_pact") or w.flags.has("ending"):
+		return -1   # (after the page there is no stair to go down: a fire put out then would only be lost)
 	var best := -1
 	for i in w.lit:
 		if i == 8:

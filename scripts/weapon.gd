@@ -116,6 +116,7 @@ var _aim := 0.0
 var _climb := 0.0
 var _string := 0      ## shots in the current string, for the gun's kick pattern
 static var _jet_m: StandardMaterial3D
+static var _rod_m: StandardMaterial3D
 var spread_now := 0.0 ## the spread a shot would have right now, for the crosshair
 var _heal_left := 0.0
 var _sway := Vector2.ZERO
@@ -932,9 +933,9 @@ func _process(delta: float) -> void:
 	_cool = maxf(0.0, _cool - delta)
 	if _flame_hold > 0.0:
 		_flame_hold -= delta
-		if _flame_hold <= 0.0 and _flame_snd and _flame_snd.playing:
-			_flame_snd.stop()
-			player.get_parent().sfx("whoosh", -14, null, 0.8)   # the last of it, cut off
+		# Let go, or another arm taken up: the roar stops and its glow goes out with it
+		if _flame_hold <= 0.0 or blade_out or not enabled or spec().mode != "flame":
+			_flame_out()
 	_melee_cool = maxf(0.0, _melee_cool - delta)
 	_switch = maxf(0.0, _switch - delta)
 	_torch_tick(delta)
@@ -1953,7 +1954,17 @@ func _flame(s: Dictionary, lvl) -> void:
 	var origin := cam.global_position
 	var fwd := -cam.global_transform.basis.z
 	var tip: Vector3 = _model.to_global(_model.get_meta("tip")) if _model else origin + fwd
-	Arms.flame_jet(lvl, tip, fwd, _string % 3 == 0, float(s.range) / float(ArmsDB.GUNS.flamer.range))
+	var far := float(s.range) / float(ArmsDB.GUNS.flamer.range)
+	var reach := float(s.range)
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(origin, origin + fwd * reach, 1)
+	q.exclude = [player.get_rid()]
+	var wall := space.intersect_ray(q)
+	if not wall.is_empty():
+		reach = origin.distance_to(wall.position) + 0.8
+	# The stream of lit fuel from the nozzle, thrown along where the eye looks and spent against what it meets
+	Arms.flame_jet(lvl, tip, (origin + fwd * minf(reach, 8.0) - tip).normalized(), _string % 3 == 0, far,
+			minf(reach, float(s.range)) if not wall.is_empty() else -1.0, float(s.rate))
 	# The roar of it, held while the trigger is; and the gun's mouth lit orange
 	if _flame_snd == null:
 		_flame_snd = AudioStreamPlayer.new()
@@ -1963,19 +1974,13 @@ func _flame(s: Dictionary, lvl) -> void:
 		add_child(_flame_snd)
 	if not _flame_snd.playing:
 		_flame_snd.play()
+		lvl.sfx("whoosh", -5, null, 0.7)   # the fuel catching as it first comes
 	_flame_hold = 0.16
 	if _flash:
 		_flash.light_color = Color(1.0, 0.55, 0.2)
 		_flash.light_energy = randf_range(2.2, 3.4)
 	if _string % 3 == 0:
 		Net.fx("gun:flamer", origin, fwd)
-	var reach := float(s.range)
-	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(origin, origin + fwd * reach, 1)
-	q.exclude = [player.get_rid()]
-	var wall := space.intersect_ray(q)
-	if not wall.is_empty():
-		reach = origin.distance_to(wall.position) + 0.8
 	var hits := {}
 	var dmg := float(s.dmg) * damage_mult * tier_mult()
 	for e in lvl.get("enemies") if lvl.get("enemies") != null else []:
@@ -1997,12 +2002,22 @@ func _flame(s: Dictionary, lvl) -> void:
 
 var _flame_snd: AudioStreamPlayer
 var _flame_hold := 0.0
+
+
+## The flamethrower stops: its roar cut off, and the orange glow at its mouth put out.
+func _flame_out() -> void:
+	_flame_hold = 0.0
+	if _flame_snd and _flame_snd.playing:
+		_flame_snd.stop()
+		player.get_parent().sfx("whoosh", -12, null, 0.8)   # the last of it, cut off
+	if _flash and not _flash_mesh.visible:
+		_flash.light_energy = 0.0
 ## How loud one's own shot is played: the recordings are sharp cracks, quiet beside a growl, so they go in hot
 ## (the Guns line has a limiter). The flamer's roar never stops while held, so it sits well under them.
 const CLIMB_MAX := 1.2    ## how far a held burst's climb builds (shots' worth / 10)
 const AUTO_KICK := 0.22   ## the Machine Gun's kick: the automatics climb by their kick against it
 const GUN_DB := 9.0
-const FLAME_DB := -15.0
+const FLAME_DB := -4.0
 ## Each gun as loud as its round: real loudness (peak dB SPL at the shooter) mapped into the game at
 ## 0.4 dB a dB about the pump shotgun, so a 9 mm sits about 1.5 dB under it and the Mosin about 3 dB over
 ## (as heard through the Guns limiter). The automatics sit 1 dB (the minigun 2) under their round, or a
@@ -2138,23 +2153,28 @@ static func flame_smoke(lvl: Node, at: Vector3, dir: Vector3) -> void:
 	g.set_color(g.get_point_count() - 1, Color(0.3, 0.28, 0.26, 0.0))
 	p.color_ramp = g
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = false
+	p.top_level = true
+	p.position = at + dir * 5.0   # (placed before it is let in, as the jet is)
 	lvl.add_child(p)
-	p.global_position = at + dir * 5.0
 	p.emitting = true
 	lvl.get_tree().create_timer(2.2, false).timeout.connect(p.queue_free)
 
 
-## A tongue of fire, seen by everyone: thrown from `at` along `dir`.
-static func flame_jet(lvl: Node, at: Vector3, dir: Vector3, smoke := false, far := 1.0) -> void:
+## A tongue of fire, seen by everyone: thrown from `at` along `dir`. Each is one breath (`span` seconds) of a
+## stream of lit fuel: a thin bright rod at the nozzle that sags as it flies and blooms into flame further out,
+## breaths laid end to end so a held trigger throws an unbroken stream. Against a wall `stop` metres off it is
+## spent there and spreads; with none it flies its reach (`far`, a share of the flamethrower's).
+static func flame_jet(lvl: Node, at: Vector3, dir: Vector3, smoke := false, far := 1.0, stop := -1.0, span := 0.21) -> void:
 	if Net.dedicated or lvl == null:
 		return
 	var p := CPUParticles3D.new()
 	p.one_shot = true
-	p.explosiveness = 0.85
-	p.amount = 12
-	p.lifetime = 0.55
+	p.lifetime = 0.7
+	p.explosiveness = clampf(1.0 - span / p.lifetime, 0.0, 0.95)   # all of it let out over the breath
+	p.amount = clampi(int(span * 450.0), 16, 120)
 	var q := QuadMesh.new()
-	q.size = Vector2(0.5, 0.5)
+	q.size = Vector2(0.6, 0.6)
 	p.mesh = q
 	if _jet_m == null:
 		_jet_m = StandardMaterial3D.new()
@@ -2162,31 +2182,73 @@ static func flame_jet(lvl: Node, at: Vector3, dir: Vector3, smoke := false, far 
 		_jet_m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		_jet_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_jet_m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		_jet_m.billboard_keep_scale = true   # (else each drop is drawn its full size, and the scale curve is lost)
 		_jet_m.vertex_color_use_as_albedo = true
 		_jet_m.albedo_texture = Relics._soft_dot()
 	p.material_override = _jet_m
 	p.local_coords = false
 	p.direction = dir
-	p.spread = 7.0
-	p.initial_velocity_min = 16.0 * far
-	p.initial_velocity_max = 21.0 * far
-	p.damping_min = 14.0
-	p.damping_max = 20.0
-	p.gravity = Vector3(0, 2.5, 0)
+	p.spread = 2.5
+	var v := 20.0 * far
+	p.initial_velocity_min = v * 0.95
+	p.initial_velocity_max = v * 1.05
+	# Slowed so it comes to rest where it is spent: at the wall it struck, or at the end of its reach
+	var rest := stop if stop > 0.5 else 10.0 * far
+	var d := clampf(v * v / (2.0 * maxf(rest, 0.5)), 4.0, 400.0)
+	p.damping_min = d * 0.9
+	p.damping_max = d * 1.1
+	p.gravity = Vector3(0, -3.0, 0)   # the fuel sags a little as it flies
+	p.angle_max = 180.0
+	p.angular_velocity_min = -90.0
+	p.angular_velocity_max = 90.0
+	p.scale_amount_min = 0.75
+	p.scale_amount_max = 1.25
 	var c := Curve.new()
-	c.add_point(Vector2(0, 0.25))
-	c.add_point(Vector2(1, 2.6))
+	c.max_value = 4.0
+	c.add_point(Vector2(0.0, 0.15))
+	c.add_point(Vector2(0.12, 0.35))
+	c.add_point(Vector2(0.4, 1.8))
+	c.add_point(Vector2(1.0, 3.6))
 	p.scale_amount_curve = c
 	var g := Gradient.new()
-	g.set_color(0, Color(1.0, 0.92, 0.6, 1.0))
-	g.add_point(0.35, Color(1.0, 0.5, 0.12, 0.9))
-	g.set_color(g.get_point_count() - 1, Color(0.35, 0.08, 0.02, 0.0))
+	g.set_color(0, Color(1.0, 0.9, 0.6, 0.5))   # (a breath's first drops lie on one another at the nozzle)
+	g.add_point(0.12, Color(1.0, 0.78, 0.32, 0.85))
+	g.add_point(0.45, Color(1.0, 0.5, 0.12, 0.9))
+	g.add_point(0.8, Color(0.85, 0.25, 0.05, 0.55))
+	g.set_color(g.get_point_count() - 1, Color(0.3, 0.07, 0.02, 0.0))
 	p.color_ramp = g
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Placed before it is let into the world: else its first drops are let out where the world's middle is
+	p.emitting = false
+	p.top_level = true
+	p.position = at
 	lvl.add_child(p)
-	p.global_position = at
 	p.emitting = true
-	lvl.get_tree().create_timer(0.9, false).timeout.connect(p.queue_free)
+	lvl.get_tree().create_timer(p.lifetime + span + 0.2, false).timeout.connect(p.queue_free)
+	# The rod of fuel itself, fresh out of the nozzle: held for the breath, so breath after breath it is unbroken
+	var rod := MeshInstance3D.new()
+	var len := clampf(rest * 0.3, 0.4, 2.6)
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.012
+	cm.bottom_radius = 0.045
+	cm.height = len
+	cm.radial_segments = 6
+	cm.rings = 1
+	rod.mesh = cm
+	if _rod_m == null:
+		_rod_m = StandardMaterial3D.new()
+		_rod_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_rod_m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_rod_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_rod_m.albedo_color = Color(1.0, 0.68, 0.28, 0.6)
+	rod.material_override = _rod_m
+	rod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rod.top_level = true
+	var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.98 else Vector3.RIGHT
+	var side := dir.cross(up).normalized()
+	rod.transform = Transform3D(Basis(side, -dir, side.cross(-dir)).orthonormalized(), at + dir * len * 0.5)   # its narrow end at the nozzle
+	lvl.add_child(rod)
+	lvl.get_tree().create_timer(span + 0.03, false).timeout.connect(rod.queue_free)
 	if smoke:
 		flame_smoke(lvl, at, dir)
 

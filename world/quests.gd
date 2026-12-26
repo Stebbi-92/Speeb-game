@@ -494,28 +494,29 @@ const STORIES := {
 				"say": "I know. I did not sleep. Nobody did.\n\nAnd before the light came, they came in. The grey ships, all six, in a line out of the fog. They dropped anchor off the strand where the Lamp-Mother lies, and nobody stood on their decks. When the sun came up they were gone.\n\nThey found it. Sixty years late, but they found it. Take these. They came ashore with her, and she would want them to go to whoever lit the Star."},
 		], "reward": {"salt": 160, "items": [["fittings_storied", 1], ["lens_glass", 4], ["coin", 8]], "rep": 4}},
 	# The Ninth's Keepers (0.39, WHeralds): from the seventh fire the Mouth's heralds walk the Far Shores, the three
-	# keepers of the ninth beacon it swallowed. Brynja goes south to Gallowmere once one is taken up, and hangs each
-	# one's name-plate on a post at the warden's gate; with all three she tells the Lay of the Ninth, and stands on the
-	# lip to say their names while the ninth flame is kept.
+	# keepers of the ninth beacon it swallowed. Brynja keeps each one's name-plate at Hearthholm as it is brought (each
+	# tale is handed in where it was given: Stefan, 26 December); with all three she goes south to Gallowmere, hangs them
+	# on a post at the warden's gate and tells the Lay of the Ninth, and stands on the lip to say their names while the
+	# ninth flame is kept.
 	"keeper_frost": {"title": "The Bell-Keeper", "giver": "brynja", "at": "hearthholm", "fires": 7,
-		"pitch": "The seventh fire took, and the Mouth sent out its heralds. You have seen the white lights walking the shores.\n\nThey are the ninth beacon's keepers. Three were in the tower the night the Mouth swallowed it: the bell-keeper, the oil-keeper and the lamplighter. Gallowmere cut their names out of every book, so that nobody would ask. The Mouth wears them now.\n\nThe bell-keeper walks our own Frostmark. Put him down, and bring me his name: it will be on his plate.\n\nNot here, though. I am going south, to Gallowmere, where they cut those names out of the books. I will hang them back up at the warden's own gate, and Gallowmere can walk past them every day.",
+		"pitch": "The seventh fire took, and the Mouth sent out its heralds. You have seen the white lights walking the shores.\n\nThey are the ninth beacon's keepers. Three were in the tower the night the Mouth swallowed it: the bell-keeper, the oil-keeper and the lamplighter. Gallowmere cut their names out of every book, so that nobody would ask. The Mouth wears them now.\n\nThe bell-keeper walks our own Frostmark. Put him down, and bring me his name: it will be on his plate.\n\nI will keep the plates here until all three are home. Then I take them south, to Gallowmere, where they cut those names out of the books, and hang them at the warden's own gate.",
 		"steps": [
 			{"t": "kill", "ruin": "herald_frost", "beast": "herald_frost", "n": 1, "text": "Find Ebbe the Bell-Keeper on the Frostmark, where a thin white light stands over one of its places (he moves on every second dawn), and put him down."},
-			{"t": "talk", "who": "brynja", "text": "Bring Ebbe's name-plate to Brynja, who has gone south to Gallowmere.", "ask": "Ebbe's name-plate. The bell-keeper is down.",
-				"say": "Ebbe Harrow, bell-keeper of the Ninth. There. It hangs on the post at Corvin's gate, and Gallowmere walks past it.\n\nHe rang the bell for the lamp every dusk. My teacher's teacher heard it once, from the sea, and put it in a verse without knowing whose hand it was. Now I can put his name beside it.", "take": ["plate_ebbe", 1]},
+			{"t": "talk", "who": "brynja", "text": "Bring Ebbe's name-plate to Brynja at Hearthholm.", "ask": "Ebbe's name-plate. The bell-keeper is down.",
+				"say": "Ebbe Harrow, bell-keeper of the Ninth. There. It hangs on my post until the others come, and then it goes to Corvin's gate.\n\nHe rang the bell for the lamp every dusk. My teacher's teacher heard it once, from the sea, and put it in a verse without knowing whose hand it was. Now I can put his name beside it.", "take": ["plate_ebbe", 1]},
 		], "reward": {"salt": 100, "items": [["ice_iron", 3], ["coin", 3]], "rep": 2}},
 	"keeper_sun": {"title": "The Oil-Keeper", "giver": "brynja", "at": "hearthholm", "fires": 7,
-		"pitch": "The ninth beacon's oil-keeper walks the Sunward Reach. The water-traders have seen her, pouring out oil that is not there, and the dust stands up and sings where it falls.\n\nPut her down, and bring me her name-plate. I keep the names a town cannot afford to lose, and the keepers were the town of the ninth fire. Nobody else is left to keep theirs.\n\nI will be at Gallowmere, at the warden's gate. That is where her name was cut out; that is where it goes back up.",
+		"pitch": "The ninth beacon's oil-keeper walks the Sunward Reach. The water-traders have seen her, pouring out oil that is not there, and the dust stands up and sings where it falls.\n\nPut her down, and bring me her name-plate. I keep the names a town cannot afford to lose, and the keepers were the town of the ninth fire. Nobody else is left to keep theirs.\n\nBring it to me here. When all three are home, I take them to Gallowmere's gate. That is where her name was cut out; that is where it goes back up.",
 		"steps": [
 			{"t": "kill", "ruin": "herald_sun", "beast": "herald_sun", "n": 1, "text": "Find Mother Saltire the Oil-Keeper on the Sunward Reach, where a thin white light stands over one of its places (she moves on every second dawn), and put her down."},
-			{"t": "talk", "who": "brynja", "text": "Bring Mother Saltire's name-plate to Brynja, who has gone south to Gallowmere.", "ask": "Mother Saltire's name-plate. The oil-keeper is down.",
+			{"t": "talk", "who": "brynja", "text": "Bring Mother Saltire's name-plate to Brynja at Hearthholm.", "ask": "Mother Saltire's name-plate. The oil-keeper is down.",
 				"say": "Saltire. Mother Saltire, oil-keeper of the Ninth. The Order wrote her as 'the old woman with the jars'. I will not.\n\nShe rendered every measure that ninth bowl ever burned. Benedek's father learned the measure from somebody. I think it was her.", "take": ["plate_saltire", 1]},
 		], "reward": {"salt": 100, "items": [["sunglass", 3], ["coin", 3]], "rep": 2}},
 	"keeper_steppe": {"title": "The Lamplighter of the Ninth", "giver": "brynja", "at": "hearthholm", "fires": 7,
-		"pitch": "The ninth beacon's lamplighter walks the Pale Steppe, putting out lamps that are not there. The riders say the grass lies down where she has been.\n\nPut her down, and bring me her name-plate. She lit that bowl every night for thirty years. She should be remembered for that, and not for this.\n\nBring it to me at Gallowmere, at the warden's gate. I am going south; the names go back up where they were cut out.",
+		"pitch": "The ninth beacon's lamplighter walks the Pale Steppe, putting out lamps that are not there. The riders say the grass lies down where she has been.\n\nPut her down, and bring me her name-plate. She lit that bowl every night for thirty years. She should be remembered for that, and not for this.\n\nBring it to me here. When all three are home, I take them south; the names go back up where they were cut out.",
 		"steps": [
 			{"t": "kill", "ruin": "herald_steppe", "beast": "herald_steppe", "n": 1, "text": "Find Ottilie the Lamp-Keeper on the Pale Steppe, where a thin white light stands over one of its places (she moves on every second dawn), and put her down."},
-			{"t": "talk", "who": "brynja", "text": "Bring Ottilie's name-plate to Brynja, who has gone south to Gallowmere.", "ask": "Ottilie's name-plate. The lamplighter is down.",
+			{"t": "talk", "who": "brynja", "text": "Bring Ottilie's name-plate to Brynja at Hearthholm.", "ask": "Ottilie's name-plate. The lamplighter is down.",
 				"say": "Ottilie, lamplighter of the Ninth. Thirty years, and one night she did not come down the hill.\n\nThere. On the post, with the others. The children will ask who she was, and somebody will have to tell them. That is how a name is kept.", "take": ["plate_ottilie", 1]},
 		], "reward": {"salt": 100, "items": [["steppe_horn", 3], ["coin", 3]], "rep": 2}},
 	"lay1": {"title": "The Lay of the Ninth", "giver": "brynja", "at": "hearthholm", "after_all": ["done_keeper_frost", "done_keeper_sun", "done_keeper_steppe"],
@@ -715,7 +716,7 @@ const FAVOURS := {
 }
 
 const KEEPSAKES := ["a child's carved cat", "her mother's prayer beads", "the bell from our chapel", "a box of letters", "my father's knife", "a painted icon of Speeb", "the deed to our well", "his spectacles"]
-const LOST := ["Anselm", "Brigid", "Coll", "Dagny", "Edda", "Fenn", "Gisla", "Hamo", "Ilse", "Jory", "Kester", "Lysa"]
+const LOST := ["Anselm", "Brigid", "Coll", "Dermot", "Elspeth", "Frida", "Gisla", "Hamo", "Ilse", "Jory", "Kester", "Lysa"]
 const KIN := ["son", "daughter", "brother", "sister", "husband", "wife", "father", "apprentice"]
 ## The far towns' errands ask for their own land's goods ([item, fewest, most]) and pay as danger 5 does: FAR_PAY
 ## times the salt, the land's own stuff or trinkets besides, sometimes a fitting.
@@ -886,7 +887,10 @@ func keep_why(crate_id: String) -> String:
 ## (Host, each second) the Salt Keep's keeper rises when someone comes near; the Basalt Keep's fire draws the
 ## dark up the hill by night while someone keeps it.
 func keep_tick() -> void:
-	if not Net.authority() or w == null or not w.ready_world or not quests.has("main"):
+	if not Net.authority() or w == null or not w.ready_world:
+		return
+	watch_tick()
+	if not quests.has("main"):
 		return
 	var q: Dictionary = quests.main
 	if q.state != "active" or step_of(q).get("t", "") != "books":
@@ -910,6 +914,68 @@ func keep_tick() -> void:
 				if w.night and _pilgrim_near(k.pos, HOLD_R):
 					_keep_t[land] = 4.0
 					_hold_wave(k)
+
+
+# ------------------------------------------------------------------ a town's wall kept by night (a "watch" with "at")
+# A town's own ground is safe by night (its watch, and further with the warden's lamps up), so the night's walkers
+# are never sent there, and at Saint Hesk's Crossing that ground reaches past the whole of what a watch counted:
+# "The Wall of Hesk" could not be kept at all (review, part 5). The town's watch step now brings its own: while a
+# pilgrim stands the wall by night, a few of the land's forms come in at a time from just past the safe ground,
+# and every form put down out to WATCH_PAST beyond it counts.
+
+const WATCH_PAST := 40.0     ## paces past a town's safe ground (watch and lamps) that still count for its wall
+const WATCH_EVERY := 12.0    ## seconds between those that come at the wall while a pilgrim stands it
+const WATCH_AT_ONCE := 5     ## the most of them up at once
+var _watch_t := {}           ## (host) town -> seconds until the next come
+
+## How far from a town's centre its wall's kills count (and a pilgrim stands it): past its safe ground.
+static func watch_reach(k: String) -> float:
+	var s: Dictionary = WPlaces.SETTLEMENTS.get(k, {})
+	return float(s.get("radius", 30.0)) + Wasteland.TOWN_SAFE + WTowns.LAMPS_REACH + WATCH_PAST
+
+
+## (Host, each second) For every town watch under way by night with a pilgrim at the wall: two of the land's
+## forms come in from the dark beyond the safe ground, on the side that pilgrim stands, now and then.
+func watch_tick() -> void:
+	if not w.night:
+		return
+	var towns := {}
+	for q in active():
+		var s := step_of(q)
+		if s.get("t", "") == "watch" and s.has("at") and not s.has("ruin") and WPlaces.SETTLEMENTS.has(str(s.at)):
+			towns[str(s.at)] = true
+	for k in towns:
+		_watch_t[k] = float(_watch_t.get(k, 0.0)) - 1.0
+		if float(_watch_t[k]) > 0.0:
+			continue
+		var c: Vector3 = w.gpos(WPlaces.spos(k))
+		var reach := watch_reach(k)
+		var who = null
+		for t in w.targets():
+			if Vector2(t.global_position.x, t.global_position.z).distance_to(Vector2(c.x, c.z)) < reach:
+				who = t
+				break
+		if who == null:
+			continue
+		_watch_t[k] = WATCH_EVERY
+		var up: int = w.enemies.filter(func(e): return is_instance_valid(e) and e.is_alive() and e.has_meta("wall") and str(e.get_meta("wall")) == k).size()
+		if up >= WATCH_AT_ONCE:
+			continue
+		var dir := Vector2(who.global_position.x - c.x, who.global_position.z - c.z)
+		dir = (dir.normalized() if dir.length() > 1.0 else Vector2.RIGHT).rotated(randf_range(-0.6, 0.6))
+		var out := float(WPlaces.SETTLEMENTS[k].radius) + Wasteland.TOWN_SAFE + WTowns.LAMPS_REACH + 10.0
+		var at2 := Vector2(c.x, c.z) + dir * out
+		var at := Vector3(at2.x, w.terrain.height_at(at2.x, at2.y), at2.y)
+		var roster: Array = w.forms_at(at).filter(func(f): return not f in ["saucer", "unseen", "elite", "box_cat", "harrow", "stranger"] and not LesserSpeeb.BOSSES.has(f))
+		if roster.is_empty():
+			continue
+		for i in mini(2, WATCH_AT_ONCE - up):
+			var e = w._spawn_near(str(roster[randi() % roster.size()]), at, 2.0, 10.0, true)
+			if e:
+				e.set_meta("raid", true)
+				e.set_meta("wall", k)
+				if e.has_method("seek"):
+					e.seek(who.global_position, 60.0)
 
 
 func _pilgrim_near(at: Vector3, r: float) -> bool:
@@ -1371,7 +1437,7 @@ func on_event(kind: String, data: Dictionary) -> void:
 						_progress(q.id, 1, int(s.n))
 				elif s.t == "watch" and w.night:
 					var wc = target_of(q)
-					if wc != null and Vector2(p.x, p.z).distance_to(Vector2(wc.x, wc.z)) < (50.0 if s.has("ruin") else 90.0):
+					if wc != null and Vector2(p.x, p.z).distance_to(Vector2(wc.x, wc.z)) < (50.0 if s.has("ruin") else watch_reach(str(s.get("at", "")))):
 						_progress(q.id, 1, int(s.n))
 		"move":
 			var p: Vector3 = data.pos
@@ -1410,11 +1476,36 @@ func on_event(kind: String, data: Dictionary) -> void:
 				return
 			letters()
 			_hold_dawn()
+			_bell_nudge()
 			for q in active():
 				var s := step_of(q)
 				if s.t == "watch" and int(q.have) >= int(s.n):
 					advance(q.id, int(q.stage))
 	refresh_hud()
+
+
+## (Host, at dawn) The long way from the fifth fire to the sixth (review part 5; Stefan chose a nudge, 26 December):
+## while the road waits on Deep Oil and nobody of the fellowship has begun on it, every BELL_EVERY dawns the
+## Kraken-Bell is heard across the water, so the road's next goal is not lost under the sea's other work.
+const BELL_EVERY := 2
+const BELL_HEARD := "In the night the Kraken-Bell rang, far out on the water. The Bell-Wound is up. Its ichor makes the Deep Oil the sixth bowl wants."
+
+func _bell_nudge() -> void:
+	if not quests.has("main") or quests.main.state != "active":
+		return
+	var s := step_of(quests.main)
+	if s.get("t", "") != "count" or str(s.get("key", "")) != "deep_oil" or w.lit.size() >= int(s.n):
+		return
+	if w.inv.count("bell_ichor") > 0 or w.inv.count("deep_oil") > 0:
+		return
+	var since := int(w.flags.get("bell_heard_day", -1))
+	if since >= 0 and int(w.day) - since < BELL_EVERY:
+		return
+	if since < 0:
+		w.flags["bell_heard_day"] = int(w.day)   # (the first dawn after the turn: Corvin has just told it)
+		return
+	w.flags["bell_heard_day"] = int(w.day)
+	w.shared("_w_note", [BELL_HEARD])
 
 
 # ------------------------------------------------------------------ the home's own steps (0.42)
@@ -1649,6 +1740,7 @@ func advance(qid: String, stage: int) -> void:
 	if int(q.stage) != stage or q.state != "active":
 		return
 	var s := step_of(q)
+	_moved_at["%s:%d" % [qid, stage]] = Time.get_ticks_msec()
 	q.stage = stage + 1
 	q.have = 0
 	if s.has("flag"):
@@ -1670,7 +1762,12 @@ func step_done(qid: String, stage: int) -> void:
 	var s: Dictionary = st[stage]
 	if s.has("flag"):
 		w.flags[s.flag] = true
-	if s.has("give"):
+	# A tale let go and taken up again gives each step's things once only (so it is never a way to farm them)
+	var gave_key := "tale_gave_" + str(q.get("story", ""))
+	var gives_again: bool = q.has("story") and int(w.flags.get(gave_key, -1)) >= stage
+	if q.has("story") and not gives_again:
+		w.flags[gave_key] = stage
+	if s.has("give") and not gives_again:
 		w.give(s.give)
 	if pays_away(q):
 		w.steps_paid[qid] = maxi(int(w.steps_paid.get(qid, 0)), stage + 1)
@@ -1682,8 +1779,9 @@ func step_done(qid: String, stage: int) -> void:
 		var o: Dictionary = s.opts[clampi(int(q["chose_%d" % stage]), 0, s.opts.size() - 1)]
 		if o.has("flag"):
 			w.flags[str(o.flag)] = true
-		w.give(o.get("give", []))
-		if o.has("rep"):
+		if not gives_again:
+			w.give(o.get("give", []))
+		if o.has("rep") and not gives_again:
 			w.rep[str(o.rep[0])] = int(w.rep.get(str(o.rep[0]), 0)) + int(o.rep[1])
 	if s.get("reveal", "") == "beacons":
 		for bp in WPlaces.beacon_points():
@@ -2106,7 +2204,16 @@ func _ruin_near(home: Vector2, rmin: float, rmax: float, rr: RandomNumberGenerat
 		if d > rmin and d < rmax and not WPlaces.NAMED_RUINS.has(r.id) and not r.has("rare"):
 			c.append(r)
 	if c.is_empty():
-		return w.ruins[rr.randi() % w.ruins.size()]
+		# None in the ring: the nearest fit one past it (it used to be any ruin in the world, named or rare, so a far
+		# camp's errand could point across the sea; review, part 5)
+		var best: Dictionary = {}
+		var bd := INF
+		for r in w.ruins:
+			var d := home.distance_to(Vector2(r.pos.x, r.pos.z))
+			if d > rmin * 0.5 and d < bd and not WPlaces.NAMED_RUINS.has(r.id) and not r.has("rare"):
+				bd = d
+				best = r
+		return best if not best.is_empty() else w.ruins[rr.randi() % w.ruins.size()]
 	return c[rr.randi() % c.size()]
 
 
@@ -2119,9 +2226,15 @@ func offers_from(pid: String) -> Array:
 	return out
 
 
-## Whether a task can be let go: the people's daily work can, the beacon road and the tales cannot.
+## Tales that are not let go: Hob's round (he walks on ahead, station by station) and the Ferryman's Way (the page).
+const KEEP_HELD := ["round1", "round2", "round3", "round4", "ferryway"]
+
+## Whether a task can be let go: the people's daily work, and a told tale (Stefan, 26 December: it goes back to
+## its teller and can be taken up again from the start). The beacon road cannot, nor the tales in KEEP_HELD.
 static func can_drop(q: Dictionary) -> bool:
-	return not q.get("main", false) and not str(q.get("id", "")).begins_with("story_") and str(q.get("state", "")) == "active"
+	if q.get("main", false) or str(q.get("state", "")) != "active":
+		return false
+	return not str(q.get("story", "")) in KEEP_HELD
 
 
 ## (Host) A task let go: it leaves the journal of the whole fellowship and frees its place, so work that has
@@ -2132,6 +2245,8 @@ func rq_drop(by: int, qid: String) -> void:
 	var title: String = quests[qid].title
 	var who: String = str(Net.players[by].name) if Net.online and Net.players.has(by) and by != Net.me() else ""
 	w.shared("_w_qdrop", [qid, who, title])
+	if qid.begins_with("story_"):
+		offer_stories()   # the teller has it to tell again
 
 
 ## (Everyone) The task is gone from the journal.
@@ -2447,8 +2562,48 @@ func _turn_in(qid: String, stage: int, s: Dictionary) -> String:
 				w.inv.take(take[0], int(take[1]))
 			elif s.t == "deliver":
 				w.inv.take(s.item, 1)
-	w.shared("_rq_qadvance", [qid, stage])
+	w.shared("_rq_qturn", [Net.me(), qid, stage])
 	return WPlaces.words(s.get("say", ""))
+
+
+## What a hand-in step takes from the pack ([] for none).
+static func turn_items(s: Dictionary) -> Array:
+	match str(s.get("t", "")):
+		"gather":
+			return [[str(s.item), int(s.n)]]
+		"deliver":
+			var tk: Array = s.get("take", [])
+			return [[str(tk[0]), int(tk[1])]] if not tk.is_empty() else [[str(s.item), 1]]
+		_:
+			var take: Array = s.get("take", [])
+			return [[str(take[0]), int(take[1])]] if not take.is_empty() else []
+
+
+const TURN_LATE := 10.0   ## seconds after a step moved on that a hand-in for it is still a near miss, given back
+var _moved_at := {}       ## (host) "qid:stage" -> msec that step was done
+var _given_back := {}     ## (host) "by:qid:stage" -> true: a near miss given back once
+
+## (Host) A hand-in: the step moves on; if it had moved on a moment before (a friend handed in first, or two
+## clicks), what this pilgrim handed over goes back to them, once (review part 5: it used to be lost).
+func rq_turn(by: int, qid: String, stage: int) -> void:
+	if not Net.authority() or not quests.has(qid):
+		return
+	var q: Dictionary = quests[qid]
+	if int(q.stage) == stage and q.state == "active":
+		advance(qid, stage)
+		return
+	var key := "%s:%d" % [qid, stage]
+	var gk := "%d:%s" % [by, key]
+	if not _moved_at.has(key) or _given_back.has(gk) or (Time.get_ticks_msec() - int(_moved_at[key])) / 1000.0 > TURN_LATE:
+		return
+	if stage < 0 or stage >= (q.steps as Array).size():
+		return
+	var back := turn_items(q.steps[stage])
+	if back.is_empty():
+		return
+	_given_back[gk] = true
+	Net.call_peer(by, "_w_give", [back])
+	Net.call_peer(by, "_w_note", ["Someone was there before you. What you brought is back in your pack."])
 
 
 ## A choice made: the thing goes to the one chosen, and the host keeps which (it decides what follows).

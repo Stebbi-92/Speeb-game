@@ -8,9 +8,10 @@ extends RefCounted
 ## white light stands over where each is. Come near
 ## and it rises with a few of the shore's forms; put down, it drops its brass name-plate, and stays down
 ## (tale_felled_<id>, as the near isles' beasts).
-## Brynja the skald of Hearthholm keeps names (WQuests "keeper_<land>"): once one of her tales of them is taken up she
-## goes south to Gallowmere, where their names were cut out of the books, and stands at the warden's gate (SOUTH); each
-## plate brought to her there is hung on a name-post beside her. With all three hung she tells the Lay of the Ninth,
+## Brynja the skald of Hearthholm keeps names (WQuests "keeper_<land>"): each plate is brought to her at Hearthholm
+## and hung on the name-post by her door (Stefan, 26 December: handed in where the tale was given). With all three in
+## she goes south to Gallowmere, where their names were cut out of the books, and stands at the warden's gate (SOUTH)
+## with the post beside her. There she tells the Lay of the Ninth,
 ## and stands on the lip of the Mouth to speak the keepers' names while the ninth flame is kept (WMouth: the flame
 ## bears one more smother). After the ninth she goes home.
 ## Nothing here is saved but the world's flags, so an older world gets them as it is.
@@ -203,14 +204,15 @@ func local_tick(delta: float) -> void:
 	_refresh_post()
 
 
-## Whether Brynja is at Gallowmere: one of her tales of the keepers taken up (or told), and the ninth not yet lit.
+## Whether Brynja is at Gallowmere: every one of her tales of the keepers told (the plates all home), and the
+## ninth not yet lit.
 func south() -> bool:
 	if w.flags.has("done_main") or w.quests == null:
 		return false
 	for sid in KEEPER_TALES:
-		if w.flags.has("done_" + sid) or w.quests.quests.has("story_" + sid):
-			return true
-	return false
+		if not w.flags.has("done_" + sid):
+			return false
+	return true
 
 
 ## Whether the post stays at Gallowmere though she has gone home: the keepers' names left at Corvin's gate (the Lay of
