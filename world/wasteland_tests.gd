@@ -18653,7 +18653,8 @@ func debug_chatter() -> void:
 	var pcm := PackedByteArray()
 	pcm.resize(22050)
 	tone.data = pcm
-	for f in folk:
+	# (and the town's written residents, who fall into talk with them in their own voices: WResidents)
+	for f in folk + day_book.residents.filter(func(r): return is_instance_valid(r) and r.town == "cinderwick"):
 		for l in f.crowd.lines:
 			WVoices.test_clips[WVoices.clip_id(f.crowd.id, l[0])] = tone
 	Game.spoken_voices = true
@@ -19791,9 +19792,11 @@ func debug_daybook() -> void:
 		var want: String = Figure.ACT_TOOLS.get(fg.act, "")
 		if is_instance_valid(fg._held_node) and fg._held_node.visible and want != "keep":
 			tools_ok = false
+			print("DAYBOOK held %s act=%s book=%s" % [f.who, fg.act, f.book])
 		if want != "" and want != "keep":
 			if not (fg._props.has(want) and fg._props[want].visible):
 				tools_ok = false
+				print("DAYBOOK no %s %s act=%s book=%s" % [want, f.who, fg.act, f.book])
 			tools_seen[want] = true
 	var tob_fig: Figure = people.tobin.fig
 	print("DAYBOOK hands ok=%s tools=%s tobin=%s" % [tools_ok, ",".join(tools_seen.keys()), tob_fig.act])
@@ -19812,7 +19815,14 @@ func debug_daybook() -> void:
 	for f in here:
 		f._book_t = 0.0
 	await get_tree().create_timer(45.0).timeout
-	var asleep := here.filter(func(f): return f._hidden).size()
+	# (all but the night's own trades: the night watch is on the gate, as its day book says)
+	var sleepers := here.filter(func(f): return str(db.block(f.book, 2.0)[0]) == "home")
+	# (a digger called home straight from the pans outside the wall at two may still be on the last of the way,
+	# not stuck: that counts; in play they come in an hour before dusk)
+	var asleep := sleepers.filter(func(f): return f._hidden or (f.place == "home" and not f._way.is_empty() and f._stuck < 1.0)).size()
+	for f in sleepers:
+		if not f._hidden:
+			print("DAYBOOK awake %s book=%s place=%s way=%d stuck=%.1f d=%.1f" % [f.who, f.book, f.place, f._way.size(), f._stuck, f.global_position.distance_to(c)])
 	# The cost: the hour's plan for every keeper and walker in the waste, a hundred times
 	var all: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f.book != "")
 	var t0 := Time.get_ticks_usec()
@@ -19824,9 +19834,126 @@ func debug_daybook() -> void:
 	print("DAYBOOK inns=%d kept=%d stalls=%d kept=%d margery_in=%s" % [inns, kept_inns, stalls, kept_stalls, marg_in])
 	print("DAYBOOK tables=%d sellers=%d facing=%d" % [tables_n, sellers, facing])
 	print("DAYBOOK cinderwick folk=%d busy=%d acts=%s keeper_in=%s" % [here.size(), busy, ",".join(acts.keys()), keeper_in])
-	print("DAYBOOK dusk stalls_empty=%s night asleep=%d/%d rain=%s" % [stall_empty, asleep, here.size(), rain])
+	print("DAYBOOK dusk stalls_empty=%s night asleep=%d/%d rain=%s" % [stall_empty, asleep, sleepers.size(), rain])
 	var hesk_keepers: int = db.keepers.filter(func(f): return f.town == hk).size()
 	print("DAYBOOK cost block_us=%.2f folk=%d keepers=%d hesk_keepers=%d fps=%d" % [per_us, all.size(), db.keepers.size(), hesk_keepers, Engine.get_frames_per_second()])
+	get_tree().quit()
+
+
+## Test: every town's written residents (WResidents, from assets/voice/roll.json) are in their town with their own
+## voice and lines, those with a post at it (Joss behind Cinderwick's counter, Hugh at its forge), the rest about
+## their trade's day: the diggers out past the wall at the pans, the watch at the gates, the boilers at their work by
+## the gate road; women without beards; lines that wait for the rain said in the rain; and the new places found in
+## every town.
+func debug_residents() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 10.0
+	night = false
+	var db: WDayBook = day_book
+	# Every town but the city: all of its written residents put in it, each in their own voice
+	var towns := 0
+	var placed := 0
+	var written := 0
+	var short: Array = []
+	var voiced := 0
+	for k in WPlaces.SETTLEMENTS:
+		if WPlaces.SETTLEMENTS[k].get("city", false):
+			continue
+		var want: int = WResidents.for_town(k).size()
+		var got: int = db.residents_in(k)
+		written += want
+		placed += got
+		if want > 0:
+			towns += 1
+		if got != want:
+			short.append("%s %d/%d" % [k, got, want])
+	for f in db.residents:
+		if is_instance_valid(f) and f._voice != null and f._voice.voice == str(f.crowd.get("id", "")) and not (f.crowd.lines as Array).is_empty():
+			voiced += 1
+		elif is_instance_valid(f):
+			print("RESIDENTS unvoiced %s %s" % [f.crowd.get("id", ""), f._voice.voice if f._voice != null else "-"])
+	var hk := town_build.city_key()
+	print("RESIDENTS towns=%d placed=%d written=%d short=%s voiced=%d hesk=%d" % [towns, placed, written, short, voiced, db.residents_in(hk)])
+	# The posts: Joss keeps Cinderwick's inn, Hugh its forge
+	var joss_inn := false
+	var hugh_forge := false
+	for f in db.keepers:
+		if str(f.crowd.get("id", "")) == "cinderwick.joss":
+			joss_inn = f.book == "innkeeper"
+		if str(f.crowd.get("id", "")) == "cinderwick.hugh":
+			hugh_forge = f.book == "smith"
+	# Bearded women: none
+	var beards := 0
+	for f in db.residents:
+		if is_instance_valid(f) and str(f.crowd.get("sex", "")) == "f" and int(f.fig.look.get("face", 0)) in [1, 2, 3]:
+			beards += 1
+	# Every place the new days name is found in every town (and the edge is never in the sea)
+	var missing: Array = []
+	var wet := 0
+	for k in db.spots:
+		if WPlaces.SETTLEMENTS[k].get("city", false):
+			continue
+		for pl in ["gate", "edge", "craft"]:
+			for who in ["a", "b", "c", "d"]:
+				var sp: Dictionary = db.place_spot(k, pl, k + who)
+				if sp.is_empty():
+					missing.append(k + ":" + pl)
+				elif (sp.stand as Vector3).y < WIsles.SEA_Y + 1.0:
+					wet += 1
+	# Every trade's day names a place for every hour, in fair weather and foul
+	var bad_days: Array = []
+	for tr in WDayBook.TRADES:
+		for hh in 24:
+			for kind in ["clear", "rain", "ashstorm"]:
+				var b: Array = db.block(tr, float(hh) + 0.5, kind)
+				if not str(b[0]) in ["work", "fire", "inn", "yard", "well", "home", "about", "stall", "gate", "edge", "craft"]:
+					bad_days.append(tr)
+	print("RESIDENTS joss_inn=%s hugh_forge=%s beards=%d missing=%s wet=%d bad_days=%s" % [joss_inn, hugh_forge, beards, missing, wet, bad_days])
+	# Lines that wait for the rain, said only when it rains; a stranger's line for one the town does not know
+	var joss: Dictionary = WResidents.for_town("cinderwick").filter(func(r): return str(r.id) == "cinderwick.joss")[0]
+	var dry: Array = WChatter.lines_now(joss, 10.0, [])
+	var wet_l: Array = WChatter.lines_now(joss, 10.0, ["rain"])
+	var rain_line := wet_l.size() > dry.size() and wet_l.any(func(t): return t.contains("Rain"))
+	weather.kind = "rain"
+	var moods_rain: Array = WResidents.moods(self, "cinderwick")
+	weather.kind = "clear"
+	print("RESIDENTS rain_line=%s moods=%s" % [rain_line, moods_rain])
+	# Cinderwick at ten in the morning: where its people are
+	var k := "cinderwick"
+	var c := gpos(WPlaces.spos(k))
+	var r: float = ward_r(k)
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	var here: Array = db.residents.filter(func(f): return is_instance_valid(f) and f.town == k)
+	for f in here:
+		f._book_t = 0.0
+	await get_tree().create_timer(50.0).timeout
+	var busy := 0
+	var seen := 0
+	var out_pans := 0
+	var at_gate := 0
+	var diggers := 0
+	for f in here:
+		if f._hidden:
+			continue
+		seen += 1
+		# (at work, on the way, or walking about and stopping as the folk do, or turned to talk)
+		if f.fig.act != "" or f.fig.stride > 0.3 or f.place == "about" or f._wait > 0.0 or f.talking_to != null:
+			busy += 1
+		else:
+			print("RESIDENTS idle %s book=%s place=%s way=%d wait=%.1f" % [f.crowd.get("id", ""), f.book, f.place, f._way.size(), f._wait])
+		var off: Vector3 = f.global_position - c
+		off.y = 0.0
+		if f.book == "digger":
+			diggers += 1
+			out_pans += int(off.length() > r + 1.0)
+			if off.length() <= r + 1.0:
+				print("RESIDENTS digger in %s at %.1f place=%s way=%d stuck=%.1f" % [f.crowd.get("id", ""), off.length(), f.place, f._way.size(), f._stuck])
+		if f.book == "watch" and absf(off.z) > r - 4.0 and absf(off.x) < 3.0:
+			at_gate += 1
+	print("RESIDENTS cinderwick here=%d seen=%d busy=%d diggers=%d out=%d watch_at_gate=%d" % [here.size(), seen, busy, diggers, out_pans, at_gate])
+	var all: int = get_tree().get_nodes_in_group("townsfolk").size()
+	print("RESIDENTS townsfolk=%d fps=%d" % [all, Engine.get_frames_per_second()])
 	get_tree().quit()
 
 

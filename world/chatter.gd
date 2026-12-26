@@ -70,11 +70,13 @@ static func when(clock: float) -> String:
 
 
 ## The lines a voice can say now: any-time ones and this hour's (never a hawker's cry: that is for passers-by).
-static func lines_now(voice: Dictionary, clock: float) -> Array:
+## also: what else may be met now (WResidents.moods: the weather, how the town stands with the pilgrim), for the
+## written residents' lines that wait for it.
+static func lines_now(voice: Dictionary, clock: float, also: Array = []) -> Array:
 	var now := when(clock)
 	var out: Array = []
 	for l in voice.get("lines", []):
-		if l[1] == "" or l[1] == now:
+		if l[1] == "" or l[1] == now or also.has(l[1]):
 			out.append(l[0])
 	return out
 
@@ -99,7 +101,7 @@ func _ready() -> void:
 
 ## A line this person has not been heard saying lately in their town.
 func pick_line(f) -> String:
-	var pool: Array = lines_now(f.crowd, float(w.get("clock") if w.get("clock") != null else 12.0))
+	var pool: Array = lines_now(f.crowd, float(w.get("clock") if w.get("clock") != null else 12.0), WResidents.moods(w, f.town, false))
 	if pool.is_empty():
 		return ""
 	var heard: Dictionary = _heard.get(f.town, {})
