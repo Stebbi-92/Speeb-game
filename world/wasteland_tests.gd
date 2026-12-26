@@ -1443,6 +1443,8 @@ func debug_fighthost() -> void:
 		await get_tree().create_timer(1.0).timeout
 	dev.god = true
 	shared("_w_vigil", [0, 900.0])
+	var hg := gpos(WPlaces.spos("cinderwick")) + Vector3(0, 0, ward_r("cinderwick"))
+	shared("_w_town", ["hurt", [towns.hurt.pick("cinderwick", hg, "leg")]])
 	print("FIGHTHOST ready vigils=%s" % vigils.keys())
 	await get_tree().create_timer(150.0).timeout
 	get_tree().quit()
@@ -1456,7 +1458,13 @@ func debug_fightclient() -> void:
 		t += 1
 	await get_tree().create_timer(4.0).timeout
 	var b: Dictionary = beacon_nodes[0] if beacon_nodes.size() > 0 else {}
-	print("FIGHTCLIENT ready=%s vigil=%s left=%d flame=%s" % [ready_world, vigils.has(0), int(vigils.get(0, 0.0)), b.flame.visible if not b.is_empty() else false])
+	print("FIGHTCLIENT ready=%s vigil=%s left=%d flame=%s wounded=%d" % [ready_world, vigils.has(0), int(vigils.get(0, 0.0)), b.flame.visible if not b.is_empty() else false, towns.hurt.hurt.size()])
+	# The newcomer helps them: the host says so, and the town thinks better of the newcomer
+	var rep0 := int(rep.get("cinderwick", 0))
+	for h in towns.hurt.hurt.values():
+		h.treated(Net.me())
+	await get_tree().create_timer(3.0).timeout
+	print("FIGHTHELP state=%s standing=%d" % [towns.hurt.hurt.values().map(func(h): return h.state), int(rep.get("cinderwick", 0)) - rep0])
 	get_tree().quit()
 
 
@@ -22201,6 +22209,7 @@ func debug_packcatload() -> void:
 	var placed: bool = cat != null
 	var size_kept: bool = inv.general_size() == n
 	print("PACKCATLOAD size=%d kept_size=%s last_kept=%s scrap=%d cat_back=%s" % [n, size_kept, kept, inv.count("scrap"), placed])
+	get_tree().quit()
 
 
 ## (testing aid) a foe of this kind set at this place, grown and standing, held from thinking.
@@ -22440,6 +22449,7 @@ func debug_limpmore() -> void:
 			got.append("%s=plain%s" % [b.kind, "" if absf(b.rotation.z) > 1.0 else "?"])
 		b.queue_free()
 	print("LIMPBEASTS " + " ".join(got))
+	get_tree().quit()
 
 
 ## The pilgrim's wounds (WWounds): what each hit leaves, what each wound does, that the right thing treats it and the
@@ -22852,4 +22862,201 @@ func debug_woundclient() -> void:
 	Input.action_release("treat")
 	await get_tree().create_timer(0.5).timeout
 	print("WOUNDCLIENT bound=%s stopped=%s up=%s helps=%s" % [bound, stopped, up, inv.count("splint") == 0 and not a.hurts.has("break:leg")])
+	get_tree().quit()
+
+
+## Townsfolk hurt in a raid (WWounded): over many nights at a wall one to three are hurt, never a child, on open
+## ground by the gate; who may die and who may not; a heavy bleed left too long; standing for helping, three a
+## night at most; nothing a pilgrim has can hurt them; the dead kept in the save, and an old save without any.
+func debug_raidhurt() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	player.max_health = 100000.0
+	player.health = 100000.0
+	Game.spoken_voices = true
+	var k := "cinderwick"
+	var c := gpos(WPlaces.spos(k))
+	var gate := c + Vector3(0, 0, ward_r(k))
+	player.place(gate + Vector3(0, 1.0, -9.0), 0.0)
+	clock = 22.0
+	night = true
+	nights = 4
+	await get_tree().create_timer(1.0).timeout
+	var rh := towns.hurt
+	# Many nights, at every town
+	var least := 9
+	var most := 0
+	var kids := 0
+	var picked := 0
+	var plain := 0
+	var walls := 0
+	var far := 0
+	var twice := 0
+	var kinds := {}
+	var space := get_world_3d().direct_space_state
+	for tk in WPlaces.SETTLEMENTS:
+		var tc := gpos(WPlaces.spos(tk))
+		for trial in 4:
+			nights += 1
+			var s := {}
+			var had := rh.hurt.size()
+			var g := tc + Vector3(0, 0, float(WPlaces.SETTLEMENTS[tk].radius) * (1.0 if trial % 2 == 0 else -1.0))
+			for wv in WTowns.WALL_MAX:
+				rh.wave(s, g)
+				for sec in int(WTowns.WALL_EVERY):
+					rh.town_tick(tk, s, 1.0)
+			var n := rh.hurt.size() - had
+			if n < 1:
+				print("RAIDHURT none at %s: folk=%d spot=%s" % [tk, rh.people(tk).size(), rh.spot(tk, g)])
+			least = mini(least, n)
+			most = maxi(most, n)
+			var whos := {}
+			for h in rh.hurt.values():
+				picked += 1
+				kinds[h.wound_kind()] = true
+				plain += 1 if h.rec.who.begins_with("folk") else 0
+				kids += 1 if h.rec.voice.contains("child") or WResidents.for_town(tk).any(func(r): return r.id == h.rec.who and r.get("child", false)) else 0
+				twice += 1 if whos.has(h.rec.who) else 0
+				whos[h.rec.who] = true
+				far += 1 if h.position.distance_to(g) > 24.0 else 0
+				var q := PhysicsPointQueryParameters3D.new()
+				q.position = h.position + Vector3(0, 0.9, 0)
+				q.collision_mask = 1
+				walls += space.intersect_point(q).size()
+			rh.dawn()
+		await get_tree().process_frame
+	print("RAIDHURT nights least=%d most=%d kids=%d twice=%d walls=%d far=%d kinds=%d picked=%d plain=%s" % [least, most, kids, twice, walls, far, kinds.size(), picked, plain * 2 > picked])
+	await get_tree().create_timer(1.5).timeout
+	# Who may die: a nameless walker; never the written, the kept, the named, a child, or anyone not known
+	var can := 0
+	var cant := 0
+	var wrong := []
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if WWounded.may_die(f):
+			can += 1
+			if not f.who.begins_with("folk") or f.size < 1.0 or f.bundle or not f.post.is_empty() or f.has_meta("child"):
+				wrong.append(f.who)
+		else:
+			cant += 1
+	var unsure: bool = [null, {}, "maud", people["maud"], people["maud"].node, 4].any(func(x): return WWounded.may_die(x))
+	print("RAIDHURT may_die some=%s kept=%s wrong=%s unsure=%s" % [can > 10, cant > 50, wrong, unsure])
+	# Kept past any time: not the protected with a heavy bleed, nor the ordinary with any other wound
+	var folk: Array = rh.people(k)
+	var named: Array = folk.filter(func(p): return not p.plain)
+	var plains: Array = folk.filter(func(p): return p.plain)
+	var mk := func(p: Dictionary, kind: String, off: float) -> WWounded:
+		var at := ground_below(gate + Vector3(off, 0.5, -7.0))
+		rh._n += 1
+		shared("_w_town", ["hurt", [{"id": "%s:%d:%d" % [k, nights, rh._n], "k": k, "who": p.who, "voice": p.voice, "look": p.look,
+			"kind": kind, "pos": at, "yaw": 0.0, "dies": kind == "bleed" and WWounded.may_die(p)}]])
+		return rh.hurt.values()[-1]
+	var a: WWounded = mk.call(named[0], "bleed", 2.0)
+	var b: WWounded = mk.call(plains[0], "leg", -2.0)
+	var d: WWounded = mk.call(plains[1], "bleed", 4.0)
+	var dead_who: String = d.rec.who
+	var b_who: String = b.rec.who
+	var gone_now := get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f.town == k and f.who in [a.rec.who, b.rec.who, dead_who] and not f.visible).size() == 3
+	for h in [a, b]:
+		h.t = WWounded.DIE_T * 5.0
+	d.t = WWounded.DIE_T - 5.0
+	rh.host_tick()
+	var before: String = d.state
+	d.t = WWounded.DIE_T + 1.0
+	rh.host_tick()
+	print("RAIDHURT death before=%s after=%s named=%s leg=%s flagged=%s away=%s" % [before, d.state, a.state, b.state, flags.has(WWounded.Raid.dead_flag(k, dead_who)), gone_now])
+	# Speech: what hurts, in their own voice's words
+	player.place(a.global_position + Vector3(0, 0.6, 3.0), 0.0)
+	a.t = 0.0
+	b.t = 0.0
+	b.say("leg")
+	var said: bool = b.last_line != "" and WVoices.wounded_lines(b.rec.voice, "leg").has(b.last_line)
+	var bandit := WVoices.wounded_line("road.bandit_1", "treated") != "" and WVoices.wounded_line("road.unlit_2", "leg") != ""
+	var none := WVoices.wounded_line("nobody", "leg") == "" and WVoices.wounded_line("cinderwick.maud", "plea") != ""
+	var full := WVoices.WOUND_KINDS.all(func(kd): return WVoices.wounded_line(b.rec.voice, kd) != "")
+	for i in 20:
+		if a.last_line == "":
+			await get_tree().create_timer(1.0).timeout
+	print("RAIDHURT speech said=%s bandit=%s none=%s full=%s calls=%s" % [said, bandit, none, full, a.last_line != ""])
+	# Nothing of a pilgrim's hurts them, nor one of the folk, nor anyone named: a shot, a blade, a blast, a fire
+	var walker: WTownsfolk = null
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f.town == k and not f.away and f.post.is_empty() and WWounded.ordinary(f):
+			walker = f
+	walker._unhide()
+	walker.set_process(false)
+	walker.global_position = ground_below(gate + Vector3(0, 0.5, -11.0))
+	var harmable := 0
+	var bodies := 0
+	for n in get_tree().get_nodes_in_group("townsfolk") + rh.hurt.values() + people.values().map(func(e): return e.node):
+		for x in [n] + (n as Node).find_children("*", "CollisionObject3D", true, false):
+			bodies += 1
+			harmable += 1 if x.has_method("hurt") or x.has_method("take") or x.has_method("net_apply") else 0
+	var foe := spawn_at("hollow", walker.global_position + Vector3(1.6, 0.5, 0))   # (to know the blast and the fire are real)
+	foe.set_meta("raid", true)
+	foe.set_physics_process(false)
+	foe.max_hp = 100000.0
+	foe.hp = 100000.0
+	player.place(walker.global_position + Vector3(0, 0.3, 1.6), 0.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var body_was: int = walker._body.collision_layer
+	player.weapon.draw_blade()
+	await get_tree().create_timer(0.3).timeout
+	player.stamina = 100.0
+	player.weapon._melee_cool = 0.0
+	player.weapon.strike(false)
+	for tgt in [walker, a]:
+		var sl := Arms.Slug.new()
+		sl.arms = player.weapon
+		sl.gun_id = "pistol"
+		sl.dir = Vector3(0, 0, -1)
+		sl.origin = tgt.global_position + Vector3(0, 0.6, 5.0)
+		sl.speed = 280.0
+		sl.left = 200.0
+		sl.dmg = 500.0
+		sl.shooter = player
+		add_child(sl)
+		sl.global_position = sl.origin
+	var hits := Arms.blast(self, walker.global_position + Vector3(0, 0.6, 0.4), 9.0, 900.0, null, "blast", "frag")
+	FirePool.make(self, walker.global_position + Vector3(0, 0.2, 0), 5.0, 3.0)
+	await get_tree().create_timer(2.5).timeout
+	var safe: bool = is_instance_valid(walker) and walker.visible and walker._body.collision_layer == body_was and not walker.has_meta("ablaze") \
+		and a.state == "hurt" and b.state == "hurt" and hits.keys().all(func(x): return x is LesserSpeeb)
+	print("RAIDHURT pilgrim harmable=%d bodies=%s safe=%s real=%s" % [harmable, bodies > 100, safe, foe.hp < 100000.0])
+	walker.set_process(true)
+	foe.die(false)
+	# Helped: a bandage spent, one standing each, once; three a night
+	var e4: WWounded = mk.call(named[1], "arm", -4.0)
+	var e5: WWounded = mk.call(named[2], "head", 6.0)
+	var r0 := int(rep.get(k, 0))
+	inv.take("bandage", inv.count("bandage"))
+	b._by_hand()
+	var empty: bool = b.state == "hurt"
+	inv.add("bandage", 2)
+	b._by_hand()
+	b.treated(Net.me())
+	b._by_hand()
+	var one := int(rep.get(k, 0)) - r0
+	var left: int = inv.count("bandage")
+	for h in [a, e4, e5]:
+		h.treated(Net.me())
+	d.treated(Net.me())
+	var three := int(rep.get(k, 0)) - r0
+	print("RAIDHURT helped empty=%s state=%s once=%d left=%d most=%d dead_stays=%s fallback=%s" % [empty, b.state, one, left, three, d.state, WWounded.KINDS.all(func(kd): return WWounded.care(kd).has("bandage"))])
+	# Saved: the dead are gone from the town in the world loaded again; an old save has none
+	var wd: Dictionary = bytes_to_var(var_to_bytes(world_data()))
+	var kept: bool = wd.flags.has(WWounded.Raid.dead_flag(k, dead_who))
+	towns.dawn_wall()
+	await get_tree().create_timer(1.6).timeout
+	var back := get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f.town == k and not f.away and f.visible and f.who == b_who).size()
+	var lone := get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f.town == k and f.who == dead_who and not f.away).size()
+	var again := WTowns.new(self)   # (as the world is when it is loaded: nothing known but its flags)
+	flags = wd.flags
+	again.hurt.local_tick(3.0)
+	var loaded := again.hurt.is_missing(k, dead_who) and not again.hurt.people(k).any(func(p): return p.who == dead_who)
+	var dark := again.hurt._dark.size()
+	var old := WTowns.new(self)
+	flags = {}
+	old.hurt.local_tick(3.0)
+	print("RAIDHURT save kept=%s nodes=%d back=%d dead_about=%d loaded=%s dark=%d old=%d" % [kept, rh.hurt.size(), back, lone, loaded, dark, old.hurt.missing.size()])
 	get_tree().quit()

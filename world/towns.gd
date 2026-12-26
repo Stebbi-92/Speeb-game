@@ -17,6 +17,7 @@ extends RefCounted
 ## without being told; only what is done (a need filled, a caravan held up) is shared.
 
 var w
+var hurt: WWounded.Raid   ## those of its people hurt by the night at a town's wall
 var word: WElderWord   ## what the one who speaks for a town says of its safety
 
 const FIELD_CLEAN := 80.0      ## a gun cleaned at a bench in the field comes back to this condition, no better
@@ -56,6 +57,7 @@ const LAMPS_REACH := 20.0      ## the warden's lamps carry a town's watch this m
 func _init(world) -> void:
 	w = world
 	word = WElderWord.new(world)
+	hurt = WWounded.Raid.new(world)
 
 
 # ------------------------------------------------------------------ talk
@@ -491,6 +493,9 @@ func host_caravan(delta: float) -> void:
 
 
 func on_shared(op: String, args: Array) -> void:
+	if op.begins_with("hurt"):
+		hurt.on_shared(op, args)
+		return
 	match op:
 		"caravan_hit":
 			if not Net.dedicated and w.player and w.player.global_position.distance_to(caravan_pos(caravan_today(), caravan_along(caravan_today()))) < 200.0:
@@ -543,6 +548,7 @@ func on_shared(op: String, args: Array) -> void:
 func local_tick(delta: float) -> void:
 	if w.player == null or Net.dedicated:
 		return
+	hurt.local_tick(delta)
 	var c := caravan_today()
 	var along := caravan_along(c)
 	var show := not c.is_empty() and along >= 0.0 and along < float(c.len) - 0.5
@@ -721,6 +727,7 @@ func wall_here(p: Vector3) -> bool:
 
 ## The host, each second of the night.
 func host_wall(delta: float) -> void:
+	hurt.host_tick()
 	if not w.night:
 		return
 	if _wall_night != w.nights:
@@ -753,6 +760,7 @@ func host_wall(delta: float) -> void:
 			else:
 				s.down = int(s.down) + 1
 		s.foes = live
+		hurt.town_tick(k, s, delta)
 		s.t = float(s.t) - delta
 		if float(s.t) <= 0.0 and int(s.n) < WALL_MAX and live.size() < 4:
 			s.t = WALL_EVERY
@@ -770,6 +778,7 @@ func _wall_wave(k: String, s: Dictionary) -> void:
 	# From the dark, toward one of its two gates (north and south of its middle)
 	var gate: Vector3 = c + Vector3(0, 0, -r if randf() < 0.5 else r)
 	var from: Vector3 = c + (gate - c).normalized() * (r + w.TOWN_SAFE + 14.0)
+	hurt.wave(s, gate)
 	var roster: Array = w.forms_at(from)
 	var n := 3 + mini(w.nights / 2, 5)
 	for i in n:
@@ -791,6 +800,7 @@ func dawn_wall() -> void:
 		var up := mini(WALL_REP_MAX, maxi(1, int(s.down) / WALL_PER_REP))
 		w.shared("_w_town", ["wall_held", [k, up, (s.by as Dictionary).keys()]])
 	_wall.clear()
+	hurt.dawn()
 
 
 # ------------------------------------------------------------------ a town grows

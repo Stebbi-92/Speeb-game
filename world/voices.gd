@@ -95,6 +95,49 @@ static func pieces(text: String) -> Array:
 	return out
 
 
+## The lines of the wounded (assets/voice/wounded.json: voice id -> kind -> lines): what hurts, a plea, thanks, and
+## what one says who sees another fall. The recordings are found by the words, as any line's are (clip()).
+const WOUND_KINDS := ["leg", "bleed", "chest", "arm", "belly", "head", "plea", "treated", "after", "fading", "witness"]
+static var _wounded := {}
+static var _wounded_read := false
+static var _wounded_last := {}   ## voice and kind -> the line said last, so it is not said twice running
+
+
+## What a voice may say of a wound. A voice with none of its own says those of one of its town's crowd (the words
+## before the first dot are the town's); of an unknown town, none. "treated" and "after" stand in for each other.
+static func wounded_lines(vid: String, kind: String) -> Array:
+	if not _wounded_read:
+		_wounded_read = true
+		var path := DIR + "wounded.json"
+		if FileAccess.file_exists(path):
+			var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if d is Dictionary:
+				_wounded = d
+	var by: Dictionary = _wounded.get(vid, {})
+	if by.is_empty() and vid.contains("."):
+		var pre := vid.get_slice(".", 0) + "."
+		var fit: Array = _wounded.keys().filter(func(v): return str(v).begins_with(pre))
+		if not fit.is_empty():
+			by = _wounded[fit[absi(vid.hash()) % fit.size()]]
+	var out: Array = by.get(kind, [])
+	if out.is_empty() and kind in ["treated", "after"]:
+		out = by.get("after" if kind == "treated" else "treated", [])
+	return out
+
+
+## One of them, not the same twice running; "" when the voice has nothing to say.
+static func wounded_line(vid: String, kind: String) -> String:
+	var pool := wounded_lines(vid, kind)
+	if pool.is_empty():
+		return ""
+	var key := vid + ":" + kind
+	var line := str(pool[randi() % pool.size()])
+	if pool.size() > 1 and line == str(_wounded_last.get(key, "")):
+		line = str(pool[(pool.find(line) + 1) % pool.size()])
+	_wounded_last[key] = line
+	return line
+
+
 func _ready() -> void:
 	unit_size = 4.0
 	max_distance = 40.0
