@@ -37,18 +37,55 @@ Line numbers are on `main` @ f5c0134.
 `bash tools/bench.sh route` (seed 1111, 300 s at 11 m/s through six lands), headless, CPU only. The 0.36 numbers were
 taken on Godot 4.3; these are Godot 4.6.3, so the comparison is rough.
 
-BENCH_TABLE
+Measured alone on the machine (`/tmp/bench-main3`, main @ f5c0134). Two more runs beside a test suite (main and this
+branch, side by side) gave the same averages within noise, as expected: the route opens no menu or map, so the fixes
+above barely show on it (`debug_uicost` measures them instead).
+
+| Metric | 0.36 audit, after its fixes (Godot 4.3) | Now (0.46 + 197, 198; Godot 4.6.3) | Change |
+|---|---|---|---|
+| Frame time avg / p95 / p99 | 6.9 / 9.3 / 10.3 ms | 7.5 / 10.7 / 19.7 ms | **p99 nearly doubled**; avg and p95 up about 1 ms |
+| 1% low | | 51 fps | |
+| Frames over 50 ms on the drive | 3 (53-89 ms) | 9 (51-209 ms) | All are first beasts and foe bands of a kind (`spawn:`, `beast:` marks), parts 3's ground |
+| World ready | 45-53 s | **68.6 s** | **+16-24 s**, see below |
+| Memory, static / RSS | 5.14 / 5.20 GB | 4.55 / 4.97 GB | Down about 0.6 GB |
+
+Where the load time went (seconds since launch, audit then now): land raised 5.0 / 9.1, ground laid 8.9 / 15.5, sea
+poured 13.6 / 20.4 (the world laid out a quarter wider since 0.41, GEN 5), **towns built 19.3 / 34.8** (the town stage
+grew from about 6 s to about 14 s with the kit-built towns and Saint Hesk's), ruins 29.0 / 44.5, stores 37.0 / 52.6,
+isles 40.3 / 55.1, dressing 42.8 / 57.5, halls 43.6 / 60.4, ready 48.4 / 67.8.
+
+The p99 rise comes from some stretches, not all: each second's own p99 has a median of 10-12 ms in every land, but one
+second in ten goes over 18-23 ms in the ash plains (the start, by Cinderwick), the salt flats and the dunes, against
+11-13 ms in the basalt, marsh and forest. The
+`costs` table points at whole-frame engine time ("engine between", 277 ms a second) more than at any one system of this
+part; townsfolk cost 1.7 ms a second, the ground streaming does not show. Not pinned down here: recommendation 2.
 
 ## Tests
 
-TEST_TABLE
+All runs headless, Godot 4.6.3. 38 checks for this part (the 30 the plan names for it, plus `caravanwalk`, `toasts`,
+`guide`, `wind`, `signal`, `questmarks`, `meter` and the new `uicost`).
+
+| | main @ f5c0134 | this branch |
+|---|---|---|
+| uirule tabsfit uiscale hudfit access townclip towndoors townsafe doorwalk gatewalk townkit heskstair townplans townlights kitstream tradesigns lights weather sea farsea drawcount gfx fog roads skycheck lands landways roofrain greattown | 29 pass | 29 pass |
+| coast | **fail**: the check still expected world GEN 4; the world has been GEN 5 since 0.41 | pass (the pattern now expects GEN 5; nothing else in it changed) |
+| caravanwalk toasts guide wind signal questmarks meter | not run | 7 pass |
+| uicost (new) | (on main: caravan 15.7 µs a call, strip 41.5 µs, stamina 7.8 µs, **fog 71,262 µs**) | pass: caravan kept 0.8 µs, strip 34.4 µs, stamina 5.4 µs, fog 3.5 µs |
+
+The fog shader was also drawn under a real Vulkan renderer (lavapipe) in a small scene: seen land shows through, the
+unknown is the fog colour, and the edge between them is soft, as the old picture was.
+
+New hooks: `debug_uicost` (in the suite), `debug_lightcount` (the light census in finding 16), `debug_mapfogpic` (the
+map open, saved as a picture, for a run with a real renderer).
 
 ## Recommendations for Stefan
 
 1. **Fade the far lamps.** 412 lights never fade with distance (house lamps inside the old towns, beacons, camp
    fires and others). Giving the small ones (range under 12 m) a fade from about 120 m would cut the GPU's light
    work at night in and near towns, but towns would stop twinkling from far off. Worth a look on a PC at dusk first.
-2. **Measure on a PC.** Every number here is CPU only. `tools/Brelm Town Benchmark.bat` and `tools/Brelm Benchmark.bat`
+2. **Find the p99 and load-time growth, and measure on a PC.** Frame p99 is about twice the 0.36 figure and the world
+   takes 16-24 s longer to raise (mostly the wider world and the kit-built towns). A profile of a slow frame on a PC
+   would say whether it is engine work or ours. Every number here is CPU only. `tools/Brelm Town Benchmark.bat` and `tools/Brelm Benchmark.bat`
    give GPU time, video memory and first-use shader stutter, which the cloud cannot.
 3. **Mark the map from a pad.** A spot can only be marked with a right click. A button (say Y) that marks the middle of
    the map would make the map fully usable on a controller.
