@@ -23290,18 +23290,20 @@ func debug_rockets() -> void:
 	var wave: bool = Arms.overpressure_kpa("tbg", 4.0) > 2.0 * Arms.overpressure_kpa("rocket", 4.0)
 	# A dud and an armed one, each at a foe from 1.5 m, with another foe 2.5 m beside it
 	var at := player.global_position + Vector3(0, 220, 0)
-	var made: Array = []
-	for z in [0.0, 2.5]:
-		var e = spawn_at("rusher", at + Vector3(6, -0.6, z))
-		e.set_physics_process(false)
-		e.global_position = at + Vector3(6, -0.6, z)
-		e.max_hp = 100000.0
-		e.hp = 100000.0
-		made.append(e)
-	await get_tree().physics_frame
-	await get_tree().physics_frame
 	var took := []
+	var crushed := false
 	for armed in [false, true]:
+		# (a pair for each: a dud through the trunk is death, whatever its health)
+		var made: Array = []
+		for z in [0.0, 2.5]:
+			var e = spawn_at("rusher", at + Vector3(6, -0.6, z))
+			e.set_physics_process(false)
+			e.global_position = at + Vector3(6, -0.6, z)
+			e.max_hp = 100000.0
+			e.hp = 100000.0
+			made.append(e)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
 		var hp0: Array = made.map(func(e): return float(e.hp))
 		var r := Arms.Rocket.new()
 		r.dmg = 170.0
@@ -23311,8 +23313,14 @@ func debug_rockets() -> void:
 		add_child(r)
 		for i in 30:
 			await get_tree().physics_frame
-		took.append([int(hp0[0] - float(made[0].hp)), int(hp0[1] - float(made[1].hp))])
-	var dud: bool = took[0][0] > 30 and took[0][0] < 120 and took[0][1] == 0
+		var left: Array = made.map(func(e): return float(e.hp) if is_instance_valid(e) else 0.0)
+		took.append([int(hp0[0] - left[0]), int(hp0[1] - left[1])])
+		if not armed:
+			crushed = not is_instance_valid(made[0]) or not made[0].is_alive() or made[0].body.wounded()
+		for e in made:
+			if is_instance_valid(e):
+				e.queue_free()
+	var dud: bool = crushed and took[0][1] == 0
 	var burst: bool = took[1][0] > 300 and took[1][1] > 20
 	# How each flies, level down the sights from high up: its top speed, and back on the line at its zero
 	var flew := []
