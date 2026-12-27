@@ -18,6 +18,8 @@ const KIT_HOME := {"bed": ["fu-bedSingle", 1.3], "table": ["fu-table", 2.3], "ch
 	# Later pieces: the Survival Kit's iron-bound box, the Castle Kit's long banner, the Pirate Kit's lookout ("is-" is isles/)
 	"strongbox": ["sv-box-large", 3.2], "banner": ["is-castle/flag-banner-long", 1.5], "watchtower": ["is-pirate/tower-watch", 1.5],
 	"pelt_bed": ["fu-bedSingle", 1.3]}
+## The home pieces drawn as the towns' own painted furniture (WFurniture) when the town art is on: piece -> its kind there.
+const FURNISHED := {"bed": "bed", "table": "table", "chair": "chair", "shelf": "shelf", "stove": "stove", "rug": "rug", "floorlamp": "floorlamp", "pelt_bed": "bed"}
 const KIT_SV := "res://assets/models/survival/"
 const KIT_IS := "res://assets/models/isles/"
 ## Building up: timber, then stone, iron and blackglass (see WBuildTiers.MATERIALS for costs and what opens each).
@@ -1264,12 +1266,16 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 			_part(n, null, Vector3(GRID, 0.16, 0.12), Vector3(0, 2.6, 0.2), m.iron, is_ghost)
 		"stairs":
 			var ramp := _part(n, null, Vector3(1.4, 0.2, 4.2), Vector3(0, 1.5, 0), null, is_ghost)
+			# The walking slope: its top end as before, at the landing; its foot run on under the ground, so
+			# the slope comes up out of it with no lip to stop a walker (it used to end a hand above the ground,
+			# its end face leaning out over the boots like a ledge, and only a jump got you on)
 			var cs := CollisionShape3D.new()
 			var bs := BoxShape3D.new()
-			bs.size = Vector3(1.4, 0.2, 4.4)
+			var ang := atan2(3.0, 3.6)
+			bs.size = Vector3(1.4, 0.2, 5.0)
 			cs.shape = bs
-			cs.position = Vector3(0, 1.45, 0)
-			cs.rotation.x = atan2(3.0, 3.6)
+			cs.position = Vector3(0, 1.45 - 0.3 * sin(ang), 0.3 * cos(ang))
+			cs.rotation.x = ang
 			if not is_ghost:
 				body.add_child(cs)
 			if ramp:
@@ -1296,7 +1302,14 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				n.add_child(e)
 				n.set_meta("fire", [e, l])
 		"planter":
-			_part(n, body, Vector3(2.0, 0.5, 1.2), Vector3(0, 0.25, 0), m.darkwood, is_ghost)
+			var box_c := StandardMaterial3D.new()
+			box_c.albedo_color = Color(0.5, 0.33, 0.22)
+			var planks: Material = kit_paint(box_c, 1.0)   # (a box of grained planks)
+			_part(n, body, Vector3(2.0, 0.5, 1.2), Vector3(0, 0.25, 0), planks, is_ghost)
+			for z in [-0.58, 0.58]:   # its rim
+				_part(n, null, Vector3(2.1, 0.08, 0.1), Vector3(0, 0.52, z), m.darkwood, is_ghost)
+			for x in [-0.98, 0.98]:
+				_part(n, null, Vector3(0.1, 0.08, 1.26), Vector3(x, 0.52, 0), m.darkwood, is_ghost)
 			_part(n, null, Vector3(1.8, 0.08, 1.0), Vector3(0, 0.5, 0), m.soil if m.has("soil") else m.darkwood, is_ghost)
 			if not is_ghost:
 				var crop := Node3D.new()
@@ -1521,6 +1534,8 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				ob.scale = Vector3.ONE * 2.6
 				ob.position = Vector3(0, 0, -1.0)
 				n.add_child(ob)
+				_paint_kit(alt, 2.1, 2)   # (worn stone, not the kit's white)
+				_paint_kit(ob, 2.6, 2)
 				var l := OmniLight3D.new()
 				l.light_color = Color(0.95, 0.7, 0.4)
 				l.light_energy = 1.2
@@ -1585,12 +1600,13 @@ func _glow(n: Node3D, at: Vector3, energy: float, reach: float, col := Color(1.0
 
 ## A kit model for a fitting, set on the ground at the node's origin, scaled so its height is h, with a box to bump
 ## into. Returns its bounds as set.
-func _fit_kit(n: Node3D, body: StaticBody3D, model: String, h: float, is_ghost: bool, box := true) -> AABB:
+func _fit_kit(n: Node3D, body: StaticBody3D, model: String, h: float, is_ghost: bool, box := true, paint := 0) -> AABB:
 	var inst := _kit(n, model, Vector3.ONE, Vector3.ZERO, 0.0)
 	var ab := _local_aabb(inst)
 	var sc := h / maxf(ab.size.y, 0.01)
 	inst.scale = Vector3.ONE * sc
 	inst.position = Vector3(-ab.get_center().x * sc, -ab.position.y * sc, -ab.get_center().z * sc)
+	_paint_kit(inst, sc, paint)   # (painted again at the size it now stands)
 	var sab := AABB(Vector3(-ab.size.x * sc * 0.5, 0, -ab.size.z * sc * 0.5), ab.size * sc)
 	if box and not is_ghost:
 		_part(n, body, Vector3(maxf(sab.size.x, 0.3), maxf(sab.size.y, 0.2), maxf(sab.size.z, 0.3)), Vector3(0, sab.size.y * 0.5, 0), null, false)
@@ -1602,7 +1618,7 @@ func _fitting(n: Node3D, body: StaticBody3D, k: String, is_ghost: bool) -> void:
 	var m: Dictionary = w._m
 	match k:
 		"candles":
-			var ab := _fit_kit(n, body, "is-grave/candle-multiple", 0.9, is_ghost)
+			var ab := _fit_kit(n, body, "is-grave/candle-multiple", 0.9, is_ghost, true, -1)
 			if not is_ghost:
 				_glow(n, Vector3(0, ab.size.y * 0.95, 0), 0.9, 6.0)
 		"lantern":
@@ -1654,9 +1670,9 @@ func _fitting(n: Node3D, body: StaticBody3D, k: String, is_ghost: bool) -> void:
 			_fit_kit(n, body, "is-town/fountain-round", 1.6, is_ghost)
 		"paw_stone":
 			# a smooth pale stone, a little leaning, Speeb's pawprint painted on its face in gold (art bible: never worn off)
-			var pale := StandardMaterial3D.new()
-			pale.albedo_color = Color(0.86, 0.84, 0.8)
-			pale.roughness = 0.55
+			var pale_c := StandardMaterial3D.new()
+			pale_c.albedo_color = Color(0.9, 0.88, 0.85)
+			var pale: Material = kit_paint(pale_c, 0.6, 2)   # (pale stone with grit in it, not a white egg)
 			var stone := _part(n, body, Vector3(0.9, 1.5, 0.4), Vector3(0, 0.75, 0), pale, is_ghost)
 			if stone:
 				var sm := SphereMesh.new()
@@ -1664,6 +1680,7 @@ func _fitting(n: Node3D, body: StaticBody3D, k: String, is_ghost: bool) -> void:
 				sm.height = 1.6
 				stone.mesh = sm
 				stone.scale = Vector3(0.95, 1.0, 0.42)
+				stone.rotation.z = 0.06   # (a little leaning, as the bible has it)
 			var gold := StandardMaterial3D.new()
 			gold.albedo_color = Color(0.86, 0.68, 0.3)
 			gold.metallic = 0.6
@@ -1736,8 +1753,8 @@ func _kit(n: Node3D, model: String, scale: Vector3, pos: Vector3, yaw: float, ti
 	inst.rotation.y = yaw
 	inst.position = pos
 	n.add_child(inst)
-	if model.begins_with("sv-") or model.begins_with("is-"):
-		_weather_kit(inst)
+	if tier < 2:
+		_paint_kit(inst, scale.x, 1 if model in ["sv-tent-canvas", "sv-bedroll"] else (3 if "lightpost" in model or "fire-basket" in model else 0))
 	if tier >= 2:
 		var im := _bound(tier)
 		for mi in inst.find_children("*", "MeshInstance3D", true, false):
@@ -1776,24 +1793,44 @@ func _bound(tier: int) -> Material:
 		_bound_m[tier] = im
 	return _bound_m[tier]
 
-
-## The Survival Kit is painted bright; out in the waste its wood and canvas are worn grey-brown.
-static var _worn := {}
-static func _weather_kit(inst: Node3D) -> void:
+## The kit's flat colours painted over (art bible, section 4: "a simple shape with a flat surface is a fail"),
+## each by what it is made of, from the painted kit the boats and the Lamp-Horse wear (WVessels): its timber as
+## grained planks, its iron as hammered iron, its canvas as cloth, its paint as worn paint, each in the kit's own
+## shade but pulled toward the waste's muted woods. Laid on in the piece's own space, so the grain keeps its size
+## whatever the piece is scaled to. Stone and what is neither keeps its colour, weathered.
+static var _painted := {}
+static func _paint_kit(inst: Node3D, s: float, mode := 0) -> void:
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = (mi as MeshInstance3D).mesh
 		if mesh == null:
 			continue
 		for si in mesh.get_surface_count():
+			if mode < 0:   # (left in the kit's own colours: wax, say)
+				(mi as MeshInstance3D).set_surface_override_material(si, null)
+				continue
 			var m := mesh.surface_get_material(si)
 			if not m is StandardMaterial3D:
 				continue
-			if not _worn.has(m):
-				var d := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
-				d.albedo_color = d.albedo_color * Color(0.62, 0.56, 0.5)
-				d.roughness = 0.95
-				_worn[m] = d
-			(mi as MeshInstance3D).set_surface_override_material(si, _worn[m])
+			var key := "%d|%.2f|%d" % [m.get_instance_id(), s, mode]
+			if not _painted.has(key):
+				_painted[key] = kit_paint(m as StandardMaterial3D, s, mode)
+			(mi as MeshInstance3D).set_surface_override_material(si, _painted[key])
+
+
+## What one of the kit's materials is painted as (see _paint_kit and kit_paint.gdshader).
+static func kit_paint(m: StandardMaterial3D, s: float, mode := 0) -> Material:
+	var sm := ShaderMaterial.new()
+	sm.set_shader_parameter("mode", mode)
+	sm.shader = preload("res://world/kit_paint.gdshader")
+	sm.set_shader_parameter("use_map", m.albedo_texture != null)
+	if m.albedo_texture != null:
+		sm.set_shader_parameter("colormap", m.albedo_texture)
+	sm.set_shader_parameter("base_col", m.albedo_color)
+	sm.set_shader_parameter("tile", maxf(s, 0.1))
+	for pair in [["planks", "planks"], ["iron", "iron"], ["cloth", "sailcloth"], ["paint", "painted"]]:
+		for ch in [["a", "albedo"], ["n", "normal"], ["o", "orm"]]:
+			sm.set_shader_parameter("%s_%s" % [pair[0], ch[0]], load(WVessels.TEX % [pair[1], ch[1]]))
+	return sm
 
 
 ## A wall, window or doorway of the kit: three paces wide and three high on its footing, timber or stone.
@@ -1824,10 +1861,23 @@ func _kit_wall(n: Node3D, body: StaticBody3D, k: String, tier: int, is_ghost: bo
 
 ## Furniture of the kit, set in the middle of where it is placed, with a box to bump into.
 func _kit_home(n: Node3D, body: StaticBody3D, k: String, is_ghost: bool) -> void:
-	var s: float = KIT_HOME[k][1]
-	var inst := _kit(n, KIT_HOME[k][0], Vector3.ONE * s, Vector3.ZERO, 0.0)
-	var ab := _local_aabb(inst)
-	inst.position = Vector3(-ab.get_center().x, -ab.position.y, -ab.get_center().z)
+	var ab: AABB
+	if FURNISHED.has(k) and Game.town_art:
+		# The towns' own painted furniture (WFurniture), as their homes and inns are furnished
+		var f := WFurniture.make(FURNISHED[k], 0)
+		var fb: StaticBody3D = f.get_meta("body")
+		f.remove_child(fb)
+		fb.free()
+		for l in f.find_children("*", "OmniLight3D", true, false):
+			l.free()   # (the piece lights itself below, as the kit's did)
+		n.add_child(f)
+		ab = _local_aabb(f)
+		f.position = Vector3(-ab.get_center().x, -ab.position.y, -ab.get_center().z)
+	else:
+		var s: float = KIT_HOME[k][1]
+		var inst := _kit(n, KIT_HOME[k][0], Vector3.ONE * s, Vector3.ZERO, 0.0)
+		ab = _local_aabb(inst)
+		inst.position = Vector3(-ab.get_center().x, -ab.position.y, -ab.get_center().z)
 	if not is_ghost:
 		# A rug's box stays flat: a ledge a hand high in the middle of a floor stops a pilgrim dead
 		var tall := 0.02 if k == "rug" else maxf(ab.size.y, 0.12)

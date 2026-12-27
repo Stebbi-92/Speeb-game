@@ -6228,6 +6228,26 @@ func debug_packfit() -> void:
 	get_tree().quit()
 
 
+## Testing aid: every slot of the Wear tab, weave not yet open and wards on, stays inside the screen's width.
+func debug_wearfit() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	ui.debug_bench = true
+	var vp := get_viewport().get_visible_rect().size
+	var out: Array = []
+	for sl in WArms.WEAR_SLOTS:
+		ui.close_all()
+		ui._wslot = sl[0]
+		ui.open_inventory("wear")
+		for i in 3:
+			await get_tree().process_frame
+		var r: Rect2 = ui._frame.get_global_rect()
+		if r.position.x < -1.0 or r.end.x > vp.x + 1.0:
+			out.append("%s:%d" % [sl[0], roundi(r.size.x)])
+	print("WEARFIT slots=%d over=%d %s" % [WArms.WEAR_SLOTS.size(), out.size(), out])
+	get_tree().quit()
+
+
 ## Testing aid: a picked-clean node far off comes back a share at a time; one beside you does not.
 func debug_regrow() -> void:
 	while not ready_world:
@@ -6428,12 +6448,28 @@ func debug_carry() -> void:
 		player.relics._unhandled_input(ev)
 		wp._switch = 0.0
 		keys.append(wp.gun())
+	# The wheel steps through every cell of the bar, the second long gun, side arm and blade too
+	var rl = player.relics
+	var ev1 := InputEventAction.new()
+	ev1.action = "slot_1"
+	ev1.pressed = true
+	rl._unhandled_input(ev1)
+	wp._switch = 0.0
+	var wheel := []
+	for i in 9:
+		rl.waste_wheel(1)
+		wp._switch = 0.0
+		wheel.append(rl._waste_index())
+	rl.waste_wheel(-1)
+	wp._switch = 0.0
+	var back: int = rl._waste_index()
 	ui._carry("machine_gun", "primary")
 	var traded: bool = arms.primary == "machine_gun" and arms.primary2 == "sniper"
 	var kept: bool = WArms.clean(arms.duplicate(true)).primary2 == "sniper"
 	WArms.put_away(arms, "sniper")
 	rearm()
 	print("CARRY road=%s town=%s three=%s keys=%s traded=%s kept=%s down=%d" % [road, town, three, ",".join(keys), traded, kept, wp.guns.size()])
+	print("CARRY wheel=%s back=%d" % [",".join(wheel.map(func(x): return str(x))), back])
 	get_tree().quit()
 
 
@@ -25034,4 +25070,82 @@ func debug_landhours() -> void:
 	again.clear_for_pieces(fake)
 	var spared: bool = again.cleared >= 1 and not again.inside(again.stones[0].at + Vector3(0, 1, 0))
 	print("LANDHOURS own_dawn=%s red_dusk=%s green_dawn=%s mist=%s thick=%s g_dusk=%s g_night=%s g_dawn=%s g_land=%s painted=%s mossy=%d stones=%d in_dunes=%s clear=%s same=%s solid=%s spared=%s" % [own_dawn, red_dusk, green_dawn, mist, thick, g_dusk, g_night, g_dawn, g_land, painted, mossy, n, in_dunes, clear, same, solid, spared])
+	get_tree().quit()
+
+
+## Built stairs walk up from the ground: the player walks into their foot and climbs, no jump wanted.
+func debug_stairwalk() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	await get_tree().create_timer(1.0).timeout
+	var c := player.global_position
+	var fwd := -player.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var at := c + fwd * 4.5
+	at.y = terrain.height_at(at.x, at.z)
+	inv.add("wood", 30)
+	builder._rq_build(1, "stairs", at, player.yaw)
+	await get_tree().create_timer(0.5).timeout
+	var y0 := player.global_position.y
+	var top := y0
+	Input.action_press("move_forward")
+	for i in 240:
+		await get_tree().physics_frame
+		top = maxf(top, player.global_position.y)
+	Input.action_release("move_forward")
+	var climbed := top - y0
+	print("STAIRWALK climbed=%.2f up=%s" % [climbed, climbed > 2.0])
+
+
+## Testing aid: how the Unlit and the Hearthless hold their guns, and when a hurt man crawls (Stefan, 27 December:
+## the gunmen held their guns oddly and crawled as if hurt when they were not). Every one holds what he carries in
+## his right hand, on his right side (a form faces +z, so its right is -x), the gun in reach of both hands; one
+## aiming has the butt at his shoulder, not sunk in his chest; the Hearthless are posed as people, not as stalkers.
+## A man lamed in both legs limps; only one whose legs bear nothing crawls.
+func debug_holds() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	var wrong := []
+	var n := 0
+	for k in ["unlit_gun", "unlit_mark", "hl_rifle", "hl_pistol", "hl_shot", "hl_knife", "unlit_blade"]:
+		var e = _spawn_one(k, player.global_position + Vector3(0, 0, -12), 0.0, 1.0, true)
+		if e == null or e._fb == null or e._fb.form == null:
+			wrong.append("%s no form" % k)
+			continue
+		e.set_physics_process(false)
+		var f: SculptForm = e._fb.form
+		var gi: int = f._d.names.find("gun")
+		for g in ["stand", "walk", "aim"]:
+			f.aiming = g == "aim"
+			f.pace = 1.2 if g == "walk" else 0.0
+			for i in 3:
+				f.tick(1.0 / 30.0)
+			var gun: Transform3D = f._glob[gi]
+			var at := gun.origin
+			var reach := []
+			for arm in 2:
+				reach.append(f.global_transform.affine_inverse() * f.hand_at(arm))
+			n += 1
+			if at.x > 0.0:
+				wrong.append("%s/%s held at its left x=%.2f" % [k, g, at.x])
+			if (reach[0] as Vector3).distance_to(at) > 0.3:
+				wrong.append("%s/%s right hand off its grip %.2f" % [k, g, (reach[0] as Vector3).distance_to(at)])
+			if g == "aim" and k in ["unlit_gun", "hl_rifle"]:
+				var butt: Vector3 = gun * Vector3(0, -.04, -.33)
+				if butt.z < 0.06 or absf(butt.y - 1.42) > 0.08:
+					wrong.append("%s butt not at the shoulder %s" % [k, butt])
+		e.queue_free()
+	var b := Anatomy.Body.new("unlit_gun")
+	b.legs = 2
+	var leg := func(i: int) -> bool: return i < 2
+	b.limbs = {0: Anatomy.LIMB_LAMED * 1.5, 1: Anatomy.LIMB_LAMED * 1.5}
+	var lamed: Array = b.pose(leg)
+	b.limbs = {0: Anatomy.LIMB_GONE, 1: Anatomy.LIMB_GONE}
+	var gone: Array = b.pose(leg)
+	print("HOLDS poses=%d wrong=%s" % [n, wrong])
+	print("HOLDS lamed_limps=%s gone_crawls=%s" % [float(lamed[1]) == 0.0 and float(lamed[0]) > 0.0, float(gone[1]) == 1.0])
 	get_tree().quit()
