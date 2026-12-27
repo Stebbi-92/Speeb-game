@@ -4,6 +4,8 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 
 ## Next version
 
+- **Nothing rises in your base:** no foe rises within 40 paces of a campfire, lit or not, or within 15 of anything you have built, whatever calls it up: the night, a raid, a ruin's guards or a band of the Hearthless. Before, a bare or unlit fire kept only a few paces, so the night's walkers and a ruin's guards could rise in a base while you were out. What would rise there now rises past the base's edge, and the night's walkers can still walk in.
+- **Nothing rises on top of you:** out in the waste no foe rises within 25 paces of anyone, whatever calls it up; it rises further out, where it is seen coming. A ruin's guards now wake when you come within 85 paces (it was 55), so they are up and waiting before you are among them. Before, a ruin's guards could rise a dozen paces off.
 - **Base pieces painted:** what you build no longer wears the kit's flat toy colours. Its timber is grained planks, its iron hammered iron, a tent and bedroll are canvas, paint is worn, and stone stays grey. The home pieces (bed, table, chair, shelf, stove, rug, standing lamp) are the towns' own painted furniture. The lamppost is iron and the shrine worn stone.
 - **Built stairs walk up from the ground:** no jump is needed to get on them any more; their slope now rises out of the ground instead of ending a hand above it.
 - **More base pieces polished:** the planter box is planks with a rim, the candles are wax, the brazier's basket is iron and the paw stone is pale stone with grit.

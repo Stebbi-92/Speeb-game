@@ -10571,8 +10571,8 @@ func debug_isles2() -> void:
 	player.health = player.max_health
 	player.place(fp + Vector3(0, 1, 0), 0.0)
 	await get_tree().create_timer(0.3).timeout
-	var mg = _spawn_near("mire_grabber", fp, 8.0, 14.0, true)
-	var bl = _spawn_near("bog_light", fp, 10.0, 16.0, true)
+	var mg = _spawn_near("mire_grabber", fp, 8.0, 14.0, true, false, 0.0)   # (close by on purpose: how it fights, not how it rises)
+	var bl = _spawn_near("bog_light", fp, 10.0, 16.0, true, false, 0.0)
 	await get_tree().create_timer(0.3).timeout
 	var on_fen: bool = mg != null and bl != null and str(terrain.isle_at(mg.global_position.x, mg.global_position.z, 1.3).get("key", "")) == "fen"
 	var under: bool = mg != null and mg.hidden
@@ -20922,6 +20922,85 @@ func debug_builtground() -> void:
 	await get_tree().process_frame
 	var back: bool = nd.node.visible and not woodcut.cleared(tk, ti)
 	print("BUILTGROUND node_gone=%s tree_gone=%s rose=%d on_floor=%d back=%s" % [node_gone, tree_gone, rose, on_floor, back])
+	get_tree().quit()
+
+
+## A pilgrim's base (0.50): nothing rises within 40 paces of a campfire (lit or not) or 15 of anything built, even
+## when called up "anywhere" (a raid, a ruin's guard); it rises past the edge. Away from the base, rises are untouched.
+## And nothing rises within RISE_CLEAR of a pilgrim, out in the open either.
+func debug_basespawn() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var me: Vector3 = player.global_position
+	var fire_at := me + Vector3(60, 0, 0)
+	fire_at.y = terrain.height_at(fire_at.x, fire_at.z)
+	var wall_at := fire_at + Vector3(0, 0, 50)
+	wall_at.y = terrain.height_at(wall_at.x, wall_at.z)
+	var made: Array = []
+	for pr in [["campfire", fire_at], ["wall", wall_at]]:
+		var pid: int = piece_next
+		builder._w_piece(pid, pr[0], pr[1], 0.0, 300.0, "camp")
+		made.append(pid)
+	await get_tree().process_frame
+	var lit_now := burning(made[0])
+	var flat := func(a: Vector3, b: Vector3) -> float: return Vector2(a.x - b.x, a.z - b.z).length()
+	var rose := 0
+	var inside := 0
+	var anywhere_inside := 0
+	for k in 40:
+		var roster: Array = forms_at(fire_at)
+		# Half asked for in the base itself, as a raid or a ruin's guard would; half from a night's walkers' side
+		var c: Vector3 = fire_at if k % 2 == 0 else wall_at
+		var e = _spawn_one(roster[k % roster.size()], c, 0.0, 20.0, true)
+		if e:
+			rose += 1
+			var p: Vector3 = e.global_position
+			if flat.call(p, fire_at) < BASE_SAFE - 1.0 or flat.call(p, wall_at) < BASE_GROUND - 1.0:
+				inside += 1
+				if k % 2 == 0:
+					anywhere_inside += 1
+			e.queue_free()
+	# Far from any base, a rise is where it was asked for
+	var far := me + Vector3(-200, 0, -200)
+	var near_ok := 0
+	var tried := 0
+	for k in 10:
+		var e = _spawn_one(forms_at(far)[0], far, 0.0, 10.0, true)
+		if e:
+			tried += 1
+			if flat.call(e.global_position, far) < 11.0 + 3.0 * WBuilder.GRID:
+				near_ok += 1
+			e.queue_free()
+	# Nor right by a pilgrim out in the open (a ruin's guard, a band on the road): it rises out where it is seen coming
+	var by_me := 0
+	var close := 0
+	for k in 20:
+		var e = _spawn_one(forms_at(far)[0], player.global_position, 0.0, 10.0, true)
+		if e:
+			by_me += 1
+			if flat.call(e.global_position, player.global_position) < RISE_CLEAR - 0.5:
+				close += 1
+			e.queue_free()
+	# Its cost: a sprawling base of many pieces is mapped once, after a piece goes up or comes down
+	for i in 300:
+		var pid: int = piece_next
+		var q := fire_at + Vector3((i % 20) * WBuilder.GRID, 0, -10.0 - floorf(i / 20.0) * WBuilder.GRID)
+		builder._w_piece(pid, "floor" if i % 3 else "wall", q, 0.0, 300.0, "camp")
+		made.append(pid)
+	var t0 := Time.get_ticks_usec()
+	base_cells()
+	var map_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	var t1 := Time.get_ticks_usec()
+	for i in 1000:
+		in_base(fire_at + Vector3(randf_range(-80, 80), 0, randf_range(-80, 80)))
+	var looks_ms := float(Time.get_ticks_usec() - t1) / 1000.0
+	for pid in made:
+		builder._w_piece_gone(pid)
+	await get_tree().process_frame
+	var gone := not in_base(fire_at)
+	print("BASESPAWN lit=%s rose=%d inside=%d anywhere_inside=%d far=%d/%d map_ms=%.1f looks_ms=%.2f gone=%s" % [lit_now, rose, inside, anywhere_inside, near_ok, tried, map_ms, looks_ms, gone])
+	print("BASESPAWN by_me=%d close=%d" % [by_me, close])
 	get_tree().quit()
 
 
