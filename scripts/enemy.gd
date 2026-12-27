@@ -4907,6 +4907,7 @@ class Bolt extends Area3D:
 	const SPEAR_FALL := 9.81 ## a thrown spear falls as anything thrown does
 	const TAR_HOLD := 3.0    ## seconds a gob of tar holds the feet
 	var look := ""   ## "" a spat bolt; "round" a gunman's round: a quick bright streak you can step out of
+	var gun := ""    ## (a round) whose gun it left, for the weave it may meet (Level.round_gun)
 	static var _round_mesh: CapsuleMesh
 	static var _goo := {}   ## look -> [mesh, material], for tar and bile
 	static var _round_mat: StandardMaterial3D
@@ -5057,7 +5058,9 @@ class Bolt extends Area3D:
 		if b is Player and (b as Player).dodge_t > 0.0:
 			return
 		if b is Player and not level.sheltered(b.global_position):
+			level.round_gun = gun
 			level.damage_player(damage * level.foe_harm(), global_position - velocity.normalized() * 2.0, "fire" if look in ["tar", "bile"] else ("blade" if look in ["spear", "arrow"] else "shot"))
+			level.round_gun = ""
 			if look == "tar" and b == level.player:
 				(b as Player).tar_t = TAR_HOLD
 				if level.hud:
@@ -5805,6 +5808,7 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 			var pb := Bolt.new()
 			pb.level = level
 			pb.look = "round"
+			pb.gun = str(spec.get("gun", "shotgun"))
 			pb.damage = float(spec.bite)
 			pb.life = 0.9
 			pb.velocity = (sp - from).normalized() * 55.0
@@ -5820,6 +5824,7 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 	var b := Bolt.new()
 	b.level = level
 	b.look = "round"
+	b.gun = str(spec.get("gun", "sniper" if marks else "lmg"))
 	b.damage = float(spec.bite)
 	b.life = 3.0
 	b.velocity = (at - from).normalized() * speed

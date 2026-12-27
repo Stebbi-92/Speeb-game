@@ -2832,6 +2832,7 @@ func _draw_wear() -> void:
 			continue
 		if it.has("needs") and not w.flags.has(it.needs) and w.inv.count(id) <= 0 and str(a.wear.get(it.slot, "")) != id:
 			continue   # taught by a lost book not yet found
+		var dark: bool = it.has("lit") and w.lit.size() < int(it.lit) and w.inv.count(id) <= 0 and str(a.wear.get(it.slot, "")) != id
 		found += 1
 		var sub := _wear_sub(it)
 		var told := made_from(str(it.get("text", "")), _acost(it.cost))
@@ -2839,9 +2840,13 @@ func _draw_wear() -> void:
 			grid.add_child(_card(id, it.name, "Worn" + sub, GOLD, {}, "Take off", func(): _unwear(it.slot), true, true, func(): pass, told))
 		elif w.inv.count(id) > 0:
 			grid.add_child(_card(id, it.name, "In your pack" + sub, PALE, {}, "Wear", func(): _wear(id), true, false, func(): pass, told))
+		elif dark:
+			# (weave: made once the beacons are lit so far; until then only taken from the dead)
+			grid.add_child(_card(id, it.name, "Opens with the %s beacon, or take one from the dead" % ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth"][clampi(int(it.lit) - 1, 0, 8)] + sub, Color(DIM, 0.6), {}, "Make", func(): pass, false, false, func(): pass, str(it.get("text", ""))))
 		else:
 			var c: Dictionary = _acost(it.cost)
-			grid.add_child(_card(id, it.name, "Not made" + sub, Color(DIM, 0.8), c, "Make", func(): _arms_pay(it.cost, func(): w.give([[id, 1]])), bench and w.stock_has_all(c), false, func(): pass, str(it.get("text", ""))))
+			var here: bool = at_armoury() if it.get("armoury", false) else bench
+			grid.add_child(_card(id, it.name, ("Not made" if here or not it.get("armoury", false) else "Not made: make it at an armoury") + sub, Color(DIM, 0.8), c, "Make", func(): _arms_pay(it.cost, func(): w.give([[id, 1]])), here and w.stock_has_all(c), false, func(): pass, str(it.get("text", ""))))
 	if found == 0 and q != "":
 		_no_match(grid)
 
@@ -2863,6 +2868,11 @@ func _wear_sub(it: Dictionary) -> String:
 		bits.append("guard %d%%" % int(round(float(it.guard) * 100.0)))
 	if it.has("ward"):
 		bits.append("ward")
+	match str(it.get("weave", "")):
+		"vest", "helmet":
+			bits.append("stops pistol rounds")
+		"plated":
+			bits.append("stops rifle rounds on the plates")
 	if it.has("ears"):
 		bits.append("hearing %d%%" % int(round(float(it.ears.protect) * 100.0)))
 	if float(it.get("warm", 0.0)) >= 1.0:

@@ -24441,6 +24441,67 @@ func debug_looks() -> void:
 	get_tree().quit()
 
 
+## Armour for the pilgrim (the roadmap's "more armour for the player"): a weave vest stops most pistol rounds and
+## not rifle rounds; a plated vest stops rifle rounds on its plates; weave does little against what it does not
+## cover; iron on the limbs takes some limb blows; the weave helmet stops pistol rounds at the crown; each armour has
+## a look of its own on the figure; weave is made only once the beacons say, and dead Hearthless leave some.
+func debug_player_armour() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	var mean := func(wear: Dictionary, head: bool, how: String, gun: String) -> float:
+		var sum := 0.0
+		for i in 400:
+			var a := {"wear": wear}
+			sum += float(WArms.plate_take(a, 10.0, head, how, gun, (i + 0.5) / 400.0)[0]) / 10.0
+		return sum / 400.0
+	var vest_pistol: float = mean.call({"body": "weave_vest"}, false, "shot", "pistol")
+	var vest_rifle: float = mean.call({"body": "weave_vest"}, false, "shot", "carbine")
+	var plated_rifle: float = mean.call({"body": "plated_vest"}, false, "shot", "carbine")
+	var helm_pistol: float = mean.call({"head": "weave_helmet"}, true, "shot", "pistol")
+	var vest_bite: float = mean.call({"body": "weave_vest"}, false, "", "")
+	var iron_bite: float = mean.call({"body": "scrap_plate"}, false, "", "")
+	var limbs: float = mean.call({"hands": "vambraces", "feet": "greaves"}, false, "", "")
+	# the weave wears through: thirty pistol rounds and the vest is spent
+	var a := {"wear": {"body": "weave_vest"}}
+	for i in 60:
+		WArms.plate_take(a, 10.0, false, "shot", "pistol", 0.01)
+	var spent := WArms.plate_left(a, "body") <= 0.0
+	# each armour its own look on the figure
+	Figure.no_join = true
+	var counts := {}
+	for l in [{}, {"armour": 1}, {"armour": 2}, {"armour": 3}, {"armour": 4}, {"armour": 5}, {"armour": 6}, {"armour": 7}, {"helm": 1}, {"hands": 2}, {"shins": 1}]:
+		var f := Figure.new().setup(l)
+		add_child(f)
+		counts[str(l)] = f.find_children("*", "MeshInstance3D", true, false).size()
+		f.queue_free()
+	Figure.no_join = false
+	var plain: int = counts[str({})]
+	var each := true
+	for k in counts:
+		if k != str({}) and int(counts[k]) <= plain:
+			each = false
+	var looks := {}
+	for id in WArms.WEAR:
+		var it: Dictionary = WArms.WEAR[id]
+		if it.has("plate") and it.slot == "body":
+			looks[str(it.get("look", {}))] = true
+	var own_looks := looks.size() == 7   # (bone, scrap, salt, obsidian, far, weave, plated: and none share)
+	var gated: bool = int(WArms.WEAR.weave_vest.get("lit", 0)) == 3 and int(WArms.WEAR.plated_vest.get("lit", 0)) == 5
+	# the dead leave some
+	var e = _spawn_one("hl_rifle", player.global_position + Vector3(0, 0, -12), 0.2, 0.5, true)
+	var d0 := weave_drops
+	for i in 300:
+		_weave_drop(e)
+	var dropped := weave_drops - d0
+	print("PARMOUR vest_pistol=%.2f vest_rifle=%.2f plated_rifle=%.2f helm_pistol=%.2f vest_bite=%.2f iron_bite=%.2f limbs=%.2f spent=%s each=%s own_looks=%d gated=%s dropped=%d" % [
+		vest_pistol, vest_rifle, plated_rifle, helm_pistol, vest_bite, iron_bite, limbs, spent, each, looks.size(), gated, dropped])
+	print("PARMOUR right=%s" % [vest_pistol < 0.5 and vest_rifle > 0.85 and plated_rifle < 0.6 and helm_pistol < 0.6 and vest_bite < 0.9 and limbs < 0.95 and limbs > 0.6
+		and spent and each and own_looks and gated and dropped > 20 and dropped < 130])
+	get_tree().quit()
+
+
 func debug_hearthless() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout

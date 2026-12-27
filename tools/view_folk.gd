@@ -31,6 +31,16 @@ func _ready() -> void:
 		looks = [Figure.named("maud", "cinderwick"), Figure.named("tobin", "cinderwick"), Figure.named("wren", "cinderwick"),
 			Figure.townsman(11, "cinderwick"), Figure.townsman(222, "cinderwick"), Figure.townsman(3333, "cinderwick"),
 			Figure.townsman(44444, "cinderwick"), Figure.townsman(5555, "cinderwick")]
+	if OS.get_environment("FOLK") == "armour":
+		# (the armours a pilgrim may wear, each over the same pilgrim: WArms.WEAR "look")
+		looks = []
+		var worn := [{}, {"armour": 1}, {"armour": 2, "hands": 2}, {"armour": 3, "shins": 1}, {"armour": 4}, {"armour": 5},
+			{"armour": 6, "head": 0, "helm": 1}, {"armour": 7, "head": 0, "helm": 1, "hands": 2, "shins": 1}]
+		for wl in worn:
+			var l := Figure.seeded(5, 5)
+			l.head = 0
+			l.merge(wl, true)
+			looks.append(l)
 	for i in looks.size():
 		var f := Figure.new().setup(looks[i])
 		f.arms_forward = false

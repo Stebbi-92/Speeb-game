@@ -9925,6 +9925,7 @@ func on_enemy_slain(e: LesserSpeeb) -> void:
 	if not squadmates().is_empty():
 		shared("_w_squad_kill", [Net.me(), "kill_elite" if e.kind in ["elite", "saucer"] else "kill", e.global_position])
 	_ammo_drop(e)
+	_weave_drop(e)
 	if randf() < (0.5 if e.kind in ["elite", "saucer"] else 0.12) + skills.drop_bonus():
 		var drop: Array = Items.roll("corpse", 2 if e.kind in ["elite", "saucer"] else 1, _gen)
 		if e.kind in ["elite", "saucer"] and _gen.randf() < 0.3:
@@ -9943,6 +9944,25 @@ func on_enemy_slain(e: LesserSpeeb) -> void:
 const AMMO_DROP := 0.45
 const AMMO_DROP_N := {"shells": [2, 5], "rounds": [4, 10], "rifle": [5, 12], "rockets": [1, 1], "fuel": [10, 20]}
 var ammo_drops := 0   ## (for the tests)
+
+const WEAVE_DROP_VEST := 0.125
+const WEAVE_DROP_HELMET := 0.17
+var weave_drops := 0   ## (testing aid) how many weave pieces dead Hearthless have left
+
+## A dead Hearthless's weave, now and then whole enough to wear (bible: "helmets taken from the dead"): a vest
+## from one in eight who wore one and still had it whole, a helmet from one in six.
+func _weave_drop(e: LesserSpeeb) -> void:
+	if not e.kind in LesserSpeeb.HEARTHLESS:
+		return
+	var got: Array = []
+	if e.vest > 0.0 and randf() < WEAVE_DROP_VEST:
+		got.append(["weave_vest", 1])
+	if e.helmet > 0.0 and randf() < WEAVE_DROP_HELMET:
+		got.append(["weave_helmet", 1])
+	weave_drops += got.size()
+	if not got.is_empty():
+		shared("_rq_satchel", [Net.me(), e.global_position, got, false])
+
 
 func _ammo_drop(e: LesserSpeeb) -> void:
 	if randf() >= AMMO_DROP * (1.0 + (1.0 if e.has_meta("champion") else 0.0)):
@@ -10608,10 +10628,10 @@ func damage_player(amount: float, from: Vector3, how := "") -> void:
 			cat._call = false
 		amount *= 0.5
 	# Plate worn on the body (or the helm, now and then) soaks part of the blow and wears down
-	var pt := WArms.plate_take(arms, amount, randf() < 0.25) if not lethal else [amount, false]
+	var pt := WArms.plate_take(arms, amount, randf() < 0.25, how, round_gun) if not lethal else [amount, false, ""]
 	if pt[0] < amount:
 		amount = pt[0]
-		sfx("hit_metal", -10)
+		sfx("gs_hit_armour_s" if str(pt[2]) == "weave" else "hit_metal", -10)
 		_armour_hud()
 		if pt[1]:
 			hud.say("Your armour has broken. Mend it at a workbench.", 4.0)
@@ -10706,7 +10726,7 @@ func _w_treat_ok(item: String) -> void:
 func _armour_hud() -> void:
 	var have := 0.0
 	var whole := 0.0
-	for slot in ["head", "body"]:
+	for slot in ["head", "body", "hands", "feet"]:
 		var left := WArms.plate_left(arms, slot)
 		if left >= 0.0:
 			have += left
