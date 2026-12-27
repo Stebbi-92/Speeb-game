@@ -632,6 +632,8 @@ static func unlit_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, ad
 			rot["head"] = Vector3(.25, 0, 0)
 	if d.get("head_up", false):
 		rot["head"] = Vector3(.06 if g != "run" else .02, (rot.get("head", Vector3.ZERO) as Vector3).y, 0)   # he looks at you
+	var rot0 := rot.duplicate()
+	var add0 := add.duplicate()
 	var gun := Transform3D()
 	match ("stow" if stow else wb):
 		"stow":
@@ -664,17 +666,19 @@ static func unlit_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, ad
 			match g:
 				"aim", "strike":
 					# to the shoulder, cheek down to the stock; a shot kicks it up and back
+					# (the butt in the pocket of the shoulder, not sunk in the chest; the trunk turned side-on so the
+					# far hand reaches the fore-end; the head bent over to the stock)
 					var kick := (sin(minf(ph_ / .25, 1.0) * PI) if g == "strike" else 0.0)
-					gun = _at(Vector3(.1, 1.39 + .02 * kick, .27 - .05 * kick), Vector3(-.25 * kick, -.04, 0))
-					rot["spine"] = Vector3(.04, .28, 0)
-					rot["chest"] = Vector3(0, -.2, 0)
-					rot["head"] = Vector3(.25, -.12, -.12)
+					gun = _at(Vector3(.07, 1.46 + .02 * kick, .4 - .05 * kick), Vector3(-.25 * kick, 0, 0))
+					rot["spine"] = Vector3(.04, .3, 0)
+					rot["chest"] = Vector3(0, .05, 0)
+					rot["head"] = Vector3(.15, -.05, -.22)
 				"run":
 					gun = _at(Vector3(.0, 1.2, .2), Vector3(-.5, -1.25, .3))   # across the chest
 				_:
 					gun = _at(Vector3(.12, 1.06 + .01 * sin(a * 2.0), .24), Vector3(.55, -.35, 0))   # at the low ready
 			hands.append([1, Vector3(0, -.035, 0), Vector3(1, -.6, -.4), true])
-			hands.append([0, Vector3(0, -.03, .28 if wb == "rifle" else .34), Vector3(-1, -.8, 0), true])
+			hands.append([0, Vector3(0, -.03, (.2 if wb == "rifle" else .26) if g in ["aim", "strike"] else (.28 if wb == "rifle" else .34)), Vector3(-1, -.8, 0), true])
 		"bow":
 			match g:
 				"aim", "strike":
@@ -791,8 +795,30 @@ static func unlit_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, ad
 	# the free swing of an empty hand
 	if not two and g in ["stand", "aim"] and hands.size() < 2:
 		hands.append([0, Vector3(-.24, .9, .05), Vector3(-1, 0, -.5), false])
-	add["@gun"] = gun
+	_right_handed(rot, add, rot0, add0, hands, gun)
 	return []
+
+
+## The holds above were made with what is held on the +x side, the bones named R. But a form faces +z, so +x is
+## its left: every Unlit and Hearthless held his gun and blade left-handed, the rifle at the left shoulder
+## (Stefan, 27 December: "they hold their guns strangely"). Mirrored here, across the body's middle, so what is
+## held is in the right hand: the hold and the turns of the trunk it asked for (not the gait's own sway, which
+## keeps time with the legs), each hand on its own side's arm.
+static func _right_handed(rot: Dictionary, add: Dictionary, rot0: Dictionary, add0: Dictionary, hands: Array, gun: Transform3D) -> void:
+	for k in rot:
+		if not rot0.has(k) or rot0[k] != rot[k]:
+			var v: Vector3 = rot[k]
+			rot[k] = Vector3(v.x, -v.y, -v.z)
+	for k in add:
+		if not add0.has(k) or add0[k] != add[k]:
+			var v: Vector3 = add[k]
+			add[k] = Vector3(-v.x, v.y, v.z)
+	var m := Basis.from_scale(Vector3(-1, 1, 1))
+	add["@gun"] = Transform3D(m * gun.basis * m, Vector3(-gun.origin.x, gun.origin.y, gun.origin.z))
+	for h in hands:
+		h[0] = 1 - int(h[0])
+		h[1] = Vector3(-h[1].x, h[1].y, h[1].z)   # (on the gun, in its own space: the mirrored gun's own mirror)
+		h[2] = Vector3(-h[2].x, h[2].y, h[2].z)
 
 
 # ---------------------------------------------------------------- the Hollowed

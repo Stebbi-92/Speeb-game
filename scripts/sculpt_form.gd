@@ -1450,7 +1450,7 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 		_ when SculptBeast.CATS.has(d.key): feet = SculptBeast.cat_pose(d, ph_, g, rot, add)
 		_ when SculptGreat.has(d.key): feet = SculptGreat.pose(d, ph_, g, rot, add, hands)
 		"mite": feet = mite_pose(ph_, g, rot, add)
-		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil", "utunnel", "ucoat": feet = SculptFolk.unlit_pose(d, ph_, g, rot, add, hands)
+		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil", "utunnel", "ucoat", "xrifle", "xpistol", "xshot", "xknife", "xspear", "xbow": feet = SculptFolk.unlit_pose(d, ph_, g, rot, add, hands)
 		"hhollow", "hdrowned", "hcolossus": feet = SculptFolk.dead_pose(d, ph_, g, rot, add, hands)
 		"sbones", "srifle": feet = SculptFolk.bones_pose(d, ph_, g, rot, add, hands)
 		_: feet = stalker_pose(ph_, g, rot, add)
