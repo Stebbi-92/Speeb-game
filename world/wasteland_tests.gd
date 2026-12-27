@@ -24992,3 +24992,30 @@ func debug_landhours() -> void:
 	var spared: bool = again.cleared >= 1 and not again.inside(again.stones[0].at + Vector3(0, 1, 0))
 	print("LANDHOURS own_dawn=%s red_dusk=%s green_dawn=%s mist=%s thick=%s g_dusk=%s g_night=%s g_dawn=%s g_land=%s painted=%s mossy=%d stones=%d in_dunes=%s clear=%s same=%s solid=%s spared=%s" % [own_dawn, red_dusk, green_dawn, mist, thick, g_dusk, g_night, g_dawn, g_land, painted, mossy, n, in_dunes, clear, same, solid, spared])
 	get_tree().quit()
+
+
+## Built stairs walk up from the ground: the player walks into their foot and climbs, no jump wanted.
+func debug_stairwalk() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	await get_tree().create_timer(1.0).timeout
+	var c := player.global_position
+	var fwd := -player.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var at := c + fwd * 4.5
+	at.y = terrain.height_at(at.x, at.z)
+	inv.add("wood", 30)
+	builder._rq_build(1, "stairs", at, player.yaw)
+	await get_tree().create_timer(0.5).timeout
+	var y0 := player.global_position.y
+	var top := y0
+	Input.action_press("move_forward")
+	for i in 240:
+		await get_tree().physics_frame
+		top = maxf(top, player.global_position.y)
+	Input.action_release("move_forward")
+	var climbed := top - y0
+	print("STAIRWALK climbed=%.2f up=%s" % [climbed, climbed > 2.0])
+	get_tree().quit()
