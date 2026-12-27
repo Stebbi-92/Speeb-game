@@ -31,6 +31,13 @@ const LOOK := {
 	# the man in the coat: a long coat that is never warm, a broad hat, a smoke, a sawn-off shotgun under the coat
 	"ucoat": [Color(.3, .28, .27), "shotgun", 1.0, {"hem": .3, "emblem": false, "head": "coat", "warn": Color("ffb070"), "stow_far": true}],
 	"uvigil": [Color(.7, .74, .78), "lantern", .95, {"hem": .1, "emblem": false, "belt": false, "warn": Color(.62, .8, 1.0), "ghost": true, "float": true}],
+	# the Hearthless (bible, Peoples and factions): as road raiders, but grey, with no band colour, a town badge torn off
+	"xrifle": [Color(.66, .66, .64), "rifle", 1.0, {"hem": .82, "emblem": false, "head": "helmet", "vest": true, "badge": true}],
+	"xpistol": [Color(.58, .58, .57), "pistol", .96, {"hem": .86, "emblem": false, "head": "bare", "vest": true, "badge": true}],
+	"xshot": [Color(.52, .53, .52), "shotgun", 1.06, {"hem": .8, "emblem": false, "head": "helmet", "vest": true, "badge": true}],
+	"xbow": [Color(.6, .6, .58), "bow", .95, {"hem": .86, "emblem": false, "head": "bare", "vest": true, "badge": true, "quiver": true}],
+	"xknife": [Color(.62, .6, .58), "knife", .94, {"hem": .86, "emblem": false, "head": "bare", "badge": true}],
+	"xspear": [Color(.6, .6, .56), "spear", 1.0, {"hem": .84, "emblem": false, "head": "bare", "badge": true}],
 	"uknight": [Color(.55, .2, .16), "great", 1.22, {"hem": .5, "emblem": false, "head": "helm", "plate": true, "size": 1.2, "warn": Color("e2402a"), "heat": .6}],
 }
 
@@ -143,6 +150,31 @@ static func unlit(k: String) -> Dictionary:
 		cap.call("head", Vector3(0, 1.7, .015), Vector3(0, 1.76, .01), .09, .078, 10, true)   # the crown
 		cap.call("head", Vector3(0, 1.772, .01), Vector3(0, 1.772, .01), .072, .06, 10, true)   # pinched
 		cap.call("head", Vector3(0, 1.712, .015), Vector3(0, 1.716, .015), .093, .093, 4, true)   # the band
+	elif hd in ["bare", "helmet"]:
+		# the Hearthless: a bare head, the hair matted and cut with a knife, a face burnt by the road, unshaven, a
+		# rag knotted at the throat; some wear a helmet taken from the dead, open over the face
+		cap.call("neck", Vector3(0, 1.48, 0), Vector3(0, 1.56, .02), .056, .052, 11)
+		cap.call("chest", Vector3(0, 1.47, .02), Vector3(0, 1.5, .05), .075, .06, 9)   # the rag at the throat
+		cap.call("head", Vector3(0, 1.6, .025), Vector3(0, 1.665, .005), .084, .082, 11)   # the head
+		cap.call("head", Vector3(0, 1.55, .045), Vector3(0, 1.57, .07), .056, .046, 11)   # the jaw, unshaven
+		cap.call("head", Vector3(0, 1.552, .09), Vector3(0, 1.556, .1), .03, .026, 2, true)   # the stubble on the chin
+		for s in [-1.0, 1.0]:
+			cap.call("head", Vector3(s * .03, 1.623, .1), Vector3(s * .03, 1.623, .1), .011, .009, 2, true)   # the eyes, narrowed
+			cap.call("head", Vector3(s * .045, 1.642, .1), Vector3(s * .014, 1.645, .104), .006, .006, 2, true)   # the brows
+			cap.call("head", Vector3(s * .05, 1.592, .088), Vector3(s * .05, 1.592, .088), .018, .018, 11, true)   # a cheekbone
+		cap.call("head", Vector3(0, 1.607, .104), Vector3(0, 1.588, .113), .011, .009, 11, true)   # the nose, broken once
+		cap.call("head", Vector3(-.018, 1.566, .1), Vector3(.018, 1.567, .1), .005, .005, 2, true)   # the mouth, set hard
+		if hd == "helmet":
+			cap.call("head", Vector3(0, 1.685, -.012), Vector3(0, 1.7, -.02), .112, .104, 6, true)   # the shell, dented
+			S.append(["head", Vector3(-.1, 1.645, .088), Vector3(.1, 1.645, .088), Vector3(0, 1, -.4), .025, .01, 1.0, 6])   # its brim over the brow
+			for s in [-1.0, 1.0]:
+				cap.call("head", Vector3(s * .095, 1.635, .0), Vector3(s * .06, 1.535, .055), .007, .007, 10, true)   # the chin strap
+			cap.call("head", Vector3(.035, 1.75, .03), Vector3(.05, 1.735, .07), .012, .01, 2, true)   # a scar across it, a round that glanced
+		else:
+			cap.call("head", Vector3(0, 1.672, -.008), Vector3(0, 1.692, -.045), .091, .078, 2)   # the hair, matted
+			cap.call("head", Vector3(0, 1.62, -.06), Vector3(0, 1.57, -.07), .06, .05, 2)   # long at the back, uncut
+			for i in 4:
+				cap.call("head", Vector3(-.05 + i * .033, 1.69, .04), Vector3(-.06 + i * .036, 1.66, .075), .016, .01, 2, true)   # hacked short over the brow
 	elif hd == "deacon":
 		# the confessor's cowl, close and pale, the face long and grey, the lips thin
 		cap.call("neck", Vector3(0, 1.48, 0), Vector3(0, 1.56, .02), .06, .055)
@@ -232,6 +264,33 @@ static func unlit(k: String) -> Dictionary:
 			break
 		if wb in ["rifle", "long"] and i in [1, 2, 3, 4]:
 			cap.call("chest" if i < 4 else "pelvis", Vector3(e.x, e.y + .02, zf + .006), Vector3(e.x, e.y - .02, zf + .006), .009, .009, 6, true)   # rounds
+	if O.get("vest", false):
+		# a vest of old-world weave, patched with leather and cord: front and back panels from the breastbone to the
+		# lowest ribs, cut away under the arms; the neck, the shoulders and armpits and the belly bare of it (FoeArmour
+		# covers just what is drawn here)
+		for z in [1.0, -1.0]:
+			slab.call("chest", Vector3(0, 1.245, .128 * z), Vector3(0, 1.43, .118 * z), Vector3(1, 0, 0), .23, .032, .95, 10)
+			slab.call("spine", Vector3(0, 1.15, .125 * z), Vector3(0, 1.26, .128 * z), Vector3(1, 0, 0), .26, .032, 1.0, 10)
+		for s in [-1.0, 1.0]:
+			cap.call("chest", Vector3(s * .085, 1.43, .115), Vector3(s * .085, 1.455, -.105), .022, .022, 10, true)   # the shoulder straps
+			cap.call("spine", Vector3(s * .14, 1.16, .07), Vector3(s * .145, 1.27, .0), .045, .045, 10)   # the side, low under the arm
+			cap.call("spine", Vector3(s * .14, 1.165, -.07), Vector3(s * .145, 1.165, .07), .02, .02, 4, true)   # its strap
+		S.append(["chest", Vector3(.07, 1.3, .149), Vector3(.07, 1.37, .147), Vector3(1, 0, 0), .07, .008, 1.0, 9])   # a patch, of coat cloth
+		for i in 4:
+			cap.call("chest", Vector3(.035, 1.3 + i * .022, .152), Vector3(.105, 1.3 + i * .022, .151), .003, .003, 4, true)   # stitched on
+		S.append(["spine", Vector3(-.08, 1.17, .147), Vector3(-.08, 1.22, .148), Vector3(1, 0, 0), .06, .008, 1.0, 1])   # another, of pale hide
+	if O.get("quiver", false):
+		# a quiver of hide across the back, the arrows' grey feathers over the right shoulder
+		cap.call("chest", Vector3(-.1, 1.12, -.17), Vector3(.1, 1.5, -.15), .045, .05, 10)
+		for i in 4:
+			var fx := .085 + i * .012
+			cap.call("chest", Vector3(fx, 1.5, -.15 + i * .006), Vector3(fx + .02, 1.6, -.15 + i * .006), .01, .004, 1, true)
+	if O.get("badge", false):
+		# where a town's badge was sewn on the left sleeve: torn off, the stitches left, a frayed edge of it still there
+		var bc := Vector3(-.215, 1.33, .02)
+		for e in [[Vector3(0, .03, -.03), Vector3(0, -.03, -.03)], [Vector3(0, -.03, -.03), Vector3(0, -.03, .03)], [Vector3(0, -.03, .03), Vector3(0, .015, .03)]]:
+			cap.call("armL", bc + e[0] + Vector3(-.006, 0, 0), bc + e[1] + Vector3(-.006, 0, 0), .003, .003, 4, true)
+		S.append(["armL", bc + Vector3(-.006, .03, -.03), bc + Vector3(-.006, .022, .0), Vector3(0, 0, 1), .02, .004, .4, 1])   # a scrap of it
 	if O.get("plate", false):
 		# old iron worn over ash: a cuirass, pauldrons in lames, couters, greaves, sabatons and a skirt of plate;
 		# the ash glows where the plates part
@@ -364,6 +423,29 @@ static func _arm(wb: String, cap: Callable, slab: Callable) -> Vector3:
 				var x0 := .012 * sin(i * 1.6)
 				slab.call("gun", G + Vector3(x0, 0, z0), G + Vector3(.012 * sin((i + 1) * 1.6), 0, z0 + .14), Vector3(1, 0, 0), .07 - i * .004, .014, .95, 6)
 			slab.call("gun", G + Vector3(0, 0, 1.12), G + Vector3(0, 0, 1.24), Vector3(1, 0, 0), .04, .012, .05, 6)
+		"pistol":
+			# an old pistol from before the fall, its finish worn to the iron
+			slab.call("gun", G + Vector3(0, -.08, -.03), G + Vector3(0, .0, .0), Vector3(1, 0, 0), .026, .045, .9, 5)   # the grip
+			slab.call("gun", G + Vector3(0, .02, -.04), G + Vector3(0, .025, .15), Vector3(1, 0, 0), .026, .034, 1.0, 6)   # the slide
+			cap.call("gun", G + Vector3(0, -.015, .0), G + Vector3(0, -.02, .04), .006, .006, 6, true)   # the guard
+			muzzle = Vector3(0, .025, .16)
+		"bow":
+			# a hunting bow of horn and old spring steel, laid in its limbs, the string of gut; a quiver rides the back
+			slab.call("gun", G + Vector3(0, -.06, 0), G + Vector3(0, .06, 0), Vector3(1, 0, 0), .03, .035, 1.0, 10)   # the grip, bound
+			for s in [1.0, -1.0]:
+				slab.call("gun", G + Vector3(0, .06 * s, 0), G + Vector3(0, .32 * s, -.05), Vector3(1, 0, 0), .028, .018, .8, 1)   # the horn
+				slab.call("gun", G + Vector3(0, .32 * s, -.05), G + Vector3(0, .55 * s, -.15), Vector3(1, 0, 0), .022, .012, .5, 6)   # the steel, recurved
+			cap.call("gun", G + Vector3(0, .55, -.15), G + Vector3(0, -.55, -.15), .004, .004, 4, true)   # the string
+			muzzle = Vector3(0, .02, .05)
+		"knife":
+			# a long knife, its grip wound in cord
+			slab.call("gun", G + Vector3(0, 0, -.06), G + Vector3(0, 0, .05), Vector3(1, 0, 0), .028, .028, 1.0, 4)
+			slab.call("gun", G + Vector3(0, 0, .05), G + Vector3(0, 0, .3), Vector3(1, 0, 0), .04, .008, .35, 6)
+		"spear":
+			# an ash haft, an iron head bound on with cord
+			slab.call("gun", G + Vector3(0, 0, -.75), G + Vector3(0, 0, .95), Vector3(1, 0, 0), .032, .032, .95, 5)
+			cap.call("gun", G + Vector3(0, 0, .9), G + Vector3(0, 0, .98), .022, .022, 4, true)
+			slab.call("gun", G + Vector3(0, 0, .96), G + Vector3(0, 0, 1.2), Vector3(1, 0, 0), .06, .012, .1, 6)
 		"pick":
 			# a salt-digger's pick, the haft worn pale where it was held
 			slab.call("gun", G + Vector3(0, 0, -.12), G + Vector3(0, 0, .62), Vector3(1, 0, 0), .036, .036, .9, 5)
@@ -405,7 +487,7 @@ static func unlit_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, ad
 	var wb: String = d.weapon
 	var W: float = 1.28 if wb == "maul" else 1.0
 	var stow: bool = add.get("@stow", false) and wb == "shotgun"   # (the man in the coat, his gun not drawn)
-	var two := wb in ["rifle", "long", "maul", "spade", "great", "shotgun"] and not stow
+	var two := wb in ["rifle", "long", "maul", "spade", "great", "shotgun", "pistol", "spear", "bow"] and not stow
 	var sw := sin(a)
 	match g:
 		"stand", "aim":
@@ -471,7 +553,40 @@ static func unlit_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, ad
 					gun = _at(Vector3(.12, 1.06 + .01 * sin(a * 2.0), .24), Vector3(.55, -.35, 0))   # at the low ready
 			hands.append([1, Vector3(0, -.035, 0), Vector3(1, -.6, -.4), true])
 			hands.append([0, Vector3(0, -.03, .28 if wb == "rifle" else .34), Vector3(-1, -.8, 0), true])
-		"sword", "flame":
+		"bow":
+			match g:
+				"aim", "strike":
+					# held out at arm's length in the left hand, the string drawn back to the cheek; loosed, the hand flies back
+					var loose := (sin(minf(ph_ / .25, 1.0) * PI) if g == "strike" else 0.0)
+					gun = _at(Vector3(-.12, 1.44, .5), Vector3(0, .1, -.08))
+					rot["spine"] = Vector3(.02, .45, 0)
+					rot["chest"] = Vector3(0, -.3, 0)
+					rot["head"] = Vector3(.1, -.3, 0)
+					hands.append([0, Vector3(0, 0, 0), Vector3(-1, 0, 0), true])
+					hands.append([1, Vector3(.02, 0, -.5 - .06 * loose), Vector3(1, 0, 0), true])
+				"run":
+					gun = _at(Vector3(-.24, 1.0, .12), Vector3(.3, 0, .2))
+					hands.append([0, Vector3(0, 0, 0), Vector3(-1, 0, 0), true])
+					hands.append([1, Vector3(.24, .98 - .04 * sw, .1 - .3 * sw), Vector3(1, 0, -1), false])
+				_:
+					gun = _at(Vector3(-.24, .98, .1), Vector3(.15, 0, .15))   # down at its side in the left hand
+					hands.append([0, Vector3(0, 0, 0), Vector3(-1, 0, 0), true])
+					hands.append([1, Vector3(.23, .93, .04), Vector3(1, 0, -.5), false])
+		"pistol":
+			match g:
+				"aim", "strike":
+					# out before it at the eye in both hands; a shot kicks the muzzle up
+					var kick := (sin(minf(ph_ / .2, 1.0) * PI) if g == "strike" else 0.0)
+					gun = _at(Vector3(.04, 1.42 + .02 * kick, .42 - .04 * kick), Vector3(-.5 * kick, 0, 0))
+					rot["spine"] = Vector3(.04, .12, 0)
+					rot["head"] = Vector3(.12, -.05, 0)
+				"run":
+					gun = _at(Vector3(.2, 1.08, .2), Vector3(.9, 0, 0))
+				_:
+					gun = _at(Vector3(.1, 1.12, .3), Vector3(.75, -.1, 0))   # low, at the ready
+			hands.append([1, Vector3(0, -.05, 0), Vector3(1, -.6, -.4), true])
+			hands.append([0, Vector3(-.02, -.06, .01), Vector3(-1, -.8, 0), true])
+		"sword", "flame", "knife":
 			match g:
 				"strike":
 					# drawn back over the right shoulder, then cut down and across
@@ -495,8 +610,13 @@ static func unlit_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, ad
 					rot["chest"] = Vector3(0, .1, 0)
 					hands.append([0, Vector3(-.22, 1.05, -.05), Vector3(-1, 0, -.3), false])
 			hands.append([1, Vector3(0, 0, -.04), Vector3(1, -.5, -.4), true])
-		"maul", "spade", "great":
+		"maul", "spade", "great", "spear":
 			match g:
+				"strike" when wb == "spear":
+					# drawn back, then driven in at the chest, and back
+					gun = _key([[0.0, Vector3(.12, 1.25, .1), Vector3(-.1, 0, 0)], [.35, Vector3(.16, 1.3, -.2), Vector3(-.15, 0, 0)],
+						[.55, Vector3(.08, 1.3, .55), Vector3(-.05, 0, 0)], [1.0, Vector3(.12, 1.25, .1), Vector3(-.1, 0, 0)]], ph_)
+					rot["spine"] = Vector3(.12, .2, 0)
 				"strike":
 					# up behind the head, then down on what is before it, and up again slowly
 					gun = _key([[0.0, Vector3(.18, 1.0, .3) * Vector3(W, 1, 1), Vector3(.9, -.3, 0)], [.45, Vector3(.24, 1.7, -.1), Vector3(-2.6, .15, 0)],
@@ -512,7 +632,7 @@ static func unlit_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, ad
 					gun = _along(Vector3(.17 * W, 1.12 + .01 * sin(a * 2.0), .22), Vector3(.13, .68, -.55))   # over the right shoulder, the head behind it, clear of the hood
 				_:
 					gun = _at(Vector3(.18 * W, 1.0, .3), Vector3(.9, -.3, 0))   # its head down by its feet, both hands on the haft
-			var grips: Array = {"maul": [0.0, .3], "spade": [-.28, .2], "great": [-.02, -.26]}[wb]
+			var grips: Array = {"maul": [0.0, .3], "spade": [-.28, .2], "great": [-.02, -.26], "spear": [-.15, .3]}[wb]
 			hands.append([1, Vector3(0, 0, grips[0]), Vector3(1, -.5, -.3), true])
 			hands.append([0, Vector3(0, 0, grips[1]), Vector3(-1, -.6, -.2), true])
 		"lantern":
