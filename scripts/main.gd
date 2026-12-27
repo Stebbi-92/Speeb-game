@@ -285,6 +285,10 @@ func start_level(i: int, from_net := false) -> void:
 	if not Net.dedicated and DisplayServer.get_name() != "headless":
 		await hud.show_loading(lname, "The waste is raised" if i == 12 else ("The targets are set out" if i == Game.RANGE else "The land is raised"))
 	var script: GDScript = load("res://levels/%s.gd" % Game.LEVELS[i])
+	# Testing aid: no frames drawn while the world is raised (a software renderer takes seconds a frame); the
+	# call draws the frames it wants (debug_landshots)
+	if OS.get_environment("NODRAW") == "1":
+		RenderingServer.render_loop_enabled = false
 	await _swap(script.new())
 	while is_instance_valid(level) and level.get("raising"):
 		await get_tree().process_frame

@@ -466,6 +466,8 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	afterward.plan()
 	heaps = WHeaps.new(self)
 	heaps.plan()
+	# The dunes' wind-cut stones: after all that is planned, by their own dice, clear of all that stands
+	land_marks = WLandMarks.lay(self)
 	spawn_pos = gpos(WPlaces.start) + Vector3(0, 0.2, 0)
 	spawn_yaw = yaw_to(spawn_pos, gpos(WPlaces.spos("cinderwick")))
 	_progress(1.0)
@@ -9341,11 +9343,14 @@ func _apply_time(force: bool) -> void:
 		sun_ang = PI + wrapf(clock - down, 0.0, 24.0) / (24.0 - (down - rise)) * PI
 	var day_k := clampf(sin(sun_ang) * 3.0 + 0.3, 0.0, 1.0)
 	var dusk_k := clampf(1.0 - absf(sin(sun_ang)) * 4.0, 0.0, 1.0) * clampf(day_k * 2.0, 0.0, 1.0)
+	# Dawn is not dusk (the art bible's hour table): the morning's low light is its own, and each land has both
+	var morning := clock < 12.0
+	var hr: Dictionary = lands.hour if lands else WLands.HOURS.ash
 	if day_k > 0.01:
 		sun.rotation = Vector3(-maxf(sin(sun_ang), 0.08) * PI * 0.45 - 0.05, 0.6, 0)
 		# Each land its own sun (WLands): white and hard on the dunes, dim and green under the dead trees
 		var sun_c: Color = lands.sun_col if lands else Color(1.0, 0.86, 0.68)
-		sun.light_color = sun_c.lerp(Color(1.0, 0.55, 0.3), dusk_k)
+		sun.light_color = sun_c.lerp(hr.dawn_sun if morning else hr.dusk_sun, dusk_k)
 		sun.light_energy = 1.45 * day_k * (lerpf(1.0, lands.sun_k, 1.0 - dusk_k) if lands else 1.0)
 	else:
 		sun.rotation = Vector3(-0.9, 2.2, 0)
@@ -9358,8 +9363,12 @@ func _apply_time(force: bool) -> void:
 	# The day's sky is the land's own (WLands, from the art bible's palette); dusk, the blue hour and night lie over it
 	var day_top: Color = lands.top if lands else DAY_TOP
 	var day_hor: Color = lands.hor if lands else DAY_HORIZON
-	_sun_mat.sky_top_color = day_top.lerp(DUSK_TOP, dusk_k * 0.7).lerp(BLUE_HOUR_TOP, blue_k * 0.8).lerp(Color(0.002, 0.0025, 0.006), night_k * night_k)
-	_sun_mat.sky_horizon_color = day_hor.lerp(DUSK_HORIZON, dusk_k * 0.9).lerp(BLUE_HOUR_HORIZON, blue_k * 0.7).lerp(Color(0.005, 0.006, 0.01), night_k * night_k)
+	var low_top: Color = hr.dawn_top if morning else hr.dusk_top
+	var low_hor: Color = hr.dawn_hor if morning else hr.dusk_hor
+	# (the morning's blue hour is short and pale: the dawn's peach and gold come through it)
+	var blue_sky := blue_k * (0.35 if morning else 1.0)
+	_sun_mat.sky_top_color = day_top.lerp(low_top, dusk_k * 0.7).lerp(BLUE_HOUR_TOP, blue_sky * 0.8).lerp(Color(0.002, 0.0025, 0.006), night_k * night_k)
+	_sun_mat.sky_horizon_color = day_hor.lerp(low_hor, dusk_k * 0.9).lerp(BLUE_HOUR_HORIZON, blue_sky * 0.7).lerp(Color(0.005, 0.006, 0.01), night_k * night_k)
 	_sun_mat.ground_horizon_color = _sun_mat.sky_horizon_color
 	env.fog_light_color = Color(0.62, 0.55, 0.46).lerp(Color(0.003, 0.004, 0.006), night_k)
 	env.fog_density = lerpf(0.0035, 0.016, night_k)   # black haze by night: the far dark swallows shapes
@@ -9367,6 +9376,20 @@ func _apply_time(force: bool) -> void:
 	env.tonemap_exposure = lands.exposure(day_k) if lands else 1.0
 	if air:
 		air.apply_env(env, day_k)
+	# The dawn mist: from first light to an hour or so past sunrise it lies thick and pale gold, thickest in the
+	# low ground about the pilgrim, and burns off as the sun climbs; each land its own (the forest's is thickest)
+	var mist_k := smoothstep(weather.dawn() - 0.5, weather.dawn() + 0.4, clock) * (1.0 - smoothstep(rise + 0.4, rise + 2.0, clock))
+	mist_k *= 1.0 - weather.k * 0.5 if weather.kind != "clear" else 1.0
+	dawn_mist = mist_k
+	env.fog_density += float(hr.mist) * mist_k
+	env.fog_light_color = env.fog_light_color.lerp(Color(0.86, 0.76, 0.62) * clampf(day_k + 0.25, 0.0, 1.0), mist_k * 0.6)
+	env.fog_height = (player.global_position.y if player else 0.0) - 1.5
+	env.fog_height_density = float(hr.mist) * 18.0 * mist_k
+	# The grade's own hours: the dawn's warmth from first light to an hour past sunrise; the dusk's colour in the
+	# last two hours of the sun; the blue hour; then the night once it is truly dark
+	var warm_e := smoothstep(rise - 0.4, rise + 0.1, clock) * (1.0 - smoothstep(rise + 0.6, rise + 1.8, clock))
+	var dusk_e := smoothstep(down - 2.0, down - 0.6, clock) * (1.0 - smoothstep(down - 0.2, down + 0.2, clock))
+	_hour_grade(day_k, warm_e if morning else dusk_e, blue_k, smoothstep(0.6, 0.95, night_k), morning, hr)
 	weather.apply_env(env, night_k)
 	if lights:
 		lights.apply_env(env)
@@ -9386,6 +9409,42 @@ func _apply_time(force: bool) -> void:
 		env.ambient_light_energy = 0.05
 		env.fog_light_color = Color(0.01, 0.01, 0.015)
 		env.fog_density = 0.03
+		env.fog_height_density = 0.0
+		if _scrub_fx:
+			_scrub_fx.tint = Color(1, 1, 1)
+
+
+var land_marks: WLandMarks   ## the lands' own standing stones (the Rust Dunes' wind-cut pillars)
+var grade_now: Array = [1.0, 1.0, Color(1, 1, 1)]   ## the hour's grade just now: saturation, contrast, tint
+var dawn_mist := 0.0   ## how thick the dawn mist lies just now, 0 to 1 (a testing aid too)
+
+
+## The hour's grade over the picture (the art bible's hour table), on top of the Colour setting's: dawn warm and
+## soft, full colour by day in the land's own tint, dusk ten in a hundred more saturated and a little harder, the
+## blue hour cold with its shadows lifted, the night desaturated and cold. Fires and lamps stay warm against it.
+func _hour_grade(day_k: float, dusk_k: float, blue_k: float, night_k: float, morning: bool, hr: Dictionary) -> void:
+	blue_k *= 1.0 - night_k
+	var sat := 1.0
+	var con := 1.0
+	var tint: Color = Color(1, 1, 1).lerp(hr.grade, day_k)
+	if morning:
+		con -= 0.05 * dusk_k
+		tint = tint.lerp(Color(1.05, 1.0, 0.92), dusk_k * 0.8)
+	else:
+		sat += 0.1 * dusk_k
+		con += 0.05 * dusk_k
+	var bk := blue_k * (0.25 if morning else 1.0)
+	tint = tint.lerp(Color(0.93, 0.97, 1.07), bk * 0.7)
+	con -= 0.04 * bk
+	var dark := night_k
+	sat -= 0.25 * dark
+	tint = tint.lerp(Color(0.95, 0.98, 1.05), dark)
+	grade_now = [sat, con, tint]
+	if _scrub_fx == null:
+		return
+	_scrub_fx.saturation = SATURATION * Game.colour * sat
+	_scrub_fx.contrast = CONTRAST * con
+	_scrub_fx.tint = tint
 
 
 const DAY_TOP := Color(0.27, 0.44, 0.72)
@@ -12208,6 +12267,8 @@ func _world_ready() -> void:
 	if WPerf.on:
 		WPerf.stage("world ready")
 	WEars.of(self)   # what is worn over the ears dulls the world from the start, not from the first shot
+	if land_marks:
+		land_marks.clear_for_pieces(pieces)   # no wind-cut stone stands in an old camp
 	_clear_crates_soon()
 	if not Net.dedicated:
 		fade_far_lamps(self)

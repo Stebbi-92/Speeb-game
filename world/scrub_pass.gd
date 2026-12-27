@@ -20,6 +20,7 @@ layout(push_constant, std430) uniform Params {
 	vec4 fallback;   // rgb: what a bad pixel becomes; a: the brightest a pixel may be
 	vec2 size;
 	vec2 grade;      // x: saturation, y: contrast (1, 1 leaves the picture as it is)
+	vec4 tint;       // rgb: the hour's warmth or cold laid over the picture (1, 1, 1 leaves it)
 } params;
 
 // Every exponent bit set: not a number, or endless (read from the bits: nothing may assume it away)
@@ -38,11 +39,11 @@ void main() {
 		return;
 	}
 	vec3 k = min(max(c.rgb, vec3(0.0)), vec3(params.fallback.a));
-	if (params.grade != vec2(1.0)) {
+	if (params.grade != vec2(1.0) || params.tint.rgb != vec3(1.0)) {
 		// The grade, on light that is already clean: colour pushed away from its own brightness, then
 		// contrast about middle grey (0.18 of white, in linear light), and clamped again
 		float l = dot(k, vec3(0.2126, 0.7152, 0.0722));
-		k = max(vec3(l) + (k - vec3(l)) * params.grade.x, vec3(0.0));
+		k = max(vec3(l) + (k - vec3(l)) * params.grade.x, vec3(0.0)) * params.tint.rgb;
 		k = 0.18 * pow(k / 0.18, vec3(params.grade.y));
 		k = min(k, vec3(params.fallback.a));
 	}
@@ -59,6 +60,8 @@ var cap := 64.0
 ## The colour grade (see Level.apply_quality): saturation and contrast; 1 and 1 leave the picture alone.
 var saturation := 1.0
 var contrast := 1.0
+## The hour's tint, multiplied into the picture with the grade: warm at dawn, cold in the blue hour and the night.
+var tint := Color(1, 1, 1)
 ## Set once the pass is built on the render thread: false where it cannot be (no compute, or it failed).
 var ready := false
 var failed := false
@@ -118,7 +121,8 @@ func _render_callback(type: int, render_data: RenderData) -> void:
 	if size.x <= 0 or size.y <= 0:
 		return
 	var f := fallback
-	var push := PackedFloat32Array([f.r, f.g, f.b, cap, float(size.x), float(size.y), saturation, contrast]).to_byte_array()
+	var push := PackedFloat32Array([f.r, f.g, f.b, cap, float(size.x), float(size.y), saturation, contrast,
+		tint.r, tint.g, tint.b, 1.0]).to_byte_array()
 	for view in buffers.get_view_count():
 		var img: RID = buffers.get_color_layer(view)
 		# The picture must be the half-float one this pass is written for; anything else is left alone

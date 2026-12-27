@@ -132,7 +132,8 @@ const LAND_COVER := {
 	"ash": [["scan", "dead_quiver_trunk", 220, 1.8, 3.2], ["scan", "dead_quiver_branch_01", 200, 2.2, 3.6], ["scan", "rock_07", 160, 3.0, 7.0], ["scan", "namaqualand_boulder_05", 80, 1.5, 3.5]],
 	"dunes": [["scan", "moon_rock_02", 140, 3.0, 8.0], ["scan", "rock_07", 100, 2.5, 6.0], ["pirate", "patch-sand", 0, 1.0, 1.0], ["scan", "namaqualand_boulder_05", 60, 1.5, 4.0]],
 	"salt": [["scan", "rock_07", 240, 4.0, 12.0], ["scan", "moon_rock_02", 200, 5.0, 11.0]],
-	"forest": [["scan", "dead_quiver_trunk", 1100, 2.2, 3.8], ["scan", "dead_quiver_branch_01", 520, 2.5, 4.0], ["scan", "dead_tree_trunk_02", 260, 0.7, 1.1], ["scan", "tree_stump_01", 220, 0.9, 1.4], ["scan", "root_cluster_01", 120, 0.7, 1.2], ["scan", "dry_branches_medium_01", 300, 1.2, 2.0]],
+	"forest": [["scan", "dead_quiver_trunk", 1100, 2.2, 3.8], ["scan", "dead_quiver_branch_01", 520, 2.5, 4.0], ["scan", "dead_tree_trunk_02", 260, 0.7, 1.1], ["scan", "tree_stump_01", 220, 0.9, 1.4], ["scan", "root_cluster_01", 120, 0.7, 1.2], ["scan", "dry_branches_medium_01", 300, 1.2, 2.0],
+		["scan", "namaqualand_boulder_02", 130, 1.2, 3.0], ["scan", "rock_07", 50, 1.4, 2.8]],
 	"basalt": [["scan", "moon_rock_02", 280, 8.0, 16.0], ["scan", "rock_07", 240, 6.0, 12.0], ["scan", "namaqualand_boulder_02", 120, 2.0, 5.0]],
 	"marsh": [["grave", "pine-fall-crooked", 0, 1.0, 1.0], ["scan", "dead_quiver_trunk", 220, 1.4, 2.6], ["scan", "dead_tree_trunk_02", 120, 0.6, 1.0], ["grave", "gravestone-broken", 60, 2.0, 2.6], ["scan", "root_cluster_01", 50, 0.7, 1.1]],
 }
@@ -234,6 +235,8 @@ static func cover(w) -> void:
 				mmi.visibility_range_end = 420.0
 				mmi.visibility_range_end_margin = 30.0
 				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				if spec[1] in ROCKS:
+					mmi.material_override = land_stone(land, spec[1], mt[0])
 				w.add_child(mmi)
 				if not spec[1] in SOFT_COVER:
 					var cuts = [] if spec[1] in FELLED and w.get("woodcut") is WFell else null
@@ -242,6 +245,48 @@ static func cover(w) -> void:
 						for c in cuts:
 							c[0] = mmi
 						w.woodcut.add_stand("d", body, cuts, true)
+
+
+## The photographed stones, which each land paints its own way (land_rock.gdshader).
+const ROCKS := ["rock_07", "moon_rock_02", "namaqualand_boulder_02", "namaqualand_boulder_03", "namaqualand_boulder_05"]
+## Each land's stone: [tint, how much of the stone's own hue is kept, what lies on its tops, how much, its beds' colour,
+## how plain the beds show]. Grey-brown ash on the plains' stones; red banded sandstone under red sand in the dunes;
+## grey-green stone, mossed on every top, in the forest (the art bible's ruling hues).
+const STONE := {
+	"ash": [Color(1.02, 0.98, 0.93), 0.6, Color(0.62, 0.58, 0.52), 0.5, Color(0.5, 0.5, 0.5), 0.0],
+	"dunes": [Color(1.3, 0.8, 0.56), 0.3, Color(0.78, 0.45, 0.26), 0.5, Color(0.64, 0.34, 0.2), 0.4],
+	"forest": [Color(0.84, 0.94, 0.84), 0.45, Color(0.25, 0.36, 0.14), 0.85, Color(0.5, 0.5, 0.5), 0.0],
+}
+static var _stones := {}
+
+
+## The land's own paint over one photographed stone (or the stone as it is, in a land with no paint of its own).
+static func land_stone(land: String, model: String, mesh: Mesh) -> Material:
+	var key := land + "/" + model
+	if _stones.has(key):
+		return _stones[key]
+	var src: BaseMaterial3D = mesh.surface_get_material(0) as BaseMaterial3D if mesh and mesh.get_surface_count() == 1 else null
+	if src == null or not STONE.has(land) or src.albedo_texture == null:
+		_stones[key] = null
+		return null
+	var st: Array = STONE[land]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://world/land_rock.gdshader")
+	m.set_shader_parameter("albedo_tex", src.albedo_texture)
+	m.set_shader_parameter("albedo_mul", src.albedo_color)
+	if src.normal_enabled and src.normal_texture:
+		m.set_shader_parameter("normal_tex", src.normal_texture)
+		m.set_shader_parameter("has_normal", true)
+	if src.roughness_texture:
+		m.set_shader_parameter("rough_tex", src.roughness_texture)
+	m.set_shader_parameter("tint", st[0])
+	m.set_shader_parameter("keep", st[1])
+	m.set_shader_parameter("top_col", st[2])
+	m.set_shader_parameter("top_k", st[3])
+	m.set_shader_parameter("band_col", st[4])
+	m.set_shader_parameter("band_k", st[5])
+	_stones[key] = m
+	return m
 
 
 ## Cover you walk around, not through: fallen branches and sand patches are soft.
