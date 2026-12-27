@@ -86,7 +86,8 @@ class Job:
             p = self.proc
             code = p.wait()
             self.last_exit = code
-            if self.stopping or not self.name.startswith("go") or code in (0, 130, -1073741510):
+            # (any job that runs "go" is a recording job: Start's, and each "record these first" one)
+            if self.stopping or JOBS.get(self.name, [""])[0] != "go" or code in (0, 130, -1073741510):
                 return
             self.restarts += 1
             if code in (rv.EXIT_RECYCLE, rv.EXIT_HUNG):
