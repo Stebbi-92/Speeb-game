@@ -121,6 +121,12 @@ var _once := 0.0          ## a one-off animation (a swing, a shot) still playing
 ## LesserSpeeb._think_every). Far off, a pose every second or third frame looks the same and costs a third.
 var anim_every := 1
 var form: SculptForm      ## a body drawn in code (the Unlit), in place of a model: posed by its own gaits
+## (people drawn in code) the head piece it wears (SculptFolk.P_*, 0 bare), or -1 for one of a kind that always
+## looks the same
+var look_head := -1
+## (for the checks) every look given out lately, by kind: [head, mask]; and a fixed seed for each new body (-1: none)
+static var looks_given := {}
+static var look_seed := -1
 var _act_len := 0.0       ## how long its one-off (a swing, a shot) runs, for the form's strike
 ## The kinds drawn in code, and their forms (scripts/sculpt_folk.gd); kin with a model of their own keep it
 const FORMS := {"unlit_gun": "ugun", "unlit_blade": "ublade", "unlit_brute": "ubrute", "unlit_mark": "umark", "unlit_flame": "uflame",
@@ -206,6 +212,8 @@ static func _make_form(k: String) -> FoeBody:
 	hb.position = Vector3(0, 0.0, 0.03)
 	b.head_node = hb
 	var d: Dictionary = SculptForm.data(k)
+	if float(d.get("vary", 0.0)) > 0.0:
+		b._own_look(f, d)
 	b._float = d.get("float", false)   # it drifts, and burns out when it dies
 	if d.get("weapon", "") == "flame":
 		_fire(f, "gun", Vector3(0, 0.02, 0.48), Vector3(0.02, 0.01, 0.36), 28)   # the firebrand's blade burns along its length
@@ -220,6 +228,26 @@ static func _make_form(k: String) -> FoeBody:
 		ga.add_child(b.muzzle)
 		b.muzzle.position = d.muzzle
 	return b
+
+
+## A person's own look, so no two of a band are the same: its cloth's shade, its trousers, its patches, its
+## leather and skin (all in the paint, from its seed), a little taller or shorter, broader or slighter, and of
+## the pieces drawn on its kind (SculptFolk._pieces) its own head piece and extras.
+func _own_look(f: SculptForm, d: Dictionary) -> void:
+	var r := RandomNumberGenerator.new()
+	if look_seed >= 0:
+		r.seed = look_seed
+		look_seed += 1
+	else:
+		r.randomize()
+	var lk := SculptFolk.own_look(f, d, r)
+	look_head = int(lk[0])
+	if look_head >= 0:
+		var given: Array = looks_given.get(f.kind, [])
+		given.append(lk)
+		if given.size() > 64:
+			given.pop_front()
+		looks_given[f.kind] = given
 
 
 ## Flames on a form's bone: at pos (bone-local), from a box of half-size ext, so many at once.

@@ -19,6 +19,12 @@ uniform float fur_tail = -99.0;  // where its tail begins (behind this, in its o
 uniform vec3 flesh = vec3(1.0);   // the skin's tint (a drowned child's hands, grey with the tar)
 uniform float pupil = 0.0;   // (forms) a slit of a pupil in each glowing eye, turned always to whoever looks at it
 uniform vec3 hide = vec3(1.0);   // the hide's colour against the Ash Plains' charred grey (a Dune Lurker's is red sand)
+// (people) how far one of a kind may differ from the next: its cloth's shade, its leather, its skin, its build;
+// and which of the pieces drawn on its kind it wears (SculptFolk.P_*: tagged in the material as + 16 * piece)
+uniform float vary = 0.0;
+uniform int pieces = 0;    // the pieces shown where no one has said (a mask, by piece)
+// its own look: x its seed (0..1), y the mask of its pieces + 1 (0: the kind's own), z its girth (-1..1)
+varying vec4 v_own;
 varying vec3 v_rest;
 varying vec3 v_rest_n;
 varying float v_mat;
@@ -33,6 +39,18 @@ vec4 oh_of(float m, int base) {
 	int i = int(m + 0.5) - base;
 	return vec4(float(i == 0), float(i == 1), float(i == 2), float(i == 3));
 }
+// Takes the piece out of a vertex's material; a piece not worn is drawn to a point, and so not at all.
+float own_piece(float w, vec4 own, inout vec3 vtx) {
+	float pc = floor(w / 16.0);
+	int mask = own.y > 0.5 ? int(own.y + 0.5) - 1 : pieces;
+	if (pc > 0.5 && (mask & (1 << int(pc))) == 0) vtx = vec3(0.0);
+	return w - pc * 16.0;
+}
+// a little more or less about the middle: the belly, the chest and the hips (not the arms, nor the head)
+vec3 own_girth(vec3 r_p, vec3 r_n, float g) {
+	float trunk = smoothstep(0.82, 0.98, r_p.y) * (1.0 - smoothstep(1.32, 1.48, r_p.y)) * (1.0 - smoothstep(0.14, 0.2, abs(r_p.x)));
+	return r_n * vary * g * 0.03 * trunk * (0.55 + 0.45 * smoothstep(-0.05, 0.1, r_p.z));
+}
 #define SET_MAT(m) v_mat = m; v_oh0 = oh_of(m, 0); v_oh1 = oh_of(m, 4); v_oh2 = oh_of(m, 8); v_oh3 = oh_of(m, 12);
 varying float v_occ;
 
@@ -46,6 +64,7 @@ vec2 worley(vec3 p){ vec3 i=floor(p), f=fract(p); float d1=8.0, d2=8.0;
   if(d<d1){d2=d1;d1=d;} else if(d<d2){d2=d;} }
  return sqrt(vec2(d1,d2)); }
 float fbm(vec3 p){float a=0.5,s=0.0;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=0.5;}return s;}
+float own_h(float k) { return h3(vec3(v_own.x * 97.31 + k * 7.17, k * 3.71 + 0.5, v_own.x * 13.7 - k)); }
 vec3 my_bump(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDir){
  vec3 vSigmaX=normalize(dFdx(surf_pos)); vec3 vSigmaY=normalize(dFdy(surf_pos)); vec3 vN=surf_norm;
  vec3 R1=cross(vSigmaY,vN); vec3 R2=cross(vN,vSigmaX); float fDet=dot(vSigmaX,R1)*faceDir;
@@ -212,6 +231,7 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   c = mix(c, vec3(0.62,0.4,0.36), smoothstep(0.55,0.8,fbm(p*5.0+2.0))*0.3);
   float pore = smoothstep(0.75, 0.9, vn(p*260.0))*f200;
   c *= 1.0 - pore*0.12;
+  if (vary > 0.0) c *= mix(vec3(1.0), mix(vec3(1.14, 1.08, 1.02), vec3(0.6, 0.47, 0.39), own_h(8.0)), vary);   // fair to dark
   pAlb = c*flesh; pRough = 0.7 - nn*0.15; pH = pore*-0.2*b200 + nn*0.2*b30;
  } else if (m > 9.5) {     // leather: dark, oiled once and long since cracked, scuffed pale where it bends
   flatC = vec3(0.2,0.14,0.1);
@@ -224,6 +244,7 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   c *= 1.0 - crk*0.35;
   float stitch = step(0.5, fract(p.y*90.0))*smoothstep(0.9, 0.97, vn(p*vec3(3.0, 0.5, 3.0)))*f200;
   c = mix(c, vec3(0.5,0.44,0.34), stitch*0.6);
+  if (vary > 0.0) c *= mix(vec3(1.0), mix(vec3(0.72, 0.72, 0.75), vec3(1.45, 1.25, 1.0), own_h(9.0)), vary);   // black to tan
   pAlb = c; pRough = mix(0.45, 0.85, scuff); pH = nn*0.3*b30 - crk*0.5*b80 + stitch*0.2*b200;
  } else if (m > 8.5) {     // cloth: coarse linen gone grey with ash, dyed (cloth), creased, stained, mended, worn to holes
   flatC = vec3(0.36,0.33,0.29)*cloth;
@@ -238,15 +259,29 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   float cr = 1.0 - abs(2.0*vn(vec3(p.x*7.0, p.y*34.0, p.z*7.0) + fbm(p*5.0)*1.6) - 1.0);
   float crease = smoothstep(0.82, 0.97, cr)*smoothstep(0.35, 0.65, fbm(p*4.0 + 13.0))*f30;
   c *= (0.62 + 0.55*fold) * (1.0 - crease*0.4);
-  c *= mix(vec3(0.8,0.76,0.68), cloth, smoothstep(dye_from - 0.02, dye_from + 0.02, r_p.y));
+  vec3 dye = cloth, under = vec3(0.8,0.76,0.68);
+  vec3 vo = vec3(own_h(5.0), own_h(6.0), own_h(7.0)) * 17.0 * step(0.001, vary);   // its own stains and patches
+  if (vary > 0.0) {
+   dye *= mix(1.0, mix(0.7, 1.22, own_h(1.0)), vary);   // darker or paler
+   dye *= mix(vec3(1.0), mix(vec3(0.86, 0.94, 1.1), vec3(1.12, 0.98, 0.82), own_h(2.0)), vary);   // cooler or warmer
+   float gy = dot(dye, vec3(0.3, 0.5, 0.2));
+   dye = mix(vec3(gy), dye, mix(1.0, mix(0.6, 1.3, own_h(3.0)), vary));
+   // the trousers: undyed, or brown, or a faded blue or green, worn by someone else first
+   float tw = own_h(4.0);
+   vec3 tr = tw < 0.3 ? vec3(0.8,0.76,0.68) : (tw < 0.55 ? vec3(0.55,0.44,0.34) : (tw < 0.8 ? vec3(0.5,0.56,0.66) : vec3(0.56,0.6,0.5)));
+   under = mix(under, tr, vary);
+  }
+  c *= mix(under, dye, smoothstep(dye_from - 0.02, dye_from + 0.02, r_p.y));
   float fade = smoothstep(0.3, 0.95, top)*0.3;   // sun-faded on top, the dye kept in the folds
   c = mix(c, vec3(0.55,0.51,0.45), fade*(0.5 + 0.5*fold));
-  float stain = smoothstep(0.5, 0.8, fbm(p*5.0 + 6.0));
+  float stain = smoothstep(0.5, 0.8, fbm(p*5.0 + 6.0 + vo));
   c = mix(c, vec3(0.1,0.08,0.07), stain*0.55);
   // mended: a patch of other cloth here and there, its seam stitched pale
-  float pv = vn(p*vec3(3.6, 2.7, 3.6) + 21.0);
-  float patch = smoothstep(0.8, 0.81, pv);
-  c = mix(c, vec3(0.42,0.38,0.31)*(0.7 + 0.5*nn), patch*0.85);
+  float pv = vn(p*vec3(3.6, 2.7, 3.6) + 21.0 + vo);
+  float patch = smoothstep(0.8 - 0.06*vary*own_h(10.0), 0.81 - 0.06*vary*own_h(10.0), pv);   // (some mended more often)
+  vec3 pc = vec3(0.42,0.38,0.31);
+  if (vary > 0.0) pc = mix(pc, mix(vec3(0.5,0.3,0.24), vec3(0.3,0.34,0.42), own_h(11.0)) * mix(0.8, 1.2, own_h(12.0)), 0.6*vary);   // of some other cloth, faded
+  c = mix(c, pc*(0.7 + 0.5*nn), patch*0.85);
   float seam = (1.0 - smoothstep(0.0, 0.012, abs(pv - 0.805)))*f80;
   float stitch = seam*step(0.5, fract((p.x + p.z + p.y)*70.0));
   c = mix(c*(1.0 - seam*0.5), vec3(0.7,0.64,0.52), stitch*0.7);

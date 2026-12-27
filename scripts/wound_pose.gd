@@ -162,7 +162,7 @@ static func _ease(d: Dictionary, i: int, dir: Vector3, k: float, loc: Array, glo
 	var to := now.lerp(dir, k) if k < 1.0 else dir
 	if to.length() < 0.05:
 		to = dir
-	SculptForm._aim(d, i, to, loc, glob)
+	SculptForm._aim(i, d.parent_i[i], d.axis[i], to, loc, glob)
 
 
 ## A leg with nothing in it, drawn along behind.

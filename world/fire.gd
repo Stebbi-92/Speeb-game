@@ -74,10 +74,25 @@ func _process(delta: float) -> void:
 			FirePool.touch(global_position, clampf(size * 0.6, 0.3, 2.5), size * 0.8 + 0.3, false)
 			for p in _puffs:
 				p.gravity = Vector3(0, 0.6 if p.mesh.size.x < 0.3 else 0.35, 0) + gust * (0.8 if p.mesh.size.x < 0.3 else 1.0)
-	if _afar or light == null or not is_instance_valid(light) or not is_visible_in_tree():
+	if _afar:
+		_rest()
+		return
+	if light == null or not is_instance_valid(light) or not is_visible_in_tree():
 		return
 	_t += delta
 	light.light_energy = _base * (0.86 + 0.09 * sin(_t * 11.0) + 0.05 * sin(_t * 23.0 + 1.3) + 0.04 * sin(_t * 5.1))
+
+
+## Past where its flicker is seen it is not stepped at all, only looked at again as often as it was (there are some two
+## hundred fires in a world).
+func _rest() -> void:
+	set_process(false)
+	get_tree().create_timer(0.2 + randf() * 0.05, false).timeout.connect(_wake)
+
+
+func _wake() -> void:
+	_feel = 0.0
+	set_process(true)
 
 
 static func _sparks(size: float) -> CPUParticles3D:

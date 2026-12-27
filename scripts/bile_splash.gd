@@ -88,6 +88,8 @@ func _process(delta: float) -> void:
 	elif not _quiet:
 		_quiet = true
 		_lay(1.0)
+	if t < last + DRYING and _behind():
+		return   # (all below is reckoned from t: it is as it should be the moment it is looked at again)
 	var dead := clampf((t - last) / DRYING, 0.0, 1.0)
 	_glow(0.3 * smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(last * 0.75, last, t)) * (0.9 + 0.1 * sin(t * 7.0)))
 	if dead > 0.0:
@@ -97,6 +99,12 @@ func _process(delta: float) -> void:
 		_boil()
 	if t >= last + DRYING:
 		queue_free()
+
+
+## Whether it lies wholly behind the eye.
+func _behind() -> bool:
+	var cam := get_viewport().get_camera_3d()
+	return cam != null and ((_lie.at as Vector3) - cam.global_position).dot(cam.global_basis.z) > maxf(_size.x, _size.z) + 1.0
 
 
 ## The drops thrown up where it lands.

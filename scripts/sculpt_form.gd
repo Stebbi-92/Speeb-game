@@ -58,6 +58,13 @@ var _jerk_t := 0.0           ## (a form that moves a frame at a time, its data's
 var climb := false           ## on a wall: its feet go where its gait puts them, with no ground to find
 var aloft := false           ## in the air (a winged one gliding): its glide, where it has one, its feet finding no ground
 var far := false
+## (people) its own look: x its seed, y the mask of the pieces it wears + 1 (0: its kind's own), z its girth
+## (-1..1); see SculptFolk.roll_look and form_paint.gdshaderinc. Set by FoeBody.
+var own := Vector4.ZERO:
+	set(v):
+		own = v
+		if mesh:
+			mesh.set_instance_shader_parameter("own", v)
 var skel: Skeleton3D
 var mesh: MeshInstance3D
 var _d: Dictionary           ## the kind's data (see data())
@@ -67,6 +74,8 @@ var _off := 0.0              ## its own place in the stride, so a pack does not 
 var toes := []               ## (testing aid) each foot this frame, in its own space: [place, down]
 var ground_at := Callable()  ## (x, z) -> the ground's height in the world there; unset, level with where it stands
 var _was_at := Vector3.INF
+var _gt := Transform3D()       ## where it stands as it is posed, and the way back into its own space (asked for once a pose)
+var _gi := Transform3D()
 var _way := Vector2(0, 1)    ## the way it goes, in its own space
 var _feet := []              ## per leg: [where it is held in the world (or null), where it left the ground (own space, or null)]
 
@@ -1225,6 +1234,12 @@ static func data(k: String) -> Dictionary:
 	d["parent"] = parent
 	d["rest_g"] = rest_g
 	d["rest_l"] = rest_l
+	d["parent_i"] = PackedInt32Array(parent)
+	d["rest_t"] = rest_l.map(func(o): return Transform3D(Basis.IDENTITY, o))
+	var at := {}
+	for i in names.size():
+		at[names[i]] = i
+	d["at"] = at
 	d["axis"] = axis
 	for suffix in ["", "_low"]:
 		var p: String = DIR + k + suffix + ".res"
@@ -1414,10 +1429,8 @@ func _before_the_eye(dist: float) -> bool:
 ## way: the way it goes, in its own space (x, z), so a stride runs along it whether it goes ahead, aside or back.
 static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Array, toes = null, fix := Callable(), way := Vector2(0, 1), stow := false) -> void:
 	var names: Array = d.names
-	var parent: Array = d.parent
-	var n := names.size()
-	loc.resize(n)
-	glob.resize(n)
+	var parent: PackedInt32Array = d.parent_i
+	var n := parent.size()
 	var rot := {}
 	var add := {}
 	var hands := []   # [arm, where its hand goes, which way its elbow bows], in its own space
@@ -1441,15 +1454,21 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 		"hhollow", "hdrowned", "hcolossus": feet = SculptFolk.dead_pose(d, ph_, g, rot, add, hands)
 		"sbones", "srifle": feet = SculptFolk.bones_pose(d, ph_, g, rot, add, hands)
 		_: feet = stalker_pose(ph_, g, rot, add)
-	var rest_l: Array = d.rest_l
+	# (every bone at its rest, then only those the gait moves: a raid's forms are posed a thousand times a second)
+	var at: Dictionary = d.at
+	loc.assign(d.rest_t)
+	for nm in add:
+		var i: int = at.get(nm, -1)
+		if i >= 0:
+			loc[i].origin += add[nm]
+	for nm in rot:
+		var i: int = at.get(nm, -1)
+		if i >= 0:
+			loc[i].basis = Basis.from_euler(rot[nm], EULER_ORDER_XYZ)
+	glob.resize(n)
 	for i in n:
-		var nm: String = names[i]
-		var t := Transform3D(Basis.IDENTITY, (rest_l[i] + add[nm]) if add.has(nm) else rest_l[i])
-		if rot.has(nm):
-			t.basis = Basis.from_euler(rot[nm], EULER_ORDER_XYZ)
-		loc[i] = t
-		var pi_: int = parent[i]
-		glob[i] = (glob[pi_] * t) if pi_ >= 0 else t
+		var pi_ := parent[i]
+		glob[i] = (glob[pi_] * loc[i]) if pi_ >= 0 else loc[i]
 	if add.has("@gun"):
 		# what it holds, where the pose put it in its own space (its parts were made about its rest place)
 		var gi: int = names.find("gun")
@@ -1500,9 +1519,15 @@ static func pose_into(d: Dictionary, ph_: float, g: String, loc: Array, glob: Ar
 ## A chain of three bones reaches: the first two set the ankle where it is asked (the knee bowed toward pole),
 ## the third points at the toe (or, given none, goes on the way the second points). Then the chain's kin below follow.
 static func _reach(d: Dictionary, idx: Array, target: Vector3, pole: Vector3, toe: Vector3, loc: Array, glob: Array) -> void:
-	var H: Vector3 = glob[idx[0]].origin
-	var L1: float = d.rest_g[idx[1]].distance_to(d.rest_g[idx[0]])
-	var L2: float = d.rest_g[idx[2]].distance_to(d.rest_g[idx[1]])
+	var i0: int = idx[0]
+	var i1: int = idx[1]
+	var i2: int = idx[2]
+	var rest_g: Array = d.rest_g
+	var axis: Array = d.axis
+	var parent: PackedInt32Array = d.parent_i
+	var H: Vector3 = glob[i0].origin
+	var L1: float = rest_g[i1].distance_to(rest_g[i0])
+	var L2: float = rest_g[i2].distance_to(rest_g[i1])
 	var d0 := target - H
 	var dist := clampf(d0.length(), 1e-3, (L1 + L2) * .999)
 	var u := d0.normalized()
@@ -1511,17 +1536,21 @@ static func _reach(d: Dictionary, idx: Array, target: Vector3, pole: Vector3, to
 	var v := (pole - u * pole.dot(u)).normalized()
 	var K := H + u * a + v * h
 	var E := H + u * dist
-	_aim(d, idx[0], K - H, loc, glob)
-	_aim(d, idx[1], E - K, loc, glob)
-	_aim(d, idx[2], (toe - E) if toe != Vector3.INF else (E - K), loc, glob)   # (no toe: the end goes on straight)
+	_aim(i0, parent[i0], axis[i0], K - H, loc, glob)
+	_aim(i1, parent[i1], axis[i1], E - K, loc, glob)
+	_aim(i2, parent[i2], axis[i2], (toe - E) if toe != Vector3.INF else (E - K), loc, glob)   # (no toe: the end goes on straight)
 
 
-static func _aim(d: Dictionary, i: int, dir: Vector3, loc: Array, glob: Array) -> void:
-	var pi_: int = d.parent[i]
-	var pq: Quaternion = Quaternion((glob[pi_] as Transform3D).basis) if pi_ >= 0 else Quaternion.IDENTITY   # (pure rotations: no need to orthonormalise)
-	var q := Quaternion(d.axis[i] as Vector3, dir.normalized())
-	loc[i].basis = Basis(pq.inverse() * q)
-	glob[i] = (glob[pi_] * loc[i]) if pi_ >= 0 else loc[i]
+static func _aim(i: int, pi_: int, axis: Vector3, dir: Vector3, loc: Array, glob: Array) -> void:
+	var q := Quaternion(axis, dir.normalized())
+	if pi_ < 0:
+		loc[i].basis = Basis(q)
+		glob[i] = loc[i]
+		return
+	var pt: Transform3D = glob[pi_]
+	var t := Transform3D(Basis(Quaternion(pt.basis).inverse() * q), loc[i].origin)   # (pure rotations: no need to orthonormalise)
+	loc[i] = t
+	glob[i] = pt * t
 
 
 # ---------------------------------------------------------------- the node
@@ -1637,6 +1666,8 @@ func tick(delta: float) -> void:
 		_jerk_t += 1.0 / float(_d.jerk) * randf_range(.6, 1.6)   # (unevenly, as a thing filmed by hand)
 		_jerk_t = maxf(_jerk_t, 0.0)
 	posed += 1
+	_gt = global_transform if is_inside_tree() else transform
+	_gi = _gt.affine_inverse()
 	toes.clear()
 	if _feet.size() != _d.legs.size():
 		_feet.clear()
@@ -1703,11 +1734,11 @@ func _fix(li: int, toe: Vector3, down: bool, q: float) -> Vector3:
 		toe = WoundPose.step(self, li, toe)
 	if down:
 		# (the ground is looked up once a foot a pose: where it is held, not where the stride would have put it)
-		var own: Vector3 = global_transform.affine_inverse() * (st[0] as Vector3) if st[0] != null else toe
+		var own: Vector3 = _gi * (st[0] as Vector3) if st[0] != null else toe
 		if st[0] == null or Vector2(own.x - toe.x, own.z - toe.z).length() > 0.22:
 			own = toe   # set down (again, if stretched too far) under it
 		own.y = toe.y + _ground(own)
-		st[0] = global_transform * own
+		st[0] = _gt * own
 		st[1] = own
 		return own
 	var at := toe + Vector3(0, _ground(toe), 0)
@@ -1731,7 +1762,7 @@ func _ground(toe: Vector3) -> float:
 ## Far, it hands itself to its kind's crowd each frame (the crowd draws after every form has).
 func _process(_delta: float) -> void:
 	if far and not dead and is_visible_in_tree() == false and get_parent() and get_parent().is_visible_in_tree():
-		FormCrowd.add(kind, global_transform, fposmod(ph + _off, 1.0) if gait in GAITS else 0.0, maxi(0, GAITS.find(gait)))
+		FormCrowd.add(kind, global_transform, fposmod(ph + _off, 1.0) if gait in GAITS else 0.0, maxi(0, GAITS.find(gait)), own)
 
 
 ## Where its head is, in the world (for its owner's head-shots and its face).
