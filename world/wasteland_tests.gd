@@ -24198,6 +24198,7 @@ func debug_weave() -> void:
 			var e = _spawn_one("hl_rifle", player.global_position + Vector3(0, 0, -10), 0.5, 1.0, true)
 			await get_tree().create_timer(1.0).timeout
 			e.set_physics_process(false)
+			e.helmet = 40.0   # (whatever this one's look: not every Hearthless rifleman has a helmet)
 			var fr := Anatomy.frame_of(e)
 			var long := float(fr.long)
 			var hr := float(fr.head_r)
@@ -24400,6 +24401,46 @@ func debug_tactics() -> void:
 
 ## Testing aid: where the Hearthless are met (WHearthless). On the road: one alone waiting, a few lying in wait, a
 ## band roaming one way; and a held camp, whose people come when one is near, and once put down leave it clear.
+## No two of a band look alike (Stefan, 27 December): eight Hearthless riflemen and six Unlit gunmen, each with
+## its own seed and girth; the Hearthless in at least three looks of head and gear, a helmet's weave only on those
+## who wear one; and the far crowd draws each in its own look.
+func debug_looks() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	var seeds := {}
+	var masks := {}
+	var heads := {}
+	var tall := {}
+	var armour_right := true
+	var n := 0
+	for k in ["hl_rifle", "unlit_gun"]:
+		for i in (8 if k == "hl_rifle" else 6):
+			var e = _spawn_one(k, player.global_position + Vector3(-8 + i * 2.2, 0, -14 if k == "hl_rifle" else -20), 0.1, 0.3, true)
+			if e == null or e._fb == null or e._fb.form == null:
+				continue
+			var f: SculptForm = e._fb.form
+			n += 1
+			seeds[snappedf(f.own.x, 0.0001)] = true
+			tall[snappedf(f.scale.y, 0.0001)] = true
+			if k == "hl_rifle":
+				masks[int(f.own.y)] = true
+				heads[e._fb.look_head] = true
+				if (e._fb.look_head == SculptFolk.P_HELMET) != (e.helmet > 0.0):
+					armour_right = false
+			elif f.own.y != 1.0 and int(f.own.y - 1) & ((1 << SculptFolk.P_HELMET) | (1 << SculptFolk.P_HAT) | (1 << SculptFolk.P_CAP)) != 0:
+				armour_right = false   # (the Unlit keep their hoods)
+	# and far off, the crowd hands each its own look
+	SculptForm.near_m = 1.0
+	await get_tree().create_timer(0.6).timeout
+	var far_own := int(FormCrowd.drawn_own.get("xrifle", 0)) + int(FormCrowd.drawn_own.get("ugun", 0))
+	SculptForm.near_m = 32.0
+	print("LOOKS n=%d seeds=%d heights=%d hl_looks=%d hl_heads=%d armour=%s far_own=%d" % [n, seeds.size(), tall.size(), masks.size(), heads.size(), armour_right, far_own])
+	print("LOOKS right=%s" % [n == 14 and seeds.size() == 14 and tall.size() >= 10 and masks.size() >= 3 and heads.size() >= 2 and armour_right and far_own >= 10])
+	get_tree().quit()
+
+
 func debug_hearthless() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout

@@ -605,6 +605,9 @@ func _ready() -> void:
 		plate = float(spec.get("plate", 0.0))
 		vest = float(spec.get("vest", 0.0))
 		helmet = float(spec.get("helmet", 0.0))
+		if _fb and _fb.look_head >= 0:
+			# (people of many looks) a helmet is worn by those whose look has one, whatever their kind
+			helmet = maxf(helmet, 40.0) if _fb.look_head == SculptFolk.P_HELMET else 0.0
 		# The knight's and the breaker's own armour is their plate: it soaks the same, with nothing drawn over it
 		if plate > 0.0 and not kind in ["knight", "unlit_brute"]:
 			_fb.wear_plate(false)

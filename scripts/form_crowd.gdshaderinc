@@ -9,7 +9,7 @@ uniform int rows = 1;
 uniform int frames = 20;
 
 void vertex() {
-	v_rest = CUSTOM0.xyz; SET_MAT(CUSTOM0.w)
+	v_rest = CUSTOM0.xyz;
 	v_rest_n = CUSTOM1.xyz; v_occ = CUSTOM1.w;
 	float fr = fract(INSTANCE_CUSTOM.r) * float(frames);
 	int f0 = int(floor(fr));
@@ -22,6 +22,12 @@ void vertex() {
 	ivec2 b = ivec2(x, y + (g * frames + f1) * rows);
 	VERTEX = mix(texelFetch(moves, a, 0).xyz, texelFetch(moves, b, 0).xyz, w);
 	NORMAL = normalize(mix(texelFetch(moves, a + ivec2(vw, 0), 0).xyz, texelFetch(moves, b + ivec2(vw, 0), 0).xyz, w));
+	// its own look (FormCrowd: INSTANCE_CUSTOM.b its seed, .a its pieces' mask + 1 and its girth, as mask + 1 + girth's 0..0.99)
+	float pm = floor(INSTANCE_CUSTOM.a);
+	v_own = vec4(INSTANCE_CUSTOM.b, pm, pm > 0.5 ? (INSTANCE_CUSTOM.a - pm) * 2.0 - 1.0 : 0.0, 0.0);
+	VERTEX += own_girth(CUSTOM0.xyz, NORMAL, v_own.z);
+	float mm = own_piece(CUSTOM0.w, v_own, VERTEX);
+	SET_MAT(mm)
 }
 
 void fragment() {

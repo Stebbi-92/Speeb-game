@@ -93,6 +93,7 @@ check sculpthlspear "debug_sculptform foe=hl_spear" "SCULPTFORM built=true near=
 check sculpthlbow "debug_sculptform foe=hl_bow" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
 check formhits "debug_formhits" "FORMHITS tried=50 missed=none"
 check weave "debug_weave" "WEAVE right=true"
+check looks "debug_looks" "LOOKS right=true"
 check tactics "debug_tactics" "TACTICS covered=true peeked=true round=true held=true rushed=true threw=true loosed=true jammed=true bolted=true crept=true"
 check hearthless "debug_hearthless" "HEARTHLESS lone=true wait=true band=true waits=true roams=true camp=true camped=true cleared=true"
 check sculptbeast "debug_sculptbeast" "BEASTFORM built=13/13 gaits=[a-z,]*run[a-z,]* ground=0\\.0[0-7][0-9] samples=[1-9][0-9]+" "BEASTBITE struck=true bitten=true" "BEASTDEAD dead=true shown=true"
