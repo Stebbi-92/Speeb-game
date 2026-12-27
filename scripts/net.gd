@@ -126,11 +126,17 @@ func _ready() -> void:
 
 
 func me() -> int:
-	return multiplayer.get_unique_id() if online else 1
+	return multiplayer.get_unique_id() if online and _live() else 1
 
 
 func is_host() -> bool:
-	return online and multiplayer.is_server()
+	return online and _live() and multiplayer.is_server()
+
+
+## Whether this machine's ENet is still open. A joiner's ENet closes itself the moment the host goes (or the
+## link times out), a moment before Godot says so: asking its id then is an engine error.
+func _live() -> bool:
+	return peer != null and peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED
 
 
 ## True when this machine decides for the fellowship: the host, or a pilgrim walking alone.
@@ -172,8 +178,8 @@ func pilgrims() -> Array:
 
 
 func _log(t: String) -> void:
-	if dedicated or Engine.is_editor_hint() or debug_link:
-		print("[%s] %s" % [Time.get_time_string_from_system(), t])
+	# Always to the log file too: a pilgrim's log is how a failed join is understood afterwards
+	print("[%s] %s" % [Time.get_time_string_from_system(), t])
 	status_changed.emit(t)
 
 
@@ -394,6 +400,7 @@ func _on_failed() -> void:
 
 
 func _on_server_gone() -> void:
+	_log("The connection to the host closed%s." % ("" if not via_link else " (%s)" % tunnel.describe()))
 	leave("The host has left. The fellowship is broken.")
 
 
@@ -407,6 +414,11 @@ func _on_peer_connected(id: int) -> void:
 				_log("A machine came in and never said who it was. It is let go.")
 				peer.disconnect_peer(id))
 
+
+## Seconds a refused machine is given to hear why before its link is cut. Cutting it drops whatever ENet has not yet
+## had answered, the reason too, and over a relayed link half a second is often not enough: the pilgrim was cut off
+## with no word. (They leave by themselves the moment the reason comes.)
+const REFUSE_CUT := 5.0
 
 ## Seconds a machine that has come in may take to say hello before it is let go.
 const HELLO_WAIT := 60.0
@@ -435,7 +447,7 @@ func _on_peer_disconnected(id: int) -> void:
 	if not is_host():
 		return
 	if players.has(id):
-		_log("%s has left the fellowship." % players[id].name)
+		_log("%s has left the fellowship.%s" % [players[id].name, "" if tunnel.role != "host" else " (" + tunnel.describe() + ")"])
 		players.erase(id)
 		if leader == id:
 			leader = 1 if not dedicated else (players.keys()[0] if not players.is_empty() else 0)
@@ -469,11 +481,11 @@ func _hello(pname: String, proto: String, version: String, word := "") -> void:
 	if proto != PROTOCOL or (version != mine and version != "" and mine != ""):
 		# Builds that differ disagree on items, foes and the world, even when the wire looks the same
 		_refused.rpc_id(id, "This fellowship walks Brelm %s, and you have %s. Update to join (the menu offers it)." % [mine, version])
-		get_tree().create_timer(0.5).timeout.connect(func(): if peer: peer.disconnect_peer(id))
+		get_tree().create_timer(REFUSE_CUT).timeout.connect(func(): if peer and peer.get_peer(id): peer.disconnect_peer(id))
 		return
 	if password != "" and word.strip_edges() != password:
 		_refused.rpc_id(id, "This fellowship is closed. Its host must give you its word.")
-		get_tree().create_timer(0.5).timeout.connect(func(): if peer: peer.disconnect_peer(id))
+		get_tree().create_timer(REFUSE_CUT).timeout.connect(func(): if peer and peer.get_peer(id): peer.disconnect_peer(id))
 		return
 	var used := []
 	for k in players:
@@ -483,7 +495,7 @@ func _hello(pname: String, proto: String, version: String, word := "") -> void:
 		slot += 1
 	if slot >= cap() or players.size() >= cap():   # count heads, not the first free place: one may have left from the middle
 		_refused.rpc_id(id, "The fellowship is full." if slot >= MAX_PLAYERS else "This fellowship walks a trial, and the trials take four at most. Join when they are back in the waste or the gathering.")
-		get_tree().create_timer(0.5).timeout.connect(func(): if peer: peer.disconnect_peer(id))
+		get_tree().create_timer(REFUSE_CUT).timeout.connect(func(): if peer and peer.get_peer(id): peer.disconnect_peer(id))
 		return
 	pname = clean_name(pname)
 	if pname == "":
@@ -492,7 +504,7 @@ func _hello(pname: String, proto: String, version: String, word := "") -> void:
 		_load_bans()   # read again at each knock, so the file may be edited by hand while the server runs
 	if sent_away.has(pname.to_lower()) or (dedicated and is_banned(pname, _address_of(id))):
 		_refused.rpc_id(id, "The host has sent you away from this fellowship.")
-		get_tree().create_timer(0.5).timeout.connect(func(): if peer: peer.disconnect_peer(id))
+		get_tree().create_timer(REFUSE_CUT).timeout.connect(func(): if peer and peer.get_peer(id): peer.disconnect_peer(id))
 		return
 	players[id] = {"name": pname, "slot": slot}
 	if leader == 0:
@@ -876,6 +888,7 @@ func send_snapshot(id: int, d: Dictionary) -> void:
 		for i in n:
 			lvl._w_snap_part(i, n, raw.size(), packed.slice(i * SNAP_PART, mini((i + 1) * SNAP_PART, packed.size())))
 		return
+	_log("The world goes to %s (%d kB in %d parts)." % [name_of(id), packed.size() / 1024, n])
 	for i in n:
 		_snap_part.rpc_id(id, seq, i, n, raw.size(), packed.slice(i * SNAP_PART, mini((i + 1) * SNAP_PART, packed.size())))
 
