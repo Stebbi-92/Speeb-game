@@ -382,7 +382,10 @@ func _process(delta: float) -> void:
 	WWalkGrid.pump(w)   # (once a frame, whoever asks first: the town's grid about a pilgrim)
 	_far_look(delta)
 	# Only those near enough to be seen go about their day
-	if w.player == null or global_position.distance_to(w.player.global_position) > 90.0:
+	var off := global_position.distance_to(w.player.global_position) if w.player != null else INF
+	if off > 90.0:
+		if off > REST_PAST and _far:
+			_rest()
 		return
 	if WPerf.on:
 		var t0 := Time.get_ticks_usec()
@@ -390,6 +393,25 @@ func _process(delta: float) -> void:
 		WPerf.took_over("townsfolk", t0, 99.0)
 		return
 	_live(delta)
+
+
+## Far from everyone, they and their figure are not stepped at all, only looked at again within the second. (Every town in
+## the world has its folk standing from the start: some 270 of them, each with a figure and a voice, were stepped every
+## frame wherever one was, near half of what an empty camp's frame cost.)
+const REST_PAST := 130.0
+static var resting := 0   ## (for the checks)
+
+func _rest() -> void:
+	set_process(false)
+	fig.set_process(false)
+	resting += 1
+	get_tree().create_timer(_rng.randf_range(0.5, 0.9)).timeout.connect(_wake)
+
+
+func _wake() -> void:
+	resting -= 1
+	fig.set_process(true)
+	set_process(true)
 
 
 ## Drawn near or far, by how far the eye is (see FAR_IN), looked at a few times a second; while far, the baked

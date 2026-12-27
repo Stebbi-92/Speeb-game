@@ -13,6 +13,24 @@ const FRAMES := 20                       ## baked frames per gait cycle
 const GAITS := ["stand", "walk", "run"]  ## baked for the crowd, in this order
 static var on := true                    ## forms=old on the command line brings back the old bodies
 static var near_m := 32.0                ## nearer than this a form is posed here; further, the crowd draws it
+## With many near, only the nearest are posed and skinned one by one; those past them walk with the crowd until they
+## come close, strike, take aim, are hurt, or are aimed at. (The raid bench, 27 December: each one posed cost a fifth of
+## a millisecond a frame and as much again to skin and draw, and forty of them were half the frame.)
+const POSED_MOST := 14
+const EACH_FRAME := 8                    ## how many of the nearest are posed for every frame then,
+const HALF_THE_FRAMES := 20             ## and how many for every other; the rest for every third
+const POSED_LEAST_M := 11.0             ## but never any nearer than this
+static var near_now := 32.0             ## how near one must be just now
+static var each_within := INF
+const LIGHT_PAST := 6.0                 ## (m) no nearer than this in the lighter skin
+var light := false                      ## whether it wears it
+static var half_within := INF
+static var hits_moved := 0              ## (for the checks) how often hit parts have been set after their bones
+static var thrifty := true
+static var _seen_at := {}               ## how far each stood when it was last asked, since the last reckoning
+static var _seen_t := 0
+static var aim_from := Vector3.INF      ## the eye, and the way it looks, while a pilgrim here looks down the sights
+static var aim_dir := Vector3.FORWARD
 static var _kinds := {}
 
 var kind := "stalker"
@@ -1351,8 +1369,9 @@ func _follow_hits(dist := 0.0) -> void:
 	if _hit_shapes.is_empty() or not is_instance_valid(_hit_body):
 		return
 	_hit_turn += 1
-	if dist > HIT_NEAR and _hit_turn % 4 != 0:
+	if _hit_turn % 4 != 0 and (dist > HIT_NEAR or not _before_the_eye(dist)):
 		return
+	hits_moved += 1
 	var rel := _hit_body.global_transform.affine_inverse() * global_transform
 	for hs in _hit_shapes:
 		var bi: int = hs[1]
@@ -1372,6 +1391,20 @@ func _follow_hits(dist := 0.0) -> void:
 		hs[5] = b
 		hn.transform = _hit_place(a, b)
 		hs[6] = hn.transform
+
+
+## Whether a shot, a slug or a blade of the one at this screen could be meant for it now: close by, or within some
+## ten degrees of the middle of the view. (Its hit parts are set after its bones at every pose then; one off to the side
+## or behind, every fourth, as past 20 m.)
+func _before_the_eye(dist: float) -> bool:
+	if not thrifty or dist < 3.5:
+		return true
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return true
+	var to := global_position + Vector3(0, scale.x * 0.8, 0) - cam.global_position
+	var on := -to.dot(cam.global_transform.basis.z)
+	return on > 0.0 and to.length_squared() - on * on < pow(1.2 * scale.x + on * 0.18, 2.0)
 
 
 ## Poses the bones for a phase of a gait: loc (local) and glob (in the form's own space), as Transform3D arrays.
@@ -1533,6 +1566,7 @@ func tick(delta: float) -> void:
 	if dead or limp:
 		far = false
 		visible = true
+		_skin_of(false)
 		return
 	# its pace as it really goes over the ground, whatever its owner says (it may be shoved, or slide)
 	if is_inside_tree() and delta > 0.0:
@@ -1570,10 +1604,13 @@ func tick(delta: float) -> void:
 	ph = fposmod(ph + delta * f, 1.0)
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var dist := cam.global_position.distance_to(global_position) if cam else 0.0
-	far = cam != null and dist > near_m
+	far = cam != null and dist > _own_within(dist)
 	visible = not far
 	if far:
 		return
+	# in a crowd, those behind the nearest few wear the crowd's own lighter skin (a quarter of the triangles, in the
+	# picture and in every shadow it throws), whole again as they come to the front or the sights are laid on them
+	_skin_of(dist > maxf(each_within, LIGHT_PAST) * (0.85 if light else 1.0) and not _aimed_at(dist))
 	# Posing is the dear part (the raid bench, 25 and 26 December): out of sight it is not posed at all; near,
 	# every time within a quarter of the near distance (8 m), then every other time, every third past half of it,
 	# and every fourth past three quarters
@@ -1582,6 +1619,8 @@ func tick(delta: float) -> void:
 	if posed > 0 and cam and dist > 4.0 * scale.x and not cam.is_position_in_frustum(global_position + Vector3(0, scale.x * .6, 0)):
 		return
 	var every := 1 if dist <= near_m * .25 else (2 if dist <= near_m * .5 else (3 if dist <= near_m * .75 else 4))
+	if dist > each_within and strike < 0.0:
+		every = maxi(every, 2 if dist <= half_within else 3)
 	@warning_ignore("integer_division")
 	if posed > 0 and not _due and _turn / every == turn0 / every:
 		return
@@ -1607,6 +1646,46 @@ func tick(delta: float) -> void:
 		skel.set_bone_pose_position(i, _loc[i].origin)
 		skel.set_bone_pose_rotation(i, Quaternion((_loc[i] as Transform3D).basis))
 	_follow_hits(dist)
+
+
+## How near it must be to be posed on its own (see POSED_MOST). One already posed is let go a little later than it is taken
+## up, so none flickers from one to the other.
+func _own_within(dist: float) -> float:
+	_seen_at[get_instance_id()] = dist
+	var now := Time.get_ticks_msec()
+	if now - _seen_t > 250:
+		_seen_t = now
+		_reckon()
+	if _aimed_at(dist):
+		return INF
+	if near_now >= near_m or strike >= 0.0 or aiming or held or wound != Vector4.ZERO or climb:
+		return near_m
+	return near_now * (1.0 if far else 1.12)
+
+
+func _skin_of(l: bool) -> void:
+	if l != light and _d.has("mesh_low"):
+		light = l
+		mesh.mesh = _d.mesh_low if l else _d.mesh
+
+
+## Works out near_now from how far off each form stood in the last quarter of a second.
+static func _reckon() -> void:
+	var at := PackedFloat32Array(_seen_at.values())
+	_seen_at.clear()
+	at.sort()
+	each_within = at[EACH_FRAME] if thrifty and at.size() > POSED_MOST else INF
+	half_within = at[HALF_THE_FRAMES] if thrifty and at.size() > HALF_THE_FRAMES else INF
+	near_now = near_m if at.size() <= POSED_MOST or not thrifty else clampf(at[POSED_MOST], minf(POSED_LEAST_M, near_m), near_m)
+
+
+## Whether the sights are laid on it, or close by.
+func _aimed_at(dist: float) -> bool:
+	if aim_from == Vector3.INF or dist > 200.0:
+		return false
+	var to := global_position + Vector3(0, scale.x * 0.8, 0) - aim_from
+	var on := to.dot(aim_dir)
+	return on > 0.0 and (to - aim_dir * on).length_squared() < pow(1.0 * scale.x + on * 0.03, 2.0)
 
 
 ## A foot held where it was set while it is down (let go if the body has gone too far from it), carried

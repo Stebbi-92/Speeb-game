@@ -768,6 +768,7 @@ func _think_every() -> int:
 	return 2 if _near_d < 60.0 else 3
 
 
+static var thrifty := true ## (the checks turn it off, to set it beside every step taken)
 const CROWD := 16          ## foes about, past which...
 const CROWD_NEAR := 10.0   ## (m) ...those further off than this think every other step
 const MOST_HELD := 5       ## steps it may coast through for want of a drawn frame
@@ -783,6 +784,18 @@ func _coasts() -> bool:
 	if _lod_n < _think_every():
 		return true
 	return boss == "" and _charge_t <= 0.0 and _lod_n < MOST_HELD and _thought_in == Engine.get_process_frames() and _grounded()
+
+
+var _owed := 0             ## steps it has stood by for, and goes with its next
+var _moved_in := -1        ## the drawn frame it last moved in
+static var slides_spared := 0   ## (for the checks)
+static var walks_spared := 0
+
+
+## Whether it need not even move in this step: it has moved once already for the frame that is to be drawn. It goes the
+## whole way with its next step, in one slide.
+func _stands_by() -> bool:
+	return thrifty and boss == "" and _charge_t <= 0.0 and _owed < MOST_HELD and _moved_in == Engine.get_process_frames() and _grounded()
 
 
 ## Not in a leap or a fall, which each full step reckons by its own time.
@@ -801,8 +814,16 @@ func _lap_mark(what: String) -> void:
 	_lap = now
 
 
-## move_and_slide, with the moving that came before it and the slide timed apart (bench only).
+## move_and_slide, with the moving that came before it and the slide timed apart (bench only). What it is owed (see
+## _stands_by) it goes in the one slide.
 func _slide(before := "move") -> void:
+	if _owed > 0:
+		var k := 1.0 + _owed
+		_owed = 0
+		velocity *= k
+		_slide(before)
+		velocity /= k
+		return
 	if WPerf.on:
 		_lap_mark(before)
 		move_and_slide()
@@ -817,14 +838,21 @@ func _physics_process(delta: float) -> void:
 	_lod_n += 1
 	_lod_dt += delta
 	if _coasts():
-		_coast(delta)
+		if _stands_by():
+			_owed += 1
+			slides_spared += 1
+		else:
+			_moved_in = Engine.get_process_frames()
+			_coast(delta)
 	else:
+		_moved_in = Engine.get_process_frames()
 		var dt := _lod_dt
 		_steps_held = _lod_n
 		_thought_in = Engine.get_process_frames()
 		_lod_n = 0
 		_lod_dt = 0.0
 		_physics_tick(dt)
+		_owed = 0
 		if WPerf.on: _lap_mark("tail")
 		_strides(dt)
 		if WPerf.on: _lap_mark("strides")
@@ -883,6 +911,12 @@ func _strides(dt: float) -> void:
 
 ## Between its full steps: on as it was going, held to the ground (as _physics_tick moves it).
 func _coast(delta: float) -> void:
+	# Many about: with its feet down and nothing in its way it is only set a hand's breadth on, and its next full step's
+	# slide holds it to the ground and off whatever it has come up against
+	if thrifty and _owed == 0 and level.foes.size() > CROWD and is_on_floor() and not is_on_wall() and velocity.length_squared() < 64.0:
+		global_position += Vector3(velocity.x, 0.0, velocity.z) * (level.enemy_time * delta)
+		walks_spared += 1
+		return
 	var real_v := velocity
 	if motion_mode == CharacterBody3D.MOTION_MODE_GROUNDED and not is_on_floor():
 		real_v.y -= 20.0 * delta

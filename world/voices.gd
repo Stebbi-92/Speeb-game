@@ -178,6 +178,7 @@ func say(text: String, murmur_secs := 0.0) -> float:
 		stream = clips[0]
 		_place()
 		play()
+		set_process(true)
 		return secs
 	spoken = false
 	_base_db = -6.0
@@ -185,6 +186,7 @@ func say(text: String, murmur_secs := 0.0) -> float:
 	stream = WBabble.make(who if who != "" else voice, text, secs)
 	_place()
 	play()
+	set_process(true)
 	return secs
 
 
@@ -198,10 +200,13 @@ func _next() -> void:
 		return
 	stream = _queue.pop_front()
 	play()
+	set_process(true)
 
 
 func _process(delta: float) -> void:
-	if playing:
+	if not playing:
+		set_process(false)   # (until it speaks again: see _next and say)
+	else:
 		_ray_t -= delta
 		if _ray_t <= 0.0:
 			_ray_t = 0.2

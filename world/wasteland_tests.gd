@@ -24172,3 +24172,58 @@ func debug_foethrift() -> void:
 			es[i].velocity = Vector3.ZERO
 	print("FOETHRIFT steps=%s poses_once=%s keeps_pace=%s %s" % [runs[1].steps > 2.5, runs[1].poses <= 1.05, absf(runs[1].went - runs[0].went) < 0.35 * runs[0].went, runs])
 	get_tree().quit()
+
+
+## A great crowd costs what is seen of it: past the nearest few, foes walk with their kind's crowd or wear its lighter
+## skin, one in the sights is itself however far; sounds take turns at a few players and the short ones are kept unpacked;
+## and the towns' folk, far from everyone, are not stepped (and are again when one comes).
+func debug_crowdthrift() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	dev.god = true
+	clock = 22.0
+	await get_tree().create_timer(2.0).timeout
+	var es := []
+	for i in 40:
+		var a := TAU * i / 40.0
+		var q := player.global_position + Vector3(cos(a), 0.0, sin(a)) * (8.0 + i % 5 * 5.0)
+		q.y = terrain.height_at(q.x, q.z) + 0.6
+		es.append(spawn_at(["rusher", "howler"][i % 2], q))
+	combat_frozen = true
+	await get_tree().create_timer(1.5).timeout
+	var fs := es.map(func(e): return _form_of(e))
+	var at := func(f): return player.cam.global_position.distance_to(f.global_position)
+	var posed: int = fs.filter(func(f): return not f.far).size()
+	var near_kept: bool = fs.all(func(f): return at.call(f) > SculptForm.POSED_LEAST_M - 0.5 or not f.far)
+	var light: int = fs.filter(func(f): return not f.far and f.light).size()
+	var budget: bool = posed <= SculptForm.POSED_MOST + 10 and near_kept and light > 0 and fs.filter(func(f): return f.far).size() >= 12
+	var off: SculptForm = fs.filter(func(f): return f.far)[0]
+	SculptForm.aim_from = player.cam.global_position
+	SculptForm.aim_dir = (off.global_position + Vector3(0, 0.9, 0) - SculptForm.aim_from).normalized()
+	off.tick(0.016)
+	var aimed: bool = not off.far and not off.light
+	SculptForm.aim_from = Vector3.INF
+	var before := get_child_count()
+	for i in 90:
+		sfx(["foe_step", "bite", "growl_1"][i % 3], -4.0, player.global_position + Vector3(3, 0, 0))
+		sfx("click", -20.0)
+		if i % 3 == 2:
+			await get_tree().create_timer(0.05).timeout
+	var turns: bool = _players.size() <= MAX_VOICES + 1 and _flat_players.size() < 60 and get_child_count() - before < 10
+	var t := 0.0
+	while Pcm.held == 0 and t < 20.0:
+		await get_tree().create_timer(0.5).timeout
+		t += 0.5
+	var kept: bool = Pcm._done.keys().any(func(k): return Pcm._done[k] != null and absf(Pcm._done[k].get_length() - load(k).get_length()) < 0.02)
+	for e in es:
+		e.queue_free()
+	var folk := find_children("*", "WTownsfolk", true, false).filter(func(n): return not n.away)
+	var rest := WTownsfolk.resting
+	folk.sort_custom(func(a, b): return a.global_position.distance_to(player.global_position) > b.global_position.distance_to(player.global_position))
+	var one: WTownsfolk = folk[0]
+	player.place(one.global_position + Vector3(2, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.5).timeout
+	var woke: bool = one.is_processing() and one.fig.is_processing()
+	print("CROWDTHRIFT budget=%s aimed=%s sounds=%s kept=%s rests=%s wakes=%s (posed %d light %d players %d/%d resting %d of %d)" % [budget, aimed, turns, kept, rest > folk.size() / 2, woke, posed, light, _players.size(), _flat_players.size(), rest, folk.size()])
+	get_tree().quit()

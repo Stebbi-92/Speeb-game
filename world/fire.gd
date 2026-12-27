@@ -13,6 +13,7 @@ var size := 1.0
 var _base := 1.0
 var _t := 0.0
 var _feel := 0.0
+var _afar := false
 var _puffs: Array[CPUParticles3D] = []   ## its sparks and smoke, leant with the wind
 
 ## Where the wind pushes smoke and sparks this moment (the same wind the sails feel), set by the weather.
@@ -65,11 +66,15 @@ func _process(delta: float) -> void:
 	_feel -= delta
 	if _feel <= 0.0:
 		_feel = 0.2 + randf() * 0.05
+		var cam := get_viewport().get_camera_3d()
+		_afar = cam != null and cam.global_position.distance_squared_to(global_position) > 150.0 * 150.0
+		for p in _puffs:
+			p.visible = not _afar   # (past where they are drawn: hidden, their sparks are not stepped)
 		if is_visible_in_tree():
 			FirePool.touch(global_position, clampf(size * 0.6, 0.3, 2.5), size * 0.8 + 0.3, false)
 			for p in _puffs:
 				p.gravity = Vector3(0, 0.6 if p.mesh.size.x < 0.3 else 0.35, 0) + gust * (0.8 if p.mesh.size.x < 0.3 else 1.0)
-	if light == null or not is_instance_valid(light) or not is_visible_in_tree():
+	if _afar or light == null or not is_instance_valid(light) or not is_visible_in_tree():
 		return
 	_t += delta
 	light.light_energy = _base * (0.86 + 0.09 * sin(_t * 11.0) + 0.05 * sin(_t * 23.0 + 1.3) + 0.04 * sin(_t * 5.1))
