@@ -2219,13 +2219,13 @@ func _streak_keys(e: InputEvent) -> bool:
 ## empty: the hands are empty (all put away), so no slot is lit and "Empty hands" is named under the bar.
 func set_hotbar(slot: int, faith: float, milk: int, empty := false) -> void:
 	hotbar.visible = slot >= 0
-	var cells := 11 if Game.wasteland else 6   # the waste's belt: nine slots, the thrown and the kit
+	var cells := 11 if Game.waste_bar() else 6   # the waste's belt: nine slots, the thrown and the kit
 	# Low in the middle of the screen. Offsets, not position: position would put it off the screen.
 	hotbar.anchor_left = 0.5
 	hotbar.anchor_right = 0.5
 	hotbar.anchor_top = 1.0
 	hotbar.anchor_bottom = 1.0
-	hotbar.offset_left = -Hotbar.W * cells * 0.5 - (4.0 if Game.wasteland else 0.0)
+	hotbar.offset_left = -Hotbar.W * cells * 0.5 - (4.0 if Game.waste_bar() else 0.0)
 	hotbar.offset_right = Hotbar.W * cells * 0.5 + 4.0
 	hotbar.offset_top = -108
 	hotbar.offset_bottom = -108 + Hotbar.W + 24
@@ -2334,7 +2334,7 @@ class Hotbar extends Control:
 		return true
 
 	func _draw() -> void:
-		if Game.wasteland and is_instance_valid(arms):
+		if Game.waste_bar() and is_instance_valid(arms):
 			_draw_waste()
 			return
 		var gold := Color(0.86, 0.80, 0.66)
@@ -2530,8 +2530,8 @@ func _page_display() -> void:
 		Game.quality = i
 		Game.save()
 		_requality())
-	_toggle("New town buildings (Cinderwick, Saint Hesk's, the Lantern Well, the Quiet Kiln, Mourner's Rest, Gallowmere, Ember Hollow, Last Light, Hearthholm, Rimefold, Shadewell, Saltreach, Lens Camp, Hornring, the Hanging Town, Stillwater)", Game.town_art, func(on): Game.town_art = on; Game.save())
-	_note_line("Towns built from their own kits, a preview. Takes effect the next time a world is loaded.")
+	_toggle("New town buildings", Game.town_art, func(on): Game.town_art = on; Game.save())
+	_note_line("Towns built from their own kits, a preview: Cinderwick, Saint Hesk's, the Lantern Well, the Quiet Kiln, Mourner's Rest, Gallowmere, Ember Hollow, Last Light, Hearthholm, Rimefold, Shadewell, Saltreach, Lens Camp, Hornring, the Hanging Town and Stillwater. Takes effect the next time a world is loaded.")
 	_choice("Anti-aliasing", Game.AA_MODES, Game.aa, func(i): Game.aa = i; _apply_display())
 	_choice("Render scale", ["100%", "85%", "70%", "50%"], Game.render_scale, func(i): Game.render_scale = i; _apply_display())
 	_note_line("Below 100% the world is drawn smaller and sharpened back up: faster, a little softer.")

@@ -592,10 +592,7 @@ func gain_pxp(n: int) -> void:
 
 
 func unlocked(t: Dictionary, id: String) -> bool:
-	return t.has(id) and (all_arms or int(t[id].unlock) <= plevel)
-
-
-var all_arms := false   ## at the shooting range every arm and part may be chosen, earned or not
+	return t.has(id) and int(t[id].unlock) <= plevel
 
 
 ## Puts anything not yet earned (or no longer known) back to the defaults.
@@ -636,7 +633,20 @@ func shown_look() -> Dictionary:
 
 
 func arms_now() -> Dictionary:
-	return warms if wasteland and not warms.is_empty() else loadout
+	if wasteland and not warms.is_empty():
+		return warms
+	return range_arms if not range_arms.is_empty() else loadout
+
+
+## The shooting range's arms (levels/range.gd), in the waste's shape: every gun to choose from, two long guns
+## and a side arm on the bar, parts that work as they do in the waste. {} anywhere else.
+var range_arms := {}
+
+
+## Whether the bar is the waste's (long gun, second long gun, side arm, blade, then the relics): in the waste
+## and at the shooting range.
+func waste_bar() -> bool:
+	return wasteland or not range_arms.is_empty()
 
 
 ## Everything fitted to a gun.
@@ -665,6 +675,8 @@ func mount_of(gun: String) -> String:
 func gun_mods(gun: String) -> Dictionary:
 	if wasteland and not warms.is_empty():
 		return WArms.mods(warms, gun)
+	if not range_arms.is_empty():
+		return WArms.mods(range_arms, gun)
 	var out := {}
 	for k in WArms.MOD_KEYS:
 		out[k] = 1.0

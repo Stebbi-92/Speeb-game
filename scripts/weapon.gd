@@ -200,7 +200,7 @@ func equip_loadout() -> void:
 	guns = [str(lo.get("primary", "shotgun")), str(lo.get("secondary", "pistol"))]
 	# In the waste a second long gun may be carried too: long gun, second long gun, side arm
 	var g2 := str(lo.get("primary2", ""))
-	if Game.wasteland and ArmsDB.GUNS.has(g2) and g2 != guns[0]:
+	if Game.waste_bar() and ArmsDB.GUNS.has(g2) and g2 != guns[0]:
 		guns.insert(1, g2)
 	for g in guns:
 		if not ArmsDB.GUNS.has(g):
@@ -3455,7 +3455,7 @@ func _mag_node(n: Node3D) -> Node3D:
 
 ## The sniper's own long glass. In the trials it always has it; in the waste it is a part to make and fit.
 static func built_glass(g: String, fit: Array) -> bool:
-	return g == "sniper" and (not Game.wasteland or "scope" in fit)
+	return g == "sniper" and (not Game.waste_bar() or "scope" in fit)
 
 
 ## Builds a gun from plain shapes: barrel along -Z, the hand at the origin, the stock behind.

@@ -906,7 +906,7 @@ func _physics_tick(delta: float) -> void:
 		return   # (gone back into the waste, or taken by the watch it could not leave)
 	# A form that falls from the world, or strays too far from it, is simply unmade
 	# (a bowl's warden rises on the far side of the bowl from a keeper at its edge, and comes to it: not unmade)
-	if global_position.y < level.kill_y or (not idle and global_position.distance_to(p.global_position) > lost_at()):
+	if global_position.y < level.kill_y or (not idle and not level.get("foes_kept") and global_position.distance_to(p.global_position) > lost_at()):
 		die(false)
 		return
 	var target := p.global_position + Vector3(0, 1.3, 0)
@@ -3954,8 +3954,8 @@ func _shut_out(delta: float) -> bool:
 ## A form walled off from every pilgrim for long (taken shape behind a wall, or wandered through a gap)
 ## is drawn back into the open near them, so that every gathering can be finished.
 func _rescue(delta: float, idle: bool, p: Node3D = null) -> void:
-	if idle or kind == "mite":
-		return
+	if idle or kind == "mite" or level.get("foes_kept"):
+		return   # (the shooting range keeps its foes where they were set out, however far)
 	_sight_t -= delta
 	if _sight_t > 0.0:
 		return

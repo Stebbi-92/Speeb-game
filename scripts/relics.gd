@@ -309,14 +309,14 @@ func _unhandled_input(e: InputEvent) -> void:
 		# Change gun out of empty hands takes up what was put away
 		holster(false)
 		return
-	if Game.wasteland:
-		# In the waste the bar is: long gun, second long gun, side arm, blade, prayer, lantern, milk, claw, censer
+	if Game.waste_bar():
+		# In the waste (and at the shooting range) the bar is: long gun, second long gun, side arm, blade, prayer, lantern, milk, claw, censer
 		for i in 9:
 			if e.is_action_pressed("slot_%d" % (i + 1)):
 				if i < 3:
 					var g: String = WArms.carried(Game.arms_now())[i]
 					if g == "":
-						Game.main.hud.notify("No second long gun carried. Choose one at camp, in a town or at a workbench.")
+						Game.main.hud.notify("No second long gun carried. Choose one at camp, in a town or at a workbench." if Game.wasteland else "No second long gun carried. Choose one at the range desk.")
 						return
 					var was := _unholster_to_arms() if slot != 0 or holstered else false
 					if player.weapon:

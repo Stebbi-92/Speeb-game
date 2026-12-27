@@ -17,18 +17,19 @@ const FORMS := ["rusher", "spitter", "idol", "swarm", "mite", "spider", "brute",
 	"saltbone", "saltrifle", "vigil", "warden", "deacon", "drowned", "wisp", "knight", "elite", "colossus"]
 const DESK_X := -14.0     ## the range desk stands at the left end of the line
 const LINE_Z := 0.0       ## the firing line; the range runs down -Z from it
-const LOG_N := 9          ## lines kept in the hit log
+const HISTORY_N := 80     ## hits kept for the desk's history
 
 var reach := 1600.0       ## (Arms.spec) rounds fly this far here, not just their gun's usual reach
 var free_ammo := true     ## (Net.unlimited_ammo)
 var ears_kept := true     ## (WEars.kept)
+var foes_kept := true     ## (LesserSpeeb) a foe set out far off is not unmade for straying, nor brought nearer
 var foes_hurt := false    ## whether a foe set out can harm the pilgrim
 var foe_dist := 50.0      ## where the next foe is set out
 var targets_all: Array = []
-var _log: Array = []
-var _log_label: Label
-var _head_label: Label
-var _loadout_was := {}
+var history: Array = []   ## the hits, newest first: what the board draws and the desk lists
+var hits_n := 0           ## shots that struck something (a load of shot counts once)
+var _hit_frame := -1
+var board: Control = null
 var _wounds := {}         ## foe -> the wound model's last report on it (Anatomy.on_wound)
 var _anatomy: GDScript = null
 var desk: Control = null
@@ -39,9 +40,7 @@ func build() -> void:
 	place = "The Shooting Range"
 	combat = false            # no gatherings come; foes are only those set out at the desk
 	spiders = false
-	_loadout_was = Game.loadout.duplicate(true)
-	Game.all_arms = true
-	Game.loadout["wear"] = {"ears": "electronic_earmuffs"}
+	Game.range_arms = start_arms()
 	setup_env(Color(0.36, 0.52, 0.78), Color(0.80, 0.83, 0.84), Color(0.42, 0.39, 0.33), Color(0.78, 0.81, 0.84), 0.00025, 0.6)
 	add_sun(Vector3(-48, 35, 0), Color(1.0, 0.96, 0.88), 1.3)
 	sun.directional_shadow_max_distance = 200
@@ -60,20 +59,45 @@ func build() -> void:
 			_anatomy.set("on_wound", _on_wound)
 
 
+## The range's arms: every gun, blade, throw and kit to choose from, a scoped rifle, a machine gun and a pistol
+## on the bar, and electronic earmuffs on.
+static func start_arms() -> Dictionary:
+	var a := WArms.clean(null)
+	a.owned = ArmsDB.GUNS.keys()
+	a.blades = ArmsDB.MELEE.keys()
+	a.thrown = ArmsDB.GRENADES.keys()
+	a.kits = ArmsDB.GADGETS.keys()
+	a.primary = "sniper"
+	a.primary2 = "machine_gun"
+	a.secondary = "pistol"
+	a.mounts = {"sniper": ["scope"]}
+	a.parts = {}
+	a.wear = {"ears": "electronic_earmuffs"}
+	a.ears_last = "electronic_earmuffs"
+	return a
+
+
 func intro() -> void:
-	_make_log()
-	hud.set_objective("At the range desk (%s on the bench): arms, hearing and foes" % Game.key_text("interact"))
+	board = load("res://scripts/range_board.gd").new()
+	board.site = self
+	hud.root.add_child(board)
+	hud.set_objective("The range desk is at the left end of the firing line: arms, hearing, foes and the hit history")
 	await hud.title_card("", place)
+
+
+## (Level) Before the range begins, its arms page; not in the headless checks.
+func _choose_arms() -> void:
+	await get_tree().create_timer(0.6).timeout
+	if is_inside_tree() and player != null:
+		open_desk("arms")
 
 
 func _exit_tree() -> void:
 	if _anatomy and _anatomy.get("on_wound") != null:
 		_anatomy.set("on_wound", Callable())
-	Game.all_arms = false
-	Game.loadout = _loadout_was
-	Game.save()
-	if is_instance_valid(_log_label):
-		_log_label.get_parent().queue_free()
+	Game.range_arms = {}
+	if is_instance_valid(board):
+		board.queue_free()
 	super._exit_tree()
 
 
@@ -131,9 +155,12 @@ func _lay_line() -> void:
 	var top := box(Vector3(DESK_X, 0.88, LINE_Z), Vector3(2.0, 0.08, 0.9), white)
 	for sx in [-0.9, 0.9]:
 		box(Vector3(DESK_X + sx, 0.43, LINE_Z), Vector3(0.1, 0.86, 0.8), wood)
-	box(Vector3(DESK_X, 1.4, LINE_Z - 0.3), Vector3(1.4, 0.34, 0.04), white, false)
+	var sign := box(Vector3(DESK_X, 1.4, LINE_Z - 0.3), Vector3(1.4, 0.34, 0.04), white)
 	label3d("RANGE DESK", Vector3(DESK_X, 1.4, LINE_Z - 0.27), 0.3, Color(0.2, 0.2, 0.2))
-	interact_area(top.position + Vector3(0, 0.3, 0.3), 1.6, "Open the range desk", open_desk, 0.0, false)
+	# The desk itself and its sign take the key (a sphere about it is not seen from inside it, up close)
+	for b in [top, sign]:
+		personal_interactable(b.get_child(0), "Open the range desk", open_desk)
+	interact_area(top.position + Vector3(0, 0.3, 0.6), 1.2, "Open the range desk", open_desk, 0.0, false)
 	# The line itself, painted on the gravel
 	box(Vector3(0, 0.065, LINE_Z - 0.6), Vector3(30, 0.01, 0.12), white, false)
 
@@ -155,8 +182,10 @@ func _lay_row(d: float) -> void:
 		targets_all.append(t)
 	var post := mat(Color(0.30, 0.26, 0.22), 0.9, 0.3)
 	var sx := -21.0 * wide
-	box(Vector3(sx, 1.2 * k, z), Vector3(0.12 * k, 2.4 * k, 0.12 * k), post)
+	var pole := box(Vector3(sx, 1.2 * k, z), Vector3(0.12 * k, 2.4 * k, 0.12 * k), post)
 	box(Vector3(sx, 2.4 * k, z + 0.07 * k), Vector3(1.3 * k, 0.6 * k, 0.04), mat(Color(0.95, 0.85, 0.2), 0.7, 0.05), false)
+	if d >= 100.0:
+		personal_interactable(pole.get_child(0), "Back to the firing line", back_to_line)
 	label3d("%d m" % int(d), Vector3(sx, 2.4 * k, z + 0.1 * k), 0.42 * k, Color(0.1, 0.1, 0.1))
 	if d >= 100.0:
 		interact_area(Vector3(sx, 1.0, z + 1.0), 1.4, "Back to the firing line", back_to_line, 0.0, false)
@@ -182,7 +211,7 @@ func clean_targets() -> void:
 
 ## Sets a foe of this kind out on the middle of the range, foe_dist from the line.
 func set_out(kind: String) -> LesserSpeeb:
-	var p := Vector3(randf_range(-2.0, 2.0), 0.2, LINE_Z - foe_dist)
+	var p := Vector3(randf_range(-1.0, 1.0), 0.2, LINE_Z - foe_dist)   # (in the gap between a row's targets)
 	var e := spawn_at(kind, p)
 	_tell("%s set out at %d m%s." % [_foe_name(e), int(foe_dist), "" if not combat_frozen else ", holding still"])
 	return e
@@ -209,38 +238,92 @@ func _on_wound(who, rep) -> void:
 	_wounds[who] = rep
 
 
-## (Arms.deal) A blow or shot landed on something here: on a target or a foe. Told in the log.
+## (Arms.deal) A blow or shot landed on something here: on a target or a foe. Put on the board and in the history.
 func range_hit(t, dmg: float, full: bool, head: bool, hp0, harm: String) -> void:
 	var info: Dictionary = Arms.hit_info
 	var shot: bool = harm in ["bullet", "shot"] and int(info.get("frame", -1)) == Engine.get_process_frames()
-	var flight := ""
-	if shot:
-		flight = _flight_text(info)
+	if shot and _hit_frame != Engine.get_process_frames():
+		_hit_frame = Engine.get_process_frames()
+		hits_n += 1
+	var flight := _flight_text(info) if shot else ""
+	var e := {"frame": Engine.get_process_frames()}
 	if t is Target:
-		_tell("%d m  %s: hit%s" % [int(t.dist), t.nick, ("  ·  " + flight) if flight != "" else ""])
+		var tg: Target = t
+		# Pellets of one load on one target are one entry, all their marks on it
+		if not history.is_empty() and history[0].get("target") == tg and int(history[0].frame) == e.frame:
+			history[0].marks = tg.hits2d.duplicate()
+			board_hit()
+			return
+		e.merge({"what": "target", "target": tg, "title": tg.nick, "dist": tg.dist, "steel": tg.steel, "shapes": tg.shapes,
+			"marks": tg.hits2d.duplicate(), "lines": [flight] if flight != "" else [], "short": flight.get_slice("  ", 2) if flight != "" else "hit"})
+		_add(e, "%d m  %s: hit  %s" % [int(tg.dist), tg.nick, flight])
 		return
 	if not (t is LesserSpeeb):
 		return
-	var parts: Array = []
+	var lines: Array = []
+	var short := ""
 	var rep = _wounds.get(t)
 	_wounds.erase(t)
 	if rep is Dictionary:
-		parts.append(_wound_text(rep))
+		lines.append(_wound_text(rep))
+		short = str(rep.get("ways", [{}])[0].get("organs", ["flesh"])[0]) if not rep.get("ways", []).is_empty() and not rep.ways[0].get("organs", []).is_empty() else str(rep.get("kind", "struck"))
 	else:
-		# Before the wound model: the harm dealt and what is left of it
-		parts.append(("head, " if head else "") + "%.0f harm" % dmg + ("" if shot or harm in ["bullet", "shot", ""] else " (%s)" % harm))
+		# Before the wound model (or for a foe it does not cover): the harm dealt and what is left of it
 		var hp1 = t.get("hp")
+		var what := ("head, " if head else "") + "%.0f harm" % dmg + ("" if harm in ["bullet", "shot", ""] else " (%s)" % harm)
 		if hp0 != null and hp1 != null:
-			parts.append("%.0f → %.0f of %.0f" % [float(hp0), maxf(float(hp1), 0.0), float(t.get("max_hp"))])
+			what += ", %.0f → %.0f of %.0f" % [float(hp0), maxf(float(hp1), 0.0), float(t.get("max_hp"))]
+		lines.append(what)
 		if float(t.get("plate")) > 0.0:
-			parts.append("plate %.0f left" % float(t.get("plate")))
+			lines.append("plate %.0f left" % float(t.get("plate")))
 		if not full:
-			parts.append("turned aside by plate or guard")
-	if t.has_method("is_alive") and not t.is_alive():
-		parts.append("slain")
-	var dist := player.global_position.distance_to((t as Node3D).global_position)
-	_tell("%s, %d m: %s%s" % [_foe_name(t), int(info.get("dist", dist)) if shot else int(dist), ", ".join(parts),
-		("  ·  " + flight) if flight != "" else ""])
+			lines.append("turned aside by plate or guard")
+		short = "-%.0f" % dmg
+	var slain: bool = t.has_method("is_alive") and not t.is_alive()
+	if slain:
+		short = "slain"
+	if flight != "":
+		lines.append(flight)
+	var foe: Node3D = t
+	var dist := player.global_position.distance_to(foe.global_position)
+	e.merge({"what": "foe", "title": _foe_name(t), "dist": int(info.get("dist", dist)) if shot else int(dist), "lines": lines,
+		"short": short, "slain": slain, "tall": _tall(foe)})
+	if shot:
+		# Where it met the body, across and up, as the shooter saw it
+		var off: Vector3 = (info.at as Vector3) - foe.global_position
+		e["at"] = Vector2(off.dot(player.cam.global_transform.basis.x), off.y)
+	_add(e, "%s, %d m: %s%s" % [e.title, int(e.dist), ", ".join(lines), ", slain" if slain else ""])
+
+
+## How tall a foe stands (its collision's top), for the board's figure.
+func _tall(foe: Node3D) -> float:
+	for c in foe.get_children():
+		if c is CollisionShape3D and c.shape is CapsuleShape3D:
+			return (c as CollisionShape3D).position.y + (c.shape as CapsuleShape3D).height * 0.5
+	return 1.8
+
+
+func _add(e: Dictionary, said: String) -> void:
+	history.push_front(e)
+	if history.size() > HISTORY_N:
+		history.resize(HISTORY_N)
+	e["said"] = said
+	board_hit()
+	if OS.get_cmdline_user_args().size() > 0:
+		print("RANGE ", said)
+
+
+func board_hit() -> void:
+	if is_instance_valid(board):
+		board.hit()
+
+
+func clear_history() -> void:
+	history.clear()
+	hits_n = 0
+	shots = 0
+	if is_instance_valid(board):
+		board.queue_redraw()
 
 
 ## The wound model's report (Anatomy.Body.report) in a line: what each round went through, and the body after.
@@ -297,59 +380,33 @@ func _flight_text(info: Dictionary) -> String:
 	return "  ".join(bits)
 
 
-# ---- The log ----
+# ---- What the range says ----
 
-func _make_log() -> void:
-	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.02, 0.02, 0.02, 0.55)
-	sb.set_content_margin_all(12)
-	sb.set_corner_radius_all(4)
-	p.add_theme_stylebox_override("panel", sb)
-	p.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	p.position = Vector2(-700, 90)
-	p.custom_minimum_size = Vector2(680, 0)
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var v := VBoxContainer.new()
-	p.add_child(v)
-	_head_label = hud._label("", 16, hud.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
-	v.add_child(_head_label)
-	_log_label = hud._label("Hits are told here.", 15, hud.PALE, HORIZONTAL_ALIGNMENT_LEFT)
-	_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_log_label.custom_minimum_size = Vector2(656, 0)
-	v.add_child(_log_label)
-	hud.root.add_child(p)
-	_show_head()
+## The board's small line: what is over the ears, and how the foes stand.
+func head_text() -> String:
+	var ears := str(Game.arms_now().get("wear", {}).get("ears", ""))
+	return "%s  ·  foes %s" % [WArms.WEAR[ears].name if WArms.WEAR.has(ears) else "Bare ears", "still" if combat_frozen else "free"]
 
 
-func _show_head() -> void:
-	if not is_instance_valid(_head_label):
-		return
-	var ears := str(Game.loadout.get("wear", {}).get("ears", ""))
-	_head_label.text = "Range log   ·   Hearing: %s   ·   Foes %s, %s" % [WArms.WEAR[ears].name if WArms.WEAR.has(ears) else "bare ears",
-		"hold still" if combat_frozen else "move", "can hurt you" if foes_hurt else "cannot hurt you"]
-
-
-## A line in the range log (and printed, for the headless checks).
+## A passing word (set out, taken off, painted over), and printed for the headless checks.
 func _tell(text: String) -> void:
-	_log.push_front(text)
-	if _log.size() > LOG_N:
-		_log.resize(LOG_N)
-	if is_instance_valid(_log_label):
-		_log_label.text = "\n".join(_log)
-	_show_head()
-	if OS.get_cmdline_user_args().size() > 0:
+	if OS.get_cmdline_user_args().is_empty():
+		hud.notify(text)
+	else:
 		print("RANGE ", text)
+	if is_instance_valid(board):
+		board.queue_redraw()
 
 
 # ---- The desk ----
 
-func open_desk() -> void:
+func open_desk(page := "main") -> void:
 	if is_instance_valid(desk):
 		return
 	desk = load("res://scripts/range_desk.gd").new()
 	desk.site = self
 	desk.hud = hud
+	desk.page = page
 	hud.root.add_child(desk)
 	player.input_locked = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -362,19 +419,29 @@ func open_desk() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if player.weapon:
 		player.weapon.hold_fire = true
-	_show_head()
+		if desk.arms_changed:
+			arm_up()
+	if is_instance_valid(board):
+		board.queue_redraw()
+
+
+## Takes up the arms as the desk left them, full.
+func arm_up() -> void:
+	player.weapon.equip_loadout()
+	player.weapon.refill()
+	player.relics.refresh()
+	player.weapon._ui()
 
 
 ## Puts this on the ears (or "" for nothing), as the desk asks.
 func wear_ears(id: String) -> void:
-	if not Game.loadout.get("wear") is Dictionary:
-		Game.loadout["wear"] = {}
+	var a: Dictionary = Game.range_arms
 	if id == "":
-		Game.loadout.wear.erase("ears")
+		a.wear.erase("ears")
 	else:
-		Game.loadout.wear["ears"] = id
+		a.wear["ears"] = id
+		a.ears_last = id
 	WEars.of(self).clear()
-	_show_head()
 
 
 ## The gun in hand's drop at each row, held level and zeroed as it is: [metres, drop below the line (cm), mrad, s, m/s],
@@ -406,7 +473,7 @@ func debug_range() -> void:
 	var ok_ears := WEars.kept() and str(WEars.worn().get("mic", {}).get("hi", "")) != ""
 	print("RANGE rows=%d targets=%d ammo=%s ears=%s reach=%.0f" % [ROWS.size(), targets_all.size(), ok_ammo, ok_ears, float(player.weapon.spec().range)])
 	# Fire a sniper round straight at the 1000 m steel gong, aimed as the drop card says
-	Game.loadout.primary = "sniper"
+	Game.range_arms.primary = "sniper"
 	player.weapon.equip_loadout()
 	player.weapon._spec_cache.clear()
 	var gong: Target = null
@@ -431,6 +498,17 @@ func debug_range() -> void:
 			_debug_fire("sniper", man.global_position + Vector3(0, 1.25, 0))
 			await get_tree().create_timer(0.6).timeout
 	clear_foes()
+	# Far off, free to move: it must still be there (and no nearer than it could walk) after a while
+	combat_frozen = false
+	foe_dist = 400.0
+	var far := set_out("unlit_gun")
+	var far2 := set_out("rusher")
+	await get_tree().create_timer(12.0).timeout
+	print("RANGE far kept=%s/%s at=%.0f/%.0f" % [is_instance_valid(far) and far.is_alive(), is_instance_valid(far2) and far2.is_alive(),
+		player.global_position.distance_to(far.global_position) if is_instance_valid(far) else -1.0,
+		player.global_position.distance_to(far2.global_position) if is_instance_valid(far2) else -1.0])
+	clear_foes()
+	combat_frozen = true
 	# Every foe that can be set out, set out and struck
 	combat_frozen = true
 	foe_dist = 25.0
@@ -444,7 +522,7 @@ func debug_range() -> void:
 			LesserSpeeb.harm_arm = "sniper"
 			Arms.deal({e: 40.0}, Vector3.FORWARD, "bullet", {})
 	await get_tree().create_timer(1.0).timeout
-	print("RANGE foes made=%d of=%d log=%d" % [made, (BANDITS + FORMS).size(), _log.size()])
+	print("RANGE foes made=%d of=%d history=%d" % [made, (BANDITS + FORMS).size(), history.size()])
 	clear_foes()
 	print("RANGE done")
 	get_tree().quit()
@@ -452,17 +530,28 @@ func debug_range() -> void:
 
 ## Testing aid (with shots=): rounds into the near rows and a bandit set out, for the pictures.
 func debug_look() -> void:
+	var args := OS.get_cmdline_user_args()
 	for t in targets_all:
 		if t.dist <= 50.0:
 			for i in 4:
 				_debug_fire("sniper", t.face.global_position + Vector3(randf_range(-0.1, 0.1) * t.k, randf_range(-0.1, 0.1) * t.k, 0))
+				await get_tree().physics_frame
 	combat_frozen = true
 	foe_dist = 25.0
 	var man := set_out("unlit_gun")
 	man.global_position.x = 3.0
 	await get_tree().create_timer(1.0).timeout
-	if "desk" in OS.get_cmdline_user_args():
-		open_desk()
+	if "foe" in args:
+		_debug_fire("sniper", man.global_position + Vector3(0, 1.2, 0))
+	elif "gong" in args:
+		for t in targets_all:
+			if t.dist == 50.0 and t.kind == "gong":
+				for i in 3:
+					_debug_fire("sniper", t.face.global_position + Vector3(randf_range(-0.12, 0.12), randf_range(-0.12, 0.12), 0))
+					await get_tree().physics_frame
+	for a in args:
+		if a.begins_with("desk="):
+			open_desk(a.substr(5))
 
 
 ## Testing aid: one round of gun g from the eye straight at `at` (held level: no zero lift, the aim allows the drop).
@@ -501,6 +590,11 @@ class Target extends Node3D:
 	var _hang := 0.6
 	var _marks: Array = []
 	const MARKS_MAX := 80
+	var shapes: Array = []          ## its face as the board draws it: ["rect", Rect2] / ["circle", centre, r] / ["ring", centre, r, ink]
+	var hits2d: Array = []          ## where each round struck, across and up from its foot (m)
+
+	func _rect(c: Vector2, sz: Vector2) -> void:
+		shapes.append(["rect", Rect2(c - sz * 0.5, sz)])
 
 	func _ready() -> void:
 		steel = kind in ["gong", "plate", "torso"]
@@ -527,6 +621,11 @@ class Target extends Node3D:
 					c.material_override = frame
 					c.position = Vector3(cx, -0.175 * k, 0)
 					pivot.add_child(c)
+				var c := Vector2(0, top - _hang)
+				if kind == "gong":
+					shapes.append(["circle", c, size * 0.5])
+				else:
+					_rect(c, Vector2(size, size))
 				if kind == "gong":
 					var cyl := CylinderMesh.new()
 					cyl.top_radius = size * 0.5
@@ -551,6 +650,8 @@ class Target extends Node3D:
 				var sh := BoxShape3D.new()
 				sh.size = bm.size
 				face = _face(bm, sh, Vector3(0, 1.0 * k, 0), Vector3.ZERO, white)
+				_rect(Vector2(0, 1.0 * k), Vector2(0.45, 0.6) * k)
+				shapes.append(["circle", Vector2(0, 1.42 * k), 0.11 * k])
 				var hm := CylinderMesh.new()
 				hm.top_radius = 0.11 * k
 				hm.bottom_radius = 0.11 * k
@@ -571,7 +672,9 @@ class Target extends Node3D:
 				var paper: StandardMaterial3D = level.mat(Color(0.95, 0.94, 0.9), 0.9, 0.05)
 				var ink: StandardMaterial3D = level.mat(Color(0.08, 0.08, 0.08), 0.9, 0.05)
 				var r := 0.34 * k
+				_rect(Vector2(0, 1.2 * k), Vector2(0.8, 0.8) * k)
 				for i in 6:
+					shapes.append(["ring", Vector2(0, 1.2 * k), r * (1.0 - i * 0.16), i % 2 == 1 or i == 5])
 					var ring := MeshInstance3D.new()
 					var cm := CylinderMesh.new()
 					cm.top_radius = r * (1.0 - i * 0.16)
@@ -592,6 +695,8 @@ class Target extends Node3D:
 				var sh := BoxShape3D.new()
 				sh.size = bm.size
 				face = _face(bm, sh, Vector3(0, 1.15 * k, 0), Vector3.ZERO, ply)
+				_rect(Vector2(0, 1.15 * k), Vector2(0.5, 0.75) * k)
+				_rect(Vector2(0, 1.67 * k), Vector2(0.22, 0.26) * k)
 				var hm := BoxMesh.new()
 				hm.size = Vector3(0.22 * k, 0.26 * k, 0.02 * k)
 				var hs := BoxShape3D.new()
@@ -605,6 +710,7 @@ class Target extends Node3D:
 					var sh := BoxShape3D.new()
 					sh.size = bm.size
 					var f := _face(bm, sh, Vector3((i - 1.5) * 0.21 * k, 0.8 * k, 0), Vector3.ZERO, pine)
+					_rect(Vector2((i - 1.5) * 0.21 * k, 0.8 * k), Vector2(0.2 * k, 1.6 * k))
 					if i == 0:
 						face = f
 
@@ -650,6 +756,10 @@ class Target extends Node3D:
 	## (Arms) A round struck at `at`, going along dir at v m/s: a mark where it struck, and hung steel swings.
 	func struck(at: Vector3, dir: Vector3, v: float) -> void:
 		marks += 1
+		var loc := to_local(at)
+		hits2d.append(Vector2(loc.x, loc.y))
+		if hits2d.size() > MARKS_MAX:
+			hits2d.pop_front()
 		var on: MeshInstance3D = face
 		var best := INF
 		for c in pivot.get_children():
@@ -691,6 +801,7 @@ class Target extends Node3D:
 			if is_instance_valid(m):
 				m.queue_free()
 		_marks.clear()
+		hits2d.clear()
 		marks = 0
 		swing = 0.0
 		swing_v = 0.0
