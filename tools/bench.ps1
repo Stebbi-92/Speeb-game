@@ -3,15 +3,15 @@
 # three scenes one after another (about 25 minutes, most of it raising the world each time) and opens the report.
 #
 # By hand, from PowerShell in the game folder:
-#   powershell -ExecutionPolicy Bypass -File tools\bench.ps1 [-Mode suite|towns|townab|hesk|storm|raid|route|soak|arms|foes]
-#       [-Res 1920x1080] [-Root D:\BrelmBench] [-Engine 4.3] [-Windowed] [-NoGuest]
+#   powershell -ExecutionPolicy Bypass -File tools\bench.ps1 [-Mode suite|towns|townab|hesk|storm|raid-alone|route|soak|arms|foes]
+#       [-Res 1920x1080] [-Root D:\BrelmBench] [-Engine 4.3] [-Windowed]
 #       [-Forms old]   (any scene: the Ash Stalker in its old panther body, for a before-and-after)
 #   full   everything the overhaul's roadmap needs, in one go ("tools\Brelm Benchmark - Full.bat", about 75 minutes):
 #          a short warm-up if the shaders are cold, the towns walk with the new buildings and the old, Saint Hesk's
-#          at noon, the night storm, the raid with the host alone, the same with the old forms, the co-op raid,
+#          at noon, the night storm, the great raid, the same with the old forms,
 #          the foe and gun first-build stutters, and a memory soak (-SoakMin, 10 here). Its report adds the phase
 #          gates, the before-and-afters, where the raid's frames go, load times and memory growth.
-#   suite  Saint Hesk's Crossing at noon, then a night ash storm on the road, then a co-op great raid
+#   suite  Saint Hesk's Crossing at noon, then a night ash storm on the road, then a great raid
 #   hesk   a walk through Saint Hesk's market and both ring streets at noon (240 s)
 #   towns  the new town buildings inside and out: Cinderwick's boiling house and a home, Saint Hesk's inn and two
 #          townhouses (in at the door, up the stair, round the upper floor), then Hesk's inner ring street (240 s)
@@ -20,12 +20,12 @@
 #   storm  the bench route at 23:00 in an ash storm, the night's forms coming on (300 s; -Weather rain for rain)
 #   check  the playtest check ("tools\Brelm Playtest Check.bat", about 10 minutes): a picture tour of one world
 #          (call=debug_pccheck: brain-shot falls, blood, tar and bile, the fallen star and a nest, Saint Hesk's wall
-#          and gates, the barred gate's knock prompt), pictures of the shooting range, then the co-op raid cut to
+#          and gates, the barred gate's knock prompt), pictures of the shooting range, then the great raid cut to
 #          240 s (all three waves; -Secs for another length, -NoRaid to leave it out). Writes one report and a zip
 #          of it and the pictures, to send back.
 #   -Report <folder>,<folder>...  write a report again from runs already made (no game is started)
-#   raid   a fellowship's great raid at a camp off Cinderwick: this window is the host, and a second, headless
-#          copy of the game on this PC joins as the guest (-NoGuest for the host alone) (330 s)
+#   raid-alone  a great raid at a camp off Cinderwick, with no guest (330 s). A guest's copy of the game on the same
+#          PC took the processor's time from it, so the co-op raid is no longer run here (27 December 2026)
 #
 # Downloads the Godot the game is made for into -Root once (or -Engine, for another), imports the game once
 # per engine, then runs each scene in a window and writes the CSV, hitch list and summary to
@@ -46,7 +46,6 @@ param(
     [string[]]$Report = @(),
     [int]$Port = 24690,
     [switch]$Windowed,
-    [switch]$NoGuest,
     [switch]$NoRaid
 )
 $ErrorActionPreference = "Stop"
@@ -87,8 +86,7 @@ if (-not (Test-Path "$Game\.godot\imported") -or -not (Test-Path $mark) -or (Get
 
 # Its own user folders: Godot keeps user:// under %APPDATA%
 $userHost = Join-Path $Root "userdata"
-$userGuest = Join-Path $Root "userdata-guest"
-New-Item -ItemType Directory -Force -Path $userHost, $userGuest | Out-Null
+New-Item -ItemType Directory -Force -Path $userHost | Out-Null
 $coldShaders = -not (Get-ChildItem -Recurse -Directory -Filter "shader_cache" $userHost -ErrorAction SilentlyContinue)
 
 # The game's own process under the console wrapper (whose memory is what counts)
@@ -104,9 +102,7 @@ function Invoke-Bench([string]$m) {
     New-Item -ItemType Directory -Force -Path $out | Out-Null
     $csv = ($out -replace '\\', '/') + "/perf.csv"
     $start = @("level=12")
-    $guest = $null
-    # raid-alone: the host alone; raid-oldforms: the same with the Ash Stalker in its old body; raid: co-op
-    $alone = $NoGuest -or ($m -in @("raid-alone", "raid-oldforms"))
+    # raid-alone: the great raid; raid-oldforms: the same with the Ash Stalker in its old body
     if ($m -like "raid*") {
         $start = @("host=$Port", "begin=12", "name=Host")
     }
@@ -123,22 +119,13 @@ function Invoke-Bench([string]$m) {
     if ($Weather -ne "") { $opts += "weather=$Weather" }
     if ($Forms -ne "") { $opts += "forms=$Forms" }
     elseif ($m -eq "raid-oldforms") { $opts += "forms=old" }
-    if ($m -like "raid*" -and $alone) { $opts += "guests=0" }
+    if ($m -like "raid*") { $opts += "guests=0" }
     $gargs = @("--path", "`"$Game`"", "--") + $start + $opts
     Write-Host ""
     Write-Host "== $m : raising the world (a minute or two), then the run =="
     $env:APPDATA = $userHost
     $p = Start-Process -FilePath $godot -ArgumentList $gargs -PassThru -NoNewWindow `
         -RedirectStandardOutput "$out\game.log" -RedirectStandardError "$out\game.err.log"
-    if ($m -like "raid*" -and -not $alone) {
-        Start-Sleep -Seconds 15
-        $env:APPDATA = $userGuest
-        $gcsv = ($out -replace '\\', '/') + "/guest.csv"
-        $guest = Start-Process -FilePath $godot -PassThru -NoNewWindow `
-            -ArgumentList @("--headless", "--path", "`"$Game`"", "--", "join=127.0.0.1:$Port", "name=Guest", "bench=guest", "perf=`"$gcsv`"") `
-            -RedirectStandardOutput "$out\guest.log" -RedirectStandardError "$out\guest.err.log"
-        $env:APPDATA = $userHost
-    }
     # The whole process's memory, as Windows counts it, every two seconds
     $peakWs = [long]0; $peakPriv = [long]0; $t0 = Get-Date
     while (-not $p.HasExited) {
@@ -150,11 +137,6 @@ function Invoke-Bench([string]$m) {
         }
         Start-Sleep -Seconds 2
         if (((Get-Date) - $t0).TotalMinutes -gt 60) { Stop-Process -Id $p.Id -Force; break }
-    }
-    if ($guest -and -not $guest.HasExited) {
-        Start-Sleep -Seconds 5
-        if (-not $guest.HasExited) { Stop-Process -Id $guest.Id -Force -ErrorAction SilentlyContinue
-            Get-CimInstance Win32_Process -Filter "ParentProcessId=$($guest.Id)" -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
     }
     $mins = ((Get-Date) - $t0).TotalMinutes
     $sumFile = "$out\perf.csv.summary.json"
@@ -222,10 +204,10 @@ if ($reportOnly) {
     }
     $coldShaders = $false
 } else {
-    $modes = if ($Mode -eq "suite") { @("hesk", "towns", "storm", "raid") }
+    $modes = if ($Mode -eq "suite") { @("hesk", "towns", "storm", "raid-alone") }
         elseif ($Mode -eq "townab") { @("towns-new", "towns-old") }
-        elseif ($Mode -eq "check") { if ($NoRaid) { @() } else { @("raid") } }
-        elseif ($Mode -eq "full") { @("towns-new", "towns-old", "hesk", "storm", "raid-alone", "raid-oldforms", "raid", "foes", "arms", "soak") }
+        elseif ($Mode -eq "check") { if ($NoRaid) { @() } else { @("raid-alone") } }
+        elseif ($Mode -eq "full") { @("towns-new", "towns-old", "hesk", "storm", "raid-alone", "raid-oldforms", "foes", "arms", "soak") }
         else { @($Mode) }
     if ($Mode -eq "full" -and $coldShaders) {
         # The first run on a PC compiles every shader as it goes: a short walk first, so the measured runs are warm
@@ -269,11 +251,7 @@ function Get-RoadmapLines($results) {
         $rush = if ($cn -and $co) { ", an Ash Stalker's step $($cn[3]) $([char]0xB5)s against $($co[3]) $([char]0xB5)s" } else { "" }
         $out += "- Forms drawn in code (new against old body): average fps $(Pct $n.fps_avg $o.fps_avg), 1% low $(Pct $n.fps_1pct_low $o.fps_1pct_low), hitches $($n.hitches_over_50ms) against $($o.hitches_over_50ms)$rush"
     }
-    if ($by.ContainsKey("raid") -and $by.ContainsKey("raid-alone")) {
-        $g = $by["raid"]; $a = $by["raid-alone"]
-        $out += "- A co-op guest on the same PC: average fps $(Pct $g.fps_avg $a.fps_avg), 1% low $(Pct $g.fps_1pct_low $a.fps_1pct_low), foes at most $($g.scene.foes_peak) against $($a.scene.foes_peak)"
-    }
-    $base = if ($by.ContainsKey("raid-alone")) { "raid-alone" } elseif ($by.ContainsKey("raid")) { "raid" } else { "" }
+    $base = if ($by.ContainsKey("raid-alone")) { "raid-alone" } else { "" }
     if ($base -ne "") {
         $s = $by[$base]
         $out += "", "### Where the raid's frames go ($base, ms of each second, $([char]0xB5)s a call)", ""
@@ -339,13 +317,13 @@ $lines += "", "Budget: an average of 60 fps with the slowest 1% of frames at 45 
 foreach ($r in $results) { $lines += "- $($r.mode): $($r.out)" }
 $lines += Get-RoadmapLines $results
 if ($Mode -eq "check") {
-    $raid = $results | Where-Object { $_.mode -eq "raid" } | Select-Object -First 1
+    $raid = $results | Where-Object { $_.mode -eq "raid-alone" } | Select-Object -First 1
     $top = @("", "## Playtest check", "")
     if ($raid -and $raid.ok) {
         $v = if (($raid.s.fps_avg -ge 60) -and ($raid.s.fps_1pct_low -ge 45)) { "PASSES" } else { "DOES NOT PASS" }
-        $top += "- Co-op raid gate (60 fps average, 45 at the 1% low), $Secs s: $v with $($raid.s.fps_avg) average and $($raid.s.fps_1pct_low) at the 1% low, $($raid.s.hitches_over_50ms) hitches over 50 ms, $($raid.s.scene.foes_peak) foes at most."
-    } elseif ($raid) { $top += "- Co-op raid: did not finish, see $($raid.out)\game.log" }
-    else { $top += "- Co-op raid: left out (-NoRaid)" }
+        $top += "- Raid gate (60 fps average, 45 at the 1% low), $Secs s: $v with $($raid.s.fps_avg) average and $($raid.s.fps_1pct_low) at the 1% low, $($raid.s.hitches_over_50ms) hitches over 50 ms, $($raid.s.scene.foes_peak) foes at most."
+    } elseif ($raid) { $top += "- Raid: did not finish, see $($raid.out)\game.log" }
+    else { $top += "- Raid: left out (-NoRaid)" }
     foreach ($pc in $pictures) {
         $state = if ($pc.done) { "finished" } else { "DID NOT FINISH" }
         $top += "- Pictures, $($pc.name): $state, $($pc.pics.Count) pictures, $($pc.errs.Count) script errors ($($pc.out))"
