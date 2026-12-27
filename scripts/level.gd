@@ -2795,7 +2795,7 @@ func sim_shot(g: String, quiet: bool, from: Vector3, dir := Vector3.ZERO) -> flo
 		if hk < 0.999:
 			l += 20.0 * log(hk) / log(10.0)
 	var take := "gs_%s_%s" % [g, "near" if d < 80.0 and not walled and hk >= 0.9 else "far"]
-	var vol := GunSim.vol(take, l)
+	var vol := GunSim.vol(take, l) + far_lift(l)
 	if vol < -70.0:
 		return -1.0
 	_sim_play(take, vol, from, d / Calibres.SOUND)
@@ -2803,6 +2803,16 @@ func sim_shot(g: String, quiet: bool, from: Vector3, dir := Vector3.ZERO) -> flo
 	if dir != Vector3.ZERO and not walled:
 		sim_crack(g, from, dir.normalized(), to)
 	return l + (3.0 if room else 0.0)
+
+
+## (0.49.1) How much louder someone else's shot is played than the ear's mapping gives (GunSim.heard): under
+## GunSim.PIVOT the level is kept at FAR_KEEP of the drop, not GunSim.KEEP, so a far shot stands out of the world as
+## it does to a real ear and is not lost under the wind: for a rifle some 2 dB at 30 m, 4 at 100 m, 6 at 250 m, 7 at 500 m.
+## The ears' dose and the world's duck still go by the level itself.
+const FAR_KEEP := 0.7
+
+static func far_lift(l: float) -> float:
+	return (GunSim.KEEP - FAR_KEEP) * maxf(GunSim.PIVOT - l, 0.0)
 
 
 ## A supersonic round passing the listener: its N-wave (Whitham's rule from the round's size and its speed where
