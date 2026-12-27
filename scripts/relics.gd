@@ -313,47 +313,99 @@ func _unhandled_input(e: InputEvent) -> void:
 		# In the waste (and at the shooting range) the bar is: long gun, second long gun, side arm, blade, prayer, lantern, milk, claw, censer
 		for i in 9:
 			if e.is_action_pressed("slot_%d" % (i + 1)):
-				if i < 3:
-					var g: String = WArms.carried(Game.arms_now())[i]
-					if g == "":
-						Game.main.hud.notify("No second long gun carried. Choose one at camp, in a town or at a workbench." if Game.wasteland else "No second long gun carried. Choose one at the range desk.")
-						return
-					var was := _unholster_to_arms() if slot != 0 or holstered else false
-					if player.weapon:
-						var same: bool = player.weapon.gun() == g and not player.weapon.blade_out
-						player.weapon.draw_named(g)
-						if was and same:
-							player.weapon.drawn()
-				elif i == 3:
-					var was := _unholster_to_arms() if slot != 0 or holstered else false
-					if player.weapon:
-						if was and player.weapon.blade_out:
-							player.weapon.drawn()
-						player.weapon.draw_blade()
-				else:
-					var r: int = [1, 2, 5, 3, 4][i - 4]
-					if not Game.has_relic(Game.RELICS[r]) and r in [3, 4]:
-						Game.main.hud.notify("You have no %s. Make one at a workbench." % Game.RELIC_NAMES[Game.RELICS[r]])
-					select(r)
+				_waste_take(i)
 				return
+		var dir := _wheel_dir(e)
+		if dir != 0:
+			waste_wheel(dir)
+		return
 	for i in Game.RELICS.size():
 		if e.is_action_pressed("slot_%d" % (i + 1)):
 			select(i)
 			return
-	if e is InputEventMouseButton and e.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not (Game.main and Game.main.hud and (Game.main.hud.pause_panel.visible or Game.main.hud.options_panel.visible)):
-		var dir := 0
-		if e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			dir = 1
-		elif e.button_index == MOUSE_BUTTON_WHEEL_UP:
-			dir = -1
-		if dir != 0:
-			var i := slot
-			for n in Game.RELICS.size():
-				i = posmod(i + dir, Game.RELICS.size())
-				if Game.has_relic(Game.RELICS[i]):
-					select(i)
-					return
+	var dir := _wheel_dir(e)
+	if dir != 0:
+		var i := slot
+		for n in Game.RELICS.size():
+			i = posmod(i + dir, Game.RELICS.size())
+			if Game.has_relic(Game.RELICS[i]):
+				select(i)
+				return
 
+
+## The mouse wheel as a step along the bar: 1 down, -1 up, 0 for anything else (or a menu open).
+func _wheel_dir(e: InputEvent) -> int:
+	if not (e is InputEventMouseButton and e.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):
+		return 0
+	if Game.main and Game.main.hud and (Game.main.hud.pause_panel.visible or Game.main.hud.options_panel.visible):
+		return 0
+	if e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		return 1
+	if e.button_index == MOUSE_BUTTON_WHEEL_UP:
+		return -1
+	return 0
+
+
+## The waste bar's cells 5 to 9 (index 4 to 8) hold these relics.
+const WASTE_RELIC := [1, 2, 5, 3, 4]
+
+
+## Which of the waste bar's nine cells is in hand now: the long guns, the side arm, the blade, then the relics.
+func _waste_index() -> int:
+	if slot != 0:
+		return 4 + WASTE_RELIC.find(slot)
+	if not player.weapon:
+		return 0
+	if player.weapon.blade_out:
+		return 3
+	var at := WArms.carried(Game.arms_now()).find(player.weapon.gun())
+	return at if at >= 0 else 0
+
+
+## The wheel on the waste bar: steps through all nine cells (dir 1 down the bar, -1 back), past what is not carried.
+func waste_wheel(dir: int) -> void:
+	var i := _waste_index()
+	for n in 9:
+		i = posmod(i + dir, 9)
+		if _waste_has(i):
+			_waste_take(i)
+			return
+
+
+## The waste bar's cell i has something in it to take up.
+func _waste_has(i: int) -> bool:
+	if i < 3:
+		var g: String = WArms.carried(Game.arms_now())[i]
+		return g != "" and player.weapon != null and player.weapon.guns.has(g)
+	if i == 3:
+		return player.weapon != null
+	return Game.has_relic(Game.RELICS[WASTE_RELIC[i - 4]])
+
+
+## Takes up the waste bar's cell i (0 to 8), as its number key does.
+func _waste_take(i: int) -> void:
+	if i < 3:
+		var g: String = WArms.carried(Game.arms_now())[i]
+		if g == "":
+			Game.main.hud.notify("No second long gun carried. Choose one at camp, in a town or at a workbench." if Game.wasteland else "No second long gun carried. Choose one at the range desk.")
+			return
+		var was := _unholster_to_arms() if slot != 0 or holstered else false
+		if player.weapon:
+			var same: bool = player.weapon.gun() == g and not player.weapon.blade_out
+			player.weapon.draw_named(g)
+			if was and same:
+				player.weapon.drawn()
+	elif i == 3:
+		var was := _unholster_to_arms() if slot != 0 or holstered else false
+		if player.weapon:
+			if was and player.weapon.blade_out:
+				player.weapon.drawn()
+			player.weapon.draw_blade()
+	else:
+		var r: int = WASTE_RELIC[i - 4]
+		if not Game.has_relic(Game.RELICS[r]) and r in [3, 4]:
+			Game.main.hud.notify("You have no %s. Make one at a workbench." % Game.RELIC_NAMES[Game.RELICS[r]])
+		select(r)
 
 func _process(delta: float) -> void:
 	_cool = maxf(0.0, _cool - delta)

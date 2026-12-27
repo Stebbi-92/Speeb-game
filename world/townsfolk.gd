@@ -507,6 +507,11 @@ func _live(delta: float) -> void:
 		_greet()
 	if book != "" and _day(delta):
 		return
+	if fig.sit > 0.0:
+		# Up from where their day had them sit before they walk about (they walked about seated: Stefan, 27 December)
+		_sit_to(0.0, delta)
+		fig.stride = move_toward(fig.stride, 0.0, delta * 4.0)
+		return
 	if _wait > 0.0:
 		_wait -= delta
 		fig.stride = move_toward(fig.stride, 0.0, delta * 4.0)
@@ -861,6 +866,10 @@ static func fire_spot(w, who: String, town_c: Vector3) -> Dictionary:
 
 ## Along the way, a leg at a time; looked along outside (round what stands there), not through a doorway.
 func _walk_way(delta: float) -> void:
+	if fig.sit > 0.0:
+		_sit_to(0.0, delta)   # (up before they go: never walked off seated)
+		fig.stride = move_toward(fig.stride, 0.0, delta * 4.0)
+		return
 	var tgt: Vector3 = _way[0]
 	var to := tgt - global_position
 	to.y = 0.0
@@ -935,7 +944,6 @@ func _walk_way(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, atan2(step.x, step.z), minf(1.0, delta * 6.0))
 	fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
 	fig.walk += delta * _speed * 5.5
-	_sit_to(0.0, delta)
 
 
 ## The leg to tgt walked round what stands in the town (WWalkGrid): its turns put before it on the way, each an

@@ -13,6 +13,11 @@ extends SceneTree
 
 var _caps := []        ## [bone index, a, b, r1, r2, material, rigid, prepared numbers]
 var _k := 0.0
+## (people of SculptFolk.unlit) the bones of the forearms and hands: never melted into the rest. A hand hangs a finger
+## from the coat's skirts at rest, and melted to them it drew a web of coat after it whenever the arm was raised
+var _lone := {}
+var _arm_of := {}      ## bone -> the bones of its arm, for the lone ones
+var _upper := {}       ## the upper arms: melted with the body and with their own forearms both
 
 
 func _init() -> void:
@@ -21,6 +26,13 @@ func _init() -> void:
 		kind = "stalker"
 	var d := SculptForm.data(kind)
 	_k = d.k
+	if SculptFolk.LOOK.has(kind):
+		for a in d.arms:
+			var chain: Array = a.chain.map(func(n): return d.names.find(n))
+			_upper[chain[0]] = true
+			for b in chain.slice(1):
+				_lone[b] = true
+				_arm_of[b] = chain
 	for c in d.caps:
 		_caps.append(_prep(d.names.find(c[0]), c[1], c[2], c[3], c[4], c[5], c[6]))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SculptForm.DIR))
@@ -69,13 +81,63 @@ static func _sd(c: Array, p: Vector3) -> float:
 	return (sqrt(x2 * a2 * il2) + y * rr) * il2 - c[3]
 
 
-func _field(p: Vector3, list: Array) -> float:
-	var d := 1e9
+## The faces that would join a lone part to what it is not melted with (where a hand hangs nearer the coat than a
+## cell, the surface still crosses between them) are left out, so nothing of the coat is drawn after the hand.
+## A forearm stays joined to its own upper arm.
+func _part_lone(idx: PackedInt32Array, pos: PackedVector3Array, soft: Array) -> PackedInt32Array:
+	var nb := PackedInt32Array()
+	for p in pos:
+		var dmin := 1e9
+		var b := -1
+		for c in soft:
+			var dd := _sd(c, p)
+			if dd < dmin:
+				dmin = dd
+				b = c[0]
+		nb.append(b)
+	var out := PackedInt32Array()
+	for t in range(0, idx.size(), 3):
+		var arm: Array = []
+		var ok := true
+		for k in 3:
+			var b := nb[idx[t + k]]
+			if _lone.has(b):
+				if not arm.is_empty() and arm != _arm_of[b]:
+					ok = false
+				arm = _arm_of[b]
+		if ok and not arm.is_empty():
+			for k in 3:
+				var b := nb[idx[t + k]]
+				if not _lone.has(b) and b != int(arm[0]):
+					ok = false
+		if ok:
+			out.append_array([idx[t], idx[t + 1], idx[t + 2]])
+	return out
+
+
+func _field(p: Vector3, list: Array, far := 1e9) -> float:
+	var d := far
+	if _lone.is_empty():
+		for c in list:
+			d = _smin(d, _sd(c, p))
+		return d
+	# The body kept a cell and a half off the forearms and hands (carved round them), the upper arms melted with both
+	var dl := far
+	var du := far
 	for c in list:
 		var e := _sd(c, p)
-		var h := maxf(_k - absf(d - e), 0.0) / _k
-		d = minf(d, e) - h * h * _k * 0.25
-	return d
+		if _lone.has(c[0]):
+			dl = _smin(dl, e)
+		elif _upper.has(c[0]):
+			du = _smin(du, e)
+		else:
+			d = _smin(d, e)
+	return minf(_smin(maxf(d, _cell * 1.5 - dl), du), _smin(du, dl))
+
+
+func _smin(d: float, e: float) -> float:
+	var h := maxf(_k - absf(d - e), 0.0) / _k
+	return minf(d, e) - h * h * _k * 0.25
 
 
 func _soft() -> Array:
@@ -83,7 +145,10 @@ func _soft() -> Array:
 
 
 ## The parts melted into one skin, with the rigid bits merged in.
+var _cell := 0.0
+
 func _skin(d: Dictionary, s: float) -> ArrayMesh:
+	_cell = s
 	var soft := _soft()
 	var mn := Vector3.ONE * 1e9
 	var mx := -Vector3.ONE * 1e9
@@ -105,15 +170,8 @@ func _skin(d: Dictionary, s: float) -> ArrayMesh:
 			var yc := zc.filter(func(c): return y >= c[12].position.y - reach and y <= c[12].end.y + reach)
 			for i in nx:
 				var x := mn.x + i * s
-				var dd := s * 3.0
 				var p := Vector3(x, y, z)
-				for c in yc:
-					if x < c[12].position.x - reach or x > c[12].end.x + reach:
-						continue
-					var e := _sd(c, p)
-					var h := maxf(_k - absf(dd - e), 0.0) / _k
-					dd = minf(dd, e) - h * h * _k * 0.25
-				F[i + nx * (j + ny * kz)] = dd
+				F[i + nx * (j + ny * kz)] = _field(p, yc.filter(func(c): return x >= c[12].position.x - reach and x <= c[12].end.x + reach), s * 3.0)
 	# a vertex in each cell the surface crosses, at the mean of where it crosses the cell's edges
 	var cx := nx - 1
 	var cy := ny - 1
@@ -161,6 +219,8 @@ func _skin(d: Dictionary, s: float) -> ArrayMesh:
 				if v0 != (F[i + nx * (j + ny * (kk + 1))] < 0.0):
 					_quad(idx, cid.call(i - 1, j - 1, kk), cid.call(i, j - 1, kk), cid.call(i, j, kk), cid.call(i - 1, j, kk))
 	var nv := pos.size()
+	if not _lone.is_empty():
+		idx = _part_lone(idx, pos, _soft())
 	var nrm := PackedVector3Array()
 	nrm.resize(nv)
 	var e2 := s * 0.5
@@ -179,15 +239,21 @@ func _skin(d: Dictionary, s: float) -> ArrayMesh:
 		var dmin := 1e9
 		var mm := 0
 		var ds := []
+		var nb := -1
 		for c in soft:
 			var dd := _sd(c, p)
 			ds.append(dd)
 			if dd < dmin:
 				dmin = dd
 				mm = c[5]
+				nb = c[0]
 		mats.append(mm)
 		var wb := {}
 		for ci in soft.size():
+			# (a lone part's skin goes with its own arm alone, and the rest never with a lone part)
+			var cb: int = soft[ci][0]
+			if not _lone.is_empty() and (int(cb) not in _arm_of[nb] if _lone.has(nb) else (_lone.has(cb) and nb not in _arm_of[cb])):
+				continue
 			var w := exp(-(float(ds[ci]) - dmin) / float(d.sigma))
 			if w > 1e-3:
 				wb[soft[ci][0]] = float(wb.get(soft[ci][0], 0.0)) + w
