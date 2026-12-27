@@ -8,6 +8,7 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **Falls:** every slain foe goes limp and lies before it is gone, where some stood and sank into the ground. A foe shot in the lower spine drops limp, lies a moment, then hauls itself on by its arms, and no longer snaps to the ground.
 - **Gut shots** no longer kill at once, whatever the rifle: the foe drops senseless for some seconds and may come round, bleeding.
 - **Wounds are heard:** bones snap, arteries spurt and sacs burst. A shot lung chokes, an open throat gurgles, a dying Unlit gasps, further and further apart, and rattles at the last. Hurt beasts labour for breath. Each dressing has its own sound, and you hear your own hurt breath.
+- **Raids run smoother:** a foe is reckoned and posed once for each frame that is drawn.
 
 ## 0.48.0 (flesh and blood)
 
