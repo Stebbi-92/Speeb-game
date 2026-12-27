@@ -502,7 +502,15 @@ func _shop(blk: WCityBlock, X: Transform3D, fw: float, front: float, door_i: int
 	# from the door, edge-on to the wall so it is read from along the street
 	var pic: String = ["goods", "bread", "oil", "healer", "goods", "bread"][rr.randi() % 6]
 	var end := x + (wd * 0.5 + 0.1) * (-1.0 if door_x > x else 1.0)
-	WTownKit.wall_sign(self, X * Vector3(end, PLINTH + STOREY + 0.72, front + 0.02), X.basis.z, pic, _shop_name(pic), 0.6)
+	var nm := _shop_name(pic)
+	WTownKit.wall_sign(self, X * Vector3(end, PLINTH + STOREY + 0.72, front + 0.02), X.basis.z, pic, nm, 0.6)
+	# Its keeper (the day books' stall-keeper): in the street at the counter's door end, facing those who come,
+	# from 7:00 to dusk (WDayBook.settle gives every noted stall one)
+	if w.get("day_book") != null:
+		var out := (X.basis.z * Vector3(1, 0, 1)).normalized()
+		var kx := x + (wd * 0.5 + 0.4) * (1.0 if door_x >= x else -1.0)
+		w.day_book.note(k, "stalls", X * Vector3(kx, PLINTH, front + 0.45), atan2(out.x, out.z), [],
+			{"front": X * Vector3(x, PLINTH, front + 1.5), "name": nm, "pic": pic})
 	if _kit:
 		_kit_shop(blk, X, front, x, wd, rr)
 		return

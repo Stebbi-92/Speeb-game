@@ -205,9 +205,23 @@ func _near_spots() -> Array:
 func _chat() -> void:
 	if _smoke_talk():
 		return
+	if keeps() != "" and w.get("ui") != null and w.ui.has_method("open_shop"):
+		_open_shop()
+		return
+	var line := _line()
+	w.hud.notify(line)
+	var secs := _voice.say(line, clampf(line.length() / 55.0, 0.5, 2.0))
+	fig.talk_t = maxf(secs, 1.5) if _voice.spoken else clampf(line.length() / 15.0, 1.5, 4.0)
+	_wait = 3.0
+	look_at(Vector3(w.player.global_position.x, global_position.y, w.player.global_position.z), Vector3.UP, true)
+
+
+## What they would say now: their own words, their voice's recorded ones for the hour, or the town's talk.
+## also: tags their voice's lines may carry besides the hour's and the weather's (a keeper's "stall").
+func _line(also: Array = []) -> String:
 	var pool: Array = lines if not lines.is_empty() else LINES
 	if lines.is_empty() and not crowd.is_empty():
-		var own := WChatter.lines_now(crowd, float(w.get("clock") if w.get("clock") != null else 12.0), WResidents.moods(w, town))
+		var own := WChatter.lines_now(crowd, float(w.get("clock") if w.get("clock") != null else 12.0), WResidents.moods(w, town) + also)
 		if not own.is_empty():
 			pool = own   # what their voice was recorded saying
 	var line: String = on_talk.call() if on_talk.is_valid() else pool[_rng.randi() % pool.size()]
@@ -216,11 +230,42 @@ func _chat() -> void:
 		var kl: String = w.births.folk_line(w.settlement_at(home) if w.has_method("settlement_at") else "")
 		if kl != "":
 			line = kl
-	w.hud.notify(line)
-	var secs := _voice.say(line, clampf(line.length() / 55.0, 0.5, 2.0))
-	fig.talk_t = maxf(secs, 1.5) if _voice.spoken else clampf(line.length() / 15.0, 1.5, 4.0)
+	return line
+
+
+## What each business's sign sells (WTownKit.SIGN_NAMES' pictures): the stock of that trade (Items.STOCK).
+const SIGN_TRADE := {"smith": "smith", "goods": "trader", "bread": "baker", "oil": "oilwright", "healer": "healer"}
+
+## The business they keep while their day has them at it (a smithy's or a stall's sign, as hung over it), or "".
+## (Before they first look at the clock, put at their post as the town was raised, they keep it.)
+func keeps() -> String:
+	if not book in ["smith", "stallkeeper"] or _hidden or post.is_empty():
+		return ""
+	if place != "work" and not (place == "" and global_position.distance_to(post.stand) < 1.0):
+		return ""
+	return str(post.get("name", ""))
+
+
+## What the pilgrim is shown, looking at them: the business they keep, or a word.
+func show_prompt() -> void:
+	if is_instance_valid(_body):
+		_body.set_meta("prompt", "Trade at " + keeps() if keeps() != "" else "Talk")
+
+
+## Spoken to at their business: a word in their own voice, and its wares to trade (WUI.open_shop). One of the
+## written residents is named; a roll keeper is the business's own smith or keeper.
+func _open_shop() -> void:
+	var nm := keeps()
+	var named := has_meta("town_key") and str(crowd.get("name", "")) != ""
+	var role: String = "smith" if book == "smith" else SIGN_TRADE.get(str(post.get("pic", "goods")), "trader")
+	var trade := "Smith" if book == "smith" else "Keeper"
+	var line := _line(["stall"] if book == "stallkeeper" else [])
 	_wait = 3.0
+	fig.talk_t = clampf(line.length() / 15.0, 1.5, 4.0)
 	look_at(Vector3(w.player.global_position.x, global_position.y, w.player.global_position.z), Vector3.UP, true)
+	w.ui.open_shop({"name": str(crowd.name) if named else nm, "title": ("%s of %s" % [trade, nm]) if named else "Its %s, %s" % [trade.to_lower(), WPlaces.place_name(town)],
+		"who": who, "say": line, "node": fig, "voice": voice_id if voice_id != "" else str(crowd.get("id", ""))},
+		{"name": nm, "short": nm, "at": town, "role": role})
 
 
 ## A smoker asks for one, once a day, of a pilgrim who carries some; asked again, they get it and give back.
@@ -653,6 +698,7 @@ func _replan() -> void:
 	if nplace == place and (not _way.is_empty() or not _goal.is_empty() or nplace == "about" or _hidden):
 		return
 	place = nplace
+	show_prompt()
 	var goal := _spot_for(nplace)
 	var far: bool = w.player == null or global_position.distance_to(w.player.global_position) > 40.0
 	at_work = nplace in ["work", "well", "stall"]

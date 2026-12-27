@@ -577,6 +577,7 @@ const ISLE_BOOKS := {"hrafn": "book_saga", "fen": "book_hymnal", "kala": "book_k
 const STOCK := {
 	"trader": ["shells", "rounds", "cotton_plugs", "tuber_seed", "tuber", "bandage", "meat", "cloth", "scrap", "oil", "cigarettes", "ash_leaf_seed", "papers", "salt_leaf", "grain_seed", "crate_hen", "crate_rooster", "ale_bloom", "ale_shore"],
 	"oilwright": ["oil", "herb", "beacon_oil", "incendiary"],
+	"baker": ["pie", "stew", "tuber", "egg", "grain_seed", "ale_bloom"],   # (a stall under a loaf: no named baker)
 	"smith": ["pick", "hatchet", "prybar", "ash_radio", "scrap", "charcoal", "bar_iron", "shells", "rounds", "rifle", "rockets", "frag", "fittings_fine", "lighter_steel"],
 	"healer": ["bandage", "tourniquet", "ash_moss", "splint", "wax_patch", "first_aid_kit", "salve", "salts", "herb", "herb_seed", "milk"],
 	"quartermaster": ["shells", "rounds", "rifle", "meat", "cloth", "bandage", "tourniquet", "first_aid_kit", "scrap", "cigarettes", "cig_case", "frag", "ale_dark"],

@@ -793,6 +793,7 @@ func close_all() -> void:
 	if _talking != "":
 		w.town_people.speaker_done(_talking)
 	_talking = ""
+	_shop = {}
 	if is_instance_valid(_voice):
 		_voice.hush()
 	_frame.visible = false
@@ -3578,6 +3579,7 @@ var _voice: WVoices   ## the voice of the one being talked to, in their head (ne
 
 func open_dialogue(pid: String) -> void:
 	_talking = pid
+	_shop = {}
 	_panel_name = "talk"
 	_open("talk")
 	var pd: Dictionary = WPlaces.PEOPLE[pid]
@@ -3591,7 +3593,24 @@ var _meet := {}
 
 func open_meeting(m: Dictionary) -> void:
 	_meet = m
+	_shop = {}
 	_open("meet")
+
+
+## The business one keeps, met at it (a smithy's or a stall's keeper: WTownsfolk._open_shop): the meeting m, and
+## its wares to trade. shop: {"name" (the sign's), "short" (over what it sells), "at" (its town), "role" (Items.STOCK's)}.
+var _shop := {}
+
+func open_shop(m: Dictionary, shop: Dictionary) -> void:
+	m = m.duplicate()
+	m["replies"] = [["Let us trade.", func(): _tsel = ""; _trade()], ["Good day.", close_all]]
+	open_meeting(m)
+	_shop = shop
+
+
+## Who is traded with: the business met at, else the named one talked to.
+func _seller() -> Dictionary:
+	return _shop if not _shop.is_empty() else WPlaces.PEOPLE[_talking]
 
 
 func _draw_meet() -> void:
@@ -4035,10 +4054,10 @@ var _tside := ""     ## "buy" or "sell"
 
 func _trade() -> void:
 	_clear()
-	var pd: Dictionary = WPlaces.PEOPLE[_talking]
+	var pd: Dictionary = _seller()
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 16)
-	top.add_child(_title("Trade with %s" % pd.name))
+	top.add_child(_title(("Trade at %s" if not _shop.is_empty() else "Trade with %s") % pd.name))
 	var salt := _label("Salt  %d" % w.inv.count("salt"), 22, GOLD)
 	salt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	salt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -4057,7 +4076,7 @@ func _trade() -> void:
 		if id == "beacon_oil" and not w.flags.has("oilcraft"):
 			continue
 		buy_ids.append(id)
-	var lb := _list_col(split, "%s sells" % pd.name.split(" ")[0])
+	var lb := _list_col(split, "%s sells" % str(pd.get("short", pd.name.split(" ")[0])))
 	for id in buy_ids:
 		var n := _lot(id)
 		var cost := buy_price(id, pd.at)   # ammunition is priced by the lot already; all else comes by one
@@ -4118,7 +4137,7 @@ func _trade() -> void:
 			side.add_child(_action("Sell one" if lot == 1 else "Sell %d" % lot, func(): _sell(id, lot)))
 			if have > lot:
 				side.add_child(_action("Sell all %d  (+%d salt)" % [have, have / lot * each], func(): _sell(id, have)))
-	_body.add_child(_btn("Back", func(): _talk(pd.greet), 20))
+	_body.add_child(_btn("Back", func(): _draw_meet() if not _shop.is_empty() else _talk(pd.greet), 20))
 
 
 ## Rounds come by the ten, fuel by the twenty.
@@ -4231,8 +4250,8 @@ func _sell(id: String, n := 1) -> void:
 		return
 	w.give([["salt", sell_price(id) * (got / lot)]])
 	w.sfx("shell", -8)
-	if w.smokeways and _talking != "":
-		w.smokeways.on_spread(id, got, WPlaces.PEOPLE[_talking].at)   # your own brand, sold here
+	if w.smokeways and (_talking != "" or not _shop.is_empty()):
+		w.smokeways.on_spread(id, got, str(_seller().at))   # your own brand, sold here
 	_trade()
 
 
