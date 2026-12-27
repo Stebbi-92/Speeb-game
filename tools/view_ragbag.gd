@@ -1,6 +1,6 @@
 extends Node3D
 ## Picture aid: the Rag-Bag (WAirship) on flat ground, without the world: the hull alone, half built, whole on
-## the ground, aloft from below with its burner lit, and at night. Saves SHOT_OUT_<view>.png for each.
+## the ground, aloft from below with its burner lit, and at night; then the sloop and the longboat. Saves SHOT_OUT_<view>.png for each.
 ## Run: godot --path . res://tools/view_ragbag.tscn
 
 ## Stands in for the waste where the craft asks it something.
@@ -101,13 +101,31 @@ func _ready() -> void:
 	sun.light_energy = 0.03
 	look.call(Vector3(18, 2, 26), Vector3(0, 28, 0))
 	await _shot("night", a)
+	a.queue_free()
+	env.environment.background_color = Color(0.62, 0.72, 0.84)
+	env.environment.ambient_light_color = Color(0.55, 0.55, 0.58)
+	sun.light_energy = 1.0
+	# The boats, dressed from the same kit
+	var x := 0.0
+	for kind in ["sloop", "longboat"]:
+		var b: WBoat = WBoat.new().setup(w, 2, kind)
+		add_child(b)
+		b.position = Vector3(x, 0.4, 0)
+		b.set_physics_process(false)
+		b.set_process(false)
+		x += 8.0
+	look.call(Vector3(14, 5, 12), Vector3(4, 2, 0))
+	await _shot("boats", null)
+	look.call(Vector3(-4.5, 2.6, -5.5), Vector3(0, 1.6, 0))
+	await _shot("sloop", null)
 	get_tree().quit()
 
 
 func _shot(view: String, a: WAirship) -> void:
-	a._draw()
-	a._show(1.0)
-	a._gauge.visible = false
+	if a != null:
+		a._draw()
+		a._show(1.0)
+		a._gauge.visible = false
 	for i in 4:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw

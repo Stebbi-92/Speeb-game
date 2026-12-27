@@ -52,6 +52,7 @@ var _flame: MeshInstance3D
 var _glow: OmniLight3D
 var _bag_n: Node3D
 var _screw_n: Node3D
+var _pennant: Node3D
 var _roar: AudioStreamPlayer3D
 var _wind_snd: AudioStreamPlayer3D
 var _was_down := true
@@ -169,7 +170,8 @@ func _ready() -> void:
 	_refresh_prompt()
 
 
-## Draws what is on it: each part as it goes on. Patched, tarred and roped; nothing shiny (Art bible).
+## Draws what is on it: each part as it goes on. Patched, tarred and roped; nothing shiny (art bible). Every
+## surface wears the vessel kit's painted pictures (WVessels), laid on in the craft's own space.
 func _draw() -> void:
 	for c in _deck.get_children():
 		if c.has_meta("drawn"):
@@ -182,13 +184,14 @@ func _draw() -> void:
 	_glow = null
 	_bag_n = null
 	_screw_n = null
-	var wood: Material = w._m.darkwood
-	var plank: Material = w._m.wood
-	var iron: StandardMaterial3D = WHorse._mat(w, Color(0.28, 0.27, 0.26), 0.6, 0.3, 0.3, 0.5)
-	var tar: StandardMaterial3D = WHorse._mat(w, Color(0.09, 0.08, 0.07), 0.8, 0.2, 0.4)
-	var rope: StandardMaterial3D = WHorse._mat(w, Color(0.52, 0.45, 0.33), 1.0, 0.4, 0.5)
+	_pennant = null
+	var wood := WVessels.mat("planks", WVessels.DARKWOOD)
+	var plank := WVessels.mat("planks")
+	var iron := WVessels.mat("iron")
+	var tar := WVessels.mat("tar")
+	var sack := WVessels.mat("sack")
 	if "hull" in parts:
-		# A short boat's hull, as the sloop's but smaller: the gondola
+		# A short boat's hull, as the sloop's but smaller: the gondola, pieced from odd boards
 		var hull = w.box(Vector3.ZERO, Vector3(2.0, 0.8, 4.2), wood, false)
 		WDress._own(n, hull)
 		hull.position = Vector3(0, 0.4, 0)
@@ -203,12 +206,42 @@ func _draw() -> void:
 		var deck = w.box(Vector3.ZERO, Vector3(1.8, 0.08, 4.0), plank, false)
 		WDress._own(n, deck)
 		deck.position = Vector3(0, 0.82, 0)
+		var keel = w.box(Vector3.ZERO, Vector3(0.16, 0.14, 4.6), WVessels.mat("planks", Color(0.45, 0.4, 0.37)), false)
+		WDress._own(n, keel)
+		keel.position = Vector3(0, 0.02, 0.15)
+		var stem: MeshInstance3D = w.cyl(Vector3.ZERO, 0.07, 1.3, wood, false, 0.05, 6)
+		WDress._own(n, stem)
+		stem.position = Vector3(0, 0.75, 2.88)
+		stem.rotation.x = 0.35
 		for side in [-1.0, 1.0]:
 			var rail = w.box(Vector3.ZERO, Vector3(0.1, 0.32, 4.0), plank, false)
 			WDress._own(n, rail)
 			rail.position = Vector3(side * 0.95, 1.02, 0)
+			# Rub strakes along the sides, and a mismatched board nailed over a split
+			for y in [0.22, 0.6]:
+				var strake = w.box(Vector3.ZERO, Vector3(0.06, 0.1, 4.1), WVessels.mat("planks", Color(0.5, 0.44, 0.4)), false)
+				WDress._own(n, strake)
+				strake.position = Vector3(side * 1.02, y, 0)
+			var mend = w.box(Vector3.ZERO, Vector3(0.04, 0.3, 0.7), WVessels.mat("planks", WVessels.PALEWOOD, 0.6), false)
+			WDress._own(n, mend)
+			mend.position = Vector3(side * 1.02, 0.42, -0.9 * side)
+			mend.rotation.x = 0.12 * side
+			# Corner posts at the rails' ends
+			for z in [-1.95, 1.95]:
+				var post: MeshInstance3D = w.cyl(Vector3.ZERO, 0.06, 0.5, wood, false, 0.05, 6)
+				WDress._own(n, post)
+				post.position = Vector3(side * 0.95, 1.1, z)
+		# What the crew keep on deck: a coil of line, a bucket against fire, two jugs of oil lashed to the rail
+		WVessels.coil(w, n, Vector3(-0.5, 0.86, 1.5))
+		WVessels.bucket(w, n, Vector3(0.55, 0.86, 1.55))
+		for z in [-1.1, -1.4]:
+			var jug: MeshInstance3D = w.cyl(Vector3.ZERO, 0.11, 0.3, tar, false, 0.06, 8)
+			WDress._own(n, jug)
+			jug.position = Vector3(-0.72, 1.01, z)
+		_pennant = WVessels.pennant(w, n, Vector3(0.82, 1.1, 2.0), 2.6, Color(0.86, 0.36, 0.26))
 	if "bag" in parts:
-		# The bag: grey sailcloth from the Lamp Fleet's old sails, patched in other greys, its seams tarred
+		# The bag: old sails of every grey and buff sewn in twelve gores, patched over tears, sooted at the mouth
+		# (the picture is one painting round it, on the sphere's own UVs)
 		_bag_n = Node3D.new()
 		WDress._own(n, _bag_n)
 		_bag_n.position = Vector3(0, 9.2, 0)
@@ -216,73 +249,71 @@ func _draw() -> void:
 		var sm := SphereMesh.new()
 		sm.radius = 1.0
 		sm.height = 2.0
-		sm.radial_segments = 20
-		sm.rings = 12
+		sm.radial_segments = 36
+		sm.rings = 18
 		bag.mesh = sm
 		bag.scale = Vector3(3.6, 4.4, 4.8)
-		bag.material_override = WHorse._mat(w, Color(0.5, 0.46, 0.39), 1.0, 0.45, 0.6)
+		bag.material_override = WVessels.mat("ragbag_bag", Color(0.8, 0.77, 0.72))
 		WDress._own(_bag_n, bag)
-		var rr := RandomNumberGenerator.new()
-		rr.seed = 9133
-		var greys := [Color(0.34, 0.25, 0.17), Color(0.24, 0.24, 0.23), Color(0.58, 0.45, 0.27), Color(0.68, 0.64, 0.56)]
-		for k in 11:
-			# A patch sewn on over a tear: a flat square laid on the bag's skin
-			var a := rr.randf() * TAU
-			var e := rr.randf_range(-0.7, 0.7)
-			var dir := Vector3(cos(a) * cos(e) * 3.6, sin(e) * 4.4, sin(a) * cos(e) * 4.8)
-			var p: MeshInstance3D = w.box(Vector3.ZERO, Vector3(rr.randf_range(0.6, 1.3), rr.randf_range(0.6, 1.2), 0.06), WHorse._mat(w, greys[k % greys.size()], 1.0, 0.4, 0.6), false)
-			WDress._own(_bag_n, p)
-			# Laid flat on the skin: its thin side along the bag's normal there (set in the bag's own frame)
-			var nrm := Vector3(dir.x / 12.96, dir.y / 19.36, dir.z / 23.04).normalized()
-			p.transform = Transform3D(Basis.looking_at(nrm, Vector3.UP if absf(nrm.y) < 0.95 else Vector3.RIGHT), dir * 1.01)
-		for y in [-2.6, 0.0, 2.6]:
-			# The tarred seams round its girth
-			var ring := MeshInstance3D.new()
-			var tm := TorusMesh.new()
-			var k2 := sqrt(maxf(0.0, 1.0 - pow(y / 4.4, 2.0)))
-			tm.inner_radius = 3.6 * k2 - 0.05
-			tm.outer_radius = 3.6 * k2 + 0.05
-			tm.rings = 32
-			tm.ring_segments = 4
-			ring.mesh = tm
-			ring.material_override = tar
-			ring.scale = Vector3(1.0, 1.0, 4.8 / 3.6)
+		# Bands and tapes in the bag's own (unit-sphere) space, so they lie on its skin
+		var skin := Node3D.new()
+		skin.scale = Vector3(3.6, 4.4, 4.8)
+		WDress._own(_bag_n, skin)
+		for k in 6:
+			# Load tapes over every other gore seam, crown to mouth (u = k/6 round: the picture's seams)
+			var tape := _band(skin, 1.0, WVessels.mat("rope", Color.WHITE, 40.0), 0.006)
+			tape.rotation = Vector3(0, TAU * k / 6.0, PI * 0.5)
+		for y in [0.6, 0.0]:
+			# The tarred girth seams
+			var ring := _band(skin, sqrt(1.0 - y * y), tar, 0.006)
 			ring.position.y = y
-			WDress._own(_bag_n, ring)
-		# The mouth under it, where the heat goes in
-		var mouth: MeshInstance3D = w.cyl(Vector3.ZERO, 0.9, 1.0, tar, false, 1.3, 12)
-		WDress._own(_bag_n, mouth)
-		mouth.position.y = -4.6
+		# The load ring the rigging hangs from, a thick rope round the lower bag
+		var load_y := -1.5 / 4.4
+		var lr := _band(skin, sqrt(1.0 - load_y * load_y) * 1.004, WVessels.mat("rope", Color.WHITE, 60.0), 0.009)
+		lr.position.y = load_y
+		# The mouth: an iron hoop and a sooted canvas skirt under it, where the heat goes in
+		var hoop := _band(_bag_n, 1.0, iron, 0.05)
+		hoop.position.y = -4.35
+		var skirt: MeshInstance3D = w.cyl(Vector3.ZERO, 0.85, 0.9, WVessels.mat("sack", Color(0.32, 0.29, 0.27)), false, 1.0, 14)
+		WDress._own(_bag_n, skirt)
+		skirt.position.y = -4.75
 	if "rigging" in parts:
-		# Ropes from the hull's corners and sides up to the bag's girth, and a net over its crown
+		# Ropes from the hull's corners and sides up to the bag's load ring, sandbags on the rails
 		var top_y := 9.2 - 1.5
 		for c in [Vector3(-0.9, 1.0, -1.9), Vector3(0.9, 1.0, -1.9), Vector3(-0.9, 1.0, 1.9), Vector3(0.9, 1.0, 1.9), Vector3(-0.95, 1.0, 0), Vector3(0.95, 1.0, 0)]:
 			# Tied to the bag's girth, on the skin
 			var a0 := atan2(c.z, c.x * 0.5)
-			var to := Vector3(cos(a0) * 3.3, top_y, sin(a0) * 4.4)
-			WHorse._bar(w, n, c, to, 0.03, rope)
-		for k in 8:
-			var a := TAU * k / 8.0
-			var ring_at := Vector3(cos(a) * 3.3, top_y, sin(a) * 4.4)
-			var crown := Vector3(cos(a) * 1.2, 9.2 + 4.2, sin(a) * 1.6)
-			WHorse._bar(w, n, ring_at, crown, 0.02, rope)
+			var to := Vector3(cos(a0) * 3.38, top_y, sin(a0) * 4.5)
+			WVessels.rope(w, n, c, to, 0.03)
 		for s in [-1.0, 1.0]:
-			# Sandbags hung on the rails
 			for z in [-1.2, 0.0, 1.2]:
-				var sb: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.24, 0.34, 0.3), w._m.cloth, false)
+				var sb: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.24, 0.34, 0.3), sack, false)
 				WDress._own(n, sb)
 				sb.position = Vector3(s * 1.08, 0.78, z)
+				sb.rotation.y = 0.2 * s * z
+				var tie: MeshInstance3D = w.cyl(Vector3.ZERO, 0.02, 0.3, WVessels.mat("rope", Color.WHITE, 1.0), false, 0.02, 5)
+				WDress._own(n, tie)
+				tie.position = Vector3(s * 1.04, 1.05, z)
 	if "burner" in parts:
-		# The burner: a scrap-iron firepot on a frame over the deck, its flame up into the bag's mouth
-		var pot: MeshInstance3D = w.cyl(Vector3.ZERO, 0.32, 0.5, iron, false, 0.42, 10)
+		# The burner: a scrap-iron firepot on a frame over the deck, fed by a pipe from the tank, its flame up into
+		# the bag's mouth
+		var pot: MeshInstance3D = w.cyl(Vector3.ZERO, 0.32, 0.5, iron, false, 0.42, 12)
 		WDress._own(n, pot)
 		pot.position = Vector3(0, 2.7, 0)
+		var lip := _band(n, 0.42, iron, 0.03)
+		lip.position.y = 2.95
 		for k in 4:
 			var a := TAU * k / 4.0 + PI * 0.25
 			WHorse._bar(w, n, Vector3(cos(a) * 0.8, 0.86, sin(a) * 0.8), Vector3(cos(a) * 0.32, 2.5, sin(a) * 0.32), 0.035, iron)
-		var tank: MeshInstance3D = w.cyl(Vector3.ZERO, 0.22, 0.7, iron, false, 0.22, 10)
+		var tank: MeshInstance3D = w.cyl(Vector3.ZERO, 0.22, 0.7, iron, false, 0.22, 12)
 		WDress._own(n, tank)
 		tank.position = Vector3(0.5, 1.2, 0.6)
+		for y in [0.95, 1.45]:
+			var hb := _band(n, 0.23, WVessels.mat("iron", Color(0.7, 0.7, 0.7)), 0.02)
+			hb.position = Vector3(0.5, y, 0.6)
+		WHorse._bar(w, n, Vector3(0.5, 1.55, 0.6), Vector3(0.1, 2.5, 0.1), 0.025, WVessels.mat("brass"))
+		var wheel := _band(n, 0.09, WVessels.mat("painted"), 0.015)
+		wheel.position = Vector3(0.5, 1.62, 0.6)
 		_flame = MeshInstance3D.new()
 		var cm := CylinderMesh.new()
 		cm.top_radius = 0.02
@@ -307,7 +338,8 @@ func _draw() -> void:
 		_glow.position = Vector3(0, 3.8, 0)
 		WDress._own(n, _glow)
 	if "screw" in parts:
-		# A hand-cranked propeller at the stern, on an iron shaft, and a rudder board under it
+		# A hand-cranked propeller at the stern on an iron shaft: two pitched blades with painted tips, and a rudder
+		# board under it
 		var shaft: MeshInstance3D = w.cyl(Vector3.ZERO, 0.05, 0.9, iron, false, 0.05, 8)
 		WDress._own(n, shaft)
 		shaft.position = Vector3(0, 1.2, -2.4)
@@ -315,16 +347,45 @@ func _draw() -> void:
 		_screw_n = Node3D.new()
 		WDress._own(n, _screw_n)
 		_screw_n.position = Vector3(0, 1.2, -2.9)
+		var hub: MeshInstance3D = w.cyl(Vector3.ZERO, 0.11, 0.2, iron, false, 0.07, 10)
+		WDress._own(_screw_n, hub)
+		hub.rotation.x = PI * 0.5
 		for k in 2:
-			var blade: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.18, 1.5, 0.04), wood, false)
-			WDress._own(_screw_n, blade)
-			blade.rotation.z = k * PI * 0.5
+			var arm := Node3D.new()
+			WDress._own(_screw_n, arm)
+			arm.rotation.z = k * PI
+			var blade: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.22, 0.7, 0.04), wood, false)
+			WDress._own(arm, blade)
+			blade.position.y = 0.42
+			blade.rotation.y = 0.45
+			var tip: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.23, 0.12, 0.05), WVessels.mat("painted"), false)
+			WDress._own(arm, tip)
+			tip.position.y = 0.72
+			tip.rotation.y = 0.45
 		var crank: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.06, 0.5, 0.06), iron, false)
 		WDress._own(n, crank)
 		crank.position = Vector3(0.25, 1.15, -1.9)
+		var grip: MeshInstance3D = w.cyl(Vector3.ZERO, 0.035, 0.2, WVessels.mat("hide"), false, 0.035, 8)
+		WDress._own(n, grip)
+		grip.position = Vector3(0.35, 1.38, -1.9)
+		grip.rotation.z = PI * 0.5
 		var rudder: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.06, 0.8, 0.7), wood, false)
 		WDress._own(n, rudder)
 		rudder.position = Vector3(0, 0.3, -2.4)
+
+
+## A thin ring (a torus of radius r, its tube t thick) lying flat under parent, for bands, hoops and tapes.
+func _band(parent: Node3D, r: float, m: Material, t: float) -> MeshInstance3D:
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = r - t
+	tm.outer_radius = r + t
+	tm.rings = 32
+	tm.ring_segments = 4
+	ring.mesh = tm
+	ring.material_override = m
+	WDress._own(parent, ring)
+	return ring
 
 
 # ------------------------------------------------------------------ using it
@@ -647,6 +708,10 @@ func _show(delta: float) -> void:
 		_glow.light_energy = lerpf(_glow.light_energy, 2.4 if burning else 0.0, minf(1.0, delta * 4.0))
 	if _screw_n:
 		_screw_n.rotation.z += [0.0, 6.0, 14.0][sail] * delta
+	if _pennant:
+		# The pennant streams aft and snaps about in the wind
+		var tp := Time.get_ticks_msec() * 0.001
+		_pennant.rotation.y = sin(tp * 5.0) * 0.25 + sin(tp * 11.0) * 0.08
 	if _bag_n:
 		var t := Time.get_ticks_msec() * 0.001
 		_bag_n.rotation = Vector3(sin(t * 0.7) * 0.03, 0, sin(t * 0.5) * 0.04) if aloft() else Vector3.ZERO
