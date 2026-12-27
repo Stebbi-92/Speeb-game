@@ -24163,9 +24163,9 @@ func debug_foethrift() -> void:
 			if slow:
 				OS.delay_msec(65)
 		var frames := Engine.get_process_frames() - f0
-		var went := 0.0
-		for i in es.size():
-			went += es[i].global_position.distance_to(from[i]) / es.size()
+		var each_went := range(es.size()).map(func(i): return es[i].global_position.distance_to(from[i]))
+		each_went.sort()
+		var went: float = (each_went[2] + each_went[3]) * 0.5   # (the middle ones: one that falls down a bank or springs is no measure)
 		runs.append({"steps": 60.0 / frames, "poses": float(es.reduce(func(s, e): return s + _form_of(e).posed, 0) - poses) / es.size() / frames, "went": went})
 		for i in es.size():   # (back where they set out, so both runs are over the same ground)
 			es[i].global_position = from[i] + Vector3.UP * 0.05
