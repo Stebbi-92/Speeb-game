@@ -5006,10 +5006,12 @@ func debug_combat() -> void:
 	e._attack_cd = 0.0
 	var winds := 0
 	var hp0 := player.health
-	for i in 40:
+	for i in 180:   # (it may circle or spring first)
 		await get_tree().physics_frame
 		if e._wind > 0.0:
 			winds += 1
+		elif winds > 0:
+			break
 	print("COMBAT wind frames=%d hp %.0f -> %.0f" % [winds, hp0, player.health])
 	# Dodge through the next one
 	e._attack_cd = 0.0
@@ -22863,6 +22865,10 @@ func debug_limpmore() -> void:
 			if how != "trunk":
 				_anat_shot(e, Anatomy._place(fr, Vector3(0, .1, -.14)), -(fr.front as Vector3), 1.0)
 				var steps := []
+				var worst := 0.0   # (its head's greatest move for a step of the world's, over each frame drawn: a slow frame shows several)
+				var drawn := Engine.get_process_frames()
+				var since := 0
+				var was_at: float = hi.call()
 				var low := INF
 				for i in 300:   # (five seconds: down, still, and up on its arms)
 					await get_tree().physics_frame
@@ -22870,12 +22876,15 @@ func debug_limpmore() -> void:
 						break
 					low = minf(low, hi.call())
 					steps.append(hi.call())
+					since += 1
+					if Engine.get_process_frames() != drawn:
+						drawn = Engine.get_process_frames()
+						worst = maxf(worst, absf(steps[-1] - was_at) / since)
+						was_at = steps[-1]
+						since = 0
 					if how == "rising" and e._limp and not e._fainted:
 						break
 				if how == "spine":
-					var worst := 0.0
-					for i in range(1, steps.size()):
-						worst = maxf(worst, absf(steps[i] - steps[i - 1]))
 					print("LIMPSPINE down=%s up=%s crawls=%s worst_step=%.2f %.2f %.2f %.2f" % [low < tall * 0.35, steps[-1] > low + 0.1, steps[-1] < tall * 0.8, worst, tall, low, steps[-1]])
 			LesserSpeeb.harm_kind = "bullet"
 			e.hurt(99999.0, Vector3(0, 0, 1))
