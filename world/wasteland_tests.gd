@@ -6567,7 +6567,7 @@ func debug_minds() -> void:
 	var f := -player.global_transform.basis.z
 	f.y = 0.0
 	f = f.normalized()
-	var at := player.global_position - f * 60.0 + Vector3(0, 1.0, 0)
+	var at := gpos(Vector2(player.global_position.x, player.global_position.z) - Vector2(f.x, f.z) * 130.0) + Vector3(0, 1.0, 0)   # (past a gunman's sight)
 	var a := spawn_at("unlit_gun", at)
 	a.rotation.y = atan2(-f.x, -f.z)   # looking away
 	var b := spawn_at("unlit_blade", at + player.global_transform.basis.x * 3.0)
@@ -6577,7 +6577,7 @@ func debug_minds() -> void:
 	noise(player.global_position, 20.0)
 	await get_tree().create_timer(0.5).timeout
 	var after_quiet: String = a.mind
-	noise(player.global_position, 110.0)
+	noise(player.global_position, 200.0)
 	await get_tree().create_timer(0.5).timeout
 	var after_loud: String = a.mind
 	var band: String = b.mind
