@@ -61,6 +61,13 @@ var _gpu_sec := PackedFloat32Array()   ## the GPU's time drawing each frame (ms)
 var _gpu_all := PackedFloat32Array()   ## and every one while the bench drives
 var _cpu_draw_all := PackedFloat32Array()   ## the CPU's side of drawing each frame, while the bench drives
 var _vp_rid := RID()
+## Every frame of the run in full, to say what the slowest ones waited on: written beside the rest as perf.csv.frames.csv
+const FRAME_COLS := ["ms", "steps", "physics", "process", "solving", "deferred", "drawing", "view_cpu", "gpu", "foes"]
+var _frames := PackedFloat32Array()
+var _steps := 0
+var _draw_from := 0
+var _draw_us := 0        ## the engine's drawing, on the main thread: from just before the frame is drawn to when it has been handed over
+var _foes_now := 0
 var _scene := {}           ## what the scene held: folk near, foes at most, the weather, the hour, guests
 var _proc_peak := {}       ## the whole process's memory, as Windows counts it (filled in by bench.ps1)
 
@@ -183,6 +190,7 @@ var _solve_us := 0
 
 
 func _physics_process(_d: float) -> void:
+	_steps += 1
 	_phys_from = Time.get_ticks_usec()
 	_solved(_phys_from)
 
@@ -208,6 +216,8 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		_vp_rid = get_viewport().get_viewport_rid()
 		RenderingServer.viewport_set_measure_render_time(_vp_rid, true)
+	RenderingServer.frame_pre_draw.connect(func(): _draw_from = Time.get_ticks_usec())
+	RenderingServer.frame_post_draw.connect(func(): _draw_us += Time.get_ticks_usec() - _draw_from)
 	_t0_us = Time.get_ticks_usec()
 	_last_us = _t0_us
 	print("PERF on path=%s mode=%s" % [ProjectSettings.globalize_path(path), mode])
@@ -239,6 +249,16 @@ func _process(_delta: float) -> void:
 		for k in [["(all physics)", _phys_us_was], ["(all process)", _proc_us_was], ["(engine between)", between], ["(engine deferred)", mini(_defer_us, between)], ["(engine solving)", mini(_solve_us, between)]]:
 			_cost_us[k[0]] = int(_cost_us.get(k[0], 0)) + int(k[1])
 			_cost_n[k[0]] = int(_cost_n.get(k[0], 0)) + 1
+		var view := 0.0
+		var gpu := 0.0
+		if _vp_rid.is_valid():
+			view = RenderingServer.viewport_get_measured_render_time_cpu(_vp_rid) + RenderingServer.get_frame_setup_time_cpu()
+			gpu = RenderingServer.viewport_get_measured_render_time_gpu(_vp_rid)
+		_cost_us["(engine drawing)"] = int(_cost_us.get("(engine drawing)", 0)) + _draw_us
+		_cost_n["(engine drawing)"] = int(_cost_n.get("(engine drawing)", 0)) + 1
+		_frames.append_array([ft, _steps, phys_ms, proc_ms, _solve_us / 1000.0, _defer_us / 1000.0, _draw_us / 1000.0, view, gpu, _foes_now])
+	_steps = 0
+	_draw_us = 0
 	_solve_us = 0
 	if _vp_rid.is_valid():
 		var g := RenderingServer.viewport_get_measured_render_time_gpu(_vp_rid)
@@ -319,6 +339,7 @@ func _row() -> void:
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
 		foes, tn, tf, jobs, WTerrain.tiles_built, int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)), x, z, land, gpu_ms, folk])
+	_foes_now = foes
 	if _driving:
 		_scene["foes_peak"] = maxi(int(_scene.get("foes_peak", 0)), foes)
 		_scene["folk_near_peak"] = maxi(int(_scene.get("folk_near_peak", 0)), folk)
@@ -902,6 +923,13 @@ func _finish(w: Wasteland) -> void:
 	var f := FileAccess.open(path + ".summary.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(sm, "  "))
 	f.close()
+	var ff := FileAccess.open(path + ".frames.csv", FileAccess.WRITE)
+	ff.store_line(",".join(FRAME_COLS))
+	var n := FRAME_COLS.size()
+	@warning_ignore("integer_division")
+	for i in _frames.size() / n:
+		ff.store_line(",".join(Array(_frames.slice(i * n, i * n + n)).map(func(v): return str(snappedf(v, 0.01)))))
+	ff.close()
 	print("PERF summary " + JSON.stringify(sm))
 	_csv.flush()
 	get_tree().quit()

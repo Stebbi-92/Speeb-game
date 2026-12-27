@@ -24528,3 +24528,54 @@ func debug_crowdthrift() -> void:
 	var woke: bool = one.is_processing() and one.fig.is_processing()
 	print("CROWDTHRIFT budget=%s aimed=%s sounds=%s kept=%s rests=%s wakes=%s (posed %d light %d players %d/%d resting %d of %d)" % [budget, aimed, turns, kept, rest > folk.size() / 2, woke, posed, light, _players.size(), _flat_players.size(), rest, folk.size()])
 	get_tree().quit()
+
+
+## Foes pressed together about a pilgrim stand on the ground, not up one another's backs; a wall they still climb.
+func debug_foeheap() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	dev.god = true
+	clock = 22.0
+	await get_tree().create_timer(1.0).timeout
+	var kinds := ["rusher", "spider", "hollow", "saltbone"]
+	var es := []
+	for i in 32:
+		var a := TAU * i / 32.0
+		var q := player.global_position + Vector3(cos(a), 0.0, sin(a)) * (5.0 + i % 3 * 2.0)
+		q.y = terrain.height_at(q.x, q.z) + 0.6
+		es.append(spawn_at(kinds[i % 4], q))
+	for e in es:
+		e._stalk_go = true
+	await get_tree().create_timer(5.0).timeout
+	var high := 0
+	var seen := 0
+	var top := 0.0
+	for r in 20:
+		await get_tree().create_timer(0.2).timeout
+		for e in es:
+			if is_instance_valid(e) and e.is_alive():
+				var up: float = e.global_position.y - terrain.height_at(e.global_position.x, e.global_position.z)
+				top = maxf(top, up)
+				seen += 1
+				high += int(up > 2.2)
+	for e in es:
+		if is_instance_valid(e):
+			e.queue_free()
+	await get_tree().create_timer(0.5).timeout
+	var from := player.global_position
+	var wall := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	cs.shape = BoxShape3D.new()
+	cs.shape.size = Vector3(60.0, 8.0, 1.0)
+	wall.add_child(cs)
+	add_child(wall)
+	wall.global_position = Vector3(from.x, terrain.height_at(from.x, from.z - 6.0) + 1.0, from.z - 6.0)
+	var one = spawn_at("spider", Vector3(from.x, terrain.height_at(from.x, from.z - 8.0) + 0.6, from.z - 8.0))
+	var went := 0.0
+	for i in 40:
+		await get_tree().create_timer(0.2).timeout
+		if is_instance_valid(one):
+			went = maxf(went, one.global_position.y - terrain.height_at(one.global_position.x, one.global_position.z))
+	print("FOEHEAP seen=%s down=%s climbs=%s (%d of %d above 2.2 m, the highest %.1f m; up the wall %.1f m)" % [seen > 300, high < seen * 0.03, went > 2.5, high, seen, top, went])
+	get_tree().quit()

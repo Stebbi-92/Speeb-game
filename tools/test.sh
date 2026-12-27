@@ -108,6 +108,7 @@ check sculptwisp "debug_sculptform foe=wisp" "SCULPTFORM built=true near=3 far=5
 check limp       debug_limp     "LIMP n=[23][0-9] .* in_time=true .* rests=true .* bad=0 "
 check foethrift  debug_foethrift "FOETHRIFT steps=true poses_once=true keeps_pace=true"
 check crowdthrift debug_crowdthrift "CROWDTHRIFT budget=true aimed=true sounds=true kept=true rests=true wakes=true"
+check foeheap debug_foeheap "FOEHEAP seen=true down=true climbs=true"
 check limpmore   debug_limpmore "LIMPCAP at_once=6 plain_lie=4 left=0" "LIMPRUN secs=true went=true dropped=true" "FAINT unlit_blade down=true hits=true up=true same=true stays=true" "FAINT howler down=true hits=true up=true same=true stays=true" "LIMPDEATHS stands=\[\]" "LIMPSPINE down=true up=true crawls=true worst_step=0\.[01]" "WOUNDPOSE unlit_gun lower=true back=true" "WOUNDPOSE rusher lower=true back=true" "LIMPBEASTS goat=limp wild_horse=limp steppe_wolf=limp tusker=limp hare=limp grey_crab=plain( |$)"
 check sculpthollow "debug_sculptform foe=hollow" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
 check sculptdrowned "debug_sculptform foe=drowned" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"

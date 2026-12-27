@@ -15,6 +15,7 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **Weave vests and helmets:** the Hearthless wear soft armour that stops pistol rounds and buckshot but not rifle rounds. The vest covers the chest and back only: the neck, shoulders, armpits and belly below the ribs are open, as are the face below the helmet and the legs.
 - **Each foe's own gun:** the Unlit gunman's carbine, the man in the coat's sawn-off and the Hearthless's pistols, carbines and shotguns each have their own sound on the gunshot model.
 - **Raids run much smoother:** sounds share their players instead of making one each, foes are moved, reckoned and posed once for each frame that is drawn, those behind the nearest few in a crowd wear a lighter skin, and towns' folk, voices and fires far from everyone rest until someone comes. The empty waste runs lighter too.
+- **No more heaps of foes:** pressed together about you, foes used to climb one another and hang in a heap metres above the ground. They still climb walls, rocks and wrecks, but no longer each other.
 
 ## 0.48.0 (flesh and blood)
 
