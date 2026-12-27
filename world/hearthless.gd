@@ -13,7 +13,8 @@ class_name WHearthless
 ##     and its knifemen and spearmen hang back until the band's guns are down (FoeTactics.hold_back).
 ## The host decides all of it; everyone else sees the foes as any others.
 
-const GUNS := ["hl_rifle", "hl_rifle", "hl_rifle", "hl_pistol", "hl_pistol", "hl_pistol", "hl_shot", "hl_shot"]
+## Who keeps back and shoots: mostly guns from before the fall, and now and then one whose gun failed, with a bow
+const GUNS := ["hl_rifle", "hl_rifle", "hl_rifle", "hl_pistol", "hl_pistol", "hl_pistol", "hl_shot", "hl_shot", "hl_bow"]
 const CLOSE := ["hl_knife", "hl_spear"]
 const ROAD_SHARE := 0.4        ## of the road's forms crossing and caravans set upon, the share that are the Hearthless
 const FORD_NEAR := 260.0       ## a lone one waits at a ford this near the road's spot instead

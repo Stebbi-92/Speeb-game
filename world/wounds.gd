@@ -70,7 +70,7 @@ const SECS := {"bandage": 5.0, "tourniquet": 4.0, "ash_moss": 4.0, "splint": 5.0
 const HOW := {"brute": "blunt", "colossus": "blunt", "idol": "blunt", "unlit_brute": "blunt", "unlit_gun": "blunt",
 	"unlit_mark": "blunt", "saltrifle": "blunt", "stranger": "blunt", "unlit_blade": "blade", "knight": "blade",
 	"warden": "blade", "saltbone": "blade", "unlit_flame": "fire", "swarm": "fire", "wisp": "fire", "vigil": "fire",
-	"box_cat": "bite", "hl_rifle": "blunt", "hl_pistol": "blunt", "hl_shot": "blunt", "hl_knife": "blade", "hl_spear": "blade"}
+	"box_cat": "bite", "hl_rifle": "blunt", "hl_pistol": "blunt", "hl_shot": "blunt", "hl_knife": "blade", "hl_spear": "blade", "hl_bow": "blunt"}
 
 var w
 var open := {}            ## "kind:place" -> seconds left (light, knock), or hours of the splint left (break; 0 with none)

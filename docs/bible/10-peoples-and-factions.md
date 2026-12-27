@@ -106,6 +106,7 @@ Folk who could not keep a town’s law: oath-breakers cast out at a Thing, deser
 - **Where they are met.** One waits alone at a ford, a pass or a broken bridge. A few lie in wait at a road bend. A group camps at an unsafe landmark, such as a wreck or a dead caravanserai, and holds it until it is cleared. A band of four to eight roams across a land.
 - **Arms.** Mostly guns from before the fall, badly kept. One or two in a group carry a knife, a hatchet or a spear. They hang back, then rush in desperately once the shooters are down.
 - **Armour.** Patched vests of old-world weave and helmets taken from the dead. Pistol rounds barely get through, but their legs and faces are bare.
+- **Bows (approved 27 December).** Some whose guns failed long ago carry a hunting bow of horn and old spring steel, with arrows fletched from ash-fowl feathers. A bow makes no report: the first you know of it is the arrow. Bowmen shoot from cover at long range, in an arc you can see, and keep back as the gunmen do.
 - **Look.** As road raiders, but grey, with no band colour, and a town badge torn off.
 - **Not Bjarni’s outlaws.** Bjarni Unhearthed’s band (the road ledger) stays its own story: those outlaws have a way back, and the Hearthless do not.
 

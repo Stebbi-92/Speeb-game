@@ -28,6 +28,7 @@ const LOOKS := {
 	"hl_shot": ["character-a.glb", "unlit_slate.png", 0.7, "rifle"],
 	"hl_knife": ["character-a.glb", "unlit_slate.png", 0.65, "sword"],
 	"hl_spear": ["character-a.glb", "unlit_slate.png", 0.68, "maul"],
+	"hl_bow": ["character-a.glb", "unlit_slate.png", 0.66, ""],
 }
 
 ## Real bodies in place of the Kenney figures (CC-BY 4.0, see CREDITS.md), by the figure they replace:
@@ -126,7 +127,7 @@ const FORMS := {"unlit_gun": "ugun", "unlit_blade": "ublade", "unlit_brute": "ub
 	"hollow": "hhollow", "drowned": "hdrowned", "colossus": "hcolossus",
 	"saltbone": "sbones", "saltrifle": "srifle", "deacon": "udeacon", "warden": "uwarden", "knight": "uknight",
 	"vigil": "uvigil", "wisp": "ewisp", "stranger": "ucoat", "draugr": "ddraugr",
-	"hl_rifle": "xrifle", "hl_pistol": "xpistol", "hl_shot": "xshot", "hl_knife": "xknife", "hl_spear": "xspear"}
+	"hl_rifle": "xrifle", "hl_pistol": "xpistol", "hl_shot": "xshot", "hl_knife": "xknife", "hl_spear": "xspear", "hl_bow": "xbow"}
 ## Kin drawn in code with a form of their own
 const VARIANT_FORMS := {"tunnel_unlit": "utunnel"}
 var _anim_dt := 0.0

@@ -35,6 +35,7 @@ const LOOK := {
 	"xrifle": [Color(.66, .66, .64), "rifle", 1.0, {"hem": .82, "emblem": false, "head": "helmet", "vest": true, "badge": true}],
 	"xpistol": [Color(.58, .58, .57), "pistol", .96, {"hem": .86, "emblem": false, "head": "bare", "vest": true, "badge": true}],
 	"xshot": [Color(.52, .53, .52), "shotgun", 1.06, {"hem": .8, "emblem": false, "head": "helmet", "vest": true, "badge": true}],
+	"xbow": [Color(.6, .6, .58), "bow", .95, {"hem": .86, "emblem": false, "head": "bare", "vest": true, "badge": true, "quiver": true}],
 	"xknife": [Color(.62, .6, .58), "knife", .94, {"hem": .86, "emblem": false, "head": "bare", "badge": true}],
 	"xspear": [Color(.6, .6, .56), "spear", 1.0, {"hem": .84, "emblem": false, "head": "bare", "badge": true}],
 	"uknight": [Color(.55, .2, .16), "great", 1.22, {"hem": .5, "emblem": false, "head": "helm", "plate": true, "size": 1.2, "warn": Color("e2402a"), "heat": .6}],
@@ -278,6 +279,12 @@ static func unlit(k: String) -> Dictionary:
 		for i in 4:
 			cap.call("chest", Vector3(.035, 1.3 + i * .022, .152), Vector3(.105, 1.3 + i * .022, .151), .003, .003, 4, true)   # stitched on
 		S.append(["spine", Vector3(-.08, 1.17, .147), Vector3(-.08, 1.22, .148), Vector3(1, 0, 0), .06, .008, 1.0, 1])   # another, of pale hide
+	if O.get("quiver", false):
+		# a quiver of hide across the back, the arrows' grey feathers over the right shoulder
+		cap.call("chest", Vector3(-.1, 1.12, -.17), Vector3(.1, 1.5, -.15), .045, .05, 10)
+		for i in 4:
+			var fx := .085 + i * .012
+			cap.call("chest", Vector3(fx, 1.5, -.15 + i * .006), Vector3(fx + .02, 1.6, -.15 + i * .006), .01, .004, 1, true)
 	if O.get("badge", false):
 		# where a town's badge was sewn on the left sleeve: torn off, the stitches left, a frayed edge of it still there
 		var bc := Vector3(-.215, 1.33, .02)
@@ -422,6 +429,14 @@ static func _arm(wb: String, cap: Callable, slab: Callable) -> Vector3:
 			slab.call("gun", G + Vector3(0, .02, -.04), G + Vector3(0, .025, .15), Vector3(1, 0, 0), .026, .034, 1.0, 6)   # the slide
 			cap.call("gun", G + Vector3(0, -.015, .0), G + Vector3(0, -.02, .04), .006, .006, 6, true)   # the guard
 			muzzle = Vector3(0, .025, .16)
+		"bow":
+			# a hunting bow of horn and old spring steel, laid in its limbs, the string of gut; a quiver rides the back
+			slab.call("gun", G + Vector3(0, -.06, 0), G + Vector3(0, .06, 0), Vector3(1, 0, 0), .03, .035, 1.0, 10)   # the grip, bound
+			for s in [1.0, -1.0]:
+				slab.call("gun", G + Vector3(0, .06 * s, 0), G + Vector3(0, .32 * s, -.05), Vector3(1, 0, 0), .028, .018, .8, 1)   # the horn
+				slab.call("gun", G + Vector3(0, .32 * s, -.05), G + Vector3(0, .55 * s, -.15), Vector3(1, 0, 0), .022, .012, .5, 6)   # the steel, recurved
+			cap.call("gun", G + Vector3(0, .55, -.15), G + Vector3(0, -.55, -.15), .004, .004, 4, true)   # the string
+			muzzle = Vector3(0, .02, .05)
 		"knife":
 			# a long knife, its grip wound in cord
 			slab.call("gun", G + Vector3(0, 0, -.06), G + Vector3(0, 0, .05), Vector3(1, 0, 0), .028, .028, 1.0, 4)
@@ -472,7 +487,7 @@ static func unlit_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, ad
 	var wb: String = d.weapon
 	var W: float = 1.28 if wb == "maul" else 1.0
 	var stow: bool = add.get("@stow", false) and wb == "shotgun"   # (the man in the coat, his gun not drawn)
-	var two := wb in ["rifle", "long", "maul", "spade", "great", "shotgun", "pistol", "spear"] and not stow
+	var two := wb in ["rifle", "long", "maul", "spade", "great", "shotgun", "pistol", "spear", "bow"] and not stow
 	var sw := sin(a)
 	match g:
 		"stand", "aim":
@@ -538,6 +553,25 @@ static func unlit_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, ad
 					gun = _at(Vector3(.12, 1.06 + .01 * sin(a * 2.0), .24), Vector3(.55, -.35, 0))   # at the low ready
 			hands.append([1, Vector3(0, -.035, 0), Vector3(1, -.6, -.4), true])
 			hands.append([0, Vector3(0, -.03, .28 if wb == "rifle" else .34), Vector3(-1, -.8, 0), true])
+		"bow":
+			match g:
+				"aim", "strike":
+					# held out at arm's length in the left hand, the string drawn back to the cheek; loosed, the hand flies back
+					var loose := (sin(minf(ph_ / .25, 1.0) * PI) if g == "strike" else 0.0)
+					gun = _at(Vector3(-.12, 1.44, .5), Vector3(0, .1, -.08))
+					rot["spine"] = Vector3(.02, .45, 0)
+					rot["chest"] = Vector3(0, -.3, 0)
+					rot["head"] = Vector3(.1, -.3, 0)
+					hands.append([0, Vector3(0, 0, 0), Vector3(-1, 0, 0), true])
+					hands.append([1, Vector3(.02, 0, -.5 - .06 * loose), Vector3(1, 0, 0), true])
+				"run":
+					gun = _at(Vector3(-.24, 1.0, .12), Vector3(.3, 0, .2))
+					hands.append([0, Vector3(0, 0, 0), Vector3(-1, 0, 0), true])
+					hands.append([1, Vector3(.24, .98 - .04 * sw, .1 - .3 * sw), Vector3(1, 0, -1), false])
+				_:
+					gun = _at(Vector3(-.24, .98, .1), Vector3(.15, 0, .15))   # down at its side in the left hand
+					hands.append([0, Vector3(0, 0, 0), Vector3(-1, 0, 0), true])
+					hands.append([1, Vector3(.23, .93, .04), Vector3(1, 0, -.5), false])
 		"pistol":
 			match g:
 				"aim", "strike":

@@ -1161,7 +1161,7 @@ static func data(k: String) -> Dictionary:
 		_ when SculptBeast.CATS.has(k): d = SculptBeast.cat(k)
 		_ when SculptGreat.has(k): d = SculptGreat.data(k)
 		"mite": d = mite()
-		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil", "utunnel", "ucoat", "xrifle", "xpistol", "xshot", "xknife", "xspear": d = SculptFolk.unlit(k)
+		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil", "utunnel", "ucoat", "xrifle", "xpistol", "xshot", "xknife", "xspear", "xbow": d = SculptFolk.unlit(k)
 		"hhollow", "hdrowned", "hcolossus": d = SculptFolk.dead(k)
 		"sbones", "srifle": d = SculptFolk.bones(k)
 		_: d = stalker()

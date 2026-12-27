@@ -24327,6 +24327,17 @@ func debug_tactics() -> void:
 			break
 	var threw := LesserSpeeb.spears_thrown > thrown0
 	s.queue_free()
+	# A bowman looses arrows from his range, with no report
+	var arrows0 := LesserSpeeb.arrows_loosed
+	var bw = _spawn_one("hl_bow", c + fwd * 26.0, 0.1, 0.3, true)
+	await get_tree().create_timer(1.0).timeout
+	bw.mind = "hunt"
+	for i in 60:
+		await get_tree().create_timer(0.1).timeout
+		if LesserSpeeb.arrows_loosed > arrows0:
+			break
+	var loosed := LesserSpeeb.arrows_loosed > arrows0
+	bw.queue_free()
 	# A badly kept gun jams now and then
 	var jam0 := LesserSpeeb.jams
 	var pg = _spawn_one("hl_pistol", c + fwd * 12.0, 0.1, 0.3, true)
@@ -24363,7 +24374,7 @@ func debug_tactics() -> void:
 		crept = crept or lx.stalking
 	beasts.erase(991010)
 	lx.queue_free()
-	print("TACTICS covered=%s peeked=%s round=%s held=%s rushed=%s threw=%s jammed=%s bolted=%s crept=%s %s" % [covered, peeked, went_round, held, rushed, threw, jammed, bolted, crept, FoeTactics.counts])
+	print("TACTICS covered=%s peeked=%s round=%s held=%s rushed=%s threw=%s loosed=%s jammed=%s bolted=%s crept=%s %s" % [covered, peeked, went_round, held, rushed, threw, loosed, jammed, bolted, crept, FoeTactics.counts])
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit()
 

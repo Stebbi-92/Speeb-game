@@ -277,6 +277,9 @@ const KINDS := {
 	"hl_shot": {"name": "Hearthless Shotgunner", "hp": 70.0, "size": 1.05, "speed": 4.4, "bite": 6.0, "radius": 0.47, "body": "model", "role": "gun", "head_y": 0.64,
 		"gun": "shotgun", "pellets": 6, "burst": 1, "mag": 2, "aim": 0.7, "keep": 9.0, "sight": 24.0, "jam": 0.06, "vest": 60.0, "helmet": 40.0,
 		"weak": {"blade": 1.2}, "tough": {}, "text": "Comes close with a sawn-off. A helmet and a vest, but the face is bare. Keep your distance and shoot low."},
+	"hl_bow": {"name": "Hearthless Bowman", "hp": 58.0, "size": 0.95, "speed": 4.5, "bite": 20.0, "radius": 0.43, "body": "model", "role": "gun", "head_y": 0.6,
+		"bow": true, "burst": 1, "mag": 99, "aim": 1.1, "keep": 28.0, "sight": 60.0, "vest": 50.0,
+		"weak": {"blade": 1.2}, "tough": {}, "text": "His gun failed long ago; he carries a bow. It makes no sound: watch for the arrow's arc, and keep moving."},
 	"hl_knife": {"name": "Hearthless Knifeman", "hp": 55.0, "size": 0.95, "speed": 5.8, "bite": 16.0, "radius": 0.42, "body": "model", "role": "melee", "head_y": 0.6,
 		"weak": {"bullet": 1.1}, "tough": {}, "text": "Hangs back while the others shoot. When they are down, he comes at you all at once."},
 	"hl_spear": {"name": "Hearthless Spearman", "hp": 60.0, "size": 1.0, "speed": 5.4, "bite": 18.0, "radius": 0.45, "body": "model", "role": "melee", "head_y": 0.62,
@@ -284,7 +287,7 @@ const KINDS := {
 }
 
 ## The Hearthless kinds (their looks, and their voices, are a person's).
-const HEARTHLESS := ["hl_rifle", "hl_pistol", "hl_shot", "hl_knife", "hl_spear"]
+const HEARTHLESS := ["hl_rifle", "hl_pistol", "hl_shot", "hl_bow", "hl_knife", "hl_spear"]
 
 ## Whether it is a person: one of the Unlit or the Hearthless (they cry out, and say where they are hurt, as people).
 func human() -> bool:
@@ -2658,7 +2661,7 @@ const PAIN_CRY := {"rusher": "pain_beast", "howler": "pain_beast", "lurker": "pa
 	"brute": "pain_brute", "colossus": "pain_brute", "warden": "pain_brute", "stranger": "pain_brute",
 	"unlit_brute": "pain_human",
 	"unlit_gun": "pain_human", "unlit_blade": "pain_human", "unlit_mark": "pain_human", "unlit_flame": "pain_human",
-	"hl_rifle": "pain_human", "hl_pistol": "pain_human", "hl_shot": "pain_human", "hl_knife": "pain_human", "hl_spear": "pain_human"}
+	"hl_bow": "pain_human", "hl_rifle": "pain_human", "hl_pistol": "pain_human", "hl_shot": "pain_human", "hl_knife": "pain_human", "hl_spear": "pain_human"}
 var _pain_at := 0   ## when it may cry out again (ms)
 static var pains_heard := 0   ## (for the check)
 
@@ -3482,7 +3485,7 @@ const LAST_CRY := {"rusher": "death_shriek", "howler": "death_shriek", "spitter"
 	"spider": "spider_hiss", "swarm": "critter", "mite": "critter", "lurker": "screech", "elite": "roar",
 	"brute": "troll", "unlit_brute": "unlit_death", "colossus": "troll", "lampeater": "growl", "unseen": "unseen_scream",
 	"unlit_gun": "unlit_death", "unlit_blade": "unlit_death", "unlit_mark": "unlit_death", "unlit_flame": "unlit_death", "saltrifle": "growl",
-	"hl_rifle": "unlit_death", "hl_pistol": "unlit_death", "hl_shot": "unlit_death", "hl_knife": "unlit_death", "hl_spear": "unlit_death",
+	"hl_bow": "unlit_death", "hl_rifle": "unlit_death", "hl_pistol": "unlit_death", "hl_shot": "unlit_death", "hl_knife": "unlit_death", "hl_spear": "unlit_death",
 	"knight": "troll", "warden": "troll", "stranger": "growl",
 	"hollow": "hollow_death", "saltbone": "whispers", "drowned": "hollow_death", "deacon": "whispers", "vigil": "whispers"}
 ## The last cries heard, by sound (for the check).
@@ -4898,6 +4901,31 @@ class Bolt extends Area3D:
 				look_at_from_position(position, position + velocity, Vector3.UP if absf(velocity.normalized().y) < 0.99 else Vector3.RIGHT)
 			body_entered.connect(_hit)
 			return
+		if look == "arrow":
+			# A Hearthless arrow: a thin shaft, grey feathers at its end, falling as it flies
+			var ash := MeshInstance3D.new()
+			var acy := CylinderMesh.new()
+			acy.top_radius = 0.006
+			acy.bottom_radius = 0.006
+			acy.height = 0.75
+			acy.radial_segments = 5
+			ash.mesh = acy
+			var am := StandardMaterial3D.new()
+			am.albedo_color = Color(0.5, 0.42, 0.32)
+			ash.material_override = am
+			ash.rotation.x = PI * 0.5
+			add_child(ash)
+			var fl := MeshInstance3D.new()
+			var fq := BoxMesh.new()
+			fq.size = Vector3(0.05, 0.002, 0.12)
+			fl.mesh = fq
+			var fm := StandardMaterial3D.new()
+			fm.albedo_color = Color(0.7, 0.7, 0.68)
+			fl.material_override = fm
+			fl.position.z = 0.3
+			add_child(fl)
+			body_entered.connect(_hit)
+			return
 		if look == "spear":
 			# A Hearthless spear, thrown: an ash shaft with an iron head, turned along its flight as it falls
 			var sh := MeshInstance3D.new()
@@ -4977,7 +5005,7 @@ class Bolt extends Area3D:
 	func _physics_process(delta: float) -> void:
 		if look == "bile":
 			velocity.y -= BILE_FALL * delta * level.enemy_time
-		elif look == "spear":
+		elif look == "spear" or look == "arrow":
 			velocity.y -= SPEAR_FALL * delta * level.enemy_time
 			if velocity.length() > 0.1:
 				look_at(global_position + velocity, Vector3.UP if absf(velocity.normalized().y) < 0.99 else Vector3.RIGHT)
@@ -4991,7 +5019,7 @@ class Bolt extends Area3D:
 		if b is Player and (b as Player).dodge_t > 0.0:
 			return
 		if b is Player and not level.sheltered(b.global_position):
-			level.damage_player(damage * level.foe_harm(), global_position - velocity.normalized() * 2.0, "fire" if look in ["tar", "bile"] else ("blade" if look == "spear" else "shot"))
+			level.damage_player(damage * level.foe_harm(), global_position - velocity.normalized() * 2.0, "fire" if look in ["tar", "bile"] else ("blade" if look in ["spear", "arrow"] else "shot"))
 			if look == "tar" and b == level.player:
 				(b as Player).tar_t = TAR_HOLD
 				if level.hud:
@@ -5434,6 +5462,32 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 	_foe_strike(delta, p, dist, dir, reach)
 
 
+## A bowman looses an arrow: no report (nothing for the ears, nothing for the foes to hear), a thrum heard close by,
+## and the arrow flies in an arc that can be seen, led a little ahead of a running mark.
+const ARROW_SPEED := 46.0
+static var arrows_loosed := 0   ## (for the tests)
+
+func _loose_arrow(p: Node3D, from: Vector3, at: Vector3) -> void:
+	arrows_loosed += 1
+	if p is CharacterBody3D:
+		at += Vector3(p.velocity.x, 0, p.velocity.z) * from.distance_to(at) / ARROW_SPEED * 0.5
+	var flat := Vector3(at.x - from.x, 0, at.z - from.z)
+	var t := maxf(flat.length() / ARROW_SPEED, 0.1)
+	var v := flat / t
+	v.y = (at.y - from.y + 0.5 * Bolt.SPEAR_FALL * t * t) / t
+	level.sfx("whoosh", -14, from, 1.6)
+	var b := Bolt.new()
+	b.level = level
+	b.look = "arrow"
+	b.damage = float(spec.bite)
+	b.life = 4.0
+	b.velocity = v
+	level.add_child(b)
+	b.global_position = from
+	if Net.online:
+		Net.bolt(from, b.velocity, b.damage, "arrow")
+
+
 ## A spearman throws his spear once, as he rushes in: his arm goes back (the warning), then it flies in an arc. A
 ## spearman of a band holds it while the band's guns still stand (FoeTactics.hold_back).
 const THROW_NEAR := 4.5
@@ -5668,7 +5722,10 @@ func _gun_tick(delta: float, p: Node3D, dist: float) -> void:
 		return
 	if _attack_cd <= 0.0 and dist < float(spec.get("sight", 45.0)) and _can_see(p.global_position + Vector3(0, 1.3 - _low(p), 0)):
 		_aim = float(spec.get("aim", 0.75))
-		level.shared("_w_glint", [net_id])
+		if spec.get("bow", false):
+			level.sfx("swing", -16, global_position, 0.45)   # (a bow throws no glint: only the creak of the draw, near)
+		else:
+			level.shared("_w_glint", [net_id])
 
 
 func _shoot_at(p: Node3D, dist: float) -> void:
@@ -5684,6 +5741,9 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 	at += Vector3(randf_range(-spread, spread), randf_range(-spread * 0.6, spread * 0.6), randf_range(-spread, spread))
 	if Vector2(velocity.x, velocity.z).length() < 0.4:
 		_fb.act("holding-both-shoot")   # (on the move it fires from the hip, its legs still walking)
+	if spec.get("bow", false):
+		_loose_arrow(p, from, at)
+		return
 	var pellets := int(spec.get("pellets", 1))
 	if pellets > 1:
 		# A shotgun: a spray of shot, hard close up and thin far off
