@@ -7,6 +7,9 @@ var hud
 var env: Environment
 var sun: DirectionalLight3D
 var spawn_pos := Vector3.ZERO
+## Whose gun the round now striking a pilgrim came from (LesserSpeeb.Bolt sets it for its hit), so worn weave knows
+## a pistol's from a rifle's (WArms.weave_soak); "" otherwise
+var round_gun := ""
 var spawn_yaw := 0.0
 var kill_y := -40.0
 var numeral := ""

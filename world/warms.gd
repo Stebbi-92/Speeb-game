@@ -43,11 +43,30 @@ const WEAR := {
 	"scarf": {"name": "Wool Scarf", "slot": "neck", "warm": 1.0, "weary": 0.92, "cost": {"cloth": 3}, "look": {"neck": 2}, "text": "Warm at night. You tire a little more slowly."},
 	"padded_coat": {"name": "Padded Coat", "slot": "body", "warm": 1.0, "guard": 0.08, "cost": {"cloth": 6}, "look": {"coat": 2}, "text": "Quilted cloth. Turns a claw, now and then."},
 	"duster": {"name": "Oilcloth Duster", "slot": "body", "warm": 1.0, "guard": 0.06, "hunger": 0.85, "cost": {"cloth": 8, "oil": 1}, "look": {"coat": 3}, "text": "Long and waxed. Keeps the body's warmth in."},
-	"bone_mail": {"name": "Bone Mail", "slot": "body", "guard": 0.15, "speed": 0.97, "plate": 70, "cost": {"bone": 12, "cloth": 4}, "look": {"coat": 4}, "text": "Plates of bone sewn on leather. Clatters as you walk."},
-	"scrap_plate": {"name": "Scrap Plate", "slot": "body", "guard": 0.24, "speed": 0.92, "weary": 1.15, "plate": 120, "cost": {"scrap": 18, "cloth": 4, "red_iron": 3}, "look": {"coat": 1}, "text": "Iron from before the fall, hammered to fit. It weighs on you."},
-	"salt_plate": {"name": "Salt-crust Plate", "slot": "body", "guard": 0.3, "speed": 0.94, "weary": 1.1, "plate": 200, "cost": {"bar_iron": 12, "stone": 8, "hide": 4, "salt_crystal": 6}, "look": {"coat": 1}, "text": "Iron plates cured in salt until they turn a blade. The best the waste can make."},
-	"obsidian_plate": {"name": "Obsidian Plate", "slot": "body", "guard": 0.34, "speed": 0.95, "weary": 1.1, "plate": 260, "cost": {"bar_iron": 13, "obsidian": 8, "salt_crystal": 2, "hide": 4, "tempered": 3}, "look": {"coat": 1}, "text": "Black glass set in iron. Nothing the waste has will make it."},
-	"far_plate": {"name": "Far Plate", "slot": "body", "warm": 1.5, "guard": 0.36, "plate": 340, "cost": {"ice_iron": 6, "dome_steel": 4, "steppe_horn": 3, "hide": 4, "tempered": 3}, "look": {"coat": 1}, "needs": "book_steppe", "text": "Ice iron on a frame of steppe horn, lined for the cold. The best plate there is, and it does not weigh on you."},
+	"bone_mail": {"name": "Bone Mail", "slot": "body", "guard": 0.15, "speed": 0.97, "plate": 70, "cost": {"bone": 12, "cloth": 4}, "look": {"armour": 1}, "text": "Plates of bone sewn on leather. Clatters as you walk."},
+	"scrap_plate": {"name": "Scrap Plate", "slot": "body", "guard": 0.24, "speed": 0.92, "weary": 1.15, "plate": 120, "cost": {"scrap": 18, "cloth": 4, "red_iron": 3}, "look": {"armour": 2}, "text": "Iron from before the fall, hammered to fit. It weighs on you."},
+	"salt_plate": {"name": "Salt-crust Plate", "slot": "body", "guard": 0.3, "speed": 0.94, "weary": 1.1, "plate": 200, "cost": {"bar_iron": 12, "stone": 8, "hide": 4, "salt_crystal": 6}, "look": {"armour": 3}, "text": "Iron plates cured in salt until they turn a blade. The best the waste can make."},
+	"obsidian_plate": {"name": "Obsidian Plate", "slot": "body", "guard": 0.34, "speed": 0.95, "weary": 1.1, "plate": 260, "cost": {"bar_iron": 13, "obsidian": 8, "salt_crystal": 2, "hide": 4, "tempered": 3}, "look": {"armour": 4}, "text": "Black glass set in iron. Nothing the waste has will make it."},
+	"far_plate": {"name": "Far Plate", "slot": "body", "warm": 1.5, "guard": 0.36, "plate": 340, "cost": {"ice_iron": 6, "dome_steel": 4, "steppe_horn": 3, "hide": 4, "tempered": 3}, "look": {"armour": 5}, "needs": "book_steppe", "text": "Ice iron on a frame of steppe horn, lined for the cold. The best plate there is, and it does not weigh on you."},
+	# Old-world weave (bible, Peoples and factions: the Hearthless's "patched vests of old-world weave and helmets taken
+	# from the dead"): taken from a dead Hearthless, or made at the armoury once the third beacon burns ("lit"). It
+	# stops pistol rounds and buckshot where it covers, and not rifle rounds; it covers the chest and back only, and
+	# the helmet the crown. "weave": what it is (WArms.plate_take); its "plate" is the weave's points.
+	"weave_vest": {"name": "Weave Vest", "slot": "body", "guard": 0.06, "weave": "vest", "plate": 90, "lit": 3, "armoury": true,
+		"cost": {"scrap": 14, "cloth": 8, "oil": 2, "fittings_fine": 2}, "look": {"armour": 6},
+		"text": "Layers of old-world weave in a patched cover. Pistol rounds and buckshot stop in it; rifle rounds do not. The belly, the arms and under the arms are bare."},
+	"weave_helmet": {"name": "Weave Helmet", "slot": "head", "guard": 0.05, "weave": "helmet", "plate": 60, "lit": 3, "armoury": true,
+		"cost": {"scrap": 10, "cloth": 3, "fittings_fine": 1}, "look": {"head": 0, "helm": 1},
+		"text": "A helmet of the old world, its cover sewn new. It stops a pistol round at the crown; the face is bare."},
+	# The last word in weave: steel plates cut from a dome's skin slid into a vest, front and back. Late: the fifth beacon.
+	"plated_vest": {"name": "Plated Weave Vest", "slot": "body", "guard": 0.1, "speed": 0.97, "weary": 1.08, "weave": "plated", "plate": 160, "lit": 5, "armoury": true,
+		"cost": {"scrap": 20, "cloth": 8, "tempered": 3, "red_iron": 4, "fittings_rare": 2}, "look": {"armour": 7},
+		"text": "A weave vest with a steel plate over the heart and another over the spine. The plates stop even a rifle round; around them the weave stops pistols. It weighs on you."},
+	# Iron for the limbs: blows on an arm or a leg land on them (WArms.plate_take)
+	"vambraces": {"name": "Iron Vambraces", "slot": "hands", "guard": 0.03, "plate": 40, "cost": {"bar_iron": 4, "hide": 2}, "look": {"hands": 2},
+		"text": "Iron over the forearms, laced on leather gloves. A bite on the arm meets iron."},
+	"greaves": {"name": "Iron Greaves", "slot": "feet", "guard": 0.04, "speed": 0.98, "plate": 50, "cost": {"bar_iron": 6, "hide": 2, "cloth": 1}, "look": {"shins": 1},
+		"text": "Shin plates over boots. A bite on the leg meets iron. A little heavy to walk in."},
 	"ember_cloak": {"name": "Ember Cloak", "slot": "cloak", "warm": 1.0, "guard": 0.03, "ward": "basalt", "cost": {"salt_crystal": 5, "tar": 4, "hide": 4}, "look": {"cloak": 1}, "text": "Wear it on the Basalt Heights. The heat of the stone no longer burns."},
 	"travel_cloak": {"name": "Travelling Cloak", "slot": "cloak", "warm": 1.0, "guard": 0.03, "hunger": 0.92, "cost": {"cloth": 6, "hide": 2}, "look": {"cloak": 2}, "text": "Heavy wool against wind and ash. You hunger a little more slowly."},
 	"fur_coat": {"name": "Fur Coat", "slot": "body", "warm": 2.0, "guard": 0.07, "cost": {"hide": 8, "cloth": 3, "bone": 2}, "look": {"coat": 2}, "needs": "book_furrier", "text": "Hides sewn fur-side in. Warm enough for the salt frost on its own."},
@@ -110,18 +129,60 @@ static func plate_left(a: Dictionary, slot: String) -> float:
 
 
 ## A blow on worn plate: it soaks part of the harm and is worn down. Returns the harm that gets
-## through, and whether a plate broke. A blow to the head lands on the helm, the rest on the body.
-static func plate_take(a: Dictionary, amount: float, head: bool) -> Array:
+## through, whether a plate broke, and what it met ("plate", "weave" when a round stopped in weave, "" for
+## nothing). A blow to the head lands on the helm; the rest on the body, or now and then on an arm or a leg where
+## iron is worn there. how: what struck (Wasteland.damage_player); gun: whose round, when a gun's (its speed
+## decides whether weave stops it). roll (0..1, testing aid): where on the body; -1 for chance.
+static func plate_take(a: Dictionary, amount: float, head: bool, how := "", gun := "", roll := -1.0) -> Array:
+	var r := randf() if roll < 0.0 else roll
 	var slot := "head" if head else "body"
+	if not head:
+		if r < 0.18 and plate_left(a, "hands") > 0.0:
+			slot = "hands"
+		elif r >= 0.18 and r < 0.36 and plate_left(a, "feet") > 0.0:
+			slot = "feet"
 	var left := plate_left(a, slot)
 	if left <= 0.0:
-		return [amount, false]
-	var soak := amount * 0.5
+		return [amount, false, ""]
 	if not a.has("plate"):
 		a["plate"] = {}
 	var id := str(a.wear[slot])
+	var it: Dictionary = WEAR[id]
+	if it.has("weave"):
+		var w := weave_soak(str(it.weave), amount, how, gun, r)
+		if float(w[0]) >= amount:
+			return [amount, false, ""]   # (it missed the weave: the belly, under the arms, the face)
+		a.plate[id] = maxf(0.0, left - float(w[2]))
+		return [float(w[0]), a.plate[id] <= 0.0, "weave" if w[1] else "plate"]
+	var soak := amount * 0.5
 	a.plate[id] = maxf(0.0, left - soak)
-	return [amount - soak * 0.6, a.plate[id] <= 0.0]
+	return [amount - soak * 0.6, a.plate[id] <= 0.0, "plate"]
+
+
+## What weave does with a blow, as FoeArmour does for the Hearthless: [harm through, whether a round stopped,
+## points worn away]. kind: "vest", "plated" or "helmet"; r (0..1): where the blow went in. A vest covers the chest
+## and back and not the belly, the shoulders or under the arms (about two blows in three that land on the body); a
+## helmet, the crown and sides (not the face: about one in two). A round slower than FoeArmour.RIFLE_V stops in it,
+## bruising (TRAUMA); a rifle's goes through, but a plated vest's plates (over the heart and the spine, most of
+## what the vest covers) stop even that.
+static func weave_soak(kind: String, amount: float, how: String, gun: String, r: float) -> Array:
+	var covers := 0.5 if kind == "helmet" else 0.66
+	var at := fposmod(r * 7.31, 1.0)   # (a second number from the one roll: where across the body)
+	if at >= covers:
+		return [amount, false, 0.0]
+	match how:
+		"shot", "":
+			if how == "" and gun == "":
+				return [amount * 0.6, false, amount * 0.3]   # a bite or a claw: the weave turns some of it
+			var v := float(Calibres.row(gun).get("v_ref_ms", 900.0)) if gun != "" else 900.0
+			if v <= FoeArmour.RIFLE_V:
+				return [amount * FoeArmour.TRAUMA, true, FoeArmour.WEAR]
+			if kind == "plated" and at < covers * 0.75:
+				return [amount * 0.15, true, FoeArmour.WEAR * 1.5]   # the plate: a rifle round stops, and dents it
+			return [amount * FoeArmour.RIFLE_THROUGH, false, FoeArmour.WEAR * 0.4]
+		"blade", "bite":
+			return [amount * FoeArmour.BLADE_THROUGH, false, amount * 0.3]
+	return [amount * FoeArmour.BLUNT_THROUGH, false, amount * 0.2]
 
 
 ## Beats the plate in a slot back to whole.

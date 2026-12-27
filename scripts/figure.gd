@@ -80,7 +80,10 @@ var _arms: Array = []
 
 
 ## Gear of the waste worn over the look: goggles, a mask, a veil or scarf, a cloak, gloves (0 = none).
-const GEAR := {"eyes": 2, "ears": 5, "mask": 2, "neck": 3, "cloak": 3, "hands": 2}
+## Armour worn over the coat, each its own to see from 20 m (WArms.WEAR "look"): armour 1 bone mail, 2 scrap plate,
+## 3 salt-crust plate, 4 obsidian plate, 5 far plate, 6 a weave vest, 7 a plated weave vest; helm 1 a weave helmet;
+## hands 2 iron vambraces; shins 1 iron greaves.
+const GEAR := {"eyes": 2, "ears": 5, "mask": 2, "neck": 3, "cloak": 3, "hands": 3, "armour": 8, "helm": 2, "shins": 2}
 
 
 ## The townsfolk's own dress, over the same look: a second colour at the cuffs, belt and collar,
@@ -416,6 +419,7 @@ func rebuild() -> void:
 		_arms.append(sh)
 		_box(sh, Vector3(0.11, 0.56, 0.12), Vector3(0, -0.27, 0), cloth if L.coat != 4 else cloth2)
 		_sphere(sh, 0.05 if int(L.get("hands", 0)) == 0 else 0.056, Vector3(0, -0.58, 0.0), skin if int(L.get("hands", 0)) == 0 else leather)
+	_armour(L, w, head, leather, brass)
 	# A cuff at each wrist and a belt with its buckle, where the trim does not already band them
 	var tc: Color = TRIMS[int(L.get("trim", 0))]
 	if tc.a == 0.0:
@@ -766,6 +770,126 @@ func _mat(c: Color, metal := 0.0, rough := 0.7, kind := K_PLAIN) -> StandardMate
 	if kind != K_PLAIN:
 		m.set_meta("kind", kind)
 	return m
+
+
+## Armour over the coat (GEAR: armour, helm, hands, shins). The plates are drawn as metal in the figure's own paint
+## (K_METAL, not shining), so they join the rest and cost no more to draw.
+func _armour(L: Dictionary, w: float, head: Node3D, leather: Material, brass: Material) -> void:
+	var a := int(L.get("armour", 0))
+	var lo: Node3D = _skirt if _skirt else self
+	var lo_y := HIP_Y if _skirt else 0.0
+	var strap := _mat(Color(0.16, 0.11, 0.07), 0.0, 0.8, K_LEATHER)
+	match a:
+		1:
+			# bone mail: rows of bone plates sewn on leather, front and back, bone caps on the shoulders
+			var bone := _mat(Color(0.84, 0.8, 0.7), 0.0, 0.6, K_PLAIN)
+			_box(self, Vector3(0.43 * w, 0.48, 0.28), Vector3(0, 1.2, 0), strap)
+			for z in [1.0, -1.0]:
+				for row in 5:
+					for col in 3:
+						var x := (col - 1) * 0.125 * w + (0.03 if row % 2 == 1 else 0.0)
+						_box(self, Vector3(0.11 * w, 0.075, 0.02), Vector3(x, 1.02 + row * 0.085, 0.148 * z), bone, Vector3(0.12 * z, 0, 0))
+			for sh in _arms:
+				_sphere(sh, 0.075, Vector3(0, -0.02, 0), bone).scale = Vector3(1.05, 0.8, 1.05)
+				_box(sh, Vector3(0.13, 0.07, 0.14), Vector3(0, -0.1, 0), bone)
+		2:
+			# scrap plate: iron from before the fall hammered to fit, no two plates alike, riveted on straps
+			var rust := _mat(Color(0.45, 0.3, 0.2), 0.0, 0.75, K_METAL)
+			var grey := _mat(Color(0.34, 0.34, 0.35), 0.0, 0.6, K_METAL)
+			_box(self, Vector3(0.44 * w, 0.34, 0.05), Vector3(0, 1.3, 0.14), rust, Vector3(0.05, 0, 0.03))
+			_box(self, Vector3(0.38 * w, 0.17, 0.045), Vector3(0.02, 1.06, 0.145), grey, Vector3(-0.04, 0, -0.06))
+			_box(self, Vector3(0.44 * w, 0.48, 0.045), Vector3(0, 1.22, -0.14), grey)
+			for i in 4:
+				_box(self, Vector3(0.022, 0.022, 0.012), Vector3((-0.15 + i * 0.1) * w, 1.44, 0.168), brass)
+			for side in [-1, 1]:
+				_box(self, Vector3(0.03, 0.5, 0.29), Vector3(0.2 * side * w, 1.2, 0), strap)
+			for sh in _arms:
+				_box(sh, Vector3(0.17, 0.09, 0.18), Vector3(0, 0.0, 0), rust, Vector3(0, 0, 0.25 * (1 if sh == _arms[1] else -1)))
+		3:
+			# salt-crust plate: iron cured white, a ridged breastplate, two lames at each shoulder, tassets over the hips
+			var salt := _mat(Color(0.74, 0.73, 0.7), 0.0, 0.55, K_METAL)
+			var crust := _mat(Color(0.92, 0.91, 0.87), 0.0, 0.95, K_PLAIN)
+			_box(self, Vector3(0.45 * w, 0.42, 0.05), Vector3(0, 1.25, 0.145), salt)
+			_box(self, Vector3(0.04, 0.4, 0.03), Vector3(0, 1.25, 0.175), salt)   # its ridge
+			_box(self, Vector3(0.45 * w, 0.5, 0.05), Vector3(0, 1.22, -0.145), salt)
+			for i in 5:
+				_box(self, Vector3(0.05, 0.03, 0.01), Vector3((-0.16 + i * 0.08) * w, 1.1 + float(i % 3) * 0.11, 0.172), crust)
+			for side in [-1, 1]:
+				_box(lo, Vector3(0.18 * w, 0.2, 0.04), Vector3(0.11 * side * w, 0.84 - lo_y, 0.15), salt, Vector3(-0.08, 0, 0.1 * side))
+			for sh in _arms:
+				var s := 1.0 if sh == _arms[1] else -1.0
+				_box(sh, Vector3(0.18, 0.08, 0.19), Vector3(0, 0.01, 0), salt, Vector3(0, 0, 0.3 * s))
+				_box(sh, Vector3(0.16, 0.07, 0.17), Vector3(0.015 * s, -0.07, 0), salt, Vector3(0, 0, 0.2 * s))
+		4:
+			# obsidian plate: black glass set in an iron frame, front and back, black pauldrons
+			var iron := _mat(Color(0.2, 0.2, 0.21), 0.0, 0.6, K_METAL)
+			var glass := _mat(Color(0.05, 0.05, 0.07), 0.0, 0.12, K_PLAIN)
+			_box(self, Vector3(0.45 * w, 0.46, 0.05), Vector3(0, 1.23, 0.145), iron)
+			_box(self, Vector3(0.45 * w, 0.48, 0.05), Vector3(0, 1.22, -0.145), iron)
+			for row in 3:
+				for col in 2:
+					_box(self, Vector3(0.15 * w, 0.12, 0.02), Vector3((col - 0.5) * 0.18 * w, 1.08 + row * 0.14, 0.175), glass, Vector3(0, 0, 0.06 * (col * 2 - 1)))
+			for sh in _arms:
+				var s := 1.0 if sh == _arms[1] else -1.0
+				_box(sh, Vector3(0.18, 0.1, 0.19), Vector3(0, 0.0, 0), iron, Vector3(0, 0, 0.3 * s))
+				_box(sh, Vector3(0.12, 0.05, 0.15), Vector3(0.02 * s, 0.05, 0), glass, Vector3(0, 0, 0.3 * s))
+		5:
+			# far plate: ice iron on a frame of steppe horn, a fur collar against the cold
+			var ice := _mat(Color(0.56, 0.63, 0.7), 0.0, 0.5, K_METAL)
+			var horn := _mat(Color(0.88, 0.83, 0.68), 0.0, 0.5, K_PLAIN)
+			var fur := _mat(Color(0.62, 0.56, 0.48), 0.0, 1.0, K_FELT)
+			_box(self, Vector3(0.45 * w, 0.44, 0.05), Vector3(0, 1.24, 0.145), ice)
+			_box(self, Vector3(0.45 * w, 0.48, 0.05), Vector3(0, 1.22, -0.145), ice)
+			for i in 3:
+				_box(self, Vector3(0.43 * w, 0.025, 0.02), Vector3(0, 1.1 + i * 0.12, 0.175), horn)
+			_cyl(self, 0.15 * w, 0.09, Vector3(0, 1.52, 0), fur, Vector3.ZERO, 0.19 * w)
+			for sh in _arms:
+				var s := 1.0 if sh == _arms[1] else -1.0
+				_box(sh, Vector3(0.19, 0.09, 0.2), Vector3(0, 0.0, 0), ice, Vector3(0, 0, 0.3 * s))
+				_box(sh, Vector3(0.2, 0.03, 0.21), Vector3(0.0, -0.05, 0), horn, Vector3(0, 0, 0.3 * s))
+		6, 7:
+			# a weave vest: front and back panels in a drab cover, cut away at the shoulders and under the arms,
+			# its straps over the shoulders and round the sides, pouches low on the front; plated, thicker, with
+			# the plate's square showing through its pocket, front and back
+			var drab := _mat(Color(0.4, 0.39, 0.28), 0.0, 0.95, K_CLOTH)
+			var drab2 := _mat(Color(0.31, 0.3, 0.22), 0.0, 0.95, K_CLOTH)
+			var t := 0.06 if a == 6 else 0.08
+			for z in [1.0, -1.0]:
+				_box(self, Vector3(0.36 * w, 0.36, t), Vector3(0, 1.25, (0.13 + t * 0.5) * z), drab)
+				if a == 7:
+					_box(self, Vector3(0.26 * w, 0.26, 0.02), Vector3(0, 1.29, (0.135 + t) * z), drab2)
+			for side in [-1, 1]:
+				_box(self, Vector3(0.06, 0.04, 0.3), Vector3(0.08 * side * w, 1.46, 0), drab2)   # over the shoulder
+				_box(self, Vector3(0.05, 0.1, 0.3), Vector3(0.19 * side * w, 1.13, 0), drab2)    # round the side, low
+			for i in 3:
+				_box(self, Vector3(0.085, 0.1, 0.05), Vector3((i - 1) * 0.1 * w, 1.1, 0.13 + t + 0.02), drab2)   # pouches
+			_box(self, Vector3(0.09, 0.05, 0.012), Vector3(-0.08 * w, 1.37, 0.13 + t + 0.004), _mat(Color(0.55, 0.52, 0.42), 0.0, 1.0, K_CLOTH))   # a patch, sewn on
+	# A weave helmet over a bare head: its shell in a drab cover, a lip at the brow, the chin strap
+	if int(L.get("helm", 0)) == 1:
+		var cover := _mat(Color(0.37, 0.37, 0.27), 0.0, 0.95, K_CLOTH)
+		var shell := _sphere(head, 0.148, Vector3(0, 0.04, -0.008), cover)
+		shell.scale = Vector3(1.0, 0.92, 1.06)
+		_box(head, Vector3(0.2, 0.05, 0.03), Vector3(0, 0.07, 0.14), _mat(Color(0.28, 0.28, 0.2), 0.0, 0.95, K_CLOTH))   # its band, for leaves and rag
+		_box(head, Vector3(0.24, 0.02, 0.05), Vector3(0, 0.035, 0.13), cover, Vector3(0.25, 0, 0))
+		for side in [-1, 1]:
+			_box(head, Vector3(0.012, 0.13, 0.015), Vector3(0.115 * side, -0.05, 0.035), strap, Vector3(-0.3, 0, 0))
+	# Iron vambraces over the forearms
+	if int(L.get("hands", 0)) == 2:
+		var iron := _mat(Color(0.36, 0.36, 0.37), 0.0, 0.55, K_METAL)
+		for sh in _arms:
+			_box(sh, Vector3(0.125, 0.2, 0.135), Vector3(0, -0.43, 0), iron)
+			_box(sh, Vector3(0.13, 0.03, 0.14), Vector3(0, -0.34, 0), strap)
+	# Iron greaves over the shins
+	if int(L.get("shins", 0)) == 1:
+		var iron := _mat(Color(0.36, 0.36, 0.37), 0.0, 0.55, K_METAL)
+		if bends:
+			for k in _knees:
+				_box(k, Vector3(0.12 * w, 0.3, 0.05), Vector3(0, -0.2, 0.075), iron)
+				_box(k, Vector3(0.1 * w, 0.07, 0.05), Vector3(0, 0.0, 0.085), iron)   # over the knee
+		else:
+			for hp in _legs:
+				_box(hp, Vector3(0.12 * w, 0.3, 0.05), Vector3(0, -0.64, 0.075), iron)
+				_box(hp, Vector3(0.1 * w, 0.07, 0.05), Vector3(0, -0.44, 0.085), iron)
 
 
 ## A named person's own piece (SIGS): Maud's salt-key on its cord and her grey shawl with the red border,
