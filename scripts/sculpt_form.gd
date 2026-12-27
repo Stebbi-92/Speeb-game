@@ -26,6 +26,9 @@ var wound := Vector4.ZERO    ## how it carries its wounds: leg, back, arm, weak,
 var wound_side := 1.0        ## the hurt side: -1 its left, 1 its right
 var posed := 0               ## (testing aid) how many times it has been posed
 var _turn := 0
+var stride_of := 1           ## how many physics steps this call of tick stands for (its owner thinks only so often)
+var unseen_yet := false      ## its last pose is not drawn yet (more than one physics step to a frame): it is posed no further until it is
+var _due := false            ## a pose that fell due meanwhile
 var aiming := false          ## (people) its weapon raised to fire, standing
 var stowed := false          ## (people) its weapon put away (the man in the coat, his gun under his coat)
 var _hit_turn := 0
@@ -1574,11 +1577,16 @@ func tick(delta: float) -> void:
 	# Posing is the dear part (the raid bench, 25 and 26 December): out of sight it is not posed at all; near,
 	# every time within a quarter of the near distance (8 m), then every other time, every third past half of it,
 	# and every fourth past three quarters
-	_turn += 1
+	var turn0 := _turn
+	_turn += stride_of
 	if posed > 0 and cam and dist > 4.0 * scale.x and not cam.is_position_in_frustum(global_position + Vector3(0, scale.x * .6, 0)):
 		return
 	var every := 1 if dist <= near_m * .25 else (2 if dist <= near_m * .5 else (3 if dist <= near_m * .75 else 4))
-	if posed > 0 and _turn % every != 0:
+	@warning_ignore("integer_division")
+	if posed > 0 and not _due and _turn / every == turn0 / every:
+		return
+	_due = unseen_yet and posed > 0
+	if _due:
 		return
 	if _d.has("jerk") and posed > 0:
 		_jerk_t -= delta * every

@@ -1052,10 +1052,11 @@ static func bus_of(sound: String) -> String:
 	for g in ["gs_", "shotgun", "autoshotgun", "smg", "mg", "rifle", "sniper", "pistol", "revolver", "minigun", "rocket", "supp", "pump", "shell", "mag_", "brrt", "jet", "flyby", "flame", "rotor", "gunship", "boom", "bomb", "hit_", "swing", "chop", "parry", "draw", "tick"]:
 		if sound.begins_with(g):
 			return "Guns"
-	for c in ["growl", "shriek", "roar", "great_roar", "troll", "bite", "spit", "hiss", "screech", "chitter", "skitter", "critter", "spider", "unseen", "saucer", "fall", "heavy_step", "foe_step", "dissolve", "whispers"]:
+	for c in ["growl", "shriek", "roar", "great_roar", "troll", "bite", "spit", "hiss", "screech", "chitter", "skitter", "critter", "spider", "unseen", "saucer", "fall", "heavy_step", "foe_step", "dissolve", "whispers",
+			"skull_hit", "bone_snap", "limp_drop", "artery_spurt", "sac_burst", "throat_gurgle", "lung_choke", "agonal_gasp", "death_rattle", "stifled_moan", "beast_labour", "great_labour"]:
 		if sound.begins_with(c):
 			return "Creatures"
-	for u in ["deny", "carve", "bell", "choir", "relic", "beam", "ui_", "page", "cloth", "jingle"]:
+	for u in ["deny", "carve", "bell", "choir", "relic", "beam", "ui_", "page", "cloth", "jingle", "wound_"]:
 		if sound.begins_with(u):
 			return "Interface"
 	return "World"

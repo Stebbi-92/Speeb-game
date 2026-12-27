@@ -275,6 +275,7 @@ var _run_on := 0.0          ## the Ash Stalker's legs, going on without it: seco
 var _run_v := Vector3.ZERO
 var _scan_walked := 0.0
 var _grow_tw: Tween
+var _wound_tw: Tween
 ## What is inside it, and its wounds (Anatomy). Only the host reckons them; a puppet is told how it stands
 ## (_told: how it carries itself, whether it is down, how fast it bleeds and what colour).
 var body: Anatomy.Body
@@ -756,12 +757,37 @@ var _lod_dt := 0.0    ## and the time they held
 ## A foe far from every pilgrim thinks every second or third physics step, and only coasts on (moves as it
 ## last chose, and falls) between: its choices do not change much at that distance, and a raid's sixty cost
 ## a third as much. Near ones, great ones, and any charging, struck or flinching think every step.
+## With many about, those past a few strides think every other step, and when the machine takes more than one physics step
+## to a drawn frame, each thinks and is posed once for the frame that is drawn: what lies between is never seen, and it
+## fed on itself (a raid's slow frame asked for four or five steps, each as dear as the first).
 func _think_every() -> int:
 	if puppet or boss != "" or _charge_t > 0.0 or _stagger > 0.0 or _flash > 0.0 or _flinch != Vector2.ZERO:
 		return 1
 	if _near_d < 30.0:
-		return 1
+		return 2 if _near_d > CROWD_NEAR and level.foes.size() > CROWD and _grounded() else 1
 	return 2 if _near_d < 60.0 else 3
+
+
+const CROWD := 16          ## foes about, past which...
+const CROWD_NEAR := 10.0   ## (m) ...those further off than this think every other step
+const MOST_HELD := 5       ## steps it may coast through for want of a drawn frame
+var _thought_in := -1      ## the drawn frame it last took a full step in
+var _posed_in := -1        ## and was last posed in
+var _steps_held := 1       ## how many physics steps this full one stands for
+
+
+## Whether it only coasts through this physics step.
+func _coasts() -> bool:
+	if not _alive or level.player == null or puppet:
+		return false
+	if _lod_n < _think_every():
+		return true
+	return boss == "" and _charge_t <= 0.0 and _lod_n < MOST_HELD and _thought_in == Engine.get_process_frames() and _grounded()
+
+
+## Not in a leap or a fall, which each full step reckons by its own time.
+func _grounded() -> bool:
+	return is_on_floor() or motion_mode != CharacterBody3D.MOTION_MODE_GROUNDED
 
 
 var _lap := 0   ## (bench only) when the part of its step being timed began
@@ -790,10 +816,12 @@ func _physics_process(delta: float) -> void:
 	_lap = t0
 	_lod_n += 1
 	_lod_dt += delta
-	if _alive and level.player != null and _lod_n < _think_every():
+	if _coasts():
 		_coast(delta)
 	else:
 		var dt := _lod_dt
+		_steps_held = _lod_n
+		_thought_in = Engine.get_process_frames()
 		_lod_n = 0
 		_lod_dt = 0.0
 		_physics_tick(dt)
@@ -2178,7 +2206,12 @@ func _sculpt_tick(pace: float) -> void:
 		var up := is_on_wall() and velocity.y > 1.0 and not is_on_floor()
 		_sculpt.climb = up
 		_sculpt.rotation.x = lerpf(_sculpt.rotation.x, -1.15 if up else 0.0, minf(1.0, _tick_dt * 8.0))
+	_sculpt.stride_of = _steps_held
+	_sculpt.unseen_yet = Engine.get_process_frames() == _posed_in
+	var was := _sculpt.posed
 	_sculpt.tick(_tick_dt)
+	if _sculpt.posed != was:
+		_posed_in = Engine.get_process_frames()
 	if not _sculpt.far:
 		head.position = _body_node.to_local(_sculpt.head_at())
 	if _load:
@@ -2798,11 +2831,12 @@ func _inside(ways: Array, amount: float, open: bool) -> float:
 		p.deep = float(w[2])
 		p.harm = part
 		body.met.append(p)
+		_wound_sounds().struck(p, w[0])
 		if not body.take(p, part / maxf(max_hp, 1.0), bleeds, _is_leg):
 			# What strikes the head or the neck tears no trunk: it kills by the brain and the blood, or not at all. A
 			# body without a brain to stop, or too great to be felled by one wound, is worn down by it as before
 			if not ((p.head or p.neck) and body.plan.get("brain", false) and not body.hardy):
-				left += part
+				left += part if harm_kind == "dud" else body.torn(part / maxf(max_hp, 1.0)) * max_hp
 		if harm_kind == "dud":
 			if int(p.limb) >= 0:
 				body.limbs[int(p.limb)] = 1.0   # the limb is broken, and no use to it
@@ -2813,6 +2847,15 @@ func _inside(ways: Array, amount: float, open: bool) -> float:
 			left += max_hp * 0.35   # its own bile burns it
 	_carry_wounds()
 	return left
+
+
+## What its wounds are heard to do (WoundSounds), from its first.
+var _wsnd: WoundSounds
+
+func _wound_sounds() -> WoundSounds:
+	if _wsnd == null:
+		_wsnd = WoundSounds.new(self, level, Anatomy.plan_of(kind), float(spec.get("size", 1.0)), kind.begins_with("unlit"))
+	return _wsnd
 
 
 var _limbs := []   ## of each of its limbs, whether it stands on it
@@ -2845,6 +2888,8 @@ func _blasted() -> void:
 func _carry_wounds() -> void:
 	var c: Array = body.pose(_is_leg)
 	_pace_k = body.pace(c, _is_leg)
+	if body.faint or body.out_t > 0.0:
+		return   # (down, or going down: it takes up its new carriage as it gets up)
 	if c != _carry:
 		_carry = c
 		wound_pose(c[0], c[1], c[2], c[3])
@@ -2863,6 +2908,7 @@ func _wounds_tick(delta: float) -> bool:
 		_stagger = maxf(_stagger, 0.25)   # it clutches at its throat, or doubles over, and does nothing else
 	_leak(delta, body.rate(), body.tone, _fainted)
 	_speak_wounds(delta, _carry, body.rate())
+	_wound_sounds().tick(delta, _carry + [_fainted, body.rate(), body.tone], _speak_t > 5.0)
 	var down := body.faint or body.out_t > 0.0
 	if body.faint:
 		_down_t += delta
@@ -2872,6 +2918,8 @@ func _wounds_tick(delta: float) -> bool:
 		die(true)
 		return true
 	if down != _fainted:
+		if not down:
+			_carry_wounds()
 		faint_pose(down)
 		if down:
 			_wind = 0.0
@@ -3472,8 +3520,14 @@ func die(slain: bool) -> void:
 	collision_layer = 0
 	level.sfx("dissolve", -4, global_position)
 	if slain:
-		level.sfx("fall_heavy" if spec.get("size", 1.0) >= 1.5 else "fall", -4, global_position)
-		_last_cry()
+		if spec.get("size", 1.0) >= 1.5:
+			level.sfx("fall_heavy", -4, global_position)
+		if puppet and cns_drop:
+			level.sfx("skull_hit", 0, global_position)   # (its own machine heard it as it was struck)
+		if _wsnd and _wsnd.down and _wsnd.human:
+			_wsnd.last()
+		elif body == null or not body.silent:   # (a throat laid open cries no more)
+			_last_cry()
 	var mine := credit if puppet else last_hitter == Net.me()
 	if Net.authority() and not puppet:
 		level.foes.erase(net_id)   # solo too: only a host's net tick swept the list, so solo kept every freed foe
@@ -3490,8 +3544,10 @@ func die(slain: bool) -> void:
 			level.team_kill(self)
 	died.emit()
 	var way := _fall_way()
-	if slain and (cns_drop or _limp) and _go_limp():
-		return
+	if slain and (boss == "" or cns_drop or _limp) and _go_limp():
+		return   # (every slain body with bones goes limp; the great ones keep their own falls)
+	if slain and spec.get("size", 1.0) < 1.5:
+		level.sfx("fall", -4, global_position)
 	# A body made with its own fall plays it (a head shot or a heavy blow throws it back by its bones instead),
 	# lies a while, and sinks into the ash
 	var own_die := ""
@@ -3650,17 +3706,20 @@ func _go_slack() -> void:
 
 # ---------------------------------------------------------------- gone limp (Limp; bible, Gameplay 16)
 
-## Its nerves have stopped: it drops where it stands, under gravity, with no clip and no wait. False when it has a
+## Slain, or its nerves stopped: it drops where it stands, under gravity, with no clip and no wait. False when it has a
 ## way of its own to go (one that floats burns out, a disc or a mote falls from the sky).
 func _go_limp() -> bool:
-	if _limp:
+	if _limp and _fainted:
 		# struck dead where it lay knocked out: it only lies there
 		_go_slack()
 		_sink_away(2.6)
 		return true
+	if is_instance_valid(_limp):
+		_limp.queue_free()   # (struck dead as it was getting up: down it goes again)
+	_limp = null
 	if kind in ["saucer", "wisp", "swarm", "mite", "serpent", "lampeater"] or _buried > 0.5 or (_fb and _fb._float) or Net.dedicated:
 		return false
-	if kind == "rusher" and variant == "" and _sculpt and boss == "" and _run_on <= 0.0:
+	if cns_drop and kind == "rusher" and variant == "" and _sculpt and boss == "" and _run_on <= 0.0:
 		# (bible, Foes: "the runner's legs carry it two or three strides after the head is gone")
 		var v := Vector3(velocity.x, 0, velocity.z)
 		if puppet:
@@ -3704,6 +3763,7 @@ func _drop_limp() -> void:
 		scale = Vector3.ONE
 	if not _start_limp(false):
 		_drop_plain()
+	WoundSounds.drop(level, self, float(spec.get("size", 1.0)))
 	_sink_away(3.4)
 
 
@@ -3722,9 +3782,13 @@ func _start_limp(knocked: bool) -> bool:
 	# the blow's way, as the body leans from it: a bullet moves a body very little
 	var push := global_basis * Vector3(-_flinch.y, 0, _flinch.x) * 1.5
 	push.y = 0.0
+	var most := 0.6
+	if harm_kind == "blast":
+		push *= 4.0
+		most = 2.4
 	var v := velocity if not puppet else _net_v
 	var g := _limp_ground()
-	_limp = Limp.start(s, {"form": f, "ground": g, "push": push.limit_length(0.6), "vel": v, "force": knocked})
+	_limp = Limp.start(s, {"form": f, "ground": g, "push": push.limit_length(most), "vel": v, "force": knocked})
 	if _limp == null:
 		return false
 	_limp.stood = stood
@@ -3812,6 +3876,7 @@ func faint_pose(on: bool) -> void:
 		rotation.z = 0.0
 		if not _start_limp(true) and f:
 			f.limp = false
+		WoundSounds.drop(level, self, float(spec.get("size", 1.0)))
 	elif _limp and is_instance_valid(_limp):
 		var l := _limp
 		l.tree_exited.connect(func() -> void:
@@ -3819,6 +3884,7 @@ func faint_pose(on: bool) -> void:
 				_limp = null)
 		if f:
 			f.limp = false
+			f.posed = 0   # (posed at once, seen or not: it gets up into how it is now, not how it stood)
 		l.rise(1.0)
 
 
@@ -3831,7 +3897,13 @@ func wound_pose(leg: float, back: float, arm: float, weak: float) -> void:
 	_wound = w
 	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else null)
 	if f:
-		f.wound = w
+		if is_inside_tree() and not _fainted:
+			if _wound_tw:
+				_wound_tw.kill()
+			_wound_tw = create_tween()
+			_wound_tw.tween_property(f, "wound", w, 0.35)   # (it sinks into it: a body does not snap)
+		else:
+			f.wound = w
 		f.wound_side = -1.0 if net_id % 2 == 0 else 1.0   # (the same side on every machine)
 	elif _scan:
 		if not has_meta("scan_stood"):
@@ -4111,6 +4183,7 @@ func net_apply(st: Array) -> void:
 		if _told != was and (_told.size() == 7 or was.size() == 7):
 			var c: Array = _told if _told.size() == 7 else [0.0, 0.0, 0.0, 0.0, false, 0.0, ""]
 			wound_pose(c[0], c[1], c[2], c[3])
+			_wound_sounds().told(was, _told)
 			if bool(c[4]) != _fainted:
 				faint_pose(bool(c[4]))
 	var to: Vector3 = st[3]
@@ -4155,6 +4228,7 @@ func _puppet_tick(delta: float) -> void:
 	if _told.size() == 7:
 		_leak(delta, float(_told[5]), str(_told[6]), _fainted)
 		_speak_wounds(delta, _told, float(_told[5]))
+		_wound_sounds().tick(delta, _told, _speak_t > 5.0)
 		if _fainted:
 			return
 	_flash = maxf(0.0, _flash - delta * 5.0)

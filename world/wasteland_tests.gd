@@ -20284,10 +20284,12 @@ func debug_sculptform() -> void:
 	var loads := near.filter(func(e): return is_instance_valid(e) and e._load != null and e._load.visible).size()
 	var rope_ok := near.all(func(e): return not is_instance_valid(e) or e._rope == null or not e._rope.visible or e._rope.global_position.distance_to(e._load.global_transform * Vector3(0, 0.15, 0.9)) < 0.05)
 	print("SCULPTLOAD loads=%d rope=%s" % [loads, rope_ok])
+	var its: Array = far.filter(func(e): return is_instance_valid(e) and _form_of(e) != null).map(func(e): return _form_of(e).kind)
+	var crowd_of := func() -> int: return int(FormCrowd.drawn.get(its[0], 0)) if not its.is_empty() else 0
 	print("SCULPTFORM built=%s near=%d far=%d far_hidden=%d crowd=%d head=%s moved=%.1f gaits=%s drift=%.3f slips=%d/%d ground=%.3f" % [built, near.size(), far.size(),
-		far_hidden, FormCrowd.drawn, head_ok, moved, ",".join(gaits.keys()), drift, slips, held, worst_h])
+		far_hidden, crowd_of.call(), head_ok, moved, ",".join(gaits.keys()), drift, slips, held, worst_h])
 	# A far one slain falls as itself (still, shown), and the crowd lets it go
-	var crowd_was := FormCrowd.drawn
+	var crowd_was: int = crowd_of.call()
 	var slain = far.filter(func(e): return is_instance_valid(e) and _form_of(e) and _form_of(e).far)[0] if far_hidden > 0 else null
 	if slain:
 		slain.die(true)
@@ -20299,7 +20301,7 @@ func debug_sculptform() -> void:
 		await get_tree().create_timer(1.5).timeout
 		await get_tree().process_frame
 		fell = not is_instance_valid(slain)
-	print("SCULPTFALL fell=%s crowd=%d->%d" % [fell, crowd_was, FormCrowd.drawn])
+	print("SCULPTFALL fell=%s crowd=%d->%d" % [fell, crowd_was, crowd_of.call()])
 	get_tree().quit()
 
 
@@ -20336,7 +20338,7 @@ func debug_sculptshot() -> void:
 	await get_tree().create_timer(0.4).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out + "_crowd.png")
-	print("SCULPTSHOT crowd=%d" % FormCrowd.drawn)
+	print("SCULPTSHOT crowd=%s" % FormCrowd.drawn)
 	get_tree().quit()
 
 
@@ -22173,6 +22175,42 @@ func debug_newsounds() -> void:
 	sfx("drop", -8)
 	print("NEWSOUNDS %s" % " ".join(counts))
 	print("NEWSOUNDS engine_loop=%s whistled=%s" % [looped, whistled])
+	# A wounded body's sounds (WoundSounds): all of them there, and each heard when it should be
+	var none := ["wound_bind", "wound_strap", "wound_pack", "wound_splint", "wound_seal", "wound_done", "bone_break", "hurt_breath",
+		"skull_hit", "bone_snap", "limp_drop", "stifled_moan", "beast_labour", "great_labour", "artery_spurt", "sac_burst",
+		"throat_gurgle", "lung_choke", "agonal_gasp", "death_rattle"].filter(func(n): return Level.takes_of(n).is_empty())
+	WoundSounds.played = {}
+	var at := player.global_position + Vector3(4, 0, 0)
+	var e := _fall_foe("unlit_gun", at)
+	await get_tree().physics_frame
+	var way := {"organs": [], "bone": false, "artery": false}
+	var ws := e._wound_sounds()
+	ws.struck(way.merged({"organs": ["brain"]}, true), at)
+	ws.struck(way.merged({"bone": true}, true), at)
+	ws.struck(way.merged({"organs": ["sac"]}, true), at)
+	ws.tick(2.0, [0.0, 0.0, 0.0, 0.0, false, 0.002, "dark"])
+	ws.wait = 0.0
+	ws.tick(0.1, [0.0, 0.0, 0.0, 0.0, false, 0.002, "froth"])
+	ws.struck(way.merged({"organs": ["neck"]}, true), at)
+	ws.tick(9.0, [0.0, 0.0, 0.0, 1.0, false, 0.03, "bright"])
+	var gaps := []   # (a minute of dying: each gasp further from the last)
+	var since := 0.0
+	var n0 := 0
+	for i in 600:
+		ws.tick(0.1, [0.0, 0.0, 0.0, 1.0, true, 0.03, "bright"])
+		since += 0.1
+		if int(WoundSounds.played.get("agonal_gasp", 0)) > n0:
+			n0 += 1
+			gaps.append(snappedf(since, 0.1))
+			since = 0.0
+	e.die(true)
+	await get_tree().create_timer(1.2).timeout
+	var bw := WoundSounds.new(player, self, Anatomy.plan_of(""), 1.0, false)
+	bw.tick(1.0, [0.0, 0.0, 0.0, 0.8, false, 0.01, "dark"])
+	bw = WoundSounds.new(player, self, Anatomy.plan_of(""), 2.0, false)
+	bw.tick(1.0, [0.0, 0.0, 0.0, 0.8, false, 0.01, "dark"])
+	var want := ["skull_hit", "bone_snap", "sac_burst", "stifled_moan", "lung_choke", "artery_spurt", "throat_gurgle", "agonal_gasp", "death_rattle", "limp_drop", "beast_labour", "great_labour"]
+	print("WOUNDSOUNDS missing=%s unheard=%s slowing=%s gaps=%s" % [none, want.filter(func(n): return not WoundSounds.played.has(n)), gaps.size() >= 6 and gaps[-1] > gaps[1] * 1.5, gaps])
 	get_tree().quit()
 
 
@@ -22805,6 +22843,52 @@ func debug_limpmore() -> void:
 		var stays: bool = f.skel.get_bone_global_pose(f._d.names.find("head")).is_finite() and absf(e.rotation.x) < 0.01
 		print("FAINT %s down=%s hits=%s up=%s same=%s stays=%s %.2f %.2f %.2f %.3f" % [k, down < stood * 0.35, hits_low, up > stood * 0.85, off < 0.02, stays, stood, down, up, off])
 		e.queue_free()
+	# Whatever slays it, and in whatever state, a body drops limp and lies; never stands and sinks
+	var stands := []
+	for k in ["unlit_gun", "unlit_blade", "hollow", "saltbone", "rusher", "howler", "elite", "spider"]:
+		for how in (["trunk", "rising", "spine"] if k == "unlit_gun" else ["trunk"]):
+			var e := _fall_foe(k, spots.flat[1])
+			for i in 4:
+				await get_tree().physics_frame
+			var f := _form_of(e)
+			if f == null:
+				print("LIMPDEATH %s has no form" % k)
+				continue
+			var hi := func() -> float:   # (as it is drawn)
+				var h: Vector3 = f.skel.global_transform * f.skel.get_bone_global_pose(f._d.names.find("head")).origin
+				return h.y - terrain.height_at(h.x, h.z)
+			e.plate = 0.0
+			var tall: float = hi.call()
+			var fr := Anatomy.frame_of(e)
+			if how != "trunk":
+				_anat_shot(e, Anatomy._place(fr, Vector3(0, .1, -.14)), -(fr.front as Vector3), 1.0)
+				var steps := []
+				var low := INF
+				for i in 300:   # (five seconds: down, still, and up on its arms)
+					await get_tree().physics_frame
+					if not is_instance_valid(e) or not e.is_alive():
+						break
+					low = minf(low, hi.call())
+					steps.append(hi.call())
+					if how == "rising" and e._limp and not e._fainted:
+						break
+				if how == "spine":
+					var worst := 0.0
+					for i in range(1, steps.size()):
+						worst = maxf(worst, absf(steps[i] - steps[i - 1]))
+					print("LIMPSPINE down=%s up=%s crawls=%s worst_step=%.2f %.2f %.2f %.2f" % [low < tall * 0.35, steps[-1] > low + 0.1, steps[-1] < tall * 0.8, worst, tall, low, steps[-1]])
+			LesserSpeeb.harm_kind = "bullet"
+			e.hurt(99999.0, Vector3(0, 0, 1))
+			LesserSpeeb.harm_kind = ""
+			await get_tree().create_timer(1.8).timeout
+			var lay: float = hi.call() if is_instance_valid(e) else 0.0
+			var limp: bool = is_instance_valid(e) and is_instance_valid(e._limp)
+			# (a spider's head is a hand off the ground as it walks: it need only be limp)
+			if not limp or (lay > tall * 0.4 and tall > 0.6):
+				stands.append("%s/%s %.2f of %.2f limp=%s" % [k, how, lay, tall, limp])
+			if is_instance_valid(e):
+				e.queue_free()
+	print("LIMPDEATHS stands=%s" % [stands])
 	# How the wounded carry themselves: nothing, for one unhurt; for the rest, no bone lost and the shape told
 	for k in ["unlit_gun", "rusher", "spider"]:
 		var e := _fall_foe(k, spots.flat[1])
@@ -22812,6 +22896,8 @@ func debug_limpmore() -> void:
 		var f := _form_of(e)
 		for w in [[0, 0, 0, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1], [0, 0, 0, 0]]:
 			e.wound_pose(w[0], w[1], w[2], w[3])
+			if e._wound_tw:
+				e._wound_tw.custom_step(1.0)
 			f.gait = "walk"
 			var low := INF
 			var fine := true
@@ -23696,6 +23782,17 @@ func debug_anatomy() -> void:
 		_anat_shot(hb, Anatomy._place(s[0], Vector3(.1, .7, .05)), s[1], 5.0)
 		found += int(hb.body.hearts > 0)
 	print("ANAT hearts=%d of 8" % found)
+	# the belly, with a rifle that harms more than the whole body has: down senseless and bleeding, and not dead of it
+	for k in ["unlit_gun", "hollow", "rusher"]:
+		var gb: LesserSpeeb = await make.call(k)
+		s = side.call(gb)
+		_anat_shot(gb, Anatomy._place(s[0], Vector3(.07, .16, .06)), s[1], gb.max_hp * 1.5, 1.0)
+		var lived := gb.is_alive()
+		for i in 5:
+			if gb.is_alive():
+				gb._wounds_tick(0.1)
+		print("ANATGUT %s lives=%s senseless=%s bleeds=%s met=%s hp=%.2f" % [k, lived, gb._fainted, gb.body.rate() > 0.0, gb.body.tainted, gb.hp / gb.max_hp])
+		gb.free()
 	# a limb, twenty times over: the bone, and never the artery
 	var c: LesserSpeeb = await make.call("unlit_gun")
 	s = side.call(c)
@@ -24000,4 +24097,40 @@ func debug_spawncost() -> void:
 	warm.sort_custom(func(a, b): return a[1] > b[1])
 	var med := func(a: Array) -> int: return int(a[a.size() / 2][1]) if not a.is_empty() else 0
 	print("SPAWNCOST cold_worst=%d cold_median=%d warmed_worst=%d warmed_median=%d n=%d/%d at_load=%d" % [cold[0][1], med.call(cold), warm[0][1], med.call(warm), cold.size(), warm.size(), _warmed.size() - warm.size()])
+	get_tree().quit()
+
+
+## Testing aid (check foethrift): when the machine draws so slowly that each frame holds several physics steps, a foe is
+## posed once for the frame and no more, and still comes on as fast as it should.
+func debug_foethrift() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	var es := []
+	for i in 6:
+		var a := TAU * i / 6.0
+		es.append(spawn_at("rusher", player.global_position + Vector3(cos(a), 0.05, sin(a)) * 22.0))
+	await get_tree().create_timer(1.0).timeout
+	for e in es:
+		e._stalk_go = true
+	var runs := []
+	for slow in [false, true]:
+		var poses: int = es.reduce(func(s, e): return s + _form_of(e).posed, 0)
+		var from := es.map(func(e): return e.global_position)
+		var f0 := Engine.get_process_frames()
+		var p0 := Engine.get_physics_frames()
+		while Engine.get_physics_frames() - p0 < 60:
+			await get_tree().process_frame
+			player.health = 1e9
+			if slow:
+				OS.delay_msec(65)
+		var frames := Engine.get_process_frames() - f0
+		var went := 0.0
+		for i in es.size():
+			went += es[i].global_position.distance_to(from[i]) / es.size()
+		runs.append({"steps": 60.0 / frames, "poses": float(es.reduce(func(s, e): return s + _form_of(e).posed, 0) - poses) / es.size() / frames, "went": went})
+		for i in es.size():   # (back where they set out, so both runs are over the same ground)
+			es[i].global_position = from[i] + Vector3.UP * 0.05
+			es[i].velocity = Vector3.ZERO
+	print("FOETHRIFT steps=%s poses_once=%s keeps_pace=%s %s" % [runs[1].steps > 2.5, runs[1].poses <= 1.05, absf(runs[1].went - runs[0].went) < 0.35 * runs[0].went, runs])
 	get_tree().quit()
