@@ -2128,14 +2128,12 @@ func _sfx(name: String, vol_db: float, pos, pitch: float) -> void:
 	if pos == null:
 		if bus == "Guns" and _carry(name) > 0.0 and room:
 			vol_db += ROOM_DB   # one's own shot in a room: the walls throw it straight back
-		var p := AudioStreamPlayer.new()
+		var p := _ear_free()
 		p.stream = s
 		p.bus = bus
 		p.volume_db = vol_db
 		p.pitch_scale = pitch
-		add_child(p)
 		p.play()
-		p.finished.connect(p.queue_free)
 	else:
 		# How far it reaches: past its reach it is not heard at all, and it fades out over the last stretch
 		var reach := _reach(name)
@@ -2182,16 +2180,19 @@ func _sfx(name: String, vol_db: float, pos, pitch: float) -> void:
 					qi = i
 			if qi < 0 or qd >= loud:
 				return
-			_voices[qi].queue_free()
+			_voices[qi].stop()
 			_voices.remove_at(qi)
-		var p := AudioStreamPlayer3D.new()
-		p.stream = s
+		var p := _voice_free()
+		p.stream = s if _carry(name) > 0.0 else Pcm.of(s)
 		p.bus = bus
 		p.volume_db = vol_db
 		p.position = pos
 		p.pitch_scale = pitch
 		p.unit_size = 8
 		p.max_distance = reach.y
+		p.max_db = 3.0
+		p.attenuation_filter_cutoff_hz = 5000.0
+		p.attenuation_filter_db = -24.0
 		var far := _carry(name)
 		if far > 0.0:
 			# Shots, blasts and aircraft carry a long way: heard across the waste, muffled by the distance
@@ -2202,10 +2203,44 @@ func _sfx(name: String, vol_db: float, pos, pitch: float) -> void:
 			# the air takes the highs, not the whole shot: a far take already has no crack (Godot's default, -24 dB
 			# at the far edge, sank a shot a couple of hundred metres off into silence)
 			p.attenuation_filter_db = -10.0
-		add_child(p)
 		p.play()
-		p.finished.connect(p.queue_free)
 		_voices.append(p)
+
+
+## The players the world's sounds are played by, used over and over. (Each sound had one of its own, made and freed
+## with it: a raid makes some seventy sounds a second, and each coming and going had the engine sort all that is
+## stepped. In the test of forty foes, 27 December, it was near a third of the frame.)
+var _players: Array[AudioStreamPlayer3D] = []
+var _flat_players: Array[AudioStreamPlayer] = []   ## and those with no place in the world: one's own
+var _players_at: Node3D
+
+func _sounds_at() -> Node3D:
+	if _players_at == null:
+		_players_at = Node3D.new()
+		_players_at.name = "Sounds"
+		add_child(_players_at)
+	return _players_at
+
+
+func _ear_free() -> AudioStreamPlayer:
+	for p in _flat_players:
+		if not p.playing:
+			return p
+	var p := AudioStreamPlayer.new()
+	_sounds_at().add_child(p)
+	_flat_players.append(p)
+	return p
+
+
+func _voice_free() -> AudioStreamPlayer3D:
+	for p in _players:
+		if not p.playing:
+			return p
+	var p := AudioStreamPlayer3D.new()
+	p.area_mask = 0   # (no area here changes a sound: it need not look for one each step)
+	_sounds_at().add_child(p)
+	_players.append(p)
+	return p
 
 
 ## Where a sound played in the world starts to fade (x) and where it is gone (y), in metres from the

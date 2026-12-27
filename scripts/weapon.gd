@@ -1015,6 +1015,10 @@ func _process(delta: float) -> void:
 	if s.mode == "bolt" and s.has("tech") and not _tech(1) and _quiet > 0.15 and _cool > 0.3:
 		aiming = false
 	_set_aim(1.0 if aiming else 0.0, delta)
+	# the one the sights are on is posed as itself however many are about, so a shot lands on it as it is seen
+	SculptForm.aim_from = player.cam.global_position if aiming and player.cam else Vector3.INF
+	if aiming and player.cam:
+		SculptForm.aim_dir = -player.cam.global_transform.basis.z
 	if Game.main and Game.main.hud:
 		Game.main.hud.ads = _aim > 0.35   # down the sights, the dot on the screen gives way to the gun's own
 	# Aiming brings the sights onto the eye's own line

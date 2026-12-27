@@ -167,7 +167,8 @@ class End extends Node:
 	func _flushed() -> void:
 		p._defer_us = Time.get_ticks_usec() - p._proc_end
 	func _physics_process(_d: float) -> void:
-		p._phys_us += Time.get_ticks_usec() - p._phys_from
+		p._phys_end = Time.get_ticks_usec()
+		p._phys_us += p._phys_end - p._phys_from
 
 var _proc_from := 0
 var _proc_end := 0   ## when the last process phase ended: from there to the next is drawing, skeletons, deferred calls
@@ -177,8 +178,19 @@ var _phys_from := 0
 var _phys_us := 0
 
 
+var _phys_end := 0   ## when the last step's scripts were done: from there to the next step, or the frame, is the physics server's own
+var _solve_us := 0
+
+
 func _physics_process(_d: float) -> void:
 	_phys_from = Time.get_ticks_usec()
+	_solved(_phys_from)
+
+
+func _solved(now: int) -> void:
+	if _phys_end > 0:
+		_solve_us += now - _phys_end
+		_phys_end = 0
 
 
 func _ready() -> void:
@@ -207,6 +219,7 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	var ft := (now - _last_us) / 1000.0
 	_last_us = now
+	_solved(now)
 	# Of the frame just ended: the scripts' and physics' physics phase, and their process phase (the rest is
 	# drawing, deferred calls, freeing and the engine's own work between)
 	var phys_ms := _phys_us / 1000.0
@@ -223,9 +236,10 @@ func _process(_delta: float) -> void:
 		# What the engine did outside the scripts' two phases: the deferred calls, the skeletons posed, the
 		# frame's drawing on the CPU, the physics server's own step (0.44)
 		var between := maxi(0, now - _proc_end - _phys_us_was) if _proc_end > 0 else 0
-		for k in [["(all physics)", _phys_us_was], ["(all process)", _proc_us_was], ["(engine between)", between], ["(engine deferred)", mini(_defer_us, between)]]:
+		for k in [["(all physics)", _phys_us_was], ["(all process)", _proc_us_was], ["(engine between)", between], ["(engine deferred)", mini(_defer_us, between)], ["(engine solving)", mini(_solve_us, between)]]:
 			_cost_us[k[0]] = int(_cost_us.get(k[0], 0)) + int(k[1])
 			_cost_n[k[0]] = int(_cost_n.get(k[0], 0)) + 1
+	_solve_us = 0
 	if _vp_rid.is_valid():
 		var g := RenderingServer.viewport_get_measured_render_time_gpu(_vp_rid)
 		_gpu_sec.append(g)
