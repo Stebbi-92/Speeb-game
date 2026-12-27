@@ -167,6 +167,7 @@ check landhours debug_landhours "LANDHOURS own_dawn=true red_dusk=true green_daw
 check build     debug_build    "BUILD up=true kept=true bed=true stove=true shelf=true snug=true"
 check tiers     builder.debug_tiers "TIERS start=true first=16 refused=true built=true paid=true stone_barred=true rungs=\\[true, true, true, true\\] stone=true iron_barred=true iron=true glass_barred=true glass=true made=7/7 ward=true strong=20 anvil=true great=true shrine=true hall=true saved=true"
 check campkit   debug_campkit  "CAMPKIT modelled=7/7 tent=true barrel=true anvil=true"
+check stairwalk debug_stairwalk "STAIRWALK" "up=true"
 check inn       debug_inn      "INN towns=true meal=true talk=true snug=true walls=true"
 check tabsfit    debug_tabsfit  "TABSFIT { \"craft\": 700, \"arms\": 700, \"wear\": 700, \"build\": 700 }"
 check fixes     debug_fixes    "FIXES map_ready=true map_open_fast=true slept=true woke=true"
