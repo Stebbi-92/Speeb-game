@@ -24296,6 +24296,8 @@ func debug_tactics() -> void:
 		await get_tree().create_timer(0.05).timeout
 		if is_instance_valid(g) and g._tac:
 			states[g._tac.state] = true
+		if states.has("cover") and int(FoeTactics.counts.get("peek", 0)) > 0:
+			break
 	var covered: bool = int(FoeTactics.counts.get("cover", 0)) > 0 and states.has("cover")
 	var peeked: bool = int(FoeTactics.counts.get("peek", 0)) > 0
 	g.queue_free()
@@ -24306,7 +24308,10 @@ func debug_tactics() -> void:
 	m.mind = "hunt"
 	var w2: StaticBody3D = wall.call((m.global_position + c) * 0.5 + fwd * 3.0, Vector3(8.0, 4.0, 0.8))
 	var d0: float = m.global_position.distance_to(c)
-	await get_tree().create_timer(5.0).timeout
+	for i in 50:
+		await get_tree().create_timer(0.1).timeout
+		if int(FoeTactics.counts.get("detour", 0)) > 0 and m.global_position.distance_to(c) < d0 - 4.0:
+			break
 	var went_round: bool = int(FoeTactics.counts.get("detour", 0)) > 0 and m.global_position.distance_to(c) < d0 - 4.0
 	m.queue_free()
 	w2.queue_free()
@@ -24354,7 +24359,10 @@ func debug_tactics() -> void:
 	pg.spec = pg.spec.duplicate()
 	pg.spec["jam"] = 1.0
 	pg.mind = "hunt"
-	await get_tree().create_timer(6.0).timeout
+	for i in 60:
+		await get_tree().create_timer(0.1).timeout
+		if LesserSpeeb.jams > jam0:
+			break
 	var jammed := LesserSpeeb.jams > jam0
 	pg.queue_free()
 	# The beasts: a goat's herd bolts with it; a lynx creeps before it springs
@@ -24381,6 +24389,8 @@ func debug_tactics() -> void:
 	for i in 30:
 		await get_tree().create_timer(0.1).timeout
 		crept = crept or lx.stalking
+		if crept:
+			break
 	beasts.erase(991010)
 	lx.queue_free()
 	print("TACTICS covered=%s peeked=%s round=%s held=%s rushed=%s threw=%s loosed=%s jammed=%s bolted=%s crept=%s %s" % [covered, peeked, went_round, held, rushed, threw, loosed, jammed, bolted, crept, FoeTactics.counts])
@@ -24400,7 +24410,7 @@ func debug_hearthless() -> void:
 	for seed_ in range(1, 40):
 		var rr := RandomNumberGenerator.new()
 		rr.seed = seed_
-		var at := c + Vector3(0, 0, -70)
+		var at := c + Vector3(0, 0, -170)   # (out of sight: the waste's gunmen see a pilgrim from 120 m by day)
 		var before := enemies.size()
 		var how := WHearthless.meet(self, at, c, rr)
 		var made := enemies.slice(before).filter(func(e): return is_instance_valid(e) and e.has_meta("hearthless"))
