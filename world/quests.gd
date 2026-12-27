@@ -28,6 +28,9 @@ const MAIN_V := 4
 const MAIN_INSERTS := [[2, 7, 2], [3, 17, 2], [4, 16, 1]]
 ## The Far Shores looked on for the "shores" step (WBowls' lands), before the eighth fire
 const SHORES := ["frost", "sun", "steppe"]
+## A near isle is finished once its heart has been searched and its lost book found (any isle, any order):
+## the Rag-Bag's tale waits on the first of these.
+const ISLE_DONE := ["found_book_saga", "found_book_hymnal", "found_book_kanun", "found_book_engine"]
 ## (0.41) A shore counts for the step once set foot on, or once sailed in close under it (at sea, within this many of
 ## its rounds from its middle), where its herald's white light shows from the deck. The step passes too once a heart
 ## of the Far Shores is in the pack: the choice is made, and the shores not yet seen stay on the step after as goals.
@@ -394,6 +397,14 @@ const STORIES := {
 						"say": "The olive ship's book. You read it, then. So did I, when I was twelve, and Gaffer took it off me.\n\nThe eel-boat goes over to Hrafnsey at first light. I will put it in Solveig's hands myself, and I will not let Gaffer see me go. Her answer will come back with the boat.\n\nHere. For your trouble. It is the only thing on this strand that was never anyone else's."},
 				]},
 		], "reward": {"salt": 60, "items": [], "rep": 2}},
+	# The Rag-Bag (WAirship, canon 26 December 2026): once a pilgrim has finished a near isle (its heart searched and
+	# its lost book found, in any order), Gaffer has the Wrights' Lift-Book for them, for a price
+	"cove_lift": {"title": "The Wrights' Lift-Book", "giver": "gaffer", "at": "cove", "after_any": ISLE_DONE,
+		"pitch": "You saw one isle through. See the rest from above.\n\nThe Castellan up the hill had the Wrights make him a bag that flew, on a rope over the keep, so his lookout could see what was coming. The garrison laughed. A gale took it. I found their book in an olive dome, with what was left of the bag.\n\nIt is yours for ten scrap. Fair is fair.",
+		"steps": [
+			{"t": "gather", "item": "scrap", "n": 10, "who": "gaffer", "text": "Bring Gaffer Brine at Brine Cove ten scrap for the Wrights' Lift-Book.", "ask": "Ten scrap, for the Wrights' book.",
+				"say": "Here. Mind the pages; the olives got at them.\n\nFive parts, made at a bench. A hull, a bag, rope, a burner and a screw to push it. It goes where the wind goes. It does not carry cargo, so do not ask it to.\n\nRead it, and the whole fellowship knows it.", "give": [["book_lift", 1]]},
+		], "reward": {"salt": 20, "items": [], "rep": 1}},
 	"stilts1": {"title": "Old Mossback", "giver": "osk", "at": "stilts",
 		"pitch": "Something takes my eel-traps, line and stake and all. Old Mossback, the fen calls it, though the fen calls everything something.\n\nIt lies in the deep channel <dir:R:fen_channel:stilts> of my house. Take a boat out over it and it will come up to see what you are. Then kill it, if you can. I cannot.",
 		"steps": [
@@ -1931,6 +1942,8 @@ func _offer_stories() -> bool:
 		if st.has("after") and not w.flags.has(st.after):
 			continue
 		if st.has("after_all") and not (st.after_all as Array).all(func(f): return w.flags.has(str(f))):
+			continue
+		if st.has("after_any") and not (st.after_any as Array).any(func(f): return w.flags.has(str(f))):
 			continue
 		if st.has("fires") and (not w.has_method("most_lit") or w.most_lit() < int(st.fires)):
 			continue

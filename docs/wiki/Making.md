@@ -59,6 +59,11 @@ Open your pack (**I**) and choose **Make**. Inside a base, the chests of that ba
 | 1 Raft | 16 Deadwood, 4 Cloth |  |
 | 1 Sloop | 30 Deadwood, 6 Heartwood, 10 Cloth, 6 Scrap Iron | Learned during the main story |
 | 1 Longboat | 50 Deadwood, 12 Heartwood, 14 Cloth, 10 Scrap Iron, 2 Salt Crystal | Learned during the main story |
+| 1 Rag-Bag Hull | 14 Deadwood, 2 Heartwood, 2 Cloth | The Wrights' Lift-Book |
+| 1 Rag-Bag Bag | 10 Cloth, 3 Hide, 2 Tar | The Wrights' Lift-Book |
+| 1 Rag-Bag Rigging | 4 Cloth, 4 Scrap Iron | The Wrights' Lift-Book |
+| 1 Rag-Bag Burner | 6 Scrap Iron, 1 Clockwork, 1 Lamp Oil | The Wrights' Lift-Book |
+| 1 Rag-Bag Ballast and Propeller | 4 Deadwood, 1 Clockwork, 2 Scrap Iron | The Wrights' Lift-Book |
 | 1 Beacon Oil | 2 Lamp Oil, 10 Salt, 4 Ash-bloom | Learned during the main story |
 
 ## Far materials

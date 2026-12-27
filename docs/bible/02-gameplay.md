@@ -107,6 +107,32 @@ The raft stays free from the start, so the near isles and Lena's ferry tales sta
   - In co-op it carries a rider and one behind. A great one can wreck it, the bench repairs it, and nothing is lost for good.
 - **Its name.** Wendel's ledger calls it the Iron Horse. The road calls it the Lamp-Horse. A line from the ledger: "Ottilie says an engine needs a stoker. Mine needs a fool to hold on. I am the fool. Day nine: the wheel holds."
 
+**The Rag-Bag (canon, approved 26 December 2026).** A makeshift airship: a small boat's hull hung under a bag of patched grey sailcloth, lifted by a lamp-oil burner. Nobody who sees it believes it will fly.
+
+- **Where it comes from.** Castellan Dren of Kalaja believed the enemy would come by air as well as by sea. He paid the Wrights of Cogwright to build him a watch-bag: a hot-air bag on a long rope over the keep, so a lookout could see what was coming before it came. The garrison laughed at it, and a winter gale took it out to sea. The Wrights' drawings for it, *The Wrights' Lift-Book*, show how to make a free one from a boat's hull, sailcloth and a burner. Gaffer Brine of Brine Cove found the book folded in an olive dome, with what was left of the bag.
+- **When.** Gaffer has the book for you once you have finished your first near isle (Hrafnsey, the Sunk Fen, Kalaja or Cogwright, in any order): once its heart has been searched and its lost book found. Older worlds that have done so already get the tale at once. He says: "You saw one isle through. See the rest from above."
+- **Built piece by piece.** The Lift-Book teaches five parts made at the workbench:
+  - the hull (wood, heartwood, cloth), set down on open ground or at the shore, where the craft grows as each part goes on;
+  - the bag (cloth, hide for patches, tar to seal the seams);
+  - the rigging (cloth rope and scrap iron rings);
+  - the burner (scrap iron, clockwork, lamp oil);
+  - the ballast and propeller (wood, clockwork, scrap iron, sandbags).
+- **One to a world.** The fellowship shares it, as it shares a boat.
+- **How it flies.**
+  - Four seats and four stations, as on the sloop. The **helm** steers, cranks the propeller and sets the height. The **stoker** feeds the burner, so it climbs twice as fast and burns less. The **lookout** sees what moves on the ground and the water far off and calls it. The **gunner** holds a swivel gun, shots a third harder.
+  - It goes with the wind, about as fast as a sloop before it. Against the wind the propeller gives slow headway.
+  - It flies low: up to about 80 m over the ground or the sea.
+  - Lamp oil: a flask lasts about two kilometres aloft, and the burner holds four. A lone pilot can fly it, but it sinks unless the helm keeps the burner going, and it burns more. Running dry brings it down slowly where it is.
+  - It sets down on open ground or on the water, and is stepped off only once it is down.
+- **What it costs to fly.**
+  - Storms push it down and toward the nearest shore, as they push boats.
+  - Shots and blows that strike those aboard hole the bag. It is mended where it lies with cloth and tar. A burnt-out bag brings it down; it stays where it fell, and nothing is lost for good.
+  - The burner is a lamp. At night it is seen from far off, and far out over the sea it draws what a lit lamp draws.
+  - It carries people, not cargo: cargo is heavy. Nobody may board with beacon oil, an ember, a key, ore or far materials in the pack, as at the waystones. Cargo still goes by road and sea.
+  - It may go only where the road has opened the sea: short of the far sea before the fifth fire, and never over the Far Shores before the seventh. Past that, the wind drives it back.
+  - It never goes through waystones. The Grey Wyrm cannot reach it in the air.
+- **Its name.** The book calls it the Lift-Barge. The road calls it the Rag-Bag, and so does the game. A line from the book: "Dren asks how high it goes. High enough to see what is coming. He did not like that answer."
+
 **Rules for the fouled bowls and their keys** (from the impact review against the code):
 
 - **A key cleans a bowl for good.** Once its key has gone in, that bowl stays clean even if the fire later goes out (Mother Ruth's bargain, the Second Vow's guttering). Keys go by the most fires that have ever burned in the world, so nothing is paid twice.

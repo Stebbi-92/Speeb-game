@@ -10,6 +10,9 @@ const KINDS := {
 		"text": "A small boat with a mast. Raise the sail and run before the wind; steer with the walking keys."},
 	"longboat": {"name": "Longboat", "seats": 8, "hp": 640.0, "row": 2.4, "sail": 10.5, "turn": 0.42,
 		"text": "A long boat with oars and a mast, for a whole fellowship. Slower to turn than a sloop."},
+	# The Rag-Bag (WAirship): it flies, and its own file says how
+	"ragbag": {"name": "Rag-Bag", "seats": 4, "hp": 300.0, "row": 0.0, "sail": 0.0, "turn": 0.5,
+		"text": "A boat's hull under a patched bag of sailcloth, lifted by a lamp-oil burner. It goes with the wind."},
 }
 ## Where each seat is, on the deck: the helm first
 const SEATS := {
@@ -17,6 +20,7 @@ const SEATS := {
 	"sloop": [Vector3(0, 0.9, -2.4), Vector3(-0.7, 0.9, 0.2), Vector3(0.7, 0.9, 0.2), Vector3(0, 0.9, 2.0)],
 	"longboat": [Vector3(0, 0.9, -3.9), Vector3(-0.7, 0.9, -2.2), Vector3(0.7, 0.9, -2.2), Vector3(-0.7, 0.9, -0.6),
 		Vector3(0.7, 0.9, -0.6), Vector3(-0.7, 0.9, 1.6), Vector3(0.7, 0.9, 1.6), Vector3(0, 0.9, 3.3)],
+	"ragbag": [Vector3(0, 0.9, -1.6), Vector3(-0.55, 0.9, 0.5), Vector3(0, 0.9, 1.7), Vector3(0.6, 0.9, -0.5)],
 }
 
 ## What each seat is for. The helm steers; the sail-hand works the sail and trims it to run faster;
@@ -26,6 +30,7 @@ const STATIONS := {
 	"raft": ["helm", "paddle"],
 	"sloop": ["helm", "sail", "lookout", "gun"],
 	"longboat": ["helm", "sail", "lookout", "gun", "oar", "oar", "oar", "oar"],
+	"ragbag": ["helm", "stoker", "lookout", "gun"],
 }
 const STATION_TEXT := {
 	"sail": "You work the sail: [%s] raises it, [%s] lowers it. Trimmed by your hand it runs a quarter faster.",
@@ -33,6 +38,7 @@ const STATION_TEXT := {
 	"gun": "You hold the swivel. Your shots strike a third harder from here.",
 	"oar": "You take an oar. Each oar manned makes the rowing faster.",
 	"paddle": "You take the second paddle. Two paddle faster than one.",
+	"stoker": "You feed the burner. With you at it the Rag-Bag climbs twice as fast and burns less oil. Hold [%s] to pour in lamp oil from your pack.",
 }
 const TRIM := 1.25          ## sail speed with a sail-hand at it
 const GUN_MULT := 1.33      ## the gunner's harm at the swivel
