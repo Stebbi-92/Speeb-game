@@ -4,8 +4,8 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 
 ## Next version
 
-- **The brain is a place in the head:** it fills the skull from the brow up, and only a hit there kills at once. The face, jaw and throat below it do not. The great arteries of the neck and spine leave a foe reeling, down within seconds and bleeding to death. The upper spine drops it alive and helpless.
-- **Falls:** every slain foe goes limp and lies before it is gone, where some stood and sank into the ground. A foe shot in the lower spine drops limp, lies a moment, then hauls itself on by its arms, and no longer snaps to the ground.
+- **The brain is a place in the head:** it fills the skull from the brow up, and only a hit there kills at once. The face, jaw and throat below it do not. The great arteries of the neck and spine leave a foe reeling, down within seconds and bleeding to death. The spine in the neck drops it alive and helpless; cut at the neck's base (C7) it takes the legs and all but the last use of the arms; lower down, only the legs.
+- **Falls:** every slain foe goes limp and lies before it is gone, where some stood and sank into the ground. A foe shot in the spine below the neck drops limp, lies a moment, then hauls itself on by its arms, and no longer snaps to the ground. The spine is a slim mark, so few rounds from the front meet it.
 - **Gut shots** no longer kill at once, whatever the rifle: the foe drops senseless for some seconds and may come round, bleeding.
 - **Wounds are heard:** bones snap, arteries spurt and sacs burst. A shot lung chokes, an open throat gurgles, a dying Unlit gasps, further and further apart, and rattles at the last. Hurt beasts labour for breath. Each dressing has its own sound, and you hear your own hurt breath.
 - **Raids run smoother:** a foe is reckoned and posed once for each frame that is drawn.

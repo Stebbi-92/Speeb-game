@@ -46,7 +46,7 @@ func _heard() -> bool:
 func struck(p: Dictionary, at: Vector3) -> void:
 	if "brain" in p.organs or "skull" in p.organs:
 		_play("skull_hit", 0.0 if "brain" in p.organs else -4.0, at, pitch)
-	elif p.bone or "cord" in p.organs or "upper cord" in p.organs:
+	elif p.bone or p.organs.any(func(o): return o in ["cord", "neck cord", "upper cord"]):
 		_play("bone_snap", 0.0, at, pitch)
 	if p.organs.any(func(o): return o in ["sac", "gland"]):
 		_play("sac_burst", 0.0, at, pitch)

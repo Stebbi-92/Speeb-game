@@ -23710,6 +23710,28 @@ func debug_anatomy() -> void:
 		return [fr, -(fr.front as Vector3)]
 	# the brain
 	var a: LesserSpeeb = await make.call("unlit_gun")
+	# from the front, 9 mm: how many of a hundred rounds into the trunk, and into the neck, meet the spine
+	var ff := Anatomy.frame_of(a)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 7
+	var share := {}
+	for load_w in [["ball", 0.006], ["hollow", 0.016]]:
+		for part in ["trunk", "neck"]:
+			var met := {"spine": 0, "vessel": 0, "in": 0}
+			for i in 4000:
+				var half: float = (0.24 if part == "trunk" else 0.12) * float(ff.long)
+				var axis: Vector3 = (ff.hips as Vector3).lerp(ff.neck, dice.randf()) if part == "trunk" else (ff.neck as Vector3).lerp(ff.head, dice.randf_range(0.1, 0.5))
+				var dir := (-(ff.front as Vector3)).rotated(ff.up, dice.randfn(0.0, 0.2))
+				var way := Anatomy.path(ff, a.body.plan, axis + (ff.left as Vector3) * dice.randf_range(-half, half) - dir * 0.35, dir, 0.95, load_w[1])
+				if int(way.limb) >= 0 and not way.through:
+					continue
+				met["in"] += 1
+				if way.organs.any(func(o): return o in ["cord", "upper cord"]):
+					met.spine += 1
+				if way.organs.any(func(o): return o in ["vessel", "neck"]):
+					met.vessel += 1
+			share["%s_%s" % [load_w[0], part]] = [snappedf(100.0 * met.spine / maxf(met["in"], 1), 0.1), snappedf(100.0 * met.vessel / maxf(met["in"], 1), 0.1)]
+	print("ANATFRONT slim=%s %s long=%.2f" % [share.values().all(func(v): return v[0] > 0.5 and v[0] < 15.0), share, ff.long])
 	var s: Array = side.call(a)
 	var bra := Anatomy.brain_of(s[0])
 	_anat_shot(a, bra[0], s[1])
@@ -23813,6 +23835,22 @@ func debug_anatomy() -> void:
 	s = side.call(d)
 	_anat_shot(d, Anatomy._place(s[0], Vector3(0, .1, -.14)), s[1], 5.0)
 	print("ANAT spine alive=%s back=%s pace=%.2f" % [d.is_alive(), d.body.back, d._pace_k])
+	# up the spine: between the shoulders only the legs go; at the neck's lowest bone (C7) the arms too; above it, all
+	var levels := ""
+	for lv in [["shoulders", 0.85], ["c7", -0.1], ["c4", -0.5]]:
+		for k in ["unlit_gun", "hollow"]:
+			var sp: LesserSpeeb = await make.call(k)
+			s = side.call(sp)
+			var sfr: Dictionary = s[0]
+			var sat: Vector3 = Anatomy._place(sfr, Vector3(0, .85, -.112)) if lv[1] > 0.0 else (sfr.neck as Vector3).lerp(sfr.head, -float(lv[1])) - (sfr.front as Vector3) * 0.06 * float(sfr.long)
+			_anat_shot(sp, sat, -(sfr.left as Vector3), 5.0, 0.9 if lv[1] > 0.0 else 0.65)
+			var tt := 0.0
+			while tt < 4.0 and is_instance_valid(sp) and sp.is_alive():
+				sp._wounds_tick(0.1)
+				tt += 0.1
+			levels += " %s/%s=%s" % [lv[0], k, "down" if sp.body.cut and sp._fainted else ("legs" if sp.body.back and not sp.body.arms and float(sp._carry[2]) < 0.9 and sp._arm_k() > 0.4 else ("legs+arms" if sp.body.back and float(sp._carry[2]) >= 0.9 and sp._arm_k() < 0.2 and not sp._fainted else "none"))]
+			sp.free()
+	print("ANATSPINE%s" % levels)
 	var f: LesserSpeeb = await make.call("unlit_gun")
 	s = side.call(f)
 	var lft: Vector3 = s[0].left

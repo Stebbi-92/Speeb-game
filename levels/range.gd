@@ -353,7 +353,7 @@ func _wound_text(rep: Dictionary) -> String:
 	if rep.has("air") and float(rep.air) < 1.0:
 		after.append("air %.0f%%" % (float(rep.air) * 100.0))
 	if rep.get("back", false):
-		after.append("legs gone")
+		after.append("legs and arms gone" if rep.get("arms", false) else "legs gone")
 	if float(rep.get("out_t", 0.0)) > 0.0:
 		after.append("stunned %.1fs" % float(rep.out_t))
 	if rep.get("faint", false):

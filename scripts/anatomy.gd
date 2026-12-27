@@ -50,8 +50,15 @@ const SHOCK := 0.45
 ## LesserSpeeb or a WBeast. The report (Body.report) holds "ways", one for each round or shard that went in: "organs" by
 ## name, "limb" (-1: none), "bone", "artery", "head", "deep" (m) and "harm"; what the blow tore of the trunk ("torn", and
 ## "trunk", the share left); and the body after it: "bleeds" (share of its blood a second), "blood" and "air" (0 to 1),
-## "limbs" (each hurt one, 0 to 1), "back" (its legs gone), "out_t" (seconds stunned), "nerve" (its brain stopped), "cut" (its upper spine severed), "reel" (seconds until an artery fells it), "dead". For the range.
+## "limbs" (each hurt one, 0 to 1), "back" (its legs gone), "arms" (and its arms), "out_t" (seconds stunned), "nerve" (its brain stopped), "cut" (its upper spine severed), "reel" (seconds until an artery fells it), "dead". For the range.
 static var on_wound := Callable()
+
+## How thick the spine is to a round: the cord and the bone right about it, a finger's breadth, and the same up the neck
+## (Stefan, 27 December: pistol rounds from the front met it far too often). A load that opens widens the wound, but
+## cuts no cord it passes beside, so no more than SPINE_WIDE (m) of that counts here.
+const CORD_R := 0.012
+const SPINE_WIDE := 0.002
+const YOKE_R := 0.072   ## of the forms whose spine is all there is to strike (the hauler's yoke, the Unseen's cord)
 
 ## The body of a person, which most forms still have. Each organ: [name, from, to, radius], in lengths of the trunk
 ## (hips to neck): x to its left, y from the hips (0) to the neck (1), z toward its belly.
@@ -64,11 +71,17 @@ const HUMAN := [
 	["kidney", Vector3(.15, .36, -.08), Vector3(.17, .46, -.05), .06],
 	["kidney", Vector3(-.15, .34, -.08), Vector3(-.15, .42, -.08), .055],
 	["gut", Vector3(0, .08, .05), Vector3(0, .3, .06), .15],
-	["cord", Vector3(0, .02, -.14), Vector3(0, .68, -.14), .045],      # the lower spine: the legs go
-	["upper cord", Vector3(0, .72, -.13), Vector3(0, 1.0, -.08), .045],
+	["cord", Vector3(0, .02, -.14), Vector3(0, .7, -.14), CORD_R],      # the spine of the trunk: the legs go, the arms are spared
+	["cord", Vector3(0, .7, -.14), Vector3(0, .99, -.08), CORD_R],
 ]
-## What runs between the neck and the head
-const THROAT := [["windpipe", .035, .055, .0], ["neck", .024, .015, .055], ["neck", .024, .015, -.055], ["upper cord", .035, -.06, .0]]   # [name, radius, toward the front, to its left]
+## The Bone Hauler's yoke, across the top of its spine
+const YOKE := ["upper cord", Vector3(0, .72, -.13), Vector3(0, 1.0, -.08), YOKE_R]
+## What runs between the neck and the head: [name, radius, toward the front, to its left, from and to (shares of the way up)].
+## The arms' nerves leave the cord at the neck's base. Cut at its lowest bone (C7), the legs go and the arms are all but
+## useless; above it, everything below the head does.
+const C7 := 0.2
+const THROAT := [["windpipe", .035, .055, .0, .0, 1.0], ["neck", .024, .015, .055, .0, 1.0], ["neck", .024, .015, -.055, .0, 1.0],
+	["upper cord", CORD_R, -.06, .0, C7, 1.0], ["neck cord", CORD_R, -.06, .0, .0, C7]]
 
 ## The brain within the skull, in the skull's own radii: how far above its middle, and its own radius. A person's fills
 ## the skull from the brow up; below it are the face, the jaw and the throat.
@@ -89,12 +102,12 @@ const PLANS := {
 	"elite": {"brain": true, "blood": 1.0, "breath": true, "throat": "gland"},
 	"saucer": {"brain": false, "blood": 0.0, "breath": false, "only": [], "eye": 0.42},
 	"spider": {"brain": false, "blood": 0.3, "breath": false, "only": [], "knots": true},
-	"unseen": {"brain": false, "blood": 0.1, "breath": false, "only": ["upper cord", "cord"], "cord": true},
+	"unseen": {"brain": false, "blood": 0.1, "breath": false, "only": ["upper cord", "neck cord", "cord"], "cord": true},
 	"brute": {"brain": false, "blood": 0.0, "breath": false, "only": ["upper cord"], "yoke": true},
 	"howler": {"brain": true, "blood": 1.0, "breath": true, "throat": "bell"},
 	"bloater": {"brain": false, "blood": 0.0, "breath": false, "only": [], "spark": true},
-	"saltbone": {"brain": true, "blood": 0.0, "breath": false, "only": ["upper cord", "cord"]},
-	"saltrifle": {"brain": true, "blood": 0.0, "breath": false, "only": ["upper cord", "cord"]},
+	"saltbone": {"brain": true, "blood": 0.0, "breath": false, "only": ["upper cord", "neck cord", "cord"]},
+	"saltrifle": {"brain": true, "blood": 0.0, "breath": false, "only": ["upper cord", "neck cord", "cord"]},
 	"vigil": {"brain": false, "blood": 0.0, "breath": false, "only": [], "limbless": true},
 	"drowned": {"brain": true, "blood": 0.4, "breath": false},
 	"colossus": {"brain": false, "blood": 1.0, "breath": true, "hearts": 4},
@@ -262,6 +275,10 @@ static func _place(fr: Dictionary, p: Vector3) -> Vector3:
 	return (fr.hips as Vector3) + ((fr.left as Vector3) * p.x + (fr.up as Vector3) * p.y + (fr.front as Vector3) * p.z) * float(fr.long)
 
 
+static func _spine_r(plan: Dictionary) -> float:
+	return YOKE_R if plan.get("yoke", false) or plan.get("cord", false) else CORD_R
+
+
 ## How near two lines come, and how far along the first: [distance, share].
 static func near(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> Array:
 	var q := Geometry3D.get_closest_points_between_segments(a, b, c, d)
@@ -308,8 +325,11 @@ static func path(fr: Dictionary, plan: Dictionary, at: Vector3, dir: Vector3, de
 			if (plan.has("only") and not o[0] in plan.only) or (o[0] == "windpipe" and not plan.get("breath", false)):
 				continue
 			var off: Vector3 = ((fr.front as Vector3) * float(o[2]) + (fr.left as Vector3) * float(o[3])) * long
-			if near(at, to, fr.neck + off, (fr.head as Vector3) + off)[0] < float(o[1]) * long + wide:
-				if not o[0] in out.organs:
+			var spine: bool = o[0] in ["upper cord", "neck cord"]
+			var low := (fr.neck as Vector3).lerp(fr.head, o[4]) + off
+			var high := (fr.neck as Vector3).lerp(fr.head, o[5]) + off
+			if near(at, to, low, high)[0] < (_spine_r(plan) if spine else float(o[1])) * long + (minf(wide, SPINE_WIDE) if spine else wide):
+				if not o[0] in out.organs and not (o[0] == "neck cord" and "upper cord" in out.organs):
 					hit.call(o[0])
 		out.neck = true
 	if out.head:
@@ -342,13 +362,16 @@ static func path(fr: Dictionary, plan: Dictionary, at: Vector3, dir: Vector3, de
 		if not out.through:
 			return out
 	# the trunk's organs
-	for o in HUMAN:
+	for o in HUMAN + ([YOKE] if plan.get("yoke", false) else []):
 		if plan.has("only") and not o[0] in plan.only:
 			continue
 		if o[0] == "lung" and not plan.get("breath", false):
 			continue
-		var rad := float(o[3]) * (float(plan.get("lungs", 1.0)) if o[0] == "lung" else 1.0) * (1.6 if plan.get("yoke", false) or plan.get("cord", false) else 1.0)
-		if near(at, to, _place(fr, o[1]), _place(fr, o[2]))[0] < rad * long + wide:
+		var spine: bool = o[0] in ["cord", "upper cord"]
+		var rad := _spine_r(plan) if spine else float(o[3]) * (float(plan.get("lungs", 1.0)) if o[0] == "lung" else 1.0)
+		if near(at, to, _place(fr, o[1]), _place(fr, o[2]))[0] < rad * long + (minf(wide, SPINE_WIDE) if spine else wide):
+			if spine and out.organs.any(func(n): return n in ["cord", "neck cord", "upper cord"]):
+				continue   # (one wound to it, the highest)
 			hit.call(o[0])
 	if int(plan.get("hearts", 1)) > 1:
 		for o in MORE_HEARTS:
@@ -399,7 +422,8 @@ class Body:
 	var hearts := 0
 	var limbs := {}             ## limb -> how much it is torn
 	var legs := 2               ## how many it stands on
-	var back := false           ## the lower spine: its legs are gone
+	var back := false           ## the spine is cut below its arms: its legs are gone
+	var arms := false           ## cut at the base of the neck: its arms are all but gone too
 	var silent := false         ## the throat: no bile, no fire, no cry
 	var yoke := false
 	var out_t := 0.0            ## knocked out, for this long yet
@@ -437,7 +461,7 @@ class Body:
 	func report(kind: String, harm: float, torn: float, trunk: float) -> Dictionary:
 		var out := {"kind": kind, "harm": harm, "torn": torn, "trunk": maxf(trunk, 0.0), "ways": met, "bleeds": rate(),
 			"tone": tone, "blood": blood, "air": air, "back": back, "limbs": limbs.duplicate(), "out_t": out_t, "faint": faint,
-			"nerve": nerve, "cut": cut, "reel": reel, "dead": dead or trunk <= 0.0}
+			"nerve": nerve, "cut": cut, "reel": reel, "dead": dead or trunk <= 0.0, "arms": arms}
 		met = []
 		return out
 
@@ -489,13 +513,14 @@ class Body:
 						nerve = true
 				"skull":
 					out_t = maxf(out_t, 0.0 if hardy else randf_range(2.0, 6.0))
-				"cord":
+				"cord", "neck cord":
 					if plan.get("cord", false):
 						dead = true
 					elif not hardy:
 						if not back:
 							out_t = maxf(out_t, randf_range(1.6, 2.4))   # its legs go from under it: it drops, then hauls itself on
 						back = true
+						arms = arms or o == "neck cord"
 				"heart":
 					if plan.get("ember", false):
 						dead = true
@@ -585,12 +610,12 @@ class Body:
 			weak = 1.0
 		return [snappedf(clampf(lg / Anatomy.LIMB_GONE, 0.0, 1.0) if lg >= Anatomy.LIMB_LAMED else 0.0, 0.1),
 			1.0 if back or (legs <= 2 and bad >= 2) else 0.0,
-			snappedf(clampf(ar / Anatomy.LIMB_GONE, 0.0, 1.0) if ar >= Anatomy.LIMB_LAMED else 0.0, 0.1), snappedf(weak, 0.1)]
+			1.0 if arms else snappedf(clampf(ar / Anatomy.LIMB_GONE, 0.0, 1.0) if ar >= Anatomy.LIMB_LAMED else 0.0, 0.1), snappedf(weak, 0.1)]
 
 	## How fast it still goes, against a sound body.
 	func pace(ps: Array, is_leg: Callable) -> float:
 		if float(ps[1]) > 0.0:
-			return 0.22
+			return 0.08 if arms else 0.22
 		var k := 1.0
 		if float(ps[0]) > 0.0:
 			if legs > 2:
