@@ -25019,3 +25019,36 @@ func debug_stairwalk() -> void:
 	var climbed := top - y0
 	print("STAIRWALK climbed=%.2f up=%s" % [climbed, climbed > 2.0])
 	get_tree().quit()
+
+
+
+## Testing aid: cotton for the ears. A pilgrim from a save before it was given (no "cotton" key) and with no
+## hearing protection gets one on load; one saved since, or carrying or wearing any, does not; one left with
+## none (a fall) twists more.
+func debug_cotton() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var fresh: bool = inv.count("cotton_plugs") == 1
+	var d := char_data()
+	var kept: bool = d.get("cotton") == true
+	d["inv"] = [["salt", 3]]
+	d["pouch"] = []
+	d["warms"]["wear"] = {}
+	d.erase("cotton")
+	apply_char(d)
+	var old_given: bool = inv.count("cotton_plugs") == 1 and inv.slots[inv.general_size() + 4] != null
+	d["cotton"] = true
+	apply_char(d)
+	var new_not: bool = inv.count("cotton_plugs") == 0
+	d.erase("cotton")
+	d["inv"] = [["salt", 3], ["earmuffs", 1]]
+	apply_char(d)
+	var carried_not: bool = inv.count("cotton_plugs") == 0
+	d["inv"] = [["salt", 3]]
+	d["warms"]["wear"] = {"ears": "earplugs"}
+	apply_char(d)
+	var worn_not: bool = inv.count("cotton_plugs") == 0
+	arms.wear.erase("ears")
+	var twisted: bool = twist_cotton() and inv.count("cotton_plugs") == 1 and not twist_cotton() and inv.count("cotton_plugs") == 1
+	print("COTTON fresh=%s kept=%s old=%s new_not=%s carried_not=%s worn_not=%s twisted=%s" % [fresh, kept, old_given, new_not, carried_not, worn_not, twisted])
+	get_tree().quit()
