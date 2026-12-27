@@ -21,6 +21,7 @@ Start with `18-canon-and-index.md`. It maps the whole bible, says which source w
 | day-books/ | Day books, town by town (companion doc, https://claude.ai/artifact/GLf2dM1B3B9C35grXkg7vu) | Every resident of every town: homes, rolls, hours and life stories, one file per tab |
 | 13-voices-and-barks.md | Voices and barks | How each kind of person talks, the tags, the line-picking rules, and about 590 lines for anyone in any town |
 | 13b-town-voices.md | Town voices | Each town’s own lines: the town, every named person and every roll person (2,688 lines) |
+| 13c-wound-lines.md | Wound lines | What each townsperson, bandit and Unlit says when hurt that nobody else says (1,854 lines) |
 | 14-road-ledger.md | The road ledger | Roads, travellers, encounters and road events |
 | 15-calendar.md | The calendar | Seasons, week names, festivals and holy days |
 | 16-road-lines.md | Road lines | Lines spoken on the road |

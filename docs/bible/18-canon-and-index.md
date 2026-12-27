@@ -19,6 +19,7 @@ Dec 22, 2026 · The map of the whole bible, the rule for which source wins, ever
 | The chronicle | Dated history from the Loose Years to the Kindling | Any date or age |
 | Day books | Every town’s people and their hours. The full rolls and life stories (approved 24 December 2026) are in the companion doc Brelm day books: every townsperson, town by town, copied to docs/bible/day-books/ | Building towns or placing a named person |
 | Voices and barks | Voice rules, tags, the picking rules and about 590 lines for any town. Each town’s own lines (2,688, by town, named person and roll folk) are in the Town voices tab, which sits beside it | Writing any line a townsperson says |
+| Wound lines | What each townsperson, bandit and Unlit says when hurt that nobody else says: two lines for each kind of wound (1,854) | Any line of the hurt |
 | The road ledger | 24 written bands and the tables for drawn ones | Writing or building anything on the road |
 | The calendar | The week, the feasts, holy days, what each day changes | Anything tied to the clock |
 | Road lines | Hails, answers, campfire talk, letters, wanted notices, rumours | Any line said on the road |

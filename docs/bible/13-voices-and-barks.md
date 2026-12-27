@@ -1028,7 +1028,7 @@ Added Dec 24 at Stefan’s ask: lines are spoken aloud (section 1), and each voi
 
 ## 20. The wounded
 
-Tone approved by Stefan on 26 December, with more lines asked for. Said by townsfolk hurt in a raid, and by those who see it. Each names the wound, because no bar shows it. They are recorded with fear and pain in the voice, never read calmly. Children are never hurt and never read these. Each adult crowd voice reads some lines of every kind, so two people at the same gate rarely say the same thing.
+Tone approved by Stefan on 26 December, with more lines asked for. Said by townsfolk hurt in a raid, and by those who see it. Each names the wound, because no bar shows it. They are recorded with fear and pain in the voice, never read calmly. Children are never hurt and never read these. Each adult crowd voice has lines of its own for every kind (Wound lines tab), and these shared ones are dealt out so that two people of the same town never say the same thing.
 
 **Hit in the leg**
 

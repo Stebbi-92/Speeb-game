@@ -16,8 +16,10 @@ their own designed from their voice facts in the bible. Two programs do it:
 - `docs/bible/day-books/*.md`: the Voice facts tables (age, gender, body, temper, how they sound).
 - `docs/bible/13-voices-and-barks.md`: the shared barks, by role, hour, weather and so on.
 - `docs/bible/16-road-lines.md`, section 12, and `docs/bible/13-voices-and-barks.md`, section 20: the wounded. Six
-  bandits and two of the Unlit have voices of their own; each adult crowd voice reads three lines for each kind of
-  wound. Every one has a style note for pain and fear (`STYLE`, "wounded …" and "unlit …").
+  bandits and two of the Unlit have voices of their own. These shared lines are dealt out: no two bandits, and no two
+  people of one town, get the same one, and a townsperson gets at most one for each kind of wound.
+- `docs/bible/13c-wound-lines.md`: what each person says when hurt that nobody else says, two lines for each kind of
+  wound, under the name of the voice. The exporter stops if a line is there twice or a name fits no voice. Every one has a style note for pain and fear (`STYLE`, "wounded …" and "unlit …").
 - `world/quests.gd`: the quest dialogue, in stage 1. That is the beacon road's and the stories' answers
   (`say`, `last`) by the person in `who`, and each story's `pitch` by its giver. Long answers are recorded one
   paragraph per clip, the way the talk window shows them. The pilgrim's own `ask` lines are not voiced, and a
