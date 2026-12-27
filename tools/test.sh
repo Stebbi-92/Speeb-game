@@ -142,6 +142,7 @@ check smokekey  debug_smokekey 'SMOKEKEY key=O tap=true wheel=true ids=\["out", 
 check smokelife debug_smokelife "SMOKELIFE nolight=true slow=true strong=true src=fire offfire=true fireside=true sat=true up=true curing=true cured=4 friend=true coin=true journal=true"
 check smokeways debug_smokeways "SMOKEWAYS sign=true stub=true told=true roll=true tell=true leaf=true blend=true named=true stocked=true travelled=true bought=Shore Blend Cigarettes ring=true nine=true coat=true pass=true/true kept=true journal=true break=true/true act=true screen=true"
 check pouch    debug_pouch    "POUCH placed=true kept_out=true loaded=true settled=true grown=true earpro=true cotton=true"
+check cotton   debug_cotton   "COTTON fresh=true kept=true old=true new_not=true carried_not=true worn_not=true twisted=true"
 check signal  debug_signal "SIGNAL offered=true not_unlit=true spent=true up=true shown=true red=true gone=true"
 check wind  debug_wind "WIND varies=true still=true brisk=true gale=true dir=true turned=true fire=true cig=true friend=true"
 check frostmark  debug_frostmark "FROSTMARK own=true stories=true chest=true chest_in=true warm=true fast=true dead=[1-9][0-9]* inside=[1-9][0-9]* rimefold=true vents=true"

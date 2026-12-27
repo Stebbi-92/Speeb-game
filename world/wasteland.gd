@@ -7464,6 +7464,15 @@ func give(items: Array) -> void:
 	_w_give(items)
 
 
+## A pilgrim with no hearing protection, worn or carried, twists cotton from the shirt's hem (into the pouch's
+## earpro place): one from a save before new pilgrims were given it (0.45), and one waking from a
+## fall that left it behind. Returns whether it was given.
+func twist_cotton() -> bool:
+	if str(arms.wear.get("ears", "")) != "" or WArms.ears_pick(arms, func(i): return inv.count(i)) != "":
+		return false
+	return inv.add("cotton_plugs", 1) == 0
+
+
 ## The hearing protection key: takes off what is worn in the Ears slot, or puts back on the one worn last
 ## (else the best in the pack). Either way it goes to or comes from the pack, as on the clothing screen.
 func toggle_ears() -> void:
@@ -10999,6 +11008,8 @@ func _perish(message: String) -> void:
 	if player.weapon.shells <= 0:
 		player.weapon.shells = player.weapon.capacity()
 		after.append("You find a few loose rounds in your coat.")
+	if twist_cotton():
+		after.append("You twist fresh cotton for your ears from your shirt's hem.")
 	food = maxf(food, 10.0)
 	rest = maxf(rest, 10.0)
 	_regen_wait = 7.0
@@ -11617,7 +11628,7 @@ func char_data() -> Dictionary:
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had, "paid": steps_paid,
 		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved,
-		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(), "wounds": wounds.to_data(), "aid_kit": inv.kit_data(),
+		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(), "wounds": wounds.to_data(), "aid_kit": inv.kit_data(), "cotton": true,
 	}
 
 
@@ -11691,6 +11702,8 @@ func apply_char(d: Dictionary) -> void:
 	if int(d.get("v", 1)) < 2:
 		inv.add("shells", int(d.get("reserve", 18)))
 	player.weapon.set_ammo_state(d.get("arms"))
+	if not d.has("cotton"):
+		twist_cotton()   # a pilgrim from before 0.50, who may never have been given any
 	player.health = clampf(float(d.get("hp", 100.0)), 20.0, player.max_health)
 	hud.set_health(player.health / player.max_health, true)
 	_armour_hud()
