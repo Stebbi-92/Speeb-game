@@ -26,6 +26,26 @@ const SKY := {
 	"marsh": {"top": Color(0.44, 0.44, 0.36), "hor": Color(0.64, 0.62, 0.5), "sun": Color(0.95, 0.9, 0.66), "sun_k": 0.8, "amb": 0.9, "exp": 1.0},
 	"basalt": {"top": Color(0.3, 0.35, 0.66), "hor": Color(0.58, 0.52, 0.6), "sun": Color(1.0, 0.84, 0.66), "sun_k": 1.0, "amb": 0.9, "exp": 1.0},
 }
+## Each land's own dawn and dusk, laid over its day sky by the hour (Wasteland._apply_time; the art bible's hour
+## table: dawn peach and pale gold with low mist, dusk rose, coral and violet, then the blue hour and the night):
+## the sky overhead and at the horizon at dawn and at dusk, the low sun's colour at each, how thick the dawn mist
+## lies, and the land's own grade by day (a tint over the picture: the dunes warm, the forest green and cool).
+## Ash Plains: the 0.41 sky, rose and coral. Rust Dunes: a pale gold dawn, a red dusk over red sand. Dead Forest:
+## a grey-green dawn in thick mist, a dusk of muted gold through the teal.
+const HOURS := {
+	"ash": {"dawn_top": Color(0.4, 0.42, 0.62), "dawn_hor": Color(1.0, 0.72, 0.52), "dusk_top": Color(0.36, 0.3, 0.5), "dusk_hor": Color(0.98, 0.42, 0.26),
+		"dawn_sun": Color(1.0, 0.74, 0.5), "dusk_sun": Color(1.0, 0.55, 0.3), "mist": 0.006, "grade": Color(1.0, 1.0, 1.0)},
+	"dunes": {"dawn_top": Color(0.46, 0.54, 0.76), "dawn_hor": Color(1.0, 0.8, 0.5), "dusk_top": Color(0.42, 0.26, 0.42), "dusk_hor": Color(1.0, 0.32, 0.14),
+		"dawn_sun": Color(1.0, 0.84, 0.56), "dusk_sun": Color(1.0, 0.46, 0.22), "mist": 0.002, "grade": Color(1.03, 1.0, 0.95)},
+	"forest": {"dawn_top": Color(0.38, 0.47, 0.54), "dawn_hor": Color(0.84, 0.82, 0.64), "dusk_top": Color(0.3, 0.33, 0.44), "dusk_hor": Color(0.86, 0.58, 0.36),
+		"dawn_sun": Color(0.98, 0.88, 0.62), "dusk_sun": Color(0.96, 0.66, 0.38), "mist": 0.014, "grade": Color(0.97, 1.02, 0.99)},
+	"salt": {"dawn_top": Color(0.3, 0.38, 0.7), "dawn_hor": Color(1.0, 0.84, 0.72), "dusk_top": Color(0.34, 0.28, 0.56), "dusk_hor": Color(0.98, 0.5, 0.4),
+		"dawn_sun": Color(1.0, 0.8, 0.6), "dusk_sun": Color(1.0, 0.58, 0.36), "mist": 0.004, "grade": Color(1.0, 1.0, 1.0)},
+	"marsh": {"dawn_top": Color(0.44, 0.44, 0.4), "dawn_hor": Color(0.8, 0.74, 0.54), "dusk_top": Color(0.36, 0.32, 0.36), "dusk_hor": Color(0.86, 0.5, 0.26),
+		"dawn_sun": Color(1.0, 0.8, 0.5), "dusk_sun": Color(1.0, 0.56, 0.28), "mist": 0.014, "grade": Color(1.0, 1.0, 1.0)},
+	"basalt": {"dawn_top": Color(0.38, 0.38, 0.64), "dawn_hor": Color(0.96, 0.7, 0.6), "dusk_top": Color(0.34, 0.26, 0.52), "dusk_hor": Color(0.96, 0.38, 0.3),
+		"dawn_sun": Color(1.0, 0.74, 0.52), "dusk_sun": Color(1.0, 0.5, 0.3), "mist": 0.004, "grade": Color(1.0, 1.0, 1.0)},
+}
 ## How the wind sounds in each land: [loudness, pitch]. Open and hissing on the dunes, hushed under the trees.
 const WIND := {"ash": [1.0, 1.0], "dunes": [1.35, 1.06], "forest": [0.45, 0.82], "salt": [1.1, 1.0], "marsh": [0.8, 0.92], "basalt": [1.2, 0.96]}
 ## The land's way, told once when a pilgrim first comes into it (after the land's own words, see Wasteland).
@@ -53,6 +73,7 @@ var sun_k := 1.0
 var amb := 1.0
 var expo := 1.0
 var wind_k := 1.0
+var hour := HOURS.ash.duplicate()   ## the land's dawn, dusk, mist and grade just now (HOURS), eased like the sky
 var wind_pitch := 1.0
 var soft := 1.0               ## the dunes' drag on a walker's pace just now (1 = none)
 var forest_k := 0.0           ## how far into the Dead Forest the pilgrim stands, 0 to 1
@@ -168,6 +189,9 @@ func _process(delta: float) -> void:
 	expo = lerpf(expo, float(_want.exp), e)
 	wind_k = lerpf(wind_k, float(_want.wind[0]), e)
 	wind_pitch = lerpf(wind_pitch, float(_want.wind[1]), e)
+	for key in hour:
+		var v = _want.hour[key]
+		hour[key] = (hour[key] as Color).lerp(v, e) if v is Color else lerpf(float(hour[key]), float(v), e)
 	if Net.dedicated:
 		return
 	_devils_tick(p, delta)
@@ -185,12 +209,22 @@ func _survey(p: Vector3) -> void:
 	if land == "":
 		want = SKY.ash.duplicate()
 		want.wind = [1.0 if not under else 0.2, 1.0]
+		want.hour = HOURS.ash.duplicate()
 		forest_k = 0.0
 		dunes_k = 0.0
 		ash_k = 0.0
 	else:
+		var hr := {}
+		for key in HOURS.ash:
+			hr[key] = Color(0, 0, 0) if HOURS.ash[key] is Color else 0.0
+		want.hour = hr
+		var tot := 0.0
+		for i in 6:
+			tot += wts[i]
 		for i in 6:
 			var b: String = WTerrain.BIOMES[i]
+			for key in hr:
+				hr[key] += HOURS[b][key] * wts[i] / maxf(tot, 0.001)
 			var s: Dictionary = SKY[b]
 			var k := wts[i]
 			want.top += s.top * k

@@ -21190,6 +21190,23 @@ func debug_landshots() -> void:
 			RenderingServer.render_loop_enabled = false
 			get_viewport().get_texture().get_image().save_png("/tmp/claude-0/" + OS.get_environment("SHOTDIR") + "/land_%s_%s.png" % [bn, hr])
 			print("LANDSHOT ", bn, " ", hr)
+	# The dunes' wind-cut stones, from 60 m off
+	if land_marks and not land_marks.stones.is_empty():
+		var s0: Dictionary = land_marks.stones[0]
+		var at: Vector3 = gpos(Vector2(s0.at.x - 60.0, s0.at.z - 25.0))
+		player.place(at + Vector3(0, 0.3, 0), 0.0)
+		for hr in hours:
+			clock = float(hr)
+			_apply_time(true)
+			player.face(s0.at + Vector3(0, float(s0.h) * 0.4, 0))
+			for i in 240:
+				await get_tree().process_frame
+			RenderingServer.render_loop_enabled = true
+			for i in 6:
+				await get_tree().process_frame
+			RenderingServer.render_loop_enabled = false
+			get_viewport().get_texture().get_image().save_png("/tmp/claude-0/" + OS.get_environment("SHOTDIR") + "/land_stones_%s.png" % hr)
+			print("LANDSHOT stones ", hr)
 	get_tree().quit()
 
 
@@ -24858,4 +24875,84 @@ func debug_foeheap() -> void:
 		if is_instance_valid(one):
 			went = maxf(went, one.global_position.y - terrain.height_at(one.global_position.x, one.global_position.z))
 	print("FOEHEAP seen=%s down=%s climbs=%s (%d of %d above 2.2 m, the highest %.1f m; up the wall %.1f m)" % [seen > 300, high < seen * 0.03, went > 2.5, high, seen, top, went])
+	get_tree().quit()
+
+
+## Test (call=debug_landhours): each land its own hour and stone (each land its own world, Phase 2). Dawn is not
+## dusk: each launch land has its own dawn and dusk sky, and the dunes' dusk is redder than the plains'; the dawn
+## mist lies at first light and is gone by mid-morning, thickest in the Dead Forest; the grade follows the art
+## bible's hour table (dusk more saturated, night less, the blue hour cold, dawn warm); each land paints its stones
+## its own way; the Rust Dunes have their wind-cut stones, solid, clear of roads and towns, laid the same from the
+## seed, and one that would stand in a camp is left out.
+func debug_landhours() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	weather.set_kind("clear", 900.0, 0.0)
+	weather.k = 0.0
+	var spot := _land_spots()
+	var at := {}
+	for bn in ["ash", "dunes", "forest"]:
+		player.place(spot[bn] + Vector3(0, 0.3, 0), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		lands._survey(player.global_position)
+		for i in 200:
+			lands._process(0.1)
+		var row := {}
+		for hr in [weather.dawn() + 1.2, 12.0, weather.dusk() - 2.6, 23.0]:
+			clock = hr
+			_apply_time(true)
+			row[hr] = {"hor": _sun_mat.sky_horizon_color, "mist": dawn_mist, "fog": env.fog_density, "hfog": env.fog_height_density,
+				"sat": float(grade_now[0]), "con": float(grade_now[1]), "tint": grade_now[2]}
+		at[bn] = row
+	var dawn_h := weather.dawn() + 1.2
+	var dusk_h := weather.dusk() - 2.6
+	var a: Dictionary = at.ash
+	var d: Dictionary = at.dunes
+	var f: Dictionary = at.forest
+	# Dawn and dusk differ, and the lands' differ
+	var own_dawn: bool = (a[dawn_h].hor as Color).is_equal_approx(a[dusk_h].hor) == false
+	var red_dusk: bool = (d[dusk_h].hor as Color).g < (a[dusk_h].hor as Color).g and (d[dusk_h].hor as Color).r >= (a[dusk_h].hor as Color).r - 0.02
+	var green_dawn: bool = (f[dawn_h].hor as Color).g > (a[dawn_h].hor as Color).g
+	# The mist: there at dawn, gone at noon, thickest in the forest
+	var mist: bool = float(a[dawn_h].mist) > 0.5 and float(a[12.0].mist) < 0.01 and float(a[12.0].hfog) < 0.0001
+	var thick: bool = float(f[dawn_h].fog) > float(a[dawn_h].fog) and float(f[dawn_h].hfog) > float(d[dawn_h].hfog)
+	# The hour's grade
+	var g_dusk: bool = float(a[dusk_h].sat) > float(a[12.0].sat) + 0.03
+	var g_night: bool = float(a[23.0].sat) < float(a[12.0].sat) - 0.15 and (a[23.0].tint as Color).b > (a[23.0].tint as Color).r
+	var g_dawn: bool = (a[dawn_h].tint as Color).r > (a[dawn_h].tint as Color).b
+	var g_land: bool = (d[12.0].tint as Color).r > (d[12.0].tint as Color).b and (f[12.0].tint as Color).g > (f[12.0].tint as Color).r
+	# The stones: each land's own paint
+	var m_ash = WDress.land_stone("ash", "rock_07", WDress._mesh_of("scan", "rock_07")[0])
+	var m_dunes = WDress.land_stone("dunes", "rock_07", WDress._mesh_of("scan", "rock_07")[0])
+	var m_forest = WDress.land_stone("forest", "namaqualand_boulder_02", WDress._mesh_of("scan", "namaqualand_boulder_02")[0])
+	var painted: bool = m_ash is ShaderMaterial and m_dunes is ShaderMaterial and m_forest is ShaderMaterial and m_ash != m_dunes \
+		and float(m_dunes.get_shader_parameter("band_k")) > 0.0 and float(m_forest.get_shader_parameter("top_k")) > 0.7
+	var mossy := 0
+	for c in get_children():
+		if c is MultiMeshInstance3D and c.material_override == m_forest:
+			mossy += c.multimesh.instance_count
+	# The wind-cut stones
+	var lm: WLandMarks = land_marks
+	var n := lm.stones.size()
+	var in_dunes := true
+	var clear := true
+	for s in lm.stones:
+		var p: Vector3 = s.at
+		in_dunes = in_dunes and terrain.biome_name(p.x, p.z) == "dunes"
+		clear = clear and terrain.road_at(p.x, p.z) <= 0.0 and settlement_at(p, 10.0) == ""
+	var again := WLandMarks.lay(self)
+	var same: bool = again.stones.size() == n and n > 0 and (again.stones[0].at as Vector3).is_equal_approx(lm.stones[0].at)
+	# Solid: a ray across a stone's waist is stopped
+	var s0: Dictionary = lm.stones[0]
+	var mid: Vector3 = s0.at + Vector3(0, float(s0.h) * 0.3, 0)
+	var q := PhysicsRayQueryParameters3D.create(mid + Vector3(float(s0.r) * 3.0 + 2.0, 0, 0), mid)
+	q.collision_mask = 1
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var solid: bool = not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	# A camp built where a stone would stand keeps its ground
+	var fake := {9999: {"pos": (again.stones[0].at as Vector3)}}
+	again.clear_for_pieces(fake)
+	var spared: bool = again.cleared >= 1 and not again.inside(again.stones[0].at + Vector3(0, 1, 0))
+	print("LANDHOURS own_dawn=%s red_dusk=%s green_dawn=%s mist=%s thick=%s g_dusk=%s g_night=%s g_dawn=%s g_land=%s painted=%s mossy=%d stones=%d in_dunes=%s clear=%s same=%s solid=%s spared=%s" % [own_dawn, red_dusk, green_dawn, mist, thick, g_dusk, g_night, g_dawn, g_land, painted, mossy, n, in_dunes, clear, same, solid, spared])
 	get_tree().quit()
