@@ -23,6 +23,12 @@ const LOOKS := {
 	"knight": ["character-keeper.glb", "knight.png", 3.3, "own"],   ## the knight keeps the flamberge it was made with
 	"saltrifle": ["character-skeleton.glb", "saltrifle.png", 3.2, "rifle"],
 	"stranger": ["character-a.glb", "unlit_slate.png", 0.68, "rifle"],
+	"hl_rifle": ["character-a.glb", "unlit_slate.png", 0.68, "rifle"],
+	"hl_pistol": ["character-a.glb", "unlit_slate.png", 0.66, ""],
+	"hl_shot": ["character-a.glb", "unlit_slate.png", 0.7, "rifle"],
+	"hl_knife": ["character-a.glb", "unlit_slate.png", 0.65, "sword"],
+	"hl_spear": ["character-a.glb", "unlit_slate.png", 0.68, "maul"],
+	"hl_bow": ["character-a.glb", "unlit_slate.png", 0.66, ""],
 }
 
 ## Real bodies in place of the Kenney figures (CC-BY 4.0, see CREDITS.md), by the figure they replace:
@@ -120,7 +126,8 @@ var _act_len := 0.0       ## how long its one-off (a swing, a shot) runs, for th
 const FORMS := {"unlit_gun": "ugun", "unlit_blade": "ublade", "unlit_brute": "ubrute", "unlit_mark": "umark", "unlit_flame": "uflame",
 	"hollow": "hhollow", "drowned": "hdrowned", "colossus": "hcolossus",
 	"saltbone": "sbones", "saltrifle": "srifle", "deacon": "udeacon", "warden": "uwarden", "knight": "uknight",
-	"vigil": "uvigil", "wisp": "ewisp", "stranger": "ucoat", "draugr": "ddraugr"}
+	"vigil": "uvigil", "wisp": "ewisp", "stranger": "ucoat", "draugr": "ddraugr",
+	"hl_rifle": "xrifle", "hl_pistol": "xpistol", "hl_shot": "xshot", "hl_knife": "xknife", "hl_spear": "xspear", "hl_bow": "xbow"}
 ## Kin drawn in code with a form of their own
 const VARIANT_FORMS := {"tunnel_unlit": "utunnel"}
 var _anim_dt := 0.0

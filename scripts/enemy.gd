@@ -223,7 +223,7 @@ const KINDS := {
 	"lurker": {"name": "Dune Lurker", "hp": 80.0, "size": 1.0, "speed": 6.0, "bite": 24.0, "radius": 0.5, "body": "cat",
 		"weak": {"shot": 1.4}, "tough": {"bullet": 0.7}, "text": "Swims under the sand and rises at your feet."},
 	# Not lesser forms: men and the dead, with bodies of their own (see FoeBody)
-	"unlit_gun": {"name": "Unlit Gunman", "hp": 60.0, "size": 1.0, "speed": 4.2, "bite": 9.0, "radius": 0.45, "body": "model", "role": "gun", "head_y": 0.62, "plate": 30.0,
+	"unlit_gun": {"name": "Unlit Gunman", "hp": 60.0, "size": 1.0, "speed": 4.2, "bite": 9.0, "radius": 0.45, "body": "model", "role": "gun", "head_y": 0.62, "plate": 30.0, "gun": "carbine",
 		"weak": {"bullet": 1.2, "blade": 1.3}, "tough": {}, "text": "One of those who put out the beacons. Keeps its distance and shoots. Close in, or out-shoot it."},
 	"unlit_blade": {"name": "Unlit Blade", "hp": 85.0, "size": 1.0, "speed": 5.0, "bite": 20.0, "radius": 0.45, "body": "model", "role": "melee", "head_y": 0.65, "plate": 50.0,
 		"weak": {"blast": 1.4}, "tough": {}, "text": "Guards against shots from the front. Strike when it swings, or turn its blade with your own guard."},
@@ -260,11 +260,38 @@ const KINDS := {
 	# The man in the coat: met alone, rarely, by those who roam the open waste at night. He speaks in riddles,
 	# and draws a shotgun on anyone who comes too close. Leave him be, and he goes his way.
 	"stranger": {"name": "The Man in the Coat", "hp": 240.0, "size": 1.0, "speed": 4.6, "bite": 7.0, "radius": 0.45, "body": "model", "role": "gun", "head_y": 0.68,
-		"sight": 24.0, "burst": 1, "aim": 0.55, "mag": 2, "pellets": 7, "keep": 7.0,
+		"sight": 24.0, "burst": 1, "aim": 0.55, "mag": 2, "pellets": 7, "keep": 7.0, "gun": "hand_cannon",
 		"weak": {"blade": 1.2}, "tough": {}, "text": "He walks the waste at night and speaks in riddles. Keep your distance, and he lets you go."},
 	"saltrifle": {"name": "Salt Rifleman", "hp": 45.0, "size": 0.9, "speed": 4.4, "bite": 11.0, "radius": 0.4, "body": "model", "role": "gun", "head_y": 0.62,
 		"weak": {"blade": 1.6, "blast": 1.5, "shot": 1.3}, "tough": {"bullet": 0.6}, "text": "A soldier the salt kept, still holding its rifle. Bullets slip through; use shot."},
+	# The Hearthless (bible, Peoples and factions): folk who could not keep a town's law, out on the road between the
+	# towns. Guns from before the fall, badly kept ("jam": the share of pulls that jam), patched vests of old-world
+	# weave and helmets taken from the dead (FoeArmour: "vest", "helmet", in points of weave). One or two to a band
+	# carry a knife or a spear, hang back, and rush in once the shooters are down (FoeTactics.hold_back).
+	"hl_rifle": {"name": "Hearthless Rifleman", "hp": 65.0, "size": 1.0, "speed": 4.3, "bite": 12.0, "radius": 0.45, "body": "model", "role": "gun", "head_y": 0.62,
+		"gun": "carbine", "burst": 2, "mag": 10, "aim": 0.9, "keep": 24.0, "sight": 55.0, "jam": 0.05, "vest": 60.0, "helmet": 40.0,
+		"weak": {"blade": 1.2}, "tough": {}, "text": "Cast out of a town, and living off the road. A weave vest stops pistol rounds: aim for the belly, the neck or the legs, or use a rifle."},
+	"hl_pistol": {"name": "Hearthless Gunman", "hp": 60.0, "size": 1.0, "speed": 4.6, "bite": 8.0, "radius": 0.45, "body": "model", "role": "gun", "head_y": 0.62,
+		"gun": "pistol", "burst": 3, "mag": 8, "aim": 0.6, "keep": 14.0, "sight": 38.0, "jam": 0.07, "vest": 50.0,
+		"weak": {"blade": 1.2}, "tough": {}, "text": "An old pistol and a patched vest. The vest stops pistol rounds, but not under the arms, and not below the ribs."},
+	"hl_shot": {"name": "Hearthless Shotgunner", "hp": 70.0, "size": 1.05, "speed": 4.4, "bite": 6.0, "radius": 0.47, "body": "model", "role": "gun", "head_y": 0.64,
+		"gun": "shotgun", "pellets": 6, "burst": 1, "mag": 2, "aim": 0.7, "keep": 9.0, "sight": 24.0, "jam": 0.06, "vest": 60.0, "helmet": 40.0,
+		"weak": {"blade": 1.2}, "tough": {}, "text": "Comes close with a sawn-off. A helmet and a vest, but the face is bare. Keep your distance and shoot low."},
+	"hl_bow": {"name": "Hearthless Bowman", "hp": 58.0, "size": 0.95, "speed": 4.5, "bite": 20.0, "radius": 0.43, "body": "model", "role": "gun", "head_y": 0.6,
+		"bow": true, "burst": 1, "mag": 99, "aim": 1.1, "keep": 28.0, "sight": 60.0, "vest": 50.0,
+		"weak": {"blade": 1.2}, "tough": {}, "text": "His gun failed long ago; he carries a bow. It makes no sound: watch for the arrow's arc, and keep moving."},
+	"hl_knife": {"name": "Hearthless Knifeman", "hp": 55.0, "size": 0.95, "speed": 5.8, "bite": 16.0, "radius": 0.42, "body": "model", "role": "melee", "head_y": 0.6,
+		"weak": {"bullet": 1.1}, "tough": {}, "text": "Hangs back while the others shoot. When they are down, he comes at you all at once."},
+	"hl_spear": {"name": "Hearthless Spearman", "hp": 60.0, "size": 1.0, "speed": 5.4, "bite": 18.0, "radius": 0.45, "body": "model", "role": "melee", "head_y": 0.62,
+		"throw": 28.0, "weak": {"bullet": 1.1}, "tough": {}, "text": "Hangs back with his spear, then throws it as he rushes in. Step aside when his arm goes back."},
 }
+
+## The Hearthless kinds (their looks, and their voices, are a person's).
+const HEARTHLESS := ["hl_rifle", "hl_pistol", "hl_shot", "hl_bow", "hl_knife", "hl_spear"]
+
+## Whether it is a person: one of the Unlit or the Hearthless (they cry out, and say where they are hurt, as people).
+func human() -> bool:
+	return kind.begins_with("unlit") or kind.begins_with("hl_")
 ## Its nerves stopped (a brain hit): it dies as it stands and drops limp at once (Limp). Whoever
 ## strikes the killing blow sets it before die(); a puppet is told it with its death (Net.foe_died).
 var cns_drop := false
@@ -410,6 +437,8 @@ var _charge_t := 0.0  ## running down a line
 var _charge_dir := Vector3.ZERO
 var _charge_hit := {}
 var plate := 0.0      ## iron on the body: it soaks shots and cuts until it breaks
+var vest := 0.0       ## a vest of old-world weave over the chest and back (FoeArmour): points left before it gives
+var helmet := 0.0     ## a helmet taken from the dead (FoeArmour): the crown, sides and back of the head
 var _spent := 0.0     ## worn out after a charge or a slam: it stands still and takes more harm
 var _wroth := false   ## past half its life: quicker in all its ways
 var _last := false    ## (a great one with a third loop) under a quarter of its life: its last loop
@@ -445,6 +474,7 @@ var _flee_t := 0.0
 var _mark: Label3D
 var _mark_t := 0.0
 var _flank := 0.0         ## which side it swings out to as it closes
+var _tac: FoeTactics      ## how it fights: cover, flanking, round what is in its way (made when first needed)
 var _head_base := Vector3.ONE
 ## How long each kind gathers itself before it bites. The quick ones barely pause; the heavy ones show it.
 const WINDUP := {"rusher": 0.38, "idol": 0.6, "swarm": 0.2, "mite": 0.18, "elite": 0.55, "spider": 0.3,
@@ -573,6 +603,8 @@ func _ready() -> void:
 			_home = global_position
 			_wander = global_position
 		plate = float(spec.get("plate", 0.0))
+		vest = float(spec.get("vest", 0.0))
+		helmet = float(spec.get("helmet", 0.0))
 		# The knight's and the breaker's own armour is their plate: it soaks the same, with nothing drawn over it
 		if plate > 0.0 and not kind in ["knight", "unlit_brute"]:
 			_fb.wear_plate(false)
@@ -1264,6 +1296,7 @@ func walks() -> bool:
 var _buried := 0.0       ## a lurker under the sand: 1 hidden, 0 risen
 var _fb: FoeBody         ## the body of a foe that is not a lesser form
 var _ammo := 9           ## a gunman's rounds before it must reload
+static var jams := 0     ## (for the tests) pulls that jammed
 var _aim := 0.0          ## a gunman drawing a bead: seconds left before it fires
 var _burst := 0          ## shots left in the burst
 var _guard := false      ## an Unlit Blade with its blade up: shots from the front are turned
@@ -2661,7 +2694,8 @@ const PAIN_CRY := {"rusher": "pain_beast", "howler": "pain_beast", "lurker": "pa
 	"spitter": "pain_beast", "serpent": "pain_beast", "lampeater": "pain_beast", "idol": "pain_brute",
 	"brute": "pain_brute", "colossus": "pain_brute", "warden": "pain_brute", "stranger": "pain_brute",
 	"unlit_brute": "pain_human",
-	"unlit_gun": "pain_human", "unlit_blade": "pain_human", "unlit_mark": "pain_human", "unlit_flame": "pain_human"}
+	"unlit_gun": "pain_human", "unlit_blade": "pain_human", "unlit_mark": "pain_human", "unlit_flame": "pain_human",
+	"hl_bow": "pain_human", "hl_rifle": "pain_human", "hl_pistol": "pain_human", "hl_shot": "pain_human", "hl_knife": "pain_human", "hl_spear": "pain_human"}
 var _pain_at := 0   ## when it may cry out again (ms)
 static var pains_heard := 0   ## (for the check)
 
@@ -2676,7 +2710,7 @@ func _pain(amount: float) -> void:
 
 ## The breath behind a blow or a grab: the Unlit's stifled, the Hollowed's a groan, the rest a growl.
 func _effort(vol: float) -> void:
-	if kind.begins_with("unlit"):
+	if human():
 		_cry("pain_human", vol, true)
 	elif kind in ["hollow", "drowned", "colossus"]:
 		_cry("troll", vol)
@@ -2736,6 +2770,18 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		_plate_dir = from_dir
 		amount = _on_plate(amount)
 		plated = plate > 0.0
+	elif (vest > 0.0 or helmet > 0.0) and harm_kind in FoeArmour.COVERS:
+		# Weave: only where a vest or a helmet really covers (FoeArmour), and pistol rounds stop in it
+		var part := FoeArmour.meets(self, ways, from_dir, harm_head)
+		FoeArmour.last_where = part if part != "" else "open"
+		if part != "":
+			var got: Array = FoeArmour.soak(self, part, amount)
+			amount = float(got[0])
+			if got[1]:
+				plated = true
+				cns_drop = false   # (a round stopped in a helmet reaches no brain)
+				level.sfx("gs_hit_armour_s" if harm_kind in ["bullet", "shot"] else "hit_metal", -10, global_position + Vector3(0, 0.5, 0), 0.7)
+				_stagger = maxf(_stagger, 0.25 if part == "vest" else 0.5)   # it knocks the wind out of them, or rings the head
 	if full and not plated and amount > 0.5:
 		bleed(from_dir, amount)
 	if puppet:
@@ -2773,6 +2819,8 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		torn = _inside(ways, amount, full and not plated)
 		_mark_wounds(ways, full and not plated)
 	hp -= torn
+	if _tac:
+		_tac.struck(torn / maxf(max_hp, 1.0))
 	if boss == "" and body and body.dead:
 		hp = 0.0
 	_flash = 1.0 if full else 0.3
@@ -2888,7 +2936,7 @@ var _wsnd: WoundSounds
 
 func _wound_sounds() -> WoundSounds:
 	if _wsnd == null:
-		_wsnd = WoundSounds.new(self, level, Anatomy.plan_of(kind), float(spec.get("size", 1.0)), kind.begins_with("unlit"))
+		_wsnd = WoundSounds.new(self, level, Anatomy.plan_of(kind), float(spec.get("size", 1.0)), human())
 	return _wsnd
 
 
@@ -3471,6 +3519,7 @@ const LAST_CRY := {"rusher": "death_shriek", "howler": "death_shriek", "spitter"
 	"spider": "spider_hiss", "swarm": "critter", "mite": "critter", "lurker": "screech", "elite": "roar",
 	"brute": "troll", "unlit_brute": "unlit_death", "colossus": "troll", "lampeater": "growl", "unseen": "unseen_scream",
 	"unlit_gun": "unlit_death", "unlit_blade": "unlit_death", "unlit_mark": "unlit_death", "unlit_flame": "unlit_death", "saltrifle": "growl",
+	"hl_bow": "unlit_death", "hl_rifle": "unlit_death", "hl_pistol": "unlit_death", "hl_shot": "unlit_death", "hl_knife": "unlit_death", "hl_spear": "unlit_death",
 	"knight": "troll", "warden": "troll", "stranger": "growl",
 	"hollow": "hollow_death", "saltbone": "whispers", "drowned": "hollow_death", "deacon": "whispers", "vigil": "whispers"}
 ## The last cries heard, by sound (for the check).
@@ -4851,6 +4900,7 @@ class Bolt extends Area3D:
 	var level: Level
 	var life := 4.0
 	const BILE_FALL := 7.0   ## a lobbed gob of bile falls this fast (m/s each second)
+	const SPEAR_FALL := 9.81 ## a thrown spear falls as anything thrown does
 	const TAR_HOLD := 3.0    ## seconds a gob of tar holds the feet
 	var look := ""   ## "" a spat bolt; "round" a gunman's round: a quick bright streak you can step out of
 	static var _round_mesh: CapsuleMesh
@@ -4883,6 +4933,60 @@ class Bolt extends Area3D:
 			add_child(rm)
 			if velocity.length() > 0.1:
 				look_at_from_position(position, position + velocity, Vector3.UP if absf(velocity.normalized().y) < 0.99 else Vector3.RIGHT)
+			body_entered.connect(_hit)
+			return
+		if look == "arrow":
+			# A Hearthless arrow: a thin shaft, grey feathers at its end, falling as it flies
+			var ash := MeshInstance3D.new()
+			var acy := CylinderMesh.new()
+			acy.top_radius = 0.006
+			acy.bottom_radius = 0.006
+			acy.height = 0.75
+			acy.radial_segments = 5
+			ash.mesh = acy
+			var am := StandardMaterial3D.new()
+			am.albedo_color = Color(0.5, 0.42, 0.32)
+			ash.material_override = am
+			ash.rotation.x = PI * 0.5
+			add_child(ash)
+			var fl := MeshInstance3D.new()
+			var fq := BoxMesh.new()
+			fq.size = Vector3(0.05, 0.002, 0.12)
+			fl.mesh = fq
+			var fm := StandardMaterial3D.new()
+			fm.albedo_color = Color(0.7, 0.7, 0.68)
+			fl.material_override = fm
+			fl.position.z = 0.3
+			add_child(fl)
+			body_entered.connect(_hit)
+			return
+		if look == "spear":
+			# A Hearthless spear, thrown: an ash shaft with an iron head, turned along its flight as it falls
+			var sh := MeshInstance3D.new()
+			var cy := CylinderMesh.new()
+			cy.top_radius = 0.018
+			cy.bottom_radius = 0.022
+			cy.height = 1.7
+			sh.mesh = cy
+			var wood := StandardMaterial3D.new()
+			wood.albedo_color = Color(0.42, 0.33, 0.24)
+			sh.material_override = wood
+			sh.rotation.x = PI * 0.5
+			add_child(sh)
+			var tip := MeshInstance3D.new()
+			var cn := CylinderMesh.new()
+			cn.top_radius = 0.0
+			cn.bottom_radius = 0.035
+			cn.height = 0.22
+			tip.mesh = cn
+			var iron := StandardMaterial3D.new()
+			iron.albedo_color = Color(0.45, 0.44, 0.42)
+			iron.metallic = 0.7
+			iron.roughness = 0.45
+			tip.material_override = iron
+			tip.rotation.x = -PI * 0.5
+			tip.position.z = -0.95
+			add_child(tip)
 			body_entered.connect(_hit)
 			return
 		if look in ["tar", "bile"]:
@@ -4935,6 +5039,10 @@ class Bolt extends Area3D:
 	func _physics_process(delta: float) -> void:
 		if look == "bile":
 			velocity.y -= BILE_FALL * delta * level.enemy_time
+		elif look == "spear" or look == "arrow":
+			velocity.y -= SPEAR_FALL * delta * level.enemy_time
+			if velocity.length() > 0.1:
+				look_at(global_position + velocity, Vector3.UP if absf(velocity.normalized().y) < 0.99 else Vector3.RIGHT)
 		global_position += velocity * delta * level.enemy_time
 		life -= delta * level.enemy_time
 		if life <= 0.0:
@@ -4945,7 +5053,7 @@ class Bolt extends Area3D:
 		if b is Player and (b as Player).dodge_t > 0.0:
 			return
 		if b is Player and not level.sheltered(b.global_position):
-			level.damage_player(damage * level.foe_harm(), global_position - velocity.normalized() * 2.0, "fire" if look in ["tar", "bile"] else "shot")
+			level.damage_player(damage * level.foe_harm(), global_position - velocity.normalized() * 2.0, "fire" if look in ["tar", "bile"] else ("blade" if look in ["spear", "arrow"] else "shot"))
 			if look == "tar" and b == level.player:
 				(b as Player).tar_t = TAR_HOLD
 				if level.hud:
@@ -5176,7 +5284,7 @@ func _think(delta: float, p: Node3D, fd: float, speed: float):
 	if mind == "hunt" and fd < 5.0:
 		_lost_t = 0.0   # close enough to hear its breathing
 	# Badly hurt, an Unlit breaks off and runs, once, then comes back at you
-	if mind == "hunt" and not _fled and kind.begins_with("unlit") and hp < max_hp * 0.3:
+	if mind == "hunt" and not _fled and human() and hp < max_hp * 0.3:
 		_fled = true
 		mind = "flee"
 		_flee_t = 5.0
@@ -5210,6 +5318,13 @@ func _think(delta: float, p: Node3D, fd: float, speed: float):
 			rotation.y += delta * 1.2
 			return Vector3.ZERO
 		_:
+			if has_meta("ambush"):
+				# Lying in wait (a Hearthless at a ford, or at a bend in the road): still until it sees you, or is hit
+				return Vector3.ZERO
+			if has_meta("roam"):
+				# A roaming band: all go the band's way across the land at a walk, each a step off the line
+				var way: Vector3 = get_meta("roam")
+				return (way + way.cross(Vector3.UP) * sin(_t * 0.3 + _flank) * 0.25).normalized() * speed * 0.32
 			var to := _wander - global_position
 			to.y = 0.0
 			if to.length() < 1.0:
@@ -5293,31 +5408,32 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 	elif not frozen:
 		match role:
 			"gun":
+				# Keeps its range, takes cover when pressed or loading, leans out to shoot (FoeTactics)
 				var keep := 30.0 if hurt_bad else float(spec.get("keep", 18.0))
 				var side := fdir.cross(Vector3.UP) * _strafe
-				if fd > keep + 6.0:
-					want = fdir * speed
-				elif fd < keep - 6.0:
-					want = -fdir * speed * 0.9 + side * 1.5
-				else:
-					want = side * speed * 0.6
+				want = FoeTactics.of(self).gun_want(self, p, fd, fdir, speed, keep, side, delta)
 				if randf() < delta * 0.3:
 					_strafe = -_strafe
 			"float":
 				want = fdir * speed
 				want.y = (p.global_position.y + 1.2 - global_position.y) * 1.5 + sin(_t * 1.7) * 0.6
 			_:
-				# Close from its own side: a ring about the prey, each foe to its own place on it
-				var slot := p.global_position + Vector3(cos(_flank), 0, sin(_flank)) * (1.6 if fd < 6.0 else 5.0)
-				var to_slot := slot - global_position
-				to_slot.y = 0.0
-				want = (fdir if fd > 12.0 else to_slot.normalized()) * speed * (1.0 if fd > 3.0 else 0.6)
+				# Close from its own side: behind and beside its prey, each foe to its own place about it, jinking
+				# from a gun held on it; a knifeman of a band keeps back until the band's guns are down (FoeTactics)
+				var tac := FoeTactics.of(self)
+				var held = tac.hold_back(self, p, fd, fdir, speed, delta) if has_meta("band") else null
+				if held != null:
+					want = held
+				else:
+					want = tac.close_want(self, p, fd, fdir, speed, _flank / PI, delta, kind in HEAVY_MOVERS or kind == "unlit_blade")
 				if fd < 1.2 + spec.radius:
 					want = Vector3.ZERO
 				# An Unlit Blade raises its guard against a gun pointed at it
 				if kind == "unlit_blade":
 					var aim_at: bool = p == level.player and fd > 3.5 and fd < 18.0 and (-level.player.cam.global_transform.basis.z).dot(-fdir) > 0.93
 					_guard = aim_at and _wind <= 0.0
+		if role != "float":
+			want = FoeTactics.of(self).go_round(self, want, delta)   # round a wall, a wreck, a house: not up it
 		if role == "float":
 			velocity = velocity.lerp(want, minf(1.0, delta * 3.0))
 		elif is_on_floor():
@@ -5374,8 +5490,90 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 	if role == "gun":
 		_gun_tick(delta, p, dist)
 		return
+	if spec.has("throw") and _throw_tick(delta, p, dist):
+		return
 	var reach: float = 1.3 + spec.radius
 	_foe_strike(delta, p, dist, dir, reach)
+
+
+## A bowman looses an arrow: no report (nothing for the ears, nothing for the foes to hear), a thrum heard close by,
+## and the arrow flies in an arc that can be seen, led a little ahead of a running mark.
+const ARROW_SPEED := 46.0
+static var arrows_loosed := 0   ## (for the tests)
+
+func _loose_arrow(p: Node3D, from: Vector3, at: Vector3) -> void:
+	arrows_loosed += 1
+	if p is CharacterBody3D:
+		at += Vector3(p.velocity.x, 0, p.velocity.z) * from.distance_to(at) / ARROW_SPEED * 0.5
+	var flat := Vector3(at.x - from.x, 0, at.z - from.z)
+	var t := maxf(flat.length() / ARROW_SPEED, 0.1)
+	var v := flat / t
+	v.y = (at.y - from.y + 0.5 * Bolt.SPEAR_FALL * t * t) / t
+	level.sfx("whoosh", -14, from, 1.6)
+	var b := Bolt.new()
+	b.level = level
+	b.look = "arrow"
+	b.damage = float(spec.bite)
+	b.life = 4.0
+	b.velocity = v
+	level.add_child(b)
+	b.global_position = from
+	if Net.online:
+		Net.bolt(from, b.velocity, b.damage, "arrow")
+
+
+## A spearman throws his spear once, as he rushes in: his arm goes back (the warning), then it flies in an arc. A
+## spearman of a band holds it while the band's guns still stand (FoeTactics.hold_back).
+const THROW_NEAR := 4.5
+const THROW_FAR := 17.0
+const THROW_SPEED := 21.0
+var _thrown := false
+var _throw_wind := 0.0
+static var spears_thrown := 0   ## (for the tests)
+
+func _throw_tick(delta: float, p: Node3D, dist: float) -> bool:
+	if _throw_wind > 0.0:
+		_throw_wind -= delta
+		if _throw_wind <= 0.0:
+			_throw_spear(p)
+		return true
+	if _thrown or _attack_cd > 0.0 or _wind > 0.0 or (has_meta("band") and not has_meta("rushing")):
+		return false
+	if dist < THROW_NEAR or dist > THROW_FAR or not _can_see(p.global_position + Vector3(0, 1.2, 0)):
+		return false
+	_throw_wind = 0.65 / sqrt(Game.difficulty_scale("speed"))
+	_fb.act("attack-melee-right", 0.5)
+	level.sfx("swing", -8, global_position, 0.7)
+	_effort(-4)
+	return true
+
+
+func _throw_spear(p: Node3D) -> void:
+	if not is_instance_valid(p) or not _alive:
+		return
+	_thrown = true
+	_attack_cd = 1.2
+	spears_thrown += 1
+	var from := global_position + Vector3(0, 0.9, 0)
+	var at := p.global_position + Vector3(0, 1.1 - _low(p), 0)
+	if p is CharacterBody3D:
+		at += Vector3(p.velocity.x, 0, p.velocity.z) * from.distance_to(at) / THROW_SPEED * 0.6   # it leads a running mark
+	var flat := Vector3(at.x - from.x, 0, at.z - from.z)
+	var t := maxf(flat.length() / THROW_SPEED, 0.15)
+	var v := flat / t
+	v.y = (at.y - from.y + 0.5 * Bolt.SPEAR_FALL * t * t) / t
+	v = v.rotated(Vector3.UP, randf_range(-0.04, 0.04))
+	level.sfx("whoosh", -4, from, 0.8)
+	var b := Bolt.new()
+	b.level = level
+	b.look = "spear"
+	b.damage = float(spec.get("throw", 25.0))
+	b.life = 3.0
+	b.velocity = v
+	level.add_child(b)
+	b.global_position = from
+	if Net.online:
+		Net.bolt(from, b.velocity, b.damage, "spear")
 
 
 ## A melee foe's blow: it raises its arm (the warning), and strikes if you are still in reach. A
@@ -5452,7 +5650,7 @@ func _land_strike(p: Node3D, dist: float, dir: Vector3, reach: float) -> void:
 		if _perfect_guard(p):
 			_parried(dir, p)
 		else:
-			level.sfx("chop" if kind.begins_with("unlit") or kind in ["warden", "knight"] else "bite", -3, global_position)
+			level.sfx("chop" if human() or kind in ["warden", "knight"] else "bite", -3, global_position)
 			level.hurt_target(p, spec.bite * FoeTraits.bite_mult(self), global_position)
 			_afflict(p)
 			FoeTraits.on_bite(self, p)
@@ -5536,6 +5734,15 @@ func _gun_tick(delta: float, p: Node3D, dist: float) -> void:
 		if _attack_cd <= 0.0:
 			_attack_cd = 0.16
 			_burst -= 1
+			if randf() < float(spec.get("jam", 0.0)):
+				# A gun badly kept: it clicks, and it is cleared before it fires again
+				_burst = 0
+				_attack_cd = randf_range(1.6, 2.4)
+				level.sfx("gaunt_click", -4, global_position, 1.5)
+				level.sfx("pump_rack", -10, global_position, 1.2)
+				FoeTactics.of(self).reloading(_attack_cd)
+				jams += 1
+				return
 			_ammo -= 1
 			_shoot_at(p, dist)
 			if _ammo <= 0:
@@ -5543,12 +5750,16 @@ func _gun_tick(delta: float, p: Node3D, dist: float) -> void:
 				_burst = 0
 				_attack_cd = 2.6
 				level.sfx("pump", -6, global_position, 0.9)
+				FoeTactics.of(self).reloading(2.6)
 			elif _burst == 0:
 				_attack_cd = randf_range(1.4, 2.4)
 		return
 	if _attack_cd <= 0.0 and dist < float(spec.get("sight", 45.0)) and _can_see(p.global_position + Vector3(0, 1.3 - _low(p), 0)):
 		_aim = float(spec.get("aim", 0.75))
-		level.shared("_w_glint", [net_id])
+		if spec.get("bow", false):
+			level.sfx("swing", -16, global_position, 0.45)   # (a bow throws no glint: only the creak of the draw, near)
+		else:
+			level.shared("_w_glint", [net_id])
 
 
 func _shoot_at(p: Node3D, dist: float) -> void:
@@ -5564,10 +5775,13 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 	at += Vector3(randf_range(-spread, spread), randf_range(-spread * 0.6, spread * 0.6), randf_range(-spread, spread))
 	if Vector2(velocity.x, velocity.z).length() < 0.4:
 		_fb.act("holding-both-shoot")   # (on the move it fires from the hip, its legs still walking)
+	if spec.get("bow", false):
+		_loose_arrow(p, from, at)
+		return
 	var pellets := int(spec.get("pellets", 1))
 	if pellets > 1:
 		# A shotgun: a spray of shot, hard close up and thin far off
-		level.foe_shot("shotgun", from)
+		level.foe_shot(str(spec.get("gun", "shotgun")), from)
 		var aim_at := p.global_position + Vector3(0, 1.1 - _low(p), 0)
 		for i in pellets:
 			var sp := aim_at + Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)) * (0.15 + dist * 0.06)
@@ -5584,7 +5798,7 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 		return
 	# A marksman's heavy single round, or a gunman's rifle
 	var marks := aimed < 0.8
-	level.foe_shot("sniper" if marks else "lmg", from)
+	level.foe_shot(str(spec.get("gun", "sniper" if marks else "lmg")), from)
 	var speed := 40.0 / clampf(aimed, 0.5, 1.2)
 	var b := Bolt.new()
 	b.level = level

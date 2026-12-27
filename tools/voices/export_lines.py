@@ -8,6 +8,7 @@ Sources (all in this repo, read fresh every run):
   docs/bible/13-voices-and-barks.md  the shared barks by role, hour, weather and so on
   world/places.gd                 the talk window's lines (greet, about, rumours) of the named people
   docs/bible/16-road-lines.md     the wounded (section 12): the bandits' and the Unlit's voices and what they cry
+  docs/bible/13c-wound-lines.md   the wounded: each person's own lines, two for each kind of wound
   world/quests.gd                 the quest dialogue: the beacon road and the stories
 
 Run it again whenever any of those change; the renderer only renders what is new or changed.
@@ -95,7 +96,7 @@ STYLE = {
     "unlit witness": "soft, anxious, almost a whisper",
 }
 WOUND_CHAPTER = "20. The wounded"
-WOUND_SHARE = 3   # how many lines of each kind of wound one townsperson's voice reads (of five to eight)
+WOUND_SHARE = 3   # how many shared lines of each kind of wound a townsperson's voice may be dealt one from
 CALM_AFTER = {"A raid at the wall", "A shot inside the walls"}   # "(after, …)" in these is said once it is over
 
 
@@ -326,21 +327,67 @@ def read_wounded():
             continue
         p = parse_line(ln)
         if p and p[0]:
-            who = "road.unlit_" if p[0][0].startswith("unlit") else "road.bandit_"
-            for vid in voices:
-                if vid.startswith(who):
-                    lines.append({"voice": vid, "text": p[1], "tags": p[0], "src": f"16:{n}"})
-    return voices, lines
+            lines.append({"text": p[1], "tags": p[0], "src": f"16:{n}"})
+    # Each line is dealt to one voice of its band, so no two bandits say the same thing
+    dealt, turn = [], {}
+    for l in lines:
+        band = "road.unlit_" if l["tags"][0].startswith("unlit") else "road.bandit_"
+        mine = [vid for vid in voices if vid.startswith(band)]
+        if mine:
+            i = turn.get(band, 0)
+            turn[band] = i + 1
+            dealt.append({"voice": mine[i % len(mine)], **l})
+    return voices, dealt
 
 
-def wound_share(vid: str, lines: list[dict]) -> list[dict]:
-    """WOUND_SHARE lines of each kind for one voice: always the same ones, and not the same as its neighbour's."""
+def read_own_wounds(voices: dict) -> list[dict]:
+    """Wound lines (13c): what each person says when hurt that nobody else says, under the voice's name."""
+    out, vid = [], ""
+    by_name = {v["name"]: v["id"] for v in voices.values() if v["kind"] in ("crowd", "wounded")}
+    said: dict[str, int] = {}
+    src = ROOT / "docs/bible/13c-wound-lines.md"
+    for n, ln in enumerate(src.read_text(encoding="utf-8").splitlines(), 1):
+        m = re.match(r"^\*\*(.+)\*\*$", ln.strip())
+        if m:
+            if m.group(1) not in by_name:
+                sys.exit(f"13c:{n}: no voice is called {m.group(1)}")
+            vid = by_name[m.group(1)]
+            continue
+        p = parse_line(ln)
+        if p and p[0] and vid:
+            if p[1] in said:
+                sys.exit(f"13c:{n}: line {said[p[1]]} already says “{p[1]}”")
+            said[p[1]] = n
+            out.append({"voice": vid, "text": p[1], "tags": p[0], "src": f"13c:{n}"})
+    return out
+
+
+def wound_share(vids: list[str], lines: list[dict]) -> list[dict]:
+    """The shared lines of the wounded, dealt out to one town's voices: at most one of each kind for a voice, and
+    never the same one for two of them. A voice only gets a line from the WOUND_SHARE it was first given on
+    26 December, which it may already have recorded."""
     kinds: dict[str, list[dict]] = {}
     for l in lines:
         kinds.setdefault(l["tags"][0], []).append(l)
     out = []
     for ls in kinds.values():
-        out += sorted(ls, key=lambda l: clip_id(vid, l["text"]))[:WOUND_SHARE]
+        wants = {vid: sorted(ls, key=lambda l: clip_id(vid, l["text"]))[:WOUND_SHARE] for vid in vids}
+        holder: dict[str, str] = {}
+
+        def deal(vid: str, tried: set) -> bool:
+            for l in wants[vid]:
+                if l["text"] in tried:
+                    continue
+                tried.add(l["text"])
+                if l["text"] not in holder or deal(holder[l["text"]], tried):
+                    holder[l["text"]] = vid
+                    return True
+            return False
+
+        for vid in vids:
+            deal(vid, set())
+        out += [{**{k: l[k] for k in ("text", "tags", "src")}, "voice": holder[l["text"]]}
+                for l in ls if l["text"] in holder]
     return out
 
 
@@ -733,15 +780,21 @@ def main() -> int:
     barks = [l for l in barks if l["chapter"] != WOUND_CHAPTER]
     shared = [l for l in lines if "pool" in l]
     lines = [l for l in lines if "voice" in l]
+    # The wounded: each person's own lines, and the shared ones dealt out town by town (children are never hurt)
+    lines += read_own_wounds(voices)
+    grown: dict[str, list[str]] = {}
+    for v in voices.values():
+        if v["kind"] == "crowd" and crowd_role(v) != "child" and \
+                not re.match(r"\s*\d+-year-old (boy|girl)", v["description"]):
+            grown.setdefault(v["town"], []).append(v["id"])
+    for vids in grown.values():
+        lines += wound_share(vids, hurt)
     for v in voices.values():
         if v["kind"] != "crowd":
             continue
         items = [i.strip().lower() for i in ",".join(v["says"]).split(",") if i.strip()]
         roles = {i[5:].strip() for i in items if i.startswith("role ")}
         pools = [i for i in items if not i.startswith("role ") and i != "any"]
-        if not re.match(r"\s*\d+-year-old (boy|girl)", v["description"]) and crowd_role(v) != "child":
-            for l in wound_share(v["id"], hurt):   # (children are never hurt)
-                lines.append({**{k: l[k] for k in ("text", "tags", "src")}, "voice": v["id"]})
         for l in shared:
             if l["pool"] == f"town:{v['town']}" and pools:
                 lines.append({**{k: l[k] for k in ("text", "tags", "src")}, "voice": v["id"]})

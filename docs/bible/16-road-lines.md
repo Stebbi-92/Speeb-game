@@ -349,7 +349,7 @@ Approved by Stefan on Dec 24, 2026. A town's "Finding <name>" work sends the pil
 
 ## 12. The wounded
 
-Tone approved by Stefan on 26 December, with more lines asked for. Said by raiders and the Hearthless when a shot tells, and by the Unlit in their own way. Never by forms. They are recorded with fear and pain in the voice: these are frightened people, whatever they came for.
+Tone approved by Stefan on 26 December, with more lines asked for. Said by raiders and the Hearthless when a shot tells, and by the Unlit in their own way. Never by forms. They are recorded with fear and pain in the voice: these are frightened people, whatever they came for. Each line below is given to one bandit or one Unlit, and each of them has more of their own (Wound lines tab).
 
 ### Voices
 

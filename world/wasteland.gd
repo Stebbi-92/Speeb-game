@@ -9634,6 +9634,7 @@ func _day_watch() -> void:
 	else:
 		breather = maxf(0.0, breather - 6.0)
 	_road_tick(6.0)
+	WHearthless.tick(self, 6.0)
 	if ruin_events:
 		ruin_events.host_tick(6.0)
 	_roam_t -= 6.0
@@ -12575,6 +12576,11 @@ func _road_event(at: Vector3, seen_from: Vector3) -> void:
 		kind = "attack"
 	else:
 		kind = "unlit"
+	# Some of the forms crossing and the caravans set upon are the Hearthless instead (WHearthless)
+	if kind in ["pack", "attack"] and rr.randf() < WHearthless.ROAD_SHARE:
+		kind = WHearthless.meet(self, at, seen_from, rr)
+		shared("_w_road_sign", [at, kind, Vector2(seen_from.x, seen_from.z)])
+		return
 	match kind:
 		"camp":
 			drop_for_each(at + Vector3(1.5, 0, 0), func(): return Items.roll("camp", 3, rr))
@@ -12654,9 +12660,9 @@ func _w_road_sign(at: Vector3, kind: String, from: Vector2) -> void:
 		"cairn":
 			for k in 5:
 				_add(n, box(Vector3.ZERO, Vector3(1.0 - k * 0.15, 0.5, 0.9 - k * 0.12), _m.stone, k == 0, Vector3(0, k * 0.7, 0)), Vector3(1.6, 0.25 + k * 0.45, 0))
-		"pack":
+		"pack", "hl_lone", "hl_wait", "hl_band":
 			smoke.emitting = false
-	if kind != "pack":
+	if kind != "pack" and not kind.begins_with("hl_"):
 		var tw := n.create_tween()
 		tw.tween_interval(240.0)
 		tw.tween_callback(n.queue_free)
@@ -12671,6 +12677,9 @@ func _w_road_sign(at: Vector3, kind: String, from: Vector2) -> void:
 			"attack": "Shouting to the %s, then silence. Smoke rises.",
 			"cairn": "A cairn of stones to the %s. Something is buried there.",
 			"unlit": "Masks by a fire to the %s. The Unlit are camped there.",
+			"hl_lone": "Someone stands by the road to the %s, and does not wave.",
+			"hl_wait": "Fresh tracks leave the road to the %s, and do not come back.",
+			"hl_band": "Grey figures cross the land to the %s, guns on their backs.",
 		}[kind] % dir)
 
 

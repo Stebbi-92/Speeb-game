@@ -521,7 +521,12 @@ func take(amount: float, by: int, ways: Array = [], pierce := 1.0) -> void:
 	if spec.has("bite"):
 		_rage = 8.0
 	else:
+		if _flee <= 0.0 and w:
+			var shooter: Node3D = w.nearest_target(global_position)
+			if shooter:
+				_call_herd(shooter.global_position)   # the shot sends its herd running too
 		_flee = 8.0
+		_away_from = Vector3.INF
 	if hp <= 0.0:
 		w.beast_died(self, by)
 
@@ -853,28 +858,79 @@ static func _low(p: Node) -> bool:
 	return c != null and float(c) > 0.5
 
 
+## How a beast goes about it, by its nature (the overhaul's "beasts hunt or flee by nature"):
+##   - one that hunts (a lynx, a dune cat, a wolf: "hunt") creeps in at a walk once it has you in reach of a
+##     spring, springs, and after a bite breaks off and circles before it comes again; badly hurt, it runs;
+##   - a tusker stands its ground and runs down what wounds it, as ever;
+##   - one that is hunted runs from you, and its herd runs with it; the small ones jink as they go;
+##   - and all of them go round what stands in their way when they run (WSteer: a look ahead a few times a second).
+const STALK_K := 2.2      ## a hunter creeps in from this many times its spring's reach
+const CIRCLE_FOR := [0.8, 1.7]   ## seconds a hunter keeps off after it bites
+const HERD_CALL := 18.0   ## a beast that bolts sets those of its kind this near running with it
+const STEER_EVERY := 0.3
+var _back_off := 0.0
+var _away_from := Vector3.INF   ## where the herd's fright came from
+var _zig_t := 0.0
+var _zig := 1.0
+var _steer_t := 0.0
+var _steer := Vector3.ZERO
+var stalking := false     ## (for the tests, and the pilgrim's ear: it makes no sound as it creeps)
+
+
 func _think(delta: float) -> float:
 	_flee -= delta
 	_rage -= delta
 	_bite_cd -= delta
+	_back_off -= delta
 	var p: Node3D = w.nearest_target(global_position)
 	var want := Vector3.ZERO
 	var speed: float = float(spec.speed) * _pace_k
+	stalking = false
 	if p:
 		var to := p.global_position - global_position
 		to.y = 0
 		var d := to.length()
-		if spec.has("bite") and (_rage > 0.0 or d < float(spec.get("hunt", 5.0))):
-			# A tusker stands its ground, and runs down what wounds it
-			want = to.normalized() * speed * 1.2
+		var tn := to / maxf(d, 0.01)
+		var hunter := spec.has("hunt")
+		var reach := float(spec.get("hunt", 5.0))
+		if hunter and hp < float(spec.hp) * 0.3:
+			# Badly hurt, a hunter gives up the hunt and runs
+			want = -tn * speed
+			_rage = 0.0
+		elif spec.has("bite") and _back_off > 0.0:
+			# It has bitten: it breaks off and circles out of reach, then comes again
+			want = (-tn * 0.55 + tn.cross(Vector3.UP) * _zig).normalized() * speed * 0.75
+		elif spec.has("bite") and (_rage > 0.0 or d < reach):
+			# A tusker stands its ground, and runs down what wounds it; a hunter springs
+			want = tn * speed * 1.2
 			if d < 1.6 * spec.size + 0.4 and _bite_cd <= 0.0:
 				_bite_cd = 1.4
 				_bite_t = 0.6
 				w.hurt_target(p, float(spec.bite), global_position, "bite")
+				if hunter:
+					_back_off = randf_range(CIRCLE_FOR[0], CIRCLE_FOR[1])
+					_zig = 1.0 if randf() < 0.5 else -1.0
+		elif hunter and d < reach * STALK_K:
+			# It has seen you: it creeps in, low and slow, until it is near enough to spring
+			want = tn * float(spec.walk) * 1.4
+			stalking = true
 		elif float(spec.flee) > 0.0 and (d < (float(spec.wary) if spec.has("wary") and _low(p) else float(spec.flee)) or _flee > 0.0):
-			want = -to.normalized() * speed
+			var from: Vector3 = _away_from if _flee > 0.0 and _away_from != Vector3.INF else p.global_position
+			var off := global_position - from
+			off.y = 0.0
+			var away := off.normalized() if off.length() > 0.1 else -tn
+			if float(spec.size) < 0.6:
+				# The small ones jink as they run
+				_zig_t -= delta
+				if _zig_t <= 0.0:
+					_zig_t = randf_range(0.35, 0.8)
+					_zig = -_zig
+				away = (away + away.cross(Vector3.UP) * _zig * 0.6).normalized()
+			want = away * speed
 			if _flee <= 0.0:
 				_flee = 3.0
+				_away_from = p.global_position
+				_call_herd(p.global_position)
 	if want == Vector3.ZERO and is_instance_valid(mother) and mother.is_alive():
 		# A kid trots after its mother when she strays more than a few steps
 		var tm := mother.global_position - global_position
@@ -887,6 +943,7 @@ func _think(delta: float) -> float:
 			_wander_t = randf_range(2.0, 6.0)
 			_wander = Vector3.ZERO if randf() < 0.4 else Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * float(spec.walk)
 		want = _wander
+	want = _go_round(want, delta)
 	velocity.x = lerpf(velocity.x, want.x, minf(1.0, delta * 6.0))
 	velocity.z = lerpf(velocity.z, want.z, minf(1.0, delta * 6.0))
 	if not is_on_floor():
@@ -905,3 +962,35 @@ func _think(delta: float) -> float:
 		move_and_slide()
 	velocity /= _lod_k
 	return flat.length()
+
+
+## Its herd bolts with it: those of its own kind (or its kind's like) near it run from the same fright.
+func _call_herd(from: Vector3) -> void:
+	var mine: String = str(spec.get("like", kind))
+	for b in w.beasts.values():
+		if b == self or not is_instance_valid(b) or not b.is_alive() or b.spec.has("bite"):
+			continue
+		if str(b.spec.get("like", b.kind)) != mine and not (b.kind == "kid" and mine == "goat"):
+			continue
+		if b.global_position.distance_to(global_position) < HERD_CALL and b._flee <= 0.0:
+			b._flee = 3.0
+			b._away_from = from
+
+
+## Round what stands ahead when it moves quickly (a wall, a wreck, a rock): the clear heading nearest the one
+## it wants, found a few times a second and kept between looks (WSteer).
+func _go_round(want: Vector3, delta: float) -> Vector3:
+	var sp := Vector2(want.x, want.z).length()
+	if sp < float(spec.walk) * 1.5 or w == null or w.get("terrain") == null:
+		_steer = Vector3.ZERO
+		return want
+	_steer_t -= delta
+	if _steer_t <= 0.0:
+		_steer_t = STEER_EVERY
+		var skip := [get_rid()]
+		_steer = Vector3.ZERO
+		if not WSteer.ahead_clear(w, global_position, want, skip):
+			_steer = WSteer.detour(w, global_position, want, skip)
+	if _steer != Vector3.ZERO:
+		return _steer * sp
+	return want
