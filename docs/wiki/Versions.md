@@ -9,6 +9,11 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **Gut shots** no longer kill at once, whatever the rifle: the foe drops senseless for some seconds and may come round, bleeding.
 - **Wounds are heard:** bones snap, arteries spurt and sacs burst. A shot lung chokes, an open throat gurgles, a dying Unlit gasps, further and further apart, and rattles at the last. Hurt beasts labour for breath. Each dressing has its own sound, and you hear your own hurt breath.
 - **Raids run smoother:** a foe is reckoned and posed once for each frame that is drawn.
+- **Foes fight with their heads:** gunmen keep their range, go to cover when hit hard or reloading and lean out of it to shoot, and fall back from gunfire when the fight goes against them. Those who fight close come at you from behind and the sides, jink from a gun held on them, and go round walls and wrecks instead of climbing them. How much of this they use goes by "Enemy skill".
+- **Beasts by their nature:** hunters creep in before they spring, then break off and circle after a bite, and run when badly hurt. A herd bolts together, the small ones jinking, and running beasts go round what stands in their way.
+- **The Hearthless:** outcasts from the towns, met on the open road. One waits alone at a ford, a few lie in wait off the road, a band of four to eight roams across the land, and some wrecks and cold camps are held until cleared (and stay clear). Riflemen, gunmen with pistols and shotgunners, with knifemen and spearmen who hang back until the guns are down and then rush in, the spearmen throwing first. Their guns are badly kept and jam.
+- **Weave vests and helmets:** the Hearthless wear soft armour that stops pistol rounds and buckshot but not rifle rounds. The vest covers the chest and back only: the neck, shoulders, armpits and belly below the ribs are open, as are the face below the helmet and the legs.
+- **Each foe's own gun:** the Unlit gunman's carbine, the man in the coat's sawn-off and the Hearthless's pistols, carbines and shotguns each have their own sound on the gunshot model.
 
 ## 0.48.0 (flesh and blood)
 

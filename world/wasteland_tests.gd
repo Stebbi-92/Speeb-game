@@ -24172,3 +24172,275 @@ func debug_foethrift() -> void:
 			es[i].velocity = Vector3.ZERO
 	print("FOETHRIFT steps=%s poses_once=%s keeps_pace=%s %s" % [runs[1].steps > 2.5, runs[1].poses <= 1.05, absf(runs[1].went - runs[0].went) < 0.35 * runs[0].went, runs])
 	get_tree().quit()
+
+
+## Testing aid: the Hearthless's weave (FoeArmour). A vest stops a pistol round in the chest and back, and not in the
+## belly below the ribs, the armpit or the neck; a rifle round goes through it; a helmet stops a pistol round at the
+## crown and not in the face.
+func debug_weave() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	var out := {}
+	var tries := {"chest": "vest", "back": "vest", "belly": "", "pit": "", "neck": "", "crown": "helmet", "face": "", "nape": ""}
+	for spot in tries:
+		for arm in ["pistol", "carbine"]:
+			var e = _spawn_one("hl_rifle", player.global_position + Vector3(0, 0, -10), 0.5, 1.0, true)
+			await get_tree().create_timer(1.0).timeout
+			e.set_physics_process(false)
+			var fr := Anatomy.frame_of(e)
+			var long := float(fr.long)
+			var hr := float(fr.head_r)
+			var up: Vector3 = fr.up
+			var fw: Vector3 = fr.front
+			var lf: Vector3 = fr.left
+			var at: Vector3 = fr.hips
+			var go: Vector3 = -fw
+			var head := false
+			match spot:
+				"chest":
+					at = fr.hips + up * long * 0.6 + fw * 0.12
+				"back":
+					at = fr.hips + up * long * 0.6 - fw * 0.12
+					go = fw
+				"belly":
+					at = fr.hips + up * long * 0.15 + fw * 0.12
+				"pit":
+					at = fr.hips + up * long * 0.72 + lf * long * 0.24
+					go = -lf
+				"neck":
+					at = fr.hips + up * long * 0.95 + fw * 0.05
+				"crown":
+					at = fr.head + up * hr * 0.9
+					go = -up
+					head = true
+				"face":
+					at = fr.head + fw * hr * 0.9 - up * hr * 0.1
+					head = true
+				"nape":
+					at = fr.head - fw * hr * 0.9 - up * hr * 0.6
+					go = fw
+					head = true
+			var hp0: float = e.hp
+			LesserSpeeb.harm_kind = "bullet"
+			LesserSpeeb.harm_arm = arm
+			LesserSpeeb.harm_pierce = 1.0
+			LesserSpeeb.harm_head = head
+			LesserSpeeb.harm_ways = {e: [[at, go, 0.3, 1.0]]}
+			FoeArmour.last_where = ""
+			e.hurt(10.0, go)
+			LesserSpeeb.harm_ways = {}
+			LesserSpeeb.harm_head = false
+			LesserSpeeb.harm_arm = ""
+			var met := FoeArmour.last_where
+			var took: float = hp0 - e.hp
+			out["%s_%s" % [spot, arm]] = [met, took]
+			e.queue_free()
+			await get_tree().physics_frame
+	var right := true
+	var said := []
+	for spot in tries:
+		var want: String = tries[spot] if tries[spot] != "" else "open"
+		var p: Array = out[spot + "_pistol"]
+		var r: Array = out[spot + "_carbine"]
+		var ok: bool = p[0] == want and (want == "open" or float(p[1]) < float(r[1]) * 0.5)
+		right = right and ok
+		said.append("%s=%s(%.1f/%.1f)%s" % [spot, p[0], p[1], r[1], "" if ok else "!"])
+	print("WEAVE right=%s %s" % [right, " ".join(said)])
+	if DisplayServer.get_name() == "headless":
+		get_tree().quit()
+
+
+## Testing aid: foes that fight with their heads (FoeTactics) and beasts that go by their nature. A gunman hit hard
+## next to a wall goes behind it and leans out; one that fights close, with a wall between it and its prey, goes
+## round; a knifeman of a band holds back until its gun is down, then rushes; a spearman throws; a badly kept gun
+## jams; a goat's herd runs with it; a lynx creeps in before it springs.
+func debug_tactics() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	player.set_physics_process(false)
+	FoeTactics.counts.clear()
+	var c: Vector3 = player.global_position
+	var fwd := Vector3(0, 0, -1)
+	var wall := func(at: Vector3, size: Vector3) -> StaticBody3D:
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = size
+		cs.shape = bx
+		sb.add_child(cs)
+		add_child(sb)
+		sb.global_position = Vector3(at.x, terrain.height_at(at.x, at.z) + size.y * 0.5, at.z)
+		return sb
+	# A gunman, a wall beside it across the line to its prey: hit hard, it goes behind the wall
+	var g = _spawn_one("unlit_gun", c + fwd * 20.0, 0.1, 0.3, true)
+	await get_tree().create_timer(1.0).timeout
+	g.mind = "hunt"
+	var gp: Vector3 = g.global_position
+	var w1: StaticBody3D = wall.call(gp + Vector3(8.0, 0, 2.5), Vector3(12.0, 2.6, 1.0))
+	FoeTactics.of(g).struck(0.3)
+	var states := {}
+	for i in 120:
+		await get_tree().create_timer(0.05).timeout
+		if is_instance_valid(g) and g._tac:
+			states[g._tac.state] = true
+	var covered: bool = int(FoeTactics.counts.get("cover", 0)) > 0 and states.has("cover")
+	var peeked: bool = int(FoeTactics.counts.get("peek", 0)) > 0
+	g.queue_free()
+	w1.queue_free()
+	# One that fights close, a long wall between it and its prey: it goes round, and gets nearer
+	var m = _spawn_one("unlit_blade", c + fwd * 16.0, 0.1, 0.3, true)
+	await get_tree().create_timer(1.0).timeout
+	m.mind = "hunt"
+	var w2: StaticBody3D = wall.call((m.global_position + c) * 0.5 + fwd * 3.0, Vector3(8.0, 4.0, 0.8))
+	var d0: float = m.global_position.distance_to(c)
+	await get_tree().create_timer(5.0).timeout
+	var went_round: bool = int(FoeTactics.counts.get("detour", 0)) > 0 and m.global_position.distance_to(c) < d0 - 4.0
+	m.queue_free()
+	w2.queue_free()
+	# A band: the knifeman holds back while the rifleman stands, then rushes
+	var r = _spawn_one("hl_rifle", c + fwd * 30.0, 0.1, 0.3, true)
+	var k = _spawn_one("hl_knife", c + fwd * 30.0 + Vector3(3, 0, 0), 0.1, 0.3, true)
+	for f in [r, k]:
+		f.set_meta("band", 777)
+	await get_tree().create_timer(1.0).timeout
+	k.mind = "hunt"
+	r.mind = "hunt"
+	await get_tree().create_timer(2.0).timeout
+	var held: bool = k._tac != null and k._tac.state == "hold" and k.global_position.distance_to(c) > 10.0
+	r.hp = 0.0
+	r.die(true)
+	await get_tree().create_timer(2.0).timeout
+	var rushed: bool = k._tac != null and k._tac.state == "rush"
+	k.queue_free()
+	# A spearman on his own throws as he comes
+	var thrown0 := LesserSpeeb.spears_thrown
+	var s = _spawn_one("hl_spear", c + fwd * 16.0, 0.1, 0.3, true)
+	await get_tree().create_timer(1.0).timeout
+	s.mind = "hunt"
+	for i in 40:
+		await get_tree().create_timer(0.1).timeout
+		if LesserSpeeb.spears_thrown > thrown0:
+			break
+	var threw := LesserSpeeb.spears_thrown > thrown0
+	s.queue_free()
+	# A badly kept gun jams now and then
+	var jam0 := LesserSpeeb.jams
+	var pg = _spawn_one("hl_pistol", c + fwd * 12.0, 0.1, 0.3, true)
+	await get_tree().create_timer(1.0).timeout
+	pg.spec = pg.spec.duplicate()
+	pg.spec["jam"] = 1.0
+	pg.mind = "hunt"
+	await get_tree().create_timer(6.0).timeout
+	var jammed := LesserSpeeb.jams > jam0
+	pg.queue_free()
+	# The beasts: a goat's herd bolts with it; a lynx creeps before it springs
+	var herd := []
+	for i in 3:
+		var b := WBeast.new().setup(self, 991000 + i, "goat")
+		var p := c + fwd * 40.0 + Vector3(i * 2.0, 0, 0)
+		b.position = Vector3(p.x, terrain.height_at(p.x, p.z) + 0.3, p.z)
+		add_child(b)
+		beasts[991000 + i] = b
+		herd.append(b)
+	await get_tree().create_timer(0.5).timeout
+	herd[0].take(1.0, 0)
+	var bolted: bool = herd[1]._flee > 0.0 and herd[2]._flee > 0.0
+	for b in herd:
+		beasts.erase(b.id)
+		b.queue_free()
+	var lx := WBeast.new().setup(self, 991010, "rime_lynx")
+	var lp := c + fwd * 22.0
+	lx.position = Vector3(lp.x, terrain.height_at(lp.x, lp.z) + 0.3, lp.z)
+	add_child(lx)
+	beasts[991010] = lx
+	var crept := false
+	for i in 30:
+		await get_tree().create_timer(0.1).timeout
+		crept = crept or lx.stalking
+	beasts.erase(991010)
+	lx.queue_free()
+	print("TACTICS covered=%s peeked=%s round=%s held=%s rushed=%s threw=%s jammed=%s bolted=%s crept=%s %s" % [covered, peeked, went_round, held, rushed, threw, jammed, bolted, crept, FoeTactics.counts])
+	if DisplayServer.get_name() == "headless":
+		get_tree().quit()
+
+
+## Testing aid: where the Hearthless are met (WHearthless). On the road: one alone waiting, a few lying in wait, a
+## band roaming one way; and a held camp, whose people come when one is near, and once put down leave it clear.
+func debug_hearthless() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	var c: Vector3 = player.global_position
+	var got := {}
+	for seed_ in range(1, 40):
+		var rr := RandomNumberGenerator.new()
+		rr.seed = seed_
+		var at := c + Vector3(0, 0, -70)
+		var before := enemies.size()
+		var how := WHearthless.meet(self, at, c, rr)
+		var made := enemies.slice(before).filter(func(e): return is_instance_valid(e) and e.has_meta("hearthless"))
+		if got.has(how) or made.is_empty():
+			for e in made:
+				e.queue_free()
+			continue
+		var ok := made.all(func(e): return e.has_meta("band") and str(e.kind).begins_with("hl_"))
+		match how:
+			"hl_lone":
+				ok = ok and made.size() == 1 and made[0].has_meta("ambush")
+			"hl_wait":
+				ok = ok and made.size() >= 2 and made.all(func(e): return e.has_meta("ambush"))
+			"hl_band":
+				ok = ok and made.size() >= 4 and made.all(func(e): return e.has_meta("roam")) and made.any(func(e): return str(e.spec.get("role", "")) == "gun")
+		got[how] = ok
+		await get_tree().create_timer(1.2).timeout
+		if how == "hl_band":
+			# they all walk the band's way
+			var p0: Array = made.map(func(e): return e.global_position)
+			await get_tree().create_timer(3.0).timeout
+			var way: Vector3 = made[0].get_meta("roam")
+			got["roams"] = made.all(func(e): return not is_instance_valid(e) or (e.global_position - p0[made.find(e)]).dot(way) > 0.5)
+		elif how != "":
+			# lying in wait, they stay put
+			var p1: Vector3 = made[0].global_position
+			await get_tree().create_timer(2.0).timeout
+			got["waits"] = made[0].global_position.distance_to(p1) < 0.6
+		for e in made:
+			if is_instance_valid(e):
+				e.queue_free()
+		if got.has("hl_lone") and got.has("hl_wait") and got.has("hl_band"):
+			break
+	# A held camp: its people come, and once put down it is clear
+	var camp: Dictionary = {}
+	for ru in ruins:
+		if WHearthless.held(self, ru):
+			camp = ru
+			break
+	var camped := false
+	var cleared := false
+	if not camp.is_empty():
+		var cp: Vector3 = camp.pos
+		player.place(cp + Vector3(0, 2, 70), 0.0)
+		await get_tree().create_timer(1.0).timeout
+		WHearthless._camp_t = 0.0
+		WHearthless.tick(self, 6.0)
+		var cc = WHearthless.camps.get(str(camp.id))
+		camped = cc != null and (cc.foes as Array).size() >= 3
+		if camped:
+			await get_tree().create_timer(1.0).timeout
+			for f in cc.foes:
+				if is_instance_valid(f):
+					f.hp = 0.0
+					f.die(true)
+			await get_tree().create_timer(1.0).timeout
+			WHearthless._camp_t = 0.0
+			WHearthless.tick(self, 6.0)
+			cleared = flags.has("hl_clear_" + str(camp.id)) and not WHearthless.held(self, camp)
+	print("HEARTHLESS lone=%s wait=%s band=%s waits=%s roams=%s camp=%s camped=%s cleared=%s" % [got.get("hl_lone", false), got.get("hl_wait", false),
+		got.get("hl_band", false), got.get("waits", false), got.get("roams", false), not camp.is_empty(), camped, cleared])
+	if DisplayServer.get_name() == "headless":
+		get_tree().quit()

@@ -2696,7 +2696,11 @@ func _w_renown(by: int, n: int) -> void:
 
 
 ## A foe's firearms, by the gun each is like: [sound, pitch].
-const FOE_GUNS := {"shotgun": ["shotgun", 0.95], "sniper": ["sniper", 1.0], "lmg": ["mg", 0.85]}
+## Each kind of foe fires the gun its spec names ("gun"): the Unlit gunman's carbine, the marksman's rifle, the man in
+## the coat's sawn-off, the Hearthless's old pistols, carbines and shotguns (with Game.sim_shots, the model's takes).
+const FOE_GUNS := {"shotgun": ["shotgun", 0.95], "sniper": ["sniper", 1.0], "lmg": ["mg", 0.85], "carbine": ["rifle", 1.0],
+	"pistol": ["pistol", 1.0], "pistol9": ["pistol9", 1.0], "revolver": ["revolver", 1.0], "smg": ["pistol9", 1.08],
+	"hand_cannon": ["shotgun", 0.85], "machine_gun": ["mg", 1.0]}
 
 ## A foe fires: as loud as its round, and it rings the ears near it as a pilgrim's gun would. Foes act on the host
 ## alone, so the host tells the others, and each hears it (and minds their own ears) where they stand.
