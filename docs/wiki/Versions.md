@@ -9,6 +9,7 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **Base pieces painted:** what you build no longer wears the kit's flat toy colours. Its timber is grained planks, its iron hammered iron, a tent and bedroll are canvas, paint is worn, and stone stays grey. The home pieces (bed, table, chair, shelf, stove, rug, standing lamp) are the towns' own painted furniture. The lamppost is iron and the shrine worn stone.
 - **Built stairs walk up from the ground:** no jump is needed to get on them any more; their slope now rises out of the ground instead of ending a hand above it.
 - **More base pieces polished:** the planter box is planks with a rim, the candles are wax, the brazier's basket is iron and the paw stone is pale stone with grit.
+- **Each land grows its own:** the Dead Forest has spore-caps whose gills glow a faint violet at night, the Rust Dunes have dry thorn scrub flecked with yellow blossom, and the Ash Plains have cinderwort, a grey rosette with an ember glow at its heart.
 
 ## 0.49.0 (the open road)
 
