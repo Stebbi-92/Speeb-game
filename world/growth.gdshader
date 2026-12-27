@@ -7,9 +7,11 @@ render_mode cull_disabled, diffuse_burley, specular_disabled;
 
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform float reach = 46.0;
-uniform float kinds = 3.0;
+uniform float kinds = 6.0;
+uniform vec3 accents[6];   // each kind's accent colour, where the atlas's green marks it (the land's own growth)
 
 varying float v_kind;
+varying float v_glow;
 
 void vertex() {
 	vec3 foot = MODEL_MATRIX[3].xyz;
@@ -22,6 +24,7 @@ void vertex() {
 	VERTEX.x += sway * VERTEX.y;
 	VERTEX.z += sway * 0.6 * VERTEX.y;
 	v_kind = INSTANCE_CUSTOM.x;
+	v_glow = INSTANCE_CUSTOM.z;
 	// Light it as a mass of leaves: the normal leans up, so both faces of a card take the sky
 	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.7));
 }
@@ -31,7 +34,10 @@ void fragment() {
 	vec4 t = texture(atlas, uv);
 	// Darker at the foot, where the tuft shades itself
 	float shade = mix(0.4, 1.0, 1.0 - UV.y * 0.85);
-	ALBEDO = COLOR.rgb * t.r * shade;
+	int k = int(floor(v_kind + 0.5));
+	vec3 acc = accents[clamp(k, 0, 5)];
+	ALBEDO = mix(COLOR.rgb * t.r * shade, acc * t.r, t.g);
+	EMISSION = acc * t.g * v_glow * 0.6;   // spore-caps' gills and the cinderwort's heart glow faintly, plain by day, seen at night
 	ALPHA = t.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.45;
 	ROUGHNESS = 0.9;

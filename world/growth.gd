@@ -2,7 +2,10 @@ class_name WGrowth
 extends MultiMeshInstance3D
 ## What grows low on each land (Stefan, 26 December: "increasing the thickness of the forest and its vegetation"):
 ## ferns, dead bracken and grey grass under the Dead Forest's trees, dry ash-grass on the Ash Plains, and a few
-## clumps of dune grass in the Rust Dunes' hollows. Drawn in code and laid only about the pilgrim, out to REACH.
+## clumps of dune grass in the Rust Dunes' hollows. Each of the three lands also grows one thing found nowhere
+## else, in its accent colour from the art bible's table: spore-caps in the Dead Forest, their gills a faint
+## glowing spore violet; thorn scrub in the Rust Dunes, flecked with hot yellow blossom; and on the Ash Plains,
+## cinderwort, a low grey rosette whose heart holds an ember-orange glow. Drawn in code and laid only about the pilgrim, out to REACH.
 ## The ground is cut in CELL squares; each square's tufts come from the world seed and the square alone, so
 ## they are the same each time and on every machine, and a square is worked out only when it first comes near.
 ## The whole carpet is one batch: one draw call, no shadows, no bodies. Walking on only re-packs the batch.
@@ -10,15 +13,18 @@ extends MultiMeshInstance3D
 const REACH := 46.0
 const CELL := 8.0
 const MOST := 4200        ## the batch's size; never more tufts than this at once
-## Per land: tufts in each square at full sway, and what they are: [kind (0 fern, 1 grass, 2 bracken), weight,
-## colour, smallest, largest]. The colours are the bible's: grey-green bark, moss green, ochre; warm ash; sand.
+## Per land: tufts in each square at full sway, and what they are: [kind (0 fern, 1 grass, 2 bracken, 3 spore-cap,
+## 4 thorn scrub, 5 cinderwort), weight, colour, smallest, largest, and for the land's own the accent's glow]. The colours are the bible's: grey-green bark, moss green, ochre; warm ash; sand.
 const LANDS := {
-	"forest": [30, [[0, 5, Color(0.25, 0.34, 0.14), 0.7, 1.3], [2, 3, Color(0.4, 0.27, 0.14), 0.6, 1.1], [1, 3, Color(0.32, 0.33, 0.19), 0.5, 0.9]]],
-	"ash": [3, [[1, 5, Color(0.58, 0.54, 0.45), 0.4, 0.8], [2, 1, Color(0.5, 0.42, 0.32), 0.4, 0.7]]],
-	"dunes": [1, [[1, 1, Color(0.66, 0.58, 0.34), 0.6, 1.1]]],
+	"forest": [32, [[0, 5, Color(0.25, 0.34, 0.14), 0.7, 1.3], [2, 3, Color(0.4, 0.27, 0.14), 0.6, 1.1], [1, 3, Color(0.32, 0.33, 0.19), 0.5, 0.9],
+		[3, 1.2, Color(0.52, 0.47, 0.4), 0.55, 1.0, 2.2]]],
+	"ash": [4, [[1, 5, Color(0.58, 0.54, 0.45), 0.4, 0.8], [2, 1, Color(0.5, 0.42, 0.32), 0.4, 0.7], [5, 1.0, Color(0.5, 0.48, 0.44), 0.7, 1.1, 1.6]]],
+	"dunes": [2, [[1, 1, Color(0.66, 0.58, 0.34), 0.6, 1.1], [4, 0.8, Color(0.42, 0.3, 0.2), 0.7, 1.3, 0.0]]],
 	"marsh": [6, [[1, 1, Color(0.36, 0.4, 0.22), 0.8, 1.4]]],
 }
-const KINDS := 3
+const KINDS := 6
+## Each kind's accent, where the atlas marks it (the art bible's accents: spore violet, hot yellow, ember orange)
+const ACCENT := [Color(0, 0, 0), Color(0, 0, 0), Color(0, 0, 0), Color(0.6, 0.36, 0.78), Color(0.95, 0.76, 0.19), Color(0.88, 0.46, 0.18)]
 
 var w
 var _cells := {}          ## Vector2i -> PackedFloat32Array (20 floats a tuft: transform, colour, its kind)
@@ -44,6 +50,8 @@ func _ready() -> void:
 	m.shader = load("res://world/growth.gdshader")
 	m.set_shader_parameter("atlas", atlas())
 	m.set_shader_parameter("reach", REACH)
+	m.set_shader_parameter("kinds", float(KINDS))
+	m.set_shader_parameter("accents", PackedColorArray(ACCENT))
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Laid about the pilgrim: never culled by a box drawn before they walked
@@ -122,13 +130,52 @@ static func atlas() -> ImageTexture:
 					var q := p + Vector2(sd * r.randf_range(0.04, 0.1) * s, r.randf_range(0.0, 0.05) * s)
 					_line(img, s * 2, p, q, 1.2, 0.6 + 0.4 * r.randf())
 			prev = p
+	# A spore-cap clump: short pale stems, round caps over them, the gills under each cap marked for the glow
+	for c in 6:
+		var x := s * 0.5 + r.randf_range(-0.3, 0.3) * s
+		var hgt := r.randf_range(0.25, 0.7) * s
+		var cap := r.randf_range(0.09, 0.17) * s
+		_line(img, s * 3, Vector2(x, s - 1), Vector2(x + r.randf_range(-3, 3), s - 1 - hgt), 1.6, 0.85)
+		var top := Vector2(x, s - 1 - hgt)
+		for yy in int(cap * 0.7):
+			var half := cap * sqrt(maxf(0.0, 1.0 - pow(float(yy) / (cap * 0.7), 2.0)))
+			_line(img, s * 3, top + Vector2(-half, -yy), top + Vector2(half, -yy), 1.0, 0.75 + 0.25 * float(yy) / (cap * 0.7))
+		_line(img, s * 3, top + Vector2(-cap * 0.85, 1), top + Vector2(cap * 0.85, 1), 1.4, 0.6, 1.0)
+	# Thorn scrub: a dry woody bush of forking twigs, hot yellow blossom at many tips
+	for b in 9:
+		var a0 := r.randf_range(-1.0, 1.0)
+		_twig(img, s * 4, Vector2(s * 0.5 + r.randf_range(-6, 6), s - 1), a0, r.randf_range(0.3, 0.45) * s, 3, r)
+	# Cinderwort: a low rosette of grey, ribbed leaves, its heart marked for an ember glow
+	for l in 11:
+		var a := lerpf(-1.4, 1.4, l / 10.0) + r.randf_range(-0.08, 0.08)
+		var length := r.randf_range(0.25, 0.42) * s * (1.0 - absf(a) * 0.25)
+		var foot := Vector2(s * 0.5, s - 1)
+		var tip := foot + Vector2(sin(a), -cos(a)) * length
+		_line(img, s * 5, foot, tip, 3.2 - absf(a), 0.7 + 0.25 * r.randf())
+		_line(img, s * 5, foot, foot.lerp(tip, 0.8), 0.7, 0.95)
+	for yy in 10:
+		_line(img, s * 5, Vector2(s * 0.5 - 6 + yy * 0.3, s - 1 - yy), Vector2(s * 0.5 + 6 - yy * 0.3, s - 1 - yy), 1.0, 0.9, 1.0)
 	img.generate_mipmaps()
 	_atlas = ImageTexture.create_from_image(img)
 	return _atlas
 
 
-## A soft line of value v (the tuft's light and shade) into one column of the atlas.
-static func _line(img: Image, x0: int, a: Vector2, b: Vector2, wide: float, v: float) -> void:
+## A twig of the thorn scrub: it forks as it goes, and a few of its tips blossom.
+static func _twig(img: Image, x0: int, a: Vector2, ang: float, length: float, depth: int, r: RandomNumberGenerator) -> void:
+	var b := a + Vector2(sin(ang), -cos(ang)) * length
+	_line(img, x0, a, b, 0.6 + depth * 0.45, 0.7 + 0.1 * depth)
+	if depth == 0:
+		if r.randf() < 0.6:
+			for q in 3:
+				_line(img, x0, b + Vector2(r.randf_range(-2, 2), r.randf_range(-2, 2)), b, 1.8, 0.95, 1.0)
+		return
+	for f in 2:
+		_twig(img, x0, b, ang + r.randf_range(0.25, 0.7) * (-1.0 if f == 0 else 1.0), length * r.randf_range(0.55, 0.75), depth - 1, r)
+
+
+## A soft line of value v (the tuft's light and shade) into one column of the atlas; accent 1 marks it as the
+## kind's accent colour (green channel) instead of its own.
+static func _line(img: Image, x0: int, a: Vector2, b: Vector2, wide: float, v: float, accent := 0.0) -> void:
 	var s := img.get_height()
 	var n := maxi(1, int(a.distance_to(b) * 1.5))
 	for i in n + 1:
@@ -144,8 +191,8 @@ static func _line(img: Image, x0: int, a: Vector2, b: Vector2, wide: float, v: f
 				if d > wide:
 					continue
 				var c := img.get_pixel(x0 + x, y)
-				if c.a < 1.0 or c.r < v:
-					img.set_pixel(x0 + x, y, Color(maxf(c.r, v), maxf(c.g, v), maxf(c.b, v), 1.0))
+				if c.a < 1.0 or c.r < v or accent > c.g:
+					img.set_pixel(x0 + x, y, Color(maxf(c.r, v), maxf(c.g, accent), c.b, 1.0))
 
 
 func _process(delta: float) -> void:
@@ -232,5 +279,5 @@ func cell(k: Vector2i) -> PackedFloat32Array:
 			var col: Color = (pick[2] as Color).lerp(Color(0.5, 0.45, 0.35), r.randf_range(0.0, 0.25))
 			col = col * r.randf_range(0.85, 1.1)
 			out.append_array([b.x.x, b.y.x, b.z.x, x, b.x.y, b.y.y, b.z.y, y - 0.05, b.x.z, b.y.z, b.z.z, z,
-				col.r, col.g, col.b, 1.0, float(pick[0]), r.randf(), 0.0, 0.0])
+				col.r, col.g, col.b, 1.0, float(pick[0]), r.randf(), float(pick[5]) if pick.size() > 5 else 0.0, 0.0])
 	return out

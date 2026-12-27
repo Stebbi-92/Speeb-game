@@ -111,6 +111,14 @@ The palette is bright and poppy, but every land has a ruling hue, a cloth hue an
 | Sunward Reach | Red canyon `#B44A2C` | Turquoise and white `#3BB5A8` | Glass glare `#FFE7A0` | Enormous saturated blue `#4E90E0` | The most saturated land in the game |
 | Pale Steppe | Silver-grey grass `#B7B29A` | Felt red and saffron `#B73A2E` | Ghost white `#F2F4F8` | Wide and pale, storms purple | Wind moves every blade; the colour is in tents and saddles |
 
+### What grows only there
+
+Each land a new player meets before the third beacon grows one thing found nowhere else, painted in its warning hue (approved by Stefan, 27 December 2026):
+
+- **Ash Plains: cinderwort.** A low rosette of grey, ribbed leaves. Its heart holds an ember-orange glow that shows at night.
+- **Rust Dunes: thorn scrub.** A dry woody bush of forking twigs, flecked with hot yellow blossom at the tips.
+- **Dead Forest: spore-caps.** Clumps of pale caps on short stems. Their gills glow a faint spore violet, seen at night.
+
 ### By hour
 
 The 0.41 sky (blue by day, rose and violet at dusk, a short blue hour before the dark) is the base. The overhaul adds a grade per land on top of it.
