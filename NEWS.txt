@@ -1,3 +1,13 @@
+Brelm alpha 0.49.0: the open road
+
+- The Rag-Bag: patch together an airship for four from the Wrights' Lift-Book, and fly it on lamp oil.
+- The Hearthless, outcasts from the towns, wait by fords, lie in wait and roam in bands, with guns, bows and spears.
+- Foes fight with their heads and beasts by their nature, and no two foes look alike.
+- Weave vests and helmets, and every armour shows on you.
+- Each land has its own dawn, dusk, mist and stone, and wind-cut pillars stand on the Rust Dunes.
+- Wounds are finer: only the brain kills at once, gut shots drop a foe, and wounds are heard.
+- Your saves carry over.
+
 Brelm alpha 0.48.0: flesh and blood
 
 - In-game updates work again. A copy on 0.47 or older fetches the whole game once, then only what changed.
