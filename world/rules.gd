@@ -6,7 +6,7 @@ extends RefCounted
 ## [key, label, choices, default, what it does]
 const ALL := [
 	["difficulty", "Difficulty", ["Easy", "Normal", "Hard"], 1, "How hard creatures hit and how much they take."],
-	["skill", "Enemy skill", ["Forgiving", "Normal", "Ruthless"], 1, "How long a bite is shown before it lands, how easily creatures stagger, and whether they come from the sides."],
+	["skill", "Enemy skill", ["Forgiving", "Normal", "Ruthless"], 1, "How long a bite is shown before it lands, how easily creatures stagger, whether they come from the sides and behind, and how well they use cover."],
 	["enemies", "Enemy numbers", ["None", "Fewer", "Normal", "More"], 2, "How many creatures rise. None: the waste is quiet, but for its beasts and great ones."],
 	["resources", "Resources", ["Scarce", "Normal", "Plenty"], 1, "How much gathering and searching gives."],
 	["needs", "Hunger and tiredness", ["Off", "Gentle", "Normal"], 2, "How fast food and rest run down."],
