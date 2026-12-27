@@ -6448,12 +6448,28 @@ func debug_carry() -> void:
 		player.relics._unhandled_input(ev)
 		wp._switch = 0.0
 		keys.append(wp.gun())
+	# The wheel steps through every cell of the bar, the second long gun, side arm and blade too
+	var rl = player.relics
+	var ev1 := InputEventAction.new()
+	ev1.action = "slot_1"
+	ev1.pressed = true
+	rl._unhandled_input(ev1)
+	wp._switch = 0.0
+	var wheel := []
+	for i in 9:
+		rl.waste_wheel(1)
+		wp._switch = 0.0
+		wheel.append(rl._waste_index())
+	rl.waste_wheel(-1)
+	wp._switch = 0.0
+	var back: int = rl._waste_index()
 	ui._carry("machine_gun", "primary")
 	var traded: bool = arms.primary == "machine_gun" and arms.primary2 == "sniper"
 	var kept: bool = WArms.clean(arms.duplicate(true)).primary2 == "sniper"
 	WArms.put_away(arms, "sniper")
 	rearm()
 	print("CARRY road=%s town=%s three=%s keys=%s traded=%s kept=%s down=%d" % [road, town, three, ",".join(keys), traded, kept, wp.guns.size()])
+	print("CARRY wheel=%s back=%d" % [",".join(wheel.map(func(x): return str(x))), back])
 	get_tree().quit()
 
 
