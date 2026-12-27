@@ -6228,6 +6228,26 @@ func debug_packfit() -> void:
 	get_tree().quit()
 
 
+## Testing aid: every slot of the Wear tab, weave not yet open and wards on, stays inside the screen's width.
+func debug_wearfit() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	ui.debug_bench = true
+	var vp := get_viewport().get_visible_rect().size
+	var out: Array = []
+	for sl in WArms.WEAR_SLOTS:
+		ui.close_all()
+		ui._wslot = sl[0]
+		ui.open_inventory("wear")
+		for i in 3:
+			await get_tree().process_frame
+		var r: Rect2 = ui._frame.get_global_rect()
+		if r.position.x < -1.0 or r.end.x > vp.x + 1.0:
+			out.append("%s:%d" % [sl[0], roundi(r.size.x)])
+	print("WEARFIT slots=%d over=%d %s" % [WArms.WEAR_SLOTS.size(), out.size(), out])
+	get_tree().quit()
+
+
 ## Testing aid: a picked-clean node far off comes back a share at a time; one beside you does not.
 func debug_regrow() -> void:
 	while not ready_world:
