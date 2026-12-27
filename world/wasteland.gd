@@ -3595,6 +3595,39 @@ func built_over(p: Vector3) -> bool:
 	return built_cells().has(Vector2i(floori(p.x / WBuilder.GRID), floori(p.z / WBuilder.GRID)))
 
 
+## A pilgrim's base (0.50): the ground within BASE_GROUND of anything they have built, and a campfire's whole ground
+## (BASE_SAFE), lit or not. Nothing rises there, whatever calls it up (the night, a raid, a ruin's guard, a band of
+## the Hearthless): what would rise there rises past the edge of the base instead, and may walk in from there.
+const BASE_GROUND := 15.0
+var _base_cells := {}
+var _base_ver_seen := -1
+
+func base_cells() -> Dictionary:
+	if _base_ver_seen != built_ver:
+		_base_ver_seen = built_ver
+		_base_cells.clear()
+		var g := WBuilder.GRID
+		var reach := {}   # each built square once, with the most ground it keeps (many pieces share a square)
+		for pid in pieces:
+			var pc: Dictionary = pieces[pid]
+			var p: Vector3 = pc.pos
+			var c := Vector2i(floori(p.x / g), floori(p.z / g))
+			var r := BASE_SAFE if WBuilder.acts(str(pc.kind)) == "campfire" else BASE_GROUND
+			reach[c] = maxf(float(reach.get(c, 0.0)), r)
+		for c in reach:
+			var n := ceili(float(reach[c]) / g)
+			var r2: float = pow(float(reach[c]) / g + 0.5, 2.0)
+			for dx in range(-n, n + 1):
+				for dz in range(-n, n + 1):
+					if dx * dx + dz * dz <= r2:
+						_base_cells[c + Vector2i(dx, dz)] = true
+	return _base_cells
+
+
+func in_base(p: Vector3) -> bool:
+	return base_cells().has(Vector2i(floori(p.x / WBuilder.GRID), floori(p.z / WBuilder.GRID)))
+
+
 ## A piece went up or came down: once the frame is done, clear (or give back) the ground under the building.
 func ground_changed() -> void:
 	built_ver += 1
@@ -9706,7 +9739,7 @@ func _day_watch() -> void:
 		if safe_at(p) or settlement_at(p, 40.0) != "":
 			continue
 		for r in ruins:
-			if int(r.guard_day) != day and p.distance_to(r.pos) < 55.0:
+			if int(r.guard_day) != day and p.distance_to(r.pos) < RUIN_WAKE:
 				r.guard_day = day
 				var n := WCrowd.scale_near(self, r.pos, 2 + randi() % 3)
 				if DELVE_KEEPERS.has(r.kind):
@@ -9767,6 +9800,10 @@ func _day_watch() -> void:
 					ruin_events.roll(r, tr, gentle_at(r.pos))
 
 
+## A ruin's guard rise once a day, when a pilgrim first comes this near: far enough out that they are up and
+## waiting before anyone is among them (it was 55 m, and a runner was in the ruin by the next look, 0.50)
+const RUIN_WAKE := 85.0
+
 ## How far off each fight begins, by day and by night, in metres from the pilgrim (a vigil's from the bowl). Far enough
 ## to be seen coming, to choose a shot, and for a wound to work before they are on you; nearer in the dark, which is to
 ## stay frightening. No more rise than before: only further off.
@@ -9793,9 +9830,10 @@ func _roam() -> void:
 		return
 
 
-## anywhere: it may rise within a camp's or a lit beacon's ground (a raid on a camp). no_town: never within a
-## town's watch, even so (the night's raids: a town is always safe).
-func _spawn_near(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := false, no_town := false) -> LesserSpeeb:
+## anywhere: it may rise within a ward's or a lit beacon's ground, but never in a pilgrim's base (in_base): a raid
+## on a camp rises past its edge. no_town: never within a town's watch, even so (the night's raids: a town is always safe).
+## clear: never closer than this to any pilgrim (RISE_CLEAR; the dev menu asks for 0).
+func _spawn_near(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := false, no_town := false, clear := RISE_CLEAR) -> LesserSpeeb:
 	# However many walk, the waste never wakes more than the machine can carry
 	if alive_count() >= WCrowd.ALIVE_CAP and not kind in ["elite", "saucer"]:
 		return null
@@ -9804,8 +9842,8 @@ func _spawn_near(kind: String, c: Vector3, rmin: float, rmax: float, anywhere :=
 	if randf() >= m:
 		return null
 	if m > 1.0 and randf() < m - 1.0 and kind != "saucer" and kind != "elite":
-		_spawn_one(kind, c, rmin, rmax, anywhere, no_town)
-	return _spawn_one(kind, c, rmin, rmax, anywhere, no_town)
+		_spawn_one(kind, c, rmin, rmax, anywhere, no_town, clear)
+	return _spawn_one(kind, c, rmin, rmax, anywhere, no_town, clear)
 
 
 const VIGIL_CLEAR := 35.0   ## while a beacon burns, nothing rises this close to its keepers: it comes at them from the dark
@@ -9827,7 +9865,21 @@ func _too_near_keeper(p: Vector3) -> bool:
 	return false
 
 
-func _spawn_one(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := false, no_town := false) -> LesserSpeeb:
+const BASE_STEPS := 60   ## how many squares out a rise is moved to get past a base (180 m: past the widest base)
+const RISE_CLEAR := 25.0  ## nothing rises nearer a pilgrim than this, whatever calls it up: it is seen coming (0.50)
+
+## Whether this is nearer than r to any pilgrim, on the flat.
+func _near_pilgrim(p: Vector3, r: float) -> bool:
+	if r <= 0.0:
+		return false
+	for t in targets():
+		var tp: Vector3 = t.global_position
+		if Vector2(tp.x - p.x, tp.z - p.z).length() < r:
+			return true
+	return false
+
+
+func _spawn_one(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := false, no_town := false, clear := RISE_CLEAR) -> LesserSpeeb:
 	var space := get_world_3d().direct_space_state
 	for attempt in 12:
 		var a := randf() * TAU
@@ -9837,13 +9889,16 @@ func _spawn_one(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := 
 		var gy := terrain.height_at(x, z)
 		if terrain.is_water(x, z, 0.3):
 			continue   # nothing rises out of the open sea (save what lives in it)
-		# Never on a pilgrim's floor or in their yard: what would rise there rises past the building's edge
+		# Never in a pilgrim's base, nor right by a pilgrim, whatever calls it up: what would rise there rises past
+		# the base's edge, or out where it is seen coming (0.50). One set down in a narrow place of its own (a
+		# mound's passage, a cistern's floor: asked for within a pace or two) is left where it was asked for.
+		var keep_off := clear if rmax >= 2.0 else 0.0
 		var out := 0
-		while built_over(Vector3(x, 0, z)) and out < 12:
+		while (in_base(Vector3(x, 0, z)) or _near_pilgrim(Vector3(x, 0, z), keep_off)) and out < BASE_STEPS:
 			x += cos(a) * WBuilder.GRID
 			z += sin(a) * WBuilder.GRID
 			out += 1
-		if out >= 12:
+		if out >= BASE_STEPS:
 			continue
 		if out > 0:
 			gy = terrain.height_at(x, z)

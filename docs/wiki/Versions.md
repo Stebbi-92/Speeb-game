@@ -4,6 +4,9 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 
 ## Next version
 
+- **Nothing rises in your base:** no foe rises within 40 paces of a campfire, lit or not, or within 15 of anything you have built, whatever calls it up: the night, a raid, a ruin's guards or a band of the Hearthless. Before, a bare or unlit fire kept only a few paces, so the night's walkers and a ruin's guards could rise in a base while you were out. What would rise there now rises past the base's edge, and the night's walkers can still walk in.
+- **Nothing rises on top of you:** out in the waste no foe rises within 25 paces of anyone, whatever calls it up; it rises further out, where it is seen coming. A ruin's guards now wake when you come within 85 paces (it was 55), so they are up and waiting before you are among them. Before, a ruin's guards could rise a dozen paces off.
+
 ## 0.49.0 (the open road)
 
 - **The Rag-Bag:** a makeshift airship for four. Finish your first near isle and Gaffer Brine at Brine Cove has the Wrights' Lift-Book for ten scrap; it teaches five parts made at a workbench (hull, bag, rigging, burner, ballast and propeller). Set the hull down and fit the rest. It burns lamp oil (four flasks, about two kilometres each), goes with the wind as fast as a sloop before it, and flies up to 80 m. Helm, stoker, lookout and gun; alone it sags and burns more. People only, no cargo. The wind keeps it short of the far sea before the fifth fire and off the Far Shores before the seventh; a gale drives it down toward the shore. A burnt-out bag brings it down where it is, to be patched with cloth and tar. See [The Grey Sea](The-Grey-Sea).
