@@ -23,6 +23,7 @@ const POSED_LEAST_M := 11.0             ## but never any nearer than this
 static var near_now := 32.0             ## how near one must be just now
 static var each_within := INF
 const LIGHT_PAST := 6.0                 ## (m) no nearer than this in the lighter skin
+var _aimed := false                     ## whether the sights are on it: posed as itself, its hit parts with it
 var light := false                      ## whether it wears it
 static var half_within := INF
 static var hits_moved := 0              ## (for the checks) how often hit parts have been set after their bones
@@ -1369,7 +1370,7 @@ func _follow_hits(dist := 0.0) -> void:
 	if _hit_shapes.is_empty() or not is_instance_valid(_hit_body):
 		return
 	_hit_turn += 1
-	if _hit_turn % 4 != 0 and (dist > HIT_NEAR or not _before_the_eye(dist)):
+	if _hit_turn % 4 != 0 and not _aimed and (dist > HIT_NEAR or not _before_the_eye(dist)):
 		return
 	hits_moved += 1
 	var rel := _hit_body.global_transform.affine_inverse() * global_transform
@@ -1610,7 +1611,7 @@ func tick(delta: float) -> void:
 		return
 	# in a crowd, those behind the nearest few wear the crowd's own lighter skin (a quarter of the triangles, in the
 	# picture and in every shadow it throws), whole again as they come to the front or the sights are laid on them
-	_skin_of(dist > maxf(each_within, LIGHT_PAST) * (0.85 if light else 1.0) and not _aimed_at(dist))
+	_skin_of(dist > maxf(each_within, LIGHT_PAST) * (0.85 if light else 1.0) and not _aimed)
 	# Posing is the dear part (the raid bench, 25 and 26 December): out of sight it is not posed at all; near,
 	# every time within a quarter of the near distance (8 m), then every other time, every third past half of it,
 	# and every fourth past three quarters
@@ -1619,7 +1620,9 @@ func tick(delta: float) -> void:
 	if posed > 0 and cam and dist > 4.0 * scale.x and not cam.is_position_in_frustum(global_position + Vector3(0, scale.x * .6, 0)):
 		return
 	var every := 1 if dist <= near_m * .25 else (2 if dist <= near_m * .5 else (3 if dist <= near_m * .75 else 4))
-	if dist > each_within and strike < 0.0:
+	if _aimed:
+		every = mini(every, 2)
+	elif dist > each_within and strike < 0.0:
 		every = maxi(every, 2 if dist <= half_within else 3)
 	@warning_ignore("integer_division")
 	if posed > 0 and not _due and _turn / every == turn0 / every:
@@ -1656,7 +1659,8 @@ func _own_within(dist: float) -> float:
 	if now - _seen_t > 250:
 		_seen_t = now
 		_reckon()
-	if _aimed_at(dist):
+	_aimed = _aimed_at(dist)
+	if _aimed:
 		return INF
 	if near_now >= near_m or strike >= 0.0 or aiming or held or wound != Vector4.ZERO or climb:
 		return near_m
