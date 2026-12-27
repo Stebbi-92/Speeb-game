@@ -4097,8 +4097,10 @@ func _perfect_guard(p: Node3D) -> bool:
 	return pf.dot(to.normalized()) > 0.3
 
 
-## A torn arm strikes weaker.
+## A torn arm strikes weaker; one with its neck broken at the base hardly at all.
 func _arm_k() -> float:
+	if body and body.arms:
+		return 0.15
 	return 1.0 - 0.5 * float(_carry[2])
 
 
