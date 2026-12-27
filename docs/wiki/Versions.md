@@ -4,6 +4,8 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 
 ## Next version
 
+- **Base pieces painted:** what you build no longer wears the kit's flat toy colours. Its timber is grained planks, its iron hammered iron, a tent and bedroll are canvas, paint is worn, and stone stays grey. The home pieces (bed, table, chair, shelf, stove, rug, standing lamp) are the towns' own painted furniture. The lamppost is iron and the shrine worn stone.
+
 ## 0.49.0 (the open road)
 
 - **The Rag-Bag:** a makeshift airship for four. Finish your first near isle and Gaffer Brine at Brine Cove has the Wrights' Lift-Book for ten scrap; it teaches five parts made at a workbench (hull, bag, rigging, burner, ballast and propeller). Set the hull down and fit the rest. It burns lamp oil (four flasks, about two kilometres each), goes with the wind as fast as a sloop before it, and flies up to 80 m. Helm, stoker, lookout and gun; alone it sags and burns more. People only, no cargo. The wind keeps it short of the far sea before the fifth fire and off the Far Shores before the seventh; a gale drives it down toward the shore. A burnt-out bag brings it down where it is, to be patched with cloth and tar. See [The Grey Sea](The-Grey-Sea).
