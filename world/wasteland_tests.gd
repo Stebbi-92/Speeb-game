@@ -5543,7 +5543,7 @@ func debug_simshots() -> void:
 	var far_l := GunSim.at("sniper", 1000.0)
 	# A crack: a Mosin round passing 2 m off at 200 m comes before its shot; a 9 mm from 200 m does not crack
 	var is_crack := func(n): return n is AudioStreamPlayer3D and (n as AudioStreamPlayer3D).stream and \
-			(n as AudioStreamPlayer3D).stream.resource_path.contains("gs_crack")
+			((n as AudioStreamPlayer3D).stream.resource_path + (n as AudioStreamPlayer3D).stream.resource_name).contains("gs_crack")
 	var cracked := 0
 	sim_crack("sniper", here + Vector3(0, 0, 200), Vector3(0, 0, -1), here + Vector3(2, 0, 0))
 	for k in 30:
@@ -5554,6 +5554,25 @@ func debug_simshots() -> void:
 	for k in 30:
 		await get_tree().create_timer(0.05).timeout
 		cracked2 = maxi(cracked2, get_children().filter(is_crack).size())
+	# (0.49.1) And it is heard as loud as the model asks: a crack and a shot played at -10 dB, 3 m off, both reach the
+	# guns' line near -10 (the 3D player's fade-in and its distance filter had taken a crack down to about -42)
+	var cap := AudioEffectCapture.new()
+	cap.buffer_length = 2.0
+	var gi := AudioServer.get_bus_index("Guns")
+	AudioServer.add_bus_effect(gi, cap)
+	var peaks := {}
+	for take in ["gs_crack_a", "gs_sniper_near", "gs_hit_iron_m"]:
+		await get_tree().create_timer(0.4).timeout
+		cap.clear_buffer()
+		_sim_play(take, -10.0, here + Vector3(0, 0, -3), 0.0)
+		var pk := 0.0
+		for k in 12:
+			await get_tree().create_timer(0.05).timeout
+			for v in cap.get_buffer(cap.get_frames_available()):
+				pk = maxf(pk, maxf(absf(v.x), absf(v.y)))
+		peaks[take] = snappedf(linear_to_db(maxf(pk, 1e-6)), 0.1)
+	AudioServer.remove_bus_effect(gi, AudioServer.get_bus_effect_count(gi) - 1)
+	var full: bool = peaks.values().all(func(v): return v > -16.0 and v < -6.0)
 	# The ears: a dozen or so bare Mosin shots ring them; with foam plugs or electronic muffs thirty do not
 	var ears := WEars.of(self)
 	Game.ear_ringing = true
@@ -5584,6 +5603,7 @@ func debug_simshots() -> void:
 	await get_tree().create_timer(1.5).timeout
 	print("SIMSHOTS missing=%s sane=%s vols=%s" % [missing, sane, vols])
 	print("SIMSHOTS fall near=%.0f far=%.0f carries=%s crack=%s subsonic_quiet=%s" % [near_l, far_l, far_l > 80.0 and near_l > far_l + 30.0, cracked >= 1, cracked2 == 0])
+	print("SIMSHOTS heard full=%s peaks=%s" % [full, peaks])
 	print("SIMSHOTS ears bare=%d foam=%d emuffs=%d ducked=%.0f back=%.1f" % [rings.bare, rings.earplugs, rings.electronic_earmuffs, ducked, Game._duck_db])
 	# Impacts (0.45): every surface's takes are there; a rifle round hits a body harder than a 9 mm, steel rings
 	# louder than earth, a far hit is quieter and duller, and a hit nearby plays (after its distance's delay)

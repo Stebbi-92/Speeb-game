@@ -2965,17 +2965,26 @@ func _sim_arrive(take: String, l: float, at: Vector3, after: float, ears: String
 
 ## Plays a code-made take where it was made, `after` seconds from now, at a level already worked out for the
 ## listener (no distance falloff of the engine's own).
+## (0.49.1) Two things of the engine's took the crack away and dulled every shot. A 3D player fades its first few
+## milliseconds in, and a crack is over in one: so a crack is played from a copy with LEAD of silence before it,
+## started that much sooner. And its distance filter (a shelf off everything over 5 kHz, -24 dB by default) works
+## even with the falloff turned off, deeper the quieter the sound is played: it took 10-20 dB off a crack and the
+## highs off every shot. The takes already have the air's dulling for their distance, so it is off here.
 func _sim_play(take: String, vol: float, at: Vector3, after: float) -> void:
 	var all := takes_of(take)
 	if all.is_empty():
 		return
+	var lead := LEAD if take.begins_with("gs_crack") else 0.0
+	after -= lead
 	var play := func():
 		if not is_inside_tree():
 			return
 		var p := AudioStreamPlayer3D.new()
-		p.stream = all[randi() % all.size()]
+		var s: AudioStream = all[randi() % all.size()]
+		p.stream = _led(s) if lead > 0.0 else s
 		p.bus = "Guns"
 		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+		p.attenuation_filter_db = 0.0
 		p.volume_db = vol + randf_range(-0.7, 0.3)
 		p.pitch_scale = randf_range(0.98, 1.02)
 		p.max_distance = 0.0
@@ -2987,6 +2996,28 @@ func _sim_play(take: String, vol: float, at: Vector3, after: float) -> void:
 		get_tree().create_timer(after, false).timeout.connect(play)
 	else:
 		play.call()
+
+
+const LEAD := 0.03   ## seconds of silence before a crack, past the 3D player's fade-in (about 10 ms was enough)
+static var _led_takes := {}   ## a crack take's path -> its copy with LEAD before it
+
+
+## Take s with LEAD seconds of silence before it (made once, unpacked: the six crack takes are 0.17 s each).
+static func _led(s: AudioStream) -> AudioStream:
+	var k := s.resource_path
+	if _led_takes.has(k):
+		return _led_takes[k]
+	var out: AudioStream = s
+	if s is AudioStreamOggVorbis:
+		var w := Pcm.unpacked(s)
+		if w != null:
+			var pad := PackedByteArray()
+			pad.resize(int(LEAD * w.mix_rate) * (4 if w.stereo else 2))
+			pad.fill(0)
+			w.data = pad + w.data
+			out = w
+	_led_takes[k] = out
+	return out
 
 
 func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
