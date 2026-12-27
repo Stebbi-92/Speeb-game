@@ -10,6 +10,9 @@ const KINDS := {
 		"text": "A small boat with a mast. Raise the sail and run before the wind; steer with the walking keys."},
 	"longboat": {"name": "Longboat", "seats": 8, "hp": 640.0, "row": 2.4, "sail": 10.5, "turn": 0.42,
 		"text": "A long boat with oars and a mast, for a whole fellowship. Slower to turn than a sloop."},
+	# The Rag-Bag (WAirship): it flies, and its own file says how
+	"ragbag": {"name": "Rag-Bag", "seats": 4, "hp": 300.0, "row": 0.0, "sail": 0.0, "turn": 0.5,
+		"text": "A boat's hull under a patched bag of sailcloth, lifted by a lamp-oil burner. It goes with the wind."},
 }
 ## Where each seat is, on the deck: the helm first
 const SEATS := {
@@ -17,6 +20,7 @@ const SEATS := {
 	"sloop": [Vector3(0, 0.9, -2.4), Vector3(-0.7, 0.9, 0.2), Vector3(0.7, 0.9, 0.2), Vector3(0, 0.9, 2.0)],
 	"longboat": [Vector3(0, 0.9, -3.9), Vector3(-0.7, 0.9, -2.2), Vector3(0.7, 0.9, -2.2), Vector3(-0.7, 0.9, -0.6),
 		Vector3(0.7, 0.9, -0.6), Vector3(-0.7, 0.9, 1.6), Vector3(0.7, 0.9, 1.6), Vector3(0, 0.9, 3.3)],
+	"ragbag": [Vector3(0, 0.9, -1.6), Vector3(-0.55, 0.9, 0.5), Vector3(0, 0.9, 1.7), Vector3(0.6, 0.9, -0.5)],
 }
 
 ## What each seat is for. The helm steers; the sail-hand works the sail and trims it to run faster;
@@ -26,6 +30,7 @@ const STATIONS := {
 	"raft": ["helm", "paddle"],
 	"sloop": ["helm", "sail", "lookout", "gun"],
 	"longboat": ["helm", "sail", "lookout", "gun", "oar", "oar", "oar", "oar"],
+	"ragbag": ["helm", "stoker", "lookout", "gun"],
 }
 const STATION_TEXT := {
 	"sail": "You work the sail: [%s] raises it, [%s] lowers it. Trimmed by your hand it runs a quarter faster.",
@@ -33,6 +38,7 @@ const STATION_TEXT := {
 	"gun": "You hold the swivel. Your shots strike a third harder from here.",
 	"oar": "You take an oar. Each oar manned makes the rowing faster.",
 	"paddle": "You take the second paddle. Two paddle faster than one.",
+	"stoker": "You feed the burner. With you at it the Rag-Bag climbs twice as fast and burns less oil. Hold [%s] to pour in lamp oil from your pack.",
 }
 const TRIM := 1.25          ## sail speed with a sail-hand at it
 const GUN_MULT := 1.33      ## the gunner's harm at the swivel
@@ -94,63 +100,88 @@ func _ready() -> void:
 		var c := bb.get_center()
 		m.transform = Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * k), Basis(Vector3.UP, turn) * Vector3(-c.x * k, -bb.end.y * k + 0.45, -c.z * k))
 		_deck.add_child(m)
-		var oar = w.box(Vector3.ZERO, Vector3(0.1, 0.1, 2.4), w._m.darkwood, false)
+		var oar = w.box(Vector3.ZERO, Vector3(0.1, 0.1, 2.4), WVessels.mat("planks", WVessels.DARKWOOD), false)
 		oar.reparent(_deck, false)
 		oar.position = Vector3(1.5, 0.5, -0.6)
 		oar.rotation.y = 0.2
 	elif kind == "raft":
 		for i in 6:
-			var lg = w.cyl(Vector3.ZERO, 0.24, 3.6, w._m.wood, false, -1.0, 8)
+			var lg = w.cyl(Vector3.ZERO, 0.24, 3.6, WVessels.mat("planks"), false, -1.0, 8)
 			lg.reparent(_deck, false)
 			lg.position = Vector3(-1.2 + i * 0.48, 0.15, 0)
 			lg.rotation.x = PI * 0.5
 		for z in [-1.3, 1.3]:
-			var bar = w.box(Vector3.ZERO, Vector3(3.0, 0.12, 0.25), w._m.darkwood, false)
+			var bar = w.box(Vector3.ZERO, Vector3(3.0, 0.12, 0.25), WVessels.mat("planks", WVessels.DARKWOOD), false)
 			bar.reparent(_deck, false)
 			bar.position = Vector3(0, 0.42, z)
-		var oar = w.box(Vector3.ZERO, Vector3(0.1, 0.1, 2.4), w._m.darkwood, false)
+		var oar = w.box(Vector3.ZERO, Vector3(0.1, 0.1, 2.4), WVessels.mat("planks", WVessels.DARKWOOD), false)
 		oar.reparent(_deck, false)
 		oar.position = Vector3(1.5, 0.5, -0.6)
 		oar.rotation.y = 0.2
 	else:
 		var k := 1.6 if kind == "longboat" else 1.0   # the longboat is the sloop drawn out
-		var hull = w.box(Vector3.ZERO, Vector3(2.4, 1.0, 5.4 * k), w._m.darkwood, false)
+		var hull = w.box(Vector3.ZERO, Vector3(2.4, 1.0, 5.4 * k), WVessels.mat("planks", WVessels.DARKWOOD), false)
 		hull.reparent(_deck, false)
 		hull.position = Vector3(0, 0.1, 0)
 		var bow := MeshInstance3D.new()
 		var pm := PrismMesh.new()
 		pm.size = Vector3(2.4, 1.6, 1.0)
 		bow.mesh = pm
-		bow.material_override = w._m.darkwood
+		bow.material_override = WVessels.mat("planks", WVessels.DARKWOOD)
 		_deck.add_child(bow)
 		bow.position = Vector3(0, 0.1, 2.7 * k + 0.5)
 		bow.rotation = Vector3(PI * 0.5, 0, 0)
-		var deck = w.box(Vector3.ZERO, Vector3(2.2, 0.1, 5.2 * k), w._m.wood, false)
+		var deck = w.box(Vector3.ZERO, Vector3(2.2, 0.1, 5.2 * k), WVessels.mat("planks"), false)
 		deck.reparent(_deck, false)
 		deck.position = Vector3(0, 0.62, 0)
 		for side in [-1.0, 1.0]:
-			var rail = w.box(Vector3.ZERO, Vector3(0.12, 0.35, 5.2 * k), w._m.wood, false)
+			var rail = w.box(Vector3.ZERO, Vector3(0.12, 0.35, 5.2 * k), WVessels.mat("planks"), false)
 			rail.reparent(_deck, false)
 			rail.position = Vector3(side * 1.15, 0.85, 0)
 			if kind == "longboat":
 				for i in 4:
-					var oar = w.box(Vector3.ZERO, Vector3(2.2, 0.08, 0.1), w._m.darkwood, false)
+					var oar = w.box(Vector3.ZERO, Vector3(2.2, 0.08, 0.1), WVessels.mat("planks", WVessels.DARKWOOD), false)
 					oar.reparent(_deck, false)
 					oar.position = Vector3(side * 2.0, 0.55, -2.6 + i * 1.6)
 					oar.rotation.z = side * 0.35
-		var mast = w.cyl(Vector3.ZERO, 0.12, 6.5, w._m.darkwood, false, 0.09, 8)
+		var mast = w.cyl(Vector3.ZERO, 0.12, 6.5, WVessels.mat("planks", WVessels.DARKWOOD), false, 0.09, 8)
 		mast.reparent(_deck, false)
 		mast.position = Vector3(0, 3.8, 0.6)
 		_sail_n = Node3D.new()
 		_deck.add_child(_sail_n)
 		_sail_n.position = Vector3(0, 0, 0.6)
-		var cloth = w.box(Vector3.ZERO, Vector3(0.04, 4.6, 2.8), w._m.cloth, false)
+		var cloth = w.box(Vector3.ZERO, Vector3(0.04, 4.6, 2.8), WVessels.mat("sailcloth"), false)
 		cloth.reparent(_sail_n, false)
 		cloth.position = Vector3(0, 4.0, -1.4)
-		var boom = w.cyl(Vector3.ZERO, 0.07, 3.0, w._m.darkwood, false, -1.0, 6)
+		var boom = w.cyl(Vector3.ZERO, 0.07, 3.0, WVessels.mat("planks", WVessels.DARKWOOD), false, -1.0, 6)
 		boom.reparent(_sail_n, false)
 		boom.position = Vector3(0, 1.6, -1.4)
 		boom.rotation.x = PI * 0.5
+		# Detail (vessel kit): rub strakes and a keel, stays and shrouds from the masthead, a coil of line and a
+		# bucket on deck, and the stern lantern's iron cage
+		var dark := WVessels.mat("planks", Color(0.48, 0.43, 0.4))
+		var keel = w.box(Vector3.ZERO, Vector3(0.18, 0.16, 5.6 * k), dark, false)
+		keel.reparent(_deck, false)
+		keel.position = Vector3(0, -0.42, 0.2)
+		for side in [-1.0, 1.0]:
+			for y in [-0.05, 0.38]:
+				var strake = w.box(Vector3.ZERO, Vector3(0.06, 0.1, 5.3 * k), dark, false)
+				strake.reparent(_deck, false)
+				strake.position = Vector3(side * 1.22, y, 0)
+			WVessels.rope(w, _deck, Vector3(side * 1.15, 0.9, 0.6), Vector3(side * 0.08, 6.9, 0.6), 0.02)
+		WVessels.rope(w, _deck, Vector3(0, 0.9, 2.7 * k + 0.6), Vector3(0, 6.9, 0.65), 0.02)
+		WVessels.rope(w, _deck, Vector3(0, 0.9, -2.5 * k), Vector3(0, 6.9, 0.55), 0.02)
+		WVessels.coil(w, _deck, Vector3(-0.6, 0.68, 1.8 * k))
+		WVessels.bucket(w, _deck, Vector3(0.6, 0.67, -1.6 * k))
+		var cage: MeshInstance3D = w.cyl(Vector3.ZERO, 0.13, 0.3, WVessels.mat("iron"), false, 0.1, 6)
+		cage.reparent(_deck, false)
+		cage.position = Vector3(0, 2.0, -2.6 * k)
+		var cap: MeshInstance3D = w.cyl(Vector3.ZERO, 0.16, 0.12, WVessels.mat("iron"), false, 0.03, 6)
+		cap.reparent(_deck, false)
+		cap.position = Vector3(0, 2.21, -2.6 * k)
+		var post: MeshInstance3D = w.cyl(Vector3.ZERO, 0.04, 1.0, WVessels.mat("planks", WVessels.DARKWOOD), false, 0.04, 6)
+		post.reparent(_deck, false)
+		post.position = Vector3(0, 1.35, -2.6 * k)
 		_lamp = OmniLight3D.new()
 		_lamp.light_color = Color(1.0, 0.75, 0.45)
 		_lamp.light_energy = 1.2

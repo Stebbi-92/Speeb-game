@@ -31,7 +31,7 @@ Joining from the internet list or by code works whatever the host's router is, w
 - Hand things to a friend nearby from your pack.
 - Beds can belong to one player. Lie down in a bed to make it yours, give it to a friend or free it. Only its owner wakes there after a fall.
 - With more than four, three in four lying down is enough to sleep through the night.
-- The Longboat seats eight.
+- The Longboat seats eight, and the Rag-Bag four.
 - The host can open **Players** in the pause menu and **Send away** someone. They can't come back under that name until the host closes the game.
 
 ## Walking together
@@ -41,7 +41,7 @@ Joining from the internet list or by code works whatever the host's router is, w
 - **Coming in late.** A new player in a fellowship that has lit beacons comes with what it can spare: worked-up starting arms, a revolver, more ammunition and healing, and more again for each beacon lit.
 - **Trades.** If you lack what only a friend's trade makes, What now tells you whom to ask.
 - **Vault gates.** The last gate in a deep vault, before its keeper, is wound up at two winches, one each side. Alone it takes about twenty seconds; two together, four.
-- **Boat stations.** Each seat on a boat is a station. The **helm** steers. The **sail**-hand raises and lowers the sail and runs the boat a quarter faster. The **lookout** sees forms on the water far off and calls where they lie. The **gun** seat holds a swivel: shots from it strike a third harder. Each **oar** manned on the Longboat, or the raft's second paddle, rows faster. Hold interact on the boat to move to a free station.
+- **Boat stations.** Each seat on a boat is a station. The **helm** steers. The **sail**-hand raises and lowers the sail and runs the boat a quarter faster. The **lookout** sees forms on the water far off and calls where they lie. The **gun** seat holds a swivel: shots from it strike a third harder. Each **oar** manned on the Longboat, or the raft's second paddle, rows faster. On the Rag-Bag the **stoker** feeds the burner, so it climbs twice as fast and burns less oil. Hold interact on the boat to move to a free station.
 - **Two fronts.** With five or more players, kindling a beacon also brings a raid on the nearest camp to it, so some must ride back to hold it while the others keep the vigil.
 
 ## A bigger fellowship, a harder waste

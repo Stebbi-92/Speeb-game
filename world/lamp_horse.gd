@@ -312,11 +312,11 @@ func from_data(d: Dictionary) -> void:
 ## tyres, a tarred iron tank, Wendel's finned engine block, a hide seat with bags, and a lamp up front.
 ## ("front" alone: the one wheel on the frame in Wendel's Shed.)
 static func draw_frame(w, n: Node3D, on: Array) -> void:
-	var red: StandardMaterial3D = _mat(w, Color(0.48, 0.22, 0.14), 0.7, 0.35, 0.3, 0.45)
-	var dark: StandardMaterial3D = _mat(w, Color(0.2, 0.19, 0.18), 0.6, 0.25, 0.3, 0.6)
-	var hide: StandardMaterial3D = _mat(w, Color(0.42, 0.3, 0.2), 0.85, 0.3, 0.35)
-	var brass: StandardMaterial3D = _mat(w, Color(0.78, 0.6, 0.3), 0.4, 0.15, 0.3, 0.7)
-	var tar: StandardMaterial3D = _mat(w, Color(0.1, 0.09, 0.08), 0.5, 0.2, 0.3)
+	var red := WVessels.mat("painted")
+	var dark := WVessels.mat("iron", Color(0.7, 0.7, 0.7), 0.5)
+	var hide := WVessels.mat("hide")
+	var brass := WVessels.mat("brass")
+	var tar := WVessels.mat("tar")
 	if "frame" in on:
 		# The backbone from the head to the rear hub, the down tube, the forks and the bars
 		_bar(w, n, Vector3(0, 0.95, 0.75), Vector3(0, 0.55, -0.85), 0.05, red)
@@ -337,6 +337,11 @@ static func draw_frame(w, n: Node3D, on: Array) -> void:
 		WDress._own(n, lp)
 		lp.position = Vector3(0, 1.02, 0.92)
 		lp.rotation.x = PI * 0.5
+		# Its lens: thick yellowed glass in a brass ring
+		var lens: MeshInstance3D = w.cyl(Vector3.ZERO, 0.075, 0.02, _lens_mat(), false, 0.075, 12)
+		WDress._own(n, lens)
+		lens.position = Vector3(0, 1.02, 0.995)
+		lens.rotation.x = PI * 0.5
 	if "wheels" in on or "front" in on:
 		var fw := Node3D.new()
 		WDress._own(n, fw)
@@ -358,6 +363,11 @@ static func draw_frame(w, n: Node3D, on: Array) -> void:
 			var seam: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.34, 0.24, 0.03), tar, false)
 			WDress._own(tk, seam)
 			seam.position.z = z
+		for z in [-0.18, 0.18]:
+			for x in [-0.12, 0.0, 0.12]:
+				var rv: MeshInstance3D = w.cyl(Vector3.ZERO, 0.012, 0.02, brass, false, 0.012, 6)
+				WDress._own(tk, rv)
+				rv.position = Vector3(x, 0.125, z)
 		var cap: MeshInstance3D = w.cyl(Vector3.ZERO, 0.045, 0.05, brass, false, 0.04, 8)
 		WDress._own(tk, cap)
 		cap.position = Vector3(0, 0.13, 0.12)
@@ -392,13 +402,37 @@ static func draw_frame(w, n: Node3D, on: Array) -> void:
 			var flap: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.17, 0.08, 0.38), tar, false)
 			WDress._own(bag, flap)
 			flap.position.y = 0.13
+			for z in [-0.1, 0.1]:
+				var strap: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.175, 0.3, 0.03), hide, false)
+				WDress._own(bag, strap)
+				strap.position = Vector3(0, 0.02, z)
+				var buckle: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.18, 0.04, 0.035), brass, false)
+				WDress._own(bag, buckle)
+				buckle.position = Vector3(0, -0.05, z)
+		# A bedroll of sackcloth strapped behind the seat
+		var roll: MeshInstance3D = w.cyl(Vector3.ZERO, 0.09, 0.44, WVessels.mat("sack", Color(0.72, 0.64, 0.56)), false, 0.09, 10)
+		WDress._own(n, roll)
+		roll.position = Vector3(0, 0.95, -0.6)
+		roll.rotation.z = PI * 0.5
+		for x in [-0.12, 0.12]:
+			var band := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.09
+			tm.outer_radius = 0.11
+			tm.rings = 12
+			tm.ring_segments = 4
+			band.mesh = tm
+			band.material_override = hide
+			WDress._own(n, band)
+			band.position = Vector3(x, 0.95, -0.6)
+			band.rotation.z = PI * 0.5
 
 
 ## A spoked wheel about n's x axis: a heartwood rim, iron spokes, a hide tyre and a hub. Its first child turns.
 static func draw_wheel(w, n: Node3D, r: float) -> void:
-	var wood: StandardMaterial3D = _mat(w, Color(0.36, 0.24, 0.16), 0.85, 0.35, 0.3)
-	var iron: StandardMaterial3D = _mat(w, Color(0.28, 0.27, 0.26), 0.55, 0.25, 0.3, 0.6)
-	var hide: StandardMaterial3D = _mat(w, Color(0.16, 0.13, 0.11), 0.9, 0.3, 0.35)
+	var wood := WVessels.mat("planks", Color(0.7, 0.55, 0.45), 0.25)
+	var iron := WVessels.mat("iron", Color.WHITE, 0.3)
+	var hide := WVessels.mat("hide", Color(0.4, 0.36, 0.34))
 	var spin := Node3D.new()
 	WDress._own(n, spin)
 	var tyre := MeshInstance3D.new()
@@ -428,17 +462,6 @@ static func draw_wheel(w, n: Node3D, r: float) -> void:
 	var hub: MeshInstance3D = w.cyl(Vector3.ZERO, 0.06, 0.14, iron, false, 0.06, 10)
 	WDress._own(spin, hub)
 	hub.rotation.z = PI * 0.5
-
-
-static var _mats := {}
-
-
-## One material for each look, kept for every Lamp-Horse (so its parts draw together).
-static func _mat(w, c: Color, rough: float, noise: float, sc: float, metal := 0.0) -> StandardMaterial3D:
-	var k := "%s|%.2f|%.2f" % [c.to_html(), rough, metal]
-	if not _mats.has(k):
-		_mats[k] = w.mat(c, rough, noise, sc, metal)
-	return _mats[k]
 
 
 static func _bar(w, n: Node3D, a: Vector3, b: Vector3, r: float, m: Material) -> void:
@@ -492,3 +515,16 @@ static func shed_finds(w, crate_id: String) -> Array:
 	if w.flags.has("rarefind_" + crate_id.trim_suffix("_0")) or not w.has_verb(WRares.SHED_FIRES):
 		return []
 	return [str(rd.find), "wendel_block"]
+
+
+static var _lens: StandardMaterial3D
+
+
+## The lamp's glass, shared by every Lamp-Horse.
+static func _lens_mat() -> StandardMaterial3D:
+	if _lens == null:
+		_lens = StandardMaterial3D.new()
+		_lens.albedo_color = Color(0.95, 0.88, 0.62)
+		_lens.roughness = 0.08
+		_lens.metallic = 0.2
+	return _lens

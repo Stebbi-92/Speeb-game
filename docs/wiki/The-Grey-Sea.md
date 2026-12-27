@@ -140,12 +140,26 @@ Swimming costs breath, and running in the water costs much more. Out of breath i
 
 Make a boat at a workbench, then use it from your pack at the shore to launch it. The first aboard takes the helm. Boats run aground in the shallows. Hold the use key on a hurt boat to mend it with 4 wood.
 
+## The Rag-Bag
+
+A makeshift airship: a short boat's hull hung under a patched bag of grey sailcloth, lifted by a lamp-oil burner. The Wrights made the first for Castellan Dren of Kalaja, who feared an enemy from the air. Nobody who sees it believes it will fly.
+
+- **The book.** Once you have finished your first near isle (searched its heart and found its lost book, any isle), Gaffer Brine at Brine Cove has *The Wrights' Lift-Book* for you, for ten scrap. Read it, and the whole fellowship learns its five parts.
+- **Building it.** Make the parts at a workbench: the **hull** (14 deadwood, 2 heartwood, 2 cloth), the **bag** (10 cloth, 3 hide, 2 tar), the **rigging** (4 cloth, 4 scrap iron), the **burner** (6 scrap iron, 1 clockwork, 1 lamp oil) and the **ballast and propeller** (4 deadwood, 1 clockwork, 2 scrap iron). Set the hull down from your pack on open ground or at the shore, then use it to fit the rest in that order. One Rag-Bag to a world: the fellowship shares it.
+- **Oil.** Hold the use key on it to fill its burner with lamp oil (four flasks). A flask lasts about two kilometres aloft. Dry, it comes down slowly where it is.
+- **Flying.** The first aboard takes the helm. Hold **jump** to give it heat and climb, **crouch** to let it down; forward and back crank the propeller; left and right turn it. It goes with the wind, about as fast as a sloop before it, and flies up to 80 m over the ground or the sea. You can step off only once it is down, on the ground or the water.
+- **Four seats, four stations:** the **helm**; the **stoker**, who feeds the burner so it climbs twice as fast and burns less (hold the use key aboard to pour in oil); the **lookout**, who calls what moves below; and the **gun**, whose shots strike a third harder. Alone at the helm it sags unless you keep the burner going, and it burns a third more.
+- **No cargo.** Cargo is heavy. You cannot board with beacon oil, an ember, a key, ore or far materials in your pack, as at the waystones.
+- **Its limits.** Before the fifth fire the wind will not let it out over the far sea, and before the seventh it is driven back from the Far Shores. A gale drives it down and toward the nearest shore. The Grey Wyrm cannot reach it in the air, but its burner is a lamp: by night it is seen from far off, and over the deep it draws what a lit lamp draws.
+- **Torn down.** Blows that strike those aboard hole the bag, and a hillside struck at speed scrapes the hull. A burnt-out bag brings it down and throws you clear. It stays where it fell: hold the use key on it to patch the bag with 6 cloth and 1 tar.
+
 ## Lost books
 
 Read a lost book and the whole fellowship learns what it teaches.
 
 - **The Shipwright's Folio**: The Sloop-wright's drawings, salt-stained. Teaches the Sloop. The fifth fire brings it.
 - **The Longboat-wright's Book**: Eight oars and a long keel. Teaches the Longboat. The sixth fire brings it.
+- **The Wrights' Lift-Book**: Drawings the Wrights made for Castellan Dren. Teaches the five parts of the Rag-Bag. Gaffer Brine has it once you have finished a near isle.
 - **The Furrier's Pattern**: How to cut and sew hides fur-side in. Teaches the Fur Coat and Fur Hood.
 - **The Herbwife's Notes**: Pressed flowers and careful measures. Teaches a cheaper salve.
 - **Storm Rigging**: Knots and sail plans for heavy weather. Your boats run a fifth faster.

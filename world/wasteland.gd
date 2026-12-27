@@ -6104,12 +6104,21 @@ func waystone_carry_why() -> String:
 		return "Get down first: %s will not pass a waystone." % ("the Lamp-Horse" if player.mount is WHorse else "a cat")
 	if ember_by == Net.me():
 		return "An ember will not pass a waystone. Carry it by road."
+	var heavy := heavy_cargo()
+	if heavy != "":
+		return "%s will not pass a waystone. Cargo goes by road and sea." % Items.iname(heavy)
+	return ""
+
+
+## Cargo in this pilgrim's pack, which goes only by road and sea (not through waystones, not in the Rag-Bag):
+## beacon oil, ore, far materials, the keys. Its id, or "".
+func heavy_cargo() -> String:
 	for slot in inv.slots:
 		if slot == null:
 			continue
 		var id := str(slot.id) if slot is Dictionary else str(slot[0])
 		if id in WAY_CARGO or id in WArms.FAR_STUFF or id.begins_with("heart_") or id.begins_with("coal_"):
-			return "%s will not pass a waystone. Cargo goes by road and sea." % Items.iname(id)
+			return id
 	return ""
 
 
@@ -6951,6 +6960,8 @@ func _rq_open(by: int, id: String) -> void:
 			if book != "":
 				bag.add(book, 1)
 				flags["found_" + book] = true
+				if book in Items.ISLE_BOOKS.values() and quests:
+					quests.offer_stories.call_deferred()   # an isle's heart searched: Gaffer has the Lift-Book (WAirship)
 			# A spirit-cat relic, once, in a shrine's offerings or a sealed vault
 			# A leaf of Brelm's journal, now and then, in the waste's ruins
 			var leaf := endings.next_leaf()
@@ -8716,6 +8727,8 @@ func _serpent_watch() -> void:
 		var p: Vector3 = t.global_position
 		if not terrain.is_water(p.x, p.z, 4.0) or sea.open_water(p, 240.0) < 160.0 or (lights and lights.lane_safe(p)):
 			continue
+		if p.y > WIsles.SEA_Y + 12.0:
+			continue   # aloft in the Rag-Bag: the Grey Wyrm cannot reach the air
 		if randf() > 0.15:
 			continue
 		var a := randf() * TAU
@@ -10099,13 +10112,15 @@ func _w_fleet_gone() -> void:
 		hud.notify("With the dawn the grey ship is gone, as if it had never been.")
 
 
-func _w_boat(bid: int, k: String, p: Vector3, yaw: float, hp: float) -> void:
+func _w_boat(bid: int, k: String, p: Vector3, yaw: float, hp: float, extra := {}) -> void:
 	if boats.has(bid) and is_instance_valid(boats[bid]):
 		return
 	boat_next = maxi(boat_next, bid + 1)
-	var b := WBoat.new().setup(self, bid, k)
+	var b: WBoat = (WAirship.new() if k == WAirship.KIND else WBoat.new()).setup(self, bid, k)
 	b.yaw = yaw
 	b.hp = hp
+	if b is WAirship:
+		(b as WAirship).extra_set(extra)
 	add_child(b)
 	b.global_position = p
 	b.net_set(p, yaw, 0.0, 0)
@@ -10176,7 +10191,9 @@ func _w_riders(bid: int, r: Dictionary) -> void:
 		player.velocity = Vector3.ZERO
 		if int(r[Net.me()]) == 0:
 			var how := "Steer with [%s] and [%s]. " % [Game.key_text("move_left"), Game.key_text("move_right")]
-			if float(b.spec.sail) > 0.0:
+			if b is WAirship:
+				how += "Hold [%s] to give it heat and climb, [%s] to let it down; [%s] and [%s] crank the propeller. It goes with the wind." % [Game.key_text("jump"), Game.key_text("soft"), Game.key_text("move_forward"), Game.key_text("move_back")]
+			elif float(b.spec.sail) > 0.0:
 				how += "[%s] raises the sail, [%s] lowers it; it runs best before the wind." % [Game.key_text("move_forward"), Game.key_text("move_back")]
 			else:
 				how += "[%s] and [%s] paddle." % [Game.key_text("move_forward"), Game.key_text("move_back")]
@@ -10200,6 +10217,8 @@ func _station_told(b: WBoat) -> void:
 	var t: String = WBoat.STATION_TEXT.get(st, "You sit aboard. Shoot from here.")
 	if st == "sail":
 		t = t % [Game.key_text("move_forward"), Game.key_text("move_back")]
+	elif st == "stoker":
+		t = t % Game.key_text("interact")
 	hud.notify(t + " Hold [%s] on the boat to change station, press it to step off." % Game.key_text("interact"))
 
 
@@ -10255,20 +10274,22 @@ func _leave_boat(b: WBoat) -> void:
 	player.velocity = Vector3.ZERO
 
 
-func _w_boat_move(bid: int, p: Vector3, yaw: float, sp: float, sl: int) -> void:
+func _w_boat_move(bid: int, p: Vector3, yaw: float, sp: float, sl: int, fuel := -1.0) -> void:
 	if not boats.has(bid):
 		return
 	var b: WBoat = boats[bid]
 	if b.riders.has(Net.me()) and int(b.riders[Net.me()]) == 0:
 		return   # it is ours to steer
 	b.net_set(p, yaw, sp, sl)
+	if fuel >= 0.0 and b is WAirship:
+		(b as WAirship).fuel = clampf(fuel, 0.0, WAirship.TANK)   # the helm counts the oil it burns
 
 
 ## A change to a boat's hull, by how much: the host adds up several at once (two serpents in one breath) rightly.
 func _rq_boat_hp(bid: int, change: float) -> void:
 	if Net.authority() and boats.has(bid):
 		var b: WBoat = boats[bid]
-		shared("_w_boat_hp", [bid, minf(float(b.spec.hp), b.hp + change)])
+		shared("_w_boat_hp", [bid, clampf(b.hp + change, 0.0, float(b.spec.hp))])
 
 
 func _w_boat_hp(bid: int, hp: float) -> void:
@@ -10277,8 +10298,8 @@ func _w_boat_hp(bid: int, hp: float) -> void:
 	var b: WBoat = boats[bid]
 	b.hp = hp
 	b._refresh_prompt()
-	if hp <= 0.0 and Net.authority():
-		shared("_w_boat_gone", [bid, true])
+	if hp <= 0.0 and Net.authority() and not b is WAirship:
+		shared("_w_boat_gone", [bid, true])   # (the Rag-Bag is not lost: it comes down, and is patched where it lies)
 
 
 ## Harm to a boat (only the host's count of it matters).
@@ -10304,6 +10325,50 @@ func _w_boat_gone(bid: int, wrecked: bool) -> void:
 	b.queue_free()
 	if ready_world:
 		autosave_soon(5.0)
+
+
+## The Rag-Bag's hull set down (WAirship.set_down): the host makes it, one to a world.
+func _rq_air_new(_by: int, p: Vector3, yaw: float) -> void:
+	if not Net.authority():
+		return
+	for b in boats.values():
+		if b is WAirship and is_instance_valid(b):
+			return
+	var bid := boat_next
+	boat_next += 1
+	shared("_w_boat", [bid, WAirship.KIND, p, yaw, float(WBoat.KINDS[WAirship.KIND].hp), {"parts": ["hull"], "fuel": 0.0}])
+
+
+## A part fitted to the Rag-Bag, if it is the one it wants next.
+func _rq_air_part(bid: int, part: String) -> void:
+	if not Net.authority() or not boats.has(bid) or not boats[bid] is WAirship:
+		return
+	var a: WAirship = boats[bid]
+	if a.missing() != part:
+		return
+	shared("_w_air_parts", [bid, a.parts + [part]])
+
+
+func _w_air_parts(bid: int, p: Array) -> void:
+	if boats.has(bid) and boats[bid] is WAirship:
+		(boats[bid] as WAirship).parts_set(p)
+		if ready_world:
+			autosave_soon(3.0)
+
+
+## Oil into the Rag-Bag's burner, a flask poured from a pack: told to all as a change, so the helm (whose count
+## of what it burns goes out with where it is) and those without a helm agree.
+func _rq_air_fuel(bid: int, change: float) -> void:
+	if Net.authority() and boats.has(bid) and boats[bid] is WAirship:
+		shared("_w_air_fuel", [bid, clampf(change, 0.0, WAirship.TANK)])
+
+
+func _w_air_fuel(bid: int, change: float) -> void:
+	if boats.has(bid) and boats[bid] is WAirship:
+		var a: WAirship = boats[bid]
+		a.fuel_set(a.fuel + change)
+		if ready_world:
+			autosave_soon(5.0)
 
 
 ## Lost books may teach a better rig.
@@ -11327,7 +11392,7 @@ func _boats_data() -> Dictionary:
 	for bid in boats:
 		var b: WBoat = boats[bid]
 		if is_instance_valid(b):
-			out[bid] = [b.kind, Game.world_pos(b), b.yaw, b.hp]
+			out[bid] = [b.kind, Game.world_pos(b), b.yaw, b.hp] + ([(b as WAirship).extra_data()] if b is WAirship else [])
 	return out
 
 
@@ -11400,7 +11465,7 @@ func apply_world(d: Dictionary) -> void:
 		for bid in bd:
 			var e = bd[bid]
 			if e is Array and e.size() >= 4 and WBoat.KINDS.has(str(e[0])) and e[1] is Vector3:
-				_w_boat(int(bid), str(e[0]), e[1], float(e[2]), float(e[3]))
+				_w_boat(int(bid), str(e[0]), e[1], float(e[2]), float(e[3]), e[4] if e.size() > 4 and e[4] is Dictionary else {})
 	rules = WRules.clean(d.get("rules"))
 	Game.wrules = rules
 	map_marks = []

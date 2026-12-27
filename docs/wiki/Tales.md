@@ -41,6 +41,7 @@ The people of the towns have their own stories. Each tale is offered by one pers
 | The Mainland | Solveig | Keeper's Croft |  |
 | The Wages of the Drowned | Nell Brine | Brine Cove |  |
 | The Olive Ship's Book | Gaffer Brine | Brine Cove | The Wages of the Drowned |
+| The Wrights' Lift-Book | Gaffer Brine | Brine Cove | Your first near isle finished |
 | A Bead Short | Hob | the Round | The third fire |
 | The Night at the White Choir | Hob | the Round | A Bead Short, and the fifth fire |
 | The Last Station | Hob | the Round | The Night at the White Choir |

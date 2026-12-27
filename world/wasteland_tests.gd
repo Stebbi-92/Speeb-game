@@ -24632,6 +24632,184 @@ func debug_crowdthrift() -> void:
 	get_tree().quit()
 
 
+## The Rag-Bag (WAirship): Gaffer's tale waits on a finished near isle; the Lift-Book teaches five parts; the hull
+## is set down and fitted in order; it is filled with oil and boarded only without cargo; it climbs with heat, is
+## not stepped off aloft, sags alone, burns its oil, is turned back where the road has not opened the sea, comes
+## down burnt out and is patched where it lies; and it is kept with its parts and oil.
+func debug_ragbag() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	player.max_health = 100000.0
+	player.health = 100000.0
+	# Gaffer's tale: not before a near isle is finished, then offered at Brine Cove
+	for f in WQuests.ISLE_DONE:
+		flags.erase(f)
+	quests.offer_stories()
+	var cove_placed: bool = isle_folk != null and isle_folk.placed("cove")
+	var before := _offered("cove_lift")
+	flags["found_book_kanun"] = true
+	quests.offer_stories()
+	var after := _offered("cove_lift")
+	var same_books: bool = WQuests.ISLE_DONE == Items.ISLE_BOOKS.values().map(func(b): return "found_" + str(b))
+	print("RAGBAG tale cove=%s before=%s after=%s books=%s" % [cove_placed, before, after, same_books])
+	# The book teaches the five parts
+	var shown_before := _recipe_shown(WAirship.PART_ITEM.hull)
+	flags[WAirship.BOOK] = true
+	var taught := not shown_before
+	for p in WAirship.PART_ITEM.values():
+		taught = taught and _recipe_shown(p)
+	# Set down, one to a world, fitted in order
+	for b in boats.values():
+		if b is WAirship:
+			_w_boat_gone(b.id, false)
+	await get_tree().process_frame
+	inv.add(WAirship.PART_ITEM.hull, 2)
+	var down: bool = WAirship.set_down(self, WAirship.PART_ITEM.hull)
+	await get_tree().process_frame
+	var a: WAirship = null
+	for b in boats.values():
+		if b is WAirship:
+			a = b
+	var one: bool = a != null and a.parts == ["hull"] and not WAirship.set_down(self, WAirship.PART_ITEM.hull)
+	if a == null:
+		print("RAGBAG none")
+		get_tree().quit()
+		return
+	# Away from the sea and the town, on open ground
+	var at := player.global_position + Vector3(0, 0, 6)
+	at.y = a.ground_y(at.x, at.z, at.y + 60.0)
+	a.global_position = at
+	a._net_to = at
+	inv.add(WAirship.PART_ITEM.burner, 1)
+	a.used()   # the bag comes before the burner: nothing fits
+	var order: bool = a.parts == ["hull"]
+	for p in ["ragbag_bag", "ragbag_rigging", "ragbag_screw"]:
+		inv.add(p, 1)
+	for k in 5:
+		a.used()
+	var whole: bool = a.complete() and a.parts == WAirship.PARTS
+	await get_tree().process_frame
+	var drawn: bool = a._bag_n != null and a._flame != null and a._screw_n != null
+	# Oil, and no cargo aboard
+	var oil0: int = inv.count("oil")
+	inv.add("oil", 6)
+	a.fill()
+	var filled: bool = is_equal_approx(a.fuel, WAirship.TANK) and inv.count("oil") == oil0 + 2
+	inv.add("beacon_oil", 1)
+	a.used()
+	var no_cargo: bool = a.riders.is_empty() and player.vessel == null
+	inv.take("beacon_oil", inv.count("beacon_oil"))
+	a.used()
+	await get_tree().process_frame
+	var helm: bool = player.vessel == a and a.station_of(Net.me()) == "helm" and WBoat.STATIONS.ragbag == ["helm", "stoker", "lookout", "gun"]
+	print("RAGBAG build taught=%s down=%s one=%s order=%s whole=%s drawn=%s filled=%s no_cargo=%s helm=%s" % [taught, down, one, order, whole, drawn, filled, no_cargo, helm])
+	# Up: heat climbs it; it is not stepped off aloft; it burns oil
+	clock = 12.0
+	var f0 := a.fuel
+	var y0 := a.global_position.y
+	Input.action_press("jump")
+	await get_tree().create_timer(9.0).timeout
+	Input.action_release("jump")
+	var climbed := a.height()
+	var rose: bool = climbed > 5.0 and a.global_position.y > y0 + 5.0
+	var burns: bool = a.fuel < f0
+	var lit: bool = a.burning and a._flame.visible
+	a.used()
+	var stays: bool = player.vessel == a and a.riders.has(Net.me())
+	var seat_ok: bool = player.global_position.distance_to(a.seat_pos(player)) < 0.5
+	# Alone it sags without the burner kept going
+	var w1 := a.alt_want
+	await get_tree().create_timer(5.0).timeout
+	var sags: bool = a.alt_want < w1 - WAirship.ALONE_SAG * 3.0 and a.manned("stoker") == 0
+	# The wind carries it
+	var p0 := a.global_position
+	await get_tree().create_timer(3.0).timeout
+	var drifts: bool = Vector2(a.global_position.x - p0.x, a.global_position.z - p0.z).length() > 1.0 or sea.wind < 0.05
+	print("RAGBAG fly rose=%s climbed=%.1f burns=%s lit=%s stays=%s seat=%s sags=%s drifts=%s ceil=%s" % [rose, climbed, burns, lit, stays, seat_ok, sags, drifts, WAirship.CEIL])
+	# The road's reach: short of the far sea before the fifth fire, never over the Far Shores before the seventh
+	var keep_most = flags.get("most_lit", null)
+	flags["most_lit"] = 0
+	var shore := Vector3.INF
+	for il in terrain.isles:
+		if bool(WIsles.THEMES.get(str(il.key), {}).get("shore", false)):
+			shore = Vector3(il.c.x, 0, il.c.y)
+	# A point on the far sea clear of every Far Shore isle (where they lie differs from world to world)
+	var far_r: float = WPlaces.K * open_sea.FAR_EDGE * 1.2 if open_sea else 9000.0
+	var far := Vector3(far_r, 0, 0)
+	for k in 24:
+		var fp := Vector3(cos(TAU * k / 24.0) * far_r, 0, sin(TAU * k / 24.0) * far_r)
+		var clear := true
+		for il in terrain.isles:
+			if bool(WIsles.THEMES.get(str(il.key), {}).get("shore", false)) and Vector2(fp.x, fp.z).distance_to(Vector2(il.c)) < float(il.r) + 400.0:
+				clear = false
+		if clear:
+			far = fp
+			break
+	var home_ok: bool = WAirship.reach_why(self, spawn_pos) == ""
+	var far_shut: bool = WAirship.reach_why(self, far) != ""
+	flags["most_lit"] = 5
+	var far_open: bool = WAirship.reach_why(self, far) == ""
+	var shore_shut: bool = shore == Vector3.INF or WAirship.reach_why(self, shore) != ""
+	flags["most_lit"] = 7
+	var shore_open: bool = shore == Vector3.INF or WAirship.reach_why(self, shore) == ""
+	if keep_most == null:
+		flags.erase("most_lit")
+	else:
+		flags["most_lit"] = keep_most
+	print("RAGBAG reach home=%s far_shut=%s far_open=%s shore_shut=%s shore_open=%s" % [home_ok, far_shut, far_open, shore_shut, shore_open])
+	# Dry: it comes down slowly
+	Input.action_press("jump")
+	await get_tree().create_timer(3.0).timeout
+	Input.action_release("jump")
+	a.fuel = 0.002
+	var hd := a.height()
+	await get_tree().create_timer(3.0).timeout
+	var dry: bool = a.fuel == 0.0 and not a.burning and (a.height() < hd - 1.0 or not a.aloft())
+	# Burnt out: it comes down, throws those aboard clear, stays, and is patched where it lies
+	a.fuel = 2.0
+	Input.action_press("jump")
+	await get_tree().create_timer(4.0).timeout
+	Input.action_release("jump")
+	var high := a.height()
+	_rq_boat_hp(a.id, -10000.0)
+	for k in 60:
+		await get_tree().create_timer(0.25).timeout
+		if player.vessel == null:
+			break
+	var thrown: bool = player.vessel == null and a.riders.is_empty() and high > 3.0
+	var kept: bool = boats.has(a.id) and is_instance_valid(a) and a.hp <= 0.0
+	inv.add("cloth", 6)
+	inv.add("tar", 1)
+	a.mend()
+	var patched: bool = a.hp > 0.0
+	print("RAGBAG down dry=%s thrown=%s kept=%s patched=%s" % [dry, thrown, kept, patched])
+	# Kept: its parts and its oil go with the world
+	var bd := _boats_data()
+	var aid := a.id
+	var e: Array = bd[aid]
+	_w_boat_gone(aid, false)
+	await get_tree().process_frame
+	_w_boat(aid, str(e[0]), e[1], float(e[2]), float(e[3]), e[4] if e.size() > 4 else {})
+	var b2 = boats.get(aid)
+	var saved: bool = b2 is WAirship and (b2 as WAirship).complete() and absf((b2 as WAirship).fuel - 2.0) < 0.5 and e.size() == 5
+	var old_ok := true
+	_w_boat(991, "sloop", spawn_pos + Vector3(0, 0, 40), 0.0, 420.0)   # an old boat, kept as it was
+	old_ok = boats.has(991) and not boats[991] is WAirship and _boats_data()[991].size() == 4
+	_w_boat_gone(991, false)
+	print("RAGBAG kept saved=%s old=%s" % [saved, old_ok])
+	get_tree().quit()
+
+
+## Whether a tale is on offer anywhere now.
+func _offered(sid: String) -> bool:
+	for at in quests.offers:
+		for o in quests.offers[at]:
+			if str(o.get("story", "")) == sid:
+				return true
+	return false
+
+
 ## Foes pressed together about a pilgrim stand on the ground, not up one another's backs; a wall they still climb.
 func debug_foeheap() -> void:
 	while not ready_world:

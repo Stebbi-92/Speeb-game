@@ -85,6 +85,7 @@ The waste is not the world. It is the part of the world the beacons could see. P
 - The olive casks Orla remembers from her girlhood (her mother was born here; see Lives).
 - A dome with a child's drawings of the sea on the walls, all of them with ships.
 - The Castellan's chair on the top of the keep, facing the sea, with a telescope still pointed at the horizon.
+- An iron ring set in the keep's roof, where the Wrights' watch-bag was once tied off. Gaffer Brine keeps the Wrights' Lift-Book that was made for it (the Rag-Bag, Gameplay bible).
 
 **For 0.9.** Kalaja is the first version of the Albania-inspired isle on the roadmap: hill stone, olive groves, a castle and the bunker domes. A fuller version can add the old town of stone houses under the keep, the domes as an underground network the Unlit use to move unseen, and a final fight with the Unlit's island captain at the Castellan's chair.
 

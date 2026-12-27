@@ -180,6 +180,8 @@ func local_tick(delta: float) -> void:
 	var b = w.player.vessel
 	if b == null or not is_instance_valid(b) or int(b.riders.get(Net.me(), -1)) != 0:
 		return
+	if b is WAirship and (b as WAirship).aloft():
+		return   # the whirlpool draws in what floats, not what flies
 	var to: Vector3 = spot - b.global_position
 	to.y = 0.0
 	var d := to.length()
