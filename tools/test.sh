@@ -94,6 +94,7 @@ check sculpthlbow "debug_sculptform foe=hl_bow" "SCULPTFORM built=true near=3 fa
 check formhits "debug_formhits" "FORMHITS tried=50 missed=none"
 check weave "debug_weave" "WEAVE right=true"
 check looks "debug_looks" "LOOKS right=true"
+check holds "debug_holds" "HOLDS poses=21 wrong=\\[\\]" "HOLDS lamed_limps=true gone_crawls=true"
 check parmour "debug_player_armour" "PARMOUR right=true"
 check tactics "debug_tactics" "TACTICS covered=true peeked=true round=true held=true rushed=true threw=true loosed=true jammed=true bolted=true crept=true"
 check hearthless "debug_hearthless" "HEARTHLESS lone=true wait=true band=true waits=true roams=true camp=true camped=true cleared=true"

@@ -597,9 +597,11 @@ class Body:
 
 	## How a body carries it: [leg, back, arm, weak], each 0 to 1 (LesserSpeeb.wound_pose).
 	func pose(is_leg: Callable) -> Array:
+		# Down on its arms only with its legs gone: both bearing nothing. Two legs merely lamed (a graze in each) is a
+		# limp, not a crawl (Stefan, 27 December: an Unlit gunman went down crawling for one light round in each leg)
 		var bad := 0
 		for i in limbs:
-			if is_leg.call(i) and limbs[i] >= Anatomy.LIMB_LAMED:
+			if is_leg.call(i) and limbs[i] >= Anatomy.LIMB_GONE:
 				bad += 1
 		var lg := _limb(true, is_leg)
 		var ar := _limb(false, is_leg)
