@@ -58,6 +58,13 @@ var _jerk_t := 0.0           ## (a form that moves a frame at a time, its data's
 var climb := false           ## on a wall: its feet go where its gait puts them, with no ground to find
 var aloft := false           ## in the air (a winged one gliding): its glide, where it has one, its feet finding no ground
 var far := false
+## (people) its own look: x its seed, y the mask of the pieces it wears + 1 (0: its kind's own), z its girth
+## (-1..1); see SculptFolk.roll_look and form_paint.gdshaderinc. Set by FoeBody.
+var own := Vector4.ZERO:
+	set(v):
+		own = v
+		if mesh:
+			mesh.set_instance_shader_parameter("own", v)
 var skel: Skeleton3D
 var mesh: MeshInstance3D
 var _d: Dictionary           ## the kind's data (see data())
@@ -1755,7 +1762,7 @@ func _ground(toe: Vector3) -> float:
 ## Far, it hands itself to its kind's crowd each frame (the crowd draws after every form has).
 func _process(_delta: float) -> void:
 	if far and not dead and is_visible_in_tree() == false and get_parent() and get_parent().is_visible_in_tree():
-		FormCrowd.add(kind, global_transform, fposmod(ph + _off, 1.0) if gait in GAITS else 0.0, maxi(0, GAITS.find(gait)))
+		FormCrowd.add(kind, global_transform, fposmod(ph + _off, 1.0) if gait in GAITS else 0.0, maxi(0, GAITS.find(gait)), own)
 
 
 ## Where its head is, in the world (for its owner's head-shots and its face).

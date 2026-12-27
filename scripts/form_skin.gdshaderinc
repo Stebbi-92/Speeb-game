@@ -4,8 +4,13 @@
 instance uniform float seen = 0.0;   // (the Unseen) how plainly it shows: 0 a ghost, 1 wholly there
 #endif
 
+instance uniform vec4 own = vec4(0.0);   // (people) its own look: see v_own (FoeBody sets it)
+
 void vertex() {
-	v_rest = CUSTOM0.xyz; SET_MAT(CUSTOM0.w)
+	v_own = own;
+	VERTEX += own_girth(CUSTOM0.xyz, NORMAL, own.z);
+	float mm = own_piece(CUSTOM0.w, own, VERTEX);
+	v_rest = CUSTOM0.xyz; SET_MAT(mm)
 	v_rest_n = CUSTOM1.xyz; v_occ = CUSTOM1.w;
 }
 

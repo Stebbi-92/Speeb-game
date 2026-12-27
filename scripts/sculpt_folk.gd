@@ -14,7 +14,20 @@ class_name SculptFolk
 ## mat: 9 cloth (dyed by the kind's cloth), 10 leather, 11 skin; the rest as the forms'.
 
 const GRIP := Vector3(.16, 1.0, .25)   ## where what is held sits at rest (the gun bone)
+## Pieces a person may or may not wear, drawn into every one of its kind and shown or hidden one by one
+## (form_paint.gdshaderinc, "own"), so no two of a band look alike (art bible, Modular clothes: "Seeded mixes
+## give every townsperson a look of their own"). Each is tagged in its material as material + 16 * piece.
+const P_HELMET := 1    ## a helmet taken from the dead (the Hearthless); FoeArmour's helmet goes with it
+const P_CAP := 2       ## a knitted cap, rolled at the brim
+const P_HAT := 3       ## a leather hat, its brim down at the front
+const P_SCARF := 4     ## a rag drawn up over the mouth and nose against the dust
+const P_ROLL := 5      ## a bedroll strapped across the small of the back
+const P_GOGGLES := 6   ## old-world goggles pushed up on the brow
+const P_SATCHEL := 7   ## a satchel at the back of the hip
 const KEYS := ["ugun", "ublade", "ubrute", "umark", "uflame"]
+## The Unlit met in bands, each one a little unlike the next (the singular ones, the deacon and the warden, the
+## knight and the man in the coat, stay as they are)
+const UNLIT_BANDS := ["ugun", "ublade", "ubrute", "umark", "uflame", "utunnel"]
 ## kind: [cloth dye, weapon, broad, warn]
 const LOOK := {
 	"ugun": [Color(1.12, .72, .56), "rifle", 1.0],
@@ -32,12 +45,12 @@ const LOOK := {
 	"ucoat": [Color(.3, .28, .27), "shotgun", 1.0, {"hem": .3, "emblem": false, "head": "coat", "warn": Color("ffb070"), "stow_far": true}],
 	"uvigil": [Color(.7, .74, .78), "lantern", .95, {"hem": .1, "emblem": false, "belt": false, "warn": Color(.62, .8, 1.0), "ghost": true, "float": true}],
 	# the Hearthless (bible, Peoples and factions): as road raiders, but grey, with no band colour, a town badge torn off
-	"xrifle": [Color(.66, .66, .64), "rifle", 1.0, {"hem": .82, "emblem": false, "head": "helmet", "vest": true, "badge": true}],
-	"xpistol": [Color(.58, .58, .57), "pistol", .96, {"hem": .86, "emblem": false, "head": "bare", "vest": true, "badge": true}],
-	"xshot": [Color(.52, .53, .52), "shotgun", 1.06, {"hem": .8, "emblem": false, "head": "helmet", "vest": true, "badge": true}],
-	"xbow": [Color(.6, .6, .58), "bow", .95, {"hem": .86, "emblem": false, "head": "bare", "vest": true, "badge": true, "quiver": true}],
-	"xknife": [Color(.62, .6, .58), "knife", .94, {"hem": .86, "emblem": false, "head": "bare", "badge": true}],
-	"xspear": [Color(.6, .6, .56), "spear", 1.0, {"hem": .84, "emblem": false, "head": "bare", "badge": true}],
+	"xrifle": [Color(.66, .66, .64), "rifle", 1.0, {"hem": .82, "emblem": false, "head": "helmet", "vest": true, "badge": true, "looks": true}],
+	"xpistol": [Color(.58, .58, .57), "pistol", .96, {"hem": .86, "emblem": false, "head": "bare", "vest": true, "badge": true, "looks": true}],
+	"xshot": [Color(.52, .53, .52), "shotgun", 1.06, {"hem": .8, "emblem": false, "head": "helmet", "vest": true, "badge": true, "looks": true}],
+	"xbow": [Color(.6, .6, .58), "bow", .95, {"hem": .86, "emblem": false, "head": "bare", "vest": true, "badge": true, "quiver": true, "looks": true}],
+	"xknife": [Color(.62, .6, .58), "knife", .94, {"hem": .86, "emblem": false, "head": "bare", "badge": true, "looks": true}],
+	"xspear": [Color(.6, .6, .56), "spear", 1.0, {"hem": .84, "emblem": false, "head": "bare", "badge": true, "looks": true}],
 	"uknight": [Color(.55, .2, .16), "great", 1.22, {"hem": .5, "emblem": false, "head": "helm", "plate": true, "size": 1.2, "warn": Color("e2402a"), "heat": .6}],
 }
 
@@ -46,7 +59,9 @@ static func unlit(k: String) -> Dictionary:
 	var look: Array = LOOK[k]
 	var wb: String = look[1]
 	var W: float = look[2]   # how broad: the Breaker is a smith under plate
-	var O: Dictionary = look[3] if look.size() > 3 else {}
+	var O: Dictionary = (look[3] if look.size() > 3 else {}).duplicate()
+	if k in UNLIT_BANDS:
+		O["extras"] = true   # (the Unlit of the road: a bedroll or a satchel on some)
 	var B := [["body", "", Vector3(0, .98, 0)], ["pelvis", "body", Vector3(0, .98, 0)], ["spine", "pelvis", Vector3(0, 1.16, -.01)],
 		["chest", "spine", Vector3(0, 1.36, 0)], ["neck", "chest", Vector3(0, 1.52, .01)], ["head", "neck", Vector3(0, 1.62, .03)],
 		["gun", "chest", GRIP]]
@@ -164,12 +179,44 @@ static func unlit(k: String) -> Dictionary:
 			cap.call("head", Vector3(s * .05, 1.592, .088), Vector3(s * .05, 1.592, .088), .018, .018, 11, true)   # a cheekbone
 		cap.call("head", Vector3(0, 1.607, .104), Vector3(0, 1.588, .113), .011, .009, 11, true)   # the nose, broken once
 		cap.call("head", Vector3(-.018, 1.566, .1), Vector3(.018, 1.567, .1), .005, .005, 2, true)   # the mouth, set hard
-		if hd == "helmet":
-			cap.call("head", Vector3(0, 1.685, -.012), Vector3(0, 1.7, -.02), .112, .104, 6, true)   # the shell, dented
-			S.append(["head", Vector3(-.1, 1.645, .088), Vector3(.1, 1.645, .088), Vector3(0, 1, -.4), .025, .01, 1.0, 6])   # its brim over the brow
+		var looks: bool = O.get("looks", false)
+		if hd == "helmet" or looks:
+			var t := P_HELMET * 16 if looks else 0   # (with looks, drawn as a piece: worn by some)
+			cap.call("head", Vector3(0, 1.685, -.012), Vector3(0, 1.7, -.02), .112, .104, 6 + t, true)   # the shell, dented
+			S.append(["head", Vector3(-.1, 1.645, .088), Vector3(.1, 1.645, .088), Vector3(0, 1, -.4), .025, .01, 1.0, 6 + t])   # its brim over the brow
 			for s in [-1.0, 1.0]:
-				cap.call("head", Vector3(s * .095, 1.635, .0), Vector3(s * .06, 1.535, .055), .007, .007, 10, true)   # the chin strap
-			cap.call("head", Vector3(.035, 1.75, .03), Vector3(.05, 1.735, .07), .012, .01, 2, true)   # a scar across it, a round that glanced
+				cap.call("head", Vector3(s * .095, 1.635, .0), Vector3(s * .06, 1.535, .055), .007, .007, 10 + t, true)   # the chin strap
+			cap.call("head", Vector3(.035, 1.75, .03), Vector3(.05, 1.735, .07), .012, .01, 2 + t, true)   # a scar across it, a round that glanced
+		if looks:
+			# the hair under whatever is worn, or under nothing
+			cap.call("head", Vector3(0, 1.672, -.008), Vector3(0, 1.692, -.045), .091, .078, 2)   # the hair, matted
+			cap.call("head", Vector3(0, 1.62, -.06), Vector3(0, 1.57, -.07), .06, .05, 2)   # long at the back, uncut
+			for i in 4:
+				cap.call("head", Vector3(-.05 + i * .033, 1.69, .04), Vector3(-.06 + i * .036, 1.66, .075), .016, .01, 2, true)   # hacked short over the brow
+			# a knitted cap, pulled down, its brim rolled, a knot of yarn on top
+			var t := P_CAP * 16
+			cap.call("head", Vector3(0, 1.705, -.02), Vector3(0, 1.725, -.03), .104, .096, 9 + t, true)
+			_ring(cap, "head", Vector3(0, 1.668, -.012), .097, .019, 9 + t)
+			cap.call("head", Vector3(0, 1.825, -.03), Vector3(0, 1.825, -.03), .022, .022, 9 + t, true)
+			# a leather hat, sweat-dark at the band, its brim pulled down at the front
+			t = P_HAT * 16
+			_brim(S, Vector3(0, 1.728, .012), .148, .03, 10 + t)
+			cap.call("head", Vector3(0, 1.72, -.005), Vector3(0, 1.775, -.012), .094, .088, 10 + t, true)   # the crown, low
+			cap.call("head", Vector3(0, 1.738, -.005), Vector3(0, 1.752, -.006), .097, .095, 4 + t, true)   # the band
+			# a rag drawn up over the mouth and nose, knotted behind
+			t = P_SCARF * 16
+			cap.call("head", Vector3(-.035, 1.56, .08), Vector3(.035, 1.56, .08), .056, .056, 9 + t, true)
+			cap.call("head", Vector3(0, 1.585, .082), Vector3(0, 1.585, .082), .042, .042, 9 + t, true)   # up over the nose, under the eyes
+			cap.call("head", Vector3(0, 1.575, -.075), Vector3(.01, 1.52, -.105), .02, .012, 9 + t, true)   # the knot's ends
+			# goggles of the old world, pushed up on the brow, their strap round the head
+			t = P_GOGGLES * 16
+			for s in [-1.0, 1.0]:
+				cap.call("head", Vector3(s * .033, 1.688, .082), Vector3(s * .033, 1.694, .094), .021, .021, 10 + t, true)   # the cup
+				cap.call("head", Vector3(s * .033, 1.694, .1), Vector3(s * .033, 1.695, .102), .016, .016, 6 + t, true)   # its glass, dull
+			cap.call("head", Vector3(-.012, 1.69, .1), Vector3(.012, 1.69, .1), .006, .006, 10 + t, true)   # the bridge
+			_ring(cap, "head", Vector3(0, 1.69, -.01), .093, .007, 10 + t)
+		elif hd == "helmet":
+			pass
 		else:
 			cap.call("head", Vector3(0, 1.672, -.008), Vector3(0, 1.692, -.045), .091, .078, 2)   # the hair, matted
 			cap.call("head", Vector3(0, 1.62, -.06), Vector3(0, 1.57, -.07), .06, .05, 2)   # long at the back, uncut
@@ -291,6 +338,19 @@ static func unlit(k: String) -> Dictionary:
 		for e in [[Vector3(0, .03, -.03), Vector3(0, -.03, -.03)], [Vector3(0, -.03, -.03), Vector3(0, -.03, .03)], [Vector3(0, -.03, .03), Vector3(0, .015, .03)]]:
 			cap.call("armL", bc + e[0] + Vector3(-.006, 0, 0), bc + e[1] + Vector3(-.006, 0, 0), .003, .003, 4, true)
 		S.append(["armL", bc + Vector3(-.006, .03, -.03), bc + Vector3(-.006, .022, .0), Vector3(0, 0, 1), .02, .004, .4, 1])   # a scrap of it
+	if O.get("looks", false) or O.get("extras", false):
+		# a bedroll strapped across the small of the back (not under a quiver or a cloak)
+		var t := P_ROLL * 16
+		if not O.get("quiver", false) and wb != "long":
+			cap.call("spine", Vector3(-.15, 1.12, -.175), Vector3(.15, 1.12, -.175), .052, .052, 9 + t, true)
+			for s in [-1.0, 1.0]:
+				cap.call("spine", Vector3(s * .155, 1.12, -.175), Vector3(s * .158, 1.12, -.175), .04, .04, 9 + t, true)   # its rolled ends
+				cap.call("spine", Vector3(s * .08, 1.18, -.175), Vector3(s * .08, 1.06, -.172), .056, .056, 10 + t, true)   # its straps
+		# a satchel of hide at the back of the left hip, on its own strap
+		t = P_SATCHEL * 16
+		cap.call("pelvis", Vector3(-.15, .93, -.09), Vector3(-.155, .84, -.1), .055, .05, 10 + t, true)
+		cap.call("pelvis", Vector3(-.15, .94, -.08), Vector3(-.16, .92, -.03), .03, .02, 10 + t, true)   # its flap
+		cap.call("pelvis", Vector3(-.152, .955, -.11), Vector3(-.152, .99, -.12), .01, .01, 10 + t, true)   # its strap
 	if O.get("plate", false):
 		# old iron worn over ash: a cuirass, pauldrons in lames, couters, greaves, sabatons and a skirt of plate;
 		# the ash glows where the plates part
@@ -335,7 +395,8 @@ static func unlit(k: String) -> Dictionary:
 	return {"key": k, "folk": true, "weapon": wb, "warn": O.get("warn", Color("e0762e") if wb != "long" else Color("fff0b0")), "cloth": look[0],
 		"size": O.get("size", 1.0), "ghost": O.get("ghost", false), "float": O.get("float", false), "stow_far": O.get("stow_far", false), "head_up": hd == "coat",
 		"cell": .016, "k": .03, "sigma": .025, "bones": B, "caps": C, "slabs": S, "legs": legs, "arms": arms,
-		"muzzle": muzzle, "dye_from": hem - .06 if O.get("emblem", true) else 0.0, "tall": tall * (1.2 if wb == "maul" else 1.0), "heat": O.get("heat", 0.0),
+		"vary": 1.0 if O.get("looks", false) else (.55 if O.get("extras", false) else 0.0), "pieces": _pieces(O, hd, wb),
+		"muzzle": muzzle, "dye_from": hem - .06 if O.get("emblem", true) or O.get("looks", false) else 0.0, "tall": tall * (1.2 if wb == "maul" else 1.0), "heat": O.get("heat", 0.0),
 		"run_at": 2.6, "gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.5, "duty": .6, "off": [0, .5]},
 			"walk": {"v": 1.5, "f": .9, "duty": .62, "off": [0, .5]},
 			"run": {"v": 4.6, "f": 1.4, "duty": .38, "off": [0, .5]},
@@ -345,12 +406,73 @@ static func unlit(k: String) -> Dictionary:
 
 ## A hat's brim, round (twelve-sided): six flat boards crossed at c on the head, radius r, each tipped down
 ## at the front by droop (worn low over the eyes).
-static func _brim(S: Array, c: Vector3, r: float, droop: float) -> void:
+static func _brim(S: Array, c: Vector3, r: float, droop: float, m := 10) -> void:
 	for i in 6:
 		var a := i * PI / 6.0
 		var dir := Vector3(sin(a), 0, cos(a))
 		var dip := Vector3(0, droop * cos(a), 0)
-		S.append(["head", c - dir * r + dip, c + dir * r - dip, Vector3(cos(a), 0, -sin(a)), r * .54, .01, 1.0, 10])
+		S.append(["head", c - dir * r + dip, c + dir * r - dip, Vector3(cos(a), 0, -sin(a)), r * .54, .01, 1.0, m])
+
+
+## What a person of this look may wear of the pieces drawn on it: one head piece by weight (0 bare), and each
+## extra by its chance; some never with others. Empty for one who always looks the same.
+static func _pieces(O: Dictionary, hd: String, wb: String) -> Dictionary:
+	var extras := {}
+	if O.get("looks", false) or O.get("extras", false):
+		if not O.get("quiver", false) and wb != "long":
+			extras[P_ROLL] = .3
+		extras[P_SATCHEL] = .35
+	if not O.get("looks", false):
+		return {} if extras.is_empty() else {"heads": {0: 1.0}, "extras": extras, "default": 0}
+	extras[P_SCARF] = .35
+	extras[P_GOGGLES] = .2
+	var heads := {P_HELMET: .55, P_CAP: .15, P_HAT: .15, 0: .15} if hd == "helmet" else {0: .4, P_CAP: .22, P_HAT: .22, P_HELMET: .16}
+	return {"heads": heads, "extras": extras, "default": (1 << P_HELMET) if hd == "helmet" else 0,
+		"never": {P_GOGGLES: [P_HELMET]}}
+
+
+## One look of these pieces, rolled with r: [the head piece worn (0 bare), the mask of every piece shown].
+static func roll_look(pc: Dictionary, r: RandomNumberGenerator) -> Array:
+	var heads: Dictionary = pc.heads
+	var tot := 0.0
+	for h in heads:
+		tot += float(heads[h])
+	var x := r.randf() * tot
+	var head := 0
+	for h in heads:
+		x -= float(heads[h])
+		if x <= 0.0:
+			head = int(h)
+			break
+	var mask := (1 << head) if head > 0 else 0
+	var never: Dictionary = pc.get("never", {})
+	for e in pc.extras:
+		if r.randf() < float(pc.extras[e]) and not (never.has(e) and head in never[e]):
+			mask |= 1 << int(e)
+	return [head, mask]
+
+
+## Gives form f (a person of kind data d) a look of its own, rolled with r: its seed (the paint's own shades), a
+## little taller or shorter (about 4 cm either way), broader or slighter, and its pieces. Returns [the head piece
+## worn (-1 where the kind has no pieces), the mask of its pieces].
+static func own_look(f: SculptForm, d: Dictionary, r: RandomNumberGenerator) -> Array:
+	var seed := r.randf()
+	var girth := clampf(r.randfn(0.0, 0.5), -1.0, 1.0)
+	f.scale *= 1.0 + clampf(r.randfn(0.0, 0.025), -0.055, 0.055) * float(d.get("vary", 0.0))
+	var lk := [-1, 0]
+	var pc: Dictionary = d.get("pieces", {})
+	if not pc.is_empty():
+		lk = roll_look(pc, r)
+	f.own = Vector4(seed, float(int(lk[1]) + 1) if int(lk[0]) >= 0 else 0.0, girth, 0.0)
+	return lk
+
+
+## A ring round c (level), radius R, of so thick a cord: a rolled brim, a strap round the head.
+static func _ring(cap: Callable, b: String, c: Vector3, R: float, r: float, m: int) -> void:
+	for i in 12:
+		var a0 := i * TAU / 12.0
+		var a1 := (i + 1) * TAU / 12.0
+		cap.call(b, c + Vector3(sin(a0), 0, cos(a0)) * R, c + Vector3(sin(a1), 0, cos(a1)) * R, r, r, m, true)
 
 
 ## What a person holds, made about its grip at G on the gun bone: +z the way it points. Returns where its muzzle is.
