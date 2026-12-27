@@ -282,7 +282,7 @@ result: **236 pass, 9 fail**.
 
 ## 27. Release 0.49.0-alpha (27 December 2026)
 
-- PRs 217 to 233: the Rag-Bag airship and painted boats and machines, finer anatomy (the brain, the spine's levels, gut shots) and limp falls, wounds heard and spoken, foes that fight with their heads and beasts by their nature, the Hearthless, weave armour and armour you can see, foe looks and guns of their own, smoother raids, and each land its own hours and stone (233).
+- PRs 218 to 233: the Rag-Bag airship and painted boats and machines, finer anatomy (the brain, the spine's levels, gut shots) and limp falls, wounds heard and spoken, foes that fight with their heads and beasts by their nature, the Hearthless, weave armour and armour you can see, foe looks and guns of their own, smoother raids, and each land its own hours and stone (233).
 - Save fixture made for 0.49.0.
 - Checks on the release branch: oldsaves (0.47 to 0.49), update (all five parts), newersave, settingsnull, deleteworld, figjoin, dropin, hostleave, ragbag: all pass. ragbag failed once beside the update check (a dry Rag-Bag had not sunk a metre in its three seconds) and passed alone, as it does on main before 233.
 - Not benched on Stefan's PC before the release: the lands' wind-cut stones and painted rocks.
