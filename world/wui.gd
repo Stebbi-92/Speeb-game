@@ -1685,8 +1685,7 @@ func _card(pic: String, title: String, sub: String, sub_c: Color, cost: Dictiona
 		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hv.add_child(nm)
 	var sl := _label(sub, 13, sub_c)
-	if min_w < 272.0:
-		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a narrow card: its line wraps rather than widening it
+	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a long line wraps rather than widening the card (and the screen)
 	hv.add_child(sl)
 	head.add_child(hv)
 	v.add_child(head)
@@ -2777,8 +2776,9 @@ func _draw_wear() -> void:
 	var a: Dictionary = w.arms
 	var bench: bool = at_bench()
 	var wn := WArms.worn(a)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 8)
+	var top := HFlowContainer.new()   # many wards wrap to a second row rather than pushing the screen wide
+	top.add_theme_constant_override("h_separation", 8)
+	top.add_theme_constant_override("v_separation", 6)
 	top.add_child(_pill("Workbench" if bench else "Making clothes needs a workbench", bench))
 	if wn.guard > 0.0:
 		top.add_child(_pill("Turns aside %d%% of harm" % int(round(wn.guard * 100.0)), true))
