@@ -832,7 +832,8 @@ func _stands_by() -> bool:
 
 ## Not in a leap or a fall, which each full step reckons by its own time.
 func _grounded() -> bool:
-	return is_on_floor() or motion_mode != CharacterBody3D.MOTION_MODE_GROUNDED
+	return is_on_floor() or motion_mode != CharacterBody3D.MOTION_MODE_GROUNDED \
+			or (velocity.y <= 0.0 and get_slide_collision_count() > 0 and absf(get_real_velocity().y) < 1.0)   # (held up between others' shoulders)
 
 
 var _lap := 0   ## (bench only) when the part of its step being timed began
@@ -5334,6 +5335,17 @@ func _think(delta: float, p: Node3D, fd: float, speed: float):
 			return to.normalized() * speed * 0.3
 
 
+## Whether what it has come up against can be climbed: a wall, a rock, a wreck, and not another body. (Pressed together
+## about a pilgrim they went up one another's backs, and half a raid hung in a heap some metres above the ground.)
+func _at_what_stands() -> bool:
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		for k in c.get_collision_count():
+			if absf(c.get_normal(k).y) < 0.71 and not c.get_collider(k) is CharacterBody3D:
+				return true
+	return false
+
+
 ## Whether a form pressed against a wall may climb it. Out on the waste it goes up and over what stands in its
 ## way; under a roof (a deep vault, the Tenth Hall, a house) the wall goes up to the roof, and it climbed until it
 ## hung against the stone overhead. Looked for a few times a second.
@@ -5342,6 +5354,8 @@ var _climb_t := 0.0
 var _climb_ok := true
 
 func may_climb() -> bool:
+	if not _at_what_stands():
+		return false
 	var now := Time.get_ticks_msec()
 	if now < _climb_t:
 		return _climb_ok
