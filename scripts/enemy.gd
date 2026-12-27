@@ -3979,9 +3979,9 @@ var _sight_t := 0.0
 
 
 ## How far from the nearest pilgrim a form may be before it is let go. One on the hunt follows further, so
-## backing off a fight no longer simply erases it (polish 3.2: it was 90 m for all).
-const LOST_CALM := 90.0
-const LOST_HUNT := 140.0
+## backing off a fight no longer simply erases it (polish 3.2). Past the furthest a fight begins (Wasteland.RISE).
+const LOST_CALM := 250.0
+const LOST_HUNT := 300.0
 
 func lost_at() -> float:
 	if has_meta("bowl_warden"):
@@ -4998,7 +4998,7 @@ class BilePool extends Node3D:
 func sees(p: Node3D) -> bool:
 	var to := p.global_position - global_position
 	var d := to.length()
-	var reach := 48.0 if spec.get("role", "") == "gun" else 34.0
+	var reach := 120.0 if spec.get("role", "") == "gun" else 60.0
 	if level.get("night"):
 		reach *= 0.6
 	if (p == level.player and Game.held("soft")) or p.get("crouched") == true:
