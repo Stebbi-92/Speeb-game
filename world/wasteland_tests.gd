@@ -24956,3 +24956,159 @@ func debug_landhours() -> void:
 	var spared: bool = again.cleared >= 1 and not again.inside(again.stones[0].at + Vector3(0, 1, 0))
 	print("LANDHOURS own_dawn=%s red_dusk=%s green_dawn=%s mist=%s thick=%s g_dusk=%s g_night=%s g_dawn=%s g_land=%s painted=%s mossy=%d stones=%d in_dunes=%s clear=%s same=%s solid=%s spared=%s" % [own_dawn, red_dusk, green_dawn, mist, thick, g_dusk, g_night, g_dawn, g_land, painted, mossy, n, in_dunes, clear, same, solid, spared])
 	get_tree().quit()
+
+
+
+## Test: the keeper of every named business (a smithy's or a stall's sign) can be spoken with from before it by
+## day, as its keeper ("Trade at The Ringing Anvil"), and opens its wares: the smithy a smith's, a loaf's stall
+## bread, oil's oil; a thing bought there. At night, gone home, their business is shut.
+func debug_signkeep() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 10.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var db: WDayBook = day_book
+	var n := 0
+	var bad: Array = []
+	var roles := {}
+	var tried := false
+	var bought := false
+	var back := false
+	var blocked := 0
+	for k in db.spots:
+		for kind in ["smithies", "stalls"]:
+			for p in db.spots[k][kind]:
+				n += 1
+				var nm := str(p.get("name", ""))
+				var stand: Vector3 = p.stand
+				var fwd := Vector3(sin(float(p.face)), 0, cos(float(p.face)))
+				var t = null
+				var pr := "-"
+				# (from before them, or a step to one side where someone else stands in the way)
+				for off in [Vector2(1.8, 0.0), Vector2(1.8, 0.9), Vector2(1.8, -0.9), Vector2(2.4, 0.0)]:
+					var at: Vector3 = stand + fwd * off.x + fwd.cross(Vector3.UP) * off.y
+					at.y = terrain.height_at(at.x, at.z) + 0.3
+					player.place(at, 0.0)
+					player.face(stand + Vector3(0, 1.2, 0))
+					if off.y == 0.0 and off.x < 2.0:
+						await get_tree().create_timer(0.35).timeout   # (come near, they look at the clock: at their post)
+					for fr in 3:
+						await get_tree().physics_frame
+					t = player.target
+					pr = str(t.get_meta("prompt")) if t != null else "-"
+					if pr == "Trade at " + nm:
+						break
+				var by = t.get_parent() if t != null else null
+				if nm != "" and by is WTownsfolk and not by.book in ["smith", "stallkeeper"] and (by as Node3D).global_position.distance_to(stand) < 0.8:
+					blocked += 1   # (a walker of the town stood in the keeper's way just then: not theirs to keep)
+					continue
+				if nm == "" or pr != "Trade at " + nm:
+					var tp = t.get_parent() if t != null else null
+					bad.append("%s '%s' prompt=%s who=%s place=%s off=%.1f hidden=%s book=%s" % [k, nm, pr, tp.get("who") if tp != null else "", tp.get("place") if tp != null else "",
+						(tp as Node3D).global_position.distance_to(stand) if tp is Node3D else -1.0, tp.get("_hidden") if tp != null else "", tp.get("book") if tp != null else ""])
+					continue
+				(t.get_meta("on_interact") as Callable).call()
+				await get_tree().process_frame
+				var shop: Dictionary = ui._shop
+				if ui._panel_name != "meet" or shop.get("name", "") != nm or (ui._meet.get("replies", []) as Array).size() != 2:
+					bad.append("%s '%s' panel=%s shop=%s" % [k, nm, ui._panel_name, shop])
+					ui.close_all()
+					continue
+				roles[str(shop.role)] = true
+				if not tried and town_roads.stock_at(str(shop.role), k).has("tuber") or (not tried and str(shop.role) == "smith"):
+					tried = true
+					var want := "tuber" if town_roads.stock_at(str(shop.role), k).has("tuber") else "scrap"
+					inv.add("salt", 200)
+					var c0 := inv.count(want)
+					(ui._meet.replies[0][1] as Callable).call()
+					ui._buy(want, 1, ui.buy_price(want, k))
+					bought = inv.count(want) == c0 + 1
+					ui._draw_meet()
+					back = ui._panel_name == "meet"
+				ui.close_all()
+				var gone: bool = ui._shop.is_empty()
+				if not gone:
+					bad.append("%s '%s' kept open" % [k, nm])
+	# After dusk: the keepers gone home, no one to trade with
+	clock = 23.0
+	night = true
+	var shut := true
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f.book in ["smith", "stallkeeper"]:
+			f._replan()   # (as each does when its clock is looked at, near or far)
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f.book in ["smith", "stallkeeper"] and f.keeps() != "":
+			shut = false
+			print("SIGNKEEP open at night %s %s place=%s" % [f.who, f.keeps(), f.place])
+	print("SIGNKEEP places=%d bad=%d blocked=%d roles=%s bought=%s back=%s shut=%s" % [n, bad.size(), blocked, ",".join(roles.keys()), bought, back, shut])
+	for b in bad:
+		print("SIGNKEEP bad ", b)
+	get_tree().quit()
+
+
+## Testing aid: pictures of named businesses' keepers at work by day (the Ringing Anvil's smith, a stall's keeper,
+## three of the city's shops), and the Ringing Anvil's shop as it opens. (user://signkeep_<i>.png)
+func debug_signkeepshots() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 10.5
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.fov = 55.0
+	var shots: Array = []
+	var hk := town_build.city_key()
+	for p in day_book.spots.cinderwick.smithies + [day_book.spots.cinderwick.stalls[0]]:
+		shots.append(p)
+	var shops: Array = day_book.spots[hk].stalls.filter(func(p): return (p.way as Array).is_empty())
+	for i in [0, shops.size() / 2, shops.size() - 1]:
+		shots.append(shops[i])
+	var i := 0
+	for p in shots:
+		var stand: Vector3 = p.stand
+		var fwd := Vector3(sin(float(p.face)), 0, cos(float(p.face)))
+		var side := fwd.cross(Vector3.UP)
+		player.place(stand + fwd * 6.0 + Vector3(0, 0.5, 0), 0.0)
+		await get_tree().create_timer(4.0).timeout
+		cam.current = true
+		hud.hide()
+		cam.global_position = stand + fwd * 3.4 + side * 1.2 + Vector3(0, 1.9, 0)
+		cam.look_at(stand + Vector3(0, 1.1, 0), Vector3.UP)
+		player.global_position = stand + fwd * 12.0 + Vector3(0, 30, 0)
+		await get_tree().create_timer(1.0).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("user://signkeep_%d.png" % i)
+		print("SIGNKEEPSHOT %d %s" % [i, p.get("name", "")])
+		i += 1
+	# The Ringing Anvil's shop, as its smith is spoken to, and its wares
+	var p0: Dictionary = shots[0]
+	var at: Vector3 = p0.stand + Vector3(sin(float(p0.face)), 0, cos(float(p0.face))) * 1.8
+	at.y = terrain.height_at(at.x, at.z) + 0.3
+	player.place(at, 0.0)
+	cam.current = false
+	player.cam.current = true
+	hud.show()
+	await get_tree().create_timer(1.0).timeout
+	player.face(p0.stand + Vector3(0, 1.2, 0))
+	await get_tree().create_timer(0.5).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("user://signkeep_%d.png" % i)
+	print("SIGNKEEPSHOT %d prompt %s" % [i, player.target.get_meta("prompt") if player.target != null else "-"])
+	i += 1
+	(player.target.get_meta("on_interact") as Callable).call()
+	await get_tree().create_timer(5.0).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("user://signkeep_%d.png" % i)
+	print("SIGNKEEPSHOT %d meet" % i)
+	i += 1
+	inv.add("salt", 60)
+	(ui._meet.replies[0][1] as Callable).call()
+	await get_tree().create_timer(0.5).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("user://signkeep_%d.png" % i)
+	print("SIGNKEEPSHOT %d trade" % i)
+	get_tree().quit()
