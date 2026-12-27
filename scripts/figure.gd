@@ -628,6 +628,9 @@ func _ready_hand(a: String) -> void:
 func _process(delta: float) -> void:
 	if _legs.size() < 2:
 		return
+	if not is_visible_in_tree():
+		talk_t = maxf(0.0, talk_t - delta)
+		return
 	if _mouth:
 		# The mouth opens and closes with the murmur of the words, then rests shut
 		if talk_t > 0.0:

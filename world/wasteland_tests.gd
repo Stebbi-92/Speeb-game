@@ -5006,10 +5006,12 @@ func debug_combat() -> void:
 	e._attack_cd = 0.0
 	var winds := 0
 	var hp0 := player.health
-	for i in 40:
+	for i in 180:   # (it may circle or spring first)
 		await get_tree().physics_frame
 		if e._wind > 0.0:
 			winds += 1
+		elif winds > 0:
+			break
 	print("COMBAT wind frames=%d hp %.0f -> %.0f" % [winds, hp0, player.health])
 	# Dodge through the next one
 	e._attack_cd = 0.0
@@ -5129,8 +5131,8 @@ func debug_rescue() -> void:
 			near += 1
 	e.die(false)
 	var side := fwd.cross(Vector3.UP).normalized()
-	var hunt := spawn_at("rusher", pp + side * 120.0 + Vector3(0, 2, 0))
-	var calm := spawn_at("rusher", pp - side * 120.0 + Vector3(0, 2, 0))
+	var hunt := spawn_at("rusher", pp + side * 270.0 + Vector3(0, 2, 0))
+	var calm := spawn_at("rusher", pp - side * 270.0 + Vector3(0, 2, 0))
 	hunt.mind = "hunt"
 	calm.mind = "calm"
 	var lost := [hunt.lost_at(), calm.lost_at()]
@@ -6565,7 +6567,7 @@ func debug_minds() -> void:
 	var f := -player.global_transform.basis.z
 	f.y = 0.0
 	f = f.normalized()
-	var at := player.global_position - f * 60.0 + Vector3(0, 1.0, 0)
+	var at := gpos(Vector2(player.global_position.x, player.global_position.z) - Vector2(f.x, f.z) * 130.0) + Vector3(0, 1.0, 0)   # (past a gunman's sight)
 	var a := spawn_at("unlit_gun", at)
 	a.rotation.y = atan2(-f.x, -f.z)   # looking away
 	var b := spawn_at("unlit_blade", at + player.global_transform.basis.x * 3.0)
@@ -6575,7 +6577,7 @@ func debug_minds() -> void:
 	noise(player.global_position, 20.0)
 	await get_tree().create_timer(0.5).timeout
 	var after_quiet: String = a.mind
-	noise(player.global_position, 110.0)
+	noise(player.global_position, 200.0)
 	await get_tree().create_timer(0.5).timeout
 	var after_loud: String = a.mind
 	var band: String = b.mind
@@ -22863,6 +22865,10 @@ func debug_limpmore() -> void:
 			if how != "trunk":
 				_anat_shot(e, Anatomy._place(fr, Vector3(0, .1, -.14)), -(fr.front as Vector3), 1.0)
 				var steps := []
+				var worst := 0.0   # (its head's greatest move for a step of the world's, over each frame drawn: a slow frame shows several)
+				var drawn := Engine.get_process_frames()
+				var since := 0
+				var was_at: float = hi.call()
 				var low := INF
 				for i in 300:   # (five seconds: down, still, and up on its arms)
 					await get_tree().physics_frame
@@ -22870,12 +22876,15 @@ func debug_limpmore() -> void:
 						break
 					low = minf(low, hi.call())
 					steps.append(hi.call())
+					since += 1
+					if Engine.get_process_frames() != drawn:
+						drawn = Engine.get_process_frames()
+						worst = maxf(worst, absf(steps[-1] - was_at) / since)
+						was_at = steps[-1]
+						since = 0
 					if how == "rising" and e._limp and not e._fainted:
 						break
 				if how == "spine":
-					var worst := 0.0
-					for i in range(1, steps.size()):
-						worst = maxf(worst, absf(steps[i] - steps[i - 1]))
 					print("LIMPSPINE down=%s up=%s crawls=%s worst_step=%.2f %.2f %.2f %.2f" % [low < tall * 0.35, steps[-1] > low + 0.1, steps[-1] < tall * 0.8, worst, tall, low, steps[-1]])
 			LesserSpeeb.harm_kind = "bullet"
 			e.hurt(99999.0, Vector3(0, 0, 1))
@@ -24163,12 +24172,67 @@ func debug_foethrift() -> void:
 			if slow:
 				OS.delay_msec(65)
 		var frames := Engine.get_process_frames() - f0
-		var went := 0.0
-		for i in es.size():
-			went += es[i].global_position.distance_to(from[i]) / es.size()
+		var each_went := range(es.size()).map(func(i): return es[i].global_position.distance_to(from[i]))
+		each_went.sort()
+		var went: float = (each_went[2] + each_went[3]) * 0.5   # (the middle ones: one that falls down a bank or springs is no measure)
 		runs.append({"steps": 60.0 / frames, "poses": float(es.reduce(func(s, e): return s + _form_of(e).posed, 0) - poses) / es.size() / frames, "went": went})
 		for i in es.size():   # (back where they set out, so both runs are over the same ground)
 			es[i].global_position = from[i] + Vector3.UP * 0.05
 			es[i].velocity = Vector3.ZERO
 	print("FOETHRIFT steps=%s poses_once=%s keeps_pace=%s %s" % [runs[1].steps > 2.5, runs[1].poses <= 1.05, absf(runs[1].went - runs[0].went) < 0.35 * runs[0].went, runs])
+	get_tree().quit()
+
+
+## A great crowd costs what is seen of it: past the nearest few, foes walk with their kind's crowd or wear its lighter
+## skin, one in the sights is itself however far; sounds take turns at a few players and the short ones are kept unpacked;
+## and the towns' folk, far from everyone, are not stepped (and are again when one comes).
+func debug_crowdthrift() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	dev.god = true
+	clock = 22.0
+	await get_tree().create_timer(2.0).timeout
+	var es := []
+	for i in 40:
+		var a := TAU * i / 40.0
+		var q := player.global_position + Vector3(cos(a), 0.0, sin(a)) * (8.0 + i % 5 * 5.0)
+		q.y = terrain.height_at(q.x, q.z) + 0.6
+		es.append(spawn_at(["rusher", "howler"][i % 2], q))
+	combat_frozen = true
+	await get_tree().create_timer(1.5).timeout
+	var fs := es.map(func(e): return _form_of(e))
+	var at := func(f): return player.cam.global_position.distance_to(f.global_position)
+	var posed: int = fs.filter(func(f): return not f.far).size()
+	var near_kept: bool = fs.all(func(f): return at.call(f) > SculptForm.POSED_LEAST_M - 0.5 or not f.far)
+	var light: int = fs.filter(func(f): return not f.far and f.light).size()
+	var budget: bool = posed <= SculptForm.POSED_MOST + 10 and near_kept and light > 0 and fs.filter(func(f): return f.far).size() >= 12
+	var off: SculptForm = fs.filter(func(f): return f.far)[0]
+	SculptForm.aim_from = player.cam.global_position
+	SculptForm.aim_dir = (off.global_position + Vector3(0, 0.9, 0) - SculptForm.aim_from).normalized()
+	off.tick(0.016)
+	var aimed: bool = not off.far and not off.light
+	SculptForm.aim_from = Vector3.INF
+	var before := get_child_count()
+	for i in 90:
+		sfx(["foe_step", "bite", "growl_1"][i % 3], -4.0, player.global_position + Vector3(3, 0, 0))
+		sfx("click", -20.0)
+		if i % 3 == 2:
+			await get_tree().create_timer(0.05).timeout
+	var turns: bool = _players.size() <= MAX_VOICES + 1 and _flat_players.size() < 60 and get_child_count() - before < 10
+	var t := 0.0
+	while Pcm.held == 0 and t < 20.0:
+		await get_tree().create_timer(0.5).timeout
+		t += 0.5
+	var kept: bool = Pcm._done.keys().any(func(k): return Pcm._done[k] != null and absf(Pcm._done[k].get_length() - load(k).get_length()) < 0.02)
+	for e in es:
+		e.queue_free()
+	var folk := find_children("*", "WTownsfolk", true, false).filter(func(n): return not n.away)
+	var rest := WTownsfolk.resting
+	folk.sort_custom(func(a, b): return a.global_position.distance_to(player.global_position) > b.global_position.distance_to(player.global_position))
+	var one: WTownsfolk = folk[0]
+	player.place(one.global_position + Vector3(2, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.5).timeout
+	var woke: bool = one.is_processing() and one.fig.is_processing()
+	print("CROWDTHRIFT budget=%s aimed=%s sounds=%s kept=%s rests=%s wakes=%s (posed %d light %d players %d/%d resting %d of %d)" % [budget, aimed, turns, kept, rest > folk.size() / 2, woke, posed, light, _players.size(), _flat_players.size(), rest, folk.size()])
 	get_tree().quit()
