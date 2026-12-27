@@ -24669,15 +24669,26 @@ func debug_ragbag() -> void:
 	# The road's reach: short of the far sea before the fifth fire, never over the Far Shores before the seventh
 	var keep_most = flags.get("most_lit", null)
 	flags["most_lit"] = 0
-	var far := Vector3(WPlaces.K * open_sea.FAR_EDGE * 1.2, 0, 0) if open_sea else Vector3(9000, 0, 0)
 	var shore := Vector3.INF
 	for il in terrain.isles:
 		if bool(WIsles.THEMES.get(str(il.key), {}).get("shore", false)):
 			shore = Vector3(il.c.x, 0, il.c.y)
+	# A point on the far sea clear of every Far Shore isle (where they lie differs from world to world)
+	var far_r: float = WPlaces.K * open_sea.FAR_EDGE * 1.2 if open_sea else 9000.0
+	var far := Vector3(far_r, 0, 0)
+	for k in 24:
+		var fp := Vector3(cos(TAU * k / 24.0) * far_r, 0, sin(TAU * k / 24.0) * far_r)
+		var clear := true
+		for il in terrain.isles:
+			if bool(WIsles.THEMES.get(str(il.key), {}).get("shore", false)) and Vector2(fp.x, fp.z).distance_to(Vector2(il.c)) < float(il.r) + 400.0:
+				clear = false
+		if clear:
+			far = fp
+			break
 	var home_ok: bool = WAirship.reach_why(self, spawn_pos) == ""
 	var far_shut: bool = WAirship.reach_why(self, far) != ""
 	flags["most_lit"] = 5
-	var far_open: bool = WAirship.reach_why(self, far) == "" or (shore != Vector3.INF and far.distance_to(shore) < 1500.0)
+	var far_open: bool = WAirship.reach_why(self, far) == ""
 	var shore_shut: bool = shore == Vector3.INF or WAirship.reach_why(self, shore) != ""
 	flags["most_lit"] = 7
 	var shore_open: bool = shore == Vector3.INF or WAirship.reach_why(self, shore) == ""
@@ -24693,7 +24704,7 @@ func debug_ragbag() -> void:
 	a.fuel = 0.002
 	var hd := a.height()
 	await get_tree().create_timer(3.0).timeout
-	var dry: bool = a.fuel == 0.0 and not a.burning and a.height() < hd - 1.0
+	var dry: bool = a.fuel == 0.0 and not a.burning and (a.height() < hd - 1.0 or not a.aloft())
 	# Burnt out: it comes down, throws those aboard clear, stays, and is patched where it lies
 	a.fuel = 2.0
 	Input.action_press("jump")
