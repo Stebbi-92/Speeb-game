@@ -6228,6 +6228,26 @@ func debug_packfit() -> void:
 	get_tree().quit()
 
 
+## Testing aid: every slot of the Wear tab, weave not yet open and wards on, stays inside the screen's width.
+func debug_wearfit() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	ui.debug_bench = true
+	var vp := get_viewport().get_visible_rect().size
+	var out: Array = []
+	for sl in WArms.WEAR_SLOTS:
+		ui.close_all()
+		ui._wslot = sl[0]
+		ui.open_inventory("wear")
+		for i in 3:
+			await get_tree().process_frame
+		var r: Rect2 = ui._frame.get_global_rect()
+		if r.position.x < -1.0 or r.end.x > vp.x + 1.0:
+			out.append("%s:%d" % [sl[0], roundi(r.size.x)])
+	print("WEARFIT slots=%d over=%d %s" % [WArms.WEAR_SLOTS.size(), out.size(), out])
+	get_tree().quit()
+
+
 ## Testing aid: a picked-clean node far off comes back a share at a time; one beside you does not.
 func debug_regrow() -> void:
 	while not ready_world:
@@ -6428,12 +6448,28 @@ func debug_carry() -> void:
 		player.relics._unhandled_input(ev)
 		wp._switch = 0.0
 		keys.append(wp.gun())
+	# The wheel steps through every cell of the bar, the second long gun, side arm and blade too
+	var rl = player.relics
+	var ev1 := InputEventAction.new()
+	ev1.action = "slot_1"
+	ev1.pressed = true
+	rl._unhandled_input(ev1)
+	wp._switch = 0.0
+	var wheel := []
+	for i in 9:
+		rl.waste_wheel(1)
+		wp._switch = 0.0
+		wheel.append(rl._waste_index())
+	rl.waste_wheel(-1)
+	wp._switch = 0.0
+	var back: int = rl._waste_index()
 	ui._carry("machine_gun", "primary")
 	var traded: bool = arms.primary == "machine_gun" and arms.primary2 == "sniper"
 	var kept: bool = WArms.clean(arms.duplicate(true)).primary2 == "sniper"
 	WArms.put_away(arms, "sniper")
 	rearm()
 	print("CARRY road=%s town=%s three=%s keys=%s traded=%s kept=%s down=%d" % [road, town, three, ",".join(keys), traded, kept, wp.guns.size()])
+	print("CARRY wheel=%s back=%d" % [",".join(wheel.map(func(x): return str(x))), back])
 	get_tree().quit()
 
 
@@ -24957,6 +24993,31 @@ func debug_landhours() -> void:
 	print("LANDHOURS own_dawn=%s red_dusk=%s green_dawn=%s mist=%s thick=%s g_dusk=%s g_night=%s g_dawn=%s g_land=%s painted=%s mossy=%d stones=%d in_dunes=%s clear=%s same=%s solid=%s spared=%s" % [own_dawn, red_dusk, green_dawn, mist, thick, g_dusk, g_night, g_dawn, g_land, painted, mossy, n, in_dunes, clear, same, solid, spared])
 	get_tree().quit()
 
+
+## Built stairs walk up from the ground: the player walks into their foot and climbs, no jump wanted.
+func debug_stairwalk() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	await get_tree().create_timer(1.0).timeout
+	var c := player.global_position
+	var fwd := -player.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var at := c + fwd * 4.5
+	at.y = terrain.height_at(at.x, at.z)
+	inv.add("wood", 30)
+	builder._rq_build(1, "stairs", at, player.yaw)
+	await get_tree().create_timer(0.5).timeout
+	var y0 := player.global_position.y
+	var top := y0
+	Input.action_press("move_forward")
+	for i in 240:
+		await get_tree().physics_frame
+		top = maxf(top, player.global_position.y)
+	Input.action_release("move_forward")
+	var climbed := top - y0
+	print("STAIRWALK climbed=%.2f up=%s" % [climbed, climbed > 2.0])
 
 
 ## Testing aid: how the Unlit and the Hearthless hold their guns, and when a hurt man crawls (Stefan, 27 December:

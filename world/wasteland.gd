@@ -11242,14 +11242,23 @@ func _visit_check() -> void:
 # ================================================================== the fellowship
 
 var _waiting_hello: Array = []
+var _snap_sent := {}             ## host: when each newcomer was last sent the world (ticks)
+const SNAP_RESEND_MS := 30000
 
 
 func _rq_hello(by: int) -> void:
 	if not Net.authority() or by == Net.me():
 		return
 	if not ready_world or world_uid == "":
-		_waiting_hello.append(by)
+		if not by in _waiting_hello:
+			_waiting_hello.append(by)
 		return
+	# A newcomer on a slow link asks again before the first world has reached them; a second whole world
+	# behind the first only doubles the wait (and the first is already on its way, ENet does not lose it)
+	var now := Time.get_ticks_msec()
+	if now - int(_snap_sent.get(by, -SNAP_RESEND_MS)) < SNAP_RESEND_MS:
+		return
+	_snap_sent[by] = now
 	Net.send_snapshot(by, world_data())
 	# Who is aboard what, so the newcomer sees them seated
 	for bid in boats:
@@ -11298,9 +11307,12 @@ func _hello_again() -> void:
 var snap_wait := false        ## a newcomer whose world is still arriving
 var snap_queue: Array = []    ## what happened meanwhile, to be played once it has
 var _snap_parts: Array = []
+var _snap_taken := false      ## a newcomer's world has come whole: any copy after it is not raised again
 
 
 func _w_snap_part(i: int, n: int, raw: int, part: PackedByteArray) -> void:
+	if _snap_taken:
+		return   # a second copy (the newcomer asked again while the first was on its way): raising it over the first breaks the land
 	if n <= 0 or n > 4096 or raw <= 0 or raw > 512 * 1024 * 1024:
 		return   # no world is this big: a damaged or hostile message, not to be unpacked
 	if i == 0 or _snap_parts.size() != n:
@@ -11328,6 +11340,7 @@ func _w_snap_part(i: int, n: int, raw: int, part: PackedByteArray) -> void:
 	if not (d is Dictionary):
 		push_warning("Wasteland: the world sent could not be read")
 		return
+	_snap_taken = true
 	await _w_snapshot(d)
 	snap_wait = false
 	var q := snap_queue

@@ -45,6 +45,7 @@ var _opened := false
 var bytes_up := 0                 ## pilgrim: bytes sent to the host over the link
 var bytes_down := 0               ## and received from it
 var _queued: Array = []           ## messages to the meeting place written before its socket opened
+var _pc_state := -1               ## pilgrim: the link's last state, to say when it changes
 
 static var _avail := -1
 
@@ -127,6 +128,22 @@ func stop() -> void:
 	_udp = null
 	_dest_port = 0
 	_opened = false
+	_pc_state = -1
+
+
+const STATES := ["new", "connecting", "connected", "disconnected", "failed", "closed"]
+
+
+## The link's state in a few words, for the log when a fellowship breaks.
+func describe() -> String:
+	if role == "join":
+		return "link %s, %d kB sent, %d kB received" % [STATES[_pc.get_connection_state()] if _pc else "gone", bytes_up / 1024, bytes_down / 1024]
+	if role == "host":
+		var parts := []
+		for id in _links:
+			parts.append("%d %s" % [id, STATES[_links[id].pc.get_connection_state()]])
+		return "links: " + (", ".join(parts) if not parts.is_empty() else "none")
+	return "no link"
 
 
 # ------------------------------------------------------------------ the meeting place
@@ -294,7 +311,12 @@ func _process(delta: float) -> void:
 			var l: Dictionary = _links[id]
 			l.t += delta
 			var st: int = l.pc.get_connection_state()
+			if st != int(l.get("st", -1)):
+				l.st = st
+				_say("Link %d: %s." % [id, STATES[st] if st < STATES.size() else str(st)])
 			if st == WebRTCPeerConnection.STATE_FAILED or st == WebRTCPeerConnection.STATE_CLOSED or (not l.open and l.t > 40.0):
+				_say("Link %d closed (%s, %s, %.0f s old, %d kB in, %d kB out)." % [id, STATES[st] if st < STATES.size() else str(st),
+					"was open" if l.open else "never opened", l.t, int(l.get("down", 0)) / 1024, int(l.get("up", 0)) / 1024])
 				_close_link(l)
 				_links.erase(id)
 	elif role == "join":
@@ -303,8 +325,9 @@ func _process(delta: float) -> void:
 			if _join_t <= 0.0:
 				_fail("No way through to the host was found.")
 				return
-		elif _pc and _pc.get_connection_state() == WebRTCPeerConnection.STATE_FAILED:
-			_say("The link to the host broke.")
+		if _pc and _pc.get_connection_state() != _pc_state:
+			_pc_state = _pc.get_connection_state()
+			_say("The link to the host: %s." % (STATES[_pc_state] if _pc_state < STATES.size() else str(_pc_state)))
 
 
 func _physics_process(_delta: float) -> void:
@@ -328,9 +351,13 @@ func _pump() -> void:
 				l.udp = u
 				_say("A pilgrim's link opened.")
 			while l.ch.get_available_packet_count() > 0:
-				l.udp.put_packet(l.ch.get_packet())
+				var p: PackedByteArray = l.ch.get_packet()
+				l.down = int(l.get("down", 0)) + p.size()
+				l.udp.put_packet(p)
 			while l.udp.get_available_packet_count() > 0:
-				l.ch.put_packet(l.udp.get_packet())
+				var p: PackedByteArray = l.udp.get_packet()
+				l.up = int(l.get("up", 0)) + p.size()
+				l.ch.put_packet(p)
 	elif role == "join" and _pc:
 		_pc.poll()
 		if _ch == null or _ch.get_ready_state() != WebRTCDataChannel.STATE_OPEN:
