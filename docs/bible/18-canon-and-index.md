@@ -120,6 +120,8 @@ The overhaul plan says Stefan approves canon before a phase builds on it. These 
 
 **Wounds and anatomy (26 December).** Stefan approved the anatomies of the forms (Foes tab), the wound and anatomy rules (Gameplay bible, section 16), and the names *ash-moss* and *wax patch*. Foes lose their health bars, except the great ones. He approved the tone of the wounded’s lines and asked for more, spoken with anxiety and fear (Voices and barks, section 20; Road lines, section 12).
 
+**The spared Hearthless (28 December).** Stefan chose that a Hearthless the pilgrim bound comes back once: he waits by a road with empty hands, marks a Hearthless band on the map, and walks on. He approved the four lines he says (Road lines, section 3). The rule is in the Gameplay bible, under *Under fire: people and their wounded*.
+
 **The leavings of the waste.** Stefan approved on 28 December 2026 the plan to fill the open waste with what its people left (Cover and ruins for the open waste), with two new pieces of canon. First, crofts stood along the oil roads, and their people left them in the first winter of the Long Night (41 bK). Their walls still stand, with a clay face on what is left of the sill. Second, each way station of the Round had a bead post, where pilgrims tied a bead before they walked on, and a lost bead can still be found there. Everything else in the leavings puts things already canon where a player can see them: oil carts stopped when Master Imre stopped them (59 bK), the salt road's rests, the Salt Riflemen's pits, caravans the dunes took, woodcutters' camps, the drowned walkways of the Tar Marsh and the Order's gilded markers.
 
 ## 6. Rules for anyone writing next
