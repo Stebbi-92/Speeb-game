@@ -50,6 +50,7 @@ var wanted: WWanted      ## the towns' wanted notices: named champions with a pr
 var festivals: WFestivals  ## a town's festival on the first day of each season
 var towns: WTowns          ## what a town is for: its smith, healer, coffer, needs, caravans and wall (0.41)
 var post: WPost           ## the Guild Post: Orla's riders, who bring bundles of goods to a camp (0.50)
+var chart: WChart         ## the fellowship's chart, kept at every cartography table
 var town_build := WTownBuild.new(self)     ## how a settlement is built: its wall, gates, houses and inn
 var doors: WTownDoors                      ## the towns' and the city's doors, which open (WTownDoors)
 var town_people := WTownPeople.new(self)   ## its named people, the folk who walk it, and the inn's meal, talk and bed
@@ -177,6 +178,7 @@ func build() -> void:
 	festivals = WFestivals.new(self)
 	towns = WTowns.new(self)
 	post = WPost.new(self)
+	chart = WChart.new(self)
 	kraken = WKraken.new(self)
 	events = WEvents.new().setup(self)
 	add_child(events)
@@ -3618,7 +3620,7 @@ func shot_piece(pid: int, at: Vector3) -> void:
 func _w_guard_shot(from: Vector3, to: Vector3) -> void:
 	if Net.dedicated or player == null or player.global_position.distance_to(from) > 160.0:
 		return
-	sfx("rifle", -8, from)
+	folk_shot("carbine", from, to, "rifle", -8)
 	burst(from, Color(1.0, 0.8, 0.45))
 
 
@@ -6810,6 +6812,21 @@ func _rq_after(by: int, act: String, args: Array) -> void:
 func _w_after(act: String, args: Array) -> void:
 	if afterward:
 		afterward.on_shared(act, args)
+
+
+## The cartography table (WChart): a pilgrim brings their map to the host, the host inks in what is new and
+## tells everyone, then answers the one at the table, who copies the chart onto their own map.
+func _rq_chart(by: int, packed) -> void:
+	if Net.authority():
+		chart.host_ink(by, packed)
+
+
+func _w_chart(packed, by_name: String) -> void:
+	chart.on_inked(packed, str(by_name))
+
+
+func _w_chart_read(added: int) -> void:
+	chart.read(added)
 
 
 ## (Host, told to all) something the towns will talk of (WNews): a caravan left to its attackers.
@@ -10332,8 +10349,10 @@ const RUIN_WAKE := 85.0
 ## How far off each fight begins, by day and by night, in metres from the pilgrim (a vigil's from the bowl). Far enough
 ## to be seen coming, to choose a shot, and for a wound to work before they are on you; nearer in the dark, which is to
 ## stay frightening. No more rise than before: only further off.
-const RISE := {"wave": [Vector2(80, 120), Vector2(80, 120)], "roam": [Vector2(120, 200), Vector2(60, 90)],
-	"vigil": [Vector2(120, 180), Vector2(90, 130)], "raid": [Vector2(100, 140), Vector2(80, 110)]}
+## (0.50.1) Further out again by day, so a rifle and a scope have work before a fight closes: a wave 120-170 m
+## off, a stray 160-260, a vigil's 160-230, a raid's 140-190. The night's stay as they were.
+const RISE := {"wave": [Vector2(120, 170), Vector2(80, 120)], "roam": [Vector2(160, 260), Vector2(60, 90)],
+	"vigil": [Vector2(160, 230), Vector2(90, 130)], "raid": [Vector2(140, 190), Vector2(80, 110)]}
 
 func rise_at(what: String) -> Vector2:
 	return RISE[what][1 if night else 0]
@@ -12150,7 +12169,7 @@ func world_data() -> Dictionary:
 		"marks": map_marks, "rules": rules, "boats": _boats_data(), "boat_next": boat_next,
 		"weather": [weather.kind, weather.left, sea.wind_ang if sea else 0.0],
 		"smokeways": smokeways.to_data(), "births": births.to_data(), "wanted": wanted.to_data(),
-		"festivals": festivals.to_data(), "bands": bands.to_data(),
+		"festivals": festivals.to_data(), "bands": bands.to_data(), "chart": chart.to_data(),
 	}
 
 
@@ -12218,6 +12237,7 @@ func apply_world(d: Dictionary) -> void:
 	wanted.from_data(d.get("wanted", {}))   # (older worlds have none: the towns post when they may)
 	festivals.from_data(d.get("festivals", {}))   # (older worlds have none: the next season's turn names one)
 	bands.from_data(d.get("bands", {}))   # (older worlds have none: the bands are laid as if new)
+	chart.from_data(d.get("chart"))   # (older worlds have none: a blank chart)
 	for id in d.get("crates", {}):
 		_w_crate_day(id, int(d.crates[id]))
 	for sid in d.get("satchels", {}):
@@ -12899,6 +12919,50 @@ func _w_band_says(_id: String, at: Vector3, line: String) -> void:
 		return
 	bands.speak(at, line)
 	hud.notify("\"%s\"" % line)
+
+
+## A road band's people, in its colour (WBands.dress), by their net ids.
+func _w_band_dress(ids: Array, colour: Color, wear: String) -> void:
+	bands.on_dress(ids, colour, wear)
+
+
+## One of a road band says a word as they fall: quietly, from where they lie.
+func _w_band_dying(at: Vector3, line: String) -> void:
+	if Net.dedicated or player == null or player.global_position.distance_to(at) > 40.0:
+		return
+	var best: Node3D = null
+	var bd := 3.0
+	for e in enemies:
+		if is_instance_valid(e) and e.has_method("_say_line") and (e.global_position as Vector3).distance_to(at) < bd:
+			bd = (e.global_position as Vector3).distance_to(at)
+			best = e
+	if best:
+		best._say_line(best.wound_voice(), line)
+	hud.notify("\"%s\"" % line)
+
+
+## A note on one of a road band who fell (Road lines, 5): a folded paper on the ground, read by whoever picks it up.
+## A written band's letter is marked found (flag), for what it opens later.
+func _w_band_note(at: Vector3, text: String, flag: String) -> void:
+	if Net.dedicated:
+		return
+	var y := terrain.height_at(at.x, at.z) if terrain else at.y
+	var paper := MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.18, 0.01, 0.13)
+	paper.mesh = pm
+	paper.material_override = mat(Color(0.86, 0.8, 0.66), 1.0, 0.0)
+	paper.position = Vector3(at.x, y + 0.03, at.z)
+	paper.rotation.y = randf() * TAU
+	add_child(paper)
+	var a := interact_area(Vector3(at.x, y + 0.5, at.z), 1.1, "Read the note", func(): pass, 0.0, false)
+	personal_interactable(a, "Read the note", func():
+		sfx("carve", -10)
+		hud.say(text, 9.0)
+		if flag != "" and not flags.has(flag):
+			shared("_w_flag", [flag])
+		paper.queue_free()
+		a.queue_free())
 
 
 ## A pilgrim answers a road band's hail (what they gave has already left their pack); the host settles it.

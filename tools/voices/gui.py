@@ -359,15 +359,60 @@ class App:
                 {"label": "E", "steps": 25, "cfg": 2.0, "hifi": True, "fresh": True}]}
         return {"spec": spec, "rows": res.get("rows", [])}
 
+    @staticmethod
+    def git_exe() -> str:
+        """git, from PATH or where Windows installs usually put it (Git for Windows, GitHub Desktop's own copy),
+        since a git that GitHub Desktop brought along is often not on PATH."""
+        found = shutil.which("git")
+        if found:
+            return found
+        local = os.environ.get("LOCALAPPDATA", "")
+        guesses = [Path(os.environ.get(k, "")) / "Git" / "cmd" / "git.exe" for k in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432")]
+        guesses += [Path(local) / "Programs" / "Git" / "cmd" / "git.exe"]
+        guesses += sorted(Path(local).glob("GitHubDesktop/app-*/resources/app/git/cmd/git.exe"), reverse=True) if local else []
+        return next((str(g) for g in guesses if str(g) not in ("", ".") and g.is_file()), "")
+
+    @staticmethod
+    def find_repo(given: str) -> str:
+        """The game folder from what was typed: quotes and spaces trimmed, and the folder with project.godot found
+        if a folder inside it, or the one holding it, was given."""
+        t = (given or "").strip().strip('"').strip("'").strip()
+        if not t:
+            return ""
+        p = Path(t)
+        for c in [p, *p.parents]:
+            if (c / "project.godot").is_file():
+                return str(c)
+        if p.is_dir():
+            for c in sorted(p.iterdir()):
+                if c.is_dir() and (c / "project.godot").is_file():
+                    return str(c)
+        return ""
+
+    def need_git(self, info) -> str:
+        """Why git can't be used, in words, or "" when it can."""
+        if not info["git"]:
+            return ("git isn't found on this computer. Install Git for Windows (git-scm.com), or GitHub Desktop, "
+                    "then restart this page.")
+        if not info["repo_ok"]:
+            return (f"No project.godot in {info['repo'] or 'the game folder'}: set the folder of your speeb-game "
+                    f"copy on the Upload tab (the one with project.godot in it) and press Save.")
+        if not info.get("repo_git"):
+            return (f"{info['repo']} is a copy of the game without git (downloaded as a zip, or copied), so it "
+                    f"can't fetch from GitHub. Set a folder you cloned with git on the Upload tab instead.")
+        return ""
+
     def upload_info(self) -> dict:
         up = self.work / "upload"
         zips = []
         for z in sorted(up.glob("brelm-voices-stage*.zip")) if up.exists() else []:
             zips.append({"name": z.name, "path": str(z), "mb": round(z.stat().st_size / 1e6, 1)})
         p = self.prefs()
-        repo = p.get("repo", "")
-        ok = bool(repo) and (Path(repo) / "project.godot").exists()
-        return {"zips": zips, "repo": repo, "repo_ok": ok, "git": shutil.which("git") is not None,
+        given = p.get("repo", "")
+        repo = self.find_repo(given) or given
+        ok = bool(repo) and (Path(repo) / "project.godot").is_file()
+        return {"zips": zips, "repo": repo, "repo_ok": ok, "git": self.git_exe(),
+                "repo_git": ok and (Path(repo) / ".git").exists(),
                 "branch": p.get("branch", "voices-stage1")}
 
     # ---------------------------------------------------------------- writes
@@ -596,10 +641,10 @@ class App:
         changes none of your files there). The old manifest is kept in work/manifests/. A running renderer reads
         the new one at its next round, so new voices are designed and new lines recorded without a restart."""
         info = self.upload_info()
-        if not info["repo_ok"] or not info["git"]:
-            return {"error": "Needs git installed and the folder of your speeb-game copy set (Upload tab)."}
+        if self.need_git(info):
+            return {"error": self.need_git(info)}
         repo = info["repo"]
-        run = lambda *a: subprocess.run(["git", *a], cwd=repo, capture_output=True, text=True, encoding="utf-8",
+        run = lambda *a: subprocess.run([info["git"], *a], cwd=repo, capture_output=True, text=True, encoding="utf-8",
                                         errors="replace")
         p = run("fetch", "origin", "main")
         if p.returncode:
@@ -641,15 +686,15 @@ class App:
 
     def git(self, st: int) -> dict:
         info = self.upload_info()
-        if not info["repo_ok"] or not info["git"]:
-            return {"error": "Needs git installed and the folder of your speeb-game copy set."}
+        if self.need_git(info):
+            return {"error": self.need_git(info)}
         repo, br = info["repo"], info["branch"] or f"voices-stage{st}"
         steps = [["git", "fetch", "origin", "main"], ["git", "checkout", "-B", br, "origin/main"],
                  ["git", "add", "assets/voice"], ["git", "commit", "-m", f"Voices: stage {st} recordings"],
                  ["git", "push", "-u", "origin", br]]
         out = []
         for s in steps:
-            p = subprocess.run(s, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            p = subprocess.run([info["git"], *s[1:]], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
             out.append(f"$ {' '.join(s)}\n{p.stdout}{p.stderr}".rstrip())
             if p.returncode != 0:
                 return {"error": f"'{' '.join(s)}' failed; see below.", "out": "\n\n".join(out)}

@@ -27469,8 +27469,11 @@ func debug_bands() -> void:
 	var outcomes := []
 	var said := {}
 	# Four bands met in turn: paid, fed, defied, and one given no answer
-	var ids: Array = bands.rows.keys().filter(func(i): return int(bands.rows[i].alive) > 0).slice(0, 4)
+	var wr: Array = bands.rows.keys().filter(func(i): return bands.rows[i].written and int(bands.rows[i].alive) > 0)
+	var dr: Array = bands.rows.keys().filter(func(i): return not bands.rows[i].written)
+	var ids: Array = [wr[0], dr[0], wr[1], wr[2]]   # (the one fed is a drawn band, which may come to settle)
 	var built_ok := true
+	var dressed := true
 	var fought := false
 	var broken := false
 	var held := true
@@ -27486,12 +27489,14 @@ func debug_bands() -> void:
 		built_ok = built_ok and bands.built.has(id) and (bands.built[id] as Array).size() > 0
 		if not bands.built.has(id):
 			continue
+		bands.see_tick()
+		dressed = dressed and (bands.built[id] as Array).all(func(f): return not is_instance_valid(f) or str(f.get_meta("band_dressed", "")) == str(r.wear))
 		var c: Vector3 = bands._centre(id, at)
 		player.global_position = c + Vector3(14, 0, 0)
 		player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
 		for i in 30:
 			await get_tree().physics_frame
-		held = held and (bands.built[id] as Array).all(func(f): return f.has_meta("parley") and f.mind == "calm")
+		held = held and (bands.built[id] as Array).all(func(f): return not is_instance_valid(f) or (f.has_meta("parley") and f.mind == "calm"))
 		bands.host_tick(1.0)
 		await get_tree().process_frame
 		asked = asked and bands.hailing.has(id) and is_instance_valid(bands._ui) and bands._ui.choices.size() == 4
@@ -27508,7 +27513,7 @@ func debug_bands() -> void:
 		outcomes.append(bands.answered.back()[2] if not bands.answered.is_empty() else "none")
 		if key == "fight":
 			# The defiant band put down: broken, and the town has the news
-			fought = str(r.mood) == "hostile" and (bands.built[id] as Array).all(func(f): return not f.has_meta("parley"))
+			fought = str(r.mood) == "hostile" and (bands.built[id] as Array).all(func(f): return not is_instance_valid(f) or not f.has_meta("parley"))
 			for f in bands.built[id]:
 				if is_instance_valid(f) and f.is_alive():
 					f.die(true)
@@ -27517,6 +27522,68 @@ func debug_bands() -> void:
 	var paid: bool = said.has("pay") and said.pay[1] and int(said.pay[2]) > 0
 	var fed: bool = said.has("food") and said.food[0] == "owed"
 	var silent: bool = said.has("silent") and said.silent[0] == "hostile"
+	# The fed band, on the days after: it greets the one who fed it, and is fed again; on the third it would settle
+	var owed_hail := true
+	var fr: Dictionary = bands.rows[ids[1]]
+	var d0 := day
+	for k in 2:
+		day = d0 + 1 + k
+		var c2: Vector3 = bands._centre(ids[1], bands.where(fr)) if bands.built.has(ids[1]) else bands.where(fr)
+		player.global_position = c2 + Vector3(14, 0, 0)
+		player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+		if not bands.built.has(ids[1]):
+			player.global_position = c2 + Vector3(90, 0, 0)
+			bands.host_tick(1.0)
+			c2 = bands._centre(ids[1], c2)
+			player.global_position = c2 + Vector3(14, 0, 0)
+		await get_tree().physics_frame
+		bands.host_tick(1.0)
+		await get_tree().process_frame
+		owed_hail = owed_hail and bands.hailing.has(ids[1]) and is_instance_valid(bands._ui) and bands._ui.choices.size() == 2
+		if is_instance_valid(bands._ui):
+			bands._ui.pick(0)
+		await get_tree().process_frame
+	var thrice: bool = int(fr.fed) == 3 and bool(fr.settle) and fr.mood == "owed"
+	day = d0
+	# At their fire after dusk: one who keeps out of hail hears them talk, and sees the fire
+	var tr: Dictionary = bands.rows[wr[3]]
+	clock = weather.dusk() + 0.5
+	night = true
+	player.global_position = tr.camp + Vector3(90, 0, 0)
+	player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+	bands.see_tick()
+	var fire_lit: bool = bands._fires.has(wr[3])
+	bands.host_tick(1.0)
+	var at_fire: bool = bands.built.has(wr[3]) and (bands.built[wr[3]] as Array).all(func(f): return not is_instance_valid(f) or (f.global_position as Vector3).distance_to(tr.camp) < 6.0)
+	player.global_position = tr.camp + Vector3(36, 0, 0)
+	player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+	await get_tree().physics_frame
+	bands.talked.clear()
+	for i in 6:
+		bands.host_tick(6.0)
+	var talk: bool = bands.talked.size() >= 2 and bands.talked.all(func(l): return l in WBands.FIRE_TALK or l in WBands.PAST_SAID) and not bands.hailing.has(wr[3])
+	# The fallen: a written band's letter on the first of them, found once
+	var lr: Dictionary = bands.rows[wr[3]]
+	var letter_ok := true
+	if WBands.LETTER_OF.has(wr[3]):
+		for f in bands.built[wr[3]]:
+			if is_instance_valid(f) and f.is_alive():
+				f.die(true)
+		bands.host_tick(1.0)
+		letter_ok = bands.notes_left.has(WBands.LETTER_OF[wr[3]]) and lr.letter
+	else:
+		var gid := "gilt_hands"
+		var gr: Dictionary = bands.rows.get(gid, {})
+		if not gr.is_empty():
+			bands._build(gid, gr, gr.camp)
+			for f in bands.built[gid]:
+				if is_instance_valid(f):
+					f.die(true)
+			bands._tend(gid, gr, 10.0, player, 1.0)
+			letter_ok = bands.notes_left.has(WBands.LETTER_OF[gid]) and gr.letter
+	var paper: bool = get_children().any(func(n): return n is Area3D and str(n.get_meta("prompt", "")) == "Read the note")
+	night = false
+	clock = 12.0
 	# Gone again when all have left, its numbers kept
 	player.global_position = bands.rows[ids[0]].camp + Vector3(900, 0, 0)
 	bands.host_tick(1.0)
@@ -27525,7 +27592,7 @@ func debug_bands() -> void:
 	var saved: Dictionary = bands.to_data()
 	bands.from_data(saved)
 	bands.lay()
-	var kept: bool = bands.rows[ids[1]].mood == "owed" and bands.rows[ids[2]].broken and int(bands.rows[ids[0]].let_day) == day
+	var kept: bool = bands.rows[ids[1]].mood == "owed" and bands.rows[ids[2]].broken and int(bands.rows[ids[0]].let_day) == day and int(bands.rows[ids[1]].fed) == 3
 	var older := WBands.new().setup(self)
 	older.from_data(null)
 	add_child(older)
@@ -27536,6 +27603,7 @@ func debug_bands() -> void:
 	print("BANDS off=%s written=%d drawn=%d clear=%s hours=%s" % [off, written, drawn.size(), clear, hours])
 	print("BANDS built=%s held=%s asked=%s outcomes=%s" % [built_ok, held, asked, ",".join(outcomes)])
 	print("BANDS paid=%s fed=%s fought=%s silent=%s broken=%s left=%s kept=%s fresh=%s" % [paid, fed, fought, silent, broken, left, kept, fresh])
+	print("BANDS dressed=%s owed=%s thrice=%s fire=%s at_fire=%s talk=%s letter=%s paper=%s" % [dressed, owed_hail, thrice, fire_lit, at_fire, talk, letter_ok, paper])
 	get_tree().quit()
 
 
@@ -27673,4 +27741,170 @@ func debug_heldaway() -> void:
 	var clear := Vector2(hand.x, hand.z).length() > 0.3
 	print("HELDAWAY stood=%s walking=%s work=%s lamp_day=%s lamp_night=%s pot_walk=%s pot_carry=%s robe_hands=%s" % [stood, walking,
 		at_work, lamp_day, lamp_night, pot_walk, pot_carry, clear])
+	get_tree().quit()
+
+
+## Testing aid (0.50.1): a gunman's round flies as its calibre does (Calibres: the carbine's 850 m/s, not the old
+## 40 m/s streak), so from 25 m it lands in a few steps and harms; its crack comes off its own line past the ear,
+## and a round that meets the ground is heard striking it.
+func debug_foeround() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var gm := _spawn_one("unlit_gun", player.global_position, 25.0, 26.0, true)
+	if gm == null:
+		print("FOEROUND no gunman")
+		get_tree().quit()
+		return
+	await get_tree().create_timer(0.5).timeout
+	var hp0: float = player.health
+	var t0 := Time.get_ticks_msec()
+	var dd: float = gm.global_position.distance_to(player.global_position)
+	gm.spec = gm.spec.duplicate()
+	gm.spec["aimed"] = 0.01   # (a dead shot, so the check does not hang on its spread)
+	gm._shoot_at(player, dd)
+	var bolts := get_children().filter(func(n): return n is LesserSpeeb.Bolt)
+	var v0: float = bolts[-1].velocity.length() if not bolts.is_empty() else 0.0
+	var hit_ms := -1
+	var cracked := false
+	for k in 40:
+		await get_tree().physics_frame
+		if player.health < hp0 and hit_ms < 0:
+			hit_ms = Time.get_ticks_msec() - t0
+		for n in get_children():
+			if n is AudioStreamPlayer3D and n.stream and (n.stream.resource_path + n.stream.resource_name).contains("gs_crack"):
+				cracked = true
+	# One into the ground at the gunman's feet: it stops there, and is heard
+	var down := LesserSpeeb.Bolt.new()
+	down.level = self
+	down.look = "round"
+	down.gun = "carbine"
+	down.velocity = Vector3.DOWN * LesserSpeeb.round_speed("carbine", 40.0)
+	add_child(down)
+	down.global_position = gm.global_position + Vector3(0, 1.5, 0)
+	var gone_steps := -1
+	for k in 10:
+		await get_tree().physics_frame
+		if not is_instance_valid(down):
+			gone_steps = k
+			break
+	print("FOEROUND d=%.0f v0=%.0f fast=%s hit=%s hurt=%s cracked=%s ground=%s" % [dd, v0, v0 > 300.0, hit_ms >= 0 and hit_ms < 300,
+		player.health < hp0, cracked, gone_steps >= 0 and gone_steps < 4])
+
+
+## The cartography table (WChart): it opens at the start and stands as a model with its sheet; a pilgrim inks in
+## their road and reads the chart; a second pilgrim's road goes on it too; a fresh map (a newcomer's) reads both at
+## once; a broken or oversized map sent to the host changes nothing; the chart is saved with the world.
+func debug_charttable() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var rung := WBuildTiers.rung_of(WChart.PIECE)
+	var c: Vector3 = player.global_position + Vector3(10, 0, 0)
+	builder._rq_build(1, WChart.PIECE, gpos(Vector2(c.x, c.z)), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var pid := -1
+	for k in pieces:
+		if pieces[k].kind == WChart.PIECE:
+			pid = k
+	var modelled: bool = pid >= 0 and is_instance_valid(pieces[pid].node) and pieces[pid].node.find_children("*", "MeshInstance3D", true, false).size() >= 6
+	var body: StaticBody3D = pieces[pid].node.get_meta("body") if pid >= 0 else null
+	var prompt: bool = body != null and body.has_meta("on_hold")
+	var a := Vector3(-1500, 0, 900)
+	var b := Vector3(1200, 0, -700)
+	revealed.fill(0)
+	_reveal_around(a, 200.0)
+	var blank := chart.inked() == 0
+	chart.use()
+	await get_tree().process_frame
+	var mine := chart.inked() > 0 and chart.inked_by.has(Net.my_name())
+	# Another pilgrim's road: only what is new goes on, in their name
+	var other := PackedByteArray()
+	other.resize(revealed.size())
+	other.fill(0)
+	var cell := REVEAL_HALF * 2.0 / REVEAL_N
+	for p in [a, b]:
+		var ci := int((p.x + REVEAL_HALF) / cell)
+		var cj := int((p.z + REVEAL_HALF) / cell)
+		for dj in range(-5, 6):
+			for di in range(-5, 6):
+				other[(cj + dj) * REVEAL_N + ci + di] = 1
+	var before := chart.inked()
+	_rq_chart(2, WChart.pack(other))
+	await get_tree().process_frame
+	var theirs: int = int(chart.inked_by.get(Net.name_of(2), 0))
+	var only_new: bool = theirs > 0 and theirs < 121 * 2 and chart.inked() == before + theirs
+	# A newcomer's map: blank, then both roads at once
+	revealed.fill(0)
+	var fresh_blank := not is_revealed(a) and not is_revealed(b)
+	chart.use()
+	await get_tree().process_frame
+	var read_both := is_revealed(a) and is_revealed(b) and not is_revealed(Vector3(0, 0, -2500))
+	# Bad maps from the wire are dropped
+	var n0 := chart.inked()
+	_rq_chart(2, PackedByteArray([1, 2, 3]))
+	_rq_chart(2, "x")
+	var huge := PackedByteArray()
+	huge.resize(REVEAL_N * REVEAL_N + 10)
+	huge.fill(1)
+	_rq_chart(2, huge)
+	_rq_chart(2, WChart.pack(PackedByteArray([1, 1, 1])))
+	await get_tree().process_frame
+	var refused := chart.inked() == n0
+	# Saved with the world
+	var wd: Dictionary = str_to_var(var_to_str(world_data()))
+	var keep := chart.cells.duplicate()
+	var by := chart.inked_by.duplicate()
+	chart.clear()
+	chart.from_data(wd.get("chart"))
+	var saved: bool = chart.cells == keep and chart.inked_by == by
+	chart.from_data(null)
+	var old_world: bool = chart.inked() == 0
+	chart.from_data(wd.get("chart"))
+	var gate: bool = "_w_chart" in Net.HOST_ONLY and not "_w_chart" in Net.JOINER_W and not "_w_chart_read" in Net.JOINER_W
+	print("CHARTTABLE rung=%d modelled=%s hold=%s blank=%s mine=%s only_new=%s fresh_blank=%s read_both=%s refused=%s saved=%s old_world=%s gate=%s pct=%d" % [rung, modelled, prompt, blank, mine, only_new, fresh_blank, read_both, refused, saved, old_world, gate, chart.pct()])
+	get_tree().quit()
+
+
+const _CHART_A := Vector3(-1500, 0, 900)
+const _CHART_B := Vector3(1200, 0, -700)
+
+
+## Testing aid (host): inks a far road of its own on the chart, then waits for the newcomer's road to come in.
+func debug_charthost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	_reveal_around(_CHART_A, 200.0)
+	chart.use()
+	await get_tree().process_frame
+	print("CHARTHOST ready inked=%d" % chart.inked())
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 150000:
+		await get_tree().create_timer(0.5).timeout
+		if chart.inked_by.has("Guest"):
+			await get_tree().create_timer(1.0).timeout
+			var cell := REVEAL_HALF * 2.0 / REVEAL_N
+			var i := int((_CHART_B.x + REVEAL_HALF) / cell)
+			var j := int((_CHART_B.z + REVEAL_HALF) / cell)
+			print("CHARTHOST guest_inked=true theirs=%s" % (chart.cells[j * REVEAL_N + i] != 0))
+			break
+	get_tree().quit()
+
+
+## Testing aid (joiner): a newcomer with a blank map is given the chart with the world, reads the host's road from
+## it at a table, and inks its own road for the host.
+func debug_chartclient() -> void:
+	var t0 := Time.get_ticks_msec()
+	while not ready_world and Time.get_ticks_msec() - t0 < 120000:
+		await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(2.0).timeout
+	var given := chart.inked() > 0 and chart.inked_by.has("Host")
+	var blank := not is_revealed(_CHART_A)
+	_reveal_around(_CHART_B, 150.0)
+	chart.use()
+	var t1 := Time.get_ticks_msec()
+	while not is_revealed(_CHART_A) and Time.get_ticks_msec() - t1 < 20000:
+		await get_tree().create_timer(0.2).timeout
+	print("CHARTCLIENT ready=%s given=%s blank=%s read=%s" % [ready_world, given, blank, is_revealed(_CHART_A)])
+	await get_tree().create_timer(3.0).timeout
 	get_tree().quit()

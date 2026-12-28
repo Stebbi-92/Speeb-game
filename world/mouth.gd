@@ -343,7 +343,7 @@ func _unbeam() -> void:
 func shot_fx(from: Vector3, to: Vector3) -> void:
 	if Net.dedicated:
 		return
-	w.sfx("rifle", -6, from)
+	w.folk_shot("carbine", from, to, "rifle", -6)
 	var mi := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.03
