@@ -17,7 +17,7 @@ const KIT_HOME := {"bed": ["fu-bedSingle", 1.3], "table": ["fu-table", 2.3], "ch
 	"tent": ["sv-tent-canvas", 5.4], "barrel": ["sv-barrel", 3.5], "anvil": ["sv-workbench-anvil", 4.0],
 	# Later pieces: the Survival Kit's iron-bound box, the Castle Kit's long banner, the Pirate Kit's lookout ("is-" is isles/)
 	"strongbox": ["sv-box-large", 3.2], "banner": ["is-castle/flag-banner-long", 1.5], "watchtower": ["is-pirate/tower-watch", 1.5],
-	"pelt_bed": ["fu-bedSingle", 1.3], "post_crate": ["sv-box-large", 2.6]}
+	"pelt_bed": ["fu-bedSingle", 1.3], "post_crate": ["sv-box-large", 2.6], "post_box": ["sv-chest", 2.6]}
 ## The home pieces drawn as the towns' own painted furniture (WFurniture) when the town art is on: piece -> its kind there.
 const FURNISHED := {"bed": "bed", "table": "table", "chair": "chair", "shelf": "shelf", "stove": "stove", "rug": "rug", "floorlamp": "floorlamp", "pelt_bed": "bed"}
 const KIT_SV := "res://assets/models/survival/"
@@ -26,7 +26,7 @@ const KIT_IS := "res://assets/models/isles/"
 const UPGRADES := ["wall", "window", "doorway", "floor"]
 ## Furniture that does the work of a camp piece
 const ACTS := {"armoury": "bench", "bed": "bedroll", "stove": "cookpot", "shelf": "chest", "floorlamp": "lamp", "tent": "bedroll", "barrel": "chest", "anvil": "bench",
-	"strongbox": "chest", "post_crate": "chest", "brazier": "lamp", "lamppost": "lamp", "banner": "table", "featherbed": "bedroll",
+	"strongbox": "chest", "post_crate": "chest", "post_box": "postbox", "brazier": "lamp", "lamppost": "lamp", "banner": "table", "featherbed": "bedroll",
 	"lens_lamp": "lamp", "far_hearth": "cookpot", "pelt_bed": "bedroll",
 	"slope": "roof", "gable": "wall", "half_wall": "wall", "lantern": "lamp", "candles": "lamp", "paw_stone": "table", "fountain": "table", "gate": "door"}
 ## The pieces that stand on a floor's edge, as walls do (one to an edge)
@@ -937,7 +937,7 @@ func _rq_build(by: int, k: String, p: Vector3, yaw: float, hm := 1.0, paid = nul
 	w.shared("_w_piece", [pid, k, p, yaw, float(Items.PIECES[k].hp) * clampf(hm, 1.0, 2.1), sty if WBuildStyles.takes(k) and WBuildStyles.STYLES.has(sty) else "camp"])
 	if k in Wasteland.FIRE_KINDS:
 		w.shared("_w_fuel", [pid, w.world_hours() + Wasteland.FUEL_START])
-	if acts(k) == "chest":
+	if acts(k) in ["chest", "postbox"]:
 		w.shared("_w_cont", ["p%d" % pid, Inventory.new(int(Items.PIECES[k].get("slots", 16))).to_data()])
 
 
@@ -1107,6 +1107,8 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "ca
 			# Held: put away every stack of a kind it already holds, without opening it
 			body.set_meta("on_hold", func(): w.store_matching("p%d" % pid))
 			body.set_meta("hold_prompt", "Store what's already here")
+		"postbox":
+			w.personal_interactable(body, "Use the post box", func(): w.ui.open_postbox(pid))
 		"bedroll":
 			w.personal_interactable(body, "Lie down in the bed" if k == "bed" else "Lie down", func():
 				# One owned by another may be rested in, but it is not yours to wake in
@@ -2110,6 +2112,17 @@ func _kit_home(n: Node3D, body: StaticBody3D, k: String, is_ghost: bool) -> void
 			_fire(n, Vector3(0, ab.size.y * 0.75, 0), 1.3, 8.0)
 		elif k == "armoury":
 			_armoury_rack(n, ab)
+		elif k == "post_box":
+			# A post box (WPost.BOX): a chest under a dune-blue cloth, and a short pole with a blue pennant, so a
+			# rider sees it from the road
+			var blue := StandardMaterial3D.new()
+			blue.albedo_color = WPost.BAG
+			blue.roughness = 0.9
+			_part(n, null, Vector3(ab.size.x * 1.02, 0.05, ab.size.z * 1.02), Vector3(0, ab.size.y + 0.02, 0), blue, false)
+			var wood := StandardMaterial3D.new()
+			wood.albedo_color = Color(0.36, 0.26, 0.18)
+			_part(n, null, Vector3(0.06, 1.6, 0.06), Vector3(ab.size.x * 0.5 + 0.1, 0.8, 0), wood, false)
+			_part(n, null, Vector3(0.03, 0.3, 0.45), Vector3(ab.size.x * 0.5 + 0.1, 1.42, 0.24), blue, false)
 		elif k == "post_crate":
 			# The Guild Post's crate (WPost): a dune-blue cloth strapped over its lid, under a brass buckle
 			var blue := StandardMaterial3D.new()

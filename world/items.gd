@@ -475,6 +475,7 @@ const PIECES := {
 	"palisade": {"name": "Palisade", "group": "Defence", "cost": {"wood": 12}, "hp": 650.0, "text": "Sharpened logs on a floor's edge. Tougher than a wall."},
 	# Later pieces (see WBuildTiers for when each opens)
 	"brazier": {"name": "Iron Brazier", "group": "Camp", "cost": {"bar_iron": 2, "stone": 6, "oil": 1}, "hp": 260.0, "ward": 15.0, "text": "Coals in an iron basket. While it stands, no enemies spawn within 15 paces, and it never wants wood. A light for a snug place."},
+	"post_box": {"name": "Post Box", "group": "Camp", "cost": {"wood": 6, "cloth": 4, "bar_iron": 1}, "hp": 220.0, "slots": 8, "text": "Leave goods in it and choose another camp. A Guild Post rider carries them there by day, for a little salt."},
 	"post_crate": {"name": "Post-Crate", "group": "", "cost": {}, "hp": 200.0, "slots": 16, "text": "A Guild Post crate, set down by a rider. It folds away once it is emptied."},
 	"strongbox": {"name": "Strongbox", "group": "Camp", "cost": {"wood": 10, "bar_iron": 2, "stone": 2}, "hp": 420.0, "slots": 20, "text": "Twenty places to keep things, iron-bound. Counts as a chest for the base's stores and settlers' goods."},
 	"watchtower": {"name": "Watchtower", "group": "Defence", "cost": {"wood": 20, "stone": 6, "scrap": 2}, "hp": 700.0, "text": "A lookout on stilts. Foes within 60 paces of it show through walls to anyone near its foot."},
@@ -508,7 +509,7 @@ const PIECES := {
 	"tripwire": {"name": "Tripwire Flare", "group": "Defence", "cost": {"scrap": 2, "oil": 1, "wood": 2}, "hp": 60.0, "text": "A wire between two stakes, a flare at one end. At night a foe that crosses it sets off the flare: it lights the ground about it and shows every foe within 40 paces for twenty seconds. It is set again a minute later."},
 	"iron_fence": {"name": "Iron Fence", "group": "Defence", "cost": {"bar_iron": 2, "stone": 2}, "hp": 500.0, "text": "Iron railings on a stone kerb, on a floor's edge. You can see and shoot through it."},
 }
-const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "bench", "armoury", "anvil", "furnace", "planter", "rack", "coop", "featherbed", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall", "well", "smokehouse",
+const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "post_box", "bench", "armoury", "anvil", "furnace", "planter", "rack", "coop", "featherbed", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall", "well", "smokehouse",
 	"floor", "wall", "window", "doorway", "door", "roof", "stairs", "stonewall", "spikes", "palisade", "barricade", "watchtower", "tripwire",
 	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "keepsake_shelf", "banner", "ledger_board", "cat_basket", "lens_lamp", "dome_barricade", "far_hearth", "pelt_bed",
 	"slope", "gable", "half_wall", "railing", "pillar", "iron_fence", "gate",

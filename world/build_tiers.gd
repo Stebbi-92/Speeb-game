@@ -21,6 +21,7 @@ const RUNGS := [
 		"pieces": ["planter", "rack", "coop", "featherbed", "anvil", "banner", "barricade", "keepsake_shelf", "fountain", "smokehouse"]},
 	{"name": "The Swift Cast", "need": {"fires": 4}, "hour": 22,
 		"pieces": ["portal", "lamppost"]},
+	{"name": "The Guild Post", "need": {"flag": "done_guild_post"}, "hour": 60, "pieces": ["post_box"]},
 	{"name": "A great one's trophy", "need": {"great": 1}, "hour": 8,
 		"pieces": ["shrine"]},
 	{"name": "Three great ones", "need": {"great": 3}, "hour": 25,
