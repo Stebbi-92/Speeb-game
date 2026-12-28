@@ -286,3 +286,11 @@ result: **236 pass, 9 fail**.
 - Save fixture made for 0.49.0.
 - Checks on the release branch: oldsaves (0.47 to 0.49), update (all five parts), newersave, settingsnull, deleteworld, figjoin, dropin, hostleave, ragbag: all pass. ragbag failed once beside the update check (a dry Rag-Bag had not sunk a metre in its three seconds) and passed alone, as it does on main before 233.
 - Not benched on Stefan's PC before the release: the lands' wind-cut stones and painted rocks.
+
+## 28. Release 0.50.0-alpha (28 December 2026)
+
+- PRs 235 to 266: settler towns (name a base, a hamlet, a village with its Watch-fire, farmers, guards and traders), ten new base pieces and mending, the Guild Post and the post box, bandits who see to their wounded, use the road's cover, break and can be spared (and the spared one's return), cover by what it is made of and the waste's leavings, townsfolk news, each land's own sound, rain by land, and the sculpted townsfolk pilot (off by default).
+- Voices: the last 16 wound and fear lines and 26 named people's lines recorded since the last upload; all 5,222 current clips are in.
+- Save fixture made for 0.50.0. The wiki gains the Guild Post, and Versions the entries PRs 251, 260 and 265 had left out.
+- Checks on the release branch: oldsaves (0.38 to 0.50), update (code, textures, whole, old, forged; the voice parts all fetched), newersave, settingsnull, deleteworld, figjoin, dropin, hostleave, voices, wounds, lostvoice, and the 39 checks of PRs 249 to 266: all pass. wearfit, sparedcoop and update whole were killed once for lack of memory beside other runs and passed alone. The update voices case reads 0/20 without the fake clips it is meant to run with; every voice part was fetched.
+- Not tried before the release: PRs 251 to 266 by hand, the land sounds on real speakers, the raid bench and the Townsfolk Benchmark.
