@@ -98,6 +98,11 @@ const HELD := [[], ["grave", "lantern-candle", 1.3], ["food", "bag", 1.3], ["foo
 	["food", "loaf", 0.9], ["furn", "books", 0.25], ["food", "bottle-oil", 1.1], ["grave", "shovel-dirt", 1.4],
 	["food", "pot", 0.9], ["grave", "candle", 1.6], ["food", "bowl", 0.9], ["grave", "lantern-glass", 1.3], ["food", "frying-pan", 0.7]]
 const DRESS := {"trim": 8, "apron": 4, "held": 14}
+## When each of HELD is in the hand, and put away otherwise (Stefan: nothing held that is not being used):
+## carry, on the way somewhere or at the carry act (a bag, a loaf, books, the shovel); light, after dark (a lantern,
+## a candle); work, only at the carry act (the kitchen's mug, pot, bowl and pan, taken to the pans or the table).
+const HELD_USE := ["", "light", "carry", "work", "carry", "carry", "carry", "carry", "carry", "work", "light", "work", "light", "work"]
+static var dark := false   ## after dusk, before dawn: a lantern is wanted (the world sets it each frame)
 
 ## What each town's people work with: [aprons], [held things], [dyes]; a town's people favour its own.
 const TOWN_DRESS := {
@@ -234,6 +239,8 @@ func rebuild() -> void:
 	_ankles.clear()
 	_arms.clear()
 	_held_node = null
+	_held_shown = -1
+	_held_use = ""
 	_props.clear()
 	_prop_act = ""
 	var L := look
@@ -391,6 +398,7 @@ func rebuild() -> void:
 			cl.rotation.x = 0.07
 			_box(self, Vector3(0.5 * w, 0.1, 0.3), Vector3(0, 1.5, -0.01), cc)
 	# The coat over all
+	_splay = 0.2 if L.coat == 0 else (0.1 if L.coat in [1, 3] else 0.0)
 	match L.coat:
 		0:
 			_cyl(lo, 0.2 * w, 1.15, Vector3(0, 0.62 - lo_y, 0), cloth, Vector3.ZERO, 0.42 * w)
@@ -446,7 +454,8 @@ func rebuild() -> void:
 		_box(self, Vector3(0.3 * w, 0.05, 0.28), Vector3(0, 1.525, 0.006), trim)   # (its faces clear of the coat's, which flickered through it)
 		for sh in _arms:
 			_box(sh, Vector3(0.125, 0.06, 0.135), Vector3(0, -0.5, 0), trim)
-	match int(L.get("apron", 0)):
+	# (no apron over a robe: its flare stood out through the flat cloth, only the corners showing)
+	match int(L.get("apron", 0)) if L.coat != 0 else 0:
 		1:
 			var la := _mat(Color(0.3, 0.19, 0.11), 0.0, 0.7, K_LEATHER)
 			_box(self, Vector3(0.36 * w, 0.75, 0.02), Vector3(0, 0.82, 0.155), la)
@@ -466,7 +475,7 @@ func rebuild() -> void:
 	# What is carried
 	match L.pack:
 		1:
-			_box(self, Vector3(0.18, 0.2, 0.08), Vector3(-0.24 * w, 0.92, 0.0), leather)
+			_box(self, Vector3(0.18, 0.2, 0.08), Vector3((-0.31 if L.coat == 0 else -0.24) * w, 0.92, 0.0), leather)   # (out over a robe's flare)
 			_box(self, Vector3(0.03, 0.6, 0.02), Vector3(0, 1.22, 0.143), leather, Vector3(0, 0, 0.6))
 		2:
 			_box(self, Vector3(0.34, 0.5, 0.2), Vector3(0, 1.22, -0.23), _mat(Color(0.3, 0.27, 0.2), 0.0, 0.9, K_CLOTH))
@@ -504,6 +513,8 @@ func rebuild() -> void:
 
 
 static var _matte: ShaderMaterial
+var _splay := 0.0   ## how far the hanging arms stand off the sides: clear of a robe's flare, or a long coat's skirt,
+                    ## so the hands and what they carry are not inside it
 var _seed := 0.0   ## a number of the figure's own, so the textures of no two lie alike
 var _dust := 0.0   ## the dust of the figure's land, low on it (Figure.TOWN_KIT): 0 ash, 1 salt, 2 mud
 static var no_join := false   ## testing aid: leave the pieces apart
@@ -627,8 +638,11 @@ func _hold_item(L: Dictionary) -> void:
 		var bb := WIsleLife.bounds(held[0] + "/" + held[1], it)
 		it.position -= Vector3(bb.get_center().x, bb.end.y, bb.get_center().z) * k - Vector3(0, 0.06, 0)
 		_held_node = it
+		_held_use = HELD_USE[int(L.get("held", 0))]
 
 
+var _held_use := ""      ## when what the look carries is in the hand (HELD_USE)
+var _held_shown := -1    ## (whether it is, last set: -1 not yet)
 var _held_node: Node3D   ## what the look carries in the hand (put away while they work at something else)
 var _props := {}         ## the tools of their acts, made the first time each is wanted: act -> Node3D
 var _prop_act := ""      ## the act whose tool is in the hand now
@@ -748,6 +762,11 @@ func _process(delta: float) -> void:
 	var doing := act if stride < 0.3 and talk_t <= 0.0 else ""
 	if doing != _prop_act:
 		_ready_hand(doing)
+	if is_instance_valid(_held_node):
+		var want := _held_wanted(doing)
+		if int(want) != _held_shown:
+			_held_shown = int(want)
+			_held_node.visible = want
 	if doing == "" and _glanced:
 		# (turned back square to their owner; a figure turned by its owner, as on the character page, is left be)
 		rotation.y = lerp_angle(rotation.y, 0.0, minf(1.0, delta * 4.0))
@@ -769,8 +788,24 @@ func _process(delta: float) -> void:
 	var fwd := -1.15 if arms_forward else 0.0
 	_arms[0].rotation.x = fwd * 0.85 - s * (0.2 if arms_forward else 0.6)
 	_arms[1].rotation.x = fwd + s * (0.15 if arms_forward else 0.6)
-	_arms[0].rotation.z = -0.35 if arms_forward else 0.05
-	_arms[1].rotation.z = 0.15 if arms_forward else -0.05
+	_arms[0].rotation.z = -0.35 if arms_forward else 0.05 - _splay
+	_arms[1].rotation.z = 0.15 if arms_forward else -0.05 + _splay
+
+
+## Whether what the look carries is in the hand now: only while it is of use (HELD_USE), else put away.
+func _held_wanted(doing: String) -> bool:
+	if doing != "":
+		if ACT_TOOLS.get(doing, "") != "keep":
+			return false   # (the act's own tool, or both hands at the work)
+		if doing == "carry":
+			return true
+		return _held_use == "light" and dark   # (watching, talking: a lantern after dark, and nothing else)
+	match _held_use:
+		"carry":
+			return stride >= 0.3   # on the way somewhere with it; stood about, it is put down
+		"light":
+			return dark
+	return false
 
 
 ## Both hands to hands_at, eased there and back from wherever the arms are now.

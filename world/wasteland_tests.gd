@@ -27623,3 +27623,54 @@ func _ahead_snap(i: int) -> void:
 	get_viewport().get_texture().get_image().save_png("user://ahead_%d.png" % i)
 	RenderingServer.render_loop_enabled = false
 	print("AHEAD snap %d" % i)
+
+
+## Check: a townsperson holds what they carry only while it is of use (Figure.HELD_USE; Stefan, 28 December): a
+## bag on the way somewhere, put away stood about and at a trade's work; a lantern after dark only; a pot only at
+## the carry act. And on a robe the hanging hands are out past its flare.
+func debug_heldaway() -> void:
+	var mk := func(held: int, coat := 2) -> Figure:
+		var l := Figure.seeded(5)
+		l.held = held
+		l.coat = coat
+		var f := Figure.new().setup(l)
+		f.arms_forward = false
+		add_child(f)
+		return f
+	var bag: Figure = mk.call(2)
+	var lamp: Figure = mk.call(12)
+	var pot: Figure = mk.call(9)
+	Figure.dark = false
+	var frames := func(n: int) -> void:
+		for i in n:
+			await get_tree().process_frame
+	await frames.call(3)
+	var stood: bool = not bag._held_node.visible
+	bag.stride = 1.0
+	await frames.call(3)
+	var walking: bool = bag._held_node.visible
+	bag.stride = 0.0
+	bag.act = "hammer"
+	await frames.call(3)
+	var at_work: bool = not bag._held_node.visible
+	var lamp_day: bool = not lamp._held_node.visible
+	var clock_was := clock
+	clock = 22.0   # (the world tells the figures it is dark each frame)
+	await frames.call(3)
+	var lamp_night: bool = lamp._held_node.visible
+	pot.stride = 1.0
+	await frames.call(3)
+	var pot_walk: bool = not pot._held_node.visible
+	pot.stride = 0.0
+	pot.act = "carry"
+	await frames.call(3)
+	var pot_carry: bool = pot._held_node.visible
+	clock = clock_was
+	# A robe's hands: out past its flare at the hip (the robe's radius there about 0.26 of a slight build)
+	var robe: Figure = mk.call(0, 0)
+	await frames.call(3)
+	var hand: Vector3 = robe.global_transform.affine_inverse() * robe.hand_r.global_position
+	var clear := Vector2(hand.x, hand.z).length() > 0.3
+	print("HELDAWAY stood=%s walking=%s work=%s lamp_day=%s lamp_night=%s pot_walk=%s pot_carry=%s robe_hands=%s" % [stood, walking,
+		at_work, lamp_day, lamp_night, pot_walk, pot_carry, clear])
+	get_tree().quit()

@@ -772,6 +772,7 @@ func _part(what: String) -> void:
 
 
 func _process_ticks(delta: float) -> void:
+	Figure.dark = night or clock < 6.5 or clock > 19.0   # (the townsfolk's lanterns: Figure.HELD_USE)
 	if WPerf.on:
 		_part_t0 = Time.get_ticks_usec()
 	_auto_take(delta)

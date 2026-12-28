@@ -4,6 +4,7 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 
 ## Next version
 
+- **Townsfolk hold only what they use:** a bag or a loaf is carried on the way somewhere and put away when they stop or take up their work; a lantern or candle comes out after dark; a pot, bowl, mug or pan only when they carry it to the table. On a robe the hands hang out past its flare, the satchel sits over it, and no apron is set under it.
 - **A bed mends you faster:** a whole night slept in a bed halves the time that cracked ribs, a cracked skull or shaky hands have left. It works in a bed, a feather bedroll, a pelt bed or an inn's bed, not in a plain bedroll, in a tent or for a nap by day.
 - **Nothing comes up in your base, by any way:** 0.50 kept the night's rises out of a base, but foes still got in other ways: those set down by name (a ruin's guards, a named one, a pack's fellows, a husk's halves, a brood, a saucer's mites), those that come up beside or behind you (phasers, burrowers, the Long Watcher), and any foe your walls kept out, which after ten seconds was drawn in to stand right by you. Now every one of them comes up past the base's edge and must walk in, and one your walls keep out stays out.
 - **No more foes at your back when you turn to fight:** a foe that lost sight of you for ten seconds (behind a rise or a rock, as pursuers often are) was put down ten paces behind whichever way you faced. Now it comes back on its own side of you, at least 25 paces off, where you see it coming.
