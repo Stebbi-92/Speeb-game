@@ -111,6 +111,8 @@ Each land also has one station of **the Round**, the Order's old pilgrims' road:
 
 ## Waysides
 
+Along every road and across the near lands stand the leavings of the people who lived here before the Long Night: oil carts stopped where the carts were stopped, crofts emptied in the first winter with their field walls and well-heads, the salt road's rests and milestones, the Round's way stations with their cairns and bead posts, the Salt Riflemen's sandbagged pits on the salt flats, caravans half sunk in the dunes, woodcutters' camps at the edge of the dead forest, the drowned walkways of the Tar Marsh and the Order's gilded markers on the heights. Each old ruin has a few of its own walls about it. They are cover: stone walls, cairns and sandbags stop every round, while carts, crates and drums let some through (see [[Combat]]). A band met on the road makes its stand behind them when any are near, so look for the walls before you walk up.
+
 Between the towns, ruins and beacons, the empty stretches hold small finds: a pilgrim's cairn, an overturned handcart, one who fell on the road, a dug cache. Each has a tall pole with a rag on it, seen from a way off, and one thing to search. Wherever you stand in the waste, something is rarely more than 150 m away.
 
 ## Towns and inns

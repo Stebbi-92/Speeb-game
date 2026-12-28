@@ -402,6 +402,7 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	await _step("The waste is dressed", 0.985)
 	WCoverSpots.clear()   # (gathered again from what stands, when a foe first looks for cover)
 	WDress.cover(self)
+	leavings = WLeavings.lay(self)   # the old world's leavings along the roads: cover, and a place that lived
 	WTrees.woods(self)
 	WShells.outskirts(self)
 	WShells.lone_barns(self)
@@ -1114,6 +1115,7 @@ const WAYSIDE_KINDS := {
 	"cache": {"name": "Dug cache", "loot": "camp"},
 }
 var waysides: Array = []   ## {id, kind, pos}
+var leavings: WLeavings    ## what the people of the waste left along its roads (WLeavings)
 var _built_at: Array = []  ## where the fellowship had built when the world was raised: no wayside there
 
 
@@ -12799,6 +12801,9 @@ func _road_event(at: Vector3, seen_from: Vector3) -> void:
 		kind = WHearthless.meet(self, at, seen_from, rr)
 		shared("_w_road_sign", [at, kind, Vector2(seen_from.x, seen_from.z)])
 		return
+	# A band makes its stand behind the old world's leavings when any are near (WLeavings.fight_spot)
+	if leavings and kind in ["pack", "attack", "unlit"]:
+		at = leavings.fight_spot(at, seen_from)
 	match kind:
 		"camp":
 			drop_for_each(at + Vector3(1.5, 0, 0), func(): return Items.roll("camp", 3, rr))

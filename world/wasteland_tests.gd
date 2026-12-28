@@ -25660,3 +25660,115 @@ func settle_at_pos() -> Vector3:
 	var k: String = WPlaces.settle_at.keys()[0]
 	var c: Vector2 = WPlaces.settle_at[k]
 	return ground_below(Vector3(c.x, terrain.height_at(c.x, c.y) + 2.0, c.y))
+
+
+
+## Testing aid: the leavings along the roads. Every land's kinds stand somewhere; none stands on a road or in
+## a town; and from the open stretches of every road, cover is near: within 12 m of every point, 7 m of most.
+func debug_leavings() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await get_tree().physics_frame
+	var kinds := {}
+	var on_road := 0
+	var in_town := 0
+	for st in leavings.sites:
+		kinds[st.kind] = int(kinds.get(st.kind, 0)) + 1
+		var q := Vector2(st.pos.x, st.pos.z)
+		if terrain.road_at(q.x, q.y) > 0.05:
+			on_road += 1
+		if settlement_at(st.pos, 40.0) != "":
+			in_town += 1
+	WCoverSpots.clear()
+	# Points on the open road: past the towns and places, as the leavings are laid
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 77
+	var tried := 0
+	var near7 := 0
+	var near12 := 0
+	var worst := 0.0
+	var stands := 0
+	var stand7 := 0
+	var dists: Array = []
+	while tried < 200:
+		var rd: Array = WPlaces.roads[rr.randi() % WPlaces.roads.size()]
+		var pts: PackedVector2Array = rd[2]
+		var k := rr.randi_range(0, pts.size() - 2)
+		var p: Vector2 = pts[k].lerp(pts[k + 1], rr.randf())
+		var probe := WLeavings.new()
+		probe.w = self
+		if not probe._fits(p + (pts[k + 1] - pts[k]).normalized().orthogonal() * 10.0) and not probe._fits(p - (pts[k + 1] - pts[k]).normalized().orthogonal() * 10.0):
+			continue
+		tried += 1
+		var at := gpos(p)
+		var best := INF
+		for side in [1.0, -1.0]:
+			var from: Vector3 = at + Vector3((pts[k + 1] - pts[k]).normalized().orthogonal().x, 0, (pts[k + 1] - pts[k]).normalized().orthogonal().y) * side * 40.0
+			var s = WCoverSpots.near(at, from, 30.0)
+			if s is Dictionary:
+				best = minf(best, Vector2(s.at.x - at.x, s.at.z - at.z).length())
+		# Where a band met ahead on this road would make its stand, and whether its cover is near it
+		var ahead := gpos(p + (pts[k + 1] - pts[k]).normalized() * 70.0)
+		var stand := leavings.fight_spot(ahead, at)
+		if stand != ahead:
+			stands += 1
+			var c = WCoverSpots.near(stand, at, 7.0)
+			if c is Dictionary:
+				stand7 += 1
+		if best <= 7.0:
+			near7 += 1
+		if best <= 12.0:
+			near12 += 1
+		worst = maxf(worst, best)
+		dists.append(best)
+	dists.sort()
+	var marked := 0
+	var bodies := 0
+	for c in leavings.holder.find_children("*", "StaticBody3D", true, false):
+		bodies += 1
+		if c.has_meta("mat"):
+			marked += 1
+	var draws := leavings.holder.find_children("*", "MeshInstance3D", true, false).size()
+	var keys := kinds.keys()
+	keys.sort()
+	print("LEAVINGS sites=%d kinds=%d %s" % [leavings.sites.size(), keys.size(), " ".join(keys.map(func(x): return "%s:%d" % [x, kinds[x]]))])
+	print("LEAVINGS ok stands_covered=%s all_marked=%s" % [stands > 20 and stand7 >= stands * 0.7, bodies == marked and bodies > 100])
+	print("LEAVINGS on_road=%d in_town=%d bodies=%d marked=%d meshes=%d took=%dms near7=%d/%d near12=%d median=%.1f stands=%d stand7=%d spots=%d" % [on_road, in_town, bodies, marked, draws, leavings.took_ms, near7, tried, near12, float(dists[dists.size() / 2]), stands, stand7, WCoverSpots.count])
+	get_tree().quit()
+
+
+## Testing aid: a picture of one leaving of each kind, from a man's height a few paces off (SHOT_OUT_<kind>.png).
+func debug_leavingshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 10.5
+	hud.visible = false
+	player.weapon.visible = false
+	player.weapon._holder.visible = false
+	var done := {}
+	var want: Array = OS.get_environment("SHOT_KINDS").split(",", false) if OS.get_environment("SHOT_KINDS") != "" else []
+	for st in leavings.sites:
+		var kind := str(st.kind)
+		if done.has(kind) or (not want.is_empty() and not kind in want):
+			continue
+		done[kind] = true
+		var at: Vector3 = st.pos
+		var nd: Node3D = null
+		for c in leavings.holder.get_children():
+			if c.name == kind and (c as Node3D).position.distance_to(at) < 0.5:
+				nd = c
+		var yaw: float = nd.rotation.y if nd else 0.0
+		var eye: Vector3 = at + Vector3(0, 0, -11.0).rotated(Vector3.UP, yaw + 0.5)
+		eye.y = terrain.height_at(eye.x, eye.z) + 2.4
+		player.place(eye, 0.0)
+		player.set_physics_process(false)
+		var look := at + Vector3(0, 0.9, 0)
+		var to := look - eye
+		player.yaw = atan2(-to.x, -to.z)
+		player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+		player.rotation.y = player.yaw
+		player.head.rotation.x = player.pitch
+		await get_tree().create_timer(4.0).timeout
+		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT") + "_" + kind + ".png")
+		print("LEAVINGSHOT " + kind)
+	get_tree().quit()
