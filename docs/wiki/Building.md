@@ -59,6 +59,12 @@ Floors, walls, windows, doorways, doors, roofs, pitched roofs, gable ends, low w
 
 A piece hurt by a raid or a beast stays hurt until it is mended. Aim at it while building and press **E**: the tip under the crosshair shows its strength and what mending costs. Mending a piece from nothing to whole costs a quarter of its makings (and of its step's, if it is built up), in proportion to the harm, and a **Mallet** in the pack halves that. A hurt piece is mended first; press **E** again to build it up or give it a look. A fire-keeper settler mends a tenth of every piece within the fire's ground each dawn.
 
+## Settler towns
+
+A base grows with its settlers. A **camp** keeps up to three. Once three have come they ask what the place is called: sit by the fire to name it. Named, with a **Well** and a cooking station within the fire's ground, it is a **hamlet** and keeps up to six (it still wants a spare bed for each). The fire's panel says what the place is, what it lacks to grow, and what it is short of. A named place shows on the map and the compass, and its name hangs over the fire.
+
+A hamlet wants food in its chests (one for each settler), wood for its fires and walls and a roof about the fire. Nothing is eaten and no one leaves for it: each thing short halves what every settler brings at dawn, until it is put right. Only a fire gone cold sends settlers away, as before. The Ledger Board says what the town is short of.
+
 ## Stowing
 
 In a base chest, **Stow all materials** puts every material in your pack into that chest, onto the stacks already there first, and what does not fit into the base's other chests. Arms, gear, food, books and errands stay in the pack.

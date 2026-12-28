@@ -379,6 +379,15 @@ What a raid knocks down a little stays knocked until it is mended, and hauling h
 - **Stow all:** in a base chest, every material in the pack goes into that chest, onto its stacks first, and what does not fit into the base's other chests. Arms, gear, food, books and errands stay in the pack.
 - **Older saves:** a piece saved before 0.50 reckons its whole strength from its kind and its step.
 
+### Settler towns (0.50)
+
+A base grows into a place of the fellowship's own, as the wider world's 0.10 plan has it, with three calls made (Stefan, 28 December): needs slow the gifts and nobody leaves; the village's beacon is the Watch-fire, after the fifth fire; guards are knocked down, never killed.
+
+- **Camp** (as before): up to three settlers. At three they ask the place's name; sit by the fire to give it. The name hangs over the fire and shows on the map and the compass.
+- **Hamlet:** named, three settlers, a Well and a cooking station within the fire's ground. Up to six settlers, a spare bed for each.
+- **Village** (to come): six settlers, ten beds, a wall ring with a gate and a Watch-fire. Up to ten, with guards and a trader.
+- **Needs, never upkeep:** a hamlet wants food in its chests (one for each settler), wood for its fires (twelve hours, or ten deadwood) and a snug fire. Nothing is eaten. Each thing short halves what every settler brings at dawn, and the Ledger Board names it. Only a cold fire sends settlers away.
+
 ### Five base pieces (0.50)
 
 The first pieces from the base plan, each a small verb at home (Stefan, 28 December).
