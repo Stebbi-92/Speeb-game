@@ -3464,6 +3464,9 @@ func _draw_container() -> void:
 		_body.add_child(_label("...", 20, DIM))
 		return
 	var name := "Chest" if _cont_id.begins_with("p") else ("Satchel" if _cont_id.begins_with("s") else "Searched")
+	var town := WTowns.coffer_town(_cont_id)
+	if town != "":
+		name = "Coffer"
 	var cpid := int(_cont_id.substr(1)) if _cont_id.begins_with("p") else -1
 	if cpid >= 0 and str(w.pieces.get(cpid, {}).get("name", "")) != "":
 		name = str(w.pieces[cpid].name)
@@ -3489,6 +3492,11 @@ func _draw_container() -> void:
 				_redraw.call_deferred())
 	_body.add_child(top)
 	_close_and_rule(top)
+	if town != "":
+		# What a town's coffer is, said where it is used (0.41): it is not plain to see from a strongbox's slots
+		var tn: String = w.towns.town_name(town) if w.towns else town.capitalize()
+		var about := _wrap("Kept for the whole fellowship behind the wall of %s. What you leave here is safe from the night, and any of you can take it out again. Ask the town's elder or trader to open it. Every town keeps its own coffer." % tn, 16, DIM, 1060)
+		_body.add_child(about)
 	# How much one click moves: the whole stack, half of it, ten or one. A right click always moves half.
 	var how := HBoxContainer.new()
 	how.add_theme_constant_override("separation", 6)
@@ -3505,6 +3513,8 @@ func _draw_container() -> void:
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 8)
 	left.add_child(_label("In the " + name.to_lower() if cpid < 0 else name, 20, GOLD))
+	if town != "" and bag.slots.all(func(x): return x == null):
+		left.add_child(_label("Empty. Click a thing in your pack to put it in.", 15, DIM))
 	left.add_child(_slot_grid(bag, func(i, r): _take(bag, i, r), 4, -1, [], 80))
 	left.add_child(_action("Take everything", func(): _take_all(), "[%s]" % Game.key_text("reload")))
 	hb.add_child(left)
@@ -3512,8 +3522,9 @@ func _draw_container() -> void:
 	right.add_theme_constant_override("separation", 8)
 	right.add_child(_label("Your pack", 20, GOLD))
 	right.add_child(_slot_grid(w.inv, func(i, r): _put(i, r), 6, -1, [], 80, 0, w.inv.slots.size()))
+	if cpid >= 0 or town != "":
+		right.add_child(_action("Store what's already here", func(): _store_matching(), "Adds to stacks in the " + ("coffer" if town != "" else "chest")))
 	if cpid >= 0:
-		right.add_child(_action("Store what's already here", func(): _store_matching(), "Adds to stacks in the chest"))
 		right.add_child(_action("Stow all materials", func(): w.stow_materials(_cont_id), "Here, then the base's other chests"))
 	hb.add_child(right)
 	_body.add_child(hb)
@@ -6015,6 +6026,9 @@ func _draw_rest() -> void:
 			var odds := int(round(float(w.REACH_BROKEN[b]) * 100.0))
 			_body.add_child(_wrap("You are out in %s, with no roof or walls about the fire. You will sleep light%s." % [w.REACH_NAMES[b],
 				(", and there is about a %d in 100 chance something finds you before dawn" % odds) if odds > 0 else ""], 18, DIM))
+		if not w.scars.wounds.is_empty():
+			_body.add_child(_wrap("A night in this bed halves the time your hurts have left (%s)." % w.scars.describe() if w.in_a_bed(here)
+				else "A night in a bed would halve the time your hurts have left (%s)." % w.scars.describe(), 18, GOLD if w.in_a_bed(here) else DIM))
 		if w._my_vote:
 			_body.add_child(_action("Get up", func(): w.vote_sleep(false); _draw_rest()))
 		else:

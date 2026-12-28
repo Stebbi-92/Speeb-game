@@ -16,6 +16,6 @@ A hard blow can leave a wound as well as take health. Small blows leave none, an
 - **Friends.** Look at a hurt friend from within 3 metres and hold the same key. It takes a third less time than treating yourself. A fallen friend who is bleeding out can be stopped from bleeding before you raise them.
 - **Townsfolk.** In a raid the people of a town can be hurt, and they say where. Treat them with the same key. The town thinks better of you for it, for up to three people a night. You can never hurt them yourself.
 - **Bandits.** A Hearthless who is down and still bleeding can be treated too. He leaves what he carries and goes, and it counts as much as slaying him. You have less than a minute, and one shot through the neck or the heart is past help. The first one you spare may meet you again on the road some days later, with something to tell.
-- **After a fall** you may wake with a longer wound, such as cracked ribs, that lasts about 30 hours. A healer treats it.
+- **After a fall** you may wake with a longer wound, such as cracked ribs, that lasts about 30 hours. A healer treats it. A whole night in a bed (your own, or an inn's) halves the time it has left. A bedroll, a tent or a nap by day does not.
 
 For what wounds do to foes, see [[Combat]].

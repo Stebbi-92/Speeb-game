@@ -14350,6 +14350,65 @@ func debug_uiscale() -> void:
 	get_tree().quit()
 
 
+## A night in a bed halves what a fall's wounds have left: not by a bedroll, not for a nap; and an inn's bed does it
+## too, once it is taken for the night.
+func debug_bednight() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	Engine.time_scale = 5.0   # (six nights' fades)
+	var here := gpos(WPlaces.spos("cinderwick") + Vector2(300, 260))
+	player.global_position = here + Vector3(0, 0.5, 0)
+	await get_tree().create_timer(0.5).timeout
+	var lie := func() -> Array:
+		scars.wounds = {"ribs": [30.0, 1], "skull": [20.0, 2], "hands": [3.0, 1]}
+		clock = 22.0
+		night = true
+		scars._last_clock = clock
+		var hours := clock_to_dawn()
+		await _w_sleep_through()
+		await get_tree().create_timer(0.3).timeout
+		print("(%.2f h of night, left %s, clock %.2f)" % [hours, scars.wounds, clock])
+		return [hours, float(scars.wounds.get("ribs", [-1.0])[0]), float(scars.wounds.get("skull", [-1.0])[0]), scars.wounds.has("hands")]
+	var halved := func(r: Array) -> bool:
+		return absf(r[1] - (30.0 - r[0]) * 0.5) < 0.3 and absf(r[2] - (20.0 - r[0]) * 0.5) < 0.3 and not r[3]
+	builder._rq_build(1, "bedroll", here + Vector3(1.5, 0, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	var r: Array = await lie.call()
+	var plain: bool = absf(r[1] - (30.0 - r[0])) < 0.3 and absf(r[2] - (20.0 - r[0])) < 0.3
+	var beds := []
+	for k in ["bed", "featherbed", "pelt_bed"]:
+		var was: Array = pieces.keys()
+		builder._rq_build(1, k, here + Vector3(-1.5, 0, 0), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		r = await lie.call()
+		beds.append(halved.call(r))
+		if k == "bed":
+			scars.wounds = {"ribs": [30.0, 1]}
+			clock = 12.0
+			night = false
+			scars._last_clock = clock
+			await nap()
+			await get_tree().create_timer(0.3).timeout
+			beds.append(absf(float(scars.wounds.ribs[0]) - 28.0) < 0.3)
+			ui.ask_rest("bed")
+			night = true
+			ui._draw_rest()
+			beds.append(ui._body.find_children("*", "Label", true, false).any(func(l): return "in this bed halves" in (l as Label).text))
+			ui.close_all()
+		for pid in pieces.keys():
+			if not was.has(pid):
+				builder._w_piece_gone(pid)
+		await get_tree().create_timer(0.2).timeout
+	player.global_position = (town_build.inn_beds[0] as Vector3) + Vector3(0, 0.3, 0)
+	await get_tree().create_timer(0.3).timeout
+	var unpaid: bool = not in_a_bed(player.global_position)
+	town_people.night_in_inn = true
+	r = await lie.call()
+	print("BEDNIGHT roll_plain=%s beds=%s unpaid=%s inn=%s" % [plain, beds, unpaid, halved.call(r)])
+	get_tree().quit()
+
+
 ## Testing aid (call=debug_character): the journal's character page draws, with what a pilgrim carries partway
 ## along, fits its frame at the largest menu size, and keeps to its tab. Saved to $SHOT_OUT.png when set.
 func debug_character() -> void:
@@ -15394,6 +15453,36 @@ func debug_wind() -> void:
 	await get_tree().create_timer(2.5).timeout
 	var friend_leans: bool = friend._gust.distance_to(WFire.gust) < 0.01
 	print("WIND varies=%s still=%s brisk=%s gale=%s dir=%s turned=%s fire=%s cig=%s friend=%s  (%.2f %.2f %.2f sail %.2f)" % [varies, still < 0.08, brisk > 0.25, gale > 0.8, dir_ok, turned, fire_leans, cig_leans, friend_leans, still, brisk, gale, still_sail])
+	get_tree().quit()
+
+
+## Testing aid: the name-a-child prompt waits till the pilgrim is safe in the town (where the weapon goes on safe):
+## born while they stand just outside the wall, nothing opens; once they walk in, it does.
+func debug_childask() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.kind = "clear"
+	clock = 12.0
+	night = false
+	var k := "cinderwick"
+	births.from_data({})
+	var r: float = float(WPlaces.SETTLEMENTS[k].radius)
+	player.place(gpos(WPlaces.spos(k) + Vector2(r + 50.0, 0)) + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	ui.close_all()
+	var outside: bool = not on_safe(player.global_position)
+	births.rec(k).due = day
+	births.host_tick(1.0)
+	var born: bool = births.kids_of(k).size() == 1 and births.asking >= 0
+	births.tick(1.0)
+	var held: bool = not ui.is_open()
+	player.place(gpos(WPlaces.spos(k) + Vector2(6, 6)) + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	births.tick(1.0)
+	var asked: bool = ui.is_open() and ui._panel_name == "child"
+	ui.close_all()
+	print("CHILDASK outside=%s born=%s held=%s asked=%s" % [outside, born, held, asked])
 	get_tree().quit()
 
 
@@ -21904,6 +21993,68 @@ func debug_baseways() -> void:
 	get_tree().quit()
 
 
+## Whom foes go for in a fellowship (0.50.1): a band that rises between two pilgrims is shared between them, not
+## all on one; one that a friend hurts badly turns on that friend though another is nearer; alone, nothing changes.
+## And none is set down in a pilgrim, even when asked for right where they stand.
+func debug_preyshare() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	combat_frozen = true
+	var me: Vector3 = player.global_position
+	var side := Vector3(1, 0, 0)
+	var fwd := Vector3(0, 0, 1)
+	# Alone first
+	var lone := spawn_at("rusher", me + fwd * 12.0 + Vector3(0, 1.5, 0))
+	var alone_ok: bool = lone != null and lone._choose_prey(1.0) == player
+	# Then a friend 10 paces off
+	var a := Companion.new().setup(77)
+	add_child(a)
+	avatars[77] = a
+	a.global_position = me + side * 10.0
+	a.visible = true
+	await get_tree().physics_frame
+	var two := targets().size()
+	var band: Array = []
+	for i in 8:
+		var at: Vector3 = me + side * (4.0 + randf_range(-0.5, 0.5)) + fwd * (14.0 + i * 0.4)
+		at.y = terrain.height_at(at.x, at.z) + 1.5
+		var e := spawn_at("rusher", at)
+		if e:
+			band.append(e)
+	await get_tree().physics_frame
+	var on_me := 0
+	var on_friend := 0
+	for e in band:
+		e._prey_t = 0.0
+		var t: Node3D = e._choose_prey(0.1)
+		if t == player:
+			on_me += 1
+		elif t == a:
+			on_friend += 1
+	# One far nearer the pilgrim than the friend, hurt badly by the friend, goes for the friend
+	var grudge := spawn_at("rusher", me - side * 8.0 + fwd * 4.0 + Vector3(0, 1.5, 0))
+	var turned := false
+	if grudge:
+		LesserSpeeb.harm_by = 77
+		grudge.hurt(grudge.max_hp * 0.6, Vector3.ZERO)
+		LesserSpeeb.harm_by = -1
+		grudge._prey_t = 0.0
+		turned = grudge._choose_prey(0.1) == a
+	# Asked for right where the pilgrim stands
+	var inside := 0
+	for i in 6:
+		var e := spawn_at("rusher", player.global_position + Vector3(randf_range(-0.3, 0.3), 0.5, randf_range(-0.3, 0.3)))
+		if e:
+			if Vector2(e.global_position.x - player.global_position.x, e.global_position.z - player.global_position.z).length() < BODY_CLEAR - 0.3:
+				inside += 1
+			e.queue_free()
+	avatars.erase(77)
+	a.queue_free()
+	print("PREYSHARE two=%d alone=%s me=%d friend=%d turned=%s inside=%d" % [two, alone_ok, on_me, on_friend, turned, inside])
+	get_tree().quit()
+
+
 ## Storeys (0.45): a house three storeys high on one square, with a balcony and a porch roof, built as a pilgrim
 ## would aim; what is drawn for it (for its cost in draw calls); and through a save. Then a piece moved.
 func debug_storeys() -> void:
@@ -27301,8 +27452,11 @@ func debug_bands() -> void:
 	var outcomes := []
 	var said := {}
 	# Four bands met in turn: paid, fed, defied, and one given no answer
-	var ids: Array = bands.rows.keys().filter(func(i): return int(bands.rows[i].alive) > 0).slice(0, 4)
+	var wr: Array = bands.rows.keys().filter(func(i): return bands.rows[i].written and int(bands.rows[i].alive) > 0)
+	var dr: Array = bands.rows.keys().filter(func(i): return not bands.rows[i].written)
+	var ids: Array = [wr[0], dr[0], wr[1], wr[2]]   # (the one fed is a drawn band, which may come to settle)
 	var built_ok := true
+	var dressed := true
 	var fought := false
 	var broken := false
 	var held := true
@@ -27318,12 +27472,14 @@ func debug_bands() -> void:
 		built_ok = built_ok and bands.built.has(id) and (bands.built[id] as Array).size() > 0
 		if not bands.built.has(id):
 			continue
+		bands.see_tick()
+		dressed = dressed and (bands.built[id] as Array).all(func(f): return not is_instance_valid(f) or str(f.get_meta("band_dressed", "")) == str(r.wear))
 		var c: Vector3 = bands._centre(id, at)
 		player.global_position = c + Vector3(14, 0, 0)
 		player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
 		for i in 30:
 			await get_tree().physics_frame
-		held = held and (bands.built[id] as Array).all(func(f): return f.has_meta("parley") and f.mind == "calm")
+		held = held and (bands.built[id] as Array).all(func(f): return not is_instance_valid(f) or (f.has_meta("parley") and f.mind == "calm"))
 		bands.host_tick(1.0)
 		await get_tree().process_frame
 		asked = asked and bands.hailing.has(id) and is_instance_valid(bands._ui) and bands._ui.choices.size() == 4
@@ -27340,7 +27496,7 @@ func debug_bands() -> void:
 		outcomes.append(bands.answered.back()[2] if not bands.answered.is_empty() else "none")
 		if key == "fight":
 			# The defiant band put down: broken, and the town has the news
-			fought = str(r.mood) == "hostile" and (bands.built[id] as Array).all(func(f): return not f.has_meta("parley"))
+			fought = str(r.mood) == "hostile" and (bands.built[id] as Array).all(func(f): return not is_instance_valid(f) or not f.has_meta("parley"))
 			for f in bands.built[id]:
 				if is_instance_valid(f) and f.is_alive():
 					f.die(true)
@@ -27349,6 +27505,68 @@ func debug_bands() -> void:
 	var paid: bool = said.has("pay") and said.pay[1] and int(said.pay[2]) > 0
 	var fed: bool = said.has("food") and said.food[0] == "owed"
 	var silent: bool = said.has("silent") and said.silent[0] == "hostile"
+	# The fed band, on the days after: it greets the one who fed it, and is fed again; on the third it would settle
+	var owed_hail := true
+	var fr: Dictionary = bands.rows[ids[1]]
+	var d0 := day
+	for k in 2:
+		day = d0 + 1 + k
+		var c2: Vector3 = bands._centre(ids[1], bands.where(fr)) if bands.built.has(ids[1]) else bands.where(fr)
+		player.global_position = c2 + Vector3(14, 0, 0)
+		player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+		if not bands.built.has(ids[1]):
+			player.global_position = c2 + Vector3(90, 0, 0)
+			bands.host_tick(1.0)
+			c2 = bands._centre(ids[1], c2)
+			player.global_position = c2 + Vector3(14, 0, 0)
+		await get_tree().physics_frame
+		bands.host_tick(1.0)
+		await get_tree().process_frame
+		owed_hail = owed_hail and bands.hailing.has(ids[1]) and is_instance_valid(bands._ui) and bands._ui.choices.size() == 2
+		if is_instance_valid(bands._ui):
+			bands._ui.pick(0)
+		await get_tree().process_frame
+	var thrice: bool = int(fr.fed) == 3 and bool(fr.settle) and fr.mood == "owed"
+	day = d0
+	# At their fire after dusk: one who keeps out of hail hears them talk, and sees the fire
+	var tr: Dictionary = bands.rows[wr[3]]
+	clock = weather.dusk() + 0.5
+	night = true
+	player.global_position = tr.camp + Vector3(90, 0, 0)
+	player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+	bands.see_tick()
+	var fire_lit: bool = bands._fires.has(wr[3])
+	bands.host_tick(1.0)
+	var at_fire: bool = bands.built.has(wr[3]) and (bands.built[wr[3]] as Array).all(func(f): return not is_instance_valid(f) or (f.global_position as Vector3).distance_to(tr.camp) < 6.0)
+	player.global_position = tr.camp + Vector3(36, 0, 0)
+	player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+	await get_tree().physics_frame
+	bands.talked.clear()
+	for i in 6:
+		bands.host_tick(6.0)
+	var talk: bool = bands.talked.size() >= 2 and bands.talked.all(func(l): return l in WBands.FIRE_TALK or l in WBands.PAST_SAID) and not bands.hailing.has(wr[3])
+	# The fallen: a written band's letter on the first of them, found once
+	var lr: Dictionary = bands.rows[wr[3]]
+	var letter_ok := true
+	if WBands.LETTER_OF.has(wr[3]):
+		for f in bands.built[wr[3]]:
+			if is_instance_valid(f) and f.is_alive():
+				f.die(true)
+		bands.host_tick(1.0)
+		letter_ok = bands.notes_left.has(WBands.LETTER_OF[wr[3]]) and lr.letter
+	else:
+		var gid := "gilt_hands"
+		var gr: Dictionary = bands.rows.get(gid, {})
+		if not gr.is_empty():
+			bands._build(gid, gr, gr.camp)
+			for f in bands.built[gid]:
+				if is_instance_valid(f):
+					f.die(true)
+			bands._tend(gid, gr, 10.0, player, 1.0)
+			letter_ok = bands.notes_left.has(WBands.LETTER_OF[gid]) and gr.letter
+	var paper: bool = get_children().any(func(n): return n is Area3D and str(n.get_meta("prompt", "")) == "Read the note")
+	night = false
+	clock = 12.0
 	# Gone again when all have left, its numbers kept
 	player.global_position = bands.rows[ids[0]].camp + Vector3(900, 0, 0)
 	bands.host_tick(1.0)
@@ -27357,7 +27575,7 @@ func debug_bands() -> void:
 	var saved: Dictionary = bands.to_data()
 	bands.from_data(saved)
 	bands.lay()
-	var kept: bool = bands.rows[ids[1]].mood == "owed" and bands.rows[ids[2]].broken and int(bands.rows[ids[0]].let_day) == day
+	var kept: bool = bands.rows[ids[1]].mood == "owed" and bands.rows[ids[2]].broken and int(bands.rows[ids[0]].let_day) == day and int(bands.rows[ids[1]].fed) == 3
 	var older := WBands.new().setup(self)
 	older.from_data(null)
 	add_child(older)
@@ -27368,6 +27586,7 @@ func debug_bands() -> void:
 	print("BANDS off=%s written=%d drawn=%d clear=%s hours=%s" % [off, written, drawn.size(), clear, hours])
 	print("BANDS built=%s held=%s asked=%s outcomes=%s" % [built_ok, held, asked, ",".join(outcomes)])
 	print("BANDS paid=%s fed=%s fought=%s silent=%s broken=%s left=%s kept=%s fresh=%s" % [paid, fed, fought, silent, broken, left, kept, fresh])
+	print("BANDS dressed=%s owed=%s thrice=%s fire=%s at_fire=%s talk=%s letter=%s paper=%s" % [dressed, owed_hail, thrice, fire_lit, at_fire, talk, letter_ok, paper])
 	get_tree().quit()
 
 

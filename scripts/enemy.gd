@@ -324,6 +324,7 @@ const HP_K := 1.25
 static var harm_pierce := 1.0    ## the load's bite on plate: above 1 goes through, below 1 is stopped more
 static var harm_heavy := false   ## the blow is a heavy, wound-up one: it breaks a foe's footing twice as fast
 static var harm_arm := ""        ## the arm the blow came from, where it matters (the far arms)
+static var harm_by := -1         ## the pilgrim (peer id) the blow came from, when a friend's blow is handed on; else this machine's
 
 ## Poise: how much a foe can take before its footing breaks. Every blow wears it (blades more, heavy and
 ## blunt blows twice as much, a close shotgun blast a little more); left alone two seconds it comes back.
@@ -484,6 +485,10 @@ var puppet := false
 var hidden := false   ## under the ground, or between places (FoeTraits): not seen, not struck
 var credit := false
 var last_hitter := 1
+var threat := {}                 ## peer id -> how much harm that pilgrim has done it of late (it fades): see _choose_prey
+var _prey: Node3D = null         ## the pilgrim it goes for just now
+var _prey_t := 0.0               ## till it thinks again whom to go for
+var _threat_age := 0.0           ## since what it remembers of the harm last faded
 var heard_at := 0
 var _net_to := Vector3.ZERO
 var _net_body_y := 0.0
@@ -989,8 +994,8 @@ func _physics_tick(delta: float) -> void:
 	_t += delta
 	seen_t -= delta
 	smoke_t -= delta
-	# It hunts the nearest pilgrim still standing; with none, it waits
-	var p: Node3D = level.nearest_target(global_position)
+	# It hunts the pilgrim nearest it or most dangerous to it, and leaves one already beset to the others; with none, it waits
+	var p: Node3D = _choose_prey(delta)
 	if WPerf.on: _lap_mark("target")
 	var idle := p == null
 	_prowl = false
@@ -2743,6 +2748,9 @@ func flinch(amount: float, from_dir: Vector3) -> void:
 func hurt(amount: float, from_dir: Vector3) -> bool:
 	if not _alive or hidden:
 		return false
+	if not puppet and amount > 0.0:
+		var by := harm_by if harm_by >= 0 else Net.me()
+		threat[by] = float(threat.get(by, 0.0)) + amount   # it remembers who hurts it (see _choose_prey)
 	flinch(amount, from_dir)
 	if boss == "" and amount > 4.0 and level.has_method("power_k") and randf() < level.power_k("rime"):
 		_stagger = maxf(_stagger, 0.7)   # the Glacier Mother's power: struck, a lesser form freezes a moment
@@ -2823,7 +2831,13 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 	if champion == "warded" and harm_kind in ["bullet", "shot"] and not harm_head:
 		amount *= 0.5   # a ward turns shots to the body: aim for the head, or close in with a blade
 	if mind != "hunt" and mind != "flee":
-		var by: Node3D = level.nearest_target(global_position)
+		# Struck unawares, it turns on whoever struck it (it was the nearest pilgrim before, 0.50.1)
+		var by: Node3D = level.target_of(harm_by if harm_by >= 0 else Net.me())
+		if by == null or not level.targets().has(by):
+			by = level.nearest_target(global_position)
+		elif not puppet:
+			_prey = by
+			_prey_t = PREY_EVERY * 2.0
 		_alarm(by.global_position if by else global_position)
 	var torn := amount
 	if boss == "" and body:
@@ -3808,7 +3822,7 @@ func _seen_to_fall() -> void:
 	var near: LesserSpeeb = null
 	var nd := 22.0
 	for e in level.enemies:
-		if e is LesserSpeeb and is_instance_valid(e) and e != self and e.is_alive() and e.kind.begins_with("hl_") and not e.is_down() and e._speak_t < 6.0:
+		if is_instance_valid(e) and e is LesserSpeeb and e != self and e.is_alive() and e.kind.begins_with("hl_") and not e.is_down() and e._speak_t < 6.0:
 			var d: float = e.global_position.distance_to(global_position)
 			if d < nd:
 				nd = d
@@ -4280,6 +4294,55 @@ func lost_at() -> float:
 	if has_meta("bowl_warden"):
 		return WBowls.WARDEN_LOST
 	return LOST_HUNT if mind == "hunt" else LOST_CALM
+
+
+## Whom it goes for (0.50.1). Alone, the one pilgrim. In a fellowship it weighs each standing pilgrim it may hunt:
+## the nearest, less PREY_THREAT paces for the one who has hurt it most of late (as a share of its health), more
+## PREY_CROWD paces for each other foe already going for them (so a fellowship is set on evenly, not one of them by
+## all), and PREY_STICK paces for the one it already goes for, so it does not turn back and forth. It thinks again
+## every PREY_EVERY seconds, or at once when its prey goes down or out of reach. Before, every foe went for whoever
+## was nearest, frame by frame, whoever was shooting it.
+const PREY_EVERY := 0.6
+const PREY_THREAT := 25.0
+const PREY_CROWD := 4.0
+const PREY_CROWD_MAX := 5
+const PREY_STICK := 6.0
+const THREAT_FADE := 12.0   ## seconds for what it remembers of a pilgrim's harm to fall by about two thirds
+
+func _choose_prey(delta: float) -> Node3D:
+	_prey_t -= delta
+	_threat_age += delta
+	var ts: Array = level.targets()
+	if ts.size() <= 1:
+		_prey = level.nearest_target(global_position)
+		return _prey
+	if _prey_t > 0.0 and _prey != null and is_instance_valid(_prey) and ts.has(_prey) and not level.sheltered(_prey.global_position):
+		return _prey
+	var fade := exp(-_threat_age / THREAT_FADE)
+	_threat_age = 0.0
+	_prey_t = PREY_EVERY * randf_range(0.8, 1.2)
+	for k in threat.keys():
+		threat[k] = float(threat[k]) * fade
+		if float(threat[k]) < 0.5:
+			threat.erase(k)
+	var hp_k := maxf(max_hp, 1.0)
+	var best: Node3D = null
+	var bs := INF
+	for t in ts:
+		if level.sheltered(t.global_position):
+			continue
+		var sc: float = global_position.distance_to(t.global_position)
+		sc -= PREY_THREAT * clampf(float(threat.get(level.peer_of(t), 0.0)) / hp_k, 0.0, 1.0)
+		var beset: int = level.beset_by(t) - (1 if t == _prey else 0)
+		sc += PREY_CROWD * mini(beset, PREY_CROWD_MAX)
+		if t == _prey:
+			sc -= PREY_STICK
+		if sc < bs:
+			bs = sc
+			best = t
+	level.note_prey(_prey, best)
+	_prey = best
+	return _prey
 
 
 ## Where a walled-off form comes back: behind the pilgrim it was hunting, out of their sight (it came back by a
