@@ -424,8 +424,9 @@ $("#ssave").addEventListener("click", () => act("samples-spec", {spec: $("#sspec
 async function loadUpload() {
   const u = await get("/api/upload");
   $("#repo").value = $("#repo").value || u.repo; $("#branch").value = $("#branch").value || u.branch;
-  $("#repook").textContent = u.repo ? (u.repo_ok ? "✓ found the game" : "✗ no project.godot there") : ""; $("#repook").className = u.repo_ok ? "ok" : "bad";
-  $("#gitpush").disabled = !u.git || !u.repo_ok; $("#copyrepo").disabled = !u.repo_ok;
+  $("#repook").textContent = u.repo ? (!u.repo_ok ? "✗ no project.godot there" : u.repo_git ? "✓ found the game" : "✗ the game, but not a git clone: it can't fetch or push") : "";
+  $("#repook").className = u.repo_ok && u.repo_git ? "ok" : "bad";
+  $("#gitpush").disabled = !u.git || !u.repo_git; $("#copyrepo").disabled = !u.repo_ok;
   if (!u.git) $("#gitpush").title = "git isn't installed on this computer";
   const box = $("#packs"); box.textContent = "";
   for (const s of S?.stages || []) box.append(el("div", {class: "row"}, el("span", {text: `Stage ${s.stage}: ${s.done} of ${s.lines} lines`}),

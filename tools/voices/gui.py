@@ -397,6 +397,9 @@ class App:
         if not info["repo_ok"]:
             return (f"No project.godot in {info['repo'] or 'the game folder'}: set the folder of your speeb-game "
                     f"copy on the Upload tab (the one with project.godot in it) and press Save.")
+        if not info.get("repo_git"):
+            return (f"{info['repo']} is a copy of the game without git (downloaded as a zip, or copied), so it "
+                    f"can't fetch from GitHub. Set a folder you cloned with git on the Upload tab instead.")
         return ""
 
     def upload_info(self) -> dict:
@@ -409,6 +412,7 @@ class App:
         repo = self.find_repo(given) or given
         ok = bool(repo) and (Path(repo) / "project.godot").is_file()
         return {"zips": zips, "repo": repo, "repo_ok": ok, "git": self.git_exe(),
+                "repo_git": ok and (Path(repo) / ".git").exists(),
                 "branch": p.get("branch", "voices-stage1")}
 
     # ---------------------------------------------------------------- writes
