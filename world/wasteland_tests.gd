@@ -2131,6 +2131,8 @@ func debug_undercare() -> void:
 				at_it += 1
 				seen[e._care.state] = true
 		most = maxi(most, at_it)
+		if seen.is_empty() and int(t * 10.0) % 60 == 0:
+			print("(no one has gone: %s)" % [a.slice(1).map(func(e): return "%s %s, %.0f m from him, %.0f from me, quiet %s, hurt %.2f, helper %s, bind %s" % [e.mind, e._care.state if e._care else "-", e.global_position.distance_to(a[0].global_position), e.global_position.distance_to(player.global_position), FoeCare.quiet(e), e.hurt_k(), a[0].has_meta("helper"), a[0].can_be_bound()])])
 		far = a[0].global_position.distance_to(from)
 		if a[0]._limp and is_instance_valid(a[0]._limp) and far > 0.8:
 			trail = maxf(trail, Vector2(a[0]._limp.head_at().x - a[0].global_position.x, a[0]._limp.head_at().z - a[0].global_position.z).length())
@@ -2153,14 +2155,31 @@ func debug_undercare() -> void:
 	var off: bool = a[3].global_position.distance_to(player.global_position) > d0 + 4.0
 	a[3].global_position = player.global_position + (a[3].global_position - player.global_position).normalized() * (FoeCare.GONE + 5.0)
 	a[3].global_position.y = gpos(Vector2(a[3].global_position.x, a[3].global_position.z)).y + 1.0
-	for i in 25:
+	for i in 80:
 		await get_tree().create_timer(0.2).timeout
 		if not is_instance_valid(a[3]) or not a[3].is_alive():
 			break
 	var gone: bool = not is_instance_valid(a[3]) or (not a[3].is_alive() and a[3].has_meta("beaten"))
 	if not gone:
-		print("(still there: %s, %.0f m off)" % ["%s, mind %s, stagger %.1f" % [a[3]._care.state, a[3].mind, a[3]._stagger], a[3].global_position.distance_to(player.global_position)])
+		print("(still there: %s, %.0f m off)" % ["%s, mind %s, stagger %.1f, alive %s, down %s, busy %.1f, spent %.1f, prowl %s, y %.0f, target %s, physics %s, vel %s" % [a[3]._care.state, a[3].mind, a[3]._stagger, a[3].is_alive(), a[3].is_down(), a[3]._busy, a[3]._spent, a[3]._prowl, a[3].global_position.y - player.global_position.y, nearest_target(a[3].global_position), a[3].is_physics_processing(), a[3].velocity], a[3].global_position.distance_to(player.global_position)])
 	print("UNDERCARE nerve before=%d early=%d ran=%s off=%s gone=%s" % [n0, n1, ran, off, gone])
+	# with the pilgrim gone in to a town's watch, and he far off, he goes all the same
+	a = band.call(["hl_rifle", "hl_knife"])
+	await get_tree().create_timer(0.3).timeout
+	FoeCare.of(a[1]).leave(a[1], "broke")
+	a[1].global_position += (a[1].global_position - player.global_position).normalized() * 40.0
+	a[1].global_position.y = gpos(Vector2(a[1].global_position.x, a[1].global_position.z)).y + 1.0
+	var stood := player.global_position
+	var sp: Vector2 = WPlaces.spos(WPlaces.SETTLEMENTS.keys()[0])
+	player.global_position = gpos(sp) + Vector3(0, 2, 0)
+	var in_town: bool = nearest_target(a[1].global_position) == null
+	for i in 25:
+		await get_tree().create_timer(0.2).timeout
+		if not is_instance_valid(a[1]) or not a[1].is_alive():
+			break
+	print("UNDERCARE town sheltered=%s gone=%s" % [in_town, not is_instance_valid(a[1]) or not a[1].is_alive()])
+	player.global_position = stood
+	clear.call(a.filter(func(e): return is_instance_valid(e)))
 	var r := spawn_at("hl_rifle", at + Vector3(0, 1, 0))
 	r.set_meta("raid", true)
 	await get_tree().create_timer(0.3).timeout
@@ -10077,6 +10096,92 @@ func debug_towns() -> void:
 	var kept: bool = str(d.pieces[fire][5].get("name", "")) == "Emberhold"
 	print("TOWNS early_refused=%s camp_full=%s told=%s named=%s hamlet=%s room=%s halved=%s stayed=%s tallied=%s fed=%s marked=%s label=%s kept=%s" % [
 		early_refused, camp_full, told, named, hamlet, room, halved, stayed, tallied, fed, marked, label, kept])
+	get_tree().quit()
+
+
+## The village (0.50): a hamlet of six with a Watch-fire, a gate and a wall ring is a village of ten; the Watch-fire's
+## ground is sheltered; a guard shoots a raider and, pressed, is knocked down until dawn, never killed; a farmer takes in
+## a ripe planter and sows it again; a trader's caravan leaves goods on its dawn.
+func debug_village() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var c: Vector3 = player.global_position + Vector3(12, 0, 0)
+	var put := func(kind: String, off: Vector3, yaw := 0.0):
+		builder._rq_build(1, kind, gpos(Vector2(c.x + off.x, c.z + off.z)), yaw)
+	put.call("campfire", Vector3.ZERO)
+	for i in 12:
+		put.call("bedroll", Vector3(-9.0 + i * 1.6, 0, 5.0))
+	put.call("torch", Vector3(0, 0, -3))
+	put.call("chest", Vector3(3, 0, 3))
+	put.call("chest", Vector3(-3, 0, 3))
+	put.call("well", Vector3(-5, 0, -5))
+	put.call("cookpot", Vector3(5, 0, -5))
+	put.call("planter", Vector3(8, 0, 0))
+	await get_tree().create_timer(0.5).timeout
+	var fire := builder.near_pid(gpos(Vector2(c.x, c.z)), "campfire", 2.0)
+	inv.add("wood", 10)
+	add_wood(fire)
+	for i in 6:
+		_w_settler({"id": 200 + i, "fire": fire, "job": "woodcutter", "name": "Rook%d" % i, "seed": i, "want": ["tar", 99]})
+	shared("_rq_portal_name", [fire, "Ashgate"])
+	await get_tree().create_timer(0.2).timeout
+	var hamlet: bool = settlers.step_at(fire) == 1
+	var lacks: Array = settlers.missing_for(fire, 2)
+	var told: bool = lacks.any(func(l): return "Watch-fire" in str(l)) and lacks.any(func(l): return "gate" in str(l)) and lacks.any(func(l): return "wall about it" in str(l))
+	var early_jobs: bool = not settlers.JOBS.keys().filter(func(j): return int(settlers.JOBS[j].get("step", 0)) <= 1).has("guard")
+	put.call("watch_fire", Vector3(0, 0, -10))
+	put.call("gate", Vector3(-1.5, 0, -18))
+	for i in 12:
+		put.call("palisade", Vector3(-18.0 + i * 3.0, 0, 18.0))
+	await get_tree().create_timer(0.5).timeout
+	var village: bool = settlers.step_at(fire) == 2 and settlers.cap_at(fire) == 10
+	var watched: bool = watch_fire_at(pieces[fire].pos) and sheltered_at(pieces[fire].pos + Vector3(20, 0, 0)) and WBuildTiers.rung_of("watch_fire") >= 0
+	# A guard at night: a shot at a raider, then worn down by raiders at the fire, and up again at dawn
+	_w_settler({"id": 300, "fire": fire, "job": "guard", "name": "Hesse", "seed": 7, "want": ["tar", 99]})
+	clock = 23.0
+	night = true
+	var e = _spawn_near("rusher", player.global_position + Vector3(-90, 0, 0), 5.0, 15.0, true)
+	var shot := false
+	var down := false
+	if is_instance_valid(e):
+		e.global_position = pieces[fire].pos + Vector3(15, 0.3, 0)
+		var hp0: float = e.hp
+		settlers.guard_tick(2.5)
+		shot = not is_instance_valid(e) or float(e.hp) < hp0 or not e.is_alive()
+		if is_instance_valid(e):
+			e.hp = 99999.0   # a raider who will not fall, to see a guard worn down
+		for k in 60:
+			if not is_instance_valid(e) or not e.is_alive():
+				break
+			e.global_position = pieces[fire].pos + Vector3(2, 0.3, 0)
+			settlers.guard_tick(0.5)
+			if settlers.guard_down(300):
+				down = true
+				break
+	clock = 12.0
+	night = false
+	var alive: bool = settlers.list.any(func(s0): return int(s0.id) == 300)
+	# A farmer, a ripe planter; a trader whose caravan comes this dawn
+	var pl := builder.near_pid(gpos(Vector2(c.x + 8, c.z)), "planter", 2.0)
+	_w_plant(pl, "tuber_seed", world_hours() - 100.0)
+	_w_settler({"id": 301, "fire": fire, "job": "farmer", "name": "Selk", "seed": 3, "want": ["tar", 99]})
+	_w_settler({"id": 302, "fire": fire, "job": "trader", "name": "Ivo", "seed": (WSettlers.TRADER_EVERY - day % WSettlers.TRADER_EVERY) % WSettlers.TRADER_EVERY, "want": ["tar", 99]})
+	settlers._put([settlers.chests_at(fire)[0]], "meat", 20)
+	var tuber0 := 0
+	for cid in settlers.chests_at(fire):
+		tuber0 += _cont_count(cid, "tuber")
+	settlers.host_dawn(0.0)
+	await get_tree().create_timer(0.3).timeout
+	var tuber1 := 0
+	for cid in settlers.chests_at(fire):
+		tuber1 += _cont_count(cid, "tuber")
+	var farmed: bool = tuber1 > tuber0 and pieces[pl].crop == "tuber_seed" and crop_left(pl) > 0.0
+	var lines: Array = ledger.get("lines", [])
+	var up: bool = not settlers.guard_down(300) and (not down or lines.any(func(l): return "Hesse the guard was knocked down" in str(l)))
+	var traded: bool = lines.any(func(l): return "Ivo the trader's caravan came in" in str(l))
+	print("VILLAGE hamlet=%s told=%s early_jobs=%s village=%s watched=%s shot=%s down=%s alive=%s up=%s farmed=%s traded=%s" % [
+		hamlet, told, early_jobs, village, watched, shot, down, alive, up, farmed, traded])
 	get_tree().quit()
 
 
@@ -26577,4 +26682,119 @@ func debug_postcarry() -> void:
 		holds = ci.count("scrap") == 12 and ci.count("oil") == 3
 	var arrived: bool = crate >= 0 and holds and post.mine.is_empty()
 	print("POSTCARRY shut=%s opens=%s made=%s lists=%s panel=%s empty=%s sent=%s straight=%s roads=%s arrived=%s len=%d far=%d" % [shut, opens, made, lists, panel, empty, sent, straight, roads, arrived, int(len), int(WPost.path_len(far))])
+	get_tree().quit()
+## Testing aid: one who was let go is met again, once (WSpared): not before his day, not by night, only with a camp to
+## tell of; he waves, speaks as one comes near, the camp is marked for everyone, he walks off, and no other comes.
+func debug_sparedback() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	player.set_physics_process(false)
+	combat_frozen = true
+	for k in ["hl_due", "hl_back", "hl_spared"]:
+		flags.erase(k)
+	clock = 11.0
+	night = false
+	var camp := {}
+	for ru in ruins:
+		if WHearthless.held(self, ru):
+			camp = ru
+			break
+	var at: Vector3 = Vector3.INF
+	for i in 48:
+		var p: Vector3 = camp.pos + Vector3(cos(i * 0.7), 0, sin(i * 0.7)) * (200.0 + i * 6.0)
+		if terrain.normal_at(p.x, p.z).y > 0.9 and not terrain.is_water(p.x, p.z, 3.0) and WSpared.camp_near(self, p).get("id", "") == camp.id:
+			at = Vector3(p.x, terrain.height_at(p.x, p.z), p.z)
+			break
+	var none: bool = not WSpared.meet(self, at)
+	WSpared.let_go(self, "road.bandit_3", "hl_shot")
+	var early: bool = not WSpared.meet(self, at)
+	day += 3
+	night = true
+	var dark: bool = not WSpared.meet(self, at)
+	night = false
+	var stands := func(p: Vector3) -> void:
+		player.global_position = Vector3(p.x, terrain.height_at(p.x, p.z) + 1.0, p.z)
+	stands.call(at + Vector3(0, 0, 60))
+	var met: bool = WSpared.meet(self, at)
+	await get_tree().create_timer(1.2).timeout
+	var s: WSpared = WSpared.now
+	var waves: bool = s.form.care == WoundPose.HAIL and s.form.visible and s.form.care_k > 0.9
+	var hand: float = (s.form.skel.get_bone_global_pose(s.form._d.arms[0].idx[2]) as Transform3D).origin.y
+	var head_y: float = s.form.head_at().y - s.global_position.y
+	stands.call(at + Vector3(0, 0, 7))
+	await get_tree().create_timer(1.0).timeout
+	var speaks: bool = s._hailed and s.form.care == 0
+	map_marks.clear()
+	s.talk()
+	var said := [s.current()[0]]
+	for i in 2:
+		s.current()[1][0][1].call()
+		said.append(s.current()[0])
+	s.current()[1][0][1].call()
+	await get_tree().create_timer(0.3).timeout
+	var marked: bool = map_marks.size() == 1 and Vector2(map_marks[0][0].x - camp.pos.x, map_marks[0][0].z - camp.pos.z).length() < 5.0
+	var from: Vector3 = s.global_position
+	await get_tree().create_timer(4.0).timeout
+	var walks: bool = is_instance_valid(s) and s.global_position.distance_to(from) > 2.5
+	stands.call(at + Vector3(0, 0, 200))
+	await get_tree().create_timer(1.0).timeout
+	var off := not is_instance_valid(s)
+	day += 9
+	WSpared.let_go(self, "road.bandit_2", "hl_rifle")
+	print("SPAREDBACK none=%s early=%s dark=%s met=%s waves=%s high=%s speaks=%s marked=%s walks=%s gone=%s once=%s" % [none, early, dark, met, waves, hand > head_y, speaks, marked, walks, off, not WSpared.meet(self, at)])
+	print("SPAREDSAID %s" % " / ".join(said))
+	get_tree().quit()
+
+
+## Testing aid (tools/spared_coop.sh): the host's spared man is seen by a joiner, who hears him out; the camp is then on
+## both their maps, and he leaves on both.
+func debug_sparedhost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	clock = 11.0
+	night = false
+	map_marks.clear()
+	print("SPAREDHOST ready")
+	for t in 1200:
+		await get_tree().create_timer(0.1).timeout
+		if avatars.values().any(func(a): return is_instance_valid(a) and a.placed()):
+			break
+	await get_tree().create_timer(2.0).timeout
+	var at := ground_below(player.global_position + Vector3(12, 3, 0))
+	shared("_w_spared", [at, "road.bandit_2", "hl_pistol", at + Vector3(300, 0, 0), "the test camp"])
+	for t in 2000:   # (the joiner may still be raising the land)
+		await get_tree().create_timer(0.1).timeout
+		if flags.has("hl_back"):
+			break
+	await get_tree().create_timer(1.0).timeout
+	print("SPAREDHOST done=%s marks=%d leaving=%s" % [flags.has("hl_back"), map_marks.size(), not is_instance_valid(WSpared.now) or WSpared.now.leaving])
+	await get_tree().create_timer(60.0).timeout
+	get_tree().quit()
+
+
+func debug_sparedclient() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	combat_frozen = true
+	shared("_w_spared", [player.global_position, "road.bandit_1", "hl_rifle", Vector3.ZERO, "a lie"])   # (not a joiner's to say)
+	await get_tree().create_timer(1.0).timeout
+	var refused := not is_instance_valid(WSpared.now) or WSpared.now.camp_name != "a lie"
+	for t in 600:
+		await get_tree().create_timer(0.1).timeout
+		if is_instance_valid(WSpared.now) and WSpared.now.camp_name == "the test camp":
+			break
+	var saw := is_instance_valid(WSpared.now)
+	if saw:
+		player.global_position = WSpared.now.global_position + Vector3(0, 0.5, 2.0)
+		await get_tree().create_timer(1.5).timeout
+		WSpared.now.done()
+	for t in 300:
+		await get_tree().create_timer(0.1).timeout
+		if flags.has("hl_back"):
+			break
+	print("SPAREDCLIENT refused=%s saw=%s marks=%d leaving=%s" % [refused, saw, map_marks.size(), not is_instance_valid(WSpared.now) or WSpared.now.leaving])
 	get_tree().quit()

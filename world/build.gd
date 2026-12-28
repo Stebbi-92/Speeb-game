@@ -232,6 +232,8 @@ func _physics_process(delta: float) -> void:
 	if _work_t > 0.0 or w == null or w.get("pieces") == null:
 		return
 	_work_t = 0.5
+	if w.get("settlers") != null:
+		w.settlers.guard_tick(0.5)   # (host) a village's guards at night
 	var me: Vector3 = w.player.global_position if w.player and not Net.dedicated else Vector3.INF
 	for pid in w.pieces:
 		var pc: Dictionary = w.pieces[pid]
@@ -1538,6 +1540,15 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				var sm := WFire._smoke(0.5)
 				sm.position = Vector3(0.55, 3.25, -0.4)
 				n.add_child(sm)
+		"watch_fire":
+			# a stone column, an iron bowl of burning oil at its head, an iron band about it
+			_part(n, body, Vector3(1.4, 0.5, 1.4), Vector3(0, 0.25, 0), m.darkstone, is_ghost)
+			_part(n, body, Vector3(0.9, 3.4, 0.9), Vector3(0, 2.2, 0), m.stone, is_ghost)
+			for y in [1.2, 2.6]:
+				_part(n, null, Vector3(0.96, 0.12, 0.96), Vector3(0, y, 0), m.iron, is_ghost)
+			_cyl(n, 0.85, 0.35, Vector3(0, 4.05, 0), m.iron, is_ghost)
+			if not is_ghost:
+				_fire(n, Vector3(0, 4.3, 0), 3.5, 30.0)
 		"well":
 			# a round stone curb, two posts, a little roof and the windlass with its bucket
 			_cyl(n, 0.85, 0.9, Vector3(0, 0.45, 0), m.stone, is_ghost)

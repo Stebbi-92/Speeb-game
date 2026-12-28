@@ -65,6 +65,10 @@ A base grows with its settlers. A **camp** keeps up to three. Once three have co
 
 A hamlet wants food in its chests (one for each settler), wood for its fires and walls and a roof about the fire. Nothing is eaten and no one leaves for it: each thing short halves what every settler brings at dawn, until it is put right. Only a fire gone cold sends settlers away, as before. The Ledger Board says what the town is short of.
 
+A hamlet of six that has a **Watch-fire**, a gate and a wall about it (twelve lengths of wall, palisade, barricade or fence within the fire's ground) is a **village** and keeps up to ten. No foe rises within 60 paces of a Watch-fire and the night does not come into its ground, as in a town's watch; a raid still comes.
+
+A hamlet draws **farmers**, and a village also draws **guards** and **traders**. A farmer takes in every ripe planter about the fire at dawn, puts the crop in the chests and sows it again, and brings a little grain. A guard walks the wall at night and shoots at whatever comes within 40 paces of the fire; worn down by foes at the fire, a guard is knocked down until dawn, never killed. A trader's caravan comes in every seventh dawn and leaves its goods in the chest; the Ledger Board says how many dawns off it is.
+
 ## Stowing
 
 In a base chest, **Stow all materials** puts every material in your pack into that chest, onto the stacks already there first, and what does not fit into the base's other chests. Arms, gear, food, books and errands stay in the pack.
@@ -88,6 +92,7 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 |---|---|---|---|
 | **Campfire** | 3 Deadwood, 3 Stone | 200 | Makes a camp. Lit or not, no forms rise within 40 paces. Sleep here. |
 | **Cooking Station** | 4 Deadwood, 4 Stone, 2 Scrap Iron | 160 | Cook raw food here. |
+| **Watch-fire** | 20 Stone, 4 Bar Iron, 4 Oil, 1 Salt Crystal | 1200 | Opens with the fifth fire. No forms rise within 60 paces, and the night does not come into its ground. A village needs one. |
 | **Torch** | 1 Torch | 80 | While lit, no forms rise within 15 paces. |
 | **Bedroll** | 3 Cloth | 120 | Rest here. You wake here if you fall. |
 | **Canvas Tent** | 6 Cloth, 4 Deadwood | 180 | Rest here. You wake here if you fall. Easy to carry the makings of. |

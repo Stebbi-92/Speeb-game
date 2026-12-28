@@ -994,6 +994,13 @@ func _physics_tick(delta: float) -> void:
 	if WPerf.on: _lap_mark("target")
 	var idle := p == null
 	_prowl = false
+	if idle and gives_up():
+		# Done with fighting, he goes on his way whoever may be hunted: with every pilgrim in a town's watch he stood
+		# where he was for good
+		idle = false
+		p = level.nearest_shut_out(global_position, INF)
+		if p == null:
+			p = level.player
 	if idle and not level.combat_frozen and _shut_out(delta):
 		# Its prey is within a town's watch: it prowls about the edge, or goes back into the waste (see _shut_out)
 		idle = false
