@@ -3,7 +3,7 @@
 # three scenes one after another (about 25 minutes, most of it raising the world each time) and opens the report.
 #
 # By hand, from PowerShell in the game folder:
-#   powershell -ExecutionPolicy Bypass -File tools\bench.ps1 [-Mode suite|towns|townab|folkab|hesk|storm|raid-alone|route|soak|arms|foes]
+#   powershell -ExecutionPolicy Bypass -File tools\bench.ps1 [-Mode suite|towns|townab|hesk|storm|raid-alone|route|soak|arms|foes]
 #       [-Res 1920x1080] [-Root D:\BrelmBench] [-Engine 4.3] [-Windowed]
 #       [-Forms old]   (any scene: the Ash Stalker in its old panther body, for a before-and-after)
 #   full   everything the overhaul's roadmap needs, in one go ("tools\Brelm Benchmark - Full.bat", about 75 minutes):
@@ -16,7 +16,6 @@
 #   towns  the new town buildings inside and out: Cinderwick's boiling house and a home, Saint Hesk's inn and two
 #          townhouses (in at the door, up the stair, round the upper floor), then Hesk's inner ring street (240 s)
 #   townab the towns walk twice, with the new town buildings and then with the old ones, for a before-and-after
-#   folkab the towns walk twice, with the townsfolk's sculpted bodies (the pilot) and then with their figures
 #          ("tools\Brelm Town Benchmark.bat" runs this)
 #   storm  the bench route at 23:00 in an ash storm, the night's forms coming on (300 s; -Weather rain for rain)
 #   check  the playtest check ("tools\Brelm Playtest Check.bat", about 10 minutes): a picture tour of one world
@@ -112,8 +111,6 @@ function Invoke-Bench([string]$m) {
     $extra = @()
     if ($m -eq "towns-new") { $bm = "towns"; $extra += "townart=1" }
     if ($m -eq "towns-old") { $bm = "towns"; $extra += "townart=0" }
-    # towns-sculpt: the towns walk with the new town buildings and the townsfolk's sculpted bodies (the pilot)
-    if ($m -eq "towns-sculpt") { $bm = "towns"; $extra += "townart=1"; $extra += "townsculpt=1" }
     if ($m -like "raid*") { $bm = "raid" }
     $runSecs = $Secs
     if ($m -eq "warm") { $bm = "towns"; $runSecs = 60 }
@@ -209,7 +206,6 @@ if ($reportOnly) {
 } else {
     $modes = if ($Mode -eq "suite") { @("hesk", "towns", "storm", "raid-alone") }
         elseif ($Mode -eq "townab") { @("towns-new", "towns-old") }
-        elseif ($Mode -eq "folkab") { @("towns-sculpt", "towns-new") }
         elseif ($Mode -eq "check") { if ($NoRaid) { @() } else { @("raid-alone") } }
         elseif ($Mode -eq "full") { @("towns-new", "towns-old", "hesk", "storm", "raid-alone", "raid-oldforms", "foes", "arms", "soak") }
         else { @($Mode) }
@@ -248,10 +244,6 @@ function Get-RoadmapLines($results) {
     if ($by.ContainsKey("towns-new") -and $by.ContainsKey("towns-old")) {
         $n = $by["towns-new"]; $o = $by["towns-old"]
         $out += "- Town buildings (new against old): average fps $(Pct $n.fps_avg $o.fps_avg), 1% low $(Pct $n.fps_1pct_low $o.fps_1pct_low), video memory $([Math]::Round($n.video_mb_end - $o.video_mb_end)) MB, draw calls at most $($n.scene.draw_calls_peak) against $($o.scene.draw_calls_peak)"
-    }
-    if ($by.ContainsKey("towns-sculpt") -and $by.ContainsKey("towns-new")) {
-        $n = $by["towns-sculpt"]; $o = $by["towns-new"]
-        $out += "- Townsfolk sculpted (pilot, against their figures): average fps $(Pct $n.fps_avg $o.fps_avg), 1% low $(Pct $n.fps_1pct_low $o.fps_1pct_low), hitches $($n.hitches_over_50ms) against $($o.hitches_over_50ms)"
     }
     if ($by.ContainsKey("raid-alone") -and $by.ContainsKey("raid-oldforms")) {
         $n = $by["raid-alone"]; $o = $by["raid-oldforms"]

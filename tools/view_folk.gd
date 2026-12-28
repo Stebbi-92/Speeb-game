@@ -58,9 +58,12 @@ func _ready() -> void:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(out + "_line.png")
 	var cx := -2.15 if OS.get_environment("FOLK") == "cinderwick" else -1.7
+	if OS.get_environment("CX") != "":
+		cx = float(OS.get_environment("CX"))   # (the close shot about another of the line: the i-th stands at (i - 3.5) * 0.85)
 	cam.fov = 34 if OS.get_environment("FOLK") == "cinderwick" else 24
-	cam.position = Vector3(cx, 1.4, 2.6)
-	cam.look_at(Vector3(cx, 1.2, 0))
+	var cy := float(OS.get_environment("CY")) if OS.get_environment("CY") != "" else 1.2   # (1.6 for the faces)
+	cam.position = Vector3(cx, cy + 0.2, 2.6)
+	cam.look_at(Vector3(cx, cy, 0))
 	for f in 6:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(out + "_close.png")
