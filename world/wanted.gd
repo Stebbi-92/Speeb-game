@@ -573,6 +573,7 @@ func claim(by: int, k: String, n: int) -> void:
 func on_paid(k: String, nm: String, by: int, coin: int, fit: String) -> void:
 	var before := int(w.rep.get(k, 0))
 	w.rep[k] = before + REP
+	WNews.note(w, "band", k)   # "Wanted notice came down. That was you?"
 	if Net.dedicated:
 		return
 	w.town_roads._honour_check(k, before)

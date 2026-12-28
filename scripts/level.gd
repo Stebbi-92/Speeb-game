@@ -3178,6 +3178,8 @@ func _go_down() -> void:
 	downed = true
 	if "_fell_tonight" in self and get("night"):
 		set("_fell_tonight", true)
+	if "fell_day" in self:
+		set("fell_day", int(get("day")))
 	player.health = 0.0
 	player.input_locked = true
 	player.velocity = Vector3.ZERO

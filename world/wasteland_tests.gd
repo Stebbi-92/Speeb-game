@@ -26390,6 +26390,95 @@ func debug_barks() -> void:
 	get_tree().quit()
 
 
+## Testing aid: what happened lately reaches the townsfolk (WNews). Each happening is news for as long as it should be,
+## and only where it should be; a raid with a death is not talked of as held; the face lines (wounds, load, a band let
+## go) are said to the pilgrim and never between two folk; news is said before everyday talk; and the crowd voices now
+## carry the lines for every kind.
+func debug_news() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var k := "cinderwick"
+	for f in flags.keys():
+		if str(f).begins_with("news:") or str(f).begins_with("lair_"):
+			flags.erase(f)
+	var d0 := day
+	var quiet: bool = WNews.of(self, k).filter(func(c): return c in ["lit", "lost", "greatfell", "raidheld", "raiddeath", "cvlost"]).is_empty()
+	# A beacon kindled: news today and tomorrow, gone the day after
+	WNews.note(self, "lit")
+	var lit_now: bool = WNews.of(self, k).has("lit")
+	day = d0 + 1
+	var lit_next: bool = WNews.of(self, k).has("lit")
+	day = d0 + 2
+	var lit_gone: bool = not WNews.of(self, k).has("lit")
+	day = d0
+	# A beacon put out (the real way, for Ruth), and a great one fallen (its lair's day)
+	var bi: int = lit[0] if not lit.is_empty() else 0
+	_w_beacon_out(bi)
+	flags["lair_ash"] = day
+	var lost_ok: bool = WNews.of(self, k).has("lost") and WNews.of(self, k).has("greatfell")
+	flags.erase("lair_ash")
+	flags.erase("unlit_pact")
+	# The night at the wall: the next day it is held; with one of theirs dead it is mourned instead, and only there
+	night = true
+	towns.on_shared("wall", [k])
+	night = false
+	day = d0 + 1
+	var held: bool = WNews.of(self, k).has("raidheld") and not WNews.of(self, "kiln").has("raidheld")
+	WNews.note(self, "dead", k)
+	var mourned: bool = WNews.of(self, k).has("raiddeath") and not WNews.of(self, k).has("raidheld")
+	day = d0
+	# A caravan left to its attackers (told by the host), and one come in
+	_w_news("cvlost", "kiln")
+	towns.on_shared("caravan_in", [k, [], day])
+	var cv_ok: bool = WNews.of(self, "kiln").has("cvlost") and WNews.of(self, k).has("cvin") and not WNews.of(self, "hesk").has("cvin")
+	# The Seventh: a night or two off
+	var n0 := nights
+	nights = GREAT_EVERY - 2   # the great raid comes tomorrow night
+	var seventh_ok: bool = WNews.of(self, k).has("seventh")
+	nights = n0
+	# To the pilgrim's face: fallen today, a heavy load, a band let go
+	fell_day = day
+	inv.add("salt", WNews.CARRY_SALT)
+	wanted.on_paid(k, "Test Name", Net.me(), 1, "")
+	var face: Array = WNews.to_pilgrim(self, k)
+	var face_ok: bool = face.has("wounded") and face.has("carries") and face.has("band")
+	# Picking: news before everyday talk, and the face lines only to the face
+	var f := {"town": "test_news", "crowd": {"lines": [["every day", ""], ["the fire", "lit"], ["your side", "wounded"], ["hello stranger", "stranger"]]}}
+	var ch := WChatter.ensure(self)
+	var first: String = ch.pick_line(f, false)
+	var between := [first]
+	for i in 12:
+		between.append(ch.pick_line(f, false))
+	ch._heard.erase("test_news")
+	var to_face := []
+	for i in 6:
+		to_face.append(ch.pick_line(f, true))
+	var news_first: bool = first == "the fire"
+	var never_between: bool = not between.has("your side") and not between.has("hello stranger")
+	var to_face_ok: bool = to_face.has("your side") and to_face[0] in ["the fire", "your side"]
+	# A townsperson stopped by the pilgrim says it too
+	var talk := "none"
+	for tf in get_tree().get_nodes_in_group("townsfolk"):
+		if tf.lines.is_empty() and not tf.crowd.is_empty() and not tf.on_talk.is_valid() and not WChatter.lines_of(tf.crowd, ["lit", "wounded"]).is_empty():
+			var want: Array = WChatter.lines_of(tf.crowd, ["lit", "wounded", "carries", "band", "lost", "cvin", "seventh"])
+			talk = str(want.has(tf._line()))
+			break
+	# The real lines the crowd voices carry, by kind
+	var kinds := {}
+	var kept := 0
+	var news_kinds := ["lit", "lost", "greatfell", "raidheld", "raiddeath", "cvin", "cvlost", "seventh", "heat", "fog", "wounded", "carries", "band", "stranger", "known", "trusted", "kin"]
+	for town in WPlaces.SETTLEMENTS:
+		for cv in WChatter.town_voices(town):
+			for l in cv.lines:
+				if l[1] in news_kinds:
+					kept += 1
+					kinds[l[1]] = true
+	inv.take("salt", WNews.CARRY_SALT)
+	print("NEWS quiet=%s lit=%s/%s/%s lost=%s held=%s mourned=%s caravans=%s seventh=%s face=%s first=%s between=%s to_face=%s talk=%s kept=%d kinds=%d" % [
+		quiet, lit_now, lit_next, lit_gone, lost_ok, held, mourned, cv_ok, seventh_ok, face_ok, news_first, never_between, to_face_ok, talk, kept, kinds.size()])
+	get_tree().quit()
+
+
 ## Testing aid: what the waste's cover is made of. Thin timber, tin and straw let a pistol's round through;
 ## a log stack, mud brick and a drum stop it but not a rifle's, which comes out weaker; stone and sandbags stop
 ## all. And the ready-made cover spots: found behind a piece, from the danger's side only, and gone with it.

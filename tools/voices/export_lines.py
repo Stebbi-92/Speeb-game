@@ -601,12 +601,21 @@ CHAT_WHEN = {"Dawn": "morning", "dawn": "morning", "morning": "morning", "Day": 
 
 
 # A crowd line under one of these Voices and barks headings waits for what the game can tell (WChatter.conds): the
-# weather, the season, the land's danger where the town stands, a festival. Other headings (a beacon lit, a raid, the
-# pilgrim's standing) wait for the bark system that knows them.
+# weather, the season, the land's danger where the town stands, a festival, what happened lately (WNews), and, said to
+# the pilgrim's face, their standing, wounds, load and the bands they spared. Other headings (the Keeper, market days,
+# the Blink, the reactions of section 13) wait for the bark system that knows them.
 CROWD_COND = {"Rain": "rain", "Storm": "storm", "Ash storm": "ash", "Snow and Salt Frost": "snow", "Clear": "clear",
               "Gentle (danger 1)": "danger1", "Hard (danger 2 to 3)": "danger23", "Worst (danger 4 to 5)": "danger45",
               "The Thaw": "thaw", "High Ember": "ember", "Ashfall": "ashfall", "Salt Frost": "frostseason",
-              "A festival": "festival"}
+              "A festival": "festival",
+              # What happened lately (section 6; WNews keeps it): news the whole town talks of
+              "A beacon lit": "lit", "A beacon lost again": "lost", "A great one fell": "greatfell",
+              "A raid held": "raidheld", "A raid lost, or a death in town": "raiddeath", "A caravan in": "cvin",
+              "A caravan lost": "cvlost", "The seventh night coming": "seventh", "Heat": "heat", "Fog": "fog",
+              # ...and what is said only to the pilgrim's face, when they stop to talk (WChatter.pick_line)
+              "The pilgrim is wounded or fell lately (0.42)": "wounded", "The pilgrim carries a lot": "carries",
+              "A band spared or broken on the road": "band",
+              "Stranger": "stranger", "Known": "known", "Trusted": "trusted", "Kin": "kin"}
 
 
 def read_calls() -> list[str]:

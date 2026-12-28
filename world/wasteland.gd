@@ -2068,6 +2068,7 @@ func _w_vigil_end(i: int, ok: bool, who = null) -> void:
 			if is_instance_valid(player) and player.relics:
 				player.relics.add_faith(FAITH_BEACON)
 		flags["clean_%d" % i] = true   # its key went in: it stays clean, even if the fire goes out
+		WNews.note(self, "lit")   # the towns saw it from their walls (WNews)
 		flags["most_lit"] = maxi(int(flags.get("most_lit", 0)), lit.size())
 		if most_lit() > most0:
 			_verb_gained(most_lit())
@@ -6642,6 +6643,11 @@ func _w_after(act: String, args: Array) -> void:
 		afterward.on_shared(act, args)
 
 
+## (Host, told to all) something the towns will talk of (WNews): a caravan left to its attackers.
+func _w_news(kind: String, town: String) -> void:
+	WNews.note(self, kind, town)
+
+
 func _w_flag(f: String) -> void:
 	flags[f] = true
 	if f.begins_with("shrine_"):
@@ -9490,6 +9496,7 @@ func _w_beacon_out(i: int) -> void:
 	lit.erase(i)
 	_light_beacon(i, false)
 	flags["unlit_pact"] = true
+	WNews.note(self, "dark")
 	if not Net.dedicated and player.global_position.distance_to(beacon_nodes[i].pos) < 200.0:
 		hud.say("%s goes dark. Somewhere in the Dead Forest, someone lets out a breath." % WPlaces.BEACONS[i].name, 6.0)
 	if ready_world:
@@ -9746,6 +9753,7 @@ func _apply_time(force: bool) -> void:
 var land_marks: WLandMarks   ## the lands' own standing stones (the Rust Dunes' wind-cut pillars)
 var grade_now: Array = [1.0, 1.0, Color(1, 1, 1)]   ## the hour's grade just now: saturation, contrast, tint
 var dawn_mist := 0.0   ## how thick the dawn mist lies just now, 0 to 1 (a testing aid too)
+var fell_day := -99    ## the day this pilgrim last fell (the folk see it on them a day after, WNews)
 
 
 ## The hour's grade over the picture (the art bible's hour table), on top of the Colour setting's: dawn warm and
@@ -11283,6 +11291,7 @@ func _w_foe_bound(nid: int, by: int, line: String) -> void:
 	if e == null:
 		return
 	e.set_meta("spared", by)
+	WNews.note(self, "band")   # word of it gets about: the towns talk of the one who let a bandit go
 	get_tree().create_timer(1.6, false).timeout.connect(func():
 		if is_instance_valid(e) and e.is_alive():
 			e.say_wounded("after", line))
