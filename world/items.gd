@@ -439,7 +439,7 @@ const PIECES := {
 	"door": {"name": "Door", "group": "Frame", "cost": {"wood": 4, "scrap": 1}, "hp": 300.0, "text": "Set into a doorway."},
 	"roof": {"name": "Roof", "group": "Frame", "cost": {"wood": 4}, "hp": 300.0, "text": "Sits atop the walls."},
 	"stairs": {"name": "Stairs", "group": "Frame", "cost": {"wood": 6}, "hp": 300.0, "text": "Up to a roof or a second floor."},
-	"campfire": {"name": "Campfire", "group": "Camp", "cost": {"wood": 3, "stone": 3}, "hp": 200.0, "text": "Makes a camp. While lit, no enemies rise within 15 paces. With a roof over it and walls about it, a snug camp: the night stays off 40 paces about it, and you sleep sound. Sleep here."},
+	"campfire": {"name": "Campfire", "group": "Camp", "cost": {"wood": 3, "stone": 3}, "hp": 200.0, "text": "Makes a camp. Lit or not, no enemies rise within 40 paces of it, nor near anything you build. With a roof over it and walls about it, a snug camp: the night stays off 40 paces about it, and you sleep sound. Sleep here."},
 	"cookpot": {"name": "Cooking Station", "group": "Camp", "cost": {"wood": 4, "stone": 4, "scrap": 2}, "hp": 160.0, "text": "Cook raw food here."},
 	"torch": {"name": "Torch", "group": "Camp", "cost": {"torchwood": 1}, "hp": 80.0, "ward": 15.0, "text": "While lit, no enemies spawn within 15 paces."},
 	"bedroll": {"name": "Bedroll", "group": "Camp", "cost": {"cloth": 3}, "hp": 120.0, "text": "Rest here. You wake here if you fall."},
@@ -579,6 +579,7 @@ const ISLE_BOOKS := {"hrafn": "book_saga", "fen": "book_hymnal", "kala": "book_k
 const STOCK := {
 	"trader": ["shells", "rounds", "cotton_plugs", "tuber_seed", "tuber", "bandage", "meat", "cloth", "scrap", "oil", "cigarettes", "ash_leaf_seed", "papers", "salt_leaf", "grain_seed", "crate_hen", "crate_rooster", "ale_bloom", "ale_shore"],
 	"oilwright": ["oil", "herb", "beacon_oil", "incendiary"],
+	"baker": ["pie", "stew", "tuber", "egg", "grain_seed", "ale_bloom"],   # (a stall under a loaf: no named baker)
 	"smith": ["pick", "hatchet", "prybar", "ash_radio", "scrap", "charcoal", "bar_iron", "shells", "rounds", "rifle", "rockets", "frag", "fittings_fine", "lighter_steel"],
 	"healer": ["bandage", "tourniquet", "ash_moss", "splint", "wax_patch", "first_aid_kit", "salve", "salts", "herb", "herb_seed", "milk"],
 	"quartermaster": ["shells", "rounds", "rifle", "meat", "cloth", "bandage", "tourniquet", "first_aid_kit", "scrap", "cigarettes", "cig_case", "frag", "ale_dark"],

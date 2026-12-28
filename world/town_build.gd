@@ -958,10 +958,11 @@ func _town_extra(k: String, c: Vector3, b: Dictionary) -> void:
 			WDress.kp(n, "pirate", "cannon-ball", _on_ground(n, Vector3(-1.2, 0, -0.4)), 0.0, 0.5)
 			# its sign on a post of its own at the shed's front corner, the board over the way in
 			var sp := Vector3(-2.75, 0, 2.3)
-			WTownKit.hang_sign(n, fb, sp, minf(0.0, float(_ground_under(n, sp))) - 0.15, Vector3.RIGHT, "smith", next_sign_name(k, "smith"), 0.75, 3.25)
+			var smithy := next_sign_name(k, "smith")
+			WTownKit.hang_sign(n, fb, sp, minf(0.0, float(_ground_under(n, sp))) - 0.15, Vector3.RIGHT, "smith", smithy, 0.75, 3.25)
 			if n.is_inside_tree():
 				w.day_book.note(k, "smithies", n.to_global(Vector3(0.4, 0, -0.25)), n.global_rotation.y,
-					[n.to_global(Vector3(-0.8, 0, 2.8)), n.to_global(Vector3(-0.9, 0, 0.6))])
+					[n.to_global(Vector3(-0.8, 0, 2.8)), n.to_global(Vector3(-0.9, 0, 0.6))], {"name": smithy})
 		"well":
 			var ring := MeshInstance3D.new()
 			var cm := CylinderMesh.new()
@@ -999,12 +1000,13 @@ func _town_extra(k: String, c: Vector3, b: Dictionary) -> void:
 			for cx in [-0.28, 0.28]:
 				var cord := w.builder._part(n, null, Vector3(0.015, 0.18, 0.015), Vector3(cx, cy - 0.09, cz), w._m.darkwood, false)
 				cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			WTownKit.sign_board(n, Vector3(0, cy - 0.18 - 0.45 * 0.5, cz), 0.0, pic, next_sign_name(k, pic), 0.5)
+			var stall := next_sign_name(k, pic)
+			WTownKit.sign_board(n, Vector3(0, cy - 0.18 - 0.45 * 0.5, cz), 0.0, pic, stall, 0.5)
 			# Its keeper stands behind the counter, facing those who come (its +Z: toward the fire or the street)
 			if n.is_inside_tree():
 				w.day_book.note(k, "stalls", n.to_global(Vector3(-0.35, 0, -0.5)), n.global_rotation.y,
 					[n.to_global(Vector3(0, 0, 1.6)), n.to_global(Vector3(1.95, 0, 0.6)), n.to_global(Vector3(1.95, 0, -0.6))],
-					{"front": n.to_global(Vector3(0, 0, 1.4))})
+					{"front": n.to_global(Vector3(0, 0, 1.4)), "name": stall, "pic": pic})
 		"tower":
 			for p in [Vector2(-1.1, -1.1), Vector2(1.1, -1.1), Vector2(-1.1, 1.1), Vector2(1.1, 1.1)]:
 				_stand(n, fb, Vector2(0.24, 0.24), p, 6.4, w._m.darkwood)

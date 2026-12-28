@@ -243,6 +243,7 @@ func _keeper(k: String, trade: String, post: Dictionary, i: int, cries: Array = 
 	w.add_child(f)
 	f.global_position = post.stand
 	f.rotation.y = float(post.face)
+	f.show_prompt()
 	keepers.append(f)
 	if not r.is_empty():
 		f.set_meta("town_key", k)

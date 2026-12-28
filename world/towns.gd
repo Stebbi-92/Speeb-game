@@ -213,7 +213,7 @@ func host_pit(_delta: float) -> void:
 	var roster: Array = w.forms_at(w.town_build.city_pit)
 	var foes: Array = []
 	for i in 2 + int(_pit.round) * 2:
-		var e = w._spawn_near(roster[randi() % roster.size()], w.town_build.city_pit, 3.0, 7.0, true)
+		var e = w._spawn_near(roster[randi() % roster.size()], w.town_build.city_pit, 3.0, 7.0, true, false, 0.0)   # (in the pit with its fighter)
 		if e:
 			e.set_meta("raid", true)
 			if e.has_method("seek"):

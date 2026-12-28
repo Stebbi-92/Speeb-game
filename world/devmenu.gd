@@ -253,7 +253,7 @@ const NEW_FORMS := ["flicker", "archivist_hand", "tunnel_unlit", "kelp_drowner",
 func spawn_form(k: String) -> bool:
 	if not host() or not LesserSpeeb.VARIANTS.has(k):
 		return false
-	return w._spawn_near(k, w.player.global_position, 10.0, 16.0, true) != null
+	return w._spawn_near(k, w.player.global_position, 10.0, 16.0, true, false, 0.0) != null
 
 
 ## A foe of each kind first met at this danger, a little way off.
@@ -264,7 +264,7 @@ func spawn_tier(t: int) -> int:
 	for k in LesserSpeeb.FORM_TIER:
 		if int(LesserSpeeb.FORM_TIER[k]) != t or not (LesserSpeeb.KINDS.has(k) or LesserSpeeb.VARIANTS.has(k)) or k in ["saucer", "unseen", "bellwound"] or k in NEW_FORMS:
 			continue
-		if w._spawn_near(k, w.player.global_position, 10.0, 16.0, true):
+		if w._spawn_near(k, w.player.global_position, 10.0, 16.0, true, false, 0.0):
 			n += 1
 	return n
 

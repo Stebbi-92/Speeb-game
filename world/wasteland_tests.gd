@@ -5543,7 +5543,7 @@ func debug_simshots() -> void:
 	var far_l := GunSim.at("sniper", 1000.0)
 	# A crack: a Mosin round passing 2 m off at 200 m comes before its shot; a 9 mm from 200 m does not crack
 	var is_crack := func(n): return n is AudioStreamPlayer3D and (n as AudioStreamPlayer3D).stream and \
-			(n as AudioStreamPlayer3D).stream.resource_path.contains("gs_crack")
+			((n as AudioStreamPlayer3D).stream.resource_path + (n as AudioStreamPlayer3D).stream.resource_name).contains("gs_crack")
 	var cracked := 0
 	sim_crack("sniper", here + Vector3(0, 0, 200), Vector3(0, 0, -1), here + Vector3(2, 0, 0))
 	for k in 30:
@@ -5554,6 +5554,25 @@ func debug_simshots() -> void:
 	for k in 30:
 		await get_tree().create_timer(0.05).timeout
 		cracked2 = maxi(cracked2, get_children().filter(is_crack).size())
+	# (0.49.1) And it is heard as loud as the model asks: a crack and a shot played at -10 dB, 3 m off, both reach the
+	# guns' line near -10 (the 3D player's fade-in and its distance filter had taken a crack down to about -42)
+	var cap := AudioEffectCapture.new()
+	cap.buffer_length = 2.0
+	var gi := AudioServer.get_bus_index("Guns")
+	AudioServer.add_bus_effect(gi, cap)
+	var peaks := {}
+	for take in ["gs_crack_a", "gs_sniper_near", "gs_hit_iron_m"]:
+		await get_tree().create_timer(0.4).timeout
+		cap.clear_buffer()
+		_sim_play(take, -10.0, here + Vector3(0, 0, -3), 0.0)
+		var pk := 0.0
+		for k in 12:
+			await get_tree().create_timer(0.05).timeout
+			for v in cap.get_buffer(cap.get_frames_available()):
+				pk = maxf(pk, maxf(absf(v.x), absf(v.y)))
+		peaks[take] = snappedf(linear_to_db(maxf(pk, 1e-6)), 0.1)
+	AudioServer.remove_bus_effect(gi, AudioServer.get_bus_effect_count(gi) - 1)
+	var full: bool = peaks.values().all(func(v): return v > -16.0 and v < -6.0)
 	# The ears: a dozen or so bare Mosin shots ring them; with foam plugs or electronic muffs thirty do not
 	var ears := WEars.of(self)
 	Game.ear_ringing = true
@@ -5584,6 +5603,7 @@ func debug_simshots() -> void:
 	await get_tree().create_timer(1.5).timeout
 	print("SIMSHOTS missing=%s sane=%s vols=%s" % [missing, sane, vols])
 	print("SIMSHOTS fall near=%.0f far=%.0f carries=%s crack=%s subsonic_quiet=%s" % [near_l, far_l, far_l > 80.0 and near_l > far_l + 30.0, cracked >= 1, cracked2 == 0])
+	print("SIMSHOTS heard full=%s peaks=%s" % [full, peaks])
 	print("SIMSHOTS ears bare=%d foam=%d emuffs=%d ducked=%.0f back=%.1f" % [rings.bare, rings.earplugs, rings.electronic_earmuffs, ducked, Game._duck_db])
 	# Impacts (0.45): every surface's takes are there; a rifle round hits a body harder than a 9 mm, steel rings
 	# louder than earth, a far hit is quieter and duller, and a hit nearby plays (after its distance's delay)
@@ -10571,8 +10591,8 @@ func debug_isles2() -> void:
 	player.health = player.max_health
 	player.place(fp + Vector3(0, 1, 0), 0.0)
 	await get_tree().create_timer(0.3).timeout
-	var mg = _spawn_near("mire_grabber", fp, 8.0, 14.0, true)
-	var bl = _spawn_near("bog_light", fp, 10.0, 16.0, true)
+	var mg = _spawn_near("mire_grabber", fp, 8.0, 14.0, true, false, 0.0)   # (close by on purpose: how it fights, not how it rises)
+	var bl = _spawn_near("bog_light", fp, 10.0, 16.0, true, false, 0.0)
 	await get_tree().create_timer(0.3).timeout
 	var on_fen: bool = mg != null and bl != null and str(terrain.isle_at(mg.global_position.x, mg.global_position.z, 1.3).get("key", "")) == "fen"
 	var under: bool = mg != null and mg.hidden
@@ -20925,6 +20945,85 @@ func debug_builtground() -> void:
 	get_tree().quit()
 
 
+## A pilgrim's base (0.50): nothing rises within 40 paces of a campfire (lit or not) or 15 of anything built, even
+## when called up "anywhere" (a raid, a ruin's guard); it rises past the edge. Away from the base, rises are untouched.
+## And nothing rises within RISE_CLEAR of a pilgrim, out in the open either.
+func debug_basespawn() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var me: Vector3 = player.global_position
+	var fire_at := me + Vector3(60, 0, 0)
+	fire_at.y = terrain.height_at(fire_at.x, fire_at.z)
+	var wall_at := fire_at + Vector3(0, 0, 50)
+	wall_at.y = terrain.height_at(wall_at.x, wall_at.z)
+	var made: Array = []
+	for pr in [["campfire", fire_at], ["wall", wall_at]]:
+		var pid: int = piece_next
+		builder._w_piece(pid, pr[0], pr[1], 0.0, 300.0, "camp")
+		made.append(pid)
+	await get_tree().process_frame
+	var lit_now := burning(made[0])
+	var flat := func(a: Vector3, b: Vector3) -> float: return Vector2(a.x - b.x, a.z - b.z).length()
+	var rose := 0
+	var inside := 0
+	var anywhere_inside := 0
+	for k in 40:
+		var roster: Array = forms_at(fire_at)
+		# Half asked for in the base itself, as a raid or a ruin's guard would; half from a night's walkers' side
+		var c: Vector3 = fire_at if k % 2 == 0 else wall_at
+		var e = _spawn_one(roster[k % roster.size()], c, 0.0, 20.0, true)
+		if e:
+			rose += 1
+			var p: Vector3 = e.global_position
+			if flat.call(p, fire_at) < BASE_SAFE - 1.0 or flat.call(p, wall_at) < BASE_GROUND - 1.0:
+				inside += 1
+				if k % 2 == 0:
+					anywhere_inside += 1
+			e.queue_free()
+	# Far from any base, a rise is where it was asked for
+	var far := me + Vector3(-200, 0, -200)
+	var near_ok := 0
+	var tried := 0
+	for k in 10:
+		var e = _spawn_one(forms_at(far)[0], far, 0.0, 10.0, true)
+		if e:
+			tried += 1
+			if flat.call(e.global_position, far) < 11.0 + 3.0 * WBuilder.GRID:
+				near_ok += 1
+			e.queue_free()
+	# Nor right by a pilgrim out in the open (a ruin's guard, a band on the road): it rises out where it is seen coming
+	var by_me := 0
+	var close := 0
+	for k in 20:
+		var e = _spawn_one(forms_at(far)[0], player.global_position, 0.0, 10.0, true)
+		if e:
+			by_me += 1
+			if flat.call(e.global_position, player.global_position) < RISE_CLEAR - 0.5:
+				close += 1
+			e.queue_free()
+	# Its cost: a sprawling base of many pieces is mapped once, after a piece goes up or comes down
+	for i in 300:
+		var pid: int = piece_next
+		var q := fire_at + Vector3((i % 20) * WBuilder.GRID, 0, -10.0 - floorf(i / 20.0) * WBuilder.GRID)
+		builder._w_piece(pid, "floor" if i % 3 else "wall", q, 0.0, 300.0, "camp")
+		made.append(pid)
+	var t0 := Time.get_ticks_usec()
+	base_cells()
+	var map_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	var t1 := Time.get_ticks_usec()
+	for i in 1000:
+		in_base(fire_at + Vector3(randf_range(-80, 80), 0, randf_range(-80, 80)))
+	var looks_ms := float(Time.get_ticks_usec() - t1) / 1000.0
+	for pid in made:
+		builder._w_piece_gone(pid)
+	await get_tree().process_frame
+	var gone := not in_base(fire_at)
+	print("BASESPAWN lit=%s rose=%d inside=%d anywhere_inside=%d far=%d/%d map_ms=%.1f looks_ms=%.2f gone=%s" % [lit_now, rose, inside, anywhere_inside, near_ok, tried, map_ms, looks_ms, gone])
+	print("BASESPAWN by_me=%d close=%d" % [by_me, close])
+	get_tree().quit()
+
+
 ## Storeys (0.45): a house three storeys high on one square, with a balcony and a porch roof, built as a pilgrim
 ## would aim; what is drawn for it (for its cost in draw calls); and through a save. Then a piece moved.
 func debug_storeys() -> void:
@@ -24994,6 +25093,96 @@ func debug_landhours() -> void:
 	get_tree().quit()
 
 
+
+## Test: the keeper of every named business (a smithy's or a stall's sign) can be spoken with from before it by
+## day, as its keeper ("Trade at The Ringing Anvil"), and opens its wares: the smithy a smith's, a loaf's stall
+## bread, oil's oil; a thing bought there. At night, gone home, their business is shut.
+func debug_signkeep() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 10.0
+	night = false
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var db: WDayBook = day_book
+	var n := 0
+	var bad: Array = []
+	var roles := {}
+	var tried := false
+	var bought := false
+	var back := false
+	var blocked := 0
+	for k in db.spots:
+		for kind in ["smithies", "stalls"]:
+			for p in db.spots[k][kind]:
+				n += 1
+				var nm := str(p.get("name", ""))
+				var stand: Vector3 = p.stand
+				var fwd := Vector3(sin(float(p.face)), 0, cos(float(p.face)))
+				var t = null
+				var pr := "-"
+				# (from before them, or a step to one side where someone else stands in the way)
+				for off in [Vector2(1.8, 0.0), Vector2(1.8, 0.9), Vector2(1.8, -0.9), Vector2(2.4, 0.0)]:
+					var at: Vector3 = stand + fwd * off.x + fwd.cross(Vector3.UP) * off.y
+					at.y = terrain.height_at(at.x, at.z) + 0.3
+					player.place(at, 0.0)
+					player.face(stand + Vector3(0, 1.2, 0))
+					if off.y == 0.0 and off.x < 2.0:
+						await get_tree().create_timer(0.35).timeout   # (come near, they look at the clock: at their post)
+					for fr in 3:
+						await get_tree().physics_frame
+					t = player.target
+					pr = str(t.get_meta("prompt")) if t != null else "-"
+					if pr == "Trade at " + nm:
+						break
+				var by = t.get_parent() if t != null else null
+				if nm != "" and by is WTownsfolk and not by.book in ["smith", "stallkeeper"] and (by as Node3D).global_position.distance_to(stand) < 0.8:
+					blocked += 1   # (a walker of the town stood in the keeper's way just then: not theirs to keep)
+					continue
+				if nm == "" or pr != "Trade at " + nm:
+					var tp = t.get_parent() if t != null else null
+					bad.append("%s '%s' prompt=%s who=%s place=%s off=%.1f hidden=%s book=%s" % [k, nm, pr, tp.get("who") if tp != null else "", tp.get("place") if tp != null else "",
+						(tp as Node3D).global_position.distance_to(stand) if tp is Node3D else -1.0, tp.get("_hidden") if tp != null else "", tp.get("book") if tp != null else ""])
+					continue
+				(t.get_meta("on_interact") as Callable).call()
+				await get_tree().process_frame
+				var shop: Dictionary = ui._shop
+				if ui._panel_name != "meet" or shop.get("name", "") != nm or (ui._meet.get("replies", []) as Array).size() != 2:
+					bad.append("%s '%s' panel=%s shop=%s" % [k, nm, ui._panel_name, shop])
+					ui.close_all()
+					continue
+				roles[str(shop.role)] = true
+				if not tried and town_roads.stock_at(str(shop.role), k).has("tuber") or (not tried and str(shop.role) == "smith"):
+					tried = true
+					var want := "tuber" if town_roads.stock_at(str(shop.role), k).has("tuber") else "scrap"
+					inv.add("salt", 200)
+					var c0 := inv.count(want)
+					(ui._meet.replies[0][1] as Callable).call()
+					ui._buy(want, 1, ui.buy_price(want, k))
+					bought = inv.count(want) == c0 + 1
+					ui._draw_meet()
+					back = ui._panel_name == "meet"
+				ui.close_all()
+				var gone: bool = ui._shop.is_empty()
+				if not gone:
+					bad.append("%s '%s' kept open" % [k, nm])
+	# After dusk: the keepers gone home, no one to trade with
+	clock = 23.0
+	night = true
+	var shut := true
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f.book in ["smith", "stallkeeper"]:
+			f._replan()   # (as each does when its clock is looked at, near or far)
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f.book in ["smith", "stallkeeper"] and f.keeps() != "":
+			shut = false
+			print("SIGNKEEP open at night %s %s place=%s" % [f.who, f.keeps(), f.place])
+	print("SIGNKEEP places=%d bad=%d blocked=%d roles=%s bought=%s back=%s shut=%s" % [n, bad.size(), blocked, ",".join(roles.keys()), bought, back, shut])
+	for b in bad:
+		print("SIGNKEEP bad ", b)
+	get_tree().quit()
+
+
 ## Built stairs walk up from the ground: the player walks into their foot and climbs, no jump wanted.
 func debug_stairwalk() -> void:
 	while not ready_world:
@@ -25261,4 +25450,36 @@ func debug_post_shot() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out + "_crate.png")
 	print("POSTSHOT crate=%s" % [crate != Vector3.ZERO])
+	get_tree().quit()
+
+
+## Testing aid: cotton for the ears. A pilgrim from a save before it was given (no "cotton" key) and with no
+## hearing protection gets one on load; one saved since, or carrying or wearing any, does not; one left with
+## none (a fall) twists more.
+func debug_cotton() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var fresh: bool = inv.count("cotton_plugs") == 1
+	var d := char_data()
+	var kept: bool = d.get("cotton") == true
+	d["inv"] = [["salt", 3]]
+	d["pouch"] = []
+	d["warms"]["wear"] = {}
+	d.erase("cotton")
+	apply_char(d)
+	var old_given: bool = inv.count("cotton_plugs") == 1 and inv.slots[inv.general_size() + 4] != null
+	d["cotton"] = true
+	apply_char(d)
+	var new_not: bool = inv.count("cotton_plugs") == 0
+	d.erase("cotton")
+	d["inv"] = [["salt", 3], ["earmuffs", 1]]
+	apply_char(d)
+	var carried_not: bool = inv.count("cotton_plugs") == 0
+	d["inv"] = [["salt", 3]]
+	d["warms"]["wear"] = {"ears": "earplugs"}
+	apply_char(d)
+	var worn_not: bool = inv.count("cotton_plugs") == 0
+	arms.wear.erase("ears")
+	var twisted: bool = twist_cotton() and inv.count("cotton_plugs") == 1 and not twist_cotton() and inv.count("cotton_plugs") == 1
+	print("COTTON fresh=%s kept=%s old=%s new_not=%s carried_not=%s worn_not=%s twisted=%s" % [fresh, kept, old_given, new_not, carried_not, worn_not, twisted])
 	get_tree().quit()

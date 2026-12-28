@@ -25,7 +25,7 @@ A day passes in about forty minutes. By day the waste is quiet: a stray or a pai
 
 At night the creatures rise in **rounds**. The next round comes 30 to 45 seconds after the last is cleared (or after 90 seconds, so stragglers can't hold it off). There are up to six rounds a night, each a little bigger, and the one before dawn is the largest. Night creatures have a quarter more health and strike a fifth harder, and more of them are heavies and shooters. Each night is a little worse than the last.
 
-Light keeps them off: no creature rises within 40 paces of a burning campfire, or 15 of a torch. **Settlements are always safe**: nothing rises inside them or near their walls, nothing follows you in, and nothing outside can shoot you while you're inside.
+Light and home keep them off: no creature rises within 15 paces of a burning torch, nor in your base (within 40 paces of a campfire, lit or not, or 15 of anything you have built). **Settlements are always safe**: nothing rises inside them or near their walls, nothing follows you in, and nothing outside can shoot you while you're inside.
 
 When you fall, you wake knowing a little more: the nearest lair or ruin you had not found is marked on your map.
 

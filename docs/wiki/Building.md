@@ -4,7 +4,7 @@ _This page is made from the game's own data by `tools/wiki.gd`. Edit the game, n
 
 Press **B** to build. Scroll to choose a piece, left click to place it, **R** to turn it, right click to take a built piece down (you get most of it back). A campfire makes a base: chests within it are used when you make or build there.
 
-Floors, walls and roofs stack up to three storeys: aim at the floor you stand on and the piece goes on that storey. A floor may reach one square out from an upper storey as a balcony, and a roof may reach over a square beside a floor as a porch. Press **G** on a built piece (or **Move a piece** in the build menu) to take it up and set it down elsewhere for nothing; a chest keeps what is in it. Nothing rises on a base's floors or in its yard, and deadwood, stone and trees under a building are gone while it stands.
+Floors, walls and roofs stack up to three storeys: aim at the floor you stand on and the piece goes on that storey. A floor may reach one square out from an upper storey as a balcony, and a roof may reach over a square beside a floor as a porch. Press **G** on a built piece (or **Move a piece** in the build menu) to take it up and set it down elsewhere for nothing; a chest keeps what is in it. Nothing rises in a base: not on its floors, not within 15 paces of anything you have built, and not within 40 of a campfire, lit or not. What would rise there rises past the edge and must walk in. Deadwood, stone and trees under a building are gone while it stands.
 
 While building, the pack key (**I**) opens the pieces to pick from. Rain and snow stop under a roof, and a sealed base keeps a storm's haze out.
 
@@ -72,7 +72,7 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 
 | Piece | Cost | Strength | Notes |
 |---|---|---|---|
-| **Campfire** | 3 Deadwood, 3 Stone | 200 | Makes a camp. While lit, no forms rise within 40 paces. Sleep here. |
+| **Campfire** | 3 Deadwood, 3 Stone | 200 | Makes a camp. Lit or not, no forms rise within 40 paces. Sleep here. |
 | **Cooking Station** | 4 Deadwood, 4 Stone, 2 Scrap Iron | 160 | Cook raw food here. |
 | **Torch** | 1 Torch | 80 | While lit, no forms rise within 15 paces. |
 | **Bedroll** | 3 Cloth | 120 | Rest here. You wake here if you fall. |
