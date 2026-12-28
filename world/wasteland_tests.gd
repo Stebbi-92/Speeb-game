@@ -15456,6 +15456,36 @@ func debug_wind() -> void:
 	get_tree().quit()
 
 
+## Testing aid: the name-a-child prompt waits till the pilgrim is safe in the town (where the weapon goes on safe):
+## born while they stand just outside the wall, nothing opens; once they walk in, it does.
+func debug_childask() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	weather.kind = "clear"
+	clock = 12.0
+	night = false
+	var k := "cinderwick"
+	births.from_data({})
+	var r: float = float(WPlaces.SETTLEMENTS[k].radius)
+	player.place(gpos(WPlaces.spos(k) + Vector2(r + 50.0, 0)) + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	ui.close_all()
+	var outside: bool = not on_safe(player.global_position)
+	births.rec(k).due = day
+	births.host_tick(1.0)
+	var born: bool = births.kids_of(k).size() == 1 and births.asking >= 0
+	births.tick(1.0)
+	var held: bool = not ui.is_open()
+	player.place(gpos(WPlaces.spos(k) + Vector2(6, 6)) + Vector3(0, 0.5, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	births.tick(1.0)
+	var asked: bool = ui.is_open() and ui._panel_name == "child"
+	ui.close_all()
+	print("CHILDASK outside=%s born=%s held=%s asked=%s" % [outside, born, held, asked])
+	get_tree().quit()
+
+
 ## Testing aid: villages grow. A town counts good dawns only while safe, fed (not the lean Salt Frost) and
 ## with its hearth lit; enough of them and a child is due, born when a pilgrim comes (or unseen after some
 ## days), carried in a bundle, then a small child who grows; never more than WBirths.MAX_KIDS a town; kept.

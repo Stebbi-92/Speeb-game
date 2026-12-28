@@ -157,6 +157,7 @@ check steppe  debug_steppe "STEPPE own=true stories=true chest=true chest_in=tru
 check sunward  debug_sunward "SUNWARD own=true stories=true chest=true chest_in=true up=true foes=[1-9][0-9]* inside=[1-9][0-9]* shadewell=true dustwall=true"
 check roadwalk  debug_roadwalk "ROADWALK legs=10 .* under10=true"
 check chickens  debug_chickens "CHICKENS loose=true hungry=true filled=true laid=true sat=true took=true hatched=true grew=true crated=true butchered=true saved=true drawn=true open=true guarded=true raid=true tall_fails=true caught=true soft=true sold=true"
+check childask  debug_childask "CHILDASK outside=true born=true held=true asked=true"
 check births    debug_births   "BIRTHS held_unsafe=true held_lean=true due=true waited=true born=true bundle=true small=true grown=true unseen=true capped=true drawn=4 kept=true old=true" "BIRTHS base snug=[4-9] settlers=true food=true ate=true due=true born=true drawn=true cap=true"
 check namerite  debug_namerite "NAMERITE asked=true shown=true offered=true refused=true short=true first=true closed=true greet=true mention=true ledger=true town=true kept=true"
 check kits      debug_kits     "KITS home=true unfed=true fed=true capped=true away=true born=true small=true norides=true petted=true follows=true grown=true rides=true saved=true back=true goatkid=true thaw=true" "KITS friend_sees=true"
