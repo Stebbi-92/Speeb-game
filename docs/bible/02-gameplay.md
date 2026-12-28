@@ -369,6 +369,16 @@ Old or unused things need not be carried forever (Stefan, 25 December).
 - **Melting down:** at a furnace the same gear melts down, and its bar iron, red iron, ice iron and tempered steel come back as they went in. At a workbench each piece of smelted iron comes back as one scrap.
 - **Throwing away:** anything in the pack but an errand can be thrown away for good. The pack asks for a second click first. Dropping still leaves a satchel on the ground.
 
+### Mending and stowing (0.50)
+
+What a raid knocks down a little stays knocked until it is mended, and hauling home should not be a chore (Stefan, 28 December).
+
+- **Mending:** E while building, on a hurt piece, makes it whole. From nothing to whole costs a quarter of its makings (and of its step's, if it is built up), in proportion to the harm. A hurt piece is mended before it can be built up or given a look.
+- **The Mallet:** a wooden maul with an iron band (3 deadwood, 1 bar iron, at a workbench; smiths sell it). Carried, it halves what mending costs.
+- **The fire-keeper** mends a tenth of every piece within its fire's ground each dawn, so a kept base heals itself slowly after a raid.
+- **Stow all:** in a base chest, every material in the pack goes into that chest, onto its stacks first, and what does not fit into the base's other chests. Arms, gear, food, books and errands stay in the pack.
+- **Older saves:** a piece saved before 0.50 reckons its whole strength from its kind and its step.
+
 ### Great ones and the trophy hall
 
 In Monster Hunter, every hunt changes your kit. In Brelm, every great one now leaves something lasting as well as its trophy:

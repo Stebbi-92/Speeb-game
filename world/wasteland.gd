@@ -7381,6 +7381,77 @@ func store_matching(id: String) -> int:
 	return moved
 
 
+## Stow all (0.50): every material in the pack goes into this chest, then into the base's other chests, onto the
+## stacks already there first. Arms, gear, food, books and errands stay in the pack. How many stacks went.
+func stow_materials(id: String) -> int:
+	if not containers.has(id):
+		return 0
+	var items: Array = []
+	var names: Array = []
+	for i in inv.slots.size():
+		var s = inv.slots[i]
+		if s == null or str(Items.info(s.id).get("kind", "")) != "material":
+			continue
+		inv.take_slot(i)
+		items.append([s.id, int(s.n)])
+		if names.size() < 3 and not Items.iname(s.id) in names:
+			names.append(Items.iname(s.id))
+	if items.is_empty():
+		hud.notify("You carry no materials to stow.")
+		return 0
+	shared("_rq_stow", [Net.me(), id, items])
+	sfx("step", -4, null, 0.7)
+	hud.notify("Stowed: %s%s" % [", ".join(names), "…" if items.size() > names.size() else ""])
+	char_save_soon()
+	return items.size()
+
+
+## The chests a stow fills, this one first: the others within its base's ground (a campfire's), or none.
+func stow_chests(id: String) -> Array:
+	var out: Array = [id]
+	var pid := int(id.substr(1)) if id.begins_with("p") and id.substr(1).is_valid_int() else -1
+	if not pieces.has(pid):
+		return out
+	var fire := base_at(pieces[pid].pos, 0.0, true)
+	if fire < 0 or not pieces.has(fire):
+		return out
+	for cid in settlers.chests_at(fire):
+		if cid != id:
+			out.append(cid)
+	return out
+
+
+func _rq_stow(by: int, id: String, items: Array) -> void:
+	if not Net.authority():
+		return
+	var back: Array = []
+	var cids: Array = stow_chests(id) if containers.has(id) else []
+	var bags := {}
+	for cid in cids:
+		var bag := Inventory.new(containers[cid].size())
+		bag.from_data(containers[cid])
+		bags[cid] = bag
+	for it in items:
+		if not (it is Array and it.size() >= 2):
+			continue
+		var item := str(it[0])
+		var n := int(it[1])
+		# Onto a stack of its kind first, in any of the chests; then into the first with room
+		for cid in cids:
+			if n > 0 and (bags[cid] as Inventory).count(item) > 0:
+				n = (bags[cid] as Inventory).add(item, n)
+		for cid in cids:
+			if n > 0:
+				n = (bags[cid] as Inventory).add(item, n)
+		if n > 0:
+			back.append([item, n])
+	for cid in cids:
+		if (bags[cid] as Inventory).to_data() != containers[cid]:
+			shared("_w_cont", [cid, (bags[cid] as Inventory).to_data()])
+	if not back.is_empty():
+		Net.call_peer(by, "_w_give", [back])
+
+
 ## The host changes the world's settings; everyone takes them up.
 func set_rules(r: Dictionary) -> void:
 	if Net.authority():
@@ -11523,7 +11594,7 @@ func world_data() -> Dictionary:
 	var pcs := {}
 	for pid in pieces:
 		var pc: Dictionary = pieces[pid]
-		pcs[pid] = [pc.kind, pc.pos, pc.yaw, pc.hp, pc.get("open", false), {"name": pc.get("name", ""), "crop": pc.get("crop", ""), "sown": pc.get("sown", 0.0), "fuel": pc.get("fuel", -1.0), "tier": pc.get("tier", 0), "style": pc.get("style", "camp"), "owner": pc.get("owner", ""), "hung": pc.get("hung", []), "flock": pc.get("flock", {})}]
+		pcs[pid] = [pc.kind, pc.pos, pc.yaw, pc.hp, pc.get("open", false), {"name": pc.get("name", ""), "crop": pc.get("crop", ""), "sown": pc.get("sown", 0.0), "fuel": pc.get("fuel", -1.0), "tier": pc.get("tier", 0), "max": pc.get("max", -1.0), "style": pc.get("style", "camp"), "owner": pc.get("owner", ""), "hung": pc.get("hung", []), "flock": pc.get("flock", {})}]
 	var crate_days := {}
 	for id in crates:
 		if int(crates[id].day) > -99:
@@ -11585,6 +11656,7 @@ func apply_world(d: Dictionary) -> void:
 		if p.size() > 5 and p[5] is Dictionary:
 			if int(p[5].get("tier", 0)) > 0:
 				builder._w_tier(int(pid), int(p[5].tier), float(p[3]))
+			builder.set_max(int(pid), float(p[5].get("max", -1.0)))   # (older saves keep none: it is reckoned)
 			_w_portal_name(int(pid), str(p[5].get("name", "")))
 			_w_plant(int(pid), str(p[5].get("crop", "")), float(p[5].get("sown", 0.0)))
 			if str(p[5].get("owner", "")) != "":
@@ -12072,6 +12144,10 @@ func _w_tier(pid: int, t: int, hp: float) -> void:
 
 func _rq_style(by: int, pid: int, s: String, paid = null) -> void:
 	builder._rq_style(by, pid, s, paid)
+
+
+func _rq_mend(by: int, pid: int, paid = null) -> void:
+	builder._rq_mend(by, pid, paid)
 
 
 func _rq_move(by: int, pid: int, p: Vector3, yaw: float) -> void:

@@ -55,6 +55,14 @@ Floors, walls, windows, doorways, doors, roofs, pitched roofs, gable ends, low w
 | Stillwater Planking | Roads about Stillwater Safe | Planked like a riverboat's hull, the prows painted. |
 | Hornring Felt | Roads about Hornring Safe | Felt over a lattice, red and saffron, worn by the wind. |
 
+## Mending
+
+A piece hurt by a raid or a beast stays hurt until it is mended. Aim at it while building and press **E**: the tip under the crosshair shows its strength and what mending costs. Mending a piece from nothing to whole costs a quarter of its makings (and of its step's, if it is built up), in proportion to the harm, and a **Mallet** in the pack halves that. A hurt piece is mended first; press **E** again to build it up or give it a look. A fire-keeper settler mends a tenth of every piece within the fire's ground each dawn.
+
+## Stowing
+
+In a base chest, **Stow all materials** puts every material in your pack into that chest, onto the stacks already there first, and what does not fit into the base's other chests. Arms, gear, food, books and errands stay in the pack.
+
 ## Building up
 
 Look at a wall, window, doorway or floor and press **E** to build it up a step.

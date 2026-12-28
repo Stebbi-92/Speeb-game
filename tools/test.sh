@@ -170,6 +170,8 @@ check growth    debug_growth   "GROWTH forest=[0-9]+ ash=[0-9]+ thick=true same=
 check landhours debug_landhours "LANDHOURS own_dawn=true red_dusk=true green_dawn=true mist=true thick=true g_dusk=true g_night=true g_dawn=true g_land=true painted=true mossy=[1-9][0-9]+ stones=[1-9][0-9]+ in_dunes=true clear=true same=true solid=true spared=true"
 check landweather debug_landweather "LANDWEATHER soaked=true dried=true slow=true mist=true no_mist_in_rain=true mist_gone=true"
 check build     debug_build    "BUILD up=true kept=true bed=true stove=true shelf=true snug=true"
+check mend      debug_mend     "MEND whole0=true hurt=true dear=[2-9] cheap=[1-9] halved=true paid=true mended=true spent=true kept=true reckoned=true keeper=true up_whole=true"
+check stow      debug_stow     "STOW both=true stacks=2 in1=true left=true spill=true none=true"
 check tiers     builder.debug_tiers "TIERS start=true first=16 refused=true built=true paid=true stone_barred=true rungs=\\[true, true, true, true\\] stone=true iron_barred=true iron=true glass_barred=true glass=true made=7/7 ward=true strong=20 anvil=true great=true shrine=true hall=true saved=true"
 check campkit   debug_campkit  "CAMPKIT modelled=7/7 tent=true barrel=true anvil=true"
 check stairwalk debug_stairwalk "STAIRWALK" "up=true"

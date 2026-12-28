@@ -9,12 +9,13 @@ const GROUND := 40.0      ## a fire's ground, as Wasteland.BASE_SAFE
 const SNUG := 4          ## the comfort a base needs before anyone will stay
 const CHANCE := 0.5      ## of a wanderer coming, each dawn, to a base with room
 const BANNER_DRAW := 0.3  ## more, with a Fellowship Banner up at the fire
+const KEEPER_MEND := 0.1  ## of each piece's whole strength a fire-keeper mends at dawn, within the fire's ground
 const JOBS := {
 	"woodcutter": {"name": "woodcutter", "goods": {"wood": 8}, "line": "There's still good timber, if you know where to cut."},
 	"salter": {"name": "salt-digger", "goods": {"salt": 12}, "line": "Salt keeps. Salt pays. I dig."},
 	"scavenger": {"name": "scavenger", "goods": {"scrap": 4, "cloth": 2}, "line": "The old roads still give, a little at a time."},
 	"hunter": {"name": "hunter", "goods": {"hide": 1, "raw_meat": 2}, "line": "Hide and meat. The beasts are thinner every year."},
-	"keeper": {"name": "fire-keeper", "goods": {}, "line": "I'll keep the fire. Go on, I've got it."},
+	"keeper": {"name": "fire-keeper", "goods": {}, "line": "I'll keep the fire, and patch what the night knocks. Go on, I've got it."},
 }
 ## What each trade teaches the fellowship when one of its kind settles (a recipe's "needs").
 const TEACHES := {"woodcutter": "book_rigging", "salter": "book_salter", "scavenger": "book_gunwright", "hunter": "book_herbal", "keeper": "book_lamp"}
@@ -239,10 +240,13 @@ static func want_text(s: Dictionary) -> String:
 func _work(s: Dictionary) -> void:
 	var fire := int(s.fire)
 	if s.job == "keeper":
-		for pid in w.pieces:
+		for pid in w.pieces.keys():
 			var pc: Dictionary = w.pieces[pid]
 			if pc.kind in ["campfire", "cookpot", "stove"] and pc.pos.distance_to(w.pieces[fire].pos) < GROUND and w.fuel_left(pid) < 48.0:
 				w._rq_fuel(pid, 2)
+			# and mends a little of all the fire's ground, so a kept base heals itself after a raid (0.50)
+			if w.pieces.has(pid) and Vector2(pc.pos.x, pc.pos.z).distance_to(Vector2(w.pieces[fire].pos.x, w.pieces[fire].pos.z)) < GROUND:
+				w.builder.mend_by(pid, KEEPER_MEND)
 		return
 	var cids := chests_at(fire)
 	if cids.is_empty():

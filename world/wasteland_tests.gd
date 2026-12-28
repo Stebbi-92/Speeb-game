@@ -7588,6 +7588,121 @@ func debug_build() -> void:
 	get_tree().quit()
 
 
+## Mending (0.50): a hurt wall costs a share of its makings to mend, half with a Mallet, and comes back whole; its
+## whole strength is kept through a save; a fire-keeper mends a tenth of it at dawn; a piece built up is whole.
+func debug_mend() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var ids := _debug_house(true)
+	await get_tree().create_timer(0.5).timeout
+	var wp: int = ids.wall
+	builder._w_tier(wp, 2, float(Items.PIECES["wall"].hp) * float(WBuildTiers.MATERIALS[2].hp))   # iron: dearer to mend
+	var most := builder.max_hp(wp)
+	var whole0 := not builder.hurt(wp)
+	pieces[wp].hp = most * 0.2
+	var hurt := builder.hurt(wp)
+	var dear := builder.mend_cost(wp, 0)
+	var cheap := builder.mend_cost(wp, 1)
+	var n_dear := 0
+	var n_cheap := 0
+	for it in dear:
+		n_dear += int(dear[it])
+	for it in cheap:
+		n_cheap += int(cheap[it])
+	for i in inv.slots.size():
+		inv.take_slot(i)
+	for it in ["wood", "stone", "scrap", "red_iron", "bar_iron"]:
+		inv.add(it, 30)
+	var wood0 := inv.count("wood") + inv.count("stone") + inv.count("scrap") + inv.count("red_iron") + inv.count("bar_iron")
+	var paid := builder.mend_pid(wp)
+	await get_tree().create_timer(0.3).timeout
+	var mended := absf(float(pieces[wp].hp) - most) < 0.5
+	var spent := wood0 - inv.count("wood") - inv.count("stone") - inv.count("scrap") - inv.count("red_iron") - inv.count("bar_iron")
+	# Kept through a save: hurt, saved, made again from the save, it still knows its whole strength
+	pieces[wp].hp = most * 0.5
+	var d := world_data()
+	builder._w_piece_gone(wp)
+	builder._w_piece(wp, d.pieces[wp][0], d.pieces[wp][1], d.pieces[wp][2], d.pieces[wp][3])
+	if int(d.pieces[wp][5].get("tier", 0)) > 0:
+		builder._w_tier(wp, int(d.pieces[wp][5].tier), float(d.pieces[wp][3]))
+	builder.set_max(wp, float(d.pieces[wp][5].get("max", -1.0)))
+	var kept := absf(builder.max_hp(wp) - most) < 0.5 and builder.hurt(wp)
+	# An older save, with no whole strength kept: it is reckoned from the kind and its step
+	builder.set_max(wp, -1.0)
+	var reckoned := builder.max_hp(wp) >= float(Items.PIECES[pieces[wp].kind].hp) and builder.hurt(wp)
+	builder.set_max(wp, most)
+	# A fire-keeper's dawn: a tenth back
+	var at: Vector3 = pieces[wp].pos + Vector3(0, 0, 5.0)
+	at.y = terrain.height_at(at.x, at.z)
+	builder._rq_build(1, "campfire", at, 0.0)
+	await get_tree().create_timer(0.3).timeout
+	var fire := builder.near_pid(at, "campfire", 1.0)
+	var before := float(pieces[wp].hp)
+	settlers._work({"fire": fire, "job": "keeper", "name": "Oda", "id": 99})
+	await get_tree().create_timer(0.3).timeout
+	var keeper := absf(float(pieces[wp].hp) - before - most * WSettlers.KEEPER_MEND) < 1.0
+	# Built up: whole at its new strength, and E mends before it builds up
+	var t0 := int(pieces[wp].get("tier", 0))
+	builder._rq_tier(1, wp, t0 + 1)
+	await get_tree().create_timer(0.3).timeout
+	var up_whole := not builder.hurt(wp) and builder.max_hp(wp) > most
+	print("MEND whole0=%s hurt=%s dear=%d cheap=%d halved=%s paid=%s mended=%s spent=%s kept=%s reckoned=%s keeper=%s up_whole=%s" % [
+		whole0, hurt, n_dear, n_cheap, n_cheap < n_dear, paid, mended, spent > 0, kept, reckoned, keeper, up_whole])
+	get_tree().quit()
+
+
+## Stow all (0.50): the pack's materials go into the chest, onto its stacks, then into the base's other chests;
+## a tool, food and an errand stay in the pack; what fits nowhere comes back.
+func debug_stow() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var f := -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var at := player.global_position + f * 6.0
+	at.y = terrain.height_at(at.x, at.z)
+	builder._rq_build(1, "campfire", at, 0.0)
+	var c1p := at + f.cross(Vector3.UP) * 3.0
+	c1p.y = terrain.height_at(c1p.x, c1p.z)
+	var c2p := at - f.cross(Vector3.UP) * 3.0
+	c2p.y = terrain.height_at(c2p.x, c2p.z)
+	builder._rq_build(1, "chest", c1p, 0.0)
+	builder._rq_build(1, "chest", c2p, 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var c1 := "p%d" % builder.near_pid(c1p, "chest", 1.0)
+	var c2 := "p%d" % builder.near_pid(c2p, "chest", 1.0)
+	var both := stow_chests(c1).size() == 2 and c2 in stow_chests(c1)
+	for i in inv.slots.size():
+		inv.take_slot(i)
+	inv.add("wood", 30)
+	inv.add("stone", 20)
+	inv.add("pick", 1)
+	inv.add("meat", 2)
+	var n := stow_materials(c1)
+	await get_tree().create_timer(0.3).timeout
+	var bag := Inventory.new(containers[c1].size())
+	bag.from_data(containers[c1])
+	var in1 := bag.count("wood") == 30 and bag.count("stone") == 20
+	var left := inv.count("wood") == 0 and inv.count("stone") == 0 and inv.count("pick") == 1 and inv.count("meat") == 2
+	# The first chest full: what does not fit goes on to the base's other chest
+	var full: Array = []
+	for i in containers[c1].size():
+		full.append(["coin", Items.stack_of("coin")])
+	shared("_w_cont", [c1, full])
+	inv.add("scrap", 12)
+	stow_materials(c1)
+	await get_tree().create_timer(0.3).timeout
+	var bag2 := Inventory.new(containers[c2].size())
+	bag2.from_data(containers[c2])
+	var spill := bag2.count("scrap") == 12 and inv.count("scrap") == 0
+	inv.add("meat", 1)
+	var none := stow_materials(c1) == 0
+	print("STOW both=%s stacks=%d in1=%s left=%s spill=%s none=%s" % [both, n, in1, left, spill, none])
+	get_tree().quit()
+
+
 ## Testing aid: the camp pieces stand as real models, and the new ones do their work (tent rests, barrel
 ## keeps, anvil works).
 func debug_campkit() -> void:

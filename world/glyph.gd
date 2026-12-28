@@ -311,6 +311,10 @@ func _picture(item: String, info: Dictionary, c: Color) -> void:
 		"hatchet":
 			_ln([0.32, 0.9], [0.6, 0.2], wood, 0.09)
 			_poly([[0.5, 0.2], [0.82, 0.12], [0.86, 0.45], [0.56, 0.36]], steel)
+		"mallet":
+			_ln([0.3, 0.9], [0.56, 0.38], wood, 0.08)
+			_poly([[0.3, 0.32], [0.62, 0.12], [0.8, 0.4], [0.48, 0.6]], wood.lightened(0.15))
+			_ln([0.44, 0.23], [0.62, 0.51], steel, 0.05)
 		"ash_radio":
 			_box(0.2, 0.38, 0.6, 0.44, Color(0.42, 0.36, 0.28))
 			draw_circle(P(0.36, 0.6), 0.1 * _s, Color(0.2, 0.18, 0.16))
