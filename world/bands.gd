@@ -11,25 +11,30 @@ extends Node
 ## answer: pay the toll, show their standing (or bluff, without it), offer food, or fight. Saying nothing is
 ## taken as no. Paid or believed, the band lets them by for the day; fed, the band is owed and lets them by from
 ## then on; a fight, a bluff caught or a shot at them makes it hostile, and a hostile band never hails again.
-## Not yet in this step: the bands' own colours and looks (they wear the Hearthless's for now), their turns and
-## ends, campfire talk, letters on bodies, and the non-raider bands of the ledger.
+## Each band wears its colour (the ledger's: white rags at the arm, indigo head-cloths, gold leaf on the brow...; a drawn
+## band one no written band wears). From an hour before dusk it sits at a fire at its camp, and one who creeps near
+## without coming close enough to be hailed hears it talk (Road lines, 4). Its people say a word as they fall
+## (Road lines, 9), and now and then one carries a note (Road lines, 5). A band that is owed greets the one who fed
+## it, who may feed it again; a drawn band fed three times comes to the pilgrim's fire as settlers (the ledger, 5).
+## Not yet: the written bands' turns and ends, their own bodies (they are the Hearthless's, in their colours), and
+## the non-raider bands of the ledger.
 
 ## The written raider bands of the home lands (the road ledger, section 2). camp: where it is, from a town (dir and
 ## metres) or at a landmark of its land; route: "dawn" (the first three hours of the day), "day", or "never".
 const WRITTEN := {
-	"cold_pans": {"name": "The Cold Pans", "leader": "Garrow Pike", "land": "ash", "size": 6, "town": "cinderwick", "dir": Vector2(-1, 0), "dist": 600.0,
+	"cold_pans": {"colour": Color(0.9, 0.89, 0.84), "wear": "arm", "name": "The Cold Pans", "leader": "Garrow Pike", "land": "ash", "size": 6, "town": "cinderwick", "dir": Vector2(-1, 0), "dist": 600.0,
 		"route": "dawn", "toll": "salt", "meet": "Salt or blood. We'll take the salt."},
-	"ford_lot": {"name": "The Ford Lot", "leader": "Nan Okes", "land": "ash", "size": 5, "town": "hesk", "ford": true, "dir": Vector2(0, 1), "dist": 1000.0,
+	"ford_lot": {"colour": Color(0.2, 0.23, 0.52), "wear": "arm", "name": "The Ford Lot", "leader": "Nan Okes", "land": "ash", "size": 5, "town": "hesk", "ford": true, "dir": Vector2(0, 1), "dist": 1000.0,
 		"route": "day", "toll": "coin", "meet": "Half the Guild's toll. Fair, isn't it?"},
-	"sand_captains": {"name": "The Sand Captains", "leader": "Ruel Dask", "land": "dunes", "at": "camp", "size": 8, "route": "day", "toll": "salt",
+	"sand_captains": {"colour": Color(0.17, 0.2, 0.5), "wear": "head", "name": "The Sand Captains", "leader": "Ruel Dask", "land": "dunes", "at": "camp", "size": 8, "route": "day", "toll": "salt",
 		"meet": "Orla's road? Then you owe me a wagon."},
-	"seventh_gate": {"name": "The Seventh Gate", "leader": "Sergeant Brask", "land": "salt", "at": "vault", "size": 6, "route": "day", "toll": "coin",
+	"seventh_gate": {"colour": Color(0.48, 0.49, 0.5), "wear": "coat", "name": "The Seventh Gate", "leader": "Sergeant Brask", "land": "salt", "at": "vault", "size": 6, "route": "day", "toll": "coin",
 		"meet": "Wall-coat? No. Not any more. Who are you with?"},
-	"gilt_hands": {"name": "The Gilt-Hands", "leader": "Wenzel Kade", "land": "basalt", "at": "tower", "size": 6, "route": "day", "toll": "coin",
+	"gilt_hands": {"colour": Color(0.95, 0.76, 0.3), "wear": "brow", "name": "The Gilt-Hands", "leader": "Wenzel Kade", "land": "basalt", "at": "tower", "size": 6, "route": "day", "toll": "coin",
 		"meet": "Gold on the stones is anyone's. That's the law up here."},
-	"causeway_folk": {"name": "The Causeway Folk", "leader": "Grandfather Teague", "land": "marsh", "size": 5, "route": "never", "toll": "salt",
+	"causeway_folk": {"colour": Color(0.78, 0.62, 0.2), "wear": "arm", "name": "The Causeway Folk", "leader": "Grandfather Teague", "land": "marsh", "size": 5, "route": "never", "toll": "salt",
 		"meet": "Causeway's ours. Pay in eels or pay in salt."},
-	"gallows_widows": {"name": "The Widows of the Gallows Road", "leader": "Brenna Stook", "land": "", "size": 7, "town": "gallowmere", "dir": Vector2(0, -1), "dist": 400.0,
+	"gallows_widows": {"colour": Color(0.06, 0.06, 0.07), "wear": "ribbon", "name": "The Widows of the Gallows Road", "leader": "Brenna Stook", "land": "", "size": 7, "town": "gallowmere", "dir": Vector2(0, -1), "dist": 400.0,
 		"route": "dawn", "toll": "coin", "meet": "We're not after you. Unless you're Wall."},
 }
 ## The procedural fill (the road ledger, section 5): names, leaders and the raiders' hails.
@@ -37,6 +42,34 @@ const FIRST := ["The Salt", "The Ash", "The Hungry", "The Cold", "The Red", "The
 const SECOND := ["Hands", "Road", "Lot", "Pans", "Boys", "Widows", "Crew", "Dogs", "Wagon", "Kin"]
 const LEADERS := ["Arn", "Bett", "Cole", "Dana", "Eamon", "Fritha", "Gil", "Hana", "Isak", "Jem", "Kesh", "Lark", "Moll", "Ned", "Oona", "Piers", "Quin", "Roz", "Sten", "Tova"]
 const BYNAMES := ["Half-Ear", "the Tall", "Salt-Hand", "Two-Guns", "the Widow", "Slow", "the Preacher", "Bootless", "the Quiet", "Red"]
+## Colours no written band wears, for the drawn ones (the ledger, 5: "No drawn band uses a written band's colour")
+const FILL_COLOURS := [Color(0.62, 0.24, 0.12), Color(0.33, 0.42, 0.2), Color(0.2, 0.47, 0.46), Color(0.42, 0.22, 0.36), Color(0.55, 0.12, 0.12), Color(0.5, 0.38, 0.26)]
+const FILL_WEAR := ["arm", "head", "arm", "ribbon"]
+## One line of past, each drawn band its own (the ledger, 5); at their fire they say it last (Road lines, 4: "then
+## one of its own"), in their own mouths
+const PAST_SAID := ["We lost our pans in the collapse.", "Turned us out of the Crossing when the gates shut.", "We ran from a Hunger Night. Never went back.",
+	"Nobody fed us. Not for a long time.", "We were a caravan once.", "We buried everyone at the last camp.", "Our elder walked into the dark.",
+	"We were guards. Until the pay stopped."]
+## Overheard at a raiders' fire (Road lines, 4)
+const FIRE_TALK := ["Three nights on boiled boot. I'm done with boot.", "Saw a light on the hill. Someone lit a fire. Up there.",
+	"If the fires come back, what's left for us?", "My mother's in Cinderwick. She thinks I'm dead.", "Don't sleep with your back to the dark.",
+	"The Wardens hanged Col. Hanged him at the ford.", "We should go in. Ask for work. They'd hang us.", "Who took the first watch? Not me. Not again."]
+const TALK_R := 50.0       ## a pilgrim this near the fire (and farther than a hail) hears them talk
+const TALK_EVERY := 6.0
+## Notes on bodies (Road lines, 5): the written bands' own, each found once in a world; and those any may carry.
+## A note in quotes is read out; one without is only seen.
+const LETTER_OF := {"sand_captains": "\"The eleventh wagon. Marro's mark. Tell Orla.\"", "gallows_widows": "\"Davey is in the barracks. Second door. They feed him.\"",
+	"gilt_hands": "\"Gold from the face. It's ours. It was always ours.\""}
+const LETTERS := ["\"Back by dark. Don't eat the stew.\"", "\"Ma, I'm alive. Don't tell Da.\"", "\"Owed: two salt to Nan. One to Big Asa.\"",
+	"\"If you find this, I didn't make it home. Home is the Kiln.\"", "\"Meet at the gutted inn. Bring the boy.\"",
+	"A list of names with lines through all but one.", "A child's drawing of a cat, folded small.", "A letter that ends mid-word."]
+const NOTE_ODDS := 0.3     ## of a fallen one, that a note is on them (one a meeting at most)
+## The dying (Road lines, 9): said once, quietly
+const DYING := ["Tell my mother... no. Don't tell her.", "Should've paid. Should've... paid.", "Cold. It's cold out here."]
+const DYING_WALL := "Open the gate. Just open it."
+const DYING_ODDS := 0.5
+const SETTLE_FED := 3      ## a drawn band spared and fed this many times (on as many days) may come to the pilgrim's fire
+
 const HAILS := ["Salt or blood. Choose quick.", "That's far enough. What are you carrying?", "Road's ours today. Pay or go round.",
 	"Hands where I can see them. Now talk.", "We're hungry. You don't look hungry.", "Toll's a sack. Or that gun.",
 	"Easy. Nobody needs to bleed today.", "You're alone. That's brave. Or stupid."]
@@ -74,6 +107,10 @@ var hailing := {}      ## (host) id -> {by, t}: a hail waiting for its answer
 var _t := 0.0
 var _laid := false
 var answered := []     ## (testing aid) the answers settled: [id, answer, outcome]
+var talked := []       ## (testing aid) what was said at the fires
+var notes_left := []   ## (testing aid) the notes left on the fallen
+var _dead_seen := {}   ## (host) id -> the fallen already looked at
+var _noted := {}       ## (host) id -> whether this meeting has left a note
 
 
 func setup(world) -> WBands:
@@ -113,19 +150,25 @@ func lay() -> void:
 			var b := {"name": "%s %s" % [FIRST[rr.randi() % FIRST.size()], SECOND[rr.randi() % SECOND.size()]],
 				"leader": "%s %s" % [LEADERS[rr.randi() % LEADERS.size()], BYNAMES[rr.randi() % BYNAMES.size()]],
 				"land": land, "size": rr.randi_range(3, 5), "route": "day" if rr.randf() < 0.6 else "dawn",
-				"toll": "salt" if rr.randf() < 0.5 else "coin", "meet": HAILS[rr.randi() % HAILS.size()]}
+				"toll": "salt" if rr.randf() < 0.5 else "coin", "meet": HAILS[rr.randi() % HAILS.size()],
+				"colour": FILL_COLOURS[rr.randi() % FILL_COLOURS.size()], "wear": FILL_WEAR[rr.randi() % FILL_WEAR.size()], "past": rr.randi() % PAST_SAID.size()}
 			rows[id] = _row(id, b, camp, false)
 	for id in kept:
 		if rows.has(id):
-			for k in ["alive", "mood", "let_day", "met", "broken"]:
+			for k in KEPT:
 				if (kept[id] as Dictionary).has(k):
 					rows[id][k] = kept[id][k]
 
 
+## What of a row is kept with the world: how the band stands
+const KEPT := ["alive", "mood", "let_day", "met", "broken", "fed", "fed_day", "settle", "settled", "letter"]
+
+
 func _row(id: String, b: Dictionary, camp: Vector3, written: bool) -> Dictionary:
 	return {"id": id, "written": written, "name": b.name, "leader": b.leader, "land": b.land, "camp": camp, "road": _road_near(camp),
-		"route": b.route, "size": int(b.size), "meet": b.meet, "toll": b.toll, "alive": int(b.size), "mood": "wary", "let_day": -1,
-		"met": false, "broken": false}
+		"route": b.route, "size": int(b.size), "meet": b.meet, "toll": b.toll, "colour": b.colour, "wear": b.wear, "past": int(b.get("past", -1)),
+		"alive": int(b.size), "mood": "wary", "let_day": -1, "met": false, "broken": false, "fed": 0, "fed_day": -1, "settle": false,
+		"settled": false, "letter": false}
 
 
 ## Where a written band camps: from its town, at a ford if it keeps one, or at a landmark of its land.
@@ -202,6 +245,12 @@ func _road_near(camp: Vector3) -> Vector3:
 	return _clear(p) if p != camp else camp
 
 
+## From an hour before dusk until dawn, a band sits at the fire at its camp.
+func fire_hours() -> bool:
+	var h := float(w.clock)
+	return h >= float(w.weather.dusk()) - 1.0 or h < float(w.weather.dawn())
+
+
 ## Where a band is at this hour: on its road in its route's hours, else at its camp.
 func where(r: Dictionary) -> Vector3:
 	var h := float(w.clock)
@@ -219,13 +268,18 @@ func where(r: Dictionary) -> Vector3:
 # ---------------------------------------------------------------- the host, every second
 
 func _process(delta: float) -> void:
-	if not on() or w == null or not w.get("ready_world") or not Net.authority():
+	if not on() or w == null or not w.get("ready_world"):
 		return
 	_t -= delta
 	if _t > 0.0:
 		return
 	_t = 1.0
-	host_tick(1.0)
+	if not _laid:
+		lay()
+	if Net.authority():
+		host_tick(1.0)
+	if not Net.dedicated:
+		see_tick()
 
 
 func host_tick(dt: float) -> void:
@@ -234,8 +288,10 @@ func host_tick(dt: float) -> void:
 	var tg: Array = w.targets()
 	for id in rows:
 		var r: Dictionary = rows[id]
-		if r.broken:
+		if r.broken or r.settled:
 			continue
+		if r.settle and not built.has(id):
+			_settle_tick(id, r, dt)
 		var at := where(r)
 		var near := INF
 		var who: Node3D = null
@@ -246,7 +302,7 @@ func host_tick(dt: float) -> void:
 				who = t
 		if built.has(id):
 			_tend(id, r, near, who, dt)
-		elif near < BUILD and near > 40.0 and int(r.alive) > 0 and not w.night:
+		elif near < BUILD and near > 40.0 and int(r.alive) > 0:
 			_build(id, r, at)
 
 
@@ -256,8 +312,9 @@ func _build(id: String, r: Dictionary, at: Vector3) -> void:
 	rr.seed = hash([int(w.world_seed), id, int(w.day)])
 	var kinds: Array = WHearthless.roster(rr, int(r.alive))
 	var foes: Array = []
+	var by_fire: bool = at == r.camp and fire_hours()
 	for i in kinds.size():
-		var f = w._spawn_near(kinds[i], at, 1.0, 7.0, true)
+		var f = w._spawn_near(kinds[i], at, 2.6, 4.2, true) if by_fire else w._spawn_near(kinds[i], at, 1.0, 7.0, true)
 		if f == null:
 			continue
 		f.set_meta("band", hash(id))
@@ -273,6 +330,9 @@ func _build(id: String, r: Dictionary, at: Vector3) -> void:
 	for f in foes:
 		f.set_meta("band_n", foes.size())
 	built[id] = foes
+	_dead_seen[id] = {}
+	_noted[id] = false
+	w.shared("_w_band_dress", [foes.map(func(f): return int(f.net_id)), r.colour, str(r.wear)])
 
 
 func _centre(id: String, fallback: Vector3) -> Vector3:
@@ -286,6 +346,7 @@ func _centre(id: String, fallback: Vector3) -> Vector3:
 func _tend(id: String, r: Dictionary, near: float, who: Node3D, dt: float) -> void:
 	var foes: Array = built[id]
 	var alive: Array = foes.filter(func(f): return is_instance_valid(f) and f.is_alive())
+	_fallen(id, r, foes)
 	if alive.is_empty():
 		_gone(id, r, 0)
 		return
@@ -307,17 +368,81 @@ func _tend(id: String, r: Dictionary, near: float, who: Node3D, dt: float) -> vo
 		if float(hl.t) <= -2.0:   # (a little longer than the pilgrim's eight seconds, for the word to come back)
 			answer(id, int(hl.by), "silent")
 		return
+	if who != null and near > HAIL_R and near < TALK_R and where(r) == r.camp and fire_hours() and r.mood != "hostile":
+		_talk(id, r, dt)
+		return
 	if who == null or near > HAIL_R or let and int(r.get("told_day", -1)) == int(w.day):
 		return
 	var by: int = w.pid_of(who)
+	if r.mood == "owed":
+		# The one who fed them: let by, and asked if there is more
+		r["told_day"] = int(w.day)
+		hailing[id] = {"by": by, "t": ANSWER_SECS}
+		w.shared("_w_band_hail", [id, by, _leader_at(id), str(AFTER.owed[0]), str(r.name), str(r.leader), -1, _town_of(r)])
+		return
 	if let:
 		r["told_day"] = int(w.day)
-		var line: String = AFTER.owed[0] if r.mood == "owed" else "Paid's paid. Go on."
-		w.shared("_w_band_says", [id, _leader_at(id), line])
+		w.shared("_w_band_says", [id, _leader_at(id), "Paid's paid. Go on."])
 		return
 	r.met = true
 	hailing[id] = {"by": by, "t": ANSWER_SECS}
 	w.shared("_w_band_hail", [id, by, _leader_at(id), str(r.meet), str(r.name), str(r.leader), toll_of(r), _town_of(r)])
+
+
+## At their fire, with one listening from the dark: two or three of the raiders' lines, then (a drawn band) its own.
+## Once a night.
+func _talk(id: String, r: Dictionary, dt: float) -> void:
+	var night_of := int(w.day) - (1 if float(w.clock) < float(w.weather.dawn()) else 0)
+	if int(r.get("talk_night", -99)) != night_of:
+		r["talk_night"] = night_of
+		var rr := RandomNumberGenerator.new()
+		rr.seed = hash([int(w.world_seed), id, night_of])
+		var pool: Array = FIRE_TALK.duplicate()
+		var lines: Array = []
+		for n in 2 + rr.randi() % 2:
+			lines.append(pool.pop_at(rr.randi() % pool.size()))
+		if int(r.past) >= 0:
+			lines.append(PAST_SAID[int(r.past)])
+		r["talk"] = lines
+		r["talk_t"] = 1.0
+	var lines: Array = r.get("talk", [])
+	if lines.is_empty():
+		return
+	r["talk_t"] = float(r.get("talk_t", 0.0)) - dt
+	if float(r.talk_t) > 0.0:
+		return
+	r["talk_t"] = TALK_EVERY
+	var alive: Array = built[id].filter(func(f): return is_instance_valid(f) and f.is_alive())
+	if alive.is_empty():
+		return
+	var f: Node3D = alive[randi() % alive.size()]
+	talked.append(lines[0])
+	w.shared("_w_band_says", [id, f.global_position + Vector3(0, 2.1, 0), str(lines.pop_front())])
+
+
+## Those of a band who have fallen since the last look: a word from some as they go, and now and then a note on one.
+func _fallen(id: String, r: Dictionary, foes: Array) -> void:
+	var seen: Dictionary = _dead_seen.get(id, {})
+	for f in foes:
+		if not is_instance_valid(f) or f.is_alive() or seen.has(f.get_instance_id()):
+			continue
+		seen[f.get_instance_id()] = true
+		var at: Vector3 = f.global_position
+		if randf() < DYING_ODDS:
+			w.shared("_w_band_dying", [at + Vector3(0, 0.6, 0), DYING_WALL if id == "seventh_gate" and randf() < 0.5 else DYING[randi() % DYING.size()]])
+		var text := ""
+		var flag := ""
+		if LETTER_OF.has(id) and not r.letter:
+			r.letter = true
+			text = LETTER_OF[id]
+			flag = "bandnote_" + id
+		elif not _noted.get(id, false) and randf() < NOTE_ODDS:
+			text = LETTERS[randi() % LETTERS.size()]
+		if text != "":
+			_noted[id] = true
+			notes_left.append(text)
+			w.shared("_w_band_note", [at + Vector3(0.5, 0, 0.3), text, flag])
+	_dead_seen[id] = seen
 
 
 func _leader_at(id: String) -> Vector3:
@@ -346,6 +471,7 @@ func _gone(id: String, r: Dictionary, left: int) -> void:
 	r.alive = left
 	if left <= 0:
 		r.broken = true
+		w.shared("_w_flag", ["bandgone_" + id])
 		var town := _town_of(r)
 		w.shared("_w_news", ["band", town])
 		w.shared("_w_note", ["%s are broken. The road near %s is quieter." % [str(r.name), WPlaces.place_name(town)]])
@@ -360,6 +486,9 @@ func answer(id: String, by: int, said: String) -> void:
 	var r: Dictionary = rows[id]
 	hailing.erase(id)
 	var out := ""
+	if r.mood == "owed" and said != "food" and said != "fight":
+		answered.append([id, said, "pass"])
+		return   # (they let the one who fed them by, and ask nothing)
 	match said:
 		"pay":
 			r.let_day = int(w.day)
@@ -374,11 +503,18 @@ func answer(id: String, by: int, said: String) -> void:
 		"food":
 			r.mood = "owed"
 			out = "fed"
+			if int(r.fed_day) != int(w.day):
+				r.fed_day = int(w.day)
+				r.fed = int(r.fed) + 1
+				if not r.written and int(r.fed) >= SETTLE_FED:
+					r.settle = true
 		_:
 			out = "fight"
 	answered.append([id, said, out])
 	var lines: Array = AFTER[out]
 	var line: String = lines[randi() % lines.size()]
+	if out == "fed" and r.settle:
+		line = AFTER.fed[2]   # "We owe you now. We pay what we owe."
 	r["told_day"] = int(w.day)
 	if out in ["caught", "fight"]:
 		_turn_hostile(id, r, line, by)
@@ -400,7 +536,157 @@ func _turn_hostile(id: String, r: Dictionary, line: String, _by) -> void:
 				f._alarm(t.global_position, false)
 
 
+## (host) A drawn band fed three times comes to a fire of the fellowship's that has room (WSettlers.room_at): its
+## leader and one more, as settlers; the rest go their way. With no room yet, it waits, and the fellowship is told so once.
+func _settle_tick(id: String, r: Dictionary, dt: float) -> void:
+	r["settle_t"] = float(r.get("settle_t", 0.0)) - dt
+	if float(r.settle_t) > 0.0:
+		return
+	r["settle_t"] = 30.0
+	var fire := -1
+	var bd := INF
+	for pid in w.pieces.keys():
+		if w.settlers.room_at(pid):
+			var d: float = (w.pieces[pid].pos as Vector3).distance_to(r.camp)
+			if d < bd:
+				bd = d
+				fire = pid
+	if fire < 0:
+		if not r.get("told_room", false):
+			r["told_room"] = true
+			w.shared("_w_note", ["%s would come to your fire, if it had room for them." % str(r.name)])
+		return
+	var stp: int = w.settlers.step_at(fire)
+	var jobs: Array = WSettlers.JOBS.keys().filter(func(j): return int(WSettlers.JOBS[j].get("step", 0)) <= stp)
+	var names: Array = [str(r.leader).split(" ")[0]]
+	if int(r.alive) > 1:
+		names.append(WSettlers.NAMES[randi() % WSettlers.NAMES.size()])
+	var came: Array = []
+	for nm in names:
+		if not w.settlers.room_at(fire):
+			break
+		var job: String = jobs[randi() % jobs.size()]
+		var wl: Array = WSettlers.WANTS[job]
+		w.shared("_w_settler", [{"id": int(w.settlers._next) + came.size(), "fire": fire, "job": job, "name": nm, "seed": randi(), "want": wl[randi() % wl.size()]}])
+		came.append(nm)
+	r.settled = true
+	r.settle = false
+	w.shared("_w_flag", ["bandgone_" + id])
+	w.shared("_w_note", ["%s of %s came to your fire to stay. The rest have gone their way." % [" and ".join(came), str(r.name)]])
+
+
 # ---------------------------------------------------------------- what a pilgrim sees (every machine)
+
+var _fires := {}          ## band id -> its fire at camp, while one is near enough to see it
+var _dress_wait := {}     ## net id -> [colour, wear]: a band's people to dress when they are here
+
+## Every second, on every machine: the bands' fires at their camps from an hour before dusk, seen within reach; and
+## the band's colours on those built since the last look.
+func see_tick() -> void:
+	if w.player == null:
+		return
+	var me: Vector3 = w.player.global_position
+	var lit := fire_hours()
+	for id in rows:
+		var r: Dictionary = rows[id]
+		var show: bool = lit and not w.flags.has("bandgone_" + id) and me.distance_to(r.camp) < 260.0
+		if show and not _fires.has(id):
+			_fires[id] = _make_fire(r.camp)
+		elif not show and _fires.has(id):
+			if is_instance_valid(_fires[id]):
+				_fires[id].queue_free()
+			_fires.erase(id)
+	for nid in _dress_wait.keys():
+		var f = w.foes.get(int(nid))
+		if f != null and is_instance_valid(f):
+			dress(f, _dress_wait[nid][0], str(_dress_wait[nid][1]))
+			_dress_wait.erase(nid)
+
+
+func _make_fire(at: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.name = "BandFire"
+	w.add_child(n)
+	n.global_position = at
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.22, 0.15, 0.1)
+	for i in 4:
+		var lg := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.06
+		cm.bottom_radius = 0.07
+		cm.height = 0.8
+		lg.mesh = cm
+		lg.material_override = wood
+		lg.rotation = Vector3(PI * 0.5, i * PI * 0.25, 0)
+		lg.position.y = 0.08
+		n.add_child(lg)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.6, 0.3)
+	l.light_energy = 2.2
+	l.omni_range = 12.0
+	l.position.y = 0.6
+	n.add_child(l)
+	var e := WFire.make(0.5, true, true).with_light(l)
+	e.position.y = 0.05
+	n.add_child(e)
+	return n
+
+
+## (all) The band's people, in its colour: dressed now if they are here, or when they come.
+func on_dress(ids: Array, colour: Color, wear: String) -> void:
+	for nid in ids:
+		_dress_wait[int(nid)] = [colour, wear]
+	if not Net.dedicated:
+		see_tick()
+
+
+## A band's colour on one of its people: a rag at the arm, a cloth about the head, gold leaf on the brow, a ribbon,
+## or a coat's grey. Tied to the body's own bones where it has them.
+static func dress(f: Node3D, colour: Color, wear: String) -> void:
+	if f.has_meta("band_dressed"):
+		return
+	f.set_meta("band_dressed", wear)
+	var fb = f.get("_fb")
+	var sk: Skeleton3D = fb.skel if fb != null and fb.get("skel") != null else null
+	var m := StandardMaterial3D.new()
+	m.albedo_color = colour
+	m.roughness = 0.95 if wear != "brow" else 0.35
+	m.metallic = 0.0 if wear != "brow" else 0.6
+	var mi := MeshInstance3D.new()
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bone := ""
+	var cm := CylinderMesh.new()
+	match wear:
+		"arm", "ribbon":
+			cm.top_radius = 0.062
+			cm.bottom_radius = 0.066
+			cm.height = 0.07 if wear == "arm" else 0.03
+			bone = "armL"
+			mi.position = Vector3(0, -0.12, 0)
+		"head", "brow":
+			cm.top_radius = 0.118 if wear == "head" else 0.112
+			cm.bottom_radius = 0.122 if wear == "head" else 0.112
+			cm.height = 0.09 if wear == "head" else 0.022
+			bone = "head"
+			mi.position = Vector3(0, 0.08 if wear == "head" else 0.05, 0)
+		_:   # "coat": a grey cape over the shoulders, its crest cut off
+			cm.top_radius = 0.2
+			cm.bottom_radius = 0.24
+			cm.height = 0.32
+			bone = "chest"
+			mi.position = Vector3(0, -0.05, 0)
+	mi.mesh = cm
+	if sk != null and sk.find_bone(bone) >= 0:
+		var at := BoneAttachment3D.new()
+		at.bone_name = bone
+		sk.add_child(at)
+		at.add_child(mi)
+	else:
+		# (a body without those bones: about where they would be)
+		mi.position += {"armL": Vector3(-0.22, 1.22, 0), "head": Vector3(0, 1.62, 0), "chest": Vector3(0, 1.3, 0)}[bone]
+		f.add_child(mi)
 
 var _ui: WHail
 
@@ -417,7 +703,7 @@ func on_hail(id: String, by: int, at: Vector3, line: String, band_name: String, 
 		_ui.queue_free()
 	_ui_toll = toll
 	_ui = WHail.new()
-	_ui.setup(self, id, line, "%s, of %s" % [leader, band_name], choices(toll, town))
+	_ui.setup(self, id, line, "%s, of %s" % [leader, band_name], choices(toll, town) if toll >= 0 else owed_choices())
 	w.hud.root.add_child(_ui)
 
 
@@ -455,6 +741,11 @@ func choices(toll: int, town: String) -> Array:
 	out.append(["food", "\"%s\" (some food)" % SAY.food, "" if food.size() >= 1 else "No food in your pack."])
 	out.append(["fight", "\"%s\"" % SAY.fight, ""])
 	return out
+
+
+## What the one who fed a band can say when it greets them: feed it again, or walk on.
+func owed_choices() -> Array:
+	return [["food", "\"%s\" (some food)" % SAY.food, "" if food_in_pack().size() >= 1 else "No food in your pack."], ["pass", "Walk on.", ""]]
 
 
 ## The salt this band asks: so much for each of them still standing, half again for one that asks a coin toll.
@@ -502,7 +793,11 @@ func to_data() -> Dictionary:
 		var alive := int(r.alive)
 		if built.has(id):
 			alive = (built[id] as Array).filter(func(f): return is_instance_valid(f) and f.is_alive()).size()
-		out[id] = {"alive": alive, "mood": r.mood, "let_day": r.let_day, "met": r.met, "broken": r.broken}
+		var e := {"alive": alive}
+		for k in KEPT:
+			if k != "alive":
+				e[k] = r.get(k)
+		out[id] = e
 	return out
 
 
@@ -516,4 +811,6 @@ func from_data(d) -> void:
 		var e = d[id]
 		if e is Dictionary:
 			rows[str(id)] = {"alive": int(e.get("alive", 0)), "mood": str(e.get("mood", "wary")) if str(e.get("mood", "wary")) in ["wary", "owed", "hostile"] else "wary",
-				"let_day": int(e.get("let_day", -1)), "met": bool(e.get("met", false)), "broken": bool(e.get("broken", false))}
+				"let_day": int(e.get("let_day", -1)), "met": bool(e.get("met", false)), "broken": bool(e.get("broken", false)),
+				"fed": int(e.get("fed", 0)), "fed_day": int(e.get("fed_day", -1)), "settle": bool(e.get("settle", false)),
+				"settled": bool(e.get("settled", false)), "letter": bool(e.get("letter", false))}

@@ -27452,8 +27452,11 @@ func debug_bands() -> void:
 	var outcomes := []
 	var said := {}
 	# Four bands met in turn: paid, fed, defied, and one given no answer
-	var ids: Array = bands.rows.keys().filter(func(i): return int(bands.rows[i].alive) > 0).slice(0, 4)
+	var wr: Array = bands.rows.keys().filter(func(i): return bands.rows[i].written and int(bands.rows[i].alive) > 0)
+	var dr: Array = bands.rows.keys().filter(func(i): return not bands.rows[i].written)
+	var ids: Array = [wr[0], dr[0], wr[1], wr[2]]   # (the one fed is a drawn band, which may come to settle)
 	var built_ok := true
+	var dressed := true
 	var fought := false
 	var broken := false
 	var held := true
@@ -27469,12 +27472,14 @@ func debug_bands() -> void:
 		built_ok = built_ok and bands.built.has(id) and (bands.built[id] as Array).size() > 0
 		if not bands.built.has(id):
 			continue
+		bands.see_tick()
+		dressed = dressed and (bands.built[id] as Array).all(func(f): return not is_instance_valid(f) or str(f.get_meta("band_dressed", "")) == str(r.wear))
 		var c: Vector3 = bands._centre(id, at)
 		player.global_position = c + Vector3(14, 0, 0)
 		player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
 		for i in 30:
 			await get_tree().physics_frame
-		held = held and (bands.built[id] as Array).all(func(f): return f.has_meta("parley") and f.mind == "calm")
+		held = held and (bands.built[id] as Array).all(func(f): return not is_instance_valid(f) or (f.has_meta("parley") and f.mind == "calm"))
 		bands.host_tick(1.0)
 		await get_tree().process_frame
 		asked = asked and bands.hailing.has(id) and is_instance_valid(bands._ui) and bands._ui.choices.size() == 4
@@ -27491,7 +27496,7 @@ func debug_bands() -> void:
 		outcomes.append(bands.answered.back()[2] if not bands.answered.is_empty() else "none")
 		if key == "fight":
 			# The defiant band put down: broken, and the town has the news
-			fought = str(r.mood) == "hostile" and (bands.built[id] as Array).all(func(f): return not f.has_meta("parley"))
+			fought = str(r.mood) == "hostile" and (bands.built[id] as Array).all(func(f): return not is_instance_valid(f) or not f.has_meta("parley"))
 			for f in bands.built[id]:
 				if is_instance_valid(f) and f.is_alive():
 					f.die(true)
@@ -27500,6 +27505,68 @@ func debug_bands() -> void:
 	var paid: bool = said.has("pay") and said.pay[1] and int(said.pay[2]) > 0
 	var fed: bool = said.has("food") and said.food[0] == "owed"
 	var silent: bool = said.has("silent") and said.silent[0] == "hostile"
+	# The fed band, on the days after: it greets the one who fed it, and is fed again; on the third it would settle
+	var owed_hail := true
+	var fr: Dictionary = bands.rows[ids[1]]
+	var d0 := day
+	for k in 2:
+		day = d0 + 1 + k
+		var c2: Vector3 = bands._centre(ids[1], bands.where(fr)) if bands.built.has(ids[1]) else bands.where(fr)
+		player.global_position = c2 + Vector3(14, 0, 0)
+		player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+		if not bands.built.has(ids[1]):
+			player.global_position = c2 + Vector3(90, 0, 0)
+			bands.host_tick(1.0)
+			c2 = bands._centre(ids[1], c2)
+			player.global_position = c2 + Vector3(14, 0, 0)
+		await get_tree().physics_frame
+		bands.host_tick(1.0)
+		await get_tree().process_frame
+		owed_hail = owed_hail and bands.hailing.has(ids[1]) and is_instance_valid(bands._ui) and bands._ui.choices.size() == 2
+		if is_instance_valid(bands._ui):
+			bands._ui.pick(0)
+		await get_tree().process_frame
+	var thrice: bool = int(fr.fed) == 3 and bool(fr.settle) and fr.mood == "owed"
+	day = d0
+	# At their fire after dusk: one who keeps out of hail hears them talk, and sees the fire
+	var tr: Dictionary = bands.rows[wr[3]]
+	clock = weather.dusk() + 0.5
+	night = true
+	player.global_position = tr.camp + Vector3(90, 0, 0)
+	player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+	bands.see_tick()
+	var fire_lit: bool = bands._fires.has(wr[3])
+	bands.host_tick(1.0)
+	var at_fire: bool = bands.built.has(wr[3]) and (bands.built[wr[3]] as Array).all(func(f): return not is_instance_valid(f) or (f.global_position as Vector3).distance_to(tr.camp) < 6.0)
+	player.global_position = tr.camp + Vector3(36, 0, 0)
+	player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+	await get_tree().physics_frame
+	bands.talked.clear()
+	for i in 6:
+		bands.host_tick(6.0)
+	var talk: bool = bands.talked.size() >= 2 and bands.talked.all(func(l): return l in WBands.FIRE_TALK or l in WBands.PAST_SAID) and not bands.hailing.has(wr[3])
+	# The fallen: a written band's letter on the first of them, found once
+	var lr: Dictionary = bands.rows[wr[3]]
+	var letter_ok := true
+	if WBands.LETTER_OF.has(wr[3]):
+		for f in bands.built[wr[3]]:
+			if is_instance_valid(f) and f.is_alive():
+				f.die(true)
+		bands.host_tick(1.0)
+		letter_ok = bands.notes_left.has(WBands.LETTER_OF[wr[3]]) and lr.letter
+	else:
+		var gid := "gilt_hands"
+		var gr: Dictionary = bands.rows.get(gid, {})
+		if not gr.is_empty():
+			bands._build(gid, gr, gr.camp)
+			for f in bands.built[gid]:
+				if is_instance_valid(f):
+					f.die(true)
+			bands._tend(gid, gr, 10.0, player, 1.0)
+			letter_ok = bands.notes_left.has(WBands.LETTER_OF[gid]) and gr.letter
+	var paper: bool = get_children().any(func(n): return n is Area3D and str(n.get_meta("prompt", "")) == "Read the note")
+	night = false
+	clock = 12.0
 	# Gone again when all have left, its numbers kept
 	player.global_position = bands.rows[ids[0]].camp + Vector3(900, 0, 0)
 	bands.host_tick(1.0)
@@ -27508,7 +27575,7 @@ func debug_bands() -> void:
 	var saved: Dictionary = bands.to_data()
 	bands.from_data(saved)
 	bands.lay()
-	var kept: bool = bands.rows[ids[1]].mood == "owed" and bands.rows[ids[2]].broken and int(bands.rows[ids[0]].let_day) == day
+	var kept: bool = bands.rows[ids[1]].mood == "owed" and bands.rows[ids[2]].broken and int(bands.rows[ids[0]].let_day) == day and int(bands.rows[ids[1]].fed) == 3
 	var older := WBands.new().setup(self)
 	older.from_data(null)
 	add_child(older)
@@ -27519,6 +27586,7 @@ func debug_bands() -> void:
 	print("BANDS off=%s written=%d drawn=%d clear=%s hours=%s" % [off, written, drawn.size(), clear, hours])
 	print("BANDS built=%s held=%s asked=%s outcomes=%s" % [built_ok, held, asked, ",".join(outcomes)])
 	print("BANDS paid=%s fed=%s fought=%s silent=%s broken=%s left=%s kept=%s fresh=%s" % [paid, fed, fought, silent, broken, left, kept, fresh])
+	print("BANDS dressed=%s owed=%s thrice=%s fire=%s at_fire=%s talk=%s letter=%s paper=%s" % [dressed, owed_hail, thrice, fire_lit, at_fire, talk, letter_ok, paper])
 	get_tree().quit()
 
 

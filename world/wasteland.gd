@@ -12873,6 +12873,50 @@ func _w_band_says(_id: String, at: Vector3, line: String) -> void:
 	hud.notify("\"%s\"" % line)
 
 
+## A road band's people, in its colour (WBands.dress), by their net ids.
+func _w_band_dress(ids: Array, colour: Color, wear: String) -> void:
+	bands.on_dress(ids, colour, wear)
+
+
+## One of a road band says a word as they fall: quietly, from where they lie.
+func _w_band_dying(at: Vector3, line: String) -> void:
+	if Net.dedicated or player == null or player.global_position.distance_to(at) > 40.0:
+		return
+	var best: Node3D = null
+	var bd := 3.0
+	for e in enemies:
+		if is_instance_valid(e) and e.has_method("_say_line") and (e.global_position as Vector3).distance_to(at) < bd:
+			bd = (e.global_position as Vector3).distance_to(at)
+			best = e
+	if best:
+		best._say_line(best.wound_voice(), line)
+	hud.notify("\"%s\"" % line)
+
+
+## A note on one of a road band who fell (Road lines, 5): a folded paper on the ground, read by whoever picks it up.
+## A written band's letter is marked found (flag), for what it opens later.
+func _w_band_note(at: Vector3, text: String, flag: String) -> void:
+	if Net.dedicated:
+		return
+	var y := terrain.height_at(at.x, at.z) if terrain else at.y
+	var paper := MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.18, 0.01, 0.13)
+	paper.mesh = pm
+	paper.material_override = mat(Color(0.86, 0.8, 0.66), 1.0, 0.0)
+	paper.position = Vector3(at.x, y + 0.03, at.z)
+	paper.rotation.y = randf() * TAU
+	add_child(paper)
+	var a := interact_area(Vector3(at.x, y + 0.5, at.z), 1.1, "Read the note", func(): pass, 0.0, false)
+	personal_interactable(a, "Read the note", func():
+		sfx("carve", -10)
+		hud.say(text, 9.0)
+		if flag != "" and not flags.has(flag):
+			shared("_w_flag", [flag])
+		paper.queue_free()
+		a.queue_free())
+
+
 ## A pilgrim answers a road band's hail (what they gave has already left their pack); the host settles it.
 func _rq_band_answer(id: String, by: int, key: String) -> void:
 	if Net.authority() and bands:
