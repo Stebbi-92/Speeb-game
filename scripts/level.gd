@@ -2760,14 +2760,15 @@ const FOE_GUNS := {"shotgun": ["shotgun", 0.95], "sniper": ["sniper", 1.0], "lmg
 
 ## A foe fires: as loud as its round, and it rings the ears near it as a pilgrim's gun would. Foes act on the host
 ## alone, so the host tells the others, and each hears it (and minds their own ears) where they stand.
-func foe_shot(g: String, from: Vector3, tell := true) -> void:
+## aim (0.50.1): the line the round really flies along (LesserSpeeb._shoot_at), so its crack is where it passes
+## the listener; without one (an old caller) it goes by a step or two off.
+func foe_shot(g: String, from: Vector3, tell := true, aim := Vector3.ZERO) -> void:
 	if not FOE_GUNS.has(g):
 		return
 	if Game.sim_shots and GunSim.GUNS.has(g):
-		# a foe fires at the pilgrim: the round goes by a step or two off, close enough to crack
 		var cam := get_viewport().get_camera_3d()
-		var dir := Vector3.ZERO
-		if cam:
+		var dir := aim.normalized()
+		if cam and dir == Vector3.ZERO:
 			var to := cam.global_position - from
 			var side := to.cross(Vector3.UP).normalized()
 			if side == Vector3.ZERO:
@@ -2780,7 +2781,7 @@ func foe_shot(g: String, from: Vector3, tell := true) -> void:
 		sfx(FOE_GUNS[g][0], Arms.shot_db(g) + Arms.FOE_DB, from, FOE_GUNS[g][1])
 		WEars.shot(self, g, false, from)
 	if tell:
-		Net.fx("foegun:" + g, from, Vector3.ZERO)
+		Net.fx("foegun:" + g, from, aim)
 
 
 ## Someone else's shot with the code-made sounds (Game.sim_shots): heard where the listener is, as loud as the
@@ -3051,7 +3052,7 @@ static func _led(s: AudioStream) -> AudioStream:
 func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 	var av = avatars.get(id)
 	if kind.begins_with("foegun:"):
-		foe_shot(kind.substr(7), a, false)
+		foe_shot(kind.substr(7), a, false, b)
 		return
 	if kind.begins_with("gun:"):
 		# Another pilgrim's shot: its sound, its flash, and where it struck

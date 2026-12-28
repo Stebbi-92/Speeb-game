@@ -27404,3 +27404,49 @@ func _ahead_snap(i: int) -> void:
 	get_viewport().get_texture().get_image().save_png("user://ahead_%d.png" % i)
 	RenderingServer.render_loop_enabled = false
 	print("AHEAD snap %d" % i)
+
+
+## Testing aid (0.50.1): a gunman's round flies as its calibre does (Calibres: the carbine's 850 m/s, not the old
+## 40 m/s streak), so from 25 m it lands in a few steps and harms; its crack comes off its own line past the ear,
+## and a round that meets the ground is heard striking it.
+func debug_foeround() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var gm := _spawn_one("unlit_gun", player.global_position, 25.0, 26.0, true)
+	if gm == null:
+		print("FOEROUND no gunman")
+		get_tree().quit()
+		return
+	await get_tree().create_timer(0.5).timeout
+	var hp0: float = player.health
+	var t0 := Time.get_ticks_msec()
+	var dd: float = gm.global_position.distance_to(player.global_position)
+	gm._shoot_at(player, dd)
+	var bolts := get_children().filter(func(n): return n is LesserSpeeb.Bolt)
+	var v0: float = bolts[-1].velocity.length() if not bolts.is_empty() else 0.0
+	var hit_ms := -1
+	var cracked := false
+	for k in 40:
+		await get_tree().physics_frame
+		if player.health < hp0 and hit_ms < 0:
+			hit_ms = Time.get_ticks_msec() - t0
+		for n in get_children():
+			if n is AudioStreamPlayer3D and n.stream and (n.stream.resource_path + n.stream.resource_name).contains("gs_crack"):
+				cracked = true
+	# One into the ground at the gunman's feet: it stops there, and is heard
+	var down := LesserSpeeb.Bolt.new()
+	down.level = self
+	down.look = "round"
+	down.gun = "carbine"
+	down.velocity = Vector3.DOWN * LesserSpeeb.round_speed("carbine", 40.0)
+	add_child(down)
+	down.global_position = gm.global_position + Vector3(0, 1.5, 0)
+	var gone_steps := -1
+	for k in 10:
+		await get_tree().physics_frame
+		if not is_instance_valid(down):
+			gone_steps = k
+			break
+	print("FOEROUND d=%.0f v0=%.0f fast=%s hit=%s hurt=%s cracked=%s ground=%s" % [dd, v0, v0 > 300.0, hit_ms >= 0 and hit_ms < 300,
+		player.health < hp0, cracked, gone_steps >= 0 and gone_steps < 4])
+	get_tree().quit()

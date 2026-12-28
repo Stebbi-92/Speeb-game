@@ -5191,8 +5191,7 @@ class Bolt extends Area3D:
 			add_child(rm)
 			if velocity.length() > 0.1:
 				look_at_from_position(position, position + velocity, Vector3.UP if absf(velocity.normalized().y) < 0.99 else Vector3.RIGHT)
-			body_entered.connect(_hit)
-			return
+			return   # (no Area hits: _fly sweeps a ray along each step)
 		if look == "arrow":
 			# A Hearthless arrow: a thin shaft, grey feathers at its end, falling as it flies
 			var ash := MeshInstance3D.new()
@@ -5295,6 +5294,9 @@ class Bolt extends Area3D:
 			_has_light = false
 
 	func _physics_process(delta: float) -> void:
+		if look == "round":
+			_fly(delta * level.enemy_time)
+			return
 		if look == "bile":
 			velocity.y -= BILE_FALL * delta * level.enemy_time
 		elif look == "spear" or look == "arrow":
@@ -5306,9 +5308,47 @@ class Bolt extends Area3D:
 		if life <= 0.0:
 			queue_free()
 
+	## (0.50.1) A gunman's round flies as a pilgrim's does (Calibres: its own speed, drag and drop), swept along
+	## each step so a fast one cannot pass through what it meets; it strikes what it lands in with its sound
+	## (Level.sim_hit), and harms by the energy it still has.
+	func _fly(dt: float) -> void:
+		var was := velocity
+		if Calibres.has(gun):
+			velocity = Calibres.step(gun, velocity, dt)
+		var step := (was + velocity) * 0.5 * dt
+		var from := global_position
+		var q := PhysicsRayQueryParameters3D.create(from, from + step, 1)
+		var r := get_world_3d().direct_space_state.intersect_ray(q)
+		if not r.is_empty():
+			global_position = r.position
+			if r.collider is Player:
+				_hit(r.collider)
+				return
+			if Game.sim_shots and level.has_method("sim_hit"):
+				level.sim_hit(Calibres.mat_of(r.collider), gun, velocity.length(), r.position)
+			if level.has_method("puff"):
+				level.puff(r.position, r.normal)
+			_spent = true
+			queue_free()
+			return
+		global_position = from + step
+		if velocity.length() > 0.1:
+			look_at(global_position + velocity, Vector3.UP if absf(velocity.normalized().y) < 0.99 else Vector3.RIGHT)
+		life -= dt
+		if life <= 0.0 or velocity.length() < 40.0:
+			queue_free()
+
+	var _spent := false
+
 	func _hit(b: Node) -> void:
+		if _spent:
+			return
+		_spent = true
+		if look == "round" and Calibres.has(gun):
+			damage *= clampf(Calibres.energy_k(gun, velocity.length()), 0.2, 1.0)
 		# A pilgrim stepping aside as it comes lets it fly past, however far it was fired from
 		if b is Player and (b as Player).dodge_t > 0.0:
+			_spent = false
 			return
 		if b is Player and not level.sheltered(b.global_position):
 			level.round_gun = gun
@@ -6073,14 +6113,20 @@ func _gun_tick(delta: float, p: Node3D, dist: float) -> void:
 			level.shared("_w_glint", [net_id])
 
 
+## How fast a foe's round leaves its gun (0.50.1): its calibre's own speed (Calibres), as a pilgrim's would; `old`
+## for a gun the calibres do not know.
+static func round_speed(g: String, old: float) -> float:
+	return Calibres.speed(g, []) if Calibres.has(g) else old
+
+
 func _shoot_at(p: Node3D, dist: float) -> void:
 	var from: Vector3 = _fb.muzzle.global_position if _fb and _fb.muzzle else global_position + Vector3(0, 0.6, 0)
 	var at := p.global_position + Vector3(0, 1.2 - _low(p), 0)
 	var moving := 0.0
 	if p is CharacterBody3D:
 		moving = Vector2(p.velocity.x, p.velocity.z).length()
-	# A real round, seen in flight: it goes where the gunman aimed, so moving, or stepping aside as it
-	# comes, is how it is beaten. A marksman's flies faster and truer.
+	# A real round: it goes where the gunman aimed, at its calibre's speed (round_speed), so being hard to aim at,
+	# or stepping aside as it fires, is how it is beaten. A marksman's flies truer.
 	var aimed := float(spec.get("aimed", 1.0))
 	var spread := (0.25 + dist * 0.006) * aimed * (1.0 + 2.0 * float(_carry[2]) + float(_carry[3]))   # a hurt arm shakes
 	at += Vector3(randf_range(-spread, spread), randf_range(-spread * 0.6, spread * 0.6), randf_range(-spread, spread))
@@ -6092,8 +6138,8 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 	var pellets := int(spec.get("pellets", 1))
 	if pellets > 1:
 		# A shotgun: a spray of shot, hard close up and thin far off
-		level.foe_shot(str(spec.get("gun", "shotgun")), from)
 		var aim_at := p.global_position + Vector3(0, 1.1 - _low(p), 0)
+		level.foe_shot(str(spec.get("gun", "shotgun")), from, true, (aim_at - from).normalized())
 		for i in pellets:
 			var sp := aim_at + Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)) * (0.15 + dist * 0.06)
 			var pb := Bolt.new()
@@ -6102,7 +6148,7 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 			pb.gun = str(spec.get("gun", "shotgun"))
 			pb.damage = float(spec.bite)
 			pb.life = 0.9
-			pb.velocity = (sp - from).normalized() * 55.0
+			pb.velocity = (sp - from).normalized() * round_speed(pb.gun, 55.0)
 			level.add_child(pb)
 			pb.global_position = from
 			if Net.online:
@@ -6110,8 +6156,8 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 		return
 	# A marksman's heavy single round, or a gunman's rifle
 	var marks := aimed < 0.8
-	level.foe_shot(str(spec.get("gun", "sniper" if marks else "lmg")), from)
-	var speed := 40.0 / clampf(aimed, 0.5, 1.2)
+	level.foe_shot(str(spec.get("gun", "sniper" if marks else "lmg")), from, true, (at - from).normalized())
+	var speed := round_speed(str(spec.get("gun", "sniper" if marks else "lmg")), 40.0 / clampf(aimed, 0.5, 1.2))
 	var b := Bolt.new()
 	b.level = level
 	b.look = "round"
