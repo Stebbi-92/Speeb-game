@@ -465,6 +465,17 @@ class App:
             return self.act("settings", {"steps": w.get("steps"), "cfg": w.get("cfg"), "hifi": bool(w.get("hifi"))})
         elif what == "pack":
             r.pack(int(d["stage"]))
+        elif what == "pack-focus":   # a "record these first" group, packed on its own for a release
+            k = d.get("focus", "")
+            if k not in rv.FOCUS:
+                return {"error": f"unknown group {k}"}
+            r.focus = k
+            try:
+                z = r.pack(r.stage_now())
+            finally:
+                r.focus = ""
+            self._r = None
+            return {"error": "", "note": f"Packed: {z.name} in the upload folder."}
         elif what == "uploaded":
             st = int(d["stage"])
             if not r.state.get(f"packed_{st}"):
