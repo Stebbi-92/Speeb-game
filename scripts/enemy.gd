@@ -3025,6 +3025,9 @@ func _wounds_tick(delta: float) -> bool:
 		_carry_wounds()
 	if body.reel > 0.0 and not body.faint:
 		_stagger = maxf(_stagger, 0.25)   # it clutches at its throat, or doubles over, and does nothing else
+		_clutch(WoundPose.THROAT if body.bleeds_from("neck") else WoundPose.BELLY)
+	elif _care_pose >= WoundPose.THROAT:
+		_clutch(0)
 	_leak(delta, body.rate(), body.tone, _fainted)
 	_speak_wounds(delta, _carry, body.rate())
 	_wound_sounds().tick(delta, _carry + [_fainted, body.rate(), body.tone], _speak_t > 5.0)
@@ -3055,7 +3058,7 @@ func _wounds_tick(delta: float) -> bool:
 				_care._drop(self)
 			FoeCare.loss(self)
 		else:
-			_stagger = maxf(_stagger, 1.2)
+			_stagger = maxf(_stagger, 1.9 if human() else 1.2)
 	return down
 
 
@@ -3066,18 +3069,24 @@ var _care_pose := 0          ## what it is doing for a wound, as the others are 
 var _lay_at := Vector3.INF
 var _still_t := 0.0
 
-func _form() -> SculptForm:
+func _drawn_form() -> SculptForm:
 	return _sculpt if _sculpt else (_fb.form if _fb else null)
+
+
+## Its hands go to the wound by themselves (not while it is about something else for it).
+func _clutch(what: int) -> void:
+	if _care_pose == 0 or _care_pose >= WoundPose.THROAT:
+		care_pose(what)
 
 
 func care_pose(what: int) -> void:
 	if what == _care_pose:
 		return
 	_care_pose = what
-	var f := _form()
+	var f := _drawn_form()
 	if f:
 		f.care = what
-	if what != 0 and level and not Net.dedicated:
+	if what != 0 and what <= WoundPose.DRAG and level and not Net.dedicated:
 		level.sfx({WoundPose.DRAG: "cloth", WoundPose.PRESS: "wound_seal", WoundPose.TEND: "wound_bind"}.get(what, "wound_strap"), -8, global_position)
 
 
@@ -3134,6 +3143,21 @@ func treated(by: int) -> void:
 func bound() -> void:
 	body.save()
 	_down_t = 0.0
+	disarm(true)
+	if _limp and is_instance_valid(_limp):
+		var h: Vector3 = _limp.hips_at()   # (he gets up where he lies, not where he was held)
+		haul_to(h)
+		_lay_at = global_position
+
+
+## His gun or his blade is out of his hands for good (as the others are told, with his wounds).
+var _disarmed := false
+
+func disarm(on: bool) -> void:
+	_disarmed = on
+	var f := _drawn_form()
+	if f:
+		f.disarmed = on
 
 
 ## It wants no more of this: nothing drawn, nothing aimed.
@@ -4169,7 +4193,7 @@ func faint_pose(on: bool) -> void:
 		if f:
 			f.limp = false
 			f.posed = 0   # (posed at once, seen or not: it gets up into how it is now, not how it stood)
-		l.rise(1.0)
+		l.rise(1.7 if f and f._d.legs.size() == 2 else 1.0)
 
 
 ## How it carries its wounds, each 0..1. leg: a limp, at 1 the leg dragged. back: its legs gone, it hauls itself on
@@ -4459,7 +4483,7 @@ func net_state() -> Array:
 func _tell_wounds() -> Array:
 	if body == null or boss != "" or not (body.wounded() or _care_pose != 0):
 		return []
-	return _carry + [(2 if can_be_bound() else 1) if _fainted else 0, snappedf(body.rate(), 0.0005), body.tone, _care_pose]
+	return _carry + [(2 if can_be_bound() else 1) if _fainted else 0, snappedf(body.rate(), 0.0005), body.tone, _care_pose, _disarmed]
 
 
 func net_apply(st: Array) -> void:
@@ -4472,6 +4496,8 @@ func net_apply(st: Array) -> void:
 			_wound_sounds().told(was, _told)
 			care_pose(int(_told[7]) if _told.size() > 7 else 0)
 			_ask_help(int(c[4]) == 2)
+			if _told.size() > 8 and bool(_told[8]) != _disarmed:
+				disarm(bool(_told[8]))
 			if bool(c[4]) != _fainted:
 				faint_pose(bool(c[4]))
 	var to: Vector3 = st[3]
@@ -5502,7 +5528,7 @@ func _think(delta: float, p: Node3D, fd: float, speed: float):
 	if has_meta("raid") or not Game.wasteland or boss != "":
 		mind = "hunt"
 		return null
-	if human() and body and (mind == "hunt" or mind == "flee"):
+	if human() and body:   # (whatever is on its mind: a lull is when the pilgrim is out of sight)
 		var c = FoeCare.of(self).think(self, delta, p, fd, speed)
 		if c != null:
 			return c

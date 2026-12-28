@@ -688,7 +688,7 @@ Stefan approved these rules on 26 December. The numbers are starting points to t
 
 ### Under fire: people and their wounded
 
-Approved by Stefan on 28 December. For the living people among the foes, never for forms, and never in a raid.
+Asked for by Stefan on 28 December; the numbers are to be tuned in play. For the living people among the foes, never for forms, and never in a raid.
 
 - **People feel all of it.** Lost blood, failing breath or a ruined arm or leg makes the Unlit and the Hearthless fall back, keep to cover or run, as a torn body does. Forms do not care.
 - **The order is that of real care under fire:** fight back first, then get to cover, then treat yourself. The one thing done under fire is a strap round an arm or a leg that is bleeding out. All else waits for a lull.

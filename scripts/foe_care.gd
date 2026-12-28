@@ -90,6 +90,7 @@ func struck(foe) -> void:
 func _drop(foe) -> void:
 	if is_instance_valid(cas) and cas.has_meta("helper") and cas.get_meta("helper") == foe:
 		cas.remove_meta("helper")
+		foe.remove_collision_exception_with(cas)
 	cas = null
 	if _at_it.get(_key(foe)) == foe:
 		_at_it.erase(_key(foe))
@@ -202,6 +203,7 @@ func _find(foe, p: Node3D, fd: float) -> bool:
 		return false
 	cas = best
 	cas.set_meta("helper", foe)
+	foe.add_collision_exception_with(cas)   # (he bends over him; they do not shove each other apart)
 	_at_it[_key(foe)] = foe
 	_begin(foe, "go")
 	return true
@@ -250,8 +252,8 @@ func _help(foe, delta: float, p: Node3D, speed: float):
 			way = FoeTactics.of(foe).go_round(foe, way.normalized() * HAUL, delta)
 			_turn_to(foe, to, delta)
 			# the man comes after, by his collar
-			if to.length() > 0.75:
-				var at: Vector3 = foe.global_position + to.normalized() * 0.75
+			if to.length() > 0.55:
+				var at: Vector3 = foe.global_position + to.normalized() * 0.55
 				cas.haul_to(Vector3(at.x, foe.global_position.y, at.z))
 			return way
 		"bind":

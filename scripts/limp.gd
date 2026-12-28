@@ -90,6 +90,8 @@ var _wall_n := Vector3.ZERO         # a wall before it: it leans there and slide
 var _wall_d := 0.0
 var _rise := -1.0
 var _rise_s := 1.0
+var _kneels := false
+var _by := 1.0                      # by what share of its rise its bones are where its form has them
 var _from: Array = []
 
 
@@ -876,6 +878,11 @@ func _follow() -> void:
 	form._follow_hits()
 
 
+## Where its hips lie, in the world.
+func hips_at() -> Vector3:
+	return _P[0]
+
+
 ## Where its head is, in the world.
 func head_at() -> Vector3:
 	return _pos[_head] if _head >= 0 else _pos[0]
@@ -932,6 +939,13 @@ func rise(secs := 1.0) -> void:
 		_from.append([sk.get_bone_pose_position(b), sk.get_bone_pose_rotation(b)])
 	_rise = 0.0
 	_rise_s = maxf(secs, 0.05)
+	if form and form.care == 0 and form._d.legs.size() == 2 and form._d.get("arms", []).size() >= 2 and form.wound.y <= 0.0:
+		# one on two legs gets a knee under it first, a hand to where it hurts, and stands from there
+		_kneels = true
+		_by = 0.7
+		form.care = WoundPose.PRESS
+		form.care_now = WoundPose.PRESS
+		form.care_k = 1.0
 	_count(false)
 	set_process(true)
 
@@ -943,9 +957,13 @@ var stood: Array = []
 func _rising(delta: float) -> void:
 	_rise += delta
 	var u := minf(_rise / _rise_s, 1.0)
+	if _kneels and form and _rise > _rise_s * 0.5:
+		_kneels = false
+		if form.care == WoundPose.PRESS:
+			form.care = 0   # from its knee to its feet
 	for b in _from.size():
 		# its trunk comes up from the hips, its head last
-		var e := smoothstep(0.0, 1.0, u)
+		var e := smoothstep(0.0, 1.0, minf(u / _by, 1.0))
 		var p := Vector3.ZERO
 		var q := Quaternion()
 		if form:

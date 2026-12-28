@@ -44,6 +44,7 @@ var limp := false            ## its bones are Limp's for now (knocked out, or fa
 var wound := Vector4.ZERO    ## how it carries its wounds: leg, back, arm, weak, each 0..1 (WoundPose)
 var wound_side := 1.0        ## the hurt side: -1 its left, 1 its right
 var care := 0                ## (people) what it does for a wound: 0 nothing, or one of WoundPose's TIE_LEG ... DRAG
+var disarmed := false        ## (people) it has let go of what it carried, for good
 var care_now := 0            ## the last of them, while it straightens up again
 var care_k := 0.0            ## how far it is into it, 0..1
 var posed := 0               ## (testing aid) how many times it has been posed
@@ -1680,11 +1681,15 @@ func tick(delta: float) -> void:
 		for l in _d.legs:
 			_feet.append([null, null])
 	pose_into(_d, strike if gait == "strike" else fposmod(ph + _off, 1.0), gait, _loc, _glob, toes, _fix, _way if gait != "stand" else Vector2(0, 1), stowed)
-	if wound != Vector4.ZERO or care_k > 0.0:
+	if wound != Vector4.ZERO or care_k > 0.0 or disarmed:
 		WoundPose.pose(self)
 	for i in _loc.size():
 		skel.set_bone_pose_position(i, _loc[i].origin)
 		skel.set_bone_pose_rotation(i, Quaternion((_loc[i] as Transform3D).basis))
+	if disarmed:
+		var gi: int = _d.names.find("gun")
+		if gi >= 0:
+			skel.set_bone_pose_scale(gi, Vector3.ONE * 0.001)
 	_follow_hits(dist)
 
 
@@ -1699,7 +1704,7 @@ func _own_within(dist: float) -> float:
 	_aimed = _aimed_at(dist)
 	if _aimed:
 		return INF
-	if near_now >= near_m or strike >= 0.0 or aiming or held or wound != Vector4.ZERO or care_k > 0.0 or climb:
+	if near_now >= near_m or strike >= 0.0 or aiming or held or wound != Vector4.ZERO or care_k > 0.0 or disarmed or climb:
 		return near_m
 	return near_now * (1.0 if far else 1.12)
 

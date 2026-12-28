@@ -2153,10 +2153,13 @@ func debug_undercare() -> void:
 	var off: bool = a[3].global_position.distance_to(player.global_position) > d0 + 4.0
 	a[3].global_position = player.global_position + (a[3].global_position - player.global_position).normalized() * (FoeCare.GONE + 5.0)
 	a[3].global_position.y = gpos(Vector2(a[3].global_position.x, a[3].global_position.z)).y + 1.0
-	await get_tree().create_timer(0.6).timeout
+	for i in 25:
+		await get_tree().create_timer(0.2).timeout
+		if not is_instance_valid(a[3]) or not a[3].is_alive():
+			break
 	var gone: bool = not is_instance_valid(a[3]) or (not a[3].is_alive() and a[3].has_meta("beaten"))
 	if not gone:
-		print("(still there: %s, %.0f m off)" % [a[3]._care.state, a[3].global_position.distance_to(player.global_position)])
+		print("(still there: %s, %.0f m off)" % ["%s, mind %s, stagger %.1f" % [a[3]._care.state, a[3].mind, a[3]._stagger], a[3].global_position.distance_to(player.global_position)])
 	print("UNDERCARE nerve before=%d early=%d ran=%s off=%s gone=%s" % [n0, n1, ran, off, gone])
 	var r := spawn_at("hl_rifle", at + Vector3(0, 1, 0))
 	r.set_meta("raid", true)

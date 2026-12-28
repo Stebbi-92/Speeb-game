@@ -146,6 +146,19 @@ static func pose(f: SculptForm) -> void:
 		var was: Transform3D = glob[gi]
 		glob[gi] = Transform3D(Basis(was.basis.get_rotation_quaternion().slerp(flat.basis.get_rotation_quaternion(), back)), was.origin.lerp(flat.origin, back))
 		loc[gi] = (glob[d.parent[gi]] as Transform3D).affine_inverse() * glob[gi]
+	if f.disarmed and two and d.get("arms", []).size() >= 2 and back <= 0.0:
+		# nothing in its hands: one swings, the other is held to its side where it was hurt
+		var ct: Transform3D = glob[names.find("chest")]
+		for i in 2:
+			var ar: Dictionary = d.arms[i]
+			var s := signf((d.rest_g[ar.idx[0]] as Vector3).x)
+			if s == side:
+				SculptForm._reach(d, ar.idx, ct * (Vector3(s * 0.12, -0.26, 0.15) * hip), Vector3(s, -0.3, -0.6), Vector3.INF, loc, glob)
+			else:
+				var go := 0.0 if f.gait == "stand" else 0.22 * sin(a)
+				_ease(d, ar.idx[0], Vector3(s * 0.14, -1.0, go), 1.0, loc, glob)
+				_ease(d, ar.idx[1], Vector3(s * 0.04, -1.0, 0.18 + go), 1.0, loc, glob)
+				_ease(d, ar.idx[2], Vector3(0, -1.0, 0.12 + go), 1.0, loc, glob)
 	if f.care_k > 0.0 and two and d.get("arms", []).size() >= 2:
 		_care(f, a)
 
@@ -158,6 +171,9 @@ const TIE_ARM := 2
 const PRESS := 3
 const TEND := 4
 const DRAG := 5
+## and what a body does by itself, on its feet: both hands to an opened throat, or doubled over what tears at its belly
+const THROAT := 6
+const BELLY := 7
 
 static func _care(f: SculptForm, a: float) -> void:
 	var d := f._d
@@ -173,8 +189,8 @@ static func _care(f: SculptForm, a: float) -> void:
 	var L2: float = legs[0]["len"][1]
 	var t := Time.get_ticks_msec() * 0.001 + f._off * 7.0
 	var hip_y: float = (glob[legs[0].idx[0]] as Transform3D).origin.y
-	var down := hip * 0.1 if what == DRAG else maxf(hip_y - (L1 + 0.07 * hip), 0.0)
-	var pitch: float = {TIE_LEG: 0.3, TIE_ARM: 0.12, PRESS: 0.2, TEND: 0.55, DRAG: 0.6}.get(what, 0.2)
+	var down := hip * 0.1 if what == DRAG else 0.12 * hip if what == BELLY else 0.05 * hip if what == THROAT else maxf(hip_y - (L1 + 0.07 * hip), 0.0)
+	var pitch: float = {TIE_LEG: 0.3, TIE_ARM: 0.12, PRESS: 0.2, TEND: 0.62, DRAG: 0.66, THROAT: 0.35, BELLY: 0.85}.get(what, 0.2)
 	var tug := 0.0
 	if what == DRAG:
 		tug = maxf(0.0, sin(a * 2.0)) * 0.12   # it heaves with each step
@@ -192,7 +208,7 @@ static func _care(f: SculptForm, a: float) -> void:
 			break
 		var toe: Vector3 = f.toes[li][0]
 		var ankle := toe + (l.up as Vector3)
-		if what != DRAG:
+		if what < DRAG:
 			var h: Vector3 = glob[l.idx[0]].origin
 			var g := f._ground(Vector3(h.x, 0, h.z))
 			if signf(float(l.home.x)) == side:   # the hurt one is set before it, the other knee goes to the ground
@@ -222,13 +238,17 @@ static func _care(f: SculptForm, a: float) -> void:
 			PRESS:
 				to = chest * Vector3(s * 0.035 * hip + side * 0.05 * hip, (-0.12 - 0.05 * s) * hip, (0.2 + 0.012 * sin(t * 4.0)) * hip)
 			TEND:
-				to = Vector3(s * 0.09 * hip, (0.3 + 0.03 * sin(t * 6.0 + (PI if s > 0.0 else 0.0))) * hip, 0.55 * hip)
+				to = Vector3(s * 0.09 * hip, (0.24 + 0.03 * sin(t * 6.0 + (PI if s > 0.0 else 0.0))) * hip, 0.55 * hip)
 			DRAG:
-				to = Vector3(s * 0.12 * hip, (0.5 + tug) * hip, 0.42 * hip)
+				to = Vector3(s * 0.09 * hip, (0.46 + tug) * hip, 0.5 * hip)
+			THROAT:
+				to = glob[names.find("neck")] * (Vector3(s * 0.05, 0.03 - 0.03 * s, 0.1 + 0.006 * sin(t * 13.0)) * hip)
+			BELLY:
+				to = chest * (Vector3(s * 0.07, -0.26 - 0.04 * s, 0.17) * hip)
 		var hand: Vector3 = glob[ar.idx[2]].origin
 		SculptForm._reach(d, ar.idx, hand.lerp(to, k), Vector3(s, -0.5, -0.5), Vector3.INF, loc, glob)
 	var gi := names.find("gun")
-	if gi >= 0 and not f.stowed:
+	if gi >= 0 and not f.stowed and not f.disarmed:
 		# both its hands are wanted: what it carries hangs down its back
 		var slung := chest * Transform3D(Basis.from_euler(Vector3(PI * 0.5, 0.0, 0.0)) * Basis(Vector3.UP, 0.5), Vector3(0.02, -0.12, -0.24) * hip)
 		var was: Transform3D = glob[gi]
