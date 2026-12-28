@@ -67,6 +67,11 @@ const FIT_MAX := 50.0
 const FIT_PER_H := 2.5
 const WHEEL_DRAIN := 4.0   ## breath a second, running in the wheel (a sprint under a rider is 7)
 var fit := 0.0             ## breath it has trained, over BREATH_MAX (saved)
+## Left out of the wheel FIT_KEEP_H hours of the world, its trained breath fades at FIT_FADE_H an hour, back to BREATH_MAX
+const FIT_KEEP_H := 48.0
+const FIT_FADE_H := 2.5
+var ran_at := 0.0          ## the hour of the world it last ran in a wheel (saved)
+var fit_ran := 0.0         ## its trained breath then: the fade counts down from it (saved)
 var wheel_pid := -1        ## the wheel it was set in (-1: none; LOOK_WHEEL: loaded in one, still to find it); it stays in until whistled, ridden or the wheel is gone
 const LOOK_WHEEL := -2
 var _look_t := 0.0
@@ -305,6 +310,7 @@ func _process(delta: float) -> void:
 		_basket_t = 1.0
 		at_basket = not wild and not ridden and not puppet and w != null and w.builder != null \
 				and w.builder.near_kind(global_position, "cat_basket", WBuilder.BASKET_NEAR)
+		_fade()
 	if at_basket:
 		hp = minf(HP_MAX, hp + delta * BASKET_MEND)
 		if _sprint_t <= 0.0:
@@ -356,6 +362,22 @@ func _process(delta: float) -> void:
 	_place_head()
 
 
+## Out of the wheel too long: its trained breath fades, FIT_FADE_H an hour of the world after FIT_KEEP_H, back
+## to what it was born with (counted from when it last ran, so a night's sleep counts in full).
+func _fade() -> void:
+	if fit <= 0.0 or wheel_run or puppet or w == null:
+		return
+	var over: float = w.world_hours() - ran_at - FIT_KEEP_H
+	if over > 0.0:
+		fit = minf(fit, maxf(0.0, fit_ran - FIT_FADE_H * over))
+		breath = minf(breath, breath_top())
+
+
+## Hours of the world before its trained breath starts to fade (0: fading now, or nothing to fade).
+func fit_keeps() -> float:
+	return maxf(0.0, ran_at + FIT_KEEP_H - w.world_hours()) if fit > 0.0 and w != null else 0.0
+
+
 ## Its whole breath: what it was born with and what the wheel has given it.
 func breath_top() -> float:
 	return BREATH_MAX + fit
@@ -393,6 +415,8 @@ func _wheel(delta: float) -> void:
 		else:
 			breath = maxf(0.0, breath - delta * WHEEL_DRAIN)
 			fit = minf(FIT_MAX, fit + delta * 24.0 / w.DAY_SECONDS * FIT_PER_H)
+			ran_at = w.world_hours()
+			fit_ran = fit
 	elif fed_left() > 0.0 and breath >= breath_top() - 0.5:
 		wheel_run = true
 		winded = false
@@ -493,7 +517,7 @@ func can_ride() -> bool:
 
 func to_data() -> Dictionary:
 	return {"face": face, "name": cat_name, "barding": barding, "hp": hp, "pos": [Game.world_pos(self).x, Game.world_pos(self).z],
-		"fed_to": fed_to, "home": home, "born": born, "fit": fit, "wheel": wheel_pid != -1}
+		"fed_to": fed_to, "home": home, "born": born, "fit": fit, "fit_ran": fit_ran, "ran_at": ran_at, "wheel": wheel_pid != -1}
 
 
 var _paw_n := 0

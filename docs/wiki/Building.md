@@ -16,7 +16,7 @@ New to a camp, planters, coops or waystones? A tale walks you through each, step
 
 | Opens with | Pieces |
 |---|---|
-| The start | Campfire, Torch, Bedroll, Storage Chest, Workbench, Floor, Timber Wall, Doorway, Door, Roof, Spike Barricade, Pitched Roof, Gable End, Low Wall, Ledger Board |
+| The start | Campfire, Torch, Bedroll, Storage Chest, Workbench, Floor, Timber Wall, Doorway, Door, Roof, Spike Barricade, Pitched Roof, Gable End, Low Wall, Ledger Board, Cartography Table |
 | Light the first fire | Cooking Station, Canvas Tent, Barrel, Window Wall, Stairs, Stone Wall, Table, Chair, Rug, Railing, Post, Candle Stand, Pawprint Stone, Yard Gate, Cat Basket, Tripwire Flare |
 | Light the second fire | Bed, Shelf, Oil Lamp, Standing Lamp, Iron Stove, Palisade, Iron Brazier, Strongbox, Watchtower, Iron Fence, Well, Cat Wheel |
 | Light the third fire | Planter Box, Curing Rack, Coop, Feather Bedroll, Anvil, Fellowship Banner, Iron-bound Barricade, Keepsake Shelf, Fountain, Smokehouse |
@@ -150,8 +150,9 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Fellowship Banner** | 6 Cloth, 4 Deadwood, 1 Red Iron | 120 | Wanderers see it from far off: at dawn a settler is likelier to come to a fire within 40 paces. Makes a place snug. |
 | **Long-Hearth** | 16 Stone, 3 Ice Iron, 1 Steppe Horn, 6 Deadwood | 900 | A Frostmark long-fire that never goes out. Cook at it; no forms rise within 30 paces; a base with one is snugger by two. Eighth fire. |
 | **Ledger Board** | 4 Deadwood, 2 Cloth | 120 | The last dawn's tally at your fires: what settlers brought, what they were paid, what was mended, and what they still want. |
+| **Cartography Table** | 8 Deadwood, 3 Cloth | 160 | The fellowship's chart. Use it to ink in the ground you have walked and copy onto your map all that the others have inked; hold to see who inked how much. Every table shows the same chart, and a newcomer reads it at once. |
 | **Cat Basket** | 4 Deadwood, 3 Cloth, 1 Hide | 100 | Send your cat to it: at its basket a cat mends from its hurts, gets its breath back twice as fast, and is over a fall in half the time. First fire. |
-| **Cat Wheel** | 12 Deadwood, 2 Bar Iron, 2 Hide | 220 | Set your cat running in it. Fed, it runs until winded, rests, and runs again, and its breath grows deeper for good, up to half again (150 from 100). A hungry cat only sits in it. Whistle or ride to take it out. Second fire. |
+| **Cat Wheel** | 12 Deadwood, 2 Bar Iron, 2 Hide | 220 | Set your cat running in it. Fed, it runs until winded, rests, and runs again, and its breath grows deeper for good, up to half again (150 from 100). A hungry cat only sits in it. Whistle or ride to take it out. Two days of the world without a run and the trained breath fades back to 100. Second fire. |
 | **Long Table** | 12 Deadwood, 2 Cloth, 1 Bar Iron (three times over unless you are a cook) | 220 | Lay one cooked meal on it: everyone who sits down to it gets that meal, once each, and only you pay for it. Cleared four hours after it is laid. Second fire. |
 | **Pelt Bed** | 6 Deadwood, 2 White Pelt, 1 Steppe Wolf Pelt, 1 Steppe Horn | 220 | Sleep here; you wake here if you fall, and rested twenty minutes longer. Eighth fire. |
 

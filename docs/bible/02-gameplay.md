@@ -407,7 +407,7 @@ The first pieces from the base plan, each a small verb at home (Stefan, 28 Decem
 - **Smokehouse** (Camp, third fire; 10 deadwood, 6 stone, 2 cloth): hang four raw meat a day and they come down as smoked meat, which keeps you fed half again as long as a roast (food is power, never upkeep). Its own roof keeps the rain off.
 - **Ledger Board** (Home, from the start; 4 deadwood, 2 cloth): the last dawn's tally at the fires, in plain lines: who came, what each settler brought, what they were paid, what the fire-keeper mended, and what each still wants.
 - **Cat Basket** (Home, first fire; 4 deadwood, 3 cloth, 1 hide): send your cat to it. A cat at its basket mends from its hurts, gets its breath back twice as fast, and is over a fall in half the time.
-- **Cat Wheel** (Home, second fire; 12 deadwood, 2 bar iron, 2 hide; Stefan, 28 December): a great slatted drum on a timber frame. Set your cat running in it. A fed cat runs until it is winded, rests until its breath is full, and runs again, and the drum turns under it. Running deepens its breath for good, up to half again what it was born with (about twenty hours of the world's running). A hungry cat only sits in it. It stays in until you whistle for it or ride it. Training is power, never upkeep: the breath it gains is never lost.
+- **Cat Wheel** (Home, second fire; 12 deadwood, 2 bar iron, 2 hide; Stefan, 28 December): a great slatted drum on a timber frame. Set your cat running in it. A fed cat runs until it is winded, rests until its breath is full, and runs again, and the drum turns under it. Running deepens its breath for good, up to half again what it was born with (about twenty hours of the world's running). A hungry cat only sits in it. It stays in until you whistle for it or ride it. Left out of the wheel for two days of the world, the trained breath fades, back to 100 over about another day (Stefan, 28 December): a cat kept fit has to keep running.
 - **Tripwire Flare** (Defence, first fire; 2 scrap, 1 oil, 2 deadwood): a wire between two stakes. At night a foe that crosses it sends up a flare that lights the ground and shows every foe within 40 paces for twenty seconds. It is set again a minute later.
 
 ### Great ones and the trophy hall
@@ -743,6 +743,7 @@ Asked for by Stefan on 28 December; the numbers are to be tuned in play. For the
 - **Five wounds:** a light bleed, a heavy bleed, a broken bone, a chest wound, a knock to the head. Light bleeds and knocks pass by themselves.
 - **One key treats the worst wound** with the right thing: a bandage, a tourniquet, *ash-moss* (packing for a wound in the body, a moss that grows in ash and stops blood), a splint, or a *wax patch* (a waxed cloth that seals a chest wound). A first aid kit holds them.
 - **A friend treats you faster** than you treat yourself.
+- **A night in a bed halves the time a lasting hurt has left:** cracked ribs, a cracked skull or shaky hands after a fall. The pilgrim’s own bed or an inn’s will do. A plain bedroll or a nap will not.
 
 ### Townsfolk
 

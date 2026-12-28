@@ -4,7 +4,7 @@ extends RefCounted
 ## food and rest made good. Now the fall stays with the pilgrim a while:
 ##   - one wakes hurt (WAKE_HP of one's health), with the rounds and the hunger and weariness one fell with;
 ##   - each fall leaves a wound (WOUNDS) that takes WOUND_HOURS of the world's time to knit, or the healer's work;
-##     a second of the same kind makes it worse (MAX_STACK);
+##     a second of the same kind makes it worse (MAX_STACK); a night slept in a bed halves what is left (bed_night);
 ##   - the worn plate and the gun in hand take the fall (GEAR_WEAR off their condition);
 ##   - the gun in hand goes rusty: for RUST_HOURS it works one mastery rank lower (WSkills.rust);
 ##   - fallen by night, the next night remembers: the dread rises DARK_MULT as fast;
@@ -17,6 +17,7 @@ extends RefCounted
 
 const WAKE_HP := 0.4
 const WOUND_HOURS := 30.0     ## a wound knits in thirty hours of the world's time (fifty minutes of play, or a night's sleep and more)
+const BED_SHARE := 0.5        ## of the hours a wound has left, what a night in a bed leaves
 const RUST_HOURS := 24.0
 const MAX_STACK := 2
 const TREAT_COST := 12        ## salt for the healer to treat each wound
@@ -156,6 +157,20 @@ func tick(_delta: float) -> void:
 			changed = true
 	if changed:
 		_apply()
+
+
+## A night slept through in a bed: what is left of each wound once the night's own hours are off it is halved.
+## hours: how long the night still was when one lay down. The clock is moved on after this (a joiner hears of it when
+## the host tells it), and tick takes those hours off then, so they are left in here. Returns what to tell on waking.
+func bed_night(hours: float) -> String:
+	var told: Array = []
+	for k in wounds:
+		var left := float(wounds[k][0]) - hours
+		if left <= 0.0:
+			continue   # (knit by morning as it is)
+		wounds[k][0] = hours + left * BED_SHARE
+		told.append("%s, %d hours to go" % [str(WOUNDS[k].name).to_lower(), ceili(left * BED_SHARE)])
+	return "" if told.is_empty() else "A night in a bed has done you good: %s." % "; ".join(told)
 
 
 ## Puts the wounds and the rust where they act: the most health, the guns' worked-out figures.
