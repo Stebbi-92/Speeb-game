@@ -43,7 +43,7 @@ var fed_to := 0.0          ## kept fed until this hour of the world (see FEED_H)
 var home := 0              ## dawns in a row it was kept fed at home: at KIT_DAWNS it has a kit
 var born := NOT_KIT        ## a kit: the hour of the world it was born (NOT_KIT for a cat grown when tamed)
 var hp := HP_MAX
-var breath := BREATH_MAX
+var breath := BREATH_MAX   ## (up to breath_top(), once trained)
 var winded := false
 var ridden := false
 var bare := false          ## a friend's kit, drawn without a saddle
@@ -61,6 +61,22 @@ var _rest := 0.0           ## hurt out, it sulks a while before it can be ridden
 var at_basket := false     ## lying at a Cat Basket (0.50): it mends, and its breath and its sulk pass twice as fast
 var _basket_t := 0.0
 const BASKET_MEND := 2.0   ## health a second at its basket
+## The Cat Wheel: run in it, a fed cat's breath grows deeper for good, FIT_PER_H an hour of the world's running
+## up to FIT_MAX (half again its breath). In the wheel it runs until winded, then rests until its breath is full.
+const FIT_MAX := 50.0
+const FIT_PER_H := 2.5
+const WHEEL_DRAIN := 4.0   ## breath a second, running in the wheel (a sprint under a rider is 7)
+var fit := 0.0             ## breath it has trained, over BREATH_MAX (saved)
+## Left out of the wheel FIT_KEEP_H hours of the world, its trained breath fades at FIT_FADE_H an hour, back to BREATH_MAX
+const FIT_KEEP_H := 48.0
+const FIT_FADE_H := 2.5
+var ran_at := 0.0          ## the hour of the world it last ran in a wheel (saved)
+var fit_ran := 0.0         ## its trained breath then: the fade counts down from it (saved)
+var wheel_pid := -1        ## the wheel it was set in (-1: none; LOOK_WHEEL: loaded in one, still to find it); it stays in until whistled, ridden or the wheel is gone
+const LOOK_WHEEL := -2
+var _look_t := 0.0
+var wheel_run := false     ## running now (else resting, or too hungry to run)
+var _wheel_ok_t := 0.0
 var _shy := 0.0
 var _sprint_t := 0.0       ## time since the last sprint step; breath only returns once it runs out
 
@@ -294,10 +310,11 @@ func _process(delta: float) -> void:
 		_basket_t = 1.0
 		at_basket = not wild and not ridden and not puppet and w != null and w.builder != null \
 				and w.builder.near_kind(global_position, "cat_basket", WBuilder.BASKET_NEAR)
+		_fade()
 	if at_basket:
 		hp = minf(HP_MAX, hp + delta * BASKET_MEND)
 		if _sprint_t <= 0.0:
-			breath = minf(BREATH_MAX, breath + delta * 14.0)   # (twice: the usual comes below)
+			breath = minf(breath_top(), breath + delta * 14.0)   # (twice: the usual comes below)
 	if _rest > 0.0:
 		_rest = maxf(0.0, _rest - delta * (2.0 if at_basket else 1.0))
 		if not puppet and not wild and _label:
@@ -308,8 +325,8 @@ func _process(delta: float) -> void:
 		pass
 	elif _sprint_t > 0.0:
 		_sprint_t = maxf(0.0, _sprint_t - delta)   # a sprint just now: no breath comes back yet
-	else:
-		breath = minf(BREATH_MAX, breath + delta * 14.0)
+	elif not wheel_run:
+		breath = minf(breath_top(), breath + delta * 14.0)
 		if winded and breath >= 25.0:
 			winded = false
 	if puppet:
@@ -320,6 +337,8 @@ func _process(delta: float) -> void:
 		global_position = p.global_position
 		rotation.y = p.yaw + PI
 		_speed = p.cur_speed
+	elif wheel_pid != -1:
+		_wheel(delta)
 	else:
 		_walk(delta)
 	if puppet or ridden:
@@ -341,6 +360,86 @@ func _process(delta: float) -> void:
 	_anim.speed_scale = Stride.scale_for(_skel, _anim, g, _speed, 0.6, 1.6) if g != "Cat_Idle" else 1.0
 	_paws(delta, g)
 	_place_head()
+
+
+## Out of the wheel too long: its trained breath fades, FIT_FADE_H an hour of the world after FIT_KEEP_H, back
+## to what it was born with (counted from when it last ran, so a night's sleep counts in full).
+func _fade() -> void:
+	if fit <= 0.0 or wheel_run or puppet or w == null:
+		return
+	var over: float = w.world_hours() - ran_at - FIT_KEEP_H
+	if over > 0.0:
+		fit = minf(fit, maxf(0.0, fit_ran - FIT_FADE_H * over))
+		breath = minf(breath, breath_top())
+
+
+## Hours of the world before its trained breath starts to fade (0: fading now, or nothing to fade).
+func fit_keeps() -> float:
+	return maxf(0.0, ran_at + FIT_KEEP_H - w.world_hours()) if fit > 0.0 and w != null else 0.0
+
+
+## Its whole breath: what it was born with and what the wheel has given it.
+func breath_top() -> float:
+	return BREATH_MAX + fit
+
+
+## In its wheel: fed, it runs until winded and the drum turns under it, then rests until its breath is full
+## again. Each hour of the world it runs adds to its breath for good (FIT_PER_H, to FIT_MAX).
+func _wheel(delta: float) -> void:
+	_wheel_ok_t -= delta
+	if _wheel_ok_t <= 0.0:
+		_wheel_ok_t = 0.5
+		if wheel_pid == LOOK_WHEEL:
+			# Loaded in a wheel: the one it stands in (the camp may still be being set down)
+			_look_t += 0.5
+			for id in w.pieces:
+				var q: Dictionary = w.pieces[id]
+				if q.kind == "cat_wheel" and Vector2(q.pos.x - global_position.x, q.pos.z - global_position.z).length() < WBuilder.WHEEL_NEAR:
+					wheel_pid = id
+			if wheel_pid == LOOK_WHEEL:
+				if _look_t > 20.0:
+					out_of_wheel()
+				return
+		var pc: Dictionary = w.pieces.get(wheel_pid, {})
+		if pc.is_empty() or pc.kind != "cat_wheel" or Vector2(pc.pos.x - global_position.x, pc.pos.z - global_position.z).length() > WBuilder.WHEEL_NEAR:
+			out_of_wheel()   # the wheel broken or taken down
+			return
+	var pc: Dictionary = w.pieces.get(wheel_pid, {})
+	if pc.is_empty():
+		out_of_wheel()
+		return
+	if wheel_run:
+		if fed_left() <= 0.0 or breath <= 0.0:
+			wheel_run = false   # winded (or hungry): it lies down in the drum
+			winded = true
+		else:
+			breath = maxf(0.0, breath - delta * WHEEL_DRAIN)
+			fit = minf(FIT_MAX, fit + delta * 24.0 / w.DAY_SECONDS * FIT_PER_H)
+			ran_at = w.world_hours()
+			fit_ran = fit
+	elif fed_left() > 0.0 and breath >= breath_top() - 0.5:
+		wheel_run = true
+		winded = false
+	var pace: float = w.player.walk_speed * SPRINT if wheel_run and w.player else 0.0
+	_speed = lerpf(_speed, pace, minf(1.0, delta * 3.0))
+	if is_instance_valid(pc.node) and pc.node.has_meta("wheel"):
+		var drum: Node3D = pc.node.get_meta("wheel")
+		drum.rotation.x = fmod(drum.rotation.x + delta * _speed / WBuilder.WHEEL_R, TAU)
+	_head.face_target = null
+	_head.rotation.y = lerp_angle(_head.rotation.y, 0.0, minf(1.0, delta * 3.0))
+	_label.text = cat_name + (" (running: breath %d)" % roundi(breath_top()) if wheel_run else
+		(" (resting in the wheel)" if fed_left() > 0.0 else " (hungry: feed it meat to run)"))
+
+
+## Out of its wheel (whistled, ridden, or the wheel gone): it stops running and stands.
+func out_of_wheel() -> void:
+	if wheel_pid == -1:
+		return
+	wheel_pid = -1
+	wheel_run = false
+	_speed = 0.0
+	if _label:
+		_refresh()
 
 
 ## On its own: a stray wanders and shies away; your cat waits, or trots to you when called.
@@ -392,6 +491,7 @@ func _walk(delta: float) -> void:
 func call_to(p: Node3D) -> void:
 	if wild or _rest > 0.0:
 		return
+	out_of_wheel()
 	var d := global_position.distance_to(p.global_position)
 	if d > 90.0:
 		var back := p.global_transform.basis.z
@@ -417,7 +517,7 @@ func can_ride() -> bool:
 
 func to_data() -> Dictionary:
 	return {"face": face, "name": cat_name, "barding": barding, "hp": hp, "pos": [Game.world_pos(self).x, Game.world_pos(self).z],
-		"fed_to": fed_to, "home": home, "born": born}
+		"fed_to": fed_to, "home": home, "born": born, "fit": fit, "fit_ran": fit_ran, "ran_at": ran_at, "wheel": wheel_pid != -1}
 
 
 var _paw_n := 0
