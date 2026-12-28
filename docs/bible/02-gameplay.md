@@ -379,6 +379,16 @@ What a raid knocks down a little stays knocked until it is mended, and hauling h
 - **Stow all:** in a base chest, every material in the pack goes into that chest, onto its stacks first, and what does not fit into the base's other chests. Arms, gear, food, books and errands stay in the pack.
 - **Older saves:** a piece saved before 0.50 reckons its whole strength from its kind and its step.
 
+### Five base pieces (0.50)
+
+The first pieces from the base plan, each a small verb at home (Stefan, 28 December).
+
+- **Well** (Camp, second fire; 16 stone, 4 deadwood, 2 scrap): drink from it to get your breath back. It makes a place snug, as a table does.
+- **Smokehouse** (Camp, third fire; 10 deadwood, 6 stone, 2 cloth): hang four raw meat a day and they come down as smoked meat, which keeps you fed half again as long as a roast (food is power, never upkeep). Its own roof keeps the rain off.
+- **Ledger Board** (Home, from the start; 4 deadwood, 2 cloth): the last dawn's tally at the fires, in plain lines: who came, what each settler brought, what they were paid, what the fire-keeper mended, and what each still wants.
+- **Cat Basket** (Home, first fire; 4 deadwood, 3 cloth, 1 hide): send your cat to it. A cat at its basket mends from its hurts, gets its breath back twice as fast, and is over a fall in half the time.
+- **Tripwire Flare** (Defence, first fire; 2 scrap, 1 oil, 2 deadwood): a wire between two stakes. At night a foe that crosses it sends up a flare that lights the ground and shows every foe within 40 paces for twenty seconds. It is set again a minute later.
+
 ### Great ones and the trophy hall
 
 In Monster Hunter, every hunt changes your kit. In Brelm, every great one now leaves something lasting as well as its trophy:

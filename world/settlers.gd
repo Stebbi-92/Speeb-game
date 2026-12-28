@@ -37,6 +37,7 @@ var w
 var list: Array = []     ## {id, fire, job, name, seed}
 var _next := 1
 var _nodes := {}         ## id -> the figure walking about the base
+var _tally: Array = []   ## (host) this dawn's lines for the Ledger Board, as they happen
 
 
 func _init(world) -> void:
@@ -81,6 +82,7 @@ func room_at(fire: int) -> bool:
 func host_dawn(chance := CHANCE) -> void:
 	if not Net.authority():
 		return
+	_tally = []
 	for s in list.duplicate():
 		var fire := int(s.fire)
 		if not w.pieces.has(fire) or not w.burning(fire):
@@ -96,6 +98,13 @@ func host_dawn(chance := CHANCE) -> void:
 			var nm: String = NAMES[randi() % NAMES.size()]
 			var wl: Array = WANTS[job]
 			w.shared("_w_settler", [{"id": _next, "fire": pid, "job": job, "name": nm, "seed": randi(), "want": wl[randi() % wl.size()]}])
+			_tally.append("%s, a %s, came to the fire to stay." % [nm, JOBS[job].name])
+	# What each still wants, last, so the board ends on what to bring
+	for s in list:
+		var want = s.get("want")
+		if want is Array and want.size() >= 2:
+			_tally.append("%s the %s still wants %d %s." % [s.name, JOBS[s.job].name, int(want[1]), Items.iname(str(want[0])).to_lower()])
+	w.shared("_w_ledger", [w.day, _tally])
 
 
 ## A settler's want: if what they asked for is in the base's chests at dawn, they take it and pay,
@@ -129,6 +138,7 @@ func _want_dawn(s: Dictionary) -> void:
 		w.shared("_w_cont", [cid, data])
 	var pay: Array = PAYS[randi() % PAYS.size()]
 	_put(cids, str(pay[0]), int(pay[1]))
+	_tally.append("%s the %s took the %d %s they asked for, and left %d %s." % [s.name, JOBS[s.job].name, int(want[1]), Items.iname(id).to_lower(), int(pay[1]), Items.iname(str(pay[0])).to_lower()])
 	var wl: Array = WANTS[s.job]
 	var next: Array = wl[randi() % wl.size()]
 	w.shared("_w_settler_paid", [int(s.id), str(pay[0]), int(pay[1]), next])
@@ -240,20 +250,26 @@ static func want_text(s: Dictionary) -> String:
 func _work(s: Dictionary) -> void:
 	var fire := int(s.fire)
 	if s.job == "keeper":
+		var mended := 0
 		for pid in w.pieces.keys():
 			var pc: Dictionary = w.pieces[pid]
 			if pc.kind in ["campfire", "cookpot", "stove"] and pc.pos.distance_to(w.pieces[fire].pos) < GROUND and w.fuel_left(pid) < 48.0:
 				w._rq_fuel(pid, 2)
 			# and mends a little of all the fire's ground, so a kept base heals itself after a raid (0.50)
 			if w.pieces.has(pid) and Vector2(pc.pos.x, pc.pos.z).distance_to(Vector2(w.pieces[fire].pos.x, w.pieces[fire].pos.z)) < GROUND:
-				w.builder.mend_by(pid, KEEPER_MEND)
+				if w.builder.mend_by(pid, KEEPER_MEND):
+					mended += 1
+		_tally.append("%s the fire-keeper fed the fires%s." % [s.name, (" and mended %d %s" % [mended, "piece" if mended == 1 else "pieces"]) if mended > 0 else ""])
 		return
 	var cids := chests_at(fire)
 	if cids.is_empty():
 		return
 	var goods: Dictionary = JOBS[s.job].goods
+	var bits: Array = []
 	for id in goods:
 		_put(cids, id, int(goods[id]))
+		bits.append("%d %s" % [int(goods[id]), Items.iname(id).to_lower()])
+	_tally.append("%s the %s left %s in the chest." % [s.name, JOBS[s.job].name, " and ".join(bits)])
 
 
 ## Into the first chest with room.

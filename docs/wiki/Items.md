@@ -10,6 +10,7 @@ Everything that can be carried in the Ashen Waste. Worth is in salt, the coin of
 |---|---|---|---|
 | **Raw Meat** | 10 | 3 | From a hunted beast. Cook it first. (feeds 10) |
 | **Roast Meat** | 10 | 7 | Cooked over a cooking station. A meal: more health for a while. (heals 15, feeds 50) |
+| **Smoked Meat** | 10 | 8 | Hung a day in a smokehouse, dark and dry. It keeps you fed half again as long as a roast. A meal: more health for a long while. (heals 12, feeds 75) |
 | **Salted Meat** | 10 | 4 | Do not ask from what. A small meal: a little more health and breath. (heals 15, feeds 30) |
 | **Ash Tuber** | 20 | 2 | Grows in poor ground. Better cooked. (heals 4, feeds 18) |
 | **Tuber Stew** | 10 | 9 | Hot, thick and filling. A meal: more health, and wounds close faster. (heals 30, feeds 70) |

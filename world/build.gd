@@ -43,6 +43,15 @@ const CHIMNEY_FIRE := 10.0
 const WATCH_REACH := 60.0
 const WATCH_NEAR := 40.0
 const BARRICADE_BITE := 30.0
+## A tripwire flare (0.50): a foe this near its wire at night sets it off; the flare burns and shows foes this far for
+## so long, and the wire is set again after a while.
+const TRIP_NEAR := 1.3
+const TRIP_SHOW := 40.0
+const TRIP_BURN := 20.0
+const TRIP_AGAIN := 60.0
+## A cat within this reach of its basket is at its basket (WCat)
+const BASKET_NEAR := 3.0
+var _trip_t := {}     ## tripwire piece -> seconds until it may go off again
 ## Mending (0.50): mending a piece from nothing to whole costs this share of its makings (and of its step's, if
 ## built up), in proportion to the harm; a Mallet in the pack halves it.
 const MEND_SHARE := 0.25
@@ -232,6 +241,8 @@ func _physics_process(delta: float) -> void:
 					e.reveal(0.8)
 		elif pc.kind == "bell":
 			_bell_work(pid, pc, me)
+		elif pc.kind == "tripwire":
+			_trip_work(pid, pc)
 		elif pc.kind == "chimney":
 			_chimney_work(pc)
 		elif pc.kind in ["barricade", "dome_barricade"] and Net.authority():
@@ -243,6 +254,53 @@ func _physics_process(delta: float) -> void:
 				d.y = 0.0
 				if absf(d.dot(along)) < GRID * 0.5 + 0.4 and (d - along * d.dot(along)).length() < 1.6:
 					e.hurt(BARRICADE_BITE * 0.5, Vector3.ZERO)
+
+
+## A tripwire flare at night (each player's own: nothing need be sent): a foe at its wire, and the flare goes up.
+func _trip_work(pid: int, pc: Dictionary) -> void:
+	_trip_t[pid] = float(_trip_t.get(pid, 0.0)) - 0.5
+	if float(_trip_t[pid]) > 0.0 or not w.night:
+		return
+	var along := Vector3(cos(pc.yaw), 0, -sin(pc.yaw))
+	for e in w.enemies:
+		if not is_instance_valid(e) or not e.is_alive():
+			continue
+		var d: Vector3 = e.global_position - pc.pos
+		d.y = 0.0
+		if absf(d.dot(along)) < GRID * 0.5 + 0.3 and (d - along * d.dot(along)).length() < TRIP_NEAR:
+			trip(pid)
+			return
+
+
+## The flare goes up: it lights the ground and shows the foes about it a while.
+func trip(pid: int) -> void:
+	if not w.pieces.has(pid):
+		return
+	var pc: Dictionary = w.pieces[pid]
+	_trip_t[pid] = TRIP_AGAIN
+	for e in w.enemies:
+		if is_instance_valid(e) and e.is_alive() and e.global_position.distance_to(pc.pos) < TRIP_SHOW:
+			e.reveal(TRIP_BURN)
+	w.sfx("flare", -2, pc.pos)
+	if is_instance_valid(pc.node):
+		var fl := OmniLight3D.new()
+		fl.light_color = Color(1.0, 0.45, 0.35)
+		fl.light_energy = 5.0
+		fl.omni_range = 26.0
+		fl.position = Vector3(0, 9.0, 0)
+		pc.node.add_child(fl)
+		var spark := _part(pc.node, null, Vector3(0.3, 0.3, 0.3), Vector3(0, 9.0, 0), w._m.flame, false)
+		var tw := fl.create_tween()
+		tw.tween_property(fl, "position:y", 4.0, TRIP_BURN)
+		tw.parallel().tween_property(fl, "light_energy", 0.5, TRIP_BURN)
+		if spark:
+			tw.parallel().tween_property(spark, "position:y", 4.0, TRIP_BURN)
+		tw.tween_callback(func():
+			fl.queue_free()
+			if is_instance_valid(spark):
+				spark.queue_free())
+	if w.player and w.player.global_position.distance_to(pc.pos) < 150.0:
+		w.hud.notify("A tripwire flare goes up!")
 
 
 ## A bell frame at night: foes within its reach, and it rings for anyone who can hear it (each player's own ears,
@@ -1079,6 +1137,14 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "ca
 			w.personal_interactable(body, "Look at the trophies", func(): w.ui.open_hall(pid))
 		"keepsake_shelf":
 			w.personal_interactable(body, "Look at the keepsakes", func(): w.ui.open_shelf())
+		"smokehouse":
+			w.personal_interactable(body, "Tend the smokehouse", func(): w.ui.open_planter(pid))
+		"well":
+			w.personal_interactable(body, "Drink from the well", func(): w.drink_well())
+		"ledger_board":
+			w.personal_interactable(body, "Read the ledger", func(): w.ui.open_ledger())
+		"cat_basket":
+			w.personal_interactable(body, "Send your cat to its basket", func(): w.cat_to_basket(pid))
 
 
 func _w_piece_hp(pid: int, hp: float) -> void:
@@ -1448,6 +1514,64 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				var crop := Node3D.new()
 				n.add_child(crop)
 				n.set_meta("crop", crop)
+		"smokehouse":
+			# a plank shed on a stone footing, a pitched roof, a stub of chimney; meat hung inside the open front
+			_part(n, null, Vector3(2.0, 0.3, 1.6), Vector3(0, 0.15, 0), m.stone, is_ghost)
+			for x in [-0.95, 0.95]:
+				_part(n, body, Vector3(0.1, 2.0, 1.5), Vector3(x, 1.3, 0), m.wood, is_ghost)
+			_part(n, null, Vector3(2.0, 2.0, 0.1), Vector3(0, 1.3, -0.72), m.darkwood, is_ghost)
+			var r1 := _part(n, null, Vector3(1.25, 0.08, 1.8), Vector3(-0.52, 2.55, 0), m.darkwood, is_ghost)
+			var r2 := _part(n, null, Vector3(1.25, 0.08, 1.8), Vector3(0.52, 2.55, 0), m.darkwood, is_ghost)
+			if r1:
+				r1.rotation.z = 0.5
+			if r2:
+				r2.rotation.z = -0.5
+			_part(n, null, Vector3(0.3, 0.6, 0.3), Vector3(0.55, 2.9, -0.4), m.stone, is_ghost)
+			_part(n, null, Vector3(1.8, 0.06, 0.06), Vector3(0, 2.0, 0), m.darkwood, is_ghost)
+			_part(n, null, Vector3(0.5, 0.15, 0.5), Vector3(0, 0.38, -0.2), m.cold, is_ghost)
+			if not is_ghost:
+				var crop := Node3D.new()
+				n.add_child(crop)
+				n.set_meta("crop", crop)
+				var sm := WFire._smoke(0.5)
+				sm.position = Vector3(0.55, 3.25, -0.4)
+				n.add_child(sm)
+		"well":
+			# a round stone curb, two posts, a little roof and the windlass with its bucket
+			_cyl(n, 0.85, 0.9, Vector3(0, 0.45, 0), m.stone, is_ghost)
+			_cyl(n, 0.62, 0.06, Vector3(0, 0.88, 0), m.cold, is_ghost)
+			_part(n, body, Vector3(1.7, 0.9, 1.7), Vector3(0, 0.45, 0), null, false)
+			for x in [-0.8, 0.8]:
+				_part(n, null, Vector3(0.12, 2.1, 0.12), Vector3(x, 1.05, 0), m.wood, is_ghost)
+			_cyl(n, 0.07, 1.7, Vector3(0, 1.55, 0), m.darkwood, is_ghost).rotation.z = PI * 0.5
+			for sgn in [-1.0, 1.0]:
+				var rf := _part(n, null, Vector3(1.2, 0.06, 2.0), Vector3(0.45 * sgn, 2.25, 0), m.thatch, is_ghost)
+				if rf:
+					rf.rotation.z = -0.6 * sgn
+			_part(n, null, Vector3(0.01, 0.5, 0.01), Vector3(0, 1.3, 0), m.cloth, is_ghost)
+			_cyl(n, 0.13, 0.22, Vector3(0, 1.0, 0), m.wood, is_ghost)
+		"ledger_board":
+			# a board on two legs, sheets pinned to it
+			for x in [-0.55, 0.55]:
+				_part(n, body, Vector3(0.1, 1.7, 0.1), Vector3(x, 0.85, 0), m.darkwood, is_ghost)
+			_part(n, null, Vector3(1.3, 0.9, 0.06), Vector3(0, 1.35, 0), m.wood, is_ghost)
+			var paper := StandardMaterial3D.new()
+			paper.albedo_color = Color(0.86, 0.82, 0.7)
+			for q in [[-0.33, 1.45, 0.05], [0.05, 1.38, -0.06], [0.38, 1.5, 0.08], [-0.1, 1.1, 0.03]]:
+				var sh := _part(n, null, Vector3(0.28, 0.36, 0.01), Vector3(q[0], q[1], 0.04), paper, is_ghost)
+				if sh:
+					sh.rotation.z = q[2]
+		"cat_basket":
+			# a low round basket lined with cloth
+			_cyl(n, 0.55, 0.28, Vector3(0, 0.14, 0), m.thatch, is_ghost)
+			_cyl(n, 0.48, 0.05, Vector3(0, 0.24, 0), m.cloth, is_ghost)
+			_part(n, body, Vector3(1.1, 0.3, 1.1), Vector3(0, 0.15, 0), null, false)
+		"tripwire":
+			# two stakes a square apart, a wire between them, a flare tube on one
+			for x in [-GRID * 0.5, GRID * 0.5]:
+				_part(n, body if x < 0.0 else null, Vector3(0.08, 0.6, 0.08), Vector3(x, 0.3, 0), m.wood, is_ghost)
+			_part(n, null, Vector3(GRID, 0.015, 0.015), Vector3(0, 0.25, 0), m.iron, is_ghost)
+			_part(n, null, Vector3(0.09, 0.32, 0.09), Vector3(-GRID * 0.5, 0.72, 0), m.rust, is_ghost)
 		"portal":
 			for x in [-1.1, 1.1]:
 				_part(n, body, Vector3(0.6, 3.6, 0.6), Vector3(x, 1.8, 0), m.stone, is_ghost)

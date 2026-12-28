@@ -12,13 +12,13 @@ class_name WBuildTiers
 
 const RUNGS := [
 	{"name": "Cast out", "need": {}, "hour": 0,
-		"pieces": ["campfire", "torch", "bedroll", "chest", "bench", "armoury", "floor", "wall", "doorway", "door", "roof", "spikes", "slope", "gable", "half_wall", "furnace"]},
+		"pieces": ["campfire", "torch", "bedroll", "chest", "bench", "armoury", "floor", "wall", "doorway", "door", "roof", "spikes", "slope", "gable", "half_wall", "furnace", "ledger_board"]},
 	{"name": "Restraint", "need": {"fires": 1}, "hour": 1,
-		"pieces": ["cookpot", "tent", "barrel", "window", "stairs", "stonewall", "table", "chair", "rug", "railing", "pillar", "candles", "paw_stone", "gate"]},
+		"pieces": ["cookpot", "tent", "barrel", "window", "stairs", "stonewall", "table", "chair", "rug", "railing", "pillar", "candles", "paw_stone", "gate", "cat_basket", "tripwire"]},
 	{"name": "Humility", "need": {"fires": 2}, "hour": 5,
-		"pieces": ["bed", "shelf", "lamp", "floorlamp", "stove", "palisade", "brazier", "strongbox", "watchtower", "iron_fence"]},
+		"pieces": ["bed", "shelf", "lamp", "floorlamp", "stove", "palisade", "brazier", "strongbox", "watchtower", "iron_fence", "well"]},
 	{"name": "Bounty", "need": {"fires": 3}, "hour": 12,
-		"pieces": ["planter", "rack", "coop", "featherbed", "anvil", "banner", "barricade", "keepsake_shelf", "fountain"]},
+		"pieces": ["planter", "rack", "coop", "featherbed", "anvil", "banner", "barricade", "keepsake_shelf", "fountain", "smokehouse"]},
 	{"name": "The Swift Cast", "need": {"fires": 4}, "hour": 22,
 		"pieces": ["portal", "lamppost"]},
 	{"name": "A great one's trophy", "need": {"great": 1}, "hour": 8,

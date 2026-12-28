@@ -918,6 +918,8 @@ func _redraw_now() -> void:
 			_draw_hall()
 		"shelf":
 			_draw_shelf()
+		"ledger":
+			_draw_ledger()
 		"page":
 			_draw_page()
 		"ending":
@@ -5684,10 +5686,13 @@ func _draw_planter() -> void:
 	_clear()
 	var top := HBoxContainer.new()
 	var pc: Dictionary = w.pieces.get(_pid, {})
-	top.add_child(_title("Curing Rack" if pc.get("kind", "") == "rack" else "Planter Box"))
+	top.add_child(_title({"rack": "Curing Rack", "smokehouse": "Smokehouse"}.get(pc.get("kind", ""), "Planter Box")))
 	_body.add_child(top)
 	_close_and_rule(top)
 	if pc.is_empty():
+		return
+	if pc.kind == "smokehouse":
+		_draw_smokehouse(pc)
 		return
 	if pc.kind == "rack":
 		_draw_rack(pc)
@@ -5713,6 +5718,32 @@ func _draw_planter() -> void:
 		else:
 			_body.add_child(_wrap("%s, ready to lift." % grows, 20, PALE))
 			_body.add_child(_action("Harvest", func(): w.shared("_rq_harvest", [Net.me(), _pid]), "", GOLD))
+
+
+func _draw_smokehouse(pc: Dictionary) -> void:
+	var n: int = w.RACK_N
+	if pc.crop == "":
+		_body.add_child(_wrap("Bare hooks over a smouldering fire. Hang %d raw meat and leave it a day." % n, 20, PALE))
+		var any := false
+		for id in Items.DB:
+			if Items.info(id).has("smokes") and w.inv.count(id) > 0:
+				any = true
+				var enough: bool = w.inv.count(id) >= n
+				var b := _action("Hang %d %s  (you have %d)" % [n, Items.iname(id), w.inv.count(id)], func():
+					if w.inv.count(id) >= n and w.inv.take(id, n) == n:
+						w.shared("_rq_plant", [Net.me(), _pid, id]), "", PALE if enough else DIM)
+				b.disabled = not enough
+				_body.add_child(b)
+		if not any:
+			_body.add_child(_wrap("You carry no raw meat. Hunt a beast for it.", 18, DIM))
+	else:
+		var left: float = w.crop_left(_pid)
+		var into: String = Items.iname(str(Items.info(pc.crop).get("smokes", "smoked_meat")))
+		if left > 0.0:
+			_body.add_child(_wrap("%s, smoking. Ready in about %d hours." % [into, ceili(left)], 20, PALE))
+		else:
+			_body.add_child(_wrap("%d %s, ready." % [n, into], 20, PALE))
+			_body.add_child(_action("Take it down", func(): w.shared("_rq_harvest", [Net.me(), _pid]), "", GOLD))
 
 
 func _draw_rack(pc: Dictionary) -> void:
@@ -6011,6 +6042,32 @@ func _draw_hall() -> void:
 
 func open_shelf() -> void:
 	_open("shelf")
+
+
+## The Ledger Board (0.50): the last dawn's tally at the fires.
+func open_ledger() -> void:
+	_open("ledger")
+
+
+func ledger_changed() -> void:
+	if _panel_name == "ledger":
+		_redraw()
+
+
+func _draw_ledger() -> void:
+	_clear()
+	var top := HBoxContainer.new()
+	top.add_child(_title("Ledger Board"))
+	_body.add_child(top)
+	_close_and_rule(top)
+	var lines: Array = w.ledger.get("lines", [])
+	var d := int(w.ledger.get("day", -1))
+	if d < 0 or lines.is_empty():
+		_body.add_child(_wrap("Nothing pinned up yet. When settlers keep your fires, each dawn's tally is set down here: what they brought, what they were paid, what was mended, and what they still want.", 18, DIM, 900))
+		return
+	_body.add_child(_label("The tally of the dawn of day %d%s" % [d + 1, "" if d == w.day else " (a while ago)"], 18, GOLD))
+	for l in lines:
+		_body.add_child(_wrap(str(l), 18, PALE, 900))
 
 
 ## Something laid or taken down, or a set paid: the shelf redrawn if it is open.
