@@ -2496,6 +2496,51 @@ func noise(at: Vector3, radius: float) -> void:
 			e.hear(at, radius)
 
 
+## The pilgrim (peer id) this is: this machine's own, or a friend's figure.
+func peer_of(t: Node3D) -> int:
+	if t == player:
+		return Net.me()
+	for id in avatars:
+		if avatars[id] == t:
+			return int(id)
+	return -1
+
+
+## The standing figure of this pilgrim (peer id), or null.
+func target_of(peer: int) -> Node3D:
+	if peer == Net.me():
+		return player
+	var a = avatars.get(peer)
+	return a if a != null and is_instance_valid(a) else null
+
+
+## How many foes go for this pilgrim just now (LesserSpeeb._choose_prey), counted once a frame.
+var _beset := {}
+var _beset_frame := -1
+
+func beset_by(t: Node3D) -> int:
+	var f := Engine.get_physics_frames()
+	if f != _beset_frame:
+		_beset_frame = f
+		_beset.clear()
+		for e in enemies:
+			var pr = e.get("_prey") if is_instance_valid(e) else null
+			if pr != null and e.is_alive():
+				_beset[pr] = int(_beset.get(pr, 0)) + 1
+	return int(_beset.get(t, 0))
+
+
+## A foe has turned from one pilgrim to another: counted at once, so that foes thinking in the same frame (a band
+## that rose together) do not all fall on the same one.
+func note_prey(was: Node3D, now: Node3D) -> void:
+	if _beset_frame != Engine.get_physics_frames() or was == now:
+		return
+	if was != null and _beset.has(was):
+		_beset[was] = maxi(0, int(_beset[was]) - 1)
+	if now != null:
+		_beset[now] = int(_beset.get(now, 0)) + 1
+
+
 func nearest_target(from: Vector3) -> Node3D:
 	var best: Node3D = null
 	var bd := INF
@@ -3389,7 +3434,9 @@ func net_hit(by: int, id: int, amount: float, dir: Vector3, kind := "", head := 
 	LesserSpeeb.harm_head = head
 	LesserSpeeb.harm_pierce = pierce
 	LesserSpeeb.harm_ways = {e: LesserSpeeb.ways_from(e, ways)} if not ways.is_empty() else {}
+	LesserSpeeb.harm_by = by   # (whose blow it was, for whom it goes for next)
 	e.hurt(amount, dir)
+	LesserSpeeb.harm_by = -1
 	LesserSpeeb.harm_ways = {}
 	if is_instance_valid(e):
 		for m in ["blast_kpa", "blast_frags"]:

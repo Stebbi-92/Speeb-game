@@ -3791,6 +3791,32 @@ func rescue_toward(p: Node3D, from: Vector3, high := false):
 	return null
 
 
+## Nothing is ever set down in a pilgrim, nor so close it is in them at once (0.50.1): one bound for within
+## BODY_CLEAR of anyone (a pack's fellow, a husk's halves, a brood, a mite, by a pilgrim who stands among them) is set
+## out to that far, the way it already lay from them.
+const BODY_CLEAR := 2.5
+
+func off_pilgrims(p: Vector3) -> Vector3:
+	for pass_n in 3:
+		var moved := false
+		for t in targets():
+			var tp: Vector3 = t.global_position
+			var d := Vector2(p.x - tp.x, p.z - tp.z)
+			if d.length() >= BODY_CLEAR or absf(p.y - tp.y) > 3.0:
+				continue
+			if d.length() < 0.05:
+				d = Vector2.RIGHT.rotated(randf() * TAU)
+			d = d.normalized() * (BODY_CLEAR + 0.2)
+			var y := p.y - terrain.height_at(p.x, p.z) if terrain else 0.0
+			p = Vector3(tp.x + d.x, p.y, tp.z + d.y)
+			if terrain and not terrain.is_water(p.x, p.z, 0.3):
+				p.y = maxf(p.y, terrain.height_at(p.x, p.z) + clampf(y, 0.6, 10.0))
+			moved = true
+		if not moved:
+			break
+	return p
+
+
 ## A piece went up or came down: once the frame is done, clear (or give back) the ground under the building.
 func ground_changed() -> void:
 	built_ver += 1
@@ -5140,6 +5166,7 @@ func spawn_at(kind: String, p: Vector3) -> LesserSpeeb:
 	# Whatever calls it up (a ruin's guard, a named one, a pack's fellows, a husk's halves, a brood, a saucer's
 	# mites), nothing rises in a pilgrim's base: it rises past the edge and must walk in (0.50.1)
 	p = out_of_base(p)
+	p = off_pilgrims(p)
 	var e := super(kind, p)
 	if e and Game.wasteland and terrain:
 		var tp := tier_at(p)
