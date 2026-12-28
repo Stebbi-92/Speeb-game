@@ -3590,7 +3590,7 @@ func shot_piece(pid: int, at: Vector3) -> void:
 func _w_guard_shot(from: Vector3, to: Vector3) -> void:
 	if Net.dedicated or player == null or player.global_position.distance_to(from) > 160.0:
 		return
-	sfx("rifle", -8, from)
+	folk_shot("carbine", from, to, "rifle", -8)
 	burst(from, Color(1.0, 0.8, 0.45))
 
 

@@ -341,7 +341,7 @@ func _w_sentry_shot(pid: int, to: Vector3) -> void:
 		var d: Vector3 = to - head.global_position
 		head.global_rotation.y = atan2(-d.x, -d.z)
 	if w.player and w.player.global_position.distance_to(pc.pos) < 160.0:
-		w.sfx("pistol9", -10, pc.pos)
+		w.folk_shot("pistol9", pc.pos + Vector3(0, 1.6, 0), to, "pistol9", -10)
 		w.burst(pc.pos + Vector3(0, 1.6, 0), Color(1.0, 0.8, 0.45))
 
 

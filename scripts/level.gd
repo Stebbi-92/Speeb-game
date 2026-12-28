@@ -2758,6 +2758,16 @@ const FOE_GUNS := {"shotgun": ["shotgun", 0.95], "sniper": ["sniper", 1.0], "lmg
 	"pistol": ["pistol", 1.0], "pistol9": ["pistol9", 1.0], "revolver": ["revolver", 1.0], "smg": ["pistol9", 1.08],
 	"hand_cannon": ["shotgun", 0.85], "machine_gun": ["mg", 1.0]}
 
+## A shot by one of the world's own (a town's watch, a guard at a fire, a built gun, Gallowmere's rifles), aimed
+## from `from` at `to`: with the code-made shots it is heard as any other gun of its kind (sim_shot, the crack if it
+## passes near, the ears); else the old recording.
+func folk_shot(g: String, from: Vector3, to: Vector3, old: String, old_db: float) -> void:
+	if Game.sim_shots and GunSim.GUNS.has(g):
+		WEars.shot(self, g, false, from, sim_shot(g, false, from, (to - from).normalized()))
+	else:
+		sfx(old, old_db, from)
+
+
 ## A foe fires: as loud as its round, and it rings the ears near it as a pilgrim's gun would. Foes act on the host
 ## alone, so the host tells the others, and each hears it (and minds their own ears) where they stand.
 ## aim (0.50.1): the line the round really flies along (LesserSpeeb._shoot_at), so its crack is where it passes
@@ -2814,7 +2824,7 @@ func sim_shot(g: String, quiet: bool, from: Vector3, dir := Vector3.ZERO) -> flo
 		if hk < 0.999:
 			l += 20.0 * log(hk) / log(10.0)
 	var take := "gs_%s_%s" % [g, "near" if d < 80.0 and not walled and hk >= 0.9 else "far"]
-	var vol := GunSim.vol(take, l) + far_lift(l)
+	var vol := GunSim.vol(take, l) + far_lift(l, float(row.supp if quiet else row.ear))
 	if vol < -70.0:
 		return -1.0
 	_sim_play(take, vol, from, d / Calibres.SOUND)
@@ -2824,14 +2834,19 @@ func sim_shot(g: String, quiet: bool, from: Vector3, dir := Vector3.ZERO) -> flo
 	return l + (3.0 if room else 0.0)
 
 
-## (0.49.1) How much louder someone else's shot is played than the ear's mapping gives (GunSim.heard): under
-## GunSim.PIVOT the level is kept at FAR_KEEP of the drop, not GunSim.KEEP, so a far shot stands out of the world as
-## it does to a real ear and is not lost under the wind: for a rifle some 2 dB at 30 m, 4 at 100 m, 6 at 250 m, 7 at 500 m.
-## The ears' dose and the world's duck still go by the level itself.
+## How much louder someone else's shot is played than the ear's mapping gives (GunSim.heard), by its level l and
+## its gun's level at the shooter's own ear (top). A real ear squeezes the top of its range: a rifle fired a few
+## steps off is nearly as deafening as one's own, though it is 15 dB less. GunSim's mapping keeps 0.85 of every dB
+## below the pivot and shot by peak a near take came out some 13 dB under one's own shot at 5 m, where a friend's
+## sounded quiet (0.50). So from the shooter's own level down to KNEE a shot keeps NEAR_KEEP of the drop, and
+## below the knee FAR_KEEP more: for a rifle some 3 dB at 2 m, 5 at 5 m, 9 at 15 m, 11 at 40 m, 15 at 250 m. The
+## ears' dose, the world's duck and the crack go by the level itself.
+const NEAR_KEEP := 0.5
 const FAR_KEEP := 0.7
+const KNEE := 130.0
 
-static func far_lift(l: float) -> float:
-	return (GunSim.KEEP - FAR_KEEP) * maxf(GunSim.PIVOT - l, 0.0)
+static func far_lift(l: float, top := 160.0) -> float:
+	return (GunSim.KEEP - NEAR_KEEP) * maxf(top - maxf(l, KNEE), 0.0) + (GunSim.KEEP - FAR_KEEP) * maxf(KNEE - l, 0.0)
 
 
 ## A supersonic round passing the listener: its N-wave (Whitham's rule from the round's size and its speed where
