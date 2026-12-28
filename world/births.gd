@@ -340,7 +340,7 @@ func on_born(c: Dictionary, ask: bool) -> void:
 	var near := _near(k)
 	if ask and near:
 		w.hud.title_card("A child is born", _cap(tn))
-		w.hud.notify("A child is born in %s. Its people ask you to name it." % tn)
+		w.hud.notify("A child is born in %s. Its people will ask you to name it once you are safe within." % tn)
 		asking = int(c.id)
 	elif str(c.name) != "":
 		w.hud.notify("A child was born in %s while you were away. %s named it %s." % [tn, "Its folk" if fire_of(k) >= 0 else "The town", c.name])
@@ -384,12 +384,25 @@ func answer(id: int, n: String) -> bool:
 	return true
 
 
+## Whether this pilgrim is safe enough to be asked to name a child: in a town, where the weapon goes on safe (no fight
+## in it), or within the ground of the camp the child was born at.
+func safe_to_ask(id: int) -> bool:
+	var c := kid(id)
+	if c.is_empty():
+		return true   # (the prompt is dropped below)
+	var p: Vector3 = w.player.global_position
+	var f := fire_of(str(c.town))
+	if f >= 0:
+		return w.base_at(p, 0.0, true) == f
+	return w.on_safe(p)
+
+
 ## Each pilgrim, each second: the naming prompt when free to show it, and the children drawn while near.
 func tick(dt: float) -> void:
 	host_tick(dt)
 	if Net.dedicated or w.player == null:
 		return
-	if asking >= 0 and w.ui and not w.ui.is_open() and not w.player.input_locked:
+	if asking >= 0 and w.ui and not w.ui.is_open() and not w.player.input_locked and safe_to_ask(asking):
 		var c := kid(asking)
 		if c.is_empty() or str(c.name) != "":
 			asking = -1
