@@ -243,6 +243,8 @@ func _pose(delta: float) -> void:
 	var l := smoothstep(0.0, 1.0, _lie)
 	fig.sit = 1.0 - l if state != "up" else maxf(0.0, 1.0 - _up_t)
 	var sat := smoothstep(0.0, 1.0, fig.sit)
+	# Their hands are on it, and come away once it is seen to
+	fig.hands_at = Figure.hands_for({"bleed": "leg"}.get(wound_kind(), wound_kind()), fig.sit > 0.5) if state == "hurt" else []
 	fig.rotation.x = -PI * 0.5 * l
 	fig.position = Vector3(0, lerpf(-Figure.SIT_DROP * sat, LIE_Y, l), 0.85 * l)
 	if l < 0.01 and state == "hurt":

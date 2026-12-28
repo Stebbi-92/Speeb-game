@@ -2823,6 +2823,11 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		torn = _inside(ways, amount, full and not plated)
 		_mark_wounds(ways, full and not plated)
 	hp -= torn
+	if human() and boss == "":
+		if _care:
+			_care.struck(self)
+		else:
+			FoeCare.under_fire(self)
 	if _tac:
 		_tac.struck(torn / maxf(max_hp, 1.0))
 	if boss == "" and body and body.dead:
@@ -2911,6 +2916,7 @@ func _inside(ways: Array, amount: float, open: bool) -> float:
 			bleeds = 0.7
 		if body.plan.has("eye") and float(w[2]) > 0.2 and Geometry3D.get_closest_point_to_segment_uncapped(global_position, w[0], (w[0] as Vector3) + (w[1] as Vector3)).distance_to(global_position) < float(body.plan.eye):
 			body.dead = true
+			_teach({"organs": ["eye"], "limb": -1})
 		var p := Anatomy.path(fr, body.plan, w[0], w[1], float(w[2]), wide, tough)
 		if harm_kind == "dud" and int(p.limb) >= 0 and not p.through:
 			bleeds = 1.0
@@ -2931,8 +2937,37 @@ func _inside(ways: Array, amount: float, open: bool) -> float:
 				body.out_t = maxf(body.out_t, 0.0 if body.hardy else 6.0)
 		if "sac" in p.organs:
 			left += max_hp * 0.35   # its own bile burns it
+		_teach(p)
+		if _doubled == 0.0 and not body.hardy and body.plan.get("breath", false) and p.organs.any(func(o): return o in ["gut", "liver", "kidney"]):
+			_doubled = 0.9
 	_carry_wounds()
 	return left
+
+
+## The one whose blow it was learns what it met (FoeLore): the page of this form is written on their own machine.
+func _teach(p: Dictionary) -> void:
+	if last_hitter <= 0 or not level.has_method("_w_learnt"):
+		return
+	var met: Array = []
+	for o in p.organs:
+		met.append(str(o))
+	var i := int(p.limb)
+	if i >= 0:
+		if p.artery:
+			met.append("artery")
+		if float(body.limbs.get(i, 0.0)) >= Anatomy.LIMB_LAMED:
+			met.append("leg" if _is_leg(i) else "arm")
+	var parts: Array = []
+	for o in met:
+		var n := FoeLore.part(kind, o)
+		if n != "" and not n in parts and not [last_hitter, n] in _taught:
+			parts.append(n)
+			_taught.append([last_hitter, n])
+	if not parts.is_empty():
+		Net.call_peer(last_hitter, "_w_learnt", [variant if variant != "" else kind, parts])
+
+
+var _taught := []   ## [who, part] already told of this one
 
 
 ## What its wounds are heard to do (WoundSounds), from its first.
@@ -2990,15 +3025,31 @@ func _wounds_tick(delta: float) -> bool:
 	if _wound_t <= 0.0:
 		_wound_t = 0.5
 		_carry_wounds()
+	if _doubled < 0.0:
+		_doubled = minf(_doubled + delta, 0.0)   # (not again for a while)
 	if body.reel > 0.0 and not body.faint:
 		_stagger = maxf(_stagger, 0.25)   # it clutches at its throat, or doubles over, and does nothing else
+		_clutch(WoundPose.THROAT if body.bleeds_from("neck") else WoundPose.BELLY)
+	elif _doubled > 0.0 and not body.faint and body.out_t <= 0.0:
+		_doubled -= delta
+		if _doubled <= 0.0:
+			_doubled = -6.0
+		_stagger = maxf(_stagger, 0.2)
+		_clutch(WoundPose.BELLY)
+	elif _care_pose >= WoundPose.THROAT:
+		_clutch(0)
 	_leak(delta, body.rate(), body.tone, _fainted)
 	_speak_wounds(delta, _carry, body.rate())
 	_wound_sounds().tick(delta, _carry + [_fainted, body.rate(), body.tone], _speak_t > 5.0)
 	var down := body.faint or body.out_t > 0.0
 	if body.faint:
 		_down_t += delta
-	if body.dead or _down_t > 20.0:
+	else:
+		_down_t = 0.0
+	body.slow = 0.3 if _of_the_road() else 1.0
+	_ask_help(can_be_bound())
+	_trail_tick(delta)
+	if body.dead or _down_t > (FoeCare.LIE_S if can_be_bound() else 20.0):
 		hp = 0.0
 		cns_drop = false
 		die(true)
@@ -3013,9 +3064,148 @@ func _wounds_tick(delta: float) -> bool:
 			_burst = 0
 			_aim = 0.0
 			_show_wind(-1.0)
+			if _care:
+				_care._drop(self)
+			FoeCare.loss(self)
 		else:
-			_stagger = maxf(_stagger, 1.2)
+			_stagger = maxf(_stagger, 1.9 if human() else 1.2)
 	return down
+
+
+# ---------------------------------------------------------------- care for the wounded (FoeCare)
+
+var _care: FoeCare = null
+var _care_pose := 0          ## what it is doing for a wound, as the others are told it (WoundPose.TIE_LEG ... DRAG)
+var _lay_at := Vector3.INF
+var _still_t := 0.0
+
+func _drawn_form() -> SculptForm:
+	return _sculpt if _sculpt else (_fb.form if _fb else null)
+
+
+var _doubled := 0.0   ## struck in the belly: how long it is bent over it, and does nothing else
+
+## Its hands go to the wound by themselves (not while it is about something else for it).
+func _clutch(what: int) -> void:
+	if _care_pose == 0 or _care_pose >= WoundPose.THROAT:
+		care_pose(what)
+
+
+func care_pose(what: int) -> void:
+	if what == _care_pose:
+		return
+	_care_pose = what
+	var f := _drawn_form()
+	if f:
+		f.care = what
+	if what != 0 and what <= WoundPose.DRAG and level and not Net.dedicated:
+		level.sfx({WoundPose.DRAG: "cloth", WoundPose.PRESS: "wound_seal", WoundPose.TEND: "wound_bind"}.get(what, "wound_strap"), -8, global_position)
+
+
+## One of the Hearthless met on the open road or in a camp of theirs: their wounded can be helped, by each other or by a
+## pilgrim. Not one of a raid.
+func _of_the_road() -> bool:
+	return kind.begins_with("hl_") and boss == "" and not has_meta("raid")
+
+
+func is_down() -> bool:
+	return _fainted
+
+
+## Down, and not past help. (A puppet goes by what the host tells.)
+func can_be_bound() -> bool:
+	if not _alive or not _fainted or not kind.begins_with("hl_"):
+		return false
+	if puppet:
+		return _told.size() >= 7 and int(_told[4]) == 2
+	return _of_the_road() and body != null and body.can_be_saved()
+
+
+## Whether it has done with fighting: it ran, or was bound.
+func gives_up() -> bool:
+	return has_meta("spared") or (_care != null and _care.state in ["broke", "spared"])
+
+
+func _ask_help(on: bool) -> void:
+	if on and not is_in_group("wounded"):
+		add_to_group("wounded")
+	elif not on and is_in_group("wounded"):
+		remove_from_group("wounded")
+
+
+## (group "wounded", WWounds) What it wants, from how it bleeds.
+func wound_kind() -> String:
+	if not can_be_bound():
+		return ""
+	var tone: String = body.tone if not puppet else str(_told[6])
+	return {"froth": "chest", "gut": "belly", "dark": "belly"}.get(tone, "bleed")
+
+
+func wound_name() -> String:
+	return str(spec.get("name", ""))
+
+
+## (group "wounded") A pilgrim has bound him.
+func treated(by: int) -> void:
+	if level.has_method("_rq_foe_bind"):
+		level.shared("_rq_foe_bind", [by, net_id])
+
+
+## (host) Someone has bound its wounds: it bleeds no more, and comes round.
+func bound() -> void:
+	body.save()
+	_down_t = 0.0
+	disarm(true)
+	if _limp and is_instance_valid(_limp):
+		var h: Vector3 = _limp.hips_at()   # (he gets up where he lies, not where he was held)
+		haul_to(h)
+		_lay_at = global_position
+
+
+## His gun or his blade is out of his hands for good (as the others are told, with his wounds).
+var _disarmed := false
+
+func disarm(on: bool) -> void:
+	_disarmed = on
+	var f := _drawn_form()
+	if f:
+		f.disarmed = on
+
+
+## It wants no more of this: nothing drawn, nothing aimed.
+func _stand_down() -> void:
+	_aim = 0.0
+	_burst = 0
+	_wind = 0.0
+	_guard = false
+	_pounce = 0.0
+	mind = "flee"
+	_flee_t = 9999.0
+	_show_wind(-1.0)
+
+
+## (host) Hauled along by another: where its body is, is where it is drawn to (_trail_tick, on every machine).
+func haul_to(at: Vector3) -> void:
+	global_position = Vector3(at.x, float(_limp_ground().call(at.x, at.z)) + float(spec.radius), at.z)
+
+
+## Its limp body follows when it is moved: held by the collar, the rest trailing over the ground (Limp.haul).
+func _trail_tick(delta: float) -> void:
+	if not _fainted or _limp == null or not is_instance_valid(_limp):
+		_lay_at = Vector3.INF
+		return
+	if _lay_at == Vector3.INF:
+		_lay_at = global_position
+		return
+	var moved := Vector2(global_position.x - _lay_at.x, global_position.z - _lay_at.z).length()
+	if moved > 0.02:
+		_lay_at = global_position
+		_still_t = 0.0
+		_limp.haul(global_position + Vector3(0, 0.42 - float(spec.radius), 0))
+	elif _still_t < 0.5:
+		_still_t += delta
+		if _still_t >= 0.5:
+			_limp.let_lie()
 
 
 var _wound_t := 0.0
@@ -3041,19 +3231,31 @@ var _speak_t := -1.0
 var _words: Label3D
 var said_wounds := []   ## what it has said of its wounds (for the check)
 
-## An Unlit who is hurt says so, in the wounded lines of its voice: first where it is hurt, then that it bleeds, or
+## Whose voice it speaks of its wounds in: one of the two Unlit, or one of the four men of the road (bible, Road lines,
+## "The wounded"; the bodies drawn for the Hearthless are all unshaven men, so its two women wait for bodies of their
+## own). By its number, so it is the same on every machine and those who rose together differ.
+func wound_voice() -> String:
+	if kind.begins_with("hl_"):
+		return "road.bandit_%d" % (1 + absi(net_id) % 4)
+	return "road.unlit_%d" % (1 + absi(str(name).hash()) % 2)
+
+
+## One of the Unlit or the Hearthless who is hurt says so, in the wounded lines of its voice: first where it is hurt, then that it bleeds, or
 ## asks, or is going. Murmured, with the words over its head, until the lines are recorded (WVoices).
 func _speak_wounds(delta: float, c: Array, rate: float) -> void:
-	if not kind.begins_with("unlit") or Net.dedicated or level.player == null:
+	if not human() or Net.dedicated or level.player == null:
 		return
 	if _speak_t < 0.0:
 		_speak_t = randf_range(0.8, 2.0)
 	_speak_t -= delta
-	if _speak_t > 0.0 or _fainted or global_position.distance_squared_to(level.player.global_position) > 900.0:
+	var asks := can_be_bound()   # (down, and may yet be helped: he has breath enough to ask)
+	if _speak_t > 0.0 or (_fainted and not asks) or global_position.distance_squared_to(level.player.global_position) > (900.0 if not asks else 225.0):
 		return
 	_speak_t = randf_range(7.0, 13.0)
 	var what := "bleed" if rate > 0.004 else "plea"
-	if float(c[3]) > 0.6:
+	if asks:
+		what = "plea" if randf() < 0.65 else "fading"
+	elif float(c[3]) > 0.6:
 		what = "fading"
 	elif said_wounds.is_empty():
 		if float(c[0]) > 0.3:
@@ -3064,11 +3266,23 @@ func _speak_wounds(delta: float, c: Array, rate: float) -> void:
 			what = "chest"
 	elif randf() < 0.4:
 		what = "plea"
-	var vid := "road.unlit_%d" % (1 + absi(str(name).hash()) % 2)
-	var line := WVoices.wounded_line(vid, what)
+	say_wounded(what)
+
+
+## One of its voice's lines of that kind, said, with its words over its head until it is recorded.
+func say_wounded(what: String, line := "") -> void:
+	if Net.dedicated or level.player == null:
+		return
+	var vid := wound_voice()
+	if line == "":
+		line = WVoices.wounded_line(vid, what)
 	if line == "":
 		return
 	said_wounds.append(line)
+	_say_line(vid, line)
+
+
+func _say_line(vid: String, line: String) -> void:
 	var v := WVoices.on(self, vid, vid)
 	v.say(line, clampf(line.length() / 40.0, 0.7, 2.6))
 	if is_instance_valid(_words):
@@ -3582,6 +3796,21 @@ func _last_cry() -> void:
 	_cry(c, -5.0 if c != "whispers" else -2.0, c in HUMAN_CRIES)
 
 
+## The nearest of the Hearthless who saw him fall says so.
+func _seen_to_fall() -> void:
+	var near: LesserSpeeb = null
+	var nd := 22.0
+	for e in level.enemies:
+		if e is LesserSpeeb and is_instance_valid(e) and e != self and e.is_alive() and e.kind.begins_with("hl_") and not e.is_down() and e._speak_t < 6.0:
+			var d: float = e.global_position.distance_to(global_position)
+			if d < nd:
+				nd = d
+				near = e
+	if near and randf() < 0.7 and level.player and near.global_position.distance_to(level.player.global_position) < 40.0:
+		near._speak_t = 9.0
+		near.say_wounded("witness")
+
+
 func die(slain: bool) -> void:
 	if not _alive:
 		return
@@ -3620,6 +3849,10 @@ func die(slain: bool) -> void:
 		level.foes.erase(net_id)   # solo too: only a host's net tick swept the list, so solo kept every freed foe
 	if Net.is_host() and not puppet:
 		Net.foe_died(net_id, slain, last_hitter, cns_drop)
+	if slain and not puppet and has_meta("band"):
+		FoeCare.loss(self)
+	if slain and kind.begins_with("hl_"):
+		_seen_to_fall()
 	if slain:
 		level.burst(global_position, head.fur)
 		if mine:
@@ -3972,7 +4205,7 @@ func faint_pose(on: bool) -> void:
 		if f:
 			f.limp = false
 			f.posed = 0   # (posed at once, seen or not: it gets up into how it is now, not how it stood)
-		l.rise(1.0)
+		l.rise(1.7 if f and f._d.legs.size() == 2 else 1.0)
 
 
 ## How it carries its wounds, each 0..1. leg: a limp, at 1 the leg dragged. back: its legs gone, it hauls itself on
@@ -4260,19 +4493,23 @@ func net_state() -> Array:
 
 ## [leg, back, arm, weak, down, how fast it bleeds, its tone], or [] when it has no wounds.
 func _tell_wounds() -> Array:
-	if body == null or boss != "" or not body.wounded():
+	if body == null or boss != "" or not (body.wounded() or _care_pose != 0):
 		return []
-	return _carry + [_fainted, snappedf(body.rate(), 0.0005), body.tone]
+	return _carry + [(2 if can_be_bound() else 1) if _fainted else 0, snappedf(body.rate(), 0.0005), body.tone, _care_pose, _disarmed]
 
 
 func net_apply(st: Array) -> void:
 	if st.size() > 14 and st[14] is Array:
 		var was := _told
 		_told = st[14]
-		if _told != was and (_told.size() == 7 or was.size() == 7):
-			var c: Array = _told if _told.size() == 7 else [0.0, 0.0, 0.0, 0.0, false, 0.0, ""]
+		if _told != was and (_told.size() >= 7 or was.size() >= 7):
+			var c: Array = _told if _told.size() >= 7 else [0.0, 0.0, 0.0, 0.0, false, 0.0, ""]
 			wound_pose(c[0], c[1], c[2], c[3])
 			_wound_sounds().told(was, _told)
+			care_pose(int(_told[7]) if _told.size() > 7 else 0)
+			_ask_help(int(c[4]) == 2)
+			if _told.size() > 8 and bool(_told[8]) != _disarmed:
+				disarm(bool(_told[8]))
 			if bool(c[4]) != _fainted:
 				faint_pose(bool(c[4]))
 	var to: Vector3 = st[3]
@@ -4314,10 +4551,11 @@ func _puppet_tick(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, _net_body_y, minf(1.0, delta * 12.0))
 	head.rotation.y = lerp_angle(head.rotation.y, _net_head.x, minf(1.0, delta * 12.0))
 	head.rotation.x = lerpf(head.rotation.x, _net_head.y, minf(1.0, delta * 12.0))
-	if _told.size() == 7:
+	if _told.size() >= 7:
 		_leak(delta, float(_told[5]), str(_told[6]), _fainted)
 		_speak_wounds(delta, _told, float(_told[5]))
 		_wound_sounds().tick(delta, _told, _speak_t > 5.0)
+		_trail_tick(delta)
 		if _fainted:
 			return
 	_flash = maxf(0.0, _flash - delta * 5.0)
@@ -5148,6 +5386,8 @@ func _rush(d: float) -> float:
 
 ## A noise at a place, carrying radius far. Near, it knows where it came from; further, it goes to look.
 func hear(at: Vector3, radius: float) -> void:
+	if radius >= FoeCare.LOUD and not puppet and human() and global_position.distance_squared_to(at) < FoeCare.HEARD * FoeCare.HEARD:
+		FoeCare.under_fire(self)
 	if not _alive or puppet or mind == "hunt" or mind == "flee" or _fb == null:
 		return
 	var d := global_position.distance_to(at)
@@ -5265,6 +5505,30 @@ func _show_mark(t: String) -> void:
 	_mark_t = 2.5
 
 
+## How badly hurt it is and feels, 0 (whole) to 1: its trunk torn; and for people, who feel the rest of it, the blood
+## they have lost, the breath failing in them, and a leg or an arm that is no more use. Past NERVE they look to
+## themselves: a gunman falls back or keeps behind cover, and any of them may break off and run.
+const NERVE := 0.7
+const HURT_BAD := 0.65   ## a gunman gives ground a little before that
+
+func hurt_k() -> float:
+	var h := 1.0 - hp / maxf(max_hp, 1.0)
+	if body == null or boss != "" or not human():
+		return h
+	h = maxf(h, (1.0 - body.blood) / (1.0 - Anatomy.DOWN_BLOOD) * 0.95)
+	if body.plan.get("breath", false):
+		h = maxf(h, (1.0 - body.air) / (1.0 - Anatomy.DOWN_AIR) * 0.95)
+	# A limb is not one's life: it takes a man out of the fight, and is not by itself the end of him
+	var arm := float(_carry[2])
+	h = maxf(h, NERVE + 0.05 if arm >= 0.9 else arm * 0.6)
+	return maxf(h, NERVE if float(_carry[1]) > 0.0 else float(_carry[0]) * 0.67)   # (a ruined leg: to cover, not to run)
+
+
+## How much of that it bears: the braver the world's foes (Enemy skill), the more.
+func nerve_at(base: float) -> float:
+	return base + ([-0.08, 0.0, 0.08][FoeTactics.rule()] if human() else 0.0)
+
+
 ## The foe's mind, each frame: what it notices, and where it goes when it is not hunting.
 ## Returns the way it wants to go, or null when it hunts and the usual closing in applies.
 func _think(delta: float, p: Node3D, fd: float, speed: float):
@@ -5276,6 +5540,10 @@ func _think(delta: float, p: Node3D, fd: float, speed: float):
 	if has_meta("raid") or not Game.wasteland or boss != "":
 		mind = "hunt"
 		return null
+	if human() and body:   # (whatever is on its mind: a lull is when the pilgrim is out of sight)
+		var c = FoeCare.of(self).think(self, delta, p, fd, speed)
+		if c != null:
+			return c
 	_look_t -= delta
 	var seen := false
 	if _look_t <= 0.0:
@@ -5290,8 +5558,8 @@ func _think(delta: float, p: Node3D, fd: float, speed: float):
 			_lost_t += 0.3
 	if mind == "hunt" and fd < 5.0:
 		_lost_t = 0.0   # close enough to hear its breathing
-	# Badly hurt, an Unlit breaks off and runs, once, then comes back at you
-	if mind == "hunt" and not _fled and human() and hp < max_hp * 0.3:
+	# Badly hurt, a person breaks off and runs, once, then comes back at you (one who can only crawl does not try)
+	if mind == "hunt" and not _fled and human() and float(_carry[1]) <= 0.0 and hurt_k() > nerve_at(NERVE):
 		_fled = true
 		mind = "flee"
 		_flee_t = 5.0
@@ -5389,7 +5657,7 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 	_bar_tick(delta)
 	if WPerf.on: _lap_mark("looks")
 	var want := Vector3.ZERO
-	var hurt_bad := hp < max_hp * 0.35
+	var hurt_bad := hurt_k() > nerve_at(HURT_BAD)
 	var away = null if frozen or _prowl else _think(delta, p, fd, speed)
 	if WPerf.on: _lap_mark("think")
 	if away != null:
@@ -5402,7 +5670,7 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 			velocity.x = lerpf(velocity.x, away.x, minf(1.0, delta * 6.0))
 			velocity.z = lerpf(velocity.z, away.z, minf(1.0, delta * 6.0))
 			velocity.y -= 22.0 * delta
-		if Vector2(away.x, away.z).length() > 0.2:
+		if Vector2(away.x, away.z).length() > 0.2 and not (_care and _care.facing):
 			rotation.y = lerp_angle(rotation.y, atan2(away.x, away.z), minf(1.0, delta * 6.0))
 		_slide()
 		if is_on_floor() and velocity.y < 0.0:

@@ -80,6 +80,7 @@ var chosen := ""          ## the wound chosen on the body's page, treated before
 var grey := 0.0           ## how grey the sight is with blood lost (WDread shows it with the dread's own)
 var lost := 0.0           ## health lost to the deep bleeds now open
 var doing := {}           ## the care under way: {"who": "" oneself | "friend" | "node", "id", "key", "item", "secs", "t", "after", "auto", "label"}
+var _view: CareView       ## what is used, low in one's sight, while it is
 var rng := RandomNumberGenerator.new()
 
 var _grace := 0.0
@@ -570,6 +571,8 @@ func _treat_tick(delta: float) -> void:
 		_snd = 1.5
 		w.sfx(SOUND.get(str(doing.item), "wound_bind"), -5)
 	w.hud.set_prompt(doing.label, clampf(float(doing.t) / float(doing.secs), 0.01, 1.0))
+	if is_instance_valid(_view):
+		_view.k = clampf(float(doing.t) / float(doing.secs), 0.0, 1.0)
 	if float(doing.t) >= float(doing.secs):
 		_finish()
 
@@ -649,7 +652,31 @@ func _start(d: Dictionary) -> void:
 	doing = d
 	doing["t"] = 0.0
 	_snd = 0.0
+	_show_care()
 	Game.untoggle("run")
+
+
+## The weapon goes down out of the way (Arms.tending) and what is used comes up in its place, low in the sight.
+func _show_care() -> void:
+	if is_instance_valid(_view):
+		_view.queue_free()
+	_view = null
+	if w.player.weapon:
+		w.player.weapon.tending = not doing.is_empty()
+	if not doing.is_empty() and w.player.cam:
+		_view = CareView.new().setup(str(doing.item))
+		w.player.cam.add_child(_view)
+
+
+## What this pilgrim is treating, for their friends to see: "" nothing, "other" someone else, or the place.
+func at_work() -> String:
+	if doing.is_empty():
+		return ""
+	if doing.who != "":
+		return "other"
+	if kind_of(str(doing.key)) == "chest":
+		return "chest"
+	return {"leg": "leg", "arm": "arm", "head": "head"}.get(place_of(str(doing.key)), "belly")
 
 
 ## Lets go of the care under way, with nothing used. broken_off: by a blow or a sprint, so it is said.
@@ -657,6 +684,7 @@ func stop(broken_off := false) -> void:
 	if doing.is_empty():
 		return
 	doing = {}
+	_show_care()
 	w.hud.set_prompt("", 0.0)
 	if broken_off:
 		w.hud.notify("Broken off.")
@@ -675,6 +703,7 @@ func _still_there() -> bool:
 func _finish() -> void:
 	var d := doing
 	doing = {}
+	_show_care()
 	w.hud.set_prompt("", 0.0)
 	match str(d.who):
 		"":

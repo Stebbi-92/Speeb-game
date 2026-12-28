@@ -447,7 +447,7 @@ class Body:
 		if rate > 0.0:
 			if Anatomy.REEL.has(organ) and k >= 0.5 and not hardy:
 				reel = minf(reel, Anatomy.REEL[organ]) if reel > 0.0 else float(Anatomy.REEL[organ])
-			bleeds.append([rate, float(o.get("clot", 0.0)), str(o.tone), in_limb])
+			bleeds.append([rate, float(o.get("clot", 0.0)), str(o.tone), in_limb, organ])
 			if bleeds.size() > 12:   # many small ones are one
 				bleeds.sort_custom(func(a, b): return a[0] > b[0])
 				for i in range(10, -1, -1):
@@ -464,6 +464,42 @@ class Body:
 			"nerve": nerve, "cut": cut, "reel": reel, "dead": dead or trunk <= 0.0, "arms": arms}
 		met = []
 		return out
+
+	var artery_leg := true    ## the artery that was opened is a leg's
+	var sealed := false       ## its chest is closed: its breath fails no further
+	var slow := 1.0           ## how fast a downed one loses what it has left (one who may yet be bound: LesserSpeeb)
+
+	func bleeds_from(organ: String) -> bool:
+		return bleeds.any(func(b): return b[4] == organ)
+
+	## Tied off, or closed.
+	func close(organ: String) -> void:
+		bleeds = bleeds.filter(func(b): return b[4] != organ)
+
+	## Something a dressing pressed to the body helps, and has not yet had.
+	func wants_dressing() -> bool:
+		return (lungs > 0 and not sealed) or bleeds.any(func(b): return b[4] in ["liver", "kidney"])
+
+	## Pressed to one's own body: a hole in the chest is closed; what bleeds deep inside bleeds slower.
+	func dress() -> void:
+		sealed = true
+		for b in bleeds:
+			if b[4] in ["liver", "kidney"]:
+				b[0] *= 0.4
+				b[4] = "dressed"
+
+	## Whether anyone could still do anything for it.
+	func can_be_saved() -> bool:
+		return faint and not dead and not cut and not felled and not windpipe and hearts == 0
+
+	## Bound by another: it bleeds no more, breathes, and comes round, weak.
+	func save() -> void:
+		bleeds.clear()
+		sealed = true
+		slow = 1.0
+		out_t = 0.0
+		blood = maxf(blood, 0.66)
+		air = maxf(air, 0.45)
 
 	func rate() -> float:
 		var r := 0.0
@@ -484,6 +520,7 @@ class Body:
 				limbs[i] = maxf(limbs[i], Anatomy.LIMB_LAMED * (2.0 if share > 0.2 else 1.2))
 			if p.artery:
 				open("artery", wide_k)
+				artery_leg = bool(is_leg.call(i))
 			else:
 				open("flesh", wide_k, true)
 			if plan.get("knots", false) and is_leg.call(i):
@@ -531,6 +568,7 @@ class Body:
 						open("liver", wide_k)
 				"lung":
 					lungs += 1
+					sealed = false
 					open("lung", wide_k)
 				"windpipe":
 					windpipe = true
@@ -563,10 +601,11 @@ class Body:
 				b[1] -= delta * (0.4 if running else 1.0)
 				if b[1] <= 0.0:
 					bleeds.remove_at(i)
-		blood = maxf(0.0, blood - loss * delta)
-		if plan.get("breath", false) and (lungs > 0 or windpipe):
-			var going := float(Anatomy.ORGANS.lung.air) * minf(lungs, 2.0) + (float(Anatomy.ORGANS.windpipe.air) if windpipe else 0.0)
-			air = maxf(0.0, air - going * delta * (1.0 if running else 0.6) * (0.3 if hardy else 1.0))
+		var k := slow if can_be_saved() else 1.0
+		blood = maxf(0.0, blood - loss * delta * k)
+		if plan.get("breath", false) and ((lungs > 0 and not sealed) or windpipe):
+			var going := (0.0 if sealed else float(Anatomy.ORGANS.lung.air) * minf(lungs, 2.0)) + (float(Anatomy.ORGANS.windpipe.air) if windpipe else 0.0)
+			air = maxf(0.0, air - going * delta * (1.0 if running else 0.6) * (0.3 if hardy else 1.0) * k)
 		if cut and plan.get("breath", false):
 			air = maxf(0.0, air - APNOEA * delta)
 		if reel > 0.0:

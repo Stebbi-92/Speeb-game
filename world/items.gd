@@ -164,6 +164,7 @@ const DB := {
 	"tar": {"name": "Tar", "kind": "material", "stack": 40, "value": 9, "color": Color(0.12, 0.1, 0.09), "text": "Black and sticky. Gathered in the Tar Marsh."},
 	"obsidian": {"name": "Obsidian", "kind": "material", "stack": 40, "value": 14, "color": Color(0.1, 0.09, 0.12), "text": "Black glass from the Basalt Heights. Sharper than iron."},
 	"hatchet": {"name": "Hatchet", "kind": "tool", "stack": 1, "value": 20, "color": Color(0.4, 0.4, 0.42), "text": "Deadwood comes away twice as fast."},
+	"mallet": {"name": "Mallet", "kind": "tool", "stack": 1, "value": 15, "color": Color(0.55, 0.38, 0.24), "text": "A wooden maul with an iron band. Mending what you have built costs half as much while you carry it."},
 	"ash_radio": {"name": "Ash-Radio", "kind": "tool", "stack": 1, "value": 40, "color": Color(0.5, 0.45, 0.35), "text": "Carried, it picks up the waste's broadcasts: who is in trouble out there, and what the night will bring."},
 	"prybar": {"name": "Pry Bar", "kind": "tool", "stack": 1, "value": 30, "color": Color(0.35, 0.35, 0.38), "text": "Opens what was sealed: iron chests and vault doors."},
 	# The Drowned Fleet's keepsakes (0.34): one in each grey ship's hold, the first time it is boarded
@@ -363,6 +364,7 @@ const RECIPES := [
 	{"id": "fuel", "n": 60, "cost": {"oil": 1, "tar": 1}, "bench": true},
 	{"id": "pick", "n": 1, "cost": {"wood": 4, "bar_iron": 2}, "bench": true},
 	{"id": "hatchet", "n": 1, "cost": {"wood": 3, "bar_iron": 2}, "bench": true},
+	{"id": "mallet", "n": 1, "cost": {"wood": 3, "bar_iron": 1}, "bench": true},
 	{"id": "prybar", "n": 1, "cost": {"bar_iron": 4}, "bench": true},
 	{"id": "ash_radio", "n": 1, "cost": {"scrap": 6, "fittings_fine": 1, "oil": 1}, "bench": true},
 	{"id": "roast", "n": 1, "cost": {"raw_meat": 1}, "bench": false, "fire": true},
@@ -580,7 +582,7 @@ const STOCK := {
 	"trader": ["shells", "rounds", "cotton_plugs", "tuber_seed", "tuber", "bandage", "meat", "cloth", "scrap", "oil", "cigarettes", "ash_leaf_seed", "papers", "salt_leaf", "grain_seed", "crate_hen", "crate_rooster", "ale_bloom", "ale_shore"],
 	"oilwright": ["oil", "herb", "beacon_oil", "incendiary"],
 	"baker": ["pie", "stew", "tuber", "egg", "grain_seed", "ale_bloom"],   # (a stall under a loaf: no named baker)
-	"smith": ["pick", "hatchet", "prybar", "ash_radio", "scrap", "charcoal", "bar_iron", "shells", "rounds", "rifle", "rockets", "frag", "fittings_fine", "lighter_steel"],
+	"smith": ["pick", "hatchet", "prybar", "mallet", "ash_radio", "scrap", "charcoal", "bar_iron", "shells", "rounds", "rifle", "rockets", "frag", "fittings_fine", "lighter_steel"],
 	"healer": ["bandage", "tourniquet", "ash_moss", "splint", "wax_patch", "first_aid_kit", "salve", "salts", "herb", "herb_seed", "milk"],
 	"quartermaster": ["shells", "rounds", "rifle", "meat", "cloth", "bandage", "tourniquet", "first_aid_kit", "scrap", "cigarettes", "cig_case", "frag", "ale_dark"],
 }
