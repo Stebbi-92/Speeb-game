@@ -10080,6 +10080,92 @@ func debug_towns() -> void:
 	get_tree().quit()
 
 
+## The village (0.50): a hamlet of six with a Watch-fire, a gate and a wall ring is a village of ten; the Watch-fire's
+## ground is sheltered; a guard shoots a raider and, pressed, is knocked down until dawn, never killed; a farmer takes in
+## a ripe planter and sows it again; a trader's caravan leaves goods on its dawn.
+func debug_village() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var c: Vector3 = player.global_position + Vector3(12, 0, 0)
+	var put := func(kind: String, off: Vector3, yaw := 0.0):
+		builder._rq_build(1, kind, gpos(Vector2(c.x + off.x, c.z + off.z)), yaw)
+	put.call("campfire", Vector3.ZERO)
+	for i in 12:
+		put.call("bedroll", Vector3(-9.0 + i * 1.6, 0, 5.0))
+	put.call("torch", Vector3(0, 0, -3))
+	put.call("chest", Vector3(3, 0, 3))
+	put.call("chest", Vector3(-3, 0, 3))
+	put.call("well", Vector3(-5, 0, -5))
+	put.call("cookpot", Vector3(5, 0, -5))
+	put.call("planter", Vector3(8, 0, 0))
+	await get_tree().create_timer(0.5).timeout
+	var fire := builder.near_pid(gpos(Vector2(c.x, c.z)), "campfire", 2.0)
+	inv.add("wood", 10)
+	add_wood(fire)
+	for i in 6:
+		_w_settler({"id": 200 + i, "fire": fire, "job": "woodcutter", "name": "Rook%d" % i, "seed": i, "want": ["tar", 99]})
+	shared("_rq_portal_name", [fire, "Ashgate"])
+	await get_tree().create_timer(0.2).timeout
+	var hamlet: bool = settlers.step_at(fire) == 1
+	var lacks: Array = settlers.missing_for(fire, 2)
+	var told: bool = lacks.any(func(l): return "Watch-fire" in str(l)) and lacks.any(func(l): return "gate" in str(l)) and lacks.any(func(l): return "wall about it" in str(l))
+	var early_jobs: bool = not settlers.JOBS.keys().filter(func(j): return int(settlers.JOBS[j].get("step", 0)) <= 1).has("guard")
+	put.call("watch_fire", Vector3(0, 0, -10))
+	put.call("gate", Vector3(-1.5, 0, -18))
+	for i in 12:
+		put.call("palisade", Vector3(-18.0 + i * 3.0, 0, 18.0))
+	await get_tree().create_timer(0.5).timeout
+	var village: bool = settlers.step_at(fire) == 2 and settlers.cap_at(fire) == 10
+	var watched: bool = watch_fire_at(pieces[fire].pos) and sheltered_at(pieces[fire].pos + Vector3(20, 0, 0)) and WBuildTiers.rung_of("watch_fire") >= 0
+	# A guard at night: a shot at a raider, then worn down by raiders at the fire, and up again at dawn
+	_w_settler({"id": 300, "fire": fire, "job": "guard", "name": "Hesse", "seed": 7, "want": ["tar", 99]})
+	clock = 23.0
+	night = true
+	var e = _spawn_near("rusher", player.global_position + Vector3(-90, 0, 0), 5.0, 15.0, true)
+	var shot := false
+	var down := false
+	if is_instance_valid(e):
+		e.global_position = pieces[fire].pos + Vector3(15, 0.3, 0)
+		var hp0: float = e.hp
+		settlers.guard_tick(2.5)
+		shot = not is_instance_valid(e) or float(e.hp) < hp0 or not e.is_alive()
+		if is_instance_valid(e):
+			e.hp = 99999.0   # a raider who will not fall, to see a guard worn down
+		for k in 60:
+			if not is_instance_valid(e) or not e.is_alive():
+				break
+			e.global_position = pieces[fire].pos + Vector3(2, 0.3, 0)
+			settlers.guard_tick(0.5)
+			if settlers.guard_down(300):
+				down = true
+				break
+	clock = 12.0
+	night = false
+	var alive: bool = settlers.list.any(func(s0): return int(s0.id) == 300)
+	# A farmer, a ripe planter; a trader whose caravan comes this dawn
+	var pl := builder.near_pid(gpos(Vector2(c.x + 8, c.z)), "planter", 2.0)
+	_w_plant(pl, "tuber_seed", world_hours() - 100.0)
+	_w_settler({"id": 301, "fire": fire, "job": "farmer", "name": "Selk", "seed": 3, "want": ["tar", 99]})
+	_w_settler({"id": 302, "fire": fire, "job": "trader", "name": "Ivo", "seed": (WSettlers.TRADER_EVERY - day % WSettlers.TRADER_EVERY) % WSettlers.TRADER_EVERY, "want": ["tar", 99]})
+	settlers._put([settlers.chests_at(fire)[0]], "meat", 20)
+	var tuber0 := 0
+	for cid in settlers.chests_at(fire):
+		tuber0 += _cont_count(cid, "tuber")
+	settlers.host_dawn(0.0)
+	await get_tree().create_timer(0.3).timeout
+	var tuber1 := 0
+	for cid in settlers.chests_at(fire):
+		tuber1 += _cont_count(cid, "tuber")
+	var farmed: bool = tuber1 > tuber0 and pieces[pl].crop == "tuber_seed" and crop_left(pl) > 0.0
+	var lines: Array = ledger.get("lines", [])
+	var up: bool = not settlers.guard_down(300) and (not down or lines.any(func(l): return "Hesse the guard was knocked down" in str(l)))
+	var traded: bool = lines.any(func(l): return "Ivo the trader's caravan came in" in str(l))
+	print("VILLAGE hamlet=%s told=%s early_jobs=%s village=%s watched=%s shot=%s down=%s alive=%s up=%s farmed=%s traded=%s" % [
+		hamlet, told, early_jobs, village, watched, shot, down, alive, up, farmed, traded])
+	get_tree().quit()
+
+
 ## (testing) Whether a fire's place is not snug enough to draw settlers (so room_at says no for that, not the cap).
 func w_comfort_low(fire: int) -> bool:
 	return comfort(pieces[fire].pos) < WSettlers.SNUG
