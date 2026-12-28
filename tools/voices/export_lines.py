@@ -10,6 +10,7 @@ Sources (all in this repo, read fresh every run):
   docs/bible/16-road-lines.md     the wounded (section 12): the bandits' and the Unlit's voices and what they cry
   docs/bible/13c-wound-lines.md   the wounded: each person's own lines, two for each kind of wound
   world/quests.gd                 the quest dialogue: the beacon road and the stories
+  world/spared.gd                 what a Hearthless who was spared says when he is met again
 
 Run it again whenever any of those change; the renderer only renders what is new or changed.
 Standard library only, so it runs anywhere:  python tools/voices/export_lines.py
@@ -94,6 +95,8 @@ STYLE = {
     "unlit after": "soft, shaken, uncertain, trembling",
     "unlit fading": "fading whisper, frightened, very weak",
     "unlit witness": "soft, anxious, almost a whisper",
+    # One of the Hearthless who was bound and let go, met again some days on (world/spared.gd): no fear of dying now
+    "bandit spared": "quiet, low and tired, wary, plain and sincere",
 }
 WOUND_CHAPTER = "20. The wounded"
 WOUND_SHARE = 3   # how many shared lines of each kind of wound a townsperson's voice may be dealt one from
@@ -389,6 +392,15 @@ def wound_share(vids: list[str], lines: list[dict]) -> list[dict]:
         out += [{**{k: l[k] for k in ("text", "tags", "src")}, "voice": holder[l["text"]]}
                 for l in ls if l["text"] in holder]
     return out
+
+
+def read_spared(voices: dict) -> list[dict]:
+    """world/spared.gd WORDS: what a Hearthless who was spared says when he is met again, in the words the game says
+    (a clip's id is made from them). Any of the men of the road may be the one (Enemy.wound_voice)."""
+    w = _gd_literal((ROOT / "world/spared.gd").read_text(encoding="utf-8"), "WORDS")
+    texts = [w["hail"], *w["say"], w["come_in"]]
+    return [{"voice": f"road.bandit_{i}", "text": para, "tags": ["bandit spared"], "src": "spared.gd"}
+            for i in range(1, 5) if f"road.bandit_{i}" in voices for t in texts for para in pieces(t)]
 
 
 def write_wounded(voices, out_lines):
@@ -785,6 +797,7 @@ def main() -> int:
     wv, wl = read_wounded()
     voices.update(wv)
     lines += wl
+    lines += read_spared(voices)
 
     for vid, desc in ROAD_VOICES.items():
         if vid in voices and not voices[vid]["description"]:
