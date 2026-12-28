@@ -5559,6 +5559,37 @@ func ask_rest(kind := "fire", pid := -1) -> void:
 	_draw_rest()
 
 
+## At a fire with settlers (0.50): what the place is, what it lacks to grow, what it is short of, and its name.
+func _town_rows(fire: int) -> void:
+	var st: WSettlers = w.settlers
+	var n := st.at_fire(fire).size()
+	if n == 0:
+		return
+	var stn := st.step_at(fire)
+	var nm := st.town_name(fire)
+	var head := "%s, a %s: %d of %d settlers" % [nm, WSettlers.STEPS[stn].name, n, st.cap_at(fire)] if nm != "" else "A %s: %d of %d settlers" % [WSettlers.STEPS[stn].name, n, st.cap_at(fire)]
+	_body.add_child(_label(head, 18, GOLD))
+	if stn + 1 < WSettlers.STEPS.size():
+		_body.add_child(_wrap("To grow into a %s it wants %s." % [WSettlers.STEPS[stn + 1].name, ", ".join(st.missing_for(fire, stn + 1))], 16, DIM, 900))
+	var short := st.short_at(fire)
+	if not short.is_empty():
+		_body.add_child(_wrap("Short of %s: the settlers bring half at dawn until it is put right." % WSettlers.short_words(short), 16, Color(0.95, 0.7, 0.45), 900))
+	if n >= WSettlers.NAME_AT:
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 12)
+		var field := LineEdit.new()
+		field.text = nm
+		field.placeholder_text = "What is this place called?"
+		field.max_length = 24
+		field.custom_minimum_size = Vector2(320, 0)
+		field.add_theme_font_size_override("font_size", 18)
+		hb.add_child(field)
+		var save := func(): w.shared("_rq_portal_name", [fire, field.text])
+		field.text_submitted.connect(func(_t): save.call())
+		hb.add_child(_chip("Rename it" if nm != "" else "Name it", false, save))
+		_body.add_child(hb)
+
+
 func _draw_rest() -> void:
 	_clear()
 	var top := HBoxContainer.new()
@@ -5570,6 +5601,7 @@ func _draw_rest() -> void:
 		_bed_rows()
 	if _rest_kind == "fire" and _rest_pid >= 0:
 		_body.add_child(_fuel_row(_rest_pid))
+		_town_rows(_rest_pid)
 		if not w.burning(_rest_pid):
 			_body.add_child(_wrap("Add wood before you rest.", 20, PALE))
 			return
@@ -5680,6 +5712,8 @@ func open_planter(pid: int) -> void:
 func planter_changed(pid: int) -> void:
 	if pid == _pid and _panel_name in ["planter", "coop", "portal", "hall"]:
 		_redraw()
+	elif pid == _rest_pid and _panel_name == "rest":
+		_draw_rest()
 
 
 func _draw_planter() -> void:
@@ -6811,6 +6845,8 @@ class Compass extends Control:
 			marks.append([w.dusk_mark[0], Color(0.95, 0.72, 0.45), 6.5, w.dusk_mark[1]])   # the nearest town, at dusk (0.41)
 		for sg in w.signals_now():
 			marks.append([sg[0], Color(sg[1].r, sg[1].g, sg[1].b).lightened(0.35), 7.0, "%s's smoke" % Net.name_of(int(sg[2])) if Net.online else "Smoke"])
+		for tn in w.towns_of_own():
+			marks.append([tn[1], Color(0.95, 0.85, 0.6, 0.9), 5.5, tn[2]])   # your own settler towns (0.50)
 		for m in w.map_marks:
 			marks.append([m[0] + Vector3(0, w.player.global_position.y, 0), Color(0.6, 0.85, 1.0, 0.95) if not Net.online else Net.color_of(int(m[1])).lightened(0.25), 6.0])
 		for k in w.visited:
@@ -7048,6 +7084,12 @@ class MapDraw extends Control:
 				draw_circle(ap, 7.0, Color(0, 0, 0, 0.5))
 				draw_arc(ap, 5.0, 0.0, TAU, 20, Color(Net.color_of(id), 0.75), 1.5)
 				draw_string(font, ap + Vector2(9, 5), "%s (last seen)" % Net.name_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Net.color_of(id).lightened(0.3), 0.6))
+		for tn in w.towns_of_own():
+			# your own settler towns (0.50): a gold square and the name you gave it
+			var tp := _to(tn[1])
+			draw_rect(Rect2(tp - Vector2(5, 5), Vector2(10, 10)), Color(0, 0, 0, 0.7))
+			draw_rect(Rect2(tp - Vector2(3.5, 3.5), Vector2(7, 7)), Color(0.95, 0.82, 0.5))
+			draw_string(font, tp + Vector2(9, 5), str(tn[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.95, 0.88, 0.7))
 		for sg in w.signals_now():
 			var sp := _to(sg[0])
 			draw_circle(sp, 8.0, Color(0, 0, 0, 0.6))

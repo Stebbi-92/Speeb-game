@@ -10,6 +10,15 @@ const SNUG := 4          ## the comfort a base needs before anyone will stay
 const CHANCE := 0.5      ## of a wanderer coming, each dawn, to a base with room
 const BANNER_DRAW := 0.3  ## more, with a Fellowship Banner up at the fire
 const KEEPER_MEND := 0.1  ## of each piece's whole strength a fire-keeper mends at dawn, within the fire's ground
+## Settler towns (0.50): a base grows in steps. A camp keeps three settlers; named, with a well and a cooking
+## station and three already there, it is a hamlet and keeps six. (The village, ten, comes with the Watch-fire.)
+## A town's needs (food, fuel, safety) are never upkeep: one short only halves what each settler brings at dawn.
+const STEPS := [
+	{"name": "camp", "cap": 3},
+	{"name": "hamlet", "cap": 6, "settlers": 3, "named": true, "pieces": ["well", "cookpot"]},
+]
+const NAME_AT := 3       ## settlers before the place may be named
+const NEED_FUEL := 12.0  ## hours of wood in the fires (or this much deadwood in the chests) a town wants
 const JOBS := {
 	"woodcutter": {"name": "woodcutter", "goods": {"wood": 8}, "line": "There's still good timber, if you know where to cut."},
 	"salter": {"name": "salt-digger", "goods": {"salt": 12}, "line": "Salt keeps. Salt pays. I dig."},
@@ -75,7 +84,85 @@ func room_at(fire: int) -> bool:
 	if not w.pieces.has(fire) or w.pieces[fire].kind != "campfire" or not w.burning(fire):
 		return false
 	var n := at_fire(fire).size()
-	return n < MAX_AT and beds_at(fire) - 1 > n and w.comfort(w.pieces[fire].pos) >= SNUG
+	return n < cap_at(fire) and beds_at(fire) - 1 > n and w.comfort(w.pieces[fire].pos) >= SNUG
+
+
+# ------------------------------------------------------------------ settler towns (0.50)
+
+## The place's name, given by the fellowship once settlers have come ("" until then).
+func town_name(fire: int) -> String:
+	return str(w.pieces[fire].get("name", "")) if w.pieces.has(fire) and w.pieces[fire].kind == "campfire" else ""
+
+
+## What this fire's place has grown to: 0 a camp, 1 a hamlet.
+func step_at(fire: int) -> int:
+	var st := 0
+	for i in range(1, STEPS.size()):
+		if missing_for(fire, i).is_empty():
+			st = i
+		else:
+			break
+	return st
+
+
+func cap_at(fire: int) -> int:
+	return int(STEPS[step_at(fire)].cap) if w.pieces.has(fire) else MAX_AT
+
+
+## What a place lacks to be the given step, in plain words (empty: it is).
+func missing_for(fire: int, i: int) -> Array:
+	var out: Array = []
+	if not w.pieces.has(fire) or i >= STEPS.size():
+		return ["more than can be built yet"]
+	var sd: Dictionary = STEPS[i]
+	var fp: Vector3 = w.pieces[fire].pos
+	var n := at_fire(fire).size()
+	if n < int(sd.get("settlers", 0)):
+		out.append("%d settlers (it has %d)" % [int(sd.settlers), n])
+	if bool(sd.get("named", false)) and town_name(fire) == "":
+		out.append("a name")
+	for k in sd.get("pieces", []):
+		if not w.builder.near_kind(fp, k, GROUND):
+			out.append({"well": "a well", "cookpot": "a cooking station"}.get(k, "a " + str(Items.PIECES.get(k, {}).get("name", k)).to_lower()))
+	return out
+
+
+## What a town (a hamlet or more) is short of, now: some of "food", "fuel", "safety". A camp wants nothing.
+func short_at(fire: int) -> Array:
+	if step_at(fire) < 1:
+		return []
+	var out: Array = []
+	var cids := chests_at(fire)
+	var food := 0
+	var wood := 0
+	for cid in cids:
+		for it in w.containers[cid]:
+			if it == null:
+				continue
+			if str(Items.info(str(it[0])).get("kind", "")) == "food":
+				food += int(it[1])
+			elif str(it[0]) == "wood":
+				wood += int(it[1])
+	if food < at_fire(fire).size():
+		out.append("food")
+	var hours := 0.0
+	for pid in w.pieces:
+		var pc: Dictionary = w.pieces[pid]
+		if pc.kind in ["campfire", "cookpot", "stove"] and pc.pos.distance_to(w.pieces[fire].pos) < GROUND:
+			hours = maxf(hours, w.fuel_left(pid))
+	if hours < NEED_FUEL and wood < 10 and not w.builder.near_kind(w.pieces[fire].pos, "far_hearth", GROUND):
+		out.append("fuel")
+	if not w.snug_fire(fire):
+		out.append("safety")
+	return out
+
+
+## The words a settler says of what is short.
+static func short_words(short: Array) -> String:
+	var bits: Array = []
+	for k in short:
+		bits.append({"food": "food in the chests", "fuel": "wood for the fires", "safety": "walls and a roof about the fire"}.get(k, k))
+	return " and ".join(bits)
 
 
 ## The host, each dawn: the settled go about their trades, and a wanderer may come.
@@ -99,6 +186,18 @@ func host_dawn(chance := CHANCE) -> void:
 			var wl: Array = WANTS[job]
 			w.shared("_w_settler", [{"id": _next, "fire": pid, "job": job, "name": nm, "seed": randi(), "want": wl[randi() % wl.size()]}])
 			_tally.append("%s, a %s, came to the fire to stay." % [nm, JOBS[job].name])
+			if at_fire(pid).size() == NAME_AT and town_name(pid) == "":
+				w.shared("_w_note", ["Your settlers ask what the place is called. Sit by the fire to give it a name."])
+	# Each town: what it is now, and what it is short of
+	for fire in w.pieces.keys():
+		if town_name(fire) == "" or at_fire(fire).is_empty():
+			continue
+		var stn := step_at(fire)
+		var ln := "%s, a %s: %d of %d settlers." % [town_name(fire), STEPS[stn].name, at_fire(fire).size(), cap_at(fire)]
+		var short := short_at(fire)
+		if not short.is_empty():
+			ln += " Short of %s, so the settlers brought half." % short_words(short)
+		_tally.append(ln)
 	# What each still wants, last, so the board ends on what to bring
 	for s in list:
 		var want = s.get("want")
@@ -266,9 +365,12 @@ func _work(s: Dictionary) -> void:
 		return
 	var goods: Dictionary = JOBS[s.job].goods
 	var bits: Array = []
+	# A town short of something brings half for each want (never nothing): needs slow the gifts, and no one leaves
+	var cut := pow(0.5, short_at(fire).size())
 	for id in goods:
-		_put(cids, id, int(goods[id]))
-		bits.append("%d %s" % [int(goods[id]), Items.iname(id).to_lower()])
+		var n := maxi(1, int(floor(float(goods[id]) * cut)))
+		_put(cids, id, n)
+		bits.append("%d %s" % [n, Items.iname(id).to_lower()])
 	_tally.append("%s the %s left %s in the chest." % [s.name, JOBS[s.job].name, " and ".join(bits)])
 
 
