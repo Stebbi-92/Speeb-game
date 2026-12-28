@@ -159,6 +159,8 @@ func host_tick(delta: float) -> void:
 				var tn: String = w.town_roads.town_near(e.pos, WTownRoads.SAFETY_REACH + 200.0)
 				if tn != "":
 					w.shared("_w_safety", [tn, -WTownRoads.SAFETY_FLED, ""])
+					if e.kind in ["caravan", "convoy", "dustwall"]:
+						w.shared("_w_news", ["cvlost", tn])   # the town hears its caravan was left to them
 				_dig_in(e.pos)
 			continue
 		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers", "lightsout", "hatches", "herd", "dustwall", "thieves"] and e.has("foes"):

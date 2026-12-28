@@ -232,6 +232,11 @@ func _line(also: Array = []) -> String:
 		var own := WChatter.lines_now(crowd, float(w.get("clock") if w.get("clock") != null else 12.0), WResidents.moods(w, town) + also)
 		if not own.is_empty():
 			pool = own   # what their voice was recorded saying
+	# A crowd voice, stopped by the pilgrim, says what fits the moment and them, news first (WChatter.pick_line)
+	if lines.is_empty() and not crowd.is_empty() and also.is_empty() and not on_talk.is_valid() and w.get_node_or_null("Chatter") != null:
+		var said: String = (w.get_node("Chatter") as WChatter).pick_line(self, true)
+		if said != "":
+			pool = [said]
 	var line: String = on_talk.call() if on_talk.is_valid() else pool[_rng.randi() % pool.size()]
 	# Now and then the town's folk talk of its children, by name
 	if not on_talk.is_valid() and lines.is_empty() and w.get("births") != null and _rng.randf() < 0.35:

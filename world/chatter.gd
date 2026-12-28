@@ -81,10 +81,12 @@ static func lines_now(voice: Dictionary, clock: float, also: Array = []) -> Arra
 	return out
 
 
-## What else the folk may talk of now, for the crowd lines kept for it (Voices and barks, sections 4, 9, 10 and 11):
-## the weather (WResidents.moods gives rain, ash, snow and storm; a fair sky is "clear"), the season, how dangerous
-## the land is where the town stands, and a festival. The lines of the moment are said first (see pick_line).
-static func conds(w) -> Array:
+## What else the folk may talk of now, for the crowd lines kept for it (Voices and barks, sections 4, 6, 9, 10 and
+## 11): the weather (WResidents.moods gives rain, ash, snow and storm; a fair sky is "clear"), the season, how
+## dangerous the land is where the town stands, a festival, and what happened lately in the town and the waste
+## (WNews: a beacon, a great one, a raid, a death, a caravan, the Seventh, heat and fog). The lines of the moment are
+## said first (see pick_line).
+static func conds(w, town := "") -> Array:
 	var out: Array = []
 	var wt = w.get("weather")
 	if wt != null:
@@ -100,7 +102,7 @@ static func conds(w) -> Array:
 	var fs = w.get("festivals")
 	if fs != null and fs.active():
 		out.append("festival")
-	return out
+	return out + WNews.of(w, town)
 
 
 static func cries(voice: Dictionary) -> Array:
@@ -126,17 +128,30 @@ static func lines_of(voice: Dictionary, moment: Array) -> Array:
 	return (voice.get("lines", []) as Array).filter(func(l): return l[1] != "" and moment.has(l[1])).map(func(l): return l[0])
 
 
-## A line this person has not been heard saying lately in their town.
-func pick_line(f) -> String:
-	var moment: Array = WResidents.moods(w, f.town, false) + conds(w)
+## A line this person has not been heard saying lately in their town. to_pilgrim: said to the pilgrim's face, when
+## they stop to talk, so it may also be of how the town stands with them, their wounds, their load, and a band they
+## spared or broke (WNews.to_pilgrim); between two of the folk, it is never one of those.
+func pick_line(f, to_pilgrim := false) -> String:
+	var moment: Array = WResidents.moods(w, f.town, to_pilgrim) + conds(w, f.town)
+	var face: Array = WNews.to_pilgrim(w, f.town) if to_pilgrim else []
+	moment += face
 	var pool: Array = lines_now(f.crowd, float(w.get("clock") if w.get("clock") != null else 12.0), moment)
 	if pool.is_empty():
 		return ""
 	var heard: Dictionary = _heard.get(f.town, {})
-	# The lines of the moment first (a festival, the weather, the season, the land's danger), while some are fresh;
-	# half the time, so the everyday talk still runs between them
+	# News first (section 17, "event lines win"): a beacon, a raid, a death, a caravan, the Seventh, a festival, and to
+	# the pilgrim's face what is plain on them, said while any are fresh
+	var news: Array = moment.filter(func(c): return c in WNews.EVENTS or face.has(c))
+	var of_news: Array = lines_of(f.crowd, news).filter(func(t): return not heard.has(t))
+	if not of_news.is_empty():
+		var ln0: String = of_news[_rng.randi() % of_news.size()]
+		heard[ln0] = true
+		_heard[f.town] = heard
+		return ln0
+	# Then the other lines of the moment (the weather, the season, the land's danger, the town's standing with the
+	# pilgrim), while some are fresh; half the time, so the everyday talk still runs between them
 	var of_now: Array = lines_of(f.crowd, moment).filter(func(t): return not heard.has(t))
-	if not of_now.is_empty() and (moment.has("festival") or _rng.randf() < 0.5):
+	if not of_now.is_empty() and _rng.randf() < 0.5:
 		var ln: String = of_now[_rng.randi() % of_now.size()]
 		heard[ln] = true
 		_heard[f.town] = heard

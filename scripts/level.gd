@@ -2271,9 +2271,11 @@ static func _reach(name: String) -> Vector2:
 			return Vector2(550.0, 1200.0)
 		return Vector2(400.0, 900.0)   # shotguns, the revolver, the rocket
 	for n in ["great_roar", "horror", "roar", "bell", "unseen_scream", "crumble", "fall_heavy", "kulshedra_roar", "kulshedra_death",
-			"wyrm_", "lampeater_", "draugr_moan", "draugr_death"]:
+			"wyrm_", "lampeater_", "draugr_moan", "draugr_death", "land_crack"]:
 		if name.begins_with(n):
 			return Vector2(60.0, 130.0)
+	if name.begins_with("land_dunesong"):
+		return Vector2(140.0, 300.0)   # a booming dune is heard far over the sand (WLands)
 	if name.begins_with("step_"):
 		return Vector2(15.0, 35.0)   # a cat's paws (the only placed "step_" sound): heard near, not across the dunes
 	return Vector2(30.0, 65.0)
@@ -3178,6 +3180,8 @@ func _go_down() -> void:
 	downed = true
 	if "_fell_tonight" in self and get("night"):
 		set("_fell_tonight", true)
+	if "fell_day" in self:
+		set("fell_day", int(get("day")))
 	player.health = 0.0
 	player.input_locked = true
 	player.velocity = Vector3.ZERO

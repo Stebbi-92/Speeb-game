@@ -10,6 +10,14 @@ extends Node3D
 ##     the roads, slowest uphill, so a pilgrim keeps to the roads or rides; an ash storm here is a sand storm.
 ##   The Dead Forest: a hazy teal sky and a dim green sun; light falls in shafts between the trees; the trees
 ##     swallow sound, so a shot here wakes foes half as far off, and the wind is hushed.
+## Each has its own sound, under the wind (WLands' spot sounds; the beds are in Wasteland._place_sounds; the sounds
+## are made by tools/make_land_sounds.py):
+##   The Ash Plains: an open breath of wind with dry ash whispering in it and a cinder crust ticking; a devil roars
+##     as it turns, heard from where it walks.
+##   The Rust Dunes: sand hissing over sand as hard as the wind blows; a trickle down a slip face now and then, and
+##     on a windy day a far dune's face sliding with a long low boom.
+##   The Dead Forest: the leaves and, after dark, the insects; dead trunks creak as they lean in the wind, and now
+##     and then a dead limb gives way somewhere off in the trees and falls.
 ## The other lands take their sky and light from the bible's table already; their sights and ways follow in the
 ## Phase 3 and 4 updates.
 ## Frame cost: everything that searches the land runs twice a second; each frame only eases a few numbers, moves
@@ -62,6 +70,10 @@ const DEVIL_TURN := 100.0  ## seconds of the day's clock in each turn
 const DEVIL_MAX := 3
 const DEVIL_R := 3.2       ## a pilgrim this near a devil's foot is in it
 const SHAFTS := 14
+## The land's spot sounds: seconds between one and the next [least, most], and how far off they are heard [near, far].
+const SPOT_EVERY := {"forest": Vector2(8.0, 20.0), "dunes": Vector2(12.0, 28.0)}
+const SPOT_AT := {"land_creak": Vector2(18.0, 45.0), "land_crack": Vector2(45.0, 110.0), "land_slide": Vector2(16.0, 40.0),
+	"land_dunesong": Vector2(90.0, 220.0)}
 const PLUMES := 6
 
 var w
@@ -92,6 +104,9 @@ var _plume_at := Vector3.INF
 var _plume_a := PackedFloat32Array()
 var _plume_want := 0.0
 var _met := {}                ## devils this pilgrim has stood in (each gives once)
+var _devil_snd: Array = []    ## AudioStreamPlayer3D, one on each devil shown: its roar as it turns
+var _spot_t := 6.0            ## until the land's next spot sound
+var spots_heard := {}         ## (testing aid) name -> how many of the land's spot sounds were played
 
 
 func setup(world) -> WLands:
@@ -130,6 +145,18 @@ func _ready() -> void:
 		mi.visible = false
 		add_child(mi)
 		_devil_mesh.append(mi)
+		# Its roar, from itself, heard as it walks the plain (the cylinder is 30 m tall: low on it, by the ground)
+		var snd := AudioStreamPlayer3D.new()
+		var st = load("res://assets/audio/land_whirl.ogg").duplicate()
+		st.loop = true
+		snd.stream = st
+		snd.bus = "World"
+		snd.unit_size = 9.0
+		snd.max_distance = 140.0
+		snd.volume_db = -60.0
+		snd.position = Vector3(0, -12.0, 0)
+		mi.add_child(snd)
+		_devil_snd.append(snd)
 	_shafts = _cards(SHAFTS, Color(1.0, 0.95, 0.78), 0.0, 0.0, 0.2, noise)
 	(_shafts.material_override as ShaderMaterial).set_shader_parameter("sky_fade", 1.0)
 	_shaft_a.resize(SHAFTS)
@@ -249,6 +276,51 @@ func _survey(p: Vector3) -> void:
 	if not Net.dedicated:
 		_lay_shafts(p)
 		_lay_plumes(p)
+		_spot_sounds(p, 0.5)
+
+
+# ------------------------------------------------------------------ the land's own sounds
+
+## Twice a second: now and then a sound of the land, somewhere off about the pilgrim. Out on the open land only:
+## not in a town, a hall or a camp, nor at sea.
+func _spot_sounds(p: Vector3, dt: float) -> void:
+	var lk := forest_k if land == "forest" else (dunes_k if land == "dunes" else 0.0)
+	if lk < 0.55 or not SPOT_EVERY.has(land) or w.player.vessel != null or w.settlement_at(p, 20.0) != "" or w.base_at(p, 0.0) >= 0:
+		return
+	_spot_t -= dt
+	if _spot_t > 0.0:
+		return
+	var wind: float = w._wind_here() if w.has_method("_wind_here") else 0.4
+	var ev: Vector2 = SPOT_EVERY[land]
+	_spot_t = randf_range(ev.x, ev.y) * lerpf(1.2, 0.6, wind)   # more of them as the wind rises
+	var nm := spot_for(land, wind, bool(w.night), randf())
+	if nm == "":
+		return
+	var at: Vector2 = SPOT_AT[nm]
+	var ang := randf() * TAU
+	var r := randf_range(at.x, at.y)
+	var x := p.x + cos(ang) * r
+	var z := p.z + sin(ang) * r
+	var y: float = w.terrain.height_at(x, z) + (3.0 if nm == "land_creak" else 1.0)
+	var db := {"land_creak": -8.0, "land_crack": -4.0, "land_slide": -10.0, "land_dunesong": -2.0}[nm] as float
+	w.sfx(nm, db + wind * 3.0, Vector3(x, y, z), randf_range(0.92, 1.06))
+	spots_heard[nm] = int(spots_heard.get(nm, 0)) + 1
+
+
+## Which of the land's sounds is heard next ("" for none this time): roll is 0 to 1.
+## The forest: mostly a trunk creaking, the more in a wind; now and then a limb giving way. The dunes: a trickle of
+## sand down a slip face; on a windy day, and never at night when the sand is cold and still, a dune booms.
+static func spot_for(land_: String, wind: float, at_night: bool, roll: float) -> String:
+	match land_:
+		"forest":
+			if roll < 0.14:
+				return "land_crack"
+			return "land_creak" if roll < 0.55 + wind * 0.4 else ""
+		"dunes":
+			if not at_night and wind > 0.3 and roll < 0.12 + wind * 0.1:
+				return "land_dunesong"
+			return "land_slide" if roll < (0.25 if at_night else 0.6) else ""
+	return ""
 
 
 # ------------------------------------------------------------------ the dunes: soft sand
@@ -352,13 +424,22 @@ func _devils_tick(p: Vector3, _delta: float) -> void:
 	var lit: float = clampf(float(w.sun.light_energy) / 1.45, 0.15, 1.0) if w.get("sun") else 1.0
 	for k in DEVIL_MAX:
 		var mi: MeshInstance3D = _devil_mesh[k]
+		var snd: AudioStreamPlayer3D = _devil_snd[k] if k < _devil_snd.size() else null
 		if k >= devils.size():
 			mi.visible = false
+			if snd and snd.playing:
+				snd.stop()
 			continue
 		var d: Dictionary = devils[k]
 		var at := _devil_pos(d, now)
 		var s := _devil_k(d, now)
 		mi.visible = s > 0.01
+		if snd:
+			if mi.visible and not snd.playing:
+				snd.play(randf() * 7.0)
+			elif not mi.visible and snd.playing:
+				snd.stop()
+			snd.volume_db = linear_to_db(maxf(s, 0.001)) - 4.0
 		if not mi.visible:
 			continue
 		mi.global_position = Vector3(at.x, w.terrain.height_at(at.x, at.y) + 14.0, at.y)

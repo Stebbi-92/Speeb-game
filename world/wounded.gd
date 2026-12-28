@@ -447,6 +447,7 @@ class Raid extends RefCounted:
 				if is_instance_valid(h) and h.state == "hurt":
 					h.turn("dead")
 					w._w_flag(dead_flag(str(h.rec.k), str(h.rec.who)))
+					WNews.note(w, "dead", str(h.rec.k))
 					if near(str(h.rec.k)):
 						w.hud.notify("One of %s's people bled to death." % WPlaces.SETTLEMENTS[str(h.rec.k)].name)
 			"hurt_dawn":

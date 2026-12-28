@@ -527,6 +527,7 @@ func on_shared(op: String, args: Array) -> void:
 		"caravan_in":
 			_arrived = int(args[2])
 			var k := str(args[0])
+			WNews.note(w, "cvin", k)
 			if Net.dedicated:
 				return
 			if Net.me() in (args[1] as Array):
@@ -552,6 +553,7 @@ func on_shared(op: String, args: Array) -> void:
 					w.hud.notify("You left the pit. The crowd boos, and Sule keeps the purse.")
 		"wall":
 			wall_at[str(args[0])] = w.nights
+			WNews.note(w, "raid", str(args[0]))   # the day the raid is talked of as last night's is the next one
 			_wall_told(str(args[0]))
 		"wall_quiet":
 			var kq := str(args[0])

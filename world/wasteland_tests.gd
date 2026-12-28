@@ -22228,6 +22228,75 @@ func debug_landways() -> void:
 		once = inv.count("scrap") + inv.count("coin") + inv.count("matches") == had
 	print("LANDWAYS sky=%s dim=%s hush=%.2f open=%.2f soft=%.2f up=%.2f riding=%.2f sand_storm=%s ridged=%s devils=%d same=%s gave=%s once=%s bed=%s simhush=%s" % [sky_ok, dim, hush, open_hush, slowed, up, riding, sand_storm, ridged, found.size(), same, gave, once, _beds.has("sand"), sim_hush])
 
+## Testing aid: each launch land's own sound. The Ash Plains' bed is heard on the plains and nowhere else (the sand's
+## in the dunes, the leaves in the forest); each land's spot sounds are its own (a creak or a falling limb in the
+## forest, a trickle or a booming dune in the dunes, none on the plains), a dune never booms at night, and they are
+## played out on the land; an ash devil roars from where it walks; and every sound is there to load.
+func debug_landsounds() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	weather.set_kind("clear", 900.0, 0.0)
+	weather.k = 0.0
+	var spot := _land_spots()
+	var beds := {}
+	for bn in ["ash", "dunes", "forest"]:
+		player.place(spot[bn] + Vector3(0, 0.3, 0), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		lands._survey(player.global_position)
+		_place_sounds()
+		await get_tree().create_timer(0.8).timeout
+		beds[bn] = [(_beds["ash"] as AudioStreamPlayer).volume_db, (_beds["sand"] as AudioStreamPlayer).volume_db, (_beds["forest"] as AudioStreamPlayer).volume_db]
+	var ash_bed: bool = beds.ash[0] > -35.0 and beds.dunes[0] < -50.0 and beds.forest[0] < -50.0
+	var own_beds: bool = beds.dunes[1] > beds.ash[1] + 10.0 and beds.forest[2] > beds.ash[2] + 10.0
+	# Which sound each land makes
+	var made := {"ash": {}, "dunes": {}, "forest": {}, "dunes_night": {}}
+	for i in 400:
+		var roll := (i + 0.5) / 400.0
+		for bn in ["ash", "dunes", "forest"]:
+			var nm := WLands.spot_for(bn, 0.6, false, roll)
+			if nm != "":
+				made[bn][nm] = true
+		var nn := WLands.spot_for("dunes", 0.6, true, roll)
+		if nn != "":
+			made.dunes_night[nn] = true
+	var kinds_ok: bool = made.ash.is_empty() and made.forest.has("land_creak") and made.forest.has("land_crack") and made.forest.size() == 2 \
+		and made.dunes.has("land_slide") and made.dunes.has("land_dunesong") and made.dunes.size() == 2 and not made.dunes_night.has("land_dunesong")
+	# Played out on the land: in the forest, some are heard; on the plains none
+	lands.spots_heard.clear()
+	for bn in ["forest", "ash"]:
+		player.place(spot[bn] + Vector3(0, 0.3, 0), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		lands._survey(player.global_position)
+		for i in 40:
+			lands._spot_t = 0.0
+			lands._spot_sounds(player.global_position, 0.5)
+	var forest_heard: int = int(lands.spots_heard.get("land_creak", 0)) + int(lands.spots_heard.get("land_crack", 0))
+	var played: bool = forest_heard > 0 and lands.spots_heard.keys().all(func(k): return k in ["land_creak", "land_crack"])
+	# An ash devil roars from where it walks
+	var roar := "none"
+	player.place(spot["ash"] + Vector3(0, 0.3, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	for k in 200:
+		clock = 10.0 + k * 0.03
+		lands._devils_near(player.global_position)
+		if not lands.devils.is_empty():
+			break
+	if not lands.devils.is_empty():
+		var d: Dictionary = lands.devils[0]
+		var mid := float(d.t0) + float(d.life) * 0.5
+		clock = fposmod(mid * 24.0 / DAY_SECONDS, 24.0)
+		day = int(floor(mid * 24.0 / DAY_SECONDS / 24.0))
+		lands._devils_tick(player.global_position, 0.1)
+		var snd: AudioStreamPlayer3D = lands._devil_snd[0]
+		roar = str(snd.playing and snd.volume_db > -20.0 and snd.get_parent().visible)
+	var files := Level.takes_of("land_creak").size() == 4 and Level.takes_of("land_crack").size() == 3 and Level.takes_of("land_dunesong").size() == 3 \
+		and Level.takes_of("land_slide").size() == 3 and ResourceLoader.exists("res://assets/audio/amb_ash.ogg") and ResourceLoader.exists("res://assets/audio/land_whirl.ogg")
+	print("LANDSOUNDS ash_bed=%s own_beds=%s kinds=%s played=%s forest=%d roar=%s files=%s" % [ash_bed, own_beds, kinds_ok, played, forest_heard, roar, files])
+	get_tree().quit()
+
+
 ## Testing aid: the cigarette's own physics and what it does to you. The coal flares under a draw and dulls
 ## after; the ash sags toward the ground as it grows and falls as a piece that lands and crumbles; a flicked
 ## end flies forward, strikes and comes to rest on the ground, and its stub is laid there; rain dims the coal
@@ -26387,6 +26456,95 @@ func debug_barks() -> void:
 					kept += 1
 					kinds[l[1]] = true
 	print("BARKS rain=%s clear=%s danger=%s season=%s feast=%s kept=%d kinds=%d" % [rain_ok, clear_ok, danger_ok, season_ok, feast_ok, kept, kinds.size()])
+	get_tree().quit()
+
+
+## Testing aid: what happened lately reaches the townsfolk (WNews). Each happening is news for as long as it should be,
+## and only where it should be; a raid with a death is not talked of as held; the face lines (wounds, load, a band let
+## go) are said to the pilgrim and never between two folk; news is said before everyday talk; and the crowd voices now
+## carry the lines for every kind.
+func debug_news() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var k := "cinderwick"
+	for f in flags.keys():
+		if str(f).begins_with("news:") or str(f).begins_with("lair_"):
+			flags.erase(f)
+	var d0 := day
+	var quiet: bool = WNews.of(self, k).filter(func(c): return c in ["lit", "lost", "greatfell", "raidheld", "raiddeath", "cvlost"]).is_empty()
+	# A beacon kindled: news today and tomorrow, gone the day after
+	WNews.note(self, "lit")
+	var lit_now: bool = WNews.of(self, k).has("lit")
+	day = d0 + 1
+	var lit_next: bool = WNews.of(self, k).has("lit")
+	day = d0 + 2
+	var lit_gone: bool = not WNews.of(self, k).has("lit")
+	day = d0
+	# A beacon put out (the real way, for Ruth), and a great one fallen (its lair's day)
+	var bi: int = lit[0] if not lit.is_empty() else 0
+	_w_beacon_out(bi)
+	flags["lair_ash"] = day
+	var lost_ok: bool = WNews.of(self, k).has("lost") and WNews.of(self, k).has("greatfell")
+	flags.erase("lair_ash")
+	flags.erase("unlit_pact")
+	# The night at the wall: the next day it is held; with one of theirs dead it is mourned instead, and only there
+	night = true
+	towns.on_shared("wall", [k])
+	night = false
+	day = d0 + 1
+	var held: bool = WNews.of(self, k).has("raidheld") and not WNews.of(self, "kiln").has("raidheld")
+	WNews.note(self, "dead", k)
+	var mourned: bool = WNews.of(self, k).has("raiddeath") and not WNews.of(self, k).has("raidheld")
+	day = d0
+	# A caravan left to its attackers (told by the host), and one come in
+	_w_news("cvlost", "kiln")
+	towns.on_shared("caravan_in", [k, [], day])
+	var cv_ok: bool = WNews.of(self, "kiln").has("cvlost") and WNews.of(self, k).has("cvin") and not WNews.of(self, "hesk").has("cvin")
+	# The Seventh: a night or two off
+	var n0 := nights
+	nights = GREAT_EVERY - 2   # the great raid comes tomorrow night
+	var seventh_ok: bool = WNews.of(self, k).has("seventh")
+	nights = n0
+	# To the pilgrim's face: fallen today, a heavy load, a band let go
+	fell_day = day
+	inv.add("salt", WNews.CARRY_SALT)
+	wanted.on_paid(k, "Test Name", Net.me(), 1, "")
+	var face: Array = WNews.to_pilgrim(self, k)
+	var face_ok: bool = face.has("wounded") and face.has("carries") and face.has("band")
+	# Picking: news before everyday talk, and the face lines only to the face
+	var f := {"town": "test_news", "crowd": {"lines": [["every day", ""], ["the fire", "lit"], ["your side", "wounded"], ["hello stranger", "stranger"]]}}
+	var ch := WChatter.ensure(self)
+	var first: String = ch.pick_line(f, false)
+	var between := [first]
+	for i in 12:
+		between.append(ch.pick_line(f, false))
+	ch._heard.erase("test_news")
+	var to_face := []
+	for i in 6:
+		to_face.append(ch.pick_line(f, true))
+	var news_first: bool = first == "the fire"
+	var never_between: bool = not between.has("your side") and not between.has("hello stranger")
+	var to_face_ok: bool = to_face.has("your side") and to_face[0] in ["the fire", "your side"]
+	# A townsperson stopped by the pilgrim says it too
+	var talk := "none"
+	for tf in get_tree().get_nodes_in_group("townsfolk"):
+		if tf.lines.is_empty() and not tf.crowd.is_empty() and not tf.on_talk.is_valid() and not WChatter.lines_of(tf.crowd, ["lit", "wounded"]).is_empty():
+			var want: Array = WChatter.lines_of(tf.crowd, ["lit", "wounded", "carries", "band", "lost", "cvin", "seventh"])
+			talk = str(want.has(tf._line()))
+			break
+	# The real lines the crowd voices carry, by kind
+	var kinds := {}
+	var kept := 0
+	var news_kinds := ["lit", "lost", "greatfell", "raidheld", "raiddeath", "cvin", "cvlost", "seventh", "heat", "fog", "wounded", "carries", "band", "stranger", "known", "trusted", "kin"]
+	for town in WPlaces.SETTLEMENTS:
+		for cv in WChatter.town_voices(town):
+			for l in cv.lines:
+				if l[1] in news_kinds:
+					kept += 1
+					kinds[l[1]] = true
+	inv.take("salt", WNews.CARRY_SALT)
+	print("NEWS quiet=%s lit=%s/%s/%s lost=%s held=%s mourned=%s caravans=%s seventh=%s face=%s first=%s between=%s to_face=%s talk=%s kept=%d kinds=%d" % [
+		quiet, lit_now, lit_next, lit_gone, lost_ok, held, mourned, cv_ok, seventh_ok, face_ok, news_first, never_between, to_face_ok, talk, kept, kinds.size()])
 	get_tree().quit()
 
 
