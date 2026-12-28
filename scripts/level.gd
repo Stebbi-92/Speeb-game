@@ -509,6 +509,17 @@ func open_spot_near(center: Vector3, rmin: float, rmax: float, high := false):
 	return null
 
 
+## A pilgrim's base, where nothing rises or comes up out of nowhere (the waste keeps them: see Wasteland.in_base).
+## Other places have none.
+func in_base(_p: Vector3) -> bool:
+	return false
+
+
+## Where a form bound for p rises instead, so that it is never in a base: p itself where there is none.
+func out_of_base(p: Vector3, _toward := Vector3.ZERO) -> Vector3:
+	return p
+
+
 func spawn_at(kind: String, p: Vector3) -> LesserSpeeb:
 	var codes: Array = Game.lesser.keys()
 	var t0 := Time.get_ticks_usec() if WPerf.on else 0
