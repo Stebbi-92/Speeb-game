@@ -60,6 +60,7 @@ var kraken: WKraken      ## the whirlpool out past the Sunk Fen
 var finale: WMouth       ## the ninth vigil: what comes up out of the Mouth
 var lights: WLights      ## the Lighthouse chain over the far sea, its lanes, and the Kelp Forest
 var events: WEvents      ## roaming events: short goals between the long ones
+var bands: WBands        ## the road ledger's bands, behind a switch (Game.road_bands)
 var smokeways: WSmokeWays   ## what smoke does beyond steadying the hands: leaves, brands, signs, stubs, rings
 var spirits: WSpirits    ## spirit-cat relics, and the one running with you
 var trades: WTrades      ## the pilgrim's trade: smith, cook, alchemist or tinker
@@ -179,6 +180,9 @@ func build() -> void:
 	kraken = WKraken.new(self)
 	events = WEvents.new().setup(self)
 	add_child(events)
+	bands = WBands.new().setup(self)
+	bands.name = "Bands"
+	add_child(bands)
 	ruin_events = WRuinEvents.new(self)
 	smokeways = WSmokeWays.new().setup(self)
 	add_child(smokeways)
@@ -7790,8 +7794,6 @@ func toggle_ears() -> void:
 	sfx("carve", -10)
 	rearm()
 	_armour_hud()
-	if is_instance_valid(ui):
-		ui.set_ears(str(arms.wear.get("ears", "")))
 
 
 ## Takes up the arms now chosen, without refilling what is thrown or used.
@@ -10486,7 +10488,8 @@ func _bestiary(e: LesserSpeeb) -> void:
 	if slain_kinds.has(key) or _pfail:
 		return
 	slain_kinds[key] = true
-	hud.revelation("Bestiary: %s (%d of %d known)" % [str(e.spec.name), slain_kinds.size(), bestiary_total()], bestiary_text(e.spec))
+	# What it fears and shrugs off is the pilgrim's to find out, or to read on the page: the card only tells what it is
+	hud.revelation("Bestiary: %s (%d of %d known)" % [str(e.spec.name), slain_kinds.size(), bestiary_total()], str(e.spec.get("text", "")))
 	_completion_check()
 	WPlaylog.note("First %s slain" % str(e.spec.name))
 
@@ -10509,28 +10512,17 @@ static func bestiary_text(spec: Dictionary) -> String:
 	return text
 
 
-## A blow of this pilgrim's met parts of a form's insides (LesserSpeeb._teach): its page keeps what they do. Said once,
-## the first time ever a thing is learned: another form with the same insides only has it written down.
+## A blow of this pilgrim's met parts of a form's insides (LesserSpeeb._teach): its page keeps what they do. Nothing is
+## said in the fight (0.51): the pilgrim learns where to strike by striking, or reads it later in the bestiary.
 func _w_learnt(key: String, parts: Array) -> void:
 	var f := FoeLore.form_of(key)
 	if f.is_empty() or _pfail or Net.dedicated:
 		return
 	var known: Array = lore.get(key, []).duplicate()
-	var fresh := ""
 	for p in parts:
-		var t := FoeLore.line(str(f.kind), str(p))
-		if t == "" or p in known:
-			continue
-		var old := false
-		for k in lore:
-			var g := FoeLore.form_of(str(k))
-			old = old or (not g.is_empty() and p in lore[k] and FoeLore.line(str(g.kind), str(p)) == t)
-		known.append(str(p))
-		if not old and fresh == "":
-			fresh = t
+		if FoeLore.line(str(f.kind), str(p)) != "" and not p in known:
+			known.append(str(p))
 	lore[key] = known
-	if fresh != "":
-		hud.notify("Bestiary, %s. %s" % [str(f.name), fresh])
 
 
 static func clean_lore(d) -> Dictionary:
@@ -10923,8 +10915,6 @@ func _cat_tick(delta: float) -> void:
 		rally()
 	if Input.is_action_just_pressed("ears") and not player.input_locked and not get_tree().paused:
 		toggle_ears()
-	if is_instance_valid(ui):
-		ui.set_ears(str(arms.wear.get("ears", "")))
 	if Input.is_action_just_pressed("whistle") and not player.input_locked and cat:
 		WWhistle.play(self)   # a real whistle, not a bell (0.40)
 		cat.call_to(player)
@@ -12004,7 +11994,7 @@ func world_data() -> Dictionary:
 		"marks": map_marks, "rules": rules, "boats": _boats_data(), "boat_next": boat_next,
 		"weather": [weather.kind, weather.left, sea.wind_ang if sea else 0.0],
 		"smokeways": smokeways.to_data(), "births": births.to_data(), "wanted": wanted.to_data(),
-		"festivals": festivals.to_data(),
+		"festivals": festivals.to_data(), "bands": bands.to_data(),
 	}
 
 
@@ -12071,6 +12061,7 @@ func apply_world(d: Dictionary) -> void:
 	births.from_data(d.get("births", {}))   # (older worlds have none: no child yet)
 	wanted.from_data(d.get("wanted", {}))   # (older worlds have none: the towns post when they may)
 	festivals.from_data(d.get("festivals", {}))   # (older worlds have none: the next season's turn names one)
+	bands.from_data(d.get("bands", {}))   # (older worlds have none: the bands are laid as if new)
 	for id in d.get("crates", {}):
 		_w_crate_day(id, int(d.crates[id]))
 	for sid in d.get("satchels", {}):
@@ -12739,6 +12730,25 @@ func _w_track(qid: String) -> void:
 
 func _w_note(text: String) -> void:
 	hud.notify(text)
+
+
+## A road band hails a pilgrim (WBands): all near hear it, and the one hailed is asked to answer.
+func _w_band_hail(id: String, by: int, at: Vector3, line: String, band_name: String, leader: String, toll: int, town: String) -> void:
+	bands.on_hail(id, by, at, line, band_name, leader, toll, town)
+
+
+## A road band's leader says something (after an answer, or as one they let by comes near again).
+func _w_band_says(_id: String, at: Vector3, line: String) -> void:
+	if Net.dedicated or player == null or player.global_position.distance_to(at) > 60.0:
+		return
+	bands.speak(at, line)
+	hud.notify("\"%s\"" % line)
+
+
+## A pilgrim answers a road band's hail (what they gave has already left their pack); the host settles it.
+func _rq_band_answer(id: String, by: int, key: String) -> void:
+	if Net.authority() and bands:
+		bands.answer(id, by, key)
 
 
 # ------------------------------------------------------------------ nests, and the lost

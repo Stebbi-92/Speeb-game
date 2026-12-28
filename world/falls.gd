@@ -110,13 +110,12 @@ func wound_count() -> int:
 	return n
 
 
-## The wounds, for the line over the food and rest bars: "Cracked ribs 23h".
+## The wounds, for the line over the food and rest bars: "Cracked ribs 23h". Rusty hands are left to the
+## character screen (0.51): the HUD keeps only what the body carries.
 func status_bits() -> Array:
 	var out: Array = []
 	for k in wounds:
 		out.append("%s%s %dh" % [WOUNDS[k].name, " (bad)" if int(wounds[k][1]) > 1 else "", ceili(float(wounds[k][0]))])
-	for g in rust:
-		out.append("Rusty: %s %dh" % [_gun_name(g), ceili(float(rust[g]))])
 	return out
 
 

@@ -549,13 +549,13 @@ class Renderer:
         are recorded when it is picked, and the run goes on to the next stage meanwhile."""
         ok = self.approved()
         return (any(self.voice_state(v) == "new" for v in self.stage_voices(st))
-                or any(l["voice"] in ok and not self._done(l) and not self._failed(l) for l in self.stage_lines(st)))
+                or any(l["voice"] in ok for l in self._todo(self.stage_lines(st))))
 
     def needs_work(self, st) -> bool:
         """Lines that could be recorded and are not: new lines, a re-approved voice, facts that arrived late.
         An uploaded stage with such lines is taken up again, before any later stage, and packed again."""
         ok = {v["id"] for v in self.voices.values() if self.voice_state(v) != "waiting"}   # a line can be a later stage's than its voice
-        return any(l["voice"] in ok and not self._done(l) and not self._failed(l) for l in self.stage_lines(st))
+        return any(l["voice"] in ok for l in self._todo(self.stage_lines(st)))
 
     def in_focus(self, l) -> bool:
         return not self.focus or FOCUS[self.focus][1](l)
@@ -703,7 +703,7 @@ class Renderer:
             states = [self.voice_state(v) for v in vs]
             if "new" in states:
                 return True
-            if self.approved() & {l["voice"] for l in self.stage_lines(st) if not self._done(l) and not self._failed(l)}:
+            if self.approved() & {l["voice"] for l in self._todo(self.stage_lines(st))}:
                 return True
             if any(self.has_work(s) for s in self.stages() if s < st):   # picked in an earlier stage
                 return True
@@ -754,13 +754,14 @@ class Renderer:
         """Where it all stands, for the control page (the same numbers status prints)."""
         out = {"stage_now": self.stage_now(), "settings": current_settings(), "stages": [], "lines": len(self.lines)}
         done_all = 0
+        done_ids = self.clip_sets()[0]
         for st in self.stages():
             vs = self.stage_voices(st)
             counts = {k: 0 for k in ("approved", "designed", "new", "waiting")}
             for v in vs:
                 counts[self.voice_state(v)] += 1
             lines = self.stage_lines(st)
-            done = sum(1 for l in lines if self._done(l))
+            done = sum(1 for l in lines if l["id"] in done_ids)
             done_all += done
             q = lambda sql, *a: self.state.db.execute(sql, a).fetchone()[0]
             out["stages"].append({
@@ -920,6 +921,26 @@ class Renderer:
             self.state.set_clip(cid, l["voice"], st, "failed", 0.0, 0, 0.0, 0.0, "", "crashed the renderer 3 times")
             print("  Set aside as failed after three crashes; 'retry-failed' tries it again.", flush=True)
 
+    def clip_sets(self):
+        """(done, failed): the ids of the clips recorded with the current settings, and of those set aside, in one
+        query. For counting and deciding over thousands of lines at once, where a query and a file check per line
+        took seconds; rebuilt only when the clips table changes. Recording itself still checks each file."""
+        ver = self.state.db.execute("select count(*), max(updated) from clips").fetchone()
+        if ver != getattr(self, "_clip_ver", None):
+            done, failed = set(), set()
+            for cid, status, settings in self.state.db.execute("select id, status, settings from clips"):
+                if status in ("done", "check") and settings == SETTINGS:
+                    done.add(cid)
+                elif status == "failed":
+                    failed.add(cid)
+            self._clip_sets, self._clip_ver = (done, failed), ver
+        return self._clip_sets
+
+    def _todo(self, lines):
+        """The lines not recorded and not set aside."""
+        done, failed = self.clip_sets()
+        return [l for l in lines if l["id"] not in done and l["id"] not in failed]
+
     def _failed(self, l):
         c = self.state.clip(l["id"])
         return bool(c and c["status"] == "failed")
@@ -1032,8 +1053,9 @@ class Renderer:
             if not self.wait_for_picks(st, wait=not self.focus and st == self.stages()[-1]):
                 break
         lines = self.stage_lines(st)
-        left = [l for l in lines if not self._done(l) and not self._failed(l)]
-        nf = sum(1 for l in lines if self._failed(l))
+        left = self._todo(lines)
+        failed_ids = self.clip_sets()[1]
+        nf = sum(1 for l in lines if l["id"] in failed_ids)
         if nf:
             print(f"{nf} line(s) crashed the renderer three times and are set aside ('retry-failed' tries them again).")
         cl, nc = self.check_list()
