@@ -167,6 +167,7 @@ check lands     debug_lands    "LANDS tiers=6 harder=true bites=true warded=true
 check landways  debug_landways "LANDWAYS sky=true dim=true hush=0\.5[0-9] open=1\.00 soft=0\.84 up=0\.[6-8][0-9] riding=1\.00 sand_storm=true ridged=true devils=[1-9][0-9]* same=true gave=true once=true bed=true simhush=true"
 check growth    debug_growth   "GROWTH forest=[0-9]+ ash=[0-9]+ thick=true same=true tiles=[0-9]+ kinds=[1-4] trees=[0-9]+ batches=[0-9]+ capped=true"
 check landhours debug_landhours "LANDHOURS own_dawn=true red_dusk=true green_dawn=true mist=true thick=true g_dusk=true g_night=true g_dawn=true g_land=true painted=true mossy=[1-9][0-9]+ stones=[1-9][0-9]+ in_dunes=true clear=true same=true solid=true spared=true"
+check landweather debug_landweather "LANDWEATHER soaked=true dried=true slow=true mist=true no_mist_in_rain=true mist_gone=true"
 check build     debug_build    "BUILD up=true kept=true bed=true stove=true shelf=true snug=true"
 check tiers     builder.debug_tiers "TIERS start=true first=16 refused=true built=true paid=true stone_barred=true rungs=\\[true, true, true, true\\] stone=true iron_barred=true iron=true glass_barred=true glass=true made=7/7 ward=true strong=20 anvil=true great=true shrine=true hall=true saved=true"
 check campkit   debug_campkit  "CAMPKIT modelled=7/7 tent=true barrel=true anvil=true"
