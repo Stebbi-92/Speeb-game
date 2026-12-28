@@ -97,6 +97,8 @@ static func from_args(args: PackedStringArray, root: Node) -> void:
 	if w.secs <= 0.0:
 		w.secs = float(SECS.get(m, 300.0))
 	w.opts = opts
+	if opts.has("townsculpt"):
+		Game.sculpt_town = str(opts.townsculpt) != "0"   # (the townsfolk's sculpted bodies, a pilot; not saved)
 	if opts.has("townart"):
 		Game.town_art = str(opts.townart) != "0"   # (before the world is raised; not saved)
 	w.soak_min = float(opts.get("soak_min", 30.0))

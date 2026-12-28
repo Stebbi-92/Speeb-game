@@ -23,8 +23,14 @@ uniform vec3 hide = vec3(1.0);   // the hide's colour against the Ash Plains' ch
 // and which of the pieces drawn on its kind it wears (SculptFolk.P_*: tagged in the material as + 16 * piece)
 uniform float vary = 0.0;
 uniform int pieces = 0;    // the pieces shown where no one has said (a mask, by piece)
-// its own look: x its seed (0..1), y the mask of its pieces + 1 (0: the kind's own), z its girth (-1..1)
+// its own look: x its seed (0..1), y the mask of its pieces + 1 (0: the kind's own), z its girth (-1..1), w its
+// own dye where it has one (a townsman's coat, from his town's dyes: SculptFolk.pack_dye), packed as 1 + 5 bits each
 varying vec4 v_own;
+vec3 own_cloth() {
+	if (v_own.w < 0.5) return cloth;
+	int q = int(v_own.w - 0.5);
+	return vec3(float(q & 31), float((q >> 5) & 31), float((q >> 10) & 31)) / 31.0 * 2.0;
+}
 varying vec3 v_rest;
 varying vec3 v_rest_n;
 varying float v_mat;
@@ -247,7 +253,7 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   if (vary > 0.0) c *= mix(vec3(1.0), mix(vec3(0.72, 0.72, 0.75), vec3(1.45, 1.25, 1.0), own_h(9.0)), vary);   // black to tan
   pAlb = c; pRough = mix(0.45, 0.85, scuff); pH = nn*0.3*b30 - crk*0.5*b80 + stitch*0.2*b200;
  } else if (m > 8.5) {     // cloth: coarse linen gone grey with ash, dyed (cloth), creased, stained, mended, worn to holes
-  flatC = vec3(0.36,0.33,0.29)*cloth;
+  flatC = vec3(0.36,0.33,0.29)*own_cloth();
   float wx = sin(p.x*180.0 + p.y*14.0)*0.5+0.5, wy = sin(p.y*180.0 + p.z*14.0)*0.5+0.5;
   float weave = mix(wx, wy, step(0.5, fract((p.x+p.y+p.z)*90.0)))*f200;
   float nn = fbm(p*9.0);
@@ -259,7 +265,7 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
   float cr = 1.0 - abs(2.0*vn(vec3(p.x*7.0, p.y*34.0, p.z*7.0) + fbm(p*5.0)*1.6) - 1.0);
   float crease = smoothstep(0.82, 0.97, cr)*smoothstep(0.35, 0.65, fbm(p*4.0 + 13.0))*f30;
   c *= (0.62 + 0.55*fold) * (1.0 - crease*0.4);
-  vec3 dye = cloth, under = vec3(0.8,0.76,0.68);
+  vec3 dye = own_cloth(), under = vec3(0.8,0.76,0.68);
   vec3 vo = vec3(own_h(5.0), own_h(6.0), own_h(7.0)) * 17.0 * step(0.001, vary);   // its own stains and patches
   if (vary > 0.0) {
    dye *= mix(1.0, mix(0.7, 1.22, own_h(1.0)), vary);   // darker or paler

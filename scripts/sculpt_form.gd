@@ -62,6 +62,7 @@ var _jerk_t := 0.0           ## (a form that moves a frame at a time, its data's
 var climb := false           ## on a wall: its feet go where its gait puts them, with no ground to find
 var aloft := false           ## in the air (a winged one gliding): its glide, where it has one, its feet finding no ground
 var far := false
+var keep_near := false       ## drawn near whatever the distance, its owner hiding it when it would be far (a townsman)
 ## (people) its own look: x its seed, y the mask of the pieces it wears + 1 (0: its kind's own), z its girth
 ## (-1..1); see SculptFolk.roll_look and form_paint.gdshaderinc. Set by FoeBody.
 var own := Vector4.ZERO:
@@ -1193,7 +1194,7 @@ static func data(k: String) -> Dictionary:
 		_ when SculptBeast.CATS.has(k): d = SculptBeast.cat(k)
 		_ when SculptGreat.has(k): d = SculptGreat.data(k)
 		"mite": d = mite()
-		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil", "utunnel", "ucoat", "xrifle", "xpistol", "xshot", "xknife", "xspear", "xbow": d = SculptFolk.unlit(k)
+		"ugun", "ublade", "ubrute", "umark", "uflame", "udeacon", "uwarden", "uknight", "uvigil", "utunnel", "ucoat", "xrifle", "xpistol", "xshot", "xknife", "xspear", "xbow", "tman": d = SculptFolk.unlit(k)
 		"hhollow", "hdrowned", "hcolossus": d = SculptFolk.dead(k)
 		"sbones", "srifle": d = SculptFolk.bones(k)
 		_: d = stalker()
@@ -1696,6 +1697,8 @@ func tick(delta: float) -> void:
 ## How near it must be to be posed on its own (see POSED_MOST). One already posed is let go a little later than it is taken
 ## up, so none flickers from one to the other.
 func _own_within(dist: float) -> float:
+	if keep_near:
+		return INF   # (its owner says when it is far, and it takes no place among the foes' posed few)
 	_seen_at[get_instance_id()] = dist
 	var now := Time.get_ticks_msec()
 	if now - _seen_t > 250:
