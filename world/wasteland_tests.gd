@@ -27285,6 +27285,57 @@ func debug_sparedclient() -> void:
 	get_tree().quit()
 
 
+## Test (0.51): the fellowship's bases show on the map and the compass, apart from marked spots. Two campfires close
+## together are one base; a named one is gold under its name; a cold one is faint and says its fire is out. With
+## SHOT_OUT set, saves the open map there.
+func debug_basemap() -> void:
+	var out := OS.get_environment("SHOT_OUT")
+	if out != "":
+		# Run with --fixed-fps 60: no frames drawn until the picture (remove if the game gets GPU particles)
+		RenderingServer.render_loop_enabled = false
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(1.0).timeout
+	var me := player.global_position
+	var at := func(dx: float, dz: float) -> Vector3:
+		return Vector3(me.x + dx, terrain.height_at(me.x + dx, me.z + dz) + 0.15, me.z + dz)
+	var spots: Array = [at.call(60.0, -40.0), at.call(75.0, -30.0), at.call(-260.0, 180.0), at.call(220.0, 210.0)]
+	for s in spots:
+		builder._rq_build(1, "campfire", s, 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var pid_at := func(s: Vector3) -> int:
+		for pid in pieces:
+			if pieces[pid].kind == "campfire" and pieces[pid].pos.distance_to(s) < 1.0:
+				return pid
+		return -1
+	pieces[pid_at.call(spots[2])].name = "Emberhold"
+	pieces[pid_at.call(spots[3])].fuel = world_hours() - 1.0   # its wood burnt out
+	var bs := bases_on_map()
+	var merged := bs.size() == 3
+	var named: bool = bs.any(func(b): return b[1] == "Emberhold" and b[2])
+	var camp: bool = bs.any(func(b): return b[1] == "" and b[2] and Vector2(b[0].x - spots[0].x, b[0].z - spots[0].z).length() < 1.0)
+	var cold: bool = bs.any(func(b): return b[1] == "" and not b[2])
+	var labels: bool = WUI.base_label("", true) == "Your camp" and WUI.base_label("", false) == "Your camp (fire out)" and WUI.base_label("Emberhold", true) == "Emberhold"
+	var apart: bool = WUI.base_colour("", true) != WUI.base_colour("Emberhold", true) and WUI.base_colour("", false).a < 1.0 and map_marks.is_empty()
+	# The compass names a base it faces
+	player.place(Vector3(me.x, me.y + 0.3, me.z), atan2(-(spots[0].x - me.x), -(spots[0].z - me.z)))
+	await get_tree().create_timer(0.5).timeout
+	var on_compass := false
+	if ui._compass.get("labels") != null:
+		on_compass = (ui._compass.labels as Array).any(func(l): return "Your camp" in str(l[1]))
+	print("BASEMAP merged=%s named=%s camp=%s cold=%s labels=%s apart=%s compass=%s" % [merged, named, camp, cold, labels, apart, on_compass])
+	ui._map_zoom = 8.0
+	ui.open_map()
+	await get_tree().create_timer(0.3).timeout
+	ui._map_center_on(me)
+	if out != "":
+		RenderingServer.render_loop_enabled = true
+		for i in 8:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(out)
+	get_tree().quit()
+
+
 ## The road ledger's bands (WBands): laid where the ledger puts them, at camp or on the road by the hour, built when a
 ## pilgrim comes near and gone again when all have left; a hail, and each answer's outcome; and how they stand kept.
 func debug_bands() -> void:
