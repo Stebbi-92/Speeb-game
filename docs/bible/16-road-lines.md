@@ -125,6 +125,13 @@ Under 60 characters each, shown as choices.
 - “Why? ...Never mind why.”
 - “I won’t forget this. Good or bad, I won’t.”
 
+**A Hearthless the pilgrim bound, met again**
+
+- “Don’t shoot. You bound my wound once. I walk because of it.”
+- “I can’t pay you. I can tell you where not to walk.”
+- “There’s a band past the next bend. I used to eat with them.”
+- (asked in to the fire) “No, I won’t come in. No town has a door for me.”
+
 **Running**
 
 - “Leave the wagon! Run!”

@@ -146,6 +146,7 @@ The raft stays free from the start, so the near isles and Lena's ferry tales sta
   - The engine is loud. Past halfway, with a pilgrim near, a rider is set upon as the caravan is, and stands until the foes are down. Those who hold the road with the rider are paid a little coin and standing at the Crossing.
   - With nobody near, a rider is sometimes driven back. The goods come next morning at no charge. Nothing paid for is lost.
 - **The drop.** The rider swings the bag down and sets a blue post-crate by the fire. It is a chest of sixteen places until it is emptied, then it folds away.
+- **Between camps (approved 28 December).** Once the post is open, a **post box** can be built at camp (wood, cloth and a bar of iron). Leave up to eight stacks in it and choose another of the fellowship's camps, your own or a friend's: any campfire with a chest or a bed by it, at least 150 paces away. The rider takes the goods into the bag at once and carries them, straight over open ground when the camps are near or by the old roads when they are not, to a post-crate by that camp's fire. The carriage is 6 salt and 1 more for each hundred paces of the way. The same rules hold as for an order: by day only, one ride on the road for each pilgrim, set upon past halfway, now and then driven back, nothing lost.
 - **The bag.** A cube about half a metre on each side: oiled canvas over a light ash frame, dyed a light, deep dune blue (`#5EB4F5`, the Rust Dunes' "bluest cloth in the waste"), with a brass Guild buckle and a strap-down lid. Worn corners and salt-stain, in the painted style. No lettering and no mark but the buckle.
 - **Wendel's lamp.** The first rider to bring a pilgrim's post says she fills the lamp on Wendel's cairn when she passes the salt. Somebody should.
 - **Lines.** Orla, taking an order: "Name the goods. The rider leaves from my yard. A fifth for the carriage, and it is fair." Too late in the day: "Too late for today. It leaves at first light." At the drop: "Post from the Crossing. It is paid. Mind the crate, it folds." Set upon: "They heard the engine. Hold them, and I will wait." Driven back: "I turned back. Your goods come tomorrow. No charge."
@@ -734,6 +735,7 @@ Asked for by Stefan on 28 December; the numbers are to be tuned in play. For the
 - **A friend comes only in a break in the fighting.** One of the band, never two, runs out, drags the fallen man to cover by his collar and binds him there. Shot at, he lets go and fights. Nobody goes out to one who is past help.
 - **One who has been bound is done with fighting,** and limps off. A band that has lost half its people may lose heart, and each of them may run for good.
 - **A downed Hearthless can be spared.** He asks for help. A pilgrim who treats him gets his thanks, such as they are, and what he carries. It is worth as much as slaying him.
+- **One who was spared comes back, once.** Some days later, by day, he stands by a road with empty hands and waves. He tells the pilgrim where a Hearthless band camps, which marks it on the map, and walks on. He will not come in to a fire. His lines are in Road lines, section 3.
 
 ### The pilgrim
 
