@@ -726,6 +726,7 @@ Asked for by Stefan on 28 December; the numbers are to be tuned in play. For the
 - **A friend comes only in a break in the fighting.** One of the band, never two, runs out, drags the fallen man to cover by his collar and binds him there. Shot at, he lets go and fights. Nobody goes out to one who is past help.
 - **One who has been bound is done with fighting,** and limps off. A band that has lost half its people may lose heart, and each of them may run for good.
 - **A downed Hearthless can be spared.** He asks for help. A pilgrim who treats him gets his thanks, such as they are, and what he carries. It is worth as much as slaying him.
+- **One who was spared comes back, once.** Some days later, by day, he stands by a road with empty hands and waves. He tells the pilgrim where a Hearthless band camps, which marks it on the map, and walks on. He will not come in to a fire. His lines are in Road lines, section 3.
 
 ### The pilgrim
 
