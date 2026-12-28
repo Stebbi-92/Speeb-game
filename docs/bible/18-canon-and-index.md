@@ -114,6 +114,8 @@ The overhaul plan says Stefan approves canon before a phase builds on it. These 
 
 **The Rag-Bag (26 December).** Stefan approved a makeshift airship: Castellan Dren's watch-bag, built by the Wrights and lost to a gale; *The Wrights' Lift-Book*, which Gaffer Brine found in an olive dome and gives once a pilgrim has finished their first near isle; five parts made at the workbench; four seats like the sloop; people only, no cargo. The book calls it the Lift-Barge; the road and the game call it the Rag-Bag. The entry is in the Gameplay bible, after the Lamp-Horse.
 
+**The Guild Post (27 December).** Stefan approved delivery riders on lamp-horses: Orla's Guild Post at Saint Hesk's Crossing, whose riders carry bundles of market goods to a pilgrim's camp in square dune-blue bags. The engines are spare blocks cast by Tibbe the Stoker in the Engine Vault (in the game, crated in the vault's iron chest until his tale is built), brought to Orla in her tale *The Guild Post* after Lena's *What the Ferryman Saw*. The entry is in the Gameplay bible, after the Rag-Bag.
+
 **Wounds and anatomy (26 December).** Stefan approved the anatomies of the forms (Foes tab), the wound and anatomy rules (Gameplay bible, section 16), and the names *ash-moss* and *wax patch*. Foes lose their health bars, except the great ones. He approved the tone of the wounded’s lines and asked for more, spoken with anxiety and fear (Voices and barks, section 20; Road lines, section 12).
 
 ## 6. Rules for anyone writing next

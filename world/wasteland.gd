@@ -48,6 +48,7 @@ var births: WBirths      ## children born in the towns, and their names
 var wanted: WWanted      ## the towns' wanted notices: named champions with a price on them
 var festivals: WFestivals  ## a town's festival on the first day of each season
 var towns: WTowns          ## what a town is for: its smith, healer, coffer, needs, caravans and wall (0.41)
+var post: WPost           ## the Guild Post: Orla's riders, who bring bundles of goods to a camp (0.50)
 var town_build := WTownBuild.new(self)     ## how a settlement is built: its wall, gates, houses and inn
 var doors: WTownDoors                      ## the towns' and the city's doors, which open (WTownDoors)
 var town_people := WTownPeople.new(self)   ## its named people, the folk who walk it, and the inn's meal, talk and bed
@@ -172,6 +173,7 @@ func build() -> void:
 	wanted = WWanted.new(self)
 	festivals = WFestivals.new(self)
 	towns = WTowns.new(self)
+	post = WPost.new(self)
 	kraken = WKraken.new(self)
 	events = WEvents.new().setup(self)
 	add_child(events)
@@ -784,6 +786,8 @@ func _process_ticks(delta: float) -> void:
 			festivals.local_tick(delta)
 		if towns:
 			towns.local_tick(delta)
+		if post:
+			post.local_tick(delta)
 			if city:
 				city.tick(delta)
 		day_book.tick(delta)
@@ -6060,7 +6064,7 @@ func _chest_label(pid: int) -> void:
 ## Waystones wake with the fourth fire; one end must stand in a lit beacon's ground or a town; both on one
 ## land (the waste and each isle are lands of their own), save that a far isle links to the waste along a
 ## lit sea lane. A waystone whose anchor beacon goes dark dims and says why; it is never taken down.
-const WAY_CARGO := ["beacon_oil", "deep_oil", "fleet_log", "bell_ichor", "red_iron", "red_ore", "ice_ore", "salt_crystal", "obsidian"]
+const WAY_CARGO := ["vault_engines", "beacon_oil", "deep_oil", "fleet_log", "bell_ichor", "red_iron", "red_ore", "ice_ore", "salt_crystal", "obsidian"]
 
 func waystone_land(p: Vector3) -> String:
 	if terrain == null:
@@ -7247,6 +7251,18 @@ func _rq_coffer(by: int, k: String) -> void:
 func _w_town(op: String, args: Array) -> void:
 	if towns:
 		towns.on_shared(op, args)
+
+
+## The Guild Post (WPost): a ride told to the fellowship, set upon, held, paid, or in.
+func _w_post(op: String, args: Array) -> void:
+	if post:
+		post.on_shared(op, args)
+
+
+## (host) A post rider is in: the crate set down by the fire.
+func _rq_post_drop(by: int, id: String, fire: Array, items: Array) -> void:
+	if post:
+		post.host_drop(by, id, fire, items)
 
 
 func _w_town_rep(who: String, k: String, n: int) -> void:
@@ -8793,6 +8809,8 @@ func _sea_tick(delta: float) -> void:
 				festivals.host_tick(1.0)
 			if towns:
 				towns.host_caravan(1.0)
+			if post:
+				post.host_tick(1.0)
 				towns.host_wall(1.0)
 				towns.host_pit(1.0)
 			quests.keep_tick()
@@ -11561,7 +11579,7 @@ func char_data() -> Dictionary:
 		"v": SAVE_FORMAT, "made_by": game_version(), "inv": _pack_kept(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had, "paid": steps_paid,
-		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved,
+		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved, "post": post.to_data() if post else {},
 		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(), "wounds": wounds.to_data(), "aid_kit": inv.kit_data(),
 	}
 
@@ -11587,6 +11605,8 @@ func apply_char(d: Dictionary) -> void:
 	_cat_saved = d.get("cat", {}) if d.get("cat") is Dictionary else {}
 	_kit_saved = d.get("kit", {}) if d.get("kit") is Dictionary else {}   # (older saves: none)
 	_horse_saved = d.get("horse", {}) if d.get("horse") is Dictionary else {}   # (older saves: none)
+	if post:
+		post.from_data(d.get("post", {}))   # (older saves: none)
 	if horse:
 		dismount()
 		horse.queue_free()

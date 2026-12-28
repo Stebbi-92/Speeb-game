@@ -311,8 +311,9 @@ func from_data(d: Dictionary) -> void:
 ## The machine drawn in parts, by what is on it: a red-iron frame and forks, two spoked heartwood wheels with hide
 ## tyres, a tarred iron tank, Wendel's finned engine block, a hide seat with bags, and a lamp up front.
 ## ("front" alone: the one wheel on the frame in Wendel's Shed.)
-static func draw_frame(w, n: Node3D, on: Array) -> void:
-	var red := WVessels.mat("painted")
+## (paint: the frame's paint, if not Wendel's red: the Guild Post's riders ride in indigo, WPost)
+static func draw_frame(w, n: Node3D, on: Array, paint: Material = null) -> void:
+	var red: Material = paint if paint else WVessels.mat("painted")
 	var dark := WVessels.mat("iron", Color(0.7, 0.7, 0.7), 0.5)
 	var hide := WVessels.mat("hide")
 	var brass := WVessels.mat("brass")

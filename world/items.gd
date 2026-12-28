@@ -268,6 +268,7 @@ const DB := {
 	"page_7": {"name": "The Tenth Page, VII", "kind": "book", "stack": 1, "value": 0, "color": Color(0.88, 0.85, 0.76), "text": "Blank, but for one line at the foot, in a different hand: It asked us not to look at it, and we were so tired of looking."},
 	"ferry_log": {"name": "Ferryman's Log", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.5, 0.4, 0.3), "text": "Salt-stained pages. Crossings, names and fares, in a careful hand."},
 	"chapel_bell": {"name": "Chapel Bell", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.7, 0.55, 0.3), "text": "A small bronze bell, green with the fen. It still rings true."},
+	"vault_engines": {"name": "Crated Engine Blocks", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.33, 0.32, 0.3), "text": "Three iron engine blocks in a crate, cast in the Engine Vault for engines nobody built. Heavy: they go by road and sea."},
 	"engine_key": {"name": "Engine Key", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.55, 0.5, 0.45), "text": "A heavy iron key with too many teeth. Something on Cogwright was locked with it."},
 	"olive_cask": {"name": "Cask of Olives", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.45, 0.5, 0.3), "text": "Sealed with pitch. Orla has not tasted one since she was a girl."},
 	"keep_roll": {"name": "Muster Roll", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.75, 0.7, 0.55), "text": "The names of the keep's garrison, every one marked present, every day for sixty years."},
@@ -469,6 +470,7 @@ const PIECES := {
 	"palisade": {"name": "Palisade", "group": "Defence", "cost": {"wood": 12}, "hp": 650.0, "text": "Sharpened logs on a floor's edge. Tougher than a wall."},
 	# Later pieces (see WBuildTiers for when each opens)
 	"brazier": {"name": "Iron Brazier", "group": "Camp", "cost": {"bar_iron": 2, "stone": 6, "oil": 1}, "hp": 260.0, "ward": 15.0, "text": "Coals in an iron basket. While it stands, no enemies spawn within 15 paces, and it never wants wood. A light for a snug place."},
+	"post_crate": {"name": "Post-Crate", "group": "", "cost": {}, "hp": 200.0, "slots": 16, "text": "A Guild Post crate, set down by a rider. It folds away once it is emptied."},
 	"strongbox": {"name": "Strongbox", "group": "Camp", "cost": {"wood": 10, "bar_iron": 2, "stone": 2}, "hp": 420.0, "slots": 20, "text": "Twenty places to keep things, iron-bound. Counts as a chest for the base's stores and settlers' goods."},
 	"watchtower": {"name": "Watchtower", "group": "Defence", "cost": {"wood": 20, "stone": 6, "scrap": 2}, "hp": 700.0, "text": "A lookout on stilts. Foes within 60 paces of it show through walls to anyone near its foot."},
 	"keepsake_shelf": {"name": "Keepsake Shelf", "group": "Home", "cost": {"wood": 10, "stone": 4, "cloth": 2}, "hp": 260.0, "text": "Lay your named finds here, where the fellowship can see them: the Round's, each far land's, the Bell-Wound's. Every shelf shows every find laid. A whole set laid out pays once, to all."},

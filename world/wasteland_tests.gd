@@ -25070,3 +25070,195 @@ func debug_holds() -> void:
 	print("HOLDS poses=%d wrong=%s" % [n, wrong])
 	print("HOLDS lamed_limps=%s gone_crawls=%s" % [float(lamed[1]) == 0.0 and float(lamed[0]) > 0.0, float(gone[1]) == 1.0])
 	get_tree().quit()
+
+## The Guild Post (0.50, WPost): shut until Orla has the Engine Vault's blocks, and her tale offered once the vault
+## is open; three bundles a day at her yard; an order paid for and told; the rider drawn on the road with its bag,
+## its wheels turning; set upon past halfway with a pilgrim near, held while the foes stand, and those who held the
+## road paid; the crate set down at the fire with the goods, folding away once emptied; driven back with nobody near
+## and sent again next morning; a late order kept to the morning; no bedroll, no post; kept in the save; and the
+## blocks go by road and sea.
+func debug_post() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	night = false
+	for tk in WPlaces.SETTLEMENTS:
+		town_roads.safety[tk] = 100
+	flags.erase("done_guild_post")
+	var closed: bool = post.talk_options().is_empty() and not towns.talk_options("orla").any(func(o): return str(o[0]).begins_with("Post me"))
+	flags["done_ferry3"] = true
+	quests.offer_stories()
+	var offered: bool = quests.offers_from("orla").any(func(o): return str(o.title) == "The Guild Post")
+	var st: Dictionary = WQuests.STORIES["guild_post"]
+	var tale: bool = st.steps[0].item == "vault_engines" and st.steps[1].take == ["vault_engines", 1] and crates.has(st.steps[0].crate)
+	flags["done_guild_post"] = true
+	var opts: Array = towns.talk_options("orla").filter(func(o): return str(o[0]).begins_with("Post me"))
+	var three: bool = opts.size() == 3 and post.today() == post.today()
+	# No bedroll, no post
+	bedroll = null
+	var nobed: bool = post.order(post.today()[0]).contains("bedroll") and post.mine.is_empty()
+	# A camp by the start: a campfire and a bedroll by it
+	var c: Vector3 = player.global_position + Vector3(14, 0, 6)
+	c = gpos(Vector2(c.x, c.z))
+	_rq_build(Net.me(), "campfire", c, 0.0)
+	await get_tree().process_frame
+	var fire := -1
+	for pid in pieces:
+		if pieces[pid].kind == "campfire" and (pieces[pid].pos as Vector3).distance_to(c) < 1.0:
+			fire = pid
+	bedroll = c + Vector3(3, 0, 0)
+	var found: bool = post.home_fire() == fire and fire >= 0
+	# Ordered in the morning: paid, and told to the fellowship
+	clock = weather.dawn() + 2.0
+	inv.add("salt", 600)
+	var k: String = post.today()[0]
+	var salt0: int = inv.count("salt")
+	var cost: int = post.price(k)
+	var said: String = post.order(k)
+	var ordered: bool = not post.mine.is_empty() and inv.count("salt") == salt0 - cost and said.begins_with(WPost.SAY_ORDER) and cost > 0
+	var id: String = str(post.mine.get("id", ""))
+	var told: bool = post.rides.has(id)
+	var r: Dictionary = post.mine
+	var len: float = float(r.get("len", 0.0))
+	var pts: PackedVector2Array = WPost.pts_of(r)
+	var starts: bool = pts.size() >= 3 and pts[0].distance_to(WPlaces.settle_at["hesk"]) < 400.0 and pts[pts.size() - 1].distance_to(Vector2(c.x, c.z)) < 0.5
+	var leaves: bool = absf(float(r.out) - world_hours()) < 0.01
+	var again: bool = post.talk_options().size() == 1 and post.where().contains("on the road")
+	# On the road: drawn near, with its bag, and its wheels turn
+	var hrs_of := func(frac: float) -> float: return float(r.out) - day * 24.0 + len * frac / WPost.SPEED / (DAY_SECONDS / 24.0)
+	clock = hrs_of.call(0.3)
+	var at: Vector3 = post.pos_at(r, post.along(r))
+	player.place(at + Vector3(8, 1.0, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var n: Node3D = post._nodes.get(id)
+	var drawn: bool = is_instance_valid(n) and n.find_child("PostBag", true, false) != null and (n.get_meta("figure") as Figure).seated
+	var spin0: float = (post._wheels[id][0] as Node3D).rotation.x if drawn else 0.0
+	clock += 0.02
+	await get_tree().create_timer(0.3).timeout
+	var rolls: bool = drawn and (post._wheels[id][0] as Node3D).rotation.x > spin0 + 0.1
+	var marked: bool = not post.mark().is_empty()
+	# Past halfway with a pilgrim near: set upon, held while they stand, and the road's holders paid
+	clock = hrs_of.call(0.6)
+	at = post.pos_at(r, post.along(r))
+	player.place(at + Vector3(6, 1.0, 0), 0.0)
+	await get_tree().process_frame
+	post.host_tick(1.0)
+	var foes: Array = post._foes.get(id, [])
+	var set_upon: bool = post.hit.has(id) and foes.size() >= 3
+	var a0: float = post.along(r)
+	post.host_tick(1.0)
+	var held: bool = float(post.held.get(id, 0.0)) >= 2.0 and post.along(r) < a0 + 0.01
+	for e in foes:
+		if is_instance_valid(e) and e.is_alive():
+			e.hurt(999999.0, Vector3.FORWARD)
+	await get_tree().create_timer(0.3).timeout
+	var coin0: int = inv.count("coin")
+	var rep0: int = int(rep.get("hesk", 0))
+	post.host_tick(1.0)
+	var paid: bool = inv.count("coin") == coin0 + WPost.HELD_COIN and int(rep.get("hesk", 0)) > rep0
+	# In: the crate by the fire, holding the goods, and the ride is done
+	player.place(c + Vector3(4, 1.0, 4), 0.0)
+	clock = hrs_of.call(1.0) + float(post.held.get(id, 0.0)) / (DAY_SECONDS / 24.0) + 0.05
+	await get_tree().create_timer(0.3).timeout
+	var crate := -1
+	for pid in pieces:
+		if pieces[pid].kind == WPost.CRATE:
+			crate = pid
+	var holds := false
+	if crate >= 0 and containers.has("p%d" % crate):
+		var ci := Inventory.new(16)
+		ci.from_data(containers["p%d" % crate])
+		holds = true
+		for it in WPost.BUNDLES[k][1]:
+			holds = holds and ci.count(str(it[0])) == int(it[1])
+	var dropped: bool = crate >= 0 and (pieces[crate].pos as Vector3).distance_to(c) < 4.0 and holds and post.mine.is_empty() and not post.rides.has(id) and post.posted == 1
+	var chest: bool = crate >= 0 and WBuilder.acts(WPost.CRATE) == "chest" and not WPost.CRATE in Items.PIECE_ORDER
+	# Emptied, it folds away
+	if crate >= 0:
+		containers["p%d" % crate] = Inventory.new(16).to_data()
+	post.host_tick(1.0)
+	await get_tree().process_frame
+	var folded: bool = crate >= 0 and not pieces.has(crate)
+	# A late order goes at first light; and a ride with nobody near is now and then driven back, to come next morning
+	clock = 16.0
+	var late_out: float = post.depart_at(1500.0)
+	var late: bool = late_out > (day + 1) * 24.0 and absf(fmod(late_out, 24.0) - (weather.dawn() + WPost.GATE)) < 0.01
+	clock = weather.dawn() + 2.0
+	post.order(post.today()[1])
+	var id2 := ""
+	for i in 200:
+		var rr := RandomNumberGenerator.new()
+		rr.seed = hash("postback:" + "test:%d" % i + ":0")
+		if rr.randf() < WPost.BACK_CHANCE:
+			id2 = "test:%d" % i
+			break
+	post.rides.erase(str(post.mine.id))
+	post.mine.id = id2
+	post._tell()
+	var r2: Dictionary = post.mine
+	clock = float(r2.out) - day * 24.0 + float(r2.len) * 0.6 / WPost.SPEED / (DAY_SECONDS / 24.0)
+	player.place(c + Vector3(4, 1.0, 4), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	var back: bool = int(post.mine.get("back", 0)) == 1 and float(post.mine.out) > (day + 1) * 24.0 and post.along(post.mine) < 0.0
+	# Kept in the save
+	var data: Dictionary = post.to_data()
+	var p2 := WPost.new(self)
+	p2.from_data(str_to_var(var_to_str(data)))
+	var kept: bool = str(p2.mine.get("id", "")) == id2 and p2.posted == 1 and absf(float(p2.mine.out) - float(post.mine.out)) < 0.001
+	var old := WPost.new(self)
+	old.from_data(null)
+	kept = kept and old.mine.is_empty()
+	var cargo: bool = "vault_engines" in WAY_CARGO
+	print("POST closed=%s offered=%s tale=%s three=%s nobed=%s found=%s ordered=%s told=%s starts=%s leaves=%s again=%s" % [closed, offered, tale, three, nobed, found, ordered, told, starts, leaves, again])
+	print("POST drawn=%s rolls=%s marked=%s set_upon=%s held=%s paid=%s dropped=%s chest=%s folded=%s late=%s back=%s kept=%s cargo=%s len=%d" % [drawn, rolls, marked, set_upon, held, paid, dropped, chest, folded, late, back, kept, cargo, int(len)])
+	get_tree().quit()
+
+
+## Picture aid (the Guild Post, WPost): a rider on the road near the end of its ride, and the crate it sets down at
+## the camp. Saves POST_SHOT_road.png and POST_SHOT_crate.png. Run with a screen (xvfb-run), not headless.
+func debug_post_shot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	night = false
+	flags["done_guild_post"] = true
+	var c: Vector3 = player.global_position + Vector3(14, 0, 6)
+	c = gpos(Vector2(c.x, c.z))
+	_rq_build(Net.me(), "campfire", c, 0.0)
+	bedroll = c + Vector3(3, 0, 0)
+	clock = 9.0
+	inv.add("salt", 600)
+	post.order(post.today()[0])
+	var r: Dictionary = post.mine
+	var out := OS.get_environment("POST_SHOT")
+	var cam := Camera3D.new()
+	cam.fov = 55
+	add_child(cam)
+	clock = float(r.out) - day * 24.0 + float(r.len) * 0.9 / WPost.SPEED / (DAY_SECONDS / 24.0)
+	var at: Vector3 = post.pos_at(r, post.along(r))
+	player.place(at + Vector3(30, 1.0, 30), 0.0)
+	for i in 30:
+		await get_tree().process_frame
+	at = post.pos_at(r, post.along(r))
+	var n: Node3D = post._nodes.get(str(r.id))
+	var side: Vector3 = (n.global_transform.basis.x if n else Vector3.RIGHT) * 4.5
+	cam.global_position = at + side + Vector3(0, 1.6, 0) + (n.global_transform.basis.z if n else Vector3.ZERO) * -1.5
+	cam.make_current()
+	cam.look_at(at + Vector3(0, 1.0, 0))
+	await get_tree().create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out + "_road.png")
+	clock = float(r.out) - day * 24.0 + float(r.len) / WPost.SPEED / (DAY_SECONDS / 24.0) + 0.05
+	player.place(c + Vector3(-5, 1.0, -5), 0.0)
+	await get_tree().create_timer(0.6).timeout
+	var crate := Vector3.ZERO
+	for pid in pieces:
+		if pieces[pid].kind == WPost.CRATE:
+			crate = pieces[pid].pos
+	cam.global_position = crate + (crate - c).normalized() * 2.6 + Vector3(0, 1.6, 0)
+	cam.look_at(crate + Vector3(0, 0.3, 0))
+	await get_tree().create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out + "_crate.png")
+	print("POSTSHOT crate=%s" % [crate != Vector3.ZERO])
+	get_tree().quit()

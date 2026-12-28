@@ -96,6 +96,8 @@ func talk_options(pid: String) -> Array:
 		var c := caravan_today()
 		if not c.is_empty() and c.from == k:
 			out.append(["Is a caravan going out?", func(): return caravan_talk(c), "work"])
+	if pid == "orla" and w.post:
+		out.append_array(w.post.talk_options())   # the Guild Post (0.50)
 	if role == "elder" and stable_here(k):
 		out.append(["Stable my cat.", func(): return stable(k)])
 	out.append_array(word.talk_options(pid))
