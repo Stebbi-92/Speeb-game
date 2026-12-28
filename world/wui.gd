@@ -192,7 +192,6 @@ func _ready() -> void:
 var _saved: Label
 var _needs := {}
 var _boons: Label
-var _ears_text := ""   ## the hearing protection worn, first on the boons' line ("" while the ears are bare)
 var _boon_bits: Array = []
 
 
@@ -234,22 +233,10 @@ func set_boons(meals: Dictionary, rested: float, wounds: Array = []) -> void:
 
 
 func _show_boons() -> void:
-	var t := "   ".join(([_ears_text] if _ears_text != "" else []) + _boon_bits)
+	var t := "   ".join(_boon_bits)
 	if t != _boons.text:
 		_boons.text = t
 		stack_left()
-
-
-## The hearing protection now worn, first on the line over the bars: "" while the ears are bare.
-func set_ears(id: String) -> void:
-	if _boons == null:
-		return
-	var t := ""
-	if WArms.WEAR.has(id):
-		var it: Dictionary = WArms.WEAR[id]
-		t = "%s on" % it.name   # kept short: the line is narrow, and the key is in Settings
-	_ears_text = t
-	_show_boons()
 
 
 func set_needs(f: float, r: float) -> void:
@@ -3584,6 +3571,8 @@ var _voice: WVoices   ## the voice of the one being talked to, in their head (ne
 
 func open_dialogue(pid: String) -> void:
 	_talking = pid
+	if not w.flags.has("met_" + pid):
+		w.shared("_w_flag", ["met_" + pid])   # met: in the journal's People from now on
 	_shop = {}
 	_panel_name = "talk"
 	_open("talk")
@@ -4297,12 +4286,109 @@ func _what_now_row() -> HBoxContainer:
 	return row
 
 
-var _jtab := "tasks"   ## the journal's page: "tasks" or "character"
+var _jtab := "tasks"   ## the journal's page: "tasks", "ahead", "character" or "bestiary"
 
 
 var _bsel := ""   ## the form whose page is open
 
 ## The bestiary: each form slain, or struck to some purpose, and what is known of its insides (FoeLore).
+## The people met (overhaul, "complete": the journal holds every person met): by town, each with where they are
+## and what they are doing at this hour, what they do for a pilgrim, and how their town stands with you.
+var _person_sel := ""
+
+## What a named person is seen doing at their post (WDayBook.NAMED_ACTS), in words.
+const ACT_WORDS := {"tend": "minding the stall", "talk": "talking with whoever stops", "pray": "at prayer", "hammer": "at the anvil",
+	"warm": "warming their hands at the fire", "watch": "keeping watch", "serve": "behind the counter"}
+## What each role does for a pilgrim.
+const ROLE_DOES := {"elder": "Speaks for the town. Tales and news.", "trader": "Buys and sells.", "smith": "Mends and makes arms.",
+	"healer": "Treats wounds.", "oilwright": "Sells lamp oil.", "gravekeeper": "Keeps the dead.", "warden": "Keeps the town's law.",
+	"scout": "Knows the roads.", "quartermaster": "Keeps the stores.", "archivist": "Keeps the records.", "captain": "Leads the watch.",
+	"wanderer": "Goes where they please."}
+
+func met_people() -> Array:
+	var out: Array = []
+	var any := false
+	for pid in WPlaces.PEOPLE:
+		if w.flags.has("met_" + str(pid)):
+			out.append(str(pid))
+			any = true
+	# A world from before the People page: those of the towns the pilgrim is known in
+	if not any and w.get("rep") != null:
+		for pid in WPlaces.PEOPLE:
+			if (w.rep as Dictionary).has(str(WPlaces.PEOPLE[pid].at)):
+				out.append(str(pid))
+	out.sort_custom(func(a, b):
+		var ta := WPlaces.place_name(str(WPlaces.PEOPLE[a].at))
+		var tb := WPlaces.place_name(str(WPlaces.PEOPLE[b].at))
+		return ta < tb if ta != tb else str(WPlaces.PEOPLE[a].name) < str(WPlaces.PEOPLE[b].name))
+	return out
+
+
+## Where someone is and what they are doing now, in a line.
+func person_now(pid: String) -> String:
+	var pd: Dictionary = WPlaces.PEOPLE[pid]
+	var role := str(pd.get("role", ""))
+	var acts: Array = WDayBook.NAMED_ACTS.get(role, ["talk", "talk"])
+	if WDayBook.INNKEEPERS.has(pid):
+		acts = ["serve", "serve"]
+	var h := float(w.clock)
+	var evening: bool = h >= w.weather.dusk() or h < w.weather.dawn()
+	return "In %s, %s." % [WPlaces.place_name(str(pd.at)), ACT_WORDS.get(str(acts[1] if evening else acts[0]), "about the town")]
+
+
+func _draw_people() -> void:
+	var met := met_people()
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 22)
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(split)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(400, 400)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 2)
+	sc.add_child(list)
+	split.add_child(sc)
+	var side := _side_panel(split)
+	if met.is_empty():
+		list.add_child(_wrap("No one met yet. Speak with the people of the towns, and they are written here.", 19, DIM, 380))
+		side.add_child(_label("No one yet", 22, DIM))
+		return
+	if not _person_sel in met:
+		_person_sel = met[0]
+	var town := ""
+	for pid in met:
+		var pd: Dictionary = WPlaces.PEOPLE[pid]
+		if str(pd.at) != town:
+			town = str(pd.at)
+			if list.get_child_count() > 0:
+				list.add_child(_gap(6))
+			list.add_child(_label(WPlaces.place_name(town), 16, GOLD))
+		var key: String = pid
+		list.add_child(_action("%s, %s" % [pd.name, str(pd.title).to_lower()], func(): _person_sel = key; _redraw(), "", GOLD if pid == _person_sel else PALE))
+	var p: Dictionary = WPlaces.PEOPLE[_person_sel]
+	side.add_child(_label(str(p.name), 25, PALE))
+	side.add_child(_label(str(p.title), 16, DIM))
+	side.add_child(_gap(6))
+	side.add_child(_wrap(person_now(_person_sel), 18, PALE, 520))
+	var does := str(ROLE_DOES.get(str(p.get("role", "")), ""))
+	if does != "":
+		side.add_child(_wrap(does, 17, DIM, 520))
+	side.add_child(_gap(8))
+	side.add_child(_label("What they told you", 16, GOLD))
+	side.add_child(_wrap(WPlaces.words(str(p.get("about", ""))), 17, PALE, 520))
+	if w.get("rep") != null:
+		var k := str(p.at)
+		var st := int(w.rep.get(k, 0))
+		var word := "a stranger" if st <= 0 else ("known" if st < WTownRoads.HONOUR_FRIEND else ("trusted" if st < WTownRoads.HONOUR_WARDEN else "kin"))
+		side.add_child(_gap(8))
+		side.add_child(_wrap("In %s you are %s." % [WPlaces.place_name(k), word], 16, DIM, 520))
+	var me: Vector3 = w.player.global_position
+	var at: Vector3 = w.people[_person_sel].pos if w.people.has(_person_sel) else w.gpos(WPlaces.spos(str(p.at)))
+	side.add_child(_label("%d m %s" % [int(Vector2(at.x - me.x, at.z - me.z).length()), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(at.x, at.z))], 16, DIM))
+
+
 func _draw_bestiary() -> void:
 	var keys: Array = w.slain_kinds.keys()
 	for k in w.lore:
@@ -4366,9 +4452,15 @@ func _draw_bestiary() -> void:
 func _draw_journal() -> void:
 	_clear()
 	var st := _label("Day %d    %d of 9 beacons burn    %d nights lived through" % [w.day, w.lit.size(), w.nights], 17, DIM)
-	_header("Journal", [["tasks", "Tasks"], ["character", "Character"], ["bestiary", "Bestiary"]], _jtab, func(t): _jtab = t; _redraw(), st)
+	_header("Journal", [["tasks", "Tasks"], ["ahead", "Ahead"], ["character", "Character"], ["people", "People"], ["bestiary", "Bestiary"]], _jtab, func(t): _jtab = t; _redraw(), st)
+	if _jtab == "ahead":
+		_draw_ahead()
+		return
 	if _jtab == "character":
 		_draw_character()
+		return
+	if _jtab == "people":
+		_draw_people()
 		return
 	if _jtab == "bestiary":
 		_draw_bestiary()
@@ -4753,6 +4845,304 @@ func _char_road(col: VBoxContainer) -> void:
 			_char_bar(col, WPlaces.SETTLEMENTS[k].name, float(n) / float(WTownRoads.HONOUR_WARDEN), title if title != "" else "%d of %d toward Friend" % [n, to])
 
 
+# ------------------------------------------------------------------ the journal's Ahead page
+
+## The road ahead (0.51): what the fellowship has opened and what waits further on, so there is always
+## something seen and not yet had. The nine fires run across the top as a road; each opens a new thing to do
+## (Wasteland.FIRE_VERBS), new pieces to build (WBuildTiers), a harder wall, and new arms (WArms.OPENS). Three
+## more pages sit beside them: the great ones, levels and renown, and standing in the towns. What is not yet
+## had is shown greyed, with what opens it, and never hidden, save what the last fire opens until eight burn.
+var _ahead: Variant = 1   ## the page open: 1 to 9 a fire, or "great", "renown", "towns"
+
+const AHEAD_NODE := 58.0
+
+
+func _draw_ahead() -> void:
+	var lit: int = w.most_lit()
+	if typeof(_ahead) == TYPE_INT and (int(_ahead) < 1 or int(_ahead) > 9):
+		_ahead = clampi(lit + 1, 1, 9)
+	_body.add_child(_ahead_road(lit))
+	var chips := HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 10)
+	var felled := WBuildTiers.great_felled(w)
+	var friends := 0
+	for k in w.rep:
+		if WPlaces.SETTLEMENTS.has(k) and int(w.rep[k]) >= WTownRoads.HONOUR_FRIEND:
+			friends += 1
+	chips.add_child(_label("Beside the road:", 15, DIM))
+	chips.add_child(_chip("Great ones  %d of %d" % [felled, maxi(felled, w.lairs.size())], str(_ahead) == "great", func(): _ahead = "great"; _redraw()))
+	chips.add_child(_chip("Level %d%s" % [w.skills.level, ("  ·  Renown %d" % w.skills.renown) if w.skills.renown > 0 else ""], str(_ahead) == "renown", func(): _ahead = "renown"; _redraw()))
+	chips.add_child(_chip("Towns  %d friend%s" % [friends, "" if friends == 1 else "s"], str(_ahead) == "towns", func(): _ahead = "towns"; _redraw()))
+	_body.add_child(chips)
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 22)
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(split)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(640, 360)
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var grid := HFlowContainer.new()
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	sc.add_child(grid)
+	split.add_child(sc)
+	var side := _side_panel(split)
+	match str(_ahead):
+		"great":
+			_ahead_great(grid, side)
+		"renown":
+			_ahead_renown(grid, side)
+		"towns":
+			_ahead_towns(grid, side)
+		_:
+			_ahead_fire(int(_ahead), lit, grid, side)
+
+
+## The nine fires as a road: a ring for each, gold where it burns, ringed where it is next, grey beyond,
+## with the new thing it lets you do beneath.
+func _ahead_road(lit: int) -> HBoxContainer:
+	var road := HBoxContainer.new()
+	road.add_theme_constant_override("separation", 0)
+	road.alignment = BoxContainer.ALIGNMENT_CENTER
+	for n in range(1, 10):
+		if n > 1:
+			var seg := ColorRect.new()
+			seg.color = Color(GOLD, 0.8) if n <= lit else (Color(GOLD, 0.35) if n == lit + 1 else Color(1, 1, 1, 0.1))
+			seg.custom_minimum_size = Vector2(34, 3)
+			seg.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			var pad := VBoxContainer.new()
+			pad.add_child(_gap(AHEAD_NODE * 0.5 - 1.0))
+			pad.add_child(seg)
+			pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			road.add_child(pad)
+		road.add_child(_ahead_node(n, lit))
+	return road
+
+
+func _ahead_node(n: int, lit: int) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	v.custom_minimum_size = Vector2(96, 0)
+	var on: bool = typeof(_ahead) == TYPE_INT and int(_ahead) == n
+	var burns := n <= lit
+	var next := n == lit + 1
+	var b := Button.new()
+	b.text = str(n)
+	b.custom_minimum_size = Vector2(AHEAD_NODE, AHEAD_NODE)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.focus_mode = Control.FOCUS_ALL
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size", 26)
+	b.add_theme_color_override("font_color", Color(0.12, 0.1, 0.08) if burns else (GOLD if next else Color(DIM, 0.6)))
+	b.add_theme_color_override("font_hover_color", Color(0.12, 0.1, 0.08) if burns else PALE)
+	b.add_theme_color_override("font_focus_color", Color(0.12, 0.1, 0.08) if burns else PALE)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.set_corner_radius_all(int(AHEAD_NODE * 0.5))
+		sb.bg_color = Color(GOLD, 0.95 if st == "normal" else 1.0) if burns else Color(1, 1, 1, 0.1 if st != "normal" else 0.03)
+		sb.border_color = PALE if on else (GOLD if burns or next else Color(1, 1, 1, 0.14))
+		sb.set_border_width_all(3 if on else (2 if next else 1))
+		if burns:
+			sb.shadow_color = Color(GOLD, 0.35)
+			sb.shadow_size = 6
+		b.add_theme_stylebox_override(st, sb)
+	b.tooltip_text = "The %s fire: %s" % [WBuildTiers.ORDINAL[n], _verb_of(n, lit)[0]]
+	b.pressed.connect(func(): _ahead = n; _redraw())
+	v.add_child(b)
+	var nm := _label(_verb_of(n, lit)[0], 16, PALE if burns else (GOLD if next else Color(DIM, 0.7)))
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(nm)
+	var st := _label("Burns" if burns else ("Next" if next else ""), 13, GOLD if burns else DIM)
+	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(st)
+	return v
+
+
+## A fire's new way, [name, what it lets you do]: the last fire's is not told until eight burn.
+func _verb_of(n: int, lit: int) -> Array:
+	var v: Array = Wasteland.FIRE_VERBS.get(n, ["", ""])
+	if n == 9 and lit < 8:
+		return ["?", "What the last fire opens is not told until eight burn."]
+	return v
+
+
+## Everything a fire opens: [kind, glyph, name, text], in the order a player meets it.
+func ahead_unlocks(n: int) -> Array:
+	var out: Array = []
+	for r in WBuildTiers.RUNGS:
+		if int(r.need.get("fires", 0)) == n and r.need.size() == 1:
+			for k in r.pieces:
+				var pc: Dictionary = Items.PIECES.get(k, {})
+				out.append(["build", "pc_" + k, str(pc.get("name", k)), str(pc.get("text", ""))])
+	for t in WBuildTiers.MATERIALS.size():
+		var m: Dictionary = WBuildTiers.MATERIALS[t]
+		if int(m.need.get("fires", 0)) == n:
+			out.append(["wall", str(m.cost.keys()[0]), "%s walls" % m.name, "Walls, windows, doorways and floors built up in %s: %s times as strong as timber." % [str(m.name).to_lower(), str(snappedf(float(m.hp), 0.1))]])
+	var arms: Array = WArms.OPENS.keys().filter(func(id): return int(WArms.OPENS[id]) == n)
+	for id in arms:
+		out.append(["arm", id, _ahead_arm_name(id), "Made at an armoury." if not ArmsDB.ATTACHMENTS.has(id) else "A part for your guns, fitted at an armoury."])
+	for rc in Items.RECIPES:
+		if int(rc.get("fires", 0)) == n:
+			out.append(["make", str(rc.id), Items.iname(str(rc.id)), "Made at a workbench."])
+	if Wasteland.VERB_BOOKS.has(n):
+		out.append(["book", str(Wasteland.VERB_BOOKS[n]), Items.iname(str(Wasteland.VERB_BOOKS[n])), "Known to the whole fellowship when this fire burns."])
+	return out
+
+
+static func _ahead_arm_name(id: String) -> String:
+	for t in [ArmsDB.GUNS, ArmsDB.ATTACHMENTS, ArmsDB.MELEE, ArmsDB.GRENADES, ArmsDB.GADGETS]:
+		if (t as Dictionary).has(id):
+			return str(t[id].get("name", id))
+	return Items.iname(id)
+
+
+## One thing on the Ahead page: its picture and name, greyed with what opens it while it is not had.
+func _ahead_tile(glyph: String, title: String, sub: String, had: bool, tip := "") -> PanelContainer:
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(204, 0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(GOLD, 0.08) if had else Color(1, 1, 1, 0.025)
+	sb.border_color = Color(GOLD, 0.45) if had else Color(1, 1, 1, 0.07)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(5)
+	sb.set_content_margin_all(8)
+	p.add_theme_stylebox_override("panel", sb)
+	p.tooltip_text = title + ("\n" + tip if tip != "" else "")
+	p.set_meta("ahead_had", had)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(h)
+	if glyph != "":
+		var g := WGlyph.make(glyph, 38)
+		g.dim = not had
+		h.add_child(g)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var nm := _label(title, 15, PALE if had else Color(DIM, 0.75))
+	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nm.custom_minimum_size.x = 140
+	v.add_child(nm)
+	if sub != "":
+		var sl := _label(sub, 13, GOLD if had else Color(LOCKED_C, 0.8))
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sl.custom_minimum_size.x = 140
+		v.add_child(sl)
+	h.add_child(v)
+	if not had:
+		p.modulate = Color(1, 1, 1, 0.8)
+	return p
+
+
+func _ahead_fire(n: int, lit: int, grid: Control, side: VBoxContainer) -> void:
+	var burns := n <= lit
+	var next := n == lit + 1
+	var v := _verb_of(n, lit)
+	var need := "Light the %s fire" % WBuildTiers.ORDINAL[n]
+	side.add_child(_label("The %s fire" % WBuildTiers.ORDINAL[n], 25, PALE))
+	if burns and n <= w.lit.size() and int(w.lit[n - 1]) < WPlaces.BEACONS.size():
+		side.add_child(_label(str(WPlaces.BEACONS[int(w.lit[n - 1])].name), 16, GOLD))
+	side.add_child(_label("It burns" if burns else ("Your next fire" if next else "%d fires away" % (n - lit)), 15, GOLD if burns or next else DIM))
+	side.add_child(_gap(4))
+	side.add_child(_label("A new way: %s" % v[0], 18, PALE if burns else GOLD))
+	side.add_child(_wrap(str(v[1]), 16, PALE if burns else DIM, 330))
+	side.add_child(_gap(6))
+	side.add_child(_wrap("Each fire lit also gives everyone who stood near it a boon, chosen from three.", 15, DIM, 330))
+	var items := ahead_unlocks(n) if n < 9 or lit >= 8 else []
+	var counts := {}
+	for it in items:
+		counts[it[0]] = int(counts.get(it[0], 0)) + 1
+	var said: Array = []
+	for k in [["build", "thing to build", "things to build"], ["wall", "harder wall", "harder walls"], ["arm", "arm or part", "arms and parts"], ["make", "thing to make", "things to make"], ["book", "book", "books"]]:
+		if counts.has(k[0]):
+			said.append("%d %s" % [counts[k[0]], k[1] if counts[k[0]] == 1 else k[2]])
+	if not said.is_empty():
+		side.add_child(_wrap("It opens %s." % ", ".join(said), 15, PALE, 330))
+	if next:
+		side.add_child(_gap(6))
+		side.add_child(_wrap("The beacon road in the journal's Tasks shows where the next dark beacon stands and what its bowl wants.", 15, GOLD, 330))
+	grid.add_child(_ahead_tile("", "A new way: %s" % v[0], "Yours" if burns else need, burns, str(v[1])))
+	for it in items:
+		grid.add_child(_ahead_tile(str(it[1]), str(it[2]), "Open" if burns else need, burns, str(it[3])))
+	if items.is_empty() and n == 9 and lit < 8:
+		grid.add_child(_wrap("The last fire's gifts are not written yet.", 16, DIM, 400))
+
+
+func _ahead_great(grid: Control, side: VBoxContainer) -> void:
+	var felled := WBuildTiers.great_felled(w)
+	side.add_child(_label("The great ones", 25, PALE))
+	side.add_child(_label("%d felled" % felled, 16, GOLD))
+	side.add_child(_wrap("Each land has a great one in its lair. A great one felled leaves a trophy with a power of its own, and its own fittings for your guns.", 16, DIM, 330))
+	for r in WBuildTiers.RUNGS:
+		if r.need.has("great"):
+			var had := felled >= int(r.need.great)
+			for k in r.pieces:
+				var pc: Dictionary = Items.PIECES.get(k, {})
+				grid.add_child(_ahead_tile("pc_" + k, str(pc.get("name", k)), "Open" if had else WBuildTiers.need_text(r.need), had, str(pc.get("text", ""))))
+	for l in w.lairs:
+		var down: bool = w.flags.has("lair_" + str(l.id))
+		var land := WWanted.land_name(str(l.land))
+		grid.add_child(_ahead_tile("fit_" + str(l.land), str(l.name) if down else "The great one of %s" % land, "Felled" if down else "Not yet felled", down))
+
+
+func _ahead_renown(grid: Control, side: VBoxContainer) -> void:
+	var s: WSkills = w.skills
+	side.add_child(_label("Levels and renown", 25, PALE))
+	if s.level < WSkills.MAX_LEVEL:
+		_char_bar(side, "Level %d" % s.level, float(s.xp) / maxf(1.0, WSkills.need(s.level)), "%d of %d" % [s.xp, WSkills.need(s.level)])
+	else:
+		_char_bar(side, "Level %d" % s.level, 1.0, "the last level")
+	_char_bar(side, "Renown %d" % s.renown, float(s.renown_xp) / WSkills.RENOWN_STEP, "%d of %d" % [s.renown_xp, WSkills.RENOWN_STEP])
+	side.add_child(_wrap("Each level gives a skill point. Past level %d, what you earn fills renown instead, and the far lands fill it at any level. Each step of renown gives a reward of your choice." % WSkills.MAX_LEVEL, 15, DIM, 330))
+	if s.renown_picks > 0:
+		side.add_child(_label("%d reward%s to choose" % [s.renown_picks, "" if s.renown_picks == 1 else "s"], 16, GOLD))
+	var late: bool = s.level >= WSkills.LATE_LEVEL
+	for id in WSkills.SKILLS:
+		var sk: Dictionary = WSkills.SKILLS[id]
+		if int(sk.get("level", 0)) >= WSkills.LATE_LEVEL:
+			grid.add_child(_ahead_tile("", str(sk.name), "A late skill" if late else "At level %d" % int(sk.level), late, str(sk.text)))
+	var steps: Array = WSkills.RENOWN_REWARDS.keys().filter(func(r): return WSkills.RENOWN_REWARDS[r].has("at"))
+	steps.sort_custom(func(a, b): return int(WSkills.RENOWN_REWARDS[a].at) < int(WSkills.RENOWN_REWARDS[b].at))
+	for r in steps:
+		var rw: Dictionary = WSkills.RENOWN_REWARDS[r]
+		var taken: bool = s.has_reward(r)
+		var ready: bool = not taken and s.renown >= int(rw.at)
+		grid.add_child(_ahead_tile("", str(rw.name), "Yours" if taken else ("Ready to choose" if ready else "At renown %d" % int(rw.at)), taken or ready, str(rw.text)))
+
+
+func _ahead_towns(grid: Control, side: VBoxContainer) -> void:
+	side.add_child(_label("Standing in the towns", 25, PALE))
+	side.add_child(_wrap("What you do for a town, and on the roads near it, raises your standing there.", 16, DIM, 330))
+	for st in [[WTownRoads.HONOUR_FRIEND, "Friend: its inn's beds are yours, free."], [WTownRoads.HONOUR_GIFT, "A gift from its folk, once: a rare fitting and coin."], [WTownRoads.HONOUR_WARDEN, "Warden: its roads are yours to keep."]]:
+		side.add_child(_wrap("At %d standing. %s" % st, 15, PALE, 330))
+	side.add_child(_wrap("Make the roads about a town safe and you learn its way of building.", 15, PALE, 330))
+	var known: Array = []
+	for k in WPlaces.SETTLEMENTS:
+		if w.visited.has(k):
+			known.append(k)
+	known.sort_custom(func(a, b): return int(w.rep.get(a, 0)) > int(w.rep.get(b, 0)))
+	for k in known:
+		var n := int(w.rep.get(k, 0))
+		var nm: String = WPlaces.SETTLEMENTS[k].name
+		var title: String = w.town_roads.honour_title(k)
+		var to := WTownRoads.HONOUR_FRIEND if n < WTownRoads.HONOUR_FRIEND else (WTownRoads.HONOUR_GIFT if n < WTownRoads.HONOUR_GIFT else WTownRoads.HONOUR_WARDEN)
+		var sub := title if n >= WTownRoads.HONOUR_WARDEN else "%s%d of %d to %s" % [(title + "  ·  ") if title != "" else "", n, to, "Friend" if to == WTownRoads.HONOUR_FRIEND else ("the gift" if to == WTownRoads.HONOUR_GIFT else "Warden")]
+		grid.add_child(_ahead_tile("", nm, sub, n >= WTownRoads.HONOUR_FRIEND))
+	for r in WBuildTiers.RUNGS:
+		if r.need.has("town"):
+			var had := WBuildTiers.met(w, r.need)
+			for k in r.pieces:
+				var pc: Dictionary = Items.PIECES.get(k, {})
+				grid.add_child(_ahead_tile("pc_" + k, str(pc.get("name", k)), "Open" if had else WBuildTiers.need_text(r.need), had, str(pc.get("text", ""))))
+	var unseen := WPlaces.SETTLEMENTS.size() - known.size()
+	if unseen > 0:
+		grid.add_child(_ahead_tile("", "%d more town%s and camp%s" % [unseen, "" if unseen == 1 else "s", "" if unseen == 1 else "s"], "Not yet found", false))
+
+
 # ------------------------------------------------------------------ the map
 
 func open_map() -> void:
@@ -4836,7 +5226,7 @@ func _draw_map() -> void:
 	side.add_child(_label("Seed %d.  Day %d.  %d of 9 beacons burn." % [w.world_seed, w.day, w.lit.size()], 17, DIM))
 	side.add_child(_gap(4))
 	for k in [["◆", "your task"], ["●", "settlement"], ["▲", "beacon, bright when burning"], ["■", "ruin"], ["✶", "lair of a great one"],
-			["+", "your bed"], ["✕", "what you left when you fell"], ["⚑", "a marked spot"]]:
+			["⌂", "your base, gold once named"], ["+", "your bed"], ["✕", "what you left when you fell"], ["⚑", "a marked spot"]]:
 		side.add_child(_label("%s   %s" % k, 16, DIM))
 	if Net.online:
 		side.add_child(_label("○   a friend not heard from lately, where last seen", 16, DIM))
@@ -5625,6 +6015,9 @@ func _draw_rest() -> void:
 			var odds := int(round(float(w.REACH_BROKEN[b]) * 100.0))
 			_body.add_child(_wrap("You are out in %s, with no roof or walls about the fire. You will sleep light%s." % [w.REACH_NAMES[b],
 				(", and there is about a %d in 100 chance something finds you before dawn" % odds) if odds > 0 else ""], 18, DIM))
+		if not w.scars.wounds.is_empty():
+			_body.add_child(_wrap("A night in this bed halves the time your hurts have left (%s)." % w.scars.describe() if w.in_a_bed(here)
+				else "A night in a bed would halve the time your hurts have left (%s)." % w.scars.describe(), 18, GOLD if w.in_a_bed(here) else DIM))
 		if w._my_vote:
 			_body.add_child(_action("Get up", func(): w.vote_sleep(false); _draw_rest()))
 		else:
@@ -6811,6 +7204,18 @@ class EmptySocket extends Control:
 
 # ================================================================== drawn things
 
+## A base's colour on the map and the compass (0.51): ember for a camp, gold for a named place, faint while its fire is out.
+static func base_colour(nm: String, lit: bool) -> Color:
+	var c := Color(0.95, 0.82, 0.5) if nm != "" else Color(1.0, 0.55, 0.25)
+	return c if lit else Color(c.darkened(0.35), 0.6)
+
+
+## A base's name on the map and the compass: its own, or "Your camp"; and when no fire there burns, so.
+static func base_label(nm: String, lit: bool) -> String:
+	var s := nm if nm != "" else "Your camp"
+	return s if lit else "%s (fire out)" % s
+
+
 class Compass extends Control:
 	const LABEL_SIZE := 12
 	const LABEL_ROWS := [48.0, 65.0]   ## baselines of the two rows of names under the band, a line apart
@@ -6892,8 +7297,8 @@ class Compass extends Control:
 			marks.append([w.dusk_mark[0], Color(0.95, 0.72, 0.45), 6.5, w.dusk_mark[1]])   # the nearest town, at dusk (0.41)
 		for sg in w.signals_now():
 			marks.append([sg[0], Color(sg[1].r, sg[1].g, sg[1].b).lightened(0.35), 7.0, "%s's smoke" % Net.name_of(int(sg[2])) if Net.online else "Smoke"])
-		for tn in w.towns_of_own():
-			marks.append([tn[1], Color(0.95, 0.85, 0.6, 0.9), 5.5, tn[2]])   # your own settler towns (0.50)
+		for bs in w.bases_on_map():
+			marks.append([bs[0], WUI.base_colour(bs[1], bs[2]), 5.5, WUI.base_label(bs[1], bs[2])])   # your bases, named or not (0.51)
 		for m in w.map_marks:
 			marks.append([m[0] + Vector3(0, w.player.global_position.y, 0), Color(0.6, 0.85, 1.0, 0.95) if not Net.online else Net.color_of(int(m[1])).lightened(0.25), 6.0])
 		for k in w.visited:
@@ -7131,12 +7536,16 @@ class MapDraw extends Control:
 				draw_circle(ap, 7.0, Color(0, 0, 0, 0.5))
 				draw_arc(ap, 5.0, 0.0, TAU, 20, Color(Net.color_of(id), 0.75), 1.5)
 				draw_string(font, ap + Vector2(9, 5), "%s (last seen)" % Net.name_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Net.color_of(id).lightened(0.3), 0.6))
-		for tn in w.towns_of_own():
-			# your own settler towns (0.50): a gold square and the name you gave it
-			var tp := _to(tn[1])
-			draw_rect(Rect2(tp - Vector2(5, 5), Vector2(10, 10)), Color(0, 0, 0, 0.7))
-			draw_rect(Rect2(tp - Vector2(3.5, 3.5), Vector2(7, 7)), Color(0.95, 0.82, 0.5))
-			draw_string(font, tp + Vector2(9, 5), str(tn[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.95, 0.88, 0.7))
+		for bs in w.bases_on_map():
+			# The fellowship's bases (0.51): a little house with its fire in the door, ember for a camp, gold for a
+			# named place; faint while no fire there burns
+			var bp := _to(bs[0])
+			var bc: Color = WUI.base_colour(bs[1], bs[2])
+			var outline := PackedVector2Array([bp + Vector2(-8, 7), bp + Vector2(-8, -1), bp + Vector2(0, -9), bp + Vector2(8, -1), bp + Vector2(8, 7)])
+			draw_colored_polygon(outline, Color(0, 0, 0, 0.75))
+			draw_colored_polygon(PackedVector2Array([bp + Vector2(-6, 5.5), bp + Vector2(-6, -0.5), bp + Vector2(0, -6.5), bp + Vector2(6, -0.5), bp + Vector2(6, 5.5)]), bc)
+			draw_rect(Rect2(bp + Vector2(-2, 1), Vector2(4, 4.5)), Color(1.0, 0.92, 0.6) if bs[2] else Color(0.12, 0.1, 0.09))
+			draw_string(font, bp + Vector2(11, 5), WUI.base_label(bs[1], bs[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(bc.lightened(0.3), bc.a))
 		for sg in w.signals_now():
 			var sp := _to(sg[0])
 			draw_circle(sp, 8.0, Color(0, 0, 0, 0.6))

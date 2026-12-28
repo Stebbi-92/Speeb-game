@@ -72,10 +72,10 @@ static func tick(e, delta: float, p: Node3D, dist: float) -> bool:
 				if t <= TELL.phase and not e.has_meta("told"):
 					var back: Vector3 = p.global_basis.z
 					back.y = 0.0
-					e.set_meta("rise_at", p.global_position + back.normalized() * 3.0 + Vector3(0, 0.6, 0))
+					e.set_meta("rise_at", _rise_out(e, p.global_position + back.normalized() * 3.0 + Vector3(0, 0.6, 0)))
 					_tell(e, "phase", e.get_meta("rise_at"))
 				if t <= 0.0:
-					_appear(e, e.get_meta("rise_at", p.global_position + Vector3(0, 0.6, 3)))
+					_appear(e, _rise_out(e, e.get_meta("rise_at", p.global_position + Vector3(0, 0.6, 3))))
 					_untold(e)
 					e.set_meta("trait_t", PHASE_ON)
 					e._attack_cd = 0.4
@@ -90,10 +90,10 @@ static func tick(e, delta: float, p: Node3D, dist: float) -> bool:
 				if t <= TELL.burrow and not e.has_meta("told"):
 					var back: Vector3 = p.global_basis.z
 					back.y = 0.0
-					e.set_meta("rise_at", p.global_position + back.normalized() * 8.0)
+					e.set_meta("rise_at", _rise_out(e, p.global_position + back.normalized() * 8.0))
 					_tell(e, "burrow", e.get_meta("rise_at"))
 				if t <= 0.0:
-					_appear(e, e.get_meta("rise_at", p.global_position + Vector3(0, 0, 8)))
+					_appear(e, _rise_out(e, e.get_meta("rise_at", p.global_position + Vector3(0, 0, 8))))
 					_untold(e)
 					e.set_meta("trait_t", randf_range(8.0, 11.0))
 					e.level.sfx("crumble", -2, e.global_position)
@@ -135,11 +135,15 @@ static func tick(e, delta: float, p: Node3D, dist: float) -> bool:
 				if dist < 24.0 and dist > MIRE_RISE:
 					var to: Vector3 = p.global_position - e.global_position
 					to.y = 0.0
-					e.global_position += to.normalized() * 2.6 * delta
+					if not e.level.in_base(e.global_position + to.normalized() * 2.0):
+						e.global_position += to.normalized() * 2.6 * delta   # (it does not creep in under a base, 0.50.1)
 				if dist < 12.0 and not e.has_meta("told"):
 					_tell(e, "mire", e.global_position)
-				if dist <= MIRE_RISE:
-					_appear(e, p.global_position + Vector3(randf_range(-0.8, 0.8), 0.0, randf_range(-0.8, 0.8)))
+				if dist <= MIRE_RISE and not e.level.in_base(p.global_position):
+					# Up beside you, never in you (it came up within a pace before, 0.50.1)
+					var side := Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1))
+					side = side.normalized() if side.length() > 0.05 else Vector3.RIGHT
+					_appear(e, p.global_position + side * 2.0)
 					_untold(e)
 					e.set_meta("trait_t", randf_range(9.0, 12.0))
 					e.level.sfx("grapple", -2, e.global_position, 0.7)
@@ -267,6 +271,12 @@ static func _tell(e, what: String, at: Vector3) -> void:
 static func _untold(e) -> void:
 	e.remove_meta("told")
 	e.remove_meta("rise_at")
+
+
+## Where one that comes up near its prey (a phaser, a burrower) comes up: never inside a pilgrim's base, but at
+## its edge on the side the form was, so it must walk in from there (0.50.1).
+static func _rise_out(e, at: Vector3) -> Vector3:
+	return e.level.out_of_base(at, e.global_position - at)
 
 
 static func _appear(e, at: Vector3) -> void:

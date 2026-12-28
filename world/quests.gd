@@ -1360,6 +1360,25 @@ func step_text(q: Dictionary) -> String:
 	return t
 
 
+## The step as the quest card at the top left shows it (0.51): its first sentence and its count. The how of it,
+## and any line beneath, stay in the journal.
+func short_step(q: Dictionary) -> String:
+	var t := step_text(q).split("\n")[0]
+	var count := ""
+	var at := t.rfind("   ")
+	if at > 0 and t.substr(at).strip_edges().contains(" / "):
+		count = t.substr(at)
+		t = t.substr(0, at)
+	return first_sentence(t) + count
+
+
+static func first_sentence(t: String) -> String:
+	for i in range(1, t.length() - 1):
+		if t[i] in ".!?" and t[i + 1] == " ":
+			return t.substr(0, i + 1)
+	return t
+
+
 ## The small next thing on a long beacon step: carry the oil you have, or make it, or fetch what it takes.
 func next_hint(q: Dictionary) -> String:
 	var s := step_of(q)
@@ -1418,7 +1437,7 @@ func refresh_hud() -> void:
 		w.hud.set_objective("")
 		return
 	var q: Dictionary = quests[tracked]
-	var line := "%s\n%s" % [q.title, step_text(q)]
+	var line := "%s\n%s" % [q.title, short_step(q)]
 	var hint := next_hint(q)
 	if hint != "":
 		line += "\n" + hint
@@ -1429,9 +1448,6 @@ func refresh_hud() -> void:
 		var d := Vector2(t.x - me.x, t.z - me.z).length()
 		if d > 15.0:
 			line += "\n%d m %s" % [int(d), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(t.x, t.z))]
-	var others := active().size() - 1
-	if others > 0:
-		line += "\n+%d more in the journal [%s]" % [others, Game.key_text("journal")]
 	w.hud.set_objective(line)
 	_check_recover()
 	_check_home()

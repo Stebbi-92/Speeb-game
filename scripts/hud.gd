@@ -776,7 +776,7 @@ func show_loadout() -> LoadoutUI:
 	return ui
 
 
-## The line beneath the ammunition: the gun, its sight, grenades and the gadget.
+## The line beneath the ammunition: what the hotbar does not show (the fire mode, a jam, a streak ready).
 func set_kit(text: String) -> void:
 	kit_label.text = text
 
@@ -2532,6 +2532,7 @@ func _page_display() -> void:
 		_requality())
 	_toggle("New town buildings", Game.town_art, func(on): Game.town_art = on; Game.save())
 	_note_line("Towns built from their own kits, a preview: Cinderwick, Saint Hesk's, the Lantern Well, the Quiet Kiln, Mourner's Rest, Gallowmere, Ember Hollow, Last Light, Hearthholm, Rimefold, Shadewell, Saltreach, Lens Camp, Hornring, the Hanging Town and Stillwater. Takes effect the next time a world is loaded.")
+	_toggle("Road bands who hail you (early)", Game.road_bands, func(on): Game.road_bands = on; Game.save())
 	_choice("Anti-aliasing", Game.AA_MODES, Game.aa, func(i): Game.aa = i; _apply_display())
 	_choice("Render scale", ["100%", "85%", "70%", "50%"], Game.render_scale, func(i): Game.render_scale = i; _apply_display())
 	_note_line("Below 100% the world is drawn smaller and sharpened back up: faster, a little softer.")

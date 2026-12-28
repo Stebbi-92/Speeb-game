@@ -83,7 +83,8 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
     <h2>Approving voices</h2>
     <div class="bar"><i id="abar" style="width:0"></i></div>
     <div id="around"></div>
-    <p class="dim" style="margin:.4em 0 0">Each candidate says its design line and some of the person's real lines, the way they'd be recorded (a shout where they have one). Pick the one that sounds most like a real person. A pick is recorded straight away, even while the renderer runs. Keys: <kbd>1</kbd>–<kbd>3</kbd> pick, <kbd>A</kbd> play everything, <kbd>S</kbd> skip, <kbd>B</kbd> back, <kbd>N</kbd> none of these.</p>
+    <p class="dim" style="margin:.4em 0 0">Each candidate says its design line and some of the person's real lines, the way they'd be recorded (a shout where they have one). Pick the one that sounds most like a real person. A pick is recorded straight away, even while the renderer runs. Keys: <kbd>1</kbd>–<kbd>3</kbd> pick, <kbd>Enter</kbd> keep the automatic pick, <kbd>A</kbd> play everything, <kbd>S</kbd> skip, <kbd>B</kbd> back, <kbd>N</kbd> none of these.</p>
+    <label style="margin:.5em 0 0;display:block"><input type="checkbox" id="aquick" style="margin-right:.4em"><b>Quick round:</b> each voice plays its automatic pick (the clearest words) as soon as it opens, so you can just listen and press <kbd>Enter</kbd> to keep it, or <kbd>1</kbd>–<kbd>3</kbd>, <kbd>A</kbd> to hear the others, <kbd>N</kbd> to send it back.</label>
   </div>
   <div class="card" id="avoice"></div>
   <div class="card" id="aback" style="display:none">
@@ -295,7 +296,8 @@ async function refresh() {
   if (!$("#vstage").options.length) for (const s of S.stages) { $("#vstage").append(el("option", {value: s.stage, text: s.stage})); $("#upstage").append(el("option", {value: s.stage, text: "Stage " + s.stage})); }
   if (tab === "settings" && !setLoaded) loadSettings();
 }
-setInterval(refresh, 2000);
+// Asks again only once the last answer is in (a timer that asked regardless piled requests up while the PC was busy)
+async function poll() { try { await refresh(); } catch (e) {} setTimeout(poll, document.hidden ? 15000 : 2500); }
 
 $("#getlines").addEventListener("click", async () => {
   $("#getnote").textContent = "Fetching…";
@@ -455,10 +457,17 @@ async function loadQueue(keep) {
   for (const [st, x] of Object.entries(Q.stages)) r.append(el("div", {class: "dim", text: `Stage ${st}: ${x.approved} approved, ${x.designed} waiting for you, ${x.new} to design` + (x.waiting ? `, ${x.waiting} waiting for facts` : "")}));
   if (Q.designing) r.append(el("div", {class: "ok", text: `Designing now: ${Q.designing}. It appears here when its candidates are ready.`}));
   if (Q.waiting_run) r.append(el("div", {class: "warn", text: "The renderer has nothing else to do: it's waiting for your picks."}));
-  if (Q.ids.some(id => !AV[id])) for (const st of Object.keys(Q.stages)) for (const v of await get("/api/voices?stage=" + st)) AV[v.id] = v;
   if (!keep || !Q.ids.includes(acur)) nextVoice();
   else if (!$("#avoice").childElementCount) drawAVoice();
 }
+// One voice at a time from the server (the whole stage was hundreds of KB on every look), the next one fetched ahead
+async function fetchVoice(id) {
+  if (!id || AV[id]) return AV[id];
+  const v = await get("/api/voice?id=" + encodeURIComponent(id));
+  if (!v.error) AV[id] = v;
+  return AV[id];
+}
+function upNext() { return Q ? Q.ids.filter(id => !askip.has(id) && id !== acur)[0] : ""; }
 function nextVoice() {
   const list = Q.ids.filter(id => !askip.has(id));
   if (!list.length && askip.size) { askip.clear(); return nextVoice(); }
@@ -471,9 +480,13 @@ function playSeq(auds) {
   const go = () => { document.querySelectorAll("td.playing").forEach(t => t.classList.remove("playing")); if (i >= auds.length) return; const a = auds[i++]; a.closest("td")?.classList.add("playing"); a.onended = go; a.play().catch(go); };
   go();
 }
-function drawAVoice() {
+let adrawn = "";
+async function drawAVoice() {
+  const want = acur;
+  if (want && !AV[want]) { await fetchVoice(want); if (acur !== want) return; }
   const box = $("#avoice"); box.textContent = ""; $("#aback").style.display = "none"; ACOLS = [];
   const v = AV[acur];
+  fetchVoice(upNext()).catch(() => {});
   if (!acur || !v) {
     const more = Q && Q.counts.new;
     box.append(el("h2", {text: more ? "Nothing to pick yet" : "Nothing waiting for you"}),
@@ -507,7 +520,10 @@ function drawAVoice() {
   t.append(picks);
   box.append(t);
   if (!v.trials.length) box.append(el("p", {class: "dim", text: "This voice was designed before trial lines existed: they're made on the next start."}));
+  if ($("#aquick").checked && v.chosen && acur !== adrawn) playSeq(ACOLS[v.chosen - 1] || []);
+  adrawn = acur;
   box.append(el("div", {class: "row", style: "margin-top:.6em"},
+    v.chosen ? el("button", {class: "b go", text: `Keep candidate ${v.chosen} (Enter)`, onclick: () => pick(v.chosen)}) : null,
     el("button", {class: "b", text: "▶ Play everything", onclick: playAll}),
     el("button", {class: "b stop", text: "None of these…", onclick: openBack}),
     el("button", {class: "b", text: "Skip for now", onclick: skip}),
@@ -554,20 +570,27 @@ $("#asend").addEventListener("click", async () => {
   delete AV[v.id]; Q.ids = Q.ids.filter(x => x !== v.id); nextVoice(); loadQueue(true);
 });
 document.addEventListener("keydown", e => {
-  if (tab !== "approve" || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
+  const ae = document.activeElement;
+  if (tab !== "approve" || e.ctrlKey || e.metaKey || e.altKey || /TEXTAREA|SELECT/.test(ae?.tagName || "")
+      || (ae?.tagName === "INPUT" && ae.type !== "checkbox")) return;
   const v = AV[acur], k = e.key.toLowerCase();
   if (v && /^[1-9]$/.test(k) && Number(k) <= v.candidates.length) pick(Number(k));
+  else if (k === "enter" && v && v.chosen) pick(v.chosen);
   else if (k === "s" && v) skip(); else if (k === "b") back(); else if (k === "n" && v) openBack(); else if (k === "a" && v) playAll();
   else return;
   e.preventDefault();
 });
-setInterval(() => { if (tab === "approve") loadQueue(true); }, 10000);
+// Each look waits for the last answer (asking on a timer while the PC was busy piled requests up until the page hung)
+async function pollQueue() { try { if (tab === "approve" && !document.hidden) await loadQueue(true); } catch (e) {} setTimeout(pollQueue, 10000); }
+setTimeout(pollQueue, 10000);
+$("#aquick").checked = localStorage.getItem("aquick") === "1";
+$("#aquick").addEventListener("change", e => { localStorage.setItem("aquick", e.target.checked ? "1" : ""); if (e.target.checked && AV[acur]?.chosen) playSeq(ACOLS[AV[acur].chosen - 1] || []); });
 
 function loadTab() {
   if (tab === "approve") loadQueue(true); else if (tab === "voices") loadVoices(); else if (tab === "settings") { setLoaded = false; loadSettings(); }
   else if (tab === "compare") loadAB(); else if (tab === "samples") loadSamples(); else if (tab === "upload") loadUpload();
 }
 window.addEventListener("hashchange", () => { const k = location.hash.slice(1); if (k && k !== tab) show(k); });
-refresh().then(() => show(tab));
+refresh().then(() => show(tab)).finally(() => setTimeout(poll, 2500));
 </script>
 </html>
