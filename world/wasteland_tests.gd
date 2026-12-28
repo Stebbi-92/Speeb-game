@@ -27455,3 +27455,122 @@ func _ahead_snap(i: int) -> void:
 	get_viewport().get_texture().get_image().save_png("user://ahead_%d.png" % i)
 	RenderingServer.render_loop_enabled = false
 	print("AHEAD snap %d" % i)
+
+
+## The cartography table (WChart): it opens at the start and stands as a model with its sheet; a pilgrim inks in
+## their road and reads the chart; a second pilgrim's road goes on it too; a fresh map (a newcomer's) reads both at
+## once; a broken or oversized map sent to the host changes nothing; the chart is saved with the world.
+func debug_charttable() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var rung := WBuildTiers.rung_of(WChart.PIECE)
+	var c: Vector3 = player.global_position + Vector3(10, 0, 0)
+	builder._rq_build(1, WChart.PIECE, gpos(Vector2(c.x, c.z)), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var pid := -1
+	for k in pieces:
+		if pieces[k].kind == WChart.PIECE:
+			pid = k
+	var modelled: bool = pid >= 0 and is_instance_valid(pieces[pid].node) and pieces[pid].node.find_children("*", "MeshInstance3D", true, false).size() >= 6
+	var body: StaticBody3D = pieces[pid].node.get_meta("body") if pid >= 0 else null
+	var prompt: bool = body != null and body.has_meta("on_hold")
+	var a := Vector3(-1500, 0, 900)
+	var b := Vector3(1200, 0, -700)
+	revealed.fill(0)
+	_reveal_around(a, 200.0)
+	var blank := chart.inked() == 0
+	chart.use()
+	await get_tree().process_frame
+	var mine := chart.inked() > 0 and chart.inked_by.has(Net.my_name())
+	# Another pilgrim's road: only what is new goes on, in their name
+	var other := PackedByteArray()
+	other.resize(revealed.size())
+	other.fill(0)
+	var cell := REVEAL_HALF * 2.0 / REVEAL_N
+	for p in [a, b]:
+		var ci := int((p.x + REVEAL_HALF) / cell)
+		var cj := int((p.z + REVEAL_HALF) / cell)
+		for dj in range(-5, 6):
+			for di in range(-5, 6):
+				other[(cj + dj) * REVEAL_N + ci + di] = 1
+	var before := chart.inked()
+	_rq_chart(2, WChart.pack(other))
+	await get_tree().process_frame
+	var theirs: int = int(chart.inked_by.get(Net.name_of(2), 0))
+	var only_new: bool = theirs > 0 and theirs < 121 * 2 and chart.inked() == before + theirs
+	# A newcomer's map: blank, then both roads at once
+	revealed.fill(0)
+	var fresh_blank := not is_revealed(a) and not is_revealed(b)
+	chart.use()
+	await get_tree().process_frame
+	var read_both := is_revealed(a) and is_revealed(b) and not is_revealed(Vector3(0, 0, -2500))
+	# Bad maps from the wire are dropped
+	var n0 := chart.inked()
+	_rq_chart(2, PackedByteArray([1, 2, 3]))
+	_rq_chart(2, "x")
+	var huge := PackedByteArray()
+	huge.resize(REVEAL_N * REVEAL_N + 10)
+	huge.fill(1)
+	_rq_chart(2, huge)
+	_rq_chart(2, WChart.pack(PackedByteArray([1, 1, 1])))
+	await get_tree().process_frame
+	var refused := chart.inked() == n0
+	# Saved with the world
+	var wd: Dictionary = str_to_var(var_to_str(world_data()))
+	var keep := chart.cells.duplicate()
+	var by := chart.inked_by.duplicate()
+	chart.clear()
+	chart.from_data(wd.get("chart"))
+	var saved: bool = chart.cells == keep and chart.inked_by == by
+	chart.from_data(null)
+	var old_world: bool = chart.inked() == 0
+	chart.from_data(wd.get("chart"))
+	var gate: bool = "_w_chart" in Net.HOST_ONLY and not "_w_chart" in Net.JOINER_W and not "_w_chart_read" in Net.JOINER_W
+	print("CHARTTABLE rung=%d modelled=%s hold=%s blank=%s mine=%s only_new=%s fresh_blank=%s read_both=%s refused=%s saved=%s old_world=%s gate=%s pct=%d" % [rung, modelled, prompt, blank, mine, only_new, fresh_blank, read_both, refused, saved, old_world, gate, chart.pct()])
+	get_tree().quit()
+
+
+const _CHART_A := Vector3(-1500, 0, 900)
+const _CHART_B := Vector3(1200, 0, -700)
+
+
+## Testing aid (host): inks a far road of its own on the chart, then waits for the newcomer's road to come in.
+func debug_charthost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	_reveal_around(_CHART_A, 200.0)
+	chart.use()
+	await get_tree().process_frame
+	print("CHARTHOST ready inked=%d" % chart.inked())
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 150000:
+		await get_tree().create_timer(0.5).timeout
+		if chart.inked_by.has("Guest"):
+			await get_tree().create_timer(1.0).timeout
+			var cell := REVEAL_HALF * 2.0 / REVEAL_N
+			var i := int((_CHART_B.x + REVEAL_HALF) / cell)
+			var j := int((_CHART_B.z + REVEAL_HALF) / cell)
+			print("CHARTHOST guest_inked=true theirs=%s" % (chart.cells[j * REVEAL_N + i] != 0))
+			break
+	get_tree().quit()
+
+
+## Testing aid (joiner): a newcomer with a blank map is given the chart with the world, reads the host's road from
+## it at a table, and inks its own road for the host.
+func debug_chartclient() -> void:
+	var t0 := Time.get_ticks_msec()
+	while not ready_world and Time.get_ticks_msec() - t0 < 120000:
+		await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(2.0).timeout
+	var given := chart.inked() > 0 and chart.inked_by.has("Host")
+	var blank := not is_revealed(_CHART_A)
+	_reveal_around(_CHART_B, 150.0)
+	chart.use()
+	var t1 := Time.get_ticks_msec()
+	while not is_revealed(_CHART_A) and Time.get_ticks_msec() - t1 < 20000:
+		await get_tree().create_timer(0.2).timeout
+	print("CHARTCLIENT ready=%s given=%s blank=%s read=%s" % [ready_world, given, blank, is_revealed(_CHART_A)])
+	await get_tree().create_timer(3.0).timeout
+	get_tree().quit()

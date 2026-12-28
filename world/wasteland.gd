@@ -50,6 +50,7 @@ var wanted: WWanted      ## the towns' wanted notices: named champions with a pr
 var festivals: WFestivals  ## a town's festival on the first day of each season
 var towns: WTowns          ## what a town is for: its smith, healer, coffer, needs, caravans and wall (0.41)
 var post: WPost           ## the Guild Post: Orla's riders, who bring bundles of goods to a camp (0.50)
+var chart: WChart         ## the fellowship's chart, kept at every cartography table
 var town_build := WTownBuild.new(self)     ## how a settlement is built: its wall, gates, houses and inn
 var doors: WTownDoors                      ## the towns' and the city's doors, which open (WTownDoors)
 var town_people := WTownPeople.new(self)   ## its named people, the folk who walk it, and the inn's meal, talk and bed
@@ -177,6 +178,7 @@ func build() -> void:
 	festivals = WFestivals.new(self)
 	towns = WTowns.new(self)
 	post = WPost.new(self)
+	chart = WChart.new(self)
 	kraken = WKraken.new(self)
 	events = WEvents.new().setup(self)
 	add_child(events)
@@ -6744,6 +6746,21 @@ func _w_after(act: String, args: Array) -> void:
 		afterward.on_shared(act, args)
 
 
+## The cartography table (WChart): a pilgrim brings their map to the host, the host inks in what is new and
+## tells everyone, then answers the one at the table, who copies the chart onto their own map.
+func _rq_chart(by: int, packed) -> void:
+	if Net.authority():
+		chart.host_ink(by, packed)
+
+
+func _w_chart(packed, by_name: String) -> void:
+	chart.on_inked(packed, str(by_name))
+
+
+func _w_chart_read(added: int) -> void:
+	chart.read(added)
+
+
 ## (Host, told to all) something the towns will talk of (WNews): a caravan left to its attackers.
 func _w_news(kind: String, town: String) -> void:
 	WNews.note(self, kind, town)
@@ -12082,7 +12099,7 @@ func world_data() -> Dictionary:
 		"marks": map_marks, "rules": rules, "boats": _boats_data(), "boat_next": boat_next,
 		"weather": [weather.kind, weather.left, sea.wind_ang if sea else 0.0],
 		"smokeways": smokeways.to_data(), "births": births.to_data(), "wanted": wanted.to_data(),
-		"festivals": festivals.to_data(), "bands": bands.to_data(),
+		"festivals": festivals.to_data(), "bands": bands.to_data(), "chart": chart.to_data(),
 	}
 
 
@@ -12150,6 +12167,7 @@ func apply_world(d: Dictionary) -> void:
 	wanted.from_data(d.get("wanted", {}))   # (older worlds have none: the towns post when they may)
 	festivals.from_data(d.get("festivals", {}))   # (older worlds have none: the next season's turn names one)
 	bands.from_data(d.get("bands", {}))   # (older worlds have none: the bands are laid as if new)
+	chart.from_data(d.get("chart"))   # (older worlds have none: a blank chart)
 	for id in d.get("crates", {}):
 		_w_crate_day(id, int(d.crates[id]))
 	for sid in d.get("satchels", {}):
