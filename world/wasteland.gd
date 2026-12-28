@@ -10236,8 +10236,10 @@ const RUIN_WAKE := 85.0
 ## How far off each fight begins, by day and by night, in metres from the pilgrim (a vigil's from the bowl). Far enough
 ## to be seen coming, to choose a shot, and for a wound to work before they are on you; nearer in the dark, which is to
 ## stay frightening. No more rise than before: only further off.
-const RISE := {"wave": [Vector2(80, 120), Vector2(80, 120)], "roam": [Vector2(120, 200), Vector2(60, 90)],
-	"vigil": [Vector2(120, 180), Vector2(90, 130)], "raid": [Vector2(100, 140), Vector2(80, 110)]}
+## (0.50.1) Further out again by day, so a rifle and a scope have work before a fight closes: a wave 120-170 m
+## off, a stray 160-260, a vigil's 160-230, a raid's 140-190. The night's stay as they were.
+const RISE := {"wave": [Vector2(120, 170), Vector2(80, 120)], "roam": [Vector2(160, 260), Vector2(60, 90)],
+	"vigil": [Vector2(160, 230), Vector2(90, 130)], "raid": [Vector2(140, 190), Vector2(80, 110)]}
 
 func rise_at(what: String) -> Vector2:
 	return RISE[what][1 if night else 0]

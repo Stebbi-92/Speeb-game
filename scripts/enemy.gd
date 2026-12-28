@@ -239,7 +239,7 @@ const KINDS := {
 		"weak": {"fire": 1.4}, "tough": {"bullet": 0.8}, "text": "It keeps the Hollowed. Where it walks, more of them rise."},
 	# 0.7: more of the waste's foes. Each has one thing to learn about it.
 	"unlit_mark": {"name": "Unlit Marksman", "hp": 55.0, "size": 1.0, "speed": 3.8, "bite": 24.0, "radius": 0.45, "body": "model", "role": "gun", "head_y": 0.62,
-		"sight": 75.0, "burst": 1, "aim": 1.4, "mag": 5, "aimed": 0.55,
+		"sight": 220.0, "keep": 90.0, "burst": 1, "aim": 1.4, "mag": 5, "aimed": 0.55,
 		"weak": {"bullet": 1.2, "blade": 1.5}, "tough": {}, "text": "Shoots from far off, one careful shot at a time. Watch for the glint, then move."},
 	"unlit_flame": {"name": "Unlit Firebrand", "hp": 75.0, "size": 1.0, "speed": 5.2, "bite": 14.0, "radius": 0.45, "body": "model", "role": "melee", "head_y": 0.65,
 		"burn": 4.0, "weak": {"shot": 1.3}, "tough": {"fire": 0.2}, "text": "Its blade is lit. A cut sets you burning for a while."},
@@ -269,16 +269,16 @@ const KINDS := {
 	# weave and helmets taken from the dead (FoeArmour: "vest", "helmet", in points of weave). One or two to a band
 	# carry a knife or a spear, hang back, and rush in once the shooters are down (FoeTactics.hold_back).
 	"hl_rifle": {"name": "Hearthless Rifleman", "hp": 65.0, "size": 1.0, "speed": 4.3, "bite": 12.0, "radius": 0.45, "body": "model", "role": "gun", "head_y": 0.62,
-		"gun": "carbine", "burst": 2, "mag": 10, "aim": 0.9, "keep": 24.0, "sight": 55.0, "jam": 0.05, "vest": 60.0, "helmet": 40.0,
+		"gun": "carbine", "burst": 2, "mag": 10, "aim": 0.9, "keep": 40.0, "sight": 100.0, "jam": 0.05, "vest": 60.0, "helmet": 40.0,
 		"weak": {"blade": 1.2}, "tough": {}, "text": "Cast out of a town, and living off the road. A weave vest stops pistol rounds: aim for the belly, the neck or the legs, or use a rifle."},
 	"hl_pistol": {"name": "Hearthless Gunman", "hp": 60.0, "size": 1.0, "speed": 4.6, "bite": 8.0, "radius": 0.45, "body": "model", "role": "gun", "head_y": 0.62,
-		"gun": "pistol", "burst": 3, "mag": 8, "aim": 0.6, "keep": 14.0, "sight": 38.0, "jam": 0.07, "vest": 50.0,
+		"gun": "pistol", "burst": 3, "mag": 8, "aim": 0.6, "keep": 22.0, "sight": 55.0, "jam": 0.07, "vest": 50.0,
 		"weak": {"blade": 1.2}, "tough": {}, "text": "An old pistol and a patched vest. The vest stops pistol rounds, but not under the arms, and not below the ribs."},
 	"hl_shot": {"name": "Hearthless Shotgunner", "hp": 70.0, "size": 1.05, "speed": 4.4, "bite": 6.0, "radius": 0.47, "body": "model", "role": "gun", "head_y": 0.64,
 		"gun": "shotgun", "pellets": 6, "burst": 1, "mag": 2, "aim": 0.7, "keep": 9.0, "sight": 24.0, "jam": 0.06, "vest": 60.0, "helmet": 40.0,
 		"weak": {"blade": 1.2}, "tough": {}, "text": "Comes close with a sawn-off. A helmet and a vest, but the face is bare. Keep your distance and shoot low."},
 	"hl_bow": {"name": "Hearthless Bowman", "hp": 58.0, "size": 0.95, "speed": 4.5, "bite": 20.0, "radius": 0.43, "body": "model", "role": "gun", "head_y": 0.6,
-		"bow": true, "burst": 1, "mag": 99, "aim": 1.1, "keep": 28.0, "sight": 60.0, "vest": 50.0,
+		"bow": true, "burst": 1, "mag": 99, "aim": 1.1, "keep": 35.0, "sight": 75.0, "vest": 50.0,
 		"weak": {"blade": 1.2}, "tough": {}, "text": "His gun failed long ago; he carries a bow. It makes no sound: watch for the arrow's arc, and keep moving."},
 	"hl_knife": {"name": "Hearthless Knifeman", "hp": 55.0, "size": 0.95, "speed": 5.8, "bite": 16.0, "radius": 0.42, "body": "model", "role": "melee", "head_y": 0.6,
 		"weak": {"bullet": 1.1}, "tough": {}, "text": "Hangs back while the others shoot. When they are down, he comes at you all at once."},
@@ -5406,7 +5406,7 @@ class BilePool extends Node3D:
 func sees(p: Node3D) -> bool:
 	var to := p.global_position - global_position
 	var d := to.length()
-	var reach := 120.0 if spec.get("role", "") == "gun" else 60.0
+	var reach := maxf(120.0, float(spec.get("sight", SIGHT)) * 1.15) if spec.get("role", "") == "gun" else 60.0
 	if level.get("night"):
 		reach *= 0.6
 	if (p == level.player and Game.held("soft")) or p.get("crouched") == true:
@@ -5760,7 +5760,7 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 		match role:
 			"gun":
 				# Keeps its range, takes cover when pressed or loading, leans out to shoot (FoeTactics)
-				var keep := 30.0 if hurt_bad else float(spec.get("keep", 18.0))
+				var keep := maxf(30.0, float(spec.get("keep", KEEP))) if hurt_bad else float(spec.get("keep", KEEP))
 				var side := fdir.cross(Vector3.UP) * _strafe
 				want = FoeTactics.of(self).gun_want(self, p, fd, fdir, speed, keep, side, delta)
 				if randf() < delta * 0.3:
@@ -6105,12 +6105,18 @@ func _gun_tick(delta: float, p: Node3D, dist: float) -> void:
 			elif _burst == 0:
 				_attack_cd = randf_range(1.4, 2.4)
 		return
-	if _attack_cd <= 0.0 and dist < float(spec.get("sight", 45.0)) and _can_see(p.global_position + Vector3(0, 1.3 - _low(p), 0)):
+	if _attack_cd <= 0.0 and dist < float(spec.get("sight", SIGHT)) and _can_see(p.global_position + Vector3(0, 1.3 - _low(p), 0)):
 		_aim = float(spec.get("aim", 0.75))
 		if spec.get("bow", false):
 			level.sfx("swing", -16, global_position, 0.45)   # (a bow throws no glint: only the creak of the draw, near)
 		else:
 			level.shared("_w_glint", [net_id])
+
+
+## (0.50.1) How far a gunman with no figures of its own (the Unlit gunman, the Salt Rifleman) opens fire, and the
+## range it keeps: a rifle's, so a fight with one is a fight at range (it was 45 and 18 m, inside a pistol's reach)
+const SIGHT := 100.0
+const KEEP := 40.0
 
 
 ## How fast a foe's round leaves its gun (0.50.1): its calibre's own speed (Calibres), as a pilgrim's would; `old`
