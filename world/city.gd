@@ -890,6 +890,7 @@ func tick(delta: float) -> void:
 		return
 	if crowd:
 		crowd.tick(delta)
+	var tb := Time.get_ticks_usec() if WPerf.on else 0
 	if _birds.is_empty() and w.flock:
 		_hens()
 	# The windows lit from dusk; by day only a dull glass
@@ -920,3 +921,5 @@ func tick(delta: float) -> void:
 			n.global_position.y = w.terrain.height_at(n.global_position.x, n.global_position.z) + sin(maxf(b.fly, 0.0) / 0.6 * PI) * 0.5
 			continue
 		w.flock._walk(b, b.home, delta, true, 5.0)
+	if WPerf.on:
+		WPerf.add("city.birds", Time.get_ticks_usec() - tb)

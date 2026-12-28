@@ -98,6 +98,11 @@ const HELD := [[], ["grave", "lantern-candle", 1.3], ["food", "bag", 1.3], ["foo
 	["food", "loaf", 0.9], ["furn", "books", 0.25], ["food", "bottle-oil", 1.1], ["grave", "shovel-dirt", 1.4],
 	["food", "pot", 0.9], ["grave", "candle", 1.6], ["food", "bowl", 0.9], ["grave", "lantern-glass", 1.3], ["food", "frying-pan", 0.7]]
 const DRESS := {"trim": 8, "apron": 4, "held": 14}
+## When each of HELD is in the hand, and put away otherwise (Stefan: nothing held that is not being used):
+## carry, on the way somewhere or at the carry act (a bag, a loaf, books, the shovel); light, after dark (a lantern,
+## a candle); work, only at the carry act (the kitchen's mug, pot, bowl and pan, taken to the pans or the table).
+const HELD_USE := ["", "light", "carry", "work", "carry", "carry", "carry", "carry", "carry", "work", "light", "work", "light", "work"]
+static var dark := false   ## after dusk, before dawn: a lantern is wanted (the world sets it each frame)
 
 ## What each town's people work with: [aprons], [held things], [dyes]; a town's people favour its own.
 const TOWN_DRESS := {
@@ -234,6 +239,8 @@ func rebuild() -> void:
 	_ankles.clear()
 	_arms.clear()
 	_held_node = null
+	_held_shown = -1
+	_held_use = ""
 	_props.clear()
 	_prop_act = ""
 	var L := look
@@ -297,7 +304,7 @@ func rebuild() -> void:
 			for side in [-1, 1]:
 				_sphere(head, 0.026, Vector3(0.108 * side, 0.0, -0.005), skin).scale = Vector3(0.45, 1.0, 0.75)
 	_box(head, Vector3(0.03, 0.05, 0.04), Vector3(0, -0.01, 0.115), skin)
-	_mouth = _box(head, Vector3(0.05, 0.008, 0.01), Vector3(0, -0.058, 0.105), _mat(SKINS[L.skin].darkened(0.55)))
+	_mouth = _box(head, Vector3(0.05, 0.008, 0.01), Vector3(0, -0.058, 0.108), _mat(SKINS[L.skin].darkened(0.55)))   # (before a beard's face)
 	match L.face:
 		1:
 			_box(head, Vector3(0.17, 0.08, 0.1), Vector3(0, -0.07, 0.05), _mat(hair_c.lerp(SKINS[L.skin], 0.5), 0.0, 1.0, K_HAIR))
@@ -308,7 +315,7 @@ func rebuild() -> void:
 		4:
 			_box(head, Vector3(0.012, 0.09, 0.01), Vector3(0.05, 0.0, 0.112), _mat(SKINS[L.skin].lerp(Color(0.55, 0.3, 0.28), 0.85), 0.0, 0.7, K_SKIN), Vector3(0, 0, 0.4))
 		5:
-			_box(head, Vector3(0.1, 0.006, 0.01), Vector3(0, 0.055, 0.108), _mat(SKINS[L.skin].darkened(0.3)))
+			_box(head, Vector3(0.1, 0.006, 0.01), Vector3(0, 0.058, 0.111), _mat(SKINS[L.skin].darkened(0.3)))
 	var bare: bool = L.head == 0
 	if L.hair != 4 and (bare or L.head == 2):
 		var hc := _sphere(head, 0.122, Vector3(0, 0.03, -0.012), hair)
@@ -317,9 +324,10 @@ func rebuild() -> void:
 			_box(head, Vector3(0.2, 0.22, 0.06), Vector3(0, -0.07, -0.09), hair)
 	match L.head:
 		1:
-			var hood := _sphere(head, 0.15, Vector3(0, 0.03, -0.03), cloth2)
-			hood.scale = Vector3(1.0, 1.1, 1.05)
-			_box(head, Vector3(0.3, 0.16, 0.24), Vector3(0, -0.14, -0.05), cloth2)
+			# (sat back off the brow, so the face shows framed in it: the hood came down over the eyes before)
+			var hood := _sphere(head, 0.15, Vector3(0, 0.03, -0.07), cloth2)
+			hood.scale = Vector3(1.0, 1.1, 1.0)
+			_box(head, Vector3(0.32, 0.16, 0.24), Vector3(0, -0.14, -0.05), cloth2)
 		2:
 			var felt := _mat(Color(0.2, 0.13, 0.08), 0.0, 0.95, K_FELT)
 			_cyl(head, 0.24, 0.02, Vector3(0, 0.08, 0), felt, Vector3.ZERO)
@@ -327,8 +335,9 @@ func rebuild() -> void:
 			_cyl(head, 0.113, 0.025, Vector3(0, 0.1, 0), _mat(Color(0.12, 0.08, 0.05), 0.0, 0.9, K_LEATHER), Vector3.ZERO)
 		3:
 			var wcl := _mat(Color(0.6, 0.56, 0.48), 0.0, 1.0, K_CLOTH)
-			var wrap := _sphere(head, 0.128, Vector3(0, 0.035, -0.01), wcl)
-			wrap.scale = Vector3(1.0, 0.85, 1.0)
+			# (wound about the crown above the brows, the eyes clear)
+			var wrap := _sphere(head, 0.125, Vector3(0, 0.07, -0.03), wcl)
+			wrap.scale = Vector3(1.0, 0.7, 1.0)
 			_box(head, Vector3(0.2, 0.07, 0.04), Vector3(0, -0.075, 0.1), wcl)
 		4:
 			var helm := _sphere(head, 0.135, Vector3(0, 0.035, 0), _mat(Color(0.3, 0.3, 0.31), 0.7, 0.45))
@@ -369,10 +378,10 @@ func rebuild() -> void:
 		1:
 			var scarf := _mat(Color(0.72, 0.6, 0.45), 0.0, 1.0, K_CLOTH)
 			_cyl(self, 0.09, 0.08, Vector3(0, 1.56, 0), scarf, Vector3.ZERO)
-			_box(head, Vector3(0.2, 0.1, 0.05), Vector3(0, -0.07, 0.1), scarf)
+			_box(head, Vector3(0.2, 0.1, 0.05), Vector3(0, -0.065, 0.1), scarf)
 		2:
 			_cyl(self, 0.1, 0.1, Vector3(0, 1.55, 0), cloth2, Vector3.ZERO)
-			_box(self, Vector3(0.07, 0.3, 0.02), Vector3(0.07, 1.36, 0.13), cloth2)
+			_box(self, Vector3(0.07, 0.3, 0.02), Vector3(0.07, 1.36, 0.136), cloth2)
 	# What hangs below the hips: on legs that bend, from a node of its own at the hips
 	var lo: Node3D = self
 	var lo_y := 0.0
@@ -387,8 +396,9 @@ func rebuild() -> void:
 			var cc := _mat(Color(0.45, 0.14, 0.1), 0.0, 0.9, K_CLOTH) if int(L.cloak) == 1 else _mat(dye.darkened(0.5), 0.0, 0.95, K_CLOTH)
 			var cl := _box(lo, Vector3(0.58 * w, 1.2, 0.04), Vector3(0, 0.88 - lo_y, -0.17), cc)
 			cl.rotation.x = 0.07
-			_box(self, Vector3(0.5 * w, 0.1, 0.3), Vector3(0, 1.48, -0.02), cc)
+			_box(self, Vector3(0.5 * w, 0.1, 0.3), Vector3(0, 1.5, -0.01), cc)
 	# The coat over all
+	_splay = 0.2 if L.coat == 0 else (0.1 if L.coat in [1, 3] else 0.0)
 	match L.coat:
 		0:
 			_cyl(lo, 0.2 * w, 1.15, Vector3(0, 0.62 - lo_y, 0), cloth, Vector3.ZERO, 0.42 * w)
@@ -396,20 +406,20 @@ func rebuild() -> void:
 		1:
 			_box(self, Vector3(0.44 * w, 0.62, 0.26), Vector3(0, 1.22, 0), cloth)
 			_box(lo, Vector3(0.46 * w, 0.5, 0.27), Vector3(0, 0.68 - lo_y, 0), cloth)
-			_box(self, Vector3(0.03, 0.9, 0.01), Vector3(0, 1.0, 0.14), cloth2)
+			_box(self, Vector3(0.03, 0.9, 0.01), Vector3(0, 1.0, 0.143), cloth2)
 			_collar(cloth2, w)
 		2:
 			_box(self, Vector3(0.45 * w, 0.6, 0.27), Vector3(0, 1.2, 0), cloth)
 			for side in [-1, 1]:
-				_box(self, Vector3(0.1, 0.08, 0.02), Vector3(0.1 * side, 1.12, 0.14), cloth2)
+				_box(self, Vector3(0.1, 0.08, 0.02), Vector3(0.1 * side, 1.12, 0.138), cloth2)
 				_box(self, Vector3(0.012, 0.012, 0.01), Vector3(0.1 * side, 1.15, 0.152), brass)
 			_collar(cloth2, w)
 		3:
 			_box(self, Vector3(0.44 * w, 0.62, 0.26), Vector3(0, 1.22, 0), cloth)
 			_box(lo, Vector3(0.5 * w, 0.85, 0.27), Vector3(0, 0.52 - lo_y, 0), cloth)
-			_box(self, Vector3(0.52 * w, 0.22, 0.3), Vector3(0, 1.42, 0), cloth2)
+			_box(self, Vector3(0.52 * w, 0.22, 0.3), Vector3(0, 1.43, 0), cloth2)
 		4:
-			_box(self, Vector3(0.42 * w, 0.58, 0.24), Vector3(0, 1.22, 0), cloth2)
+			_box(self, Vector3(0.42 * w, 0.6, 0.24), Vector3(0, 1.22, 0), cloth2)
 			var cape := _box(lo, Vector3(0.56 * w, 1.15, 0.04), Vector3(0, 0.88 - lo_y, -0.16), cloth)
 			cape.rotation.x = 0.06
 			for i in 4:
@@ -433,7 +443,7 @@ func rebuild() -> void:
 		elif int(L.get("apron", 0)) != 3:
 			var bd := 0.29 if L.coat in [1, 3] else 0.275
 			_box(self, Vector3(0.465 * w, 0.06, bd), Vector3(0, 0.95, 0), leather)
-			_box(self, Vector3(0.05, 0.05, 0.012), Vector3(0, 0.95, bd * 0.5 + 0.004), brass)
+			_box(self, Vector3(0.05, 0.05, 0.012), Vector3(0, 0.95, bd * 0.5 + 0.007), brass)
 	hand_r = Node3D.new()
 	_arms[1].add_child(hand_r)
 	hand_r.position = Vector3(0, -0.58, 0.05)
@@ -441,17 +451,21 @@ func rebuild() -> void:
 	if tc.a > 0.0:
 		var trim := _mat(tc, 0.0, 0.85, K_CLOTH)
 		_box(self, Vector3(0.47 * w, 0.06, 0.29), Vector3(0, 0.96, 0), trim)
-		_box(self, Vector3(0.3 * w, 0.05, 0.27), Vector3(0, 1.5, 0.01), trim)
+		_box(self, Vector3(0.3 * w, 0.05, 0.28), Vector3(0, 1.525, 0.006), trim)   # (its faces clear of the coat's, which flickered through it)
 		for sh in _arms:
 			_box(sh, Vector3(0.125, 0.06, 0.135), Vector3(0, -0.5, 0), trim)
-	match int(L.get("apron", 0)):
+	# (no apron over a robe: its flare stood out through the flat cloth, only the corners showing)
+	match int(L.get("apron", 0)) if L.coat != 0 else 0:
 		1:
 			var la := _mat(Color(0.3, 0.19, 0.11), 0.0, 0.7, K_LEATHER)
 			_box(self, Vector3(0.36 * w, 0.75, 0.02), Vector3(0, 0.82, 0.155), la)
 			_box(self, Vector3(0.02, 0.32, 0.02), Vector3(0.1, 1.38, 0.15), la)
 			_box(self, Vector3(0.02, 0.32, 0.02), Vector3(-0.1, 1.38, 0.15), la)
 		2:
-			_box(self, Vector3(0.34 * w, 0.55, 0.02), Vector3(0, 0.7, 0.155), _mat(Color(0.72, 0.68, 0.6), 0.0, 1.0, K_CLOTH))
+			# unbleached linen, not the white it read as beside the dyes, tied at the waist with a band of its own
+			var lin := Color(0.6, 0.55, 0.46)
+			_box(self, Vector3(0.34 * w, 0.55, 0.02), Vector3(0, 0.7, 0.155), _mat(lin, 0.0, 1.0, K_CLOTH))
+			_box(self, Vector3(0.38 * w, 0.035, 0.012), Vector3(0, 0.96, 0.168), _mat(lin.darkened(0.3), 0.0, 1.0, K_CLOTH))
 		3:
 			var tb := _mat(tc if tc.a > 0.0 else dye.lightened(0.25), 0.0, 0.9, K_CLOTH)
 			_box(self, Vector3(0.3 * w, 0.95, 0.02), Vector3(0, 1.02, 0.16), tb)
@@ -461,8 +475,8 @@ func rebuild() -> void:
 	# What is carried
 	match L.pack:
 		1:
-			_box(self, Vector3(0.18, 0.2, 0.08), Vector3(-0.24 * w, 0.92, 0.0), leather)
-			_box(self, Vector3(0.03, 0.6, 0.02), Vector3(0, 1.22, 0.135), leather, Vector3(0, 0, 0.6))
+			_box(self, Vector3(0.18, 0.2, 0.08), Vector3((-0.31 if L.coat == 0 else -0.24) * w, 0.92, 0.0), leather)   # (out over a robe's flare)
+			_box(self, Vector3(0.03, 0.6, 0.02), Vector3(0, 1.22, 0.143), leather, Vector3(0, 0, 0.6))
 		2:
 			_box(self, Vector3(0.34, 0.5, 0.2), Vector3(0, 1.22, -0.23), _mat(Color(0.3, 0.27, 0.2), 0.0, 0.9, K_CLOTH))
 			_box(self, Vector3(0.03, 0.72, 0.03), Vector3(0.18, 1.2, -0.34), leather)
@@ -482,7 +496,7 @@ func rebuild() -> void:
 				_sphere(self, 0.016, Vector3(sin(a) * 0.12, 1.5 - cos(a) * 0.14, 0.135), _mat(Color(0.25, 0.15, 0.1)))
 		3:
 			_box(self, Vector3(0.07, 0.11, 0.07), Vector3(0.22 * w, 0.85, 0.05), _mat(Color(0.15, 0.13, 0.1), 0.6, 0.5))
-			var glow := _mat(Color(1.0, 0.8, 0.5))
+			var glow := _mat(Color(1.0, 0.8, 0.5), 0.0, 0.7, K_PLAIN, true)
 			glow.emission_enabled = true
 			glow.emission = Color(1.0, 0.75, 0.4)
 			glow.emission_energy_multiplier = 1.5
@@ -499,9 +513,35 @@ func rebuild() -> void:
 
 
 static var _matte: ShaderMaterial
+var _splay := 0.0   ## how far the hanging arms stand off the sides: clear of a robe's flare, or a long coat's skirt,
+                    ## so the hands and what they carry are not inside it
 var _seed := 0.0   ## a number of the figure's own, so the textures of no two lie alike
 var _dust := 0.0   ## the dust of the figure's land, low on it (Figure.TOWN_KIT): 0 ash, 1 salt, 2 mud
 static var no_join := false   ## testing aid: leave the pieces apart
+
+
+static var _prims := {}   ## a piece's shape made once (its kind and measures -> its arrays): a figure has the same few
+
+
+static func _prim_arrays(m: PrimitiveMesh) -> Array:
+	var key := ""
+	if m is BoxMesh:
+		var bx := m as BoxMesh
+		key = "b%s,%d,%d,%d" % [bx.size, bx.subdivide_width, bx.subdivide_height, bx.subdivide_depth]
+	elif m is SphereMesh:
+		var sm := m as SphereMesh
+		key = "s%s,%s,%d,%d,%s" % [sm.radius, sm.height, sm.radial_segments, sm.rings, sm.is_hemisphere]
+	elif m is CylinderMesh:
+		var cm := m as CylinderMesh
+		key = "c%s,%s,%s,%d,%d,%s,%s" % [cm.top_radius, cm.bottom_radius, cm.height, cm.radial_segments, cm.rings, cm.cap_top, cm.cap_bottom]
+	if key == "" or (m.get_class() != "BoxMesh" and m.get_class() != "SphereMesh" and m.get_class() != "CylinderMesh"):
+		return m.surface_get_arrays(0)
+	var got = _prims.get(key)
+	if got == null:
+		got = m.surface_get_arrays(0)
+		if _prims.size() < 4000:
+			_prims[key] = got
+	return got
 
 
 ## The plain-coloured pieces right under `p` become one mesh, each keeping its colour in the mesh.
@@ -534,7 +574,7 @@ func _join(p: Node3D) -> void:
 	var idx := PackedInt32Array()
 	for c in parts:
 		var mi := c as MeshInstance3D
-		var a: Array = mi.mesh.surface_get_arrays(0)
+		var a: Array = _prim_arrays(mi.mesh as PrimitiveMesh)
 		var t: Transform3D = mi.transform
 		var nb: Basis = t.basis.inverse().transposed()
 		var col: Color = (mi.material_override as StandardMaterial3D).albedo_color
@@ -543,12 +583,27 @@ func _join(p: Node3D) -> void:
 		var base := verts.size()
 		var vv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-		for i in vv.size():
-			verts.append(t * vv[i])
-			norms.append((nb * nn[i]).normalized())
-			cols.append(col)
-			uvs.append(kind)
-			uv2s.append(Vector2((ft * vv[i]).y, _dust))
+		var n := vv.size()
+		# (whole arrays at a time where the engine can: a figure is built when someone walks near, and this was
+		# most of its making)
+		verts.append_array(t * vv)
+		var tn := Transform3D(nb, Vector3.ZERO) * nn
+		if not t.basis.is_conformal():
+			for i in n:
+				tn[i] = tn[i].normalized()
+		norms.append_array(tn)
+		var pc := PackedColorArray()
+		pc.resize(n)
+		pc.fill(col)
+		cols.append_array(pc)
+		var pu := PackedVector2Array()
+		pu.resize(n)
+		pu.fill(kind)
+		uvs.append_array(pu)
+		var fv: PackedVector3Array = ft * vv
+		for i in n:
+			pu[i] = Vector2(fv[i].y, _dust)
+		uv2s.append_array(pu)
 		var ii = a[Mesh.ARRAY_INDEX]
 		if ii == null or (ii as PackedInt32Array).is_empty():
 			for i in vv.size():
@@ -583,8 +638,11 @@ func _hold_item(L: Dictionary) -> void:
 		var bb := WIsleLife.bounds(held[0] + "/" + held[1], it)
 		it.position -= Vector3(bb.get_center().x, bb.end.y, bb.get_center().z) * k - Vector3(0, 0.06, 0)
 		_held_node = it
+		_held_use = HELD_USE[int(L.get("held", 0))]
 
 
+var _held_use := ""      ## when what the look carries is in the hand (HELD_USE)
+var _held_shown := -1    ## (whether it is, last set: -1 not yet)
 var _held_node: Node3D   ## what the look carries in the hand (put away while they work at something else)
 var _props := {}         ## the tools of their acts, made the first time each is wanted: act -> Node3D
 var _prop_act := ""      ## the act whose tool is in the hand now
@@ -704,6 +762,11 @@ func _process(delta: float) -> void:
 	var doing := act if stride < 0.3 and talk_t <= 0.0 else ""
 	if doing != _prop_act:
 		_ready_hand(doing)
+	if is_instance_valid(_held_node):
+		var want := _held_wanted(doing)
+		if int(want) != _held_shown:
+			_held_shown = int(want)
+			_held_node.visible = want
 	if doing == "" and _glanced:
 		# (turned back square to their owner; a figure turned by its owner, as on the character page, is left be)
 		rotation.y = lerp_angle(rotation.y, 0.0, minf(1.0, delta * 4.0))
@@ -725,8 +788,24 @@ func _process(delta: float) -> void:
 	var fwd := -1.15 if arms_forward else 0.0
 	_arms[0].rotation.x = fwd * 0.85 - s * (0.2 if arms_forward else 0.6)
 	_arms[1].rotation.x = fwd + s * (0.15 if arms_forward else 0.6)
-	_arms[0].rotation.z = -0.35 if arms_forward else 0.05
-	_arms[1].rotation.z = 0.15 if arms_forward else -0.05
+	_arms[0].rotation.z = -0.35 if arms_forward else 0.05 - _splay
+	_arms[1].rotation.z = 0.15 if arms_forward else -0.05 + _splay
+
+
+## Whether what the look carries is in the hand now: only while it is of use (HELD_USE), else put away.
+func _held_wanted(doing: String) -> bool:
+	if doing != "":
+		if ACT_TOOLS.get(doing, "") != "keep":
+			return false   # (the act's own tool, or both hands at the work)
+		if doing == "carry":
+			return true
+		return _held_use == "light" and dark   # (watching, talking: a lantern after dark, and nothing else)
+	match _held_use:
+		"carry":
+			return stride >= 0.3   # on the way somewhere with it; stood about, it is put down
+		"light":
+			return dark
+	return false
 
 
 ## Both hands to hands_at, eased there and back from wherever the arms are now.
@@ -808,13 +887,24 @@ func _crouch_legs() -> void:
 		_ankles[i].basis = Basis(Quaternion.IDENTITY.slerp(ab.get_rotation_quaternion(), w))
 
 
-func _mat(c: Color, metal := 0.0, rough := 0.7, kind := K_PLAIN) -> StandardMaterial3D:
+## A piece's material: one of each colour and kind shared by every figure (a figure asked for ninety new ones before,
+## most of its making when it was built near someone). fresh: one of its own, to be changed after (a lamp's glow).
+static var _mats := {}
+
+func _mat(c: Color, metal := 0.0, rough := 0.7, kind := K_PLAIN, fresh := false) -> StandardMaterial3D:
+	var key := Vector4i(c.to_rgba32(), int(metal * 1000.0), int(rough * 1000.0), kind)
+	if not fresh:
+		var got = _mats.get(key)
+		if got != null:
+			return got
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.metallic = metal
 	m.roughness = rough
 	if kind != K_PLAIN:
 		m.set_meta("kind", kind)
+	if not fresh and _mats.size() < 20000:
+		_mats[key] = m
 	return m
 
 
@@ -992,7 +1082,7 @@ func _signature(L: Dictionary, w: float, leather: Material) -> void:
 ## A turned-down collar at the neck of a coat
 func _collar(m: Material, w: float) -> void:
 	for side in [-1, 1]:
-		_box(self, Vector3(0.1 * w, 0.1, 0.025), Vector3(0.065 * side, 1.5, 0.132), m, Vector3(0, 0, 0.5 * side))
+		_box(self, Vector3(0.1 * w, 0.1, 0.025), Vector3(0.065 * side, 1.5, 0.14), m, Vector3(0, 0, 0.5 * side))   # (clear of the trim's yoke: they flickered as one)
 
 
 func _box(p: Node3D, size: Vector3, pos: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:

@@ -763,9 +763,23 @@ func _process(delta: float) -> void:
 		_process_ticks(delta)
 
 
+## The world's frame timed in its parts, for the bench (WPerf on): each part's cost goes to the run's costs, and a
+## part over 4 ms is named in the hitch log, so a slow frame in a town says what made it slow.
+var _part_t0 := 0
+
+func _part(what: String) -> void:
+	if WPerf.on:
+		WPerf.took_over(what, _part_t0, 4.0)
+		_part_t0 = Time.get_ticks_usec()
+
+
 func _process_ticks(delta: float) -> void:
+	Figure.dark = night or clock < 6.5 or clock > 19.0   # (the townsfolk's lanterns: Figure.HELD_USE)
+	if WPerf.on:
+		_part_t0 = Time.get_ticks_usec()
 	_auto_take(delta)
 	_warm_tick(delta)
+	_part("w.warm")
 	if _stars and player:
 		_stars.global_position = player.global_position
 	if terrain and player and not Net.dedicated and not _steps:
@@ -773,6 +787,7 @@ func _process_ticks(delta: float) -> void:
 		var cam := get_viewport().get_camera_3d()
 		terrain.stream_to(cam.global_position if cam else player.global_position, not _ground_laid)
 		_ground_laid = true
+		_part("w.ground")
 	if Net.dedicated and ready_world:
 		# No one plays here, but the towns' watch still walks and shoots (while the server's world is
 		# paused, with no one in it, this stops with everything else)
@@ -788,31 +803,43 @@ func _process_ticks(delta: float) -> void:
 		if _bed_t <= 0.0:
 			_bed_t = 0.5
 			_place_sounds()
+			_part("w.sounds")
 			_landmarks_tick()
 			_lair_hint()
+			_part("w.landmarks")
 		_cat_tick(delta)
 		_trade_tell_tick(delta)
+		_part("w.cat_trade")
 		if festivals:
 			festivals.local_tick(delta)
+		_part("w.festivals")
 		if towns:
 			towns.local_tick(delta)
+		_part("w.towns")
 		if post:
 			post.local_tick(delta)
 			if city:
 				city.tick(delta)
+		_part("w.post_city")
 		day_book.tick(delta)
+		_part("w.day_book")
 		_gate_t -= delta
 		if _gate_t <= 0.0:
 			_gate_t = 1.0
 			if towns:
 				towns.grow_tick()
+			_part("w.grow")
 			town_build.lights_tick()
+			_part("w.lights")
 			WTownKit.stream(Vector2(player.global_position.x, player.global_position.z))
+			_part("w.townkit")
 			_gates_tick(1.0)
 			town_roads._militia_tick(1.0)
 			births.tick(1.0)
+			_part("w.gates_watch")
 		_radio_tick(delta)
 		_power_tick(delta)
+		_part("w.radio_power")
 		if hall:
 			hall.local_tick(delta)
 		if vaults:
@@ -839,6 +866,7 @@ func _process_ticks(delta: float) -> void:
 			WSleepless.of(self).tick(delta, rest)
 		if kraken and ready_world:
 			kraken.local_tick(delta)
+		_part("w.far_systems")
 
 
 ## Fades the sound of each place toward how near it is: a town's bustle by day, the night's insects
