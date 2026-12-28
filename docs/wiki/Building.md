@@ -62,7 +62,7 @@ A piece hurt by a raid or a beast stays hurt until it is mended. Aim at it while
 
 ## Settler towns
 
-A base grows with its settlers. A **camp** keeps up to three. Once three have come they ask what the place is called: sit by the fire to name it. Named, with a **Well** and a cooking station within the fire's ground, it is a **hamlet** and keeps up to six (it still wants a spare bed for each). The fire's panel says what the place is, what it lacks to grow, and what it is short of. A named place shows on the map and the compass, and its name hangs over the fire.
+A base grows with its settlers. A **camp** keeps up to three. Once three have come they ask what the place is called: sit by the fire to name it. Named, with a **Well** and a cooking station within the fire's ground, it is a **hamlet** and keeps up to six (it still wants a spare bed for each). The fire's panel says what the place is, what it lacks to grow, and what it is short of. Every base shows on the map and the compass as a little house, apart from the spots you mark: ember-coloured as *Your camp*, gold under its name once named, and faint, with *(fire out)*, while no fire there burns. Campfires within 60 paces of one another are one base. A named place's name also hangs over the fire.
 
 A hamlet wants food in its chests (one for each settler), wood for its fires and walls and a roof about the fire. Nothing is eaten and no one leaves for it: each thing short halves what every settler brings at dawn, until it is put right. Only a fire gone cold sends settlers away, as before. The Ledger Board says what the town is short of.
 

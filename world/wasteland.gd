@@ -6316,6 +6316,34 @@ func towns_of_own() -> Array:
 	return out
 
 
+const BASE_MERGE := 60.0   ## campfires this near one another are one base on the map
+
+## The fellowship's bases, for the map and the compass (0.51): each campfire, or a few close together, as one,
+## named or not. Each is [position, name ("" for a camp not yet named), whether a fire there burns]. A named fire
+## gives the base its name and its place on the map.
+func bases_on_map() -> Array:
+	var out: Array = []
+	for pid in pieces:
+		var pc: Dictionary = pieces[pid]
+		if pc.kind != "campfire":
+			continue
+		var p: Vector3 = pc.pos
+		var nm := str(pc.get("name", ""))
+		var lit := burning(pid)
+		var joined := false
+		for b in out:
+			if Vector2(b[0].x - p.x, b[0].z - p.z).length() < BASE_MERGE:
+				if nm != "" and b[1] == "":
+					b[0] = p
+					b[1] = nm
+				b[2] = b[2] or lit
+				joined = true
+				break
+		if not joined:
+			out.append([p, nm, lit])
+	return out
+
+
 func _chest_label(pid: int) -> void:
 	var pc: Dictionary = pieces[pid]
 	if not is_instance_valid(pc.node):
