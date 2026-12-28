@@ -32,6 +32,7 @@ check lastword debug_lastword "LASTWORD unrecorded=true said=true placed=true su
 check chatter  debug_chatter  "CHATTER same=true town=true child=true hawker=true head=true started=true said=true spoke=true faced=true most=[12] heard=([3-9]|[1-9][0-9]+)"
 check townsculpt debug_townsculpt "TOWNSCULPT men=[1-9][0-9]* formed=[1-9][0-9]* hidden=true child=true others=true dyed=true dyes=[2-9] posed=true feet=true back=true"
 check barks    debug_barks    "BARKS rain=true clear=true danger=true season=true feast=true kept=[1-9][0-9][0-9]+ kinds=1[0-3]"
+check bands    debug_bands    "BANDS off=true written=[67] drawn=[1-9][0-9]* clear=true hours=true" "BANDS built=true held=true asked=true outcomes=paid,fed,fight,fight" "BANDS paid=true fed=true fought=true silent=true broken=true left=true kept=true fresh=true"
 check news     debug_news     "NEWS quiet=true lit=true/true/true lost=true held=true mourned=true caravans=true seventh=true face=true first=true between=true to_face=true talk=(true|none) kept=[1-9][0-9][0-9][0-9]+ kinds=17"
 check people   debug_people   "PEOPLE none=true met=true hours=true drawn=true old=true joiner=true"
 check uirule    debug_uirule   "UIRULE all=true off_sizes=0"

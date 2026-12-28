@@ -27105,3 +27105,97 @@ func debug_sparedclient() -> void:
 			break
 	print("SPAREDCLIENT refused=%s saw=%s marks=%d leaving=%s" % [refused, saw, map_marks.size(), not is_instance_valid(WSpared.now) or WSpared.now.leaving])
 	get_tree().quit()
+
+
+## The road ledger's bands (WBands): laid where the ledger puts them, at camp or on the road by the hour, built when a
+## pilgrim comes near and gone again when all have left; a hail, and each answer's outcome; and how they stand kept.
+func debug_bands() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var off: bool = not Game.road_bands
+	Game.road_bands = true
+	night = false
+	clock = 12.0
+	bands.lay()
+	var written: int = bands.rows.values().filter(func(r): return r.written).size()
+	var drawn: Array = bands.rows.values().filter(func(r): return not r.written)
+	var clear: bool = drawn.size() > 0 and drawn.all(func(r): return settlement_at(r.camp, WBands.FILL_CLEAR - 1.0) == "")
+	# By the hour: a dawn band is on its road at dawn and at camp by noon
+	var cp: Dictionary = bands.rows.get("cold_pans", {})
+	clock = weather.dawn() + 1.0
+	var at_dawn: Vector3 = bands.where(cp)
+	clock = 12.0
+	var hours: bool = not cp.is_empty() and at_dawn == cp.road and bands.where(cp) == cp.camp
+	inv.add("salt", 200)
+	inv.add("roast", 4)
+	var outcomes := []
+	var said := {}
+	# Four bands met in turn: paid, fed, defied, and one given no answer
+	var ids: Array = bands.rows.keys().filter(func(i): return int(bands.rows[i].alive) > 0).slice(0, 4)
+	var built_ok := true
+	var fought := false
+	var broken := false
+	var held := true
+	var asked := true
+	for n in ids.size():
+		var id: String = ids[n]
+		var r: Dictionary = bands.rows[id]
+		var at: Vector3 = bands.where(r)
+		player.global_position = at + Vector3(90, 0, 0)
+		player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+		await get_tree().physics_frame
+		bands.host_tick(1.0)
+		built_ok = built_ok and bands.built.has(id) and (bands.built[id] as Array).size() > 0
+		if not bands.built.has(id):
+			continue
+		var c: Vector3 = bands._centre(id, at)
+		player.global_position = c + Vector3(14, 0, 0)
+		player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+		for i in 30:
+			await get_tree().physics_frame
+		held = held and (bands.built[id] as Array).all(func(f): return f.has_meta("parley") and f.mind == "calm")
+		bands.host_tick(1.0)
+		await get_tree().process_frame
+		asked = asked and bands.hailing.has(id) and is_instance_valid(bands._ui) and bands._ui.choices.size() == 4
+		var key: String = ["pay", "food", "fight", "silent"][n]
+		var salt0: int = inv.count("salt")
+		if key == "silent":
+			bands._ui.t = 0.0
+			await get_tree().process_frame
+		else:
+			var i: int = bands._ui.choices.map(func(ch): return ch[0]).find(key)
+			bands._ui.pick(i)
+		await get_tree().process_frame
+		said[key] = [str(r.mood), int(r.let_day) == day, salt0 - inv.count("salt")]
+		outcomes.append(bands.answered.back()[2] if not bands.answered.is_empty() else "none")
+		if key == "fight":
+			# The defiant band put down: broken, and the town has the news
+			fought = str(r.mood) == "hostile" and (bands.built[id] as Array).all(func(f): return not f.has_meta("parley"))
+			for f in bands.built[id]:
+				if is_instance_valid(f) and f.is_alive():
+					f.die(true)
+			bands.host_tick(1.0)
+			broken = bool(r.broken) and WNews.since(self, "band", bands._town_of(r)) == 0
+	var paid: bool = said.has("pay") and said.pay[1] and int(said.pay[2]) > 0
+	var fed: bool = said.has("food") and said.food[0] == "owed"
+	var silent: bool = said.has("silent") and said.silent[0] == "hostile"
+	# Gone again when all have left, its numbers kept
+	player.global_position = bands.rows[ids[0]].camp + Vector3(900, 0, 0)
+	bands.host_tick(1.0)
+	var left: bool = not bands.built.has(ids[0])
+	# Kept with the world
+	var saved: Dictionary = bands.to_data()
+	bands.from_data(saved)
+	bands.lay()
+	var kept: bool = bands.rows[ids[1]].mood == "owed" and bands.rows[ids[2]].broken and int(bands.rows[ids[0]].let_day) == day
+	var older := WBands.new().setup(self)
+	older.from_data(null)
+	add_child(older)
+	older.lay()
+	var fresh: bool = older.rows.size() == bands.rows.size()
+	older.queue_free()
+	Game.road_bands = false
+	print("BANDS off=%s written=%d drawn=%d clear=%s hours=%s" % [off, written, drawn.size(), clear, hours])
+	print("BANDS built=%s held=%s asked=%s outcomes=%s" % [built_ok, held, asked, ",".join(outcomes)])
+	print("BANDS paid=%s fed=%s fought=%s silent=%s broken=%s left=%s kept=%s fresh=%s" % [paid, fed, fought, silent, broken, left, kept, fresh])
+	get_tree().quit()
