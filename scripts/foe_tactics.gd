@@ -24,6 +24,7 @@ const COVER_EVERY := 1.6     ## seconds between a gunman's looks for cover
 const COVER_NEAR := 3.0      ## cover is something solid this near the spot, between it and the prey
 const COVER_UP := 1.25       ## a spot is covered if the prey's chest cannot be seen from this high above its feet
 const COVER_LOW := 0.8       ## the same for one who kneels there to see to a wound (FoeCare)
+const COVER_KNOWN := 12.0    ## how far it goes for a place it knows will hide it (WCoverSpots)
 const COVER_RING := [4.5, 7.0]   ## how far from where it stands it looks for cover
 const PEEK_OUT := 1.4        ## how far aside it leans out of cover to shoot
 const RAYS_A_FRAME := 24     ## all foes together
@@ -294,6 +295,12 @@ func _find_cover(foe: Node3D, p: Node3D, fd: float, keep: float, up := COVER_UP)
 	var tries := [PI * 0.5, -PI * 0.5, PI * 0.25, -PI * 0.25, PI * 0.75, -PI * 0.75, 0.0]
 	var ring: float = COVER_RING[0] if fd < keep * 1.3 else COVER_RING[1]
 	_tally("cover_try")
+	var known = _known_cover(foe, p, fd, keep, up, feet, chest, skip)
+	if known == null:
+		return Vector3.INF
+	if known != Vector3.INF:
+		_tally("cover_known")
+		return known
 	for off in tries:
 		var spot: Vector3 = feet + away.rotated(Vector3.UP, off) * ring
 		var to_p := Vector3(p.global_position.x - spot.x, 0, p.global_position.z - spot.z).length()
@@ -313,6 +320,33 @@ func _find_cover(foe: Node3D, p: Node3D, fd: float, keep: float, up := COVER_UP)
 			continue
 		return Vector3(spot.x, foe.global_position.y, spot.z)
 	return Vector3.INF
+
+
+## The nearest place behind something known to hide a body (WCoverSpots: a cart, a wall, a stone, sacks), when it can
+## walk straight there, no friend has it already, and it need not run at the prey for it. INF for none, null when the
+## frame's rays are spent.
+func _known_cover(foe: Node3D, p: Node3D, fd: float, keep: float, up: float, feet: Vector3, chest: Vector3, skip: Array):
+	var got = WCoverSpots.near(feet, p.global_position, COVER_KNOWN, 1.4 if up >= COVER_UP else WCoverSpots.LOW)
+	if not got is Dictionary:
+		return Vector3.INF
+	var spot: Vector3 = got.at
+	var to_p := Vector2(p.global_position.x - spot.x, p.global_position.z - spot.z).length()
+	if to_p < 8.0 or to_p > keep + 18.0 or to_p < fd - 5.0 or absf(spot.y - feet.y) > 2.5:
+		return Vector3.INF
+	for e in foe.level.enemies:
+		if e == foe or not is_instance_valid(e) or not e.is_alive():
+			continue
+		if (e as Node3D).global_position.distance_squared_to(spot) < 2.2 or (e._tac != null and e._tac._cover != Vector3.INF and e._tac._cover.distance_squared_to(spot) < 2.2):
+			return Vector3.INF
+	var seen = _ray(foe, spot + Vector3(0, minf(up, float(got.h) - 0.1), 0), chest, skip)
+	if seen == null:
+		return null
+	if seen.is_empty():
+		return Vector3.INF   # (he shoots down over it from higher ground)
+	var way = _ray(foe, feet + Vector3(0, KNEE, 0), spot + Vector3(0, KNEE, 0), skip)
+	if way == null:
+		return null
+	return Vector3(spot.x, foe.global_position.y, spot.z) if way.is_empty() else Vector3.INF
 
 
 ## How many of its own side stand within reach of it (the living foes, itself not counted).

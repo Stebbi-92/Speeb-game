@@ -324,6 +324,7 @@ check blasts debug_blasts "BLASTS missing=\\[\\] covered=true reaches=true near=
 check audioprofile debug_audioprofile "AUDIOPROFILE idle=true lines=true back=true laid=([0-9]+) kept=\1 of=\1"
 check bulletdrop debug_bulletdrop "BULLETDROP pistol=[0-9.]+ sniper=[0-9.]+ heavier_holds=true sights=true"
 check ballistics debug_ballistics "BALLISTICS speed=885 sawn=79[0-9] can=89[0-9] drop300=0\.[78][0-9] v300=5[6-9][0-9] drop9=0\.4[0-9] live=true glance=true steep=true up=true first=true second=true through=[1-9] spray=true e50=0\.[78][0-9] blade=12\.5 round=10\.0 brute_hit=true pellet_kept=true trunk=0\.[4-9][0-9]"
+check coveruse debug_coveruse "COVERUSE none=true tall=true shared=false stood=false knelt=true forward=false" "COVERUSE goes=true peeks=true known=true"
 check coverstuff debug_coverstuff "COVERSTUFF plank=0\\.[6-9][0-9]/0\\.9[0-9]/0\\.[89][0-9] fence=0\\.[6-9][0-9]/[^ ]+ cart=0\\.[3-8][0-9]/0\\.[89][0-9]/[^ ]+ tin=0\\.[0-9]+/[^ ]+ straw=0\\.[0-9]+/0\\.[0-9]+/[^ ]+ logs=-/0\\.[1-6][0-9]/- mud=-/0\\.[0-9]+/- drum=-/0\\.[0-9]+/0\\.[0-9]+ stone=-/-/- sandbag=-/-/-" "COVERSPOTS behind=true wrong_way=true too_low=true gone=true passed=2 world=[1-9][0-9]{3,} stones=[1-9][0-9]{2,}"
 check roadcalm debug_roadcalm "ROADCALM none=true held=true full=true runs=true fights_in_calm=0 retry_soon=true"
 check leavings debug_leavings "LEAVINGS sites=[1-9][0-9]{2,} kinds=(1[5-9]|2[0-9])" "LEAVINGS ok stands_covered=true all_marked=true" "LEAVINGS on_road=0 in_town=0"

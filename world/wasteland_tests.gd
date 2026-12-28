@@ -26351,3 +26351,72 @@ func debug_leavingshot() -> void:
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT") + "_" + kind + ("_%d" % done[kind] if each > 1 else "") + ".png")
 		print("LEAVINGSHOT " + kind)
 	get_tree().quit()
+
+
+## Testing aid: gunmen use the cover the world has laid out (WCoverSpots), further off than their own look about them
+## finds. One gets behind it, a second does not take the same place, a low one is for those who kneel, and one that
+## would have him run at his prey is left alone.
+func debug_coveruse() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	player.set_physics_process(false)
+	var c: Vector3 = player.global_position
+	var put := func(at: Vector3, high: float) -> StaticBody3D:
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(3.0, high, 0.6)
+		cs.shape = bx
+		sb.add_child(cs)
+		Calibres.mark_as(sb, "stone", false, 0.5)
+		add_child(sb)
+		sb.global_position = Vector3(at.x, terrain.height_at(at.x, at.z) + high * 0.5, at.z)
+		return sb
+	var g = _spawn_one("unlit_gun", c + Vector3(0, 0, -20), 0.1, 0.3, true)
+	var h = _spawn_one("unlit_gun", c + Vector3(-3, 0, -21), 0.1, 0.3, true)
+	await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	for e in [g, h]:
+		e.mind = "hunt"
+	var gp: Vector3 = g.global_position
+	var look := func(e, up: float) -> Vector3:
+		WCoverSpots.clear()
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		return FoeTactics.of(e)._find_cover(e, player, e.global_position.distance_to(player.global_position), 16.0, up)
+	var none: Vector3 = await look.call(g, FoeTactics.COVER_UP)
+	var w1: StaticBody3D = put.call(gp + Vector3(10.0, 0, 0.5), 1.7)
+	var tall: Vector3 = await look.call(g, FoeTactics.COVER_UP)
+	var hid: bool = tall != Vector3.INF and tall.z < w1.global_position.z and Vector2(tall.x - w1.global_position.x, tall.z - w1.global_position.z).length() < 1.6
+	FoeTactics.of(g)._cover = tall
+	var shared_one: Vector3 = await look.call(h, FoeTactics.COVER_UP)
+	FoeTactics.of(g)._cover = Vector3.INF
+	w1.free()
+	var w2: StaticBody3D = put.call(gp + Vector3(10.0, 0, 0.5), 1.05)
+	var stood: Vector3 = await look.call(g, FoeTactics.COVER_UP)
+	var knelt: Vector3 = await look.call(g, FoeTactics.COVER_LOW)
+	w2.free()
+	var w3: StaticBody3D = put.call(gp + Vector3(1.0, 0, 9.0), 1.7)
+	var forward: Vector3 = await look.call(g, FoeTactics.COVER_UP)
+	w3.free()
+	print("COVERUSE none=%s tall=%s shared=%s stood=%s knelt=%s forward=%s" % [none == Vector3.INF, hid, shared_one != Vector3.INF, stood != Vector3.INF, knelt != Vector3.INF, forward != Vector3.INF])
+	# and in a fight he goes there and shoots from it
+	combat_frozen = false
+	h.queue_free()
+	var w4: StaticBody3D = put.call(g.global_position + Vector3(9.0, 0, 0.5), 1.7)
+	WCoverSpots.clear()
+	FoeTactics.counts.clear()
+	FoeTactics.of(g)._cover_t = 0.0
+	FoeTactics.of(g).struck(0.3)
+	var near_it := false
+	for i in 160:
+		await get_tree().create_timer(0.05).timeout
+		if not is_instance_valid(g):
+			break
+		near_it = near_it or Vector2(g.global_position.x - w4.global_position.x, g.global_position.z - w4.global_position.z).length() < 1.9
+		if near_it and int(FoeTactics.counts.get("peek", 0)) > 0:
+			break
+	print("COVERUSE goes=%s peeks=%s known=%s" % [near_it, int(FoeTactics.counts.get("peek", 0)) > 0, int(FoeTactics.counts.get("cover_known", 0)) > 0])
+	get_tree().quit()
