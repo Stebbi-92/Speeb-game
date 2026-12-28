@@ -35,6 +35,8 @@ var crouch_drop := 0.0    ## how much lower their eye is just now (foes look and
 var _crouch := 0.0
 var sitting := false      ## sat down for a smoke, as their own pose says
 var _sit := 0.0
+var _tend_t := 0.0
+var tending := ""         ## the wound they are treating: a place of their own, "other", or ""
 
 
 ## Whether a pose has ever come from them here, so the spot they stand on means something. A friend who has
@@ -140,10 +142,12 @@ func pose(data: Array) -> void:
 	crouched = data.size() > 12 and bool(data[12]) and not downed
 	sitting = data.size() > 15 and bool(data[15]) and not downed
 	hurts = data[16].slice(0, 8) if data.size() > 16 and data[16] is Array else []
-	var armed: bool = data[6] and data[5] == "shotgun"
+	tending = str(data[17]).left(8) if data.size() > 17 and data[17] is String and not downed else ""
+	# (treating a wound takes both hands: the gun is put by till it is done)
+	var armed: bool = data[6] and data[5] == "shotgun" and tending == ""
 	_gun.visible = armed
 	_fig.hold = armed
-	_fig.arms_forward = armed or data[5] != ""
+	_fig.arms_forward = (armed or data[5] != "") and tending == ""
 	if data.size() > 8:
 		# What they have fitted shows too: the same gun with the same sights, grips and magazine
 		var mn: Array = (data[9] as Array).slice(0, 8) if data.size() > 9 and data[9] is Array else []
@@ -309,9 +313,9 @@ func _process(delta: float) -> void:
 	_walk += delta * minf(speed, 6.0) * 2.2
 	# Crouched: the body comes down and leans over the hips, the gun with it; the legs bend under it
 	var riding := _cat != null and _cat.ridden
-	_crouch = move_toward(_crouch, 1.0 if crouched and not downed and not riding else 0.0, delta / Player.CROUCH_TIME)
+	_crouch = move_toward(_crouch, 1.0 if (crouched or tending in ["leg", "other"]) and not downed and not riding else 0.0, delta / Player.CROUCH_TIME)
 	var ck := smoothstep(0.0, 1.0, _crouch)
-	crouch_drop = Player.CROUCH_DROP * ck
+	crouch_drop = Player.CROUCH_DROP * ck if crouched or tending == "" else 0.0   # (kneeling to a wound is only how it is drawn)
 	var lean := Figure.CROUCH_LEAN * ck
 	if ck > 0.0 or _fig.crouch > 0.0:
 		var hips := Vector3(0, Figure.HIP_Y, 0)
@@ -320,6 +324,8 @@ func _process(delta: float) -> void:
 		_gun.position = _fig.transform * Vector3(0, Figure.SHOULDER_Y, 0)
 		_label.position.y = 2.25 - 0.5 * ck
 	_fig.crouch = ck
+	_tend_t = _tend_t + delta if tending != "" else 0.0
+	_fig.hands_at = Figure.hands_for(tending, ck > 0.5 or _sit > 0.5, 0.01 + _tend_t * 5.2) if tending != "" else []
 	# Sat for a smoke: they get down onto the ground over most of a second, and up again quicker
 	_sit = move_toward(_sit, 1.0 if sitting and not riding else 0.0, delta * (1.4 if sitting else 2.5))
 	_fig.sit = _sit

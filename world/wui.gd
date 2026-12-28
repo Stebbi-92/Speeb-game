@@ -4295,12 +4295,78 @@ func _what_now_row() -> HBoxContainer:
 var _jtab := "tasks"   ## the journal's page: "tasks" or "character"
 
 
+var _bsel := ""   ## the form whose page is open
+
+## The bestiary: each form slain, or struck to some purpose, and what is known of its insides (FoeLore).
+func _draw_bestiary() -> void:
+	var keys: Array = w.slain_kinds.keys()
+	for k in w.lore:
+		if not k in keys and not (w.lore[k] as Array).is_empty():
+			keys.append(k)
+	keys = keys.filter(func(k): return not FoeLore.form_of(str(k)).is_empty())
+	keys.sort_custom(func(a, b): return str(FoeLore.form_of(str(a)).name) < str(FoeLore.form_of(str(b)).name))
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 22)
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(split)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(400, 400)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 2)
+	sc.add_child(list)
+	split.add_child(sc)
+	var side := _side_panel(split)
+	if keys.is_empty():
+		list.add_child(_wrap("Nothing written yet. The first of each form you slay opens its page.", 19, DIM, 380))
+		side.add_child(_label("No pages", 22, DIM))
+		return
+	if not _bsel in keys:
+		_bsel = str(keys[0])
+	for k in keys:
+		var key := str(k)
+		var kd := FoeLore.form_of(key)
+		var all := FoeLore.parts_of(str(kd.kind))
+		var got: Array = w.lore.get(key, [])
+		var row := HBoxContainer.new()
+		var b := _action(str(kd.name), func(): _bsel = key; _redraw(), "", GOLD if key == _bsel else PALE)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+		if not all.is_empty():
+			row.add_child(_label("%d of %d" % [got.size(), all.size()], 15, DIM))
+		list.add_child(row)
+	var f := FoeLore.form_of(_bsel)
+	side.add_child(_label(str(f.name), 25, PALE))
+	side.add_child(_gap(4))
+	if w.slain_kinds.has(_bsel):
+		side.add_child(_wrap(w.bestiary_text(f), 18, PALE, 520))
+	else:
+		side.add_child(_wrap("You have wounded one, and not yet slain one.", 18, DIM, 520))
+	var parts := FoeLore.parts_of(str(f.kind))
+	side.add_child(_gap(8))
+	side.add_child(_label("What is inside it", 16, GOLD))
+	if parts.is_empty():
+		side.add_child(_wrap("No body to speak of. Anything that strikes it ends it.", 17, DIM, 520))
+		return
+	var known: Array = w.lore.get(_bsel, [])
+	for p in parts:
+		if p in known:
+			side.add_child(_wrap(FoeLore.line(str(f.kind), p), 17, PALE, 520))
+	if known.size() < parts.size():
+		side.add_child(_wrap("%d more to learn. Strike a part once, and it is written here." % (parts.size() - known.size()) if not known.is_empty()
+			else "Nothing known yet. Strike a part once, and it is written here.", 15, DIM, 520))
+
+
 func _draw_journal() -> void:
 	_clear()
 	var st := _label("Day %d    %d of 9 beacons burn    %d nights lived through" % [w.day, w.lit.size(), w.nights], 17, DIM)
-	_header("Journal", [["tasks", "Tasks"], ["character", "Character"]], _jtab, func(t): _jtab = t; _redraw(), st)
+	_header("Journal", [["tasks", "Tasks"], ["character", "Character"], ["bestiary", "Bestiary"]], _jtab, func(t): _jtab = t; _redraw(), st)
 	if _jtab == "character":
 		_draw_character()
+		return
+	if _jtab == "bestiary":
+		_draw_bestiary()
 		return
 	_body.add_child(_what_now_row())
 	var smokes: String = w.smoke_journal()

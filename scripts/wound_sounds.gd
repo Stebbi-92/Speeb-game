@@ -64,7 +64,7 @@ func struck(p: Dictionary, at: Vector3) -> void:
 func told(was: Array, now: Array) -> void:
 	if now.size() < 7:
 		return
-	var had: Array = was if was.size() == 7 else [0.0, 0.0, 0.0, 0.0, false, 0.0, ""]
+	var had: Array = was if was.size() >= 7 else [0.0, 0.0, 0.0, 0.0, false, 0.0, ""]
 	if float(now[0]) - float(had[0]) >= 0.3 or float(now[2]) - float(had[2]) >= 0.3 or float(now[1]) > float(had[1]):
 		_play("bone_snap", 0.0, null, pitch)
 	if str(now[6]) == "bright" and float(now[5]) - float(had[5]) > 0.008:
@@ -80,7 +80,7 @@ func tick(delta: float, st: Array, quiet := false) -> void:
 	if not breathes:
 		return
 	if bool(st[4]) != down:
-		down = st[4]
+		down = bool(st[4])
 		gasps = 0
 		wait = 1.8   # (past its fall)
 	wait -= delta

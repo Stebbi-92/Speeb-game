@@ -13,6 +13,7 @@
 - [[Building]]
 - [[Creatures]]
 - [[Combat]]
+- [[Wound Care|Wound-Care]]
 - [[Skills]]
 - [[Places]]
 - [[The Grey Sea|The-Grey-Sea]]

@@ -11,6 +11,16 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **More base pieces polished:** the planter box is planks with a rim, the candles are wax, the brazier's basket is iron and the paw stone is pale stone with grit.
 - **Each land grows its own:** the Dead Forest has spore-caps whose gills glow a faint violet at night, the Rust Dunes have dry thorn scrub flecked with yellow blossom, and the Ash Plains have cinderwort, a grey rosette with an ember glow at its heart.
 - **Rain by land:** rain soaks the ground and it dries after. The Ash Plains turn dark and slick as mud; the Rust Dunes drink it, barely darken and dry fast, and the rain there falls thin; the Dead Forest floor stays wet longest, and a low mist hangs between the trees while it does.
+- **People feel their wounds:** the Unlit and the Hearthless now fall back, keep to cover or run when they have lost much blood, when their breath fails or when an arm or a leg is ruined, and not only when the trunk is torn. How soon goes by "Enemy skill". Forms still keep coming.
+- **The Hearthless say where they are hurt,** each in one of four voices.
+- **Bandits see to their wounded** as people do under fire. One hit in an artery gets behind something, kneels and ties it off himself. If one goes down, his friends keep fighting. Only in a break in the shooting does one of them run out, drag him to cover by the collar and bind him, and he leaves the fight. Shoot, and the helper lets go and fights.
+- **Bandits lose heart:** when half a band is down, the rest may break and run for good. Those who run count toward clearing a camp or a road.
+- **Spare a downed bandit:** one who lies bleeding asks for help. Hold the key that treats a wound, and he gets up, leaves what he carries and goes. It counts as much as slaying him, for your skill and for the town's roads.
+- **A bestiary in the journal:** a page for each form you have slain or wounded. The first time you strike a part of its insides (a lung, an artery, the bile sac of a Bile Choir) the page writes down what that does.
+- **Wounds are seen treated:** the gun goes down and the bandage, strap, moss, splint or patch is worked low in your sight. Friends see you kneel to it. Wounded townsfolk hold the place that hurts.
+- **Bodies fall as far off as you can see them well:** one shot through a scope at 200 paces goes down by its joints, as one at the gate does. Before, any past 32 paces toppled stiffly.
+- **Hurt bodies move better:** someone hit in the throat puts his hands to it, a belly shot doubles him over for a moment, and people who come round get up by way of one knee.
+- **Wiki:** Combat explains where to aim, and a new page, Wound Care, covers your own wounds.
 - **Townsfolk talk of the moment:** the folk chattering in town now speak of the weather (rain, storms, ash, snow, a fair sky), the season, how hard their land is, and a festival when one is on, and these lines come first when they fit. About 5,700 recorded lines that were never heard before.
 
 ## 0.49.0 (the open road)

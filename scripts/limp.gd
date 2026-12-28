@@ -15,7 +15,7 @@ extends Node
 
 const G := 9.8
 const MAX_LIVE := 6        ## bodies falling by their joints at once (the knocked out are let over it: see start)
-const NEAR := 32.0         ## from the eye: past it a drawn form is the crowd's anyway
+const NEAR := 32.0         ## from the eye, unaided: past it a drawn form is the crowd's anyway. A scope brings it nearer (near)
 const STEP := 1.0 / 60.0
 const RISE := 0.4 * STEP
 const ROLL := 16.0
@@ -90,6 +90,8 @@ var _wall_n := Vector3.ZERO         # a wall before it: it leans there and slide
 var _wall_d := 0.0
 var _rise := -1.0
 var _rise_s := 1.0
+var _kneels := false
+var _by := 1.0                      # by what share of its rise its bones are where its form has them
 var _from: Array = []
 
 
@@ -102,7 +104,7 @@ static func start(s: Skeleton3D, opt := {}) -> Limp:
 		return null
 	var force: bool = opt.get("force", false)
 	var cam := s.get_viewport().get_camera_3d()
-	if not force and (live >= MAX_LIVE or (cam and cam.global_position.distance_squared_to(s.global_position) > NEAR * NEAR)):
+	if not force and (live >= MAX_LIVE or (cam and cam.global_position.distance_to(s.global_position) > near(cam))):
 		refused += 1
 		return null
 	var l := Limp.new()
@@ -118,6 +120,12 @@ static func start(s: Skeleton3D, opt := {}) -> Limp:
 	l._count(true)
 	started += 1
 	return l
+
+
+## How far off a body still falls by its joints: as far as this eye sees it as large as one at NEAR, unaided. So one
+## shot through a scope, 200 m away, goes down as one shot at the gate does.
+static func near(cam: Camera3D) -> float:
+	return NEAR * clampf(tan(deg_to_rad(37.5)) / tan(deg_to_rad(cam.fov) * 0.5), 1.0, 12.0)
 
 
 func _count(on: bool) -> void:
@@ -720,6 +728,10 @@ func _step() -> void:
 		if not _slack and (_props or form and form._d.legs.size() > 4):
 			for j in _limbs.size():
 				LN[_limbs[j]] = _limb_n[j] * 0.5   # (many legs would stand it up again like a table: theirs stay slack, and lie flat)
+	if _pull != Vector3.INF:
+		var c := _collar()
+		P[c] = P[c].move_toward(_pull, 0.06)
+		Q[c] = P[c]
 	for it in ITER:
 		for j in m:
 			var a := LA[j]
@@ -774,9 +786,9 @@ func _step() -> void:
 		for i in n:
 			stir = maxf(stir, P[i].distance_squared_to(_was[i])) if _was.size() == n else 1.0
 		_was = P.duplicate()
-		if stir < 0.000225 and t > fall_s:
+		if stir < 0.000225 and t > fall_s and _pull == Vector3.INF:
 			resting = true
-	if t > _tmax:
+	if t > _tmax and _pull == Vector3.INF:
 		resting = true
 
 
@@ -872,9 +884,48 @@ func _follow() -> void:
 	form._follow_hits()
 
 
+## Where its hips lie, in the world.
+func hips_at() -> Vector3:
+	return _P[0]
+
+
 ## Where its head is, in the world.
 func head_at() -> Vector3:
 	return _pos[_head] if _head >= 0 else _pos[0]
+
+
+# ---------------------------------------------------------------- hauled along
+
+var _pull := Vector3.INF
+var _grip := 1.0
+
+## The point it is held by: where its neck leaves its trunk.
+func _collar() -> int:
+	var i := _head
+	while i > 0 and not _ext.has(i):
+		i = _up[i]
+	return maxi(i, 0)
+
+
+## Drawn along by the collar: the top of its trunk is held at a place, and the rest trails after it over the ground.
+func haul(at: Vector3) -> void:
+	if _rise >= 0.0 or _head < 0:
+		return
+	if _pull == Vector3.INF:
+		_grip = _W[_collar()]
+		_W[_collar()] = 0.03   # (held fast: the body comes to the hand, not the hand to the body)
+	_pull = at
+	resting = false
+	set_process(true)
+
+
+## Let go: it lies as it comes to rest.
+func let_lie() -> void:
+	if _pull == Vector3.INF:
+		return
+	_pull = Vector3.INF
+	_W[_collar()] = _grip
+	_tmax = t + 1.5
 
 
 ## A wall it would fall through: a point on it and the way it faces.
@@ -894,6 +945,13 @@ func rise(secs := 1.0) -> void:
 		_from.append([sk.get_bone_pose_position(b), sk.get_bone_pose_rotation(b)])
 	_rise = 0.0
 	_rise_s = maxf(secs, 0.05)
+	if form and form.care == 0 and form._d.legs.size() == 2 and form._d.get("arms", []).size() >= 2 and form.wound.y <= 0.0:
+		# one on two legs gets a knee under it first, a hand to where it hurts, and stands from there
+		_kneels = true
+		_by = 0.7
+		form.care = WoundPose.UP
+		form.care_now = WoundPose.UP
+		form.care_k = 1.0
 	_count(false)
 	set_process(true)
 
@@ -905,9 +963,13 @@ var stood: Array = []
 func _rising(delta: float) -> void:
 	_rise += delta
 	var u := minf(_rise / _rise_s, 1.0)
+	if _kneels and form and _rise > _rise_s * 0.5:
+		_kneels = false
+		if form.care == WoundPose.UP:
+			form.care = 0   # from its knee to its feet
 	for b in _from.size():
 		# its trunk comes up from the hips, its head last
-		var e := smoothstep(0.0, 1.0, u)
+		var e := smoothstep(0.0, 1.0, minf(u / _by, 1.0))
 		var p := Vector3.ZERO
 		var q := Quaternion()
 		if form:
@@ -927,6 +989,8 @@ func _rising(delta: float) -> void:
 	if moved.is_valid():
 		moved.call()
 	if u >= 1.0:
+		if form:
+			form.posed = 0   # (posed once more, seen or not: no one is left on one knee behind one's back)
 		resting = true
 		queue_free()
 

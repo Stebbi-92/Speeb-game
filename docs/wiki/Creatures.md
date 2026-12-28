@@ -2,7 +2,7 @@
 
 _This page is made from the game's own data by `tools/wiki.gd`. Edit the game, not this page._
 
-The forms of the waste. Most bite: watch for the head swelling and glowing, then dodge (**Q**) or step back. Heavy harm at once, or a blade, makes them reel. A shot to the head does more.
+The forms of the waste. Most bite: watch for the head swelling and glowing, then dodge (**Q**) or step back. Heavy harm at once, or a blade, makes them reel. Where you hit them matters more than how often: see [[Combat]].
 
 Foes of the waste that walk like people (the Unlit, the Hollowed and the rest) keep to their camps and ruins until they see or hear you. Gunfire carries far; a suppressed shot hardly at all. One that spots you calls the others.
 

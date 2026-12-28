@@ -118,6 +118,7 @@ var visited := {}
 var known_ruins := {}
 var traces_seen := {}   ## the isles' small scenes this player has looked at (see WIsleLife.TRACES)
 var slain_kinds := {}   ## the forms this player has slain at least once: the first of each opens its bestiary page
+var lore := {}          ## form -> the parts of its insides a blow of theirs has met (FoeLore)
 var piece_next := 1
 var satchel_next := 1
 var ready_world := false
@@ -10052,6 +10053,8 @@ func faith_for(e: LesserSpeeb) -> float:
 
 
 func on_enemy_slain(e: LesserSpeeb) -> void:
+	if e.has_meta("spared"):
+		return   # bound, and then slain: there is nothing in it for anyone
 	life_kill()
 	kills += 1
 	kill_spoken()
@@ -10144,22 +10147,62 @@ func _bestiary(e: LesserSpeeb) -> void:
 	if slain_kinds.has(key) or _pfail:
 		return
 	slain_kinds[key] = true
+	hud.revelation("Bestiary: %s (%d of %d known)" % [str(e.spec.name), slain_kinds.size(), bestiary_total()], bestiary_text(e.spec))
+	_completion_check()
+	WPlaylog.note("First %s slain" % str(e.spec.name))
+
+
+## What a form's page says of it: what it is, what it fears and what it shrugs off.
+static func bestiary_text(spec: Dictionary) -> String:
 	var weak: Array = []
-	for h in e.spec.get("weak", {}):
-		if float(e.spec.weak[h]) > 1.0:
+	for h in spec.get("weak", {}):
+		if float(spec.weak[h]) > 1.0:
 			weak.append(HARM_WORDS.get(h, h))
 	var hard: Array = []
-	for h in e.spec.get("tough", {}):
-		if float(e.spec.tough[h]) < 1.0:
+	for h in spec.get("tough", {}):
+		if float(spec.tough[h]) < 1.0:
 			hard.append(HARM_WORDS.get(h, h))
-	var text := str(e.spec.get("text", ""))
+	var text := str(spec.get("text", ""))
 	if not weak.is_empty():
 		text += " Weak to %s." % ", ".join(weak)
 	if not hard.is_empty():
 		text += " Hard against %s." % ", ".join(hard)
-	hud.revelation("Bestiary: %s (%d of %d known)" % [str(e.spec.name), slain_kinds.size(), bestiary_total()], text)
-	_completion_check()
-	WPlaylog.note("First %s slain" % str(e.spec.name))
+	return text
+
+
+## A blow of this pilgrim's met parts of a form's insides (LesserSpeeb._teach): its page keeps what they do. Said once,
+## the first time ever a thing is learned: another form with the same insides only has it written down.
+func _w_learnt(key: String, parts: Array) -> void:
+	var f := FoeLore.form_of(key)
+	if f.is_empty() or _pfail or Net.dedicated:
+		return
+	var known: Array = lore.get(key, []).duplicate()
+	var fresh := ""
+	for p in parts:
+		var t := FoeLore.line(str(f.kind), str(p))
+		if t == "" or p in known:
+			continue
+		var old := false
+		for k in lore:
+			var g := FoeLore.form_of(str(k))
+			old = old or (not g.is_empty() and p in lore[k] and FoeLore.line(str(g.kind), str(p)) == t)
+		known.append(str(p))
+		if not old and fresh == "":
+			fresh = t
+	lore[key] = known
+	if fresh != "":
+		hud.notify("Bestiary, %s. %s" % [str(f.name), fresh])
+
+
+static func clean_lore(d) -> Dictionary:
+	var out := {}
+	if d is Dictionary:
+		for k in d:
+			var f := FoeLore.form_of(str(k))
+			if d[k] is Array and not f.is_empty():
+				var parts := FoeLore.parts_of(str(f.kind))
+				out[str(k)] = (d[k] as Array).map(func(p): return str(p)).filter(func(p): return p in parts)
+	return out
 
 
 func team_kill(e: LesserSpeeb) -> void:
@@ -10892,6 +10935,10 @@ func _wound_codes() -> Array:
 	return wounds.codes()
 
 
+func _tending() -> String:
+	return wounds.at_work()
+
+
 ## Someone has held the treat key over a wounded friend for its whole time. The host allows it only if both are here,
 ## within reach, and the friend's own pose tells of that wound; then the friend's machine closes it and the helper's
 ## item is spent.
@@ -10909,6 +10956,47 @@ func _rq_treat(by: int, friend: int, code: String, item: String) -> void:
 		avatars[friend].hurts.erase(code)   # two who help at once: the second keeps their bandage
 	Net.call_peer(friend, "_w_treated", [by, code, item])
 	Net.call_peer(by, "_w_treat_ok", [item])
+
+
+## A pilgrim has bound a downed Hearthless (LesserSpeeb.treated): the host sees that they are there and he can be helped,
+## and says so to everyone. He says his thanks, such as they are, leaves what he carries, and goes. It counts for as much
+## as putting him down: with the town whose roads he was on, and for what it teaches.
+func _rq_foe_bind(by: int, nid: int) -> void:
+	if not Net.authority():
+		return
+	var e = foe_by_net(nid)
+	var at := _where(by)
+	if e == null or at == Vector3.INF or at.distance_to(e.global_position) > WWounds.REACH + 2.0 or not e.can_be_bound() or e.has_meta("spared"):
+		return
+	e.bound()
+	FoeCare.of(e).leave(e, "spared")
+	var rr := RandomNumberGenerator.new()
+	rr.randomize()
+	_rq_satchel(by, e.global_position + Vector3(0.7, 0, 0), Items.roll("corpse", 2, rr) + Items.roll("camp", 1, rr), false)
+	flags["hl_spared"] = int(flags.get("hl_spared", 0)) + 1
+	shared("_w_foe_bound", [nid, by, WVoices.wounded_line(e.wound_voice(), "after")])
+
+
+func _w_foe_bound(nid: int, by: int, line: String) -> void:
+	var e = foe_by_net(nid)
+	if e == null:
+		return
+	e.set_meta("spared", by)
+	get_tree().create_timer(1.6, false).timeout.connect(func():
+		if is_instance_valid(e) and e.is_alive():
+			e.say_wounded("after", line))
+	if by != Net.me():
+		return
+	award("kill", TIER_XP[clampi(tier_at(e.global_position), 1, TIER_XP.size()) - 1])
+	var near_town := town_roads.town_near(e.global_position, WTownRoads.SAFETY_REACH)
+	if near_town != "":
+		shared("_w_safety", [near_town, WTownRoads.SAFETY_KILL, Net.my_name()])
+	WPlaylog.note("Bound a %s" % str(e.spec.name))
+
+
+func foe_by_net(nid: int):
+	var e = foes.get(nid)
+	return e if is_instance_valid(e) and e.is_alive() else null
 
 
 ## Where one of the fellowship stands, as this machine knows it (INF when it does not).
@@ -11644,7 +11732,7 @@ func char_data() -> Dictionary:
 	return {
 		"v": SAVE_FORMAT, "made_by": game_version(), "inv": _pack_kept(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
-		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had, "paid": steps_paid,
+		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "lore": lore, "completed": rewards_had, "paid": steps_paid,
 		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved, "post": post.to_data() if post else {},
 		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(), "wounds": wounds.to_data(), "aid_kit": inv.kit_data(), "cotton": true,
 	}
@@ -11693,6 +11781,7 @@ func apply_char(d: Dictionary) -> void:
 	traces_seen = d.get("traces", {}) if d.get("traces") is Dictionary else {}
 	surveys = d.get("surveys", {}) if d.get("surveys") is Dictionary else {}
 	slain_kinds = d.get("slain", {}) if d.get("slain") is Dictionary else {}
+	lore = clean_lore(d.get("lore"))   # (older saves: none)
 	rewards_had = d.get("completed", {}) if d.get("completed") is Dictionary else {}
 	_paid_known = d.get("paid") is Dictionary
 	steps_paid = d.get("paid", {}) if _paid_known else {}
@@ -13586,7 +13675,7 @@ func _track_band(at: Vector3, made: Array) -> void:
 	# Whether each one leaves the world put down (no health left) or only faded away far from everyone
 	for f in foes:
 		f.tree_exiting.connect(func():
-			if f.hp <= 0.0:
+			if f.hp <= 0.0 or f.has_meta("beaten"):
 				b.slain = int(b.slain) + 1)
 
 

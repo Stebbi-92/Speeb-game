@@ -686,6 +686,16 @@ Stefan approved these rules on 26 December. The numbers are starting points to t
 - **The dead fall as weight falls:** every slain body goes limp and drops by its own joints, and lies before it is gone. Struck in the brain, it does so at once, with no last blow. The great ones keep their own falls.
 - **Blood stains what it lands on:** ground, walls and things, from where a round goes in and where it comes out. Tar and bile lie in the ground too, never on top of it as a plate.
 
+### Under fire: people and their wounded
+
+Asked for by Stefan on 28 December; the numbers are to be tuned in play. For the living people among the foes, never for forms, and never in a raid.
+
+- **People feel all of it.** Lost blood, failing breath or a ruined arm or leg makes the Unlit and the Hearthless fall back, keep to cover or run, as a torn body does. Forms do not care.
+- **The order is that of real care under fire:** fight back first, then get to cover, then treat yourself. The one thing done under fire is a strap round an arm or a leg that is bleeding out. All else waits for a lull.
+- **A friend comes only in a break in the fighting.** One of the band, never two, runs out, drags the fallen man to cover by his collar and binds him there. Shot at, he lets go and fights. Nobody goes out to one who is past help.
+- **One who has been bound is done with fighting,** and limps off. A band that has lost half its people may lose heart, and each of them may run for good.
+- **A downed Hearthless can be spared.** He asks for help. A pilgrim who treats him gets his thanks, such as they are, and what he carries. It is worth as much as slaying him.
+
 ### The pilgrim
 
 - **Five wounds:** a light bleed, a heavy bleed, a broken bone, a chest wound, a knock to the head. Light bleeds and knocks pass by themselves.
