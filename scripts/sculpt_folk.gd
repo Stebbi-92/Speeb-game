@@ -282,10 +282,11 @@ static func unlit(k: String) -> Dictionary:
 		B.append(["thigh" + L, "pelvis", hip])
 		B.append(["shin" + L, "thigh" + L, knee])
 		B.append(["foot" + L, "shin" + L, ankle])
-		cap.call("thigh" + L, hip / Vector3(W, 1, W), knee / Vector3(W, 1, W), .072, .056)
-		cap.call("shin" + L, knee / Vector3(W, 1, W), Vector3(s * .1, .3, .0), .054, .048)
-		cap.call("shin" + L, Vector3(s * .1, .33, .0), Vector3(s * .1, .1, -.015), .056, .05, 10)   # the boot
-		cap.call("shin" + L, Vector3(s * .1, .34, .005), Vector3(s * .1, .34, .005), .06, .06, 10)   # its turned-down top
+		cap.call("thigh" + L, hip / Vector3(W, 1, W), knee / Vector3(W, 1, W), .072, .05)
+		# The trouser leg, then the boot with its top just below; one join and no more, as every overlap of the pieces
+		# melts into a swelling, and a ball for the boot's top read as a second knee
+		cap.call("shin" + L, knee / Vector3(W, 1, W), Vector3(s * .1, .37, .006), .049, .047)
+		cap.call("shin" + L, Vector3(s * .1, .35, .004), Vector3(s * .1, .1, -.015), .051, .048, 10)   # the boot
 		cap.call("foot" + L, Vector3(s * .1, .07, -.03), Vector3(s * .1, .045, .12), .052, .042, 10)
 		cap.call("foot" + L, Vector3(s * .1, .015, -.05), Vector3(s * .1, .015, .15), .04, .038, 2, true)   # the sole
 		legs.append({"chain": ["thigh" + L, "shin" + L, "foot" + L], "home": Vector2(toe.x, toe.z - .03), "up": ankle - toe,
