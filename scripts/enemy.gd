@@ -3808,7 +3808,7 @@ func _seen_to_fall() -> void:
 	var near: LesserSpeeb = null
 	var nd := 22.0
 	for e in level.enemies:
-		if e is LesserSpeeb and is_instance_valid(e) and e != self and e.is_alive() and e.kind.begins_with("hl_") and not e.is_down() and e._speak_t < 6.0:
+		if is_instance_valid(e) and e is LesserSpeeb and e != self and e.is_alive() and e.kind.begins_with("hl_") and not e.is_down() and e._speak_t < 6.0:
 			var d: float = e.global_position.distance_to(global_position)
 			if d < nd:
 				nd = d
