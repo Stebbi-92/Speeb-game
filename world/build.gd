@@ -218,7 +218,7 @@ func _process(_delta: float) -> void:
 		return
 	ghost.global_position = _plan.pos
 	ghost.rotation.y = _plan.yaw
-	var ok: bool = _plan.ok and (moving >= 0 or w.stock_has_all(w.skills.cost(Items.PIECES[k].cost)))
+	var ok: bool = _plan.ok and (moving >= 0 or w.stock_has_all(piece_cost(k)))
 	for mi in ghost.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = _ok_m if ok else _bad_m
 
@@ -245,6 +245,19 @@ func _physics_process(delta: float) -> void:
 			_bell_work(pid, pc, me)
 		elif pc.kind == "tripwire":
 			_trip_work(pid, pc)
+		elif pc.kind == "sentry" and Net.authority():
+			sentry_work(pid, pc, 0.5)
+		elif pc.kind == "oil_trench" and Net.authority() and float(_trench_till.get(pid, 0.0)) > w.world_hours() * 3600.0:
+			# Lit: whatever stands in the ditch burns
+			var along := Vector3(cos(pc.yaw), 0, -sin(pc.yaw))
+			for e in w.enemies:
+				if not is_instance_valid(e) or not e.is_alive():
+					continue
+				var d: Vector3 = e.global_position - pc.pos
+				d.y = 0.0
+				if absf(d.dot(along)) < GRID * 0.5 + 0.4 and (d - along * d.dot(along)).length() < TRENCH_NEAR:
+					e.hurt(TRENCH_BITE * 0.5, Vector3.ZERO)
+					FirePool.ignite(e)
 		elif pc.kind == "chimney":
 			_chimney_work(pc)
 		elif pc.kind in ["barricade", "dome_barricade"] and Net.authority():
@@ -256,6 +269,144 @@ func _physics_process(delta: float) -> void:
 				d.y = 0.0
 				if absf(d.dot(along)) < GRID * 0.5 + 0.4 and (d - along * d.dot(along)).length() < 1.6:
 					e.hurt(BARRICADE_BITE * 0.5, Vector3.ZERO)
+
+
+# ------------------------------------------------------------------ the Clockwork Sentry and the Oil Trench (0.50)
+
+const SENTRY_MAX := 2          ## sentries a base takes
+const SENTRY_REACH := 30.0
+const SENTRY_CHESTS := 12.0    ## the chests it draws its rounds from
+const SENTRY_SHOT := 14.0      ## harm a shot: weak, it will not hold a raid alone
+const SENTRY_EVERY := 1.2      ## seconds between shots
+const TRENCH_SECS := 30.0
+const TRENCH_NEAR := 1.3       ## how near the ditch's line a foe burns
+const TRENCH_BITE := 18.0      ## harm a second while it burns
+const TRENCH_FILL := {"oil": 2}
+var _sentry_t := {}            ## (host) pid -> seconds to its next shot
+var _sentry_dry := {}          ## (host) pid -> told it has no rounds tonight
+var _trench_till := {}         ## pid -> when (world seconds) its burning ends
+
+
+## The base chests within reach of p.
+func chests_near(p: Vector3, reach: float) -> Array:
+	var out: Array = []
+	for pid in w.pieces:
+		var pc: Dictionary = w.pieces[pid]
+		if acts(pc.kind) == "chest" and w.containers.has("p%d" % pid) and Vector2(pc.pos.x - p.x, pc.pos.z - p.z).length() < reach:
+			out.append("p%d" % pid)
+	return out
+
+
+## (host) A sentry at night: the nearest foe within reach, a round from the chests about it, a shot.
+func sentry_work(pid: int, pc: Dictionary, dt: float) -> void:
+	_sentry_t[pid] = float(_sentry_t.get(pid, 0.0)) - dt
+	if not w.night:
+		_sentry_dry.erase(pid)
+		return
+	if float(_sentry_t[pid]) > 0.0:
+		return
+	var head: Vector3 = pc.pos + Vector3(0, 1.6, 0)
+	var best = null
+	var bd := SENTRY_REACH
+	for e in w.enemies:
+		if is_instance_valid(e) and e.is_alive():
+			var d: float = e.global_position.distance_to(head)
+			if d < bd:
+				bd = d
+				best = e
+	if best == null:
+		return
+	var cids := chests_near(pc.pos, SENTRY_CHESTS)
+	var have := 0
+	for cid in cids:
+		have += w._cont_count(cid, "rounds")
+	if have <= 0:
+		if not _sentry_dry.has(pid):
+			_sentry_dry[pid] = true
+			w.shared("_w_note", ["A Clockwork Sentry clicks on an empty chamber: it has no rounds in the chests by it."])
+		return
+	_sentry_t[pid] = SENTRY_EVERY
+	w._rq_spend(Net.me(), cids, "rounds", 1)
+	best.hurt(SENTRY_SHOT, (best.global_position - head).normalized())
+	w.shared("_w_sentry_shot", [pid, best.global_position])
+
+
+## Everyone's own: the sentry's head turns on its foe, a flash and a crack.
+func _w_sentry_shot(pid: int, to: Vector3) -> void:
+	if Net.dedicated or not w.pieces.has(pid):
+		return
+	var pc: Dictionary = w.pieces[pid]
+	if is_instance_valid(pc.node) and pc.node.has_meta("head"):
+		var head: Node3D = pc.node.get_meta("head")
+		var d: Vector3 = to - head.global_position
+		head.global_rotation.y = atan2(-d.x, -d.z)
+	if w.player and w.player.global_position.distance_to(pc.pos) < 160.0:
+		w.sfx("pistol9", -10, pc.pos)
+		w.burst(pc.pos + Vector3(0, 1.6, 0), Color(1.0, 0.8, 0.45))
+
+
+## The trench's state: "full", "burning" or "empty".
+func trench_state(pid: int) -> String:
+	if float(_trench_till.get(pid, 0.0)) > w.world_hours() * 3600.0:
+		return "burning"
+	return "full" if str(w.pieces[pid].get("crop", "")) == "oil" else "empty"
+
+
+## E at a trench: light it with a torch from the pack, or fill it again with oil.
+func trench_tend(pid: int) -> void:
+	if not w.pieces.has(pid):
+		return
+	match trench_state(pid):
+		"burning":
+			w.hud.notify("The trench is burning.")
+		"full":
+			if w.inv.count("torch") < 1:
+				w.hud.notify("Light it with a torch, a shot or a fire bottle.")
+				return
+			w.shared("_rq_trench", [pid, "light"])
+		"empty":
+			var cost: Dictionary = w.skills.cost(TRENCH_FILL)
+			if not w.stock_pay(cost):
+				w.hud.notify("Filling the trench takes %s." % Items.cost_text(cost))
+				w.sfx("deny", -10)
+				return
+			w.shared("_rq_trench", [pid, "fill"])
+
+
+## (host) A trench lit or filled.
+func _rq_trench(pid: int, what: String) -> void:
+	if not Net.authority() or not w.pieces.has(pid):
+		return
+	if what == "light" and trench_state(pid) == "full":
+		w.shared("_w_plant", [pid, "", w.world_hours()])
+		w.shared("_w_trench_lit", [pid, w.world_hours() * 3600.0 + TRENCH_SECS])
+	elif what == "fill" and trench_state(pid) == "empty":
+		w.shared("_w_plant", [pid, "oil", w.world_hours()])
+
+
+## Everyone: the ditch takes fire along its length.
+func _w_trench_lit(pid: int, till: float) -> void:
+	if not w.pieces.has(pid):
+		return
+	_trench_till[pid] = till
+	var pc: Dictionary = w.pieces[pid]
+	var along := Vector3(cos(pc.yaw), 0, -sin(pc.yaw))
+	for i in [-1, 1]:
+		var at: Vector3 = pc.pos + along * (GRID * 0.25 * i) + Vector3(0, 0.1, 0)
+		var fp := FirePool.make(w, at, GRID * 0.35, TRENCH_SECS, i < 0, i < 0)
+		if fp == null:
+			continue
+	if w.player and w.player.global_position.distance_to(pc.pos) < 150.0:
+		w.sfx("boom", -8, pc.pos, 1.4)
+
+
+## (host) Fire or a shot reaches a piece: an oil trench full of oil takes light.
+func fire_reached(at: Vector3, radius: float) -> void:
+	if not Net.authority():
+		return
+	for pid in w.pieces.keys():
+		if w.pieces[pid].kind == "oil_trench" and w.pieces[pid].pos.distance_to(at) < radius + GRID * 0.5 and trench_state(pid) == "full":
+			_rq_trench(pid, "light")
 
 
 ## A tripwire flare at night (each player's own: nothing need be sent): a foe at its wire, and the flare goes up.
@@ -706,7 +857,11 @@ func place() -> void:
 		w.hud.notify("The %s is not yet yours to build. %s." % [Items.PIECES[k].name, barred])
 		w.sfx("deny", -10)
 		return
-	var cost: Dictionary = w.skills.cost(Items.PIECES[k].cost)
+	if k == "sentry" and sentries_near(_plan.pos) >= SENTRY_MAX:
+		w.hud.notify("A base takes two Clockwork Sentries at most.")
+		w.sfx("deny", -10)
+		return
+	var cost: Dictionary = piece_cost(k)
 	# Quick Camp: once a night a campfire is laid for nothing
 	if acts(k) == "campfire" and w.skills.has_boon("quick_camp") and not w.quick_camp_spent:
 		cost = {}
@@ -932,7 +1087,7 @@ func _rq_build(by: int, k: String, p: Vector3, yaw: float, hm := 1.0, paid = nul
 	var key := key_of(k, p, yaw)
 	if _occupied(key, p.y) or key == "door:?" or not Items.PIECES.has(k) or not within_ask(by, p):
 		if Items.PIECES.has(k):
-			Net.call_peer(by, "_w_give", [_refund(Items.PIECES[k].cost, paid)])
+			Net.call_peer(by, "_w_give", [_refund(_dearest(k), paid)])
 		return
 	var pid: int = w.piece_next
 	w.piece_next += 1
@@ -941,6 +1096,38 @@ func _rq_build(by: int, k: String, p: Vector3, yaw: float, hm := 1.0, paid = nul
 		w.shared("_w_fuel", [pid, w.world_hours() + Wasteland.FUEL_START])
 	if acts(k) in ["chest", "postbox"]:
 		w.shared("_w_cont", ["p%d" % pid, Inventory.new(int(Items.PIECES[k].get("slots", 16))).to_data()])
+	if k == "oil_trench":
+		w.shared("_w_plant", [pid, "oil", w.world_hours()])   # built full
+
+
+## What a piece costs this pilgrim (0.50): their skills first, then three times over for a trade's piece (the
+## tinker's sentry, the cook's long table) in other hands, as a trade good is.
+func piece_cost(k: String) -> Dictionary:
+	var c: Dictionary = w.skills.cost(Items.PIECES[k].cost)
+	if not Items.PIECES[k].has("trade") or w.trades.is_(str(Items.PIECES[k].trade)):
+		return c
+	var out := {}
+	for it in c:
+		out[it] = int(c[it]) * WTrades.OPEN_MULT
+	return out
+
+
+## The most a piece can cost anyone (a trade's piece, three times over): what a refund is held to.
+func _dearest(k: String) -> Dictionary:
+	var c: Dictionary = (Items.PIECES[k].cost as Dictionary).duplicate()
+	if Items.PIECES[k].has("trade"):
+		for it in c:
+			c[it] = int(c[it]) * WTrades.OPEN_MULT
+	return c
+
+
+## How many Clockwork Sentries stand within a base's ground of p (a base takes two).
+func sentries_near(p: Vector3) -> int:
+	var n := 0
+	for pid in w.pieces:
+		if w.pieces[pid].kind == "sentry" and Vector2(w.pieces[pid].pos.x - p.x, w.pieces[pid].pos.z - p.z).length() < Wasteland.BASE_SAFE:
+			n += 1
+	return n
 
 
 ## What goes back for a build the host turned down: what was paid (a skill may have made it less), never more than it costs.
@@ -1149,6 +1336,10 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "ca
 			w.personal_interactable(body, "Read the ledger", func(): w.ui.open_ledger())
 		"cat_basket":
 			w.personal_interactable(body, "Send your cat to its basket", func(): w.cat_to_basket(pid))
+		"long_table":
+			w.personal_interactable(body, "Sit down at the long table", func(): w.long_table(pid))
+		"oil_trench":
+			w.personal_interactable(body, "Tend the oil trench", func(): trench_tend(pid))
 
 
 func _w_piece_hp(pid: int, hp: float) -> void:
@@ -1579,6 +1770,48 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 			_cyl(n, 0.55, 0.28, Vector3(0, 0.14, 0), m.thatch, is_ghost)
 			_cyl(n, 0.48, 0.05, Vector3(0, 0.24, 0), m.cloth, is_ghost)
 			_part(n, body, Vector3(1.1, 0.3, 1.1), Vector3(0, 0.15, 0), null, false)
+		"sentry":
+			# an iron post on a stone foot; a turning head of iron with a short barrel and a wound spring-drum
+			_part(n, body, Vector3(0.9, 0.3, 0.9), Vector3(0, 0.15, 0), m.stone, is_ghost)
+			_part(n, body, Vector3(0.16, 1.3, 0.16), Vector3(0, 0.9, 0), m.iron, is_ghost)
+			var head := Node3D.new()
+			head.position = Vector3(0, 1.6, 0)
+			n.add_child(head)
+			n.set_meta("head", head)
+			_part(head, null, Vector3(0.42, 0.3, 0.5), Vector3.ZERO, m.iron, is_ghost)
+			_part(head, null, Vector3(0.07, 0.07, 0.7), Vector3(0, 0.02, -0.55), m.rust, is_ghost)
+			_cyl(head, 0.16, 0.2, Vector3(0.28, 0.05, 0.05), m.rust, is_ghost)
+		"long_table":
+			# a long board on trestles, a bench either side; plates show when a meal is laid
+			_part(n, body, Vector3(3.4, 0.1, 1.0), Vector3(0, 0.82, 0), m.wood, is_ghost)
+			for x in [-1.4, 1.4]:
+				_part(n, null, Vector3(0.12, 0.78, 0.8), Vector3(x, 0.39, 0), m.darkwood, is_ghost)
+			for z in [-0.85, 0.85]:
+				_part(n, null, Vector3(3.2, 0.08, 0.35), Vector3(0, 0.45, z), m.wood, is_ghost)
+				for x in [-1.3, 1.3]:
+					_part(n, null, Vector3(0.08, 0.42, 0.3), Vector3(x, 0.21, z), m.darkwood, is_ghost)
+			if not is_ghost:
+				var laid := Node3D.new()
+				laid.visible = false
+				n.add_child(laid)
+				n.set_meta("crop", laid)
+				for i in 6:
+					_cyl(laid, 0.16, 0.03, Vector3(-1.2 + (i % 3) * 1.2, 0.885, -0.25 if i < 3 else 0.25), m.stone, false)
+				_cyl(laid, 0.28, 0.22, Vector3(0, 0.98, 0), m.iron, false)
+		"oil_trench":
+			# a stone-lined ditch a square long; a dark sheen of oil when it is full
+			for z in [-0.42, 0.42]:
+				_part(n, body if z < 0.0 else null, Vector3(GRID, 0.12, 0.18), Vector3(0, 0.06, z), m.stone, is_ghost)
+			_part(n, null, Vector3(GRID, 0.04, 0.7), Vector3(0, 0.01, 0), m.darkstone, is_ghost)
+			if not is_ghost:
+				var oil := Node3D.new()
+				n.add_child(oil)
+				n.set_meta("crop", oil)
+				var om := StandardMaterial3D.new()
+				om.albedo_color = Color(0.06, 0.05, 0.04)
+				om.metallic = 0.6
+				om.roughness = 0.08
+				_part(oil, null, Vector3(GRID - 0.1, 0.02, 0.62), Vector3(0, 0.05, 0), om, false)
 		"tripwire":
 			# two stakes a square apart, a wire between them, a flare tube on one
 			for x in [-GRID * 0.5, GRID * 0.5]:

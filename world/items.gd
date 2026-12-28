@@ -458,6 +458,9 @@ const PIECES := {
 	"portal": {"name": "Waystone", "group": "Camp", "cost": {"stone": 12, "scrap": 6, "oil": 2}, "hp": 600.0, "fires": 4, "text": "Name it. Two waystones of one name lead to each other."},
 	"trophy_hall": {"name": "Trophy Hall", "group": "Camp", "cost": {"stone": 16, "wood": 10, "scrap": 4, "cloth": 4}, "hp": 600.0, "text": "Hang up to three great ones' trophies, one of each. Each gives a third of its power to all at this base."},
 	"watch_fire": {"name": "Watch-fire", "group": "Camp", "cost": {"stone": 20, "bar_iron": 4, "oil": 4, "salt_crystal": 1}, "hp": 1200.0, "ward": 60.0, "text": "A village's own small beacon: oil burning in an iron bowl on a stone column. It is not one of the nine, but no foe rises within 60 paces of it and the night does not come into its ground, as in a town's watch. A village needs one."},
+	"sentry": {"name": "Clockwork Sentry", "group": "Defence", "cost": {"clockwork": 2, "bar_iron": 4, "scrap": 6}, "trade": "tinker", "hp": 260.0, "text": "A small wound-spring gun on an iron post. At night it fires at foes within 30 paces, on pistol rounds from the chests within 12 paces, and stops when they run out. It will not hold a raid alone, and a base takes two at most. A tinker builds it at the normal cost; anyone else pays three times over."},
+	"long_table": {"name": "Long Table", "group": "Home", "cost": {"wood": 12, "cloth": 2, "bar_iron": 1}, "trade": "cook", "hp": 220.0, "text": "A table for the whole fellowship. Lay one cooked meal on it and everyone who sits down to it gets that meal, until it is cleared four hours on. A cook builds it at the normal cost; anyone else pays three times over."},
+	"oil_trench": {"name": "Oil Trench", "group": "Defence", "cost": {"stone": 4, "oil": 2}, "hp": 150.0, "text": "A stone-lined ditch of lamp oil. Light it with a shot, a torch or a fire bottle and it burns for 30 seconds, burning whatever crosses. Filling it again takes 2 oil."},
 	"well": {"name": "Well", "group": "Camp", "cost": {"stone": 16, "wood": 4, "scrap": 2}, "hp": 700.0, "text": "A stone well with a windlass and a bucket. Drink from it to get your breath back. Makes a place snug."},
 	"smokehouse": {"name": "Smokehouse", "group": "Camp", "cost": {"wood": 10, "stone": 6, "cloth": 2}, "hp": 300.0, "text": "A small shed over a smouldering fire. Hang four raw meat here a day and they come down smoked: smoked meat keeps you fed half again as long as a roast. Its own roof keeps the rain off."},
 	"shrine": {"name": "Trophy Shrine", "group": "Camp", "cost": {"stone": 10, "bone": 4, "scrap": 2}, "hp": 400.0, "text": "Lay a great one's trophy here once. After that, kneel to take its power for a while."},
@@ -511,8 +514,8 @@ const PIECES := {
 	"iron_fence": {"name": "Iron Fence", "group": "Defence", "cost": {"bar_iron": 2, "stone": 2}, "hp": 500.0, "text": "Iron railings on a stone kerb, on a floor's edge. You can see and shoot through it."},
 }
 const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "post_box", "bench", "armoury", "anvil", "furnace", "planter", "rack", "coop", "featherbed", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall", "well", "smokehouse", "watch_fire",
-	"floor", "wall", "window", "doorway", "door", "roof", "stairs", "stonewall", "spikes", "palisade", "barricade", "watchtower", "tripwire",
-	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "keepsake_shelf", "banner", "ledger_board", "cat_basket", "lens_lamp", "dome_barricade", "far_hearth", "pelt_bed",
+	"floor", "wall", "window", "doorway", "door", "roof", "stairs", "stonewall", "spikes", "palisade", "barricade", "watchtower", "tripwire", "oil_trench", "sentry",
+	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "keepsake_shelf", "banner", "ledger_board", "cat_basket", "long_table", "lens_lamp", "dome_barricade", "far_hearth", "pelt_bed",
 	"slope", "gable", "half_wall", "railing", "pillar", "iron_fence", "gate",
 	"candles", "paw_stone", "lantern", "chimney", "bell", "gargoyle", "fountain", "awning"]
 const GROUPS := ["Camp", "Frame", "Home", "Fittings", "Defence"]

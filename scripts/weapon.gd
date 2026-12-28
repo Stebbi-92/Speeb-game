@@ -2646,6 +2646,8 @@ func _try_fire() -> void:
 				var mat := Calibres.mat_of(target)
 				var off := Calibres.glance(mat, dir, r.normal, v)
 				lvl.puff(r.position, r.normal)
+				if r.collider is Node and r.collider.has_meta("piece") and lvl.has_method("shot_piece"):
+					lvl.shot_piece(int(r.collider.get_meta("piece")), r.position)
 				if Game.sim_shots:
 					lvl.sim_hit(mat, gun(), v, r.position)
 					if off != Vector3.ZERO:
@@ -5879,6 +5881,8 @@ class Thrown extends RigidBody3D:
 	## looks like is FirePool's: on the ground out to the radius, so the harm is plain to see.
 	static func burn(lvl: Node, at: Vector3, radius: float, dps: float, secs: float, real: bool, quiet := false) -> void:
 		at = FirePool.settle(lvl, at)
+		if real and lvl.get("builder") != null and lvl.builder.has_method("fire_reached"):
+			lvl.builder.fire_reached(at, radius)   # an oil trench takes light
 		if not quiet:
 			lvl.sfx("boom", -8, at, 1.4)
 		var fp := FirePool.make(lvl, at, radius, secs, not quiet, not quiet)
