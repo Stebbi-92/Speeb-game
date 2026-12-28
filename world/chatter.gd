@@ -81,6 +81,28 @@ static func lines_now(voice: Dictionary, clock: float, also: Array = []) -> Arra
 	return out
 
 
+## What else the folk may talk of now, for the crowd lines kept for it (Voices and barks, sections 4, 9, 10 and 11):
+## the weather (WResidents.moods gives rain, ash, snow and storm; a fair sky is "clear"), the season, how dangerous
+## the land is where the town stands, and a festival. The lines of the moment are said first (see pick_line).
+static func conds(w) -> Array:
+	var out: Array = []
+	var wt = w.get("weather")
+	if wt != null:
+		if str(wt.kind) == "clear":
+			out.append("clear")
+		var sn: String = {"The Thaw": "thaw", "High Ember": "ember", "Ashfall": "ashfall", "Salt Frost": "frostseason"}.get(str(wt.season().name), "")
+		if sn != "":
+			out.append(sn)
+	var me = w.get("player")
+	if me != null and w.has_method("tier_at"):
+		var t: int = w.tier_at(me.global_position)
+		out.append("danger1" if t <= 1 else ("danger23" if t <= 3 else "danger45"))
+	var fs = w.get("festivals")
+	if fs != null and fs.active():
+		out.append("festival")
+	return out
+
+
 static func cries(voice: Dictionary) -> Array:
 	return (voice.get("lines", []) as Array).filter(func(l): return l[1] == "hawk").map(func(l): return l[0])
 
@@ -99,12 +121,26 @@ func _ready() -> void:
 	_rng.randomize()
 
 
+## The lines a voice keeps for one of these moments (no any-time or hour lines).
+static func lines_of(voice: Dictionary, moment: Array) -> Array:
+	return (voice.get("lines", []) as Array).filter(func(l): return l[1] != "" and moment.has(l[1])).map(func(l): return l[0])
+
+
 ## A line this person has not been heard saying lately in their town.
 func pick_line(f) -> String:
-	var pool: Array = lines_now(f.crowd, float(w.get("clock") if w.get("clock") != null else 12.0), WResidents.moods(w, f.town, false))
+	var moment: Array = WResidents.moods(w, f.town, false) + conds(w)
+	var pool: Array = lines_now(f.crowd, float(w.get("clock") if w.get("clock") != null else 12.0), moment)
 	if pool.is_empty():
 		return ""
 	var heard: Dictionary = _heard.get(f.town, {})
+	# The lines of the moment first (a festival, the weather, the season, the land's danger), while some are fresh;
+	# half the time, so the everyday talk still runs between them
+	var of_now: Array = lines_of(f.crowd, moment).filter(func(t): return not heard.has(t))
+	if not of_now.is_empty() and (moment.has("festival") or _rng.randf() < 0.5):
+		var ln: String = of_now[_rng.randi() % of_now.size()]
+		heard[ln] = true
+		_heard[f.town] = heard
+		return ln
 	var fresh: Array = pool.filter(func(t): return not heard.has(t))
 	if fresh.size() * 4 < pool.size():   # most heard: start again (but not with the same line twice running)
 		for t in pool:
