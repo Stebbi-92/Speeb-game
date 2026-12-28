@@ -49,6 +49,15 @@ var inside := 0.0          ## eases to 1 under a roof: the storm's haze thins in
 var _roof_t := 0.0
 var _hf: GPUParticlesCollisionHeightField3D
 var _wind_turn := 0.0
+## How wet the ground is (each land its own weather, Phase 2): it soaks up in the rain and dries after, fast where
+## the wind and sun reach (the plain's ash, the dunes' sand), slowly under the dead trees. The ground's shader takes
+## both and shows each land its own way: the ash turns dark and slick as mud, the sand drinks it and barely darkens,
+## the forest floor stays dark and wet longest, and while it does a low mist hangs between the trees.
+var wet := 0.0             ## the open ground's, 0 to 1
+var wet_slow := 0.0        ## the forest floor's
+const SOAK := 60.0         ## seconds of rain to soak the ground through
+const DRY := 240.0         ## seconds for the open ground to dry after
+const DRY_SLOW := 900.0    ## ...and the forest floor
 
 
 func setup(world) -> WWeather:
@@ -199,6 +208,7 @@ func _process(delta: float) -> void:
 		WFire.gust = wind_push(w.sea.wind_ang, w.sea.wind)
 	if Net.dedicated:
 		return
+	tick_wet(delta)
 	var at: Vector3 = w.player.global_position
 	for ps in [_rain, _ash]:
 		ps.global_position = at + Vector3(0, 12, 0)
@@ -208,6 +218,8 @@ func _process(delta: float) -> void:
 	var in_hall: bool = w.hall != null and w.hall.inside(at)
 	var under: bool = in_hall or (sheltered and inside > 0.5)
 	_rain.emitting = k > 0.3 and kind in ["rain", "gale"] and not under
+	# Over the Rust Dunes the rain falls thin, most of it gone before it lands (WLands)
+	_rain.amount_ratio = lerpf(1.0, 0.3, _dunes_k())
 	_ash.emitting = k > 0.3 and kind in ["ashstorm", "frost"] and not under
 	# Dimmed with the daylight, so flakes do not glare white in the dark
 	var lit: float = clampf(float(w.sun.light_energy) / 1.45, 0.12, 1.0) if w.get("sun") else 1.0
@@ -219,7 +231,7 @@ func _process(delta: float) -> void:
 	_ash.process_material.initial_velocity_min = 2.0 if kind == "ashstorm" else 1.0
 	var wa: float = w.sea.wind_ang if w.sea else 0.0
 	_ash.process_material.direction = Vector3(cos(wa) * 2.0, -1.0, sin(wa) * 2.0) if kind == "ashstorm" else Vector3(0.1, -1, 0)
-	_rain_snd.volume_db = move_toward(_rain_snd.volume_db, (-26.0 if sheltered else -14.0) if kind == "rain" and k > 0.2 and not in_hall else -60.0, delta * 15.0)
+	_rain_snd.volume_db = move_toward(_rain_snd.volume_db, (-26.0 if sheltered else -14.0 - 8.0 * _dunes_k()) if kind == "rain" and k > 0.2 and not in_hall else -60.0, delta * 15.0)
 	_storm_snd.volume_db = move_toward(_storm_snd.volume_db, (-18.0 if sheltered else -10.0) if kind in ["gale", "ashstorm"] and k > 0.2 and not in_hall else -60.0, delta * 15.0)
 	_roof_t -= delta
 	if _roof_t <= 0.0:
@@ -236,6 +248,9 @@ func _process(delta: float) -> void:
 ## Fog and colour laid over the time of day: called after the sun is set for the hour.
 func apply_env(env: Environment, night_k: float) -> void:
 	if k <= 0.0:
+		var ls = w.get("lands")
+		if ls != null and ls.land == "forest" and mist_k() > 0.0:
+			env.fog_density = maxf(env.fog_density, 0.012 * mist_k() * float(ls.forest_k) * (1.0 - 0.65 * inside))
 		return
 	var spec: Dictionary = KINDS[kind]
 	var kk := k * (1.0 - 0.65 * inside)
@@ -244,9 +259,39 @@ func apply_env(env: Environment, night_k: float) -> void:
 	if kind in ["ashstorm", "gale"] and lands != null and lands.land == "forest":
 		kk *= lerpf(1.0, 0.5, lands.forest_k)
 	env.fog_density = lerpf(env.fog_density, maxf(env.fog_density, float(spec.fog)), kk)
+	# After the rain the forest floor steams: a low mist while it is still wet (see tick_wet)
+	if lands != null and lands.land == "forest":
+		env.fog_density = maxf(env.fog_density, 0.012 * mist_k() * (1.0 - 0.65 * inside))
 	var tint := (Color(0.55, 0.33, 0.2) if sand() else Color(0.42, 0.36, 0.3)) if kind == "ashstorm" else (Color(0.62, 0.66, 0.7) if kind in ["frost", "rain", "gale"] else env.fog_light_color)
 	env.fog_light_color = env.fog_light_color.lerp(tint.lerp(Color(0.01, 0.01, 0.014), night_k), kk * 0.7)
 	env.ambient_light_energy *= lerpf(1.0, 0.7 if kind == "ashstorm" else 0.85, kk)
+
+
+## The ground soaks in the rain and dries after, and the ground's shader is told (see wet).
+func tick_wet(delta: float) -> void:
+	var raining := kind in ["rain", "gale"] and k > 0.3
+	if raining:
+		var up := delta / SOAK * k
+		wet = minf(1.0, wet + up)
+		wet_slow = minf(1.0, wet_slow + up)
+	else:
+		wet = maxf(0.0, wet - delta / DRY)
+		wet_slow = maxf(0.0, wet_slow - delta / DRY_SLOW)
+	var gm = w._m.get("ground") if w.get("_m") != null else null
+	if gm is ShaderMaterial:
+		gm.set_shader_parameter("wet", wet)
+		gm.set_shader_parameter("wet_slow", wet_slow)
+
+
+## How thick the forest's after-rain mist is: it rises as the rain stops and thins as the floor dries.
+func mist_k() -> float:
+	var raining := kind in ["rain", "gale"] and k > 0.3
+	return 0.0 if raining else smoothstep(0.05, 0.6, wet_slow)
+
+
+func _dunes_k() -> float:
+	var lands = w.get("lands")
+	return float(lands.dunes_k) if lands != null and lands.land == "dunes" else 0.0
 
 
 ## Whether the weather now asks something of one standing here.

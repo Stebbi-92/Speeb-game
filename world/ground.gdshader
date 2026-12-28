@@ -17,6 +17,8 @@ uniform float grain = 1.0;         // how strongly the grain shows (0 = the old 
 uniform float bump = 0.9;
 uniform float fade_near = 90.0;    // past here the close detail fades into the broad
 uniform float fade_far = 260.0;
+uniform float wet = 0.0;           // how wet the open ground is, after rain (WWeather.wet)
+uniform float wet_slow = 0.0;      // ...and the forest floor, which dries slowest
 
 varying vec4 wa;
 varying vec4 wb;
@@ -83,5 +85,11 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.0;
 	// Wet marsh and polished salt shine a little; the rest is dull
 	ROUGHNESS = clamp(0.97 - b.y * 0.25 - a.z * 0.12 - (g - 0.5) * 0.2, 0.55, 1.0);
+	// Rain, each land its own way: ash turns dark and slick as mud, sand drinks it and barely darkens, the
+	// forest floor stays wet longest; salt, basalt and bare rock darken and shine; the marsh is wet already
+	float wk = wet * (a.x + a.y * 0.35 + a.z * 0.6 + b.x + b.z) + wet_slow * a.w;
+	wk = clamp(wk, 0.0, 1.0);
+	ALBEDO *= mix(1.0, 0.45 + 0.35 * a.y, wk);
+	ROUGHNESS = mix(ROUGHNESS, 0.55 + 0.3 * a.y, wk);
 	SPECULAR = 0.35;
 }

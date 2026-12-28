@@ -25292,3 +25292,26 @@ func debug_cotton() -> void:
 	var twisted: bool = twist_cotton() and inv.count("cotton_plugs") == 1 and not twist_cotton() and inv.count("cotton_plugs") == 1
 	print("COTTON fresh=%s kept=%s old=%s new_not=%s carried_not=%s worn_not=%s twisted=%s" % [fresh, kept, old_given, new_not, carried_not, worn_not, twisted])
 	get_tree().quit()
+
+
+## Rain by land: the ground soaks in the rain and its shader is told; after, the open ground dries before the
+## forest floor, and the forest holds a mist while its floor is wet.
+func debug_landweather() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	weather.kind = "rain"
+	weather.k = 1.0
+	weather.tick_wet(weather.SOAK)
+	var gm: ShaderMaterial = _m.ground
+	var soaked: bool = weather.wet > 0.99 and float(gm.get_shader_parameter("wet")) > 0.99
+	var mist_in_rain := weather.mist_k()
+	weather.kind = "clear"
+	weather.k = 0.0
+	weather.tick_wet(weather.DRY)
+	var dried: bool = weather.wet < 0.01 and float(gm.get_shader_parameter("wet")) < 0.01
+	var slow: bool = weather.wet_slow > 0.5 and float(gm.get_shader_parameter("wet_slow")) > 0.5
+	var mist := weather.mist_k()
+	weather.tick_wet(weather.DRY_SLOW)
+	print("LANDWEATHER soaked=%s dried=%s slow=%s mist=%s no_mist_in_rain=%s mist_gone=%s" % [soaked, dried, slow,
+		mist > 0.5, mist_in_rain == 0.0, weather.mist_k() == 0.0])
+	get_tree().quit()
