@@ -20,8 +20,10 @@ const MID := 150.0        ## the crowd is drawn out to this
 const WAKE := 320.0       ## beyond this from the city's middle the whole crowd sleeps, unseen
 const MAX_NEAR := 36      ## at most this many full townspeople at once (the nearest)
 const ROLL := 190         ## the out-of-doors people of the drawn roll
-const PROMOTE_PER_FRAME := 2
+const PROMOTE_PER_FRAME := 1   ## (one: a whole townsperson is a few ms to make, and two in a frame showed as a stutter)
 const BAKE_PER_FRAME := 2
+const REPLAN_PER_FRAME := 8   ## at most this many look at their day in one frame (an hour's turn sent the whole
+                              ## roll to find their way at once); the rest a frame or two later
 
 ## The terraces' rows (WCity.ROWS, in order) as the bible names them, and the trades drawn in each, by weight
 ## (bible: The drawn roll, "Who lives in a house, by row").
@@ -309,6 +311,11 @@ func tick(delta: float) -> void:
 	var night := bool(w.get("night"))
 	near_n = 0
 	mid_n = 0
+	var pf := WPerf.on
+	var plans := 0
+	var us_plan := 0
+	var us_move := 0
+	var us_show := 0
 	var lost: WWounded.Raid = w.towns.hurt if w.get("towns") else null
 	if lost != null and lost.missing.is_empty():
 		lost = null
@@ -323,9 +330,13 @@ func tick(delta: float) -> void:
 		p.d = d
 		# Their day: looked at every two seconds or so (each at their own moment, so not all in one frame)
 		p.check = float(p.check) - delta
-		if float(p.check) <= 0.0 or p.state == "":
+		if (float(p.check) <= 0.0 and plans < REPLAN_PER_FRAME) or p.state == "":
 			p.check = 2.0
+			plans += 1
+			var tr := Time.get_ticks_usec() if pf else 0
 			_replan(p, now, h, kind)
+			if pf:
+				us_plan += Time.get_ticks_usec() - tr
 		var node = p.node
 		if node != null and not is_instance_valid(node):
 			p.node = null
@@ -342,16 +353,32 @@ func tick(delta: float) -> void:
 				(p.mi as Node3D).visible = false
 			continue
 		# Far off the middle ones move only every other frame
+		var tm := Time.get_ticks_usec() if pf else 0
 		if d < 90.0 or (_frame + int(p.i)) % 2 == 0:
 			_move(p, now, night, delta)
+		if pf:
+			us_move += Time.get_ticks_usec() - tm
 		if d < NEAR and _promoted < PROMOTE_PER_FRAME and near_n < MAX_NEAR:
+			var tp := Time.get_ticks_usec()
 			_promote(p)
+			if pf:
+				WPerf.took_over("crowd.promote", tp, 4.0)
 			if p.node != null:
 				near_n += 1
 				continue
+		tm = Time.get_ticks_usec() if pf else 0
 		_show(p, d < MID)
+		if pf:
+			us_show += Time.get_ticks_usec() - tm
+	var ta := Time.get_ticks_usec() if pf else 0
 	if _frame % 2 == 0:
 		_apart()
+	if pf:
+		# (the crowd's frame in its parts, for the bench)
+		WPerf.add("crowd.plan", us_plan)
+		WPerf.add("crowd.move", us_move)
+		WPerf.add("crowd.show", us_show)
+		WPerf.add("crowd.apart", Time.get_ticks_usec() - ta)
 	cost_us = Time.get_ticks_usec() - t0
 	if WPerf.on:
 		WPerf.took_over("crowd", t0, 99.0)
@@ -649,6 +676,9 @@ func _show(p: Dictionary, seen: bool) -> void:
 ## Every other frame, by cells of a metre, so it costs a few lookups a person.
 const APART := 0.62
 
+var _folk_by: Array = []   ## (_apart) the townsfolk about the city, looked out again once a second
+var _folk_by_at := 0
+
 func _apart() -> void:
 	var cells := {}
 	var shown: Array = []
@@ -661,8 +691,19 @@ func _apart() -> void:
 			cells[key] = []
 		cells[key].append([p, at])
 		shown.append(p)
-	# and the townspeople drawn near (the crowd's, the written residents, the folk), who stand where they stand
-	for f in get_tree().get_nodes_in_group("townsfolk"):
+	# and the townspeople drawn near (the crowd's, the written residents, the folk), who stand where they stand:
+	# those about the city looked out of every town's folk once a second, not every other frame (the whole
+	# world's townsfolk were gone through each time, the costliest part of the crowd's frame)
+	if _frame >= _folk_by_at:
+		_folk_by_at = _frame + 60
+		_folk_by.clear()
+		for f in get_tree().get_nodes_in_group("townsfolk"):
+			var fp0: Vector3 = (f as Node3D).global_position
+			if absf(fp0.x - c.x) < MID + 30.0 and absf(fp0.z - c.z) < MID + 30.0:
+				_folk_by.append(f)
+	for f in _folk_by:
+		if not is_instance_valid(f):
+			continue
 		var fp: Vector3 = (f as Node3D).global_position
 		if (f as Node3D).visible and absf(fp.x - c.x) < MID and absf(fp.z - c.z) < MID:
 			var key := Vector2i(floori(fp.x), floori(fp.z))
