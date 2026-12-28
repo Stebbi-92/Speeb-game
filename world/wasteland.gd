@@ -31,6 +31,7 @@ var growth: WGrowth   ## what grows low on each land, laid about the pilgrim (fe
 var boat_next := 1
 var inv := _pack()
 var cat: WCat = null      ## this survivor's own riding cat, once one is tamed
+var ledger := {"day": -1, "lines": []}   ## the last dawn's tally, for the Ledger Board (0.50)
 var _cat_saved := {}      ## the cat as saved, until the world is ready to place it
 var horse: WHorse = null  ## this pilgrim's Lamp-Horse, once its frame is set down (0.45)
 var _horse_saved := {}    ## the Lamp-Horse as saved, until the world is ready to place it
@@ -5282,7 +5283,7 @@ func comfort(at: Vector3) -> int:
 		c += 1
 	if builder.near_kind(at, "lamp", 10.0) or builder.near_kind(at, "torch", 10.0):
 		c += 1
-	for k in ["table", "chair", "rug"]:
+	for k in ["table", "chair", "rug", "well"]:
 		if builder.near_kind(at, k, 8.0):
 			c += 1
 			break
@@ -5756,13 +5757,20 @@ func crop_left(pid: int) -> float:
 	var pc: Dictionary = pieces.get(pid, {})
 	if pc.is_empty() or pc.get("crop", "") == "":
 		return -1.0
-	return maxf(0.0, float(Items.info(pc.crop).hours) - (world_hours() - float(pc.sown)))
+	return maxf(0.0, float(Items.info(pc.crop).get("hours", SMOKE_HOURS)) - (world_hours() - float(pc.sown)))
 
 
 func _rq_plant(by: int, pid: int, seed: String) -> void:
 	if not Net.authority():
 		return
 	var rack: bool = pieces.has(pid) and pieces[pid].kind == "rack"
+	var smoke: bool = pieces.has(pid) and pieces[pid].kind == "smokehouse"
+	if smoke:
+		if pieces[pid].crop != "" or not Items.info(seed).has("smokes"):
+			Net.call_peer(by, "_w_give", [[[seed, RACK_N]]])
+			return
+		shared("_w_plant", [pid, seed, world_hours()])
+		return
 	if not pieces.has(pid) or not pieces[pid].kind in ["planter", "rack"] or pieces[pid].crop != "" or rack != Items.info(seed).has("cures"):
 		if seed.begins_with("blend:"):
 			var two := seed.substr(6).split("+")
@@ -5777,6 +5785,10 @@ func _rq_harvest(by: int, pid: int) -> void:
 	if not Net.authority() or not pieces.has(pid) or pieces[pid].crop == "" or crop_left(pid) > 0.0:
 		return
 	var info: Dictionary = Items.info(pieces[pid].crop)
+	if pieces[pid].kind == "smokehouse":
+		shared("_w_plant", [pid, "", 0.0])
+		Net.call_peer(by, "_w_give", [[[str(info.get("smokes", "smoked_meat")), RACK_N]]])
+		return
 	if pieces[pid].kind == "rack":
 		var hung: String = pieces[pid].crop
 		shared("_w_plant", [pid, "", 0.0])
@@ -5803,6 +5815,30 @@ func _w_plant(pid: int, seed: String, sown: float) -> void:
 	if is_instance_valid(ui):
 		ui.planter_changed(pid)
 	autosave_soon(10.0)
+
+
+## Meat hung in a smokehouse: red when fresh, dark brown as it smokes.
+func _smoke_look(pid: int) -> void:
+	var pc: Dictionary = pieces[pid]
+	var crop: Node3D = pc.node.get_meta("crop")
+	var want := -1.0 if pc.crop == "" else clampf(1.0 - crop_left(pid) / SMOKE_HOURS, 0.0, 1.0)
+	if crop.has_meta("smoked") and absf(float(crop.get_meta("smoked")) - want) < 0.05:
+		return
+	crop.set_meta("smoked", want)
+	for c in crop.get_children():
+		c.queue_free()
+	if want < 0.0:
+		return
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.62, 0.24, 0.22).lerp(Color(0.3, 0.16, 0.1), want)
+	for i in RACK_N:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.22, 0.4 - want * 0.06, 0.12)
+		mi.mesh = bm
+		mi.material_override = mat
+		mi.position = Vector3(-0.6 + i * 0.4, 1.72, 0.0)
+		crop.add_child(mi)
 
 
 ## Leaves hung on a curing rack: green-brown when fresh, darker as they cure.
@@ -5907,12 +5943,16 @@ func _w_flock(pid: int, f: Dictionary) -> void:
 
 
 ## Draws the crop in a planter at its present growth.
-const RACK_N := 4   ## leaves hung on a curing rack at once
+const RACK_N := 4   ## leaves hung on a curing rack at once (and pieces of meat in a smokehouse)
+const SMOKE_HOURS := 24.0   ## a day in the smokehouse
 
 func _crop_look(pid: int) -> void:
 	var pc: Dictionary = pieces[pid]
 	if pc.kind == "rack" and pc.node.has_meta("crop"):
 		_rack_look(pid)
+		return
+	if pc.kind == "smokehouse" and pc.node.has_meta("crop"):
+		_smoke_look(pid)
 		return
 	if pc.kind != "planter" or not pc.node.has_meta("crop"):
 		return
@@ -8696,7 +8736,7 @@ func _physics_ticks(delta: float) -> void:
 				flock.tick()
 				_dusk_scavenger()
 			for pid in pieces:
-				if pieces[pid].kind in ["planter", "rack"] and pieces[pid].crop != "":
+				if pieces[pid].kind in ["planter", "rack", "smokehouse"] and pieces[pid].crop != "":
 					_crop_look(pid)
 				elif pieces[pid].kind in FIRE_KINDS:
 					_fire_look(pid)
@@ -9356,6 +9396,36 @@ func _w_settler_favour(id: int, what: String) -> void:
 	else:
 		hud.notify("%s: \"%s\" A fitting and %d coin are in the chest." % [s.name, str(WQuests.FAVOURS[s.job].thanks), int(WSettlers.FAVOUR_PAY[1][1])])
 		WPlaylog.note("A settler's favour done: the %s" % WSettlers.JOBS[s.job].name)
+
+
+## The host's tally of a dawn at the fires: everyone keeps it for their Ledger Board.
+func _w_ledger(d: int, lines: Array) -> void:
+	ledger = {"day": d, "lines": lines.filter(func(l): return l is String)}
+	if is_instance_valid(ui):
+		ui.ledger_changed()
+
+
+## The well: a long drink, and your breath back.
+func drink_well() -> void:
+	if player == null:
+		return
+	player.stamina = player.stamina_max
+	sfx("drink", -6)
+	hud.notify("Cold water from deep down. Your breath comes back.")
+
+
+## The cat basket: your cat goes and lies in it, and mends there (WCat._process).
+func cat_to_basket(pid: int) -> void:
+	if cat == null or not is_instance_valid(cat) or not pieces.has(pid):
+		hud.notify("You have no cat to send to it yet.")
+		return
+	if cat.ridden:
+		hud.notify("Get down first.")
+		return
+	cat.global_position = pieces[pid].pos + Vector3(0, 0.1, 0)
+	cat._call = false   # (it stays where it is put, as a cat does)
+	hud.notify("%s curls up in the basket." % cat.cat_name)
+	autosave_soon(2.0)
 
 
 func _w_settler_paid(id: int, pay: String, n: int, next: Array) -> void:
@@ -11691,7 +11761,7 @@ func world_data() -> Dictionary:
 	for sid in satchels:
 		sat[sid] = [satchels[sid].pos, satchels[sid].grave, str(satchels[sid].get("owner", "")), int(satchels[sid].get("day", day)), bool(satchels[sid].get("keep", false))]
 	return {
-		"v": SAVE_FORMAT, "made_by": game_version(), "gen": world_gen, "uid": world_uid, "seed": world_seed, "day": day, "clock": clock, "nights": nights, "night": night, "lit": lit, "flags": flags, "rep": rep, "safety": town_roads.safety, "deeds": town_roads.deeds,
+		"v": SAVE_FORMAT, "made_by": game_version(), "gen": world_gen, "uid": world_uid, "seed": world_seed, "day": day, "clock": clock, "ledger": ledger, "nights": nights, "night": night, "lit": lit, "flags": flags, "rep": rep, "safety": town_roads.safety, "deeds": town_roads.deeds,
 		"pleas": town_roads.pleas, "plea_day": town_roads.plea_day,
 		"mined": mined, "fell": woodcut.to_data(), "pieces": pcs, "piece_next": piece_next, "containers": containers, "crates": crate_days, "settlers": settlers.to_data(),
 		"satchels": sat, "satchel_next": satchel_next, "quests": quests.to_data(), "tracked": quests.tracked,
@@ -11760,6 +11830,8 @@ func apply_world(d: Dictionary) -> void:
 	piece_next = int(d.get("piece_next", 1))
 	containers = d.get("containers", {})
 	settlers.from_data(d.get("settlers", []))
+	if d.get("ledger") is Dictionary and d.ledger.get("lines") is Array:
+		ledger = {"day": int(d.ledger.get("day", -1)), "lines": (d.ledger.lines as Array).filter(func(l): return l is String)}
 	births.from_data(d.get("births", {}))   # (older worlds have none: no child yet)
 	wanted.from_data(d.get("wanted", {}))   # (older worlds have none: the towns post when they may)
 	festivals.from_data(d.get("festivals", {}))   # (older worlds have none: the next season's turn names one)

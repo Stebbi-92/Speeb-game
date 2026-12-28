@@ -58,6 +58,9 @@ var _head: Emoji3D
 var _bard: Node3D
 var _label: Label3D
 var _rest := 0.0           ## hurt out, it sulks a while before it can be ridden again
+var at_basket := false     ## lying at a Cat Basket (0.50): it mends, and its breath and its sulk pass twice as fast
+var _basket_t := 0.0
+const BASKET_MEND := 2.0   ## health a second at its basket
 var _shy := 0.0
 var _sprint_t := 0.0       ## time since the last sprint step; breath only returns once it runs out
 
@@ -286,8 +289,17 @@ func _process(delta: float) -> void:
 			_refresh()   # grown: saddled, and it will carry you
 		_was_young = young()
 	_shy = maxf(0.0, _shy - delta)
+	_basket_t -= delta
+	if _basket_t <= 0.0:
+		_basket_t = 1.0
+		at_basket = not wild and not ridden and not puppet and w != null and w.builder != null \
+				and w.builder.near_kind(global_position, "cat_basket", WBuilder.BASKET_NEAR)
+	if at_basket:
+		hp = minf(HP_MAX, hp + delta * BASKET_MEND)
+		if _sprint_t <= 0.0:
+			breath = minf(BREATH_MAX, breath + delta * 14.0)   # (twice: the usual comes below)
 	if _rest > 0.0:
-		_rest = maxf(0.0, _rest - delta)
+		_rest = maxf(0.0, _rest - delta * (2.0 if at_basket else 1.0))
 		if not puppet and not wild and _label:
 			_label.text = "%s (hurt: rests %ds, or feed it meat)" % [cat_name, ceili(_rest)]
 			if _rest <= 0.0:

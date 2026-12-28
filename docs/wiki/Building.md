@@ -16,10 +16,10 @@ New to a camp, planters, coops or waystones? A tale walks you through each, step
 
 | Opens with | Pieces |
 |---|---|
-| The start | Campfire, Torch, Bedroll, Storage Chest, Workbench, Floor, Timber Wall, Doorway, Door, Roof, Spike Barricade, Pitched Roof, Gable End, Low Wall |
-| Light the first fire | Cooking Station, Canvas Tent, Barrel, Window Wall, Stairs, Stone Wall, Table, Chair, Rug, Railing, Post, Candle Stand, Pawprint Stone, Yard Gate |
-| Light the second fire | Bed, Shelf, Oil Lamp, Standing Lamp, Iron Stove, Palisade, Iron Brazier, Strongbox, Watchtower, Iron Fence |
-| Light the third fire | Planter Box, Curing Rack, Coop, Feather Bedroll, Anvil, Fellowship Banner, Iron-bound Barricade, Keepsake Shelf, Fountain |
+| The start | Campfire, Torch, Bedroll, Storage Chest, Workbench, Floor, Timber Wall, Doorway, Door, Roof, Spike Barricade, Pitched Roof, Gable End, Low Wall, Ledger Board |
+| Light the first fire | Cooking Station, Canvas Tent, Barrel, Window Wall, Stairs, Stone Wall, Table, Chair, Rug, Railing, Post, Candle Stand, Pawprint Stone, Yard Gate, Cat Basket, Tripwire Flare |
+| Light the second fire | Bed, Shelf, Oil Lamp, Standing Lamp, Iron Stove, Palisade, Iron Brazier, Strongbox, Watchtower, Iron Fence, Well |
+| Light the third fire | Planter Box, Curing Rack, Coop, Feather Bedroll, Anvil, Fellowship Banner, Iron-bound Barricade, Keepsake Shelf, Fountain, Smokehouse |
 | Light the fourth fire | Waystone, Tar Lamp-post |
 | Fell a great one | Trophy Shrine |
 | Fell 3 great ones | Trophy Hall |
@@ -101,6 +101,8 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Lens Lamp** | 2 Lens Glass, 1 Dome Steel, 4 Stone | 500 | Stored light behind a Quietglass lens. While it stands, no enemies spawn within 35 paces. It never wants wood or oil. Seventh fire. |
 | **Trophy Shrine** | 10 Stone, 4 Bone, 2 Scrap Iron | 400 | Lay a great one's trophy here once. After that, kneel to take its power for a while. |
 | **Trophy Hall** | 16 Stone, 10 Deadwood, 4 Scrap Iron, 4 Cloth | 600 | Hang up to three trophies, one of each. Each gives a third of its power to all within 60 paces. The shrine's power and the hall's never add up: the stronger one counts. |
+| **Well** | 16 Stone, 4 Deadwood, 2 Scrap Iron | 700 | A stone well with a windlass and a bucket. Drink from it to get your breath back. Makes a place snug. Second fire. |
+| **Smokehouse** | 10 Deadwood, 6 Stone, 2 Cloth | 300 | Hang 4 raw meat a day and they come down as smoked meat, which keeps you fed half again as long as a roast. Its own roof keeps the rain off. Third fire. |
 
 ## Frame
 
@@ -134,6 +136,8 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Keepsake Shelf** | 10 Deadwood, 4 Stone, 2 Cloth | 260 | Lay your named finds here, where the fellowship can see them: the Round's, each far land's, the Bell-Wound's. Every shelf shows every find laid. A whole set laid out pays once, to all. |
 | **Fellowship Banner** | 6 Cloth, 4 Deadwood, 1 Red Iron | 120 | Wanderers see it from far off: at dawn a settler is likelier to come to a fire within 40 paces. Makes a place snug. |
 | **Long-Hearth** | 16 Stone, 3 Ice Iron, 1 Steppe Horn, 6 Deadwood | 900 | A Frostmark long-fire that never goes out. Cook at it; no forms rise within 30 paces; a base with one is snugger by two. Eighth fire. |
+| **Ledger Board** | 4 Deadwood, 2 Cloth | 120 | The last dawn's tally at your fires: what settlers brought, what they were paid, what was mended, and what they still want. |
+| **Cat Basket** | 4 Deadwood, 3 Cloth, 1 Hide | 100 | Send your cat to it: at its basket a cat mends from its hurts, gets its breath back twice as fast, and is over a fall in half the time. First fire. |
 | **Pelt Bed** | 6 Deadwood, 2 White Pelt, 1 Steppe Wolf Pelt, 1 Steppe Horn | 220 | Sleep here; you wake here if you fall, and rested twenty minutes longer. Eighth fire. |
 
 ## Fittings
@@ -157,6 +161,7 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Palisade** | 12 Deadwood | 650 | Sharpened logs on a floor's edge. Tougher than a wall. |
 | **Iron-bound Barricade** | 8 Deadwood, 3 Red Iron, 2 Scrap Iron | 1100 | Stakes bound in red iron, on a floor's edge. Tougher than a palisade, and it cuts what presses on it. |
 | **Watchtower** | 20 Deadwood, 6 Stone, 2 Scrap Iron | 700 | A lookout on stilts. Foes within 60 paces of it show through walls to anyone near its foot. |
+| **Tripwire Flare** | 2 Scrap Iron, 1 Lamp Oil, 2 Deadwood | 60 | A wire between two stakes. At night a foe that crosses it sends up a flare that lights the ground and shows every foe within 40 paces for 20 seconds. Set again a minute later. First fire. |
 | **Yard Gate** | 5 Deadwood, 1 Scrap Iron | 260 | A braced timber gate on a floor's or the ground's edge, for a way through a yard's palisade or fence. It opens and shuts like a door. |
 | **Iron Fence** | 4 Scrap Iron, 2 Stone | 500 | Iron railings on a stone kerb, on a floor's edge. You can see and shoot through it. |
 | **Dome-steel Barricade** | 3 Dome Steel, 6 Scrap Iron, 4 Stone | 2000 | Curved dome plate on a floor's edge. Nearly twice an iron-bound barricade, and it cuts what presses on it. Seventh fire. |

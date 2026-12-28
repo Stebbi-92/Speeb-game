@@ -7983,6 +7983,92 @@ func debug_stow() -> void:
 	get_tree().quit()
 
 
+## The base pieces of 0.50: each opens on its rung and stands as a model; the well gives breath back and makes a place
+## snug; the smokehouse smokes four raw meat in a day; a tripwire at night shows the foe that crosses it; the
+## Ledger Board shows the dawn's tally; a cat at its basket mends.
+func debug_basepack() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var rungs := [WBuildTiers.rung_of("ledger_board"), WBuildTiers.rung_of("cat_basket"), WBuildTiers.rung_of("tripwire"), WBuildTiers.rung_of("well"), WBuildTiers.rung_of("smokehouse")]
+	var c: Vector3 = player.global_position + Vector3(14, 0, 0)
+	var at := func(off: Vector3) -> Vector3: return gpos(Vector2(c.x + off.x, c.z + off.z))
+	builder._rq_build(1, "campfire", at.call(Vector3.ZERO), 0.0)
+	builder._rq_build(1, "well", at.call(Vector3(4, 0, 0)), 0.0)
+	builder._rq_build(1, "smokehouse", at.call(Vector3(-4, 0, 0)), 0.0)
+	builder._rq_build(1, "ledger_board", at.call(Vector3(0, 0, 4)), 0.0)
+	builder._rq_build(1, "cat_basket", at.call(Vector3(0, 0, -4)), 0.0)
+	builder._rq_build(1, "tripwire", at.call(Vector3(8, 0, 8)), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var ids := {}
+	for pid in pieces:
+		ids[pieces[pid].kind] = pid
+	var modelled := 0
+	for k in ["well", "smokehouse", "ledger_board", "cat_basket", "tripwire"]:
+		if ids.has(k) and is_instance_valid(pieces[ids[k]].node) and not pieces[ids[k]].node.find_children("*", "MeshInstance3D", true, false).is_empty():
+			modelled += 1
+	# The well: breath back
+	player.stamina = 1.0
+	drink_well()
+	var drank: bool = player.stamina >= player.stamina_max - 0.1
+	var snug_well: bool = builder.near_kind(pieces[ids.well].pos, "well", 1.0)
+	# The smokehouse: four raw meat, a day, four smoked
+	for i in inv.slots.size():
+		inv.take_slot(i)
+	_rq_plant(1, ids.smokehouse, "raw_meat")
+	await get_tree().create_timer(0.2).timeout
+	var hung: bool = pieces[ids.smokehouse].crop == "raw_meat" and crop_left(ids.smokehouse) > 20.0
+	pieces[ids.smokehouse].sown = world_hours() - 25.0
+	_rq_harvest(1, ids.smokehouse)
+	await get_tree().create_timer(0.2).timeout
+	var smoked: bool = inv.count("smoked_meat") == RACK_N and pieces[ids.smokehouse].crop == ""
+	var longer: bool = float(Items.info("smoked_meat").food) >= float(Items.info("roast").food) * 1.5
+	# A rack still takes no meat, and a smokehouse no leaf
+	_rq_plant(1, ids.smokehouse, "ash_leaf")
+	await get_tree().create_timer(0.2).timeout
+	var refused: bool = pieces[ids.smokehouse].crop == "" and inv.count("ash_leaf") == RACK_N
+	# The tripwire at night: a foe set on its wire is shown
+	clock = 23.0
+	night = true
+	var e = _spawn_near("rusher", player.global_position + Vector3(-80, 0, 0), 5.0, 15.0, true)
+	var shown := false
+	for k in 15:   # (held on the wire: it would run on otherwise)
+		if not is_instance_valid(e) or shown:
+			break
+		if k == 0:
+			e.seen_t = 0.0
+		e.global_position = pieces[ids.tripwire].pos + Vector3(0, 0.2, 0.3)
+		await get_tree().create_timer(0.1).timeout
+		shown = is_instance_valid(e) and float(e.seen_t) > 5.0
+	clock = 12.0
+	night = false
+	# The ledger: a dawn's tally from a woodcutter
+	settlers.list.append({"id": 77, "fire": ids.campfire, "job": "woodcutter", "name": "Brann", "seed": 1, "want": ["cloth", 4]})
+	builder._rq_build(1, "chest", at.call(Vector3(3, 0, 3)), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	settlers.host_dawn(0.0)
+	await get_tree().create_timer(0.3).timeout
+	var lines: Array = ledger.get("lines", [])
+	var tallied: bool = lines.any(func(l): return "Brann the woodcutter left 8" in str(l)) and lines.any(func(l): return "still wants 4 cloth" in str(l))
+	ui.open_ledger()
+	await get_tree().create_timer(0.3).timeout
+	var board: bool = ui._panel_name == "ledger"
+	ui.close_all()
+	var d := world_data()
+	var saved: bool = d.ledger.lines.size() == lines.size()
+	# The cat at its basket mends
+	if cat == null:
+		cat = WCat.new().setup(self, WCat.FACES[0], false)
+		add_child(cat)
+	cat.hp = 60.0
+	cat_to_basket(ids.cat_basket)
+	await get_tree().create_timer(3.0).timeout
+	var mends: bool = cat.at_basket and cat.hp > 62.0
+	print("BASEPACK rungs=%s modelled=%d/5 drank=%s snug_well=%s hung=%s smoked=%s longer=%s refused=%s shown=%s tallied=%s board=%s saved=%s mends=%s" % [
+		rungs, modelled, drank, snug_well, hung, smoked, longer, refused, shown, tallied, board, saved, mends])
+	get_tree().quit()
+
+
 ## Testing aid: the camp pieces stand as real models, and the new ones do their work (tent rests, barrel
 ## keeps, anvil works).
 func debug_campkit() -> void:
