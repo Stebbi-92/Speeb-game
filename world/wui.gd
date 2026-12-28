@@ -1124,7 +1124,7 @@ func set_build_bar(k: String, sel: int) -> void:
 	if WBuildStyles.takes(k):
 		look = "    [%s] the look: %s" % [Game.key_text("swap_gun"), WBuildStyles.name_of(w.builder.style_for(k))]
 	_build_title.text = "%s" % pc.name if not WBuildStyles.takes(k) or w.builder.style_for(k) == "camp" else "%s, %s" % [pc.name, WBuildStyles.name_of(w.builder.style_for(k))]
-	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a wall or floor: build it up to stone, then iron    [%s] move a piece%s[/color][/center]" % [cost_bb(w.skills.cost(pc.cost)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), Game.key_text("grenade"), look]
+	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a hurt piece: mend it; on a wall or floor: build it up    [%s] move a piece%s[/color][/center]" % [cost_bb(w.skills.cost(pc.cost)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), Game.key_text("grenade"), look]
 
 
 # ------------------------------------------------------------------ the pack, and making things
@@ -3523,6 +3523,7 @@ func _draw_container() -> void:
 	right.add_child(_slot_grid(w.inv, func(i, r): _put(i, r), 6, -1, [], 80, 0, w.inv.slots.size()))
 	if cpid >= 0:
 		right.add_child(_action("Store what's already here", func(): _store_matching(), "Adds to stacks in the chest"))
+		right.add_child(_action("Stow all materials", func(): w.stow_materials(_cont_id), "Here, then the base's other chests"))
 	hb.add_child(right)
 	_body.add_child(hb)
 
@@ -6587,6 +6588,20 @@ func set_upgrade_tip(k: String, t: int) -> void:
 	_up_sig = bb
 	_up_tip.text = "[center]%s[/center]" % bb if bb != "" else ""
 	_up_tip.visible = bb != ""
+
+
+## The tip under the crosshair when [E] on the aimed piece would mend it (0.50).
+func set_mend_tip(k: String, hp: float, most: float, cost: Dictionary) -> void:
+	if _up_tip == null:
+		return
+	var bb := "[color=#dccca8]%s, hurt:[/color]  strength %d of %d\nCosts  %s      [color=#9e988c][%s] mend it[/color]%s" % [
+		Items.PIECES[k].name, roundi(hp), roundi(most), cost_bb(cost), Game.key_text("interact"),
+		"" if w.inv.count("mallet") > 0 else "\n[color=#9e988c]A Mallet in the pack mends for half.[/color]"]
+	if bb == _up_sig:
+		return
+	_up_sig = bb
+	_up_tip.text = "[center]%s[/center]" % bb
+	_up_tip.visible = true
 
 
 ## The tip under the crosshair when [E] on the aimed piece would give it the look chosen.

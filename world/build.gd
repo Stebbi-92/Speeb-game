@@ -43,6 +43,10 @@ const CHIMNEY_FIRE := 10.0
 const WATCH_REACH := 60.0
 const WATCH_NEAR := 40.0
 const BARRICADE_BITE := 30.0
+## Mending (0.50): mending a piece from nothing to whole costs this share of its makings (and of its step's, if
+## built up), in proportion to the harm; a Mallet in the pack halves it.
+const MEND_SHARE := 0.25
+const MALLET_CUT := 0.5
 
 
 static func acts(k: String) -> String:
@@ -180,7 +184,9 @@ func _process(_delta: float) -> void:
 		return
 	# Aimed at a wall or floor: what building it up gives and costs, under the crosshair
 	var ap := aimed()
-	if ap >= 0 and _restyles(ap):
+	if ap >= 0 and hurt(ap):
+		w.ui.set_mend_tip(w.pieces[ap].kind, w.pieces[ap].hp, max_hp(ap), w.skills.cost(mend_cost(ap)))
+	elif ap >= 0 and _restyles(ap):
 		w.ui.set_restyle_tip(w.pieces[ap].kind, style)
 	elif ap >= 0 and w.pieces[ap].kind in UPGRADES:
 		w.ui.set_upgrade_tip(w.pieces[ap].kind, int(w.pieces[ap].get("tier", 0)))
@@ -687,7 +693,9 @@ func upgrade() -> bool:
 	var pid := aimed()
 	if pid < 0:
 		return false
-	if _restyles(pid):
+	if hurt(pid):
+		mend_pid(pid)   # a hurt piece is mended first; built up or restyled once whole
+	elif _restyles(pid):
 		restyle_pid(pid, style)
 	else:
 		upgrade_pid(pid)
@@ -798,6 +806,7 @@ func _w_tier(pid: int, t: int, hp: float) -> void:
 	var pc: Dictionary = w.pieces[pid]
 	pc.tier = t
 	pc.hp = hp
+	pc.max = hp   # built up: whole, at its new strength
 	_rebuild(pid)
 
 
@@ -1022,7 +1031,7 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "ca
 	add_child(n)
 	n.global_position = p
 	n.rotation.y = yaw
-	w.pieces[pid] = {"kind": k, "pos": p, "yaw": yaw, "hp": hp, "node": n, "key": key_of(k, p, yaw), "open": false, "name": "", "crop": "", "sown": 0.0, "style": sty}
+	w.pieces[pid] = {"kind": k, "pos": p, "yaw": yaw, "hp": hp, "max": hp, "node": n, "key": key_of(k, p, yaw), "open": false, "name": "", "crop": "", "sown": 0.0, "style": sty}
 	w.piece_next = maxi(w.piece_next, pid + 1)
 	w.ground_changed()   # nothing grows or rises under it (see Wasteland.built_over)
 	if k == "floor" and not up:
@@ -1075,6 +1084,97 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "ca
 func _w_piece_hp(pid: int, hp: float) -> void:
 	if w.pieces.has(pid):
 		w.pieces[pid].hp = hp
+
+
+# ------------------------------------------------------------------ mending (0.50)
+
+## A piece's strength when whole. Kept with it since 0.50; a piece from an older save is reckoned from its kind
+## and its step (never less than it has now).
+func max_hp(pid: int) -> float:
+	var pc: Dictionary = w.pieces[pid]
+	return maxf(float(pc.get("max", -1.0)), float(pc.hp)) if float(pc.get("max", -1.0)) > 0.0 else whole_hp(pid)
+
+
+func whole_hp(pid: int) -> float:
+	var pc: Dictionary = w.pieces[pid]
+	var t := int(pc.get("tier", 0))
+	var mats: Array = WBuildTiers.MATERIALS
+	var mult := float(mats[clampi(t, 0, mats.size() - 1)].hp) if t > 0 else 1.0
+	return maxf(float(Items.PIECES.get(pc.kind, {}).get("hp", 1.0)) * mult, float(pc.hp))
+
+
+## Loading: a piece's whole strength as it was saved (an older save has none, so it is reckoned).
+func set_max(pid: int, m: float) -> void:
+	if w.pieces.has(pid):
+		w.pieces[pid].max = maxf(m, float(w.pieces[pid].hp)) if m > 0.0 else whole_hp(pid)
+
+
+## Whether a piece has taken harm worth mending (a scratch of under 1% is let be).
+func hurt(pid: int) -> bool:
+	if not w.pieces.has(pid) or not Items.PIECES.has(w.pieces[pid].kind) or (Items.PIECES[w.pieces[pid].kind].cost as Dictionary).is_empty():
+		return false   # (a post-crate is set down by a rider, not built, and folds away)
+	var m := max_hp(pid)
+	return float(w.pieces[pid].hp) < m * 0.99 - 0.5
+
+
+## What mending a piece whole costs before skills: MEND_SHARE of its makings (and its step's) for each part of its
+## strength it has lost, halved with a Mallet in the pack; at least one of its dearest making.
+func mend_cost(pid: int, mallet := -1) -> Dictionary:
+	var pc: Dictionary = w.pieces[pid]
+	var full: Dictionary = (Items.PIECES[pc.kind].cost as Dictionary).duplicate()
+	var t := int(pc.get("tier", 0))
+	if t > 0 and t < WBuildTiers.MATERIALS.size():
+		for it in WBuildTiers.MATERIALS[t].cost:
+			full[it] = int(full.get(it, 0)) + int(WBuildTiers.MATERIALS[t].cost[it])
+	var lost := clampf(1.0 - float(pc.hp) / maxf(max_hp(pid), 1.0), 0.0, 1.0)
+	var has_mallet: bool = (w.inv.count("mallet") > 0) if mallet < 0 else mallet > 0
+	var frac := lost * MEND_SHARE * (MALLET_CUT if has_mallet else 1.0)
+	var out := {}
+	var dear := ""
+	for it in full:
+		var n := int(round(float(full[it]) * frac))
+		if n > 0:
+			out[it] = n
+		if dear == "" or int(full[it]) > int(full[dear]):
+			dear = it
+	if out.is_empty() and dear != "":
+		out[dear] = 1
+	return out
+
+
+## [E] on a hurt piece while building: pay, and the host makes it whole. True if it was paid for.
+func mend_pid(pid: int) -> bool:
+	if not hurt(pid):
+		return false
+	var pc: Dictionary = w.pieces[pid]
+	var cost: Dictionary = w.skills.cost(mend_cost(pid))
+	if not w.stock_pay(cost):
+		w.hud.notify("To mend the %s: %s." % [str(Items.PIECES[pc.kind].name).to_lower(), Items.cost_text(cost)])
+		w.sfx("deny", -10)
+		return false
+	w.sfx("carve", -4, pc.pos, 0.9)
+	w.shared("_rq_mend", [Net.me(), pid, cost])
+	w.award("build")
+	return true
+
+
+func _rq_mend(by: int, pid: int, paid = null) -> void:
+	if not Net.authority():
+		return
+	if not w.pieces.has(pid) or not within_ask(by, w.pieces[pid].pos) or not hurt(pid):
+		if paid is Dictionary:
+			Net.call_peer(by, "_w_give", [_refund(paid, paid)])   # torn down or mended meanwhile: it goes back
+		return
+	w.shared("_w_piece_hp", [pid, max_hp(pid)])
+
+
+## The host mends a piece by a share of its whole strength, for nothing (a fire-keeper's dawn work). True if it mended.
+func mend_by(pid: int, share: float) -> bool:
+	if not Net.authority() or not hurt(pid):
+		return false
+	var m := max_hp(pid)
+	w.shared("_w_piece_hp", [pid, minf(m, float(w.pieces[pid].hp) + m * share)])
+	return true
 
 
 func _w_piece_gone(pid: int) -> void:
