@@ -133,6 +133,23 @@ The raft stays free from the start, so the near isles and Lena's ferry tales sta
   - It never goes through waystones. The Grey Wyrm cannot reach it in the air.
 - **Its name.** The book calls it the Lift-Barge. The road calls it the Rag-Bag, and so does the game. A line from the book: "Dren asks how high it goes. High enough to see what is coming. He did not like that answer."
 
+**The Guild Post (canon, approved 27 December 2026).** Riders of Saint Hesk's Crossing on lamp-horses, who carry wares from the city to a pilgrim's camp. Each wears a cube-shaped bag of dune-blue cloth on their back.
+
+- **Where the engines come from.** The Lamp-Horse is the waste's last engine until the Engine Vault is opened. Tibbe the Stoker, alone in the vault for sixty years, cast spare engine blocks to keep his hands busy, for engines nobody would build. Orla buys three for the Crossing. In the game, until Tibbe's tale (*The Last Stoker*) is built, the blocks wait crated in the vault's iron chest, where Lena's key was.
+- **Who rides.** The post is Orla's. She spent her life keeping three slow wagons on the road, and the riders are what she would build if she had engines. The Guild pays, because a price is a promise. Riders wear the Road Wardens' grey road-coat without the red crest, so they read as the Crossing's but not as its soldiers. Their lamp-horses are painted Guild indigo with brass.
+- **When.** *The Guild Post* is Orla's tale, offered once Lena's *What the Ferryman Saw* is done (the Engine Vault opened). Bring the crated blocks from Cogwright to Orla by sea and road, never by waystone. The post opens when she has them.
+- **Ordering.** At Orla's yard, by day, Orla offers three of the day's bundles: a few stacks of market goods each (camp stores, lamp stores, road iron, salt-pan goods, or Guild trade goods to sell on elsewhere). A bundle costs the market's price and a fifth more for the carriage. Each pilgrim has one order on the road at a time.
+- **Where it goes.** To the campfire by the pilgrim's bedroll. The camp must be in the home lands, within about a kilometre of an old road, with no water to cross.
+- **The ride.**
+  - Riders ride by day only. An order taken before two in the afternoon leaves at once; a later one leaves when the gate opens next morning.
+  - The rider takes the old roads, then goes off the road to the camp, and is marked on the compass when near.
+  - The engine is loud. Past halfway, with a pilgrim near, a rider is set upon as the caravan is, and stands until the foes are down. Those who hold the road with the rider are paid a little coin and standing at the Crossing.
+  - With nobody near, a rider is sometimes driven back. The goods come next morning at no charge. Nothing paid for is lost.
+- **The drop.** The rider swings the bag down and sets a blue post-crate by the fire. It is a chest of sixteen places until it is emptied, then it folds away.
+- **The bag.** A cube about half a metre on each side: oiled canvas over a light ash frame, dyed a light, deep dune blue (`#5EB4F5`, the Rust Dunes' "bluest cloth in the waste"), with a brass Guild buckle and a strap-down lid. Worn corners and salt-stain, in the painted style. No lettering and no mark but the buckle.
+- **Wendel's lamp.** The first rider to bring a pilgrim's post says she fills the lamp on Wendel's cairn when she passes the salt. Somebody should.
+- **Lines.** Orla, taking an order: "Name the goods. The rider leaves from my yard. A fifth for the carriage, and it is fair." Too late in the day: "Too late for today. It leaves at first light." At the drop: "Post from the Crossing. It is paid. Mind the crate, it folds." Set upon: "They heard the engine. Hold them, and I will wait." Driven back: "I turned back. Your goods come tomorrow. No charge."
+
 **Rules for the fouled bowls and their keys** (from the impact review against the code):
 
 - **A key cleans a bowl for good.** Once its key has gone in, that bowl stays clean even if the fire later goes out (Mother Ruth's bargain, the Second Vow's guttering). Keys go by the most fires that have ever burned in the world, so nothing is paid twice.

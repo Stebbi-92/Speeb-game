@@ -233,6 +233,14 @@ const STORIES := {
 			{"t": "talk", "who": "orla", "text": "Bring the roll to Orla.", "ask": "They were all present. Every day, for sixty years.",
 				"say": "Sixty years at their posts, and the enemy was the night all along. It came from behind them.\n\nI will sell copies of this roll at the Crossing. People should know their names.", "take": ["keep_roll", 1]},
 		], "reward": {"salt": 120, "items": [["coin", 4]], "rep": 3}},
+	# The Guild Post (0.50, WPost): once the Engine Vault is open, Orla wants its spare engine blocks for riders
+	"guild_post": {"title": "The Guild Post", "giver": "orla", "at": "hesk", "after": "done_ferry3",
+		"pitch": "Lena says the engines on Cogwright still turn. Then whoever kept them cast spares. Bring me three blocks, and I will put riders on the road.",
+		"steps": [
+			{"t": "recover", "crate": "isle_cog_1", "item": "vault_engines", "text": "Search the iron chest in the Engine Vault on Cogwright, <dir:R:isle_cog:hesk> across the sea, for spare engine blocks."},
+			{"t": "talk", "who": "orla", "text": "Bring the blocks to Orla at the Crossing, by sea and road. They will not pass a waystone.", "ask": "Three engine blocks, crated. Someone cast them by hand.",
+				"say": "Three wagons took me thirty years. Three of these will do a day's road by noon.\n\nThe Guild will pay for the horses. Come to my yard by day, and my riders will bring goods to your fire.", "take": ["vault_engines", 1]},
+		], "reward": {"salt": 60, "items": [["coin", 6]], "rep": 3}},
 	"seairon": {"title": "Iron from the Sea", "giver": "hal", "at": "kiln",
 		"pitch": "My forge is starving. There is good iron in the wrecks off Cogwright, <dir:R:wreck_cog_1:kiln> across the sea. Ship iron rusts only on the skin.",
 		"steps": [

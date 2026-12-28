@@ -6663,6 +6663,9 @@ class Compass extends Control:
 			marks.append([wm[0], Color(0.95, 0.45, 0.35), 6.5, wm[1]])
 		for fm in w.festivals.marks():
 			marks.append([fm[0], Color(1.0, 0.78, 0.4), 6.5, fm[1]])
+		if w.post and not w.post.mark().is_empty():
+			var pm: Array = w.post.mark()
+			marks.append([pm[0], Color(0.55, 0.72, 0.89), 6.0, pm[1]])   # a Guild Post rider, near (0.50)
 		if w.towns and not w.towns.caravan_mark().is_empty():
 			var cm: Array = w.towns.caravan_mark()
 			marks.append([cm[0], Color(0.85, 0.9, 0.55), 6.0, cm[1]])   # the day's caravan, near (0.41)

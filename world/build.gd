@@ -17,7 +17,7 @@ const KIT_HOME := {"bed": ["fu-bedSingle", 1.3], "table": ["fu-table", 2.3], "ch
 	"tent": ["sv-tent-canvas", 5.4], "barrel": ["sv-barrel", 3.5], "anvil": ["sv-workbench-anvil", 4.0],
 	# Later pieces: the Survival Kit's iron-bound box, the Castle Kit's long banner, the Pirate Kit's lookout ("is-" is isles/)
 	"strongbox": ["sv-box-large", 3.2], "banner": ["is-castle/flag-banner-long", 1.5], "watchtower": ["is-pirate/tower-watch", 1.5],
-	"pelt_bed": ["fu-bedSingle", 1.3]}
+	"pelt_bed": ["fu-bedSingle", 1.3], "post_crate": ["sv-box-large", 2.6]}
 ## The home pieces drawn as the towns' own painted furniture (WFurniture) when the town art is on: piece -> its kind there.
 const FURNISHED := {"bed": "bed", "table": "table", "chair": "chair", "shelf": "shelf", "stove": "stove", "rug": "rug", "floorlamp": "floorlamp", "pelt_bed": "bed"}
 const KIT_SV := "res://assets/models/survival/"
@@ -26,7 +26,7 @@ const KIT_IS := "res://assets/models/isles/"
 const UPGRADES := ["wall", "window", "doorway", "floor"]
 ## Furniture that does the work of a camp piece
 const ACTS := {"armoury": "bench", "bed": "bedroll", "stove": "cookpot", "shelf": "chest", "floorlamp": "lamp", "tent": "bedroll", "barrel": "chest", "anvil": "bench",
-	"strongbox": "chest", "brazier": "lamp", "lamppost": "lamp", "banner": "table", "featherbed": "bedroll",
+	"strongbox": "chest", "post_crate": "chest", "brazier": "lamp", "lamppost": "lamp", "banner": "table", "featherbed": "bedroll",
 	"lens_lamp": "lamp", "far_hearth": "cookpot", "pelt_bed": "bedroll",
 	"slope": "roof", "gable": "wall", "half_wall": "wall", "lantern": "lamp", "candles": "lamp", "paw_stone": "table", "fountain": "table", "gate": "door"}
 ## The pieces that stand on a floor's edge, as walls do (one to an edge)
@@ -1886,6 +1886,18 @@ func _kit_home(n: Node3D, body: StaticBody3D, k: String, is_ghost: bool) -> void
 			_fire(n, Vector3(0, ab.size.y * 0.75, 0), 1.3, 8.0)
 		elif k == "armoury":
 			_armoury_rack(n, ab)
+		elif k == "post_crate":
+			# The Guild Post's crate (WPost): a dune-blue cloth strapped over its lid, under a brass buckle
+			var blue := StandardMaterial3D.new()
+			blue.albedo_color = WPost.BAG
+			blue.roughness = 0.9
+			_part(n, null, Vector3(ab.size.x * 1.02, 0.05, ab.size.z * 1.02), Vector3(0, ab.size.y + 0.02, 0), blue, false)
+			_part(n, null, Vector3(ab.size.x * 1.03, ab.size.y * 0.5, 0.05), Vector3(0, ab.size.y * 0.75, ab.size.z * 0.5), blue, false)
+			var brass := StandardMaterial3D.new()
+			brass.albedo_color = Color(0.72, 0.56, 0.3)
+			brass.metallic = 0.7
+			brass.roughness = 0.4
+			_part(n, null, Vector3(0.1, 0.08, 0.02), Vector3(0, ab.size.y * 0.8, ab.size.z * 0.5 + 0.035), brass, false)
 		elif k == "pelt_bed":
 			# Far pelts heaped on it, white and grey
 			var pelt := StandardMaterial3D.new()
