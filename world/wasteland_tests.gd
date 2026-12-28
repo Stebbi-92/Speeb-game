@@ -10016,6 +10016,75 @@ func debug_settlers() -> void:
 	get_tree().quit()
 
 
+## Settler towns (0.50): a camp keeps three; at three it may be named; named, with a well and a cooking station, it is a
+## hamlet and keeps six; a hamlet short of food brings half at dawn and no one leaves; its name is kept, on the map
+## and the compass, and on the Ledger Board.
+func debug_towns() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var c: Vector3 = player.global_position + Vector3(12, 0, 0)
+	var put := func(kind: String, off: Vector3):
+		builder._rq_build(1, kind, gpos(Vector2(c.x + off.x, c.z + off.z)), 0.0)
+	put.call("campfire", Vector3.ZERO)
+	for i in 8:
+		put.call("bedroll", Vector3(-6.0 + i * 1.7, 0, 4.0))
+	put.call("torch", Vector3(0, 0, -3))
+	put.call("chest", Vector3(3, 0, 3))
+	await get_tree().create_timer(0.5).timeout
+	var fire := -1
+	for pid in pieces:
+		if pieces[pid].kind == "campfire":
+			fire = pid
+	inv.add("wood", 10)
+	add_wood(fire)
+	for i in 2:
+		_w_settler({"id": 100 + i, "fire": fire, "job": "woodcutter", "name": "Oda%d" % i, "seed": i, "want": ["tar", 99]})
+	shared("_rq_portal_name", [fire, "Too Soon"])
+	await get_tree().create_timer(0.2).timeout
+	var early_refused := settlers.town_name(fire) == ""
+	_w_settler({"id": 102, "fire": fire, "job": "woodcutter", "name": "Oda2", "seed": 2, "want": ["tar", 99]})
+	var camp_full: bool = settlers.cap_at(fire) == 3 and not settlers.room_at(fire)
+	var lacks: Array = settlers.missing_for(fire, 1)
+	var told: bool = "a name" in lacks and "a well" in lacks and "a cooking station" in lacks
+	shared("_rq_portal_name", [fire, "Emberhold"])
+	await get_tree().create_timer(0.2).timeout
+	var named: bool = settlers.town_name(fire) == "Emberhold"
+	put.call("well", Vector3(-4, 0, -4))
+	put.call("cookpot", Vector3(4, 0, -4))
+	await get_tree().create_timer(0.5).timeout
+	var hamlet: bool = settlers.step_at(fire) == 1 and settlers.cap_at(fire) == 6
+	var room := settlers.room_at(fire) or w_comfort_low(fire)
+	# Short of food (the chest is bare): half the deadwood at dawn, and all three stay
+	var cid: String = settlers.chests_at(fire)[0]
+	var short: Array = settlers.short_at(fire)
+	var wood0 := _cont_count(cid, "wood")
+	for st in settlers.list:
+		st.want = ["tar", 99]
+	settlers.host_dawn(0.0)
+	await get_tree().create_timer(0.3).timeout
+	var each := maxi(1, int(floor(8.0 * pow(0.5, short.size()))))
+	var halved: bool = "food" in short and _cont_count(cid, "wood") - wood0 == each * 3
+	var stayed := settlers.at_fire(fire).size() >= 3
+	var tallied: bool = (ledger.get("lines", []) as Array).any(func(l): return "Emberhold, a hamlet" in str(l) and "Short of" in str(l))
+	# Food in the chest: no longer short of it
+	settlers._put([cid], "meat", 10)
+	var fed: bool = not "food" in settlers.short_at(fire)
+	# Seen and kept
+	var marked: bool = towns_of_own().any(func(t): return t[2] == "Emberhold")
+	var label: bool = pieces[fire].node.has_meta("label") and (pieces[fire].node.get_meta("label") as Label3D).text == "Emberhold"
+	var d := world_data()
+	var kept: bool = str(d.pieces[fire][5].get("name", "")) == "Emberhold"
+	print("TOWNS early_refused=%s camp_full=%s told=%s named=%s hamlet=%s room=%s halved=%s stayed=%s tallied=%s fed=%s marked=%s label=%s kept=%s" % [
+		early_refused, camp_full, told, named, hamlet, room, halved, stayed, tallied, fed, marked, label, kept])
+	get_tree().quit()
+
+
+## (testing) Whether a fire's place is not snug enough to draw settlers (so room_at says no for that, not the cap).
+func w_comfort_low(fire: int) -> bool:
+	return comfort(pieces[fire].pos) < WSettlers.SNUG
+
+
 ## Testing aid: every kin of the common forms rises with its own name, numbers and colour, and
 ## a joiner's copy of it is the same kin.
 func debug_kin() -> void:

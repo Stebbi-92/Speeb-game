@@ -6085,14 +6085,23 @@ func _bed_label(pid: int) -> void:
 # ------------------------------------------------------------------ waystones
 
 func _rq_portal_name(pid: int, name: String) -> void:
-	if Net.authority() and pieces.has(pid) and WBuilder.acts(pieces[pid].kind) in ["portal", "chest"]:
+	if Net.authority() and pieces.has(pid) and (WBuilder.acts(pieces[pid].kind) in ["portal", "chest"] or (pieces[pid].kind == "campfire" and settlers.at_fire(pid).size() >= WSettlers.NAME_AT)):
 		shared("_w_portal_name", [pid, name.strip_edges().left(24)])
 
 
 func _w_portal_name(pid: int, name: String) -> void:
-	if not pieces.has(pid) or not WBuilder.acts(pieces[pid].kind) in ["portal", "chest"]:
+	if not pieces.has(pid) or not (WBuilder.acts(pieces[pid].kind) in ["portal", "chest"] or pieces[pid].kind == "campfire"):
 		return
 	pieces[pid].name = name
+	if pieces[pid].kind == "campfire":
+		# A settler town's name (0.50): over its fire, on the map and the compass
+		_town_label(pid)
+		if is_instance_valid(ui):
+			ui.planter_changed(pid)
+		if name != "" and ready_world and player and player.global_position.distance_to(pieces[pid].pos) < 200.0:
+			hud.notify("This place is %s now." % name)
+		autosave_soon(5.0)
+		return
 	if WBuilder.acts(pieces[pid].kind) == "chest":
 		_chest_label(pid)
 		if is_instance_valid(ui):
@@ -6118,6 +6127,35 @@ func portal_pair(pid: int) -> int:
 
 
 ## A named chest shows its name above it, so a base's stores can be told apart.
+## A named fire's sign: the town's name, high over it, seen from a way off.
+func _town_label(pid: int) -> void:
+	var pc: Dictionary = pieces[pid]
+	if not is_instance_valid(pc.node):
+		return
+	var lab: Label3D = pc.node.get_meta("label") if pc.node.has_meta("label") else null
+	if lab == null:
+		lab = Label3D.new()
+		lab.font_size = 48
+		lab.pixel_size = 0.008
+		lab.position = Vector3(0, 3.2, 0)
+		lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lab.modulate = Color(0.95, 0.85, 0.6)
+		lab.outline_size = 8
+		lab.visibility_range_end = 60.0
+		pc.node.add_child(lab)
+		pc.node.set_meta("label", lab)
+	lab.text = str(pc.name)
+
+
+## The named settler towns: [fire, its position, its name].
+func towns_of_own() -> Array:
+	var out: Array = []
+	for pid in pieces:
+		if pieces[pid].kind == "campfire" and str(pieces[pid].get("name", "")) != "":
+			out.append([pid, pieces[pid].pos, str(pieces[pid].name)])
+	return out
+
+
 func _chest_label(pid: int) -> void:
 	var pc: Dictionary = pieces[pid]
 	if not is_instance_valid(pc.node):
