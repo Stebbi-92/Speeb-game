@@ -16,7 +16,9 @@ extends Node
 ## without coming close enough to be hailed hears it talk (Road lines, 4). Its people say a word as they fall
 ## (Road lines, 9), and now and then one carries a note (Road lines, 5). A band that is owed greets the one who fed
 ## it, who may feed it again; a drawn band fed three times comes to the pilgrim's fire as settlers (the ledger, 5).
-## Not yet: the written bands' turns and ends, their own bodies (they are the Hearthless's, in their colours), and
+## The written bands' ends that are a word in a town are told there (ENDS): spoken for to Maud, the eleventh wagon's
+## letter to Orla or to Marro, the Ford Lot hired or given up, Brask pardoned, Davey Stook let out or the Widows given up.
+## Not yet: the rest of the written bands' turns and ends, their own bodies (they are the Hearthless's, in their colours), and
 ## the non-raider bands of the ledger.
 
 ## The written raider bands of the home lands (the road ledger, section 2). camp: where it is, from a town (dir and
@@ -108,6 +110,7 @@ var _t := 0.0
 var _laid := false
 var answered := []     ## (testing aid) the answers settled: [id, answer, outcome]
 var talked := []       ## (testing aid) what was said at the fires
+var ended := []        ## (testing aid) the ends seen done: [id, end]
 var notes_left := []   ## (testing aid) the notes left on the fallen
 var _dead_seen := {}   ## (host) id -> the fallen already looked at
 var _noted := {}       ## (host) id -> whether this meeting has left a note
@@ -384,6 +387,8 @@ func _tend(id: String, r: Dictionary, near: float, who: Node3D, dt: float) -> vo
 		r["told_day"] = int(w.day)
 		w.shared("_w_band_says", [id, _leader_at(id), "Paid's paid. Go on."])
 		return
+	if not r.met:
+		w.shared("_w_flag", ["bandmet_" + id])   # (met: a town may now be told of them)
 	r.met = true
 	hailing[id] = {"by": by, "t": ANSWER_SECS}
 	w.shared("_w_band_hail", [id, by, _leader_at(id), str(r.meet), str(r.name), str(r.leader), toll_of(r), _town_of(r)])
@@ -523,6 +528,8 @@ func answer(id: String, by: int, said: String) -> void:
 
 
 func _turn_hostile(id: String, r: Dictionary, line: String, _by) -> void:
+	if r.mood != "hostile":
+		w.shared("_w_flag", ["bandfoe_" + id])
 	r.mood = "hostile"
 	hailing.erase(id)
 	if line != "":
@@ -573,6 +580,123 @@ func _settle_tick(id: String, r: Dictionary, dt: float) -> void:
 	r.settle = false
 	w.shared("_w_flag", ["bandgone_" + id])
 	w.shared("_w_note", ["%s of %s came to your fire to stay. The rest have gone their way." % [" and ".join(came), str(r.name)]])
+
+
+# ---------------------------------------------------------------- turns and ends, in town (the ledger, 2)
+
+## The written bands' ends that are a word in town: [band, who is told, what the pilgrim says, what is said back,
+## the end's key, how the band goes ("in": it leaves the road for good, and lives; "taken": it is broken),
+## what it needs (flags, standing in the town of the one told: "trusted" or "kin"; "friendly": not hostile),
+## the note when it is done, and what follows (rep: +1 to a town; salt: paid to the one who told)].
+const ENDS := [
+	{"band": "cold_pans", "who": "maud", "end": "inside", "goes": "in", "needs": ["bandmet_cold_pans"], "standing": "trusted", "friendly": true,
+		"say": "Garrow Pike and the Cold Pans want to come home.",
+		"reply": "Garrow stole from the salt store in a hungry winter, and I put him out for it. Nine years. Prynne is half blind now, and the boy was seven when they went. You are trusted here, so I will hear you. Tell them the west gate is open at dawn. Once.",
+		"note": "The Cold Pans came in at Cinderwick's west gate at dawn. The pans have two more diggers.", "rep": "cinderwick"},
+	{"band": "sand_captains", "who": "orla", "end": "orla", "goes": "in", "needs": ["bandnote_sand_captains"],
+		"say": "A letter from one of Ruel Dask's men. It names the eleventh wagon.",
+		"reply": "Marro's mark. On the eleventh. He had it driven into the lurker's run, and I put Ruel out for it. Tell Ruel to come in. I will say it to his face, in front of every driver: it was not his fault.",
+		"note": "Ruel Dask walked into the Crossing and stood at Orla's wagons again. Marro did not come out to see it."},
+	{"band": "sand_captains", "who": "hesk_marro", "end": "marro", "goes": "taken", "needs": ["bandnote_sand_captains"], "salt": 120,
+		"say": "A letter with your mark on it. About the eleventh wagon.",
+		"reply": "Where did you find this? No. Do not tell me. Here: for your trouble, and for your memory, which I think is poor.",
+		"note": "Word on the dune road: Ruel Dask was found dead in a dune. The Sand Captains have scattered."},
+	{"band": "ford_lot", "who": "orla", "end": "keepers", "goes": "in", "needs": ["bandmet_ford_lot"], "friendly": true,
+		"say": "Nan Okes and the Ford Lot could keep a crossing for you. One the Guild won't see.",
+		"reply": "Half Corrigan's toll and no Guild book to write it in? Tell Nan she has work. Ford-keepers, on my wagons' road.",
+		"note": "The Ford Lot keep the old ford for Orla's wagons now."},
+	{"band": "ford_lot", "who": "varro", "end": "wardens", "goes": "taken", "needs": ["bandmet_ford_lot"],
+		"say": "The Ford Lot take tolls at the old ford below the bridge.",
+		"reply": "Then they take them from my road. The Wardens will see to it.",
+		"note": "The Road Wardens took the Ford Lot at the old ford.", "rep": "hesk"},
+	{"band": "seventh_gate", "who": "varro", "end": "pardon", "goes": "in", "needs": ["bandmet_seventh_gate"], "standing": "kin", "friendly": true,
+		"say": "Sergeant Brask asks for a pardon. He was right about the gate.",
+		"reply": "Brask left the wall the night the gates shut on the cast-out. A child died out there that night. I heard it. You are Kin to this wall, and you have walked the flats. He is pardoned. And the gate will open to the cast-out, when a town speaks for them.",
+		"note": "Sergeant Brask and the Seventh Gate came in from the flats, pardoned."},
+	{"band": "gallows_widows", "who": "varro", "end": "davey", "goes": "in", "needs": ["bandnote_gallows_widows"], "standing": "kin", "friendly": true,
+		"say": "Brenna Stook's boy, Davey. He's in your barracks for his father's crimes.",
+		"reply": "The Stook boy. He was twelve. He has done nothing in here but sweep. You are Kin to this wall, so I will sign it. Take him to his mother, and tell her the Gallowmere road is not hers any more.",
+		"note": "Davey Stook walked out of the barracks to his mother. The Widows have settled at Gallowmere, which needed hands.", "rep": "gallowmere"},
+	{"band": "gallows_widows", "who": "varro", "end": "told", "goes": "taken", "needs": ["bandmet_gallows_widows"],
+		"say": "I know where the Widows of the Gallows Road camp.",
+		"reply": "Show me on the map. There. The Wardens ride at dawn.",
+		"note": "The Wardens took the Widows at the gutted inn. Davey Stook was sent to the pit."},
+]
+
+
+## What may be said to this one of the bands they know of: each [line, what it does (returns the reply)].
+func talk_options(pid: String) -> Array:
+	var out: Array = []
+	if not on():
+		return out
+	for e in ENDS:
+		if str(e.who) != pid or not open_end(e):
+			continue
+		out.append([str(e.say), func(): return tell(e)])
+	return out
+
+
+## Whether an end may be told now: the band still on the road, what it needs found, the standing it needs.
+func open_end(e: Dictionary) -> bool:
+	var id := str(e.band)
+	if w.flags.has("bandgone_" + id):
+		return false
+	for f in e.get("needs", []):
+		if not w.flags.has(f):
+			return false
+	if e.get("friendly", false) and w.flags.has("bandfoe_" + id):
+		return false
+	var town := str(WPlaces.PEOPLE.get(str(e.who), {}).get("at", ""))
+	var st := int(w.rep.get(town, 0))
+	match str(e.get("standing", "")):
+		"trusted":
+			return st >= WTownRoads.HONOUR_FRIEND
+		"kin":
+			return st >= WTownRoads.HONOUR_WARDEN
+	return true
+
+
+## (the one who tells) The end told: what is paid for it, and the host is asked to see it done.
+func tell(e: Dictionary) -> String:
+	if int(e.get("salt", 0)) > 0:
+		w.inv.add("salt", int(e.salt))
+	w.shared("_rq_band_end", [str(e.band), Net.me(), str(e.end)])
+	return str(e.reply)
+
+
+## (host) A band's end: it leaves the road, alive or broken, and everyone hears how.
+func end_band(id: String, end: String) -> void:
+	var e := {}
+	for x in ENDS:
+		if str(x.band) == id and str(x.end) == end:
+			e = x
+	if e.is_empty() or not rows.has(id) or w.flags.has("bandgone_" + id):
+		return
+	var r: Dictionary = rows[id]
+	for f in built.get(id, []):
+		if is_instance_valid(f) and f.is_alive():
+			f.die(false)
+	built.erase(id)
+	hailing.erase(id)
+	if str(e.goes) == "in":
+		r.settled = true
+	else:
+		r.broken = true
+		r.alive = 0
+	ended.append([id, end])
+	w.shared("_w_flag", ["bandend_%s_%s" % [id, end]])
+	w.shared("_w_flag", ["bandgone_" + id])
+	w.shared("_w_band_end", [id, end])
+
+
+## (all) How a band's end is heard: the note, and a town that thinks better of the fellowship for it.
+func on_end(id: String, end: String) -> void:
+	for e in ENDS:
+		if str(e.band) == id and str(e.end) == end:
+			if e.has("rep"):
+				w.rep[str(e.rep)] = int(w.rep.get(str(e.rep), 0)) + 1
+			if not Net.dedicated:
+				w.hud.notify(str(e.note))
 
 
 # ---------------------------------------------------------------- what a pilgrim sees (every machine)

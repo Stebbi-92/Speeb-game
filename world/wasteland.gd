@@ -12965,6 +12965,17 @@ func _w_band_note(at: Vector3, text: String, flag: String) -> void:
 		a.queue_free())
 
 
+## A pilgrim tells a town of a road band (WBands.ENDS); the host sees the band's end done.
+func _rq_band_end(id: String, by: int, end: String) -> void:
+	if Net.authority() and bands:
+		bands.end_band(id, end)
+
+
+## A road band's end, heard by all (WBands.on_end).
+func _w_band_end(id: String, end: String) -> void:
+	bands.on_end(id, end)
+
+
 ## A pilgrim answers a road band's hail (what they gave has already left their pack); the host settles it.
 func _rq_band_answer(id: String, by: int, key: String) -> void:
 	if Net.authority() and bands:

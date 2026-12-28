@@ -3737,7 +3737,7 @@ func talk_menu() -> Dictionary:
 	var at := str(pd.get("at", ""))
 	var said := func(cb: Callable): return func(): _talk(cb.call())
 	var m := {"pinned": [], "work": [], "services": [], "talk": [], "safety": [], "trade": []}
-	for o in w.quests.talk_options(_talking) + (w.afterward.talk_options(_talking) if w.afterward else []):
+	for o in w.quests.talk_options(_talking) + (w.afterward.talk_options(_talking) if w.afterward else []) + (w.bands.talk_options(_talking) if w.get("bands") else []):
 		m.pinned.append([o[0], said.call(o[1]), GOLD])
 	var offers: int = w.quests.offers_from(_talking).size()
 	m.work.append(["Have you any work for me?" + ("  (%d)" % offers if offers > 0 else ""), func(): _offers(), PALE])

@@ -27908,3 +27908,53 @@ func debug_chartclient() -> void:
 	print("CHARTCLIENT ready=%s given=%s blank=%s read=%s" % [ready_world, given, blank, is_revealed(_CHART_A)])
 	await get_tree().create_timer(3.0).timeout
 	get_tree().quit()
+
+
+## The written road bands' ends told in town (WBands.ENDS): each offered only when the band is met or its letter found,
+## at the standing it needs, and not to the friendly ends once the band is hostile; told, the band leaves the road
+## (alive, or broken), the town hears of it, and what it pays is paid.
+func debug_bandends() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	Game.road_bands = true
+	bands.lay()
+	var says := func(pid: String) -> Array: return bands.talk_options(pid).map(func(o): return o[0])
+	var none: bool = says.call("maud").is_empty() and says.call("orla").is_empty() and says.call("varro").is_empty()
+	# Cold Pans: met, and trusted at Cinderwick, Maud hears it; in the talk menu, pinned
+	flags["bandmet_cold_pans"] = true
+	var untrusted: bool = says.call("maud").is_empty()
+	rep["cinderwick"] = WTownRoads.HONOUR_FRIEND
+	ui._talking = "maud"
+	var pinned: bool = ui.talk_menu().pinned.any(func(o): return str(o[0]).begins_with("Garrow Pike"))
+	var o: Array = bands.talk_options("maud")
+	var reply: String = o[0][1].call() if o.size() > 0 else ""
+	var inside: bool = reply.contains("west gate") and bands.ended.has(["cold_pans", "inside"]) and flags.has("bandgone_cold_pans") \
+		and bool(bands.rows.cold_pans.settled) and int(rep.cinderwick) == WTownRoads.HONOUR_FRIEND + 1 and says.call("maud").is_empty()
+	# The eleventh wagon's letter: to Marro, who pays; then Orla has nothing to hear
+	flags["bandnote_sand_captains"] = true
+	var both: bool = says.call("orla").size() == 1 and says.call("hesk_marro").size() == 1
+	var salt0 := inv.count("salt")
+	(bands.talk_options("hesk_marro")[0][1] as Callable).call()
+	var marro: bool = inv.count("salt") == salt0 + 120 and bool(bands.rows.sand_captains.broken) and says.call("orla").is_empty()
+	# Brask's pardon wants Kin at the Crossing; a hostile Ford Lot is only given up, not hired
+	flags["bandmet_seventh_gate"] = true
+	flags["bandmet_ford_lot"] = true
+	flags["bandfoe_ford_lot"] = true
+	rep["hesk"] = 0
+	var kin_wanted: bool = not says.call("varro").any(func(l): return str(l).begins_with("Sergeant Brask"))
+	rep["hesk"] = WTownRoads.HONOUR_WARDEN
+	var kin_heard: bool = says.call("varro").any(func(l): return str(l).begins_with("Sergeant Brask"))
+	var foe_kept: bool = says.call("orla").is_empty() and says.call("varro").any(func(l): return str(l).contains("Ford Lot"))
+	for op in bands.talk_options("varro"):
+		if str(op[0]).contains("Ford Lot"):
+			op[1].call()
+	var wardens: bool = bands.ended.has(["ford_lot", "wardens"]) and int(rep.hesk) == WTownRoads.HONOUR_WARDEN + 1
+	var saved: Dictionary = bands.to_data()
+	bands.from_data(saved)
+	bands.lay()
+	var kept: bool = bool(bands.rows.cold_pans.settled) and bool(bands.rows.sand_captains.broken) and bool(bands.rows.ford_lot.broken)
+	Game.road_bands = false
+	var off: bool = bands.talk_options("varro").is_empty()
+	print("BANDENDS none=%s untrusted=%s pinned=%s inside=%s both=%s marro=%s" % [none, untrusted, pinned, inside, both, marro])
+	print("BANDENDS kin_wanted=%s kin_heard=%s foe_kept=%s wardens=%s kept=%s off=%s" % [kin_wanted, kin_heard, foe_kept, wardens, kept, off])
+	get_tree().quit()
