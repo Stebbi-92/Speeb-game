@@ -93,6 +93,11 @@ static func _ray(foe: Node3D, a: Vector3, b: Vector3, skip: Array = []):
 static var _rule_frame := -1
 static var _rule_v := 1
 
+## The same, for a foe's own nerve (LesserSpeeb.nerve_at).
+static func rule() -> int:
+	return clampi(_rule(), 0, 2)
+
+
 ## The world's "Enemy skill", looked up once a frame for all foes.
 static func _rule() -> int:
 	var f := Engine.get_physics_frames()
@@ -210,7 +215,7 @@ func _gun_want(foe: Node3D, p: Node3D, fd: float, fdir: Vector3, speed: float, k
 	if _allies_t <= 0.0:
 		_allies_t = 2.0
 		_allies = _count_allies(foe, 25.0)
-	var hurt_bad: bool = foe.hp < foe.max_hp * 0.35
+	var hurt_bad: bool = foe.hurt_k() > foe.nerve_at(LesserSpeeb.HURT_BAD)   # (blood, breath and limbs too, not the trunk alone)
 	var outmatched := hurt_bad or (_pressed > 0.45 and _allies == 0)
 	var wants_cover := _reload_t > 0.0 or (rule >= 1 and (_pressed > 0.12 or hurt_bad or fd < keep * 0.5))
 	# Its cover is no good once the prey has gone round it, or it has strayed from it

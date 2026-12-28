@@ -8,10 +8,11 @@
 - **What you carry.** Two long guns, a side arm and a blade, changed only at camp, in a town or at a workbench. See [[Arms and Clothing|Arms-and-Clothing]].
 - **Heavy creatures** (gilded idols, haulers, lions) barely give ground when shot. They slow down under fire and keep coming. Rockets and heavy blows still push them back.
 - **Poise.** Every creature can take so much before its footing breaks: 40% of its health, 60% for heavy ones. Every hit wears it down. Blades wear it 1.5 times faster, heavy blows and blunt weapons twice as fast, and a close shotgun blast a little faster. Left alone for two seconds, it comes back. When it breaks, the creature reels for a second and a half, loses the blow it was gathering, and takes 30% more harm. Big creatures are opened with heavy blows and teamwork.
-- **Aim for the head.** Head shots do 60% more harm, and the hit marker turns gold.
+- **Aim for what is inside.** Foes have no health bar: they die of their wounds, as real bodies do. Where a round goes matters more than how many you fire. See **Where to aim** below.
+- **Great ones** keep their health and the large bar across the top of the screen. A shot to a great one's head does 60% more harm.
 - **Use the right harm.** Each creature is weak to some kinds of harm and hard against others: shotgun spread, bullets, blasts, blades and fire. See [[Creatures]].
 - **Watch the sides.** Stalkers and crawlers swing wide and come at you from the flanks.
-- **Great ones** each have a lair. They are much stronger, and some bring other creatures with them. Each extra player makes one 35% stronger.
+- **Their lairs.** Each great one has a lair. They are much stronger, and some bring other creatures with them. Each extra player makes one 35% stronger.
 - **Danger by land.** Creatures are as strong as the land they rise in, never stronger because your arms got better. Health by land danger: x1, x1.5, x2.2, x3; harm: x1, x1.3, x1.6, x1.9. The Far Shores are danger 5 after the turn: x3.6 health and x2.1 harm, champions twice as common, and kills teach more. Their plate thickens the same way as their health.
 - **Working arms up.** At a workbench, guns and blades can be worked from Worn to Cleaned, Tempered and Master-worked: each step is +15% harm. A fifth step, Far-forged, is learned from a far great one (see [[Arms and Clothing|Arms-and-Clothing]]). Starting arms cost the least to work; middle arms cost half again; arms made with obsidian, salt crystal or lots of clockwork cost twice as much.
 - **Beacons steady you.** Each lit beacon adds 10 most health, up to +60.
@@ -36,6 +37,29 @@
 - **Harm at range.** A round's harm follows the energy it still has. Up close every gun hits as before; at 30 to 100 metres pistols, the SMG and the automatics hit much harder than they used to, since a real 9 mm keeps about four fifths of its energy at 50 m. A Long Barrel's faster round hits a little harder and a Sawn Barrel's a little softer. To match, every form has a quarter more health, and blades, blasts and fire strike a quarter harder, so only gunfire changes.
 - **Ricochets.** A round that meets stone, iron, timber or the ground at a shallow angle (under about 5 to 10 degrees) may glance off and fly on, slower. A glancing round harms only foes.
 - **The scope and your breath.** Standing still down the sights, hold Sprint (Shift) to hold your breath. The rise and fall stops and the hold steadies a little, for 3 seconds with a new hand and up to 10 at the top. Then you gasp, and the sights shake until you get your breath back. A glass steadies the eye most, and a dot a little.
+
+## Where to aim
+
+These hold for anything built like a person: the Unlit, the Hearthless and most forms. The Bestiary, in your journal (**J**), writes down each part the first time you strike it, with what differs from form to form.
+
+| Struck | What happens |
+|---|---|
+| The brain (from the brow up) | It drops at once, dead. The face, jaw and throat below are not the brain. |
+| The spine in the neck | It falls where it stands and does not get up. |
+| The spine at the neck's base | It loses its legs and all but the last use of its arms. |
+| The spine below that | It drops limp, lies a moment, then hauls itself on by its arms. |
+| The great arteries of the neck, or along the spine | It reels, and is down in seconds. |
+| The heart | It has about ten seconds left, and uses them. Keep away. |
+| A lung | It slows and chokes, and falls in a minute or two. Both lungs are quicker. |
+| The liver or a kidney | It bleeds dark and lasts some minutes. |
+| The gut | Slow to kill. A hard round drops it senseless for some seconds, and it may come round. |
+| A leg | It limps. With both gone, it crawls. |
+| An arm | It strikes weaker, and shoots worse or not at all. |
+| The artery of an arm or leg | It bleeds out in about half a minute. An arm or leg hit elsewhere never kills. |
+
+- **Read the body.** Bright spurting blood is an artery, froth is a lung, dark blood is a liver. A limp, a hanging arm and a swaying step show the rest.
+- **People know when they are hurt.** The Unlit and the Hearthless feel lost blood, failing breath and ruined limbs. Badly hurt gunmen keep behind cover or fall back, and any of them may break off and run, once. Forms do not care, and keep coming.
+- **Choose the round.** Hollow rounds tear flesh and stop on plate. Piercing rounds go through plate and bone to what lies deep.
 
 ## Hands and aim
 

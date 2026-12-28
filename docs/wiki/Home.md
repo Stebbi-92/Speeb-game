@@ -18,7 +18,7 @@ There are two ways to play, in one install:
 
 - [[The Ashen Waste|The-Ashen-Waste]]: how the world works
 - [[Items]], [[Arms and Clothing|Arms-and-Clothing]], [[Making]], [[Building]]
-- [[Creatures]] and [[Combat]]
+- [[Creatures]], [[Combat]] and [[Wound Care|Wound-Care]]
 - [[Skills]]
 - [[Places]]
 - [[The Grey Sea|The-Grey-Sea]]: the isles, swimming, boats and lost books

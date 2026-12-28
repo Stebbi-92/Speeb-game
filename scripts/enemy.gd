@@ -2911,6 +2911,7 @@ func _inside(ways: Array, amount: float, open: bool) -> float:
 			bleeds = 0.7
 		if body.plan.has("eye") and float(w[2]) > 0.2 and Geometry3D.get_closest_point_to_segment_uncapped(global_position, w[0], (w[0] as Vector3) + (w[1] as Vector3)).distance_to(global_position) < float(body.plan.eye):
 			body.dead = true
+			_teach({"organs": ["eye"], "limb": -1})
 		var p := Anatomy.path(fr, body.plan, w[0], w[1], float(w[2]), wide, tough)
 		if harm_kind == "dud" and int(p.limb) >= 0 and not p.through:
 			bleeds = 1.0
@@ -2931,8 +2932,35 @@ func _inside(ways: Array, amount: float, open: bool) -> float:
 				body.out_t = maxf(body.out_t, 0.0 if body.hardy else 6.0)
 		if "sac" in p.organs:
 			left += max_hp * 0.35   # its own bile burns it
+		_teach(p)
 	_carry_wounds()
 	return left
+
+
+## The one whose blow it was learns what it met (FoeLore): the page of this form is written on their own machine.
+func _teach(p: Dictionary) -> void:
+	if last_hitter <= 0 or not level.has_method("_w_learnt"):
+		return
+	var met: Array = []
+	for o in p.organs:
+		met.append(str(o))
+	var i := int(p.limb)
+	if i >= 0:
+		if p.artery:
+			met.append("artery")
+		if float(body.limbs.get(i, 0.0)) >= Anatomy.LIMB_LAMED:
+			met.append("leg" if _is_leg(i) else "arm")
+	var parts: Array = []
+	for o in met:
+		var n := FoeLore.part(kind, o)
+		if n != "" and not n in parts and not [last_hitter, n] in _taught:
+			parts.append(n)
+			_taught.append([last_hitter, n])
+	if not parts.is_empty():
+		Net.call_peer(last_hitter, "_w_learnt", [variant if variant != "" else kind, parts])
+
+
+var _taught := []   ## [who, part] already told of this one
 
 
 ## What its wounds are heard to do (WoundSounds), from its first.
@@ -3041,10 +3069,19 @@ var _speak_t := -1.0
 var _words: Label3D
 var said_wounds := []   ## what it has said of its wounds (for the check)
 
-## An Unlit who is hurt says so, in the wounded lines of its voice: first where it is hurt, then that it bleeds, or
+## Whose voice it speaks of its wounds in: one of the two Unlit, or one of the four men of the road (bible, Road lines,
+## "The wounded"; the bodies drawn for the Hearthless are all unshaven men, so its two women wait for bodies of their
+## own). By its number, so it is the same on every machine and those who rose together differ.
+func wound_voice() -> String:
+	if kind.begins_with("hl_"):
+		return "road.bandit_%d" % (1 + absi(net_id) % 4)
+	return "road.unlit_%d" % (1 + absi(str(name).hash()) % 2)
+
+
+## One of the Unlit or the Hearthless who is hurt says so, in the wounded lines of its voice: first where it is hurt, then that it bleeds, or
 ## asks, or is going. Murmured, with the words over its head, until the lines are recorded (WVoices).
 func _speak_wounds(delta: float, c: Array, rate: float) -> void:
-	if not kind.begins_with("unlit") or Net.dedicated or level.player == null:
+	if not human() or Net.dedicated or level.player == null:
 		return
 	if _speak_t < 0.0:
 		_speak_t = randf_range(0.8, 2.0)
@@ -3064,7 +3101,7 @@ func _speak_wounds(delta: float, c: Array, rate: float) -> void:
 			what = "chest"
 	elif randf() < 0.4:
 		what = "plea"
-	var vid := "road.unlit_%d" % (1 + absi(str(name).hash()) % 2)
+	var vid := wound_voice()
 	var line := WVoices.wounded_line(vid, what)
 	if line == "":
 		return
@@ -5265,6 +5302,30 @@ func _show_mark(t: String) -> void:
 	_mark_t = 2.5
 
 
+## How badly hurt it is and feels, 0 (whole) to 1: its trunk torn; and for people, who feel the rest of it, the blood
+## they have lost, the breath failing in them, and a leg or an arm that is no more use. Past NERVE they look to
+## themselves: a gunman falls back or keeps behind cover, and any of them may break off and run.
+const NERVE := 0.7
+const HURT_BAD := 0.65   ## a gunman gives ground a little before that
+
+func hurt_k() -> float:
+	var h := 1.0 - hp / maxf(max_hp, 1.0)
+	if body == null or boss != "" or not human():
+		return h
+	h = maxf(h, (1.0 - body.blood) / (1.0 - Anatomy.DOWN_BLOOD) * 0.95)
+	if body.plan.get("breath", false):
+		h = maxf(h, (1.0 - body.air) / (1.0 - Anatomy.DOWN_AIR) * 0.95)
+	# A limb is not one's life: it takes a man out of the fight, and is not by itself the end of him
+	var arm := float(_carry[2])
+	h = maxf(h, NERVE + 0.05 if arm >= 0.9 else arm * 0.6)
+	return maxf(h, NERVE if float(_carry[1]) > 0.0 else float(_carry[0]) * 0.67)   # (a ruined leg: to cover, not to run)
+
+
+## How much of that it bears: the braver the world's foes (Enemy skill), the more.
+func nerve_at(base: float) -> float:
+	return base + ([-0.08, 0.0, 0.08][FoeTactics.rule()] if human() else 0.0)
+
+
 ## The foe's mind, each frame: what it notices, and where it goes when it is not hunting.
 ## Returns the way it wants to go, or null when it hunts and the usual closing in applies.
 func _think(delta: float, p: Node3D, fd: float, speed: float):
@@ -5290,8 +5351,8 @@ func _think(delta: float, p: Node3D, fd: float, speed: float):
 			_lost_t += 0.3
 	if mind == "hunt" and fd < 5.0:
 		_lost_t = 0.0   # close enough to hear its breathing
-	# Badly hurt, an Unlit breaks off and runs, once, then comes back at you
-	if mind == "hunt" and not _fled and human() and hp < max_hp * 0.3:
+	# Badly hurt, a person breaks off and runs, once, then comes back at you (one who can only crawl does not try)
+	if mind == "hunt" and not _fled and human() and float(_carry[1]) <= 0.0 and hurt_k() > nerve_at(NERVE):
 		_fled = true
 		mind = "flee"
 		_flee_t = 5.0
@@ -5389,7 +5450,7 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 	_bar_tick(delta)
 	if WPerf.on: _lap_mark("looks")
 	var want := Vector3.ZERO
-	var hurt_bad := hp < max_hp * 0.35
+	var hurt_bad := hurt_k() > nerve_at(HURT_BAD)
 	var away = null if frozen or _prowl else _think(delta, p, fd, speed)
 	if WPerf.on: _lap_mark("think")
 	if away != null:

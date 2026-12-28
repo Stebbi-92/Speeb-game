@@ -11,6 +11,10 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **More base pieces polished:** the planter box is planks with a rim, the candles are wax, the brazier's basket is iron and the paw stone is pale stone with grit.
 - **Each land grows its own:** the Dead Forest has spore-caps whose gills glow a faint violet at night, the Rust Dunes have dry thorn scrub flecked with yellow blossom, and the Ash Plains have cinderwort, a grey rosette with an ember glow at its heart.
 - **Rain by land:** rain soaks the ground and it dries after. The Ash Plains turn dark and slick as mud; the Rust Dunes drink it, barely darken and dry fast, and the rain there falls thin; the Dead Forest floor stays wet longest, and a low mist hangs between the trees while it does.
+- **People feel their wounds:** the Unlit and the Hearthless now fall back, keep to cover or run when they have lost much blood, when their breath fails or when an arm or a leg is ruined, and not only when the trunk is torn. How soon goes by "Enemy skill". Forms still keep coming.
+- **The Hearthless say where they are hurt,** each in one of four voices.
+- **A bestiary in the journal:** a page for each form you have slain or wounded. The first time you strike a part of its insides (a lung, an artery, the bile sac of a Bile Choir) the page writes down what that does.
+- **Wiki:** Combat explains where to aim, and a new page, Wound Care, covers your own wounds.
 
 ## 0.49.0 (the open road)
 

@@ -2015,6 +2015,101 @@ func debug_bestiary() -> void:
 	get_tree().quit()
 
 
+## Testing aid: people feel all of a wound (LesserSpeeb.hurt_k): blood, breath and a ruined arm or leg send them off as a
+## torn trunk does, by Enemy skill; a form minds only its trunk. And a bandit speaks of his wounds in a bandit's voice.
+func debug_nerve() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var said := []
+	var runs := {}
+	for c in ["whole", "blood", "air", "arm", "leg", "scratch", "form"]:
+		var k := "hollow" if c == "form" else "hl_rifle"
+		var e := spawn_at(k, player.global_position + Vector3(14, 1.5, 6))
+		for i in 3:
+			await get_tree().physics_frame
+		match c:
+			"blood", "form": e.body.blood = 0.68
+			"air": e.body.air = 0.4
+			"arm": e._carry = [0.0, 0.0, 1.0, 0.0]
+			"leg": e._carry = [1.0, 0.0, 0.0, 0.0]
+			"scratch":
+				e.hp = e.max_hp * 0.8
+				e.body.blood = 0.95
+		runs[c] = [snappedf(e.hurt_k(), 0.01), e.hurt_k() > e.nerve_at(LesserSpeeb.HURT_BAD), e.hurt_k() > e.nerve_at(LesserSpeeb.NERVE)]
+		if c == "blood":
+			# For true: losing blood and whole in the trunk, he breaks off
+			e.mind = "hunt"
+			e._think(0.02, player, 14.0, 4.0)
+			said.append(e.mind)
+		if c == "arm":
+			e._speak_t = 0.01
+			e._speak_wounds(0.1, e._carry, 0.0)
+			said.append(e.wound_voice())
+			said.append(not e.said_wounds.is_empty() and WVoices.wounded_line(e.wound_voice(), "arm") != "")
+		e.queue_free()
+	var bad: Array = runs.keys().filter(func(c): return runs[c][1])
+	var run: Array = runs.keys().filter(func(c): return runs[c][2])
+	print("NERVE %s" % [runs])
+	print("NERVE falls_back=%s breaks=%s bled=%s voice=%s spoke=%s" % ["+".join(bad), "+".join(run), said[0], said[1], said[2]])
+	get_tree().quit()
+
+
+## Testing aid: a pilgrim learns a form's insides by striking them (FoeLore): each part once, told only the first time,
+## kept in the save; every part of every kind has its line; and the pages draw.
+func debug_lore() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	lore.clear()
+	var bare: Array = []
+	var n := 0
+	for k in LesserSpeeb.KINDS:
+		for p in FoeLore.parts_of(k):
+			n += 1
+			if FoeLore.line(k, p) == "":
+				bare.append("%s/%s" % [k, p])
+		for p in FoeLore.OWN.get(k, {}):
+			if not p in FoeLore.parts_of(k):
+				bare.append("%s has no %s" % [k, p])
+	print("LORE parts=%d bare=%s" % [n, bare])
+	var e := spawn_at("unlit_gun", player.global_position + Vector3(8, 1.5, 0))
+	for i in 4:
+		await get_tree().physics_frame
+	var fr := Anatomy.frame_of(e)
+	var h: Array = Anatomy.brain_of(fr)
+	var front: Vector3 = fr.front
+	LesserSpeeb.harm_arm = "carbine"
+	_anat_shot(e, Anatomy._place(fr, Vector3(.1, .7, .05)), -front, 5.0)
+	var first: Array = lore.get("unlit_gun", []).duplicate()
+	_anat_shot(e, h[0], fr.left, e.max_hp * 1.5)
+	var then: Array = lore.get("unlit_gun", []).duplicate()
+	print("LORE first=%s brain=%s" % [first, "brain" in then])
+	_w_learnt("unlit_gun", ["brain", "brain"])
+	var once: bool = lore.unlit_gun.count("brain") == 1
+	_w_learnt("hollow", ["brain"])
+	_w_learnt("nothing_known", ["brain"])
+	var back := clean_lore(JSON.parse_string(JSON.stringify(char_data().get("lore"))))
+	var foul := clean_lore({"unlit_gun": ["brain", "crown"], "nobody": ["brain"], "wisp": "x"})
+	print("LORE once=%s kept=%s foul=%s old=%s" % [once, back == lore, foul, clean_lore(null)])
+	slain_kinds = {"wisp": true, "brute": true, "unlit_gun": true}
+	ui._jtab = "bestiary"
+	ui._open("journal")
+	var said := ""
+	for sel in ["brute", "wisp", "unlit_gun"]:
+		ui._bsel = sel
+		ui._redraw_now()
+		await get_tree().process_frame
+		var words := ""
+		for l in ui._body.find_children("*", "Label", true, false):
+			if not (l as Label).is_queued_for_deletion():
+				words += (l as Label).text + "|"
+		said += " %s=%s" % [sel, {"brute": words.contains("Nothing known yet"), "wisp": words.contains("No body to speak of"), "unlit_gun": words.contains("it drops at once")}[sel]]
+	print("LORE page%s" % said)
+	get_tree().quit()
+
+
 ## Testing aid: leaving right after hosting does not wait on the router's answer.
 func debug_hostleave() -> void:
 	while not ready_world:

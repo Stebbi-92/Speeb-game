@@ -118,6 +118,7 @@ var visited := {}
 var known_ruins := {}
 var traces_seen := {}   ## the isles' small scenes this player has looked at (see WIsleLife.TRACES)
 var slain_kinds := {}   ## the forms this player has slain at least once: the first of each opens its bestiary page
+var lore := {}          ## form -> the parts of its insides a blow of theirs has met (FoeLore)
 var piece_next := 1
 var satchel_next := 1
 var ready_world := false
@@ -10144,22 +10145,62 @@ func _bestiary(e: LesserSpeeb) -> void:
 	if slain_kinds.has(key) or _pfail:
 		return
 	slain_kinds[key] = true
+	hud.revelation("Bestiary: %s (%d of %d known)" % [str(e.spec.name), slain_kinds.size(), bestiary_total()], bestiary_text(e.spec))
+	_completion_check()
+	WPlaylog.note("First %s slain" % str(e.spec.name))
+
+
+## What a form's page says of it: what it is, what it fears and what it shrugs off.
+static func bestiary_text(spec: Dictionary) -> String:
 	var weak: Array = []
-	for h in e.spec.get("weak", {}):
-		if float(e.spec.weak[h]) > 1.0:
+	for h in spec.get("weak", {}):
+		if float(spec.weak[h]) > 1.0:
 			weak.append(HARM_WORDS.get(h, h))
 	var hard: Array = []
-	for h in e.spec.get("tough", {}):
-		if float(e.spec.tough[h]) < 1.0:
+	for h in spec.get("tough", {}):
+		if float(spec.tough[h]) < 1.0:
 			hard.append(HARM_WORDS.get(h, h))
-	var text := str(e.spec.get("text", ""))
+	var text := str(spec.get("text", ""))
 	if not weak.is_empty():
 		text += " Weak to %s." % ", ".join(weak)
 	if not hard.is_empty():
 		text += " Hard against %s." % ", ".join(hard)
-	hud.revelation("Bestiary: %s (%d of %d known)" % [str(e.spec.name), slain_kinds.size(), bestiary_total()], text)
-	_completion_check()
-	WPlaylog.note("First %s slain" % str(e.spec.name))
+	return text
+
+
+## A blow of this pilgrim's met parts of a form's insides (LesserSpeeb._teach): its page keeps what they do. Said once,
+## the first time ever a thing is learned: another form with the same insides only has it written down.
+func _w_learnt(key: String, parts: Array) -> void:
+	var f := FoeLore.form_of(key)
+	if f.is_empty() or _pfail or Net.dedicated:
+		return
+	var known: Array = lore.get(key, []).duplicate()
+	var fresh := ""
+	for p in parts:
+		var t := FoeLore.line(str(f.kind), str(p))
+		if t == "" or p in known:
+			continue
+		var old := false
+		for k in lore:
+			var g := FoeLore.form_of(str(k))
+			old = old or (not g.is_empty() and p in lore[k] and FoeLore.line(str(g.kind), str(p)) == t)
+		known.append(str(p))
+		if not old and fresh == "":
+			fresh = t
+	lore[key] = known
+	if fresh != "":
+		hud.notify("Bestiary, %s. %s" % [str(f.name), fresh])
+
+
+static func clean_lore(d) -> Dictionary:
+	var out := {}
+	if d is Dictionary:
+		for k in d:
+			var f := FoeLore.form_of(str(k))
+			if d[k] is Array and not f.is_empty():
+				var parts := FoeLore.parts_of(str(f.kind))
+				out[str(k)] = (d[k] as Array).map(func(p): return str(p)).filter(func(p): return p in parts)
+	return out
 
 
 func team_kill(e: LesserSpeeb) -> void:
@@ -11644,7 +11685,7 @@ func char_data() -> Dictionary:
 	return {
 		"v": SAVE_FORMAT, "made_by": game_version(), "inv": _pack_kept(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
-		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "completed": rewards_had, "paid": steps_paid,
+		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "lore": lore, "completed": rewards_had, "paid": steps_paid,
 		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved, "post": post.to_data() if post else {},
 		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(), "wounds": wounds.to_data(), "aid_kit": inv.kit_data(), "cotton": true,
 	}
@@ -11693,6 +11734,7 @@ func apply_char(d: Dictionary) -> void:
 	traces_seen = d.get("traces", {}) if d.get("traces") is Dictionary else {}
 	surveys = d.get("surveys", {}) if d.get("surveys") is Dictionary else {}
 	slain_kinds = d.get("slain", {}) if d.get("slain") is Dictionary else {}
+	lore = clean_lore(d.get("lore"))   # (older saves: none)
 	rewards_had = d.get("completed", {}) if d.get("completed") is Dictionary else {}
 	_paid_known = d.get("paid") is Dictionary
 	steps_paid = d.get("paid", {}) if _paid_known else {}
