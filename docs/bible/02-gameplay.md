@@ -385,7 +385,9 @@ A base grows into a place of the fellowship's own, as the wider world's 0.10 pla
 
 - **Camp** (as before): up to three settlers. At three they ask the place's name; sit by the fire to give it. The name hangs over the fire and shows on the map and the compass.
 - **Hamlet:** named, three settlers, a Well and a cooking station within the fire's ground. Up to six settlers, a spare bed for each.
-- **Village** (to come): six settlers, ten beds, a wall ring with a gate and a Watch-fire. Up to ten, with guards and a trader.
+- **Village:** named, six settlers, a Watch-fire, a gate and a wall ring (twelve lengths of wall, palisade, barricade or fence) within the fire's ground, with the hamlet's well and cooking station. Up to ten settlers, a spare bed for each.
+- **Watch-fire** (Camp, fifth fire; 20 stone, 4 bar iron, 4 oil, 1 salt crystal): a village's own small beacon, oil in an iron bowl on a stone column. Not one of the nine. No foe rises within 60 paces and the night does not come into its ground, as in a town's watch; a raid still comes.
+- **A town's own trades:** a hamlet draws farmers, a village also guards and traders. A farmer takes in ripe planters about the fire at dawn and sows them again. A guard shoots at foes within 40 paces of the fire at night; worn down by foes at the fire, a guard is knocked down until dawn, never killed. A trader's caravan comes every seventh dawn and leaves its goods in the chest.
 - **Needs, never upkeep:** a hamlet wants food in its chests (one for each settler), wood for its fires (twelve hours, or ten deadwood) and a snug fire. Nothing is eaten. Each thing short halves what every settler brings at dawn, and the Ledger Board names it. Only a cold fire sends settlers away.
 
 ### Five base pieces (0.50)

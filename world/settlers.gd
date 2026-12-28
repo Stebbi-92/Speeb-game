@@ -16,7 +16,17 @@ const KEEPER_MEND := 0.1  ## of each piece's whole strength a fire-keeper mends 
 const STEPS := [
 	{"name": "camp", "cap": 3},
 	{"name": "hamlet", "cap": 6, "settlers": 3, "named": true, "pieces": ["well", "cookpot"]},
+	{"name": "village", "cap": 10, "settlers": 6, "named": true, "pieces": ["well", "cookpot", "watch_fire", "gate"], "ring": 12},
 ]
+## The edge pieces that make a village's wall ring (a gate is asked for apart)
+const RING_KINDS := ["wall", "stonewall", "palisade", "barricade", "dome_barricade", "iron_fence", "half_wall", "window", "doorway"]
+## A guard (0.50): shoots at a raider within reach of the fire at night; pressed hard, is knocked down until dawn, never killed
+const GUARD_REACH := 40.0
+const GUARD_SHOT := 22.0     ## harm a shot
+const GUARD_EVERY := 2.0     ## seconds between shots
+const GUARD_GRIT := 100.0
+const GUARD_PRESS := 6.0     ## a raider this near the fire wears a guard down
+const TRADER_EVERY := 7      ## a trader's caravan comes in every this many dawns
 const NAME_AT := 3       ## settlers before the place may be named
 const NEED_FUEL := 12.0  ## hours of wood in the fires (or this much deadwood in the chests) a town wants
 const JOBS := {
@@ -24,6 +34,10 @@ const JOBS := {
 	"salter": {"name": "salt-digger", "goods": {"salt": 12}, "line": "Salt keeps. Salt pays. I dig."},
 	"scavenger": {"name": "scavenger", "goods": {"scrap": 4, "cloth": 2}, "line": "The old roads still give, a little at a time."},
 	"hunter": {"name": "hunter", "goods": {"hide": 1, "raw_meat": 2}, "line": "Hide and meat. The beasts are thinner every year."},
+	# A town's own trades (0.50): they come only to a place grown to their step
+	"farmer": {"name": "farmer", "goods": {"grain": 4}, "step": 1, "line": "Give me a planter and a season, and nobody here goes hungry."},
+	"guard": {"name": "guard", "goods": {}, "step": 2, "line": "I'll walk the wall at night. Whatever comes, it comes past me first."},
+	"trader": {"name": "trader", "goods": {}, "step": 2, "line": "Every week my people bring a cart through. You'll want to see what's on it."},
 	"keeper": {"name": "fire-keeper", "goods": {}, "line": "I'll keep the fire, and patch what the night knocks. Go on, I've got it."},
 }
 ## What each trade teaches the fellowship when one of its kind settles (a recipe's "needs").
@@ -36,6 +50,9 @@ const WANTS := {
 	"scavenger": [["oil", 2], ["meat", 4], ["shells", 20]],
 	"hunter": [["salt", 20], ["rounds", 30], ["bandage", 2]],
 	"keeper": [["wood", 20], ["oil", 2], ["tar", 3]],
+	"farmer": [["bone", 4], ["salt", 10], ["tuber_seed", 3]],
+	"guard": [["rounds", 40], ["bandage", 3], ["meat", 4]],
+	"trader": [["cloth", 6], ["salt", 20], ["oil", 2]],
 }
 ## A favour done (WQuests.FAVOURS): a fitting and a little coin, left in the chest.
 const FAVOUR_PAY := [["fittings_fine", 1], ["coin", 3]]
@@ -47,6 +64,7 @@ var list: Array = []     ## {id, fire, job, name, seed}
 var _next := 1
 var _nodes := {}         ## id -> the figure walking about the base
 var _tally: Array = []   ## (host) this dawn's lines for the Ledger Board, as they happen
+var _guard := {}         ## (host) settler id -> {"grit", "t" (seconds to the next shot), "down"}
 
 
 func _init(world) -> void:
@@ -123,8 +141,66 @@ func missing_for(fire: int, i: int) -> Array:
 		out.append("a name")
 	for k in sd.get("pieces", []):
 		if not w.builder.near_kind(fp, k, GROUND):
-			out.append({"well": "a well", "cookpot": "a cooking station"}.get(k, "a " + str(Items.PIECES.get(k, {}).get("name", k)).to_lower()))
+			out.append({"well": "a well", "cookpot": "a cooking station", "watch_fire": "a Watch-fire", "gate": "a gate in its wall"}.get(k, "a " + str(Items.PIECES.get(k, {}).get("name", k)).to_lower()))
+	if int(sd.get("ring", 0)) > 0:
+		var walls := ring_at(fire)
+		if walls < int(sd.ring):
+			out.append("a wall about it (%d of %d lengths)" % [walls, int(sd.ring)])
 	return out
+
+
+## The lengths of wall, fence or palisade standing within a fire's ground (a village wants a ring of them).
+func ring_at(fire: int) -> int:
+	var fp: Vector3 = w.pieces[fire].pos
+	var n := 0
+	for pid in w.pieces:
+		var pc: Dictionary = w.pieces[pid]
+		if pc.kind in RING_KINDS and Vector2(pc.pos.x, pc.pos.z).distance_to(Vector2(fp.x, fp.z)) < GROUND:
+			n += 1
+	return n
+
+
+# ------------------------------------------------------------------ a village's guards (0.50)
+
+## (host, twice a second) At night each guard who is up shoots at the nearest raider within reach of the fire, and is
+## worn down by raiders pressing on the fire; worn out, they are knocked down until dawn. Never killed.
+func guard_tick(dt: float) -> void:
+	if not Net.authority() or not w.night:
+		return
+	for s in list:
+		if str(s.job) != "guard" or not w.pieces.has(int(s.fire)):
+			continue
+		var g: Dictionary = _guard.get(int(s.id), {"grit": GUARD_GRIT, "t": 0.0, "down": false})
+		_guard[int(s.id)] = g
+		if g.down:
+			continue
+		var fp: Vector3 = w.pieces[int(s.fire)].pos
+		var best = null
+		var bd := GUARD_REACH
+		var pressed := 0
+		for e in w.enemies:
+			if not is_instance_valid(e) or not e.is_alive():
+				continue
+			var d: float = e.global_position.distance_to(fp)
+			if d < GUARD_PRESS:
+				pressed += 1
+			if d < bd:
+				bd = d
+				best = e
+		g.t = float(g.t) - dt
+		if best != null and float(g.t) <= 0.0:
+			g.t = GUARD_EVERY
+			best.hurt(GUARD_SHOT, (best.global_position - fp).normalized())
+			w.shared("_w_guard_shot", [fp + Vector3(0, 1.5, 0), best.global_position])
+		if pressed > 0:
+			g.grit = float(g.grit) - 8.0 * pressed * dt
+			if float(g.grit) <= 0.0:
+				g.down = true
+				w.shared("_w_note", ["%s the guard is knocked down. They will be up again at dawn." % s.name])
+
+
+func guard_down(id: int) -> bool:
+	return bool(_guard.get(id, {}).get("down", false))
 
 
 ## What a town (a hamlet or more) is short of, now: some of "food", "fuel", "safety". A camp wants nothing.
@@ -170,6 +246,12 @@ func host_dawn(chance := CHANCE) -> void:
 	if not Net.authority():
 		return
 	_tally = []
+	for id in _guard.keys():
+		if bool(_guard[id].get("down", false)):
+			for s in list:
+				if int(s.id) == int(id):
+					_tally.append("%s the guard was knocked down in the night, and is up again." % s.name)
+	_guard.clear()
 	for s in list.duplicate():
 		var fire := int(s.fire)
 		if not w.pieces.has(fire) or not w.burning(fire):
@@ -181,7 +263,9 @@ func host_dawn(chance := CHANCE) -> void:
 	for pid in w.pieces.keys():
 		# A banner within the fire's ground is seen from far off: a wanderer is likelier to come
 		if room_at(pid) and randf() < (chance + BANNER_DRAW if w.builder.near_kind(w.pieces[pid].pos, "banner", GROUND) else chance):
-			var job: String = JOBS.keys()[randi() % JOBS.size()]
+			var stp := step_at(pid)
+			var jobs: Array = JOBS.keys().filter(func(j): return int(JOBS[j].get("step", 0)) <= stp)
+			var job: String = jobs[randi() % jobs.size()]
 			var nm: String = NAMES[randi() % NAMES.size()]
 			var wl: Array = WANTS[job]
 			w.shared("_w_settler", [{"id": _next, "fire": pid, "job": job, "name": nm, "seed": randi(), "want": wl[randi() % wl.size()]}])
@@ -363,6 +447,35 @@ func _work(s: Dictionary) -> void:
 	var cids := chests_at(fire)
 	if cids.is_empty():
 		return
+	if s.job == "guard":
+		_tally.append("%s the guard kept watch on the wall." % s.name)
+		return
+	if s.job == "trader":
+		if (int(w.day) + int(s.seed)) % TRADER_EVERY == 0:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = int(s.seed) + int(w.day)
+			var got := Items.roll("caravan", 4, rng)
+			var bits0: Array = []
+			for it in got:
+				_put(cids, str(it[0]), int(it[1]))
+				bits0.append("%d %s" % [int(it[1]), Items.iname(str(it[0])).to_lower()])
+			_tally.append("%s the trader's caravan came in, and left %s in the chest." % [s.name, ", ".join(bits0)])
+		else:
+			_tally.append("%s the trader's caravan is %d %s off." % [s.name, TRADER_EVERY - (int(w.day) + int(s.seed)) % TRADER_EVERY, "dawn" if TRADER_EVERY - (int(w.day) + int(s.seed)) % TRADER_EVERY == 1 else "dawns"])
+		return
+	if s.job == "farmer":
+		# Takes in what is ripe in the planters about the fire, and sows each again with the same seed
+		var took := 0
+		for pid in w.pieces.keys():
+			var pc: Dictionary = w.pieces[pid]
+			if pc.kind != "planter" or str(pc.crop) == "" or w.crop_left(pid) > 0.0 or pc.pos.distance_to(w.pieces[fire].pos) > GROUND:
+				continue
+			var info: Dictionary = Items.info(str(pc.crop))
+			_put(cids, str(info.grows), int(info["yield"][1]))
+			w.shared("_w_plant", [pid, str(pc.crop), w.world_hours()])
+			took += 1
+		if took > 0:
+			_tally.append("%s the farmer took in %d %s and sowed again." % [s.name, took, "planter" if took == 1 else "planters"])
 	var goods: Dictionary = JOBS[s.job].goods
 	var bits: Array = []
 	# A town short of something brings half for each want (never nothing): needs slow the gifts, and no one leaves

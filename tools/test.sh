@@ -257,6 +257,7 @@ check ale       debug_ale      "ALE brewed=4 bottles=8 cant=true slow=true tipsy
 check dread     debug_dread    "DREAD dark=([5-9]|1[0-9]) lamp=[2-7] drawn=true by_fire=[5-7][0-9] day=[2-4][0-9]"
 check settlers  debug_settlers "SETTLERS snug=[4-8] room=true came=2 shown=2 brought=12 reloaded=true gone=true taught=true paid=true"
 check towns     debug_towns    "TOWNS early_refused=true camp_full=true told=true named=true hamlet=true room=true halved=true stayed=true tallied=true fed=true marked=true label=true kept=true"
+check village   debug_village  "VILLAGE hamlet=true told=true early_jobs=true village=true watched=true shot=true down=true alive=true up=true farmed=true traded=true"
 check kin       debug_kin      "KIN made=37/37 copies=37 in_lands=16 bad=\[\] kinds=[67][0-9]"
 check kraken    debug_kraken   "KRAKEN found=true pulled=true rose=true hp=[0-9]+ chest=true trophy=1 stays_down=true"
 check spirit    debug_spirit   "SPIRIT came=true again_refused=true bitten=true left=[0-9]+ faded=true cold=true warm=true town_refused=true"

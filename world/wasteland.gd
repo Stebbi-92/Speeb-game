@@ -3498,9 +3498,26 @@ func beacon_ground(p: Vector3) -> bool:
 func sheltered_at(p: Vector3) -> bool:
 	if hall and hall.inside(p):
 		return true
-	if beacon_ground(p) or town_watch_at(p):
+	if beacon_ground(p) or town_watch_at(p) or watch_fire_at(p):
 		return true
 	return snug_base_at(p) >= 0
+
+
+## Within a village's Watch-fire ground (0.50): the night does not come in, as in a town's watch.
+func watch_fire_at(p: Vector3) -> bool:
+	for pid in pieces:
+		var pc: Dictionary = pieces[pid]
+		if pc.kind == "watch_fire" and Vector2(p.x, p.z).distance_to(Vector2(pc.pos.x, pc.pos.z)) < float(Items.PIECES.watch_fire.ward):
+			return true
+	return false
+
+
+## A guard's shot (0.50): a flash and a crack where they stand, everyone's own.
+func _w_guard_shot(from: Vector3, to: Vector3) -> void:
+	if Net.dedicated or player == null or player.global_position.distance_to(from) > 160.0:
+		return
+	sfx("rifle", -8, from)
+	burst(from, Color(1.0, 0.8, 0.45))
 
 
 ## A lit snug camp whose ground this is, or -1: a burning campfire with a roof over it and walls about it.
@@ -6399,7 +6416,7 @@ func _keep_safe() -> void:
 		# A raid is meant to come into a camp, but none of the night's raiders may stand within a town's watch:
 		# there it has no one it may hunt, and it would stand there still until dawn ("raid" alone also marks
 		# what a check or a story puts down on purpose)
-		if (settlement_at(p, TOWN_SAFE - 6.0) != "" and (not e.has_meta("raid") or e.has_meta("night_raid"))) or (not e.has_meta("raid") and (snug_base_at(p, -4.0) >= 0 or beacon_ground(p))):
+		if (settlement_at(p, TOWN_SAFE - 6.0) != "" and (not e.has_meta("raid") or e.has_meta("night_raid"))) or (not e.has_meta("raid") and (snug_base_at(p, -4.0) >= 0 or beacon_ground(p) or watch_fire_at(p))):
 			e.die(false)   # a bare fire's or a torch's ward keeps things from rising, not out (0.41)
 
 
