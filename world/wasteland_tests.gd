@@ -22228,6 +22228,75 @@ func debug_landways() -> void:
 		once = inv.count("scrap") + inv.count("coin") + inv.count("matches") == had
 	print("LANDWAYS sky=%s dim=%s hush=%.2f open=%.2f soft=%.2f up=%.2f riding=%.2f sand_storm=%s ridged=%s devils=%d same=%s gave=%s once=%s bed=%s simhush=%s" % [sky_ok, dim, hush, open_hush, slowed, up, riding, sand_storm, ridged, found.size(), same, gave, once, _beds.has("sand"), sim_hush])
 
+## Testing aid: each launch land's own sound. The Ash Plains' bed is heard on the plains and nowhere else (the sand's
+## in the dunes, the leaves in the forest); each land's spot sounds are its own (a creak or a falling limb in the
+## forest, a trickle or a booming dune in the dunes, none on the plains), a dune never booms at night, and they are
+## played out on the land; an ash devil roars from where it walks; and every sound is there to load.
+func debug_landsounds() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	weather.set_kind("clear", 900.0, 0.0)
+	weather.k = 0.0
+	var spot := _land_spots()
+	var beds := {}
+	for bn in ["ash", "dunes", "forest"]:
+		player.place(spot[bn] + Vector3(0, 0.3, 0), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		lands._survey(player.global_position)
+		_place_sounds()
+		await get_tree().create_timer(0.8).timeout
+		beds[bn] = [(_beds["ash"] as AudioStreamPlayer).volume_db, (_beds["sand"] as AudioStreamPlayer).volume_db, (_beds["forest"] as AudioStreamPlayer).volume_db]
+	var ash_bed: bool = beds.ash[0] > -35.0 and beds.dunes[0] < -50.0 and beds.forest[0] < -50.0
+	var own_beds: bool = beds.dunes[1] > beds.ash[1] + 10.0 and beds.forest[2] > beds.ash[2] + 10.0
+	# Which sound each land makes
+	var made := {"ash": {}, "dunes": {}, "forest": {}, "dunes_night": {}}
+	for i in 400:
+		var roll := (i + 0.5) / 400.0
+		for bn in ["ash", "dunes", "forest"]:
+			var nm := WLands.spot_for(bn, 0.6, false, roll)
+			if nm != "":
+				made[bn][nm] = true
+		var nn := WLands.spot_for("dunes", 0.6, true, roll)
+		if nn != "":
+			made.dunes_night[nn] = true
+	var kinds_ok: bool = made.ash.is_empty() and made.forest.has("land_creak") and made.forest.has("land_crack") and made.forest.size() == 2 \
+		and made.dunes.has("land_slide") and made.dunes.has("land_dunesong") and made.dunes.size() == 2 and not made.dunes_night.has("land_dunesong")
+	# Played out on the land: in the forest, some are heard; on the plains none
+	lands.spots_heard.clear()
+	for bn in ["forest", "ash"]:
+		player.place(spot[bn] + Vector3(0, 0.3, 0), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		lands._survey(player.global_position)
+		for i in 40:
+			lands._spot_t = 0.0
+			lands._spot_sounds(player.global_position, 0.5)
+	var forest_heard: int = int(lands.spots_heard.get("land_creak", 0)) + int(lands.spots_heard.get("land_crack", 0))
+	var played: bool = forest_heard > 0 and lands.spots_heard.keys().all(func(k): return k in ["land_creak", "land_crack"])
+	# An ash devil roars from where it walks
+	var roar := "none"
+	player.place(spot["ash"] + Vector3(0, 0.3, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	for k in 200:
+		clock = 10.0 + k * 0.03
+		lands._devils_near(player.global_position)
+		if not lands.devils.is_empty():
+			break
+	if not lands.devils.is_empty():
+		var d: Dictionary = lands.devils[0]
+		var mid := float(d.t0) + float(d.life) * 0.5
+		clock = fposmod(mid * 24.0 / DAY_SECONDS, 24.0)
+		day = int(floor(mid * 24.0 / DAY_SECONDS / 24.0))
+		lands._devils_tick(player.global_position, 0.1)
+		var snd: AudioStreamPlayer3D = lands._devil_snd[0]
+		roar = str(snd.playing and snd.volume_db > -20.0 and snd.get_parent().visible)
+	var files := Level.takes_of("land_creak").size() == 4 and Level.takes_of("land_crack").size() == 3 and Level.takes_of("land_dunesong").size() == 3 \
+		and Level.takes_of("land_slide").size() == 3 and ResourceLoader.exists("res://assets/audio/amb_ash.ogg") and ResourceLoader.exists("res://assets/audio/land_whirl.ogg")
+	print("LANDSOUNDS ash_bed=%s own_beds=%s kinds=%s played=%s forest=%d roar=%s files=%s" % [ash_bed, own_beds, kinds_ok, played, forest_heard, roar, files])
+	get_tree().quit()
+
+
 ## Testing aid: the cigarette's own physics and what it does to you. The coal flares under a draw and dulls
 ## after; the ash sags toward the ground as it grows and falls as a piece that lands and crumbles; a flicked
 ## end flies forward, strikes and comes to rest on the ground, and its stub is laid there; rain dims the coal
