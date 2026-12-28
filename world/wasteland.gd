@@ -7766,8 +7766,6 @@ func toggle_ears() -> void:
 	sfx("carve", -10)
 	rearm()
 	_armour_hud()
-	if is_instance_valid(ui):
-		ui.set_ears(str(arms.wear.get("ears", "")))
 
 
 ## Takes up the arms now chosen, without refilling what is thrown or used.
@@ -10462,7 +10460,8 @@ func _bestiary(e: LesserSpeeb) -> void:
 	if slain_kinds.has(key) or _pfail:
 		return
 	slain_kinds[key] = true
-	hud.revelation("Bestiary: %s (%d of %d known)" % [str(e.spec.name), slain_kinds.size(), bestiary_total()], bestiary_text(e.spec))
+	# What it fears and shrugs off is the pilgrim's to find out, or to read on the page: the card only tells what it is
+	hud.revelation("Bestiary: %s (%d of %d known)" % [str(e.spec.name), slain_kinds.size(), bestiary_total()], str(e.spec.get("text", "")))
 	_completion_check()
 	WPlaylog.note("First %s slain" % str(e.spec.name))
 
@@ -10485,28 +10484,17 @@ static func bestiary_text(spec: Dictionary) -> String:
 	return text
 
 
-## A blow of this pilgrim's met parts of a form's insides (LesserSpeeb._teach): its page keeps what they do. Said once,
-## the first time ever a thing is learned: another form with the same insides only has it written down.
+## A blow of this pilgrim's met parts of a form's insides (LesserSpeeb._teach): its page keeps what they do. Nothing is
+## said in the fight (0.51): the pilgrim learns where to strike by striking, or reads it later in the bestiary.
 func _w_learnt(key: String, parts: Array) -> void:
 	var f := FoeLore.form_of(key)
 	if f.is_empty() or _pfail or Net.dedicated:
 		return
 	var known: Array = lore.get(key, []).duplicate()
-	var fresh := ""
 	for p in parts:
-		var t := FoeLore.line(str(f.kind), str(p))
-		if t == "" or p in known:
-			continue
-		var old := false
-		for k in lore:
-			var g := FoeLore.form_of(str(k))
-			old = old or (not g.is_empty() and p in lore[k] and FoeLore.line(str(g.kind), str(p)) == t)
-		known.append(str(p))
-		if not old and fresh == "":
-			fresh = t
+		if FoeLore.line(str(f.kind), str(p)) != "" and not p in known:
+			known.append(str(p))
 	lore[key] = known
-	if fresh != "":
-		hud.notify("Bestiary, %s. %s" % [str(f.name), fresh])
 
 
 static func clean_lore(d) -> Dictionary:
@@ -10899,8 +10887,6 @@ func _cat_tick(delta: float) -> void:
 		rally()
 	if Input.is_action_just_pressed("ears") and not player.input_locked and not get_tree().paused:
 		toggle_ears()
-	if is_instance_valid(ui):
-		ui.set_ears(str(arms.wear.get("ears", "")))
 	if Input.is_action_just_pressed("whistle") and not player.input_locked and cat:
 		WWhistle.play(self)   # a real whistle, not a bell (0.40)
 		cat.call_to(player)

@@ -326,12 +326,8 @@ func smother_fx(state: int, from: Vector3, to: Vector3, secs: float) -> void:
 				if not _smother_told:
 					_smother_told = true
 					w.hud.alert_banner("It pours itself over the flame", "Strike the Voice Below hard while it pours, or the flame is driven back.")
-				else:
-					w.hud.notify("It pours itself over the flame. Strike it hard!")
 		1:
 			w.sfx("bell", -2, to, 1.2)
-			if near:
-				w.hud.notify("The smother breaks. It reels: strike now.")
 		2:
 			w.sfx("dissolve", 4, to, 0.6)
 			var fl: Node3D = w.beacon_nodes[8].flame

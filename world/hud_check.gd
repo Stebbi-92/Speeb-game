@@ -63,13 +63,13 @@ func run(world) -> void:
 	w.get_tree().quit()
 
 
-## The longest step of any quest, as it is written on the screen.
+## The longest step of any quest, as the quest card writes it (its first sentence).
 func _longest_quest_step() -> String:
 	var best := ""
 	var src := FileAccess.get_file_as_string("res://world/quests.gd")
 	var re := RegEx.create_from_string("\"text\": \"([^\"]+)\"")
 	for m in re.search_all(src):
-		var t: String = WPlaces.words(m.get_string(1))
+		var t: String = WQuests.first_sentence(WPlaces.words(m.get_string(1)))   # the card shows a step's first sentence
 		if t.length() > best.length():
 			best = t
 	return best
@@ -77,7 +77,7 @@ func _longest_quest_step() -> String:
 
 ## Every worst case at once: what a busy moment in the waste can put on the screen.
 func fill(mode: String) -> void:
-	hud.set_objective("The Long Road to the Ninth Beacon of the Waste\n%s\nNext: carry your oil (3) to the Beacon of Restraint.\n1234 m north-west\n+9 more in the journal [%s]" % [_long_quest, Game.key_text("journal")])
+	hud.set_objective("The Long Road to the Ninth Beacon of the Waste\n%s\nNext: carry your oil (3) to the Beacon of Restraint.\n1234 m north-west" % _long_quest)
 	hud.toast.text = "+12 Deadwood,  +8 Stone,  +6 Scrap Iron,  +4 Cloth,  +3 Bone,  +2 Beacon Oil,  +1 Salt Crystal"
 	hud.toast.modulate.a = 1.0
 	if hud._feed == null or hud._feed.get_child_count() < 3:
@@ -92,7 +92,7 @@ func fill(mode: String) -> void:
 	hud.narration.text = "The ninth flame takes, and the ground beneath it groans. Something is climbing out of the mouth to put it out, and the night leans in close."
 	hud.narration.modulate.a = 1.0
 	hud.set_ammo(7, 8, 240)
-	hud.set_kit("Salt Rifle · Long Glass · Muzzle Brake     Fire 3     Smoke Kit 2     [H] Gunship +2")
+	hud.set_kit("Burst     JAMMED     [H] Gunship +2")
 	hud.set_streak(9)
 	hud.streak_label.scale = Vector2.ONE
 	hud.streak_label.modulate.a = 1.0
@@ -107,8 +107,7 @@ func fill(mode: String) -> void:
 	ui._clock.text = "Day 128   23:59   Dusk\nHigh Ember,  ash storm"
 	ui.set_hazard("The salt burns: you lose health while on the flats. A sheepskin wards it.")
 	ui.set_wound("Bleeding badly (body), and 3 more.  Hold [Comma or Mouse 4]: Ash-Moss", true)
-	ui.set_ears("electronic_earmuffs")   # the longest name of hearing protection, first on the boons' line
-	ui._boons.text = ui._ears_text + "   Hearty Stew 58m   Roast Boar 44m (thin)   Ember Tea 12m   Rested 40m"
+	ui._boons.text = "Cracked ribs (bad) 23h   Hearty Stew 58m   Roast Boar 44m (thin)   Ember Tea 12m   Rested 40m"
 	ui._xp_text.text = "Level 50   Renown 12    3 to spend  [K]    a renown reward to choose  [K]"
 	ui._xp_pop.text = "+1234"
 	ui._xp_pop.modulate.a = 1.0
