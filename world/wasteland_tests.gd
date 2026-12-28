@@ -25993,6 +25993,48 @@ func debug_landweather() -> void:
 	get_tree().quit()
 
 
+## The townsfolk's sculpted bodies, the pilot: with the setting on, a grown townsman near and walking is drawn as his
+## form (his own dyed coat, his feet on the ground) and his figure is hidden; a child, a woman or one sat at his day
+## keeps the figure; with the setting off, all are figures again.
+func debug_townsculpt() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	Game.sculpt_town = true
+	var at := gpos(WPlaces.spos("cinderwick"))
+	player.global_position = at + Vector3(0, 1, 6)
+	await get_tree().create_timer(0.5).timeout
+	var folk: Array = []
+	for i in 16:
+		var f := WTownsfolk.new().setup(self, at + Vector3((i % 4) * 1.6 - 2.4, 0, (i / 4) * 1.6), 6.0, 7000 + i * 13)
+		if i == 15:
+			f.size = 0.72
+		add_child(f)
+		f.global_position = f.home
+		folk.append(f)
+	await get_tree().create_timer(3.0).timeout
+	var men: Array = folk.filter(func(f): return f._form_fits())
+	var formed: Array = folk.filter(func(f): return f.formed)
+	var hidden_ok: bool = formed.all(func(f): return not f.fig.visible and f._form.visible)
+	var child_ok: bool = not folk[15].formed and folk[15].fig.visible
+	var others_ok: bool = folk.filter(func(f): return not f._form_fits()).all(func(f): return not f.formed and f.fig.visible)
+	var dyed: bool = formed.all(func(f): return f._form.own.w > 0.5)
+	var dyes := {}
+	for f in formed:
+		dyes[f._form.own.w] = true
+	var posed: bool = formed.any(func(f): return f._form.posed > 3)
+	var feet_ok := true
+	for f in formed:
+		for t in f._form.toes:
+			if t[1] and absf((f._form.global_transform * (t[0] as Vector3)).y - terrain.height_at(f.global_position.x, f.global_position.z)) > 0.25:
+				feet_ok = false
+	Game.sculpt_town = false
+	await get_tree().create_timer(0.3).timeout
+	var back: bool = folk.all(func(f): return not f.formed and (f.fig.visible or f._far))
+	print("TOWNSCULPT men=%d formed=%d hidden=%s child=%s others=%s dyed=%s dyes=%d posed=%s feet=%s back=%s" % [men.size(), formed.size(),
+		hidden_ok, child_ok, others_ok, dyed, dyes.size(), posed, feet_ok, back])
+	get_tree().quit()
+
+
 ## Testing aid: treating a wound is seen done. The weapon goes down, what is used comes up in its place, a friend is told
 ## what the hands are at and shows it, and all is as before when it is done or let go. And a body shot far off through a
 ## scope still falls by its joints.
