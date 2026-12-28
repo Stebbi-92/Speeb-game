@@ -1334,6 +1334,10 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "ca
 			w.personal_interactable(body, "Drink from the well", func(): w.drink_well())
 		"ledger_board":
 			w.personal_interactable(body, "Read the ledger", func(): w.ui.open_ledger())
+		"chart_table":
+			w.personal_interactable(body, "Ink in your road and read the chart", func(): w.chart.use())
+			body.set_meta("on_hold", func(): w.chart.who())
+			body.set_meta("hold_prompt", "See who has inked the chart")
 		"cat_basket":
 			w.personal_interactable(body, "Send your cat to its basket", func(): w.cat_to_basket(pid))
 		"long_table":
@@ -1765,6 +1769,27 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				var sh := _part(n, null, Vector3(0.28, 0.36, 0.01), Vector3(q[0], q[1], 0.04), paper, is_ghost)
 				if sh:
 					sh.rotation.z = q[2]
+		"chart_table":
+			# a broad table on four legs, the fellowship's chart spread on it (WChart draws the sheet), an ink pot
+			# and a ruler laid at its edge
+			_part(n, null, Vector3(2.2, 0.08, 1.5), Vector3(0, 0.9, 0), m.wood, is_ghost)
+			_part(n, body, Vector3(2.2, 0.94, 1.5), Vector3(0, 0.47, 0), null, false)
+			for x in [-0.98, 0.98]:
+				for z in [-0.62, 0.62]:
+					_part(n, null, Vector3(0.1, 0.86, 0.1), Vector3(x, 0.43, z), m.darkwood, is_ghost)
+			_part(n, null, Vector3(2.0, 0.06, 0.06), Vector3(0, 0.3, 0), m.darkwood, is_ghost)
+			if is_ghost:
+				_part(n, null, Vector3(1.3, 0.01, 1.3), Vector3(0, 0.95, 0), null, true)
+			else:
+				var sheet := MeshInstance3D.new()
+				var pm := PlaneMesh.new()
+				pm.size = Vector2(1.3, 1.3)
+				sheet.mesh = pm
+				sheet.material_override = w.chart.sheet_material()
+				sheet.position = Vector3(-0.2, 0.945, 0)
+				n.add_child(sheet)
+				_cyl(n, 0.05, 0.09, Vector3(0.75, 0.985, -0.4), m.iron, false)
+				_part(n, null, Vector3(0.05, 0.015, 1.1), Vector3(0.68, 0.948, 0.1), m.darkwood, false)
 		"cat_basket":
 			# a low round basket lined with cloth
 			_cyl(n, 0.55, 0.28, Vector3(0, 0.14, 0), m.thatch, is_ghost)

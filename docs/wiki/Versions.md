@@ -4,9 +4,13 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 
 ## Next version
 
+- **Cartography Table:** a new base piece, open from the start (8 deadwood, 3 cloth). It holds one chart for the whole fellowship: use it to ink in the ground you have walked and copy onto your map everything the others have inked. Every table shows the same chart, drawn on its sheet as the fog lifts, and a pilgrim who joins late reads at once what the rest have charted. Hold at a table to see who inked how much. The chart is kept with the world.
+- **A bed mends you faster:** a whole night slept in a bed halves the time that cracked ribs, a cracked skull or shaky hands have left. It works in a bed, a feather bedroll, a pelt bed or an inn's bed, not in a plain bedroll, in a tent or for a nap by day.
 - **Nothing comes up in your base, by any way:** 0.50 kept the night's rises out of a base, but foes still got in other ways: those set down by name (a ruin's guards, a named one, a pack's fellows, a husk's halves, a brood, a saucer's mites), those that come up beside or behind you (phasers, burrowers, the Long Watcher), and any foe your walls kept out, which after ten seconds was drawn in to stand right by you. Now every one of them comes up past the base's edge and must walk in, and one your walls keep out stays out.
 - **No more foes at your back when you turn to fight:** a foe that lost sight of you for ten seconds (behind a rise or a rock, as pursuers often are) was put down ten paces behind whichever way you faced. Now it comes back on its own side of you, at least 25 paces off, where you see it coming.
 - **Fewer loot bags:** a kill leaves one bag at most (it could leave four), and the bags of one fight go into one bag. Bags lying about a base, where someone is always near, now blow away after a few days like any other.
+- **Foes share themselves out in a fellowship:** each foe goes for the pilgrim nearest it, or for the one who has hurt it most of late, and a pilgrim already beset by several is left to the others, so a band that comes at two of you splits between you instead of all falling on one. A foe struck unawares turns on whoever struck it.
+- **Nothing rises inside you:** a foe set down right where a pilgrim stands (a pack's fellows, a husk's halves, a brood) is set out a couple of paces, and the mire grabber comes up beside you, not under you.
 
 ## 0.50.0 (settler towns)
 

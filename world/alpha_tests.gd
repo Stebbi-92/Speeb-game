@@ -2026,6 +2026,34 @@ func alpha_towns() -> void:
 	await _frames(5)
 	_check("coffer_made", t.has_coffer(k) and (w.containers[t.coffer_id(k)] as Array).size() == WTowns.COFFER_SLOTS)
 	w.ui.close_all()
+	# Asked for from the talk window, as a player does: the coffer stays open over the talk, and takes things
+	w.ui.open_dialogue("maud")
+	var ask := ""
+	var said: Callable
+	for o in w.ui.talk_menu().services:
+		if str(o[0]).contains("coffer"):
+			ask = str(o[0])
+			said = o[1]
+	_check("coffer_asked", ask != "", ask)
+	if ask != "":
+		said.call()
+	await _frames(5)
+	_check("coffer_open", w.ui._panel_name == "container" and w.ui._cont_id == t.coffer_id(k), "%s %s" % [w.ui._panel_name, w.ui._cont_id])
+	var shown := _shown_text(w.ui._body)
+	_check("coffer_shown", shown.contains("Your pack") and shown.contains("Kept for the whole fellowship"), shown.left(120))
+	w.inv.add("scrap", 3)
+	var slot := -1
+	for i in w.inv.slots.size():
+		if w.inv.slots[i] != null and w.inv.slots[i].id == "scrap":
+			slot = i
+	w.ui._put(slot)
+	await _frames(5)
+	var kept := 0
+	for it in w.containers[t.coffer_id(k)]:
+		if it != null and str(it[0]) == "scrap":
+			kept += int(it[1])
+	_check("coffer_keeps", kept >= 3, "kept=%d" % kept)
+	w.ui.close_all()
 	# The week's needs
 	var nd: Array = t.needs(k)
 	_check("needs_three", nd.size() == 3, str(nd))
@@ -2739,3 +2767,14 @@ func alpha_smokesit() -> void:
 	_check("friend_sits", c.sitting and c._fig.sit > 0.99 and c._body.position.y < -Figure.SIT_DROP + 0.05, "sit=%.2f body_y=%.2f" % [c._fig.sit, c._body.position.y])
 	c.queue_free()
 	_done()
+
+
+## Every word on the labels and buttons under a node, for a check of what a screen shows.
+func _shown_text(n: Node) -> String:
+	var out := ""
+	for c in n.get_children():
+		if not c.is_queued_for_deletion():
+			if c is Label or c is Button:
+				out += str(c.text) + " | "
+			out += _shown_text(c)
+	return out

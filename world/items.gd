@@ -448,7 +448,7 @@ const PIECES := {
 	"bedroll": {"name": "Bedroll", "group": "Camp", "cost": {"cloth": 3}, "hp": 120.0, "text": "Rest here. You wake here if you fall."},
 	"chest": {"name": "Storage Chest", "group": "Camp", "cost": {"wood": 8}, "hp": 250.0, "text": "Sixteen places to keep things."},
 	"coop": {"name": "Coop", "group": "Camp", "cost": {"wood": 8, "cloth": 2, "scrap": 2}, "hp": 160.0, "text": "A home for up to six birds, with a trough and a nest box. Let crated hens loose here."},
-	"featherbed": {"name": "Feather Bedroll", "group": "Camp", "cost": {"feather": 6, "cloth": 3}, "hp": 120.0, "text": "A bedroll stuffed with feathers. Rest here: you wake rested a little longer."},
+	"featherbed": {"name": "Feather Bedroll", "group": "Camp", "cost": {"feather": 6, "cloth": 3}, "hp": 120.0, "text": "A bedroll stuffed with feathers. Rest here: you wake rested a little longer. A night in it halves the time cracked ribs and the like have left."},
 	"rack": {"name": "Curing Rack", "group": "Camp", "cost": {"wood": 6, "cloth": 2}, "hp": 120.0, "text": "Hang ash-leaf here a day and it cures, or two kinds of leaf together for a blend of your own. Rain slows it, unless it stands under a roof."},
 	"planter": {"name": "Planter Box", "group": "Camp", "cost": {"wood": 4, "stone": 2, "bone": 2}, "hp": 150.0, "fires": 3, "text": "Plant seeds here. Come back in a day."},
 	"bench": {"name": "Workbench", "group": "Camp", "cost": {"wood": 6, "scrap": 4}, "hp": 300.0, "text": "Make ammunition, tools, wear and relics. Clean guns and mend plate."},
@@ -465,7 +465,7 @@ const PIECES := {
 	"smokehouse": {"name": "Smokehouse", "group": "Camp", "cost": {"wood": 10, "stone": 6, "cloth": 2}, "hp": 300.0, "text": "A small shed over a smouldering fire. Hang four raw meat here a day and they come down smoked: smoked meat keeps you fed half again as long as a roast. Its own roof keeps the rain off."},
 	"shrine": {"name": "Trophy Shrine", "group": "Camp", "cost": {"stone": 10, "bone": 4, "scrap": 2}, "hp": 400.0, "text": "Lay a great one's trophy here once. After that, kneel to take its power for a while."},
 	"spikes": {"name": "Spike Barricade", "group": "Defence", "cost": {"wood": 4}, "hp": 220.0, "text": "Hurts what walks into it."},
-	"bed": {"name": "Bed", "group": "Home", "cost": {"wood": 6, "cloth": 4}, "hp": 160.0, "text": "Sleep here. You wake here if you fall. Snugger than a bedroll."},
+	"bed": {"name": "Bed", "group": "Home", "cost": {"wood": 6, "cloth": 4}, "hp": 160.0, "text": "Sleep here. You wake here if you fall. Snugger than a bedroll. A night in it halves the time cracked ribs and the like have left."},
 	"table": {"name": "Table", "group": "Home", "cost": {"wood": 5}, "hp": 140.0, "text": "A home is more than walls. Makes a place snug."},
 	"chair": {"name": "Chair", "group": "Home", "cost": {"wood": 3}, "hp": 100.0, "text": "To sit and be still. Makes a place snug."},
 	"shelf": {"name": "Shelf", "group": "Home", "cost": {"wood": 8, "scrap": 1}, "hp": 200.0, "text": "Sixteen places to keep things, like a chest."},
@@ -484,6 +484,7 @@ const PIECES := {
 	"strongbox": {"name": "Strongbox", "group": "Camp", "cost": {"wood": 10, "bar_iron": 2, "stone": 2}, "hp": 420.0, "slots": 20, "text": "Twenty places to keep things, iron-bound. Counts as a chest for the base's stores and settlers' goods."},
 	"watchtower": {"name": "Watchtower", "group": "Defence", "cost": {"wood": 20, "stone": 6, "scrap": 2}, "hp": 700.0, "text": "A lookout on stilts. Foes within 60 paces of it show through walls to anyone near its foot."},
 	"ledger_board": {"name": "Ledger Board", "group": "Home", "cost": {"wood": 4, "cloth": 2}, "hp": 120.0, "text": "A board with the day's tally pinned to it: what your settlers brought at dawn, what they were paid, what was mended, and what they still want."},
+	"chart_table": {"name": "Cartography Table", "group": "Home", "cost": {"wood": 8, "cloth": 3}, "hp": 160.0, "text": "A broad table with the fellowship's chart spread on it. Ink in the ground you have walked, and copy onto your map all that the others have inked. Every table shows the same chart, so one who joins late reads at once what the rest have charted."},
 	"cat_basket": {"name": "Cat Basket", "group": "Home", "cost": {"wood": 4, "cloth": 3, "hide": 1}, "hp": 100.0, "text": "A low basket lined with cloth. Send your cat to it: a cat at its basket mends from its hurts, gets its breath back twice as fast, and is over a fall in half the time."},
 	"keepsake_shelf": {"name": "Keepsake Shelf", "group": "Home", "cost": {"wood": 10, "stone": 4, "cloth": 2}, "hp": 260.0, "text": "Lay your named finds here, where the fellowship can see them: the Round's, each far land's, the Bell-Wound's. Every shelf shows every find laid. A whole set laid out pays once, to all."},
 	"banner": {"name": "Fellowship Banner", "group": "Home", "cost": {"cloth": 6, "wood": 4, "red_iron": 1}, "hp": 120.0, "text": "Wanderers see it from far off: at dawn a settler is likelier to come to a fire within 40 paces. Makes a place snug."},
@@ -493,7 +494,7 @@ const PIECES := {
 	"lens_lamp": {"name": "Lens Lamp", "group": "Camp", "cost": {"lens_glass": 2, "dome_steel": 1, "stone": 4}, "hp": 500.0, "ward": 35.0, "text": "Stored light behind a Quietglass lens. While it stands, no enemies spawn within 35 paces. It never wants wood or oil."},
 	"dome_barricade": {"name": "Dome-steel Barricade", "group": "Defence", "cost": {"dome_steel": 3, "scrap": 6, "stone": 4}, "hp": 2000.0, "text": "Curved plate cut from a dome, on a floor's edge. Nearly twice as tough as an iron-bound barricade, and its edges cut what presses on it."},
 	"far_hearth": {"name": "Long-Hearth", "group": "Home", "cost": {"stone": 16, "ice_iron": 3, "steppe_horn": 1, "wood": 6}, "hp": 900.0, "ward": 30.0, "text": "A Frostmark long-fire of ice iron and stone, banked to burn for ever. Cook at it; it never wants wood, wards 30 paces, and a base with one is snugger by two."},
-	"pelt_bed": {"name": "Pelt Bed", "group": "Home", "cost": {"wood": 6, "white_pelt": 2, "wolf_pelt": 1, "steppe_horn": 1}, "hp": 220.0, "text": "A rider's bed of horn and far pelts. Sleep here: you wake here if you fall, and rested twenty minutes longer."},
+	"pelt_bed": {"name": "Pelt Bed", "group": "Home", "cost": {"wood": 6, "white_pelt": 2, "wolf_pelt": 1, "steppe_horn": 1}, "hp": 220.0, "text": "A rider's bed of horn and far pelts. Sleep here: you wake here if you fall, and rested twenty minutes longer. A night in it halves the time cracked ribs and the like have left."},
 	# More of the frame (WBuildStyles draws them, in the camp's timber or a town's way)
 	"slope": {"name": "Pitched Roof", "group": "Frame", "cost": {"wood": 5}, "hp": 300.0, "text": "Sits on the walls and slopes up across its square; [R] turns it. Set two back to back for a gabled roof, and close each end with gable ends."},
 	"gable": {"name": "Gable End", "group": "Frame", "cost": {"wood": 4}, "hp": 300.0, "text": "Stands on a wall's top and closes the side of a pitched roof. [R] turns which end is high."},
@@ -515,7 +516,7 @@ const PIECES := {
 }
 const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "post_box", "bench", "armoury", "anvil", "furnace", "planter", "rack", "coop", "featherbed", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall", "well", "smokehouse", "watch_fire",
 	"floor", "wall", "window", "doorway", "door", "roof", "stairs", "stonewall", "spikes", "palisade", "barricade", "watchtower", "tripwire", "oil_trench", "sentry",
-	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "keepsake_shelf", "banner", "ledger_board", "cat_basket", "long_table", "lens_lamp", "dome_barricade", "far_hearth", "pelt_bed",
+	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "keepsake_shelf", "banner", "ledger_board", "chart_table", "cat_basket", "long_table", "lens_lamp", "dome_barricade", "far_hearth", "pelt_bed",
 	"slope", "gable", "half_wall", "railing", "pillar", "iron_fence", "gate",
 	"candles", "paw_stone", "lantern", "chimney", "bell", "gargoyle", "fountain", "awning"]
 const GROUPS := ["Camp", "Frame", "Home", "Fittings", "Defence"]

@@ -3464,6 +3464,9 @@ func _draw_container() -> void:
 		_body.add_child(_label("...", 20, DIM))
 		return
 	var name := "Chest" if _cont_id.begins_with("p") else ("Satchel" if _cont_id.begins_with("s") else "Searched")
+	var town := WTowns.coffer_town(_cont_id)
+	if town != "":
+		name = "Coffer"
 	var cpid := int(_cont_id.substr(1)) if _cont_id.begins_with("p") else -1
 	if cpid >= 0 and str(w.pieces.get(cpid, {}).get("name", "")) != "":
 		name = str(w.pieces[cpid].name)
@@ -3489,6 +3492,11 @@ func _draw_container() -> void:
 				_redraw.call_deferred())
 	_body.add_child(top)
 	_close_and_rule(top)
+	if town != "":
+		# What a town's coffer is, said where it is used (0.41): it is not plain to see from a strongbox's slots
+		var tn: String = w.towns.town_name(town) if w.towns else town.capitalize()
+		var about := _wrap("Kept for the whole fellowship behind the wall of %s. What you leave here is safe from the night, and any of you can take it out again. Ask the town's elder or trader to open it. Every town keeps its own coffer." % tn, 16, DIM, 1060)
+		_body.add_child(about)
 	# How much one click moves: the whole stack, half of it, ten or one. A right click always moves half.
 	var how := HBoxContainer.new()
 	how.add_theme_constant_override("separation", 6)
@@ -3505,6 +3513,8 @@ func _draw_container() -> void:
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 8)
 	left.add_child(_label("In the " + name.to_lower() if cpid < 0 else name, 20, GOLD))
+	if town != "" and bag.slots.all(func(x): return x == null):
+		left.add_child(_label("Empty. Click a thing in your pack to put it in.", 15, DIM))
 	left.add_child(_slot_grid(bag, func(i, r): _take(bag, i, r), 4, -1, [], 80))
 	left.add_child(_action("Take everything", func(): _take_all(), "[%s]" % Game.key_text("reload")))
 	hb.add_child(left)
@@ -3512,8 +3522,9 @@ func _draw_container() -> void:
 	right.add_theme_constant_override("separation", 8)
 	right.add_child(_label("Your pack", 20, GOLD))
 	right.add_child(_slot_grid(w.inv, func(i, r): _put(i, r), 6, -1, [], 80, 0, w.inv.slots.size()))
+	if cpid >= 0 or town != "":
+		right.add_child(_action("Store what's already here", func(): _store_matching(), "Adds to stacks in the " + ("coffer" if town != "" else "chest")))
 	if cpid >= 0:
-		right.add_child(_action("Store what's already here", func(): _store_matching(), "Adds to stacks in the chest"))
 		right.add_child(_action("Stow all materials", func(): w.stow_materials(_cont_id), "Here, then the base's other chests"))
 	hb.add_child(right)
 	_body.add_child(hb)
@@ -5226,7 +5237,7 @@ func _draw_map() -> void:
 	side.add_child(_label("Seed %d.  Day %d.  %d of 9 beacons burn." % [w.world_seed, w.day, w.lit.size()], 17, DIM))
 	side.add_child(_gap(4))
 	for k in [["◆", "your task"], ["●", "settlement"], ["▲", "beacon, bright when burning"], ["■", "ruin"], ["✶", "lair of a great one"],
-			["+", "your bed"], ["✕", "what you left when you fell"], ["⚑", "a marked spot"]]:
+			["⌂", "your base, gold once named"], ["+", "your bed"], ["✕", "what you left when you fell"], ["⚑", "a marked spot"]]:
 		side.add_child(_label("%s   %s" % k, 16, DIM))
 	if Net.online:
 		side.add_child(_label("○   a friend not heard from lately, where last seen", 16, DIM))
@@ -6015,6 +6026,9 @@ func _draw_rest() -> void:
 			var odds := int(round(float(w.REACH_BROKEN[b]) * 100.0))
 			_body.add_child(_wrap("You are out in %s, with no roof or walls about the fire. You will sleep light%s." % [w.REACH_NAMES[b],
 				(", and there is about a %d in 100 chance something finds you before dawn" % odds) if odds > 0 else ""], 18, DIM))
+		if not w.scars.wounds.is_empty():
+			_body.add_child(_wrap("A night in this bed halves the time your hurts have left (%s)." % w.scars.describe() if w.in_a_bed(here)
+				else "A night in a bed would halve the time your hurts have left (%s)." % w.scars.describe(), 18, GOLD if w.in_a_bed(here) else DIM))
 		if w._my_vote:
 			_body.add_child(_action("Get up", func(): w.vote_sleep(false); _draw_rest()))
 		else:
@@ -7201,6 +7215,18 @@ class EmptySocket extends Control:
 
 # ================================================================== drawn things
 
+## A base's colour on the map and the compass (0.51): ember for a camp, gold for a named place, faint while its fire is out.
+static func base_colour(nm: String, lit: bool) -> Color:
+	var c := Color(0.95, 0.82, 0.5) if nm != "" else Color(1.0, 0.55, 0.25)
+	return c if lit else Color(c.darkened(0.35), 0.6)
+
+
+## A base's name on the map and the compass: its own, or "Your camp"; and when no fire there burns, so.
+static func base_label(nm: String, lit: bool) -> String:
+	var s := nm if nm != "" else "Your camp"
+	return s if lit else "%s (fire out)" % s
+
+
 class Compass extends Control:
 	const LABEL_SIZE := 12
 	const LABEL_ROWS := [48.0, 65.0]   ## baselines of the two rows of names under the band, a line apart
@@ -7282,8 +7308,8 @@ class Compass extends Control:
 			marks.append([w.dusk_mark[0], Color(0.95, 0.72, 0.45), 6.5, w.dusk_mark[1]])   # the nearest town, at dusk (0.41)
 		for sg in w.signals_now():
 			marks.append([sg[0], Color(sg[1].r, sg[1].g, sg[1].b).lightened(0.35), 7.0, "%s's smoke" % Net.name_of(int(sg[2])) if Net.online else "Smoke"])
-		for tn in w.towns_of_own():
-			marks.append([tn[1], Color(0.95, 0.85, 0.6, 0.9), 5.5, tn[2]])   # your own settler towns (0.50)
+		for bs in w.bases_on_map():
+			marks.append([bs[0], WUI.base_colour(bs[1], bs[2]), 5.5, WUI.base_label(bs[1], bs[2])])   # your bases, named or not (0.51)
 		for m in w.map_marks:
 			marks.append([m[0] + Vector3(0, w.player.global_position.y, 0), Color(0.6, 0.85, 1.0, 0.95) if not Net.online else Net.color_of(int(m[1])).lightened(0.25), 6.0])
 		for k in w.visited:
@@ -7521,12 +7547,16 @@ class MapDraw extends Control:
 				draw_circle(ap, 7.0, Color(0, 0, 0, 0.5))
 				draw_arc(ap, 5.0, 0.0, TAU, 20, Color(Net.color_of(id), 0.75), 1.5)
 				draw_string(font, ap + Vector2(9, 5), "%s (last seen)" % Net.name_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Net.color_of(id).lightened(0.3), 0.6))
-		for tn in w.towns_of_own():
-			# your own settler towns (0.50): a gold square and the name you gave it
-			var tp := _to(tn[1])
-			draw_rect(Rect2(tp - Vector2(5, 5), Vector2(10, 10)), Color(0, 0, 0, 0.7))
-			draw_rect(Rect2(tp - Vector2(3.5, 3.5), Vector2(7, 7)), Color(0.95, 0.82, 0.5))
-			draw_string(font, tp + Vector2(9, 5), str(tn[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.95, 0.88, 0.7))
+		for bs in w.bases_on_map():
+			# The fellowship's bases (0.51): a little house with its fire in the door, ember for a camp, gold for a
+			# named place; faint while no fire there burns
+			var bp := _to(bs[0])
+			var bc: Color = WUI.base_colour(bs[1], bs[2])
+			var outline := PackedVector2Array([bp + Vector2(-8, 7), bp + Vector2(-8, -1), bp + Vector2(0, -9), bp + Vector2(8, -1), bp + Vector2(8, 7)])
+			draw_colored_polygon(outline, Color(0, 0, 0, 0.75))
+			draw_colored_polygon(PackedVector2Array([bp + Vector2(-6, 5.5), bp + Vector2(-6, -0.5), bp + Vector2(0, -6.5), bp + Vector2(6, -0.5), bp + Vector2(6, 5.5)]), bc)
+			draw_rect(Rect2(bp + Vector2(-2, 1), Vector2(4, 4.5)), Color(1.0, 0.92, 0.6) if bs[2] else Color(0.12, 0.1, 0.09))
+			draw_string(font, bp + Vector2(11, 5), WUI.base_label(bs[1], bs[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(bc.lightened(0.3), bc.a))
 		for sg in w.signals_now():
 			var sp := _to(sg[0])
 			draw_circle(sp, 8.0, Color(0, 0, 0, 0.6))

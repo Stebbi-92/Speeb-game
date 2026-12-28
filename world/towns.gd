@@ -298,12 +298,25 @@ func has_coffer(k: String) -> bool:
 
 
 func coffer(k: String) -> String:
-	if not has_coffer(k):
+	var first := not has_coffer(k)
+	if first:
 		if w.inv.count("salt") < COFFER_COST:
-			return "\"A strongbox behind the wall costs %d salt, once. It is kept for all of you.\"" % COFFER_COST
+			return "\"A strongbox behind the wall costs %d salt, once. It is kept for all of you, here in %s.\"" % [COFFER_COST, town_name(k)]
 		w.inv.take("salt", COFFER_COST)
+		w.hud.notify("A coffer is kept for the fellowship at %s." % town_name(k))
 	w.shared("_rq_coffer", [Net.me(), k])
-	return "\"Here. Whatever you leave in it stays in it, whatever comes in the night.\""
+	if first:
+		return "\"Here. Whatever you leave in it stays in it, whatever comes in the night. Ask me for it when you are back.\""
+	return "\"Here it is, as you left it.\""
+
+
+func town_name(k: String) -> String:
+	return str(WPlaces.SETTLEMENTS.get(k, {}).get("name", k.capitalize()))
+
+
+## The coffer of a container id, else "" (its town's key).
+static func coffer_town(id: String) -> String:
+	return id.substr(7) if id.begins_with("coffer_") else ""
 
 
 ## The host: the coffer made (if it was not) and opened for the asker.
@@ -314,7 +327,9 @@ func rq_coffer(by: int, k: String) -> void:
 		slots.resize(COFFER_SLOTS)
 		w.shared("_w_cont", [id, slots])
 	if by == Net.me():
-		w._w_opened(id)
+		# After the talk window has said its line (the talk menu draws what coffer() says once it returns, and
+		# drawn now it would cover the coffer: the coffer bought or opened, and nothing to put anything in)
+		w._w_opened.call_deferred(id)
 	else:
 		Net.call_peer(by, "_w_opened", [id])
 

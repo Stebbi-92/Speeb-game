@@ -50,6 +50,7 @@ var wanted: WWanted      ## the towns' wanted notices: named champions with a pr
 var festivals: WFestivals  ## a town's festival on the first day of each season
 var towns: WTowns          ## what a town is for: its smith, healer, coffer, needs, caravans and wall (0.41)
 var post: WPost           ## the Guild Post: Orla's riders, who bring bundles of goods to a camp (0.50)
+var chart: WChart         ## the fellowship's chart, kept at every cartography table
 var town_build := WTownBuild.new(self)     ## how a settlement is built: its wall, gates, houses and inn
 var doors: WTownDoors                      ## the towns' and the city's doors, which open (WTownDoors)
 var town_people := WTownPeople.new(self)   ## its named people, the folk who walk it, and the inn's meal, talk and bed
@@ -177,6 +178,7 @@ func build() -> void:
 	festivals = WFestivals.new(self)
 	towns = WTowns.new(self)
 	post = WPost.new(self)
+	chart = WChart.new(self)
 	kraken = WKraken.new(self)
 	events = WEvents.new().setup(self)
 	add_child(events)
@@ -3791,6 +3793,32 @@ func rescue_toward(p: Node3D, from: Vector3, high := false):
 	return null
 
 
+## Nothing is ever set down in a pilgrim, nor so close it is in them at once (0.50.1): one bound for within
+## BODY_CLEAR of anyone (a pack's fellow, a husk's halves, a brood, a mite, by a pilgrim who stands among them) is set
+## out to that far, the way it already lay from them.
+const BODY_CLEAR := 2.5
+
+func off_pilgrims(p: Vector3) -> Vector3:
+	for pass_n in 3:
+		var moved := false
+		for t in targets():
+			var tp: Vector3 = t.global_position
+			var d := Vector2(p.x - tp.x, p.z - tp.z)
+			if d.length() >= BODY_CLEAR or absf(p.y - tp.y) > 3.0:
+				continue
+			if d.length() < 0.05:
+				d = Vector2.RIGHT.rotated(randf() * TAU)
+			d = d.normalized() * (BODY_CLEAR + 0.2)
+			var y := p.y - terrain.height_at(p.x, p.z) if terrain else 0.0
+			p = Vector3(tp.x + d.x, p.y, tp.z + d.y)
+			if terrain and not terrain.is_water(p.x, p.z, 0.3):
+				p.y = maxf(p.y, terrain.height_at(p.x, p.z) + clampf(y, 0.6, 10.0))
+			moved = true
+		if not moved:
+			break
+	return p
+
+
 ## A piece went up or came down: once the frame is done, clear (or give back) the ground under the building.
 func ground_changed() -> void:
 	built_ver += 1
@@ -5140,6 +5168,7 @@ func spawn_at(kind: String, p: Vector3) -> LesserSpeeb:
 	# Whatever calls it up (a ruin's guard, a named one, a pack's fellows, a husk's halves, a brood, a saucer's
 	# mites), nothing rises in a pilgrim's base: it rises past the edge and must walk in (0.50.1)
 	p = out_of_base(p)
+	p = off_pilgrims(p)
 	var e := super(kind, p)
 	if e and Game.wasteland and terrain:
 		var tp := tier_at(p)
@@ -6316,6 +6345,34 @@ func towns_of_own() -> Array:
 	return out
 
 
+const BASE_MERGE := 60.0   ## campfires this near one another are one base on the map
+
+## The fellowship's bases, for the map and the compass (0.51): each campfire, or a few close together, as one,
+## named or not. Each is [position, name ("" for a camp not yet named), whether a fire there burns]. A named fire
+## gives the base its name and its place on the map.
+func bases_on_map() -> Array:
+	var out: Array = []
+	for pid in pieces:
+		var pc: Dictionary = pieces[pid]
+		if pc.kind != "campfire":
+			continue
+		var p: Vector3 = pc.pos
+		var nm := str(pc.get("name", ""))
+		var lit := burning(pid)
+		var joined := false
+		for b in out:
+			if Vector2(b[0].x - p.x, b[0].z - p.z).length() < BASE_MERGE:
+				if nm != "" and b[1] == "":
+					b[0] = p
+					b[1] = nm
+				b[2] = b[2] or lit
+				joined = true
+				break
+		if not joined:
+			out.append([p, nm, lit])
+	return out
+
+
 func _chest_label(pid: int) -> void:
 	var pc: Dictionary = pieces[pid]
 	if not is_instance_valid(pc.node):
@@ -6519,6 +6576,8 @@ func _w_sleep_through() -> void:
 	if is_instance_valid(ui):
 		ui.close_all()
 	player.input_locked = true
+	# (before the host moves the clock on: a joiner may hear of that at any time after)
+	var mended := scars.bed_night(clock_to_dawn()) if in_a_bed(player.global_position) else ""
 	await hud.fade_to(1.0, 1.5)
 	if Net.authority():
 		clock = weather.dawn() - 0.02
@@ -6529,12 +6588,23 @@ func _w_sleep_through() -> void:
 	player.health = player.max_health
 	wounds.slept()
 	_wake_rested()
+	if mended != "":
+		hud.notify(mended)
 	if not sound:
 		hud.notify("You slept light, out here past the towns' reach. A roof and walls, or a town's bed, would rest you better.")
 	hud.set_health(1.0, true)
 	await get_tree().create_timer(1.5, false).timeout
 	await hud.fade_to(0.0, 2.0)
 	player.input_locked = false
+
+
+## Whether one lying down here lies in a bed: one of the camp's own, of wood, feathers or pelts, or an inn's. A plain
+## bedroll, a tent or the ground by a fire is none.
+func in_a_bed(at: Vector3) -> bool:
+	for k in ["bed", "featherbed", "pelt_bed"]:
+		if builder.near_kind(at, k, 3.0):
+			return true
+	return town_people.night_in_inn and comfort(at) >= 8
 
 
 ## A short sleep by day: the body rests, the world does not wait.
@@ -6714,6 +6784,21 @@ func _rq_after(by: int, act: String, args: Array) -> void:
 func _w_after(act: String, args: Array) -> void:
 	if afterward:
 		afterward.on_shared(act, args)
+
+
+## The cartography table (WChart): a pilgrim brings their map to the host, the host inks in what is new and
+## tells everyone, then answers the one at the table, who copies the chart onto their own map.
+func _rq_chart(by: int, packed) -> void:
+	if Net.authority():
+		chart.host_ink(by, packed)
+
+
+func _w_chart(packed, by_name: String) -> void:
+	chart.on_inked(packed, str(by_name))
+
+
+func _w_chart_read(added: int) -> void:
+	chart.read(added)
 
 
 ## (Host, told to all) something the towns will talk of (WNews): a caravan left to its attackers.
@@ -12056,7 +12141,7 @@ func world_data() -> Dictionary:
 		"marks": map_marks, "rules": rules, "boats": _boats_data(), "boat_next": boat_next,
 		"weather": [weather.kind, weather.left, sea.wind_ang if sea else 0.0],
 		"smokeways": smokeways.to_data(), "births": births.to_data(), "wanted": wanted.to_data(),
-		"festivals": festivals.to_data(), "bands": bands.to_data(),
+		"festivals": festivals.to_data(), "bands": bands.to_data(), "chart": chart.to_data(),
 	}
 
 
@@ -12124,6 +12209,7 @@ func apply_world(d: Dictionary) -> void:
 	wanted.from_data(d.get("wanted", {}))   # (older worlds have none: the towns post when they may)
 	festivals.from_data(d.get("festivals", {}))   # (older worlds have none: the next season's turn names one)
 	bands.from_data(d.get("bands", {}))   # (older worlds have none: the bands are laid as if new)
+	chart.from_data(d.get("chart"))   # (older worlds have none: a blank chart)
 	for id in d.get("crates", {}):
 		_w_crate_day(id, int(d.crates[id]))
 	for sid in d.get("satchels", {}):
@@ -12805,6 +12891,50 @@ func _w_band_says(_id: String, at: Vector3, line: String) -> void:
 		return
 	bands.speak(at, line)
 	hud.notify("\"%s\"" % line)
+
+
+## A road band's people, in its colour (WBands.dress), by their net ids.
+func _w_band_dress(ids: Array, colour: Color, wear: String) -> void:
+	bands.on_dress(ids, colour, wear)
+
+
+## One of a road band says a word as they fall: quietly, from where they lie.
+func _w_band_dying(at: Vector3, line: String) -> void:
+	if Net.dedicated or player == null or player.global_position.distance_to(at) > 40.0:
+		return
+	var best: Node3D = null
+	var bd := 3.0
+	for e in enemies:
+		if is_instance_valid(e) and e.has_method("_say_line") and (e.global_position as Vector3).distance_to(at) < bd:
+			bd = (e.global_position as Vector3).distance_to(at)
+			best = e
+	if best:
+		best._say_line(best.wound_voice(), line)
+	hud.notify("\"%s\"" % line)
+
+
+## A note on one of a road band who fell (Road lines, 5): a folded paper on the ground, read by whoever picks it up.
+## A written band's letter is marked found (flag), for what it opens later.
+func _w_band_note(at: Vector3, text: String, flag: String) -> void:
+	if Net.dedicated:
+		return
+	var y := terrain.height_at(at.x, at.z) if terrain else at.y
+	var paper := MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.18, 0.01, 0.13)
+	paper.mesh = pm
+	paper.material_override = mat(Color(0.86, 0.8, 0.66), 1.0, 0.0)
+	paper.position = Vector3(at.x, y + 0.03, at.z)
+	paper.rotation.y = randf() * TAU
+	add_child(paper)
+	var a := interact_area(Vector3(at.x, y + 0.5, at.z), 1.1, "Read the note", func(): pass, 0.0, false)
+	personal_interactable(a, "Read the note", func():
+		sfx("carve", -10)
+		hud.say(text, 9.0)
+		if flag != "" and not flags.has(flag):
+			shared("_w_flag", [flag])
+		paper.queue_free()
+		a.queue_free())
 
 
 ## A pilgrim answers a road band's hail (what they gave has already left their pack); the host settles it.
