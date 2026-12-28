@@ -17,6 +17,8 @@ var player: Player
 var enabled := true
 var in_town := false   ## on safe and carried low: in a town nothing is fired or swung
 var _low := 0.0
+var tending := false   ## both hands are at a wound (WWounds): what is held is down out of the way
+var _tend_k := 0.0
 var _town_t := 0.0
 var reserve_max := 48          ## raised in the waste and by Bandolier; scales every gun's reserve
 var damage_mult := 1.0         ## raised by skills in the waste
@@ -1034,6 +1036,10 @@ func _process(delta: float) -> void:
 	_holder.rotation.x = _kick * 0.35 * (1.0 - _aim * 0.7) - _switch * 1.4 + tk * 0.75 - _flinch_v * 0.07   # a flinch dips the muzzle
 	_holder.position.y -= _flinch_v * 0.012
 	_holder.rotation.y = tk * 0.35
+	_tend_k = move_toward(_tend_k, 1.0 if tending else 0.0, delta * (3.5 if tending else 5.0))
+	var down := smoothstep(0.0, 1.0, _tend_k)
+	_holder.position += Vector3(0.05, -0.42, 0.05) * down
+	_holder.rotation.x -= 0.9 * down
 	if _low > 0.0:   # low ready: the muzzle tipped down and in, the stock still at the shoulder
 		var lk := smoothstep(0.0, 1.0, _low)
 		_holder.position += Vector3(-0.03, -0.08, 0.04) * lk
@@ -1058,7 +1064,7 @@ func _process(delta: float) -> void:
 		_melee_holder.visible = true
 		var wind := clampf(_charge / HEAVY_HOLD, 0.0, 1.0) if _charge >= 0.0 else 0.0
 		var g := 1.0 if guarding else 0.0
-		var rest := Vector3(0.1, -0.12 + bob * 2.0 - _switch * 0.8, 0.12)   # near enough for the arm to hold it bent
+		var rest := Vector3(0.1, -0.12 + bob * 2.0 - _switch * 0.8 - down * 0.45, 0.12)   # near enough for the arm to hold it bent
 		var guard_at := Vector3(-0.02, -0.02, 0.06)
 		_melee_holder.position = rest.lerp(guard_at, g) + Vector3(0.04, 0.12, 0.14) * wind + Vector3(_sway.x, _sway.y, 0)
 		_melee_holder.rotation = Vector3(-0.55 + wind * 1.0, 0.45, -0.3).lerp(Vector3(0.1, 0.15, 1.35), g)

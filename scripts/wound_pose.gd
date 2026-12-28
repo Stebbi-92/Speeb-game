@@ -174,6 +174,7 @@ const DRAG := 5
 ## and what a body does by itself, on its feet: both hands to an opened throat, or doubled over what tears at its belly
 const THROAT := 6
 const BELLY := 7
+const UP := 8        ## getting up: on one knee, a hand to where it hurts (Limp.rise)
 
 static func _care(f: SculptForm, a: float) -> void:
 	var d := f._d
@@ -208,7 +209,7 @@ static func _care(f: SculptForm, a: float) -> void:
 			break
 		var toe: Vector3 = f.toes[li][0]
 		var ankle := toe + (l.up as Vector3)
-		if what < DRAG:
+		if what < DRAG or what == UP:
 			var h: Vector3 = glob[l.idx[0]].origin
 			var g := f._ground(Vector3(h.x, 0, h.z))
 			if signf(float(l.home.x)) == side:   # the hurt one is set before it, the other knee goes to the ground
@@ -219,6 +220,8 @@ static func _care(f: SculptForm, a: float) -> void:
 				toe = toe.lerp(ankle + Vector3(0, -0.07, -0.05) * hip, k)
 		SculptForm._reach(d, l.idx, ankle, l.pole, toe, loc, glob)
 	var chest: Transform3D = glob[names.find("chest")]
+	var gi := names.find("gun")
+	var armed := gi >= 0 and not f.stowed and not f.disarmed
 	for i in 2:
 		var ar: Dictionary = d.arms[i]
 		var s := signf((d.rest_g[ar.idx[0]] as Vector3).x)
@@ -235,7 +238,7 @@ static func _care(f: SculptForm, a: float) -> void:
 					to = (glob[bad.idx[0]].origin as Vector3).lerp(glob[bad.idx[1]].origin, 0.6) + Vector3(-side * 0.03, 0, 0.09) * hip + turn
 				else:
 					to = glob[ar.idx[0]].origin + Vector3(s * 0.12, -0.3, 0.32) * hip
-			PRESS:
+			PRESS, UP:
 				to = chest * Vector3(s * 0.035 * hip + side * 0.05 * hip, (-0.12 - 0.05 * s) * hip, (0.2 + 0.012 * sin(t * 4.0)) * hip)
 			TEND:
 				to = Vector3(s * 0.09 * hip, (0.24 + 0.03 * sin(t * 6.0 + (PI if s > 0.0 else 0.0))) * hip, 0.55 * hip)
@@ -245,12 +248,16 @@ static func _care(f: SculptForm, a: float) -> void:
 				to = glob[names.find("neck")] * (Vector3(s * 0.05, 0.03 - 0.03 * s, 0.1 + 0.006 * sin(t * 13.0)) * hip)
 			BELLY:
 				to = chest * (Vector3(s * 0.07, -0.26 - 0.04 * s, 0.17) * hip)
+		if i == 1 and armed and what >= THROAT:   # what it carries hangs from that hand, forgotten
+			to = (glob[ar.idx[0]].origin as Vector3) + Vector3(s * 0.16, -0.62, 0.16) * hip
 		var hand: Vector3 = glob[ar.idx[2]].origin
 		SculptForm._reach(d, ar.idx, hand.lerp(to, k), Vector3(s, -0.5, -0.5), Vector3.INF, loc, glob)
-	var gi := names.find("gun")
-	if gi >= 0 and not f.stowed and not f.disarmed:
+	if armed:
 		# both its hands are wanted: what it carries hangs down its back
-		var slung := chest * Transform3D(Basis.from_euler(Vector3(PI * 0.5, 0.0, 0.0)) * Basis(Vector3.UP, 0.5), Vector3(0.02, -0.12, -0.24) * hip)
+		var slung := chest * Transform3D(Basis.from_euler(Vector3(PI * 0.5, 0.0, 0.0)) * Basis(Vector3.UP, 0.5), Vector3(0.02, -0.12, -0.21) * hip)
+		if what >= THROAT:
+			var h: Transform3D = glob[d.arms[1].idx[2]]
+			slung = Transform3D(Basis.from_euler(Vector3(1.15, 0.15, 0.0)), h * Vector3(0, -0.07 * hip, 0))
 		var was: Transform3D = glob[gi]
 		glob[gi] = Transform3D(Basis(was.basis.get_rotation_quaternion().slerp(slung.basis.get_rotation_quaternion(), k)), was.origin.lerp(slung.origin, k))
 		loc[gi] = (glob[d.parent[gi]] as Transform3D).affine_inverse() * glob[gi]

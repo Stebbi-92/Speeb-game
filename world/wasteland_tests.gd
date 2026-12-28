@@ -2263,6 +2263,9 @@ func debug_lore() -> void:
 	var h: Array = Anatomy.brain_of(fr)
 	var front: Vector3 = fr.front
 	LesserSpeeb.harm_arm = "carbine"
+	e.vest = 0.0   # (it learns nothing of what a vest has kept a round from)
+	e.helmet = 0.0
+	e.plate = 0.0
 	_anat_shot(e, Anatomy._place(fr, Vector3(.1, .7, .05)), -front, 5.0)
 	var first: Array = lore.get("unlit_gun", []).duplicate()
 	_anat_shot(e, h[0], fr.left, e.max_hp * 1.5)
@@ -25782,4 +25785,53 @@ func debug_landweather() -> void:
 	weather.tick_wet(weather.DRY_SLOW)
 	print("LANDWEATHER soaked=%s dried=%s slow=%s mist=%s no_mist_in_rain=%s mist_gone=%s" % [soaked, dried, slow,
 		mist > 0.5, mist_in_rain == 0.0, weather.mist_k() == 0.0])
+	get_tree().quit()
+
+
+## Testing aid: treating a wound is seen done. The weapon goes down, what is used comes up in its place, a friend is told
+## what the hands are at and shows it, and all is as before when it is done or let go. And a body shot far off through a
+## scope still falls by its joints.
+func debug_tending() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	combat_frozen = true
+	inv.add("bandage", 3)
+	inv.add("splint", 1)
+	wounds.clear()
+	wounds.open.clear()
+	wounds.add("light:leg")
+	wounds.add("break:arm")
+	var said := {}
+	for k in ["light:leg", "break:arm"]:
+		wounds.begin(k, true)
+		var at0: float = player.weapon._holder.position.y
+		await get_tree().create_timer(0.8).timeout
+		said[k] = [wounds.at_work(), wounds._view.item if is_instance_valid(wounds._view) else "", player.weapon.tending, player.weapon._holder.position.y < at0 - 0.3]
+		wounds.stop()
+		await get_tree().create_timer(0.6).timeout
+		said[k].append(not is_instance_valid(wounds._view) and not player.weapon.tending and player.weapon._tend_k <= 0.0 and wounds.at_work() == "")
+	print("TENDING own=%s" % said)
+	var c := Companion.new().setup(7)
+	add_child(c)
+	var gun: String = player.weapon.gun()
+	for work in ["leg", ""]:
+		c.pose([player.global_position + Vector3(3, 0, 0), 0.0, 0.0, false, 1.0, "shotgun", true, false, gun, [], "", false, false, "", 1.0, false, [], work])
+		await get_tree().create_timer(0.8).timeout
+		print("TENDING friend at=%s hands=%s gun=%s kneels=%s" % [work, c._fig._hands_k > 0.9, c._gun.visible, c._fig.crouch > 0.5])
+	c.queue_free()
+	var hurt := WWounded.new().setup(self, {"id": "t:1", "who": "t", "k": "ash", "kind": "belly", "pos": player.global_position + Vector3(-3, 0, 0), "yaw": 0.0})
+	add_child(hurt)
+	await get_tree().create_timer(0.6).timeout
+	var on: bool = hurt.fig._hands_k > 0.9
+	hurt.state = "treated"
+	await get_tree().create_timer(0.6).timeout
+	print("TENDING townsfolk on=%s off=%s" % [on, hurt.fig._hands_k <= 0.0])
+	hurt.queue_free()
+	var cam := Camera3D.new()
+	cam.fov = 75.0
+	var eye := Limp.near(cam)
+	cam.fov = 12.0
+	print("TENDING falls eye=%.0f scope=%.0f" % [eye, Limp.near(cam)])
+	cam.free()
 	get_tree().quit()

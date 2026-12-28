@@ -2,7 +2,7 @@
 
 A hard blow can leave a wound as well as take health. Small blows leave none, and after one wound you are safe from the next for 15 seconds. The wound and the key that treats it are shown above your health.
 
-**To treat a wound, hold comma (,)** or the button you have set for it. The key takes the worst wound first and uses the right thing by itself. You can walk slowly while you do it. To choose another wound first, pick it on the body in your pack.
+**To treat a wound, hold comma (,)** or the button you have set for it. The key takes the worst wound first and uses the right thing by itself. You can walk slowly while you do it. Your weapon is down until it is done, and you can break off at any time by letting go. To choose another wound first, pick it on the body in your pack.
 
 | Wound | What it does | What treats it | If you leave it |
 |---|---|---|---|

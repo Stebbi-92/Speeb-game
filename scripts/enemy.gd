@@ -2938,6 +2938,8 @@ func _inside(ways: Array, amount: float, open: bool) -> float:
 		if "sac" in p.organs:
 			left += max_hp * 0.35   # its own bile burns it
 		_teach(p)
+		if _doubled == 0.0 and not body.hardy and body.plan.get("breath", false) and p.organs.any(func(o): return o in ["gut", "liver", "kidney"]):
+			_doubled = 0.9
 	_carry_wounds()
 	return left
 
@@ -3023,9 +3025,17 @@ func _wounds_tick(delta: float) -> bool:
 	if _wound_t <= 0.0:
 		_wound_t = 0.5
 		_carry_wounds()
+	if _doubled < 0.0:
+		_doubled = minf(_doubled + delta, 0.0)   # (not again for a while)
 	if body.reel > 0.0 and not body.faint:
 		_stagger = maxf(_stagger, 0.25)   # it clutches at its throat, or doubles over, and does nothing else
 		_clutch(WoundPose.THROAT if body.bleeds_from("neck") else WoundPose.BELLY)
+	elif _doubled > 0.0 and not body.faint and body.out_t <= 0.0:
+		_doubled -= delta
+		if _doubled <= 0.0:
+			_doubled = -6.0
+		_stagger = maxf(_stagger, 0.2)
+		_clutch(WoundPose.BELLY)
 	elif _care_pose >= WoundPose.THROAT:
 		_clutch(0)
 	_leak(delta, body.rate(), body.tone, _fainted)
@@ -3072,6 +3082,8 @@ var _still_t := 0.0
 func _drawn_form() -> SculptForm:
 	return _sculpt if _sculpt else (_fb.form if _fb else null)
 
+
+var _doubled := 0.0   ## struck in the belly: how long it is bent over it, and does nothing else
 
 ## Its hands go to the wound by themselves (not while it is about something else for it).
 func _clutch(what: int) -> void:

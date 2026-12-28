@@ -10935,6 +10935,10 @@ func _wound_codes() -> Array:
 	return wounds.codes()
 
 
+func _tending() -> String:
+	return wounds.at_work()
+
+
 ## Someone has held the treat key over a wounded friend for its whole time. The host allows it only if both are here,
 ## within reach, and the friend's own pose tells of that wound; then the friend's machine closes it and the helper's
 ## item is spent.

@@ -15,7 +15,7 @@ extends Node
 
 const G := 9.8
 const MAX_LIVE := 6        ## bodies falling by their joints at once (the knocked out are let over it: see start)
-const NEAR := 32.0         ## from the eye: past it a drawn form is the crowd's anyway
+const NEAR := 32.0         ## from the eye, unaided: past it a drawn form is the crowd's anyway. A scope brings it nearer (near)
 const STEP := 1.0 / 60.0
 const RISE := 0.4 * STEP
 const ROLL := 16.0
@@ -104,7 +104,7 @@ static func start(s: Skeleton3D, opt := {}) -> Limp:
 		return null
 	var force: bool = opt.get("force", false)
 	var cam := s.get_viewport().get_camera_3d()
-	if not force and (live >= MAX_LIVE or (cam and cam.global_position.distance_squared_to(s.global_position) > NEAR * NEAR)):
+	if not force and (live >= MAX_LIVE or (cam and cam.global_position.distance_to(s.global_position) > near(cam))):
 		refused += 1
 		return null
 	var l := Limp.new()
@@ -120,6 +120,12 @@ static func start(s: Skeleton3D, opt := {}) -> Limp:
 	l._count(true)
 	started += 1
 	return l
+
+
+## How far off a body still falls by its joints: as far as this eye sees it as large as one at NEAR, unaided. So one
+## shot through a scope, 200 m away, goes down as one shot at the gate does.
+static func near(cam: Camera3D) -> float:
+	return NEAR * clampf(tan(deg_to_rad(37.5)) / tan(deg_to_rad(cam.fov) * 0.5), 1.0, 12.0)
 
 
 func _count(on: bool) -> void:
@@ -943,8 +949,8 @@ func rise(secs := 1.0) -> void:
 		# one on two legs gets a knee under it first, a hand to where it hurts, and stands from there
 		_kneels = true
 		_by = 0.7
-		form.care = WoundPose.PRESS
-		form.care_now = WoundPose.PRESS
+		form.care = WoundPose.UP
+		form.care_now = WoundPose.UP
 		form.care_k = 1.0
 	_count(false)
 	set_process(true)
@@ -959,7 +965,7 @@ func _rising(delta: float) -> void:
 	var u := minf(_rise / _rise_s, 1.0)
 	if _kneels and form and _rise > _rise_s * 0.5:
 		_kneels = false
-		if form.care == WoundPose.PRESS:
+		if form.care == WoundPose.UP:
 			form.care = 0   # from its knee to its feet
 	for b in _from.size():
 		# its trunk comes up from the hips, its head last

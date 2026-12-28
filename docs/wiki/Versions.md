@@ -17,6 +17,9 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **Bandits lose heart:** when half a band is down, the rest may break and run for good. Those who run count toward clearing a camp or a road.
 - **Spare a downed bandit:** one who lies bleeding asks for help. Hold the key that treats a wound, and he gets up, leaves what he carries and goes. It counts as much as slaying him, for your skill and for the town's roads.
 - **A bestiary in the journal:** a page for each form you have slain or wounded. The first time you strike a part of its insides (a lung, an artery, the bile sac of a Bile Choir) the page writes down what that does.
+- **Wounds are seen treated:** the gun goes down and the bandage, strap, moss, splint or patch is worked low in your sight. Friends see you kneel to it. Wounded townsfolk hold the place that hurts.
+- **Bodies fall as far off as you can see them well:** one shot through a scope at 200 paces goes down by its joints, as one at the gate does. Before, any past 32 paces toppled stiffly.
+- **Hurt bodies move better:** someone hit in the throat puts his hands to it, a belly shot doubles him over for a moment, and people who come round get up by way of one knee.
 - **Wiki:** Combat explains where to aim, and a new page, Wound Care, covers your own wounds.
 
 ## 0.49.0 (the open road)
