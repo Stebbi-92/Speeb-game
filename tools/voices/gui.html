@@ -435,7 +435,13 @@ async function loadUpload() {
   for (const s of S?.stages || []) m.append(el("button", {class: "b", text: s.uploaded ? `Stage ${s.stage} is uploaded` : `Stage ${s.stage} is uploaded now`, disabled: s.uploaded || !s.packed ? "" : null,
     onclick: () => confirm(`Mark stage ${s.stage} as uploaded? The next stage starts on the next run.`) && act("uploaded", {stage: s.stage})}));
 }
-$("#saverepo").addEventListener("click", () => act("prefs", {repo: $("#repo").value.trim(), branch: $("#branch").value.trim()}).then(loadUpload));
+const saveRepo = () => act("prefs", {repo: $("#repo").value.trim(), branch: $("#branch").value.trim()}).then(loadUpload);
+$("#saverepo").addEventListener("click", saveRepo);
+// The folder is kept as soon as it is typed or pasted (a Save that wasn't pressed left it unset before)
+for (const id of ["#repo", "#branch"]) {
+  $(id).addEventListener("change", saveRepo);
+  $(id).addEventListener("keydown", e => { if (e.key === "Enter") saveRepo(); });
+}
 $("#copyrepo").addEventListener("click", () => act("copy-to-repo", {stage: Number($("#upstage").value)}));
 $("#gitpush").addEventListener("click", async () => {
   if (!confirm("Copy nothing new, but commit assets/voice in your speeb-game folder to a new branch and push it to GitHub?")) return;
