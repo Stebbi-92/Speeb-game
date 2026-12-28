@@ -6015,6 +6015,9 @@ func _draw_rest() -> void:
 			var odds := int(round(float(w.REACH_BROKEN[b]) * 100.0))
 			_body.add_child(_wrap("You are out in %s, with no roof or walls about the fire. You will sleep light%s." % [w.REACH_NAMES[b],
 				(", and there is about a %d in 100 chance something finds you before dawn" % odds) if odds > 0 else ""], 18, DIM))
+		if not w.scars.wounds.is_empty():
+			_body.add_child(_wrap("A night in this bed halves the time your hurts have left (%s)." % w.scars.describe() if w.in_a_bed(here)
+				else "A night in a bed would halve the time your hurts have left (%s)." % w.scars.describe(), 18, GOLD if w.in_a_bed(here) else DIM))
 		if w._my_vote:
 			_body.add_child(_action("Get up", func(): w.vote_sleep(false); _draw_rest()))
 		else:

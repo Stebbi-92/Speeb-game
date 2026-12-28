@@ -6519,6 +6519,8 @@ func _w_sleep_through() -> void:
 	if is_instance_valid(ui):
 		ui.close_all()
 	player.input_locked = true
+	# (before the host moves the clock on: a joiner may hear of that at any time after)
+	var mended := scars.bed_night(clock_to_dawn()) if in_a_bed(player.global_position) else ""
 	await hud.fade_to(1.0, 1.5)
 	if Net.authority():
 		clock = weather.dawn() - 0.02
@@ -6529,12 +6531,23 @@ func _w_sleep_through() -> void:
 	player.health = player.max_health
 	wounds.slept()
 	_wake_rested()
+	if mended != "":
+		hud.notify(mended)
 	if not sound:
 		hud.notify("You slept light, out here past the towns' reach. A roof and walls, or a town's bed, would rest you better.")
 	hud.set_health(1.0, true)
 	await get_tree().create_timer(1.5, false).timeout
 	await hud.fade_to(0.0, 2.0)
 	player.input_locked = false
+
+
+## Whether one lying down here lies in a bed: one of the camp's own, of wood, feathers or pelts, or an inn's. A plain
+## bedroll, a tent or the ground by a fire is none.
+func in_a_bed(at: Vector3) -> bool:
+	for k in ["bed", "featherbed", "pelt_bed"]:
+		if builder.near_kind(at, k, 3.0):
+			return true
+	return town_people.night_in_inn and comfort(at) >= 8
 
 
 ## A short sleep by day: the body rests, the world does not wait.
