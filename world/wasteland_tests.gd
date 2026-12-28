@@ -25745,13 +25745,16 @@ func debug_leavingshot() -> void:
 	hud.visible = false
 	player.weapon.visible = false
 	player.weapon._holder.visible = false
+	for g in player.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).visible = false
 	var done := {}
+	var each := maxi(1, OS.get_environment("SHOT_EACH").to_int())   # this many of each kind
 	var want: Array = OS.get_environment("SHOT_KINDS").split(",", false) if OS.get_environment("SHOT_KINDS") != "" else []
 	for st in leavings.sites:
 		var kind := str(st.kind)
-		if done.has(kind) or (not want.is_empty() and not kind in want):
+		if done.get(kind, 0) >= each or (not want.is_empty() and not kind in want):
 			continue
-		done[kind] = true
+		done[kind] = done.get(kind, 0) + 1
 		var at: Vector3 = st.pos
 		var nd: Node3D = null
 		for c in leavings.holder.get_children():
@@ -25769,6 +25772,6 @@ func debug_leavingshot() -> void:
 		player.rotation.y = player.yaw
 		player.head.rotation.x = player.pitch
 		await get_tree().create_timer(4.0).timeout
-		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT") + "_" + kind + ".png")
+		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT") + "_" + kind + ("_%d" % done[kind] if each > 1 else "") + ".png")
 		print("LEAVINGSHOT " + kind)
 	get_tree().quit()

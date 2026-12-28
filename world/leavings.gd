@@ -31,8 +31,12 @@ const BY_LAND := {
 }
 ## A lone piece, by land.
 const LONE_BY_LAND := {
-	"ash": ["cart", "wall", "cairn", "barrels"], "basalt": ["wall", "cairn", "plinth"], "dunes": ["cart", "wall_sunk", "cairn"],
-	"salt": ["sandbags", "crate", "cairn"], "forest": ["barricade", "logs", "cairn"], "marsh": ["boat", "dock", "cairn"],
+	"ash": ["cart", "wall", "wall_corner", "cairn", "barrels", "tyres", "stove", "milestone", "well", "crates"],
+	"basalt": ["wall", "wall_corner", "cairn", "plinth", "milestone", "well", "crates"],
+	"dunes": ["cart", "wall_sunk", "wall_corner", "cairn", "tyres", "stove", "crates"],
+	"salt": ["sandbags", "crate", "cairn", "milestone", "stove", "barrels", "tyres"],
+	"forest": ["barricade", "logs", "cairn", "trunk", "stumps", "wall_corner", "stove"],
+	"marsh": ["boat", "dock", "cairn", "trunk", "crates", "wall_corner"],
 }
 
 var w
@@ -129,7 +133,7 @@ func _about_ruins() -> void:
 			var q := c + Vector2(cos(a), sin(a)) * rr.randf_range(20.0, 32.0)
 			if not _fits_near_ruin(q) or _near_site(q, 14.0):
 				continue
-			_site_at(q, (q - c).normalized(), true, "wall" if rr.randf() < 0.65 else "")
+			_site_at(q, (q - c).normalized(), true, ["wall", "wall", "wall_corner", "wall_sunk"][rr.randi() % 4] if rr.randf() < 0.65 else "")
 
 
 ## As _fits, but a ruin's own ring may stand by its ruin.
@@ -473,120 +477,223 @@ func _cairn_at(n: Node3D, land: String, off: Vector3, high := 1.6) -> void:
 
 # ------------------------------------------------------------------ the sites
 
-## An oil cart stopped on the road to the beacons: tipped on its side, its barrels stood where they were
-## lifted down, the black stain of what leaked, and the one who drove it.
+## An oil cart stopped on the road to the beacons. Some went over on their side, some lost a wheel and sat
+## down where they stood, and some were already unloaded, their drums stood about in the road.
 func _oil_cart(n: Node3D, land: String) -> void:
-	_cart_tipped(n, Vector3(0, 0, 0), rr.randf_range(-0.3, 0.3))
-	_kp_grey(n, "town", "wheel", Vector3(2.2, 0.12, -1.8), rr.randf() * TAU, 2.2, Vector3(0, 0, PI * 0.5))
-	_barrels(n, Vector3(rr.randf_range(-3.0, -2.2), 0, rr.randf_range(1.2, 2.2)), rr.randf() * TAU)
-	for k in rr.randi_range(1, 3):
-		_kp(n, "scan", "metal_jerrycan", Vector3(rr.randf_range(-3, 3), 0, rr.randf_range(-2.5, 2.5)), rr.randf() * TAU, 1.0, Vector3(0, 0, PI * 0.5 if rr.randf() < 0.5 else 0.0), NEAR)
-	_stain(n, Vector3(0.6, 0, 1.4), rr.randf_range(1.2, 1.8))
-	if rr.randf() < 0.6:
-		_kp(n, "grave", "character-skeleton", Vector3(-1.2, 0.15, -1.6), rr.randf() * TAU, 2.0, Vector3(-PI * 0.5, 0, 0), NEAR)   # the carter, where they fell
+	match rr.randi_range(0, 2):
+		0:   # over on its side, its drums lifted down beside it
+			_cart_tipped(n, Vector3.ZERO, rr.randf_range(-0.3, 0.3))
+			_barrels(n, Vector3(rr.randf_range(-3.0, -2.2), 0, rr.randf_range(1.2, 2.2)), rr.randf() * TAU)
+		1:   # a wheel gone: the cart down on one corner, the wheel lying off in the ash
+			var yaw := rr.randf_range(-0.4, 0.4)
+			_kp_grey(n, "town", "cart-high", Vector3(0, -0.3, 0), yaw, 2.4, Vector3(rr.randf_range(0.12, 0.2), 0, rr.randf_range(-0.22, -0.14)))
+			_body(n, Vector3.ZERO, yaw, Vector3(2.0, 1.45, 3.2), "wood", false, 0.08)
+			_kp_grey(n, "town", "wheel", Vector3(rr.randf_range(2.0, 3.0), 0.12, rr.randf_range(-2.5, 1.0)), rr.randf() * TAU, 2.2, Vector3(0, 0, PI * 0.5))
+			if rr.randf() < 0.6:
+				_barrels(n, Vector3(-2.4, 0, rr.randf_range(-1.0, 1.0)), rr.randf() * TAU)
+		_:   # unloaded: drums stood in a knot, some fallen and rolled, no cart left
+			_barrels(n, Vector3(0, 0, 0), rr.randf() * TAU)
+			_barrels(n, Vector3(rr.randf_range(1.0, 1.6), 0, rr.randf_range(1.0, 1.6)), rr.randf() * TAU)
+			for k in rr.randi_range(1, 3):
+				_drum_down(n, Vector3(rr.randf_range(-3.5, 3.5), 0, rr.randf_range(-3.0, 3.0)))
+	_stain(n, Vector3(rr.randf_range(-1.0, 1.5), 0, rr.randf_range(0.5, 2.0)), rr.randf_range(1.0, 1.9))
+	_clutter(n, ["metal_jerrycan", "metal_jerrycan", "can_rusted", "old_tyre", "rusted_wheel_rim_02", "barrel_stove", "wooden_crate_02"], rr.randi_range(2, 5), 4.5)
 
 
-## A croft emptied in the first winter of the Long Night: two or three walls of the house standing a man's
-## height and more, a fallen roof beam, the well-head before it, a field wall running off, and on what is left
-## of the sill the clay face of the last face Speeb saw.
+## A croft emptied in the first winter of the Long Night. What is left of each differs: a house of three walls
+## or of two at a corner, or only a gable end; a well-head before some, a field wall from some, a dead tree
+## at the door of others; and on what is left of a sill the clay face of the last face Speeb saw.
 func _croft(n: Node3D, land: String) -> void:
-	var wx := rr.randf_range(2.4, 3.0)
-	var wz := rr.randf_range(2.0, 2.6)
-	var high := rr.randf_range(1.6, 2.2)
-	# The back wall, the two side walls (one fallen low), the front gone but for its door's footing
-	_wall(n, land, Vector3(-wx, 0, wz), Vector3(wx, 0, wz), high)
-	_wall(n, land, Vector3(-wx, 0, -wz + 0.6), Vector3(-wx, 0, wz - 0.35), high * rr.randf_range(0.8, 1.0))
-	_wall(n, land, Vector3(wx, 0, -wz + 0.8), Vector3(wx, 0, wz - 0.35), rr.randf_range(0.9, 1.1))
-	_wall(n, land, Vector3(-wx + 0.35, 0, -wz), Vector3(-0.6, 0, -wz), rr.randf_range(0.9, 1.05))
-	# The roof beam, fallen across the floor
-	_timber(n, Vector3(rr.randf_range(-1.2, 0.2), 0.2, rr.randf_range(-0.5, 0.8)), Vector3(rr.randf_range(0.6, 1.4), 0.25, rr.randf_range(-0.5, 0.8)) + Vector3(2.8, 0, 0).rotated(Vector3.UP, rr.randf_range(-0.4, 0.4)), 0.13, true)
-	# The clay face on what is left of the sill
+	var wx := rr.randf_range(2.0, 3.2)
+	var wz := rr.randf_range(1.8, 2.8)
+	var high := rr.randf_range(1.5, 2.3)
+	var form := rr.randi_range(0, 3)
+	_wall(n, land, Vector3(-wx, 0, wz), Vector3(wx, 0, wz), high)   # the back wall, always
+	match form:
+		0:   # three walls, the front gone but for its door's footing
+			_wall(n, land, Vector3(-wx, 0, -wz + 0.6), Vector3(-wx, 0, wz - 0.35), high * rr.randf_range(0.8, 1.0))
+			_wall(n, land, Vector3(wx, 0, -wz + 0.8), Vector3(wx, 0, wz - 0.35), rr.randf_range(0.9, 1.1))
+			_wall(n, land, Vector3(-wx + 0.35, 0, -wz), Vector3(-0.6, 0, -wz), rr.randf_range(0.9, 1.05))
+		1:   # two walls at a corner, the rest a low line of footings
+			var s := 1.0 if rr.randf() < 0.5 else -1.0
+			_wall(n, land, Vector3(s * wx, 0, -wz + 0.4), Vector3(s * wx, 0, wz - 0.35), high * rr.randf_range(0.85, 1.0))
+			_wall(n, land, Vector3(-s * wx, 0, -wz), Vector3(-s * wx, 0, wz - 0.35), rr.randf_range(0.5, 0.7))
+		2:   # a gable end alone, its fellow walls fallen to knee height
+			_wall(n, land, Vector3(-wx, 0, wz - 0.35), Vector3(-wx, 0, -wz), rr.randf_range(0.9, 1.1))
+			_wall(n, land, Vector3(wx, 0, wz - 0.35), Vector3(wx, 0, rr.randf_range(-wz, 0.0)), rr.randf_range(0.5, 0.9))
+		_:   # a long house and its byre, end to end
+			_wall(n, land, Vector3(-wx, 0, -wz), Vector3(-wx, 0, wz - 0.35), high * rr.randf_range(0.8, 1.0))
+			_wall(n, land, Vector3(wx, 0, wz), Vector3(wx + rr.randf_range(3.5, 5.0), 0, wz), rr.randf_range(1.0, 1.3))
+			_wall(n, land, Vector3(-wx, 0, -wz), Vector3(rr.randf_range(-0.5, 1.5), 0, -wz), rr.randf_range(0.9, 1.1))
+	if rr.randf() < 0.75:   # the roof beam, fallen across the floor
+		_timber(n, Vector3(rr.randf_range(-1.2, 0.2), 0.2, rr.randf_range(-0.5, 0.8)), Vector3(rr.randf_range(0.6, 1.4), 0.25, rr.randf_range(-0.5, 0.8)) + Vector3(2.8, 0, 0).rotated(Vector3.UP, rr.randf_range(-0.4, 0.4)), 0.13, true)
 	_clay_face(n, Vector3(rr.randf_range(-1.0, 1.0), high + 0.06, wz))
-	# The well-head out front, and the field wall from the house's corner
-	_well_head(n, land, Vector3(rr.randf_range(-2.0, 2.0), 0, -wz - rr.randf_range(3.5, 5.0)))
-	var from := Vector3(wx, 0, wz)
-	var to := from + Vector3(rr.randf_range(6.0, 11.0), 0, rr.randf_range(-3.0, 4.0))
-	_wall(n, land, from + Vector3(0.4, 0, 0), to, rr.randf_range(0.9, 1.1))
+	if rr.randf() < 0.6:
+		_well_head(n, land, Vector3(rr.randf_range(-2.5, 2.5), 0, -wz - rr.randf_range(3.0, 5.5)))
+	if rr.randf() < 0.65:
+		var from := Vector3(wx * (1.0 if rr.randf() < 0.5 else -1.0), 0, wz)
+		var to := from + Vector3(signf(from.x) * rr.randf_range(6.0, 12.0), 0, rr.randf_range(-3.0, 4.0))
+		_wall(n, land, from + Vector3(signf(from.x) * 0.4, 0, 0), to, rr.randf_range(0.8, 1.15))
+	if rr.randf() < 0.35:
+		_kp(n, "scan", "dead_tree_trunk_02", Vector3(rr.randf_range(-wx - 3.0, wx + 3.0), 0, -wz - rr.randf_range(1.5, 3.0)), rr.randf() * TAU, rr.randf_range(0.8, 1.2))
+	_clutter(n, ["wooden_bucket_01", "wicker_basket_01", "wooden_lantern_01", "barrel_stove", "wooden_crate_02", "can_rusted"], rr.randi_range(1, 4), 3.0)
 
 
-## A rest on the salt road: sacks left in a stack, an iron boiling pan on its side, the broken frame of a
-## drying rack, and the milestone that told the carters how far to Cinderwick.
+## A rest on the salt road: the sacks left there (stacked, or spilled in a line, or both), the frame of a
+## drying rack standing or down, drums or none, and the milestone that told the carters how far to Cinderwick.
 func _salt_rest(n: Node3D, land: String) -> void:
-	_sacks(n, Vector3(rr.randf_range(-1.5, 1.5), 0, 0), rr.randf_range(-0.3, 0.3), 3 if rr.randf() < 0.6 else 2)
-	_barrels(n, Vector3(2.8, 0, 1.6), rr.randf() * TAU)
-	for x in [-1.4, 1.4]:
-		_timber(n, Vector3(x + 3.0, 0.0, -1.5), Vector3(x + 3.0 + rr.randf_range(-0.15, 0.15), 1.7, -1.5), 0.07)
-	_timber(n, Vector3(1.6, 1.6, -1.5), Vector3(4.4, 0.35, -1.3), 0.06)
-	_milestone(n, land, Vector3(-3.4, 0, -2.0))
+	match rr.randi_range(0, 2):
+		0:
+			_sacks(n, Vector3(rr.randf_range(-1.5, 1.5), 0, 0), rr.randf_range(-0.3, 0.3), 3 if rr.randf() < 0.6 else 2)
+		1:
+			_sacks(n, Vector3(-1.2, 0, 0), rr.randf_range(-0.3, 0.3), 2)
+			_sacks(n, Vector3(1.4, 0, rr.randf_range(0.6, 1.4)), rr.randf_range(0.8, 1.6), 1)
+		_:
+			for k in rr.randi_range(4, 8):
+				_kp(n, "scan", "cement_bag", Vector3(rr.randf_range(-2.5, 2.5), 0, rr.randf_range(-1.0, 1.5)), rr.randf() * TAU, 1.3, Vector3.ZERO, NEAR)
+			_body(n, Vector3.ZERO, 0.0, Vector3(3.0, 0.9, 0.8), "earth", true)
+	if rr.randf() < 0.55:
+		_barrels(n, Vector3(rr.randf_range(2.4, 3.2), 0, rr.randf_range(0.8, 2.0)), rr.randf() * TAU)
+	if rr.randf() < 0.5:   # the rack, still standing
+		for x in [-1.4, 1.4]:
+			_timber(n, Vector3(x + 3.0, 0.0, -1.5), Vector3(x + 3.0 + rr.randf_range(-0.15, 0.15), 1.7, -1.5), 0.07)
+		_timber(n, Vector3(1.6, 1.6, -1.5), Vector3(4.4, 0.35, -1.3), 0.06)
+	else:   # the rack, down
+		for k in rr.randi_range(2, 3):
+			var a := Vector3(rr.randf_range(1.5, 3.5), 0.07, rr.randf_range(-2.4, -1.0))
+			_timber(n, a, a + Vector3(1.8, 0, 0).rotated(Vector3.UP, rr.randf() * TAU) + Vector3(0, 0.0, 0), 0.07, true)
+	if rr.randf() < 0.7:
+		_milestone(n, land, Vector3(rr.randf_range(-4.0, -2.8), 0, rr.randf_range(-2.5, -1.0)))
+	_clutter(n, ["cement_bag", "wicker_basket_01", "wooden_bucket_01", "can_rusted", "wooden_crate_02"], rr.randi_range(1, 3), 3.5)
 
 
-## A way station of the Round: a cairn, the stone bench where pilgrims sat, and the bead post they tied a
-## bead to before they walked on.
+## A way station of the Round. Each was raised by the pilgrims who used it, so no two are alike: one cairn or
+## a pair or three, a stone bench or a ring of sitting stones, the bead post, and sometimes a lantern left.
 func _way_station(n: Node3D, land: String) -> void:
-	_cairn_at(n, land, Vector3(0, 0, 0), rr.randf_range(1.5, 1.8))
-	_kp_stone(n, land, "grave", "bench-damaged", Vector3(-2.4, 0, -0.6), rr.randf_range(-0.3, 0.3), 2.2)
-	_body(n, Vector3(-2.4, 0, -0.6), 0.0, Vector3(2.0, 1.0, 0.9), "stone", true)
-	_bead_post(n, Vector3(1.9, 0, -1.2))
+	var cairns := rr.randi_range(1, 3)
+	for k in cairns:
+		_cairn_at(n, land, Vector3(k * 1.9 - (cairns - 1) * 0.95, 0, rr.randf_range(-0.3, 0.3)), rr.randf_range(1.0, 1.9) if k > 0 else rr.randf_range(1.5, 1.9))
+	if rr.randf() < 0.55:
+		_kp_stone(n, land, "grave", "bench-damaged", Vector3(-2.4 - cairns * 0.6, 0, -0.6), rr.randf_range(-0.3, 0.3), 2.2)
+		_body(n, Vector3(-2.4 - cairns * 0.6, 0, -0.6), 0.0, Vector3(2.0, 1.0, 0.9), "stone", true)
+	else:   # sitting stones in a half ring before the cairns
+		var blocks: Array = []
+		for k in rr.randi_range(3, 5):
+			var a := PI + k * 0.55 + rr.randf_range(-0.1, 0.1)
+			var p := _g(n, Vector3(cos(a) * 3.4, 0, sin(a) * 3.0 - 1.0))
+			blocks.append([p + Vector3(0, 0.22, 0), Vector3(0.6, 0.45, 0.5), a])
+		_stones(n, land, blocks)
+	_bead_post(n, Vector3(rr.randf_range(1.2, 2.6) + cairns * 0.6, 0, rr.randf_range(-1.6, -0.6)))
+	_clutter(n, ["wooden_lantern_01", "wicker_basket_01", "wooden_bucket_01"], rr.randi_range(0, 2), 3.0)
 
 
 ## A pit of the Salt Riflemen, Kalaja's garrison sent to hold the oil roads in the first winter and never
-## ordered home: a ring of sandbags, three high toward the road, its rag on a bent post, an empty crate.
+## ordered home. Each crew dug its own: a full ring, a horseshoe open to the rear, or two pits side by side;
+## sandbags three high toward the road, their rag on a bent post, whatever they left inside.
 func _rifle_pit(n: Node3D, land: String) -> void:
-	var r := rr.randf_range(2.0, 2.6)
-	_sandbag_ring(n, r, -PI * 0.85, -PI * 0.15, 3)   # toward the road (local -z)
-	_sandbag_ring(n, r, -PI * 0.15, PI * 0.35, 2)
-	_sandbag_ring(n, r, PI * 0.65, PI * 1.15, 2)
-	_timber(n, Vector3(r + 0.6, 0.0, 0.8), Vector3(r + 0.9, 2.5, 0.4), 0.06)
-	_rag(n, Vector3(r + 0.6, 2.4, 0.4))
-	_kp(n, "scan", "old_military_crate", Vector3(0.0, 0.0, 0.6), rr.randf() * TAU, 1.0, Vector3.ZERO, NEAR)
+	var pits := 2 if rr.randf() < 0.3 else 1
+	for p in pits:
+		var c := Vector3(p * 5.5 - (pits - 1) * 2.75, 0, rr.randf_range(-0.5, 0.5))
+		var r := rr.randf_range(1.7, 2.6)
+		var gap := rr.randf_range(0.5, 1.4) if rr.randf() < 0.6 else 0.15
+		_sandbag_arc(n, c, r, -PI * 0.85, -PI * 0.15, 3)   # toward the road (local -z)
+		_sandbag_arc(n, c, r, -PI * 0.15, PI * 0.5 - gap * 0.5, rr.randi_range(1, 2))
+		_sandbag_arc(n, c, r, PI * 0.5 + gap * 0.5, PI * 1.15, rr.randi_range(1, 2))
+		if p == 0 and rr.randf() < 0.8:
+			_timber(n, c + Vector3(r + 0.6, 0.0, 0.8), c + Vector3(r + 0.9, 2.5, 0.4), 0.06)
+			_rag(n, c + Vector3(r + 0.6, 2.4, 0.4))
+		_clutter_at(n, c, ["old_military_crate", "old_military_crate", "wooden_crate_02", "can_rusted", "metal_jerrycan", "wooden_lantern_01"], rr.randi_range(1, 3), r * 0.55)
 
 
-## A caravan the dunes took: its wagons sunk to the axles, the tops of an old wall showing through the
-## sand, and a hedge of thorn scrub that hides you and stops nothing.
+## A caravan the dunes took: one wagon to three, sunk deep or shallow, the tops of an old wall showing
+## through the sand at some, thorn scrub that hides you and stops nothing at others, and their load half under.
 func _caravan(n: Node3D, land: String) -> void:
-	for k in rr.randi_range(1, 2):
-		var at := Vector3(k * 4.2 - 1.5, 0, rr.randf_range(-1.0, 1.0))
-		var yaw := rr.randf_range(-0.5, 0.5)
-		_kp_grey(n, "town", "cart-high", at + Vector3(0, -0.55, 0), yaw, 2.4, Vector3(rr.randf_range(-0.12, 0.12), 0, rr.randf_range(-0.15, 0.15)))
-		_body(n, at, yaw, Vector3(2.0, 1.45, 3.2), "wood", false, 0.08)
-		_drift(n, at + Vector3(1.2, 0, 0), yaw)
-	_wall(n, land, Vector3(-3.5, 0, 3.2), Vector3(2.5, 0, 3.6), rr.randf_range(1.4, 1.6), 0.45)
-	var thorn := _kp(n, "town", "hedge", Vector3(-4.0, 0, -1.5), rr.randf() * TAU, 2.0, Vector3.ZERO, NEAR)
-	if thorn:
-		_paint_all(thorn, w.mat(Color(0.36, 0.35, 0.24), 0.95, 0.5, 1.2))   # dusty thorn, not a town hedge
+	var count := rr.randi_range(1, 3)
+	var bend := rr.randf_range(-0.5, 0.5)
+	for k in count:
+		var at := Vector3(k * 4.4 - (count - 1) * 2.2, 0, k * k * bend)
+		var yaw := rr.randf_range(-0.6, 0.6)
+		var sink := rr.randf_range(0.3, 0.8)
+		_kp_grey(n, "town", "cart-high", at + Vector3(0, -sink, 0), yaw, 2.4, Vector3(rr.randf_range(-0.14, 0.14), 0, rr.randf_range(-0.18, 0.18)))
+		_body(n, at, yaw, Vector3(2.0, 1.95 - sink, 3.2), "wood", false, 0.08)
+		_drift(n, at + Vector3(1.2, 0, 0).rotated(Vector3.UP, rr.randf() * TAU), yaw)
+	if rr.randf() < 0.55:
+		_wall(n, land, Vector3(-3.5, 0, 3.2), Vector3(rr.randf_range(1.5, 3.5), 0, 3.6), rr.randf_range(1.4, 1.6), rr.randf_range(0.35, 0.6))
+	if rr.randf() < 0.6:
+		var thorn := _kp(n, "town", "hedge", Vector3(rr.randf_range(-5.0, -3.5), 0, rr.randf_range(-2.5, -0.5)), rr.randf() * TAU, rr.randf_range(1.6, 2.4), Vector3.ZERO, NEAR)
+		if thorn:
+			_paint_all(thorn, _thorn_mat())
+	_clutter(n, ["wooden_crate_02", "wicker_basket_01", "old_tyre", "wooden_bucket_01", "barrel_stove"], rr.randi_range(1, 4), 4.5, 0.25)
 
 
-## A woodcutters' camp at the edge of the dead forest: a stack of logs cut and never carted, a deadfall laid
-## across the path, and the charcoal mound they never opened.
+## A woodcutters' camp at the edge of the dead forest, each left at a different stage of the work: a stack of
+## logs cut and never carted, a deadfall laid across the path, the charcoal mound they never opened, the
+## stumps of what they felled and the trunks they had not cut up yet. Two to four of those.
 func _woodcut(n: Node3D, land: String) -> void:
-	_log_stack(n, Vector3(-2.5, 0, 0.5), rr.randf_range(-0.3, 0.3))
-	_barricade(n, Vector3(2.0, 0, -1.2), rr.randf_range(-0.4, 0.4))
-	_charcoal_mound(n, Vector3(1.0, 0, 3.8))
-	_kp(n, "scan", "tree_stump_01", Vector3(-0.4, 0, -2.6), rr.randf() * TAU, 1.2, Vector3.ZERO, NEAR)
+	var parts := ["stack", "barricade", "mound", "stumps", "trunk"]
+	for i in parts.size():   # shuffle by our own dice, so the world stays the same for a seed
+		var j := rr.randi_range(i, parts.size() - 1)
+		var t: String = parts[i]
+		parts[i] = parts[j]
+		parts[j] = t
+	var spots := [Vector3(-2.5, 0, 0.5), Vector3(2.0, 0, -1.2), Vector3(1.0, 0, 3.8), Vector3(-1.0, 0, -3.0)]
+	for k in rr.randi_range(2, 4):
+		var at: Vector3 = spots[k] + Vector3(rr.randf_range(-0.6, 0.6), 0, rr.randf_range(-0.6, 0.6))
+		match parts[k]:
+			"stack":
+				_log_stack(n, at, rr.randf_range(-0.4, 0.4))
+			"barricade":
+				_barricade(n, at, rr.randf_range(-0.5, 0.5))
+			"mound":
+				_charcoal_mound(n, at)
+			"stumps":
+				for s in rr.randi_range(2, 4):
+					_kp(n, "scan", "tree_stump_01", at + Vector3(rr.randf_range(-2.0, 2.0), 0, rr.randf_range(-2.0, 2.0)), rr.randf() * TAU, rr.randf_range(0.9, 1.4), Vector3.ZERO, NEAR)
+			"trunk":
+				_kp(n, "scan", "dead_tree_trunk_02", at, rr.randf() * TAU, rr.randf_range(0.8, 1.2))
+	_clutter(n, ["wooden_bucket_01", "wooden_lantern_01", "wicker_basket_01", "dry_branches_medium_01", "root_cluster_01"], rr.randi_range(1, 3), 4.0)
 
 
 ## The drowned walkways of the Tar Marsh: a length of stilt walk on its side, a rowing boat turned over on
-## the mud, and a fence line going down into the water.
+## the mud, a fence line going down into the water. One, two or all three, and the fence broken in places.
 func _walkway(n: Node3D, land: String) -> void:
-	var yaw := rr.randf_range(-0.4, 0.4)
-	_kp_grey(n, "pirate", "structure-platform-dock-small", Vector3(-1.5, -0.2, 0), yaw, 1.4, Vector3(0, 0, rr.randf_range(0.35, 0.5)))
-	_body(n, Vector3(-1.5, 0, 0), yaw, Vector3(2.4, 1.5, 3.2), "wood", false, 0.08)
-	var by := rr.randf() * TAU
-	_kp_grey(n, "pirate", "boat-row-small", Vector3(2.6, 0.35, 1.6), by, 1.0, Vector3(0, 0, PI * 0.55))
-	_body(n, Vector3(2.6, 0, 1.6), by, Vector3(0.9, 1.6, 2.6), "wood", false, 0.05)
-	for k in 4:
-		_kp_grey(n, "grave", "fence-damaged", Vector3(-4.0 + k * 2.0, 0.0, -2.8 - k * 0.3), rr.randf_range(-0.2, 0.2), 2.0, Vector3(rr.randf_range(-0.15, 0.15), 0, 0), NEAR)
+	var has := rr.randi_range(1, 7)   # bits: walk, boat, fence
+	if has & 1:
+		var yaw := rr.randf_range(-0.5, 0.5)
+		_kp_grey(n, "pirate", "structure-platform-dock-small", Vector3(-1.5, -0.2, 0), yaw, rr.randf_range(1.2, 1.6), Vector3(0, 0, rr.randf_range(0.3, 0.55)))
+		_body(n, Vector3(-1.5, 0, 0), yaw, Vector3(2.4, 1.5, 3.2), "wood", false, 0.08)
+	if has & 2:
+		var by := rr.randf() * TAU
+		var bo := Vector3(rr.randf_range(1.8, 3.2), 0, rr.randf_range(0.5, 2.5))
+		_kp_grey(n, "pirate", "boat-row-small", bo + Vector3(0, 0.35, 0), by, 1.0, Vector3(0, 0, PI * 0.55 if rr.randf() < 0.6 else PI * 0.08))
+		_body(n, bo, by, Vector3(0.9, 1.6, 2.6), "wood", false, 0.05)
+	if has & 4:
+		var lean := rr.randf_range(-0.4, 0.4)
+		for k in rr.randi_range(3, 6):
+			if rr.randf() < 0.25:
+				continue   # a length gone under
+			_kp_grey(n, "grave", "fence-damaged", Vector3(-4.0 + k * 2.0, 0.0, -2.8 - k * lean), rr.randf_range(-0.25, 0.25) - lean * 0.5, 2.0, Vector3(rr.randf_range(-0.2, 0.2), 0, rr.randf_range(-0.08, 0.08)), NEAR)
+	_clutter(n, ["wicker_basket_01", "wooden_bucket_01", "root_cluster_01", "wooden_lantern_01", "old_tyre"], rr.randi_range(1, 3), 4.0)
 
 
-## A marker of the Order on the heights: a gilded pillar on its plinth, steps cut toward it, and a lamp post
-## fallen at its foot.
+## A marker of the Order on the heights: a pillar on its plinth (standing, or thrown down beside it), steps
+## cut toward it, and a lamp post or two fallen at its foot.
 func _order_marker(n: Node3D, land: String) -> void:
-	_plinth(n, land, Vector3.ZERO)
-	for k in 3:
-		_stones(n, land, [[_g(n, Vector3(0, 0, -1.6 - k * 0.5)) + Vector3(0, 0.12 + 0.0 * k, 0), Vector3(1.6 - k * 0.15, 0.24, 0.5), 0.0]])
-	var lamp := _kp(n, "grave", "lightpost-single", Vector3(1.6, 0.12, -0.8), rr.randf() * TAU, 2.0, Vector3(PI * 0.5, 0, 0), NEAR)
-	if lamp:
-		_paint_all(lamp, w.mat(Color(0.13, 0.12, 0.11), 0.6, 0.7, 1.0))   # its green paint gone to rust and soot
+	var thrown := rr.randf() < 0.35
+	_plinth(n, land, Vector3.ZERO, not thrown)
+	if thrown:
+		var ob := _kp(n, "grave", "pillar-obelisk", Vector3(rr.randf_range(1.4, 2.0), 0.3, rr.randf_range(-0.5, 0.5)), rr.randf() * TAU, 2.6, Vector3(PI * 0.5, 0, rr.randf_range(-0.1, 0.1)), NEAR)
+		if ob:
+			_paint_all(ob, _marble_mat())
+	var steps := rr.randi_range(1, 4)
+	for k in steps:
+		_stones(n, land, [[_g(n, Vector3(0, 0, -1.6 - k * 0.5)) + Vector3(0, 0.12, 0), Vector3(1.6 - k * 0.15, 0.24, 0.5), rr.randf_range(-0.05, 0.05)]])
+	for k in (2 if rr.randf() < 0.3 else 1):
+		var lamp := _kp(n, "grave", "lightpost-single", Vector3(1.6 * (1 - 2 * k), 0.12, -0.8 + rr.randf_range(-0.5, 0.5)), rr.randf() * TAU, 2.0, Vector3(PI * 0.5, 0, 0), NEAR)
+		if lamp:
+			_paint_all(lamp, _iron_mat())
+	if rr.randf() < 0.4:
+		_wall(n, land, Vector3(-3.0, 0, 2.6), Vector3(rr.randf_range(0.0, 3.0), 0, 2.8), rr.randf_range(0.6, 1.1))
 
 
 ## One piece alone by the road.
@@ -620,6 +727,32 @@ func _lone(n: Node3D, what: String, land: String) -> void:
 		"dock":
 			_kp_grey(n, "pirate", "structure-platform-dock-small", Vector3(0, -0.2, 0), 0.0, 1.4, Vector3(0, 0, 0.42))
 			_body(n, Vector3.ZERO, 0.0, Vector3(2.4, 1.5, 3.2), "wood", false, 0.08)
+		"wall_corner":
+			var hh := rr.randf_range(1.1, 1.7)
+			_wall(n, land, Vector3(-rr.randf_range(2.0, 3.5), 0, 0), Vector3(0, 0, 0), hh)
+			_wall(n, land, Vector3(0.35, 0, 0), Vector3(0.35, 0, rr.randf_range(2.0, 3.5)), hh * rr.randf_range(0.6, 1.0))
+		"milestone":
+			_milestone(n, land, Vector3.ZERO)
+		"well":
+			_well_head(n, land, Vector3.ZERO)
+		"trunk":
+			_kp(n, "scan", "dead_tree_trunk_02", Vector3.ZERO, rr.randf() * TAU, rr.randf_range(0.8, 1.2))
+		"tyres":
+			_barrels(n, Vector3.ZERO, 0.0)
+			_clutter(n, ["old_tyre"], rr.randi_range(2, 3), 2.5)
+			_clutter(n, ["rusted_wheel_rim_02", "metal_jerrycan", "can_rusted"], rr.randi_range(1, 2), 2.5)
+		"stove":
+			_kp(n, "scan", "barrel_stove", Vector3.ZERO, rr.randf() * TAU, 1.0, Vector3.ZERO, NEAR)
+			_sacks(n, Vector3(0, 0, 1.2), rr.randf_range(-0.4, 0.4), rr.randi_range(1, 2))
+			_clutter(n, ["can_rusted", "wooden_bucket_01", "wooden_crate_02"], rr.randi_range(1, 2), 2.0)
+		"crates":
+			for k in rr.randi_range(2, 4):
+				_kp(n, "scan", "old_military_crate" if rr.randf() < 0.5 else "wooden_crate_02", Vector3(rr.randf_range(-1.2, 1.2), 0, rr.randf_range(-0.8, 0.8)), rr.randf() * TAU, 1.0, Vector3.ZERO, NEAR)
+			_body(n, Vector3.ZERO, 0.0, Vector3(2.0, 0.6, 1.4), "wood", false, 0.04)
+		"stumps":
+			for k in rr.randi_range(2, 4):
+				_kp(n, "scan", "tree_stump_01", Vector3(rr.randf_range(-2.5, 2.5), 0, rr.randf_range(-2.0, 2.0)), rr.randf() * TAU, rr.randf_range(0.9, 1.4), Vector3.ZERO, NEAR)
+			_log_stack(n, Vector3(0, 0, 2.5), rr.randf_range(-0.5, 0.5))
 
 
 # ------------------------------------------------------------------ parts of sites
@@ -656,19 +789,77 @@ func _sacks(n: Node3D, at: Vector3, yaw: float, high: int) -> void:
 
 ## A ring of sandbags from one bearing to another (the site's frame), this many high.
 func _sandbag_ring(n: Node3D, r: float, from: float, to: float, high: int) -> void:
+	_sandbag_arc(n, Vector3.ZERO, r, from, to, high)
+
+
+## The same about a centre other than the site's own.
+func _sandbag_arc(n: Node3D, c: Vector3, r: float, from: float, to: float, high: int) -> void:
+	if to <= from:
+		return
 	var steps := int(ceil((to - from) * r / 0.85))
 	var m: Material = WDress.dune_sand(w)
 	for k in steps:
 		var a := lerpf(from, to, (k + 0.5) / steps)
-		var off := Vector3(cos(a), 0, sin(a)) * r
+		var off := c + Vector3(cos(a), 0, sin(a)) * r
 		var g := _g(n, off)
-		for j in high:
+		var hk := high if rr.randf() > 0.15 else maxi(1, high - 1)   # a bag fallen from the top here and there
+		for j in hk:
 			var bag: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.85, 0.34, 0.5), m, false)
 			WDress._own(n, bag)
 			bag.position = g + Vector3(0, 0.17 + j * 0.33, 0)
-			bag.rotation.y = -a + PI * 0.5 + rr.randf_range(-0.1, 0.1)
+			bag.rotation.y = -a + PI * 0.5 + rr.randf_range(-0.12, 0.12)
 			bag.visibility_range_end = FAR
-		_body(n, off, -a + PI * 0.5, Vector3(0.88, high * 0.33 + 0.02, 0.55), "earth", true)
+		_body(n, off, -a + PI * 0.5, Vector3(0.88, hk * 0.33 + 0.02, 0.55), "earth", true)
+
+
+## Small things people left, from this list, about the site's middle: a can, a basket, a tyre. Round things
+## lie on their side as often as not. `sink` buries them that far (a caravan's load, half under the sand).
+func _clutter(n: Node3D, pool: Array, count: int, reach: float, sink := 0.0) -> void:
+	_clutter_at(n, Vector3.ZERO, pool, count, reach, sink)
+
+
+func _clutter_at(n: Node3D, c: Vector3, pool: Array, count: int, reach: float, sink := 0.0) -> void:
+	for k in count:
+		var what: String = pool[rr.randi() % pool.size()]
+		var a := rr.randf() * TAU
+		var at := c + Vector3(cos(a), 0, sin(a)) * rr.randf_range(reach * 0.3, reach)
+		var tilt := Vector3.ZERO
+		var lift := 0.0
+		if what in ROLLS and rr.randf() < 0.45:
+			tilt = Vector3(0, 0, PI * 0.5)
+			lift = ROLLS[what]
+		_kp(n, "scan", what, at + Vector3(0, lift - sink, 0), rr.randf() * TAU, rr.randf_range(0.9, 1.1), tilt, NEAR)
+
+
+## Things that lie on their side, and how high their middle then sits.
+const ROLLS := {"can_rusted": 0.06, "metal_jerrycan": 0.08, "wooden_bucket_01": 0.14, "wicker_basket_01": 0.16, "wooden_lantern_01": 0.1}
+
+
+## An oil drum down on its side and rolled off. Tin: no cover worth the name, so no body.
+func _drum_down(n: Node3D, at: Vector3) -> void:
+	_kp(n, "scan", "barrel_03", at + Vector3(0, 0.3, 0), rr.randf() * TAU, 1.0, Vector3(0, 0, PI * 0.5), NEAR)
+
+
+static var _thorn: StandardMaterial3D
+static var _marble: StandardMaterial3D
+static var _iron: StandardMaterial3D
+
+func _thorn_mat() -> Material:
+	if _thorn == null:
+		_thorn = w.mat(Color(0.36, 0.35, 0.24), 0.95, 0.5, 1.2)   # dusty thorn, not a town hedge
+	return _thorn
+
+
+func _marble_mat() -> Material:
+	if _marble == null:
+		_marble = w.mat(Color(0.74, 0.72, 0.68), 0.6, 0.35, 1.5)   # pale stone, weathered and streaked
+	return _marble
+
+
+func _iron_mat() -> Material:
+	if _iron == null:
+		_iron = w.mat(Color(0.13, 0.12, 0.11), 0.6, 0.7, 1.0)   # paint gone to rust and soot
+	return _iron
 
 
 ## A stack of logs, cut and never carted: three, then two, then one. It stops every round.
@@ -744,11 +935,15 @@ func _milestone(n: Node3D, land: String, at: Vector3) -> void:
 
 
 ## The Order's gilded pillar on a stone plinth: the plinth is cover for one kneeling.
-func _plinth(n: Node3D, land: String, at: Vector3) -> void:
+func _plinth(n: Node3D, land: String, at: Vector3, standing := true) -> void:
 	var g := _g(n, at)
 	_stones(n, land, [[g + Vector3(0, 0.5, 0), Vector3(1.8, 1.0, 1.8), 0.0], [g + Vector3(0, 1.08, 0), Vector3(1.4, 0.18, 1.4), 0.0]])
-	_kp(n, "grave", "pillar-obelisk", at + Vector3(0, 1.15, 0), 0.0, 2.6)
 	_body(n, at, 0.0, Vector3(1.8, 1.0, 1.8), "stone", true)
+	if not standing:
+		return
+	var ob := _kp(n, "grave", "pillar-obelisk", at + Vector3(0, 1.15, 0), 0.0, 2.6)
+	if ob:
+		_paint_all(ob, _marble_mat())
 	var gold: Material = w.mat(Color(0.85, 0.66, 0.24), 0.35, 0.2, 0.5, 0.9)
 	var band: MeshInstance3D = w.box(Vector3.ZERO, Vector3(0.5, 0.08, 0.5), gold, false)
 	WDress._own(n, band)
