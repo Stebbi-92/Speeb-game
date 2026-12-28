@@ -60,6 +60,7 @@ var kraken: WKraken      ## the whirlpool out past the Sunk Fen
 var finale: WMouth       ## the ninth vigil: what comes up out of the Mouth
 var lights: WLights      ## the Lighthouse chain over the far sea, its lanes, and the Kelp Forest
 var events: WEvents      ## roaming events: short goals between the long ones
+var bands: WBands        ## the road ledger's bands, behind a switch (Game.road_bands)
 var smokeways: WSmokeWays   ## what smoke does beyond steadying the hands: leaves, brands, signs, stubs, rings
 var spirits: WSpirits    ## spirit-cat relics, and the one running with you
 var trades: WTrades      ## the pilgrim's trade: smith, cook, alchemist or tinker
@@ -179,6 +180,9 @@ func build() -> void:
 	kraken = WKraken.new(self)
 	events = WEvents.new().setup(self)
 	add_child(events)
+	bands = WBands.new().setup(self)
+	bands.name = "Bands"
+	add_child(bands)
 	ruin_events = WRuinEvents.new(self)
 	smokeways = WSmokeWays.new().setup(self)
 	add_child(smokeways)
@@ -11976,7 +11980,7 @@ func world_data() -> Dictionary:
 		"marks": map_marks, "rules": rules, "boats": _boats_data(), "boat_next": boat_next,
 		"weather": [weather.kind, weather.left, sea.wind_ang if sea else 0.0],
 		"smokeways": smokeways.to_data(), "births": births.to_data(), "wanted": wanted.to_data(),
-		"festivals": festivals.to_data(),
+		"festivals": festivals.to_data(), "bands": bands.to_data(),
 	}
 
 
@@ -12043,6 +12047,7 @@ func apply_world(d: Dictionary) -> void:
 	births.from_data(d.get("births", {}))   # (older worlds have none: no child yet)
 	wanted.from_data(d.get("wanted", {}))   # (older worlds have none: the towns post when they may)
 	festivals.from_data(d.get("festivals", {}))   # (older worlds have none: the next season's turn names one)
+	bands.from_data(d.get("bands", {}))   # (older worlds have none: the bands are laid as if new)
 	for id in d.get("crates", {}):
 		_w_crate_day(id, int(d.crates[id]))
 	for sid in d.get("satchels", {}):
@@ -12711,6 +12716,25 @@ func _w_track(qid: String) -> void:
 
 func _w_note(text: String) -> void:
 	hud.notify(text)
+
+
+## A road band hails a pilgrim (WBands): all near hear it, and the one hailed is asked to answer.
+func _w_band_hail(id: String, by: int, at: Vector3, line: String, band_name: String, leader: String, toll: int, town: String) -> void:
+	bands.on_hail(id, by, at, line, band_name, leader, toll, town)
+
+
+## A road band's leader says something (after an answer, or as one they let by comes near again).
+func _w_band_says(_id: String, at: Vector3, line: String) -> void:
+	if Net.dedicated or player == null or player.global_position.distance_to(at) > 60.0:
+		return
+	bands.speak(at, line)
+	hud.notify("\"%s\"" % line)
+
+
+## A pilgrim answers a road band's hail (what they gave has already left their pack); the host settles it.
+func _rq_band_answer(id: String, by: int, key: String) -> void:
+	if Net.authority() and bands:
+		bands.answer(id, by, key)
 
 
 # ------------------------------------------------------------------ nests, and the lost

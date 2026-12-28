@@ -5547,6 +5547,14 @@ func _think(delta: float, p: Node3D, fd: float, speed: float):
 	if has_meta("raid") or not Game.wasteland or boss != "":
 		mind = "hunt"
 		return null
+	if has_meta("parley"):
+		# A road band's (WBands): it has hailed, or will, and waits for the answer; it holds fire and faces the pilgrim
+		mind = "calm"
+		var to := p.global_position - global_position
+		to.y = 0.0
+		if to.length() > 0.5:
+			rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), clampf(delta * 3.0, 0.0, 1.0))
+		return Vector3.ZERO
 	if human() and body:   # (whatever is on its mind: a lull is when the pilgrim is out of sight)
 		var c = FoeCare.of(self).think(self, delta, p, fd, speed)
 		if c != null:
