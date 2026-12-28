@@ -192,7 +192,6 @@ func _ready() -> void:
 var _saved: Label
 var _needs := {}
 var _boons: Label
-var _ears_text := ""   ## the hearing protection worn, first on the boons' line ("" while the ears are bare)
 var _boon_bits: Array = []
 
 
@@ -234,22 +233,10 @@ func set_boons(meals: Dictionary, rested: float, wounds: Array = []) -> void:
 
 
 func _show_boons() -> void:
-	var t := "   ".join(([_ears_text] if _ears_text != "" else []) + _boon_bits)
+	var t := "   ".join(_boon_bits)
 	if t != _boons.text:
 		_boons.text = t
 		stack_left()
-
-
-## The hearing protection now worn, first on the line over the bars: "" while the ears are bare.
-func set_ears(id: String) -> void:
-	if _boons == null:
-		return
-	var t := ""
-	if WArms.WEAR.has(id):
-		var it: Dictionary = WArms.WEAR[id]
-		t = "%s on" % it.name   # kept short: the line is narrow, and the key is in Settings
-	_ears_text = t
-	_show_boons()
 
 
 func set_needs(f: float, r: float) -> void:
@@ -3584,6 +3571,8 @@ var _voice: WVoices   ## the voice of the one being talked to, in their head (ne
 
 func open_dialogue(pid: String) -> void:
 	_talking = pid
+	if not w.flags.has("met_" + pid):
+		w.shared("_w_flag", ["met_" + pid])   # met: in the journal's People from now on
 	_shop = {}
 	_panel_name = "talk"
 	_open("talk")
@@ -4303,6 +4292,103 @@ var _jtab := "tasks"   ## the journal's page: "tasks", "ahead", "character" or "
 var _bsel := ""   ## the form whose page is open
 
 ## The bestiary: each form slain, or struck to some purpose, and what is known of its insides (FoeLore).
+## The people met (overhaul, "complete": the journal holds every person met): by town, each with where they are
+## and what they are doing at this hour, what they do for a pilgrim, and how their town stands with you.
+var _person_sel := ""
+
+## What a named person is seen doing at their post (WDayBook.NAMED_ACTS), in words.
+const ACT_WORDS := {"tend": "minding the stall", "talk": "talking with whoever stops", "pray": "at prayer", "hammer": "at the anvil",
+	"warm": "warming their hands at the fire", "watch": "keeping watch", "serve": "behind the counter"}
+## What each role does for a pilgrim.
+const ROLE_DOES := {"elder": "Speaks for the town. Tales and news.", "trader": "Buys and sells.", "smith": "Mends and makes arms.",
+	"healer": "Treats wounds.", "oilwright": "Sells lamp oil.", "gravekeeper": "Keeps the dead.", "warden": "Keeps the town's law.",
+	"scout": "Knows the roads.", "quartermaster": "Keeps the stores.", "archivist": "Keeps the records.", "captain": "Leads the watch.",
+	"wanderer": "Goes where they please."}
+
+func met_people() -> Array:
+	var out: Array = []
+	var any := false
+	for pid in WPlaces.PEOPLE:
+		if w.flags.has("met_" + str(pid)):
+			out.append(str(pid))
+			any = true
+	# A world from before the People page: those of the towns the pilgrim is known in
+	if not any and w.get("rep") != null:
+		for pid in WPlaces.PEOPLE:
+			if (w.rep as Dictionary).has(str(WPlaces.PEOPLE[pid].at)):
+				out.append(str(pid))
+	out.sort_custom(func(a, b):
+		var ta := WPlaces.place_name(str(WPlaces.PEOPLE[a].at))
+		var tb := WPlaces.place_name(str(WPlaces.PEOPLE[b].at))
+		return ta < tb if ta != tb else str(WPlaces.PEOPLE[a].name) < str(WPlaces.PEOPLE[b].name))
+	return out
+
+
+## Where someone is and what they are doing now, in a line.
+func person_now(pid: String) -> String:
+	var pd: Dictionary = WPlaces.PEOPLE[pid]
+	var role := str(pd.get("role", ""))
+	var acts: Array = WDayBook.NAMED_ACTS.get(role, ["talk", "talk"])
+	if WDayBook.INNKEEPERS.has(pid):
+		acts = ["serve", "serve"]
+	var h := float(w.clock)
+	var evening: bool = h >= w.weather.dusk() or h < w.weather.dawn()
+	return "In %s, %s." % [WPlaces.place_name(str(pd.at)), ACT_WORDS.get(str(acts[1] if evening else acts[0]), "about the town")]
+
+
+func _draw_people() -> void:
+	var met := met_people()
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 22)
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(split)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(400, 400)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 2)
+	sc.add_child(list)
+	split.add_child(sc)
+	var side := _side_panel(split)
+	if met.is_empty():
+		list.add_child(_wrap("No one met yet. Speak with the people of the towns, and they are written here.", 19, DIM, 380))
+		side.add_child(_label("No one yet", 22, DIM))
+		return
+	if not _person_sel in met:
+		_person_sel = met[0]
+	var town := ""
+	for pid in met:
+		var pd: Dictionary = WPlaces.PEOPLE[pid]
+		if str(pd.at) != town:
+			town = str(pd.at)
+			if list.get_child_count() > 0:
+				list.add_child(_gap(6))
+			list.add_child(_label(WPlaces.place_name(town), 16, GOLD))
+		var key: String = pid
+		list.add_child(_action("%s, %s" % [pd.name, str(pd.title).to_lower()], func(): _person_sel = key; _redraw(), "", GOLD if pid == _person_sel else PALE))
+	var p: Dictionary = WPlaces.PEOPLE[_person_sel]
+	side.add_child(_label(str(p.name), 25, PALE))
+	side.add_child(_label(str(p.title), 16, DIM))
+	side.add_child(_gap(6))
+	side.add_child(_wrap(person_now(_person_sel), 18, PALE, 520))
+	var does := str(ROLE_DOES.get(str(p.get("role", "")), ""))
+	if does != "":
+		side.add_child(_wrap(does, 17, DIM, 520))
+	side.add_child(_gap(8))
+	side.add_child(_label("What they told you", 16, GOLD))
+	side.add_child(_wrap(WPlaces.words(str(p.get("about", ""))), 17, PALE, 520))
+	if w.get("rep") != null:
+		var k := str(p.at)
+		var st := int(w.rep.get(k, 0))
+		var word := "a stranger" if st <= 0 else ("known" if st < WTownRoads.HONOUR_FRIEND else ("trusted" if st < WTownRoads.HONOUR_WARDEN else "kin"))
+		side.add_child(_gap(8))
+		side.add_child(_wrap("In %s you are %s." % [WPlaces.place_name(k), word], 16, DIM, 520))
+	var me: Vector3 = w.player.global_position
+	var at: Vector3 = w.people[_person_sel].pos if w.people.has(_person_sel) else w.gpos(WPlaces.spos(str(p.at)))
+	side.add_child(_label("%d m %s" % [int(Vector2(at.x - me.x, at.z - me.z).length()), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(at.x, at.z))], 16, DIM))
+
+
 func _draw_bestiary() -> void:
 	var keys: Array = w.slain_kinds.keys()
 	for k in w.lore:
@@ -4366,12 +4452,15 @@ func _draw_bestiary() -> void:
 func _draw_journal() -> void:
 	_clear()
 	var st := _label("Day %d    %d of 9 beacons burn    %d nights lived through" % [w.day, w.lit.size(), w.nights], 17, DIM)
-	_header("Journal", [["tasks", "Tasks"], ["ahead", "Ahead"], ["character", "Character"], ["bestiary", "Bestiary"]], _jtab, func(t): _jtab = t; _redraw(), st)
+	_header("Journal", [["tasks", "Tasks"], ["ahead", "Ahead"], ["character", "Character"], ["people", "People"], ["bestiary", "Bestiary"]], _jtab, func(t): _jtab = t; _redraw(), st)
 	if _jtab == "ahead":
 		_draw_ahead()
 		return
 	if _jtab == "character":
 		_draw_character()
+		return
+	if _jtab == "people":
+		_draw_people()
 		return
 	if _jtab == "bestiary":
 		_draw_bestiary()

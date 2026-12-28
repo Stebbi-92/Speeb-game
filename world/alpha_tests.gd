@@ -804,11 +804,11 @@ func alpha_earkey() -> void:
 	w.toggle_ears()
 	_check("puts_on_best", str(a.wear.get("ears", "")) == "earplugs" and w.inv.count("earplugs") == 0, str(a.wear))
 	await _frames(2)
-	_check("indicator_names_it", w.ui._boons.text.begins_with("Earplugs on"), w.ui._boons.text)
+	_check("indicator_quiet", not "Earplugs" in w.ui._boons.text, w.ui._boons.text)   # worn, but not spelled out on the HUD (0.51)
 	w.toggle_ears()
 	_check("takes_off_to_pack", not a.wear.has("ears") and w.inv.count("earplugs") == 1)
 	await _frames(2)
-	_check("indicator_empty_when_bare", w.ui._ears_text == "" and not "hearing" in w.ui._boons.text, w.ui._boons.text)
+	_check("indicator_empty_when_bare", not "hearing" in w.ui._boons.text, w.ui._boons.text)
 	# Worn last by hand on the clothing screen: the key puts that one back, not the better plugs
 	w.ui._wear("cotton_plugs")
 	w.ui._unwear("ears")
