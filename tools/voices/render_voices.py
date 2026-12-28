@@ -921,15 +921,22 @@ class Renderer:
         lines = [l for l in self.stage_lines(st) if self._done(l)]
         up = self.work / "upload"
         up.mkdir(parents=True, exist_ok=True)
-        zpath = up / f"brelm-voices-stage{st}.zip"
-        index = {"format": 1, "stage": st, "clip_id": self.m["clip_id"], "voice_of_person": self.m["voice_of_person"],
+        # A focus group (go --focus) is packed on its own, ahead of its stage: brelm-voices-<focus>.zip, with no
+        # change to the stage's packed or uploaded marks, so the stage is still packed whole when it is done
+        name = self.focus or f"stage{st}"
+        zpath = up / f"brelm-voices-{name}.zip"
+        index = {"format": 1, "stage": st, "focus": self.focus, "clip_id": self.m["clip_id"],
+                 "voice_of_person": self.m["voice_of_person"],
                  "clips": {l["id"]: f"{l['voice']}/{l['id']}.ogg" for l in lines}}
         tmp = zpath.with_suffix(".tmp")
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:   # ogg is already compressed
             for l in lines:
                 z.write(self.clip_path(l), f"voice/{l['voice']}/{l['id']}.ogg")
-            z.writestr(f"voice/index_stage{st}.json", json.dumps(index, ensure_ascii=False, indent=1))
+            z.writestr(f"voice/index_{name}.json", json.dumps(index, ensure_ascii=False, indent=1))
         os.replace(tmp, zpath)
+        if self.focus:
+            print(f"Packed {FOCUS[self.focus][0]}: {len(lines)} clips, {zpath.stat().st_size / 1e6:.0f} MB → {zpath}")
+            return zpath
         self.state.put(f"packed_{st}", time.time())
         self.state.db.execute("delete from meta where k=?", (f"uploaded_{st}",))   # this pack is not uploaded yet
         self.state.db.commit()

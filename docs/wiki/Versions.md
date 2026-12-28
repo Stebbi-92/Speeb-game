@@ -21,6 +21,7 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **Bodies fall as far off as you can see them well:** one shot through a scope at 200 paces goes down by its joints, as one at the gate does. Before, any past 32 paces toppled stiffly.
 - **Hurt bodies move better:** someone hit in the throat puts his hands to it, a belly shot doubles him over for a moment, and people who come round get up by way of one knee.
 - **Wiki:** Combat explains where to aim, and a new page, Wound Care, covers your own wounds.
+- **Townsfolk talk of the moment:** the folk chattering in town now speak of the weather (rain, storms, ash, snow, a fair sky), the season, how hard their land is, and a festival when one is on, and these lines come first when they fit. About 5,700 recorded lines that were never heard before.
 
 ## 0.49.0 (the open road)
 

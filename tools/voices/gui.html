@@ -285,7 +285,9 @@ async function refresh() {
       el("div", {text: `${f.done.toLocaleString()} of ${f.lines.toLocaleString()} lines (${pct}%)`}),
       el("div", {class: "dim", text: `Their voices: ${v.approved || 0} approved, ${v.designed || 0} waiting for you on Approve, ${v.new || 0} to design` + (v.waiting ? `, ${v.waiting} waiting for voice facts` : "") + "."}),
       el("p", {class: "dim", style: "margin:.4em 0", text: "Records only these, before the rest of the stage: it designs just the voices that speak them, waits for your picks, and stops when they're done. Start then carries on with everything else."}),
-      el("button", {class: "b go", text: "Record these first", disabled: busy || f.done >= f.lines ? "" : null, onclick: () => act("start", {job: "focus-" + f.key})})));
+      el("div", {class: "row"},
+        el("button", {class: "b go", text: "Record these first", disabled: busy || f.done >= f.lines ? "" : null, onclick: () => act("start", {job: "focus-" + f.key})}),
+        el("button", {class: "b", text: "Pack these for the game", disabled: busy || !f.done ? "" : null, onclick: () => act("pack-focus", {focus: f.key})}))));
   }
   const log = $("#log"), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
   log.textContent = S.log || "Nothing yet.";
