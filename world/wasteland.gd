@@ -3724,6 +3724,69 @@ func in_base(p: Vector3) -> bool:
 	return base_cells().has(Vector2i(floori(p.x / WBuilder.GRID), floori(p.z / WBuilder.GRID)))
 
 
+## Where a form bound for p rises instead (0.50.1): p itself when it is not in a base, else the nearest dry ground
+## past the base's edge (water, for one bound for the water), out along toward (the way it came from), or straight
+## out from the nearest piece. Every foe that rises goes through spawn_at, and every one that comes up out of nowhere
+## near a pilgrim (one that phases, burrows, blinks, or is drawn back to a pilgrim when walled off) asks here
+## first, so none is ever set down inside.
+func out_of_base(p: Vector3, toward := Vector3.ZERO) -> Vector3:
+	if not in_base(p) or terrain == null:
+		return p
+	if p.y < terrain.height_at(p.x, p.z) - 20.0:
+		return p   # a vault, a hall or a deep place far under a base is not the base
+	var dir := Vector2(toward.x, toward.z)
+	if dir.length() < 0.01:
+		var best := INF
+		for pid in pieces:
+			var q: Vector3 = pieces[pid].pos
+			var d := Vector2(p.x - q.x, p.z - q.z)
+			if d.length() < best:
+				best = d.length()
+				dir = d
+	if dir.length() < 0.01:
+		dir = Vector2.RIGHT.rotated(randf() * TAU)
+	dir = dir.normalized()
+	var wet := terrain.is_water(p.x, p.z, 0.3)   # one of the water's own (an eel, the Wyrm) stays in the water
+	# The way it came first, then round to either side of it, so a base against the sea still has a way out
+	for turn in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, PI]:
+		var dv := dir.rotated(turn)
+		var x := p.x
+		var z := p.z
+		for i in BASE_STEPS:
+			x += dv.x * WBuilder.GRID
+			z += dv.y * WBuilder.GRID
+			if in_base(Vector3(x, 0, z)) or terrain.is_water(x, z, 0.3) != wet:
+				continue
+			return Vector3(x, p.y if wet else terrain.height_at(x, z) + clampf(p.y - terrain.height_at(p.x, p.z), 0.6, 10.0), z)
+	return p
+
+
+## Where a form walled off from its pilgrim a while is drawn back to, out in the waste (0.50.1): on its own side
+## of them, between the two, and never nearer than RISE_CLEAR nor in a base, so it is seen coming. Before, it came
+## back ten paces behind whichever way the pilgrim faced, so one who turned to fight what chased them found more at
+## their back. Null when no such spot is in their sight: then it is left to walk.
+func rescue_toward(p: Node3D, from: Vector3, high := false):
+	var pp: Vector3 = p.global_position
+	var to := Vector2(from.x - pp.x, from.z - pp.z)
+	var far := to.length()
+	if far < 0.5:
+		return null
+	to = to / far
+	for r: float in [RISE_CLEAR + 5.0, RISE_CLEAR + 15.0, RISE_CLEAR]:
+		if r > far + 5.0:
+			continue
+		for turn: float in [0.0, 0.3, -0.3]:
+			var d := to.rotated(turn) * r
+			var c := Vector3(pp.x + d.x, 0, pp.z + d.y)
+			c.y = terrain.height_at(c.x, c.z)
+			if in_base(c) or terrain.is_water(c.x, c.z, 0.3):
+				continue
+			var spot = open_spot_near(c, 0.0, 2.0, high)
+			if spot != null and not in_base(spot) and not _near_pilgrim(spot, RISE_CLEAR - 3.0):
+				return spot
+	return null
+
+
 ## A piece went up or came down: once the frame is done, clear (or give back) the ground under the building.
 func ground_changed() -> void:
 	built_ver += 1
@@ -5070,6 +5133,9 @@ const CHAMPION_CHANCE := 1.0 / 15.0
 
 ## A foe is as strong as the land it rises in, not as the arms it will face: a better gun is felt.
 func spawn_at(kind: String, p: Vector3) -> LesserSpeeb:
+	# Whatever calls it up (a ruin's guard, a named one, a pack's fellows, a husk's halves, a brood, a saucer's
+	# mites), nothing rises in a pilgrim's base: it rises past the edge and must walk in (0.50.1)
+	p = out_of_base(p)
 	var e := super(kind, p)
 	if e and Game.wasteland and terrain:
 		var tp := tier_at(p)
@@ -7797,9 +7863,28 @@ func _w_gift(items: Array, by: int) -> void:
 
 # ------------------------------------------------------------------ satchels: what is dropped, or left by the fallen
 
-func _rq_satchel(_by: int, p: Vector3, items: Array, grave: bool, owner := "", keep := false) -> void:
+## merge: a foe's leavings (0.50.1), put in with a loose bag of them lying near rather than a bag of their own.
+const SATCHEL_MERGE := 6.0
+
+func _rq_satchel(_by: int, p: Vector3, items: Array, grave: bool, owner := "", keep := false, merge := false) -> void:
 	if not Net.authority():
 		return
+	if merge and not grave and owner == "" and not keep:
+		for os in satchels:
+			var o: Dictionary = satchels[os]
+			if o.grave or str(o.get("owner", "")) != "" or o.get("keep", false) or Vector2(o.pos.x - p.x, o.pos.z - p.z).length() > SATCHEL_MERGE:
+				continue
+			var had: Array = containers.get(os, [])
+			var into := Inventory.new(maxi(12, had.size() + items.size()))
+			into.from_data(had)
+			var all_in := true
+			for it in items:
+				if into.add(it[0], it[1]) > 0:
+					all_in = false
+			if all_in:
+				o["day"] = day   # (the fight's bag lasts from its last leavings)
+				shared("_w_cont", [os, into.to_data()])
+				return
 	var sid := "s%d" % satchel_next
 	satchel_next += 1
 	var bag := Inventory.new(maxi(12, items.size()))
@@ -7879,6 +7964,7 @@ func _w_satchel(sid: String, p: Vector3, grave: bool, owner := "", made := -1, k
 ## and nothing goes while someone stands near it.
 const SATCHEL_DAYS := 4
 const SATCHEL_MAX := 300
+const SATCHEL_NEAR := 20.0   ## nothing goes while someone stands this near it
 
 func _age_satchels() -> void:
 	if not Net.authority():
@@ -7900,7 +7986,9 @@ func _age_satchels() -> void:
 			continue   # what a tale waits for is never let go to the dust (polish pass)
 		var by_someone := false
 		for q in near:
-			if Vector2(q.x - s.pos.x, q.z - s.pos.z).length() < 80.0:
+			# (only right by it, 0.50.1: at 80 m, the bags of the nights' fights about a base where someone always is
+			# never went, and lay thick about it)
+			if Vector2(q.x - s.pos.x, q.z - s.pos.z).length() < SATCHEL_NEAR:
 				by_someone = true
 				break
 		if by_someone:
@@ -10392,19 +10480,20 @@ func on_enemy_slain(e: LesserSpeeb) -> void:
 		shared("_w_safety", [near_town, WTownRoads.SAFETY_ELITE if e.kind in ["elite", "saucer"] or e.has_meta("champion") or e.max_hp >= 150.0 else WTownRoads.SAFETY_KILL, Net.my_name()])
 	if not squadmates().is_empty():
 		shared("_w_squad_kill", [Net.me(), "kill_elite" if e.kind in ["elite", "saucer"] else "kill", e.global_position])
-	_ammo_drop(e)
-	_weave_drop(e)
+	# What it leaves, all in the one bag, and put in with the fight's other leavings where one lies near (0.50.1):
+	# before, a kill could leave three or four bags, and a long fight a field of them
+	var drop: Array = _ammo_drop(e) + _weave_drop(e)
 	if randf() < (0.5 if e.kind in ["elite", "saucer"] else 0.12) + skills.drop_bonus():
-		var drop: Array = Items.roll("corpse", 2 if e.kind in ["elite", "saucer"] else 1, _gen)
+		drop += Items.roll("corpse", 2 if e.kind in ["elite", "saucer"] else 1, _gen)
 		if e.kind in ["elite", "saucer"] and _gen.randf() < 0.3:
 			drop.append(["fittings_fine" if _gen.randf() < 0.75 else "fittings_rare", 1])
-		shared("_rq_satchel", [Net.me(), e.global_position, drop, false])
 	# A champion's pickings: more, and a fitting more often than not
 	if e.has_meta("champion"):
-		var cd: Array = Items.roll("corpse", 3, _gen) + Items.roll("caravan", 1, _gen)
+		drop += Items.roll("corpse", 3, _gen) + Items.roll("caravan", 1, _gen)
 		if _gen.randf() < 0.6:
-			cd.append(["fittings_fine" if _gen.randf() < 0.7 else "fittings_rare", 1])
-		shared("_rq_satchel", [Net.me(), e.global_position + Vector3(0.6, 0, 0), cd, false])
+			drop.append(["fittings_fine" if _gen.randf() < 0.7 else "fittings_rare", 1])
+	if not drop.is_empty():
+		shared("_rq_satchel", [Net.me(), e.global_position, drop, false, "", false, true])
 
 
 ## A slain foe now and then leaves a few rounds where it fell: for one of the guns you carry, more often
@@ -10419,22 +10508,21 @@ var weave_drops := 0   ## (testing aid) how many weave pieces dead Hearthless ha
 
 ## A dead Hearthless's weave, now and then whole enough to wear (bible: "helmets taken from the dead"): a vest
 ## from one in eight who wore one and still had it whole, a helmet from one in six.
-func _weave_drop(e: LesserSpeeb) -> void:
+func _weave_drop(e: LesserSpeeb) -> Array:
 	if not e.kind in LesserSpeeb.HEARTHLESS:
-		return
+		return []
 	var got: Array = []
 	if e.vest > 0.0 and randf() < WEAVE_DROP_VEST:
 		got.append(["weave_vest", 1])
 	if e.helmet > 0.0 and randf() < WEAVE_DROP_HELMET:
 		got.append(["weave_helmet", 1])
 	weave_drops += got.size()
-	if not got.is_empty():
-		shared("_rq_satchel", [Net.me(), e.global_position, got, false])
+	return got
 
 
-func _ammo_drop(e: LesserSpeeb) -> void:
+func _ammo_drop(e: LesserSpeeb) -> Array:
 	if randf() >= AMMO_DROP * (1.0 + (1.0 if e.has_meta("champion") else 0.0)):
-		return
+		return []
 	var kinds: Array = []
 	for g in [arms.primary, arms.get("primary2", ""), arms.secondary]:
 		if str(g) != "" and Items.AMMO.has(str(g)):
@@ -10447,7 +10535,7 @@ func _ammo_drop(e: LesserSpeeb) -> void:
 	# Foes of the harder lands take more to bring down, and carry more: a drop is the same share of a kill
 	var k: float = TIER_HP[clampi(tier_at(e.global_position), 1, TIER_HP.size()) - 1]
 	var n := maxi(1, int(round(randi_range(int(r[0]), int(r[1])) * (k if id != "rockets" else 1.0))))
-	shared("_rq_satchel", [Net.me(), e.global_position, [[id, n]], false])
+	return [[id, n]]
 
 
 const HARM_WORDS := {"shot": "shotgun spread", "bullet": "bullets", "blade": "blades", "blast": "blasts", "fire": "fire", "blunt": "heavy blows"}

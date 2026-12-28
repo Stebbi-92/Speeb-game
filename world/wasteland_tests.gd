@@ -3364,6 +3364,45 @@ func debug_satchelage() -> void:
 	get_tree().quit()
 
 
+## A fight's leavings (0.50.1): a kill leaves at most one bag, and the bags of one fight are one bag; one a way off
+## is its own. A bag of them 40 paces from a pilgrim who never goes away (a base's nights) still goes in time.
+func debug_killbags() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var at := player.global_position + Vector3(300, 0, 0)
+	at.y = terrain.height_at(at.x, at.z) + 1.4
+	var before := satchels.keys()
+	for k in 8:
+		var e := spawn_at("rusher", at + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)))
+		if e == null:
+			continue
+		e.set_meta("champion", true)   # (so that it always leaves something)
+		on_enemy_slain(e)
+		e.queue_free()
+	await get_tree().create_timer(0.3).timeout
+	var made: Array = satchels.keys().filter(func(k): return not k in before)
+	var held := 0
+	for sid in made:
+		for it in containers.get(sid, []):
+			if it != null:
+				held += 1
+	_rq_satchel(0, at + Vector3(20, 0, 0), [["bone", 1]], false, "", false, true)
+	await get_tree().process_frame
+	var apart: bool = satchels.keys().filter(func(k): return not k in before).size() == made.size() + 1
+	# By a camp: 40 paces from the pilgrim, five days on
+	day = 10
+	var b2 := satchels.keys()
+	_rq_satchel(0, player.global_position + Vector3(40, 0, 0), [["bone", 1]], false)
+	await get_tree().process_frame
+	var camp_bag: Array = satchels.keys().filter(func(k): return not k in b2)
+	day = 15
+	_age_satchels()
+	await get_tree().process_frame
+	var camp_gone: bool = camp_bag.size() == 1 and not satchels.has(camp_bag[0])
+	print("KILLBAGS bags=%d held=%d apart=%s camp_gone=%s" % [made.size(), held, apart, camp_gone])
+	get_tree().quit()
+
+
 ## Testing aid: a damaged save is kept aside, not written over; a finished .tmp is read before the .bak.
 func debug_damaged() -> void:
 	await get_tree().create_timer(1.0).timeout
@@ -5414,10 +5453,15 @@ func debug_rescue() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var pp: Vector3 = player.global_position
 	var fwd := Vector3(-sin(player.yaw), 0, -cos(player.yaw))
-	var e := spawn_at("rusher", pp + fwd * 6.0 + Vector3(0, 1, 0))
+	# (0.50.1) One walled off in front, some way off, comes back on its own side, in sight and never close: not
+	# behind the pilgrim, where one who turned to fight what chased them found more at their back
+	var at := pp + fwd * 45.0
+	at.y = terrain.height_at(at.x, at.z) + 1.0
+	var e := spawn_at("rusher", at)
 	await get_tree().physics_frame
 	var behind := 0
 	var near := 0
+	var ahead := 0
 	for i in 10:
 		var sp = e.rescue_spot(player)
 		if sp == null:
@@ -5426,6 +5470,8 @@ func debug_rescue() -> void:
 		off.y = 0.0
 		if off.dot(fwd) < -3.0:
 			behind += 1
+		elif off.dot(fwd) > 3.0:
+			ahead += 1
 		if off.length() < 16.0:
 			near += 1
 	e.die(false)
@@ -5441,7 +5487,7 @@ func debug_rescue() -> void:
 			hunt.mind = "hunt"
 	var kept: bool = is_instance_valid(hunt) and hunt.is_alive()
 	var gone: bool = not is_instance_valid(calm) or not calm.is_alive()
-	print("RESCUE behind=%d near=%d lost=%d,%d kept=%s gone=%s" % [behind, near, int(lost[0]), int(lost[1]), kept, gone])
+	print("RESCUE behind=%d near=%d ahead=%d lost=%d,%d kept=%s gone=%s" % [behind, near, ahead, int(lost[0]), int(lost[1]), kept, gone])
 	get_tree().quit()
 
 
@@ -21781,6 +21827,77 @@ func debug_basespawn() -> void:
 	var gone := not in_base(fire_at)
 	print("BASESPAWN lit=%s rose=%d inside=%d anywhere_inside=%d far=%d/%d map_ms=%.1f looks_ms=%.2f gone=%s" % [lit_now, rose, inside, anywhere_inside, near_ok, tried, map_ms, looks_ms, gone])
 	print("BASESPAWN by_me=%d close=%d" % [by_me, close])
+	get_tree().quit()
+
+
+## Every other way a foe comes to be somewhere (0.50.1): one set down by name (a ruin's guard, a named one, a pack's
+## fellows, a husk's halves, a brood, a saucer's mites: all through spawn_at), one that comes up behind a pilgrim
+## (the Long Watcher's ambush, a phaser or burrower), and one walled off and drawn back to a pilgrim: none is ever
+## set down inside a base. Away from a base, one set down by name is where it was asked for.
+func debug_baseways() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	combat_frozen = true
+	var fire_at := player.global_position + Vector3(60, 0, 0)
+	fire_at.y = terrain.height_at(fire_at.x, fire_at.z)
+	var made: Array = []
+	for pr in [["campfire", fire_at], ["wall", fire_at + Vector3(4, 0, 4)], ["floor", fire_at + Vector3(-4, 0, 0)]]:
+		var pid: int = piece_next
+		builder._w_piece(pid, pr[0], pr[1], 0.0, 300.0, "camp")
+		made.append(pid)
+	await get_tree().process_frame
+	var flat := func(a: Vector3, b: Vector3) -> float: return Vector2(a.x - b.x, a.z - b.z).length()
+	var inside := func(p: Vector3) -> bool: return flat.call(p, fire_at) < BASE_SAFE - 1.0
+	# Set down by name, right in the base
+	var roster: Array = forms_at(fire_at)
+	var rose := 0
+	var put_in := 0
+	for k in 20:
+		var at: Vector3 = fire_at + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6))
+		at.y = terrain.height_at(at.x, at.z) + 1.4
+		var e = spawn_at(str(roster[k % roster.size()]), at)
+		if e:
+			rose += 1
+			if inside.call(e.global_position):
+				put_in += 1
+			e.queue_free()
+	# Away from a base, where it was asked for
+	var far: Vector3 = fire_at + Vector3(-250, 0, -250)
+	far.y = terrain.height_at(far.x, far.z) + 1.4
+	var fe = spawn_at(str(forms_at(far)[0]), far)
+	var far_kept: bool = fe != null and flat.call(fe.global_position, far) < 0.5
+	if fe:
+		fe.queue_free()
+	# A pilgrim at the fire: the Long Watcher comes up behind them, a phaser or burrower rises by them
+	player.place(fire_at + Vector3(2, 1, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	var out_at: Vector3 = fire_at + Vector3(90, 0, 0)
+	out_at.y = terrain.height_at(out_at.x, out_at.z) + 1.4
+	var un = spawn_at("unseen", out_at)
+	var ambush_in := true
+	if un:
+		un._ambush(player)
+		ambush_in = inside.call(un.global_position)
+	var rise_in := true
+	var bur = spawn_at(str(roster[0]), out_at + Vector3(0, 0, 6))
+	if bur:
+		rise_in = inside.call(FoeTraits._rise_out(bur, player.global_position + Vector3(0, 0, 8)))
+	# Walled off from the pilgrim a long while (here, under the ground): not drawn in to them past the base's edge
+	var rescued_in := true
+	if bur:
+		var held: Vector3 = bur.global_position
+		bur.global_position = Vector3(held.x, terrain.height_at(held.x, held.z) - 4.0, held.z)
+		bur._cut_off = 100.0
+		bur._sight_t = 0.0
+		bur._rescue(0.6, false, player)
+		rescued_in = inside.call(bur.global_position)
+	for e in [un, bur]:
+		if e and is_instance_valid(e):
+			e.queue_free()
+	for pid in made:
+		builder._w_piece_gone(pid)
+	print("BASEWAYS rose=%d inside=%d far_kept=%s ambush_in=%s rise_in=%s rescued_in=%s" % [rose, put_in, far_kept, ambush_in, rise_in, rescued_in])
 	get_tree().quit()
 
 

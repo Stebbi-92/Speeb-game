@@ -2,6 +2,12 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## Next version
+
+- **Nothing comes up in your base, by any way:** 0.50 kept the night's rises out of a base, but foes still got in other ways: those set down by name (a ruin's guards, a named one, a pack's fellows, a husk's halves, a brood, a saucer's mites), those that come up beside or behind you (phasers, burrowers, the Long Watcher), and any foe your walls kept out, which after ten seconds was drawn in to stand right by you. Now every one of them comes up past the base's edge and must walk in, and one your walls keep out stays out.
+- **No more foes at your back when you turn to fight:** a foe that lost sight of you for ten seconds (behind a rise or a rock, as pursuers often are) was put down ten paces behind whichever way you faced. Now it comes back on its own side of you, at least 25 paces off, where you see it coming.
+- **Fewer loot bags:** a kill leaves one bag at most (it could leave four), and the bags of one fight go into one bag. Bags lying about a base, where someone is always near, now blow away after a few days like any other.
+
 ## 0.50.0 (settler towns)
 
 - **Settler towns:** at three settlers you can name your base, and it shows on the map and the compass. Named, with a well and a cooking station, it becomes a hamlet that keeps up to six settlers. A hamlet short of food, wood or shelter brings half at dawn, but no one leaves for it. A hamlet of six with a **Watch-fire** (after the fifth fire), a gate and a wall about it becomes a village of up to ten, where the night does not come in. Farmers take in and resow the planters, guards shoot at raiders and are knocked down (never killed), and a trader's caravan leaves goods every seventh dawn.

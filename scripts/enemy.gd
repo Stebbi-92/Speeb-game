@@ -4285,6 +4285,8 @@ func lost_at() -> float:
 ## Where a walled-off form comes back: behind the pilgrim it was hunting, out of their sight (it came back by a
 ## random pilgrim before, in co-op perhaps a friend far off, and wherever, so it could appear in plain view).
 func rescue_spot(p: Node3D):
+	if level.has_method("rescue_toward"):
+		return level.rescue_toward(p, global_position, kind == "saucer")   # the waste: from its own side, never behind you
 	var fwd := -p.global_transform.basis.z
 	if p is Node3D and p.get("yaw") != null:
 		fwd = Vector3(-sin(float(p.yaw)), 0, -cos(float(p.yaw)))
@@ -4366,8 +4368,11 @@ func _rescue(delta: float, idle: bool, p: Node3D = null) -> void:
 	if _cut_off >= (6.0 if kind in ["elite", "saucer"] else 10.0):
 		_cut_off = 0.0
 		var spot = rescue_spot(p) if p else null
-		if spot == null:
+		if spot == null and not level.has_method("rescue_toward"):
 			spot = level.open_spot_near(p.global_position if p else level.focus_pos(), 7.0, 14.0, kind == "saucer")
+		# Walled off by a pilgrim's own base is what the walls are for: it is not drawn in past them (0.50.1)
+		if spot != null and level.in_base(spot):
+			spot = null
 		if spot != null:
 			global_position = spot
 			velocity = Vector3.ZERO
@@ -4965,6 +4970,8 @@ func _boss_ways(delta: float, p: Node3D, dist: float) -> void:
 				back = -p.cam.global_transform.basis.z
 			back.y = 0.0
 			var to := p.global_position - back.normalized() * 7.0 + Vector3(0, 1.5, 0)
+			if level.in_base(to):
+				return   # it does not come into a pilgrim's base out of nowhere: it must walk (0.50.1)
 			level.sfx("unseen_click", 2, global_position, 0.7)
 			global_position = to
 			level.sfx("unseen_scream", 0, to, 0.75)
@@ -5057,6 +5064,7 @@ func _ambush(p: Node3D) -> void:
 	if back.length() < 0.1:
 		back = Vector3.FORWARD
 	var to := p.global_position - back.normalized() * 12.0 + Vector3(0, 1.5, 0)
+	to = level.out_of_base(to, global_position - to)   # behind you, but never inside your base (0.50.1)
 	level.sfx("unseen_click", 2, global_position, 0.7)
 	global_position = to
 	level.sfx("unseen_scream", 2, to, 0.75)
