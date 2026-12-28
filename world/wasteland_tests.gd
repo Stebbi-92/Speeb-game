@@ -21904,6 +21904,68 @@ func debug_baseways() -> void:
 	get_tree().quit()
 
 
+## Whom foes go for in a fellowship (0.50.1): a band that rises between two pilgrims is shared between them, not
+## all on one; one that a friend hurts badly turns on that friend though another is nearer; alone, nothing changes.
+## And none is set down in a pilgrim, even when asked for right where they stand.
+func debug_preyshare() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	combat_frozen = true
+	var me: Vector3 = player.global_position
+	var side := Vector3(1, 0, 0)
+	var fwd := Vector3(0, 0, 1)
+	# Alone first
+	var lone := spawn_at("rusher", me + fwd * 12.0 + Vector3(0, 1.5, 0))
+	var alone_ok: bool = lone != null and lone._choose_prey(1.0) == player
+	# Then a friend 10 paces off
+	var a := Companion.new().setup(77)
+	add_child(a)
+	avatars[77] = a
+	a.global_position = me + side * 10.0
+	a.visible = true
+	await get_tree().physics_frame
+	var two := targets().size()
+	var band: Array = []
+	for i in 8:
+		var at: Vector3 = me + side * (4.0 + randf_range(-0.5, 0.5)) + fwd * (14.0 + i * 0.4)
+		at.y = terrain.height_at(at.x, at.z) + 1.5
+		var e := spawn_at("rusher", at)
+		if e:
+			band.append(e)
+	await get_tree().physics_frame
+	var on_me := 0
+	var on_friend := 0
+	for e in band:
+		e._prey_t = 0.0
+		var t: Node3D = e._choose_prey(0.1)
+		if t == player:
+			on_me += 1
+		elif t == a:
+			on_friend += 1
+	# One far nearer the pilgrim than the friend, hurt badly by the friend, goes for the friend
+	var grudge := spawn_at("rusher", me - side * 8.0 + fwd * 4.0 + Vector3(0, 1.5, 0))
+	var turned := false
+	if grudge:
+		LesserSpeeb.harm_by = 77
+		grudge.hurt(grudge.max_hp * 0.6, Vector3.ZERO)
+		LesserSpeeb.harm_by = -1
+		grudge._prey_t = 0.0
+		turned = grudge._choose_prey(0.1) == a
+	# Asked for right where the pilgrim stands
+	var inside := 0
+	for i in 6:
+		var e := spawn_at("rusher", player.global_position + Vector3(randf_range(-0.3, 0.3), 0.5, randf_range(-0.3, 0.3)))
+		if e:
+			if Vector2(e.global_position.x - player.global_position.x, e.global_position.z - player.global_position.z).length() < BODY_CLEAR - 0.3:
+				inside += 1
+			e.queue_free()
+	avatars.erase(77)
+	a.queue_free()
+	print("PREYSHARE two=%d alone=%s me=%d friend=%d turned=%s inside=%d" % [two, alone_ok, on_me, on_friend, turned, inside])
+	get_tree().quit()
+
+
 ## Storeys (0.45): a house three storeys high on one square, with a balcony and a porch roof, built as a pilgrim
 ## would aim; what is drawn for it (for its cost in draw calls); and through a save. Then a piece moved.
 func debug_storeys() -> void:

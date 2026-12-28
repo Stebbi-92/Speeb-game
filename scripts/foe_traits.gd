@@ -140,7 +140,10 @@ static func tick(e, delta: float, p: Node3D, dist: float) -> bool:
 				if dist < 12.0 and not e.has_meta("told"):
 					_tell(e, "mire", e.global_position)
 				if dist <= MIRE_RISE and not e.level.in_base(p.global_position):
-					_appear(e, p.global_position + Vector3(randf_range(-0.8, 0.8), 0.0, randf_range(-0.8, 0.8)))
+					# Up beside you, never in you (it came up within a pace before, 0.50.1)
+					var side := Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1))
+					side = side.normalized() if side.length() > 0.05 else Vector3.RIGHT
+					_appear(e, p.global_position + side * 2.0)
 					_untold(e)
 					e.set_meta("trait_t", randf_range(9.0, 12.0))
 					e.level.sfx("grapple", -2, e.global_position, 0.7)
