@@ -96,6 +96,7 @@ static func put(parent: Node3D, kit: String, model: String, local: Vector3, yaw 
 			cs.shape = bs
 			cs.position = bb.get_center()
 		body.add_child(cs)
+		Calibres.mark(body, model)   # what it is made of, for rounds: stone stops them, a cart's boards do not
 		n.add_child(body)
 	return n
 

@@ -21,7 +21,7 @@ Each world has its own settings, chosen next to **Begin** and changed by the hos
 
 ## Days and nights
 
-A day passes in about forty minutes. By day the waste is quiet: a stray or a pair now and then (every three or four minutes), and on the road about one thing in three ahead of you is a fight; the rest are camps, the fallen and cairns. After a fight you get a breather: nothing new comes for 90 seconds after the last creature near you falls (two minutes in the near lands).
+A day passes in about forty minutes. By day the waste is quiet: a stray or a pair now and then (every three or four minutes), and on the road about one thing in three ahead of you is a fight; the rest are camps, the fallen and cairns. After a fight you get a breather: no new fight comes, from a stray or on the road, for two and a half minutes after the last creature near you falls or runs (over three minutes in the near lands). One down and bleeding, or bound, does not keep the fight going. If you have met nothing on the road for four and a half minutes, the road looks again for something within the next half minute.
 
 At night the creatures rise in **rounds**. The next round comes 30 to 45 seconds after the last is cleared (or after 90 seconds, so stragglers can't hold it off). There are up to six rounds a night, each a little bigger, and the one before dawn is the largest. Night creatures have a quarter more health and strike a fifth harder, and more of them are heavies and shooters. Each night is a little worse than the last.
 
@@ -110,6 +110,8 @@ The lands grow harder the further you go: Ash first, then the Dunes and Forest, 
 Each land also has one station of **the Round**, the Order's old pilgrims' road: a rare place with a guard or a small rite, and a find that, carried, keeps out that land's hardship as its ward does (the Ash Plains' teaches you more from each new place). The ruins nearest a station point the way to it. Hob the Round-Walker, a pedlar, walks from one station to the next and has three tales to tell, the first from the third fire and the rest once the sea is open (see [[Places]] and [[Tales]]).
 
 ## Waysides
+
+Along every road and across the near lands stand the leavings of the people who lived here before the Long Night: oil carts stopped where the carts were stopped, crofts emptied in the first winter with their field walls and well-heads, the salt road's rests and milestones, the Round's way stations with their cairns and bead posts, the Salt Riflemen's sandbagged pits on the salt flats, caravans half sunk in the dunes, woodcutters' camps at the edge of the dead forest, the drowned walkways of the Tar Marsh and the Order's gilded markers on the heights. Each old ruin has a few of its own walls about it. They are cover: stone walls, cairns and sandbags stop every round, while carts, crates and drums let some through (see [[Combat]]). A band met on the road makes its stand behind them when any are near, so look for the walls before you walk up.
 
 Between the towns, ruins and beacons, the empty stretches hold small finds: a pilgrim's cairn, an overturned handcart, one who fell on the road, a dug cache. Each has a tall pole with a rag on it, seen from a way off, and one thing to search. Wherever you stand in the waste, something is rarely more than 150 m away.
 

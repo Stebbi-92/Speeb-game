@@ -77,6 +77,7 @@ static func heap(parent: Node3D, i: int, local: Vector3, yaw: float, s: float) -
 	var cs := CollisionShape3D.new()
 	cs.shape = _heap_faces[i]
 	body.add_child(cs)
+	Calibres.mark_as(body, "stone", true)   # broken concrete: rounds come only through its gaps
 	n.add_child(body)
 	return n
 
@@ -321,6 +322,7 @@ static func _cover_body(w, mid: Vector3, ts: Array, bb: AABB, model: String, cut
 		if cuts != null:
 			cuts.append([null, ti, cs, foot, h, r, tr.translated(-mid)])
 	if body.get_child_count() > 0:
+		Calibres.mark(body, model)   # the land's stones stop rounds; its dead trunks are timber
 		w.add_child(body)
 		return body
 	body.free()

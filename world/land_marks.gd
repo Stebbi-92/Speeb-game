@@ -152,6 +152,7 @@ func _solid() -> void:
 		cs.shape = cyl
 		cs.position = Vector3(0, float(s.h) * 0.5, 0)
 		body.add_child(cs)
+		Calibres.mark_as(body, "stone", true)
 		w.add_child(body)
 		_bodies.append(body)
 

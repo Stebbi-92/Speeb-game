@@ -402,7 +402,9 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	await _step("The waste is dressed", 0.98)
 	_scatter_decor()
 	await _step("The waste is dressed", 0.985)
+	WCoverSpots.clear()   # (gathered again from what stands, when a foe first looks for cover)
 	WDress.cover(self)
+	leavings = WLeavings.lay(self)   # the old world's leavings along the roads: cover, and a place that lived
 	WTrees.woods(self)
 	WShells.outskirts(self)
 	WShells.lone_barns(self)
@@ -1115,6 +1117,7 @@ const WAYSIDE_KINDS := {
 	"cache": {"name": "Dug cache", "loot": "camp"},
 }
 var waysides: Array = []   ## {id, kind, pos}
+var leavings: WLeavings    ## what the people of the waste left along its roads (WLeavings)
 var _built_at: Array = []  ## where the fellowship had built when the world was raised: no wayside there
 
 
@@ -9874,26 +9877,58 @@ func _quest_foes() -> void:
 
 
 ## After a fight by day the waste lets you breathe: while a foe is near, and for a while after the
-## last one falls, no stray comes and no road ahead turns to a fight.
-const CALM := 90.0          ## the breather after a fight, in seconds
-const CALM_NEAR := 120.0    ## longer in the near lands, while one is still learning
+## last one falls, no stray comes and no road ahead turns to a fight. One clock for every kind of fight met
+## on the way (strays, bands on the road, the Unlit, the Hearthless), so they never come one on another;
+## a band met on the road ledger later asks the same (calm_now, fight_near).
+const CALM := 150.0         ## the breather after a fight, in seconds
+const CALM_NEAR := 200.0    ## longer in the near lands, while one is still learning
+const QUIET_MOST := 270.0   ## this long with nothing met on the road, and the road looks again soon
+const QUIET_RETRY := 20.0   ## how soon, then
 var breather := 0.0
+var quiet := 0.0            ## seconds since anything was met on the road, or fought
 var _roam_t := 200.0
+
+
+## Whether a fight is going on near anyone: a living foe within 60 m of one of them. One down and bleeding,
+## or broken and running, or bound and leaving, no longer holds the fight open (a friend still fighting does).
+func fight_near(reach := 60.0) -> bool:
+	var tg := targets()
+	for e in enemies:
+		if not is_instance_valid(e) or not e.is_alive() or e.boss != "":
+			continue
+		if (e.has_method("is_down") and e.is_down()) or (e.has_method("gives_up") and e.gives_up()):
+			continue
+		if tg.any(func(t): return t.global_position.distance_to(e.global_position) < reach):
+			return true
+	return false
+
+
+## Whether the waste is letting the fellowship breathe: no new fight is to start now.
+func calm_now() -> bool:
+	return breather > 0.0
+
+
+## Something was met on the way (a find, a fight): the road's quiet starts over.
+func note_met() -> void:
+	quiet = 0.0
+
+
+## Whether it has been too long with nothing met: the road looks again sooner.
+func quiet_long() -> bool:
+	return quiet >= QUIET_MOST
 
 
 ## By day the waste is quieter, but the ruins are not empty, and the roads are not always clear.
 func _day_watch() -> void:
 	var tg := targets()
-	var fighting := false
-	for e in enemies:
-		if is_instance_valid(e) and e.is_alive() and e.boss == "" and tg.any(func(t): return t.global_position.distance_to(e.global_position) < 60.0):
-			fighting = true
-			break
+	var fighting := fight_near()
 	if fighting:
 		var near := tg.any(func(t): return tier_at(t.global_position) == 1)
 		breather = CALM_NEAR if near else CALM
+		note_met()
 	else:
 		breather = maxf(0.0, breather - 6.0)
+		quiet += 6.0
 	_road_tick(6.0)
 	WHearthless.tick(self, 6.0)
 	if ruin_events:
@@ -12949,7 +12984,8 @@ func _road_tick(step: float) -> void:
 	_road_t -= step
 	if _road_t > 0.0:
 		return
-	_road_t = randf_range(70.0, 130.0)
+	# Nothing met for long, and the road looks again soon if nothing is placed this time
+	_road_t = QUIET_RETRY if quiet_long() else randf_range(70.0, 130.0)
 	var tg := targets()
 	tg.shuffle()
 	for t in tg:
@@ -12966,6 +13002,8 @@ func _road_tick(step: float) -> void:
 		if terrain.normal_at(at.x, at.z).y < 0.75 or safe_at(at):
 			continue
 		_road_event(at, p)
+		note_met()
+		_road_t = randf_range(70.0, 130.0)
 		return
 
 
@@ -12973,7 +13011,7 @@ func _road_event(at: Vector3, seen_from: Vector3) -> void:
 	var rr := RandomNumberGenerator.new()
 	rr.randomize()
 	# About a third of what lies ahead on the road is a fight, and none while the fellowship catches its breath
-	var roll := rr.randf() * (0.66 if breather > 0.0 else 1.0)
+	var roll := rr.randf() * (0.66 if calm_now() else 1.0)
 	# Near a town whose roads are kept safe, fewer of them are fights; near a dangerous one, more
 	var tn := town_roads.town_near(at, WTownRoads.SAFETY_REACH + 200.0)
 	if tn != "" and roll >= 0.66:
@@ -13000,6 +13038,9 @@ func _road_event(at: Vector3, seen_from: Vector3) -> void:
 		kind = WHearthless.meet(self, at, seen_from, rr)
 		shared("_w_road_sign", [at, kind, Vector2(seen_from.x, seen_from.z)])
 		return
+	# A band makes its stand behind the old world's leavings when any are near (WLeavings.fight_spot)
+	if leavings and kind in ["pack", "attack", "unlit"]:
+		at = leavings.fight_spot(at, seen_from)
 	match kind:
 		"camp":
 			drop_for_each(at + Vector3(1.5, 0, 0), func(): return Items.roll("camp", 3, rr))
