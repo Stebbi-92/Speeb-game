@@ -989,6 +989,8 @@ func _rising(delta: float) -> void:
 	if moved.is_valid():
 		moved.call()
 	if u >= 1.0:
+		if form:
+			form.posed = 0   # (posed once more, seen or not: no one is left on one knee behind one's back)
 		resting = true
 		queue_free()
 
