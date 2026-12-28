@@ -21,7 +21,7 @@ Each world has its own settings, chosen next to **Begin** and changed by the hos
 
 ## Days and nights
 
-A day passes in about forty minutes. By day the waste is quiet: a stray or a pair now and then (every three or four minutes), and on the road about one thing in three ahead of you is a fight; the rest are camps, the fallen and cairns. After a fight you get a breather: nothing new comes for 90 seconds after the last creature near you falls (two minutes in the near lands).
+A day passes in about forty minutes. By day the waste is quiet: a stray or a pair now and then (every three or four minutes), and on the road about one thing in three ahead of you is a fight; the rest are camps, the fallen and cairns. After a fight you get a breather: no new fight comes, from a stray or on the road, for two and a half minutes after the last creature near you falls or runs (over three minutes in the near lands). One down and bleeding, or bound, does not keep the fight going. If you have met nothing on the road for four and a half minutes, the road looks again for something within the next half minute.
 
 At night the creatures rise in **rounds**. The next round comes 30 to 45 seconds after the last is cleared (or after 90 seconds, so stragglers can't hold it off). There are up to six rounds a night, each a little bigger, and the one before dawn is the largest. Night creatures have a quarter more health and strike a fifth harder, and more of them are heavies and shooters. Each night is a little worse than the last.
 

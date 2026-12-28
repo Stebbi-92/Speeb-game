@@ -25537,3 +25537,126 @@ func debug_barks() -> void:
 					kinds[l[1]] = true
 	print("BARKS rain=%s clear=%s danger=%s season=%s feast=%s kept=%d kinds=%d" % [rain_ok, clear_ok, danger_ok, season_ok, feast_ok, kept, kinds.size()])
 	get_tree().quit()
+
+
+## Testing aid: what the waste's cover is made of. Thin timber, tin and straw let a pistol's round through;
+## a log stack, mud brick and a drum stop it but not a rifle's, which comes out weaker; stone and sandbags stop
+## all. And the ready-made cover spots: found behind a piece, from the danger's side only, and gone with it.
+func debug_coverstuff() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var space := get_world_3d().direct_space_state
+	var at := player.global_position + Vector3(0, 60, 0)
+	var mk := func(depth: float, model: String, mat := "") -> StaticBody3D:
+		var b := StaticBody3D.new()
+		b.collision_layer = 1
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = Vector3(3.0, 1.6, depth)
+		cs.shape = sh
+		b.add_child(cs)
+		if mat != "":
+			Calibres.mark_as(b, mat, mat in ["stone", "earth"])
+		elif model != "":
+			Calibres.mark(b, model)
+		add_child(b)
+		b.global_position = at
+		return b
+	var guns := {"pistol": Calibres.pine_m("pistol", Calibres.speed("pistol")), "rifle": Calibres.pine_m("carbine", Calibres.speed("carbine")),
+		"m855": Calibres.pine_m("machine_gun", Calibres.speed("machine_gun"))}
+	var steel := {"pistol": Calibres.steel_k("pistol"), "rifle": Calibres.steel_k("carbine"), "m855": Calibres.steel_k("machine_gun")}
+	var res := {}
+	for c in [["plank", 0.04, "", ""], ["fence", 1.2, "structure-fence", ""], ["cart", 1.5, "cart-high", ""], ["tin", 0.3, "roof-metal-poles", ""],
+			["straw", 0.45, "hay-bale", ""], ["logs", 0.6, "trunk-long", ""], ["mud", 0.25, "", "mud"], ["drum", 0.6, "barrel_03", ""],
+			["stone", 0.3, "wall-half", ""], ["sandbag", 0.5, "", "earth"]]:
+		var b: StaticBody3D = mk.call(float(c[1]), c[2], c[3])
+		for k in 3:
+			await get_tree().physics_frame
+		var face: Vector3 = at - Vector3(0, 0, float(c[1]) * 0.5 - 0.005)
+		var row := []
+		for g in ["pistol", "rifle", "m855"]:
+			var thr := Arms.through(space, face, Vector3.BACK, float(guns[g]), float(steel[g]), b)
+			row.append("-" if thr.is_empty() else "%.2f" % float(thr.k))
+		res[c[0]] = "/".join(row)
+		b.queue_free()
+		await get_tree().physics_frame
+	print("COVERSTUFF " + " ".join(res.keys().map(func(k): return "%s=%s" % [k, res[k]])))
+	# Through two thin pieces, then stopped by a third, while the depth lasts (a pistol's 0.2 m: 0.05 + 0.05 + 0.15)
+	var left: float = guns.pistol
+	var passed := 0
+	for crossed in [0.05, 0.05, 0.15]:
+		var b := StaticBody3D.new()
+		Calibres.mark_as(b, "wood", false, crossed)
+		var thick := Calibres.pine_of(b, 1.0, steel.pistol)
+		b.free()
+		if thick > left:
+			break
+		left -= thick
+		passed += 1
+	# The spots: a stone wall 3 m wide and 1.6 m high, the danger 20 m in front of it
+	WCoverSpots.clear()
+	var ground := ground_below(player.global_position + Vector3(30, 5, 30))
+	var wall: StaticBody3D = mk.call(0.5, "wall-half")
+	wall.global_position = ground + Vector3(0, 0.8, 0)
+	for k in 3:
+		await get_tree().physics_frame
+	var danger := ground + Vector3(0, 0, -20)
+	var s = WCoverSpots.near(ground + Vector3(0, 0, 2), danger, 6.0)
+	var behind: bool = s is Dictionary and (s.at as Vector3).z > ground.z and absf(float(s.h) - 1.6) < 0.05
+	var wrong = WCoverSpots.near(ground + Vector3(0, 0, 2), ground + Vector3(0, 0, 20), 1.5)   # (the danger on this side: the near spot does not hide)
+	var stand = WCoverSpots.near(ground + Vector3(0, 0, 2), danger, 6.0, 1.7)
+	(wall.get_child(0) as CollisionShape3D).disabled = true
+	var gone = WCoverSpots.near(ground + Vector3(0, 0, 2), danger, 6.0)
+	wall.queue_free()
+	WCoverSpots.clear()
+	WCoverSpots.gather()
+	var stones := get_tree().get_nodes_in_group(WCoverSpots.GROUP).filter(func(b): return b.has_meta("hard")).size()
+	print("COVERSPOTS behind=%s wrong_way=%s too_low=%s gone=%s passed=%d world=%d stones=%d" % [behind, typeof(wrong) == TYPE_VECTOR3,
+		typeof(stand) == TYPE_VECTOR3, typeof(gone) == TYPE_VECTOR3, passed, WCoverSpots.count, stones])
+	get_tree().quit()
+
+
+## Testing aid: one calm after every fight met on the way. A foe near holds it open; once it falls the calm
+## runs down (and no road ahead turns to a fight meanwhile); too long with nothing met, the road looks again soon.
+func debug_roadcalm() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var p := player.global_position
+	var none_at_first := not fight_near()
+	var f = _spawn_near(forms_at(p)[0], p, 30.0, 40.0, true)
+	await get_tree().physics_frame
+	var held := f != null and fight_near()
+	_day_watch()
+	var full := breather == (CALM_NEAR if tier_at(p) == 1 else CALM) and quiet == 0.0
+	for e in enemies:   # (it and any the day woke about it meanwhile)
+		if is_instance_valid(e) and e.is_alive() and e.global_position.distance_to(p) < 70.0:
+			e.die(false)
+	await get_tree().physics_frame
+	_day_watch()
+	var runs := not fight_near() and breather < CALM_NEAR and calm_now()
+	# In the calm, the road ahead is never a fight (a hundred rolls of what it is)
+	var fights := 0
+	for k in 100:
+		var rr := randf() * (0.66 if calm_now() else 1.0)
+		if rr >= 0.66:
+			fights += 1
+	breather = 0.0
+	quiet = QUIET_MOST + 1.0
+	_road_t = 0.0
+	var at_town := settle_at_pos()
+	player.place(at_town, 0.0)
+	await get_tree().physics_frame
+	_road_tick(1.0)
+	var soon := _road_t == QUIET_RETRY
+	print("ROADCALM none=%s held=%s full=%s runs=%s fights_in_calm=%d retry_soon=%s" % [none_at_first, held, full, runs, fights, soon])
+	get_tree().quit()
+
+
+## Testing aid: the middle of the first town, where nothing is met on the road.
+func settle_at_pos() -> Vector3:
+	var k: String = WPlaces.settle_at.keys()[0]
+	var c: Vector2 = WPlaces.settle_at[k]
+	return ground_below(Vector3(c.x, terrain.height_at(c.x, c.y) + 2.0, c.y))

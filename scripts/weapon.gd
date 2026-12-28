@@ -1691,21 +1691,44 @@ func _loose(s: Dictionary, origin: Vector3, dir: Vector3, from: Vector3, left: f
 
 
 ## Whether a round that struck cover at `at`, going along dir, comes out the far side within depth.
-## Returns {"out": where it leaves, "k": the share of its force kept}, or {} when it stays in.
-static func through(space: PhysicsDirectSpaceState3D, at: Vector3, dir: Vector3, depth: float) -> Dictionary:
+## Returns {"out": where it leaves, "k": the share of its energy kept, "thick": the timber it was worth}, or {}
+## when it stays in. steel: the round's steel for its pine (Calibres.steel_k), for sheet iron.
+const HOLLOW_REACH := 4.0   ## how far through a hollow thing (a cart, a drum, a shed) its far side is looked for
+
+static func through(space: PhysicsDirectSpaceState3D, at: Vector3, dir: Vector3, depth: float, steel := 0.01, entered: Object = null) -> Dictionary:
 	if depth <= 0.0:
 		return {}
-	# Looked for from beyond: the far face of the cover, back toward where it went in
-	var q := PhysicsRayQueryParameters3D.create(at + dir * (depth + 0.02), at + dir * 0.005, 1)
+	if entered and entered.has_meta("hard"):
+		return {}   # built of stone or iron, or stone and earth of the waste: no round goes through that
+	# How far beyond to look for its far side: as deep as the round goes in timber; further in what is worth less
+	# than timber a metre (straw, brush), and in a hollow thing (a cart, a drum) as far as it is drawn
+	var reach := depth
+	if entered:
+		if entered.has_meta("crossed"):
+			reach = HOLLOW_REACH
+		else:
+			var per := float(Calibres.PINE_PER_M.get(Calibres.mat_of(entered), 1.0))
+			reach = minf(HOLLOW_REACH, depth / maxf(per, 0.05))
+	# Looked for from beyond: the far face of the cover, back toward where it went in. What stands beyond it
+	# (another piece, out past this one) is passed over: only the far side of what it went into counts.
+	var q := PhysicsRayQueryParameters3D.create(at + dir * (reach + 0.02), at + dir * 0.005, 1)
 	q.hit_back_faces = false
 	q.hit_from_inside = false
 	var r := space.intersect_ray(q)
+	var skip: Array[RID] = []
+	while entered and not r.is_empty() and r.collider != entered and skip.size() < 4:
+		skip.append((r.collider as CollisionObject3D).get_rid())
+		q.exclude = skip
+		r = space.intersect_ray(q)
 	if r.is_empty() or (r.collider as Object).has_meta("hard"):
 		return {}   # out of reach, or built of stone or iron (WBuilder): no round goes through that
-	var thick := at.distance_to(r.position)
+	# How much timber that is worth: as deep as it is drawn times what it is made of, or for a hollow thing
+	# (a cart, a fence, a drum) the boards or sheet it really has (Calibres.STUFF)
+	var thick := Calibres.pine_of(r.collider, at.distance_to(r.position), steel)
 	if thick > depth:
 		return {}
-	return {"out": r.position + dir * 0.03, "k": 1.0 - 0.6 * thick / depth}
+	# What it keeps of its energy, as through a body: none at the very edge of its reach
+	return {"out": r.position + dir * 0.03, "k": 1.0 - thick / depth, "thick": thick}
 
 
 ## A round glancing off what it struck: on it goes along `off`, slower, and never glances again nor harms
@@ -2582,7 +2605,7 @@ func _try_fire() -> void:
 		if spread > 0.0:
 			dir = dir.rotated(cb.x, randfn(0.0, spread)).rotated(cb.y, randfn(0.0, spread)).normalized()
 		# Close in, a shot lands at once; further out it flies, and a moving foe must be led. On the way it may go
-		# through one piece of timber, glance off what it meets at a shallow angle, and go through bodies
+		# through thin cover (timber, tin, straw) while it has the depth, glance off what it meets at a shallow angle, and go through bodies
 		# while it has the force (Calibres: real rounds through pine and through flesh).
 		var near := minf(float(s.range), NEAR)
 		var at := origin
@@ -2626,13 +2649,13 @@ func _try_fire() -> void:
 					var keep := randf_range(Calibres.GLANCE_KEEP.x, Calibres.GLANCE_KEEP.y)
 					_glance_on(s, origin, off, r.position + r.normal * 0.02, float(s.range) - origin.distance_to(r.position), dmg_m, v * keep, passed)
 					break
-				var thr := Arms.through(space, r.position, dir, pen)
+				var thr := Arms.through(space, r.position, dir, pen, Calibres.steel_k(gun()), r.collider)
 				if thr.is_empty():
 					break
 				pierced += 1
 				kept *= float(thr.k)
 				flesh *= float(thr.k)
-				pen = 0.0
+				pen = maxf(0.0, pen - float(thr.thick))   # on through more thin cover while it has the depth
 				at = thr.out
 				continue
 			var dist := origin.distance_to(r.position)
@@ -5537,7 +5560,7 @@ class Slug extends Node3D:
 	var falloff := 0.0
 	var crit := 1.0
 	var pierce := 1.0
-	var pen := 0.0    ## how deep a piece of timber it can still go through (once)
+	var pen := 0.0    ## how much timber it can still go through (Arms.through takes off what each piece is worth)
 	var flesh := 0.0  ## how deep into flesh it can still go: past that it stays in what it strikes
 	var passed: Array = []   ## the bodies it has already gone through
 	var glanced := false     ## it has glanced off something: it will not again, and harms only foes
@@ -5653,13 +5676,13 @@ class Slug extends Node3D:
 					g.flesh *= 0.6 * keep * keep
 					g.left = minf(g.left, 120.0)
 					return
-			var thr := Arms.through(get_world_3d().direct_space_state, r.position, dir, pen)
+			var thr := Arms.through(get_world_3d().direct_space_state, r.position, dir, pen, Calibres.steel_k(gun_id), r.collider)
 			if not thr.is_empty():
-				# Through: on it goes from the far side, weaker, and no further timber will it pass
+				# Through: on it goes from the far side, weaker, with what depth it has left for more thin cover
 				Arms.pierced += 1
 				var k := float(thr.k)
 				var on := _onward(thr.out, dir, vel * sqrt(k), 1.0)
-				on.pen = 0.0
+				on.pen = maxf(0.0, pen - float(thr.thick))
 				on.flesh = flesh * k
 			return
 		var fall := 1.0

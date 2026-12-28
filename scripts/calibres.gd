@@ -45,7 +45,7 @@ const G7 := [[0.0, 0.1198], [0.5, 0.1197], [0.7, 0.1196], [0.8, 0.1209], [0.9, 0
 
 ## Ricochet: below this angle to a surface (degrees) a round may glance off it, and always does below half of it
 ## (forensic tests put it at 5 to 9 degrees for wood, wallboard, car steel and glass, about 7 for water)
-const GLANCE_DEG := {"iron": 10.0, "stone": 9.0, "water": 7.0, "wood": 6.0, "earth": 5.0}
+const GLANCE_DEG := {"iron": 10.0, "stone": 9.0, "mud": 8.0, "water": 7.0, "wood": 6.0, "earth": 5.0, "straw": 0.0, "brush": 0.0, "cloth": 0.0}
 ## What a glancing round keeps of its speed
 const GLANCE_KEEP := Vector2(0.65, 0.8)
 
@@ -155,6 +155,82 @@ static func pine_m(g: String, v: float) -> float:
 ## How deep into flesh it goes at speed v (m): a man's trunk is about 0.25 to 0.3 m through
 static func flesh_m(g: String, v: float) -> float:
 	return float(row(g).get("pen_flesh_mm", 0.0)) * 0.001 * energy_k(g, v)
+
+
+## How much timber one metre of each stuff is worth to a round (Arms.through): a round that goes through
+## pen_pine_mm of pine goes through that much divided by this of the stuff. Iron is measured against each
+## round's own pen_steel_mm instead (steel_k): the ratio is 100 for 9 mm but 39 for the 5.56 penetrator.
+## Stone, earth and sand are "hard" and stop all.
+const PINE_PER_M := {"wood": 1.0, "straw": 0.4, "brush": 0.1, "cloth": 0.1, "mud": 3.0}
+
+## What the leavings of the waste are made of, by the name of their model: [mat, hard, the timber a round
+## crosses going through it (m, for hollow things: a cart's two sides, a fence's boards; -1 = as deep as it is
+## drawn, times PINE_PER_M)]. The first match wins; anything not named is solid timber.
+const STUFF := [
+	["hay-bale", "straw", false, -1.0], ["wicker", "brush", false, -1.0], ["dry_branches", "brush", false, -1.0],
+	["hedge", "brush", false, -1.0], ["tent", "cloth", false, -1.0], ["banner", "cloth", false, -1.0],
+	["iron-fence", "iron", false, 0.004], ["lightpost", "iron", false, 0.03], ["lantern", "iron", false, 0.002],
+	["tower-watch", "wood", false, 0.06], ["cannon", "iron", true, -1.0], ["barrel_03", "iron", false, 0.0024], ["barrel_stove", "iron", false, 0.004],
+	["jerrycan", "iron", false, 0.002], ["dumpster", "iron", false, 0.004], ["truck", "iron", false, 0.003],
+	["barrier-strong", "stone", true, -1.0], ["roof-metal", "iron", false, 0.0015], ["scaffolding", "iron", false, 0.006],
+	["tyre", "earth", false, 0.3], ["wheel_rim", "iron", false, 0.006],
+	["cart", "wood", false, 0.08], ["wheel", "wood", false, 0.1], ["crate", "wood", false, 0.05], ["chest", "wood", false, 0.06],
+	["coffin", "wood", false, 0.05], ["stall", "wood", false, 0.04], ["fence", "wood", false, 0.025], ["pallet", "wood", false, 0.05],
+	["debris-wood", "wood", false, 0.06], ["bench", "stone", true, -1.0], ["barrel", "wood", false, 0.06], ["bucket", "wood", false, 0.03],
+	["boat", "wood", false, 0.05], ["structure", "wood", false, 0.05], ["platform", "wood", false, 0.08], ["mast", "wood", false, -1.0],
+	["cross-wood", "wood", false, -1.0], ["altar-wood", "wood", false, 0.08], ["siege", "wood", false, 0.15],
+	["cement_bag", "stone", true, -1.0], ["sandbag", "earth", true, -1.0],
+	["trunk", "wood", false, -1.0], ["tree", "wood", false, -1.0], ["stump", "wood", false, -1.0], ["root", "wood", false, -1.0],
+	["log", "wood", false, -1.0], ["pine", "wood", false, -1.0],
+	["rock", "stone", true, -1.0], ["boulder", "stone", true, -1.0], ["wall", "stone", true, -1.0], ["tower", "stone", true, -1.0],
+	["column", "stone", true, -1.0], ["pillar", "stone", true, -1.0], ["grave", "stone", true, -1.0], ["altar", "stone", true, -1.0],
+	["crypt", "stone", true, -1.0], ["gargoyle", "stone", true, -1.0], ["stairs-stone", "stone", true, -1.0], ["gate", "stone", true, -1.0],
+	["fountain", "stone", true, -1.0], ["chimney", "stone", true, -1.0], ["urn", "stone", true, -1.0], ["debris", "stone", true, -1.0],
+	["windmill", "wood", false, 0.1], ["watermill", "wood", false, 0.1],
+]
+
+
+## The stuff of a model of the kits: [mat, hard, crossed (m, -1 as drawn)].
+static func stuff_of(model: String) -> Array:
+	for st in STUFF:
+		if model.contains(str(st[0])):
+			return [st[1], st[2], st[3]]
+	return ["wood", false, -1.0]
+
+
+## Marks a still body with what it is made of, for rounds (Arms.through) and their glancing (glance).
+static func mark(body: Object, model: String) -> void:
+	var st := stuff_of(model)
+	mark_as(body, str(st[0]), bool(st[1]), float(st[2]))
+
+
+static func mark_as(body: Object, mat: String, hard: bool, crossed := -1.0) -> void:
+	body.set_meta("mat", mat)
+	if body is Node:
+		(body as Node).add_to_group(WCoverSpots.GROUP)   # (somewhere to hide: WCoverSpots finds its sides)
+	if hard:
+		body.set_meta("hard", true)
+	if crossed > 0.0:
+		body.set_meta("crossed", crossed)
+
+
+## How much steel a round goes through for each metre of pine it goes through (its own row; 1 in 100 if none).
+static func steel_k(g: String) -> float:
+	var r := row(g)
+	var pine := float(r.get("pen_pine_mm", 0.0))
+	var steel := float(r.get("pen_steel_mm", 0.0))
+	return steel / pine if pine > 0.0 and steel > 0.0 else 0.01
+
+
+## How much timber a round crosses going through `thick` metres of this body, as drawn (Arms.through): a hollow
+## thing (a cart, a fence, a drum) counts only the boards or sheet it really has, and iron is reckoned by the
+## round's own steel (steel: its steel_k).
+static func pine_of(body: Object, thick: float, steel := 0.01) -> float:
+	var t := float(body.get_meta("crossed")) if body.has_meta("crossed") else thick
+	var mat := mat_of(body)
+	if mat == "iron":
+		return t / maxf(steel, 0.001)
+	return t * float(PINE_PER_M.get(mat, 1.0))
 
 
 ## What a struck thing is made of, for ricochets: "mat" set on a body, the hard pieces stone, the ground
