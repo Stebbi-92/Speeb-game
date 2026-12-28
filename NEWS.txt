@@ -1,3 +1,13 @@
+Brelm alpha 0.50.0: settler towns
+
+- Name your base at three settlers and grow it into a hamlet, then a village with a Watch-fire, farmers, guards and traders.
+- Ten new base pieces, from a well and a smokehouse to a clockwork sentry, and hurt pieces can be mended.
+- The Guild Post: Orla's riders bring market goods to your fire, and carry goods between camps.
+- Bandits bind their wounded, use the cover on the road, break when half are down, and can be spared.
+- The waste once lived: wrecks, crofts and way stations line the roads, and cover stops what it should.
+- Townsfolk talk of what happened lately, the hurt speak their wounds aloud, and each land has its own sound.
+- Your saves carry over.
+
 Brelm alpha 0.49.0: the open road
 
 - The Rag-Bag: patch together an airship for four from the Wrights' Lift-Book, and fly it on lamp oil.

@@ -18,6 +18,7 @@ The people of the towns have their own stories. Each tale is offered by one pers
 | The Last Crossing | Lena | Gallowmere |  |
 | The Bell on the Fen | Lena | Gallowmere | The Last Crossing |
 | What the Ferryman Saw | Lena | Gallowmere | The Bell on the Fen |
+| The Guild Post | Orla | Saint Hesk's Crossing | What the Ferryman Saw |
 | Salt for Olives | Orla | Saint Hesk's Crossing |  |
 | The Garrison of the Old Keep | Orla | Saint Hesk's Crossing | Salt for Olives |
 | Iron from the Sea | Old Hal | The Quiet Kiln |  |

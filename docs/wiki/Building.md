@@ -30,6 +30,7 @@ New to a camp, planters, coops or waystones? A tale walks you through each, step
 | Make the roads about Mourner's Rest safe | Bell Frame |
 | Make the roads about Gallowmere safe | Gargoyle |
 | Make the roads about Shadewell safe | Awning |
+| Finish Orla's tale The Guild Post | Post Box |
 
 ## Ways of building
 
@@ -97,6 +98,7 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Bedroll** | 3 Cloth | 120 | Rest here. You wake here if you fall. |
 | **Canvas Tent** | 6 Cloth, 4 Deadwood | 180 | Rest here. You wake here if you fall. Easy to carry the makings of. |
 | **Storage Chest** | 8 Deadwood | 250 | Sixteen places to keep things. |
+| **Post Box** | 6 Deadwood, 4 Cloth, 1 Bar Iron | 220 | Eight places. Opens with Orla's tale The Guild Post. Leave goods in it and choose another camp: a rider carries them there by day for 6 salt and 1 more per 100 paces. See [[Places]]. |
 | **Barrel** | 5 Deadwood, 1 Scrap Iron | 200 | Sixteen places to keep things, like a chest. |
 | **Strongbox** | 10 Deadwood, 4 Scrap Iron, 2 Stone | 420 | Twenty places to keep things, iron-bound. Counts as a chest for the base's stores and settlers' goods. |
 | **Anvil** | 10 Scrap Iron, 4 Red Iron, 4 Stone | 500 | Work here as at a workbench. Arms are Master-worked and Far-forged only at an anvil. Hard to break. |

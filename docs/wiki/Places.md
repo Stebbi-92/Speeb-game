@@ -64,6 +64,16 @@ Saint Hesk's Crossing is the waste's one city, built as a **citadel and a lower 
 
 The quarters do not serve the cast-out until the little towns speak for you (standing 10 across the other towns, or three fires lit). The old ward, Marro and Orla, trade with anyone. The great gates shut at the dusk bell. Knock at night: the city opens to one it knows (standing 5 there), takes a toll of 10 salt from one the little towns speak for, and turns the cast-out away. A world from before keeps its ruins: any that stood where the wall now runs are moved out past it.
 
+## The Guild Post
+
+Orla, the Caravan Mistress at Saint Hesk's Crossing, would put riders on the road if she had engines. Once Lena's *What the Ferryman Saw* is done and the Engine Vault on Cogwright is open, she asks for its spare engine blocks in her tale **The Guild Post**. Bring them by sea and road (they will not pass a waystone) and the post opens.
+
+- **Ordering.** At Orla's yard, by day, she offers three of the day's bundles (camp stores, lamp stores, road iron, salt-pan goods or Guild trade goods), each for the market's price and a fifth more for the carriage, paid in salt. Each pilgrim has one order on the road at a time.
+- **The ride.** Riders ride by day only. An order taken before two in the afternoon leaves at once, a later one when the gate opens next morning. The rider takes the old roads, then the open ground to the campfire by your bedroll, and shows on the compass when near. Your camp must be in the home lands, within about a kilometre of an old road, with no water to cross.
+- **Set upon.** The engine is loud. Past halfway, with one of you near, the rider is set upon and stands until the foes are down. Those who hold the road are paid a little coin and standing at the Crossing. With nobody near, a rider is now and then driven back, and the goods come next morning at no charge.
+- **The drop.** The rider sets a blue post-crate by the fire: sixteen places, and it folds away once emptied.
+- **Between camps.** Once the post is open you can build a **Post Box** at camp (see [[Building]]). Leave up to eight stacks in it and choose another of the fellowship's camps, yours or a friend's: any campfire with a chest or a bed by it, at least 150 paces off. The carriage is 6 salt and 1 more for every 100 paces. The rider goes straight over open ground when the camps are under a kilometre apart with dry ground between, and by the old roads when they are not, by day and on the same terms as an order.
+
 ## Wanted
 
 Every town puts a price on a **named one**: a champion of its land with a name the town gave it (Orrin the Salt-Eater, Mother Kell the Bog-Fed). A town has one notice up at a time. The towns of the waste post from the second fire; the far reaches (Saltreach, Ember Hollow, Last Light) too, once one of you has been there; the towns of the Far Shores as soon as one of you has come to them.
